@@ -111,7 +111,7 @@ function TutorialView.new(parent, openMenu, toast)
 			end
 		elseif tutorial.Stage == "Gift" and lobby then
 			text.Text =
-				`Open Play and claim the wave {tutorial.TargetWave} milestone: a Rare die, {tutorial.GiftGems} Gems and {tutorial.GiftShards} Dice Shards.`
+				`Open Play and claim the wave {tutorial.TargetWave} milestone: a Rare die, {tutorial.GiftGems} Gems and {tutorial.GiftTablets} Common Tablets.`
 			title, action = "OPEN PLAY", function()
 				openMenu("Play")
 			end

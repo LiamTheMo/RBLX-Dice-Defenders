@@ -1160,3 +1160,22 @@ test("v12 renames Mirror and Gravity without mixing their progression", function
 	expectEq(snap(stored), before, "input untouched")
 	expectEq(snap(ProfileSchema.Migrate(profile)), snap(profile), "current IDs are not renamed again")
 end)
+
+test("R06/R07 ids are the released Hex/Tithe: a v15 save keeps them, a pre-v13 save is still remapped", function()
+	local v15 = v10({
+		Version = 15,
+		Dice = { R06 = { Level = 3, Copies = 2 }, R07 = { Level = 2, Copies = 1 }, R02 = { Level = 1, Copies = 1 } },
+		Deck = { "C01", "R06", "R07", "C02", "C03" },
+	})
+	local before = snap(v15)
+	local p = ProfileSchema.Migrate(v15)
+	expect(p.Dice.R06.Level == 3 and p.Dice.R06.Copies == 2, "Hex untouched")
+	expect(p.Dice.R07.Level == 2 and p.Dice.R07.Copies == 1, "Tithe untouched")
+	expectEq(p.Dice.R02.Copies, 1, "Arc not merged into")
+	expectEq(table.concat(p.Deck, ","), "C01,R06,R07,C02,C03", "deck slots untouched")
+	expectEq(snap(v15), before, "input untouched")
+	local old =
+		ProfileSchema.Migrate(v10({ Dice = { R06 = { Level = 4, Copies = 2 }, R07 = { Level = 5, Copies = 1 } } }))
+	expect(old.Dice.R06 == nil and old.Dice.R07 == nil, "pre-v13 R06/R07 are retired ids")
+	expect(old.Dice.R02 ~= nil and old.Dice.R03 ~= nil, "and moved to Arc/Volley")
+end)

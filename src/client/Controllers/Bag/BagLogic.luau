@@ -136,6 +136,12 @@ end
 -- image; until then (or for an id without art) `fallback` (the Catalog's own Icon, may be nil) stays.
 local ICON = {
 	Fragment = "MatSprout",
+	TabletCommon = "MatTabletCommon",
+	TabletRare = "MatTabletRare",
+	TabletEpic = "MatTabletEpic",
+	TabletLegendary = "MatTabletLegendary",
+	TabletMythic = "MatTabletMythic",
+	TabletSecret = "MatTabletSecret",
 	XpTome = "ItemXpTicket",
 	GoldPouch = "ItemCoinTicket",
 	ThornDice = "CosLeafyDie",

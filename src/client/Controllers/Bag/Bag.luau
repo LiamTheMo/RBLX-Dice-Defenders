@@ -48,8 +48,15 @@ local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Somet
 	Throttled = "Slow down",
 	Network = "Connection problem",
 }
-local DONE =
-	{ Sell = "Sold", Use = "Used", Lock = "Locked", Unlock = "Unlocked", Equip = "Equipped", Unequip = "Unequipped" }
+local DONE = {
+	Sell = "Sold",
+	Use = "Used",
+	Lock = "Locked",
+	Unlock = "Unlocked",
+	Equip = "Equipped",
+	Unequip = "Unequipped",
+	Tablet = "+1 copy",
+}
 
 local Bag = {}
 Bag.__index = Bag

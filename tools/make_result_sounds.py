@@ -2,7 +2,7 @@
 palette (D minor, brass + timpani + bells + a little reverb):
 
   Victory.ogg  - rising brass fanfare that lands on D major (the Picardy third), bell sparkle, timpani roll and crash
-  Defeat.ogg   - slow falling minor brass, a tolling low bell and a dull timpani; ends on a bare, sour D + E-flat
+  Defeat.ogg   - slow falling minor brass (in Victory's octave), a tolling bell and a dull timpani; ends on a bare, sour D + E-flat
   GameOver.ogg - neutral "match finished": short snare roll, timpani hit and an open fifth (no third, so it is
                  neither happy nor sad) with a bell ping
 
@@ -30,15 +30,24 @@ def env(n, a, rel):
     return e
 
 def brass(m, dur, bright=2800, droop=0.0, a=0.04, rel=0.12):
-    """detuned saws with vibrato; `droop` sags the pitch over the note (fraction of the frequency)"""
+    """a brass section, not a buzz: three players a few cents apart, each with its own slow vibrato, a lip-slur up into
+    the pitch, harmonics that open up with the swell (soft start, bright body), a warm sub-octave and a puff of air.
+    `droop` sags the pitch over the note (fraction of the frequency)."""
     n = int(dur * SR)
     t = np.arange(n) / SR
-    f = hz(m) * (1 - droop * (t / dur) ** 2) * (1 + 0.004 * np.sin(2 * np.pi * 5.5 * t) * np.minimum(t / 0.2, 1))
+    swell = np.minimum(t / max(a * 2.5, 0.05), 1) ** 0.7                      # brightness 0 -> 1
+    top = int(bright / hz(m))
     w = 0
-    for d in (0.996, 1.004):
-        ph = np.cumsum(f * d) / SR
-        w = w + sum(np.sin(2 * np.pi * k * ph) / k for k in range(1, int(bright / hz(m)) + 1))
-    return w * env(n, a, rel) * 0.25
+    for cents, vib_hz, ph0 in ((-7, 5.2, 0.0), (0, 5.7, 1.7), (7, 6.1, 3.1)):
+        f = hz(m) * 2 ** (cents / 1200) * (1 - droop * (t / dur) ** 2)
+        f = f * (1 - 0.03 * np.exp(-t * 45))                                 # lip slur: slide up into the note
+        f = f * (1 + 0.003 * np.sin(2 * np.pi * vib_hz * t + ph0) * np.minimum(t / 0.3, 1))
+        ph = np.cumsum(f) / SR
+        for k in range(1, top + 1):
+            w = w + np.sin(2 * np.pi * k * ph) / k * np.exp(-(k - 1) * (1 - swell) * 0.9)
+    sub = np.sin(2 * np.pi * hz(m) / 2 * t) * 0.35
+    air = lp(rng.standard_normal(n), 2500) * np.exp(-t * 18) * 0.12
+    return (w / 3 * 0.9 + sub + air) * env(n, a, rel) * 0.28
 
 def bell(m, dur):
     t = np.arange(int(dur * SR)) / SR
@@ -48,6 +57,34 @@ def bell(m, dur):
 def timp(m, dur=0.9):
     t = np.arange(int(dur * SR)) / SR
     return np.sin(2 * np.pi * np.cumsum(hz(m) * (1 + 0.25 * np.exp(-t * 18))) / SR) * np.exp(-t * 4.5) * 1.2
+
+def church_bell(m, dur):
+    """low funeral bell: hum, prime, minor-third tierce, fifth, nominal; every partial doubled a hair out of tune so it beats"""
+    t = np.arange(int(dur * SR)) / SR
+    w = 0
+    for r, g, d in ((0.5, .6, 0.9), (1, 1, 1.2), (1.19, .8, 1.6), (1.5, .5, 2.0), (2, .6, 2.5), (2.5, .3, 3.5), (4, .2, 5)):
+        for det in (0.998, 1.002):
+            w = w + g * np.sin(2 * np.pi * hz(m) * r * det * t) * np.exp(-t * d)
+    return w * env(len(t), 0.002, 0.1) * 0.3
+
+def drum(m, dur=1.2):
+    """a calfskin timpani: mallet thump, two body modes, a little pitch fall"""
+    t = np.arange(int(dur * SR)) / SR
+    f = hz(m) * (1 + 0.12 * np.exp(-t * 14))
+    ph = np.cumsum(f) / SR
+    body = np.sin(2 * np.pi * ph) * np.exp(-t * 3.2) + 0.45 * np.sin(2 * np.pi * 1.5 * ph) * np.exp(-t * 5) + 0.2 * np.sin(2 * np.pi * 2.0 * ph) * np.exp(-t * 7)
+    mallet = lp(rng.standard_normal(len(t)), 1800) * np.exp(-t * 90) * 0.5
+    return (body + mallet) * 1.1
+
+def strings(m, dur, a=0.3, rel=0.7):
+    """a low string section: slow bow, soft top end"""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    w = 0
+    for cents, vib_hz, ph0 in ((-9, 5.0, 0.3), (0, 5.4, 1.9), (9, 5.8, 2.7)):
+        ph = np.cumsum(hz(m) * 2 ** (cents / 1200) * (1 + 0.003 * np.sin(2 * np.pi * vib_hz * t + ph0) * np.minimum(t / 0.5, 1))) / SR
+        w = w + sum(np.sin(2 * np.pi * k * ph) / k ** 1.3 for k in range(1, int(1800 / hz(m)) + 1))
+    return w / 3 * env(n, a, rel) * 0.35
 
 def snare():
     t = np.arange(int(0.25 * SR)) / SR
@@ -95,24 +132,30 @@ for i, m in enumerate((86, 90, 93, 98)):                             # bell spar
     v.add(1.0 + i * 0.12, bell(m, 1.2), 0.45, 0.6)
 v.save('Victory.ogg')
 
-# ---- Defeat: the horn sinks, the bell tolls, the last chord curdles
+# ---- Defeat: the horn sinks over low strings, the funeral bell tolls, the last chord curdles
 d = Track(3.6)
-for i, m in enumerate((62, 60, 57)):                                 # D4 C4 A3: stepping down
+d.add(0.0, strings(57, 1.9), 0.7, 0.4)                                # A3 drone under the descent
+d.add(0.0, strings(64, 1.9), 0.5, 0.4)
+for i, m in enumerate((74, 72, 69)):                                 # D5 C5 A4: stepping down, the same octave as the Victory fanfare
     d.add(0.05 + i * 0.5, brass(m, 0.55, 1800, a=0.06, rel=0.15), 1, 0.3)
-d.add(1.6, brass(50, 1.7, 1500, droop=0.07, a=0.08, rel=0.6), 1, 0.4)    # D3, sagging
-d.add(1.6, brass(51, 1.7, 1500, droop=0.07, a=0.08, rel=0.6), 0.55, 0.4) # E-flat3 rubbing against it
-d.add(0.05, timp(38), 0.9, 0.3)
-d.add(1.6, timp(33), 1.1, 0.4)
-d.add(0.0, bell(38, 3.0), 0.8, 0.6)                                   # low toll
-d.add(1.6, bell(26, 3.0), 0.7, 0.6)
+d.add(1.6, brass(62, 1.7, 1500, droop=0.07, a=0.08, rel=0.6), 1, 0.4)    # D4, sagging
+d.add(1.6, brass(63, 1.7, 1500, droop=0.07, a=0.08, rel=0.6), 0.55, 0.4) # E-flat4 rubbing against it
+for m in (50, 57, 65):                                                # D3 A3 F4 strings darken the last chord
+    d.add(1.6, strings(m, 1.9, a=0.15, rel=0.9), 0.8, 0.5)
+d.add(0.05, drum(38), 0.9, 0.3)
+d.add(1.6, drum(33), 1.1, 0.4)
+d.add(0.0, church_bell(50, 3.4), 0.9, 0.6)                            # low toll
+d.add(1.6, church_bell(38, 3.4), 0.8, 0.6)
 d.save('Defeat.ogg')
 
-# ---- GameOver: neutral: a roll, a hit, an open fifth
-g = Track(2.2)
+# ---- GameOver: neutral: a roll, a hit, an open fifth held by strings and brass
+g = Track(2.4)
 for i in range(8):
-    g.add(0.05 + i * 0.07, snare(), 0.15 + 0.06 * i, 0.15)
-g.add(0.62, timp(38), 1.0, 0.3)
+    g.add(0.05 + i * 0.07, snare(), 0.13 + 0.05 * i, 0.15)
+g.add(0.62, drum(38), 1.0, 0.3)
 for m in (50, 57, 62, 69):                                            # D3 A3 D4 A4: root and fifth only
-    g.add(0.62, brass(m, 1.2, 2000, a=0.05, rel=0.45), 0.9, 0.35)
+    g.add(0.62, brass(m, 1.2, 2000, a=0.05, rel=0.45), 0.8, 0.35)
+for m in (38, 45, 50, 57):
+    g.add(0.62, strings(m, 1.6, a=0.12, rel=0.7), 0.9, 0.5)
 g.add(0.7, bell(81, 1.4), 0.5, 0.6)                                   # A5 ping
 g.save('GameOver.ogg')

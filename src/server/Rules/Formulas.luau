@@ -103,9 +103,13 @@ function Formulas.TierMul(tier: number): number
 	return 1 + Balance.PowerUp.DamagePerTier * (tier - 1)
 end
 
--- MP to buy tier + 1 from `tier`; nil at the maximum tier.
-function Formulas.PowerUpCost(tier: number): number?
-	return Balance.PowerUp.Costs[tier]
+-- MP to buy tier + 1 from `tier`; nil at the maximum tier. `discount` (a fraction, L11 Vault) rounds to whole MP.
+function Formulas.PowerUpCost(tier: number, discount: number?): number?
+	local cost = Balance.PowerUp.Costs[tier]
+	if cost and discount and discount > 0 then
+		return math.floor(cost * (1 - discount) + 0.5)
+	end
+	return cost
 end
 
 -- Attack-speed bonus (a fraction) a die gives each orthogonal neighbour; 0 for a die without an aura.

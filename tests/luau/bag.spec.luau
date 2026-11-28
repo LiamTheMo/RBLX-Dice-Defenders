@@ -178,3 +178,18 @@ test("Shape: the BagAction validator", function()
 	end
 	expectEq(Bag.MAX_QTY, 1e6, "qty cap")
 end)
+
+test("tablet: one tablet of the die's rarity becomes one spare copy of an owned die", function()
+	local p = profile()
+	p.Dice.C01 = { Level = 1, Copies = 0 }
+	p.Dice.R01 = { Level = 1, Copies = 0 }
+	p.Materials.TabletCommon = 2
+	expect(Bag.Act(p, "Tablet", "C01", 1), "tablet used on a Common die")
+	expectEq(p.Materials.TabletCommon, 1, "one Common tablet spent")
+	expectEq(p.Dice.C01.Copies, 1, "one spare copy gained")
+	rejected(p, "NotOwned", "Tablet", "R01", 1, "no Rare tablets owned")
+	rejected(p, "NotOwned", "Tablet", "C06", 1, "die not owned")
+	rejected(p, "UnknownItem", "Tablet", "Nope", 1, "unknown die")
+	p.Locked.TabletCommon = true
+	rejected(p, "Locked", "Tablet", "C01", 1, "locked tablet")
+end)

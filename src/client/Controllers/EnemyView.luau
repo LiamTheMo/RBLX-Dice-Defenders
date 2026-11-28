@@ -14,6 +14,10 @@ local NetClient = require(script.Parent.NetClient)
 local Projectiles = require(script.Parent.Effects.Projectiles)
 local RarityEffects = require(script.Parent.Effects.RarityEffects)
 local DamageText = require(script.Parent.Effects.DamageText)
+local RareFx = require(script.Parent.Effects.NewDice.RareFx)
+local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
+local EpicCues = require(script.Parent.Effects.NewDice.EpicCues)
+local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 local EnemyView = {}
@@ -54,6 +58,7 @@ end
 local function remove(id: number)
 	local e = enemies[id]
 	if e then
+		RareFx.ClearEnemy(e) -- hex marks back to the pool
 		Projectiles.CancelTarget(e.part) -- shots still in the air at a gone enemy vanish with it
 		e.part:Destroy()
 		enemies[id] = nil
@@ -161,6 +166,7 @@ local function spawn(record)
 		lift = size / 2,
 		rig = rig,
 		variant = record.Variant,
+		kind = record.Kind,
 		seat = record.Seat,
 		playerCount = record.Arena or record.PlayerCount, -- the layout arena key
 		size = size,
@@ -251,6 +257,12 @@ local function fire(record)
 			DamageText.Add(record.Id, e.part.Position, record.Damage, record.Critical)
 		end
 	end
+	if record.Hx then -- R06 Hex: stacks after this hit, shown when the shot lands
+		RareFx.HexMark(e, record.Hx, if effectsEnabled then record.Flight else nil, SettingsLogic.get("reducedMotion"))
+	end
+	if record.Ecl and effectsEnabled then -- M02 Eclipse boosted this shot: red "+50%" glow ("+25%" bosses) once it lands
+		MythicSecretFx.Boost(e, SettingsLogic.get("reducedMotion"), record.Flight)
+	end
 	local handled, hasImpact
 	if effectsEnabled then
 		handled, hasImpact = Projectiles.Fire(tracerFolder, e, record, SettingsLogic.get("reducedMotion"), playHitSound)
@@ -258,6 +270,7 @@ local function fire(record)
 	if not hasImpact then
 		playHitSound()
 	end
+	LegendaryFx.OnRecord(record, e) -- L07..L11 trigger / status cues from the F-record fields (and Id = 0 markers via onBatch)
 	if handled or not effectsEnabled then
 		return
 	end
@@ -276,6 +289,17 @@ local function fire(record)
 	t.untilTime = os.clock() + TRACER_SECONDS
 end
 
+-- The single dispatch for Id = 0 marker records (they have no enemy: fire() ignores them). Each handler is gated by
+-- record.Type, so a marker reaches exactly one: L10/L11 Pq Pr Va (LegendaryFx), M02/S02 Ec0 Dm (MythicSecretFx). E13 Mp and
+-- E14 Su markers are drawn by EpicCues' own Enemies listener, which also ignores every other type.
+local function onMarker(record)
+	LegendaryFx.OnRecord(record, nil)
+	if SettingsLogic.get("projectileEffects") then
+		MythicSecretFx.Marker(record, SettingsLogic.get("reducedMotion"), enemies)
+		Projectiles.Marker(tracerFolder, record, SettingsLogic.get("reducedMotion"), enemies) -- E02 / E03 / L02
+	end
+end
+
 local function onBatch(batch)
 	for _, record in batch.S or {} do
 		spawn(record)
@@ -284,6 +308,9 @@ local function onBatch(batch)
 	-- leads a target that is alive on screen.
 	for _, record in batch.F or {} do
 		fire(record)
+		if record.Id == 0 then
+			onMarker(record)
+		end
 	end
 	local now = workspace:GetServerTimeNow()
 	for _, record in batch.H or {} do
@@ -305,6 +332,7 @@ local function onBatch(batch)
 	for _, record in batch.R or {} do
 		local e = enemies[record.Id]
 		if e and record.Why == "Kill" then
+			RareFx.Kill(e, record, NetClient.Last and NetClient.Last.Seat or 1, SettingsLogic.get("reducedMotion")) -- R07 Tithe
 			e.dead = true
 			settle(record.Id, e, now)
 		else
@@ -349,6 +377,7 @@ local function onFrame(dt: number)
 	end
 	local reducedMotion = SettingsLogic.get("reducedMotion")
 	Projectiles.Step(dt, reducedMotion)
+	LegendaryFx.Step(dt, reducedMotion)
 	RarityEffects.StepStatus(now, reducedMotion)
 	DamageText.Step(dt, reducedMotion)
 	if chronoCells then
@@ -358,6 +387,8 @@ end
 
 local function clearEffects()
 	Projectiles.Clear()
+	LegendaryFx.Clear()
+	MythicSecretFx.Clear()
 	RarityEffects.ClearStatus()
 	DamageText.Clear()
 	for _, t in tracers do
@@ -398,6 +429,9 @@ function EnemyView.Start()
 	tracerFolder.Parent = root
 
 	DamageText.Start(root)
+	LegendaryFx.SetLookup(function(id: number)
+		return enemies[id]
+	end)
 	NetClient.Enemies:Connect(onBatch)
 	NetClient.State:Connect(function(snapshot)
 		chronoCells = if snapshot.Phase == "Playing" then snapshot.ChronoCells else nil
@@ -405,6 +439,10 @@ function EnemyView.Start()
 		if SettingsLogic.get("projectileEffects") then
 			RarityEffects.SetChronoAllies(tracerFolder, chronoCells, chronoSeat, chronoPlayerCount)
 		end
+		MythicSecretFx.Sync( -- M02/S02 board accents (rings, timer arc, countdown skull); nil clears
+			if SettingsLogic.get("projectileEffects") then snapshot else nil,
+			SettingsLogic.get("reducedMotion")
+		)
 		if snapshot.Phase ~= "Playing" then
 			clear()
 			clearEffects()
@@ -426,6 +464,7 @@ function EnemyView.Start()
 		end
 	end)
 	RunService.RenderStepped:Connect(onFrame)
+	EpicCues.Start(enemies) -- E11..E14 trigger / status / merge cues (own Enemies + State listeners)
 end
 
 return EnemyView

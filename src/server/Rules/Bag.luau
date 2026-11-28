@@ -2,6 +2,7 @@
 -- unequip Cosmetics. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
 -- one Rewards.Apply bundle), so a rejection leaves the profile untouched. Prices and Use bundles come
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
+local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Economy = require(script.Parent.Economy)
 local Rewards = require(script.Parent.Rewards)
@@ -11,7 +12,7 @@ local Bag = {}
 
 Bag.MAX_QTY = 1_000_000 -- per request; the client's stepper mirrors it (BagLogic.MAX_QTY)
 
-local ACTIONS = { Sell = true, Use = true, Lock = true, Unlock = true, Equip = true, Unequip = true }
+local ACTIONS = { Sell = true, Use = true, Lock = true, Unlock = true, Equip = true, Unequip = true, Tablet = true }
 
 -- RemoteGuard validator for (action, id, qty): a known action; id a string of 0..16 bytes, "" only with
 -- Unequip (= unequip all); qty an integer in 1..MAX_QTY, and 1 unless the action is Sell or Use.
@@ -87,6 +88,25 @@ local function use(profile, id: string, qty: number): (boolean, string?)
 	return Rewards.Apply(profile, bundle)
 end
 
+-- Tablet: `id` is an owned die; one tablet of that die's rarity becomes one spare copy of it.
+local function tablet(profile, dieId: string): (boolean, string?)
+	local die = Dice.Types[dieId]
+	if die == nil then
+		return false, "UnknownItem"
+	elseif profile.Dice[dieId] == nil then
+		return false, "NotOwned"
+	end
+	local tabletId = Inventory.TabletOf[die.rarity]
+	if tabletId == nil then
+		return false, "UnknownItem"
+	end
+	local refused = spendable(profile, "Materials", tabletId, 1)
+	if refused then
+		return false, refused
+	end
+	return Rewards.Apply(profile, { Dice = { [dieId] = 1 }, Materials = { [tabletId] = -1 } })
+end
+
 local function lock(profile, id: string, on: boolean): (boolean, string?)
 	local kind = stack(id) -- cosmetics and dice have no lock
 	if kind == nil then
@@ -132,6 +152,8 @@ function Bag.Act(profile: any, action: string, id: string, qty: number): (boolea
 		return sell(profile, id, qty)
 	elseif action == "Use" then
 		return use(profile, id, qty)
+	elseif action == "Tablet" then
+		return tablet(profile, id)
 	elseif action == "Lock" or action == "Unlock" then
 		return lock(profile, id, action == "Lock")
 	elseif action == "Equip" then

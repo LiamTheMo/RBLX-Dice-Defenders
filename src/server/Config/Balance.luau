@@ -25,7 +25,7 @@ Balance.AuraCap = 0.30
 -- 2x) before the crit damage earned from die levels (Upgrade.CritBonus). Astral's Singularity keeps its own, higher chance.
 Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
 -- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
-Balance.SpawnGrace = 1.0
+Balance.SpawnGrace = 0.5
 
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.

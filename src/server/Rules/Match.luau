@@ -39,6 +39,19 @@ local FEATURED_VFX = {
 	L01 = true,
 	L02 = true,
 	M01 = true,
+	R06 = true,
+	R07 = true,
+	E11 = true,
+	E12 = true,
+	E13 = true,
+	E14 = true,
+	L07 = true,
+	L08 = true,
+	L09 = true,
+	L10 = true,
+	L11 = true,
+	M02 = true,
+	S02 = true,
 }
 
 local function newOut()
@@ -195,6 +208,29 @@ end
 
 -- Intents ---------------------------------------------------------------------
 
+-- Id = 0 marker record for a summon / merge event with no enemy (client info only: Mirror link, Forge anvil).
+local function eventMarker(state, index: number?, cell: number, typeId: string, fields)
+	local rec = {
+		Cell = cell,
+		Seat = if index == 2 then 2 else 1,
+		PlayerCount = state.playerCount,
+		Arena = state.mode,
+		Id = 0,
+		Type = typeId,
+		Damage = 0,
+	}
+	for key, value in fields do
+		rec[key] = value
+	end
+	table.insert(state.out.F, rec)
+end
+
+local function mirrored(state, index: number?, board, cell: number, source: number?)
+	if source then
+		eventMarker(state, index, cell, board[cell].type, { CopiedCell = source })
+	end
+end
+
 -- Codes: WrongPhase, NoMP, BoardFull.
 function Match.TrySummon(state, index: number?): (boolean, string?)
 	if state.phase ~= "Playing" then
@@ -222,7 +258,7 @@ function Match.TrySummon(state, index: number?): (boolean, string?)
 	seat.board[cell].cd = state.lastNow -- ready now, no catch-up hits from time 0
 	seat.nextDieId += 1
 	seat.summons += 1
-	Abilities.Copy(seat.board, cell, state.lastNow)
+	mirrored(state, index, seat.board, cell, Abilities.Copy(seat.board, cell, state.lastNow))
 	state.out.dirty = true
 	return true, nil
 end
@@ -240,7 +276,7 @@ function Match.TryPowerUp(state, typeId: any, index: number?): (boolean, string?
 	if tier == nil then
 		return false, "NotInDeck"
 	end
-	local cost = Formulas.PowerUpCost(tier)
+	local cost = Formulas.PowerUpCost(tier, Abilities.PowerUpDiscount(seat)) -- Vault: priced at purchase, on the server
 	if cost == nil then
 		return false, "MaxTier"
 	end
@@ -256,11 +292,12 @@ end
 -- State snapshot rows {Id, Tier, Cost} in deck order; Cost is nil at the maximum tier.
 function Match.TiersView(state): { any }
 	local rows, seen = {}, {}
+	local discount = Abilities.PowerUpDiscount(state) -- Vault
 	for _, id in state.deck do
 		if not seen[id] then
 			seen[id] = true
 			local tier = state.tiers[id]
-			table.insert(rows, { Id = id, Tier = tier, Cost = Formulas.PowerUpCost(tier) })
+			table.insert(rows, { Id = id, Tier = tier, Cost = Formulas.PowerUpCost(tier, discount) })
 		end
 	end
 	return rows
@@ -321,12 +358,12 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	end
 	local board = seat.board
 	-- Forge: a merge next to one keeps the merged type (no re-roll) and every `every`th also pays out a free pip-1 die.
-	local forge
+	local forge, forgeCell
 	for _, cell in { to, from } do
 		for _, n in Board.Neighbours(cell) do
 			local near = board[n]
 			if n ~= to and n ~= from and near and Dice.Types[near.type].forge then
-				forge = near
+				forge, forgeCell = near, n
 			end
 		end
 	end
@@ -336,8 +373,9 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		return false, mergeCode
 	end
 	local now = state.lastNow
-	Abilities.Copy(board, to, now)
+	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
 	if forge then
+		eventMarker(state, index, forgeCell, forge.type, { TransformedCell = to }) -- the merged die kept its type
 		local cfg = Match.DieCfg(seat, forge.type).forge
 		forge.merges = (forge.merges or 0) + 1
 		local empty = Board.EmptyCells(board)
@@ -347,7 +385,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 			Board.Summon(board, cell, typeId, seat.nextDieId)
 			board[cell].cd = now
 			seat.nextDieId += 1
-			Abilities.Copy(board, cell, now)
+			mirrored(state, index, board, cell, Abilities.Copy(board, cell, now))
 		end
 	end
 	state.out.dirty = true
@@ -821,7 +859,7 @@ local function attack(state, seat, index: number, now: number)
 			local ab = cfg
 			Abilities.Timers(abilityEnv, state, die, ab, now, reachable)
 			local tier = seat.tiers[die.type] or 1 -- a die off the deck (only a spec places one) is tier 1
-			local period = Formulas.Period(die.type, die.pip, auras[cell])
+			local period = Formulas.Period(die.type, die.pip, (auras[cell] or 0) + Abilities.Speed(die, now))
 			local twinshot = die.type == "C04"
 			local showProjectile = cfg.rarity == "Common" or FEATURED_VFX[die.type]
 			local attacks = 0
@@ -903,8 +941,13 @@ local function attack(state, seat, index: number, now: number)
 					if ab.cascade then
 						amount = math.max(1, math.floor(amount * ab.cascade[1]))
 					end
+					local extra = {} -- compact client fields of the new dice rules (Rules/NewDice)
+					amount = Abilities.Amount(abilityEnv, state, die, ab, target, amount, extra)
 					damage(state, target, amount)
-					local slowed = Abilities.OnHit(abilityEnv, state, die, ab, target, now)
+					if target.hp <= 0 and not target.lastHit then
+						target.lastHit = { seat = index, cell = cell, ab = ab } -- kill attribution (Rules/NewDice)
+					end
+					local slowed = Abilities.OnHit(abilityEnv, state, die, ab, target, now, amount, extra)
 					table.insert(state.out.F, {
 						Cell = cell,
 						Seat = index,
@@ -924,7 +967,10 @@ local function attack(state, seat, index: number, now: number)
 								state.mode or state.playerCount
 							)
 							else nil,
-						Boosted = if showProjectile and flat > 0 then true else nil,
+						Boosted = if showProjectile
+								and (flat > 0 or (cfg.chainEvery and die.hits % cfg.chainEvery == 0))
+							then true
+							else nil,
 						Critical = if critical then true else nil,
 						Damage = amount, -- floating damage number (display only)
 						Slowed = if showProjectile and slowed then true else nil,
@@ -934,8 +980,9 @@ local function attack(state, seat, index: number, now: number)
 						Lane = if twinshot then (if shot == 1 then 1 else -1) else nil,
 						SharedTarget = if twinshot and first == (targets[2] or first) then true else nil,
 					})
+					Abilities.Stamp(state.out.F[#state.out.F], extra)
 				end
-				Abilities.OnAttack(abilityEnv, state, die, ab, first, lastAmount, reachable)
+				Abilities.OnAttack(abilityEnv, state, die, ab, first, lastAmount, reachable, state.out.F[#state.out.F])
 				attacks += 1
 				die.cd += period
 			end
@@ -1056,7 +1103,19 @@ function Match.Step(state, now: number)
 				end
 				state.kills += 1
 			end
-			table.insert(state.out.R, { Id = enemy.id, Why = "Kill", Arena = state.mode, Seat = enemy.seat })
+			local bonus, bonusSeat, bonusCell = Abilities.Kill(state, enemy, gain)
+			if bonus and not Economy.TryChange(Match.Seat(state, bonusSeat), "mp", bonus) then -- only the killer's owner
+				bonus = nil -- not paid: no Tt on the record
+			end
+			table.insert(state.out.R, {
+				Id = enemy.id,
+				Why = "Kill",
+				Arena = state.mode,
+				Seat = enemy.seat,
+				Tt = bonus,
+				Ts = if bonus then bonusSeat else nil,
+				Tc = bonusCell,
+			})
 			state.out.dirty = true
 			if enemy.dots then
 				table.insert(poisoned, enemy)

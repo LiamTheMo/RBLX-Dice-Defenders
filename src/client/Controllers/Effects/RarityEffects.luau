@@ -1,5 +1,6 @@
 -- Rare / Epic / Legendary / Mythic dice effects, built from pooled MeshParts, Trails and Beams (FxLib).
--- No textures, SurfaceGui, Decal or ParticleEmitter. Layer data lives in RarityStyles (sizes at D = 5,
+-- No SurfaceGui or Decal. Existing dice stay mesh-only; new dice may add layered ParticleEmitters (profile.emitters,
+-- played by EmitterLayers, built-in textures only). Layer data lives in RarityStyles (sizes at D = 5,
 -- scaled here by k = dieSize / 5). Projectiles drives the per-frame poses (Travel / Impact) and
 -- EnemyView the status loops; parts are borrowed lazily on the first call and every one of them goes back
 -- to its pool in Release (or when the shared loop cancels the effect).
@@ -8,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local DiceVisuals = require(script.Parent.Parent.Dice.Visuals)
 local Fx = require(script.Parent.FxLib)
+local EmitterLayers = require(script.Parent.EmitterLayers)
+local CommonsFx = require(script.Parent.NewDice.CommonsFx)
 local RarityStyles = require(script.Parent.RarityStyles)
 
 local RarityEffects = {}
@@ -37,6 +40,12 @@ local conditions = {
 	end,
 	copied = function(shot)
 		return shot.copiedCell ~= nil
+	end,
+	heavy = function(shot) -- C08: the server marked the hit Hv (Brute / Boss under a vsKind die)
+		return shot.attack.Hv == true
+	end,
+	normal = function(shot)
+		return shot.attack.Hv ~= true
 	end,
 }
 
@@ -192,6 +201,10 @@ end
 
 local function corePose(v, shot, position: Vector3, t: number, progress: number)
 	local cfg = v.profile.core
+	local rot, tint
+	if cfg.pose then -- new dice (StylesCommons): custom path / extra spin / tint per frame
+		position, rot, tint = cfg.pose(shot, t, progress, position)
+	end
 	local dir = shot.travelFrame.LookVector
 	local f = 1
 	if cfg.scale then
@@ -229,7 +242,10 @@ local function corePose(v, shot, position: Vector3, t: number, progress: number)
 	else
 		cf = Fx.FaceCamera(CFrame.new(position), spin)
 	end
-	return cf, toVector(cfg.size) * (f * v.k), 1 - opacity
+	if rot then
+		cf *= rot
+	end
+	return cf, toVector(cfg.size) * (f * v.k), 1 - opacity, tint
 end
 
 local function addTrails(v)
@@ -279,7 +295,7 @@ local function addFlightExtras(v, shot)
 	end
 	local core = profile.core
 	if core.heart then
-		v.heart = borrow(core.mesh, shot.parent, core.heart.color)
+		v.heart = borrow(core.heart.mesh or core.mesh, shot.parent, core.heart.color) -- heart.mesh: M02 rim, S02 ember
 	end
 	for _, def in profile.ribbons or {} do
 		local part = borrow(def.mesh, shot.parent, def.color)
@@ -382,7 +398,7 @@ function RarityEffects.Travel(shot, position: Vector3, progress: number)
 		return
 	end
 	local t = progress * shot.flight
-	local cf, size, transparency = corePose(v, shot, position, t, progress)
+	local cf, size, transparency, tint = corePose(v, shot, position, t, progress)
 	if v.core == nil then
 		if v.coreTried then
 			return
@@ -393,6 +409,7 @@ function RarityEffects.Travel(shot, position: Vector3, progress: number)
 			v.dot.Transparency = 0 -- mesh still loading: fall back to the caller's plain projectile
 			return
 		end
+		CommonsFx.OnFire(v.profile, shot, v.k) -- new dice: charge flash at the die (no-op without profile.fx)
 		if allowed(v, "trail") then
 			addTrails(v)
 			addFlightExtras(v, shot)
@@ -400,6 +417,9 @@ function RarityEffects.Travel(shot, position: Vector3, progress: number)
 	end
 	local core = v.core
 	core.CFrame, core.Size, core.Transparency = cf, size, transparency
+	if tint then
+		core.Color = tint
+	end
 	if v.profile.followers and #v.followers > 0 then
 		updateFollowers(v, shot, position, t)
 	end
@@ -436,11 +456,16 @@ end
 
 local function addItems(v, shot)
 	local profile = v.profile
+	local spareRing = v.tier == "Low" -- Low keeps the first ring so the hit stays readable
 	for _, layer in profile.impact do
 		local loaded = layer.role == "support"
 			and profile.supportLoad ~= nil
 			and Fx.Live() >= profile.supportLoad * Fx.GLOBAL_CAP
-		if allowed(v, layer.role) and not loaded and (not layer.when or conditions[layer.when](shot)) then
+		local lowRing = spareRing and layer.role == "ring"
+		if (allowed(v, layer.role) or lowRing) and not loaded and (not layer.when or conditions[layer.when](shot)) then
+			if lowRing then
+				spareRing = false
+			end
 			for i = 1, layer.count or 1 do
 				local color = if layer.alternate then layer.colors[(i - 1) % #layer.colors + 1] else layer.colors[1]
 				local part = borrow(layer.mesh, shot.parent, color)
@@ -529,6 +554,8 @@ local function startImpact(v, shot, facing: CFrame)
 	ctx.hitCtx = { k = v.k, shot = shot, ground = hit, seed = ctx.seed }
 	v.ctx = ctx
 	addItems(v, shot)
+	EmitterLayers.Impact(v.profile.emitters, hit, shot.reducedMotion, v.k) -- new dice only (NewDiceStyles)
+	CommonsFx.OnImpact(v.profile, shot, hit, v.k) -- Commons C08-C11 extras (no-op without profile.fx)
 end
 
 -- Draws one impact layer; returns false once it has finished (the caller releases the part).
@@ -548,7 +575,7 @@ local function drawItem(item, age: number, ctx, reduced: boolean): boolean
 		part.Transparency = 1
 		return true
 	end
-	local mul = ctx.k
+	local mul = if layer.absolute then 1 else ctx.k -- absolute layers are authored in real studs (hit rings, radius 8)
 	if layer.critical and ctx.critical then
 		mul *= layer.critical
 	end
@@ -868,6 +895,7 @@ function RarityEffects.StepStatus(now: number, reducedMotion: boolean)
 end
 
 function RarityEffects.ClearStatus()
+	CommonsFx.Clear() -- Commons badges / chain marks / number bursts
 	for _, active in statuses do
 		local entries = {}
 		for _, e in active do

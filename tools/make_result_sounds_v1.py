@@ -16,7 +16,7 @@ import soundfile as sf
 from scipy.signal import butter, lfilter, oaconvolve
 
 SR = 44100
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Assets', 'SFX', 'game', 'v1')
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Assets', 'SFX', 'game')
 rng = np.random.default_rng(3)
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 lp = lambda x, fc: lfilter(*butter(2, fc / (SR / 2), 'low'), x)

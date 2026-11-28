@@ -69,7 +69,7 @@ test(
 			expect(i == 1 or STANDARD.Dice[i - 1].Id < d.Id, "sorted by Id")
 		end
 		expect(
-			STANDARD.ByRarity.Mythic[1] == "M01" and STANDARD.ByRarity.Secret[1] == "S01",
+			table.find(STANDARD.ByRarity.Mythic, "M01") ~= nil and table.find(STANDARD.ByRarity.Secret, "S01") ~= nil,
 			"Astral and Wyvern are drawable"
 		)
 		for _, id in STANDARD.Featured do
@@ -169,7 +169,10 @@ test("pity: with no Legendary in 79 rolls the 80th is Legendary; any Legendary r
 	for bp, want in bands do
 		expectEq(Roll.Draw(0, STANDARD, 1, fixed(bp))[1].Rarity, want, "band at " .. bp)
 	end
-	expectEq(Roll.Draw(0, STANDARD, 1, fixed(10000))[1].Id, "S01", "last ticket grants Wyvern")
+	expect(
+		table.find(STANDARD.ByRarity.Secret, Roll.Draw(0, STANDARD, 1, fixed(10000))[1].Id) ~= nil,
+		"last ticket grants a Secret"
+	)
 end)
 
 test("ROLL 10 with seed S equals ten single draws with seed S", function()
@@ -317,10 +320,19 @@ test("active roster has the requested counts; every drawable die can roll; remov
 	for _, die in Dice.Types do
 		counts[die.rarity] += 1
 	end
-	for rarity, count in { Common = 7, Rare = 5, Epic = 3, Legendary = 2, Mythic = 1, Secret = 1 } do
+	for rarity, count in
+		{
+			Common = 11,
+			Rare = 7,
+			Epic = 7, -- E01..E03 + E11..E14
+			Legendary = 7, -- L01..L02 + L07..L11
+			Mythic = if Dice.Types.M02 then 2 else 1,
+			Secret = if Dice.Types.S02 then 2 else 1,
+		}
+	do
 		expectEq(counts[rarity], count, rarity .. " roster")
 	end
-	for _, id in { "E04", "E05", "L03", "R06", "R07", "E06", "E07", "E08", "E09", "E10", "L04", "L05", "L06" } do
+	for _, id in { "E04", "E05", "L03", "E06", "E07", "E08", "E09", "E10", "L04", "L05", "L06" } do
 		expect(Dice.Types[id] == nil, id .. " removed from Config")
 		for _, die in STANDARD.Dice do
 			expect(die.Id ~= id, id .. " excluded from rolls")

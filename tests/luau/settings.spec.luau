@@ -27,6 +27,7 @@ test("registry", function()
 		showFps = true,
 		projectileEffects = true,
 		masterVolume = true,
+		musicVolume = true,
 		sfxVolume = true,
 		interfaceVolume = true,
 	}

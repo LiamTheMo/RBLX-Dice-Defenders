@@ -29,7 +29,9 @@ test("at its start class a die plays exactly as its plain Config/Dice entry", fu
 		expectEq(view.pierce, cfg.pierce, id .. " pierce")
 		expectEq(#(view.cascade or {}), #(cfg.cascade or {}), id .. " cascade length")
 		if cfg.vsKind then
-			near(view.vsKind.Grunt, cfg.vsKind.Grunt, id .. " vsKind")
+			for kind, mul in cfg.vsKind do
+				near(view.vsKind[kind], mul, id .. " vsKind " .. kind)
+			end
 		end
 		if cfg.poison then
 			expectEq(view.poison.maxStacks, cfg.poison.maxStacks, id .. " stacks")

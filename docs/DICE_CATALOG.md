@@ -2,7 +2,7 @@
 
 The source of truth is `src/server/Config/Dice.luau`. Display names, colours and rarities for the client are in `src/shared/Display.luau`. Dice ids are stable and shared by art, config and saved profiles.
 
-**Roster:** 7 Common, 5 Rare, 3 Epic, 2 Legendary, 1 Mythic (Astral) and 1 Secret (Wyvern), 19 dice. The starter deck is C01 to C05.
+**Roster:** 11 Common, 7 Rare, 7 Epic, 7 Legendary, 2 Mythic (Astral, Eclipse) and 2 Secret (Wyvern, Doomsday), 36 dice (the 19 earlier dice plus the 17 ND dice below). The starter deck is C01 to C05.
 
 ## Rules in code
 
@@ -48,9 +48,31 @@ The Roll menu features Chrono, Astral and Forge. Standard roll odds are in BALAN
 
 Retired ids: profile v12 retired ten earlier dice and moved saved copies, levels and mastery to same-rarity replacements; v13 moved Mirror to E02 and Gravity to E03. Saves follow the die, not the number.
 
-## Proposed: new dice (not built; need art)
+## ND dice (C08-C11, R06-R07, E11-E14, L07-L11, M02, S02)
 
-Tether (Epic: mark 3 enemies, damage shared 30%), Mint (Epic: timed MP income), Nexus (Legendary: link enemies, damage shared in full), Prism (Legendary: re-fires neighbours' abilities), Vault (Legendary: MP interest, cheaper Power Up). Full stats and rules are in DICE_REBALANCE_PROPOSAL.md. They need fresh ids (E04, E05, L03, L04, L05 are retired profile ids, so use E11+ and L07+) plus models, sprites and effects before they enter `Config/Dice`; a rolled die without art breaks the client.
+Released in `Config/Dice.luau` (`RELEASED` block), rule code in `src/server/Rules/NewDice/`, models in `Shared/DiceAssets.luau`. Base is level-1 hit damage from config (earlier tables above list pre-rebalance numbers). C09 is named Wager in game and Dicecoin as an asset (`Display.Dice` Name vs the model/ModelData key).
+
+| ID | Name | Rarity | Base | Attacks/s | Ability |
+|---|---|---|---:|---:|---|
+| C08 | Anvil | Common | 273 | 0.55 | 60% more damage to Brutes and Bosses |
+| C09 | Wager | Common | 150 | 1.00 | Every hit rolls 40% to 260% of its damage (skewed low, mean 100%) |
+| C10 | Shackle | Common | 130 | 1.00 | Small chance to root a normal enemy 1.5 s, once per enemy |
+| C11 | Blast | Common | 145 | 1.00 | Hits splash enemies within 8 studs for 50% |
+| R06 | Hex | Rare | 500 | 1.00 | Marks: +8% damage from every die per stack, 3 stacks (bosses half) |
+| R07 | Tithe | Rare | 500 | 1.00 | Enemies it kills pay 25% more MP |
+| E11 | Reaper | Epic | 2800 | 1.00 | Every 4th hit deals 3% of current health (a quarter on bosses) |
+| E12 | Tether | Epic | 2900 | 1.00 | Marks 3 enemies, damage to one is shared 30% with the others |
+| E13 | Mint | Epic | 2900 | 1.00 | Pays MP on a timer, at most 3 Mints per board |
+| E14 | Surge | Epic | 2700 | 1.00 | Every 8 s a random die gets +50% attack speed for 6 s |
+| L07 | Sunder | Legendary | 16000 | 1.00 | Every 5th hit deals 2% of current health (0.5% on bosses) |
+| L08 | Overgrowth | Legendary | 13000 | 1.00 | +2% damage per wave cleared this match, up to +200% |
+| L09 | Nexus | Legendary | 17000 | 1.00 | Links up to 6 enemies, shares 15% of its damage (bosses never linked, Brutes half) |
+| L10 | Prism | Legendary | 16000 | 1.00 | Every 12 s re-triggers adjacent dice's timer abilities (Eclipse at most once per 10 s) |
+| L11 | Vault | Legendary | 16000 | 1.00 | +5% on MP earned, Power Up costs 15% less |
+| M02 | Eclipse | Mythic | 8500 | 1.00 | Every 15 s, for 5 s, all enemies take +50% damage (+25% bosses) |
+| S02 | Doomsday | Secret | 19000 | 1.00 | Every 30 s deals 10% of current health to every enemy (2.5% on bosses) |
+
+Roll odds stay per rarity (Roll.luau); inside a rarity every released die has equal weight, so the new dice dilute their siblings (a Common is now 1 in 11, Rare 1 in 7, Epic 1 in 7, Legendary 1 in 7, Mythic 1 in 2, Secret 1 in 2). Only Chrono, Astral and Forge are featured. Bag lists owned dice only; no icon art yet for the 17, so tiles use the roll glyph tinted with the Display colour (see `Assets/Models/Dice/reference/v1.00 Release/new/dice icons/README.md`).
 
 ## Asset deliverables
 

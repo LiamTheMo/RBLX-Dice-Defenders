@@ -1,13 +1,19 @@
--- Legendary/Mythic dice models: each wired id has 7 bodies and marks, a texture, and well-formed Parts.
+-- Wired dice models (L/M/S and the ND Common/Rare/Epic): each id has 7 bodies and marks, a texture, well-formed Parts, and 7 uploaded tiers on its rarity edge.
 
 local Dice = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Dice
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
+local Assets = require(game:GetService("ReplicatedStorage").Shared.DiceAssets)
+
+local ASSET_NAME = { C09 = "Dicecoin" } -- asset-side name differs from the Display name (Wager)
 
 test("wired L/M dice carry complete model data", function()
 	local rarities = {
-		LegendaryModelData = { "L01", "L02" },
-		MythicModelData = { "M01" },
-		SecretModelData = { "S01" },
+		LegendaryModelData = { "L01", "L02", "L07", "L08", "L09", "L10", "L11" },
+		MythicModelData = { "M01", "M02" },
+		SecretModelData = { "S01", "S02" },
+		NewCommonModelData = { "C08", "C09", "C10", "C11" },
+		NewRareModelData = { "R06", "R07" },
+		NewEpicModelData = { "E11", "E12", "E13", "E14" },
 	}
 	for module, ids in rarities do
 		local data = require(Dice[module])
@@ -18,12 +24,25 @@ test("wired L/M dice carry complete model data", function()
 		expect(count == #ids, module .. " holds exactly its style ids")
 		for _, typeId in ids do
 			local style = data.Styles[typeId]
-			expect(style ~= nil and style.Name == Display.Dice[typeId].Name, typeId .. " style matches Display")
+			expect(
+				style ~= nil and style.Name == (ASSET_NAME[typeId] or Display.Dice[typeId].Name),
+				typeId .. " style matches Display"
+			)
+			local ids = Assets.Models[typeId]
+			expect(ids ~= nil and #ids == 7, typeId .. " has 7 uploaded tiers")
+			for _, assetId in ids or {} do
+				expect(type(assetId) == "number" and assetId > 0, typeId .. " tier asset id")
+			end
+			expect(
+				(Assets.EdgeById[typeId] or Assets.Edge[typeId:sub(1, 1)]) == 4,
+				typeId .. " authored at the 4-stud scale"
+			)
 			local bodies, marks = style.Bodies or data.Bodies, style.Marks or data.Marks
 			expect(#bodies == 7 and #marks == 7, typeId .. " has 7 bodies and marks")
 			expect(type(style.Texture) == "string", typeId .. " texture")
 			local parts = data.Parts[typeId]
-			expect(parts ~= nil and parts.Gem ~= nil and parts.Trim ~= nil, typeId .. " has Gem and Trim")
+			local plain = table.find({ "C", "R" }, typeId:sub(1, 1)) ~= nil -- Common/Rare carry the texture only, no jewel parts
+			expect(parts ~= nil and (plain or (parts.Gem ~= nil and parts.Trim ~= nil)), typeId .. " has Gem and Trim")
 			for name, part in parts do
 				expect(
 					string.match(part.Color, "^#%x%x%x%x%x%x$") ~= nil and #part.Mesh > 0,
@@ -32,5 +51,33 @@ test("wired L/M dice carry complete model data", function()
 				expect(name ~= "ChamferedBody" and name ~= "Pips" and name ~= "Stars", typeId .. " part name clash")
 			end
 		end
+	end
+end)
+
+test("a die with no icon degrades to the tinted roll glyph", function()
+	local Sprites = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Sprites)
+	local QuestLogic =
+		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.QuestLog.QuestLogic)
+	for id, info in Display.Dice do
+		local art, tint = QuestLogic.dieArt(id)
+		expect(type(art) == "string" and art ~= "", id .. " always resolves an image")
+		if Sprites.DieArt[id] == nil then
+			expect(
+				art == Sprites.Icon.Roll and tint == info.Color,
+				id .. " falls back to the Display-tinted roll glyph"
+			)
+		end
+	end
+end)
+
+test("every die renders at DICE_SIZE: edge * scale = 4", function()
+	local Visuals = require(Dice.Visuals)
+	for typeId in Assets.Models do
+		local letter = typeId:sub(1, 1)
+		local edge = Assets.EdgeById[typeId] or Assets.Edge[letter]
+		local shipped = Assets.EdgeById[typeId] == nil and table.find({ "C", "R", "E" }, letter) ~= nil
+		expect(edge == (if shipped then 2.5 else 4), typeId .. " edge")
+		-- applyModel scales the model by anchor size / edge
+		expect(edge * (Visuals.Size(typeId) / edge) == 4, typeId .. " rendered size")
 	end
 end)

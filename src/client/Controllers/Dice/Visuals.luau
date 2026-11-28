@@ -7,6 +7,9 @@ local Epic = require(script.Parent.EpicModelData)
 local Legendary = require(script.Parent.LegendaryModelData)
 local Mythic = require(script.Parent.MythicModelData)
 local Secret = require(script.Parent.SecretModelData)
+local NewCommon = require(script.Parent.NewCommonModelData)
+local NewRare = require(script.Parent.NewRareModelData)
+local NewEpic = require(script.Parent.NewEpicModelData)
 local Assets = require(ReplicatedStorage.Shared.DiceAssets)
 
 local Visuals = {}
@@ -18,7 +21,7 @@ local DICE_SIZE = 4 -- the die is a 4-stud cube (owner 2026-11-26): studs per si
 local PIP = Color3.fromHex("#0E0E0E")
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new()
-local LM_STYLES = { Legendary, Mythic, Secret }
+local LM_STYLES = { Legendary, Mythic, Secret, NewCommon, NewRare, NewEpic } -- ND dice share the epic-layout tables
 local MODEL_WAIT = 60 -- seconds a die waits for its model before keeping the flat fallback
 
 -- A cloned model's mesh and top texture arrive asynchronously, so a die that swaps in the moment its model exists shows
@@ -74,7 +77,7 @@ end
 
 -- Clones every MeshPart of the uploaded model onto the anchor, scaled from the model's authored edge to the anchor.
 local function applyModel(anchor: BasePart, target: Instance, model: Model, typeId: string)
-	local edge = Assets.Edge[typeId:sub(1, 1)]
+	local edge = Assets.EdgeById[typeId] or Assets.Edge[typeId:sub(1, 1)]
 	local scale = anchor.Size.X / edge
 	-- The template offsets are full-size even if the die arrives mid-animation.
 	local owner = anchor:FindFirstAncestorOfClass("Model")

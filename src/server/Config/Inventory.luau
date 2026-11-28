@@ -24,11 +24,46 @@ Inventory.Materials = table.freeze({
 		Description = "Green shards left behind by Verdant Trial enemies.",
 		Sell = 2, -- *tune*
 	}),
-	DieShard = entry({
-		Name = "Dice Shard",
-		Rarity = "Rare",
-		Description = "Select an owned die in the Dice tab to turn one shard into one spare copy.",
+	TabletCommon = entry({
+		Name = "Common Tablet",
+		Rarity = "Common",
+		Description = "Select an owned Common die in the Dice tab to turn one tablet into one spare copy.",
 	}),
+	TabletRare = entry({
+		Name = "Rare Tablet",
+		Rarity = "Rare",
+		Description = "Select an owned Rare die in the Dice tab to turn one tablet into one spare copy.",
+	}),
+	TabletEpic = entry({
+		Name = "Epic Tablet",
+		Rarity = "Epic",
+		Description = "Select an owned Epic die in the Dice tab to turn one tablet into one spare copy.",
+	}),
+	TabletLegendary = entry({
+		Name = "Legendary Tablet",
+		Rarity = "Legendary",
+		Description = "Select an owned Legendary die in the Dice tab to turn one tablet into one spare copy.",
+	}),
+	TabletMythic = entry({
+		Name = "Mythic Tablet",
+		Rarity = "Mythic",
+		Description = "Select an owned Mythic die in the Dice tab to turn one tablet into one spare copy.",
+	}),
+	TabletSecret = entry({
+		Name = "Secret Tablet",
+		Rarity = "Secret",
+		Description = "Select an owned Secret die in the Dice tab to turn one tablet into one spare copy.",
+	}),
+})
+
+-- Tablet material id per die rarity: BagAction "Tablet" spends the die's own rarity tablet for one spare copy of it.
+Inventory.TabletOf = table.freeze({
+	Common = "TabletCommon",
+	Rare = "TabletRare",
+	Epic = "TabletEpic",
+	Legendary = "TabletLegendary",
+	Mythic = "TabletMythic",
+	Secret = "TabletSecret",
 })
 
 Inventory.Items = table.freeze({

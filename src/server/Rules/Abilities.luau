@@ -11,17 +11,21 @@ local Abilities = {}
 local SLOW_CAP, BOSS_SLOW_CAP = 0.60, 0.50
 
 -- Mirror: on summon or merge the die takes the highest pip count on the board (never fewer than it already has).
-function Abilities.Copy(board, cell: number, _now: number)
+-- Returns the cell it copied from (client link effect) or nil when nothing changed.
+function Abilities.Copy(board, cell: number, _now: number): number?
 	local die = board[cell]
 	local own = die and Dice.Types[die.type]
 	if not (own and own.mirror) then
-		return
+		return nil
 	end
+	local source
 	for other, neighbour in board do
 		if other ~= cell and neighbour and neighbour.pip > die.pip then
 			die.pip = neighbour.pip
+			source = other
 		end
 	end
+	return source
 end
 
 -- Enemy status helpers ------------------------------------------------------------
@@ -95,7 +99,7 @@ function Abilities.OnHit(env, state, die, ab, target, now: number): boolean
 end
 
 -- Called once per attack after its shots: chain lightning and piercing damage.
-function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach)
+function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, rec)
 	local enemies = state.enemies
 	if ab.chainEvery and die.hits % ab.chainEvery == 0 then
 		local pool = {}
@@ -123,6 +127,10 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach)
 		end)
 		for i = 2, math.min(#ab.cascade, #behind + 1) do
 			env.damage(state, behind[i - 1], math.max(1, math.floor(amount * ab.cascade[i])))
+			if rec then -- client info only: where the lightning lands (path distance), for the Arc chain beams
+				rec.ChainDistances = rec.ChainDistances or {}
+				table.insert(rec.ChainDistances, behind[i - 1].dist)
+			end
 		end
 	end
 	if ab.pierce then
@@ -188,12 +196,17 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 				end
 			end
 		end
+		if #blasted > 0 then
+			die.detonated = ab.detonate.radius -- client info: the next shot carries Detonated (NewDice/Epics.Amount)
+		end
 	end
 	if ab.pull and due(die, "pull", ab.pull.every, now) then
 		local normal = {}
+		die.pulled = {} -- client info: ids pulled / slowed, announced by a marker record (NewDice/Epics.Timers)
 		for _, e in lane(state, reach) do
 			if e.kind == "Boss" then
 				Abilities.Slow(env, state, e, ab.pull.bossSlow, ab.pull.bossSlowFor, now)
+				table.insert(die.pulled, e.id)
 			else
 				table.insert(normal, e)
 			end
@@ -203,6 +216,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 		end)
 		for i = 1, math.min(ab.pull.count, #normal) do
 			Abilities.Rewind(env, state, normal[i], ab.pull.back, now)
+			table.insert(die.pulled, normal[i].id)
 		end
 	end
 	if ab.rift and due(die, "rift", ab.rift.every, now) then
@@ -290,5 +304,7 @@ function Abilities.SpreadPoison(dead, alive: { any }, now: number)
 		end
 	end
 end
+
+require(script.Parent.NewDice).Attach(Abilities) -- new dice rule groups (Rules/NewDice)
 
 return Abilities

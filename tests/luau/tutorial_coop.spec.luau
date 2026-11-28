@@ -54,9 +54,6 @@ test("tutorial rolls unlock five distinct dice and award the checkpoint gift onc
 	expectEq(profile.Tutorial.Stage, "Done", "tutorial done")
 	expect(profile.Dice.R01 ~= nil, "one Rare")
 	expectEq(profile.Gems, 500, "tutorial gift gems")
-	expectEq(profile.Materials.DieShard, 5, "tutorial gift shards")
+	expectEq(profile.Materials.TabletCommon, 5, "tutorial gift tablets")
 	expect(not Tutorial.Claimed(profile, "P10"), "gift cannot be replayed")
-	local die = profile.Deck[1]
-	expect(Tutorial.Convert(profile, die), "shard converted to an owned die")
-	expectEq(profile.Dice[die].Copies, 1, "one spare copy")
 end)

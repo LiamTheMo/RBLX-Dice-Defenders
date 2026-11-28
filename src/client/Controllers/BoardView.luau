@@ -16,6 +16,10 @@ local DiceVisuals = require(script.Parent.Dice.Visuals)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local PortalFx = require(script.Parent.Effects.PortalFx)
 local LockFx = require(script.Parent.Effects.LockFx)
+local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
+local CommonsFx = require(script.Parent.Effects.NewDice.CommonsFx)
+local RareFx = require(script.Parent.Effects.NewDice.RareFx)
+local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
 
 local BoardView = {}
 
@@ -355,6 +359,16 @@ local function setLook(map: Instance?)
 	end
 end
 
+-- The one merge hook for id-keyed cues (each id belongs to one group, so no die plays two). EpicCues and LegendaryFx keep
+-- their own board-snapshot merge cues: they also reset stateful rings / accents and (Legendary) wait for the shrink swap.
+local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean)
+	local size = DiceVisuals.Size(id)
+	local cf = CFrame.new(cellPosition + Vector3.new(0, size + Layout.PadTop - Layout.Y, 0))
+	for _, group in { CommonsFx, RareFx, MythicSecretFx } do
+		group.Merge(id, cf, reduced, size / 5)
+	end
+end
+
 local function render(snapshot)
 	local previous = board
 	playing = snapshot.Phase == "Playing"
@@ -382,6 +396,9 @@ local function render(snapshot)
 			end
 			if die.key ~= parts[i] then
 				die.key = parts[i]
+				if before and entry.P > before.P then -- pips grew: a merge landed here
+					mergeCues(entry.T, Layout.CellPosition(i, seat, arenaKey), still)
+				end
 				if not still and before and entry.P > before.P then
 					animateDie(die, now, true, entry)
 				else
@@ -422,11 +439,16 @@ local function render(snapshot)
 			local key = entry.T .. entry.P
 			if die.key ~= key then
 				die.key = key
+				if die.mergeT == entry.T and entry.P > die.mergeP then
+					mergeCues(entry.T, Layout.CellPosition(i, 3 - seat, arenaKey), still)
+				end
+				die.mergeT, die.mergeP = entry.T, entry.P
 				applyDie(die, entry)
 			end
 			die.model.Parent = diceFolder
 		elseif die then
 			die.model.Parent = nil
+			die.mergeT = nil
 		end
 	end
 	local mine, theirs = {}, {}
@@ -442,6 +464,8 @@ local function render(snapshot)
 	LockFx.Sync("ally", theirs, function(cell)
 		return Layout.CellPosition(cell, 3 - seat, arenaKey)
 	end)
+	LegendaryFx.Sync(board, seat, arenaKey, if playing then snapshot.Wave else nil, true) -- L07..L11 floating accents + merge cues
+	LegendaryFx.Sync(ally, 3 - seat, arenaKey, nil, false)
 	refreshPads()
 end
 

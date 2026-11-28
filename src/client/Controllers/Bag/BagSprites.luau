@@ -131,6 +131,12 @@ return {
 	-- New-art icons (Assets/UI/new/bag menu/export, tools/slice_bag_new.py), one per real Config/Inventory entry.
 	-- Ids stay "" until uploaded: BagLogic.iconFor then keeps the older icon, so nothing renders blank meanwhile.
 	MatSprout = { Image = "rbxassetid://134661070927650", Size = Vector2.new(306, 210) }, -- Bag_MatSprout.png
+	MatTabletCommon = { Image = "rbxassetid://71418332317073", Size = Vector2.new(406, 367) }, -- Tablet_Common.png
+	MatTabletRare = { Image = "rbxassetid://106657114393679", Size = Vector2.new(409, 369) }, -- Tablet_Rare.png
+	MatTabletEpic = { Image = "rbxassetid://70402446920251", Size = Vector2.new(411, 381) }, -- Tablet_Epic.png
+	MatTabletLegendary = { Image = "rbxassetid://79022711218877", Size = Vector2.new(395, 405) }, -- Tablet_Legendary.png
+	MatTabletMythic = { Image = "rbxassetid://111775903553026", Size = Vector2.new(416, 433) }, -- Tablet_Mythic.png
+	MatTabletSecret = { Image = "rbxassetid://120555559290141", Size = Vector2.new(419, 434) }, -- Tablet_Secret.png
 	ItemXpTicket = { Image = "rbxassetid://102844076473765", Size = Vector2.new(279, 202) }, -- Bag_ItemXpTicket.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png

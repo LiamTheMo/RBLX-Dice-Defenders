@@ -28,7 +28,7 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 			code = nil
 		end
 	else
-		ok, code = Tutorial.Convert(profile, dieId)
+		return false, "WrongTutorialStep"
 	end
 	if ok then
 		ProfileService.MarkChanged(player)

@@ -421,8 +421,11 @@ local function fireCommon(
 			end
 			stopTrails()
 			releaseParts(cores)
+			local spareRing = tier == "Low" -- Low keeps the first ring so the hit stays readable
 			for _, def in style.hits do
-				if Fx.LayerAllowed(tier, def.layer) then
+				local lowRing = spareRing and def.layer == "ring"
+				if Fx.LayerAllowed(tier, def.layer) or lowRing then
+					spareRing = spareRing and not lowRing
 					local part = Fx.Part(def.mesh, {
 						Parent = parent,
 						Color = def.color,
@@ -499,6 +502,9 @@ local function fireCommon(
 	return true, true
 end
 
+local VOLLEY_LANES = { 0, -1, 1 }
+local volley = { cell = 0, seat = 0, at = 0, n = 0 }
+
 function Projectiles.Fire(parent: Folder, enemy, attack, reducedMotion: boolean, onImpact: () -> ()): (boolean, boolean)
 	local common = ProjectileStyles[attack.Type]
 	if common then
@@ -511,12 +517,48 @@ function Projectiles.Fire(parent: Folder, enemy, attack, reducedMotion: boolean,
 	if not style or (attack.Distance == nil and not style.impactOnly) then
 		return false, false
 	end
-	local handled, hasImpact = fire(parent, enemy, attack, reducedMotion, style, 0, onImpact)
+	local lane = 0
 	if attack.Type == "R03" then
-		fire(parent, enemy, attack, reducedMotion, style, -1, nil)
-		fire(parent, enemy, attack, reducedMotion, style, 1, nil)
+		-- the server sends one record per bolt: fan the records of one attack over three lanes
+		local now = os.clock()
+		volley.n = if volley.cell == attack.Cell
+				and volley.seat == attack.Seat
+				and now - volley.at < 0.05
+			then volley.n + 1
+			else 0
+		volley.cell, volley.seat, volley.at = attack.Cell, attack.Seat, now
+		lane = VOLLEY_LANES[volley.n % 3 + 1]
 	end
-	return handled, hasImpact
+	return fire(parent, enemy, attack, reducedMotion, style, lane, onImpact)
+end
+
+-- Id = 0 marker records of events with no shot: E02 Mirror copy (CopiedCell) and L02 Forge (TransformedCell) fly a
+-- damage-less shot between the two dice; E03 Gravity (PullIds + PullUntil) starts the vortex under each pulled enemy.
+function Projectiles.Marker(parent: Folder, record, reducedMotion: boolean, enemies)
+	local style = styles[record.Type]
+	if not style then
+		return
+	end
+	if record.CopiedCell or record.TransformedCell then
+		-- no enemy: the folder stands in as the target (only its Parent is read); the redirect overrides the aim
+		local stub = { part = parent, speed = 0, spawnAt = 0, lift = 0, hp = 0 }
+		stub.seat, stub.playerCount = record.Seat, record.Arena or record.PlayerCount
+		fire(parent, stub, record, reducedMotion, style, 0, nil)
+	elseif record.PullIds then
+		for _, id in record.PullIds do
+			local e = enemies[id]
+			if e and e.part.Parent then
+				local at = e.part.Position
+				RarityEffects.StartStatus({
+					style = style,
+					target = e.part,
+					parent = parent,
+					attack = record,
+					ground = Vector3.new(at.X, ROUTE_TOP, at.Z),
+				})
+			end
+		end
+	end
 end
 
 local function advance(shot, dt: number, camera: Camera)

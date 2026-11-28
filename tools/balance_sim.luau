@@ -184,7 +184,9 @@ local function batch(name, deck, bot, quiet, critBonus)
 	table.sort(waves)
 	print("  all: " .. table.concat(waves, " "))
 	local m = waves[(#waves + 1) // 2]
-	print(`{name} [crit +{critBonus or 0}%]: deck={table.concat(deck, ",")} lost wave min/median/max = {waves[1]}/{m}/{waves[#waves]}`)
+	print(
+		`{name} [crit +{critBonus or 0}%]: deck={table.concat(deck, ",")} lost wave min/median/max = {waves[1]}/{m}/{waves[#waves]}`
+	)
 	local cleared = 0
 	for _, w in waves do
 		cleared += if w > 10 then 1 else 0
@@ -270,7 +272,9 @@ test("sim", function()
 	scenario("starter C lv9", Dice.Deck, 9)
 	scenario("starter C lv15", Dice.Deck, "top")
 	scenario("4C+1R lv1", { "C01", "C02", "C03", "C04", "R01" }, 1)
+	scenario("4C+1R07 lv1", { "C01", "C02", "C03", "C04", "R07" }, 1)
 	scenario("4C+1E lv1", { "C01", "C02", "C03", "C04", "E01" }, 1)
+	scenario("4C+1E13 Mint lv1", { "C01", "C02", "C03", "C04", "E13" }, 1)
 	scenario("rares lv1", R, 1)
 	scenario("rares lv7", R, 7)
 	scenario("rares top", R, "top", 7)

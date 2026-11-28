@@ -34,6 +34,9 @@ function Economy.TryChange(record: any, key: any, delta: any): (boolean, string?
 	if not ok then
 		return false, result
 	end
+	if key == "mp" and delta > 0 then
+		record.mpEarned = (record.mpEarned or 0) + delta -- income counter (L11 Vault's dividend base); spending never lowers it
+	end
 	record[key] = result
 	return true, nil
 end

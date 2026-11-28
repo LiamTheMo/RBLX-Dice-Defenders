@@ -230,7 +230,7 @@ Dice.Pending = table.freeze({
 		rarity = "Common",
 		base = 150,
 		rate = 1.00,
-		wager = frozen({ min = 0.4, max = 2.6 }),
+		wager = frozen({ min = 0.4, max = 2.6, skew = 8 / 3 }), -- mult = min + (max - min) * u^skew, mean 1.0
 		description = "Every hit rolls between 40% and 260% of its damage, 100% on average.",
 	}),
 	C10 = frozen({ -- 130
@@ -270,7 +270,7 @@ Dice.Pending = table.freeze({
 		rarity = "Epic",
 		base = 2800,
 		rate = 1.00,
-		pctHit = frozen({ every = 4, pct = 0.03, bossMul = 0.25 }),
+		pctHit = frozen({ every = 4, pct = 0.03, bossMul = 0.25, bruteCap = 6 }), -- bruteCap: chunk <= 6 x the base hit (tune)
 		description = "Every 4th hit deals 3% of the enemy's current health (a quarter of that on bosses).",
 	}),
 	E12 = frozen({ -- 2900
@@ -318,8 +318,8 @@ Dice.Pending = table.freeze({
 		rarity = "Legendary",
 		base = 17000,
 		rate = 1.00,
-		link = frozen({ count = 6, bossLinked = false, bruteShare = 0.5 }),
-		description = "Links 6 enemies and shares damage between them. Bosses are never linked; Brutes share half.",
+		link = frozen({ count = 6, bossLinked = false, bruteShare = 0.5, share = 0.15, expires = 5 }), -- share/expires: rulings L09
+		description = "Links up to 6 enemies and shares 15% of its damage to each of the others. Bosses are never linked; Brutes share half.",
 	}),
 	L10 = frozen({ -- 16000
 		name = "Prism",
@@ -334,8 +334,8 @@ Dice.Pending = table.freeze({
 		rarity = "Legendary",
 		base = 16000,
 		rate = 1.00,
-		vault = frozen({ interest = 0.05, powerUpDiscount = 0.15 }),
-		description = "+5% MP interest, and Power Up costs 15% less.",
+		vault = frozen({ interest = 0.05, powerUpDiscount = 0.15 }), -- interest = dividend on MP earned per 2 s (rulings L11)
+		description = "Pays 5% extra on the MP you earn, and Power Up costs 15% less.",
 	}),
 	M02 = frozen({ -- 8500
 		name = "Eclipse",
@@ -354,5 +354,34 @@ Dice.Pending = table.freeze({
 		description = "Every 30 s deals 10% of current health to every enemy (2.5% on bosses).",
 	}),
 })
+
+-- Released dice: ids moved from Pending to Types (art, Display + DiceAssets rows, rule in Rules/NewDice and a
+-- DiceClasses scale exist). Append an id here to release a die; nothing else in this file changes.
+local RELEASED = {
+	"C08",
+	"C09",
+	"C10",
+	"C11",
+	"R06",
+	"R07",
+	"M02",
+	"S02",
+	"E11",
+	"E12",
+	"E13",
+	"E14",
+	"L07",
+	"L08",
+	"L09",
+	"L10",
+	"L11",
+}
+do
+	local types, pending = table.clone(Dice.Types), table.clone(Dice.Pending)
+	for _, id in RELEASED do
+		types[id], pending[id] = pending[id], nil
+	end
+	Dice.Types, Dice.Pending = table.freeze(types), table.freeze(pending)
+end
 
 return table.freeze(Dice)

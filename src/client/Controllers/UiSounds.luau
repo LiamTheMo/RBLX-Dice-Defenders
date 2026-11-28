@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
+local NetClient = require(script.Parent.NetClient)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 -- Menus report Open/Close (Shell does); a button press only says "something was clicked".
@@ -9,10 +10,17 @@ local UiSounds = {}
 local OPEN_ID = 86983927654993
 local CLOSE_ID = 81748023213695
 local CLICK_ID = 103427166722360
+local STINGER_IDS = { Victory = 74531418914980, Defeat = 104867204342762, GameOver = 136323057125162 }
+local LEAK_ID = 101039008689312
+local BGM_ID = 81341959202136
+local BGM_GAIN = 0.25 -- battle music sits under the SFX
 
 local openSound: AudioPlayer?
 local closeSound: AudioPlayer?
 local clickSound: AudioPlayer?
+local stingers: { [string]: AudioPlayer } = {}
+local leakSound: AudioPlayer?
+local bgm: AudioPlayer?
 local opened, closed, clicked, pending = false, false, false, false
 
 local function createSound(name: string, id: number, output: AudioDeviceOutput): AudioPlayer
@@ -29,11 +37,11 @@ local function createSound(name: string, id: number, output: AudioDeviceOutput):
 	return sound
 end
 
-local function play(sound: AudioPlayer?)
+local function play(sound: AudioPlayer?, setting: string?)
 	if not sound then
 		return
 	end
-	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("interfaceVolume") / 10000
+	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get(setting or "interfaceVolume") / 10000
 	if volume > 0 and sound.IsReady then
 		sound.Volume = volume
 		sound.TimePosition = 0
@@ -70,6 +78,31 @@ function UiSounds.MenuClosed()
 	note()
 end
 
+-- kind: Results view Kind. Victory / Defeat are the 1v1 stingers; Summary (solo / co-op) plays GameOver.
+function UiSounds.MatchEnded(kind: string)
+	play(stingers[if kind == "Summary" then "GameOver" else kind], "sfxVolume")
+end
+
+function UiSounds.Leak()
+	play(leakSound, "sfxVolume")
+end
+
+local function syncBgm(snapshot)
+	local music = bgm
+	if not music then
+		return
+	end
+	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("musicVolume") / 10000 * BGM_GAIN
+	music.Volume = volume
+	if snapshot.Phase == "Playing" and volume > 0 then
+		if not music.IsPlaying and music.IsReady then
+			music:Play()
+		end
+	elseif music.IsPlaying then
+		music:Stop()
+	end
+end
+
 function UiSounds.Start()
 	local output = Instance.new("AudioDeviceOutput")
 	output.Name = "UiAudio"
@@ -78,6 +111,17 @@ function UiSounds.Start()
 	openSound = createSound("UiOpen", OPEN_ID, output)
 	closeSound = createSound("UiClose", CLOSE_ID, output)
 	clickSound = createSound("UiClick", CLICK_ID, output)
+	for name, id in STINGER_IDS do
+		stingers[name] = createSound("Match" .. name, id, output)
+	end
+	leakSound = createSound("EnemyLeak", LEAK_ID, output)
+	local music = createSound("BattleMusic", BGM_ID, output)
+	music.Looping = true
+	bgm = music
+	NetClient.State:Connect(syncBgm)
+	if NetClient.Last then
+		syncBgm(NetClient.Last)
+	end
 
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
 	local connections: { [Instance]: RBXScriptConnection } = {}

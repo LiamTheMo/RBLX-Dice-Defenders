@@ -11,7 +11,7 @@ Tutorial.TargetWave = 10
 Tutorial.GiftMilestone = "P10"
 local gift = Milestones.ById[Tutorial.GiftMilestone].Reward
 Tutorial.GiftGems = gift.Gems
-Tutorial.GiftShards = gift.Materials.DieShard
+Tutorial.GiftTablets = gift.Materials.TabletCommon
 
 local STARTERS = Dice.Deck
 local STAGES = { Play = true, Choose = true, Gift = true, Done = true }
@@ -47,9 +47,6 @@ function Tutorial.Shape(action: any, dieId: any): boolean
 	if type(dieId) ~= "string" then
 		return false
 	end
-	if action == "Convert" then
-		return #dieId >= 1 and #dieId <= 8
-	end
 	return dieId == "" and (action == "Roll" or action == "End" or action == "Continue")
 end
 
@@ -67,7 +64,7 @@ function Tutorial.View(profile)
 		Gems = (#STARTERS - rolls) * Tutorial.RollCost,
 		TargetWave = Tutorial.TargetWave,
 		GiftGems = Tutorial.GiftGems,
-		GiftShards = Tutorial.GiftShards,
+		GiftTablets = Tutorial.GiftTablets,
 	}
 end
 
@@ -129,15 +126,6 @@ function Tutorial.Claimed(profile, id: string): boolean
 	end
 	profile.Tutorial.Stage = "Done"
 	return true
-end
-
-function Tutorial.Convert(profile, id: string): (boolean, string?)
-	if not profile.Dice[id] or not Dice.Types[id] then
-		return false, "NotOwned"
-	elseif profile.Locked.DieShard then
-		return false, "Locked"
-	end
-	return Rewards.Apply(profile, { Dice = { [id] = 1 }, Materials = { DieShard = -1 } })
 end
 
 return table.freeze(Tutorial)

@@ -93,6 +93,7 @@ function Results:Render(snap)
 		self._open = true
 		self._view:Show()
 		UiSounds.MenuOpened()
+		UiSounds.MatchEnded(v.Kind)
 	end
 end
 

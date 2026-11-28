@@ -45,6 +45,26 @@ local scale = {
 	C07 = function(c)
 		return { chainEvery = pick(c, 4, { { 8, 3 }, { 15, 2 } }) }
 	end,
+	-- C08..C11 ramps are *tune* guesses (no owner class table yet): about +20-45% on the perk by class 15.
+	C08 = function(c)
+		local bonus = ramp(c, 1, 1.6, 0.02)
+		return { vsKind = { Brute = bonus, Boss = bonus } }
+	end,
+	C09 = function(c)
+		local wager = table.clone(Dice.Types.C09.wager)
+		wager.min = ramp(c, 1, 0.4, 0.02)
+		return { wager = wager }
+	end,
+	C10 = function(c)
+		local root = table.clone(Dice.Types.C10.root)
+		root.chance = ramp(c, 1, 0.08, 0.005)
+		return { root = root }
+	end,
+	C11 = function(c)
+		local splash = table.clone(Dice.Types.C11.splash)
+		splash.mul = ramp(c, 1, 0.5, 0.02)
+		return { splash = splash }
+	end,
 	R01 = function(c)
 		return {
 			slowChance = ramp(c, 3, 0.20, 0.015),
@@ -83,6 +103,25 @@ local scale = {
 			detonate = { every = pick(c, 6, { { 11, 5 }, { 15, 4 } }), radius = ramp(c, 5, 10, 0.5) },
 		}
 	end,
+	-- E11..E14 ramps are *tune* guesses (no owner class table yet), Epic class 5..15.
+	E11 = function(c)
+		local p = table.clone(Dice.Types.E11.pctHit)
+		p.pct = ramp(c, 5, 0.03, 0.002)
+		return { pctHit = p }
+	end,
+	E12 = function(c)
+		return { tether = { count = 3, share = ramp(c, 5, 0.3, 0.01) } }
+	end,
+	E13 = function(c)
+		local mint = table.clone(Dice.Types.E13.mint)
+		mint.every = pick(c, 10, { { 11, 9 }, { 15, 8 } })
+		return { mint = mint }
+	end,
+	E14 = function(c)
+		local surge = table.clone(Dice.Types.E14.surge)
+		surge.speed = ramp(c, 5, 0.5, 0.01)
+		return { surge = surge }
+	end,
 	E03 = function(c)
 		local pull = Dice.Types.E03.pull
 		return {
@@ -106,11 +145,48 @@ local scale = {
 	L02 = function(c)
 		return { forge = { every = pick(c, 4, { { 11, 3 }, { 15, 2 } }), gap = pick(c, 5, { { 15, 3 } }) } }
 	end,
+	-- L07..L11 ramps are *tune* guesses (no owner class table yet), Legendary class 7..15.
+	L07 = function(c)
+		local p = table.clone(Dice.Types.L07.pctHit)
+		p.pct = ramp(c, 7, p.pct, 0.001)
+		return { pctHit = p }
+	end,
+	L08 = function(c)
+		local g = table.clone(Dice.Types.L08.growth)
+		g.perWave = ramp(c, 7, g.perWave, 0.001)
+		return { growth = g }
+	end,
+	L09 = function(c)
+		local link = table.clone(Dice.Types.L09.link)
+		link.share = ramp(c, 7, link.share, 0.01)
+		return { link = link }
+	end,
+	L10 = function(c)
+		local relay = table.clone(Dice.Types.L10.relay)
+		relay.every = pick(c, relay.every, { { 11, 11 }, { 15, 10 } })
+		return { relay = relay }
+	end,
+	L11 = function(c)
+		local vault = table.clone(Dice.Types.L11.vault)
+		vault.interest = ramp(c, 7, vault.interest, 0.003)
+		return { vault = vault }
+	end,
 	S01 = function(c)
 		local fire = table.clone(Dice.Types.S01.wyrmfire)
 		fire.every = pick(c, 12, { { 15, 9 } })
 		fire.pct = ramp(c, 11, 0.004, 0.0005)
 		return { pierce = pick(c, 3, { { 13, 4 }, { 15, 5 } }), wyrmfire = fire }
+	end,
+	-- M02/S02 ramps are *tune* guesses (no owner class table yet): +1% Eclipse bonus, +0.5% Doomsday chunk per class.
+	M02 = function(c)
+		local eclipse = table.clone(Dice.Types.M02.eclipse)
+		eclipse.bonus = ramp(c, 9, 0.5, 0.01)
+		return { eclipse = eclipse }
+	end,
+	S02 = function(c)
+		local doom = table.clone(Dice.Types.S02.doom)
+		doom.pct = ramp(c, 11, 0.10, 0.005)
+		return { doom = doom }
 	end,
 }
 
@@ -178,6 +254,18 @@ local shown = {
 	C07 = function(v)
 		return { { "Chain Every", v.chainEvery, " hits" } }
 	end,
+	C08 = function(v)
+		return { { "Brute/Boss Bonus", pct(v.vsKind.Brute - 1), "%" } }
+	end,
+	C09 = function(v)
+		return { { "Min Roll", pct(v.wager.min), "%" }, { "Max Roll", pct(v.wager.max), "%" } }
+	end,
+	C10 = function(v)
+		return { { "Root Chance", pct(v.root.chance), "%" }, { "Root Time", tenth(v.root.duration), "s" } }
+	end,
+	C11 = function(v)
+		return { { "Splash", pct(v.splash.mul), "%" }, { "Splash Radius", v.splash.radius } }
+	end,
 	R01 = function(v)
 		return { { "Slow Chance", pct(v.slowChance), "%" }, { "Freeze Every", v.freezeEvery, " hits" } }
 	end,
@@ -193,12 +281,30 @@ local shown = {
 	R05 = function(v)
 		return { { "Aura", pct(v.aura.base), "%" } }
 	end,
+	R06 = function(v)
+		return { { "Max Stacks", v.mark.maxStacks }, { "Per Stack", pct(v.mark.perStack), "%" } }
+	end,
+	R07 = function(v)
+		return { { "Kill MP Bonus", pct(v.killMp), "%" } }
+	end,
 	E01 = function(v)
 		return {
 			{ "Burn Time", tenth(v.burn.duration), "s" },
 			{ "Blast Every", v.detonate.every, "s" },
 			{ "Blast Radius", tenth(v.detonate.radius) },
 		}
+	end,
+	E11 = function(v)
+		return { { "Chunk", pct(v.pctHit.pct), "%" }, { "Chunk Every", v.pctHit.every, " hits" } }
+	end,
+	E12 = function(v)
+		return { { "Shared", pct(v.tether.share), "%" }, { "Tethered", v.tether.count } }
+	end,
+	E13 = function(v)
+		return { { "MP Every", v.mint.every, "s" }, { "MP", v.mint.mp } }
+	end,
+	E14 = function(v)
+		return { { "Surge Every", v.surge.every, "s" }, { "Attack Speed", pct(v.surge.speed), "%" } }
 	end,
 	E03 = function(v)
 		return {
@@ -218,12 +324,33 @@ local shown = {
 	L02 = function(v)
 		return { { "Free Die Every", v.forge.every, " merges" }, { "Free Die Gap", v.forge.gap, "s" } }
 	end,
+	L07 = function(v)
+		return { { "Hit Chunk", pct(v.pctHit.pct), "% HP" }, { "Chunk Every", v.pctHit.every, " hits" } }
+	end,
+	L08 = function(v)
+		return { { "Growth", pct(v.growth.perWave), "%/wave" } }
+	end,
+	L09 = function(v)
+		return { { "Linked", v.link.count }, { "Shared", pct(v.link.share), "%" } }
+	end,
+	L10 = function(v)
+		return { { "Relay Every", v.relay.every, "s" } }
+	end,
+	L11 = function(v)
+		return { { "MP Bonus", pct(v.vault.interest), "%" }, { "Power Up Discount", pct(v.vault.powerUpDiscount), "%" } }
+	end,
 	S01 = function(v)
 		return {
 			{ "Pierce", v.pierce },
 			{ "Wyrmfire Every", v.wyrmfire.every, "s" },
 			{ "Wyrmfire Burn", math.floor(v.wyrmfire.pct * 10000 + 0.5) / 100, "%/s" },
 		}
+	end,
+	M02 = function(v)
+		return { { "Damage Bonus", pct(v.eclipse.bonus), "%" }, { "Boss Bonus", pct(v.eclipse.bossBonus), "%" } }
+	end,
+	S02 = function(v)
+		return { { "Chunk", pct(v.doom.pct), "%" }, { "Boss Chunk", pct(v.doom.bossPct), "%" } }
 	end,
 }
 

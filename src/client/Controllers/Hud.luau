@@ -8,8 +8,10 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
+local TweenService = game:GetService("TweenService")
 
 local NetClient = require(script.Parent.NetClient)
+local UiSounds = require(script.Parent.UiSounds)
 local Preload = require(script.Parent.Preload)
 local Chrome = require(script.Parent.Bag.Chrome)
 local HudLogic = require(script.Parent.HudLogic)
@@ -315,6 +317,8 @@ local function line(parent: Instance, props: { [string]: any }, str: string, siz
 	return strip, t
 end
 
+local vignette: { Frame } = {} -- leak flash edge strips
+
 local function build()
 	gui = make("ScreenGui", {
 		Name = "Hud",
@@ -324,8 +328,34 @@ local function build()
 		IgnoreGuiInset = true, -- deliberate: safe-area handled by DeviceSafeInsets; top bar is centred, clear of core buttons
 	})
 	ui = { SlotList = {} }
+	table.clear(vignette)
 
 	ui.Root = make("Frame", { Name = "Root", BackgroundTransparency = 1 }, gui)
+	-- Red screen-edge vignette flashed on a leak: four edge strips, each a red gradient fading inward.
+	for _, edge in
+		{
+			{ UDim2.new(1, 0, 0.2, 0), UDim2.fromScale(0, 0), 90 },
+			{ UDim2.new(1, 0, 0.2, 0), UDim2.fromScale(0, 0.8), 270 },
+			{ UDim2.new(0.12, 0, 1, 0), UDim2.fromScale(0, 0), 0 },
+			{ UDim2.new(0.12, 0, 1, 0), UDim2.fromScale(0.88, 0), 180 },
+		}
+	do
+		local strip = make("Frame", {
+			Name = "LeakVignette",
+			Size = edge[1],
+			Position = edge[2],
+			BackgroundColor3 = Color3.fromRGB(220, 20, 20),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Active = false,
+			ZIndex = 50,
+		}, gui)
+		make("UIGradient", {
+			Rotation = edge[3],
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+		}, strip)
+		table.insert(vignette, strip)
+	end
 	ui.Scale = make("UIScale", {}, ui.Root)
 
 	-- Top centre: status bar, then the wave / boss countdown lines.
@@ -353,6 +383,7 @@ local function build()
 	}, top)
 	ui.Wave = text(ui.Bar, { Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K) }, 48, 190 * BAR_K)
 	ui.MP = text(ui.Bar, {
+		Name = "MpText", -- MpFlight's coin target
 		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),
 		TextColor3 = CYAN,
 	}, 48, 190 * BAR_K)
@@ -837,7 +868,26 @@ local function updateCountdowns()
 	ui.TrackBox.Visible = snap.Phase == "Playing" and mode ~= "Duel" -- a Duel has a boss every round: nothing to track
 end
 
+local lastLives: number? -- own lives while Playing; a drop is a leak
+
+local function flashVignette()
+	for _, edge in vignette do
+		edge.BackgroundTransparency = 0
+		TweenService:Create(
+			edge,
+			TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ BackgroundTransparency = 1 }
+		):Play()
+	end
+end
+
 local function render(snap)
+	local lives = if snap.Phase == "Playing" and type(snap.Lives) == "number" then snap.Lives else nil
+	if lives and lastLives and lives < lastLives then
+		UiSounds.Leak()
+		flashVignette()
+	end
+	lastLives = lives
 	local phase = snap.Phase
 	local message = MESSAGES[phase] or if Preload.Done then nil else "Loading\u{2026}" -- hold until every menu's art is in
 	ui.Message.Visible = message ~= nil

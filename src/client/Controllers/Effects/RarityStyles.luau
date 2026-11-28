@@ -214,7 +214,7 @@ Profiles.R03 = {
 		{ c0 = hex("FF3B3B"), c1 = hex("B7192A"), width = 0.3, length = 2.0, life = 0.15, light = 0.8 },
 	},
 	impact = {
-		star("Volley_Flash", 1, hex("FFF6F6"), 0.06, 0.13, nil, { when = "laneZero" }),
+		star("Volley_Flash", 1, hex("FFF6F6"), 0.06, 0.13),
 		{
 			role = "ring",
 			mesh = "Volley_Ring",
@@ -224,7 +224,6 @@ Profiles.R03 = {
 			opacity = curve({ 0, 1 }, { 0.1, 1 }, { 0.3, 0 }),
 			colors = { hex("FF7A7A"), hex("FF3B3B"), hex("B7192A") },
 			dur = 0.3,
-			when = "laneZero",
 		},
 	},
 	supportLoad = 0.75, -- support layers only borrow while Fx.Live() is under this share of the global cap
@@ -678,8 +677,8 @@ Profiles.M01 = {
 		},
 	},
 	impact = {
-		star("Fx_Star8", 4.0, Color3.new(1, 1, 1), 0.03, 0.05, 0.4, {
-			opacity = curve({ 0, 0.95 }, { 0.015, 0.45 }, { 0.025, 0.2 }, { 0.046, 0 }),
+		star("Fx_Star8", 4.0, Color3.new(1, 1, 1), 0.03, 0.12, 0.4, {
+			opacity = curve({ 0, 0.95 }, { 0.03, 0.6 }, { 0.12, 0, "quadOut" }),
 			critical = 1.22,
 		}),
 		{
@@ -793,5 +792,7 @@ RarityStyles.Styles = {
 	L02 = style("L02", "Forge", "Diamond", "FFD34D", "FF8A00", "FF8A00", "C24B00", "FFF7B2"),
 	M01 = style("M01", "Astral", "Star", "F7B6FF", "5E6BFF", "B967FF", "1B0D4A", "FFFFFF"),
 }
+
+require(script.Parent.NewDiceStyles).merge(RarityStyles.Styles, Profiles, style, curve) -- new dice registry
 
 return RarityStyles
