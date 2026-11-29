@@ -7,7 +7,7 @@ local Dice = require(Server.Config.Dice)
 local Enemies = require(Server.Config.Enemies)
 
 test("new non-Common dice and C08 carry Distance and Flight on their shots", function()
-	for _, id in { "C08", "R06", "R07", "E11", "E12", "E13", "E14", "L07", "L08", "L09", "L10", "L11", "M02", "S02" } do
+	for _, id in { "C08", "R06", "R07", "E11", "E12", "E13", "E14", "L07", "L08", "L09", "L10", "L11", "M02", "S01", "S02" } do
 		local state = Match.New(1, Random.new(11), 0, Dice.Deck)
 		state.wave, state.waveState, state.queue, state.qi, state.nextSpawnAt =
 			1, "Active", { { kind = "Grunt", hp = 20 } }, 1, math.huge

@@ -13,6 +13,8 @@ local BossAbilityPlayer = require(script.Parent.BossAbilityPlayer)
 local NetClient = require(script.Parent.NetClient)
 local Projectiles = require(script.Parent.Effects.Projectiles)
 local RarityEffects = require(script.Parent.Effects.RarityEffects)
+local DiceWiring = require(script.Parent.Effects.DiceWiring)
+local DiceVisuals = require(script.Parent.Dice.Visuals)
 local DamageText = require(script.Parent.Effects.DamageText)
 local RareFx = require(script.Parent.Effects.NewDice.RareFx)
 local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
@@ -25,6 +27,7 @@ local EnemyView = {}
 local SIZES = { Grunt = 2.4, Runner = 1.8, Brute = 3.4, Boss = 7 }
 local TRACER_MAX = 40
 local TRACER_SECONDS = 0.12
+local GROUND_Y = Layout.Y - 0.8 + 0.05 -- flat dice-effect layers sit just over the route cap (Projectiles GROUND_Y)
 
 local HIT_SOUND_IDS = {
 	137084730581181,
@@ -257,18 +260,22 @@ local function fire(record)
 			DamageText.Add(record.Id, e.part.Position, record.Damage, record.Critical)
 		end
 	end
-	if record.Hx then -- R06 Hex: stacks after this hit, shown when the shot lands
+	if record.Hx and not (effectsEnabled and Projectiles.Owns(record, "Hx")) then -- R06 Hex: stacks after this hit, shown when the shot lands (the new status replaces it)
 		RareFx.HexMark(e, record.Hx, if effectsEnabled then record.Flight else nil, SettingsLogic.get("reducedMotion"))
 	end
-	if record.Ecl and effectsEnabled then -- M02 Eclipse boosted this shot: red "+50%" glow ("+25%" bosses) once it lands
+	if record.Ecl and effectsEnabled and not Projectiles.Owns(record, "Ecl") then -- M02 Eclipse boosted this shot: red "+50%" glow ("+25%" bosses) once it lands
 		MythicSecretFx.Boost(e, SettingsLogic.get("reducedMotion"), record.Flight)
 	end
 	local handled, hasImpact
 	if effectsEnabled then
-		handled, hasImpact = Projectiles.Fire(tracerFolder, e, record, SettingsLogic.get("reducedMotion"), playHitSound)
+		handled, hasImpact =
+			Projectiles.Fire(tracerFolder, e, record, SettingsLogic.get("reducedMotion"), playHitSound, enemies)
 	end
 	if not hasImpact then
 		playHitSound()
+	end
+	if effectsEnabled then
+		DiceWiring.Record(record) -- per-die cue fields of the new profiles (Reap, Sk, Gw, Tt, Nx, Sh ...)
 	end
 	LegendaryFx.OnRecord(record, e) -- L07..L11 trigger / status cues from the F-record fields (and Id = 0 markers via onBatch)
 	if handled or not effectsEnabled then
@@ -296,7 +303,9 @@ local function onMarker(record)
 	LegendaryFx.OnRecord(record, nil)
 	if SettingsLogic.get("projectileEffects") then
 		MythicSecretFx.Marker(record, SettingsLogic.get("reducedMotion"), enemies)
-		Projectiles.Marker(tracerFolder, record, SettingsLogic.get("reducedMotion"), enemies) -- E02 / E03 / L02
+		if not DiceWiring.Record(record) then -- E02 / E03 / L02 and the Id = 0 cues of the new profiles
+			Projectiles.Marker(tracerFolder, record, SettingsLogic.get("reducedMotion"), enemies)
+		end
 	end
 end
 
@@ -333,6 +342,9 @@ local function onBatch(batch)
 		local e = enemies[record.Id]
 		if e and record.Why == "Kill" then
 			RareFx.Kill(e, record, NetClient.Last and NetClient.Last.Seat or 1, SettingsLogic.get("reducedMotion")) -- R07 Tithe
+			if SettingsLogic.get("projectileEffects") then
+				Projectiles.Kill(record, e, enemies, SettingsLogic.get("reducedMotion"), tracerFolder) -- R04 poison spread
+			end
 			e.dead = true
 			settle(record.Id, e, now)
 		else
@@ -429,6 +441,77 @@ function EnemyView.Start()
 	tracerFolder.Parent = root
 
 	DamageText.Start(root)
+	DiceWiring.setWorld({
+		parent = tracerFolder,
+		reduced = function()
+			return SettingsLogic.get("reducedMotion")
+		end,
+		size = DiceVisuals.Size,
+		cols = Layout.COLS,
+		enemy = function(id: number)
+			return enemies[id]
+		end,
+		cellCf = function(side: number, cell: number, arenaKey, up: number)
+			local c = Layout.CellPosition(cell, side, arenaKey)
+			return CFrame.new(c.X, Layout.PadTop + up, c.Z)
+		end,
+		atPart = function(part: BasePart)
+			return CFrame.new(part.Position)
+		end,
+		ground = function(part: BasePart)
+			return CFrame.new(part.Position.X, GROUND_Y, part.Position.Z)
+		end,
+		mid = function(a: BasePart, b: BasePart)
+			return CFrame.new((a.Position + b.Position) / 2)
+		end,
+		lookAt = function(a: BasePart, b: BasePart)
+			return CFrame.lookAt(a.Position, b.Position)
+		end,
+		centroid = function(parts)
+			local sum = Vector3.zero
+			for _, part in parts do
+				sum += part.Position
+			end
+			local mean = sum / math.max(#parts, 1)
+			return CFrame.new(mean.X, GROUND_Y, mean.Z)
+		end,
+		lane = function(side: number, arenaKey)
+			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+			for _, p in Layout.Path(side, arenaKey) do
+				x0, x1, z0, z1 = math.min(x0, p.X), math.max(x1, p.X), math.min(z0, p.Z), math.max(z1, p.Z)
+			end
+			return {
+				centre = CFrame.new((x0 + x1) / 2, GROUND_Y, (z0 + z1) / 2),
+				length = Layout.PathLength,
+				segments = function(n: number) -- n evenly spaced flat cframes along the lane, facing down it
+					local out = {}
+					for j = 1, n do
+						local at = Layout.PathLength * (j - 0.5) / n
+						local here = Layout.PositionAt(at, side, arenaKey)
+						local ahead = Layout.PositionAt(at + 1, side, arenaKey)
+						table.insert(
+							out,
+							CFrame.lookAt(
+								Vector3.new(here.X, GROUND_Y, here.Z),
+								Vector3.new(ahead.X, GROUND_Y, ahead.Z)
+							)
+						)
+					end
+					return out
+				end,
+			}
+		end,
+		victims = function(record)
+			local duel = Layout.ArenaOf(record.Arena or record.PlayerCount) == "Duel"
+			local out = {}
+			for _, e in enemies do
+				if e.part.Parent and not e.dead and not (duel and e.seat ~= (record.Seat or 1)) then
+					table.insert(out, e.part)
+				end
+			end
+			return out
+		end,
+	})
 	LegendaryFx.SetLookup(function(id: number)
 		return enemies[id]
 	end)

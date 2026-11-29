@@ -37,7 +37,7 @@ test("R05 hit stages: flash at 0, ring at +100, over soon after", function()
 	end
 	expectEq(at.core, 0, "hit")
 	expectEq(at.ring, 100, "expand")
-	expectEq(#Loop.plan(R05.impact, 0), 4, "flash, core, star, rim at age 0")
+	expectEq(#Loop.plan(R05.impact, 0), 6, "all six stages pending at age 0")
 	expectEq(#Loop.plan(R05.impact, 700), 0, "over")
 end)
 

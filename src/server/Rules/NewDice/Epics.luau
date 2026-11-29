@@ -6,7 +6,8 @@ local Economy = require(script.Parent.Parent.Economy)
 -- damage), E13 Mint (pays MP on a timer), E14 Surge (random die gets +attack speed). Hooks are documented in Rules/NewDice.
 -- Server only. State lives on the die (tether, nextAt, surge*) or on the enemy objects, so selling a die or an enemy's
 -- death leaves nothing behind. Client fields (never read back by the server):
---   F record of a shot: Reap = 1..N (N = the chunk hit), Chunk = extra damage (E11); Sh = {id, amt, id, amt..} shares
+--   Det = {t, radius, pos, ids, burnUntil} marker: E01 detonated (pos = path distance, ids = re-ignited enemies).
+--   F record of a shot: Burning + BurnUntil = E01's own hit left the target burning; Ss = tether share fraction (E12); Reap = 1..N (N = the chunk hit), Chunk = extra damage (E11); Sh = {id, amt, id, amt..} shares
 --     this hit paid (E12); Tt = {id..} when this attack formed a tether set; MintAt = the Mint's next payout time (E13).
 --   Marker F records (no Id, no Damage, the client skips them): Mint payout { Cell, Seat, Type, Mp, MintAt }; Surge
 --     { Cell = source, Seat, Type, Su = target cell, SuAt = buff end (the buff starts SURGE_DELAY after the record) }.
@@ -85,14 +86,20 @@ end
 
 -- Any die's shot that damaged a tether member pays a share to the other members (damage dealt through env.damage never
 -- comes back here, so a share is never shared again).
-function Epics.OnHit(env, state, _die, _ab, target, _now, amount: number, extra)
+function Epics.OnHit(env, state, _die, ab, target, _now, amount: number, extra)
+	local burn = ab.burn and target.hp > 0 and target.dots and target.dots.burn
+	if burn then
+		extra.Burning, extra.BurnUntil = true, burn.endsAt
+	end
 	local live
+	local shareFrac
 	local best = {} -- one share per recipient per hit: the largest across Tether dice, never the sum
 	for _, seat in { state, state.partner } do
 		for _, d in seat.board do
 			local set = d and Dice.Types[d.type].tether and d.tether
 			if set and table.find(set.m, target) then
 				live = live or alive(state)
+				shareFrac = math.max(shareFrac or 0, set.share)
 				for _, m in set.m do
 					if m ~= target and live[m] then
 						local part = math.floor(amount * set.share * (if m.kind == "Brute" then 0.5 else 1) + 1e-9)
@@ -109,6 +116,7 @@ function Epics.OnHit(env, state, _die, _ab, target, _now, amount: number, extra)
 		extra.Sh = extra.Sh or {}
 		table.insert(extra.Sh, m.id)
 		table.insert(extra.Sh, part)
+		extra.Ss = shareFrac
 	end
 end
 
@@ -167,6 +175,14 @@ function Epics.OnAttack(_env, state, die, ab, first, _amount, reach, rec)
 end
 
 function Epics.Timers(_env, state, die, ab, now: number)
+	local blast = die.blast -- E01: Abilities.Timers detonated this step
+	if blast then
+		die.blast = nil
+		local seat, index, cell = find(state, die)
+		if seat then
+			marker(state, index, cell, die, { Id = 0, Damage = 0, Det = blast })
+		end
+	end
 	local pulled = die.pulled -- E03: Abilities.Timers pulled these enemies this step; one marker names them
 	if pulled then
 		die.pulled = nil

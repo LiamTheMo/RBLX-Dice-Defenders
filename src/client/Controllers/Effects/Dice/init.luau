@@ -6,6 +6,8 @@
 -- Profile shape: { id, name, pre/launch/impact/proc/status/merge = Phase?, travel = projectile description? }, Phase as in
 -- Loop.luau, travel as in Layers.validateTravel. Dice.Play(id, "travel", ctx) flies it; without `travel` it returns
 -- false and the caller keeps the old Projectiles flight. Validated at load, so a bad profile fails the first client run and the headless spec, not mid-match.
+-- Extra phases: EXTRA_PHASES below or profile.phases. Emitter cap: <= Layers.MAX_EMITTERS (6) emitter entries and
+-- <= Layers.MAX_SIMPLE (6) other entries per phase, enforced by Loop.validate and Loop.run alike.
 -- Add a die: create Profiles/<ID>.luau (regex ^[CRELMS]%d%d$) and one line in PROFILES below.
 
 local Layers = require(script.Layers)
@@ -21,6 +23,8 @@ export type Profile = {
 	status: Loop.Phase?,
 	merge: Loop.Phase?,
 	travel: any?,
+	phases: { string }?, -- extra phase names this profile declares (besides EXTRA_PHASES)
+	holdS: number?, -- hold window (seconds, <= EmitterLayers.HOLD_MAX_S) for this profile's hold layers; default HOLD_S
 }
 
 local Dice = {}
@@ -34,11 +38,69 @@ local PROFILES: { [string]: Profile } = {
 	C06 = require(script.Profiles.C06),
 	C07 = require(script.Profiles.C07),
 	C08 = require(script.Profiles.C08),
+	C09 = require(script.Profiles.C09),
+	C10 = require(script.Profiles.C10),
+	C11 = require(script.Profiles.C11),
+	R01 = require(script.Profiles.R01),
+	R02 = require(script.Profiles.R02),
+	R03 = require(script.Profiles.R03),
+	R04 = require(script.Profiles.R04),
+	R05 = require(script.Profiles.R05),
+	R06 = require(script.Profiles.R06),
+	R07 = require(script.Profiles.R07),
+	E01 = require(script.Profiles.E01),
+	E02 = require(script.Profiles.E02),
+	E03 = require(script.Profiles.E03),
+	E11 = require(script.Profiles.E11),
+	E12 = require(script.Profiles.E12),
+	E13 = require(script.Profiles.E13),
+	E14 = require(script.Profiles.E14),
+	L01 = require(script.Profiles.L01),
+	L02 = require(script.Profiles.L02),
+	L07 = require(script.Profiles.L07),
+	L08 = require(script.Profiles.L08),
+	L09 = require(script.Profiles.L09),
+	L10 = require(script.Profiles.L10),
+	L11 = require(script.Profiles.L11),
+	M01 = require(script.Profiles.M01),
+	M02 = require(script.Profiles.M02),
+	S01 = require(script.Profiles.S01),
+	S02 = require(script.Profiles.S02),
 }
 
 -- pre = before the shot (marker the caller cancels; hold layers persist until then), proc = boosted hit,
 -- status = enemy-anchored mark, merge = dice merge flourish
 local PHASES = { "pre", "launch", "impact", "proc", "status", "merge" }
+
+-- Registry-level allowlist of the extra phases profiles play by name (Dice.Play(id, name, ctx)); a profile may also
+-- declare more in `profile.phases = {"name", ...}`. Every one present is validated with Loop.validate.
+local EXTRA_PHASES = {
+	"windup",
+	"crit",
+	"form",
+	"formThin",
+	"pulse",
+	"fade",
+	"free",
+	"accent",
+	"charge",
+	"fan",
+	"lock",
+	"telegraph",
+	"drain",
+	"tag",
+	"rewind",
+	"aura",
+	"relink",
+	"ripple",
+	"unlink",
+	"bounce",
+	"burnEnd",
+	"pierce",
+	"warn",
+	"impactLite",
+	"statusBoss",
+} -- stylua: ignore
 
 -- Schema check for one profile: error string or nil.
 function Dice.validate(id: string, profile: Profile): string?
@@ -49,9 +111,30 @@ function Dice.validate(id: string, profile: Profile): string?
 		return "name missing"
 	end
 	local any = false
-	for _, phase in PHASES do
+	local names = table.clone(PHASES)
+	table.move(EXTRA_PHASES, 1, #EXTRA_PHASES, #names + 1, names)
+	local declared = (profile :: any).phases
+	if declared ~= nil then
+		if type(declared) ~= "table" then
+			return "phases must be a list of names"
+		end
+		for _, name in declared do
+			if type(name) ~= "string" or name == "travel" or not name:match("^%a%w*$") then
+				return "bad declared phase name " .. tostring(name)
+			end
+			if (profile :: any)[name] == nil then
+				return "declared phase missing: " .. name
+			end
+			table.insert(names, name)
+		end
+	end
+	local holdS = (profile :: any).holdS
+	if holdS ~= nil and not (type(holdS) == "number" and holdS > 0 and holdS <= Layers.HOLD_MAX_S) then
+		return "holdS must be within (0, " .. Layers.HOLD_MAX_S .. "] seconds"
+	end
+	for _, phase in names do
 		local p = (profile :: any)[phase]
-		if p ~= nil then
+		if type(p) == "table" then -- an allowlisted name holding a number/function is a profile field, not a phase
 			any = true
 			local err = Loop.validate(p)
 			if err then
@@ -118,6 +201,10 @@ function Dice.Play(id: string, phaseName: string, ctx: any): (boolean, (() -> ()
 	end
 	if phaseName == "travel" then
 		return true, Loop.runTravel(phase, ctx, Layers.Host())
+	end
+	if ctx.holdS == nil and (profile :: any).holdS ~= nil then
+		ctx = table.clone(ctx)
+		ctx.holdS = (profile :: any).holdS -- the profile's hold window (S02/M02 countdowns)
 	end
 	return true, Loop.run(phase, ctx, Layers.Host())
 end

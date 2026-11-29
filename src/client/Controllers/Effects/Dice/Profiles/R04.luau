@@ -182,20 +182,6 @@ R04.impact = {
 			flash = true,
 			low = "skip",
 		},
-		dots = { -- floating dots drifting up
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, HI, BODY),
-			burst = 5,
-			lifetime = { 0.3, 0.5 },
-			size = { { 0, 0.18 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
-			speed = { 1, 3 },
-			spread = 180,
-			accel = Vector3.new(0, 3, 0),
-			spark = true,
-			low = "halve",
-		},
 		mist = { -- +300: faint pale mist (follow-through)
 			kind = "emitter",
 			texture = "smoke",
@@ -215,7 +201,6 @@ R04.impact = {
 		{ t = 30, layer = "droplets" },
 		{ t = 100, layer = "cloud" },
 		{ t = 100, layer = "ring" },
-		{ t = 130, layer = "dots" },
 		{ t = 300, layer = "mist" },
 	},
 }
@@ -268,7 +253,7 @@ function R04.statusFor(stacks: number?): any
 		lightEmission = 0.3,
 		low = "skip",
 	}
-	table.insert(timeline, { t = 0, layer = "sheen" })
+	table.insert(timeline, 1, { t = 0, layer = "sheen" }) -- timeline must stay ordered
 	return { layers = layers, timeline = timeline }
 end
 

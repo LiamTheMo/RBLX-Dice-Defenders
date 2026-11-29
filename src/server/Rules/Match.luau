@@ -51,6 +51,7 @@ local FEATURED_VFX = {
 	L10 = true,
 	L11 = true,
 	M02 = true,
+	S01 = true,
 	S02 = true,
 }
 
@@ -973,6 +974,7 @@ local function attack(state, seat, index: number, now: number)
 							else nil,
 						Critical = if critical then true else nil,
 						Damage = amount, -- floating damage number (display only)
+						ProcFlat = if shot == 1 and flat > 0 then flat else nil, -- client info: the flat proc bonus in Damage
 						Slowed = if showProjectile and slowed then true else nil,
 						SlowUntil = if slowed then target.slowUntil else nil,
 						PoisonUntil = if ab.poison and target.hp > 0 then now + ab.poison.duration else nil,
@@ -1083,7 +1085,7 @@ function Match.Step(state, now: number)
 
 	-- Deaths + kill MP.
 	local alive = {}
-	local poisoned = {}
+	local poisoned, deathRec = {}, {} -- deathRec: the Kill record of a poisoned enemy, for the spread info
 	for _, enemy in survivors do
 		if enemy.hp <= 0 then
 			local gain = Formulas.KillMp(enemy.kind, state.wave)
@@ -1119,13 +1121,18 @@ function Match.Step(state, now: number)
 			state.out.dirty = true
 			if enemy.dots then
 				table.insert(poisoned, enemy)
+				deathRec[enemy] = state.out.R[#state.out.R]
 			end
 		else
 			table.insert(alive, enemy)
 		end
 	end
 	for _, dead in poisoned do
-		Abilities.SpreadPoison(dead, alive, now)
+		local to, stacks = Abilities.SpreadPoison(dead, alive, now)
+		if to then -- client info only (R04): where the poison went, its stacks and where the dead enemy stood
+			local rec = deathRec[dead]
+			rec.SpreadTo, rec.PoisonStacks, rec.Dist = to.id, stacks, dead.dist
+		end
 	end
 	state.enemies = alive
 	releaseLocks(state)

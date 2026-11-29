@@ -18,7 +18,12 @@
 --   low          "halve" (default) | "skip": what the Low tier (phone / reduced motion) does
 --   shape / shapeStyle / shapeInOut / shapePartial / emissionDirection / lockedToPart / velocityInheritance:
 --                ParticleEmitter shape levers (A6 section 12); see EXTRAS. Applied after Fx.Emitter and reset on release.
---   hold=true    (Dice layers) the window runs to HOLD_S, i.e. until the caller cancels (persistent marker)
+--   hold=true    (Dice layers) the window runs to HOLD_S (or the layer's holdS / ctx.holdS, <= HOLD_MAX_S), i.e. until the
+--                caller cancels (persistent marker)
+--   yaw / arcStart  degrees about the cf up axis (summed): aims the emission fan; arcStart places one arc of a ring built
+--                from several partial-disc layers (3 layers at 0 / 120 / 240 = one ring)
+--   shapeRadius  studs: Disc/Cylinder/Sphere radius on an attachment emitter (the shape follows the parent part's size, so
+--                the attachment is moved onto a pooled invisible part of 2 x radius); ignored when `anchor` carries it
 -- Size keys are multiplied by the caller's k: the unified Dice layers pass dieSize / 4 (authored for a 4-stud die,
 -- Layers.EDGE), the legacy RarityEffects path passes dieSize / 5 (FxCore.scale).
 -- Budgets: <= 6 layers and ~150 estimated live particles per effect, ~300 across the game, 24 pooled
@@ -31,6 +36,7 @@ export type Layer = FxCore.Layer
 local EmitterLayers = {}
 
 EmitterLayers.HOLD_S = 10 -- a `hold` layer's safety stop when nobody cancels (seconds)
+EmitterLayers.HOLD_MAX_S = 35 -- longest hold window a layer / profile may ask for (S02 / M02 countdowns)
 
 -- Extra ParticleEmitter levers FxLib's whitelist lacks: layer field -> property, enum type (or "number"/"boolean"),
 -- allowed names / range, and the pooled-emitter default restored on release.
@@ -85,7 +91,55 @@ function EmitterLayers.validateExtras(layer: Layer): string?
 	if layer.hold ~= nil and type(layer.hold) ~= "boolean" then
 		return "hold must be a boolean"
 	end
+	for _, field in { "yaw", "arcStart" } do
+		local v = (layer :: any)[field]
+		if v ~= nil and not (type(v) == "number" and math.abs(v) <= 360) then
+			return field .. " must be degrees within -360..360"
+		end
+	end
+	local r = (layer :: any).shapeRadius
+	if r ~= nil and not (type(r) == "number" and r > 0 and r <= 60) then
+		return "shapeRadius must be within (0, 60] studs"
+	end
 	return nil
+end
+
+-- Pooled invisible part a shapeRadius layer's attachment sits on (host.ShapePart() / ReleaseShapePart override).
+local shapePool: any = nil
+
+local function borrowShapePart(fx: any): any
+	if fx.ShapePart then
+		return fx.ShapePart()
+	end
+	if shapePool == nil then
+		shapePool = FxCore.newPool(function()
+			local p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			p.Transparency = 1
+			return p
+		end, function(p)
+			p.Parent = nil
+		end, FxCore.EMITTERS_PER_EFFECT * 2)
+	end
+	local p = shapePool.borrow()
+	if p then
+		p.Parent = workspace.Terrain
+	end
+	return p
+end
+
+local function releaseShapePart(fx: any, p: any)
+	if fx.ReleaseShapePart then
+		fx.ReleaseShapePart(p)
+	else
+		shapePool.release(p)
+	end
+end
+
+local function yawCf(fx: any, deg: number): CFrame
+	return (fx.CFrameYaw or function(d: number)
+		return CFrame.Angles(0, math.rad(d), 0)
+	end)(deg)
 end
 
 local function extraValue(spec: any, v: any): any
@@ -202,9 +256,23 @@ function EmitterLayers.Play(layers: { Layer }, cf: CFrame, reducedMotion: boolea
 				else
 					claimed += est
 					local touched = applyExtras(h, layer)
+					local yaw = ((layer :: any).yaw or 0) + ((layer :: any).arcStart or 0)
+					local radius = (layer :: any).shapeRadius
+					local shapePart: any = nil
 					if anchor ~= nil and h.att ~= nil then
 						h.att.Parent = anchor
-						h.att.CFrame = (fx.CFrameAt or CFrame.new)(Vector3.zero)
+						h.att.CFrame = if yaw ~= 0 then yawCf(fx, yaw) else (fx.CFrameAt or CFrame.new)(Vector3.zero)
+					elseif radius ~= nil and h.att ~= nil then
+						shapePart = borrowShapePart(fx)
+						if shapePart then
+							local d = radius * 2 * scale
+							shapePart.Size = (fx.SizeAt or Vector3.new)(d, 0.2, d)
+							shapePart.CFrame = if yaw ~= 0 then cf * yawCf(fx, yaw) else cf
+							h.att.Parent = shapePart
+							h.att.CFrame = (fx.CFrameAt or CFrame.new)(Vector3.zero)
+						end
+					elseif yaw ~= 0 and h.att ~= nil then
+						h.att.WorldCFrame = cf * yawCf(fx, yaw)
 					end
 					duration = math.max(duration, FxCore.layerEnd(layer))
 					local tweens = {}
@@ -224,6 +292,7 @@ function EmitterLayers.Play(layers: { Layer }, cf: CFrame, reducedMotion: boolea
 						on = false,
 						tweens = tweens,
 						touched = touched,
+						shapePart = shapePart,
 					})
 				end
 			end
@@ -238,6 +307,9 @@ function EmitterLayers.Play(layers: { Layer }, cf: CFrame, reducedMotion: boolea
 		for _, s in states do
 			resetExtras(s.h, s.touched)
 			fx.ReleaseEmitter(s.h)
+			if s.shapePart then
+				releaseShapePart(fx, s.shapePart)
+			end
 		end
 		table.clear(states)
 		budget.release(claimed)

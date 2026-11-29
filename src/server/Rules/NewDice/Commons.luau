@@ -2,13 +2,21 @@
 -- C11 Blast (splash). Hooks are documented in Rules/NewDice. Everything is server-side and per enemy or per shot, so
 -- removing, merging or selling a die mid-effect cannot strand state (a root ends on the enemy's own clock).
 -- Per-shot F record fields (client info only): Hv = true (C08 hit a Brute/Boss), Wg = 1..6 (C09 roll bucket, never the
--- percent), Rt = root end time (C10 just rooted the target), Sp = victim count and SpIds = their ids, at most 8 (C11).
+-- percent), Rt = root end time (C10 just rooted the target) and Rc = its chance, Vs = the damage multiplier a die's vsKind /
+-- vsArmored gave against the target (C01/C03/C08, only when > 1), Sp = victim count and SpIds = their ids, at most 8 (C11).
+local Enemies = require(script.Parent.Parent.Parent.Config.Enemies)
+
 local Commons = {}
 
 local SPLASH_MAX = 8
 local ROOTABLE = { Grunt = true, Runner = true } -- Brutes and Bosses are immune
 
 function Commons.Amount(_env, state, die, ab, target, amount: number, extra)
+	local vs = (if ab.vsKind and ab.vsKind[target.kind] then ab.vsKind[target.kind] else 1)
+		* (if ab.vsArmored and Enemies.Kinds[target.kind].armored then ab.vsArmored else 1)
+	if vs > 1 then
+		extra.Vs = vs
+	end
 	if ab.vsKind and ab.vsKind[target.kind] and die and die.type == "C08" then
 		extra.Hv = true
 	end
@@ -35,7 +43,7 @@ function Commons.OnHit(env, state, _die, ab, target, now: number, _amount, extra
 		target.frozen = true
 		target.frozenUntil = math.max(target.frozenUntil or 0, now + root.duration)
 		env.refreshSpeed(state, target, now)
-		extra.Rt = target.frozenUntil
+		extra.Rt, extra.Rc = target.frozenUntil, root.chance
 	end
 end
 

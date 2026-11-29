@@ -39,7 +39,7 @@ test("R03 hit stages: star at 0, expand glow +100, halo +300, gone by 700", func
 	expectEq(at.glow, 100, "expand")
 	expectEq(at.halo, 300, "halo")
 	expectEq(#Loop.plan(R03.impact, 0), 5, "all five at age 0")
-	expectEq(#Loop.plan(R03.impact, 200), 3, "core and rays over, spikes/glow/halo live")
+	expectEq(#Loop.plan(R03.impact, 200), 2, "star layers over, glow live, halo pending")
 	expectEq(#Loop.plan(R03.impact, 700), 0, "over by 700")
 	expect(R03.impact.layers.core.lifetime <= 0.1, "brightest frame is short")
 end)

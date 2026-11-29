@@ -16,6 +16,7 @@ local NetClient = require(Controllers.NetClient)
 local SettingsLogic = require(Controllers.Settings.SettingsLogic)
 local Styles = require(script.Parent.StylesEpics)
 local MintHud = require(script.Parent.MintHud)
+local DiceWiring = require(script.Parent.Parent.DiceWiring)
 
 local Cues = Styles.Cues
 local R, T, M, S = Cues.E11, Cues.E12, Cues.E13, Cues.E14
@@ -146,6 +147,12 @@ end, function(g)
 end, 6)
 
 -- Helpers -------------------------------------------------------------------------------------------------------------
+
+-- The unified Effects/Dice profile of this die draws its rings, threads, timer, pop, buff and merge: the cue below then
+-- keeps only the gui it owns (HP-bar ghost, MintHud payout) and the state resets.
+local function wired(id: string): boolean
+	return DiceWiring.Handles(id, "launch")
+end
 
 local function isReduced(): boolean
 	return SettingsLogic.get("reducedMotion") == true
@@ -322,19 +329,25 @@ local function addGhost(e, chunk: number, land: number, t0: number)
 end
 
 local function onReaper(r, clock: number)
+	local own = not wired("E11")
 	local key = r.Seat .. ":" .. r.Cell
 	local ring = rings[key]
-	if ring == nil then
+	if ring == nil and own then
 		ring = { base = pad(r.Cell, r.Seat, arenaOf(r)), seat = r.Seat, cell = r.Cell, parts = {} }
 		rings[key] = ring
 	end
-	ring.reap, ring.chunk, ring.at, ring.land = r.Reap, r.Chunk ~= nil, clock, r.Flight or 0
-	ring.shown = -1
+	local land = r.Flight or 0
+	if ring then
+		ring.reap, ring.chunk, ring.at, ring.land = r.Reap, r.Chunk ~= nil, clock, land
+		ring.shown = -1
+	end
 	if r.Chunk then
 		local e = enemyAt(r.Id)
 		if e then
-			addSweep(e, ring.land, clock)
-			addGhost(e, r.Chunk, ring.land, clock)
+			if own then
+				addSweep(e, land, clock)
+			end
+			addGhost(e, r.Chunk, land, clock)
 		end
 	end
 end
@@ -435,6 +448,9 @@ local function drawSet(set, clock: number, low: boolean, reduced: boolean): bool
 end
 
 local function onTether(r, clock: number, low: boolean)
+	if wired("E12") then
+		return
+	end
 	if r.Type == "E12" then
 		local key = r.Seat .. ":" .. r.Cell
 		local set = tethers[key]
@@ -545,6 +561,12 @@ local function addPop(m, amount: number, mine: boolean, reduced: boolean)
 end
 
 local function onMint(r, clock: number, reduced: boolean)
+	if wired("E13") then -- the new timer ring and pop replace the plate; MintHud still flies the coin to the meter
+		if r.Mp and snap ~= nil and r.Seat == snap.Seat then
+			MintHud.Payout(pad(r.Cell, r.Seat, arenaOf(r)) + UP * (DIE + 0.9), r.Mp, reduced)
+		end
+		return
+	end
 	local key = r.Seat .. ":" .. r.Cell
 	local m = mints[key]
 	if m == nil then
@@ -672,6 +694,9 @@ local function drawSurge(s, clock: number, server: number, low: boolean, reduced
 end
 
 local function onSurge(r, clock: number)
+	if wired("E14") then
+		return
+	end
 	local key = r.Seat .. ":" .. r.Su
 	local s = surges[key]
 	if s == nil then
@@ -785,12 +810,15 @@ end
 local function mergeCue(typeId: string, seat: number, cell: number, arena)
 	local cue = Cues[typeId]
 	local top = pad(cell, seat, arena) + UP * (DIE + 0.2)
-	EmitterLayers.Play(cue.merge, CFrame.new(top), isReduced(), K)
+	local own = not wired(typeId)
+	if own then
+		EmitterLayers.Play(cue.merge, CFrame.new(top), isReduced(), K)
+	end
 	local key = seat .. ":" .. cell
 	if rings[key] then
 		rings[key].reap, rings[key].chunk, rings[key].shown = 0, false, -1 -- the server reset die.hits
 	end
-	if typeId ~= "E13" or isReduced() then
+	if typeId ~= "E13" or isReduced() or not own then
 		return
 	end
 	local stamp

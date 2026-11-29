@@ -12,13 +12,16 @@ local Registry = require(script.Parent.TimerRegistry)
 -- by a merge), on the enemy or on the seat, so a die sold mid-effect strands nothing.
 -- Per-shot F record fields (client info only):
 --   Sk 1..5  Sunder hit counter after this hit (5 = proc); the chunk itself is Epics' generic pctHit rule (field Chunk)
---   Gw       Overgrowth damage multiplier (2 decimals; 1 + growth.max = capped)
+--   Se       Sunder proc period (hits per proc)
+--   Gw       Overgrowth damage multiplier (2 decimals; 1 + growth.max = capped), Gp = its growth per wave at the die's class
+--   Ns       Nexus share fraction of the relay (Brutes take bruteShare of it)
 --   Nx       Nexus web member ids (target first, <= 6), only when the web was formed or its members changed
 --   Nr       Nexus ids that received a relay from this hit (<= 5)
 -- Marker records (Id = 0, Damage = 0, Type = die id, Cell/Seat of the die):
 --   Pq       Prism: server time its re-fire lands (the charge starts now)
 --   Pr       Prism: { t = re-fire time, cells = cells re-fired, lk = { cell, until }? } lk = a neighbour that is locked
 --   Va       Vault: MP paid out at this tick
+--   Rf       L01 Chrono: { t, radius, pos (path distance), S = {id, slow, statusMs, ...}, Sl = { {id, slowFraction, statusMs} }, Rw = rewound ids }
 
 local Legendaries = {}
 
@@ -79,7 +82,7 @@ function Legendaries.Amount(_env, state, die, ab, _target, amount: number, extra
 		return amount
 	end
 	local mul = 1 + math.min(g.max, g.perWave * (state.wavesCompleted or 0)) -- the match's cleared waves, never per die
-	extra.Gw = math.floor(mul * 100 + 0.5) / 100
+	extra.Gw, extra.Gp = math.floor(mul * 100 + 0.5) / 100, g.perWave
 	return math.max(1, math.floor(amount * mul + 1e-9))
 end
 
@@ -155,7 +158,7 @@ local function nexus(env, state, die, link, target, now: number, amount: number,
 			table.insert(ids, m.id)
 		end
 	end
-	extra.Nr = ids
+	extra.Nr, extra.Ns = ids, link.share
 	local alive = {}
 	for _, m in web.list do
 		if m.hp > 0 then
@@ -188,6 +191,7 @@ function Legendaries.OnHit(env, state, die, ab, target, now: number, amount: num
 	if sunder and die.type == "L07" then -- pctHit is shared with E11 Reaper
 		local k = die.hits % sunder.every
 		extra.Sk = if k == 0 then sunder.every else k
+		extra.Se = sunder.every -- client info: the proc period
 	end
 	if ab.link then
 		nexus(env, state, die, ab.link, target, now, amount, extra)
@@ -234,6 +238,12 @@ local function refire(state, die, relay, now: number)
 end
 
 function Legendaries.Timers(_env, state, die, ab, now: number, _reach)
+	local rift = die.riftFx -- L01: Abilities.Timers fired the rift this step
+	if rift then
+		die.riftFx = nil
+		local cell, index = locate(state, die)
+		marker(state, die, cell, index, { Rf = rift })
+	end
 	local relay = ab.relay
 	if not relay then
 		return

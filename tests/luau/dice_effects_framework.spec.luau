@@ -8,7 +8,11 @@ local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
 
-local AT = {} -- stands in for a CFrame
+local AT = setmetatable({}, { -- stands in for a CFrame
+	__mul = function(a, b)
+		return { base = a, turned = b }
+	end,
+})
 
 -- Fake host: emitters, mesh parts, one shared loop, all from the same FxCore pool/scheduler the game uses.
 local function fakeHost(phone)
@@ -27,6 +31,8 @@ local function fakeHost(phone)
 	host.parts = newPool(8)
 	host.trails = newPool(8)
 	host.carriers = newPool(4)
+	host.beams = newPool(8)
+	host.shapes = newPool(4)
 	host.highlights = newPool(40)
 	host.sched = FxCore.newScheduler(function(step)
 		host.loop = step
@@ -60,6 +66,31 @@ local function fakeHost(phone)
 			p.Color = props.Color
 		end
 		return p
+	end
+	function host.Beam(_, _, props)
+		local b = host.beams.borrow()
+		if b then
+			b.beam = {}
+			for k, v in props do
+				b.beam[k] = v
+			end
+		end
+		return b
+	end
+	function host.ReleaseBeam(b)
+		host.beams.release(b)
+	end
+	function host.ShapePart()
+		return host.shapes.borrow()
+	end
+	function host.ReleaseShapePart(p)
+		host.shapes.release(p)
+	end
+	function host.CFrameYaw(deg)
+		return { yaw = deg }
+	end
+	function host.CFrameOffset(cf, x)
+		return { from = cf, sideways = x }
 	end
 	function host.Carrier()
 		host.lastCarrier = host.carriers.borrow()
@@ -135,13 +166,13 @@ test("dual lookup: C01 resolves to the new profile, an unmigrated die to the old
 	expectEq((Dice.Lookup("C01")), "new", "C01 new")
 	Dice.legacySources = { -- the headless runner cannot load ProjectileStyles
 		function()
-			return { C09 = { name = "old" } }
+			return { C12 = { name = "old" } }
 		end,
 	}
 	expectEq((Dice.Lookup("C06")), "new", "C06 registered")
-	expectEq((Dice.Lookup("C09")), "old", "C09 still on the old styles")
+	expectEq((Dice.Lookup("C12")), "old", "C12 (unregistered) still on the old styles")
 	expectEq((Dice.Lookup("Z99")), nil, "unknown")
-	local handled = Dice.Play("C09", "impact", ctx())
+	local handled = Dice.Play("C12", "impact", ctx())
 	expectEq(handled, false, "unmigrated die: caller uses the old path")
 end)
 
@@ -293,10 +324,15 @@ test("mesh part pool cap: a failed borrow drops the layer, never errors, nothing
 	end
 end)
 
-test("registry holds C01..C08; extra phases validate, bad ones are rejected", function()
-	for i = 1, 8 do
-		expect(Dice.Get(("C0%d"):format(i)) ~= nil, "C0" .. i)
+test("registry holds all 36 profiles; extra phases validate, bad ones are rejected", function()
+	local ids = "C01 C02 C03 C04 C05 C06 C07 C08 C09 C10 C11 R01 R02 R03 R04 R05 R06 R07 E01 E02 E03 E11 E12 E13 E14"
+		.. " L01 L02 L07 L08 L09 L10 L11 M01 M02 S01 S02"
+	local n = 0
+	for id in ids:gmatch("%S+") do
+		n += 1
+		expect(Dice.Get(id) ~= nil, id .. " registered")
 	end
+	expectEq(n, 36, "36 ids listed")
 	local mesh = { kind = "mesh", mesh = "Fx_Star4", dur = 100, size = 1 }
 	local phase = { layers = { a = mesh }, timeline = { { t = 0, layer = "a" } } }
 	for _, name in { "pre", "proc", "status", "merge" } do
@@ -422,7 +458,8 @@ test("hold layers persist until cancelled; without a cancel the safety stop ends
 	expectEq(host.emitters.live() + host.parts.live(), 0, "safety stop returned them")
 	expectEq(host.sched.live(), 0, "idle")
 	expectEq(Layers.duration({ kind = "mesh", mesh = "Fx_Ring", dur = 400, size = 1 }), 400, "non-hold unchanged")
-	expect(Layers.validate({ kind = "beam", width = 1, dur = 100, hold = true }) ~= nil, "hold only on emitter/mesh")
+	expectEq(Layers.validate({ kind = "beam", width = 1, dur = 100, hold = true }), nil, "beam hold ok")
+	expect(Layers.validate({ kind = "text", dur = 100, hold = true, format = tostring }) ~= nil, "no hold on text")
 end)
 
 test("status layer: lifetime from ctx.statusMs, follows the enemy, ends when the enemy leaves", function()
@@ -616,4 +653,317 @@ test("Dice.Play travel falls back (false) for a profile without travel", functio
 		"old flight"
 	)
 	Dice.profiles.C01 = saved
+end)
+
+-- Framework extensions for the 36-profile batch --------------------------------------------------------------
+
+local function mesh(extra)
+	local l = { kind = "mesh", mesh = "Fx_Star4", dur = 100, size = 1 }
+	for k, v in extra or {} do
+		l[k] = v
+	end
+	return l
+end
+
+local function onePhase(layer)
+	return { layers = { a = layer }, timeline = { { t = 0, layer = "a" } } }
+end
+
+test(
+	"extra phases: registry allowlist and profile.phases validate; declared-but-missing and bad holdS are rejected",
+	function()
+		local phase = onePhase(mesh())
+		for _, name in { "windup", "crit", "form", "pulse", "fade", "free", "accent", "charge", "fan", "telegraph" } do
+			expectEq(Dice.validate("C01", { id = "C01", name = "x", [name] = phase }), nil, name)
+		end
+		for _, name in { "drain", "tag", "rewind", "aura", "relink", "ripple", "unlink", "bounce", "burnEnd", "lock" } do
+			expectEq(Dice.validate("C01", { id = "C01", name = "x", [name] = phase }), nil, name)
+		end
+		-- an allowlisted name holding a broken phase is validated
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", pulse = onePhase({ kind = "blob" }) }) ~= nil,
+			"bad extra phase"
+		)
+		-- a name outside the allowlist needs a declaration
+		local custom = { id = "C01", name = "x", sparkle = onePhase({ kind = "blob" }), phases = { "sparkle" } }
+		expect(Dice.validate("C01", custom) ~= nil, "declared phase is validated")
+		custom.sparkle = phase
+		expectEq(Dice.validate("C01", custom), nil, "declared phase ok")
+		expect(Dice.validate("C01", { id = "C01", name = "x", impact = phase, phases = { "ghost" } }) ~= nil, "missing")
+		expect(Dice.validate("C01", { id = "C01", name = "x", impact = phase, phases = { "travel" } }) ~= nil, "travel")
+		expectEq(Dice.validate("C01", { id = "C01", name = "x", impact = phase, holdS = 35 }), nil, "holdS 35 ok")
+		expect(Dice.validate("C01", { id = "C01", name = "x", impact = phase, holdS = 36 }) ~= nil, "holdS over 35")
+		expect(Dice.validate("C01", { id = "C01", name = "x", impact = phase, holdS = 0 }) ~= nil, "holdS zero")
+	end
+)
+
+test(
+	"hold: beam and highlight layers persist until cancel, then the safety stop; holdS / ctx.holdS up to 35 s",
+	function()
+		local host = fakeHost()
+		local beam = { kind = "beam", width = 1, dur = 300, hold = true }
+		local hl = { kind = "highlight", dur = 300, color = AT, hold = true }
+		expectEq(Layers.validate(beam), nil, "beam hold")
+		expectEq(Layers.validate(hl), nil, "highlight hold")
+		expect(Layers.validate({ kind = "beam", width = 1, dur = 300, holdS = 5 }) ~= nil, "holdS needs hold")
+		expect(
+			Layers.validate({ kind = "beam", width = 1, dur = 300, hold = true, holdS = 36 }) ~= nil,
+			"holdS over cap"
+		)
+		expect(
+			Layers.validate({ kind = "beam", width = 1, dur = 300, hold = true, holdS = "5" }) ~= nil,
+			"holdS number"
+		)
+		local phase = {
+			layers = { b = beam, h = hl },
+			timeline = { { t = 0, layer = "b" }, { t = 0, layer = "h" } },
+		}
+		local c = ctx({ from = {}, to = {}, enemy = { Parent = {} } })
+		local cancel = Loop.run(phase, c, host)
+		host.advance(3, 0.05)
+		expectEq(host.beams.live(), 1, "beam still up at 3 s (dur 0.3 s)")
+		expectEq(Layers.activeHighlights(), 1, "highlight still up")
+		cancel()
+		expectEq(host.beams.live() + host.highlights.live(), 0, "cancel released")
+		Loop.run(phase, c, host)
+		host.advance(12, 0.1)
+		expectEq(host.beams.live() + host.highlights.live(), 0, "10 s safety stop")
+		expectEq(Layers.activeHighlights(), 0, "highlight count back to zero")
+		-- per-layer window of 30 s and a per-ctx window of 20 s
+		local long = {
+			layers = { b = { kind = "beam", width = 1, dur = 300, hold = true, holdS = 30 } },
+			timeline = { { t = 0, layer = "b" } },
+		}
+		Loop.run(long, c, host)
+		host.advance(12, 0.1)
+		expectEq(host.beams.live(), 1, "still held past the old 10 s stop")
+		host.advance(19, 0.1)
+		expectEq(host.beams.live(), 0, "ends at 30 s")
+		local plain = { layers = { b = beam }, timeline = { { t = 0, layer = "b" } } }
+		local c20 = ctx({ from = {}, to = {}, holdS = 20 })
+		Loop.run(plain, c20, host)
+		host.advance(15, 0.1)
+		expectEq(host.beams.live(), 1, "ctx.holdS 20 s window")
+		host.advance(6, 0.1)
+		expectEq(host.beams.live(), 0, "ends at 20 s")
+		expectEq(host.sched.live(), 0, "loop idle")
+		-- emitter hold with a long window; duration / authoredDuration
+		local em = {
+			kind = "emitter",
+			texture = "dot",
+			rate = 10,
+			window = { 0, 0.5 },
+			lifetime = 0.3,
+			hold = true,
+			holdS = 35,
+		}
+		expectEq(Layers.validate(em), nil, "emitter holdS ok")
+		expectEq(Layers.duration(em), 35300, "35 s window + lifetime")
+		expectEq(Layers.duration(beam, { holdS = 25 }), 25000, "ctx window on a beam")
+		expectEq(Layers.authoredDuration(em), 800, "authored span without the hold stretch")
+		expectEq(Layers.authoredDuration(beam), 300, "authored dur")
+		expectEq(#Loop.plan(onePhase(em), 30000), 1, "still live at 30 s with a 35 s hold")
+		expectEq(#Loop.plan(onePhase(em), 36000), 0, "over after 35.3 s")
+	end
+)
+
+test("Dice.Play passes profile.holdS to hold layers", function()
+	local host = fakeHost()
+	local phase = onePhase({ kind = "beam", width = 1, dur = 300, hold = true })
+	local saved = Dice.profiles.C01
+	Dice.profiles.C01 = { id = "C01", name = "x", status = phase, holdS = 25 }
+	local handled, cancel = Dice.Play("C01", "status", ctx({ from = {}, to = {} }))
+	expect(handled and cancel ~= nil, "plays")
+	host.advance(20, 0.1)
+	expectEq(host.beams.live(), 1, "held past 10 s by the profile window")
+	host.advance(6, 0.1)
+	expectEq(host.beams.live(), 0, "ends at 25 s")
+	Dice.profiles.C01 = saved
+end)
+
+test("emitter yaw / arcStart / shapeRadius: validated, applied to the attachment, shape part returned", function()
+	local base = { kind = "emitter", texture = "dot", burst = 4, lifetime = 0.3 }
+	local function with(extra)
+		local l = table.clone(base)
+		for k, v in extra do
+			l[k] = v
+		end
+		return l
+	end
+	expectEq(Layers.validate(with({ yaw = 90, arcStart = -120, shapeRadius = 8 })), nil, "ok")
+	expect(Layers.validate(with({ yaw = "a" })) ~= nil, "yaw number")
+	expect(Layers.validate(with({ arcStart = 400 })) ~= nil, "arcStart range")
+	expect(Layers.validate(with({ shapeRadius = 0 })) ~= nil, "radius > 0")
+	expect(Layers.validate(with({ shapeRadius = 100 })) ~= nil, "radius cap")
+	local host = fakeHost()
+	local phase = {
+		layers = {
+			plain = base,
+			turned = with({ yaw = 30, arcStart = 120 }),
+			disc = with({ shape = "Disc", shapeRadius = 8 }),
+			both = with({ shapeRadius = 5, arcStart = 240 }),
+		},
+		timeline = {
+			{ t = 0, layer = "plain" },
+			{ t = 0, layer = "turned" },
+			{ t = 0, layer = "disc" },
+			{ t = 0, layer = "both" },
+		},
+	}
+	expectEq(Loop.validate(phase), nil, "valid")
+	local seen = {}
+	local box = host.ShapePart
+	function host.ShapePart()
+		local p = box()
+		table.insert(seen, p)
+		return p
+	end
+	Loop.run(phase, ctx({ dieSize = 8 }), host)
+	local plain, turned, disc = host.made[1], host.made[2], host.made[3]
+	expectEq(plain.att.WorldCFrame, nil, "no yaw: attachment untouched")
+	expectEq(turned.att.WorldCFrame.turned.yaw, 150, "yaw + arcStart summed")
+	expectEq(#seen, 2, "two shape parts borrowed")
+	expectEq(disc.att.Parent, seen[1], "disc attachment rides the shape part")
+	expectEq(seen[1].Size.X, 32, "radius 8 studs x k 2 = 16, diameter 32")
+	expectEq(seen[1].CFrame, AT, "no yaw: part at cf")
+	expectEq(seen[2].CFrame.turned.yaw, 240, "arcStart turns the part")
+	host.advance(2, 0.05)
+	expectEq(host.shapes.live(), 0, "shape parts returned with the emitters")
+	expectEq(host.emitters.live(), 0, "emitters returned")
+end)
+
+test("emitter cap: 6 entries validate and play, 7 are rejected; the extra never plays", function()
+	local layers, tl = {}, {}
+	for i = 1, 7 do
+		layers["e" .. i] = { kind = "emitter", texture = "dot", burst = 1, lifetime = 0.2 }
+		tl[i] = { t = 0, layer = "e" .. i }
+	end
+	local six, sixTl = {}, {}
+	for i = 1, 6 do
+		six["e" .. i] = layers["e" .. i]
+		sixTl[i] = tl[i]
+	end
+	expectEq(Layers.MAX_EMITTERS, 6, "documented cap")
+	expectEq(Loop.validate({ layers = six, timeline = sixTl }), nil, "six ok")
+	expect(Loop.validate({ layers = layers, timeline = tl }) ~= nil, "seven rejected")
+	local host = fakeHost()
+	Loop.run({ layers = layers, timeline = tl }, ctx(), host) -- bypassing validate: run keeps the cap too
+	expectEq(host.emitters.live(), 6, "run plays at most six")
+	host.advance(1, 0.05)
+	expectEq(host.emitters.live(), 0, "returned")
+	local simple, stl = {}, {}
+	for i = 1, 7 do
+		simple["m" .. i] = mesh()
+		stl[i] = { t = 0, layer = "m" .. i }
+	end
+	expect(Loop.validate({ layers = simple, timeline = stl }) ~= nil, "seven simple rejected")
+end)
+
+test("emitter status layer: validated, rides a pooled carrier on the enemy, sideways offset, returned", function()
+	local em = { kind = "emitter", texture = "dot", rate = 20, lifetime = 0.3, lockedToPart = true }
+	local layer = { kind = "status", offset = 2, offsetX = 1.5, emitters = { em } }
+	expectEq(Layers.validate(layer), nil, "emitter mode needs no mesh")
+	expect(Layers.validate({ kind = "status", emitters = { em } }) ~= nil, "offset required")
+	expect(Layers.validate({ kind = "status", offset = 1, emitters = {} }) ~= nil, "needs emitters")
+	expect(Layers.validate({ kind = "status", offset = 1, emitters = { { kind = "mesh" } } }) ~= nil, "emitter kind")
+	local noRate = { { kind = "emitter", texture = "dot" } }
+	expect(Layers.validate({ kind = "status", offset = 1, emitters = noRate }) ~= nil, "rate or burst")
+	expect(Layers.validate({ kind = "status", offset = 1, offsetX = "a", emitters = { em } }) ~= nil, "offsetX number")
+	local host = fakeHost()
+	local enemy = { Position = Vector3.new(1, 2, 3), Parent = {} }
+	local phase = onePhase(layer)
+	Loop.run(phase, ctx({ enemy = enemy, statusMs = 600 }), host)
+	host.advance(0.1, 0.01)
+	local carrier = host.lastCarrier
+	expectEq(carrier.CFrame.sideways, 1.5, "sideways offset applied")
+	expectEq(carrier.CFrame.from.Y, 4, "above the enemy by offset")
+	expectEq(host.emitters.live(), 1, "emitter up")
+	enemy.Position = Vector3.new(5, 2, 3)
+	host.advance(0.05, 0.01)
+	expectEq(carrier.CFrame.from.X, 5, "re-anchored on the moving enemy")
+	host.advance(0.6, 0.01)
+	expectEq(host.carriers.live() + host.emitters.live(), 0, "gone after statusMs, all pooled objects back")
+	Loop.run(phase, ctx({ enemy = enemy, statusMs = 5000 }), host)
+	host.advance(0.2, 0.01)
+	enemy.Parent = nil
+	host.advance(0.05, 0.01)
+	expectEq(host.carriers.live() + host.emitters.live(), 0, "enemy removed: released")
+	expectEq(host.sched.live(), 0, "loop idle")
+	-- a 30 s status (S02 countdown) is accepted; over 35 s clamps
+	expectEq(Layers.duration(layer, { statusMs = 30000 }), 30000, "30 s status")
+	expectEq(Layers.duration(layer, { statusMs = 90000 }), 35000, "clamped at 35 s")
+	-- mesh mode honours offsetX too
+	local meshStatus = { kind = "status", mesh = "Fx_Star6", size = 1, offset = 2, offsetX = -1 }
+	expectEq(Layers.validate(meshStatus), nil, "mesh status offsetX")
+	enemy.Parent = {}
+	Loop.run(onePhase(meshStatus), ctx({ enemy = enemy, statusMs = 300 }), host)
+	host.advance(0.1, 0.01)
+	expectEq(host.parts.live(), 1, "mesh mark up")
+	host.advance(0.4, 0.01)
+	expectEq(host.parts.live(), 0, "mesh mark returned")
+end)
+
+test("beam extras: curve, jagged bolt with forks, hold; validated, pooled and returned", function()
+	local good = { kind = "beam", width = 1, dur = 200, curve = 3, jag = 1.5, forks = 2, segments = 10 }
+	expectEq(Layers.validate(good), nil, "ok")
+	for _, bad in { { curve = 99 }, { jag = 0 }, { jag = 9 }, { forks = 3 }, { forks = 0.5 }, { segments = 0 } } do
+		local l = table.clone(good)
+		for k, v in bad do
+			l[k] = v
+		end
+		expect(Layers.validate(l) ~= nil, "rejects " .. tostring(next(bad)))
+	end
+	local host = fakeHost()
+	local c = ctx({ from = {}, to = {} })
+	Loop.run(onePhase({ kind = "beam", width = 1, dur = 200, curve = 2 }), c, host)
+	host.advance(0.02, 0.01)
+	expectEq(host.beams.live(), 1, "one beam")
+	host.advance(0.4, 0.01)
+	expectEq(host.beams.live(), 0, "returned")
+	Loop.run(onePhase(good), c, host)
+	host.advance(0.02, 0.01)
+	expectEq(host.beams.live(), 3, "main beam + 2 forks")
+	host.advance(0.4, 0.01)
+	expectEq(host.beams.live(), 0, "all returned")
+	-- jitter stays within curve +- jag and re-rolls
+	local seen = {}
+	local made = host.Beam
+	function host.Beam(a, b, props)
+		local h = made(a, b, props)
+		table.insert(seen, h)
+		return h
+	end
+	Loop.run(onePhase(good), c, host)
+	local values, count = {}, 0
+	for _ = 1, 3 do
+		host.advance(0.06, 0.01)
+		for _, handle in seen do
+			local v = handle.beam.CurveSize0
+			expect(v >= 3 - 1.5 and v <= 3 + 1.5, "within curve +- jag")
+			if not values[v] then
+				values[v] = true
+				count += 1
+			end
+		end
+	end
+	expect(count > 3, "jitter re-rolls")
+	expectEq(seen[1].beam.Segments, 10, "segments passed")
+	host.advance(0.4, 0.01)
+	-- reduced motion: no jitter, one beam
+	seen = {}
+	Loop.run(onePhase(good), ctx({ from = {}, to = {}, reducedMotion = true }), host)
+	host.advance(0.05, 0.01)
+	expectEq(#seen, 1, "reduced motion: no forks")
+	expectEq(seen[1].beam.CurveSize0, 3, "reduced motion: steady curve")
+	host.advance(0.4, 0.01)
+	-- pool exhaustion keeps what was borrowed
+	local tiny = fakeHost()
+	tiny.beams = FxCore.newPool(function()
+		return {}
+	end, function() end, 2)
+	Loop.run(onePhase(good), c, tiny)
+	tiny.advance(0.02, 0.01)
+	expectEq(tiny.beams.live(), 2, "main + one fork when the pool runs dry")
+	tiny.advance(0.4, 0.01)
+	expectEq(tiny.beams.live(), 0, "returned")
 end)

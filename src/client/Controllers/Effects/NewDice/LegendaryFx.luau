@@ -26,6 +26,7 @@ local SettingsLogic = require(script.Parent.Parent.Parent.Settings.SettingsLogic
 local Styles = require(script.Parent.StylesLegendaries)
 local Logic = require(script.Parent.LegendaryFxLogic)
 local MpFlight = require(script.Parent.MpFlight)
+local DiceWiring = require(script.Parent.Parent.DiceWiring)
 
 local LegendaryFx = {}
 
@@ -53,6 +54,12 @@ local folder: Folder? = nil
 local dropWeb: (string) -> () -- defined with the web code below
 
 -- Helpers ------------------------------------------------------------------------------------------------------------
+
+-- The unified Effects/Dice profile of this die draws accents, webs, locks, cracks and merges: the accent below is then
+-- only the state carrier (counter events, growth, charge, MP flights, HP-bar ghost), it draws nothing of its own.
+local function wired(id: string): boolean
+	return DiceWiring.Handles(id, "launch")
+end
 
 local function nowT(): number
 	return workspace:GetServerTimeNow()
@@ -322,6 +329,10 @@ local function buildGroup(def: any, lowTier: boolean): any
 end
 
 local function setVines(a: any, density: number, animateIn: boolean)
+	if wired(a.id) then
+		a.density = density
+		return
+	end
 	local vines = Styles.Accents.L08.vines
 	local n = Logic.vineLeaves(density, isLow())
 	a.density = density
@@ -411,7 +422,7 @@ local function makeAccent(key: string, id: string, cell: number, side: number, a
 		phase = cell * 0.37,
 	}
 	local lowTier = isLow()
-	for _, gdef in def.groups do
+	for _, gdef in if wired(id) then {} else def.groups do
 		table.insert(a.groups, buildGroup(gdef, lowTier))
 	end
 	if id == "L08" then
@@ -487,7 +498,7 @@ end
 
 local function playMerge(a: any)
 	local m = Styles.Merge[a.id]
-	if m == nil or not accents[a.key] then
+	if m == nil or not accents[a.key] or wired(a.id) then
 		return
 	end
 	local c = centre(a)
@@ -625,16 +636,23 @@ local function sunderProc(e: any, record: any, ti: number)
 	end
 	local c = Styles.Cues.L07
 	local at = impactPoint(e, ti)
+	local own = not wired("L07") -- the new proc draws the gather, crack and debris; the HP-bar ghost stays here
 	after(cues.windup, function()
-		play(c.windup, at)
+		if own then
+			play(c.windup, at)
+		end
 	end)
 	after(cues.crack, function()
-		crack(e, ti)
-		play(c.shock, Vector3.new(at.X, Layout.PadTop + 0.1, at.Z))
+		if own then
+			crack(e, ti)
+			play(c.shock, Vector3.new(at.X, Layout.PadTop + 0.1, at.Z))
+		end
 	end)
 	after(cues.drain, function()
 		chunkGhost(e, Logic.chunkFraction(record.Chunk, e.maxHp))
-		play(c.debris, enemyPoint(e, ti))
+		if own then
+			play(c.debris, enemyPoint(e, ti))
+		end
 	end)
 end
 
@@ -818,6 +836,9 @@ local function stepWeb(key: string, w: any, nowTime: number, reduced: boolean)
 end
 
 local function bossBounce(e: any, ti: number)
+	if wired("L09") then
+		return -- DiceWiring plays the bounce at the landing
+	end
 	impactPoint(e, ti) -- remembers where it will be if the enemy is gone by then
 	after(ti, function()
 		local pos = enemyPoint(e, ti)
@@ -1024,8 +1045,10 @@ local function vaultTick(a: any)
 	local cue = Styles.Cues.L11
 	local c = centre(a)
 	local top = c + Vector3.new(0, DIE_HALF + 0.4, 0)
-	play(cue.emit, top)
-	ring(Vector3.new(c.X, Layout.PadTop + 0.05, c.Z), 2.2, 0.4, cue.sparkle.colors[2]) -- interest status glow
+	if not wired("L11") then -- the new proc draws the payout pop; the coin flight to the meter stays here
+		play(cue.emit, top)
+		ring(Vector3.new(c.X, Layout.PadTop + 0.05, c.Z), 2.2, 0.4, cue.sparkle.colors[2]) -- interest status glow
+	end
 	if still() then -- reduced motion: no flight, the tag appears at the meter
 		MpFlight.Tag(cue.tag.text, cue.tag.color)
 		return
@@ -1096,13 +1119,15 @@ function LegendaryFx.Sync(board: any, side: number, arena: any, wave: number?, o
 						a.gw = math.min(1 + Logic.GROWTH_MAX, a.gw + Logic.GROWTH_PER_WAVE)
 						local tagText = Logic.growthTag(a.gw)
 						local c = centre(a)
-						ring(
-							Vector3.new(c.X, Layout.PadTop + 0.05, c.Z),
-							Styles.Cues.L08.pulse.radius,
-							Styles.Cues.L08.pulse.dur,
-							Styles.Cues.L08.pulse.ring
-						)
-						tag(c + Vector3.new(0, 5.2, 0), tagText, Styles.Cues.L08.tag, 1.2, 0.8)
+						if not wired("L08") then -- the new proc draws the pulse and the "+N%" text
+							ring(
+								Vector3.new(c.X, Layout.PadTop + 0.05, c.Z),
+								Styles.Cues.L08.pulse.radius,
+								Styles.Cues.L08.pulse.dur,
+								Styles.Cues.L08.pulse.ring
+							)
+							tag(c + Vector3.new(0, 5.2, 0), tagText, Styles.Cues.L08.tag, 1.2, 0.8)
+						end
 						setVines(a, Logic.vineDensity(Logic.growthFraction(a.gw)), not still())
 						a.pulseAt = if still() then nil else os.clock()
 					end
@@ -1126,11 +1151,12 @@ function LegendaryFx.OnRecord(record: any, enemy: any)
 	local nowTime = nowT()
 	if record.Id == 0 then -- marker records
 		if id == "L10" then
-			if record.Pq and a then
+			local own = not wired("L10") -- the new charge / fan / proc / lock status draw these
+			if record.Pq and a and own then
 				prismCharge(a, record.Pq)
 			end
 			local pr = record.Pr
-			if pr and a then
+			if pr and a and own then
 				for _, cell in pr.cells or {} do
 					neighbourFlash(a, cell, pr.t)
 				end
@@ -1170,7 +1196,7 @@ function LegendaryFx.OnRecord(record: any, enemy: any)
 			bossBounce(enemy, ti)
 		end
 		if record.Nx and #record.Nx >= 2 then
-			if w == nil and a then
+			if w == nil and a and not wired("L09") then
 				w = newWeb(key, a)
 			end
 			if w then
@@ -1199,7 +1225,7 @@ local function stepAccents(clock: number, reduced: boolean)
 		return -- Low tier: accents refresh every other frame
 	end
 	for _, a in accents do
-		if a.id == "L07" then
+		if a.id == "L07" and not wired("L07") then
 			updateCounter(a, nowTime)
 		end
 		if a.charge and nowTime > a.charge.at + 0.1 then

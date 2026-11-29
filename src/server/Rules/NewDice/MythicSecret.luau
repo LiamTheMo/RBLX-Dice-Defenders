@@ -16,7 +16,8 @@ local Registry = require(script.Parent.TimerRegistry)
 --   Ec0, EcOn, EcOff   Eclipse: telegraph start, window start, window end (server clock)
 --   Dm, Ds             Doomsday: next strike time (telegraph = Dm - 1, countdown starts one period earlier);
 --                      Ds = victims hit, present only on the strike marker
--- Boosted shots also carry Ecl = true.
+-- Boosted shots also carry Ecl = true and Eb = the bonus fraction applied. Doomsday markers also carry Dp / Dpb (pct, bossPct);
+-- S01 Wyvern marker { Wf = { T, Dur, Pct, Every } } at each Wyrmfire trigger.
 
 local TELEGRAPH = 0.4
 local CHUNKS_PER_SECOND = 3
@@ -67,6 +68,11 @@ local function marker(state, die, fields)
 end
 
 function MythicSecret.Timers(env, state, die, ab, now: number, reach)
+	local wf = die.wyrmFx
+	if wf then
+		die.wyrmFx = nil
+		marker(state, die, { Wf = wf })
+	end
 	local e = ab.eclipse
 	if e then
 		local start = die.eclNext
@@ -84,7 +90,7 @@ function MythicSecret.Timers(env, state, die, ab, now: number, reach)
 		local at = die.doomAt
 		if at == nil then
 			die.doomAt = now + d.every
-			marker(state, die, { Dm = die.doomAt })
+			marker(state, die, { Dm = die.doomAt, Dp = d.pct, Dpb = d.bossPct })
 		elseif now >= at then
 			die.doomAt = now + d.every
 			local hit = 0
@@ -104,7 +110,7 @@ function MythicSecret.Timers(env, state, die, ab, now: number, reach)
 					end
 				end
 			end
-			marker(state, die, { Dm = die.doomAt, Ds = hit })
+			marker(state, die, { Dm = die.doomAt, Ds = hit, Dp = d.pct, Dpb = d.bossPct })
 		end
 	end
 end
@@ -123,7 +129,7 @@ function MythicSecret.Amount(_env, state, _die, _ab, target, amount: number, ext
 		end
 	end
 	if bonus > 0 then
-		extra.Ecl = true
+		extra.Ecl, extra.Eb = true, bonus
 		return math.max(1, math.floor(amount * (1 + bonus) + 1e-9))
 	end
 	return amount

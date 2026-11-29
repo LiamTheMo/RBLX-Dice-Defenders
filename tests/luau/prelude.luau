@@ -17,6 +17,12 @@ function Vector3.new(x, y, z)
 	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3Meta)
 end
 Vector3.zero = Vector3.new(0, 0, 0)
+Vector2 = Vector2
+	or { -- plain {X, Y}: the E11 profile builds Vector2 spreads at load
+		new = function(x, y)
+			return { X = x or 0, Y = y or 0 }
+		end,
+	}
 Vector3Meta.__add = function(a, b)
 	return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
 end

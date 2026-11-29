@@ -20,6 +20,7 @@ local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local CommonsFx = require(script.Parent.Effects.NewDice.CommonsFx)
 local RareFx = require(script.Parent.Effects.NewDice.RareFx)
 local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
+local DiceWiring = require(script.Parent.Effects.DiceWiring)
 
 local BoardView = {}
 
@@ -361,9 +362,12 @@ end
 
 -- The one merge hook for id-keyed cues (each id belongs to one group, so no die plays two). EpicCues and LegendaryFx keep
 -- their own board-snapshot merge cues: they also reset stateful rings / accents and (Legendary) wait for the shrink swap.
-local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean)
+local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean, key: string)
 	local size = DiceVisuals.Size(id)
 	local cf = CFrame.new(cellPosition + Vector3.new(0, size + Layout.PadTop - Layout.Y, 0))
+	if DiceWiring.Merge(id, cf, reduced, size, key) then -- the unified profile's merge replaces the old cue
+		return
+	end
 	for _, group in { CommonsFx, RareFx, MythicSecretFx } do
 		group.Merge(id, cf, reduced, size / 5)
 	end
@@ -397,7 +401,7 @@ local function render(snapshot)
 			if die.key ~= parts[i] then
 				die.key = parts[i]
 				if before and entry.P > before.P then -- pips grew: a merge landed here
-					mergeCues(entry.T, Layout.CellPosition(i, seat, arenaKey), still)
+					mergeCues(entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i)
 				end
 				if not still and before and entry.P > before.P then
 					animateDie(die, now, true, entry)
@@ -440,7 +444,7 @@ local function render(snapshot)
 			if die.key ~= key then
 				die.key = key
 				if die.mergeT == entry.T and entry.P > die.mergeP then
-					mergeCues(entry.T, Layout.CellPosition(i, 3 - seat, arenaKey), still)
+					mergeCues(entry.T, Layout.CellPosition(i, 3 - seat, arenaKey), still, 3 - seat .. ":" .. i)
 				end
 				die.mergeT, die.mergeP = entry.T, entry.P
 				applyDie(die, entry)
@@ -466,6 +470,9 @@ local function render(snapshot)
 	end)
 	LegendaryFx.Sync(board, seat, arenaKey, if playing then snapshot.Wave else nil, true) -- L07..L11 floating accents + merge cues
 	LegendaryFx.Sync(ally, 3 - seat, arenaKey, nil, false)
+	local fx = playing and SettingsLogic.get("projectileEffects") -- unified dice holds: accents, auras, links, timers
+	DiceWiring.Board(seat, if fx then board else nil, { arena = arenaKey, wave = snapshot.Wave, own = true })
+	DiceWiring.Board(3 - seat, if fx then ally else nil, { arena = arenaKey })
 	refreshPads()
 end
 
@@ -559,6 +566,12 @@ end
 
 function BoardView.Start()
 	buildWorld()
+	DiceWiring.setWorld({
+		dieAt = function(side: number, cell: number): BasePart?
+			local die = if side == seat then dice[cell] else allyDice[cell]
+			return if die and die.model.Parent then die.part else nil
+		end,
+	})
 	for typeId in Display.Dice do
 		DiceVisuals.Warm(typeId) -- fetch every die model and top texture now, so a die never pops in half-drawn
 	end

@@ -7,6 +7,7 @@ local ProjectileStyles = require(script.Parent.ProjectileStyles)
 local Fx = require(script.Parent.FxLib)
 local ProjectileScale = require(script.Parent.ProjectileScale)
 local RarityEffects = require(script.Parent.RarityEffects)
+local DiceWiring = require(script.Parent.DiceWiring)
 
 local Projectiles = {}
 
@@ -505,7 +506,109 @@ end
 local VOLLEY_LANES = { 0, -1, 1 }
 local volley = { cell = 0, seat = 0, at = 0, n = 0 }
 
-function Projectiles.Fire(parent: Folder, enemy, attack, reducedMotion: boolean, onImpact: () -> ()): (boolean, boolean)
+-- R03: the server sends one record per bolt; the records of one attack fan over three lanes.
+local function volleyLane(attack): number
+	local now = os.clock()
+	volley.n = if volley.cell == attack.Cell
+			and volley.seat == attack.Seat
+			and now - volley.at < 0.05
+		then volley.n + 1
+		else 0
+	volley.cell, volley.seat, volley.at = attack.Cell, attack.Seat, now
+	return VOLLEY_LANES[volley.n % 3 + 1]
+end
+
+-- Unified dice framework (Effects/Dice) for a die that has a new profile: launch / travel / impact / proc / status through
+-- DiceWiring on the server Flight clock. false = no new profile (or no drawn shot): the old path below runs untouched.
+local function routeShot(
+	parent: Folder,
+	enemy,
+	attack,
+	reducedMotion: boolean,
+	onImpact,
+	enemies,
+	lane: number
+): boolean
+	if attack.Distance == nil or attack.Id == 0 or not DiceWiring.Has(attack.Type) then
+		return false
+	end
+	local size = DiceVisuals.Size(attack.Type)
+	local camera = workspace.CurrentCamera
+	local up = if camera then camera.CFrame.UpVector else Vector3.yAxis
+	local offset = up * ((attack.Lane or lane) * LANE_OFFSET)
+	local center = Layout.PositionAt(attack.Distance, enemy.seat, enemy.playerCount) + Vector3.yAxis * enemy.lift
+	local from = Layout.CellPosition(attack.Cell, attack.Seat, attack.Arena or attack.PlayerCount)
+		+ Vector3.yAxis * (size + 0.25 + Layout.PadTop - Layout.Y)
+		+ offset
+	local flight = attack.Flight or (center - from).Magnitude / 150
+	if enemy.hp > 0 then -- aim ahead of a living enemy by the flight time
+		center = Layout.PositionAt(
+			enemy.speed * (workspace:GetServerTimeNow() + flight - enemy.spawnAt),
+			enemy.seat,
+			enemy.playerCount
+		) + Vector3.yAxis * enemy.lift
+	end
+	local eye = if camera then (camera.CFrame.Position - center).Unit else Vector3.yAxis
+	local axis = math.max(math.abs(eye.X), math.abs(eye.Y), math.abs(eye.Z))
+	local surface = center
+		+ eye * (enemy.lift / axis + 0.45)
+		+ (if attack.SharedTarget or attack.Lane ~= nil or lane ~= 0 then offset else Vector3.zero)
+	return DiceWiring.Shot(attack, {
+		enemy = enemy,
+		parent = parent,
+		reduced = reducedMotion,
+		dieSize = size,
+		from = from,
+		to = surface,
+		flight = flight,
+		launchCf = CFrame.new(from),
+		impactCf = CFrame.new(surface), -- world up: ground rings lie flat
+		groundCf = CFrame.new(center.X, GROUND_Y, center.Z),
+		onImpact = onImpact,
+		chain = if attack.ChainTo and enemies
+			then function()
+				local e = enemies[attack.ChainTo]
+				if e and e.part.Parent then
+					return { part = e.part, cf = CFrame.new(e.part.Position) }
+				end
+				return nil
+			end
+			else nil,
+	})
+end
+
+-- True when the new status replaces EnemyView's old per-record drawing of `field` (Hx hex mark, Ecl boost glow).
+function Projectiles.Owns(record, field: string): boolean
+	return DiceWiring.Owns(record, field)
+end
+
+-- R death record: poison spread (R04) from the dead enemy to the receiver.
+function Projectiles.Kill(record, dead, enemies, reducedMotion: boolean, parent: Folder)
+	local receiver = if record.SpreadTo and enemies then enemies[record.SpreadTo] else nil
+	if dead and receiver and receiver.part.Parent then
+		DiceWiring.Kill(record, {
+			dead = dead.part,
+			deadCf = CFrame.new(dead.part.Position),
+			receiver = receiver,
+			receiverCf = CFrame.new(receiver.part.Position.X, GROUND_Y, receiver.part.Position.Z),
+			parent = parent,
+			reduced = reducedMotion,
+		})
+	end
+end
+
+function Projectiles.Fire(
+	parent: Folder,
+	enemy,
+	attack,
+	reducedMotion: boolean,
+	onImpact: () -> (),
+	enemies
+): (boolean, boolean)
+	local lane = if attack.Type == "R03" then volleyLane(attack) else 0
+	if routeShot(parent, enemy, attack, reducedMotion, onImpact, enemies, lane) then
+		return true, true
+	end
 	local common = ProjectileStyles[attack.Type]
 	if common then
 		if attack.Distance == nil then
@@ -517,24 +620,28 @@ function Projectiles.Fire(parent: Folder, enemy, attack, reducedMotion: boolean,
 	if not style or (attack.Distance == nil and not style.impactOnly) then
 		return false, false
 	end
-	local lane = 0
-	if attack.Type == "R03" then
-		-- the server sends one record per bolt: fan the records of one attack over three lanes
-		local now = os.clock()
-		volley.n = if volley.cell == attack.Cell
-				and volley.seat == attack.Seat
-				and now - volley.at < 0.05
-			then volley.n + 1
-			else 0
-		volley.cell, volley.seat, volley.at = attack.Cell, attack.Seat, now
-		lane = VOLLEY_LANES[volley.n % 3 + 1]
-	end
 	return fire(parent, enemy, attack, reducedMotion, style, lane, onImpact)
 end
 
 -- Id = 0 marker records of events with no shot: E02 Mirror copy (CopiedCell) and L02 Forge (TransformedCell) fly a
 -- damage-less shot between the two dice; E03 Gravity (PullIds + PullUntil) starts the vortex under each pulled enemy.
 function Projectiles.Marker(parent: Folder, record, reducedMotion: boolean, enemies)
+	local event = record.Det or record.Rf -- E01 detonation / L01 rift: ring at the event's path distance
+	if event and event.pos then
+		local first = if event.ids then enemies[event.ids[1]] elseif event.S then enemies[event.S[1]] else nil
+		local at =
+			Layout.PositionAt(event.pos, if first then first.seat else record.Seat, record.Arena or record.PlayerCount)
+		if
+			DiceWiring.Marker(record, {
+				cf = CFrame.new(at.X, GROUND_Y, at.Z),
+				dieSize = 4,
+				parent = parent,
+				reduced = reducedMotion,
+			})
+		then
+			return
+		end
+	end
 	local style = styles[record.Type]
 	if not style then
 		return
@@ -620,6 +727,7 @@ local function advance(shot, dt: number, camera: Camera)
 end
 
 function Projectiles.Step(dt: number, reducedMotion: boolean?)
+	DiceWiring.Step(dt)
 	local camera = workspace.CurrentCamera
 	if camera then
 		for _, style in styles do
@@ -644,6 +752,7 @@ end
 -- Drops every shot still flying at `target` (its enemy is gone: a closer die landed the killing hit first).
 -- Shots that already hit keep playing their impact.
 function Projectiles.CancelTarget(target: BasePart)
+	DiceWiring.CancelEnemy(target)
 	for _, entry in activeShots do
 		if entry.flying and entry.target == target then
 			entry.handle.cancel()
@@ -659,6 +768,7 @@ function Projectiles.CancelTarget(target: BasePart)
 end
 
 function Projectiles.Clear(keepSlowMarkers: boolean?)
+	DiceWiring.Clear()
 	for _, entry in activeShots do
 		entry.handle.cancel()
 	end

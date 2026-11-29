@@ -5,7 +5,8 @@
 -- mesh/beam/trail/text layers run in ONE Fx.Run loop here. A late start (ctx.ageMs, from the server-stamped
 -- hit time) shifts every layer earlier and skips the ones already over. Everything borrowed is returned in
 -- onEnd/cancel, so pools return to baseline. A layer with hold = true (see Layers) stays up until the cancel
--- function runs (persistent `pre` marker), at most HOLD_S.
+-- function runs (persistent `pre` marker), at most its safety stop (layer.holdS / ctx.holdS, default HOLD_S, <= 35 s).
+-- Phase caps: <= Layers.MAX_EMITTERS emitter entries and <= Layers.MAX_SIMPLE other entries (validate and run agree).
 
 local FxCore = require(script.Parent.Parent.FxCore)
 local Layers = require(script.Parent.Layers)
@@ -43,11 +44,11 @@ function Loop.validate(phase: Phase): string?
 			simple += 1
 		end
 	end
-	if emitters > FxCore.EMITTERS_PER_EFFECT then
-		return "more than " .. FxCore.EMITTERS_PER_EFFECT .. " emitter entries"
+	if emitters > Layers.MAX_EMITTERS then
+		return "more than " .. Layers.MAX_EMITTERS .. " emitter entries"
 	end
 	if simple > Layers.MAX_SIMPLE then
-		return "more than " .. Layers.MAX_SIMPLE .. " mesh/beam/trail/text entries"
+		return "more than " .. Layers.MAX_SIMPLE .. " mesh/beam/trail/text/status/highlight entries"
 	end
 	if live > FxCore.LIVE_PER_EFFECT then
 		return "estimated live particles " .. live .. " over " .. FxCore.LIVE_PER_EFFECT
@@ -71,7 +72,7 @@ end
 type Simple = { step: Step, rt: Layers.Runtime?, started: boolean, done: boolean }
 
 -- Play a phase. ctx: cf (CFrame, emission up axis), dieSize, parent (Instance for mesh parts), reducedMotion,
--- ageMs?, from/to/part (beam and trail ends), groundCf (flat mesh), enemy (highlight flash) + statusMs (status layer) and whatever
+-- ageMs?, holdS? (hold window, s), from/to/part (beam and trail ends), groundCf (flat mesh), enemy (highlight flash) + statusMs (status layer) and whatever
 -- server values a text layer formats.
 -- Returns a cancel function, nil when nothing started. host = the Layers host (Tier, Run).
 function Loop.run(phase: Phase, ctx: any, host: any): (() -> ())?
@@ -83,7 +84,7 @@ function Loop.run(phase: Phase, ctx: any, host: any): (() -> ())?
 	for _, step in Loop.plan(phase, ctx.ageMs or 0, ctx) do
 		if Layers.allowed(tier, reduced, step.layer) then
 			if step.layer.kind == "emitter" then
-				local copy = table.clone(Layers.expand(step.layer)) -- hold layers: window runs to HOLD_S
+				local copy = table.clone(Layers.expand(step.layer, ctx)) -- hold layers: window runs to the safety stop
 				copy.at = step.t / 1000
 				table.insert(emitters, copy)
 			else
@@ -91,6 +92,7 @@ function Loop.run(phase: Phase, ctx: any, host: any): (() -> ())?
 			end
 		end
 	end
+	-- same cap as Loop.validate: entries beyond MAX_EMITTERS never play (EmitterLayers.Play keeps the first six)
 	local emitterFx = if #emitters > 0 then Layers.Play(emitters, ctx.cf, reduced, k) else nil
 	local handle: any = nil
 	if #simple > 0 then

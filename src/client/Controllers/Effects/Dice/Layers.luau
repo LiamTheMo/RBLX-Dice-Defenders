@@ -2,15 +2,23 @@
 -- Layer builders for the unified dice effects (stage P). One layer = plain data with a `kind`:
 --   emitter  ParticleEmitter layer, fields exactly as EmitterLayers (seconds); pooled by FxLib's emitter pool
 --   mesh     neon FxMeshes part (camera-facing star/flash/ring); size {{ms, studs}} authored for a 4-stud die
---   beam     pooled Beam between ctx.from and ctx.to parts; width {{ms, studs}}
+--   beam     pooled Beam between ctx.from and ctx.to parts; width {{ms, studs}}; curve = CurveSize0/1 (studs, a bent arc);
+--            jag = studs of per-frame CurveSize jitter on `segments` (default 8) = a lightning bolt, forks = 0..2 extra
+--            jittered beams on the same ends (each fork borrows one more pooled Beam)
 --   trail    pooled Trail on ctx.part; width / lifetime constants
 --   text     one floating label; format(ctx) builds the string from server values, nil = nothing
---   status   camera-facing mark anchored above ctx.enemy (offset in studs); lives ctx.statusMs, not a fixed dur
+--   status   mark anchored above ctx.enemy (offset in studs, offsetX sideways along the camera right); lives
+--            ctx.statusMs, not a fixed dur. Mesh mode: mesh + size (camera-facing). Emitter mode: `emitters` = emitter
+--            layers (rate layers without a window get {0, life}) riding a pooled carrier re-anchored on the enemy every frame
 --   highlight  Highlight hit-flash on ctx.enemy: fill/outline colour + transparency keys {{ms, v}}; pooled and shared
 --              per enemy, at most MAX_HIGHLIGHTS at once (A6: engine cap 255, first one costs most)
 -- A mesh layer with flat = true lies on the ground (ctx.groundCf, else ctx.cf) instead of facing the camera.
--- hold = true (emitter or mesh layer): the layer stays up until the runtime is cancelled (a `pre` marker), at most
--- HOLD_S; an emitter hold layer needs a rate window (extended), a mesh hold layer keeps its last size/transparency key.
+-- hold = true (emitter, mesh, beam or highlight layer): the layer stays up until the runtime is cancelled (a `pre`
+-- marker), at most the safety stop: layer.holdS, else ctx.holdS (Dice.Play passes profile.holdS), else HOLD_S (10 s);
+-- never over HOLD_MAX_S (35 s). An emitter hold layer needs a rate window (extended), a mesh hold layer keeps its last
+-- size/transparency key, beam/highlight keep their last width/transparency key. `dur` stays required (key times).
+-- Per-phase caps (Loop.validate and Loop.run agree): <= MAX_EMITTERS emitter entries, <= MAX_SIMPLE other entries.
+-- A status layer's emitters, and a travel's emitters, are their own effect: the same MAX_EMITTERS cap applies to each.
 -- A profile's `travel` (not a layer) is a projectile description, see Layers.validateTravel / buildTravel.
 -- Common fields: low = "halve" | "skip" (Low tier / reduced motion), spark (dropped when reduced), flash
 -- (transparency >= 0.4 when reduced). Built-in particle textures only (FxCore.EMITTER_TEXTURES); Beam/Trail
@@ -22,12 +30,15 @@ local FxMeshes = require(script.Parent.Parent.FxMeshes)
 local EmitterLayers = require(script.Parent.Parent.EmitterLayers)
 
 local HOLD_S = EmitterLayers.HOLD_S
+local HOLD_MAX_S = EmitterLayers.HOLD_MAX_S
 
 export type Layer = { [string]: any }
 export type Runtime = { step: (ms: number) -> boolean, release: () -> () }
 
 local Layers = {}
 
+Layers.HOLD_MAX_S = HOLD_MAX_S
+Layers.MAX_EMITTERS = FxCore.EMITTERS_PER_EFFECT -- emitter entries per phase
 Layers.EDGE = 4 -- sizes are authored for the 4-stud die (CONVENTIONS C-1); k = dieSize / EDGE
 Layers.KINDS = table.freeze({
 	emitter = true,
@@ -40,7 +51,7 @@ Layers.KINDS = table.freeze({
 })
 Layers.MAX_SIMPLE = 6 -- mesh + beam + trail + text + status + highlight entries per phase
 Layers.MAX_HIGHLIGHTS = 16 -- simultaneous pooled Highlights (engine cap is 255; keep far below, they cost GPU)
-local STATUS_MIN_MS, STATUS_MAX_MS = 150, 10000 -- ctx.statusMs bounds (a slow can outlast an ordinary layer)
+local STATUS_MIN_MS, STATUS_MAX_MS = 150, HOLD_MAX_S * 1000 -- ctx.statusMs bounds (a slow can outlast an ordinary layer)
 
 -- host = FxLib in the game (Part, Release, Beam, ReleaseBeam, Trail, ReleaseTrail, FaceCamera, Tier, Run,
 -- optional Text); specs substitute a fake.
@@ -82,11 +93,17 @@ local function statusLife(layer: Layer, ctx: any): number
 	return math.clamp(ms, STATUS_MIN_MS, STATUS_MAX_MS)
 end
 
--- A hold emitter layer's window runs to HOLD_S (cancel ends it earlier); any other layer is returned as is.
-function Layers.expand(layer: Layer): Layer
+-- Safety stop of a hold layer in seconds: layer.holdS, else ctx.holdS, else HOLD_S; clamped to HOLD_MAX_S.
+local function holdSeconds(layer: Layer, ctx: any?): number
+	local s = layer.holdS or (ctx and ctx.holdS) or HOLD_S
+	return math.clamp(if type(s) == "number" then s else HOLD_S, 0.1, HOLD_MAX_S)
+end
+
+-- A hold emitter layer's window runs to its safety stop (cancel ends it earlier); any other layer is returned as is.
+function Layers.expand(layer: Layer, ctx: any?): Layer
 	if layer.kind == "emitter" and layer.hold and layer.window then
 		local copy = table.clone(layer)
-		copy.window = { layer.window[1], HOLD_S }
+		copy.window = { layer.window[1], holdSeconds(layer, ctx) }
 		return copy
 	end
 	return layer
@@ -98,15 +115,66 @@ function Layers.duration(layer: Layer, ctx: any?): number
 		return statusLife(layer, ctx)
 	end
 	if layer.kind == "emitter" then
-		local copy = table.clone(Layers.expand(layer))
+		local copy = table.clone(Layers.expand(layer, ctx))
 		copy.at = nil
 		return FxCore.layerEnd(copy) * 1000
 	end
 	if layer.hold then
-		return HOLD_S * 1000
+		return holdSeconds(layer, ctx) * 1000
 	end
 	return layer.dur or 0
 end
+
+-- Like duration but WITHOUT the hold stretch: the authored span a profile spec may bound (a hold layer counts its
+-- own window end / dur, not the 10-35 s safety stop), so specs need no loosened limits for hold layers.
+function Layers.authoredDuration(layer: Layer, ctx: any?): number
+	if layer.kind == "emitter" then
+		local copy = table.clone(layer)
+		copy.at = nil
+		return FxCore.layerEnd(copy) * 1000
+	end
+	if layer.kind == "status" then
+		return statusLife(layer, ctx)
+	end
+	return layer.dur or 0
+end
+
+local function validBeamExtras(layer: Layer): string?
+	local c, j, f, n = layer.curve, layer.jag, layer.forks, layer.segments
+	if c ~= nil and not (type(c) == "number" and math.abs(c) <= 20) then
+		return "curve must be studs within -20..20"
+	end
+	if j ~= nil and not (type(j) == "number" and j > 0 and j <= 5) then
+		return "jag must be within (0, 5] studs"
+	end
+	if f ~= nil and not (type(f) == "number" and f >= 0 and f <= 2 and f % 1 == 0) then
+		return "forks must be 0, 1 or 2"
+	end
+	if n ~= nil and not (type(n) == "number" and n >= 1 and n <= 20 and n % 1 == 0) then
+		return "segments must be an integer within 1..20"
+	end
+	return nil
+end
+
+local function validStatusEmitters(list: any): string?
+	if type(list) ~= "table" or #list == 0 or #list > Layers.MAX_EMITTERS then
+		return "emitters needs 1.." .. Layers.MAX_EMITTERS .. " emitter layers"
+	end
+	for i, layer in list do
+		local probe = table.clone(layer)
+		probe.window = probe.window or { 0, 1 }
+		local err = if layer.kind == "emitter" then Layers.validate(probe) else "kind must be emitter"
+		if err then
+			return ("emitters[%d]: %s"):format(i, err)
+		end
+		if (layer.rate or 0) <= 0 and (layer.burst or 0) <= 0 then
+			return ("emitters[%d]: needs a rate or a burst"):format(i)
+		end
+	end
+	return nil
+end
+
+local HOLDABLE = { emitter = true, mesh = true, beam = true, highlight = true }
 
 -- Authoring check: error string or nil.
 function Layers.validate(layer: Layer): string?
@@ -114,21 +182,33 @@ function Layers.validate(layer: Layer): string?
 	if not Layers.KINDS[kind] then
 		return "unknown kind " .. tostring(kind)
 	end
+	if layer.holdS ~= nil then
+		local v = layer.holdS
+		if not (type(v) == "number" and v > 0 and v <= HOLD_MAX_S and layer.hold == true) then
+			return "holdS needs hold = true and a value within (0, " .. HOLD_MAX_S .. "] seconds"
+		end
+	end
 	if kind == "emitter" then
 		return FxCore.validateLayer(layer) or EmitterLayers.validateExtras(layer)
 	end
-	if layer.hold ~= nil and (type(layer.hold) ~= "boolean" or kind ~= "mesh") then
-		return "hold is for emitter and mesh layers"
+	if layer.hold ~= nil and (type(layer.hold) ~= "boolean" or not HOLDABLE[kind]) then
+		return "hold is for emitter, mesh, beam and highlight layers"
 	end
 	if kind == "text" then
 		if type(layer.format) ~= "function" then
 			return "text layer needs format(ctx)"
 		end
 	elseif kind == "status" then
+		if type(layer.offset) ~= "number" or (layer.offsetX ~= nil and type(layer.offsetX) ~= "number") then
+			return "status needs a numeric offset (studs); offsetX must be a number"
+		end
+		if layer.emitters ~= nil then
+			return validStatusEmitters(layer.emitters)
+		end
 		if FxMeshes[layer.mesh] == nil then
 			return "unknown mesh " .. tostring(layer.mesh)
 		end
-		if type(layer.size) ~= "number" or layer.size <= 0 or type(layer.offset) ~= "number" then
+		if type(layer.size) ~= "number" or layer.size <= 0 then
 			return "status needs size and offset (studs)"
 		end
 		return nil
@@ -148,6 +228,9 @@ function Layers.validate(layer: Layer): string?
 	elseif kind == "beam" or kind == "trail" then
 		if not validKeys(layer.width) then
 			return kind .. " needs width"
+		end
+		if kind == "beam" then
+			return validBeamExtras(layer)
 		end
 	elseif kind == "highlight" then
 		if layer.color == nil then
@@ -185,6 +268,10 @@ local function cframeAt(h: any, pos: Vector3): CFrame
 	return (h.CFrameAt or CFrame.new)(pos) -- specs supply h.CFrameAt: the headless runner has no CFrame
 end
 
+local function defaultOffset(cf: CFrame, x: number): CFrame
+	return cf * CFrame.new(x, 0, 0) -- specs supply h.CFrameOffset: the headless runner has no CFrame
+end
+
 local function buildMesh(layer: Layer, ctx: any, k: number, reduced: boolean): Runtime?
 	local h = getHost()
 	local base: Vector3 = FxMeshes[layer.mesh].Size
@@ -201,11 +288,12 @@ local function buildMesh(layer: Layer, ctx: any, k: number, reduced: boolean): R
 	if part == nil then
 		return nil
 	end
+	local holdEnd = if layer.hold then holdSeconds(layer, ctx) * 1000 else layer.dur
 	return {
 		step = function(ms: number): boolean
 			part.Size = base * FxCore.sample(size, ms)
 			part.Transparency = FxCore.sample(tr, ms)
-			return ms >= (if layer.hold then HOLD_S * 1000 else layer.dur)
+			return ms >= holdEnd
 		end,
 		release = function()
 			h.Release(part)
@@ -278,6 +366,7 @@ local function buildHighlight(layer: Layer, ctx: any, reduced: boolean): Runtime
 	local outline = keysMs(layer.outline or { { 0, 0.2 }, { layer.dur, 1 } }, 1)
 	mine.hl.FillColor = layer.color
 	mine.hl.OutlineColor = layer.outlineColor or layer.color
+	local holdEnd = if layer.hold then holdSeconds(layer, ctx) * 1000 else layer.dur
 	return {
 		step = function(ms: number): boolean
 			if enemy.Parent == nil then
@@ -287,7 +376,7 @@ local function buildHighlight(layer: Layer, ctx: any, reduced: boolean): Runtime
 				mine.hl.FillTransparency = FxCore.sample(fill, ms)
 				mine.hl.OutlineTransparency = FxCore.sample(outline, ms)
 			end
-			return ms >= layer.dur
+			return ms >= holdEnd
 		end,
 		release = function()
 			mine.refs -= 1
@@ -300,10 +389,52 @@ local function buildHighlight(layer: Layer, ctx: any, reduced: boolean): Runtime
 	}
 end
 
--- Status mark above an enemy: follows ctx.enemy until ctx.statusMs is over or the enemy is gone.
+-- Status mark above an enemy: follows ctx.enemy until ctx.statusMs is over or the enemy is gone. Mesh mode shows a
+-- camera-facing neon mesh; emitter mode (layer.emitters) rides a pooled carrier re-anchored on the enemy each frame.
+-- offsetX shifts it sideways along the camera's right (stacked marks).
 local function buildStatus(layer: Layer, ctx: any, k: number, reduced: boolean): Runtime?
 	local h = getHost()
 	local life = statusLife(layer, ctx)
+	local enemy = ctx.enemy
+	local function anchorAt(): any
+		local at = (if enemy then enemy.Position else ctx.cf.Position) + Vector3.new(0, layer.offset, 0)
+		local cf = h.FaceCamera(cframeAt(h, at), if reduced then 0 else layer.roll)
+		local x = layer.offsetX or 0
+		return if x ~= 0 then (h.CFrameOffset or defaultOffset)(cf, x) else cf
+	end
+	if layer.emitters then
+		local carrier = borrowCarrier(h, ctx.parent)
+		if carrier == nil then
+			return nil
+		end
+		carrier.CFrame = anchorAt()
+		local list = {}
+		for _, def in layer.emitters do
+			local copy = table.clone(def)
+			if (copy.rate or 0) > 0 then
+				copy.window = copy.window or { 0, life / 1000 }
+			end
+			table.insert(list, copy)
+		end
+		local fx = EmitterLayers.Play(list, carrier.CFrame, reduced, k, carrier)
+		if fx == nil then
+			releaseCarrier(h, carrier)
+			return nil
+		end
+		return {
+			step = function(ms: number): boolean
+				if enemy ~= nil and enemy.Parent == nil then
+					return true
+				end
+				carrier.CFrame = anchorAt()
+				return ms >= life
+			end,
+			release = function()
+				fx.cancel()
+				releaseCarrier(h, carrier)
+			end,
+		}
+	end
 	local base: Vector3 = FxMeshes[layer.mesh].Size
 	local size = keysMs({ { 0, layer.size * 0.25 }, { 120, layer.size }, { life, layer.size } }, k)
 	local tr = keysMs(FxCore.flashTransparency(reduced, layer, { { 0, 0.1 }, { life - 150, 0.1 }, { life, 1 } }), 1)
@@ -316,14 +447,12 @@ local function buildStatus(layer: Layer, ctx: any, k: number, reduced: boolean):
 	if part == nil then
 		return nil
 	end
-	local enemy = ctx.enemy
 	return {
 		step = function(ms: number): boolean
 			if enemy ~= nil and enemy.Parent == nil then
 				return true
 			end
-			local at = (if enemy then enemy.Position else ctx.cf.Position) + Vector3.new(0, layer.offset, 0)
-			part.CFrame = h.FaceCamera(cframeAt(h, at), if reduced then 0 else layer.roll)
+			part.CFrame = anchorAt()
 			part.Size = base * FxCore.sample(size, ms)
 			part.Transparency = FxCore.sample(tr, ms)
 			return ms >= life
@@ -334,30 +463,59 @@ local function buildStatus(layer: Layer, ctx: any, k: number, reduced: boolean):
 	}
 end
 
+-- Beam: straight ribbon, or bent (curve), or a jittering lightning bolt (jag) with up to 2 forks (extra beams on the
+-- same ends). Every borrowed beam goes back through release(); hold keeps it to the layer's safety stop.
+local JAG_HZ = 20 -- jitter re-rolls per second
+
 local function buildBeam(layer: Layer, ctx: any, k: number, reduced: boolean): Runtime?
 	if ctx.from == nil or ctx.to == nil then
 		return nil
 	end
 	local h = getHost()
 	local width = keysMs(layer.width, k)
-	local handle = h.Beam(ctx.from, ctx.to, {
-		Color = layer.color,
-		Width0 = FxCore.sample(width, 0),
-		LightEmission = layer.lightEmission,
-		Transparency = if reduced then math.max(layer.transparency or 0, 0.4) else layer.transparency,
-	})
-	if handle == nil then
+	local jag = if layer.jag and not reduced then layer.jag * k else 0 -- reduced motion: no flicker
+	local curve = (layer.curve or 0) * k
+	local handles = {}
+	for _ = 0, (if jag > 0 then layer.forks or 0 else 0) do
+		local handle = h.Beam(ctx.from, ctx.to, {
+			Color = layer.color,
+			Width0 = FxCore.sample(width, 0),
+			LightEmission = layer.lightEmission,
+			Transparency = if reduced then math.max(layer.transparency or 0, 0.4) else layer.transparency,
+			Segments = if jag > 0 then layer.segments or 8 else layer.segments,
+			CurveSize0 = curve,
+			CurveSize1 = curve,
+		})
+		if handle == nil then
+			break -- pool cap: keep what we have (the main beam is index 0)
+		end
+		table.insert(handles, handle)
+	end
+	if #handles == 0 then
 		return nil
 	end
+	local holdEnd = if layer.hold then holdSeconds(layer, ctx) * 1000 else layer.dur
+	local nextJag = 0
 	return {
 		step = function(ms: number): boolean
 			local w = FxCore.sample(width, ms)
-			handle.beam.Width0 = w
-			handle.beam.Width1 = w
-			return ms >= layer.dur
+			for _, handle in handles do
+				handle.beam.Width0 = w
+				handle.beam.Width1 = w
+			end
+			if jag > 0 and ms >= nextJag then
+				nextJag = ms + 1000 / JAG_HZ
+				for _, handle in handles do
+					handle.beam.CurveSize0 = curve + (math.random() * 2 - 1) * jag
+					handle.beam.CurveSize1 = curve + (math.random() * 2 - 1) * jag
+				end
+			end
+			return ms >= holdEnd
 		end,
 		release = function()
-			h.ReleaseBeam(handle)
+			for _, handle in handles do
+				h.ReleaseBeam(handle)
+			end
 		end,
 	}
 end

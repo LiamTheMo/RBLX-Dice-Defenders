@@ -23,21 +23,13 @@ local NEON_SUFFIX = {
 local RETRIES = 4
 local BATCH = 12
 
--- Roblox imports glb colour-only materials as grey and tints textured parts with it: restore Common/Rare colours from
--- the generated table and make every textured part white.
+-- Roblox imports glb colour-only materials as grey and tints textured parts with it: restore every colour-only part
+-- from the generated table (keyed by the part-name suffix: Snake, Trim, Gem, ...) and make textured parts white.
 local function paint(model: Model, typeId: string, tier: number)
 	local colours = Assets.Colors[typeId] and Assets.Colors[typeId][tier]
 	for _, part in model:GetDescendants() do
 		if part:IsA("MeshPart") then
-			local hex
-			if colours and part.TextureID == "" then
-				local slot = part.Name:match("Body%.%d%d%d(%d?)$")
-				if slot then
-					hex = colours[if slot == "" then 1 else tonumber(slot) :: number]
-				elseif part.Name:find("Marks") or part.Name:find("Pips") or part.Name:find("Stars") then
-					hex = colours[#colours]
-				end
-			end
+			local hex = colours and part.TextureID == "" and colours[part.Name:match("_(%a+)$")]
 			part.Color = if hex and hex ~= "" then Color3.fromHex(hex) else Color3.new(1, 1, 1)
 			part.Anchored = true
 			part.CanCollide = false

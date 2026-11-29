@@ -21,6 +21,7 @@ local Fx = require(script.Parent.Parent.FxLib)
 local FxCore = require(script.Parent.Parent.FxCore)
 local EmitterLayers = require(script.Parent.Parent.EmitterLayers)
 local S = require(script.Parent.StylesMythicSecret)
+local DiceWiring = require(script.Parent.Parent.DiceWiring)
 
 local ECL, DOOM, C = S.Eclipse, S.Doomsday, S.Colors
 local UP = Vector3.new(0, 1, 0)
@@ -386,7 +387,7 @@ local function drawStatus(d, now: number, mayRing: boolean): boolean
 		end
 		-- celestial rings: always on (capped), counter-orbiting tilted ellipses
 		local gave = false
-		if #d.rings == 0 and mayRing then
+		if #d.rings == 0 and mayRing and not DiceWiring.Handles("M02", "pre") then -- the new pre draws the orbit
 			for i, diameter in ECL.rings do
 				local p = part("Fx_Ring", if i == 1 then C.eclGold else C.eclOrange)
 				if p == nil then
@@ -423,7 +424,7 @@ end
 
 local function drawEclipse(d, now: number, low: boolean, laneAlpha, laneInfo)
 	local ecl = d.ecl
-	if ecl == nil then
+	if ecl == nil or DiceWiring.Handles("M02", "proc") then -- the new proc draws the dim, corona and pulses
 		return
 	end
 	local t = now - ecl.t0
@@ -478,8 +479,9 @@ local function buildSigil(d, dm: number)
 		centre = centre,
 	}
 	s.radius = radius
-	s.circle = part("Fx_Ring", C.doomRed)
-	local pieces = S.sigilSpiral(radius * 0.94, radius * 0.56, SIGIL_TURN, d.cell * 0.7, 1.1, 0.12)
+	local own = not DiceWiring.Handles("S02", "telegraph") -- the new telegraph draws the sigil; tint + countdown stay here
+	s.circle = if own then part("Fx_Ring", C.doomRed) else nil
+	local pieces = if own then S.sigilSpiral(radius * 0.94, radius * 0.56, SIGIL_TURN, d.cell * 0.7, 1.1, 0.12) else {}
 	for _, arc in pieces do
 		local h = Fx.Beam(workspace.Terrain, workspace.Terrain, {
 			Color = C.doomGold,
@@ -705,7 +707,8 @@ local function strike(d, record, now: number, enemies)
 	d.countText = "x" .. tostring(record.Ds) -- the server's victim count only; the client never works out who was hit
 	local centre, _, reach = laneCentre(d.seat, d.arena)
 	local s = { t0 = now, centre = centre, reach = reach, parts = {} }
-	for j, color in { C.doomRed, C.doomGold } do
+	local own = not DiceWiring.Handles("S02", "proc") -- the new strike draws the shock ring; the bar chunks stay here
+	for j, color in if own then { C.doomRed, C.doomGold } else {} do
 		local p = part("Fx_Ring", color)
 		if p == nil or (j == 2 and Fx.Tier(reduced) == "Low") then
 			Fx.Release(p)
@@ -714,7 +717,7 @@ local function strike(d, record, now: number, enemies)
 		table.insert(s.parts, p)
 	end
 	table.insert(shocks, s)
-	if strikeGate(now) then
+	if own and strikeGate(now) then
 		EmitterLayers.Play(S.Cues.doomStrike, CFrame.new(centre), reduced, 1)
 	end
 	local duel = Layout.ArenaOf(d.arena) == "Duel"

@@ -54,6 +54,18 @@ test("wired L/M dice carry complete model data", function()
 	end
 end)
 
+test("creature dice carry per-part colours for the grey Roblox import", function()
+	for typeId, creature in { L01 = "Snake", M01 = "Wolf", S01 = "Dragon" } do
+		for tier = 1, 7 do
+			local colours = Assets.Colors[typeId][tier]
+			expect(
+				string.match(colours[creature] or "", "^#%x%x%x%x%x%x$") ~= nil and colours.Trim ~= nil,
+				typeId .. " tier " .. tier .. " colours " .. creature
+			)
+		end
+	end
+end)
+
 test("a die with no icon degrades to the tinted roll glyph", function()
 	local Sprites = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Sprites)
 	local QuestLogic =
@@ -73,10 +85,9 @@ end)
 test("every die renders at DICE_SIZE: edge * scale = 4", function()
 	local Visuals = require(Dice.Visuals)
 	for typeId in Assets.Models do
-		local letter = typeId:sub(1, 1)
-		local edge = Assets.EdgeById[typeId] or Assets.Edge[letter]
-		local shipped = Assets.EdgeById[typeId] == nil and table.find({ "C", "R", "E" }, letter) ~= nil
-		expect(edge == (if shipped then 2.5 else 4), typeId .. " edge")
+		local edge = Assets.EdgeById[typeId] or Assets.Edge[typeId:sub(1, 1)]
+		expect(edge == 4, typeId .. " edge")
+		expect(Visuals.Size(typeId) / edge == 1, typeId .. " model scale is 1")
 		-- applyModel scales the model by anchor size / edge
 		expect(edge * (Visuals.Size(typeId) / edge) == 4, typeId .. " rendered size")
 	end

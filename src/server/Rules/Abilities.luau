@@ -111,6 +111,9 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, r
 		for _ = 1, math.min(ab.chainCount, #pool) do
 			local at = state.rng:NextInteger(1, #pool)
 			env.damage(state, pool[at], math.max(1, math.floor(amount * ab.chainMul)))
+			if rec and rec.ChainTo == nil then -- client info only: the chained enemy's id; Boosted rides along when the shot is not otherwise flagged
+				rec.ChainTo, rec.Boosted = pool[at].id, true
+			end
 			pool[at] = pool[#pool]
 			pool[#pool] = nil
 		end
@@ -130,6 +133,8 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, r
 			if rec then -- client info only: where the lightning lands (path distance), for the Arc chain beams
 				rec.ChainDistances = rec.ChainDistances or {}
 				table.insert(rec.ChainDistances, behind[i - 1].dist)
+				rec.ChainIds = rec.ChainIds or {} -- same order (front to back)
+				table.insert(rec.ChainIds, behind[i - 1].id)
 			end
 		end
 	end
@@ -145,6 +150,10 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, r
 		end)
 		for i = 1, math.min(ab.pierce, #behind) do
 			env.damage(state, behind[i], amount)
+			if rec then -- client info only: the pierced victims, front to back (S01 pierce bursts)
+				rec.PierceIds = rec.PierceIds or {}
+				table.insert(rec.PierceIds, behind[i].id)
+			end
 		end
 	end
 end
@@ -177,7 +186,7 @@ end
 
 function Abilities.Timers(env, state, die, ab, now: number, reach)
 	if ab.detonate and due(die, "detonate", ab.detonate.every, now) then
-		local blasted = {}
+		local blasted, ignited = {}, {}
 		for _, e in lane(state, reach) do
 			local burn = e.dots and e.dots.burn
 			if burn then
@@ -192,12 +201,21 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 				if math.abs(e.dist - at) <= ab.detonate.radius then
 					addDot(e, "burn", burn.dps, now + burn.duration)
 					e.dots.burn.burn = true
+					table.insert(ignited, e.id)
 					break
 				end
 			end
 		end
 		if #blasted > 0 then
 			die.detonated = ab.detonate.radius -- client info: the next shot carries Detonated (NewDice/Epics.Amount)
+			-- client info: timestamped detonation event for NewDice/Epics.Timers (pos = lead blasted path distance)
+			die.blast = {
+				t = now,
+				radius = ab.detonate.radius,
+				pos = math.max(table.unpack(blasted)),
+				ids = ignited,
+				burnUntil = now + burn.duration,
+			}
 		end
 	end
 	if ab.pull and due(die, "pull", ab.pull.every, now) then
@@ -230,6 +248,9 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 		lead = lead or list[1]
 		if lead then
 			die.rifts = (die.rifts or 0) + 1
+			-- client info: rift event for NewDice/Legendaries.Timers; S = {id, slow fraction, statusMs, ...}, Rw = rewound ids
+			local fx = { t = now, radius = ab.rift.radius, pos = lead.dist, S = {}, Rw = {}, Sl = {} }
+			die.riftFx = fx
 			local rewind = die.rifts % ab.rift.rewindEvery == 0
 			for _, e in list do
 				if math.abs(e.dist - lead.dist) <= ab.rift.radius then
@@ -241,15 +262,22 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 						ab.rift.duration,
 						now
 					)
+					table.insert(fx.S, e.id)
+					table.insert(fx.S, 1 - e.slowMul)
+					table.insert(fx.S, math.floor((e.slowUntil - now) * 1000 + 0.5))
+					table.insert(fx.Sl, { id = e.id, slowFraction = 1 - e.slowMul, statusMs = fx.S[#fx.S] })
 					if rewind and e.kind ~= "Boss" and (e.rewinds or 0) < ab.rift.maxRewinds then
 						e.rewinds = (e.rewinds or 0) + 1
 						Abilities.Rewind(env, state, e, ab.rift.rewind, now)
+						table.insert(fx.Rw, e.id)
 					end
 				end
 			end
 		end
 	end
 	if ab.wyrmfire and due(die, "wyrmfire", ab.wyrmfire.every, now) then
+		-- client info: trigger block for NewDice/MythicSecret.Timers (Pct = the normal-enemy share)
+		die.wyrmFx = { T = now, Dur = ab.wyrmfire.duration, Pct = ab.wyrmfire.pct, Every = ab.wyrmfire.every }
 		for _, e in lane(state, reach) do
 			local pct = if e.kind == "Boss" then ab.wyrmfire.bossPct else ab.wyrmfire.pct
 			addDot(e, "w" .. die.id, pct * e.maxHp, now + ab.wyrmfire.duration)
@@ -285,7 +313,8 @@ function Abilities.Tick(env, state, now: number, dt: number)
 end
 
 -- A poisoned enemy died: its poison stacks jump to the nearest living enemy on the same lane.
-function Abilities.SpreadPoison(dead, alive: { any }, now: number)
+-- Returns the receiver and the stacks moved (client info only), nil when nothing moved.
+function Abilities.SpreadPoison(dead, alive: { any }, now: number): (any?, number?)
 	local best, gap
 	for _, e in alive do
 		if e.hp > 0 and e.seat == dead.seat then
@@ -295,14 +324,20 @@ function Abilities.SpreadPoison(dead, alive: { any }, now: number)
 			end
 		end
 	end
+	local moved
 	if best then
 		for key, dot in dead.dots do
 			if dot.poison and now < dot.endsAt then
 				best.dots = best.dots or {}
 				best.dots[key] = { dps = dot.dps, endsAt = dot.endsAt, stacks = dot.stacks, poison = true }
+				moved = dot.stacks
 			end
 		end
 	end
+	if moved then
+		return best, moved
+	end
+	return nil, nil
 end
 
 require(script.Parent.NewDice).Attach(Abilities) -- new dice rule groups (Rules/NewDice)
