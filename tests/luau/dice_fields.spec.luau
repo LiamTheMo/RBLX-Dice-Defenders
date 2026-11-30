@@ -194,6 +194,21 @@ test("R02 Arc: ChainIds parallel ChainDistances (front to back); C02 ProcFlat on
 	expectEq(records(s3, "Sk")[1].Se, Dice.Types.L07.pctHit.every, "Se")
 end)
 
+test("S01 Wyvern: PierceIds are the victims behind the target, front to back, and the shot is drawn", function()
+	local state = newState()
+	openWave(state)
+	place(state, 5, "S01")
+	local a = addEnemy(state, "Brute", 1e9, 60)
+	local b = addEnemy(state, "Brute", 1e9, 50)
+	local c = addEnemy(state, "Brute", 1e9, 40)
+	runFor(state, 0.1)
+	local rec = records(state, "PierceIds")[1]
+	expect(rec ~= nil and rec.Distance ~= nil and rec.Flight ~= nil, "drawn shot carries PierceIds")
+	expectEq(rec.Id, a.id, "front target")
+	expectEq(rec.PierceIds[1], b.id, "first behind")
+	expectEq(rec.PierceIds[2], c.id, "second behind")
+end)
+
 test("L08 Overgrowth: Gp is the per-wave growth at the die's class", function()
 	local state = newState()
 	openWave(state)

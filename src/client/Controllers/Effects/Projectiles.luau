@@ -538,7 +538,7 @@ local function routeShot(
 	local offset = up * ((attack.Lane or lane) * LANE_OFFSET)
 	local center = Layout.PositionAt(attack.Distance, enemy.seat, enemy.playerCount) + Vector3.yAxis * enemy.lift
 	local from = Layout.CellPosition(attack.Cell, attack.Seat, attack.Arena or attack.PlayerCount)
-		+ Vector3.yAxis * (size + 0.25 + Layout.PadTop - Layout.Y)
+		+ Vector3.yAxis * DiceWiring.MuzzleLift(size, Layout.PadTop, Layout.Y)
 		+ offset
 	local flight = attack.Flight or (center - from).Magnitude / 150
 	if enemy.hp > 0 then -- aim ahead of a living enemy by the flight time

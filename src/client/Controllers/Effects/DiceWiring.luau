@@ -156,6 +156,14 @@ local function ringAllowed(reduced: boolean): boolean
 	return true
 end
 
+-- Shared muzzle: every shot starts at the top-face centre of its die, MUZZLE_UP studs above it, whatever the die or its
+-- creature (no per-die or creature-extent term). Returns studs above the cell point (Layout.CellPosition sits at Layout.Y).
+Wiring.MUZZLE_UP = 0.25
+
+function Wiring.MuzzleLift(dieSize: number, padTop: number, layoutY: number): number
+	return dieSize + Wiring.MUZZLE_UP + padTop - layoutY
+end
+
 function Wiring.Has(id: string): boolean
 	return H().Get(id) ~= nil
 end

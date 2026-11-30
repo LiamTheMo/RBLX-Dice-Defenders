@@ -664,9 +664,43 @@ function releaseCarrier(h: any, p: any)
 	end
 end
 
+-- One projectile size rule for every die: the travel's head (largest size key of its non-spark emitters, else its
+-- core / glow) is pulled into TRAVEL_BAND x TRAVEL_HEAD studs (at k = 1), so authored per-die variation stays mild.
+Layers.TRAVEL_HEAD = 1.2
+Layers.TRAVEL_BAND = { 0.8, 1.2 }
+
+function Layers.travelHead(t: any): number
+	local head = 0
+	for _, e in t.emitters or {} do
+		local s = e.size
+		if not e.spark and s ~= nil then
+			if type(s) == "number" then
+				head = math.max(head, s)
+			else
+				for _, key in s do
+					head = math.max(head, key[2])
+				end
+			end
+		end
+	end
+	if head == 0 then
+		head = math.max(t.core and t.core.size or 0, t.glow and t.glow.size or 0)
+	end
+	return head
+end
+
+function Layers.travelScale(t: any): number
+	local ratio = Layers.travelHead(t) / Layers.TRAVEL_HEAD
+	if ratio <= 0 then
+		return 1
+	end
+	return math.clamp(ratio, Layers.TRAVEL_BAND[1], Layers.TRAVEL_BAND[2]) / ratio
+end
+
 -- Fly one shot from ctx.from to ctx.to (Vector3) over ctx.flight seconds (the server's Flight stamp; else
 -- distance / speed). Parts and trail are pooled and returned by release(). nil = nothing borrowed.
 function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier: any): Runtime?
+	k *= Layers.travelScale(t)
 	local from: Vector3, to: Vector3 = ctx.from, ctx.to
 	if from == nil or to == nil then
 		return nil
