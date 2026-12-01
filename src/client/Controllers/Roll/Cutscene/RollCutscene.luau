@@ -32,11 +32,12 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local Data = require(script.Parent.RollCutsceneData)
+local Parts = require(script.Parent.Parent.Parent.Bag.Parts)
+local QuestLogic = require(script.Parent.Parent.Parent.QuestLog.QuestLogic)
 local Logic = require(script.Parent.RollCutsceneLogic)
 local RollFx = require(script.Parent.RollFx)
 local RollCutsceneSounds = require(script.Parent.RollCutsceneSounds)
@@ -351,57 +352,49 @@ local function buildSecret(r)
 	local ui = { bars = {}, motes = {}, diamonds = {} }
 	ui.backlight = image(r.black, "Backlight", Color3.fromRGB(255, 210, 210), 0.9)
 	ui.glow = image(r.black, "Glow", RED, 0.9)
-	local vp = Instance.new("ViewportFrame")
-	vp.Name = "Reveal"
-	vp.BackgroundTransparency = 1
-	vp.AnchorPoint = Vector2.new(0.5, 0.5)
-	vp.Position = UDim2.fromScale(0.5, 0.5)
-	vp.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	vp.Size = UDim2.fromScale(S.viewport.heightScale, S.viewport.heightScale)
-	vp.ImageColor3 = BLACK
-	vp.ImageTransparency = 1
-	vp.Ambient = Color3.new(0.35, 0.35, 0.4)
-	vp.LightDirection = Vector3.new(-1, -1, -1)
-	vp.Parent = r.black
-	ui.vp = vp
-	local maxExt = 6
-	local models = ReplicatedStorage:FindFirstChild("DiceModels")
-	local src = models and r.topId and models:FindFirstChild(r.topId .. "_1")
-	if src and src:IsA("Model") then
-		local m = src:Clone()
-		m.Parent = vp
-		local bb, size = m:GetBoundingBox()
-		maxExt = math.max(size.X, size.Y, size.Z)
-		ui.model, ui.centre = m, bb:Inverse() * m:GetPivot()
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "Reveal"
+	icon.BackgroundTransparency = 1
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	icon.Size = UDim2.fromScale(S.iconScale, S.iconScale)
+	icon.ImageColor3 = BLACK
+	icon.ImageTransparency = 1
+	icon.Parent = r.black
+	local art, tint = QuestLogic.dieArt(r.topId or "") -- unknown id falls back to the neutral roll glyph
+	Parts.image(icon, art)
+	ui.icon, ui.tint = icon, tint or WHITE
+	-- 12 outline bars around the icon square: front square first, then the back square, then the four joining edges
+	local o = 0.06
+	local function corners(dx, dy)
+		return {
+			Vector2.new(-0.5 + dx, -0.5 + dy),
+			Vector2.new(0.5 + dx, -0.5 + dy),
+			Vector2.new(0.5 + dx, 0.5 + dy),
+			Vector2.new(-0.5 + dx, 0.5 + dy),
+		}
 	end
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = S.viewport.fov
-	local dist = 0.5 * maxExt / (math.tan(math.rad(S.viewport.fov / 2)) * 0.6)
-	cam.CFrame = CFrame.fromEulerAnglesYXZ(math.rad(S.viewport.pitch), math.rad(S.viewport.yaw), 0)
-		* CFrame.new(0, 0, dist)
-	cam.Parent = vp
-	vp.CurrentCamera = cam
-	-- 12 outline bars: front face (+Z) first, then the four depth edges, then the back face
-	local edge = 1.04 * maxExt
-	local h = edge / 2
-	local function bar(axis, x, y, z)
-		local p = Instance.new("Part")
-		p.Anchored, p.Material, p.Color, p.Transparency = true, Enum.Material.Neon, RED, 1
-		p.Parent = vp
-		table.insert(ui.bars, { part = p, axis = axis, pos = Vector3.new(x, y, z) })
+	local front, back = corners(-o, o), corners(o, -o)
+	local function bar(a, b)
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = RED
+		f.BackgroundTransparency = 1
+		f.AnchorPoint = Vector2.new(0.5, 0.5) -- Rotation pivots about the centre, so the bar grows from a via its midpoint
+		f.Visible = false
+		f.Parent = r.black
+		table.insert(ui.bars, { frame = f, a = a, d = b - a })
 	end
-	for _, z in { h, -h } do
-		bar("X", 0, h, z)
-		bar("Y", h, 0, z)
-		bar("X", 0, -h, z)
-		bar("Y", -h, 0, z)
-		if z == h then
-			for _, xy in { { h, h }, { -h, h }, { -h, -h }, { h, -h } } do
-				bar("Z", xy[1], xy[2], 0)
-			end
-		end
+	for i = 1, 4 do
+		bar(front[i], front[i % 4 + 1])
 	end
-	ui.edge = edge
+	for i = 1, 4 do
+		bar(back[i], back[i % 4 + 1])
+	end
+	for i = 1, 4 do
+		bar(front[i], back[i])
+	end
 	for k = 1, 6 do
 		ui.motes[k] = dot(r.black, 4, 0)
 	end
@@ -432,27 +425,22 @@ local function updateSecret(r, tau)
 	local function hide(x)
 		return x + (1 - x) * k.content
 	end
-	local yaw = math.rad(Data.SecretOverlay.viewport.yawDegPerSec * (tau - Data.Rarities.Secret.cut))
-	local spin = CFrame.Angles(0, if r.reduced then 0 else yaw, 0)
-	if ui.model then
-		ui.model:PivotTo(spin * ui.centre)
-	end
-	ui.vp.ImageColor3 = BLACK:Lerp(WHITE, k.reveal)
-	ui.vp.ImageTransparency = hide(k.silhouette)
+	ui.icon.ImageColor3 = BLACK:Lerp(ui.tint, k.reveal)
+	ui.icon.ImageTransparency = hide(k.silhouette)
 	ui.backlight.ImageTransparency = hide(k.backlight)
 	ui.glow.ImageTransparency = hide(k.glow)
+	local abs = r.black.AbsoluteSize
+	local box = abs.Y * Data.SecretOverlay.iconScale
 	for i, b in ui.bars do
 		local g = math.clamp(k.outline - (i - 1), 0, 1)
-		local len = ui.edge * g
-		local th = 0.04 * ui.edge
-		b.part.Size = if b.axis == "X"
-			then Vector3.new(len, th, th)
-			elseif b.axis == "Y" then Vector3.new(th, len, th)
-			else Vector3.new(th, th, len)
-		b.part.CFrame = spin * CFrame.new(b.pos)
-		b.part.Transparency = if g <= 0 then 1 else hide(k.outlineT)
+		local f = b.frame
+		f.Visible = g > 0
+		local p = Vector2.new(abs.X / 2, abs.Y / 2) + (b.a + b.d * g / 2) * box
+		f.Position = UDim2.fromOffset(p.X, p.Y)
+		f.Size = UDim2.fromOffset(b.d.Magnitude * box * g, math.max(2, 0.04 * box))
+		f.Rotation = math.deg(math.atan2(b.d.Y, b.d.X))
+		f.BackgroundTransparency = hide(k.outlineT)
 	end
-	local abs = r.black.AbsoluteSize
 	local cx, cy, unit = abs.X / 2, abs.Y / 2, abs.Y
 	for i, m in ui.motes do
 		if k.motes then

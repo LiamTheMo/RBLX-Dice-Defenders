@@ -410,7 +410,7 @@ Data.Whirr = { Common = 1.9, Rare = 2.7, Epic = 3.8, Legendary = 5.3, Mythic = 6
 Data.Whoosh = { minGap = 0.35, volume = 0.45, window = 0.3 }
 
 Data.SecretOverlay = {
-	viewport = { heightScale = 0.7, fov = 30, pitch = -20, yaw = 35, yawDegPerSec = 12 },
+	iconScale = 0.55, -- icon square side as a fraction of the screen height
 	barColour = "#FF3B3B",
 	strokeColour = "#FB4FE6",
 	outline = { 8.0, 8.55, 9.1 }, -- front 4 edges, then the other 8
