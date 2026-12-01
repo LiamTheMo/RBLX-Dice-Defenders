@@ -38,6 +38,11 @@ function RatingLogic.rankColor(rank: any): { number }
 	return rankRow(rank).Color
 end
 
+-- "BRONZE II" for a rating { Rank, Tier }.
+function RatingLogic.tierLabel(v): string
+	return `{string.upper(v.Rank)} {({ "I", "II", "III" })[v.Tier]}`
+end
+
 -- Normalised Rating snapshot, or nil when the server sent none (old snapshot).
 function RatingLogic.rating(r: any)
 	if type(r) ~= "table" then
@@ -49,6 +54,7 @@ function RatingLogic.rating(r: any)
 	return {
 		DR = math.max(0, whole(r.DR)),
 		Rank = rankRow(r.Rank).Name,
+		Tier = math.clamp(whole(r.Tier), 1, 3), -- 1..3 within the rank (Bronze I, II, III)
 		NextRankAt = next,
 		Streak = math.max(0, whole(r.Streak)),
 		BestStreak = math.max(0, whole(r.BestStreak)),

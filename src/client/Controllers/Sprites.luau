@@ -16,6 +16,14 @@ return {
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
 	-- HUD tiles (label baked in), deck slot frames, plus and gear: awaiting upload.
+	-- Profile block (top left): uploaded from Assets/UI/new/lobby hud/profile/export (uploads.json). Rank emblems: RankSprites.
+	Profile = {
+		Ring = "rbxassetid://83813084924144", -- avatar ring
+		BarLv = "rbxassetid://121159629861082", -- Lv + XP bar, angled right end
+		BarDR = "rbxassetid://101442059445758", -- DR bar
+		XpTrack = "rbxassetid://82345159933417", -- XP track pill
+		XpFill = "rbxassetid://71155793075695", -- XP fill pill (clipped to the fraction)
+	},
 	Hud = {
 		Shop = "rbxassetid://90341484257657", -- HUD_Shop.png
 		Roll = "rbxassetid://139496074840525", -- HUD_Roll.png

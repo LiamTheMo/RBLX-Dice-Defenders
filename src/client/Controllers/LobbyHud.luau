@@ -4,12 +4,14 @@
 -- hud:SetDeck(ids), hud:SetBagMode(on, menu), hud:GetBagInsets().
 
 local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
 
 local Sprites = require(script.Parent.Sprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
-local Chrome = require(script.Parent.Bag.Chrome)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local RankSprites = require(script.Parent.RankSprites)
+local RatingLogic = require(script.Parent.RatingLogic)
 
 local make = UiKit.make
 local FONT = Enum.Font.FredokaOne
@@ -19,8 +21,6 @@ local DESIGN = Vector2.new(1672, 941)
 
 -- Sampled from the mockup: dark translucent pills, navy XP track, purple fill.
 local PILL = Color3.fromRGB(36, 35, 42)
-local TRACK = Color3.fromRGB(20, 28, 48)
-local FILL = Color3.fromRGB(190, 95, 248) -- mockup fill: top (195,94,248) .. bottom (161,69,247)
 
 -- Measured on the mockup (design px). Tiles: export px x 0.389 (80 x 84 on screen), never upscaled past native.
 local TILE_K = 0.389
@@ -43,10 +43,8 @@ local QUESTS_POS = { 1595, 491.5 } -- centre x, y (y at 941 tall)
 local GEAR_RIGHT, GEAR_Y = 64.5, 51 -- gear centre: from the right edge / the top
 local HIT = 95 -- touch box of every tile (>= 44 real px down to the 0.5 phone floor)
 
-local XP_X, XP_Y = 38, 30 -- Lv. pill top-left
-local TRACK_X, TRACK_RIGHT, TRACK_Y, TRACK_H = 110, 518, 35, 33 -- the track runs under the pill
-local PILL_END = 148 -- visible bar starts here: fill = under-pill part + fraction of the visible bar
-local FILL_H = 30
+-- Profile block (top left; profile/mockup.png, design px): avatar ring, Lv bar with the XP track, DR bar with the rank emblem.
+local TRACK_X, TRACK_Y, TRACK_W, TRACK_H = 243, 44, 199, 24
 
 -- Closed / menu open: coin row centre and slot centre as distance above the bottom edge, slot width, slot pitch.
 -- Closed uses the menu-open look too, so the bottom row never shifts when a menu opens.
@@ -253,80 +251,156 @@ function LobbyHud.build(parent, cb)
 	buttons.Quests, buttons.Settings = quests, gear
 	self.Buttons, self.Gear, self.Quests = buttons, gear, quests
 
-	-- Lv. pill + XP bar (top left). One hit box opens Profile.
+	-- Profile block (top left), laid out from profile/mockup.png in design px: the ring overlaps the left end of two angled bars
+	-- (Lv + XP on top, DR below). The bars are 9-sliced so their angled end keeps its shape; the XP pill is drawn natively
+	-- (dark pill, silver rim, purple fill) like the other HUD fields. One hit box opens Profile.
 	local xp = make("Frame", {
 		Name = "XpBar",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.fromOffset(TRACK_RIGHT + 20, 100),
+		Size = UDim2.fromOffset(500, 150),
 	}, hud)
 	self.XpBar = xp
-	local xpHit = make("TextButton", {
-		Name = "XpHit",
+	local profileHit = make("TextButton", {
+		Name = "ProfileHit",
 		BackgroundTransparency = 1,
 		Text = "",
 		AutoButtonColor = false,
-		Position = UDim2.fromOffset(XP_X - 10, 4),
-		Size = UDim2.fromOffset(TRACK_RIGHT - XP_X + 20, 88),
+		Position = UDim2.fromOffset(27, 20),
+		Size = UDim2.fromOffset(460, 126),
 		ZIndex = 1,
 	}, xp)
-	xpHit.Activated:Connect(function()
+	profileHit.Activated:Connect(function()
 		open("Profile")
 	end)
-	local track = make("Frame", {
-		Name = "Track",
-		BackgroundColor3 = TRACK,
-		BackgroundTransparency = 0.15,
+	-- Uploaded sprites (Sprites.Profile). Each bar keeps its sprite's proportions (no stretching): sized by height, pinned to the
+	-- right tip, and a clip frame hides what lies left of `left`; both bars run under the avatar.
+	local P = Sprites.Profile
+	local function bar(name, image, srcW, srcH, left, tipX, y, h, wide)
+		local w = wide or math.floor(srcW / srcH * h + 0.5)
+		local clip = make("Frame", {
+			Name = name,
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			Position = UDim2.fromOffset(left, y),
+			Size = UDim2.fromOffset(tipX - left, h),
+			ZIndex = 2,
+		}, xp)
+		make("ImageLabel", {
+			Name = "Art",
+			BackgroundTransparency = 1,
+			Image = image,
+			Position = UDim2.fromOffset(tipX - left - w, 0),
+			Size = UDim2.fromOffset(w, h),
+			ZIndex = 2,
+		}, clip)
+	end
+	bar("LvBar", P.BarLv, 1124, 117, 100, 486, 30, 53)
+	bar("DrBar", P.BarDR, 504, 107, 104, 372, 85, 52, 268) -- starts inside the ring (its lower-left corner used to poke out); 268 wide is 9% over native
+	local avatar = make("Frame", {
+		Name = "Avatar",
+		BackgroundColor3 = Color3.fromRGB(58, 140, 220),
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(TRACK_X, TRACK_Y),
-		Size = UDim2.fromOffset(TRACK_RIGHT - TRACK_X, TRACK_H),
-		ZIndex = 2,
-	}, xp)
-	corner(track, UDim.new(0.5, 0))
-	Chrome.stroke(track, Color3.fromRGB(10, 14, 28), 1.5)
-	self.XpFill = make("Frame", {
-		Name = "Fill",
-		BackgroundColor3 = FILL,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(TRACK_X, TRACK_Y + (TRACK_H - FILL_H) / 2),
-		Size = UDim2.fromOffset(0, FILL_H),
-		Visible = false,
+		Position = UDim2.fromOffset(37, 31),
+		Size = UDim2.fromOffset(101, 101),
 		ZIndex = 3,
 	}, xp)
-	corner(self.XpFill, UDim.new(0.5, 0))
-	make(
-		"UIGradient",
-		{ Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 190, 252)), Rotation = 90 },
-		self.XpFill
-	)
-	self.XpLabel = text({
-		Name = "XpLabel",
-		Text = "\u{2014} / \u{2014} XP",
-		TextSize = 24,
-		StrokeColor = Color3.fromRGB(40, 12, 70),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(340, TRACK_Y + TRACK_H / 2),
-		Size = UDim2.fromOffset(240, 26),
-		ZIndex = 5,
-	}, xp)
-	local pill = make("Frame", {
-		Name = "LvPill",
-		BackgroundColor3 = PILL,
-		BackgroundTransparency = 0.3,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(XP_X, XP_Y),
-		Size = UDim2.fromOffset(110, 43),
+	corner(avatar, UDim.new(0.5, 0))
+	local head = make("ImageLabel", {
+		Name = "Head",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
+	}, avatar)
+	corner(head, UDim.new(0.5, 0)) -- the image itself is rounded: a frame's ClipsDescendants only clips to its rectangle
+	task.spawn(function()
+		local ok, content = pcall(function()
+			return Players:GetUserThumbnailAsync(
+				Players.LocalPlayer.UserId,
+				Enum.ThumbnailType.AvatarBust,
+				Enum.ThumbnailSize.Size150x150
+			)
+		end)
+		if ok and head.Parent then
+			head.Image = content
+		end
+	end)
+	make("ImageLabel", {
+		Name = "Ring",
+		BackgroundTransparency = 1,
+		Image = P.Ring,
+		Position = UDim2.fromOffset(27, 20),
+		Size = UDim2.fromOffset(121, 124),
 		ZIndex = 4,
 	}, xp)
-	corner(pill, UDim.new(0.5, 0))
 	self.LvlLabel = text({
 		Name = "LvlLabel",
 		Text = "Lv. \u{2014}",
-		TextSize = 36,
-		Size = UDim2.fromScale(1, 1),
+		TextSize = 28,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(165, 30),
+		Size = UDim2.fromOffset(78, 50),
 		ZIndex = 5,
-	}, pill)
+	}, xp)
+	local outline = make("Frame", { -- thin dark line outside the rim, as on the Roll rows
+		Name = "XpOutline",
+		BackgroundColor3 = Color3.fromRGB(22, 21, 28),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(TRACK_X - 2, TRACK_Y - 2),
+		Size = UDim2.fromOffset(TRACK_W + 4, TRACK_H + 4),
+		ZIndex = 2,
+	}, xp)
+	corner(outline, UDim.new(0.5, 0))
+	local track = make("Frame", {
+		Name = "XpTrack",
+		BackgroundColor3 = Color3.fromRGB(22, 22, 30),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(TRACK_X, TRACK_Y),
+		Size = UDim2.fromOffset(TRACK_W, TRACK_H),
+		ZIndex = 3,
+	}, xp)
+	corner(track, UDim.new(0.5, 0))
+	make("UIStroke", { Color = Color3.fromRGB(205, 150, 255), Thickness = 2.6 }, track) -- the Roll menu's Epic row: bright lilac rim round a deep violet body
+	self.XpFill = make("Frame", {
+		Name = "Fill",
+		BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient below carries the colour
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(TRACK_H, TRACK_H),
+		Visible = false,
+		ZIndex = 4,
+	}, track)
+	corner(self.XpFill, UDim.new(0.5, 0))
+	make("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(125, 6, 240), Color3.fromRGB(93, 2, 212)), -- Roll's Epic row top / bottom
+		Rotation = 90,
+	}, self.XpFill)
+	self.XpLabel = text({
+		Name = "XpLabel",
+		Text = "\u{2014} / \u{2014} XP",
+		TextSize = 17,
+		StrokeColor = Color3.fromRGB(40, 12, 70),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 6,
+	}, track)
+	self.RankIcon = make("ImageLabel", {
+		Name = "RankIcon",
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Position = UDim2.fromOffset(160, 88),
+		Size = UDim2.fromOffset(44, 46),
+		ZIndex = 4,
+	}, xp)
+	self.DrLabel = text({
+		Name = "DrLabel",
+		Text = "0 DR",
+		TextSize = 28,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(214, 86),
+		Size = UDim2.fromOffset(150, 49),
+		ZIndex = 5,
+	}, xp)
 	self.XpFraction = 0 -- until the first Meta (SetXp): 0 fill (hidden)
+	self:SetRating(nil)
 
 	-- Coin / gem row (bottom centre): one hit box opens Profile.
 	local currencies = make("TextButton", {
@@ -605,10 +679,10 @@ function LobbyHud:_layoutBottom(m)
 	end
 end
 
--- Fill = the part under the Lv. pill + the fraction of the visible bar (0 = hidden).
+-- Purple fill = the fraction of the track (0 = hidden; at least a round cap wide).
 function LobbyHud:_layoutXp()
 	local f = self.XpFraction
-	self.XpFill.Size = UDim2.fromOffset(PILL_END - TRACK_X + f * (TRACK_RIGHT - PILL_END), FILL_H)
+	self.XpFill.Size = UDim2.fromOffset(math.max(TRACK_H, math.floor(f * TRACK_W + 0.5)), TRACK_H)
 	self.XpFill.Visible = f > 0
 end
 
@@ -648,6 +722,14 @@ function LobbyHud:SetXp(level: number?, into: number?, need: number?)
 	self.XpLabel.Text = if need > 0 then ("%s / %s XP"):format(formatGold(into), formatGold(need)) else "MAX"
 	self.XpFraction = if need > 0 then math.clamp(into / need, 0, 1) else 1
 	self:_layoutXp()
+end
+
+-- Meta.Rating (raw snapshot, or nil): the DR and the rank tier emblem ("Bronze" + Tier 1..3, RankSprites).
+function LobbyHud:SetRating(rating)
+	local v = RatingLogic.rating(rating)
+	local emblem = RankSprites[(if v then v.Rank else "Bronze") .. (if v then v.Tier else 1)]
+	self.RankIcon.Image = emblem.Image
+	self.DrLabel.Text = `{formatGold(if v then v.DR else 0)} DR`
 end
 
 -- ids: array of up to 5 die ids. Dice with art use it; others show Icon.Roll tinted by their Display colour; no id = the "+" slot.

@@ -1,0 +1,57 @@
+{
+  "tests_luau": {
+    "cmd": "python tests/luau/run.py",
+    "spec_files": 112,
+    "spec_files_passed": 112,
+    "exit": 0,
+    "failing_specs": [],
+    "raw": "_roll_job/tests_out.txt"
+  },
+  "selene_src": {
+    "cmd": "selene src",
+    "errors": 0,
+    "warnings": 16,
+    "parse_errors": 0,
+    "exit": 1,
+    "warning_files": [
+      "client/Controllers/BoardView.luau",
+      "client/Controllers/Effects/NewDice/CommonsFx.luau",
+      "client/Controllers/Effects/NewDice/LegendaryFx.luau (7)",
+      "client/Controllers/Hud.luau (4)",
+      "client/Controllers/TutorialView.luau",
+      "server/Rules/Abilities.luau",
+      "server/Services/TutorialService.luau"
+    ],
+    "raw": "_roll_job/selene_out.txt"
+  },
+  "stylua_check_src": {
+    "cmd": "StyLua.exe 2.6.0 --check src",
+    "exit": 1,
+    "files_with_diffs": 12,
+    "files": [
+      "client/Controllers/Bag/Tabs/Cosmetics.luau",
+      "client/Controllers/Bag/BagLogic.luau",
+      "client/Controllers/Bag/QtyPopup.luau",
+      "client/Controllers/RankSprites.luau",
+      "client/Controllers/Results/Results.luau",
+      "client/Controllers/Sprites.luau",
+      "server/Config/Milestones.luau",
+      "server/Config/Inventory.luau",
+      "server/Rules/Admin.luau",
+      "server/Rules/Bag.luau",
+      "client/Controllers/Results/ResultsView.luau",
+      "shared/SettingsDefs.luau"
+    ],
+    "raw": "_roll_job/stylua_out.txt"
+  },
+  "rojo_build": {
+    "cmd": "rojo build default.project.json -o _roll_job/x.rbxl",
+    "status": "ok",
+    "exit": 0,
+    "output": "_roll_job/x.rbxl (2.3 MB)"
+  },
+  "luau_version": {
+    "path": "C:/Users/asus/.aftman/bin/luau.exe",
+    "status": "no --version flag; 'luau --version' errors as unrecognized option, version not reported"
+  }
+}

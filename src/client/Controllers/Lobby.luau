@@ -286,6 +286,7 @@ local function renderMeta()
 			meta.Gems + (if meta.Tutorial and meta.Tutorial.Stage == "Roll" then meta.Tutorial.Gems else 0)
 		)
 		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
+		ui.LobbyHud:SetRating(meta.Rating)
 	end
 	renderProfile(NetClient.Last)
 	if NetClient.Last then

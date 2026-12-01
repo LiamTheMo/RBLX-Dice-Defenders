@@ -1,7 +1,8 @@
-"""Compose and render "Hall of Dice", the lobby BGM loop (D major with a few minor colours, 100 BPM, 4/4, 112 bars ~4:29).
-The warm, welcoming sibling of make_bgm_battle.py: same palette (D, brass, timpani, bells, choir) but the hall is lit
-- plucked lute and harp, flute, a cosy sax, strings, soft hand percussion. Brass and choir only arrive in the heroic
-sections; one shadowy D-minor section nods to the battle theme. Ends on the dominant (A) so it loops into bar 1.
+"""Compose and render "Hall of Dice", the lobby BGM loop (D dorian with a major heroic section, 100 BPM, 4/4, 112 bars ~4:29).
+The castle hall by firelight, sibling of make_bgm_battle.py: D dorian (minor with a raised sixth: medieval, not a carol),
+plucked lute, flute, a cosy sax, violin, strings, soft hand drums. No glockenspiel and no jingle percussion (those read
+as Christmas); the only bell is a low funeral-style toll. Brass and choir arrive in the heroic sections, which swing to
+D major; one shadowy D-minor section nods to the battle theme. Ends on the dominant (A) so it loops into bar 1.
 
 One score (the tables below) drives both outputs, so the sheet music and the audio can never disagree:
   Assets/SFX/bgm/Lobby.ogg       - layered synth voices + reverb, loop-safe (the reverb tail wraps onto bar 1)
@@ -26,36 +27,35 @@ rng = np.random.default_rng(21)
 
 # ---------------------------------------------------------------- the score
 # Melody tokens "pitch/beats" ("r" = rest), one 8-bar section each; harmony is one chord per bar.
-LA = ("F#5/1 A5/.5 F#5/.5 D5/1 F#5/1;E5/1 A5/.5 E5/.5 C#5/1 E5/1;D5/1 F#5/.5 D5/.5 B4/1 D5/1;"
-      "C#5/1 F#5/.5 C#5/.5 A4/1 C#5/1;B4/1 D5/.5 G5/.5 B5/1 A5/1;A5/1 F#5/.5 D5/.5 F#5/2;"
-      "G5/1 E5/.5 G5/.5 B5/1 G5/1;E5/1.5 C#5/.5 E5/2")                       # the welcome tune
-LB = ("B4/2 D5/1 F#5/1;G5/2 B5/1 A5/1;F#5/1.5 A5/.5 D6/2;C#6/1 B5/1 A5/2;"
-      "B5/2 A5/1 F#5/1;G5/1.5 F#5/.5 E5/2;E5/1 A5/1 C#6/1 A5/1;E6/2 r/1 C#6/1")   # tender, long lines
-LC = ("D5/.5 F#5/.5 A5/.5 F#5/.5 D6/1 r/.5 A5/.5;G5/.5 B5/.5 D6/.5 B5/.5 G6/1 r/.5 D6/.5;"
-      "A5/.5 F#5/.5 D5/.5 F#5/.5 A5/1 r/.5 F#5/.5;E5/.5 A5/.5 C#6/.5 A5/.5 E6/1 r/.5 C#6/.5;"
-      "D6/.5 A5/.5 F#5/.5 A5/.5 D6/1 r/1;B5/.5 G5/.5 D5/.5 G5/.5 B5/1 r/.5 A5/.5;"
-      "C#6/.5 A5/.5 E5/.5 A5/.5 C#6/.5 E6/.5 A6/1;D6/2 r/2")                   # playful, bouncing
+LA = ("D5/1.5 E5/.5 F5/1 A5/1;G5/1.5 E5/.5 C5/1 E5/1;D5/1.5 G5/.5 B5/1 A5/1;A5/2 F5/1 D5/1;"
+      "D5/1.5 E5/.5 F5/1 G5/1;Bb5/1.5 A5/.5 F5/1 D5/1;E5/1.5 G5/.5 C6/1 G5/1;E5/1 A5/1 C#6/1 A5/1")  # the hall theme
+LB = ("E5/2 A5/1 C6/1;B5/2 G5/1 D5/1;A5/2 F5/1 C5/1;D5/1.5 G5/.5 B5/2;"
+      "C6/2 B5/1 A5/1;G5/1.5 B5/.5 D6/2;C6/1.5 A5/.5 F5/2;E5/1 A5/1 C#6/2")  # tender, long lines
+LC = ("D5/.5 F5/.5 A5/.5 F5/.5 D6/1 r/.5 A5/.5;C5/.5 E5/.5 G5/.5 E5/.5 C6/1 r/.5 G5/.5;"
+      "D5/.5 F5/.5 A5/.5 D6/.5 C6/1 A5/1;A4/.5 C#5/.5 E5/.5 A5/.5 E5/1 r/1;"
+      "F5/.5 A5/.5 D6/.5 A5/.5 F6/1 r/.5 D6/.5;E6/.5 C6/.5 G5/.5 C6/.5 E6/1 r/.5 C6/.5;"
+      "D6/.5 B5/.5 G5/.5 B5/.5 D6/.5 B5/.5 G5/1;A5/.5 E5/.5 A5/.5 C#6/.5 E6/2")  # a folk dance, staccato
 LD = ("D5/1 G5/1 B5/2;A5/1.5 F#5/.5 D6/2;E6/2 C#6/1 A5/1;D6/1.5 B5/.5 F#5/2;"
       "G5/1 B5/1 D6/1 G6/1;F#6/2 D6/1 A5/1;E6/1.5 G5/.5 C6/2;C#6/1 E6/1 A6/2")   # heroic, broad
-LE = ("A4/2 F#5/2;E5/1 D5/1 F#5/2;B4/2 D5/1 G5/1;F#5/1.5 E5/.5 D5/2;"
-      "D5/2 F#5/1 B5/1;A5/1.5 F#5/.5 D5/2;G5/1 E5/1 B4/2;C#5/2 E5/2")           # lullaby
+LE = ("A4/2 D5/1 F5/1;E5/1.5 D5/.5 F5/2;D5/2 G5/1 B5/1;A5/1.5 G5/.5 D5/2;"
+      "C5/2 E5/1 A5/1;G5/1.5 E5/.5 C5/2;A5/1 F5/1 C5/2;C#5/2 E5/2")  # lullaby
 LF = ("D5/1.5 F5/.5 A5/2;Bb5/1.5 A5/.5 F5/2;G5/1 Bb5/1 D6/2;C#6/1 E6/1 A5/2;"
       "D6/1.5 C6/.5 A5/1 F5/1;E5/1 G5/1 C6/2;Bb5/1.5 G5/.5 D5/2;C#6/2 E6/2")    # the shadow, a nod to the battle theme
 CH = {  # name: (bass root, fifth, triad)
     'D': (38, 45, (62, 66, 69)), 'G': (43, 50, (59, 62, 67)), 'A': (45, 52, (61, 64, 69)),
     'Bm': (47, 54, (62, 66, 71)), 'Em': (40, 47, (59, 64, 67)), 'F#m': (42, 49, (61, 66, 69)),
     'C': (36, 43, (60, 64, 67)), 'Dm': (38, 45, (62, 65, 69)), 'Bb': (46, 53, (58, 62, 65)),
-    'Gm': (43, 50, (58, 62, 67)),
+    'Gm': (43, 50, (58, 62, 67)), 'Am': (45, 52, (60, 64, 69)), 'F': (41, 48, (60, 65, 69)),
 }
-P1, P2, P3, P4 = 'D A Bm F#m G D Em A', 'Bm G D A Bm G A A', 'D G D A D G A D', 'G D A Bm G D C A'
-P5, P6 = 'D D G G Bm Bm Em A', 'Dm Bb Gm A Dm C Gm A'
+P1, P2, P3, P4 = 'Dm C G Dm Dm Bb C A', 'Am G F G Am G F A', 'Dm C Dm A Dm C G A', 'G D A Bm G D C A'
+P5, P6 = 'Dm Dm G G Am Am F A', 'Dm Bb Gm A Dm C Gm A'
 # label, melody, chords, lead instruments (layered), harmony voices (0-2), energy level
 SECTIONS = [
     ('Gate', LE, P5, ('flute',), 0, 'calm'),
     ('Welcome', LA, P1, ('flute',), 0, 'soft'),
     ('Welcome2', LA, P1, ('flute', 'lute'), 0, 'mid'),
     ('Tender', LB, P2, ('sax',), 0, 'soft'),
-    ('Play', LC, P3, ('lute', 'bell'), 0, 'mid'),
+    ('Play', LC, P3, ('lute', 'flute'), 0, 'mid'),
     ('Heroes', LD, P4, ('trumpet', 'flute'), 0, 'full'),
     ('Welcome3', LA, P1, ('flute', 'violin'), 1, 'mid'),
     ('Rest', LE, P5, ('violin',), 0, 'calm'),
@@ -159,10 +159,14 @@ def lute(f, dur):
     y = lfilter([1], den, x)
     return hp(lp(y / (np.abs(y).max() + 1e-9), 2800), 60) * env(n, 0.001, 0.05)  # hp: the burst leaves a DC offset
 
-def bell(f, dur):
+def church_bell(m, dur):
+    """low funeral bell: hum, prime, minor-third tierce, fifth, nominal; each partial doubled a hair out of tune so it beats"""
     t = np.arange(int(dur * SR)) / SR
-    w = sum(g * np.sin(2 * np.pi * f * r * t) * np.exp(-t * d) for r, g, d in ((1, 1, 3.5), (2.76, .5, 6), (5.4, .25, 10), (8.93, .12, 16)))
-    return w * env(len(t), 0.001, 0.05) * 0.5
+    w = 0
+    for r_, g, d in ((0.5, .6, 0.9), (1, 1, 1.2), (1.19, .8, 1.6), (1.5, .5, 2.0), (2, .6, 2.5), (2.5, .3, 3.5), (4, .2, 5)):
+        for det in (0.998, 1.002):
+            w = w + g * np.sin(2 * np.pi * hz(m) * r_ * det * t) * np.exp(-t * d)
+    return w * env(len(t), 0.002, 0.1) * 0.3
 
 def strings(f, dur, a=0.35, rel=0.7):
     n = int(dur * SR)
@@ -198,12 +202,7 @@ def tock():
 
 def shaker():
     t = np.arange(int(0.07 * SR)) / SR
-    return hp(noise(len(t)), 6000) * np.minimum(t / 0.012, 1) * np.exp(-t * 45)
-
-def tambourine():
-    t = np.arange(int(0.25 * SR)) / SR
-    return (hp(noise(len(t)), 4500) * np.exp(-t * 28) * 0.6 + np.sin(2 * np.pi * 6500 * t) * np.exp(-t * 30) * 0.15
-            + np.sin(2 * np.pi * 8700 * t) * np.exp(-t * 36) * 0.1)
+    return bp(noise(len(t)), 2500, 7000) * np.minimum(t / 0.012, 1) * np.exp(-t * 45)
 
 def snare():
     t = np.arange(int(0.25 * SR)) / SR
@@ -223,7 +222,7 @@ def crash(dur=1.8):
     return hp(noise(len(t)), 4500) * np.exp(-t * 2.4) * 0.5
 
 LEAD = {'flute': (flute, 0.22), 'sax': (sax, 0.3), 'trumpet': (trumpet, 0.2), 'violin': (violin, 0.17),
-        'lute': (lute, 0.4), 'bell': (lambda f, d: bell(f * 2, 0.7), 0.16)}
+        'lute': (lute, 0.4)}
 
 # ---------------------------------------------------------------- mixer
 N = int(BARS * 4 * SPB * SR)
@@ -240,7 +239,6 @@ def put(t_beat, sig, gain, pan=0.0, send=0.0):
         wet[ch, i:i + len(sig)] += sig * g * send
 
 # ---------------------------------------------------------------- arrangement
-SCALE = [12 * o + d for o in range(2, 8) for d in (1, 2, 4, 6, 7, 9, 11)]  # D major, for the harmony voices
 RANK = {'calm': 0, 'soft': 1, 'mid': 2, 'full': 3, 'peak': 4}
 for s, (label, mel, chords, leads, harm, level) in enumerate(SECTIONS):
     bars = parse(mel)
@@ -260,11 +258,9 @@ for s, (label, mel, chords, leads, harm, level) in enumerate(SECTIONS):
             for name in leads:
                 fn, g = LEAD[name]
                 put(base + beat, fn(hz(m), min(dur, 1.8) if name == 'lute' else dur), g, {'flute': -0.1, 'trumpet': 0.2, 'violin': 0.25}.get(name, 0), 0.3)
-            i = max(j for j in range(len(SCALE)) if SCALE[j] <= m)
-            for lo, pan in ((2, -0.3), (4, 0.3))[:harm]:
-                put(base + beat, violin(hz(SCALE[i - lo]), dur), 0.09, pan, 0.3)
-            if rank >= 2 and 'bell' not in leads:   # glockenspiel sparkle on the tune
-                put(base + beat, bell(hz(m + 12), 0.6), 0.06, 0.35, 0.5)
+            below = sorted((t + 12 * k for t in triad for k in range(-4, 3) if t + 12 * k <= m - 2), reverse=True)
+            for note, pan in list(zip(below, (-0.3, 0.3)))[:harm]:   # the nearest chord tones under the tune
+                put(base + beat, violin(hz(note), dur), 0.09, pan, 0.3)
 
         # STRINGS pad: always, warm and slow
         for m in triad:
@@ -288,11 +284,11 @@ for s, (label, mel, chords, leads, harm, level) in enumerate(SECTIONS):
             for m in triad:
                 put(base, choir(hz(m - 12), 4 * SPB), 0.1, 0, 0.7)
 
-        # BELL sparkle in the calm bits
-        if level == 'calm' and b % 2 == 0:
-            put(base, bell(hz(triad[2] + 12), 2.5), 0.12, 0.3, 0.6)
+        # TOLLING BELL (low, slow) in the calm bits
+        if level == 'calm' and b % 4 == 0:
+            put(base, church_bell(root + 12, 3.8), 0.12, 0, 0.6)
 
-        # PERCUSSION: hand drum & shaker (soft), tambourine & kick (mid), snare, timpani & crash (full, peak)
+        # PERCUSSION: kick, soft shaker and wood taps; a hand drum from 'mid'; snare, timpani & crash from 'full'
         if level == 'calm':
             if b % 2 == 0:
                 put(base, drum(root), 0.35, 0, 0.3)
@@ -300,10 +296,10 @@ for s, (label, mel, chords, leads, harm, level) in enumerate(SECTIONS):
             for k in (0, 2) + ((2.5,) if rank >= 2 else ()):
                 put(base + k, kick(), 0.3 + 0.07 * rank)
             for i in range(8):
-                put(base + i / 2, shaker(), 0.16 + 0.04 * (i % 2 == 0), 0.35)
+                put(base + i / 2, shaker(), 0.12 + 0.03 * (i % 2 == 0), 0.35)
             if rank >= 2:
-                for k in (0.5, 1.5, 2.5, 3.5):
-                    put(base + k, tambourine(), 0.17, 0.4, 0.2)
+                for k in (1.5, 3.5):
+                    put(base + k, drum(root + 12, 0.35), 0.2, 0.4, 0.2)
             for k in (1, 3):
                 put(base + k, snare() if rank >= 3 else tock(), 0.3 + 0.05 * rank if rank >= 3 else 0.3, 0.05, 0.15)
             if rank >= 3:
@@ -349,10 +345,10 @@ def part(pid, clef, bars_fn, harmony=False):
         s, b = divmod(n, 8)
         x = ['<measure number="%d">' % (n + 1)]
         if n == 0:
-            x.append('<attributes><divisions>4</divisions><key><fifths>2</fifths></key><time><beats>4</beats>'
+            x.append('<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats>'
                      '<beat-type>4</beat-type></time><clef><sign>%s</sign><line>%d</line></clef></attributes>' % clef)
             if harmony:
-                x.append('<direction placement="above"><direction-type><words>Warm and welcoming</words></direction-type></direction>')
+                x.append('<direction placement="above"><direction-type><words>Warm, like a hall by firelight</words></direction-type></direction>')
         if harmony:
             if b == 0:
                 x.append('<direction placement="above"><direction-type><rehearsal>%s</rehearsal></direction-type>'

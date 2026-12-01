@@ -1,5 +1,5 @@
 -- Quantity popup for Items: opened by SELL or USE, and by USE on a tablet (then with a die of the tablet's rarity to
--- copy). Pure view: it reports the pick through OnConfirm; the Bag sends BagAction.
+-- copy; shown as icon tiles). Pure view: it reports the pick through OnConfirm; the Bag sends BagAction.
 -- QtyPopup.new(parent, z) -> popup :Open({ Title, Max, Confirm, Dice?, Empty? }) :OnConfirm(cb(qty, dieId?)) :Hide() :IsOpen()
 -- parent is the Bag window (design px); the popup dims everything under it and a click outside closes it.
 
@@ -11,9 +11,9 @@ local BagLogic = require(script.Parent.BagLogic)
 local make = UiKit.make
 local PANEL_W, HEAD_H, PAD = 420, 64, 20
 local STEP_H = 56
-local DICE_H = 210
+local DICE_H = 250
 local CONFIRM_H = 60
-local DIE_W, DIE_H, DIE_GAP = 124, 44, 8
+local DIE_W, DIE_H, DIE_GAP = 112, 118, 10
 
 local QtyPopup = {}
 QtyPopup.__index = QtyPopup
@@ -92,6 +92,7 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		Size = UDim2.new(1, -2 * PAD, 0, STEP_H),
 		ZIndex = z + 2,
 	}, panel)
+	self._stepRow = stepRow
 	self._minus = Parts.button(stepRow, { Name = "Minus", Style = "Purple", Label = "-", TextSize = 34, Size = UDim2.fromOffset(60, STEP_H) })
 	self._minus.Position = UDim2.fromOffset(0, 0)
 	self._value = Parts.text(stepRow, { Name = "Value", Text = "x1", TextSize = 32, Size = UDim2.fromOffset(120, STEP_H), Position = UDim2.fromOffset(70, 0) }, 2)
@@ -116,7 +117,7 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		Text = "",
 		TextSize = 24,
 		Size = UDim2.new(1, -2 * PAD, 0, 30),
-		Position = UDim2.fromOffset(PAD, HEAD_H + STEP_H + 12),
+		Position = UDim2.fromOffset(PAD, HEAD_H),
 		ZIndex = z + 2,
 	}, 2)
 	local dice = make("ScrollingFrame", {
@@ -126,7 +127,7 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		ScrollBarThickness = 6,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		Position = UDim2.fromOffset(PAD, HEAD_H + STEP_H + 46),
+		Position = UDim2.fromOffset(PAD, HEAD_H + 34),
 		Size = UDim2.new(1, -2 * PAD, 0, DICE_H),
 		Visible = false,
 		ZIndex = z + 2,
@@ -135,12 +136,14 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		CellSize = UDim2.fromOffset(DIE_W, DIE_H),
 		CellPadding = UDim2.fromOffset(DIE_GAP, DIE_GAP),
 		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, dice)
 	self._dice = dice
 	self._dieButtons = {}
+	self._z = z
 
 	-- Confirm row.
-	self._confirm = Parts.button(panel, { Name = "Confirm", Style = "Green", Label = "CONTINUE", TextSize = 30, Size = UDim2.fromOffset(220, CONFIRM_H) })
+	self._confirm = Parts.button(panel, { Name = "Confirm", Style = "Green", Label = "CONFIRM", TextSize = 30, Size = UDim2.fromOffset(220, CONFIRM_H) })
 	self._confirm.ZIndex = z + 3
 	self._confirm.Label.ZIndex = z + 4
 	self._confirm.Activated:Connect(function()
@@ -169,7 +172,9 @@ function QtyPopup:_refresh()
 	local ok = self:_ready()
 	Parts.setButton(self._confirm, { Enabled = ok })
 	for id, b in self._dieButtons do
-		Parts.setButton(b, { Style = if id == self._die then "Green" else "Grey" })
+		local on = id == self._die
+		b.BackgroundColor3 = if on then Color3.fromRGB(46, 120, 52) else Color3.fromRGB(52, 52, 60)
+		b.UIStroke.Color = if on then Color3.fromRGB(255, 214, 64) else Color3.fromRGB(110, 110, 124)
 	end
 end
 
@@ -198,8 +203,35 @@ function QtyPopup:Open(opts)
 		end
 		table.clear(self._dieButtons)
 		for i, d in opts.Dice do
-			local b = Parts.button(self._dice, { Name = "Die" .. i, Style = "Grey", Label = d.Name, TextSize = 24, Size = UDim2.fromOffset(DIE_W, DIE_H) })
-			b.LayoutOrder = i
+			local b = make("TextButton", {
+				Name = "Die" .. i,
+				Text = "",
+				AutoButtonColor = false,
+				BackgroundColor3 = Color3.fromRGB(52, 52, 60),
+				BorderSizePixel = 0,
+				LayoutOrder = i,
+				ZIndex = self._z + 3,
+			}, self._dice)
+			make("UICorner", { CornerRadius = UDim.new(0, 12) }, b)
+			make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(110, 110, 124) }, b)
+			make("ImageLabel", {
+				Name = "Icon",
+				BackgroundTransparency = 1,
+				Image = d.Icon or "",
+				ImageColor3 = d.Tint or Color3.new(1, 1, 1),
+				ScaleType = Enum.ScaleType.Fit,
+				Position = UDim2.fromOffset(10, 6),
+				Size = UDim2.fromOffset(DIE_W - 20, 78),
+				ZIndex = self._z + 4,
+			}, b)
+			Parts.text(b, {
+				Name = "Name",
+				Text = d.Name,
+				TextSize = 20,
+				Position = UDim2.fromOffset(0, 86),
+				Size = UDim2.new(1, 0, 0, 26),
+				ZIndex = self._z + 5,
+			}, 2)
 			b.Activated:Connect(function()
 				self._die = d.Id
 				self:_refresh()
@@ -207,9 +239,11 @@ function QtyPopup:Open(opts)
 			self._dieButtons[d.Id] = b
 		end
 	end
-	local h = HEAD_H + STEP_H + 12 + (if hasDice then 34 + DICE_H + 12 else 0) + CONFIRM_H + PAD
-	self._panel.Size = UDim2.fromOffset(PANEL_W, h)
-	self._confirm.Position = UDim2.new(0.5, -110, 1, -(CONFIRM_H + PAD))
+	-- top to bottom: [hint + dice], quantity row, confirm
+	local stepY = HEAD_H + (if hasDice then 34 + DICE_H + 10 else 8)
+	self._stepRow.Position = UDim2.fromOffset(PAD, stepY)
+	self._confirm.Position = UDim2.new(0.5, -110, 0, stepY + STEP_H + 14)
+	self._panel.Size = UDim2.fromOffset(PANEL_W, stepY + STEP_H + 14 + CONFIRM_H + PAD)
 	self._backdrop.Visible = true
 	self:_setQty(1)
 end

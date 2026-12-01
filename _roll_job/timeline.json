@@ -1,0 +1,532 @@
+{
+  "source": "Assets/UI/new/roll menu/rolling animation/storyboard.md",
+  "stageColor_note": "heuristic: latest surface colour word in shot text; Secret 7-8 set manually",
+  "rarities": {
+    "Common": {
+      "total": 2.2,
+      "parsed_end": 2.2,
+      "shots": [
+        {
+          "n": 1,
+          "name": "Roll begins",
+          "start": 0.0,
+          "end": 0.3,
+          "camera": "Move smoothly from the player's view to a centered medium-wide view of the die, with the platform visible beneath and room around the rings.",
+          "action": "The white die lifts slightly and starts a gentle tumble. Rings begin moving around its center on their separate tilted paths.",
+          "vfx_sound": "The spiral emits one soft white pulse; a few small sparkles rise. Start a short magical wind-up.",
+          "stageColor": "white"
+        },
+        {
+          "n": 2,
+          "name": "Shared spin",
+          "start": 0.3,
+          "end": 1.1,
+          "camera": "Hold the centered view, easing a little closer without cropping the rings.",
+          "action": "The die rotates at a moderate, readable speed. One ring passes across the front of the die as another travels behind it; the purple ring moves a little faster.",
+          "vfx_sound": "Short white-tinted trails show each orbital path. Soft whooshes follow the rings.",
+          "stageColor": "white"
+        },
+        {
+          "n": 3,
+          "name": "Common confirmation",
+          "start": 1.1,
+          "end": 1.5,
+          "camera": "Medium view, die centered.",
+          "action": "The die surface takes on a clean silver-white finish; it continues spinning rather than snapping to a stop. Give the player a moment to see the color.",
+          "vfx_sound": "A small radial pulse expands from the die and fades; play a light chime.",
+          "stageColor": "white"
+        },
+        {
+          "n": 4,
+          "name": "Push into die",
+          "start": 1.5,
+          "end": 1.9,
+          "camera": "Accelerate straight toward the center of the die. Its face expands from the middle of the frame until it covers the entire screen by 1.90.",
+          "action": "Die and rings continue moving during the push; the short trails fade as they leave frame. A soft rising whoosh follows the camera.",
+          "vfx_sound": "",
+          "stageColor": "white"
+        },
+        {
+          "n": 5,
+          "name": "Return and reward",
+          "start": 1.9,
+          "end": 2.2,
+          "camera": "Fade to black, restore the player's camera while the screen is covered, then fade up and open the rolled dice/rewards UI. Use a restrained white accent on the reward.",
+          "action": "",
+          "vfx_sound": "Resolve the whoosh into a soft UI confirmation.",
+          "stageColor": "white"
+        }
+      ]
+    },
+    "Rare": {
+      "total": 3.1,
+      "parsed_end": 3.1,
+      "shots": [
+        {
+          "n": 1,
+          "name": "Establish",
+          "start": 0.0,
+          "end": 0.4,
+          "camera": "Travel from the player's view to the same centered medium-wide platform framing.",
+          "action": "The white die lifts and begins tumbling; the rings start orbiting on tilted axes.",
+          "vfx_sound": "White platform pulse, upward sparkles, and the shared wind-up.",
+          "stageColor": "red"
+        },
+        {
+          "n": 2,
+          "name": "Accelerate",
+          "start": 0.4,
+          "end": 1.1,
+          "camera": "Hold, then ease slightly closer while preserving space around the rings.",
+          "action": "Increase die tumble and orbital speed beyond Common. Make the rings visibly pass in front of and behind the die.",
+          "vfx_sound": "The same ring trails stretch slightly longer; whooshes become quicker.",
+          "stageColor": "red"
+        },
+        {
+          "n": 3,
+          "name": "Blue surface transition",
+          "start": 1.1,
+          "end": 1.6,
+          "camera": "Center the die in a medium view so its faces and pips can be read.",
+          "action": "Blue travels across the die's solid surfaces, replacing white. Keep the pips contrasting and the die rotating throughout.",
+          "vfx_sound": "The shared sparkles, platform glow, and trails tint blue as the surface changes; a rising transition note plays.",
+          "stageColor": "blue"
+        },
+        {
+          "n": 4,
+          "name": "Rare hold",
+          "start": 1.6,
+          "end": 2.2,
+          "camera": "Hold the blue die and complete ring paths in frame.",
+          "action": "Maintain the faster spin and orbit for a clear reveal beat.",
+          "vfx_sound": "A slightly stronger version of the Common radial pulse expands and fades; play a bright Rare chime.",
+          "stageColor": "blue"
+        },
+        {
+          "n": 5,
+          "name": "Push into die",
+          "start": 2.2,
+          "end": 2.7,
+          "camera": "Accelerate forward until the blue die face fills the frame.",
+          "action": "",
+          "vfx_sound": "Existing ring trails sweep out of frame; the camera whoosh rises.",
+          "stageColor": "blue"
+        },
+        {
+          "n": 6,
+          "name": "Return and reward",
+          "start": 2.7,
+          "end": 3.1,
+          "camera": "Fade to black, restore the player view, fade up, and open the rewards UI with a blue accent.",
+          "action": "",
+          "vfx_sound": "A short confirmation completes the chime.",
+          "stageColor": "blue"
+        }
+      ]
+    },
+    "Epic": {
+      "total": 4.2,
+      "parsed_end": 4.2,
+      "shots": [
+        {
+          "n": 1,
+          "name": "Establish",
+          "start": 0.0,
+          "end": 0.5,
+          "camera": "Move to a medium-wide view of the die, orbiting rings, and spiral platform.",
+          "action": "White die lifts and tumbles; rings begin their separate orbits.",
+          "vfx_sound": "White pulse, upward sparkles, and familiar wind-up.",
+          "stageColor": "white"
+        },
+        {
+          "n": 2,
+          "name": "Blue stage",
+          "start": 0.5,
+          "end": 1.2,
+          "camera": "Ease closer while keeping the die and rings centered.",
+          "action": "The solid die surface changes from white to blue. Increase tumble and orbital speed; one ring passes behind the die while another crosses in front.",
+          "vfx_sound": "The shared trails and sparkles turn blue; the pitch rises.",
+          "stageColor": "blue"
+        },
+        {
+          "n": 3,
+          "name": "Purple transition",
+          "start": 1.2,
+          "end": 1.7,
+          "camera": "Brief medium hold on the die, with pips clearly visible.",
+          "action": "Purple replaces blue across the die's surface. The rings accelerate without changing their orbital principle.",
+          "vfx_sound": "The same effects tint purple, accompanied by a brighter transition accent.",
+          "stageColor": "purple"
+        },
+        {
+          "n": 4,
+          "name": "Build and reveal",
+          "start": 1.7,
+          "end": 2.8,
+          "camera": "Hold, with a very slight push in. Maintain enough margin to read the crossing ring paths.",
+          "action": "The purple die tumbles faster than in Rare while rings sweep around it on different tilted axes.",
+          "vfx_sound": "Increase density and brightness of the existing sparkles and trails. The spiral sends another pulse upward; the wind-up grows.",
+          "stageColor": "purple"
+        },
+        {
+          "n": 5,
+          "name": "Epic confirmation",
+          "start": 2.8,
+          "end": 3.2,
+          "camera": "Frame the die at center for a clear purple read.",
+          "action": "Continue spinning through a short reveal hold.",
+          "vfx_sound": "A larger version of the shared radial burst and a layered chime confirm Epic.",
+          "stageColor": "red"
+        },
+        {
+          "n": 6,
+          "name": "Push and return",
+          "start": 3.2,
+          "end": 4.2,
+          "camera": "From 3.20–3.80, accelerate into the purple die until its surface fills the frame. From 3.80–4.20, fade to black, restore the player's camera, fade up, and open the purple-accented reward UI.",
+          "action": "",
+          "vfx_sound": "Camera whoosh resolves into a reward confirmation.",
+          "stageColor": "purple",
+          "split": [
+            {
+              "start": 3.2,
+              "end": 3.8,
+              "part": "accelerate into purple die until fills frame"
+            },
+            {
+              "start": 3.8,
+              "end": 4.2,
+              "part": "fade to black, restore camera, fade up, open reward UI"
+            }
+          ]
+        }
+      ]
+    },
+    "Legendary": {
+      "total": 5.8,
+      "parsed_end": 5.8,
+      "shots": [
+        {
+          "n": 1,
+          "name": "Establish",
+          "start": 0.0,
+          "end": 0.5,
+          "camera": "Move to the centered medium-wide platform view. Keep the die and the complete ring paths in view.",
+          "action": "Die lifts, begins tumbling, and rings begin orbiting.",
+          "vfx_sound": "White spiral pulse and shared wind-up.",
+          "stageColor": "red"
+        },
+        {
+          "n": 2,
+          "name": "Blue stage",
+          "start": 0.5,
+          "end": 1.1,
+          "camera": "Ease closer, keeping the full rings in frame.",
+          "action": "The die's actual surface changes from white to blue; ring and die speeds increase.",
+          "vfx_sound": "Shared sparkles and trails tint blue; play the first rising transition accent.",
+          "stageColor": "blue"
+        },
+        {
+          "n": 3,
+          "name": "Purple stage",
+          "start": 1.1,
+          "end": 1.8,
+          "camera": "Hold the die in a clear medium shot.",
+          "action": "Purple replaces blue on the die's faces, with readable pips. Rings pass across its front and behind it.",
+          "vfx_sound": "The familiar effects shift purple and intensify; add the next rising note.",
+          "stageColor": "purple"
+        },
+        {
+          "n": 4,
+          "name": "Gold reveal",
+          "start": 1.8,
+          "end": 2.6,
+          "camera": "Push slightly closer while retaining the full die and orbiting rings.",
+          "action": "The die surface changes from purple to gold. It continues its fast tumble as the rings orbit.",
+          "vfx_sound": "The shared pulse becomes gold and expands outward; the wind-up briefly thins before a strong reveal chime.",
+          "stageColor": "gold"
+        },
+        {
+          "n": 5,
+          "name": "Legendary build",
+          "start": 2.6,
+          "end": 3.7,
+          "camera": "Hold a medium view centered on the gold die, leaving enough space to see the rings' complete paths.",
+          "action": "The gold die continues tumbling while the rings orbit faster on separate tilted axes, crossing in front of and behind it.",
+          "vfx_sound": "Increase the brightness and density of the shared gold sparkles and ring trails. The wind-up rises with the motion.",
+          "stageColor": "gold"
+        },
+        {
+          "n": 6,
+          "name": "Legendary confirmation",
+          "start": 3.7,
+          "end": 4.5,
+          "camera": "Ease slightly closer while keeping the gold die's faces and pips readable.",
+          "action": "Maintain the rapid spin and orbit; give the gold surface a clear reveal beat.",
+          "vfx_sound": "A stronger gold version of the shared radial pulse expands from the die, paired with the Legendary chime.",
+          "stageColor": "red"
+        },
+        {
+          "n": 7,
+          "name": "Push into die",
+          "start": 4.5,
+          "end": 5.3,
+          "camera": "Accelerate toward a visible die face until the die fills the frame.",
+          "action": "The die spins and rings orbit through the start of the move. A rising whoosh carries the camera forward.",
+          "vfx_sound": "",
+          "stageColor": "red"
+        },
+        {
+          "n": 8,
+          "name": "Return and reward",
+          "start": 5.3,
+          "end": 5.8,
+          "camera": "Fade to black, restore the player's camera, fade back to the player, and open the reward UI with gold accents.",
+          "action": "",
+          "vfx_sound": "Finish with the shared reward confirmation, scaled up for Legendary.",
+          "stageColor": "red"
+        }
+      ]
+    },
+    "Mythic": {
+      "total": 7.2,
+      "parsed_end": 7.2,
+      "shots": [
+        {
+          "n": 1,
+          "name": "Establish",
+          "start": 0.0,
+          "end": 0.5,
+          "camera": "Move to the shared medium-wide view. The white die rises and tumbles; the rings begin orbiting.",
+          "action": "",
+          "vfx_sound": "Shared platform pulse, sparkles, and wind-up.",
+          "stageColor": "red"
+        },
+        {
+          "n": 2,
+          "name": "Blue stage",
+          "start": 0.5,
+          "end": 1.1,
+          "camera": "Hold the die and rings centered.",
+          "action": "Change the die's solid surface to blue. Increase die and orbital speed.",
+          "vfx_sound": "Shared effects tint blue; first transition accent.",
+          "stageColor": "blue"
+        },
+        {
+          "n": 3,
+          "name": "Purple stage",
+          "start": 1.1,
+          "end": 1.8,
+          "camera": "Ease closer while retaining the full ring paths.",
+          "action": "Change the surface to purple. Maintain distinct front and rear ring passes.",
+          "vfx_sound": "Effects tint purple and the sound rises another step.",
+          "stageColor": "purple"
+        },
+        {
+          "n": 4,
+          "name": "Gold stage",
+          "start": 1.8,
+          "end": 2.6,
+          "camera": "Medium shot on the die; its gold faces and contrasting pips remain visible.",
+          "action": "Purple changes to gold. Give this stage a short hold so it briefly suggests Legendary.",
+          "vfx_sound": "A gold shared pulse expands; the wind-up continues rather than resolving.",
+          "stageColor": "red"
+        },
+        {
+          "n": 5,
+          "name": "Pink transition",
+          "start": 2.6,
+          "end": 3.3,
+          "camera": "Hold center with a subtle forward drift.",
+          "action": "Pink spreads across the actual gold die surface. Die tumble and orbital motion accelerate to Mythic speed.",
+          "vfx_sound": "The familiar sparkles and trails turn pink; a low accent signals the next stage.",
+          "stageColor": "pink"
+        },
+        {
+          "n": 6,
+          "name": "Mythic build",
+          "start": 3.3,
+          "end": 4.4,
+          "camera": "Keep the die and most of the orbital paths visible.",
+          "action": "The pink die spins rapidly while the rings sweep on separate tilted paths, continuously passing in front and behind.",
+          "vfx_sound": "Intensify the same platform pulse, upward sparkles, and ring trails. A stronger radial burst marks the Mythic reveal.",
+          "stageColor": "pink"
+        },
+        {
+          "n": 7,
+          "name": "Reveal hold",
+          "start": 4.4,
+          "end": 5.5,
+          "camera": "Make a small, smooth orbit around the scene, then settle directly facing the die. Avoid a disorienting roll.",
+          "action": "Maintain the fast motion and a clear view of the pink surface.",
+          "vfx_sound": "Let the reveal pulse fade while the underlying wind-up holds. A Mythic chime resolves the build.",
+          "stageColor": "pink"
+        },
+        {
+          "n": 8,
+          "name": "Push into die",
+          "start": 5.5,
+          "end": 6.5,
+          "camera": "Accelerate toward the die until it fully covers the screen.",
+          "action": "",
+          "vfx_sound": "Trails sweep past the edges of frame; use a stronger shared camera whoosh.",
+          "stageColor": "red"
+        },
+        {
+          "n": 9,
+          "name": "Return and reward",
+          "start": 6.5,
+          "end": 7.2,
+          "camera": "Fade to black, restore the player's camera, fade up, and open the rewards UI with pink accents.",
+          "action": "",
+          "vfx_sound": "Reward confirmation and a short lingering resonance.",
+          "stageColor": "pink"
+        }
+      ]
+    },
+    "Secret": {
+      "total": 12.0,
+      "parsed_end": 12.0,
+      "shots": [
+        {
+          "n": 1,
+          "name": "Familiar start",
+          "start": 0.0,
+          "end": 0.6,
+          "camera": "Move to the usual medium-wide view of the platform, die, and orbiting rings.",
+          "action": "The white die lifts and begins tumbling; the rings start orbiting around it on separate tilted paths.",
+          "vfx_sound": "The shared platform pulse, sparkles, ring trails, and rising wind-up begin.",
+          "stageColor": "red"
+        },
+        {
+          "n": 2,
+          "name": "Climb to Mythic",
+          "start": 0.6,
+          "end": 2.6,
+          "camera": "Hold the die centered and large enough to see its surface color and pips.",
+          "action": "The die itself changes through blue, purple, and gold, then becomes pink for Mythic by 2.60. Its spin and the rings' orbital speed increase at each stage.",
+          "vfx_sound": "The same shared effects follow each color; the wind-up rises with the speed.",
+          "stageColor": "red"
+        },
+        {
+          "n": 3,
+          "name": "Extended Mythic spin",
+          "start": 2.6,
+          "end": 5.0,
+          "camera": "Maintain a medium view of the pink die and the rings' front-to-back orbital paths.",
+          "action": "The die remains pink and spins rapidly at Mythic speed for an unexpectedly long time. Rings keep orbiting at speed. Nothing settles, reveals red, or suggests the roll is about to stop.",
+          "vfx_sound": "Continue the same pink sparkles, platform pulse, trails, and sustained wind-up, maintaining suspense without introducing a new effect style.",
+          "stageColor": "pink"
+        },
+        {
+          "n": 4,
+          "name": "First question mark",
+          "start": 5.0,
+          "end": 5.6,
+          "camera": "Hold the pink die in the center of frame.",
+          "action": "The first **?** pops up beside the die. The die and rings continue spinning and orbiting at Mythic speed.",
+          "vfx_sound": "A sharp accent accompanies the mark; the shared effects continue.",
+          "stageColor": "red"
+        },
+        {
+          "n": 5,
+          "name": "Second question mark",
+          "start": 5.6,
+          "end": 6.2,
+          "camera": "Keep the same composition.",
+          "action": "A second **?** pops up on the opposite side while the first remains visible. The pink die and rings keep moving without slowing.",
+          "vfx_sound": "A second accent sounds at a different pitch.",
+          "stageColor": "pink"
+        },
+        {
+          "n": 6,
+          "name": "Third question mark",
+          "start": 6.2,
+          "end": 6.8,
+          "camera": "Hold with space above the die.",
+          "action": "A third **?** pops in above the die, completing **???**. Hold all three briefly while the die stays pink and the rings orbit at full speed.",
+          "vfx_sound": "A third pitched accent joins the sustained wind-up.",
+          "stageColor": "pink"
+        },
+        {
+          "n": 7,
+          "name": "Abrupt blackout",
+          "start": 6.8,
+          "end": 7.2,
+          "camera": "Keep the pink die spinning and rings orbiting with no sign of stopping. At 7.00, cut directly to black and hold through 7.20. Do not change the spinning die to red before the cut.",
+          "action": "",
+          "vfx_sound": "Cut the motion sounds abruptly at blackout.",
+          "stageColor": "pink",
+          "split": [
+            {
+              "start": 6.8,
+              "end": 7.0,
+              "part": "spin continues"
+            },
+            {
+              "start": 7.0,
+              "end": 7.2,
+              "part": "black hold"
+            }
+          ]
+        },
+        {
+          "n": 8,
+          "name": "Darkness",
+          "start": 7.2,
+          "end": 8.0,
+          "camera": "Hold on a black screen. A faint pulse or distant chime introduces the separate animation.",
+          "action": "",
+          "vfx_sound": "",
+          "stageColor": "black"
+        },
+        {
+          "n": 9,
+          "name": "Outline",
+          "start": 8.0,
+          "end": 9.1,
+          "camera": "Static centered view in darkness.",
+          "action": "Thin lines trace a die outline; one face and then another become visible. Keep the actual reward partly obscured.",
+          "vfx_sound": "Restrained particles and a low rising tone.",
+          "stageColor": "red"
+        },
+        {
+          "n": 10,
+          "name": "Silhouette",
+          "start": 9.1,
+          "end": 10.1,
+          "camera": "Hold centered against the black background.",
+          "action": "The outline breaks into particles, revealing the silhouette of the actual rolled Secret die from `Assets/Models/Dice/Secret`. A subtle red pulse illuminates it from behind.",
+          "vfx_sound": "A soft impact followed by a short pause.",
+          "stageColor": "red"
+        },
+        {
+          "n": 11,
+          "name": "Secret reveal",
+          "start": 10.1,
+          "end": 11.0,
+          "camera": "Hold the actual Secret reward clearly in the center.",
+          "action": "Reveal the die's details with red Secret accents and give the player a moment to read the result.",
+          "vfx_sound": "One controlled red pulse and the Secret reveal chime.",
+          "stageColor": "red"
+        },
+        {
+          "n": 12,
+          "name": "Return and reward",
+          "start": 11.0,
+          "end": 12.0,
+          "camera": "Fade to black, restore the player's camera, fade up, and open the reward UI showing the actual rolled Secret die with red accents.",
+          "action": "",
+          "vfx_sound": "A restrained reward confirmation completes the sequence.",
+          "stageColor": "red"
+        }
+      ]
+    }
+  },
+  "validation": {
+    "issues": [
+      "Epic shot 6 (3.20-4.20) is one header but has an internal split at 3.80 (kept as shot.split, not separate shots)",
+      "Secret shot 7 (6.80-7.20) has hard cut at 7.00 to black (kept as shot.split)"
+    ]
+  }
+}

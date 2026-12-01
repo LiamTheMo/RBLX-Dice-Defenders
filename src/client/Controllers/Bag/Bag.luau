@@ -12,6 +12,7 @@ local TeamsPopup = require(script.Parent.TeamsPopup)
 local QtyPopup = require(script.Parent.QtyPopup)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Sprites = require(script.Parent.BagSprites)
+local DieSprites = require(script.Parent.Parent.Sprites)
 local BagLogic = require(script.Parent.BagLogic)
 local Dice = require(script.Parent.Tabs.Dice)
 local Items = require(script.Parent.Tabs.Items)
@@ -27,7 +28,6 @@ local REPLIES = {
 	UnknownItem = "Unknown item",
 	NotOwned = "You don't own that",
 	Insufficient = "You don't have that many",
-	Locked = "Unlock it first",
 	NotSellable = "Can't be sold",
 	NotUsable = "Can't be used",
 	Overflow = "You can't hold that much",
@@ -244,7 +244,13 @@ function Bag.new(parent, deps)
 		for _, d in meta and meta.Dice or {} do
 			local info = Display.Dice[d.Id]
 			if info and info.Rarity == rarity then
-				table.insert(list, { Id = d.Id, Name = info.Name })
+				local art = DieSprites.Dice[DieSprites.DieArt[d.Id] or ""]
+				table.insert(list, {
+					Id = d.Id,
+					Name = info.Name,
+					Icon = art or DieSprites.Icon.Roll, -- no art: the tinted fallback glyph
+					Tint = if art then nil else info.Color,
+				})
 			end
 		end
 		return list
@@ -342,7 +348,7 @@ function Bag.new(parent, deps)
 					qtyPopup:Open({
 						Title = model.Name,
 						Max = model.Quantity,
-						Confirm = "CONTINUE",
+						Confirm = "CONFIRM",
 						Dice = ownedDice(model.TabletRarity),
 						Empty = ("You own no %s dice"):format(model.TabletRarity),
 					})

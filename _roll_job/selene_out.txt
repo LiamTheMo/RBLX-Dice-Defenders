@@ -1,0 +1,113 @@
+warning[shadowing]: shadowing variable `key`
+    ┌─ src\client\Controllers\BoardView.luau:443:10
+    │
+429 │     local key = table.concat(parts, ",")
+    │           --- previously defined here
+    ·
+443 │             local key = entry.T .. entry.P
+    │                   ^^^
+
+warning[unused_variable]: Layout is assigned a value, but never used
+   ┌─ src\client\Controllers\Effects\NewDice\CommonsFx.luau:18:7
+   │
+18 │ local Layout = require(ReplicatedStorage.Shared.Layout)
+   │       ^^^^^^
+
+warning[unused_variable]: ReplicatedStorage is assigned a value, but never used
+  ┌─ src\client\Controllers\TutorialView.luau:1:7
+  │
+1 │ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+  │       ^^^^^^^^^^^^^^^^^
+
+warning[roblox_manual_fromscale_or_fromoffset]: this UDim2.new call only sets scale, and can be simplified using UDim2.fromScale
+    ┌─ src\client\Controllers\Hud.luau:337:6
+    │
+337 │             { UDim2.new(1, 0, 0.2, 0), UDim2.fromScale(0, 0), 90 },
+    │               ^^^^^^^^^^^^^^^^^^^^^^^
+    │
+    = try: UDim2.fromScale(1, 0.2)
+
+warning[roblox_manual_fromscale_or_fromoffset]: this UDim2.new call only sets scale, and can be simplified using UDim2.fromScale
+    ┌─ src\client\Controllers\Hud.luau:338:6
+    │
+338 │             { UDim2.new(1, 0, 0.2, 0), UDim2.fromScale(0, 0.8), 270 },
+    │               ^^^^^^^^^^^^^^^^^^^^^^^
+    │
+    = try: UDim2.fromScale(1, 0.2)
+
+warning[roblox_manual_fromscale_or_fromoffset]: this UDim2.new call only sets scale, and can be simplified using UDim2.fromScale
+    ┌─ src\client\Controllers\Hud.luau:339:6
+    │
+339 │             { UDim2.new(0.12, 0, 1, 0), UDim2.fromScale(0, 0), 0 },
+    │               ^^^^^^^^^^^^^^^^^^^^^^^^
+    │
+    = try: UDim2.fromScale(0.12, 1)
+
+warning[roblox_manual_fromscale_or_fromoffset]: this UDim2.new call only sets scale, and can be simplified using UDim2.fromScale
+    ┌─ src\client\Controllers\Hud.luau:340:6
+    │
+340 │             { UDim2.new(0.12, 0, 1, 0), UDim2.fromScale(0.88, 0), 180 },
+    │               ^^^^^^^^^^^^^^^^^^^^^^^^
+    │
+    = try: UDim2.fromScale(0.12, 1)
+
+warning[unused_variable]: Board is assigned a value, but never used
+  ┌─ src\server\Rules\Abilities.luau:6:7
+  │
+6 │ local Board = require(script.Parent.Board)
+  │       ^^^^^
+
+warning[unused_variable]: Players is assigned a value, but never used
+   ┌─ src\client\Controllers\Effects\NewDice\LegendaryFx.luau:18:7
+   │
+18 │ local Players = game:GetService("Players")
+   │       ^^^^^^^
+
+warning[unused_variable]: GHOST_MAX is assigned a value, but never used
+   ┌─ src\client\Controllers\Effects\NewDice\LegendaryFx.luau:40:7
+   │
+40 │ local GHOST_MAX = 4
+   │       ^^^^^^^^^
+
+warning[unused_variable]: animateAt is defined, but never used
+    ┌─ src\client\Controllers\Effects\NewDice\LegendaryFx.luau:118:16
+    │
+118 │ local function animateAt(startAt: number, dur: number, update: (number, number) -> (), onEnd: (() -> ())?)
+    │                ^^^^^^^^^
+
+warning[unused_variable]: i is assigned a value, but never used
+    ┌─ src\client\Controllers\Effects\NewDice\LegendaryFx.luau:374:6
+    │
+374 │     for i, piece in a.leaves do
+    │         ^
+
+warning[unused_variable]: at is defined, but never used
+    ┌─ src\client\Controllers\Effects\NewDice\LegendaryFx.luau:551:35
+    │
+551 │ local function enemyPoint(e: any, at: number): Vector3
+    │                                   ^^
+
+warning[unused_variable]: u is defined, but never used
+    ┌─ src\client\Controllers\Effects\NewDice\LegendaryFx.luau:584:24
+    │
+584 │     animate(0.5, function(u: number, t: number)
+    │                           ^
+
+warning[roblox_manual_fromscale_or_fromoffset]: this UDim2.new call only sets scale, and can be simplified using UDim2.fromScale
+    ┌─ src\client\Controllers\Effects\NewDice\LegendaryFx.luau:885:21
+    │
+885 │     shackle.Position = UDim2.new(0.5, 0, 0, 0)
+    │                        ^^^^^^^^^^^^^^^^^^^^^^^
+    │
+    = try: UDim2.fromScale(0.5, 0)
+
+warning[unused_variable]: dieId is defined, but never used
+  ┌─ src\server\Services\TutorialService.luau:9:55
+  │
+9 │ local function handle(player: Player, action: string, dieId: string): (boolean, string?)
+  │                                                       ^^^^^
+
+Results:
+0 errors
+16 warnings
+0 parse errors

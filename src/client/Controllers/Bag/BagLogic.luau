@@ -100,15 +100,11 @@ end
 
 -- Owned rows for the ITEMS / COSMETICS tabs (kind = "Items" | "Cosmetics"): Meta's owned
 -- ids and quantities joined with the Catalog's display fields (Sell price, Use text), in Meta order. Ids the Catalog
--- lacks are skipped. UserLocked = the player's lock (Meta.Locked); Equipped (cosmetics) comes from Meta.
+-- lacks are skipped. Equipped (cosmetics) comes from Meta.
 function BagLogic.inventory(meta, catalog, kind: string)
 	local info = {}
 	for _, c in catalog and catalog[kind] or {} do
 		info[c.Id] = c
-	end
-	local locked = {}
-	for _, id in meta and meta.Locked or {} do
-		locked[id] = true
 	end
 	local rows = {}
 	for _, owned in meta and meta[kind] or {} do
@@ -124,7 +120,6 @@ function BagLogic.inventory(meta, catalog, kind: string)
 				Type = c.Type,
 				Sell = c.Sell,
 				Use = c.Use,
-				UserLocked = locked[c.Id] == true,
 				Equipped = if kind == "Cosmetics" then owned.Equipped == true else nil,
 			})
 		end

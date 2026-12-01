@@ -12,15 +12,19 @@ local CLOSE_ID = 81748023213695
 local CLICK_ID = 103427166722360
 local STINGER_IDS = { Victory = 74531418914980, Defeat = 104867204342762, GameOver = 136323057125162 }
 local LEAK_ID = 101039008689312
-local BGM_ID = 81341959202136
-local BGM_GAIN = 0.25 -- battle music sits under the SFX
+-- One looping track per state Phase: the lobby loop in the Lobby, the battle loop in a match; anything else is quiet.
+-- Gain evens the two out (the lobby mix is quieter than the battle mix) and keeps both under the SFX.
+local TRACKS = {
+	Lobby = { name = "LobbyMusic", id = 71947160640514, gain = 0.4 },
+	Playing = { name = "BattleMusic", id = 81341959202136, gain = 0.25 },
+}
 
 local openSound: AudioPlayer?
 local closeSound: AudioPlayer?
 local clickSound: AudioPlayer?
 local stingers: { [string]: AudioPlayer } = {}
 local leakSound: AudioPlayer?
-local bgm: AudioPlayer?
+local music: { [string]: AudioPlayer } = {} -- Phase -> player
 local opened, closed, clicked, pending = false, false, false, false
 
 local function createSound(name: string, id: number, output: AudioDeviceOutput): AudioPlayer
@@ -88,18 +92,16 @@ function UiSounds.Leak()
 end
 
 local function syncBgm(snapshot)
-	local music = bgm
-	if not music then
-		return
-	end
-	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("musicVolume") / 10000 * BGM_GAIN
-	music.Volume = volume
-	if snapshot.Phase == "Playing" and volume > 0 then
-		if not music.IsPlaying and music.IsReady then
-			music:Play()
+	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("musicVolume") / 10000
+	for phase, player in music do
+		player.Volume = volume * TRACKS[phase].gain
+		if snapshot.Phase == phase and volume > 0 then
+			if not player.IsPlaying and player.IsReady then
+				player:Play()
+			end
+		elseif player.IsPlaying then
+			player:Stop()
 		end
-	elseif music.IsPlaying then
-		music:Stop()
 	end
 end
 
@@ -115,13 +117,25 @@ function UiSounds.Start()
 		stingers[name] = createSound("Match" .. name, id, output)
 	end
 	leakSound = createSound("EnemyLeak", LEAK_ID, output)
-	local music = createSound("BattleMusic", BGM_ID, output)
-	music.Looping = true
-	bgm = music
-	NetClient.State:Connect(syncBgm)
-	if NetClient.Last then
-		syncBgm(NetClient.Last)
+	local function resync()
+		if NetClient.Last then
+			syncBgm(NetClient.Last)
+		end
 	end
+	for phase, track in TRACKS do
+		local player = createSound(track.name, track.id, output)
+		player.Looping = true
+		-- Snapshots can be rare in the lobby: start when the audio finishes loading, not only on the next snapshot.
+		player:GetPropertyChangedSignal("IsReady"):Connect(resync)
+		music[phase] = player
+	end
+	NetClient.State:Connect(syncBgm)
+	SettingsLogic.onChanged(function(id)
+		if id == "masterVolume" or id == "musicVolume" then
+			resync()
+		end
+	end)
+	resync()
 
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") :: PlayerGui
 	local connections: { [Instance]: RBXScriptConnection } = {}

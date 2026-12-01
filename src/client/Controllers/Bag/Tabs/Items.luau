@@ -32,8 +32,6 @@ function Items.GetItems(meta, catalog, sprites) -- sprites = BagSprites (nil in 
 			Icon = BagLogic.iconFor(it.Id, it.Icon, sprites),
 			Sell = it.Sell,
 			Use = it.Use,
-			UserLocked = it.UserLocked,
-			CornerBadge = if it.UserLocked then "Lock" else nil, -- the padlock badge; not Locked (= unowned, sorted last)
 			TopTag = string.upper(it.Rarity),
 			Footer = "x" .. BagLogic.formatCount(it.Quantity),
 		})
@@ -43,10 +41,9 @@ end
 
 -- No stepper: SELL and USE open the quantity popup (Bag/QtyPopup); tablets pick a die there too.
 function Items.Detail(item)
-	local locked = item.UserLocked == true
 	local tablet = string.match(item.Id, "^Tablet(%a+)$") -- TabletCommon -> "Common": USE picks a die in the Dice tab
-	local useHint = if locked then "Unlock it first" elseif item.Use == nil and tablet == nil then "Can't be used" else nil
-	local sellHint = if locked then "Unlock it first" elseif item.Sell == nil then "Can't be sold" else nil
+	local useHint = if item.Use == nil and tablet == nil then "Can't be used" else nil
+	local sellHint = if item.Sell == nil then "Can't be sold" else nil
 	return {
 		BtnW = { 159, 157 },
 		Name = item.Name,

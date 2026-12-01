@@ -19,6 +19,7 @@ local Sprites = require(script.Parent.Parent.Sprites)
 local PlaySprites = require(script.Parent.PlaySprites)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
+local RankSprites = require(script.Parent.Parent.RankSprites)
 
 local Q = Draw.Q
 local make = UiKit.make
@@ -100,6 +101,12 @@ local function label(parent, o)
 end
 
 -- Sprite drawn by its ink, centred at (cx, cy), fitted into maxW x maxH at its own aspect (never stretched).
+-- Rank emblem record for RankSprites[key] (e.g. "Bronze2"): tight art, so no Ink.
+local function emblem(key: string)
+	local e = RankSprites[key]
+	return { Image = e.Image, Size = Vector2.new(e.W, e.H) }
+end
+
 local function icon(parent, r, cx, cy, maxW, maxH, z)
 	if not r.Ink then -- Shared_* records carry only Image and Size: their exports are tight, so the ink is the whole image
 		r = { Image = r.Image, Size = r.Size, Ink = Rect.new(0, 0, r.Size.X, r.Size.Y) }
@@ -747,6 +754,7 @@ function View:_buildRanks()
 	end
 	-- rank ladder: the three ranks, the player's own highlighted and tagged YOU
 	local ranks = PlayLogic.RANKS
+	local tier = if rating then rating.Tier else 1
 	local y0, rgap = if L.h < 440 then 12 else 27, if L.h < 440 then 8 else 13
 	local ch = math.clamp(math.floor((L.h - 2 * y0 - (#ranks - 1) * rgap) / #ranks), 40, 112) -- 112 at Full; shorter on phones
 	local cw = L.lw - 24
@@ -764,7 +772,7 @@ function View:_buildRanks()
 			Radius = 12,
 		})
 		card.UIStroke.Color = if sel then ORANGE else Chrome.PanelRim
-		local art = PlaySprites[rk.Art]
+		local art = emblem(rk.Art .. "1") -- the ladder shows each rank at Tier I; your own tier is on the right
 		local sw = math.min((ch - 16) * art.Size.X / art.Size.Y, cw * 0.3) -- narrow phone cards: the shield leaves the name room
 		local sh = sw * art.Size.Y / art.Size.X
 		icon(card, art, 10 + sw / 2, ch / 2, sw, sh, card.ZIndex + 1)
@@ -856,7 +864,7 @@ function View:_buildRanks()
 	local startW = math.min(rw - 24, startH * START_ASP)
 	local availH = L.h - startH - 22
 	local info = scroll(right, "Info", 0, 0, rw, availH)
-	local art = PlaySprites[rk.Art]
+	local art = emblem(rk.Art .. (if rk.Id == mine then tostring(tier) else "1"))
 	local sh = math.min(112, availH * 0.36)
 	local glow = Draw.img(info, { Name = "Glow", ZIndex = info.ZIndex + 1 })
 	Draw.apply(glow, Q.GlowRadial, rw / 2, 7 + sh / 2, sh * 2.2, sh * 2.2)
@@ -865,7 +873,7 @@ function View:_buildRanks()
 	local y = 7 + sh + 2
 	label(info, {
 		Name = "RankName",
-		Text = rk.Name,
+		Text = if rk.Id == mine and rating then RatingLogic.tierLabel(rating) else rk.Name .. " I",
 		Size = fitSize(rk.Name, rw - 24, 36, floorSize()),
 		Fixed = true,
 		X = rw / 2,

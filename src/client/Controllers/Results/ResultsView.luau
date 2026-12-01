@@ -641,6 +641,9 @@ function ResultsView:_summary(v)
 		end
 		text(g, "Title", "RUN REWARDS", 38, GUT, fy + 8, CW, 46, nil, 4)
 		for _, item in tilesRow(self, g, v.Tiles, GUT + 16, fy + 62, CW - 32, "card") do
+			-- centre-anchored so the pop grows from the middle of the tile, not its top-left corner
+			item.tile.AnchorPoint = Vector2.new(0.5, 0.5)
+			item.tile.Position += UDim2.fromOffset(TILE_CARD.w / 2, TILE_CARD.h / 2)
 			local scale = make("UIScale", { Scale = 1 }, item.tile)
 			table.insert(self._pops, item.scroller and { scale = scale, scroller = item.scroller, reveal = item.reveal } or { scale = scale })
 		end

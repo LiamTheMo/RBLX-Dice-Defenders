@@ -1,0 +1,18 @@
+ M docs/music/Lobby.musicxml
+ M src/client/Controllers/Bag/Bag.luau
+ M src/client/Controllers/Bag/BagLogic.luau
+ M src/client/Controllers/Bag/QtyPopup.luau
+ M src/client/Controllers/Bag/Tabs/Items.luau
+ M src/client/Controllers/Lobby.luau
+ M src/client/Controllers/LobbyHud.luau
+ M src/client/Controllers/Play/PlayLogic.luau
+ M src/client/Controllers/Play/PlaySprites.luau
+ M src/client/Controllers/Play/View.luau
+ M src/client/Controllers/RatingLogic.luau
+ M src/client/Controllers/Results/ResultsView.luau
+ M src/client/Controllers/Sprites.luau
+ M src/client/Controllers/UiSounds.luau
+ M tools/make_bgm_lobby.py
+?? _roll_job/
+?? src/client/Controllers/RankSprites.luau
+?? tools/make_roll_whirr.py
