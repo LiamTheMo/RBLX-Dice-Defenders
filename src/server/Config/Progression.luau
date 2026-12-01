@@ -25,7 +25,7 @@ Progression.Mastery = table.freeze({
 	Milestones = table.freeze({ 5, 10, 15, 20 }), -- *tune*
 	Rewards = table.freeze({ -- *tune*; Lv15 Gems stand in for the not-yet-made dice skin
 		[5] = table.freeze({ Gems = 20 }),
-		[10] = table.freeze({ Gems = 30, Items = table.freeze({ XpTome = 1 }) }),
+		[10] = table.freeze({ Gems = 30, Items = table.freeze({ TabletCommon = 3 }) }),
 		[15] = table.freeze({ Gems = 50 }),
 		[20] = table.freeze({ Gems = 100 }),
 	}),

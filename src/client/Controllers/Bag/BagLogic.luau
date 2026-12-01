@@ -130,7 +130,6 @@ end
 -- Closest new-art icon (a BagSprites key) per Config/Inventory id. Used only once that sprite has an uploaded
 -- image; until then (or for an id without art) `fallback` (the Catalog's own Icon, may be nil) stays.
 local ICON = {
-	Fragment = "MatSprout",
 	TabletCommon = "MatTabletCommon",
 	TabletRare = "MatTabletRare",
 	TabletEpic = "MatTabletEpic",

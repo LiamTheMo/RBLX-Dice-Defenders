@@ -189,7 +189,6 @@ function Catalog.Build()
 				Gold = reward.goldPerWave,
 				Gems = Balance.WaveGems[1].wave,
 				Xp = reward.xpPerWave,
-				Items = { Fragment = reward.fragmentsPerWave },
 			}),
 			BossWave = Rewards.Lines({ Gems = Balance.WaveGems[1].boss }),
 		},
@@ -217,6 +216,8 @@ function Catalog.Build()
 					Price = o.Price,
 					Rewards = Rewards.Lines(o.Grant),
 					Limit = o.Limit,
+					RandomDie = o.RandomDie, -- rarity of the extra random die, shown as a bullet
+					Luck = o.Luck, -- seconds of Luck Potion time
 					ProductId = o.ProductId,
 					Available = o.Currency ~= "Robux" or o.ProductId ~= nil, -- a Robux offer needs its developer product
 				}

@@ -287,6 +287,7 @@ local function meta(player: Player, profile)
 		Tutorial = Tutorial.View(profile),
 		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's guarantee, in Config/Roll order
 		Purchases = purchases, -- {{Id, Count}}: purchases of each limited Shop offer, in Config/Shop order
+		LuckUntil = profile.LuckUntil, -- os.time the Luck Potion runs to (the client compares it with its own clock)
 	}
 end
 
@@ -827,7 +828,9 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 		return false, "FinishStarterRolls"
 	end
 	local discount = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0
-	local ok, code, result = Roll.Buy(profile, poolId, count, PlayerPolicy.RollAllowed(player), rollRng, discount)
+	local luck = profile.LuckUntil > os.time()
+	local ok, code, result =
+		Roll.Buy(profile, poolId, count, PlayerPolicy.RollAllowed(player), rollRng, discount, luck)
 	if ok then
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
 		Net.Fire("RollResult", player, result)

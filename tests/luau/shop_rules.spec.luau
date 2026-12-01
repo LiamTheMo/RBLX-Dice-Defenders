@@ -2,6 +2,7 @@
 -- Marketplace receipt path (exactly once per PurchaseId, a failed save retries without a second grant, the ring).
 
 local Server = game:GetService("ServerScriptService").Server
+local Dice = require(Server.Config.Dice)
 local Inventory = require(Server.Config.Inventory)
 local ShopConfig = require(Server.Config.Shop)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
@@ -38,27 +39,42 @@ local function refused(p, id, code)
 	expectEq(snap(p), before, id .. " " .. code .. " leaves the profile deep-equal")
 end
 
-test("Config/Shop: the offers, no real product ids, no Robux offer available yet", function()
+test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local want = {
-		XpTome1 = { "Gold", 300 },
-		Frag20 = { "Gold", 100 },
-		XpTome3 = { "Gems", 40 },
 		Starter = { "Robux", 399 },
+		LegBundle = { "Robux", 499 },
 		Gems400 = { "Robux", 99 },
 		Gems1200 = { "Robux", 249 },
 		Gems3500 = { "Robux", 699 },
+		Gems8000 = { "Robux", 1499 },
+		Gold5k = { "Robux", 49 },
+		Gold20k = { "Robux", 179 },
+		Gold60k = { "Robux", 499 },
+		TabCommon10 = { "Gems", 100 },
+		TabRare10 = { "Robux", 49 },
+		TabEpic5 = { "Robux", 149 },
+		TabLeg1 = { "Robux", 149 },
+		Luck1 = { "Robux", 49 },
+		Luck5 = { "Robux", 199 },
 	}
-	expectEq(#ShopConfig.Offers, 7, "offer count")
+	local created = { Gems400 = 3738121902, Gems1200 = 3738121987, Gems3500 = 3738122006, Gems8000 = 3738122026 }
+	expectEq(#ShopConfig.Offers, 15, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
-		expect(o.ProductId == nil, o.Id .. " has no developer product id until the owner provides one")
+		expectEq(o.ProductId, created[o.Id], o.Id .. " product id (only the gem packs exist so far)")
 	end
-	expect(next(ShopConfig.ByProduct) == nil, "no product maps to an offer")
+	for id, product in created do
+		expect(ShopConfig.ByProduct[product] == ShopConfig.ById[id], id .. " maps from its product")
+	end
 	local starter = ShopConfig.ById.Starter
 	expect(starter.Limit == 1 and starter.Grant.Gems == 1200 and starter.Grant.Gold == 2000, "Starter bundle")
 	expect(starter.Grant.Dice.R01 == 1, "Starter grants one R01")
 	expect(ShopConfig.ById.Gems3500.Grant.Gems == 3500, "gem pack grants its Gems")
+	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
+	local leg = ShopConfig.ById.LegBundle
+	expect(leg.RandomDie == "Legendary" and leg.Grant.Items.TabletLegendary == 1, "Legendary bundle")
+	expect(ShopConfig.ById.Luck5.Luck == 5 * ShopConfig.ById.Luck1.Luck, "5 potions are 5x the time")
 end)
 
 test("Shape: a string of 1..16 bytes", function()
@@ -69,52 +85,85 @@ test("Shape: a string of 1..16 bytes", function()
 	expect(not Shop.Shape(nil), "nil")
 end)
 
-test("Buy: each currency offer charges the exact price once and grants once", function()
-	local p = profile(1000, 100)
-	local ok = Shop.Buy(p, "XpTome1")
-	expect(ok and p.Gold == 700 and p.Gems == 100 and p.Items.XpTome == 1, "XP Tome: 300 Gold, +1 tome")
-	ok = Shop.Buy(p, "Frag20")
-	expect(ok and p.Gold == 600 and p.Items.Fragment == 20, "Fragments: 100 Gold, +20")
-	ok = Shop.Buy(p, "XpTome3")
-	expect(ok and p.Gold == 600 and p.Gems == 60 and p.Items.XpTome == 4, "3 tomes: 40 Gems")
+test("Buy: a currency offer charges the exact price once and grants once", function()
+	local p = profile(0, 250)
+	local ok = Shop.Buy(p, "TabCommon10")
+	expect(ok and p.Gems == 150 and p.Items.TabletCommon == 10, "100 Gems, +10 Common Tablets")
 	expect(next(p.Purchases) == nil, "unlimited offers do not count")
-	local exact = profile(300, 0)
-	expect(Shop.Buy(exact, "XpTome1") and exact.Gold == 0, "exactly the price is enough")
+	local exact = profile(0, 100)
+	expect(Shop.Buy(exact, "TabCommon10") and exact.Gems == 0, "exactly the price is enough")
 end)
 
 test("Buy: UnknownOffer, NotAvailable, Insufficient and Overflow leave the profile deep-equal", function()
 	refused(profile(1000, 1000), "Nope", "UnknownOffer")
-	for _, id in { "Starter", "Gems400", "Gems1200", "Gems3500" } do
+	for _, id in { "Starter", "Gems400", "LegBundle", "Gold5k", "Luck1", "TabLeg1" } do
 		refused(profile(1e9, 1e9), id, "NotAvailable") -- Robux offers never go through Buy
 	end
-	refused(profile(299, 1000), "XpTome1", "Insufficient")
-	refused(profile(0, 39), "XpTome3", "Insufficient")
-	local full = profile(1000, 0)
-	full.Items.XpTome = 1e9
-	refused(full, "XpTome1", "Overflow")
-	local corrupt = profile(1000, 0)
+	refused(profile(1000, 99), "TabCommon10", "Insufficient")
+	local full = profile(0, 1000)
+	full.Items.TabletCommon = 1e9
+	refused(full, "TabCommon10", "Overflow")
+	local corrupt = profile(0, 1000)
 	corrupt.Items = nil
-	local ok = Shop.Buy(corrupt, "XpTome1")
-	expect(not ok and corrupt.Gold == 1000, "a corrupt stored table refuses and does not charge")
+	local ok = Shop.Buy(corrupt, "TabCommon10")
+	expect(not ok and corrupt.Gems == 1000, "a corrupt stored table refuses and does not charge")
 end)
 
-test("economy: selling what a Gold offer gives never makes Gold; Gold never buys Gems or Robux", function()
+test("economy: a currency offer never turns into more of a currency; only Robux offers grant Gold or Gems", function()
 	for _, o in ShopConfig.Offers do
-		if o.Currency == "Gold" then
-			for kind, map in { Items = Inventory.Items, Items = Inventory.Items } do
-				for id, n in o.Grant[kind] or {} do
-					local sell = map[id].Sell or 0
-					expect(
-						sell * n < o.Price,
-						("%s: selling %d x %s (%d) stays below %d"):format(o.Id, n, id, sell * n, o.Price)
-					)
-				end
+		if o.Currency ~= "Robux" then
+			expect(o.Grant.Gems == nil and o.Grant.Gold == nil, o.Id .. " never turns Gold or Gems into Gold or Gems")
+			for id, n in o.Grant.Items or {} do
+				local sell = Inventory.Items[id].Sell or 0
+				expect(sell * n < o.Price, ("%s: selling %d x %s stays below %d"):format(o.Id, n, id, o.Price))
 			end
-			expect(o.Grant.Gems == nil and o.Grant.Gold == nil, o.Id .. " never turns Gold into Gems or Gold")
-		elseif o.Grant.Gold ~= nil then
-			expect(o.Id == "Starter", o.Id .. " grants Gold: only the fixed Starter bundle may")
 		end
 	end
+end)
+
+test("RandomDie: the Legendary bundle grants its tablet and one Legendary die, chosen by the server Rng", function()
+	local bundle = ShopConfig.ById.LegBundle
+	local seen = {}
+	for seed = 1, 40 do
+		Shop.Rng = Random.new(seed)
+		local p = profile(0, 0)
+		local io = newIo({ true })
+		expectEq(Shop.Process(p, bundle, "r" .. seed, io), "PurchaseGranted", "granted")
+		expectEq(p.Items.TabletLegendary, 1, "one Legendary Tablet")
+		local got, count = nil, 0
+		for id, entry in p.Dice do
+			if Dice.Types[id].rarity == "Legendary" then
+				got, count = id, count + 1
+			end
+		end
+		expectEq(count, 1, "exactly one Legendary die")
+		seen[got] = true
+	end
+	Shop.Rng = Random.new()
+	local kinds = 0
+	for _ in seen do
+		kinds += 1
+	end
+	expect(kinds > 1, "more than one Legendary can come up")
+end)
+
+test("Luck: a potion sets LuckUntil from now and a second one stacks on what is left", function()
+	local now = 1_000_000
+	Shop.Now = function()
+		return now
+	end
+	local p = profile(0, 0)
+	local io = newIo({ true })
+	local potion = ShopConfig.ById.Luck1
+	Shop.Process(p, potion, "l1", io)
+	expectEq(p.LuckUntil, now + 1800, "30 minutes from now")
+	now += 600
+	Shop.Process(p, potion, "l2", io)
+	expectEq(p.LuckUntil, 1_000_000 + 3600, "stacked on the time left")
+	now += 10_000 -- expired
+	Shop.Process(p, ShopConfig.ById.Luck5, "l3", io)
+	expectEq(p.LuckUntil, now + 9000, "an expired potion restarts from now")
+	Shop.Now = os.time
 end)
 
 test("receipts: a new PurchaseId grants once; the same id twice grants once", function()

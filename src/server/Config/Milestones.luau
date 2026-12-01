@@ -12,7 +12,7 @@ local List = table.freeze({
 		{ Gems = 500, Dice = table.freeze({ R01 = 1 }), Items = table.freeze({ TabletCommon = 5 }) }
 	), -- the tutorial goal: reach wave 10, then claim this in Play
 	milestone("P20", 20, { Gold = 100, Dice = table.freeze({ R01 = 1 }) }),
-	milestone("P30", 30, { Gold = 300, Items = table.freeze({ XpTome = 2 }) }),
+	milestone("P30", 30, { Gold = 300, Items = table.freeze({ TabletRare = 2 }) }),
 	milestone("P40", 40, { Gems = 60 }),
 	milestone("P50", 50, { Gold = 500, Dice = table.freeze({ E01 = 1 }) }),
 	milestone("P100", 100, { Gold = 800, Gems = 200, Dice = table.freeze({ L01 = 1 }) }),

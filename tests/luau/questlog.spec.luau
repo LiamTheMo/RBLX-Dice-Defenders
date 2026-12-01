@@ -321,7 +321,7 @@ test("masteryRows: names, die art by the Bag rule, milestones", function()
 	expectEq(states(rows[4]), "Claimable,Done,Claimable,Locked", "lv 15, only 10 claimed")
 	local m = rows[1].Milestones
 	expectEq(m[1].Lv .. "," .. m[2].Lv .. "," .. m[3].Lv .. "," .. m[4].Lv, "5,10,15,20", "levels from catalog")
-	expectEq(m[2].Name, "30 Gems + XP Tome", "Lv10 label from its catalog lines")
+	expectEq(m[2].Name, "30 Gems + Common Tablet x3", "Lv10 label from its catalog lines")
 	expectEq(m[3].Name, "50 Gems", "Lv15 label from its catalog line (no dice skin special case)")
 	expectEq(m[3].Icon, Sprites.Gem, "Lv15 icon: its first line, the HUD gem")
 end)

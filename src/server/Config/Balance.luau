@@ -29,7 +29,20 @@ Balance.SpawnGrace = 0.5
 
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.
-Balance.Reward = table.freeze({ goldPerWave = 5, xpPerWave = 10, fragmentsPerWave = 1 })
+Balance.Reward = table.freeze({ goldPerWave = 5, xpPerWave = 10 })
+-- Tablet drops (*tune*): every cleared wave rolls each tablet once. Chance in percent = StartPct at wave From, plus PerWavePct
+-- for each wave after it, capped at MaxPct; 0 before From. Mythic is ~0.1% a wave at wave 100.
+local function drop(item, from, startPct, perWavePct, maxPct)
+	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
+end
+Balance.TabletDrops = table.freeze({
+	drop("TabletCommon", 1, 4, 0.2, 30),
+	drop("TabletRare", 5, 1, 0.1, 12),
+	drop("TabletEpic", 10, 0.4, 0.05, 6),
+	drop("TabletLegendary", 20, 0.15, 0.02, 3),
+	drop("TabletMythic", 50, 0.03, 0.0014, 2),
+	drop("TabletSecret", 100, 0.01, 0.0005, 1),
+})
 -- Gems per wave cleared: Random Dice co-op's card schedule x10 (a gem is worth a tenth of a card). By wave number:
 -- up to 35 a plain wave pays 1 card, a mini-boss wave (w % 5 == 3) 2, a boss wave (w % 5 == 0) 3; from 36 there are no plain
 -- waves: even = mini-boss, odd = boss (2 / 6 cards). The first band whose maxWave >= w; `brute` = mini-boss wave.

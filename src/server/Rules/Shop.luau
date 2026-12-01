@@ -2,12 +2,27 @@
 -- bundle (the price as a negative counter plus the grant), then Purchases. Receipt/Process: a Robux offer granted by a
 -- Marketplace receipt, exactly once per PurchaseId (Profile.Receipts, newest Config/Shop.MaxReceipts). Prices and grants
 -- come from Config/Shop: the client sends only an offer id.
+local DiceConfig = require(script.Parent.Parent.Config.Dice)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local Rewards = require(script.Parent.Rewards)
 
 local Shop = {}
 
 Shop.MAX_RECEIPT_ID = 64 -- bytes of a stored PurchaseId
+Shop.Rng = Random.new() -- the random die of a RandomDie offer; tests swap it
+Shop.Now = os.time -- the clock Luck adds to; tests swap it
+
+-- One random die id of `rarity` (sorted so a seeded Rng is repeatable).
+local function randomDie(rarity: string): string
+	local ids = {}
+	for id, d in DiceConfig.Types do
+		if d.rarity == rarity then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids[Shop.Rng:NextInteger(1, #ids)]
+end
 
 -- RemoteGuard validator for (offerId): a string of 1..16 bytes.
 function Shop.Shape(offerId: any): boolean
@@ -25,7 +40,13 @@ local function pay(profile, offer, price: number?): (boolean, string?)
 	if price then
 		bundle[offer.Currency] = -price
 	end
+	if offer.RandomDie then
+		bundle.Dice = { [randomDie(offer.RandomDie)] = 1 }
+	end
 	local ok, code = Rewards.Apply(profile, bundle)
+	if ok and offer.Luck then
+		profile.LuckUntil = math.max(profile.LuckUntil, Shop.Now()) + offer.Luck -- potions stack their time
+	end
 	if ok and offer.Limit then
 		-- capped: a paid receipt past the limit still grants (below), and the save must stay within 0..Limit
 		profile.Purchases[offer.Id] = math.min(offer.Limit, bought(profile, offer) + 1)

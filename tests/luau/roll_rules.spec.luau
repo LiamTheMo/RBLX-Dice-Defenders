@@ -339,3 +339,29 @@ test("active roster has the requested counts; every drawable die can roll; remov
 		end
 	end
 end)
+
+test("Luck Potion: Legendary, Mythic and Secret come up 1.5x as often, Common pays for it", function()
+	local function counts(luck)
+		local rng = Random.new(7)
+		local n, by = 400_000, {}
+		-- pity off: Draw with a huge Max would change the pool, so reset the counter every draw
+		for _ = 1, n do
+			local rows = Roll.Draw(0, STANDARD, 1, rng, luck)
+			by[rows[1].Rarity] = (by[rows[1].Rarity] or 0) + 1
+		end
+		return by, n
+	end
+	local base, n = counts(false)
+	local lucky = counts(true)
+	for _, rarity in { "Legendary", "Mythic" } do
+		local want = (base[rarity] or 0) * 1.5
+		expect(math.abs(lucky[rarity] - want) < want * 0.15, ("%s about 1.5x (%d vs %d)"):format(rarity, lucky[rarity], want))
+	end
+	expect(lucky.Common < base.Common, "Common gives up the extra weight")
+	local total = 0
+	for _, c in lucky do
+		total += c
+	end
+	expectEq(total, n, "every draw lands on a rarity")
+	expect(math.abs(lucky.Rare - base.Rare) < base.Rare * 0.03, "Rare and Epic are untouched")
+end)

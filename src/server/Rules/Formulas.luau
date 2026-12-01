@@ -49,10 +49,6 @@ function Formulas.RewardXp(waves: number): number
 	return Balance.Reward.xpPerWave * waves
 end
 
-function Formulas.RewardFragments(waves: number): number
-	return Balance.Reward.fragmentsPerWave * waves
-end
-
 -- Gems for clearing wave `w` (Balance.WaveGems). Gem waves follow the Random Dice card table, not the enemy schedule:
 -- up to 35 boss = every 5th, mini-boss = w % 5 == 3; from 36 odd waves are boss waves, even waves mini-boss waves.
 function Formulas.WaveGems(w: number): number

@@ -64,6 +64,9 @@ Roll.Pools = freeze({
 
 Roll.MaxCount = 50 -- most rolls one ROLL MAX buys
 Roll.VipDiscountPct = 10 -- VIP game pass perk: percent off every roll price
+-- Luck Potion: these rarities' odds are multiplied while it lasts; Common gives up the added weight.
+Roll.LuckMul = 1.5
+Roll.LuckRarities = table.freeze({ Legendary = true, Mythic = true, Secret = true })
 
 local byId = {}
 for _, p in Roll.Pools do

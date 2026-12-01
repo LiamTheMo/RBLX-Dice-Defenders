@@ -1,17 +1,21 @@
 -- Shop offers (docs/_archive/MVP.md "Shop"; *tune*). Server-only: clients see the Catalog projection (ProductId included, it is no secret).
 --   Id        1..16 ASCII bytes, never reused (keys Purchases)
---   Tab       "Featured" | "Gems" (the Shop tab that lists it)
+--   Tab       "Featured" | "Gems" | "Gold" | "Tablets" | "Boosts" (the Shop section that lists it)
 --   Currency  "Gold" | "Gems" (Remote Buy pays it) | "Robux" (only Marketplace receipts grant it; Price is display only)
 --   Grant     Rules/Rewards bundle given on purchase
+--   RandomDie optional rarity: the buyer also gets one random die of it (picked on the server at grant time)
+--   Luck      optional seconds: adds that much time to Profile.LuckUntil (Config/Roll.LuckMul odds boost)
 --   Limit     optional: purchases per account (Profile.Purchases)
 --   ProductId developer product id of a Robux offer. EMPTY until the owner provides the real ids: an offer without
 --             one is not available (the client shows "Not available yet"). Never invent one.
+local Dice = require(script.Parent.Dice)
 local Rewards = require(script.Parent.Parent.Rules.Rewards)
 local Validate = require(script.Parent.Parent.Rules.Validate)
 
 local Shop = {}
 
 Shop.MaxReceipts = 100 -- newest Marketplace PurchaseIds kept per profile (Profile.Receipts)
+Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts" })
 
 local function offer(fields)
 	table.freeze(fields.Grant)
@@ -19,30 +23,6 @@ local function offer(fields)
 end
 
 local list = {
-	offer({
-		Id = "XpTome1",
-		Tab = "Featured",
-		Name = "XP Tome",
-		Currency = "Gold",
-		Price = 300, -- *tune*; Sell x count stays below it (spec)
-		Grant = { Items = table.freeze({ XpTome = 1 }) },
-	}),
-	offer({
-		Id = "Frag20",
-		Tab = "Featured",
-		Name = "20 Fragments",
-		Currency = "Gold",
-		Price = 100, -- *tune*
-		Grant = { Items = table.freeze({ Fragment = 20 }) },
-	}),
-	offer({
-		Id = "XpTome3",
-		Tab = "Featured",
-		Name = "3 XP Tomes",
-		Currency = "Gems",
-		Price = 40, -- *tune*
-		Grant = { Items = table.freeze({ XpTome = 3 }) },
-	}),
 	offer({
 		Id = "Starter",
 		Tab = "Featured",
@@ -54,12 +34,22 @@ local list = {
 		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ R01 = 1 }) },
 	}),
 	offer({
+		Id = "LegBundle",
+		Tab = "Featured",
+		Name = "Legendary Bundle",
+		Currency = "Robux",
+		Price = 499, -- *tune*
+		ProductId = nil, -- owner
+		RandomDie = "Legendary",
+		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
+	}),
+	offer({
 		Id = "Gems400",
 		Tab = "Gems",
 		Name = "400 Gems",
 		Currency = "Robux",
 		Price = 99,
-		ProductId = nil, -- owner
+		ProductId = 3738121902, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 400 },
 	}),
 	offer({
@@ -68,7 +58,7 @@ local list = {
 		Name = "1,200 Gems",
 		Currency = "Robux",
 		Price = 249,
-		ProductId = nil, -- owner
+		ProductId = 3738121987, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 1200 },
 	}),
 	offer({
@@ -77,20 +67,141 @@ local list = {
 		Name = "3,500 Gems",
 		Currency = "Robux",
 		Price = 699,
-		ProductId = nil, -- owner
+		ProductId = 3738122006, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 3500 },
+	}),
+	offer({
+		Id = "Gems8000",
+		Tab = "Gems",
+		Name = "8,000 Gems",
+		Currency = "Robux",
+		Price = 1499,
+		ProductId = 3738122026, -- created via Open Cloud 2026-12-01
+		Grant = { Gems = 8000 },
+	}),
+	offer({
+		Id = "Gold5k",
+		Tab = "Gold",
+		Name = "5,000 Gold",
+		Currency = "Robux",
+		Price = 49, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Gold = 5000 },
+	}),
+	offer({
+		Id = "Gold20k",
+		Tab = "Gold",
+		Name = "20,000 Gold",
+		Currency = "Robux",
+		Price = 179, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Gold = 20000 },
+	}),
+	offer({
+		Id = "Gold60k",
+		Tab = "Gold",
+		Name = "60,000 Gold",
+		Currency = "Robux",
+		Price = 499, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Gold = 60000 },
+	}),
+	offer({
+		Id = "TabCommon10",
+		Tab = "Tablets",
+		Name = "10 Common Tablets",
+		Currency = "Gems",
+		Price = 100, -- *tune*; the one tablet pack bought with in-game currency
+		Grant = { Items = table.freeze({ TabletCommon = 10 }) },
+	}),
+	offer({
+		Id = "TabRare10",
+		Tab = "Tablets",
+		Name = "10 Rare Tablets",
+		Currency = "Robux",
+		Price = 49, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Items = table.freeze({ TabletRare = 10 }) },
+	}),
+	offer({
+		Id = "TabEpic5",
+		Tab = "Tablets",
+		Name = "5 Epic Tablets",
+		Currency = "Robux",
+		Price = 149, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Items = table.freeze({ TabletEpic = 5 }) },
+	}),
+	offer({
+		Id = "TabLeg1",
+		Tab = "Tablets",
+		Name = "Legendary Tablet",
+		Currency = "Robux",
+		Price = 149, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
+	}),
+	offer({
+		Id = "TabMyth1",
+		Tab = "Tablets",
+		Name = "Mythic Tablet",
+		Currency = "Robux",
+		Price = 349, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Items = table.freeze({ TabletMythic = 1 }) },
+	}),
+	offer({
+		Id = "TabSecret1",
+		Tab = "Tablets",
+		Name = "Secret Tablet",
+		Currency = "Robux",
+		Price = 699, -- *tune*
+		ProductId = nil, -- owner
+		Grant = { Items = table.freeze({ TabletSecret = 1 }) },
+	}),
+	offer({
+		Id = "Luck1",
+		Tab = "Boosts",
+		Name = "Luck Potion",
+		Currency = "Robux",
+		Price = 49, -- *tune*
+		ProductId = nil, -- owner
+		Luck = 1800,
+		Grant = {},
+	}),
+	offer({
+		Id = "Luck5",
+		Tab = "Boosts",
+		Name = "5 Luck Potions",
+		Currency = "Robux",
+		Price = 199, -- *tune*
+		ProductId = nil, -- owner
+		Luck = 9000,
+		Grant = {},
 	}),
 }
 
+local tabs = {}
+for _, t in Shop.Tabs do
+	tabs[t] = true
+end
 local byId, byProduct = {}, {}
 for _, o in list do
 	assert(string.match(o.Id, "^%w+$") and #o.Id <= 16 and not byId[o.Id], "Shop: bad or taken id " .. o.Id)
-	assert(o.Tab == "Featured" or o.Tab == "Gems", "Shop: bad Tab on " .. o.Id)
+	assert(tabs[o.Tab], "Shop: bad Tab on " .. o.Id)
 	assert(o.Currency == "Gold" or o.Currency == "Gems" or o.Currency == "Robux", "Shop: bad Currency on " .. o.Id)
 	assert(Validate.IsInt(o.Price, 1, Validate.MAX_INT), "Shop: bad Price on " .. o.Id)
 	assert(o.Limit == nil or Validate.IsInt(o.Limit, 1, Validate.MAX_INT), "Shop: bad Limit on " .. o.Id)
 	assert(Rewards.Valid(o.Grant), "Shop: bad Grant on " .. o.Id)
 	assert(o.Currency == "Robux" or o.ProductId == nil, "Shop: ProductId on a currency offer " .. o.Id)
+	assert(o.Luck == nil or Validate.IsInt(o.Luck, 1, 86400 * 30), "Shop: bad Luck on " .. o.Id)
+	if o.RandomDie then
+		local any = false
+		for _, d in Dice.Types do
+			any = any or d.rarity == o.RandomDie
+		end
+		assert(any, "Shop: RandomDie rarity has no dice on " .. o.Id)
+	end
 	-- Rules/Shop pays by setting Grant[Currency] = -Price, which would silently replace such a grant
 	assert(o.Currency == "Robux" or o.Grant[o.Currency] == nil, "Shop: offer grants its own price currency " .. o.Id)
 	if o.ProductId ~= nil then

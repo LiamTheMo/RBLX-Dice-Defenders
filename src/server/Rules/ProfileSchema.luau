@@ -116,6 +116,7 @@ function ProfileSchema.Default()
 		RollPity = cleanRollPity(nil),
 		Purchases = {},
 		Receipts = {},
+		LuckUntil = 0,
 		Rating = { DR = 0, Streak = 0, BestStreak = 0, Wins = 0, Losses = 0, Draws = 0, LastDuelRunId = 0, Recent = {} },
 	}
 end
@@ -582,6 +583,7 @@ function ProfileSchema.Migrate(stored: any)
 		RollPity = cleanRollPity(data.RollPity),
 		Purchases = cleanPurchases(data.Purchases),
 		Receipts = cleanReceipts(data.Receipts),
+		LuckUntil = if Validate.IsInt(data.LuckUntil, 0, 2 ^ 40) then data.LuckUntil else 0, -- os.time the Luck Potion lasts to
 		Rating = cleanRating(data.Rating),
 	}
 

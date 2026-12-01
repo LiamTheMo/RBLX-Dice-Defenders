@@ -184,7 +184,7 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	local seven = Daily.Days[7].Reward
-	expect(seven.Gems == 100 and seven.Gold == 1000 and seven.Items.XpTome == 2, "day 7 chest bundle")
+	expect(seven.Gems == 100 and seven.Gold == 1000 and seven.Items.TabletRare == 2, "day 7 chest bundle")
 end)
 
 test("LOGIN: first claim pays Day 1, the next UTC day Day 2; the same day twice is AlreadyClaimed", function()
@@ -230,7 +230,7 @@ test("LOGIN: Day 7 pays the whole chest bundle", function()
 	expectEq(p.Login.Streak, 7, "streak 7")
 	expectEq(p.Gold - gold, 1000, "1000 Gold")
 	expectEq(p.Gems - gems, 100, "100 Gems")
-	expectEq(p.Items.XpTome, 2, "2 XP Tomes")
+	expectEq(p.Items.TabletRare, 2, "2 Rare Tablets")
 end)
 
 test("LOGIN: a clock going backwards or a far-future LastDay never pays; bad time is BadTime", function()
@@ -380,7 +380,7 @@ test("mastery: NotComplete before the level, once per level, owned dice only", f
 	reject(p, "C02:5", N, "NotComplete", "another die has its own mastery")
 	p.Mastery.C01.Xp = 950 -- max level
 	expect(Claims.Claim(p, "C01:10", N), "Lv10")
-	expectEq(p.Items.XpTome, 1, "Lv10 XP Tome")
+	expectEq(p.Items.TabletCommon, 3, "Lv10 Common Tablets")
 	expect(Claims.Claim(p, "C01:15", N) and Claims.Claim(p, "C01:20", N), "Lv15 and Lv20")
 	p.Mastery.R01 = { Xp = 950, Claimed = {} } -- a die the profile does not own
 	reject(p, "R01:5", N, "NotComplete", "unowned die")

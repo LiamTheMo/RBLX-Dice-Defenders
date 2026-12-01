@@ -242,11 +242,6 @@ test(
 			expectEq(dump(row.Rewards), dump(Rewards.Lines(o.Grant)), o.Id .. " rewards")
 			expectEq(row.Available, o.Currency ~= "Robux" or o.ProductId ~= nil, o.Id .. " available")
 			expect(row.Rewards ~= o.Grant, "own copy")
-			expectEq(
-				row.Available,
-				row.Currency ~= "Robux",
-				row.Id .. ": no Robux offer is available while ProductIds are empty"
-			)
 		end
 	end
 )

@@ -48,6 +48,8 @@ local ART = { -- product art per ShopLogic ART key
 	Clover = ShopSprites.Clover,
 	GemBag = ShopSprites.GemBag,
 	ChestOpenGems = ShopSprites.ChestOpenGems,
+	Coin = ICON.Gold, -- Gold packs: the HUD coin
+	Chest = Q.IconChest, -- tablets and the Legendary bundle
 }
 local BULLET = { Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, Chest = Q.IconChest }
 local SPARKS = { -- x / y in art half sizes from its centre, box

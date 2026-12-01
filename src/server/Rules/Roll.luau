@@ -35,15 +35,30 @@ end
 
 -- One roll: the guarantee when `pity` (rolls since the last Pity.Rarity die) reached Max - 1, else a weighted rarity;
 -- then a uniform die of it. Returns ({Id, Rarity}, new pity).
-local function drawOne(pity: number, pool, rng)
+local function drawOne(pity: number, pool, rng, luck: boolean?)
 	local rarity = nil -- odds summing below TOTAL_BP leave it nil and throw before anything is written
+	local extra = 0 -- Luck Potion: weight the boosted rarities gain, taken from Common
+	if luck then
+		for _, odds in pool.Odds do
+			if RollConfig.LuckRarities[odds.Rarity] then
+				extra += odds.Bp * (RollConfig.LuckMul - 1)
+			end
+		end
+	end
 	if pity >= pool.Pity.Max - 1 then
 		rarity = pool.Pity.Rarity
 	else
-		local roll = rng:NextInteger(1, Roll.TOTAL_BP)
+		-- luck odds are fractional basis points, so that draw is continuous; the normal one stays an integer draw
+		local roll = if luck then rng:NextNumber() * Roll.TOTAL_BP else rng:NextInteger(1, Roll.TOTAL_BP)
 		for _, odds in pool.Odds do
-			if odds.Bp > 0 then
-				roll -= odds.Bp
+			local bp = odds.Bp
+			if luck and RollConfig.LuckRarities[odds.Rarity] then
+				bp *= RollConfig.LuckMul
+			elseif luck and odds.Rarity == "Common" then
+				bp -= extra
+			end
+			if bp > 0 then
+				roll -= bp
 				if roll <= 0 then
 					rarity = odds.Rarity
 					break
@@ -57,10 +72,10 @@ local function drawOne(pity: number, pool, rng)
 end
 
 -- `count` single rolls in a row, the pity counter carried through each. Returns ({{Id, Rarity}}, new pity).
-function Roll.Draw(pity: number, pool, count: number, rng): ({ any }, number)
+function Roll.Draw(pity: number, pool, count: number, rng, luck: boolean?): ({ any }, number)
 	local results = {}
 	for i = 1, count do
-		results[i], pity = drawOne(pity, pool, rng)
+		results[i], pity = drawOne(pity, pool, rng, luck)
 	end
 	return results, pity
 end
@@ -75,7 +90,8 @@ function Roll.Buy(
 	count: number,
 	allowed: any,
 	rng,
-	discountPct: number?
+	discountPct: number?,
+	luck: boolean? -- Luck Potion active (MatchService passes Profile.LuckUntil > now)
 ): (boolean, string?, any)
 	local pool = RollConfig.ById[poolId]
 	if pool == nil then
@@ -89,7 +105,7 @@ function Roll.Buy(
 	elseif type(profile.Gems) ~= "number" or profile.Gems < price then
 		return false, "Insufficient", nil
 	end
-	local results, pity = Roll.Draw(profile.RollPity[poolId] or 0, pool, count, rng)
+	local results, pity = Roll.Draw(profile.RollPity[poolId] or 0, pool, count, rng, luck)
 	local dice, rows = {}, {}
 	for i, r in results do
 		rows[i] = { Id = r.Id, Rarity = r.Rarity, New = profile.Dice[r.Id] == nil and dice[r.Id] == nil }

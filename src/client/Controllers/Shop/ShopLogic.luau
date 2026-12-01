@@ -14,12 +14,31 @@ local ART = {
 	Gems400 = "Gems3",
 	Gems1200 = "GemBag",
 	Gems3500 = "ChestOpenGems",
-	XpTome1 = "Potion",
-	XpTome3 = "Potion",
-	Frag20 = "Clover",
+	Gems8000 = "ChestOpenGems",
+	LegBundle = "Chest",
+	Gold5k = "Coin",
+	Gold20k = "Coin",
+	Gold60k = "Coin",
+	TabRare10 = "Chest",
+	TabEpic5 = "Chest",
+	TabLeg1 = "Chest",
+	TabMyth1 = "Chest",
+	TabSecret1 = "Chest",
+	TabCommon10 = "Chest",
+	Luck1 = "Potion",
+	Luck5 = "Potion",
+}
+local HEROES = { Starter = "STARTER PACK", LegBundle = "LEGENDARY BUNDLE" } -- offers shown as a big bullet-list card
+-- Card sections in shop order after the Starter hero: Tab -> heading.
+local TABS = {
+	{ "Featured", "OFFERS" },
+	{ "Gems", "GEMS" },
+	{ "Gold", "GOLD" },
+	{ "Tablets", "DICE TABLETS" },
+	{ "Boosts", "BOOSTS" },
 }
 -- Hero bullet icon per Rewards.Lines Kind (View BULLET keys).
-local BULLET_ICON = { Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Potion" }
+local BULLET_ICON = { Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest" }
 local LABEL = { Owned = "Owned", Unavailable = "Not available yet" }
 
 -- Whole number with thousands commas: 1200 -> "1,200". Floors; never negative.
@@ -53,6 +72,7 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 		Bought = bought,
 		Gold = if type(snap) == "table" then snap.Gold else nil,
 		Gems = if type(meta) == "table" then meta.Gems else nil,
+		LuckUntil = if type(meta) == "table" and type(meta.LuckUntil) == "number" then meta.LuckUntil else 0,
 	}
 end
 
@@ -129,7 +149,19 @@ local function bullets(catalog: any, offer: any): { any }
 			DieId = if line.Kind == "Die" then line.Id else nil,
 		})
 	end
+	if offer.RandomDie then
+		table.insert(out, { Icon = "Dice3", Text = `1 Random {offer.RandomDie} Die` })
+	end
 	return out
+end
+
+-- Luck Potion card text: what it does, or the time left while a potion runs (client clock vs the server's os.time).
+local function luckDesc(offer: any, data: any): string
+	local left = data.LuckUntil - os.time()
+	if left > 0 then
+		return `x1.5 luck ACTIVE\n{math.ceil(left / 60)} min left`
+	end
+	return `x1.5 Legendary+ luck\nfor {offer.Luck // 60} min`
 end
 
 -- One View item for an offer: price + currency, art, and the button state (Label replaces the price when set).
@@ -141,6 +173,7 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 		Price = offer.Price,
 		Currency = offer.Currency,
 		Art = ART[offer.Id] or "GemBag",
+		Desc = if offer.Luck then luckDesc(offer, data) else nil,
 		Label = LABEL[status],
 		Enabled = status == "Ready",
 		Bullets = if withBullets then bullets(data.Catalog, offer) else nil,
@@ -167,25 +200,23 @@ function ShopLogic.sections(data: any): { Section }
 	if data == nil then
 		return { { Kind = "Loading", Heading = "Loading shop…" } }
 	end
-	local hero, offers, gems = nil, {}, {}
+	local sections: { Section } = {}
 	for _, offer in data.Offers do
-		if offer.Id == "Starter" then
-			hero = offer
-		elseif offer.Tab == "Featured" then
-			table.insert(offers, item(offer, data))
-		elseif offer.Tab == "Gems" then
-			table.insert(gems, item(offer, data))
+		local heading = HEROES[offer.Id]
+		if heading then
+			table.insert(sections, { Kind = "Hero", Heading = heading, Items = { item(offer, data, true) } })
 		end
 	end
-	local sections: { Section } = {}
-	if hero then
-		table.insert(sections, { Kind = "Hero", Heading = "STARTER PACK", Items = { item(hero, data, true) } })
-	end
-	if #offers > 0 then
-		table.insert(sections, { Kind = "Cards", Heading = "OFFERS", Items = offers })
-	end
-	if #gems > 0 then
-		table.insert(sections, { Kind = "Cards", Heading = "GEMS", Items = gems })
+	for _, tab in TABS do
+		local cards = {}
+		for _, offer in data.Offers do
+			if offer.Tab == tab[1] and not HEROES[offer.Id] then
+				table.insert(cards, item(offer, data))
+			end
+		end
+		if #cards > 0 then
+			table.insert(sections, { Kind = "Cards", Heading = tab[2], Items = cards })
+		end
 	end
 	local vip = data.Vip
 	if vip.Owned or vip.Offer then
@@ -211,6 +242,7 @@ function ShopLogic.key(data: any?): string
 		table.insert(parts, `{offer.Id}:{ShopLogic.status(offer, data)}`)
 	end
 	table.insert(parts, `vip:{data_vip(data)}`)
+	table.insert(parts, `luck:{data.LuckUntil}`)
 	return table.concat(parts, "|")
 end
 

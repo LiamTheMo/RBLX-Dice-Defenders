@@ -17,6 +17,8 @@ local Validate = require(script.Parent.Validate)
 
 local Quests = {}
 
+Quests.Rng = Random.new() -- the tablet drop rolls; tests swap it
+
 local DAY = 86400
 local MAX_KILLS_PER_RUN = 1_000_000
 
@@ -116,6 +118,28 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	return true, nil
 end
 
+-- Chance in percent that a cleared wave `wave` drops one of a Balance.TabletDrops entry (0 before its From wave).
+function Quests.DropPct(drop: any, wave: number): number
+	if wave < drop.From then
+		return 0
+	end
+	return math.min(drop.MaxPct, drop.StartPct + drop.PerWavePct * (wave - drop.From))
+end
+
+-- {[tabletId] = count} for the waves 1..`waves` of a run (each wave rolls every tablet once), or nil when nothing dropped.
+function Quests.TabletDrops(waves: number): { [string]: number }?
+	local items = nil
+	for _, drop in Balance.TabletDrops do
+		for wave = drop.From, waves do
+			if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) then
+				items = items or {}
+				items[drop.Item] = (items[drop.Item] or 0) + 1
+			end
+		end
+	end
+	return items
+end
+
 -- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Items?}
 -- (zero parts left out), then updates the stats, adds the run's kills to today's and
 -- this week's totals and gives each owned die of the match `deck` Mastery Xp = waves.
@@ -138,13 +162,13 @@ function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now:
 	if profile.LastRewardRunId == runId then
 		return false, "AlreadyGranted"
 	end
-	local gold, xp, fragments = Formulas.RewardGold(waves), Formulas.RewardXp(waves), Formulas.RewardFragments(waves)
+	local gold, xp = Formulas.RewardGold(waves), Formulas.RewardXp(waves)
 	local gems = Formulas.RewardGems(waves)
 	local bundle = {
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,
 		Xp = if xp > 0 then xp else nil,
-		Items = if fragments > 0 then { Fragment = fragments } else nil,
+		Items = Quests.TabletDrops(waves),
 	}
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then

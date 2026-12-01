@@ -29,12 +29,6 @@ Inventory.TabletOf = table.freeze({
 })
 
 Inventory.Items = table.freeze({
-	Fragment = entry({
-		Name = "Verdant Fragments",
-		Rarity = "Common",
-		Description = "Green shards left behind by Verdant Trial enemies.",
-		Sell = 2, -- *tune*
-	}),
 	TabletCommon = entry({
 		Name = "Common Tablet",
 		Rarity = "Common",
