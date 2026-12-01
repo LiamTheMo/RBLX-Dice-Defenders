@@ -38,6 +38,7 @@ local Settings = require(script.Parent.Parent.Rules.Settings)
 local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
 local PlayerPolicy = require(script.Parent.PlayerPolicy)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 local ProfileService = require(script.Parent.ProfileService)
 local QueueService = require(script.Parent.QueueService)
 local VipService = require(script.Parent.VipService)
@@ -408,6 +409,7 @@ local function settle(skipPlayer: Player?)
 			end
 			ProfileService.MarkChanged(player) -- Changed pushes State and Meta (DR, Gold, Recent)
 			task.spawn(ProfileService.SaveNow, player)
+			LeaderboardService.DR(player, profile.Rating.DR)
 		end
 		return
 	end
@@ -436,6 +438,7 @@ local function settle(skipPlayer: Player?)
 			if ok then
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
+				LeaderboardService.Wave(player, match.wavesCompleted, match.mode)
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end

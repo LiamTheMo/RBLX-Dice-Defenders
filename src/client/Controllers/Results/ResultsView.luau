@@ -1012,6 +1012,8 @@ end
 -- Render ---------------------------------------------------------------------------------------------------
 
 function ResultsView:Render(v, animate: boolean)
+	-- A refresh (late Meta, rescale) must not snap a running pop-in to its end: it replays instead.
+	animate = animate or self._animating == true
 	self:Skip()
 	self._v = v
 	local extra = if v.Restore then RESTORE_GAP + RESTORE_H else 0
@@ -1061,6 +1063,7 @@ end
 
 function ResultsView:Skip()
 	self._token += 1
+	self._animating = false
 	for _, tw in self._tweens do
 		tw:Cancel()
 	end
@@ -1094,6 +1097,7 @@ end
 
 function ResultsView:_animate()
 	local token = self._token
+	self._animating = true
 	local info = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	local function slide(inst, from: UDim2, to: UDim2, delay: number)
 		inst.Position = from
