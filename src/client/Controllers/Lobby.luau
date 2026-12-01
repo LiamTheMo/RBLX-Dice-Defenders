@@ -60,7 +60,6 @@ local TOASTS = {
 	Overflow = "Can't claim that right now",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
 	Network = "Connection problem",
 }
 -- QueueDuel / Surrender / LeaveDuel refusals read from RatingLogic.duelCodeText (they differ from the Co-op wording above).
@@ -377,7 +376,7 @@ function Lobby.Start()
 	table.insert(
 		connections,
 		NetClient.Rejected:Connect(function(name, code)
-			if TOAST_NAMES[name] then
+			if TOAST_NAMES[name] and code ~= "Throttled" then -- Throttled: the HUD toasts "Too fast, try again"
 				toast((DUEL_REMOTES[name] and RatingLogic.duelCodeText(code)) or TOASTS[code] or tostring(code))
 			end
 		end)

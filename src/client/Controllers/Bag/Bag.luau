@@ -19,7 +19,7 @@ local Items = require(script.Parent.Tabs.Items)
 local Cosmetics = require(script.Parent.Tabs.Cosmetics)
 
 local ACTION = "BagClose"
-local SEND_GAP = 1.0 -- server rate is 1/s: stay at or under it
+local SEND_GAP = 0.1 -- server rate is 10/s: stay at or under it
 
 local TABS = { Dice, Items, Cosmetics }
 
@@ -33,7 +33,6 @@ local REPLIES = {
 	Overflow = "You can't hold that much",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
 	Network = "Connection problem",
 }
 local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Something went wrong", never a raw code
@@ -41,12 +40,11 @@ local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Somet
 	UnknownDie = "Unknown die",
 	NotOwned = "You don't own that",
 	WrongPhase = "Not during a match",
-	RateLimited = "Slow down",
+	RateLimited = "Too fast, try again",
 	Insufficient = "Not enough copies",
 	NoGold = "Not enough gold",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
 	Network = "Connection problem",
 }
 local DONE = {
@@ -230,6 +228,9 @@ function Bag.new(parent, deps)
 	local function sendBag(action: string, id: string, qty: number)
 		task.spawn(function()
 			local ok, code = NetClient.Request("BagAction", action, id, qty)
+			if code == "Throttled" then
+				return -- the HUD already says "Too fast, try again"
+			end
 			toast(
 				if ok
 					then (if action == "Tablet" and qty > 1 then ("+%d copies"):format(qty) else DONE[action])
@@ -276,7 +277,9 @@ function Bag.new(parent, deps)
 			local ok, code = NetClient.Request("UpgradeDie", id)
 			upgrading = false
 			if not ok then
-				toast(UPGRADE_REPLIES[code] or "Something went wrong")
+				if code ~= "Throttled" then -- the HUD already says "Too fast, try again"
+					toast(UPGRADE_REPLIES[code] or "Something went wrong")
+				end
 				return
 			end
 			local level = levelOf() -- the refreshed Meta may land after the reply: only a risen level is trusted
@@ -349,6 +352,7 @@ function Bag.new(parent, deps)
 						Title = model.Name,
 						Max = model.Quantity,
 						Confirm = "CONFIRM",
+						Rarity = model.TabletRarity,
 						Dice = ownedDice(model.TabletRarity),
 						Empty = ("You own no %s dice"):format(model.TabletRarity),
 					})

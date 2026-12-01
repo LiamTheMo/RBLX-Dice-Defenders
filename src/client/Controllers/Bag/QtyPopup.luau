@@ -6,6 +6,7 @@
 local Chrome = require(script.Parent.Chrome)
 local Parts = require(script.Parent.Parts)
 local UiKit = require(script.Parent.Parent.UiKit)
+local Shared = require(script.Parent.Parent.SharedSprites)
 local BagLogic = require(script.Parent.BagLogic)
 
 local make = UiKit.make
@@ -13,7 +14,7 @@ local PANEL_W, HEAD_H, PAD = 420, 64, 20
 local STEP_H = 56
 local DICE_H = 250
 local CONFIRM_H = 60
-local DIE_W, DIE_H, DIE_GAP = 112, 118, 10
+local DIE_W, DIE_H, DIE_GAP = 116, 140, 10
 
 local QtyPopup = {}
 QtyPopup.__index = QtyPopup
@@ -69,17 +70,20 @@ function QtyPopup.new(parent: GuiObject, z: number)
 	}, 3)
 	self._title.TextXAlignment = Enum.TextXAlignment.Left
 
-	local close = Parts.button(panel, {
+	-- Close X: the Bag's own close art (normal / hover / pressed), a square.
+	local close = make("ImageButton", {
 		Name = "Close",
-		Style = "Red",
-		Label = "X",
-		TextSize = 26,
-		Size = UDim2.fromOffset(52, 42),
-	})
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -14, 0, 11)
-	close.ZIndex = z + 4
-	close.Label.ZIndex = z + 5
+		BackgroundTransparency = 1,
+		Image = Shared.Close.Image,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 9),
+		Size = UDim2.fromOffset(46, 46),
+		ZIndex = z + 4,
+	}, panel)
+	Parts.interact(close, function(state)
+		close.Image = Shared[if state == "Pressed" then "ClosePressed" elseif state == "Hover" then "CloseHover" else "Close"].Image
+	end)
 	close.Activated:Connect(function()
 		self:Hide()
 	end)
@@ -138,9 +142,11 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, dice)
+	make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, dice) -- room for the rims, which a scroller clips
 	self._dice = dice
 	self._dieButtons = {}
 	self._z = z
+	self._tone = Parts.Tone.Common
 
 	-- Confirm row.
 	self._confirm = Parts.button(panel, { Name = "Confirm", Style = "Green", Label = "CONFIRM", TextSize = 30, Size = UDim2.fromOffset(220, CONFIRM_H) })
@@ -172,9 +178,9 @@ function QtyPopup:_refresh()
 	local ok = self:_ready()
 	Parts.setButton(self._confirm, { Enabled = ok })
 	for id, b in self._dieButtons do
-		local on = id == self._die
-		b.BackgroundColor3 = if on then Color3.fromRGB(46, 120, 52) else Color3.fromRGB(52, 52, 60)
-		b.UIStroke.Color = if on then Color3.fromRGB(255, 214, 64) else Color3.fromRGB(110, 110, 124)
+		local on = id == self._die -- selected: the Bag's gold rim; otherwise the rarity-tinted rim
+		b.UIStroke.Color = if on then Color3.fromRGB(252, 205, 10) else self._tone:Lerp(Color3.new(1, 1, 1), 0.15)
+		b.UIStroke.Thickness = if on then 5 else 3
 	end
 end
 
@@ -183,9 +189,10 @@ function QtyPopup:_setQty(n: number)
 	self:_refresh()
 end
 
--- opts: { Title, Max, Confirm, Dice = { {Id, Name} }? (tablets: pick one), Empty? (text when no dice) }
+-- opts: { Title, Max, Confirm, Rarity? (tints the die tiles), Dice = { {Id, Name} }? (tablets: pick one), Empty? (text when no dice) }
 function QtyPopup:Open(opts)
 	self._open = true
+	self._tone = Parts.Tone[opts.Rarity or ""] or Parts.Tone.Common
 	self._cap = math.max(1, opts.Max or 1)
 	self._qty, self._die = 1, nil
 	self._title.Text = opts.Title or ""
@@ -207,21 +214,26 @@ function QtyPopup:Open(opts)
 				Name = "Die" .. i,
 				Text = "",
 				AutoButtonColor = false,
-				BackgroundColor3 = Color3.fromRGB(52, 52, 60),
+				BackgroundColor3 = Color3.new(1, 1, 1),
 				BorderSizePixel = 0,
 				LayoutOrder = i,
 				ZIndex = self._z + 3,
 			}, self._dice)
-			make("UICorner", { CornerRadius = UDim.new(0, 12) }, b)
-			make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(110, 110, 124) }, b)
+			make("UICorner", { CornerRadius = UDim.new(0, 14) }, b)
+			local base = self._tone:Lerp(Color3.new(0, 0, 0), 0.7) -- Bag cell face: dark rarity tint, light top to darker bottom
+			make("UIGradient", {
+				Color = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.06), base:Lerp(Color3.new(0, 0, 0), 0.25)),
+				Rotation = 90,
+			}, b)
+			Chrome.stroke(b, self._tone:Lerp(Color3.new(1, 1, 1), 0.15), 3) -- Border mode: a plain UIStroke on a button strokes its text
 			make("ImageLabel", {
 				Name = "Icon",
 				BackgroundTransparency = 1,
 				Image = d.Icon or "",
 				ImageColor3 = d.Tint or Color3.new(1, 1, 1),
 				ScaleType = Enum.ScaleType.Fit,
-				Position = UDim2.fromOffset(10, 6),
-				Size = UDim2.fromOffset(DIE_W - 20, 78),
+				Position = UDim2.fromOffset(12, 8),
+				Size = UDim2.fromOffset(DIE_W - 24, 76),
 				ZIndex = self._z + 4,
 			}, b)
 			Parts.text(b, {
@@ -229,9 +241,12 @@ function QtyPopup:Open(opts)
 				Text = d.Name,
 				TextSize = 20,
 				Position = UDim2.fromOffset(0, 86),
-				Size = UDim2.new(1, 0, 0, 26),
+				Size = UDim2.new(1, 0, 0, 24),
 				ZIndex = self._z + 5,
 			}, 2)
+			local pill = Parts.Pill(b, opts.Rarity or "Common", string.upper(opts.Rarity or "Common"), { Name = "Rarity", H = 22, TextSize = 14, W = DIE_W - 24 })
+			pill.AnchorPoint = Vector2.new(0.5, 0)
+			pill.Position = UDim2.new(0.5, 0, 0, 112)
 			b.Activated:Connect(function()
 				self._die = d.Id
 				self:_refresh()
@@ -240,7 +255,10 @@ function QtyPopup:Open(opts)
 		end
 	end
 	-- top to bottom: [hint + dice], quantity row, confirm
-	local stepY = HEAD_H + (if hasDice then 34 + DICE_H + 10 else 8)
+	local rows = if hasDice then math.max(1, math.ceil(#opts.Dice / 3)) else 0 -- 3 tiles per row
+	local diceH = math.min(DICE_H, rows * (DIE_H + DIE_GAP) + 8)
+	self._dice.Size = UDim2.new(1, -2 * PAD, 0, diceH)
+	local stepY = HEAD_H + (if hasDice then 34 + diceH + 10 else 8)
 	self._stepRow.Position = UDim2.fromOffset(PAD, stepY)
 	self._confirm.Position = UDim2.new(0.5, -110, 0, stepY + STEP_H + 14)
 	self._panel.Size = UDim2.fromOffset(PANEL_W, stepY + STEP_H + 14 + CONFIRM_H + PAD)

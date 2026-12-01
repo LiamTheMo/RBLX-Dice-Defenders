@@ -93,23 +93,23 @@ Balance.DuelReward = table.freeze({ MaxWaves = 20, LossXpFactor = 0.4, LossGemFa
 -- Net: token buckets per player and remote, and the hard-violation kick.
 Balance.Remotes = table.freeze({
 	Start = table.freeze({ rate = 1, burst = 2 }),
-	CoopReady = table.freeze({ rate = 2, burst = 3 }),
-	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune*
+	CoopReady = table.freeze({ rate = 10, burst = 12 }),
+	QueueDuel = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
-	TutorialAction = table.freeze({ rate = 2, burst = 3 }),
-	Summon = table.freeze({ rate = 10, burst = 8 }),
-	Merge = table.freeze({ rate = 5, burst = 8 }),
-	EquipDeck = table.freeze({ rate = 1, burst = 3 }),
-	TeamAction = table.freeze({ rate = 1, burst = 3 }),
-	ClaimQuest = table.freeze({ rate = 2, burst = 4 }),
+	TutorialAction = table.freeze({ rate = 10, burst = 12 }),
+	Summon = table.freeze({ rate = 10, burst = 12 }),
+	Merge = table.freeze({ rate = 10, burst = 12 }),
+	EquipDeck = table.freeze({ rate = 10, burst = 12 }),
+	TeamAction = table.freeze({ rate = 10, burst = 12 }),
+	ClaimQuest = table.freeze({ rate = 10, burst = 12 }),
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
 	SaveSettings = table.freeze({ rate = 0.5, burst = 3 }), -- *tune*
-	BagAction = table.freeze({ rate = 3, burst = 6 }), -- *tune*
-	Roll = table.freeze({ rate = 1, burst = 2 }), -- *tune*
-	Buy = table.freeze({ rate = 1, burst = 3 }), -- *tune*
-	UpgradeDie = table.freeze({ rate = 2, burst = 4 }), -- *tune*
-	PowerUp = table.freeze({ rate = 2, burst = 4 }), -- *tune*
+	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
 })
 Balance.KickThreshold = 20

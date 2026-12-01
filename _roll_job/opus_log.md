@@ -1,0 +1,2 @@
+- 2026-11-30 Opus: director spec, camera/orbit maths (design.md, design.json, orbit_check.py)
+- 2026-11-30 Opus: director runtime (RollCutscene/Logic/Data, RollFx/Data, rollcutscene.spec, C2_api.md)

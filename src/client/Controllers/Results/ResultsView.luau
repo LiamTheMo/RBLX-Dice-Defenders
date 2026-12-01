@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
+local UiSounds = require(script.Parent.Parent.UiSounds)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
@@ -542,9 +543,13 @@ local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mo
 	local total = n * d.w + (n - 1) * d.gap
 	local out = {}
 	if total <= w then
-		local x0 = x + (w - total) / 2
+		local gap, x0 = d.gap, x + (w - total) / 2
+		if mode == "card" then -- equal space between tiles and to the frame rim (the frame is 16 px wider each side than `w`)
+			gap = (w + 32 - n * d.w) / (n + 1)
+			x0 = x - 16 + gap
+		end
 		for i, t in tiles do
-			table.insert(out, { tile = buildTile(self, parent, t, x0 + (i - 1) * (d.w + d.gap), y, mode) })
+			table.insert(out, { tile = buildTile(self, parent, t, x0 + (i - 1) * (d.w + gap), y, mode) })
 		end
 		return out
 	end
@@ -644,6 +649,11 @@ function ResultsView:_summary(v)
 			-- centre-anchored so the pop grows from the middle of the tile, not its top-left corner
 			item.tile.AnchorPoint = Vector2.new(0.5, 0.5)
 			item.tile.Position += UDim2.fromOffset(TILE_CARD.w / 2, TILE_CARD.h / 2)
+			for _, r in self._rise do -- the slide-in tweens back to the recorded rest position: keep it the centred one
+				if r.inst == item.tile then
+					r.pos = item.tile.Position
+				end
+			end
 			local scale = make("UIScale", { Scale = 1 }, item.tile)
 			table.insert(self._pops, item.scroller and { scale = scale, scroller = item.scroller, reveal = item.reveal } or { scale = scale })
 		end
@@ -1034,6 +1044,7 @@ function ResultsView:_animate()
 			if self._token ~= token or not p.scale.Parent then
 				return
 			end
+			UiSounds.Pop()
 			local tw = TweenService:Create(p.scale, POP, { Scale = 1 })
 			table.insert(self._tweens, tw)
 			tw:Play()
@@ -1091,13 +1102,15 @@ function ResultsView:_animate()
 	setCounts(0)
 	setLevel(0)
 	task.spawn(function()
+		-- the final Skip() below snaps everything: it must wait for the last reward pop, or that pop (and its sound) is cut off
+		local popsEnd = if #self._pops > 0 then 0.45 + 0.24 * (#self._pops - 1) + 0.32 + 0.05 else 0
 		local t0 = os.clock()
 		while self._token == token do
 			local a = math.min((os.clock() - t0) / DUR, 1)
 			local e = 1 - (1 - a) ^ 3
 			setCounts(e)
 			setLevel(e)
-			if a >= 1 then
+			if a >= 1 and os.clock() - t0 >= popsEnd then
 				break
 			end
 			task.wait()

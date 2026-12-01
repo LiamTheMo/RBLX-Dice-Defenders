@@ -24,28 +24,28 @@ NetClient.Last = nil
 NetClient.LastMeta = nil
 NetClient.LastCatalog = nil
 
--- Minimum seconds between sends per intent, below the server's token buckets, plus
+-- Minimum seconds between sends per intent (0.1 = 10 clicks/s for buttons), below the server's token buckets, plus
 -- one request in flight per intent: an honest client can never trip RateLimited.
 local MIN_INTERVAL = {
 	Start = 1.0,
-	Summon = 0.125,
-	Merge = 0.25,
-	EquipDeck = 1.0,
-	TeamAction = 1.0, -- server bucket 1/s, burst 3
-	ClaimQuest = 0.5,
+	Summon = 0.1,
+	Merge = 0.1,
+	EquipDeck = 0.1,
+	TeamAction = 0.1,
+	ClaimQuest = 0.1,
 	RedeemCode = 1.0,
 	SaveSettings = 2.0,
-	BagAction = 0.4, -- server bucket 3/s
-	Roll = 1.0, -- server bucket 1/s, burst 2
-	Buy = 1.0, -- server bucket 1/s, burst 3
-	UpgradeDie = 0.5, -- server bucket 2/s, burst 4
-	PowerUp = 0.5, -- server bucket 2/s, burst 4
+	BagAction = 0.1,
+	Roll = 0.1,
+	Buy = 0.1,
+	UpgradeDie = 0.1,
+	PowerUp = 0.1,
 	AdminAction = 1.0,
-	CoopReady = 0.5,
-	QueueDuel = 0.5, -- server bucket 1/s, burst 3
+	CoopReady = 0.1,
+	QueueDuel = 0.1,
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
-	TutorialAction = 0.5,
+	TutorialAction = 0.1,
 }
 local pending = {}
 local seq = 0

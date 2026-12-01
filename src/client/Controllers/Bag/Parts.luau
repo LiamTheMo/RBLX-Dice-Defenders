@@ -64,6 +64,7 @@ local PILL = {
 	Pink = Color3.fromRGB(222, 62, 162),
 	Wide = Color3.fromRGB(136, 62, 216),
 }
+Parts.Tone = PILL -- rarity -> card colour (QtyPopup's die tiles reuse the Bag cell look)
 local GLOW = {
 	Common = "GlowCommon",
 	Uncommon = "GlowUncommon",

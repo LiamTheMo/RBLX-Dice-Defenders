@@ -12,7 +12,11 @@ local Players = game:GetService("Players")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local RollFlow = require(script.Parent.RollFlow)
+local RollCutscene = require(script.Parent.Cutscene.RollCutscene)
+local RollCutsceneSounds = require(script.Parent.Cutscene.RollCutsceneSounds)
 local RollLogic = require(script.Parent.RollLogic)
+local RollMusicDuck = require(script.Parent.Cutscene.RollMusicDuck)
+local RollRevealView = require(script.Parent.RollRevealView)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local View = require(script.Parent.View)
@@ -21,7 +25,7 @@ local ACTION = "RollClose"
 local POOLS = { "Standard", "Event" }
 local POOL = "Standard" -- the Catalog pool the STANDARD tab shows and rolls
 local REPLIES = RollFlow.REPLIES
-local PRESS_COOLDOWN = 0.5 -- UX throttle only
+local PRESS_COOLDOWN = 0.1 -- UX throttle only (10 presses per second)
 
 local Roll = {}
 Roll.__index = Roll
@@ -115,6 +119,32 @@ function Roll.new(parent, deps)
 	local pressed, pressedMax = 1, false
 	local wake -- the pending flow tick
 	local apply
+	local function endCut() -- every exit path of a cutscene (done, abort, error, timeout, stale, no station)
+		RollMusicDuck.Restore()
+		RollCutscene.Abort() -- also fades the score out
+	end
+	local function startCut()
+		RollMusicDuck.Duck()
+		RollCutscene.Start({
+			reduced = SettingsLogic.get("reducedMotion") == true,
+			hideUi = function(hidden)
+				local scaled = shell.Bag:FindFirstChild("Scaled")
+				if scaled then
+					scaled.Visible = not hidden
+				end
+				hud.Hud.Visible = not hidden
+			end,
+			onDone = function()
+				RollMusicDuck.Restore()
+				apply(flow:Done(os.clock())) -- nil unless the flow is still Playing
+			end,
+			onCue = function(name, pitch, volume)
+				if name ~= "Duck" and name ~= "Unduck" then
+					RollCutsceneSounds.Play(name, pitch, volume)
+				end
+			end,
+		})
+	end
 	local function schedule()
 		if wake then
 			task.cancel(wake)
@@ -139,19 +169,42 @@ function Roll.new(parent, deps)
 					result = a.late
 					render()
 				end
+			elseif a.show == "playing" then
+				if RollCutscene.IsActive() then
+					local rem = RollCutscene.Known(a.result)
+					apply(flow:Deadline(os.clock() + rem + 2))
+				else -- the director ended before the result: show it at once
+					endCut()
+					apply(flow:Done(os.clock()))
+					return
+				end
 			elseif a.show == "rolling" then
+				if a.cut then
+					startCut()
+				end
 				view:SetRolling({
 					Count = pressed,
 					Max = pressedMax,
 					Still = SettingsLogic.get("reducedMotion") == true,
 				})
 			elseif a.show == "reveal" then
+				if a.abort then
+					endCut() -- watchdog
+				end
 				deps.toast(RollLogic.resultToast(a.result.Results))
 				result = a.result
 				view:SetRolling(nil)
 				view:SetPop(SettingsLogic.get("reducedMotion") ~= true)
 				render()
+				RollRevealView.Show(
+					shell.Bag,
+					a.result.Results,
+					{ reduced = SettingsLogic.get("reducedMotion") == true }
+				)
 			elseif a.show == "idle" then
+				if not a.settle then -- a settle follows the reveal: the director is still fading back in
+					endCut() -- error / timeout / stale: restore under the existing toast
+				end
 				view:SetRolling(nil)
 				view:SetPop(false)
 				render() -- buttons back to the current Meta's state
@@ -191,7 +244,8 @@ function Roll.new(parent, deps)
 			cooling = false
 		end)
 		pressed, pressedMax = count, isMax == true
-		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true)
+		local cut = RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
+		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true, cut)
 		apply(a)
 		task.spawn(function()
 			local ok, code
@@ -266,8 +320,10 @@ function Roll.new(parent, deps)
 			task.cancel(wake)
 			wake = nil
 		end
+		endCut()
 		view:SetRolling(nil)
 		view:SetPop(false)
+		RollRevealView.Close()
 		result = nil -- the next opening shows the featured dice again
 		if closed and closed.late then -- paid for but closed before the reveal: still tell the player
 			deps.toast(RollLogic.resultToast(closed.late.Results))

@@ -16,7 +16,7 @@ local ShopLogic = require(script.Parent.ShopLogic)
 local View = require(script.Parent.View)
 
 local ACTION = "ShopClose"
-local PRESS_COOLDOWN = 0.5 -- UX throttle only
+local PRESS_COOLDOWN = 0.1 -- UX throttle only (10 presses per second)
 local REPLIES = {
 	Insufficient = "Not enough currency",
 	SoldOut = "Already owned",
@@ -25,8 +25,8 @@ local REPLIES = {
 	Overflow = "You can't hold that much",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
-	RateLimited = "Slow down",
+	Throttled = "Too fast, try again",
+	RateLimited = "Too fast, try again",
 	Network = "Connection problem",
 	Error = "Something went wrong",
 }

@@ -12,6 +12,7 @@ local CLOSE_ID = 81748023213695
 local CLICK_ID = 103427166722360
 local STINGER_IDS = { Victory = 74531418914980, Defeat = 104867204342762, GameOver = 136323057125162 }
 local LEAK_ID = 101039008689312
+local POP_IDS = { 86153951141015, 92301292170668, 79273495614102 } -- three near-identical pops, one picked at random per popup
 -- One looping track per state Phase: the lobby loop in the Lobby, the battle loop in a match; anything else is quiet.
 -- Gain evens the two out (the lobby mix is quieter than the battle mix) and keeps both under the SFX.
 local TRACKS = {
@@ -24,8 +25,10 @@ local closeSound: AudioPlayer?
 local clickSound: AudioPlayer?
 local stingers: { [string]: AudioPlayer } = {}
 local leakSound: AudioPlayer?
+local popSounds: { AudioPlayer } = {}
 local music: { [string]: AudioPlayer } = {} -- Phase -> player
 local opened, closed, clicked, pending = false, false, false, false
+local resultsOpen = false -- the match-end window is up: keep the lobby loop off until it is dismissed
 
 local function createSound(name: string, id: number, output: AudioDeviceOutput): AudioPlayer
 	local sound = Instance.new("AudioPlayer")
@@ -84,7 +87,22 @@ end
 
 -- kind: Results view Kind. Victory / Defeat are the 1v1 stingers; Summary (solo / co-op) plays GameOver.
 function UiSounds.MatchEnded(kind: string)
+	resultsOpen = true
 	play(stingers[if kind == "Summary" then "GameOver" else kind], "sfxVolume")
+end
+
+-- A small element popping in (e.g. a reward tile on the results window).
+local lastPop: AudioPlayer?
+function UiSounds.Pop()
+	-- random among the loaded pops, never the same one twice running (a repeat can be eaten while the last is still ending)
+	local ready = {}
+	for _, sound in popSounds do
+		if sound.IsReady and (sound ~= lastPop or #popSounds == 1) then
+			table.insert(ready, sound)
+		end
+	end
+	lastPop = ready[math.random(math.max(#ready, 1))]
+	play(lastPop)
 end
 
 function UiSounds.Leak()
@@ -92,16 +110,26 @@ function UiSounds.Leak()
 end
 
 local function syncBgm(snapshot)
+	-- A finished solo / co-op match leaves the server in Phase "Ended" for good (there is no later "Lobby" snapshot), so Ended
+	-- is the lobby once the results window is gone.
+	local want = if snapshot.Phase == "Ended" and not resultsOpen then "Lobby" else snapshot.Phase
 	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("musicVolume") / 10000
 	for phase, player in music do
 		player.Volume = volume * TRACKS[phase].gain
-		if snapshot.Phase == phase and volume > 0 then
+		if want == phase and volume > 0 then
 			if not player.IsPlaying and player.IsReady then
 				player:Play()
 			end
 		elseif player.IsPlaying then
 			player:Stop()
 		end
+	end
+end
+
+function UiSounds.ResultsClosed()
+	resultsOpen = false
+	if NetClient.Last then
+		syncBgm(NetClient.Last)
 	end
 end
 
@@ -115,6 +143,9 @@ function UiSounds.Start()
 	clickSound = createSound("UiClick", CLICK_ID, output)
 	for name, id in STINGER_IDS do
 		stingers[name] = createSound("Match" .. name, id, output)
+	end
+	for i, id in POP_IDS do
+		table.insert(popSounds, createSound("UiPop" .. i, id, output))
 	end
 	leakSound = createSound("EnemyLeak", LEAK_ID, output)
 	local function resync()

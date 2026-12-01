@@ -189,6 +189,13 @@ local function mount(player)
 		TextSize = 14,
 		Font = Enum.Font.Gotham,
 	})
+	require(script.Parent.Roll.Cutscene.RollAdminSection).Build(content, 10, {
+		make = make,
+		button = button,
+		stack = stack,
+		row = row,
+		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
+	})
 	local kind = "Gold"
 	local selected = {}
 	local pending = false

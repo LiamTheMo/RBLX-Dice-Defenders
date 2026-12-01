@@ -2,6 +2,8 @@
 -- Roll press flow (pure state machine, client display only). The clock is passed in; nothing here reads the outcome, picks
 -- anything at random or draws: the server's RollResult is only buffered and handed back for display once the spin is over.
 -- States: Idle -> Sending (press) -> Rolling (reply ok) -> Revealing (result in hand and MIN_SPIN over; from Sending too, as a result proves success) -> Idle.
+-- Cutscene (Press cut = true): a result in hand goes Sending / Rolling -> Playing (no MIN_SPIN, TIMEOUT ignored; watchdog
+-- WATCHDOG, narrowed by Deadline) -> Done() -> Revealing; a Tick at the watchdog reveals with abort = true.
 -- Every method returns nil or an action { send, show = "rolling"|"reveal"|"idle", toast, result, settle, late }.
 -- Timeout: Sending / Rolling at t0 + TIMEOUT -> toast, Idle (the NetClient request stays open: `open` blocks a new press).
 -- Stale: a roll abandoned (timeout / close) before its result came still has one RollResult on the way; the next Result
@@ -13,6 +15,7 @@ RollFlow.__index = RollFlow
 RollFlow.MIN_SPIN = 0.6
 RollFlow.REVEAL = 0.3
 RollFlow.TIMEOUT = 10
+RollFlow.WATCHDOG = 14 -- Playing without a Deadline: reveal anyway (the director has its own, shorter, one)
 RollFlow.STALE = 5 -- how long after the reply a timed-out / closed roll's own RollResult is still expected
 RollFlow.STILL_WAITING = "Still waiting for the last roll"
 RollFlow.TIMED_OUT = "Connection problem"
@@ -25,8 +28,8 @@ RollFlow.REPLIES = {
 	Overflow = "You can't hold that much",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
-	RateLimited = "Slow down",
+	Throttled = "Too fast, try again",
+	RateLimited = "Too fast, try again",
 	Network = "Connection problem",
 	Error = "Something went wrong",
 	BadArgs = "Something went wrong",
@@ -51,16 +54,16 @@ function RollFlow:Blocked()
 	return nil
 end
 
-function RollFlow:Press(now: number, reducedMotion: boolean?)
+function RollFlow:Press(now: number, reducedMotion: boolean?, cut: boolean?)
 	local blocked = self:Blocked()
 	if blocked then
 		return blocked
 	end
 	self.gen += 1
-	self.state, self.t0, self.buffered, self.open = "Sending", now, nil, true
+	self.state, self.t0, self.buffered, self.open, self.cut = "Sending", now, nil, true, cut == true
 	self.spin = if reducedMotion then 0 else RollFlow.MIN_SPIN
 	self.reveal = if reducedMotion then 0 else RollFlow.REVEAL
-	return { send = true, gen = self.gen, show = "rolling" }
+	return { send = true, gen = self.gen, show = "rolling", cut = cut == true or nil }
 end
 
 -- Called when a Sending / Rolling roll is abandoned: its result may still be on the way.
@@ -111,7 +114,16 @@ end
 function RollFlow:Tick(now: number)
 	local s = self.state
 	-- a result in hand proves success, even before a slow reply; checked before the timeout so a long client hitch never drops it
-	if (s == "Sending" or s == "Rolling") and self.buffered and now >= self.t0 + self.spin then
+	if (s == "Sending" or s == "Rolling") and self.buffered and self.cut then
+		self.state, self.deadline = "Playing", now + RollFlow.WATCHDOG
+		return { show = "playing", result = self.buffered }
+	elseif s == "Playing" then
+		if now >= self.deadline then
+			self.state, self.t1, self.reveal = "Revealing", now, 0
+			return { show = "reveal", result = self.buffered, abort = true }
+		end
+		return nil
+	elseif (s == "Sending" or s == "Rolling") and self.buffered and now >= self.t0 + self.spin then
 		self.state, self.t1 = "Revealing", now
 		return { show = "reveal", result = self.buffered }
 	elseif (s == "Sending" or s == "Rolling") and now >= self.t0 + RollFlow.TIMEOUT then
@@ -126,6 +138,23 @@ function RollFlow:Tick(now: number)
 	return nil
 end
 
+-- The cutscene ended (or was aborted): show the result now. Only a Playing flow reacts.
+function RollFlow:Done(now: number)
+	if self.state ~= "Playing" then
+		return nil
+	end
+	self.state, self.t1, self.reveal = "Revealing", now, 0
+	return { show = "reveal", result = self.buffered }
+end
+
+-- The director knows its length: the watchdog moves up to t (never later).
+function RollFlow:Deadline(t: number)
+	if self.state == "Playing" then
+		self.deadline = math.min(self.deadline, t)
+	end
+	return nil
+end
+
 -- The next clock time Tick can change something, or nil.
 function RollFlow:Next(): number?
 	local s = self.state
@@ -134,6 +163,8 @@ function RollFlow:Next(): number?
 			return math.min(self.t0 + self.spin, self.t0 + RollFlow.TIMEOUT)
 		end
 		return self.t0 + RollFlow.TIMEOUT
+	elseif s == "Playing" then
+		return self.deadline
 	elseif s == "Revealing" then
 		return self.t1 + self.reveal
 	end

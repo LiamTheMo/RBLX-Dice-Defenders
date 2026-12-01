@@ -40,6 +40,7 @@ function Results:_hide()
 	if self._open then
 		self._open = false
 		UiSounds.MenuClosed()
+		UiSounds.ResultsClosed()
 	end
 	self._view:Hide()
 end
