@@ -15,6 +15,7 @@ local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
 local Net = require(script.Parent.Parent.Infrastructure.Net)
+local SecretAnnounce = require(script.Parent.Parent.Rules.SecretAnnounce)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Catalog = require(script.Parent.Parent.Rules.Catalog)
@@ -40,6 +41,7 @@ local PlayerPolicy = require(script.Parent.PlayerPolicy)
 local ProfileService = require(script.Parent.ProfileService)
 local QueueService = require(script.Parent.QueueService)
 local VipService = require(script.Parent.VipService)
+local AnnounceService = require(script.Parent.AnnounceService)
 
 local MatchService = {}
 
@@ -949,6 +951,9 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 		end
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
 		Net.Fire("RollResult", player, result)
+		for _, id in SecretAnnounce.Secrets(result.Results) do
+			AnnounceService.Secret(id) -- global chat line; only this paid roll path announces
+		end
 	end
 	return ok, code
 end

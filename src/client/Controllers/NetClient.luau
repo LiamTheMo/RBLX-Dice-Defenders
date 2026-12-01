@@ -5,6 +5,7 @@
 --   NetClient.Catalog / .LastCatalog : display catalogue (sent once, before the first Meta)
 --   NetClient.RollResult       : Signal (result) after one of this player's Roll requests succeeded
 --   NetClient.Notice           : Signal (text), a display-only server line
+--   NetClient.SecretRoll       : Signal (dieId), a global Secret-roll announcement
 --   NetClient.Last             : latest State snapshot or nil
 --   NetClient.Request(name, ...) -> (ok, code?)   yields
 --   NetClient.Rejected         : Signal (name, code) on every false result
@@ -22,6 +23,7 @@ NetClient.Meta = Signal.new()
 NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
 NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed global gift)
+NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
 NetClient.Last = nil
 NetClient.LastMeta = nil
 NetClient.LastCatalog = nil
@@ -144,6 +146,11 @@ function NetClient.Start()
 		end)
 		folder:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
 			NetClient.RollResult:Fire(result)
+		end)
+		folder:WaitForChild("Announce").OnClientEvent:Connect(function(data)
+			if type(data) == "table" and type(data.Id) == "string" then
+				NetClient.SecretRoll:Fire(data.Id)
+			end
 		end)
 		folder:WaitForChild("Notice").OnClientEvent:Connect(function(notice)
 			if type(notice) == "table" and type(notice.Text) == "string" then
