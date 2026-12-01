@@ -25,12 +25,12 @@ RollCutsceneSounds.CUES = {
 -- Owner-authored full-length scores (Assets/SFX/game/rolling anim), one per rarity; ids in _roll_job/moderation/audio_tracks.md.
 -- Only these play: the synthesised CUES above keep nil ids on purpose.
 RollCutsceneSounds.TRACKS = {
-	Common = 119024546509839,
-	Rare = 106892742061115,
-	Epic = 140538721967551,
-	Legendary = 72969383045100,
-	Mythic = 139212878329334,
-	Secret = 104450277223907,
+	Common = 88548448406065,
+	Rare = 98286446162642,
+	Epic = 74675917864000,
+	Legendary = 140177907732076,
+	Mythic = 85035496759106,
+	Secret = 74341221455835,
 } :: { [string]: number? }
 
 -- UiSounds' per-player device ('UiAudio'); SoundService also holds a default output whose Player is nil, so ask by name first.

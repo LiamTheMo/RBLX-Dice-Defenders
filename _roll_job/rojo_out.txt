@@ -1,2 +1,0 @@
-Building project 'RBLX-Dice-Defenders'
-Built project to x.rbxl

@@ -1,3 +1,0 @@
-- 2026-11-30 Opus: director spec, camera/orbit maths (design.md, design.json, orbit_check.py)
-- 2026-11-30 Opus: director runtime (RollCutscene/Logic/Data, RollFx/Data, rollcutscene.spec, C2_api.md)
-- 2026-11-30 Opus: ring motion model rework (rings revolve about die centre, faster RPM); two failed Sonnet-level passes by owner's judgement (D_rings.md)

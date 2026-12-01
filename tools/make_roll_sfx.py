@@ -1,9 +1,8 @@
-"""Layered roll-menu sound design, one full-length mix per rarity, timed to
-Assets/UI/new/roll menu/rolling animation/storyboard.md (t=0 is the Roll press, files end at the reward UI).
-Layers: wind whirr, magical wind-up tone, front/behind ring whooshes (panned), rarity-tinted sparkles,
-platform pulses, colour-change riser + note accents (ascending E-G-C-E per stage), radial pulse + rarity chime,
-camera-push whoosh, reward confirm. Secret adds a tension drone, three '?' pops, a hard cut at the blackout,
-then a separate dark sequence (outline, particle dissolve, red-backlit reveal)."""
+"""Layered roll-menu sound design, one mix per rarity, scored to the storyboard "Full event timeline" cue tables
+(Assets/UI/new/roll menu/rolling animation/storyboard.md + spin-timings.md); t=0 is the Roll press. Every cue is placed at its
+table time with its table pitch ratio and volume: Windup bed from 0, Accent per colour sweep, Chime(s) at the climax, Push, Confirm
+at the fade-up, and for Secret QMark x3, StopAll at the 7.00 blackout, DarkPulse, RiseTone, Impact, SecretChime, Confirm.
+Spin layer = cartoon whoosh laps locked to the die / ring RPM. Files run TAIL seconds past the storyboard length so rings finish."""
 import numpy as np, soundfile as sf
 from scipy.signal import fftconvolve, lfilter
 SR = 44100
@@ -69,63 +68,45 @@ def make_ir():
     ir = np.array(irs); return ir/np.sqrt((ir**2).sum(1, keepdims=True))
 IR = make_ir()
 
-# ---------- cue builders ----------
+# ---------- cue builders (pitch = the table's playback ratio on a native note, vol = the table's volume) ----------
+ACC, CHM, CNF, QM = 523.25, 1046.5, 783.99, 587.33   # native notes: Accent C5, Chime C6, Confirm G5, QMark D5
+
 def platform_pulse(M, t, s=1., root=523.25):
     d = tt(.8); M.add('c', np.sin(2*np.pi*np.cumsum(62-20*d/.8)/SR)*np.sin(np.pi*np.minimum(d/.8, 1))**1.5, t, g=.5*s)
     M.add('c', noise_sweep(.35, 500, 2600, .6)*np.sin(np.pi*tt(.35)/.35)**2, t, g=.12*s, send=.3)
-    M.add('c', bell(root, 1.0, .12*s), t+.05, send=.7)
 
 def radial(M, t, lvl):
     d = .45+.55*lvl; n = noise_sweep(d, 7000, 400, .6, 'lo')*np.exp(-tt(d)/(d/4))
     M.add('c', n, t, -.4, .22, send=.3); M.add('c', np.roll(n, 700), t, .4, .22)
     M.add('c', thump(75, 38, .5+.4*lvl, .5*lvl), t, send=.2)
 
-CHORD = {'common': [1046.5, 1568], 'rare': [659.25, 987.77, 1318.5], 'epic': [783.99, 1174.7, 1568, 1975.5],
-         'legendary': [523.25, 783.99, 1046.5, 1318.5, 1568, 2093], 'mythic': [329.63, 659.25, 830.6, 987.77, 1318.5, 1480, 1661],
-         'secret': [880, 1174.7]}
-def chime(M, t, key, lvl):
-    for i, f in enumerate(CHORD[key]):
-        M.add('c', bell(f, 1.2+1.6*lvl, .33*(1-.07*i)), t+.03*i, (i % 3-1)*.35, send=.6)
+def accent(M, t, pitch, vol):
+    """Colour-change rising note: riser sweeping across the stereo field, then the note (pitch < 1 = low accent)."""
+    f = ACC*pitch; rl = .3; u = tt(rl)/rl
+    M.add('c', noise_sweep(rl, 500, 5200, .4)*u**2, t, np.linspace(-.9, .9, len(u)), .3*vol, send=.2)
+    M.add('c', np.sin(2*np.pi*np.cumsum(f/2*2**u)/SR)*u**1.5, t, g=.22*vol)
+    M.add('c', bell(f, 1.5, .5*vol), t+rl, send=.6); M.add('c', thump(130, 65, .3, .3*vol), t+rl)
+    if pitch < 1:
+        M.add('c', pad([82.4, 123.5], 1.4, .05, .9, 4, .5*vol), t+rl, send=.3); M.add('c', thump(160, 41, 1., .6*vol), t+rl)
 
-def stage_cue(M, t, kind, lvl):
-    f = NOTE[kind]; rl = .35; u = tt(rl)/rl      # sweep lasts 0.6 s: riser from its start, note lands mid-sweep
-    if kind != 'silver':   # colour sweeps across the die surface, rising into the note
-        M.add('c', noise_sweep(rl, 500, 5200, .4)*u**2, t, np.linspace(-.9, .9, len(u)), .3, send=.2)
-        M.add('c', np.sin(2*np.pi*np.cumsum(f/2*2**u)/SR)*u**1.5, t, g=.22)
-    ta = t+rl
-    M.add('c', bell(f, 1.5, .5), ta, send=.6); M.add('c', bell(2*f, 1., .22), ta+.01, .3, send=.6)
-    M.add('c', thump(130, 65, .3, .3 if kind != 'silver' else .12), ta)
-    for k in range(6): M.add('c', ping(2*f*rng.choice(PENT), .3, .12), ta+.02*k+rng.uniform(0, .15), rng.uniform(-.8, .8), send=.5)
-    if kind == 'gold':    # glittering run up
-        for k, r in enumerate((1, 5/4, 3/2, 2, 5/2)): M.add('c', ping(f*2*r, .5, .18), ta+.05*k, (k-2)*.3, send=.6)
-    if kind == 'pink':    # low accent signalling the next stage
-        M.add('c', pad([82.4, 123.5], 1.4, .05, .9, 4, .5), ta, send=.3)
-        M.add('c', thump(160, 41, 1.0, .6), ta)
+def chime(M, t, pitch, vol):
+    M.add('c', bell(CHM*pitch, 1.2+1.2*vol, .45*vol), t, send=.6)
 
-def reward(M, t, key, lvl):
-    f = CHORD[key][0]; r = 1.5 if key != 'secret' else 4/3
-    M.add('c', bell(f, 1.0, .22), t, -.2, send=.5); M.add('c', bell(f*r, 1.3+.6*lvl, .26), t+.09, .2, send=.6)
+def confirm(M, t, vol):
+    M.add('c', bell(CNF, 1.3, .3*vol), t, send=.6)
 
-def fanfare(M, t, notes, lvl, d=2.2):
-    """Grand hit: swell in, brass-like stab (+octave), timpani, cymbal wash, rising bell run, glitter."""
-    u = tt(.5)/.5; M.add('c', noise_sweep(.5, 800, 8000, .3)*u**2, t-.5, g=.3*lvl)
-    M.add('c', pad(notes, d, .03, d*.6, 12, .6*lvl), t, send=.35)
-    M.add('c', pad([f*2 for f in notes[:3]], d*.8, .03, d*.5, 8, .28*lvl), t, send=.35)
-    cy = noise_sweep(d, 5000, 9000, .2)*np.exp(-tt(d)/(d*.3)); M.add('c', cy, t, -.35, .3*lvl); M.add('c', np.roll(cy, 800), t, .35, .3*lvl)
-    for k in range(2): M.add('c', thump(110, 52, 1., .9*lvl), t+.12*k, send=.2)
-    for k, f in enumerate(notes): M.add('c', bell(f*4, 2.2, .22*lvl), t+.06*k, (k-2)*.3, send=.8)
-    for _ in range(30): M.add('c', ping(1318.5*rng.choice(PENT), .4, .06*lvl), t+rng.uniform(0, d*.8), rng.uniform(-1, 1), send=.6)
+def fanfare(M, t, notes, vol, d=2.2):
+    """Weight for the biggest hits only (no extra dings): swell in, brass-like stab (+octave), timpani, cymbal wash."""
+    u = tt(.5)/.5; M.add('c', noise_sweep(.5, 800, 8000, .3)*u**2, t-.5, g=.3*vol)
+    M.add('c', pad(notes, d, .03, d*.6, 12, .6*vol), t, send=.35)
+    M.add('c', pad([f*2 for f in notes[:3]], d*.8, .03, d*.5, 8, .28*vol), t, send=.35)
+    cy = noise_sweep(d, 5000, 9000, .2)*np.exp(-tt(d)/(d*.3)); M.add('c', cy, t, -.35, .3*vol); M.add('c', np.roll(cy, 800), t, .35, .3*vol)
+    for k in range(2): M.add('c', thump(110, 52, 1., .9*vol), t+.12*k, send=.2)
 
-def reward_grand(M, t, key, lvl, d=.9):
-    f = CHORD[key][0]
-    for k, r in enumerate((1, 1.5, 2)): M.add('c', bell(f*r, 1.6+.6*lvl, .3), t+.08*k, (k-1)*.4, send=.7)
-    M.add('c', pad([f/4, f/2, f*.75], d, .05, d*.6, 8, .5*lvl), t, send=.3); M.add('c', thump(90, 45, .7, .6*lvl), t)
-    for _ in range(14): M.add('c', ping(f*2*rng.choice(PENT), .4, .08), t+rng.uniform(0, d), rng.uniform(-1, 1), send=.6)
-
-def push(M, a, b, lvl):
-    d = b-a; u = tt(d)/d; w = noise_sweep(d, 250, 5200, .35)*u**2; g = .55*(.5+.5*lvl)
+def push(M, a, b, vol):
+    d = b-a; u = tt(d)/d; w = noise_sweep(d, 250, 5200, .35)*u**2; g = .6*vol
     M.add('m', w, a, -.5, g); M.add('m', np.roll(w, 900), a, .5, g, send=.1)
-    M.add('m', np.sin(2*np.pi*np.cumsum(60+80*u**2)/SR)*u**2, a, g=.3)
+    M.add('m', np.sin(2*np.pi*np.cumsum(60+80*u**2)/SR)*u**2, a, g=.3*vol)
 
 # ---------- continuous spin bed ----------
 def spin(M, end, pts, lvl, stages, thin, drone):
@@ -160,41 +141,35 @@ def spin(M, end, pts, lvl, stages, thin, drone):
         M.add('c', ping(root*rng.choice(PENT)*2, .35, .05*(.6+.4*lvl)), tq, rng.uniform(-.9, .9), send=.5)
         tq += rng.exponential(1/((1.5+8*s)*(.6+.4*lvl)))
 
-def question(M, t, f, pan):
-    M.add('c', bell(f, 1.0, .5, 1.3), t, pan, send=.5)
-    M.add('c', np.sin(2*np.pi*np.cumsum(f/1.5+(f-f/1.5)*np.minimum(tt(.08)/.06, 1))/SR)*np.exp(-tt(.08)*30), t, pan, .35)
-    M.add('c', noise_sweep(.04, 2000, 6000, .5)*np.exp(-tt(.04)*80), t, pan, .35)
-    M.add('c', thump(220, 90, .2, .4), t)
+def question(M, t, pitch, pan, vol):
+    f = QM*pitch
+    M.add('c', bell(f, 1.0, .5*vol, 1.3), t, pan, send=.5)
+    M.add('c', np.sin(2*np.pi*np.cumsum(f/1.5+(f-f/1.5)*np.minimum(tt(.08)/.06, 1))/SR)*np.exp(-tt(.08)*30), t, pan, .35*vol)
+    M.add('c', noise_sweep(.04, 2000, 6000, .5)*np.exp(-tt(.04)*80), t, pan, .35*vol)
+    M.add('c', thump(220, 90, .2, .4*vol), t)
 
-# ---------- Secret dark sequence (after the blackout) ----------
+def edge_line():
+    u = tt(.2)/.2; return np.sin(2*np.pi*np.cumsum(2500+3000*u)/SR)*np.sin(np.pi*u)**2
+
+# ---------- Secret dark sequence (after the 7.00 cut), times from the storyboard dark-sequence table ----------
 def secret_dark(M):
-    M.add('c', thump(62, 38, .8, .5), 7.2, send=.5); M.add('c', bell(293.66, 2.5, .22, .15), 7.25, send=1.)
-    M.add('c', pad([73.4, 110], 3.9, 2., 1.5, 5, .35), 7.2, send=.3)
-    for k in range(6):   # thin lines trace the outline
-        t0 = 8.0+.15*k; u = tt(.2)/.2
-        M.add('c', np.sin(2*np.pi*np.cumsum(2500+3000*u)/SR)*np.sin(np.pi*u)**2, t0, np.linspace(-.7, .7, len(u))*(-1)**k, .09, send=.6)
-    for ts, p in ((8.45, -.4), (8.8, .4)): M.add('c', bell(2637, .6, .25), ts, p, send=.8)
-    u = tt(1.1)/1.1; M.add('c', np.sin(2*np.pi*np.cumsum(80+90*u)/SR)*u**1.5, 8.0, g=.3)
-    for _ in range(9): M.add('c', ping(rng.uniform(3000, 6000), .08, .07), rng.uniform(8.0, 9.1), rng.uniform(-1, 1), send=.5)
-    # outline breaks into particles, soft impact, brief pause
-    for _ in range(60): M.add('c', ping(rng.uniform(2500, 7000), .12, .09), 9.1+rng.uniform(0, .5), rng.uniform(-1, 1), send=.5)
-    M.add('c', thump(90, 35, .5, .8), 9.1); M.add('c', noise_sweep(.15, 3000, 200, .6, 'lo')*np.exp(-tt(.15)*20), 9.1, g=.3)
-    M.add('c', pad([146.8, 174.6, 220, 277.2], 1.9, 1., .9, 6, .3), 9.1, send=.3)   # red backlight swell
-    u = tt(.55)/.55
-    M.add('c', noise_sweep(.55, 400, 7000, .3)*u**2, 9.55, g=.4); M.add('c', np.sin(2*np.pi*np.cumsum(220*4**u)/SR)*u**2, 9.55, g=.25)
-    # reveal: deep bell, red radial pulse, arpeggiated bells, brightening pad, glitter
-    t = 10.1
-    M.add('c', bell(146.8, 4.5, .8, .8), t, send=.6); M.add('c', thump(70, 32, 1.2, 1.), t)
+    sweep = np.linspace(-.7, .7, int(.2*SR))
+    M.add('c', thump(62, 38, .8, .5), 7.6, send=.5); M.add('c', bell(293.66, 2.5, .22, .15), 7.65, send=1.)   # DarkPulse 7.60 (vol .4)
+    M.add('c', pad([73.4, 110], 3.6, 2., 1.5, 5, .35), 7.6, send=.3)                                           # red backlight fades up 7.60-8.20
+    for k in range(4): M.add('c', edge_line(), 8.0+.12*k, sweep*(-1)**k, .09, send=.6)                         # 4 front edges draw in at 8.00
+    for k in range(8): M.add('c', edge_line(), 8.55+.07*k, sweep*(-1)**k, .09, send=.6)                        # other 8 edges at 8.55, done 9.10
+    u = tt(1.1)/1.1; M.add('c', np.sin(2*np.pi*np.cumsum(80+90*u)/SR)*u**1.5, 8.0, g=.3)                       # RiseTone 8.00 (vol .6)
+    for _ in range(9): M.add('c', ping(rng.uniform(3000, 6000), .08, .07), rng.uniform(8.3, 9.1), rng.uniform(-1, 1), send=.5)    # motes 8.30-9.10
+    for _ in range(60): M.add('c', ping(rng.uniform(2500, 7000), .12, .09), 9.1+rng.uniform(0, .3), rng.uniform(-1, 1), send=.5)  # outline -> particles
+    M.add('c', thump(90, 35, .5, .8), 9.3); M.add('c', noise_sweep(.15, 3000, 200, .6, 'lo')*np.exp(-tt(.15)*20), 9.3, g=.3)      # Impact 9.30 (vol .7)
+    M.add('c', pad([146.8, 174.6, 220, 277.2], 1.3, .25, .9, 6, .3), 9.3, send=.3)                             # silhouette glow 9.30-9.55
+    t = 10.1                                                                                                    # SecretChime 10.10 (vol .9) + red pulse
+    M.add('c', bell(146.8, 4.5, .72, .8), t, send=.6); M.add('c', bell(293.66, 3., .27), t, send=.8); M.add('c', thump(70, 32, 1.2, .9), t)
     radial(M, t, 1.)
-    for i, f in enumerate((293.66, 440, 698.46, 1108.7, 1318.5)): M.add('c', bell(f, 3., .3-.03*i), t+.045*i, (i-2)*.3, send=.8)
-    M.add('c', pad([146.8, 220, 349.2, 554.4, 659.25], 1.9, .15, .9, 10, .4), t, send=.4)
-    for _ in range(25): M.add('c', ping(1174.7*rng.choice(PENT), .4, .07), t+rng.uniform(0, .9), rng.uniform(-1, 1), send=.6)
-    fanfare(M, t, [146.8, 220, 293.7, 349.2, 440, 554.4], 1.1, 2.6)
-    reward_grand(M, 11.5, 'secret', 1., .5)   # confirmation plays as the screen fades back up
+    fanfare(M, t, [146.8, 220, 293.7, 349.2, 440, 554.4], 1., 2.6)
+    confirm(M, 11.5, .6)                                                                                        # Confirm 11.50 (vol .6)
 
-# ---------- per-rarity scripts (times from the storyboard's hit-point cheat sheet) ----------
-# ring speed (x opening speed) climbs exponentially from the press to the push (storyboard: Common 4.5x ... Mythic 13x);
-# bed speed 0.1..1.05 maps log-linearly onto that
+# ---------- per-rarity scripts: cue tables from the storyboard (t, pitch, vol) ----------
 def climb(end, tp, rend, secret=False):
     t = np.arange(0, end+.1, .1); out = []
     for x in t:
@@ -202,38 +177,43 @@ def climb(end, tp, rend, secret=False):
         else: r = rend**(min(x, tp)/tp)
         out.append((float(x), .1+.95*np.log(r)/np.log(13)))
     return out
-S = {   # stages = colour sweep starts (0.6 s each); mid = extra platform pulses; climax = radial pulse + chime time
- 'Common': dict(total=2.2, lvl=.4, pts=climb(1.9, 1.5, 4.5), stages=[(.7,'silver')], climax=1.25, chime='common',
-   push=(1.5,1.9), reward=(2.05,'common')),
- 'Rare': dict(total=3.1, lvl=.55, pts=climb(2.7, 2.2, 6), stages=[(1.4,'blue')], climax=1.95, chime='rare',
-   push=(2.2,2.7), reward=(2.9,'rare')),
- 'Epic': dict(total=4.2, lvl=.7, pts=climb(3.8, 3.2, 8), stages=[(.9,'blue'),(2.4,'purple')], mid=[1.65], climax=2.95, chime='epic',
-   push=(3.2,3.8), reward=(4.0,'epic')),
- 'Legendary': dict(total=5.8, lvl=.85, pts=climb(5.3, 4.5, 10), stages=[(.9,'blue'),(2.3,'purple'),(3.7,'gold')], mid=[1.6,3.0],
-   climax=4.25, chime='legendary', fan=[130.8, 196, 261.6, 329.6, 392], push=(4.5,5.3), reward=(5.55,'legendary')),
- 'Mythic': dict(total=7.2, lvl=1., pts=climb(6.5, 5.5, 13), stages=[(.8,'blue'),(2.1,'purple'),(3.4,'gold'),(4.7,'pink')], mid=[1.45,2.75,4.05],
-   climax=5.25, chime='mythic', fan=[164.8,246.9,329.6,415.3,493.9,740], push=(5.5,6.5), reward=(6.85,'mythic')),
- 'Secret': dict(total=12., end=7.0, lvl=1., pts=climb(7.0, 7.0, 15, True), stages=[(.6,'blue'),(1.8,'purple'),(3.0,'gold'),(4.2,'pink')],
-   mid=[5.6,6.2], climax=4.6, chime='mythic', questions=[(5.0,587.33,-.5),(5.6,698.46,.5),(6.2,880,0.)], secret=True),
+FAN = {'Legendary': [130.8, 196, 261.6, 329.6, 392], 'Mythic': [164.8, 246.9, 329.6, 415.3, 493.9, 740]}
+S = {   # stages = sweep starts; acc/chm/cnf = Accent / Chime / Confirm cues; pulse = platform pulses (opening pulse at 0 is implicit)
+ 'Common': dict(total=2.2, lvl=.4, push=(1.5, 1.9, .6), rend=4.5, stages=[(.7, 'silver')], pulse=[.7],
+   acc=[], chm=[(1.25, 1.0, .7)], cnf=[(2.05, .7)], climax=1.25),
+ 'Rare': dict(total=3.1, lvl=.55, push=(2.2, 2.7, .7), rend=6, stages=[(1.4, 'blue')], pulse=[],
+   acc=[(1.4, 1.122, .7)], chm=[(1.95, 1.122, .9)], cnf=[(2.9, .75)], climax=1.95),
+ 'Epic': dict(total=4.2, lvl=.7, push=(3.2, 3.8, .8), rend=8, stages=[(.9, 'blue'), (2.4, 'purple')], pulse=[1.65],
+   acc=[(.9, 1.122, .7), (2.4, 1.26, .85)], chm=[(2.95, 1.26, .9), (2.95, 1.887, .45)], cnf=[(4.0, .8)], climax=2.95),
+ 'Legendary': dict(total=5.8, lvl=.85, push=(4.5, 5.3, .9), rend=10, stages=[(.9, 'blue'), (2.3, 'purple'), (3.7, 'gold')], pulse=[1.6, 3.0, 3.7],
+   acc=[(.9, 1.122, .7), (2.3, 1.26, .8), (3.7, 1.335, .85)], chm=[(4.25, 1.335, 1.), (4.25, 2.0, .5), (5.55, 2.0, .35)],
+   cnf=[(5.55, .85)], climax=4.25, fan=(4.25, 1.)),
+ 'Mythic': dict(total=7.2, lvl=1., push=(5.5, 6.5, 1.), rend=13, stages=[(.8, 'blue'), (2.1, 'purple'), (3.4, 'gold'), (4.7, 'pink')],
+   pulse=[1.45, 2.75, 3.4, 4.05], acc=[(.8, 1.122, .7), (2.1, 1.26, .8), (3.4, 1.335, .85), (4.7, .75, .9), (5.25, 1.498, .9)],
+   chm=[(5.25, 1.498, 1.), (5.25, 2.245, .5), (6.85, 1.498, .3)], cnf=[(6.85, .9)], climax=5.25, fan=(5.25, 1.)),
+ 'Secret': dict(total=12., end=7.0, lvl=1., secret=True, rend=15, stages=[(.6, 'blue'), (1.8, 'purple'), (3.0, 'gold'), (4.2, 'pink')],
+   pulse=[4.2, 5.6, 6.2], acc=[(.6, 1.122, .7), (1.8, 1.26, .8), (3.0, 1.335, .85), (4.2, .75, .9)],
+   chm=[(4.6, 1.498, 1.), (4.6, 2.245, .5)], climax=4.6, q=[(5.0, 1.0, -.5), (5.6, 1.189, .5), (6.2, 1.414, 0.)]),
 }
 TAIL = 1.5   # seconds past the storyboard length so the reward chime rings out instead of being cut off; the game lets it finish over the reward UI
 if __name__ == '__main__':
     for name, c in S.items():
         L = c['total']+TAIL; A = Mix(L); lvl = c['lvl']; end = c.get('end') or c['push'][1]
+        pts = climb(end, c['push'][0] if 'push' in c else 7.0, c['rend'], c.get('secret'))
         platform_pulse(A, 0, lvl)
-        for k, (ts, kind) in enumerate(c['stages']): platform_pulse(A, ts, .5+.12*k)
-        for p in c.get('mid', []): platform_pulse(A, p, .7)
-        spin(A, end, c['pts'], lvl, c['stages'], None, c.get('secret'))
-        for ts, kind in c['stages']: stage_cue(A, ts, kind, lvl)
-        radial(A, c['climax'], min(1., lvl+.1)); chime(A, c['climax'], c['chime'], lvl)
-        if 'fan' in c: fanfare(A, c['climax'], c['fan'], lvl)
-        for ts, f, p in c.get('questions', []): question(A, ts, f, p)
+        for p in c['pulse']: platform_pulse(A, p, .7)
+        spin(A, end, pts, lvl, c['stages'], None, c.get('secret'))
+        for t, pitch, vol in c['acc']: accent(A, t, pitch, vol)
+        radial(A, c['climax'], min(1., lvl+.1))
+        for t, pitch, vol in c['chm']: chime(A, t, pitch, vol)
+        if 'fan' in c: fanfare(A, c['fan'][0], FAN[name], c['fan'][1])
+        for t, pitch, pan in c.get('q', []): question(A, t, pitch, pan, .85)
         if 'push' in c:
-            push(A, *c['push'], lvl)
-            rt, rkey = c['reward']; (reward_grand if rkey in ('legendary', 'mythic') else reward)(A, rt, rkey, lvl)
+            push(A, *c['push'])
+            for t, vol in c['cnf']: confirm(A, t, vol)
             i = int(end*SR); f = int(.15*SR); A.m[:, i-f:i] *= np.linspace(1, 0, f)   # motion stops as the screen fades to black
         out = A.render()
-        if c.get('secret'):   # everything cut dead at the 7.0 blackout, then the dark sequence plays
+        if c.get('secret'):   # StopAll: everything cut dead at the 7.0 blackout, then the dark sequence plays
             i = int(7.0*SR); f = int(.004*SR); out[:, i-f:i] *= np.linspace(1, 0, f); out[:, i:] = 0
             B = Mix(L); secret_dark(B); out += B.render()
         out = out.T; f = int(.5*SR); out[-f:] *= np.linspace(1, 0, f)[:, None]   # tail rings out, then a gentle fade

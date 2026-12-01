@@ -576,8 +576,9 @@ local function finish(r, aborted, notify)
 		return
 	end
 	r.finished = true
-	RollCutsceneSounds.StopTrack(0.3)
+	-- the scores run 1.5 s past the cutscene as a tail over the reward popup: only an abort fades them
 	if aborted then
+		RollCutsceneSounds.StopTrack(0.3)
 		cue("StopAll", 0.008, 0)
 	end
 	restore(r)
