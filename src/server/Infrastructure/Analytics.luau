@@ -52,7 +52,7 @@ local REASONS = {
 	ShopBuy = "Shop", -- Rules/Shop.Buy with Gold or Gems (itemSku = offerId)
 	ShopIAP = "IAP", -- Robux receipt (itemSku = offerId)
 	GlobalGift = "TimedReward", -- Rules/Gift: an admin gift for every player (itemSku = GlobalGift, field = gift id)
-	TutorialGift = "Onboarding", -- the P10 gift claimed while the tutorial is in its Gift stage
+	TutorialGift = "Onboarding", -- the first-milestone (P10) gift claimed while the tutorial is in its Gift stage
 }
 Analytics.Reason = table.freeze((function()
 	local names = {}
@@ -77,7 +77,7 @@ local ONBOARDING = {
 	"StarterDiceDone",
 	"FirstMatchStarted",
 	"Wave5",
-	"Wave10",
+	"TargetWave", -- the tutorial wave (was Wave10 while it was 10; same step number)
 	"TutorialFinished",
 	"GiftClaimed",
 }

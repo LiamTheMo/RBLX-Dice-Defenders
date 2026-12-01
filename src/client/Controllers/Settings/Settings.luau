@@ -1,6 +1,6 @@
 -- Settings menu controller: one Shell (title, close, AUDIO / GAMEPLAY / GRAPHICS / MISC tabs as in the mockups)
 -- hosting the Settings View, wired to the SettingsLogic store: control input, the coming-soon toast, close at match start, and the
--- consumers (Shadows, Show FPS here; Reduced Motion and UI Scale in the Shell). Saved in the profile: the first Meta loads the
+-- consumers (Shadows, Show FPS here; UI Scale in the Shell). Saved in the profile: the first Meta loads the
 -- values, and later changes go to the server as one SaveSettings patch 2 s after the last change or at once on close.
 -- Settings.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open(tab?) :Close() :Toggle(tab?) :IsOpen() :Destroy(); tab = a tab id or index.
 
@@ -53,13 +53,6 @@ function Settings.new(parent, deps)
 			fps = fps or Fps.new(Players.LocalPlayer:WaitForChild("PlayerGui"))
 			fps:SetVisible(value)
 		end
-	end
-	-- Roblox's own Reduced Motion setting starts ours ON (the toggle then shows and controls it).
-	local okRm, platformRm = pcall(function()
-		return GuiService.ReducedMotionEnabled
-	end)
-	if okRm and platformRm then
-		SettingsLogic.set("reducedMotion", true)
 	end
 	apply("shadows", SettingsLogic.get("shadows"))
 	apply("showFps", SettingsLogic.get("showFps"))
@@ -114,9 +107,6 @@ function Settings.new(parent, deps)
 			if saved[def.id] ~= nil and dirty[def.id] == nil then -- a change made before the load wins
 				SettingsLogic.set(def.id, saved[def.id])
 			end
-		end
-		if okRm and platformRm and dirty.reducedMotion == nil then
-			SettingsLogic.set("reducedMotion", true)
 		end
 		loading = false
 		if next(dirty) ~= nil then

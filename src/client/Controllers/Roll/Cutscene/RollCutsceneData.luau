@@ -29,7 +29,7 @@ Data.WATCHDOG_PAD = 2 -- after Known: deadline = tK + total - tauK + pad
 Data.SPEED_EASE = 0.25 -- ring mult and tumble omega ease to a new stage over this
 Data.MIN_CLEAR = 0.6 -- ring tube to die surface, studs
 
--- One row per stage. pips nil: Secret is an accent only (the station die never turns red).
+-- One row per stage. Stage 6 (Secret crimson) is only reached by Rarities.Secret.crimson, never by a colour event.
 Data.Stages = {
 	{
 		name = "Common",
@@ -96,7 +96,7 @@ Data.Stages = {
 		tintMix = 0.26,
 		bloom = 0.6,
 	},
-	{ name = "Secret", surface = "#D21E26", fx = "#FF3B3B" },
+	{ name = "Secret", surface = "#D21E26", fx = "#FF3B3B", pips = "#F4F5FA" },
 }
 Data.PIP_DARK = "#1E2350"
 Data.PIP_LIGHT = "#F4F5FA"
@@ -348,6 +348,7 @@ Data.Rarities = {
 			{ 6.8, 7.0, "MS", "MS" },
 		},
 		colour = { { 0.6, 2 }, { 1.8, 3 }, { 3.0, 4 }, { 4.2, 5 } },
+		crimson = 6.2, -- the third ? pops: the die sweeps from Mythic pink to Secret crimson (Sweep.seconds), before the cut at 7.0
 		fx = {
 			{ 0.0, "stage", 1 },
 			{ 0.6, "stage", 2 },
@@ -412,7 +413,8 @@ Data.Whoosh = { minGap = 0.35, volume = 0.45, window = 0.3 }
 Data.SecretOverlay = {
 	iconScale = 0.55, -- icon square side as a fraction of the screen height
 	barColour = "#FF3B3B",
-	strokeColour = "#FB4FE6",
+	strokeColour = "#4A0710", -- ? outline: dark crimson, so the crimson fill reads
+	qmarkColour = "#DC143C", -- the ? fill
 	outline = { 8.0, 8.55, 9.1 }, -- sweep traces a third by 8.55, all by 9.1
 	backlight = { 7.6, 8.2 },
 	motes = { 8.3, 9.1 },
@@ -432,6 +434,8 @@ Data.Skip = {
 	action = "RollCutSkip",
 }
 
-Data.Availability = { range = 160, phase = "Lobby", path = { "Lobby_v3", "Pois", "RollingStation" } }
+-- range: the cutscene flies its own camera to the station, so distance only matters for streaming; 160 made real rolls fall back
+-- to the plain fade whenever a phone stood further away (the admin preview was tested next to the station).
+Data.Availability = { range = 1000, phase = "Lobby", path = { "Lobby_v3", "Pois", "RollingStation" } }
 
 return freeze(Data)

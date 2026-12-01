@@ -35,7 +35,6 @@ local ICON = {
 	sfxVolume = "SoundEffects",
 	interfaceVolume = "InterfaceSounds",
 	ambienceVolume = "Ambience",
-	reducedMotion = "ReducedMotion",
 	highContrast = "HighContrast",
 	showFps = "ShowFps",
 	hideOthersEffects = "HideOthers",

@@ -45,11 +45,11 @@ test("tutorial rolls unlock five distinct dice and award the checkpoint gift onc
 		seen[id] = true
 	end
 	expectEq(#profile.Deck, 5, "auto-equipped five")
-	expect(not Tutorial.ReachWave(profile, 9), "wave nine does not qualify")
-	expect(Tutorial.ReachWave(profile, 10) and Tutorial.Finish(profile), "checkpoint reached")
+	expect(not Tutorial.ReachWave(profile, 4), "wave four does not qualify")
+	expect(Tutorial.ReachWave(profile, 5) and Tutorial.Finish(profile), "checkpoint reached")
 	expectEq(profile.Tutorial.Stage, "Gift", "gift stage")
-	profile.BestWave = 10
-	expect(Claims.Claim(profile, "P10", 1000000), "wave 10 milestone claims")
+	profile.BestWave = 5
+	expect(Claims.Claim(profile, "P10", 1000000), "wave 5 milestone claims")
 	expect(Tutorial.Claimed(profile, "P10"), "claiming it ends the tutorial")
 	expectEq(profile.Tutorial.Stage, "Done", "tutorial done")
 	expect(profile.Dice.R01 ~= nil, "one Rare")

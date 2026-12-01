@@ -428,7 +428,7 @@ local function settle(skipPlayer: Player?)
 				Quests.SettleRun(profile, match.runId, match.wavesCompleted, match.kills, os.time(), seat.deck)
 			local reached = Tutorial.ReachWave(profile, match.wavesCompleted)
 			if reached then
-				Analytics.Onboarding(player, Analytics.Onboard.Wave10)
+				Analytics.Onboarding(player, Analytics.Onboard.TargetWave)
 			end
 			local finished = Tutorial.Finish(profile)
 			if finished then
@@ -1126,7 +1126,7 @@ local function tick()
 			waveReported[player] = reported
 		end
 		if profile and Tutorial.ReachWave(profile, match.wavesCompleted) then
-			Analytics.Onboarding(player, Analytics.Onboard.Wave10)
+			Analytics.Onboarding(player, Analytics.Onboard.TargetWave)
 			ProfileService.MarkChanged(player)
 			task.spawn(ProfileService.SaveNow, player)
 		end

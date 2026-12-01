@@ -108,11 +108,6 @@ return {
 		Size = Vector2.new(384, 321),
 		Ink = Rect.new(13, 11, 373, 310),
 	},
-	ReducedMotion = {
-		Image = "rbxassetid://70755898547390",
-		Size = Vector2.new(376, 199),
-		Ink = Rect.new(51, 11, 365, 188),
-	},
 	HighContrast = {
 		Image = "rbxassetid://105830412271343",
 		Size = Vector2.new(270, 276),

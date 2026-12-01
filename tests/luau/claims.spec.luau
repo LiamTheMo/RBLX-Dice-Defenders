@@ -279,11 +279,11 @@ test("View.Login: Streak, ClaimedToday, NextClaimAt and NextDay; View is pure", 
 	expect(v.ClaimedToday == true and v.NextDay == nil and v.NextClaimAt == (D + 51) * DAY, "far future: locked")
 end)
 
-test("milestones: P10 pays once after BestWave >= 10; every milestone is claimable at its wave", function()
+test("milestones: P10 pays once after BestWave >= 5; every milestone is claimable at its wave", function()
 	local p = fresh()
-	p.BestWave = 9
-	reject(p, "P10", N, "NotComplete", "wave 9")
-	p.BestWave = 10
+	p.BestWave = 4
+	reject(p, "P10", N, "NotComplete", "wave 4")
+	p.BestWave = 5
 	local gems = p.Gems
 	expect(Claims.Claim(p, "P10", N), "P10 claimed")
 	expectEq(p.Gems, gems + 500, "500 Gems")
@@ -300,7 +300,7 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	for _, m in Milestones.List do
 		expectEq(m.Reachable, true, m.Id .. " reachable: runs are endless")
 	end
-	p.BestWave = 10
+	p.BestWave = 5
 	local view = Claims.View(p, N).Milestones
 	expectEq(#view, #Milestones.List, "one row per milestone")
 	for i, m in Milestones.List do
@@ -309,7 +309,7 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	expect(row(view, "P10").Claimed == true and row(view, "P10").Claimable == false, "P10 claimed")
 	expect(row(view, "P20").Claimed == false and row(view, "P20").Claimable == false, "P20 locked")
 	local q = fresh()
-	q.BestWave = 10
+	q.BestWave = 5
 	expect(row(Claims.View(q, N).Milestones, "P10").Claimable == true, "P10 claimable")
 end)
 

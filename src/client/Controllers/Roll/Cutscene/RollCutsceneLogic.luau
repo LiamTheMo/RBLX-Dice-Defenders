@@ -364,6 +364,10 @@ function Logic.ColourAt(rarity: string?, tau: number, reduced: boolean?): (numbe
 			from, to, start = to, e[2], e[1]
 		end
 	end
+	local crimson = Data.Rarities[rarity].crimson
+	if crimson and tau >= crimson then -- Secret: pink -> crimson on the third ?
+		from, to, start = to, 6, crimson
+	end
 	if to == 0 then
 		return 0, 0, 0
 	end
@@ -377,6 +381,13 @@ function Logic.SweepAt(rarity: string?, tau: number, reduced: boolean?): number?
 	end
 	for _, e in Data.Rarities[rarity].colour do
 		local u = (tau - e[1]) / Data.Sweep.seconds
+		if u >= 0 and u < 1 then
+			return u
+		end
+	end
+	local crimson = Data.Rarities[rarity].crimson
+	if crimson then
+		local u = (tau - crimson) / Data.Sweep.seconds
 		if u >= 0 and u < 1 then
 			return u
 		end

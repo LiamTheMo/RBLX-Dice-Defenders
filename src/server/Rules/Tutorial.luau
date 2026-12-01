@@ -6,8 +6,8 @@ local Milestones = require(script.Parent.Parent.Config.Milestones)
 local Tutorial = {}
 
 Tutorial.RollCost = 100
-Tutorial.TargetWave = 10
--- The gift is the wave-10 play milestone, claimed in the Play menu like any other.
+Tutorial.TargetWave = 5
+-- The gift is the first (wave 5) play milestone, claimed in the Play menu like any other.
 Tutorial.GiftMilestone = "P10"
 local gift = Milestones.ById[Tutorial.GiftMilestone].Reward
 Tutorial.GiftGems = gift.Gems
@@ -119,7 +119,7 @@ function Tutorial.Roll(profile, rng)
 	return true, nil, { Pool = "Tutorial", Results = { { Id = id, Rarity = Dice.Types[id].rarity, New = isNew } } }
 end
 
--- Called after any successful claim: taking the wave-10 milestone ends the tutorial.
+-- Called after any successful claim: taking the first play milestone ends the tutorial.
 function Tutorial.Claimed(profile, id: string): boolean
 	if id ~= Tutorial.GiftMilestone or not profile.Tutorial or profile.Tutorial.Stage ~= "Gift" then
 		return false

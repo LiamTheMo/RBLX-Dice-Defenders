@@ -7,10 +7,10 @@ end
 
 local List = table.freeze({
 	milestone(
-		"P10",
-		10,
+		"P10", -- the id is a saved flag, so it stays "P10" although the wave is now 5 (players who claimed it keep it)
+		5,
 		{ Gems = 500, Dice = table.freeze({ R01 = 1 }), Items = table.freeze({ TabletCommon = 5 }) }
-	), -- the tutorial goal: reach wave 10, then claim this in Play
+	), -- the tutorial goal: reach wave 5, then claim this in Play
 	milestone("P20", 20, { Gold = 100, Dice = table.freeze({ R01 = 1 }) }),
 	milestone("P30", 30, { Gold = 300, Items = table.freeze({ TabletRare = 2 }) }),
 	milestone("P40", 40, { Gems = 60 }),

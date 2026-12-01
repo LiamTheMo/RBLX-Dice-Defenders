@@ -345,6 +345,13 @@ local function touchMin(slot): number
 	return if k > 0.01 then math.max(56, math.ceil(44 / k)) else 56
 end
 
+-- Design px that make 28 REAL px: the phone search / sort boxes are thin strips (owner: the old 44 px ones ate the list).
+local THIN_REAL = 28
+local function thinMin(slot): number
+	local k = slot.AbsoluteSize.X / math.max(1, slot.Size.X.Offset)
+	return if k > 0.01 then math.max(24, math.ceil(THIN_REAL / k)) else 30
+end
+
 -- Toolbar -----------------------------------------------------------------------------------------------
 
 -- Search/sort: visible ink 40 px tall as in the reference, so the box is 40 / ink fraction (54); menu rows stay touch-size.
@@ -463,14 +470,14 @@ function Parts.Toolbar(parent)
 	local ctrlH = CONTROL_H
 	local placeholder = "Search"
 	local function layout()
-		ctrlH = if parent:GetAttribute("Compact") == true then touchMin(parent) else CONTROL_H -- phones: >= 44 real px
+		ctrlH = if parent:GetAttribute("Compact") == true then thinMin(parent) else CONTROL_H -- phones: a thin strip
 		-- Full: the search box starts at the inventory frame's left edge (7 px in) and grows by the 7 px it gained
 		local full = parent:GetAttribute("Compact") ~= true
 		local padL = if full then 7 else 14
 		rootPad.PaddingLeft = UDim.new(0, padL)
 		rootPad.PaddingTop = UDim.new(0, if full then 7 else 4) -- centred on the pill buttons to the right
 		local inner = parent.Size.X.Offset - padL - 18 -- design px (the shell sets slot sizes in offsets)
-		sortW = if inner >= 440 then math.max(SORT_W, math.ceil(measure(sortLabel.Text, 21) + 104)) else 56
+		sortW = if inner >= 440 and full then math.max(SORT_W, math.ceil(measure(sortLabel.Text, 21) + 104)) else 56
 		input.TextSize = if sortW > 56 then 24 else 16
 		input.PlaceholderText = if sortW > 56 then placeholder else placeholder:match("%S+") or placeholder
 		local cw = 0
@@ -506,10 +513,14 @@ function Parts.Toolbar(parent)
 				)
 			end
 		end
-		local boxH = if tabular then COUNT_ROW_H else CONTROL_H
+		local boxH = if tabular then COUNT_ROW_H else ctrlH
+		if tabular and not full then -- the thin phone toolbar: two count rows shrink to fit its height
+			boxH = math.min(COUNT_ROW_H, math.max(parent.Size.Y.Offset - 4, 20))
+			size = math.min(size, math.max(10, math.floor(boxH / (2 * COUNT_LINE)) - 1))
+		end
 		for _, box in { count, countVals } do
 			box.Size = UDim2.fromOffset(math.max(cw - 8, 0), boxH)
-			box.Position = UDim2.new(1, COUNT_NUDGE, 0, (CONTROL_H - boxH) / 2)
+			box.Position = UDim2.new(1, COUNT_NUDGE, 0, (ctrlH - boxH) / 2)
 			box.TextSize = size
 			box.LineHeight = COUNT_LINE
 		end
@@ -535,8 +546,17 @@ function Parts.Toolbar(parent)
 		chevron.Visible = sortW > 56
 		sortLabel.Visible = sortW > 56
 		arrows.Position = if sortW > 56 then UDim2.new(0, 14, 0.5, 0) else UDim2.new(0.5, -14, 0.5, 0)
-		input.Position = UDim2.fromOffset(60, 0)
-		input.Size = UDim2.new(1, -(60 + 16), 1, 0)
+		local icon = if full then 28 else math.max(14, ctrlH - 10)
+		for _, glyph in { mag, arrows } do
+			glyph.Size = UDim2.fromOffset(icon, icon)
+		end
+		mag.Position = UDim2.new(0, if full then 14 else 8, 0.5, 0)
+		if sortW <= 56 then
+			arrows.Position = UDim2.new(0.5, -icon / 2, 0.5, 0)
+		end
+		local inputX = if full then 60 else icon + 14
+		input.Position = UDim2.fromOffset(inputX, 0)
+		input.Size = UDim2.new(1, -(inputX + 8), 1, 0)
 	end
 	connect(conns, parent:GetPropertyChangedSignal("Size"), layout)
 	connect(conns, parent:GetPropertyChangedSignal("AbsoluteSize"), layout) -- the real scale changed
@@ -920,7 +940,20 @@ function Parts.Grid(parent)
 		end
 		local icon = img(card, { Name = "Icon" })
 		local isz, itop
-		if compactNow then -- phone tier keeps the small icons clear of the tags
+		-- Phone Dice cells: footer, rarity tag and name stack up from the bottom rim so the whole card is used (owner), and the icon
+		-- takes the room between the top tag and the name. Centres: footer, tag, name.
+		local stack
+		if compactNow and kind == "Dice" then
+			local foot = h - 15
+			local pill = foot - 16
+			stack = { foot = foot, pill = pill, title = pill - 16 }
+		end
+		if stack then
+			local top = 26 -- the EQUIPPED tag's bottom edge (+ a little air)
+			local room = stack.title - 7 - 3 - top -- name top is 7 above its centre
+			isz = math.floor(math.max(24, math.min(w * 0.7, room)))
+			itop = math.floor(top + (room - isz) / 2)
+		elseif compactNow then -- phone tier keeps the small icons clear of the tags
 			if kind == "Dice" then
 				isz, itop = math.floor(math.min(w * 0.55, h * 0.31)), math.floor(h * 0.2)
 			elseif kind == "Items" then
@@ -962,7 +995,13 @@ function Parts.Grid(parent)
 			end
 		elseif kind == "Dice" then
 			local title = Parts.text(card, { Name = "Title", Text = item.Name, TextSize = px(tsize(22, 15)) })
-			place(title, math.floor(h * tsize(0.615, 0.55)), w - px(12), px(tsize(26, 17)), 0.5)
+			place(
+				title,
+				if stack then stack.title else math.floor(h * tsize(0.615, 0.55)),
+				w - px(12),
+				px(tsize(26, 17)),
+				0.5
+			)
 			Parts.fit(title, w - px(14), px(tsize(22, 15)), 11)
 			if item.SubTag then
 				local pill = Parts.Pill(card, item.Rarity, item.SubTag, {
@@ -973,7 +1012,7 @@ function Parts.Grid(parent)
 					Pad = if compactNow then nil else px(13), -- ref: 12-14 px between the text and the pill ends
 				})
 				pill.AnchorPoint = Vector2.new(0.5, 0.5)
-				pill.Position = UDim2.new(0.5, 0, 0, math.floor(h * tsize(0.765, 0.69)))
+				pill.Position = UDim2.new(0.5, 0, 0, if stack then stack.pill else math.floor(h * tsize(0.765, 0.69)))
 			end
 			if item.Footer then
 				-- short cards (small windows) lift the line a little so it keeps clear of the bottom rim
@@ -982,12 +1021,19 @@ function Parts.Grid(parent)
 					card,
 					{ Name = "Footer", Text = item.Footer, TextSize = tsize(px(22), 13), TextColor3 = WHITE }
 				)
-				place(foot, math.floor(h * tsize(0.91, 0.82)) - lift, w - px(12), px(tsize(22, 17)), 0.5)
+				place(
+					foot,
+					if stack then stack.foot else math.floor(h * tsize(0.91, 0.82)) - lift,
+					w - px(12),
+					px(tsize(22, 17)),
+					0.5
+				)
 			end
 			if item.Count then -- spare copies: the Items count style, over the icon's bottom-right corner
 				local qty = Parts.text(card, { Name = "Qty", Text = item.Count, TextSize = px(tsize(20, 13)) })
 				qty.AnchorPoint = Vector2.new(1, 1)
-				qty.Position = UDim2.new(1, -px(14), 0, math.floor(h * tsize(0.91, 0.82)) + px(tsize(11, 8))) -- the footer row, right: clear of the die art
+				local footY = if stack then stack.foot else math.floor(h * tsize(0.91, 0.82))
+				qty.Position = UDim2.new(1, -px(14), 0, footY + px(tsize(11, 8))) -- the footer row, right: clear of the die art
 				qty.Size = UDim2.fromOffset(math.floor(w * 0.34), px(tsize(22, 14)))
 				qty.TextXAlignment = Enum.TextXAlignment.Right
 				qty.TextTruncate = Enum.TextTruncate.None -- never "x0(": fit the width instead
@@ -1038,7 +1084,7 @@ function Parts.Grid(parent)
 		local inner = if compact then W - 2 * side - 21 - lead else W - FULL_L - FULL_R
 		local cols = math.min(g.cols, math.max(1, math.floor((inner + gx) / (MIN_CARD_W + gx))))
 		cardW = math.min(if compact then 190 else g.maxW or 190, math.floor((inner - (cols - 1) * gx) / cols))
-		local pt = if compact then math.max(10, touchMin(parent) - 55) else TOP -- compact: clear of the toolbar (4 + control height, grid slot starts at 63) and 10 px for the selected glow
+		local pt = if compact then 10 else TOP -- compact: 10 px for the selected glow (the thin toolbar sits above the grid slot)
 		local rows, c0, capped
 		if compact then -- whole rows that fill the height: the row count whose card height stays nearest the aspect height
 			c0 = math.floor(cardW / g.aspect)
@@ -1788,6 +1834,17 @@ function Parts.Detail(parent)
 			local rowH, pitch = 24, 26 -- compact: 2x2 grid so all four rows fit without a scroll
 			local top = 0 -- phones: no header, so every row fits above the buttons
 			local cw = math.floor((bodyW() - 4) / 2)
+			-- One text size for every label and value of the grid (owner): the largest size (<= 13) at which the widest value
+			-- and every label still fit their half-width cell.
+			local valW = 0
+			for _, st in list do
+				valW = math.max(valW, math.ceil(measure(st.Value, 13)))
+			end
+			valW += 6
+			local statSize = 13
+			for _, st in list do
+				statSize = math.min(statSize, Parts.fitSize(st.Label, cw - (rowH + 4) - valW - 10, 13, 9))
+			end
 			for i = 1, #list do
 				local st = list[i]
 				local n = #list
@@ -1804,25 +1861,25 @@ function Parts.Detail(parent)
 					Position = UDim2.new(0, 6, 0.5, 0),
 				})
 				Parts.image(ic, st.Icon)
-				local lw = rw - (rowH + 6) - 22
-				local lbl = Parts.text(r, {
+				local lw = rw - (rowH + 4) - valW - 10
+				Parts.text(r, {
 					Text = st.Label,
-					TextSize = 13,
+					TextSize = statSize,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.None,
 					Position = UDim2.fromOffset(rowH + 4, 0),
 					Size = UDim2.fromOffset(lw, rowH),
 				}, 2)
-				Parts.fit(lbl, lw, 13, 9)
-				local val = Parts.text(r, {
+				Parts.text(r, {
 					Text = st.Value,
-					TextSize = 14,
+					TextSize = statSize,
 					TextXAlignment = Enum.TextXAlignment.Right,
+					TextTruncate = Enum.TextTruncate.None,
 					TextColor3 = st.Color or STAT_GREEN,
 					AnchorPoint = Vector2.new(1, 0),
 					Position = UDim2.new(1, -8, 0, 0),
-					Size = UDim2.fromOffset(20, rowH),
+					Size = UDim2.fromOffset(valW, rowH),
 				}, 2)
-				Parts.fit(val, 20, 14, 9) -- "0.55" would truncate at 14
 			end
 			extraH = top + (math.ceil(#list / 2) - 1) * pitch + rowH
 		elseif model.Stepper then

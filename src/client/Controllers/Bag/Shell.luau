@@ -262,6 +262,7 @@ function Shell.new(parent, deps)
 		content.Position = UDim2.fromOffset(side, contentTop)
 		content.Size = UDim2.fromOffset(winW - 2 * side, contentH)
 		if not free then
+			local TOOLBAR_H = if compact then math.ceil(28 / bs) + 8 else TOOLBAR_H -- phones: the thin search strip + its 4 px pads
 			left.Size = UDim2.fromOffset(leftW, contentH)
 			leftPanel.Size = UDim2.fromOffset(leftW, leftH)
 			toolbar.Size = UDim2.fromOffset(leftW, TOOLBAR_H)

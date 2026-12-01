@@ -305,7 +305,7 @@ local function qmark(r, offset, popAt)
 	label.Text = "?"
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamBlack
-	label.TextColor3 = WHITE
+	label.TextColor3 = hex(Data.SecretOverlay.qmarkColour)
 	label.Parent = bb
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 3

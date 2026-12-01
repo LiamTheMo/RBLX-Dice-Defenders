@@ -49,15 +49,21 @@ test("every fx, cue and colour time is inside its total; colour stages ascend", 
 	end
 end)
 
-test("Secret climbs to pink, never red in the world, and cuts at 7.0", function()
+test("Secret climbs to pink, turns crimson on the third ?, and cuts at 7.0", function()
 	local s = Data.Rarities.Secret
 	expectEq(s.cut, 7.0, "cut")
 	for _, c in s.colour do
-		expect(c[2] <= 5, "no stage-6 surface")
+		expect(c[2] <= 5, "the colour events stop at pink")
 		expect(c[1] + Data.Sweep.seconds < 5.0, "pink done before the first ? at 5.0")
 	end
-	local _, to = Logic.ColourAt("Secret", 6.99)
-	expectEq(to, 5, "pink at the cut")
+	local _, pink = Logic.ColourAt("Secret", 6.19)
+	expectEq(pink, 5, "still pink before the third ?")
+	local from, to, a = Logic.ColourAt("Secret", 6.2 + 0.001)
+	expect(from == 5 and to == 6 and a < 0.01, "the sweep to crimson starts with the third ?")
+	local _, crimson, done = Logic.ColourAt("Secret", 6.99)
+	expect(crimson == 6 and done == 1, "crimson at the cut")
+	expect(Data.Rarities.Secret.crimson + Data.Sweep.seconds < s.cut, "crimson lands before the cut")
+	expect(Data.Rarities.Secret.qmarks[3][1] == Data.Rarities.Secret.crimson, "on the third ?")
 	local sched = Logic.Schedule("Secret")
 	expectEq(sched.restoreAt, 7.0, "restore under the black at the cut")
 	expectEq(Logic.OverlayAt(sched, 7.0), 0, "black at 7.0")

@@ -25,7 +25,7 @@ local current
 -- it exactly. TODO owner: move buildCard's face/title/pill block into a shared module (e.g. Bag/DieCell.luau) and call it from both.
 local CELL = {
 	RefW = 140,
-	ScMin = 0.72, -- sc = clamp(cardW / 140, 0.72, 1)
+	ScMin = 0.55, -- sc = clamp(cardW / 140, 0.55, 1); phone cells are ~70 px, and at 0.72 LEGENDARY was cut off
 	FaceDark = 0.7,
 	GradTop = 0.06,
 	GradBot = 0.25, -- face = tone:Lerp(black, 0.7); gradient (+6% white) -> (25% black), Rotation 90
@@ -179,6 +179,10 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 			TextSize = px(CELL.PillText),
 		})
 		pill.ZIndex = z + 5
+		local tag = pill:FindFirstChild("Label") -- Pill's text floor is 11 px: too wide for LEGENDARY on a ~60 px phone pill
+		if tag then
+			tag.TextSize = Parts.fitSize(tag.Text, pill.Size.X.Offset - 8, px(CELL.PillText), 7)
+		end
 		for _, d in pill:GetDescendants() do
 			if d:IsA("GuiObject") then
 				d.ZIndex = z + 6

@@ -181,15 +181,6 @@ SettingsDefs.DEFS = table.freeze({
 	},
 	-- MISC
 	{
-		id = "reducedMotion",
-		tab = "MISC",
-		kind = "toggle",
-		name = "Reduced Motion",
-		desc = "Minimize non-essential animations and screen motion.",
-		default = false,
-		noEffectYet = false,
-	},
-	{
 		id = "highContrast",
 		tab = "MISC",
 		kind = "toggle",
