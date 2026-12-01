@@ -1,7 +1,8 @@
 -- Roll cutscene VFX runner (KNOWLEDGE_A3 recipes, numbers in RollFxData). Client-only and purely visual: the reward is
 -- the server's RollResult, nothing here reads or decides it.
 --   RollFx.Begin(ctx)          ctx = { platform: CFrame, die: () -> Vector3, camRight: () -> Vector3,
---                                      rings: { { cf: () -> CFrame?, nLocal: Vector3, R: number, width: number } },
+--                                      rings: { { cf: () -> CFrame?, nLocal: Vector3, tip: Vector3, R: number,
+--                                                 width: number } }, (tip: carrier direction in the ring frame)
 --                                      reduced: boolean }
 --   RollFx.Event(kind, stage)  kind: "stage" | "build" | "radial" | "pulse" | "trailsOut" | "cut"
 --   RollFx.Hoop(stage)         the colour-sweep scan hoop (one pooled Fx_Ring)
@@ -248,7 +249,7 @@ local function trails(stage)
 	local stopAt, now = nil, 0
 	local handle = play("trails", SAFETY, function(owned)
 		local carriers = {}
-		for ri, ring in ctx.rings do
+		for _, ring in ctx.rings do
 			for k = 1, c do
 				local cf = ring.cf()
 				local part = cf and mesh(owned, "Fx_Orb", s.fx, Vector3.one * FxData.Trails.carrierSize, cf)
@@ -263,7 +264,7 @@ local function trails(stage)
 					if h then
 						table.insert(owned, { kind = "trail", inst = h })
 					end
-					table.insert(carriers, { part = part, ring = ring, a = (k - 1) / c * 2 * math.pi + ri, trail = h })
+					table.insert(carriers, { part = part, ring = ring, a = (k - 1) / c * 2 * math.pi, trail = h })
 				end
 			end
 		end
@@ -281,13 +282,8 @@ local function trails(stage)
 				end
 				local cf = k.ring.cf()
 				if cf then
-					local n = k.ring.nLocal.Unit
-					local u = n:Cross(Vector3.yAxis)
-					if u.Magnitude < 1e-3 then
-						u = n:Cross(Vector3.xAxis)
-					end
-					u = u.Unit
-					local v = n:Cross(u)
+					local u = k.ring.tip.Unit
+					local v = k.ring.nLocal.Unit:Cross(u)
 					local p = u * (k.ring.R * math.cos(k.a)) + v * (k.ring.R * math.sin(k.a))
 					k.part.CFrame = cf * CFrame.new(p)
 				end

@@ -138,17 +138,19 @@ def spin(M, end, pts, lvl, stages, thin, drone):
         r = np.clip((t-2.6)/(end-2.6), 0, 1)
         dr = pad([55, 82.4, 110], end, 1.5, .01, 5, 1)[:n]
         M.add('m', dr*r**1.3*.7, 0, send=.1)
-    # cartoon spin: one "whoo-eoop" lap per ring revolution, locked to spin-timings.md. Purple ring = 15*m RPM, gold = 7.5*m RPM
-    # (m = ring clock multiplier), so the laps genuinely speed up with the animation (floor keeps the opening from going silent).
-    # Pan circles the listener; the register climbs with speed.
-    for off, base, pan0, rpm, floor in ((0., 210, 1, 15., .5), (np.pi, 160, -1, 7.5, .3)):
-        ph = np.cumsum(np.maximum(floor, rpm*m/60))/SR*2*np.pi+off; fr = (ph/(2*np.pi)) % 1
+    # cartoon spin: one "whoo-eoop" lap per revolution, locked to spin-timings.md / RollCutsceneData. Layers = the die tumble
+    # (3.2 rad/s x m = 30.56*m RPM, faded in over shot 1, capped at 48 rad/s = 458 RPM), the purple ring (20*m RPM) and the two gold
+    # rings (GoldB 15*m, GoldA 12*m RPM); m = ring clock multiplier. Floors keep the opening from going silent. Pan circles; register climbs with speed.
+    fade = np.clip(t/.5, 0, 1)
+    for off, base, pan0, rpm, floor, g in ((0., 230, 1, 30.56, .5, 1.9), (np.pi, 160, -1, 20., .35, .7), (np.pi/2, 130, 1, 15., .3, .5), (3*np.pi/2, 110, -1, 12., .25, .5)):   # die loudest; rings behind it
+        rev = np.minimum(rpm*m/60*(fade if rpm > 30 else 1), 458/60)
+        ph = np.cumsum(np.maximum(floor, rev))/SR*2*np.pi+off; fr = (ph/(2*np.pi)) % 1
         f = base*(1+.35*spc)*2**(1.2*np.sin(np.pi*fr))
         env = (.15+.85*np.sin(np.pi*fr)**1.5)*np.minimum(1, t/.25)
         sw = svf(rng.standard_normal(n), f*1.3, .35)*env
         wh = np.sin(np.cumsum(f)/SR*2*np.pi)*env
         pan = -.8*pan0*np.cos(ph)
-        M.add('m', sw, 0, pan, .26, send=.15); M.add('m', wh, 0, pan, .08, send=.2)
+        M.add('m', sw, 0, pan, .22*g, send=.15); M.add('m', wh, 0, pan, .07*g, send=.2)
     # sparkles tinted by the current stage
     tq = .1
     while tq < end-.3:
@@ -214,9 +216,10 @@ S = {   # stages = colour sweep starts (0.6 s each); mid = extra platform pulses
  'Secret': dict(total=12., end=7.0, lvl=1., pts=climb(7.0, 7.0, 15, True), stages=[(.6,'blue'),(1.8,'purple'),(3.0,'gold'),(4.2,'pink')],
    mid=[5.6,6.2], climax=4.6, chime='mythic', questions=[(5.0,587.33,-.5),(5.6,698.46,.5),(6.2,880,0.)], secret=True),
 }
+TAIL = 1.5   # seconds past the storyboard length so the reward chime rings out instead of being cut off; the game lets it finish over the reward UI
 if __name__ == '__main__':
     for name, c in S.items():
-        A = Mix(c['total']); lvl = c['lvl']; end = c.get('end') or c['push'][1]
+        L = c['total']+TAIL; A = Mix(L); lvl = c['lvl']; end = c.get('end') or c['push'][1]
         platform_pulse(A, 0, lvl)
         for k, (ts, kind) in enumerate(c['stages']): platform_pulse(A, ts, .5+.12*k)
         for p in c.get('mid', []): platform_pulse(A, p, .7)
@@ -232,9 +235,9 @@ if __name__ == '__main__':
         out = A.render()
         if c.get('secret'):   # everything cut dead at the 7.0 blackout, then the dark sequence plays
             i = int(7.0*SR); f = int(.004*SR); out[:, i-f:i] *= np.linspace(1, 0, f); out[:, i:] = 0
-            B = Mix(c['total']); secret_dark(B); out += B.render()
-        out = out.T; f = int(.2*SR); out[-f:] *= np.linspace(1, 0, f)[:, None]
+            B = Mix(L); secret_dark(B); out += B.render()
+        out = out.T; f = int(.5*SR); out[-f:] *= np.linspace(1, 0, f)[:, None]   # tail rings out, then a gentle fade
         out = np.tanh(.9*out)/np.tanh(.9); out *= .85/np.abs(out).max()
-        assert np.isfinite(out).all() and len(out) == int(c['total']*SR)
+        assert np.isfinite(out).all() and len(out) == int(L*SR)
         sf.write(OUT+'Roll_'+name+'.ogg', out.astype(np.float32), SR, format='OGG', subtype='VORBIS')
-        print(name, c['total'], 's', 'rms', round(float(np.sqrt((out**2).mean())), 3))
+        print(name, L, 's', 'rms', round(float(np.sqrt((out**2).mean())), 3))

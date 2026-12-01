@@ -9,6 +9,7 @@ local RollLogic = {}
 -- Display order of the odds rows, top to bottom (the existing row art); also the rarity rank, best first.
 RollLogic.ORDER = { "Secret", "Mythic", "Legendary", "Epic", "Rare", "Common" }
 RollLogic.COUNTS = { 1, 10 } -- ROLL 1 and ROLL 10
+RollLogic.MAX_MIN = 10 -- ROLL MAX works only when the Gems cover MORE rolls than this (otherwise ROLL 10 does the job)
 
 -- Trailing zeros trimmed, at most `places` decimals (default 4): 0.01 -> "0.01%".
 function RollLogic.pctText(n: number, places: number?): string
@@ -64,7 +65,8 @@ function RollLogic.price(pool: any, count: number, discountPct: number?): number
 	return nil
 end
 
--- Rolls ROLL MAX buys: every one the Gems cover, at most `cap` (Catalog.Roll.MaxCount, default 50); 0 when none.
+-- Rolls ROLL MAX would buy: every one the Gems cover, at most `cap` (Catalog.Roll.MaxCount, default 50); 0 when none.
+-- It is only usable when this is above MAX_MIN (RollLogic.maxUsable).
 function RollLogic.maxCount(pool: any, gems: number?, discountPct: number?, cap: number?): number
 	local one = RollLogic.price(pool, 1, discountPct)
 	if gems == nil or one == nil or one <= 0 then
@@ -77,13 +79,17 @@ function RollLogic.maxCount(pool: any, gems: number?, discountPct: number?, cap:
 	return n
 end
 
+function RollLogic.maxUsable(n: number): boolean
+	return n > RollLogic.MAX_MIN
+end
+
 function RollLogic.canAfford(gems: number?, price: number?): boolean
 	return gems ~= nil and price ~= nil and gems >= price
 end
 
 -- The ROLL 1, ROLL 10 and ROLL MAX buttons: { Count, Price (Gems, or "-" before the Catalog), Enabled = allowed and
--- affordable, Max = true on ROLL MAX }. ROLL MAX's Count is what it would buy now (0 when broke: it then shows the
--- price of one roll, disabled).
+-- affordable, Max = true on ROLL MAX }. ROLL MAX's Count is what it would buy now; it is Enabled only above MAX_MIN
+-- rolls, otherwise it shows the price of the first usable count (MAX_MIN + 1 rolls), disabled.
 function RollLogic.buttons(
 	pool: any,
 	gems: number?,
@@ -97,8 +103,8 @@ function RollLogic.buttons(
 		list[i] = { Count = count, Price = price or "-", Enabled = allowed and RollLogic.canAfford(gems, price) }
 	end
 	local n = RollLogic.maxCount(pool, gems, discountPct, cap)
-	local price = RollLogic.price(pool, math.max(n, 1), discountPct)
-	list[#list + 1] = { Count = n, Price = price or "-", Enabled = allowed and n > 0, Max = true }
+	local price = RollLogic.price(pool, if RollLogic.maxUsable(n) then n else RollLogic.MAX_MIN + 1, discountPct)
+	list[#list + 1] = { Count = n, Price = price or "-", Enabled = allowed and RollLogic.maxUsable(n), Max = true }
 	return list
 end
 
@@ -142,35 +148,6 @@ function RollLogic.featured(pool: any): { any }
 		table.insert(list, tile(id, rarity[id] or "Legendary"))
 	end
 	return list
-end
-
-local function rank(rarity: string): number
-	return table.find(RollLogic.ORDER, rarity) or #RollLogic.ORDER + 1
-end
-
--- RollResult rows -> the three featured slots: one result in the middle; more show the three rarest (new first, then
--- roll order), the best in the middle. Slots may be empty (nil).
-function RollLogic.resultTiles(results: { any }): { [number]: any }
-	local order = {}
-	for i, r in results do
-		order[i] = { r = r, i = i }
-	end
-	table.sort(order, function(a, b)
-		if rank(a.r.Rarity) ~= rank(b.r.Rarity) then
-			return rank(a.r.Rarity) < rank(b.r.Rarity)
-		elseif a.r.New ~= b.r.New then
-			return a.r.New == true
-		end
-		return a.i < b.i
-	end)
-	local slots = {}
-	for k, slot in { 2, 1, 3 } do
-		local entry = order[k]
-		if entry then
-			slots[slot] = tile(entry.r.Id, entry.r.Rarity)
-		end
-	end
-	return slots
 end
 
 -- Short toast for a RollResult: "+1 Frost (new)", "+1 Pebble", "+10 dice (2 new)".

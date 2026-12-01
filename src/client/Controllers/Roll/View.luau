@@ -1,8 +1,8 @@
--- Roll menu view: featured dice | rarity chances, pity row and the two ROLL buttons, drawn inside the shared shell's content slot.
+-- Roll menu view: featured dice | rarity chances, pity row and the three ROLL buttons, drawn inside the shared shell's content slot.
 -- Visual only: no NetClient, no game data. Design px under the shell's UIScale; the slot's Size offset picks the layout.
 -- View.new(slot) -> :SetPool("Standard"|"Event") :SetFeatured({ [1..3] = {Id, Rarity, Name}? }, title?) :SetOdds(RollLogic.oddsRows)
 --   :SetPity({Count, Max, Rarity}) :SetButtons({ {Count, Price, Enabled} x2 }) :SetNotice("gems"|"region"?) :OnRoll(cb(count)) :OnInfo(cb()) :Destroy()
--- :SetRolling({ Count, Still }?) shows the placeholder roll animation (neutral dice, grey buttons) until nil; :SetPop(bool) fades the next result tiles in.
+-- :SetRolling({ Count, Still }?) shows the placeholder roll animation (neutral dice, grey buttons) until nil. The featured panel is static: a roll never changes it (the reveal popup shows the result).
 -- shortcut: placeholder roll animation, replace with real VFX later
 -- Setters only store state; one deferred rebuild draws it (also on every slot size change).
 -- One layout path (plan 1672x941 design: content 1068 x 507): vertical sizes scale by f = H / 507 (0.5 .. 1), horizontal ones by W / 1068,
@@ -206,12 +206,10 @@ function View:_drawFeatured(L, z: number)
 		end
 		return
 	end
-	local pop = self._pop
-	self._pop = false
 	for i = 1, 3 do
 		local item = list[i]
 		if item == nil then
-			continue -- an empty slot (a single roll result sits in the middle)
+			continue -- an empty slot
 		end
 		local x = cx(i)
 		-- the die's own art (Sprites.DieArt, else the roll glyph tinted with its colour, as the Bag DICE tab)
@@ -219,16 +217,6 @@ function View:_drawFeatured(L, z: number)
 		local art, tint = QuestLogic.dieArt(item.Id)
 		Draw.icon(die, art, x, dieCy, dieS, dieS)
 		die.ImageColor3 = tint or Color3.new(1, 1, 1)
-		if pop then -- placeholder reveal: the die fades in (SetPop is never set under Reduced Motion)
-			die.ImageTransparency = 1
-			local t = TweenService:Create(
-				die,
-				TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ ImageTransparency = 0 }
-			)
-			table.insert(self._tweens, t)
-			t:Play()
-		end
 		local word = string.upper(item.Rarity)
 		label(panel, L, {
 			Name = "DieName" .. i,
@@ -452,7 +440,7 @@ function View:_drawButtons(L, z: number, y: number)
 			and (if isMax then rolling.Max == true else rolling.Max ~= true and rolling.Count == st.Count)
 		local text = if busy
 			then ROLLING
-			elseif isMax then (if st.Count > 1 then `ROLL MAX x{st.Count}` else "ROLL MAX")
+			elseif isMax then (if RollLogic.maxUsable(st.Count) then `ROLL MAX x{st.Count}` else "ROLL MAX")
 			else `ROLL {st.Count}`
 		label(btn, L, {
 			Name = "Label",
@@ -611,8 +599,8 @@ function View.new(slot)
 	self._conns, self._connsBuild = {}, {}
 	self._pool = "Standard"
 	self._featuredIds, self._featuredTitle, self._rows, self._pity = {}, "FEATURED DICE", {}, nil
+	self._tweens = {}
 	self._buttonState = {}
-	self._tweens, self._pop = {}, false
 	local scroll = make("ScrollingFrame", {
 		Name = "RollView",
 		BackgroundTransparency = 1,
@@ -728,10 +716,6 @@ end
 function View:SetRolling(state)
 	self._rolling = state
 	self._rebuild()
-end
-
-function View:SetPop(on: boolean)
-	self._pop = on
 end
 
 function View:OnRoll(cb)

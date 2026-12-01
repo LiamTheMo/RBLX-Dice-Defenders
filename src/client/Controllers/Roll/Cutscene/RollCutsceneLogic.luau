@@ -1,7 +1,7 @@
 --!strict
 -- Pure maths behind the roll cutscene (design.md): timeline clock with the hold-until-known rule, per-rarity schedule,
--- stage / speed / colour curves, camera keyframes in frame L, push and orbit, ring orbit frames (orbit_proto.py) and the
--- ring-to-die clearance check (orbit_check.py), face lock, ring fade, pip contrast, the Secret dark-sequence track.
+-- stage / speed / colour curves, camera keyframes in frame L, push and orbit, ring revolve frames about the die centre
+-- and the ring-to-die clearance check (_roll_job/rings_check.py), face lock, ring fade, pip contrast, the Secret dark-sequence track.
 -- No Instances and no Roblox datatypes: vectors are { x, y, z } arrays, rotations row-major 3x3 arrays { 9 numbers }.
 -- The director (RollCutscene.luau) turns them into CFrames.
 
@@ -384,7 +384,7 @@ function Logic.SweepAt(rarity: string?, tau: number, reduced: boolean?): number?
 	return nil
 end
 
--- Lifted die centre height and the ring start ramp k (cone / ellipse amplitude), both over shot 1.
+-- Lifted die centre height and its smoothstep ramp k (0..1), both over shot 1.
 function Logic.LiftAt(rarity: string?, tau: number, reduced: boolean?): (number, number)
 	if reduced then
 		return Data.LIFT, 1
@@ -498,32 +498,32 @@ local function ringPerp(n0: Vec): Vec
 	return unit(p)
 end
 
--- Ring centre offset from D and plane normal at ring clock s, start ramp k (orbit_proto.frame in frame L).
-function Logic.RingState(ring: any, s: number, k: number?, n0: Vec?): (Vec, Vec)
-	local kk = if k == nil then 1 else k
-	local base = unit(n0 or ring.n0)
-	local tilted = mulMV(axisAngle(ringPerp(base), math.rad(ring.cone) * kk), base)
-	local n = mulMV(axisAngle(base, ring.dir * 2 * math.pi * s / ring.pper), tilted)
-	local w = 2 * math.pi * s / ring.cper + ring.ph
-	local c = add(
-		scale(Data.EllipseX, ring.amp[1] * math.cos(w) * kk),
-		scale(Data.EllipseDepth, ring.amp[2] * math.sin(w) * kk)
-	)
-	return c, n
+-- Ring revolve angle (rad) at ring clock s: rpm x 2pi/60 per clock second, always the same sense.
+function Logic.RingAngle(ring: any, s: number): number
+	return ring.rpm * math.pi / 30 * s
 end
 
--- Ring pose in L: centre D + C(s) and the rotation that is applied on top of the captured rotation
--- (AxisAngle(n(s), dir*2pi*s/spin) * MinRot(n0 -> n(s))). At s = 0, k = 0 it is (D, identity).
-function Logic.RingFrame(ring: any, s: number, D: Vec, k: number?, n0: Vec?): (Vec, Mat)
-	local c, n = Logic.RingState(ring, s, k, n0)
-	local rot = mulMM(axisAngle(n, ring.dir * 2 * math.pi * s / ring.spin), minRot(n0 or ring.n0, n))
-	return add(D, c), rot
+-- Ring pose in L: centre (the die centre, never offset) and the rotation applied on top of the captured rotation,
+-- AxisAngle(axis, angle(s)): the ring plane revolves about an axis through the die centre. At s = 0 it is identity.
+function Logic.RingFrame(ring: any, s: number, centre: Vec): (Vec, Mat)
+	return centre, axisAngle(ring.axis, Logic.RingAngle(ring, s))
 end
 
--- Depth of the ring centre along the ellipse depth axis (whoosh trigger: crossing 0 upward).
-function Logic.RingDepth(ring: any, s: number, k: number?): number
-	local w = 2 * math.pi * s / ring.cper + ring.ph
-	return ring.amp[2] * math.sin(w) * (if k == nil then 1 else k)
+-- Ring plane normal in L at ring clock s (n0: the captured normal).
+function Logic.RingNormal(ring: any, s: number, n0: Vec?): Vec
+	return mulMV(axisAngle(ring.axis, Logic.RingAngle(ring, s)), unit(n0 or ring.n0))
+end
+
+-- Unit direction (L, from the centre) of the ring's sweep tip at s: the ring point farthest from the revolve axis,
+-- the one that travels fastest and swings furthest in front of / behind the die. At s = 0: normalize(n0 x axis).
+function Logic.RingTip(ring: any, s: number, n0: Vec?): Vec
+	local t0 = unit(cross(unit(n0 or ring.n0), ring.axis))
+	return mulMV(axisAngle(ring.axis, Logic.RingAngle(ring, s)), t0)
+end
+
+-- Tip depth toward the camera, -1..1 (whoosh trigger: crossing 0 upward = the ring swings in front of the die).
+function Logic.RingDepth(ring: any, s: number, n0: Vec?): number
+	return dot(Logic.RingTip(ring, s, n0), Data.DepthAxis)
 end
 
 -- Point at angle a (rad) on a circle of radius R in the plane with normal nLocal (offset in that frame).
@@ -542,25 +542,30 @@ function Logic.DieSdf(q: Vec): number
 	return math.sqrt(ox * ox + oy * oy + oz * oz) + math.min(math.max(dx, dy, dz), 0) - Data.DIE_BEVEL
 end
 
--- Worst ring-tube to die gap over one common period of the ring's phases, die rotated by dieRot (orbit_check port).
+-- Ring-tube to die gap (design units) at ring clock s, die (centred on the ring centre) rotated by dieRot.
+function Logic.ClearanceAt(ringName: string, s: number, dieRot: Mat?, npts: number?): number
+	local ring = Data.Rings[ringName]
+	local N = npts or 360
+	local rot = mulMM(transpose(dieRot or IDENTITY), axisAngle(ring.axis, Logic.RingAngle(ring, s)))
+	local n0 = unit(ring.n0)
+	local u = ringPerp(n0)
+	local v = cross(n0, u)
+	local worst = math.huge
+	for j = 0, N - 1 do
+		local a = 2 * math.pi * j / N
+		local p = add(scale(u, ring.R * math.cos(a)), scale(v, ring.R * math.sin(a)))
+		worst = math.min(worst, Logic.DieSdf(mulMV(rot, p)) - ring.tube)
+	end
+	return worst
+end
+
+-- Worst gap over one full revolution of the ring (nt samples), die rotated by dieRot.
 function Logic.Clearance(ringName: string, dieRot: Mat?, nt: number?, npts: number?): number
 	local ring = Data.Rings[ringName]
-	local per = if ringName == "Purple" then 12 else 24
-	local T, N = nt or 240, npts or 360
-	local inv = transpose(dieRot or IDENTITY)
+	local T = nt or 240
 	local worst = math.huge
 	for i = 0, T - 1 do
-		local c, n = Logic.RingState(ring, per * i / T)
-		local u = ringPerp(n)
-		local v = cross(n, u)
-		for j = 0, N - 1 do
-			local a = 2 * math.pi * j / N
-			local p = add(c, add(scale(u, ring.R * math.cos(a)), scale(v, ring.R * math.sin(a))))
-			local d = Logic.DieSdf(mulMV(inv, p)) - ring.tube
-			if d < worst then
-				worst = d
-			end
-		end
+		worst = math.min(worst, Logic.ClearanceAt(ringName, (60 / ring.rpm) * i / T, dieRot, npts))
 	end
 	return worst
 end

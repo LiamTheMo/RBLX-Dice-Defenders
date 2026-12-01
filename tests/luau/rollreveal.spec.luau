@@ -2,15 +2,28 @@
 
 local Logic = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Roll.RollRevealLogic)
 
-test("layout fits the area for 1, 10 and 50 dice", function()
-	for _, size in { { 800, 255 }, { 591, 246 }, { 1000, 480 } } do
-		for _, n in { 1, 10, 50 } do
-			local l = Logic.Layout(n, size[1], size[2], Logic.GapFor(size[2] + 130))
-			expect(l.GridW <= size[1] and l.GridH <= size[2], `{n} dice fit {size[1]}x{size[2]}`)
-			expect(l.Cols * l.Rows >= n and l.Cell >= Logic.MIN_CELL - 4, "enough square cells, not tiny")
-			expect(not l.Scroll, `{n} dice need no scroll at {size[1]}x{size[2]}`)
-		end
+test("layout: always 8 columns, the cell comes from the width, extra rows scroll", function()
+	for _, size in { { 745, 248 }, { 578, 234 }, { 1000, 480 } } do
+		local gap = Logic.GapFor(size[2] + 130)
+		local one = Logic.Layout(1, size[1], size[2], gap)
+		local fifty = Logic.Layout(50, size[1], size[2], gap)
+		expect(one.Cols == 8 and fifty.Cols == 8, "8 columns")
+		expectEq(one.Cell, fifty.Cell, "one die is as big as one of 50")
+		expect(one.GridW == fifty.GridW and fifty.GridW <= size[1], "same width, fits")
+		expect(one.Cell == math.floor(math.min((size[1] - 7 * gap) / 8, Logic.MAX_CELL)), "cell from width")
+		expect(one.Rows == 1 and not one.Scroll and one.GridH == one.Cell, "one die: one row")
+		expect(fifty.Rows == 7 and fifty.GridH <= size[2], "50 dice: 7 rows, window never taller than maxH")
+		expect(fifty.Scroll == (fifty.FullH > size[2]), "scrolls only when rows exceed the height")
+		expect(not Logic.Layout(10, size[1], 480, gap).Scroll, "10 dice fit a tall area")
 	end
+	expect(Logic.Layout(9, 745, 300, 8).Rows == 2 and Logic.Layout(16, 745, 300, 8).Rows == 2, "rows = ceil(n / 8)")
+end)
+
+test("auto-scroll keeps the newest row visible; a drag is not a tap", function()
+	expectEq(Logic.ScrollTo(0, 80, 8, 10, 180, 0), 0, "first row already visible")
+	expectEq(Logic.ScrollTo(2, 80, 8, 10, 180, 0), 10 + 2 * 88 + 80 + 10 - 180, "third row scrolls into view")
+	expectEq(Logic.ScrollTo(1, 80, 8, 10, 180, 40), 40, "no move when visible")
+	expect(Logic.IsTap(3, 4) == true and Logic.IsTap(8, 0) == false and Logic.IsTap(0, -20) == false, "8 px threshold")
 end)
 
 test("gap scales with the viewport and stays visible", function()
@@ -38,11 +51,6 @@ test("sort: descending rarity, ties by id then original order", function()
 	end
 	expectEq(table.concat(order, ","), "2,6,7,3,8,5,1,4")
 	expectEq(src[1].n, 1) -- input untouched
-end)
-
-test("too small an area scrolls at the minimum cell", function()
-	local l = Logic.Layout(50, 300, 120)
-	expect(l.Scroll and l.Cell == Logic.MIN_CELL and l.GridH == 120, "scrolls")
 end)
 
 test("stagger: 50 dice finish in about 2.5 s, 10 dice at 0.09", function()

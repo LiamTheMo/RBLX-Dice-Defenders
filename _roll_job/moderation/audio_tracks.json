@@ -1,26 +1,18 @@
 {
  "Common": {
-  "assetId": "119024546509839",
+  "assetId": "101012410851983",
   "moderationState": "Approved"
  },
  "Rare": {
-  "assetId": "106892742061115",
+  "assetId": "72786371147409",
   "moderationState": "Approved"
  },
  "Epic": {
-  "assetId": "140538721967551",
+  "assetId": "99548785901275",
   "moderationState": "Approved"
  },
  "Legendary": {
-  "assetId": "72969383045100",
-  "moderationState": "Approved"
- },
- "Mythic": {
-  "assetId": "139212878329334",
-  "moderationState": "Approved"
- },
- "Secret": {
-  "assetId": "104450277223907",
-  "moderationState": "Approved"
+  "assetId": "133445929555393",
+  "moderationState": "unknown"
  }
 }

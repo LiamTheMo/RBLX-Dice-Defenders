@@ -1,25 +1,49 @@
 -- Roll reveal popup: full-screen dim + a centred panel with a grid of square die cards (name, icon, rarity face and rim, rarity tag, small NEW
--- badge, sorted Secret first) that pop in one by one. Click / A: first = reveal the rest, second = close. B closes once everything is shown.
+-- badge, sorted Secret first) that pop in one by one, 8 per row; more rows than fit scroll vertically (wheel / drag; a drag is not a
+-- tap). Click / A: first = reveal the rest, second = close. B closes once everything is shown.
 -- RollRevealView.Show(parent, results {{Id, Rarity, New}}, { onClose = () -> (), reduced = bool?, z = number? }) -> handle :Destroy()
 -- Only one popup exists at a time (Show destroys the previous one). Sizes are real pixels (the parent is not scaled).
 
 local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local QuestLogic = require(script.Parent.Parent.QuestLog.QuestLogic)
-local RollCutsceneLogic = require(script.Parent.Cutscene.RollCutsceneLogic)
 local RollRevealLogic = require(script.Parent.RollRevealLogic)
 local UiKit = require(script.Parent.Parent.UiKit)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 
 local make = UiKit.make
 local ACTION = "RollRevealInput"
-local HEAD_H, FOOT_H, PAD, INSET = 54, 30, 14, 10
+local HEAD_H, FOOT_H, PAD, INSET, BAR_W = 54, 30, 14, 10, 8
 local current
+-- The Bag dice-cell look (Bag/Parts.luau Parts.Grid buildCard, lines ~849-966, dice tab: tinted = true), copied so the reveal cell matches
+-- it exactly. TODO owner: move buildCard's face/title/pill block into a shared module (e.g. Bag/DieCell.luau) and call it from both.
+local CELL = {
+	RefW = 140,
+	ScMin = 0.72, -- sc = clamp(cardW / 140, 0.72, 1)
+	FaceDark = 0.7,
+	GradTop = 0.06,
+	GradBot = 0.25, -- face = tone:Lerp(black, 0.7); gradient (+6% white) -> (25% black), Rotation 90
+	Radius = 14,
+	Rim = 3,
+	RimLight = 0.15, -- UICorner px(14); Chrome.stroke(tone:Lerp(white, 0.15), 3)
+	NameSize = 22,
+	PillW = 0.86,
+	PillH = 24,
+	PillText = 19, -- Title Parts.text px(22) fit to w-px(14), min 11; SubTag pill InkW 0.86 w, InkH px(24), px(19)
+	Icon = 0.68,
+	IconTop = 0.06,
+	NameY = 0.68,
+	PillY = 0.865, -- icon 0.68 w (Bag GRIDS.Dice.icon); y fractions re-fit to a square cell
+	NewW = 0.42,
+	NewH = 18,
+	NewText = 13,
+}
 
 local RollRevealView = {}
 
@@ -46,8 +70,6 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = z,
 	}, parent)
-	local top = RollCutsceneLogic.TopRarity(results)
-	local accent = Parts.Tone[top] or Parts.Tone.Common
 	local panel = Chrome.panel(backdrop, {
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -56,16 +78,14 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		ZIndex = z + 1,
 		Radius = 18,
 	})
-	Chrome.stroke(panel, accent:Lerp(Color3.new(1, 1, 1), 0.2), 3)
-	local title = Parts.text(panel, {
+	Parts.text(panel, {
 		Name = "Title",
 		Text = "YOU ROLLED",
-		TextSize = 32,
+		TextSize = 34, -- QtyPopup title
 		Size = UDim2.new(1, -2 * PAD, 0, HEAD_H - 8),
 		Position = UDim2.fromOffset(PAD, 4),
 		ZIndex = z + 3,
 	}, 3)
-	title.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.55)
 	local hint = Parts.text(panel, {
 		Name = "Hint",
 		Text = "",
@@ -79,7 +99,9 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		Name = "Grid",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ScrollBarThickness = 6,
+		ScrollBarThickness = 0, -- the Bag-style thin bar below replaces the native one
+		ScrollBarImageTransparency = 1,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ScrollingEnabled = false,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -92,18 +114,97 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, list)
-	make(
-		"UIPadding",
-		{ PaddingTop = UDim.new(0, INSET), PaddingLeft = UDim.new(0, INSET), PaddingRight = UDim.new(0, INSET) },
-		list
-	) -- rim room + inner padding
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, INSET),
+		PaddingBottom = UDim.new(0, INSET),
+		PaddingLeft = UDim.new(0, INSET),
+		PaddingRight = UDim.new(0, INSET),
+	}, list) -- rim room + inner padding
+	local bar = Parts.scrollBar(panel, list, z + 4)
 
-	-- cards: a fixed grid slot holds a card that scales in, so the layout never moves
+	-- cards: a fixed grid slot holds a card that scales in, so the layout never moves. The card is drawn with the Bag's dice-cell
+	-- recipe (decorate), re-drawn whenever the cell size changes.
 	local cards = {}
+	local function decorate(c, cell: number)
+		for _, ch in c.card:GetChildren() do
+			if not ch:IsA("UIScale") then
+				ch:Destroy()
+			end
+		end
+		local r, card, w = c.r, c.card, cell
+		local sc = math.clamp(w / CELL.RefW, CELL.ScMin, 1)
+		local function px(n: number): number
+			return math.max(1, math.floor(n * sc + 0.5))
+		end
+		local tone = Parts.Tone[r.Rarity] or Parts.Tone.Common
+		local base = tone:Lerp(Color3.new(0, 0, 0), CELL.FaceDark)
+		make("UICorner", { CornerRadius = UDim.new(0, px(CELL.Radius)) }, card)
+		make("UIGradient", {
+			Color = ColorSequence.new(
+				base:Lerp(Color3.new(1, 1, 1), CELL.GradTop),
+				base:Lerp(Color3.new(0, 0, 0), CELL.GradBot)
+			),
+			Rotation = 90,
+		}, card)
+		Chrome.stroke(card, tone:Lerp(Color3.new(1, 1, 1), CELL.RimLight), CELL.Rim)
+		local art, tint = QuestLogic.dieArt(r.Id)
+		local icon = make("ImageLabel", {
+			Name = "Icon",
+			BackgroundTransparency = 1,
+			ImageColor3 = tint or Color3.new(1, 1, 1),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, math.floor(w * CELL.IconTop)),
+			Size = UDim2.fromOffset(math.floor(w * CELL.Icon), math.floor(w * CELL.Icon)),
+			ZIndex = z + 4,
+		}, card)
+		Parts.image(icon, art)
+		local function place(inst, yFrac: number, pw: number, ph: number)
+			inst.AnchorPoint = Vector2.new(0.5, 0.5)
+			inst.Position = UDim2.new(0.5, 0, 0, math.floor(w * yFrac))
+			inst.Size = UDim2.fromOffset(pw, ph)
+		end
+		local info = Display.Dice[r.Id]
+		local name = Parts.text(card, {
+			Name = "DieName",
+			Text = if info then info.Name else tostring(r.Id),
+			TextSize = px(CELL.NameSize),
+			ZIndex = z + 5,
+		})
+		place(name, CELL.NameY, w - px(12), px(26))
+		Parts.fit(name, w - px(14), px(CELL.NameSize), 11)
+		local pill = Parts.Pill(card, r.Rarity, string.upper(r.Rarity), {
+			Name = "RarityTag",
+			InkW = math.floor(w * CELL.PillW),
+			InkH = px(CELL.PillH),
+			TextSize = px(CELL.PillText),
+		})
+		pill.ZIndex = z + 5
+		for _, d in pill:GetDescendants() do
+			if d:IsA("GuiObject") then
+				d.ZIndex = z + 6
+			end
+		end
+		place(pill, CELL.PillY, pill.Size.X.Offset, pill.Size.Y.Offset)
+		if r.New then -- the Bag has no NEW tag: the same pill, in the Bag's amber, on the icon's top-right corner
+			local badge = Parts.Pill(card, "Gold", "NEW", {
+				Name = "New",
+				InkW = math.floor(w * CELL.NewW),
+				InkH = px(CELL.NewH),
+				TextSize = px(CELL.NewText),
+			})
+			badge.AnchorPoint = Vector2.new(1, 0)
+			badge.Position = UDim2.new(1, -px(6), 0, px(6))
+			badge.ZIndex = z + 7
+			for _, d in badge:GetDescendants() do
+				if d:IsA("GuiObject") then
+					d.ZIndex = z + 8
+				end
+			end
+		end
+	end
 	for i, r in results do
 		local slot =
 			make("Frame", { Name = "Slot" .. i, BackgroundTransparency = 1, LayoutOrder = i, ZIndex = z + 2 }, list)
-		local tone = Parts.Tone[r.Rarity] or Parts.Tone.Common
 		local card = make("Frame", {
 			Name = "Card",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -114,78 +215,10 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 			Visible = false,
 			ZIndex = z + 3,
 		}, slot)
-		make("UICorner", { CornerRadius = UDim.new(0, 12) }, card)
-		local base = tone:Lerp(Color3.new(0, 0, 0), 0.55) -- the Bag cell face, a little brighter so the rarity reads at a glance
-		make("UIGradient", {
-			Color = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.1), base:Lerp(Color3.new(0, 0, 0), 0.25)),
-			Rotation = 90,
-		}, card)
-		Chrome.stroke(card, tone:Lerp(Color3.new(1, 1, 1), 0.15), 3)
-		local art, tint = QuestLogic.dieArt(r.Id)
-		make("ImageLabel", {
-			Name = "Icon",
-			BackgroundTransparency = 1,
-			Image = art,
-			ImageColor3 = tint or Color3.new(1, 1, 1),
-			ScaleType = Enum.ScaleType.Fit,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(0.56, 0.56),
-			ZIndex = z + 4,
-		}, card)
-		-- name on top, rarity pill at the bottom; both scale with the cell (Display name, Bag-like rarity colours)
-		local info = Display.Dice[r.Id]
-		local name = Parts.text(card, {
-			Name = "DieName",
-			Text = if info then info.Name else tostring(r.Id),
-			TextScaled = true,
-			Size = UDim2.fromScale(0.92, 0.17),
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.04),
-			ZIndex = z + 5,
-		}, 1.5)
-		make("UITextSizeConstraint", { MinTextSize = 5, MaxTextSize = 22 }, name)
-		local pill = make("Frame", {
-			Name = "RarityTag",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromScale(0.5, 0.96),
-			Size = UDim2.fromScale(0.84, 0.19),
-			BackgroundColor3 = tone:Lerp(Color3.new(0, 0, 0), 0.25),
-			BorderSizePixel = 0,
-			ZIndex = z + 5,
-		}, card)
-		make("UICorner", { CornerRadius = UDim.new(0, 999) }, pill)
-		Chrome.stroke(pill, tone:Lerp(Color3.new(1, 1, 1), 0.45), 1)
-		local tag = Parts.text(pill, {
-			Name = "Label",
-			Text = string.upper(r.Rarity),
-			TextScaled = true,
-			Size = UDim2.fromScale(0.92, 0.8),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			ZIndex = z + 6,
-		}, 1)
-		make("UITextSizeConstraint", { MinTextSize = 5, MaxTextSize = 18 }, tag)
-		if r.New then
-			local badge = Parts.text(card, {
-				Name = "New",
-				Text = "NEW",
-				TextSize = 14,
-				BackgroundTransparency = 0,
-				BackgroundColor3 = Color3.fromRGB(252, 205, 10),
-				TextColor3 = Color3.fromRGB(40, 24, 0),
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -2, 0.22, 0),
-				Size = UDim2.fromScale(0.34, 0.16),
-				ZIndex = z + 7,
-			}, 0)
-			badge.TextScaled = true
-			badge.BackgroundTransparency = 0
-			make("UICorner", { CornerRadius = UDim.new(0, 5) }, badge)
-			make("UITextSizeConstraint", { MinTextSize = 9, MaxTextSize = 18 }, badge)
-		end
-		cards[i] = { card = card, scale = make("UIScale", { Scale = 1 }, card) }
+		cards[i] = { card = card, scale = make("UIScale", { Scale = 1 }, card), r = r }
 	end
+	local lastCell, lastGap = nil, 0
+	local skipped, dragged = false, false
 
 	local function fit() -- the panel hugs the grid; the grid takes what the screen leaves
 		local abs = backdrop.AbsoluteSize
@@ -195,14 +228,33 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		local l = RollRevealLogic.Layout(#results, maxW, maxH, gap)
 		grid.CellPadding = UDim2.fromOffset(gap, gap)
 		grid.CellSize = UDim2.fromOffset(l.Cell, l.Cell)
+		if l.Cell ~= lastCell then
+			lastCell = l.Cell
+			for _, c in cards do
+				decorate(c, l.Cell)
+			end
+		end
+		lastGap = gap
 		list.ScrollingEnabled = l.Scroll
-		local w = math.max(l.GridW + 2 * INSET, 260)
+		local w = l.GridW + 2 * INSET
 		list.Size = UDim2.fromOffset(w, l.GridH + 2 * INSET)
+		bar.Layout(l.GridH + 2 * INSET, BAR_W, (PAD - BAR_W) // 2)
+		bar.Track.Position = UDim2.new(1, -((PAD - BAR_W) // 2), 0, HEAD_H)
+		bar.Track.Visible = l.Scroll
 		panel.Size = UDim2.fromOffset(w + 2 * PAD, HEAD_H + l.GridH + 2 * INSET + FOOT_H + PAD)
 	end
 	fit()
 	table.insert(conns, backdrop:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 
+	local function follow(i: number) -- scroll so the newest row stays visible while the cards pop in
+		if skipped or dragged or not list.ScrollingEnabled then
+			return
+		end
+		local row = (i - 1) // RollRevealLogic.COLS
+		local y =
+			RollRevealLogic.ScrollTo(row, lastCell, lastGap, INSET, list.AbsoluteWindowSize.Y, list.CanvasPosition.Y)
+		list.CanvasPosition = Vector2.new(0, y)
+	end
 	local function pop(i: number)
 		local c = cards[i]
 		c.card.Visible = true
@@ -226,12 +278,39 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 	local function click()
 		local a = state:Click(os.clock())
 		if a == "skip" then
+			skipped = true
 			UiSounds.Pop() -- one pop for the whole remainder
 		elseif a == "close" then
 			close()
 		end
 	end
-	table.insert(conns, backdrop.Activated:Connect(click))
+	-- A press anywhere is a tap only if it ends within DRAG px of where it began (a scroll drag must not skip or close).
+	local downAt
+	local function pointer(input): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	table.insert(
+		conns,
+		UserInputService.InputBegan:Connect(function(input)
+			if pointer(input) then
+				downAt = Vector2.new(input.Position.X, input.Position.Y)
+			end
+		end)
+	)
+	table.insert(
+		conns,
+		UserInputService.InputEnded:Connect(function(input)
+			if downAt and pointer(input) then
+				local d = Vector2.new(input.Position.X, input.Position.Y) - downAt
+				downAt = nil
+				if RollRevealLogic.IsTap(d.X, d.Y) then
+					click()
+				else
+					dragged = true
+				end
+			end
+		end)
+	)
 	ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			click()
@@ -249,6 +328,7 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 				for i = from, n do
 					pop(i)
 				end
+				follow(n)
 				if n - from == 0 or opts.reduced then
 					UiSounds.Pop() -- per card while staggering
 				end

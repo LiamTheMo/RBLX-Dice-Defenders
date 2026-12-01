@@ -1,9 +1,10 @@
 -- Roll menu logic (client, display only): odds rows from a Catalog pool, prices and affordability, pity text, featured
--- dice, result tiles and toasts. The server owns every number; nothing here is sample data.
+-- dice and toasts. The server owns every number; nothing here is sample data.
 
 local Roll = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Roll
 local RollLogic = require(Roll.RollLogic)
 local Catalog = require(game:GetService("ServerScriptService").Server.Rules.Catalog)
+
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 
 local POOL = Catalog.Build().Roll.Pools[1] -- the Standard pool exactly as the server sends it
@@ -58,19 +59,27 @@ test("buttons: enabled only when allowed and affordable; ROLL MAX takes every ro
 	expect(#b == 3 and b[1].Count == 1 and b[2].Count == 10 and b[3].Max == true, "ROLL 1, ROLL 10, ROLL MAX")
 	expect(b[1].Price == 100 and b[1].Enabled, "ROLL 1 affordable")
 	expect(b[2].Price == 1000 and not b[2].Enabled, "ROLL 10 not")
-	expect(b[3].Count == 1 and b[3].Price == 100 and b[3].Enabled, "MAX = 1 roll with 150 Gems")
+	expect(b[3].Count == 1 and b[3].Price == 1100 and not b[3].Enabled, "MAX off below 11 rolls, shows the price of 11")
 	local rich = RollLogic.buttons(POOL, 5000, true)
 	expect(rich[1].Enabled and rich[2].Enabled, "both affordable")
 	expect(rich[3].Count == 50 and rich[3].Price == 5000 and rich[3].Enabled, "MAX = 50 for 5000")
 	expectEq(RollLogic.buttons(POOL, 99999, true)[3].Count, 50, "capped at 50")
 	expectEq(RollLogic.buttons(POOL, 99999, true, 0, 20)[3].Count, 20, "Catalog cap")
+	local ten = RollLogic.buttons(POOL, 1000, true)[3]
+	expect(ten.Count == 10 and not ten.Enabled and ten.Price == 1100, "exactly 10 rolls: MAX still off")
+	local eleven = RollLogic.buttons(POOL, 1100, true)[3]
+	expect(eleven.Count == 11 and eleven.Enabled and eleven.Price == 1100, "11 rolls: MAX on")
+	expect(not RollLogic.buttons(POOL, 99999, true, 0, 10)[3].Enabled, "a cap of 10 never enables MAX")
 	expectEq(RollLogic.buttons(POOL, 2345, true)[3].Count, 23, "2345 Gems = 23 rolls")
 	local vip = RollLogic.buttons(POOL, 5000, true, 10)
 	expect(vip[1].Price == 90 and vip[2].Price == 900, "VIP prices")
 	expect(vip[3].Count == 50 and vip[3].Price == 4500, "VIP MAX 50 for 4500")
-	expectEq(RollLogic.buttons(POOL, 1000, true, 10)[3].Count, 11, "VIP: 1000 Gems = 11 rolls")
+	expect(
+		RollLogic.buttons(POOL, 1000, true, 10)[3].Count == 11 and RollLogic.buttons(POOL, 1000, true, 10)[3].Enabled,
+		"VIP: 1000 Gems = 11 rolls, on"
+	)
 	local broke = RollLogic.buttons(POOL, 50, true)
-	expect(broke[3].Count == 0 and not broke[3].Enabled and broke[3].Price == 100, "MAX off when broke")
+	expect(broke[3].Count == 0 and not broke[3].Enabled and broke[3].Price == 1100, "MAX off when broke")
 	local barred = RollLogic.buttons(POOL, 5000, false)
 	expect(not barred[1].Enabled and not barred[2].Enabled and not barred[3].Enabled, "not allowed: all off")
 	local loading = RollLogic.buttons(nil, 5000, true)
@@ -92,28 +101,13 @@ test("pity: count from Meta.Pity, 'n / Max' text, fraction", function()
 	expectEq(RollLogic.pityFraction(10, 0), 0, "zero max")
 end)
 
-test("featured: the Catalog's ids with their rarity and Display name", function()
+test("featured: the Catalog ids with their rarity and Display name", function()
 	local f = RollLogic.featured(POOL)
 	expectEq(#f, #POOL.Featured, "all featured dice")
 	for i, id in POOL.Featured do
 		expect(f[i].Id == id and f[i].Rarity == Display.Dice[id].Rarity and f[i].Name == Display.Dice[id].Name, id)
 	end
 	expectEq(#RollLogic.featured(nil), 0, "no Catalog")
-end)
-
-test("result tiles: one result in the middle; ten show the three rarest, the best in the middle", function()
-	local one = RollLogic.resultTiles({ { Id = "R01", Rarity = "Rare", New = true } })
-	expect(one[1] == nil and one[3] == nil and one[2].Id == "R01" and one[2].Name == "Frost", "centred")
-	local ten = {}
-	for i = 1, 10 do
-		ten[i] = { Id = "C01", Rarity = "Common", New = false }
-	end
-	ten[4] = { Id = "E02", Rarity = "Epic", New = false }
-	ten[7] = { Id = "L02", Rarity = "Legendary", New = true }
-	ten[9] = { Id = "R02", Rarity = "Rare", New = false }
-	local t = RollLogic.resultTiles(ten)
-	expect(t[2].Id == "L02" and t[1].Id == "E02" and t[3].Id == "R02", "best three, best centred")
-	expectEq(t[2].Name, "Forge", "named")
 end)
 
 test("result toasts", function()

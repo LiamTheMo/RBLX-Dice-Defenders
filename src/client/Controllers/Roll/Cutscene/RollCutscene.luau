@@ -660,9 +660,9 @@ end
 
 local function updateWorld(r, dt, tau)
 	local rarity, reduced = r.rarity, r.reduced
-	local lift, k = Logic.LiftAt(rarity, tau, reduced)
+	local lift = Logic.LiftAt(rarity, tau, reduced)
 	if reduced and tau < Data.Reduced.cutToM then
-		lift, k = 0, 0
+		lift = 0
 	end
 	local e = lift / Data.LIFT
 	local D = { 0, lift, 0 }
@@ -723,20 +723,21 @@ local function updateWorld(r, dt, tau)
 	-- rings
 	local camL = r.L:PointToObjectSpace(cam.CFrame.Position)
 	local stage = math.max(Logic.StageAt(rarity and Data.Rarities[rarity].colour, tau), 1)
+	local dieCentre = vec(diePos) -- rings revolve about the die centre itself (no sway), so they stay concentric
 	for name, ring in r.rings do
-		local c, rot = Logic.RingFrame(ring.data, r.s, D, k, ring.n0)
+		local c, rot = Logic.RingFrame(ring.data, r.s, dieCentre)
 		ring.cf = r.L * matCF(V(c), rot) * ring.capRot
 		ring.clone:PivotTo(ring.cf)
 		local fadeT = 0
 		if kind == "push" then
-			local centre, n = Logic.RingState(ring.data, r.s, k, ring.n0)
-			centre = Logic.Add(centre, D)
+			local n = Logic.RingNormal(ring.data, r.s, ring.n0)
+			local R = ring.data.R * Data.MESH_SCALE
 			local dmin = math.huge
 			for i = 0, 47 do
-				local q = Logic.Add(centre, Logic.RingPoint(n, ring.data.R, i / 48 * 2 * math.pi))
+				local q = Logic.Add(c, Logic.RingPoint(n, R, i / 48 * 2 * math.pi))
 				dmin = math.min(dmin, (V(q) - camL).Magnitude)
 			end
-			fadeT = Logic.RingFade(dmin, ring.data.tube)
+			fadeT = Logic.RingFade(dmin, ring.data.tube * Data.MESH_SCALE)
 		end
 		if fadeT ~= ring.fadeT then
 			ring.fadeT = fadeT
@@ -745,7 +746,7 @@ local function updateWorld(r, dt, tau)
 			end
 		end
 		if name ~= "Purple" and not reduced then
-			local depth = Logic.RingDepth(ring.data, r.s, k)
+			local depth = Logic.RingDepth(ring.data, r.s, ring.n0)
 			local window = tau >= Data.Whoosh.window and (r.pushStart == nil or tau < r.pushStart)
 			if ring.prevDepth and ring.prevDepth < 0 and depth >= 0 and window then
 				if r.elapsed - (r.lastWhoosh or -math.huge) >= Data.Whoosh.minGap then
@@ -864,7 +865,9 @@ function RollCutscene.Start(opts)
 					return ring.cf
 				end,
 				nLocal = V(ring.data.nLocal),
-				R = ring.data.R,
+				-- carriers ride the sweep tips (farthest from the revolve axis), in the ring's pivot frame
+				tip = ring.capRot:VectorToObjectSpace(V(Logic.RingTip(ring.data, 0, ring.n0))),
+				R = ring.data.R * Data.MESH_SCALE,
 				width = ring.data.trailWidth,
 			})
 		end

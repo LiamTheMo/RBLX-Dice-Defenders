@@ -1,12 +1,12 @@
 -- Roll reveal popup, pure logic: grid layout, per-cell stagger and the click state machine. No Roblox calls.
--- Layout(count, maxW, maxH, gap?) -> { Cols, Rows, Cell, GridW, GridH, Scroll }: the biggest square cells that fit; under MIN_CELL the
--- cells stay MIN_CELL and the grid scrolls. Stagger: Delay(count) seconds per cell (50 dice finish in about 2.5 s).
+-- Layout(count, maxW, maxH, gap?) -> { Cols = 8, Rows, Cell, GridW, GridH, FullH, Scroll }: 8 columns, cell from the width; extra rows scroll. Stagger: Delay(count) seconds per cell (50 dice finish in about 2.5 s).
 -- State = RollRevealLogic.new(count, now, reduced?): :Revealed(now) cells shown, :Click(now) -> "ignore" | "skip" | "close".
 
 local RollRevealLogic = {}
 
 RollRevealLogic.GAP = 12 -- desktop gap; GapFor scales it down on phones
-RollRevealLogic.MIN_CELL = 40
+RollRevealLogic.COLS = 8 -- cells per row at every viewport and dice count
+RollRevealLogic.MIN_CELL = 24 -- guard only: 8 columns never get smaller than this
 RollRevealLogic.MAX_CELL = 132
 RollRevealLogic.IGNORE = 0.15 -- clicks this soon after opening are the ROLL press, not a skip
 RollRevealLogic.STEP = 0.09
@@ -44,35 +44,49 @@ function RollRevealLogic.Sort(results: { any }): { any }
 	return out
 end
 
+-- Always COLS columns: the cell is the biggest square that fits COLS across (never shrunk for more rows); a partial row is centred
+-- by the grid layout, so one die is as big as one of 50. Scroll = the rows are taller than maxH (GridH is then maxH).
 function RollRevealLogic.Layout(count: number, maxW: number, maxH: number, gapOverride: number?)
-	local gap, minCell = gapOverride or RollRevealLogic.GAP, RollRevealLogic.MIN_CELL
-	count = math.max(count, 1)
-	local bestCols, bestCell = 1, -1
-	for cols = 1, count do
-		local rows = math.ceil(count / cols)
-		local cell = math.min((maxW - (cols - 1) * gap) / cols, (maxH - (rows - 1) * gap) / rows)
-		if cell > bestCell then
-			bestCols, bestCell = cols, cell
-		end
-	end
-	local scroll = bestCell < minCell
-	local cols = bestCols
-	if scroll then
-		bestCell = minCell
-		cols = math.max(1, math.floor((maxW + gap) / (minCell + gap)))
-	end
-	local cell = math.floor(math.min(bestCell, RollRevealLogic.MAX_CELL))
-	cols = math.min(cols, count)
-	local rows = math.ceil(count / cols)
+	local gap, cols = gapOverride or RollRevealLogic.GAP, RollRevealLogic.COLS
+	local cell = math.floor(math.min((maxW - (cols - 1) * gap) / cols, RollRevealLogic.MAX_CELL))
+	cell = math.max(cell, RollRevealLogic.MIN_CELL)
+	local rows = math.ceil(math.max(count, 1) / cols)
 	local fullH = rows * cell + (rows - 1) * gap
+	local scroll = fullH > maxH
 	return {
 		Cols = cols,
 		Rows = rows,
 		Cell = cell,
 		GridW = cols * cell + (cols - 1) * gap,
 		GridH = if scroll then math.floor(maxH) else fullH,
+		FullH = fullH,
 		Scroll = scroll,
 	}
+end
+
+-- Canvas Y to scroll to so row `row` (0-based) is fully visible in a window `winH` tall; `y` when it already is.
+function RollRevealLogic.ScrollTo(
+	row: number,
+	cell: number,
+	gap: number,
+	inset: number,
+	winH: number,
+	y: number
+): number
+	local top = inset + row * (cell + gap)
+	local bottom = top + cell + inset
+	if bottom > y + winH then
+		return bottom - winH
+	elseif top - inset < y then
+		return math.max(0, top - inset)
+	end
+	return y
+end
+
+RollRevealLogic.DRAG = 8 -- px: a press that moved this far is a scroll drag, not a tap
+
+function RollRevealLogic.IsTap(dx: number, dy: number): boolean
+	return dx * dx + dy * dy < RollRevealLogic.DRAG * RollRevealLogic.DRAG
 end
 
 local State = {}

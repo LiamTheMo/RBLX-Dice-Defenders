@@ -106,40 +106,38 @@ Data.Sweep = { seconds = 0.6, hoopTravel = 7, hoopRadius = 7.2, shellScale = 1.0
 Data.Camera = {
 	phi = 10,
 	fovScene = 55,
-	fovPush = 45,
-	pushEnd = 9,
+	fovPush = 34, -- face half-width at d 10.5 and aspect 2.78 = 4.25 < flat face 4.46 (4.05 x MESH_SCALE)
+	pushEnd = 10.5, -- die corners reach 7.96 x MESH_SCALE = 8.76; 1.7 studs of clearance
 	faceLockU = 0.7,
 	ringFadeGap = 2, -- LocalTransparencyModifier = clamp01((tube + gap - dmin) / span)
 	ringFadeSpan = 1.5,
 	orbitYaw = 18,
 	drift = 0.9, -- studs of one-way sideways camera creep during the climb
 	poses = {
-		W = { d = 51.2, aimY = -4.0 },
-		E = { d = 45.9, aimY = -2.0 },
-		M = { d = 40.0, aimY = -1.0 },
-		M39 = { d = 39.0, aimY = -1.0 },
-		M38 = { d = 38.0, aimY = -1.0 },
-		MS = { d = 40.0, aimY = 1.5 },
-		P = { d = 9.0, aimY = 0.0 },
+		W = { d = 52.0, aimY = -4.0 },
+		E = { d = 47.0, aimY = -2.0 },
+		M = { d = 44.0, aimY = 0.0 },
+		M39 = { d = 43.6, aimY = 0.0 },
+		M38 = { d = 43.2, aimY = 0.0 },
+		MS = { d = 46.0, aimY = 1.5 },
+		P = { d = 10.5, aimY = 0.0 },
 	},
 }
 
--- n0: ring normal in L (deployed client normals mapped (x, y, z) -> (-x, y, -z)); local: the same normal in the ring's
--- own pivot frame (RollingStation.client.luau RINGS), used for ring points on the real part.
+-- n0: ring normal in L (deployed client normals mapped (x, y, z) -> (-x, y, -z)); nLocal: the same normal in the
+-- ring's own pivot frame, used for ring points on the real part. Each ring is centred on the die centre and its plane
+-- revolves about `axis` (frame L, through the die centre, near the ring plane) at rpm x the ring clock multiplier, all
+-- in one sense: rotation = AxisAngle(axis, rpm * 2pi/60 * s) * the captured rotation. clearance: design-unit gap of the
+-- tube to the die at any ring angle and die orientation (R - tube - die circumradius; _roll_job/rings_check.py).
 Data.Rings = {
 	GoldA = {
 		R = 15.2,
 		tube = 1.15,
 		n0 = { 0, 0.99255, 0.12187 },
 		nLocal = { 0, 0.99255, -0.12187 },
-		spin = 8.0,
-		cone = 65,
-		pper = 12.0,
-		amp = { 3.0, 5.0 },
-		cper = 6.0,
-		ph = 0.0,
-		dir = 1,
-		clearance = 1.49,
+		axis = { 1, 0.25, 0 },
+		rpm = 12,
+		clearance = 6.085,
 		trailWidth = 0.9,
 	},
 	GoldB = {
@@ -147,14 +145,9 @@ Data.Rings = {
 		tube = 0.95,
 		n0 = { -0.72327, 0.46947, -0.50644 },
 		nLocal = { 0.72327, 0.46947, 0.50644 },
-		spin = 8.0,
-		cone = 45,
-		pper = 6.0,
-		amp = { 1.5, 2.6 },
-		cper = 4.0,
-		ph = 2.0,
-		dir = 1,
-		clearance = 0.982,
+		axis = { 0.3, 1, 0.5 },
+		rpm = 15,
+		clearance = 3.485,
 		trailWidth = 0.7,
 	},
 	Purple = {
@@ -162,23 +155,21 @@ Data.Rings = {
 		tube = 0.90,
 		n0 = { -0.35355, 0.70711, 0.61237 },
 		nLocal = { 0.35355, 0.70711, -0.61237 },
-		spin = 4.0,
-		cone = 40,
-		pper = 3.0,
-		amp = { 0.0, 0.0 },
-		cper = 3.0,
-		ph = 1.0,
-		dir = 1,
+		axis = { 0.7, -0.15, 0.7 },
+		rpm = 20,
 		clearance = 0.735,
 		trailWidth = 0.5,
 	},
 }
 Data.RING_NAMES = { "GoldA", "GoldB", "Purple" }
-Data.EllipseX = { 1, 0, 0 }
-Data.EllipseDepth = { 0, 0.1736, 0.9848 }
+-- Station meshes are imported at 1.1x (MeshPart Size / MeshSize): ring and die sizes here are design units, world
+-- studs = design x MESH_SCALE (trail carriers and the near-camera ring fade use world radii).
+Data.MESH_SCALE = 1.1
+-- Camera depth axis in L (the wide shots look along -DepthAxis): a ring tip crossing 0 upward swings in front (whoosh).
+Data.DepthAxis = { 0, 0.1736, 0.9848 }
 Data.BuildBoost = { density = 1.25, brightness = 0.1 }
 -- Tumble: one fixed axis (turn 0), omega = baseRad x the ring multiplier, so it can only rise and never reverse.
-Data.Tumble = { axis = { 0.35, 1, 0.2 }, turn = 0, baseRad = 1.6, reducedRad = 0.8 }
+Data.Tumble = { axis = { 0.35, 1, 0.2 }, turn = 0, baseRad = 3.2, reducedRad = 0.8 }
 -- Spin ramp: ring clock multiplier and tumble rise continuously (exponential in tau) from m0 to peak[rarity] at rampEnd
 -- (= the start of the push), never stepping or dropping. Secret reaches the Mythic peak at 2.6, then keeps rising by
 -- secretTail until the cut.
@@ -186,8 +177,8 @@ Data.Ramp = {
 	m0 = 1.0,
 	peak = { Common = 4.5, Rare = 6, Epic = 8, Legendary = 10, Mythic = 13, Secret = 13 },
 	rampEnd = { Common = 1.5, Rare = 2.2, Epic = 3.2, Legendary = 4.5, Mythic = 5.5, Secret = 2.6 },
-	secretTail = 1.15, -- 13 x 1.15 x tumble 1.6 = 23.9 rad/s, under the 24 rad/s (60 fps aliasing) cap
-	maxOmega = 24,
+	secretTail = 1.15, -- 13 x 1.15 x tumble 3.2 = 47.8 rad/s (0.8 rad/frame at 60 fps), under the 48 rad/s cap
+	maxOmega = 48,
 }
 Data.ReducedRingMult = 0.5
 

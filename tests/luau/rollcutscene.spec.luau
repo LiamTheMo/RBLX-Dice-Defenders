@@ -1,5 +1,5 @@
 -- Roll cutscene: timeline data is contiguous and inside each total, the hold-until-known clock, deadlines, camera
--- continuity and poses (design.json), push end, face lock, ring orbit start pose and clearance (orbit_check port), pip
+-- continuity and poses (design.json), push end, face lock, ring revolve pose, clearance and framing (rings_check), pip
 -- contrast, overlay / Secret track, and the VFX peak cost per tier within the hard budgets.
 
 local Cut = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Roll.Cutscene
@@ -153,11 +153,11 @@ end)
 test("pose positions match design.json (lifted D)", function()
 	local D = { 0, Data.LIFT, 0 }
 	local want = {
-		W = { 0, 6.39, 50.42 },
-		E = { 0, 7.47, 45.20 },
-		M = { 0, 7.45, 39.39 },
-		MS = { 0, 9.95, 39.39 },
-		P = { 0, 3.06, 8.86 },
+		W = { 0, 6.53, 51.21 },
+		E = { 0, 7.66, 46.29 },
+		M = { 0, 9.14, 43.33 },
+		MS = { 0, 10.99, 45.30 },
+		P = { 0, 3.32, 10.34 },
 	}
 	for name, w in want do
 		local pos = Logic.Pose(name, D)
@@ -165,12 +165,15 @@ test("pose positions match design.json (lifted D)", function()
 	end
 end)
 
-test("push ends at 9 studs and FOV 45; orbit yaw returns to 0", function()
-	local d, aimY, fov = Logic.PushAt(1, 40, -1)
-	expectEq(d, 9, "dist")
+test("push ends at 10.5 studs and FOV 34; orbit yaw returns to 0", function()
+	local d, aimY, fov = Logic.PushAt(1, 43, 0)
+	expectEq(d, 10.5, "dist")
 	expectEq(aimY, 0, "aim")
-	expectEq(fov, 45, "fov")
-	expect(9 > Data.DIE_CIRCUM + 0.5, "no clip at any die orientation")
+	expectEq(fov, 34, "fov")
+	expect(d > Data.DIE_CIRCUM * Data.MESH_SCALE + 0.5, "no clip at any die orientation (scaled corners)")
+	local flat = (Data.DIE_HALF - Data.DIE_BEVEL) * Data.MESH_SCALE
+	local faceDist = d - Data.DIE_HALF * Data.MESH_SCALE
+	expect(faceDist * math.tan(math.rad(fov / 2)) * 2.78 <= flat, "one face fills the viewport up to aspect 2.78")
 	expect(near(Logic.OrbitYaw(0), 0) and near(Logic.OrbitYaw(1), 0), "orbit ends")
 	expect(near(Logic.OrbitYaw(0.5), 18), "orbit peak 18")
 end)
@@ -201,38 +204,98 @@ test("pip colour takes the higher contrast and matches the stage table", functio
 	end
 end)
 
-test("rings start exactly at the captured pose and keep their normals", function()
-	local D = { 0, 0, 0 }
+test("rings start at the captured pose, stay centred on the die and revolve about an in-plane axis", function()
+	local D = { 0.3, 1.2, -0.4 }
 	for _, name in Data.RING_NAMES do
 		local ring = Data.Rings[name]
-		local c, rot = Logic.RingFrame(ring, 0, D, 0)
+		local c, rot = Logic.RingFrame(ring, 0, D)
 		expect(vnear(c, D), name .. " centre")
 		for i = 1, 9 do
 			expect(near(rot[i], Logic.IDENTITY[i], 1e-9), name .. " rotation " .. i)
 		end
 		local n = ring.n0
 		expect(vnear(n, { -ring.nLocal[1], ring.nLocal[2], -ring.nLocal[3] }), name .. " n0 is the client normal in L")
-		-- the ring rotation carries n0 onto the orbit normal
-		local _, nNow = Logic.RingState(ring, 3.7, 1)
-		local _, r2 = Logic.RingFrame(ring, 3.7, D, 1)
-		expect(vnear(Logic.MulMV(r2, Logic.Unit(n)), nNow, 1e-6), name .. " normal follows the orbit")
+		local ax = Logic.Unit(ring.axis)
+		-- axis near the ring plane (not the ring's own normal), so the revolve is visible
+		expect(
+			math.abs(Logic.Dot(ax, Logic.Unit(n))) < math.sin(math.rad(15)),
+			name .. " axis within 15 deg of the plane"
+		)
+		for _, s in { 0.37, 3.7, 41.3 } do
+			local cs, r2 = Logic.RingFrame(ring, s, D)
+			expect(vnear(cs, D), name .. " centre fixed on D at s " .. s)
+			expect(vnear(Logic.MulMV(r2, Logic.Unit(n)), Logic.RingNormal(ring, s), 1e-9), name .. " normal at " .. s)
+			expect(vnear(Logic.MulMV(r2, ax), ax, 1e-9), name .. " rotation is about the axis")
+		end
+		-- the sweep tip swings in front of and behind the die every revolution
+		local lo, hi = math.huge, -math.huge
+		for i = 0, 59 do
+			local dd = Logic.RingDepth(ring, (60 / ring.rpm) * i / 60)
+			lo, hi = math.min(lo, dd), math.max(hi, dd)
+		end
+		expect(lo < -0.5 and hi > 0.5, name .. " passes in front and behind " .. lo .. " " .. hi)
 	end
 end)
 
-test("ring tubes clear the die by >= 0.6 over a full period (orbit_check)", function()
+test("ring tubes clear the die by >= 0.6 at every ring angle and die orientation", function()
 	local rots = {
 		Logic.IDENTITY,
 		Logic.AxisAngle({ 1, 2, 3 }, 0.9),
 		Logic.AxisAngle({ -2, 1, 0.5 }, 2.3),
 		Logic.AxisAngle({ 0.2, -1, 1 }, 4.0),
+		Logic.AxisAngle({ 1, 1, 1 }, math.rad(54.7)), -- a corner on the ring plane
 	}
 	for _, name in Data.RING_NAMES do
+		local ring = Data.Rings[name]
 		local worst = math.huge
 		for _, R in rots do
-			worst = math.min(worst, Logic.Clearance(name, R, 120, 180))
+			worst = math.min(worst, Logic.Clearance(name, R, 96, 180))
 		end
 		expect(worst >= Data.MIN_CLEAR, name .. " clearance " .. worst)
-		expect(worst >= Data.Rings[name].clearance - 0.05, name .. " no worse than the design value " .. worst)
+		expect(worst >= ring.clearance - 0.01, name .. " no worse than the design value " .. worst)
+		-- analytic bound: a centred ring keeps every point at R; the die fits its circumsphere
+		local circum = math.sqrt(3) * (Data.DIE_HALF - Data.DIE_BEVEL) + Data.DIE_BEVEL
+		expect(ring.R - ring.tube - circum >= Data.MIN_CLEAR, name .. " analytic clearance")
+	end
+end)
+
+test("cutscene frames: rings clear the tumbling die for every rarity, speed and the Secret tail", function()
+	local dt = 1 / 60
+	for name, total in TOTALS do
+		local s, m, w = 0, Data.Ramp.m0, 0
+		local R = Logic.IDENTITY
+		local worst, lastA = math.huge, {}
+		local tauEnd = if name == "Secret" then Data.Rarities.Secret.cut else total
+		for f = 1, math.floor(tauEnd / dt) do
+			local tau = f * dt
+			m = Logic.Approach(m, Logic.SpeedAt(name, tau), dt)
+			s = Logic.Advance(s, dt, m)
+			w = Logic.Approach(w, Logic.TumbleAt(name, tau), dt)
+			R = Logic.TumbleStep(R, Logic.TumbleAxis(s), w, dt)
+			for _, rn in Data.RING_NAMES do
+				local a = Logic.RingAngle(Data.Rings[rn], s)
+				local step = a - (lastA[rn] or 0)
+				expect(step >= 0 and step < 0.6, rn .. " one sense, no wagon-wheel at " .. name .. " " .. tau)
+				lastA[rn] = a
+				if f % 3 == 0 then
+					worst = math.min(worst, Logic.ClearanceAt(rn, s, R, 48))
+				end
+			end
+		end
+		expect(worst >= Data.MIN_CLEAR, name .. " frame clearance " .. worst)
+	end
+end)
+
+test("ring A (world reach 19.25 around the die centre) fits the wide shots at FOV 55", function()
+	local D = { 0, Data.LIFT, 0 }
+	local REACH = 19.25 -- ring A mesh ornaments incl. MESH_SCALE (torus alone 17.98); FOV is vertical, so this also binds at 2.16:1
+	local half = Data.Camera.fovScene / 2
+	for _, pose in { "W", "E", "M", "M39", "M38", "MS" } do
+		local pos, aim = Logic.Pose(pose, D)
+		local toD, look = Logic.Sub(D, pos), Logic.Unit(Logic.Sub(aim, pos))
+		local off = math.deg(math.acos(math.clamp(Logic.Dot(Logic.Unit(toD), look), -1, 1)))
+		local ang = math.deg(math.asin(REACH / Logic.Len(toD)))
+		expect(off + ang <= half, pose .. " ring A reaches " .. off + ang .. " deg")
 	end
 end)
 
@@ -263,10 +326,12 @@ test("spin speed rises continuously: never steps, never falls, ends fastest", fu
 	expectEq(Logic.SpeedAt(nil, 0.2), 1.0, "unknown rarity: base")
 end)
 
-test("everything spins one way: all ring dirs equal, tumble axis fixed", function()
+test("everything spins one way: ring rates positive and faster outward-in, tumble axis fixed", function()
 	for _, name in Data.RING_NAMES do
-		expectEq(Data.Rings[name].dir, 1, name .. " dir")
+		expect(Data.Rings[name].rpm > 0, name .. " rpm")
+		expect(Logic.RingAngle(Data.Rings[name], 2) > Logic.RingAngle(Data.Rings[name], 1), name .. " angle rises")
 	end
+	expect(Data.Rings.GoldA.rpm < Data.Rings.GoldB.rpm and Data.Rings.GoldB.rpm < Data.Rings.Purple.rpm, "rates")
 	local a0, a1 = Logic.TumbleAxis(0), Logic.TumbleAxis(7.3)
 	expect(vnear(a0, a1), "tumble axis does not move")
 	expect(Logic.TumbleAt("Legendary", 2) > 0, "omega positive")
@@ -314,7 +379,7 @@ test("colour stages hold >= 0.6 s, sweep >= 0.5 s, the final colour lands last, 
 end)
 
 test("stage, lift and colour curves", function()
-	expect(near(Logic.TumbleAt("Mythic", 3.0), 1.6 * Logic.SpeedAt("Mythic", 3.0)), "omega = base x mult")
+	expect(near(Logic.TumbleAt("Mythic", 3.0), 3.2 * Logic.SpeedAt("Mythic", 3.0)), "omega = base x mult")
 	expectEq(Logic.TumbleAt("Mythic", 0), 0, "tumble ramps from 0")
 	local lift, k = Logic.LiftAt("Common", 0)
 	expect(lift == 0 and k == 0, "lift starts at rest")

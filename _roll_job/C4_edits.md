@@ -13,3 +13,6 @@ Roll.luau: +require RollCutsceneLogic; `endCut` and `onDone` call `RollCutsceneS
 
 ## Speed + score move (D_speed_sound)
 Roll.luau: -require RollCutsceneLogic; removed the 3 StopTrack/PlayTrack hunks (endCut keeps Abort, onDone, "playing" branch now just `local rem = RollCutscene.Known(a.result)`). The director (RollCutscene Known/finish/Skip/SetTime/Pause/SetSpeed) now owns the score.
+
+## ROLL MAX gate + 8-wide reveal (UI agent, 2026-11-30)
+Roll.luau: removed `result` + view:SetPop calls (featured panel no longer swaps to the rolled die; SetFeatured(RollLogic.featured(pool)) always, starter keeps its STARTER DICE title); in OnRoll a branch `isMax and not RollLogic.maxUsable(count)` toasts "Need gems for 11+ rolls". RollLogic: MAX_MIN=10, maxUsable, buttons MAX Enabled only above 10. View: MAX label only when usable; SetPop/pop fade removed. RollRevealLogic/View: 8 columns, vertical scroll, tap-vs-drag, auto-follow.

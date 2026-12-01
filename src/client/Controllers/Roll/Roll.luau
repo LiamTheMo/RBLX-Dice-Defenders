@@ -1,8 +1,8 @@
 -- Roll menu controller: one Shell (banner, close, STANDARD / EVENT tabs) hosting the Roll View.
 -- Roll.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
--- Renders the server's numbers only: odds, prices, pity max and featured dice from Catalog.Roll, Gems / pity count /
--- RollAllowed from Meta. ROLL 1 / ROLL 10 send Roll(pool, count); the draw arrives as RollResult (shown in the featured
--- panel as "YOUR ROLL" until the menu closes, plus a toast). Not allowed (paid random items policy): buttons off and
+-- Renders the server's numbers only: odds, prices, pity max from Catalog.Roll, Gems / pity count /
+-- RollAllowed from Meta. ROLL 1 / ROLL 10 send Roll(pool, count); ROLL MAX only above 10 affordable rolls; the draw arrives as RollResult (the
+-- reveal popup, plus a toast; the featured-dice panel never changes with a roll). Not allowed (paid random items policy): buttons off and
 -- "Not available in your region". The EVENT tab shows "No event right now"; no rotation timer exists (plan A8), so none is drawn and the tab row has no gap for one.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -45,7 +45,6 @@ function Roll.new(parent, deps)
 	shell:SetTabs({ { Id = "Standard", Label = "STANDARD" }, { Id = "Event", Label = "EVENT" } })
 	local view = View.new(shell.Slots.Content)
 
-	local result -- the last RollResult of this opening (shown in the featured panel until the menu closes)
 	local shown -- the Catalog / Meta fields the last render drew
 	local function starterRoll(meta)
 		local tutorial = meta and meta.Tutorial
@@ -84,10 +83,7 @@ function Roll.new(parent, deps)
 		shown = key
 		local starter = starterRoll(NetClient.LastMeta)
 		if starter then
-			view:SetFeatured(
-				if result then RollLogic.resultTiles(result.Results) else {},
-				`STARTER DICE {starter.Rolls}/{starter.RollCount}`
-			)
+			view:SetFeatured(RollLogic.featured(pool), `STARTER DICE {starter.Rolls}/{starter.RollCount}`)
 			view:SetOdds({ { Rarity = "Common", Pct = 100, Text = "100%" } })
 			view:SetPity({ Count = starter.Rolls, Max = starter.RollCount, Rarity = "Starter" })
 			view:SetButtons({
@@ -99,11 +95,7 @@ function Roll.new(parent, deps)
 			view:SetNotice("starter")
 			return
 		end
-		if result then
-			view:SetFeatured(RollLogic.resultTiles(result.Results), "YOUR ROLL")
-		else
-			view:SetFeatured(RollLogic.featured(pool))
-		end
+		view:SetFeatured(RollLogic.featured(pool))
 		view:SetOdds(RollLogic.oddsRows(pool))
 		view:SetPity(if pool then { Count = pity, Max = pool.Pity.Max, Rarity = pool.Pity.Rarity } else nil)
 		view:SetButtons(RollLogic.buttons(pool, gems, allowed, discount(), maxCap()))
@@ -166,7 +158,6 @@ function Roll.new(parent, deps)
 			if a.late then -- paid for after the flow moved on: always toast, show it only in an open, idle menu
 				deps.toast(RollLogic.resultToast(a.late.Results))
 				if shell:IsOpen() and flow:IsIdle() then
-					result = a.late
 					render()
 				end
 			elseif a.show == "playing" then
@@ -192,9 +183,7 @@ function Roll.new(parent, deps)
 					endCut() -- watchdog
 				end
 				deps.toast(RollLogic.resultToast(a.result.Results))
-				result = a.result
 				view:SetRolling(nil)
-				view:SetPop(SettingsLogic.get("reducedMotion") ~= true)
 				render()
 				RollRevealView.Show(
 					shell.Bag,
@@ -206,7 +195,6 @@ function Roll.new(parent, deps)
 					endCut() -- error / timeout / stale: restore under the existing toast
 				end
 				view:SetRolling(nil)
-				view:SetPop(false)
 				render() -- buttons back to the current Meta's state
 			end
 		end
@@ -234,6 +222,9 @@ function Roll.new(parent, deps)
 			return
 		elseif not starter and meta.RollAllowed ~= true then
 			deps.toast(REPLIES.Restricted)
+			return
+		elseif isMax and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
+			deps.toast(`Need gems for {RollLogic.MAX_MIN + 1}+ rolls`)
 			return
 		elseif not starter and not RollLogic.canAfford(meta.Gems, RollLogic.price(pool, count, discount())) then
 			deps.toast(REPLIES.Insufficient)
@@ -322,9 +313,7 @@ function Roll.new(parent, deps)
 		end
 		endCut()
 		view:SetRolling(nil)
-		view:SetPop(false)
 		RollRevealView.Close()
-		result = nil -- the next opening shows the featured dice again
 		if closed and closed.late then -- paid for but closed before the reveal: still tell the player
 			deps.toast(RollLogic.resultToast(closed.late.Results))
 		end
