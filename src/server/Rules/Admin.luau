@@ -8,7 +8,7 @@ local Validate = require(script.Parent.Validate)
 local Admin = {}
 local ALLOWED_USERS = table.freeze({ [855002824] = true })
 local CATALOGS =
-	{ Dice = Dice.Types, Materials = Inventory.Materials, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
+	{ Dice = Dice.Types, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
 local COUNTERS = { Gold = true, Gems = true, Xp = true, MP = true }
 
 function Admin.IsAllowed(userId: number): boolean
@@ -106,9 +106,6 @@ function Admin.Apply(profile, action, kind, id, quantity)
 		return true
 	end
 	local ok, code = Rewards.Apply(profile, { [kind] = { [id] = -quantity } })
-	if ok and profile[kind][id] == nil then
-		profile.Locked[id] = nil
-	end
 	return ok, code
 end
 

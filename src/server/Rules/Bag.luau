@@ -1,4 +1,4 @@
--- The BagAction rule (docs/_archive/MVP.md "Remotes"): sell, use, lock and unlock Materials and Items; equip and
+-- The BagAction rule (docs/_archive/MVP.md "Remotes"): sell, use, lock and unlock Items (tablets included); equip and
 -- unequip Cosmetics. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
 -- one Rewards.Apply bundle), so a rejection leaves the profile untouched. Prices and Use bundles come
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
@@ -12,36 +12,32 @@ local Bag = {}
 
 Bag.MAX_QTY = 1_000_000 -- per request; the client's stepper mirrors it (BagLogic.MAX_QTY)
 
-local ACTIONS = { Sell = true, Use = true, Lock = true, Unlock = true, Equip = true, Unequip = true, Tablet = true }
+local ACTIONS = { Sell = true, Use = true, Equip = true, Unequip = true, Tablet = true }
 
 -- RemoteGuard validator for (action, id, qty): a known action; id a string of 0..16 bytes, "" only with
--- Unequip (= unequip all); qty an integer in 1..MAX_QTY, and 1 unless the action is Sell or Use.
+-- Unequip (= unequip all); qty an integer in 1..MAX_QTY, and 1 unless the action is Sell, Use or Tablet.
 function Bag.Shape(action: any, id: any, qty: any): boolean
 	if type(action) ~= "string" or ACTIONS[action] == nil then
 		return false
 	elseif type(id) ~= "string" or #id > 16 or (id == "" and action ~= "Unequip") then
 		return false
 	end
-	return Validate.IsInt(qty, 1, Bag.MAX_QTY) and (qty == 1 or action == "Sell" or action == "Use")
+	return Validate.IsInt(qty, 1, Bag.MAX_QTY) and (qty == 1 or action == "Sell" or action == "Use" or action == "Tablet")
 end
 
--- ("Materials" | "Items", config entry) for a stackable id, else nil.
+-- ("Items", config entry) for a stackable id, else nil.
 local function stack(id: string): (string?, any)
-	if Inventory.Materials[id] then
-		return "Materials", Inventory.Materials[id]
-	elseif Inventory.Items[id] then
+	if Inventory.Items[id] then
 		return "Items", Inventory.Items[id]
 	end
 	return nil, nil
 end
 
--- NotOwned, Locked or Insufficient for spending `qty` of a stack, else nil.
+-- NotOwned or Insufficient for spending `qty` of a stack, else nil.
 local function spendable(profile, kind: string, id: string, qty: number): string?
 	local owned = profile[kind][id]
 	if owned == nil then
 		return "NotOwned"
-	elseif profile.Locked[id] then
-		return "Locked"
 	elseif type(owned) ~= "number" or owned < qty then
 		return "Insufficient"
 	end
@@ -88,8 +84,8 @@ local function use(profile, id: string, qty: number): (boolean, string?)
 	return Rewards.Apply(profile, bundle)
 end
 
--- Tablet: `id` is an owned die; one tablet of that die's rarity becomes one spare copy of it.
-local function tablet(profile, dieId: string): (boolean, string?)
+-- Tablet: `id` is an owned die; `qty` tablets of that die's rarity each become one spare copy of it.
+local function tablet(profile, dieId: string, qty: number): (boolean, string?)
 	local die = Dice.Types[dieId]
 	if die == nil then
 		return false, "UnknownItem"
@@ -100,22 +96,11 @@ local function tablet(profile, dieId: string): (boolean, string?)
 	if tabletId == nil then
 		return false, "UnknownItem"
 	end
-	local refused = spendable(profile, "Materials", tabletId, 1)
+	local refused = spendable(profile, "Items", tabletId, qty)
 	if refused then
 		return false, refused
 	end
-	return Rewards.Apply(profile, { Dice = { [dieId] = 1 }, Materials = { [tabletId] = -1 } })
-end
-
-local function lock(profile, id: string, on: boolean): (boolean, string?)
-	local kind = stack(id) -- cosmetics and dice have no lock
-	if kind == nil then
-		return false, "UnknownItem"
-	elseif profile[kind][id] == nil then
-		return false, "NotOwned"
-	end
-	profile.Locked[id] = if on then true else nil
-	return true, nil
+	return Rewards.Apply(profile, { Dice = { [dieId] = qty }, Items = { [tabletId] = -qty } })
 end
 
 local function equip(profile, id: string): (boolean, string?)
@@ -145,7 +130,7 @@ local function unequip(profile, id: string): (boolean, string?)
 	return true, nil
 end
 
--- Runs one Shape-valid BagAction. Codes: UnknownItem, NotOwned, Insufficient, Locked, NotSellable,
+-- Runs one Shape-valid BagAction. Codes: UnknownItem, NotOwned, Insufficient, NotSellable,
 -- NotUsable, Overflow (or another Rewards.Apply code for a corrupt stored value).
 function Bag.Act(profile: any, action: string, id: string, qty: number): (boolean, string?)
 	if action == "Sell" then
@@ -153,9 +138,7 @@ function Bag.Act(profile: any, action: string, id: string, qty: number): (boolea
 	elseif action == "Use" then
 		return use(profile, id, qty)
 	elseif action == "Tablet" then
-		return tablet(profile, id)
-	elseif action == "Lock" or action == "Unlock" then
-		return lock(profile, id, action == "Lock")
+		return tablet(profile, id, qty)
 	elseif action == "Equip" then
 		return equip(profile, id)
 	elseif action == "Unequip" then

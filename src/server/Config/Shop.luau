@@ -33,7 +33,7 @@ local list = {
 		Name = "20 Fragments",
 		Currency = "Gold",
 		Price = 100, -- *tune*
-		Grant = { Materials = table.freeze({ Fragment = 20 }) },
+		Grant = { Items = table.freeze({ Fragment = 20 }) },
 	}),
 	offer({
 		Id = "XpTome3",

@@ -171,8 +171,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, {}, "Fragment", 1),
 			P(1, "Sell", "", 1), -- "" only with Unequip
 			P(1, "Use", "", 1),
-			P(1, "Lock", "", 1),
-			P(1, "Unlock", "", 1),
+			P(1, "Use", "", 1),
+			P(1, "Use", "", 1),
 			P(1, "Equip", "", 1),
 			P(1, "Sell", ("x"):rep(17), 1),
 			P(1, "Sell", 5, 1),
@@ -186,8 +186,6 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Sell", "Fragment", 1e7),
 			P(1, "Sell", "Fragment", "1"),
 			P(1, "Sell", "Fragment", nil),
-			P(1, "Lock", "Fragment", 2), -- qty is 1 unless Sell or Use
-			P(1, "Unlock", "Fragment", 2),
 			P(1, "Equip", "ThornDice", 2),
 			P(1, "Unequip", "ThornDice", 2),
 			P(1, "Unequip", "", 2),
@@ -745,7 +743,7 @@ test("BagAction passes action, id and qty through; edge shapes are well formed",
 	expect(got.n == 3 and got[1] == "Sell" and got[2] == "Fragment" and got[3] == 3, "args passed")
 	expect(env.call(owner, "BagAction", 2, "Use", "XpTome", 1e6), "qty 1e6")
 	expect(env.call(owner, "BagAction", 3, "Unequip", "", 1), "Unequip all")
-	expect(env.call(owner, "BagAction", 4, "Lock", ("x"):rep(16), 1), "16-byte id (unknown ids are the rule's job)")
+	expect(env.call(owner, "BagAction", 4, "Use", ("x"):rep(16), 1), "16-byte id (unknown ids are the rule's job)")
 	expectEq(env.guard:Violations(owner), 0, "no violations")
 end)
 
@@ -756,7 +754,7 @@ test("BagAction bucket is burst 6 at 3/s; soft codes are not counted; NetClient'
 	local seq = 0
 	local function raw()
 		seq += 1
-		return env.guard:Call(owner, "BagAction", env.handler, seq, "Lock", "Fragment", 1)
+		return env.guard:Call(owner, "BagAction", env.handler, seq, "Use", "Fragment", 1)
 	end
 	for i = 1, 6 do
 		expect(raw(), "burst " .. i)

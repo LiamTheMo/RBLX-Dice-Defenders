@@ -20,7 +20,7 @@ local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 15
+ProfileSchema.VERSION = 16
 
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
 
@@ -104,7 +104,6 @@ function ProfileSchema.Default()
 		Redeemed = {},
 		Gems = LEGACY_STARTER_GEMS,
 		Xp = 0,
-		Materials = {},
 		Items = {},
 		Cosmetics = { Owned = {}, Equipped = {} },
 		Stats = { Kills = 0, Wins = 0, Rolls = 0 },
@@ -114,7 +113,6 @@ function ProfileSchema.Default()
 		Achievements = {},
 		Mastery = {},
 		Settings = {},
-		Locked = {},
 		RollPity = cleanRollPity(nil),
 		Purchases = {},
 		Receipts = {},
@@ -327,6 +325,20 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		end
 		return data
 	end,
+	-- v15 -> v16: Materials fold into Items (one stackable pool); a saved Materials count adds onto the same id.
+	[15] = function(data)
+		local items = if type(data.Items) == "table" then data.Items else {}
+		if type(data.Materials) == "table" then
+			for id, n in data.Materials do
+				if Validate.IsInt(n, 1, Validate.MAX_INT) then
+					local have = if Validate.IsInt(items[id], 1, Validate.MAX_INT) then items[id] else 0
+					items[id] = math.min(have + n, Validate.MAX_INT)
+				end
+			end
+		end
+		data.Items, data.Materials = items, nil
+		return data
+	end,
 }
 
 local function count(value: any): number
@@ -406,21 +418,6 @@ local function cleanCosmetics(stored: any)
 		end
 	end
 	return { Owned = owned, Equipped = equipped }
-end
-
--- Locked Material and Item ids: `true` flags only; walks the catalogue like cleanCounts.
-local function cleanLocked(stored: any)
-	local locked = {}
-	if type(stored) == "table" then
-		for _, catalog in { Inventory.Materials, Inventory.Items } do
-			for id in catalog do
-				if stored[id] == true then
-					locked[id] = true
-				end
-			end
-		end
-	end
-	return locked
 end
 
 local function cleanDaily(stored: any)
@@ -570,7 +567,6 @@ function ProfileSchema.Migrate(stored: any)
 		Redeemed = cleanRedeemed(data.Redeemed),
 		Gems = count(data.Gems),
 		Xp = count(data.Xp),
-		Materials = cleanCounts(data.Materials, Inventory.Materials),
 		Items = cleanCounts(data.Items, Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),
 		Stats = { Kills = count(stats.Kills), Wins = count(stats.Wins), Rolls = count(stats.Rolls) },
@@ -583,7 +579,6 @@ function ProfileSchema.Migrate(stored: any)
 		Achievements = cleanFlags(data.Achievements, Achievements.List),
 		Mastery = cleanMastery(data.Mastery),
 		Settings = cleanSettings(data.Settings),
-		Locked = cleanLocked(data.Locked),
 		RollPity = cleanRollPity(data.RollPity),
 		Purchases = cleanPurchases(data.Purchases),
 		Receipts = cleanReceipts(data.Receipts),

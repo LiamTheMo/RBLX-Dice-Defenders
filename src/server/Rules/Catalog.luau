@@ -4,7 +4,6 @@
 -- redeem code list.
 --   { StarterDeck = { ids }, Dice = {{Id, Name, Rarity, Damage, Rate, AttackSpeed, Aura?, Description?, Stats?}},
 --     PowerUp = { Max, Costs, DamagePerTier },
---     Materials = {{Id, Name, Rarity, Description, Sell?}},
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
 --     Daily = { Days = {{Day, Chest?, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
@@ -127,9 +126,6 @@ function Catalog.Build()
 				ClassStats = classStats(id, t.rarity),
 			}
 		end),
-		Materials = rows(Inventory.Materials, function(id, m)
-			return { Id = id, Name = m.Name, Rarity = m.Rarity, Description = m.Description, Sell = m.Sell }
-		end),
 		Items = rows(Inventory.Items, function(id, item)
 			return {
 				Id = id,
@@ -193,7 +189,7 @@ function Catalog.Build()
 				Gold = reward.goldPerWave,
 				Gems = Balance.WaveGems[1].wave,
 				Xp = reward.xpPerWave,
-				Materials = { Fragment = reward.fragmentsPerWave },
+				Items = { Fragment = reward.fragmentsPerWave },
 			}),
 			BossWave = Rewards.Lines({ Gems = Balance.WaveGems[1].boss }),
 		},

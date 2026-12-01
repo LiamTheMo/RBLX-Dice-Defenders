@@ -31,8 +31,7 @@ local function newProfile()
 		Gold = 100,
 		Gems = 10,
 		Xp = 0,
-		Materials = { Fragment = 3 },
-		Items = { XpTome = 1 },
+		Items = { Fragment = 3, XpTome = 1 },
 		Dice = { C01 = { Level = 2, Copies = 4 } },
 		Cosmetics = { Owned = {} },
 	}
@@ -51,8 +50,7 @@ test("every kind of reward applies", function()
 		Gold = 50,
 		Gems = 5,
 		Xp = 30,
-		Materials = { Fragment = 2 },
-		Items = { XpTome = 1, GoldPouch = 2 },
+		Items = { Fragment = 2, XpTome = 1, GoldPouch = 2 },
 		Dice = { C02 = 3 },
 		Cosmetics = { ThornDice = true },
 	})
@@ -60,7 +58,7 @@ test("every kind of reward applies", function()
 	expectEq(profile.Gold, 150, "gold")
 	expectEq(profile.Gems, 15, "gems")
 	expectEq(profile.Xp, 30, "xp")
-	expectEq(profile.Materials.Fragment, 5, "material")
+	expectEq(profile.Items.Fragment, 5, "material")
 	expectEq(profile.Items.XpTome, 2, "owned item")
 	expectEq(profile.Items.GoldPouch, 2, "new item")
 	expectEq(profile.Dice.C02.Level, 1, "new die level")
@@ -71,15 +69,15 @@ end)
 
 test("costs subtract and a count reaching 0 removes its key", function()
 	local profile = newProfile()
-	expect(Rewards.Apply(profile, { Gold = -100, Materials = { Fragment = -3 }, Items = { XpTome = -1 } }), "paid")
+	expect(Rewards.Apply(profile, { Gold = -100, Items = { Fragment = -3, XpTome = -1 } }), "paid")
 	expectEq(profile.Gold, 0, "gold to zero stays a number")
-	expect(profile.Materials.Fragment == nil, "material at 0 removed")
+	expect(profile.Items.Fragment == nil, "material at 0 removed")
 	expect(profile.Items.XpTome == nil, "item at 0 removed")
-	expect(next(profile.Materials) == nil and next(profile.Items) == nil, "no empty entries left")
+	expect(next(profile.Items) == nil and next(profile.Items) == nil, "no empty entries left")
 end)
 
 test("a failing part rejects the whole bundle", function()
-	expectRejected(newProfile(), { Gold = 10, Materials = { Fragment = -5 } }, "Insufficient", "material overspend")
+	expectRejected(newProfile(), { Gold = 10, Items = { Fragment = -5 } }, "Insufficient", "material overspend")
 	expectRejected(newProfile(), { Gold = 10, Items = { GoldPouch = -1 } }, "Insufficient", "unowned item spent")
 	expectRejected(newProfile(), { Gems = -11, Xp = 5 }, "Insufficient", "gems overspend")
 	-- Many passing parts around one failing part, whatever order they are visited in.
@@ -90,7 +88,7 @@ test("a failing part rejects the whole bundle", function()
 		Items = { XpTome = 1 },
 		Dice = { C01 = 1, C02 = 1 },
 		Cosmetics = { ThornDice = true },
-		Materials = { Fragment = -5 },
+		Items = { Fragment = -5 },
 	}
 	expectRejected(newProfile(), wide, "Insufficient", "one failing part among many")
 end)
@@ -104,12 +102,11 @@ test("malformed bundles are BadBundle and change nothing", function()
 		{ "unknown top-level key", { Silver = 1 } },
 		{ "lower-case key", { gold = 1 } },
 		{ "array entry", { 5 } },
-		{ "unknown material", { Materials = { Nope = 1 } } },
-		{ "item id in Materials", { Materials = { XpTome = 1 } } },
+		{ "unknown material", { Items = { Nope = 1 } } },
 		{ "die id in Items", { Items = { C01 = 1 } } },
 		{ "item id in Dice", { Dice = { XpTome = 1 } } },
 		{ "unknown cosmetic", { Cosmetics = { Nope = true } } },
-		{ "map not a table", { Materials = 5 } },
+		{ "map not a table", { Items = 5 } },
 		{ "string amount", { Gold = "5" } },
 		{ "Xp 0", { Xp = 0 } },
 		{ "Xp negative", { Xp = -5 } },
@@ -123,7 +120,7 @@ test("malformed bundles are BadBundle and change nothing", function()
 		table.insert(bad, { "Gold " .. label, { Gold = amount } })
 		table.insert(bad, { "Gems " .. label, { Gems = amount } })
 		table.insert(bad, { "Xp " .. label, { Xp = amount } })
-		table.insert(bad, { "Materials " .. label, { Materials = { Fragment = amount } } })
+		table.insert(bad, { "Items " .. label, { Items = { Fragment = amount } } })
 		table.insert(bad, { "Items " .. label, { Items = { XpTome = amount } } })
 		table.insert(bad, { "Dice " .. label, { Dice = { C01 = amount } } })
 	end
@@ -141,8 +138,8 @@ test("a result above MAX is Overflow and changes nothing", function()
 	profile.Gold = Economy.MAX
 	expectRejected(profile, { Gems = 1, Gold = 1 }, "Overflow", "gold above MAX")
 	profile = newProfile()
-	profile.Materials.Fragment = Economy.MAX
-	expectRejected(profile, { Gold = 1, Materials = { Fragment = 1 } }, "Overflow", "material above MAX")
+	profile.Items.Fragment = Economy.MAX
+	expectRejected(profile, { Gold = 1, Items = { Fragment = 1 } }, "Overflow", "material above MAX")
 	profile = newProfile()
 	profile.Dice.C01.Copies = Economy.MAX
 	expectRejected(profile, { Gold = 1, Dice = { C01 = 1 } }, "Overflow", "copies above MAX")
@@ -161,10 +158,10 @@ test("a corrupt or missing stored value is BadAmount and changes nothing", funct
 			p.Gold = nil
 		end,
 		function(p)
-			p.Materials.Fragment = 1.5
+			p.Items.Fragment = 1.5
 		end,
 		function(p)
-			p.Materials = nil
+			p.Items = nil
 		end,
 		function(p)
 			p.Dice.C01 = 7
@@ -179,7 +176,7 @@ test("a corrupt or missing stored value is BadAmount and changes nothing", funct
 	for _, mutate in corruptions do
 		local profile = newProfile()
 		mutate(profile)
-		local bundle = { Gold = 1, Materials = { Fragment = 1 }, Dice = { C01 = 1 }, Cosmetics = { ThornDice = true } }
+		local bundle = { Gold = 1, Items = { Fragment = 1 }, Dice = { C01 = 1 }, Cosmetics = { ThornDice = true } }
 		expectRejected(profile, bundle, "BadAmount", "corrupt profile")
 	end
 	expectRejected(nil, { Gold = 1 }, "BadBundle", "nil profile")
@@ -207,7 +204,7 @@ test("Config/Inventory: ids, sell prices, use bundles and display fields", funct
 	local ranks = { Common = true, Uncommon = true, Rare = true, Epic = true, Legendary = true, Mythic = true, Secret = true }
 	local sprites = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/Bag/BagSprites"]
 	local seen, slots, count = {}, {}, 0
-	for kind, map in { Materials = Inventory.Materials, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics } do
+	for kind, map in { Items = Inventory.Items, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics } do
 		expect(table.isfrozen(map), kind .. " frozen")
 		for id, entry in map do
 			count += 1
@@ -250,7 +247,7 @@ test("tables with metatables or frozen write targets are refused before any writ
 	expectRejected(newProfile(), iter, "BadBundle", "bundle with __iter")
 	expectRejected(
 		newProfile(),
-		{ Materials = setmetatable({ Fragment = 1 }, {}) },
+		{ Items = setmetatable({ Fragment = 1 }, {}) },
 		"BadBundle",
 		"nested map with a metatable"
 	)

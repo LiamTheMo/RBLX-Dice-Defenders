@@ -7,8 +7,8 @@ local MUTED = Color3.fromRGB(166, 182, 208)
 local SURFACE = Color3.fromRGB(32, 44, 66)
 local ACCENT = Color3.fromRGB(50, 101, 166)
 local DANGER = Color3.fromRGB(148, 48, 66)
-local KINDS = { "Gold", "Gems", "Xp", "MP", "Dice", "Materials", "Items", "Cosmetics" }
-local BY_ID = { Dice = true, Materials = true, Items = true, Cosmetics = true }
+local KINDS = { "Gold", "Gems", "Xp", "MP", "Dice", "Items", "Cosmetics" }
+local BY_ID = { Dice = true, Items = true, Cosmetics = true }
 local MESSAGES = {
 	AdminBusy = "An earlier edit is still running.",
 	Forbidden = "This account has no admin access.",

@@ -36,7 +36,6 @@ function Roll.new(parent, deps)
 		end,
 		name = "Roll",
 		free = true,
-		tabW = 296, -- mockup STANDARD 296 / EVENT 284 (mean)
 		banner = { text = "ROLL" },
 	})
 	shell:SetTabs({ { Id = "Standard", Label = "STANDARD" }, { Id = "Event", Label = "EVENT" } })

@@ -119,7 +119,7 @@ test("rank gap larger than one is never paired", function()
 	local a = w.server(1)
 	local b = w.server(2)
 	a:Enqueue(player(1), info(0)) -- Bronze
-	b:Enqueue(player(2), info(700)) -- Gold
+	b:Enqueue(player(2), info(6000)) -- Gold
 	expectEq(#a:Poll(), 0, "no pair")
 	expectEq(#b:Poll(), 0, "no pair")
 	expectEq(queued(w), 2, "both still waiting")

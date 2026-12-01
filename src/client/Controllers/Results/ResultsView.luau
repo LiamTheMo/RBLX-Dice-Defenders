@@ -226,7 +226,7 @@ end
 
 function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), onSkip: () -> () })
 	local self = setmetatable(
-		{ _parent = parent, _handlers = handlers, _token = 0, _rise = {}, _counts = {}, _tweens = {} },
+		{ _parent = parent, _handlers = handlers, _token = 0, _rise = {}, _counts = {}, _tweens = {}, _pops = {} },
 		ResultsView
 	)
 	local root = make("Frame", {
@@ -540,12 +540,13 @@ local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mo
 	local d = if mode == "card" then TILE_CARD else TILE_CELL
 	local n = #tiles
 	local total = n * d.w + (n - 1) * d.gap
-	if n <= 4 then
+	local out = {}
+	if total <= w then
 		local x0 = x + (w - total) / 2
 		for i, t in tiles do
-			buildTile(self, parent, t, x0 + (i - 1) * (d.w + d.gap), y, mode)
+			table.insert(out, { tile = buildTile(self, parent, t, x0 + (i - 1) * (d.w + d.gap), y, mode) })
 		end
-		return
+		return out
 	end
 	-- inner padding keeps the tile rims unclipped; the thin bar sits in its own gutter below the tiles, inside the panel
 	local pad, lift = if mode == "card" then 4 else 3, if mode == "card" then 0 else 3
@@ -565,8 +566,11 @@ local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mo
 		ZIndex = 3,
 	}, parent)
 	for i, t in tiles do
-		buildTile(self, sf, t, pad + (i - 1) * (d.w + d.gap), pad, mode)
+		local left = pad + (i - 1) * (d.w + d.gap)
+		-- the scroller moves to the tile just popped, so each new reward is in view
+		table.insert(out, { tile = buildTile(self, sf, t, left, pad, mode), scroller = sf, reveal = left + d.w + pad - w })
 	end
+	return out
 end
 
 local function trophy(parent, h: number, x: number, y: number)
@@ -611,7 +615,7 @@ function ResultsView:_summary(v)
 			art(g, `{c[1]}_icon`, c[4], iconH, startX, 114 + (100 - iconH) / 2, nil)
 			local tx = startX + iconW + 12
 			text(g, `{c[1]}_label`, c[2], 19, tx, 128, textW, 30, { TextColor3 = SOFT }, 3)
-			local val = text(g, `{c[1]}_value`, c[3], 48, tx, 158, textW, 50, nil, 3)
+			local val = text(g, `{c[1]}_value`, c[3], 48, tx, 146, textW, 50, nil, 3)
 			val.TextColor3 = WHITE
 			gold(val)
 			count(self, val, c[3])
@@ -636,7 +640,10 @@ function ResultsView:_summary(v)
 			}, gl)
 		end
 		text(g, "Title", "RUN REWARDS", 38, GUT, fy + 8, CW, 46, nil, 4)
-		tilesRow(self, g, v.Tiles, GUT + 16, fy + 62, CW - 32, "card")
+		for _, item in tilesRow(self, g, v.Tiles, GUT + 16, fy + 62, CW - 32, "card") do
+			local scale = make("UIScale", { Scale = 1 }, item.tile)
+			table.insert(self._pops, item.scroller and { scale = scale, scroller = item.scroller, reveal = item.reveal } or { scale = scale })
+		end
 	end
 end
 
@@ -940,6 +947,7 @@ function ResultsView:Render(v, animate: boolean)
 	end
 	table.clear(self._rise)
 	table.clear(self._counts)
+	table.clear(self._pops)
 	self._level, self._lvLabel, self._xpText = nil, nil, nil
 	self:_buildHeader(v)
 	restack(self._header)
@@ -976,6 +984,12 @@ function ResultsView:Skip()
 			c.label.Text = c.final
 		end
 	end
+	for _, p in self._pops do
+		p.scale.Scale = 1
+		if p.scroller and p.scroller.Parent then
+			p.scroller.CanvasPosition = Vector2.new(math.max(0, p.reveal), 0)
+		end
+	end
 	local lv = self._level
 	if lv and lv.fill.Parent then
 		lv.fill.Size = UDim2.fromScale(lv.v.Frac, 1)
@@ -1006,6 +1020,28 @@ function ResultsView:_animate()
 	slide(self._emblem, ep - UDim2.fromOffset(0, 24), ep, 0.08)
 	for i, r in self._rise do
 		slide(r.inst, r.pos + UDim2.fromOffset(0, 14), r.pos, 0.1 + 0.06 * i)
+	end
+	-- Rewards pop in one at a time (scale 0 -> 1); an overflowing row scrolls to each new tile as it lands.
+	local POP = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	for _, p in self._pops do
+		p.scale.Scale = 0
+	end
+	for i, p in self._pops do
+		task.delay(0.45 + 0.24 * (i - 1), function()
+			if self._token ~= token or not p.scale.Parent then
+				return
+			end
+			local tw = TweenService:Create(p.scale, POP, { Scale = 1 })
+			table.insert(self._tweens, tw)
+			tw:Play()
+			if p.scroller and p.scroller.Parent then
+				local scroll = TweenService:Create(p.scroller, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {
+					CanvasPosition = Vector2.new(math.max(0, p.reveal), 0),
+				})
+				table.insert(self._tweens, scroll)
+				scroll:Play()
+			end
+		end)
 	end
 	-- Level bar: fills From -> To through each level up (segments), cosmetic; the final text is always the server's.
 	local lv = self._level

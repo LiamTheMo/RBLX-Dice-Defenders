@@ -99,7 +99,6 @@ local function nameOf(catalog: any, line: any): string
 	local list = ({
 		Die = catalog.Dice,
 		Item = catalog.Items,
-		Material = catalog.Materials,
 		Cosmetic = catalog.Cosmetics,
 	})[line.Kind]
 	for _, entry in list or {} do

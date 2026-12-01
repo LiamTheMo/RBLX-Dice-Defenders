@@ -24,8 +24,7 @@ PlayLogic.RANKS = table.freeze({
 
 -- Repeat-reward tiles. Only materials drop from a run (Verdant Fragments); the rest are placeholders marked Soon.
 PlayLogic.TILES = table.freeze({
-	table.freeze({ Label = "MATERIALS", Icon = "IconCrystals" }),
-	table.freeze({ Label = "ITEMS", Icon = "Potion", Soon = true }),
+	table.freeze({ Label = "ITEMS", Icon = "IconCrystals" }),
 	table.freeze({ Label = "COSMETICS", Icon = "Crown", Soon = true }),
 	table.freeze({ Label = "RARE DICE", Icon = "IconGalaxyDie", Soon = true }),
 })
@@ -35,7 +34,7 @@ PlayLogic.DISPLAY_WAVES = 100
 
 -- Reward kinds (Rewards.Lines): counters read as a word, the rest by their Catalog name.
 local COUNTER = { Gold = "GOLD", Gems = "GEMS", Xp = "XP" }
-local CATALOG_LIST = { Material = "Materials", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
+local CATALOG_LIST = { Material = "Items", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
 -- Row icon: the most special reward picks it (view sprite keys; Coin / Gem are the HUD's currency sprites).
 local ICON = {
 	Die = "IconGalaxyDie",
@@ -215,7 +214,7 @@ local TILE = {
 	Gold = { "GOLD", "Coin" },
 	Gems = { "GEMS", "Gem" },
 	Xp = { "XP", "BadgeXp" },
-	Material = { "MATERIALS", "IconCrystals" },
+	Item = { "ITEMS", "IconCrystals" },
 }
 function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, Text: string } }, string?)
 	local rep = catalog and catalog.Repeat

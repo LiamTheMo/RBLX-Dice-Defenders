@@ -27,7 +27,7 @@ local REWARD_ICON = {
 	Cosmetic = "CrownPlain",
 }
 local COUNTER_LABEL = { Gold = "Gold", Gems = "Gems", Xp = "XP" }
-local CATALOG_LIST = { Material = "Materials", Item = "Items", Cosmetic = "Cosmetics", Die = "Dice" }
+local CATALOG_LIST = { Material = "Items", Item = "Items", Cosmetic = "Cosmetics", Die = "Dice" }
 
 -- 2,500 / -2,500
 function QuestLogic.format(n: number): string

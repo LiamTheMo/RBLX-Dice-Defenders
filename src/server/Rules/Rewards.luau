@@ -1,8 +1,8 @@
 -- The single bundle writer: a reward or cost lands on the profile whole or not at
 -- all. Pure, no yields.
---   Bundle = { Gold?, Gems?, Xp?, Materials? = { [id] = n }, Items? = { [id] = n },
+--   Bundle = { Gold?, Gems?, Xp?, Items? = { [id] = n },
 --              Dice? = { [id] = n }, Cosmetics? = { [id] = true } }
--- Gold, Gems, Materials and Items may be negative (costs); Xp and Dice only gain.
+-- Gold, Gems and Items may be negative (costs); Xp and Dice only gain.
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Economy = require(script.Parent.Economy)
@@ -14,7 +14,6 @@ local Rewards = {}
 local COUNTERS = { Gold = -Economy.MAX, Gems = -Economy.MAX, Xp = 1 }
 -- Catalogue and lowest amount per map key (Cosmetics values are exactly true).
 local MAPS = {
-	Materials = { Inventory.Materials, -Economy.MAX },
 	Items = { Inventory.Items, -Economy.MAX },
 	Dice = { Dice.Types, 1 },
 	Cosmetics = { Inventory.Cosmetics },
@@ -111,7 +110,7 @@ end
 -- Display form of a bundle for the Catalog: {{Kind, Id?, Amount}} with counters
 -- first (Gold, Gems, Xp), then each map's ids sorted; a cosmetic's Amount is 1.
 local COUNTER_ORDER = { "Gold", "Gems", "Xp" }
-local MAP_ORDER = { { "Materials", "Material" }, { "Items", "Item" }, { "Dice", "Die" }, { "Cosmetics", "Cosmetic" } }
+local MAP_ORDER = { { "Items", "Item" }, { "Dice", "Die" }, { "Cosmetics", "Cosmetic" } }
 
 function Rewards.Lines(bundle): { any }
 	local lines = {}

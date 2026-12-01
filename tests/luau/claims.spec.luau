@@ -173,7 +173,7 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		expectEq(day.Chest == true, i == 7, "chest only on day 7 (" .. i .. ")")
 		for key, value in day.Reward do
 			expect(
-				key == "Gold" or key == "Gems" or key == "Items" or key == "Materials" or key == "Dice",
+				key == "Gold" or key == "Gems" or key == "Items" or key == "Items" or key == "Dice",
 				"kind " .. key
 			)
 			if key == "Dice" then

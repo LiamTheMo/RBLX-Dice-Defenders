@@ -24,11 +24,11 @@ Bot-vs-bot simulation: Bronze, Silver and Gold mirror matches end at about wave 
 
 ## 2. Dice Rating (`Rules/Rating.luau`)
 
-| Rank | DR range |
-|---|---|
-| Bronze | 0-299 |
-| Silver | 300-699 |
-| Gold | 700+ (DR keeps counting; no rank 4) |
+| Rank | DR range | Tiers (1000 DR each) |
+|---|---|---|
+| Bronze | 0-2999 | I 0, II 1000, III 2000 |
+| Silver | 3000-5999 | I 3000, II 4000, III 5000 |
+| Gold | 6000+ | I 6000, II 7000, III 8000+ (DR keeps counting; no rank 4) |
 
 DR starts at 0 and never goes below 0. There is no rank-down protection.
 

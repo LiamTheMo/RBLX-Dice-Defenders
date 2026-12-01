@@ -164,9 +164,9 @@ test("repeatLines: the real per-run payout, no drop odds", function()
 	end
 end)
 
-test("tiles: materials are real, the rest are Soon placeholders", function()
-	expectEq(PlayLogic.TILES[1].Label, "MATERIALS", "first")
-	expectEq(PlayLogic.TILES[1].Soon, nil, "materials drop")
+test("tiles: the item drop is real, the rest are Soon placeholders", function()
+	expectEq(PlayLogic.TILES[1].Label, "ITEMS", "first")
+	expectEq(PlayLogic.TILES[1].Soon, nil, "item drop")
 	for i = 2, #PlayLogic.TILES do
 		expectEq(PlayLogic.TILES[i].Soon, true, PlayLogic.TILES[i].Label)
 	end

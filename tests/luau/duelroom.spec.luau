@@ -18,7 +18,7 @@ local function data(players, bot)
 end
 
 test("Parse accepts two humans, or one human and a bot", function()
-	local two = DuelRoom.Parse(data({ human(1), human(2, 350) }))
+	local two = DuelRoom.Parse(data({ human(1), human(2, 3500) }))
 	expect(two ~= nil, "two humans")
 	expectEq(two.Players[2].Rank, "Silver", "rank recomputed from DR")
 	expectEq(DuelRoom.SeatOf(two, 2), 2, "seat of user 2")

@@ -116,7 +116,7 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	return true, nil
 end
 
--- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Materials?}
+-- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Items?}
 -- (zero parts left out), then updates the stats, adds the run's kills to today's and
 -- this week's totals and gives each owned die of the match `deck` Mastery Xp = waves.
 -- Returns (true, bundle) or (false, code); codes: BadKills, BadTime, BadRun,
@@ -144,7 +144,7 @@ function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now:
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,
 		Xp = if xp > 0 then xp else nil,
-		Materials = if fragments > 0 then { Fragment = fragments } else nil,
+		Items = if fragments > 0 then { Fragment = fragments } else nil,
 	}
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then

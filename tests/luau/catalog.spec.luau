@@ -75,7 +75,7 @@ end)
 
 test("every Inventory entry appears once with equal display fields", function()
 	local c = Catalog.Build()
-	for _, kind in { "Materials", "Items", "Cosmetics" } do
+	for _, kind in { "Items", "Cosmetics" } do
 		local rows = c[kind]
 		expectEq(#rows, count(Inventory[kind]), kind .. " count")
 		expect(sortedIds(rows), kind .. " sorted by Id")
@@ -121,8 +121,7 @@ test("Rewards.Lines: one {Kind, Id?, Amount} per part in a fixed order", functio
 		Gems = 5,
 		Gold = 10,
 		Xp = 3,
-		Materials = { Fragment = 2 },
-		Items = { XpTome = 1, GoldPouch = 2 },
+		Items = { Fragment = 2, XpTome = 1, GoldPouch = 2 },
 		Dice = { C01 = 1 },
 		Cosmetics = { SproutCap = true },
 	})
@@ -130,7 +129,7 @@ test("Rewards.Lines: one {Kind, Id?, Amount} per part in a fixed order", functio
 		{ Kind = "Gold", Amount = 10 },
 		{ Kind = "Gems", Amount = 5 },
 		{ Kind = "Xp", Amount = 3 },
-		{ Kind = "Material", Id = "Fragment", Amount = 2 },
+		{ Kind = "Item", Id = "Fragment", Amount = 2 },
 		{ Kind = "Item", Id = "GoldPouch", Amount = 2 },
 		{ Kind = "Item", Id = "XpTome", Amount = 1 },
 		{ Kind = "Die", Id = "C01", Amount = 1 },
@@ -181,7 +180,7 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 		Gold = r.goldPerWave,
 		Gems = Balance.WaveGems[1].wave,
 		Xp = r.xpPerWave,
-		Materials = { Fragment = r.fragmentsPerWave },
+		Items = { Fragment = r.fragmentsPerWave },
 	}
 	expectEq(dump(c.Repeat.PerWave), dump(Rewards.Lines(perWave)), "repeat per wave")
 	expectEq(dump(c.Repeat.BossWave), dump(Rewards.Lines({ Gems = Balance.WaveGems[1].boss })), "repeat boss wave")

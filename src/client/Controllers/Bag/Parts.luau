@@ -723,17 +723,6 @@ local DICE_EXTRA = 101 -- Dice grid slot height gained over the old strip layout
 local GLOW_X, GLOW_Y = 16, 4 -- the CanvasGroup/scroll window extends this far past the cards so the selected glow is never clipped
 local FULL_L, FULL_R = 0, 14 -- Full grid: the slot matches the loadout strip, so card ink starts at its left rim; the right 14 px hold the 6 px scrollbar
 local BOT, TOP = 4, 10 -- Full: first row starts TOP below the toolbar; visible rows end BOT above the slot bottom
--- Concentric stroke ring: sits grow px outside the parent frame's edge, drawn thick px wide.
-local function glowRing(parent, grow: number, thick: number, color: Color3, transparency: number, radius: number)
-	local f = make("Frame", {
-		BackgroundTransparency = 1,
-		ZIndex = parent.ZIndex + 1, -- the Lobby ScreenGui is Global z-order: children need an explicit ZIndex above the parent
-		Position = UDim2.fromOffset(-grow, -grow),
-		Size = UDim2.new(1, 2 * grow, 1, 2 * grow),
-	}, parent)
-	make("UICorner", { CornerRadius = UDim.new(0, radius + grow) }, f)
-	make("UIStroke", { Color = color, Thickness = thick, Transparency = transparency }, f)
-end
 
 -- Styled scrollbar: ScrollTrack + ScrollThumb under `root`, driven by `scroll` (hide its native bar). api.Layout(visibleH, barW,
 -- rightInset) sizes the track (barW x visibleH, rightInset px from root's right edge, top 0), re-skins both pieces and refreshes the
@@ -863,7 +852,7 @@ function Parts.Grid(parent)
 			return math.max(1, math.floor(n * sc + 0.5))
 		end
 		local card = img(scroll, { Name = "Card_" .. item.Id, LayoutOrder = order }, "ImageButton")
-		-- Code-drawn card face (plan D1): neutral dark (Dice, Items, Cosmetics) or tinted by rarity (Materials), rim 3 px.
+		-- Code-drawn card face (plan D1): tinted by rarity on every tab (background and rim), rim 3 px.
 		local face = img(card, {
 			Name = "Face",
 			Position = UDim2.fromOffset(cellM / 2, cellM / 2),
@@ -880,27 +869,18 @@ function Parts.Grid(parent)
 		}, face)
 		Chrome.stroke(face, if tinted then tone:Lerp(WHITE, 0.15) else Color3.fromRGB(104, 104, 112), 3)
 		Parts.interact(card)
-		-- Selected, toggled by SetSelected: a thick gold rim ON the card rim with a warm glow.
+		-- Selected, toggled by SetSelected: the one highlight on the card, a thick gold rim ON the card rim.
 		do
-			local t = if compactNow then 3 else 7
+			local t = if compactNow then 3 else 5
 			local sel = img(card, {
 				Name = "SelRim",
 				Position = UDim2.fromOffset(cellM / 2 + t, cellM / 2 + t),
 				Size = UDim2.new(1, -(cellM + 2 * t), 1, -(cellM + 2 * t)),
 				Visible = item.Id == selected,
 			}, "Frame")
-			sel.ZIndex = card.ZIndex + 8 -- transparent middle: the glow draws over the neighbouring cards
+			sel.ZIndex = card.ZIndex + 8
 			make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, sel)
 			make("UIStroke", { Color = Color3.fromRGB(252, 205, 10), Thickness = t }, sel)
-			local r = px(14) -- bright core + warm glow (ref ~10 px; phones ~4 px so it stays inside the scroll window)
-			if compactNow then
-				glowRing(sel, 1, 2, Color3.fromRGB(255, 246, 89), 0, r) -- no outer halo: it would reach the panel rim
-			else
-				glowRing(sel, 2, 3, Color3.fromRGB(255, 246, 89), 0, r)
-				glowRing(sel, t, 3, Color3.fromRGB(255, 150, 30), 0.45, r)
-				glowRing(sel, t + 3, 3, Color3.fromRGB(255, 140, 30), 0.68, r)
-				glowRing(sel, t + 6, 3, Color3.fromRGB(255, 130, 30), 0.85, r)
-			end
 		end
 		local function place(inst, y, pw, ph, anchorY)
 			inst.AnchorPoint = Vector2.new(0.5, anchorY or 0)
@@ -1134,9 +1114,9 @@ function Parts.Grid(parent)
 	end)
 
 	function api:SetKind(k: string)
-		-- Materials draw as Items cells, Cosmetics as Dice cards
+		-- Every tab's cells are rarity-tinted (border and background); Cosmetics draw as Dice cards
 		kind = if GRIDS[k] then k else "Dice"
-		tinted, cosCard = k == "Materials", k == "Cosmetics"
+		tinted, cosCard = true, k == "Cosmetics"
 	end
 	function api:SetItems(list)
 		items = list

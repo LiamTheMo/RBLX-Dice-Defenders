@@ -11,7 +11,7 @@ Tutorial.TargetWave = 10
 Tutorial.GiftMilestone = "P10"
 local gift = Milestones.ById[Tutorial.GiftMilestone].Reward
 Tutorial.GiftGems = gift.Gems
-Tutorial.GiftTablets = gift.Materials.TabletCommon
+Tutorial.GiftTablets = gift.Items.TabletCommon
 
 local STARTERS = Dice.Deck
 local STAGES = { Play = true, Choose = true, Gift = true, Done = true }

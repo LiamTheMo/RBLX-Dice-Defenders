@@ -74,7 +74,7 @@ test("Buy: each currency offer charges the exact price once and grants once", fu
 	local ok = Shop.Buy(p, "XpTome1")
 	expect(ok and p.Gold == 700 and p.Gems == 100 and p.Items.XpTome == 1, "XP Tome: 300 Gold, +1 tome")
 	ok = Shop.Buy(p, "Frag20")
-	expect(ok and p.Gold == 600 and p.Materials.Fragment == 20, "Fragments: 100 Gold, +20")
+	expect(ok and p.Gold == 600 and p.Items.Fragment == 20, "Fragments: 100 Gold, +20")
 	ok = Shop.Buy(p, "XpTome3")
 	expect(ok and p.Gold == 600 and p.Gems == 60 and p.Items.XpTome == 4, "3 tomes: 40 Gems")
 	expect(next(p.Purchases) == nil, "unlimited offers do not count")
@@ -101,7 +101,7 @@ end)
 test("economy: selling what a Gold offer gives never makes Gold; Gold never buys Gems or Robux", function()
 	for _, o in ShopConfig.Offers do
 		if o.Currency == "Gold" then
-			for kind, map in { Materials = Inventory.Materials, Items = Inventory.Items } do
+			for kind, map in { Items = Inventory.Items, Items = Inventory.Items } do
 				for id, n in o.Grant[kind] or {} do
 					local sell = map[id].Sell or 0
 					expect(

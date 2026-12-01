@@ -19,42 +19,43 @@ local function apply(p, outcome, opponentDr)
 end
 
 test("rank boundaries", function()
-	for dr, expected in { [0] = 1, [299] = 1, [300] = 2, [699] = 2, [700] = 3, [5000] = 3 } do
+	for dr, expected in { [0] = 1, [2999] = 1, [3000] = 2, [5999] = 2, [6000] = 3, [7000] = 3 } do
 		expectEq(Rating.RankOf(dr).Index, expected, "rank at " .. dr)
 	end
 	expectEq(Rating.RankOf(0).Name, "Bronze", "name")
-	expectEq(Rating.RankOf(300).Name, "Silver", "name")
-	expectEq(Rating.RankOf(700).Name, "Gold", "name")
-	expectEq(Rating.NextRankAt(0), 300, "next from bronze")
-	expectEq(Rating.NextRankAt(299), 300, "next 299")
-	expectEq(Rating.NextRankAt(300), 700, "next from silver")
-	expectEq(Rating.NextRankAt(700), nil, "none at gold")
+	expectEq(Rating.RankOf(3000).Name, "Silver", "name")
+	expectEq(Rating.RankOf(6000).Name, "Gold", "name")
+	expectEq(Rating.NextRankAt(0), 1000, "next tier from Bronze I")
+	expectEq(Rating.NextRankAt(2999), 3000, "next 2999: Silver I")
+	expectEq(Rating.NextRankAt(3000), 4000, "next from Silver I")
+	expectEq(Rating.NextRankAt(7999), 8000, "next from Gold II")
+	expectEq(Rating.NextRankAt(8000), nil, "none at Gold III")
 end)
 
 test("View snapshot", function()
-	local p = profile(320, 2)
+	local p = profile(3200, 2)
 	p.Rating.Wins, p.Rating.Losses, p.Rating.Draws = 5, 4, 1
 	local v = Rating.View(p.Rating)
-	expectEq(v.DR, 320, "DR")
+	expectEq(v.DR, 3200, "DR")
 	expectEq(v.Rank, "Silver", "Rank")
 	expectEq(v.RankIndex, 2, "RankIndex")
-	expectEq(v.NextRankAt, 700, "NextRankAt")
+	expectEq(v.NextRankAt, 4000, "NextRankAt: the next tier")
 	expectEq(v.Streak, 2, "Streak")
 	expectEq(v.Wins + v.Losses + v.Draws, 10, "counts")
-	expectEq(Rating.View(profile(900).Rating).NextRankAt, nil, "gold has none")
+	expectEq(Rating.View(profile(8000).Rating).NextRankAt, nil, "gold III has none")
 end)
 
 test("win and loss deltas follow the rank gap", function()
-	-- Silver (300) vs Bronze / Silver / Gold opponents.
-	expectEq(apply(profile(300), "Win", 0).DRDelta, 27, "win vs lower rank")
-	expectEq(apply(profile(300), "Win", 300).DRDelta, 30, "win vs same rank")
-	expectEq(apply(profile(300), "Win", 700).DRDelta, 33, "win vs higher rank")
-	expectEq(apply(profile(300), "Loss", 0).DRDelta, -23, "loss vs lower rank")
-	expectEq(apply(profile(300), "Loss", 300).DRDelta, -20, "loss vs same rank")
-	expectEq(apply(profile(300), "Loss", 700).DRDelta, -17, "loss vs higher rank")
+	-- Silver (3000) vs Bronze / Silver / Gold opponents.
+	expectEq(apply(profile(3000), "Win", 0).DRDelta, 27, "win vs lower rank")
+	expectEq(apply(profile(3000), "Win", 3000).DRDelta, 30, "win vs same rank")
+	expectEq(apply(profile(3000), "Win", 6000).DRDelta, 33, "win vs higher rank")
+	expectEq(apply(profile(3000), "Loss", 0).DRDelta, -23, "loss vs lower rank")
+	expectEq(apply(profile(3000), "Loss", 3000).DRDelta, -20, "loss vs same rank")
+	expectEq(apply(profile(3000), "Loss", 6000).DRDelta, -17, "loss vs higher rank")
 	-- Bronze vs Gold (gap 2) and Gold vs Bronze (gap -2).
-	expectEq(apply(profile(10), "Win", 800).DRDelta, 36, "win gap +2")
-	expectEq(apply(profile(800), "Loss", 10).DRDelta, -26, "loss gap -2")
+	expectEq(apply(profile(10), "Win", 6000).DRDelta, 36, "win gap +2")
+	expectEq(apply(profile(6000), "Loss", 10).DRDelta, -26, "loss gap -2")
 end)
 
 test("clamp bounds are configured and bracket the gap range", function()
@@ -75,8 +76,8 @@ test("streak bonus ladder to the cap, bronze/silver step 2", function()
 	local expectedBonus = { 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 18, 18 }
 	for i, bonus in expectedBonus do
 		-- Keep the DR in Silver so the rank (and the gap against a Silver opponent) stays fixed.
-		p.Rating.DR = 400
-		local r = apply(p, "Win", 400)
+		p.Rating.DR = 4000
+		local r = apply(p, "Win", 4000)
 		expectEq(r.StreakBonus, bonus, "bonus at win " .. i)
 		expectEq(r.DRDelta, 30 + bonus, "delta at win " .. i)
 		expectEq(r.Gold, 100 * math.min(i, 10), "gold at win " .. i)
@@ -87,11 +88,11 @@ test("streak bonus ladder to the cap, bronze/silver step 2", function()
 end)
 
 test("gold rank streak step is 1", function()
-	local p = profile(800)
+	local p = profile(8000)
 	local expectedBonus = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9 }
 	for i, bonus in expectedBonus do
-		p.Rating.DR = 800
-		local r = apply(p, "Win", 800)
+		p.Rating.DR = 8000
+		local r = apply(p, "Win", 8000)
 		expectEq(r.StreakBonus, bonus, "gold bonus at win " .. i)
 		expectEq(r.DRDelta, 30 + bonus, "gold delta at win " .. i)
 	end
@@ -120,11 +121,11 @@ test("DR never drops below 0", function()
 end)
 
 test("rank change is reported", function()
-	local r = apply(profile(290), "Win", 0)
+	local r = apply(profile(2990), "Win", 0)
 	expectEq(r.RankBefore, "Bronze", "before")
 	expectEq(r.RankAfter, "Silver", "after")
-	expectEq(r.DRAfter, 320, "290 + 30")
-	r = apply(profile(300), "Loss", 300)
+	expectEq(r.DRAfter, 3020, "2990 + 30")
+	r = apply(profile(3000), "Loss", 3000)
 	expectEq(r.RankAfter, "Bronze", "dropped")
 end)
 

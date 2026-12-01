@@ -1,4 +1,4 @@
--- Bag controller: one Shell, four tabs, per-tab view state until close. Reads NetClient, sends intents only
+-- Bag controller: one Shell, three tabs (DICE, ITEMS, COSMETICS), per-tab view state until close. Reads NetClient, sends intents only
 -- (EquipDeck, BagAction); the deck and inventory change when the server pushes Meta, never optimistically.
 -- Bag.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> bag :Open(tab: number?) :Close() :Toggle() :IsOpen() :Destroy()
 
@@ -9,17 +9,18 @@ local NetClient = require(script.Parent.Parent.NetClient)
 local Shell = require(script.Parent.Shell)
 local Parts = require(script.Parent.Parts)
 local TeamsPopup = require(script.Parent.TeamsPopup)
+local QtyPopup = require(script.Parent.QtyPopup)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Sprites = require(script.Parent.BagSprites)
 local BagLogic = require(script.Parent.BagLogic)
 local Dice = require(script.Parent.Tabs.Dice)
-local Materials = require(script.Parent.Tabs.Materials)
 local Items = require(script.Parent.Tabs.Items)
 local Cosmetics = require(script.Parent.Tabs.Cosmetics)
 
 local ACTION = "BagClose"
 local SEND_GAP = 1.0 -- server rate is 1/s: stay at or under it
 
-local TABS = { Dice, Materials, Items, Cosmetics }
+local TABS = { Dice, Items, Cosmetics }
 
 -- BagAction replies (NetClient refusals included) and successes, shown through the Bag's toast.
 local REPLIES = {
@@ -51,8 +52,6 @@ local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Somet
 local DONE = {
 	Sell = "Sold",
 	Use = "Used",
-	Lock = "Locked",
-	Unlock = "Unlocked",
 	Equip = "Equipped",
 	Unequip = "Unequipped",
 	Tablet = "+1 copy",
@@ -109,6 +108,7 @@ function Bag.new(parent, deps)
 	Parts.setButton(unequipAll, { Label = "UNEQUIP ALL" })
 	Parts.setButton(teamsButton, { Label = "TEAMS" })
 	local teamsPopup = TeamsPopup.new(shell.Window, 60)
+	local qtyPopup = QtyPopup.new(shell.Window, 70)
 
 	local meta -- latest Meta payload (NetClient.LastMeta)
 	local catalog -- display catalogue (NetClient.LastCatalog)
@@ -230,8 +230,24 @@ function Bag.new(parent, deps)
 	local function sendBag(action: string, id: string, qty: number)
 		task.spawn(function()
 			local ok, code = NetClient.Request("BagAction", action, id, qty)
-			toast(if ok then DONE[action] else REPLIES[code] or tostring(code))
+			toast(
+				if ok
+					then (if action == "Tablet" and qty > 1 then ("+%d copies"):format(qty) else DONE[action])
+					else REPLIES[code] or tostring(code)
+			)
 		end)
+	end
+
+	-- Owned dice of one rarity (Meta order) for the tablet picker.
+	local function ownedDice(rarity: string)
+		local list = {}
+		for _, d in meta and meta.Dice or {} do
+			local info = Display.Dice[d.Id]
+			if info and info.Rarity == rarity then
+				table.insert(list, { Id = d.Id, Name = info.Name })
+			end
+		end
+		return list
 	end
 
 	-- One UpgradeDie intent (the server decides level, copies and cost); the new level comes back through Meta.
@@ -317,8 +333,29 @@ function Bag.new(parent, deps)
 				return
 			end
 			local st = state[cur]
-			if btn.Send then -- a BagAction: the stepper's qty for Sell and Use, else 1
-				sendBag(id, st.selected, if id == "Sell" or id == "Use" then st.qty else 1)
+			if cur == 2 and (id == "Sell" or id == "Use") then -- Items: ask how many (and which die, for a tablet)
+				local item = st.selected
+				if id == "Use" and model.TabletRarity then
+					qtyPopup:OnConfirm(function(qty, die)
+						sendBag("Tablet", die, qty)
+					end)
+					qtyPopup:Open({
+						Title = model.Name,
+						Max = model.Quantity,
+						Confirm = "CONTINUE",
+						Dice = ownedDice(model.TabletRarity),
+						Empty = ("You own no %s dice"):format(model.TabletRarity),
+					})
+				else
+					qtyPopup:OnConfirm(function(qty)
+						sendBag(id, item, qty)
+					end)
+					qtyPopup:Open({ Title = model.Name, Max = model.Quantity, Confirm = string.upper(id) })
+				end
+				return
+			end
+			if btn.Send then
+				sendBag(id, st.selected, 1)
 			elseif id == "Upgrade" then
 				sendUpgrade(st.selected)
 			elseif id == "Equip" then

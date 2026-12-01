@@ -243,11 +243,6 @@ local function meta(player: Player, profile)
 		table.insert(cosmetics, { Id = id, Equipped = equipped[id] == true })
 	end
 	table.sort(cosmetics, byId)
-	local locked = {}
-	for id in profile.Locked do
-		table.insert(locked, id)
-	end
-	table.sort(locked)
 	local pity = {}
 	for _, pool in RollConfig.Pools do
 		table.insert(pity, { Pool = pool.Id, Count = profile.RollPity[pool.Id] or 0 })
@@ -280,10 +275,8 @@ local function meta(player: Player, profile)
 		Level = level,
 		XpInto = xpInto,
 		XpNeed = xpNeed,
-		Materials = quantities(profile.Materials),
 		Items = quantities(profile.Items),
 		Cosmetics = cosmetics,
-		Locked = locked, -- sorted locked Material and Item ids
 		Settings = table.clone(profile.Settings), -- {[settingId] = value}; a missing id is its default
 		RollAllowed = PlayerPolicy.RollAllowed(player), -- false until the policy answer arrives (fail closed)
 		RollDiscountPct = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0, -- VIP pass perk

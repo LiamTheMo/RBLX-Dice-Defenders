@@ -14,7 +14,6 @@ DailyLogic.KIND = {
 	Gems = "Gems",
 	Item = "Potion", -- XP Tome, Gold Pouch
 	Xp = "Potion",
-	Material = "Crystals",
 	Die = "Die",
 }
 

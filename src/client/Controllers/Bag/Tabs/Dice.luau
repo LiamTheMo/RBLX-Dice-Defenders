@@ -91,10 +91,6 @@ function Dice.GetItems(meta, catalog)
 		return if type(v) == "number" then v else nil
 	end
 	local items = {}
-	local owned = {} -- material id -> quantity (the rarity tablets live here)
-	for _, stack in meta and meta.Materials or {} do
-		owned[stack.Id] = stack.Quantity
-	end
 	for _, die in meta and meta.Dice or {} do
 		local info = Display.Dice[die.Id]
 		if info then
@@ -151,7 +147,6 @@ function Dice.GetItems(meta, catalog)
 				LevelGold = curve(goldCurve, info.Rarity, die.Level),
 				CritGain = curve(critCurve, info.Rarity, die.Level),
 				Gold = balance,
-				Tablets = owned["Tablet" .. info.Rarity] or 0,
 			})
 		end
 	end
@@ -264,7 +259,7 @@ function Dice.Detail(item)
 		StatusTag = if equipped then "EQUIPPED" else nil,
 		Icon = item.Icon,
 		Tint = item.Tint,
-		BtnW = { 125, 125, 125 },
+		BtnW = { 125, 125 },
 		TopY = 14,
 		ArtY = 20,
 		ArtH = 94,
@@ -303,14 +298,6 @@ function Dice.Detail(item)
 				Style = "Yellow",
 				Enabled = upOk,
 				Hint = upHint,
-			},
-			{
-				Id = "Tablet", -- BagAction: one tablet of this die's rarity becomes one spare copy
-				Label = "TABLET",
-				Style = "Purple",
-				Enabled = not locked and (item.Tablets or 0) > 0,
-				Hint = if locked then item.Footer else ("No %s Tablets"):format(item.Rarity),
-				Send = true,
 			},
 			{
 				Id = if equipped then "Unequip" else "Equip",

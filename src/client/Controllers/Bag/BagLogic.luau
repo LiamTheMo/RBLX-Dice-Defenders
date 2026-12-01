@@ -98,7 +98,7 @@ function BagLogic.formatCount(n: number): string
 	return group(n)
 end
 
--- Owned rows for the MATERIALS / ITEMS / COSMETICS tabs (kind = "Materials" | "Items" | "Cosmetics"): Meta's owned
+-- Owned rows for the ITEMS / COSMETICS tabs (kind = "Items" | "Cosmetics"): Meta's owned
 -- ids and quantities joined with the Catalog's display fields (Sell price, Use text), in Meta order. Ids the Catalog
 -- lacks are skipped. UserLocked = the player's lock (Meta.Locked); Equipped (cosmetics) comes from Meta.
 function BagLogic.inventory(meta, catalog, kind: string)
@@ -158,19 +158,6 @@ function BagLogic.stepQty(qty: number?, delta, owned: number?): number
 	local top = math.max(1, math.min(owned or 1, BagLogic.MAX_QTY))
 	local q = if delta == "max" then top else (qty or 1) + (if type(delta) == "number" then delta else 0)
 	return math.clamp(q, 1, top)
-end
-
--- LOCK / UNLOCK detail button for a Material or Item (sends BagAction Lock / Unlock). UNLOCK drops the
--- padlock so the longer label fits the shared action-row text size.
-function BagLogic.lockButton(locked: boolean)
-	return {
-		Id = if locked then "Unlock" else "Lock",
-		Label = if locked then "UNLOCK" else "LOCK",
-		Style = "Grey",
-		Icon = if locked then nil else "Lock",
-		Enabled = true,
-		Send = true,
-	}
 end
 
 -- Replace a slot or fill the next empty slot, keeping the loadout a dense array.

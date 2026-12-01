@@ -1,4 +1,4 @@
--- Rules/Bag (BagAction): sell, use, lock and unlock Materials and Items; equip and unequip Cosmetics.
+-- Rules/Bag (BagAction): sell, use and tablet Items; equip and unequip Cosmetics.
 -- The client never sends a price or an amount; every rejection leaves the profile deep-equal.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -10,7 +10,7 @@ local Inventory = require(Server.Config.Inventory)
 local function profile()
 	local p = ProfileSchema.Default()
 	p.Gold = 100
-	p.Materials.Fragment = 10
+	p.Items.Fragment = 10
 	p.Items.XpTome = 5
 	p.Items.GoldPouch = 3
 	p.Cosmetics.Owned.ThornDice = true
@@ -29,27 +29,22 @@ end
 test("sell pays Sell x qty from the config and removes qty", function()
 	local p = profile()
 	expect(Bag.Act(p, "Sell", "Fragment", 4), "sold 4")
-	expectEq(p.Gold, 100 + Inventory.Materials.Fragment.Sell * 4, "Gold = Sell x qty")
-	expectEq(p.Materials.Fragment, 6, "4 removed")
+	expectEq(p.Gold, 100 + Inventory.Items.Fragment.Sell * 4, "Gold = Sell x qty")
+	expectEq(p.Items.Fragment, 6, "4 removed")
 	rejected(p, "NotSellable", "Sell", "XpTome", 2, "XP Tomes are bought with Gems, so never sold for Gold")
 	expect(Bag.Act(p, "Sell", "Fragment", 6), "sold the rest")
-	expectEq(p.Materials.Fragment, nil, "an empty stack is removed")
+	expectEq(p.Items.Fragment, nil, "an empty stack is removed")
 end)
 
-test("sell refusals: Locked, Insufficient, NotOwned, NotSellable, UnknownItem", function()
+test("sell refusals: Insufficient, NotOwned, NotSellable, UnknownItem", function()
 	local p = profile()
-	p.Locked.Fragment = true
-	rejected(p, "Locked", "Sell", "Fragment", 1, "locked material")
-	p.Locked.Fragment = nil
 	rejected(p, "Insufficient", "Sell", "Fragment", 11, "qty > owned")
-	p.Materials.Fragment = nil
+	p.Items.Fragment = nil
 	rejected(p, "NotOwned", "Sell", "Fragment", 1, "none owned")
 	rejected(p, "NotSellable", "Sell", "GoldPouch", 1, "Gold Pouch has no Sell")
 	for _, id in { "Nope", "C01", "R01", "ThornDice", "", "LOGIN" } do
 		rejected(p, "UnknownItem", "Sell", id, 1, "sell " .. id)
 		rejected(p, "UnknownItem", "Use", id, 1, "use " .. id)
-		rejected(p, "UnknownItem", "Lock", id, 1, "lock " .. id)
-		rejected(p, "UnknownItem", "Unlock", id, 1, "unlock " .. id)
 	end
 end)
 
@@ -63,12 +58,9 @@ test("use: XP Tome x qty adds Xp, Gold Pouch x qty adds Gold, the used copies go
 	expectEq(p.Items.GoldPouch, nil, "an empty stack is removed")
 end)
 
-test("use refusals: NotUsable, Locked, Insufficient, NotOwned", function()
+test("use refusals: NotUsable, Insufficient, NotOwned", function()
 	local p = profile()
 	rejected(p, "NotUsable", "Use", "Fragment", 1, "Fragment has no Use")
-	p.Locked.XpTome = true
-	rejected(p, "Locked", "Use", "XpTome", 1, "locked item")
-	p.Locked.XpTome = nil
 	rejected(p, "Insufficient", "Use", "XpTome", 6, "qty > owned")
 	p.Items.XpTome = nil
 	rejected(p, "NotOwned", "Use", "XpTome", 1, "none owned")
@@ -84,21 +76,6 @@ test("Gold or Xp near MAX refuses with Overflow and changes nothing", function()
 	p.Gold = Economy.MAX - 2
 	expect(Bag.Act(p, "Sell", "Fragment", 1), "exactly MAX is fine")
 	expectEq(p.Gold, Economy.MAX, "at MAX")
-end)
-
-test("lock and unlock an owned Material or Item; cosmetics and dice cannot be locked", function()
-	local p = profile()
-	expect(Bag.Act(p, "Lock", "Fragment", 1), "lock material")
-	expect(Bag.Act(p, "Lock", "XpTome", 1), "lock item")
-	expectEq(snap(p.Locked), snap({ Fragment = true, XpTome = true }), "flags set")
-	expect(Bag.Act(p, "Lock", "Fragment", 1), "locking twice is fine")
-	expect(Bag.Act(p, "Unlock", "Fragment", 1), "unlock")
-	expectEq(snap(p.Locked), snap({ XpTome = true }), "flag cleared")
-	expect(Bag.Act(p, "Sell", "Fragment", 1), "sellable again")
-	p.Materials.Fragment = nil
-	rejected(p, "NotOwned", "Lock", "Fragment", 1, "lock unowned")
-	rejected(p, "UnknownItem", "Lock", "ThornDice", 1, "cosmetic")
-	rejected(p, "UnknownItem", "Lock", "C01", 1, "die")
 end)
 
 test("equip sets the cosmetic's slot (replacing it); unequip one or all", function()
@@ -142,8 +119,6 @@ test("Shape: the BagAction validator", function()
 		{ "Sell", "Fragment", 1 },
 		{ "Sell", "Fragment", 1e6 },
 		{ "Use", "XpTome", 2 },
-		{ "Lock", "Fragment", 1 },
-		{ "Unlock", ("x"):rep(16), 1 },
 		{ "Equip", "ThornDice", 1 },
 		{ "Unequip", "ThornDice", 1 },
 		{ "Unequip", "", 1 },
@@ -157,7 +132,6 @@ test("Shape: the BagAction validator", function()
 		{ 5, "Fragment", 1 },
 		{ "Sell", "", 1 },
 		{ "Use", "", 1 },
-		{ "Lock", "", 1 },
 		{ "Equip", "", 1 },
 		{ "Sell", ("x"):rep(17), 1 },
 		{ "Sell", 5, 1 },
@@ -168,8 +142,6 @@ test("Shape: the BagAction validator", function()
 		{ "Sell", "Fragment", 1e7 },
 		{ "Sell", "Fragment", math.huge },
 		{ "Sell", "Fragment", "1" },
-		{ "Lock", "Fragment", 2 },
-		{ "Unlock", "Fragment", 2 },
 		{ "Equip", "ThornDice", 2 },
 		{ "Unequip", "", 2 },
 	}
@@ -183,13 +155,11 @@ test("tablet: one tablet of the die's rarity becomes one spare copy of an owned 
 	local p = profile()
 	p.Dice.C01 = { Level = 1, Copies = 0 }
 	p.Dice.R01 = { Level = 1, Copies = 0 }
-	p.Materials.TabletCommon = 2
+	p.Items.TabletCommon = 2
 	expect(Bag.Act(p, "Tablet", "C01", 1), "tablet used on a Common die")
-	expectEq(p.Materials.TabletCommon, 1, "one Common tablet spent")
+	expectEq(p.Items.TabletCommon, 1, "one Common tablet spent")
 	expectEq(p.Dice.C01.Copies, 1, "one spare copy gained")
 	rejected(p, "NotOwned", "Tablet", "R01", 1, "no Rare tablets owned")
 	rejected(p, "NotOwned", "Tablet", "C06", 1, "die not owned")
 	rejected(p, "UnknownItem", "Tablet", "Nope", 1, "unknown die")
-	p.Locked.TabletCommon = true
-	rejected(p, "Locked", "Tablet", "C01", 1, "locked tablet")
 end)

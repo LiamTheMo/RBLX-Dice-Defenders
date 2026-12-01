@@ -89,7 +89,7 @@ test("days: the Catalog calendar maps onto the view's reward kinds and fits the 
 			end
 		end
 	end
-	for kind, want in { Gold = "Coins", Gems = "Gems", Item = "Potion", Material = "Crystals", Die = "Die" } do
+	for kind, want in { Gold = "Coins", Gems = "Gems", Item = "Potion", Die = "Die" } do
 		expectEq(DailyLogic.KIND[kind], want, "kind " .. kind)
 	end
 	local mixed = DailyLogic.days({

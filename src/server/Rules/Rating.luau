@@ -19,14 +19,26 @@ function Rating.RankOf(dr: number): Rank
 	return { Index = best.Index, Name = best.Name }
 end
 
--- DR of the next rank, or nil at the top rank.
-function Rating.NextRankAt(dr: number): number?
-	for _, rank in Config.Ranks do
-		if rank.Min > dr then
-			return rank.Min
+-- Tier 1..TiersPerRank within the rank (every TierSize DR from its Min; the top tier is open-ended).
+function Rating.TierOf(dr: number): number
+	local rank = Rating.RankOf(dr)
+	local floor = 0
+	for _, r in Config.Ranks do
+		if r.Index == rank.Index then
+			floor = r.Min
 		end
 	end
-	return nil
+	return math.min(Config.TiersPerRank, math.floor((dr - floor) / Config.TierSize) + 1)
+end
+
+-- DR of the next tier, or nil in the top tier (Gold III).
+function Rating.NextRankAt(dr: number): number?
+	local at = Config.TierSize * (math.floor(dr / Config.TierSize) + 1)
+	local top = Config.Ranks[#Config.Ranks].Min + Config.TierSize * (Config.TiersPerRank - 1)
+	if dr >= top then
+		return nil
+	end
+	return at
 end
 
 -- The snapshot sent to clients (docs section 7).
@@ -37,6 +49,7 @@ function Rating.View(record)
 		DR = dr,
 		Rank = rank.Name,
 		RankIndex = rank.Index,
+		Tier = Rating.TierOf(dr),
 		NextRankAt = Rating.NextRankAt(dr),
 		Streak = record.Streak,
 		BestStreak = record.BestStreak,

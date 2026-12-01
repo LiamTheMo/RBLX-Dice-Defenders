@@ -8,8 +8,8 @@ local RatingLogic = {}
 -- Three ranks only. Colours are RGB triples (the views build Color3s) so this stays headless.
 RatingLogic.RANKS = table.freeze({
 	table.freeze({ Name = "Bronze", Color = table.freeze({ 205, 127, 50 }), Floor = 0 }),
-	table.freeze({ Name = "Silver", Color = table.freeze({ 205, 212, 224 }), Floor = 300 }),
-	table.freeze({ Name = "Gold", Color = table.freeze({ 255, 205, 60 }), Floor = 700 }),
+	table.freeze({ Name = "Silver", Color = table.freeze({ 205, 212, 224 }), Floor = 3000 }),
+	table.freeze({ Name = "Gold", Color = table.freeze({ 255, 205, 60 }), Floor = 6000 }),
 })
 local FALLBACK = RatingLogic.RANKS[1]
 
@@ -58,6 +58,8 @@ function RatingLogic.rating(r: any)
 end
 
 -- Progress toward the next rank: Frac 0..1 (1 at Gold, which has no next rank) and its caption.
+RatingLogic.TIER_DR = 1000
+
 function RatingLogic.progress(r: any): { Frac: number, Text: string }
 	local v = RatingLogic.rating(r)
 	if not v then
@@ -66,11 +68,11 @@ function RatingLogic.progress(r: any): { Frac: number, Text: string }
 	if v.NextRankAt == nil then
 		return { Frac = 1, Text = `{v.DR} DR  MAX RANK` }
 	end
-	local floor = rankRow(v.Rank).Floor
-	local span = math.max(1, v.NextRankAt - floor)
+	-- the bar is the current tier: TIER_DR wide, ending at the next tier's DR (server Config/Rating.TierSize)
+	local floor = v.NextRankAt - RatingLogic.TIER_DR
 	return {
-		Frac = math.clamp((v.DR - floor) / span, 0, 1),
-		Text = `{v.DR} / {v.NextRankAt} DR`,
+		Frac = math.clamp((v.DR - floor) / RatingLogic.TIER_DR, 0, 1),
+		Text = `{v.DR - floor} / {RatingLogic.TIER_DR} DR`,
 	}
 end
 

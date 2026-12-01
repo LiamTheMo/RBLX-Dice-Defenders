@@ -47,7 +47,7 @@ end
 
 function Cosmetics.Detail(item)
 	return {
-		BtnW = { 94, 94, 92 },
+		BtnW = { 94, 92 },
 		Name = item.Name,
 		Rarity = item.Rarity,
 		Upper = true,
@@ -84,14 +84,6 @@ function Cosmetics.Detail(item)
 				Enabled = item.Equipped == true,
 				Hint = "Not equipped",
 				Send = true,
-			},
-			{
-				Id = "Lock",
-				Label = "LOCK",
-				Style = "Grey",
-				Icon = "Lock",
-				Enabled = false,
-				Hint = "Cosmetics can't be locked",
 			},
 		},
 	}

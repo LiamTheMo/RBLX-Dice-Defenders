@@ -104,10 +104,10 @@ test("Sum returns current + delta or a code", function()
 end)
 
 test("TryChange changes only mp and Gold; Gems and Xp belong to Rewards", function()
-	local profile = { Gems = 5, Xp = 40, Materials = {} }
-	for _, key in { "Gems", "Xp", "Materials", "Items", "gems", "XP" } do
+	local profile = { Gems = 5, Xp = 40, Items = {} }
+	for _, key in { "Gems", "Xp", "Items", "Items", "gems", "XP" } do
 		local ok, code = Economy.TryChange(profile, key, 1)
 		expect(not ok and code == "BadKey", "rejects key " .. key)
 	end
-	expectEq(snapshot(profile), "Gems=5,Materials=" .. tostring(profile.Materials) .. ",Xp=40", "record unchanged")
+	expectEq(snapshot(profile), "Gems=5,Items=" .. tostring(profile.Items) .. ",Xp=40", "record unchanged")
 end)
