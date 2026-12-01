@@ -54,15 +54,40 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		TabRare10 = { "Robux", 49 },
 		TabEpic5 = { "Robux", 149 },
 		TabLeg1 = { "Robux", 149 },
-		Luck1 = { "Robux", 49 },
-		Luck5 = { "Robux", 199 },
+		TabMyth1 = { "Robux", 349 },
+		TabSecret1 = { "Robux", 699 },
+		TabPot1 = { "Robux", 49 },
+		TabPot5 = { "Robux", 199 },
+		DrRestore = { "Robux", 49 },
+		RollPot1 = { "Robux", 49 },
+		RollPot5 = { "Robux", 199 },
 	}
-	local created = { Gems400 = 3738121902, Gems1200 = 3738121987, Gems3500 = 3738122006, Gems8000 = 3738122026 }
-	expectEq(#ShopConfig.Offers, 15, "offer count")
+	local created = {
+		Starter = 3738128753,
+		LegBundle = 3738128771,
+		Gems400 = 3738121902,
+		Gems1200 = 3738121987,
+		Gems3500 = 3738122006,
+		Gems8000 = 3738122026,
+		Gold5k = 3738128920,
+		Gold20k = 3738128935,
+		Gold60k = 3738128953,
+		TabRare10 = 3738128967,
+		TabEpic5 = 3738128995,
+		TabLeg1 = 3738129094,
+		TabMyth1 = 3738129112,
+		TabSecret1 = 3738129136,
+		TabPot1 = 3738134919,
+		TabPot5 = 3738134937,
+		DrRestore = 3738134955,
+		RollPot1 = 3738129149,
+		RollPot5 = 3738129169,
+	}
+	expectEq(#ShopConfig.Offers, 20, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
-		expectEq(o.ProductId, created[o.Id], o.Id .. " product id (only the gem packs exist so far)")
+		expectEq(o.ProductId, created[o.Id], o.Id .. " product id (every Robux offer has one; the Gems offer has none)")
 	end
 	for id, product in created do
 		expect(ShopConfig.ByProduct[product] == ShopConfig.ById[id], id .. " maps from its product")
@@ -74,7 +99,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
 	local leg = ShopConfig.ById.LegBundle
 	expect(leg.RandomDie == "Legendary" and leg.Grant.Items.TabletLegendary == 1, "Legendary bundle")
-	expect(ShopConfig.ById.Luck5.Luck == 5 * ShopConfig.ById.Luck1.Luck, "5 potions are 5x the time")
+	expect(ShopConfig.ById.RollPot5.RollPotion == 5 * ShopConfig.ById.RollPot1.RollPotion, "5 potions are 5x the time")
 end)
 
 test("Shape: a string of 1..16 bytes", function()
@@ -96,7 +121,7 @@ end)
 
 test("Buy: UnknownOffer, NotAvailable, Insufficient and Overflow leave the profile deep-equal", function()
 	refused(profile(1000, 1000), "Nope", "UnknownOffer")
-	for _, id in { "Starter", "Gems400", "LegBundle", "Gold5k", "Luck1", "TabLeg1" } do
+	for _, id in { "Starter", "Gems400", "LegBundle", "Gold5k", "RollPot1", "TabLeg1" } do
 		refused(profile(1e9, 1e9), id, "NotAvailable") -- Robux offers never go through Buy
 	end
 	refused(profile(1000, 99), "TabCommon10", "Insufficient")
@@ -147,22 +172,22 @@ test("RandomDie: the Legendary bundle grants its tablet and one Legendary die, c
 	expect(kinds > 1, "more than one Legendary can come up")
 end)
 
-test("Luck: a potion sets LuckUntil from now and a second one stacks on what is left", function()
+test("RollPotion: a potion sets RollPotionUntil from now and a second one stacks on what is left", function()
 	local now = 1_000_000
 	Shop.Now = function()
 		return now
 	end
 	local p = profile(0, 0)
 	local io = newIo({ true })
-	local potion = ShopConfig.ById.Luck1
+	local potion = ShopConfig.ById.RollPot1
 	Shop.Process(p, potion, "l1", io)
-	expectEq(p.LuckUntil, now + 1800, "30 minutes from now")
+	expectEq(p.RollPotionUntil, now + 1800, "30 minutes from now")
 	now += 600
 	Shop.Process(p, potion, "l2", io)
-	expectEq(p.LuckUntil, 1_000_000 + 3600, "stacked on the time left")
+	expectEq(p.RollPotionUntil, 1_000_000 + 3600, "stacked on the time left")
 	now += 10_000 -- expired
-	Shop.Process(p, ShopConfig.ById.Luck5, "l3", io)
-	expectEq(p.LuckUntil, now + 9000, "an expired potion restarts from now")
+	Shop.Process(p, ShopConfig.ById.RollPot5, "l3", io)
+	expectEq(p.RollPotionUntil, now + 9000, "an expired potion restarts from now")
 	Shop.Now = os.time
 end)
 
@@ -180,8 +205,8 @@ test("receipts: a new PurchaseId grants once; the same id twice grants once", fu
 	expect(
 		Shop.Process(packs, ShopConfig.ById.Gems400, "a", io) == "PurchaseGranted"
 			and Shop.Process(packs, ShopConfig.ById.Gems400, "b", io) == "PurchaseGranted"
-			and packs.Gems == 800,
-		"two distinct purchases of an unlimited pack both pay"
+			and packs.Gems == 1200,
+		"two distinct purchases of an unlimited pack both pay (the first one doubled: 800 + 400)"
 	)
 end)
 
@@ -204,9 +229,9 @@ test("receipts: a failed save is NotProcessedYet and the retry does not grant ag
 	local p = profile(0, 0)
 	local io, log = newIo({ false, true })
 	expectEq(Shop.Process(p, pack, "r1", io), "NotProcessedYet", "save failed")
-	expect(p.Gems == 1200, "the grant is on the profile, so an autosave cannot lose it")
+	expect(p.Gems == 2400, "the grant (doubled, first buy) is on the profile, so an autosave cannot lose it")
 	expectEq(Shop.Process(p, pack, "r1", io), "PurchaseGranted", "retry saves")
-	expect(p.Gems == 1200 and #p.Receipts == 1, "granted exactly once")
+	expect(p.Gems == 2400 and #p.Receipts == 1, "granted exactly once")
 	expectEq(log.saves, 2, "saved on each attempt")
 	expectEq(log.changed, 1, "changed on the grant only")
 end)
@@ -246,4 +271,62 @@ test("receipts: the ring keeps the newest 100 and never holds a duplicate", func
 		expect(not seen[id], "unique " .. id)
 		seen[id] = true
 	end
+end)
+
+test("FirstBonus: the first purchase of a gem pack pays double Gems, later ones normal", function()
+	local pack = ShopConfig.ById.Gems1200
+	expect(
+		ShopConfig.ById.Gems400.FirstBonus
+			and pack.FirstBonus
+			and ShopConfig.ById.Gems3500.FirstBonus
+			and ShopConfig.ById.Gems8000.FirstBonus,
+		"every gem pack"
+	)
+	expect(not ShopConfig.ById.Gold5k.FirstBonus, "gold packs are not doubled")
+	local p = profile(0, 0)
+	local io = newIo({ true })
+	Shop.Process(p, pack, "a", io)
+	expectEq(p.Gems, 2400, "first: 2 x 1,200")
+	expectEq(p.Purchases.Gems1200, 1, "counted")
+	Shop.Process(p, pack, "b", io)
+	expectEq(p.Gems, 3600, "second: 1,200")
+	Shop.Process(p, ShopConfig.ById.Gems400, "c", io)
+	expectEq(p.Gems, 4400, "another pack has its own first purchase")
+	expectEq(p.Purchases.Gems1200, 1, "the counter stays at 1")
+end)
+
+test("TabletPotion: sets TabletPotionUntil from now and stacks, separate from the Roll Potion", function()
+	local now = 2_000_000
+	Shop.Now = function()
+		return now
+	end
+	local p = profile(0, 0)
+	local io = newIo({ true })
+	Shop.Process(p, ShopConfig.ById.TabPot1, "t1", io)
+	expectEq(p.TabletPotionUntil, now + 1800, "30 minutes")
+	expectEq(p.RollPotionUntil, 0, "the Roll Potion is untouched")
+	Shop.Process(p, ShopConfig.ById.TabPot5, "t2", io)
+	expectEq(p.TabletPotionUntil, now + 1800 + 9000, "stacked")
+	Shop.Now = os.time
+end)
+
+test("DrRestore: gives back the DR of the last Duel loss once; nothing to restore pays the fallback Gems", function()
+	local p = profile(0, 0)
+	p.Rating.DR, p.Rating.LostDR, p.Rating.LostDRRunId, p.Rating.LastDuelRunId = 400, 25, 7, 7
+	local io = newIo({ true })
+	expectEq(Shop.Process(p, ShopConfig.ById.DrRestore, "d1", io), "PurchaseGranted", "granted")
+	expect(p.Rating.DR == 425 and p.Rating.LostDR == 0, "DR back, the loss used up")
+	expectEq(p.Gems, 0, "no compensation when DR was restored")
+	Shop.Process(p, ShopConfig.ById.DrRestore, "d2", io)
+	expectEq(p.Rating.DR, 425, "a second receipt with nothing lost changes no DR")
+	expectEq(p.Gems, ShopConfig.ById.DrRestore.RestoreFallbackGems, "the charge is compensated in Gems")
+	expectEq(ShopConfig.ById.DrRestore.RestoreFallbackGems, 200, "200 Gems")
+end)
+
+test("DrRestore: a newer settled match voids the old loss; the player gets the Gems instead", function()
+	local p = profile(0, 0)
+	p.Rating.DR, p.Rating.LostDR, p.Rating.LostDRRunId, p.Rating.LastDuelRunId = 400, 25, 7, 8
+	Shop.Process(p, ShopConfig.ById.DrRestore, "d3", newIo({ true }))
+	expect(p.Rating.DR == 400 and p.Rating.LostDR == 25, "no DR restored for a stale loss")
+	expectEq(p.Gems, 200, "Gems instead")
 end)

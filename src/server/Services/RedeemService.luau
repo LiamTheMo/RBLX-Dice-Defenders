@@ -5,6 +5,8 @@
 local Players = game:GetService("Players")
 
 local Balance = require(script.Parent.Parent.Config.Balance)
+local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
+local Codes = require(script.Parent.Parent.Config.Codes)
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Redeem = require(script.Parent.Parent.Rules.Redeem)
 local ProfileService = require(script.Parent.ProfileService)
@@ -26,8 +28,11 @@ local function handleRedeem(player: Player, text: string): (boolean, string?)
 		sessions[player] = session
 	end
 	local now = os.time()
+	local before = Analytics.Snap(profile)
 	local ok, code, abuse = Redeem.Attempt(session.limiter, profile, text, now)
 	if ok then
+		local entry = Codes.ByCode[Redeem.Normalize(text)] -- log the stable Id, never the typed (possibly secret) code
+		Analytics.Settle(player, profile, before, Analytics.Reason.CodeRedeem, { fields = { entry and entry.Id } })
 		ProfileService.MarkChanged(player)
 		return true, nil
 	end

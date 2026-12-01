@@ -314,18 +314,18 @@ test("cosmetics counter: owned / total from the Catalog", function()
 end)
 
 test("iconFor: the new icon only once uploaded, else the Catalog's own", function()
-	expectEq(BagLogic.iconFor("Fragment", nil, nil), nil, "no sprites (headless)")
+	expectEq(BagLogic.iconFor("TabletCommon", nil, nil), nil, "no sprites (headless)")
 	expectEq(
-		BagLogic.iconFor("Fragment", "IconCrystals", { MatSprout = { Image = "" } }),
+		BagLogic.iconFor("TabletCommon", "IconCrystals", { MatTabletCommon = { Image = "" } }),
 		"IconCrystals",
 		"not uploaded"
 	)
 	expectEq(
-		BagLogic.iconFor("Fragment", "IconCrystals", { MatSprout = { Image = "rbxassetid://1" } }),
-		"MatSprout",
+		BagLogic.iconFor("TabletCommon", "IconCrystals", { MatTabletCommon = { Image = "rbxassetid://1" } }),
+		"MatTabletCommon",
 		"uploaded"
 	)
-	expectEq(BagLogic.iconFor("Nope", "Coins", { MatSprout = { Image = "rbxassetid://1" } }), "Coins", "unmapped id")
+	expectEq(BagLogic.iconFor("Nope", "Coins", { MatTabletCommon = { Image = "rbxassetid://1" } }), "Coins", "unmapped id")
 end)
 
 local function button(model, id)

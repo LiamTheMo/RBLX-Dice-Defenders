@@ -4,6 +4,7 @@
 --   NetClient.Meta / .LastMeta : lobby payload (dice, deck, quests), same shape of API
 --   NetClient.Catalog / .LastCatalog : display catalogue (sent once, before the first Meta)
 --   NetClient.RollResult       : Signal (result) after one of this player's Roll requests succeeded
+--   NetClient.Notice           : Signal (text), a display-only server line
 --   NetClient.Last             : latest State snapshot or nil
 --   NetClient.Request(name, ...) -> (ok, code?)   yields
 --   NetClient.Rejected         : Signal (name, code) on every false result
@@ -20,6 +21,7 @@ NetClient.Rejected = Signal.new()
 NetClient.Meta = Signal.new()
 NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
+NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed global gift)
 NetClient.Last = nil
 NetClient.LastMeta = nil
 NetClient.LastCatalog = nil
@@ -41,8 +43,9 @@ local MIN_INTERVAL = {
 	UpgradeDie = 0.1,
 	PowerUp = 0.1,
 	AdminAction = 1.0,
+	AdminGift = 1.0,
 	CoopReady = 0.1,
-	QueueDuel = 0.1,
+	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
 	TutorialAction = 0.1,
@@ -80,6 +83,18 @@ function NetClient.Request(name: string, ...): (boolean, string?)
 	return true, if type(code) == "string" then code else nil
 end
 
+-- Fire-and-forget funnel moment (server allowlist: Analytics.ClientKeys). Never yields the caller, never toasts or
+-- fires Rejected; every failure is swallowed.
+function NetClient.Report(key: string)
+	task.spawn(function()
+		local remote = functions.Telemetry
+		if remote then
+			seq += 1
+			pcall(remote.InvokeServer, remote, seq, key)
+		end
+	end)
+end
+
 function NetClient.Start()
 	-- Waiting for the server's remotes must not block the other controllers.
 	task.spawn(function()
@@ -100,11 +115,13 @@ function NetClient.Start()
 				"UpgradeDie",
 				"PowerUp",
 				"AdminAction",
+				"AdminGift",
 				"CoopReady",
 				"QueueDuel",
 				"Surrender",
 				"LeaveDuel",
 				"TutorialAction",
+				"Telemetry",
 			}
 		do
 			functions[name] = folder:WaitForChild(name)
@@ -127,6 +144,11 @@ function NetClient.Start()
 		end)
 		folder:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
 			NetClient.RollResult:Fire(result)
+		end)
+		folder:WaitForChild("Notice").OnClientEvent:Connect(function(notice)
+			if type(notice) == "table" and type(notice.Text) == "string" then
+				NetClient.Notice:Fire(string.sub(notice.Text, 1, 80))
+			end
 		end)
 	end)
 end

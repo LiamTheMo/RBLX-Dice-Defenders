@@ -373,6 +373,7 @@ function Lobby.Start()
 			table.insert(connections, shell.Bag:GetPropertyChangedSignal("Visible"):Connect(renderTutorial))
 		end
 	end
+	table.insert(connections, NetClient.Notice:Connect(toast))
 	table.insert(
 		connections,
 		NetClient.Rejected:Connect(function(name, code)

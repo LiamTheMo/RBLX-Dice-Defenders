@@ -4,10 +4,14 @@
 --   Currency  "Gold" | "Gems" (Remote Buy pays it) | "Robux" (only Marketplace receipts grant it; Price is display only)
 --   Grant     Rules/Rewards bundle given on purchase
 --   RandomDie optional rarity: the buyer also gets one random die of it (picked on the server at grant time)
---   Luck      optional seconds: adds that much time to Profile.LuckUntil (Config/Roll.LuckMul odds boost)
+--   FirstBonus  optional true: the first purchase of this offer grants its Gems twice (counted in Profile.Purchases)
+--   TabletPotion optional seconds: adds that much time to Profile.TabletPotionUntil (Config/Balance.TabletPotionMul drop boost)
+--   DrRestore optional true: gives back the DR lost in the last Duel loss (Profile.Rating.LostDR), once
+--   RestoreFallbackGems  required with DrRestore: Gems paid instead when no loss is left to restore at receipt time
+--   RollPotion      optional seconds: adds that much time to Profile.RollPotionUntil (Config/Roll.LuckMul odds boost)
 --   Limit     optional: purchases per account (Profile.Purchases)
---   ProductId developer product id of a Robux offer. EMPTY until the owner provides the real ids: an offer without
---             one is not available (the client shows "Not available yet"). Never invent one.
+--   ProductId developer product id of a Robux offer (created via Open Cloud). An offer without one is not available
+--             (the client shows "Not available yet"). Never invent one.
 local Dice = require(script.Parent.Dice)
 local Rewards = require(script.Parent.Parent.Rules.Rewards)
 local Validate = require(script.Parent.Parent.Rules.Validate)
@@ -15,7 +19,7 @@ local Validate = require(script.Parent.Parent.Rules.Validate)
 local Shop = {}
 
 Shop.MaxReceipts = 100 -- newest Marketplace PurchaseIds kept per profile (Profile.Receipts)
-Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts" })
+Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts", "Results" }) -- Results: sold from the match results, not listed in the Shop menu
 
 local function offer(fields)
 	table.freeze(fields.Grant)
@@ -30,7 +34,7 @@ local list = {
 		Currency = "Robux",
 		Price = 399,
 		Limit = 1,
-		ProductId = nil, -- owner: real developer product id
+		ProductId = 3738128753, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ R01 = 1 }) },
 	}),
 	offer({
@@ -39,7 +43,7 @@ local list = {
 		Name = "Legendary Bundle",
 		Currency = "Robux",
 		Price = 499, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
 		RandomDie = "Legendary",
 		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
 	}),
@@ -47,6 +51,7 @@ local list = {
 		Id = "Gems400",
 		Tab = "Gems",
 		Name = "400 Gems",
+		FirstBonus = true,
 		Currency = "Robux",
 		Price = 99,
 		ProductId = 3738121902, -- created via Open Cloud 2026-12-01
@@ -56,6 +61,7 @@ local list = {
 		Id = "Gems1200",
 		Tab = "Gems",
 		Name = "1,200 Gems",
+		FirstBonus = true,
 		Currency = "Robux",
 		Price = 249,
 		ProductId = 3738121987, -- created via Open Cloud 2026-12-01
@@ -65,6 +71,7 @@ local list = {
 		Id = "Gems3500",
 		Tab = "Gems",
 		Name = "3,500 Gems",
+		FirstBonus = true,
 		Currency = "Robux",
 		Price = 699,
 		ProductId = 3738122006, -- created via Open Cloud 2026-12-01
@@ -74,6 +81,7 @@ local list = {
 		Id = "Gems8000",
 		Tab = "Gems",
 		Name = "8,000 Gems",
+		FirstBonus = true,
 		Currency = "Robux",
 		Price = 1499,
 		ProductId = 3738122026, -- created via Open Cloud 2026-12-01
@@ -85,7 +93,7 @@ local list = {
 		Name = "5,000 Gold",
 		Currency = "Robux",
 		Price = 49, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738128920, -- created via Open Cloud 2026-12-01
 		Grant = { Gold = 5000 },
 	}),
 	offer({
@@ -94,7 +102,7 @@ local list = {
 		Name = "20,000 Gold",
 		Currency = "Robux",
 		Price = 179, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738128935, -- created via Open Cloud 2026-12-01
 		Grant = { Gold = 20000 },
 	}),
 	offer({
@@ -103,7 +111,7 @@ local list = {
 		Name = "60,000 Gold",
 		Currency = "Robux",
 		Price = 499, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738128953, -- created via Open Cloud 2026-12-01
 		Grant = { Gold = 60000 },
 	}),
 	offer({
@@ -120,7 +128,7 @@ local list = {
 		Name = "10 Rare Tablets",
 		Currency = "Robux",
 		Price = 49, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738128967, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletRare = 10 }) },
 	}),
 	offer({
@@ -129,7 +137,7 @@ local list = {
 		Name = "5 Epic Tablets",
 		Currency = "Robux",
 		Price = 149, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738128995, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletEpic = 5 }) },
 	}),
 	offer({
@@ -138,7 +146,7 @@ local list = {
 		Name = "Legendary Tablet",
 		Currency = "Robux",
 		Price = 149, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738129094, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
 	}),
 	offer({
@@ -147,7 +155,7 @@ local list = {
 		Name = "Mythic Tablet",
 		Currency = "Robux",
 		Price = 349, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738129112, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletMythic = 1 }) },
 	}),
 	offer({
@@ -156,27 +164,58 @@ local list = {
 		Name = "Secret Tablet",
 		Currency = "Robux",
 		Price = 699, -- *tune*
-		ProductId = nil, -- owner
+		ProductId = 3738129136, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletSecret = 1 }) },
 	}),
 	offer({
-		Id = "Luck1",
+		Id = "TabPot1",
 		Tab = "Boosts",
-		Name = "Luck Potion",
+		Name = "Tablet Potion",
 		Currency = "Robux",
 		Price = 49, -- *tune*
-		ProductId = nil, -- owner
-		Luck = 1800,
+		ProductId = 3738134919, -- created via Open Cloud 2026-12-01
+		TabletPotion = 1800,
 		Grant = {},
 	}),
 	offer({
-		Id = "Luck5",
+		Id = "TabPot5",
 		Tab = "Boosts",
-		Name = "5 Luck Potions",
+		Name = "5 Tablet Potions",
 		Currency = "Robux",
 		Price = 199, -- *tune*
-		ProductId = nil, -- owner
-		Luck = 9000,
+		ProductId = 3738134937, -- created via Open Cloud 2026-12-01
+		TabletPotion = 9000,
+		Grant = {},
+	}),
+	offer({
+		Id = "DrRestore",
+		Tab = "Results",
+		Name = "DR Restore",
+		Currency = "Robux",
+		Price = 49,
+		ProductId = 3738134955, -- created via Open Cloud 2026-12-01
+		DrRestore = true,
+		RestoreFallbackGems = 200, -- paid instead when nothing is left to restore at receipt time
+		Grant = {},
+	}),
+	offer({
+		Id = "RollPot1",
+		Tab = "Boosts",
+		Name = "Roll Potion",
+		Currency = "Robux",
+		Price = 49, -- *tune*
+		ProductId = 3738129149, -- created via Open Cloud 2026-12-01
+		RollPotion = 1800,
+		Grant = {},
+	}),
+	offer({
+		Id = "RollPot5",
+		Tab = "Boosts",
+		Name = "5 Roll Potions",
+		Currency = "Robux",
+		Price = 199, -- *tune*
+		ProductId = 3738129169, -- created via Open Cloud 2026-12-01
+		RollPotion = 9000,
 		Grant = {},
 	}),
 }
@@ -194,7 +233,18 @@ for _, o in list do
 	assert(o.Limit == nil or Validate.IsInt(o.Limit, 1, Validate.MAX_INT), "Shop: bad Limit on " .. o.Id)
 	assert(Rewards.Valid(o.Grant), "Shop: bad Grant on " .. o.Id)
 	assert(o.Currency == "Robux" or o.ProductId == nil, "Shop: ProductId on a currency offer " .. o.Id)
-	assert(o.Luck == nil or Validate.IsInt(o.Luck, 1, 86400 * 30), "Shop: bad Luck on " .. o.Id)
+	assert(o.TabletPotion == nil or Validate.IsInt(o.TabletPotion, 1, 86400 * 30), "Shop: bad TabletPotion on " .. o.Id)
+	assert(
+		o.FirstBonus == nil or (o.FirstBonus == true and o.Grant.Gems ~= nil),
+		"Shop: FirstBonus needs a Gems grant on " .. o.Id
+	)
+	assert(o.DrRestore == nil or o.Currency == "Robux", "Shop: DrRestore is a Robux offer " .. o.Id)
+	assert(
+		(o.RestoreFallbackGems ~= nil) == (o.DrRestore == true)
+			and (o.RestoreFallbackGems == nil or Validate.IsInt(o.RestoreFallbackGems, 1, Validate.MAX_INT)),
+		"Shop: DrRestore needs RestoreFallbackGems (and only it) on " .. o.Id
+	)
+	assert(o.RollPotion == nil or Validate.IsInt(o.RollPotion, 1, 86400 * 30), "Shop: bad RollPotion on " .. o.Id)
 	if o.RandomDie then
 		local any = false
 		for _, d in Dice.Types do

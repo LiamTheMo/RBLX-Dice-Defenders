@@ -3,12 +3,14 @@
 -- CONTINUE only dismisses the window locally in every mode (the duel server returns players to the lobby itself).
 
 local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local ResultsLogic = require(script.Parent.ResultsLogic)
 local ResultsView = require(script.Parent.ResultsView)
+local ShopLogic = require(script.Parent.Parent.Shop.ShopLogic)
 
 local Results = {}
 Results.__index = Results
@@ -18,12 +20,22 @@ function Results.new(parent: GuiObject)
 		{ _dismissed = false, _sig = nil, _open = false, _hadLevel = false, _pending = nil, _pendingSig = nil },
 		Results
 	)
+	self._flight = ShopLogic.guard()
 	self._view = ResultsView.new(parent, {
 		onContinue = function()
 			self:_continue()
 		end,
 		onSkip = function()
 			self._view:Skip()
+		end,
+		onRestore = function()
+			local r = self._v and self._v.Restore
+			if not r or not self._flight.begin() then
+				return
+			end
+			task.delay(1, self._flight.finish) -- short single-flight; the server grants on the receipt and pushes Meta
+			NetClient.Report("ShopPrompted")
+			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, r.ProductId)
 		end,
 	})
 	self.Root = self._view.Root
@@ -76,7 +88,12 @@ function Results:Render(snap)
 		return
 	end
 	local lp = Players.LocalPlayer
-	local v = ResultsLogic.view(snap, NetClient.LastMeta, { Name = lp.DisplayName, UserId = lp.UserId })
+	local v = ResultsLogic.view(
+		snap,
+		NetClient.LastMeta,
+		{ Name = lp.DisplayName, UserId = lp.UserId },
+		NetClient.LastCatalog
+	)
 	if not v then
 		return
 	end

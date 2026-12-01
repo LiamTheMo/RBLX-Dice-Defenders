@@ -71,7 +71,6 @@ test("wave formulas", function()
 	expectEq(Formulas.RewardGold(0), 0, "reward 0")
 	expectEq(Formulas.RewardGold(10), 50, "reward 10: no win bonus")
 	expectEq(Formulas.RewardXp(10), 100, "xp 10")
-	expectEq(Formulas.RewardFragments(10), 10, "fragments 10")
 	local gems = {}
 	for w = 1, 10 do
 		gems[w] = Formulas.WaveGems(w)

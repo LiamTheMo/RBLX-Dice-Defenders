@@ -263,10 +263,30 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Revoke", 123, "Dice", "C01", 2),
 			P(1, "Reset", 123, "", "", 0),
 		},
+		AdminGift = {
+			P(1, "Gems", ""),
+			P(1, "Gems", "", 5, 24),
+			P(1, "Gems", "", 0),
+			P(1, "Gems", "", -5),
+			P(1, "Gems", "", 100001),
+			P(1, "Gems", "", NAN),
+			P(1, "Gems", "", INF),
+			P(1, "Gems", "", 1.5),
+			P(1, "Gems", "x", 5),
+			P(1, "Gold", "", 5000001),
+			P(1, "Items", "", 5),
+			P(1, "Items", "NoSuchItem", 5),
+			P(1, "Dice", "R01", 11),
+			P(1, "Dice", "ZZZ", 1),
+			P(1, "Xp", "", 5),
+			P(1, nil, "", 5),
+			P(1, {}, "", 5),
+		},
 		CoopReady = { P(1), P(1, "true"), P(1, true, 2) },
 		QueueDuel = { P(1), P(1, "true"), P(1, true, 2), P(1, 1), P(1, nil), P(1, {}) },
 		Surrender = { P(), P(1, true), P(1, 1) },
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
+		Telemetry = { P(), P(1), P(1, "Nope"), P(1, "ShopOpened", 2), P(1, 5), P(1, nil), P(1, {}), P(1, ""), P(1, ("x"):rep(4096)) },
 		TutorialAction = { P(1, "Claim"), P(1, "Other", ""), P(1, "Convert", ""), P(1, "End", "R01") },
 		Merge = {
 			P(),
@@ -307,10 +327,12 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		UpgradeDie = P(1, "C01"),
 		PowerUp = P(1, "C01"),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
+		AdminGift = P(1, "Gems", "", 5),
 		CoopReady = P(1, true),
 		QueueDuel = P(1, true),
 		Surrender = P(1),
 		LeaveDuel = P(1),
+		Telemetry = P(1, "ShopOpened"),
 		TutorialAction = P(1, "Roll", ""),
 	}
 	for name in RemoteGuard.Specs do
@@ -1047,3 +1069,14 @@ test(
 		expectEq(#kicker.kicks, 1, "20 BadArgs kick exactly once")
 	end
 )
+
+test("AdminGift is refused for a non-admin before the handler, allowed for the admin", function()
+	local Admin = require(Server.Rules.Admin)
+	local env = make(function(player, remote)
+		return remote ~= "AdminGift" or Admin.IsAllowed(player.UserId), "Forbidden"
+	end)
+	local ok, code = env.call({ UserId = 123 }, "AdminGift", 1, "Gems", "", 5)
+	expect(not ok and code == "Forbidden", "player refused")
+	expectEq(env.calls, 0, "handler not reached")
+	expect(env.call({ UserId = 855002824 }, "AdminGift", 1, "Gems", "", 5), "admin reaches the handler")
+end)

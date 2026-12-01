@@ -25,8 +25,10 @@ local ART = {
 	TabMyth1 = "Chest",
 	TabSecret1 = "Chest",
 	TabCommon10 = "Chest",
-	Luck1 = "Potion",
-	Luck5 = "Potion",
+	RollPot1 = "Potion",
+	TabPot1 = "Potion",
+	TabPot5 = "Potion",
+	RollPot5 = "Potion",
 }
 local HEROES = { Starter = "STARTER PACK", LegBundle = "LEGENDARY BUNDLE" } -- offers shown as a big bullet-list card
 -- Card sections in shop order after the Starter hero: Tab -> heading.
@@ -72,7 +74,8 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 		Bought = bought,
 		Gold = if type(snap) == "table" then snap.Gold else nil,
 		Gems = if type(meta) == "table" then meta.Gems else nil,
-		LuckUntil = if type(meta) == "table" and type(meta.LuckUntil) == "number" then meta.LuckUntil else 0,
+		RollPotionUntil = if type(meta) == "table" and type(meta.RollPotionUntil) == "number" then meta.RollPotionUntil else 0,
+		TabletPotionUntil = if type(meta) == "table" and type(meta.TabletPotionUntil) == "number" then meta.TabletPotionUntil else 0,
 	}
 end
 
@@ -155,25 +158,41 @@ local function bullets(catalog: any, offer: any): { any }
 	return out
 end
 
--- Luck Potion card text: what it does, or the time left while a potion runs (client clock vs the server's os.time).
-local function luckDesc(offer: any, data: any): string
-	local left = data.LuckUntil - os.time()
-	if left > 0 then
-		return `x1.5 luck ACTIVE\n{math.ceil(left / 60)} min left`
+-- Card text of a potion or a first-buy gem pack: what it does, or the time left while a potion runs (client clock vs
+-- the server's os.time).
+local function descOf(offer: any, data: any): string?
+	local seconds, untilAt, what = offer.RollPotion, data.RollPotionUntil, "Legendary+ luck"
+	if offer.TabletPotion then
+		seconds, untilAt, what = offer.TabletPotion, data.TabletPotionUntil, "tablet drops"
 	end
-	return `x1.5 Legendary+ luck\nfor {offer.Luck // 60} min`
+	if seconds == nil then
+		return if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then "FIRST BUY:\nDOUBLE GEMS" else nil
+	end
+	local left = untilAt - os.time()
+	if left > 0 then
+		return `x1.5 {what} ACTIVE\n{math.ceil(left / 60)} min left`
+	end
+	return `x1.5 {what}\nfor {seconds // 60} min`
 end
 
 -- One View item for an offer: price + currency, art, and the button state (Label replaces the price when set).
 local function item(offer: any, data: any, withBullets: boolean?): any
 	local status = ShopLogic.status(offer, data)
+	local art, pile = ART[offer.Id] or "GemBag", nil
+	for _, line in offer.Rewards do -- a tablet offer shows its tablet; a pack of several is a pile
+		if line.Kind == "Item" and type(line.Id) == "string" and string.sub(line.Id, 1, 6) == "Tablet" then
+			art, pile = line.Id, if line.Amount > 1 then line.Amount else nil
+			break
+		end
+	end
 	return {
 		Id = offer.Id,
 		Name = offer.Name,
 		Price = offer.Price,
 		Currency = offer.Currency,
-		Art = ART[offer.Id] or "GemBag",
-		Desc = if offer.Luck then luckDesc(offer, data) else nil,
+		Art = art,
+		Pile = pile,
+		Desc = descOf(offer, data),
 		Label = LABEL[status],
 		Enabled = status == "Ready",
 		Bullets = if withBullets then bullets(data.Catalog, offer) else nil,
@@ -224,7 +243,6 @@ function ShopLogic.sections(data: any): { Section }
 	else
 		table.insert(sections, { Kind = "Soon", Heading = "GAMEPASSES" })
 	end
-	table.insert(sections, { Kind = "Soon", Heading = "SHARDS" })
 	return sections
 end
 
@@ -242,7 +260,7 @@ function ShopLogic.key(data: any?): string
 		table.insert(parts, `{offer.Id}:{ShopLogic.status(offer, data)}`)
 	end
 	table.insert(parts, `vip:{data_vip(data)}`)
-	table.insert(parts, `luck:{data.LuckUntil}`)
+	table.insert(parts, `potions:{data.RollPotionUntil}:{data.TabletPotionUntil}`)
 	return table.concat(parts, "|")
 end
 

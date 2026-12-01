@@ -135,6 +135,7 @@ local DUEL_CODES = {
 	BadDeck = "Your deck is not ready for 1v1.",
 	Unavailable = "1v1 is unavailable right now. Try again soon.",
 	WrongPhase = "You can't do that right now.",
+	Cooldown = "Wait a few seconds before searching again.",
 	NotLoaded = "Still loading your profile. Try again in a moment.",
 }
 function RatingLogic.duelCodeText(code: any): string?

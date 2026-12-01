@@ -17,12 +17,14 @@ Remotes.Kinds = table.freeze({
 	SaveSettings = "Function", -- (seq, patch): {[settingId] = value}, cleaned against Shared/SettingsDefs
 	BagAction = "Function", -- (seq, action, id, qty): Sell/Use/Tablet/Equip/Unequip (Rules/Bag)
 	Roll = "Function", -- (seq, pool, count): paid random dice (Rules/Roll); odds, prices and pity stay on the server
+	Telemetry = "Function", -- (seq, key): a client funnel moment, key in Analytics.ClientKeys (Services/TelemetryService)
 	Buy = "Function", -- (seq, offerId): a Gold or Gems Shop offer (Rules/Shop); price and grant stay on the server
 	UpgradeDie = "Function", -- (seq, dieId): spend spare copies of that die for +1 level (Rules/Upgrade); the client never sends a level, copies or cost
 	PowerUp = "Function", -- (seq, dieId): in-match Power Up of one die type of the deck (Rules/Match.TryPowerUp); MP, tier and cost stay on the server
 	AdminAction = "Function", -- (seq, action, userId, kind, id, quantity)
+	AdminGift = "Function", -- (seq, kind, id, quantity): admin only; a gift for every player on every server (Rules/Gift); codes Forbidden, Cooldown, TooManyActive, Busy, Unavailable, BadGift
 	CoopReady = "Function", -- (seq, ready)
-	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable
+	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable, Cooldown
 	Surrender = "Function", -- (seq): give up the live Duel (Rules/Match.Surrender); codes WrongPhase, NotInDuel
 	LeaveDuel = "Function", -- (seq): leave a Duel server back to the public lobby; codes NotInDuel, WrongPhase, Unavailable
 	TutorialAction = "Function", -- (seq, action, dieId)
@@ -30,6 +32,7 @@ Remotes.Kinds = table.freeze({
 	Enemies = "Event", -- S -> C, match participants: {S, H, R, F, A}
 	Meta = "Event", -- S -> C, that player only: lobby payload (docs/_archive/MVP.md "Meta")
 	Catalog = "Event", -- S -> C, that player only, once on load before Meta: display catalogue
+	Notice = "Event", -- S -> C, that player only: {Text}; display-only line for a toast (a claimed global gift)
 	RollResult = "Event", -- S -> C, that player only, after a successful Roll: {Pool, Results = {{Id, Rarity, New}}, Pity}
 })
 

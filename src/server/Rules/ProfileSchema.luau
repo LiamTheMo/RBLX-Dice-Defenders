@@ -5,6 +5,7 @@
 local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Codes = require(script.Parent.Parent.Config.Codes)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local GiftConfig = require(script.Parent.Parent.Config.Gifts)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
@@ -20,7 +21,7 @@ local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 16
+ProfileSchema.VERSION = 17
 
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
 
@@ -47,18 +48,37 @@ local function cleanRollPity(stored: any)
 	return pity
 end
 
--- Purchases per limited Config/Shop offer: an integer in 1..Limit (0 is not stored). Walks the offers.
+-- Purchases per limited (or FirstBonus) Config/Shop offer: an integer in 1..Limit (FirstBonus: 1) (0 is not stored). Walks the offers.
 local function cleanPurchases(stored: any)
 	local purchases = {}
 	if type(stored) == "table" then
 		for _, offer in ShopConfig.Offers do
 			local n = stored[offer.Id]
-			if offer.Limit and Validate.IsInt(n, 1, offer.Limit) then
+			local cap = offer.Limit or (if offer.FirstBonus then 1 else nil)
+			if cap and Validate.IsInt(n, 1, cap) then
 				purchases[offer.Id] = n
 			end
 		end
 	end
 	return purchases
+end
+
+-- Claimed global gift ids (Rules/Gift): 8..16 letters/digits, deduped, the newest GiftConfig.Ring kept in order.
+local function cleanGifts(stored: any)
+	local newest, seen = {}, {}
+	if type(stored) == "table" then
+		for i = #stored, 1, -1 do
+			local id = stored[i]
+			if type(id) == "string" and #id >= 8 and #id <= 16 and string.find(id, "^%w+$") and not seen[id] then
+				seen[id] = true
+				table.insert(newest, 1, id)
+				if #newest >= GiftConfig.Ring then
+					break
+				end
+			end
+		end
+	end
+	return newest
 end
 
 -- Marketplace PurchaseIds already granted: strings of 1..64 bytes, deduped, the newest MaxReceipts kept in order.
@@ -116,8 +136,21 @@ function ProfileSchema.Default()
 		RollPity = cleanRollPity(nil),
 		Purchases = {},
 		Receipts = {},
-		LuckUntil = 0,
-		Rating = { DR = 0, Streak = 0, BestStreak = 0, Wins = 0, Losses = 0, Draws = 0, LastDuelRunId = 0, Recent = {} },
+		Gifts = {},
+		RollPotionUntil = 0,
+		TabletPotionUntil = 0,
+		Rating = {
+			DR = 0,
+			Streak = 0,
+			BestStreak = 0,
+			Wins = 0,
+			Losses = 0,
+			Draws = 0,
+			LastDuelRunId = 0,
+			LostDR = 0,
+			LostDRRunId = 0,
+			Recent = {},
+		},
 	}
 end
 
@@ -340,6 +373,11 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		data.Items, data.Materials = items, nil
 		return data
 	end,
+	-- v16 -> v17: Gifts (claimed global gift ids) starts empty (any stray value is dropped).
+	[16] = function(data)
+		data.Gifts = nil
+		return data
+	end,
 }
 
 local function count(value: any): number
@@ -497,6 +535,8 @@ local function cleanRating(stored: any)
 		Losses = count(rating.Losses),
 		Draws = count(rating.Draws),
 		LastDuelRunId = clampInt(rating.LastDuelRunId, 0, 2 ^ 31 - 1, 0),
+		LostDR = count(rating.LostDR),
+		LostDRRunId = clampInt(rating.LostDRRunId, 0, 2 ^ 31 - 1, 0), -- absent (older saves) = 0: no restorable loss
 		Recent = cleanRecent(rating.Recent),
 	}
 end
@@ -583,7 +623,9 @@ function ProfileSchema.Migrate(stored: any)
 		RollPity = cleanRollPity(data.RollPity),
 		Purchases = cleanPurchases(data.Purchases),
 		Receipts = cleanReceipts(data.Receipts),
-		LuckUntil = if Validate.IsInt(data.LuckUntil, 0, 2 ^ 40) then data.LuckUntil else 0, -- os.time the Luck Potion lasts to
+		Gifts = cleanGifts(data.Gifts),
+		RollPotionUntil = if Validate.IsInt(data.RollPotionUntil, 0, 2 ^ 40) then data.RollPotionUntil else 0, -- os.time the Roll Potion lasts to
+		TabletPotionUntil = if Validate.IsInt(data.TabletPotionUntil, 0, 2 ^ 40) then data.TabletPotionUntil else 0, -- same for the Tablet Potion
 		Rating = cleanRating(data.Rating),
 	}
 

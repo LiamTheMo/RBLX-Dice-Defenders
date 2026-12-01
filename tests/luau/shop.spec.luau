@@ -5,12 +5,19 @@ local ShopLogic = require(Shop.ShopLogic)
 local Server = game:GetService("ServerScriptService").Server
 local Catalog = require(Server.Rules.Catalog)
 
--- Gives every Robux offer a developer product (only the gem packs have one in the config so far).
+-- Gives every Robux offer the same developer product id (the config has distinct real ones).
 local function withProducts(offers)
 	for _, o in offers do
 		if o.Currency == "Robux" then
 			o.ProductId, o.Available = 4242, true
 		end
+	end
+end
+
+-- Takes every developer product away again, to show an offer that is not for sale.
+local function noProducts(offers)
+	for _, o in offers do
+		o.ProductId, o.Available = nil, o.Currency ~= "Robux"
 	end
 end
 
@@ -70,7 +77,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(order, "|"),
-		"STARTER PACK|LEGENDARY BUNDLE|GEMS|GOLD|DICE TABLETS|BOOSTS|GAMEPASSES|SHARDS",
+		"STARTER PACK|LEGENDARY BUNDLE|GEMS|GOLD|DICE TABLETS|BOOSTS|GAMEPASSES",
 		"one page, in order"
 	)
 	local hero = (section(s, "STARTER PACK").Items :: { any })[1]
@@ -89,30 +96,33 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	expectEq(table.concat(text, "|"), "Chest:1 Legendary Tablet|Dice3:1 Random Legendary Die", "tablet and random die")
 end)
 
-test("one page contains every pack, the Luck Potion text and upcoming features", function()
+test("one page contains every pack, the Roll Potion text and upcoming features", function()
 	local s = ShopLogic.sections(data(0, 0))
 	expectEq(ids(section(s, "GEMS")), "Gems400:99,Gems1200:249,Gems3500:699,Gems8000:1499", "gem packs and Robux prices")
 	expectEq(ids(section(s, "GOLD")), "Gold5k:49,Gold20k:179,Gold60k:499", "gold packs")
 	expectEq(
 		ids(section(s, "DICE TABLETS")),
-		"TabCommon10:100,TabRare10:49,TabEpic5:149,TabLeg1:149",
+		"TabCommon10:100,TabRare10:49,TabEpic5:149,TabLeg1:149,TabMyth1:349,TabSecret1:699",
 		"tablet packs"
 	)
 	local boosts = section(s, "BOOSTS").Items :: { any }
-	expectEq(ids(section(s, "BOOSTS")), "Luck1:49,Luck5:199", "potions")
-	expectEq(boosts[1].Desc, "x1.5 Legendary+ luck\nfor 30 min", "potion text")
-	expect(section(s, "GAMEPASSES").Kind == "Soon" and section(s, "SHARDS").Kind == "Soon", "upcoming sections")
+	expectEq(ids(section(s, "BOOSTS")), "TabPot1:49,TabPot5:199,RollPot1:49,RollPot5:199", "potions")
+	expectEq(find(boosts, "RollPot1").Desc, "x1.5 Legendary+ luck\nfor 30 min", "roll potion text")
+	expectEq(find(boosts, "TabPot1").Desc, "x1.5 tablet drops\nfor 30 min", "tablet potion text")
+	expect(section(s, "GAMEPASSES").Kind == "Soon", "upcoming sections")
+	for _, sec in s do
+		expect(sec.Heading ~= "SHARDS", "no Shards section")
+	end
 end)
 
-test("Luck Potion card shows the time left while one runs", function()
+test("Roll Potion card shows the time left while one runs", function()
 	local d = data(0, 0)
-	d.LuckUntil = os.time() + 600
-	local card = (section(ShopLogic.sections(d), "BOOSTS").Items :: { any })[1]
+	d.RollPotionUntil = os.time() + 600
+	local card = find(section(ShopLogic.sections(d), "BOOSTS").Items :: { any }, "RollPot1")
 	expect(string.find(card.Desc, "ACTIVE", 1, true) ~= nil and string.find(card.Desc, "10 min", 1, true) ~= nil, "active text")
-	expect(card.Enabled == false, "no product yet: still off")
 	local live = data(0, 0, nil, withProducts)
-	live.LuckUntil = os.time() + 600
-	expect(((section(ShopLogic.sections(live), "BOOSTS").Items :: { any })[1]).Enabled, "a potion can be bought again to stack")
+	live.RollPotionUntil = os.time() + 600
+	expect(find(section(ShopLogic.sections(live), "BOOSTS").Items :: { any }, "RollPot1").Enabled, "a potion can be bought again to stack")
 	expect(ShopLogic.key(live) ~= ShopLogic.key(data(0, 0, nil, withProducts)), "the key changes when luck starts")
 end)
 
@@ -124,7 +134,7 @@ test("the page shows a loading state before the Catalog arrives", function()
 end)
 
 test("button state: Robux offers without a product say Not available yet and are off", function()
-	local s = ShopLogic.sections(data(0, 0))
+	local s = ShopLogic.sections(data(0, 0, nil, noProducts))
 	for _, item in section(s, "GOLD").Items :: { any } do
 		expect(item.Label == "Not available yet" and item.Enabled == false, item.Id)
 	end
@@ -167,7 +177,7 @@ test("press: toast, Buy or Prompt", function()
 	expect(action == "Buy" and arg == nil, "an affordable Gems offer buys")
 	action, arg = press("TabCommon10", data(0, 99))
 	expect(action == "Toast" and arg == "Not enough Gems", "short of Gems")
-	action, arg = press("Starter")
+	action, arg = press("Starter", data(0, 100, nil, noProducts))
 	expect(action == "Toast" and arg == "Not available yet", "no product: never prompts")
 	action, arg = press("Nope")
 	expectEq(action, "Toast", "unknown offer")
@@ -226,4 +236,19 @@ test("GAMEPASSES: the VIP card shows its Robux price, then Owned; no offer and n
 			~= ShopLogic.key(ShopLogic.data(Catalog.Build(), { Purchases = {}, RollDiscountPct = 0 }, {})),
 		"the key changes when VIP is bought"
 	)
+end)
+
+test("tablet offers show their real tablet; a pack of several is a pile; first-buy gem packs say so", function()
+	local s = ShopLogic.sections(data(0, 0, { { Id = "Starter", Count = 0 }, { Id = "Gems400", Count = 1 } }))
+	local tablets = section(s, "DICE TABLETS").Items :: { any }
+	local rare, epic, leg = find(tablets, "TabRare10"), find(tablets, "TabEpic5"), find(tablets, "TabLeg1")
+	expect(rare.Art == "TabletRare" and rare.Pile == 10, "10 Rare Tablets: Rare art, a pile")
+	expect(epic.Art == "TabletEpic" and epic.Pile == 5, "5 Epic Tablets: a pile")
+	expect(leg.Art == "TabletLegendary" and leg.Pile == nil, "one tablet: a single image")
+	expect(find(tablets, "TabMyth1").Art == "TabletMythic" and find(tablets, "TabSecret1").Art == "TabletSecret", "Mythic and Secret")
+	local bundle = (section(s, "LEGENDARY BUNDLE").Items :: { any })[1]
+	expect(bundle.Art == "TabletLegendary", "the Legendary Bundle shows a Legendary Tablet")
+	local gems = section(s, "GEMS").Items :: { any }
+	expectEq(find(gems, "Gems1200").Desc, "FIRST BUY:\nDOUBLE GEMS", "an unbought pack")
+	expectEq(find(gems, "Gems400").Desc, nil, "a pack already bought once")
 end)

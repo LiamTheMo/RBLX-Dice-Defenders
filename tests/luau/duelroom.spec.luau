@@ -78,3 +78,26 @@ test("the bot rank limit follows the configured ranks", function()
 	over.RankIndex = top + 1
 	expectEq(DuelRoom.Parse(data({ human(1) }, over)), nil, "one above the top rank rejected")
 end)
+
+test("StoreKey accepts a plausible private server id only", function()
+	expectEq(DuelRoom.StoreKey("abc-123"), "abc-123", "id kept")
+	expectEq(DuelRoom.StoreKey(""), nil, "empty (a public server)")
+	expectEq(DuelRoom.StoreKey(nil), nil, "nil")
+	expectEq(DuelRoom.StoreKey(5), nil, "not a string")
+	expectEq(DuelRoom.StoreKey(string.rep("x", 129)), nil, "too long")
+end)
+
+test("Admit: the stored descriptor decides; client TeleportData only cross-checks the MatchId", function()
+	local desc = DuelRoom.Parse(data({ human(1, 100), human(2, 200) }))
+	local honest = { Mode = "Duel", MatchId = "m" }
+	expect(DuelRoom.Admit(desc, honest, 1), "seated player with the right match id")
+	expect(not DuelRoom.Admit(desc, honest, 3), "a user the stored descriptor does not seat")
+	expect(not DuelRoom.Admit(desc, { MatchId = "other" }, 1), "match id mismatch")
+	expect(not DuelRoom.Admit(desc, nil, 1), "no teleport data")
+	expect(not DuelRoom.Admit(nil, honest, 1), "no stored descriptor: fail closed")
+	-- A forged TeleportData cannot change DR or the bot: only the stored descriptor feeds them.
+	local forged = { Mode = "Duel", MatchId = "m", Players = { human(1, 99999) }, Bot = botDescriptor() }
+	expect(DuelRoom.Admit(desc, forged, 1), "seat granted by the stored descriptor")
+	expectEq(desc.Players[1].DR, 100, "DR unchanged by client data")
+	expectEq(desc.Bot, nil, "no bot injected")
+end)

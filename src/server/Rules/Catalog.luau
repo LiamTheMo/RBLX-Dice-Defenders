@@ -217,7 +217,10 @@ function Catalog.Build()
 					Rewards = Rewards.Lines(o.Grant),
 					Limit = o.Limit,
 					RandomDie = o.RandomDie, -- rarity of the extra random die, shown as a bullet
-					Luck = o.Luck, -- seconds of Luck Potion time
+					RollPotion = o.RollPotion, -- seconds of Roll Potion time
+					TabletPotion = o.TabletPotion, -- seconds of Tablet Potion time
+					FirstBonus = o.FirstBonus, -- the first purchase grants double Gems
+					DrRestore = o.DrRestore,
 					ProductId = o.ProductId,
 					Available = o.Currency ~= "Robux" or o.ProductId ~= nil, -- a Robux offer needs its developer product
 				}

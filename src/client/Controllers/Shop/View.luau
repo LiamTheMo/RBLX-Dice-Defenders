@@ -49,7 +49,13 @@ local ART = { -- product art per ShopLogic ART key
 	GemBag = ShopSprites.GemBag,
 	ChestOpenGems = ShopSprites.ChestOpenGems,
 	Coin = ICON.Gold, -- Gold packs: the HUD coin
-	Chest = Q.IconChest, -- tablets and the Legendary bundle
+	Chest = Q.IconChest,
+	TabletCommon = BagSprites.MatTabletCommon, -- the real tablet icons (the Bag's)
+	TabletRare = BagSprites.MatTabletRare,
+	TabletEpic = BagSprites.MatTabletEpic,
+	TabletLegendary = BagSprites.MatTabletLegendary,
+	TabletMythic = BagSprites.MatTabletMythic,
+	TabletSecret = BagSprites.MatTabletSecret,
 }
 local BULLET = { Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, Chest = Q.IconChest }
 local SPARKS = { -- x / y in art half sizes from its centre, box
@@ -85,6 +91,19 @@ local function pic(parent, rec, cx: number, cy: number, bw: number, bh: number, 
 		round(cy + (rec.Size.Y / 2 - (ink.Min.Y + ink.Max.Y) / 2) * s)
 	)
 	return i
+end
+
+-- `art` in a bw x bh box: one sprite, or for item.Pile > 1 a small stack of three (two below, one on top, each tilted).
+local PILE = { { -0.2, 0.16, -9 }, { 0.2, 0.16, 8 }, { 0, -0.1, 0 } } -- x / y in box halves from the centre, rotation
+local function art(parent, rec, pile: number?, cx: number, cy: number, bw: number, bh: number, z: number)
+	if (pile or 1) <= 1 then
+		return pic(parent, rec, cx, cy, bw, bh, z, "Art")
+	end
+	for _, o in PILE do -- same ZIndex: the later one draws on top
+		local i = pic(parent, rec, cx + o[1] * bw / 2, cy + o[2] * bh / 2, bw * 0.62, bh * 0.62, z, "Art")
+		i.Rotation = o[3]
+	end
+	return nil
 end
 
 -- Soft round rarity glow (fades to nothing at its own edge), d wide at its own aspect.
@@ -254,7 +273,11 @@ function View:_drawHero(L, item, y: number)
 		glow(panel, "GlowLegendary", artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8)), 25)
 	end
 	local nh = math.floor(ShopSprites.HeroArt.Size.Y / 1.5) -- never above native at 2560x1440 (scale 1.5): 211 x 121
-	pic(panel, ART.HeroArt, artCx, cy + 2, 400 * fx, nh, 26, "Art")
+	if ART[item.Art] and item.Art ~= "HeroArt" then
+		art(panel, ART[item.Art], item.Pile, artCx, cy + 2, 300 * fx, 150, 26) -- e.g. the Legendary Bundle's tablet
+	else
+		pic(panel, ART.HeroArt, artCx, cy + 2, 400 * fx, nh, 26, "Art")
+	end
 	sparkles(panel, artCx, cy, 330 * fx, 158, 27)
 	local function rule(x: number)
 		local d = Chrome.divider(panel, {
@@ -336,7 +359,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 		gl.ImageColor3, gr.ImageColor3 = Color3.fromRGB(205, 195, 225), Color3.fromRGB(205, 195, 225)
 		pic(panel, ICON.Gems, artCx, cy - 8 * u, 80 * u, 80 * u, 27, "Art")
 	else
-		pic(panel, ART[item.Art] or ART.GemBag, artCx, cy, aw, ah, 26)
+		art(panel, ART[item.Art] or ART.GemBag, item.Pile, artCx, cy, aw, ah, 26)
 	end
 	sparkles(panel, artCx, cy, aw, ah, 27)
 	local role = if pack then ROLE.pack else ROLE.name

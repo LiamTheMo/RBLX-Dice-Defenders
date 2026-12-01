@@ -1,3 +1,4 @@
+local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local MatchService = require(script.Parent.MatchService)
@@ -31,6 +32,14 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 		return false, "WrongTutorialStep"
 	end
 	if ok then
+		if action == "Roll" then
+			Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
+			if profile.Tutorial and profile.Tutorial.Stage == "Play" then
+				Analytics.Onboarding(player, Analytics.Onboard.StarterDiceDone)
+			end
+		else
+			Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished) -- End / Continue ok
+		end
 		ProfileService.MarkChanged(player)
 		if result then
 			Net.Fire("RollResult", player, result)

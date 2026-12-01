@@ -69,11 +69,11 @@ test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function
 	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "XpTome", Amount = 2 }, CATALOG), "+2 XP TOMES", "plural")
 	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "+1 FROST DIE", "die")
 	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "+1 FROST", "die icon")
-	local frag = { Kind = "Material", Id = "Fragment", Amount = 5 }
-	expectEq(PlayLogic.rewardText(frag, CATALOG), "+5 VERDANT FRAGMENTS", "material")
-	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "+5 FRAGMENTS", "short")
+	local frag = { Kind = "Material", Id = "TabletCommon", Amount = 5 }
+	expectEq(PlayLogic.rewardText(frag, CATALOG), "+5 COMMON TABLETS", "material")
+	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "+5 TABLET", "short")
 	frag.Amount = 1
-	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "+1 FRAGMENT", "short one")
+	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "+1 TABLET", "short one")
 	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "Nope", Amount = 1 }, nil), "+1 NOPE", "no catalog: the id")
 end)
 
@@ -156,7 +156,7 @@ test("repeatLines: the real per-run payout, no drop odds", function()
 	end
 	expectEq(
 		table.concat(text, "|"),
-		"PER WAVE:|+5 GOLD +10 GEMS +10 XP|+1 FRAGMENT|BOSS WAVE: +30 GEMS",
+		"PER WAVE:|+5 GOLD +10 GEMS +10 XP|BOSS WAVE: +30 GEMS",
 		"payout from Balance.Reward and WaveGems"
 	)
 	for _, t in text do
@@ -180,7 +180,7 @@ end)
 
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()
 	local tiles, boss = PlayLogic.repeatTiles(CATALOG)
-	expectEq(#tiles, 4, "gold, gems, xp, materials")
+	expectEq(#tiles, 3, "gold, gems, xp (no material drop per wave)")
 	expectEq(tiles[1].Label, "GOLD", "first")
 	expectEq(tiles[1].Text, "+" .. tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
 	expectEq(boss ~= nil and string.sub(boss, 1, 11), "BOSS WAVE: ", "boss line")

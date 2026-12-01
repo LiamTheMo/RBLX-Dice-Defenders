@@ -35,11 +35,12 @@ Balance.Reward = table.freeze({ goldPerWave = 5, xpPerWave = 10 })
 local function drop(item, from, startPct, perWavePct, maxPct)
 	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
 end
+Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
 	drop("TabletCommon", 1, 4, 0.2, 30),
 	drop("TabletRare", 5, 1, 0.1, 12),
 	drop("TabletEpic", 10, 0.4, 0.05, 6),
-	drop("TabletLegendary", 20, 0.15, 0.02, 3),
+	drop("TabletLegendary", 20, 0.15, 0.005, 3),
 	drop("TabletMythic", 50, 0.03, 0.0014, 2),
 	drop("TabletSecret", 100, 0.01, 0.0005, 1),
 })
@@ -107,7 +108,7 @@ Balance.DuelReward = table.freeze({ MaxWaves = 20, LossXpFactor = 0.4, LossGemFa
 Balance.Remotes = table.freeze({
 	Start = table.freeze({ rate = 1, burst = 2 }),
 	CoopReady = table.freeze({ rate = 10, burst = 12 }),
-	QueueDuel = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune* (each call can cost a MemoryStore write)
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	TutorialAction = table.freeze({ rate = 10, burst = 12 }),
@@ -121,9 +122,11 @@ Balance.Remotes = table.freeze({
 	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	Telemetry = table.freeze({ rate = 10, burst = 12 }), -- *tune*; client funnel steps (Shop / Roll opened)
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
+	AdminGift = table.freeze({ rate = 0.2, burst = 2 }), -- *tune*; the real gate is Config/Gifts.CooldownSeconds
 })
 Balance.KickThreshold = 20
 Balance.LogInterval = 5 -- seconds between violation log lines per player

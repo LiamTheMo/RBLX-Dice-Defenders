@@ -202,12 +202,12 @@ test("TeleportGateway retries; the recording fake records", function()
 			if reserveCalls < 2 then
 				error("busy")
 			end
-			return "abc"
+			return "abc", "psid"
 		end,
 	}
 	local gateway = TeleportGateway.new({ service = service, lobbyPlaceId = 1, sleep = function() end })
-	local ok, code = gateway:ReserveServer(55)
-	expect(ok and code == "abc" and reserveCalls == 2, "reserve retried")
+	local ok, code, serverId = gateway:ReserveServer(55)
+	expect(ok and code == "abc" and serverId == "psid" and reserveCalls == 2, "reserve retried, id returned")
 
 	local fake = InMemoryTeleport.new()
 	local _, access = fake:ReserveServer(55)

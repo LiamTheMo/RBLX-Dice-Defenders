@@ -210,8 +210,8 @@ test("rewardsText: counters, catalogue names, amounts", function()
 		"joined, item named from the catalogue"
 	)
 	expectEq(
-		QuestLogic.rewardsText({ { Kind = "Material", Id = "Fragment", Amount = 5 } }, CATALOG),
-		"Verdant Fragments x5",
+		QuestLogic.rewardsText({ { Kind = "Material", Id = "TabletCommon", Amount = 5 } }, CATALOG),
+		"Common Tablet x5",
 		"amount > 1"
 	)
 	expectEq(

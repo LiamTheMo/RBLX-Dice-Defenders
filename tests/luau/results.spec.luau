@@ -226,3 +226,35 @@ test("summary: aborted run keeps its stats and line", function()
 	expectEq(v.RunTime, "1:01", "time")
 	expectEq(#v.Tiles, 3, "zero tiles shown")
 end)
+
+test("restore: Restore DR button decision", function()
+	local offer = { Id = "DrRestore", Price = 49, ProductId = 3738134955, Available = true }
+	local cat = { Shop = { Offers = { { Id = "Other", Price = 1 }, offer } } }
+	local meta = { Rating = { LostDR = 25 } }
+	local function duel(outcome)
+		return { Phase = "Ended", DuelResult = { Outcome = outcome, DRAfter = 1000 } }
+	end
+	local r = ResultsLogic.restore(duel("Loss"), meta, cat)
+	expectEq(r.Text, "RESTORE +25 DR", "text")
+	expectEq(r.Price, 49, "price")
+	expectEq(r.ProductId, 3738134955, "product")
+	expectEq(ResultsLogic.view(duel("Loss"), meta, nil, cat).Restore.Text, "RESTORE +25 DR", "view carries it")
+	expectEq(ResultsLogic.restore(duel("Win"), meta, cat), nil, "win")
+	expectEq(ResultsLogic.restore(duel("Draw"), meta, cat), nil, "draw")
+	expectEq(ResultsLogic.restore(duel("Loss"), { Rating = { LostDR = 0 } }, cat), nil, "already restored")
+	expectEq(ResultsLogic.restore(duel("Loss"), {}, cat), nil, "no rating meta")
+	expectEq(ResultsLogic.restore(duel("Loss"), nil, cat), nil, "no meta")
+	expectEq(ResultsLogic.restore(duel("Loss"), meta, nil), nil, "no catalog")
+	expectEq(ResultsLogic.restore(duel("Loss"), meta, { Shop = { Offers = {} } }), nil, "offer missing")
+	expectEq(
+		ResultsLogic.restore(duel("Loss"), meta, { Shop = { Offers = { { Id = "DrRestore", Price = 49 } } } }),
+		nil,
+		"no ProductId"
+	)
+	offer.Available = false
+	expectEq(ResultsLogic.restore(duel("Loss"), meta, cat), nil, "unavailable")
+	local solo = { Phase = "Ended", Mode = "Solo", Result = "Lost" }
+	expectEq(ResultsLogic.restore(solo, meta, cat), nil, "solo")
+	expectEq(ResultsLogic.restore({ Phase = "Ended", Mode = "Coop" }, meta, cat), nil, "coop")
+	expectEq(ResultsLogic.view(solo, meta, nil, cat).Restore, nil, "summary view")
+end)

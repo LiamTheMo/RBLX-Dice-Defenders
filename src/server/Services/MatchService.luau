@@ -13,6 +13,7 @@ local Progression = require(script.Parent.Parent.Config.Progression)
 local Passes = require(script.Parent.Parent.Config.Passes)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Bag = require(script.Parent.Parent.Rules.Bag)
@@ -64,12 +65,29 @@ local duelAborted = false -- the Duel was called off before it began (no DR)
 local duelEndedAt: number? = nil
 local duelReturned = false
 local botState = nil -- Rules/Bot play state of seat 2 in a Duel against a bot
+local cancelledAt: { [Player]: number } = {} -- server time each player last cancelled a Duel search
+local SEARCH_COOLDOWN_SECONDS = 4 -- a Cancel blocks the next Find match this long
 local searchSince: { [Player]: number } = {} -- server time each searching player pressed Find match
 local catalog = Catalog.Build() -- the same display catalogue for every player
 local lastTick = 0
 local runRng = Random.new()
 local rollRng = Random.new() -- server-only: every Roll draw
 local lastDay = Quests.Day(os.time()) -- UTC day of the last Meta day-change check
+local waveReported: { [Player]: number } = {} -- analytics: highest WAVE_STEPS index sent this run (keeps tick cheap)
+local WAVE_STEPS = {
+	{ 5, Analytics.Steps.Match.Wave5 },
+	{ 10, Analytics.Steps.Match.Wave10 },
+	{ 20, Analytics.Steps.Match.Wave20 },
+	{ 50, Analytics.Steps.Match.Wave50 },
+}
+local RARITY_RANK = { Epic = 1, Legendary = 2, Mythic = 2, Secret = 2 } -- Roll funnel: 1 = EpicPlus, 2 = LegendaryPlus
+local CLAIM_REASON = {
+	Quest = Analytics.Reason.QuestClaim,
+	Achievement = Analytics.Reason.QuestClaim,
+	Mastery = Analytics.Reason.QuestClaim,
+	Milestone = Analytics.Reason.MilestoneClaim,
+	Login = Analytics.Reason.LoginClaim,
+}
 
 local function isOwner(player: Player): boolean
 	return owner == player
@@ -249,7 +267,7 @@ local function meta(player: Player, profile)
 	end
 	local purchases = {}
 	for _, offer in ShopConfig.Offers do
-		if offer.Limit then
+		if offer.Limit or offer.FirstBonus then
 			table.insert(purchases, { Id = offer.Id, Count = profile.Purchases[offer.Id] or 0 })
 		end
 	end
@@ -287,7 +305,8 @@ local function meta(player: Player, profile)
 		Tutorial = Tutorial.View(profile),
 		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's guarantee, in Config/Roll order
 		Purchases = purchases, -- {{Id, Count}}: purchases of each limited Shop offer, in Config/Shop order
-		LuckUntil = profile.LuckUntil, -- os.time the Luck Potion runs to (the client compares it with its own clock)
+		TabletPotionUntil = profile.TabletPotionUntil, -- same for the Tablet Potion (drop chance x1.5)
+		RollPotionUntil = profile.RollPotionUntil, -- os.time the Roll Potion runs to (the client compares it with its own clock)
 	}
 end
 
@@ -340,6 +359,10 @@ local function settle(skipPlayer: Player?)
 			profiles[index] = if player ~= skipPlayer then ProfileService.Get(player) else nil
 		end
 		local vsBot = match.bot ~= nil
+		local before = {}
+		for index, profile in profiles do
+			before[index] = Analytics.Snap(profile)
+		end
 		local results = DuelSettle.Run(
 			profiles,
 			match.duelDr,
@@ -366,6 +389,20 @@ local function settle(skipPlayer: Player?)
 			local result = results[index]
 			if result then
 				rewards[player] = { Gold = result.Gold, Xp = result.Xp, Gems = result.Gems }
+				local who = if vsBot then "Bot" else "Human"
+				Analytics.Settle(
+					player,
+					profile,
+					before[index],
+					Analytics.Reason.DuelPayout,
+					{ fields = { result.Outcome, who } }
+				)
+				Analytics.Funnel(
+					player,
+					Analytics.Funnels.Duel,
+					Analytics.Steps.Duel.Ended,
+					{ result.Outcome, result.Why }
+				)
 			end
 			ProfileService.MarkChanged(player) -- Changed pushes State and Meta (DR, Gold, Recent)
 			task.spawn(ProfileService.SaveNow, player)
@@ -382,15 +419,26 @@ local function settle(skipPlayer: Player?)
 		local profile = if player ~= skipPlayer then ProfileService.Get(player) else nil
 		if profile then
 			local seat = Match.Seat(match, index)
+			local before = Analytics.Snap(profile)
 			local ok, bundle =
 				Quests.SettleRun(profile, match.runId, match.wavesCompleted, match.kills, os.time(), seat.deck)
-			local changed = Tutorial.ReachWave(profile, match.wavesCompleted)
-			changed = Tutorial.Finish(profile) or changed
+			local reached = Tutorial.ReachWave(profile, match.wavesCompleted)
+			if reached then
+				Analytics.Onboarding(player, Analytics.Onboard.Wave10)
+			end
+			local finished = Tutorial.Finish(profile)
+			if finished then
+				Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished)
+			end
+			local changed = finished or reached
 			if ok then
 				rewards[player] = bundle
+				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end
+			Analytics.Funnel(player, Analytics.Funnels.Match, Analytics.Steps.Match.Ended, { match.result, match.mode })
+			Analytics.Custom(player, Analytics.Event.RunWaves, match.wavesCompleted, { match.mode, match.result })
 			if changed or ok then
 				ProfileService.MarkChanged(player)
 				task.spawn(ProfileService.SaveNow, player)
@@ -462,6 +510,7 @@ local function onRemoving(player: Player)
 	readyForCoop[player] = nil
 	QueueService.Cancel(player)
 	searchSince[player] = nil
+	cancelledAt[player] = nil
 	duelArrived[player.UserId] = nil
 	local seat = seatFor(player)
 	if seat and match and match.phase == "Playing" then
@@ -485,6 +534,8 @@ local function onRemoving(player: Player)
 	xpFrom[player] = nil
 	pendingResult[player] = nil
 	returning[player] = nil
+	waveReported[player] = nil
+	Analytics.Forget(player)
 end
 
 -- runId is a random 31-bit integer so ids never repeat across servers; it only
@@ -535,6 +586,7 @@ local function startMatch(player, partner): (boolean, string?)
 	end
 	botState = nil
 	duelEndedAt = nil
+	table.clear(waveReported)
 	match = Match.New(
 		newRunId(profile, otherProfile),
 		Random.new(),
@@ -547,6 +599,13 @@ local function startMatch(player, partner): (boolean, string?)
 		otherProfile and Upgrade.Levels(otherProfile)
 	)
 	flush(true)
+	for _, member in participants do
+		Analytics.Funnel(member, Analytics.Funnels.Match, Analytics.Steps.Match.Started, { match.mode })
+		local memberProfile = ProfileService.Get(member)
+		if memberProfile and memberProfile.Tutorial and memberProfile.Tutorial.Stage == "Play" then
+			Analytics.Onboarding(member, Analytics.Onboard.FirstMatchStarted)
+		end
+	end
 	return true, nil
 end
 
@@ -584,6 +643,14 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 	match.bot = bot
 	botState = if bot then Bot.New(bot.RankIndex, Random.new()) else nil
 	flush(true)
+	for _, human in participants do
+		Analytics.Funnel(
+			human,
+			Analytics.Funnels.Duel,
+			Analytics.Steps.Duel.Started,
+			{ if bot then "Bot" else "Human" }
+		)
+	end
 	return true
 end
 
@@ -638,6 +705,7 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 		end
 		if QueueService.Cancel(player) then
 			searchSince[player] = nil
+			cancelledAt[player] = workspace:GetServerTimeNow()
 			push(player)
 		end
 		return true, nil
@@ -659,13 +727,18 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 		return false, "BadDeck"
 	end
 	if QueueService.State(player) == nil then
+		local last = cancelledAt[player]
+		if last and workspace:GetServerTimeNow() - last < SEARCH_COOLDOWN_SECONDS then
+			return false, "Cooldown" -- a search/cancel loop would hammer MemoryStore
+		end
 		readyForCoop[player] = nil -- a player searches or waits for Co-op, not both
 		if not QueueService.Enqueue(player) then
 			return false, "Unavailable"
 		end
 		searchSince[player] = workspace:GetServerTimeNow()
+		Analytics.Funnel(player, Analytics.Funnels.Duel, Analytics.Steps.Duel.Searching)
 	end
-	pushAll()
+	push(player) -- only the searcher's own state changed
 	return true, nil
 end
 
@@ -775,8 +848,10 @@ local function handleUpgradeDie(player: Player, id: string): (boolean, string?)
 	if profile == nil then
 		return false, "NotLoaded"
 	end
+	local before = Analytics.Snap(profile)
 	local ok, code = Upgrade.Die(profile, id)
 	if ok then
+		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id } })
 		ProfileService.MarkChanged(player) -- Changed pushes State and Meta
 	end
 	return ok, code
@@ -787,9 +862,28 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 	if profile == nil then
 		return false, "NotLoaded"
 	end
+	local before = Analytics.Snap(profile)
 	local ok, code = Claims.Claim(profile, id, os.time())
 	if ok then
-		Tutorial.Claimed(profile, id)
+		local kind = Claims.Kind(id)
+		local gift = Tutorial.Claimed(profile, id)
+		local streak = if kind == "Login" and profile.Login then tostring(profile.Login.Streak) else nil
+		local reason = if gift then Analytics.Reason.TutorialGift else CLAIM_REASON[kind]
+		if reason then
+			Analytics.Settle(
+				player,
+				profile,
+				before,
+				reason,
+				{ fields = { id, streak }, tx = if gift then Analytics.Tx.Onboarding else nil }
+			)
+		end
+		if gift then
+			Analytics.Onboarding(player, Analytics.Onboard.GiftClaimed)
+		end
+		if kind == "Login" then
+			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
+		end
 		ProfileService.MarkChanged(player)
 	end
 	return ok, code
@@ -810,8 +904,17 @@ local function handleBagAction(player: Player, action: string, id: string, qty: 
 	if profile == nil then
 		return false, "NotLoaded"
 	end
+	local before = Analytics.Snap(profile)
 	local ok, code = Bag.Act(profile, action, id, qty)
 	if ok then
+		local reason = if action == "Sell"
+			then Analytics.Reason.BagSell
+			elseif action == "Use" then Analytics.Reason.BagUse
+			elseif action == "Tablet" then Analytics.Reason.BagTablet
+			else nil -- Equip / Unequip move nothing
+		if reason then
+			Analytics.Settle(player, profile, before, reason, { fields = { tostring(qty) } })
+		end
 		ProfileService.MarkChanged(player) -- Changed pushes State (Gold) and Meta
 	end
 	return ok, code
@@ -828,10 +931,22 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 		return false, "FinishStarterRolls"
 	end
 	local discount = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0
-	local luck = profile.LuckUntil > os.time()
-	local ok, code, result =
-		Roll.Buy(profile, poolId, count, PlayerPolicy.RollAllowed(player), rollRng, discount, luck)
+	local luck = profile.RollPotionUntil > os.time()
+	local before = Analytics.Snap(profile)
+	local ok, code, result = Roll.Buy(profile, poolId, count, PlayerPolicy.RollAllowed(player), rollRng, discount, luck)
 	if ok then
+		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
+		Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.Bought, { poolId })
+		local best = 0
+		for _, row in result.Results do
+			best = math.max(best, RARITY_RANK[row.Rarity] or 0)
+		end
+		if best >= 1 then
+			Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.EpicPlus)
+		end
+		if best >= 2 then
+			Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.LegendaryPlus)
+		end
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
 		Net.Fire("RollResult", player, result)
 	end
@@ -844,27 +959,60 @@ local function handleBuy(player: Player, offerId: string): (boolean, string?)
 	if profile == nil then
 		return false, "NotLoaded"
 	end
+	local before = Analytics.Snap(profile)
 	local ok, code = Shop.Buy(profile, offerId)
 	if ok then
+		local offer = ShopConfig.ById[offerId]
+		Analytics.Settle(player, profile, before, Analytics.Reason.ShopBuy, { sku = offerId })
+		Analytics.Funnel(
+			player,
+			Analytics.Funnels.Shop,
+			Analytics.Steps.Shop.Purchased,
+			{ offerId, offer and offer.Currency }
+		)
 		ProfileService.MarkChanged(player) -- Changed pushes State (Gold) and Meta
 	end
 	return ok, code
 end
 
 -- Reserved Duel server: a joining player must be one the ticket expects; anyone else goes back to the lobby.
-local function adoptDuelPlayer(player: Player)
-	local ok, joinData = pcall(player.GetJoinData, player)
-	local desc = DuelRoom.Parse(if ok and type(joinData) == "table" then joinData.TeleportData else nil)
-	local expected = desc ~= nil
-		and (duelDesc == nil or desc.MatchId == duelDesc.MatchId)
-		and DuelRoom.SeatOf(desc, player.UserId) ~= nil
-	if not expected or duelAborted or match ~= nil or shuttingDown then
-		returnToLobby(player) -- unexpected, late (the Duel began without them) or the Duel was called off
-		return
+local duelLoading = false
+
+-- The descriptor comes from MemoryStore (written by the lobby under this server's private id), never from the
+-- client-carried TeleportData. Loaded once; concurrent joiners wait for the same read. nil = none found (fail closed).
+local function loadDuelDesc(): any?
+	if duelDesc ~= nil then
+		return duelDesc
 	end
-	if duelDesc == nil then
+	if duelLoading then
+		local deadline = os.clock() + 20
+		while duelLoading and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		return duelDesc
+	end
+	duelLoading = true
+	local okCall, okStore, stored = pcall(QueueService.LoadDuelRoom)
+	local desc = if okCall and okStore then DuelRoom.Parse(stored) else nil
+	duelLoading = false
+	if desc ~= nil and duelDesc == nil then
 		duelDesc = desc
 		duelFirstSeen = workspace:GetServerTimeNow()
+	end
+	return duelDesc
+end
+
+-- Reserved Duel server: a joining player must be one the stored descriptor seats; anyone else goes back to the lobby.
+local function adoptDuelPlayer(player: Player)
+	local ok, joinData = pcall(player.GetJoinData, player)
+	local teleportData = if ok and type(joinData) == "table" then joinData.TeleportData else nil
+	local desc = loadDuelDesc()
+	if player.Parent == nil then
+		return
+	end
+	if not DuelRoom.Admit(desc, teleportData, player.UserId) or duelAborted or match ~= nil or shuttingDown then
+		returnToLobby(player) -- unexpected, late (the Duel began without them), called off, or no descriptor
+		return
 	end
 	duelArrived[player.UserId] = player
 end
@@ -958,7 +1106,19 @@ local function tick()
 	end
 	for _, player in participants do
 		local profile = if match.mode ~= "Duel" then ProfileService.Get(player) else nil -- no Tutorial rewards in a Duel
+		if profile then
+			local reported = waveReported[player] or 0
+			while reported < #WAVE_STEPS and match.wavesCompleted >= WAVE_STEPS[reported + 1][1] do
+				reported += 1
+				Analytics.Funnel(player, Analytics.Funnels.Match, WAVE_STEPS[reported][2])
+				if reported == 1 and profile.Tutorial and profile.Tutorial.Stage == "Play" then
+					Analytics.Onboarding(player, Analytics.Onboard.Wave5)
+				end
+			end
+			waveReported[player] = reported
+		end
 		if profile and Tutorial.ReachWave(profile, match.wavesCompleted) then
+			Analytics.Onboarding(player, Analytics.Onboard.Wave10)
 			ProfileService.MarkChanged(player)
 			task.spawn(ProfileService.SaveNow, player)
 		end
@@ -1005,7 +1165,7 @@ end
 
 function MatchService.Init()
 	Net.SetReadyCheck(function(player, name)
-		if name == "AdminAction" then
+		if name == "AdminAction" or name == "AdminGift" then
 			return Admin.IsAllowed(player.UserId), "Forbidden"
 		end
 		if name == "LeaveDuel" then

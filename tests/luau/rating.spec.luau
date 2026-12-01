@@ -215,3 +215,46 @@ test("ProfileSchema: a saved record round-trips and bad data is cleaned", functi
 	expectEq(over.Rating.Streak, 3, "streak cannot exceed the best")
 	expectEq(ProfileSchema.Migrate({ Version = ProfileSchema.VERSION, Rating = "junk" }).Rating.DR, 0, "non-table")
 end)
+
+test(
+	"LostDR: a loss records the DR it cost, a win or the next match replaces it, Restore gives it back once",
+	function()
+		local Rating = require(game:GetService("ServerScriptService").Server.Rules.Rating)
+		local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
+		local p = ProfileSchema.Default()
+		p.Rating.DR = 500
+		local ok, r = Rating.Apply(p, "Loss", 500, 1)
+		expect(ok and r.DRDelta < 0, "a loss costs DR")
+		expectEq(p.Rating.LostDR, -r.DRDelta, "LostDR is what the loss cost")
+		expectEq(Rating.View(p.Rating).LostDR, p.Rating.LostDR, "shown in the view")
+		local lost, dr = p.Rating.LostDR, p.Rating.DR
+		expectEq(Rating.Restore(p.Rating), lost, "restored")
+		expect(p.Rating.DR == dr + lost and p.Rating.LostDR == 0, "DR back, once")
+		expectEq(Rating.Restore(p.Rating), 0, "nothing left to restore")
+		Rating.Apply(p, "Loss", 500, 2)
+		expectEq(p.Rating.LostDRRunId, 2, "the loss is tied to its run id")
+		Rating.Apply(p, "Win", 500, 3)
+		expectEq(p.Rating.LostDR, 0, "a later win replaces the loss")
+		p.Rating.DR = 0
+		Rating.Apply(p, "Loss", 500, 4)
+		expectEq(p.Rating.LostDR, 0, "a loss at 0 DR costs nothing")
+	end
+)
+
+test("Restore only undoes the latest settled match's loss", function()
+	local Rating = require(game:GetService("ServerScriptService").Server.Rules.Rating)
+	local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
+	local p = ProfileSchema.Default()
+	p.Rating.DR = 500
+	Rating.Apply(p, "Loss", 500, 1)
+	p.Rating.LastDuelRunId = 2 -- another match settled (e.g. an early-forfeit win) without touching LostDR
+	expectEq(Rating.Restorable(p.Rating), 0, "stale loss is not restorable")
+	expectEq(Rating.View(p.Rating).LostDR, 0, "the view hides it")
+	expectEq(Rating.Restore(p.Rating), 0, "Restore refuses")
+	local old =
+		ProfileSchema.Migrate({ Version = ProfileSchema.VERSION, Rating = { DR = 9, LostDR = 5, LastDuelRunId = 3 } })
+	expectEq(old.Rating.LostDRRunId, 0, "older saves migrate to 0")
+	expectEq(Rating.Restorable(old.Rating), 0, "and carry no restorable loss")
+	local kept = ProfileSchema.Migrate({ Version = ProfileSchema.VERSION, Rating = { LostDRRunId = 12.5 } })
+	expectEq(kept.Rating.LostDRRunId, 0, "a non-integer id is cleaned")
+end)

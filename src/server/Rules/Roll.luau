@@ -37,7 +37,7 @@ end
 -- then a uniform die of it. Returns ({Id, Rarity}, new pity).
 local function drawOne(pity: number, pool, rng, luck: boolean?)
 	local rarity = nil -- odds summing below TOTAL_BP leave it nil and throw before anything is written
-	local extra = 0 -- Luck Potion: weight the boosted rarities gain, taken from Common
+	local extra = 0 -- Roll Potion: weight the boosted rarities gain, taken from Common
 	if luck then
 		for _, odds in pool.Odds do
 			if RollConfig.LuckRarities[odds.Rarity] then
@@ -91,7 +91,7 @@ function Roll.Buy(
 	allowed: any,
 	rng,
 	discountPct: number?,
-	luck: boolean? -- Luck Potion active (MatchService passes Profile.LuckUntil > now)
+	luck: boolean? -- Roll Potion active (MatchService passes Profile.RollPotionUntil > now)
 ): (boolean, string?, any)
 	local pool = RollConfig.ById[poolId]
 	if pool == nil then

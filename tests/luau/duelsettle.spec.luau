@@ -159,3 +159,11 @@ test("duel rewards: bot halves, wave cap, early forfeit none, idempotent", funct
 	expectEq(a.Xp, xp, "no second XP grant")
 	expectEq(a.Gems, gems, "no second Gem grant")
 end)
+
+test("an early-forfeit win voids the winner's earlier loss restore", function()
+	local winner, leaver = profile(100, 3), profile(100, 2)
+	winner.Rating.LostDR, winner.Rating.LostDRRunId, winner.Rating.LastDuelRunId = 25, 5, 5
+	DuelSettle.Run({ winner, leaver }, { 100, 100 }, { Winner = 1, Why = "Forfeit" }, 21, 1)
+	expect(winner.Rating.LostDR == 0 and winner.Rating.LostDRRunId == 0, "loss cleared")
+	expectEq(winner.Rating.LastDuelRunId, 21, "run recorded")
+end)

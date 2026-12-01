@@ -44,6 +44,7 @@ function DuelSettle.Run(
 		local profile = profiles[seat]
 		if profile and early and duel.Winner == seat and profile.Rating.LastDuelRunId ~= runId then
 			profile.Rating.LastDuelRunId = runId -- once per match, like Rating.Apply
+			profile.Rating.LostDR, profile.Rating.LostDRRunId = 0, 0 -- a newer match voids the earlier loss's DR Restore
 			local dr, rank = profile.Rating.DR, Rating.RankOf(profile.Rating.DR).Name
 			results[seat] = {
 				Outcome = "Win",

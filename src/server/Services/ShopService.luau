@@ -8,15 +8,19 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local ProfileService = require(script.Parent.ProfileService)
 
 local ShopService = {}
 
-local function io(player: Player)
+local function io(player: Player, onGrant: (() -> ())?)
 	return {
 		changed = function()
 			ProfileService.MarkChanged(player)
+			if onGrant then
+				pcall(onGrant) -- Rules/Shop calls this right after the grant, before the yielding save
+			end
 		end,
 		save = function(): boolean
 			return (ProfileService.SaveNow(player)) == true
@@ -39,7 +43,22 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	if player == nil or profile == nil then
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox retries when they are back
 	end
-	return decision(Shop.ProcessProduct(profile, receipt.ProductId, receipt.PurchaseId, io(player)))
+	local before = Analytics.Snap(profile)
+	local offer = ShopConfig.ByProduct[receipt.ProductId]
+	-- Settled inside io.changed (grant done, no yield yet): the diff holds only this purchase; the PurchaseId dedupe
+	-- covers a retry after a failed save.
+	local result = Shop.ProcessProduct(
+		profile,
+		receipt.ProductId,
+		receipt.PurchaseId,
+		io(player, function()
+			if offer then
+				Analytics.Purchase(player, profile, before, offer.Id, receipt.PurchaseId, offer.Price)
+				Analytics.Funnel(player, Analytics.Funnels.Shop, Analytics.Steps.Shop.Purchased, { offer.Id, "Robux" })
+			end
+		end)
+	)
+	return decision(result)
 end
 
 -- Studio only: the same grant code for a Robux offer, with a fake PurchaseId. Not a remote; from the command bar call

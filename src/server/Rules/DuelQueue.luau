@@ -5,6 +5,8 @@
 -- Stores (two maps, key = tostring(UserId)):
 --   queue   : Matchmaker.Entry (plus a Name field), TTL Config.TicketTtlSeconds
 --   tickets : Matchmaker.Ticket written by whichever server paired the humans, TTL Config.MatchTtlSeconds
+--   duels   : the Duel descriptor (Matchmaker.TeleportData, plus Bot) per reserved server, key = private server id,
+--             TTL Config.MatchTtlSeconds. The Duel server trusts only this, never the client-carried TeleportData.
 -- Each server calls Poll() every Config.PollSeconds. A Poll
 --   1. matches the live queue entries (any server may do it; the atomic Claim decides who wins a race),
 --   2. picks up the tickets of THIS server's searching players and teleports them to the reserved server,
@@ -17,6 +19,7 @@
 local Bots = require(script.Parent.Parent.Config.Bots)
 local Config = require(script.Parent.Parent.Config.Matchmaking)
 local Bot = require(script.Parent.Bot)
+local DuelRoom = require(script.Parent.DuelRoom)
 local Matchmaker = require(script.Parent.Matchmaker)
 local Rating = require(script.Parent.Rating)
 
@@ -35,6 +38,7 @@ local GRACE_SECONDS = Config.PollSeconds * 5 -- store trouble this long past Bot
 export type Options = {
 	queue: any, -- gateway: Available/Set/Get/Remove/List/Claim
 	tickets: any,
+	duels: any, -- gateway: Set (Duel descriptor of each reserved server, key = its private server id)
 	teleport: any, -- gateway: ReserveServer/TeleportPlayerToReserved
 	now: () -> number, -- seconds (os.time scale: it is compared across servers)
 	rng: any,
@@ -48,6 +52,7 @@ function DuelQueue.new(options: Options)
 	return setmetatable({
 		_queue = options.queue,
 		_tickets = options.tickets,
+		_duels = options.duels,
 		_teleport = options.teleport,
 		_now = options.now,
 		_rng = options.rng,
@@ -186,6 +191,12 @@ local function ids(list): { number }
 	return out
 end
 
+-- Writes the Duel descriptor under the reserved server's private id before anybody is sent. false = fail closed.
+function DuelQueue:_publishRoom(privateServerId: any, data: any): boolean
+	local roomKey = DuelRoom.StoreKey(privateServerId)
+	return roomKey ~= nil and (self._duels:Set(roomKey, data, Config.MatchTtlSeconds)) == true
+end
+
 -- Pairs two compatible entries: claim both (always in ascending key order, so two servers racing for the same pair
 -- take the same first key and one of them loses at once), reserve a server, write one ticket per human.
 -- Returns "Paired" | "AGone" | "BGone" | "Failed" (a/b are the arguments, whatever the claim order).
@@ -213,7 +224,7 @@ function DuelQueue:_pair(a, b, now: number): string
 		return if cancelledF then goneFirst else goneSecond
 	end
 	local claimedA, claimedB = if aFirst then claimedF else claimedS, if aFirst then claimedS else claimedF
-	local okR, code = self._teleport:ReserveServer(self._placeId)
+	local okR, code, serverId = self._teleport:ReserveServer(self._placeId)
 	if not okR then
 		self:_putBack(claimedA, now)
 		self:_putBack(claimedB, now)
@@ -224,6 +235,11 @@ function DuelQueue:_pair(a, b, now: number): string
 		players[1], players[2] = players[2], players[1] -- seat order is a coin flip
 	end
 	local ticket = Matchmaker.Ticket(self._newMatchId(), code, self._placeId, players, now)
+	if not self:_publishRoom(serverId, Matchmaker.TeleportData(ticket)) then
+		self:_putBack(claimedA, now)
+		self:_putBack(claimedB, now)
+		return "Failed"
+	end
 	local written = {}
 	for _, info in players do
 		local ok = self._tickets:Set(key(info.UserId), ticket, Config.MatchTtlSeconds)
@@ -385,12 +401,15 @@ function DuelQueue:_botFallback(now: number, events)
 				if ok and claimed ~= nil then
 					-- Own entry claimed: nobody else can pair this human any more.
 					local bot = self:_makeBot(state.Entry)
-					local reserved, code = self._teleport:ReserveServer(self._placeId)
+					local reserved, code, serverId = self._teleport:ReserveServer(self._placeId)
+					local ticket, data
 					if reserved then
-						local ticket =
+						ticket =
 							Matchmaker.Ticket(self._newMatchId(), code, self._placeId, { infoOf(state.Entry) }, now)
-						local data = Matchmaker.TeleportData(ticket)
+						data = Matchmaker.TeleportData(ticket)
 						data.Bot = bot
+					end
+					if reserved and self:_publishRoom(serverId, data) then
 						self:_setPending(state, ticket, data, now, events)
 					else
 						self:_localBot(state, events) -- cannot reserve: the Duel runs in this server

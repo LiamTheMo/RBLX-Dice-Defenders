@@ -50,6 +50,7 @@ function Admin.Apply(profile, action, kind, id, quantity)
 		fresh.profileRevision, fresh.sessionLease = profile.profileRevision, profile.sessionLease
 		fresh.adminEditId = profile.adminEditId
 		fresh.Receipts = profile.Receipts
+		fresh.Gifts = profile.Gifts -- a reset must not re-arm a claimed global gift
 		table.clear(profile)
 		for key, value in fresh do
 			profile[key] = value

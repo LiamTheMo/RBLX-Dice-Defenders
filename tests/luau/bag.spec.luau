@@ -10,7 +10,7 @@ local Inventory = require(Server.Config.Inventory)
 local function profile()
 	local p = ProfileSchema.Default()
 	p.Gold = 100
-	p.Items.Fragment = 10
+	p.Items.TabletCommon = 10
 	p.Items.XpTome = 5
 	p.Items.GoldPouch = 3
 	p.Cosmetics.Owned.ThornDice = true
@@ -26,21 +26,32 @@ local function rejected(p, code, action, id, qty, label)
 	expectEq(snap(p), before, label .. ": profile unchanged")
 end
 
-test("sell pays Sell x qty from the config and removes qty", function()
+test("sell pays Sell x qty from the config and removes qty (only items that have a Sell)", function()
 	local p = profile()
-	expect(Bag.Act(p, "Sell", "Fragment", 4), "sold 4")
-	expectEq(p.Gold, 100 + Inventory.Items.Fragment.Sell * 4, "Gold = Sell x qty")
-	expectEq(p.Items.Fragment, 6, "4 removed")
+	local sold = 0
+	for id, item in Inventory.Items do
+		if item.Sell then
+			sold += 1
+			p.Items[id] = 10
+			local gold = p.Gold
+			expect(Bag.Act(p, "Sell", id, 4), "sold 4 " .. id)
+			expectEq(p.Gold, gold + item.Sell * 4, "Gold = Sell x qty")
+			expectEq(p.Items[id], 6, "4 removed")
+			expect(Bag.Act(p, "Sell", id, 6), "sold the rest")
+			expectEq(p.Items[id], nil, "an empty stack is removed")
+		else
+			rejected(p, "NotSellable", "Sell", id, 1, id .. " has no Sell")
+		end
+	end
 	rejected(p, "NotSellable", "Sell", "XpTome", 2, "XP Tomes are bought with Gems, so never sold for Gold")
-	expect(Bag.Act(p, "Sell", "Fragment", 6), "sold the rest")
-	expectEq(p.Items.Fragment, nil, "an empty stack is removed")
+	expectEq(sold, 0, "no catalogue item is sellable today (rewrite this test when one is)")
 end)
 
-test("sell refusals: Insufficient, NotOwned, NotSellable, UnknownItem", function()
+test("sell refusals: NotSellable beats NotOwned and Insufficient; UnknownItem", function()
 	local p = profile()
-	rejected(p, "Insufficient", "Sell", "Fragment", 11, "qty > owned")
-	p.Items.Fragment = nil
-	rejected(p, "NotOwned", "Sell", "Fragment", 1, "none owned")
+	rejected(p, "NotSellable", "Sell", "TabletCommon", 11, "qty > owned, still not sellable")
+	p.Items.TabletCommon = nil
+	rejected(p, "NotSellable", "Sell", "TabletCommon", 1, "none owned, still not sellable")
 	rejected(p, "NotSellable", "Sell", "GoldPouch", 1, "Gold Pouch has no Sell")
 	for _, id in { "Nope", "C01", "R01", "ThornDice", "", "LOGIN" } do
 		rejected(p, "UnknownItem", "Sell", id, 1, "sell " .. id)
@@ -60,7 +71,7 @@ end)
 
 test("use refusals: NotUsable, Insufficient, NotOwned", function()
 	local p = profile()
-	rejected(p, "NotUsable", "Use", "Fragment", 1, "Fragment has no Use")
+	rejected(p, "NotUsable", "Use", "TabletCommon", 1, "a tablet has no Use")
 	rejected(p, "Insufficient", "Use", "XpTome", 6, "qty > owned")
 	p.Items.XpTome = nil
 	rejected(p, "NotOwned", "Use", "XpTome", 1, "none owned")
@@ -69,12 +80,11 @@ end)
 test("Gold or Xp near MAX refuses with Overflow and changes nothing", function()
 	local p = profile()
 	p.Gold = Economy.MAX - 1
-	rejected(p, "Overflow", "Sell", "Fragment", 1, "sell past MAX")
 	rejected(p, "Overflow", "Use", "GoldPouch", 1, "pouch past MAX")
 	p.Xp = Economy.MAX - 99
 	rejected(p, "Overflow", "Use", "XpTome", 1, "tome past MAX")
-	p.Gold = Economy.MAX - 2
-	expect(Bag.Act(p, "Sell", "Fragment", 1), "exactly MAX is fine")
+	p.Gold = Economy.MAX - Inventory.Items.GoldPouch.Use.Gold
+	expect(Bag.Act(p, "Use", "GoldPouch", 1), "exactly MAX is fine")
 	expectEq(p.Gold, Economy.MAX, "at MAX")
 end)
 
@@ -106,7 +116,7 @@ end)
 test("equip refusals: NotOwned, UnknownItem; cosmetics are never sold or used", function()
 	local p = profile()
 	rejected(p, "NotOwned", "Equip", "FireflyTrail", 1, "unowned cosmetic")
-	for _, id in { "Fragment", "XpTome", "C01", "Nope" } do
+	for _, id in { "TabletCommon", "XpTome", "C01", "Nope" } do
 		rejected(p, "UnknownItem", "Equip", id, 1, "equip " .. id)
 		rejected(p, "UnknownItem", "Unequip", id, 1, "unequip " .. id)
 	end

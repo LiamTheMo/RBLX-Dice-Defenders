@@ -14,6 +14,7 @@ local MemoryStoreGateway = require(script.Parent.Parent.Infrastructure.MemorySto
 local TeleportGateway = require(script.Parent.Parent.Infrastructure.TeleportGateway)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local DuelQueue = require(script.Parent.Parent.Rules.DuelQueue)
+local DuelRoom = require(script.Parent.Parent.Rules.DuelRoom)
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
 local ProfileService = require(script.Parent.ProfileService)
 
@@ -24,13 +25,16 @@ QueueService.LocalBot = Signal.new()
 
 local queue = nil -- DuelQueue
 local teleport = nil -- TeleportGateway
+local duels = nil -- MemoryStoreGateway of the Duel descriptors (key = private server id)
 local stopped = false
 local SHUTDOWN_CANCEL_SECONDS = 5 -- BindToClose budget for removing the queue entries of leaving players
 
 local function build()
 	local localOnly = RunService:IsStudio()
 	teleport = TeleportGateway.new({})
+	duels = MemoryStoreGateway.new({ name = "DuelRooms_v1" })
 	queue = DuelQueue.new({
+		duels = duels,
 		queue = MemoryStoreGateway.new({ name = "DuelQueue_v1" }),
 		tickets = MemoryStoreGateway.new({ name = "DuelTickets_v1" }),
 		teleport = teleport,
@@ -68,6 +72,16 @@ end
 -- nil | "Searching" | "Matched"
 function QueueService.State(player: Player): string?
 	return if queue then queue:State(player.UserId) else nil
+end
+
+-- Duel server: the descriptor the lobby stored for THIS reserved server. Yields. (true, raw|nil) or (false, reason);
+-- nil or false means "no trustworthy descriptor": the caller sends everyone home.
+function QueueService.LoadDuelRoom(): (boolean, any?)
+	local roomKey = DuelRoom.StoreKey(game.PrivateServerId)
+	if duels == nil or roomKey == nil then
+		return false, "Unavailable"
+	end
+	return duels:Get(roomKey)
 end
 
 -- Teleports one player to the public lobby server. Yields; returns (ok, reason?).

@@ -40,11 +40,16 @@ function TeleportGateway:_call(fn: () -> any)
 	return false, tostring(lastError)
 end
 
--- (true, accessCode) or (false, reason).
+-- (true, accessCode, privateServerId) or (false, reason).
 function TeleportGateway:ReserveServer(placeId: number)
-	return self:_call(function()
-		return self._service:ReserveServer(placeId)
+	local ok, result = self:_call(function()
+		local accessCode, privateServerId = self._service:ReserveServer(placeId)
+		return { accessCode, privateServerId }
 	end)
+	if not ok then
+		return false, result
+	end
+	return true, result[1], result[2]
 end
 
 -- (true) or (false, reason).

@@ -3,7 +3,7 @@
 -- Renders the server's Catalog.Shop offers with the Gems (Meta) and Gold (State) balances. A Gold or Gems offer sends Buy(id);
 -- an available Robux offer only prompts the developer product (the server grants it from the Marketplace receipt); an
 -- offer without a ProductId shows "Not available yet". GAMEPASSES shows the VIP pass card (PromptGamePassPurchase; "Coming soon" while the
--- server offers no pass); SHARDS shows the "Coming soon" card.
+-- server offers no pass).
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -96,7 +96,8 @@ function Shop.new(parent, deps)
 		end
 		task.delay(PRESS_COOLDOWN, flight.finish)
 		if action == "Prompt" then
-			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
+				NetClient.Report("ShopPrompted")
+				pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
 		else
 			deps.toast(arg)
 		end
@@ -132,6 +133,7 @@ function Shop.new(parent, deps)
 		end
 		render(false) -- the balances and offers as of now
 		shell:Open()
+		NetClient.Report("ShopOpened")
 		hud:SetBagMode(true, "Shop")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

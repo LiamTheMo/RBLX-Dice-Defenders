@@ -340,7 +340,7 @@ test("active roster has the requested counts; every drawable die can roll; remov
 	end
 end)
 
-test("Luck Potion: Legendary, Mythic and Secret come up 1.5x as often, Common pays for it", function()
+test("Roll Potion: Legendary, Mythic and Secret come up 1.5x as often, Common pays for it", function()
 	local function counts(luck)
 		local rng = Random.new(7)
 		local n, by = 400_000, {}

@@ -22,7 +22,7 @@ function InMemoryTeleport:ReserveServer(placeId: number)
 		return false, "simulated failure"
 	end
 	self._reserved += 1
-	return true, "code-" .. self._reserved
+	return true, "code-" .. self._reserved, "psid-" .. self._reserved
 end
 
 function InMemoryTeleport:TeleportPlayerToReserved(player, accessCode: string, teleportData: any, placeId: number)

@@ -13,6 +13,7 @@ local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local HudSprites = require(script.Parent.Parent.Sprites)
+local ShopSprites = require(script.Parent.Parent.Shop.ShopSprites)
 local Sprites = require(script.Parent.ResultsSprites)
 local ResultsLogic = require(script.Parent.ResultsLogic)
 
@@ -76,7 +77,8 @@ local DICE = {
 		{ "DieRed", 562, 25, 54, -10 },
 	},
 }
-local GROUPS = { "stats", "rewards", "players", "trophies", "level" }
+local GROUPS = { "stats", "rewards", "players", "trophies", "level", "restore" }
+local RESTORE_GAP, RESTORE_H = 10, 56 -- Restore DR pill under the window: gap, height (adds RESTORE_GAP + RESTORE_H to the group)
 
 local ResultsView = {}
 ResultsView.__index = ResultsView
@@ -225,7 +227,7 @@ end
 
 -- Shell ----------------------------------------------------------------------------------------------------
 
-function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), onSkip: () -> () })
+function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), onSkip: () -> (), onRestore: () -> () })
 	local self = setmetatable(
 		{ _parent = parent, _handlers = handlers, _token = 0, _rise = {}, _counts = {}, _tweens = {}, _pops = {} },
 		ResultsView
@@ -367,11 +369,12 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 	restack(root) -- local values -> absolute (root 34, dim 35, scaled 36, window 37, children 38+)
 
 	-- Fit: one scale for every tier; phones keep the group clear of the 58 px top bar.
-	local function fit()
+	local function fit(quiet: any?)
 		local size = UiKit.screenSize(parent)
 		if size.X <= 0 or size.Y <= 0 then
 			return
 		end
+		local GROUP_H = GROUP_H + (self._groupExtra or 0)
 		local phone = size.Y < UiKit.PHONE_H
 		local es
 		if phone then
@@ -389,10 +392,13 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 			else math.max(OVERHANG + 4, dh / 2 - 289.5)
 		window.Position = UDim2.fromOffset(math.floor(size.X / es / 2 - WIN_W / 2), math.floor(top))
 		hit.Size = UDim2.fromOffset(CONT.w, math.max(CONT.h, math.ceil(44 / es)))
+		if self._restoreHit and self._restoreHit.Parent then
+			self._restoreHit.Size = UDim2.fromOffset(440, math.max(RESTORE_H, math.ceil(44 / es)))
+		end
 		Chrome.restroke(window, es)
 		local changed = self._es ~= nil and math.abs(self._es - es) > 0.001
 		self._es = es
-		if changed and self._v and self.Root.Visible then
+		if quiet ~= true and changed and self._v and self.Root.Visible then
 			self:Render(self._v, false) -- text sizes depend on the scale (phone boost / floor)
 		end
 	end
@@ -573,7 +579,10 @@ local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mo
 	for i, t in tiles do
 		local left = pad + (i - 1) * (d.w + d.gap)
 		-- the scroller moves to the tile just popped, so each new reward is in view
-		table.insert(out, { tile = buildTile(self, sf, t, left, pad, mode), scroller = sf, reveal = left + d.w + pad - w })
+		table.insert(
+			out,
+			{ tile = buildTile(self, sf, t, left, pad, mode), scroller = sf, reveal = left + d.w + pad - w }
+		)
 	end
 	return out
 end
@@ -655,7 +664,10 @@ function ResultsView:_summary(v)
 				end
 			end
 			local scale = make("UIScale", { Scale = 1 }, item.tile)
-			table.insert(self._pops, item.scroller and { scale = scale, scroller = item.scroller, reveal = item.reveal } or { scale = scale })
+			table.insert(
+				self._pops,
+				item.scroller and { scale = scale, scroller = item.scroller, reveal = item.reveal } or { scale = scale }
+			)
 		end
 	end
 end
@@ -892,6 +904,60 @@ function ResultsView:_duel(v)
 	end
 end
 
+-- Paid "RESTORE +N DR" pill hanging under the window (the card has no free row). Hit box is >= 44 real px (sized in fit).
+function ResultsView:_restore(r)
+	local g = group(self, "restore", 4)
+	local bw, bh, by = 440, 56, WIN_H + RESTORE_GAP
+	local btn =
+		box(g, "Restore", (WIN_W - bw) / 2, by, bw, bh, { BackgroundColor3 = Color3.fromRGB(240, 150, 8), ZIndex = 2 })
+	corner(btn, 28)
+	Chrome.stroke(btn, Color3.fromRGB(26, 18, 4), 3)
+	pillColors(btn, Color3.fromRGB(255, 190, 40), Color3.fromRGB(224, 120, 0))
+	local price = tostring(r.Price)
+	local pw = Parts.measure(price, 30) + 8
+	local iconH = 34
+	local iconW = iconH * ShopSprites.Robux.Size.X / ShopSprites.Robux.Size.Y
+	text(
+		btn,
+		"Label",
+		r.Text,
+		30,
+		18,
+		0,
+		bw - 36 - iconW - pw - 14,
+		bh,
+		{ TextXAlignment = Enum.TextXAlignment.Left },
+		3
+	)
+	make("ImageLabel", {
+		Name = "RobuxIcon",
+		Image = ShopSprites.Robux.Image,
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Position = UDim2.fromOffset(bw - 18 - pw - iconW - 4, (bh - iconH) / 2),
+		Size = UDim2.fromOffset(iconW, iconH),
+		ZIndex = 3,
+	}, btn)
+	text(btn, "Price", price, 30, bw - 18 - pw, 0, pw, bh, { TextXAlignment = Enum.TextXAlignment.Right }, 3)
+	local feel = make("UIScale", { Name = "Feel", Scale = 1 }, btn)
+	local hit = make("TextButton", {
+		Name = "Hit",
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(bw, bh),
+		ZIndex = 4,
+	}, btn)
+	self._restoreHit = hit
+	UiKit.wire(hit, function(state: string)
+		feel.Scale = if state == "Pressed" then 0.97 elseif state == "Hover" then 1.04 else 1
+		btn.BackgroundTransparency = 0
+	end)
+	hit.Activated:Connect(self._handlers.onRestore)
+end
+
 -- Header: rays, ribbon, emblem, laurels, pill, dice.
 function ResultsView:_buildHeader(v)
 	local kind = if v.Draw then "Draw" else v.Kind
@@ -948,6 +1014,12 @@ end
 function ResultsView:Render(v, animate: boolean)
 	self:Skip()
 	self._v = v
+	local extra = if v.Restore then RESTORE_GAP + RESTORE_H else 0
+	if extra ~= (self._groupExtra or 0) then
+		self._groupExtra = extra
+		self._fit(true) -- the group got taller or shorter: rescale before text sizes are measured
+	end
+	self._restoreHit = nil
 	local es = self._es or 1
 	local phone = UiKit.screenSize(self._parent).Y < UiKit.PHONE_H
 	boost = if phone then math.clamp(9 / (15 * es), 1, 1.35) else 1 -- small labels: ~9 real px on phones where the width allows
@@ -968,12 +1040,18 @@ function ResultsView:Render(v, animate: boolean)
 		self:_summary(v)
 	else
 		self:_duel(v)
+		if v.Restore then
+			self:_restore(v.Restore)
+		end
 	end
 	for _, name in GROUPS do
 		local g = self.Window:FindFirstChild(name)
 		if g then
 			restack(g)
 		end
+	end
+	if self._restoreHit then
+		self._fit(true) -- size the new hit box
 	end
 	self._refresh()
 	if animate and not SettingsLogic.get("reducedMotion") then

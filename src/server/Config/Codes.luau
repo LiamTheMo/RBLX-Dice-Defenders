@@ -16,7 +16,7 @@ local function code(fields)
 end
 
 local List = table.freeze({
-	code({ Id = "welcome", Code = "WELCOME", Gold = 100 }), -- = the D1 daily quest Gold
+	code({ Id = "test", Code = "test", Gold = 1}), -- = the D1 daily quest Gold
 })
 
 local FIELDS =

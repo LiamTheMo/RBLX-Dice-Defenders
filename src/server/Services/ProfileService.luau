@@ -14,6 +14,8 @@ local Signal = require(ReplicatedStorage.Shared.Core.Signal)
 local DataStoreGateway = require(script.Parent.Parent.Infrastructure.DataStoreGateway)
 local InMemoryDataStore = require(script.Parent.Parent.Infrastructure.InMemoryDataStore)
 local ProfileStore = require(script.Parent.Parent.Infrastructure.ProfileStore)
+local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
+local Claims = require(script.Parent.Parent.Rules.Claims)
 
 local ProfileService = {}
 
@@ -160,6 +162,17 @@ local function loadBody(player: Player, userId: number)
 	return profile, reason
 end
 
+-- Funnels at attach: Onboarding Joined (new or mid-tutorial players) and Login Offered (today's reward unclaimed).
+local function trackJoin(player: Player, profile)
+	if profile.Tutorial ~= nil and profile.Tutorial.Stage ~= "Done" then
+		Analytics.Onboarding(player, Analytics.Onboard.Joined)
+	end
+	local login = Claims.View(profile, os.time()).Login
+	if not login.ClaimedToday then
+		Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Offered, { login.Streak })
+	end
+end
+
 local function loadPlayer(player: Player)
 	local userId = player.UserId
 	local state = { loadState = "Loading" }
@@ -195,6 +208,7 @@ local function loadPlayer(player: Player)
 	end
 	setLoadState(player, state, if usingMemoryStore then "Studio" else "Loaded")
 	ProfileService.Loaded:Fire(player, profile)
+	pcall(trackJoin, player, profile) -- analytics must never break a load
 end
 
 local function removePlayer(player: Player)

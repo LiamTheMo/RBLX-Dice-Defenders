@@ -56,11 +56,33 @@ function Rating.View(record)
 		Wins = record.Wins,
 		Losses = record.Losses,
 		Draws = record.Draws,
+		LostDR = Rating.Restorable(record), -- DR the last Duel loss cost and DR Restore would give back right now
 	}
 end
 
 local function bump(n: number): number
 	return math.min(MAX_INT, n + 1)
+end
+
+-- DR a Restore would give back now: the last Duel loss's cost, only while that loss is still the latest settled match
+-- (LostDRRunId == LastDuelRunId), so a newer match, a win or an early-forfeit win voids it.
+function Rating.Restorable(record): number
+	local lost = record.LostDR
+	if type(lost) ~= "number" or lost <= 0 or record.LostDRRunId ~= record.LastDuelRunId then
+		return 0
+	end
+	return math.min(lost, MAX_INT - record.DR)
+end
+
+-- Gives back the DR the last Duel loss cost (record.LostDR) once; returns the DR restored (0 when there is nothing).
+function Rating.Restore(record): number
+	local restored = Rating.Restorable(record)
+	if restored <= 0 then
+		return 0
+	end
+	record.DR += restored
+	record.LostDR = 0
+	return restored
 end
 
 -- "Draw" is kept only for old callers: Match/DuelSettle never produce it (docs section 9).
@@ -104,6 +126,8 @@ function Rating.Apply(profile, outcome: string, opponentDr: number, runId: numbe
 
 	local after = math.clamp(before + delta, 0, MAX_INT)
 	record.DR = after
+	record.LostDR = math.max(0, before - after) -- the last Loss's cost, for the DR Restore offer; any later match replaces it
+	record.LostDRRunId = runId -- the loss Restore may undo: valid only while it is still LastDuelRunId
 	record.LastDuelRunId = runId
 
 	return true,

@@ -127,11 +127,12 @@ function Quests.DropPct(drop: any, wave: number): number
 end
 
 -- {[tabletId] = count} for the waves 1..`waves` of a run (each wave rolls every tablet once), or nil when nothing dropped.
-function Quests.TabletDrops(waves: number): { [string]: number }?
+function Quests.TabletDrops(waves: number, boosted: boolean?): { [string]: number }?
+	local mul = if boosted then Balance.TabletPotionMul else 1
 	local items = nil
 	for _, drop in Balance.TabletDrops do
 		for wave = drop.From, waves do
-			if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) then
+			if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
 				items = items or {}
 				items[drop.Item] = (items[drop.Item] or 0) + 1
 			end
@@ -168,7 +169,7 @@ function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now:
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,
 		Xp = if xp > 0 then xp else nil,
-		Items = Quests.TabletDrops(waves),
+		Items = Quests.TabletDrops(waves, profile.TabletPotionUntil > now),
 	}
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then

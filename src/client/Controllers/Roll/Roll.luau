@@ -332,6 +332,7 @@ function Roll.new(parent, deps)
 		end
 		render()
 		shell:Open()
+		NetClient.Report("RollOpened")
 		hud:SetBagMode(true, "Roll")
 		local meta = NetClient.LastMeta
 		if meta and not starterRoll(meta) and meta.RollAllowed ~= true then

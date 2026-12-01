@@ -4,13 +4,14 @@
 -- come from Config/Shop: the client sends only an offer id.
 local DiceConfig = require(script.Parent.Parent.Config.Dice)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Rating = require(script.Parent.Rating)
 local Rewards = require(script.Parent.Rewards)
 
 local Shop = {}
 
 Shop.MAX_RECEIPT_ID = 64 -- bytes of a stored PurchaseId
 Shop.Rng = Random.new() -- the random die of a RandomDie offer; tests swap it
-Shop.Now = os.time -- the clock Luck adds to; tests swap it
+Shop.Now = os.time -- the clock RollPotion adds to; tests swap it
 
 -- One random die id of `rarity` (sorted so a seeded Rng is repeatable).
 local function randomDie(rarity: string): string
@@ -37,19 +38,31 @@ end
 -- Pays and grants `offer` in one Rewards.Apply; a limited offer counts after it landed. Returns (ok, code?).
 local function pay(profile, offer, price: number?): (boolean, string?)
 	local bundle = table.clone(offer.Grant)
+	if offer.DrRestore and Rating.Restorable(profile.Rating) <= 0 then
+		bundle.Gems = offer.RestoreFallbackGems -- nothing to restore (a newer match settled): the charge is compensated
+	end
 	if price then
 		bundle[offer.Currency] = -price
+	end
+	if offer.FirstBonus and bought(profile, offer) == 0 then
+		bundle.Gems *= 2 -- the first purchase of a gem pack pays double
 	end
 	if offer.RandomDie then
 		bundle.Dice = { [randomDie(offer.RandomDie)] = 1 }
 	end
 	local ok, code = Rewards.Apply(profile, bundle)
-	if ok and offer.Luck then
-		profile.LuckUntil = math.max(profile.LuckUntil, Shop.Now()) + offer.Luck -- potions stack their time
+	if ok and offer.RollPotion then
+		profile.RollPotionUntil = math.max(profile.RollPotionUntil, Shop.Now()) + offer.RollPotion -- potions stack their time
 	end
-	if ok and offer.Limit then
+	if ok and offer.TabletPotion then
+		profile.TabletPotionUntil = math.max(profile.TabletPotionUntil, Shop.Now()) + offer.TabletPotion
+	end
+	if ok and offer.DrRestore then
+		Rating.Restore(profile.Rating) -- a no-op when the compensation above replaced it
+	end
+	if ok and (offer.Limit or offer.FirstBonus) then
 		-- capped: a paid receipt past the limit still grants (below), and the save must stay within 0..Limit
-		profile.Purchases[offer.Id] = math.min(offer.Limit, bought(profile, offer) + 1)
+		profile.Purchases[offer.Id] = math.min(offer.Limit or 1, bought(profile, offer) + 1)
 	end
 	return ok, code
 end

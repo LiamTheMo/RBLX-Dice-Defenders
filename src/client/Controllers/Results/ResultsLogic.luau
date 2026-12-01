@@ -25,7 +25,8 @@
 --   Self: { Name: string?, UserId: number?, Winner: boolean }   Winner = own DuelResult.Outcome == "Win" (Duel only); false on a draw
 --   Opponent: { Name, UserId: number?, DRText: string?, Winner: boolean, Silhouette: boolean }?   Duel only; Silhouette
 --             when no UserId (bot or id missing); Winner = own Outcome == "Loss"; false on a draw
---   Draw: boolean,                            DuelResult.Outcome == "Draw": neither side is Winner (Kind stays Defeat)
+--   Restore: { Text = "RESTORE +25 DR", Price, ProductId }?   paid DR restore button, see ResultsLogic.restore (4th arg: catalog)
+--   Draw: boolean,                           DuelResult.Outcome == "Draw": neither side is Winner (Kind stays Defeat)
 --   Duel: {
 --     Delta: number, DeltaText = "+28 DR", DeltaKind = "Gain" | "Loss" | "Zero",   (sign / colour kind)
 --     TotalFrom, TotalTo: number (DR before / after; explicit snap.RatingBefore / TotalFrom, else TotalTo - Delta, floor 0),
@@ -58,7 +59,31 @@ end
 local MODE_TEXT = { Solo = "SOLO", Coop = "COOP", Duel = "1V1" }
 local OUTCOME_LINE = { Aborted = "Run aborted", Error = "Run ended by an error" }
 
-function ResultsLogic.view(snap: any, meta: any?, own: any?)
+-- The paid "Restore DR" button: any Duel Loss while Meta.Rating.LostDR > 0 and the catalogue lists the DrRestore product.
+-- -> { Text = "RESTORE +25 DR", Price = 49, ProductId } or nil (win / draw / solo / co-op / nothing to restore / no product).
+function ResultsLogic.restore(snap: any, meta: any?, catalog: any?): { Text: string, Price: number, ProductId: number }?
+	local d = if type(snap) == "table" then snap.DuelResult else nil
+	local lost = if type(meta) == "table" and type(meta.Rating) == "table" then meta.Rating.LostDR else nil
+	local offers = if type(catalog) == "table" and type(catalog.Shop) == "table" then catalog.Shop.Offers else nil
+	if type(d) ~= "table" or d.Outcome ~= "Loss" or type(lost) ~= "number" or lost < 1 or type(offers) ~= "table" then
+		return nil
+	end
+	for _, o in offers do
+		if type(o) == "table" and o.Id == "DrRestore" then
+			if type(o.ProductId) == "number" and o.Available ~= false then
+				return {
+					Text = `RESTORE +{ResultsLogic.commas(lost)} DR`,
+					Price = whole(o.Price),
+					ProductId = o.ProductId,
+				}
+			end
+			return nil
+		end
+	end
+	return nil
+end
+
+function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 	if type(snap) ~= "table" or snap.Phase ~= "Ended" then
 		return nil
 	end
@@ -106,6 +131,7 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?)
 		end
 	end
 	view.Tiles = tiles
+	view.Restore = ResultsLogic.restore(snap, meta, catalog)
 	local m = if type(meta) == "table" then meta else nil
 	if
 		m
