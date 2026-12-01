@@ -349,9 +349,34 @@ end
 
 local function buildSecret(r)
 	local S = Data.SecretOverlay
-	local ui = { bars = {}, motes = {}, diamonds = {} }
+	local ui = { motes = {}, diamonds = {} }
 	ui.backlight = image(r.black, "Backlight", Color3.fromRGB(255, 210, 210), 0.9)
 	ui.glow = image(r.black, "Glow", RED, 0.9)
+	local art, tint = QuestLogic.dieArt(r.topId or "") -- unknown id falls back to the neutral roll glyph
+	-- Outline of the icon's own alpha shape: 8 red copies nudged around a black copy of the icon (the cover), swept in
+	-- left to right by a clipping frame, so only the rim shows
+	local function copy(parent, name, colour)
+		local c = Instance.new("ImageLabel")
+		c.Name = name
+		c.BackgroundTransparency = 1
+		c.ImageColor3 = colour
+		c.ImageTransparency = 1
+		c.Visible = false
+		c.Parent = parent
+		Parts.image(c, art)
+		return c
+	end
+	ui.clip = Instance.new("Frame")
+	ui.clip.Name = "OutlineClip"
+	ui.clip.BackgroundTransparency = 1
+	ui.clip.ClipsDescendants = true
+	ui.clip.Parent = r.black
+	ui.rings = {}
+	for i = 1, 8 do
+		local a = i / 8 * 2 * math.pi
+		ui.rings[i] = { img = copy(ui.clip, "Ring", RED), dir = Vector2.new(math.cos(a), math.sin(a)) }
+	end
+	ui.cover = copy(r.black, "Cover", BLACK)
 	local icon = Instance.new("ImageLabel")
 	icon.Name = "Reveal"
 	icon.BackgroundTransparency = 1
@@ -362,39 +387,8 @@ local function buildSecret(r)
 	icon.ImageColor3 = BLACK
 	icon.ImageTransparency = 1
 	icon.Parent = r.black
-	local art, tint = QuestLogic.dieArt(r.topId or "") -- unknown id falls back to the neutral roll glyph
 	Parts.image(icon, art)
 	ui.icon, ui.tint = icon, tint or WHITE
-	-- 12 outline bars around the icon square: front square first, then the back square, then the four joining edges
-	local o = 0.06
-	local function corners(dx, dy)
-		return {
-			Vector2.new(-0.5 + dx, -0.5 + dy),
-			Vector2.new(0.5 + dx, -0.5 + dy),
-			Vector2.new(0.5 + dx, 0.5 + dy),
-			Vector2.new(-0.5 + dx, 0.5 + dy),
-		}
-	end
-	local front, back = corners(-o, o), corners(o, -o)
-	local function bar(a, b)
-		local f = Instance.new("Frame")
-		f.BorderSizePixel = 0
-		f.BackgroundColor3 = RED
-		f.BackgroundTransparency = 1
-		f.AnchorPoint = Vector2.new(0.5, 0.5) -- Rotation pivots about the centre, so the bar grows from a via its midpoint
-		f.Visible = false
-		f.Parent = r.black
-		table.insert(ui.bars, { frame = f, a = a, d = b - a })
-	end
-	for i = 1, 4 do
-		bar(front[i], front[i % 4 + 1])
-	end
-	for i = 1, 4 do
-		bar(back[i], back[i % 4 + 1])
-	end
-	for i = 1, 4 do
-		bar(front[i], back[i])
-	end
 	for k = 1, 6 do
 		ui.motes[k] = dot(r.black, 4, 0)
 	end
@@ -431,16 +425,25 @@ local function updateSecret(r, tau)
 	ui.glow.ImageTransparency = hide(k.glow)
 	local abs = r.black.AbsoluteSize
 	local box = abs.Y * Data.SecretOverlay.iconScale
-	for i, b in ui.bars do
-		local g = math.clamp(k.outline - (i - 1), 0, 1)
-		local f = b.frame
-		f.Visible = g > 0
-		local p = Vector2.new(abs.X / 2, abs.Y / 2) + (b.a + b.d * g / 2) * box
-		f.Position = UDim2.fromOffset(p.X, p.Y)
-		f.Size = UDim2.fromOffset(b.d.Magnitude * box * g, math.max(2, 0.04 * box))
-		f.Rotation = math.deg(math.atan2(b.d.Y, b.d.X))
-		f.BackgroundTransparency = hide(k.outlineT)
+	local p = k.outline / 12 -- 1/3 of the trace at 8.55, complete at 9.10
+	local w = math.max(2, 0.012 * box)
+	local pad = w + 1
+	local side = box + 2 * pad
+	local ox, oy = (abs.X - box) / 2, (abs.Y - box) / 2
+	ui.clip.Visible = p > 0
+	ui.clip.Position = UDim2.fromOffset(ox - pad, oy - pad)
+	ui.clip.Size = UDim2.fromOffset(side * p, side)
+	for _, ring in ui.rings do
+		local img = ring.img
+		img.Visible = p > 0
+		img.Position = UDim2.fromOffset(pad + ring.dir.X * w, pad + ring.dir.Y * w)
+		img.Size = UDim2.fromOffset(box, box)
+		img.ImageTransparency = hide(k.outlineT)
 	end
+	ui.cover.Visible = p > 0
+	ui.cover.Position = UDim2.fromOffset(ox, oy)
+	ui.cover.Size = UDim2.fromOffset(box, box)
+	ui.cover.ImageTransparency = hide(k.outlineT) -- black over black: fades out as the silhouette fades in
 	local cx, cy, unit = abs.X / 2, abs.Y / 2, abs.Y
 	for i, m in ui.motes do
 		if k.motes then
