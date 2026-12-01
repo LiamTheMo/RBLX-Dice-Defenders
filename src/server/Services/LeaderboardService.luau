@@ -32,7 +32,7 @@ end
 
 function LeaderboardService.DR(player: Player, dr: number)
 	local store = stores.DR
-	if store == nil or dr < 1 then -- an unranked 0 stays off the board
+	if store == nil then
 		return
 	end
 	task.spawn(pcall, store.SetAsync, store, tostring(player.UserId), dr)
@@ -87,7 +87,10 @@ end
 function LeaderboardService.Start()
 	-- Seed on join: existing players' DR and BestWave reach the boards without playing again (wave mode unknown).
 	ProfileService.Loaded:Connect(function(player, profile)
-		LeaderboardService.DR(player, profile.Rating.DR)
+		local r = profile.Rating
+		if profile.RunsPlayed > 0 or r.Wins + r.Losses + r.Draws > 0 then -- 0 DR counts, but only once they have played
+			LeaderboardService.DR(player, r.DR)
+		end
 		LeaderboardService.Wave(player, profile.BestWave, nil)
 	end)
 	task.spawn(function()
