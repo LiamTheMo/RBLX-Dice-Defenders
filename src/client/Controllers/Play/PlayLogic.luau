@@ -39,6 +39,19 @@ local CATALOG_LIST = { Material = "Items", Item = "Items", Die = "Dice", Cosmeti
 local CHIP =
 	{ Gold = "Coin", Gems = "Gem", Xp = "Xp", Die = "Die", Item = "Item", Material = "Item", RandomDie = "RandomDie" }
 
+-- 950 -> "950", 1000 -> "1k", 1250 -> "1.25k", 2000000 -> "2m": up to two decimals, trailing zeros dropped, never rounded up
+-- to the next unit (999999 -> "999.99k").
+function PlayLogic.short(n: number): string
+	local units = { { 1e9, "b" }, { 1e6, "m" }, { 1e3, "k" } }
+	for _, u in units do
+		if n >= u[1] then
+			local v = math.floor(n / (u[1] / 100)) / 100 -- dividing by the hundredth unit keeps 1150 exact
+			return (string.gsub(string.format("%.2f", v), "%.?0+$", "")) .. u[2]
+		end
+	end
+	return tostring(n)
+end
+
 -- BEST pill text. `shown` lets the view pass a rich-text-wrapped number in place of `best`.
 function PlayLogic.bestWaveText(best: string, form: "full" | "short" | "min", shown: string?): string
 	local n = shown or best
@@ -140,7 +153,7 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 			if type(r) ~= "table" then
 				continue
 			end
-			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = "+" .. tostring(r.Amount) })
+			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = "+" .. PlayLogic.short(r.Amount) })
 		end
 		table.insert(out, {
 			Id = m.Id,

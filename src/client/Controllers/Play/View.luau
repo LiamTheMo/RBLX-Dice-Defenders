@@ -191,11 +191,11 @@ end
 local View = {}
 View.__index = View
 
--- Column shares of the free width, measured on the mockups (WORLDS 331 / 399 / 333, 1v1 308 / 420 / 330 of 1060).
-local SHARE = { { 0.312, 0.316 }, { 0.291, 0.312 } }
-local function compute(W: number, H: number, page: number)
+-- Column shares of the free width (the WORLDS mockup, 331 / 399 / 333 of 1060); the 1v1 page uses the same three frames.
+local SHARE = { 0.312, 0.316 }
+local function compute(W: number, H: number)
 	local gap = 8
-	local lw, rw = round((W - 2 * gap) * SHARE[page][1]), round((W - 2 * gap) * SHARE[page][2])
+	local lw, rw = round((W - 2 * gap) * SHARE[1]), round((W - 2 * gap) * SHARE[2])
 	return {
 		W = W,
 		H = H,
@@ -371,7 +371,7 @@ end
 local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, hitMin: number)
 	local strip = Chrome.strip(list, {
 		Name = "Row" .. row.Wave,
-		Position = UDim2.fromOffset(4, y), -- inset: the strip stroke is half outside the strip, the list would clip it
+		Position = UDim2.fromOffset(8, y), -- inset: the strip stroke is half outside the strip, the list would clip it
 		Size = UDim2.fromOffset(w, h),
 		ZIndex = list.ZIndex + 1,
 	})
@@ -435,82 +435,95 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 		Size = UDim2.fromOffset(3, h - 20),
 		ZIndex = z,
 	})
-	local x0 = R.dx + 3
-	local n = #row.Chips
-	for i, chip in row.Chips do -- each reward: its icon and "+amount", the chips spread evenly across the free width
-		local tw = measure(chip.Text, R.line)
-		local left = x0 + (w - 6 - x0) * (i - 0.5) / n - (R.isz + 4 + tw) / 2
-		local art, artTint = chipArt(chip)
+	local line, isz = R.line, R.isz
+	local x0, x1 = R.dx + 3, w - 4 -- the free span between the divider and the frame
+	local items, used = {}, 0
+	for i, chip in row.Chips do
 		local img = make("ImageLabel", {
 			Name = "Chip" .. i,
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(round(left), round(h / 2)),
-			Size = UDim2.fromOffset(R.isz, R.isz),
+			Size = UDim2.fromOffset(isz, isz),
 			ZIndex = z,
 		}, strip)
+		local art, artTint = chipArt(chip)
 		Parts.image(img, art)
 		img.ScaleType = Enum.ScaleType.Fit
 		img.ImageColor3 = artTint or WHITE
-		label(strip, {
+		local txt = label(strip, {
 			Name = "Amount" .. i,
 			Text = chip.Text,
-			Size = R.line,
+			Size = line,
 			Fixed = true,
 			AX = 0,
-			X = left + R.isz + 4,
+			X = 0,
 			Y = h / 2,
-			W = tw + 10,
+			W = 400, -- wide, so the real rendered width (TextBounds) can be read
 			Color = tint,
 			Stroke = 2,
 			Z = z,
 		})
+		local tw = if txt.TextBounds.X > 0 then txt.TextBounds.X else measure(chip.Text, line) * 1.12
+		items[i] = { img = img, txt = txt, tw = tw }
+		used += isz + 3 + tw
+	end
+	local gap = (x1 - x0 - used) / (#items + 1) -- the same space before the first chip, between chips and after the last
+	local left = x0
+	for _, it in items do
+		left += gap
+		it.img.Position = UDim2.fromOffset(round(left), round(h / 2))
+		it.txt.Position = UDim2.fromOffset(round(left + isz + 3), round(h / 2))
+		it.txt.Size = UDim2.fromOffset(round(it.tw) + 2, it.txt.Size.Y.Offset)
+		left += isz + 3 + it.tw
 	end
 end
 
--- One size per text role for every row: the largest WAVE and amount sizes whose columns fit the row width. phone: CLAIM sits
--- at the right edge (w is already reduced by it) instead of in the WAVE slot.
+-- Row layout: the WAVE size (the widest "WAVE n" fits the 76 px CLAIM slot) and the amount / icon size are shared by every row.
+-- phone: CLAIM sits at the right edge (w is already reduced by it) instead of in the WAVE slot.
 local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: boolean)
 	local bd = math.min(h - 14, 40)
-	local waveX = 10 + bd + 10
-	local isz = math.min(h - 14, 36)
-	local function try(a: number, c: number, force: boolean?)
-		local ww, need = 0, 0
+	local waveX = 8 + bd + 6
+	local a, ww = 22, 0
+	while a > 10 do
+		ww = 0
 		for _, r in rows do
 			ww = math.max(ww, measure("WAVE " .. r.Wave, a))
-			local cw = 0
+		end
+		if ww <= 76 then
+			break
+		end
+		a -= 1
+	end
+	local slot = if hasClaim and not phone then math.max(ww, 76) else ww -- the CLAIM button sits in the WAVE slot
+	local dx = waveX + slot + 8
+	local c, isz = 8, 16 -- one amount size and one icon size for every row: the largest that fits the fullest row
+	for try = 26, 8, -1 do
+		isz = math.min(h - 14, math.max(16, round(try * 1.6)))
+		local fits = true
+		for _, r in rows do
+			local need = 4 * (#r.Chips + 1)
 			for _, chip in r.Chips do
-				cw += isz + 4 + measure(chip.Text, c) + 14 -- 14: gap between chips, and the stroked text is wider than measured
+				need += isz + 3 + measure(chip.Text, try) * 1.12 + 4 -- the stroked text renders wider than measured
 			end
-			need = math.max(need, cw)
+			fits = fits and w - dx - 9 >= need
 		end
-		local slot = if hasClaim and not phone then math.max(ww, 76) else ww -- the CLAIM button sits in the WAVE slot
-		local dx = waveX + slot + 12
-		if not force and w - dx - 9 < need then
-			return nil
-		end
-		return {
-			bd = bd,
-			badgeX = 10 + bd / 2,
-			waveX = waveX,
-			waveW = ww,
-			slot = slot,
-			wave = a,
-			line = c,
-			isz = isz,
-			dx = dx,
-			claimRight = phone,
-		}
-	end
-	for a = 22, 10, -1 do
-		for c = 18, 8, -1 do
-			local R = try(a, c)
-			if R then
-				return R
-			end
+		c = try
+		if fits then
+			break
 		end
 	end
-	return try(10, 8, true)
+	return {
+		bd = bd,
+		badgeX = 8 + bd / 2,
+		waveX = waveX,
+		waveW = ww,
+		slot = slot,
+		wave = a,
+		dx = dx,
+		line = c,
+		isz = isz,
+		claimRight = phone,
+	}
 end
 
 function View:_buildMid(pnl)
@@ -525,8 +538,8 @@ function View:_buildMid(pnl)
 	end
 	local listH = L.h - HEAD_H - 6
 	local rh = 58 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
-	local rw = w - 24
-	local list = scroll(pnl, "Rows", 12, HEAD_H, rw + 12, listH)
+	local rw = w - 28 -- the rows sit 14 px from each panel edge (the list's own 6 + the 8 inset on both sides)
+	local list = scroll(pnl, "Rows", 6, HEAD_H, w - 12, listH)
 	list.ScrollBarThickness = 4
 	local R = rowRoles(rows, if L.h < 440 and hasClaim then rw - 84 else rw, rh, hasClaim, L.h < 440) -- phones: CLAIM takes the right 84 px
 	local pitch = 65
@@ -970,7 +983,7 @@ function View:_build()
 	if not self._L or not self._root.Parent then
 		return
 	end
-	local L = compute(self._L.W, self._L.H, self._page) -- the page picks the column widths
+	local L = compute(self._L.W, self._L.H)
 	self._L = L
 	local keep = {}
 	for name, s in self._scrolls do
@@ -1047,7 +1060,7 @@ function View.new(slot)
 				return
 			end
 			K = k
-			self._L = compute(w, h, self._page)
+			self._L = compute(w, h)
 			self:_build()
 		end)
 	end

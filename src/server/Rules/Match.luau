@@ -372,12 +372,10 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	local board = seat.board
 	-- Forge: a merge next to one keeps the merged type (no re-roll) and every `every`th also pays out a free pip-1 die.
 	local forge, forgeCell
-	for _, cell in { to, from } do
-		for _, n in Board.Neighbours(cell) do
-			local near = board[n]
-			if n ~= to and n ~= from and near and Dice.Types[near.type].forge then
-				forge, forgeCell = near, n
-			end
+	for _, n in Board.Neighbours(to) do -- only the cell the merge lands on counts, not the one the dragged die left
+		local near = board[n]
+		if n ~= from and near and Dice.Types[near.type].forge then
+			forge, forgeCell = near, n
 		end
 	end
 	local typeId = if forge then board[from].type else seat.deck[state.rng:NextInteger(1, #seat.deck)]

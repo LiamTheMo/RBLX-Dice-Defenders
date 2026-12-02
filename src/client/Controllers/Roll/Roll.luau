@@ -106,7 +106,6 @@ function Roll.new(parent, deps)
 	end
 
 	-- ROLL 1 / ROLL 10: RollFlow gates (one request, 0.6 s spin, 10 s timeout); the server checks everything again.
-	-- shortcut: placeholder roll animation, replace with real VFX later
 	local flow = RollFlow.new()
 	local cooling = false -- short press cooldown (UX only)
 	local pressed, pressedMax = 1, false
@@ -177,7 +176,6 @@ function Roll.new(parent, deps)
 				view:SetRolling({
 					Count = pressed,
 					Max = pressedMax,
-					Still = SettingsLogic.get("reducedMotion") == true,
 				})
 			elseif a.show == "reveal" then
 				if a.abort then

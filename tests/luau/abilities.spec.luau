@@ -205,7 +205,7 @@ end)
 test("a merge next to Forge keeps the merged type and every 4th adds a free die", function()
 	local state = newState()
 	state.deck = { "C01", "C02", "C03", "C04", "C05" }
-	place(state, 2, "L02")
+	place(state, 3, "L02")
 	for round = 1, 4 do
 		for _, cell in { 7, 8 } do
 			state.board[cell] = false

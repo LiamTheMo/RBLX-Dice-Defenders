@@ -77,6 +77,24 @@ test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function
 	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "Nope", Amount = 1 }, nil), "+1 NOPE", "no catalog: the id")
 end)
 
+test("short: k / m / b suffixes, up to two decimals, never rounded up", function()
+	local want = {
+		[1] = "1",
+		[950] = "950",
+		[1000] = "1k",
+		[1150] = "1.15k",
+		[1250] = "1.25k",
+		[1500] = "1.5k",
+		[2000] = "2k",
+		[999999] = "999.99k",
+		[1000000] = "1m",
+		[2500000] = "2.5m",
+	}
+	for n, text in want do
+		expectEq(PlayLogic.short(n), text, tostring(n))
+	end
+end)
+
 test("milestones: one row per Catalog milestone, states from Meta", function()
 	local m = meta({
 		{ Id = "P10", Claimed = false, Claimable = true },

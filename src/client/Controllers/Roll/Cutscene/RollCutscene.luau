@@ -139,7 +139,7 @@ local function cue(name, pitch, volume, at)
 end
 
 function RollCutscene.Available(phase)
-	if phase ~= nil and phase ~= Data.Availability.phase then
+	if phase ~= nil and phase ~= Data.Availability.phase and phase ~= "Ended" then
 		return false
 	end
 	local st = station()

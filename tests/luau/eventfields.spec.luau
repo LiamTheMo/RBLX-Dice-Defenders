@@ -148,7 +148,7 @@ end)
 test("L02 Forge: a merge next to it emits a marker pointing at the merged die", function()
 	local state = newState()
 	state.deck = { "C01", "C02", "C03" }
-	place(state, 2, "L02")
+	place(state, 3, "L02") -- above the landing cell 8
 	place(state, 7, "C03")
 	place(state, 8, "C03")
 	state.lastNow += 10
@@ -157,7 +157,7 @@ test("L02 Forge: a merge next to it emits a marker pointing at the merged die", 
 	expect(marker ~= nil, "marker emitted")
 	expectEq(marker.Id, 0, "Id = 0 marker")
 	expectEq(marker.Type, "L02", "from the Forge")
-	expectEq(marker.Cell, 2, "forge cell")
+	expectEq(marker.Cell, 3, "forge cell")
 	expectEq(marker.TransformedCell, 8, "merged die cell")
 	local far = newState()
 	far.deck = { "C01", "C02", "C03" }
@@ -165,6 +165,13 @@ test("L02 Forge: a merge next to it emits a marker pointing at the merged die", 
 	place(far, 8, "C03")
 	expect(Match.TryMerge(far, 7, 8), "merged")
 	expectEq(#records(far, "TransformedCell"), 0, "no Forge near: no marker")
+	local left = newState() -- the Forge touches only the cell the dragged die left (7), not where it lands (8)
+	left.deck = { "C01", "C02", "C03" }
+	place(left, 2, "L02")
+	place(left, 7, "C03")
+	place(left, 8, "C03")
+	expect(Match.TryMerge(left, 7, 8), "merged")
+	expectEq(#records(left, "TransformedCell"), 0, "Forge next to the origin only: no proc")
 end)
 
 test("C07 Spark: Boosted marks the chaining 4th hit only", function()

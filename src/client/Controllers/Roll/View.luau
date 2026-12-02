@@ -2,13 +2,11 @@
 -- Visual only: no NetClient, no game data. Design px under the shell's UIScale; the slot's Size offset picks the layout.
 -- View.new(slot) -> :SetPool("Standard"|"Event") :SetFeatured({ [1..3] = {Id, Rarity, Name}? }, title?) :SetOdds(RollLogic.oddsRows)
 --   :SetPity({Count, Max, Rarity}) :SetButtons({ {Count, Price, Enabled} x2 }) :SetNotice("gems"|"region"?) :OnRoll(cb(count)) :OnInfo(cb()) :Destroy()
--- :SetRolling({ Count, Still }?) shows the placeholder roll animation (neutral dice, grey buttons) until nil. The featured panel is static: a roll never changes it (the reveal popup shows the result).
--- shortcut: placeholder roll animation, replace with real VFX later
+-- :SetRolling({ Count, Max }?) greys the buttons ("ROLLING...") until nil; the roll itself plays as the 3D cutscene. The featured panel is static: a roll never changes it (the reveal popup shows the result).
 -- Setters only store state; one deferred rebuild draws it (also on every slot size change).
 -- One layout path (plan 1672x941 design: content 1068 x 507): vertical sizes scale by f = H / 507 (0.5 .. 1), horizontal ones by W / 1068,
 -- text never drops under 14 real px; under the f floor the stack scrolls. Panels / rows / chip / bar are Chrome (code), art is whole.
 
-local TweenService = game:GetService("TweenService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
@@ -181,30 +179,6 @@ function View:_drawFeatured(L, z: number)
 	local dieCy = (dieTop + dieBot) / 2
 	local function cx(i: number): number
 		return Pw / 2 + (i - (n + 1) / 2) * pitch
-	end
-	if self._rolling then -- placeholder: three NEUTRAL dice (never a rarity or die id) tumble until the result arrives
-		for i = 1, 3 do
-			local x = Pw / 2 + (i - 2) * 0.31 * Pw
-			local h = dieS * 0.7
-			local d = whole(panel, RollSprites.Die1, "RollingDie", x, dieCy, h, z + 2)
-			if not self._rolling.Still then
-				local spin = TweenService:Create(
-					d,
-					TweenInfo.new(0.7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-					{ Rotation = 360 }
-				)
-				local hop = TweenService:Create(
-					d,
-					TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, (i - 1) * 0.08),
-					{ Position = d.Position - UDim2.fromOffset(0, round(h * 0.15)) }
-				)
-				table.insert(self._tweens, spin)
-				table.insert(self._tweens, hop)
-				spin:Play()
-				hop:Play()
-			end
-		end
-		return
 	end
 	for i = 1, 3 do
 		local item = list[i]

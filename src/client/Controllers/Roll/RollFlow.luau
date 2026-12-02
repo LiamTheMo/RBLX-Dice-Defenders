@@ -1,4 +1,3 @@
--- shortcut: placeholder roll animation, replace with real VFX later
 -- Roll press flow (pure state machine, client display only). The clock is passed in; nothing here reads the outcome, picks
 -- anything at random or draws: the server's RollResult is only buffered and handed back for display once the spin is over.
 -- States: Idle -> Sending (press) -> Rolling (reply ok) -> Revealing (result in hand and MIN_SPIN over; from Sending too, as a result proves success) -> Idle.
