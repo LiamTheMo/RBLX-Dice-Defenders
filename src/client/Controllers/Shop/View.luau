@@ -243,7 +243,9 @@ end
 
 -- Die bullet art: the elemental art (Sprites.DieArt) else the Roll glyph tinted with the Display colour.
 local function bulletIcon(parent, b, cx: number, cy: number, z: number)
-	if b.Icon == "Dice3" then
+	if b.RandomRarity and BagSprites["RandomDie" .. b.RandomRarity] then
+		return pic(parent, BagSprites["RandomDie" .. b.RandomRarity], cx, cy, 40, 30, z, "BulletIcon")
+	elseif b.Icon == "Dice3" then
 		local art = Sprites.Dice[Sprites.DieArt[b.DieId or ""] or ""]
 		if art then
 			return pic(parent, art, cx, cy, 40, 30, z, "BulletIcon")

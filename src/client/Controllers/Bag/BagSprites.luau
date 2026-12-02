@@ -136,6 +136,13 @@ return {
 	MatTabletEpic = { Image = "rbxassetid://70402446920251", Size = Vector2.new(411, 381) }, -- Tablet_Epic.png
 	MatTabletLegendary = { Image = "rbxassetid://79022711218877", Size = Vector2.new(395, 405) }, -- Tablet_Legendary.png
 	MatTabletMythic = { Image = "rbxassetid://111775903553026", Size = Vector2.new(416, 433) }, -- Tablet_Mythic.png
+	-- "1 random <rarity> die" art: Assets/UI/new/real items/random-dice-icons (tools/slice_random_dice.py)
+	RandomDieCommon = { Image = "rbxassetid://134762711733615", Size = Vector2.new(512, 512) },
+	RandomDieRare = { Image = "rbxassetid://95114646982708", Size = Vector2.new(512, 512) },
+	RandomDieEpic = { Image = "rbxassetid://77325557457749", Size = Vector2.new(512, 512) },
+	RandomDieLegendary = { Image = "rbxassetid://118162140760710", Size = Vector2.new(512, 512) },
+	RandomDieMythic = { Image = "rbxassetid://136092323494304", Size = Vector2.new(512, 512) },
+	RandomDieSecret = { Image = "rbxassetid://85180424531990", Size = Vector2.new(512, 512) },
 	MatTabletSecret = { Image = "rbxassetid://120555559290141", Size = Vector2.new(419, 434) }, -- Tablet_Secret.png
 	ItemXpTicket = { Image = "rbxassetid://102844076473765", Size = Vector2.new(279, 202) }, -- Bag_ItemXpTicket.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png

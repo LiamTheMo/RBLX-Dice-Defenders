@@ -30,7 +30,7 @@ BossFxData.Palette = table.freeze({
 -- Most mesh/plain parts one hook keeps alive at full quality. Boss total (hooks that overlap) must stay <= 40.
 BossFxData.Budget = table.freeze({
 	GoblinKing = table.freeze({ Windup = 7, Cast = 7 }), -- Cast: the 7-layer PortalFx portal
-	CursedKing = table.freeze({ Windup = 5, Cast = 11, Locks = 24 }), -- Locks: 6 dice x (ring + 2 chains + plate)
+	CursedKing = table.freeze({ Windup = 5, Cast = 11, Locks = 30 }), -- Locks: 6 dice x (ring + shell + 2 chains + plate)
 	CourtJester = table.freeze({ Windup = 13, Cast = 15, Impact = 10 }),
 })
 BossFxData.MaxLive = 40

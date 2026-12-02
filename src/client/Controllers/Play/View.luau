@@ -363,7 +363,7 @@ local function chipArt(chip)
 	elseif chip.Kind == "Item" then
 		return BagSprites["Mat" .. tostring(chip.Id)] or Sprites.Gem
 	elseif chip.Kind == "RandomDie" then
-		return Sprites.Icon.Roll, Parts.RarityColor[chip.Id or ""]
+		return BagSprites["RandomDie" .. tostring(chip.Id)] or Sprites.Icon.Roll, nil
 	end
 	return Sprites.Gem
 end

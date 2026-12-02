@@ -1,8 +1,8 @@
 --!strict
 -- Persistent Hammer Lock overlays (Cursed King): one small group per locked die, driven by the board snapshot (the die's
 -- L flag), so it appears with the lock, survives a late join and disappears with the unlock or the match. A group is a
--- translucent violet cage ring, two crossed chain bars and a padlock plate (4 parts, 2 on the Low tier); at most 6 dice
--- per boss, so <= 24 parts per lane (BossFxData.Budget.CursedKing.Locks). One shared loop pulses every group; an unlock
+-- violet shell around the die, a wide ring on the pad, two crossed chain bars and a padlock plate above it (5 parts, 3 on the
+-- Low tier); at most 6 dice per boss, so <= 30 parts per lane (BossFxData.Budget.CursedKing.Locks). One shared loop pulses every group; an unlock
 -- releases the group with a small shard burst. Clear() leaves nothing behind (match end, arena rebuild).
 
 local BossFxData = require(script.Parent.BossFxData)
@@ -11,12 +11,21 @@ local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local LockFx = {}
 
-type Group = { owner: string, cell: number, pos: Vector3, ring: MeshPart?, plain: { BasePart }, phase: number }
+type Group = {
+	owner: string,
+	cell: number,
+	pos: Vector3,
+	ring: MeshPart?,
+	shell: BasePart?,
+	plain: { BasePart },
+	phase: number,
+}
 
 local VIOLET = BossFxData.Palette.CursedKing.Violet
 local STONE = BossFxData.Palette.CursedKing.Stone
 local LIGHT = BossFxData.Palette.CursedKing.Light
-local CAGE_Y, TOP_Y = 1.3, 2.8 -- ring height and chain / plate height above the pad
+-- offsets from the cell position: the die (4 studs) stands on the pad 0.6 below it, so its centre is 1.4 above and its top 3.4
+local CAGE_Y, DIE_Y, TOP_Y = -0.45, 1.4, 3.8 -- ring on the pad, die centre, chains over the die top
 
 local groups: { [string]: Group } = {}
 local folder: Folder? = nil
@@ -52,18 +61,22 @@ local function build(owner: string, cell: number, pos: Vector3): Group
 		Parent = root(),
 		Color = VIOLET,
 		Material = Enum.Material.Neon,
-		Size = Vector3.new(4.4, 0.2, 4.4),
+		Size = Vector3.new(5.6, 0.25, 5.6),
 		CFrame = CFrame.new(pos + Vector3.new(0, CAGE_Y, 0)),
-		Transparency = 0.45,
+		Transparency = 0.3,
 	})
+	local shell =
+		block(Vector3.new(4.5, 4.5, 4.5), CFrame.new(pos + Vector3.new(0, DIE_Y, 0)), VIOLET, Enum.Material.Neon)
+	shell.Transparency = 0.7
+	group.shell = shell
 	if Fx.Tier(reduced()) ~= "Low" then
 		for _, turn in { math.rad(45), math.rad(-45) } do
 			local cf = CFrame.new(pos + Vector3.new(0, TOP_Y, 0)) * CFrame.Angles(0, turn, 0)
-			table.insert(group.plain, block(Vector3.new(0.3, 0.3, 4.6), cf, STONE, Enum.Material.Metal))
+			table.insert(group.plain, block(Vector3.new(0.4, 0.4, 5.2), cf, STONE, Enum.Material.Metal))
 		end
 	end
 	local plate =
-		block(Vector3.new(0.9, 0.3, 0.7), CFrame.new(pos + Vector3.new(0, TOP_Y + 0.25, 0)), LIGHT, Enum.Material.Metal)
+		block(Vector3.new(1.5, 0.5, 1.2), CFrame.new(pos + Vector3.new(0, TOP_Y + 0.4, 0)), LIGHT, Enum.Material.Neon)
 	table.insert(group.plain, plate)
 	return group
 end
@@ -71,6 +84,10 @@ end
 local function release(group: Group)
 	Fx.Release(group.ring)
 	group.ring = nil
+	if group.shell then
+		group.shell:Destroy()
+		group.shell = nil
+	end
 	for _, part in group.plain do
 		part:Destroy()
 	end
@@ -134,8 +151,11 @@ local function ensureLoop()
 		for _, group in groups do
 			local pulse = if still then 0.5 else 0.5 + 0.5 * math.sin(clock * 3 + group.phase)
 			if group.ring then
-				group.ring.Transparency = 0.7 - 0.35 * pulse
-				group.ring.Size = Vector3.new(4.4 + 0.3 * pulse, 0.2, 4.4 + 0.3 * pulse)
+				group.ring.Transparency = 0.35 - 0.25 * pulse
+				group.ring.Size = Vector3.new(5.6 + 0.4 * pulse, 0.25, 5.6 + 0.4 * pulse)
+			end
+			if group.shell then
+				group.shell.Transparency = 0.8 - 0.14 * pulse
 			end
 		end
 		return next(groups) == nil

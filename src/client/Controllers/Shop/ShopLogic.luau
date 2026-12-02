@@ -158,7 +158,7 @@ local function bullets(catalog: any, offer: any): { any }
 		})
 	end
 	if offer.RandomDie then
-		table.insert(out, { Icon = "Dice3", Text = `1 Random {offer.RandomDie} Die` })
+		table.insert(out, { Icon = "Dice3", Text = `1 Random {offer.RandomDie} Die`, RandomRarity = offer.RandomDie })
 	end
 	return out
 end
