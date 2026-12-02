@@ -365,8 +365,10 @@ local function build()
 		Name = "Lobby",
 		ResetOnSpawn = false,
 		DisplayOrder = 6,
-		-- Roblox's own menu/chat buttons sit in the top corners: stay below them.
-		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+		-- Draws under Roblox's top bar too (only a notch / home bar is kept clear); the LobbyHud profile block sits right below
+		-- the menu / chat buttons, and every dim covers the whole screen.
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
+		IgnoreGuiInset = true,
 	})
 	ui = { Panels = {} }
 	ui.Root =

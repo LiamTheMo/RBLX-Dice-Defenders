@@ -37,6 +37,7 @@ function TutorialView.new(find, toast)
 		ResetOnSpawn = false,
 		DisplayOrder = 9,
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None, -- the blackout covers Roblox's top bar too
 		Enabled = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	local layer = UiKit.make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui)

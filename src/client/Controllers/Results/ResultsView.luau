@@ -24,7 +24,7 @@ local GUT = 28 -- content gutter
 local CW = WIN_W - 2 * GUT -- 684
 local OVERHANG = 97 -- emblem top above the window
 local GROUP_H = OVERHANG + WIN_H -- 717
-local TOP_BAR = 58 -- phone HUD top bar
+local TOP_BAR = 0 -- the Lobby gui draws under Roblox's top bar, so the window may use it
 local BASELINE = 76 -- ribbon bottom, window-local (y257 in design space)
 local EMBLEM_H = 100
 local CONT = { x = 70, y = 522, w = 600, h = 76 }
@@ -247,7 +247,7 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
 		Text = "",
-		-- The Lobby gui uses CoreUISafeInsets (origin below the top bar): oversize the dim so it also covers that strip.
+		-- Oversized so the dim covers the whole screen, top bar included.
 		Position = UDim2.fromOffset(-3000, -3000),
 		Size = UDim2.fromOffset(9000, 9000),
 		Selectable = false,
@@ -368,7 +368,7 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 	root.ZIndex = Z_ROOT
 	restack(root) -- local values -> absolute (root 34, dim 35, scaled 36, window 37, children 38+)
 
-	-- Fit: one scale for every tier; phones keep the group clear of the 58 px top bar.
+	-- Fit: one scale for every tier; phones use the full height, top bar included.
 	local function fit(quiet: any?)
 		local size = UiKit.screenSize(parent)
 		if size.X <= 0 or size.Y <= 0 then

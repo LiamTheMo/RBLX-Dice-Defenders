@@ -3,6 +3,7 @@
 -- LobbyHud.build(parent, { open = (panel, tab?) -> (), toast = (text) -> () }) -> hud; hud:SetGold(n), hud:SetGems(n), hud:SetXp(level, into, need),
 -- hud:SetDeck(ids), hud:SetBagMode(on, menu), hud:GetBagInsets().
 
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 
@@ -52,6 +53,7 @@ local OPEN = { row = 154.5, deck = 71, slot = 104, pitch = 112 }
 local CLOSED = OPEN
 -- The Shell window (1112x666) sits at y 86..752 at 941 tall: its region ends 103 design px above the bottom.
 local WINDOW_BOTTOM_GAP, WINDOW_LEFT = 103, 274
+local PROFILE_GAP = 6 -- real px between Roblox's top bar (menu / chat buttons) and the profile block under it
 
 local LobbyHud = {}
 LobbyHud.__index = LobbyHud
@@ -190,6 +192,11 @@ function LobbyHud.build(parent, cb)
 		end
 		uiScale.Scale = s
 		hud.Size = UDim2.fromScale(1 / s, 1 / s)
+		if self.XpBar then
+			-- The gui draws under Roblox's top bar: the profile block sits right below its buttons (the ring starts 20 design px down).
+			local bar = GuiService:GetGuiInset().Y
+			self.XpBar.Position = UDim2.fromOffset(0, math.max(0, (bar + PROFILE_GAP) / s - 20))
+		end
 		if self.BagOn then
 			self:SetBagMode(true, self.BagMenu) -- re-apply the phone rule after a resize/rotation
 		end
@@ -261,6 +268,7 @@ function LobbyHud.build(parent, cb)
 		Size = UDim2.fromOffset(500, 150),
 	}, hud)
 	self.XpBar = xp
+	rescale() -- places the profile block now that it exists
 	local profileHit = make("TextButton", {
 		Name = "ProfileHit",
 		BackgroundTransparency = 1,

@@ -46,6 +46,7 @@ local function playRoll(result, deps, done)
 		ResetOnSpawn = false,
 		DisplayOrder = 12,
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	local frame = UiKit.make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, gui)
 	local revealed = false

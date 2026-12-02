@@ -160,8 +160,8 @@ function Codes.new(parent, deps)
 		end
 		if box:IsFocused() and UserInputService.OnScreenKeyboardVisible then
 			local pos, size = UserInputService.OnScreenKeyboardPosition, UserInputService.OnScreenKeyboardSize
-			if pos.Y > 0 then -- screen px; GUI space starts below the top inset
-				return pos.Y - GuiService:GetGuiInset().Y - parent.AbsolutePosition.Y
+			if pos.Y > 0 then -- screen px; the Lobby gui ignores the top inset, so its space starts at the screen top
+				return pos.Y - parent.AbsolutePosition.Y
 			elseif size.Y > 0 then -- no position reported: it sits on the screen's bottom edge
 				return parent.AbsoluteSize.Y - size.Y
 			end
