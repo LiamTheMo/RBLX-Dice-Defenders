@@ -203,6 +203,13 @@ local function mount(player)
 		row = row,
 		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
 	})
+	require(script.Parent.AdminRoll.RollForceSection).Build(content, 12, {
+		make = make,
+		button = button,
+		stack = stack,
+		row = row,
+		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
+	})
 	local kind = "Gold"
 	local selected = {}
 	local pending = false

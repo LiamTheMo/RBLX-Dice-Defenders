@@ -1,5 +1,6 @@
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
+local RollConfig = require(script.Parent.Parent.Config.Roll)
 local Economy = require(script.Parent.Economy)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
@@ -7,12 +8,19 @@ local Validate = require(script.Parent.Validate)
 
 local Admin = {}
 local ALLOWED_USERS = table.freeze({ [855002824] = true })
-local CATALOGS =
-	{ Dice = Dice.Types, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
+local CATALOGS = { Dice = Dice.Types, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
 local COUNTERS = { Gold = true, Gems = true, Xp = true, MP = true }
 
 function Admin.IsAllowed(userId: number): boolean
 	return ALLOWED_USERS[userId] == true
+end
+
+-- RemoteGuard validator for AdminRoll (userId, rarity, count): count 0 clears the target's forced rarity.
+function Admin.RollShape(userId, rarity, count): boolean
+	return Validate.IsInt(userId, 1, 2 ^ 53 - 1)
+		and type(rarity) == "string"
+		and RollConfig.Pools[1].ByRarity[rarity] ~= nil
+		and Validate.IsInt(count, 0, RollConfig.MaxCount * 10)
 end
 
 function Admin.Shape(action, userId, kind, id, quantity)

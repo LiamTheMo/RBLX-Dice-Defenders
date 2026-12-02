@@ -126,6 +126,7 @@ Balance.Remotes = table.freeze({
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
+	AdminRoll = table.freeze({ rate = 1, burst = 3 }),
 	AdminGift = table.freeze({ rate = 0.2, burst = 2 }), -- *tune*; the real gate is Config/Gifts.CooldownSeconds
 })
 Balance.KickThreshold = 20

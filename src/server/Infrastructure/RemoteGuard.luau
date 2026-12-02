@@ -67,6 +67,7 @@ RemoteGuard.Specs = table.freeze({
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
 	AdminAction = table.freeze({ argc = 6, check = Admin.Shape }),
 	AdminGift = table.freeze({ argc = 4, check = Gift.Shape }), -- (kind, id, quantity)
+	AdminRoll = table.freeze({ argc = 4, check = Admin.RollShape }), -- (userId, rarity, count)
 	-- A die type id, 1..8 bytes (whether it is in the match deck is the rule's job).
 	PowerUp = table.freeze({
 		argc = 2,

@@ -23,6 +23,7 @@ Remotes.Kinds = table.freeze({
 	PowerUp = "Function", -- (seq, dieId): in-match Power Up of one die type of the deck (Rules/Match.TryPowerUp); MP, tier and cost stay on the server
 	AdminAction = "Function", -- (seq, action, userId, kind, id, quantity)
 	AdminGift = "Function", -- (seq, kind, id, quantity): admin only; a gift for every player on every server (Rules/Gift); codes Forbidden, Cooldown, TooManyActive, Busy, Unavailable, BadGift
+	AdminRoll = "Function", -- (seq, userId, rarity, count): admin only; the next `count` Roll results of a player in THIS server are `rarity` (0 clears); memory only, gone when they leave; codes Forbidden, NotInServer
 	CoopReady = "Function", -- (seq, ready)
 	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable, Cooldown
 	Surrender = "Function", -- (seq): give up the live Duel (Rules/Match.Surrender); codes WrongPhase, NotInDuel

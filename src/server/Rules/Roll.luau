@@ -34,8 +34,8 @@ function Roll.Shape(pool: any, count: any): boolean
 end
 
 -- One roll: the pity die when `pity` (rolls since the last Pity.Rarity die) reached Max - 1, else a weighted rarity;
--- then a uniform die of it. Returns ({Id, Rarity}, new pity).
-local function drawOne(pity: number, pool, rng, luck: boolean?)
+-- then a uniform die of it. `forced` (an admin's RollForce) names the rarity instead. Returns ({Id, Rarity}, new pity).
+local function drawOne(pity: number, pool, rng, luck: boolean?, forced: string?)
 	local rarity = nil -- odds summing below TOTAL_BP leave it nil and throw before anything is written
 	local extra = 0 -- Roll Potion: weight the boosted rarities gain, taken from Common
 	if luck then
@@ -45,7 +45,9 @@ local function drawOne(pity: number, pool, rng, luck: boolean?)
 			end
 		end
 	end
-	if pity >= pool.Pity.Max - 1 then
+	if forced and pool.ByRarity[forced] then
+		rarity = forced
+	elseif pity >= pool.Pity.Max - 1 then
 		rarity = pool.Pity.Rarity
 	else
 		-- luck odds are fractional basis points, so that draw is continuous; the normal one stays an integer draw
@@ -72,10 +74,11 @@ local function drawOne(pity: number, pool, rng, luck: boolean?)
 end
 
 -- `count` single rolls in a row, the pity counter carried through each. Returns ({{Id, Rarity}}, new pity).
-function Roll.Draw(pity: number, pool, count: number, rng, luck: boolean?): ({ any }, number)
+-- `force` = {Rarity, Left}: the first `Left` rolls are that rarity (read only here; Buy spends it after the draw landed).
+function Roll.Draw(pity: number, pool, count: number, rng, luck: boolean?, force: any?): ({ any }, number)
 	local results = {}
 	for i = 1, count do
-		results[i], pity = drawOne(pity, pool, rng, luck)
+		results[i], pity = drawOne(pity, pool, rng, luck, if force and i <= force.Left then force.Rarity else nil)
 	end
 	return results, pity
 end
@@ -91,7 +94,8 @@ function Roll.Buy(
 	allowed: any,
 	rng,
 	discountPct: number?,
-	luck: boolean? -- Roll Potion active (MatchService passes Profile.RollPotionUntil > now)
+	luck: boolean?, -- Roll Potion active (MatchService passes Profile.RollPotionUntil > now)
+	force: any? -- {Rarity, Left}: an admin's forced rarity for the next rolls; spent here once the roll landed
 ): (boolean, string?, any)
 	local pool = RollConfig.ById[poolId]
 	if pool == nil then
@@ -105,7 +109,7 @@ function Roll.Buy(
 	elseif type(profile.Gems) ~= "number" or profile.Gems < price then
 		return false, "Insufficient", nil
 	end
-	local results, pity = Roll.Draw(profile.RollPity[poolId] or 0, pool, count, rng, luck)
+	local results, pity = Roll.Draw(profile.RollPity[poolId] or 0, pool, count, rng, luck, force)
 	local dice, rows = {}, {}
 	for i, r in results do
 		rows[i] = { Id = r.Id, Rarity = r.Rarity, New = profile.Dice[r.Id] == nil and dice[r.Id] == nil }
@@ -116,6 +120,9 @@ function Roll.Buy(
 		return false, code, nil
 	end
 	profile.RollPity[poolId] = pity
+	if force then
+		force.Left = math.max(0, force.Left - count)
+	end
 	profile.Stats.Rolls = math.min(Economy.MAX, profile.Stats.Rolls + count)
 	return true, nil, { Pool = poolId, Results = rows, Pity = pity }
 end

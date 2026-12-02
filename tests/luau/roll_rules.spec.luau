@@ -271,6 +271,28 @@ test("Buy: duplicates become copies; a new die arrives at Level 1 and only its f
 	expectEq(p.Gems, 200, "2000 spent")
 end)
 
+test(
+	"admin force: the next Left rolls are the forced rarity, then odds resume; a refused Buy spends nothing",
+	function()
+		local force = { Rarity = "Epic", Left = 3 }
+		local results = Roll.Draw(0, STANDARD, 5, fixed(1), nil, force) -- every natural roll is a Common
+		for i = 1, 3 do
+			expectEq(results[i].Rarity, "Epic", "forced roll " .. i)
+		end
+		expectEq(results[4].Rarity, "Common", "odds resume")
+		expectEq(force.Left, 3, "Draw only reads the force")
+		local p = profile(1000)
+		local ok, _, result = Roll.Buy(p, "Standard", 2, true, fixed(1), 0, nil, force)
+		expect(ok and result.Results[1].Rarity == "Epic" and result.Results[2].Rarity == "Epic", "Buy uses it")
+		expectEq(force.Left, 1, "spent after the roll landed")
+		local q = profile(1000)
+		q.Dice.C01.Copies = Economy.MAX
+		local f2 = { Rarity = "Epic", Left = 2 }
+		expect(not Roll.Buy(q, "Standard", 1, true, fixed(1), 0, nil, f2), "Overflow refuses")
+		expectEq(f2.Left, 2, "a refused Buy keeps the force")
+	end
+)
+
 test("Buy: Overflow leaves the profile deep-equal; the 1500th roll pays a Mythic and resets RollPity", function()
 	local p = profile(1000)
 	p.Dice.C01.Copies = Economy.MAX
@@ -355,7 +377,10 @@ test("Roll Potion: Legendary, Mythic and Secret come up 1.5x as often, Common pa
 	local lucky = counts(true)
 	for _, rarity in { "Legendary", "Mythic" } do
 		local want = (base[rarity] or 0) * 1.5
-		expect(math.abs(lucky[rarity] - want) < want * 0.15, ("%s about 1.5x (%d vs %d)"):format(rarity, lucky[rarity], want))
+		expect(
+			math.abs(lucky[rarity] - want) < want * 0.15,
+			("%s about 1.5x (%d vs %d)"):format(rarity, lucky[rarity], want)
+		)
 	end
 	expect(lucky.Common < base.Common, "Common gives up the extra weight")
 	local total = 0

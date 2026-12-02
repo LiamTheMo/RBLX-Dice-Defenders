@@ -77,6 +77,7 @@ local catalog = Catalog.Build() -- the same display catalogue for every player
 local lastTick = 0
 local runRng = Random.new()
 local rollRng = Random.new() -- server-only: every Roll draw
+local rollForce = {} -- [userId] = {Rarity, Left}: an admin's forced rarity for that player's next rolls; memory only, dropped when they leave
 local lastDay = Quests.Day(os.time()) -- UTC day of the last Meta day-change check
 local waveReported: { [Player]: number } = {} -- analytics: highest WAVE_STEPS index sent this run (keeps tick cheap)
 local WAVE_STEPS = {
@@ -952,7 +953,16 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	local discount = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0
 	local luck = profile.RollPotionUntil > os.time()
 	local before = Analytics.Snap(profile)
-	local ok, code, result = Roll.Buy(profile, poolId, count, PlayerPolicy.RollAllowed(player), rollRng, discount, luck)
+	local ok, code, result = Roll.Buy(
+		profile,
+		poolId,
+		count,
+		PlayerPolicy.RollAllowed(player),
+		rollRng,
+		discount,
+		luck,
+		rollForce[player.UserId]
+	)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
 		Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.Bought, { poolId })
@@ -973,6 +983,19 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 		end
 	end
 	return ok, code
+end
+
+-- Admin: the target's next `count` Roll results are `rarity` (count 0 clears). The target must be in this server.
+local function handleAdminRoll(admin: Player, userId: number, rarity: string, count: number): (boolean, string?)
+	if not Admin.IsAllowed(admin.UserId) then
+		return false, "Forbidden"
+	end
+	if Players:GetPlayerByUserId(userId) == nil then
+		return false, "NotInServer"
+	end
+	rollForce[userId] = if count > 0 then { Rarity = rarity, Left = count } else nil
+	print(("[Admin] %d forced %d's next %d rolls to %s"):format(admin.UserId, userId, count, rarity))
+	return true, nil
 end
 
 -- One Gold or Gems Shop purchase: Rules/Shop validates, pays one bundle and counts a limited offer.
@@ -1187,7 +1210,7 @@ end
 
 function MatchService.Init()
 	Net.SetReadyCheck(function(player, name)
-		if name == "AdminAction" or name == "AdminGift" then
+		if name == "AdminAction" or name == "AdminGift" or name == "AdminRoll" then
 			return Admin.IsAllowed(player.UserId), "Forbidden"
 		end
 		if name == "LeaveDuel" then
@@ -1197,6 +1220,10 @@ function MatchService.Init()
 			return false, "NotLoaded"
 		end
 		return true, nil
+	end)
+	Net.Handle("AdminRoll", handleAdminRoll)
+	Players.PlayerRemoving:Connect(function(player)
+		rollForce[player.UserId] = nil
 	end)
 	Net.Handle("Start", handleStart)
 	Net.Handle("CoopReady", handleCoopReady)
