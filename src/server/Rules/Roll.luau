@@ -33,7 +33,7 @@ function Roll.Shape(pool: any, count: any): boolean
 	return type(pool) == "string" and #pool >= 1 and #pool <= 16 and Validate.IsInt(count, 1, Roll.MAX_COUNT)
 end
 
--- One roll: the guarantee when `pity` (rolls since the last Pity.Rarity die) reached Max - 1, else a weighted rarity;
+-- One roll: the pity die when `pity` (rolls since the last Pity.Rarity die) reached Max - 1, else a weighted rarity;
 -- then a uniform die of it. Returns ({Id, Rarity}, new pity).
 local function drawOne(pity: number, pool, rng, luck: boolean?)
 	local rarity = nil -- odds summing below TOTAL_BP leave it nil and throw before anything is written

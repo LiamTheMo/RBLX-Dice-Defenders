@@ -108,7 +108,7 @@ function RollLogic.buttons(
 	return list
 end
 
--- Rolls toward the pool's guarantee from Meta.Pity ({{Pool, Count}}); 0 when absent.
+-- Rolls toward the pool's pity from Meta.Pity ({{Pool, Count}}); 0 when absent.
 function RollLogic.pityCount(meta: any, poolId: string): number
 	for _, row in if meta and meta.Pity then meta.Pity else {} do
 		if row.Pool == poolId and type(row.Count) == "number" then

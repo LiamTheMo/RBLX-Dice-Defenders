@@ -34,7 +34,7 @@ local function refused(p, poolId, count, allowed, code, label)
 end
 
 test(
-	"Standard: 1 roll 100 Gems, 10 rolls 1000; weights sum 10000, Mythic and Secret have positive odds; pity 80; Featured",
+	"Standard: 1 roll 100 Gems, 10 rolls 1000; weights sum 10000, Mythic and Secret have positive odds; pity 1500 Mythic; Featured",
 	function()
 		expectEq(#RollConfig.Pools, 1, "one pool")
 		expect(STANDARD ~= nil and RollConfig.Pools[1] == STANDARD and STANDARD.Id == "Standard", "Standard by id")
@@ -53,7 +53,7 @@ test(
 		for rarity, want in { Common = 5889, Rare = 3000, Epic = 1000, Legendary = 100, Mythic = 10, Secret = 1 } do
 			expectEq(bp[rarity], want, rarity .. " weight")
 		end
-		expect(STANDARD.Pity.Rarity == "Legendary" and STANDARD.Pity.Max == 80, "pity: Legendary on the 80th roll")
+		expect(STANDARD.Pity.Rarity == "Mythic" and STANDARD.Pity.Max == 1500, "pity: Mythic on the 1500th roll")
 		expectEq(snap(STANDARD.Featured), snap({ "L01", "M01", "L02" }), "Astral is the center feature")
 		-- the pool's dice are exactly the Config/Dice entries of a weighted rarity, each listed under its own rarity
 		local n = 0
@@ -114,43 +114,43 @@ test("a seeded 100,000-draw run follows the base distribution and awards valid d
 	end
 end)
 
-test("with pity carried between draws no streak passes 80 rolls without a Legendary", function()
+test("with pity carried between draws no streak passes 1500 rolls without a Mythic", function()
 	local rng, n = Random.new(7), 100000
-	local pity, streak, longest, legendary = 0, 0, 0, 0
+	local pity, streak, longest, mythic = 0, 0, 0, 0
 	for _ = 1, n do
 		local results
 		results, pity = Roll.Draw(pity, STANDARD, 1, rng)
-		if results[1].Rarity == "Legendary" then
-			legendary += 1
+		if results[1].Rarity == "Mythic" then
+			mythic += 1
 			streak = 0
 		else
 			streak += 1
 			longest = math.max(longest, streak)
 		end
-		expect(pity == streak, "the counter is the rolls since the last Legendary")
+		expect(pity == streak, "the counter is the rolls since the last Mythic")
 	end
-	expect(longest <= 79, "longest streak without a Legendary " .. longest)
-	local pct = 100 * legendary / n
-	print(("    with pity (100,000 draws): Legendary %.2f%%, longest dry streak %d"):format(pct, longest))
-	expect(pct >= 1 and pct <= 2, "effective Legendary rate " .. pct)
+	expect(longest <= 1499, "longest streak without a Mythic " .. longest)
+	local pct = 100 * mythic / n
+	print(("    with pity (100,000 draws): Mythic %.2f%%, longest dry streak %d"):format(pct, longest))
+	expect(pct >= 0.1 and pct <= 0.2, "effective Mythic rate " .. pct)
 end)
 
-test("pity: with no Legendary in 79 rolls the 80th is Legendary; any Legendary resets the counter", function()
-	local results, pity = Roll.Draw(0, STANDARD, 80, fixed(1)) -- every roll a Common
-	for i = 1, 79 do
+test("pity: with no Mythic in 1499 rolls the 1500th is Mythic; any Mythic resets the counter", function()
+	local results, pity = Roll.Draw(0, STANDARD, 1500, fixed(1)) -- every roll a Common
+	for i = 1, 1499 do
 		expectEq(results[i].Rarity, "Common", "roll " .. i)
 	end
-	expectEq(results[80].Rarity, "Legendary", "the 80th")
-	expect(table.find(STANDARD.ByRarity.Legendary, results[80].Id) ~= nil, "a Legendary id")
-	expectEq(pity, 0, "the guaranteed Legendary resets the counter")
-	local _, p79 = Roll.Draw(0, STANDARD, 79, fixed(1))
-	expectEq(p79, 79, "79 without one")
-	local forced, after = Roll.Draw(79, STANDARD, 1, fixed(1))
-	expect(forced[1].Rarity == "Legendary" and after == 0, "stored 79: the next roll is the guarantee")
-	local _, p81 = Roll.Draw(0, STANDARD, 81, fixed(1))
-	expectEq(p81, 1, "the counter climbs again after the guarantee")
-	local natural, reset = Roll.Draw(40, STANDARD, 1, fixed(9950)) -- 9890..9989 is the Legendary band
-	expect(natural[1].Rarity == "Legendary" and reset == 0, "a natural Legendary resets the counter")
+	expectEq(results[1500].Rarity, "Mythic", "the 1500th")
+	expect(table.find(STANDARD.ByRarity.Mythic, results[1500].Id) ~= nil, "a Mythic id")
+	expectEq(pity, 0, "the pity Mythic resets the counter")
+	local _, p79 = Roll.Draw(0, STANDARD, 1499, fixed(1))
+	expectEq(p79, 1499, "1499 without one")
+	local forced, after = Roll.Draw(1499, STANDARD, 1, fixed(1))
+	expect(forced[1].Rarity == "Mythic" and after == 0, "stored 1499: the next roll is the pity die")
+	local _, p81 = Roll.Draw(0, STANDARD, 1501, fixed(1))
+	expectEq(p81, 1, "the counter climbs again after the pity die")
+	local natural, reset = Roll.Draw(40, STANDARD, 1, fixed(9995)) -- 9990..9999 is the Mythic band
+	expect(natural[1].Rarity == "Mythic" and reset == 0, "a natural Mythic resets the counter")
 	local epic, climbed = Roll.Draw(40, STANDARD, 1, fixed(9889))
 	expect(epic[1].Rarity == "Epic" and climbed == 41, "an Epic does not")
 	local bands = {
@@ -271,7 +271,7 @@ test("Buy: duplicates become copies; a new die arrives at Level 1 and only its f
 	expectEq(p.Gems, 200, "2000 spent")
 end)
 
-test("Buy: Overflow leaves the profile deep-equal; the 80th roll pays a Legendary and resets RollPity", function()
+test("Buy: Overflow leaves the profile deep-equal; the 1500th roll pays a Mythic and resets RollPity", function()
 	local p = profile(1000)
 	p.Dice.C01.Copies = Economy.MAX
 	p.RollPity.Standard = 12
@@ -281,9 +281,9 @@ test("Buy: Overflow leaves the profile deep-equal; the 80th roll pays a Legendar
 	expectEq(snap(p), before, "Gems, dice, pity and Stats.Rolls untouched")
 
 	local q = profile(1000)
-	q.RollPity.Standard = 79
+	q.RollPity.Standard = 1499
 	local okQ, _, result = Roll.Buy(q, "Standard", 1, true, fixed(1))
-	expect(okQ and result.Results[1].Rarity == "Legendary", "guaranteed Legendary")
+	expect(okQ and result.Results[1].Rarity == "Mythic", "pity Mythic")
 	expect(q.RollPity.Standard == 0 and result.Pity == 0, "counter reset")
 	local _, _, again = Roll.Buy(q, "Standard", 1, true, fixed(1))
 	expect(q.RollPity.Standard == 1 and again.Pity == 1, "and climbs again")

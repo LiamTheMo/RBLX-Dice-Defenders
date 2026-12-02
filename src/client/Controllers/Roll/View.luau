@@ -346,14 +346,14 @@ function View:_drawPity(L, z: number, y: number)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill.Gloss)
 	if pity then
 		local color = Parts.RarityColor[pity.Rarity] or Color3.new(1, 1, 1)
-		local plain = `{pity.Rarity} guarantee`
+		local plain = `{pity.Rarity} pity`
 		local textY = H * 0.33
 		local count = RollLogic.pityText(pity.Count, pity.Max)
 		local countW = math.ceil(Parts.measure(count, math.max(round(28 * f), L.tmin))) + 6
 		label(panel, L, {
 			Name = "PityText",
 			Text = plain,
-			Rich = `<font color="#{color:ToHex()}">{pity.Rarity}</font> guarantee`,
+			Rich = `<font color="#{color:ToHex()}">{pity.Rarity}</font> pity`,
 			Plain = plain,
 			Base = 28,
 			AX = 0,

@@ -57,7 +57,7 @@ Roll.Pools = freeze({
 			{ Rarity = "Mythic", Bp = 10 },
 			{ Rarity = "Secret", Bp = 1 },
 		},
-		Pity = { Rarity = "Legendary", Max = 80 },
+		Pity = { Rarity = "Mythic", Max = 1500 },
 		Featured = { "L01", "M01", "L02" },
 	}),
 })

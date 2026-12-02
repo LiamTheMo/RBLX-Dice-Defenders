@@ -310,7 +310,7 @@ local function meta(player: Player, profile)
 			then { PassId = Passes.Vip.Id, Robux = Passes.Vip.Robux, Pct = RollConfig.VipDiscountPct }
 			else nil,
 		Tutorial = Tutorial.View(profile),
-		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's guarantee, in Config/Roll order
+		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's pity, in Config/Roll order
 		Purchases = purchases, -- {{Id, Count}}: purchases of each limited Shop offer, in Config/Shop order
 		TabletPotionUntil = profile.TabletPotionUntil, -- same for the Tablet Potion (drop chance x1.5)
 		RollPotionUntil = profile.RollPotionUntil, -- os.time the Roll Potion runs to (the client compares it with its own clock)

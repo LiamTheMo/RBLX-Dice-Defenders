@@ -8,7 +8,7 @@ local Dice = require(Server.Config.Dice)
 test("default profile has the v13 fields", function()
 	local p = ProfileSchema.Default()
 	expectEq(p.Version, 17, "version")
-	expectEq(p.RollPity.Standard, 0, "no rolls toward the Standard guarantee")
+	expectEq(p.RollPity.Standard, 0, "no rolls toward the Standard pity")
 	expectEq(p.Stats.Rolls, 0, "no rolls")
 	expectEq(p.Gold, 0, "gold")
 	expectEq(p.Gems, 50, "starter gems")
@@ -842,7 +842,7 @@ test("v8 RollPity keeps an integer in 0..Max-1 per Config/Roll pool; Stats.Rolls
 	})
 	expectEq(snap(p.RollPity), snap({ Standard = 79 }), "79 kept, unknown pools dropped")
 	expectEq(p.Stats.Rolls, 1234, "rolls kept")
-	for _, bad in { 80, 81, -1, 1.5, 0 / 0, math.huge, "5", true, {} } do
+	for _, bad in { 1500, 1501, -1, 1.5, 0 / 0, math.huge, "5", true, {} } do
 		local q = ProfileSchema.Migrate({ Version = 8, RollPity = { Standard = bad } })
 		expectEq(q.RollPity.Standard, 0, "pity " .. tostring(bad) .. " -> 0")
 	end

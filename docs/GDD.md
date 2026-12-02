@@ -55,7 +55,7 @@ Mastery: after a run every owned die in the match deck gains Mastery XP equal to
 
 Claimed through the lobby: Quests (S1-S3, D1, W1, W2), the 7-day login calendar, play milestones (P10 to P100), achievements (A1-A5), mastery rewards and redeem codes. Rewards are `Rules/Rewards` bundles; every write is all-or-nothing and runs once per run id.
 
-Roll (Standard pool): 100 Gems per roll, 1000 for ten; Legendary pity at 80 rolls. Shop: Gold and Gem offers, Robux Starter Pack and Gem packs (Robux offers stay unavailable until real developer product ids are set), and the VIP game pass (every roll 10% cheaper). Numbers are in BALANCING.md.
+Roll (Standard pool): 100 Gems per roll, 1000 for ten; Mythic pity at 1500 rolls. Shop: Gold and Gem offers, Robux Starter Pack and Gem packs (Robux offers stay unavailable until real developer product ids are set), and the VIP game pass (every roll 10% cheaper). Numbers are in BALANCING.md.
 
 ## 6. Enemies and bosses
 

@@ -261,7 +261,7 @@ function Roll.new(parent, deps)
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
 		deps.toast(
 			if pool
-				then `Base odds per roll; a {pool.Pity.Rarity} is guaranteed by roll {pool.Pity.Max}`
+				then `Base odds per roll; pity gives a {pool.Pity.Rarity} die by roll {pool.Pity.Max}`
 				else REPLIES.NotLoaded
 		)
 	end)
