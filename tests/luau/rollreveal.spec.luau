@@ -9,7 +9,9 @@ test("layout: always 8 columns, the cell comes from the width, extra rows scroll
 		local fifty = Logic.Layout(50, size[1], size[2], gap)
 		expect(one.Cols == 8 and fifty.Cols == 8, "8 columns")
 		expectEq(one.Cell, fifty.Cell, "one die is as big as one of 50")
-		expect(one.GridW == fifty.GridW and fifty.GridW <= size[1], "same width, fits")
+		expect(one.GridW == one.Cell and fifty.GridW <= size[1], "one die is one cell wide; 50 fit the width")
+		expect(Logic.Layout(3, size[1], size[2], gap).GridW == 3 * one.Cell + 2 * gap, "3 dice: 3 cells across")
+		expect(Logic.Layout(8, size[1], size[2], gap).GridW == fifty.GridW, "8 or more: full width")
 		expect(one.Cell == math.floor(math.min((size[1] - 7 * gap) / 8, Logic.MAX_CELL)), "cell from width")
 		expect(one.Rows == 1 and not one.Scroll and one.GridH == one.Cell, "one die: one row")
 		expect(fifty.Rows == 7 and fifty.GridH <= size[2], "50 dice: 7 rows, window never taller than maxH")
@@ -75,4 +77,28 @@ test("a click after the stagger ended closes at once; reduced motion shows all",
 	local r = Logic.new(10, 0, true)
 	expectEq(r:Revealed(0), 10)
 	expectEq(r:Click(0.2), "close")
+end)
+
+test("stack: duplicates share one cell with a Count, NEW survives, order is kept", function()
+	local out = Logic.Stack({
+		{ Id = "a", Rarity = "Epic" },
+		{ Id = "b", Rarity = "Common" },
+		{ Id = "a", Rarity = "Epic", New = true },
+		{ Id = "a", Rarity = "Epic" },
+	})
+	expect(#out == 2 and out[1].Id == "a" and out[2].Id == "b", "two cells, first-seen order")
+	expect(out[1].Count == 3 and out[2].Count == 1, "counts")
+	expect(out[1].New == true and not out[2].New, "NEW if any copy is new")
+end)
+
+local FxLogic = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.RewardFxLogic)
+test("reward icons: logarithmic in the amount, never thousands", function()
+	expectEq(FxLogic.count(nil), FxLogic.MIN, "no amount")
+	expectEq(FxLogic.count(0), FxLogic.MIN, "zero")
+	expect(FxLogic.count(25) < FxLogic.count(1000), "more reward, more icons")
+	expect(
+		FxLogic.count(8000) <= 35 and FxLogic.count(8000) > FxLogic.count(100),
+		"8,000 gems is about 30 icons, not 8,000"
+	)
+	expectEq(FxLogic.count(1e9), FxLogic.MAX, "capped")
 end)

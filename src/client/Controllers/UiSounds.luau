@@ -12,6 +12,13 @@ local CLOSE_ID = 81748023213695
 local CLICK_ID = 103427166722360
 local STINGER_IDS = { Victory = 74531418914980, Defeat = 104867204342762, GameOver = 136323057125162 }
 local LEAK_ID = 101039008689312
+-- Reward fly-in (RewardFx cues): three lower-pitched variants per currency, one plop for a die / item landing in the Bag.
+local REWARD_COLLECT = {
+	Coin = { 80131966419687, 81917476730909, 94835177325922 }, -- RewardCollectCoin1-3.ogg
+	Gem = { 84273282701305, 77761678563365, 136973607556153 }, -- RewardCollectGem1-3.ogg
+	Xp = { 93092396105632, 96626801856772, 123892714642423 }, -- RewardCollectXp1-3.ogg
+}
+local REWARD_PLOP_ID = 130268998922708 -- RewardPlop.ogg
 local POP_IDS = { 86153951141015, 92301292170668, 79273495614102 } -- three near-identical pops, one picked at random per popup
 -- One looping track per state Phase: the lobby loop in the Lobby, the battle loop in a match; anything else is quiet.
 -- Gain evens the two out (the lobby mix is quieter than the battle mix) and keeps both under the SFX.
@@ -26,6 +33,8 @@ local clickSound: AudioPlayer?
 local stingers: { [string]: AudioPlayer } = {}
 local leakSound: AudioPlayer?
 local popSounds: { AudioPlayer } = {}
+local rewardCollect: { [string]: { AudioPlayer } } = {}
+local rewardPlop: AudioPlayer?
 local music: { [string]: AudioPlayer } = {} -- Phase -> player
 local opened, closed, clicked, pending = false, false, false, false
 local resultsOpen = false -- the match-end window is up: keep the lobby loop off until it is dismissed
@@ -105,6 +114,44 @@ function UiSounds.Pop()
 	play(lastPop)
 end
 
+-- One overlapping play of `base` (a copy, so a burst of icons never cuts the previous sound off), pitched at random:
+-- the three exported variants are only ~4% apart in pitch, too close to hear, so the random speed is what makes each icon differ.
+local function playCopy(base: AudioPlayer?, setting: string, lo: number, hi: number)
+	if not base or not base.IsReady then
+		return
+	end
+	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get(setting) / 10000
+	if volume <= 0 then
+		return
+	end
+	local copy = base:Clone()
+	copy.Volume = volume
+	copy.PlaybackSpeed = lo + math.random() * (hi - lo)
+	copy.Parent = base.Parent
+	copy:Play()
+	copy.Ended:Once(function()
+		copy:Destroy()
+	end)
+	task.delay(2, function() -- Ended can be missed on a cut-off player
+		if copy.Parent then
+			copy:Destroy()
+		end
+	end)
+end
+
+-- RewardFx OnCue: cue "Collect" (kind Coin | Gem | Xp) plays one of that kind's variants at a random pitch for every icon
+-- that lands, overlapping the ones before it; cue "Plop" for a die / item landing in the Bag. "Burst" has no sound.
+function UiSounds.RewardCue(cue: string, kind: string?)
+	if cue == "Plop" then
+		playCopy(rewardPlop, "sfxVolume", 0.92, 1.08)
+	elseif cue == "Collect" then
+		local variants = rewardCollect[kind or ""]
+		if variants then
+			playCopy(variants[math.random(#variants)], "sfxVolume", 0.8, 1.15)
+		end
+	end
+end
+
 function UiSounds.Leak()
 	play(leakSound, "sfxVolume")
 end
@@ -148,6 +195,13 @@ function UiSounds.Start()
 		table.insert(popSounds, createSound("UiPop" .. i, id, output))
 	end
 	leakSound = createSound("EnemyLeak", LEAK_ID, output)
+	for kind, ids in REWARD_COLLECT do
+		rewardCollect[kind] = {}
+		for i, id in ids do
+			table.insert(rewardCollect[kind], createSound(`RewardCollect{kind}{i}`, id, output))
+		end
+	end
+	rewardPlop = createSound("RewardPlop", REWARD_PLOP_ID, output)
 	local function resync()
 		if NetClient.Last then
 			syncBgm(NetClient.Last)

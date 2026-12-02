@@ -20,6 +20,8 @@ local PlaySprites = require(script.Parent.PlaySprites)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local RankSprites = require(script.Parent.Parent.RankSprites)
+local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
+local QuestLogic = require(script.Parent.Parent.QuestLog.QuestLogic)
 
 local Q = Draw.Q
 local make = UiKit.make
@@ -352,6 +354,20 @@ end
 
 -- WORLDS: milestones ------------------------------------------------------------------------------------------
 
+-- Icon (and tint) of a reward chip: the HUD coin / gem, a die's art, a tablet or item, a rarity-coloured die for a random one.
+local function chipArt(chip)
+	if chip.Kind == "Coin" then
+		return Sprites.Coin
+	elseif chip.Kind == "Die" then
+		return QuestLogic.dieArt(chip.Id or "")
+	elseif chip.Kind == "Item" then
+		return BagSprites["Mat" .. tostring(chip.Id)] or Sprites.Gem
+	elseif chip.Kind == "RandomDie" then
+		return Sprites.Icon.Roll, Parts.RarityColor[chip.Id or ""]
+	end
+	return Sprites.Gem
+end
+
 local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, hitMin: number)
 	local strip = Chrome.strip(list, {
 		Name = "Row" .. row.Wave,
@@ -369,7 +385,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 	local badge = if claimed then Shared.Tick elseif claim then PlaySprites.Trophy else Shared.Padlock
 	local b = icon(strip, badge, R.badgeX or 10 + bd / 2, h / 2, bd, bd, z)
 	b.Name = "Badge"
-	local claimInSlot = claim and not R.noIcon -- the button takes the WAVE text's place; the reward icon stays
+	local claimInSlot = claim and not R.claimRight -- the button takes the WAVE text's place; the reward icon stays
 	if not claimInSlot then
 		label(strip, {
 			Name = "Wave",
@@ -389,7 +405,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			Name = "Claim",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(round(if R.noIcon then w - 49 else R.waveX + R.slot / 2), round(h / 2)),
+			Position = UDim2.fromOffset(round(if R.claimRight then w - 49 else R.waveX + R.slot / 2), round(h / 2)),
 			Size = UDim2.fromOffset(78, math.max(h, hitMin)),
 			ZIndex = z + 1,
 		}, strip)
@@ -413,128 +429,88 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			end
 		end)
 	end
-	if not R.noIcon then
-		icon(strip, ICON[row.Icon] or PlaySprites.Crystals, R.ix, h / 2, 46, math.min(46, h - 10), z)
-	end
 	Chrome.divider(strip, {
 		Name = "Divider",
 		Position = UDim2.fromOffset(round(R.dx), round(h / 2 - (h - 20) / 2)),
 		Size = UDim2.fromOffset(3, h - 20),
 		ZIndex = z,
 	})
-	local total = #row.Lines * (R.line + 1)
-	local ty = h / 2 - total / 2
-	for i, str in row.Lines do
+	local x0 = R.dx + 3
+	local n = #row.Chips
+	for i, chip in row.Chips do -- each reward: its icon and "+amount", the chips spread evenly across the free width
+		local tw = measure(chip.Text, R.line)
+		local left = x0 + (w - 6 - x0) * (i - 0.5) / n - (R.isz + 4 + tw) / 2
+		local art, artTint = chipArt(chip)
+		local img = make("ImageLabel", {
+			Name = "Chip" .. i,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(round(left), round(h / 2)),
+			Size = UDim2.fromOffset(R.isz, R.isz),
+			ZIndex = z,
+		}, strip)
+		Parts.image(img, art)
+		img.ScaleType = Enum.ScaleType.Fit
+		img.ImageColor3 = artTint or WHITE
 		label(strip, {
-			Name = "Reward" .. i,
-			Text = str,
+			Name = "Amount" .. i,
+			Text = chip.Text,
 			Size = R.line,
 			Fixed = true,
-			X = R.tx,
-			Y = ty + (R.line + 1) / 2,
-			W = R.wr,
+			AX = 0,
+			X = left + R.isz + 4,
+			Y = h / 2,
+			W = tw + 10,
 			Color = tint,
 			Stroke = 2,
 			Z = z,
 		})
-		ty += R.line + 1
 	end
 end
 
--- One size per text role for every row: the largest WAVE and reward-line sizes whose columns fit the row width.
+-- One size per text role for every row: the largest WAVE and amount sizes whose columns fit the row width. phone: CLAIM sits
+-- at the right edge (w is already reduced by it) instead of in the WAVE slot.
 local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: boolean)
-	local fl = floorSize()
 	local bd = math.min(h - 14, 40)
 	local waveX = 10 + bd + 10
-	local maxLines = 1
-	for _, r in rows do
-		maxLines = math.max(maxLines, #r.Lines)
-	end
-	local half = 23
-	local cmax = math.max(8, math.min(17, math.floor((h - 8) / maxLines) - 1)) -- reward lines fit the row height
-	local function try(a: number, c: number, withIcon: boolean)
-		local ww, wr = 0, 0
+	local isz = math.min(h - 14, 36)
+	local function try(a: number, c: number, force: boolean?)
+		local ww, need = 0, 0
 		for _, r in rows do
 			ww = math.max(ww, measure("WAVE " .. r.Wave, a))
-			for _, str in r.Lines do
-				wr = math.max(wr, measure(str, c))
+			local cw = 0
+			for _, chip in r.Chips do
+				cw += isz + 4 + measure(chip.Text, c) + 14 -- 14: gap between chips, and the stroked text is wider than measured
 			end
+			need = math.max(need, cw)
 		end
-		local raw = wr
-		wr += 14 -- slack: the stroked text is wider than measured, so it never touches the divider or the frame
-		local ws = if hasClaim then math.max(ww, 76) else ww -- the CLAIM button sits in the WAVE slot
-		if withIcon then -- badge | WAVE or CLAIM | icon | divider | rewards, the free width split into equal gaps (both ends too)
-			local g = (w - (bd + ws + 46 + 3 + raw)) / 6
-			if g < 6 then
-				return nil
-			end
-			local dxe = 4 * g + bd + ws + 46
-			return {
-				bd = bd,
-				badgeX = g + bd / 2,
-				waveX = 2 * g + bd,
-				waveW = ww,
-				slot = ws,
-				wave = a,
-				line = c,
-				wr = wr,
-				dx = dxe,
-				ix = 3 * g + bd + ws + 23,
-				tx = dxe + 3 + g + raw / 2,
-				noIcon = false,
-			}
-		end
-		local dx = w - 10 - wr - 12
-		local ix = (waveX + ws + dx) / 2
-		if dx - (waveX + ws) < 6 or (withIcon and ix - half < waveX + ws + 6) then
+		local slot = if hasClaim and not phone then math.max(ww, 76) else ww -- the CLAIM button sits in the WAVE slot
+		local dx = waveX + slot + 12
+		if not force and w - dx - 9 < need then
 			return nil
 		end
 		return {
 			bd = bd,
+			badgeX = 10 + bd / 2,
 			waveX = waveX,
 			waveW = ww,
-			slot = ws,
+			slot = slot,
 			wave = a,
 			line = c,
-			wr = wr,
+			isz = isz,
 			dx = dx,
-			ix = ix,
-			tx = (dx + w - 5) / 2, -- centred between the divider and the frame
-			noIcon = not withIcon,
+			claimRight = phone,
 		}
 	end
-	for a = 22, if phone then 23 else math.min(fl, 22), -1 do -- phones: never a reward icon, so no icon pass
-		for c = cmax, math.min(fl, cmax), -1 do
-			local R = try(a, c, true)
+	for a = 22, 10, -1 do
+		for c = 18, 8, -1 do
+			local R = try(a, c)
 			if R then
 				return R
 			end
 		end
 	end
-	if phone or not hasClaim then -- a narrow row (phones) drops the reward icon: lock | WAVE n | reward text, measured, never overlapping
-		for a = 22, 10, -1 do
-			for c = cmax, math.min(8, cmax), -1 do
-				local R = try(a, c, false)
-				if R then
-					return R
-				end
-			end
-		end
-	end
-	return try(10, 8, false)
-		or {
-			bd = bd,
-			waveX = waveX,
-			waveW = 60,
-			slot = 76,
-			wave = 10,
-			line = 8,
-			wr = 70,
-			dx = w - 82,
-			ix = w / 2,
-			tx = w - 47,
-			noIcon = true,
-		}
+	return try(10, 8, true)
 end
 
 function View:_buildMid(pnl)

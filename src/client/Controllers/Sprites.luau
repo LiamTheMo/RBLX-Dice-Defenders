@@ -37,6 +37,7 @@ return {
 		SlotGrey = "rbxassetid://86679428947492", -- HUD_SlotGrey.png (lighter grey: loading)
 		Plus = "rbxassetid://107677699351348", -- HUD_Plus.png (empty slot)
 		Gear = "rbxassetid://121271384774331", -- HUD_Gear.png
+		Surrender = "rbxassetid://71435271035743", -- HUD_Surrender.png: the Gear button with a white flag (in-match surrender)
 		-- In-match HUD (text-free sheet, native px, whole art, no slicing; keep aspect when scaling).
 		GameBar = "rbxassetid://72468083657559", -- Game_StatusBar.png 660x74
 		GameDivider = "rbxassetid://105844333790925", -- Game_StatusDivider.png 8x40

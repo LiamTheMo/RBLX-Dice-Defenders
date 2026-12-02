@@ -59,17 +59,17 @@ test("buttons: enabled only when allowed and affordable; ROLL MAX takes every ro
 	expect(#b == 3 and b[1].Count == 1 and b[2].Count == 10 and b[3].Max == true, "ROLL 1, ROLL 10, ROLL MAX")
 	expect(b[1].Price == 100 and b[1].Enabled, "ROLL 1 affordable")
 	expect(b[2].Price == 1000 and not b[2].Enabled, "ROLL 10 not")
-	expect(b[3].Count == 1 and b[3].Price == 1100 and not b[3].Enabled, "MAX off below 11 rolls, shows the price of 11")
+	expect(b[3].Count == 1 and b[3].Price == 500 and not b[3].Enabled, "MAX off below 5 rolls, shows the price of 5")
 	local rich = RollLogic.buttons(POOL, 5000, true)
 	expect(rich[1].Enabled and rich[2].Enabled, "both affordable")
 	expect(rich[3].Count == 50 and rich[3].Price == 5000 and rich[3].Enabled, "MAX = 50 for 5000")
 	expectEq(RollLogic.buttons(POOL, 99999, true)[3].Count, 50, "capped at 50")
 	expectEq(RollLogic.buttons(POOL, 99999, true, 0, 20)[3].Count, 20, "Catalog cap")
-	local ten = RollLogic.buttons(POOL, 1000, true)[3]
-	expect(ten.Count == 10 and not ten.Enabled and ten.Price == 1100, "exactly 10 rolls: MAX still off")
-	local eleven = RollLogic.buttons(POOL, 1100, true)[3]
-	expect(eleven.Count == 11 and eleven.Enabled and eleven.Price == 1100, "11 rolls: MAX on")
-	expect(not RollLogic.buttons(POOL, 99999, true, 0, 10)[3].Enabled, "a cap of 10 never enables MAX")
+	local four = RollLogic.buttons(POOL, 400, true)[3]
+	expect(four.Count == 4 and not four.Enabled and four.Price == 500, "exactly 4 rolls: MAX still off")
+	local five = RollLogic.buttons(POOL, 500, true)[3]
+	expect(five.Count == 5 and five.Enabled and five.Price == 500, "5 rolls: MAX on")
+	expect(not RollLogic.buttons(POOL, 99999, true, 0, 4)[3].Enabled, "a cap of 4 never enables MAX")
 	expectEq(RollLogic.buttons(POOL, 2345, true)[3].Count, 23, "2345 Gems = 23 rolls")
 	local vip = RollLogic.buttons(POOL, 5000, true, 10)
 	expect(vip[1].Price == 90 and vip[2].Price == 900, "VIP prices")
@@ -79,7 +79,7 @@ test("buttons: enabled only when allowed and affordable; ROLL MAX takes every ro
 		"VIP: 1000 Gems = 11 rolls, on"
 	)
 	local broke = RollLogic.buttons(POOL, 50, true)
-	expect(broke[3].Count == 0 and not broke[3].Enabled and broke[3].Price == 1100, "MAX off when broke")
+	expect(broke[3].Count == 0 and not broke[3].Enabled and broke[3].Price == 500, "MAX off when broke")
 	local barred = RollLogic.buttons(POOL, 5000, false)
 	expect(not barred[1].Enabled and not barred[2].Enabled and not barred[3].Enabled, "not allowed: all off")
 	local loading = RollLogic.buttons(nil, 5000, true)

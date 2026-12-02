@@ -86,10 +86,11 @@ function Roll.new(parent, deps)
 			view:SetFeatured(RollLogic.featured(pool), `STARTER DICE {starter.Rolls}/{starter.RollCount}`)
 			view:SetOdds({ { Rarity = "Common", Pct = 100, Text = "100%" } })
 			view:SetPity({ Count = starter.Rolls, Max = starter.RollCount, Rarity = "Starter" })
+			local left = starter.RollCount - starter.Rolls -- ROLL MAX draws every starter still missing
 			view:SetButtons({
-				{ Count = 1, Price = starter.RollCost, Enabled = true },
+				{ Count = 1, Price = "-", Enabled = false },
 				{ Count = 10, Price = "-", Enabled = false },
-				{ Count = 0, Price = "-", Enabled = false, Max = true },
+				{ Count = left, Price = left * starter.RollCost, Enabled = true, Max = true },
 			})
 			view:SetVip(nil)
 			view:SetNotice("starter")
@@ -211,19 +212,19 @@ function Roll.new(parent, deps)
 		local meta = NetClient.LastMeta
 		local starter = starterRoll(meta)
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
-		if isMax and meta and pool then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
+		if isMax and meta and pool and not starter then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
 			count = RollLogic.maxCount(pool, meta.Gems, discount(), maxCap())
 		end
 		if meta == nil or pool == nil then
 			deps.toast(REPLIES.NotLoaded)
 			return
-		elseif starter and (count ~= 1 or isMax) then
-			deps.toast("Roll one die at a time for your starter deck.")
+		elseif starter and not isMax then
+			deps.toast("Tap ROLL MAX to roll your starter dice.")
 			return
 		elseif not starter and meta.RollAllowed ~= true then
 			deps.toast(REPLIES.Restricted)
 			return
-		elseif isMax and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
+		elseif isMax and not starter and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
 			deps.toast(`Need gems for {RollLogic.MAX_MIN + 1}+ rolls`)
 			return
 		elseif not starter and not RollLogic.canAfford(meta.Gems, RollLogic.price(pool, count, discount())) then
@@ -241,7 +242,7 @@ function Roll.new(parent, deps)
 		task.spawn(function()
 			local ok, code
 			if starter then
-				ok, code = NetClient.Request("TutorialAction", "Roll", "")
+				ok, code = NetClient.Request("TutorialAction", "RollAll", "")
 			else
 				ok, code = NetClient.Request("Roll", POOL, count)
 			end
@@ -256,7 +257,7 @@ function Roll.new(parent, deps)
 	end)
 	view:OnInfo(function()
 		if starterRoll(NetClient.LastMeta) then
-			deps.toast("Starter rolls use your free tutorial Gems and guarantee five different dice.")
+			deps.toast("ROLL MAX uses your free tutorial Gems and gives five different dice.")
 			return
 		end
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)

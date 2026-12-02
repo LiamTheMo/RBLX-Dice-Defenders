@@ -76,7 +76,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _, id in { "S1", "S2", "S3", "D1", "W1", "W2" } do
 		expectEq(seen[id], "Quest", "quest " .. id)
 	end
-	for _, id in { "P10", "P20", "P30", "P40", "P50", "P100" } do
+	for _, id in { "P10", "P20", "P30", "P40", "P50", "P60", "P70", "P80", "P90", "P100" } do
 		expectEq(seen[id], "Milestone", "milestone " .. id)
 	end
 	for _, id in { "A1", "A2", "A3", "A4", "A5" } do
@@ -87,7 +87,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 6 + 1 + 6 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 10 + 1 + 6 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
@@ -300,6 +300,15 @@ test("milestones: P10 pays once after BestWave >= 5; every milestone is claimabl
 	for _, m in Milestones.List do
 		expectEq(m.Reachable, true, m.Id .. " reachable: runs are endless")
 	end
+	local r = fresh()
+	r.BestWave = 100
+	local ok, _, paid = Claims.Claim(r, "P80", N)
+	local legendaries = 0
+	for id, n in paid.Dice do
+		legendaries += if Dice.Types[id].rarity == "Legendary" then n else 0
+	end
+	expect(ok and legendaries == 3, "P80 pays 3 random legendary dice")
+	expect(Claims.Claim(r, "P90", N), "P90 pays")
 	p.BestWave = 5
 	local view = Claims.View(p, N).Milestones
 	expectEq(#view, #Milestones.List, "one row per milestone")

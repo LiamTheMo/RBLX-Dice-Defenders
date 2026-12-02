@@ -15,7 +15,7 @@ local ShopLogic = require(script.Parent.Parent.Shop.ShopLogic)
 local Results = {}
 Results.__index = Results
 
-function Results.new(parent: GuiObject)
+function Results.new(parent: GuiObject, deps: { fly: ((groups: { any }, origin: GuiObject?) -> ())? }?)
 	local self = setmetatable(
 		{ _dismissed = false, _sig = nil, _open = false, _hadLevel = false, _pending = nil, _pendingSig = nil },
 		Results
@@ -39,10 +39,33 @@ function Results.new(parent: GuiObject)
 		end,
 	})
 	self.Root = self._view.Root
+	self._flyHandler = deps and deps.fly
 	return self
 end
 
+-- CONTINUE sends the run's rewards flying into the HUD: coins, gems and XP spread over the screen, then collect.
+function Results:_flyRewards()
+	local tiles = self._v and self._v.Tiles
+	if not (self._flyHandler and tiles) then
+		return
+	end
+	local kinds = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
+	local groups = {}
+	for _, tile in tiles do
+		local amount = tonumber((string.gsub(tostring(tile.Text), "[^%d]", ""))) or 0
+		if kinds[tile.Kind] and amount > 0 then
+			table.insert(groups, { Kind = kinds[tile.Kind], Amount = amount })
+		elseif tile.Kind == "Drop" and tile.DieId then
+			table.insert(groups, { Kind = "Die", Id = tile.DieId })
+		end
+	end
+	if #groups > 0 then
+		self._flyHandler(groups, self._view._hit)
+	end
+end
+
 function Results:_continue()
+	self:_flyRewards()
 	self._dismissed = true
 	self._pending = nil -- _pendingSig stays, so a re-read of the same snapshot cannot re-pop it
 	self:_hide()

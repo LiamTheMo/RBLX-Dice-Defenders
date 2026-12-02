@@ -34,6 +34,7 @@ Remotes.Kinds = table.freeze({
 	Catalog = "Event", -- S -> C, that player only, once on load before Meta: display catalogue
 	Notice = "Event", -- S -> C, that player only: {Text}; display-only line for a toast (a claimed global gift)
 	Announce = "Event", -- S -> C, every player: {Id}; a Secret die was rolled on any server (Services/AnnounceService); the client builds the chat line
+	PurchaseFx = "Event", -- S -> C, that player only, after a Robux offer was granted: {Offer, Gold?, Gems?, Dice = {id}, Items = {{Id, Amount}}, Roll? = RollResult shape for a random-die bundle}
 	RollResult = "Event", -- S -> C, that player only, after a successful Roll: {Pool, Results = {{Id, Rarity, New}}, Pity}
 })
 

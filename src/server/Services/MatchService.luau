@@ -21,6 +21,8 @@ local Bag = require(script.Parent.Parent.Rules.Bag)
 local Catalog = require(script.Parent.Parent.Rules.Catalog)
 local Bot = require(script.Parent.Parent.Rules.Bot)
 local Claims = require(script.Parent.Parent.Rules.Claims)
+local Milestones = require(script.Parent.Parent.Config.Milestones)
+local ShopService = require(script.Parent.ShopService)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local DuelRoom = require(script.Parent.Parent.Rules.DuelRoom)
 local DuelSettle = require(script.Parent.Parent.Rules.DuelSettle)
@@ -166,9 +168,12 @@ local function snapshot(player: Player)
 	out.PlayerCount = match.playerCount
 	out.MP = seat.mp
 	out.SummonCost = Match.SummonCost(seat)
+	out.Summons = seat.summons -- the tutorial counts "Summon dice n/4" and the merge step from these
+	out.Merges = seat.merges or 0
 	out.Wave = match.wave
 	out.WavesCompleted = match.wavesCompleted
 	out.Mode = match.mode
+	out.CanSurrender = match.phase == "Playing" -- every mode: the HUD flag
 	out.Lives = match.lives
 	if match.mode == "Duel" then
 		local other = 3 - index
@@ -182,7 +187,6 @@ local function snapshot(player: Player)
 			Rank = Rating.RankOf(opponentDr).Name,
 			IsBot = match.bot ~= nil,
 		}
-		out.CanSurrender = match.phase == "Playing"
 		out.DuelResult = if match.phase == "Ended" then duelResults[player] else nil
 	end
 	out.NextWaveAt = if match.waveState == "Prep"
@@ -603,6 +607,9 @@ local function startMatch(player, partner): (boolean, string?)
 		Upgrade.Levels(profile),
 		otherProfile and Upgrade.Levels(otherProfile)
 	)
+	if not partner and profile.Tutorial and profile.Tutorial.Stage == "Play" then
+		match.rig = true -- Match.TrySummon: the tutorial's first two summons are the same die
+	end
 	flush(true)
 	for _, member in participants do
 		Analytics.Funnel(member, Analytics.Funnels.Match, Analytics.Steps.Match.Started, { match.mode })
@@ -747,13 +754,17 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 	return true, nil
 end
 
--- Gives up the live Duel: only the caller's own seat loses.
+-- Gives up the live match: a Duel seat loses; a Solo / Co-op run just ends (paid like a lost run).
 local function handleSurrender(player: Player): (boolean, string?)
 	local index = seatFor(player)
-	if match == nil or match.mode ~= "Duel" or not index then
+	if match == nil or not index then
 		return false, "NotInDuel"
 	end
-	if match.phase ~= "Playing" or not Match.Surrender(match, index) then
+	if match.phase ~= "Playing" then
+		return false, "WrongPhase"
+	end
+	local ok = if match.mode == "Duel" then Match.Surrender(match, index) else Match.GiveUp(match)
+	if not ok then
 		return false, "WrongPhase"
 	end
 	settle()
@@ -868,7 +879,7 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 		return false, "NotLoaded"
 	end
 	local before = Analytics.Snap(profile)
-	local ok, code = Claims.Claim(profile, id, os.time())
+	local ok, code, paid = Claims.Claim(profile, id, os.time())
 	if ok then
 		local kind = Claims.Kind(id)
 		local gift = Tutorial.Claimed(profile, id)
@@ -888,6 +899,9 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 		end
 		if kind == "Login" then
 			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
+		end
+		if paid then
+			ShopService.FireClaim(player, { Id = id, Random = Milestones.ById[id].Random }, paid)
 		end
 		ProfileService.MarkChanged(player)
 	end

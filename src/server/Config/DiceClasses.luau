@@ -231,7 +231,7 @@ end
 
 local shown = {
 	C01 = function(v)
-		return { { "Grunt Bonus", pct(v.vsKind.Grunt - 1), "%" } }
+		return { { "Damage Bonus", pct(v.vsKind.Grunt - 1), "%" } }
 	end,
 	C02 = function(v, mul)
 		return {
@@ -241,12 +241,6 @@ local shown = {
 	end,
 	C03 = function(v)
 		return { { "Armor Bonus", pct(v.vsArmored - 1), "%" } }
-	end,
-	C04 = function(v)
-		return { { "Split Chance", pct(v.diffChance), "%" } }
-	end,
-	C05 = function(v)
-		return { { "Slow", pct(v.slow), "%" } }
 	end,
 	C06 = function(v)
 		return { { "Chill Chance", pct(v.slow), "%" }, { "Chill Time", hundredth(v.slowDuration), "s" } }

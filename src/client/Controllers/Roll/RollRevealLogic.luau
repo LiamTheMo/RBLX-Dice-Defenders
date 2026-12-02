@@ -44,6 +44,22 @@ function RollRevealLogic.Sort(results: { any }): { any }
 	return out
 end
 
+-- Duplicate dice collapse into one cell with a Count: { { Id, Rarity, New, Count } } in first-seen order (a sorted list stays sorted).
+function RollRevealLogic.Stack(results: { any }): { any }
+	local out, at = {}, {}
+	for _, r in results do
+		local i = at[r.Id]
+		if i then
+			out[i].Count += 1
+			out[i].New = out[i].New or r.New
+		else
+			at[r.Id] = #out + 1
+			table.insert(out, { Id = r.Id, Rarity = r.Rarity, New = r.New, Count = 1 })
+		end
+	end
+	return out
+end
+
 -- Always COLS columns: the cell is the biggest square that fits COLS across (never shrunk for more rows); a partial row is centred
 -- by the grid layout, so one die is as big as one of 50. Scroll = the rows are taller than maxH (GridH is then maxH).
 function RollRevealLogic.Layout(count: number, maxW: number, maxH: number, gapOverride: number?)
@@ -57,7 +73,7 @@ function RollRevealLogic.Layout(count: number, maxW: number, maxH: number, gapOv
 		Cols = cols,
 		Rows = rows,
 		Cell = cell,
-		GridW = cols * cell + (cols - 1) * gap,
+		GridW = math.min(math.max(count, 1), cols) * cell + (math.min(math.max(count, 1), cols) - 1) * gap, -- the popup grows with the dice, up to COLS across
 		GridH = if scroll then math.floor(maxH) else fullH,
 		FullH = fullH,
 		Scroll = scroll,

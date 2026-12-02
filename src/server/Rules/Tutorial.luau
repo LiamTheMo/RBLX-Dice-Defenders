@@ -47,7 +47,8 @@ function Tutorial.Shape(action: any, dieId: any): boolean
 	if type(dieId) ~= "string" then
 		return false
 	end
-	return dieId == "" and (action == "Roll" or action == "End" or action == "Continue")
+	return dieId == ""
+		and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "End" or action == "Continue")
 end
 
 function Tutorial.View(profile)
@@ -117,6 +118,43 @@ function Tutorial.Roll(profile, rng)
 		profile.Tutorial = { Stage = "Play" }
 	end
 	return true, nil, { Pool = "Tutorial", Results = { { Id = id, Rarity = Dice.Types[id].rarity, New = isNew } } }
+end
+
+-- "Tutorial? No": the five starters are handed over and the deck set, so a skipper still has a team.
+function Tutorial.Skip(profile)
+	local tutorial = profile.Tutorial
+	if not tutorial or tutorial.Stage ~= "Roll" or #tutorial.Rolls > 0 then
+		return false, "WrongTutorialStep"
+	end
+	for _, id in STARTERS do
+		local ok, code = Rewards.Apply(profile, { Dice = { [id] = 1 } })
+		if not ok then
+			return false, code
+		end
+	end
+	profile.Deck = table.clone(STARTERS)
+	profile.Tutorial = { Stage = "Done" }
+	return true
+end
+
+-- ROLL MAX in the tutorial: every starter die still missing, drawn in one go (one merged result for the reveal).
+function Tutorial.RollAll(profile, rng)
+	local all
+	while profile.Tutorial and profile.Tutorial.Stage == "Roll" do
+		local ok, code, result = Tutorial.Roll(profile, rng)
+		if not ok then
+			return all ~= nil, if all then nil else code, all
+		end
+		if all then
+			table.insert(all.Results, result.Results[1])
+		else
+			all = result
+		end
+	end
+	if not all then
+		return false, "WrongTutorialStep"
+	end
+	return true, nil, all
 end
 
 -- Called after any successful claim: taking the first play milestone ends the tutorial.

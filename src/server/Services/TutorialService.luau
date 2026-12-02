@@ -13,8 +13,10 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 		return false, "NotLoaded"
 	end
 	local ok, code, result
-	if action == "Roll" then
-		ok, code, result = Tutorial.Roll(profile, rng)
+	if action == "Roll" or action == "RollAll" then
+		ok, code, result = (if action == "Roll" then Tutorial.Roll else Tutorial.RollAll)(profile, rng)
+	elseif action == "Skip" then
+		ok, code = Tutorial.Skip(profile)
 	elseif action == "End" then
 		if not Tutorial.CanFinish(profile) then
 			return false, "WrongTutorialStep"
@@ -32,7 +34,7 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 		return false, "WrongTutorialStep"
 	end
 	if ok then
-		if action == "Roll" then
+		if action == "Roll" or action == "RollAll" then
 			Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
 			if profile.Tutorial and profile.Tutorial.Stage == "Play" then
 				Analytics.Onboarding(player, Analytics.Onboard.StarterDiceDone)

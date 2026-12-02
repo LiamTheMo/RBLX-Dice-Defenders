@@ -21,6 +21,10 @@ local Codes = require(script.Parent.Codes.Codes)
 local Results = require(script.Parent.Results.Results)
 local TutorialView = require(script.Parent.TutorialView)
 local RatingLogic = require(script.Parent.RatingLogic)
+local BoardView = require(script.Parent.BoardView)
+local PurchaseFlow = require(script.Parent.PurchaseFlow)
+local RewardFx = require(script.Parent.RewardFx)
+local UiSounds = require(script.Parent.UiSounds)
 
 local make, panel, label, button = UiKit.make, UiKit.panel, UiKit.label, UiKit.button
 local WHITE = UiKit.WHITE
@@ -293,6 +297,69 @@ local function renderMeta()
 	end
 end
 
+-- The HUD piece reward icons fly into (RewardFx / PurchaseFlow).
+local function fxTarget(kind: string): GuiObject?
+	local hud = ui and ui.LobbyHud
+	if not hud then
+		return nil
+	elseif kind == "Coin" then
+		return hud.GoldLabel.Parent
+	elseif kind == "Gem" then
+		return hud.GemLabel.Parent
+	elseif kind == "Xp" then
+		return hud.XpBar
+	end
+	return hud.Buttons.Bag
+end
+
+local tutorialCache = {}
+-- The real button a tutorial step spotlights (nil when it is not built or must stay unblocked).
+local function tutorialTarget(name: string): any
+	local cached = tutorialCache[name]
+	if cached and cached:IsDescendantOf(game) then
+		return cached
+	end
+	tutorialCache[name] = nil
+	local found
+	if name == "SummonButton" then
+		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
+		found = hud and hud:FindFirstChild("Summon", true)
+	elseif name == "MergePair" then
+		local a, b = BoardView.MergePair()
+		local pa, sa = BoardView.DieRect(a or 0)
+		local pb, sb = BoardView.DieRect(b or 0)
+		if not (pa and sa and pb and sb) then
+			return nil
+		end
+		return { Rects = { { Position = pa, Size = sa }, { Position = pb, Size = sb } } }
+	elseif name == "RollReveal" then
+		return ui.Roll.Shell.Bag:FindFirstChild("RollReveal")
+	elseif name == "ResultsContinue" then
+		return if ui.Results:IsOpen() then ui.Results._view._hit else nil
+	elseif ui.Results:IsOpen() or ui.Roll.Shell.Bag:FindFirstChild("RollReveal") then
+		return nil -- never dim a summary or the roll reveal
+	elseif name == "RollTile" or name == "PlayTile" then
+		found = ui.LobbyHud.Buttons[string.sub(name, 1, 4)]
+	elseif name == "RollMax" then
+		found = ui.Roll.Shell.Bag:FindFirstChild("RollMax", true)
+	else
+		local bag = ui.Play.Shell.Bag
+		if name == "ClaimButton" then
+			found = bag:FindFirstChild("Claim", true)
+		else -- SoloButton: the "Start" buttons are SOLO, CO-OP and the Duel queue
+			for _, d in bag:GetDescendants() do
+				local tag = d.Name == "Start" and d:FindFirstChild("Label")
+				if tag and tag.Text == "SOLO" then
+					found = d
+					break
+				end
+			end
+		end
+	end
+	tutorialCache[name] = found
+	return found
+end
+
 local function build()
 	gui = make("ScreenGui", {
 		Name = "Lobby",
@@ -332,12 +399,29 @@ local function build()
 	ui.Daily = Daily.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
-	ui.RenderTutorial = TutorialView.new(gui, showPanel, toast)
+	ui.RenderTutorial, ui.TutorialGui = TutorialView.new(tutorialTarget, toast)
 
 	newPanel("Profile")
 
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
-	ui.Results = Results.new(ui.Root)
+	ui.Results = Results.new(ui.Root, {
+		fly = function(groups, origin)
+			for _, g in groups do
+				g.Target = fxTarget(if g.Kind == "Die" then "Bag" else g.Kind)
+			end
+			RewardFx.Fly({ Groups = groups, Origin = origin, OnCue = UiSounds.RewardCue })
+		end,
+	})
+	table.insert(
+		connections,
+		PurchaseFlow.start({
+			closeMenus = closeMenus,
+			hideUi = function(hidden: boolean)
+				ui.LobbyHud.Hud.Visible = not hidden
+			end,
+			target = fxTarget,
+		})
+	)
 
 	-- Top-centre: the bottom of the screen holds the HUD's deck bar.
 	ui.ToastFrame = Chrome.panel(gui, {
@@ -393,6 +477,10 @@ function Lobby.Destroy()
 		connection:Disconnect()
 	end
 	table.clear(connections)
+	table.clear(tutorialCache)
+	if ui and ui.TutorialGui then
+		ui.TutorialGui:Destroy()
+	end
 	if ui and ui.Bag then
 		ui.Bag:Destroy()
 	end

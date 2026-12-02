@@ -14,6 +14,7 @@ local Progression = require(script.Parent.Parent.Config.Progression)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Quests = require(script.Parent.Quests)
 local Rewards = require(script.Parent.Rewards)
+local Shop = require(script.Parent.Shop)
 
 local Claims = {}
 
@@ -120,7 +121,8 @@ end
 
 -- Routes one ClaimQuest id. Codes: BadTime, UnknownQuest, AlreadyClaimed,
 -- NotComplete, or a Rewards.Apply code (Overflow).
-function Claims.Claim(profile: any, id: any, now: any): (boolean, string?)
+-- A paid milestone also returns the bundle it paid (its random dice resolved) as a third value.
+function Claims.Claim(profile: any, id: any, now: any): (boolean, string?, any?)
 	if not validNow(now) then
 		return false, "BadTime"
 	end
@@ -136,7 +138,19 @@ function Claims.Claim(profile: any, id: any, now: any): (boolean, string?)
 		elseif not m.Reachable or profile.BestWave < m.Wave then
 			return false, "NotComplete"
 		end
-		return pay(profile, m.Reward, profile.Milestones, id)
+		local bundle = m.Reward
+		if m.Random then -- the dice are drawn now, so the same bundle is what the client animates
+			bundle = table.clone(bundle)
+			bundle.Dice = table.clone(bundle.Dice or {})
+			for rarity, n in m.Random do
+				for _ = 1, n do
+					local die = Shop.RandomDie(rarity)
+					bundle.Dice[die] = (bundle.Dice[die] or 0) + 1
+				end
+			end
+		end
+		local ok, code = pay(profile, bundle, profile.Milestones, id)
+		return ok, code, if ok then bundle else nil
 	elseif kind == "Achievement" then
 		local a = Achievements.ById[id]
 		if profile.Achievements[id] then

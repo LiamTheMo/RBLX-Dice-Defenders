@@ -35,17 +35,9 @@ PlayLogic.DISPLAY_WAVES = 100
 -- Reward kinds (Rewards.Lines): counters read as a word, the rest by their Catalog name.
 local COUNTER = { Gold = "GOLD", Gems = "GEMS", Xp = "XP" }
 local CATALOG_LIST = { Material = "Items", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
--- Row icon: the most special reward picks it (view sprite keys; Coin / Gem are the HUD's currency sprites).
-local ICON = {
-	Die = "IconGalaxyDie",
-	Cosmetic = "Crown",
-	Item = "Potion",
-	Material = "IconCrystals",
-	Gems = "Gem",
-	Gold = "Coin",
-	Xp = "BadgeXp",
-}
-local ICON_RANK = { "Die", "Cosmetic", "Item", "Material", "Gems", "Gold", "Xp" }
+-- Reward line kind -> chip kind (the View draws the icon): the HUD coin / gem, a die, an item or tablet, a random die of a rarity.
+local CHIP =
+	{ Gold = "Coin", Gems = "Gem", Xp = "Xp", Die = "Die", Item = "Item", Material = "Item", RandomDie = "RandomDie" }
 
 -- BEST pill text. `shown` lets the view pass a rich-text-wrapped number in place of `best`.
 function PlayLogic.bestWaveText(best: string, form: "full" | "short" | "min", shown: string?): string
@@ -123,8 +115,8 @@ end
 
 -- One row per Catalog milestone, in its order. State (the server decides via Meta): "Claimed", "Claimable", "Locked"
 -- (a wave the Trial has, not reached yet) or "Soon" (a wave the game does not have yet). Busy = a claim is in flight.
--- Lines sit beside the row's reward icon (desktop; a claimable row's CLAIM takes the icon's place, so it gets Full); Full is
--- the same rewards for phone rows, which draw no icon. Malformed Catalog rows and rewards are skipped.
+-- Chips = one per reward: { Kind = "Coin"|"Gem"|"Xp"|"Die"|"Item"|"RandomDie"|"Other", Id?, Text = "+500" }, drawn as an icon
+-- with its amount, no words. Malformed Catalog rows and rewards are skipped.
 function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: boolean }?)
 	local status = {}
 	for _, m in (if meta and type(meta.Milestones) == "table" then meta.Milestones else {}) :: { any } do
@@ -143,24 +135,17 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 			elseif s and s.Claimable == true then "Claimable"
 			elseif m.Reachable then "Locked"
 			else "Soon"
-		local lines, full, icon, rank = {}, {}, nil, math.huge
+		local chips = {}
 		for _, r in (if type(m.Rewards) == "table" then m.Rewards else {}) :: { any } do
 			if type(r) ~= "table" then
 				continue
 			end
-			table.insert(lines, PlayLogic.rewardText(r, catalog, "Icon"))
-			table.insert(full, PlayLogic.rewardText(r, catalog))
-			local at = table.find(ICON_RANK, r.Kind)
-			if at and at < rank then
-				icon, rank = ICON[r.Kind], at
-			end
+			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = "+" .. tostring(r.Amount) })
 		end
 		table.insert(out, {
 			Id = m.Id,
 			Wave = m.Wave,
-			Icon = icon or "IconCrystals",
-			Lines = if state == "Claimable" then full else lines,
-			Full = full,
+			Chips = chips,
 			State = state,
 			Busy = pending ~= nil and pending[m.Id] == true,
 		})

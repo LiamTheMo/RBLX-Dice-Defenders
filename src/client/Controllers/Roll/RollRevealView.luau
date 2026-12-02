@@ -20,6 +20,7 @@ local UiSounds = require(script.Parent.Parent.UiSounds)
 local make = UiKit.make
 local ACTION = "RollRevealInput"
 local HEAD_H, FOOT_H, PAD, INSET, BAR_W = 54, 30, 14, 10, 8
+local MIN_GRID_W = 280
 local current
 -- The Bag dice-cell look (Bag/Parts.luau Parts.Grid buildCard, lines ~849-966, dice tab: tinted = true), copied so the reveal cell matches
 -- it exactly. TODO owner: move buildCard's face/title/pill block into a shared module (e.g. Bag/DieCell.luau) and call it from both.
@@ -54,7 +55,7 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 	local z = opts.z or 600
 	local conns = {}
 	local alive = true
-	results = RollRevealLogic.Sort(results) -- Secret first, so the best dice pop in first
+	results = RollRevealLogic.Stack(RollRevealLogic.Sort(results)) -- Secret first; copies of one die share a cell
 	local state = RollRevealLogic.new(#results, os.clock(), opts.reduced)
 	local shown = 0
 	local handle = {}
@@ -189,15 +190,25 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 			end
 		end
 		place(pill, CELL.PillY, pill.Size.X.Offset, pill.Size.Y.Offset)
-		if r.New then -- the Bag has no NEW tag: the same pill, in the Bag's amber, on the icon's top-right corner
+		if r.Count > 1 then -- the Bag's spare-copies count style, over the icon's bottom-right corner
+			local qty = Parts.text(card, { Name = "Qty", Text = "x" .. r.Count, TextSize = px(30) })
+			qty.AnchorPoint = Vector2.new(1, 0)
+			qty.Position = UDim2.new(1, -px(8), 0, px(6)) -- top right; NEW sits top left
+			qty.Size = UDim2.fromOffset(math.floor(w * 0.5), px(30))
+			qty.TextXAlignment = Enum.TextXAlignment.Right
+			qty.TextTruncate = Enum.TextTruncate.None
+			qty.ZIndex = z + 7
+			Parts.fit(qty, qty.Size.X.Offset - 4, qty.TextSize, 9)
+		end
+		if r.New then -- the Bag has no NEW tag: the same pill, in the Bag's amber, on the cell's top-left corner
 			local badge = Parts.Pill(card, "Gold", "NEW", {
 				Name = "New",
 				InkW = math.floor(w * CELL.NewW),
 				InkH = px(CELL.NewH),
 				TextSize = px(CELL.NewText),
 			})
-			badge.AnchorPoint = Vector2.new(1, 0)
-			badge.Position = UDim2.new(1, -px(6), 0, px(6))
+			badge.AnchorPoint = Vector2.new(0, 0)
+			badge.Position = UDim2.new(0, px(6), 0, px(6))
 			badge.ZIndex = z + 7
 			for _, d in badge:GetDescendants() do
 				if d:IsA("GuiObject") then
@@ -240,7 +251,7 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		end
 		lastGap = gap
 		list.ScrollingEnabled = l.Scroll
-		local w = l.GridW + 2 * INSET
+		local w = math.max(l.GridW, MIN_GRID_W) + 2 * INSET -- a few dice still leave room for the title and the hint
 		list.Size = UDim2.fromOffset(w, l.GridH + 2 * INSET)
 		bar.Layout(l.GridH + 2 * INSET, BAR_W, (PAD - BAR_W) // 2)
 		bar.Track.Position = UDim2.new(1, -((PAD - BAR_W) // 2), 0, HEAD_H)

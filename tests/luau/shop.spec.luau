@@ -98,7 +98,11 @@ end)
 
 test("one page contains every pack, the Roll Potion text and upcoming features", function()
 	local s = ShopLogic.sections(data(0, 0))
-	expectEq(ids(section(s, "GEMS")), "Gems400:99,Gems1200:249,Gems3500:699,Gems8000:1499", "gem packs and Robux prices")
+	expectEq(
+		ids(section(s, "GEMS")),
+		"Gems400:99,Gems1200:249,Gems3500:699,Gems8000:1499",
+		"gem packs and Robux prices"
+	)
 	expectEq(ids(section(s, "GOLD")), "Gold5k:49,Gold20k:179,Gold60k:499", "gold packs")
 	expectEq(
 		ids(section(s, "DICE TABLETS")),
@@ -119,10 +123,16 @@ test("Roll Potion card shows the time left while one runs", function()
 	local d = data(0, 0)
 	d.RollPotionUntil = os.time() + 600
 	local card = find(section(ShopLogic.sections(d), "BOOSTS").Items :: { any }, "RollPot1")
-	expect(string.find(card.Desc, "ACTIVE", 1, true) ~= nil and string.find(card.Desc, "10 min", 1, true) ~= nil, "active text")
+	expect(
+		string.find(card.Desc, "ACTIVE", 1, true) ~= nil and string.find(card.Desc, "10 min", 1, true) ~= nil,
+		"active text"
+	)
 	local live = data(0, 0, nil, withProducts)
 	live.RollPotionUntil = os.time() + 600
-	expect(find(section(ShopLogic.sections(live), "BOOSTS").Items :: { any }, "RollPot1").Enabled, "a potion can be bought again to stack")
+	expect(
+		find(section(ShopLogic.sections(live), "BOOSTS").Items :: { any }, "RollPot1").Enabled,
+		"a potion can be bought again to stack"
+	)
 	expect(ShopLogic.key(live) ~= ShopLogic.key(data(0, 0, nil, withProducts)), "the key changes when luck starts")
 end)
 
@@ -144,14 +154,14 @@ test("button state: Robux offers without a product say Not available yet and are
 	expect(pack.Label == nil and pack.Enabled == true, "a gem pack with its created product is on")
 end)
 
-test("button state: a Robux offer with a product is on; Owned once the limit is reached", function()
+test("button state: a Robux offer with a product is on; Purchased once the limit is reached", function()
 	local d = data(0, 0, nil, withProducts)
 	local hero = (section(ShopLogic.sections(d), "STARTER PACK").Items :: { any })[1]
 	expect(hero.Label == nil and hero.Enabled == true, "Starter ready")
 	local owned = data(0, 0, { { Id = "Starter", Count = 1 } }, withProducts)
 	local o = ShopLogic.sections(owned)
 	local h2 = (section(o, "STARTER PACK").Items :: { any })[1]
-	expect(h2.Label == "Owned" and h2.Enabled == false, "Starter owned")
+	expect(h2.Label == "Purchased" and h2.Enabled == false, "Starter purchased")
 	local pack = find(section(o, "GEMS").Items :: { any }, "Gems400")
 	expect(pack.Label == nil and pack.Enabled == true, "an unlimited pack stays on")
 end)
@@ -186,7 +196,7 @@ test("press: toast, Buy or Prompt", function()
 	expect(action == "Prompt" and arg == 4242, "an available Robux offer prompts its product")
 	local bought = data(0, 0, { { Id = "Starter", Count = 1 } }, withProducts)
 	action, arg = press("Starter", bought)
-	expect(action == "Toast" and arg == "Already owned", "owned: no prompt")
+	expect(action == "Toast" and arg == "Already purchased", "owned: no prompt")
 end)
 
 test("key changes only with a visible change", function()
@@ -245,7 +255,10 @@ test("tablet offers show their real tablet; a pack of several is a pile; first-b
 	expect(rare.Art == "TabletRare" and rare.Pile == 10, "10 Rare Tablets: Rare art, a pile")
 	expect(epic.Art == "TabletEpic" and epic.Pile == 5, "5 Epic Tablets: a pile")
 	expect(leg.Art == "TabletLegendary" and leg.Pile == nil, "one tablet: a single image")
-	expect(find(tablets, "TabMyth1").Art == "TabletMythic" and find(tablets, "TabSecret1").Art == "TabletSecret", "Mythic and Secret")
+	expect(
+		find(tablets, "TabMyth1").Art == "TabletMythic" and find(tablets, "TabSecret1").Art == "TabletSecret",
+		"Mythic and Secret"
+	)
 	local bundle = (section(s, "LEGENDARY BUNDLE").Items :: { any })[1]
 	expect(bundle.Art == "TabletLegendary", "the Legendary Bundle shows a Legendary Tablet")
 	local gems = section(s, "GEMS").Items :: { any }

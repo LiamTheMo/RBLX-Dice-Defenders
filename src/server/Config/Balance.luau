@@ -29,7 +29,7 @@ Balance.SpawnGrace = 0.5
 
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.
-Balance.Reward = table.freeze({ goldPerWave = 5, xpPerWave = 10 })
+Balance.Reward = table.freeze({ goldPerWave = 15, xpPerWave = 10 })
 -- Tablet drops (*tune*): every cleared wave rolls each tablet once. Chance in percent = StartPct at wave From, plus PerWavePct
 -- for each wave after it, capped at MaxPct; 0 before From. Mythic is ~0.1% a wave at wave 100.
 local function drop(item, from, startPct, perWavePct, maxPct)

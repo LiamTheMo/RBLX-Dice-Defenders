@@ -56,7 +56,6 @@ local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 158, 12
 local SUMMON_W, SUMMON_H = 347, 122
 local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
 local GEAR_ART, GEAR_HIT, GEAR_RIGHT, GEAR_Y = 52, 88, 64.5, 51 -- the lobby gear exactly
-local SURRENDER_W, SURRENDER_H, SURRENDER_Y = 176, 56, 150 -- under the gear (its hit box ends at y 95)
 local CONFIRM_W, CONFIRM_H, CONFIRM_BTN_W, CONFIRM_BTN_H = 600, 300, 250, 92
 local PRESS_NUDGE = 3 -- sheet scale: the pressed row's text sits 3 px lower
 
@@ -480,8 +479,8 @@ local function build()
 	}, ui.TrackBox)
 	unframe(ui.TrackBox)
 
-	-- Top right: gear. Draws idle / hover / pressed and does nothing: Settings only exists in the lobby and
-	-- closes itself mid-match. The hit box grows to 44 real px on phones (see rescale).
+	-- Top right: a white flag (Solo, Co-op and Duel): opens the surrender confirm. Settings only exists in the lobby.
+	-- The hit box grows to 44 real px on phones (see rescale).
 	local gearHit = make("TextButton", {
 		Name = "Gear",
 		BackgroundTransparency = 1,
@@ -493,7 +492,8 @@ local function build()
 	}, ui.Root)
 	local gearImage = make("ImageLabel", {
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.Gear,
+		Image = Sprites.Hud.Surrender, -- the lobby Gear button's art with a white flag
+		ImageColor3 = Color3.fromRGB(255, 105, 105), -- shortcut: a tint, so the flag goes salmon too; re-export the art with a red base to fix
 		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -501,43 +501,9 @@ local function build()
 	}, gearHit)
 	make("UIAspectRatioConstraint", { AspectRatio = 166 / 162 }, gearImage)
 	local gearScale = make("UIScale", {}, gearImage)
-	ui.Gear = { Hit = gearHit }
+	ui.Gear = { Hit = gearHit, Image = gearImage }
 	UiKit.wire(gearHit, function(mode)
 		UiKit.feel(gearImage, gearScale, mode, true)
-	end)
-
-	-- Duel only: SURRENDER under the gear (top right: clear of the board, the dice hand and the Summon pill). Opens a
-	-- confirm dialog; the server decides (Match.Forfeit). The strip is the look, the transparent hit box is >= 46 real px tall.
-	ui.Surrender = Chrome.strip(ui.Root, {
-		Name = "Surrender",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(1, -GEAR_RIGHT, 0, SURRENDER_Y),
-		Size = UDim2.fromOffset(SURRENDER_W, SURRENDER_H),
-		BackgroundColor3 = Color3.fromRGB(96, 36, 40),
-		Visible = false,
-		ZIndex = 2,
-		Radius = 14,
-	})
-	ui.SurrenderText = text(ui.Surrender, {
-		Position = UDim2.fromScale(0.5, 0.5),
-		Text = "SURRENDER",
-		ZIndex = 3,
-	}, 24, SURRENDER_W - 16)
-	ui.SurrenderHit = make("TextButton", {
-		Name = "Hit",
-		BackgroundTransparency = 1,
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 0, 0, SURRENDER_H),
-		ZIndex = 4,
-	}, ui.Surrender)
-	UiKit.wire(ui.SurrenderHit, function(mode)
-		ui.Surrender.BackgroundColor3 = if mode == "Pressed"
-			then Color3.fromRGB(70, 24, 28)
-			elseif mode == "Hover" then Color3.fromRGB(128, 48, 52)
-			else Color3.fromRGB(96, 36, 40)
 	end)
 
 	-- Confirm dialog: backdrop (tap = cancel) over the whole HUD; Cancel holds the default focus.
@@ -567,7 +533,7 @@ local function build()
 		Position = UDim2.fromOffset(CONFIRM_W / 2, 90),
 		ZIndex = 22,
 	}, 36, CONFIRM_W - 48)
-	setText(prompt, RatingLogic.SURRENDER_PROMPT)
+	ui.ConfirmPrompt = prompt
 	local function choice(name: string, str: string, x: number, color: Color3)
 		local b = Chrome.strip(card, {
 			Name = name,
@@ -680,12 +646,6 @@ local function build()
 
 	-- Above the bottom group: toast over the hint.
 	local aboveBottom = SLOT_H * GROUP_K + 28 + 14
-	ui.HintBox = line(ui.Root, {
-		Name = "Hint",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -aboveBottom),
-		Visible = false,
-	}, "Tap a die, then a matching die to merge", 24)
 	ui.ToastFrame, ui.Toast = line(ui.Root, {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -731,7 +691,6 @@ local function rescale()
 	ui.Root.Size = UDim2.fromOffset(screen.X / s, screen.Y / s) -- the emulated screen when EmulateSize is set
 	local hit = math.max(GEAR_HIT, math.ceil(44 / s)) -- touch target >= 44 real px
 	ui.Gear.Hit.Size = UDim2.fromOffset(hit, hit)
-	ui.SurrenderHit.Size = UDim2.new(1, 0, 0, math.max(SURRENDER_H, math.ceil(46 / s))) -- touch targets >= 46 real px
 	local choiceH = math.max(CONFIRM_BTN_H, math.ceil(46 / s))
 	for _, choiceHit in { ui.ConfirmCancel, ui.ConfirmOk } do
 		choiceHit.Size = UDim2.fromOffset(CONFIRM_BTN_W, choiceH)
@@ -743,6 +702,11 @@ local function rescale()
 	trackKey = nil
 end
 
+local SURRENDER_PROMPTS = {
+	Duel = RatingLogic.SURRENDER_PROMPT,
+	Coop = "Surrender? Your team's run ends.",
+	Solo = "Surrender this run?",
+}
 local surrendering = false -- a Surrender request is in flight or accepted: the button stays off until the match changes
 local function closeConfirm()
 	local sel = GuiService.SelectedObject
@@ -759,13 +723,33 @@ local function openConfirm()
 	GuiService.SelectedObject = ui.ConfirmCancel -- default focus is the safe choice
 end
 local function paintSurrender()
-	ui.SurrenderHit.Active = not surrendering
-	ui.SurrenderText.TextTransparency = if surrendering then 0.5 else 0
+	ui.Gear.Hit.Active = not surrendering
+	ui.Gear.Image.ImageTransparency = if surrendering then 0.5 else 0
 end
 
 -- Rebuilds the wave track: the dots up to the next boss and its portrait frame at the end (see WaveTrackLogic.window).
 local TRACK_DIM = Color3.fromRGB(96, 96, 108)
 local TRACK_MAX_W = 700 -- design px (the Top group is 717 wide)
+-- Boss variant per boss wave, remembered from the plan while that boss is still upcoming: once it spawns the server's
+-- "next boss" moves on, and without this the frame would show the NEXT boss during the boss's own round.
+local bossSeen: { [number]: string } = {}
+local lastWaveSeen = 0
+local function rememberBosses(snap)
+	local wave = snap.Wave or 0
+	if wave < lastWaveSeen then
+		table.clear(bossSeen) -- a new match
+	end
+	lastWaveSeen = wave
+	if type(snap.BossWave) == "number" and type(snap.BossVariant) == "string" then
+		bossSeen[snap.BossWave] = snap.BossVariant
+	end
+	for _, e in if type(snap.BossPlan) == "table" then snap.BossPlan else {} do
+		if type(e) == "table" and type(e.Wave) == "number" and type(e.Variant) == "string" then
+			bossSeen[e.Wave] = e.Variant
+		end
+	end
+end
+
 local function buildTrack(snap)
 	for _, c in ui.TrackBox:GetChildren() do
 		if c:IsA("GuiObject") then
@@ -799,7 +783,7 @@ local function buildTrack(snap)
 				Thickness = 4,
 			}, cell)
 			rim:SetAttribute("Rim", rim.Thickness)
-			local info = Bosses.Info[it.Variant or snap.BossVariant] -- plan entry 1 = BossVariant: the boss frame is always the next boss
+			local info = Bosses.Info[it.Variant or bossSeen[it.Wave] or snap.BossVariant]
 			local portrait = info and BossPortraits[info.Portrait]
 			local art = portrait and portrait.Image or ""
 			if art ~= "" then
@@ -861,6 +845,7 @@ local function updateCountdowns()
 		tostring(snap.BossVariant),
 		tostring(mode)
 	)
+	rememberBosses(snap)
 	if key ~= trackKey then
 		trackKey = key
 		buildTrack(snap)
@@ -897,17 +882,17 @@ local function render(snap)
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
-	ui.Gear.Hit.Visible = vis.Bar
 	setText(ui.Wave, HudLogic.waveText(snap.Wave))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)
 	ui.OpponentBox.Visible = vis.Bar and duel.Show
 	local sur = RatingLogic.surrender(snap)
-	ui.Surrender.Visible = vis.Bar and sur.Show
+	local canSurrender = vis.Bar and snap.CanSurrender == true
+	ui.Gear.Hit.Visible = canSurrender
 	ui.WaitBox.Visible = vis.Bar and sur.Waiting
 	ui.BotTag.Visible = duel.Show and duel.IsBot
-	if not (vis.Bar and sur.Show) then
+	if not canSurrender then
 		surrendering = false -- the match ended or changed: re-arm for the next one
 		closeConfirm()
 	end
@@ -924,7 +909,6 @@ local function render(snap)
 	paintSummon()
 
 	renderPowerUps(snap, vis.Slots)
-	ui.HintBox.Visible = vis.Hint
 
 	updateCountdowns()
 end
@@ -952,7 +936,11 @@ function Hud.Start()
 	)
 	table.insert(
 		connections,
-		ui.SurrenderHit.Activated:Connect(function()
+		ui.Gear.Hit.Activated:Connect(function()
+			setText(
+				ui.ConfirmPrompt,
+				SURRENDER_PROMPTS[NetClient.Last and NetClient.Last.Mode] or SURRENDER_PROMPTS.Solo
+			)
 			openConfirm()
 		end)
 	)

@@ -199,6 +199,11 @@ function Match.Surrender(state, seatIndex: number): boolean
 	return concede(state, seatIndex, "Surrender")
 end
 
+-- Solo / Co-op: the player ends the run on purpose; it pays like a lost run. Only while Playing.
+function Match.GiveUp(state): boolean
+	return state.mode ~= "Duel" and Match.Finish(state, "Lost")
+end
+
 function Match.TakeOut(state)
 	local out = state.out
 	local batch = { S = out.S, H = out.H, R = out.R, F = out.F, A = out.A }
@@ -251,6 +256,13 @@ function Match.TrySummon(state, index: number?): (boolean, string?)
 	end
 	local cell = empty[state.rng:NextInteger(1, #empty)]
 	local typeId = seat.deck[state.rng:NextInteger(1, #seat.deck)]
+	if seat.rig then -- tutorial only: the first two summons are the same die, so a merge is always on offer
+		if seat.summons == 0 then
+			seat.rig = typeId
+		elseif seat.summons == 1 and type(seat.rig) == "string" then
+			typeId = seat.rig
+		end
+	end
 	local ok, code = Economy.TryChange(seat, "mp", -cost)
 	if not ok then
 		return false, if code == "Insufficient" then "NoMP" else code
@@ -374,6 +386,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		return false, mergeCode
 	end
 	local now = state.lastNow
+	seat.merges = (seat.merges or 0) + 1
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
 	if forge then
 		eventMarker(state, index, forgeCell, forge.type, { TransformedCell = to }) -- the merged die kept its type

@@ -25,6 +25,8 @@ local function randomDie(rarity: string): string
 	return ids[Shop.Rng:NextInteger(1, #ids)]
 end
 
+Shop.RandomDie = randomDie -- Claims draws milestone dice with it
+
 -- RemoteGuard validator for (offerId): a string of 1..16 bytes.
 function Shop.Shape(offerId: any): boolean
 	return type(offerId) == "string" and #offerId >= 1 and #offerId <= 16
@@ -35,8 +37,8 @@ local function bought(profile, offer): number
 	return if type(purchases) == "table" and type(purchases[offer.Id]) == "number" then purchases[offer.Id] else 0
 end
 
--- Pays and grants `offer` in one Rewards.Apply; a limited offer counts after it landed. Returns (ok, code?).
-local function pay(profile, offer, price: number?): (boolean, string?)
+-- Pays and grants `offer` in one Rewards.Apply; a limited offer counts after it landed. Returns (ok, code?, bundle?).
+local function pay(profile, offer, price: number?): (boolean, string?, any?)
 	local bundle = table.clone(offer.Grant)
 	if offer.DrRestore and Rating.Restorable(profile.Rating) <= 0 then
 		bundle.Gems = offer.RestoreFallbackGems -- nothing to restore (a newer match settled): the charge is compensated
@@ -64,7 +66,7 @@ local function pay(profile, offer, price: number?): (boolean, string?)
 		-- capped: a paid receipt past the limit still grants (below), and the save must stay within 0..Limit
 		profile.Purchases[offer.Id] = math.min(offer.Limit or 1, bought(profile, offer) + 1)
 	end
-	return ok, code
+	return ok, code, if ok then bundle else nil
 end
 
 -- Buys a Gold or Gems offer. Codes: UnknownOffer, NotAvailable (Robux offers), SoldOut, then a Rewards.Apply code
@@ -81,7 +83,12 @@ function Shop.Buy(profile: any, offerId: string): (boolean, string?)
 	return pay(profile, offer, offer.Price)
 end
 
-export type Io = { changed: () -> (), save: () -> boolean, warn: (string) -> () }
+export type Io = {
+	changed: () -> (),
+	save: () -> boolean,
+	warn: (string) -> (),
+	granted: ((offer: any, bundle: any) -> ())?, -- what a receipt just paid (the client's reward animation)
+}
 
 -- Grants a Robux `offer` for Marketplace `purchaseId` exactly once, then saves. Everything up to `save` is one no-yield
 -- block; only io.save yields. Returns "PurchaseGranted" ONLY when the id is on the profile AND the save landed, else
@@ -95,7 +102,10 @@ function Shop.Process(profile: any, offer: any, purchaseId: any, io: Io): string
 	end
 	local receipts = profile.Receipts
 	if table.find(receipts, purchaseId) == nil then
-		local ok, code = pay(profile, offer, nil)
+		local ok, code, bundle = pay(profile, offer, nil)
+		if ok and io.granted then
+			io.granted(offer, bundle)
+		end
 		if not ok then
 			-- Overflow at the 1e9 cap: Roblox keeps retrying, so the grant lands once the player has room again.
 			io.warn(`[Shop] cannot grant {offer.Id} for {purchaseId}: {tostring(code)}`)

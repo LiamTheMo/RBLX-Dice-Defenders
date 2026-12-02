@@ -19,7 +19,7 @@ local ACTION = "ShopClose"
 local PRESS_COOLDOWN = 0.1 -- UX throttle only (10 presses per second)
 local REPLIES = {
 	Insufficient = "Not enough currency",
-	SoldOut = "Already owned",
+	SoldOut = "Already purchased",
 	UnknownOffer = "Not available yet",
 	NotAvailable = "Not available yet",
 	Overflow = "You can't hold that much",
@@ -96,8 +96,8 @@ function Shop.new(parent, deps)
 		end
 		task.delay(PRESS_COOLDOWN, flight.finish)
 		if action == "Prompt" then
-				NetClient.Report("ShopPrompted")
-				pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
+			NetClient.Report("ShopPrompted")
+			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
 		else
 			deps.toast(arg)
 		end

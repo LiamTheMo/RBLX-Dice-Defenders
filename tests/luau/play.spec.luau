@@ -84,21 +84,26 @@ test("milestones: one row per Catalog milestone, states from Meta", function()
 	})
 	local rows = PlayLogic.milestones(CATALOG, m, {})
 	expectEq(#rows, #CATALOG.Milestones, "count")
-	local want = { "Claimable", "Locked", "Locked", "Locked", "Locked", "Locked" } -- endless: every milestone is reachable
+	local want =
+		{ "Claimable", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked" } -- endless: every milestone is reachable
 	for i, row in rows do
 		expectEq(row.Id, CATALOG.Milestones[i].Id, "order " .. i)
 		expectEq(row.Wave, CATALOG.Milestones[i].Wave, "wave " .. i)
 		expectEq(row.State, want[i], "state " .. row.Id)
-		expectEq(#row.Lines, #CATALOG.Milestones[i].Rewards, "lines " .. row.Id)
-		expectEq(#row.Full, #row.Lines, "full " .. row.Id)
+		expectEq(#row.Chips, #CATALOG.Milestones[i].Rewards, "chips " .. row.Id)
 		expectEq(row.Busy, false, "busy " .. row.Id)
 	end
-	expectEq(rows[1].Icon, "IconGalaxyDie", "P10 icon: the die beats Gems")
-	expectEq(rows[2].Icon, "IconGalaxyDie", "P20 icon: the die")
-	expectEq(rows[4].Icon, "Gem", "P40 icon: the HUD gem")
-	expectEq(table.concat(rows[1].Full, "|"), "+500 GEMS|+5 COMMON TABLETS|+1 FROST DIE", "P10 rewards: the tutorial's gems and Rare die")
-	expectEq(table.concat(rows[2].Lines, "|"), "+100 GOLD|+1 FROST", "P20 beside the icon")
-	expectEq(table.concat(rows[2].Full, "|"), "+100 GOLD|+1 FROST DIE", "P20 phones")
+	local function chipText(row)
+		local out = {}
+		for i, c in row.Chips do
+			out[i] = c.Kind .. (if c.Id then ":" .. c.Id else "") .. c.Text
+		end
+		return table.concat(out, "|")
+	end
+	expectEq(chipText(rows[1]), "Gem+500|Item:TabletCommon+5|Die:R01+1", "P10: gems, tablets, the tutorial's die")
+	expectEq(chipText(rows[2]), "Coin+500|Item:TabletRare+1", "P20")
+	expectEq(chipText(rows[5]), "Gem+500|RandomDie:Legendary+1", "P50: a random legendary die")
+	expectEq(chipText(rows[8]), "RandomDie:Legendary+3", "P80")
 
 	expectEq(
 		PlayLogic.milestones(CATALOG, meta({ { Id = "P10", Claimed = true, Claimable = false } }))[1].State,
@@ -112,8 +117,6 @@ test("milestones: one row per Catalog milestone, states from Meta", function()
 	unreachable.Milestones[2].Reachable = false
 	expectEq(PlayLogic.milestones(unreachable, nil)[2].State, "Soon", "no Meta: an unreachable milestone is Soon")
 	expectEq(PlayLogic.milestones(CATALOG, m, { P10 = true })[1].Busy, true, "busy")
-	local claimable = PlayLogic.milestones(CATALOG, meta({ { Id = "P20", Claimable = true } }))[2]
-	expectEq(table.concat(claimable.Lines, "|"), "+100 GOLD|+1 FROST DIE", "CLAIM replaces the icon: full texts")
 end)
 
 test("milestones: nil or malformed Catalog / Meta never errors", function()
@@ -134,7 +137,8 @@ test("milestones: nil or malformed Catalog / Meta never errors", function()
 	}
 	local good = PlayLogic.milestones(bad, nil)
 	expectEq(#good, 1, "malformed Catalog rows skipped")
-	expectEq(table.concat(good[1].Lines, "|"), "+5 GOLD", "malformed rewards skipped")
+	expectEq(#good[1].Chips, 1, "malformed rewards skipped")
+	expectEq(good[1].Chips[1].Text, "+5", "the good reward")
 	expectEq(#PlayLogic.repeatLines(bad), 2, "malformed payout parts skipped")
 end)
 
@@ -156,7 +160,7 @@ test("repeatLines: the real per-run payout, no drop odds", function()
 	end
 	expectEq(
 		table.concat(text, "|"),
-		"PER WAVE:|+5 GOLD +10 GEMS +10 XP|BOSS WAVE: +30 GEMS",
+		"PER WAVE:|+15 GOLD +10 GEMS +10 XP|BOSS WAVE: +30 GEMS",
 		"payout from Balance.Reward and WaveGems"
 	)
 	for _, t in text do

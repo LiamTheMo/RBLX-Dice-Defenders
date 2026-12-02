@@ -153,7 +153,11 @@ function Catalog.Build()
 			end),
 		},
 		Milestones = map(Milestones.List, function(m)
-			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = Rewards.Lines(m.Reward) }
+			local lines = Rewards.Lines(m.Reward)
+			for rarity, n in m.Random or {} do -- display only: which die is drawn at claim time
+				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+			end
+			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = lines }
 		end),
 		Achievements = map(Achievements.List, function(a)
 			return {

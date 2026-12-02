@@ -41,7 +41,8 @@ local TABS = {
 }
 -- Hero bullet icon per Rewards.Lines Kind (View BULLET keys).
 local BULLET_ICON = { Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest" }
-local LABEL = { Owned = "Owned", Unavailable = "Not available yet" }
+-- A bought one-time offer reads "Purchased"; "Owned" is only for a game pass (the VIP card).
+local LABEL = { Owned = "Purchased", Unavailable = "Not available yet" }
 
 -- Whole number with thousands commas: 1200 -> "1,200". Floors; never negative.
 function ShopLogic.priceText(n: number): string
@@ -74,8 +75,12 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 		Bought = bought,
 		Gold = if type(snap) == "table" then snap.Gold else nil,
 		Gems = if type(meta) == "table" then meta.Gems else nil,
-		RollPotionUntil = if type(meta) == "table" and type(meta.RollPotionUntil) == "number" then meta.RollPotionUntil else 0,
-		TabletPotionUntil = if type(meta) == "table" and type(meta.TabletPotionUntil) == "number" then meta.TabletPotionUntil else 0,
+		RollPotionUntil = if type(meta) == "table" and type(meta.RollPotionUntil) == "number"
+			then meta.RollPotionUntil
+			else 0,
+		TabletPotionUntil = if type(meta) == "table" and type(meta.TabletPotionUntil) == "number"
+			then meta.TabletPotionUntil
+			else 0,
 	}
 end
 
@@ -108,7 +113,7 @@ function ShopLogic.press(offer: any?, data: any): (string, any?)
 	end
 	local status = ShopLogic.status(offer, data)
 	if status == "Owned" then
-		return "Toast", "Already owned"
+		return "Toast", "Already purchased"
 	elseif status == "Unavailable" then
 		return "Toast", LABEL.Unavailable
 	elseif status == "Poor" then
@@ -210,7 +215,7 @@ function ShopLogic.vipItem(data: any): any
 		Currency = "Robux",
 		Art = "VipPass",
 		Desc = `{if offer then offer.Pct else 10}% off every\nroll, forever`,
-		Label = if vip.Owned then LABEL.Owned else nil,
+		Label = if vip.Owned then "Owned" else nil,
 		Enabled = not vip.Owned,
 	}
 end

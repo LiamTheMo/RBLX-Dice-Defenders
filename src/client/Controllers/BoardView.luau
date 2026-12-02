@@ -564,6 +564,33 @@ local function onInputEnded(input: InputObject)
 	end
 end
 
+-- Tutorial: the first two cells that can merge, and a die's on-screen square (viewport px) to spotlight.
+function BoardView.MergePair(): (number?, number?)
+	for a = 1, CELLS do
+		for b = a + 1, CELLS do
+			if canMerge(a, b) then
+				return a, b
+			end
+		end
+	end
+	return nil, nil
+end
+
+function BoardView.DieRect(cell: number): (Vector2?, Vector2?)
+	local die, camera = dice[cell], workspace.CurrentCamera
+	if not (die and camera and die.model.Parent) then
+		return nil, nil
+	end
+	local at = die.part.Position
+	local screen, visible = camera:WorldToViewportPoint(at)
+	if not visible then
+		return nil, nil
+	end
+	local edge = camera:WorldToViewportPoint(at + camera.CFrame.RightVector * (die.part.Size.X * 0.7))
+	local r = math.max(math.abs(edge.X - screen.X), 22)
+	return Vector2.new(screen.X - r, screen.Y - r), Vector2.new(2 * r, 2 * r)
+end
+
 function BoardView.Start()
 	buildWorld()
 	DiceWiring.setWorld({

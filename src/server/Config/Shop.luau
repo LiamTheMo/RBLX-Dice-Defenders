@@ -43,6 +43,7 @@ local list = {
 		Name = "Legendary Bundle",
 		Currency = "Robux",
 		Price = 499, -- *tune*
+		Limit = 1, -- one-time: the shop card then reads "Purchased"
 		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
 		RandomDie = "Legendary",
 		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },

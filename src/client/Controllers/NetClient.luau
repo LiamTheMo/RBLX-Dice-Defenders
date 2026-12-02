@@ -22,6 +22,7 @@ NetClient.Rejected = Signal.new()
 NetClient.Meta = Signal.new()
 NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
+NetClient.PurchaseFx = Signal.new() -- (payload) a Robux offer was granted: the reward animation (Remotes.PurchaseFx)
 NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed global gift)
 NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
 NetClient.Last = nil
@@ -146,6 +147,11 @@ function NetClient.Start()
 		end)
 		folder:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
 			NetClient.RollResult:Fire(result)
+		end)
+		folder:WaitForChild("PurchaseFx").OnClientEvent:Connect(function(payload)
+			if type(payload) == "table" then
+				NetClient.PurchaseFx:Fire(payload)
+			end
 		end)
 		folder:WaitForChild("Announce").OnClientEvent:Connect(function(data)
 			if type(data) == "table" and type(data.Id) == "string" then
