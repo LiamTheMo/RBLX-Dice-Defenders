@@ -22,7 +22,7 @@ local make = UiKit.make
 local SPARK = Color3.fromRGB(255, 230, 150)
 local LINE = Color3.fromRGB(170, 170, 178)
 local ROW_W = 1058 -- the mockup's panel width (x 308..1366)
-local HERO_H, OFFER_H, PACK_H, BTN_H = 183, 155, 126, 42 -- panel heights and the unscaled price button height
+local HERO_H, OFFER_H, PACK_H, BTN_H = 183, 155, 138, 42 -- panel heights and the unscaled price button height
 local ROW_GAP, BAR_W = 14, 10
 -- text roles: size (design px), minimum, outline px (cap heights measured on the mockup)
 local ROLE = {
@@ -45,6 +45,8 @@ local ART = { -- product art per ShopLogic ART key
 	HeroArt = ShopSprites.HeroArt,
 	VipPass = ShopSprites.VipPass,
 	Potion = Q.Potion,
+	RollPotion = BagSprites.PotionRoll,
+	TabletPotion = BagSprites.PotionTablet,
 	Clover = ShopSprites.Clover,
 	GemBag = ShopSprites.GemBag,
 	ChestOpenGems = ShopSprites.ChestOpenGems,
@@ -328,9 +330,9 @@ function View:_drawHero(L, item, y: number)
 end
 
 -- A card: Full offer panel (tall, text column right of the art) or a gem pack (short).
--- Card height: the mockup's (offer 155, pack 126) with the price pill fixed at its top (offer 97, pack 61); taller only for a 44 real px pill.
+-- Card height: offer 155 with the price pill at 97; pack 138 with the pill at 84, under the name and the two-line FIRST BUY note; taller only for a 44 real px pill.
 local function cardH(L, pack: boolean): number
-	return if pack then math.max(PACK_H, 61 + L.btnH + 14) else math.max(OFFER_H, 97 + L.btnH + 12)
+	return if pack then math.max(PACK_H, 84 + L.btnH + 12) else math.max(OFFER_H, 97 + L.btnH + 12)
 end
 
 function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number, bw: number)
@@ -365,7 +367,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	end
 	sparkles(panel, artCx, cy, aw, ah, 27)
 	local role = if pack then ROLE.pack else ROLE.name
-	local nameY = if pack then 33 else 25
+	local nameY = if pack then 24 else 25
 	label(
 		panel,
 		"Name",
@@ -379,7 +381,17 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	)
 	for n, line in string.split(item.Desc or "", "\n") do -- the Catalog gives no description today; the mockup's two lines at y 57 / 77
 		if line ~= "" then
-			label(panel, "Desc" .. n, line, ROLE.bullet, 20, colCx, 57 + (n - 1) * 20, w - artZone, 29)
+			label(
+				panel,
+				"Desc" .. n,
+				line,
+				ROLE.bullet,
+				20,
+				colCx,
+				(if pack then 47 else 57) + (n - 1) * 19,
+				w - artZone,
+				29
+			)
 		end
 	end
 	local btn = priceButton(
@@ -389,7 +401,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 		L.priceSize,
 		L.cardIcon,
 		colCx - bw / 2,
-		if pack then 61 else 97,
+		if pack then 84 else 97,
 		bw,
 		L.btnH,
 		30

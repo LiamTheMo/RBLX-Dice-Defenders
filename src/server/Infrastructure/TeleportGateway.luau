@@ -68,6 +68,17 @@ function TeleportGateway:TeleportPlayerToReserved(
 	return ok, if ok then nil else result
 end
 
+-- One player to a specific running server of a place (a friend's Co-op party). (true) or (false, reason).
+function TeleportGateway:TeleportToInstance(player: Player, placeId: number, jobId: string, teleportData: any)
+	local ok, result = self:_call(function()
+		local options = Instance.new("TeleportOptions")
+		options.ServerInstanceId = jobId
+		options:SetTeleportData(teleportData)
+		self._service:TeleportAsync(placeId, { player }, options)
+	end)
+	return ok, if ok then nil else result
+end
+
 function TeleportGateway:TeleportToLobby(player: Player, teleportData: any?)
 	local ok, result = self:_call(function()
 		local options

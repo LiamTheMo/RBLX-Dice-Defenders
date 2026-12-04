@@ -64,7 +64,7 @@ Mastery: Mastery XP per owned deck die = waves completed; need `5 x level` per s
 
 Roll, Standard pool: 1 roll 100 Gems, 10 rolls 1000 Gems, at most 50 rolls at once. Odds per roll: Common 58.89%, Rare 30%, Epic 10%, Legendary 1%, Mythic 0.1%, Secret 0.01%. A rarity's dice are drawn uniformly. Pity: the 1500th roll in a row without a Mythic is one. VIP game pass (299 Robux): every roll 10% cheaper. Rolls are blocked for players whose Roblox policy restricts paid random items. The client sends only (pool, count); odds, prices, pity and the RNG stay on the server.
 
-Shop: XP Tome 300 Gold; 20 Fragments 100 Gold; 3 XP Tomes 40 Gems; Robux Starter Pack (399 Robux: 1200 Gems, 2000 Gold, 1 Frost, once per account) and Gem packs 400 / 1200 / 3500 Gems for 99 / 249 / 699 Robux. Robux offers have no developer product id yet, so they show "Not available yet". Spec rule: nothing sells for more Gold than it cost, and nothing turns Gems or Robux into Gold.
+Shop: XP Tome 300 Gold; 20 Fragments 100 Gold; 3 XP Tomes 40 Gems; Robux Starter Pack (99 Robux: 1200 Gems, 2000 Gold, 1 Frost, once per account) and Gem packs 400 / 1200 / 3500 Gems for 99 / 249 / 699 Robux. Robux offers have no developer product id yet, so they show "Not available yet". Spec rule: nothing sells for more Gold than it cost, and nothing turns Gems or Robux into Gold.
 
 Quests (S1-S3 one-time, D1 daily, W1 and W2 weekly), the login calendar (Day 7 pays 1000 Gold, 100 Gems and 2 XP Tomes), play milestones (P10 to P100) and achievements (A1-A5) are listed in `Config/Quests`, `Daily`, `Milestones` and `Achievements`. Daily resets at 00:00 UTC; weeks start Monday 00:00 UTC; a skewed clock never reopens a claimed period.
 

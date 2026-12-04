@@ -25,10 +25,10 @@ local ART = {
 	TabMyth1 = "Chest",
 	TabSecret1 = "Chest",
 	TabCommon10 = "Chest",
-	RollPot1 = "Potion",
-	TabPot1 = "Potion",
-	TabPot5 = "Potion",
-	RollPot5 = "Potion",
+	RollPot1 = "RollPotion",
+	TabPot1 = "TabletPotion",
+	TabPot5 = "TabletPotion",
+	RollPot5 = "RollPotion",
 }
 local HEROES = { Starter = "STARTER PACK", LegBundle = "LEGENDARY BUNDLE" } -- offers shown as a big bullet-list card
 -- Card sections in shop order after the Starter hero: Tab -> heading.

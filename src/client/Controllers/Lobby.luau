@@ -13,6 +13,7 @@ local Chrome = require(script.Parent.Bag.Chrome)
 local Bag = require(script.Parent.Bag.Bag)
 local QuestLog = require(script.Parent.QuestLog.QuestLog)
 local Play = require(script.Parent.Play.Play)
+local InviteToast = require(script.Parent.Play.InviteToast)
 local Roll = require(script.Parent.Roll.Roll)
 local Daily = require(script.Parent.Daily.Daily)
 local Shop = require(script.Parent.Shop.Shop)
@@ -43,6 +44,7 @@ local TOAST_NAMES = {
 	TeamAction = true,
 	ClaimQuest = true,
 	CoopReady = true,
+	PartyAction = true,
 	QueueDuel = true,
 	Surrender = true,
 	LeaveDuel = true,
@@ -65,6 +67,15 @@ local TOASTS = {
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
 	Network = "Connection problem",
+	BadCode = "That code is not valid or has expired.",
+	PartyFull = "That party is full.",
+	NotLeader = "Only the party leader can do that.",
+	NotFriends = "You can only invite friends.",
+	NotInServer = "That player is not in this server.",
+	AlreadyInParty = "You are already in a party.",
+	InviteExpired = "That invite has expired.",
+	Cooldown = "Wait a moment before inviting again.",
+	Unavailable = "Parties are unavailable right now.",
 }
 -- QueueDuel / Surrender / LeaveDuel refusals read from RatingLogic.duelCodeText (they differ from the Co-op wording above).
 local DUEL_REMOTES = { QueueDuel = true, Surrender = true, LeaveDuel = true }
@@ -401,6 +412,15 @@ local function build()
 	ui.Daily = Daily.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Invites = InviteToast.new(gui, {
+		toast = toast,
+		openCoop = function()
+			if not ui.Play:IsOpen() then
+				showPanel("Play") -- closes the other menus
+			end
+			ui.Play:OpenCoop()
+		end,
+	})
 	ui.RenderTutorial, ui.TutorialGui = TutorialView.new(tutorialTarget, toast)
 
 	newPanel("Profile")
@@ -506,6 +526,9 @@ function Lobby.Destroy()
 	end
 	if ui and ui.Codes then
 		ui.Codes:Destroy()
+	end
+	if ui and ui.Invites then
+		ui.Invites:Destroy()
 	end
 	if ui and ui.Results then
 		ui.Results:Destroy()

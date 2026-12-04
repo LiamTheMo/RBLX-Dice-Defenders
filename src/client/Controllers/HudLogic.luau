@@ -41,6 +41,15 @@ function HudLogic.mpText(mp: number?): string
 	return thousands(whole(mp)) .. " MP"
 end
 
+-- Gems earned so far this run ("1,240") and the gems the current wave pays when cleared ("+30"); "" when the server sent none.
+function HudLogic.gemsText(gems: number?): string
+	return if gems then thousands(whole(gems)) else ""
+end
+
+function HudLogic.waveGemsText(gems: number?): string
+	return if gems and gems > 0 then "+" .. thousands(whole(gems)) else ""
+end
+
 function HudLogic.levelText(tier: number?): string
 	return "Lv " .. whole(tier)
 end

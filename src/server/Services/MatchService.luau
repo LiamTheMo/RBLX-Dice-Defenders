@@ -42,6 +42,7 @@ local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
 local PlayerPolicy = require(script.Parent.PlayerPolicy)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local ProfileService = require(script.Parent.ProfileService)
+local PartyService = require(script.Parent.PartyService)
 local QueueService = require(script.Parent.QueueService)
 local VipService = require(script.Parent.VipService)
 local AnnounceService = require(script.Parent.AnnounceService)
@@ -76,6 +77,13 @@ local searchSince: { [Player]: number } = {} -- server time each searching playe
 local catalog = Catalog.Build() -- the same display catalogue for every player
 local lastTick = 0
 local runRng = Random.new()
+local gemsCache = { waves = -1, total = 0 } -- Formulas.RewardGems loops every wave: recompute only when a wave was cleared
+local function runGems(waves: number): number
+	if gemsCache.waves ~= waves then
+		gemsCache.waves, gemsCache.total = waves, Formulas.RewardGems(waves)
+	end
+	return gemsCache.total
+end
 local rollRng = Random.new() -- server-only: every Roll draw
 local rollForce = {} -- [userId] = {Rarity, Left}: an admin's forced rarity for that player's next rolls; memory only, dropped when they leave
 local lastDay = Quests.Day(os.time()) -- UTC day of the last Meta day-change check
@@ -137,7 +145,9 @@ local function snapshot(player: Player)
 		MaxLives = Balance.StartLives,
 		Board = {},
 		CanSolo = isOwner(player) and not isDuelServer,
-		CanCoop = not isDuelServer and order[2] ~= nil and (order[1] == player or order[2] == player),
+		CanCoop = not isDuelServer and PartyService.Partner(player) ~= nil, -- a Co-op party of two
+		CanParty = not isDuelServer and not (match and match.phase == "Playing"),
+		Party = PartyService.View(player), -- {Code, Leader, Members = {{UserId, Name, Ready, Rank, Tier}}, Searching} or nil
 		CoopReady = readyForCoop[player] == true,
 		CanQueue = canQueue(profile),
 		QueueState = QueueService.State(player),
@@ -148,6 +158,17 @@ local function snapshot(player: Player)
 		DuelWaiting = isDuelServer and match == nil and not duelAborted,
 		Rating = Rating.View(profile.Rating),
 	}
+	if out.Party then
+		for _, member in out.Party.Members do
+			local who = Players:GetPlayerByUserId(member.UserId)
+			member.Ready = who ~= nil and readyForCoop[who] == true
+			local memberProfile = if who then ProfileService.Get(who) else nil
+			if memberProfile then
+				local view = Rating.View(memberProfile.Rating)
+				member.Rank, member.Tier = view.Rank, view.Tier -- the DR emblem beside the name
+			end
+		end
+	end
 	for i = 1, Balance.BoardCells do
 		out.Board[i] = false
 	end
@@ -173,6 +194,10 @@ local function snapshot(player: Player)
 	out.Merges = seat.merges or 0
 	out.Wave = match.wave
 	out.WavesCompleted = match.wavesCompleted
+	if match.mode ~= "Duel" then -- the HUD's gem box: gems earned so far, and what this wave pays when cleared (Duels pay differently)
+		out.RunGems = runGems(match.wavesCompleted)
+		out.WaveGems = Formulas.WaveGems(math.max(1, match.wave)) -- wave 0 (before the first spawn) would read as a boss wave
+	end
 	out.Mode = match.mode
 	out.CanSurrender = match.phase == "Playing" -- every mode: the HUD flag
 	out.Lives = match.lives
@@ -681,9 +706,13 @@ local function handleCoopReady(player: Player, ready: boolean): (boolean, string
 	if isDuelServer or (match and match.phase == "Playing") or QueueService.State(player) == "Matched" then
 		return false, "WrongPhase"
 	end
-	local first, second = order[1], order[2]
-	if not second or (player ~= first and player ~= second) then
+	local second = PartyService.Partner(player)
+	if not second then
 		return false, "NeedPartner"
+	end
+	local first = player
+	if PartyService.View(player).Leader ~= player.UserId then
+		first, second = second, player -- the leader takes seat 1
 	end
 	if ready then
 		local profile = ProfileService.Get(player)
@@ -708,6 +737,29 @@ local function handleCoopReady(player: Player, ready: boolean): (boolean, string
 	end
 	pushAll()
 	return true, nil
+end
+
+-- Co-op party actions (Rules/Party.ACTIONS); the rules and the cross-server side live in PartyService.
+local function handlePartyAction(player: Player, action: string, arg: any): (boolean, string?)
+	if isDuelServer or seatFor(player) and match and match.phase == "Playing" then
+		return false, "WrongPhase"
+	end
+	if action == "Search" and arg == true then
+		local profile = ProfileService.Get(player)
+		if profile == nil then
+			return false, "NotLoaded"
+		end
+		if not Tutorial.CanStart(profile) then
+			return false, "FinishStarterRolls"
+		end
+		if not Deck.IsReady(profile) then
+			return false, "BadDeck"
+		end
+		if QueueService.State(player) ~= nil then
+			return false, "WrongPhase" -- a Duel search or match ticket is running
+		end
+	end
+	return PartyService.Handle(player, action, arg)
 end
 
 -- Find match on (search) or off (stop). The decision logic lives in QueueService / Rules/DuelQueue.
@@ -745,6 +797,7 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 			return false, "Cooldown" -- a search/cancel loop would hammer MemoryStore
 		end
 		readyForCoop[player] = nil -- a player searches or waits for Co-op, not both
+		PartyService.Handle(player, "Search", false)
 		if not QueueService.Enqueue(player) then
 			return false, "Unavailable"
 		end
@@ -1227,6 +1280,7 @@ function MatchService.Init()
 	end)
 	Net.Handle("Start", handleStart)
 	Net.Handle("CoopReady", handleCoopReady)
+	Net.Handle("PartyAction", handlePartyAction)
 	Net.Handle("QueueDuel", handleQueueDuel)
 	Net.Handle("Surrender", handleSurrender)
 	Net.Handle("LeaveDuel", handleLeaveDuel)
@@ -1285,6 +1339,12 @@ function MatchService.Start()
 		end
 	end)
 	QueueService.LocalBot:Connect(onLocalBot)
+	PartyService.Changed:Connect(function(player)
+		readyForCoop[player] = nil -- a changed party starts the ready-up over
+		if player.Parent ~= nil and ProfileService.Get(player) then
+			push(player)
+		end
+	end)
 	ProfileService.Loaded:Connect(onLoaded)
 	ProfileService.Removing:Connect(onRemoving)
 	ProfileService.LoadStateChanged:Connect(function(player)

@@ -15,7 +15,7 @@ World 1 is the Verdant Trial (a toy-diorama meadow). Its enemies are Grunts, Run
 | Mode | Players | Rules |
 |---|---|---|
 | Solo | 1 | One board, one lane. Endless. Clearing wave 10 sets Trial cleared; the run continues. |
-| Co-op | 2 | Each player has a board, deck, MP, summon budget and Power Up tiers. Two mirrored lanes join before the exit. Wave progress and lives are shared; every kill pays MP to both players. Both opt in from the Play menu (`CoopReady`). |
+| Co-op | 2 | Each player has a board, deck, MP, summon budget and Power Up tiers. Two mirrored lanes join before the exit. Wave progress and lives are shared; every kill pays MP to both players. Players form a party from the Play menu's CO-OP button (`PartyAction`): random matchmaking, a short join code that works across servers, or an invite to a friend in the same server (a slide-in card). Both then ready up (`CoopReady`). See `Services/PartyService`. |
 | Duel (1v1, ranked) | 2 | Each player has their own lane, lives and MP. Both lanes get the same mobs, and each wave ends with a boss per lane. Ends at 0 lives or a surrender; there are no draws. Players are matched by rank (`QueueDuel`), or get a bot after 12 s. See [DICE_RATING.md](DICE_RATING.md). |
 
 Solo and Co-op run in the lobby place. A Duel runs in a reserved server (a same-server bot Duel in Studio or when teleporting is unavailable).
@@ -84,7 +84,7 @@ Sprite HUD: Shop, Roll, Bag, Play, Codes, Daily, Quests and Settings, plus Gold,
 
 Boot goes through `src/shared/Core/Loader`. Pure rules in `src/server/Rules/` are spec-tested headless; `Services/` hold the Roblox glue (`MatchService`, `QueueService`, `ProfileService`, `ShopService`, `RedeemService`, `TutorialService`, `PlayerPolicy`, `VipService`, `AdminService`); `Infrastructure/` has the profile store, teleport and MemoryStore gateways with in-memory fakes, and the rate-limited guarded remotes. Profile schema is version 15 (`Rules/ProfileSchema`, with migrations). Balance numbers live in `src/server/Config/` and never reach the client.
 
-Remotes (`src/shared/Net/Remotes.luau`), client to server, all with a sequence number and a `(ok, code)` reply: `Start`, `Summon`, `Merge`, `EquipDeck`, `TeamAction`, `ClaimQuest`, `RedeemCode`, `SaveSettings`, `BagAction`, `Roll`, `Buy`, `UpgradeDie`, `PowerUp`, `AdminAction`, `CoopReady`, `QueueDuel`, `Surrender`, `LeaveDuel`, `TutorialAction`. Server to client: `State`, `Enemies`, `Meta`, `Catalog`, `RollResult`.
+Remotes (`src/shared/Net/Remotes.luau`), client to server, all with a sequence number and a `(ok, code)` reply: `Start`, `Summon`, `Merge`, `EquipDeck`, `TeamAction`, `ClaimQuest`, `RedeemCode`, `SaveSettings`, `BagAction`, `Roll`, `Buy`, `UpgradeDie`, `PowerUp`, `AdminAction`, `CoopReady`, `PartyAction`, `QueueDuel`, `Surrender`, `LeaveDuel`, `TutorialAction`. Server to client: `State`, `Enemies`, `Meta`, `Catalog`, `RollResult`.
 
 Server-authoritative rules: deck ownership, cell state, merge type and pip, MP and prices, receipts (granted exactly once per PurchaseId), rewards (once per run id), rate limits per remote (`Balance.Remotes`) with a kick threshold, and paid random items are blocked where Roblox policy restricts them (`PlayerPolicy`, fail closed).
 

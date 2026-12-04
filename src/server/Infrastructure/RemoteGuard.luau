@@ -8,6 +8,7 @@
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Analytics = require(script.Parent.Analytics)
 local Admin = require(script.Parent.Parent.Rules.Admin)
+local Party = require(script.Parent.Parent.Rules.Party)
 local Gift = require(script.Parent.Parent.Rules.Gift)
 local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local Bag = require(script.Parent.Parent.Rules.Bag)
@@ -34,6 +35,7 @@ RemoteGuard.Specs = table.freeze({
 			return type(ready) == "boolean"
 		end,
 	}),
+	PartyAction = table.freeze({ argc = 3, check = Party.Shape }),
 	QueueDuel = table.freeze({
 		argc = 2,
 		check = function(on)

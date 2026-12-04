@@ -32,7 +32,7 @@ local list = {
 		Tab = "Featured",
 		Name = "Starter Pack",
 		Currency = "Robux",
-		Price = 399,
+		Price = 99,
 		Limit = 1,
 		ProductId = 3738128753, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ R01 = 1 }) },

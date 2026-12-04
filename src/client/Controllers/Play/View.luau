@@ -711,19 +711,11 @@ function View:_buildRight(pnl)
 	self._startBtn, self._setStartOn = hit, setOn
 	setOn(self._startState == "Ready")
 	local mode = self._coopState
-	local coop, setCoop = bigButton(
-		pnl,
-		if mode == "Waiting" then "CANCEL READY" else "CO-OP",
-		sideW,
-		startH,
-		rw / 2 + sideW / 2 + 4,
-		buttonY,
-		pnl.ZIndex + 5
-	)
-	setCoop(mode == "Ready" or mode == "Waiting")
+	local coop, setCoop = bigButton(pnl, "CO-OP", sideW, startH, rw / 2 + sideW / 2 + 4, buttonY, pnl.ZIndex + 5)
+	setCoop(mode == "Ready")
 	coop.Activated:Connect(function()
-		if self._onCoop and (mode == "Ready" or mode == "Waiting") then
-			self._onCoop(mode ~= "Waiting")
+		if self._onCoop and mode == "Ready" then
+			self._onCoop() -- opens the Co-op popup
 		end
 	end)
 end

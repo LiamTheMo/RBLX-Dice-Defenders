@@ -5,6 +5,7 @@
 --   NetClient.Catalog / .LastCatalog : display catalogue (sent once, before the first Meta)
 --   NetClient.RollResult       : Signal (result) after one of this player's Roll requests succeeded
 --   NetClient.Notice           : Signal (text), a display-only server line
+--   NetClient.Invite           : Signal (payload), a Co-op invite { FromUserId, FromName, Seconds }
 --   NetClient.SecretRoll       : Signal (dieId), a global Secret-roll announcement
 --   NetClient.Last             : latest State snapshot or nil
 --   NetClient.Request(name, ...) -> (ok, code?)   yields
@@ -24,6 +25,7 @@ NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
 NetClient.PurchaseFx = Signal.new() -- (payload) a Robux offer was granted: the reward animation (Remotes.PurchaseFx)
 NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed global gift)
+NetClient.Invite = Signal.new() -- (payload { FromUserId, FromName, Seconds }): a friend invited this player to a Co-op party
 NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
 NetClient.Last = nil
 NetClient.LastMeta = nil
@@ -49,6 +51,7 @@ local MIN_INTERVAL = {
 	AdminGift = 1.0,
 	AdminRoll = 0.5,
 	CoopReady = 0.1,
+	PartyAction = 0.5,
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
@@ -122,6 +125,7 @@ function NetClient.Start()
 				"AdminGift",
 				"AdminRoll",
 				"CoopReady",
+				"PartyAction",
 				"QueueDuel",
 				"Surrender",
 				"LeaveDuel",
@@ -163,6 +167,17 @@ function NetClient.Start()
 		folder:WaitForChild("Notice").OnClientEvent:Connect(function(notice)
 			if type(notice) == "table" and type(notice.Text) == "string" then
 				NetClient.Notice:Fire(string.sub(notice.Text, 1, 80))
+			end
+		end)
+		folder:WaitForChild("CoopInvite").OnClientEvent:Connect(function(p)
+			if
+				type(p) == "table"
+				and type(p.FromUserId) == "number"
+				and type(p.FromName) == "string"
+				and #p.FromName <= 40
+				and type(p.Seconds) == "number"
+			then
+				NetClient.Invite:Fire(p)
 			end
 		end)
 	end)

@@ -143,6 +143,9 @@ return {
 	RandomDieLegendary = { Image = "rbxassetid://118162140760710", Size = Vector2.new(512, 512) },
 	RandomDieMythic = { Image = "rbxassetid://136092323494304", Size = Vector2.new(512, 512) },
 	RandomDieSecret = { Image = "rbxassetid://85180424531990", Size = Vector2.new(512, 512) },
+	-- Roll / Tablet Potion art: Assets/UI/new/real items/potion-icons
+	PotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) },
+	PotionTablet = { Image = "rbxassetid://88045151572940", Size = Vector2.new(512, 512) },
 	MatTabletSecret = { Image = "rbxassetid://120555559290141", Size = Vector2.new(419, 434) }, -- Tablet_Secret.png
 	ItemXpTicket = { Image = "rbxassetid://102844076473765", Size = Vector2.new(279, 202) }, -- Bag_ItemXpTicket.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png

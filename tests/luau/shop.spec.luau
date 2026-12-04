@@ -81,7 +81,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 		"one page, in order"
 	)
 	local hero = (section(s, "STARTER PACK").Items :: { any })[1]
-	expect(hero.Id == "Starter" and hero.Price == 399 and hero.Currency == "Robux", "hero offer")
+	expect(hero.Id == "Starter" and hero.Price == 99 and hero.Currency == "Robux", "hero offer")
 	local text = {}
 	for _, b in hero.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)

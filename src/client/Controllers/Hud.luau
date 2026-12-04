@@ -14,6 +14,7 @@ local NetClient = require(script.Parent.NetClient)
 local UiSounds = require(script.Parent.UiSounds)
 local Preload = require(script.Parent.Preload)
 local Chrome = require(script.Parent.Bag.Chrome)
+local Parts = require(script.Parent.Bag.Parts)
 local HudLogic = require(script.Parent.HudLogic)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
@@ -394,6 +395,44 @@ local function build()
 		Position = UDim2.fromOffset(430 * BAR_K, 37 * BAR_K),
 		Size = UDim2.fromOffset(8 * BAR_K, 40 * BAR_K),
 	}, ui.Bar)
+	-- Gem box right of the status bar (child of the bar, so it scales and hides with it): the gems earned this run, and a
+	-- small "+n" on the icon's top right for what the current wave pays. Hidden in a Duel (the server sends none).
+	local GEM_H = 74 * BAR_K
+	ui.GemBox = make("ImageLabel", { -- the status bar art, 9-sliced across its middle so only the width changes
+		Name = "GemBox",
+		BackgroundTransparency = 1,
+		Image = Sprites.Hud.GameBar,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(40, 30, 620, 44),
+		SliceScale = BAR_K,
+		Position = UDim2.new(1, 12, 0, 0),
+		Size = UDim2.fromOffset(170 * BAR_K, GEM_H),
+		Visible = false,
+	}, ui.Bar)
+	make("ImageLabel", {
+		Name = "GemIcon",
+		BackgroundTransparency = 1,
+		Image = Sprites.Gem,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(38 * BAR_K, 40 * BAR_K),
+		Size = UDim2.fromOffset(46 * BAR_K, 46 * BAR_K),
+		ZIndex = 3,
+	}, ui.GemBox)
+	ui.GemWave = text(ui.GemBox, {
+		Name = "WaveGems",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromOffset(38 * BAR_K + 8, 16 * BAR_K),
+		TextColor3 = Color3.fromRGB(120, 255, 140),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 5,
+	}, 24, 90 * BAR_K)
+	ui.GemWave.AnchorPoint = Vector2.new(0, 0.5)
+	ui.GemTotal = text(ui.GemBox, {
+		Name = "GemTotal",
+		Position = UDim2.fromOffset(111 * BAR_K, 36 * BAR_K), -- centred between the icon and the box's right edge
+		ZIndex = 4,
+	}, 38, 90 * BAR_K)
 	ui.Hearts = make("Frame", {
 		Name = "Hearts",
 		BackgroundTransparency = 1,
@@ -534,38 +573,25 @@ local function build()
 		ZIndex = 22,
 	}, 36, CONFIRM_W - 48)
 	ui.ConfirmPrompt = prompt
-	local function choice(name: string, str: string, x: number, color: Color3)
-		local b = Chrome.strip(card, {
+	local function choice(name: string, str: string, x: number, style: string)
+		local b = Parts.button(card, {
 			Name = name,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x, CONFIRM_H - 70),
+			Style = style,
+			Label = str,
+			TextSize = 30,
 			Size = UDim2.fromOffset(CONFIRM_BTN_W, CONFIRM_BTN_H),
-			BackgroundColor3 = color,
-			ZIndex = 22,
-			Radius = 14,
 		})
-		text(b, { Position = UDim2.fromScale(0.5, 0.5), Text = str, ZIndex = 23 }, 30, CONFIRM_BTN_W - 16)
-		local hit = make("TextButton", {
-			Name = "Hit",
-			BackgroundTransparency = 1,
-			Text = "",
-			AutoButtonColor = false,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(CONFIRM_BTN_W, CONFIRM_BTN_H),
-			ZIndex = 24,
-			Selectable = true,
-		}, b)
-		UiKit.wire(hit, function(mode)
-			b.BackgroundColor3 = if mode == "Pressed"
-				then shade(color, 0.7)
-				elseif mode == "Hover" then shade(color, 1.2)
-				else color
-		end)
-		return hit
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.fromOffset(x, CONFIRM_H - 70)
+		b.ZIndex = 22
+		b.Label.ZIndex = 23
+		local focus = Instance.new("Frame") -- no default selection box: the pill's own press / hover tint is the feedback
+		focus.BackgroundTransparency = 1
+		b.SelectionImageObject = focus
+		return b
 	end
-	ui.ConfirmCancel = choice("Cancel", "CANCEL", CONFIRM_W * 0.27, Color3.fromRGB(58, 64, 96))
-	ui.ConfirmOk = choice("Surrender", "SURRENDER", CONFIRM_W * 0.73, Color3.fromRGB(150, 48, 52))
+	ui.ConfirmCancel = choice("Cancel", "CANCEL", CONFIRM_W * 0.27, "Grey")
+	ui.ConfirmOk = choice("Surrender", "SURRENDER", CONFIRM_W * 0.73, "Red")
 
 	-- Bottom: upgrade tiles on the left, Summon on the right, one group centred on the screen.
 	ui.Bottom = make("Frame", {
@@ -884,6 +910,9 @@ local function render(snap)
 	ui.Bar.Visible = vis.Bar
 	setText(ui.Wave, HudLogic.waveText(snap.Wave))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
+	ui.GemBox.Visible = snap.RunGems ~= nil
+	setText(ui.GemTotal, HudLogic.gemsText(snap.RunGems))
+	setText(ui.GemWave, HudLogic.waveGemsText(snap.WaveGems))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)
 	ui.OpponentBox.Visible = vis.Bar and duel.Show
