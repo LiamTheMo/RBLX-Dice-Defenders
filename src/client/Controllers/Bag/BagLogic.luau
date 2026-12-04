@@ -136,7 +136,6 @@ local ICON = {
 	TabletLegendary = "MatTabletLegendary",
 	TabletMythic = "MatTabletMythic",
 	TabletSecret = "MatTabletSecret",
-	XpTome = "ItemXpTicket",
 	GoldPouch = "ItemCoinTicket",
 	ThornDice = "CosLeafyDie",
 	SproutCap = "CosCrown",

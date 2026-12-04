@@ -112,7 +112,12 @@ local function rewardRec(r): (any, Color3?)
 	elseif kind == "Gems" then
 		return GEM
 	elseif kind == "Potion" then
-		return DailySprites.Potion
+		local tablet = if type(r.Id) == "string" and string.sub(r.Id, 1, 6) == "Tablet" then Bag["Mat" .. r.Id] else nil
+		return tablet or DailySprites.Potion
+	elseif kind == "RollPotion" then
+		return Bag.PotionRoll
+	elseif kind == "TabletPotion" then
+		return Bag.PotionTablet
 	elseif kind == "Crystals" then
 		return Bag.IconCrystals
 	end
@@ -127,12 +132,6 @@ end
 local function rewardIcon(parent, r, cx: number, cy: number, maxW: number, maxH: number, z: number)
 	local rec, tint = rewardRec(r)
 	icon(parent, rec, cx, cy, maxW, maxH, z, "Icon").ImageColor3 = tint or Color3.new(1, 1, 1)
-end
-
--- Bare tick / padlock badges: SharedSprites.Tick / Padlock (ids filled later; blank until uploaded), s design px square, centred at (cx, cy).
-local function glyph(parent, kind: string, cx: number, cy: number, s: number, z: number)
-	local rec = if kind == "Tick" then Shared.Tick else Shared.Padlock
-	icon(parent, rec or { Image = "", Size = Vector2.new(100, 100) }, cx, cy, s, s, z, kind)
 end
 
 local View = {}
@@ -166,7 +165,7 @@ function View:_card(L, parent, day, state: string, x: number, w: number)
 	local c = STATE[state]
 	local h, f = L.cardH, L.f
 	local today = state == "Today"
-	local card = make(if today then "TextButton" else "Frame", {
+	local card = make("Frame", {
 		Name = "Day" .. day.Day,
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -175,17 +174,6 @@ function View:_card(L, parent, day, state: string, x: number, w: number)
 		ZIndex = 24,
 	}, parent)
 	if today then
-		card.Text = ""
-		card.AutoButtonColor = false
-		Parts.interact(card) -- hover / press scale, gold focus rim for gamepad
-		table.insert(
-			self._connsBuild,
-			card.Activated:Connect(function()
-				if self._claim == "Ready" and self._onAction then
-					self._onAction()
-				end
-			end)
-		)
 		local glow = make("Frame", {
 			Name = "Glow",
 			BackgroundTransparency = 1,
@@ -220,86 +208,19 @@ function View:_card(L, parent, day, state: string, x: number, w: number)
 	plate.UIStroke.Color = c.plateRim
 	txt(plate, "DayLabel", "DAY " .. day.Day, round(32 * f), (w - 2 * inset) / 2, ph / 2 + 1, w - 2 * inset - 12, 27)
 
-	-- status pill: CLAIMED / CLAIM / UPCOMING
-	local pillInset = round(w * (if L.compact then 0.03 else 0.06))
-	local pillH = math.clamp(round(h * 0.14), 28, 43)
-	local pillBottom = math.max(6, round(h * 0.043))
-	local pillW = round(w - 2 * pillInset)
-	if today then
-		local pill = make("ImageLabel", {
-			Name = "Pill",
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(pillInset, h - pillBottom - pillH),
-			Size = UDim2.fromOffset(pillW, pillH),
-			ZIndex = 25,
-		}, card)
-		Parts.skinH(pill, Shared.PillGreen, pillH)
-		txt(pill, "Label", "CLAIM", round(34 * f), pillW / 2, pillH / 2 - 1, pillW - 10, 27, { px = 3 })
-	else
-		local pill = Chrome.strip(card, {
-			Name = "Pill",
-			Position = UDim2.fromOffset(pillInset, h - pillBottom - pillH),
-			Size = UDim2.fromOffset(pillW, pillH),
-			Radius = 999,
-			BackgroundColor3 = c.pill,
-			ZIndex = 25,
-		})
-		pill.UIStroke.Color = c.pillRim
-		local text = if state == "Claimed" then "CLAIMED" else "UPCOMING"
-		local gs = round(pillH * 0.5)
-		local size = Parts.fitSize(
-			text,
-			pillW - gs - (if L.compact then 9 else 22),
-			math.max(round(26 * f), minText()),
-			minText()
-		)
-		local tw = Parts.measure(text, size)
-		local badge = tw + gs + 10 <= pillW -- Compact: no room for the lock / tick beside the word: the word alone
-		local x0 = (pillW - (if badge then gs + 6 + tw else tw)) / 2
-		if badge then
-			glyph(pill, if state == "Claimed" then "Tick" else "Lock", x0 + gs / 2, pillH / 2, gs, 27)
-		end
-		txt(pill, "Label", text, size, x0 + (if badge then gs + 6 else 0) + tw / 2, pillH / 2 + 1, tw + 8, 27)
-	end
-
-	-- rewards between the plate and the pill
+	-- rewards under the plate (no per-day button: the bar's CLAIM pays today)
 	local areaTop = plateTop + ph + 6
-	local areaBot = h - pillBottom - pillH - 6
+	local areaBot = h - math.max(6, round(h * 0.043)) - 6
 	local rewards = day.Rewards
 	local n = #rewards
-	if day.Chest then
-		local zoneH = round(h * 0.22)
-		local chestBot = areaBot - zoneH
-		icon(
-			card,
-			DailySprites.Chest,
-			w / 2,
-			(areaTop - 2 + chestBot) / 2,
-			w * 0.8,
-			chestBot - areaTop + 2,
-			26,
-			"Chest"
-		)
-		local colW = (w - 8) / math.max(n, 1)
-		for i, r in rewards do
-			local cx = 4 + (i - 0.5) * colW
-			rewardIcon(card, r, cx, areaBot - zoneH * 0.68, colW * 0.7, zoneH * 0.58, 26)
-			local text = DailyLogic.amountText(r)
-			local size = math.max(round(24 * f), minText())
-			if Parts.measure(text, size) > colW and r.Amount >= 1000 then
-				text = "+" .. math.floor(r.Amount / 100) / 10 .. "K" -- phones: 1,000 -> +1K when the column is too narrow
-			end
-			txt(card, "Amount", text, size, cx, areaBot - zoneH * 0.18, colW + 6, 27)
-		end
-	else -- stacked, centred: icon over amount, one row per reward (3 rows get smaller text)
-		local rh = (areaBot - areaTop) / math.max(n, 2)
-		local top0 = areaTop + (math.max(n, 2) - n) * rh / 2
-		local size = if n <= 2 then round(34 * f) else round(math.min(34 * f, rh * 0.4))
-		for i, r in rewards do
-			local rowTop = top0 + (i - 1) * rh
-			rewardIcon(card, r, w / 2, rowTop + rh * 0.4, w * 0.62, rh * (if n <= 2 then 0.58 else 0.55), 26)
-			txt(card, "Amount", DailyLogic.amountText(r), size, w / 2, rowTop + rh * 0.81, w - 8, 27, { px = 3 })
-		end
+	-- stacked, centred: icon over amount, one row per reward (3+ rows get smaller text)
+	local rh = (areaBot - areaTop) / math.max(n, 2)
+	local top0 = areaTop + (math.max(n, 2) - n) * rh / 2
+	local size = if n <= 2 then round(34 * f) else round(math.min(34 * f, rh * 0.4))
+	for i, r in rewards do
+		local rowTop = top0 + (i - 1) * rh
+		rewardIcon(card, r, w / 2, rowTop + rh * 0.4, w * 0.62, rh * (if n <= 2 then 0.58 else 0.55), 26)
+		txt(card, "Amount", DailyLogic.amountText(r), size, w / 2, rowTop + rh * 0.81, w - 8, 27, { px = 3 })
 	end
 end
 

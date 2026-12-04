@@ -1,6 +1,6 @@
 --!strict
 -- Daily Rewards menu logic: pure, no Instances. Display only; the server decides the streak, the day and the reward.
--- login = Meta.Login {Streak, ClaimedToday, NextClaimAt, NextDay?}; days = Catalog.Daily.Days {{Day, Chest?, Rewards}}.
+-- login = Meta.Login {Streak, ClaimedToday, NextClaimAt, NextDay?}; days = Catalog.Daily.Days {{Day, Rewards}}.
 
 local QuestLogic = require(script.Parent.Parent.QuestLog.QuestLogic)
 
@@ -12,7 +12,9 @@ DailyLogic.DAYS = 7
 DailyLogic.KIND = {
 	Gold = "Coins",
 	Gems = "Gems",
-	Item = "Potion", -- XP Tome, Gold Pouch
+	Item = "Potion", -- tablets, Gold Pouch
+	RollPotion = "RollPotion", -- Amount = seconds of potion time
+	TabletPotion = "TabletPotion",
 	Xp = "Potion",
 	Die = "Die",
 }
@@ -38,13 +40,16 @@ end
 
 -- "+1,000"; dice are counted with a multiplication sign: "×1".
 function DailyLogic.amountText(reward: { Kind: string, Amount: number }): string
+	if reward.Kind == "RollPotion" or reward.Kind == "TabletPotion" then
+		return math.floor(reward.Amount / 60) .. " min"
+	end
 	if reward.Kind == "Die" then
 		return "\u{00D7}" .. QuestLogic.format(reward.Amount)
 	end
 	return "+" .. QuestLogic.format(reward.Amount)
 end
 
--- Catalog days -> view days: {Day, Chest?, Rewards = {{Kind (view), Id?, Amount}}}.
+-- Catalog days -> view days: {Day, Rewards = {{Kind (view), Id?, Amount}}}.
 function DailyLogic.days(days: { any }): { any }
 	local out = {}
 	for _, d in days do
@@ -55,7 +60,7 @@ function DailyLogic.days(days: { any }): { any }
 				table.insert(rewards, { Kind = kind, Id = line.Id, Amount = line.Amount })
 			end
 		end
-		table.insert(out, { Day = d.Day, Chest = d.Chest, Rewards = rewards })
+		table.insert(out, { Day = d.Day, Rewards = rewards })
 	end
 	return out
 end

@@ -28,7 +28,6 @@ local TOP_BAR = 0 -- the Lobby gui draws under Roblox's top bar, so the window m
 local BASELINE = 76 -- ribbon bottom, window-local (y257 in design space)
 local EMBLEM_H = 100
 local CONT = { x = 70, y = 522, w = 600, h = 76 }
-local PLATE_H = 96 -- CONTINUE art height: 507 wide at native aspect, under native (661x125 design px at 2560x1440)
 local Z_ROOT = 300 -- above the lobby HUD (its top item is Z 200 + children) and menus; Lobby raises the toast to Z 400+
 local DUR = 0.9 -- count / fill timeline (s), one for every animated value
 local boost = 1 -- phone label boost (set per Render)
@@ -310,58 +309,21 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 	}, window)
 	skipHit.Activated:Connect(handlers.onSkip)
 
-	-- CONTINUE (persistent): art plate + live label + invisible hit box (>= 44 real px, sized in fit).
-	local cont = box(window, "continue", CONT.x, CONT.y, CONT.w, CONT.h, { ZIndex = 5 })
-	local feel = make("UIScale", { Name = "Feel", Scale = 1 }, cont)
-	local plate = make("ImageLabel", {
-		Name = "Plate",
-		Image = Sprites.ContinueGreen.Image,
-		BackgroundTransparency = 1,
-		ScaleType = Enum.ScaleType.Fit,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(artW("ContinueGreen", PLATE_H), PLATE_H),
-		ZIndex = 1,
-	}, cont)
-	local sheen = box(cont, "Sheen", 0, 0, artW("ContinueGreen", PLATE_H) - 16, PLATE_H - 14, {
-		BackgroundColor3 = WHITE,
-		BackgroundTransparency = 1,
-		ZIndex = 2,
-	})
-	sheen.AnchorPoint, sheen.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-	corner(sheen, 999)
-	self._plate, self._sheen, self._feel, self._cont = plate, sheen, feel, cont
-	self._label = Parts.text(cont, {
-		Name = "Label",
-		Text = "CONTINUE",
+	-- CONTINUE (persistent): the shared green pill; fit() grows it to a 44 real px hit height on small screens.
+	local hit = Parts.button(window, {
+		Name = "continue",
+		Style = "Green",
+		Label = "CONTINUE",
 		TextSize = 46,
 		Size = UDim2.fromOffset(CONT.w, CONT.h),
-		TextTruncate = Enum.TextTruncate.None,
-		ZIndex = 3,
-	}, 4)
-	local hit = make("TextButton", {
-		Name = "Hit",
-		BackgroundTransparency = 1,
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(CONT.w, CONT.h),
-		ZIndex = 4,
-	}, cont)
+	})
+	hit.AnchorPoint = Vector2.new(0.5, 0.5)
+	hit.Position = UDim2.fromOffset(CONT.x + CONT.w / 2, CONT.y + CONT.h / 2)
+	hit.ZIndex, hit.Label.ZIndex = 5, 6
 	self._hit = hit
-	self._refresh = UiKit.wire(hit, function(state: string)
-		local c = WHITE
-		local sc, shine = 1, 1
-		if state == "Pressed" then
-			c, sc = Color3.fromRGB(180, 180, 180), 0.97
-		elseif state == "Hover" then
-			sc, shine = 1.04, 0.86
-		end
-		plate.ImageColor3, plate.ImageTransparency = c, 0
-		self._label.TextColor3 = WHITE
-		feel.Scale, sheen.BackgroundTransparency = sc, shine
-	end)
+	self._refresh = function()
+		Parts.setButton(hit, {})
+	end
 	hit.Activated:Connect(handlers.onContinue)
 	self._header = box(window, "header", 0, 0, WIN_W, WIN_H, { ZIndex = 6 })
 	window.ZIndex = 1
@@ -391,7 +353,11 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 			then TOP_BAR / es + ((size.Y - TOP_BAR) / es - GROUP_H) / 2 + OVERHANG
 			else math.max(OVERHANG + 4, dh / 2 - 289.5)
 		window.Position = UDim2.fromOffset(math.floor(size.X / es / 2 - WIN_W / 2), math.floor(top))
-		hit.Size = UDim2.fromOffset(CONT.w, math.max(CONT.h, math.ceil(44 / es)))
+		local ch = math.max(CONT.h, math.ceil(44 / es))
+		if hit.Size.Y.Offset ~= ch then
+			hit.Size = UDim2.fromOffset(CONT.w, ch)
+			Parts.setButton(hit, { Style = "Green" }) -- re-slice the pill for its new height
+		end
 		if self._restoreHit and self._restoreHit.Parent then
 			self._restoreHit.Size = UDim2.fromOffset(440, math.max(RESTORE_H, math.ceil(44 / es)))
 		end

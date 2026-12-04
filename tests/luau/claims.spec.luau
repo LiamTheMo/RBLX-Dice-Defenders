@@ -170,7 +170,6 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 	for i, day in Daily.Days do
 		expectEq(day.Day, i, "day order " .. i)
 		check(day.Reward, "day " .. i)
-		expectEq(day.Chest == true, i == 7, "chest only on day 7 (" .. i .. ")")
 		for key, value in day.Reward do
 			expect(
 				key == "Gold" or key == "Gems" or key == "Items" or key == "Items" or key == "Dice",
@@ -184,7 +183,8 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	local seven = Daily.Days[7].Reward
-	expect(seven.Gems == 100 and seven.Gold == 1000 and seven.Items.TabletRare == 2, "day 7 chest bundle")
+	expect(seven.Gems == 500 and seven.Items.TabletEpic == 1, "day 7 bundle")
+	expect(Daily.Days[7].Potions.RollPotion > 0 and Daily.Days[7].Potions.TabletPotion > 0, "day 7 potions")
 end)
 
 test("LOGIN: first claim pays Day 1, the next UTC day Day 2; the same day twice is AlreadyClaimed", function()
@@ -225,12 +225,13 @@ end)
 test("LOGIN: Day 7 pays the whole chest bundle", function()
 	local p = fresh()
 	p.Login = { Streak = 6, LastDay = D - 1 }
-	local gold, gems = p.Gold, p.Gems
+	local gems = p.Gems
 	expect(Claims.Claim(p, "LOGIN", N), "day 7")
 	expectEq(p.Login.Streak, 7, "streak 7")
-	expectEq(p.Gold - gold, 1000, "1000 Gold")
-	expectEq(p.Gems - gems, 100, "100 Gems")
-	expectEq(p.Items.TabletRare, 2, "2 Rare Tablets")
+	expectEq(p.Gems - gems, 500, "500 Gems")
+	expectEq(p.Items.TabletEpic, 1, "1 Epic Tablet")
+	expectEq(p.RollPotionUntil, N + Daily.Days[7].Potions.RollPotion, "Roll Potion time")
+	expectEq(p.TabletPotionUntil, N + Daily.Days[7].Potions.TabletPotion, "Tablet Potion time")
 end)
 
 test("LOGIN: a clock going backwards or a far-future LastDay never pays; bad time is BadTime", function()

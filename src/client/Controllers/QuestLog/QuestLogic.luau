@@ -245,7 +245,7 @@ function QuestLogic.rewardIcon(line): string
 	return REWARD_ICON[line and line.Kind] or "Crystals"
 end
 
--- "30 Gems + XP Tome": Catalog reward lines as text; ids are named from the catalogue lists (" x2" when more than one).
+-- "30 Gems + Gold Pouch": Catalog reward lines as text; ids are named from the catalogue lists (" x2" when more than one).
 function QuestLogic.rewardsText(lines, catalog): string
 	local parts = {}
 	for _, line in lines or {} do

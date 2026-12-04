@@ -39,6 +39,7 @@ local invites: { [number]: { From: number, PartyId: number, Until: number } } = 
 local lastInvite: { [string]: number } = {} -- "from:to" -> os.clock()
 local searchedAt: { [number]: number } = {} -- party id -> os.time it started searching
 local moving: { [number]: boolean } = {} -- UserIds with a teleport in flight
+local friendPair: { [string]: boolean } = {} -- "low:high" UserIds -> the two are Roblox friends (checked when the second joins)
 
 local function playerOf(userId: number): Player?
 	return Players:GetPlayerByUserId(userId)
@@ -144,6 +145,16 @@ local function teleportTo(player: Player, placeId: number, jobId: string, data: 
 	return ok
 end
 
+local function pairKey(a: number, b: number): string
+	return `{math.min(a, b)}:{math.max(a, b)}`
+end
+
+-- True when the player's current partner is a Roblox friend (Co-op bonus gems); false until the check has finished.
+function PartyService.FriendsTogether(player: Player): boolean
+	local other = registry:Partner(player.UserId)
+	return other ~= nil and friendPair[pairKey(player.UserId, other)] == true
+end
+
 -- Puts the player into this server's party `party` (leaving a party of their own that nobody else is in).
 local function joinParty(player: Player, party: Party.Info): (boolean, string?)
 	local mine = registry:Of(player.UserId)
@@ -161,6 +172,10 @@ local function joinParty(player: Player, party: Party.Info): (boolean, string?)
 	if queue then
 		task.spawn(queue.Remove, queue, tostring(party.Leader))
 	end
+	task.spawn(function()
+		local checked, yes = pcall(player.IsFriendsWith, player, party.Leader)
+		friendPair[pairKey(player.UserId, party.Leader)] = checked and yes == true
+	end)
 	fireChanged(party)
 	return true, nil
 end
@@ -178,6 +193,9 @@ local function handleJoin(player: Player, rawCode: string): (boolean, string?)
 	local code = Party.CleanCode(rawCode) :: string
 	local local_ = registry:ByCode(code)
 	if local_ then
+		if table.find(local_.Members, player.UserId) then
+			return false, "OwnCode" -- your own party's code
+		end
 		return joinParty(player, local_)
 	end
 	if codes == nil or not codes:Available() or RunService:IsStudio() then
@@ -207,10 +225,6 @@ local function handleInvite(player: Player, targetId: number): (boolean, string?
 		return false, "Cooldown"
 	end
 	lastInvite[key] = now
-	local friends, isFriend = pcall(player.IsFriendsWith, player, targetId)
-	if not friends or not isFriend then
-		return false, "NotFriends"
-	end
 	local party = registry:Of(player.UserId)
 	if party == nil then
 		party = newParty(player.UserId)

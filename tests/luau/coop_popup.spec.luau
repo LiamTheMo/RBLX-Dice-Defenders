@@ -67,7 +67,7 @@ test("formed fires when the party becomes two", function()
 	expect(not CoopLogic.formed(0, party(false, ONE)), "still one")
 end)
 
-test("friends: only friends, not you, not already in the party, sorted", function()
+test("friends: everyone but you and the party, friends first, sorted", function()
 	local players = {
 		{ UserId = 1, Name = "me" },
 		{ UserId = 2, Name = "zed" },
@@ -76,9 +76,10 @@ test("friends: only friends, not you, not already in the party, sorted", functio
 		{ UserId = 5, Name = "inparty" },
 	}
 	local out = CoopLogic.friends(players, 1, { [1] = true, [2] = true, [3] = true, [5] = true }, { [5] = true })
-	expectEq(#out, 2, "two left")
-	expectEq(out[1].Name, "Amy", "sorted by name")
-	expectEq(out[2].Name, "zed", "second")
+	expectEq(#out, 3, "three left")
+	expectEq(out[1].Name, "Amy", "friends first, sorted by name")
+	expectEq(out[2].Name, "zed", "second friend")
+	expectEq(out[3].Name, "stranger", "non-friends after")
 end)
 
 test("invite cooldown", function()

@@ -1,18 +1,18 @@
 -- Daily login calendar (docs/_archive/MVP.md, claim id "LOGIN"). Days[n] is paid on the
 -- n-th consecutive UTC day; a missed day or the day after Day 7 pays Day 1 again.
--- Rewards are Rules/Rewards bundles *tune*; Chest marks the big day for display.
-local function day(n: number, reward, chest: boolean?)
-	return table.freeze({ Day = n, Reward = table.freeze(reward), Chest = chest })
+-- Rewards are Rules/Rewards bundles *tune*; `potions` adds seconds of Roll / Tablet Potion time (Rules/Claims).
+local function day(n: number, reward, potions)
+	return table.freeze({ Day = n, Reward = table.freeze(reward), Potions = if potions then table.freeze(potions) else nil })
 end
 
 return table.freeze({
 	Days = table.freeze({
-		day(1, { Gold = 100, Gems = 10 }),
-		day(2, { Gold = 150, Gems = 10, Items = table.freeze({ TabletCommon = 3 }) }),
-		day(3, { Gold = 200, Gems = 15, Dice = table.freeze({ C01 = 1 }) }),
-		day(4, { Gold = 250, Gems = 20, Items = table.freeze({ GoldPouch = 1 }) }),
-		day(5, { Gold = 300, Gems = 20, Items = table.freeze({ TabletCommon = 5 }) }),
-		day(6, { Gold = 500, Gems = 30, Dice = table.freeze({ C03 = 1 }) }),
-		day(7, { Gold = 1000, Gems = 100, Items = table.freeze({ TabletRare = 2 }) }, true),
+		day(1, { Gold = 500, Gems = 100 }), -- a Gem roll
+		day(2, { Gold = 1000, Items = table.freeze({ TabletCommon = 5 }) }),
+		day(3, { Gold = 1500, Gems = 150, Items = table.freeze({ TabletRare = 1 }) }),
+		day(4, { Gold = 2000, Gems = 200, Items = table.freeze({ TabletCommon = 10 }) }),
+		day(5, { Gold = 2500, Gems = 250, Items = table.freeze({ TabletRare = 2 }) }),
+		day(6, { Gold = 3000, Gems = 300, Items = table.freeze({ TabletRare = 3 }) }),
+		day(7, { Gems = 500, Items = table.freeze({ TabletEpic = 1 }) }, { RollPotion = 1800, TabletPotion = 1800 }),
 	}),
 })

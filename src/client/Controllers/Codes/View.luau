@@ -1,4 +1,4 @@
--- Codes view: gift with sparkles and HUD-gem decoration, heading, code field, REDEEM and the info strip with the live status text,
+-- Codes view: gift with sparkles and HUD-gem decoration, heading, code field, REDEEM and a result strip (shown only with a message),
 -- drawn in the shared shell's Content slot (the same window as every menu). Visual only: the controller owns focus, sanitising, the
 -- button state machine and the keyboard lift. Design px of the Full content box (1068 x 582, window origin + (22, 64)) under one
 -- UIScale, so phones shrink it uniformly with the window; the numbers are measured on codes-revised.png (slot = mockup - (302, 150)).
@@ -37,7 +37,7 @@ local FIELD_W, FIELD_H = 721, 67 -- frame; the 4 px rim draws outside it: ink 72
 local TEXT_PAD = 60 -- field edge to the placeholder / text start (mockup x 535)
 local STRIP_W, STRIP_H = 785, 78
 local STATUS_W = STRIP_W - 167 - 24
-local BTN_W, BTN_H = 515, 100 -- the pill ink is 90 of the box height (81 measured at 90)
+local BTN_W, BTN_H = 330, 100 -- the pill ink is 90 of the box height (81 measured at 90)
 local LABEL_W = 218 -- the mockup's REDEEM label width
 
 -- Whole sheet assets at native aspect (ids in CodesSprites; Size = export px, from manifest.json).
@@ -171,33 +171,17 @@ function View.new(slot)
 	}, field)
 	make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_PAD), PaddingRight = UDim.new(0, TEXT_PAD) }, box)
 	local textW = FIELD_W - 2 * TEXT_PAD
-	-- The mockup's resting caret: shown while the box is empty (the engine draws its own once there is text).
-	local caret = make("Frame", {
-		Name = "Caret",
-		BackgroundColor3 = UiKit.WHITE,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(30, FIELD_H / 2),
-		Size = UDim2.fromOffset(3, 44),
-		ZIndex = Z + 2,
-	}, field)
-	local function caretOn()
-		caret.Visible = box.Text == ""
-	end
-	caretOn()
 	-- Unfocused overflow ends in "..."; while typing the box clips and follows the cursor instead (AtEnd would hide the caret's end).
 	table.insert(
 		conns,
 		box.Focused:Connect(function()
 			box.TextTruncate = Enum.TextTruncate.None
-			caretOn()
 		end)
 	)
 	table.insert(
 		conns,
 		box.FocusLost:Connect(function()
 			box.TextTruncate = Enum.TextTruncate.AtEnd
-			caretOn()
 		end)
 	)
 	table.insert(
@@ -206,7 +190,6 @@ function View.new(slot)
 			local t = box.Text
 			box.FontFace = if t == "" then PLACEHOLDER_FONT else TEXT_FONT
 			box.TextSize = if t == "" then TEXT_SIZE else Parts.fitSize(t, textW * 0.95, TEXT_SIZE, TEXT_MIN)
-			caretOn()
 		end)
 	)
 
@@ -289,6 +272,8 @@ function View.new(slot)
 	table.insert(conns, root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 
 	self._root, self._conns = root, conns
+	self._strip = strip
+	strip.Visible = false -- the strip only appears with a result (error / success), never with the default hint
 	self._status, self._badge, self._fieldRim, self._statusSize = status, badge, fieldRim, statusSize
 	self.Box, self.Button, self.Hit = box, button, hit
 	return self
@@ -305,6 +290,7 @@ end
 -- nil text = the default status. Long messages shrink to fit the strip; the badge follows the tone.
 function View:SetMessage(text: string?, tone: string?)
 	local s = self._status
+	self._strip.Visible = text ~= nil
 	s.Text = text or DEFAULT_STATUS
 	s.TextColor3 = TONE[tone or "Info"] or TONE.Info
 	s.TextSize = math.min(self._statusSize, statusFit(s.Text, STATUS_W, 32))

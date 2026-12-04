@@ -63,6 +63,7 @@ Balance.ChallengeTiers = table.freeze({
 	table.freeze({ from = 1001, GemMul = 4, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Tier 3 (1001-1500)
 	table.freeze({ from = 1501, GemMul = 5, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Max tier (1501+)
 })
+Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
 Balance.MaxRunWaves = 5000 -- anti-abuse cap on the waves a run may report (Quests.SettleRun)
 
 -- Kill MP (*tune*): the first band whose maxWave >= w; Brute pays x5, Boss x10.

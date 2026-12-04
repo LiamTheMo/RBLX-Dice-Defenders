@@ -6,7 +6,7 @@
 --     PowerUp = { Max, Costs, DamagePerTier },
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
---     Daily = { Days = {{Day, Chest?, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
+--     Daily = { Days = {{Day, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
 --     Achievements = {{Id, Name, Desc, Goal, Badge, Rewards}},
 --     Mastery = { Max, Need = { per level 1..Max-1 }, Milestones = {{Lv, Rewards}} },
 --     DieLevel = { Max, MaxClass, DamageBonus, MaxBy = { [rarity] = cap }, Copies = Common's list, CopiesBy = { [rarity] = { per level } },
@@ -149,7 +149,13 @@ function Catalog.Build()
 		end),
 		Daily = {
 			Days = map(Daily.Days, function(d)
-				return { Day = d.Day, Chest = d.Chest, Rewards = Rewards.Lines(d.Reward) }
+				local lines = Rewards.Lines(d.Reward)
+				for _, kind in { "RollPotion", "TabletPotion" } do -- display: seconds of potion time
+					if d.Potions and d.Potions[kind] then
+						table.insert(lines, { Kind = kind, Amount = d.Potions[kind] })
+					end
+				end
+				return { Day = d.Day, Rewards = lines }
 			end),
 		},
 		Milestones = map(Milestones.List, function(m)

@@ -147,7 +147,15 @@ end
 -- Returns (true, bundle) or (false, code); codes: BadKills, BadTime, BadRun,
 -- BadWaves, BadResult, AlreadyGranted (a replay: no kills), or a Rewards.Apply code
 -- (Overflow): on any refusal nothing changes, LastRewardRunId included.
-function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now: any, deck: { string }?): (boolean, any)
+function Quests.SettleRun(
+	profile: any,
+	runId: any,
+	waves: any,
+	kills: any,
+	now: any,
+	deck: { string }?,
+	gemBonus: number? -- e.g. 0.15 for +15% run gems
+): (boolean, any)
 	if not Validate.IsInt(kills, 0, MAX_KILLS_PER_RUN) then
 		return false, "BadKills"
 	end
@@ -164,7 +172,7 @@ function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now:
 		return false, "AlreadyGranted"
 	end
 	local gold, xp = Formulas.RewardGold(waves), Formulas.RewardXp(waves)
-	local gems = Formulas.RewardGems(waves)
+	local gems = math.floor(Formulas.RewardGems(waves) * (1 + (gemBonus or 0)))
 	local bundle = {
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,

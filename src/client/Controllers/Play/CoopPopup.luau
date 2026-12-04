@@ -9,6 +9,7 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local SocialService = game:GetService("SocialService")
 local UserInputService = game:GetService("UserInputService")
 
 local CodesLogic = require(script.Parent.Parent.Codes.CodesLogic)
@@ -95,8 +96,25 @@ function CoopPopup.new(shell, deps)
 			elseif state == "Hover" then "CloseHover"
 			else "Close"].Image
 	end)
+	Parts.text(panel, {
+		Name = "Bonus",
+		Text = "+15% GEMS WITH A FRIEND",
+		TextSize = 22,
+		TextColor3 = Color3.fromRGB(249, 199, 53),
+		Position = UDim2.fromOffset(150, 8),
+		Size = UDim2.fromOffset(300, 52),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = Z + 3,
+	}, 2)
 	local body = make("Frame", { Name = "Body", BackgroundTransparency = 1, ZIndex = Z + 2 }, panel)
+	local inviteBtn -- Roblox's own invite menu; built below once button() exists, placed by layout()
 
+	local waitLabel: TextLabel? = nil
+	local searchStart: number? = nil -- os.clock() when this search began (client side; the party has no start time)
+	local function searchText(): string
+		local t = math.max(0, math.floor(os.clock() - (searchStart or os.clock())))
+		return string.format("Searching for a partner... %d:%02d", t // 60, t % 60)
+	end
 	local PW, PH = 960, 560
 	local maxW, maxH = 960, 560 -- the Party page's panel; layout() shrinks it to the window
 	local function minD(): number -- design px that are 44 real px
@@ -112,6 +130,10 @@ function CoopPopup.new(shell, deps)
 		local sx, sp = shell.CloseButton.Size, shell.CloseButton.Position
 		close.Size = UDim2.fromOffset(math.max(sx.X.Offset, md), math.max(sx.Y.Offset, md))
 		close.Position = UDim2.fromOffset(PW - (w - sp.X.Offset), sp.Y.Offset)
+		if inviteBtn then
+			inviteBtn.Size = UDim2.fromOffset(150, math.max(44, md))
+			inviteBtn.Position = UDim2.fromOffset(close.Position.X.Offset - close.Size.X.Offset / 2 - 12, sp.Y.Offset)
+		end
 		body.Position = UDim2.fromOffset(20, 68)
 		body.Size = UDim2.fromOffset(PW - 40, PH - 68 - 18)
 	end
@@ -150,6 +172,19 @@ function CoopPopup.new(shell, deps)
 		b.Activated:Connect(onClick)
 		return b
 	end
+	inviteBtn = button(panel, "INVITE", "Purple", 150, 44, function()
+		task.spawn(function()
+			local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, me)
+			if ok and can then
+				pcall(SocialService.PromptGameInvite, SocialService, me)
+			else
+				deps.toast("Invites are unavailable right now.")
+			end
+		end)
+	end)
+	inviteBtn.AnchorPoint, inviteBtn.ZIndex = Vector2.new(1, 0.5), Z + 4
+	inviteBtn.Label.ZIndex = Z + 5
+
 	local function column(parent, name: string, pos: UDim2, size: UDim2)
 		local c = make("ScrollingFrame", {
 			Name = name,
@@ -238,7 +273,7 @@ function CoopPopup.new(shell, deps)
 		if #list == 0 then
 			text(box, {
 				Name = "Empty",
-				Text = "No friends in this server",
+				Text = "No other players in this server",
 				Size = 24,
 				Color = GREY,
 				W = w,
@@ -337,7 +372,7 @@ function CoopPopup.new(shell, deps)
 		local two = #members == 2
 		local footH = math.max(72, minD())
 		local colH = bh - footH - 12
-		local leftW = math.floor((bw - 14) * 0.52)
+		local leftW = math.floor((bw - 14) / 2) -- equal columns
 		local rightW = bw - 14 - leftW
 
 		-- Left: code, join, members
@@ -484,15 +519,25 @@ function CoopPopup.new(shell, deps)
 				row:FindFirstChild("Name").Size = UDim2.new(1, -300, 1, 0)
 			end
 		end
+		waitLabel = nil
 		if not two then
-			text(left, {
+			if party.Searching and not searchStart then
+				searchStart = os.clock()
+			end
+			waitLabel = text(left, {
 				Name = "Waiting",
-				Text = if party.Searching then "Searching for a partner..." else "Waiting for a partner...",
+				Text = if party.Searching then searchText() else "Waiting for a partner...",
 				Size = 22,
 				Color = GREY,
 				W = lw,
 				Order = 9,
 			})
+			if not party.Searching then
+				waitLabel = nil
+			end
+		end
+		if not party.Searching or two then
+			searchStart = nil
 		end
 
 		-- Right: friends in this server
@@ -505,7 +550,7 @@ function CoopPopup.new(shell, deps)
 		})
 		text(rightP, {
 			Name = "Cap",
-			Text = "FRIENDS IN THIS SERVER",
+			Text = "PLAYERS IN THIS SERVER",
 			Size = 22,
 			Color = GREY,
 			Position = UDim2.fromOffset(0, 8),
@@ -566,6 +611,14 @@ function CoopPopup.new(shell, deps)
 	end
 
 	local shown: string? = nil
+	task.spawn(function() -- the queue timer counts up while searching
+		while alive do
+			task.wait(0.5)
+			if waitLabel and waitLabel.Parent then
+				waitLabel.Text = searchText()
+			end
+		end
+	end)
 	local function render()
 		local snap = NetClient.Last
 		if not snap then

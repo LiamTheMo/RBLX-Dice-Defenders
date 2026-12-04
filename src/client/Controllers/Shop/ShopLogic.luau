@@ -155,6 +155,7 @@ local function bullets(catalog: any, offer: any): { any }
 			Icon = BULLET_ICON[line.Kind] or "Chest",
 			Text = text,
 			DieId = if line.Kind == "Die" then line.Id else nil,
+			ArtKey = if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then line.Id else nil,
 		})
 	end
 	if offer.RandomDie then
@@ -197,6 +198,7 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 		Currency = offer.Currency,
 		Art = art,
 		Pile = pile,
+		Extra = if offer.RandomDie then "RandomDie" .. offer.RandomDie else nil, -- a bundle's second hero sprite (View ART key)
 		Desc = descOf(offer, data),
 		Label = LABEL[status],
 		Enabled = status == "Ready",

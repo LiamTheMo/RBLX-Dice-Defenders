@@ -11,7 +11,6 @@ local function profile()
 	local p = ProfileSchema.Default()
 	p.Gold = 100
 	p.Items.TabletCommon = 10
-	p.Items.XpTome = 5
 	p.Items.GoldPouch = 3
 	p.Cosmetics.Owned.ThornDice = true
 	p.Cosmetics.Owned.SproutCap = true
@@ -43,7 +42,6 @@ test("sell pays Sell x qty from the config and removes qty (only items that have
 			rejected(p, "NotSellable", "Sell", id, 1, id .. " has no Sell")
 		end
 	end
-	rejected(p, "NotSellable", "Sell", "XpTome", 2, "XP Tomes are bought with Gems, so never sold for Gold")
 	expectEq(sold, 0, "no catalogue item is sellable today (rewrite this test when one is)")
 end)
 
@@ -59,11 +57,8 @@ test("sell refusals: NotSellable beats NotOwned and Insufficient; UnknownItem", 
 	end
 end)
 
-test("use: XP Tome x qty adds Xp, Gold Pouch x qty adds Gold, the used copies go", function()
+test("use: Gold Pouch x qty adds Gold, the used copies go", function()
 	local p = profile()
-	expect(Bag.Act(p, "Use", "XpTome", 3), "used 3 tomes")
-	expectEq(p.Xp, Inventory.Items.XpTome.Use.Xp * 3, "Xp x 3")
-	expectEq(p.Items.XpTome, 2, "3 removed")
 	expect(Bag.Act(p, "Use", "GoldPouch", 3), "opened every pouch")
 	expectEq(p.Gold, 100 + Inventory.Items.GoldPouch.Use.Gold * 3, "Gold x 3")
 	expectEq(p.Items.GoldPouch, nil, "an empty stack is removed")
@@ -72,17 +67,15 @@ end)
 test("use refusals: NotUsable, Insufficient, NotOwned", function()
 	local p = profile()
 	rejected(p, "NotUsable", "Use", "TabletCommon", 1, "a tablet has no Use")
-	rejected(p, "Insufficient", "Use", "XpTome", 6, "qty > owned")
-	p.Items.XpTome = nil
-	rejected(p, "NotOwned", "Use", "XpTome", 1, "none owned")
+	rejected(p, "Insufficient", "Use", "GoldPouch", 4, "qty > owned")
+	p.Items.GoldPouch = nil
+	rejected(p, "NotOwned", "Use", "GoldPouch", 1, "none owned")
 end)
 
-test("Gold or Xp near MAX refuses with Overflow and changes nothing", function()
+test("Gold near MAX refuses with Overflow and changes nothing", function()
 	local p = profile()
 	p.Gold = Economy.MAX - 1
 	rejected(p, "Overflow", "Use", "GoldPouch", 1, "pouch past MAX")
-	p.Xp = Economy.MAX - 99
-	rejected(p, "Overflow", "Use", "XpTome", 1, "tome past MAX")
 	p.Gold = Economy.MAX - Inventory.Items.GoldPouch.Use.Gold
 	expect(Bag.Act(p, "Use", "GoldPouch", 1), "exactly MAX is fine")
 	expectEq(p.Gold, Economy.MAX, "at MAX")
@@ -116,7 +109,7 @@ end)
 test("equip refusals: NotOwned, UnknownItem; cosmetics are never sold or used", function()
 	local p = profile()
 	rejected(p, "NotOwned", "Equip", "FireflyTrail", 1, "unowned cosmetic")
-	for _, id in { "TabletCommon", "XpTome", "C01", "Nope" } do
+	for _, id in { "TabletCommon", "GoldPouch", "C01", "Nope" } do
 		rejected(p, "UnknownItem", "Equip", id, 1, "equip " .. id)
 		rejected(p, "UnknownItem", "Unequip", id, 1, "unequip " .. id)
 	end
@@ -128,7 +121,7 @@ test("Shape: the BagAction validator", function()
 	local good = {
 		{ "Sell", "Fragment", 1 },
 		{ "Sell", "Fragment", 1e6 },
-		{ "Use", "XpTome", 2 },
+		{ "Use", "GoldPouch", 2 },
 		{ "Equip", "ThornDice", 1 },
 		{ "Unequip", "ThornDice", 1 },
 		{ "Unequip", "", 1 },

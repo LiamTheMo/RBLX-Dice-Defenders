@@ -206,7 +206,7 @@ function Shell.new(parent, deps)
 		local availW = size.X - 2 * (ins.leftReal + if phone then 8 else 6)
 		local vpad = if phone then 0 else 4 -- the window box may reach the bag row: its bottom margin is transparent
 		local availH = ins.bottomTopReal - 10 + vpad -- region [4, bottomTop - 6 + vpad]
-		local full = TIER.Full
+		local full = if deps.window then setmetatable(deps.window, { __index = TIER.Full }) else TIER.Full -- deps.window: { W, H } of a smaller menu
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
 		local bs = if phone
 			then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
@@ -248,7 +248,9 @@ function Shell.new(parent, deps)
 		if compact then
 			top = 4 + ((ins.bottomTopReal - 8 + vpad) - 4 - hf * bs) / 2
 		else
-			top = 86 * es + math.max(0, size.Y - 941 * es) / 2
+			top = if deps.window
+				then (size.Y - hf * es) / 2 -- a small menu sits in the middle of the screen
+				else 86 * es + math.max(0, size.Y - 941 * es) / 2
 			top = math.max(4, math.min(top, ins.bottomTopReal - 8 - hf * es))
 		end
 		local real = if compact then bs else es

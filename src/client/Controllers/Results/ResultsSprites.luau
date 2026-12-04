@@ -13,7 +13,6 @@ local Results = {
 	Skull = { Image = "rbxassetid://91740360066715", Size = Vector2.new(199, 215) }, -- Results_Skull.png
 	XpStar = { Image = "rbxassetid://85066897644026", Size = Vector2.new(200, 197) }, -- Results_XpStar.png
 	RibbonNeutral = { Image = "rbxassetid://99600631073954", Size = Vector2.new(534, 146) }, -- Results_RibbonNeutral.png
-	ContinueGreen = { Image = "rbxassetid://93122467837894", Size = Vector2.new(992, 188) }, -- Results_ContinueGreen.png
 	TrophyGold = { Image = "rbxassetid://112542137478480", Size = Vector2.new(266, 199) }, -- Results_TrophyGold.png
 	TrophyRed = { Image = "rbxassetid://100076601543291", Size = Vector2.new(260, 199) }, -- Results_TrophyRed.png
 	DieBlue = { Image = "rbxassetid://96333195146578", Size = Vector2.new(135, 146) }, -- Results_DieBlue.png

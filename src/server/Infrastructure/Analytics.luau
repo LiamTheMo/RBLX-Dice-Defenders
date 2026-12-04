@@ -21,7 +21,7 @@ Analytics.Currency = table.freeze({
 	Xp = "Xp",
 	DR = "DR", -- Dice Rating (Profile.Rating.DR)
 	Tablets = "Tablets", -- every TabletX item; CustomField01 = item id
-	Consumables = "Consumables", -- GoldPouch, XpTome and any other non-tablet item; CustomField01 = item id
+	Consumables = "Consumables", -- GoldPouch and any other non-tablet item; CustomField01 = item id
 	DiceCopies = "DiceCopies", -- sum of (1 + Copies) over owned dice: rolls gain it, level-ups spend it
 })
 

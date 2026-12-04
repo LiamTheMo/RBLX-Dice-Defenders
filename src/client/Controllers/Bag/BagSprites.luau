@@ -147,7 +147,6 @@ return {
 	PotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) },
 	PotionTablet = { Image = "rbxassetid://88045151572940", Size = Vector2.new(512, 512) },
 	MatTabletSecret = { Image = "rbxassetid://120555559290141", Size = Vector2.new(419, 434) }, -- Tablet_Secret.png
-	ItemXpTicket = { Image = "rbxassetid://102844076473765", Size = Vector2.new(279, 202) }, -- Bag_ItemXpTicket.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png
 	CosCrown = { Image = "rbxassetid://135319981707362", Size = Vector2.new(294, 229) }, -- Bag_CosCrown.png

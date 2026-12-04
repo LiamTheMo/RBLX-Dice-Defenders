@@ -59,12 +59,6 @@ Inventory.Items = table.freeze({
 		Rarity = "Secret",
 		Description = "Select an owned Secret die in the Dice tab to turn one tablet into one spare copy.",
 	}),
-	XpTome = entry({
-		Name = "XP Tome",
-		Rarity = "Uncommon",
-		Description = "Read it for 100 account XP.",
-		Use = { Xp = 100 }, -- *tune*; no Sell: the Shop sells tomes for Gems, so selling them would turn Gems into Gold
-	}),
 	GoldPouch = entry({
 		Name = "Gold Pouch",
 		Rarity = "Common",

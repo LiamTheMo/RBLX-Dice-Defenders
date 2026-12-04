@@ -111,9 +111,18 @@ local function claimLogin(profile, now: number): (boolean, string?)
 		return false, "AlreadyClaimed" -- also a clock behind LastDay or a far-future LastDay
 	end
 	local streak = if login.LastDay == today - 1 then login.Streak % 7 + 1 else 1
-	local ok, code = Rewards.Apply(profile, Daily.Days[streak].Reward)
+	local day = Daily.Days[streak]
+	local ok, code = Rewards.Apply(profile, day.Reward)
 	if not ok then
 		return false, code
+	end
+	if day.Potions then -- potions stack their time like a bought one (Rules/Shop)
+		if day.Potions.RollPotion then
+			profile.RollPotionUntil = math.max(profile.RollPotionUntil, now) + day.Potions.RollPotion
+		end
+		if day.Potions.TabletPotion then
+			profile.TabletPotionUntil = math.max(profile.TabletPotionUntil, now) + day.Potions.TabletPotion
+		end
 	end
 	login.Streak, login.LastDay = streak, today
 	return true, nil

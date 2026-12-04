@@ -91,7 +91,6 @@ test("every Inventory entry appears once with equal display fields", function()
 	for _, row in c.Items do
 		use[row.Id] = row.Use
 	end
-	expectEq(use.XpTome, "+100 XP", "XpTome use text")
 	expectEq(use.GoldPouch, "+200 Gold", "GoldPouch use text")
 end)
 
@@ -144,10 +143,10 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 	expectEq(#c.Daily.Days, #DailyConfig.Days, "calendar days")
 	for i, day in c.Daily.Days do
 		local cfg = DailyConfig.Days[i]
-		expect(day.Day == i and day.Chest == cfg.Chest, "day " .. i)
+		expect(day.Day == i, "day " .. i)
 		expectEq(dump(day.Rewards), dump(Rewards.Lines(cfg.Reward)), "day " .. i .. " rewards")
 	end
-	expectEq(c.Daily.Days[7].Chest, true, "day 7 chest")
+	expectEq(c.Daily.Days[7].Rewards[#c.Daily.Days[7].Rewards].Kind, "TabletPotion", "day 7 ends with the potions")
 	expectEq(#c.Milestones, #MilestoneConfig.List, "milestones")
 	for i, m in c.Milestones do
 		local cfg = MilestoneConfig.List[i]

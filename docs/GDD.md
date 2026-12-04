@@ -15,7 +15,7 @@ World 1 is the Verdant Trial (a toy-diorama meadow). Its enemies are Grunts, Run
 | Mode | Players | Rules |
 |---|---|---|
 | Solo | 1 | One board, one lane. Endless. Clearing wave 10 sets Trial cleared; the run continues. |
-| Co-op | 2 | Each player has a board, deck, MP, summon budget and Power Up tiers. Two mirrored lanes join before the exit. Wave progress and lives are shared; every kill pays MP to both players. Players form a party from the Play menu's CO-OP button (`PartyAction`): random matchmaking, a short join code that works across servers, or an invite to a friend in the same server (a slide-in card). Both then ready up (`CoopReady`). See `Services/PartyService`. |
+| Co-op | 2 | Each player has a board, deck, MP, summon budget and Power Up tiers. Two mirrored lanes join before the exit. Wave progress and lives are shared; every kill pays MP to both players. Players form a party from the Play menu's CO-OP button (`PartyAction`): random matchmaking, a short join code that works across servers, or an invite to a friend in the same server (a slide-in card). The party popup lists every other player in the server (friends first) with an invite button, plus a button for Roblox's own invite menu. Both then ready up (`CoopReady`). Two Roblox friends playing together earn +15% run Gems (`Balance.CoopFriendGemBonus`). See `Services/PartyService`. |
 | Duel (1v1, ranked) | 2 | Each player has their own lane, lives and MP. Both lanes get the same mobs, and each wave ends with a boss per lane. Ends at 0 lives or a surrender; there are no draws. Players are matched by rank (`QueueDuel`), or get a bot after 12 s. See [DICE_RATING.md](DICE_RATING.md). |
 
 Solo and Co-op run in the lobby place. A Duel runs in a reserved server (a same-server bot Duel in Studio or when teleporting is unavailable).
@@ -40,7 +40,7 @@ Rarities, in order: Common, Rare, Epic, Legendary, Mythic, Secret. The roster is
 
 Die levels cost spare copies and Gold (`Config/Progression.DieLevel`). Hit damage grows evenly to x6 at a die's top level. Each level step also adds crit damage percent to the whole account (every die's crit uses it, Astral's Singularity too). In Duels the crit bonus is 0 for both seats.
 
-Mastery: after a run every owned die in the match deck gains Mastery XP equal to the waves completed (curve in `Progression.Mastery`, max level 20; levels 5 / 10 / 15 / 20 pay Gems and an XP Tome once per die).
+Mastery: after a run every owned die in the match deck gains Mastery XP equal to the waves completed (curve in `Progression.Mastery`, max level 20; levels 5 / 10 / 15 / 20 pay a reward once per die).
 
 ## 5. Economy
 
@@ -50,7 +50,7 @@ Mastery: after a run every owned die in the match deck gains Mastery XP equal to
 | Gems | Run reward (Random Dice card schedule x10, see BALANCING.md), quests, achievements, milestones, daily login, codes | Rolls, Shop |
 | Verdant Fragments | 1 per wave cleared, Shop | Materials; sell price 2 each |
 | Dice Shard | Wave 10 milestone (tutorial) | One shard becomes one spare copy of an owned die |
-| XP / account level | 10 per wave, XP Tomes (100 XP) | Levels 1 to 50 (`Progression.Account`) |
+| XP / account level | 10 per wave | Levels 1 to 50 (`Progression.Account`) |
 | MP | Kills | Match only, never saved |
 
 Claimed through the lobby: Quests (S1-S3, D1, W1, W2), the 7-day login calendar, play milestones (P10 to P100), achievements (A1-A5), mastery rewards and redeem codes. Rewards are `Rules/Rewards` bundles; every write is all-or-nothing and runs once per run id.

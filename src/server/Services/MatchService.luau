@@ -455,7 +455,15 @@ local function settle(skipPlayer: Player?)
 			local seat = Match.Seat(match, index)
 			local before = Analytics.Snap(profile)
 			local ok, bundle =
-				Quests.SettleRun(profile, match.runId, match.wavesCompleted, match.kills, os.time(), seat.deck)
+				Quests.SettleRun(
+						profile,
+						match.runId,
+						match.wavesCompleted,
+						match.kills,
+						os.time(),
+						seat.deck,
+						if match.friendBonus then Balance.CoopFriendGemBonus else nil
+					)
 			local reached = Tutorial.ReachWave(profile, match.wavesCompleted)
 			if reached then
 				Analytics.Onboarding(player, Analytics.Onboard.TargetWave)
@@ -633,6 +641,7 @@ local function startMatch(player, partner): (boolean, string?)
 		Upgrade.Levels(profile),
 		otherProfile and Upgrade.Levels(otherProfile)
 	)
+	match.friendBonus = partner ~= nil and PartyService.FriendsTogether(player) -- Co-op with a friend: bonus run gems
 	if not partner and profile.Tutorial and profile.Tutorial.Stage == "Play" then
 		match.rig = true -- Match.TrySummon: the tutorial's first two summons are the same die
 	end

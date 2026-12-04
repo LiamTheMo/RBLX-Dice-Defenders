@@ -58,6 +58,12 @@ local ART = { -- product art per ShopLogic ART key
 	TabletLegendary = BagSprites.MatTabletLegendary,
 	TabletMythic = BagSprites.MatTabletMythic,
 	TabletSecret = BagSprites.MatTabletSecret,
+	RandomDieCommon = BagSprites.RandomDieCommon,
+	RandomDieRare = BagSprites.RandomDieRare,
+	RandomDieEpic = BagSprites.RandomDieEpic,
+	RandomDieLegendary = BagSprites.RandomDieLegendary,
+	RandomDieMythic = BagSprites.RandomDieMythic,
+	RandomDieSecret = BagSprites.RandomDieSecret,
 }
 local BULLET = { Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, Chest = Q.IconChest }
 local SPARKS = { -- x / y in art half sizes from its centre, box
@@ -245,7 +251,9 @@ end
 
 -- Die bullet art: the elemental art (Sprites.DieArt) else the Roll glyph tinted with the Display colour.
 local function bulletIcon(parent, b, cx: number, cy: number, z: number)
-	if b.RandomRarity and BagSprites["RandomDie" .. b.RandomRarity] then
+	if b.ArtKey and ART[b.ArtKey] then
+		return pic(parent, ART[b.ArtKey], cx, cy, 40, 30, z, "BulletIcon") -- the tablet's own icon
+	elseif b.RandomRarity and BagSprites["RandomDie" .. b.RandomRarity] then
 		return pic(parent, BagSprites["RandomDie" .. b.RandomRarity], cx, cy, 40, 30, z, "BulletIcon")
 	elseif b.Icon == "Dice3" then
 		local art = Sprites.Dice[Sprites.DieArt[b.DieId or ""] or ""]
@@ -278,7 +286,12 @@ function View:_drawHero(L, item, y: number)
 	end
 	local nh = math.floor(ShopSprites.HeroArt.Size.Y / 1.5) -- never above native at 2560x1440 (scale 1.5): 211 x 121
 	if ART[item.Art] and item.Art ~= "HeroArt" then
-		art(panel, ART[item.Art], item.Pile, artCx, cy + 2, 300 * fx, 150, 26) -- e.g. the Legendary Bundle's tablet
+		if ART[item.Extra] then -- a bundle: its tablet and its random die side by side
+			pic(panel, ART[item.Art], artCx - 62 * fx, cy + 2, 150 * fx, 150, 26, "Art")
+			pic(panel, ART[item.Extra], artCx + 70 * fx, cy + 2, 140 * fx, 140, 27, "Art2")
+		else
+			art(panel, ART[item.Art], item.Pile, artCx, cy + 2, 300 * fx, 150, 26)
+		end
 	else
 		pic(panel, ART.HeroArt, artCx, cy + 2, 400 * fx, nh, 26, "Art")
 	end

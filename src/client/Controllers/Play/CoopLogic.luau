@@ -82,7 +82,8 @@ function CoopLogic.formed(before: number, snap: any): boolean
 	return before < 2 and #CoopLogic.members(snap) == 2
 end
 
--- Players you may invite: not you, a friend (isFriend[userId] == true), sorted by name. players = { {UserId, Name} }.
+-- Players you may invite: everyone but you and your party, friends (isFriend[userId] == true) first, each group sorted by name.
+-- players = { {UserId, Name} }.
 function CoopLogic.friends(
 	players: { { UserId: number, Name: string } },
 	localId: number,
@@ -91,11 +92,15 @@ function CoopLogic.friends(
 )
 	local out = {}
 	for _, p in players do
-		if p.UserId ~= localId and isFriend[p.UserId] == true and not (inParty and inParty[p.UserId]) then
+		if p.UserId ~= localId and not (inParty and inParty[p.UserId]) then
 			table.insert(out, p)
 		end
 	end
 	table.sort(out, function(a, b)
+		local fa, fb = isFriend[a.UserId] == true, isFriend[b.UserId] == true
+		if fa ~= fb then
+			return fa
+		end
 		return string.lower(a.Name) < string.lower(b.Name)
 	end)
 	return out
