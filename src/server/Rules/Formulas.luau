@@ -41,8 +41,17 @@ function Formulas.KillMp(kind: string, w: number): number
 end
 
 -- Run reward parts for `waves` cleared.
+-- Gold for clearing wave `w`: the wave's gems (boss / mini-boss waves, challenge tiers) x Balance.GoldPerGem.
+function Formulas.WaveGold(w: number): number
+	return math.floor(Formulas.WaveGems(w) * Balance.GoldPerGem)
+end
+
 function Formulas.RewardGold(waves: number): number
-	return Balance.Reward.goldPerWave * waves
+	local sum = 0
+	for w = 1, waves do
+		sum += Formulas.WaveGold(w)
+	end
+	return sum
 end
 
 function Formulas.RewardXp(waves: number): number

@@ -176,13 +176,17 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 	end
 	local r = Balance.Reward
 	local perWave = {
-		Gold = r.goldPerWave,
+		Gold = Balance.WaveGems[1].wave * Balance.GoldPerGem,
 		Gems = Balance.WaveGems[1].wave,
 		Xp = r.xpPerWave,
 		Items = { Fragment = r.fragmentsPerWave },
 	}
 	expectEq(dump(c.Repeat.PerWave), dump(Rewards.Lines(perWave)), "repeat per wave")
-	expectEq(dump(c.Repeat.BossWave), dump(Rewards.Lines({ Gems = Balance.WaveGems[1].boss })), "repeat boss wave")
+	expectEq(
+		dump(c.Repeat.BossWave),
+		dump(Rewards.Lines({ Gold = Balance.WaveGems[1].boss * Balance.GoldPerGem, Gems = Balance.WaveGems[1].boss })),
+		"repeat boss wave"
+	)
 	expectEq(c.Repeat.Win, nil, "no win bonus")
 end)
 

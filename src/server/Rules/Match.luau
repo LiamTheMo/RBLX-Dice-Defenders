@@ -504,7 +504,14 @@ local function spawnDuelBosses(state, now: number)
 	state.enemies = keep
 	local variant = takeBossVariant(state) -- both lanes face the same boss
 	for index = 1, 2 do
-		local hp = math.max(1, math.floor(cfg.BossPerRound * state.wave + cfg.AbsorbShare * absorbed[index] + 0.5))
+		local hp = math.max(
+			1,
+			math.floor(
+				cfg.BossPerRound * state.wave * (1 + cfg.BossRampPerWave * math.max(0, state.wave - cfg.BossRampWave))
+					+ cfg.AbsorbShare * absorbed[index]
+					+ 0.5
+			)
+		)
 		local enemy = {
 			id = state.nextEnemyId,
 			kind = "Boss",

@@ -7,6 +7,7 @@
 --             most 32 characters. Players may type it in any case.
 --   Gold      Gold granted once per player.
 --   Gems      optional Gems granted with it (one Rules/Rewards bundle).
+--   Items     optional { [itemId] = count } of Config/Inventory items (tablets ...) in the same bundle.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
 --   ExpiresAt optional os.time() seconds (UTC): from then on it reads as Expired.
 -- To retire a code, set ExpiresAt. Never delete an entry: saved flags for ids not in
@@ -16,11 +17,24 @@ local function code(fields)
 end
 
 local List = table.freeze({
-	code({ Id = "test", Code = "test", Gold = 1}), -- = the D1 daily quest Gold
+	code({
+		Id = "beta",
+		Code = "BETA",
+		Gold = 1500,
+		Gems = 1000,
+		Items = table.freeze({ TabletCommon = 10, TabletRare = 5, TabletEpic = 2, TabletLegendary = 1 }),
+	}),
 })
 
-local FIELDS =
-	{ Id = "string", Code = "string", Gold = "number", Gems = "number", StartsAt = "number", ExpiresAt = "number" }
+local FIELDS = {
+	Id = "string",
+	Code = "string",
+	Gold = "number",
+	Gems = "number",
+	Items = "table",
+	StartsAt = "number",
+	ExpiresAt = "number",
+}
 local function whole(n: any): boolean
 	return n == nil or (type(n) == "number" and n == math.floor(n) and n >= 0)
 end

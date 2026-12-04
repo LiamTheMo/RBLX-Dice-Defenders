@@ -69,7 +69,7 @@ test("wave formulas", function()
 	expectNear(Formulas.SpeedMul(10), 1.054, 1e-9, "speed 10")
 	expectEq(Formulas.SpeedMul(500), 1.6, "speed cap")
 	expectEq(Formulas.RewardGold(0), 0, "reward 0")
-	expectEq(Formulas.RewardGold(10), 50, "reward 10: no win bonus")
+	expectEq(Formulas.RewardGold(10), 240, "reward 10: 1.5 x the wave gems (15 / 30 / 45 a wave)")
 	expectEq(Formulas.RewardXp(10), 100, "xp 10")
 	local gems = {}
 	for w = 1, 10 do
@@ -404,7 +404,10 @@ test("every projectile carries the server's flight time and a slower die flies l
 	Match.Step(state, state.lastNow + DT)
 	local record = Match.TakeOut(state).H[1]
 	expectEq(record.Hp, 0, "hp is clamped at 0 on the wire")
-	expect(record.Over ~= nil and record.Over > 0, "the overshoot rides along so the client can find the lethal landing")
+	expect(
+		record.Over ~= nil and record.Over > 0,
+		"the overshoot rides along so the client can find the lethal landing"
+	)
 	expectEq(record.Id, enemy.id, "record belongs to the enemy")
 end)
 

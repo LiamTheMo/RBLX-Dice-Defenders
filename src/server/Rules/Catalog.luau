@@ -197,11 +197,14 @@ function Catalog.Build(now: number?)
 		},
 		Repeat = {
 			PerWave = Rewards.Lines({
-				Gold = reward.goldPerWave,
+				Gold = Balance.WaveGems[1].wave * Balance.GoldPerGem,
 				Gems = Balance.WaveGems[1].wave,
 				Xp = reward.xpPerWave,
 			}),
-			BossWave = Rewards.Lines({ Gems = Balance.WaveGems[1].boss }),
+			BossWave = Rewards.Lines({
+				Gold = Balance.WaveGems[1].boss * Balance.GoldPerGem,
+				Gems = Balance.WaveGems[1].boss,
+			}),
 		},
 		Roll = {
 			MaxCount = RollConfig.MaxCount, -- ROLL MAX buys at most this many
