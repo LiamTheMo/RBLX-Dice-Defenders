@@ -1159,7 +1159,7 @@ function Match.Step(state, now: number)
 		state.wavesCompleted = state.wave
 		state.out.dirty = true
 		state.waveState = "Prep"
-		state.nextWaveAt = now + Balance.WaveGap
+		state.nextWaveAt = now -- nothing left alive: the next wave starts at once
 		state.bossAt = if state.mode ~= "Duel" and CoopWaves.IsBoss(state.wave + 1) then state.nextWaveAt else nil
 	end
 end

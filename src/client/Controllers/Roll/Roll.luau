@@ -76,7 +76,7 @@ function Roll.new(parent, deps)
 			gems,
 			allowed,
 			pity,
-			`{pool ~= nil}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}`
+			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}`
 	end
 	local function render()
 		local pool, gems, allowed, pity, key = inputs()

@@ -20,7 +20,6 @@ local NEON_SUFFIX = {
 	Core = true,
 	Glow = true,
 }
-local RETRIES = 4
 local BATCH = 12
 
 -- Roblox imports glb colour-only materials as grey and tints textured parts with it: restore every colour-only part
@@ -45,7 +44,9 @@ local function paint(model: Model, typeId: string, tier: number)
 end
 
 local function loadOne(folder: Folder, typeId: string, tier: number, assetId: number)
-	for attempt = 1, RETRIES do
+	local attempt = 0
+	while true do -- a die must never stay modelless: keep retrying with a capped back-off
+		attempt += 1
 		local ok, container = pcall(InsertService.LoadAsset, InsertService, assetId)
 		if ok then
 			local model = container:FindFirstChildOfClass("Model")
@@ -58,9 +59,11 @@ local function loadOne(folder: Folder, typeId: string, tier: number, assetId: nu
 			end
 			container:Destroy()
 		end
-		task.wait(attempt * 2)
+		if attempt == 4 then
+			warn(("[DiceModelService] still cannot load %s tier %d (asset %d)"):format(typeId, tier, assetId))
+		end
+		task.wait(math.min(attempt * 2, 30))
 	end
-	warn(("[DiceModelService] could not load %s tier %d (asset %d)"):format(typeId, tier, assetId))
 end
 
 function DiceModelService.Init()

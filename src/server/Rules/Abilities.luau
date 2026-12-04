@@ -51,6 +51,8 @@ function Abilities.Freeze(env, state, enemy, duration: number, now: number)
 end
 
 -- Pushes an enemy back along the lane by `fraction` of its length (the client re-derives dist from SpawnAt).
+local PULL_IMMUNITY = 3 -- seconds an enemy is safe from another Gravity pull (stops a spawn-portal stun lock)
+
 function Abilities.Rewind(env, state, enemy, fraction: number, now: number)
 	local dist = math.max(0, enemy.speed * (now - enemy.spawnAt) - fraction * env.pathLength(state))
 	enemy.spawnAt = now - dist / enemy.speed
@@ -225,7 +227,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 			if e.kind == "Boss" then
 				Abilities.Slow(env, state, e, ab.pull.bossSlow, ab.pull.bossSlowFor, now)
 				table.insert(die.pulled, e.id)
-			else
+			elseif (e.pullImmuneUntil or 0) <= now then -- a pulled enemy cannot be pulled again for PULL_IMMUNITY
 				table.insert(normal, e)
 			end
 		end
@@ -234,6 +236,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 		end)
 		for i = 1, math.min(ab.pull.count, #normal) do
 			Abilities.Rewind(env, state, normal[i], ab.pull.back, now)
+			normal[i].pullImmuneUntil = now + PULL_IMMUNITY
 			table.insert(die.pulled, normal[i].id)
 		end
 	end

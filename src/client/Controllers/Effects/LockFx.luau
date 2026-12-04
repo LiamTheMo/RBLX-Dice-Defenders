@@ -1,7 +1,7 @@
 --!strict
 -- Persistent Hammer Lock overlays (Cursed King): one small group per locked die, driven by the board snapshot (the die's
 -- L flag), so it appears with the lock, survives a late join and disappears with the unlock or the match. A group is a
--- violet shell around the die, a wide ring on the pad, two crossed chain bars and a padlock plate above it (5 parts, 3 on the
+-- violet shell around the die, a wide ring on the pad, two crossed chain bars (4 parts, 2 on the
 -- Low tier); at most 6 dice per boss, so <= 30 parts per lane (BossFxData.Budget.CursedKing.Locks). One shared loop pulses every group; an unlock
 -- releases the group with a small shard burst. Clear() leaves nothing behind (match end, arena rebuild).
 
@@ -75,9 +75,6 @@ local function build(owner: string, cell: number, pos: Vector3): Group
 			table.insert(group.plain, block(Vector3.new(0.4, 0.4, 5.2), cf, STONE, Enum.Material.Metal))
 		end
 	end
-	local plate =
-		block(Vector3.new(1.5, 0.5, 1.2), CFrame.new(pos + Vector3.new(0, TOP_Y + 0.4, 0)), LIGHT, Enum.Material.Neon)
-	table.insert(group.plain, plate)
 	return group
 end
 

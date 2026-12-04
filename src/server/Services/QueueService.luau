@@ -92,6 +92,18 @@ function QueueService.TeleportToLobby(player: Player, teleportData: any?)
 	return teleport:TeleportToLobby(player, teleportData)
 end
 
+-- One player to a newly reserved server of this place that starts their Solo run (MatchService.trySoloServer). Yields; (ok, reason?).
+function QueueService.TeleportToFreshServer(player: Player)
+	if teleport == nil or RunService:IsStudio() then
+		return false, "Unavailable"
+	end
+	local reserved, code = teleport:ReserveServer(game.PlaceId)
+	if not reserved then
+		return false, code
+	end
+	return teleport:TeleportPlayerToReserved(player, code, { SoloServer = true }, game.PlaceId)
+end
+
 local function pollOnce()
 	local ok, events = pcall(queue.Poll, queue)
 	if not ok then

@@ -92,7 +92,8 @@ local function classStats(id: string, rarity: string)
 	return { Labels = labels, Suffixes = suffixes, Values = values, Shots = shots }
 end
 
-function Catalog.Build()
+-- now (os.time): the Featured roll dice for that moment (Config/Roll.FeaturedAt); nil keeps the configured list.
+function Catalog.Build(now: number?)
 	local mastery, reward, dieLevel = Progression.Mastery, Balance.Reward, Progression.DieLevel
 	local need = {}
 	for level = 1, mastery.Max - 1 do
@@ -212,7 +213,7 @@ function Catalog.Build()
 					Odds = map(pool.Odds, table.clone),
 					Dice = map(pool.Dice, table.clone),
 					Pity = table.clone(pool.Pity),
-					Featured = table.clone(pool.Featured),
+					Featured = if now then RollConfig.FeaturedAt(pool, now) else table.clone(pool.Featured),
 				}
 			end),
 		},

@@ -68,6 +68,31 @@ Roll.VipDiscountPct = 10 -- VIP game pass perk: percent off every roll price
 Roll.LuckMul = 1.5
 Roll.LuckRarities = table.freeze({ Legendary = true, Mythic = true, Secret = true })
 
+-- The Featured dice rotate: every FeaturedPeriod seconds a new FeaturedCount of the pool's Legendary and Mythic dice, picked
+-- by a shuffle seeded with the slot number, so every server shows the same ones. Display only: odds never change.
+Roll.FeaturedPeriod = 1800
+Roll.FeaturedCount = 3
+function Roll.FeaturedSlot(now: number): number
+	return math.floor(now / Roll.FeaturedPeriod)
+end
+function Roll.FeaturedAt(from, now: number): { string }
+	local ids = {}
+	for _, rarity in { "Legendary", "Mythic" } do
+		for _, id in from.ByRarity[rarity] or {} do
+			table.insert(ids, id)
+		end
+	end
+	if #ids <= Roll.FeaturedCount then
+		return table.clone(from.Featured)
+	end
+	local rng = Random.new(Roll.FeaturedSlot(now))
+	for i = #ids, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		ids[i], ids[j] = ids[j], ids[i]
+	end
+	return table.move(ids, 1, Roll.FeaturedCount, 1, {})
+end
+
 local byId = {}
 for _, p in Roll.Pools do
 	byId[p.Id] = p

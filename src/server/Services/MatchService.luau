@@ -64,6 +64,9 @@ local shuttingDown = false -- set first thing in BindToClose: leavers then Abort
 local DUEL_RETURN_SECONDS = 3 -- grace after a Duel ends before everyone is sent home (the result screen shows in the lobby)
 -- A reserved Duel server (not a VIP server): PrivateServerId is set and nobody owns it.
 local isDuelServer = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
+local soloServer = false -- a reserved server that hosts one fresh Solo run (not a Duel)
+local soloAuto: { [Player]: boolean } = {} -- arrivals whose Solo run starts once their profile loaded
+local trySoloServer
 local duelDesc = nil -- DuelRoom descriptor read from the first expected player's TeleportData
 local duelFirstSeen = 0 -- server time the first expected player arrived
 local duelArrived: { [number]: Player } = {} -- expected humans that joined, by UserId
@@ -74,7 +77,8 @@ local botState = nil -- Rules/Bot play state of seat 2 in a Duel against a bot
 local cancelledAt: { [Player]: number } = {} -- server time each player last cancelled a Duel search
 local SEARCH_COOLDOWN_SECONDS = 4 -- a Cancel blocks the next Find match this long
 local searchSince: { [Player]: number } = {} -- server time each searching player pressed Find match
-local catalog = Catalog.Build() -- the same display catalogue for every player
+local catalog = Catalog.Build(os.time()) -- the same display catalogue for every player
+local featuredSlot = RollConfig.FeaturedSlot(os.time())
 local lastTick = 0
 local runRng = Random.new()
 local gemsCache = { waves = -1, total = 0 } -- Formulas.RewardGems loops every wave: recompute only when a wave was cleared
@@ -102,10 +106,6 @@ local CLAIM_REASON = {
 	Milestone = Analytics.Reason.MilestoneClaim,
 	Login = Analytics.Reason.LoginClaim,
 }
-
-local function isOwner(player: Player): boolean
-	return owner == player
-end
 
 local function seatFor(player: Player): number?
 	return table.find(participants, player)
@@ -144,7 +144,7 @@ local function snapshot(player: Player)
 		Lives = 0,
 		MaxLives = Balance.StartLives,
 		Board = {},
-		CanSolo = isOwner(player) and not isDuelServer,
+		CanSolo = not isDuelServer,
 		CanCoop = not isDuelServer and PartyService.Partner(player) ~= nil, -- a Co-op party of two
 		CanParty = not isDuelServer and not (match and match.phase == "Playing"),
 		Party = PartyService.View(player), -- {Code, Leader, Members = {{UserId, Name, Ready, Rank, Tier}}, Searching} or nil
@@ -180,7 +180,7 @@ local function snapshot(player: Player)
 	out.PendingResult = if pending then pending.Data else nil -- lobby only: a Duel result carried by teleport
 	local index = seatFor(player)
 	if match == nil or not index then
-		out.Phase = if match and match.phase == "Playing" then "NotOwner" else "Lobby"
+		out.Phase = "Lobby" -- a match running for others never blocks the lobby: Play sends this player to a fresh server
 		return out
 	end
 	local seat = Match.Seat(match, index)
@@ -701,12 +701,28 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 	return true
 end
 
+-- Teleports a player to a newly reserved server that starts their Solo run on arrival (see trySoloServer).
+local function sendToFreshServer(player: Player): (boolean, string?)
+	if RunService:IsStudio() then
+		return false, "WrongPhase" -- Studio cannot teleport
+	end
+	if not returning[player] then
+		returning[player] = true
+		task.spawn(function()
+			if not QueueService.TeleportToFreshServer(player) then
+				returning[player] = nil -- a failed teleport may be retried
+			end
+		end)
+	end
+	return true, nil
+end
+
 local function handleStart(player: Player): (boolean, string?)
 	if QueueService.State(player) == "Matched" then
 		return false, "WrongPhase" -- already being sent to a reserved Duel server
 	end
-	if not isOwner(player) then
-		return false, "NotOwner"
+	if match and match.phase == "Playing" then
+		return sendToFreshServer(player) -- one match per server: this player plays in a server of their own
 	end
 	return startMatch(player, nil)
 end
@@ -1082,6 +1098,19 @@ local function handleBuy(player: Player, offerId: string): (boolean, string?)
 	return ok, code
 end
 
+-- A reserved server made by sendToFreshServer is no Duel server: its first player carries SoloServer in the teleport data and
+-- starts a Solo run as soon as the profile has loaded.
+trySoloServer = function(player: Player): boolean
+	local ok, joinData = pcall(player.GetJoinData, player)
+	local data = if ok and type(joinData) == "table" then joinData.TeleportData else nil
+	if type(data) ~= "table" or data.SoloServer ~= true or (not isDuelServer and not soloServer) then
+		return false
+	end
+	isDuelServer, soloServer = false, true
+	soloAuto[player] = true
+	return true
+end
+
 -- Reserved Duel server: a joining player must be one the ticket expects; anyone else goes back to the lobby.
 local duelLoading = false
 
@@ -1111,6 +1140,9 @@ end
 
 -- Reserved Duel server: a joining player must be one the stored descriptor seats; anyone else goes back to the lobby.
 local function adoptDuelPlayer(player: Player)
+	if trySoloServer(player) then
+		return
+	end
 	local ok, joinData = pcall(player.GetJoinData, player)
 	local teleportData = if ok and type(joinData) == "table" then joinData.TeleportData else nil
 	local desc = loadDuelDesc()
@@ -1184,6 +1216,14 @@ local function tick()
 	end
 	-- Before the match early-out: the lobby needs the new day's quests and login too
 	-- (a new week always starts on a new day, so this covers the weeklies).
+	local slot = RollConfig.FeaturedSlot(os.time())
+	if slot ~= featuredSlot then -- the Featured roll dice rotated: everyone gets the new catalogue
+		featuredSlot = slot
+		catalog = Catalog.Build(os.time())
+		for _, player in order do
+			Net.Fire("Catalog", player, catalog)
+		end
+	end
 	local day = Quests.Day(os.time())
 	if day ~= lastDay then
 		lastDay = day
@@ -1355,6 +1395,12 @@ function MatchService.Start()
 		end
 	end)
 	ProfileService.Loaded:Connect(onLoaded)
+	ProfileService.Loaded:Connect(function(player)
+		if soloAuto[player] then
+			soloAuto[player] = nil
+			task.defer(startMatch, player, nil)
+		end
+	end)
 	ProfileService.Removing:Connect(onRemoving)
 	ProfileService.LoadStateChanged:Connect(function(player)
 		-- A lost lease (Failed) ends the owner's match like leaving: no reward, reassign.

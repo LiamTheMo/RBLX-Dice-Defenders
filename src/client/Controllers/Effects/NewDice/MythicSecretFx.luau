@@ -7,11 +7,10 @@
 --            trigger: lane plates dim to 0.45, corona = halo + rim rings expand 0.4 s then pulse each 1 s (sparks), fade 0.5
 --            hit: Ecl shots give the enemy a red Highlight + "+50%" ("+25%" dimmer on bosses), <= 8 at once
 --   Doomsday status: countdown skull (BillboardGui ring, fills 29 s); telegraph: one tapering spiral sigil (5 Beams) draws in over 1 s +
---            red sky tint (ColorCorrection, <= 0.35, reduced 0.2); strike: lane-wide shock ring 0.25 s + embers, every
+--            strike: lane-wide shock ring 0.25 s + embers, every
 --            health bar shows a red chunk draining 0.5 s, the server's victim count (Ds) under the skull
 -- Quality: Low tier (phone or reduced motion) drops halo, sparks and Highlights, sigil fades instead of drawing.
 -- Reduced motion: no orbit, no pulses, static corona radius, short fades, tint <= 0.2, no shake anywhere (none is used).
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -48,7 +47,6 @@ local pulseGate = S.newFlashGate(1 / 3) -- <= 3 Eclipse pulses per second across
 local strikeGate = S.newFlashGate(1 / 3) -- Doomsday strike flashes: own gate so a pulse never drops them
 local timing = {} -- "seat:cell" -> { type, ecl, dm }: marker timings survive an effects-off Clear (markers come once a cycle)
 local folder: Folder? = nil
-local sky: ColorCorrectionEffect? = nil
 
 local function serverNow(): number
 	return workspace:GetServerTimeNow()
@@ -595,24 +593,6 @@ local function drawLanes(laneAlpha, laneInfo)
 	end
 end
 
-local function setSky(a: number)
-	if a <= 0.001 then
-		if sky then
-			sky.Enabled = false
-		end
-		return
-	end
-	if sky == nil or sky.Parent == nil then
-		local cc = Instance.new("ColorCorrectionEffect")
-		cc.Name = "DoomsdayTint"
-		cc.Parent = Lighting
-		sky = cc
-	end
-	local cc = sky :: ColorCorrectionEffect
-	cc.TintColor = WHITE:Lerp(C.doomRed, math.min(a, DOOM.tintCap))
-	cc.Enabled = true
-end
-
 local function drawGlows(now: number, low: boolean)
 	for e, g in glows do
 		local gone = e.part == nil or e.part.Parent == nil
@@ -654,7 +634,6 @@ local function releaseAll()
 		releaseList(shocks[i].parts)
 		shocks[i] = nil
 	end
-	setSky(0)
 	handle = nil
 end
 
@@ -686,7 +665,6 @@ local function step(_dt: number): boolean
 	drawLanes(laneAlpha, laneInfo)
 	drawShocks(now)
 	drawGlows(now, low)
-	setSky(tint)
 	return next(dice) == nil and next(glows) == nil and #shocks == 0 and next(lanes) == nil and tint <= 0
 end
 
