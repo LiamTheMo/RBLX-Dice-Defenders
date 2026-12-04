@@ -182,6 +182,14 @@ function QuestLog.new(parent, deps)
 				pick = row
 			end
 		end
+		if not pick then -- the detail panel starts on the first row shown: the top Story quest
+			for _, row in rows do
+				if row.Section == "Story" then
+					pick = row
+					break
+				end
+			end
+		end
 		pick = pick or rows[1]
 		if pick then
 			hooks.OnSelect(pick.Id, pick)

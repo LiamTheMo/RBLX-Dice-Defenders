@@ -280,15 +280,15 @@ test("View.Login: Streak, ClaimedToday, NextClaimAt and NextDay; View is pure", 
 	expect(v.ClaimedToday == true and v.NextDay == nil and v.NextClaimAt == (D + 51) * DAY, "far future: locked")
 end)
 
-test("milestones: P10 pays once after BestWave >= 5; every milestone is claimable at its wave", function()
+test("milestones: P10 pays once after BestWave >= 10; every milestone is claimable at its wave", function()
 	local p = fresh()
-	p.BestWave = 4
-	reject(p, "P10", N, "NotComplete", "wave 4")
-	p.BestWave = 5
+	p.BestWave = 9
+	reject(p, "P10", N, "NotComplete", "wave 9")
+	p.BestWave = 10
 	local gems = p.Gems
 	expect(Claims.Claim(p, "P10", N), "P10 claimed")
-	expectEq(p.Gems, gems + 500, "500 Gems")
-	expectEq(p.Dice.R01 and p.Dice.R01.Level, 1, "the tutorial's Frost die unlocked")
+	expectEq(p.Gems, gems + 250, "250 Gems")
+	expectEq(p.Dice.R01 and p.Dice.R01.Level, 1, "the Frost die unlocked")
 	expectEq(p.Milestones.P10, true, "flag written")
 	reject(p, "P10", N, "AlreadyClaimed", "P10 twice")
 	for _, m in Milestones.List do

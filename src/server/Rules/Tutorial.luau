@@ -1,17 +1,17 @@
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Economy = require(script.Parent.Economy)
 local Rewards = require(script.Parent.Rewards)
-local Milestones = require(script.Parent.Parent.Config.Milestones)
+local QuestConfig = require(script.Parent.Parent.Config.Quests)
 
 local Tutorial = {}
 
 Tutorial.RollCost = 100
 Tutorial.TargetWave = 5
--- The gift is the first (wave 5) play milestone, claimed in the Play menu like any other.
-Tutorial.GiftMilestone = "P10"
-local gift = Milestones.ById[Tutorial.GiftMilestone].Reward
+-- The gift is the "First Steps" quest (Finish the tutorial), claimed in the Quests menu like any other.
+Tutorial.GiftQuest = "S1"
+local gift = QuestConfig.ById[Tutorial.GiftQuest].Reward
 Tutorial.GiftGems = gift.Gems
-Tutorial.GiftTablets = gift.Items.TabletCommon
+Tutorial.GiftGold = gift.Gold
 
 local STARTERS = Dice.Deck
 local STAGES = { Play = true, Choose = true, Gift = true, Done = true }
@@ -65,7 +65,7 @@ function Tutorial.View(profile)
 		Gems = (#STARTERS - rolls) * Tutorial.RollCost,
 		TargetWave = Tutorial.TargetWave,
 		GiftGems = Tutorial.GiftGems,
-		GiftTablets = Tutorial.GiftTablets,
+		GiftGold = Tutorial.GiftGold,
 	}
 end
 
@@ -89,7 +89,7 @@ function Tutorial.Finish(profile): boolean
 	if not Tutorial.CanFinish(profile) then
 		return false
 	end
-	profile.Tutorial.Stage = if profile.Milestones[Tutorial.GiftMilestone] then "Done" else "Gift"
+	profile.Tutorial.Stage = if profile.Claimed[Tutorial.GiftQuest] then "Done" else "Gift"
 	return true
 end
 
@@ -120,19 +120,24 @@ function Tutorial.Roll(profile, rng)
 	return true, nil, { Pool = "Tutorial", Results = { { Id = id, Rarity = Dice.Types[id].rarity, New = isNew } } }
 end
 
--- "Tutorial? No": the five starters are handed over and the deck set, so a skipper still has a team.
+-- SKIP TUTORIAL (any step): the starters still missing are handed over and the deck set when it was not yet, so a skipper
+-- still has a team. The First Steps quest stays claimable.
 function Tutorial.Skip(profile)
 	local tutorial = profile.Tutorial
-	if not tutorial or tutorial.Stage ~= "Roll" or #tutorial.Rolls > 0 then
+	if not tutorial or tutorial.Stage == "Done" then
 		return false, "WrongTutorialStep"
 	end
 	for _, id in STARTERS do
-		local ok, code = Rewards.Apply(profile, { Dice = { [id] = 1 } })
-		if not ok then
-			return false, code
+		if profile.Dice[id] == nil then
+			local ok, code = Rewards.Apply(profile, { Dice = { [id] = 1 } })
+			if not ok then
+				return false, code
+			end
 		end
 	end
-	profile.Deck = table.clone(STARTERS)
+	if tutorial.Stage == "Roll" then
+		profile.Deck = table.clone(STARTERS)
+	end
 	profile.Tutorial = { Stage = "Done" }
 	return true
 end
@@ -157,9 +162,9 @@ function Tutorial.RollAll(profile, rng)
 	return true, nil, all
 end
 
--- Called after any successful claim: taking the first play milestone ends the tutorial.
+-- Called after any successful claim: taking the First Steps quest ends the tutorial.
 function Tutorial.Claimed(profile, id: string): boolean
-	if id ~= Tutorial.GiftMilestone or not profile.Tutorial or profile.Tutorial.Stage ~= "Gift" then
+	if id ~= Tutorial.GiftQuest or not profile.Tutorial or profile.Tutorial.Stage ~= "Gift" then
 		return false
 	end
 	profile.Tutorial.Stage = "Done"

@@ -262,6 +262,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Revoke", 123, "Items", "XpTome", 1),
 			P(1, "Revoke", 123, "Dice", "C01", 2),
 			P(1, "Reset", 123, "", "", 0),
+			P(1, "Tutorial", 123, "", "", 1),
 		},
 		AdminRoll = {
 			P(1, 123, "Legendary"),

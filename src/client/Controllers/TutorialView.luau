@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local Chrome = require(script.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.NetClient)
 local Parts = require(script.Parent.Bag.Parts)
+local TutorialSprites = require(script.Parent.TutorialSprites)
 local UiKit = require(script.Parent.UiKit)
 
 -- Guided tutorial: the whole screen is blacked out except the one button to press, with a bouncing arrow and a
@@ -30,7 +31,7 @@ local function onScreen(obj: GuiObject): boolean
 	return o ~= nil and (not o:IsA("ScreenGui") or o.Enabled)
 end
 
--- find(name) -> GuiObject?: RollTile, PlayTile, RollMax, SoloButton, ClaimButton, SummonButton (resolved by Lobby).
+-- find(name) -> GuiObject?: RollTile, PlayTile, QuestsTile, QuestClaim, RollMax, SoloButton, SummonButton (resolved by Lobby).
 function TutorialView.new(find, toast)
 	local gui = UiKit.make("ScreenGui", {
 		Name = "TutorialSpotlight",
@@ -57,6 +58,19 @@ function TutorialView.new(find, toast)
 	local ring2 = UiKit.make("Frame", { BackgroundTransparency = 1 }, layer) -- the second die of the merge step
 	UiKit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring2)
 	UiKit.make("UIStroke", { Color = GOLD, Thickness = 3 }, ring2)
+	-- The merge step's finger: presses on one die, drags to the other, lifts (art: TutorialSprites).
+	local hand = UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = TutorialSprites.Finger.Image,
+		ZIndex = 6,
+		Visible = false,
+	}, layer)
+	local function setHand(sprite, width: number)
+		hand.Image = sprite.Image
+		hand.AnchorPoint = sprite.Tip
+		hand.Size = UDim2.fromOffset(width, width * sprite.Size.Y / sprite.Size.X)
+	end
 	local arrow = UiKit.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Font = Enum.Font.FredokaOne,
@@ -93,7 +107,7 @@ function TutorialView.new(find, toast)
 	)
 
 	local busy = false
-	local asking, accepted, render -- the first-join "Tutorial?" prompt, and whether it was answered Yes this session
+	local render
 	local function request(name)
 		if busy then
 			return
@@ -114,19 +128,23 @@ function TutorialView.new(find, toast)
 	local endBtn = Parts.button(choice, { Name = "ContinueTutorial", Style = "Green", Label = "Yes", TextSize = 28 })
 	local goBtn = Parts.button(choice, { Name = "ContinueGame", Style = "Purple", Label = "No", TextSize = 28 })
 	endBtn.Activated:Connect(function()
-		if asking then
-			accepted = true -- Yes: the guided steps begin
-			render()
-		else
-			request("End")
-		end
+		request("End")
 	end)
 	goBtn.Activated:Connect(function()
-		if asking then
-			request("Skip") -- No: the server hands over the starter dice and ends the tutorial
-		else
-			request("Continue")
-		end
+		request("Continue")
+	end)
+	-- Under the instruction at every step: the server hands over the missing starter dice and ends the tutorial.
+	local skipBtn = Parts.button(layer, {
+		Name = "SkipTutorial",
+		Style = "Grey",
+		Label = "SKIP TUTORIAL",
+		TextSize = 22,
+		Size = UDim2.fromOffset(210, 44),
+	})
+	skipBtn.AnchorPoint, skipBtn.ZIndex, skipBtn.Visible = Vector2.new(0.5, 0), 5, false
+	skipBtn.Label.ZIndex = 6
+	skipBtn.Activated:Connect(function()
+		request("Skip")
 	end)
 	local solo = false -- a lone button (co-op wave 5) is centred
 	local function layoutChoice(phone: boolean)
@@ -165,6 +183,8 @@ function TutorialView.new(find, toast)
 		else
 			card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.8)
 		end
+		local cardBottom = (if card.AnchorPoint.Y == 1 then H * 0.8 else H * 0.2 + ch)
+		skipBtn.Position = UDim2.fromOffset(W / 2, cardBottom + 8)
 	end
 	local steps, plain, choosing -- what this frame shows: { {target, words} }, an instruction-only line, or the choice
 	local conn
@@ -197,6 +217,7 @@ function TutorialView.new(find, toast)
 		local phone = layer.AbsoluteSize.Y < UiKit.PHONE_H
 		local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
 		card.Visible = words ~= nil and not choosing
+		skipBtn.Visible = card.Visible
 		if words and cardText.Text ~= words then
 			cardText.Text = words
 			card.Size = UDim2.fromOffset(Parts.measure(words, 28) + 56, if phone then 40 else 56)
@@ -208,6 +229,7 @@ function TutorialView.new(find, toast)
 		end
 		choice.Visible = choosing == true
 		ring.Visible, arrow.Visible = target ~= nil, target ~= nil
+		hand.Visible = false
 		for _, d in dims do
 			d.Visible = target ~= nil or choosing == true
 		end
@@ -233,9 +255,36 @@ function TutorialView.new(find, toast)
 					UDim2.fromOffset(at.X - PAD, at.Y - PAD), UDim2.fromOffset(size.X + 2 * PAD, size.Y + 2 * PAD)
 				lo, hi = lo:Min(at), hi:Max(at + size)
 			end
-			ring.Visible, arrow.Visible = true, false
+			ring.Visible, arrow.Visible = not target.Models, false
+			ring2.Visible = ring2.Visible and not target.Models -- Models: the dice are outlined in the world instead
 			for _, d in dims do
 				d.Visible = false
+			end
+			if target.Models then -- loop: press on die 1, drag to die 2, lift, rest
+				local function centre(i: number): Vector2
+					local r = target.Rects[i]
+					return r.Position + r.Size / 2 - layer.AbsolutePosition
+				end
+				local a, b = centre(1), centre(2)
+				local t = os.clock() % 2.4
+				local at, pressed, fade = a, false, 1
+				if t < 0.4 then -- the finger arrives over die 1
+					fade = t / 0.4
+				elseif t < 0.6 then -- touch down
+					pressed = true
+				elseif t < 1.6 then -- drag
+					local k = (t - 0.6) / 1.0
+					k = k * k * (3 - 2 * k)
+					at, pressed = a:Lerp(b, k), true
+				elseif t < 1.9 then -- lift
+					at, fade = b, 1 - (t - 1.6) / 0.3
+				else
+					fade = 0
+				end
+				setHand(if pressed then TutorialSprites.FingerPress else TutorialSprites.Finger, 96)
+				hand.Position = UDim2.fromOffset(at.X, at.Y)
+				hand.ImageTransparency = 1 - fade
+				hand.Visible = fade > 0
 			end
 			placeCard({ lo.X - 90, lo.Y - 90, hi.X + 90, hi.Y + 90 })
 			return
@@ -279,20 +328,13 @@ function TutorialView.new(find, toast)
 		local meta, snap = NetClient.LastMeta, NetClient.Last
 		local tutorial = meta and meta.Tutorial
 		local phase = snap and snap.Phase
-		steps, plain, choosing, asking = nil, nil, false, false
+		steps, plain, choosing = nil, nil, false
 		if not tutorial then
 			return
 		end
 		local stage = tutorial.Stage
 		if phase == "Lobby" or phase == "Ended" then
-			if stage == "Roll" and tutorial.Rolls == 0 and not accepted then
-				choosing, asking = true, true
-				title.Text = "Tutorial?"
-				solo = false
-				setLabels("Yes", "No", "Red")
-				endBtn.Visible, goBtn.Visible = true, true
-				lastPhone = nil
-			elseif stage == "Roll" then
+			if stage == "Roll" then
 				steps = {
 					{ "RollReveal", "Tap anywhere to continue", "any" },
 					{ "RollMax", `Roll for dice {tutorial.Rolls}/{tutorial.RollCount}` },
@@ -308,8 +350,8 @@ function TutorialView.new(find, toast)
 			elseif stage == "Gift" then
 				steps = {
 					{ "ResultsContinue", "Tap Continue" },
-					{ "ClaimButton", "Claim your reward" },
-					{ "PlayTile", "Open the Play menu." },
+					{ "QuestClaim", "Claim your reward" },
+					{ "QuestsTile", "Open the Quests menu." },
 				}
 			end
 		elseif phase == "Playing" then

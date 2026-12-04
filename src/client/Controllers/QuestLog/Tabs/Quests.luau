@@ -1,4 +1,4 @@
--- Quest Log, QUESTS tab: sections (DAILY / WEEKLY / STORY) of quest rows in one ScrollingFrame with a code-drawn scrollbar.
+-- Quest Log, QUESTS tab: sections (STORY / DAILY / WEEKLY) of quest rows in one ScrollingFrame with a code-drawn scrollbar.
 -- Quests.new(grid) -> :SetRows(rows) :SetResetText(daily, weekly) :SetSelected(id) :OnSelect(cb(id, row)) :OnClaim(cb(id, row))
 -- :SetEmptyText(s) :SetScroll(n) :SetVisible(b) :Destroy(). Visual only; rows come from QuestLogic.questRows (already filtered).
 -- Design px; `grid` is the list panel's interior. Row layout keys on the width: full (>= 560) or narrow (phones: two lines, stacked rewards).
@@ -16,9 +16,9 @@ local WHITE = Color3.new(1, 1, 1)
 local PAD_L, PAD_R, PAD_T, PAD_B = 8, 30, 6, 6 -- right = scrollbar gutter
 local ROW_H, GAP, HEAD_H, SEC_GAP = 50, 5, 40, 12
 local SECTIONS = {
-	{ Id = "Daily", Title = "DAILY QUESTS", Icon = "QuestCalendar", Reset = true },
-	{ Id = "Weekly", Title = "WEEKLY QUESTS", Icon = "QuestCalendarWeek", Reset = true, Mark = "7" },
-	{ Id = "Story", Title = "STORY QUESTS", Icon = "IconQuestScroll", Reset = false },
+	{ Id = "Story", Title = "STORY", Icon = "IconQuestScroll", Reset = false },
+	{ Id = "Daily", Title = "DAILY", Icon = "QuestCalendar", Reset = true },
+	{ Id = "Weekly", Title = "WEEKLY", Icon = "QuestCalendarWeek", Reset = true, Mark = "7" },
 }
 
 local function icon(parent, ref, props)

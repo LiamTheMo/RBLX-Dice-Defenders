@@ -49,14 +49,15 @@ test("Claim: UnknownQuest, NotComplete, ok, AlreadyClaimed; stats never change",
 		local _, code = Quests.Claim(p, bad, N)
 		expectEq(code, "UnknownQuest", "unknown " .. tostring(bad))
 	end
+	p.Tutorial = { Stage = "Roll", Rolls = {} } -- First Steps: finish the tutorial
 	local before = snap(p)
 	local _, notYet = Quests.Claim(p, "S1", N)
 	expectEq(notYet, "NotComplete", "not complete")
 	expectEq(snap(p), before, "unchanged")
-	p.RunsPlayed = 1
+	p.Tutorial = { Stage = "Gift" }
 	local stats = p.RunsPlayed .. p.BestWave .. tostring(p.TrialCleared) .. p.LastRewardRunId
 	expect(Quests.Claim(p, "S1", N), "claimed")
-	expectEq(p.Gold, 50, "gold paid")
+	expectEq(p.Gold, 500, "gold paid")
 	expect(find(Quests.View(p, N), "S1").Claimed, "view shows claimed")
 	local _, again = Quests.Claim(p, "S1", N)
 	expectEq(again, "AlreadyClaimed", "once")
@@ -304,8 +305,8 @@ test("quest claims pay their Reward bundle (Gold and Gems) once; rows show Gold,
 		expect(p.Gold == gold + reward.Gold and p.Gems == gems + reward.Gems, id .. " paid Gold and Gems")
 		refuse(p, id, N, "AlreadyClaimed", id .. " twice")
 	end
-	expectEq(p.Gold, 50 + 100 + 250, "story Gold")
-	expectEq(p.Gems, 50 + 10 + 20 + 50, "story Gems")
+	expectEq(p.Gold, 500 + 100 + 250, "story Gold")
+	expectEq(p.Gems, 50 + 500 + 20 + 50, "story Gems")
 	local view = Quests.View(p, N)
 	for _, q in Config.List do
 		local r = find(view, q.Id)

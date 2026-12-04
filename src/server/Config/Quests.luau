@@ -1,5 +1,5 @@
 -- Quest catalog (docs/_archive/MVP.md). Ids are never reused: they key saved claim flags.
---   Stat   = profile stat that drives progress (RunsPlayed, BestWave, TrialCleared)
+--   Stat   = profile stat that drives progress (RunsPlayed, BestWave, TrialCleared, TutorialDone)
 --   Daily  = true: progress is today's kill count (Daily.Kills) and resets each UTC day
 --   Weekly = "Kills" | "Runs": progress is this week's Weekly[counter]; resets each Monday 00:00 UTC
 --   Reward = Rules/Rewards bundle paid once (once per day or week for Daily and Weekly) *tune*
@@ -12,10 +12,10 @@ local List = table.freeze({
 	quest({
 		Id = "S1",
 		Name = "First Steps",
-		Desc = "Finish a Trial run",
+		Desc = "Finish the tutorial",
 		Goal = 1,
-		Stat = "RunsPlayed",
-		Reward = { Gold = 50, Gems = 10 },
+		Stat = "TutorialDone", -- derived (Rules/Quests): the tutorial reached its Gift stage, was skipped, or never ran
+		Reward = { Gold = 500, Gems = 500 }, -- the tutorial gift (Rules/Tutorial.GiftQuest)
 	}),
 	quest({
 		Id = "S2",

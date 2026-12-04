@@ -15,7 +15,7 @@ local REAL_ICONS = {
 	W1 = "IconGalaxyDie",
 	W2 = "IconChest",
 }
-local SECTION_ORDER = { "Daily", "Weekly", "Story" }
+local SECTION_ORDER = { "Story", "Daily", "Weekly" }
 -- Reward line Kind -> icon: a QuestSprites key, or the HUD coin / gem asset id (menus reuse the HUD currency icons).
 local REWARD_ICON = {
 	Gold = Sprites.Coin,
@@ -106,7 +106,7 @@ local function realRow(q)
 	}
 end
 
--- Meta.Quests (may be nil/malformed) grouped Daily, Weekly, Story by their Section.
+-- Meta.Quests (may be nil/malformed) grouped Story, Daily, Weekly by their Section.
 function QuestLogic.questRows(quests)
 	local buckets = { Daily = {}, Weekly = {}, Story = {} }
 	if type(quests) == "table" then

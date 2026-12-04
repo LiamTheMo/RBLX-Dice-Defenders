@@ -57,6 +57,11 @@ local function status(profile, quest, day: number, week: number): (number, boole
 		end
 		return math.min(quest.Goal, profile.Daily.Kills), profile.Daily.Claimed[quest.Id] == true
 	end
+	if quest.Stat == "TutorialDone" then
+		local t = profile.Tutorial
+		local done = t == nil or t.Stage == "Gift" or t.Stage == "Done"
+		return if done then 1 else 0, profile.Claimed[quest.Id] == true
+	end
 	local stat = profile[quest.Stat]
 	local value = if type(stat) == "boolean" then (if stat then 1 else 0) else stat
 	return math.min(quest.Goal, value), profile.Claimed[quest.Id] == true

@@ -342,7 +342,8 @@ local function tutorialTarget(name: string): any
 		if not (pa and sa and pb and sb) then
 			return nil
 		end
-		return { Rects = { { Position = pa, Size = sa }, { Position = pb, Size = sb } } }
+		BoardView.HighlightPair(a, b) -- the dice get an outline; Rects only place the instruction card
+		return { Models = true, Rects = { { Position = pa, Size = sa }, { Position = pb, Size = sb } } }
 	elseif name == "RollReveal" then
 		return ui.Roll.Shell.Bag:FindFirstChild("RollReveal")
 	elseif name == "ResultsContinue" then
@@ -351,19 +352,20 @@ local function tutorialTarget(name: string): any
 		return nil -- never dim a summary or the roll reveal
 	elseif name == "RollTile" or name == "PlayTile" then
 		found = ui.LobbyHud.Buttons[string.sub(name, 1, 4)]
+	elseif name == "QuestsTile" then
+		found = ui.LobbyHud.Quests
+	elseif name == "QuestClaim" then -- the First Steps row's CLAIM in the open Quests menu
+		local steps = ui.QuestLog._shell.Bag:FindFirstChild("Row_S1", true)
+		found = steps and steps:FindFirstChild("Claim", true)
 	elseif name == "RollMax" then
 		found = ui.Roll.Shell.Bag:FindFirstChild("RollMax", true)
 	else
 		local bag = ui.Play.Shell.Bag
-		if name == "ClaimButton" then
-			found = bag:FindFirstChild("Claim", true)
-		else -- SoloButton: the "Start" buttons are SOLO, CO-OP and the Duel queue
-			for _, d in bag:GetDescendants() do
-				local tag = d.Name == "Start" and d:FindFirstChild("Label")
-				if tag and tag.Text == "SOLO" then
-					found = d
-					break
-				end
+		for _, d in bag:GetDescendants() do -- SoloButton: the "Start" buttons are SOLO, CO-OP and the Duel queue
+			local tag = d.Name == "Start" and d:FindFirstChild("Label")
+			if tag and tag.Text == "SOLO" then
+				found = d
+				break
 			end
 		end
 	end

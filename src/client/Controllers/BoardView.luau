@@ -576,6 +576,45 @@ function BoardView.MergePair(): (number?, number?)
 	return nil, nil
 end
 
+-- Tutorial: outlines the two dice themselves (call every frame while the step shows; it clears itself a moment after the last call).
+local tutHighlights: { [number]: Highlight } = {}
+local tutToken = 0
+local function clearTutorial()
+	for cell, h in tutHighlights do
+		h:Destroy()
+		tutHighlights[cell] = nil
+	end
+end
+function BoardView.HighlightPair(a: number, b: number)
+	tutToken += 1
+	local token = tutToken
+	for cell, h in tutHighlights do
+		if cell ~= a and cell ~= b or not h.Parent then
+			h:Destroy()
+			tutHighlights[cell] = nil
+		end
+	end
+	for _, cell in { a, b } do
+		local die = dice[cell]
+		if die and die.model.Parent and not tutHighlights[cell] then
+			local h = Instance.new("Highlight")
+			h.Adornee = die.model
+			h.FillColor = Color3.fromRGB(255, 205, 60)
+			h.FillTransparency = 0.65
+			h.OutlineColor = Color3.fromRGB(255, 205, 60)
+			h.OutlineTransparency = 0
+			h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			h.Parent = die.model
+			tutHighlights[cell] = h
+		end
+	end
+	task.delay(0.25, function()
+		if token == tutToken then
+			clearTutorial()
+		end
+	end)
+end
+
 function BoardView.DieRect(cell: number): (Vector2?, Vector2?)
 	local die, camera = dice[cell], workspace.CurrentCamera
 	if not (die and camera and die.model.Parent) then
