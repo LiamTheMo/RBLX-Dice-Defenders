@@ -90,21 +90,52 @@ function TutorialView.new(find, toast)
 	})
 	local cardText = Parts.text(card, { Name = "Text", Size = UDim2.fromScale(1, 1), TextSize = 28 })
 
-	-- Choice cards: the first-join "Tutorial? Yes / No", and at wave 5 "Continue Tutorial? / Continue Game?".
-	local choice = Chrome.panel(layer, {
-		Name = "Choice",
+	-- The finish screen: shown once when the Gift stage ends (First Steps claimed); a tap anywhere closes it.
+	local done = UiKit.make("ScreenGui", {
+		Name = "TutorialDone",
+		ResetOnSpawn = false,
+		DisplayOrder = 10,
+		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None,
+		Enabled = false,
+	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local doneHit = UiKit.make("TextButton", {
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.fromScale(1, 1),
+	}, done)
+	local doneCard = Chrome.panel(doneHit, {
+		Name = "Card",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(420, 170),
-		Radius = 18,
-		Visible = false,
-		ZIndex = 5,
+		Size = UDim2.fromOffset(520, 230),
+		Radius = 20,
+		Active = true,
 	})
-	local title = Parts.text(
-		choice,
-		{ Name = "Title", Position = UDim2.fromOffset(12, 14), Size = UDim2.new(1, -24, 0, 50), TextSize = 36 },
+	Parts.text(
+		doneCard,
+		{ Position = UDim2.fromOffset(16, 26), Size = UDim2.new(1, -32, 0, 56), TextSize = 46, Text = "Congratulations!" },
 		3
 	)
+	Parts.text(doneCard, {
+		Position = UDim2.fromOffset(16, 98),
+		Size = UDim2.new(1, -32, 0, 36),
+		TextSize = 28,
+		Text = "You finished the tutorial",
+	})
+	Parts.text(doneCard, {
+		Position = UDim2.fromOffset(16, 168),
+		Size = UDim2.new(1, -32, 0, 28),
+		TextSize = 22,
+		Text = "Tap anywhere to continue",
+	})
+	doneHit.Activated:Connect(function()
+		done.Enabled = false
+	end)
+	local lastStage
 
 	local busy = false
 	local render
@@ -125,14 +156,6 @@ function TutorialView.new(find, toast)
 			end
 		end)
 	end
-	local endBtn = Parts.button(choice, { Name = "ContinueTutorial", Style = "Green", Label = "Yes", TextSize = 28 })
-	local goBtn = Parts.button(choice, { Name = "ContinueGame", Style = "Purple", Label = "No", TextSize = 28 })
-	endBtn.Activated:Connect(function()
-		request("End")
-	end)
-	goBtn.Activated:Connect(function()
-		request("Continue")
-	end)
 	-- Under the instruction at every step: the server hands over the missing starter dice and ends the tutorial.
 	local skipBtn = Parts.button(layer, {
 		Name = "SkipTutorial",
@@ -144,28 +167,9 @@ function TutorialView.new(find, toast)
 	skipBtn.AnchorPoint, skipBtn.ZIndex, skipBtn.Visible = Vector2.new(0.5, 0), 5, false
 	skipBtn.Label.ZIndex = 6
 	skipBtn.Activated:Connect(function()
+		lastStage = nil -- skipping is not finishing: no congratulations
 		request("Skip")
 	end)
-	local solo = false -- a lone button (co-op wave 5) is centred
-	local function layoutChoice(phone: boolean)
-		local bw, bh = if phone then 150 else 184, if phone then 46 else 60
-		choice.Size = UDim2.fromOffset(if phone then 340 else 420, if phone then 128 else 170)
-		title.TextSize = if phone then 26 else 36
-		for _, b in { endBtn, goBtn } do
-			b.Size = UDim2.fromOffset(bw, bh)
-			Parts.setButton(b, { Label = b.Label.Text })
-			b.AnchorPoint = Vector2.new(0.5, 1)
-		end
-		local y = UDim2.new(0, 0, 1, if phone then -14 else -18)
-		endBtn.Position = UDim2.new(0.27, 0, y.Y.Scale, y.Y.Offset)
-		goBtn.Position = UDim2.new(if solo then 0.5 else 0.73, 0, y.Y.Scale, y.Y.Offset)
-	end
-	local function setLabels(yes: string, no: string, noStyle: string)
-		Parts.setButton(endBtn, { Label = yes })
-		Parts.setButton(goBtn, { Label = no, Style = noStyle })
-	end
-
-	local lastPhone
 	-- The instruction sits a fifth up from the bottom; when that covers the target or its arrow it moves a fifth down from the top.
 	local function placeCard(avoid: { number }?)
 		local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
@@ -186,7 +190,7 @@ function TutorialView.new(find, toast)
 		local cardBottom = (if card.AnchorPoint.Y == 1 then H * 0.8 else H * 0.2 + ch)
 		skipBtn.Position = UDim2.fromOffset(W / 2, cardBottom + 8)
 	end
-	local steps, plain, choosing -- what this frame shows: { {target, words} }, an instruction-only line, or the choice
+	local steps, plain -- what this frame shows: { {target, words} } or an instruction-only line
 	local conn
 	conn = RunService.RenderStepped:Connect(function()
 		if not gui.Parent then
@@ -210,35 +214,23 @@ function TutorialView.new(find, toast)
 				target = nil -- the button is not on screen (a cutscene): show nothing, block nothing
 			end
 		end
-		gui.Enabled = target ~= nil or words ~= nil or choosing == true
+		gui.Enabled = target ~= nil or words ~= nil
 		if not gui.Enabled then
 			return
 		end
 		local phone = layer.AbsoluteSize.Y < UiKit.PHONE_H
 		local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
-		card.Visible = words ~= nil and not choosing
+		card.Visible = words ~= nil
 		skipBtn.Visible = card.Visible
 		if words and cardText.Text ~= words then
 			cardText.Text = words
 			card.Size = UDim2.fromOffset(Parts.measure(words, 28) + 56, if phone then 40 else 56)
 		end
 		cardText.TextSize = if phone then 20 else 28
-		if choosing and phone ~= lastPhone then
-			lastPhone = phone
-			layoutChoice(phone)
-		end
-		choice.Visible = choosing == true
 		ring.Visible, arrow.Visible = target ~= nil, target ~= nil
 		hand.Visible = false
 		for _, d in dims do
-			d.Visible = target ~= nil or choosing == true
-		end
-		if choosing then
-			dims[1].Position, dims[1].Size = UDim2.fromOffset(-OVER, -OVER), UDim2.new(1, 2 * OVER, 1, 2 * OVER)
-			for i = 2, 4 do
-				dims[i].Visible = false
-			end
-			return
+			d.Visible = target ~= nil
 		end
 		if not target then
 			placeCard(nil)
@@ -263,7 +255,8 @@ function TutorialView.new(find, toast)
 			if target.Models then -- loop: press on die 1, drag to die 2, lift, rest
 				local function centre(i: number): Vector2
 					local r = target.Rects[i]
-					return r.Position + r.Size / 2 - layer.AbsolutePosition
+					-- the rect is the die's base point; the model stands above it, so aim up at its body
+					return r.Position + r.Size / 2 - layer.AbsolutePosition - Vector2.new(0, r.Size.Y * 0.6)
 				end
 				local a, b = centre(1), centre(2)
 				local t = os.clock() % 2.4
@@ -328,11 +321,14 @@ function TutorialView.new(find, toast)
 		local meta, snap = NetClient.LastMeta, NetClient.Last
 		local tutorial = meta and meta.Tutorial
 		local phase = snap and snap.Phase
-		steps, plain, choosing = nil, nil, false
+		steps, plain = nil, nil
 		if not tutorial then
+			done.Enabled = done.Enabled or lastStage == "Gift"
+			lastStage = nil
 			return
 		end
 		local stage = tutorial.Stage
+		lastStage = stage
 		if phase == "Lobby" or phase == "Ended" then
 			if stage == "Roll" then
 				steps = {
@@ -369,13 +365,14 @@ function TutorialView.new(find, toast)
 					end
 				end
 			elseif stage == "Choose" then
-				choosing = true
-				title.Text = `Wave {tutorial.TargetWave} cleared!`
-				setLabels("Continue Tutorial", "Continue Game", "Purple")
-				local coop = snap.PlayerCount == 2 -- an End would end the shared run: only Continue is offered
-				solo = coop
-				endBtn.Visible, goBtn.Visible = not coop, true
-				lastPhone = nil
+				if snap.PlayerCount == 2 then
+					request("Continue") -- surrendering would end the shared run: the co-op run just goes on
+				else -- the run is frozen at the target wave: surrender it (flag, then the confirm) to finish the tutorial
+					steps = {
+						{ "SurrenderOk", "Tap Surrender" },
+						{ "SurrenderFlag", `Wave {tutorial.TargetWave} cleared! Tap the flag` },
+					}
+				end
 			end
 		end
 	end
