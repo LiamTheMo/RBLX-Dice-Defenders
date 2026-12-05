@@ -10,7 +10,7 @@ local Shared = require(script.Parent.Parent.SharedSprites)
 local BagLogic = require(script.Parent.BagLogic)
 
 local make = UiKit.make
-local PANEL_W, HEAD_H, PAD = 420, 64, 20
+local PANEL_W, HEAD_H, PAD = 450, 64, 20
 local STEP_H = 56
 local DICE_H = 250
 local CONFIRM_H = 60
@@ -115,13 +115,24 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		self:_setQty(self._cap)
 	end)
 
-	-- Dice (tablets only): a scrolling grid of owned dice of the tablet's rarity.
+	-- Dice (tablets only): a framed box holding the hint and a scrolling grid of owned dice of the tablet's rarity.
+	self._frame = Chrome.panel(panel, {
+		Name = "DiceFrame",
+		BackgroundColor3 = Color3.fromRGB(34, 34, 38),
+		NoGradient = true,
+		Radius = 14,
+		Rim = 3,
+		Position = UDim2.fromOffset(PAD, HEAD_H),
+		Size = UDim2.new(1, -2 * PAD, 0, 100),
+		Visible = false,
+		ZIndex = z + 1,
+	})
 	self._hint = Parts.text(panel, {
 		Name = "Hint",
 		Text = "",
 		TextSize = 24,
 		Size = UDim2.new(1, -2 * PAD, 0, 30),
-		Position = UDim2.fromOffset(PAD, HEAD_H),
+		Position = UDim2.fromOffset(PAD, HEAD_H + 3), -- inside the frame's top rim
 		ZIndex = z + 2,
 	}, 2)
 	local dice = make("ScrollingFrame", {
@@ -131,8 +142,8 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		ScrollBarThickness = 6,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		Position = UDim2.fromOffset(PAD, HEAD_H + 34),
-		Size = UDim2.new(1, -2 * PAD, 0, DICE_H),
+		Position = UDim2.fromOffset(PAD + 6, HEAD_H + 34),
+		Size = UDim2.new(1, -2 * PAD - 12, 0, DICE_H),
 		Visible = false,
 		ZIndex = z + 2,
 	}, panel)
@@ -142,7 +153,7 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, dice)
-	make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, dice) -- room for the rims, which a scroller clips
+	make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 20) }, dice) -- room for the rims, which a scroller clips; the right 20 px hold the scrollbar so it never covers a tile
 	self._dice = dice
 	self._dieButtons = {}
 	self._z = z
@@ -199,6 +210,7 @@ function QtyPopup:Open(opts)
 	Parts.setButton(self._confirm, { Label = opts.Confirm or "CONTINUE" })
 	local hasDice = opts.Dice ~= nil
 	self._dice.Visible = hasDice
+	self._frame.Visible = hasDice
 	self._hint.Visible = hasDice
 	self._hint.Text = if hasDice then "Pick the die to copy" else ""
 	if hasDice then
@@ -257,8 +269,9 @@ function QtyPopup:Open(opts)
 	-- top to bottom: [hint + dice], quantity row, confirm
 	local rows = if hasDice then math.max(1, math.ceil(#opts.Dice / 3)) else 0 -- 3 tiles per row
 	local diceH = math.min(DICE_H, rows * (DIE_H + DIE_GAP) + 8)
-	self._dice.Size = UDim2.new(1, -2 * PAD, 0, diceH)
-	local stepY = HEAD_H + (if hasDice then 34 + diceH + 10 else 8)
+	self._dice.Size = UDim2.new(1, -2 * PAD - 12, 0, diceH)
+	self._frame.Size = UDim2.new(1, -2 * PAD, 0, 34 + diceH + 8)
+	local stepY = HEAD_H + (if hasDice then 34 + diceH + 18 else 8)
 	self._stepRow.Position = UDim2.fromOffset(PAD, stepY)
 	self._confirm.Position = UDim2.new(0.5, -110, 0, stepY + STEP_H + 14)
 	self._panel.Size = UDim2.fromOffset(PANEL_W, stepY + STEP_H + 14 + CONFIRM_H + PAD)

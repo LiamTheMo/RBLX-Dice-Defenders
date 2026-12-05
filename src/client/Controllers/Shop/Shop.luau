@@ -96,6 +96,11 @@ function Shop.new(parent, deps)
 		end
 		task.delay(PRESS_COOLDOWN, flight.finish)
 		if action == "Prompt" then
+			-- Paid random item: the server's PlayerPolicy answer (Meta.RollAllowed; false until it arrives = fail closed)
+			if (offer :: any).RandomDie and not (NetClient.LastMeta and NetClient.LastMeta.RollAllowed == true) then
+				deps.toast("Not available in your region")
+				return
+			end
 			NetClient.Report("ShopPrompted")
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
 		else

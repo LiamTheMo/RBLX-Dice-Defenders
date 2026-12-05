@@ -1,6 +1,6 @@
 -- Tab player list: slides in from the right edge between the settings and Quests buttons. One row per player (rank
--- emblem, name, gems), scrollable. Lobby players list the lobby, players in a match list that match (server attribute
--- InMatch). Display only; the server sets the Rank / Gems / InMatch attributes.
+-- emblem, name, gems), scrollable. Lobby players list everyone in the server (players in a match read "In match"), players
+-- in a match list that match (server attribute InMatch). Display only; the server sets the Rank / Gems / InMatch attributes.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,7 +61,7 @@ local function rebuild(animate: boolean?)
 	local mine = Players.LocalPlayer:GetAttribute("InMatch") == true
 	local rows = {}
 	for _, player in Players:GetPlayers() do
-		if (player:GetAttribute("InMatch") == true) == mine then
+		if not mine or player:GetAttribute("InMatch") == true then -- the lobby sees everyone; a match sees only itself
 			table.insert(rows, player)
 		end
 	end
@@ -115,6 +115,14 @@ local function rebuild(animate: boolean?)
 		if mine then -- in a match the list shows each player's total damage instead of gems
 			text(frame, {
 				Text = NumberFormat.Compact(damage[player.UserId] or 0),
+				TextColor3 = Color3.fromRGB(255, 190, 90),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				Position = UDim2.new(1, -118, 0, 0),
+				Size = UDim2.new(0, 104, 1, 0),
+			})
+		elseif player:GetAttribute("InMatch") == true then -- seen from the lobby
+			text(frame, {
+				Text = "In match",
 				TextColor3 = Color3.fromRGB(255, 190, 90),
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Position = UDim2.new(1, -118, 0, 0),

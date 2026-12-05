@@ -33,6 +33,7 @@ local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
+local ShopRules = require(script.Parent.Shop)
 
 local Catalog = {}
 
@@ -235,6 +236,7 @@ function Catalog.Build(now: number?)
 					Rewards = Rewards.Lines(o.Grant),
 					Limit = o.Limit,
 					RandomDie = o.RandomDie, -- rarity of the extra random die, shown as a bullet
+					RandomPool = if o.RandomDie then ShopRules.RandomPool(o.RandomDie) else nil, -- its possible dice, equal odds (odds disclosure)
 					RollPotion = o.RollPotion, -- seconds of Roll Potion time
 					TabletPotion = o.TabletPotion, -- seconds of Tablet Potion time
 					FirstBonus = o.FirstBonus, -- the first purchase grants double Gems

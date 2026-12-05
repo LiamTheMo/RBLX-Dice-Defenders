@@ -20,8 +20,9 @@ Shop.MAX_RECEIPT_ID = 64 -- bytes of a stored PurchaseId
 Shop.Rng = Random.new() -- the random die of a RandomDie offer; tests swap it
 Shop.Now = os.time -- the clock RollPotion adds to; tests swap it
 
--- One random die id of `rarity` (sorted so a seeded Rng is repeatable).
-local function randomDie(rarity: string): string
+-- Every die a RandomDie offer can give: `rarity`, no boss drops, sorted (a seeded Rng is repeatable). The draw is uniform over
+-- this list, so each die's odds are 1 / #list: the Catalog publishes the list for the odds disclosure.
+local function randomPool(rarity: string): { string }
 	local ids = {}
 	for id, d in DiceConfig.Types do
 		if d.rarity == rarity and not bossOnly[id] then -- boss-drop Mythics never come from a bundle
@@ -29,6 +30,12 @@ local function randomDie(rarity: string): string
 		end
 	end
 	table.sort(ids)
+	return ids
+end
+Shop.RandomPool = randomPool
+
+local function randomDie(rarity: string): string
+	local ids = randomPool(rarity)
 	return ids[Shop.Rng:NextInteger(1, #ids)]
 end
 

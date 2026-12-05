@@ -347,6 +347,24 @@ function View:_drawHero(L, item, y: number)
 		bulletIcon(panel, b, 505 * fx, by, 28)
 		label(panel, "Bullet" .. i, b.Text, ROLE.bullet, L.bulletSize, textX, by, textW, 29, 0)
 	end
+	if item.RandomPool then -- paid random item: the possible outcomes and their odds must be one tap away before purchase
+		local odds = Parts.button(panel, {
+			Name = "Odds",
+			Style = "Purple",
+			Label = "ODDS DETAILS",
+			TextSize = 18,
+			Size = UDim2.fromOffset(170, 30),
+		})
+		odds.AnchorPoint = Vector2.new(0, 0.5)
+		odds.Position = UDim2.fromOffset(round(490 * fx), cy + 62)
+		odds.ZIndex, odds.Label.ZIndex = 30, 31
+		table.insert(
+			self._connsBuild,
+			odds.Activated:Connect(function()
+				self:_showOdds(item)
+			end)
+		)
+	end
 	local bw = L.heroBw
 	local btn = priceButton(
 		panel,
@@ -361,6 +379,147 @@ function View:_drawHero(L, item, y: number)
 		30
 	)
 	self:_buy(btn, item)
+end
+
+-- 100 / n as a percentage with up to four decimals, trailing zeros dropped: 3 -> "33.3333%", 4 -> "25%".
+local function oddsText(n: number): string
+	local s = string.format("%.4f", 100 / n)
+	s = string.gsub(s, "0+$", "")
+	s = string.gsub(s, "%.$", "")
+	return s .. "%"
+end
+
+-- Odds popup of a paid random item: every possible die with its probability (equal odds, so one line says it for the list).
+function View:_hideOdds()
+	if self._odds then
+		self._odds:Destroy()
+		self._odds = nil
+	end
+end
+
+function View:_showOdds(item)
+	self:_hideOdds()
+	local pool = item.RandomPool
+	local n = math.max(#pool, 1)
+	local z = 60
+	local back = make("TextButton", {
+		Name = "OddsBackdrop",
+		Text = "",
+		AutoButtonColor = false,
+		Active = true,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = z,
+	}, self._slot)
+	back.Activated:Connect(function()
+		self:_hideOdds()
+	end)
+	self._odds = back
+	local rounded = math.abs(tonumber(string.format("%.4f", 100 / n)) * n - 100) > 1e-9
+	local listH = math.min(n, 6) * 38
+	local panelH = 150 + listH + (if rounded then 34 else 0)
+	local panel = Chrome.panel(back, {
+		Name = "Panel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(380, panelH),
+		ZIndex = z + 1,
+		Radius = 18,
+	})
+	make("TextButton", { -- a tap on the panel must not reach the backdrop
+		Name = "Sink",
+		Text = "",
+		AutoButtonColor = false,
+		Active = true,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = z + 1,
+	}, panel)
+	Parts.text(panel, {
+		Name = "Title",
+		Text = string.upper(item.Name) .. " ODDS",
+		TextSize = 28,
+		Size = UDim2.new(1, -24, 0, 36),
+		Position = UDim2.fromOffset(12, 10),
+		ZIndex = z + 3,
+	}, 3)
+	Parts.text(panel, {
+		Name = "Sub",
+		Text = `Random die. Odds for each die listed below: {oddsText(n)}`,
+		TextSize = 18,
+		Size = UDim2.new(1, -24, 0, 26),
+		Position = UDim2.fromOffset(12, 50),
+		ZIndex = z + 3,
+	}, 2)
+	local list = make("ScrollingFrame", {
+		Name = "List",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(16, 84),
+		Size = UDim2.new(1, -32, 0, listH),
+		ZIndex = z + 2,
+	}, panel)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	for i, die in pool do
+		local row = make("Frame", {
+			Name = "Row" .. i,
+			BackgroundTransparency = 1,
+			LayoutOrder = i,
+			Size = UDim2.new(1, -8, 0, 38),
+			ZIndex = z + 3,
+		}, list)
+		local icon = Sprites.Dice[Sprites.DieArt[die.Id] or ""]
+		if icon then
+			pic(row, icon, 20, 19, 32, 32, z + 4, "Icon")
+		end
+		Parts.text(row, {
+			Name = "Name",
+			Text = die.Name,
+			TextSize = 22,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(46, 0),
+			Size = UDim2.new(1, -150, 1, 0),
+			ZIndex = z + 4,
+		}, 2)
+		Parts.text(row, {
+			Name = "Pct",
+			Text = oddsText(n),
+			TextSize = 22,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Position = UDim2.new(1, -100, 0, 0),
+			Size = UDim2.fromOffset(100, 38),
+			ZIndex = z + 4,
+		}, 2)
+	end
+	if rounded then
+		Parts.text(panel, {
+			Name = "Note",
+			Text = "Probabilities are rounded; the total of the displayed probabilities may not equal 100%.",
+			TextSize = 14,
+			TextWrapped = true,
+			Size = UDim2.new(1, -32, 0, 30),
+			Position = UDim2.fromOffset(16, 90 + listH),
+			ZIndex = z + 3,
+		}, 1)
+	end
+	local close = Parts.button(panel, {
+		Name = "Close",
+		Style = "Grey",
+		Label = "CLOSE",
+		TextSize = 26,
+		Size = UDim2.fromOffset(160, 44),
+	})
+	close.AnchorPoint = Vector2.new(0.5, 1)
+	close.Position = UDim2.new(0.5, 0, 1, -16)
+	close.ZIndex, close.Label.ZIndex = z + 3, z + 4
+	close.Activated:Connect(function()
+		self:_hideOdds()
+	end)
 end
 
 -- A card: Full offer panel (tall, text column right of the art) or a gem pack (short).

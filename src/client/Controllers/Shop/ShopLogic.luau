@@ -137,6 +137,15 @@ local function nameOf(catalog: any, line: any): string
 	return ""
 end
 
+-- The dice a random-die offer can give, each with its display name (equal odds: the View divides 100 by the count).
+local function randomPool(catalog: any, offer: any): { any }
+	local out = {}
+	for _, id in offer.RandomPool or {} do
+		table.insert(out, { Id = id, Name = nameOf(catalog, { Kind = "Die", Id = id }) })
+	end
+	return out
+end
+
 local function bullets(catalog: any, offer: any): { any }
 	local out = {}
 	for _, line in offer.Rewards do
@@ -199,6 +208,7 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 		Art = art,
 		Pile = pile,
 		Extra = if offer.RandomDie then "RandomDie" .. offer.RandomDie else nil, -- a bundle's second hero sprite (View ART key)
+		RandomPool = if offer.RandomDie then randomPool(data.Catalog, offer) else nil, -- { {Id, Name} } for the odds popup
 		Desc = descOf(offer, data),
 		Label = LABEL[status],
 		Enabled = status == "Ready",
