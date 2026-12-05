@@ -39,8 +39,8 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 			if profile.Tutorial and profile.Tutorial.Stage == "Play" then
 				Analytics.Onboarding(player, Analytics.Onboard.StarterDiceDone)
 			end
-		else
-			Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished) -- End / Continue ok
+		elseif action == "End" or action == "Continue" then
+			Analytics.TutorialRewardReady(player, profile)
 		end
 		ProfileService.MarkChanged(player)
 		if result then

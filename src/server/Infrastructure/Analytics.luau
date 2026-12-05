@@ -78,8 +78,8 @@ local ONBOARDING = {
 	"FirstMatchStarted",
 	"Wave5",
 	"TargetWave", -- the tutorial wave (was Wave10 while it was 10; same step number)
-	"TutorialFinished",
-	"GiftClaimed",
+	"RewardReady", -- the tutorial's gameplay is done (Tutorial.Finish): the First Steps reward waits to be claimed
+	"TutorialFinished", -- the reward was claimed: this is where the tutorial really ends
 }
 
 local function indexOf(list)
@@ -529,6 +529,15 @@ function Analytics.Onboarding(player: any, step: number): boolean
 	end
 	onboarding[player] = step
 	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name, nil)
+end
+
+-- The tutorial's gameplay just finished (Tutorial.Finish returned true). It only ends when the First Steps reward is claimed
+-- (handleClaimQuest sends TutorialFinished); a player who had claimed it already is Done now, so both steps go out together.
+function Analytics.TutorialRewardReady(player: any, profile: any)
+	Analytics.Onboarding(player, Analytics.Onboard.RewardReady)
+	if profile.Tutorial and profile.Tutorial.Stage == "Done" then
+		Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished)
+	end
 end
 
 -- A client moment reported through the Telemetry remote: `key` must be in Analytics.ClientKeys (validate with

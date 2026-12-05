@@ -62,8 +62,8 @@ One-time onboarding (`Analytics.Onboard`, step number = list position; forward o
 | 4 | FirstMatchStarted | MatchService.startMatch success | `Tutorial.Stage == "Play"` |
 | 5 | Wave5 | MatchService.tick (next to `Tutorial.ReachWave`) | Stage `Play` and `match.wavesCompleted >= 5` |
 | 6 | Wave10 | MatchService tick, where `Tutorial.ReachWave` returned true | Stage became `Choose` |
-| 7 | TutorialFinished | TutorialService.handle `End`/`Continue` ok | `Tutorial.Finish` true |
-| 8 | GiftClaimed | MatchService.handleClaimQuest where `Tutorial.Claimed` is true | Stage became `Done` |
+| 7 | RewardReady | MatchService tick and TutorialService.handle `End`/`Continue` ok (`Analytics.TutorialRewardReady`) | `Tutorial.Finish` true: the gameplay is done, the First Steps reward is unclaimed |
+| 8 | TutorialFinished | MatchService.handleClaimQuest where `Tutorial.Claimed` is true (also sent right after step 7 when the reward was already claimed) | Stage became `Done`: the tutorial ends at the claim |
 
 No spawn, countdown or teleport steps (engine lifecycle, drop-off ~0).
 

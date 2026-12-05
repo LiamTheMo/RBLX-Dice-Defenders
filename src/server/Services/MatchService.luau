@@ -538,7 +538,7 @@ local function settle(skipPlayer: Player?)
 			end
 			local finished = Tutorial.Finish(profile)
 			if finished then
-				Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished)
+				Analytics.TutorialRewardReady(player, profile)
 			end
 			local changed = finished or reached
 			if ok then
@@ -1042,7 +1042,7 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 			)
 		end
 		if gift then
-			Analytics.Onboarding(player, Analytics.Onboard.GiftClaimed)
+			Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished) -- the reward claim ends the tutorial
 		end
 		if kind == "Login" then
 			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
