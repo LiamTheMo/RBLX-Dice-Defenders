@@ -7,6 +7,7 @@
 -- One layout path (plan 1672x941 design: content 1068 x 507): vertical sizes scale by f = H / 507 (0.5 .. 1), horizontal ones by W / 1068,
 -- text never drops under 14 real px; under the f floor the stack scrolls. Panels / rows / chip / bar are Chrome (code), art is whole.
 
+local RunService = game:GetService("RunService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
@@ -159,6 +160,22 @@ function View:_drawFeatured(L, z: number)
 	local plateH = round(42 * f)
 	local plateTop = round(12 * f)
 	heading(panel, L, if self._rolling then ROLLING else self._featuredTitle, Pw / 2, plateTop, plateH, z + 1)
+	self._timer = nil
+	if self._period and self._featuredTitle == "FEATURED DICE" and not self._rolling then
+		self._timer = label(panel, L, { -- countdown to the next banner, top right of the panel
+			Name = "BannerTimer",
+			Text = "",
+			Base = 22,
+			Plain = "Changes in 29:59",
+			X = Pw - round(112 * f) - 6,
+			Y = plateTop + plateH / 2,
+			W = round(224 * f),
+			H = round(30 * f),
+			Color = Color3.fromRGB(190, 200, 225),
+			Z = z + 1,
+		})
+		self:_updateTimer()
+	end
 	local list = self._featuredIds
 	local last, hole = 0, false
 	for i = 1, 3 do
@@ -633,6 +650,17 @@ function View.new(slot)
 	end
 	self._rebuild = rebuild
 	table.insert(self._conns, slot:GetPropertyChangedSignal("Size"):Connect(rebuild))
+	local acc = 0
+	table.insert(
+		self._conns,
+		RunService.Heartbeat:Connect(function(dt) -- the banner countdown ticks about once a second
+			acc += dt
+			if acc >= 0.5 then
+				acc = 0
+				self:_updateTimer()
+			end
+		end)
+	)
 	rebuild()
 	return self
 end
@@ -640,6 +668,19 @@ end
 function View:SetPool(pool: string)
 	self._pool = pool
 	self._rebuild()
+end
+
+-- Seconds between banner changes (Catalog.Roll.FeaturedPeriod); the server rotates on multiples of it from the epoch.
+function View:SetBannerPeriod(period: number?)
+	self._period = if type(period) == "number" and period > 0 then period else nil
+end
+
+function View:_updateTimer()
+	local timer, period = self._timer, self._period
+	if timer and timer.Parent and period then
+		local left = math.ceil(period - workspace:GetServerTimeNow() % period)
+		timer.Text = string.format("Changes in %d:%02d", left // 60, left % 60)
+	end
 end
 
 function View:SetFeatured(list, title: string?)

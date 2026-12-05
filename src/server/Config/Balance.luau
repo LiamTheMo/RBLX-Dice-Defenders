@@ -37,6 +37,10 @@ Balance.GoldPerGem = 1.5 -- gold per gem of a wave: slightly more than the gems
 local function drop(item, from, startPct, perWavePct, maxPct)
 	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
 end
+-- Boss dice (Config/Dice M03-M05): clearing a boss wave past wave 50 drops that boss's Mythic with this chance in percent,
+-- StartPct on wave From, plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
+Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
+Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
 Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
 	drop("TabletCommon", 1, 4, 0.2, 30),

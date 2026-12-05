@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Balance = require(script.Parent.Parent.Config.Balance)
+local CoopWaves = require(script.Parent.Parent.Config.CoopWaves)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local Passes = require(script.Parent.Parent.Config.Passes)
@@ -80,6 +81,7 @@ local searchSince: { [Player]: number } = {} -- server time each searching playe
 local catalog = Catalog.Build(os.time()) -- the same display catalogue for every player
 local featuredSlot = RollConfig.FeaturedSlot(os.time())
 local lastTick = 0
+local lastScorePush = 0 -- the Damage list refreshes about once a second
 local runRng = Random.new()
 local gemsCache = { waves = -1, total = 0 } -- Formulas.RewardGems loops every wave: recompute only when a wave was cleared
 local function runGems(waves: number): number
@@ -89,6 +91,44 @@ local function runGems(waves: number): number
 	return gemsCache.total
 end
 local rollRng = Random.new() -- server-only: every Roll draw
+-- Tablet drops rolled wave by wave for the run in progress (the HUD's loot feed); settle pays exactly these.
+local loot = { runId = -1, wave = 0, totals = {}, dice = {}, log = {} } -- totals/log by player: {[tabletId] = n} / { {Wave, Id, Count} }
+local function rollLoot()
+	if loot.runId ~= match.runId then
+		loot = { runId = match.runId, wave = 0, totals = {}, dice = {}, log = {} }
+	end
+	while loot.wave < match.wavesCompleted do
+		loot.wave += 1
+		for _, player in participants do
+			local profile = ProfileService.Get(player)
+			local log = loot.log[player] or {}
+			loot.log[player] = log
+			local gems = math.floor(
+				Formulas.WaveGems(loot.wave) * (1 + (if match.friendBonus then Balance.CoopFriendGemBonus else 0))
+			)
+			table.insert(log, { Wave = loot.wave, Id = "Gems", Count = gems }) -- display only: settle pays from Formulas
+			table.insert(log, { Wave = loot.wave, Id = "Gold", Count = Formulas.WaveGold(loot.wave) })
+			local die = if profile and CoopWaves.IsBoss(loot.wave)
+				then Quests.BossDieDrop(loot.wave, match.bossByWave[loot.wave])
+				else nil
+			if die then
+				local won = loot.dice[player] or {}
+				won[die] = (won[die] or 0) + 1
+				loot.dice[player] = won
+				table.insert(log, { Wave = loot.wave, Id = die, Count = 1 })
+			end
+			local drops = if profile then Quests.WaveDrops(loot.wave, profile.TabletPotionUntil > os.time()) else nil
+			if drops then
+				local totals = loot.totals[player] or {}
+				for id, count in drops do
+					totals[id] = (totals[id] or 0) + count
+					table.insert(log, { Wave = loot.wave, Id = id, Count = count })
+				end
+				loot.totals[player] = totals
+			end
+		end
+	end
+end
 local rollForce = {} -- [userId] = {Rarity, Left}: an admin's forced rarity for that player's next rolls; memory only, dropped when they leave
 local lastDay = Quests.Day(os.time()) -- UTC day of the last Meta day-change check
 local waveReported: { [Player]: number } = {} -- analytics: highest WAVE_STEPS index sent this run (keeps tick cheap)
@@ -115,7 +155,13 @@ local function boardView(seat)
 	local view = {}
 	for i = 1, Balance.BoardCells do
 		local die = seat.board[i]
-		view[i] = if die then { T = die.type, P = die.pip, L = if die.lockedBy then true else nil } else false
+		view[i] = if die
+			then {
+				T = die.type,
+				P = die.pip,
+				L = if die.lockedBy or (die.lockedUntil and match.lastNow < die.lockedUntil) then true else nil,
+			}
+			else false
 	end
 	return view
 end
@@ -197,7 +243,19 @@ local function snapshot(player: Player)
 	if match.mode ~= "Duel" then -- the HUD's gem box: gems earned so far, and what this wave pays when cleared (Duels pay differently)
 		out.RunGems = runGems(match.wavesCompleted)
 		out.WaveGems = Formulas.WaveGems(math.max(1, match.wave)) -- wave 0 (before the first spawn) would read as a boss wave
+		out.Loot = if loot.runId == match.runId then loot.log[player] else nil -- every tablet dropped so far this run
 	end
+	local scores = {} -- the in-game player list: only the players of this match, with their total damage
+	for _, member in participants do
+		local at = seatFor(member)
+		if at then
+			table.insert(
+				scores,
+				{ UserId = member.UserId, Damage = math.floor(Match.Seat(match, at).damageDealt or 0) }
+			)
+		end
+	end
+	out.Scores = scores
 	out.Mode = match.mode
 	out.CanSurrender = match.phase == "Playing" -- every mode: the HUD flag
 	out.Lives = match.lives
@@ -252,6 +310,14 @@ local function snapshot(player: Player)
 end
 
 local function push(player: Player)
+	-- Read by the client's Tab list (rank icon, name, gems); InMatch keeps lobby and in-game players apart.
+	local profile = ProfileService.Get(player)
+	if profile then
+		local dr = profile.Rating.DR
+		player:SetAttribute("Rank", Rating.RankOf(dr).Name .. Rating.TierOf(dr))
+		player:SetAttribute("Gems", profile.Gems)
+	end
+	player:SetAttribute("InMatch", match ~= nil and match.phase ~= "Ended" and seatFor(player) ~= nil) -- a finished match is back to the lobby list
 	Net.Fire("State", player, snapshot(player))
 end
 
@@ -454,16 +520,17 @@ local function settle(skipPlayer: Player?)
 		if profile then
 			local seat = Match.Seat(match, index)
 			local before = Analytics.Snap(profile)
-			local ok, bundle =
-				Quests.SettleRun(
-						profile,
-						match.runId,
-						match.wavesCompleted,
-						match.kills,
-						os.time(),
-						seat.deck,
-						if match.friendBonus then Balance.CoopFriendGemBonus else nil
-					)
+			local ok, bundle = Quests.SettleRun(
+				profile,
+				match.runId,
+				match.wavesCompleted,
+				match.kills,
+				os.time(),
+				seat.deck,
+				if match.friendBonus then Balance.CoopFriendGemBonus else nil,
+				if loot.runId == match.runId then loot.totals[player] or {} else nil,
+				if loot.runId == match.runId then loot.dice[player] or {} else nil
+			)
 			local reached = Tutorial.ReachWave(profile, match.wavesCompleted)
 			if reached then
 				Analytics.Onboarding(player, Analytics.Onboard.TargetWave)
@@ -1269,6 +1336,13 @@ local function tick()
 			ProfileService.MarkChanged(player)
 			task.spawn(ProfileService.SaveNow, player)
 		end
+	end
+	if match.mode ~= "Duel" then
+		rollLoot()
+	end
+	if match.phase == "Playing" and now - lastScorePush >= 1 then
+		lastScorePush = now
+		pushAll()
 	end
 	settle()
 	flush()

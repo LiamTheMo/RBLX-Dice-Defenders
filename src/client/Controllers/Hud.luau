@@ -54,6 +54,7 @@ local MAX_SCALE = 1.5
 local BAR_K = 717 / 660 -- status bar art (660x74) scaled uniformly
 local SLOT_K = 158 / 140 -- upgrade tile art (128x140) scaled uniformly
 local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 158, 12
+local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = 347, 122
 local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
 local GEAR_ART, GEAR_HIT, GEAR_RIGHT, GEAR_Y = 52, 88, 64.5, 51 -- the lobby gear exactly
@@ -381,58 +382,20 @@ local function build()
 		Size = UDim2.fromOffset(660 * BAR_K, 74 * BAR_K),
 		LayoutOrder = 1,
 	}, top)
-	ui.Wave = text(ui.Bar, { Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K) }, 48, 190 * BAR_K)
+	ui.WaveClip = make("Frame", { -- clips the old and new wave number while one rolls up into the other
+		Name = "WaveClip",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K),
+		Size = UDim2.fromOffset(190 * BAR_K, 64 * BAR_K),
+	}, ui.Bar)
+	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
 	ui.MP = text(ui.Bar, {
 		Name = "MpText", -- MpFlight's coin target
 		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),
 		TextColor3 = CYAN,
 	}, 48, 190 * BAR_K)
-	make("ImageLabel", {
-		Name = "Divider",
-		BackgroundTransparency = 1,
-		Image = Sprites.Hud.GameDivider,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(430 * BAR_K, 37 * BAR_K),
-		Size = UDim2.fromOffset(8 * BAR_K, 40 * BAR_K),
-	}, ui.Bar)
-	-- Gem box right of the status bar (child of the bar, so it scales and hides with it): the gems earned this run, and a
-	-- small "+n" on the icon's top right for what the current wave pays. Hidden in a Duel (the server sends none).
-	local GEM_H = 74 * BAR_K
-	ui.GemBox = make("ImageLabel", { -- the status bar art, 9-sliced across its middle so only the width changes
-		Name = "GemBox",
-		BackgroundTransparency = 1,
-		Image = Sprites.Hud.GameBar,
-		ScaleType = Enum.ScaleType.Slice,
-		SliceCenter = Rect.new(40, 30, 620, 44),
-		SliceScale = BAR_K,
-		Position = UDim2.new(1, 12, 0, 0),
-		Size = UDim2.fromOffset(170 * BAR_K, GEM_H),
-		Visible = false,
-	}, ui.Bar)
-	make("ImageLabel", {
-		Name = "GemIcon",
-		BackgroundTransparency = 1,
-		Image = Sprites.Gem,
-		ScaleType = Enum.ScaleType.Fit,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(38 * BAR_K, 40 * BAR_K),
-		Size = UDim2.fromOffset(46 * BAR_K, 46 * BAR_K),
-		ZIndex = 3,
-	}, ui.GemBox)
-	ui.GemWave = text(ui.GemBox, {
-		Name = "WaveGems",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromOffset(38 * BAR_K + 8, 16 * BAR_K),
-		TextColor3 = Color3.fromRGB(120, 255, 140),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 5,
-	}, 24, 90 * BAR_K)
-	ui.GemWave.AnchorPoint = Vector2.new(0, 0.5)
-	ui.GemTotal = text(ui.GemBox, {
-		Name = "GemTotal",
-		Position = UDim2.fromOffset(111 * BAR_K, 36 * BAR_K), -- centred between the icon and the box's right edge
-		ZIndex = 4,
-	}, 38, 90 * BAR_K)
 	ui.Hearts = make("Frame", {
 		Name = "Hearts",
 		BackgroundTransparency = 1,
@@ -486,7 +449,12 @@ local function build()
 	ui.WaitBox, ui.Wait =
 		line(top, { Name = "DuelWait", LayoutOrder = 3, Visible = false }, RatingLogic.WAITING_TEXT, 24)
 	ui.NextWaveBox, ui.NextWave =
-		line(top, { Name = "NextWave", LayoutOrder = 5, Visible = false }, "", 26, Color3.fromRGB(255, 60, 60))
+		line(ui.Root, { -- centred over the hotbar group (its centre sits 12 px right of the screen's)
+			Name = "NextWave",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 12, 1, -(SLOT_H * GROUP_K + 28 + 6)),
+			Visible = false,
+		}, "", 26, Color3.fromRGB(255, 60, 60))
 	-- The countdown and the wave dots float on the scene: no panel behind them.
 	local function unframe(strip: Frame)
 		strip.BackgroundTransparency = 1
@@ -514,7 +482,7 @@ local function build()
 		FillDirection = Enum.FillDirection.Horizontal,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, TRACK_GAP),
 	}, ui.TrackBox)
 	unframe(ui.TrackBox)
 
@@ -783,10 +751,10 @@ local function buildTrack(snap)
 		end
 	end
 	local k = ui.Scale.Scale * GROUP_K
-	local dotSize, bossSize = math.max(14, math.ceil(8 / k)), math.max(38, math.ceil(22 / k))
+	local dotSize, bossSize = math.max(22, math.ceil(13 / k)), math.max(38, math.ceil(22 / k))
 	local items = WaveTrackLogic.window(snap.Wave, snap.BossPlan)
 	local function width(list)
-		local w = 32 + 8 * (#list - 1)
+		local w = 32 + TRACK_GAP * (#list - 1)
 		for _, it in list do
 			w += if it.Boss then bossSize else dotSize
 		end
@@ -892,6 +860,27 @@ local function flashVignette()
 	end
 end
 
+-- The wave number scrolls up into the next one (the old text leaves through the top, the new one comes from below).
+local function rollWave(str: string)
+	local old = ui.Wave.Text
+	if old == str then
+		return
+	end
+	local ghost = if old ~= "" and ui.Bar.Visible then ui.Wave:Clone() else nil
+	setText(ui.Wave, str)
+	if not ghost then
+		return
+	end
+	local info = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	ghost.Parent = ui.WaveClip
+	TweenService:Create(ghost, info, { Position = UDim2.fromScale(0.5, -0.5) }):Play()
+	task.delay(0.35, function()
+		ghost:Destroy()
+	end)
+	ui.Wave.Position = UDim2.fromScale(0.5, 1.5)
+	TweenService:Create(ui.Wave, info, { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+end
+
 local function render(snap)
 	local lives = if snap.Phase == "Playing" and type(snap.Lives) == "number" then snap.Lives else nil
 	if lives and lastLives and lives < lastLives then
@@ -908,11 +897,8 @@ local function render(snap)
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
-	setText(ui.Wave, HudLogic.waveText(snap.Wave))
+	rollWave(HudLogic.waveText(snap.Wave))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
-	ui.GemBox.Visible = snap.RunGems ~= nil
-	setText(ui.GemTotal, HudLogic.gemsText(snap.RunGems))
-	setText(ui.GemWave, HudLogic.waveGemsText(snap.WaveGems))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)
 	ui.OpponentBox.Visible = vis.Bar and duel.Show

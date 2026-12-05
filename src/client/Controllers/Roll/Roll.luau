@@ -96,6 +96,8 @@ function Roll.new(parent, deps)
 			view:SetNotice("starter")
 			return
 		end
+		local catalog = NetClient.LastCatalog
+		view:SetBannerPeriod(catalog and catalog.Roll and catalog.Roll.FeaturedPeriod)
 		view:SetFeatured(RollLogic.featured(pool))
 		view:SetOdds(RollLogic.oddsRows(pool))
 		view:SetPity(if pool then { Count = pity, Max = pool.Pity.Max, Rarity = pool.Pity.Rarity } else nil)

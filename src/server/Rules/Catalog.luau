@@ -208,6 +208,7 @@ function Catalog.Build(now: number?)
 		},
 		Roll = {
 			MaxCount = RollConfig.MaxCount, -- ROLL MAX buys at most this many
+			FeaturedPeriod = RollConfig.FeaturedPeriod, -- seconds between banner changes (the Roll menu's countdown)
 			Pools = map(RollConfig.Pools, function(pool)
 				return {
 					Id = pool.Id,

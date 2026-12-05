@@ -171,6 +171,44 @@ local scale = {
 		vault.interest = ramp(c, 7, vault.interest, 0.003)
 		return { vault = vault }
 	end,
+	-- L03..L06 / M03..M05 (not released yet; *tune* guesses): the fill bonuses rise with class, the Mythic effects by step.
+	L03 = function(c)
+		local fill = table.clone(Dice.Types.L03.rowFill)
+		fill.bonus = ramp(c, 7, fill.bonus, 0.02)
+		return { rowFill = fill }
+	end,
+	L04 = function(c)
+		local fill = table.clone(Dice.Types.L04.colFill)
+		fill.bonus = ramp(c, 7, fill.bonus, 0.05)
+		return { colFill = fill }
+	end,
+	L05 = function(c)
+		local fill = table.clone(Dice.Types.L05.boardFill)
+		fill.bonus = ramp(c, 7, fill.bonus, 0.03)
+		return { boardFill = fill }
+	end,
+	L06 = function(c)
+		local v = table.clone(Dice.Types.L06.variety)
+		v.perType = ramp(c, 7, v.perType, 0.005)
+		return { variety = v }
+	end,
+	M03 = function(c)
+		return {
+			gavel = {
+				locks = pick(c, 2, { { 12, 3 } }),
+				lockFor = pick(c, 5, { { 12, 6 }, { 15, 7 } }),
+				coopBonus = ramp(c, 9, 1.00, 0.04),
+				coopSpeed = ramp(c, 9, 0.60, 0.02),
+				coopFor = pick(c, 8, { { 12, 9 }, { 15, 10 } }),
+			},
+		}
+	end,
+	M04 = function(c)
+		return { harlequin = { dice = pick(c, 2, { { 12, 3 } }), coopPips = pick(c, 2, { { 12, 3 } }) } }
+	end,
+	M05 = function(c)
+		return { marauder = { grunts = pick(c, 6, { { 12, 8 }, { 15, 10 } }), coopMp = pick(c, 2, { { 12, 3 } }) } }
+	end,
 	S01 = function(c)
 		local fire = table.clone(Dice.Types.S01.wyrmfire)
 		fire.every = pick(c, 12, { { 15, 9 } })
@@ -332,6 +370,33 @@ local shown = {
 	end,
 	L11 = function(v)
 		return { { "MP Bonus", pct(v.vault.interest), "%" }, { "Power Up Discount", pct(v.vault.powerUpDiscount), "%" } }
+	end,
+	L03 = function(v)
+		return { { "Row Bonus", pct(v.rowFill.bonus), "%" } }
+	end,
+	L04 = function(v)
+		return { { "Column Bonus vs Bosses", pct(v.colFill.bonus), "%" } }
+	end,
+	L05 = function(v)
+		return { { "Full Board Bonus", pct(v.boardFill.bonus), "%" } }
+	end,
+	L06 = function(v)
+		return { { "Per Die Type", pct(v.variety.perType), "%" }, { "Max Types", v.variety.max } }
+	end,
+	M03 = function(v)
+		return {
+			{ "Duel Locks", v.gavel.locks },
+			{ "Lock Time", v.gavel.lockFor, "s" },
+			{ "Co-op Damage", pct(v.gavel.coopBonus), "%" },
+				{ "Co-op Speed", pct(v.gavel.coopSpeed), "%" },
+				{ "Co-op Time", v.gavel.coopFor, "s" },
+		}
+	end,
+	M04 = function(v)
+		return { { "Duel Targets", v.harlequin.dice }, { "Co-op Pips", v.harlequin.coopPips } }
+	end,
+	M05 = function(v)
+		return { { "Duel Grunts", v.marauder.grunts }, { "Co-op MP", v.marauder.coopMp, " Summons" } }
 	end,
 	S01 = function(v)
 		return {

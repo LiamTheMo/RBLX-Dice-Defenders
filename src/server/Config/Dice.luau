@@ -353,6 +353,68 @@ Dice.Pending = table.freeze({
 		doom = frozen({ every = 30, pct = 0.10, bossPct = 0.025 }),
 		description = "Every 30 s deals 10% of current health to every enemy (2.5% on bosses).",
 	}),
+	-- Board-fill Legendaries (L03-L06, rules in Rules/NewDice/Ascended): a bonus that switches on when a row, a column or the
+	-- whole 5 x 3 board is full. Past wave `from` each bonus also grows `perWave` per wave cleared, uncapped: together the four
+	-- are the deck that keeps pace with the enemy HP curve out to wave 500 (tools/balance_sim, decks in docs/NEW_DICE_L03_M05.md).
+	-- Numbers are *tune*.
+	L03 = frozen({ -- 16000
+		name = "Meridian",
+		rarity = "Legendary",
+		base = 16000,
+		rate = 1.00,
+		rowFill = frozen({ bonus = 0.40, from = 70, perWave = 0.018, speed = 0.15 }),
+		description = "While its whole row is full, every die in that row deals +40% damage and attacks 15% faster.",
+	}),
+	L04 = frozen({ -- 16000
+		name = "Pillar",
+		rarity = "Legendary",
+		base = 16000,
+		rate = 1.00,
+		colFill = frozen({ bonus = 1.00, from = 70, perWave = 0.031, speed = 0.15 }),
+		description = "While its whole column is full, every die in that column attacks 15% faster and deals +100% damage to Brutes and Bosses.",
+	}),
+	L05 = frozen({ -- 15000
+		name = "Mosaic",
+		rarity = "Legendary",
+		base = 15000,
+		rate = 1.00,
+		boardFill = frozen({ bonus = 0.60, from = 70, perWave = 0.031, speed = 0.25 }),
+		description = "While all 15 cells are full, every die you own deals +60% damage and attacks 25% faster.",
+	}),
+	L06 = frozen({ -- 15000
+		name = "Pantheon",
+		rarity = "Legendary",
+		base = 15000,
+		rate = 1.00,
+		variety = frozen({ perType = 0.10, max = 5, from = 70, perWave = 0.0007, speedPerType = 0.04 }),
+		description = "Every die you own deals +10% damage and attacks 4% faster for each different die type on your board (up to 5).",
+	}),
+	-- Boss Mythics (M03-M05): the effect fires when two of the die are merged together. Duel: a hit on the opponent's board; Co-op / Solo:
+	-- a boon for your own. They drop from bosses past wave 50 (Balance.BossDieDrop), never from Roll.
+	M03 = frozen({ -- 9000
+		name = "Gavel",
+		rarity = "Mythic",
+		base = 9000,
+		rate = 1.00,
+		gavel = frozen({ locks = 2, lockFor = 5, coopBonus = 1.00, coopSpeed = 0.60, coopFor = 8 }),
+		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5 s. Co-op: all your dice deal double damage and attack 60% faster for 8 s.",
+	}),
+	M04 = frozen({ -- 9000
+		name = "Harlequin",
+		rarity = "Mythic",
+		base = 9000,
+		rate = 1.00,
+		harlequin = frozen({ dice = 2, coopPips = 2 }),
+		description = "Merge two Harlequins: Duel knocks the opponent's 2 highest-pip dice down to a lower pip. Co-op: your 2 lowest-pip dice gain 2 pips.",
+	}),
+	M05 = frozen({ -- 9000
+		name = "Marauder",
+		rarity = "Mythic",
+		base = 9000,
+		rate = 1.00,
+		marauder = frozen({ grunts = 6, coopMp = 2 }),
+		description = "Merge two Marauders: Duel sends 6 Grunts into the opponent's lane. Co-op: pays 2 Summons' worth of MP.",
+	}),
 })
 
 -- Released dice: ids moved from Pending to Types (art, Display + DiceAssets rows, rule in Rules/NewDice and a

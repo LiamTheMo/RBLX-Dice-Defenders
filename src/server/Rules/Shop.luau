@@ -7,6 +7,13 @@ local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local Rating = require(script.Parent.Rating)
 local Rewards = require(script.Parent.Rewards)
 
+local Balance = require(script.Parent.Parent.Config.Balance)
+
+local bossOnly = {}
+for _, id in Balance.BossDice do
+	bossOnly[id] = true
+end
+
 local Shop = {}
 
 Shop.MAX_RECEIPT_ID = 64 -- bytes of a stored PurchaseId
@@ -17,7 +24,7 @@ Shop.Now = os.time -- the clock RollPotion adds to; tests swap it
 local function randomDie(rarity: string): string
 	local ids = {}
 	for id, d in DiceConfig.Types do
-		if d.rarity == rarity then
+		if d.rarity == rarity and not bossOnly[id] then -- boss-drop Mythics never come from a bundle
 			table.insert(ids, id)
 		end
 	end

@@ -131,6 +131,29 @@ function Quests.DropPct(drop: any, wave: number): number
 	return math.min(drop.MaxPct, drop.StartPct + drop.PerWavePct * (wave - drop.From))
 end
 
+-- The Mythic a cleared boss wave `wave` drops (id) or nil: past wave 50, Balance.BossDieDrop chance, only for a released die.
+function Quests.BossDieDrop(wave: number, variant: string?): string?
+	local cfg, id = Balance.BossDieDrop, if variant then Balance.BossDice[variant] else nil
+	if id == nil or Dice.Types[id] == nil or wave < cfg.From then
+		return nil
+	end
+	local pct = math.min(cfg.MaxPct, cfg.StartPct + cfg.PerWavePct * (wave - cfg.From))
+	return if Quests.Rng:NextNumber() * 100 < pct then id else nil
+end
+
+-- {[tabletId] = count} dropped by the one cleared wave `wave` (every tablet rolls once), or nil when nothing dropped.
+function Quests.WaveDrops(wave: number, boosted: boolean?): { [string]: number }?
+	local mul = if boosted then Balance.TabletPotionMul else 1
+	local items = nil
+	for _, drop in Balance.TabletDrops do
+		if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
+			items = items or {}
+			items[drop.Item] = (items[drop.Item] or 0) + 1
+		end
+	end
+	return items
+end
+
 -- {[tabletId] = count} for the waves 1..`waves` of a run (each wave rolls every tablet once), or nil when nothing dropped.
 function Quests.TabletDrops(waves: number, boosted: boolean?): { [string]: number }?
 	local mul = if boosted then Balance.TabletPotionMul else 1
@@ -159,7 +182,9 @@ function Quests.SettleRun(
 	kills: any,
 	now: any,
 	deck: { string }?,
-	gemBonus: number? -- e.g. 0.15 for +15% run gems
+	gemBonus: number?, -- e.g. 0.15 for +15% run gems
+	drops: { [string]: number }?, -- the tablets already rolled wave by wave (none = a table, even empty); nil rolls them here
+	dieDrops: { [string]: number }? -- boss Mythics rolled wave by wave
 ): (boolean, any)
 	if not Validate.IsInt(kills, 0, MAX_KILLS_PER_RUN) then
 		return false, "BadKills"
@@ -182,7 +207,10 @@ function Quests.SettleRun(
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,
 		Xp = if xp > 0 then xp else nil,
-		Items = Quests.TabletDrops(waves, profile.TabletPotionUntil > now),
+		Dice = if dieDrops and next(dieDrops) then dieDrops else nil,
+		Items = if drops
+			then (if next(drops) then drops else nil)
+			else Quests.TabletDrops(waves, profile.TabletPotionUntil > now),
 	}
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then

@@ -10,6 +10,7 @@
 --   Timers(env, state, die, ab, now, reach)                       once per die per Step
 --   Tick(env, state, now, dt)                                     once per Step
 --   Discount(seat) -> fraction                                    off Power Up prices (Abilities.PowerUpDiscount takes the max)
+--   Merge(state, index, cell, now, typeId)                        two dice of `typeId` were merged into `cell` of seat `index`
 --   Kill(state, enemy, gain) -> extraMp?, seat?, cell?            as an enemy dies (gain = its base MP); first group to answer pays
 -- `extra` is a per-shot table the groups fill with compact client fields; Match copies it onto the F record (Stamp).
 -- Server only: nothing here reads client input. Hooks must not yield and must not leave state that outlives the match.
@@ -20,8 +21,9 @@ local Rares = require(script.Rares)
 local MythicSecret = require(script.MythicSecret)
 local Epics = require(script.Epics)
 local Legendaries = require(script.Legendaries)
+local Ascended = require(script.Ascended)
 
-local GROUPS = { Commons, Rares, MythicSecret, Epics, Legendaries } -- Legendaries after Epics: Sunder's cap trims the chunk Epics' pctHit added
+local GROUPS = { Commons, Rares, MythicSecret, Epics, Legendaries, Ascended } -- Legendaries after Epics: Sunder's cap trims the chunk Epics' pctHit added
 
 local dice = {}
 
@@ -79,11 +81,11 @@ function dice.Attach(Abilities)
 		return nil
 	end
 	-- Attack-speed fraction a die gets on top of its auras (Surge); Match adds it to Formulas.Period's aura.
-	function Abilities.Speed(die, now)
+	function Abilities.Speed(die, now, seat, cell)
 		local bonus = 0
 		for _, group in GROUPS do
 			if group.Speed then
-				bonus += group.Speed(die, now)
+				bonus += group.Speed(die, now, seat, cell)
 			end
 		end
 		return bonus
@@ -97,6 +99,10 @@ function dice.Attach(Abilities)
 			end
 		end
 		return best
+	end
+	-- Two dice of `typeId` were merged into `cell` of seat `index` (Gavel, Harlequin, Marauder).
+	function Abilities.Merge(state, index, cell, now, typeId)
+		each("Merge", state, index, cell, now, typeId)
 	end
 	function Abilities.Stamp(rec, extra)
 		for key, value in extra do

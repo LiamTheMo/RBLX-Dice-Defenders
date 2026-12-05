@@ -2,7 +2,14 @@
 -- Odds are basis points per rarity for one roll (they sum to 10000); the dice of a rarity are every Config/Dice entry
 -- of that rarity, drawn uniformly. Pity: a roll after Pity.Max - 1 in a row without a Pity.Rarity die is one of them
 -- (the counter resets on any). Featured lists grantable ids only.
+local Balance = require(script.Parent.Balance)
 local Dice = require(script.Parent.Dice)
+
+-- Boss-drop Mythics (Balance.BossDice) come only from bosses: never in a pool, never featured.
+local bossOnly = {}
+for _, id in Balance.BossDice do
+	bossOnly[id] = true
+end
 
 local Roll = {}
 
@@ -24,7 +31,9 @@ local function pool(def)
 		end
 	end
 	for id in Dice.Types do
-		table.insert(ids, id)
+		if not bossOnly[id] then
+			table.insert(ids, id)
+		end
 	end
 	table.sort(ids)
 	for _, id in ids do
@@ -68,29 +77,26 @@ Roll.VipDiscountPct = 10 -- VIP game pass perk: percent off every roll price
 Roll.LuckMul = 1.5
 Roll.LuckRarities = table.freeze({ Legendary = true, Mythic = true, Secret = true })
 
--- The Featured dice rotate: every FeaturedPeriod seconds a new FeaturedCount of the pool's Legendary and Mythic dice, picked
--- by a shuffle seeded with the slot number, so every server shows the same ones. Display only: odds never change.
+-- The Featured dice rotate: every FeaturedPeriod seconds a new banner of two Legendary dice and, in the middle, one Mythic,
+-- picked by a shuffle seeded with the slot number, so every server shows the same ones. Display only: odds never change.
 Roll.FeaturedPeriod = 1800
 Roll.FeaturedCount = 3
 function Roll.FeaturedSlot(now: number): number
 	return math.floor(now / Roll.FeaturedPeriod)
 end
 function Roll.FeaturedAt(from, now: number): { string }
-	local ids = {}
-	for _, rarity in { "Legendary", "Mythic" } do
-		for _, id in from.ByRarity[rarity] or {} do
-			table.insert(ids, id)
-		end
-	end
-	if #ids <= Roll.FeaturedCount then
+	local legendary, mythic = table.clone(from.ByRarity.Legendary or {}), table.clone(from.ByRarity.Mythic or {})
+	if #legendary < 2 or #mythic < 1 then
 		return table.clone(from.Featured)
 	end
 	local rng = Random.new(Roll.FeaturedSlot(now))
-	for i = #ids, 2, -1 do
-		local j = rng:NextInteger(1, i)
-		ids[i], ids[j] = ids[j], ids[i]
+	for _, list in { legendary, mythic } do
+		for i = #list, 2, -1 do
+			local j = rng:NextInteger(1, i)
+			list[i], list[j] = list[j], list[i]
+		end
 	end
-	return table.move(ids, 1, Roll.FeaturedCount, 1, {})
+	return { legendary[1], mythic[1], legendary[2] } -- the middle slot is always a Mythic
 end
 
 local byId = {}

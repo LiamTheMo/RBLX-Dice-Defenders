@@ -113,6 +113,7 @@ function Match.New(
 		nextWaveAt = now + Balance.FirstWaveDelay,
 		bossAt = nil,
 		bossCount = 0, -- bosses spawned so far
+		bossByWave = {}, -- [wave] = the boss variant that spawned on it (Balance.BossDieDrop)
 		nextBossVariant = Bosses.Roll(runId, 1, nil), -- the upcoming boss, fixed until it spawns (shown in advance)
 		queue = {},
 		carriedHp = CoopWaves.InitialHp,
@@ -379,6 +380,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		end
 	end
 	local typeId = if forge then board[from].type else seat.deck[state.rng:NextInteger(1, #seat.deck)]
+	local mergedType = board[from].type -- both dice are this type (CheckMerge); Gavel / Harlequin / Marauder fire on it
 	local ok, mergeCode = Board.Merge(board, from, to, typeId)
 	if not ok then
 		return false, mergeCode
@@ -386,6 +388,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	local now = state.lastNow
 	seat.merges = (seat.merges or 0) + 1
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
+	Abilities.Merge(state, index or 1, to, now, mergedType)
 	if forge then
 		eventMarker(state, index, forgeCell, forge.type, { TransformedCell = to }) -- the merged die kept its type
 		local cfg = Match.DieCfg(seat, forge.type).forge
@@ -430,6 +433,7 @@ end
 local function takeBossVariant(state): string
 	local variant = state.nextBossVariant
 	state.bossCount += 1
+	state.bossByWave[state.wave] = variant -- the loot roll reads which boss a wave had
 	state.nextBossVariant = Bosses.Roll(state.runId, state.bossCount + 1, variant)
 	return variant
 end
@@ -788,6 +792,10 @@ local function releaseLocks(state)
 	for _, seat in { state, state.partner } do
 		for cell = 1, Balance.BoardCells do
 			local die = seat.board[cell]
+			if die and die.lockedUntil and state.lastNow >= die.lockedUntil then
+				die.lockedUntil = nil -- a timed lock (Gavel) ran out
+				state.out.dirty = true
+			end
 			if die and die.lockedBy then
 				if alive == nil then
 					alive = {}
@@ -870,7 +878,7 @@ local function attack(state, seat, index: number, now: number)
 	end
 	for cell = 1, Balance.BoardCells do
 		local die = seat.board[cell]
-		if die and die.lockedBy then
+		if die and (die.lockedBy or (die.lockedUntil and now < die.lockedUntil)) then
 			die.cd = math.max(die.cd, now) -- a locked die neither fires nor banks shots
 		elseif die then
 			local cfg = Match.DieCfg(seat, die.type)
@@ -878,7 +886,7 @@ local function attack(state, seat, index: number, now: number)
 			local ab = cfg
 			Abilities.Timers(abilityEnv, state, die, ab, now, reachable)
 			local tier = seat.tiers[die.type] or 1 -- a die off the deck (only a spec places one) is tier 1
-			local period = Formulas.Period(die.type, die.pip, (auras[cell] or 0) + Abilities.Speed(die, now))
+			local period = Formulas.Period(die.type, die.pip, (auras[cell] or 0) + Abilities.Speed(die, now, seat, cell))
 			local twinshot = die.type == "C04"
 			local showProjectile = cfg.rarity == "Common" or FEATURED_VFX[die.type]
 			local attacks = 0
@@ -962,7 +970,9 @@ local function attack(state, seat, index: number, now: number)
 					end
 					local extra = {} -- compact client fields of the new dice rules (Rules/NewDice)
 					amount = Abilities.Amount(abilityEnv, state, die, ab, target, amount, extra)
+					local hpBefore = target.hp
 					damage(state, target, amount)
+					seat.damageDealt = (seat.damageDealt or 0) + math.min(amount, math.max(0, hpBefore)) -- no overkill
 					if target.hp <= 0 and not target.lastHit then
 						target.lastHit = { seat = index, cell = cell, ab = ab } -- kill attribution (Rules/NewDice)
 					end

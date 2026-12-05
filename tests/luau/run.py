@@ -20,6 +20,7 @@ on PATH; Aftman cannot pin it. Without it, print a bundle
 and run it in Studio's command bar or through the Studio MCP.
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -84,7 +85,14 @@ def build_bundle(spec: Path) -> str:
     chunks.append(
         "__runSpec({name}, function()\n{source}\nend)\n".format(name=json.dumps(spec.name), source=spec_source)
     )
-    return "\n".join(chunks)
+    bundle = "\n".join(chunks)
+    # `-- @release L03 M03` in a spec releases those Config/Dice.Pending dice for this bundle only (dice whose art is not built
+    # yet cannot be in the real RELEASED list, but their rules still need tests).
+    match = re.search(r"^-- @release ([A-Z0-9 ]+)$", spec_source, re.M)
+    if match:
+        ids = ", ".join(json.dumps(i) for i in match.group(1).split())
+        bundle = bundle.replace("local RELEASED = {", "local RELEASED = { " + ids + ",", 1)
+    return bundle
 
 
 def main() -> int:
