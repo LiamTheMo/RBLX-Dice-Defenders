@@ -139,6 +139,13 @@ local WAVE_STEPS = {
 	{ 20, Analytics.Steps.Match.Wave20 },
 	{ 50, Analytics.Steps.Match.Wave50 },
 }
+local MILESTONES = { -- analytics Waves funnel: post-tutorial wave milestones (only one world exists, so no world check)
+	{ 10, Analytics.Steps.Waves.Wave10 },
+	{ 30, Analytics.Steps.Waves.Wave30 },
+	{ 50, Analytics.Steps.Waves.Wave50 },
+	{ 70, Analytics.Steps.Waves.Wave70 },
+}
+local milestoneReported: { [Player]: number } = {}
 local RARITY_RANK = { Epic = 1, Legendary = 2, Mythic = 2, Secret = 2 } -- Roll funnel: 1 = EpicPlus, 2 = LegendaryPlus
 local CLAIM_REASON = {
 	Quest = Analytics.Reason.QuestClaim,
@@ -646,6 +653,7 @@ local function onRemoving(player: Player)
 	pendingResult[player] = nil
 	returning[player] = nil
 	waveReported[player] = nil
+	milestoneReported[player] = nil
 	Analytics.Forget(player)
 end
 
@@ -698,6 +706,7 @@ local function startMatch(player, partner): (boolean, string?)
 	botState = nil
 	duelEndedAt = nil
 	table.clear(waveReported)
+	table.clear(milestoneReported)
 	match = Match.New(
 		newRunId(profile, otherProfile),
 		Random.new(),
@@ -1332,6 +1341,14 @@ local function tick()
 				end
 			end
 			waveReported[player] = reported
+			if not profile.Tutorial or profile.Tutorial.Stage == "Done" then -- tutorial matches are not milestones
+				local m = milestoneReported[player] or 0
+				while m < #MILESTONES and match.wavesCompleted >= MILESTONES[m + 1][1] do
+					m += 1
+					Analytics.Funnel(player, Analytics.Funnels.Waves, MILESTONES[m][2])
+				end
+				milestoneReported[player] = m
+			end
 		end
 		if profile and Tutorial.ReachWave(profile, match.wavesCompleted) then
 			Analytics.Onboarding(player, Analytics.Onboard.TargetWave)

@@ -78,6 +78,7 @@ the open one (or open one); each step once per traversal; the last step closes i
 | Match | 1 | Started | startMatch success, per participant | f1 `"Solo"`/`"Coop"` |
 | Match | 2-5 | Wave5, Wave10, Wave20, Wave50 | MatchService.tick, per participant | keep a local reported-set per run; dedupe makes repeats free but they count as drops |
 | Match | 6 | Ended | settle, per participant | f1 result (`Lost`/`Aborted`), f2 `"Solo"`/`"Coop"` |
+| Waves | 1-4 | Wave10, Wave30, Wave50, Wave70 | MatchService.tick, per participant, only after the tutorial is Done (the one world) | |
 | Duel | 1 | Searching | handleQueueDuel `on == true` ok | |
 | Duel | 2 | Started | beginDuel, per human | f1 `"Bot"`/`"Human"` |
 | Duel | 3 | Ended | settle Duel branch | f1 Outcome, f2 Why (`Forfeit`, `Surrender`, `EarlyForfeit`...) |
@@ -91,7 +92,7 @@ the open one (or open one); each step once per traversal; the last step closes i
 Custom event (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
 (settle, once per player), f1 `Solo`/`Coop`, f2 `Lost`/`Aborted`. It carries the wave distribution the funnel cannot.
 
-Funnel count: 5 recurring + onboarding = 6 of 10. Match is a Funnel step list, not an event per wave.
+Funnel count: 6 recurring + onboarding = 7 of 10. Match is a Funnel step list, not an event per wave.
 
 ### Gateway remote (only where the server cannot see the moment)
 

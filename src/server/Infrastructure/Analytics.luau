@@ -70,6 +70,7 @@ local FUNNELS = {
 	Duel = { "Searching", "Started", "Ended" },
 	Roll = { "Opened", "Bought", "EpicPlus", "LegendaryPlus" },
 	Login = { "Offered", "Claimed" },
+	Waves = { "Wave10", "Wave30", "Wave50", "Wave70" }, -- post-tutorial wave milestones (the one world); see MatchService.tick
 }
 local ONBOARDING = {
 	"Joined",
