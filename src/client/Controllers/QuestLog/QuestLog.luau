@@ -128,20 +128,8 @@ function QuestLog.new(parent, deps)
 		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
 	})
 	claimAllBtn.AnchorPoint, claimAllBtn.ZIndex, claimAllBtn.Visible = Vector2.new(0.5, 0.5), content.ZIndex + 6, false
-	claimAllBtn.Interactable = false -- the hit button below takes the tap
-	local claimAllHit = UiKit.make("TextButton", {
-		Name = "Hit",
-		BackgroundTransparency = 1,
-		Text = "",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
-		ZIndex = claimAllBtn.ZIndex + 4,
-		Selectable = false,
-	}, claimAllBtn)
-	UiKit.wire(claimAllHit, function(state)
-		claimAllBtn:SetAttribute("DebugState", if state == "Normal" then nil else state)
-	end)
+	claimAllBtn.Label.ZIndex = claimAllBtn.ZIndex + 1 -- the label was built under the old ZIndex and would sit behind the art
+	claimAllBtn.Selectable = false
 
 	-- Mockup split (1068 x 507 content): toolbar 52, list panel from y 61, detail panel 302 wide. Achievements draw their cards bare.
 	local function layout()
@@ -170,7 +158,7 @@ function QuestLog.new(parent, deps)
 		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
 		claimAllBtn.Visible = footer > 0
 		claimAllBtn.Position = UDim2.fromOffset(leftW / 2, H - 4 - btnH / 2)
-		claimAllHit.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH)
+		claimAllBtn.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH) -- the button itself is the hit box
 		detailPanel.Position = UDim2.fromOffset(leftW + gap, 4)
 		detailPanel.Size = UDim2.fromOffset(detailW, H - 8)
 		detailSlot.Size = UDim2.fromOffset(detailW, H - 8)
@@ -388,7 +376,7 @@ function QuestLog.new(parent, deps)
 	detail:OnAction(function(_, model)
 		claim(model.ClaimId, model.Action.Enabled)
 	end)
-	claimAllHit.Activated:Connect(claimAll)
+	claimAllBtn.Activated:Connect(claimAll)
 	achievements:SetEmptyText("No achievements found")
 	mastery:SetEmptyText("No dice found")
 
@@ -403,13 +391,17 @@ function QuestLog.new(parent, deps)
 		toolbar:SetOptions(if tab == 1 then OPTIONS elseif tab == 3 then ACH_OPTIONS else MASTERY_OPTIONS, default)
 		toolbar:SetCount(nil)
 		layout() -- the Achievements tab draws no list panel
-		quests:SetVisible(tab == 1)
-		mastery:SetVisible(tab == 2)
-		achievements:SetVisible(tab == 3)
 		if tab == 1 then
 			selected = nil
 		end
+		-- Hide all, feed the new tab its rows while it is still hidden, then show it: one rebuild instead of one per resize.
+		quests:SetVisible(false)
+		mastery:SetVisible(false)
+		achievements:SetVisible(false)
 		renderTab()
+		quests:SetVisible(tab == 1)
+		mastery:SetVisible(tab == 2)
+		achievements:SetVisible(tab == 3)
 	end
 
 	shell:SetTabs({

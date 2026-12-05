@@ -73,6 +73,20 @@ local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle4, 0.9, 0.5, 14 },
 }
 
+-- Starter Pack art: a pile of what the pack holds, built from real sprites (Frost die, chest, coins, gems, potion).
+-- { sprite, dx, dy from the art centre (design px), box, rotation, z }; later entries draw on top at equal z.
+local STARTER_PILE = {
+	{ Sprites.Dice.Frost, -92, -20, 66, -12, 26 },
+	{ Q.Potion, 96, -14, 56, 10, 26 },
+	{ Q.IconChest, 0, -4, 124, 0, 27 },
+	{ ICON.Gold, -112, 50, 30, -20, 28 },
+	{ ICON.Gold, -84, 56, 36, 10, 29 },
+	{ ICON.Gold, -58, 46, 28, -6, 28 },
+	{ ICON.Gems, 62, 54, 36, 8, 29 },
+	{ ICON.Gems, 94, 36, 30, -14, 28 },
+	{ ICON.Gems, 118, 56, 24, 18, 28 },
+}
+
 local K = 1 -- real px per design px of the current build
 
 local round = UiKit.round
@@ -290,7 +304,6 @@ function View:_drawHero(L, item, y: number)
 	for _, g in { { 0, 330 }, { 0, 250 } } do -- warm glow behind the art, kept inside the panel
 		glow(panel, glowKey(item.Art, "GlowLegendary"), artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8)), 25)
 	end
-	local nh = math.floor(ShopSprites.HeroArt.Size.Y / 1.5) -- never above native at 2560x1440 (scale 1.5): 211 x 121
 	if ART[item.Art] and item.Art ~= "HeroArt" then
 		if ART[item.Extra] then -- a bundle: its tablet and its random die side by side
 			pic(panel, ART[item.Art], artCx - 62 * fx, cy + 2, 150 * fx, 150, 26, "Art")
@@ -299,7 +312,9 @@ function View:_drawHero(L, item, y: number)
 			art(panel, ART[item.Art], item.Pile, artCx, cy + 2, 300 * fx, 150, 26)
 		end
 	else
-		pic(panel, ART.HeroArt, artCx, cy + 2, 400 * fx, nh, 26, "Art")
+		for _, o in STARTER_PILE do
+			pic(panel, o[1], artCx + o[2], cy + o[3], o[4], o[4], o[6], "Art").Rotation = o[5]
+		end
 	end
 	sparkles(panel, artCx, cy, 330 * fx, 158, 27)
 	local function rule(x: number)

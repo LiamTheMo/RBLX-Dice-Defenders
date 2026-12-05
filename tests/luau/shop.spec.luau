@@ -93,7 +93,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	for _, b in leg.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
-	expectEq(table.concat(text, "|"), "Chest:1 Legendary Tablet|Dice3:1 Random Legendary Die", "tablet and random die")
+	expectEq(table.concat(text, "|"), "Chest:1 Mythic Tablet|Dice3:1 Random Mythic Die", "tablet and random die")
 end)
 
 test("one page contains every pack, the Roll Potion text and upcoming features", function()
