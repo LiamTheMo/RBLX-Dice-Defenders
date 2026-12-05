@@ -151,6 +151,9 @@ function Catalog.Build(now: number?)
 		Daily = {
 			Days = map(Daily.Days, function(d)
 				local lines = Rewards.Lines(d.Reward)
+				for rarity, n in d.Random or {} do -- display only: which die is drawn at claim time
+					table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+				end
 				for _, kind in { "RollPotion", "TabletPotion" } do -- display: seconds of potion time
 					if d.Potions and d.Potions[kind] then
 						table.insert(lines, { Kind = kind, Amount = d.Potions[kind] })

@@ -42,7 +42,7 @@ end
 test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local want = {
 		Starter = { "Robux", 399 },
-		LegBundle = { "Robux", 499 },
+		MythBundle = { "Robux", 499 },
 		Gems400 = { "Robux", 99 },
 		Gems1200 = { "Robux", 249 },
 		Gems3500 = { "Robux", 699 },
@@ -64,7 +64,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	}
 	local created = {
 		Starter = 3738128753,
-		LegBundle = 3738128771,
+		MythBundle = 3738128771,
 		Gems400 = 3738121902,
 		Gems1200 = 3738121987,
 		Gems3500 = 3738122006,
@@ -97,8 +97,8 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	expect(starter.Grant.Dice.R01 == 1, "Starter grants one R01")
 	expect(ShopConfig.ById.Gems3500.Grant.Gems == 3500, "gem pack grants its Gems")
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
-	local leg = ShopConfig.ById.LegBundle
-	expect(leg.RandomDie == "Legendary" and leg.Grant.Items.TabletLegendary == 1, "Legendary bundle")
+	local leg = ShopConfig.ById.MythBundle
+	expect(leg.RandomDie == "Mythic" and leg.Grant.Items.TabletMythic == 1, "Mythic bundle")
 	expect(ShopConfig.ById.RollPot5.RollPotion == 5 * ShopConfig.ById.RollPot1.RollPotion, "5 potions are 5x the time")
 end)
 
@@ -121,7 +121,7 @@ end)
 
 test("Buy: UnknownOffer, NotAvailable, Insufficient and Overflow leave the profile deep-equal", function()
 	refused(profile(1000, 1000), "Nope", "UnknownOffer")
-	for _, id in { "Starter", "Gems400", "LegBundle", "Gold5k", "RollPot1", "TabLeg1" } do
+	for _, id in { "Starter", "Gems400", "MythBundle", "Gold5k", "RollPot1", "TabLeg1" } do
 		refused(profile(1e9, 1e9), id, "NotAvailable") -- Robux offers never go through Buy
 	end
 	refused(profile(1000, 99), "TabCommon10", "Insufficient")
@@ -146,22 +146,22 @@ test("economy: a currency offer never turns into more of a currency; only Robux 
 	end
 end)
 
-test("RandomDie: the Legendary bundle grants its tablet and one Legendary die, chosen by the server Rng", function()
-	local bundle = ShopConfig.ById.LegBundle
+test("RandomDie: the Mythic bundle grants its tablet and one Mythic die, chosen by the server Rng", function()
+	local bundle = ShopConfig.ById.MythBundle
 	local seen = {}
 	for seed = 1, 40 do
 		Shop.Rng = Random.new(seed)
 		local p = profile(0, 0)
 		local io = newIo({ true })
 		expectEq(Shop.Process(p, bundle, "r" .. seed, io), "PurchaseGranted", "granted")
-		expectEq(p.Items.TabletLegendary, 1, "one Legendary Tablet")
+		expectEq(p.Items.TabletMythic, 1, "one Mythic Tablet")
 		local got, count = nil, 0
 		for id, entry in p.Dice do
-			if Dice.Types[id].rarity == "Legendary" then
+			if Dice.Types[id].rarity == "Mythic" then
 				got, count = id, count + 1
 			end
 		end
-		expectEq(count, 1, "exactly one Legendary die")
+		expectEq(count, 1, "exactly one Mythic die")
 		seen[got] = true
 	end
 	Shop.Rng = Random.new()

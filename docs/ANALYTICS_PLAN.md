@@ -190,7 +190,7 @@ SettleRun/DuelSettle.Run) is the riskiest part; the funnel hooks beside them are
 3. Admin grants: confirmed excluded; should Admin test accounts also be excluded from all analytics (e.g. by UserId)?
 4. Per-die roll results (which die was pulled) are not logged (only totals) to keep cardinality low. Want a `RollPull`
    custom event with f1 rarity?
-5. The Starter / Legendary Bundle: one IAP event per granted currency with sku = offer id. OK, or one event with a fixed
+5. The Starter / Mythic Bundle: one IAP event per granted currency with sku = offer id. OK, or one event with a fixed
    bundle currency?
 6. Does the client `PromptProductPurchase` also raise `MarketplaceService.PromptProductPurchaseFinished` on the server?
    Unverified. If yes, a server hook would replace the Prompted gateway key for Robux offers; the plan uses the gateway.

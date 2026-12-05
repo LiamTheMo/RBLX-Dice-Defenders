@@ -105,14 +105,25 @@ end
 
 -- Claimable once per UTC day after LastDay. A claim the day after LastDay continues
 -- the streak (after Day 7 comes Day 1); a missed day starts again at Day 1.
-local function claimLogin(profile, now: number): (boolean, string?)
+local function claimLogin(profile, now: number): (boolean, string?, any?)
 	local login, today = profile.Login, Quests.Day(now)
 	if today <= login.LastDay then
 		return false, "AlreadyClaimed" -- also a clock behind LastDay or a far-future LastDay
 	end
 	local streak = if login.LastDay == today - 1 then login.Streak % 7 + 1 else 1
 	local day = Daily.Days[streak]
-	local ok, code = Rewards.Apply(profile, day.Reward)
+	local bundle = day.Reward
+	if day.Random then -- the dice are drawn now, so the same bundle is what the client animates
+		bundle = table.clone(bundle)
+		bundle.Dice = table.clone(bundle.Dice or {})
+		for rarity, n in day.Random do
+			for _ = 1, n do
+				local die = Shop.RandomDie(rarity)
+				bundle.Dice[die] = (bundle.Dice[die] or 0) + 1
+			end
+		end
+	end
+	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
 		return false, code
 	end
@@ -125,7 +136,7 @@ local function claimLogin(profile, now: number): (boolean, string?)
 		end
 	end
 	login.Streak, login.LastDay = streak, today
-	return true, nil
+	return true, nil, if day.Random then bundle else nil
 end
 
 -- Routes one ClaimQuest id. Codes: BadTime, UnknownQuest, AlreadyClaimed,

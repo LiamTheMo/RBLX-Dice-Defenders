@@ -5,6 +5,7 @@
 local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
 local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
+local Logic = require(Effects.Dice.DiceVfxLogic)
 local Wiring = require(Effects.DiceWiring)
 
 local IDS = {}
@@ -15,6 +16,9 @@ table.sort(IDS)
 
 local function travelOf(id: string): any
 	local p: any = Dice.profiles[id]
+	if p.schema == 2 then -- schema 2: the flight beat adapted exactly as the runtime does
+		return Logic.toTravel(p.beats.flight, "Full", false)
+	end
 	return if p.travelFor then p.travelFor(0.3) else p.travel
 end
 
@@ -34,7 +38,7 @@ end)
 test("no profile moves its launch or travel origin (origin lives only in ctx.cf / ctx.from)", function()
 	for _, id in IDS do
 		local p: any = Dice.profiles[id]
-		for name, layer in (if p.launch then p.launch.layers else {}) do
+		for name, layer in (if p.launch then p.launch.layers else {}) do -- schema 2 has no launch table
 			expect(layer.offset == nil and layer.offsetX == nil, id .. ".launch." .. name .. " has no offset")
 		end
 		local t = travelOf(id)

@@ -120,6 +120,8 @@ local function rewardRec(r): (any, Color3?)
 		return Bag.PotionTablet
 	elseif kind == "Crystals" then
 		return Bag.IconCrystals
+	elseif kind == "RandomDie" then
+		return Bag["RandomDie" .. tostring(r.Id)] or ROLL
 	end
 	local art = Sprites.Dice[Sprites.DieArt[r.Id]]
 	if art then

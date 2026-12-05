@@ -16,7 +16,7 @@ local TextService = game:GetService("TextService")
 
 local make = UiKit.make
 
-local W, H = 1068, 582 -- Full content box
+local W, H = 800, 582 -- content box: the widest piece (strip 785) plus a small margin; everything is centred on W / 2
 local CX = W / 2
 local Z = 22 -- the shell's Content slot
 local MIN_HIT = 44 -- real px

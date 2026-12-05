@@ -75,7 +75,7 @@ test("days: the Catalog calendar maps onto the view's reward kinds and fits the 
 	local days = DailyLogic.days(catalogDays)
 	expectEq(#days, 7, "day count")
 	local viewKinds =
-		{ Coins = true, Gems = true, Potion = true, Die = true, Crystals = true, RollPotion = true, TabletPotion = true }
+		{ Coins = true, Gems = true, Potion = true, Die = true, RandomDie = true, Crystals = true, RollPotion = true, TabletPotion = true }
 	for i, day in days do
 		expectEq(day.Day, i, "order " .. i)
 		expectEq(#day.Rewards, #catalogDays[i].Rewards, "nothing dropped " .. i)

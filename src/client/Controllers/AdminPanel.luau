@@ -7,8 +7,9 @@ local MUTED = Color3.fromRGB(166, 182, 208)
 local SURFACE = Color3.fromRGB(32, 44, 66)
 local ACCENT = Color3.fromRGB(50, 101, 166)
 local DANGER = Color3.fromRGB(148, 48, 66)
-local KINDS = { "Gold", "Gems", "Xp", "MP", "Dice", "Items", "Cosmetics" }
-local BY_ID = { Dice = true, Items = true, Cosmetics = true }
+local KINDS = { "Gold", "Gems", "Xp", "MP", "Dice", "Items", "Cosmetics", "Passes" }
+local BY_ID = { Dice = true, Items = true, Cosmetics = true, Passes = true }
+local ONE_ONLY = { Cosmetics = true, Passes = true } -- no amount: a single grant or removal
 local MESSAGES = {
 	AdminBusy = "An earlier edit is still running.",
 	Forbidden = "This account has no admin access.",
@@ -88,6 +89,19 @@ local function row(parent, height, order)
 	return frame
 end
 
+local function header(parent, text, order)
+	make("TextLabel", parent, {
+		Size = UDim2.new(1, -8, 0, 24),
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+		Text = text,
+		TextColor3 = INK,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 17,
+		Font = Enum.Font.GothamBold,
+	})
+end
+
 local function mount(player)
 	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 		Name = "PlayerAdminPanel",
@@ -132,6 +146,7 @@ local function mount(player)
 		BorderSizePixel = 0,
 	})
 	stack(content)
+	header(content, "Player", 0)
 	local targetRow = row(content, 40, 1)
 	local target = field(targetRow, "Roblox user ID", UDim2.new(0.63, -6, 1, 0))
 	local online = button(targetRow, "In this server", UDim2.fromScale(0.37, 1))
@@ -142,7 +157,7 @@ local function mount(player)
 
 	local kindFrame = make("Frame", content, {
 		Size = UDim2.new(1, -6, 0, 72),
-		LayoutOrder = 3,
+		LayoutOrder = 5,
 		BackgroundTransparency = 1,
 	})
 	make("UIGridLayout", kindFrame, {
@@ -150,14 +165,15 @@ local function mount(player)
 		CellPadding = UDim2.fromOffset(5, 5),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
-	local editRow = row(content, 40, 4)
+	header(content, "Edit inventory", 4)
+	local editRow = row(content, 40, 6)
 	local item = field(editRow, "Catalog ID", UDim2.new(0.47, -6, 1, 0))
 	local browse = button(editRow, "Browse", UDim2.new(0.29, -6, 1, 0))
 	local amount = field(editRow, "Amount", UDim2.fromScale(1, 1))
 	amount.Text = "1"
 	local items = make("ScrollingFrame", content, {
 		Size = UDim2.new(1, -6, 0, 138),
-		LayoutOrder = 5,
+		LayoutOrder = 7,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -167,20 +183,21 @@ local function mount(player)
 		Visible = false,
 	})
 	stack(items)
-	local controls = row(content, 38, 6)
+	local controls = row(content, 38, 8)
 	local give = button(controls, "Give", UDim2.new(0.5, -3, 1, 0), ACCENT)
 	local take = button(controls, "Take", UDim2.new(0.5, -3, 1, 0))
 	local revoke = button(controls, "Revoke die", UDim2.new(1 / 3, -4, 1, 0), DANGER)
-	local resetRow = row(content, 38, 7)
+	header(content, "Danger zone", 9)
+	local resetRow = row(content, 38, 10)
 	local reset = button(resetRow, "Reset profile…", UDim2.new(0.5, -3, 1, 0), DANGER)
 	local forceTutorial = button(resetRow, "Force tutorial", UDim2.new(0.5, -3, 1, 0), ACCENT)
-	local confirmRow = row(content, 38, 8)
+	local confirmRow = row(content, 38, 11)
 	confirmRow.Visible = false
 	local confirmText = field(confirmRow, "Type RESET", UDim2.new(0.58, -6, 1, 0))
 	local confirm = button(confirmRow, "Confirm reset", UDim2.fromScale(0.42, 1), DANGER)
 	local status = make("TextLabel", content, {
-		Size = UDim2.new(1, -8, 0, 48),
-		LayoutOrder = 9,
+		Size = UDim2.new(1, -8, 0, 36),
+		LayoutOrder = 3,
 		BackgroundTransparency = 1,
 		Text = "Enter a user ID or choose a player in this server.",
 		TextColor3 = MUTED,
@@ -190,21 +207,21 @@ local function mount(player)
 		TextSize = 14,
 		Font = Enum.Font.Gotham,
 	})
-	require(script.Parent.Roll.Cutscene.RollAdminSection).Build(content, 10, {
+	require(script.Parent.Roll.Cutscene.RollAdminSection).Build(content, 12, {
 		make = make,
 		button = button,
 		stack = stack,
 		row = row,
 		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
 	})
-	require(script.Parent.AdminGift.GiftSection).Build(content, 11, {
+	require(script.Parent.AdminGift.GiftSection).Build(content, 13, {
 		make = make,
 		button = button,
 		stack = stack,
 		row = row,
 		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
 	})
-	require(script.Parent.AdminRoll.RollForceSection).Build(content, 12, {
+	require(script.Parent.AdminRoll.RollForceSection).Build(content, 14, {
 		make = make,
 		button = button,
 		stack = stack,
@@ -238,10 +255,10 @@ local function mount(player)
 		local actionWidth = if revoke.Visible then UDim2.new(1 / 3, -4, 1, 0) else UDim2.new(0.5, -3, 1, 0)
 		give.Size, take.Size = actionWidth, actionWidth
 		item.Visible = BY_ID[kind] == true
-		browse.Visible = item.Visible
+		browse.Visible = item.Visible and kind ~= "Passes"
 		items.Visible = false
-		item.Text = ""
-		amount.Visible = kind ~= "Cosmetics"
+		item.Text = if kind == "Passes" then "Vip" else "" -- Vip is the only pass so far
+		amount.Visible = not ONE_ONLY[kind]
 		amount.Size = if item.Visible then UDim2.fromScale(0.24, 1) else UDim2.fromScale(1, 1)
 		disarm()
 		for key, control in selected do
@@ -249,6 +266,10 @@ local function mount(player)
 		end
 		if kind == "Dice" then
 			feedback("The first copy unlocks a die. Revoke die takes ownership and all copies.")
+		elseif kind == "Passes" then
+			feedback(
+				"Give grants the pass for free (saved on the profile). Take removes only that grant, not a Robux purchase."
+			)
 		else
 			feedback("")
 		end
@@ -342,7 +363,7 @@ local function mount(player)
 			feedback("Enter a valid Roblox user ID.", true)
 			return
 		end
-		local quantity = if kind == "Cosmetics" or action == "Revoke"
+		local quantity = if ONE_ONLY[kind] or action == "Revoke"
 			then 1
 			else tonumber(amount.Text:match("^%s*(%d+)%s*$") or "")
 		if not quantity or quantity < 1 or quantity > 1_000_000_000 then

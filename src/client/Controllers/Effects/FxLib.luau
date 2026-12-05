@@ -214,6 +214,11 @@ function Fx.Warm(keys: { string }?)
 	end
 end
 
+-- True once the mesh template of key has loaded (Fx.Part returns nil before that).
+function Fx.Ready(meshKey: string): boolean
+	return templates[meshKey] ~= nil
+end
+
 -- Borrow a MeshPart for a mesh key. Returns nil while loading or at the pool cap (drop the flourish).
 function Fx.Part(meshKey: string, props: PartProps?): MeshPart?
 	if FxMeshes[meshKey] == nil then

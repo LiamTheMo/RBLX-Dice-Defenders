@@ -17,6 +17,7 @@ DailyLogic.KIND = {
 	TabletPotion = "TabletPotion",
 	Xp = "Potion",
 	Die = "Die",
+	RandomDie = "RandomDie", -- Id = the rarity of the die drawn at claim time
 }
 
 local function clampStreak(streak: number): number
@@ -43,7 +44,7 @@ function DailyLogic.amountText(reward: { Kind: string, Amount: number }): string
 	if reward.Kind == "RollPotion" or reward.Kind == "TabletPotion" then
 		return math.floor(reward.Amount / 60) .. " min"
 	end
-	if reward.Kind == "Die" then
+	if reward.Kind == "Die" or reward.Kind == "RandomDie" then
 		return "\u{00D7}" .. QuestLogic.format(reward.Amount)
 	end
 	return "+" .. QuestLogic.format(reward.Amount)

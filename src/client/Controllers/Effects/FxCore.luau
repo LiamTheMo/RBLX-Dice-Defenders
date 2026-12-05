@@ -2,6 +2,8 @@
 -- Pure (Roblox-free) logic behind FxLib: easing, curve sampling, generic pool, limiter, the one-loop
 -- scheduler and the quality-tier rules. Kept separate so tests/luau can run it headless.
 
+local FxTextures = require(script.Parent.FxTextures)
+
 local FxCore = {}
 
 export type Easing = (number) -> number
@@ -342,7 +344,7 @@ FxCore.MAX_LIFETIME = 2
 FxCore.MAX_BURST = 40
 
 local P = "rbxasset://textures/particles/"
-FxCore.EMITTER_TEXTURES = table.freeze({ -- built-in engine textures only (rulings R2)
+local BUILTIN_TEXTURES = { -- built-in engine textures (rulings R2)
 	sparkles = P .. "sparkles_main.dds",
 	smoke = P .. "smoke_main.dds",
 	fire = P .. "fire_main.dds",
@@ -357,7 +359,15 @@ FxCore.EMITTER_TEXTURES = table.freeze({ -- built-in engine textures only (rulin
 	flare = "rbxasset://textures/glow.png",
 	star = "rbxasset://textures/sparkle.png",
 	dot = "rbxasset://textures/whiteCircle.png",
-})
+}
+
+-- Built-ins merged with the generated FxTextures (uploaded painted sprites): a key whose upload is missing or not
+-- Approved resolves to its built-in fallback, so nothing draws a blank square. Built-in keys never change.
+local merged = table.clone(BUILTIN_TEXTURES)
+for key, info in FxTextures do
+	merged[key] = info.Texture or BUILTIN_TEXTURES[info.fallback]
+end
+FxCore.EMITTER_TEXTURES = table.freeze(merged)
 
 -- Numeric properties a layer's `tween` may drive over the effect's time (keys {{t, v}}).
 FxCore.TWEEN_PROPS = table.freeze({ Rate = true, LightEmission = true, Speed = true })

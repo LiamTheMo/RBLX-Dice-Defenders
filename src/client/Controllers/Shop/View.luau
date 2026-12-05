@@ -114,6 +114,12 @@ local function art(parent, rec, pile: number?, cx: number, cy: number, bw: numbe
 	return nil
 end
 
+-- The glow sprite of an art key's rarity ("TabletEpic", "RandomDieMythic" -> "GlowEpic", "GlowMythic"); `default` otherwise.
+local function glowKey(art: string?, default: string): string
+	local rarity = art and (art:match("^Tablet(%a+)$") or art:match("^RandomDie(%a+)$"))
+	return if rarity and BagSprites["Glow" .. rarity] then "Glow" .. rarity else default
+end
+
 -- Soft round rarity glow (fades to nothing at its own edge), d wide at its own aspect.
 local function glow(parent, key: string, cx: number, cy: number, d: number, z: number)
 	local rec = BagSprites[key]
@@ -282,7 +288,7 @@ function View:_drawHero(L, item, y: number)
 	local cy = HERO_H / 2
 	local artCx = 242 * fx
 	for _, g in { { 0, 330 }, { 0, 250 } } do -- warm glow behind the art, kept inside the panel
-		glow(panel, "GlowLegendary", artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8)), 25)
+		glow(panel, glowKey(item.Art, "GlowLegendary"), artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8)), 25)
 	end
 	local nh = math.floor(ShopSprites.HeroArt.Size.Y / 1.5) -- never above native at 2560x1440 (scale 1.5): 211 x 121
 	if ART[item.Art] and item.Art ~= "HeroArt" then
@@ -365,7 +371,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	local cy = h / 2
 	local gd = math.min(if pack then 150 else 190, 2 * (artCx - 6))
 	for _ = 1, 2 do
-		glow(panel, if pack then "GlowMythic" else "GlowLegendary", artCx, cy, gd, 25)
+		glow(panel, glowKey(item.Art, if pack then "GlowMythic" else "GlowLegendary"), artCx, cy, gd, 25)
 	end
 	local aw, ah = (if pack then 108 else 133) * fx, if pack then 96 else 123
 	if item.Art == "Gems3" then -- three HUD gems: the big one over two tilted, darker ones

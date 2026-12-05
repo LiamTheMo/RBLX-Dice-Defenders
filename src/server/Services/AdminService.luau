@@ -4,6 +4,7 @@ local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local MatchService = require(script.Parent.MatchService)
 local ProfileService = require(script.Parent.ProfileService)
+local VipService = require(script.Parent.VipService)
 
 local AdminService = {}
 local busy = false
@@ -25,6 +26,9 @@ local function edit(action, userId, kind, id, quantity)
 	local ok, code = Admin.Apply(profile, action, kind, id, quantity)
 	if not ok then
 		return false, code
+	end
+	if kind == "Passes" then
+		VipService.Changed:Fire(player) -- re-push the VIP discount and shop state
 	end
 	local resetting = action == "Reset"
 	if resetting then

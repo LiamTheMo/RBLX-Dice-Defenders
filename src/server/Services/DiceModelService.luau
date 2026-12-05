@@ -36,7 +36,7 @@ local function paint(model: Model, typeId: string, tier: number)
 			part.CanQuery = false
 			part.CastShadow = false
 			local suffix = part.Name:gsub("%.%d+$", ""):match("(%a+)%d*$")
-			part.Material = if typeId:sub(1, 1) ~= "C" and NEON_SUFFIX[suffix]
+			part.Material = if typeId:sub(1, 1) ~= "C" and typeId:sub(1, 1) ~= "R" and NEON_SUFFIX[suffix]
 				then Enum.Material.Neon
 				else Enum.Material.SmoothPlastic
 		end

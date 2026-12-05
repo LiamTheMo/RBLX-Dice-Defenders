@@ -15,7 +15,7 @@ local ART = {
 	Gems1200 = "GemBag",
 	Gems3500 = "ChestOpenGems",
 	Gems8000 = "ChestOpenGems",
-	LegBundle = "Chest",
+	MythBundle = "Chest",
 	Gold5k = "Coin",
 	Gold20k = "Coin",
 	Gold60k = "Coin",
@@ -30,7 +30,7 @@ local ART = {
 	TabPot5 = "TabletPotion",
 	RollPot5 = "RollPotion",
 }
-local HEROES = { Starter = "STARTER PACK", LegBundle = "LEGENDARY BUNDLE" } -- offers shown as a big bullet-list card
+local HEROES = { Starter = "STARTER PACK", MythBundle = "MYTHIC BUNDLE" } -- offers shown as a big bullet-list card
 -- Card sections in shop order after the Starter hero: Tab -> heading.
 local TABS = {
 	{ "Featured", "OFFERS" },

@@ -11,6 +11,8 @@
 -- keep the per-second ring caps. Fields read are server truth only (Boosted, ChainTo, Vs, Hv, Wg, Rt/Rc, SlowUntil,
 -- FrozenUntil, PoisonStacks/PoisonUntil, Hx, Burning/BurnUntil, Critical, Ecl/Eb); Det and Rf markers.
 
+local Router = require(script.Parent.Dice.DiceRouter)
+
 local Wiring = {}
 
 local MAX_PENDING = 240 -- landings + status timers waiting; over it the visuals are skipped, the hit sound still plays
@@ -173,11 +175,50 @@ function Wiring.Owns(rec, field: string): boolean
 	return OWNED_FIELD[field] == rec.Type and rec.Distance ~= nil and rec.Flight ~= nil and H().Get(rec.Type) ~= nil
 end
 
+-- Schema-2 status router (W-049/W-061): per server `*Until` stamp, start beat on first sight, loop beat for the stamp's
+-- remaining time (+ tail), stop beat at the stamp. A later stamp extends the loop without replaying start.
+local function v2Status(id: string, rec, g, ctx, now: number)
+	local h, part = H(), g.enemy.part
+	for _, field in Router.STAMPS do
+		local untilT = rec[field]
+		local key = "v2:" .. id .. field
+		local old = statuses[part] and statuses[part][key]
+		local plan = Router.statusPlan(old and old.endsAt, untilT, now)
+		if plan then
+			local left = untilT - now
+			local sctx = merged(ctx, { statusMs = math.floor(left * 1000), holdS = math.min(left + Router.TAIL_S, 35) })
+			if plan == "start" then
+				h.Play(id, "status", merged(sctx, { statusStage = "start" }))
+			end
+			local _, cancel = h.Play(id, "status", merged(sctx, { statusStage = "loop" }))
+			local entry = setStatus(part, key, cancel, untilT)
+			if #pending < MAX_PENDING then
+				later(left, function()
+					if statuses[part] and statuses[part][key] == entry then
+						clearStatus(part, key)
+						h.Play(id, "status", merged(ctx, { statusStage = "stop" }))
+					end
+				end, part)
+			end
+		end
+	end
+end
+
 -- Proc and status phases for one landed shot. ctx = the impact ctx (cf at the hit, enemy part, dieSize, parent, ageMs).
 local function flags(id: string, profile, rec, g, ctx)
 	local h = H()
 	local part, now = g.enemy.part, h.Now()
 	local boss = g.enemy.kind == "Boss"
+	if Router.isV2(profile) then
+		if id == "C01" then -- no status: status.start is the hit mark, proc = the server's per-hit bonus (rec.Vs)
+			h.Play(id, "status", merged(ctx, { statusStage = "start" }))
+			local label = profile.bonusText(rec.Vs)
+			if label then
+				h.Play(id, "proc", merged(ctx, { badgeText = label }))
+			end
+		end
+		return v2Status(id, rec, g, ctx, now) -- schema 2: status beats follow the server *Until stamps
+	end
 	if (id == "C01" or id == "C03") and (rec.Vs or 1) > 1 then
 		h.Play(id, "proc", merged(ctx, { vsMult = rec.Vs }))
 	elseif id == "C02" and rec.Boosted then
@@ -292,6 +333,9 @@ local function land(id: string, profile, rec, g, ageMs: number)
 		ageMs = ageMs,
 		enemy = g.enemy.part,
 	}
+	if Router.isV2(profile) then
+		ctx.boss, ctx.heavy = Router.hitScale(g.enemy.kind, id, rec.Hv) -- W-105
+	end
 	if id == "C09" and rec.Wg then
 		h.Run(profile.impactFor(rec.Wg), ctx) -- the server roll bucket scales the burst
 	elseif id == "C11" then
@@ -412,6 +456,9 @@ function Wiring.Handles(id: string, cue: string): boolean
 		return false
 	end
 	local profile = H().Get(id)
+	if Router.isV2(profile) then
+		return Router.handles(profile, cue)
+	end
 	return profile ~= nil and profile[cue] ~= nil
 end
 
@@ -1068,9 +1115,29 @@ function Wiring.Record(rec): boolean
 	return false
 end
 
-local function boardAdd(k: string, side: number, cell: number, arena, id: string, entry, forged: boolean)
+local function boardAdd(
+	k: string,
+	side: number,
+	cell: number,
+	arena,
+	id: string,
+	entry,
+	forged: boolean,
+	fresh: boolean?
+)
 	local profile = H().Get(id)
 	local size = sizeOf(id)
+	if Router.isV2(profile) then -- schema 2: summon once on spawn (not on the first board sync), idle while it stands
+		if fresh then
+			play(id, "summon", { cf = topCf(side, cell, arena, id), dieSize = size })
+		end
+		if mayHold(k) and profile.beats.idle then
+			holdStart(k, "idle", function()
+				return play(id, "idle", { cf = topCf(side, cell, arena, id), dieSize = size, holdS = 35 })
+			end)
+		end
+		return
+	end
 	if forged and entry.P == 1 and H().Get("L02") then -- a die that appeared with a Forge merge: the free pip-1 die
 		play("L02", "free", { cf = topCf(side, cell, arena, id), dieSize = size })
 	end
@@ -1121,7 +1188,7 @@ function Wiring.Board(side: number, board, g)
 		if seen[cell] ~= id then
 			dropKey(k)
 			if id then
-				boardAdd(k, side, cell, arena, id, entry, forged and seen[cell] == nil)
+				boardAdd(k, side, cell, arena, id, entry, forged and seen[cell] == nil, seenBoard[side] ~= nil)
 			end
 		end
 		nextSeen[cell] = id
@@ -1196,7 +1263,8 @@ end
 
 -- Board merge flourish for the dice whose old cue is in CommonsFx / RareFx / MythicSecretFx. True = played, skip the old one.
 function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: string?): boolean
-	if not MERGE_OWNED[id] or H().Get(id) == nil then
+	local profile = H().Get(id)
+	if profile == nil or not (MERGE_OWNED[id] or Router.isV2(profile)) then
 		return false
 	end
 	if key then -- the server reset the die's counters: its ring / buff cues start over

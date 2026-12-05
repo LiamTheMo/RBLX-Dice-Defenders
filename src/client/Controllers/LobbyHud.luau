@@ -759,6 +759,8 @@ function LobbyHud:SetDeck(ids)
 			icon.Visible = true
 			icon.Image = mapped or Sprites.Icon.Roll
 			icon.ImageColor3 = mapped and WHITE or (info and info.Color or WHITE)
+			local k = 0.74 * ((mapped and Sprites.DiceScale[art]) or 1)
+			icon.Size = UDim2.fromScale(k, k)
 		end
 	end
 end

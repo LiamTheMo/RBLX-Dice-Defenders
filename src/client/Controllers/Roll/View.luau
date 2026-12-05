@@ -162,16 +162,19 @@ function View:_drawFeatured(L, z: number)
 	heading(panel, L, if self._rolling then ROLLING else self._featuredTitle, Pw / 2, plateTop, plateH, z + 1)
 	self._timer = nil
 	if self._period and self._featuredTitle == "FEATURED DICE" and not self._rolling then
-		self._timer = label(panel, L, { -- countdown to the next banner, top right of the panel
+		local edge = round(14 * f)
+		local plateW = math.min(plateH, (Pw - 18) / aspect(RollSprites.HeaderPlate)) * aspect(RollSprites.HeaderPlate)
+		self._timer = label(panel, L, { -- countdown to the next banner, top left corner, clear of the title plate
 			Name = "BannerTimer",
 			Text = "",
 			Base = 22,
 			Plain = "Changes in 29:59",
-			X = Pw - round(112 * f) - 6,
+			AX = 0,
+			X = edge,
 			Y = plateTop + plateH / 2,
-			W = round(224 * f),
+			W = math.max(60, math.min(round(224 * f), (Pw - plateW) / 2 - edge - 6)),
 			H = round(30 * f),
-			Color = Color3.fromRGB(190, 200, 225),
+			Color = Color3.fromRGB(255, 214, 102), -- gold, matches the plate diamonds
 			Z = z + 1,
 		})
 		self:_updateTimer()

@@ -48,6 +48,10 @@ Layers.KINDS = table.freeze({
 	text = true,
 	status = true,
 	highlight = true,
+	decal = true, -- decal / light / badge / screen: LayerFx (schema-2 profiles, DiceVfxLogic.toPhase)
+	light = true,
+	badge = true,
+	screen = true,
 })
 Layers.MAX_SIMPLE = 6 -- mesh + beam + trail + text + status + highlight entries per phase
 Layers.MAX_HIGHLIGHTS = 16 -- simultaneous pooled Highlights (engine cap is 255; keep far below, they cost GPU)
@@ -232,6 +236,11 @@ function Layers.validate(layer: Layer): string?
 		if kind == "beam" then
 			return validBeamExtras(layer)
 		end
+	elseif kind == "decal" or kind == "light" or kind == "badge" or kind == "screen" then
+		local keys = { decal = "size", light = "brightness", badge = "size", screen = "tint" }
+		if layer.color == nil or not validKeys(layer[keys[kind]]) then
+			return kind .. " needs color and " .. keys[kind] .. " keys"
+		end
 	elseif kind == "highlight" then
 		if layer.color == nil then
 			return "highlight needs a fill color"
@@ -251,6 +260,7 @@ function Layers.allowed(tier: any, reduced: boolean, layer: Layer): boolean
 end
 
 local borrowCarrier: (any, any) -> any
+local borrowBall: (any, any) -> any
 local releaseCarrier: (any, any) -> ()
 
 local function keysMs(x: any, k: number): { FxCore.Key }
@@ -571,6 +581,8 @@ function Layers.build(layer: Layer, ctx: any, k: number, reduced: boolean): Runt
 		return buildStatus(layer, ctx, k, reduced)
 	elseif kind == "highlight" then
 		return buildHighlight(layer, ctx, reduced)
+	elseif kind == "decal" or kind == "light" or kind == "badge" or kind == "screen" then
+		return (require(script.Parent.LayerFx) :: any)[kind](layer, ctx, k, reduced)
 	end
 	return nil
 end
@@ -629,6 +641,30 @@ function Layers.validateTravel(t: any): string?
 		return "fadeIn must be within 0..1"
 	end
 	return nil
+end
+
+local ballPool: any = nil
+
+function borrowBall(h: any, parent: any): any
+	if h.Ball then
+		return h.Ball(parent)
+	end
+	if ballPool == nil then
+		ballPool = FxCore.newPool(function()
+			local p = Instance.new("Part")
+			p.Shape = Enum.PartType.Ball
+			p.Material = Enum.Material.SmoothPlastic
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			return p
+		end, function(p)
+			p.Parent = nil
+		end, 8)
+	end
+	local p = ballPool.borrow()
+	if p then
+		p.Parent = parent
+	end
+	return p
 end
 
 -- Invisible anchored part the travel emitters ride (pooled). host.Carrier(parent) / host.ReleaseCarrier override.
@@ -700,6 +736,7 @@ end
 -- Fly one shot from ctx.from to ctx.to (Vector3) over ctx.flight seconds (the server's Flight stamp; else
 -- distance / speed). Parts and trail are pooled and returned by release(). nil = nothing borrowed.
 function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier: any): Runtime?
+	local k0 = k
 	k *= Layers.travelScale(t)
 	local from: Vector3, to: Vector3 = ctx.from, ctx.to
 	if from == nil or to == nil then
@@ -710,15 +747,25 @@ function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier:
 		then ctx.flight
 		else (to - from).Magnitude / t.speed
 	local flightMs = math.max(1, seconds * 1000)
+	local ballCore: any = nil -- a matte Orb core is a smooth Ball part: the Orb mesh is a faceted icosphere
 	local function make(def: any): any
+		if def.neon == false and def.mesh == "FxShared_Orb" then
+			ballCore = borrowBall(h, ctx.parent)
+			if ballCore then
+				ballCore.Color = def.color
+				ballCore.Transparency = def.transparency or 0
+				ballCore.Size = Vector3.new(1, 1, 1) * (def.size * k0)
+				return ballCore
+			end
+		end
 		local part = h.Part(def.mesh or "Fx_Orb", {
 			Parent = ctx.parent,
 			Color = def.color,
-			Material = Enum.Material.Neon,
+			Material = if def.neon == false then Enum.Material.SmoothPlastic else Enum.Material.Neon,
 			Transparency = def.transparency or 0,
 		})
 		if part then
-			part.Size = Vector3.new(1, 1, 1) * (def.size * k)
+			part.Size = Vector3.new(1, 1, 1) * (def.size * (if def.neon == false then k0 else k)) -- a matte schema-2 core keeps its authored size
 		end
 		return part
 	end
@@ -743,7 +790,7 @@ function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier:
 			end
 		end
 	end
-	local core = if t.core and emitterFx == nil then make(t.core) else nil
+	local core = if t.core and (emitterFx == nil or t.coreWithEmitters) then make(t.core) else nil -- schema-2 flights draw their CORE next to the emitters
 	if core == nil and emitterFx == nil then
 		return nil
 	end
@@ -788,7 +835,11 @@ function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier:
 				h.Release(glow)
 			end
 			if core then
-				h.Release(core)
+				if core == ballCore and ballPool then
+					ballPool.release(core)
+				else
+					h.Release(core)
+				end
 			end
 			if emitterFx then
 				emitterFx.cancel()

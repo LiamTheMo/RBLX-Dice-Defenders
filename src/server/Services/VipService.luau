@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Passes = require(script.Parent.Parent.Config.Passes)
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
+local ProfileService = require(script.Parent.ProfileService)
 
 local VipService = {}
 
@@ -75,7 +76,11 @@ function VipService.Verify(player: Player)
 end
 
 function VipService.IsVip(player: Player): boolean
-	return owned[player] == true
+	if owned[player] == true then
+		return true
+	end
+	local profile = ProfileService.Get(player)
+	return profile ~= nil and profile.GrantedPasses ~= nil and profile.GrantedPasses.Vip == true -- admin grant
 end
 
 function VipService.Start()

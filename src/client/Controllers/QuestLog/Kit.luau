@@ -20,7 +20,6 @@ local Kit = {
 	Gold = Color3.fromRGB(255, 191, 51), -- selected rim / ready slot
 	Green = Color3.fromRGB(62, 232, 30), -- complete bar
 	Yellow = Color3.fromRGB(254, 224, 20), -- progress bar
-	Purple = Color3.fromRGB(158, 37, 254), -- scrollbar thumb
 	CoinText = Color3.fromRGB(251, 243, 137),
 	Soft = Color3.fromRGB(203, 203, 202), -- descriptions
 	RowFill = Color3.fromRGB(50, 50, 52),
@@ -150,19 +149,14 @@ function Kit.scrollbar(root, scroll, z: number)
 		ZIndex = z,
 	}, root)
 	corner(track, 999)
-	Chrome.stroke(track, Chrome.PanelRim, 1)
 	local thumb = make("Frame", {
 		Name = "Thumb",
 		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = WHITE,
+		BackgroundColor3 = Chrome.Light, -- copied from the Bag's Parts.scrollBar
 		BorderSizePixel = 0,
 		ZIndex = z + 1,
 	}, track)
 	corner(thumb, 999)
-	make("UIGradient", {
-		Color = ColorSequence.new(Kit.Purple:Lerp(WHITE, 0.3), Kit.Purple:Lerp(BLACK, 0.15)),
-		Rotation = 0,
-	}, thumb)
 	local visibleH, barW = 0, 12
 	local api = { Track = track }
 	local function update()
@@ -170,7 +164,7 @@ function Kit.scrollbar(root, scroll, z: number)
 		local maxY = math.max(0, canvas - win)
 		track.Visible = maxY > 1 and visibleH > 0
 		local h = math.clamp(math.floor(visibleH * win / canvas), 40, math.max(40, visibleH))
-		thumb.Size = UDim2.fromOffset(math.max(4, barW - 3), h)
+		thumb.Size = UDim2.fromOffset(barW, h)
 		thumb.Position =
 			UDim2.new(0.5, 0, 0, math.floor((visibleH - h) * (if maxY > 0 then scroll.CanvasPosition.Y / maxY else 0)))
 	end

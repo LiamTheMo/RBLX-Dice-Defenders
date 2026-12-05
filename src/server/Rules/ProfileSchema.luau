@@ -6,6 +6,7 @@ local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Codes = require(script.Parent.Parent.Config.Codes)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local GiftConfig = require(script.Parent.Parent.Config.Gifts)
+local PassConfig = require(script.Parent.Parent.Config.Passes)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
@@ -81,6 +82,19 @@ local function cleanGifts(stored: any)
 	return newest
 end
 
+-- Game passes an admin granted for free (Rules/Admin): { [passKey] = true } for keys in Config/Passes only.
+local function cleanGrantedPasses(stored: any)
+	local granted = {}
+	if type(stored) == "table" then
+		for key in PassConfig do
+			if stored[key] == true then
+				granted[key] = true
+			end
+		end
+	end
+	return granted
+end
+
 -- Marketplace PurchaseIds already granted: strings of 1..64 bytes, deduped, the newest MaxReceipts kept in order.
 local function cleanReceipts(stored: any)
 	local newest, seen = {}, {}
@@ -137,6 +151,7 @@ function ProfileSchema.Default()
 		Purchases = {},
 		Receipts = {},
 		Gifts = {},
+		GrantedPasses = {},
 		RollPotionUntil = 0,
 		TabletPotionUntil = 0,
 		Rating = {
@@ -624,6 +639,7 @@ function ProfileSchema.Migrate(stored: any)
 		Purchases = cleanPurchases(data.Purchases),
 		Receipts = cleanReceipts(data.Receipts),
 		Gifts = cleanGifts(data.Gifts),
+		GrantedPasses = cleanGrantedPasses(data.GrantedPasses),
 		RollPotionUntil = if Validate.IsInt(data.RollPotionUntil, 0, 2 ^ 40) then data.RollPotionUntil else 0, -- os.time the Roll Potion lasts to
 		TabletPotionUntil = if Validate.IsInt(data.TabletPotionUntil, 0, 2 ^ 40) then data.TabletPotionUntil else 0, -- same for the Tablet Potion
 		Rating = cleanRating(data.Rating),

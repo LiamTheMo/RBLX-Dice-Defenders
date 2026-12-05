@@ -38,15 +38,15 @@ local list = {
 		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ R01 = 1 }) },
 	}),
 	offer({
-		Id = "LegBundle",
+		Id = "MythBundle",
 		Tab = "Featured",
-		Name = "Legendary Bundle",
+		Name = "Mythic Bundle",
 		Currency = "Robux",
 		Price = 499, -- *tune*
 		Limit = 1, -- one-time: the shop card then reads "Purchased"
 		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
-		RandomDie = "Legendary",
-		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
+		RandomDie = "Mythic",
+		Grant = { Items = table.freeze({ TabletMythic = 1 }) },
 	}),
 	offer({
 		Id = "Gems400",

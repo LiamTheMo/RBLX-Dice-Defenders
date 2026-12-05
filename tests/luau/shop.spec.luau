@@ -77,7 +77,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(order, "|"),
-		"STARTER PACK|LEGENDARY BUNDLE|GEMS|GOLD|DICE TABLETS|BOOSTS|GAMEPASSES",
+		"STARTER PACK|MYTHIC BUNDLE|GEMS|GOLD|DICE TABLETS|BOOSTS|GAMEPASSES",
 		"one page, in order"
 	)
 	local hero = (section(s, "STARTER PACK").Items :: { any })[1]
@@ -87,8 +87,8 @@ test("sections: two bundle heroes with their real contents, then a card section 
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
 	expectEq(table.concat(text, "|"), "Coin:2,000 Gold|Gem:1,200 Gems|Dice3:1 Frost Die", "bullets from the Catalog")
-	local leg = (section(s, "LEGENDARY BUNDLE").Items :: { any })[1]
-	expect(leg.Id == "LegBundle" and leg.Price == 499 and leg.Currency == "Robux", "Legendary bundle offer")
+	local leg = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
+	expect(leg.Id == "MythBundle" and leg.Price == 499 and leg.Currency == "Robux", "Mythic bundle offer")
 	text = {}
 	for _, b in leg.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
@@ -259,8 +259,8 @@ test("tablet offers show their real tablet; a pack of several is a pile; first-b
 		find(tablets, "TabMyth1").Art == "TabletMythic" and find(tablets, "TabSecret1").Art == "TabletSecret",
 		"Mythic and Secret"
 	)
-	local bundle = (section(s, "LEGENDARY BUNDLE").Items :: { any })[1]
-	expect(bundle.Art == "TabletLegendary", "the Legendary Bundle shows a Legendary Tablet")
+	local bundle = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
+	expect(bundle.Art == "TabletMythic", "the Mythic Bundle shows a Mythic Tablet")
 	local gems = section(s, "GEMS").Items :: { any }
 	expectEq(find(gems, "Gems1200").Desc, "FIRST BUY:\nDOUBLE GEMS", "an unbought pack")
 	expectEq(find(gems, "Gems400").Desc, nil, "a pack already bought once")

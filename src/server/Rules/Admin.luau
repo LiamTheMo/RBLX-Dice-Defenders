@@ -1,6 +1,7 @@
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
+local Passes = require(script.Parent.Parent.Config.Passes)
 local Economy = require(script.Parent.Economy)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
@@ -45,6 +46,9 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action ~= "Give" and action ~= "Take" then
 		return false
 	end
+	if kind == "Passes" then
+		return Passes[id] ~= nil and quantity == 1
+	end
 	if not Validate.IsInt(quantity, 1, Economy.MAX) then
 		return false
 	end
@@ -67,10 +71,18 @@ function Admin.Apply(profile, action, kind, id, quantity)
 		fresh.adminEditId = profile.adminEditId
 		fresh.Receipts = profile.Receipts
 		fresh.Gifts = profile.Gifts -- a reset must not re-arm a claimed global gift
+		fresh.GrantedPasses = profile.GrantedPasses -- granted passes are entitlements, not progress
 		table.clear(profile)
 		for key, value in fresh do
 			profile[key] = value
 		end
+		return true
+	end
+	if kind == "Passes" then
+		if not Passes[id] then
+			return false, "UnknownItem"
+		end
+		profile.GrantedPasses[id] = if action == "Give" then true else nil
 		return true
 	end
 	if COUNTERS[kind] then

@@ -183,7 +183,7 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	local seven = Daily.Days[7].Reward
-	expect(seven.Gems == 500 and seven.Items.TabletEpic == 1, "day 7 bundle")
+	expect(seven.Gems == 2000 and Daily.Days[7].Random.Mythic == 1, "day 7 bundle: 2,000 Gems and one random Mythic die")
 	expect(Daily.Days[7].Potions.RollPotion > 0 and Daily.Days[7].Potions.TabletPotion > 0, "day 7 potions")
 end)
 
@@ -228,8 +228,14 @@ test("LOGIN: Day 7 pays the whole chest bundle", function()
 	local gems = p.Gems
 	expect(Claims.Claim(p, "LOGIN", N), "day 7")
 	expectEq(p.Login.Streak, 7, "streak 7")
-	expectEq(p.Gems - gems, 500, "500 Gems")
-	expectEq(p.Items.TabletEpic, 1, "1 Epic Tablet")
+	expectEq(p.Gems - gems, 2000, "2,000 Gems")
+	local mythics = 0
+	for id, d in p.Dice do
+		if Dice.Types[id].rarity == "Mythic" then
+			mythics += 1 + d.Copies
+		end
+	end
+	expectEq(mythics, 1, "one random Mythic die")
 	expectEq(p.RollPotionUntil, N + Daily.Days[7].Potions.RollPotion, "Roll Potion time")
 	expectEq(p.TabletPotionUntil, N + Daily.Days[7].Potions.TabletPotion, "Tablet Potion time")
 end)

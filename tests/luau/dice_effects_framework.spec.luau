@@ -7,6 +7,8 @@ local FxCore = require(Effects.FxCore)
 local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
+-- The pre-schema-2 C01 (tests\luau\support\LegacyC01.luau): fixture for the emitter-style Loop tests below.
+local LegacyC01 = require(game:GetService("ServerStorage").TestSupport.LegacyC01)
 
 local AT = setmetatable({}, { -- stands in for a CFrame
 	__mul = function(a, b)
@@ -196,7 +198,7 @@ test("schema rejects bad layers, bad ids, unordered timelines", function()
 end)
 
 test("plan: late start shifts fire times earlier and drops finished layers", function()
-	local impact = Dice.Get("C01").impact
+	local impact = LegacyC01.impact
 	local full = Loop.plan(impact, 0)
 	expectEq(#full, 6, "all six emitter layers at age 0")
 	for i = 2, #full do
@@ -222,7 +224,7 @@ test("C01 bonus text comes from the server multiplier only", function()
 end)
 
 test("C01 reworked: launch/impact are emitter-only, the label lives in proc", function()
-	local C01 = Dice.Get("C01")
+	local C01 = LegacyC01
 	for _, phase in { C01.launch, C01.impact } do
 		for name, layer in phase.layers do
 			expectEq(layer.kind, "emitter", name .. " kind")
@@ -233,7 +235,7 @@ end)
 
 test("C01 impact: pool accounting returns to baseline, repeated plays create nothing new", function()
 	local host = fakeHost()
-	local impact = Dice.Get("C01").impact
+	local impact = LegacyC01.impact
 	local cancel = Loop.run(impact, ctx(), host)
 	expect(cancel ~= nil, "playing")
 	expectEq(host.emitters.live(), 6, "six emitter layers borrowed")
@@ -252,7 +254,7 @@ end)
 
 test("C01 proc: label text from the server multiplier, motes borrowed and returned", function()
 	local host = fakeHost()
-	Loop.run(Dice.Get("C01").proc, ctx({ vsMult = 1.05 }), host)
+	Loop.run(LegacyC01.proc, ctx({ vsMult = 1.05 }), host)
 	expectEq(host.emitters.live(), 1, "motes")
 	host.advance(0.1, 0.01)
 	expectEq(#host.texts, 1, "one label")
@@ -263,7 +265,7 @@ end)
 
 test("cancel mid-flight releases everything at once", function()
 	local host = fakeHost()
-	local cancel = Loop.run(Dice.Get("C01").impact, ctx(), host)
+	local cancel = Loop.run(LegacyC01.impact, ctx(), host)
 	host.advance(0.05, 0.01)
 	expect(host.emitters.live() > 0, "something live")
 	cancel()
@@ -273,14 +275,14 @@ end)
 
 test("late start skips the expired flash: five layers are borrowed at age 100", function()
 	local host = fakeHost()
-	Loop.run(Dice.Get("C01").impact, ctx({ ageMs = 100 }), host)
+	Loop.run(LegacyC01.impact, ctx({ ageMs = 100 }), host)
 	expectEq(host.emitters.live(), 5, "core flash dropped")
 	host.advance(1, 0.02)
 	expectEq(host.emitters.live(), 0, "returned")
 end)
 
 test("Low tier and reduced motion scale through FxCore.scaleCount", function()
-	local launch = Dice.Get("C01").launch
+	local launch = LegacyC01.launch
 	local high = fakeHost(false)
 	Loop.run(launch, ctx(), high)
 	expectEq(high.emitters.live(), 2, "gather + ticks on High")
@@ -289,7 +291,7 @@ test("Low tier and reduced motion scale through FxCore.scaleCount", function()
 	expectEq(Loop.run(launch, ctx(), low), nil, "both launch layers are low=skip: nothing on a phone")
 	expectEq(low.emitters.live(), 0, "none borrowed")
 	local reducedHost = fakeHost(false)
-	Loop.run(Dice.Get("C01").impact, ctx({ reducedMotion = true }), reducedHost)
+	Loop.run(LegacyC01.impact, ctx({ reducedMotion = true }), reducedHost)
 	expectEq(reducedHost.emitters.live(), 3, "core + two cross arms: halo is low=skip, chips/dust are spark")
 	reducedHost.advance(1, 0.02)
 	expectEq(reducedHost.emitters.live(), 0, "returned")
@@ -644,7 +646,7 @@ end)
 
 test("Dice.Play travel falls back (false) for a profile without travel", function()
 	fakeHost()
-	local profile = { id = "C01", name = "x", impact = Dice.Get("C01").impact }
+	local profile = { id = "C01", name = "x", impact = LegacyC01.impact }
 	local saved = Dice.profiles.C01
 	Dice.profiles.C01 = profile
 	expectEq(

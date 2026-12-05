@@ -144,7 +144,17 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 	for i, day in c.Daily.Days do
 		local cfg = DailyConfig.Days[i]
 		expect(day.Day == i, "day " .. i)
-		expectEq(dump(day.Rewards), dump(Rewards.Lines(cfg.Reward)), "day " .. i .. " rewards")
+		local want = Rewards.Lines(cfg.Reward)
+		for rarity, n in cfg.Random or {} do
+			table.insert(want, { Kind = "RandomDie", Id = rarity, Amount = n })
+		end
+		local shown = {} -- the potions are display lines after the bundle's own
+		for _, rec in day.Rewards do
+			if rec.Kind ~= "RollPotion" and rec.Kind ~= "TabletPotion" then
+				table.insert(shown, rec)
+			end
+		end
+		expectEq(dump(shown), dump(want), "day " .. i .. " rewards")
 	end
 	expectEq(c.Daily.Days[7].Rewards[#c.Daily.Days[7].Rewards].Kind, "TabletPotion", "day 7 ends with the potions")
 	expectEq(#c.Milestones, #MilestoneConfig.List, "milestones")

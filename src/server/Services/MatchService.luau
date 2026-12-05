@@ -22,6 +22,7 @@ local Bag = require(script.Parent.Parent.Rules.Bag)
 local Catalog = require(script.Parent.Parent.Rules.Catalog)
 local Bot = require(script.Parent.Parent.Rules.Bot)
 local Claims = require(script.Parent.Parent.Rules.Claims)
+local Daily = require(script.Parent.Parent.Config.Daily)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
 local ShopService = require(script.Parent.ShopService)
 local Deck = require(script.Parent.Parent.Rules.Deck)
@@ -1047,7 +1048,8 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
 		end
 		if paid then
-			ShopService.FireClaim(player, { Id = id, Random = Milestones.ById[id].Random }, paid)
+			local random = if kind == "Login" then Daily.Days[profile.Login.Streak].Random else Milestones.ById[id].Random
+			ShopService.FireClaim(player, { Id = id, Random = random }, paid)
 		end
 		ProfileService.MarkChanged(player)
 	end

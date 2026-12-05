@@ -12,6 +12,7 @@ local NetClient = require(script.Parent.Parent.NetClient)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
+local Parts = require(script.Parent.Parent.Bag.Parts)
 local Kit = require(script.Parent.Kit)
 local QuestLogic = require(script.Parent.QuestLogic)
 local Toolbar = require(script.Parent.Toolbar)
@@ -22,6 +23,7 @@ local Mastery = require(script.Parent.Tabs.Mastery)
 
 local ACTION = "QuestLogClose"
 local DAY = 86400
+local CLAIM_ALL_W, CLAIM_ALL_H = 240, 42 -- design px; the hit box grows to >= 44 real px
 
 local PLACEHOLDERS = { "Search", "Search", "Search" } -- tab order: QUESTS, MASTERY, ACHIEVEMENTS
 local OPTIONS = {
@@ -117,6 +119,29 @@ function QuestLog.new(parent, deps)
 	local mastery = Mastery.new(grid)
 	local detail = Detail.new(detailSlot)
 	local scaleObj = shell.Scaled:FindFirstChildOfClass("UIScale")
+	local claimable = 0 -- unclaimed-but-complete quests in the list; CLAIM ALL shows only when > 0
+	local claimAllBtn = Parts.button(content, {
+		Name = "ClaimAll",
+		Style = "Green",
+		Label = "CLAIM ALL",
+		TextSize = 22,
+		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
+	})
+	claimAllBtn.AnchorPoint, claimAllBtn.ZIndex, claimAllBtn.Visible = Vector2.new(0.5, 0.5), content.ZIndex + 6, false
+	claimAllBtn.Interactable = false -- the hit button below takes the tap
+	local claimAllHit = UiKit.make("TextButton", {
+		Name = "Hit",
+		BackgroundTransparency = 1,
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
+		ZIndex = claimAllBtn.ZIndex + 4,
+		Selectable = false,
+	}, claimAllBtn)
+	UiKit.wire(claimAllHit, function(state)
+		claimAllBtn:SetAttribute("DebugState", if state == "Normal" then nil else state)
+	end)
 
 	-- Mockup split (1068 x 507 content): toolbar 52, list panel from y 61, detail panel 302 wide. Achievements draw their cards bare.
 	local function layout()
@@ -130,14 +155,22 @@ function QuestLog.new(parent, deps)
 		local detailW = math.clamp(math.floor(W * 0.283), 240, 304)
 		local leftW = W - detailW - gap
 		local tbH = math.max(52, Kit.minHit + 6)
-		local top = tbH + (if compact then 2 else 9)
-		local bare = shell:GetTab() == 3
+		local tab = shell:GetTab()
+		local bare = tab == 3
+		local noBar = tab == 1 -- the Quests tab has no search / filter row: the list starts at the top, level with the detail panel
+		local top = if noBar then 4 else tbH + (if compact then 2 else 9)
+		local btnH = math.max(CLAIM_ALL_H, Kit.minHit)
+		local footer = if noBar and claimable > 0 then btnH + 6 else 0 -- CLAIM ALL strip under the list
+		toolbarSlot.Visible = not noBar
 		toolbarSlot.Size = UDim2.fromOffset(leftW, tbH)
 		listPanel.Visible = not bare
 		listPanel.Position = UDim2.fromOffset(0, top)
-		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4)
+		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4 - footer)
 		grid.Position = UDim2.fromOffset(if bare then 0 else 3, top + (if bare then 0 else 3))
-		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - (if bare then 0 else 6))
+		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
+		claimAllBtn.Visible = footer > 0
+		claimAllBtn.Position = UDim2.fromOffset(leftW / 2, H - 4 - btnH / 2)
+		claimAllHit.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH)
 		detailPanel.Position = UDim2.fromOffset(leftW + gap, 4)
 		detailPanel.Size = UDim2.fromOffset(detailW, H - 8)
 		detailSlot.Size = UDim2.fromOffset(detailW, H - 8)
@@ -173,7 +206,20 @@ function QuestLog.new(parent, deps)
 	local function render()
 		local meta = NetClient.LastMeta
 		local all = QuestLogic.questRows(meta and meta.Quests)
-		rows = QuestLogic.filterQuests(all, query, mode)
+		local open = {}
+		for _, row in all do
+			if not row.Claimed then -- a claimed quest leaves the list
+				table.insert(open, row)
+			end
+		end
+		rows = QuestLogic.filterQuests(open, query, mode)
+		claimable = 0
+		for _, row in rows do
+			if QuestLogic.claimState(row) == "Claim" then
+				claimable += 1
+			end
+		end
+		layout() -- the CLAIM ALL strip comes and goes with `claimable`
 		quests:SetRows(rows)
 		refreshTimers()
 		local pick
@@ -271,15 +317,39 @@ function QuestLog.new(parent, deps)
 		end)
 	end
 
+	-- Sends ClaimQuest for every complete quest in the list, one after another (the server checks each, and the Meta push removes it).
+	local claimingAll = false
+	local function claimAll()
+		if claimingAll then
+			return
+		end
+		claimingAll = true
+		local ids = {}
+		for _, row in rows do
+			if QuestLogic.claimState(row) == "Claim" and not pending[row.Id] then
+				table.insert(ids, row.Id)
+			end
+		end
+		task.spawn(function()
+			for _, id in ids do
+				pending[id] = true
+				if not NetClient.Request("ClaimQuest", id) then
+					pending[id] = nil
+				end
+			end
+			claimingAll = false
+			if shell:IsOpen() then
+				renderTab()
+			end
+		end)
+	end
+
 	-- HOOKS ------------------------------------------------------------------------------------------------
 	hooks = {
 		OnSelect = function(id: string, row) -- default: highlight the row and show it in the detail panel
 			selected = id
 			quests:SetSelected(id)
 			detail:Show(questModel(row, pending[id]))
-		end,
-		OnClaim = function(id: string, row)
-			claim(id, QuestLogic.claimState(row) == "Claim")
 		end,
 		OnAchSelect = function(id: string, item) -- Achievements tab: highlight the cell and show it in the detail panel
 			achSelected = id
@@ -303,9 +373,6 @@ function QuestLog.new(parent, deps)
 	quests:OnSelect(function(id, row)
 		hooks.OnSelect(id, row)
 	end)
-	quests:OnClaim(function(id, row)
-		hooks.OnClaim(id, row)
-	end)
 	achievements:OnSelect(function(id, item)
 		hooks.OnAchSelect(id, item)
 	end)
@@ -321,7 +388,7 @@ function QuestLog.new(parent, deps)
 	detail:OnAction(function(_, model)
 		claim(model.ClaimId, model.Action.Enabled)
 	end)
-	quests:SetEmptyText("No quests found")
+	claimAllHit.Activated:Connect(claimAll)
 	achievements:SetEmptyText("No achievements found")
 	mastery:SetEmptyText("No dice found")
 
