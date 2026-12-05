@@ -542,6 +542,45 @@ M02.beats = {
 				}),
 			},
 		},
+		-- [4] boost_up (500, at ctx.cf on the enemy of a +50% shot, rec.Ecl without Eb) and [5] boost_up_boss (500, +25%, rec.Eb):
+		-- the "+N%" label plate never renders (R15), so the number reads as rising gold streaks: three on a normal enemy,
+		-- one small on a boss. Cosmetic; the bonus itself is the server's.
+		{
+			name = "boost_up",
+			dur_ms = 500,
+			layers = {
+				em("boost_rise", "CORE", "Streak", "low", 0, 500, 1.6, RAMP, "linearOut", "linearOut", {
+					count = 3,
+					lifetime = 0.5,
+					speed_range = { 3, 5 },
+					spread = 14,
+					emit_dir = "Top",
+					squash = -0.8,
+					orient = "VelocityParallel",
+					att_offset = UP,
+					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+				}),
+				glow("boost_glow", "full", 0, 400, 2.2, GLOWC, { att_offset = UP, lifetime = 0.4 }),
+			},
+		},
+		{
+			name = "boost_up_boss",
+			dur_ms = 500,
+			layers = {
+				em("boost_rise_boss", "CORE", "Streak", "low", 0, 500, 2.2, RAMP, "linearOut", "linearOut", {
+					count = 1,
+					lifetime = 0.5,
+					speed_range = { 2.5, 3.5 },
+					spread = 0,
+					emit_dir = "Top",
+					squash = -0.8,
+					orient = "VelocityParallel",
+					att_offset = UP,
+					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+				}),
+				glow("boost_glow_boss", "full", 0, 400, 2.8, GLOWC, { att_offset = UP, lifetime = 0.4 }),
+			},
+		},
 	},
 	-- Status: the enemy marker of an Ecl-boosted shot (plays at ctx.cf, so everything is lifted). The +N% badge never renders
 	-- (R15), so the read is flash + glow + ground ring + motes; the number stays on the HP-bar popup.

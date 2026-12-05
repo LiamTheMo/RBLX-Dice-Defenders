@@ -158,7 +158,11 @@ local function bullets(catalog: any, offer: any): { any }
 		elseif line.Kind == "Die" then
 			text = `{amount} {nameOf(catalog, line)} Die`
 		else
-			text = `{amount} {nameOf(catalog, line)}`
+			local name = nameOf(catalog, line)
+			if line.Amount ~= 1 and string.sub(name, -1) ~= "s" then
+				name ..= "s" -- 3 Mythic Tablets
+			end
+			text = `{amount} {name}`
 		end
 		table.insert(out, {
 			Icon = BULLET_ICON[line.Kind] or "Chest",

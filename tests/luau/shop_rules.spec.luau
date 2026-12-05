@@ -95,11 +95,11 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	end
 	local starter = ShopConfig.ById.Starter
 	expect(starter.Limit == 1 and starter.Grant.Gems == 1200 and starter.Grant.Gold == 2000, "Starter bundle")
-	expect(starter.Grant.Dice.R01 == 1, "Starter grants one R01")
+	expect(starter.Grant.Dice.E03 == 1, "Starter grants one E03 (Gravity)")
 	expect(ShopConfig.ById.Gems3500.Grant.Gems == 3500, "gem pack grants its Gems")
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
 	local leg = ShopConfig.ById.MythBundle
-	expect(leg.RandomDie == "Mythic" and leg.Grant.Items.TabletMythic == 1, "Mythic bundle")
+	expect(leg.RandomDie == "Mythic" and leg.Grant.Items.TabletMythic == 3, "Mythic bundle")
 	expect(ShopConfig.ById.RollPot5.RollPotion == 5 * ShopConfig.ById.RollPot1.RollPotion, "5 potions are 5x the time")
 end)
 
@@ -139,7 +139,7 @@ test("RandomDie: the Mythic bundle grants its tablet and one Mythic die, chosen 
 		local p = profile(0, 0)
 		local io = newIo({ true })
 		expectEq(Shop.Process(p, bundle, "r" .. seed, io), "PurchaseGranted", "granted")
-		expectEq(p.Items.TabletMythic, 1, "one Mythic Tablet")
+		expectEq(p.Items.TabletMythic, 3, "three Mythic Tablets")
 		local got, count = nil, 0
 		for id, entry in p.Dice do
 			if Dice.Types[id].rarity == "Mythic" then
@@ -181,7 +181,7 @@ test("receipts: a new PurchaseId grants once; the same id twice grants once", fu
 	local p = profile(0, 0)
 	local io, log = newIo({ true })
 	expectEq(Shop.Process(p, starter, "r1", io), "PurchaseGranted", "first")
-	expect(p.Gems == 1200 and p.Gold == 2000 and p.Dice.R01 ~= nil, "bundle granted")
+	expect(p.Gems == 1200 and p.Gold == 2000 and p.Dice.E03 ~= nil, "bundle granted")
 	expect(p.Purchases.Starter == 1 and p.Receipts[1] == "r1", "counted and recorded")
 	expectEq(Shop.Process(p, starter, "r1", io), "PurchaseGranted", "the retry")
 	expect(p.Gems == 1200 and p.Gold == 2000 and p.Purchases.Starter == 1 and #p.Receipts == 1, "no second grant")

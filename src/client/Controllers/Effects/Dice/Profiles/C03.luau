@@ -354,6 +354,30 @@ C03.beats = {
 				),
 			},
 		},
+		{
+			-- fire telegraph vs an armoured target (client knows the target kind at launch): played IN ADDITION to beats.fire; heavier gold wind-up
+			name = "fire_special",
+			dur_ms = 450,
+			layers = {
+				hammer("fs_emblem_gold", "low", 0, 400, 1.6, HI, "linearOut"),
+				em("fs_glow", "GLOW", "SoftGlow", "full", 0, 400, 3.4, { HI, MID, BASE }, "easeOut", "linearOut", {
+					count = 1,
+					lifetime = 0.4,
+					size_start = 1.6,
+					att_offset = { 0, 0.6, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("fs_sparks", "SPARKS", "Ember", "low", 0, 400, 1.3, { HI, MID, BASE }, "linearOut", "linearOut", {
+					count = 8,
+					lifetime = 0.4,
+					speed_range = { 2, 5 },
+					spread = 40,
+					emit_dir = "Top",
+					neon = true,
+				}),
+			},
+		},
 	},
 	status = {
 		-- The hit mark: a copper Crack decal fading over 600 ms (starts 300 ms after the landing) + a little dust.

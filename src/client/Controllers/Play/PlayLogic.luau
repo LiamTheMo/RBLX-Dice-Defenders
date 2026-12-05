@@ -214,6 +214,52 @@ local TILE = {
 	Xp = { "XP", "BadgeXp" },
 	Item = { "ITEMS", "IconCrystals" },
 }
+-- 4 -> "4", 0.03 -> "0.03", 0.0014 -> "0.0014": at most 4 decimals, trailing zeros dropped.
+local function pct(n: number): string
+	return (string.gsub(string.gsub(string.format("%.4f", n), "0+$", ""), "%.$", ""))
+end
+
+-- "Wave 20+ · 0.15% +0.005%/wave · max 3%": the start chance, its growth per wave and the cap.
+local function chanceText(d: any): string
+	return `Wave {d.From}+ \u{2022} {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave \u{2022} max {pct(d.MaxPct)}%`
+end
+
+-- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per cleared
+-- boss wave), whose icon and chance cycle through the possible drops (Cycle = { { Kind, Id, Text } }; the view rotates it).
+-- Tip = { Title, Rows = { { Kind?, Id?, Icon?, Text } } } is the hover / tap popup: an icon per row, little text.
+local function addDrops(tiles: { any }, rep: any)
+	local tablets, cycle, rows = rep.Drops.Tablets, {}, {}
+	for _, d in (if type(tablets) == "table" then tablets else {}) :: { any } do
+		local rarity = string.match(tostring(d.Item), "^Tablet(%a+)$") -- the tile takes its rarity colours, as in the Bag
+		table.insert(cycle, { Kind = "Item", Id = d.Item, Rarity = rarity, Text = `{pct(d.StartPct)}%` })
+		table.insert(rows, { Kind = "Item", Id = d.Item, Text = chanceText(d) })
+	end
+	if #cycle > 0 then
+		table.insert(tiles, {
+			Label = "TABLETS",
+			Icon = "IconCrystals",
+			Text = cycle[1].Text,
+			Cycle = cycle,
+			Tip = { Title = "TABLETS", Rows = rows },
+		})
+	end
+	local boss = rep.Drops.BossDice
+	if type(boss) == "table" and type(boss.Dice) == "table" and #boss.Dice > 0 then
+		local bc, brows = {}, {}
+		for _, id in boss.Dice do
+			table.insert(bc, { Kind = "Die", Id = id, Rarity = "Mythic", Text = `{pct(boss.StartPct)}%` })
+			table.insert(brows, { Kind = "Die", Id = id, Text = chanceText(boss) })
+		end
+		table.insert(tiles, {
+			Label = "BOSS DICE",
+			Icon = "IconGalaxyDie",
+			Text = bc[1].Text,
+			Cycle = bc,
+			Tip = { Title = "DICE", Rows = brows },
+		})
+	end
+end
+
 function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, Text: string } }, string?)
 	local rep = catalog and catalog.Repeat
 	if type(rep) ~= "table" then
@@ -223,7 +269,7 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 	for _, r in (if type(rep.PerWave) == "table" then rep.PerWave else {}) :: { any } do
 		local t = type(r) == "table" and TILE[r.Kind]
 		if t then
-			table.insert(tiles, { Label = t[1], Icon = t[2], Text = `+{tostring(r.Amount)}` })
+			table.insert(tiles, { Label = t[1], Icon = t[2], Text = `+{tostring(r.Amount)}`, Kind = r.Kind })
 		end
 	end
 	local boss = {}
@@ -231,6 +277,56 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 		if type(r) == "table" then
 			table.insert(boss, PlayLogic.rewardText(r, catalog, "Short"))
 		end
+	end
+	local ORDER = { Gold = 1, Gems = 2, Xp = 3 }
+	table.sort(tiles, function(a, b)
+		return (ORDER[a.Kind] or 9) < (ORDER[b.Kind] or 9)
+	end)
+	local bossPay = {}
+	for _, r in (if type(rep.BossWave) == "table" then rep.BossWave else {}) :: { any } do
+		if type(r) == "table" then
+			bossPay[r.Kind] = r.Amount
+		end
+	end
+	local sched = rep.Schedule
+	for _, t in tiles do
+		local rows = { { Icon = t.Icon, Text = `{t.Text} every wave` } }
+		local mul = if t.Kind == "Gems"
+			then 1
+			elseif t.Kind == "Gold" and type(sched) == "table" then sched.GoldPerGem
+			else nil
+		if mul and type(sched) == "table" and type(sched.Bands) == "table" then
+			rows = {}
+			local from = 1
+			for _, b in sched.Bands :: { any } do
+				local last = b.MaxWave == nil
+				local range = if last then `Wave {from}+` else `Waves {from}-{b.MaxWave}`
+				local parts = {}
+				if b.Wave > 0 then
+					table.insert(parts, `+{math.floor(b.Wave * mul)}`)
+				end
+				table.insert(parts, `mini-boss +{math.floor(b.Brute * mul)}`)
+				table.insert(parts, `boss +{math.floor(b.Boss * mul)}`)
+				table.insert(rows, { Icon = t.Icon, Text = `{range} \u{2022} {table.concat(parts, " \u{2022} ")}` })
+				from = (b.MaxWave or from) + 1
+			end
+			local tiers = {}
+			for _, tier in (if type(sched.Tiers) == "table" then sched.Tiers else {}) :: { any } do
+				table.insert(tiers, `{tier.From}+ x{tier.Mul}`)
+			end
+			if #tiers > 0 then
+				table.insert(
+					rows,
+					{ Icon = "Crown", Text = `Higher tiers \u{2022} wave {table.concat(tiers, " \u{2022} ")}` }
+				)
+			end
+		elseif bossPay[t.Kind] then
+			table.insert(rows, { Icon = "Crown", Text = `+{bossPay[t.Kind]} on boss waves` })
+		end
+		t.Tip = { Title = t.Label, Rows = rows }
+	end
+	if type(rep.Drops) == "table" then
+		addDrops(tiles, rep)
 	end
 	return tiles, if #boss > 0 then "BOSS WAVE: " .. table.concat(boss, " ") else nil
 end

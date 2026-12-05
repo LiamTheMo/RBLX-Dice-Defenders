@@ -558,4 +558,150 @@ L08.merge = {
 	},
 }
 
+-- Gap-fill (additive; the layers above are untouched): heavy / boss hit variants and the summon sprout. The impact layers
+-- are copied at a larger size, so the look stays the same and only grows (R13: heavy >= 1.4x, boss >= 1.9x).
+local function grown(base: { [string]: any }, k: number, burst: number?): { [string]: any }
+	local l = table.clone(base)
+	if l.size then
+		local size = {}
+		for i, key in l.size do
+			size[i] = { key[1], key[2] * k }
+		end
+		l.size = size
+	end
+	if burst then
+		l.burst = burst
+	end
+	return l
+end
+
+local function hitRing(k: number): { [string]: any }
+	return { -- flat leaf-green shockwave on the ground under the hit
+		kind = "emitter",
+		texture = "shockwave",
+		color = fade(PALE, GLOW, BODY),
+		burst = 1,
+		lifetime = 0.45,
+		size = { { 0, 0.8 * k }, { 0.5, 5.5 * k }, { 1, 6 * k } },
+		transparency = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
+		speed = 0.01,
+		orientation = "VelocityPerpendicular",
+		lightEmission = 1,
+		flash = true,
+	}
+end
+
+local I = L08.impact.layers
+-- Brute hit: ~1.6x glow and chips, a ground ring, the enemy ghost specks kept.
+L08.impact_heavy = {
+	layers = {
+		flash = I.flash,
+		core = grown(I.core, 1.6),
+		glow = grown(I.glow, 1.6),
+		chips = grown(I.chips, 1.6, 16),
+		ghost = I.ghost,
+		ring = hitRing(1),
+	},
+	timeline = {
+		{ t = 0, layer = "flash" },
+		{ t = 0, layer = "core" },
+		{ t = 0, layer = "chips" },
+		{ t = 30, layer = "glow" },
+		{ t = 60, layer = "ring" },
+		{ t = 80, layer = "ghost" },
+	},
+}
+
+-- Boss hit: ~2.2x, a wide ring and thorn leaves thrown upward (a bush bursting) on top of the bigger glow and chips.
+L08.impact_boss = {
+	layers = {
+		flash = I.flash,
+		core = grown(I.core, 2.2),
+		glow = grown(I.glow, 2.2),
+		chips = grown(I.chips, 2.2, 22),
+		ring = hitRing(2),
+		thorns = {
+			kind = "emitter",
+			texture = "square",
+			color = fade(PALE, GLOW, BODY),
+			burst = 8,
+			lifetime = { 0.45, 0.7 },
+			size = { { 0, 0.5 }, { 0.4, 0.8 }, { 1, 0 } },
+			transparency = { { 0, 0 }, { 0.6, 0.3 }, { 1, 1 } },
+			rotation = { 0, 360 },
+			rotSpeed = { -200, 200 },
+			squash = 0.5,
+			speed = { 8, 15 },
+			spread = 35,
+			accel = Vector3.new(0, -14, 0),
+			lightEmission = 0.4,
+			low = "halve",
+		},
+	},
+	timeline = {
+		{ t = 0, layer = "flash" },
+		{ t = 0, layer = "core" },
+		{ t = 0, layer = "chips" },
+		{ t = 30, layer = "glow" },
+		{ t = 50, layer = "ring" },
+		{ t = 60, layer = "thorns" },
+	},
+}
+
+-- Summon (board sync, fresh die): a seedling sprouts, 0-600 ms. Play at the die base: Dice.Play("L08", "summon", { cf, dieSize = 4 }).
+L08.summon = {
+	layers = {
+		glow = {
+			kind = "emitter",
+			texture = "implosion",
+			color = fade(PALE, GLOW, BODY),
+			burst = 1,
+			lifetime = 0.55,
+			size = { { 0, 1 }, { 0.4, 4.5 }, { 1, 4.8 } },
+			transparency = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+			flash = true,
+		},
+		ring = hitRing(0.8),
+		leaves = { -- leaves unfurl upward out of the soil, ranges only
+			kind = "emitter",
+			texture = "square",
+			color = fade(PALE, GLOW, BODY),
+			burst = 7,
+			lifetime = { 0.45, 0.65 },
+			size = { { 0, 0.25 }, { 0.4, 0.65 }, { 1, 0 } },
+			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+			rotation = { 0, 360 },
+			rotSpeed = { -120, 120 },
+			squash = 0.5,
+			speed = { 3, 7 },
+			spread = 40,
+			drag = 2,
+			accel = Vector3.new(0, 1.5, 0),
+			lightEmission = 0.4,
+			low = "halve",
+		},
+		motes = {
+			kind = "emitter",
+			texture = "dot",
+			color = fade(PALE, GLOW, BODY),
+			burst = 6,
+			lifetime = { 0.5, 0.8 },
+			size = { { 0, 0.2 }, { 0.5, 0.26 }, { 1, 0 } },
+			transparency = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
+			speed = { 1.5, 4 },
+			spread = 50,
+			accel = Vector3.new(0, 1, 0),
+			lightEmission = 0.9,
+			spark = true,
+			low = "skip",
+		},
+	},
+	timeline = {
+		{ t = 0, layer = "glow" },
+		{ t = 40, layer = "ring" },
+		{ t = 80, layer = "leaves" },
+		{ t = 200, layer = "motes" },
+	},
+}
+
 return L08

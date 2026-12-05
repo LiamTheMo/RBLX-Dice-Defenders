@@ -73,18 +73,16 @@ local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle4, 0.9, 0.5, 14 },
 }
 
--- Starter Pack art: a pile of what the pack holds, built from real sprites (Frost die, chest, coins, gems, potion).
+-- Starter Pack art: a pile of what the pack holds, built from real sprites (Gravity die, gem chest, coins, gem bag, potion).
 -- { sprite, dx, dy from the art centre (design px), box, rotation, z }; later entries draw on top at equal z.
 local STARTER_PILE = {
-	{ Sprites.Dice.Frost, -92, -20, 66, -12, 26 },
+	{ Sprites.Dice.Gravity, -92, -20, 66, -12, 26 },
 	{ Q.Potion, 96, -14, 56, 10, 26 },
-	{ Q.IconChest, 0, -4, 124, 0, 27 },
+	{ ShopSprites.ChestOpenGems, 0, -4, 128, 0, 27 }, -- the gem-pack art, not the old chest icon
 	{ ICON.Gold, -112, 50, 30, -20, 28 },
 	{ ICON.Gold, -84, 56, 36, 10, 29 },
 	{ ICON.Gold, -58, 46, 28, -6, 28 },
-	{ ICON.Gems, 62, 54, 36, 8, 29 },
-	{ ICON.Gems, 94, 36, 30, -14, 28 },
-	{ ICON.Gems, 118, 56, 24, 18, 28 },
+	{ ShopSprites.GemBag, 98, 40, 60, 8, 29 },
 }
 
 local K = 1 -- real px per design px of the current build

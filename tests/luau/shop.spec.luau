@@ -95,14 +95,14 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	for _, b in hero.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
-	expectEq(table.concat(text, "|"), "Coin:2,000 Gold|Gem:1,200 Gems|Dice3:1 Frost Die", "bullets from the Catalog")
+	expectEq(table.concat(text, "|"), "Coin:2,000 Gold|Gem:1,200 Gems|Dice3:1 Gravity Die", "bullets from the Catalog")
 	local leg = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
 	expect(leg.Id == "MythBundle" and leg.Price == 499 and leg.Currency == "Robux", "Mythic bundle offer")
 	text = {}
 	for _, b in leg.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
-	expectEq(table.concat(text, "|"), "Chest:1 Mythic Tablet|Dice3:1 Random Mythic Die", "tablet and random die")
+	expectEq(table.concat(text, "|"), "Chest:3 Mythic Tablets|Dice3:1 Random Mythic Die", "tablet and random die")
 end)
 
 test("one page contains every pack, the Roll Potion text and upcoming features", function()

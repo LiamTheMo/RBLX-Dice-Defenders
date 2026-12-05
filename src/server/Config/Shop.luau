@@ -35,7 +35,7 @@ local list = {
 		Price = 99,
 		Limit = 1,
 		ProductId = 3738128753, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ R01 = 1 }) },
+		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ E03 = 1 }) },
 	}),
 	offer({
 		Id = "MythBundle",
@@ -46,7 +46,7 @@ local list = {
 		Limit = 1, -- one-time: the shop card then reads "Purchased"
 		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
 		RandomDie = "Mythic",
-		Grant = { Items = table.freeze({ TabletMythic = 1 }) },
+		Grant = { Items = table.freeze({ TabletMythic = 3 }) },
 	}),
 	offer({
 		Id = "Gems400",

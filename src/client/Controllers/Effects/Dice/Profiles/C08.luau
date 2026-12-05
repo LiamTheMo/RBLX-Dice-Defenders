@@ -285,6 +285,53 @@ C08.beats = {
 		heavy = hit("_heavy", 640, 1.45, 16, 6, 16),
 		boss = hit("_boss", 640, 2.0, 20, 8, 15),
 	},
+	ability = {
+		{
+			-- fire telegraph for a Brute/Boss target (client knows the kind at launch): played IN ADDITION to beats.fire; the slab tints orange
+			name = "fire_special",
+			dur_ms = 720,
+			layers = {
+				em(
+					"fs_slab_tint",
+					"CORE",
+					"C08_AnvilMark",
+					"low",
+					0,
+					720,
+					1.3,
+					{ ORANGE, ORANGE, EMBER },
+					"snap",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.72,
+						speed = 2.6,
+						spread = 0,
+						emit_dir = "Top",
+						att_offset = { 0, 1.2, 0 },
+						alpha_keys = { { 0, 0.6 }, { 0.8, 0.6 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("fs_halo", "GLOW", "SoftGlow", "full", 400, 320, 4.5, HALO, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.3,
+					att_offset = { 0, 1.2, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("fs_embers", "SPARKS", "Ember", "full", 0, 600, 0.9, SPARK, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.5,
+					speed_range = { 1, 3 },
+					spread = 30,
+					emit_dir = "Top",
+					att_offset = { 0, 1, 0 },
+					neon = true,
+				}),
+			},
+		},
+	},
 	status = {
 		-- Brute/Boss mark: the "xN" badge (text from ctx.badgeText) + a full-tier orange glow and a rising anvil glyph at the hit.
 		start = {

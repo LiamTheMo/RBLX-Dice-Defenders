@@ -566,4 +566,89 @@ R04.beats = {
 	},
 }
 
+-- Per-stack status looks (resolveBeat picks status beats by stage only, so these are extra ability[] entries, DiceWiring
+-- plays them as held beats): ability[2 + n] = n bubbles (n 1..4), ability[6 + n] = the same for a boss (60 % bubbles, half
+-- glow), ability[10 + n] = slot n pops (a stack was lost). Fixed slots: slot i sits at x = (i - 2.5) * 0.9 above the enemy.
+local function slotX(i: number): number
+	return (i - 2.5) * 0.9
+end
+
+local function stackRow(n: number, boss: boolean)
+	local sfx = if boss then "_boss" else ""
+	local k = if boss then 0.6 else 1
+	local layers = {}
+	for i = 1, n do
+		table.insert(
+			layers,
+			bubbles(("stk%d_b%d%s"):format(n, i, sfx), if i <= 2 then "low" else "full", 0, 1000, 1.0 * k, 1, {
+				rate = 3,
+				lifetime = 1.0,
+				speed_range = { 0.1, 0.3 },
+				spread = 20,
+				accel = { 0, 0.4, 0 },
+				att_offset = { slotX(i), 1.6, 0 },
+				size_keys = { { 0, 0.7 * k }, { 0.5, 1.0 * k }, { 1, 0.9 * k } },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.3 }, { 1, 1 } },
+			})
+		)
+	end
+	table.insert(
+		layers,
+		em(("stk%d_glow%s"):format(n, sfx), "GLOW", "SoftGlow", "full", 0, 1000, 2.2, RAMP, "outCubic", "linearOut", {
+			count = 1,
+			rate = 3,
+			lifetime = 0.8,
+			size_start = 1.4,
+			att_offset = { 0, 0.9, 0 },
+			alpha_keys = if boss
+				then { { 0, 0.8 }, { 0.5, 0.85 }, { 1, 1 } }
+				else { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+			neon = true,
+		})
+	)
+	return { name = ("stk%d%s"):format(n, sfx), dur_ms = 1000, loop = true, layers = layers }
+end
+
+local function stackPop(n: number)
+	local at = { slotX(n), 1.6, 0 }
+	return {
+		name = ("pop%d"):format(n),
+		dur_ms = 300,
+		layers = {
+			bubbles(("pop%d_pop"):format(n), "low", 0, 200, 1.2, 3, {
+				lifetime = 0.3,
+				speed_range = { 0.5, 1.5 },
+				att_offset = at,
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
+			}),
+			em(("pop%d_glow"):format(n), "GLOW", "SoftGlow", "low", 0, 200, 1.6, RAMP, "easeOut", "linearOut", {
+				count = 2,
+				lifetime = 0.25,
+				size_start = 1.0,
+				att_offset = at,
+				alpha_keys = ALPHA_GLOW,
+				neon = true,
+			}),
+			drops(
+				("pop%d_drops"):format(n),
+				"full",
+				0,
+				250,
+				0.45,
+				4,
+				{ lifetime = 0.25, speed_range = { 2, 5 }, att_offset = at }
+			),
+		},
+	}
+end
+
+for _, boss in { false, true } do
+	for n = 1, 4 do
+		table.insert(R04.beats.ability, stackRow(n, boss))
+	end
+end
+for n = 1, 4 do
+	table.insert(R04.beats.ability, stackPop(n))
+end
+
 return R04

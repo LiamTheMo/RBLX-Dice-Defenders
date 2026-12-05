@@ -1451,3 +1451,158 @@ test(
 		profiles.L11, profiles.S01, profiles.S02 = saved.L11, saved.S01, saved.S02
 	end
 )
+
+test("batch 12: crit heavy hit, C11 splash victims, C10 / C02 badge values, C04 single fire, status on hit", function()
+	local function land(id, rec, kind)
+		local victim = enemy(1)
+		rec.Type, rec.Id, rec.Distance, rec.Flight = id, 1, 5, 0.1
+		Wiring.Shot(
+			rec,
+			{ enemy = { part = victim.part, kind = kind or "Grunt" }, flight = 0.1, dieSize = 4, impactCf = "I" }
+		)
+		Wiring.Step(0.2)
+	end
+	local keep = {}
+	for _, id in { "C01", "R02", "R03", "R07", "C11", "C10", "C04", "C02" } do
+		keep[id] = profiles[id]
+		profiles[id] = profile({
+			schema = 2,
+			beats = {},
+			bonusText = function()
+				return nil
+			end,
+		})
+	end
+	profiles.C02.procText = function(flat)
+		return "+" .. flat
+	end
+	setup()
+	land("C01", { Critical = true })
+	expectEq(find("C01", "impact").ctx.heavy, true, "crit upgrades a normal hit to heavy")
+	setup()
+	land("C01", { Critical = true }, "Boss")
+	expectEq(find("C01", "impact").ctx.boss and not find("C01", "impact").ctx.heavy, true, "boss stays boss on a crit")
+	setup()
+	land("C01", {})
+	expectEq(find("C01", "impact").ctx.heavy, false, "no crit, no heavy")
+	setup()
+	enemy(2)
+	enemy(3)
+	land("C11", { SpIds = { 2, 3 } })
+	Wiring.Step(0.5)
+	expectEq(count("C11", "ability"), 3, "telegraph at launch + splash_victim per SpIds entry")
+	setup()
+	land("C10", { Rc = 0.08, Rt = now + 2 })
+	expectEq(find("C10", "ability").ctx.badgeText, "8%", "server chance in the badge")
+	setup()
+	land("C02", { Boosted = true, ProcFlat = 75 })
+	expectEq(find("C02", "ability").ctx.badgeText, "+75", "server flat value in the badge")
+	setup()
+	local rec = { Type = "C04", Id = 1, Distance = 5, Flight = 0.1, Lane = 1 }
+	local g = { enemy = { part = enemy(1).part, kind = "Grunt" }, flight = 0.1, dieSize = 4 }
+	Wiring.Shot(rec, g)
+	Wiring.Shot({ Type = "C04", Id = 2, Distance = 5, Flight = 0.1, Lane = -1, SharedTarget = true }, g)
+	expectEq(count("C04", "launch"), 1, "twin shot: one fire beat per attack")
+	for _, id in { "R02", "R03", "R07" } do
+		setup()
+		land(id, {})
+		expectEq(count(id, "status"), 1, id .. " status.start on the hit")
+	end
+	for id, saved in keep do
+		profiles[id] = saved
+	end
+	for _, id in { "C01", "R02", "R03", "R07", "C11", "C10", "C04", "C02" } do
+		if keep[id] == nil then
+			profiles[id] = nil
+		end
+	end
+end)
+
+test(
+	"batch 12: E01 burn restarts on Det ids and stops at the detonation, S01 status, S02 re-arms, M merge beats, M05 cap",
+	function()
+		setup()
+		local saved = { E01 = profiles.E01, S01 = profiles.S01, S02 = profiles.S02 }
+		profiles.E01 = profile({ schema = 2, beats = {} })
+		Wiring.Board(1, board({ [3] = "E01" }), { arena = "Solo" })
+		local burning, fresh = enemy(1), enemy(2)
+		Wiring.Shot(
+			{ Type = "E01", Id = 1, Distance = 5, Flight = 0.1, Burning = true, BurnUntil = now + 3 },
+			{ enemy = { part = burning.part, kind = "Grunt" }, flight = 0.1, dieSize = 4, impactCf = "I" }
+		)
+		Wiring.Step(0.2)
+		local before = count("E01", "status")
+		Wiring.Record({
+			Type = "E01",
+			Id = 0,
+			Cell = 3,
+			Seat = 1,
+			Det = { t = now, radius = 10, ids = { 2 }, burnUntil = now + 3 },
+		})
+		local stops = 0
+		for _, c in calls do
+			if
+				c.id == "E01"
+				and c.phase == "status"
+				and c.ctx.statusStage == "stop"
+				and c.ctx.enemy == burning.part
+			then
+				stops += 1
+			end
+		end
+		expectEq(stops, 1, "burning enemy gets the stop beat at the detonation")
+		expectEq(count("E01", "status") - before, 3, "stop + start + loop on the re-ignited enemy")
+		expect(fresh.part ~= nil, "re-ignited enemy present")
+		-- S01 status on the lane enemies
+		setup()
+		profiles.S01 = profile({
+			schema = 2,
+			beats = { status = {} },
+			laneSegments = function()
+				return 1
+			end,
+		})
+		Wiring.Board(1, board({ [3] = "S01" }), { arena = "Solo" })
+		enemy(1)
+		Wiring.Record({ Type = "S01", Id = 0, Cell = 3, Seat = 1, Wf = { T = now, Dur = 6, Pct = 0.004, Every = 12 } })
+		Wiring.Step(0.1)
+		expectEq(count("S01", "status"), 4, "start + loop per victim, one victim in the fake world x2 listed")
+		saved.S01, profiles.S01 = saved.S01, saved.S01
+		-- S02: the strike marker re-arms the next countdown and telegraph
+		setup()
+		profiles.S02 = profile({ schema = 2, beats = {} })
+		Wiring.Board(1, board({ [3] = "S02" }), { arena = "Solo" })
+		Wiring.Record({ Type = "S02", Id = 0, Cell = 3, Seat = 1, Dm = 130, Dp = 0.1 })
+		now = 130
+		Wiring.Record({ Type = "S02", Id = 0, Cell = 3, Seat = 1, Dm = 160, Ds = 2, Dp = 0.1 })
+		local starts = 0
+		for _, c in calls do
+			if c.id == "S02" and c.phase == "status" and c.ctx.statusStage == "start" then
+				starts += 1
+			end
+		end
+		expectEq(starts, 2, "countdown starts again after the strike")
+		now = 159.5
+		Wiring.Step(40)
+		expectEq(countIdx("S02", "proc", 1), 2, "telegraph before the second strike too")
+		-- merge beats from the marker, M05 pour past 6
+		setup()
+		for _, id in { "M03", "M04", "M05" } do
+			profiles[id] = profile({ schema = 2, beats = {} })
+		end
+		Wiring.Record({ Type = "M03", Id = 0, Cell = 3, Seat = 1, Gv = { Decree = 0.2, Until = now + 5 } })
+		Wiring.Record({ Type = "M04", Id = 0, Cell = 3, Seat = 1, Hq = { Cells = {}, Seat = 2 } })
+		Wiring.Record({ Type = "M04", Id = 0, Cell = 3, Seat = 1, Hq = { Cells = {}, Seat = 1 } })
+		Wiring.Record({ Type = "M05", Id = 0, Cell = 3, Seat = 1, Mr = { Grunts = 10, Seat = 2 } })
+		expectEq(count("M03", "merge"), 1, "M03 merge from the marker")
+		expectEq(count("M04", "merge"), 1, "M04 merge in Duel only")
+		expectEq(count("M05", "merge"), 1, "M05 merge from the marker")
+		Wiring.Step(10)
+		expectEq(countIdx("M05", "proc", 3), 10, "pour follows the server grunt count")
+		Wiring.Clear()
+		profiles.E01, profiles.S01, profiles.S02 = saved.E01, saved.S01, saved.S02
+		for _, id in { "M03", "M04", "M05" } do
+			profiles[id] = nil
+		end
+	end
+)

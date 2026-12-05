@@ -527,6 +527,17 @@ M01.beats = {
 		sing("start"),
 		sing("loop"),
 		sing("end"),
+		-- [6] sing_pulse (300, once per shot while the singularity is active, on the firing die): the "5x" badge plate never
+		-- renders (R15), so a crown star pops above the die with a violet ring. Cosmetic; the 5x damage is the server's.
+		{
+			name = "sing_pulse",
+			dur_ms = 300,
+			layers = {
+				star("sing_pulse_star", "CORE", "low", 0, 300, 1.8, { att_offset = { 0, 1.4, 0 } }),
+				ring("sing_pulse_ring", "full", 0, 300, 2.0, 4.8, RIM, { att_offset = { 0, 0.9, 0 } }),
+				flash("sing_pulse_flash", 0, 120, 2.4),
+			},
+		},
 	},
 	-- Merge (1400): four corner stars gather in (0-500), flash at 500, ground ring then the echo ring, fading motes, tint.
 	merge = {

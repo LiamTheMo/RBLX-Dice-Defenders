@@ -482,6 +482,75 @@ table.insert(ability, {
 	},
 })
 
+-- Per-gem shot beats (Beat 2-4): the shot cycles red / blue / green / yellow / purple. Appended after set_held, so indices 12-26:
+-- gem_fire_n (muzzle accent at the die), gem_flight_n (on the projectile part for the flight window, like boost_shot),
+-- gem_hit_n (impact accent at the enemy, on top of the normal / heavy / boss hit). n = gem 1..5. Look only.
+for n = 1, 5 do
+	local c = GEMS[n]
+	local tint = { GLOW, c, c }
+	local sparks = glints("gf_sparks_" .. n, "full", 0, 220, 6, { 4, 7 }, 0.2, {
+		spread = 14,
+		emit_dir = "Bottom",
+		att_offset = { 0, HALO_Y, 0 },
+	})
+	sparks.colors = tint
+	table.insert(ability, {
+		name = "gem_fire_" .. n,
+		dur_ms = 250,
+		layers = {
+			glow("gf_glow_" .. n, "low", 0, 220, 2.0, { GLOW, c, DEEP }, { att_offset = { 0, HALO_Y, 0 } }),
+			sparks,
+		},
+	})
+	table.insert(ability, {
+		name = "gem_flight_" .. n,
+		dur_ms = 333,
+		layers = {
+			em("gl_head_" .. n, "CORE", "HardGlow", "low", 0, 333, 1.1, { c, c, DEEPRED }, "snap", "linearOut", {
+				rate = 30,
+				lifetime = 0.14,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("gl_trail_" .. n, "TRAIL", "Streak", "full", 0, 333, 1.7, { c, c, DEEP }, "linearOut", "linearOut", {
+				rate = 26,
+				lifetime = 0.35,
+				speed = { 0.5, 1.5 },
+				spread = 4,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Back",
+				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+			}),
+		},
+	})
+	table.insert(ability, {
+		name = "gem_hit_" .. n,
+		dur_ms = 350,
+		layers = {
+			em("gh_flash_" .. n, "FLASH", "SoftGlow", "low", 0, 100, 2.4, tint, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.1,
+				size_start = 0.8,
+				alpha_keys = SOFT(0.35, 0.5, 1),
+			}),
+			shards("gh_shards_" .. n, "full", 0, 350, 5, 0.9, { c, c, DEEP }, { 4, 8 }, 0.35),
+			em("gh_ring_" .. n, "RING", "RingThin", "full", 0, 300, 3.0, { c, c, c }, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.8,
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				att_offset = { 0, 0.2, 0 },
+			}),
+		},
+	})
+end
+
 L06.beats = {
 	-- Idle (3000 loop): warm light, a faint turning five-point star, a gold halo ring over the die and three gem-coloured twinkles.
 	idle = {

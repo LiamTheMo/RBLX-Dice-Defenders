@@ -225,10 +225,20 @@ local function flags(id: string, profile, rec, g, ctx)
 	local part, now = g.enemy.part, h.Now()
 	local boss = g.enemy.kind == "Boss"
 	if Router.isV2(profile) then
-		if id == "C02" or id == "C03" or id == "C04" or id == "C05" or id == "C09" then -- status.start = the hit mark (no *Until stamp)
+		if
+			id == "C02"
+			or id == "C03"
+			or id == "C04"
+			or id == "C05"
+			or id == "C09"
+			or id == "R02"
+			or id == "R03"
+			or id == "R07"
+		then -- status.start = the hit mark (no *Until stamp)
 			h.Play(id, "status", merged(ctx, { statusStage = "start" }))
 			if id == "C02" and rec.Boosted then
-				h.Play(id, "ability", merged(ctx, { abilityIndex = 1 })) -- boosted: the server's flat proc
+				local text = if profile.procText then profile.procText(rec.ProcFlat) else nil
+				h.Play(id, "ability", merged(ctx, { abilityIndex = 1, badgeText = text })) -- boosted: the server's flat proc
 			elseif id == "C03" and (rec.Vs or 1) > 1 then
 				h.Play(id, "ability", merged(ctx, { abilityIndex = 1, badgeText = profile.bonusText(rec.Vs) }))
 			end
@@ -277,12 +287,24 @@ local function flags(id: string, profile, rec, g, ctx)
 					later(step.delayMs / 1000, function()
 						h.Play(id, "ability", merged(ctx, { from = from, to = to, cf = at, abilityIndex = 1 }))
 						h.Play(id, "impact", profile.hitCtx(ctx, at, step.hitScale))
+						h.Play(id, "status", merged(ctx, { cf = at, enemy = to, statusStage = "start" })) -- ground cross per link
 					end)
 					prev = next.part
 				end
 			end
 		end
-		if id == "S01" and rec.PierceIds and world.enemy then -- ability[1] per victim (server field not sent yet: inert)
+		if id == "C11" and rec.SpIds and world.enemy then -- ability[1] splash_victim per server victim id, swept outward
+			for k, victimId in rec.SpIds do
+				local victim = world.enemy(victimId)
+				if victim and victim.part and victim.part.Parent then
+					local at = world.atPart(victim.part)
+					later(math.min(k, 8) / 8 * 0.18, function() -- ids are sorted by distance: rank stands in for d / 8
+						h.Play(id, "ability", merged(ctx, { cf = at, enemy = victim.part, abilityIndex = 1 }))
+					end)
+				end
+			end
+		end
+		if id == "S01" and rec.PierceIds and world.enemy then -- ability[1] per victim (server sends PierceIds)
 			for k = 1, math.min(#rec.PierceIds, profile.pierceCount(#rec.PierceIds)) do
 				local victim = world.enemy(rec.PierceIds[k])
 				if victim and victim.part.Parent then
@@ -314,7 +336,11 @@ local function flags(id: string, profile, rec, g, ctx)
 			end
 		end
 		if id == "C10" then -- the root sits on the ground under the enemy; Rt is a STAMP (status start/loop/stop)
-			ctx = merged(ctx, { cf = g.groundCf, rootChance = rec.Rc })
+			ctx = merged(ctx, {
+				cf = g.groundCf,
+				rootChance = rec.Rc,
+				badgeText = if rec.Rc then ("%d%%"):format(math.floor(rec.Rc * 100 + 0.5)) else nil,
+			})
 		end
 		if id == "M01" and rec.Critical then -- ability[1] crit at the enemy; ability[2] sweep down the lane, one per lane
 			h.Play(id, "ability", merged(ctx, { abilityIndex = 1 }))
@@ -378,7 +404,7 @@ local function flags(id: string, profile, rec, g, ctx)
 				prev = next.part
 			end
 		end
-	elseif id == "S01" and rec.PierceIds and world.enemy then -- server field not sent yet (server_gaps.md): inert until it is
+	elseif id == "S01" and rec.PierceIds and world.enemy then
 		for k = 1, math.min(#rec.PierceIds, profile.pierceCount(#rec.PierceIds)) do
 			local victim = world.enemy(rec.PierceIds[k])
 			if victim and victim.part.Parent then
@@ -467,9 +493,9 @@ local function land(id: string, profile, rec, g, ageMs: number)
 		enemy = g.enemy.part,
 	}
 	if Router.isV2(profile) then
-		ctx.boss, ctx.heavy = Router.hitScale(g.enemy.kind, id, rec.Hv) -- W-105
+		ctx.boss, ctx.heavy = Router.hitScale(g.enemy.kind, id, rec.Hv, rec.Critical) -- W-105; a crit is a heavy hit
 		if id == "C09" and type(rec.Wg) == "number" and not ctx.boss then -- roll bucket: 1-3 normal, 4-5 heavy, 6 boss
-			ctx.boss, ctx.heavy = rec.Wg >= 6, rec.Wg >= 4 and rec.Wg < 6
+			ctx.boss, ctx.heavy = rec.Wg >= 6, (rec.Wg >= 4 and rec.Wg < 6) or (rec.Critical == true and rec.Wg < 6)
 		end
 	end
 	local v2 = Router.isV2(profile)
@@ -493,7 +519,9 @@ function Wiring.Shot(rec, g): boolean
 		return false
 	end
 	local base = { dieSize = g.dieSize, parent = g.parent, reducedMotion = g.reduced }
-	h.Play(id, "launch", merged(base, { cf = g.launchCf }))
+	if not (id == "C04" and rec.Lane == -1 and Router.isV2(profile)) then -- twin shot: one bow draw, both orbs leave on it
+		h.Play(id, "launch", merged(base, { cf = g.launchCf }))
+	end
 	if id == "R03" and rec.Cell and Router.isV2(profile) then
 		-- No server flag: a multi-bolt volley is >1 F records of one cell in the same tick (Match.luau fires them in one loop)
 		local vk = (rec.Seat or 1) .. ":" .. rec.Cell
@@ -514,7 +542,7 @@ function Wiring.Shot(rec, g): boolean
 	end
 	if Router.isV2(profile) and (id == "C05" or id == "C11") then
 		-- C05 ability[1] = the lock reticle on the target; C11 ability[2] = the splash telegraph at the aim point.
-		-- C11 ability[1] splash_victim is skipped: the client has no enemy list to pick victims from (world.enemy is by id).
+		-- C11 ability[1] splash_victim: per rec.SpIds on landing (flags).
 		h.Play(
 			id,
 			"ability",
@@ -1268,15 +1296,33 @@ local function marauder(rec, arena, top, size: number)
 			end)
 		end
 		at(0.4, 2)
-		for i = 1, math.min(mr.Grunts or 0, 6) do
+		local grunts = math.min(mr.Grunts or 0, 10) -- class 15 sends 10
+		for i = 1, grunts do
 			at(math.max((i - 1) * 0.35, 0.4), 3) -- no server spawn times: uniform 350 ms, the first waits for the portal
 		end
-		at(1.85, 4)
+		at(math.max(1.85, 0.4 + math.max(grunts - 1, 0) * 0.35 + 0.1), 4) -- close after the last pour
 	elseif mr.Mp then -- Co-op / Solo payout (the +Mp label and the MP counter pulse are HUD work, not played here)
 		later(0.3, function()
 			play("M05", "proc", { cf = top, dieSize = size, abilityIndex = 5 })
 		end)
 	end
+end
+
+-- S02 countdown for the strike due at rec.Dm: held status (schema 2) and the telegraph one second before it.
+local function armDoom(rec, side: number, arena, k: string, centre, profile)
+	local id, h = "S02", H()
+	local v2 = Router.isV2(profile) -- schema 2: telegraph = ability[1]; status start + held loop for the countdown
+	doom[k] = { dm = rec.Dm, side = side, cell = rec.Cell, arena = arena, q = -1, v2 = v2 }
+	if v2 and mayHold(k) then
+		local sctx = { cf = topCf(side, rec.Cell, arena, id, 1.6), dieSize = sizeOf(id) }
+		play(id, "status", merged(sctx, { statusStage = "start" }))
+		holdStart(k, "doom", function()
+			return play(id, "status", merged(sctx, { statusStage = "loop", holdS = 35 }))
+		end)
+	end
+	later(math.max(rec.Dm - 1 - h.Now(), 0), function()
+		play(id, if v2 then "proc" else "telegraph", { cf = centre, dieSize = 4, abilityIndex = if v2 then 1 else nil })
+	end)
 end
 
 local function marker(rec): boolean
@@ -1295,6 +1341,35 @@ local function marker(rec): boolean
 		local ageMs = math.max(0, (now - (det.t or now)) * 1000)
 		local fillMs = 5400 -- E01 ability[3] fill dur_ms
 		local k20 = 4 * (det.radius or 10) / 10 -- same radius scale as the ring
+		local burnKey = "v2:E01BurnUntil" -- same key as v2Status: the cash-in stops every burning enemy, re-ignited ones restart
+		for part, list in statuses do
+			if list[burnKey] and part.Parent then
+				clearStatus(part, burnKey)
+				play(id, "status", { cf = world.atPart(part), enemy = part, statusStage = "stop" })
+			end
+		end
+		for _, enemyId in det.ids or {} do
+			local e = det.burnUntil and world.enemy(enemyId)
+			local left = if e then det.burnUntil - now else 0
+			if e and e.part.Parent and left > 0 then
+				local part, cf = e.part, world.atPart(e.part)
+				local sctx = {
+					cf = cf,
+					enemy = part,
+					statusMs = math.floor(left * 1000),
+					holdS = math.min(left + Router.TAIL_S, 35),
+				}
+				play(id, "status", merged(sctx, { statusStage = "start" }))
+				local entry =
+					setStatus(part, burnKey, play(id, "status", merged(sctx, { statusStage = "loop" })), det.burnUntil)
+				later(left, function()
+					if statuses[part] and statuses[part][burnKey] == entry then
+						clearStatus(part, burnKey)
+						play(id, "status", { cf = cf, enemy = part, statusStage = "stop" })
+					end
+				end, part)
+			end
+		end
 		holdAttach(k, "e01fill", play(id, "ability", { cf = top, dieSize = k20, abilityIndex = 3, ageMs = ageMs }))
 		local entry = holds[k].e01fill
 		later(math.max((fillMs - ageMs) / 1000, 0), function()
@@ -1472,12 +1547,17 @@ local function marker(rec): boolean
 		end
 		return true
 	elseif rec.Gv and id == "M03" and Router.isV2(profile) then
+		play(id, "merge", { cf = top, dieSize = size }) -- the merge re-rolls the die: the marker's type owns the beat
 		gavel(rec, side, arena, top, size)
 		return true
 	elseif rec.Hq and id == "M04" and Router.isV2(profile) then
+		if (rec.Hq.Seat or side) ~= side then -- Duel only
+			play(id, "merge", { cf = top, dieSize = size })
+		end
 		harlequin(rec, side, arena, top, size)
 		return true
 	elseif rec.Mr and id == "M05" and Router.isV2(profile) then
+		play(id, "merge", { cf = top, dieSize = size })
 		marauder(rec, arena, top, size)
 		return true
 	elseif rec.Va and id == "L11" then
@@ -1554,6 +1634,25 @@ local function marker(rec): boolean
 					cancel()
 				end
 			end)
+			if v2 and profile.beats and profile.beats.status and world.victims then
+				-- client-approximate: the enemies of the lane at T burn for Dur (the server stamps no per-enemy burn)
+				local skey = "v2:S01Wf"
+				for i, part in world.victims(rec) do
+					if i > 12 then
+						break
+					end
+					local cf = world.atPart(part)
+					local sctx = { cf = cf, enemy = part, statusMs = wf.Dur * 1000, holdS = wf.Dur + 0.35 }
+					play(id, "status", merged(sctx, { statusStage = "start" }))
+					local entry = setStatus(part, skey, play(id, "status", merged(sctx, { statusStage = "loop" })))
+					later(math.max(wf.T + wf.Dur - h.Now(), 0), function()
+						if statuses[part] and statuses[part][skey] == entry then
+							clearStatus(part, skey)
+							play(id, "status", { cf = cf, enemy = part, statusStage = "stop" })
+						end
+					end, part)
+				end
+			end
 			later(math.max(wf.T + wf.Dur - h.Now(), 0), function()
 				holdStop(k, "burn")
 				for _, cf in segs do
@@ -1571,21 +1670,7 @@ local function marker(rec): boolean
 		local centre = if lane then lane.centre else top
 		if rec.Ds == nil then -- countdown marker: telegraph one second before the strike, quarter status follows
 			local v2 = Router.isV2(profile) -- schema 2: telegraph = ability[1]; status start + held loop for the countdown
-			doom[k] = { dm = rec.Dm, side = side, cell = rec.Cell, arena = arena, q = -1, v2 = v2 }
-			if v2 and mayHold(k) then
-				local sctx = { cf = topCf(side, rec.Cell, arena, id, 1.6), dieSize = sizeOf(id) }
-				play(id, "status", merged(sctx, { statusStage = "start" }))
-				holdStart(k, "doom", function()
-					return play(id, "status", merged(sctx, { statusStage = "loop", holdS = 35 }))
-				end)
-			end
-			later(math.max(rec.Dm - 1 - h.Now(), 0), function()
-				play(
-					id,
-					if v2 then "proc" else "telegraph",
-					{ cf = centre, dieSize = 4, abilityIndex = if v2 then 1 else nil }
-				)
-			end)
+			armDoom(rec, side, arena, k, centre, profile)
 		else
 			local v2 = Router.isV2(profile)
 			if v2 then
@@ -1598,6 +1683,9 @@ local function marker(rec): boolean
 				)
 			end
 			play(id, "proc", { cf = centre, dieSize = 4, pct = rec.Dp, abilityIndex = if v2 then 2 else nil })
+			if v2 and rec.Dm and rec.Dm > h.Now() then
+				armDoom(rec, side, arena, k, centre, profile) -- the strike marker carries the next Dm: countdown + telegraph again
+			end
 			if world.victims then
 				for i, part in world.victims(rec) do
 					if i > 12 then

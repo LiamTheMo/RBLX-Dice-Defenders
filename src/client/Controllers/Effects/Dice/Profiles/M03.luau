@@ -1020,6 +1020,54 @@ M03.beats = {
 				}),
 			},
 		},
+		-- [9] boss_extra (650, played WITH the boss hit beat on the same anchor): the second ring at +60 ms, a purple light
+		-- and a light screen tint, all dropped from hit.boss for the 6-layer cap.
+		{
+			name = "boss_extra",
+			dur_ms = 650,
+			layers = {
+				flat("hit_ring2_boss", "RING", "Shockwave", "full", 60, 400, 4.0, RING, "outCubic", {
+					lifetime = 0.4,
+					size_start = 0.8,
+					alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+				}),
+				light("hit_light_boss", "full", 0, 400, 7, 2.5, "linearOut", "die"),
+				plain(
+					"hit_tint_boss",
+					"SCREEN",
+					"screen",
+					"full",
+					0,
+					300,
+					{ 0.15, 0.06, 0.15 },
+					{ PURPLE },
+					"pulse",
+					"pulse"
+				),
+			},
+		},
+		-- [10] decree_shot (260, once per decreed shot (rec.Bm) on the firing die, cosmetic only): a quick lilac rim pulse
+		-- plus a crown glint, so each +100% shot reads without the held loop changing.
+		{
+			name = "decree_shot",
+			dur_ms = 260,
+			layers = {
+				flat("dec_shot_rim", "RING", "RingThin", "low", 0, 260, 3.6, RING, "outCubic", {
+					lifetime = 0.26,
+					size_start = 2.6,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+				}),
+				glow(
+					"dec_shot_glow",
+					"full",
+					0,
+					220,
+					2.6,
+					GLOWR,
+					{ att_offset = { 0, 1.0, 0 }, size_start = 1.4, alpha_keys = SOFT(0.5, 0.6, 1) }
+				),
+			},
+		},
 	},
 	-- Status: the padlock on a locked (opponent) die. Plays at ctx.cf, so everything is lifted; the die is never covered.
 	status = {

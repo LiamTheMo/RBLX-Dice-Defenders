@@ -398,6 +398,74 @@ C09.beats = {
 				),
 			},
 		},
+		{
+			-- die-face settle (design sec. 5 resolve): gold face + pips pop on the top face (~120 ms hold), then dissolve (~400 ms)
+			name = "settle",
+			dur_ms = 520,
+			layers = {
+				em(
+					"settle_face",
+					"CORE",
+					"square",
+					"low",
+					0,
+					520,
+					1.8,
+					{ GOLD, GOLD, AMBER },
+					"backOut",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.5,
+						flat = true,
+						att_offset = { 0, 1.1, 0 },
+						size_keys = { { 0, 1.2 }, { 0.25, 1.8 }, { 1, 1.5 } },
+						alpha_keys = { { 0, 0.1 }, { 0.5, 0.2 }, { 1, 1 } },
+						neon = false,
+					}
+				),
+				em(
+					"settle_pips",
+					"CORE",
+					"C09_Pips4",
+					"full",
+					0,
+					520,
+					1.5,
+					{ FLASH, FLASH, CREAM },
+					"backOut",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.5,
+						flat = true,
+						att_offset = { 0, 1.15, 0 },
+						size_keys = { { 0, 1.0 }, { 0.25, 1.5 }, { 1, 1.3 } },
+						alpha_keys = { { 0, 0.1 }, { 0.5, 0.2 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em(
+					"settle_glow",
+					"GLOW",
+					"SoftGlow",
+					"full",
+					0,
+					400,
+					2.6,
+					{ PINK, VIOLET, DARK },
+					"outCubic",
+					"linearOut",
+					{
+						count = 2,
+						lifetime = 0.4,
+						att_offset = { 0, 1.1, 0 },
+						alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+			},
+		},
 	},
 	status = {
 		-- A violet-pink afterglow where the numeral sits (the draft has no status mark; kept visible per R12, droppable).

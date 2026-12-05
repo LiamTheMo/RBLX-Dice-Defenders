@@ -445,6 +445,25 @@ C02.beats = {
 				},
 			},
 		},
+		{
+			-- fire telegraph of the 6th attack (server rec.Boosted at launch): played IN ADDITION to beats.fire; the scratches flicker twice
+			name = "fire_special",
+			dur_ms = 260,
+			layers = cat(
+				blades("fs_scratch", "", 0, 120, 1.9, 0.12, { squash = 0 }),
+				{ blade("fs2_scratch", "full", 100, 120, 2.66, 0, 0.12, 3, { squash = 0 }) },
+				{
+					em("fs_flash", "FLASH", "Star8", "low", 0, 100, 1.6, { HI, HI }, "outCubic", "decay", {
+						count = 1,
+						lifetime = 0.09,
+						rot = { 11, 37 },
+						size_keys = { { 0, 0.8 }, { 1, 1.6 } },
+						alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
+						neon = true,
+					}),
+				}
+			),
+		},
 	},
 	status = {
 		-- Scratch marks left on the enemy (no server status): a steel crack mark that fades in, plus a few glints.

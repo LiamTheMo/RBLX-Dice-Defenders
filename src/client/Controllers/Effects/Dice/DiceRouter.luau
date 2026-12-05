@@ -16,9 +16,10 @@ function DiceRouter.isV2(profile: any): boolean
 	return type(profile) == "table" and profile.schema == 2
 end
 
-function DiceRouter.hitScale(kind: string?, id: string, hv: any): (boolean, boolean)
+function DiceRouter.hitScale(kind: string?, id: string, hv: any, crit: any?): (boolean, boolean)
 	local boss = kind == "Boss"
-	local heavy = not boss and (kind == "Brute" or (id == "C08" and hv ~= nil and hv ~= false))
+	local heavy = not boss
+		and (kind == "Brute" or (id == "C08" and hv ~= nil and hv ~= false) or (crit ~= nil and crit ~= false))
 	return boss, heavy
 end
 

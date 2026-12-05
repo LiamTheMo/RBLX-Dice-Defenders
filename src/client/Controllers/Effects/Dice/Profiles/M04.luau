@@ -685,6 +685,43 @@ local function afterglow(pre: string, name: string, up: boolean)
 	}
 end
 
+-- One-shot 500 ms fade for the afterglow loop (pre = dgl / cgl, so the ids stay unique).
+local function afterglowEnd(pre: string, name: string, up: boolean)
+	local body = if up then { TP, T, TD } else { MP, M, MD }
+	return {
+		name = name,
+		dur_ms = 500,
+		layers = {
+			glow(pre .. "_glow_end", "low", 0, 500, 2.8, body, {
+				lifetime = 0.5,
+				att_offset = { 0, 1.0, 0 },
+				size_keys = { { 0, 2.8 }, { 1, 0.8 } },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
+			}),
+			em(pre .. "_arrow_end", "CORE", "Streak", "low", 0, 500, 1.6, body, "linearOut", "linearOut", {
+				count = 2,
+				lifetime = 0.5,
+				att_offset = { 0, if up then 1.8 else 3.0, 0 },
+				emit_dir = if up then "Top" else "Bottom",
+				speed_range = { 1.5, 2.5 },
+				spread = 8,
+				squash = -0.8,
+				orient = "VelocityParallel",
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.45 }, { 1, 1 } },
+			}),
+			em(pre .. "_flick_end", "SPARKS", "square", "full", 0, 500, 0.5, { MP, M, M }, "snap", "linearOut", {
+				count = 4,
+				lifetime = 0.25,
+				att_offset = { 0.4, 2.1, 0.3 },
+				speed_range = { 0.6, 1.4 },
+				spread = 180,
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	}
+end
+
 M04.beats = {
 	-- Idle (3000 loop): four diamonds drift round the die, gold bell glints on two top corners, a faint offset-pip ghost, a
 	-- magenta/teal breath, a light that shifts colour. Glow (2.2) stays smaller than the fire glow (2.8).
@@ -849,6 +886,31 @@ M04.beats = {
 		flip("coop_flip", true), -- 8 each target, 800-1500
 		afterglow("dgl", "afterglow_down", false), -- 9 each changed die, loop from 1500 (cancel at 3500)
 		afterglow("cgl", "afterglow_up", true), -- 10
+		-- 11 coop_tint (Co-op merged die, played at merge T+0): the teal screen tint at 800 ms + a teal ground ring, so the Co-op
+		-- merge reads teal where the Duel one stays magenta (the generic merge beat keeps its magenta tint).
+		{
+			name = "coop_tint",
+			dur_ms = 1500,
+			layers = {
+				plain(
+					"coop_tint_screen",
+					"SCREEN",
+					"screen",
+					"full",
+					800,
+					600,
+					{ 0.2, 0.08, 0.2 },
+					{ T },
+					"pulse",
+					"pulse"
+				),
+				ring("coop_tint_ring", "full", 800, 600, 5.0, T),
+			},
+		},
+		-- 12 / 13 afterglow end (500, once on each changed die when the loop is cancelled at ~3500): the glow shrinks away and
+		-- the last arrow drifts off, so the loop does not just cut out.
+		afterglowEnd("dgl", "afterglow_down_end", false), -- 12
+		afterglowEnd("cgl", "afterglow_up_end", true), -- 13
 	},
 	-- Merge (1500): baseline (ground rings, light, tint, snap flare) + the card deal (fan 0-300, confetti 300-1200, bell).
 	merge = {

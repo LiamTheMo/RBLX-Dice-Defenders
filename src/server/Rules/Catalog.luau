@@ -76,6 +76,17 @@ local function map(list, row)
 	return out
 end
 
+local function bossDice(): { string }
+	local list = {}
+	for _, variant in { "CursedKing", "CourtJester", "GoblinKing" } do
+		local id = Balance.BossDice[variant]
+		if Dice.Types[id] then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
 -- A die's ability numbers for every level (Config/DiceClasses.Stats): { Labels, Suffixes, Values = { [level] = { n, ... } } },
 -- so the Bag can show the current level's numbers and the green "+N" the next level adds. Shots = bolts per attack by level.
 local function classStats(id: string, rarity: string)
@@ -209,6 +220,39 @@ function Catalog.Build(now: number?)
 				Gold = Balance.WaveGems[1].boss * Balance.GoldPerGem,
 				Gems = Balance.WaveGems[1].boss,
 			}),
+			-- Gem / Gold schedule, display only (Formulas.WaveGems): bands by wave, then the Challenge Tier multipliers.
+			Schedule = {
+				Bands = map(Balance.WaveGems, function(b)
+					return {
+						MaxWave = if b.maxWave == math.huge then nil else b.maxWave,
+						Wave = b.wave,
+						Brute = b.brute,
+						Boss = b.boss,
+					}
+				end),
+				GoldPerGem = Balance.GoldPerGem,
+				Tiers = (function()
+					local list = {}
+					for _, t in Balance.ChallengeTiers do
+						if t.GemMul > 1 then
+							table.insert(list, { From = t.from, Mul = t.GemMul })
+						end
+					end
+					return list
+				end)(),
+			},
+			-- Chance drops, display only (Quests rolls them): every cleared wave rolls each tablet once (1 each);
+			-- a cleared boss wave rolls its boss's Mythic, only for released dice.
+			Drops = {
+				Tablets = map(Balance.TabletDrops, table.clone),
+				BossDice = {
+					From = Balance.BossDieDrop.From,
+					StartPct = Balance.BossDieDrop.StartPct,
+					PerWavePct = Balance.BossDieDrop.PerWavePct,
+					MaxPct = Balance.BossDieDrop.MaxPct,
+					Dice = bossDice(),
+				},
+			},
 		},
 		Roll = {
 			MaxCount = RollConfig.MaxCount, -- ROLL MAX buys at most this many

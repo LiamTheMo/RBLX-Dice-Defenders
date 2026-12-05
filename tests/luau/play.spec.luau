@@ -200,9 +200,43 @@ test("worldClear", function()
 	expectEq(PlayLogic.worldClear(nil), false, "nil")
 end)
 
+test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and the boss-wave tile", function()
+	local cat = table.clone(CATALOG)
+	cat.Repeat = table.clone(CATALOG.Repeat)
+	cat.Repeat.Drops = {
+		Tablets = {
+			{ Item = "TabletCommon", From = 1, StartPct = 4, PerWavePct = 0.2, MaxPct = 30 },
+			{ Item = "TabletRare", From = 5, StartPct = 1, PerWavePct = 0.1, MaxPct = 12 },
+		},
+		BossDice = { From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1, Dice = { "M04" } },
+	}
+	local tiles = PlayLogic.repeatTiles(cat)
+	expectEq(#tiles, 5, "gold, gems, xp, tablets, boss dice")
+	expectEq(#tiles[4].Cycle, 2, "one entry per tablet")
+	expectEq(tiles[4].Cycle[1].Text, "4%", "tablet tile shows the chance only")
+	expectEq(tiles[5].Cycle[1].Kind, "Die", "boss die")
+	expectEq(tiles[5].Cycle[1].Text, "0.1%", "boss die chance")
+	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per tablet")
+	expect(string.find(tiles[4].Tip.Rows[1].Text, "Wave 1+", 1, true) ~= nil, "tip row text")
+	expect(string.find(tiles[4].Tip.Rows[1].Text, "max 30%", 1, true) ~= nil, "tip row cap")
+	expectEq(tiles[1].Tip.Title, "GOLD", "gold is first")
+	expectEq(tiles[2].Label, "GEMS", "then gems")
+	expectEq(tiles[3].Label, "XP", "then xp")
+	cat.Repeat.Schedule = {
+		Bands = { { Wave = 10, Brute = 20, Boss = 30, MaxWave = 35 }, { Wave = 0, Brute = 20, Boss = 60 } },
+		GoldPerGem = 1.5,
+		Tiers = { { From = 112, Mul = 2 } },
+	}
+	local sched = PlayLogic.repeatTiles(cat)
+	expect(string.find(sched[2].Tip.Rows[1].Text, "Waves 1-35", 1, true) ~= nil, "gems: first band")
+	expect(string.find(sched[2].Tip.Rows[2].Text, "boss +60", 1, true) ~= nil, "gems: second band")
+	expect(string.find(sched[1].Tip.Rows[1].Text, "boss +45", 1, true) ~= nil, "gold = gems x 1.5")
+	expect(string.find(sched[2].Tip.Rows[3].Text, "112+ x2", 1, true) ~= nil, "tier multiplier")
+end)
+
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()
 	local tiles, boss = PlayLogic.repeatTiles(CATALOG)
-	expectEq(#tiles, 3, "gold, gems, xp (no material drop per wave)")
+	expectEq(#tiles, 5, "gold, gems, xp, tablets, boss dice")
 	expectEq(tiles[1].Label, "GOLD", "first")
 	expectEq(tiles[1].Text, "+" .. tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
 	expectEq(boss ~= nil and string.sub(boss, 1, 11), "BOSS WAVE: ", "boss line")

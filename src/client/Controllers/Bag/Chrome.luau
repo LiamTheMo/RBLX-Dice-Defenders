@@ -122,8 +122,8 @@ function Chrome.track(parent: Instance, props: { [string]: any }?, fillColor: Co
 	props.ClipsDescendants = true
 	local track = make("Frame", props, parent)
 	corner(track, 999)
-	Chrome.stroke(track, Chrome.PanelRim, 2)
 	local c = fillColor or Color3.fromRGB(254, 224, 20)
+	Chrome.stroke(track, c:Lerp(Color3.new(0, 0, 0), 0.45), 2) -- the outline is a darker shade of the fill, not grey
 	local fill = make("Frame", {
 		Name = "Fill",
 		BackgroundColor3 = Color3.new(1, 1, 1),

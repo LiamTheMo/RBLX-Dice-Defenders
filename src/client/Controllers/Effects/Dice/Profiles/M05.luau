@@ -808,6 +808,26 @@ M05.beats = {
 				light("loot_light", 0, 500, 5, 1.6, GOLD, "linearOut"),
 			},
 		},
+		-- [6] raid_receiver (Duel, 800, RECEIVER only, play at the raid T+0 on the opponent's own screen): moss tint 0.12
+		-- for 300 ms plus a 0.08-stud camera nudge, both at +400 when the portal opens. Look only.
+		{
+			name = "raid_receiver",
+			dur_ms = 800,
+			layers = {
+				plain(
+					"recv_tint",
+					"SCREEN",
+					"screen",
+					"full",
+					400,
+					300,
+					{ 0.12, 0.08, 0.12 },
+					{ MOSS },
+					"pulse",
+					"pulse"
+				),
+			},
+		},
 	},
 	-- Merge (1400, the signature, both modes): flare + ground ring at 0, the die's own portal opens (backOut), holds, closes
 	-- (one Spiral particle whose size keys carry open / hold / close); the sack bursts into lumps and coins at 350 and four

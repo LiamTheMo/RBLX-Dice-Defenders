@@ -481,4 +481,82 @@ R06.beats = {
 	},
 }
 
+-- Per-stack status looks (resolveBeat picks status beats by stage only, so these are extra ability[] entries; DiceWiring
+-- plays one as the held loop instead of status.loop, status.start / stop stay): ability[1 + n] = n stacked hexagons
+-- (n 1..3, slot i at y = 2.2 + (i - 1) * 1.2), ability[4 + n] = the same for a boss (marks half bright, ring and glow dimmer).
+local function hexStack(n: number, boss: boolean)
+	local sfx = if boss then "_boss" else ""
+	local layers = {}
+	for i = 1, n do
+		table.insert(
+			layers,
+			em(
+				("hx%d_mark%d%s"):format(n, i, sfx),
+				"CORE",
+				"HexMark",
+				if i == 1 then "low" else "full",
+				0,
+				1200,
+				1.2,
+				MARK,
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 3,
+					lifetime = 1.0,
+					size_start = 1.2,
+					att_offset = { 0, 2.2 + (i - 1) * 1.2, 0 },
+					size_keys = { { 0, 1.15 }, { 0.5, 1.25 }, { 1, 1.15 } },
+					alpha_keys = if boss
+						then { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } }
+						else { { 0, 0.4 }, { 0.5, 0.35 }, { 1, 1 } },
+					neon = true,
+				}
+			)
+		)
+	end
+	table.insert(
+		layers,
+		em(("hx%d_ring%s"):format(n, sfx), "RING", "ArcCircle", "low", 0, 1200, 4.4, HALO, "snap", "linearOut", {
+			count = 1,
+			rate = 2,
+			lifetime = 1.6,
+			size_start = 4.4,
+			upright = true,
+			orient = "VelocityPerpendicular",
+			speed = 0.01,
+			spread = 0,
+			rot = { 11, 37 },
+			rot_speed = { 18, 22 },
+			att_offset = { 0, 0.4, 0 },
+			alpha_keys = if boss
+				then { { 0, 0.7 }, { 0.5, 0.65 }, { 1, 1 } }
+				else { { 0, 0.55 }, { 0.5, 0.45 }, { 1, 1 } },
+			neon = true,
+		})
+	)
+	table.insert(
+		layers,
+		em(("hx%d_glow%s"):format(n, sfx), "GLOW", "SoftGlow", "full", 0, 1200, 2.0, HALO, "snap", "snap", {
+			count = 1,
+			rate = 3,
+			lifetime = 1.0,
+			size_start = 2.0,
+			att_offset = { 0, 0.9, 0 },
+			alpha_keys = if boss
+				then { { 0, 0.85 }, { 0.5, 0.8 }, { 1, 1 } }
+				else { { 0, 0.7 }, { 0.5, 0.6 }, { 1, 1 } },
+			neon = true,
+		})
+	)
+	return { name = ("hex%d%s"):format(n, sfx), dur_ms = 1200, loop = true, layers = layers }
+end
+
+for _, boss in { false, true } do
+	for n = 1, 3 do
+		table.insert(R06.beats.ability, hexStack(n, boss))
+	end
+end
+
 return R06

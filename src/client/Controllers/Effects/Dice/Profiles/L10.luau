@@ -387,7 +387,7 @@ L10.beats = {
 	},
 	-- Abilities (relay): [1] proc = a neighbour re-fires (Pr.t, per Pr.cells entry, at that die), [2] charge = Pq marker 550 ms
 	-- before Pr.t at the source die, [3] fan = beam from the source to each neighbour (Pr.t - 150), [4] trigger = accents once
-	-- at Pr.t. The proposed cycle-fill arc ring has no slot (dropped).
+	-- at Pr.t.  [5] cycle_fill = the proposed vortex ring (loop).
 	ability = {
 		{
 			name = "proc",
@@ -513,6 +513,38 @@ L10.beats = {
 					}
 				),
 				plain("trig_tint", "SCREEN", "screen", "full", 0, 500, { 0.2, 0.1, 0.1 }, { VIOLET }, "pulse", "pulse"),
+			},
+		},
+		-- [5] cycle_fill (loop 1200, held on the source die from each Pr.t until the next Pq charge): the proposed violet vortex ring
+		-- at the die base (transparency 0.85, spin 30 -> 120 deg/s) with a soft bloom and rising spectrum motes. The "N s" label is a badge.
+		{
+			name = "cycle_fill",
+			dur_ms = 1200,
+			loop = true,
+			layers = {
+				ring("cycle_fill", "low", 0, 1200, 2.4, 1, {
+					rate = 3,
+					lifetime = 1.2,
+					size_start = 1.4,
+					att_offset = { 0, 0.3, 0 },
+					rot_speed = { 30, 120 },
+					alpha_keys = SOFT(0.85, 0.8, 0.9),
+				}),
+				glow("cycle_fill_glow", "full", 0, 1200, 1.8, {
+					rate = 3,
+					lifetime = 1.2,
+					size_start = 1.2,
+					att_offset = { 0, 0.4, 0 },
+					alpha_keys = SOFT(0.85, 0.75, 0.9),
+				}),
+				flecks("cycle_fill_motes", "full", 0, 1200, 1, 0.3, {
+					rate = 4,
+					lifetime = 1.0,
+					speed_range = { 0.4, 1.2 },
+					spread = 30,
+					accel = { 0, 1, 0 },
+					att_offset = { 0, 0.4, 0 },
+				}),
 			},
 		},
 	},

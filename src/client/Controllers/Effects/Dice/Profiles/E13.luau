@@ -683,4 +683,70 @@ E13.beats = {
 	},
 }
 
+-- Cap badge (three coin slots, built from emitters because BillboardGui badges do not render, R15): extra ability[] entries
+-- (status has only start / loop / stop): ability[2 + n] = a held badge with n filled slots (n 1..3, gold coin = a Mint in the
+-- active three, green disc with a gold rim = empty). Slot i sits at x = (i - 2) * 1.0 on the die top. Cosmetic only.
+local function capBadge(n: number)
+	local layers = {}
+	for i = 1, 3 do
+		local filled = i <= n
+		local at = { (i - 2) * 1.0, 0.9, 0 }
+		local alpha = { { 0, 0.6 }, { 0.25, 0.15 }, { 0.75, 0.15 }, { 1, 0.6 } }
+		local tier = if i == 1 then "low" else "full"
+		table.insert(
+			layers,
+			em(
+				("cap%d_disc%d"):format(n, i),
+				"CORE",
+				"HardGlow",
+				tier,
+				0,
+				2000,
+				0.7,
+				if filled then COINC else { BASE, BASE, DEEP },
+				"snap",
+				"snap",
+				{
+					count = 1,
+					rate = 4,
+					lifetime = 1.0,
+					squash = 0,
+					att_offset = at,
+					alpha_keys = alpha,
+					neon = false,
+				}
+			)
+		)
+		table.insert(
+			layers,
+			em(
+				("cap%d_rim%d"):format(n, i),
+				"RING",
+				"RingThin",
+				tier,
+				0,
+				2000,
+				1.05,
+				if filled then RIMC else { COIN, COIN, COINDEEP },
+				"snap",
+				"snap",
+				{
+					count = 1,
+					rate = 4,
+					lifetime = 1.0,
+					squash = 0,
+					att_offset = at,
+					alpha_keys = alpha,
+					neon = false,
+				}
+			)
+		)
+	end
+	return { name = ("badge%d"):format(n), dur_ms = 2000, loop = true, layers = layers }
+end
+
+for n = 1, 3 do
+	table.insert(E13.beats.ability, capBadge(n))
+end
+
 return E13

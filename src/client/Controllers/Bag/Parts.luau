@@ -1096,6 +1096,10 @@ function Parts.Grid(parent)
 
 	-- Everything a card draws, so a changed die level / equip / count rebuilds and an unrelated field (gold, stats) does not.
 	local builtKey
+	-- Card sets of other tabs, kept off-screen by gridKey so switching back re-parents them instead of rebuilding ~50 cards
+	-- (that rebuild was the hitch on a tab switch). Oldest dropped past CACHE_MAX.
+	local cache, cacheOrder = {}, {}
+	local CACHE_MAX = 4
 	local function gridKey(): string
 		local parts =
 			{ kind, tostring(tinted), tostring(cosCard), tostring(fallback), tostring(compactNow), cardW, cardH }
@@ -1193,14 +1197,42 @@ function Parts.Grid(parent)
 			track.Position = UDim2.new(1, 0, 0, topOff)
 		end
 		updateFade()
-		for _, c in cards do
-			c:Destroy()
+		local key = gridKey()
+		if builtKey ~= key then
+			if builtKey ~= nil then -- park the current set (not destroyed) and bring back the one for `key` if there is one
+				for _, c in cards do
+					c.Parent = nil
+				end
+				cache[builtKey] = cards
+				table.insert(cacheOrder, builtKey)
+				while #cacheOrder > CACHE_MAX do
+					local old = table.remove(cacheOrder, 1)
+					for _, c in cache[old] do
+						c:Destroy()
+					end
+					cache[old] = nil
+				end
+			else
+				for _, c in cards do
+					c:Destroy()
+				end
+			end
+			local hit = cache[key]
+			if hit then
+				cache[key] = nil
+				table.remove(cacheOrder, table.find(cacheOrder, key))
+				cards = hit
+				for _, c in cards do
+					c.Parent = scroll
+				end
+			else
+				cards = {}
+				for i, item in items do
+					buildCard(item, i)
+				end
+			end
 		end
-		table.clear(cards)
-		for i, item in items do
-			buildCard(item, i)
-		end
-		builtKey = gridKey()
+		builtKey = key
 		empty.Text = emptyText
 		empty.Visible = #items == 0
 		updateFade()
@@ -1256,6 +1288,11 @@ function Parts.Grid(parent)
 		scroll.CanvasPosition = Vector2.new(0, y)
 	end
 	function api:Destroy()
+		for _, set in cache do
+			for _, c in set do
+				c:Destroy()
+			end
+		end
 		disconnectAll(conns)
 		root:Destroy()
 	end

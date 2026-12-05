@@ -563,6 +563,43 @@ L09.beats = {
 				glow("ex_glow", "full", 0, 300, 2.4, HEAT, { att_offset = { 0, 1, 0 } }),
 			},
 		},
+		-- 6 web_form_thin / 7 ripple_thin: the Brute strand (half share, 7.5%): same beats as 1 / 2 with a thin strand, a
+		-- smaller bead and node and no light. Wiring: use these when the strand's enemy is a Brute. The "7.5%" badge is
+		-- not built (badges never render, R15).
+		{
+			name = "web_form_thin",
+			dur_ms = 2000,
+			layers = {
+				nodes("thin_nodes", "low", 0, 150, 0.7, {
+					count = 2,
+					lifetime = 0.2,
+					size_keys = { { 0, 0.2 }, { 0.5, 0.7 }, { 1, 0.5 } },
+					att_offset = { 0, 1, 0 },
+				}),
+				beam("thin_strands", "low", 0, 2000, 0.12, "outCubic"),
+				dc("thin_hex", "RING", "HexMark", "full", 0, 300, 2.4, "linearOut"),
+				sparks("thin_sparks", "full", 0, 150, 2, { 1.5, 4 }, 0.25, { att_offset = { 0, 1, 0 } }),
+			},
+		},
+		{
+			name = "ripple_thin",
+			dur_ms = 600,
+			layers = {
+				beam("thin_strand", "low", 0, 300, 0.2, "pulse"),
+				em("thin_bead", "CORE", "HardGlow", "low", 0, 200, 0.5, RAMP, "snap", "linearOut", {
+					count = 2,
+					lifetime = 0.15,
+					emit_dir = "Front",
+					speed_range = { 30, 45 },
+					spread = 0,
+					squash = 0,
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				flash("thin_arrive", 150, 80, 1.0, { att_offset = { 0, 1, 0 } }),
+			},
+		},
 	},
 	-- Status on each linked enemy (ctx.cf = its ground point): hex plate on the floor, node above, soft glow; leftover scorch on stop.
 	status = {

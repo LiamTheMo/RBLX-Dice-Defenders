@@ -379,7 +379,9 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 			forge, forgeCell = near, n
 		end
 	end
-	local typeId = if forge then board[from].type else seat.deck[state.rng:NextInteger(1, #seat.deck)]
+	-- Harlequin keeps its type outside Duel (its Co-op boon is a pip lift, so the merge must not re-roll the die).
+	local keep = forge ~= nil or (state.mode ~= "Duel" and Dice.Types[board[from].type].harlequin ~= nil)
+	local typeId = if keep then board[from].type else seat.deck[state.rng:NextInteger(1, #seat.deck)]
 	local mergedType = board[from].type -- both dice are this type (CheckMerge); Gavel / Harlequin / Marauder fire on it
 	local ok, mergeCode = Board.Merge(board, from, to, typeId)
 	if not ok then
@@ -886,7 +888,8 @@ local function attack(state, seat, index: number, now: number)
 			local ab = cfg
 			Abilities.Timers(abilityEnv, state, die, ab, now, reachable)
 			local tier = seat.tiers[die.type] or 1 -- a die off the deck (only a spec places one) is tier 1
-			local period = Formulas.Period(die.type, die.pip, (auras[cell] or 0) + Abilities.Speed(die, now, seat, cell))
+			local period =
+				Formulas.Period(die.type, die.pip, (auras[cell] or 0) + Abilities.Speed(die, now, seat, cell))
 			local twinshot = die.type == "C04"
 			local showProjectile = cfg.rarity == "Common" or FEATURED_VFX[die.type]
 			local attacks = 0

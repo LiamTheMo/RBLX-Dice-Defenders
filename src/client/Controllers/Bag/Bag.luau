@@ -469,6 +469,24 @@ function Bag.new(parent, deps)
 		elseif not warmed and meta and catalog then
 			warmed = true
 			render(false)
+			-- then the other tabs, one per beat while the menu is closed (their cards stay cached in the grid)
+			task.spawn(function()
+				for i = 1, #TABS do
+					if i ~= cur then
+						task.wait(0.3)
+						if shell:IsOpen() then
+							return
+						end
+						local shown = cur
+						cur = i
+						render(false)
+						cur = shown
+					end
+				end
+				if not shell:IsOpen() then
+					render(false) -- back to the shown tab: a cache hit
+				end
+			end)
 		end
 	end
 	table.insert(

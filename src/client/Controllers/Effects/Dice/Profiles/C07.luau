@@ -264,6 +264,39 @@ C07.beats = {
 				}),
 			},
 		},
+		{
+			-- fire telegraph of a boosted shot (server rec.Boosted at launch): played IN ADDITION to beats.fire; the gather turns gold
+			name = "fire_special",
+			dur_ms = 240,
+			layers = {
+				em("fs_gather", "GLOW", "SoftGlow", "low", 0, 120, 2.4, { ARC, ARC, AMBER }, "snap", "linearOut", {
+					count = 3,
+					lifetime = 0.1,
+					size_keys = { { 0, 2.4 }, { 1, 0.5 } },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("fs_flash", "FLASH", "HardGlow", "low", 60, 100, 1.6, { FLASH, CORE, ARC }, "snap", "linearOut", {
+					count = 1,
+					lifetime = 0.1,
+					size_keys = { { 0, 0.8 }, { 0.4, 1.6 }, { 1, 0.4 } },
+					alpha_keys = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("fs_motes", "SPARKS", "CometHead", "full", 0, 200, 1.4, SPARK, "linearOut", "linearOut", {
+					count = 5,
+					lifetime = 0.2,
+					speed_range = { 4, 9 },
+					spread = 180,
+					drag = 3,
+					squash = -0.2,
+					orient = "VelocityParallel",
+					size_keys = { { 0, 1.4 }, { 1, 0.3 } },
+					alpha_keys = { { 0, 0.1 }, { 0.7, 0.4 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
 	},
 	merge = {
 		dur_ms = 350,

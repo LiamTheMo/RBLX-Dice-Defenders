@@ -16,7 +16,7 @@ local TextService = game:GetService("TextService")
 
 local make = UiKit.make
 
-local W, H = 800, 582 -- content box: the widest piece (strip 785) plus a small margin; everything is centred on W / 2
+local W, H = 800, 500 -- content box: the widest piece (strip 785) plus a small margin; everything is centred on W / 2
 local CX = W / 2
 local Z = 22 -- the shell's Content slot
 local MIN_HIT = 44 -- real px
@@ -125,7 +125,7 @@ function View.new(slot)
 	end
 	art(root, ART.Gift, "Gift", CX, 112, 170, Z + 3)
 
-	Parts.text(root, {
+	local caption = Parts.text(root, {
 		Name = "Caption",
 		Text = CAPTION,
 		TextSize = CAPTION_SIZE, -- width matches the mockup (TextSize is line height)
@@ -223,23 +223,23 @@ function View.new(slot)
 	-- Info strip: Chrome strip, badge, divider, live status text.
 	local strip = Chrome.strip(root, {
 		Name = "Strip",
-		Position = UDim2.fromOffset((W - STRIP_W) / 2, 490),
+		Position = UDim2.fromOffset((W - STRIP_W) / 2, 179), -- over the caption: a result replaces it, so no empty strip room below
 		Size = UDim2.fromOffset(STRIP_W, STRIP_H),
 		BackgroundColor3 = Color3.fromRGB(50, 50, 53),
 		NoGradient = true,
 		Radius = 16,
 		Rim = 3,
-		ZIndex = Z + 1,
+		ZIndex = Z + 5,
 	})
 	strip:FindFirstChildOfClass("UIStroke").Color = Color3.fromRGB(200, 198, 201)
-	local badge = art(strip, ART.InfoBadge, "Badge", 92, STRIP_H / 2, 44, Z + 2)
+	local badge = art(strip, ART.InfoBadge, "Badge", 92, STRIP_H / 2, 44, Z + 6)
 	Chrome.divider(strip, {
 		Name = "Divider",
 		BackgroundColor3 = Color3.fromRGB(245, 245, 246),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(140, STRIP_H / 2),
 		Size = UDim2.fromOffset(2, 42),
-		ZIndex = Z + 2,
+		ZIndex = Z + 6,
 	})
 	local status = make("TextLabel", {
 		Name = "Status",
@@ -252,7 +252,7 @@ function View.new(slot)
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromOffset(167, STRIP_H / 2),
 		Size = UDim2.fromOffset(STATUS_W, 30),
-		ZIndex = Z + 2,
+		ZIndex = Z + 6,
 	}, strip)
 	-- Status size: the default line is STATUS_REF_W wide (TextSize is line height, so measure instead of guessing).
 	local statusSize = statusFit(DEFAULT_STATUS, STATUS_REF_W, 32)
@@ -272,7 +272,7 @@ function View.new(slot)
 	table.insert(conns, root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 
 	self._root, self._conns = root, conns
-	self._strip = strip
+	self._strip, self._caption = strip, caption
 	strip.Visible = false -- the strip only appears with a result (error / success), never with the default hint
 	self._status, self._badge, self._fieldRim, self._statusSize = status, badge, fieldRim, statusSize
 	self.Box, self.Button, self.Hit = box, button, hit
@@ -291,6 +291,7 @@ end
 function View:SetMessage(text: string?, tone: string?)
 	local s = self._status
 	self._strip.Visible = text ~= nil
+	self._caption.Visible = text == nil
 	s.Text = text or DEFAULT_STATUS
 	s.TextColor3 = TONE[tone or "Info"] or TONE.Info
 	s.TextSize = math.min(self._statusSize, statusFit(s.Text, STATUS_W, 32))
