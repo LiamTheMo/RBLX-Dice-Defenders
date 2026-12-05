@@ -16,7 +16,7 @@ Source for the Random Dice shape: NamuWiki "Random Dice: PvP Defense". It publis
 - Normalised combat: die-level crit bonus is 0 for both seats. Deck, dice and pips are real.
 - Ending: a seat at 0 lives loses. If both hit 0 in the same step the seat with more kills wins, then a seeded coin flip decides. There is no wave cap and no draw. `Surrender` or leaving the server is a forfeit.
 - Result: `state.result = "Duel"` with `state.duel = { Winner, Why = "Lives" | "Tiebreak" | "Forfeit" | "Surrender", Lives, Kills }`.
-- Return home: the server sends players back `DUEL_RETURN_SECONDS` (3 s) after the end, with the result in TeleportData (`Rules/ResultCarry`); the lobby validates it and shows it once.
+- Staying put: when the Duel ends the reserved server becomes an ordinary lobby for the same players (no teleport back); the result window shows from the ended match. A Duel that never began (opponent missing) still sends everyone to the lobby.
 
 Not built from the Random Dice PvP spec (**Proposed**): Random Missions on even waves from 4, a random boss type with abilities, sending mobs to the opponent, boss skill cooldown reduction in the death wave, the berserk boss-ability set, and the researched mob HP table (the spec's mob HP is not published).
 

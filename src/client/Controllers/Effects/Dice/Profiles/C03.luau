@@ -1,29 +1,20 @@
 --!strict
--- C03 Hammer, reworked to the R-044 emitter-style rule (A6_pro_vfx.md). Source: _RD/dice/C03/study.md section 6,
--- sheet C03-hammer.png, rulings R-009. Tier T2 (Common, hits every 1.8 s). Dominant shape: a heavy radial SPIKE
--- burst (fast streaks), secondary: ground ring (<= 40% of area). Hues: amber #FFC34D, orange #F57C00, neutral
--- near-white hub #FFE9B0 (sheet hex per R-017/R-026/R-027). Hot -> saturated -> dark orange over every life.
--- Phases (ms): anticipation = launch charge 0-110 (gather glow shrinks, ease-in); launch pop 110-230;
--- impact = hit flash 0-80 (core, brightest, 1-3 frames) + body burst 0-300 + ring 100-460;
--- follow-through = dust 60-560, embers 80-800. Total one-shot <= 0.9 s.
--- Meshes: only the `travel` core/glow (Layers.buildTravel can fly nothing else; request in fw_requests.md) -
--- every hit/launch/proc layer is a ParticleEmitter. Built-in textures only. Launch and impact sizes are authored
--- for a 4-stud die; the "+N%" text comes from the server's armored multiplier (ctx.vsMult), never the sheet's 12.
--- Bright-ground: dust layer is dark brown, LightEmission 0, under the additive glow; ring/glow stay <= 4.5 studs.
--- Low tier: dust, ring, embers skipped, others halved. Reduced motion: spark layers dropped, flashes >= 0.4 transparent.
-
-local AMBER = Color3.fromHex("FFC34D")
-local ORANGE = Color3.fromHex("F57C00")
-local HUB = Color3.fromHex("FFE9B0")
-local DEEP = Color3.fromHex("A94A05") -- orange darkened ~45%, hue shifted red
-local DUST = Color3.fromHex("6B4A2B")
-
+-- C03 Hammer, schema 2, EMITTER-FIRST (W-155/W-170; Overgrowth recipe). Look only: the server owns every number.
+-- Source: _work_vfx\dice\C03\study.json + RECIPES.md. One small accent mesh per beat at most (Fx_C03_Hammer, the solid
+-- hammer head in the draft: hit slam, proc slam, summon drop); everything else is particles: soft glows, Streak leaf
+-- shards, HardGlow rock chunks, Ember motes, Dust, Shockwave/RingDash rings, a Crack decal. Common cap: 3 roles per beat
+-- (same-role emitters = one layer, W-078), <= 6 emitters, live <= 30. No Chip hero shapes, no white colour stops (white
+-- only on flash and glints). The note forbids a ring on hits, so the shock mark is the status Crack decal.
+-- Not expressible: a per-emitter speed range on aimed lanes; the spike fan is two emitters (att_angles pitch +-20).
 local C03 = {}
 
-C03.id = "C03"
-C03.name = "Hammer"
+local HI, MID, BASE, DEEP, WHITE = "#FFC34D", "#F57C00", "#B8734A", "#7A4A2A", "#FFFFFF"
+local RAMP = { HI, MID, BASE } -- gold -> orange -> copper body
+local EMBER = { MID, BASE, DEEP } -- chunks / dark under-layer
+local GLINT = { WHITE, HI, MID }
+local DUSTY = { BASE, "#8A5634", DEEP } -- dust: copper light over dark
 
--- "+N%" from the server's armored multiplier (ctx.vsMult); nil when the hit was not armored / had no bonus.
+-- "+N%" from the server's per-hit multiplier (Config\Dice vsKind); nil when the hit had no bonus.
 function C03.bonusText(mult: number?): string?
 	if mult == nil or mult <= 1 then
 		return nil
@@ -31,197 +22,435 @@ function C03.bonusText(mult: number?): string?
 	return ("+%d%%"):format(math.floor((mult - 1) * 100 + 0.5))
 end
 
--- Projectile: amber orb with a soft rim glow and a motion streak (the orb is the only mesh; see header).
-C03.travel = {
-	speed = 145,
-	core = { color = AMBER, size = 0.9 },
-	glow = { color = HUB, size = 1.6, transparency = 0.65 },
-	trail = { color = AMBER, width = 1.3, lifetime = 0.3, lightEmission = 1, transparency = 0.35 },
-}
+-- One layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, rot_speed, orient, neon, ...).
+local function layer(
+	kind: string,
+	id: string,
+	role: string,
+	tier: string,
+	tex: string?,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		texture = if tex then "FxTex_" .. tex else nil,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
 
-C03.launch = {
-	layers = {
-		charge = { -- anticipation: warm glow gathers inward (size shrinks), ease-in
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, ORANGE }, { 1, AMBER } },
-			burst = 1,
-			lifetime = 0.11,
-			size = { { 0, 2.0 }, { 0.6, 1.1 }, { 1, 0 } },
-			transparency = { { 0, 0.8 }, { 0.8, 0.3 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		pop = { -- release: 1-2 frame near-white flare
-			kind = "emitter",
-			texture = "flare",
-			color = { { 0, HUB }, { 0.4, AMBER }, { 1, ORANGE } },
-			burst = 1,
-			lifetime = 0.12,
-			size = { { 0, 0.8 }, { 0.2, 1.9 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 } },
-			flash = true,
-		},
-		ticks = {
-			kind = "emitter",
-			texture = "square",
-			color = { { 0, AMBER }, { 1, DEEP } },
-			burst = 3,
-			lifetime = 0.1,
-			size = { { 0, 0.4 }, { 0.7, 0.2 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 1, 2 },
-			spread = 40,
-			spark = true,
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "charge" },
-		{ t = 110, layer = "pop" },
-		{ t = 110, layer = "ticks" },
-	},
-}
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	return layer("emitter", id, role, tier, tex, at, dur, size, colors, sizeC, alphaC, o)
+end
 
-C03.impact = {
-	layers = {
-		core = { -- impact flash, brightest, ~3 frames
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, HUB }, { 1, AMBER } },
-			burst = 1,
-			lifetime = 0.08,
-			size = { { 0, 0.8 }, { 0.3, 2.6 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.4, 0.2 }, { 1, 1 } },
-			flash = true,
-		},
-		glow = { -- saturated bloom, hot -> saturated -> dark
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, HUB }, { 0.3, AMBER }, { 1, DEEP } },
-			burst = 2,
-			lifetime = 0.3,
-			at = 0.02,
-			size = { { 0, 0.6 }, { 0.3, 2.2 }, { 1, 0 } },
-			transparency = { { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } },
-			flash = true,
-		},
-		burst = { -- dominant shape: heavy radial spikes, streaks stretched along travel
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, HUB }, { 0.3, AMBER }, { 1, ORANGE } },
-			burst = 12,
-			lifetime = { 0.2, 0.3 },
-			size = { { 0, 0.9 }, { 0.6, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			squash = -0.8,
-			speed = { 18, 28 },
-			drag = 6,
-			spread = 180,
-			orientation = "VelocityParallel",
-			low = "halve",
-		},
-		ring = { -- ground shock, lies flat (VelocityPerpendicular, near-zero speed); two stacked, texture is faint
-			kind = "emitter",
-			texture = "shockwave",
-			color = { { 0, AMBER }, { 0.6, ORANGE }, { 1, DEEP } },
-			burst = 2,
-			lifetime = 0.35,
-			at = 0.1,
-			size = { { 0, 0.9 }, { 0.6, 4.2 }, { 0.95, 4.5 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			flash = true,
-			low = "skip",
-		},
-		dust = { -- weight + dark base under the additive layers
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = DUST,
-			burst = 3,
-			lifetime = 0.5,
-			at = 0.06,
-			size = { { 0, 0.5 }, { 0.5, 1.4 }, { 1, 0 } },
-			transparency = { { 0, 0.55 }, { 0.3, 0.6 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			rotSpeed = { -60, 60 },
-			speed = { 2, 4 },
-			spread = 180,
-			lightEmission = 0,
-			low = "skip",
-		},
-		embers = { -- follow-through: fast sparks that slow (drag) and linger as a drifting ember tail
-			kind = "emitter",
-			texture = "fireSparks",
-			color = { { 0, AMBER }, { 1, DEEP } },
-			burst = 8,
-			lifetime = { 0.5, 0.72 },
-			at = 0.08,
-			size = { { 0, 0.5 }, { 0.5, 0.35 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 4, 14 },
-			drag = 3,
-			accel = Vector3.new(0, 1.5, 0),
-			spread = 180,
-			spark = true,
-			low = "skip",
-		},
-		bonus = {
-			kind = "text",
-			dur = 200,
-			color = AMBER,
-			format = function(ctx: any): string?
-				return C03.bonusText(ctx.vsMult)
-			end,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "core" },
-		{ t = 0, layer = "burst" },
-		{ t = 0, layer = "bonus" },
-		{ t = 20, layer = "glow" },
-		{ t = 60, layer = "dust" },
-		{ t = 80, layer = "embers" },
-		{ t = 100, layer = "ring" },
-	},
-}
+-- The one accent mesh: the hammer head (longest side = size studs).
+local function hammer(id: string, tier: string, at: number, dur: number, size: number, color: string, alphaC: string)
+	return layer(
+		"mesh",
+		id,
+		"CORE",
+		tier,
+		nil,
+		at,
+		dur,
+		size,
+		{ color },
+		"backOut",
+		alphaC,
+		{ mesh = "Fx_C03_Hammer", roll = -30 }
+	)
+end
 
--- Armored trigger (play in addition to impact when the server's armored bonus applied): a short upward chevron
--- spray, the sheet's "shield + up-arrow" cue; the "+N%" label stays in impact so it is never doubled.
-C03.proc = {
-	layers = {
-		arrow = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, HUB }, { 0.4, AMBER }, { 1, ORANGE } },
-			burst = 3,
-			lifetime = 0.28,
-			size = { { 0, 0.6 }, { 0.6, 0.4 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.3 }, { 1, 1 } },
-			squash = -0.9,
-			speed = { 6, 9 },
-			drag = 2,
-			spread = 12,
-			orientation = "VelocityParallel",
-			low = "halve",
+local CHUNK_SQUASH = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 0.15 } }
+
+-- Impact: starburst flash + glow, hammer-head slam accent, gold Streak leaf shards + rock chunks + embers.
+local function hit(
+	sfx: string,
+	durMs: number,
+	k: number,
+	coreMs: number,
+	shards: number,
+	chunks: number,
+	embers: number,
+	speed: number
+)
+	return {
+		dur_ms = durMs,
+		layers = {
+			em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 60, 2 * k, { HI, WHITE, HI }, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.1,
+				size_start = 1.2 * k,
+				rot = { 0, 22 }, -- never axis-aligned
+				neon = true,
+			}),
+			em("hit_glow" .. sfx, "FLASH", "SoftGlow", "full", 0, 240, 5 * k, RAMP, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.22,
+				size_start = 2.6 * k,
+				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			hammer("hit_core" .. sfx, "low", 0, coreMs, 2.4 * k, HI, "linearOut"),
+			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 280, 3.6 * k, { HI, HI, HI }, "snap", "linearOut", {
+				count = shards,
+				lifetime = 0.3,
+				speed_range = { speed * 0.8, speed * 1.3 },
+				spread = 180,
+				squash = 0.4,
+				rot = { 0, 360 },
+				orient = "VelocityParallel",
+				size_keys = { { 0, 3.6 * k }, { 1, 1 * k } },
+				neon = false,
+			}),
+			em("hit_chunk" .. sfx, "SPARKS", "HardGlow", "full", 0, 300, 1.2 * k, EMBER, "snap", "linearOut", {
+				count = chunks,
+				lifetime = 0.28,
+				speed_range = { speed * 0.3, speed * 0.7 },
+				spread = 180,
+				squash_keys = CHUNK_SQUASH,
+				size_keys = { { 0, 1.2 * k }, { 1, 0.3 * k } },
+				rot = { 0, 360 },
+				accel = { 0, -12, 0 },
+				drag = 2,
+				neon = false,
+			}),
+			em("hit_embers" .. sfx, "SPARKS", "Ember", "full", 40, 360, 1.2, RAMP, "linearOut", "linearOut", {
+				count = embers,
+				lifetime = 0.4,
+				speed_range = { 1, 3.5 },
+				spread = 180,
+				accel = { 0, 3, 0 },
+				rot = { 0, 360 },
+				neon = true,
+			}),
 		},
-		shield = {
-			kind = "emitter",
-			texture = "dot",
-			color = { { 0, AMBER }, { 1, DEEP } },
-			burst = 1,
-			lifetime = 0.3,
-			at = 0.05,
-			size = { { 0, 0.4 }, { 0.4, 1.0 }, { 1, 0 } },
-			transparency = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
+	}
+end
+
+C03.schema = 2
+C03.id = "C03"
+C03.name = "Hammer"
+C03.palette = { hot = HI, mid = MID, cool = BASE }
+C03.beats = {
+	idle = {
+		-- Emblem glow on the die top (pulsing), gold motes. Non-empty at t=0 (size_start >= 1, alpha floor).
+		dur_ms = 1818,
+		loop = true,
+		layers = {
+			em("idle_emblem_glow", "GLOW", "SoftGlow", "low", 0, 1818, 2.8, { HI, MID, BASE }, "easeOut", "snap", {
+				rate = 4,
+				lifetime = 1.6,
+				size_start = 1.8,
+				squash = 0.6,
+				orient = "VelocityPerpendicular", -- flat on the die top (R4), not a vertical oval
+				upright = true,
+				speed = 0.01,
+				spread = 0,
+				alpha_keys = { { 0, 0.9 }, { 0.4, 0.5 }, { 1, 0.9 } },
+				neon = true,
+			}),
+			hammer("idle_hammer", "low", 0, 1818, 1.2, HI, "snap"),
+			em("idle_halo", "GLOW", "HardGlow", "full", 0, 1818, 3, { BASE, DEEP, DEEP }, "easeOut", "snap", {
+				rate = 3,
+				lifetime = 1.6,
+				size_start = 2,
+				alpha_keys = { { 0, 1 }, { 0.4, 0.7 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("idle_motes", "SPARKS", "Ember", "full", 0, 1818, 1.1, RAMP, "pulse", "pulse", {
+				rate = 3,
+				lifetime = 1.2,
+				speed_range = { 0.6, 1.6 },
+				spread = 60,
+				accel = { 0, 1, 0 },
+				neon = true,
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "arrow" },
-		{ t = 50, layer = "shield" },
+	fire = {
+		-- Hammer glow lifts off the die (back-out), copper dust, gold sparks. World-up emission (fire is not aimed).
+		dur_ms = 450,
+		layers = {
+			hammer("fire_emblem_lift", "low", 0, 400, 1.0, HI, "linearOut"),
+			em("fire_dust", "SMOKE-DUST", "Dust", "full", 0, 450, 1.0, DUSTY, "outExpo", "linearOut", {
+				count = 3,
+				lifetime = 0.6,
+				size_start = 0.4,
+				speed = 0.8,
+				spread = 50,
+				att_offset = { 0, 0.3, 0 },
+				neon = false,
+			}),
+			em("fire_sparks", "SPARKS", "Ember", "low", 0, 350, 1.3, RAMP, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.35,
+				speed_range = { 1.5, 4 },
+				spread = 40,
+				emit_dir = "Top",
+				neon = true,
+			}),
+		},
+	},
+	flight = {
+		-- Round head + halo + two short forward spikes riding the projectile (locked), copper embers behind, aimed trail.
+		dur_ms = 400,
+		layers = {
+			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 7, { MID, MID, BASE }, "snap", "linearOut", {
+				size_start = 5,
+				rate = 30,
+				lifetime = 0.2,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("flight_halo", "CORE", "SoftGlow", "full", 0, 400, 4.6, { HI, MID, BASE }, "snap", "linearOut", {
+				rate = 20,
+				lifetime = 0.25,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_spike", "CORE", "Spike", "full", 0, 400, 3.6, RAMP, "snap", "linearOut", {
+				rate = 14,
+				lifetime = 0.15,
+				locked_to_part = true,
+				aim = true,
+				emit_dir = "Front",
+				speed = 8,
+				spread = 0,
+				squash = -0.1,
+				orient = "VelocityParallel",
+				att_angles = { -20, 0, 0 }, -- fan up
+				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_spike2", "CORE", "Spike", "full", 0, 400, 3, RAMP, "snap", "linearOut", {
+				rate = 14,
+				lifetime = 0.15,
+				locked_to_part = true,
+				aim = true,
+				emit_dir = "Front",
+				speed = 8,
+				spread = 0,
+				squash = -0.1,
+				orient = "VelocityParallel",
+				att_angles = { 20, 0, 0 }, -- fan down (shorter: unequal)
+				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_streak", "TRAIL", "Streak", "low", 0, 400, 7.8, { HI, HI, MID }, "linearOut", "linearOut", {
+				rate = 28,
+				lifetime = 0.3,
+				speed_range = { 0.5, 1.5 },
+				spread = 5,
+				squash = -0.15,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Back", -- world-space trail, not locked (a locked layer has no trail)
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_embers", "SPARKS", "Ember", "full", 0, 400, 1.0, EMBER, "snap", "linearOut", {
+				rate = 12,
+				lifetime = 0.2,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 2, 4 },
+				spread = 25,
+				rot = { 0, 360 },
+				neon = true,
+			}),
+		},
+	},
+	hit = {
+		normal = hit("", 400, 1, 280, 8, 3, 4, 9),
+		heavy = hit("_heavy", 450, 1.25, 320, 10, 4, 5, 6),
+		boss = hit("_boss", 500, 1.7, 400, 12, 5, 6, 5),
+	},
+	ability = {
+		{
+			-- Armoured proc: a second, gold slam (accent), gold shards and glints, and the "+N%" badge.
+			name = "armoured",
+			dur_ms = 500,
+			layers = {
+				hammer("proc_slam_2", "low", 60, 200, 2, HI, "linearOut"),
+				em("proc_chunk", "SPARKS", "HardGlow", "full", 60, 300, 0.7, EMBER, "snap", "linearOut", {
+					count = 3,
+					lifetime = 0.3,
+					speed_range = { 2, 5 },
+					spread = 180,
+					squash_keys = CHUNK_SQUASH,
+					size_keys = { { 0, 0.7 }, { 1, 0.15 } },
+					rot = { 0, 360 },
+					accel = { 0, -12, 0 },
+					drag = 2,
+					neon = false,
+				}),
+				em("proc_sparks", "SPARKS", "Streak", "full", 60, 300, 1.8, { HI, HI, HI }, "snap", "linearOut", {
+					count = 10,
+					lifetime = 0.3,
+					speed_range = { 5, 10 },
+					spread = 180,
+					squash = 0.4,
+					rot = { 0, 360 },
+					orient = "VelocityParallel",
+					size_keys = { { 0, 1.8 }, { 1, 0.5 } },
+					neon = false,
+				}),
+				em("proc_glints", "SPARKS", "Sparkle4", "full", 60, 300, 1.6, GLINT, "linearOut", "linearOut", {
+					count = 5,
+					lifetime = 0.3,
+					speed = 3,
+					spread = 180,
+					rot = { 0, 90 },
+					neon = true,
+				}),
+				layer(
+					"badge",
+					"proc_badge",
+					"BADGE",
+					"low",
+					"BadgePlate",
+					80,
+					420,
+					1,
+					{ HI, MID },
+					"backOut",
+					"snap",
+					{
+						anchor = "enemy", -- the "+N%" text comes from ctx.badgeText (server multiplier)
+					}
+				),
+			},
+		},
+	},
+	status = {
+		-- The hit mark: a copper Crack decal fading over 600 ms (starts 300 ms after the landing) + a little dust.
+		start = {
+			dur_ms = 900,
+			layers = {
+				layer(
+					"decal",
+					"status_disc",
+					"DECAL",
+					"low",
+					"Crack",
+					0,
+					900,
+					30,
+					{ HI, MID },
+					"outCubic",
+					"linearOut",
+					{
+						anchor = "ground", -- gold shock mark, held the whole beat
+						alpha_keys = { { 0, 0.2 }, { 0.8, 0.5 }, { 1, 1 } },
+					}
+				),
+				em("status_dust", "SMOKE-DUST", "Dust", "full", 0, 500, 2.4, DUSTY, "outExpo", "linearOut", {
+					count = 12,
+					lifetime = 0.5,
+					size_start = 1,
+					speed = 0.6,
+					spread = 80,
+					att_offset = { 0, 0.9, 0 },
+					neon = false,
+				}),
+			},
+		},
+	},
+	merge = {
+		dur_ms = 350,
+		layers = {
+			em("merge_ring", "RING", "Shockwave", "low", 0, 300, 4, RAMP, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.5,
+				att_offset = { 0, 1.8, 0 },
+				neon = true,
+			}),
+			em("merge_dash", "RING", "RingDash", "full", 0, 300, 3, GLINT, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.5,
+				rot = { 0, 90 },
+				rot_speed = { 60, 360 },
+				att_offset = { 0, 1.4, 0 },
+				neon = true,
+			}),
+			em("merge_sparks", "SPARKS", "Streak", "low", 0, 350, 0.8, RAMP, "snap", "linearOut", {
+				count = 6,
+				lifetime = 0.35,
+				speed_range = { 3, 7 },
+				spread = 180,
+				squash = 0.4,
+				rot = { 0, 360 },
+				orient = "VelocityParallel",
+				size_keys = { { 0, 0.8 }, { 1, 0.2 } },
+				neon = true,
+			}),
+			em("merge_dust", "SMOKE-DUST", "Dust", "full", 0, 350, 0.9, DUSTY, "outExpo", "linearOut", {
+				count = 3,
+				lifetime = 0.35,
+				size_start = 0.4,
+				speed = 1,
+				spread = 80,
+				att_offset = { 0, 1, 0 },
+				neon = false,
+			}),
+		},
+	},
+	summon = {
+		dur_ms = 300,
+		layers = {
+			hammer("summon_hammer_drop", "low", 0, 150, 2.2, HI, "linearOut"),
+			em("summon_smoke_dust", "SMOKE-DUST", "Dust", "low", 150, 150, 1.6, DUSTY, "outExpo", "linearOut", {
+				count = 3,
+				lifetime = 0.15,
+				size_start = 0.5,
+				speed = 0.8,
+				spread = 80,
+				att_offset = { 0, 1, 0 },
+				neon = false,
+			}),
+			em("summon_ripple", "RING", "Ripple", "full", 150, 150, 2.2, RAMP, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.15,
+				size_start = 0.6,
+				att_offset = { 0, 1.1, 0 },
+				neon = true,
+			}),
+		},
 	},
 }
 

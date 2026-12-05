@@ -51,6 +51,23 @@ RARITIES = {
 }
 
 
+# Dice built only by pipeline/build_dice.py (no Variants ModelData file): Visuals reads Styles[id].Name only, so these get a
+# Name + palette row (no Parts / baked Texture) and share the rarity's Bodies/Marks. id -> (name, body, bevel, pip, rim)
+STUBS = {
+    "LegendaryModelData.luau": {
+        "L03": ("Meridian", "#F0D6B4", "#FAE9CE", "#FDB803", "#EDB11A"),
+        "L04": ("Pillar", "#B8C8E6", "#D4E2F9", "#92F4FC", "#44A3CE"),
+        "L05": ("Mosaic", "#281A6B", "#7757F9", "#FECD00", "#C99A00"),
+        "L06": ("Pantheon", "#16264A", "#4466AC", "#FEBF02", "#D9A00E"),
+    },
+    "MythicModelData.luau": {
+        "M03": ("Gavel", "#363652", "#A199CD", "#A845F0", "#BDB4E0"),
+        "M04": ("Harlequin", "#D4025E", "#00C8B0", "#F8E4D4", "#F5E0CF"),
+        "M05": ("Marauder", "#1A6803", "#2FA10A", "#FDD05C", "#E3AE2E"),
+    },
+}
+
+
 def block(text: str, name: str) -> list[str]:
     """Body lines of the top-level `\tname = {` table (tab-indented generator output)."""
     match = re.search(rf"^\t{name} = \{{\n(.*?)^\t\}},\n", text, re.S | re.M)
@@ -98,6 +115,9 @@ def merge(out_name: str, sources: list) -> str:
                 style += [f"\t\t\t{label.title()} = {{", *("\t\t" + line for line in d[label]), "\t\t\t},"]
             style.append(tail)
         rows += style
+    for sid, (name, body, bevel, pip, rim) in STUBS.get(out_name, {}).items():
+        rows += [f"\t\t{sid} = {{", f'\t\t\tName = "{name}",', f'\t\t\tBody = "{body}",', f'\t\t\tBevel = "{bevel}",']
+        rows += [f'\t\t\tPip = "{pip}",', f'\t\t\tRim = "{rim}",', '\t\t\tMark = "",', '\t\t\tTexture = "",', "\t\t},"]
     rows += ["\t},", "}", ""]
     return "\n".join(rows)
 

@@ -1,37 +1,19 @@
 --!strict
--- C08 Anvil, REWORKED to the particle-emitter rule (R-044, research A6). Source: _RD/dice/C08/study.md section 6, sheet
--- C08-anvil.png. Dominant shape: a flat orange shock ring on the ground (the slam). Secondary (<= 40%): sparks and a
--- warm dust skirt. Hues: orange #FFB347, stone #9A99A1/#564F4C, dust #CBB6A5 + near-white core (2 + neutral).
--- Mesh layers kept, and why: (1) `travel` core is the Fx_Diamond stone stand-in for the slab: `travel` cannot carry an
--- emitter or a custom mesh yet. (2) status plate Fx_Star4: a status layer is a camera-facing mesh by construction
--- (the "xN" text sits on a solid plate; an emitter cannot hold legible text). No other mesh layers.
--- Phases (ms; every one-shot < 1.2 s, all Lifetimes <= 0.7 s):
---   launch  anticipation 0-300: heat glow on the die + rising sparks (up-arrow cue) + dust kick at the base; the slab
---           lifts/holds/slams in `travel` (server Flight stamp).
---   impact  0 white core flash (brightest, 1-3 frames) | +20 two stacked flat shock rings 6 studs | 0 sparks 10 (hot ->
---           dark, drag) | +40 dust skirt 4 | +60 two rock chips + ember tail (follow-through, gone by ~700).
---   proc    heavy hit (server Hv: Brute/Boss): same stack, ring 9 studs, sparks 20, 8 rock chunks, dust 8.
---   status  "xN" badge over Brute/Boss, text from ctx.vsMult (server vsKind), never the sheet literal.
---   merge   dust puff 12 + 4 stone chips, 0-500.
--- Tiers: T1 everything; T2 (Low) halves sparks/chips, keeps core flash + ring, skips dust/embers/anticipation extras;
--- reduced motion drops `spark` layers and keeps `flash` at transparency >= 0.4. Authored for a 4-stud die.
--- Rings use VelocityPerpendicular + speed 0.01 (no Shape field yet, fw_requests C08 rework). Needs Studio for the look.
-
-local ORANGE = Color3.fromHex("FFB347")
-local STONE = Color3.fromHex("9A99A1")
-local ROCK = Color3.fromHex("564F4C")
-local DUST = Color3.fromHex("CBB6A5")
-local WHITE = Color3.fromHex("FFF1D6")
-local EMBER = Color3.fromHex("7A3A10") -- dark burnt orange end of the hue shift
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.4, mid }, { 1, to } }
-end
-
+-- C08 Anvil (Common), schema 2, EMITTER-FIRST (W-155/W-176; Overgrowth recipe). Look only: the server owns every number.
+-- Source: _work_vfx\dice\C08\study.json + emitter_build.md. Zero meshes: the slab is a stone HardGlow bar (squash) with a
+-- lighter top bar, the lifted/dropped anvil is the solid C08_AnvilMark silhouette over a dark bar, sparks are HardGlow chunks
+-- (no lenses, R2), flash is a small SoftGlow over a SoftGlow halo, dust is Smoke1. Common cap: 3 roles per beat (same-role
+-- emitters = one layer, W-078), <= 6 emitters, live <= 30. White only on flashes; bodies ride stone -> orange -> dark.
+-- Not expressible: the slab telegraph tint (the shot record carries no target kind) and the 360 deg tumble is a particle spin.
 local C08 = {}
 
-C08.id = "C08"
-C08.name = "Anvil"
+local FLASH, ORANGE, EMBER, DEEP = "#FFF1D6", "#FFB347", "#E8861A", "#5A3A30"
+local TOP, STONE, SHADE = "#A9AEB8", "#6B7380", "#3A3F4A"
+local SMOKE, SMOKE2, SMOKE3 = "#C9C9C4", "#9A9A98", "#5A5C62"
+local SPARK = { "#FFE3B0", ORANGE, DEEP } -- hot lens -> orange -> dark burnt end
+local BODY = { TOP, STONE, SHADE } -- stone bar / anvil
+local HALO = { "#FFD9A0", ORANGE, EMBER }
+local DUSTY = { SMOKE, SMOKE2, SMOKE3 }
 
 -- Badge label from the server-reported multiplier; nil when it is not a bonus.
 function C08.badgeText(mult: number?): string?
@@ -42,215 +24,406 @@ function C08.badgeText(mult: number?): string?
 	return "x" .. s
 end
 
-C08.travel = {
-	speed = 140, -- fallback only; the server Flight stamp wins
-	core = { color = STONE, size = 1.6, mesh = "Fx_Diamond" }, -- stand-in for the slab mesh, see fw_requests
-	glow = { color = ORANGE, size = 1.2, transparency = 0.6, low = "skip" },
-	trail = { color = ORANGE, width = 0.9, lifetime = 0.2, lightEmission = 1, transparency = 0.3, low = "skip" },
-	spin = 20,
-}
-
-C08.launch = {
-	layers = {
-		heat = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, ORANGE, EMBER),
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 1.2 }, { 0.6, 2.6 }, { 1, 2 } },
-			transparency = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		rise = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, ORANGE, EMBER),
-			burst = 5,
-			lifetime = 0.3,
-			size = { { 0, 0.45 }, { 1, 0 } },
-			speed = { 5, 7 },
-			spread = 14, -- narrow upward spray along the emitter's up axis: the "lifting" arrow cue
-			drag = 3,
-			orientation = "VelocityParallel",
-			squash = -0.6,
-			spark = true,
-			low = "skip",
-		},
-		kick = {
-			kind = "emitter",
-			texture = "smoke",
-			color = DUST,
-			burst = 3,
-			lifetime = 0.45,
-			size = { { 0, 0.6 }, { 1, 1.6 } },
-			speed = { 1, 2.5 },
-			spread = 180,
-			transparency = { { 0, 0.55 }, { 1, 1 } },
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "heat" },
-		{ t = 0, layer = "rise" },
-		{ t = 40, layer = "kick" },
-	},
-}
-
-local function hit(heavy: boolean): any
-	local h = if heavy then 1.5 else 1
-	local ringEnd = if heavy then 9 else 6
-	local layers: { [string]: any } = {
-		core = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, WHITE, ORANGE),
-			burst = 2,
-			lifetime = 0.1, -- 1-3 frames, the brightest element
-			size = { { 0, 1.2 * h }, { 0.5, 3 * h }, { 1, 2 * h } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-		},
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(WHITE, ORANGE, EMBER),
-			burst = 2, -- stacked: the texture alpha is only ~87/255
-			lifetime = 0.4,
-			size = { { 0, 0.4 }, { 0.6, ringEnd * 0.95 }, { 1, ringEnd } }, -- quad-out: most of the growth early
-			transparency = { { 0, 0.1 }, { 0.5, 0.4 }, { 1, 1 } },
-			speed = 0.01, -- VelocityPerpendicular needs a non-zero speed to lie flat
-			orientation = "VelocityPerpendicular",
-			flash = true,
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(WHITE, ORANGE, EMBER),
-			burst = if heavy then 20 else 10,
-			lifetime = if heavy then 0.45 else 0.4,
-			size = { { 0, if heavy then 0.45 else 0.35 }, { 1, 0 } },
-			speed = if heavy then { 7, 15 } else { 6, 12 },
-			spread = 180,
-			drag = 2,
-			accel = Vector3.new(0, -20, 0),
-			spark = true,
-			low = "halve",
-		},
-		dust = {
-			kind = "emitter",
-			texture = "smoke",
-			color = DUST,
-			burst = if heavy then 8 else 4,
-			lifetime = if heavy then 0.7 else 0.6,
-			size = { { 0, 0.8 * h }, { 1, 2.4 * h } },
-			speed = { 1, 4 },
-			spread = 180,
-			transparency = { { 0, 0.5 }, { 1, 1 } },
-			low = "skip",
-		},
-		chips = {
-			kind = "emitter",
-			texture = "square",
-			color = ROCK,
-			burst = if heavy then 8 else 2,
-			lifetime = 0.5,
-			size = { { 0, 0.4 }, { 1, 0.2 } },
-			speed = if heavy then { 4, 9 } else { 3, 6 },
-			spread = 180,
-			accel = Vector3.new(0, -25, 0),
-			rotSpeed = { -200, 200 },
-			low = "halve",
-		},
-		embers = {
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(ORANGE, ORANGE, EMBER),
-			burst = 4,
-			lifetime = { 0.5, 0.7 },
-			size = { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.6, 0.5 }, { 1, 1 } },
-			speed = { 2, 4 },
-			spread = 40,
-			accel = Vector3.new(0, 2, 0),
-			spark = true,
-			low = "skip",
-		},
+local function layer(
+	kind: string,
+	id: string,
+	role: string,
+	tier: string,
+	tex: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
 	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	return layer("emitter", id, role, tier, tex, at, dur, size, colors, sizeC, alphaC, o)
+end
+
+-- A stone bar: HardGlow squashed wide (CORE role); id/size/offset per use.
+local function bar(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	o: { [string]: any }
+)
+	local l = em(id, "CORE", "HardGlow", tier, at, dur, size, colors, "snap", "linearOut", {
+		squash = 0.5,
+		neon = false,
+		alpha_keys = { { 0, 0.15 }, { 0.8, 0.25 }, { 1, 1 } },
+	})
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+-- One hit beat; k grows flash / halo / dust with the enemy (normal 1, heavy 1.45, boss 2.0). Counts are the study's:
+-- boss sparks 20 exactly fills the Common live cap with flash 1 + halo 1 + dust 8.
+local function hit(sfx: string, durMs: number, k: number, sparks: number, dust: number, speed: number)
 	return {
-		layers = layers,
-		timeline = {
-			{ t = 0, layer = "core" },
-			{ t = 0, layer = "sparks" },
-			{ t = 20, layer = "ring" },
-			{ t = 40, layer = "dust" },
-			{ t = 60, layer = "chips" },
-			{ t = 60, layer = "embers" },
+		dur_ms = durMs,
+		layers = {
+			em(
+				"hit_flash" .. sfx,
+				"FLASH",
+				"SoftGlow",
+				"low",
+				0,
+				100,
+				1.4 * k,
+				{ ORANGE, ORANGE, EMBER },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.14,
+					size_keys = { { 0, 0.6 * k }, { 0.4, 1.4 * k }, { 1, 1 * k } },
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("hit_halo" .. sfx, "FLASH", "SoftGlow", "full", 0, 200, 5.5 * k, HALO, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("hit_sparks" .. sfx, "SPARKS", "HardGlow", "low", 0, 400, 0.55, SPARK, "linearOut", "linearOut", {
+				count = sparks,
+				lifetime = 0.4 + 0.02 * (k - 1),
+				speed_range = { speed * 0.55, speed },
+				spread = 180,
+				accel = { 0, -20, 0 },
+				size_keys = { { 0, 0.55 }, { 1, 0.15 } },
+				neon = true,
+			}),
+			em(
+				"hit_smoke_dust" .. sfx,
+				"SMOKE-DUST",
+				"Smoke1",
+				"full",
+				40,
+				300,
+				1.0 * k,
+				DUSTY,
+				"outCubic",
+				"linearOut",
+				{
+					count = dust,
+					lifetime = 0.3,
+					speed_range = { 1, 4 },
+					spread = 180,
+					size_keys = { { 0, 0.5 * k }, { 1, 1.0 * k } },
+					alpha_keys = { { 0, 0.75 }, { 0.5, 0.8 }, { 1, 1 } },
+					neon = false,
+				}
+			),
 		},
 	}
 end
 
-C08.impact = hit(false)
--- Heavy hit on Brute/Boss (server Hv flag): ring 1.5x, sparks x2, dust x2, dark rock chunks.
-C08.proc = hit(true)
-
--- Badge over a Brute/Boss; play with ctx.enemy, ctx.statusMs and ctx.vsMult (server vsKind value).
-C08.status = {
-	layers = {
-		plate = {
-			kind = "status",
-			mesh = "Fx_Star4",
-			roll = 0,
-			color = ORANGE,
-			size = 1.1,
-			offset = 3.2,
-			flash = true,
-			low = "skip",
-		},
-		label = {
-			kind = "text",
-			dur = 600,
-			color = ORANGE,
-			format = function(ctx: any): string?
-				return C08.badgeText(ctx.vsMult)
-			end,
-		},
-	},
-	timeline = { { t = 0, layer = "plate" }, { t = 0, layer = "label" } },
-}
-
--- Merge cue: dust puff 12 + 4 stone chips, 0-500 ms.
-C08.merge = {
-	layers = {
-		puff = {
-			kind = "emitter",
-			texture = "smoke",
-			color = DUST,
-			burst = 12,
-			lifetime = 0.5,
-			size = { { 0, 0.8 }, { 1, 2.4 } },
-			speed = { 1.5, 4 },
-			spread = 180,
-			transparency = { { 0, 0.5 }, { 1, 1 } },
-			low = "halve",
-		},
-		chips = {
-			kind = "emitter",
-			texture = "square",
-			color = STONE,
-			burst = 4,
-			lifetime = 0.45,
-			size = { { 0, 0.35 }, { 1, 0.15 } },
-			speed = { 3, 6 },
-			spread = 180,
-			accel = Vector3.new(0, -22, 0),
-			rotSpeed = { -200, 200 },
-			low = "halve",
+C08.schema = 2
+C08.id = "C08"
+C08.name = "Anvil"
+C08.palette = { hot = FLASH, mid = ORANGE, cool = STONE }
+C08.beats = {
+	idle = {
+		dur_ms = 2400,
+		loop = true,
+		layers = {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 0.7, HALO, "easeOut", "snap", {
+				rate = 0.5,
+				lifetime = 2,
+				size_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 0.5 } },
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_embers", "SPARKS", "Ember", "full", 0, 2400, 0.9, SPARK, "linearOut", "linearOut", {
+				rate = 2,
+				lifetime = 1.4,
+				speed_range = { 0.4, 1 },
+				spread = 40,
+				emit_dir = "Top",
+				att_offset = { 0, 1, 0 },
+				neon = true,
+			}),
 		},
 	},
-	timeline = { { t = 0, layer = "puff" }, { t = 30, layer = "chips" } },
+	fire = {
+		-- Wind-up: the anvil rises 1.6 studs over 500 ms and holds; embers rise with it; a dust kick at 500 ms.
+		dur_ms = 720,
+		layers = {
+			em("fire_slab", "CORE", "C08_AnvilMark", "low", 0, 600, 1.2, BODY, "snap", "linearOut", {
+				count = 1,
+				lifetime = 0.6,
+				speed = 2.6,
+				spread = 0,
+				emit_dir = "Top",
+				att_offset = { 0, 1.2, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.8, 0.2 }, { 1, 1 } },
+				neon = false,
+			}),
+			bar(
+				"fire_slab_bar",
+				"full",
+				0,
+				600,
+				3.6,
+				{ SHADE, SHADE, SHADE },
+				{ -- dark under-bar behind the anvil: depth
+					count = 1,
+					lifetime = 0.6,
+					speed = 2.6,
+					spread = 0,
+					emit_dir = "Top",
+					att_offset = { 0, 0.8, 0 },
+				}
+			),
+			em("fire_rise", "SPARKS", "HardGlow", "low", 0, 500, 0.5, SPARK, "linearOut", "linearOut", {
+				rate = 20,
+				lifetime = 0.3,
+				speed_range = { 5, 8 },
+				spread = 14,
+				emit_dir = "Top",
+				att_offset = { 0, 0.8, 0 },
+				size_keys = { { 0, 0.5 }, { 1, 0 } },
+				neon = true,
+			}),
+			em("fire_smoke_dust", "SMOKE-DUST", "Smoke1", "full", 500, 200, 0.8, DUSTY, "outExpo", "linearOut", {
+				count = 4,
+				lifetime = 0.3,
+				size_start = 0.4,
+				speed_range = { 0.8, 2.5 },
+				spread = 180,
+				att_offset = { 0, 0.4, 0 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = false,
+			}),
+		},
+	},
+	flight = {
+		-- The slam bar: stone bar with a lit top, tumbling, orange comet tail and glow; all ride the part (locked).
+		dur_ms = 150,
+		layers = {
+			bar("flight_slab", "low", 0, 150, 3.2, BODY, {
+				rate = 50,
+				lifetime = 0.12,
+				locked_to_part = true,
+				rot = { 0, 180 },
+				rot_speed = { 500, 720 },
+			}),
+			bar("flight_slab_top", "full", 0, 150, 2.2, { TOP, TOP, STONE }, {
+				rate = 30,
+				lifetime = 0.12,
+				locked_to_part = true,
+				att_offset = { 0, 0.2, 0 },
+				rot = { 0, 180 },
+				rot_speed = { 500, 720 },
+			}),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 150, 3.2, { ORANGE, EMBER, DEEP }, "snap", "linearOut", {
+				rate = 50,
+				lifetime = 0.18,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 3, 6 },
+				spread = 4,
+				squash = -0.7,
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 150, 2.4, HALO, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.15,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	hit = {
+		normal = hit("", 640, 1, 10, 4, 14),
+		heavy = hit("_heavy", 640, 1.45, 16, 6, 16),
+		boss = hit("_boss", 640, 2.0, 20, 8, 15),
+	},
+	status = {
+		-- Brute/Boss mark: the "xN" badge (text from ctx.badgeText) + a full-tier orange glow and a rising anvil glyph at the hit.
+		start = {
+			dur_ms = 1500,
+			layers = {
+				layer(
+					"badge",
+					"status_badge",
+					"BADGE",
+					"low",
+					"BadgePlate",
+					0,
+					1500,
+					1.1,
+					{ ORANGE, EMBER },
+					"backOut",
+					"snap",
+					{
+						anchor = "enemy", -- the "xN" text comes from ctx.badgeText (C08.badgeText(rec.Vs))
+					}
+				),
+				em("status_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.4, HALO, "outCubic", "linearOut", {
+					count = 3,
+					lifetime = 0.4,
+					size_start = 1.2,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+				em(
+					"status_mark",
+					"CORE",
+					"C08_AnvilMark",
+					"full",
+					0,
+					1400,
+					0.9,
+					{ ORANGE, ORANGE, EMBER },
+					"snap",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 1.3,
+						speed = 0.3,
+						spread = 0,
+						emit_dir = "Top",
+						att_offset = { 0, 2.0, 0 },
+						alpha_keys = { { 0, 0.5 }, { 0.8, 0.55 }, { 1, 1 } },
+						neon = false, -- additive neon blew the tint out to cream-white
+					}
+				),
+			},
+		},
+	},
+	merge = {
+		dur_ms = 350,
+		layers = {
+			em("merge_ring", "RING", "RingThick", "low", 0, 300, 4.5, DUSTY, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.6,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(
+				"merge_stars",
+				"SPARKS",
+				"Star4",
+				"low",
+				0,
+				300,
+				1.8,
+				{ FLASH, ORANGE, EMBER },
+				"linearOut",
+				"linearOut",
+				{
+					count = 6,
+					lifetime = 0.3,
+					speed_range = { 6, 10 },
+					spread = 180,
+					rot = { 0, 70 },
+					rot_speed = { -250, 250 },
+					size_keys = { { 0, 1.8 }, { 0.5, 1.1 }, { 1, 0.3 } }, -- unequal: the draft stars vary 2-3x
+					neon = true,
+				}
+			),
+			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, HALO, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	summon = {
+		-- The anvil drops 3 studs in 250 ms and lands: dust and a spark fan at 250 ms.
+		dur_ms = 400,
+		layers = {
+			em("summon_slab", "CORE", "C08_AnvilMark", "low", 0, 250, 3.2, BODY, "snap", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				speed = 12,
+				spread = 0,
+				emit_dir = "Bottom",
+				att_offset = { 0, 4.2, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.8, 0.2 }, { 1, 1 } },
+				neon = false,
+			}),
+			bar("summon_slab_bar", "full", 0, 250, 3.6, { SHADE, SHADE, SHADE }, {
+				count = 1,
+				lifetime = 0.25,
+				speed = 12,
+				spread = 0,
+				emit_dir = "Bottom",
+				att_offset = { 0, 3.8, 0 },
+			}),
+			em("summon_smoke_dust", "SMOKE-DUST", "Smoke1", "full", 250, 150, 1, DUSTY, "outCubic", "linearOut", {
+				count = 4,
+				lifetime = 0.3,
+				size_start = 0.5,
+				speed_range = { 1, 3 },
+				spread = 180,
+				att_offset = { 0, 0.5, 0 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("summon_sparks", "SPARKS", "HardGlow", "low", 250, 150, 0.55, SPARK, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.25,
+				speed_range = { 5, 9 },
+				spread = 180,
+				att_offset = { 0, 0.6, 0 },
+				size_keys = { { 0, 0.55 }, { 1, 0.15 } },
+				neon = true,
+			}),
+		},
+	},
 }
 
 return C08

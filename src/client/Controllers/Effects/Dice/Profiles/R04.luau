@@ -1,333 +1,568 @@
 --!strict
--- R04 Venom (Rare), emitter-style (R-044, A6_pro_vfx.md). Sheet R04-venom.png: lime orb with soft glow and a forward-
--- fading trail; hit = splat of ~8 unequal round-tip spikes around a bright core, then a mottled cloud (+100), then a
--- faint mist (+300); poison status = 1..4 bubbles rising over the enemy by stack count; spread on death = grey-green
--- puff, a green streak to the SINGLE nearest enemy (server SpreadPoison), receiver gains bubbles. No merge, no accent.
--- Printed hex labels (R-019): body/orb #55D20A, highlight #B9FF57, outline/shadow #0B5A00. Hues: lime + pale + dark green.
--- Mesh layers: NONE. Neon parts left: the `travel` core fallback and the `beam` streak (only way to join two enemies).
--- Tier T2 (Rare). Dominant shape: 8-spike round-tip splat (unequal sizes, never a symmetric star); secondary (cloud,
--- glow) < 40%. Phases (ms): anticipation = launch gather + flight; impact = core 0-100 (brightest), splat 0-250,
--- cloud +100-400, mist follow-through +300-650. Hot -> cool: pale #B9FF57 -> #55D20A -> #0B5A00.
--- Low: gather/ring/mist skipped, spikes and droplets halved; reduced motion drops spark layers, keeps flashes >= 0.4.
--- Caller contract: play `impact` per hit; on the server poison field play R04.statusFor(stacks) as a hold phase on the
--- enemy (cancel the handle when PoisonUntil passes or the enemy dies; re-play with the new count when stacks change);
--- on SpreadPoison play `proc` {from = dead part, to = receiver part, cf = dead position}, then statusFor on the receiver.
--- Needs Studio: splat read at 667x375, bubble readability over the purple Grunt, bright-ground read.
-
-local PALE = Color3.fromHex("E4FCA6")
-local HI = Color3.fromHex("B9FF57")
-local BODY = Color3.fromHex("55D20A")
-local DEEP = Color3.fromHex("0B5A00")
-local GREY = Color3.fromHex("8FA37A") -- grey-green death puff
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.4, mid }, { 1, to } }
-end
-
+-- R04 Venom (Rare), schema 2, EMITTER-FIRST (W-155/W-180): look only, the server owns every number (poison, stacks, spread).
+-- Source: _work_vfx\dice\R04\study.json + emitter_build.md. Zero meshes: the glossy orb is HardGlow under SoftGlow, bubbles are
+-- the Bubble texture (ring + highlight, the 3D read from 2D), droplets are small HardGlow dots with gravity, the splat is
+-- three random-roll Spike emitters (an irregular unequal burst), smoke is a short dark Wisp2 hit. Rare cap: 4 roles per beat.
+-- Palette (note hex, no white): #B9FF57 highlight, #55D20A body, #0B5A00 shadow; flashes start on a pale lime, not white.
 local R04 = {}
 
+local PALE, HI, BODY, MIDG, DARK = "#D9FF8F", "#B9FF57", "#55D20A", "#2E8F07", "#0B5A00"
+local RAMP = { HI, BODY, BODY } -- glow / orb: bright lime over body green
+local FLASH = { PALE, HI, BODY }
+local SMOKE = { BODY, MIDG, DARK } -- dark under the additive layers (bright-ground read)
+local BUBBLE = { HI, BODY, MIDG }
+local RIM = { HI, BODY, DARK } -- rings keep one bright SOFT stop (never dark on dark)
+
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+local DROP_DOWN = { 0, -30, 0 } -- gravity for droplets (studs/s^2, schema limit 60)
+local ALPHA_GLOW = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } }
+
+-- Droplet burst: small round dots that fall back (study: speed 6-12, gravity down). s = peak size.
+local function drops(id: string, tier: string, at: number, dur: number, s: number, n: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.3,
+		speed_range = { 5, 11 },
+		spread = 180,
+		accel = DROP_DOWN,
+		drag = 1,
+		squash = 0,
+		size_keys = { { 0, s }, { 0.5, 0.7 * s }, { 1, 0.25 * s } },
+		alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+		neon = true,
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "HardGlow", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
+end
+
+-- Bubble burst (rising, glossy ring + highlight sprite).
+local function bubbles(id: string, tier: string, at: number, dur: number, s: number, n: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.45,
+		speed_range = { 2, 5 },
+		spread = 180,
+		accel = { 0, 8, 0 },
+		drag = 1,
+		size_keys = { { 0, 0.55 * s }, { 0.4, s }, { 1, 0.9 * s } },
+		alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+		rot = { 0, 360 },
+		neon = true,
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "Bubble", tier, at, dur, s, BUBBLE, "outCubic", "linearOut", t)
+end
+
+-- Hit beat; k = 1 normal, 1.4 heavy, 1.8 boss (study W-051). Roles: FLASH, SPARKS, SMOKE-DUST, GLOW. Splat = 3-5 Spike
+-- emitters with random roll in one emitter (unequal arms, jittered), droplets + bubbles ride the same SPARKS layer.
+local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop: number, nBub: number, nCloud: number)
+	local splat = 1.04 * k -- x0.4: a small irregular nick, not a star
+	return {
+		dur_ms = durMs,
+		layers = {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 80, 2.8 * k ^ 0.75, FLASH, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.12,
+				size_start = math.min(1.4, 1.2 * k ^ 0.75),
+				alpha_keys = { { 0, 0.3 }, { 0.4, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("hit_splat" .. sfx, "SPARKS", "Spike", "low", 0, 250, splat, RAMP, "outCubic", "linearOut", {
+				count = nSplat,
+				lifetime = 0.22,
+				speed = 0.01,
+				spread = 0,
+				squash = -0.6,
+				rot = { 0, 170 },
+				rot_speed = { -70, 70 },
+				size_keys = { { 0, 0.5 * splat }, { 0.35, splat }, { 1, 0.65 * splat } },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
+				neon = true,
+			}),
+			drops("hit_drops" .. sfx, "low", 0, 300, 0.8 * k, nDrop, { lifetime = 0.3 + 0.03 * (k - 1) }),
+			bubbles("hit_bubbles" .. sfx, "full", 0, 300, 1.1 * k, nBub, nil),
+			em("hit_cloud" .. sfx, "SMOKE-DUST", "Wisp2", "full", 100, 300, 2.6 * k, SMOKE, "outCubic", "linearOut", {
+				count = nCloud,
+				lifetime = 0.3,
+				speed_range = { 0.5, 2.5 },
+				spread = 180,
+				rot = { 0, 360 },
+				rot_speed = { -60, 60 },
+				size_start = 1.0 * k,
+				alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
+				neon = false,
+			}),
+			em(
+				"hit_mist" .. sfx,
+				"GLOW",
+				"SoftGlow",
+				"full",
+				200,
+				300 + 50 * (k - 1),
+				3.4 * k,
+				RAMP,
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.35,
+					size_start = 1.5 * k,
+					alpha_keys = ALPHA_GLOW,
+					neon = true,
+				}
+			),
+		},
+	}
+end
+
+R04.schema = 2
 R04.id = "R04"
 R04.name = "Venom"
+R04.palette = { hot = HI, mid = BODY, cool = DARK }
 
-R04.MAX_BUBBLES = 4 -- sheet strip; server maxStacks ramps higher (5/6/7), the visual caps at the sheet's cluster
-
--- Visible bubbles for a server stack count (nil/0 -> none).
-function R04.bubbleCount(stacks: number?): number
-	if type(stacks) ~= "number" then
-		return 0
-	end
-	return math.clamp(math.floor(stacks), 0, R04.MAX_BUBBLES)
-end
-
-R04.travel = {
-	speed = 150, -- fallback only; the server Flight stamp wins
-	emitters = {
-		{ -- soft radial glow under the orb (additive halo)
-			kind = "emitter",
-			texture = "glow",
-			color = fade(HI, BODY, DEEP),
-			rate = 20,
-			lifetime = 0.22,
-			size = { { 0, 1.3 }, { 1, 0 } },
-			transparency = { { 0, 0.4 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "halve",
-		},
-		{ -- lime orb body with a pale core
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, BODY, BODY),
-			rate = 24,
-			lifetime = 0.16,
-			size = { { 0, 0.8 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 1, 1 } },
-			lockedToPart = true,
-		},
-		{ -- motion trail / droplet tail: lime -> dark green
-			kind = "emitter",
-			texture = "dot",
-			color = fade(HI, BODY, DEEP),
-			rate = 40,
-			lifetime = { 0.15, 0.28 },
-			size = { { 0, 0.26 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.7, 0.35 }, { 1, 1 } },
-			speed = { 0.3, 1.5 },
-			spread = 25,
-			low = "halve",
+R04.beats = {
+	idle = {
+		dur_ms = 2400,
+		loop = true,
+		layers = {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.4, RAMP, "linearOut", "snap", {
+				rate = 3,
+				lifetime = 1.6,
+				size_start = 2.4, -- flat: a slow lime halo, no growth
+				flat = true,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_drips", "SPARKS", "HardGlow", "low", 0, 2400, 0.5, RAMP, "linearOut", "linearOut", {
+				rate = 3,
+				lifetime = 0.8,
+				speed_range = { 0.3, 0.8 },
+				spread = 180,
+				accel = { 0, -12, 0 }, -- drips off the top-face rim
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.5 }, { 1, 0.15 } },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+				squash = 0,
+				neon = true,
+			}),
+			bubbles("idle_bubbles", "full", 0, 2400, 0.9, 0, {
+				rate = 2,
+				lifetime = 1.4,
+				speed_range = { 0.3, 0.8 },
+				spread = 40,
+				accel = { 0, 1.5, 0 },
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.5 }, { 0.5, 0.9 }, { 1, 0.8 } },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
 		},
 	},
-	core = { color = BODY, size = 0.5 },
-	trail = { color = HI, width = 0.4, lifetime = 0.2, lightEmission = 0.6, transparency = 0.4, low = "skip" },
-}
-
-R04.launch = {
-	layers = {
-		gather = { -- anticipation: lime motes drawn into the die
-			kind = "emitter",
-			texture = "dot",
-			color = fade(HI, BODY, PALE),
-			burst = 6,
-			lifetime = 0.09,
-			size = { { 0, 0.22 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			speed = 5,
-			spark = true,
-			low = "skip",
-		},
-		muzzle = { -- orb leaves the die
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, BODY, DEEP),
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 0.3 }, { 0.4, 0.9 }, { 1, 0 } },
-			transparency = { { 0, 0.15 }, { 1, 1 } },
-			flash = true,
-		},
-	},
-	timeline = { { t = 0, layer = "gather" }, { t = 40, layer = "muzzle" } },
-}
-
--- Sheet: Hit 0 (splat), Expand/Fade +100 (cloud), Gone +300 (mist).
-R04.impact = {
-	layers = {
-		core = { -- bright core, 1-3 frames, brightest element
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, HI, BODY),
-			burst = 1,
-			lifetime = 0.09,
-			size = { { 0, 0.7 }, { 0.5, 1.5 }, { 1, 0.6 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			flash = true,
-		},
-		splat = { -- ~8 irregular round-tip spikes: dot streaks with ranged speed/size so no two match
-			kind = "emitter",
-			texture = "dot",
-			color = fade(HI, BODY, DEEP),
-			burst = 8,
-			lifetime = { 0.14, 0.26 },
-			size = { { 0, 0.5 }, { 0.4, 0.4 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.25 }, { 1, 1 } },
-			speed = { 9, 17 },
-			spread = 180,
-			drag = 6,
-			squash = -0.7,
-			orientation = "VelocityParallel",
-			low = "halve",
-		},
-		droplets = { -- small drops flung off, falling under gravity
-			kind = "emitter",
-			texture = "dot",
-			color = fade(HI, BODY, DEEP),
-			burst = 8,
-			lifetime = { 0.25, 0.4 },
-			size = { { 0, 0.2 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 5, 11 },
-			spread = 180,
-			drag = 2,
-			accel = Vector3.new(0, -14, 0),
-			spark = true,
-			low = "halve",
-		},
-		cloud = { -- +100: larger soft mottled cloud, pale over a dark base so it reads on bright ground
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = fade(PALE, HI, BODY),
-			burst = 3,
-			lifetime = { 0.25, 0.35 },
-			size = { { 0, 1.4 }, { 0.5, 2.6 }, { 1, 3.0 } },
-			transparency = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			rotSpeed = { -50, 50 },
-			speed = { 0.5, 2 },
-			spread = 180,
-			lightEmission = 0.5,
-			flash = true,
-		},
-		ring = { -- expanding ground-fade ring, peak opacity ~0.45 (sheet)
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(HI, BODY, DEEP),
-			burst = 1,
-			lifetime = 0.25,
-			size = { { 0, 0.8 }, { 1, 2.6 } },
-			transparency = { { 0, 0.55 }, { 0.5, 0.6 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			flash = true,
-			low = "skip",
-		},
-		mist = { -- +300: faint pale mist (follow-through)
-			kind = "emitter",
-			texture = "smoke",
-			color = fade(PALE, PALE, HI),
-			burst = 2,
-			lifetime = 0.35,
-			size = { { 0, 2.2 }, { 1, 3.2 } },
-			transparency = { { 0, 0.8 }, { 0.5, 0.85 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-			low = "skip",
+	fire = {
+		dur_ms = 150,
+		layers = {
+			-- the orb swells at the die top, droplets fall back into it, a thin lime ring lies under it (draft p5)
+			em("fire_core", "CORE", "HardGlow", "low", 0, 150, 1.7, RAMP, "outCubic", "linearOut", {
+				count = 2,
+				lifetime = 0.15,
+				size_start = 0.6,
+				att_offset = { 0, 1, 0 },
+				squash = 0,
+				alpha_keys = { { 0, 0.3 }, { 0.6, 0.2 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("fire_glow", "GLOW", "SoftGlow", "low", 0, 150, 3.0, RAMP, "easeOut", "linearOut", {
+				count = 2,
+				lifetime = 0.15,
+				size_start = 1.2,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = true,
+			}),
+			drops("fire_drops", "full", 0, 150, 0.5, 5, {
+				lifetime = 0.15,
+				speed_range = { 4, 7 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				accel = { 0, 0, 0 },
+				att_offset = { 0, 1, 0 },
+			}),
+			{
+				id = "fire_base",
+				role = "RING",
+				kind = "decal",
+				tier = "full",
+				texture = "FxTex_RingThin",
+				start_ms = 0,
+				dur_ms = 150,
+				curves = { size = "outCubic", alpha = "snap" },
+				colors = { HI },
+				size_studs = { 2.6, 1, 2.6 },
+				count = 0,
+				anchor = "die",
+			},
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "core" },
-		{ t = 0, layer = "splat" },
-		{ t = 30, layer = "droplets" },
-		{ t = 100, layer = "cloud" },
-		{ t = 100, layer = "ring" },
-		{ t = 300, layer = "mist" },
-	},
-}
-
--- Poison bubbles rising over the enemy for `stacks` (1..4): a hold phase, the caller cancels it when the server
--- PoisonUntil passes or the enemy dies. One layer per bubble with its own size (0.45 / 0.3 / 0.2 / 0.3) and slot, so
--- the cluster grows with the count. Hue pale lime -> body -> dark; transparency starts near 0.65 like the sheet.
-local BUBBLE = {
-	{ size = 0.45, x = 0, z = 0, delay = 0 },
-	{ size = 0.3, x = 0.6, z = 0.2, delay = 0.25 },
-	{ size = 0.2, x = -0.6, z = -0.2, delay = 0.5 },
-	{ size = 0.3, x = 0.2, z = -0.6, delay = 0.75 },
-}
-
-function R04.statusFor(stacks: number?): any
-	local layers: { [string]: any } = {}
-	local timeline = {}
-	local n = math.max(R04.bubbleCount(stacks), 1) -- caller passes a poisoned enemy; at least one bubble
-	for i = 1, n do
-		local b = BUBBLE[i]
-		local name = "bubble" .. i
-		layers[name] = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, HI, BODY),
-			rate = 1.6,
-			window = { b.delay, b.delay + 1 },
-			hold = true,
-			lifetime = 0.9,
-			size = { { 0, b.size * 0.5 }, { 0.3, b.size }, { 1, 0 } },
-			transparency = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
-			speed = { 1.4, 1.8 },
-			spread = 6,
-			accel = Vector3.new(b.x, 0, b.z),
-			lightEmission = 0.4,
-			low = if i > 2 then "skip" else nil,
-		}
-		table.insert(timeline, { t = math.floor(b.delay * 100), layer = name })
-	end
-	layers.sheen = { -- faint green aura at the head so the stack reads against the purple enemy
-		kind = "emitter",
-		texture = "glow",
-		color = fade(HI, BODY, DEEP),
-		rate = 1.5,
-		window = { 0, 1 },
-		hold = true,
-		lifetime = 0.7,
-		size = { { 0, 0.8 + 0.25 * n }, { 1, 0.8 + 0.25 * n } },
-		transparency = { { 0, 0.8 }, { 0.5, 0.75 }, { 1, 1 } },
-		lightEmission = 0.3,
-		low = "skip",
-	}
-	table.insert(timeline, 1, { t = 0, layer = "sheen" }) -- timeline must stay ordered
-	return { layers = layers, timeline = timeline }
-end
-
-R04.status = R04.statusFor(1) -- registry default; callers use R04.statusFor(stacks)
-
--- Spread on death at the dead enemy: grey-green puff + splash, then a lime streak to the nearest enemy (ctx.to).
--- ctx.from / ctx.to are the dead part and the server-reported receiver; no streak without both. 0-450 ms.
-R04.proc = {
-	layers = {
-		puff = {
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = fade(GREY, GREY, DEEP),
-			burst = 3,
-			lifetime = { 0.25, 0.4 },
-			size = { { 0, 1.2 }, { 0.5, 2.4 }, { 1, 2.8 } },
-			transparency = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			speed = { 0.5, 2 },
-			spread = 180,
-			flash = true,
-		},
-		splash = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(HI, BODY, DEEP),
-			burst = 8,
-			lifetime = { 0.2, 0.35 },
-			size = { { 0, 0.4 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = { 6, 12 },
-			spread = 180,
-			drag = 4,
-			accel = Vector3.new(0, -8, 0),
-			spark = true,
-			low = "halve",
-		},
-		streakGlow = {
-			kind = "beam",
-			dur = 300,
-			color = HI,
-			width = { { 0, 0.3 }, { 300, 0.05 } },
-			lightEmission = 0.8,
-			transparency = 0.35,
-		},
-		streakCore = {
-			kind = "beam",
-			dur = 300,
-			color = PALE,
-			width = { { 0, 0.1 }, { 300, 0.02 } },
-			lightEmission = 1,
-			transparency = 0.1,
-		},
-		drips = { -- drops shed along the start of the streak
-			kind = "emitter",
-			texture = "dot",
-			color = fade(HI, BODY, DEEP),
-			burst = 5,
-			lifetime = { 0.2, 0.35 },
-			size = { { 0, 0.22 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 3, 8 },
-			spread = 60,
-			accel = Vector3.new(0, -10, 0),
-			spark = true,
-			low = "skip",
+	flight = {
+		-- every emitter rides the orb (locked_to_part); roles CORE, GLOW, TRAIL, SPARKS. Live ~29.
+		dur_ms = 200,
+		layers = {
+			em("fly_core", "CORE", "HardGlow", "low", 0, 200, 1.5, RAMP, "snap", "linearOut", {
+				rate = 50,
+				size_start = 1.4,
+				lifetime = 0.12,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("fly_glow", "GLOW", "SoftGlow", "full", 0, 200, 3.0, RAMP, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.15,
+				locked_to_part = true,
+				alpha_keys = ALPHA_GLOW,
+				neon = true,
+			}),
+			-- wide soft lime smear behind the orb (draft p6: several horizontal streaks, widest at the orb)
+			em("fly_trail", "TRAIL", "Streak", "low", 0, 200, 1.9, { HI, BODY, DARK }, "snap", "linearOut", {
+				rate = 50,
+				lifetime = 0.18,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 1.5, 3 },
+				spread = 5,
+				squash = -0.4, -- half length, double width
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+				neon = true,
+			}),
+			drops("fly_drops", "full", 0, 200, 0.5, 0, {
+				rate = 24,
+				lifetime = 0.2,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 1, 3 },
+				spread = 40,
+				accel = { 0, -12, 0 },
+			}),
+			bubbles("fly_bubbles", "full", 0, 200, 0.8, 0, {
+				rate = 12,
+				lifetime = 0.25,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 0.5, 2 },
+				spread = 40,
+				accel = { 0, 2, 0 },
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "puff" },
-		{ t = 0, layer = "splash" },
-		{ t = 60, layer = "streakGlow" },
-		{ t = 60, layer = "streakCore" },
-		{ t = 100, layer = "drips" },
+	hit = {
+		normal = hit("", 600, 1, 1, 8, 4, 5), -- splat 1 (schema forbids count 0 without rate)
+		heavy = hit("_heavy", 650, 1.4, 2, 11, 5, 6),
+		boss = hit("_boss", 700, 1.8, 3, 14, 6, 8),
+	},
+	ability = {
+		{
+			-- [1] spread on death (Wiring.Kill plays "proc" = index 1): swell at the dead enemy, smoke, beam to the receiver.
+			-- spr_nudge (screen) is refused for Rare. An emitter cannot link two enemies, so the beam is the thread.
+			name = "spread",
+			dur_ms = 800,
+			layers = {
+				bubbles("spr_swell", "full", 0, 200, 1.4, 4, {
+					role = "CORE",
+					lifetime = 0.3,
+					speed_range = { 0.5, 1.5 },
+					spread = 60,
+					att_offset = { 0, 1, 0 },
+				}),
+				em("spr_head", "CORE", "HardGlow", "low", 400, 200, 1.8, RAMP, "outCubic", "linearOut", {
+					count = 2,
+					lifetime = 0.2,
+					size_start = 0.8,
+					squash = 0,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.25 }, { 0.6, 0.35 }, { 1, 1 } },
+					neon = false,
+				}),
+				em("spr_puff", "SMOKE-DUST", "Wisp2", "full", 200, 200, 6.0, SMOKE, "outCubic", "linearOut", {
+					count = 5,
+					lifetime = 0.3,
+					speed_range = { 0.5, 2 },
+					spread = 180,
+					rot = { 0, 360 },
+					rot_speed = { -60, 60 },
+					size_start = 2.4,
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.55 }, { 1, 1 } },
+					neon = false,
+				}),
+				{
+					id = "spr_beam",
+					role = "TRAIL",
+					kind = "beam",
+					tier = "low",
+					start_ms = 400,
+					dur_ms = 200,
+					curves = { size = "linearOut", alpha = "linearOut" },
+					colors = { BODY, HI },
+					size_studs = { 0.05, 0.05, 0.05 }, -- visually removed (review: stray bar), id kept
+					count = 0,
+				},
+				em("spr_glow", "GLOW", "SoftGlow", "full", 0, 400, 3.0, RAMP, "easeOut", "linearOut", {
+					count = 2,
+					rate = 4,
+					lifetime = 0.3,
+					size_start = 1.4,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = ALPHA_GLOW,
+					neon = true,
+				}),
+			},
+		},
+		{
+			-- [2] poison stack changed: glow over the bubble row, a bubble pops in, droplets (wiring needs abilityIndex = 2)
+			name = "stack",
+			dur_ms = 300,
+			layers = {
+				em("stk_glow", "GLOW", "SoftGlow", "low", 0, 100, 2.2, RAMP, "easeOut", "linearOut", {
+					count = 2,
+					lifetime = 0.15,
+					size_start = 1.0,
+					att_offset = { 0, 1.2, 0 },
+					alpha_keys = ALPHA_GLOW,
+					neon = true,
+				}),
+				bubbles("stk_pop", "low", 60, 100, 1.4, 1, {
+					lifetime = 0.2,
+					speed_range = { 0.2, 0.6 },
+					spread = 20,
+					size_start = 0.4,
+					att_offset = { 0, 1.4, 0 },
+					accel = { 0, 0, 0 },
+				}),
+				drops(
+					"stk_drops",
+					"full",
+					160,
+					140,
+					0.5,
+					4,
+					{ lifetime = 0.25, speed_range = { 2, 5 }, att_offset = { 0, 1.4, 0 } }
+				),
+			},
+		},
+	},
+	status = {
+		-- Held poison (v2Status: start on first PoisonUntil, loop for the remaining time, stop at expiry). The carrier plays at
+		-- ctx.cf, so everything is lifted ~0.9-1.6 studs; stack count is not drawn (the server owns it).
+		start = {
+			dur_ms = 300,
+			layers = {
+				bubbles("st_start_bubbles", "low", 0, 200, 1.0, 3, {
+					lifetime = 0.5,
+					speed_range = { 0.3, 0.8 },
+					spread = 60,
+					att_offset = { 0, 0.9, 0 },
+					accel = { 0, 1, 0 },
+				}),
+				em("st_start_ring", "GLOW", "SoftGlow", "low", 0, 250, 2.4, RAMP, "outCubic", "linearOut", {
+					count = 3,
+					lifetime = 0.3,
+					size_start = 1.0,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = ALPHA_GLOW,
+					neon = true,
+				}),
+				drops("st_start_drips", "full", 0, 250, 0.45, 4, {
+					lifetime = 0.5,
+					speed_range = { 0.5, 1.5 },
+					att_offset = { 0, 1.4, 0 },
+				}),
+			},
+		},
+		loop = {
+			dur_ms = 1000,
+			loop = true,
+			layers = {
+				-- the bubble cluster: bubbles forming above the enemy and rising/popping (replaces the bobbing meshes)
+				bubbles("st_loop_bob", "low", 0, 1000, 1.0, 0, {
+					rate = 4,
+					lifetime = 0.9,
+					speed_range = { 0.2, 0.7 },
+					spread = 50,
+					accel = { 0, 1.2, 0 },
+					att_offset = { 0, 1.6, 0 },
+					size_keys = { { 0, 0.5 }, { 0.5, 1.0 }, { 1, 0.85 } },
+					alpha_keys = { { 0, 0.45 }, { 0.5, 0.35 }, { 1, 1 } },
+				}),
+				drops("st_loop_drips", "low", 0, 1000, 0.45, 0, {
+					rate = 4,
+					lifetime = 0.8,
+					speed_range = { 0.2, 0.6 },
+					att_offset = { 0, 1.4, 0 },
+					accel = { 0, -12, 0 },
+				}),
+				em("st_loop_glow", "GLOW", "SoftGlow", "full", 0, 1000, 2.2, RAMP, "outCubic", "linearOut", {
+					rate = 3,
+					lifetime = 0.8,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+		stop = {
+			dur_ms = 250,
+			layers = {
+				bubbles("st_end_pop", "low", 0, 200, 1.2, 4, {
+					lifetime = 0.3,
+					speed_range = { 0.5, 1.5 },
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.35 }, { 1, 1 } },
+				}),
+				drops("st_end_drips", "low", 0, 200, 0.45, 6, {
+					lifetime = 0.25,
+					speed_range = { 2, 5 },
+					att_offset = { 0, 0.9, 0 },
+				}),
+				em("st_end_glow", "GLOW", "SoftGlow", "full", 0, 200, 1.6, RAMP, "easeOut", "linearOut", {
+					count = 3,
+					lifetime = 0.25,
+					size_start = 1.0,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = ALPHA_GLOW,
+					neon = true,
+				}),
+			},
+		},
+	},
+	merge = {
+		dur_ms = 500,
+		layers = {
+			em("mrg_ring", "RING", "RingThick", "low", 0, 350, 5, RIM, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.35,
+				size_start = 1.0,
+				att_offset = { 0, 1.4, 0 },
+				neon = true,
+			}),
+			em("mrg_flash", "FLASH", "SoftGlow", "low", 0, 200, 3.0, FLASH, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.2,
+				size_start = 1.2,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.4, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("mrg_stars", "SPARKS", "Star4", "low", 0, 350, 1.2, RAMP, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.3,
+				speed_range = { 3, 7 },
+				spread = 180,
+				att_offset = { 0, 1.4, 0 },
+				rot = { 5, 70 },
+				rot_speed = { -250, 250 },
+				neon = true,
+			}),
+			-- 8 glossy bubbles rising off the die, one per ~60 ms (study mrg_motes)
+			bubbles("mrg_motes", "full", 0, 500, 1.0, 0, {
+				rate = 16,
+				lifetime = 0.5,
+				speed_range = { 1, 3 },
+				spread = 60,
+				emit_dir = "Top",
+				att_offset = { 0, 1, 0 },
+				accel = { 0, 3, 0 },
+			}),
+			em("mrg_glow", "GLOW", "SoftGlow", "full", 0, 400, 3.2, RAMP, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.4,
+				size_start = 1.4,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = ALPHA_GLOW,
+				neon = true,
+			}),
+		},
+	},
+	summon = {
+		dur_ms = 450,
+		layers = {
+			-- a drop falls from above onto the cell (stretched along its fall), then a ripple, droplets and a glow
+			em("sum_drop", "CORE", "HardGlow", "low", 0, 200, 1.6, RAMP, "snap", "linearOut", {
+				count = 2,
+				lifetime = 0.2,
+				emit_dir = "Bottom",
+				speed_range = { 22, 30 },
+				spread = 0,
+				att_offset = { 0, 4, 0 },
+				squash = -0.5,
+				orient = "VelocityParallel",
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("sum_splash", "RING", "Ripple", "low", 200, 250, 3.4, RIM, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				size_start = 1.0,
+				att_offset = { 0, 1.1, 0 },
+				neon = true,
+			}),
+			drops(
+				"sum_drops",
+				"full",
+				200,
+				250,
+				0.7,
+				6,
+				{ lifetime = 0.3, speed_range = { 3, 8 }, att_offset = { 0, 1, 0 } }
+			),
+			em("sum_glow", "GLOW", "SoftGlow", "full", 200, 250, 3.0, RAMP, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				size_start = 1.2,
+				att_offset = { 0, 1.1, 0 },
+				alpha_keys = ALPHA_GLOW,
+				neon = true,
+			}),
+		},
 	},
 }
 

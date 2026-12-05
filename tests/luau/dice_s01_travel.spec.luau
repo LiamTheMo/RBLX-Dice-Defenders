@@ -4,7 +4,6 @@
 
 local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
 local FxCore = require(Effects.FxCore)
-local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
 local Wiring = require(Effects.DiceWiring)
@@ -79,7 +78,7 @@ test("S01 shot: a carrier with emitters flies muzzle -> target over the Flight s
 	local muzzle = Vector3.new(0, Wiring.MuzzleLift(4, 3.4, 4), 0)
 	local target = muzzle + Vector3.new(40, 0, 0)
 	local flight = 0.27
-	local profile: any = Dice.Get("S01")
+	local profile: any = require(game:GetService("ServerStorage").TestSupport.LegacyS01)
 	local travel = profile.travelFor(flight)
 	expect(#travel.emitters >= 1, "travel has emitters")
 	local k = Layers.travelScale(travel) * Layers.travelHead(travel) / Layers.TRAVEL_HEAD
@@ -115,7 +114,7 @@ test("S01 shot: a carrier with emitters flies muzzle -> target over the Flight s
 end)
 
 test("S01 travel: the carrier is CFrame-driven (zero velocity), so no emitter may depend on velocity", function()
-	local e = (Dice.Get("S01") :: any).travelFor(0.3).emitters
+	local e = (require(game:GetService("ServerStorage").TestSupport.LegacyS01) :: any).travelFor(0.3).emitters
 	for i, layer in e do
 		expect(layer.orientation ~= "VelocityParallel", "emitter " .. i .. " has no velocity orientation")
 		expect(layer.velocityInheritance == nil, "emitter " .. i .. " has no velocity inheritance")

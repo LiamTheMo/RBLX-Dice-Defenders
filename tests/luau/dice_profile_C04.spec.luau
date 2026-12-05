@@ -7,7 +7,8 @@ local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
 local FxCore = require(Effects.FxCore)
-local C04 = require(Effects.Dice.Profiles.C04)
+-- The live C04 is schema 2 (dicevfxprofiles.spec); this keeps the old emitter-style profile as a fixture.
+local C04 = require(game:GetService("ServerStorage").TestSupport.LegacyC04)
 
 test("C04 schema valid and ordered", function()
 	expectEq(Dice.validate("C04", C04), nil, "valid")

@@ -1,188 +1,553 @@
 --!strict
--- R03 Volley (Rare), emitter style (R-044, A6_pro_vfx.md). Source: _RD/dice/R03/study.md section 6 + sheet
--- R03-volley.png: arrow-shaped red bolts with long soft red fade streaks; per bolt: hit (0 ms) white-cored spiky star
--- with ~12 red spikes, expand (+100) larger soft glow with faint spikes, halo fade (+300), gone. R-018: NO ground ring.
--- Bolt count follows the SERVER records (3 at class 1, 4 at class 10, 5 at class 15; fewer enemies repeat targets):
--- the caller flies one `travel` per record and plays `impact` per record, so nothing here assumes 3. R03.lanePlan(n)
--- gives the n lane offsets for any n; the sheet's "3" is never a literal. No text layer, no sheet number.
--- Colours (R-017 printed labels): base #FF3B3B, deep #D61F1F, highlight #FFFFFF; ember tail #B7192A (RarityStyles R03).
--- Hot -> cool: white -> #FF7A7A -> #FF3B3B -> #B7192A. Hues: red + deep red, white neutral.
--- Mesh layers: NONE. Arrowhead = a squashed `sparkles` streak on VelocityParallel (reads as a pointed dart), tail =
--- soft `implosion` + trail. Neon parts left: the `travel` core fallback and trail ribbon (cheapest tapered streak).
--- Tier T2 (Rare). Dominant shape: 12-spike star (flare rays + sparkles spikes); glow/halo <= 40% of its area.
--- Phases (ms): anticipation = launch gather 0-90 | impact: core flash 60 (brightest), spikes 0-150, expand glow
--- +100-300, follow-through halo +300-560 (faint, wide) | no proc/status/merge (sheet: none, stationary).
--- Low: gather, flare rays and halo skipped, spikes/embers halved; reduced motion drops `spark` layers, flashes >= 0.4.
--- Untested look (needs Studio): arrow read at phone size with 5 bolts overlapping, flare rays as spikes, bright ground.
-
-local WHITE = Color3.fromHex("FFFFFF")
-local HOT = Color3.fromHex("FFC9C9")
-local SOFT = Color3.fromHex("FF7A7A")
-local RED = Color3.fromHex("FF3B3B")
-local DEEP = Color3.fromHex("D61F1F")
-local EMBER = Color3.fromHex("B7192A")
-
+-- R03 Volley (Rare), schema 2, EMITTER-FIRST (W-155): look only, the server owns every number. Source:
+-- _work_vfx\dice\R03\study.json + emitter_build.md. Zero meshes: the block-arrow bolt is a Spike emitter (thin pointed
+-- streak, VelocityParallel) with a trail, hits are an unequal-ray Spike burst under a Star12 flare and a soft
+-- R03_HaloRing. The old Fx_R03_Arrow / FxShared_Orb layers became emitters under the same layer ids.
+-- Rare cap: 4 layers per beat. Screen nudge (spread_nudge) is refused for Rare by LayerFxLogic, so it is omitted.
 local R03 = {}
 
+local WHITE, SOFT, RED, DEEP, EMBER = "#FFFFFF", "#FF7A7A", "#FF3B3B", "#D61F1F", "#B7192A"
+local HOT = { WHITE, SOFT, RED } -- white core -> soft red -> red
+local COOL = { RED, DEEP, EMBER }
+
+-- Fills the shared defaults: s = size (studs, one number), size / alpha = curve names (default linearOut).
+local function layer(t: { [string]: any }): { [string]: any }
+	t.tier = t.tier or "full"
+	t.count = t.count or 0
+	t.curves = { size = t.size or "linearOut", alpha = t.alpha or "linearOut" }
+	t.size_studs = { t.s, t.s, t.s }
+	t.size, t.alpha, t.s = nil, nil, nil
+	return t
+end
+
+-- Same emitter fired along another lane: one more arrow of the same role (one layer under W-078), own id and yaw.
+local function lane(base: { [string]: any }, id: string, rz: number, over: { [string]: any }?): { [string]: any }
+	local c = table.clone(base)
+	c.id, c.att_angles = id, { 0, 0, rz } -- tilt about Z = distinct direction (yaw alone does nothing)
+	c.curves, c.size_studs = table.clone(base.curves), table.clone(base.size_studs)
+	for k, v in over or {} do
+		c[k] = v
+	end
+	return c
+end
+
+-- One hit beat; only the flare texture, ray count, sizes and halo grow with the enemy.
+local function hit(
+	sfx: string,
+	durMs: number,
+	flare: string,
+	rays: number,
+	flash: number,
+	star: number,
+	halo: number,
+	boss: boolean?
+)
+	return {
+		dur_ms = durMs,
+		layers = {
+			layer({
+				id = "hit_flash" .. sfx,
+				role = "FLASH",
+				kind = "emitter",
+				texture = "FxTex_SoftGlow",
+				start_ms = 0,
+				dur_ms = 80,
+				size = "easeOut",
+				colors = HOT,
+				s = flash,
+				count = 1,
+				lifetime = 0.08,
+				tier = "low",
+			}),
+			layer({
+				id = "hit_core" .. sfx,
+				role = "CORE",
+				kind = "emitter",
+				texture = "FxTex_Spike",
+				start_ms = 0,
+				dur_ms = 200,
+				size = "easeOut",
+				colors = HOT,
+				s = star * 0.55,
+				count = rays,
+				lifetime = 0.2,
+				speed = if boss then 9 else 5,
+				spread = 180,
+				orient = "VelocityParallel",
+				squash = -0.2,
+				rot = { -8, 8 },
+				tier = "low",
+			}),
+			layer({
+				id = "hit_sparks" .. sfx,
+				role = "SPARKS",
+				kind = "emitter",
+				texture = flare,
+				start_ms = 0,
+				dur_ms = 250,
+				size = "easeOut",
+				colors = { WHITE, RED, DEEP },
+				s = star,
+				count = 1,
+				lifetime = 0.25,
+				rot = { -8, 8 },
+				tier = "low",
+			}),
+			layer({
+				id = "hit_ring" .. sfx,
+				role = "RING",
+				kind = "emitter",
+				texture = "FxTex_R03_HaloRing",
+				start_ms = 0,
+				dur_ms = durMs - 10,
+				size = "easeOut",
+				colors = if boss then { RED, RED, DEEP } else COOL, -- no white stops
+				alpha_keys = if boss then { { 0, 0.3 }, { 1, 1 } } else nil, -- boss ring opacity <= 0.7
+				s = if boss then 4.5 else halo,
+				count = 1,
+				lifetime = (durMs - 10) / 1000,
+			}),
+		},
+	}
+end
+
 R03.id = "R03"
+R03.schema = 2
 R03.name = "Volley"
+R03.palette = { hot = WHITE, mid = RED, cool = DEEP }
+-- Thin shaft: squash -0.85 + small size so three lanes never merge into a slab; pink-red, never white, opacity <= 0.8.
+local SHAFT = { SOFT, RED, DEEP }
+local SHAFT_A = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } } -- transparency keys: opacity peaks 0.75
+local function arrow(id: string, over: { [string]: any }): { [string]: any }
+	local t: { [string]: any } = {
+		id = id,
+		role = "CORE",
+		kind = "emitter",
+		texture = "FxTex_Spike",
+		start_ms = 0,
+		colors = SHAFT,
+		alpha_keys = SHAFT_A,
+		neon = false,
+		spread = 0,
+		squash = -0.85,
+		rot = { 0, 0 },
+		orient = "VelocityParallel",
+		tier = "full",
+	}
+	for k, v in over do
+		t[k] = v
+	end
+	return layer(t)
+end
 
-R03.LANE_STEP = 0.22 -- studs per lane at 4-stud die (study s3); caller multiplies by dieSize / 4
+-- Small chevron head riding one lane (own tiny emitter, same att_angles / att_offset as its shaft).
+local function head(id: string, shaft: { [string]: any }, over: { [string]: any }?): { [string]: any }
+	local t = table.clone(shaft)
+	t.id, t.texture, t.squash, t.colors = id, "FxTex_C02_Dart", 0, { SOFT, RED, DEEP }
+	t.size_studs, t.curves = { 0.55, 0.55, 0.55 }, table.clone(shaft.curves)
+	for k, v in over or {} do
+		t[k] = v
+	end
+	return t
+end
 
--- Lane offsets (in lane units) for n bolts of one volley, centred on 0: n=3 -> {-1, 0, 1}, n=4 -> {-1.5..1.5}.
--- Any n >= 1 works; n <= 0 or non-numbers give no lanes (no bolts drawn without a server record).
-function R03.lanePlan(n: number?): { number }
+-- Three lanes of one shaft: angles (rz, or rx for flight) and offsets are per lane.
+local function lanes(base: { [string]: any }, ids: { string }, angles: { { number } }, offs: { { number } })
 	local out = {}
-	local count = if type(n) == "number" then math.min(math.floor(n), 12) else 0
-	for i = 1, count do
-		table.insert(out, i - (count + 1) / 2)
+	for i, id in ids do
+		out[i] = lane(base, id, 0, { att_angles = angles[i], att_offset = offs[i], tier = "full" })
 	end
 	return out
 end
 
-R03.travel = {
-	speed = 150, -- ProjectileFlight.Speed.R03; used only when the server stamp is missing
-	emitters = {
-		{ -- arrowhead: pointed dart, streak lined up with travel
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, WHITE }, { 0.4, SOFT }, { 1, RED } },
-			rate = 30,
-			lifetime = 0.09,
-			size = { { 0, 0.5 }, { 1, 0.15 } },
-			transparency = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
-			squash = { { 0, -0.8 }, { 1, -0.5 } },
-			orientation = "VelocityParallel",
-			speed = 1,
-			lockedToPart = true,
-		},
-		{ -- soft red body glow riding the shot
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, HOT }, { 0.5, RED }, { 1, DEEP } },
-			rate = 20,
-			lifetime = 0.12,
-			size = { { 0, 0.5 }, { 1, 0.15 } },
-			transparency = { { 0, 0.3 }, { 1, 1 } },
-			lockedToPart = true,
-		},
-		{ -- ember tail: hot -> red -> dark, the long fade streak
-			kind = "emitter",
-			texture = "dot",
-			color = { { 0, HOT }, { 0.4, RED }, { 1, EMBER } },
-			rate = 40,
-			lifetime = { 0.15, 0.25 },
-			size = { { 0, 0.18 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 15,
-			spark = true,
-			low = "halve",
-		},
-	},
-	core = { color = Color3.fromHex("FFF6F6"), size = 0.45 }, -- neon fallback if the carrier cannot be borrowed
-	trail = { color = RED, width = 0.3, lifetime = 0.15, lightEmission = 0.9, transparency = 0.4, low = "skip" },
-}
+local idleSpike = arrow("idle_spike", {
+	role = "SPARKS",
+	dur_ms = 2000,
+	s = 0.7,
+	size_start = 0.6, -- burst at t=0 (count 1) so the first frames are not empty
+	count = 1,
+	rate = 5,
+	lifetime = 0.5,
+	speed = 0.3,
+	att_angles = { 0, 0, -90 }, -- emission +X: three aligned horizontal arrows
+	att_offset = { 0, 1.2, 0 },
+})
+-- Round 10: three lanes at y +0.35 / 0 / -0.35 (centre = mesh arrow), flanks staggered in x by 0.3.
+local IDLE_OFF = { { 0.3, 0.35, 0 }, { 0, 0, 0 }, { -0.3, -0.35, 0 } }
+local FLAT = { { 0, 0, -90 }, { 0, 0, -90 }, { 0, 0, -90 } }
 
-R03.launch = {
-	layers = {
-		gather = { -- anticipation: red motes pulled onto the die before the volley leaves
-			kind = "emitter",
-			texture = "dot",
-			color = { { 0, RED }, { 1, HOT } },
-			burst = 8,
-			lifetime = 0.09,
-			size = { { 0, 0.2 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			speed = 6,
-			spark = true,
-			low = "skip",
-		},
-		muzzle = { -- the bolts leave the die
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, WHITE }, { 1, RED } },
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 0.3 }, { 0.4, 0.9 }, { 1, 0 } },
-			transparency = { { 0, 0.15 }, { 1, 1 } },
-			flash = true,
-		},
-	},
-	timeline = { { t = 0, layer = "gather" }, { t = 40, layer = "muzzle" } },
-}
+local fireArrow = arrow("fire_core", {
+	dur_ms = 90,
+	s = 0.5,
+	size_start = 0.4,
+	count = 1,
+	lifetime = 0.15,
+	speed = 8,
+	att_angles = { 0, 0, -90 },
+})
+local FIRE_ANG = { { 0, 0, -90 }, { 0, 0, -90 }, { 0, 0, -90 } } -- parallel: no collapse into a cross
+local FIRE_OFF = { { 0.3, 0.35, 0 }, { 0, 0, 0 }, { -0.3, -0.35, 0 } }
 
--- Per bolt record, at that bolt's enemy (repeats converge; lanes keep the bolts apart). Stages: hit 0, expand +100,
--- halo +300 (sheet). No ring (R-018).
-R03.impact = {
-	layers = {
-		core = { -- impact frame: white-hot centre, brightest
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, WHITE }, { 0.4, SOFT }, { 1, RED } },
-			burst = 1,
-			lifetime = 0.06,
-			size = { { 0, 0.4 }, { 0.3, 1.1 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
-			flash = true,
-		},
-		rays = { -- flare ray star: the star's long spikes under the sparkles
-			kind = "emitter",
-			texture = "flare",
-			color = { { 0, WHITE }, { 0.4, SOFT }, { 1, DEEP } },
-			burst = 1,
-			lifetime = 0.15,
-			size = { { 0, 0.6 }, { 0.4, 1.8 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-			low = "skip",
-		},
-		spikes = { -- ~12 spikes: unequal sparkles quads fanned around the centre
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, WHITE }, { 0.35, RED }, { 1, DEEP } },
-			burst = 12,
-			lifetime = 0.15,
-			size = { { 0, 0.4 }, { 0.5, 1.2 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			speed = { 0, 2 },
-			spread = 180,
-			spark = true,
-			low = "halve",
-		},
-		glow = { -- larger soft glow burst at the peak (+100), faint spikes ride it
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, SOFT }, { 0.3, RED }, { 1, EMBER } },
-			burst = 1,
-			lifetime = 0.2,
-			size = { { 0, 0.8 }, { 0.4, 2.6 }, { 1, 0 } },
-			transparency = { { 0, 0.3 }, { 0.4, 0.4 }, { 1, 1 } },
-			flash = true,
-		},
-		halo = { -- follow-through: very faint wide red halo, then gone
-			kind = "emitter",
-			texture = "glow",
-			color = { { 0, RED }, { 1, EMBER } },
-			burst = 1,
-			lifetime = 0.26,
-			size = { { 0, 2 }, { 0.5, 3.2 }, { 1, 0 } },
-			transparency = { { 0, 0.6 }, { 0.4, 0.7 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
+local flArrow = arrow("fl_core", {
+	dur_ms = 300,
+	s = 0.5,
+	size_start = 0.4,
+	rate = 24,
+	lifetime = 0.15,
+	speed = 8,
+	locked_to_part = true,
+	aim = true,
+	emit_dir = "Front",
+})
+local FL_ANG = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } } -- parallel along the shot
+local FL_OFF = { { 0, 0.35, 0.3 }, { 0, 0, 0 }, { 0, -0.35, -0.3 } }
+
+local spreadArrow = arrow("spread_core", {
+	dur_ms = 120,
+	s = 0.5,
+	size_start = 0.4,
+	count = 1,
+	lifetime = 0.16,
+	speed = 18, -- 3 studs of travel: the +-30 deg lanes diverge ~1.5 studs from one point
+})
+local SPR_ANG = { { 0, 0, -120 }, { 0, 0, -90 }, { 0, 0, -60 } }
+local SPR_OFF = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
+
+local idleShafts = lanes(idleSpike, { "idle_spike", "idle_spike2", "idle_spike3" }, FLAT, IDLE_OFF)
+local fireShafts = lanes(fireArrow, { "fire_core", "fire_arrow2", "fire_arrow3" }, FIRE_ANG, FIRE_OFF)
+local flShafts = lanes(flArrow, { "fl_core", "fl_arrow2", "fl_arrow3" }, FL_ANG, FL_OFF)
+local spreadShafts = lanes(spreadArrow, { "spread_core", "spread_core2", "spread_core3" }, SPR_ANG, SPR_OFF)
+
+-- Round 9 (W-167): the centre arrow of each beat is ONE small accent mesh layer (Fx_R03_Arrow, camera-facing, snap = held
+-- opaque); the two flank lanes stay emitter shafts + Dart heads (att_angles / att_offset). Soft glow halo, trail and sparks
+-- are restored around them. Layers per beat: mesh, CORE emitters (flank shafts+heads), GLOW emitters, SPARKS or trail = 4.
+local function heads(shafts: { { [string]: any } }, ids: { string }, over: { [string]: any })
+	local out = {}
+	for i, sh in shafts do
+		out[i] = head(ids[i], sh, over)
+		out[i].tier = "full"
+	end
+	return out
+end
+local function cat(...: { { [string]: any } }): { { [string]: any } }
+	local out = {}
+	for _, list in { ... } do
+		for _, v in list do
+			table.insert(out, v)
+		end
+	end
+	return out
+end
+local function flanks(shafts: { { [string]: any } }, headIds: { string }, over: { [string]: any }?)
+	local f = { shafts[1], shafts[3] }
+	return cat(f, heads(f, headIds, over or {}))
+end
+-- Round 10: pink-red (the mesh layer always renders Neon, opaque until 85% of its life via snap). s = longest side in
+-- studs for Layers.buildMesh (1.2 -> arrow 1.2 x 0.26 x 0.3); the flight core is a cube of s / 1.4 studs (buildTravel),
+-- so the flight mesh is kept tiny (0.4 -> 0.29 stud dot) instead of the old 0.79 stud white blob.
+local function meshArrow(id: string, durMs: number, s: number): { [string]: any }
+	return layer({
+		id = id,
+		role = "CORE",
+		kind = "mesh",
+		mesh = "Fx_R03_Arrow",
+		start_ms = 0,
+		dur_ms = durMs,
+		colors = { RED },
+		s = s,
+		alpha = "snap",
+		tier = "low",
+	})
+end
+local GLOW_A = { { 0, 0.7 }, { 1, 1 } } -- soft halo: peak opacity 0.3, so the arrows read through it
+local function glow(id: string, durMs: number, over: { [string]: any }): { [string]: any }
+	local t: { [string]: any } = {
+		id = id,
+		role = "GLOW",
+		kind = "emitter",
+		texture = "FxTex_SoftGlow",
+		start_ms = 0,
+		dur_ms = durMs,
+		colors = { SOFT, RED, DEEP },
+		alpha_keys = GLOW_A,
+		s = 1.5,
+		size_start = 0.9,
+		count = 1,
+		lifetime = 0.5,
+		tier = "low",
+	}
+	for k, v in over do
+		t[k] = v
+	end
+	return layer(t)
+end
+local function sparks(id: string, durMs: number, over: { [string]: any }): { [string]: any }
+	local t: { [string]: any } = {
+		id = id,
+		role = "SPARKS",
+		kind = "emitter",
+		texture = "FxTex_Sparkle4",
+		start_ms = 0,
+		dur_ms = durMs,
+		colors = { WHITE, SOFT, RED },
+		s = 0.5,
+		size_start = 0.4,
+		count = 3,
+		lifetime = 0.3,
+		speed = 3,
+		spread = 180,
+		tier = "full",
+	}
+	for k, v in over do
+		t[k] = v
+	end
+	return layer(t)
+end
+
+R03.beats = {
+	idle = {
+		dur_ms = 2000,
+		loop = true,
+		layers = cat(
+			{
+				meshArrow("idle_arrow", 2000, 1.2),
+			},
+			flanks(idleShafts, { "idle_head1", "idle_head3" }),
+			{
+				glow("idle_glow", 2000, { rate = 4, lifetime = 0.9, s = 1.1, size_start = 0.8 }),
+				sparks("idle_motes", 2000, { count = 1, rate = 5, lifetime = 0.8, speed = 0.8, s = 0.5 }),
+			}
+		),
+	},
+	fire = {
+		dur_ms = 90,
+		layers = cat(
+			{
+				meshArrow("fire_arrow", 90, 1.2),
+			},
+			flanks(fireShafts, { "fire_heads", "fire_head3" }),
+			{
+				glow("fire_glow", 90, { s = 1.3, size_start = 0.9, lifetime = 0.15 }),
+				sparks("fire_sparks", 90, { lifetime = 0.15, speed = 6, spread = 40 }),
+			}
+		),
+	},
+	flight = { -- one per bolt; every emitter rides the bolt (locked_to_part): soft comet halo, trail, flank arrows
+		dur_ms = 300,
+		layers = cat(
+			{
+				meshArrow("fl_arrow", 300, 0.4),
+			},
+			flanks(flShafts, { "fl_head1", "fl_head3" }, { rate = 12 }),
+			{
+				layer({
+					id = "fl_trail",
+					role = "TRAIL",
+					kind = "trail",
+					texture = "FxTex_SoftGlow",
+					start_ms = 0,
+					dur_ms = 300,
+					colors = { RED, DEEP },
+					s = 0.05,
+					lifetime = 0.3,
+					alpha = "linearOut",
+					tier = "low",
+				}),
+				glow("fl_glow", 300, {
+					rate = 20,
+					count = 1,
+					lifetime = 0.2,
+					s = 1.1,
+					size_start = 0.8,
+					locked_to_part = true,
+					tier = "full",
+				}),
+				-- sparks ride the GLOW role: the Rare cap (4 layers) has no slot for a separate SPARKS layer here
+				sparks("fl_sparks", 300, {
+					role = "GLOW",
+					count = 0,
+					rate = 24,
+					lifetime = 0.25,
+					speed = 2,
+					spread = 40,
+					locked_to_part = true,
+					tier = "full",
+				}),
+			}
+		),
+	},
+	hit = {
+		normal = hit("", 560, "FxTex_Star12", 8, 2.0, 3.0, 3.4),
+		heavy = hit("_heavy", 640, "FxTex_StarFine", 14, 3.4, 5.0, 5.8),
+		boss = hit("_boss", 760, "FxTex_StarBurst", 18, 5.0, 8.5, 9.5, true),
+	},
+	ability = {
+		{
+			name = "spread",
+			dur_ms = 120,
+			layers = cat(
+				{
+					meshArrow("spread_arrow", 120, 1.2),
+				},
+				flanks(spreadShafts, { "spread_head1", "spread_head3" }, { size_studs = { 0.8, 0.8, 0.8 } }),
+				{
+					glow("spread_glow", 120, { s = 1.3, size_start = 0.9, lifetime = 0.16 }),
+					sparks("spread_sparks", 120, { lifetime = 0.16, speed = 8, spread = 60 }),
+				}
+			),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "core" },
-		{ t = 0, layer = "rays" },
-		{ t = 0, layer = "spikes" },
-		{ t = 100, layer = "glow" },
-		{ t = 300, layer = "halo" },
+	status = {
+		start = {
+			dur_ms = 560,
+			layers = {
+				layer({
+					id = "st_embers",
+					role = "SPARKS",
+					kind = "emitter",
+					texture = "FxTex_Ember",
+					start_ms = 0,
+					dur_ms = 560,
+					colors = { RED, DEEP, EMBER },
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } }, -- visible from t=0
+					s = 0.7,
+					size_start = 0.6,
+					count = 6,
+					lifetime = 0.6,
+					speed = 2.5,
+					spread = 40,
+					tier = "low",
+				}),
+				layer({
+					id = "st_glow",
+					role = "GLOW",
+					kind = "emitter",
+					texture = "FxTex_SoftGlow",
+					start_ms = 0,
+					dur_ms = 560,
+					size = "easeOut",
+					alpha = "linearOut",
+					colors = COOL,
+					s = 3,
+					size_start = 1.6,
+					count = 1,
+					lifetime = 0.55,
+				}),
+			},
+		},
+	},
+	merge = {
+		dur_ms = 500,
+		layers = {
+			layer({
+				id = "mg_ring",
+				role = "RING",
+				kind = "decal",
+				texture = "FxTex_R03_HaloRing",
+				start_ms = 0,
+				dur_ms = 350,
+				size = "easeOut",
+				colors = { SOFT, RED },
+				s = 3,
+				anchor = "ground",
+				tier = "low",
+			}),
+			layer({
+				id = "mg_stars",
+				role = "SPARKS",
+				kind = "emitter",
+				texture = "FxTex_Sparkle4",
+				start_ms = 0,
+				dur_ms = 350,
+				colors = HOT,
+				s = 0.6,
+				count = 6,
+				lifetime = 0.35,
+				speed = 5,
+				spread = 180,
+				rot = { 0, 45 },
+				tier = "low",
+			}),
+			layer({
+				id = "mg_flash",
+				role = "FLASH",
+				kind = "emitter",
+				texture = "FxTex_Star8",
+				start_ms = 0,
+				dur_ms = 200,
+				size = "easeOut",
+				colors = HOT,
+				s = 2.6,
+				count = 1,
+				lifetime = 0.2,
+			}),
+			layer({
+				id = "mg_motes",
+				role = "SPARKS",
+				kind = "emitter",
+				texture = "FxTex_Spiral",
+				start_ms = 0,
+				dur_ms = 500,
+				colors = { SOFT, RED, DEEP },
+				s = 0.9,
+				size_start = 0.5,
+				rate = 28,
+				rot = { 0, 360 },
+				rot_speed = { 180, 360 },
+				lifetime = 0.4,
+				speed = 3,
+				spread = 180,
+			}),
+		},
+	},
+	summon = {
+		dur_ms = 400,
+		layers = {
+			layer({
+				id = "sm_sparks",
+				role = "SPARKS",
+				kind = "emitter",
+				texture = "FxTex_Spike",
+				start_ms = 0,
+				dur_ms = 300,
+				size = "easeOut",
+				colors = HOT,
+				s = 3,
+				size_start = 1.4,
+				count = 3,
+				lifetime = 0.3,
+				speed = 7,
+				spread = 30,
+				orient = "VelocityParallel",
+				tier = "low",
+			}),
+			layer({
+				id = "sm_ring",
+				role = "RING",
+				kind = "decal",
+				texture = "FxTex_R03_HaloRing",
+				start_ms = 0,
+				dur_ms = 280,
+				size = "easeOut",
+				colors = { SOFT, RED },
+				s = 2.6,
+				anchor = "ground",
+				tier = "low",
+			}),
+			layer({
+				id = "sm_glow",
+				role = "GLOW",
+				kind = "emitter",
+				texture = "FxTex_SoftGlow",
+				start_ms = 0,
+				dur_ms = 400,
+				size = "easeOut",
+				colors = COOL,
+				s = 2.4,
+				count = 1,
+				lifetime = 0.4,
+			}),
+		},
 	},
 }
 

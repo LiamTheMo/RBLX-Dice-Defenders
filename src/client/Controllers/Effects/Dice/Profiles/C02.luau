@@ -1,26 +1,10 @@
 --!strict
--- C02 Needle, particle-emitter rework (R-044, research A6). Sheet C02-needle.png; rulings R-008 (soft round glow hit,
--- no old sparkle mesh, proc keyed on the server Boosted flag) and R-007/R-017 (sheet hex).
--- Palette: neutral white + one hue (steel blue #58779E from the scratch shadow); core near-white, glow hue-shifts
--- white -> pale steel #C9CED6 -> #58779E. Dominant shape: a soft round glow (no ring, per sheet). Proc adds three
--- unequal diagonal claw streaks echoing the top-face scratches (secondary, < 40% of the area).
--- Phases (ms): launch = anticipation glint 0-90, muzzle streaks 70; impact = core flash 0-100 (brightest, 3 frames
--- peak), glow to 300, sparks +30, dust follow-through +60 to ~560; proc = 60 ms contracting charge, then impact
--- with rays + claws + "+N" (no dust: the 6-emitter cap). Tier T2 (routine hit); one-shot well under 1.2 s. Stationary: no status, merge or accent.
--- Meshes: none. Only the `travel` core/glow are Neon parts (the framework's projectile body; an emitter cannot
--- ride a flight path through Layers.buildTravel), same white orb as the sheet, sized 0.5 core / 1.1 glow.
--- Sizes authored for a 4-stud die; texts come from server values only.
-
-local WHITE = Color3.fromHex("FFFFFF")
-local EDGE = Color3.fromHex("D9D9D9") -- sheet glow edge ~60%
-local TRAIL = Color3.fromHex("BFBFBF")
-local PALE = Color3.fromHex("C9CED6") -- sheet base
-local STEEL = Color3.fromHex("58779E") -- sheet scratch shadow, the one hue
-
+-- C02 Needle, schema 2 (look only; the server owns every number). Source: _work_vfx\dice\C02\study.json (W-029/W-078/W-125).
+-- EMITTER-FIRST rebuild (W-155): zero meshes, no clip. The die's three slanted scratch blades (draft, ~40 degrees) are three
+-- Spike emitters (one layer, W-078) on separate att_offset lanes, spaced wider than blade width so they stay 3 blades;
+-- darts = small Spike bursts, orb = HardGlow + SoftGlow riding the projectile, trail = three fanned Streak strands.
+-- Common cap: 3 roles per beat, <= 6 emitters, live <= 30. Not expressible: "+N" proc text on the badge (static text only).
 local C02 = {}
-
-C02.id = "C02"
-C02.name = "Needle"
 
 -- "+N" from the server's flat proc damage (Config\Dice procFlat x class multiplier); nil without a value.
 function C02.procText(flat: number?): string?
@@ -30,168 +14,612 @@ function C02.procText(flat: number?): string?
 	return ("+%d"):format(math.floor(flat + 0.5))
 end
 
-C02.travel = {
-	speed = 170,
-	core = { color = WHITE, size = 0.5 },
-	glow = { color = EDGE, size = 1.1, transparency = 0.55, low = "skip" },
-	trail = { color = TRAIL, width = 0.13, lifetime = 0.25, lightEmission = 0.8, transparency = 0.45, low = "skip" },
-}
+local HI, BASE, SHADOW, SMOKE, DARK, WHITE = "#F7F8FC", "#C9CED6", "#58779E", "#A3A7AD", "#3C5473", "#FFFFFF"
 
-C02.launch = {
-	layers = {
-		glint = { -- anticipation: a small star swells for ~90 ms
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, WHITE }, { 1, EDGE } },
-			burst = 1,
-			lifetime = 0.09,
-			size = { { 0, 0.1 }, { 0.7, 0.8 }, { 1, 0 } },
-			transparency = { { 0, 0.5 }, { 0.6, 0 }, { 1, 1 } },
-			flash = true,
-		},
-		streaks = { -- muzzle: three tiny forward needles
-			kind = "emitter",
-			texture = "dot",
-			color = { { 0, WHITE }, { 1, PALE } },
-			burst = 3,
-			lifetime = { 0.08, 0.14 },
-			size = { { 0, 0.3 }, { 1, 0 } },
-			speed = { 14, 22 },
-			spread = 14,
-			drag = 4,
-			squash = -0.9,
-			orientation = "VelocityParallel",
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			spark = true,
-			low = "skip",
-		},
-	},
-	timeline = { { t = 0, layer = "glint" }, { t = 70, layer = "streaks" } },
-}
+local function curves(size: string, alpha: string)
+	return { size = size, alpha = alpha }
+end
 
--- boost = 1 for ordinary hits, 1.25 for the proc (sizes, as the existing boost).
-local function hitLayers(boost: number): { [string]: any }
+-- One emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, orient, neon, ...).
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = curves(sizeC, alphaC),
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+local LB, MB = "#A8BEE0", "#8FA5C8" -- light / mid steel blue so darts, strands and blades read blue
+local BLADE = { HI, MB, SHADOW } -- pale lance edge fading into the steel shadow
+local DUSTY = { SMOKE, BASE, DARK } -- light over a dark underlayer
+local SLANT = -50 -- roll about Z: blades ~40 degrees off horizontal (draft B, W-078)
+local PX, PY = -0.643, 0.766 -- unit vector across the blades (perpendicular to the slant)
+
+-- One scratch blade: a pointed Spike streak slashing along the slant, offset across it by `s` studs.
+local function blade(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	s: number,
+	life: number,
+	speed: number,
+	over: { [string]: any }?
+)
+	local l = em(id, "CORE", "Spike", tier, at, dur, size, BLADE, "outCubic", "linearOut", {
+		count = 1,
+		lifetime = life,
+		speed = speed,
+		spread = 0,
+		squash = -0.4,
+		rot = { 0, 0 },
+		orient = "VelocityParallel",
+		att_angles = { 0, 0, SLANT },
+		att_offset = { PX * s, 1 + PY * s, 0 },
+		size_keys = { { 0, size * 0.9 }, { 0.4, size * 1.6 }, { 1, size * 0.7 } },
+		alpha_keys = { { 0, 0 }, { 0.6, 0.05 }, { 1, 1 } },
+		neon = true,
+	})
+	for k, v in over or {} do
+		l[k] = v
+	end
+	return l
+end
+
+-- Three parallel blades; the third is shorter and offset (draft B +100 ms), staggered 0 / 15 / 30 ms. Only the first is "low".
+local function blades(
+	pre: string,
+	sfx: string,
+	at: number,
+	dur: number,
+	k: number,
+	life: number,
+	over: { [string]: any }?
+)
 	return {
-		flash = { -- impact: brightest, 100 ms
-			kind = "emitter",
-			texture = "implosion",
-			color = WHITE,
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 1.2 * boost }, { 0.5, 3.0 * boost }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.1 }, { 1, 1 } },
-			flash = true,
-		},
-		glow = { -- the sheet's soft round glow: opaque to 100 ms, gone at 300 ms
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, WHITE }, { 0.35, PALE }, { 1, STEEL } },
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 1.6 * boost }, { 0.33, 2.0 * boost }, { 0.9, 2.0 * boost }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.33, 0.1 }, { 1, 1 } },
-			flash = true,
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, WHITE }, { 0.4, PALE }, { 1, STEEL } },
-			burst = if boost > 1 then 10 else 6,
-			lifetime = { 0.2, 0.3 },
-			size = { { 0, 0.5 }, { 1, 0 } },
-			speed = { 14, 24 },
-			spread = 180,
-			drag = 6,
-			orientation = "VelocityParallel",
-			squash = -0.6,
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			spark = true,
-		},
-		dust = { -- follow-through; dark layer so the glow still reads on a bright tile
-			kind = "emitter",
-			texture = "smoke",
-			color = { { 0, PALE }, { 1, STEEL } },
-			burst = 2,
-			lifetime = { 0.4, 0.5 },
-			size = { { 0, 0.5 }, { 0.5, 1.0 }, { 1, 0 } },
-			transparency = { { 0, 0.55 }, { 0.3, 0.6 }, { 1, 1 } },
-			speed = { 1, 3 },
-			spread = 180,
-			rotSpeed = { -60, 60 },
-			lightEmission = 0.1,
-			low = "skip",
-		},
+		blade(pre .. sfx, "low", at, dur, 1.4 * k, 0, life, 3, over),
+		blade(pre .. "2" .. sfx, "full", at + 15, dur, 1.2 * k, 1.0 * k, life, 2.6, over),
+		blade(pre .. "3" .. sfx, "full", at + 30, dur, 0.9 * k, -1.0 * k, life, 3.4, over),
 	}
 end
 
-C02.impact = {
-	layers = hitLayers(1),
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "glow" },
-		{ t = 30, layer = "sparks" },
-		{ t = 60, layer = "dust" },
+local function cat(...: { any }): { any }
+	local out = {}
+	for _, list in { ... } do
+		for _, v in list do
+			table.insert(out, v)
+		end
+	end
+	return out
+end
+
+-- Impact: starburst flash + steel glow, three scratch blades, outward dart burst. One call per size class.
+local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpeed: { number }, life: number)
+	local flash = {
+		em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 100, 1.4 * k, { HI, HI }, "outCubic", "decay", {
+			count = 1,
+			lifetime = 0.07,
+			rot = { 11, 37 },
+			size_keys = { { 0, 0.7 * k }, { 1, 1.4 * k } },
+			alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
+			neon = true,
+		}),
+		em(
+			"hit_glow" .. sfx,
+			"FLASH",
+			"SoftGlow",
+			"full",
+			0,
+			220,
+			3.4 * k,
+			{ BASE, SHADOW, SHADOW },
+			"easeOut",
+			"linearOut",
+			{ count = 1, lifetime = 0.2, alpha_keys = { { 0, 0.75 }, { 0.5, 0.85 }, { 1, 1 } }, neon = true }
+		),
+	}
+	local sparks = em(
+		"hit_sparks" .. sfx,
+		"SPARKS",
+		"C02_Dart",
+		"low",
+		0,
+		300,
+		0.8 * math.sqrt(k),
+		{ LB, LB, SHADOW },
+		"snap",
+		"linearOut",
+		{
+			count = darts,
+			lifetime = 0.3 + (k - 1) * 0.1,
+			speed_range = dartSpeed,
+			spread = 180,
+			squash = 0,
+			rot = { 0, 360 },
+			orient = "VelocityParallel",
+			neon = true,
+		}
+	)
+	return {
+		dur_ms = durMs,
+		layers = cat(
+			flash,
+			blades("hit_scratch", sfx, 0, 220 + (k - 1) * 120, k * 1.45, life, { squash = 0 }),
+			{ sparks }
+		),
+	}
+end
+
+C02.schema = 2
+C02.id = "C02"
+C02.name = "Needle"
+C02.palette = { hot = HI, mid = BASE, cool = SHADOW }
+C02.beats = {
+	idle = {
+		dur_ms = 1800,
+		loop = true,
+		layers = {
+			-- breathing rim: a flat steel ring on the top face (R4), soft glow behind, rare glints
+			em("idle_rim", "GLOW", "RingThin", "low", 0, 1800, 2.4, { HI, SHADOW, SHADOW }, "easeOut", "snap", {
+				rate = 3,
+				lifetime = 2,
+				rot = { 11, 37 },
+				size_start = 1.8,
+				orient = "VelocityPerpendicular",
+				speed = 0.01,
+				spread = 0,
+				alpha_keys = { { 0, 0.85 }, { 0.5, 0.7 }, { 1, 0.9 } },
+				neon = true,
+			}),
+			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 1800, 3.0, { BASE, SHADOW, SHADOW }, "easeOut", "snap", {
+				rate = 4,
+				lifetime = 1.6,
+				size_start = 2,
+				alpha_keys = { { 0, 1 }, { 0.4, 0.5 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("idle_glints", "SPARKS", "Sparkle4", "low", 0, 1800, 0.35, { HI, BASE, SHADOW }, "pulse", "pulse", {
+				rate = 3,
+				lifetime = 0.5,
+				speed = 0.4,
+				spread = 90,
+				rot = { 12, 70 },
+				neon = true,
+			}),
+		},
 	},
-}
-
-local procLayers = hitLayers(1.25)
-procLayers.dust = nil
-procLayers.charge = { -- anticipation: light contracts onto the target
-	kind = "emitter",
-	texture = "implosion",
-	color = EDGE,
-	burst = 1,
-	lifetime = 0.06,
-	size = { { 0, 3.0 }, { 1, 0.6 } },
-	transparency = { { 0, 0.6 }, { 0.8, 0.1 }, { 1, 1 } },
-	flash = true,
-}
-procLayers.claws = { -- three unequal diagonal streaks (lifetime range = unequal length)
-	kind = "emitter",
-	texture = "dot",
-	color = { { 0, WHITE }, { 1, PALE } },
-	burst = 3,
-	lifetime = { 0.1, 0.2 },
-	size = { { 0, 0.3 }, { 1, 0 } },
-	speed = { 28, 44 },
-	spread = 25,
-	drag = 5,
-	squash = -0.95,
-	orientation = "VelocityParallel",
-	transparency = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
-	spark = true,
-}
-procLayers.rays = { -- 8-point star behind the flash
-	kind = "emitter",
-	texture = "sparkles",
-	color = { { 0, WHITE }, { 1, EDGE } },
-	burst = 1,
-	lifetime = 0.2,
-	size = { { 0, 0.8 }, { 0.4, 2.8 }, { 1, 0 } },
-	rotation = { 0, 360 },
-	transparency = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-	flash = true,
-	low = "skip",
-}
-procLayers.bonus = {
-	kind = "text",
-	dur = 300,
-	color = WHITE,
-	format = function(ctx: any): string?
-		return C02.procText(ctx.procFlat)
-	end,
-}
-
-C02.proc = {
-	layers = procLayers,
-	timeline = {
-		{ t = 0, layer = "charge" },
-		{ t = 60, layer = "flash" },
-		{ t = 60, layer = "glow" },
-		{ t = 60, layer = "rays" },
-		{ t = 60, layer = "bonus" },
-		{ t = 70, layer = "claws" },
-		{ t = 90, layer = "sparks" },
+	fire = {
+		dur_ms = 200,
+		layers = cat(
+			{
+				em(
+					"fire_glow",
+					"GLOW",
+					"SoftGlow",
+					"full",
+					0,
+					160,
+					2.0,
+					{ BASE, SHADOW, SHADOW },
+					"easeOut",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.14,
+						alpha_keys = { { 0, 0.8 }, { 0.5, 0.85 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+			},
+			blades("fire_scratch", "", 0, 160, 1.3, 0.17, { alpha_keys = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } } }),
+			{
+				em("fire_sparks", "SPARKS", "Star4", "low", 0, 140, 0.8, { WHITE, HI, LB }, "linearOut", "linearOut", {
+					count = 3,
+					lifetime = 0.12,
+					speed = 4,
+					spread = 90,
+					rot = { 11, 37 },
+					neon = true,
+				}),
+			}
+		),
+	},
+	flight = {
+		dur_ms = 400,
+		layers = {
+			-- white neon orb riding the projectile (HardGlow core + soft halo), three fanned steel strands behind it
+			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 0.12, { HI, LB, SHADOW }, "snap", "linearOut", {
+				rate = 30,
+				lifetime = 0.1,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(
+				"flight_halo",
+				"CORE",
+				"SoftGlow",
+				"full",
+				0,
+				400,
+				0.7,
+				{ SHADOW, SHADOW, SHADOW },
+				"snap",
+				"linearOut",
+				{
+					rate = 20,
+					lifetime = 0.12,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.9 }, { 0.5, 0.92 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 400, 3.4, { MB, SHADOW, SHADOW }, "snap", "linearOut", {
+				rate = 24,
+				lifetime = 0.25,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 6, 10 },
+				spread = 3,
+				squash = 0.5,
+				orient = "VelocityParallel",
+				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_trail2", "TRAIL", "Streak", "full", 0, 400, 3.4, { MB, SHADOW, SHADOW }, "snap", "linearOut", {
+				rate = 24,
+				lifetime = 0.25,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 5, 9 },
+				spread = 3,
+				squash = 0.5,
+				orient = "VelocityParallel",
+				att_angles = { 22, 0, 0 },
+				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_trail3", "TRAIL", "Streak", "full", 0, 400, 3.4, { MB, SHADOW, SHADOW }, "snap", "linearOut", {
+				rate = 24,
+				lifetime = 0.25,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 5, 8 },
+				spread = 3,
+				squash = 0.5,
+				orient = "VelocityParallel",
+				att_angles = { -22, 0, 0 },
+				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(
+				"flight_sparks",
+				"SPARKS",
+				"Sparkle4",
+				"full",
+				0,
+				400,
+				0.35,
+				{ HI, BASE, SHADOW },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 12,
+					lifetime = 0.2,
+					locked_to_part = true,
+					emit_dir = "Back",
+					speed_range = { 1, 3 },
+					spread = 30,
+					rot = { 12, 70 },
+					neon = true,
+				}
+			),
+		},
+	},
+	hit = {
+		normal = hit("", 400, 1, 6, { 5, 8 }, 0.18),
+		heavy = hit("_heavy", 450, 1.4, 8, { 3, 5 }, 0.22),
+		boss = hit("_boss", 500, 1.9, 10, { 3, 5 }, 0.26),
+	},
+	ability = {
+		{
+			-- 6th hit (server Boosted): four separate slashes, each offset from the middle with its own roll (no plus, no pinwheel)
+			name = "boosted",
+			dur_ms = 400,
+			layers = {
+				em("proc_slash", "CORE", "Spike", "low", 0, 260, 3.6, BLADE, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.22,
+					speed = 3,
+					spread = 0,
+					squash = 0,
+					rot = { 0, 0 },
+					orient = "VelocityParallel",
+					att_angles = { 0, 0, -48 },
+					att_offset = { 0.9, 1.7, 0 },
+					size_keys = { { 0, 1.4 }, { 0.5, 3.6 }, { 1, 1.8 } },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.05 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("proc_slash2", "CORE", "Spike", "full", 15, 260, 2.7, BLADE, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.2,
+					speed = 3,
+					spread = 0,
+					squash = 0,
+					rot = { 0, 0 },
+					orient = "VelocityParallel",
+					att_angles = { 0, 0, 37 },
+					att_offset = { -1.0, 1.2, 0 },
+					size_keys = { { 0, 1.1 }, { 0.5, 2.7 }, { 1, 1.4 } },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.05 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("proc_slash3", "CORE", "Spike", "full", 30, 260, 2.2, BLADE, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.2,
+					speed = 3,
+					spread = 0,
+					squash = 0,
+					rot = { 0, 0 },
+					orient = "VelocityParallel",
+					att_angles = { 0, 0, -67 },
+					att_offset = { -0.8, 2.4, 0 },
+					size_keys = { { 0, 0.9 }, { 0.5, 2.2 }, { 1, 1.2 } },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.05 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("proc_slash4", "CORE", "Spike", "full", 45, 260, 1.6, BLADE, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.18,
+					speed = 3,
+					spread = 0,
+					squash = 0,
+					rot = { 0, 0 },
+					orient = "VelocityParallel",
+					att_angles = { 0, 0, 24 },
+					att_offset = { 0.9, 0.6, 0 },
+					size_keys = { { 0, 0.7 }, { 0.5, 1.6 }, { 1, 0.9 } },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.05 }, { 1, 1 } },
+					neon = true,
+				}),
+				em(
+					"proc_glow",
+					"GLOW",
+					"SoftGlow",
+					"full",
+					0,
+					300,
+					4.2,
+					{ BASE, SHADOW, SHADOW },
+					"easeOut",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.26,
+						alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				-- plate pop at 80 ms (no number: badge text is static, see emitter_build.md)
+				{
+					id = "proc_badge",
+					role = "BADGE",
+					kind = "badge",
+					tier = "low",
+					texture = "FxTex_BadgePlate",
+					start_ms = 60,
+					dur_ms = 340,
+					curves = curves("backOut", "snap"),
+					colors = { HI, SHADOW },
+					size_studs = { 2.4, 2.4, 2.4 },
+					text = "+75", -- static; the server proc value is not wired
+					count = 0,
+					anchor = "enemy",
+				},
+			},
+		},
+	},
+	status = {
+		-- Scratch marks left on the enemy (no server status): a steel crack mark that fades in, plus a few glints.
+		start = {
+			dur_ms = 550,
+			layers = {
+				{
+					id = "status_scratch_mark",
+					role = "DECAL",
+					kind = "decal",
+					tier = "low",
+					texture = "FxTex_Crack",
+					start_ms = 0,
+					dur_ms = 550,
+					curves = curves("outCubic", "snap"),
+					alpha_keys = { { 0, 0.4 }, { 0.4, 0 }, { 1, 0.3 } },
+					colors = { SHADOW },
+					size_studs = { 9, 1, 9 }, -- Crack fills ~40% of its square: ~3.6 studs of scratches
+					count = 0,
+					anchor = "ground",
+				},
+				em(
+					"status_glints",
+					"SPARKS",
+					"C02_Dart",
+					"full",
+					0,
+					500,
+					0.9,
+					{ LB, LB, SHADOW },
+					"linearOut",
+					"linearOut",
+					{
+						count = 4,
+						lifetime = 0.45,
+						speed = 1.2,
+						spread = 90,
+						rot = { 12, 70 },
+						alpha_keys = { { 0, 0.1 }, { 1, 1 } },
+						att_offset = { 0, 0.9, 0 },
+						neon = true,
+					}
+				),
+			},
+		},
+	},
+	merge = {
+		dur_ms = 350,
+		layers = {
+			em("merge_ring", "RING", "RingThick", "low", 0, 300, 4, { HI, SMOKE, BASE }, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 1.8, 0 },
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(
+				"merge_ripple",
+				"RING",
+				"Ripple",
+				"full",
+				0,
+				250,
+				2.6,
+				{ BASE, SHADOW, SHADOW },
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.25,
+					att_offset = { 0, 1.4, 0 },
+					neon = true,
+				}
+			),
+			em(
+				"merge_sparks",
+				"SPARKS",
+				"Star4",
+				"low",
+				0,
+				350,
+				0.45,
+				{ HI, BASE, SHADOW },
+				"linearOut",
+				"linearOut",
+				{
+					count = 6,
+					lifetime = 0.3,
+					speed = 6,
+					spread = 180,
+					rot = { 11, 70 },
+					neon = true,
+				}
+			),
+			em(
+				"merge_glow",
+				"GLOW",
+				"SoftGlow",
+				"full",
+				0,
+				300,
+				2.2,
+				{ BASE, SHADOW, SHADOW },
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.25,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.75 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+		},
+	},
+	summon = {
+		dur_ms = 300,
+		layers = cat({
+			em(
+				"summon_smoke_dust",
+				"SMOKE-DUST",
+				"Smoke1",
+				"low",
+				0,
+				300,
+				0.5,
+				{ LB, MB, SHADOW },
+				"outExpo",
+				"linearOut",
+				{
+					count = 2,
+					lifetime = 0.35,
+					speed = 0.8,
+					spread = 80,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.7 }, { 1, 1 } },
+					neon = false,
+				}
+			),
+		}, {
+			-- scratches hug the ground (low att_offset), no rings
+			blade(
+				"summon_scratch",
+				"low",
+				0,
+				200,
+				1.6,
+				0,
+				0.14,
+				1.6,
+				{ att_offset = { 0, 0.4, 0 }, att_angles = { 0, 0, -75 } }
+			),
+			blade(
+				"summon_scratch2",
+				"full",
+				15,
+				200,
+				1.3,
+				0,
+				0.14,
+				1.5,
+				{ att_offset = { 0, 0.4, 0 }, att_angles = { 0, 0, -50 } }
+			),
+			blade(
+				"summon_scratch3",
+				"full",
+				30,
+				200,
+				1.0,
+				0,
+				0.14,
+				1.6,
+				{ att_offset = { 0, 0.4, 0 }, att_angles = { 0, 0, -25 } }
+			),
+		}),
 	},
 }
 

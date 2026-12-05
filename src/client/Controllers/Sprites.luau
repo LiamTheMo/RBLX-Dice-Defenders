@@ -85,6 +85,13 @@ return {
 		Vault = "rbxassetid://101912686463441",
 		Eclipse = "rbxassetid://106330655348812",
 		Doomsday = "rbxassetid://112995193053294",
+		Meridian = "rbxassetid://110989557628869",
+		Pillar = "rbxassetid://81842567682353",
+		Mosaic = "rbxassetid://116992755642502",
+		Pantheon = "rbxassetid://97677197854907",
+		Gavel = "rbxassetid://84457988166520",
+		Harlequin = "rbxassetid://114854528184522",
+		Marauder = "rbxassetid://104970779323550",
 	},
 	-- Boss portraits by variant (HUD "approaches" strip), group-owned Image assets uploaded 2026-11-24.
 	Boss = {
@@ -131,5 +138,12 @@ return {
 		L11 = "Vault",
 		M02 = "Eclipse",
 		S02 = "Doomsday",
+		L03 = "Meridian",
+		L04 = "Pillar",
+		L05 = "Mosaic",
+		L06 = "Pantheon",
+		M03 = "Gavel",
+		M04 = "Harlequin",
+		M05 = "Marauder",
 	},
 }

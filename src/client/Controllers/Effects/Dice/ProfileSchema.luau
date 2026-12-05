@@ -88,6 +88,44 @@ local LAYER_KEYS = {
 	hold = true,
 	anchor = true,
 	text = true,
+	squash = true,
+	rot = true,
+	rot_speed = true,
+	roll = true,
+	orient = true,
+	locked_to_part = true,
+	size_start = true,
+	light_emission = true,
+	shape = true,
+	shape_style = true,
+	shape_in_out = true,
+	shape_partial = true,
+	yaw = true,
+	arc_start = true,
+	speed_range = true,
+	emit_dir = true,
+	accel = true,
+	drag = true,
+	z_offset = true,
+	velocity_inherit = true,
+	size_keys = true,
+	alpha_keys = true,
+	squash_keys = true,
+	color_keys = true,
+	att_angles = true,
+	att_offset = true,
+	aim = true,
+	upright = true,
+}
+local EMIT_DIRS = { Top = true, Bottom = true, Left = true, Right = true, Front = true, Back = true }
+local SHAPES = { Box = true, Sphere = true, Cylinder = true, Disc = true }
+local SHAPE_STYLES = { Volume = true, Surface = true }
+local SHAPE_IN_OUT = { Inward = true, Outward = true, InAndOut = true }
+local ORIENTS = {
+	FacingCamera = true,
+	FacingCameraWorldUp = true,
+	VelocityParallel = true,
+	VelocityPerpendicular = true,
 }
 local BEAT_FIELDS = { dur_ms = true, clip = true, loop = true, layers = true, name = true }
 
@@ -106,6 +144,41 @@ end
 
 local function isKey(x: any): boolean
 	return type(x) == "string" and x:match("^[%a][%w_]*$") ~= nil
+end
+
+-- Keypoint list {{t, v}, ..}: <= maxN keys, t from 0 to 1 strictly increasing, v a number in lo..hi (or a hex colour).
+local function validKeys(keys: any, maxN: number, lo: number?, hi: number?): boolean
+	if type(keys) ~= "table" or #keys < 2 or #keys > maxN then
+		return false
+	end
+	local prev = -1
+	for i, key in keys do
+		local t, v = type(key) == "table" and key[1], type(key) == "table" and key[2]
+		if type(t) ~= "number" or t <= prev or t > 1 or (i == 1 and t ~= 0) or (i == #keys and t ~= 1) then
+			return false
+		end
+		prev = t
+		if lo == nil then
+			if not isHex(v) then
+				return false
+			end
+		elseif type(v) ~= "number" or v < lo or v > (hi :: number) then
+			return false
+		end
+	end
+	return true
+end
+
+local function vec3Within(v: any, limit: number): boolean
+	if type(v) ~= "table" or #v ~= 3 then
+		return false
+	end
+	for _, c in v do
+		if type(c) ~= "number" or math.abs(c) > limit then
+			return false
+		end
+	end
+	return true
 end
 
 local function validLayer(layer: any, beat: any, seen: { [string]: boolean }): string?
@@ -210,7 +283,89 @@ local function validLayer(layer: any, beat: any, seen: { [string]: boolean }): s
 			return bad("clip_track needs the beat to name a clip")
 		end
 	end
-	for _, flag in { "neon", "flat", "hold" } do
+	local squash = layer.squash
+	if squash ~= nil and not (type(squash) == "number" and squash >= -2 and squash <= 2) then
+		return bad("squash must be a number within -2..2")
+	end
+	for _, f in { { "rot", 360 }, { "rot_speed", 720 } } do
+		local r = layer[f[1]]
+		if
+			r ~= nil
+			and not (
+				type(r) == "table"
+				and #r == 2
+				and type(r[1]) == "number"
+				and type(r[2]) == "number"
+				and r[1] <= r[2]
+				and r[1] >= -f[2]
+				and r[2] <= f[2]
+			)
+		then
+			return bad(("%s must be {min, max} degrees within %d"):format(f[1], f[2]))
+		end
+	end
+	if layer.orient ~= nil and not ORIENTS[layer.orient] then
+		return bad("orient must be FacingCamera, FacingCameraWorldUp, VelocityParallel or VelocityPerpendicular")
+	end
+	for _, f in { { "shape", SHAPES }, { "shape_style", SHAPE_STYLES }, { "shape_in_out", SHAPE_IN_OUT } } do
+		if layer[f[1]] ~= nil and not f[2][layer[f[1]]] then
+			return bad(f[1] .. " is not a ParticleEmitter shape name")
+		end
+	end
+	for _, f in { { "size_start", 0, 40 }, { "light_emission", 0, 1 }, { "shape_partial", 0, 1 } } do
+		local v = layer[f[1]]
+		if v ~= nil and not (type(v) == "number" and v >= f[2] and v <= f[3]) then
+			return bad(("%s must be a number within %d..%d"):format(f[1], f[2], f[3]))
+		end
+	end
+	for _, f in { "yaw", "arc_start" } do
+		local v = layer[f]
+		if v ~= nil and not (type(v) == "number" and math.abs(v) <= 360) then
+			return bad(f .. " must be degrees within -360..360")
+		end
+	end
+	local sr = layer.speed_range
+	if
+		sr ~= nil
+		and not (
+			type(sr) == "table"
+			and #sr == 2
+			and type(sr[1]) == "number"
+			and type(sr[2]) == "number"
+			and sr[1] >= 0
+			and sr[1] <= sr[2]
+			and sr[2] <= 200
+		)
+	then
+		return bad("speed_range must be {min, max} studs/s within 0..200")
+	end
+	if layer.emit_dir ~= nil and not EMIT_DIRS[layer.emit_dir] then
+		return bad("emit_dir must be Top, Bottom, Left, Right, Front or Back")
+	end
+	if layer.accel ~= nil and not vec3Within(layer.accel, 60) then
+		return bad("accel must be {x, y, z} within +-60")
+	end
+	if layer.att_angles ~= nil and not vec3Within(layer.att_angles, 180) then
+		return bad("att_angles must be {rx, ry, rz} degrees within +-180")
+	end
+	if layer.att_offset ~= nil and not vec3Within(layer.att_offset, 6) then
+		return bad("att_offset must be {x, y, z} studs within +-6")
+	end
+	for _, f in { { "drag", 0, 20 }, { "z_offset", -5, 5 }, { "velocity_inherit", 0, 1 } } do
+		local v = layer[f[1]]
+		if v ~= nil and not (type(v) == "number" and v >= f[2] and v <= f[3]) then
+			return bad(("%s must be a number within %d..%d"):format(f[1], f[2], f[3]))
+		end
+	end
+	for _, f in { { "size_keys", 12, 0, 40 }, { "alpha_keys", 12, 0, 1 }, { "squash_keys", 12, -2, 2 } } do
+		if layer[f[1]] ~= nil and not validKeys(layer[f[1]], f[2], f[3], f[4]) then
+			return bad(("%s must be <= %d {t, v} keys (t 0..1 rising, v within %d..%d)"):format(f[1], f[2], f[3], f[4]))
+		end
+	end
+	if layer.color_keys ~= nil and not validKeys(layer.color_keys, 8) then
+		return bad("color_keys must be 2..8 {t, hex} keys (t 0..1 rising)")
+	end
+	for _, flag in { "neon", "flat", "hold", "locked_to_part", "aim", "upright" } do
 		if layer[flag] ~= nil and type(layer[flag]) ~= "boolean" then
 			return bad(flag .. " must be a boolean")
 		end

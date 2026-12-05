@@ -63,18 +63,16 @@ local pendingResult: { [Player]: any } = {} -- lobby: {Data, Until} validated Du
 local PENDING_RESULT_SECONDS = 60 -- PendingResult rides every State push this long after join (the client may connect late)
 local returning: { [Player]: boolean } = {} -- a lobby teleport is already in flight
 local shuttingDown = false -- set first thing in BindToClose: leavers then Abort a Duel instead of forfeiting
-local DUEL_RETURN_SECONDS = 3 -- grace after a Duel ends before everyone is sent home (the result screen shows in the lobby)
 -- A reserved Duel server (not a VIP server): PrivateServerId is set and nobody owns it.
 local isDuelServer = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
 local soloServer = false -- a reserved server that hosts one fresh Solo run (not a Duel)
 local soloAuto: { [Player]: boolean } = {} -- arrivals whose Solo run starts once their profile loaded
 local trySoloServer
+local coopRoom: { number }? = nil -- a reserved server made for a Co-op pair: { leaderId, otherId }; the match starts when both loaded
 local duelDesc = nil -- DuelRoom descriptor read from the first expected player's TeleportData
 local duelFirstSeen = 0 -- server time the first expected player arrived
 local duelArrived: { [number]: Player } = {} -- expected humans that joined, by UserId
 local duelAborted = false -- the Duel was called off before it began (no DR)
-local duelEndedAt: number? = nil
-local duelReturned = false
 local botState = nil -- Rules/Bot play state of seat 2 in a Duel against a bot
 local cancelledAt: { [Player]: number } = {} -- server time each player last cancelled a Duel search
 local SEARCH_COOLDOWN_SECONDS = 4 -- a Cancel blocks the next Find match this long
@@ -200,7 +198,7 @@ local function snapshot(player: Player)
 		Board = {},
 		CanSolo = not isDuelServer,
 		CanCoop = not isDuelServer and PartyService.Partner(player) ~= nil, -- a Co-op party of two
-		CanParty = not isDuelServer and not (match and match.phase == "Playing"),
+		CanParty = not isDuelServer, -- a match running for others only moves the pair to a fresh server at ready-up
 		Party = PartyService.View(player), -- {Code, Leader, Members = {{UserId, Name, Ready, Rank, Tier}}, Searching} or nil
 		CoopReady = readyForCoop[player] == true,
 		CanQueue = canQueue(profile),
@@ -704,7 +702,6 @@ local function startMatch(player, partner): (boolean, string?)
 		searchSince[member] = nil
 	end
 	botState = nil
-	duelEndedAt = nil
 	table.clear(waveReported)
 	table.clear(milestoneReported)
 	match = Match.New(
@@ -754,7 +751,6 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 		QueueService.Cancel(member)
 		searchSince[member] = nil
 	end
-	duelEndedAt = nil
 	match = Match.NewDuel(
 		newRunId(profiles[1], profiles[2]),
 		Random.new(),
@@ -804,8 +800,27 @@ local function handleStart(player: Player): (boolean, string?)
 	return startMatch(player, nil)
 end
 
+-- Teleports a Co-op pair together to a newly reserved server that starts their match on arrival (see tryCoopServer).
+local function sendCoopToFreshServer(first: Player, second: Player): (boolean, string?)
+	if RunService:IsStudio() or returning[first] or returning[second] then
+		return false, "WrongPhase" -- Studio cannot teleport
+	end
+	returning[first], returning[second] = true, true
+	task.spawn(function()
+		local members = { first.UserId, second.UserId } -- the leader first
+		if not QueueService.TeleportToFreshServer({ first, second }, { CoopServer = true, Members = members }) then
+			returning[first], returning[second] = nil, nil -- a failed teleport may be retried
+		end
+	end)
+	return true, nil
+end
+
 local function handleCoopReady(player: Player, ready: boolean): (boolean, string?)
-	if isDuelServer or (match and match.phase == "Playing") or QueueService.State(player) == "Matched" then
+	if
+		isDuelServer
+		or (seatFor(player) and match and match.phase == "Playing")
+		or QueueService.State(player) == "Matched"
+	then
 		return false, "WrongPhase"
 	end
 	local second = PartyService.Partner(player)
@@ -830,7 +845,13 @@ local function handleCoopReady(player: Player, ready: boolean): (boolean, string
 	end
 	readyForCoop[player] = if ready then true else nil
 	if readyForCoop[first] and readyForCoop[second] then
-		local ok, code = startMatch(first, second)
+		local ok, code
+		if match and match.phase == "Playing" then
+			ok, code = sendCoopToFreshServer(first, second) -- one match per server: the pair plays in a server of their own
+			readyForCoop[first], readyForCoop[second] = nil, nil
+		else
+			ok, code = startMatch(first, second)
+		end
 		if not ok then
 			readyForCoop[player] = nil
 			pushAll()
@@ -1057,7 +1078,9 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
 		end
 		if paid then
-			local random = if kind == "Login" then Daily.Days[profile.Login.Streak].Random else Milestones.ById[id].Random
+			local random = if kind == "Login"
+				then Daily.Days[profile.Login.Streak].Random
+				else Milestones.ById[id].Random
 			ShopService.FireClaim(player, { Id = id, Random = random }, paid)
 		end
 		ProfileService.MarkChanged(player)
@@ -1189,6 +1212,25 @@ trySoloServer = function(player: Player): boolean
 	return true
 end
 
+-- A reserved server made by sendCoopToFreshServer / PartyService.moveBothToFresh: both members carry CoopServer and the pair.
+local function tryCoopServer(player: Player): boolean
+	local ok, joinData = pcall(player.GetJoinData, player)
+	local data = if ok and type(joinData) == "table" then joinData.TeleportData else nil
+	if type(data) ~= "table" or data.CoopServer ~= true or (not isDuelServer and not soloServer) then
+		return false
+	end
+	local m = data.Members
+	if type(m) ~= "table" or type(m[1]) ~= "number" or type(m[2]) ~= "number" or not table.find(m, player.UserId) then
+		return false
+	end
+	if coopRoom and (coopRoom[1] ~= m[1] or coopRoom[2] ~= m[2]) then
+		return false
+	end
+	isDuelServer, soloServer = false, true
+	coopRoom = { m[1], m[2] }
+	return true
+end
+
 -- Reserved Duel server: a joining player must be one the ticket expects; anyone else goes back to the lobby.
 local duelLoading = false
 
@@ -1218,7 +1260,7 @@ end
 
 -- Reserved Duel server: a joining player must be one the stored descriptor seats; anyone else goes back to the lobby.
 local function adoptDuelPlayer(player: Player)
-	if trySoloServer(player) then
+	if trySoloServer(player) or tryCoopServer(player) then
 		return
 	end
 	local ok, joinData = pcall(player.GetJoinData, player)
@@ -1268,18 +1310,13 @@ local function checkDuelStart(now: number)
 	end
 end
 
--- Duel server upkeep: start or abort before the match, send everyone home a while after it ended.
+-- Duel server upkeep: start or abort before the match. Once it ended the server simply becomes a lobby for the same players
+-- (no teleport back: the result shows here, and the next Solo / Co-op / Duel starts from here).
 local function duelServerTick(now: number)
 	if match == nil then
 		checkDuelStart(now)
-	elseif match.phase == "Ended" and not duelReturned then
-		duelEndedAt = duelEndedAt or now
-		if now - duelEndedAt >= DUEL_RETURN_SECONDS then
-			duelReturned = true
-			for _, player in participants do
-				returnToLobby(player, true)
-			end
-		end
+	elseif match.phase == "Ended" then
+		isDuelServer, soloServer = false, true
 	end
 end
 
@@ -1492,6 +1529,14 @@ function MatchService.Start()
 		if soloAuto[player] then
 			soloAuto[player] = nil
 			task.defer(startMatch, player, nil)
+		end
+		local room = coopRoom
+		if room and match == nil then
+			local a, b = Players:GetPlayerByUserId(room[1]), Players:GetPlayerByUserId(room[2])
+			if a and b and ProfileService.Get(a) and ProfileService.Get(b) then
+				coopRoom = nil
+				task.defer(startMatch, a, b) -- both arrived and loaded: the leader takes seat 1
+			end
 		end
 	end)
 	ProfileService.Removing:Connect(onRemoving)

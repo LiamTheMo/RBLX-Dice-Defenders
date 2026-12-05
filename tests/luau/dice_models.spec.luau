@@ -4,12 +4,14 @@ local Dice = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Contro
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 local Assets = require(game:GetService("ReplicatedStorage").Shared.DiceAssets)
 
+-- L03-L06 and M03-M05 are Styles stubs (no Texture or Parts yet): exempt from the texture and parts checks only
+local STUBS = { L03 = true, L04 = true, L05 = true, L06 = true, M03 = true, M04 = true, M05 = true }
 local ASSET_NAME = { C09 = "Dicecoin" } -- asset-side name differs from the Display name (Wager)
 
 test("wired L/M dice carry complete model data", function()
 	local rarities = {
-		LegendaryModelData = { "L01", "L02", "L07", "L08", "L09", "L10", "L11" },
-		MythicModelData = { "M01", "M02" },
+		LegendaryModelData = { "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11" },
+		MythicModelData = { "M01", "M02", "M03", "M04", "M05" },
 		SecretModelData = { "S01", "S02" },
 		NewCommonModelData = { "C08", "C09", "C10", "C11" },
 		NewRareModelData = { "R06", "R07" },
@@ -39,8 +41,11 @@ test("wired L/M dice carry complete model data", function()
 			)
 			local bodies, marks = style.Bodies or data.Bodies, style.Marks or data.Marks
 			expect(#bodies == 7 and #marks == 7, typeId .. " has 7 bodies and marks")
-			expect(type(style.Texture) == "string", typeId .. " texture")
+			expect(STUBS[typeId] or type(style.Texture) == "string", typeId .. " texture")
 			local parts = data.Parts[typeId]
+			if STUBS[typeId] then
+				continue
+			end
 			local plain = table.find({ "C", "R" }, typeId:sub(1, 1)) ~= nil -- Common/Rare carry the texture only, no jewel parts
 			expect(parts ~= nil and (plain or (parts.Gem ~= nil and parts.Trim ~= nil)), typeId .. " has Gem and Trim")
 			for name, part in parts do

@@ -6,7 +6,7 @@ local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Con
 local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
-local L07 = require(Effects.Dice.Profiles.L07)
+local L07 = require(game:GetService("ServerStorage").TestSupport.LegacyL07)
 
 local PHASES = { launch = L07.launch, impact = L07.impact, pre = L07.pre, proc = L07.proc, status = L07.status }
 

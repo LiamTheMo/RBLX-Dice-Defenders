@@ -12,7 +12,8 @@ Vector2 = Vector2 or {
 local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
-local E11 = require(Effects.Dice.Profiles.E11)
+-- The live E11 is schema 2 (dicevfxprofiles.spec); this keeps the old emitter-style profile as a fixture.
+local E11 = require(game:GetService("ServerStorage").TestSupport.LegacyE11)
 
 local PHASES = {
 	launch = E11.launch,

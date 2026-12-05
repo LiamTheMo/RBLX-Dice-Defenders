@@ -437,6 +437,13 @@ local RELEASED = {
 	"L09",
 	"L10",
 	"L11",
+	"L03",
+	"L04",
+	"L05",
+	"L06",
+	"M03",
+	"M04",
+	"M05",
 }
 do
 	local types, pending = table.clone(Dice.Types), table.clone(Dice.Pending)

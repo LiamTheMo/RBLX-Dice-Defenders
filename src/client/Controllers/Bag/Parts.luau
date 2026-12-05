@@ -141,6 +141,31 @@ function Parts.text(parent, props, strokeThickness: number?)
 	return label
 end
 
+-- Full-box "COMING SOON" cover over a menu page (hidden until shown); it eats clicks so nothing underneath can be used.
+function Parts.comingSoon(parent: GuiObject, z: number)
+	local cover = Chrome.panel(parent, {
+		Name = "ComingSoon",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = z,
+		Visible = false,
+		Active = true,
+		Radius = 14,
+		Rim = 3,
+	})
+	local t = Parts.text(cover, {
+		Name = "Text",
+		Text = "COMING SOON",
+		TextSize = 56,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.9, 0.2),
+		ZIndex = z + 1,
+	}, 4)
+	t.TextScaled = true
+	make("UITextSizeConstraint", { MaxTextSize = 56, MinTextSize = 12 }, t)
+	return cover
+end
+
 local function measure(str: string, size: number): number
 	return TextService:GetTextSize(str, size, FONT, Vector2.new(1e5, 1e5)).X
 end
@@ -1069,6 +1094,33 @@ function Parts.Grid(parent)
 		cards[item.Id] = card
 	end
 
+	-- Everything a card draws, so a changed die level / equip / count rebuilds and an unrelated field (gold, stats) does not.
+	local builtKey
+	local function gridKey(): string
+		local parts =
+			{ kind, tostring(tinted), tostring(cosCard), tostring(fallback), tostring(compactNow), cardW, cardH }
+		for _, it in items do
+			table.insert(
+				parts,
+				table.concat({
+					it.Id,
+					tostring(it.Rarity),
+					tostring(it.TopTag),
+					tostring(it.TopTagStyle),
+					tostring(it.Icon),
+					tostring(it.Tint),
+					tostring(it.Locked),
+					tostring(it.Name),
+					tostring(it.Equipped),
+					tostring(it.SubTag),
+					tostring(it.Footer),
+					tostring(it.Count),
+					tostring(it.CornerBadge),
+				}, "\1")
+			)
+		end
+		return table.concat(parts, "\2")
+	end
 	local function rebuild()
 		local g = GRIDS[kind]
 		local compact = parent:GetAttribute("Compact")
@@ -1148,6 +1200,7 @@ function Parts.Grid(parent)
 		for i, item in items do
 			buildCard(item, i)
 		end
+		builtKey = gridKey()
 		empty.Text = emptyText
 		empty.Visible = #items == 0
 		updateFade()
@@ -1167,7 +1220,10 @@ function Parts.Grid(parent)
 	end
 	function api:SetItems(list)
 		items = list
-		rebuild()
+		-- Reopening a menu with the same cards (gold ticks do not change a card) keeps them: no rebuild, no hitch.
+		if builtKey == nil or gridKey() ~= builtKey then
+			rebuild()
+		end
 	end
 	function api:SetSelected(id: string?)
 		selected = id

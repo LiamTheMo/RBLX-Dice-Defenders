@@ -343,7 +343,14 @@ local function onBatch(batch)
 		if e and record.Why == "Kill" then
 			RareFx.Kill(e, record, NetClient.Last and NetClient.Last.Seat or 1, SettingsLogic.get("reducedMotion")) -- R07 Tithe
 			if SettingsLogic.get("projectileEffects") then
-				Projectiles.Kill(record, e, enemies, SettingsLogic.get("reducedMotion"), tracerFolder) -- R04 poison spread
+				Projectiles.Kill(
+					record,
+					e,
+					enemies,
+					SettingsLogic.get("reducedMotion"),
+					tracerFolder,
+					NetClient.Last and NetClient.Last.Seat or 1
+				) -- R04 poison spread
 			end
 			e.dead = true
 			settle(record.Id, e, now)

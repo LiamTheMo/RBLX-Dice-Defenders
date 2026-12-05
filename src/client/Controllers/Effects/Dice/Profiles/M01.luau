@@ -1,284 +1,609 @@
 --!strict
--- M01 Astral, particle-emitter style (R-044, research A6). Source: _RD/dice/M01/study.md sections 6-7, sheet M01-astral.png.
--- Old Ring, RingRim, Constellation, RayCrown and the 7 orbit sparks are dropped (sheet wins, R-003). EMITTER-ONLY: no
--- mesh layers anywhere (the 4-point star is the built-in `star` sparkle texture, the soft streak/glow are emitters),
--- no baked star decal. Dominant shape: the 4-point star; glow/streak/motes are secondary (<= 40%).
--- Hues: pink-violet family (#F7B6FF / #C58CF0 / #8A3AE0 over #4B0082 smoke) + white neutral. Colour over life:
--- white -> #F7B6FF -> #C58CF0 -> #8A3AE0 (hue shift toward violet as it fades).
--- Phases: launch (gather + star flare at the die), travel (star + soft streak + glow), impact (crisp star at 0 ms,
--- larger star + soft glow to +100, ghost gone by +300 ms), crit (EXTRA phase, see contract).
--- Tiers: Low halves motes/rays and skips gather/smoke/highlight; reduced motion drops `spark` layers and keeps flashes
--- >= 0.4 transparent. Sizes authored for a 4-stud die. Needs Studio for the look.
--- Caller contract (see fw_requests.md M01):
---  * every shot: Dice.Play("M01","launch"), travel, Dice.Play("M01","impact",{cf = enemy}).
---  * server F event with Critical = true: additionally Dice.Play("M01","crit",{cf = enemy, enemy = part, damage =
---    server Damage}). The label text is built from ctx.damage only; the sheet's "10x" is never typed here (a lone Astral
---    crit can exceed 10x with account crit bonus). Cosmetic only: damage and the crit roll stay server-side.
-
-local WHITE = Color3.fromHex("FFFFFF")
-local PINK = Color3.fromHex("F7B6FF")
-local LILAC = Color3.fromHex("C58CF0")
-local VIOLET = Color3.fromHex("8A3AE0")
-local INDIGO = Color3.fromHex("4B0082") -- smoke under the glow (bright-ground read)
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.35, mid }, { 1, to } }
-end
-
+-- M01 Astral (Mythic), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (5x singularity, 10%
+-- crit, damage); nothing here gates a reward or damage. Source: spec M01-astral.md + _work_vfx\dice\M01\study.json,
+-- emitter_build.md. Zero meshes: the 4-point star is the Star4 texture, every glow is SoftGlow, rings are flat RingThin /
+-- RingThick emitters, the crit rays and the lane sweep are Streaks (VelocityParallel), the summon pillar is an upward Streak.
+-- Palette (note hex, no white): #F7B6FF pink, #C58CF0 lilac (the blend), #7A3CF3 violet, #4B0082 indigo (dark smoke / glow
+-- tails only, never a body colour). Mythic: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
+-- Staging: the crit is ability[1] "crit" (on the struck enemy), the lane sweep ability[2] "sweep" (needs a cf looking down the
+-- lane), singularity start / loop / end are ability[3..5]; see emitter_build.md for what the wiring must send.
 local M01 = {}
 
+local PINK, LILAC, VIO, IND = "#F7B6FF", "#C58CF0", "#7A3CF3", "#4B0082"
+local RAMP = { PINK, LILAC, VIO } -- stars, motes, streaks
+local GLOWC = { PINK, VIO, VIO } -- glows: bright soft start, violet tail
+local DEEP = { LILAC, VIO, IND } -- crit / boss glow: ends indigo
+local SMOKE = { VIO, IND, IND } -- dark under the additive layers (bright-ground read)
+local RIM = { PINK, VIO, VIO } -- rings keep one bright SOFT stop
+local FLASHC = { PINK, LILAC }
+
+M01.schema = 2
 M01.id = "M01"
 M01.name = "Astral"
+M01.palette = { hot = PINK, mid = VIO, cool = IND }
 
--- Server Damage -> label ("1,234"). nil when the server sent no number.
-function M01.damageText(damage: number?): string?
-	if type(damage) ~= "number" or damage <= 0 then
-		return nil
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
 	end
-	local s = tostring(math.floor(damage + 0.5))
-	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (out:gsub("^,", ""))
+	return l
 end
 
--- Projectile: star + soft streak + faint glow. Flight is the window of every rate layer.
-M01.travel = {
-	speed = 90, -- fallback only; the server Flight stamp wins
-	emitters = {
-		{ -- the star
-			kind = "emitter",
-			texture = "star",
-			color = fade(WHITE, PINK, LILAC),
-			rate = 24,
-			lifetime = 0.1,
-			size = { { 0, 1.4 }, { 1, 1.0 } },
-			transparency = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-			rotation = { 0, 0 },
-			lightEmission = 1,
-			lockedToPart = true,
-		},
-		{ -- soft pink glow around the star
-			kind = "emitter",
-			texture = "glow",
-			color = fade(PINK, LILAC, VIOLET),
-			rate = 14,
-			lifetime = 0.25,
-			size = { { 0, 2.4 }, { 1, 0.8 } },
-			transparency = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "skip",
-		},
-		{ -- soft streak left in the world
-			kind = "emitter",
-			texture = "glow",
-			color = fade(PINK, LILAC, VIOLET),
-			rate = 40,
-			lifetime = 0.3,
-			size = { { 0, 0.7 }, { 1, 0 } },
-			transparency = { { 0, 0.3 }, { 0.6, 0.6 }, { 1, 1 } },
-			speed = { 0.2, 1 },
-			spread = 4,
-			lightEmission = 0.8,
-			low = "halve",
-		},
-		{ -- ember motes drifting off the tail
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, PINK, VIOLET),
-			rate = 20,
-			lifetime = 0.3,
-			size = { { 0, 0.22 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 25,
-			spark = true,
-			low = "skip",
-		},
-	},
-	core = { color = PINK, size = 0.7 }, -- fallback only
-}
+-- Non-emitter layer (light, screen): size = size_studs, anchor optional.
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
 
--- Launch: anticipation 0-80 ms (inward gather), star flare at the die.
-M01.launch = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, PINK, LILAC),
-			burst = 6,
-			lifetime = 0.08,
-			size = { { 0, 0.28 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			speed = { 4, 8 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			spark = true,
-			low = "skip",
-		},
-		flare = {
-			kind = "emitter",
-			texture = "star",
-			color = fade(WHITE, PINK, LILAC),
-			burst = 1,
-			lifetime = 0.12,
-			size = { { 0, 0.5 }, { 0.4, 1.8 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 } },
-			lightEmission = 1,
-			flash = true,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "gather" },
-		{ t = 60, layer = "flare" },
-	},
-}
+local function SOFT(a: number, b: number, c: number)
+	return { { 0, a }, { 0.5, b }, { 1, c } }
+end
 
--- Hit: 0 ms crisp star, +100 ms larger star + soft glow, +300 ms pale ghost gone (sheet).
-M01.impact = {
-	layers = {
-		flash = {
-			kind = "highlight",
-			color = PINK,
-			dur = 90,
-			fill = { { 0, 0.55 }, { 90, 1 } },
-			outline = { { 0, 0.5 }, { 90, 1 } },
-			low = "skip",
-		},
-		hit = {
-			kind = "emitter",
-			texture = "star",
-			color = fade(WHITE, WHITE, PINK),
-			burst = 1,
-			lifetime = 0.07,
-			size = { { 0, 1.6 }, { 0.5, 2.2 }, { 1, 1.8 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			lightEmission = 1,
-			flash = true,
-		},
-		grow = { -- larger star that fades into the ghost
-			kind = "emitter",
-			texture = "star",
-			color = fade(PINK, LILAC, VIOLET),
-			burst = 1,
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
+
+local function light(id: string, tier: string, at: number, dur: number, range: number, peak: number, alphaC: string)
+	return plain(
+		id,
+		"LIGHT",
+		"light",
+		tier,
+		at,
+		dur,
+		{ range, peak, 1 },
+		{ PINK },
+		"easeInOut",
+		alphaC,
+		{ anchor = "die" }
+	)
+end
+
+-- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.3.
+local function flash(id: string, at: number, dur: number, s: number)
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, FLASHC, "easeOut", "decay", {
+		count = 1,
+		lifetime = dur / 1000,
+		size_start = 0.5 * s,
+		alpha_keys = SOFT(0.35, 0.5, 1),
+	})
+end
+
+-- The star: Star4 with an unequal spin so it never reads as an equal-armed plus. Rises, holds, fades.
+local function star(id: string, role: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_keys = { { 0, 0.5 * s }, { 0.4, s }, { 1, 0.75 * s } },
+		rot = { 8, 38 },
+		rot_speed = { -40, -15 },
+		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, role, "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
+end
+
+local function glow(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
+		alpha_keys = SOFT(0.45, 0.6, 1),
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
+end
+
+-- Flat ring lying on the ground plane (flat Disc-style emitter, lifted so it does not sink into the floor plate).
+local function ring(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s0: number,
+	s1: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		orient = FLAT.orient,
+		speed = FLAT.speed,
+		spread = FLAT.spread,
+		size_keys = { { 0, s0 }, { 1, s1 } },
+		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+		att_offset = { 0, 0.6, 0 },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "RING", "RingThin", tier, at, dur, s1, colors, "outCubic", "linearOut", t)
+end
+
+-- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Normal keeps the drawn six (flash, star, ghost, glow, motes, smoke, no ring);
+-- heavy / boss swap the motes for a flat violet ring (the note drops the motes there) and drop the light + nudge (cap).
+local function hit(sfx: string, durMs: number, k: number, withRing: boolean)
+	local ghostMs = math.floor(260 + 50 * (k - 1) + 0.5)
+	local gs = if k > 1.5 then 4.4 elseif k > 1 then 3.2 else 2.6
+	local gl = if k > 1.5 then 6.8 elseif k > 1 then 6.2 else 4.5
+	local layers = {
+		flash("hit_flash" .. sfx, 0, 90, 2.6 * k),
+		star("hit_star" .. sfx, "CORE", "low", 0, 100, (if k > 1.5 then 2.8 elseif k > 1 then 1.9 else 1.6)),
+		star("hit_ghost" .. sfx, "CORE", "full", 40, ghostMs, gs, {
+			size_keys = { { 0, 0.5 * gs }, { 0.35, gs }, { 1, 1.05 * gs } },
+			rot = { 14, 44 },
+			rot_speed = { 15, 40 },
+			alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+		}),
+		glow("hit_glow" .. sfx, "low", 40, ghostMs, gl, if k > 1.5 then DEEP else GLOWC),
+	}
+	if withRing then
+		table.insert(
+			layers,
+			ring("hit_ring" .. sfx, "full", 0, math.floor(250 + 100 * (k - 1) + 0.5), 1.0, 2.5 * k, RIM, {
+				count = 1,
+			})
+		)
+	else
+		table.insert(
+			layers,
+			em("hit_motes" .. sfx, "SPARKS", "HardGlow", "full", 0, 300, 0.55, RAMP, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.3,
+				speed_range = { 8, 16 },
+				spread = 180,
+				drag = 5,
+				squash = 0,
+				size_keys = { { 0, 0.12 }, { 1, 0.1 } },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
+			})
+		)
+	end
+	table.insert(
+		layers,
+		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 300, 1.2 * k, SMOKE, "outCubic", "linearOut", {
+			count = 2,
 			lifetime = 0.3,
-			size = { { 0, 1.8 }, { 0.35, 3.2 }, { 1, 3.4 } },
-			transparency = { { 0, 0.25 }, { 0.35, 0.5 }, { 1, 1 } },
-			lightEmission = 0.8,
-			flash = true,
-		},
-		glow = { -- big soft radial glow
-			kind = "emitter",
-			texture = "glow",
-			color = fade(PINK, LILAC, VIOLET),
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 2.0 }, { 0.4, 5.4 }, { 1, 6.0 } },
-			transparency = { { 0, 0.4 }, { 0.4, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		motes = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, PINK, VIOLET),
-			burst = 6,
-			lifetime = { 0.15, 0.3 },
-			size = { { 0, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 8, 16 },
+			speed_range = { 0.3, 1.2 },
 			spread = 180,
-			drag = 5,
-			spark = true,
-			low = "halve",
-		},
-		smoke = { -- dark layer under the glow so the hit reads on bright ground (A6 section 4)
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = INDIGO,
-			burst = 2,
-			lifetime = 0.4,
-			size = { { 0, 1.0 }, { 0.5, 2.4 }, { 1, 3.0 } },
-			transparency = { { 0, 0.6 }, { 0.3, 0.7 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			lightEmission = 0,
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "hit" },
-		{ t = 0, layer = "motes" },
-		{ t = 40, layer = "grow" },
-		{ t = 40, layer = "glow" },
-		{ t = 50, layer = "smoke" },
-	},
-}
+			rot = { 0, 360 },
+			size_keys = { { 0, 0.6 * k }, { 0.5, 1.2 * k }, { 1, 1.0 } },
+			alpha_keys = { { 0, 0.8 }, { 0.6, 0.85 }, { 1, 1 } },
+			neon = false,
+		})
+	)
+	return { dur_ms = durMs, layers = layers }
+end
 
--- Critical (server Critical flag, played in addition to impact): bigger star, >= 8 unequal rays, violet glow, label.
-M01.crit = {
-	layers = {
-		star = {
-			kind = "emitter",
-			texture = "star",
-			color = fade(WHITE, PINK, LILAC),
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 2.5 }, { 0.3, 4.8 }, { 1, 5.0 } },
-			transparency = { { 0, 0.05 }, { 0.4, 0.35 }, { 1, 1 } },
-			lightEmission = 1,
-			flash = true,
+-- Singularity aura: a violet halo over the die + a pink crown star, one phase per beat (ids carry the phase).
+local function sing(phase: string)
+	local at = { 0, 0.9, 0 }
+	if phase == "start" then
+		return {
+			name = "sing_start",
+			dur_ms = 400,
+			layers = {
+				glow(
+					"sing_aura",
+					"low",
+					0,
+					400,
+					3.6,
+					{ VIO, VIO, IND },
+					{ att_offset = at, alpha_keys = SOFT(0.65, 0.55, 1) }
+				),
+				star("sing_crown", "CORE", "low", 0, 400, 1.4, { att_offset = { 0, 1.2, 0 } }),
+				ring("sing_rim", "full", 0, 400, 1.6, 4.4, RIM, { att_offset = at }),
+			},
+		}
+	elseif phase == "loop" then
+		return {
+			name = "sing_loop",
+			dur_ms = 1000,
+			loop = true,
+			layers = {
+				em(
+					"sing_aura_loop",
+					"GLOW",
+					"SoftGlow",
+					"low",
+					0,
+					1000,
+					3.6,
+					{ VIO, VIO, IND },
+					"easeInOut",
+					"pulse",
+					{
+						count = 2,
+						rate = 4,
+						lifetime = 1.8,
+						size_start = 2.6,
+						att_offset = at,
+						alpha_keys = SOFT(0.7, 0.55, 0.7),
+					}
+				),
+				em("sing_crown_loop", "CORE", "Star4", "low", 0, 1000, 1.4, RAMP, "easeInOut", "pulse", {
+					count = 2,
+					rate = 4,
+					lifetime = 1.4,
+					size_start = 1.0,
+					rot = { 8, 38 },
+					rot_speed = { -14, -8 },
+					att_offset = { 0, 1.2, 0 },
+					alpha_keys = SOFT(0.4, 0.25, 0.4),
+				}),
+			},
+		}
+	end
+	return {
+		name = "sing_end",
+		dur_ms = 300,
+		layers = {
+			glow("sing_aura_end", "low", 0, 300, 3.6, { VIO, VIO, IND }, {
+				att_offset = at,
+				size_keys = { { 0, 3.6 }, { 1, 1.0 } },
+				alpha_keys = SOFT(0.55, 0.7, 1),
+			}),
+			star("sing_crown_end", "CORE", "low", 0, 300, 1.4, {
+				att_offset = { 0, 1.2, 0 },
+				size_keys = { { 0, 1.4 }, { 1, 0.4 } },
+			}),
 		},
-		glow = { -- violet glow around the enemy
-			kind = "emitter",
-			texture = "glow",
-			color = fade(LILAC, VIOLET, INDIGO),
-			burst = 1,
-			lifetime = 0.4,
-			size = { { 0, 3.0 }, { 0.4, 7.5 }, { 1, 8.0 } },
-			transparency = { { 0, 0.35 }, { 0.4, 0.55 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		rays = { -- 10 unequal rays: sparkle quads stretched along their velocity
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, PINK, VIOLET),
-			burst = 10,
-			lifetime = { 0.15, 0.3 },
-			size = { { 0, 1.0 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 10, 26 },
-			spread = 180,
-			drag = 5,
-			squash = -0.85,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		flash = {
-			kind = "highlight",
-			color = LILAC,
-			dur = 160,
-			fill = { { 0, 0.4 }, { 160, 1 } },
-			outline = { { 0, 0.3 }, { 160, 1 } },
-			low = "skip",
-		},
-		label = {
-			kind = "text",
-			dur = 900,
-			color = PINK,
-			format = function(ctx: any): string?
-				return M01.damageText(ctx.damage)
-			end,
+	}
+end
+
+M01.beats = {
+	-- Idle (2000 loop): the tilted orbit swoosh turns at 60 deg/s over the die, motes drift, a glint on the top-face star.
+	idle = {
+		dur_ms = 2000,
+		loop = true,
+		layers = {
+			light("idle_light", "full", 0, 2000, 5.0, 0.45, "pulse"),
+			em("idle_orbit", "RING", "RingThin", "low", 0, 2000, 4.5, { VIO, LILAC, PINK }, "linearOut", "snap", {
+				count = 1,
+				rate = 3,
+				lifetime = 2,
+				size_start = 4.5,
+				flat = true,
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				rot = { 11, 37 },
+				rot_speed = { 50, 70 },
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.35, 0.3, 0.45),
+			}),
+			em("idle_motes", "SPARKS", "HardGlow", "full", 0, 2000, 0.4, RAMP, "linearOut", "linearOut", {
+				count = 1,
+				rate = 3,
+				lifetime = 0.9,
+				speed_range = { 0.3, 0.8 },
+				spread = 180,
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.4 }, { 1, 0.12 } },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			em("idle_glint", "SPARKS", "Star4", "low", 0, 2000, 0.8, RAMP, "easeInOut", "pulse", {
+				count = 1,
+				rate = 2,
+				lifetime = 1.2,
+				size_start = 0.6,
+				rot = { 8, 38 },
+				rot_speed = { -20, -10 },
+				att_offset = { 0, 1.1, 0 },
+				alpha_keys = SOFT(0.45, 0.2, 0.45),
+			}),
+			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 2.4, { VIO, VIO, IND }, "linearOut", "snap", {
+				rate = 3,
+				lifetime = 1.6,
+				size_start = 2.4,
+				flat = true,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.75, 0.6, 0.75),
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "star" },
-		{ t = 0, layer = "glow" },
-		{ t = 20, layer = "rays" },
-		{ t = 60, layer = "label" },
+	-- Fire (180): small stars gather into the die top (0-150), the flare peaks at 60, the bolt leaves.
+	fire = {
+		dur_ms = 180,
+		layers = {
+			em("fire_gather", "SPARKS", "Star4", "low", 0, 150, 0.8, RAMP, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.15,
+				speed_range = { 4, 8 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1, 0 },
+				rot = { 8, 52 },
+				rot_speed = { -120, 120 },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+			}),
+			glow(
+				"fire_glow",
+				"low",
+				0,
+				150,
+				2.8,
+				GLOWC,
+				{ att_offset = { 0, 1, 0 }, size_start = 1.0, lifetime = 0.15, count = 2 }
+			),
+			flash("fire_flare", 60, 120, 2.4),
+			star("fire_star", "CORE", "full", 60, 120, 2.2, { att_offset = { 0, 1, 0 } }),
+			light("fire_light", "full", 0, 180, 6.0, 1.2, "easeOut"),
+		},
+	},
+	-- Flight (300): steady star head + halo on the orb (locked), streak left in the world (unlocked, Back only), shed motes.
+	flight = {
+		dur_ms = 300,
+		layers = {
+			em("flight_star", "CORE", "Star4", "low", 0, 300, 1.8, RAMP, "snap", "linearOut", {
+				rate = 45,
+				lifetime = 0.12,
+				size_start = 1.6,
+				locked_to_part = true,
+				rot = { 8, 38 },
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.8, GLOWC, "snap", "linearOut", {
+				rate = 24,
+				lifetime = 0.2,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.5, 0.65, 1),
+			}),
+			em("flight_streak", "TRAIL", "Streak", "low", 0, 300, 2.6, RAMP, "linearOut", "linearOut", {
+				rate = 40,
+				lifetime = 0.3,
+				speed_range = { 1, 3 },
+				spread = 4,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Back",
+				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+			}),
+			em("flight_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.5, RAMP, "linearOut", "linearOut", {
+				rate = 20,
+				lifetime = 0.3,
+				speed_range = { 0.5, 2 },
+				spread = 25,
+				emit_dir = "Back",
+				squash = 0,
+				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			light("flight_light", "full", 0, 300, 6.0, 1.0, "easeInOut"),
+		},
+	},
+	hit = {
+		normal = hit("", 350, 1, false),
+		heavy = hit("_heavy", 400, 1.35, true),
+		boss = hit("_boss", 560, 1.7, true),
+	},
+	ability = {
+		-- [1] crit (server Critical): the normal hit plays too; star to 6 studs, violet glow, 10 unequal rays, flash, light + tint.
+		{
+			name = "crit",
+			dur_ms = 450,
+			layers = {
+				star(
+					"crit_star",
+					"CORE",
+					"low",
+					0,
+					300,
+					6.0,
+					{ size_keys = { { 0, 2.8 }, { 0.35, 6.0 }, { 1, 5.0 } } }
+				),
+				glow("crit_glow", "full", 0, 400, 11.0, DEEP, { size_keys = { { 0, 3.5 }, { 0.4, 10 }, { 1, 11 } } }),
+				em("crit_rays", "SPARKS", "Streak", "low", 20, 280, 1.4, RAMP, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.3,
+					speed_range = { 10, 26 },
+					spread = 180,
+					drag = 5,
+					squash = -0.85,
+					orient = "VelocityParallel",
+					size_keys = { { 0, 1.4 }, { 0.5, 1.0 }, { 1, 0.2 } },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+				}),
+				flash("crit_flash", 0, 160, 4.5),
+				light("crit_light", "full", 0, 250, 6.0, 1.4, "easeOut"),
+				plain("crit_tint", "SCREEN", "screen", "full", 0, 300, { 0.25, 0.1, 0.25 }, { VIO }, "pulse", "pulse"),
+			},
+		},
+		-- [2] sweep (lane): a star + halo + 8 streaks leave the struck enemy at 25 studs/s down the lane (emit_dir Front of a
+		-- cf that looks away from the die); the streaks fan from 8 to 24 studs/s so they trail the head.
+		{
+			name = "sweep",
+			dur_ms = 900,
+			layers = {
+				em("sweep_star", "CORE", "Star4", "low", 0, 800, 2.4, RAMP, "linearOut", "linearOut", {
+					count = 1,
+					lifetime = 0.9,
+					speed = 25,
+					spread = 0,
+					emit_dir = "Front",
+					size_keys = { { 0, 2.4 }, { 1, 2.0 } },
+					rot = { 8, 38 },
+					rot_speed = { -40, -15 },
+					alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
+				}),
+				em(
+					"sweep_trail",
+					"TRAIL",
+					"Streak",
+					"low",
+					0,
+					800,
+					2.7,
+					{ LILAC, VIO, VIO },
+					"linearOut",
+					"linearOut",
+					{
+						count = 6,
+						lifetime = 0.8,
+						speed_range = { 8, 24 },
+						spread = 2,
+						emit_dir = "Front",
+						squash = -0.5,
+						orient = "VelocityParallel",
+						alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
+					}
+				),
+				em("sweep_glow", "GLOW", "SoftGlow", "full", 0, 800, 3.0, GLOWC, "linearOut", "linearOut", {
+					count = 1,
+					lifetime = 0.9,
+					speed = 25,
+					spread = 0,
+					emit_dir = "Front",
+					alpha_keys = SOFT(0.45, 0.65, 1),
+				}),
+			},
+		},
+		sing("start"),
+		sing("loop"),
+		sing("end"),
+	},
+	-- Merge (1400): four corner stars gather in (0-500), flash at 500, ground ring then the echo ring, fading motes, tint.
+	merge = {
+		dur_ms = 1400,
+		layers = {
+			em("md_stars_in", "SPARKS", "Star4", "low", 0, 500, 1.0, RAMP, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.5,
+				speed_range = { 4, 5 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1.4, 0 },
+				rot = { 8, 52 },
+				rot_speed = { -90, 90 },
+				size_keys = { { 0, 1.0 }, { 1, 0.5 } },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+			}),
+			flash("md_flash", 500, 120, 5.0),
+			ring("mb_ground_ring", "full", 0, 500, 0.8, 5.5, RIM, { lifetime = 0.5 }),
+			ring("md_echo_ring", "low", 620, 780, 1.0, 4.0, { LILAC, VIO, IND }, { lifetime = 0.78 }),
+			em("md_fade_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
+				rate = 8,
+				lifetime = 0.9,
+				speed_range = { 0.5, 1.5 },
+				spread = 40,
+				emit_dir = "Top",
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.5 }, { 1, 0.12 } },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.05, 0.25 }, { VIO }, "pulse", "pulse"),
+		},
+	},
+	-- Summon (500): the star pops in (0-350), a light column rises, motes, sparkle, flat base ring, glow.
+	summon = {
+		dur_ms = 500,
+		layers = {
+			star("star_pop", "CORE", "low", 0, 350, 3.0, {
+				att_offset = { 0, 1.4, 0 },
+				size_keys = { { 0, 0.8 }, { 0.4, 3.0 }, { 1, 2.4 } },
+			}),
+			em("motes", "SPARKS", "HardGlow", "full", 0, 400, 0.5, RAMP, "linearOut", "linearOut", {
+				count = 8,
+				lifetime = 0.4,
+				speed_range = { 3, 8 },
+				spread = 180,
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
+			}),
+			em("pillar", "CORE", "Streak", "full", 0, 400, 4.0, RAMP, "outCubic", "linearOut", {
+				count = 3,
+				lifetime = 0.4,
+				speed_range = { 3, 7 },
+				spread = 10,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				emit_dir = "Top",
+				att_offset = { 0, 0.8, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+			}),
+			em("sparkle", "SPARKS", "Sparkle4", "full", 200, 300, 0.6, RAMP, "linearOut", "linearOut", {
+				count = 10,
+				lifetime = 0.3,
+				speed_range = { 3, 8 },
+				spread = 180,
+				att_offset = { 0, 1.2, 0 },
+				rot = { 8, 52 },
+				rot_speed = { -90, 90 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+			}),
+			ring("summon_base_ring", "low", 0, 400, 0.8, 4.0, RIM, { lifetime = 0.4 }),
+			glow("sum_glow", "full", 0, 350, 3.2, GLOWC, { att_offset = { 0, 1.1, 0 } }),
+		},
 	},
 }
 

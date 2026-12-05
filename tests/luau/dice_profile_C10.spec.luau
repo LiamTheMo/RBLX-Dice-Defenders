@@ -5,7 +5,8 @@ local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Con
 local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
-local C10 = require(Effects.Dice.Profiles.C10)
+-- The live C10 is schema 2 (dicevfxprofiles.spec); this keeps the old emitter-style profile as a fixture.
+local C10 = require(game:GetService("ServerStorage").TestSupport.LegacyC10)
 
 local PHASES = { launch = C10.launch, impact = C10.impact, proc = C10.proc, status = C10.status, merge = C10.merge }
 

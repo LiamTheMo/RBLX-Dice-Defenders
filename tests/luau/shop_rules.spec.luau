@@ -41,7 +41,7 @@ end
 
 test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local want = {
-		Starter = { "Robux", 399 },
+		Starter = { "Robux", 99 },
 		MythBundle = { "Robux", 499 },
 		Gems400 = { "Robux", 99 },
 		Gems1200 = { "Robux", 249 },
@@ -50,7 +50,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		Gold5k = { "Robux", 49 },
 		Gold20k = { "Robux", 179 },
 		Gold60k = { "Robux", 499 },
-		TabCommon10 = { "Gems", 100 },
+		TabCommon10 = { "Robux", 19 },
 		TabRare10 = { "Robux", 49 },
 		TabEpic5 = { "Robux", 149 },
 		TabLeg1 = { "Robux", 149 },
@@ -72,6 +72,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		Gold5k = 3738128920,
 		Gold20k = 3738128935,
 		Gold60k = 3738128953,
+		TabCommon10 = 3740224431,
 		TabRare10 = 3738128967,
 		TabEpic5 = 3738128995,
 		TabLeg1 = 3738129094,
@@ -87,7 +88,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
-		expectEq(o.ProductId, created[o.Id], o.Id .. " product id (every Robux offer has one; the Gems offer has none)")
+		expectEq(o.ProductId, created[o.Id], o.Id .. " product id (every offer is Robux and has one)")
 	end
 	for id, product in created do
 		expect(ShopConfig.ByProduct[product] == ShopConfig.ById[id], id .. " maps from its product")
@@ -110,28 +111,12 @@ test("Shape: a string of 1..16 bytes", function()
 	expect(not Shop.Shape(nil), "nil")
 end)
 
-test("Buy: a currency offer charges the exact price once and grants once", function()
-	local p = profile(0, 250)
-	local ok = Shop.Buy(p, "TabCommon10")
-	expect(ok and p.Gems == 150 and p.Items.TabletCommon == 10, "100 Gems, +10 Common Tablets")
-	expect(next(p.Purchases) == nil, "unlimited offers do not count")
-	local exact = profile(0, 100)
-	expect(Shop.Buy(exact, "TabCommon10") and exact.Gems == 0, "exactly the price is enough")
-end)
-
-test("Buy: UnknownOffer, NotAvailable, Insufficient and Overflow leave the profile deep-equal", function()
-	refused(profile(1000, 1000), "Nope", "UnknownOffer")
-	for _, id in { "Starter", "Gems400", "MythBundle", "Gold5k", "RollPot1", "TabLeg1" } do
-		refused(profile(1e9, 1e9), id, "NotAvailable") -- Robux offers never go through Buy
+-- No offer is bought with Gems or Gold at the moment (a merchant is planned): Buy refuses every one and charges nothing.
+test("Buy: every offer is Robux, so the Buy remote refuses all of them untouched", function()
+	for _, o in ShopConfig.Offers do
+		refused(profile(1e9, 1e9), o.Id, "NotAvailable")
 	end
-	refused(profile(1000, 99), "TabCommon10", "Insufficient")
-	local full = profile(0, 1000)
-	full.Items.TabletCommon = 1e9
-	refused(full, "TabCommon10", "Overflow")
-	local corrupt = profile(0, 1000)
-	corrupt.Items = nil
-	local ok = Shop.Buy(corrupt, "TabCommon10")
-	expect(not ok and corrupt.Gems == 1000, "a corrupt stored table refuses and does not charge")
+	refused(profile(1000, 1000), "Nope", "UnknownOffer")
 end)
 
 test("economy: a currency offer never turns into more of a currency; only Robux offers grant Gold or Gems", function()

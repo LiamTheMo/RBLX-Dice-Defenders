@@ -1,525 +1,687 @@
 --!strict
--- M02 Eclipse, particle-emitter style (R-044, research A6). Source: _RD/dice/M02/study.md section 6, sheet M02-eclipse.png.
--- EMITTER ONLY: no neon mesh layer anywhere (travel has no `core`, no Fx_* mesh, no status mesh).
--- MODERATION R-005: the corona and the merge flash are SMOOTH RINGS and SOFT BLOOM. No spokes, no star meshes, no black
--- sun (the lane dim is a soft cloud, never a hard disc), and the sheet's merge-flash ray streaks are NOT copied. For that
--- reason no `sparkles` (8-point star), `flare` (rays) or `star` texture is used anywhere in this profile. Flame tongues
--- are irregular: `fire` cloud particles with ranged lifetime/speed/rotation, unequal by construction.
--- Dominant shape: the gold ring (corona rim); secondary (halo, dim cloud, embers) <= 40%. Hues: gold #F5C542 / #FCD446 /
--- #FFE56A + orange #FF9F1C + near-black navy #0B0B1E neutral (the buff marker adds its own red, a separate effect).
--- Colour over life: pale gold -> gold -> orange/dark. Sizes authored for a 4-stud die (k = dieSize / 4).
--- Phases (all server-keyed, cosmetic only, never change damage):
---   travel   projectile: near-black navy disc + thin gold rim ring + soft glow + gold-to-orange ember comet (4 emitters).
---   launch   anticipation 0-80 ms inward gold motes, soft gold flare at the die.
---   impact   soft gold glow + round flash 1-2 frames, orange flame flecks, orange ground ring 3.4, gold highlight.
---   proc     the 15 s Eclipse cycle on the server markers: Ec0 (telegraph start), EcOn, EcOff. eclipsePhase(radius, windowS)
---            t = 0 at Ec0: telegraph 400 ms (dim cloud ramps in, corona ring expands from the die to the radius),
---            active windowS (5 s): held rim + halo, pulse each second, rising embers; fade 500 ms. 400+5000+500+9100 = 15 s.
---   pre      the 2 celestial rings orbiting the die (held until the caller cancels; sold/merged/removed).
---   status   enemy marker on each shot that carries the server Ecl flag: red glow + label "+N%" from ctx.bonus (server
---            bonus for the class, bossBonus for Brute/Boss, never the sheet's +50% / +25%). statusFor(boss) dims it for bosses.
---   merge    eclipse flash on a pip increase: soft golden bloom + smooth ring + embers, no rays.
--- Tiers: T1 proc/merge, T2 impact (Low halves sparks, skips halo/dim/gather); reduced motion drops `spark` layers and keeps
--- flashes >= 0.4 transparent; caller passes radius 6 and a 150 ms-style fast fade (windowS unchanged) when reduced.
--- The eclipse timer arc (grey track, gold fill, fills in cooldown) stays in the existing UI: a shrinking arc is not an
--- emitter shape (fw_requests M02). Needs Studio for the look; see tests/luau/dice_profile_M02.spec.luau for what is covered.
-
-local WHITE = Color3.fromHex("FFF3C4") -- warm near-white core (sheet ECL_WHITE)
-local PALE = Color3.fromHex("FFE56A")
-local YELLOW = Color3.fromHex("FCD446")
-local GOLD = Color3.fromHex("F5C542")
-local ORANGE = Color3.fromHex("FF9F1C")
-local EMBER = Color3.fromHex("C2570A") -- orange darkened ~40%, shifted toward red (end of life)
-local NAVY = Color3.fromHex("0B0B1E") -- projectile disc and the dim cloud
-local BROWN = Color3.fromHex("5A3A08") -- gold darkened under bright ground
-local RED = Color3.fromHex("E86A66") -- sheet buff glow
-local RED_DEEP = Color3.fromHex("8E2630")
-local BOSS_RED = Color3.fromHex("9F3A48") -- sheet boss glow, dimmer
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.35, mid }, { 1, to } }
-end
-
+-- M02 Eclipse (Mythic), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (eclipse every 15 s,
+-- 5 s window, +50% / +25% bonus); nothing here gates a reward or damage. Source: spec M02-eclipse.md +
+-- _work_vfx\dice\M02\study.json, emitter_build.md. Zero meshes: the navy sun disc is a non-neon HardGlow (dark under bright),
+-- the gold rim / corona are flat RingThin / RingThick emitters, halos and the lane dim are SoftGlow, the sunburst is a short
+-- VelocityParallel Streak fan, embers are Ember, smoke is a short Wisp2.
+-- Palette (note hex, no white): #FFE56A pale, #F5C542 gold, #FF9F1C orange, #C2570A / #5A3A08 dark tails, #0B0B1E navy disc /
+-- lane dim (never a hard black sun), #4A4A52 hit smoke. No red anywhere (W-097). Mythic: <= 6 layers / <= 6 emitters per beat.
+-- Staging: the Eclipse cycle is ability[1] "telegraph" (400 ms), [2] "active" (5000 ms, pulses client-timed), [3] "fade"
+-- (500 ms); status start / loop / stop is the Ecl-boosted shot marker; see emitter_build.md for what the wiring must send.
 local M02 = {}
 
+local PALE, GOLD, ORANGE, EMBER, BROWN, NAVY, GREY =
+	"#FFE56A", "#F5C542", "#FF9F1C", "#C2570A", "#5A3A08", "#0B0B1E", "#4A4A52"
+local RAMP = { PALE, GOLD, ORANGE } -- embers, rays, rims
+local GLOWC = { GOLD, ORANGE, EMBER } -- glows: bright soft start, orange-ember tail
+local HALO = { GOLD, ORANGE, BROWN } -- big halos: end dark gold so they fade without a hard edge
+local DARK = { NAVY, NAVY, NAVY } -- sun disc / lane dim
+local SMOKE = { GREY, GREY, GREY }
+local RIM = { PALE, GOLD, ORANGE } -- rings keep one bright SOFT stop
+local FLASHC = { PALE, GOLD }
+
+M02.schema = 2
 M02.id = "M02"
 M02.name = "Eclipse"
--- Server cycle (Config\Dice M02.eclipse + MythicSecret TELEGRAPH/fade); the live window comes from the markers.
-M02.telegraphMs = 400
-M02.windowMs = 5000
-M02.fadeMs = 500
-M02.cooldownMs = 9100
-M02.radius = 9 -- corona radius (studs); reduced motion 6
-M02.reducedRadius = 6
+M02.palette = { hot = PALE, mid = GOLD, cool = NAVY }
 
--- Popup label from the server bonus fraction (class ramp; boss uses bossBonus). nil when the server sent no number.
-function M02.bonusText(bonus: number?): string?
-	if type(bonus) ~= "number" or bonus <= 0 then
-		return nil
-	end
-	return ("+%d%%"):format(math.floor(bonus * 100 + 0.5))
-end
-
--- Projectile: dark disc + thin gold rim + soft glow + comet. Flight is the window of every rate layer; the server Flight
--- stamp wins. Neon `core` is only the engine fallback the framework requires when emitters cannot play; none is declared.
-M02.travel = {
-	speed = 70, -- fallback only
-	emitters = {
-		{ -- near-black navy disc (normal blend, so it reads as dark on any ground)
-			kind = "emitter",
-			texture = "dot",
-			color = NAVY,
-			rate = 24,
-			lifetime = 0.1,
-			size = { { 0, 0.9 }, { 1, 0.8 } },
-			transparency = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 1 } },
-			lightEmission = 0,
-			lockedToPart = true,
-		},
-		{ -- thin gold rim ring around the disc (outline texture)
-			kind = "emitter",
-			texture = "vortex",
-			color = fade(YELLOW, GOLD, ORANGE),
-			rate = 20,
-			lifetime = 0.12,
-			size = { { 0, 1.35 }, { 1, 1.25 } },
-			transparency = { { 0, 0.05 }, { 0.8, 0.2 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			lightEmission = 1,
-			lockedToPart = true,
-		},
-		{ -- soft gold glow behind the disc
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, GOLD, ORANGE),
-			rate = 14,
-			lifetime = 0.25,
-			size = { { 0, 2.0 }, { 1, 0.7 } },
-			transparency = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "skip",
-		},
-		{ -- comet: ember flecks stretched along the path, left in the world (no Trail object)
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(YELLOW, ORANGE, EMBER),
-			rate = 45,
-			lifetime = { 0.25, 0.4 },
-			size = { { 0, 0.6 }, { 0.5, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 8,
-			squash = -0.9,
-			orientation = "VelocityParallel",
-			lightEmission = 0.9,
-			spark = true,
-			low = "halve",
-		},
-	},
-}
-
--- Launch: anticipation 0-80 ms (inward gold motes), soft gold flare at the die.
-M02.launch = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, GOLD, ORANGE),
-			burst = 6,
-			lifetime = 0.08,
-			size = { { 0, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			speed = { 4, 8 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			spark = true,
-			low = "skip",
-		},
-		flare = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, GOLD, ORANGE),
-			burst = 1,
-			lifetime = 0.12,
-			size = { { 0, 0.5 }, { 0.4, 1.8 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 } },
-			flash = true,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "gather" },
-		{ t = 60, layer = "flare" },
-	},
-}
-
--- Hit: 0 ms round flash (brightest, 1-2 frames) + gold highlight; +20 ms soft gold glow 2.2 and flecks; +40 ms orange
--- ground ring 3.4 (300 ms); soft glow gone by +300 ms. Round shapes only, no star.
-M02.impact = {
-	layers = {
-		flash = {
-			kind = "highlight",
-			color = GOLD,
-			dur = 90,
-			fill = { { 0, 0.5 }, { 90, 1 } },
-			outline = { { 0, 0.5 }, { 90, 1 } },
-			low = "skip",
-		},
-		core = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, PALE, GOLD),
-			burst = 1,
-			lifetime = 0.06,
-			size = { { 0, 1.2 }, { 0.5, 2.4 }, { 1, 1.6 } },
-			transparency = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
-			lightEmission = 1,
-			flash = true,
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, GOLD, ORANGE),
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 1.2 }, { 0.4, 2.2 }, { 1, 2.6 } },
-			transparency = { { 0, 0.3 }, { 0.4, 0.55 }, { 1, 1 } },
-			flash = true,
-		},
-		ring = { -- orange ground ring (faint texture: stacked x2)
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(YELLOW, ORANGE, EMBER),
-			burst = 2,
-			lifetime = 0.3,
-			size = { { 0, 0.4 }, { 0.5, 3.0 }, { 1, 3.4 } },
-			transparency = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			flash = true,
-		},
-		flecks = { -- 8 orange flame flecks
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(YELLOW, ORANGE, EMBER),
-			burst = 8,
-			lifetime = { 0.2, 0.4 },
-			size = { { 0, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 10, 20 },
-			spread = 180,
-			drag = 5,
-			squash = -0.6,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		smoke = { -- dark layer under the glow so the hit reads on bright ground (A6 section 4)
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = BROWN,
-			burst = 2,
-			lifetime = 0.4,
-			size = { { 0, 0.9 }, { 0.5, 2.0 }, { 1, 2.5 } },
-			transparency = { { 0, 0.6 }, { 0.3, 0.7 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			lightEmission = 0,
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "core" },
-		{ t = 20, layer = "glow" },
-		{ t = 20, layer = "flecks" },
-		{ t = 40, layer = "ring" },
-		{ t = 50, layer = "smoke" },
-	},
-}
-
--- The Eclipse cycle on the server markers. radius = corona radius in studs (server/config 9, reduced motion 6);
--- windowS = server window seconds (5). ctx.cf = the die's ground point with world up (rings lie flat), dieSize 4 gives
--- k = 1 so sizes are world studs; this is the one place a particle exceeds 8 studs because it IS the area (A6 section 3).
--- Timeline t = 0 at Ec0. Late event: pass ctx.ageMs = now - Ec0 and the cycle catches up, never replays from zero.
-function M02.eclipsePhase(radius: number, windowS: number)
-	local r = math.max(radius, 1)
-	local d = 2 * r
-	local on = M02.telegraphMs / 1000 -- window start (s)
-	local off = on + math.max(windowS, 0.5) -- window end (s)
-	local fadeS = M02.fadeMs / 1000
-	return {
-		layers = {
-			dim = { -- soft navy cloud (NOT a disc): ramps in over the telegraph, ends with the fade
-				kind = "emitter",
-				texture = "darkSmoke",
-				color = NAVY,
-				rate = 3,
-				window = { 0, off + fadeS - 0.9 },
-				lifetime = 0.9,
-				size = { { 0, d * 0.8 }, { 1, d * 0.95 } },
-				transparency = { { 0, 1 }, { 0.2, 0.78 }, { 0.75, 0.78 }, { 1, 1 } },
-				rotation = { 0, 360 },
-				rotSpeed = { -6, 6 },
-				lightEmission = 0,
-				low = "skip",
-			},
-			expand = { -- telegraph ring leaves the die across the lane (anticipation, 400 ms)
-				kind = "emitter",
-				texture = "shockwave",
-				color = fade(PALE, GOLD, ORANGE),
-				burst = 2,
-				lifetime = on,
-				size = { { 0, 0.5 }, { 0.4, d * 0.75 }, { 1, d } },
-				transparency = { { 0, 0.25 }, { 0.6, 0.4 }, { 1, 1 } },
-				speed = 0.01,
-				orientation = "VelocityPerpendicular",
-				lightEmission = 1,
-				flash = true,
-			},
-			rim = { -- corona rim: thin bright smooth ring held for the window
-				kind = "emitter",
-				texture = "shockwave",
-				color = fade(YELLOW, GOLD, ORANGE),
-				rate = 3,
-				window = { on, off - 0.3 },
-				lifetime = 0.8,
-				size = { { 0, d }, { 1, d } },
-				transparency = { { 0, 1 }, { 0.25, 0.4 }, { 0.7, 0.45 }, { 1, 1 } },
-				speed = 0.01,
-				orientation = "VelocityPerpendicular",
-				lightEmission = 1,
-				flash = true,
-			},
-			halo = { -- corona halo: wider soft ring, orange, behind the rim
-				kind = "emitter",
-				texture = "shockwave",
-				color = fade(GOLD, ORANGE, EMBER),
-				rate = 2,
-				window = { on, off - 0.3 },
-				lifetime = 0.8,
-				size = { { 0, d * 1.12 }, { 1, d * 1.18 } },
-				transparency = { { 0, 1 }, { 0.3, 0.6 }, { 0.7, 0.65 }, { 1, 1 } },
-				speed = 0.01,
-				orientation = "VelocityPerpendicular",
-				lightEmission = 0.6,
-				flash = true,
-				low = "skip",
-			},
-			pulse = { -- 1 s pulse: ring swells +0.6 studs radius in 300 ms (server pulses 1.4 .. 5.4 s from Ec0)
-				kind = "emitter",
-				texture = "shockwave",
-				color = fade(WHITE, PALE, GOLD),
-				rate = 1,
-				window = { on, off + 0.05 },
-				lifetime = 0.3,
-				size = { { 0, d }, { 1, d + 1.2 } },
-				transparency = { { 0, 0.2 }, { 0.5, 0.45 }, { 1, 1 } },
-				speed = 0.01,
-				orientation = "VelocityPerpendicular",
-				lightEmission = 1,
-				flash = true,
-			},
-			drift = { -- irregular soft flame tongues and embers rising (ranged life/speed, random rotation: unequal)
-				kind = "emitter",
-				texture = "fire",
-				color = fade(YELLOW, ORANGE, EMBER),
-				rate = 8,
-				window = { on, off },
-				lifetime = { 0.6, 1.0 },
-				size = { { 0, 0.4 }, { 0.4, 1.1 }, { 1, 0 } },
-				transparency = { { 0, 1 }, { 0.15, 0.3 }, { 0.7, 0.55 }, { 1, 1 } },
-				speed = { 1, 5 },
-				spread = 40,
-				accel = Vector3.new(0, 2, 0),
-				rotation = { 0, 360 },
-				rotSpeed = { -40, 40 },
-				lightEmission = 0.7,
-				spark = true,
-				low = "halve",
-			},
-		},
-		timeline = {
-			{ t = 0, layer = "dim" },
-			{ t = 0, layer = "expand" },
-			{ t = math.floor(on * 1000), layer = "rim" },
-			{ t = math.floor(on * 1000), layer = "halo" },
-			{ t = math.floor(on * 1000), layer = "pulse" },
-			{ t = math.floor(on * 1000), layer = "drift" },
-		},
-	}
-end
-
-M02.proc = M02.eclipsePhase(M02.radius, M02.windowMs / 1000)
-
--- Celestial rings (die placed, continuous): two thin gold dotted rings orbiting the die, 6.0 / 5.2 studs across for a
--- 4-stud die, 0.25 rev/s (90 deg/s) in opposite turn directions. Held until the caller cancels (sold, merged, removed).
--- A small spread tilts each ring a few degrees off flat (the sheet tilts ~12 deg; a fixed tilt needs a framework option).
-local function celestial(size: number, turn: number, tilt: number): { [string]: any }
-	return {
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
 		kind = "emitter",
-		texture = "vortex",
-		color = fade(YELLOW, GOLD, ORANGE),
-		rate = 1.5,
-		window = { 0, 1 },
-		hold = true,
-		lifetime = 1.6,
-		size = { { 0, size }, { 1, size } },
-		transparency = { { 0, 1 }, { 0.25, 0.45 }, { 0.75, 0.45 }, { 1, 1 } },
-		rotation = { 0, 360 },
-		rotSpeed = turn,
-		speed = 0.01,
-		spread = tilt,
-		orientation = "VelocityPerpendicular",
-		lightEmission = 1,
-		lockedToPart = true,
-		low = "halve",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
 	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
 end
 
-M02.pre = {
-	layers = {
-		ringA = celestial(6.0, 90, 3),
-		ringB = celestial(5.2, -90, 5),
-	},
-	timeline = {
-		{ t = 0, layer = "ringA" },
-		{ t = 0, layer = "ringB" },
-	},
-}
+-- Non-emitter layer (light, screen, decal): size = size_studs, anchor optional.
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
 
--- Enemy marker on a shot with the server Ecl flag. boss = Brute/Boss (server uses bossBonus): dimmer red, fewer motes.
--- ctx.bonus = the server bonus fraction for that enemy kind; ctx.enemy = the part for the highlight.
-function M02.statusFor(boss: boolean)
-	local hue = if boss then BOSS_RED else RED
+local function SOFT(a: number, b: number, c: number)
+	return { { 0, a }, { 0.5, b }, { 1, c } }
+end
+
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
+
+local function light(id: string, tier: string, at: number, dur: number, range: number, peak: number, alphaC: string)
+	return plain(
+		id,
+		"LIGHT",
+		"light",
+		tier,
+		at,
+		dur,
+		{ range, peak, 1 },
+		{ GOLD },
+		"easeInOut",
+		alphaC,
+		{ anchor = "die" }
+	)
+end
+
+-- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.3.
+local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_start = 0.5 * s,
+		alpha_keys = SOFT(0.35, 0.5, 1),
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, FLASHC, "easeOut", "decay", t)
+end
+
+local function glow(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
+		alpha_keys = SOFT(0.45, 0.6, 1),
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
+end
+
+-- Flat ring lying on the ground plane (lifted so it does not sink into the floor plate).
+local function ring(
+	id: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s0: number,
+	s1: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		orient = FLAT.orient,
+		speed = FLAT.speed,
+		spread = FLAT.spread,
+		size_keys = { { 0, s0 }, { 1, s1 } },
+		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+		att_offset = { 0, 0.6, 0 },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "RING", tex, tier, at, dur, s1, colors, "outCubic", "linearOut", t)
+end
+
+-- The navy sun disc: a round, non-neon HardGlow (squash 0 = a full circle, R17). Sits under additive gold layers.
+local function disc(id: string, tier: string, at: number, dur: number, s0: number, s1: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		squash = 0,
+		size_keys = { { 0, s0 }, { 0.4, s1 }, { 1, 0.9 * s1 } },
+		alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } },
+		neon = false,
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "CORE", "HardGlow", tier, at, dur, s1, DARK, "outCubic", "linearOut", t)
+end
+
+local function embers(id: string, tier: string, at: number, dur: number, s: number, n: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.3,
+		speed_range = { 5, 11 },
+		spread = 180,
+		drag = 3,
+		squash = 0,
+		size_keys = { { 0, s }, { 1, 0.15 * s } },
+		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "Ember", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
+end
+
+-- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Six layers: flash, sunburst rays, glow, flecks, flat ring, short smoke.
+-- The dark disc remnant, point light and nudge are dropped for the cap (study layers hit_disc / hit_light / hit_nudge).
+local function hit(sfx: string, durMs: number, k: number, nFleck: number)
+	local ringMs = math.floor(300 + 100 * (k - 1) + 0.5)
+	local glowMs = math.floor(280 + 80 * (k - 1) + 0.5)
 	return {
+		dur_ms = durMs,
 		layers = {
-			flash = {
-				kind = "highlight",
-				color = hue,
-				dur = 220,
-				fill = { { 0, if boss then 0.6 else 0.45 }, { 220, 1 } },
-				outline = { { 0, 0.4 }, { 220, 1 } },
-				low = "skip",
-			},
-			glow = {
-				kind = "emitter",
-				texture = "implosion",
-				color = fade(hue, hue, RED_DEEP),
-				burst = 1,
-				lifetime = 0.5,
-				size = { { 0, 1.5 }, { 0.4, 3.0 }, { 1, 2.4 } },
-				transparency = { { 0, if boss then 0.6 else 0.4 }, { 0.5, 0.7 }, { 1, 1 } },
-				flash = true,
-			},
-			motes = { -- rising red motes: buff
-				kind = "emitter",
-				texture = "dot",
-				color = fade(hue, hue, RED_DEEP),
-				burst = if boss then 2 else 4,
-				lifetime = { 0.4, 0.6 },
-				size = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 0 } },
-				transparency = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
-				speed = { 2, 4 },
-				spread = 25,
-				accel = Vector3.new(0, 3, 0),
-				spark = true,
-				low = "halve",
-			},
-			label = {
-				kind = "text",
-				dur = 600,
-				color = hue,
-				format = function(ctx: any): string?
-					return M02.bonusText(ctx.bonus)
-				end,
-			},
-		},
-		timeline = {
-			{ t = 0, layer = "flash" },
-			{ t = 0, layer = "glow" },
-			{ t = 40, layer = "motes" },
-			{ t = 60, layer = "label" },
+			flash("hit_flash" .. sfx, 0, 90, 1.6 * k),
+			-- sunburst: 4-5 short unequal soft rays out of the core, short (the draft shows 14; fewer reads cleaner on a phone)
+			em("hit_core" .. sfx, "CORE", "Streak", "low", 0, 200, 1.5 * k, RAMP, "linearOut", "linearOut", {
+				count = if k >= 1.7 then 4 else 5,
+				lifetime = 0.2,
+				speed_range = { 2.5 * k, 7 * k },
+				spread = 180,
+				drag = 4,
+				squash = -0.85,
+				orient = "VelocityParallel",
+				size_keys = { { 0, 0.8 * k }, { 0.5, 0.5 * k }, { 1, 0.2 } },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+			}),
+			glow("hit_glow" .. sfx, "low", 20, glowMs, 4.6 * k, GLOWC, { size_start = 1.2 * k }),
+			embers("hit_flecks" .. sfx, "full", 20, 280, 0.7 * k, nFleck, {
+				lifetime = 0.3,
+				speed_range = { 5 * k * (if k >= 1.7 then 0.8 else 1), 12 * k * (if k >= 1.7 then 0.8 else 1) },
+				accel = { 0, -8, 0 },
+			}),
+			ring("hit_ring" .. sfx, "RingThin", "full", 40, ringMs, 0.6, 3.4 * k, RIM, { lifetime = ringMs / 1000 }),
+			em(
+				"hit_smoke" .. sfx,
+				"SMOKE-DUST",
+				"Wisp2",
+				"full",
+				50,
+				math.min(300, durMs - 50),
+				1.8 * k,
+				SMOKE,
+				"outCubic",
+				"linearOut",
+				{
+					count = 2,
+					lifetime = 0.3,
+					speed_range = { 0.3, 1.2 },
+					spread = 180,
+					rot = { 0, 360 },
+					size_keys = { { 0, 0.8 * k }, { 0.5, 1.6 * k }, { 1, 1.0 } },
+					alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
+					neon = false,
+				}
+			),
 		},
 	}
 end
 
-M02.status = M02.statusFor(false)
-M02.statusBoss = M02.statusFor(true)
+local UP = { 0, 0.9, 0 }
 
--- Merge (pip increase): eclipse flash = soft golden bloom 2 -> 8 studs behind the die, smooth ring 0.5 -> 7, 16 embers.
--- No rays and no star (R-005): the sheet's ray streaks are not copied. <= 1.8 s total, flash 1-3 frames at the core.
-M02.merge = {
-	layers = {
-		core = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, PALE, GOLD),
-			burst = 1,
-			lifetime = 0.08,
-			size = { { 0, 1.5 }, { 0.5, 3.2 }, { 1, 2.4 } },
-			transparency = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
-			lightEmission = 1,
-			flash = true,
-		},
-		bloom = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, GOLD, ORANGE),
-			burst = 2,
-			lifetime = 0.5,
-			size = { { 0, 2 }, { 0.35, 7 }, { 1, 8 } },
-			transparency = { { 0, 0.35 }, { 0.35, 0.55 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-		},
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(YELLOW, GOLD, ORANGE),
-			burst = 2,
-			lifetime = 0.5,
-			size = { { 0, 0.5 }, { 0.5, 6.2 }, { 1, 7 } },
-			transparency = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			flash = true,
-		},
-		embers = { -- 16 round embers drifting out and up (dots, never streaks or stars)
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, ORANGE, EMBER),
-			burst = 16,
-			lifetime = { 0.5, 0.9 },
-			size = { { 0, 0.4 }, { 0.5, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
-			speed = { 5, 12 },
-			spread = 180,
-			drag = 3,
-			accel = Vector3.new(0, 2, 0),
-			spark = true,
-			low = "halve",
-		},
-		smoke = {
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = BROWN,
-			burst = 3,
-			lifetime = 0.7,
-			size = { { 0, 1.5 }, { 0.5, 3.5 }, { 1, 4.5 } },
-			transparency = { { 0, 0.65 }, { 0.3, 0.75 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			lightEmission = 0,
-			low = "skip",
+M02.beats = {
+	-- Idle (4000 loop): two counter-rotating flat gold orbit rings (3.6 / 3.0 studs, inside the ~5 stud capture frame), a soft core glow, sparse embers, a light.
+	idle = {
+		dur_ms = 4000,
+		loop = true,
+		layers = {
+			light("idle_light", "full", 0, 4000, 5.0, 0.45, "pulse"),
+			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 3.6, { ORANGE, GOLD, PALE }, "linearOut", "snap", {
+				count = 1,
+				rate = 2,
+				lifetime = 2,
+				size_start = 3.6,
+				flat = true,
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				rot = { 11, 37 },
+				rot_speed = { 70, 100 },
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.3, 0.3, 0.4),
+			}),
+			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 3.0, { ORANGE, GOLD, GOLD }, "linearOut", "snap", {
+				count = 1,
+				rate = 2,
+				lifetime = 2,
+				size_start = 3.0,
+				flat = true,
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				rot = { 23, 59 },
+				rot_speed = { -85, -60 },
+				att_offset = { 0, 1.1, 0 },
+				alpha_keys = SOFT(0.35, 0.35, 0.45),
+			}),
+			em("idle_core_glow", "GLOW", "SoftGlow", "full", 0, 4000, 1.6, GLOWC, "linearOut", "snap", {
+				rate = 2,
+				lifetime = 1.6,
+				size_start = 1.6,
+				flat = true,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.8, 0.7, 0.8),
+			}),
+			em("idle_embers", "SPARKS", "Ember", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
+				rate = 3,
+				lifetime = 1.0,
+				speed_range = { 0.3, 0.9 },
+				spread = 180,
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.4 }, { 1, 0.12 } },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "core" },
-		{ t = 30, layer = "bloom" },
-		{ t = 60, layer = "ring" },
-		{ t = 80, layer = "embers" },
-		{ t = 100, layer = "smoke" },
+	-- Fire (180): six embers gather in (0-120), the sun flare peaks at 60, the navy disc forms (60-180), the bolt leaves.
+	fire = {
+		dur_ms = 180,
+		layers = {
+			em("fire_gather", "SPARKS", "Ember", "low", 0, 120, 0.7, RAMP, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.12,
+				speed_range = { 4, 8 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1.6, 0 },
+				squash = 0,
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+			}),
+			flash("fire_flare", 60, 120, 2.4, { att_offset = { 0, 1, 0 } }),
+			disc("fire_disc", "low", 60, 95, 0.6, 1.4, { att_offset = { 0, 1, 0 } }),
+			glow("fire_glow", "full", 0, 150, 2.6, GLOWC, {
+				att_offset = { 0, 1, 0 },
+				size_start = 1.0,
+				lifetime = 0.15,
+				count = 2,
+			}),
+			light("fire_light", "full", 0, 180, 5.0, 1.0, "easeOut"),
+		},
+	},
+	-- Flight (300): navy disc head + gold rim + halo on the orb (locked, steady), ember comet left in the world (Back only).
+	flight = {
+		dur_ms = 300,
+		layers = {
+			em("flight_disc", "CORE", "HardGlow", "low", 0, 300, 1.5, DARK, "snap", "linearOut", {
+				count = 2,
+				rate = 60,
+				lifetime = 0.2,
+				size_start = 1.4,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("flight_rim", "RING", "RingThick", "full", 0, 300, 1.4, RIM, "snap", "linearOut", {
+				rate = 20,
+				lifetime = 0.12,
+				size_start = 1.3,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
+			}),
+			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
+				rate = 24,
+				lifetime = 0.2,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.5, 0.65, 1),
+			}),
+			em(
+				"flight_comet",
+				"TRAIL",
+				"Streak",
+				"low",
+				0,
+				300,
+				1.2,
+				{ GOLD, ORANGE, BROWN },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 40,
+					lifetime = 0.3,
+					speed_range = { 1, 3 },
+					spread = 4,
+					squash = -0.5,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Back",
+					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+				}
+			),
+			em("flight_embers", "SPARKS", "Ember", "full", 0, 300, 0.5, RAMP, "linearOut", "linearOut", {
+				rate = 20,
+				lifetime = 0.3,
+				speed_range = { 0.5, 2 },
+				spread = 25,
+				emit_dir = "Back",
+				squash = 0,
+				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+		},
+	},
+	hit = {
+		normal = hit("", 340, 1, 8),
+		heavy = hit("_heavy", 400, 1.35, 10),
+		boss = hit("_boss", 550, 1.7, 12),
+	},
+	ability = {
+		-- [1] telegraph (400): the lane dims and one gold ring runs out from the die to the corona radius.
+		{
+			name = "telegraph",
+			dur_ms = 400,
+			layers = {
+				em("tele_dim", "SMOKE-DUST", "SoftGlow", "low", 0, 400, 12, DARK, "outCubic", "linearOut", {
+					count = 3,
+					lifetime = 0.4,
+					size_start = 6,
+					flat = true,
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.9 }, { 0.5, 0.85 }, { 1, 1 } },
+					neon = false,
+				}),
+				ring("tele_expand", "Shockwave", "low", 0, 400, 1.0, 11, RIM, { lifetime = 0.4 }),
+				glow("tele_glow", "full", 0, 400, 4.0, GLOWC, { att_offset = UP, count = 2 }),
+			},
+		},
+		-- [2] active (5000): held corona rim + halo over the lane, a ring pulse every second, drifting embers, the lane dim, an
+		-- opening flare and the gold tint. act_light (cap) and act_nudge (folded into act_tint) are not separate layers.
+		{
+			name = "active",
+			dur_ms = 5000,
+			layers = {
+				em("act_rim", "RING", "RingThick", "low", 0, 5000, 6, RIM, "linearOut", "snap", {
+					count = 1,
+					rate = 6,
+					lifetime = 1.2,
+					size_start = 5.5,
+					flat = true,
+					orient = FLAT.orient,
+					speed = FLAT.speed,
+					spread = FLAT.spread,
+					rot = { 11, 37 },
+					rot_speed = { 8, 20 },
+					att_offset = { 0, 0.6, 0 },
+					alpha_keys = SOFT(0.35, 0.45, 0.6),
+				}),
+				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 5, HALO, "linearOut", "snap", {
+					count = 1,
+					rate = 6,
+					lifetime = 1.0,
+					size_start = 4.6,
+					flat = true,
+					att_offset = { 0, 0.5, 0 },
+					alpha_keys = SOFT(0.6, 0.7, 0.9),
+				}),
+				em(
+					"act_pulse",
+					"RING",
+					"RingThin",
+					"full",
+					0,
+					5000,
+					8,
+					{ PALE, GOLD, GOLD },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						rate = 1.5,
+						lifetime = 1.0,
+						size_start = 3,
+						flat = true,
+						orient = FLAT.orient,
+						speed = FLAT.speed,
+						spread = FLAT.spread,
+						att_offset = { 0, 0.7, 0 },
+						alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+					}
+				),
+				em("act_drift", "SPARKS", "Ember", "full", 0, 5000, 0.6, RAMP, "linearOut", "linearOut", {
+					count = 3,
+					rate = 8,
+					lifetime = 0.8,
+					speed_range = { 1.5, 4 },
+					spread = 180,
+					accel = { 0, 2, 0 },
+					squash = 0,
+					att_offset = UP,
+					size_keys = { { 0, 0.4 }, { 0.5, 0.7 }, { 1, 0.15 } },
+					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+				}),
+				em("act_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 5000, 12, DARK, "linearOut", "snap", {
+					count = 1,
+					rate = 3,
+					lifetime = 1.8,
+					size_start = 12,
+					flat = true,
+					att_offset = { 0, 0.7, 0 },
+					alpha_keys = SOFT(0.88, 0.85, 0.9),
+					neon = false,
+				}),
+				flash("act_open_flare", 0, 120, 4.0, { att_offset = UP }),
+				plain("act_tint", "SCREEN", "screen", "full", 0, 500, { 0.25, 0.08, 0.25 }, { GOLD }, "pulse", "pulse"),
+			},
+		},
+		-- [3] fade (500): corona, halo, dim and drift die away together.
+		{
+			name = "fade",
+			dur_ms = 500,
+			layers = {
+				ring("fade_rim", "RingThick", "low", 0, 500, 5, 6, RIM, {
+					lifetime = 0.5,
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
+				}),
+				glow("fade_halo", "low", 0, 500, 5.5, HALO, {
+					lifetime = 0.5,
+					flat = true,
+					att_offset = { 0, 0.5, 0 },
+					size_keys = { { 0, 5 }, { 1, 5.5 } },
+					alpha_keys = SOFT(0.6, 0.8, 1),
+				}),
+				em("fade_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 500, 12, DARK, "linearOut", "linearOut", {
+					count = 1,
+					lifetime = 0.5,
+					size_start = 12,
+					flat = true,
+					att_offset = { 0, 0.7, 0 },
+					alpha_keys = SOFT(0.88, 0.92, 1),
+					neon = false,
+				}),
+				embers("fade_drift", "full", 0, 500, 0.6, 6, {
+					lifetime = 0.5,
+					speed_range = { 1, 3 },
+					accel = { 0, 2, 0 },
+					att_offset = UP,
+				}),
+			},
+		},
+	},
+	-- Status: the enemy marker of an Ecl-boosted shot (plays at ctx.cf, so everything is lifted). The +N% badge never renders
+	-- (R15), so the read is flash + glow + ground ring + motes; the number stays on the HP-bar popup.
+	status = {
+		start = {
+			dur_ms = 600,
+			layers = {
+				flash("st_flash", 0, 220, 1.8, { att_offset = UP }),
+				glow(
+					"st_glow",
+					"low",
+					0,
+					500,
+					2.4,
+					GLOWC,
+					{ att_offset = UP, count = 3, size_start = 1.0, lifetime = 0.5 }
+				),
+				plain("st_ring", "RING", "decal", "low", 0, 500, { 3.0, 1, 3.0 }, { GOLD }, "outCubic", "snap", {
+					anchor = "ground",
+					texture = "FxTex_RingThin",
+				}),
+				embers("st_motes", "full", 40, 560, 0.5, 4, {
+					lifetime = 0.5,
+					speed_range = { 1, 3 },
+					accel = { 0, 1.5, 0 },
+					att_offset = UP,
+				}),
+			},
+		},
+		loop = {
+			dur_ms = 1000,
+			loop = true,
+			layers = {
+				em("st_glow_loop", "GLOW", "SoftGlow", "low", 0, 1000, 1.8, GLOWC, "outCubic", "linearOut", {
+					count = 1,
+					rate = 3,
+					lifetime = 0.8,
+					size_start = 1.4,
+					att_offset = UP,
+					alpha_keys = SOFT(0.7, 0.75, 1),
+				}),
+				-- ring as a flat emitter: a decal plays once per beat and left the loop empty after about 1 s
+				em(
+					"st_ring_loop",
+					"RING",
+					"RingThin",
+					"low",
+					0,
+					1000,
+					3.0,
+					{ GOLD, GOLD, ORANGE },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						rate = 1.5,
+						lifetime = 1.2,
+						size_start = 1.2,
+						orient = FLAT.orient,
+						speed = FLAT.speed,
+						spread = FLAT.spread,
+						att_offset = { 0, 0.3, 0 },
+						alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+					}
+				),
+				embers("st_motes_loop", "full", 0, 1000, 0.5, 2, {
+					rate = 4,
+					lifetime = 0.5,
+					speed_range = { 0.5, 1.5 },
+					accel = { 0, 1.5, 0 },
+					att_offset = UP,
+				}),
+			},
+		},
+		stop = {
+			dur_ms = 300,
+			layers = {
+				plain(
+					"st_ring_end",
+					"RING",
+					"decal",
+					"low",
+					0,
+					300,
+					{ 3.0, 1, 3.0 },
+					{ GOLD },
+					"easeOut",
+					"linearOut",
+					{
+						anchor = "ground",
+						texture = "FxTex_RingThin",
+					}
+				),
+				glow(
+					"st_end_glow",
+					"full",
+					0,
+					250,
+					1.8,
+					GLOWC,
+					{ att_offset = UP, count = 3, size_start = 1.0, lifetime = 0.25 }
+				),
+			},
+		},
+	},
+	-- Merge (1400): flare 0-120, the navy disc forms (120-900) under the gold bloom, ground ring, embers, tint, echo ring 900+.
+	-- Dust, sparks, motes, ground ring, light and the pillar mesh are dropped (6-layer cap).
+	merge = {
+		dur_ms = 1400,
+		layers = {
+			flash("merge_flare", 0, 120, 3.6, { att_offset = { 0, 1.4, 0 } }),
+			disc("merge_disc", "low", 120, 780, 0.8, 2.6, { att_offset = { 0, 1.4, 0 } }),
+			glow("merge_bloom", "low", 120, 500, 7.0, HALO, {
+				att_offset = { 0, 1.4, 0 },
+				size_keys = { { 0, 2 }, { 1, 7 } },
+			}),
+			ring("merge_ring", "RingThin", "full", 0, 500, 0.8, 4.6, RIM, { lifetime = 0.5 }),
+			ring("merge_ring2", "RingThick", "full", 900, 500, 1.0, 5.0, { GOLD, ORANGE, BROWN }, { lifetime = 0.5 }),
+			embers("merge_embers", "full", 0, 900, 0.6, 14, {
+				lifetime = 0.7,
+				speed_range = { 3, 9 },
+				att_offset = { 0, 1.2, 0 },
+			}),
+			plain("merge_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.05, 0.25 }, { GOLD }, "pulse", "pulse"),
+		},
+	},
+	-- Summon (550): the navy disc pops in (back-out), gold flat corona ring, 8 embers, glow, light.
+	summon = {
+		dur_ms = 550,
+		layers = {
+			disc("sum_disc_pop", "low", 0, 450, 0.5, 2.0, { att_offset = { 0, 1.4, 0 } }),
+			ring("sum_corona", "RingThick", "low", 0, 450, 0.8, 3.6, RIM, { lifetime = 0.45 }),
+			embers("sum_sparks", "full", 0, 350, 0.6, 8, {
+				lifetime = 0.35,
+				speed_range = { 3, 8 },
+				att_offset = { 0, 1.2, 0 },
+			}),
+			glow("sum_glow", "full", 0, 350, 3.2, GLOWC, { att_offset = { 0, 1.1, 0 } }),
+			light("sum_light", "full", 0, 500, 6.0, 1.2, "easeOut"),
+		},
 	},
 }
 

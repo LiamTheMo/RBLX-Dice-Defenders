@@ -5,7 +5,8 @@
 local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
 local Dice = require(Effects.Dice)
 local Loop = require(Effects.Dice.Loop)
-local C03 = require(Effects.Dice.Profiles.C03)
+-- The live C03 is schema 2 (dicevfxprofiles.spec); this keeps the old emitter-style profile as a fixture.
+local C03 = require(game:GetService("ServerStorage").TestSupport.LegacyC03)
 
 local function layerMs(layer: any): number
 	return layer.lifetime and (if type(layer.lifetime) == "table" then layer.lifetime[2] else layer.lifetime) * 1000

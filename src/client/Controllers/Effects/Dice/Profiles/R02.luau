@@ -1,36 +1,23 @@
 --!strict
--- R02 Arc (Rare), emitter-style (R-044, A6_pro_vfx.md). Sheet R02-arc.png: violet cracked orb flies with a comet
--- trail; per target: Hit (0 ms) small cracked orb, Expand (+100 ms) spiky starburst, Fade (+300 ms) faint
--- cracked-orb ghost. Chain beams follow the SERVER ChainDistances (front enemy, then up to 2 enemies behind it),
--- never the sheet's three-way fan; the 90/40/20 numbers are never drawn (damage chips are the HUD's, from server values).
--- No merge, status or floating accent (study s1). Mesh layers: NONE (cracks = `flare` ray texture on an `implosion`
--- orb; spikes = squashed `dot` streaks). Neon parts left: the `travel` core fallback (used only if its emitters fail)
--- and the `beam` ribbons (only way to join two enemies). See fw_requests (jagged/curved beam).
--- Tier T2 (Rare: orb + rays + starburst; <= 6 emitters). Dominant shape: 8-point starburst with unequal spikes;
--- secondary (orb, ghost) < 40%. Hues: white-violet #F8E6FF, violet #D77BFF, deep #9A40FF/#4A0FB9.
--- Phases (ms): anticipation = launch gather + flight; impact = cracked orb 0-110 (brightest frame, white),
--- expand +100-300 (starburst + spikes), follow-through ghost +300-550. Hot -> cool: white -> #D77BFF -> #4A0FB9.
--- Low: gather/crack rays/ghost rays skipped, spikes halved; reduced motion drops spikes, keeps glows >= 0.4.
--- Untested look (needs Studio): `flare` rays reading as cracks, beam straightness, bright-ground read.
-
-local WHITE = Color3.fromHex("F8E6FF")
-local PALE = Color3.fromHex("E9D6FF")
-local VIOLET = Color3.fromHex("D77BFF")
-local RING = Color3.fromHex("9A40FF")
-local DEEP = Color3.fromHex("4A0FB9")
-
+-- R02 Arc (Rare), schema 2, EMITTER-FIRST (W-155/W-193): look only, the server owns every number. Source:
+-- _work_vfx\dice\R02\study.json + emitter_build.md. Zero meshes: the cracked orb is the R02_CrackSphere particle (spinning
+-- while it flies), the impact star is the R02_Starburst particle over a SoftGlow flash, sparks are aimed Streaks, the chain
+-- is a flat two-beam jagged-look line (colour + width only) with R02_Fork flecks and a halo at each struck enemy.
+-- Rare cap: 4 layers (roles) per beat, 6 emitters per effect, live <= 60, Low keeps <= 2 non-flash layers.
+-- Palette: pale violet #E9D6FF, violet #D77BFF, base #7A2BD8, deep #4A0FB9; no white stops.
 local R02 = {}
 
-R02.id = "R02"
-R02.name = "Arc"
+local PALE, VIOLET, BASE, DEEP = "#E9D6FF", "#D77BFF", "#7A2BD8", "#4A0FB9"
+local BODY = { PALE, VIOLET, BASE }
+local ORB = { VIOLET, VIOLET, BASE }
+local HALO = { VIOLET, BASE, DEEP }
 
 R02.MAX_CHAIN = 2 -- Abilities cascade: front enemy + up to 2 behind it, so 1..2 extra beams
 R02.CHAIN_STEP_MS = 70 -- caller delay between successive chain segments / hits
 R02.CHAIN_SCALE = { 1, 0.8, 0.65 } -- visual size of hit 1 (front), 2, 3; cosmetic only
 
--- One entry per chain segment present in the server record: { delayMs, hitScale }.
--- chainDistances = rec.ChainDistances (nil/empty: front hit only, no beams). The caller plays R02.proc with
--- from/to = (previous enemy part, next enemy part) after delayMs, then R02.impact at that enemy via hitCtx.
+-- One entry per chain segment present in the server record: { delayMs, hitScale } (rec.ChainDistances, nil/empty = none).
+-- DiceWiring plays ability[1] with from/to = (previous enemy, next enemy) after delayMs, then the hit via hitCtx.
 function R02.chainPlan(chainDistances: { number }?): { { delayMs: number, hitScale: number } }
 	local out = {}
 	local n = math.min(if chainDistances then #chainDistances else 0, R02.MAX_CHAIN)
@@ -48,201 +35,552 @@ function R02.hitCtx(ctx: any, cf: CFrame, hitScale: number): any
 	return c
 end
 
--- Cracked orb: violet orb, ray "cracks", comet tail. Core is the neon fallback only.
-R02.travel = {
-	speed = 150, -- used only when the server Flight stamp is missing
-	emitters = {
-		{
-			kind = "emitter", -- soft violet orb body
-			texture = "implosion",
-			color = { { 0, WHITE }, { 1, VIOLET } },
-			rate = 20,
-			lifetime = 0.22,
-			size = { { 0, 0.95 }, { 1, 0 } },
-			transparency = { { 0, 0.25 }, { 1, 1 } },
-			lockedToPart = true,
-		},
-		{
-			kind = "emitter", -- crack lines: rotating ray star over the orb
-			texture = "flare",
-			color = { { 0, WHITE }, { 1, VIOLET } },
-			rate = 10,
-			lifetime = 0.25,
-			size = { { 0, 0.9 }, { 1, 0 } },
-			transparency = { { 0, 0.3 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			rotSpeed = { -140, 140 },
-			lockedToPart = true,
-			low = "skip",
-		},
-		{
-			kind = "emitter", -- ember tail: hot -> violet -> deep
-			texture = "dot",
-			color = { { 0, WHITE }, { 0.4, VIOLET }, { 1, DEEP } },
-			rate = 40,
-			lifetime = { 0.15, 0.25 },
-			size = { { 0, 0.22 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 30,
-			spark = true,
-			low = "halve",
-		},
-	},
-	core = { color = PALE, size = 0.48 },
-	trail = { color = VIOLET, width = 0.4, lifetime = 0.18, lightEmission = 0.9, transparency = 0.35, low = "skip" },
-}
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
 
-R02.launch = {
-	layers = {
-		gather = { -- anticipation: motes closing onto the die
-			kind = "emitter",
-			texture = "dot",
-			color = { { 0, VIOLET }, { 1, WHITE } },
-			burst = 8,
-			lifetime = 0.09,
-			size = { { 0, 0.22 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			speed = 6,
-			spark = true,
-			low = "skip",
-		},
-		muzzle = { -- the orb leaves the die
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, WHITE }, { 1, VIOLET } },
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 0.3 }, { 0.4, 0.9 }, { 1, 0 } },
-			transparency = { { 0, 0.15 }, { 1, 1 } },
-			flash = true,
-		},
-	},
-	timeline = { { t = 0, layer = "gather" }, { t = 40, layer = "muzzle" } },
-}
+-- Beam / decal layer (kind other than emitter).
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = 0,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
 
--- Per target (front hit and each chained hit). Stages from the sheet: Hit 0, Expand +100, Fade +300.
-R02.impact = {
-	layers = {
-		orb = { -- stage 1: small cracked orb, white first frame = brightest
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, WHITE }, { 0.4, VIOLET }, { 1, RING } },
-			burst = 1,
-			lifetime = 0.11,
-			size = { { 0, 0.6 }, { 0.5, 1.1 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
-			flash = true,
+-- Hit beat. k grows flash / orb / sparks / ring with the enemy (normal 1, heavy 1.4, boss 1.9). Study: star 0-140 ms,
+-- cracked orb 0-110, ring 100-300, sparks 0-300, faint ghost orb 300-550.
+local function hit(sfx: string, durMs: number, k: number, sparks: number, lifeS: number, ghostMs: number)
+	local orb = 1.8 * k
+	return {
+		dur_ms = durMs,
+		layers = {
+			em(
+				"hit_flash" .. sfx,
+				"FLASH",
+				"SoftGlow",
+				"low",
+				0,
+				70,
+				2.4 * k ^ 0.75,
+				{ VIOLET, VIOLET, BASE },
+				"easeOut",
+				"decay",
+				{
+					count = 1,
+					lifetime = 0.1,
+					alpha_keys = { { 0, 0.4 }, { 0.4, 0.5 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			-- the irregular 14-spike star, tinted (never white), out by ~140 ms
+			em(
+				"hit_burst" .. sfx,
+				"FLASH",
+				"R02_Starburst",
+				"full",
+				0,
+				140,
+				3.0 * k ^ 0.85,
+				BODY,
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.14,
+					rot = { 12, 38 },
+					alpha_keys = { { 0, 0.3 }, { 0.4, 0.4 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("hit_core" .. sfx, "CORE", "R02_CrackSphere", "low", 0, 120, orb, ORB, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.12,
+				att_offset = { 0, 0.9 * k, 0 },
+				rot = { 0, 360 },
+				size_keys = { { 0, 0.9 * orb }, { 0.9, 1.3 * orb }, { 1, 1.3 * orb } },
+				alpha_keys = { { 0, 0.05 }, { 0.5, 0.2 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- faint ghost orb, pale over a dark base (bright-ground read)
+			em(
+				"hit_ghost" .. sfx,
+				"CORE",
+				"R02_CrackSphere",
+				"full",
+				300,
+				ghostMs,
+				2.2 * k,
+				{ VIOLET, BASE, DEEP },
+				"linearOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = ghostMs / 1000,
+					att_offset = { 0, 0.9 * k, 0 },
+					rot = { 0, 360 },
+					size_keys = { { 0, 2.2 * k }, { 1, 2.6 * k } },
+					alpha_keys = { { 0, 0.78 }, { 0.5, 0.86 }, { 1, 1 } },
+					neon = false,
+				}
+			),
+			-- thin radial spikes of unequal length, thrown outward
+			em(
+				"hit_sparks" .. sfx,
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				300,
+				2.0 * k,
+				{ PALE, VIOLET, BASE },
+				"linearOut",
+				"linearOut",
+				{
+					count = sparks,
+					lifetime = lifeS,
+					speed_range = { 4, 9 },
+					spread = 180,
+					squash = -0.7,
+					orient = "VelocityParallel",
+					att_offset = { 0, 0.9 * k, 0 },
+					size_keys = { { 0, 0.7 * k }, { 1, 0.2 * k } },
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em(
+				"hit_ring" .. sfx,
+				"RING",
+				"RingThick",
+				"full",
+				100,
+				durMs - 260,
+				3.4 * k ^ 0.8,
+				{ VIOLET, VIOLET, BASE },
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.2 + 0.05 * (k - 1),
+					att_offset = { 0, 1, 0 },
+					neon = true,
+				}
+			),
 		},
-		crack = {
-			kind = "emitter",
-			texture = "flare",
-			color = { { 0, WHITE }, { 1, VIOLET } },
-			burst = 1,
-			lifetime = 0.11,
-			size = { { 0, 0.8 }, { 0.5, 1.3 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-			low = "skip",
-		},
-		burst = { -- stage 2: 8-point starburst
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, WHITE }, { 0.35, VIOLET }, { 1, DEEP } },
-			burst = 1,
-			lifetime = 0.2,
-			size = { { 0, 0.8 }, { 0.35, 2.2 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-		},
-		spikes = { -- jagged bolt spikes: unequal squashed streaks, random angle
-			kind = "emitter",
-			texture = "dot",
-			color = { { 0, WHITE }, { 0.4, VIOLET }, { 1, RING } },
-			burst = 5,
-			lifetime = { 0.14, 0.22 },
-			size = { { 0, 0.25 }, { 0.3, 1.7 }, { 1, 0 } },
-			squash = 0.9,
-			rotation = { 0, 360 },
-			transparency = { { 0, 0.05 }, { 0.6, 0.3 }, { 1, 1 } },
-			spark = true,
-			low = "halve",
-		},
-		ghost = { -- stage 3: faint translucent cracked-orb ghost, pale on dark base for bright ground
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, PALE }, { 1, DEEP } },
-			burst = 1,
-			lifetime = 0.25,
-			size = { { 0, 1.4 }, { 0.5, 2.4 }, { 1, 0 } },
-			transparency = { { 0, 0.65 }, { 0.5, 0.8 }, { 1, 1 } },
-			lightEmission = 0.5,
-			flash = true,
-		},
-		ghostCrack = {
-			kind = "emitter",
-			texture = "flare",
-			color = { { 0, PALE }, { 1, RING } },
-			burst = 1,
-			lifetime = 0.25,
-			size = { { 0, 1.2 }, { 0.5, 2.2 }, { 1, 0 } },
-			transparency = { { 0, 0.7 }, { 0.5, 0.85 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "orb" },
-		{ t = 0, layer = "crack" },
-		{ t = 100, layer = "burst" },
-		{ t = 100, layer = "spikes" },
-		{ t = 300, layer = "ghost" },
-		{ t = 300, layer = "ghostCrack" },
-	},
-}
+	}
+end
 
--- One chain segment: beam from ctx.from (previous enemy part) to ctx.to (next). Straight ribbon, white core over
--- a violet glow; fork sparks at the start. Play once per R02.chainPlan entry. No text.
-R02.proc = {
-	layers = {
-		glow = {
-			kind = "beam",
-			dur = 200,
-			color = VIOLET,
-			width = { { 0, 0.35 }, { 200, 0.05 } },
-			lightEmission = 1,
-			transparency = 0.3,
-		},
-		core = {
-			kind = "beam",
-			dur = 200,
-			color = WHITE,
-			width = { { 0, 0.12 }, { 200, 0.02 } },
-			lightEmission = 1,
-			transparency = 0.05,
-		},
-		fork = {
-			kind = "emitter",
-			texture = "dot",
-			color = { { 0, WHITE }, { 0.5, VIOLET }, { 1, DEEP } },
-			burst = 5,
-			lifetime = { 0.1, 0.2 },
-			size = { { 0, 0.2 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 10, 18 },
-			spread = 180,
-			drag = 6,
-			spark = true,
-			low = "skip",
+R02.schema = 2
+R02.id = "R02"
+R02.name = "Arc"
+R02.palette = { hot = PALE, mid = VIOLET, cool = BASE }
+
+R02.beats = {
+	idle = {
+		dur_ms = 2200,
+		loop = true,
+		layers = {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2200, 2.4, HALO, "linearOut", "snap", {
+				rate = 3,
+				lifetime = 1.6,
+				size_start = 2.2,
+				flat = true,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_motes", "SPARKS", "Ember", "low", 0, 2200, 1.0, ORB, "linearOut", "linearOut", {
+				rate = 5,
+				lifetime = 1.6,
+				speed_range = { 0.3, 0.9 },
+				spread = 180,
+				att_offset = { 0, 1, 0 },
+				neon = true,
+			}),
+			-- the dashed orbit ellipse, one slow turn (study orbit r 2.6, 40 deg/s)
+			em("idle_orbit", "RING", "RingDash", "full", 0, 2200, 5.2, { PALE, VIOLET, BASE }, "snap", "linearOut", {
+				rate = 1.5,
+				lifetime = 1.6,
+				size_start = 5.2,
+				flat = true,
+				att_offset = { 0, 0.5, 0 },
+				rot = { 11, 37 },
+				rot_speed = { 36, 44 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- a faint cracked orb floating over the die
+			em("idle_core", "CORE", "R02_CrackSphere", "full", 0, 2200, 0.9, ORB, "snap", "linearOut", {
+				rate = 2,
+				lifetime = 1.6,
+				size_start = 0.9,
+				flat = true,
+				size_keys = { { 0, 0.9 }, { 1, 0.9 } },
+				att_offset = { 0, 1.8, 0 },
+				rot = { 0, 360 },
+				rot_speed = { -20, 20 },
+				alpha_keys = { { 0, 0.8 }, { 0.5, 0.75 }, { 1, 1 } },
+				neon = false,
+			}),
 		},
 	},
-	timeline = { { t = 0, layer = "glow" }, { t = 0, layer = "core" }, { t = 0, layer = "fork" } },
+	fire = {
+		dur_ms = 200,
+		layers = {
+			-- the orb forms on the die: small to full over the wind-up
+			em("fire_core", "CORE", "R02_CrackSphere", "low", 0, 200, 0.9, ORB, "easeIn", "linearOut", {
+				count = 1,
+				lifetime = 0.2,
+				att_offset = { 0, 1.2, 0 },
+				rot = { 0, 360 },
+				rot_speed = { 200, 320 },
+				size_keys = { { 0, 0.2 }, { 1, 0.9 } },
+				alpha_keys = { { 0, 0.4 }, { 0.6, 0.35 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- pale slivers closing in on the orb
+			em("fire_inflow", "SPARKS", "Ember", "full", 0, 200, 0.5, ORB, "linearOut", "linearOut", {
+				count = 8,
+				lifetime = 0.18,
+				speed_range = { 6, 10 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1.2, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fire_glow", "GLOW", "SoftGlow", "low", 0, 200, 2.2, HALO, "easeIn", "linearOut", {
+				count = 1,
+				lifetime = 0.2,
+				size_start = 1.4,
+				att_offset = { 0, 1.2, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	flight = {
+		-- every emitter rides the shot (locked_to_part); roles CORE, GLOW, TRAIL x2, SPARKS = 4 layers. Live ~28.
+		dur_ms = 300,
+		layers = {
+			-- the spinning cracked orb
+			em("fl_core", "CORE", "R02_CrackSphere", "low", 0, 300, 0.9, ORB, "snap", "linearOut", {
+				rate = 60,
+				lifetime = 0.15,
+				locked_to_part = true,
+				rot = { 0, 360 },
+				rot_speed = { 380, 520 },
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("fl_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.2, HALO, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.15,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.65 }, { 0.5, 0.75 }, { 1, 1 } },
+				neon = false,
+			}),
+			-- comet tail: bright strand + a wider faint one (fan), aimed back along the lane
+			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 3.0, { VIOLET, BASE, DEEP }, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.18,
+				emit_dir = "Back",
+				speed_range = { 8, 12 },
+				spread = 3,
+				squash = -0.75,
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.05 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_trail2", "TRAIL", "Streak", "full", 0, 300, 2.4, { BASE, DEEP, DEEP }, "snap", "linearOut", {
+				rate = 30,
+				lifetime = 0.15,
+				emit_dir = "Back",
+				speed_range = { 7, 10 },
+				spread = 6,
+				squash = -0.8,
+				orient = "VelocityParallel",
+				aim = true,
+				att_offset = { 0, 0.15, 0 },
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- flecks shed into the tail
+			em("fl_shed", "SPARKS", "Ember", "full", 0, 300, 0.6, ORB, "linearOut", "linearOut", {
+				rate = 18,
+				lifetime = 0.2,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 2, 4 },
+				spread = 15,
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	hit = {
+		normal = hit("", 560, 1, 8, 0.3, 250),
+		heavy = hit("_heavy", 610, 1.4, 10, 0.35, 300),
+		boss = hit("_boss", 610, 1.9, 14, 0.4, 300),
+	},
+	ability = {
+		-- [1] chain jump: played once per chained enemy (ctx.from = previous enemy, ctx.to = next, ctx.cf at the next enemy)
+		{
+			name = "chain",
+			dur_ms = 340,
+			layers = {
+				em("chain_forks", "SPARKS", "R02_Fork", "low", 0, 100, 2.2, ORB, "linearOut", "linearOut", {
+					count = 3,
+					lifetime = 0.1,
+					speed_range = { 3, 6 },
+					emit_dir = "Back",
+					spread = 40,
+					rot = { -40, 25 },
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
+					neon = true,
+				}),
+				-- one path as glow (violet, wide) + core (pale, thin); flat ribbons, hold then fade
+				plain("chain_beam", "TRAIL", "beam", "low", 340, { 0.25, 0.25, 0.25 }, { VIOLET }, "linearOut", "snap"),
+				plain(
+					"chain_beam_core",
+					"TRAIL",
+					"beam",
+					"full",
+					340,
+					{ 0.07, 0.07, 0.07 },
+					{ VIOLET },
+					"linearOut",
+					"snap"
+				),
+				em("chain_halo", "GLOW", "SoftGlow", "full", 140, 120, 2.8, HALO, "pulse", "linearOut", {
+					count = 3,
+					lifetime = 0.12,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("chain_halo2", "GLOW", "SoftGlow", "full", 165, 120, 2.8, HALO, "pulse", "linearOut", {
+					count = 3,
+					lifetime = 0.12,
+					size_start = 1.4,
+					att_offset = { -0.9, 0.9, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("chain_halo3", "GLOW", "SoftGlow", "full", 190, 120, 2.8, HALO, "pulse", "linearOut", {
+					count = 3,
+					lifetime = 0.12,
+					size_start = 1.4,
+					att_offset = { 0.9, 0.9, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+	},
+	status = {
+		-- Ground slashes on the struck enemy (client-side, played by the impact; the study has no loop)
+		start = {
+			dur_ms = 400,
+			layers = {
+				plain("marks", "DECAL", "decal", "low", 400, { 1.6, 0.25, 0.25 }, { VIOLET }, "outCubic", "snap", {
+					texture = "FxTex_Streak",
+					anchor = "ground",
+					alpha_keys = { { 0, 0.3 }, { 0.7, 0.35 }, { 1, 1 } },
+				}),
+				em(
+					"status_slash",
+					"SPARKS",
+					"Streak",
+					"full",
+					0,
+					400,
+					0.5,
+					{ VIOLET, VIOLET, BASE },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.3,
+						flat = true,
+						speed = 0.01,
+						spread = 0,
+						rot = { 35, 35 },
+						att_offset = { 0, 0.1, 0 },
+						alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em(
+					"status_slash2",
+					"SPARKS",
+					"Streak",
+					"full",
+					0,
+					400,
+					0.5,
+					{ VIOLET, VIOLET, BASE },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.3,
+						flat = true,
+						speed = 0.01,
+						spread = 0,
+						rot = { -35, -35 },
+						att_offset = { 0, 0.1, 0 },
+						alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("status_glow", "GLOW", "SoftGlow", "full", 0, 400, 0.5, HALO, "outCubic", "linearOut", {
+					count = 3,
+					lifetime = 0.4,
+					size_start = 0.4,
+					att_offset = { 0, 0.3, 0 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+	},
+	merge = {
+		dur_ms = 500,
+		layers = {
+			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.6, { VIOLET, VIOLET, BASE }, "outCubic", "linearOut", {
+				count = 1,
+				flat = true,
+				lifetime = 0.35,
+				att_offset = { 0, 1.4, 0 },
+				neon = true,
+			}),
+			em("mg_stars", "SPARKS", "Star4", "low", 0, 350, 1.3, { VIOLET, VIOLET, BASE }, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.35,
+				speed_range = { 5, 9 },
+				spread = 180,
+				att_offset = { 0, 1.4, 0 },
+				rot = { 14, 70 },
+				rot_speed = { -250, 250 },
+				neon = true,
+			}),
+			em("mg_flash", "FLASH", "SoftGlow", "low", 0, 200, 2.6, { VIOLET, VIOLET, BASE }, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.2,
+				att_offset = { 0, 1.4, 0 },
+				size_keys = { { 0, 1.4 }, { 1, 2.6 } },
+				alpha_keys = { { 0, 0.4 }, { 0.4, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- motes drawn in towards the die
+			em("mg_motes", "SPARKS", "Ember", "full", 0, 500, 0.5, ORB, "linearOut", "linearOut", {
+				count = 8,
+				lifetime = 0.3,
+				speed_range = { 2, 4 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1.2, 0 },
+				rot_speed = { 100, 160 },
+				neon = true,
+			}),
+			em("mg_glow", "GLOW", "SoftGlow", "full", 0, 350, 3.4, HALO, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.35,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	summon = {
+		dur_ms = 450,
+		layers = {
+			em("sm_ring", "RING", "RingThin", "low", 0, 300, 3.2, { VIOLET, VIOLET, BASE }, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 1.1, 0 },
+				neon = true,
+			}),
+			-- fork cracks converging on the new die
+			em("sm_cracks", "SPARKS", "R02_Fork", "low", 0, 250, 1.5, ORB, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.25,
+				speed_range = { 4, 8 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				rot = { 10, 350 },
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("sm_glow", "GLOW", "SoftGlow", "full", 0, 450, 3.2, HALO, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 1.2,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
 }
 
 return R02

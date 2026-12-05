@@ -5,6 +5,10 @@
 --                                 claims an older entry and teleports there (the older one waits, so the two never cross)
 -- A player who arrives by teleport carries { CoopCode } or { CoopHost } in its TeleportData; the arrival is only let in when this
 -- server really holds that open party. Studio cannot teleport: only same-server parties work there.
+-- When the host's server cannot take the joiner (full), both go to one freshly reserved server instead: the joiner's server
+-- reserves it and teleports the joiner, and asks the host's server over MessagingService (CoopMove_v1) to teleport the host.
+-- Both arrive with { CoopServer = true, Members = { leaderId, otherId } }: the leader gets a party there, the other joins it,
+-- and MatchService starts the Co-op match once both profiles have loaded.
 --   PartyService.Changed(player)   the player's party view changed (MatchService re-pushes the State)
 --   PartyService.Handle(player, action, arg) -> (ok, code?)   actions: Rules/Party.ACTIONS
 --   PartyService.View(player) -> { Code, Leader, Members = {{UserId, Name}}, Searching } | nil
@@ -13,6 +17,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local MessagingService = game:GetService("MessagingService")
 
 local Config = require(script.Parent.Parent.Config.Matchmaking)
 local MemoryStoreGateway = require(script.Parent.Parent.Infrastructure.MemoryStoreGateway)
@@ -29,6 +34,8 @@ local CODE_TTL = 3600 -- seconds a code stays findable (refreshed while the part
 local ENTRY_TTL = 15 -- a searching party re-posts its queue entry every poll; a dead server's entry expires
 local INVITE_SECONDS = 20
 local INVITE_COOLDOWN = 3 -- per inviter and target
+local MOVE_TOPIC = "CoopMove_v1"
+local ARRIVE_WAIT = 30 -- seconds a follower waits for its leader to arrive in the fresh server
 
 local registry = Party.new()
 local rng = Random.new()
@@ -140,9 +147,37 @@ local function teleportTo(player: Player, placeId: number, jobId: string, data: 
 		return false
 	end
 	moving[player.UserId] = true
-	local ok = teleport:TeleportToInstance(player, placeId, jobId, data)
+	local ok = teleport:TeleportToInstance(player, placeId, jobId, data, true) -- once: a full server falls back to a fresh one
 	moving[player.UserId] = nil
 	return ok
+end
+
+local function teleportReserved(player: Player, accessCode: string, data: any): boolean
+	if teleport == nil or RunService:IsStudio() or moving[player.UserId] then
+		return false
+	end
+	moving[player.UserId] = true
+	local ok = teleport:TeleportPlayerToReserved(player, accessCode, data, game.PlaceId)
+	moving[player.UserId] = nil
+	return ok
+end
+
+-- The host's server could not take `player`: reserve a server, send `player` there and ask the host's server to send the host.
+local function moveBothToFresh(player: Player, entry: any): boolean
+	if teleport == nil or RunService:IsStudio() or moving[player.UserId] or type(entry.Host) ~= "number" then
+		return false
+	end
+	local reserved, code = teleport:ReserveServer(game.PlaceId)
+	if not reserved then
+		return false
+	end
+	local sent = pcall(function()
+		MessagingService:PublishAsync(
+			MOVE_TOPIC,
+			{ JobId = entry.JobId, Host = entry.Host, Code = code, Joiner = player.UserId }
+		)
+	end)
+	return sent and teleportReserved(player, code, { CoopServer = true, Members = { entry.Host, player.UserId } })
 end
 
 local function pairKey(a: number, b: number): string
@@ -208,7 +243,9 @@ local function handleJoin(player: Player, rawCode: string): (boolean, string?)
 	if type(entry) ~= "table" or type(entry.JobId) ~= "string" or entry.JobId == game.JobId then
 		return false, "BadCode"
 	end
-	if not teleportTo(player, entry.PlaceId, entry.JobId, { CoopCode = code }) then
+	if
+		not teleportTo(player, entry.PlaceId, entry.JobId, { CoopCode = code }) and not moveBothToFresh(player, entry)
+	then
 		return false, "Unavailable"
 	end
 	return true, nil
@@ -348,7 +385,13 @@ local function pollParty(party: Party.Info)
 		then
 			local claimed, value = queue:Claim(row.Key)
 			if claimed and value ~= nil then
-				if party.Searching and teleportTo(leader, value.PlaceId, value.JobId, { CoopHost = value.Host }) then
+				if
+					party.Searching
+					and (
+						teleportTo(leader, value.PlaceId, value.JobId, { CoopHost = value.Host })
+						or moveBothToFresh(leader, value)
+					)
+				then
 					return
 				end
 				return -- the claim is spent; the host posts its entry again next poll
@@ -381,8 +424,28 @@ local function onArrived(player: Player)
 		if party and not party.Searching then
 			party = nil
 		end
+	elseif data.CoopServer == true and type(data.Members) == "table" and table.find(data.Members, player.UserId) then
+		local leaderId, otherId = data.Members[1], data.Members[2]
+		if type(leaderId) ~= "number" or type(otherId) ~= "number" then
+			return
+		end
+		if player.UserId == leaderId then
+			party = registry:Of(leaderId)
+			if party == nil then
+				party = newParty(leaderId)
+				PartyService.Changed:Fire(player)
+			end
+		else
+			local deadline = os.clock() + ARRIVE_WAIT
+			repeat
+				party = registry:Of(leaderId)
+				if party == nil then
+					task.wait(0.5)
+				end
+			until party ~= nil or player.Parent == nil or os.clock() > deadline
+		end
 	end
-	if party then
+	if party and player.Parent ~= nil then
 		joinParty(player, party)
 	end
 end
@@ -396,7 +459,23 @@ function PartyService.Init()
 	end
 end
 
+-- The joiner's server asks this (the host's) server to send the host to the reserved server; only a lone host moves.
+local function onMove(message)
+	local m = message.Data
+	if type(m) ~= "table" or m.JobId ~= game.JobId or type(m.Host) ~= "number" or type(m.Code) ~= "string" then
+		return
+	end
+	local host, party = playerOf(m.Host), registry:Of(m.Host)
+	if host == nil or party == nil or party.Leader ~= m.Host or #party.Members > 1 or type(m.Joiner) ~= "number" then
+		return
+	end
+	task.spawn(teleportReserved, host, m.Code, { CoopServer = true, Members = { m.Host, m.Joiner } })
+end
+
 function PartyService.Start()
+	if queue ~= nil and not RunService:IsStudio() then -- lobby servers only: they hold the hosts
+		task.spawn(pcall, MessagingService.SubscribeAsync, MessagingService, MOVE_TOPIC, onMove)
+	end
 	Players.PlayerAdded:Connect(onArrived)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onArrived, player)

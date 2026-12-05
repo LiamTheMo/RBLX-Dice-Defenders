@@ -1,42 +1,156 @@
 --!strict
--- E11 Reaper, particle-emitter style (R-044, research A6). Source: _RD/dice/E11/study.md section 6, sheet E11-reaper.png.
--- Dominant shape: a pale-to-teal OPEN tapered arc (unequal ends: a long fast tail and a short head) in the slash and the
--- sweep; the hit is a DIAGONAL swoosh streak (a stretched dot turned 35 deg, never a star, dot cluster or cross) plus
--- ~6 shard streaks; secondary (glow, soul wisps, sparks) <= 40%. Hues: dark #1F1B2E (under-layer only), pale #A0A8C0,
--- teal #7CF5D0, + near-white core #E8FFF8. Colour over life: white -> teal -> pale grey -> dark (hue shift).
--- Moderation (A5, study section 8): NO sparkles/star texture anywhere in this profile (no Fx_Star4/Star8 beside a
--- crescent), no closed crescent, no hook-in-circle, no spinning 4-fold arms; arcs use fast streaks fanned in ONE plane
--- (spread Vector2(x, 0)) with different spreads and lifetimes, so the two ends never match. Merge swirl = 5 same-way rings.
--- Mesh layers: NONE (the travel neon core is the fallback only when no emitter could play).
--- Phases (ms): launch 0-100 anticipation gather + short pale flare | windup (4th shot only, 250 ms) lit-ring pulse +
--- inward gather | travel arc smear + glow + soul-wisp tail | impact 0 streak (brightest) +30 shards +60 glow +120 wisps |
--- proc (4th hit, play at the sweep start = shot + 250 ms; if the flight is < 400 ms the caller scales ageMs) 0 sweep arc,
--- +40 wide arc, +60 wash, +100 tear sparks, text "-N%" | status ground plate (hold) | merge 0-900 swirl.
--- Server-owned numbers: chunk text and the HP-bar ghost come from the server Chunk value / enemy max HP (pct 0.03 + class
--- ramp, bosses x0.25, Brutes capped): E11.chunkFraction(chunk, maxHp) -> ctx.chunkFrac; E11.ghostFor(...) is the data
--- for the caller's HP-bar BillboardGui (own gui, never parented to the enemy; the profile has no emitter for it). No
--- literal percent exists in this file. Nothing here changes damage or timing.
--- Status (ring 1/4..4/4): E11.statusFor(reap) with reap = server Reap 0..4. The sheet's four SEGMENTS are not buildable
--- from emitters (no per-arc placement): the plate colour shifts grey -> teal and the lit-mote rate grows with n/4;
--- see fw_requests.md E11. The caller plays it when Reap changes, cancels the previous handle, and cancels on the 4/4 reset
--- (0.15 s after the chunk). Hold layers stop by 10 s anyway.
--- Tiers: T1 impact/proc; T2 (Low) halves sparks, skips gather/glow/wisps/highlight; reduced motion drops `spark` layers and
--- keeps flashes >= 0.4 transparency. Sizes authored for a 4-stud die. Needs Studio for the look.
-
-local WHITE = Color3.fromHex("E8FFF8")
-local TEAL = Color3.fromHex("7CF5D0")
-local PALE = Color3.fromHex("A0A8C0")
-local DARK = Color3.fromHex("1F1B2E")
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.35, mid }, { 1, to } }
-end
-
+-- E11 Reaper (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns every number (chunk, ring count, HP).
+-- Source: _work_vfx\dice\E11\study.json + emitter_build.md. Zero meshes: the scythe slash is a thin diagonal Streak
+-- (squash -0.85, rot 35) with a fanned aimed Streak for the open arc, souls are Wisp1 emitters, the counter ring is a flat
+-- RingDash (broken ring) plus a RingThick ground decal, the swirl is a flat Spiral. Overgrowth recipe: pale head over
+-- teal glow over desaturated smoke, unequal sizes / rot / speed, white only on flashes. Epic cap: 5 layers, 6 emitters.
+-- Palette (study): base #1F1B2E (fade only), steel #A0A8C0, teal #7CF5D0, flash #E8FFF8; DEEP and PALE are shades of
+-- the teal so a neon ramp never ends in the near-black base.
+-- Dropped study layers (no schema-2 equivalent or cap pressure): lights, screen nudges, the chunk badge (badges do
+-- not show in captures, R15), the chunk Highlight, the summon die_scale, the ring segment counter n/4 (see notes).
 local E11 = {}
 
+local FLASHC, PALE, TEAL, DEEP, STEEL = "#E8FFF8", "#B8FBE6", "#7CF5D0", "#2F8F7E", "#A0A8C0"
+local HEAD = { PALE, TEAL, DEEP } -- slash / head: pale -> teal -> deep teal
+local GLOWC = { TEAL, TEAL, DEEP }
+local SOUL = { STEEL, TEAL, DEEP } -- wisps: desaturated steel -> teal
+local SHARD = { PALE, TEAL, STEEL }
+local RINGC = { STEEL, TEAL, DEEP }
+
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+-- A thin diagonal slash: a Streak squashed flat and turned `rot` degrees (never a star or cross).
+local function slash(
+	id: string,
+	role: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	rot: number,
+	o: { [string]: any }
+)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000 + 0.04,
+		speed = 0.01,
+		spread = 0,
+		squash = -0.85,
+		rot = { rot, rot + 2 },
+		size_keys = { { 0, 0.5 * size }, { 0.35, size }, { 1, 0.85 * size } },
+		alpha_keys = { { 0, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
+		neon = true,
+	}
+	for k, v in o do
+		t[k] = v
+	end
+	return em(id, role, "Streak", tier, at, dur, size, HEAD, "outCubic", "linearOut", t)
+end
+
+-- Hit beat; k grows slash / glow / shards with the enemy (normal 1, heavy 1.4, boss 1.9).
+local function hit(sfx: string, k: number, shards: number, arcs: number)
+	local layers = {
+		em(
+			"hit_flash" .. sfx,
+			"FLASH",
+			"SoftGlow",
+			"low",
+			0,
+			90,
+			3.6 * k ^ 0.6,
+			{ FLASHC, TEAL },
+			"easeOut",
+			"decay",
+			{
+				count = 1,
+				lifetime = 0.12,
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}
+		),
+		slash("hit_streak" .. sfx, "FLASH", "low", 0, 160, 7 * k ^ 0.9, 35, {}),
+		em("hit_shards" .. sfx, "SPARKS", "Chip", "low", 30, 300, 1.1 * k, SHARD, "linearOut", "linearOut", {
+			count = shards,
+			lifetime = 0.3,
+			speed_range = { 5, 10 },
+			spread = 180,
+			squash = 0.35,
+			rot = { 0, 70 },
+			rot_speed = { -240, 240 },
+			neon = false,
+		}),
+		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "full", 60, 250, 5 * k, GLOWC, "easeOut", "linearOut", {
+			count = 1,
+			lifetime = 0.3,
+			alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+			neon = true,
+		}),
+		em("hit_wisps" .. sfx, "SMOKE-DUST", "Wisp1", "full", 120, 500, 2.4 * k, SOUL, "outCubic", "linearOut", {
+			count = 3,
+			lifetime = 0.5,
+			speed_range = { 0.6, 1.6 },
+			spread = 70,
+			accel = { 0, 2, 0 },
+			rot = { 0, 360 },
+			alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+			neon = true,
+		}),
+	}
+	if arcs > 0 then -- heavy / boss: fast streaks fanned outward (study inner_arc)
+		table.insert(
+			layers,
+			em("hit_inner_arc" .. sfx, "SPARKS", "Streak", "full", 40, 180, 3, HEAD, "linearOut", "linearOut", {
+				count = arcs,
+				lifetime = 0.14,
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				speed_range = { 14, 26 },
+				spread = 48,
+				squash = -0.8,
+				orient = "VelocityParallel",
+				neon = true,
+			})
+		)
+	end
+	return { dur_ms = 620, layers = layers }
+end
+
+E11.schema = 2
 E11.id = "E11"
 E11.name = "Reaper"
-E11.CHUNK_EVERY = 4 -- the ring has 4 steps (Config\Dice E11 pctHit.every)
+E11.palette = { hot = FLASHC, mid = TEAL, cool = DEEP }
+
+-- Server-fed helpers kept from the first profile (DiceWiring ~1132): the ring has 4 steps (Config\Dice pctHit.every).
+E11.CHUNK_EVERY = 4
 E11.WINDUP_MS = 250
 E11.DRAIN_MS = 400
 E11.RESET_MS = 150
@@ -49,7 +163,7 @@ function E11.chunkFraction(chunk: number?, maxHp: number?): number
 	return math.clamp(chunk / maxHp, 0, 1)
 end
 
--- "-N%" for the floating text: one decimal at most (a boss quarter chunk is under 1%), nil for no chunk.
+-- "-N%" for floating text: one decimal at most, nil for no chunk.
 function E11.chunkText(frac: number?): string?
 	if frac == nil or frac <= 0 then
 		return nil
@@ -57,435 +171,516 @@ function E11.chunkText(frac: number?): string?
 	return ("-%s%%"):format(tostring(math.floor(frac * 1000 + 0.5) / 10))
 end
 
--- Data for the caller's HP-bar ghost: the torn chunk shows pale then drains over DRAIN_MS (quadOut); reduced motion
--- flashes it 150 ms instead. nil when the server sent no chunk.
+-- Data for the caller's HP-bar ghost (own gui, never parented to the enemy); reduced motion flashes it 150 ms.
 function E11.ghostFor(chunk: number?, maxHp: number?, reduced: boolean?): { [string]: any }?
 	local frac = E11.chunkFraction(chunk, maxHp)
 	if frac <= 0 then
 		return nil
 	end
 	return {
-		fraction = frac, -- width of the ghost as a share of the bar
-		color = WHITE,
+		fraction = frac,
+		color = FLASHC,
 		drainMs = if reduced then 150 else E11.DRAIN_MS,
 		easing = if reduced then "linear" else "quadOut",
-		sparks = not reduced, -- caller: small teal sparks on the tear
+		sparks = not reduced,
 	}
 end
 
--- Projectile: arc smear (core streak + soft glow) and a soul-wisp tail left in the world. Flight is the window of every
--- rate layer; no trail object (the tail is the wisp emitter).
-E11.travel = {
-	speed = 100, -- fallback only; the server Flight stamp wins
-	emitters = {
-		{ -- smear: fast streaks fanned in one plane = open tapered arc, bright near-white core fading to teal
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, TEAL, PALE),
-			rate = 60,
-			lifetime = { 0.1, 0.2 },
-			size = { { 0, 0.5 }, { 0.5, 0.35 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = { 3, 8 },
-			spread = Vector2.new(55, 0),
-			drag = 2,
-			squash = -0.9,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		{ -- glow: soft teal halo hugging the head
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(TEAL, TEAL, DARK),
-			rate = 18,
-			lifetime = 0.22,
-			size = { { 0, 1.8 }, { 1, 0.5 } },
-			transparency = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "skip",
-		},
-		{ -- soul-wisp tail: slow teal puffs left behind, drifting up
-			kind = "emitter",
-			texture = "smoke",
-			color = fade(TEAL, PALE, DARK),
-			rate = 24,
-			lifetime = { 0.3, 0.45 },
-			size = { { 0, 0.5 }, { 0.5, 1.1 }, { 1, 0 } },
-			transparency = { { 0, 0.45 }, { 0.5, 0.65 }, { 1, 1 } },
-			speed = { 0.5, 1.5 },
-			spread = 40,
-			accel = Vector3.new(0, 1.5, 0),
-			rotation = { 0, 360 },
-			lightEmission = 0.6,
-			low = "skip",
-		},
-	},
-	core = { color = TEAL, size = 0.5 }, -- fallback only
-}
-
--- Launch: anticipation 0-100 ms, teal motes close onto the die rim, then a short pale flare.
-E11.launch = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(TEAL, TEAL, WHITE),
-			burst = 6,
-			lifetime = 0.1,
-			size = { { 0, 0.25 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			speed = { 4, 8 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			spark = true,
-			low = "skip",
-		},
-		flare = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, TEAL, DARK),
-			burst = 1,
-			lifetime = 0.12,
-			size = { { 0, 0.5 }, { 0.4, 1.5 }, { 1, 0 } },
-			transparency = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-			flash = true,
+E11.beats = {
+	idle = {
+		dur_ms = 3000,
+		loop = true,
+		layers = {
+			em("idle_rim_glow", "GLOW", "SoftGlow", "low", 0, 3000, 2.4, GLOWC, "easeOut", "snap", {
+				rate = 3,
+				lifetime = 1.6,
+				size_start = 1.6,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_soul_wisps", "SMOKE-DUST", "Wisp1", "low", 0, 3000, 1.1, SOUL, "outCubic", "linearOut", {
+				rate = 3,
+				lifetime = 1.4,
+				speed_range = { 0.3, 0.8 },
+				spread = 40,
+				accel = { 0, 0.8, 0 },
+				att_offset = { 0, 1, 0 },
+				rot = { 0, 360 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(
+				"idle_edge_glint",
+				"FLASH",
+				"Sparkle4",
+				"full",
+				0,
+				3000,
+				0.9,
+				{ FLASHC, TEAL, DEEP },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 2,
+					lifetime = 0.5,
+					att_offset = { 0, 1, 0 },
+					speed_range = { 0.2, 0.6 },
+					spread = 180,
+					rot = { 10, 70 },
+					alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("idle_ring", "RING", "RingDash", "full", 0, 3000, 5.6, RINGC, "snap", "linearOut", {
+				rate = 1.5,
+				lifetime = 1.8,
+				flat = true,
+				att_offset = { 0, 0.4, 0 },
+				rot = { 20, 22 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
-	timeline = { { t = 0, layer = "gather" }, { t = 70, layer = "flare" } },
-}
-
--- Wind-up of the 4th shot (sheet: 0.25 s pose with 3 lit arcs): a stronger gather that ends as the sweep leaves.
-E11.windup = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(TEAL, PALE, WHITE),
-			burst = 12,
-			lifetime = 0.2,
-			size = { { 0, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			speed = { 5, 9 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			spark = true,
-			low = "halve",
-		},
-		pulse = { -- die glow swells to the sweep
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(TEAL, TEAL, DARK),
-			burst = 1,
-			lifetime = 0.25,
-			size = { { 0, 1.2 }, { 0.8, 3.6 }, { 1, 2.8 } },
-			transparency = { { 0, 0.7 }, { 0.8, 0.4 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
+	fire = {
+		dur_ms = 190,
+		layers = {
+			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.7, GLOWC, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.1,
+				speed_range = { 4, 8 },
+				att_offset = { 0, 1, 0 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				squash = 0,
+				neon = true,
+			}),
+			em("fire_flare", "FLASH", "SoftGlow", "full", 70, 120, 2.2, { FLASHC, TEAL }, "backOut", "decay", {
+				count = 1,
+				lifetime = 0.12,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			slash("fire_arc_flick", "CORE", "low", 40, 150, 3.6, 35, { att_offset = { 0, 1, 0 } }),
 		},
 	},
-	timeline = { { t = 0, layer = "gather" }, { t = 30, layer = "pulse" }, { t = 120, layer = "gather" } },
-}
-
--- Hit 1-4: diagonal swoosh streak (brightest), ~6 shard streaks, soft glow, then wisps. 0 / +30 / +60 / +120 ms.
-E11.impact = {
-	layers = {
-		flash = {
-			kind = "highlight",
-			color = TEAL,
-			dur = 90,
-			fill = { { 0, 0.5 }, { 90, 1 } },
-			outline = { { 0, 0.5 }, { 90, 1 } },
-			low = "skip",
-		},
-		streak = { -- one stretched dot turned 35 deg: a diagonal swoosh, not a star or cross
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, TEAL, PALE),
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 1.2 }, { 0.3, 3.4 }, { 1, 2.4 } },
-			transparency = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
-			rotation = { 30, 40 },
-			speed = 0.01,
-			squash = -0.92,
-			lightEmission = 1,
-			flash = true,
-		},
-		shards = { -- 6 shard sparks flung off the cut
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, TEAL, DARK),
-			burst = 6,
-			lifetime = { 0.15, 0.3 },
-			size = { { 0, 0.4 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 10, 18 },
-			spread = 180,
-			drag = 5,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(TEAL, TEAL, DARK),
-			burst = 1,
-			lifetime = 0.25,
-			size = { { 0, 1.4 }, { 0.4, 3.2 }, { 1, 0 } },
-			transparency = { { 0, 0.35 }, { 0.4, 0.55 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		wisps = { -- follow-through: a few soul wisps curl up off the enemy
-			kind = "emitter",
-			texture = "smoke",
-			color = fade(TEAL, PALE, DARK),
-			burst = 3,
-			lifetime = { 0.3, 0.5 },
-			size = { { 0, 0.6 }, { 0.5, 1.3 }, { 1, 0 } },
-			transparency = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
-			speed = { 1, 3 },
-			spread = 40,
-			accel = Vector3.new(0, 2, 0),
-			rotation = { 0, 360 },
-			lightEmission = 0.5,
-			low = "skip",
+	flight = {
+		-- every rate emitter rides the head (locked_to_part) except the wisp tail left in the world; live ~34
+		dur_ms = 400,
+		layers = {
+			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.5, { PALE, TEAL, DEEP }, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.12,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 400, 3.2, HEAD, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.18,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 3, 6 },
+				spread = 4,
+				squash = -0.8,
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- open tapered arc: a fan of aimed streaks behind the head, unequal speeds
+			em("flight_arc_fan", "SPARKS", "Streak", "full", 0, 400, 2.4, SHARD, "linearOut", "linearOut", {
+				rate = 40,
+				lifetime = 0.14,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 4, 9 },
+				spread = 45,
+				squash = -0.8,
+				orient = "VelocityParallel",
+				aim = true,
+				neon = true,
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.8, GLOWC, "snap", "linearOut", {
+				rate = 18,
+				lifetime = 0.22,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_wisp_tail", "SMOKE-DUST", "Wisp1", "full", 0, 400, 1.4, SOUL, "outCubic", "linearOut", {
+				rate = 24,
+				lifetime = 0.4,
+				speed_range = { 0.5, 1.5 },
+				spread = 40,
+				accel = { 0, 1.5, 0 },
+				rot = { 0, 360 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "streak" },
-		{ t = 30, layer = "shards" },
-		{ t = 60, layer = "glow" },
-		{ t = 120, layer = "wisps" },
+	hit = {
+		normal = hit("", 1, 5, 0),
+		heavy = hit("_heavy", 1.4, 8, 6),
+		boss = hit("_boss", 2.7, 11, 6),
 	},
-}
-
--- 4th hit: large scythe sweep (open arc, unequal ends), a wash, tear sparks, and the server chunk text. The HP ghost is
--- the caller's gui (E11.ghostFor). ctx.chunkFrac = E11.chunkFraction(server Chunk, enemy max HP).
-E11.proc = {
-	layers = {
-		flash = {
-			kind = "highlight",
-			color = WHITE,
-			dur = 150,
-			fill = { { 0, 0.3 }, { 150, 1 } },
-			outline = { { 0, 0.3 }, { 150, 1 } },
-			low = "skip",
+	-- ability[1] = the 4th-hit chunk (DiceWiring plays "proc"); ability[2] = its windup (needs abilityIndex = 2, see notes)
+	ability = {
+		{
+			name = "chunk",
+			dur_ms = 800,
+			layers = {
+				slash("chunk_sweep_arc", "CORE", "low", 0, 250, 9, 28, {}),
+				slash("chunk_sweep_arc2", "CORE", "full", 20, 230, 7, 52, {}),
+				em(
+					"chunk_wash",
+					"GLOW",
+					"SoftGlow",
+					"low",
+					60,
+					300,
+					4.4,
+					{ PALE, TEAL, DEEP },
+					"easeOut",
+					"linearOut",
+					{
+						count = 2,
+						lifetime = 0.3,
+						alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("chunk_flash", "FLASH", "SoftGlow", "full", 150, 60, 1.4, { "#7CF5D0", TEAL }, "backOut", "decay", {
+					count = 1,
+					lifetime = 0.1,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("chunk_inner", "SPARKS", "Streak", "full", 40, 180, 1.8, HEAD, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.16,
+					speed_range = { 14, 28 },
+					spread = 48,
+					squash = -0.8,
+					orient = "VelocityParallel",
+					neon = true,
+				}),
+				em("chunk_tear", "SPARKS", "Streak", "full", 180, 400, 1.6, SHARD, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.3,
+					speed_range = { 5, 12 },
+					spread = 180,
+					squash = -0.8,
+					orient = "VelocityParallel",
+					neon = true,
+				}),
+			},
 		},
-		sweep = { -- long fast tail: wide fan, pale -> teal
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, TEAL, PALE),
-			burst = 16,
-			lifetime = { 0.12, 0.25 },
-			size = { { 0, 0.8 }, { 0.5, 0.6 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.25 }, { 1, 1 } },
-			speed = { 26, 44 },
-			spread = Vector2.new(75, 0),
-			drag = 4,
-			squash = -0.92,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		inner = { -- shorter, narrower arc inside: ends do not match the outer one
-			kind = "emitter",
-			texture = "dot",
-			color = fade(TEAL, TEAL, DARK),
-			burst = 10,
-			lifetime = { 0.1, 0.18 },
-			size = { { 0, 0.6 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
-			speed = { 18, 30 },
-			spread = Vector2.new(48, 0),
-			drag = 4,
-			squash = -0.88,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "skip",
-		},
-		wash = { -- soft teal wash over the enemy
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, TEAL, DARK),
-			burst = 2,
-			lifetime = 0.3,
-			size = { { 0, 1.6 }, { 0.4, 4.4 }, { 1, 0 } },
-			transparency = { { 0, 0.3 }, { 0.4, 0.5 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		tear = { -- teal sparks on the torn health chunk
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(WHITE, TEAL, DARK),
-			burst = 8,
-			lifetime = { 0.2, 0.4 },
-			size = { { 0, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 4, 10 },
-			spread = 180,
-			accel = Vector3.new(0, 3, 0),
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		chunk = { -- "-N%" from the server chunk, never a literal
-			kind = "text",
-			dur = 600,
-			color = TEAL,
-			format = function(ctx: any): string?
-				return E11.chunkText(ctx.chunkFrac)
-			end,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "sweep" },
-		{ t = 40, layer = "inner" },
-		{ t = 60, layer = "wash" },
-		{ t = 100, layer = "tear" },
-		{ t = 100, layer = "chunk" },
-	},
-}
-
--- Ring status under the die (sheet: 4 segments, one per hit). reap = server Reap 0..4; plate shifts grey -> teal by n/4
--- and the lit motes scale with it; 4/4 adds a bright pop. Play at the die ground point; cancel to reset (0.15 s).
-function E11.statusFor(reap: number?): any
-	local n = math.clamp(math.floor(reap or 0), 0, E11.CHUNK_EVERY)
-	local frac = n / E11.CHUNK_EVERY
-	local layers: { [string]: any } = {
-		plate = { -- flat ring plate (the dotted vortex ring), dim grey until lit
-			kind = "emitter",
-			texture = "vortex",
-			color = { { 0, PALE:Lerp(TEAL, frac) }, { 1, PALE:Lerp(TEAL, frac) } },
-			rate = 2,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 5.6 }, { 1, 5.6 } },
-			transparency = { { 0, 0.55 - 0.4 * frac }, { 0.7, 0.55 - 0.4 * frac }, { 1, 1 } },
-			orientation = "VelocityPerpendicular",
-			speed = 0.01,
-			lightEmission = 0.5 + 0.5 * frac,
-			low = "halve",
-		},
-	}
-	local timeline: { { t: number, layer: string } } = { { t = 0, layer = "plate" } }
-	if n > 0 then
-		layers.lit = { -- lit-segment motes rising around the ring
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, TEAL, DARK),
-			rate = 8 * n,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.5,
-			size = { { 0, 0.22 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.7, 0.35 }, { 1, 1 } },
-			speed = { 1, 2.5 },
-			spread = 20,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			lightEmission = 1,
-			spark = true,
-			low = "skip",
-		}
-		layers.pop = { -- 100 ms fill flash for the segment just lit
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, TEAL, DARK),
-			burst = 1,
-			lifetime = 0.12,
-			size = { { 0, 0.8 }, { 0.5, if n == E11.CHUNK_EVERY then 2.4 else 1.5 }, { 1, 0 } },
-			transparency = { { 0, 0.15 }, { 1, 1 } },
-			flash = true,
-		}
-		table.insert(timeline, { t = 0, layer = "lit" })
-		table.insert(timeline, { t = 0, layer = "pop" })
-	end
-	return { layers = layers, timeline = timeline }
-end
-
-E11.status = E11.statusFor(E11.CHUNK_EVERY) -- registry default
-
--- Merge: soul-wisp swirl, 5 rings all turning the same way (never a 4-fold arrangement), soft glow, orbiting motes,
--- 0-900 ms.
-E11.merge = {
-	layers = {
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, TEAL, DARK),
-			burst = 2,
-			lifetime = 0.6,
-			size = { { 0, 1.8 }, { 0.3, 4.8 }, { 1, 0 } },
-			transparency = { { 0, 0.35 }, { 0.4, 0.6 }, { 1, 1 } },
-			flash = true,
-		},
-		swirl = { -- exactly 5 vortex rings, one curl direction, growing 2 -> 6
-			kind = "emitter",
-			texture = "vortex",
-			color = fade(WHITE, TEAL, PALE),
-			burst = 5,
-			lifetime = 0.6,
-			size = { { 0, 2 }, { 0.5, 5 }, { 1, 6 } },
-			transparency = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			rotSpeed = { 120, 180 },
-			lightEmission = 0.8,
-			low = "halve",
-		},
-		wisps = { -- soul wisps spiralling out and up
-			kind = "emitter",
-			texture = "smoke",
-			color = fade(TEAL, PALE, DARK),
-			burst = 8,
-			lifetime = { 0.5, 0.9 },
-			size = { { 0, 0.6 }, { 0.5, 1.4 }, { 1, 0 } },
-			transparency = { { 0, 0.45 }, { 0.5, 0.65 }, { 1, 1 } },
-			speed = { 2, 5 },
-			spread = 180,
-			drag = 2,
-			accel = Vector3.new(0, 2, 0),
-			rotation = { 0, 360 },
-			rotSpeed = { 90, 140 },
-			lightEmission = 0.6,
-			low = "skip",
-		},
-		motes = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, TEAL, DARK),
-			burst = 20,
-			lifetime = { 0.4, 0.8 },
-			size = { { 0, 0.25 }, { 0.6, 0.25 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.7, 0.35 }, { 1, 1 } },
-			speed = { 4, 8 },
-			spread = 180,
-			drag = 3,
-			accel = Vector3.new(0, 1.5, 0),
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
+		{
+			name = "windup",
+			dur_ms = 250,
+			layers = {
+				em(
+					"windup_gather",
+					"SPARKS",
+					"HardGlow",
+					"full",
+					0,
+					250,
+					0.7,
+					{ TEAL, STEEL, DEEP },
+					"linearOut",
+					"linearOut",
+					{
+						count = 12,
+						lifetime = 0.25,
+						speed_range = { 5, 9 },
+						att_offset = { 0, 1, 0 },
+						shape = "Disc",
+						shape_style = "Surface",
+						shape_in_out = "Inward",
+						squash = 0,
+						neon = true,
+					}
+				),
+				em("windup_pulse", "GLOW", "SoftGlow", "low", 0, 250, 3.4, GLOWC, "outCubic", "linearOut", {
+					rate = 12,
+					lifetime = 0.25,
+					size_start = 1.2,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+					neon = true,
+				}),
+				-- the arc cocks back (mirrored diagonal) before the sweep
+				slash("windup_arc_raise", "CORE", "low", 0, 250, 3.6, 145, { att_offset = { 0, 1, 0 } }),
+				em(
+					"windup_ring",
+					"RING",
+					"RingDash",
+					"full",
+					0,
+					250,
+					5.6,
+					{ TEAL, STEEL, DEEP },
+					"snap",
+					"linearOut",
+					{
+						rate = 12,
+						lifetime = 0.25,
+						flat = true,
+						att_offset = { 0, 0.4, 0 },
+						rot = { 20, 22 },
+						rot_speed = { 90, 140 },
+						alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+			},
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "glow" },
-		{ t = 30, layer = "swirl" },
-		{ t = 80, layer = "wisps" },
-		{ t = 120, layer = "motes" },
+	status = {
+		-- Ring step pop, held lit ring, fade. The study's 1..4 lit segments (n/4) are not expressible: see notes.
+		start = {
+			dur_ms = 250,
+			layers = {
+				em(
+					"status_pop",
+					"FLASH",
+					"SoftGlow",
+					"full",
+					0,
+					250,
+					2.6,
+					{ FLASHC, TEAL, DEEP },
+					"backOut",
+					"decay",
+					{
+						count = 3,
+						lifetime = 0.25,
+						att_offset = { 0, 0.9, 0 },
+						alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("status_pop_rays", "SPARKS", "Streak", "full", 0, 200, 2.2, HEAD, "linearOut", "linearOut", {
+					count = 8,
+					lifetime = 0.2,
+					speed_range = { 4, 8 },
+					spread = 180,
+					att_offset = { 0, 0.9, 0 },
+					squash = -0.8,
+					orient = "VelocityParallel",
+					neon = true,
+				}),
+				em("status_segment_pop", "CORE", "RingDash", "low", 0, 200, 5.6, RINGC, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.25,
+					flat = true,
+					att_offset = { 0, 0.4, 0 },
+					rot = { 20, 22 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+		loop = {
+			dur_ms = 950,
+			loop = true,
+			layers = {
+				em(
+					"status_segments_lit",
+					"CORE",
+					"RingDash",
+					"low",
+					0,
+					950,
+					5.6,
+					{ TEAL, TEAL, DEEP },
+					"snap",
+					"linearOut",
+					{
+						rate = 2,
+						lifetime = 1.4,
+						flat = true,
+						att_offset = { 0, 0.4, 0 },
+						rot = { 20, 22 },
+						alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("status_lit_motes", "SPARKS", "HardGlow", "full", 0, 950, 0.8, SHARD, "linearOut", "linearOut", {
+					rate = 16,
+					lifetime = 0.5,
+					speed_range = { 0.5, 1.6 },
+					spread = 180,
+					att_offset = { 0, 0.6, 0 },
+					squash = 0,
+					neon = true,
+				}),
+				em("status_glow", "GLOW", "SoftGlow", "full", 0, 950, 2.2, GLOWC, "outCubic", "linearOut", {
+					rate = 3,
+					lifetime = 1.4,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
+				{
+					id = "status_ring_mark",
+					role = "DECAL",
+					kind = "decal",
+					tier = "full",
+					texture = "FxTex_RingThick",
+					start_ms = 0,
+					dur_ms = 950,
+					curves = { size = "outCubic", alpha = "snap" },
+					alpha_keys = { { 0, 0.4 }, { 0.1, 0.35 }, { 0.9, 0.45 }, { 1, 1 } },
+					colors = { TEAL },
+					size_studs = { 5.6, 1, 5.6 },
+					count = 0,
+					anchor = "ground",
+				},
+			},
+		},
+		stop = {
+			dur_ms = 300,
+			layers = {
+				em("status_end_ring", "CORE", "RingDash", "low", 0, 250, 5.6, RINGC, "snap", "linearOut", {
+					count = 1,
+					lifetime = 0.2,
+					flat = true,
+					att_offset = { 0, 0.4, 0 },
+					rot = { 20, 22 },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("status_end_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, GLOWC, "easeOut", "linearOut", {
+					count = 3,
+					lifetime = 0.3,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+	},
+	merge = {
+		dur_ms = 650,
+		layers = {
+			-- soul swirl: a flat spinning Spiral, wisps rising out of it
+			em("merge_swirl", "RING", "Spiral", "low", 30, 620, 4, RINGC, "outCubic", "linearOut", {
+				rate = 6,
+				lifetime = 0.5,
+				flat = true,
+				att_offset = { 0, 1.4, 0 },
+				rot = { 20, 200 },
+				rot_speed = { -320, -240 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("merge_shock", "RING", "Shockwave", "full", 0, 250, 3, GLOWC, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("merge_stars", "SPARKS", "HardGlow", "low", 0, 300, 0.8, SHARD, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.3,
+				speed_range = { 3, 7 },
+				spread = 180,
+				att_offset = { 0, 1.4, 0 },
+				squash = 0,
+				neon = true,
+			}),
+			em("merge_motes", "SPARKS", "Wisp1", "full", 80, 570, 1.0, SOUL, "outCubic", "linearOut", {
+				count = 8,
+				lifetime = 0.6,
+				speed_range = { 1, 3 },
+				spread = 180,
+				accel = { 0, 2, 0 },
+				att_offset = { 0, 1.4, 0 },
+				rot = { 0, 360 },
+				neon = true,
+			}),
+			em("merge_flare", "FLASH", "SoftGlow", "full", 0, 120, 2.6, { FLASHC, TEAL, DEEP }, "backOut", "decay", {
+				count = 1,
+				lifetime = 0.12,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 400, 4, GLOWC, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.4,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	summon = {
+		dur_ms = 450,
+		layers = {
+			-- ground arc: one flat broken ring, unequal ends via RingDash
+			em(
+				"summon_ground_arc",
+				"RING",
+				"RingDash",
+				"low",
+				0,
+				200,
+				3.5,
+				{ PALE, TEAL, STEEL },
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.25,
+					flat = true,
+					att_offset = { 0, 0.6, 0 },
+					rot = { 20, 22 },
+					rot_speed = { -40, -30 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("summon_ground_sparks", "SPARKS", "Streak", "low", 0, 200, 1.6, SHARD, "linearOut", "linearOut", {
+				count = 12,
+				lifetime = 0.2,
+				speed_range = { 3, 8 },
+				spread = 75,
+				emit_dir = "Top",
+				att_offset = { 0, 0.6, 0 },
+				squash = -0.8,
+				orient = "VelocityParallel",
+				neon = true,
+			}),
+			em("summon_flare", "FLASH", "SoftGlow", "full", 0, 100, 1, { FLASHC, TEAL, DEEP }, "backOut", "decay", {
+				count = 1,
+				lifetime = 0.1,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("summon_wisps", "SMOKE-DUST", "Wisp1", "full", 60, 340, 1.4, SOUL, "outCubic", "linearOut", {
+				count = 4,
+				lifetime = 0.4,
+				speed_range = { 0.6, 1.6 },
+				spread = 80,
+				accel = { 0, 1.5, 0 },
+				att_offset = { 0, 1, 0 },
+				rot = { 0, 360 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
 	},
 }
 

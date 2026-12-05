@@ -5,7 +5,8 @@ local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Con
 local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
-local C11 = require(Effects.Dice.Profiles.C11)
+-- The live C11 is schema 2 (dicevfxprofiles.spec); this keeps the old emitter-style profile as a fixture.
+local C11 = require(game:GetService("ServerStorage").TestSupport.LegacyC11)
 
 test("C11 profile validates against the framework", function()
 	expectEq(Layers.validateTravel(C11.travel), nil, "travel valid")

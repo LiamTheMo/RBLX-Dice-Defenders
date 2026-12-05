@@ -32,6 +32,7 @@ ND = {
     "C08": "Anvil", "C09": "Dicecoin", "C10": "Shackle", "C11": "Blast", "R06": "Hex", "R07": "Tithe",
     "E11": "Reaper", "E12": "Tether", "E13": "Mint", "E14": "Surge",
     "L07": "Sunder", "L08": "Overgrowth", "L09": "Nexus", "L10": "Prism", "L11": "Vault", "M02": "Eclipse", "S02": "Doomsday",
+    "L03": "Meridian", "L04": "Pillar", "L05": "Mosaic", "L06": "Pantheon", "M03": "Gavel", "M04": "Harlequin", "M05": "Marauder",
 }  # fmt: skip
 EDGE = {"C": 4, "R": 4, "E": 4, "L": 4, "M": 4, "S": 4}  # authored die edge in studs: every rebuilt glb has a 4.0 cube body (scale 1)
 
@@ -90,9 +91,9 @@ def main():
     for tid, (file, prefix) in UPLOADED.items():
         models = {m["name"]: m["assetId"] for m in json.loads((DICE / file).read_text())["models"]}
         ids[tid] = [int(models[f"{prefix}_0{t}"]) for t in range(1, 8)]
-    nd = json.loads(ND_UPLOADS.read_text())["assets"]
+    nd = json.loads(ND_UPLOADS.read_text())["assets"] if ND_UPLOADS.exists() else {}  # file is gone: dice_ids_rd.json carries every ND id
     for tid in ND:
-        ids[tid] = [int(nd[f"{tid}_{t}"]) for t in range(1, 8)]
+        ids[tid] = [int(nd.get(f"{tid}_{t}", 0)) for t in range(1, 8)]  # 0: RD-only dice (L03-M05), filled by dice_ids_rd.json below
     if ND_UPLOADS_V2.exists():
         v2 = json.loads(ND_UPLOADS_V2.read_text())["assets"]
         for tid in sorted({k.split("_")[0] for k in v2}):

@@ -583,7 +583,16 @@ function Projectiles.Owns(record, field: string): boolean
 end
 
 -- R death record: poison spread (R04) from the dead enemy to the receiver.
-function Projectiles.Kill(record, dead, enemies, reducedMotion: boolean, parent: Folder)
+function Projectiles.Kill(record, dead, enemies, reducedMotion: boolean, parent: Folder, localSeat: number?)
+	if dead then -- R07 payout beat (paying kills of the local seat only)
+		DiceWiring.Payout(record, {
+			cf = CFrame.new(dead.part.Position),
+			enemy = dead.part,
+			parent = parent,
+			reduced = reducedMotion,
+			localSeat = localSeat,
+		})
+	end
 	local receiver = if record.SpreadTo and enemies then enemies[record.SpreadTo] else nil
 	if dead and receiver and receiver.part.Parent then
 		DiceWiring.Kill(record, {

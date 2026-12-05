@@ -23,6 +23,7 @@ local Mastery = require(script.Parent.Tabs.Mastery)
 
 local ACTION = "QuestLogClose"
 local DAY = 86400
+local SOON_TABS = { [2] = true, [3] = true } -- MASTERY and ACHIEVEMENTS show COMING SOON for now
 local CLAIM_ALL_W, CLAIM_ALL_H = 240, 42 -- design px; the hit box grows to >= 44 real px
 
 local PLACEHOLDERS = { "Search", "Search", "Search" } -- tab order: QUESTS, MASTERY, ACHIEVEMENTS
@@ -118,6 +119,7 @@ function QuestLog.new(parent, deps)
 	local achievements = Achievements.new(grid)
 	local mastery = Mastery.new(grid)
 	local detail = Detail.new(detailSlot)
+	local soon = Parts.comingSoon(content, content.ZIndex + 8)
 	local scaleObj = shell.Scaled:FindFirstChildOfClass("UIScale")
 	local claimable = 0 -- unclaimed-but-complete quests in the list; CLAIM ALL shows only when > 0
 	local claimAllBtn = Parts.button(content, {
@@ -277,13 +279,10 @@ function QuestLog.new(parent, deps)
 	end
 
 	local function renderTab()
-		local tab = shell:GetTab()
-		if tab == 1 then
+		-- shortcut: Mastery / Achievements are covered by COMING SOON, so they are not built; drop SOON_TABS and call
+		-- renderMastery() / renderAch() here again to bring them back.
+		if shell:GetTab() == 1 then
 			render()
-		elseif tab == 2 then
-			renderMastery()
-		elseif tab == 3 then
-			renderAch()
 		end
 	end
 
@@ -398,10 +397,13 @@ function QuestLog.new(parent, deps)
 		quests:SetVisible(false)
 		mastery:SetVisible(false)
 		achievements:SetVisible(false)
+		soon.Visible = SOON_TABS[tab] == true
+		if soon.Visible then
+			detail:Show(nil)
+			return
+		end
 		renderTab()
 		quests:SetVisible(tab == 1)
-		mastery:SetVisible(tab == 2)
-		achievements:SetVisible(tab == 3)
 	end
 
 	shell:SetTabs({

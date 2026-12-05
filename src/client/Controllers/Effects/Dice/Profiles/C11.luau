@@ -1,290 +1,356 @@
 --!strict
--- C11 Blast, particle-emitter rule (R-044, research A6). Source: _RD/dice/C11/study.md section 6, sheet C11-blast.png,
--- rulings R-016 (impact keys on the server Flight stamp; ring radius 8 is a visual only, server splash numbers win;
--- pooled ring cap + Low-tier halving; two stacked 8-point stars with EQUAL arms, no sunwheel) and R-017 (printed hex).
--- Dominant shape: the flat ground ring growing to radius 8 (the die's identity). Secondary (<= 40%): orange 8-point star
--- burst + radial spark lines. Hues: orange #FF8C42 + yellow #FFD166 + near-white core (2 + neutral).
--- Mesh layers: NONE. travel rides emitters on a pooled carrier (glow, hot core, ember streak); `core` is only the
--- framework's neon fallback if no emitter could be borrowed. Texts: none (no number is shown), so nothing to source.
--- Phases (ms; every one-shot < 1.2 s, all Lifetimes <= 0.7 s):
---   launch  anticipation 0-200 (the sheet's charge): glow on the die top + inward motes; muzzle star at 160.
---   travel  orb: soft orange glow + white-yellow hot core + tapering ember streak; length = server Flight stamp.
---   impact  0 stacked stars (orange 8-point under a smaller yellow one, both point-up, equal arms, flash) | 0 radial
---           sparks 12 | 0 ring (shockwave texture x2, radius 8 in ~180 ms, quad-out, fade by 300) | 0 dashed marker
---           (vortex outline, radius 8, same life) | +60 embers 4 (follow-through, gone by ~700).
---   impactLite  the same without ring and marker: played when the pooled ring cap is hit (C11.impactPhase).
---   merge   small ring pulse r 0.5 -> 4 + 6 sparks, 0-250.
--- Tiers: T1 everything; T2 (Low) halves sparks/ring/stars, skips marker, embers, glow and motes, and halves the ring cap;
--- reduced motion drops `spark` layers and keeps flashes >= 0.4 transparency. Authored for a 4-stud die; the ring radius
--- is a visual constant and scales with the framework's size factor k (1 for the 4-stud die).
--- Ring/marker use VelocityPerpendicular + speed 0.01 (the Disc shape has no radius control on an attachment, see
--- fw_requests C11). Needs Studio for the look.
-
-local ORANGE = Color3.fromHex("FF8C42")
-local YELLOW = Color3.fromHex("FFD166")
-local WHITE = Color3.fromHex("FFF3D6")
-local EMBER = Color3.fromHex("A8481A") -- dark burnt orange end of the hue shift
-local BODY = Color3.fromHex("D9622B")
-
-local RING_RADIUS = 8 -- sheet and server splash agree (R-016); visual only
-local RING_CAP = 6 -- full ring effects per second across the game
-local RING_CAP_LOW = 3
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.4, mid }, { 1, to } }
-end
-
+-- C11 Blast (Common), schema 2, EMITTER-FIRST (W-155). Look only: the server owns every number (splash radius 8 is a
+-- visual constant, the dashed marker is the die's identity). Source: _work_vfx\dice\C11\study.json + emitter_build.md.
+-- Zero meshes: the orb is a locked HardGlow ball + hot core + Streak tail, the star is a SoftGlow burst under a small
+-- Star4 glint (SoftGlow, not Star8, for flashes), radial sparks are Spike teardrops, embers are Ember dots, the marker
+-- is the C11_DashRing decal. Common cap: <= 3 roles per beat, live <= 30. No white stops (hot = #FFE2A8).
 local C11 = {}
 
+local HOT, YELLOW, ORANGE, BODY, DEEP = "#FFE2A8", "#FFD166", "#FF8C42", "#D9622B", "#7A3414"
+local SMOKE, SMOKE2, SMOKE3 = "#C9C9C4", "#8F8F8C", "#55524F"
+local SPARK = { HOT, ORANGE, DEEP } -- hot -> orange -> burnt end
+local GLOW = { YELLOW, ORANGE, BODY }
+local FLASHC = { YELLOW, ORANGE, BODY } -- flashes start gold: HOT stacked additively reads white
+local STAR = { YELLOW, ORANGE, DEEP }
+local ORB = { ORANGE, BODY, DEEP }
+local DUSTY = { SMOKE, SMOKE2, SMOKE3 }
+local DROP = { squash = -0.7, orient = "VelocityParallel", spread = 180 } -- Spike streak thrown outward
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies on the floor
+
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+-- Dashed splash marker on the ground (16 studs = the visual radius-8 splash).
+local function marker(id: string, tier: string, at: number, dur: number, alphaKeys: { { number } })
+	return {
+		id = id,
+		role = "DECAL",
+		kind = "decal",
+		tier = tier,
+		texture = "FxTex_C11_DashRing",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "snap", alpha = "snap" }, -- decal ignores alpha_keys: hold opaque gold, fade only in the last 15%
+		colors = { YELLOW, YELLOW, YELLOW },
+		size_studs = { 16, 1, 16 },
+		count = 0,
+		anchor = "ground",
+		alpha_keys = alphaKeys,
+	}
+end
+
+-- One hit beat. k grows the star / glow with the enemy (normal 1, heavy 1.45, boss 2.0); sparks + embers counts are the
+-- study's (12/4, 18/6, 20/8 trimmed so flash 2 + sparks + embers stays <= 30).
+local function hit(sfx: string, k: number, sparks: number, embers: number, speed: number)
+	return {
+		dur_ms = 700,
+		layers = {
+			em("hit_star" .. sfx, "FLASH", "SoftGlow", "low", 0, 250, 4.2 * k, FLASHC, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 1.4 * k,
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("hit_star_in" .. sfx, "FLASH", "Star4", "full", 0, 160, 2.6 * k, STAR, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.2,
+				size_start = 0.8 * k,
+				rot = { 11, 37 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("hit_sparks" .. sfx, "SPARKS", "Spike", "low", 0, 350, 1.3, SPARK, "linearOut", "linearOut", {
+				count = sparks,
+				lifetime = 0.3,
+				speed_range = { speed * 0.55, speed },
+				drag = 4,
+				size_keys = { { 0, 1.3 }, { 1, 0.2 } },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+				neon = true,
+				squash = DROP.squash,
+				orient = DROP.orient,
+				spread = DROP.spread,
+			}),
+			em("hit_embers" .. sfx, "SPARKS", "Ember", "full", 60, 600, 0.7, SPARK, "linearOut", "linearOut", {
+				count = embers,
+				lifetime = 0.6,
+				speed_range = { 2, 6 },
+				spread = 180,
+				accel = { 0, 3, 0 },
+				neon = true,
+			}),
+			marker("hit_decal" .. sfx, "low", 0, 350, { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 1 } }),
+		},
+	}
+end
+
+C11.schema = 2
 C11.id = "C11"
 C11.name = "Blast"
-C11.RING_RADIUS = RING_RADIUS
-
--- Sliding one-second gate for full ring effects. now = os.clock()-style seconds; low = Low tier. Pure state per gate.
-function C11.newRingGate(): (number, boolean) -> boolean
-	local stamps: { number } = {}
-	return function(now: number, low: boolean): boolean
-		local keep: { number } = {}
-		for _, s in stamps do
-			if now - s < 1 then
-				table.insert(keep, s)
-			end
-		end
-		stamps = keep
-		if #stamps >= (if low then RING_CAP_LOW else RING_CAP) then
-			return false
-		end
-		table.insert(stamps, now)
-		return true
-	end
-end
-
-local ringGate = C11.newRingGate()
-
--- Phase name the impact caller plays: "impact" while under the ring cap, else "impactLite" (stars + sparks only).
-function C11.impactPhase(now: number, low: boolean): string
-	return if ringGate(now, low) then "impact" else "impactLite"
-end
-
-C11.travel = {
-	speed = 100, -- fallback only; the server Flight stamp wins
-	emitters = {
+C11.palette = { hot = HOT, mid = ORANGE, cool = BODY }
+C11.beats = {
+	idle = {
+		dur_ms = 2400,
+		loop = true,
+		layers = {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.2, ORB, "easeOut", "snap", {
+				rate = 3,
+				lifetime = 1.6,
+				size_start = 1.4,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.8 }, { 0.4, 0.55 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_motes", "SPARKS", "Ember", "full", 0, 2400, 0.6, SPARK, "linearOut", "linearOut", {
+				rate = 2,
+				lifetime = 1.4,
+				speed_range = { 0.4, 1 },
+				spread = 40,
+				emit_dir = "Top",
+				att_offset = { 0, 1, 0 },
+				neon = true,
+			}),
+		},
+	},
+	fire = {
+		-- Charge: glow swells on the die top, motes are sucked inward, a small muzzle pop at 160-240 ms.
+		dur_ms = 250,
+		layers = {
+			em("fire_glow", "GLOW", "SoftGlow", "low", 0, 200, 3.4, FLASHC, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.2,
+				size_start = 1.4,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fire_motes", "SPARKS", "Ember", "low", 0, 200, 0.9, STAR, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.2,
+				speed_range = { 4, 6 },
+				rot = { 13, 71 },
+				rot_speed = { -200, 260 },
+				shape = "Sphere",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.8 }, { 1, 0.15 } },
+				neon = true,
+			}),
+			em("fire_muzzle", "FLASH", "SoftGlow", "full", 160, 90, 1.8, FLASHC, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.1,
+				size_start = 0.6,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	flight = {
+		-- Orb: orange ball + hot core + halo + a short orange comet tail; everything rides the part (locked).
+		dur_ms = 300,
+		layers = {
+			em("flight_orb", "CORE", "HardGlow", "low", 0, 300, 1.5, ORB, "snap", "linearOut", {
+				rate = 30,
+				lifetime = 0.2,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("flight_hot", "CORE", "HardGlow", "full", 0, 300, 0.9, { HOT, YELLOW, ORANGE }, "snap", "linearOut", {
+				rate = 20,
+				lifetime = 0.1,
+				locked_to_part = true,
+				att_offset = { 0.1, 0.15, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_streak", "TRAIL", "Streak", "low", 83, 217, 3.4, { ORANGE, BODY, DEEP }, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.16,
+				emit_dir = "Back", -- not locked: a locked streak has no velocity, so VelocityParallel drew it centred on the orb
+				speed_range = { 2, 4 },
+				spread = 0,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 300, 2.4, GLOW, "snap", "linearOut", {
+				rate = 18,
+				lifetime = 0.2,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	hit = {
+		normal = hit("", 1, 12, 4, 14),
+		heavy = hit("_heavy", 1.45, 16, 6, 16),
+		boss = hit("_boss", 2.0, 18, 8, 15),
+	},
+	-- Splash (server radius 8): 1 telegraph marker on the shot's target, 2 spark fan on each nearby victim.
+	ability = {
 		{
-			kind = "emitter",
-			texture = "flare",
-			color = fade(YELLOW, ORANGE, EMBER),
-			rate = 24,
-			lifetime = 0.12,
-			size = { { 0, 1.5 }, { 1, 0.9 } },
-			transparency = { { 0, 0.35 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "skip",
+			name = "splash_victim",
+			dur_ms = 300,
+			layers = {
+				em(
+					"proc_victim_sparks",
+					"SPARKS",
+					"Spike",
+					"low",
+					0,
+					200,
+					1.3,
+					{ YELLOW, ORANGE, DEEP },
+					"linearOut",
+					"linearOut",
+					{
+						count = 3,
+						lifetime = 0.2,
+						speed_range = { 5, 9 },
+						emit_dir = "Top",
+						spread = 30,
+						squash = DROP.squash,
+						orient = DROP.orient,
+						size_keys = { { 0, 1.3 }, { 1, 0.2 } },
+						alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("proc_victim_glow", "FLASH", "SoftGlow", "full", 0, 150, 2.2, GLOW, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.2,
+					size_start = 0.8,
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.25 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
 		},
 		{
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, YELLOW, ORANGE), -- hot centre
-			rate = 20,
-			lifetime = 0.1,
-			size = { { 0, 0.7 }, { 1, 0.5 } },
-			transparency = { { 0, 0 }, { 1, 0.4 } },
-			lockedToPart = true,
-		},
-		{
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(ORANGE, ORANGE, EMBER), -- long tapering streak, ~3x orb length
-			rate = 50,
-			lifetime = { 0.12, 0.2 },
-			size = { { 0, 0.55 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 8,
-			squash = -0.7,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
+			name = "splash_telegraph",
+			dur_ms = 300,
+			layers = {
+				marker("proc_telegraph", "low", 0, 300, { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 0.5 } }),
+			},
 		},
 	},
-	core = { color = ORANGE, size = 0.9 }, -- neon fallback only
-}
-
-C11.launch = {
-	layers = {
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(ORANGE, YELLOW, WHITE), -- charge glow on the die top
-			burst = 1,
-			lifetime = 0.2,
-			size = { { 0, 1.4 }, { 0.8, 3.4 }, { 1, 3.4 } },
-			transparency = { { 0, 0.6 }, { 0.8, 0.3 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		motes = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(YELLOW, ORANGE, EMBER),
-			burst = 6,
-			lifetime = 0.2,
-			size = { { 0, 0.3 }, { 1, 0.05 } },
-			speed = -5, -- inward gather
-			spread = 180,
-			spark = true,
-			low = "skip",
-		},
-		star = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = YELLOW,
-			burst = 1,
-			lifetime = 0.08,
-			size = { { 0, 0.6 }, { 1, 1.3 } },
-			transparency = { { 0, 0.05 }, { 1, 1 } },
-			rotation = 0,
-			flash = true,
+	merge = {
+		dur_ms = 350,
+		layers = {
+			em("merge_ring", "RING", "RingThick", "low", 0, 300, 5, DUSTY, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.8,
+				att_offset = { 0, 1.4, 0 },
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("merge_stars", "SPARKS", "Star4", "low", 0, 300, 1.6, STAR, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.3,
+				speed_range = { 6, 10 },
+				spread = 180,
+				rot = { 11, 70 },
+				rot_speed = { -250, 250 },
+				size_keys = { { 0, 1.6 }, { 0.5, 1 }, { 1, 0.2 } },
+				neon = true,
+			}),
+			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, FLASHC, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 1.2,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "glow" },
-		{ t = 0, layer = "motes" },
-		{ t = 160, layer = "star" },
-	},
-}
-
-local function ringLayers(): { [string]: any }
-	return {
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(WHITE, YELLOW, ORANGE), -- thin yellow-white rim, orange glow
-			burst = 2, -- stacked: the texture alpha is only ~87/255
-			lifetime = 0.3,
-			size = { { 0, 0.4 }, { 0.6, RING_RADIUS * 2 * 0.95 }, { 1, RING_RADIUS * 2 } }, -- quad-out: 180 ms of 300
-			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = 0.01, -- VelocityPerpendicular needs a non-zero speed to lie flat
-			orientation = "VelocityPerpendicular",
-			flash = true,
-		},
-		marker = {
-			kind = "emitter",
-			texture = "vortex", -- thin outline with bright dots: the dashed radius-8 circle
-			color = YELLOW,
-			burst = 1,
-			lifetime = 0.3,
-			size = RING_RADIUS * 2,
-			transparency = { { 0, 1 }, { 0.2, 0.4 }, { 0.6, 0.5 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			low = "skip",
-		},
-	}
-end
-
-local function impact(withRing: boolean): any
-	local layers: { [string]: any } = {
-		starOuter = {
-			kind = "emitter",
-			texture = "sparkles", -- 8-point star, equal arms, point up
-			color = fade(ORANGE, ORANGE, EMBER),
-			burst = 1,
-			lifetime = 0.18,
-			size = { { 0, 1.2 }, { 0.4, 2.6 }, { 1, 2.4 } },
-			transparency = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 } },
-			rotation = 0,
-			flash = true,
-		},
-		starInner = {
-			kind = "emitter",
-			texture = "sparkles", -- smaller yellow star, concentric, same orientation
-			color = fade(WHITE, YELLOW, ORANGE),
-			burst = 1,
-			lifetime = 0.12, -- 1-3 frames of peak: the brightest element
-			size = { { 0, 0.8 }, { 0.5, 1.5 }, { 1, 1.4 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = 0,
-			flash = true,
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(WHITE, ORANGE, EMBER),
-			burst = 12,
-			lifetime = { 0.2, 0.35 },
-			size = { { 0, 0.4 }, { 1, 0 } },
-			speed = { 10, 18 },
-			spread = 180,
-			drag = 4,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		embers = {
-			kind = "emitter",
-			texture = "fireSparks",
-			color = fade(ORANGE, ORANGE, EMBER),
-			burst = 4,
-			lifetime = { 0.5, 0.7 },
-			size = { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.6, 0.5 }, { 1, 1 } },
-			speed = { 2, 4 },
-			spread = 40,
-			accel = Vector3.new(0, 2, 0),
-			spark = true,
-			low = "skip",
-		},
-	}
-	local timeline: { { any } } = {
-		{ t = 0, layer = "starOuter" },
-		{ t = 0, layer = "starInner" },
-		{ t = 0, layer = "sparks" },
-		{ t = 60, layer = "embers" },
-	}
-	if withRing then
-		for name, layer in ringLayers() do
-			layers[name] = layer
-		end
-		table.insert(timeline, 3, { t = 0, layer = "ring" })
-		table.insert(timeline, 4, { t = 0, layer = "marker" })
-	end
-	return { layers = layers, timeline = timeline }
-end
-
-C11.impact = impact(true)
-C11.impactLite = impact(false)
-
--- Merge cue: small ring pulse r 0.5 -> 4 plus 6 sparks, 0-250 ms.
-C11.merge = {
-	layers = {
-		pulse = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(YELLOW, ORANGE, EMBER),
-			burst = 2,
-			lifetime = 0.25,
-			size = { { 0, 1 }, { 0.6, 7.6 }, { 1, 8 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			flash = true,
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(YELLOW, ORANGE, BODY),
-			burst = 6,
-			lifetime = 0.25,
-			size = { { 0, 0.35 }, { 1, 0 } },
-			speed = { 4, 8 },
-			spread = 180,
-			drag = 3,
-			spark = true,
-			low = "halve",
+	summon = {
+		dur_ms = 400,
+		layers = {
+			em("summon_glow", "GLOW", "SoftGlow", "low", 0, 300, 3, GLOW, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 1.2,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(
+				"summon_star",
+				"CORE",
+				"Star4",
+				"full",
+				150,
+				150,
+				2.2,
+				{ HOT, YELLOW, ORANGE },
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.2,
+					size_start = 0.8,
+					rot = { 13, 41 },
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("summon_sparks", "SPARKS", "Star4", "low", 150, 250, 0.9, SPARK, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.25,
+				speed_range = { 3, 6 },
+				spread = 60,
+				emit_dir = "Top",
+				rot = { 9, 63 },
+				rot_speed = { -200, 200 },
+				att_offset = { 0, 0.8, 0 },
+				size_keys = { { 0, 0.9 }, { 1, 0.15 } },
+				neon = true,
+			}),
 		},
 	},
-	timeline = { { t = 0, layer = "pulse" }, { t = 0, layer = "sparks" } },
 }
 
 return C11

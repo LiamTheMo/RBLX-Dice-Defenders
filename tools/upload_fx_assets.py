@@ -83,19 +83,27 @@ def save(res):
 
 def merge_mesh_records(path, res, done):
     # touch only this run's uploaded meshes; other rows and fields are kept
+    keys = [k for k in res if k in done and res[k].get("kind") == "mesh"]
+    if not keys:
+        return  # a run that uploaded no kit mesh never writes the shared file
     cur = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"schema": 1, "assets": []}
     assets = cur.setdefault("assets", [])
     idx = {a.get("key"): a for a in assets}
-    for k in res:
-        if k not in done or res[k].get("kind") != "mesh":
-            continue
+    for k in keys:
         if k not in idx:
             idx[k] = {"key": k}
             assets.append(idx[k])
         v = res[k]
-        idx[k].update(file="fbx/" + v["file"], sha256=v["sha256"], assetId=v["assetId"], meshId=v["meshId"],
-                      revision=1, moderation=v["moderation"])
-    path.write_text(json.dumps(cur, indent=2) + "\n", encoding="utf-8")
+        new = dict(file="fbx/" + v["file"], sha256=v["sha256"], assetId=v["assetId"], meshId=v["meshId"],
+                   revision=1, moderation=v["moderation"])
+        idx[k].update({f: x for f, x in new.items() if x is not None})  # never null an existing id
+    atomic_write(path, json.dumps(cur, indent=2) + "\n")
+
+
+def atomic_write(path, text):
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def selftest():
@@ -123,6 +131,15 @@ def selftest():
         assert rows["FxShared_Disc"]["assetId"] == "10" and rows["FxShared_Disc"]["moderationState"] == "Approved", rows
         assert rows["FxShared_Disc"]["extra"] == "keep" and rows["FxShared_Coin"]["assetId"] == "2", rows
         assert len(cur["assets"]) == 3, cur
+        before = m.read_bytes()
+        merge_mesh_records(m, {"DieMesh": {"kind": "mesh", "file": "d.fbx", "sha256": "x", "assetId": "1", "meshId": "2", "moderation": "Reviewing"}}, set())
+        merge_mesh_records(m, {"DieTex": {"kind": "tex"}}, {"DieTex"})
+        assert m.read_bytes() == before, "die-only run touched kit file"
+        merge_mesh_records(m, {"FxShared_Disc": {"kind": "mesh", "file": "FxShared_Disc.fbx", "sha256": "ff", "assetId": "12", "meshId": None, "moderation": "Reviewing"}}, {"FxShared_Disc"})
+        rows = {a["key"]: a for a in json.loads(m.read_text(encoding="utf-8"))["assets"]}
+        assert rows["FxShared_Disc"]["meshId"] == "11" and rows["FxShared_Disc"]["assetId"] == "12", rows
+        assert rows["FxShared_Orb"]["meshId"] == "8" and rows["FxShared_Coin"]["meshId"] == "3", rows
+        assert not list(t.glob("*.tmp")), "temp file left"
     print("selftest ok")
 
 
@@ -170,11 +187,14 @@ def main():
     # records
     tex_path = D / "pipeline/vfx/textures/assets.json"
     tj = json.loads(tex_path.read_text(encoding="utf-8"))
+    touched = False
     for a in tj["assets"]:
         v = res.get(a["key"])
         if a["key"] in done and v and v.get("assetId") and v.get("kind") == "tex":
             a.update(assetId=v["assetId"], revision=1, moderation=v["moderation"])
-    tex_path.write_text(json.dumps(tj, indent=2) + "\n", encoding="utf-8")
+            touched = True
+    if touched:
+        atomic_write(tex_path, json.dumps(tj, indent=2) + "\n")
     merge_mesh_records(D / "pipeline/vfx/meshes/assets.json", res, done)
     trows = [f"{k} | {v['assetId']} | {v['moderation']} | {TODAY}" for k, v in res.items() if v.get("kind") == "tex" and v.get("assetId")]
     mlog = [f"{k} | {v['assetId']} | {v['moderation']} | {TODAY}" for k, v in res.items() if v.get("kind") == "mesh" and v.get("assetId")]

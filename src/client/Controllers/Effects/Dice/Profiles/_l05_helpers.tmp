@@ -1,0 +1,95 @@
+--!strict
+-- L05 Mosaic (Legendary), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (+60% damage, +25%
+-- speed, the 15-cell board-full test are server-side; nothing here gates a reward or damage). Source: spec L05-mosaic.md +
+-- _work_vfx\dice\L05\study.json, emitter_build.md. Zero meshes: the tile is a flat HardGlow card (squash_keys flip it edge over
+-- edge, a four-colour ramp flickers its face), shatter = tile chunks (HardGlow, unequal), ripple / rings = flat Shockwave and
+-- RingDash emitters, the snake is a spinning gold RingDash, flashes are SoftGlow (tinted, alpha capped).
+-- Palette (note hex, no white): indigo #3B3FA8 base, gold #F2C14E, teal #2EC4B6 glow, magenta #D63A9A accent, smoke #9AA0A8.
+-- Legendary: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers, trails that stay behind are unlocked and
+-- Back-only, locked_to_part only on emitters riding the tile.
+local L05 = {}
+
+local PT, PG = "#C8F5EF", "#FFE9A8" -- pale teal / pale gold flash starts (never #FFFFFF)
+local TEAL, MAG, GOLD, BASE, SMK = "#2EC4B6", "#D63A9A", "#F2C14E", "#3B3FA8", "#9AA0A8"
+local TILE = { TEAL, MAG, GOLD, BASE } -- solid (non-neon) tile bodies: all four tile colours over a life
+local TILE_B = { GOLD, TEAL, MAG, BASE }
+local GLINT = { TEAL, MAG, GOLD } -- additive glints: no indigo (it would vanish)
+local HEAT = { TEAL, TEAL, BASE } -- teal glow that ends indigo so it reads on bright ground
+local HOT = { MAG, MAG, SMK } -- heavy / boss glow: ends neutral grey (stands in for the dropped smoke)
+local SNAKE = { GOLD, GOLD, MAG }
+
+L05.schema = 2
+L05.id = "L05"
+L05.name = "Mosaic"
+L05.palette = { hot = GOLD, mid = TEAL, cool = BASE }
+
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+-- Non-emitter layer (decal, beam, light, screen): size = size_studs, anchor optional.
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
+
+local function SOFT(a: number, b: number, c: number)
+	return { { 0, a }, { 0.5, b }, { 1, c } }
+end
+
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
+

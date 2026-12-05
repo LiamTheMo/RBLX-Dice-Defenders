@@ -1,604 +1,672 @@
 --!strict
--- L10 Prism, particle-emitter style (R-044, research A6). Source: _RD/dice/L10/study.md sections 6/8, sheet L10-prism.png.
--- MODERATION R-005 (binding): trigger beams are a violet -> white -> pink gradient (three stacked beams: wide violet
--- bloom, pink edge, thin white core; Beam colour is single-hue in the framework, see fw_requests L10). NO rainbow fan
--- layer, NO white beam running into a triangle, NO stripes; the floating accent is a faceted CRYSTAL (three tilted
--- diamonds, no triangle, no outline) and the merge flash is round rays. Hit rays carry no spectrum tips: the rainbow
--- tip idea is dropped, tips stay lavender -> pink.
--- SERVER WINS: the sheet cross of 4 neighbours and its unconditional "10 s cooldown" pill are NOT modelled. Beams and
--- flashes follow the server Pr.cells (any count); the lock cue exists only when Pr.lk is set and lasts Pr.lk.until - Pr.t.
--- Dominant shape: the faceted diamond (square emitter particle turned 45 deg) for projectile, hit, accent; the beam and
--- soft glows are secondary (<= 40%). Hues: lavender #C9A8FF + pink #FF8AF4 + violet #7C4DFF + white neutral (3 + neutral).
--- Colour over life: white -> lavender -> pink -> violet. Mesh layers: none (no Fx_Star4/Orb/Ring); the lock and the
--- accent are held emitters.
--- Phases (ms): launch gather 0-80 (anticipation), flare 60; impact flash 0 (1-3 frames, brightest), rays 0-250, glow
--- +40; charge 0-400 (gather, die glow grows); fan 0-150 (beams + origin flash); proc = neighbour re-fire flash 0-300;
--- status = lock cue held until cancelled (10 s safety stop = the server lock); accent = held crystal; merge <= 900.
--- Tiers: T1 proc/fan; T2 (Low) halves sparks, skips gather/smoke/glow/highlight/bloom beam; reduced motion drops
--- `spark` layers and keeps flashes >= 0.4 transparent. Sizes authored for a 4-stud die. Needs Studio for the look.
--- Caller contract (see fw_requests.md L10):
---  * Pq marker: Dice.Play("L10","charge",{cf = die cf, dieSize}) at Pq - 550 ms (charge 400 + fan 150 before Pr.t).
---  * Pr marker (t = re-fire time, cells = cells re-fired, lk = {cell, until}?): at Pr.t - 150 per cell in L10.cells(pr):
---    Dice.Play("L10","fan",{from = source part, to = neighbour part, cf = source cf}); at Pr.t per cell:
---    Dice.Play("L10","proc",{cf = neighbour die cf}).
---  * lk set: Dice.Play("L10","status",{cf = locked die cf, lockMs = L10.lockMs(pr)}) at Pr.t, cancel at lk.until.
---  * accent: Loop.run(L10.accent, {cf = accent cf}) once per placed Prism, cancel on sell or merge-away.
--- Nothing here changes damage, timers or locks: all cosmetic, label text built from ctx.lockMs.
-
-local WHITE = Color3.fromHex("FFFFFF")
-local LAV = Color3.fromHex("C9A8FF")
-local PINK = Color3.fromHex("FF8AF4")
-local VIOLET = Color3.fromHex("7C4DFF")
-local DARK = Color3.fromHex("2A1766") -- smoke under the glow (bright-ground read)
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.35, mid }, { 1, to } }
-end
-
+-- L10 Prism (Legendary), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (the relay cadence,
+-- Pr.cells, the Eclipse lock and all damage are the server's; nothing here gates a reward). Source: _work_vfx\dice\L10\study.json
+-- + emitter_build.md. Zero meshes: the faceted glass diamond is a Star4 emitter with unequal spin, rays are Spike emitters,
+-- blooms are SoftGlow, rings are flat RingThin emitters, the refraction fan is three flat coloured beams (violet / pink /
+-- lavender). Palette (note hex, no white stops): lavender #C9A8FF -> pink #FF8AF4 -> violet #7C4DFF, deep violet #2A1766
+-- only as the under-layer; cyan #7FD8FF appears only on spectrum glints (the prism "split light" hint, no rainbow fan).
+-- R-005 holds: no triangle outline, no stripes. Legendary: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash
+-- layers, flight emitters on the orb are locked_to_part, the trail stays behind (unlocked, Back, offset).
+-- Abilities: [1] proc (neighbour re-fire), [2] charge (Pq), [3] fan (beam per Pr.cells entry), [4] trigger (Pr.t accents).
 local L10 = {}
 
+local LAV, PINK, VIOLET, DEEP, CYAN = "#C9A8FF", "#FF8AF4", "#7C4DFF", "#2A1766", "#7FD8FF"
+local RAMP = { LAV, PINK, VIOLET } -- diamond / core / rays: pale lavender -> pink -> violet
+local HEAT = { PINK, VIOLET, DEEP } -- glow: ends deep violet so it reads on bright ground
+local RIM = { PINK, VIOLET, VIOLET } -- rings keep one bright SOFT stop
+local SPEC = { CYAN, PINK, VIOLET } -- spectrum glints
+local SMOKE = { "#6A5C94", "#4A4A6E", DEEP } -- grey-violet cloud
+
+L10.schema = 2
 L10.id = "L10"
 L10.name = "Prism"
-L10.FAN_MS = 150 -- beam fan before Pr.t (server CHARGE 0.55 = 0.40 + 0.15)
-L10.CHARGE_MS = 400
+L10.palette = { hot = PINK, mid = VIOLET, cool = DEEP }
 
--- Cells to draw beams and flashes on: exactly the server Pr.cells (never a fixed cross). Empty when absent.
-function L10.cells(pr: any): { any }
-	local out = {}
-	if type(pr) == "table" and type(pr.cells) == "table" then
-		for _, c in pr.cells do
-			table.insert(out, c)
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+-- Non-emitter layer (beam, light, screen, decal) with an explicit size triple.
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
+
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies on the floor
+local DROP = { squash = -0.6, orient = "VelocityParallel", spread = 180, drag = 3 } -- Spike ray thrown outward
+local function SOFT(a: number, b: number, c: number)
+	return { { 0, a }, { 0.5, b }, { 1, c } }
+end
+
+-- Soft bloom: the one glow every beat leans on. Peak size `s`, starts small so it grows.
+local function glow(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_start = 0.35 * s,
+		alpha_keys = SOFT(0.4, 0.6, 1),
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, HEAT, "outCubic", "linearOut", t)
+end
+
+-- Flash: SoftGlow tinted to the die colour, alpha capped near 0.65 (never a Star flare).
+local function flash(id: string, at: number, dur: number, s: number)
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, RAMP, "easeOut", "decay", {
+		count = 1,
+		lifetime = 0.1,
+		size_start = 0.5 * s,
+		alpha_keys = SOFT(0.35, 0.5, 1),
+	})
+end
+
+-- The faceted glass diamond: a Star4 with unequal spin so it never reads as an equal-armed plus.
+local function diamond(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000 + 0.05,
+		size_start = 0.4 * s,
+		rot = { 6, 34 },
+		rot_speed = { -70, -30 },
+		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "CORE", "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
+end
+
+-- Spike rays / sparks thrown outward (unequal speeds = unequal lengths).
+local function rays(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	n: number,
+	s: number,
+	speed: { number },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = { count = n, lifetime = 0.25, speed_range = speed, size_start = 0.4 * s }
+	for k, v in DROP do
+		t[k] = v
+	end
+	local spec = o ~= nil and o.spectrum == true
+	for k, v in o or {} do
+		if k ~= "spectrum" then
+			t[k] = v
 		end
 	end
-	return out
+	return em(id, "SPARKS", "Spike", tier, at, dur, s, if spec then SPEC else RAMP, "linearOut", "linearOut", t)
 end
 
--- Lock duration in ms from the server marker (Pr.lk.until - Pr.t, both seconds); nil when no lock.
-function L10.lockMs(pr: any): number?
-	local lk = type(pr) == "table" and pr.lk or nil
-	if type(lk) ~= "table" or type(pr.t) ~= "number" or type(lk[2]) ~= "number" then
-		return nil
+-- Tiny glints beyond the rays (spectrum tinted).
+local function flecks(id: string, tier: string, at: number, dur: number, n: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.3,
+		speed_range = { 5, 11 },
+		spread = 180,
+		drag = 3,
+		rot = { 6, 40 },
+		rot_speed = { -120, 120 },
+		alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
 	end
-	local ms = (lk[2] - pr.t) * 1000
-	return if ms > 0 then ms else nil
+	return em(id, "SPARKS", "Sparkle4", tier, at, dur, s, SPEC, "linearOut", "linearOut", t)
 end
 
--- "N s" label from the server lock length. nil when there is none.
-function L10.lockText(lockMs: number?): string?
-	if type(lockMs) ~= "number" or lockMs <= 0 then
-		return nil
+-- Short grey-violet cloud under the glow (<= 0.3 s, end size <= 1).
+local function puff(id: string, at: number, dur: number, n: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.28,
+		size_start = 0.5,
+		speed_range = { 0.5, 2 },
+		spread = 90,
+		rot = { 0, 360 },
+		neon = false,
+		alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
 	end
-	return ("%d s"):format(math.floor(lockMs / 1000 + 0.5))
+	return em(id, "SMOKE-DUST", "Smoke2", "full", at, dur, 1.0, SMOKE, "outExpo", "linearOut", t)
 end
 
--- Projectile: lavender-white diamond bolt + pink bloom + thin streaks.
-L10.travel = {
-	speed = 90, -- fallback only; the server Flight stamp wins
-	emitters = {
-		{ -- diamond core, taller than wide
-			kind = "emitter",
-			texture = "square",
-			color = fade(WHITE, LAV, PINK),
-			rate = 24,
-			lifetime = 0.1,
-			size = { { 0, 0.9 }, { 1, 0.6 } },
-			transparency = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-			rotation = { 45, 45 },
-			squash = 0.4,
-			lightEmission = 0.9,
-			lockedToPart = true,
-		},
-		{ -- pink bloom
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PINK, VIOLET, VIOLET),
-			rate = 16,
-			lifetime = 0.25,
-			size = { { 0, 1.9 }, { 1, 0.6 } },
-			transparency = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "skip",
-		},
-		{ -- thin streaks left behind (fade, no Trail object)
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, LAV, VIOLET),
-			rate = 40,
-			lifetime = 0.2,
-			size = { { 0, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 6,
-			squash = -0.9,
-			orientation = "VelocityParallel",
-			lightEmission = 0.9,
-			spark = true,
-			low = "halve",
-		},
-	},
-}
+-- Flat ring lying on the floor (stacked count = n).
+local function ring(id: string, tier: string, at: number, dur: number, size: number, n: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = dur / 1000,
+		size_start = 0.8,
+		att_offset = { 0, 0.6, 0 },
+		orient = FLAT.orient,
+		speed = FLAT.speed,
+		spread = FLAT.spread,
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "RING", "RingThin", tier, at, dur, size, RIM, "outCubic", "linearOut", t)
+end
 
--- Launch: anticipation 0-80 ms (motes gather), diamond flare at the die.
-L10.launch = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, LAV, PINK),
-			burst = 6,
-			lifetime = 0.08,
-			size = { { 0, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			speed = { 4, 8 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			spark = true,
-			low = "skip",
-		},
-		flare = {
-			kind = "emitter",
-			texture = "square",
-			color = fade(WHITE, LAV, PINK),
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 0.4 }, { 0.4, 1.1 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 } },
-			rotation = { 45, 45 },
-			squash = 0.4,
-			lightEmission = 0.9,
-			flash = true,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "gather" },
-		{ t = 60, layer = "flare" },
-	},
-}
+-- Hit beat; k = 1 normal, 1.4 heavy, 1.9 boss (W-051). Normal: flash, diamond, rays + flecks, glow, smoke (5 layers, 6
+-- emitters). Heavy / boss swap the flecks for the flat ring (6 emitters). Peaks stay die-relative, boss never fills the frame.
+local function hit(
+	sfx: string,
+	durMs: number,
+	k: number,
+	nRays: number,
+	nFlecks: number,
+	nSmoke: number,
+	ringSize: number
+)
+	local layers = {
+		flash("hit_flash" .. sfx, 0, 90 + 10 * (k - 1), 2.4 * k ^ 0.75),
+		diamond("hit_core" .. sfx, "low", 0, 90 + 20 * (k - 1), 2.0 * k ^ 0.8, { lifetime = 0.14 }),
+		rays(
+			"hit_rays" .. sfx,
+			"low",
+			0,
+			250 + 50 * (k - 1),
+			nRays,
+			0.9 * k ^ 0.8,
+			{ 7 * k ^ 0.4, 14 * k ^ 0.4 },
+			{ lifetime = 0.22 + 0.04 * (k - 1) }
+		),
+		glow("hit_glow" .. sfx, "full", 40, 210 + 90 * (k - 1), 3.0 * k, { lifetime = 0.25 + 0.1 * (k - 1) }),
+	}
+	if ringSize > 0 then
+		local rid = if sfx == "_heavy" then "" else sfx -- heavy keeps the study id hit_ring
+		table.insert(layers, ring("hit_ring" .. rid, "full", 0, 250 + 100 * (k - 1), ringSize, 2))
+	else
+		table.insert(layers, flecks("hit_flecks" .. sfx, "full", 0, 300, nFlecks, 0.4))
+	end
+	table.insert(layers, puff("hit_smoke" .. sfx, 50, 250 + 50 * (k - 1), nSmoke))
+	return { dur_ms = durMs, layers = layers }
+end
 
--- Hit: thin rays + soft glow, white core, no ground ring. 0 ms flash, rays to 250, glow +40.
-L10.impact = {
-	layers = {
-		flash = {
-			kind = "highlight",
-			color = LAV,
-			dur = 90,
-			fill = { { 0, 0.5 }, { 90, 1 } },
-			outline = { { 0, 0.5 }, { 90, 1 } },
-			low = "skip",
-		},
-		core = {
-			kind = "emitter",
-			texture = "square",
-			color = fade(WHITE, WHITE, LAV),
-			burst = 1,
-			lifetime = 0.07,
-			size = { { 0, 0.8 }, { 0.5, 1.5 }, { 1, 1.0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = { 45, 45 },
-			lightEmission = 1,
-			flash = true,
-		},
-		rays = { -- 12 thin rays, lavender -> pink tips
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, LAV, PINK),
-			burst = 12,
-			lifetime = { 0.15, 0.25 },
-			size = { { 0, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 12, 22 },
-			spread = 180,
-			drag = 6,
-			squash = -0.85,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(LAV, PINK, VIOLET),
-			burst = 1,
-			lifetime = 0.25,
-			size = { { 0, 1.5 }, { 0.4, 4.0 }, { 1, 4.4 } },
-			transparency = { { 0, 0.4 }, { 0.4, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		smoke = { -- dark layer under the glow so the hit reads on bright ground
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = DARK,
-			burst = 2,
-			lifetime = 0.3,
-			size = { { 0, 0.9 }, { 0.5, 2.0 }, { 1, 2.4 } },
-			transparency = { { 0, 0.6 }, { 0.3, 0.7 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			lightEmission = 0,
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "core" },
-		{ t = 0, layer = "rays" },
-		{ t = 40, layer = "glow" },
-		{ t = 50, layer = "smoke" },
-	},
-}
-
--- Charge (Pq marker, 400 ms): motes close in on the die, glow swells, crystal flares at the end.
-L10.charge = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, LAV, PINK),
-			rate = 20,
-			window = { 0, 0.3 },
-			lifetime = 0.2,
-			size = { { 0, 0.35 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 1, 1 } },
-			speed = { 5, 9 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			spark = true,
-			low = "halve",
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PINK, VIOLET, VIOLET),
-			burst = 1,
-			lifetime = 0.4,
-			size = { { 0, 1.5 }, { 0.8, 3.6 }, { 1, 4.0 } },
-			transparency = { { 0, 0.7 }, { 0.8, 0.4 }, { 1, 1 } },
-			flash = true,
-		},
-		crystal = { -- diamond swells and spins up
-			kind = "emitter",
-			texture = "square",
-			color = fade(WHITE, LAV, PINK),
-			burst = 1,
-			lifetime = 0.4,
-			size = { { 0, 0.5 }, { 0.8, 1.5 }, { 1, 0 } },
-			transparency = { { 0, 0.4 }, { 0.8, 0.1 }, { 1, 1 } },
-			rotation = { 45, 45 },
-			rotSpeed = 120,
-			lightEmission = 0.9,
-			flash = true,
+L10.beats = {
+	-- Idle (+ the floating accent): a glass diamond hovers over the die in a violet halo with two small gems and slow glints,
+	-- a thin flat rim breathes at the top face. Crystal / gems sit ~3 studs above the top, never larger than the fire orb.
+	idle = {
+		dur_ms = 2400,
+		loop = true,
+		layers = {
+			em("idle_rim", "RING", "RingThin", "low", 0, 2400, 2.0, RIM, "easeInOut", "pulse", {
+				count = 1,
+				rate = 3,
+				lifetime = 2,
+				size_start = 1.3,
+				att_offset = { 0, 0.5, 0 },
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				alpha_keys = SOFT(0.75, 0.5, 0.75),
+			}),
+			em("acc_crystal", "CORE", "Star4", "low", 0, 2400, 2.6, RAMP, "easeInOut", "pulse", {
+				count = 1,
+				rate = 3,
+				lifetime = 2,
+				size_start = 2.0,
+				rot = { 10, 40 },
+				rot_speed = { 34, 46 },
+				att_offset = { 0, 1.2, 0 },
+				alpha_keys = SOFT(0.4, 0.2, 0.4),
+			}),
+			em("acc_glow", "GLOW", "SoftGlow", "full", 0, 2400, 1.9, HEAT, "easeInOut", "pulse", {
+				count = 1,
+				rate = 3,
+				lifetime = 2,
+				size_start = 1.5,
+				att_offset = { 0, 1.2, 0 },
+				alpha_keys = SOFT(0.8, 0.55, 0.8),
+			}),
+			em("acc_gem_b", "CORE", "Star4", "full", 0, 2400, 1.2, { PINK, PINK, VIOLET }, "easeInOut", "pulse", {
+				count = 1,
+				rate = 2,
+				lifetime = 1.6,
+				size_start = 1.0,
+				rot = { 20, 52 },
+				rot_speed = { -30, -18 },
+				att_offset = { 0.7, 1.0, 0.2 },
+				alpha_keys = SOFT(0.5, 0.3, 0.5),
+			}),
+			em("acc_gem_c", "CORE", "Star4", "full", 0, 2400, 1.0, { LAV, LAV, PINK }, "easeInOut", "pulse", {
+				count = 1,
+				rate = 2,
+				lifetime = 1.6,
+				size_start = 0.8,
+				rot = { 14, 64 },
+				rot_speed = { 20, 34 },
+				att_offset = { -0.7, 1.6, -0.2 },
+				alpha_keys = SOFT(0.5, 0.3, 0.5),
+			}),
+			flecks("idle_glint", "full", 0, 2400, 1, 0.35, {
+				rate = 6,
+				lifetime = 1.2,
+				speed_range = { 0.3, 0.8 },
+				att_offset = { 0, 1.2, 0 },
+				alpha_keys = SOFT(0.2, 0.4, 1),
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "glow" },
-		{ t = 0, layer = "gather" },
-		{ t = 40, layer = "crystal" },
-	},
-}
-
--- Fan: one beam per Pr.cells entry (ctx.from = source part, ctx.to = neighbour part), 150 ms. Violet -> white -> pink
--- across the width: wide violet bloom, pink edge, thin white core. Origin flash at ctx.cf. No triangle, no rainbow.
-L10.fan = {
-	layers = {
-		bloom = {
-			kind = "beam",
-			dur = L10.FAN_MS,
-			color = VIOLET,
-			width = { { 0, 0.1 }, { 50, 0.6 }, { 150, 0.35 } },
-			lightEmission = 1,
-			transparency = 0.6,
-			low = "skip",
-		},
-		edge = {
-			kind = "beam",
-			dur = L10.FAN_MS,
-			color = PINK,
-			width = { { 0, 0.06 }, { 50, 0.3 }, { 150, 0.18 } },
-			lightEmission = 1,
-			transparency = 0.2,
-		},
-		core = {
-			kind = "beam",
-			dur = L10.FAN_MS,
-			color = WHITE,
-			width = { { 0, 0.03 }, { 50, 0.12 }, { 150, 0.07 } },
-			lightEmission = 1,
-			transparency = 0,
-		},
-		origin = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, PINK, VIOLET),
-			burst = 1,
-			lifetime = 0.15,
-			size = { { 0, 1.2 }, { 0.4, 3.0 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.4 }, { 1, 1 } },
-			flash = true,
+	-- Fire (260): motes gather in, the glow swells over the die, a diamond and a flash at the launch (120-260).
+	fire = {
+		dur_ms = 260,
+		layers = {
+			em("fire_gather", "SPARKS", "HardGlow", "full", 0, 150, 0.45, SPEC, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.12,
+				speed_range = { 4, 8 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1, 0 },
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+			}),
+			glow("fire_glow", "low", 0, 200, 2.4, { att_offset = { 0, 1, 0 } }),
+			diamond("fire_core", "low", 60, 200, 1.25, { lifetime = 0.2, att_offset = { 0, 1, 0 } }),
+			em("fire_flare", "FLASH", "SoftGlow", "low", 120, 140, 2.4, RAMP, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.12,
+				size_start = 1.0,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.35, 0.5, 1),
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "origin" },
-		{ t = 0, layer = "bloom" },
-		{ t = 0, layer = "edge" },
-		{ t = 0, layer = "core" },
-	},
-}
-
--- Proc (Pr.t, per re-fired cell, 300 ms): the neighbour flashes pink-violet, its timer re-fires.
-L10.proc = {
-	layers = {
-		flash = {
-			kind = "emitter",
-			texture = "square",
-			color = fade(WHITE, PINK, VIOLET),
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 1.0 }, { 0.4, 3.0 }, { 1, 3.4 } },
-			transparency = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 } },
-			rotation = { 45, 45 },
-			lightEmission = 1,
-			flash = true,
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PINK, VIOLET, VIOLET),
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 1.5 }, { 0.4, 3.4 }, { 1, 3.8 } },
-			transparency = { { 0, 0.4 }, { 0.4, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		ring = { -- flat ring, faint texture: stacked x2
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(PINK, VIOLET, VIOLET),
-			burst = 2,
-			lifetime = 0.25,
-			size = { { 0, 0.8 }, { 0.6, 2.6 }, { 1, 2.8 } },
-			transparency = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			flash = true,
-			low = "skip",
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, LAV, PINK),
-			burst = 8,
-			lifetime = { 0.15, 0.3 },
-			size = { { 0, 0.4 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 6, 12 },
-			spread = 180,
-			drag = 4,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
+	-- Flight (340): faceted diamond head + violet bloom ride the orb (locked), a soft streak stays behind (unlocked, Back,
+	-- offset one half-length), spectrum motes trail off. Live ~25.
+	flight = {
+		dur_ms = 340,
+		layers = {
+			em("flight_core", "CORE", "Star4", "low", 0, 340, 1.35, RAMP, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.15,
+				size_start = 1.2,
+				rot = { 8, 38 },
+				rot_speed = { -140, -70 },
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 340, 2.6, HEAT, "snap", "linearOut", {
+				rate = 24,
+				lifetime = 0.25,
+				size_start = 1.4,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.45, 0.6, 1),
+			}),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 340, 2.2, { LAV, PINK, VIOLET }, "snap", "linearOut", {
+				count = 3,
+				rate = 60,
+				lifetime = 0.2,
+				att_offset = { 0, 0, 1.0 },
+				emit_dir = "Back",
+				speed_range = { 1, 3 },
+				spread = 5,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+			}),
+			rays("flight_sparks", "full", 0, 340, 0, 0.5, { 1, 3 }, {
+				rate = 16,
+				lifetime = 0.25,
+				spread = 35,
+				emit_dir = "Back",
+				locked_to_part = true,
+				spectrum = true,
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "sparks" },
-		{ t = 40, layer = "glow" },
-		{ t = 50, layer = "ring" },
+	hit = {
+		normal = hit("", 350, 1, 10, 8, 2, 0),
+		heavy = hit("_heavy", 500, 1.4, 14, 0, 2, 2.9),
+		boss = hit("_boss", 600, 1.9, 18, 0, 3, 3.8),
 	},
-}
-
--- Lock cue (only when the server sent Pr.lk; held until the caller cancels at lk.until, 10 s safety stop): violet
--- ring plus slow motes on the locked die, "N s" label from ctx.lockMs. No padlock mesh.
-L10.status = {
-	layers = {
-		plate = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(LAV, VIOLET, VIOLET),
-			rate = 2,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 2.6 }, { 1, 3.0 } },
-			transparency = { { 0, 1 }, { 0.2, 0.35 }, { 0.8, 0.45 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 0.8,
-			lockedToPart = true,
-			low = "halve",
+	-- Abilities (relay): [1] proc = a neighbour re-fires (Pr.t, per Pr.cells entry, at that die), [2] charge = Pq marker 550 ms
+	-- before Pr.t at the source die, [3] fan = beam from the source to each neighbour (Pr.t - 150), [4] trigger = accents once
+	-- at Pr.t. The proposed cycle-fill arc ring has no slot (dropped).
+	ability = {
+		{
+			name = "proc",
+			dur_ms = 300,
+			layers = {
+				flash("proc_flash", 0, 100, 3.0),
+				glow("proc_glow", "low", 40, 260, 3.4, { lifetime = 0.26 }),
+				diamond("proc_diamond", "low", 0, 200, 2.0, { lifetime = 0.2 }),
+				ring("proc_ring", "full", 50, 250, 3.5, 2),
+				rays("proc_sparks", "full", 0, 300, 8, 0.8, { 6, 12 }, { lifetime = 0.28, spectrum = true }),
+			},
 		},
-		motes = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, LAV, VIOLET),
-			rate = 4,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 0.5, 1.5 },
-			spread = 30,
-			accel = Vector3.new(0, 1, 0),
-			lockedToPart = true,
-			spark = true,
-			low = "skip",
+		{
+			name = "charge",
+			dur_ms = 400,
+			layers = {
+				em("charge_gather", "SPARKS", "HardGlow", "full", 0, 200, 0.45, SPEC, "linearOut", "linearOut", {
+					rate = 20,
+					lifetime = 0.2,
+					speed_range = { 5, 9 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					att_offset = { 0, 1, 0 },
+					squash = 0,
+					alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+				}),
+				em("charge_glow", "GLOW", "SoftGlow", "low", 0, 400, 3.6, HEAT, "easeIn", "linearOut", {
+					count = 1,
+					lifetime = 0.4,
+					size_start = 1.5,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.7 }, { 0.8, 0.5 }, { 1, 1 } },
+				}),
+				diamond("charge_crystal", "low", 0, 400, 2.4, { lifetime = 0.4, att_offset = { 0, 1.4, 0 } }),
+				ring("charge_bands", "full", 0, 400, 2.6, 1, {
+					size_keys = { { 0, 2.6 }, { 1, 1.0 } },
+					size_start = nil,
+					alpha_keys = { { 0, 0.6 }, { 0.7, 0.4 }, { 1, 1 } },
+				}),
+			},
 		},
-		label = {
-			kind = "text",
-			dur = 900,
-			color = LAV,
-			format = function(ctx: any): string?
-				return L10.lockText(ctx.lockMs)
-			end,
+		{
+			-- the refraction fan: three flat coloured beams stacked (wide violet, pink edge, thin lavender core) + origin flash
+			name = "fan",
+			dur_ms = 150,
+			layers = {
+				plain(
+					"fan_bloom",
+					"TRAIL",
+					"beam",
+					"full",
+					0,
+					150,
+					{ 0.6, 0.6, 0.6 },
+					{ VIOLET },
+					"outCubic",
+					"linearOut"
+				),
+				plain(
+					"fan_edge",
+					"TRAIL",
+					"beam",
+					"low",
+					0,
+					150,
+					{ 0.35, 0.35, 0.35 },
+					{ PINK },
+					"outCubic",
+					"linearOut"
+				),
+				plain(
+					"fan_core",
+					"TRAIL",
+					"beam",
+					"low",
+					0,
+					150,
+					{ 0.12, 0.12, 0.12 },
+					{ LAV },
+					"outCubic",
+					"linearOut"
+				),
+				em("fan_origin", "FLASH", "SoftGlow", "low", 0, 150, 3.6, RAMP, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.15,
+					size_start = 1.0,
+					alpha_keys = SOFT(0.35, 0.5, 1),
+				}),
+			},
 		},
-	},
-	timeline = {
-		{ t = 0, layer = "plate" },
-		{ t = 0, layer = "motes" },
-		{ t = 0, layer = "label" },
-	},
-}
-
--- Floating accent (idle, held): a faceted crystal = three tilted diamonds, soft violet glow, slow glints. No triangle,
--- no outline, no arrows.
-L10.accent = {
-	layers = {
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(VIOLET, VIOLET, VIOLET),
-			rate = 2,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 1.4 }, { 0.5, 1.7 }, { 1, 1.4 } },
-			transparency = { { 0, 1 }, { 0.3, 0.6 }, { 0.7, 0.65 }, { 1, 1 } },
-			lightEmission = 0.8,
-			lockedToPart = true,
-			low = "skip",
-		},
-		gemA = {
-			kind = "emitter",
-			texture = "square",
-			color = fade(LAV, LAV, PINK),
-			rate = 2,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 0.8 }, { 1, 0.8 } },
-			transparency = { { 0, 1 }, { 0.2, 0.15 }, { 0.8, 0.2 }, { 1, 1 } },
-			rotation = { 45, 45 },
-			squash = 0.3,
-			lightEmission = 0.7,
-			lockedToPart = true,
-		},
-		gemB = {
-			kind = "emitter",
-			texture = "square",
-			color = fade(PINK, PINK, VIOLET),
-			rate = 2,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 0.6 }, { 1, 0.6 } },
-			transparency = { { 0, 1 }, { 0.2, 0.25 }, { 0.8, 0.3 }, { 1, 1 } },
-			rotation = { 20, 20 },
-			squash = 0.1,
-			lightEmission = 0.7,
-			lockedToPart = true,
-		},
-		gemC = {
-			kind = "emitter",
-			texture = "square",
-			color = fade(WHITE, LAV, LAV),
-			rate = 2,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 0.5 }, { 1, 0.5 } },
-			transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.35 }, { 1, 1 } },
-			rotation = { 70, 70 },
-			squash = 0.2,
-			lightEmission = 0.8,
-			lockedToPart = true,
-			low = "skip",
-		},
-		glints = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, LAV, PINK),
-			rate = 3,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.6,
-			size = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 0.3, 0.8 },
-			spread = 180,
-			lockedToPart = true,
-			spark = true,
-			low = "skip",
+		{
+			name = "trigger",
+			dur_ms = 500,
+			layers = {
+				em(
+					"trig_flare",
+					"FLASH",
+					"SoftGlow",
+					"low",
+					0,
+					120,
+					7.2,
+					RAMP,
+					"easeOut",
+					"decay",
+					{ count = 1, lifetime = 0.12, size_start = 3.0, alpha_keys = SOFT(0.1, 0.3, 1) }
+				),
+				diamond("trig_pop", "low", 0, 300, 3.0, { lifetime = 0.3 }),
+				plain(
+					"trig_light",
+					"LIGHT",
+					"light",
+					"full",
+					0,
+					300,
+					{ 6, 3, 1 },
+					{ PINK },
+					"easeInOut",
+					"linearOut",
+					{
+						anchor = "die",
+					}
+				),
+				plain("trig_tint", "SCREEN", "screen", "full", 0, 500, { 0.2, 0.1, 0.1 }, { VIOLET }, "pulse", "pulse"),
+			},
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "glow" },
-		{ t = 0, layer = "gemA" },
-		{ t = 0, layer = "gemB" },
-		{ t = 0, layer = "gemC" },
-		{ t = 0, layer = "glints" },
-	},
-}
-
--- Merge: round burst of rays + soft ring, lavender/pink/violet tips, no stripes, <= 900 ms.
-L10.merge = {
-	layers = {
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, PINK, VIOLET),
-			burst = 2,
-			lifetime = 0.6,
-			size = { { 0, 1.5 }, { 0.4, 4.4 }, { 1, 3.0 } },
-			transparency = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
-			flash = true,
+	-- Status: the lock on an Eclipse die, only when the server sent Pr.lk (the 'N s' label is a badge that never renders).
+	status = {
+		start = {
+			dur_ms = 250,
+			layers = {
+				ring("lock_plate", "low", 0, 250, 1.45, 2),
+				rays(
+					"lock_motes",
+					"low",
+					0,
+					250,
+					4,
+					0.3,
+					{ 0.5, 1.5 },
+					{ lifetime = 0.25, spectrum = true, spread = 180 }
+				),
+				glow("lock_glow", "full", 0, 250, 1.4, { count = 3, att_offset = { 0, 0.9, 0 } }),
+			},
 		},
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(LAV, PINK, VIOLET),
-			burst = 2,
-			lifetime = 0.5,
-			size = { { 0, 1.0 }, { 0.6, 4.4 }, { 1, 4.8 } },
-			transparency = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			flash = true,
-			low = "skip",
+		loop = {
+			dur_ms = 1200,
+			loop = true,
+			layers = {
+				ring(
+					"lock_plate_loop",
+					"low",
+					0,
+					1200,
+					1.6,
+					1,
+					{ rate = 4, lifetime = 1.2, size_start = 1.2, alpha_keys = SOFT(0.6, 0.45, 0.6) }
+				),
+				flecks("lock_motes_loop", "low", 0, 1200, 1, 0.35, {
+					rate = 4,
+					lifetime = 1.2,
+					speed_range = { 0.5, 1.5 },
+					spread = 30,
+					accel = { 0, 1, 0 },
+					att_offset = { 0, 0.9, 0 },
+				}),
+				glow("lock_glow_loop", "full", 0, 1200, 2.0, {
+					count = 1,
+					rate = 4,
+					lifetime = 1.2,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = SOFT(0.6, 0.65, 1),
+				}),
+			},
 		},
-		rays = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, LAV, PINK),
-			burst = 16,
-			lifetime = { 0.3, 0.5 },
-			size = { { 0, 0.6 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 8, 14 },
-			drag = 3,
-			squash = -0.85,
-			orientation = "VelocityParallel",
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		flash = {
-			kind = "emitter",
-			texture = "square",
-			color = fade(WHITE, WHITE, LAV),
-			burst = 1,
-			lifetime = 0.09,
-			size = { { 0, 1.0 }, { 0.5, 2.4 }, { 1, 1.6 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = { 45, 45 },
-			lightEmission = 1,
-			flash = true,
+		stop = {
+			dur_ms = 300,
+			layers = {
+				ring("lock_plate_end", "low", 0, 300, 1.8, 1),
+				flecks(
+					"lock_motes_end",
+					"full",
+					0,
+					300,
+					6,
+					0.35,
+					{ speed_range = { 2, 5 }, spread = 90, att_offset = { 0, 0.9, 0 } }
+				),
+			},
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "rays" },
-		{ t = 40, layer = "glow" },
-		{ t = 80, layer = "ring" },
+	-- Merge (800): flash + bloom + diamond rise, spectrum sparks and spiral motes, ground ring, god-ray streaks, a faint tint.
+	merge = {
+		dur_ms = 800,
+		layers = {
+			flash("ma_flare", 0, 120, 3.4),
+			rays("md_spectrum", "full", 0, 400, 12, 0.7, { 4, 9 }, { lifetime = 0.4, spectrum = true }),
+			em(
+				"mb_motes",
+				"SPARKS",
+				"HardGlow",
+				"full",
+				0,
+				650,
+				0.4,
+				{ PINK, VIOLET, VIOLET },
+				"linearOut",
+				"linearOut",
+				{
+					count = 8,
+					lifetime = 0.5,
+					speed_range = { 1.5, 4 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Outward",
+					accel = { 0, 3, 0 },
+					squash = 0,
+					alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+				}
+			),
+			em("mc_godrays", "GLOW", "Streak", "full", 200, 600, 2.1, { LAV, PINK, VIOLET }, "easeOut", "linearOut", {
+				count = 3,
+				lifetime = 0.6,
+				speed_range = { 3, 7 },
+				spread = 16,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				emit_dir = "Top",
+			}),
+			glow("mb_glow", "full", 0, 400, 3.6),
+			diamond("mb_core", "low", 100, 500, 1.8, {
+				lifetime = 0.5,
+				speed_range = { 1, 2.5 },
+				spread = 10,
+				emit_dir = "Top",
+			}),
+			plain(
+				"mb_ring",
+				"RING",
+				"decal",
+				"low",
+				0,
+				500,
+				{ 6, 1, 6 },
+				RIM,
+				"outCubic",
+				"linearOut",
+				{ anchor = "ground", texture = "FxTex_RingThin" }
+			),
+			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.2, 0.1, 0.1 }, { VIOLET }, "pulse", "pulse"),
+		},
+	},
+	-- Summon (550): a pale-violet diamond rises in a light pillar of Streaks, spectrum sparks, two stacked flat rings.
+	summon = {
+		dur_ms = 550,
+		layers = {
+			diamond("sm_diamond", "low", 0, 300, 1.4, {
+				lifetime = 0.3,
+				speed_range = { 1, 2.5 },
+				spread = 8,
+				emit_dir = "Top",
+				att_offset = { 0, 0.8, 0 },
+			}),
+			rays("sm_sparks", "full", 0, 400, 10, 0.7, { 3, 8 }, { lifetime = 0.4, spectrum = true }),
+			ring("sm_ring", "low", 80, 320, 3.0, 2),
+			glow("sm_glow", "full", 0, 400, 3.2, { att_offset = { 0, 1, 0 } }),
+			em("sm_pillar", "GLOW", "Streak", "full", 0, 400, 1.8, { LAV, PINK, VIOLET }, "easeOut", "linearOut", {
+				count = 3,
+				lifetime = 0.4,
+				speed_range = { 3, 6 },
+				spread = 8,
+				squash = -0.6,
+				orient = "VelocityParallel",
+				emit_dir = "Top",
+			}),
+		},
 	},
 }
 

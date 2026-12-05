@@ -5,10 +5,15 @@ local Server = game:GetService("ServerScriptService").Server
 local Roll = require(Server.Rules.Roll)
 local RollConfig = require(Server.Config.Roll)
 local Dice = require(Server.Config.Dice)
+local Balance = require(Server.Config.Balance)
 local Economy = require(Server.Rules.Economy)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 
 local STANDARD = RollConfig.ById.Standard
+local bossOnly = {}
+for _, id in Balance.BossDice do
+	bossOnly[id] = true
+end
 
 -- An rng whose rarity roll (1..10000) is always `bp` and whose die pick is always the first die of the rarity.
 local function fixed(bp)
@@ -59,8 +64,12 @@ test(
 		local n = 0
 		for id, t in Dice.Types do
 			if STANDARD.ByRarity[t.rarity] then
-				n += 1
-				expect(table.find(STANDARD.ByRarity[t.rarity], id) ~= nil, id .. " drawable under " .. t.rarity)
+				if bossOnly[id] then -- boss-only drops: Roll excludes them from every pool
+					expect(table.find(STANDARD.ByRarity[t.rarity], id) == nil, id .. " boss-only, not drawable")
+				else
+					n += 1
+					expect(table.find(STANDARD.ByRarity[t.rarity], id) ~= nil, id .. " drawable under " .. t.rarity)
+				end
 			end
 		end
 		expectEq(#STANDARD.Dice, n, "every die once")
@@ -347,14 +356,14 @@ test("active roster has the requested counts; every drawable die can roll; remov
 			Common = 11,
 			Rare = 7,
 			Epic = 7, -- E01..E03 + E11..E14
-			Legendary = 7, -- L01..L02 + L07..L11
-			Mythic = if Dice.Types.M02 then 2 else 1,
+			Legendary = 11, -- L01..L11
+			Mythic = 5, -- M01..M05
 			Secret = if Dice.Types.S02 then 2 else 1,
 		}
 	do
 		expectEq(counts[rarity], count, rarity .. " roster")
 	end
-	for _, id in { "E04", "E05", "L03", "E06", "E07", "E08", "E09", "E10", "L04", "L05", "L06" } do
+	for _, id in { "E04", "E05", "E06", "E07", "E08", "E09", "E10" } do
 		expect(Dice.Types[id] == nil, id .. " removed from Config")
 		for _, die in STANDARD.Dice do
 			expect(die.Id ~= id, id .. " excluded from rolls")

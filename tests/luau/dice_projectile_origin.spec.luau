@@ -22,8 +22,8 @@ local function travelOf(id: string): any
 	return if p.travelFor then p.travelFor(0.3) else p.travel
 end
 
-test("all 36 dice have a profile with a travel", function()
-	expectEq(#IDS, 36, "36 profiles")
+test("every dice profile (the 36 launch dice plus the pending L03-L06 / M03-M05) has a travel", function()
+	expect(#IDS >= 36, #IDS .. " profiles, at least the 36 launch dice")
 	for _, id in IDS do
 		expect(travelOf(id) ~= nil, id .. " has a travel")
 	end

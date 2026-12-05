@@ -4,7 +4,8 @@
 local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
-local M01 = require(Effects.Dice.Profiles.M01)
+-- The live M01 is schema 2 (dicevfxprofiles.spec); this keeps the old emitter-style profile as a fixture.
+local M01 = require(game:GetService("ServerStorage").TestSupport.LegacyM01)
 
 local PHASES = { launch = M01.launch, impact = M01.impact, crit = M01.crit }
 

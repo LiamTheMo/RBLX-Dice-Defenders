@@ -20,9 +20,19 @@ function Loader.LoadChildren(container: Instance): { Module }
 	local modules = {}
 	for _, child in children do
 		if child:IsA("ModuleScript") then
-			local module = require(child) :: Module
-			module._loaderName = child.Name
-			table.insert(modules, module)
+			-- one bad file (a require error, or a helper that returns a function) must not stop every controller
+			local ok, module = pcall(require, child)
+			if ok and type(module) == "table" then
+				module._loaderName = child.Name
+				table.insert(modules, module)
+			else
+				warn(
+					("[Loader] skipped %s: %s"):format(
+						child.Name,
+						if ok then "does not return a table" else tostring(module)
+					)
+				)
+			end
 		end
 	end
 

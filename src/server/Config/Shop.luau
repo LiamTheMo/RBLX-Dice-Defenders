@@ -119,8 +119,9 @@ local list = {
 		Id = "TabCommon10",
 		Tab = "Tablets",
 		Name = "10 Common Tablets",
-		Currency = "Gems",
-		Price = 100, -- *tune*; the one tablet pack bought with in-game currency
+		Currency = "Robux",
+		Price = 19, -- *tune*; Gems/Gold purchases are planned for a later merchant
+		ProductId = 3740224431, -- created via Open Cloud 2026-12-05
 		Grant = { Items = table.freeze({ TabletCommon = 10 }) },
 	}),
 	offer({

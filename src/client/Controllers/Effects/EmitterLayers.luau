@@ -97,6 +97,25 @@ function EmitterLayers.validateExtras(layer: Layer): string?
 			return field .. " must be degrees within -360..360"
 		end
 	end
+	local l: any = layer
+	for _, f in { { "attAngles", 180 }, { "attOffset", 6 } } do
+		local v = l[f[1]]
+		if v ~= nil then
+			local ok = type(v) == "table" and #v == 3
+			for _, c in (if ok then v else {}) do
+				ok = ok and type(c) == "number" and math.abs(c) <= f[2]
+			end
+			if not ok then
+				return f[1] .. " must be 3 numbers within +-" .. f[2]
+			end
+		end
+	end
+	if l.drag ~= nil and not (type(l.drag) == "number" and l.drag >= 0 and l.drag <= 20) then
+		return "drag must be within 0..20"
+	end
+	if l.zOffset ~= nil and not (type(l.zOffset) == "number" and math.abs(l.zOffset) <= 5) then
+		return "zOffset must be within -5..5"
+	end
 	local r = (layer :: any).shapeRadius
 	if r ~= nil and not (type(r) == "number" and r > 0 and r <= 60) then
 		return "shapeRadius must be within (0, 60] studs"
@@ -140,6 +159,19 @@ local function yawCf(fx: any, deg: number): CFrame
 	return (fx.CFrameYaw or function(d: number)
 		return CFrame.Angles(0, math.rad(d), 0)
 	end)(deg)
+end
+
+-- Per-layer attachment offset (studs x k) and tilt (degrees about x, y, z): lanes that fire along different directions.
+local function attLocal(fx: any, layer: any, k: number): CFrame?
+	local a, o = layer.attAngles, layer.attOffset
+	if a == nil and o == nil then
+		return nil
+	end
+	return (fx.CFrameLocal or function(off: any, ang: any): CFrame
+		local p = off or { 0, 0, 0 }
+		local r = ang or { 0, 0, 0 }
+		return CFrame.new(p[1], p[2], p[3]) * CFrame.Angles(math.rad(r[1]), math.rad(r[2]), math.rad(r[3]))
+	end)(if o then { o[1] * k, o[2] * k, o[3] * k } else nil, a)
 end
 
 local function extraValue(spec: any, v: any): any
@@ -257,22 +289,26 @@ function EmitterLayers.Play(layers: { Layer }, cf: CFrame, reducedMotion: boolea
 					claimed += est
 					local touched = applyExtras(h, layer)
 					local yaw = ((layer :: any).yaw or 0) + ((layer :: any).arcStart or 0)
+					local lc = attLocal(fx, layer, scale)
+					local rot: CFrame? = if lc ~= nil
+						then (if yaw ~= 0 then lc * yawCf(fx, yaw) else lc)
+						else (if yaw ~= 0 then yawCf(fx, yaw) else nil)
 					local radius = (layer :: any).shapeRadius
 					local shapePart: any = nil
 					if anchor ~= nil and h.att ~= nil then
 						h.att.Parent = anchor
-						h.att.CFrame = if yaw ~= 0 then yawCf(fx, yaw) else (fx.CFrameAt or CFrame.new)(Vector3.zero)
+						h.att.CFrame = rot or (fx.CFrameAt or CFrame.new)(Vector3.zero)
 					elseif radius ~= nil and h.att ~= nil then
 						shapePart = borrowShapePart(fx)
 						if shapePart then
 							local d = radius * 2 * scale
 							shapePart.Size = (fx.SizeAt or Vector3.new)(d, 0.2, d)
-							shapePart.CFrame = if yaw ~= 0 then cf * yawCf(fx, yaw) else cf
+							shapePart.CFrame = if rot ~= nil then cf * rot else cf
 							h.att.Parent = shapePart
 							h.att.CFrame = (fx.CFrameAt or CFrame.new)(Vector3.zero)
 						end
-					elseif yaw ~= 0 and h.att ~= nil then
-						h.att.WorldCFrame = cf * yawCf(fx, yaw)
+					elseif rot ~= nil and h.att ~= nil then
+						h.att.WorldCFrame = cf * rot
 					end
 					duration = math.max(duration, FxCore.layerEnd(layer))
 					local tweens = {}

@@ -21,6 +21,15 @@ local function noProducts(offers)
 	end
 end
 
+-- The Common tablet pack is a Robux offer now; the Gems / Gold button logic is still covered by turning it back into a Gems one.
+local function asGems(offers)
+	for _, o in offers do
+		if o.Id == "TabCommon10" then
+			o.Currency, o.Price, o.ProductId, o.Available = "Gems", 100, nil, true
+		end
+	end
+end
+
 local function data(gold, gems, purchases, mutate)
 	local catalog = Catalog.Build()
 	if mutate then
@@ -106,7 +115,7 @@ test("one page contains every pack, the Roll Potion text and upcoming features",
 	expectEq(ids(section(s, "GOLD")), "Gold5k:49,Gold20k:179,Gold60k:499", "gold packs")
 	expectEq(
 		ids(section(s, "DICE TABLETS")),
-		"TabCommon10:100,TabRare10:49,TabEpic5:149,TabLeg1:149,TabMyth1:349,TabSecret1:699",
+		"TabCommon10:19,TabRare10:49,TabEpic5:149,TabLeg1:149,TabMyth1:349,TabSecret1:699",
 		"tablet packs"
 	)
 	local boosts = section(s, "BOOSTS").Items :: { any }
@@ -168,24 +177,26 @@ end)
 
 test("button state: a Gems offer is on only when the balance covers the price", function()
 	local function cards(gold, gems)
-		return section(ShopLogic.sections(data(gold, gems)), "DICE TABLETS").Items :: { any }
+		return section(ShopLogic.sections(data(gold, gems, nil, asGems)), "DICE TABLETS").Items :: { any }
 	end
 	expect(find(cards(0, 100), "TabCommon10").Enabled, "exact balance")
 	local c = cards(0, 99)
 	expect(not find(c, "TabCommon10").Enabled, "one short")
 	expect(find(c, "TabCommon10").Label == nil, "an unaffordable offer still shows its price")
-	local unknown = ShopLogic.sections(ShopLogic.data(Catalog.Build(), nil, nil))
+	local unknownCatalog = Catalog.Build()
+	asGems(unknownCatalog.Shop.Offers)
+	local unknown = ShopLogic.sections(ShopLogic.data(unknownCatalog, nil, nil))
 	expect(not find(section(unknown, "DICE TABLETS").Items :: { any }, "TabCommon10").Enabled, "no balance known: off")
 end)
 
 test("press: toast, Buy or Prompt", function()
-	local d = data(0, 100)
+	local d = data(0, 100, nil, asGems)
 	local function press(id, dd)
 		return ShopLogic.press(ShopLogic.offer(dd or d, id), dd or d)
 	end
 	local action, arg = press("TabCommon10")
 	expect(action == "Buy" and arg == nil, "an affordable Gems offer buys")
-	action, arg = press("TabCommon10", data(0, 99))
+	action, arg = press("TabCommon10", data(0, 99, nil, asGems))
 	expect(action == "Toast" and arg == "Not enough Gems", "short of Gems")
 	action, arg = press("Starter", data(0, 100, nil, noProducts))
 	expect(action == "Toast" and arg == "Not available yet", "no product: never prompts")
@@ -200,10 +211,10 @@ test("press: toast, Buy or Prompt", function()
 end)
 
 test("key changes only with a visible change", function()
-	local a = ShopLogic.key(data(300, 100))
-	expectEq(ShopLogic.key(data(300, 100)), a, "same inputs")
-	expectEq(ShopLogic.key(data(301, 101)), a, "balances that change no state")
-	expect(ShopLogic.key(data(0, 99)) ~= a, "Gems crossing a price")
+	local a = ShopLogic.key(data(300, 100, nil, asGems))
+	expectEq(ShopLogic.key(data(300, 100, nil, asGems)), a, "same inputs")
+	expectEq(ShopLogic.key(data(301, 101, nil, asGems)), a, "balances that change no state")
+	expect(ShopLogic.key(data(0, 99, nil, asGems)) ~= a, "Gems crossing a price")
 	expectEq(ShopLogic.key(nil), "-", "no data")
 end)
 

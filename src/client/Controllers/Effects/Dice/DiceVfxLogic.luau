@@ -112,9 +112,13 @@ function DiceVfxLogic.estimate(beat: Beat, q: Quality.Tier, reduced: boolean?): 
 		badge = "badges",
 		screen = "screens",
 	}
+	local roles: { [string]: boolean } = {}
 	for _, layer in Quality.select(beat.layers, q, reduced) do
-		e.layers += 1
+		if layer.kind ~= "emitter" or not roles[layer.role] then -- emitters of one role are one layer (W-078/W-079)
+			e.layers += 1
+		end
 		if layer.kind == "emitter" then
+			roles[layer.role] = true
 			e.emitters += 1
 			local life = layer.lifetime or DiceVfxLogic.DEFAULT_LIFETIME
 			e.live += Quality.scaleCount(q, layer.count or 0) + Quality.scaleCount(q, layer.rate or 0) * life
@@ -300,19 +304,48 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 			rate = l.rate,
 			window = if (l.rate or 0) > 0 then { 0, dur / 1000 } else nil,
 			lifetime = life,
-			speed = l.speed,
+			speed = l.speed_range or l.speed,
 			spread = l.spread,
-			lightEmission = if l.neon == false then 0 else 1,
-			size = keysFromCurve(l.curves.size, 0, s[1], KEYS),
+			squash = l.squash,
+			rotation = l.rot,
+			rotSpeed = l.rot_speed,
+			orientation = l.orient,
+			lockedToPart = l.locked_to_part,
+			shape = l.shape,
+			shapeStyle = l.shape_style,
+			shapeInOut = l.shape_in_out,
+			shapePartial = l.shape_partial,
+			yaw = l.yaw,
+			arcStart = l.arc_start,
+			emissionDirection = l.emit_dir,
+			accel = if l.accel then Vector3.new(l.accel[1], l.accel[2], l.accel[3]) else nil,
+			drag = l.drag,
+			velocityInheritance = l.velocity_inherit,
+			attAngles = l.att_angles,
+			attOffset = l.att_offset,
+			aim = l.aim,
+			upright = l.upright,
+			lightEmission = l.light_emission or if l.neon == false then 0 else 1,
+			size = keysFromCurve(l.curves.size, l.size_start or 0, s[1], KEYS),
 			transparency = keysFromCurve(l.curves.alpha, 1, 0, KEYS, nil, 0, 1),
 			color = {},
 			spark = l.role == "SPARKS" or nil,
 			flash = l.role == "FLASH" or nil,
-			zOffset = if l.role == "FLASH" then 1 else nil, -- a flash inside the core mesh was depth-hidden by it
+			zOffset = l.z_offset or if l.role == "FLASH" then 1 else nil, -- a flash inside the core mesh was depth-hidden by it
 			hold = l.hold,
 		}
 		for i, k in Curves.colorKeys(l.colors, l.curves.color, KEYS) do
 			old.color[i] = { k.t, Color3.new(k.c.r, k.c.g, k.c.b) }
+		end
+		-- explicit keypoint tables replace the curve-derived ones (validated by ProfileSchema)
+		old.size = l.size_keys or old.size
+		old.transparency = l.alpha_keys or old.transparency
+		old.squash = l.squash_keys or old.squash
+		if l.color_keys then
+			old.color = {}
+			for i, k in l.color_keys do
+				old.color[i] = { k[1], color3(k[2]) }
+			end
 		end
 	elseif l.kind == "mesh" then
 		local info = meshes[l.mesh]
@@ -326,6 +359,7 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 			transparency = keysFromCurve(l.curves.alpha, 1, 0, KEYS, dur, 0, 1),
 			flat = l.flat,
 			hold = l.hold,
+			roll = l.roll,
 		}
 	elseif l.kind == "beam" or l.kind == "trail" then
 		old = {

@@ -1,34 +1,156 @@
 --!strict
--- R01 Frost, emitter style (R-044, A6_pro_vfx.md). Source: _RD/dice/R01/study.md section 6 + sheet R01-frost.png:
--- faceted ice crystal with a long soft cyan streak in flight; hit = 1 big centre spike + 4 fanned spikes, ~5-6 flying
--- shards, frost glow (hit 0, expand +100, gone +300); slow = snowflake over the enemy for the server SlowUntil;
--- every 8th hit freezes a non-boss enemy for 0.6 s (translucent ice shell + burst).
--- Server owns every number (chance, slow %, duration, "every 8th", freeze time); no text layer, no sheet literal.
--- Colours (R-007/R-017 printed labels): core #7FEFFF, glow #00D9FF, highlight/ice #E6FDFF; deep edge #0A6FBF
--- (RarityStyles R01). Hot -> cool: white -> #7FEFFF -> #00D9FF -> #0A6FBF. Hues: cyan + deep blue, white neutral.
--- Mesh layers: ONE, the `status` snowflake (Fx_Star6): status layers are mesh-only and follow ctx.enemy for
--- ctx.statusMs, which an emitter cannot do. The freeze shell is an enemy Highlight (600 ms fill) plus emitters.
--- Tier T2 (hit): core + glow + sparks + mist base. Dominant shape: big centre spike (sparkles quad) with fanned
--- spikes; glow/shards <= 40% of its area. Sizes authored for a 4-stud die.
--- Phases (ms): launch gather 0-120, flecks 40 | impact: core flash 50 (peak), spikes 0-150, glow 0-300,
--- shards 30-330 (follow-through), mist 60-510 | proc (freeze) 0-600: flash, Highlight shell, crystals, glow, vapour.
--- The freeze cue needs the R-012 FrozenUntil field (see fw_requests.md). Merge: none (sheet says none).
--- Low: gather, flecks, glow, mist, shell, vapour, trail skipped, others halved; reduced motion drops `spark`
--- layers and keeps flashes at transparency >= 0.4.
--- Untested look (needs Studio): spike read at phone size, mist on bright ground, snowflake offset on real enemy
--- heights, Highlight fill look on the enemy mesh.
-
-local CORE = Color3.fromHex("7FEFFF")
-local GLOW = Color3.fromHex("00D9FF")
-local ICE = Color3.fromHex("E6FDFF")
-local DEEP = Color3.fromHex("0A6FBF")
-local MIST_A = Color3.fromHex("9CC9E0")
-local MIST_B = Color3.fromHex("5E8FB0")
-
+-- R01 Frost (Rare), schema 2, EMITTER-FIRST (W-155/W-180): look only, the server owns every number. Source:
+-- _work_vfx\dice\R01\study.json + emitter_build.md. Zero meshes: the crystal fan is Spike emitters, shards are Chip kites,
+-- the snowflake is three Spike arms 60 degrees apart (chunky, floating above the enemy), the freeze dome is a translucent
+-- HardGlow disc with Spike ribs and a RingThick rim, rings are RingThin/RingDash, tails are locked Streaks.
+-- Rare cap: 4 layers per beat (same-role emitters are one layer), 6 emitters per effect, live <= 60.
+-- Palette: pale ice, #7FEFFF light, #00D9FF cyan, deep blue under-glow; white only on flashes.
 local R01 = {}
 
+local WHITE, PALE, LIGHT, CYAN, UNDER = "#FFFFFF", "#BFF6FF", "#7FEFFF", "#00D9FF", "#14578F"
+local BODY = { PALE, LIGHT, CYAN }
+local HALO = { LIGHT, CYAN, UNDER }
+local SHARD = { PALE, LIGHT, CYAN }
+local GLINT = { PALE, LIGHT, CYAN }
+
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+-- A fixed-angle Spike (double-ended soft streak); fans and snowflake arms are several of these at different rot.
+local function spike(
+	id: string,
+	role: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	rot: { number },
+	o: { [string]: any }
+)
+	local t: { [string]: any } = { speed = 0.01, spread = 0, squash = -0.75, rot = rot, neon = true }
+	for k, v in o do
+		t[k] = v
+	end
+	return em(id, role, "Spike", tier, at, dur, size, BODY, "outCubic", "linearOut", t)
+end
+
+-- Hit beat; k grows flash / crystal fan / shards / glow with the enemy (normal 1, heavy 1.4, boss 1.9).
+local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS: number)
+	local centre, fan = 2.0 * k, 1.7 * k
+	return {
+		dur_ms = durMs,
+		layers = {
+			em(
+				"hit_core_flash" .. sfx,
+				"FLASH",
+				"HardGlow",
+				"low",
+				0,
+				60,
+				0.96 * k ^ 0.75,
+				{ LIGHT, LIGHT, CYAN },
+				"easeOut",
+				"decay",
+				{
+					count = 1,
+					lifetime = 0.1,
+					alpha_keys = { { 0, 0.5 }, { 0.4, 0.5 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			-- centre crystal: grows to full by ~150 ms, gone by ~230 (draft impact @50/@150)
+			spike("hit_sparks" .. sfx, "CORE", "low", 0, 240, centre, { -3, 3 }, {
+				count = 1,
+				lifetime = 0.24,
+				att_offset = { 0, 0.9 * k, 0 },
+				size_keys = { { 0, 0.3 * centre }, { 0.6, centre }, { 1, 0.5 * centre } },
+				alpha_keys = { { 0, 0.15 }, { 0.65, 0.3 }, { 1, 1 } },
+			}),
+			-- four fanned crystals at random angles up to ~75 degrees, unequal sizes (no equal-armed star)
+			spike("hit_fan" .. sfx, "CORE", "full", 20, 240, fan, { -78, 78 }, {
+				count = if k > 1.5 then 6 else 4,
+				lifetime = 0.22,
+				att_offset = { 0, 0.7 * k, 0 },
+				size_keys = { { 0, 0.3 * fan }, { 0.55, fan }, { 1, 0.4 * fan } },
+				alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+			}),
+			em("hit_glow" .. sfx, "GLOW", "SoftGlow", "low", 0, 300, 3.4 * k, HALO, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 0.5, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- loose kite crystals thrown out and cooling (study shards: 30..330 ms, speed 6-12)
+			em("hit_shards" .. sfx, "SPARKS", "Chip", "full", 30, 300, 1.0 * k, SHARD, "linearOut", "linearOut", {
+				count = shards,
+				lifetime = lifeS,
+				speed_range = { 6, 12 },
+				spread = 180,
+				squash = 0.35,
+				rot = { 0, 70 },
+				rot_speed = { -240, 240 },
+				accel = { 0, -9, 0 },
+				drag = 2,
+				att_offset = { 0, 0.6, 0 },
+				neon = false,
+			}),
+			em(
+				"hit_flare" .. sfx,
+				"FLASH",
+				"Flare",
+				"full",
+				0,
+				120,
+				2.2 * k,
+				{ PALE, LIGHT, CYAN },
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.12,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+		},
+	}
+end
+
+R01.schema = 2
 R01.id = "R01"
 R01.name = "Frost"
+R01.palette = { hot = PALE, mid = CYAN, cool = UNDER }
 
 -- Slow mark lifetime: the server's SlowUntil remainder in seconds when the caller knows it, else the sheet's 2.5 s.
 function R01.statusMs(slowSeconds: number?): number
@@ -42,231 +164,508 @@ function R01.freezeMs(freezeSeconds: number?): number
 	return math.clamp(math.floor(s * 1000 + 0.5), 150, 2000)
 end
 
-R01.travel = {
-	speed = 150, -- ProjectileFlight.Speed.R01; used only when the server stamp is missing
-	emitters = {
-		{ -- crystal body glow riding the shot
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, ICE }, { 0.4, CORE }, { 1, GLOW } },
-			rate = 24,
-			lifetime = { 0.1, 0.14 },
-			size = { { 0, 0.55 }, { 1, 0.2 } },
-			transparency = { { 0, 0.3 }, { 1, 1 } },
-			lockedToPart = true,
-		},
-		{ -- long tapered cyan streak: cold embers left behind
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, CORE }, { 0.5, GLOW }, { 1, DEEP } },
-			rate = 40,
-			lifetime = { 0.2, 0.3 },
-			size = { { 0, 0.35 }, { 1, 0 } },
-			transparency = { { 0, 0.15 }, { 0.7, 0.5 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 25,
-			rotation = { 0, 360 },
-			spark = true,
-			low = "halve",
-		},
-	},
-	core = { color = ICE, size = 0.4 }, -- neon fallback if the carrier cannot be borrowed
-	trail = { color = CORE, width = 0.4, lifetime = 0.2, lightEmission = 0.8, transparency = 0.5, low = "skip" },
-}
-
-R01.launch = {
-	layers = {
-		gather = { -- anticipation: cold glow collapsing onto the die
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, CORE }, { 1, GLOW } },
-			burst = 1,
-			lifetime = 0.12,
-			size = { { 0, 1.4 }, { 1, 0.2 } },
-			transparency = { { 0, 0.6 }, { 1, 1 } },
-			low = "skip",
-		},
-		flecks = { -- ice flecks thrown with the shot
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, ICE }, { 1, CORE } },
-			burst = 3,
-			lifetime = 0.15,
-			size = { { 0, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = { 1, 3 },
-			spread = 35,
-			low = "skip",
+R01.beats = {
+	idle = {
+		dur_ms = 2000,
+		loop = true,
+		layers = {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.2, HALO, "linearOut", "snap", {
+				rate = 3,
+				lifetime = 1.6,
+				size_start = 2.2,
+				flat = true,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_motes", "SPARKS", "Sparkle4", "low", 0, 2000, 0.9, GLINT, "linearOut", "linearOut", {
+				rate = 3,
+				lifetime = 1.4,
+				speed_range = { 0.3, 0.9 },
+				spread = 180,
+				att_offset = { 0, 1, 0 },
+				rot = { 0, 70 },
+				rot_speed = { -40, 40 },
+				neon = true,
+			}),
+			-- the orbit, one turn per 4 s, flat around the die (study idle_motes orbit radius 2.8)
+			em("idle_orbit", "RING", "RingDash", "full", 0, 2000, 5.6, { PALE, LIGHT, CYAN }, "snap", "linearOut", {
+				rate = 1.5,
+				lifetime = 1.6,
+				size_start = 5.6,
+				flat = true,
+				att_offset = { 0, 0.5, 0 },
+				rot = { 0, 70 },
+				rot_speed = { 85, 95 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			spike("idle_crystal", "CORE", "full", 0, 2000, 1.8, { -4, 4 }, {
+				rate = 2,
+				lifetime = 1.6,
+				size_start = 1.8,
+				att_offset = { 0, 1.8, 0 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.55 }, { 1, 1 } },
+			}),
 		},
 	},
-	timeline = { { t = 0, layer = "gather" }, { t = 40, layer = "flecks" } },
-}
-
-R01.impact = {
-	layers = {
-		core = { -- impact frame: brightest, 50 ms
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, ICE }, { 0.4, CORE }, { 1, GLOW } },
-			burst = 1,
-			lifetime = 0.05,
-			size = { { 0, 0.5 }, { 0.3, 1.5 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
-			flash = true,
-		},
-		spikes = { -- 1 big centre spike + 4 smaller fanned spikes: sparkles quads at different angles
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, ICE }, { 0.35, CORE }, { 1, GLOW } },
-			burst = 5,
-			lifetime = 0.15,
-			size = { { 0, 0.5 }, { 0.5, 1.9 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.6, 0.2 }, { 1, 1 } },
-			rotation = { -70, 70 },
-			speed = { 0, 1.5 },
-			spread = 60,
-			flash = true,
-		},
-		glow = { -- frost glow: expands ~100 ms, gone at 300 ms (sheet)
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, CORE }, { 0.3, GLOW }, { 1, DEEP } },
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 0.9 }, { 0.3, 2.8 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.35, 0.45 }, { 1, 1 } },
-			flash = true,
-		},
-		shards = { -- 5-6 flying shards, cooling as they go
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, ICE }, { 0.4, CORE }, { 1, DEEP } },
-			burst = 6,
-			lifetime = { 0.25, 0.3 },
-			size = { { 0, 0.35 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 6, 12 },
-			spread = 180,
-			drag = 5,
-			rotation = { 0, 360 },
-			spark = true,
-			low = "halve",
-		},
-		mist = { -- dark-ish cold vapour base so the cyan reads on bright ground
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = { { 0, MIST_A }, { 1, MIST_B } },
-			burst = 2,
-			lifetime = { 0.4, 0.45 },
-			size = { { 0, 0.5 }, { 0.5, 1.6 }, { 1, 0 } },
-			transparency = { { 0, 0.55 }, { 0.3, 0.6 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 180,
-			rotation = { 0, 360 },
-			lightEmission = 0,
-			spark = true,
-			low = "skip",
+	fire = {
+		dur_ms = 200,
+		layers = {
+			-- cold glow collapses onto the die, flecks close in, a small crystal forms at the front
+			em("fire_glow", "GLOW", "SoftGlow", "low", 0, 120, 2.8, HALO, "easeIn", "linearOut", {
+				count = 1,
+				lifetime = 0.12,
+				size_start = 2.8,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fire_flecks", "SPARKS", "Sparkle4", "low", 40, 160, 0.9, GLINT, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.15,
+				speed_range = { 3, 7 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1, 0 },
+				rot = { 0, 70 },
+				neon = true,
+			}),
+			spike("fire_crystal", "CORE", "full", 20, 180, 2.2, { -5, 5 }, {
+				count = 1,
+				lifetime = 0.17,
+				att_offset = { 0, 1.2, 0 },
+				size_keys = { { 0, 0.4 }, { 0.5, 2.2 }, { 1, 1.4 } },
+				alpha_keys = { { 0, 0.25 }, { 0.6, 0.4 }, { 1, 1 } },
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "core" },
-		{ t = 0, layer = "spikes" },
-		{ t = 0, layer = "glow" },
-		{ t = 30, layer = "shards" },
-		{ t = 60, layer = "mist" },
-	},
-}
-
--- Freeze (every 8th hit, non-boss): play with ctx.enemy and ctx.freezeMs = R01.freezeMs(server seconds). The shell
--- is a pooled Highlight on the enemy plus emitters at ctx.cf; plays on top of the normal impact.
-R01.proc = {
-	layers = {
-		flash = {
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, ICE }, { 0.4, CORE }, { 1, GLOW } },
-			burst = 1,
-			lifetime = 0.06,
-			size = { { 0, 0.8 }, { 0.3, 2.4 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.25 }, { 1, 1 } },
-			flash = true,
-		},
-		shell = { -- translucent ice envelope: pops in 100 ms, holds, fades with the freeze
-			kind = "highlight",
-			color = CORE,
-			outlineColor = ICE,
-			dur = 600,
-			fill = { { 0, 0.85 }, { 100, 0.55 }, { 450, 0.6 }, { 600, 1 } },
-			outline = { { 0, 0.3 }, { 450, 0.4 }, { 600, 1 } },
-			low = "skip",
-		},
-		crystals = { -- shell facets thrown out of the enemy
-			kind = "emitter",
-			texture = "sparkles",
-			color = { { 0, ICE }, { 0.4, CORE }, { 1, DEEP } },
-			burst = 8,
-			lifetime = { 0.3, 0.5 },
-			size = { { 0, 0.5 }, { 0.3, 1 }, { 1, 0 } },
-			transparency = { { 0, 0.05 }, { 0.7, 0.35 }, { 1, 1 } },
-			speed = { 3, 8 },
-			spread = 180,
-			drag = 4,
-			rotation = { 0, 360 },
-			spark = true,
-			low = "halve",
-		},
-		frostGlow = { -- cold bloom held over the freeze
-			kind = "emitter",
-			texture = "implosion",
-			color = { { 0, CORE }, { 0.5, GLOW }, { 1, DEEP } },
-			burst = 1,
-			lifetime = 0.6,
-			size = { { 0, 1.2 }, { 0.2, 3.2 }, { 0.8, 3 }, { 1, 0 } },
-			transparency = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		vapour = {
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = { { 0, MIST_A }, { 1, MIST_B } },
-			burst = 3,
-			lifetime = { 0.5, 0.6 },
-			size = { { 0, 0.6 }, { 0.5, 1.8 }, { 1, 0 } },
-			transparency = { { 0, 0.55 }, { 0.3, 0.6 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 180,
-			rotation = { 0, 360 },
-			lightEmission = 0,
-			spark = true,
-			low = "skip",
+	flight = {
+		-- every emitter rides the shot (locked_to_part); roles CORE x2, GLOW, TRAIL x2, SPARKS = 4 layers. Live ~41.
+		dur_ms = 300,
+		layers = {
+			em("fl_core", "CORE", "HardGlow", "low", 0, 300, 1.0, { CYAN, CYAN, UNDER }, "snap", "linearOut", {
+				rate = 50,
+				lifetime = 0.12,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+				neon = false,
+			}),
+			-- the skewed crystal facet: a kite on the ball (draft flight: parallelogram, long axis along travel)
+			em("fl_crystal", "CORE", "Chip", "full", 0, 300, 1.8, { PALE, LIGHT, CYAN }, "snap", "linearOut", {
+				rate = 30,
+				lifetime = 0.12,
+				locked_to_part = true,
+				squash = 0.45,
+				rot = { 60, 75 },
+				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_core_halo", "GLOW", "SoftGlow", "full", 0, 300, 3.2, HALO, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.15,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- cyan tail, two strands (bright + faint): aimed streaks trailing the shot
+			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 4.4, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
+				rate = 50,
+				lifetime = 0.18,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 3, 6 },
+				spread = 4,
+				squash = -0.75,
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_trail2", "TRAIL", "Streak", "full", 0, 300, 3.2, { PALE, LIGHT, UNDER }, "snap", "linearOut", {
+				rate = 30,
+				lifetime = 0.15,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 2, 4 },
+				spread = 12,
+				squash = -0.8,
+				orient = "VelocityParallel",
+				aim = true,
+				att_offset = { 0, 0.15, 0 },
+				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_sparks", "SPARKS", "Sparkle4", "full", 0, 300, 0.9, GLINT, "linearOut", "linearOut", {
+				rate = 40,
+				lifetime = 0.25,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 1, 3 },
+				spread = 40,
+				rot = { 0, 70 },
+				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "shell" },
-		{ t = 30, layer = "crystals" },
-		{ t = 50, layer = "frostGlow" },
-		{ t = 80, layer = "vapour" },
+	hit = {
+		normal = hit("", 340, 1, 6, 0.28),
+		heavy = hit("_heavy", 400, 1.4, 8, 0.32),
+		boss = hit("_boss", 450, 1.9, 10, 0.36),
 	},
-}
-
--- Slow mark above the enemy; play with ctx.enemy and ctx.statusMs = R01.statusMs(server slow seconds). The only
--- mesh layer (see header).
-R01.status = {
-	layers = {
-		snowflake = {
-			kind = "status",
-			mesh = "Fx_Star6",
-			roll = 0,
-			color = CORE,
-			size = 0.9,
-			offset = 1.8, -- studs above the enemy part; confirm against real enemy heights in Studio
-			flash = true,
-			low = "skip",
+	ability = {
+		-- [1] freeze (every Nth hit, non-boss): ability[1] is what DiceWiring's "proc" call plays
+		{
+			name = "freeze",
+			dur_ms = 650,
+			layers = {
+				em("freeze_tele", "FLASH", "HardGlow", "low", 0, 30, 2.4, { WHITE, PALE, LIGHT }, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.08,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+				-- the dome: a translucent ice disc (backOut pop), geodesic ribs over it, a flat rim at the base
+				em(
+					"freeze_shell",
+					"CORE",
+					"HardGlow",
+					"low",
+					30,
+					600,
+					2.6,
+					{ LIGHT, CYAN, UNDER },
+					"backOut",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.6,
+						size_start = 1.7,
+						att_offset = { 0, 1.2, 0 },
+						squash = 0.15,
+						size_keys = { { 0, 1.8 }, { 0.17, 2.6 }, { 0.75, 2.4 }, { 1, 1.6 } },
+						alpha_keys = { { 0, 0.7 }, { 0.2, 0.55 }, { 0.8, 0.6 }, { 1, 1 } },
+						neon = false,
+					}
+				),
+				spike("freeze_ribs", "CORE", "full", 30, 600, 2.0, { -70, 70 }, {
+					count = 5,
+					lifetime = 0.55,
+					att_offset = { 0, 1.2, 0 },
+					size_keys = { { 0, 1.2 }, { 0.2, 2.0 }, { 0.8, 1.9 }, { 1, 1.1 } },
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.6 }, { 1, 1 } },
+				}),
+				em("freeze_crystals", "SPARKS", "Chip", "full", 30, 340, 0.9, SHARD, "linearOut", "linearOut", {
+					count = 8,
+					lifetime = 0.4,
+					speed_range = { 4, 9 },
+					spread = 180,
+					squash = 0.35,
+					rot = { 0, 70 },
+					rot_speed = { -200, 200 },
+					accel = { 0, -8, 0 },
+					drag = 3,
+					att_offset = { 0, 1.2, 0 },
+					neon = false,
+				}),
+				em("freeze_glow", "GLOW", "SoftGlow", "low", 30, 600, 2.8, HALO, "outCubic", "linearOut", {
+					count = 2,
+					lifetime = 0.6,
+					size_start = 2.4,
+					att_offset = { 0, 0.6, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				em(
+					"freeze_rim",
+					"GLOW",
+					"RingThick",
+					"full",
+					30,
+					600,
+					2.8,
+					{ PALE, LIGHT, CYAN },
+					"backOut",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.6,
+						upright = true,
+						orient = "VelocityPerpendicular",
+						speed = 0.01,
+						spread = 0,
+						squash = 0.3,
+						att_offset = { 0, 0.4, 0 },
+						alpha_keys = { { 0, 0.45 }, { 0.7, 0.5 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+			},
+		},
+		-- [2] slow proc (hit that applied a slow): needs an h.Play(id, "ability", { abilityIndex = 2 }) call (see wiring needs)
+		{
+			name = "slow",
+			dur_ms = 360,
+			layers = {
+				em("slow_flecks", "SPARKS", "Chip", "low", 0, 320, 0.7, SHARD, "linearOut", "linearOut", {
+					count = 4,
+					lifetime = 0.32,
+					speed_range = { 2.5, 5 },
+					spread = 35,
+					emit_dir = "Top",
+					accel = { 0, 1, 0 },
+					squash = 0.35,
+					rot = { 0, 70 },
+					rot_speed = { -180, 180 },
+					att_offset = { 0, 0.6, 0 },
+					neon = false,
+				}),
+				em("slow_glow", "GLOW", "SoftGlow", "low", 0, 300, 2.6, HALO, "easeOut", "linearOut", {
+					count = 3,
+					lifetime = 0.3,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				em(
+					"slow_ring",
+					"RING",
+					"Ripple",
+					"full",
+					0,
+					260,
+					3.0,
+					{ PALE, LIGHT, CYAN },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.26,
+						att_offset = { 0, 0.8, 0 },
+						neon = true,
+					}
+				),
+			},
 		},
 	},
-	timeline = { { t = 0, layer = "snowflake" } },
+	status = {
+		-- Held slow, ~2.5 s: a floating six-arm snowflake (three Spike arms, chunky), glow, orbiting motes, base arc.
+		start = {
+			dur_ms = 2650,
+			layers = {
+				spike("snow_start", "CORE", "low", 150, 2500, 1.1, { -2, 2 }, {
+					rate = 4,
+					lifetime = 0.9,
+					size_start = 1.1,
+					att_offset = { 0, 2.2, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
+				}),
+				spike("snow_arm_b", "CORE", "full", 150, 2500, 1.0, { 58, 62 }, {
+					rate = 4,
+					lifetime = 0.9,
+					size_start = 1.0,
+					att_offset = { 0, 2.2, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
+				}),
+				spike("snow_arm_c", "CORE", "full", 150, 2500, 0.9, { 118, 122 }, {
+					rate = 4,
+					lifetime = 0.9,
+					size_start = 0.9,
+					att_offset = { 0, 2.2, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
+				}),
+				em(
+					"snow_loop",
+					"GLOW",
+					"SoftGlow",
+					"full",
+					0,
+					2650,
+					1.4,
+					{ LIGHT, CYAN, UNDER },
+					"outCubic",
+					"linearOut",
+					{
+						count = 3,
+						rate = 3,
+						lifetime = 1.0,
+						size_start = 1.0,
+						att_offset = { 0, 2.2, 0 },
+						alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("snow_motes", "SPARKS", "Sparkle4", "full", 150, 2500, 0.8, GLINT, "linearOut", "linearOut", {
+					rate = 5,
+					lifetime = 0.6,
+					speed_range = { 0.5, 1.4 },
+					spread = 180,
+					att_offset = { 0, 2.0, 0 },
+					rot = { 0, 70 },
+					rot_speed = { -60, 60 },
+					neon = true,
+				}),
+				{
+					id = "snow_arc",
+					role = "DECAL",
+					kind = "decal",
+					tier = "low",
+					texture = "FxTex_RingThin",
+					start_ms = 150,
+					dur_ms = 2500,
+					curves = { size = "outCubic", alpha = "snap" },
+					alpha_keys = { { 0, 0.5 }, { 0.06, 0.5 }, { 0.9, 0.6 }, { 1, 1 } },
+					colors = { CYAN },
+					size_studs = { 4, 1, 4 },
+					count = 0,
+					anchor = "ground",
+				},
+			},
+		},
+		-- End of the slow (clock-based, not played by DiceWiring yet): the flake puffs out, the arc fades.
+		stop = {
+			dur_ms = 250,
+			layers = {
+				em("snow_end", "CORE", "SoftGlow", "full", 0, 240, 2.8, HALO, "linearOut", "linearOut", {
+					count = 3,
+					lifetime = 0.24,
+					size_start = 2.0,
+					att_offset = { 0, 2.2, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				{
+					id = "snow_arc_end",
+					role = "DECAL",
+					kind = "decal",
+					tier = "full",
+					texture = "FxTex_RingThin",
+					start_ms = 0,
+					dur_ms = 200,
+					curves = { size = "linearOut", alpha = "snap" },
+					alpha_keys = { { 0, 0.5 }, { 0.3, 0.6 }, { 1, 1 } },
+					colors = { CYAN },
+					size_studs = { 4, 1, 4 },
+					count = 0,
+					anchor = "ground",
+				},
+			},
+		},
+	},
+	merge = {
+		dur_ms = 500,
+		layers = {
+			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.6, { PALE, LIGHT, CYAN }, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.35,
+				att_offset = { 0, 1.4, 0 },
+				neon = true,
+			}),
+			em("mg_stars", "SPARKS", "Star4", "low", 0, 300, 1.6, GLINT, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.3,
+				speed_range = { 6, 10 },
+				spread = 180,
+				att_offset = { 0, 1.4, 0 },
+				rot = { 0, 70 },
+				rot_speed = { -250, 250 },
+				neon = true,
+			}),
+			em("mg_flare", "FLASH", "Flare", "full", 0, 200, 3.0, { LIGHT, LIGHT, CYAN }, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.2,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			-- rising spiral of motes, spinning (study mg_motes: 8, rotSpeed 120)
+			em(
+				"mg_motes",
+				"SPARKS",
+				"Sparkle4",
+				"full",
+				0,
+				500,
+				0.8,
+				{ LIGHT, CYAN, UNDER },
+				"linearOut",
+				"linearOut",
+				{
+					count = 8,
+					lifetime = 0.5,
+					speed_range = { 1, 3 },
+					spread = 60,
+					emit_dir = "Top",
+					att_offset = { 0, 1, 0 },
+					rot = { 0, 70 },
+					rot_speed = { 100, 140 },
+					neon = true,
+				}
+			),
+			em("mg_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.0, HALO, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+		},
+	},
+	summon = {
+		dur_ms = 500,
+		layers = {
+			em("sm_core", "CORE", "HardGlow", "low", 0, 150, 2.0, BODY, "outCubic", "linearOut", {
+				count = 2,
+				lifetime = 0.15,
+				size_start = 0.8,
+				att_offset = { 0, 1, 0 },
+				squash = 0,
+				alpha_keys = { { 0, 0.3 }, { 0.6, 0.35 }, { 1, 1 } },
+				neon = false,
+			}),
+			em(
+				"sm_spiral",
+				"SPARKS",
+				"Sparkle4",
+				"low",
+				150,
+				300,
+				0.9,
+				{ LIGHT, PALE, CYAN },
+				"linearOut",
+				"linearOut",
+				{
+					count = 6,
+					lifetime = 0.4,
+					speed_range = { 1, 3 },
+					spread = 60,
+					emit_dir = "Top",
+					att_offset = { 0, 1, 0 },
+					rot = { 0, 70 },
+					rot_speed = { 100, 160 },
+					neon = true,
+				}
+			),
+			em("sm_flare", "FLASH", "Flare", "full", 0, 150, 2.4, { PALE, LIGHT, CYAN }, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.15,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("sm_ring", "RING", "RingThin", "full", 0, 300, 3.4, HALO, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 1.1, 0 },
+				neon = true,
+			}),
+		},
+	},
 }
 
 return R01

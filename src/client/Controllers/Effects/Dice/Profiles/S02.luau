@@ -1,45 +1,28 @@
 --!strict
--- S02 Doomsday (Secret), particle-emitter style (R-044, A6_pro_vfx.md). Sheet S02-doomsday.png, study S02/study.md s6.
--- Palette is the full R-007/R-027 flip from the old red/gold: body navy #101628, silver #C8DBE6, cyan #32D9E6, saturated
--- violet #9A63EE (painted/icon colour, not the pale #98BCFF swatch) + near-white flash. Hues: cyan + violet + neutral.
--- Colour over life: white -> cyan -> violet/navy. Mesh layers: NONE; no baked text; no skull/glyph shapes at all.
--- Dominant shape: the lane sigil on the telegraph and the cyan shock ring on the strike; secondary (hit starburst,
--- merge rays, projectile) <= 40%.
--- Sigil: the sheet shape is unreadable, so it is a PLAIN ring: a double ring (vortex quads) with ring-edge ticks of two
--- unequal lengths at random spacing and a converging mote stream. No spokes, no spiral, no pseudo-runic marks. Hit ticks and
--- merge rays are uneven (counts 7+5 / 8+5+3 with random angles), never 12/16/24 equal rays.
--- Server truth: the strike period is the server `every` (30 s, wins over the sheet's 31.85 s); the chunk label "-N%" is built
--- from the server chunk fraction ctx.pct (10% base, ramps +0.5% per class from 11), never a literal 10.
--- Phases (ms): launch gather 0-100 (anticipation); impact flash 0-70 (brightest), starburst 0-260, ring 50-400; telegraph
--- 1000 (sigil draws in, ends as the strike lands); proc (strike) flash 0-80, shock ring 0-300, label 120-720; drain hit-flash
--- on each victim 120 ms; merge <= 900. Status countdown = held fill, re-run per quarter (see caller contract).
--- Tier T1 (proc, telegraph, merge), T2 hit/travel. Low: gather, glow, tick layers halved or skipped; reduced motion drops
--- `spark` layers and keeps flashes >= 0.4. Not covered here (caller/UI): sky tint (ColorCorrection cyan, cap 0.35 / 0.2
--- reduced), HP-bar chunk drain; both stay in the existing MythicSecretFx gui path.
--- Caller contract (cosmetic only):
---  * travel / launch / impact: Dice.Play as for any die.
---  * telegraph: on the server marker Dm, at Dm - 1000 ms: Dice.Play("S02","telegraph",{cf = lane centre ground point, dieSize = 4}).
---  * proc (strike): at Dm: Dice.Play("S02","proc",{cf = lane centre, dieSize = 4, pct = server doom.pct}) (bosses read bossPct);
---    drain: per victim in Ds: Dice.Play("S02","drain",{enemy = part}).
---  * status: every quarter of the period (S02.quarter(elapsedS, S02.periodSeconds(every))): cancel the previous handle and
---    Loop.run(S02.statusPhase(q), {cf = die top + 1.6, dieSize = 4}); hold safety is 10 s, a quarter is 7.5 s.
---  * merge: Dice.Play("S02","merge",{cf = die centre, dieSize}).
--- Needs Studio for: ring reads on the lane, tick unevenness read, bright-ground, phone size.
-
-local NAVY = Color3.fromHex("101628")
-local SILVER = Color3.fromHex("C8DBE6")
-local CYAN = Color3.fromHex("32D9E6")
-local VIOLET = Color3.fromHex("9A63EE")
-local WHITE = Color3.fromHex("F4FBFF")
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.35, mid }, { 1, to } }
-end
-
+-- S02 Doomsday (Secret), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (the 30 s period, the
+-- 10% / 2.5% chunk, the drain); nothing here gates a reward or damage. Source: spec S02-doomsday.md + _work_vfx\dice\S02\study.json,
+-- emitter_build.md. Zero meshes: the navy cracked rock is a dark non-neon HardGlow with cyan SoftGlow / Sparkle4 veins, spikes and
+-- ticks are Streaks (VelocityParallel), every ring is a flat RingThin emitter, flashes are SoftGlow (never a Star), smoke is short.
+-- Palette (note hex, no white stop): #101628 navy (body / dark tails), #C8DBE6 silver (hot stop), #32D9E6 cyan (the colour),
+-- #6A86BC blue-violet (tail mid, W-114), #4A4A52 smoke. No red, no violet accent, no skull or glyph (W-113).
+-- Secret: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
+-- Staging: ability[1] telegraph (1000 ms, on the lane centre ground point, played Dm - 1 s), ability[2] strike (at Dm),
+-- ability[3] drain (per victim); status start / loop / stop is the die countdown (see emitter_build.md for the wiring needs).
 local S02 = {}
 
+local NAVY, SILVER, CYAN, MIDB, SMK = "#101628", "#C8DBE6", "#32D9E6", "#6A86BC", "#4A4A52"
+local ROCK = "#22305A" -- navy body lifted just enough to read on the dark board
+local RAMP = { SILVER, CYAN, MIDB } -- streaks, motes, sparkles
+local GLOWC = { CYAN, MIDB, NAVY } -- glows: bright soft start, navy tail
+local RIM = { SILVER, CYAN, CYAN } -- rings keep one bright SOFT stop
+local DEEP = { CYAN, MIDB, NAVY } -- strike glow ends navy
+local SMOKE = { SMK, NAVY, NAVY } -- dark under the additive layers (bright-ground read)
+local FLASHC = { CYAN, MIDB }
+
+S02.schema = 2
 S02.id = "S02"
 S02.name = "Doomsday"
+S02.palette = { hot = SILVER, mid = CYAN, cool = NAVY }
 S02.EVERY = 30 -- Config\Dice S02 doom.every; the live value is passed in
 
 -- Server period in seconds (the server `every` wins over the sheet's 31.85 s).
@@ -58,610 +41,676 @@ function S02.quarter(elapsedS: number, periodS: number): number
 	return math.clamp(math.floor(elapsedS / periodS * 4), 0, 4)
 end
 
--- "-N%" (one decimal at most) from the server chunk fraction; nil without one.
-function S02.pctText(frac: any): string?
-	if type(frac) ~= "number" or frac <= 0 then
-		return nil
-	end
-	return ("-%s%%"):format(tostring(math.floor(frac * 1000 + 0.5) / 10))
-end
-
--- Projectile: dark navy rock with cyan vein sparkle, cyan glow, white-cyan core streak, violet tail.
-S02.travel = {
-	speed = 100, -- fallback only; the server Flight stamp wins
-	emitters = {
-		{ -- rock: dark, LightEmission 0 so it reads on bright ground
-			kind = "emitter",
-			texture = "dot",
-			color = fade(NAVY, NAVY, NAVY),
-			rate = 24,
-			lifetime = 0.1,
-			size = { { 0, 0.9 }, { 1, 0.7 } },
-			transparency = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
-			lightEmission = 0,
-			rotation = { 0, 360 },
-			lockedToPart = true,
-		},
-		{ -- cyan crack veins
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, CYAN),
-			rate = 14,
-			lifetime = 0.12,
-			size = { { 0, 0.6 }, { 1, 0.3 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			lockedToPart = true,
-		},
-		{ -- soft glow
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(CYAN, CYAN, VIOLET),
-			rate = 14,
-			lifetime = 0.22,
-			size = { { 0, 1.5 }, { 1, 0.4 } },
-			transparency = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "skip",
-		},
-		{ -- bright core streak
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, VIOLET),
-			rate = 40,
-			lifetime = 0.15,
-			size = { { 0, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			squash = -0.9,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		{ -- violet tail, darkening
-			kind = "emitter",
-			texture = "dot",
-			color = fade(CYAN, VIOLET, NAVY),
-			rate = 28,
-			lifetime = 0.26,
-			size = { { 0, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.6, 0.5 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 12,
-			spark = true,
-			low = "halve",
-		},
-	},
-	core = { color = CYAN, size = 0.5 }, -- fallback only
-}
-
--- Launch: 100 ms inward gather of cyan motes, rim glow, small flare.
-S02.launch = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(SILVER, CYAN, VIOLET),
-			burst = 8,
-			lifetime = 0.1,
-			size = { { 0, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 1, 1 } },
-			speed = { 5, 9 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			lightEmission = 1,
-			spark = true,
-			low = "skip",
-		},
-		rim = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(SILVER, CYAN, NAVY),
-			burst = 1,
-			lifetime = 0.12,
-			size = { { 0, 2.0 }, { 0.5, 4.5 }, { 1, 3.5 } },
-			transparency = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		flare = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 0.5 }, { 0.4, 1.3 }, { 1, 0.6 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			flash = true,
-		},
-	},
-	timeline = { { t = 0, layer = "gather" }, { t = 0, layer = "rim" }, { t = 70, layer = "flare" } },
-}
-
--- Hit: white-cyan flash, uneven ~12-spike burst (7 fast + 5 short), ring of fine irregular ticks, cyan glow, thin shock ring.
-S02.impact = {
-	layers = {
-		flash = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, WHITE, CYAN),
-			burst = 2,
-			lifetime = 0.07,
-			size = { { 0, 1.0 }, { 0.5, 2.8 }, { 1, 1.8 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-		},
-		spikesA = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 7,
-			lifetime = { 0.14, 0.26 },
-			size = { { 0, 0.6 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 16, 26 },
-			spread = 180,
-			drag = 6,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		spikesB = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(SILVER, CYAN, NAVY),
-			burst = 5,
-			lifetime = { 0.1, 0.2 },
-			size = { { 0, 0.4 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 8, 13 },
-			spread = 180,
-			drag = 5,
-			squash = -0.7,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "skip",
-		},
-		ticks = { -- fine ticks around the ring edge, random spacing and speed (never an even ring of marks)
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 11,
-			lifetime = { 0.2, 0.4 },
-			size = { { 0, 0.35 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 6, 12 },
-			drag = 5,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			shapePartial = 0.9,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, CYAN, NAVY),
-			burst = 1,
-			lifetime = 0.25,
-			size = { { 0, 1.0 }, { 0.4, 2.8 }, { 1, 3.2 } },
-			transparency = { { 0, 0.4 }, { 0.4, 0.55 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 2,
-			lifetime = 0.35,
-			size = { { 0, 0.4 }, { 0.6, 6.0 }, { 1, 7.0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			shape = "Disc",
-			emissionDirection = "Top",
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "spikesA" },
-		{ t = 20, layer = "spikesB" },
-		{ t = 30, layer = "glow" },
-		{ t = 40, layer = "ticks" },
-		{ t = 50, layer = "ring" },
-	},
-}
-
--- Telegraph (1 s): the sigil draws in over the lane. Plain double ring + converging violet motes + ring-edge ticks of two
--- lengths at random spacing; ends as the strike lands. Authored for dieSize 4 (radius ~7 studs at k = 1).
-S02.telegraph = {
-	layers = {
-		ring = {
-			kind = "emitter",
-			texture = "vortex",
-			color = fade(SILVER, CYAN, CYAN),
-			rate = 6,
-			window = { 0, 0.6 },
-			lifetime = 0.4,
-			size = { { 0, 12 }, { 1, 14 } },
-			transparency = { { 0, 1 }, { 0.3, 0.3 }, { 0.8, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			shape = "Disc",
-			emissionDirection = "Top",
-			lightEmission = 0.8,
-		},
-		inner = {
-			kind = "emitter",
-			texture = "vortex",
-			color = fade(CYAN, VIOLET, VIOLET),
-			rate = 5,
-			window = { 0, 0.55 },
-			lifetime = 0.4,
-			size = { { 0, 6.5 }, { 1, 8 } },
-			transparency = { { 0, 1 }, { 0.3, 0.4 }, { 0.8, 0.5 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			shape = "Disc",
-			emissionDirection = "Top",
-			lightEmission = 0.8,
-		},
-		ticksLong = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, VIOLET),
-			rate = 11,
-			window = { 0.1, 0.7 },
-			lifetime = 0.35,
-			size = { { 0, 1.1 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = { 0.3, 1 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			shapePartial = 0.93,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		ticksShort = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(SILVER, CYAN, NAVY),
-			rate = 17,
-			window = { 0.1, 0.7 },
-			lifetime = 0.3,
-			size = { { 0, 0.45 }, { 1, 0 } },
-			transparency = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = { 0.2, 1.5 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			shapePartial = 0.93,
-			squash = -0.7,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "skip",
-		},
-		converge = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(CYAN, VIOLET, NAVY),
-			rate = 20,
-			window = { 0.2, 0.65 },
-			lifetime = 0.3,
-			size = { { 0, 0.35 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
-			speed = { 8, 14 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		core = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 1,
-			lifetime = 0.2,
-			size = { { 0, 1.0 }, { 0.5, 4.0 }, { 1, 2.0 } },
-			transparency = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-			flash = true,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "ring" },
-		{ t = 0, layer = "inner" },
-		{ t = 0, layer = "ticksLong" },
-		{ t = 0, layer = "ticksShort" },
-		{ t = 0, layer = "converge" },
-		{ t = 800, layer = "core" },
-	},
-}
-
--- Strike (server marker Dm): white-cyan flash, lane-wide cyan shock ring, uneven spark rim, glow; label "-N%" from ctx.pct.
-S02.proc = {
-	layers = {
-		flash = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, WHITE, CYAN),
-			burst = 2,
-			lifetime = 0.08,
-			size = { { 0, 2.0 }, { 0.5, 6.0 }, { 1, 4.0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
-		},
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 2,
-			lifetime = 0.3,
-			size = { { 0, 1.0 }, { 0.6, 26 }, { 1, 30 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
-			speed = 0.01,
-			shape = "Disc",
-			emissionDirection = "Top",
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 18,
-			lifetime = { 0.2, 0.4 },
-			size = { { 0, 0.6 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 20, 34 },
-			drag = 4,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(CYAN, CYAN, NAVY),
-			burst = 1,
-			lifetime = 0.4,
-			size = { { 0, 3.0 }, { 0.4, 9.0 }, { 1, 7.0 } },
-			transparency = { { 0, 0.45 }, { 0.4, 0.6 }, { 1, 1 } },
-			flash = true,
-			low = "skip",
-		},
-		label = {
-			kind = "text",
-			dur = 600,
-			color = SILVER,
-			format = function(ctx: any): string?
-				return S02.pctText(ctx.pct)
-			end,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "flash" },
-		{ t = 0, layer = "ring" },
-		{ t = 30, layer = "sparks" },
-		{ t = 40, layer = "glow" },
-		{ t = 120, layer = "label" },
-	},
-}
-
--- Drain: a cyan hit-flash on one victim (the HP-bar chunk cut stays in the gui path).
-S02.drain = {
-	layers = {
-		hit = {
-			kind = "highlight",
-			dur = 120,
-			color = CYAN,
-			fill = { { 0, 0.4 }, { 120, 1 } },
-			outline = { { 0, 0.3 }, { 120, 1 } },
-			low = "skip",
-		},
-	},
-	timeline = { { t = 0, layer = "hit" } },
-}
-
--- Countdown mark above the die (held): navy under-ring, cyan ring, silver-to-cyan fill motes whose density follows the
--- quarter (0..4), a faint violet core. Re-run per quarter by the caller; 7.5 s < the 10 s hold safety stop.
-function S02.statusPhase(q: number)
-	local p = math.clamp(q, 0, 4) / 4
-	return {
-		layers = {
-			under = {
-				kind = "emitter",
-				texture = "vortex",
-				color = fade(NAVY, NAVY, NAVY),
-				rate = 3,
-				window = { 0, 10 },
-				hold = true,
-				lifetime = 0.7,
-				size = { { 0, 3.2 }, { 1, 3.2 } },
-				transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.4 }, { 1, 1 } },
-				speed = 0.01,
-				orientation = "VelocityPerpendicular",
-				lightEmission = 0,
-				lockedToPart = true,
-			},
-			ring = {
-				kind = "emitter",
-				texture = "vortex",
-				color = fade(CYAN, CYAN, VIOLET),
-				rate = 3,
-				window = { 0, 10 },
-				hold = true,
-				lifetime = 0.7,
-				size = { { 0, 3.0 }, { 1, 3.0 } },
-				transparency = { { 0, 1 }, { 0.2, 0.35 }, { 0.8, 0.45 }, { 1, 1 } },
-				speed = 0.01,
-				orientation = "VelocityPerpendicular",
-				lightEmission = 0.8,
-				lockedToPart = true,
-			},
-			fill = {
-				kind = "emitter",
-				texture = "dot",
-				color = fade(SILVER, CYAN, VIOLET),
-				rate = 2 + 22 * p,
-				window = { 0, 10 },
-				hold = true,
-				lifetime = 0.35,
-				size = { { 0, 0.22 }, { 1, 0 } },
-				transparency = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
-				speed = { 2, 4 },
-				shape = "Disc",
-				shapeStyle = "Surface",
-				shapeInOut = "Inward",
-				lightEmission = 1,
-				lockedToPart = true,
-				spark = true,
-				low = "halve",
-			},
-			core = {
-				kind = "emitter",
-				texture = "implosion",
-				color = fade(VIOLET, VIOLET, NAVY),
-				rate = 2,
-				window = { 0, 10 },
-				hold = true,
-				lifetime = 0.6,
-				size = { { 0, 0.8 }, { 0.5, 1.2 }, { 1, 0.6 } },
-				transparency = { { 0, 1 }, { 0.3, 0.5 }, { 1, 1 } },
-				lockedToPart = true,
-				low = "skip",
-			},
-		},
-		timeline = {
-			{ t = 0, layer = "under" },
-			{ t = 0, layer = "ring" },
-			{ t = 40, layer = "fill" },
-			{ t = 80, layer = "core" },
-		},
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
 	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
 end
 
-S02.status = S02.statusPhase(0)
+-- Non-emitter layer (light, screen): size = size_studs, anchor optional.
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
 
--- Merge (T1, <= 0.9 s): cyan glow, shock ring, three uneven ray groups (8 / 5 / 3, random angles, unequal reach), flash.
-S02.merge = {
-	layers = {
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 2,
-			lifetime = 0.6,
-			size = { { 0, 1.5 }, { 0.4, 4.5 }, { 1, 2.2 } },
-			transparency = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
-			flash = true,
-		},
-		raysA = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 8,
-			lifetime = { 0.3, 0.5 },
-			size = { { 0, 0.7 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 10, 16 },
-			drag = 3,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "halve",
-		},
-		raysB = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(SILVER, CYAN, NAVY),
-			burst = 5,
-			lifetime = { 0.25, 0.4 },
-			size = { { 0, 0.45 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 5, 9 },
-			drag = 3,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			squash = -0.7,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "skip",
-		},
-		raysC = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, VIOLET, NAVY),
-			burst = 3,
-			lifetime = { 0.3, 0.4 },
-			size = { { 0, 1.0 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 14, 20 },
-			drag = 3,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			squash = -0.9,
-			orientation = "VelocityParallel",
-			spark = true,
-			low = "skip",
-		},
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(WHITE, CYAN, VIOLET),
-			burst = 2,
-			lifetime = 0.5,
-			size = { { 0, 0.3 }, { 0.6, 6.5 }, { 1, 7.5 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			shape = "Disc",
-			emissionDirection = "Top",
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			low = "skip",
-		},
-		flash = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, WHITE, CYAN),
-			burst = 2,
-			lifetime = 0.09,
-			size = { { 0, 1.6 }, { 0.5, 4.0 }, { 1, 3.0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			flash = true,
+local function SOFT(a: number, b: number, c: number)
+	return { { 0, a }, { 0.5, b }, { 1, c } }
+end
+
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
+
+local function light(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	range: number,
+	peak: number,
+	alphaC: string,
+	anchor: string?
+)
+	return plain(id, "LIGHT", "light", tier, at, dur, { range, peak, 1 }, { CYAN }, "easeInOut", alphaC, {
+		anchor = anchor or "die",
+	})
+end
+
+-- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.35.
+local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_start = 0.5 * s,
+		alpha_keys = SOFT(0.5, 0.6, 1),
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, FLASHC, "easeOut", "decay", t)
+end
+
+local function glow(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
+		alpha_keys = SOFT(0.45, 0.6, 1),
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
+end
+
+-- Flat ring lying on the ground plane (flat RingThin emitter, lifted so it does not sink into the floor plate).
+local function ring(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s0: number,
+	s1: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		orient = FLAT.orient,
+		speed = FLAT.speed,
+		spread = FLAT.spread,
+		size_keys = { { 0, s0 }, { 1, s1 } },
+		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+		att_offset = { 0, 0.6, 0 },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "RING", "RingThin", tier, at, dur, math.max(s0, s1), colors, "outCubic", "linearOut", t)
+end
+
+-- A burst of thin streaks (VelocityParallel = the pointed spike, squash -0.85 = long and thin).
+local function spikes(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	n: number,
+	size: number,
+	speed: { number },
+	life: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = life,
+		speed_range = speed,
+		spread = 180,
+		drag = 4,
+		squash = -0.85,
+		orient = "VelocityParallel",
+		size_keys = { { 0, size }, { 0.5, 0.7 * size }, { 1, 0.15 * size } },
+		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+		att_offset = { 0, 0.6, 0 },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "Streak", tier, at, dur, size, colors, "linearOut", "linearOut", t)
+end
+
+-- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss (boss > heavy > normal). Normal keeps the second spike group; heavy / boss swap it
+-- for the flat ring's bigger sweep + dark smoke and drop the light / flare / nudge (6-layer cap).
+local function hit(
+	sfx: string,
+	durMs: number,
+	k: number,
+	flashS: number,
+	spikeS: number,
+	speed: { number },
+	a: number,
+	ticks: number,
+	tickS: number,
+	ringS: number,
+	withSmoke: boolean
+)
+	local layers = {
+		flash("hit_flash" .. sfx, 0, 80 + 10 * math.floor((k - 1) * 3), flashS),
+		spikes("hit_spikes_a" .. sfx, "low", 0, 260 + math.floor(50 * (k - 1) + 0.5), a, spikeS, speed, 0.26, RAMP),
+		spikes(
+			"hit_ticks" .. sfx,
+			"full",
+			40,
+			360 + math.floor(100 * (k - 1) + 0.5),
+			ticks,
+			tickS,
+			{ 4, 9 },
+			0.36,
+			RAMP
+		),
+		glow("hit_glow" .. sfx, "low", 30, 220 + math.floor(150 * (k - 1) + 0.5), 3.6 * k, GLOWC),
+		ring("hit_ring" .. sfx, "full", 0, 300 + math.floor(100 * (k - 1) + 0.5), 0.8, ringS, RIM),
+	}
+	if withSmoke then
+		table.insert(
+			layers,
+			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 40, 300, 1.8 * k, SMOKE, "outCubic", "linearOut", {
+				count = if k > 1.5 then 3 else 2,
+				lifetime = 0.3,
+				speed_range = { 0.3, 1.2 },
+				spread = 180,
+				rot = { 0, 360 },
+				size_keys = { { 0, 0.8 * k }, { 0.5, 1.8 * k }, { 1, 1.0 } },
+				alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
+				neon = false,
+			})
+		)
+	else
+		table.insert(
+			layers,
+			spikes("hit_spikes_b" .. sfx, "full", 20, 180, 5, 1.0, { 6, 12 }, 0.18, { SILVER, CYAN, MIDB })
+		)
+	end
+	return { dur_ms = durMs, layers = layers }
+end
+
+S02.beats = {
+	-- Idle (4000 loop): the navy wisp base ring turns at ~10 deg/s, cyan vein flecks twinkle, dust drifts, a soft cyan pulse.
+	idle = {
+		dur_ms = 4000,
+		loop = true,
+		layers = {
+			em("idle_basering", "RING", "Wisp1", "low", 0, 4000, 3.6, { "#3A4E86", ROCK, NAVY }, "linearOut", "snap", {
+				count = 1,
+				rate = 3,
+				lifetime = 1.8,
+				size_start = 3.6,
+				flat = true,
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				rot = { 11, 37 },
+				rot_speed = { 8, 12 },
+				att_offset = { 0, 0.8, 0 },
+				neon = false,
+				alpha_keys = SOFT(0.3, 0.25, 0.3), -- transparency: opaque enough to read on the dark board
+			}),
+			em("idle_veins", "SPARKS", "Sparkle4", "low", 0, 4000, 0.7, RAMP, "easeInOut", "pulse", {
+				rate = 5,
+				lifetime = 0.9,
+				size_start = 0.5,
+				rot = { 8, 52 },
+				rot_speed = { -40, 40 },
+				speed_range = { 0.2, 0.6 },
+				spread = 180,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.4, 0.25, 0.4),
+			}),
+			em("idle_dust", "SMOKE-DUST", "HardGlow", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
+				rate = 6,
+				lifetime = 0.8,
+				speed_range = { 0.3, 0.8 },
+				spread = 180,
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.4 }, { 1, 0.1 } },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 4000, 2.4, GLOWC, "linearOut", "snap", {
+				count = 1,
+				rate = 6,
+				lifetime = 2.0,
+				size_start = 2.4,
+				flat = true,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.75, 0.6, 0.75),
+			}),
+			light("idle_light", "full", 0, 4000, 5.0, 0.4, "pulse"),
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "glow" },
-		{ t = 40, layer = "raysA" },
-		{ t = 60, layer = "raysB" },
-		{ t = 80, layer = "raysC" },
-		{ t = 90, layer = "ring" },
-		{ t = 120, layer = "flash" },
+	-- Fire (200): cyan motes gather inward (0-100), the rim glow swells, the flare peaks 70-170, the rock leaves.
+	fire = {
+		dur_ms = 200,
+		layers = {
+			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.45, RAMP, "linearOut", "linearOut", {
+				count = 8,
+				lifetime = 0.1,
+				speed_range = { 3, 6 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1, 0 },
+				squash = 0,
+				size_keys = { { 0, 0.45 }, { 1, 0.12 } },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+			}),
+			glow(
+				"fire_rim",
+				"low",
+				0,
+				120,
+				3.0,
+				GLOWC,
+				{ att_offset = { 0, 1, 0 }, size_start = 1.2, lifetime = 0.12, count = 2 }
+			),
+			flash("fire_flare", 70, 100, 2.4, { att_offset = { 0, 1, 0 } }),
+			light("fire_light", "full", 0, 150, 6.0, 1.0, "easeOut"),
+		},
+	},
+	-- Flight (300): dark rock head + cyan halo + vein flecks on the part (locked), core streak + long blue tail left behind in
+	-- the world (unlocked, aimed, Back, lifted behind the head).
+	flight = {
+		dur_ms = 300,
+		layers = {
+			em("flight_rock", "CORE", "HardGlow", "low", 0, 300, 1.5, { ROCK, NAVY, NAVY }, "snap", "linearOut", {
+				count = 1,
+				rate = 70,
+				lifetime = 0.3,
+				locked_to_part = true,
+				squash = 0,
+				neon = false,
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+			}),
+			em("flight_veins", "SPARKS", "Sparkle4", "full", 0, 300, 0.6, RAMP, "snap", "linearOut", {
+				rate = 30,
+				lifetime = 0.12,
+				size_start = 0.5,
+				locked_to_part = true,
+				rot = { 8, 52 },
+				rot_speed = { 90, 220 },
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 1 } },
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.8, GLOWC, "snap", "linearOut", {
+				count = 1,
+				rate = 40,
+				lifetime = 0.3,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.5, 0.65, 1),
+			}),
+			em("flight_core", "SPARKS", "Streak", "full", 0, 300, 1.2, RAMP, "linearOut", "linearOut", {
+				rate = 80,
+				lifetime = 0.15,
+				speed_range = { 1, 3 },
+				spread = 3,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Back",
+				att_offset = { 0, 0, 0.7 },
+				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+			}),
+			em("flight_tail", "TRAIL", "Streak", "low", 0, 300, 2.8, { CYAN, MIDB, NAVY }, "linearOut", "linearOut", {
+				rate = 60,
+				lifetime = 0.35,
+				speed_range = { 1, 3 },
+				spread = 4,
+				squash = -0.6,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Back",
+				att_offset = { 0, 0, 1.4 },
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+			}),
+		},
+	},
+	hit = {
+		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 7, 11, 0.6, 3.8, false),
+		heavy = hit("_heavy", 450, 1.35, 1.9, 1.4, { 9, 18 }, 10, 14, 0.8, 5.0, true),
+		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 10, 12, 1.0, 6.3, true),
+	},
+	ability = {
+		-- [1] telegraph (1000, on the lane centre): double flat ring draws in, long + short ticks, motes converge, core flash.
+		{
+			name = "telegraph",
+			dur_ms = 1000,
+			layers = {
+				ring("tele_ring", "low", 0, 900, 3.0, 7.0, { SILVER, CYAN, MIDB }, {
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
+				}),
+				ring("tele_inner", "low", 0, 850, 1.5, 4.0, { CYAN, SILVER, NAVY }, {
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.4 }, { 1, 1 } },
+				}),
+				-- ticks sit on the ring edge: flat TickRing emitters (not Front-emitting spikes), uneven rot / spin
+				em(
+					"tele_ticks_long",
+					"RING",
+					"TickRing",
+					"full",
+					100,
+					700,
+					7.0,
+					{ CYAN, MIDB, NAVY },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.7,
+						orient = FLAT.orient,
+						speed = FLAT.speed,
+						spread = FLAT.spread,
+						rot = { 11, 37 },
+						rot_speed = { 20, 40 },
+						size_keys = { { 0, 4.0 }, { 1, 7.0 } },
+						alpha_keys = { { 0, 0.35 }, { 0.5, 0.45 }, { 1, 1 } },
+						att_offset = { 0, 0.6, 0 },
+					}
+				),
+				em(
+					"tele_ticks_short",
+					"RING",
+					"TickRing",
+					"full",
+					100,
+					700,
+					4.0,
+					{ SILVER, CYAN, NAVY },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.7,
+						orient = FLAT.orient,
+						speed = FLAT.speed,
+						spread = FLAT.spread,
+						rot = { 52, 71 },
+						rot_speed = { -30, -15 },
+						size_keys = { { 0, 2.0 }, { 1, 4.0 } },
+						alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+						att_offset = { 0, 0.6, 0 },
+					}
+				),
+				em("tele_converge", "SPARKS", "HardGlow", "full", 200, 450, 0.8, RAMP, "linearOut", "linearOut", {
+					rate = 20,
+					lifetime = 0.3,
+					speed_range = { 4, 9 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					att_offset = { 0, 0.6, 0 },
+					squash = 0,
+					size_keys = { { 0, 0.8 }, { 1, 0.2 } },
+					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
+				}),
+				flash("tele_core", 800, 200, 4.0, { att_offset = { 0, 0.8, 0 } }),
+			},
+		},
+		-- [2] strike (720, at Dm): flash, ground shock ring, 18 streaks, cyan glow, point light, one cyan tint (carries the nudge).
+		-- The "-N%" label is a static badge (R15): the HP-bar chunk drain carries the number.
+		{
+			name = "strike",
+			dur_ms = 720,
+			layers = {
+				flash("strike_flash", 0, 120, 5.0, { att_offset = { 0, 0.8, 0 } }),
+				ring("strike_ring", "low", 0, 450, 2.0, 16, RIM, { att_offset = { 0, 0.6, 0 } }),
+				spikes("strike_sparks", "low", 0, 450, 18, 1.3, { 14, 30 }, 0.45, RAMP, { att_offset = { 0, 0.8, 0 } }),
+				glow(
+					"strike_glow",
+					"full",
+					0,
+					600,
+					9.0,
+					DEEP,
+					{ att_offset = { 0, 0.8, 0 }, alpha_keys = SOFT(0.3, 0.5, 1) }
+				),
+				light("strike_light", "full", 0, 350, 8.0, 1.4, "easeOut"),
+				plain("strike_tint", "SCREEN", "screen", "full", 0, 600, { 0.25, 0.1, 0.25 }, { CYAN }, "pulse", "pulse"),
+			},
+		},
+		-- [3] drain (per victim, on the enemy part): cyan flash + point light, 160 ms.
+		{
+			name = "drain",
+			dur_ms = 300,
+			layers = {
+				flash("drain_flash", 0, 250, 4.0, { att_offset = { 0, 0.8, 0 }, count = 2 }),
+				ring("drain_ring", "full", 0, 250, 1.0, 3.5, RIM, { att_offset = { 0, 0.6, 0 } }),
+				spikes("drain_spikes", "full", 0, 250, 4, 1.0, { 6, 12 }, 0.25, RAMP, { att_offset = { 0, 0.8, 0 } }),
+				light("drain_hit", "low", 0, 120, 4.0, 1.0, "easeOut", "enemy"),
+			},
+		},
+	},
+	-- Status (die countdown): navy wisp under-ring + cyan flat ring + inward cyan fill motes + a soft core. The carrier plays at the
+	-- die top (+1.6), so rings are upright flat and lifted; fill density is one steady rate (quarter steps: see emitter_build.md).
+	status = {
+		start = {
+			dur_ms = 400,
+			layers = {
+				em("cd_under", "RING", "Wisp1", "low", 0, 400, 2.4, { ROCK, NAVY, NAVY }, "outCubic", "snap", {
+					count = 1,
+					lifetime = 0.4,
+					orient = FLAT.orient,
+					speed = FLAT.speed,
+					spread = FLAT.spread,
+					upright = true,
+					rot = { 11, 37 },
+					rot_speed = { 8, 12 },
+					att_offset = { 0, 0.2, 0 },
+					neon = false,
+					size_keys = { { 0, 1.2 }, { 1, 2.4 } },
+					alpha_keys = SOFT(0.5, 0.45, 1),
+				}),
+				ring(
+					"cd_ring",
+					"low",
+					0,
+					400,
+					1.2,
+					2.0,
+					{ CYAN, CYAN, MIDB },
+					{ count = 1, upright = true, att_offset = { 0, 0.3, 0 } }
+				),
+				em("cd_fill", "SPARKS", "HardGlow", "full", 0, 400, 0.4, RAMP, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.35,
+					speed_range = { 2, 4 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					att_offset = { 0, 0.4, 0 },
+					squash = 0,
+					size_keys = { { 0, 0.4 }, { 1, 0.1 } },
+					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
+				}),
+				glow(
+					"cd_core",
+					"full",
+					0,
+					400,
+					1.1,
+					GLOWC,
+					{ count = 1, size_start = 0.5, lifetime = 0.4, att_offset = { 0, 0.9, 0 } }
+				),
+			},
+		},
+		loop = {
+			dur_ms = 1000,
+			loop = true,
+			layers = {
+				em("cd_under_loop", "RING", "Wisp1", "low", 0, 1000, 3.2, { ROCK, NAVY, NAVY }, "linearOut", "snap", {
+					count = 1,
+					rate = 6,
+					lifetime = 2.0,
+					size_start = 2.4,
+					orient = FLAT.orient,
+					speed = FLAT.speed,
+					spread = FLAT.spread,
+					upright = true,
+					rot = { 11, 37 },
+					rot_speed = { 8, 12 },
+					att_offset = { 0, 0.2, 0 },
+					neon = false,
+					alpha_keys = SOFT(0.5, 0.4, 0.5),
+				}),
+				em(
+					"cd_ring_loop",
+					"RING",
+					"RingThin",
+					"low",
+					0,
+					1000,
+					2.0,
+					{ CYAN, CYAN, MIDB },
+					"linearOut",
+					"snap",
+					{
+						count = 1,
+						rate = 6,
+						lifetime = 2.0,
+						size_start = 2.0,
+						orient = FLAT.orient,
+						speed = FLAT.speed,
+						spread = FLAT.spread,
+						upright = true,
+						rot = { 11, 37 },
+						att_offset = { 0, 0.3, 0 },
+						alpha_keys = SOFT(0.45, 0.4, 0.45),
+					}
+				),
+				em("cd_fill_loop", "SPARKS", "HardGlow", "full", 0, 1000, 0.4, RAMP, "linearOut", "linearOut", {
+					rate = 13,
+					lifetime = 0.35,
+					speed_range = { 2, 4 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					att_offset = { 0, 0.4, 0 },
+					squash = 0,
+					size_keys = { { 0, 0.4 }, { 1, 0.1 } },
+					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
+				}),
+				em("cd_core_loop", "GLOW", "SoftGlow", "full", 0, 1000, 1.8, GLOWC, "easeInOut", "pulse", {
+					count = 1,
+					rate = 6,
+					lifetime = 2.0,
+					size_start = 1.2,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = SOFT(0.7, 0.55, 0.7),
+				}),
+			},
+		},
+		stop = {
+			dur_ms = 300,
+			layers = {
+				ring(
+					"cd_reset",
+					"low",
+					0,
+					300,
+					1.2,
+					2.4,
+					RIM,
+					{ count = 1, upright = true, att_offset = { 0, 0.3, 0 } }
+				),
+				glow("cd_reset_glow", "full", 0, 300, 1.4, GLOWC, {
+					count = 1,
+					size_start = 0.7,
+					lifetime = 0.3,
+					att_offset = { 0, 0.9, 0 },
+				}),
+			},
+		},
+	},
+	-- Merge (1400): a flat ring draws inward (0-500) while ticks fly out (150-500), flash at 500, motes rise 500-1400, glow 600-900,
+	-- the echo ring (600-1400) sweeps out. MA / MB / MC stages are folded into the one 6-layer beat (dust, sparks, flare, light,
+	-- pillar mesh, tint dropped).
+	merge = {
+		dur_ms = 1400,
+		layers = {
+			ring("md_ring_in", "low", 0, 500, 3.5, 1.0, RIM, { att_offset = { 0, 1.0, 0 } }),
+			spikes("md_ticks", "full", 150, 350, 8, 0.9, { 6, 12 }, 0.4, RAMP, { att_offset = { 0, 1.0, 0 } }),
+			flash("md_flash", 500, 120, 4.5, { att_offset = { 0, 1.0, 0 } }),
+			em("md_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
+				rate = 8,
+				lifetime = 0.8,
+				speed_range = { 0.5, 1.5 },
+				spread = 40,
+				emit_dir = "Top",
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.5 }, { 1, 0.12 } },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			glow("md_glow", "low", 600, 300, 4.5, GLOWC, { att_offset = { 0, 1.0, 0 } }),
+			ring("mb_ring", "full", 600, 800, 1.0, 6.5, { CYAN, MIDB, NAVY }, { att_offset = { 0, 0.6, 0 } }),
+		},
+	},
+	-- Summon (550): flat stamp ring (0-400), ticks fly out (150-450), motes, flash at 350.
+	summon = {
+		dur_ms = 550,
+		layers = {
+			ring("summon_stamp", "low", 0, 400, 0.8, 3.8, RIM, { att_offset = { 0, 0.8, 0 } }),
+			spikes("summon_ticks", "full", 150, 300, 8, 0.9, { 4, 8 }, 0.3, RAMP, { att_offset = { 0, 1.0, 0 } }),
+			flash("summon_flash", 350, 150, 3.4, { att_offset = { 0, 1.0, 0 } }),
+			em("summon_motes", "SPARKS", "HardGlow", "full", 0, 500, 0.5, RAMP, "linearOut", "linearOut", {
+				count = 8,
+				lifetime = 0.5,
+				speed_range = { 2, 6 },
+				spread = 180,
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
+			}),
+		},
 	},
 }
 

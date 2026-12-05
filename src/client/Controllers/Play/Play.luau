@@ -14,6 +14,7 @@ local CoopPopup = require(script.Parent.CoopPopup)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
+local Parts = require(script.Parent.Parent.Bag.Parts)
 local View = require(script.Parent.View)
 
 local ACTION = "PlayClose"
@@ -36,8 +37,13 @@ function Play.new(parent, deps)
 	local view = View.new(shell.Slots.Content)
 	local coop = CoopPopup.new(shell, { toast = deps.toast })
 	shell:SetTabs({ { Id = "Worlds", Label = "WORLDS" }, { Id = "Ranks", Label = "1v1" } })
+	local soon = Parts.comingSoon(shell.Slots.Content, shell.Slots.Content.ZIndex + 20)
 	shell:OnTab(function(i)
-		view:SetPage(i)
+		-- shortcut: 1v1 shows COMING SOON and its page is never built; call view:SetPage(i) for every tab to bring it back.
+		soon.Visible = i == 2
+		if i == 1 then
+			view:SetPage(i)
+		end
 	end)
 	shell:SetTab(1)
 

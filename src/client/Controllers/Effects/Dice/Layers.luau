@@ -282,6 +282,15 @@ local function defaultOffset(cf: CFrame, x: number): CFrame
 	return cf * CFrame.new(x, 0, 0) -- specs supply h.CFrameOffset: the headless runner has no CFrame
 end
 
+local function anyDef(defs: { any }?, flag: string): boolean
+	for _, def in defs or {} do
+		if def[flag] then
+			return true
+		end
+	end
+	return false
+end
+
 local function buildMesh(layer: Layer, ctx: any, k: number, reduced: boolean): Runtime?
 	local h = getHost()
 	local base: Vector3 = FxMeshes[layer.mesh].Size
@@ -406,9 +415,10 @@ local function buildStatus(layer: Layer, ctx: any, k: number, reduced: boolean):
 	local h = getHost()
 	local life = statusLife(layer, ctx)
 	local enemy = ctx.enemy
+	local upright = anyDef(layer.emitters, "upright") -- flat rings keep a world-up carrier
 	local function anchorAt(): any
 		local at = (if enemy then enemy.Position else ctx.cf.Position) + Vector3.new(0, layer.offset, 0)
-		local cf = h.FaceCamera(cframeAt(h, at), if reduced then 0 else layer.roll)
+		local cf = if upright then cframeAt(h, at) else h.FaceCamera(cframeAt(h, at), if reduced then 0 else layer.roll)
 		local x = layer.offsetX or 0
 		return if x ~= 0 then (h.CFrameOffset or defaultOffset)(cf, x) else cf
 	end
@@ -482,12 +492,36 @@ local function buildBeam(layer: Layer, ctx: any, k: number, reduced: boolean): R
 		return nil
 	end
 	local h = getHost()
+	-- A Vector3 end (preview / capture rigs) rides a pooled carrier part: Fx.Beam parents its attachments to Instances.
+	local carriers = {}
+	local function anchor(p: any): any
+		local ty = typeof(p) -- "vector" = the headless runner's native vector
+		if ty ~= "Vector3" and ty ~= "vector" then
+			return p
+		end
+		local c = borrowCarrier(h, ctx.parent)
+		if c then
+			c.CFrame = cframeAt(h, p)
+			table.insert(carriers, c)
+		end
+		return c
+	end
+	local from, to = anchor(ctx.from), anchor(ctx.to)
+	local function freeCarriers()
+		for _, c in carriers do
+			releaseCarrier(h, c)
+		end
+	end
+	if from == nil or to == nil then
+		freeCarriers()
+		return nil
+	end
 	local width = keysMs(layer.width, k)
 	local jag = if layer.jag and not reduced then layer.jag * k else 0 -- reduced motion: no flicker
 	local curve = (layer.curve or 0) * k
 	local handles = {}
 	for _ = 0, (if jag > 0 then layer.forks or 0 else 0) do
-		local handle = h.Beam(ctx.from, ctx.to, {
+		local handle = h.Beam(from, to, {
 			Color = layer.color,
 			Width0 = FxCore.sample(width, 0),
 			LightEmission = layer.lightEmission,
@@ -502,6 +536,7 @@ local function buildBeam(layer: Layer, ctx: any, k: number, reduced: boolean): R
 		table.insert(handles, handle)
 	end
 	if #handles == 0 then
+		freeCarriers()
 		return nil
 	end
 	local holdEnd = if layer.hold then holdSeconds(layer, ctx) * 1000 else layer.dur
@@ -526,6 +561,7 @@ local function buildBeam(layer: Layer, ctx: any, k: number, reduced: boolean): R
 			for _, handle in handles do
 				h.ReleaseBeam(handle)
 			end
+			freeCarriers()
 		end,
 	}
 end
@@ -747,6 +783,8 @@ function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier:
 		then ctx.flight
 		else (to - from).Magnitude / t.speed
 	local flightMs = math.max(1, seconds * 1000)
+	local aim = anyDef(t.emitters, "aim") and (to - from).Magnitude > 0.01
+	local aimCf = if aim then (h.CFrameLookAt or CFrame.lookAt)(from, to) else nil
 	local ballCore: any = nil -- a matte Orb core is a smooth Ball part: the Orb mesh is a faceted icosphere
 	local function make(def: any): any
 		if def.neon == false and def.mesh == "FxShared_Orb" then
@@ -774,7 +812,7 @@ function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier:
 	if t.emitters then
 		carrier = borrowCarrier(h, ctx.parent)
 		if carrier then
-			carrier.CFrame = cframeAt(h, from)
+			carrier.CFrame = aimCf or cframeAt(h, from)
 			local list = {}
 			for _, def in t.emitters do
 				local copy = table.clone(def)
@@ -814,7 +852,7 @@ function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier:
 			end
 			local fade = if t.fadeIn then t.fadeIn * (1 - math.min(p / 0.25, 1)) else 0
 			if carrier then
-				carrier.CFrame = cf
+				carrier.CFrame = if aimCf then aimCf.Rotation + cf.Position else cf
 			end
 			if core then
 				core.CFrame = cf

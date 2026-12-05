@@ -5,7 +5,8 @@ local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Con
 local Dice = require(Effects.Dice)
 local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
-local C08 = require(Effects.Dice.Profiles.C08)
+-- The live C08 is schema 2 (dicevfxprofiles.spec); this keeps the old emitter-style profile as a fixture.
+local C08 = require(game:GetService("ServerStorage").TestSupport.LegacyC08)
 
 test("C08 profile validates against the framework", function()
 	expectEq(Dice.validate("C08", C08), nil, "valid")

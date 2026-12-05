@@ -1,7 +1,5 @@
--- @release L03 L04 L05 L06 M03 M04 M05
 -- Board-fill Legendaries L03 Meridian, L04 Pillar, L05 Mosaic, L06 Pantheon and boss Mythics M03 Gavel, M04 Harlequin,
 -- M05 Marauder (Rules/NewDice/Ascended), the boss-die drop (Quests.BossDieDrop) and the timed lock in Rules/Match.
--- The dice are not released yet, so the header above releases them for this bundle only (tests/luau/run.py).
 
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)

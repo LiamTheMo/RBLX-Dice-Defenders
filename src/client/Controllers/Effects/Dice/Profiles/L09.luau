@@ -1,46 +1,22 @@
 --!strict
--- L09 Nexus (Legendary), particle-emitter style (R-044, A6_pro_vfx.md). Sources: sheet L09-nexus.png, _RD/dice/L09/study.md
--- section 6 (+ rulings R-017/R-026, STUDY_ERRATA: pips/gems/glow #21F2FD). Mesh layers: NONE (no neon meshes anywhere).
--- Beams (kind "beam") are the web strands: an emitter cannot join two moving enemies. Everything else is ParticleEmitter,
--- Highlight (LINKED outline) or text. Hues: glow/strands #21F2FD, snake #28ABFB, body #1B4FA0 + neutral pale #D9E6FF/white
--- (3 hues + neutral). Colour over life: white -> #21F2FD -> #28ABFB -> #1B4FA0. Dominant shape: the closed hexagonal 6-ring
--- of strands. NEVER chords, alternate-vertex lines or a star polygon: L09.edges(n) only joins member i to member i+1 and
--- the last back to the first (spec asserts it). Secondary (node flares, aura, sparks) <= 40% of its area.
--- Timings (ms): link forms 300, ripple 150 per strand starting 300 after the link formed (formation shots only; an
--- existing web ripples at hit time), re-link 250, fade/unlink 250, merge flash 350. Phases: anticipation = launch gather
--- 0-70; impact = head flash 0-70 (brightest) + star 0-130 + glow 30-330 + sparks/smoke follow-through; one-shots < 1.2 s,
--- merge <= 1.8 s. Tier T2 (merge T1). Low: gather, bloom, smoke, aura rim, trail skipped, sparks halved; reduced motion
--- drops `spark` layers and keeps glows >= 0.4.
--- Server truth only: the ripple popup is the server share, 0.15 + 0.01 per class from 7, halved on Brutes (server
--- bruteShare), never on Bosses (Bosses are not linked). Callers pass ctx.share = L09.shareFraction(...); no literal percent
--- lives here. Boss bounce is sparks only (the red X / dashed pink line is an owner decision, study delta 7).
--- Caller contract (all cosmetic; ids Nx = web changed, Nr = relay):
---  * travel / launch / impact: Dice.Play as for any die (impact ctx.enemy for the highlight).
---  * Nx (web formed, members m1..mN, N <= 6): "aura" once with ctx.cf = web centroid on the ground, KEEP the handle and
---    cancel it on expire / re-form. Per enemy "status" (ctx.enemy = part, ctx.cf = its ground point), KEEP the handle;
---    the highlight lives 2 s (engine layer cap), so replay "status" every <= 1.8 s while linked. Per edge in L09.edges(N)
---    play "form" (ctx.from/to = the two parts, ctx.cf = the `to` node), or "formThin" when `to` is a Brute. Beams live 2 s:
---    refresh with ageMs = 300 while the web lives. The first ripple is scheduled with L09.rippleSchedule(N, true).
---  * Nr (relay): for each scheduled edge "ripple" with from/to, cf = `to` node, share = L09.shareFraction(...).
---  * member dies / strand breaks: cancel its status handle, play "unlink" on that enemy and "fade" per edge; the new link
---    plays "relink" (250 ms grow) after the server's re-pick.
---  * shot on a Boss: "bounce" at the hit point.
--- Needs Studio for: look, aura plate read, beam colour on bright ground, highlight pulse, phone and reduced-motion read.
-
-local CYAN = Color3.fromHex("21F2FD")
-local SNAKE = Color3.fromHex("28ABFB")
-local BODY = Color3.fromHex("1B4FA0")
-local PALE = Color3.fromHex("D9E6FF")
-local WHITE = Color3.fromHex("FFFFFF")
-
-local function fade(from: Color3, mid: Color3, to: Color3): { { any } }
-	return { { 0, from }, { 0.3, mid }, { 1, to } }
-end
-
+-- L09 Nexus (Legendary), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (link count, the 15%
+-- share, Brute half, Boss never linked, 5 s expiry); nothing here gates damage or a reward. Source: spec L09-nexus.md +
+-- _work_vfx\dice\L09\study.json, emitter_build.md. Zero meshes: nodes are HardGlow dots, the orb a SoftGlow, hexagons are
+-- HexMark (flat emitter or ground decal), the flight core an aimed Streak, strands are beams (colour + width only).
+-- Palette: pale nodes #D9E6FF, strands/glow #5CC8FF, body #1B4FA0 (dark under-layer so glows read on bright ground); no #FFFFFF.
+-- Legendary: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers, flight head locked_to_part only.
+-- The web helpers (edges, rippleSchedule, shouldRipple, shareFraction) stay for DiceWiring.webSet (closed ring, never chords).
 local L09 = {}
 
+local PALE, GLOW, BODY = "#D9E6FF", "#5CC8FF", "#1B4FA0"
+local RAMP = { PALE, GLOW, GLOW } -- cores, stars, sparks
+local HEAT = { GLOW, GLOW, BODY } -- glows end deep blue so they read on bright ground
+local LINE = { PALE, GLOW, GLOW } -- streaks
+
+L09.schema = 2
 L09.id = "L09"
 L09.name = "Nexus"
+L09.palette = { hot = PALE, mid = GLOW, cool = BODY }
 
 L09.LINK_MS = 300
 L09.RIPPLE_STEP_MS = 150
@@ -48,7 +24,6 @@ L09.RIPPLE_DELAY_MS = 300
 L09.RELINK_MS = 250
 L09.FADE_MS = 250
 L09.MAX_LINKS = 6
-L09.BEAM_MS = 2000 -- one beam layer's life (engine cap); the caller refreshes while the web lives
 
 -- Server share rules: base + 0.01 per class from 7 (class 7 = one step), the Brute multiplier from the server config.
 function L09.shareFraction(base: number, class: number, bruteMult: number?): number
@@ -91,559 +66,599 @@ function L09.rippleSchedule(members: number, formation: boolean): { { edge: numb
 	return out
 end
 
--- Projectile: bright head + soft glow, the beam body is a short tracer (no separate trail on the sheet).
-L09.travel = {
-	speed = 120, -- fallback only; the server Flight stamp wins
-	emitters = {
-		{ -- bright head
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, PALE, CYAN),
-			rate = 30,
-			lifetime = 0.1,
-			size = { { 0, 0.6 }, { 1, 0.2 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			lightEmission = 1,
-			lockedToPart = true,
-		},
-		{ -- soft glow
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, CYAN, BODY),
-			rate = 18,
-			lifetime = 0.25,
-			size = { { 0, 1.6 }, { 1, 0.4 } },
-			transparency = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
-			lockedToPart = true,
-			low = "skip",
-		},
-		{ -- beam body: stretched streaks left in the world
-			kind = "emitter",
-			texture = "dot",
-			color = fade(CYAN, SNAKE, BODY),
-			rate = 40,
-			lifetime = 0.18,
-			size = { { 0, 0.34 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
-			speed = { 0.5, 2 },
-			spread = 12,
-			squash = -0.8,
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-	},
-	core = { color = PALE, size = 0.45 }, -- fallback only
-}
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
 
--- Launch: anticipation 0-70 ms (nodes gather onto the die), then a small cyan flare.
-L09.launch = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, CYAN, SNAKE),
-			burst = 6,
-			lifetime = 0.09,
-			size = { { 0, 0.28 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 1, 1 } },
-			speed = { 4, 8 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			lightEmission = 1,
-			spark = true,
-			low = "skip",
-		},
-		flare = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, CYAN, SNAKE),
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 0.5 }, { 0.4, 1.2 }, { 1, 0.5 } },
-			transparency = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			flash = true,
-		},
-	},
-	timeline = { { t = 0, layer = "gather" }, { t = 70, layer = "flare" } },
-}
+-- Non-emitter layer (decal, beam, light, screen): size = size_studs.
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
 
--- Hit: bright head flare at 0 (brightest, 70 ms), 4-point star, glow +30, dark body-blue smoke under it, sparks. No ring.
-L09.impact = {
-	layers = {
-		hit = {
-			kind = "highlight",
-			color = CYAN,
-			dur = 90,
-			flash = true,
-			fill = { { 0, 0.55 }, { 90, 1 } },
-			outline = { { 0, 0.5 }, { 90, 1 } },
-			low = "skip",
-		},
-		head = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, PALE, CYAN),
-			burst = 1,
-			lifetime = 0.07,
-			size = { { 0, 0.7 }, { 0.3, 1.8 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
-			flash = true,
-		},
-		star = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, SNAKE),
-			burst = 1,
-			lifetime = 0.13,
-			size = { { 0, 0.8 }, { 0.5, 2.4 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
-			rotation = { 0, 90 },
-			flash = true,
-		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, CYAN, BODY),
-			burst = 1,
-			lifetime = 0.3,
-			size = { { 0, 0.8 }, { 0.4, 2.4 }, { 1, 2.8 } },
-			transparency = { { 0, 0.4 }, { 0.4, 0.55 }, { 1, 1 } },
-			flash = true,
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, CYAN, SNAKE),
-			burst = 8,
-			lifetime = { 0.15, 0.3 },
-			size = { { 0, 0.34 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = { 14, 24 },
-			spread = 180,
-			drag = 6,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
-		},
-		smoke = { -- dark layer under the glow: bright-ground safe (A6 section 4)
-			kind = "emitter",
-			texture = "darkSmoke",
-			color = Color3.fromHex("0F2D5C"),
-			burst = 1,
-			lifetime = 0.35,
-			size = { { 0, 0.8 }, { 0.5, 2.0 }, { 1, 2.4 } },
-			transparency = { { 0, 0.6 }, { 0.3, 0.7 }, { 1, 1 } },
-			rotation = { 0, 360 },
-			lightEmission = 0,
-			low = "skip",
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "hit" },
-		{ t = 0, layer = "head" },
-		{ t = 0, layer = "star" },
-		{ t = 20, layer = "sparks" },
-		{ t = 30, layer = "glow" },
-		{ t = 40, layer = "smoke" },
-	},
-}
+local function SOFT(a: number, b: number, c: number)
+	return { { 0, a }, { 0.5, b }, { 1, c } }
+end
 
--- One strand between two members (ctx.from / ctx.to parts), growing over growMs then held for BEAM_MS. widthScale thins
--- it (Brutes). White core on a cyan edge on a wide snake-blue bloom; node flare at the `to` node (ctx.cf).
-local function strandPhase(growMs: number, widthScale: number)
-	local function w(edge: number): { { number } }
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
+
+-- Flat decal (ground by default; anchor "die" lies on the die top).
+local function dc(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s: number,
+	alphaC: string,
+	anchor: string?
+)
+	return plain(id, role, "decal", tier, at, dur, { s, 1, s }, { GLOW, GLOW, GLOW }, "outCubic", alphaC, {
+		texture = "FxTex_" .. tex,
+		anchor = anchor or "ground",
+	})
+end
+
+-- Straight strand between ctx.from / ctx.to: flat colour + width, grows with the size curve to `width` studs.
+local function beam(id: string, tier: string, at: number, dur: number, width: number, sizeC: string)
+	return plain(id, "TRAIL", "beam", tier, at, dur, { width, width, width }, { GLOW }, sizeC, "snap")
+end
+
+local function light(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	range: number,
+	peak: number,
+	alphaC: string,
+	anchor: string
+)
+	return plain(
+		id,
+		"LIGHT",
+		"light",
+		tier,
+		at,
+		dur,
+		{ range, peak, 1 },
+		{ GLOW },
+		"easeInOut",
+		alphaC,
+		{ anchor = anchor }
+	)
+end
+
+local function glow(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	s: number,
+	colors: { string },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } =
+		{ count = 1, lifetime = dur / 1000, size_start = 0.35 * s, alpha_keys = SOFT(0.4, 0.6, 1) }
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
+end
+
+-- Flash: SoftGlow (never a Star), tinted to the die colour, alpha capped ~0.65.
+local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = { count = 1, lifetime = 0.1, size_start = 0.5 * s, alpha_keys = SOFT(0.35, 0.5, 1) }
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { PALE, GLOW }, "easeOut", "decay", t)
+end
+
+-- Network node: a small round HardGlow dot (a pale bead), burst or rate.
+local function nodes(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any })
+	local t: { [string]: any } = {
+		lifetime = 0.2,
+		squash = 0,
+		size_keys = { { 0, 0.5 * s }, { 0.4, s }, { 1, 0.3 * s } },
+		alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
+		neon = true,
+	}
+	for k, v in o do
+		t[k] = v
+	end
+	return em(id, "CORE", "HardGlow", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
+end
+
+-- Star core of the hit: Star4 with unequal spin (never an equal-armed plus).
+local function star(id: string, tier: string, at: number, dur: number, s: number)
+	return em(id, "CORE", "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", {
+		count = 1,
+		lifetime = dur / 1000,
+		size_start = 0.4 * s,
+		rot = { 8, 38 },
+		rot_speed = { -40, -15 },
+		alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+	})
+end
+
+local function sparks(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	n: number,
+	speed: { number },
+	life: number,
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = life,
+		speed_range = speed,
+		spread = 180,
+		rot = { 8, 52 },
+		rot_speed = { -90, 90 },
+		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "Sparkle4", tier, at, dur, 0.5, RAMP, "linearOut", "linearOut", t)
+end
+
+-- Flat hexagon lying on the ground (loop / pulse): HexMark with the proven flat-ring fields.
+local function hex(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any })
+	local t: { [string]: any } = {
+		orient = FLAT.orient,
+		speed = FLAT.speed,
+		spread = FLAT.spread,
+		rot = { 11, 37 },
+		att_offset = { 0, 0.5, 0 },
+		alpha_keys = SOFT(0.35, 0.45, 1),
+		neon = true,
+	}
+	for k, v in o do
+		t[k] = v
+	end
+	return em(id, "RING", "HexMark", tier, at, dur, s, { GLOW, GLOW, BODY }, "outCubic", "linearOut", t)
+end
+
+-- Hit beat. normal / heavy / boss grow clearly (core 2.0 / 3.0 / 4.0, glow 3.0 / 4.2 / 5.6). Study smoke, flare + god-rays,
+-- light and nudge are dropped on heavy / boss: the 6-layer Legendary cap (spec dropped list).
+local function hit(kind: string): { [string]: any }
+	if kind == "normal" then
 		return {
-			{ 0, 0.02 * widthScale },
-			{ growMs * 0.4, edge * 0.8 * widthScale },
-			{ growMs, edge * widthScale },
-			{ L09.BEAM_MS, edge * widthScale },
+			dur_ms = 300,
+			layers = {
+				flash("hit_flash", 0, 50, 2.0),
+				star("hit_core", "low", 0, 160, 2.0),
+				dc("hit_ring", "RING", "HexMark", "full", 0, 300, 2.6, "linearOut"),
+				glow("hit_glow", "low", 0, 300, 3.0, HEAT),
+			},
+		}
+	elseif kind == "heavy" then
+		return {
+			dur_ms = 420,
+			layers = {
+				flash("hit_flash_heavy", 0, 60, 2.8),
+				star("hit_core_heavy", "low", 0, 200, 3.0),
+				dc("hit_ring_heavy", "RING", "HexMark", "full", 0, 350, 3.6, "linearOut"),
+				dc("hit_shock_heavy", "RING", "Shockwave", "full", 0, 350, 5.0, "linearOut"),
+				sparks("hit_sparks_heavy", "full", 0, 420, 10, { 4, 9 }, 0.4),
+				glow("hit_glow_heavy", "low", 0, 350, 4.2, HEAT),
+			},
 		}
 	end
 	return {
+		dur_ms = 650,
 		layers = {
-			bloom = {
-				kind = "beam",
-				dur = L09.BEAM_MS,
-				color = SNAKE,
-				width = w(0.7),
-				lightEmission = 1,
-				transparency = 0.65,
-				low = "skip",
-			},
-			edge = {
-				kind = "beam",
-				dur = L09.BEAM_MS,
-				color = CYAN,
-				width = w(0.3),
-				lightEmission = 1,
-				transparency = 0.15,
-			},
-			core = {
-				kind = "beam",
-				dur = L09.BEAM_MS,
-				color = PALE,
-				width = w(0.12),
-				lightEmission = 1,
-				transparency = 0,
-			},
-			node = { -- node pops with a small overshoot (backOut-like keys)
-				kind = "emitter",
-				texture = "dot",
-				color = fade(WHITE, PALE, CYAN),
-				burst = 1,
-				lifetime = growMs / 1000 * 0.7,
-				size = { { 0, 0.1 }, { 0.6, 0.55 }, { 0.8, 0.45 }, { 1, 0 } },
-				transparency = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
-				lightEmission = 1,
-				flash = true,
-			},
-			flare = {
-				kind = "emitter",
-				texture = "sparkles",
-				color = fade(WHITE, CYAN, SNAKE),
-				burst = 2,
-				lifetime = { 0.15, 0.25 },
-				size = { { 0, 0.3 }, { 0.5, 0.8 }, { 1, 0 } },
-				transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-				rotation = { 0, 90 },
-				spark = true,
-				low = "halve",
-			},
-		},
-		timeline = {
-			{ t = 0, layer = "bloom" },
-			{ t = 0, layer = "edge" },
-			{ t = 0, layer = "core" },
-			{ t = growMs * 0.4, layer = "node" },
-			{ t = growMs * 0.4 + 30, layer = "flare" },
+			flash("hit_flash_boss", 0, 80, 3.8),
+			star("hit_core_boss", "low", 0, 260, 4.0),
+			dc("hit_ring_boss", "RING", "HexMark", "full", 0, 450, 4.6, "linearOut"),
+			dc("hit_shock_boss", "RING", "Shockwave", "full", 0, 450, 7.0, "linearOut"),
+			sparks("hit_sparks_boss", "full", 0, 500, 20, { 4, 10 }, 0.5),
+			glow("hit_glow_boss", "low", 0, 450, 5.6, HEAT),
 		},
 	}
 end
 
-L09.form = strandPhase(L09.LINK_MS, 1)
-L09.formThin = strandPhase(L09.LINK_MS, 0.5) -- Brute: lighter strand (server bruteShare)
-L09.relink = strandPhase(L09.RELINK_MS, 1)
-
--- Ripple on one strand (150 ms): width triangle 0.30 -> 0.72 -> 0.30 with a pale beam over the cyan one (colour lerp),
--- a head flare at the receiving node and the share popup (server value only).
-L09.ripple = {
-	layers = {
-		pulse = {
-			kind = "beam",
-			dur = L09.RIPPLE_STEP_MS,
-			color = CYAN,
-			width = { { 0, 0.3 }, { L09.RIPPLE_STEP_MS / 2, 0.72 }, { L09.RIPPLE_STEP_MS, 0.3 } },
-			lightEmission = 1,
-			transparency = 0.1,
-		},
-		lerp = {
-			kind = "beam",
-			dur = L09.RIPPLE_STEP_MS,
-			color = PALE,
-			width = { { 0, 0.12 }, { L09.RIPPLE_STEP_MS / 2, 0.3 }, { L09.RIPPLE_STEP_MS, 0.12 } },
-			lightEmission = 1,
-			transparency = 0,
-		},
-		head = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, PALE, CYAN),
-			burst = 1,
-			lifetime = 0.1,
-			size = { { 0, 0.4 }, { 0.4, 1.0 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
-			rotation = { 0, 90 },
-			flash = true,
-		},
-		label = {
-			kind = "text",
-			dur = 600,
-			color = CYAN,
-			format = function(ctx: any): string?
-				return L09.shareText(ctx.share)
-			end,
-		},
-	},
-	timeline = {
-		{ t = 0, layer = "pulse" },
-		{ t = 0, layer = "lerp" },
-		{ t = 0, layer = "head" },
-		{ t = 60, layer = "label" },
-	},
-}
-
--- Strand break (250 ms): the strand thins out and goes pale-blue; motes at the node. Plays on expire and on a death.
-L09.fade = {
-	layers = {
-		strand = {
-			kind = "beam",
-			dur = L09.FADE_MS,
-			color = SNAKE,
-			width = { { 0, 0.3 }, { L09.FADE_MS, 0.02 } },
-			lightEmission = 0.6,
-			transparency = 0.3,
-		},
-		motes = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, SNAKE, BODY),
-			burst = 4,
-			lifetime = { 0.15, 0.25 },
-			size = { { 0, 0.22 }, { 1, 0 } },
-			transparency = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
-			speed = { 1, 3 },
-			spread = 180,
-			lightEmission = 0.4,
-			low = "skip",
+L09.beats = {
+	-- Idle (3000 loop): glass orb 1.8 above the top (SoftGlow), tilted ring turning round it, six node dots, motes, die glow.
+	idle = {
+		dur_ms = 3000,
+		loop = true,
+		layers = {
+			light("idle_light", "full", 0, 3000, 4.0, 0.4, "pulse", "die"),
+			em("idle_orb", "CORE", "SoftGlow", "low", 0, 3000, 1.3, RAMP, "easeInOut", "pulse", {
+				rate = 3,
+				lifetime = 2,
+				size_start = 1.0,
+				att_offset = { 0, 1.8, 0 },
+				alpha_keys = SOFT(0.45, 0.3, 0.45),
+			}),
+			em("idle_ring", "RING", "RingThin", "low", 0, 3000, 2.2, { GLOW, GLOW, BODY }, "easeInOut", "pulse", {
+				rate = 3,
+				lifetime = 2,
+				size_start = 2.0,
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				rot = { 11, 37 },
+				rot_speed = { -40, -25 },
+				att_offset = { 0, 1.8, 0 },
+				alpha_keys = SOFT(0.6, 0.5, 0.7),
+				neon = true,
+			}),
+			nodes("idle_nodes", "full", 0, 3000, 0.35, {
+				rate = 6,
+				lifetime = 1.2,
+				speed_range = { 0.3, 0.8 },
+				spread = 180,
+				att_offset = { 0, 1.8, 0 },
+			}),
+			sparks("idle_motes", "full", 0, 3000, 0, { 0.6, 1.2 }, 0.8, {
+				rate = 2,
+				spread = 20,
+				emit_dir = "Top",
+				att_offset = { 0, 1.8, 0 },
+				size_start = 0.3,
+			}),
+			glow("idle_glow", "full", 0, 3000, 3.0, HEAT, {
+				rate = 3,
+				count = 0,
+				lifetime = 1.6,
+				size_start = 2.0,
+				flat = true,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.8, 0.6, 0.8),
+			}),
 		},
 	},
-	timeline = { { t = 0, layer = "strand" }, { t = 0, layer = "motes" } },
-}
-
--- Ground aura (hold, caller cancels): soft additive disc under the web + thin rim, a few motes rising. ctx.cf = centroid.
-L09.aura = {
-	layers = {
-		plate = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(CYAN, SNAKE, BODY),
-			rate = 3,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 5 }, { 0.5, 5.6 }, { 1, 5 } },
-			transparency = { { 0, 1 }, { 0.2, 0.7 }, { 0.8, 0.75 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 0.8,
-			lockedToPart = true,
-			low = "halve",
-		},
-		rim = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(PALE, CYAN, CYAN),
-			rate = 3,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.8,
-			size = { { 0, 5.2 }, { 1, 5.6 } },
-			transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			lockedToPart = true,
-			low = "skip",
-		},
-		motes = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, CYAN, SNAKE),
-			rate = 4,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 1.0,
-			size = { { 0, 0.22 }, { 0.5, 0.3 }, { 1, 0 } },
-			transparency = { { 0, 1 }, { 0.2, 0.2 }, { 0.8, 0.5 }, { 1, 1 } },
-			speed = { 0.8, 1.6 },
-			spread = 25,
-			lightEmission = 1,
-			spark = true,
-			low = "skip",
+	-- Fire (230): hexagon lights on the die top, nodes swell, bits flow in, flash at launch (180-230).
+	fire = {
+		dur_ms = 230,
+		layers = {
+			dc("fire_hex", "RING", "HexMark", "full", 0, 180, 2.4, "snap", "die"),
+			nodes("fire_nodes", "low", 0, 180, 1.5, {
+				count = 2,
+				lifetime = 0.18,
+				att_offset = { 0, 1, 0 },
+				size_keys = { { 0, 0.6 }, { 0.6, 1.5 }, { 1, 1.1 } },
+			}),
+			em("fire_inflow", "SPARKS", "HardGlow", "full", 0, 180, 0.4, RAMP, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.18,
+				speed_range = { 4, 7 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			flash("fire_flash", 180, 50, 1.8, { att_offset = { 0, 1, 0 } }),
+			light("fire_light", "full", 0, 180, 3.0, 1.0, "easeIn", "die"),
 		},
 	},
-	timeline = { { t = 0, layer = "plate" }, { t = 0, layer = "rim" }, { t = 40, layer = "motes" } },
-}
-
--- LINKED status on one enemy (ctx.enemy): soft pulsing cyan outline (client-only Highlight, 2 s per play, replay while
--- linked) and a node mote that rides the enemy (hold, caller cancels on unlink).
-local function pulse(): { { number } }
-	local keys = {}
-	for i = 0, 8 do
-		table.insert(keys, { i * 250, if i % 2 == 0 then 0.55 else 0.8 })
-	end
-	return keys
-end
-
-L09.status = {
-	layers = {
-		outline = {
-			kind = "highlight",
-			color = CYAN,
-			outlineColor = PALE,
-			dur = 2000,
-			flash = true,
-			fill = pulse(),
-			outline = { { 0, 0.15 }, { 500, 0.4 }, { 1000, 0.15 }, { 1500, 0.4 }, { 2000, 0.15 } },
-			low = "skip",
-		},
-		node = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, PALE, CYAN),
-			rate = 3,
-			window = { 0, 1 },
-			hold = true,
-			lifetime = 0.7,
-			size = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 0.3 } },
-			transparency = { { 0, 1 }, { 0.2, 0.2 }, { 0.8, 0.3 }, { 1, 1 } },
-			speed = 0.01,
-			lightEmission = 1,
-			lockedToPart = true,
-		},
-	},
-	timeline = { { t = 0, layer = "outline" }, { t = 0, layer = "node" } },
-}
-
--- Unlink (250 ms): the outline fades out after the caller cancelled the status handle.
-L09.unlink = {
-	layers = {
-		outline = {
-			kind = "highlight",
-			color = CYAN,
-			outlineColor = PALE,
-			dur = L09.FADE_MS,
-			flash = true,
-			fill = { { 0, 0.6 }, { L09.FADE_MS, 1 } },
-			outline = { { 0, 0.2 }, { L09.FADE_MS, 1 } },
-			low = "skip",
+	-- Flight (200): aimed core streak + steady bead ride the head (locked), halo locked; trail and glints stay behind (Back).
+	flight = {
+		dur_ms = 200,
+		layers = {
+			em("flight_core", "CORE", "Streak", "low", 0, 200, 2.4, { PALE, GLOW, GLOW }, "easeOut", "linearOut", {
+				rate = 45,
+				lifetime = 0.14,
+				size_start = 1.4,
+				speed = { 0.3, 0.8 },
+				spread = 4,
+				squash = -0.4,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Front",
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
+			}),
+			em("flight_head", "CORE", "HardGlow", "full", 0, 200, 0.9, RAMP, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.2,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 200, 2.6, { GLOW, GLOW, BODY }, "linearOut", "linearOut", {
+				rate = 40,
+				lifetime = 0.35,
+				speed = { 1, 3 },
+				spread = 4,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Back",
+				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 200, 2.2, HEAT, "linearOut", "linear", {
+				rate = 20,
+				lifetime = 0.2,
+				size_start = 1.2,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.5, 0.65, 1),
+			}),
+			sparks("flight_glint", "full", 0, 200, 0, { 1.5, 3.5 }, 0.25, {
+				rate = 14,
+				spread = 40,
+				emit_dir = "Back",
+			}),
+			light("flight_light", "full", 0, 200, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
-	timeline = { { t = 0, layer = "outline" } },
-}
-
--- Boss exclusion: the strand bounces off. Sparks and a short pale puff only (no X / dashed line: owner decision).
-L09.bounce = {
-	layers = {
-		sparks = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, CYAN, SNAKE),
-			burst = 5,
-			lifetime = { 0.15, 0.25 },
-			size = { { 0, 0.28 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.3 }, { 1, 1 } },
-			speed = { 8, 16 },
-			spread = 60,
-			drag = 5,
-			squash = -0.8,
-			orientation = "VelocityParallel",
-			lightEmission = 1,
-			spark = true,
-			low = "halve",
+	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },
+	-- Abilities (the web), one per edge or node. Order = wiring index: 1 web_form, 2 ripple, 3 boss_bounce, 4 relink, 5 expire.
+	ability = {
+		-- 1 web_form: played per strand (ctx.from / ctx.to, cf = the `to` node); the strand beam is refreshed while the web lives.
+		{
+			name = "web_form",
+			dur_ms = 2000,
+			layers = {
+				nodes("form_nodes", "low", 0, 150, 1.0, {
+					count = 2,
+					lifetime = 0.2,
+					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
+					att_offset = { 0, 1, 0 },
+				}),
+				beam("form_strands", "low", 0, 2000, 0.25, "outCubic"),
+				dc("form_hex", "RING", "HexMark", "full", 0, 300, 3.4, "linearOut"),
+				sparks("form_sparks", "full", 0, 150, 4, { 2, 6 }, 0.3, { att_offset = { 0, 1, 0 } }),
+				light("form_light", "full", 0, 300, 4.0, 0.8, "easeInOut", "die"),
+			},
 		},
-		puff = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(PALE, SNAKE, BODY),
-			burst = 1,
-			lifetime = 0.2,
-			size = { { 0, 0.4 }, { 0.4, 1.2 }, { 1, 0 } },
-			transparency = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-			flash = true,
+		-- 2 ripple: one strand (ctx.from / ctx.to, cf = lookAt from -> to for the bead); strand flares, bead runs, arrival flash.
+		{
+			name = "ripple",
+			dur_ms = 600,
+			layers = {
+				beam("rip_strand", "low", 0, 300, 0.4, "pulse"),
+				em("rip_bead", "CORE", "HardGlow", "low", 0, 200, 0.8, RAMP, "snap", "linearOut", {
+					count = 2,
+					lifetime = 0.15,
+					emit_dir = "Front",
+					speed_range = { 30, 45 },
+					spread = 0,
+					squash = 0,
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				flash("rip_arrive", 150, 80, 1.6, { att_offset = { 0, 1, 0 } }),
+				hex("rip_ring", "full", 150, 350, 2.4, { count = 1, lifetime = 0.35, size_start = 1.0 }),
+			},
 		},
-	},
-	timeline = { { t = 0, layer = "puff" }, { t = 20, layer = "sparks" } },
-}
-
--- Merge (web flash, T1, 350 ms main + tail): bright glow, flat ring expanding to ~r 2.8, six node orbs fanning out round
--- the die (Disc surface burst; hex positions are approximate, the ring of strands is not drawn), sparks, flash.
-L09.merge = {
-	layers = {
-		gather = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(PALE, CYAN, SNAKE),
-			burst = 6,
-			lifetime = 0.1,
-			size = { { 0, 0.28 }, { 1, 0 } },
-			transparency = { { 0, 0.1 }, { 1, 1 } },
-			speed = { 6, 10 },
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Inward",
-			lightEmission = 1,
-			spark = true,
-			low = "skip",
+		-- 3 boss_bounce: a Boss is never linked: a bead goes out, flashes with a ring, and comes back (cf = hit point).
+		{
+			name = "boss_bounce",
+			dur_ms = 300,
+			layers = {
+				nodes("bnc_bead", "low", 0, 150, 0.8, {
+					count = 2,
+					emit_dir = "Front",
+					speed_range = { 10, 16 },
+					spread = 0,
+					att_offset = { 0, 1, 0 },
+				}),
+				flash("bnc_flash", 150, 80, 1.6, { att_offset = { 0, 1, 0 } }),
+				em(
+					"bnc_ring",
+					"RING",
+					"RingThin",
+					"full",
+					150,
+					150,
+					3.0,
+					{ GLOW, GLOW, BODY },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.15,
+						size_start = 0.8,
+						orient = FLAT.orient,
+						speed = FLAT.speed,
+						spread = FLAT.spread,
+						att_offset = { 0, 1, 0 },
+						neon = true,
+					}
+				),
+			},
 		},
-		glow = {
-			kind = "emitter",
-			texture = "implosion",
-			color = fade(WHITE, CYAN, BODY),
-			burst = 2,
-			lifetime = 0.5,
-			size = { { 0, 1.5 }, { 0.4, 4.0 }, { 1, 2.5 } },
-			transparency = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 1 } },
-			flash = true,
+		-- 4 relink: a member died and the web re-picks (ctx.from / ctx.to = old strand end, new node): old node and strand
+		-- shrink, the new node pops and the new strand grows.
+		{
+			name = "relink",
+			dur_ms = 250,
+			layers = {
+				nodes("rl_dead", "low", 0, 150, 1.0, {
+					count = 2,
+					lifetime = 0.15,
+					size_keys = { { 0, 1.0 }, { 1, 0.1 } },
+					att_offset = { 0, 1, 0 },
+				}),
+				beam("rl_lost", "low", 0, 200, 0.25, "linearOut"),
+				nodes("rl_node", "full", 150, 100, 1.0, {
+					count = 2,
+					lifetime = 0.1,
+					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
+					att_offset = { 0, 1, 0 },
+				}),
+				beam("rl_new", "full", 200, 50, 0.25, "outCubic"),
+			},
 		},
-		ring = {
-			kind = "emitter",
-			texture = "shockwave",
-			color = fade(PALE, CYAN, SNAKE),
-			burst = 2,
-			lifetime = 0.35,
-			size = { { 0, 0.5 }, { 0.6, 5.2 }, { 1, 5.6 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			speed = 0.01,
-			orientation = "VelocityPerpendicular",
-			lightEmission = 1,
-			low = "halve",
-		},
-		nodes = {
-			kind = "emitter",
-			texture = "dot",
-			color = fade(WHITE, PALE, CYAN),
-			burst = 6,
-			lifetime = 0.35,
-			size = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
-			speed = { 8, 11 },
-			drag = 3,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			lightEmission = 1,
-			low = "halve",
-		},
-		sparks = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, CYAN, BODY),
-			burst = 10,
-			lifetime = { 0.3, 0.5 },
-			size = { { 0, 0.5 }, { 1, 0 } },
-			transparency = { { 0, 0 }, { 0.5, 0.3 }, { 1, 1 } },
-			speed = { 6, 14 },
-			drag = 3,
-			shape = "Disc",
-			shapeStyle = "Surface",
-			shapeInOut = "Outward",
-			spark = true,
-			low = "halve",
-		},
-		flash = {
-			kind = "emitter",
-			texture = "sparkles",
-			color = fade(WHITE, WHITE, CYAN),
-			burst = 2,
-			lifetime = 0.09,
-			size = { { 0, 1.4 }, { 0.5, 3.6 }, { 1, 2.6 } },
-			transparency = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-			rotation = { 0, 90 },
-			flash = true,
+		-- 5 expire: the web fades 5 s after the last shot (strands thin out, nodes shrink).
+		{
+			name = "expire",
+			dur_ms = 350,
+			layers = {
+				beam("ex_strands", "low", 0, 350, 0.25, "linearOut"),
+				nodes("ex_nodes", "low", 0, 350, 0.9, {
+					count = 2,
+					lifetime = 0.35,
+					size_keys = { { 0, 0.9 }, { 1, 0.15 } },
+					att_offset = { 0, 1, 0 },
+				}),
+				glow("ex_glow", "full", 0, 300, 2.4, HEAT, { att_offset = { 0, 1, 0 } }),
+			},
 		},
 	},
-	timeline = {
-		{ t = 0, layer = "gather" },
-		{ t = 80, layer = "glow" },
-		{ t = 100, layer = "ring" },
-		{ t = 110, layer = "nodes" },
-		{ t = 130, layer = "sparks" },
-		{ t = 150, layer = "flash" },
+	-- Status on each linked enemy (ctx.cf = its ground point): hex plate on the floor, node above, soft glow; leftover scorch on stop.
+	status = {
+		start = {
+			dur_ms = 300,
+			layers = {
+				dc("st_ring", "RING", "HexMark", "full", 0, 300, 2.2, "snap"),
+				nodes("st_node", "low", 0, 150, 1.0, {
+					count = 2,
+					lifetime = 0.15,
+					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
+					att_offset = { 0, 1.6, 0 },
+				}),
+				glow("st_outline", "low", 0, 250, 2.4, HEAT, { count = 3, att_offset = { 0, 0.9, 0 } }),
+			},
+		},
+		loop = {
+			dur_ms = 1000,
+			loop = true,
+			layers = {
+				hex("st_loop_ring", "full", 0, 1000, 2.2, {
+					rate = 3,
+					lifetime = 1.2,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 0.8 } },
+				}),
+				nodes("st_loop_node", "low", 0, 1000, 0.9, {
+					rate = 3,
+					lifetime = 1.0,
+					size_keys = { { 0, 0.7 }, { 0.5, 0.9 }, { 1, 0.7 } },
+					att_offset = { 0, 1.6, 0 },
+				}),
+				em("st_loop_glow", "GLOW", "SoftGlow", "low", 0, 1000, 2.2, HEAT, "outCubic", "linearOut", {
+					rate = 3,
+					lifetime = 0.8,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = SOFT(0.6, 0.7, 1),
+				}),
+			},
+		},
+		stop = {
+			dur_ms = 400,
+			layers = {
+				nodes("st_end_node", "low", 0, 200, 0.9, {
+					count = 2,
+					lifetime = 0.2,
+					size_keys = { { 0, 0.9 }, { 1, 0.1 } },
+					att_offset = { 0, 1.6, 0 },
+				}),
+				glow("st_end_glow", "full", 0, 200, 1.8, HEAT, { att_offset = { 0, 0.9, 0 } }),
+				dc("scorch", "DECAL", "SoftGlow", "full", 0, 400, 1.6, "linearOut"),
+			},
+		},
+	},
+	-- Merge (800): sparks, flash, ground ring, hex web on the floor, rising pillar rays, blue tint (dust and light dropped: cap).
+	merge = {
+		dur_ms = 800,
+		layers = {
+			sparks("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5, { att_offset = { 0, 1, 0 } }),
+			flash("merge_flare", 0, 200, 3.0, { att_offset = { 0, 1, 0 } }),
+			dc("merge_ring", "RING", "Shockwave", "low", 0, 400, 5.0, "linearOut"),
+			dc("merge_web", "RING", "HexMark", "low", 0, 300, 3.0, "linearOut"),
+			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, LINE, "easeOut", "linearOut", {
+				count = 4,
+				lifetime = 0.6,
+				speed = { 2, 5 },
+				spread = 14,
+				squash = -0.5,
+				orient = "VelocityParallel",
+				emit_dir = "Top",
+				att_offset = { 0, 1, 0 },
+			}),
+			plain("merge_tint", "SCREEN", "screen", "full", 0, 250, { 0.25, 0.05, 0.25 }, { BODY }, "pulse", "pulse"),
+		},
+	},
+	-- Summon (450): six nodes fly in, the hexagon draws, flash at 400, ground shock 300-450, light.
+	summon = {
+		dur_ms = 450,
+		layers = {
+			em("sum_nodes", "CORE", "HardGlow", "low", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.3,
+				speed_range = { 5, 8 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				squash = 0,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			hex("sum_strands", "full", 300, 150, 2.6, { count = 1, lifetime = 0.15, size_start = 1.4 }),
+			flash("sum_flash", 400, 50, 1.8, { att_offset = { 0, 1, 0 } }),
+			dc("sum_shock", "RING", "Shockwave", "full", 300, 150, 4.0, "linearOut"),
+			light("sum_light", "full", 0, 450, 3.0, 1.2, "linearOut", "die"),
+		},
 	},
 }
 

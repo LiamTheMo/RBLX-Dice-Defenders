@@ -459,10 +459,16 @@ function Bag.new(parent, deps)
 		hud:SetBagMode(false)
 	end)
 
+	-- Preload: the first time the data is in, build the first tab's cards while the menu is still hidden (SetItems keeps
+	-- them on open while the cards would look the same), so opening the Bag does not stall to build every die card.
+	local warmed = false
 	local function refresh()
 		if shell:IsOpen() then
 			state[cur].scroll = grid:GetScroll()
 			render(true)
+		elseif not warmed and meta and catalog then
+			warmed = true
+			render(false)
 		end
 	end
 	table.insert(

@@ -671,7 +671,11 @@ end)
 
 test("stat-only dice: one pip-1 hit deals exactly base, with no perk", function()
 	for id, cfg in Dice.Types do
-		if cfg.rarity ~= "Common" and not cfg.singularity and not (cfg.poison or cfg.burn or cfg.rift or cfg.pull) then
+		if
+			cfg.rarity ~= "Common"
+			and not cfg.singularity
+			and not (cfg.poison or cfg.burn or cfg.rift or cfg.pull or cfg.variety)
+		then
 			local state = newState()
 			openWave(state)
 			place(state, 5, id, 1)

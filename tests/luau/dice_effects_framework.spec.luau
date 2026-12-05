@@ -9,6 +9,9 @@ local Layers = require(Effects.Dice.Layers)
 local Loop = require(Effects.Dice.Loop)
 -- The pre-schema-2 C01 (tests\luau\support\LegacyC01.luau): fixture for the emitter-style Loop tests below.
 local LegacyC01 = require(game:GetService("ServerStorage").TestSupport.LegacyC01)
+local LegacyC04 = require(game:GetService("ServerStorage").TestSupport.LegacyC04) -- live C04 is schema 2 (no travel table)
+local LegacyC06 = require(game:GetService("ServerStorage").TestSupport.LegacyC06) -- same for C06
+local LegacyC05 = require(game:GetService("ServerStorage").TestSupport.LegacyC05) -- same for C05
 
 local AT = setmetatable({}, { -- stands in for a CFrame
 	__mul = function(a, b)
@@ -466,7 +469,7 @@ end)
 
 test("status layer: lifetime from ctx.statusMs, follows the enemy, ends when the enemy leaves", function()
 	local host = fakeHost()
-	local status = Dice.Get("C06").status
+	local status = LegacyC06.status
 	local enemy = { Position = Vector3.new(1, 2, 3), Parent = {} }
 	Loop.run(status, ctx({ enemy = enemy, statusMs = 600 }), host)
 	host.advance(0.3, 0.01)
@@ -556,7 +559,11 @@ test("travel: neon profiles fly on the server stamp, pools return, cancel releas
 	local from, to = Vector3.new(0, 0, 0), Vector3.new(40, 0, 0)
 	for _, id in { "C04", "C05", "C06" } do
 		local host = fakeHost()
-		local travel = Dice.Get(id).travel
+		local travel = (if id == "C04"
+			then LegacyC04
+			elseif id == "C06" then LegacyC06
+			elseif id == "C05" then LegacyC05
+			else Dice.Get(id)).travel
 		local parts = 1 + (if travel.glow then 1 else 0)
 		local trails = if travel.trail then 1 else 0
 		local cancel = Loop.runTravel(travel, ctx({ from = from, to = to, flight = 0.25 }), host)
@@ -575,10 +582,10 @@ test("travel: neon profiles fly on the server stamp, pools return, cancel releas
 		expectEq(host.parts.live() + host.trails.live(), 0, id .. " cancel released")
 	end
 	local low = fakeHost(true)
-	Loop.runTravel(Dice.Get("C06").travel, ctx({ from = from, to = to, flight = 0.25 }), low)
+	Loop.runTravel(LegacyC06.travel, ctx({ from = from, to = to, flight = 0.25 }), low)
 	expectEq(low.parts.live(), 2, "glow stays on Low (it is the colour)")
 	expectEq(low.trails.live(), 0, "trail skipped on Low")
-	expectEq(Loop.runTravel(Dice.Get("C06").travel, ctx({ to = to }), low), nil, "no origin: nothing borrowed")
+	expectEq(Loop.runTravel(LegacyC06.travel, ctx({ to = to }), low), nil, "no origin: nothing borrowed")
 end)
 
 test("travel emitters: carrier + emitter layers ride the shot, no neon mesh, everything returns", function()
@@ -903,6 +910,25 @@ test("emitter status layer: validated, rides a pooled carrier on the enemy, side
 	expectEq(host.parts.live(), 1, "mesh mark up")
 	host.advance(0.4, 0.01)
 	expectEq(host.parts.live(), 0, "mesh mark returned")
+end)
+
+test("beam accepts Vector3 ends through pooled carriers (Fx.Beam needs Instances)", function()
+	local host = fakeHost()
+	local ends = {}
+	local made = host.Beam
+	function host.Beam(a, b, props)
+		ends = { a, b }
+		return made(a, b, props)
+	end
+	local c = ctx({ from = vector.create(0, 0, 0), to = vector.create(5, 0, 0) })
+	Loop.run(onePhase({ kind = "beam", width = 1, dur = 200 }), c, host)
+	host.advance(0.02, 0.01)
+	expectEq(host.beams.live(), 1, "beam up")
+	expect(typeof(ends[1]) ~= "vector" and typeof(ends[2]) ~= "vector", "ends are carrier parts")
+	expectEq(host.carriers.live(), 2, "two carriers borrowed")
+	host.advance(0.4, 0.01)
+	expectEq(host.beams.live(), 0, "beam returned")
+	expectEq(host.carriers.live(), 0, "carriers returned")
 end)
 
 test("beam extras: curve, jagged bolt with forks, hold; validated, pooled and returned", function()
