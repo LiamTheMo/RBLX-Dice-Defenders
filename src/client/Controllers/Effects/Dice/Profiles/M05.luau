@@ -18,7 +18,6 @@ local FLASHR = { "#C4FF6E", LIME, MOSS2 }
 local PORTAL = { LIME, MOSS2, MOSS }
 local RINGR = { LIME, MOSS2, MOSS } -- rings keep one bright SOFT stop
 local COIN = { GOLD, BRASS, DBRASS }
-local SACK = { GOLD, BRASS, DBRASS }
 local SMOKE = { MOSS2, MOSS, DEEP }
 local CLAW = { MOSS2, MOSS, DEEP }
 
@@ -400,29 +399,31 @@ M05.beats = {
 		dur_ms = 300,
 		layers = {
 			-- R17: round HardGlow blob with a squash wobble reads as a lumpy sack, not a crisp crate; count 1 at t=0 (R19)
-			em("flight_sack", "CORE", "HardGlow", "low", 0, 300, 1.3, SACK, "snap", "linearOut", {
+			-- sack: bright gold body (contrast vs the dark board), opaque almost to the end of its life
+			em("flight_sack", "CORE", "HardGlow", "low", 0, 300, 1.7, { GOLD, GOLD, BRASS }, "snap", "linearOut", {
 				count = 1,
 				rate = 40,
-				lifetime = 0.14,
-				locked_to_part = true,
-				size_start = 1.2,
-				rot = { 0, 360 },
-				rot_speed = { 300, 600 },
-				squash_keys = { { 0, 0.05 }, { 0.5, 0.2 }, { 1, 0.05 } },
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_rim", "CORE", "HardGlow", "full", 0, 300, 1.7, { MOSS, MOSS, DEEP }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.14,
+				lifetime = 0.2,
 				locked_to_part = true,
 				size_start = 1.6,
 				rot = { 0, 360 },
-				rot_speed = { -400, -200 },
-				squash_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.4 }, { 1, 1 } },
+				rot_speed = { 300, 600 },
+				squash_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 0.05 } },
+				alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 0.6 } },
 				neon = false,
+			}),
+			-- lime outline one step bigger than the sack: gold vs lime separates the sack from the board
+			em("flight_rim", "CORE", "HardGlow", "full", 0, 300, 2.3, { LIME, LIME, MOSS2 }, "snap", "linearOut", {
+				count = 1,
+				rate = 40,
+				lifetime = 0.2,
+				locked_to_part = true,
+				size_start = 2.2,
+				rot = { 0, 360 },
+				rot_speed = { -400, -200 },
+				squash_keys = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 0.1 } },
+				alpha_keys = { { 0, 0.35 }, { 0.8, 0.45 }, { 1, 1 } },
+				neon = true,
 			}),
 			em(
 				"flight_stitch",
@@ -454,14 +455,14 @@ M05.beats = {
 				alpha_keys = SOFT(0.3, 0.45, 1),
 				neon = true,
 			}),
-			coins("flight_coins", "low", 0, 300, 3, 1.1, { 1, 5 }, {
-				rate = 60,
-				lifetime = 0.3,
+			coins("flight_coins", "low", 0, 300, 4, 1.2, { 2, 6 }, {
+				rate = 90,
+				lifetime = 0.4,
 				colors = { GOLD, GOLD, BRASS },
-				alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
-				spread = 40,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.8 } },
+				spread = 50,
 				emit_dir = "Back",
-				accel = { 0, -8, 0 },
+				accel = { 0, -10, 0 },
 				drag = 1,
 				att_offset = { 0, 0, 0 },
 			}),
@@ -477,15 +478,15 @@ M05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 60,
-					lifetime = 0.45,
+					rate = 40,
+					lifetime = 0.3,
 					speed_range = { 1, 3 },
 					spread = 4,
 					squash = -0.5,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Back",
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.5 }, { 1, 1 } }, -- dimmer: the coins win
 					neon = true,
 				}
 			),

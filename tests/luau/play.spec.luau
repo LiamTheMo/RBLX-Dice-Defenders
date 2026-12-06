@@ -228,14 +228,22 @@ test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and t
 		Tiers = { { From = 112, Mul = 2 } },
 	}
 	local sched = PlayLogic.repeatTiles(cat)
+	local function pay(row: any): string
+		local out = {}
+		for _, seg in row.Pay do
+			table.insert(out, seg.Icon .. seg.Text)
+		end
+		return table.concat(out, " ")
+	end
 	expect(string.find(sched[2].Tip.Rows[1].Text, "Waves 1-35", 1, true) ~= nil, "gems: first band")
-	expect(string.find(sched[2].Tip.Rows[2].Text, "boss +60", 1, true) ~= nil, "gems: second band")
-	expect(string.find(sched[1].Tip.Rows[1].Text, "boss +45", 1, true) ~= nil, "gold = gems x 1.5")
-	expect(
-		string.find(sched[2].Tip.Rows[3].Text, "Wave 112+: regular +0", 1, true) ~= nil
-			and string.find(sched[2].Tip.Rows[3].Text, "boss +120", 1, true) ~= nil,
-		"a line per tier, multiplied"
+	expectEq(
+		pay(sched[2].Tip.Rows[1]),
+		"WaveRegular+10 WaveElite+20 WaveBoss+30",
+		"gems: first band pays all three kinds"
 	)
+	expectEq(pay(sched[2].Tip.Rows[2]), "WaveElite+20 WaveBoss+60", "gems: no regular entry past wave 36")
+	expectEq(pay(sched[1].Tip.Rows[1]), "WaveRegular+15 WaveElite+30 WaveBoss+45", "gold = gems x 1.5")
+	expectEq(pay(sched[2].Tip.Rows[3]), "WaveElite+40 WaveBoss+120", "a line per tier, multiplied")
 end)
 
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()

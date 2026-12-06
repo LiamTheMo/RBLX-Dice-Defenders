@@ -14,6 +14,7 @@ end
 test("mirror matches the server schedule", function()
 	for w = 1, 200 do
 		expectEq(WaveTrackLogic.isBoss(w), CoopWaves.IsBoss(w), "wave " .. w)
+		expectEq(WaveTrackLogic.isBrute(w), CoopWaves.HasBrute(w), "brute " .. w)
 	end
 end)
 

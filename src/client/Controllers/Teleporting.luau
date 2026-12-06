@@ -2,8 +2,10 @@
 -- teleport starts until the next server has loaded, so a transfer reads as a planned step, not a freeze.
 -- It is static on purpose: scripts do not run while a teleport gui is up.
 
+local Players = game:GetService("Players")
 local TeleportService = game:GetService("TeleportService")
 
+local NetClient = require(script.Parent.NetClient)
 local UiKit = require(script.Parent.UiKit)
 
 local Teleporting = {}
@@ -38,6 +40,22 @@ function Teleporting.Start()
 		TextColor3 = Color3.fromRGB(190, 185, 225),
 	}, bg, 24)
 	TeleportService:SetTeleportGui(gui)
+	-- The server announces a move before its slow reserve + teleport calls: show the screen now, not after the jump.
+	-- A failed teleport never replaces the screen, so it hides itself again after a while.
+	local early = gui:Clone() -- the teleport gui itself must stay as is for Roblox; this copy is the early one
+	early.Enabled = false
+	early.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local token = 0
+	NetClient.Teleporting:Connect(function()
+		token += 1
+		local mine = token
+		early.Enabled = true
+		task.delay(25, function()
+			if token == mine then
+				early.Enabled = false
+			end
+		end)
+	end)
 end
 
 return Teleporting

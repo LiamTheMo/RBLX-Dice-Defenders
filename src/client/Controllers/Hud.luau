@@ -12,7 +12,6 @@ local TweenService = game:GetService("TweenService")
 
 local NetClient = require(script.Parent.NetClient)
 local UiSounds = require(script.Parent.UiSounds)
-local Preload = require(script.Parent.Preload)
 local Chrome = require(script.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Bag.Parts)
 local HudLogic = require(script.Parent.HudLogic)
@@ -751,31 +750,56 @@ local function buildTrack(snap)
 		end
 	end
 	local k = ui.Scale.Scale * GROUP_K
-	local dotSize, bossSize = math.max(22, math.ceil(13 / k)), math.max(38, math.ceil(22 / k))
+	-- Skull per wave kind, the same skull art in all three, sized regular < elite < boss. A boss wave also keeps its portrait.
+	local dotSize = math.max(28, math.ceil(17 / k))
+	local eliteSize = math.ceil(dotSize * 1.35)
+	local portraitSize = math.max(46, math.ceil(27 / k))
+	local bossSkull = math.ceil(portraitSize * 0.95)
+	local bossW = portraitSize + math.ceil(bossSkull * 0.65)
 	local items = WaveTrackLogic.window(snap.Wave, snap.BossPlan)
 	local function width(list)
 		local w = 32 + TRACK_GAP * (#list - 1)
 		for _, it in list do
-			w += if it.Boss then bossSize else dotSize
+			w += if it.Boss then bossW elseif it.Brute then eliteSize else dotSize
 		end
 		return w
 	end
 	while #items > 1 and width(items) > TRACK_MAX_W do -- drop passed waves first, then the far end
 		table.remove(items, if items[1].Past then 1 else #items)
 	end
+	local function skull(parent, art: string, size: number, it)
+		return make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = art,
+			ScaleType = Enum.ScaleType.Fit,
+			ImageColor3 = if it.Past then TRACK_DIM else WHITE,
+			ImageTransparency = if it.Past then 0.35 else 0,
+			Size = UDim2.fromOffset(size, size),
+		}, parent)
+	end
 	for i, it in items do
 		local cell
 		if it.Boss then
-			local size = math.ceil(bossSize * 46 / 38)
 			cell = make("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(bossW, portraitSize),
+			}, ui.TrackBox)
+			local sk = skull(cell, Sprites.Wave.Boss, bossSkull, it) -- peeks out behind the portrait's left side
+			sk.Position = UDim2.fromOffset(0, math.floor((portraitSize - bossSkull) / 2))
+			sk.ZIndex = 1
+			local frame = make("Frame", {
 				BackgroundColor3 = Chrome.FieldFill,
 				BorderSizePixel = 0,
-				Size = UDim2.fromOffset(size, size),
-			}, ui.TrackBox)
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				Size = UDim2.fromOffset(portraitSize, portraitSize),
+				ZIndex = 2,
+			}, cell)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
 			local rim = make("UIStroke", {
 				Color = if it.Current then CYAN else GOLD_TEXT,
 				Thickness = 4,
-			}, cell)
+			}, frame)
 			rim:SetAttribute("Rim", rim.Thickness)
 			local info = Bosses.Info[it.Variant or bossSeen[it.Wave] or snap.BossVariant]
 			local portrait = info and BossPortraits[info.Portrait]
@@ -786,7 +810,8 @@ local function buildTrack(snap)
 					Image = art,
 					ScaleType = Enum.ScaleType.Crop,
 					Size = UDim2.fromScale(1, 1),
-				}, cell)
+					ZIndex = 3,
+				}, frame)
 				make("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
 			else
 				-- No portrait art for this variant: a generic "?" in the HUD font.
@@ -794,29 +819,32 @@ local function buildTrack(snap)
 					BackgroundTransparency = 1,
 					Font = FONT,
 					Text = "?",
-					TextSize = math.floor(size * 0.6),
+					TextSize = math.floor(portraitSize * 0.6),
 					TextColor3 = GOLD_TEXT,
 					Size = UDim2.fromScale(1, 1),
-				}, cell)
+					ZIndex = 3,
+				}, frame)
 				make("UIStroke", { Color = INK, Thickness = 2 }, q):SetAttribute("Rim", 2)
 			end
 		else
-			local size = if it.Current then math.ceil(dotSize * 20 / 14) else dotSize
-			cell = make("Frame", {
-				BackgroundColor3 = if it.Current then WHITE elseif it.Past then TRACK_DIM else Chrome.FieldFill,
-				BackgroundTransparency = if it.Current or it.Past then 0 else 0.3,
-				BorderSizePixel = 0,
-				Size = UDim2.fromOffset(size, size),
-			}, ui.TrackBox)
-			local rim = make("UIStroke", {
-				Color = if it.Current then CYAN elseif it.Past then TRACK_DIM else Chrome.PanelRim,
-				Thickness = if it.Current then 3 else 2,
-			}, cell)
-			rim:SetAttribute("Rim", rim.Thickness)
+			local base = if it.Brute then eliteSize else dotSize
+			local size = if it.Current then math.ceil(base * 1.2) else base
+			cell = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size) }, ui.TrackBox)
+			if it.Current then -- cyan ring marks the wave being played
+				local ring = make("Frame", {
+					BackgroundColor3 = Chrome.FieldFill,
+					BackgroundTransparency = 0.3,
+					BorderSizePixel = 0,
+					Size = UDim2.fromScale(1, 1),
+				}, cell)
+				make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+				make("UIStroke", { Color = CYAN, Thickness = 3 }, ring):SetAttribute("Rim", 3)
+			end
+			local sk = skull(cell, if it.Brute then Sprites.Wave.Elite else Sprites.Wave.Regular, size, it)
+			sk.ZIndex = 2
 		end
 		cell.Name = "W" .. it.Wave
 		cell.LayoutOrder = i
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, cell)
 	end
 	Chrome.restroke(ui.TrackBox, k)
 end
@@ -889,9 +917,8 @@ local function render(snap)
 	end
 	lastLives = lives
 	local phase = snap.Phase
-	local message = MESSAGES[phase] or if Preload.Done then nil else "Loading\u{2026}" -- hold until every menu's art is in
+	local message = MESSAGES[phase] -- the start-up screen (art preload) is LoadingScreen
 	ui.Message.Visible = message ~= nil
-	ui.Message.BackgroundTransparency = if Preload.Done then 0.1 else 0 -- opaque while menu art warms up beneath it
 	ui.MessageText.Text = message or ""
 
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
@@ -980,12 +1007,6 @@ function Hud.Start()
 		end)
 	)
 	table.insert(connections, RunService.Heartbeat:Connect(updateCountdowns))
-	table.insert(
-		connections,
-		Preload.Finished:Connect(function()
-			render(NetClient.Last or { Phase = "Loading" })
-		end)
-	)
 
 	render(NetClient.Last or { Phase = "Loading" })
 end

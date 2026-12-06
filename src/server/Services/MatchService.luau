@@ -130,13 +130,7 @@ local function rollLoot()
 end
 local rollForce = {} -- [userId] = {Rarity, Left}: an admin's forced rarity for that player's next rolls; memory only, dropped when they leave
 local lastDay = Quests.Day(os.time()) -- UTC day of the last Meta day-change check
-local waveReported: { [Player]: number } = {} -- analytics: highest WAVE_STEPS index sent this run (keeps tick cheap)
-local WAVE_STEPS = {
-	{ 5, Analytics.Steps.Match.Wave5 },
-	{ 10, Analytics.Steps.Match.Wave10 },
-	{ 20, Analytics.Steps.Match.Wave20 },
-	{ 50, Analytics.Steps.Match.Wave50 },
-}
+local waveReported: { [Player]: boolean } = {} -- analytics: the onboarding Wave5 step was checked this run (keeps tick cheap)
 local MILESTONES = { -- analytics Waves funnel: post-tutorial wave milestones (only one world exists, so no world check)
 	{ 10, Analytics.Steps.Waves.Wave10 },
 	{ 30, Analytics.Steps.Waves.Wave30 },
@@ -553,7 +547,6 @@ local function settle(skipPlayer: Player?)
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end
-			Analytics.Funnel(player, Analytics.Funnels.Match, Analytics.Steps.Match.Ended, { match.result, match.mode })
 			Analytics.Custom(player, Analytics.Event.RunWaves, match.wavesCompleted, { match.mode, match.result })
 			if changed or ok then
 				ProfileService.MarkChanged(player)
@@ -721,7 +714,6 @@ local function startMatch(player, partner): (boolean, string?)
 	end
 	flush(true)
 	for _, member in participants do
-		Analytics.Funnel(member, Analytics.Funnels.Match, Analytics.Steps.Match.Started, { match.mode })
 		local memberProfile = ProfileService.Get(member)
 		if memberProfile and memberProfile.Tutorial and memberProfile.Tutorial.Stage == "Play" then
 			Analytics.Onboarding(member, Analytics.Onboard.FirstMatchStarted)
@@ -1072,7 +1064,7 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 			)
 		end
 		if gift then
-			Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished) -- the reward claim ends the tutorial
+			Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed) -- the reward claim ends the tutorial
 		end
 		if kind == "Login" then
 			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
@@ -1369,15 +1361,12 @@ local function tick()
 	for _, player in participants do
 		local profile = if match.mode ~= "Duel" then ProfileService.Get(player) else nil -- no Tutorial rewards in a Duel
 		if profile then
-			local reported = waveReported[player] or 0
-			while reported < #WAVE_STEPS and match.wavesCompleted >= WAVE_STEPS[reported + 1][1] do
-				reported += 1
-				Analytics.Funnel(player, Analytics.Funnels.Match, WAVE_STEPS[reported][2])
-				if reported == 1 and profile.Tutorial and profile.Tutorial.Stage == "Play" then
+			if not waveReported[player] and match.wavesCompleted >= 5 then
+				waveReported[player] = true
+				if profile.Tutorial and profile.Tutorial.Stage == "Play" then
 					Analytics.Onboarding(player, Analytics.Onboard.Wave5)
 				end
 			end
-			waveReported[player] = reported
 			if not profile.Tutorial or profile.Tutorial.Stage == "Done" then -- tutorial matches are not milestones
 				local m = milestoneReported[player] or 0
 				while m < #MILESTONES and match.wavesCompleted >= MILESTONES[m + 1][1] do
@@ -1444,6 +1433,9 @@ function MatchService.Init()
 	Net.SetReadyCheck(function(player, name)
 		if name == "AdminAction" or name == "AdminGift" or name == "AdminRoll" then
 			return Admin.IsAllowed(player.UserId), "Forbidden"
+		end
+		if name == "LoadingDone" then
+			return true, nil -- sent before the profile is necessarily in; it only spawns the sender's character
 		end
 		if name == "LeaveDuel" then
 			return true, nil -- a player still loading in a Duel server may go home (the handler checks the server role)

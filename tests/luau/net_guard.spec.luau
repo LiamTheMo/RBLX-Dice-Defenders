@@ -305,6 +305,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		QueueDuel = { P(1), P(1, "true"), P(1, true, 2), P(1, 1), P(1, nil), P(1, {}) },
 		Surrender = { P(), P(1, true), P(1, 1) },
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
+		LoadingDone = { P(), P(1, true), P(1, 1) },
 		Telemetry = {
 			P(),
 			P(1),
@@ -363,6 +364,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		QueueDuel = P(1, true),
 		Surrender = P(1),
 		LeaveDuel = P(1),
+		LoadingDone = P(1),
 		Telemetry = P(1, "ShopOpened"),
 		TutorialAction = P(1, "Roll", ""),
 	}

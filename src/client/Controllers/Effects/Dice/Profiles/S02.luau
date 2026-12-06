@@ -280,7 +280,7 @@ S02.beats = {
 		dur_ms = 4000,
 		loop = true,
 		layers = {
-			em("idle_basering", "RING", "Wisp1", "low", 0, 4000, 3.6, { "#3A4E86", ROCK, NAVY }, "linearOut", "snap", {
+			em("idle_basering", "RING", "Wisp1", "low", 0, 4000, 3.6, { "#3A4E86", ROCK, ROCK }, "linearOut", "snap", {
 				count = 1,
 				rate = 3,
 				lifetime = 1.8,
@@ -293,7 +293,7 @@ S02.beats = {
 				rot_speed = { 8, 12 },
 				att_offset = { 0, 0.8, 0 },
 				neon = false,
-				alpha_keys = SOFT(0.3, 0.25, 0.3), -- transparency: opaque enough to read on the dark board
+				alpha_keys = SOFT(0.15, 0.1, 0.15), -- transparency: near opaque so the navy ring reads on the dark board
 			}),
 			em("idle_veins", "SPARKS", "Sparkle4", "low", 0, 4000, 0.7, RAMP, "easeInOut", "pulse", {
 				rate = 5,
@@ -316,14 +316,29 @@ S02.beats = {
 				size_keys = { { 0, 0.4 }, { 1, 0.1 } },
 				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
 			}),
-			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 4000, 2.4, GLOWC, "linearOut", "snap", {
+			-- small dim cyan core: rate 2 x 2 s = 4 live, non-neon so overlaps never stack to white
+			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 4000, 0.9, { CYAN, MIDB, NAVY }, "linearOut", "snap", {
 				count = 1,
-				rate = 6,
+				rate = 2,
 				lifetime = 2.0,
-				size_start = 2.4,
-				flat = true,
+				size_start = 0.9,
 				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.75, 0.6, 0.75),
+				neon = false,
+				alpha_keys = SOFT(0.82, 0.8, 0.82),
+			}),
+			-- cyan veins in the cracked rock: flat Crack on the base ring
+			em("idle_cracks", "SPARKS", "Crack", "full", 0, 4000, 2.8, { CYAN, MIDB, MIDB }, "linearOut", "snap", {
+				count = 1,
+				rate = 2,
+				lifetime = 2.0,
+				size_start = 2.8,
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				rot = { 11, 37 },
+				rot_speed = { 6, 10 },
+				att_offset = { 0, 0.9, 0 },
+				alpha_keys = SOFT(0.55, 0.5, 0.55),
 			}),
 			light("idle_light", "full", 0, 4000, 5.0, 0.4, "pulse"),
 		},
@@ -513,7 +528,18 @@ S02.beats = {
 					{ att_offset = { 0, 0.8, 0 }, alpha_keys = SOFT(0.3, 0.5, 1) }
 				),
 				light("strike_light", "full", 0, 350, 8.0, 1.4, "easeOut"),
-				plain("strike_tint", "SCREEN", "screen", "full", 0, 600, { 0.25, 0.1, 0.25 }, { CYAN }, "pulse", "pulse"),
+				plain(
+					"strike_tint",
+					"SCREEN",
+					"screen",
+					"full",
+					0,
+					600,
+					{ 0.25, 0.1, 0.25 },
+					{ CYAN },
+					"pulse",
+					"pulse"
+				),
 			},
 		},
 		-- [3] drain (per victim, on the enemy part): cyan flash + point light, 160 ms.

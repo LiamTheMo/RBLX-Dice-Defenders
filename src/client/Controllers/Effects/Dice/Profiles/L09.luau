@@ -622,31 +622,45 @@ L09.beats = {
 			},
 		},
 		loop = {
-			dur_ms = 1000,
+			dur_ms = 2500, -- long window so emission outlasts any capture/loop wrap; particles overlap (rate*life = 8)
 			loop = true,
 			layers = {
-				hex("st_loop_ring", "full", 0, 1000, 2.2, {
+				hex("st_loop_ring", "full", 0, 2500, 1.5, {
 					count = 1,
 					rate = 4,
-					lifetime = 1.2,
-					size_keys = { { 0, 2.2 }, { 1, 2.2 } }, -- constant size, pulse alpha only
-					alpha_keys = { { 0, 0.55 }, { 0.5, 0.3 }, { 1, 0.55 } },
+					lifetime = 2,
+					size_keys = { { 0, 1.5 }, { 1, 1.5 } }, -- constant, small: stays inside the frame
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.4 }, { 1, 0.5 } }, -- holds, never fades out
+					neon = false, -- overlapping additive hexes drifted green-white
 				}),
-				nodes("st_loop_node", "low", 0, 1000, 0.9, {
+				nodes("st_loop_node", "low", 0, 2500, 0.9, {
 					count = 1,
 					rate = 4,
-					lifetime = 1.0,
-					size_keys = { { 0, 0.7 }, { 0.5, 0.9 }, { 1, 0.7 } },
+					lifetime = 2,
+					size_keys = { { 0, 0.8 }, { 0.5, 0.9 }, { 1, 0.8 } },
+					alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 0.25 } },
 					att_offset = { 0, 1.6, 0 },
 				}),
-				em("st_loop_glow", "GLOW", "SoftGlow", "low", 0, 1000, 2.2, HEAT, "outCubic", "linearOut", {
-					count = 1,
-					rate = 4,
-					lifetime = 0.8,
-					size_start = 1.4,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = SOFT(0.6, 0.7, 1),
-				}),
+				em(
+					"st_loop_glow",
+					"GLOW",
+					"SoftGlow",
+					"low",
+					0,
+					2500,
+					2.0,
+					{ GLOW, GLOW, GLOW },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						rate = 4,
+						lifetime = 1.5,
+						size_start = 1.6,
+						att_offset = { 0, 0.9, 0 },
+						alpha_keys = SOFT(0.7, 0.7, 0.8),
+					}
+				),
 			},
 		},
 		stop = {
@@ -691,7 +705,7 @@ L09.beats = {
 			em("sum_nodes", "CORE", "HardGlow", "low", 0, 300, 1.2, RAMP, "linearOut", "linearOut", {
 				count = 6,
 				lifetime = 0.35,
-				speed_range = { 5, 8 },
+				speed_range = { 9, 13 }, -- fast spread so the six read as separate nodes
 				shape = "Disc",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
@@ -701,14 +715,7 @@ L09.beats = {
 				neon = true,
 			}),
 			glow("sum_glow", "low", 0, 350, 2.6, HEAT, { att_offset = { 0, 0.6, 0 } }), -- keeps 150-300 ms alive
-			hex(
-				"sum_strands",
-				"full",
-				250,
-				200,
-				2.6,
-				{ count = 1, lifetime = 0.2, size_start = 1.4, att_offset = { 0, 0.05, 0 } }
-			),
+			dc("sum_strands", "RING", "HexMark", "full", 250, 200, 2.6, "linearOut"), -- ground decal: lands on the ring
 			flash("sum_flash", 400, 50, 3.0, { att_offset = { 0, 1, 0 } }),
 			dc("sum_shock", "RING", "Shockwave", "full", 300, 150, 4.0, "linearOut"),
 			light("sum_light", "full", 0, 450, 3.0, 1.2, "linearOut", "die"),

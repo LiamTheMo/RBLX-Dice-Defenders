@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local Config = require(script.Parent.Parent.Config.Matchmaking)
+local Net = require(script.Parent.Parent.Infrastructure.Net)
 local MemoryStoreGateway = require(script.Parent.Parent.Infrastructure.MemoryStoreGateway)
 local TeleportGateway = require(script.Parent.Parent.Infrastructure.TeleportGateway)
 local Admin = require(script.Parent.Parent.Rules.Admin)
@@ -85,10 +86,18 @@ function QueueService.LoadDuelRoom(): (boolean, any?)
 end
 
 -- Teleports one player to the public lobby server. Yields; returns (ok, reason?).
+-- Tells the client(s) a server move is starting, before the (slow) reserve and teleport calls, so their moving screen shows first.
+function QueueService.AnnounceMove(who: any)
+	for _, player in if typeof(who) == "Instance" then { who } else who do
+		pcall(Net.Fire, "Teleporting", player, {})
+	end
+end
+
 function QueueService.TeleportToLobby(player: Player, teleportData: any?)
 	if teleport == nil or RunService:IsStudio() then
 		return false, "Unavailable"
 	end
+	QueueService.AnnounceMove(player)
 	return teleport:TeleportToLobby(player, teleportData)
 end
 
@@ -98,6 +107,7 @@ function QueueService.TeleportToFreshServer(who: any, data: any?)
 	if teleport == nil or RunService:IsStudio() then
 		return false, "Unavailable"
 	end
+	QueueService.AnnounceMove(who)
 	local reserved, code = teleport:ReserveServer(game.PlaceId)
 	if not reserved then
 		return false, code

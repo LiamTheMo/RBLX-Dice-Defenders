@@ -132,6 +132,7 @@ Balance.Remotes = table.freeze({
 	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	LoadingDone = table.freeze({ rate = 1, burst = 3 }),
 	Telemetry = table.freeze({ rate = 10, burst = 12 }), -- *tune*; client funnel steps (Shop / Roll opened)
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*

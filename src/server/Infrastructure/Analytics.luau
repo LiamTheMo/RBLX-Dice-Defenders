@@ -66,7 +66,6 @@ end)())
 -- Roblox's onboarding funnel), 100 steps each.
 local FUNNELS = {
 	Shop = { "Opened", "Prompted", "Purchased" },
-	Match = { "Started", "Wave5", "Wave10", "Wave20", "Wave50", "Ended" },
 	Duel = { "Searching", "Started", "Ended" },
 	Roll = { "Opened", "Bought", "EpicPlus", "LegendaryPlus" },
 	Login = { "Offered", "Claimed" },
@@ -80,7 +79,7 @@ local ONBOARDING = {
 	"Wave5",
 	"TargetWave", -- the tutorial wave (was Wave10 while it was 10; same step number)
 	"RewardReady", -- the tutorial's gameplay is done (Tutorial.Finish): the First Steps reward waits to be claimed
-	"TutorialFinished", -- the reward was claimed: this is where the tutorial really ends
+	"QuestClaimed", -- the reward was claimed: this is where the tutorial really ends
 }
 
 local function indexOf(list)
@@ -533,11 +532,11 @@ function Analytics.Onboarding(player: any, step: number): boolean
 end
 
 -- The tutorial's gameplay just finished (Tutorial.Finish returned true). It only ends when the First Steps reward is claimed
--- (handleClaimQuest sends TutorialFinished); a player who had claimed it already is Done now, so both steps go out together.
+-- (handleClaimQuest sends QuestClaimed); a player who had claimed it already is Done now, so both steps go out together.
 function Analytics.TutorialRewardReady(player: any, profile: any)
 	Analytics.Onboarding(player, Analytics.Onboard.RewardReady)
 	if profile.Tutorial and profile.Tutorial.Stage == "Done" then
-		Analytics.Onboarding(player, Analytics.Onboard.TutorialFinished)
+		Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed)
 	end
 end
 

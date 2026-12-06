@@ -27,6 +27,7 @@ NetClient.PurchaseFx = Signal.new() -- (payload) a Robux offer was granted: the 
 NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed global gift)
 NetClient.Invite = Signal.new() -- (payload { FromUserId, FromName, Seconds }): a friend invited this player to a Co-op party
 NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
+NetClient.Teleporting = Signal.new() -- (): this player is about to change servers (Remotes.Teleporting)
 NetClient.Last = nil
 NetClient.LastMeta = nil
 NetClient.LastCatalog = nil
@@ -129,6 +130,7 @@ function NetClient.Start()
 				"QueueDuel",
 				"Surrender",
 				"LeaveDuel",
+				"LoadingDone",
 				"TutorialAction",
 				"Telemetry",
 			}
@@ -168,6 +170,9 @@ function NetClient.Start()
 			if type(notice) == "table" and type(notice.Text) == "string" then
 				NetClient.Notice:Fire(string.sub(notice.Text, 1, 80))
 			end
+		end)
+		folder:WaitForChild("Teleporting").OnClientEvent:Connect(function()
+			NetClient.Teleporting:Fire()
 		end)
 		folder:WaitForChild("CoopInvite").OnClientEvent:Connect(function(p)
 			if

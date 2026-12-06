@@ -310,8 +310,8 @@ local function hit(variant: string): { [string]: any }
 	return { dur_ms = dur, layers = layers }
 end
 
--- Card stream dealt onto a target die: both faces fall the same 5 studs in opposite flip phase, with a glow trail, an arrow and
--- shed diamonds on the same path (a stream of cards), plus a beam from the merged die (ctx.from / ctx.to) for the lane crossing.
+-- Card stream dealt onto a target die: both faces fall the same 5 studs in opposite flip phase, with a glow trail and an arrow
+-- (no loose diamonds, no floor beam: both read as a size pop / flat bar).
 local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { string }): { { [string]: any } }
 	local fall = { 0, -50, 0 }
 	local src = { 0, 5, 0 }
@@ -346,7 +346,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			speed = 0.01,
 			spread = 0,
 			accel = fall,
-			size_start = 0.8,
+			size_keys = { { 0, 1.2 }, { 1, 1.2 } }, -- constant, no size pop
 			alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
 			neon = true,
 		}),
@@ -384,27 +384,6 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 					orient = "VelocityParallel",
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } },
 				}
-		),
-		dia(pre .. "_deal", "SPARKS", "full", 0, 500, 0.7, DEAL, {
-			rate = 25,
-			lifetime = 0.4,
-			att_offset = src,
-			speed = 0.01,
-			spread = 20,
-			accel = fall,
-			size_keys = { { 0, 0.7 }, { 1, 0.1 } },
-		}),
-		plain(
-			pre .. "_beam",
-			"TRAIL",
-			"beam",
-			"full",
-			0,
-			500,
-			{ 1.0, 1.0, 1.0 },
-			{ if up then T else M },
-			"linearOut",
-			"snap"
 		),
 	}
 end
@@ -828,8 +807,8 @@ M04.beats = {
 	flight = {
 		dur_ms = 420,
 		layers = {
-			-- one card each living the whole beat (0.3 s): edge-on at 75 / 225 ms, magenta and teal in opposite phase (R17)
-			card("flight_card_m", "low", 120, 300, 1.2, RAMP_M, {
+			-- ONE card: edge-on at 75 / 225 ms and the colour swaps exactly there (magenta -> teal -> magenta), so the flip reads
+			card("flight_card_m", "low", 120, 300, 1.5, RAMP_M, {
 				{ 0, 0 },
 				{ 0.25, 0.95 },
 				{ 0.5, 0 },
@@ -839,21 +818,9 @@ M04.beats = {
 				count = 1,
 				lifetime = 0.3,
 				locked_to_part = true,
-				size_keys = { { 0, 1.2 }, { 1, 1.2 } },
+				size_keys = { { 0, 1.5 }, { 1, 1.5 } },
 				alpha_keys = { { 0, 0.05 }, { 0.85, 0.1 }, { 1, 1 } },
-			}),
-			card("flight_card_t", "full", 120, 300, 1.2, RAMP_T, {
-				{ 0, 0.95 },
-				{ 0.25, 0 },
-				{ 0.5, 0.95 },
-				{ 0.75, 0 },
-				{ 1, 0.95 },
-			}, {
-				count = 1,
-				lifetime = 0.3,
-				locked_to_part = true,
-				size_keys = { { 0, 1.2 }, { 1, 1.2 } },
-				alpha_keys = { { 0, 0.05 }, { 0.85, 0.1 }, { 1, 1 } },
+				color_keys = { { 0, M }, { 0.24, M }, { 0.26, T }, { 0.74, T }, { 0.76, M }, { 1, MD } },
 			}),
 			-- gold glint rim (Sparkle4, not additive, so it stays gold instead of olive over teal)
 			em("flight_edge", "CORE", "Sparkle4", "full", 120, 300, 1.9, { G, G, GD }, "linearOut", "linearOut", {
@@ -873,16 +840,7 @@ M04.beats = {
 				alpha_keys = SOFT(0.5, 0.65, 1),
 				neon = true,
 			}),
-			dia("flight_deal", "SPARKS", "full", 120, 300, 0.7, DEAL, {
-				rate = 30,
-				lifetime = 0.3,
-				locked_to_part = false,
-				emit_dir = "Back",
-				speed_range = { 0.5, 2 },
-				spread = 25,
-				size_keys = { { 0, 0.7 }, { 1, 0.1 } },
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 120, 300, 2.0, MIX, "linearOut", "linearOut", {
+			em("flight_trail", "TRAIL", "Streak", "low", 120, 300, 2.6, MIX, "linearOut", "linearOut", {
 				rate = 40,
 				lifetime = 0.35,
 				speed = { 1, 3 },

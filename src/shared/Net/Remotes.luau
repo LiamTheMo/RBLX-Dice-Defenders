@@ -17,6 +17,7 @@ Remotes.Kinds = table.freeze({
 	SaveSettings = "Function", -- (seq, patch): {[settingId] = value}, cleaned against Shared/SettingsDefs
 	BagAction = "Function", -- (seq, action, id, qty): Sell/Use/Tablet/Equip/Unequip (Rules/Bag)
 	Roll = "Function", -- (seq, pool, count): paid random dice (Rules/Roll); odds, prices and pity stay on the server
+	LoadingDone = "Function", -- (seq): the client's loading screen is gone; the server spawns its character (Services/LoadingService)
 	Telemetry = "Function", -- (seq, key): a client funnel moment, key in Analytics.ClientKeys (Services/TelemetryService)
 	Buy = "Function", -- (seq, offerId): a Gold or Gems Shop offer (Rules/Shop); price and grant stay on the server
 	UpgradeDie = "Function", -- (seq, dieId): spend spare copies of that die for +1 level (Rules/Upgrade); the client never sends a level, copies or cost
@@ -36,6 +37,7 @@ Remotes.Kinds = table.freeze({
 	Meta = "Event", -- S -> C, that player only: lobby payload (docs/_archive/MVP.md "Meta")
 	Catalog = "Event", -- S -> C, that player only, once on load before Meta: display catalogue
 	Notice = "Event", -- S -> C, that player only: {Text}; display-only line for a toast (a claimed global gift)
+	Teleporting = "Event", -- S -> C, that player only: {}; a server move is starting (before the reserve + teleport calls), so the client shows its moving screen at once
 	Announce = "Event", -- S -> C, every player: {Id}; a Secret die was rolled on any server (Services/AnnounceService); the client builds the chat line
 	PurchaseFx = "Event", -- S -> C, that player only, after a Robux offer was granted: {Offer, Gold?, Gems?, Dice = {id}, Items = {{Id, Amount}}, Roll? = RollResult shape for a random-die bundle}
 	RollResult = "Event", -- S -> C, that player only, after a successful Roll: {Pool, Results = {{Id, Rarity, New}}, Pity}

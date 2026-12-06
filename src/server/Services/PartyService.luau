@@ -147,6 +147,7 @@ local function teleportTo(player: Player, placeId: number, jobId: string, data: 
 		return false
 	end
 	moving[player.UserId] = true
+	pcall(Net.Fire, "Teleporting", player, {})
 	local ok = teleport:TeleportToInstance(player, placeId, jobId, data, true) -- once: a full server falls back to a fresh one
 	moving[player.UserId] = nil
 	return ok
@@ -157,6 +158,7 @@ local function teleportReserved(player: Player, accessCode: string, data: any): 
 		return false
 	end
 	moving[player.UserId] = true
+	pcall(Net.Fire, "Teleporting", player, {})
 	local ok = teleport:TeleportPlayerToReserved(player, accessCode, data, game.PlaceId)
 	moving[player.UserId] = nil
 	return ok
@@ -167,6 +169,7 @@ local function moveBothToFresh(player: Player, entry: any): boolean
 	if teleport == nil or RunService:IsStudio() or moving[player.UserId] or type(entry.Host) ~= "number" then
 		return false
 	end
+	pcall(Net.Fire, "Teleporting", player, {})
 	local reserved, code = teleport:ReserveServer(game.PlaceId)
 	if not reserved then
 		return false

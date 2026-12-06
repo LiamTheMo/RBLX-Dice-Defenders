@@ -48,6 +48,9 @@ local ICON = { -- PlayLogic icon keys
 	Potion = Q.Potion, -- no new-art potion, die or XP icon on the Play sheets: the existing ones stay
 	IconGalaxyDie = Q.IconGalaxyDie,
 	BadgeXp = Q.BadgeXp,
+	WaveRegular = Sprites.Wave.Regular, -- tooltip pay lines: the wave-kind skulls
+	WaveElite = Sprites.Wave.Elite,
+	WaveBoss = Sprites.Wave.Boss,
 }
 local BANNER = {
 	DiceKingdom = "BannerDice",
@@ -690,7 +693,8 @@ function View:_buildRight(pnl)
 				text = string.gsub(text, ": ", ":\n", 1)
 			end
 			local lines = select(2, string.gsub(text, "\n", "")) + 1
-			local rh = rowH + (lines - 1) * (size + 2)
+			local top = rowH + (lines - 1) * (size + 2) -- the header (icon + text); a Pay row adds one line of skull icons below
+			local rh = top + (if r.Pay then rowH else 0)
 			local row = make("Frame", {
 				Name = "Row",
 				BackgroundTransparency = 1,

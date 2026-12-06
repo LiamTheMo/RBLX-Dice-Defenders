@@ -13,8 +13,15 @@ return {
 		Codes = "rbxassetid://74109008812258",
 		Daily = "rbxassetid://109962548987845",
 	},
+	Loading = "rbxassetid://112565623237415", -- loading screen picture: Assets/UI/new/loading menu/loading screen.png
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
+	-- Wave-kind skulls (same skull size in all three): Assets/UI/new/game hud/export/Wave_*.png, uploaded by tools/upload_wave_icons.py.
+	Wave = {
+		Regular = "rbxassetid://126379185361082",
+		Elite = "rbxassetid://138985054296637", -- the mini-boss (Brute) wave
+		Boss = "rbxassetid://116635587781673",
+	},
 	-- HUD tiles (label baked in), deck slot frames, plus and gear: awaiting upload.
 	-- Profile block (top left): uploaded from Assets/UI/new/lobby hud/profile/export (uploads.json). Rank emblems: RankSprites.
 	Profile = {

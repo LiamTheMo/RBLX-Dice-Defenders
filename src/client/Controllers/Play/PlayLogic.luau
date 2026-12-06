@@ -298,19 +298,22 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 			else nil
 		if mul and type(sched) == "table" and type(sched.Bands) == "table" then
 			rows = {}
-			-- "regular +15 • mini-boss +30 • boss +45" for a band, scaled by `scale` (a Challenge Tier multiplier)
-			local function payLine(b: any, scale: number): string
-				return table.concat({
-					`regular +{math.floor(b.Wave * mul * scale)}`,
-					`mini-boss +{math.floor(b.Brute * mul * scale)}`,
-					`boss +{math.floor(b.Boss * mul * scale)}`,
-				}, " \u{2022} ")
+			-- Pay segments for a band, scaled by `scale` (a Challenge Tier multiplier); the view draws each Icon (a wave-kind skull).
+			local function payParts(b: any, scale: number): { any }
+				local parts = {}
+				-- bands past wave 36 have no normal waves, so no regular entry
+				if b.Wave > 0 then
+					table.insert(parts, { Icon = "WaveRegular", Text = `+{math.floor(b.Wave * mul * scale)}` })
+				end
+				table.insert(parts, { Icon = "WaveElite", Text = `+{math.floor(b.Brute * mul * scale)}` })
+				table.insert(parts, { Icon = "WaveBoss", Text = `+{math.floor(b.Boss * mul * scale)}` })
+				return parts
 			end
 			local from = 1
 			local bands = sched.Bands :: { any }
 			for _, b in bands do
 				local range = if b.MaxWave == nil then `Wave {from}+` else `Waves {from}-{b.MaxWave}`
-				table.insert(rows, { Icon = t.Icon, Text = `{range}: {payLine(b, 1)}` })
+				table.insert(rows, { Icon = t.Icon, Text = `{range}:`, Pay = payParts(b, 1) })
 				from = (b.MaxWave or from) + 1
 			end
 			-- one more line for every Challenge Tier step up: the band that wave falls in, times the tier's multiplier
@@ -322,7 +325,7 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 						break
 					end
 				end
-				table.insert(rows, { Icon = t.Icon, Text = `Wave {tier.From}+: {payLine(band, tier.Mul)}` })
+				table.insert(rows, { Icon = t.Icon, Text = `Wave {tier.From}+:`, Pay = payParts(band, tier.Mul) })
 			end
 		elseif bossPay[t.Kind] then
 			table.insert(rows, { Icon = "Crown", Text = `+{bossPay[t.Kind]} on boss waves` })

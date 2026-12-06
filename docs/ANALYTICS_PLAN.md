@@ -63,7 +63,7 @@ One-time onboarding (`Analytics.Onboard`, step number = list position; forward o
 | 5 | Wave5 | MatchService.tick (next to `Tutorial.ReachWave`) | Stage `Play` and `match.wavesCompleted >= 5` |
 | 6 | Wave10 | MatchService tick, where `Tutorial.ReachWave` returned true | Stage became `Choose` |
 | 7 | RewardReady | MatchService tick and TutorialService.handle `End`/`Continue` ok (`Analytics.TutorialRewardReady`) | `Tutorial.Finish` true: the gameplay is done, the First Steps reward is unclaimed |
-| 8 | TutorialFinished | MatchService.handleClaimQuest where `Tutorial.Claimed` is true (also sent right after step 7 when the reward was already claimed) | Stage became `Done`: the tutorial ends at the claim |
+| 8 | QuestClaimed | MatchService.handleClaimQuest where `Tutorial.Claimed` is true (also sent right after step 7 when the reward was already claimed) | Stage became `Done`: the tutorial ends at the claim |
 
 No spawn, countdown or teleport steps (engine lifecycle, drop-off ~0).
 
@@ -75,9 +75,6 @@ the open one (or open one); each step once per traversal; the last step closes i
 | Shop | 1 | Opened | gateway: client Shop opens | new traversal per open |
 | Shop | 2 | Prompted | gateway: client calls PromptProductPurchase (Shop.luau, Results.luau restore) (the server `handleBuy` no longer fires it: the offer id was client-chosen before validation) | nothing (the product id is client data and is not sent) |
 | Shop | 3 | Purchased | handleBuy ok, or processReceipt granted | f1 offer id, f2 `"Robux"`/`"Gems"`/`"Gold"` |
-| Match | 1 | Started | startMatch success, per participant | f1 `"Solo"`/`"Coop"` |
-| Match | 2-5 | Wave5, Wave10, Wave20, Wave50 | MatchService.tick, per participant | keep a local reported-set per run; dedupe makes repeats free but they count as drops |
-| Match | 6 | Ended | settle, per participant | f1 result (`Lost`/`Aborted`), f2 `"Solo"`/`"Coop"` |
 | Waves | 1-4 | Wave10, Wave30, Wave50, Wave70 | MatchService.tick, per participant, only after the tutorial is Done (the one world) | |
 | Duel | 1 | Searching | handleQueueDuel `on == true` ok | |
 | Duel | 2 | Started | beginDuel, per human | f1 `"Bot"`/`"Human"` |
@@ -92,7 +89,7 @@ the open one (or open one); each step once per traversal; the last step closes i
 Custom event (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
 (settle, once per player), f1 `Solo`/`Coop`, f2 `Lost`/`Aborted`. It carries the wave distribution the funnel cannot.
 
-Funnel count: 6 recurring + onboarding = 7 of 10. Match is a Funnel step list, not an event per wave.
+Funnel count: 5 recurring + onboarding = 6 of 10.
 
 ### Gateway remote (only where the server cannot see the moment)
 

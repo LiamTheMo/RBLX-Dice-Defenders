@@ -20,6 +20,7 @@ LayerFx.MAX_LIGHTS = 4
 LayerFx.MAX_BADGES = 4
 LayerFx.MAX_LABELS = 6
 local BADGE_W, BADGE_H = 110, 44
+local LABEL_W, LABEL_H = 160, 64 -- plate-less text: bigger than a badge so "+50%" reads on a phone and in a 1840 px capture
 local DECAL_THICK = 0.05
 local BADGE_LIFT = 2.5 -- studs above the anchor
 
@@ -227,8 +228,9 @@ local function makeLabel(p: Part)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.MaxDistance = 250
-	gui.Size = UDim2.fromOffset(BADGE_W, BADGE_H)
+	gui.Size = UDim2.fromOffset(LABEL_W, LABEL_H)
 	gui.Adornee = p
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Enabled = false
 	local text = Instance.new("TextLabel")
 	text.Name = "Text"
@@ -237,6 +239,7 @@ local function makeLabel(p: Part)
 	text.Font = Enum.Font.GothamBlack
 	text.TextScaled = true
 	text.TextStrokeColor3 = Color3.new(0, 0, 0)
+	text.TextStrokeTransparency = 0.4
 	text.Parent = gui
 	gui.Parent = p
 end
@@ -277,7 +280,7 @@ function LayerFx.label(layer: { [string]: any }, ctx: any, k: number, reduced: b
 			p.CFrame = CFrame.new(point() + Vector3.new(0, lift, 0))
 			local s = if reduced then 1 else math.max(FxCore.sample(size, ms), 0.01)
 			local a = FxCore.sample(tr, ms)
-			gui.Size = UDim2.fromOffset(BADGE_W * s, BADGE_H * s)
+			gui.Size = UDim2.fromOffset(LABEL_W * s, LABEL_H * s)
 			text.TextTransparency = a
 			text.TextStrokeTransparency = math.max(a, 0.4)
 			return ms >= layer.dur

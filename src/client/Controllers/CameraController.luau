@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local LoadingScreen = require(script.Parent.LoadingScreen)
 local NetClient = require(script.Parent.NetClient)
 
 local CameraController = {}
@@ -62,7 +63,7 @@ local function apply()
 		end
 		camera.FieldOfView = view.FieldOfView
 		camera.CFrame = CFrame.lookAt(view.Position, view.LookAt)
-	elseif camera.CameraType == Enum.CameraType.Scriptable then
+	elseif camera.CameraType == Enum.CameraType.Scriptable and not LoadingScreen.Active then
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = DEFAULT_FOV
 		local character = Players.LocalPlayer.Character

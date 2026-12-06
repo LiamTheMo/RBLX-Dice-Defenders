@@ -19,6 +19,7 @@ local DARK = { NAVY, NAVY, NAVY } -- sun disc / lane dim
 local SMOKE = { GREY, GREY, GREY }
 local RIM = { PALE, GOLD, ORANGE } -- rings keep one bright SOFT stop
 local FLASHC = { PALE, GOLD }
+local BOOSTC = { GOLD, ORANGE, ORANGE } -- boost streaks / rim: no PALE stop, additive overlap blew it out to white
 
 M02.schema = 2
 M02.id = "M02"
@@ -317,7 +318,7 @@ M02.beats = {
 				alpha_keys = SOFT(0.55, 0.55, 0.65),
 			}),
 			em("idle_core_glow", "GLOW", "SoftGlow", "full", 0, 4000, 2.4, GLOWC, "linearOut", "snap", {
-				count = 1,
+				count = 2,
 				rate = 2,
 				lifetime = 1.6,
 				size_start = 2.4,
@@ -326,7 +327,7 @@ M02.beats = {
 				alpha_keys = SOFT(0.8, 0.7, 0.8),
 			}),
 			em("idle_embers", "SPARKS", "Ember", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 2,
+				count = 4,
 				rate = 3,
 				lifetime = 1.0,
 				speed_range = { 0.3, 0.9 },
@@ -459,9 +460,10 @@ M02.beats = {
 			name = "active",
 			dur_ms = 5000,
 			layers = {
-				em("act_rim", "RING", "RingThick", "low", 0, 5000, 6, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
+				em("act_rim", "RING", "RingThin", "low", 0, 5000, 6, BOOSTC, "linearOut", "snap", {
 					count = 1,
-					rate = 6,
+					rate = 2, -- 6 additive rings clamped to cream; ~2.4 overlap stays gold
+					light_emission = 0.5,
 					lifetime = 1.2,
 					size_start = 5.5,
 					flat = true,
@@ -471,7 +473,7 @@ M02.beats = {
 					rot = { 11, 37 },
 					rot_speed = { 8, 20 },
 					att_offset = { 0, 0.6, 0 },
-					alpha_keys = SOFT(0.5, 0.55, 0.7),
+					alpha_keys = SOFT(0.55, 0.6, 0.8),
 				}),
 				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 5, HALO, "linearOut", "snap", {
 					count = 1,
@@ -503,7 +505,7 @@ M02.beats = {
 						speed = FLAT.speed,
 						spread = FLAT.spread,
 						att_offset = { 0, 0.7, 0 },
-						alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
+						alpha_keys = { { 0, 0.05 }, { 0.5, 0.15 }, { 1, 1 } },
 					}
 				),
 				em("act_drift", "SPARKS", "Ember", "full", 0, 5000, 0.6, RAMP, "linearOut", "linearOut", {
@@ -573,7 +575,8 @@ M02.beats = {
 			dur_ms = 700,
 			layers = {
 				tx("boost_label", 0, 700, "+50%", GOLD, "enemy", 0.9),
-				em("boost_rise", "CORE", "Streak", "low", 0, 500, 3.2, RAMP, "linearOut", "linearOut", {
+				em("boost_rise", "CORE", "Streak", "low", 0, 500, 3.2, BOOSTC, "linearOut", "linearOut", {
+					light_emission = 0.6,
 					count = 5,
 					lifetime = 0.5,
 					speed_range = { 4, 7 },
@@ -582,7 +585,7 @@ M02.beats = {
 					squash = -0.8,
 					orient = "VelocityParallel",
 					att_offset = UP,
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
 				}),
 				ring("boost_ring", "RingThin", "full", 0, 500, 0.8, 3.0, RIM, { lifetime = 0.5 }),
 				glow("boost_glow", "full", 0, 400, 3.2, GLOWC, { att_offset = UP, lifetime = 0.4 }),
@@ -593,7 +596,8 @@ M02.beats = {
 			dur_ms = 700,
 			layers = {
 				tx("boost_label_boss", 0, 700, "+25%", GOLD, "enemy", 0.9),
-				em("boost_rise_boss", "CORE", "Streak", "low", 0, 500, 3.4, RAMP, "linearOut", "linearOut", {
+				em("boost_rise_boss", "CORE", "Streak", "low", 0, 500, 3.4, BOOSTC, "linearOut", "linearOut", {
+					light_emission = 0.6,
 					count = 3,
 					lifetime = 0.5,
 					speed_range = { 3.5, 5 },
@@ -602,7 +606,7 @@ M02.beats = {
 					squash = -0.8,
 					orient = "VelocityParallel",
 					att_offset = UP,
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
 				}),
 				ring("boost_ring_boss", "RingThin", "full", 0, 500, 1.0, 3.6, RIM, { lifetime = 0.5 }),
 				glow("boost_glow_boss", "full", 0, 400, 3.8, GLOWC, { att_offset = UP, lifetime = 0.4 }),
@@ -740,8 +744,14 @@ M02.beats = {
 	summon = {
 		dur_ms = 550,
 		layers = {
-			disc("sum_disc_pop", "low", 0, 450, 0.5, 2.0, { att_offset = { 0, 1.4, 0 } }),
-			ring("sum_corona", "RingThick", "low", 0, 450, 0.8, 3.6, RIM, { lifetime = 0.45 }),
+			disc("sum_disc_pop", "low", 0, 400, 0.5, 2.0, {
+				alpha_keys = { { 0, 0.15 }, { 0.35, 0.3 }, { 1, 1 } },
+				att_offset = { 0, 1.4, 0 },
+			}),
+			ring("sum_corona", "RingThick", "low", 0, 400, 0.8, 3.6, BOOSTC, {
+				alpha_keys = { { 0, 0.3 }, { 0.35, 0.55 }, { 1, 1 } },
+				lifetime = 0.4,
+			}),
 			embers("sum_sparks", "full", 0, 350, 0.6, 8, {
 				lifetime = 0.35,
 				speed_range = { 3, 8 },

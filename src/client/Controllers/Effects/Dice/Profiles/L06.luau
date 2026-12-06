@@ -115,8 +115,8 @@ local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- r
 local HALO_Y = 1.8 -- gem arc height above the die (study)
 
 -- Gold backdrop star (idle + set_held). alpha_keys are TRANSPARENCY: the old 0.9 read as a grey ghost; neon keeps it gold.
-local function starLayer(id: string)
-	return em(id, "GLOW", "C09_Star5", "full", 0, 3000, 1.6, { GLOW, GOLD, GLOW }, "easeInOut", "pulse", {
+local function starLayer(id: string, dur: number)
+	return em(id, "GLOW", "C09_Star5", "full", 0, dur, 1.6, { GLOW, GOLD, GLOW }, "easeInOut", "pulse", {
 		count = 1,
 		rate = 2,
 		lifetime = 1.6,
@@ -133,7 +133,7 @@ local function starLayer(id: string)
 end
 
 -- Three halo gems (left / centre / right), each cycling two hues. burst at 0 + rate*lifetime = 4 keeps >= 3 always lit.
-local function haloGems(prefix: string)
+local function haloGems(prefix: string, dur: number)
 	local out = {}
 	local spec = {
 		{ "c", { GREEN, YELLOW, GREEN }, 0, 0, "low" },
@@ -143,7 +143,7 @@ local function haloGems(prefix: string)
 	for _, g in spec do
 		table.insert(
 			out,
-			em(prefix .. g[1], "CORE", "HardGlow", g[5], 0, 3000, 0.9, g[2], "easeInOut", "pulse", {
+			em(prefix .. g[1], "CORE", "HardGlow", g[5], 0, dur, 0.9, g[2], "easeInOut", "pulse", {
 				count = 1,
 				rate = 2.5,
 				lifetime = 1.6,
@@ -480,7 +480,7 @@ end
 for n = 1, 5 do
 	table.insert(ability, countDown(n))
 end
-local haloGemsHeld = haloGems("loop_gem_")
+local haloGemsHeld = haloGems("loop_gem_", 2400)
 -- Full set held (loop 2400): the backdrop star breathes, a gold highlight sweeps the gem arc, gem-coloured motes rise.
 table.insert(ability, {
 	name = "set_held",
@@ -488,7 +488,7 @@ table.insert(ability, {
 	loop = true,
 	layers = {
 		-- R19: every layer has a count >= 1 burst at 0 and rate*lifetime >= 3, so the loop never shows an empty frame
-		starLayer("loop_star"),
+		starLayer("loop_star", 2400),
 		em("loop_sweep", "CORE", "Star4", "low", 0, 2400, 0.9, { GLOW, GOLD, DEEP }, "linearOut", "linearOut", {
 			count = 1,
 			rate = 4,
@@ -632,7 +632,7 @@ for n = 1, 5 do
 	})
 end
 
-local idleGems = haloGems("idle_gem_")
+local idleGems = haloGems("idle_gem_", 3000)
 L06.beats = {
 	-- Idle (3000 loop): warm light, a faint turning five-point star, a gold halo ring over the die and three gem-coloured twinkles.
 	idle = {
@@ -648,7 +648,7 @@ L06.beats = {
 				alpha_keys = { { 0, 1 }, { 0.4, 0.55 }, { 1, 1 } },
 				neon = false,
 			}),
-			starLayer("idle_star"),
+			starLayer("idle_star", 3000),
 			em("idle_halo", "CORE", "RingThin", "low", 0, 3000, 1.25, { GLOW, GOLD, DEEP }, "easeInOut", "pulse", {
 				count = 1,
 				rate = 0.8,
