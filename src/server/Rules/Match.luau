@@ -306,6 +306,14 @@ function Match.TryPowerUp(state, typeId: any, index: number?): (boolean, string?
 		return false, if code == "Insufficient" then "NoMP" else code
 	end
 	seat.tiers[typeId] = tier + 1
+	local discount = Abilities.PowerUpDiscount(seat)
+	if discount > 0 then -- Vault: the tag beat on each Vault die (Pt = the discount fraction, client look only)
+		for cell, die in seat.board do
+			if die and die.type == "L11" then
+				eventMarker(state, index, cell, die.type, { Pt = discount })
+			end
+		end
+	end
 	state.out.dirty = true
 	return true, nil
 end
@@ -398,13 +406,23 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
 	Abilities.Merge(state, index or 1, to, now, mergedType)
 	if forge then
-		eventMarker(state, index, forgeCell, forge.type, { TransformedCell = to }) -- the merged die kept its type
 		local cfg = Match.DieCfg(seat, forge.type).forge
 		forge.merges = (forge.merges or 0) + 1
 		local empty = Board.EmptyCells(board)
+		local cell
 		if forge.merges % cfg.every == 0 and #empty > 0 and now >= (forge.freeAt or -math.huge) + cfg.gap then
+			cell = empty[state.rng:NextInteger(1, #empty)]
+		end
+		-- the merged die kept its type; FreeCell / Fp / Fe = the free die's cell and the merge counter (client look only)
+		eventMarker(
+			state,
+			index,
+			forgeCell,
+			forge.type,
+			{ TransformedCell = to, FreeCell = cell, Fp = forge.merges % cfg.every, Fe = cfg.every }
+		)
+		if cell then
 			forge.freeAt = now
-			local cell = empty[state.rng:NextInteger(1, #empty)]
 			Board.Summon(board, cell, typeId, seat.nextDieId)
 			board[cell].cd = now
 			seat.nextDieId += 1

@@ -419,15 +419,15 @@ M01.beats = {
 	flight = {
 		dur_ms = 300,
 		layers = {
-			em("flight_star", "CORE", "Sparkle4", "low", 0, 300, 1.44, RAMP, "snap", "linearOut", {
+			em("flight_star", "CORE", "Sparkle4", "low", 0, 300, 2.8, { PINK, PINK, LILAC }, "snap", "linearOut", {
 				count = 1,
 				rate = 40,
 				lifetime = 0.12,
-				size_start = 1.44,
+				size_start = 2.8,
 				locked_to_part = true,
 				rot = { 15, 15 },
 				rot_speed = { 90, 90 },
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 3.4, GLOWC, "snap", "linearOut", {
 				count = 1,
@@ -435,18 +435,18 @@ M01.beats = {
 				lifetime = 0.2,
 				size_start = 2.6,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.6, 1),
+				alpha_keys = SOFT(0.25, 0.4, 1),
 			}),
-			em("flight_streak", "SPARKS", "Streak", "low", 0, 300, 3.2, RAMP, "linearOut", "linearOut", {
+			em("flight_streak", "SPARKS", "M01_CometStar2", "low", 0, 300, 3.2, RAMP, "linearOut", "linearOut", {
 				count = 1,
 				rate = 50,
 				lifetime = 0.4,
 				speed_range = { 1, 3 },
 				spread = 4,
-				squash = -0.8,
+				squash = 0,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0, 3.0 },
+				att_offset = { 0, 0, 2.7 },
 				emit_dir = "Back",
 				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 			}),
@@ -508,21 +508,21 @@ M01.beats = {
 			name = "sweep",
 			dur_ms = 1600,
 			layers = {
-				em("sweep_star", "CORE", "Star4", "low", 750, 800, 2.4, RAMP, "linearOut", "linearOut", {
+				em("sweep_star", "CORE", "M01_CometStar2", "low", 750, 800, 2.4, RAMP, "linearOut", "linearOut", {
 					count = 1,
 					lifetime = 0.9,
 					speed = 25,
 					spread = 0,
 					emit_dir = "Front",
-					size_keys = { { 0, 2.4 }, { 1, 2.0 } },
-					rot = { 8, 38 },
-					rot_speed = { -40, -15 },
+					size_keys = { { 0, 3.4 }, { 1, 2.8 } },
+					squash = 0,
+					orient = "VelocityParallel",
 					alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
 				}),
 				em(
 					"sweep_trail",
 					"TRAIL",
-					"Streak",
+					"M01_CometStar2",
 					"low",
 					750,
 					800,
@@ -536,7 +536,7 @@ M01.beats = {
 						speed_range = { 8, 24 },
 						spread = 2,
 						emit_dir = "Front",
-						squash = -0.5,
+						squash = 0,
 						orient = "VelocityParallel",
 						alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
 					}

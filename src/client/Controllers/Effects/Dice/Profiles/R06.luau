@@ -101,7 +101,7 @@ local function hit(sfx: string, durMs: number, k: number, ticks: number, ring: n
 				upright = false, -- round 3: the edge-on flat stamp read as a vertical "!"; camera-facing hex ring instead
 				orient = "FacingCamera",
 				att_offset = { 0, 0.9, 0 },
-				size_keys = { { 0, 0.3 * ring }, { 0.2, ring }, { 1, ring } },
+				size_keys = { { 0, 0.5 * ring }, { 0.2, ring }, { 1, ring } },
 				alpha_keys = { { 0, 0.6 }, { 0.2, 0.6 }, { 0.6, 0.75 }, { 1, 1 } },
 			}),
 			-- plain tick dots thrown round the ring, jittered speeds (no equal spacing read)
@@ -227,8 +227,8 @@ R06.beats = {
 				rate = 20,
 				lifetime = 0.3, -- round 3: overlapping particles so the hex never drops out mid-flight; fix 5: GLOW-only tint, stacked additive pale rim went cream
 				locked_to_part = true,
-				rot = { 0, 60 },
-				rot_speed = { 150, 220 },
+				rot = { 0, 0 },
+				rot_speed = { 0, 0 }, -- fix13: identical overlapping hexes, no ragged octagon
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } }, -- fix6: alpha cap 0.8, no rim bloom to a circle
 				neon = false,
 			}),
@@ -237,7 +237,7 @@ R06.beats = {
 				rate = 30,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.45 }, { 0.5, 0.65 }, { 1, 1 } }, -- fix8: filled glow
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } }, -- r12: filled glow
 				neon = true,
 			}),
 			-- wide violet streak behind the shot, aimed along the path
@@ -245,8 +245,8 @@ R06.beats = {
 				count = 1,
 				rate = 40,
 				lifetime = 0.3,
-				emit_dir = "Back",
-				att_offset = { 0, 0, 1.55 }, -- centred streak: spawn a full half-length (+margin) behind so no tip sits ahead of the core
+				emit_dir = "Front",
+				att_offset = { 0, 0, 3.9 }, -- centred streak: spawn a full half-length (+margin) behind so no tip sits ahead of the core
 				speed_range = { 2, 4 },
 				spread = 2,
 				squash = -0.6,

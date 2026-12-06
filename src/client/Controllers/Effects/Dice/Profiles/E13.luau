@@ -324,7 +324,7 @@ E13.beats = {
 		-- coin head + rim ride the part (locked); streaks stay behind it (unlocked, Back). live ~19
 		dur_ms = 400,
 		layers = {
-			coin("flight_coin", "low", 0, 400, 2.3, false, {
+			coin("flight_coin", "low", 0, 400, 2.9, false, {
 				colors = { BASE, BASE, DEEP }, -- sheet: green #2E8B57 body
 				neon = true,
 				count = 1,
@@ -351,7 +351,7 @@ E13.beats = {
 					rate = 20,
 					lifetime = 0.2,
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.6 }, { 0.7, 0.75 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.5 }, { 0.7, 0.7 }, { 1, 1 } },
 				}
 			),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.4, { COIN, MID, MID }, "snap", "linearOut", {
@@ -375,10 +375,10 @@ E13.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 70,
+					rate = 100,
 					lifetime = 0.22,
-					att_offset = { 0, 0, 0.85 }, -- Back = +Z of the aimed attachment; one-sided tail, head end on the coin
-					emit_dir = "Back",
+					att_offset = { 0, 0, 2.27 }, -- Back = +Z of the aimed attachment; one-sided tail, head end on the coin
+					emit_dir = "Front",
 					speed_range = { 0.3, 1 },
 					spread = 4,
 					squash = -0.65,
@@ -401,12 +401,12 @@ E13.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 90,
-					lifetime = 0.22,
-					att_offset = { 0, 0, 0.7 },
-					emit_dir = "Back",
-					speed_range = { 0.3, 1 },
-					spread = 4,
+					rate = 100,
+					lifetime = 0.3,
+					att_offset = { 0, 0, 1.92 },
+					emit_dir = "Front",
+					speed_range = { 0.1, 0.3 }, -- r13: overlap copies, no dashes
+					spread = 2,
 					squash = -0.7,
 					orient = "VelocityParallel",
 					aim = true,

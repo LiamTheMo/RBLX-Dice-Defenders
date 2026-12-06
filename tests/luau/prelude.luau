@@ -73,6 +73,13 @@ Enum = setmetatable({}, {
 	end,
 })
 
+-- NumberRange: Min / Max only (flipbook framerate checks).
+NumberRange = {
+	new = function(min, max)
+		return { Min = min, Max = max or min }
+	end,
+}
+
 -- Deterministic Random (xorshift32) so distribution specs are reproducible.
 local RandomMeta = {}
 RandomMeta.__index = RandomMeta

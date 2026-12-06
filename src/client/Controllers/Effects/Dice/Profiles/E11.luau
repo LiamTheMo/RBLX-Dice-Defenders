@@ -76,7 +76,8 @@ local function slash(
 	dur: number,
 	size: number,
 	rot: number,
-	o: { [string]: any }
+	o: { [string]: any },
+	tex: string?
 )
 	local t: { [string]: any } = {
 		count = 1,
@@ -92,7 +93,7 @@ local function slash(
 	for k, v in o do
 		t[k] = v
 	end
-	return em(id, role, "Streak", tier, at, dur, size, HEAD, "outCubic", "linearOut", t)
+	return em(id, role, tex or "Streak", tier, at, dur, size, HEAD, "outCubic", "linearOut", t)
 end
 
 -- Hit beat; k grows slash / glow / shards with the enemy (normal 1, heavy 1.4, boss 1.9).
@@ -116,7 +117,7 @@ local function hit(sfx: string, k: number, shards: number, arcs: number)
 				neon = true,
 			}
 		),
-		slash("hit_streak" .. sfx, "FLASH", "low", 0, 160, 7 * k ^ 0.9, 35, {}),
+		slash("hit_streak" .. sfx, "FLASH", "low", 0, 160, 7 * k ^ 0.9, 0, { squash = 0 }, "E11_HitShards2"),
 		em("hit_shards" .. sfx, "SPARKS", "Chip", "low", 30, 300, 1.1 * k, SHARD, "linearOut", "linearOut", {
 			count = shards,
 			lifetime = 0.3,
@@ -294,7 +295,7 @@ E11.beats = {
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.3 }, { 0.7, 0.5 }, { 1, 1 } }, -- fix12: less over-exposed, reads teal not white
 				neon = true,
 			}),
 			em(
@@ -311,8 +312,8 @@ E11.beats = {
 				{
 					rate = 70,
 					lifetime = 0.2,
-					att_offset = { 0, 0, 0 }, -- fix8: the 0.7 offset pushed the tail away from the head
-					emit_dir = "Back",
+					att_offset = { 0, 0, 0.97 }, -- fix8: the 0.7 offset pushed the tail away from the head
+					emit_dir = "Front",
 					speed_range = { 0.1, 0.4 },
 					spread = 2,
 					squash = -0.3,
@@ -326,22 +327,22 @@ E11.beats = {
 			em(
 				"flight_arc_fan",
 				"SPARKS",
-				"E11_Arc",
+				"E11_ScytheArc2",
 				"full",
 				0,
 				400,
-				4.0,
+				3.0, -- fix12: one open arc ~3 studs (was a 5-stud fan of copies)
 				{ TEAL, TEAL, STEEL },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 60,
-					lifetime = 0.22,
-					att_offset = { 0, 0, 0.4 }, -- crescent smear, curls one way, head on the core
+					rate = 14, -- r13: fewer copies, one arc
+					lifetime = 0.16,
+					att_offset = { 0, 0, 0.2 }, -- crescent smear, curls one way, head on the core
 					emit_dir = "Back",
 					speed_range = { 0.1, 0.4 },
 					spread = 2,
-					squash = -0.2,
+					squash = 0,
 					orient = "VelocityParallel",
 					aim = true,
 					alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
@@ -381,8 +382,8 @@ E11.beats = {
 			dur_ms = 800,
 			layers = {
 				tx("chunk_text", 150, 600, nil, TEAL, "enemy", 1.6), -- "-N%": needs ctx.badgeText = E11.chunkText(chunkFrac)
-				slash("chunk_sweep_arc", "CORE", "low", 0, 250, 9, 28, {}),
-				slash("chunk_sweep_arc2", "CORE", "full", 20, 230, 7, 52, {}),
+				slash("chunk_sweep_arc", "CORE", "low", 0, 250, 9, 28, { squash = 0 }, "E11_ScytheArc2"),
+				slash("chunk_sweep_arc2", "CORE", "full", 20, 230, 7, 52, { squash = 0 }, "E11_ScytheArc2"),
 				em(
 					"chunk_wash",
 					"GLOW",

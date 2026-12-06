@@ -91,7 +91,7 @@ end
 -- Hit beat; k = 1 normal, 1.4 heavy, 1.8 boss (study W-051). Roles: FLASH, SPARKS, SMOKE-DUST, GLOW. Splat = 3-5 Spike
 -- emitters with random roll in one emitter (unequal arms, jittered), droplets + bubbles ride the same SPARKS layer.
 local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop: number, nBub: number, nCloud: number)
-	local splat = 1.04 * k -- x0.4: a small irregular nick, not a star
+	local splat = 2.2 * k -- gpt3: Splat2 sprite, ~2.2 studs on a normal hit
 	return {
 		dur_ms = durMs,
 		layers = {
@@ -102,18 +102,30 @@ local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop:
 				alpha_keys = { { 0, 0.5 }, { 0.4, 0.65 }, { 1, 1 } }, -- fix8: lime, not a cream disc
 				neon = true,
 			}),
-			em("hit_splat" .. sfx, "SPARKS", "Spike", "low", 0, 250, splat, RAMP, "outCubic", "linearOut", {
-				count = nSplat,
-				lifetime = 0.22,
-				speed = 0.01,
-				spread = 0,
-				squash = -0.6,
-				rot = { 0, 170 },
-				rot_speed = { -70, 70 },
-				size_keys = { { 0, 0.5 * splat }, { 0.35, splat }, { 1, 0.65 * splat } },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"hit_splat" .. sfx,
+				"SPARKS",
+				"R04_Splat2",
+				"low",
+				0,
+				250,
+				splat,
+				{ PALE, PALE, HI },
+				"outCubic",
+				"linearOut",
+				{
+					count = if nSplat >= 5 then 2 else 1, -- gpt3: Splat2 sprite (mask, dark rim: neon off)
+					lifetime = 0.25,
+					speed = 0.01,
+					spread = 0,
+					squash = 0,
+					rot = { 0, 360 },
+					rot_speed = { 0, 0 },
+					size_keys = { { 0, 0.5 * splat }, { 0.35, splat }, { 1, 0.65 * splat } },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
+					neon = false,
+				}
+			),
 			drops("hit_drops" .. sfx, "low", 0, 300, 0.8 * k, nDrop, { lifetime = 0.3 + 0.03 * (k - 1) }),
 			bubbles("hit_bubbles" .. sfx, "full", 0, 300, 1.1 * k, nBub, nil),
 			em("hit_cloud" .. sfx, "SMOKE-DUST", "Wisp2", "full", 100, 300, 2.6 * k, SMOKE, "outCubic", "linearOut", {
@@ -267,13 +279,13 @@ R04.beats = {
 				rate = 50,
 				lifetime = 0.35,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 1.5, 3 },
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
 				spread = 5,
-				squash = -0.55, -- shorter, wider smear: not a lens flare
+				squash = -0.3, -- r12: wider smear, not a needle
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0, 0.95 }, -- one-sided: behind the orb, clear of the head (no forward stub)
+				att_offset = { 0, 0, 1.89 }, -- one-sided: behind the orb, clear of the head (no forward stub)
 				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),

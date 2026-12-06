@@ -184,7 +184,7 @@ local function ring(
 		speed = FLAT.speed,
 		spread = FLAT.spread,
 		size_keys = { { 0, s0 }, { 1, s1 } },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
 		att_offset = { 0, 0.6, 0 },
 	}
 	for k, v in o or {} do
@@ -253,7 +253,17 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 				speed_range = { 5 * k * (if k >= 1.7 then 0.8 else 1), 12 * k * (if k >= 1.7 then 0.8 else 1) },
 				accel = { 0, -8, 0 },
 			}),
-			ring("hit_ring" .. sfx, "RingThin", "full", 40, ringMs, 0.6, 3.4 * k, RIM, { lifetime = ringMs / 1000 }),
+			ring(
+				"hit_ring" .. sfx,
+				"M02_CoronaRing2",
+				"full",
+				40,
+				ringMs,
+				0.4,
+				4.2 * k,
+				{ GOLD, GOLD, ORANGE },
+				{ lifetime = ringMs / 1000, alpha_keys = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } } }
+			),
 			em(
 				"hit_smoke" .. sfx,
 				"SMOKE-DUST",
@@ -394,10 +404,10 @@ M02.beats = {
 				{
 					count = 2,
 					rate = 30,
-					lifetime = 0.12,
-					size_start = 1.8,
+					lifetime = 0.2,
+					size_start = 2.0,
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
+					alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } },
 				}
 			),
 			em(
@@ -415,9 +425,9 @@ M02.beats = {
 					count = 2,
 					rate = 24,
 					lifetime = 0.2,
-					size_keys = { { 0, 4.2 }, { 1, 3.4 } },
+					size_keys = { { 0, 3.0 }, { 1, 2.6 } },
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.02 }, { 0.5, 0.12 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.45 }, { 1, 1 } },
 				}
 			),
 			em(
@@ -440,8 +450,8 @@ M02.beats = {
 					squash = -0.8,
 					orient = "VelocityParallel",
 					aim = true,
-					att_offset = { 0, 0, 3.0 },
-					emit_dir = "Back",
+					att_offset = { 0, 0, 5.8 },
+					emit_dir = "Front",
 					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
 				}
 			),
@@ -488,7 +498,7 @@ M02.beats = {
 			name = "active",
 			dur_ms = 5000,
 			layers = {
-				em("act_rim", "RING", "RingThin", "low", 0, 5000, 18, BOOSTC, "linearOut", "snap", {
+				em("act_rim", "RING", "M02_CoronaRing2", "low", 0, 5000, 18, BOOSTC, "linearOut", "snap", {
 					count = 1,
 					rate = 2, -- 6 additive rings clamped to cream; ~2.4 overlap stays gold
 					light_emission = 0.5,
@@ -515,7 +525,7 @@ M02.beats = {
 				em(
 					"act_pulse",
 					"RING",
-					"RingThin",
+					"M02_CoronaRing2",
 					"full",
 					0,
 					5000,
@@ -759,8 +769,18 @@ M02.beats = {
 				size_keys = { { 0, 3 }, { 0.6, 9 }, { 1, 10 } },
 				alpha_keys = SOFT(0.25, 0.35, 1),
 			}),
-			ring("merge_ring", "RingThin", "full", 0, 500, 0.8, 4.6, RIM, { lifetime = 0.5 }),
-			ring("merge_ring2", "RingThick", "full", 900, 500, 1.0, 7.0, { GOLD, ORANGE, BROWN }, { lifetime = 0.5 }),
+			ring("merge_ring", "M02_CoronaRing2", "full", 0, 500, 0.8, 4.6, RIM, { lifetime = 0.5 }),
+			ring(
+				"merge_ring2",
+				"M02_CoronaRing2",
+				"full",
+				900,
+				500,
+				1.0,
+				7.0,
+				{ GOLD, ORANGE, BROWN },
+				{ lifetime = 0.5 }
+			),
 			embers("merge_embers", "full", 0, 900, 0.6, 14, {
 				lifetime = 0.7,
 				speed_range = { 3, 9 },
@@ -777,7 +797,7 @@ M02.beats = {
 				alpha_keys = { { 0, 0.15 }, { 0.35, 0.3 }, { 1, 1 } },
 				att_offset = { 0, 1.4, 0 },
 			}),
-			ring("sum_corona", "RingThick", "low", 0, 400, 0.5, 5.0, BOOSTC, {
+			ring("sum_corona", "M02_CoronaRing2", "low", 0, 400, 0.5, 5.0, BOOSTC, {
 				alpha_keys = { { 0, 0.3 }, { 0.35, 0.55 }, { 1, 1 } },
 				lifetime = 0.4,
 			}),

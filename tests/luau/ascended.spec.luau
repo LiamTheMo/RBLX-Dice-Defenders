@@ -110,7 +110,7 @@ test("fill bonuses keep growing past wave 80, so the four together out-scale the
 	expect(near(hit(state, 2, "Grunt"), 1400), "unchanged before the growth wave")
 end)
 
-test("Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op it boosts every die +50% for 6 s", function()
+test("Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op every merge gives every die +5% damage and +2.5% speed for good (cap 100)", function()
 	local state = duel()
 	place(state, 1, "M03")
 	fill(state.partner, { 1, 2, 3 }, "C01")
@@ -131,11 +131,15 @@ test("Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op it boosts every di
 	place(coop, 2, "C01")
 	coop.lastNow = 10
 	Abilities.Merge(coop, 1, 1, 10, "M03")
-	expect(near(hit(coop, 2, "Grunt"), 2000), "double damage during the decree")
-	expectEq(Abilities.Speed(coop.board[2], 12, coop, 2), 0.6, "+60% attack speed")
-	coop.lastNow = 19
-	expectEq(hit(coop, 2, "Grunt"), 1000, "over after 8 s")
-	expectEq(Abilities.Speed(coop.board[2], 19, coop, 2), 0, "speed over too")
+	expect(near(hit(coop, 2, "Grunt"), 1050), "+5% damage")
+	expectEq(Abilities.Speed(coop.board[2], 12, coop, 2), 0.025, "+2.5% attack speed")
+	coop.lastNow = 500
+	expect(near(hit(coop, 2, "Grunt"), 1050), "no expiry")
+	for _ = 1, 150 do
+		Abilities.Merge(coop, 1, 1, 10, "M03")
+	end
+	expect(near(hit(coop, 2, "Grunt"), 6000), "capped at 100 merges: +500% damage")
+	expect(near(Abilities.Speed(coop.board[2], 600, coop, 2), 2.5), "capped: +250% speed")
 end)
 
 test("a timed lock stops the die and clears itself", function()
@@ -152,7 +156,7 @@ test("a timed lock stops the die and clears itself", function()
 	expectEq(die.lockedUntil, nil, "released after 5 s")
 end)
 
-test("Harlequin: Duel knocks the 2 highest-pip opponent dice down; Co-op lifts the 2 lowest by 2", function()
+test("Harlequin: Duel knocks the 2 highest-pip opponent dice down; Co-op / Solo lifts 2 random dice by 1-2", function()
 	local state = duel()
 	place(state, 1, "M04")
 	place(state.partner, 1, "C01", 7)
@@ -169,9 +173,14 @@ test("Harlequin: Duel knocks the 2 highest-pip opponent dice down; Co-op lifts t
 	place(coop, 3, "C01", 2)
 	place(coop, 4, "C01", 6)
 	Abilities.Merge(coop, 1, 1, 0, "M04")
-	expectEq(coop.board[2].pip, 3, "lowest +2")
-	expectEq(coop.board[3].pip, 4, "next lowest +2")
-	expectEq(coop.board[4].pip, 6, "the high one is untouched")
+	local lifted = 0
+	for cell, was in { [2] = 1, [3] = 2, [4] = 6 } do
+		local gain = coop.board[cell].pip - was
+		expect(gain >= 0 and gain <= 2, "a lift is 1-2 pips")
+		lifted += if gain > 0 then 1 else 0
+	end
+	expectEq(lifted, 2, "exactly 2 dice lifted (the merged Harlequin's own cell is skipped)")
+	expectEq(coop.board[1].pip, 1, "the Harlequin itself is untouched")
 end)
 
 test("Harlequin: merging two re-rolls the die in Co-op and Duel", function()
@@ -270,8 +279,8 @@ test("a boss Mythic fires when two of it are merged, not when a merge happens to
 	place(state, 4, "C01")
 	local ok = Match.TryMerge(state, 1, 2)
 	expect(ok, "merged")
-	expect(state.decree ~= nil, "two Gavels merged: decree on")
-	state.decree = nil
+	expect(state.gavelMerges == 1, "two Gavels merged: one stack")
+	state.gavelMerges = nil
 	ok = Match.TryMerge(state, 3, 4)
-	expect(ok and state.decree == nil, "two Commons merged: nothing, even if the result rolled a Gavel")
+	expect(ok and state.gavelMerges == nil, "two Commons merged: nothing, even if the result rolled a Gavel")
 end)

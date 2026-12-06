@@ -166,6 +166,74 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 	return out
 end
 
+-- 1v1 trophy road: one row per Catalog.RankRewards step, preceded by the start of Bronze I. Rank and tier follow the DR rule
+-- (1000 DR a tier, three tiers a rank, Gold keeps counting at tier III). State: "Start", "Claimed", "Claimable", "Locked".
+-- Current = the last step the player's DR has reached. Art = the RankSprites key, RankUp = the step opens a new rank.
+local RANK_NAMES = { "Bronze", "Silver", "Gold" }
+local ROMAN = { "I", "II", "III" }
+function PlayLogic.rankAt(dr: number)
+	local step = math.max(0, math.floor(dr / 1000))
+	local rank = math.min(3, step // 3 + 1)
+	local tier = math.min(3, step - (rank - 1) * 3 + 1)
+	return RANK_NAMES[rank], tier
+end
+
+function PlayLogic.rankRoad(catalog: any, meta: any, dr: number, pending: { [string]: boolean }?)
+	local status = {}
+	for _, m in (if meta and type(meta.RankRewards) == "table" then meta.RankRewards else {}) :: { any } do
+		if type(m) == "table" and m.Id ~= nil then
+			status[m.Id] = m
+		end
+	end
+	local function row(id: string, at: number, state: string, chips)
+		local rank, tier = PlayLogic.rankAt(at)
+		local prev = if at > 0 then PlayLogic.rankAt(at - 1) else nil
+		return {
+			Id = id,
+			DR = at,
+			Rank = rank,
+			Name = `{string.upper(rank)} {ROMAN[tier]}`,
+			Art = rank .. tier,
+			RankUp = prev ~= nil and prev ~= rank,
+			Milestone = at % 1000 == 0, -- a tier starts here: the road draws its shield and name
+			State = state,
+			Chips = chips,
+			Busy = pending ~= nil and pending[id] == true,
+			Current = false,
+		}
+	end
+	local out = { row("Start", 0, "Start", {}) }
+	for _, r in (if catalog and type(catalog.RankRewards) == "table" then catalog.RankRewards else {}) :: { any } do
+		if type(r) ~= "table" or r.Id == nil or type(r.DR) ~= "number" then
+			continue
+		end
+		local s = status[r.Id]
+		local state = if s and s.Claimed == true
+			then "Claimed"
+			elseif s and s.Claimable == true then "Claimable"
+			else "Locked"
+		local chips = {}
+		for _, c in (if type(r.Rewards) == "table" then r.Rewards else {}) :: { any } do
+			if type(c) == "table" then
+				table.insert(
+					chips,
+					{ Kind = CHIP[c.Kind] or "Other", Id = c.Id, Text = "+" .. PlayLogic.short(c.Amount) }
+				)
+			end
+		end
+		table.insert(out, row(r.Id, r.DR, state, chips))
+	end
+	for _, r in out do
+		if r.DR <= dr then
+			for _, o in out do
+				o.Current = false
+			end
+			r.Current = true
+		end
+	end
+	return out
+end
+
 -- The milestone id a CLAIM press should send, or nil (not claimable, or a claim for it is already in flight).
 function PlayLogic.claimTarget(row: any, pending: { [string]: boolean }): string?
 	if row and row.State == "Claimable" and not pending[row.Id] then

@@ -88,7 +88,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 2.4 * k, { WHITE, LILAC }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 2.4 * k, { IVORY, LILAC }, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.14,
 				neon = true,
@@ -278,14 +278,14 @@ C04.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { IVORY, IVORY, IVORY }, "snap", "linearOut", {
+			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { LILAC, LILAC, VIOLET }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.1 }, { 0.9, 0.15 }, { 1, 0.15 } },
-				neon = true,
+				alpha_keys = { { 0, 0.2 }, { 0.9, 0.3 }, { 1, 0.3 } },
+				neon = false, -- gpt2: additive ivory core + halo summed to a white ball at 93-137 ms
 			}),
 			em(
 				"flight_halo",
@@ -295,34 +295,46 @@ C04.beats = {
 				0,
 				150,
 				2.8,
-				{ IVORY, IVORY, IVORY },
+				{ LILAC, VIOLET, VIOLET },
 				"snap",
 				"linearOut",
 				{
 					count = 1,
-					rate = 25,
+					rate = 16,
 					lifetime = 0.15,
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.4 }, { 0.8, 0.5 }, { 1, 0.6 } },
+					alpha_keys = { { 0, 0.5 }, { 0.8, 0.6 }, { 1, 0.7 } },
 					neon = true,
 				}
 			),
 			-- violet tail behind only (unlocked, aimed), width ~0.2
-			em("flight_tail", "SPARKS", "Streak", "low", 0, 150, 3.0, { LILAC, VIOLET, DEEP }, "snap", "linearOut", {
-				count = 1,
-				rate = 70,
-				lifetime = 0.18,
-				speed_range = { 1.5, 3 },
-				spread = 3,
-				squash = -0.75,
-				locked_to_part = true,
-				att_offset = { 0, 0, 1.65 },
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"flight_tail",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				0,
+				150,
+				3.0,
+				{ LILAC, VIOLET, DEEP },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 70,
+					lifetime = 0.18,
+					speed_range = { 0.2, 0.5 },
+					spread = 3,
+					squash = -0.75,
+					locked_to_part = true,
+					att_offset = { 0, 0, 4.24 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			em("flight_motes", "SPARKS", "Sparkle4", "full", 0, 150, 0.9, GLINT, "linearOut", "linearOut", {
 				count = 1,
 				rate = 15,

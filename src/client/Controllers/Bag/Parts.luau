@@ -516,6 +516,11 @@ function Parts.Toolbar(parent)
 		end
 		local tabular = rows > 0 and values[1] ~= ""
 		local size = if tabular then COUNT_ROW_SIZE else 24
+		local boxH = if tabular then COUNT_ROW_H else ctrlH
+		if tabular and not full then -- the thin phone toolbar: two count rows shrink to fit its height (before measuring)
+			boxH = math.min(COUNT_ROW_H, math.max(parent.Size.Y.Offset - 4, 20))
+			size = math.min(size, math.max(10, math.floor(boxH / (2 * COUNT_LINE)) - 1))
+		end
 		local function bare(str: string): string
 			return (string.gsub(str, "<[^>]+>", ""))
 		end
@@ -538,12 +543,8 @@ function Parts.Toolbar(parent)
 				)
 			end
 		end
-		local boxH = if tabular then COUNT_ROW_H else ctrlH
-		if tabular and not full then -- the thin phone toolbar: two count rows shrink to fit its height
-			boxH = math.min(COUNT_ROW_H, math.max(parent.Size.Y.Offset - 4, 20))
-			size = math.min(size, math.max(10, math.floor(boxH / (2 * COUNT_LINE)) - 1))
-		end
 		for _, box in { count, countVals } do
+			box.TextTruncate = Enum.TextTruncate.None
 			box.Size = UDim2.fromOffset(math.max(cw - 8, 0), boxH)
 			box.Position = UDim2.new(1, COUNT_NUDGE, 0, (ctrlH - boxH) / 2)
 			box.TextSize = size
@@ -1966,7 +1967,7 @@ function Parts.Detail(parent)
 					Position = UDim2.fromOffset(rowH + 4, 0),
 					Size = UDim2.fromOffset(lw, rowH),
 				}, 2)
-				Parts.text(r, {
+				local value = Parts.text(r, {
 					Text = st.Value,
 					TextSize = statSize,
 					TextXAlignment = Enum.TextXAlignment.Right,
@@ -1976,6 +1977,24 @@ function Parts.Detail(parent)
 					Position = UDim2.new(1, -8, 0, 0),
 					Size = UDim2.fromOffset(valW, rowH),
 				}, 2)
+				if type(st.Gain) == "string" then -- UPGRADE held: the green "+N" a level-up adds replaces the value
+					local gain = Parts.text(r, {
+						Name = "Gain",
+						Text = st.Gain,
+						TextSize = statSize,
+						TextXAlignment = Enum.TextXAlignment.Right,
+						TextTruncate = Enum.TextTruncate.None,
+						TextColor3 = GAIN_GREEN,
+						Visible = false,
+						AnchorPoint = Vector2.new(1, 0),
+						Position = UDim2.new(1, -8, 0, 0),
+						Size = UDim2.fromOffset(valW, rowH),
+					}, 3)
+					table.insert(previews, function(on: boolean)
+						gain.Visible = on
+						value.Visible = not on
+					end)
+				end
 			end
 			extraH = top + (math.ceil(#list / 2) - 1) * pitch + rowH
 		elseif model.Stepper then

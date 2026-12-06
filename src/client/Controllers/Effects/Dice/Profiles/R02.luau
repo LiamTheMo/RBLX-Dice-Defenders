@@ -341,11 +341,11 @@ R02.beats = {
 			-- comet tail: bright strand + a wider faint one (fan), aimed back along the lane
 			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 3.4, { VIOLET, VIOLET, BASE }, "snap", "linearOut", {
 				count = 1,
-				att_offset = { 0, 0, 1.6 }, -- centre a full half-length (+margin) behind the head: no forward tip
+				att_offset = { 0, 0, 3.65 }, -- centre a full half-length (+margin) behind the head: no forward tip
 				size_keys = { { 0, 3.4 }, { 1, 1.8 } },
 				rate = 40,
 				lifetime = 0.3,
-				emit_dir = "Back",
+				emit_dir = "Front",
 				speed_range = { 8, 12 },
 				spread = 3,
 				squash = -0.3,
@@ -359,13 +359,13 @@ R02.beats = {
 				size_keys = { { 0, 2.8 }, { 1, 1.5 } },
 				rate = 30,
 				lifetime = 0.3,
-				emit_dir = "Back",
+				emit_dir = "Front",
 				speed_range = { 7, 10 },
 				spread = 6,
 				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0.15, 1.6 },
+				att_offset = { 0, 0.15, 3.43 },
 				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),

@@ -125,7 +125,7 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 			count = 1,
 			lifetime = 0.05,
 			rot = { 11, 37 },
-			size_keys = { { 0, 0.7 * k }, { 1, 1.4 * k } },
+			size_keys = { { 0, 1.0 * k }, { 1, 2.0 * k } },
 			alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
 			neon = true,
 		}),
@@ -137,7 +137,7 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 			0,
 			50,
 			3.4 * k,
-			{ BASE, SHADOW, SHADOW },
+			{ LB, SHADOW, SHADOW },
 			"easeOut",
 			"linearOut",
 			{
@@ -155,8 +155,8 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 		"low",
 		0,
 		200,
-		0.8 * math.sqrt(k),
-		{ LB, LB, SHADOW },
+		1.1 * math.sqrt(k),
+		{ LB, LB, LB },
 		"snap",
 		"linearOut",
 		{
@@ -172,11 +172,31 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 	)
 	return {
 		dur_ms = durMs,
-		layers = cat(
-			flash,
-			blades("hit_scratch", sfx, 0, 180, k * 0.65, life, { squash = 0 }), -- sheet: blades 0.9 to 1.4 studs, 0-180 ms
-			{ sparks }
-		),
+		layers = cat(flash, {
+			-- gpt2: FxTex_C02_Scratches2 is the three slanted blades in one sprite (replaces hit_scratch2/3)
+			em(
+				"hit_scratch" .. sfx,
+				"CORE",
+				"C02_Scratches2",
+				"low",
+				0,
+				180,
+				1.6 * k,
+				BLADE,
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = life,
+					speed = 0.01,
+					spread = 0,
+					rot = { 0, 0 },
+					size_keys = { { 0, 1.4 * k }, { 0.4, 2.2 * k }, { 1, 1.8 * k } },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.05 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+		}, { sparks }),
 	}
 end
 
@@ -289,21 +309,33 @@ C02.beats = {
 				}
 			),
 			-- thin ribbon behind the head, starts at 25% of the flight (start_ms 100)
-			em("flight_trail", "SPARKS", "Streak", "low", 100, 300, 3.0, { MB, SHADOW, SHADOW }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.25,
-				speed_range = { 1.5, 3 },
-				spread = 3,
-				squash = -0.5,
-				locked_to_part = true,
-				att_offset = { 0, 0, 1.65 },
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				100,
+				300,
+				3.0,
+				{ MB, SHADOW, SHADOW },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 40,
+					lifetime = 0.25,
+					speed_range = { 0.2, 0.5 },
+					spread = 3,
+					squash = -0.5,
+					locked_to_part = true,
+					att_offset = { 0, 0, 3.68 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			em(
 				"flight_sparks",
 				"SPARKS",
@@ -461,13 +493,13 @@ C02.beats = {
 					role = "DECAL",
 					kind = "decal",
 					tier = "low",
-					texture = "FxTex_Crack",
+					texture = "FxTex_C02_Scratches2",
 					start_ms = 0,
 					dur_ms = 550,
 					curves = curves("outCubic", "snap"),
 					alpha_keys = { { 0, 0.4 }, { 0.4, 0 }, { 1, 0.3 } },
 					colors = { SHADOW },
-					size_studs = { 9, 1, 9 }, -- Crack fills ~40% of its square: ~3.6 studs of scratches
+					size_studs = { 4, 1, 4 }, -- gpt2: Scratches2 sprite fills its square
 					count = 0,
 					anchor = "ground",
 				},

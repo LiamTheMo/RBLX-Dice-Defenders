@@ -191,15 +191,10 @@ local scale = {
 		return { variety = v }
 	end,
 	M03 = function(c)
-		return {
-			gavel = {
-				locks = pick(c, 2, { { 12, 3 } }),
-				lockFor = pick(c, 5, { { 12, 6 }, { 15, 7 } }),
-				coopBonus = ramp(c, 9, 1.00, 0.04),
-				coopSpeed = ramp(c, 9, 0.60, 0.02),
-				coopFor = pick(c, 8, { { 12, 9 }, { 15, 10 } }),
-			},
-		}
+		local g = table.clone(Dice.Types.M03.gavel) -- the co-op stacks (5% / 2.5% per merge, cap 100) do not grow with class
+		g.locks = pick(c, 2, { { 12, 3 } })
+		g.lockFor = pick(c, 5, { { 12, 6 }, { 15, 7 } })
+		return { gavel = g }
 	end,
 	M04 = function(c)
 		return { harlequin = { dice = pick(c, 2, { { 12, 3 } }), coopPips = pick(c, 2, { { 12, 3 } }) } }
@@ -385,13 +380,13 @@ local shown = {
 		return {
 			{ "Duel Locks", v.gavel.locks },
 			{ "Lock Time", v.gavel.lockFor, "s" },
-			{ "Co-op Damage", pct(v.gavel.coopBonus), "%" },
-				{ "Co-op Speed", pct(v.gavel.coopSpeed), "%" },
-				{ "Co-op Time", v.gavel.coopFor, "s" },
+			{ "Merge Damage", pct(v.gavel.coopBonus), "%" },
+			{ "Merge Speed", pct(v.gavel.coopSpeed), "%" },
+			{ "Merge Cap", v.gavel.cap },
 		}
 	end,
 	M04 = function(v)
-		return { { "Duel Targets", v.harlequin.dice }, { "Co-op Pips", v.harlequin.coopPips } }
+		return { { "Duel Targets", v.harlequin.dice }, { "Co-op Pips", "1-" .. v.harlequin.coopPips } }
 	end,
 	M05 = function(v)
 		return { { "Duel Grunts", v.marauder.grunts }, { "Co-op MP", v.marauder.coopMp, " Summons" } }

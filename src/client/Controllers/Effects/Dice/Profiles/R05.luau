@@ -172,8 +172,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 				"linearOut",
 				{
 					count = 1,
-					lifetime = 0.2 + 0.05 * (k - 1) * 2,
-					att_offset = { 0, 1, 0 },
+					lifetime = 0.2 + 0.05 * (k - 1) * 2, -- r12: no y offset, centred on the burst
 					neon = true,
 				}
 			),
@@ -245,7 +244,7 @@ R05.beats = {
 		dur_ms = 400,
 		layers = {
 			-- small gold ball CORE (<= 1.44 so Layers.travelScale does not shrink the shot); halo + three Streak strands ride role SPARKS
-			em("fl_core", "CORE", "HardGlow", "low", 0, 400, 1.44, { GOLD, GOLD, GOLD }, "easeOut", "linearOut", {
+			em("fl_core", "CORE", "R05_GoldOrb2", "low", 0, 400, 1.44, { GOLD, GOLD, GOLD }, "easeOut", "linearOut", {
 				count = 1,
 				size_start = 0.4, -- grows launch -> hit (fix8: stronger growth)
 				rate = 30,
@@ -253,14 +252,14 @@ R05.beats = {
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-				neon = false, -- additive gold over the glow washed the ball to lemon-white
+				neon = true, -- r12: multiply could not lift the orange sprite to gold; additive does
 			}),
 			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.0, { GOLD, GOLD, AMBER }, "snap", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.25,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.8 }, { 0.5, 0.85 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.9 }, { 0.5, 0.93 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("fl_trail", "SPARKS", "Streak", "low", 0, 400, 2.6, { GOLD, GOLD, AMBER }, "linearOut", "linearOut", {
@@ -270,12 +269,12 @@ R05.beats = {
 				rate = 32,
 				lifetime = 0.4,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 5 },
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
 				spread = 6,
 				squash = -0.15, -- fix6: wider comet, not strands
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 1.2 }, -- clear of the head: no forward tip
+				att_offset = { 0, 0, 2.5 }, -- clear of the head: no forward tip
 				neon = true,
 			}),
 			em(
@@ -296,12 +295,12 @@ R05.beats = {
 					rate = 26,
 					lifetime = 0.4,
 					locked_to_part = true,
-					emit_dir = "Back",
-					speed_range = { 3, 5 },
+					emit_dir = "Front",
+					speed_range = { 0.2, 0.5 },
 					spread = 6,
 					squash = -0.15, -- fix6: wider comet, not strands
 					orient = "VelocityParallel",
-					att_offset = { 0, 0.2, 1.05 },
+					att_offset = { 0, 0.2, 1.73 },
 					neon = true,
 				}
 			),
@@ -323,12 +322,12 @@ R05.beats = {
 					rate = 26,
 					lifetime = 0.4,
 					locked_to_part = true,
-					emit_dir = "Back",
-					speed_range = { 3, 5 },
+					emit_dir = "Front",
+					speed_range = { 0.2, 0.5 },
 					spread = 6,
 					squash = -0.15, -- fix6: wider comet, not strands
 					orient = "VelocityParallel",
-					att_offset = { 0, -0.2, 1.05 },
+					att_offset = { 0, -0.2, 1.73 },
 					neon = true,
 				}
 			),

@@ -121,7 +121,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 				count = 1,
 				lifetime = 0.2, -- sheet: lime bloom 0.6 to 1.6, 0-200 ms
 				size_start = 0.6 * k,
-				alpha_keys = { { 0, 0.4 }, { 0.6, 0.65 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(
@@ -210,14 +210,14 @@ C05.beats = {
 				neon = true,
 			}),
 			-- 6 stud tail tapering to ~0, width ~0.6 at the head, behind only
-			em("flight_trail", "SPARKS", "Streak", "low", 0, 170, 6.0, { LIME, MID, BASE }, "snap", "linearOut", {
+			em("flight_trail", "SPARKS", "StreakClean", "low", 0, 170, 6.0, { LIME, MID, BASE }, "snap", "linearOut", {
 				count = 1,
 				rate = 50,
 				lifetime = 0.18,
 				locked_to_part = true,
-				att_offset = { 0, 0, 3.3 },
-				emit_dir = "Back",
-				speed_range = { 1.5, 3 },
+				att_offset = { 0, 0, 6 },
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
 				spread = 4,
 				size_keys = { { 0, 6.0 }, { 0.9, 5.0 }, { 1, 0.5 } },
 				squash = -0.3,

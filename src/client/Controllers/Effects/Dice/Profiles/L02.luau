@@ -19,6 +19,23 @@ L02.name = "Forge"
 L02.palette = { hot = GOLD, mid = MOLTEN, cool = BASE }
 
 -- Emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, orient, att_offset, ...).
+-- Floating text label (schema-2 text layer): the text is ctx.badgeText (server pip count), none without it.
+local function tx(id: string, at: number, dur: number, color: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.0, rise, 2.0 },
+		count = 0,
+		anchor = "die",
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -179,6 +196,12 @@ local function hit(sfx: string, p: { number })
 		glow("hit_glow" .. sfx, "low", 0, p[7], p[6]),
 	}
 	if p[8] == 0 then
+		table.insert(
+			layers,
+			dc("hit_ring_normal", "RING", "RingThin", "full", 0, 280, 2.6, { MOLTEN, MOLTEN, BASE }, "linearOut", {
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+			})
+		)
 		table.insert(layers, drops("hit_drops", 200, 100, 12, { 4, 9 }, { lifetime = 0.22 }))
 		return { dur_ms = 300, layers = layers }
 	end
@@ -274,47 +297,64 @@ L02.beats = {
 			em(
 				"flight_core",
 				"CORE",
-				"Chip",
+				"L02_Diamond2",
 				"low",
 				0,
 				533,
-				1.4,
-				{ "#FFB020", "#FF9A10", MOLTEN },
+				1.8,
+				{ GOLD, GOLD, GOLD },
 				"easeOut",
 				"linearOut",
 				{
 					rate = 40,
 					count = 1,
 					lifetime = 0.2,
-					size_start = 1.2,
-					squash = 0.15,
-					rot = { 44, 46 },
+					size_start = 1.6,
+					squash = 0,
+					rot = { 0, 0 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					speed = 1.5,
+					spread = 0,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
 				}
 			),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 533, 1.5, BODY, "linearOut", "linearOut", {
-				rate = 60,
-				count = 1,
-				lifetime = 0.3,
-				size_start = 1.5,
-				speed = { 1, 3 },
-				spread = 5,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				att_offset = { 0, 0.22, 0.5 },
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.45 }, { 1, 1 } },
-			}),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				533,
+				3.0,
+				{ GOLD, GOLD, MOLTEN },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 60,
+					count = 1,
+					lifetime = 0.3,
+					size_start = 3.0,
+					speed = { 1, 3 },
+					spread = 5,
+					squash = -0.6,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					att_offset = { 0, 0.22, 3.9 },
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.45 }, { 1, 1 } },
+				}
+			),
 			em(
 				"flight_trail2",
-				"TRAIL",
+				"SPARKS",
 				"Streak",
 				"full",
 				0,
 				533,
-				1.3,
+				2.6,
 				{ MOLTEN, MOLTEN, BASE },
 				"linearOut",
 				"linearOut",
@@ -322,14 +362,14 @@ L02.beats = {
 					rate = 60,
 					count = 1,
 					lifetime = 0.3,
-					size_start = 1.3,
+					size_start = 2.6,
 					speed = { 1, 3 },
 					spread = 5,
 					squash = -0.6,
 					orient = "VelocityParallel",
 					aim = true,
-					emit_dir = "Back",
-					att_offset = { 0, -0.22, 0.5 },
+					emit_dir = "Front",
+					att_offset = { 0, -0.22, 3.38 },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.5 }, { 1, 1 } },
 				}
 			),
@@ -340,7 +380,7 @@ L02.beats = {
 				"full",
 				0,
 				533,
-				2.5,
+				1.5,
 				{ MOLTEN, MOLTEN, BASE },
 				"linearOut",
 				"linear",
@@ -348,9 +388,9 @@ L02.beats = {
 					rate = 24,
 					count = 1,
 					lifetime = 0.25,
-					size_start = 2.0,
+					size_start = 1.2,
 					locked_to_part = true,
-					alpha_keys = SOFT(0.15, 0.3, 1),
+					alpha_keys = SOFT(0.55, 0.7, 1),
 				}
 			),
 			em("flight_sparks", "SPARKS", "Ember", "full", 0, 533, 0.8, BODY, "linearOut", "linearOut", {
@@ -374,11 +414,12 @@ L02.beats = {
 	ability = {
 		{
 			name = "pip_fill",
-			dur_ms = 150,
+			dur_ms = 400,
 			layers = {
 				flash("pip_flash", 0, 60, 3.5),
 				glow("pip_halo", "low", 0, 120, 5),
 				drops("pip_drops", 0, 120, 10, { 6, 12 }, { emit_dir = "Top", spread = 30, lifetime = 0.25 }),
+				tx("pip_count", 0, 400, HOT, 0.9), -- "n/4": the server's merge count toward the next free die
 			},
 		},
 		{

@@ -105,20 +105,20 @@ local function hit(sfx: string, k: number, sparks: number)
 			em(
 				"hit_glow" .. sfx,
 				"GLOW",
-				"SoftGlow",
+				"C07_EmberBloom2",
 				"low",
 				0,
 				300,
 				2 * k,
-				{ CORE, ARC, AMBER },
+				{ ARC, ARC, AMBER }, -- gpt2: sprite carries its own bright centre and ember dots
 				"outCubic",
 				"linearOut",
 				{
-					count = 2,
+					count = 1,
 					lifetime = 0.3,
 					size_keys = { { 0, 0.9 * k }, { 0.75, 3.2 * k }, { 1, 2.6 * k } }, -- sheet: round bloom to 3.2
 					alpha_keys = { { 0, 0.1 }, { 0.6, 0.25 }, { 1, 0.6 } },
-					neon = true,
+					neon = false,
 				}
 			),
 			em(
@@ -129,7 +129,7 @@ local function hit(sfx: string, k: number, sparks: number)
 				30,
 				300,
 				1.4,
-				{ EDGE, EDGE, "#C85A00" },
+				{ AMBER, EDGE, EDGE },
 				"linearOut",
 				"linearOut",
 				{
@@ -138,7 +138,7 @@ local function hit(sfx: string, k: number, sparks: number)
 					speed_range = { 4, 8 }, -- sheet: a few small embers, not long spokes
 					spread = 180,
 					drag = 4,
-					size_keys = { { 0, 2.0 }, { 1, 0.6 } },
+					size_keys = { { 0, 2.4 }, { 1, 0.9 } },
 					alpha_keys = { { 0, 0.05 }, { 0.7, 0.35 }, { 1, 1 } },
 					neon = true,
 				}
@@ -194,40 +194,52 @@ C07.beats = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
 			-- the smear was a kind=trail ribbon (flat hard bar): now a soft Streak emitter
-			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { "#FFF8A0", CORE, ARC }, "snap", "linearOut", {
+			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { CORE, CORE, ARC }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.1 }, { 0.9, 0.15 }, { 1, 0.2 } },
-				neon = true,
+				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 0.15 } },
+				neon = false, -- gpt2: additive core + glow + smear summed to near-white at 91-111 ms
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 150, 3.4, HALO, "snap", "linearOut", {
-				size_keys = { { 0, 3.4 }, { 1, 3.0 } },
+				size_keys = { { 0, 3.2 }, { 1, 3.2 } },
 				count = 1,
 				rate = 25,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.2 }, { 0.6, 0.25 }, { 1, 0.28 } },
+				alpha_keys = { { 0, 0.45 }, { 0.6, 0.5 }, { 1, 0.55 } },
 				neon = true,
 			}),
-			em("flight_smear", "SPARKS", "Streak", "low", 0, 150, 2.4, { CORE, AMBER, EDGE }, "snap", "linearOut", {
-				size_keys = { { 0, 2.8 }, { 1, 2.4 } },
-				count = 1,
-				rate = 60,
-				lifetime = 0.2,
-				locked_to_part = true,
-				att_offset = { 0, 0, 1.55 },
-				speed_range = { 2, 4 },
-				spread = 5,
-				squash = -0.15,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.2 }, { 0.8, 0.4 }, { 1, 0.6 } },
-				neon = true,
-			}),
+			em(
+				"flight_smear",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				0,
+				150,
+				2.4,
+				{ ARC, AMBER, EDGE },
+				"snap",
+				"linearOut",
+				{
+					size_keys = { { 0, 2.8 }, { 1, 2.4 } },
+					count = 1,
+					rate = 60,
+					lifetime = 0.2,
+					locked_to_part = true,
+					att_offset = { 0, 0, 2.69 },
+					speed_range = { 0.2, 0.5 },
+					spread = 5,
+					squash = -0.15,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 0.8, 0.4 }, { 1, 0.6 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {

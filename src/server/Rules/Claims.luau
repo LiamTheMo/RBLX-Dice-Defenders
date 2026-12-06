@@ -10,6 +10,7 @@ local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Quests = require(script.Parent.Quests)
@@ -67,7 +68,7 @@ local function masteryId(id: string): (string?, number?)
 	return die, level
 end
 
--- "Quest", "Login", "Milestone", "Achievement", "Mastery", or nil for an unknown id.
+-- "Quest", "Login", "Milestone", "RankReward", "Achievement", "Mastery", or nil for an unknown id.
 function Claims.Kind(id: any): string?
 	if type(id) ~= "string" then
 		return nil
@@ -77,6 +78,8 @@ function Claims.Kind(id: any): string?
 		return "Login"
 	elseif Milestones.ById[id] then
 		return "Milestone"
+	elseif RankRewards.ById[id] then
+		return "RankReward"
 	elseif Achievements.ById[id] then
 		return "Achievement"
 	elseif masteryId(id) then
@@ -151,11 +154,15 @@ function Claims.Claim(profile: any, id: any, now: any): (boolean, string?, any?)
 		return Quests.Claim(profile, id, now)
 	elseif kind == "Login" then
 		return claimLogin(profile, now)
-	elseif kind == "Milestone" then
-		local m = Milestones.ById[id]
+	elseif kind == "Milestone" or kind == "RankReward" then
+		-- rank rewards (Config/RankRewards, paid at a DR) share the play milestones' flags; the ids never clash
+		local m = Milestones.ById[id] or RankRewards.ById[id]
+		local reached = if kind == "Milestone"
+			then m.Reachable and profile.BestWave >= m.Wave
+			else profile.Rating.DR >= m.DR
 		if profile.Milestones[id] then
 			return false, "AlreadyClaimed"
-		elseif not m.Reachable or profile.BestWave < m.Wave then
+		elseif not reached then
 			return false, "NotComplete"
 		end
 		local bundle = m.Reward
@@ -195,7 +202,7 @@ end
 -- Lobby display for the Meta push. Arrays only, read-only:
 --   Login = {Streak, ClaimedToday, NextClaimAt, NextDay?}: Streak counts the days of
 --     the current cycle already claimed, NextDay the calendar day a claim now pays
---   Milestones = {{Id, Claimed, Claimable}}, Achievements = {{Id, Progress, Claimed}}
+--   Milestones, RankRewards = {{Id, Claimed, Claimable}}, Achievements = {{Id, Progress, Claimed}}
 --   Mastery = {{Id, Level, Xp, XpGoal, Claimed = {levels}}} for owned dice, by Id
 function Claims.View(profile: any, now: number)
 	local login, today = profile.Login, Quests.Day(now)
@@ -210,6 +217,15 @@ function Claims.View(profile: any, now: number)
 			Claimed = claimed,
 			Claimable = not claimed and m.Reachable and profile.BestWave >= m.Wave,
 		})
+	end
+
+	local rankRewards = {}
+	for _, r in RankRewards.List do
+		local claimed = profile.Milestones[r.Id] == true
+		table.insert(
+			rankRewards,
+			{ Id = r.Id, Claimed = claimed, Claimable = not claimed and profile.Rating.DR >= r.DR }
+		)
 	end
 
 	local achievements = {}
@@ -247,6 +263,7 @@ function Claims.View(profile: any, now: number)
 			NextDay = if open then streak + 1 else nil,
 		},
 		Milestones = milestones,
+		RankRewards = rankRewards,
 		Achievements = achievements,
 		Mastery = mastery,
 	}

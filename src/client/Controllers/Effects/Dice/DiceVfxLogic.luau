@@ -330,6 +330,7 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 			attOffset = l.att_offset,
 			aim = l.aim,
 			upright = l.upright,
+			flipbook = l.flipbook,
 			lightEmission = l.light_emission or if l.neon == false then 0 else 1,
 			size = keysFromCurve(l.curves.size, l.size_start or 0, s[1], KEYS),
 			transparency = keysFromCurve(l.curves.alpha, 1, 0, KEYS, nil, 0, 1),

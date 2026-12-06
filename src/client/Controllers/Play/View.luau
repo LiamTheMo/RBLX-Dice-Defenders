@@ -1,6 +1,6 @@
 -- Play menu view, two pages in the shared window's content box (the Shell draws the title, close X and the WORLDS / 1v1 tabs):
 --   WORLDS: world banner cards | first-time milestones | selected world, repeat rewards, START
---   1v1:    rank ladder | your record | your rank, DR, progress, streak, 1V1 RANKED ready button
+--   1v1:    trophy road (scrolls) | your record | your rank, DR, progress, streak, 1V1 RANKED ready button
 -- Visual only. Design px under the shell's UIScale; one layout path from the slot's Size offset (1068 x 507 at the Full tier,
 -- smaller on phones, where the lists and the right column scroll). Fixed-shape art is drawn whole at its native aspect.
 -- View.new(slot) -> :SetPage(1|2) :SetWorlds(list) :SetSelected(id) :SetMilestones(rows) :SetRepeat(tiles, boss)
@@ -236,10 +236,15 @@ local function header(pnl, text: string, w: number)
 	-- trophy + title are one group, centred in the panel and never starting left of its edge
 	local start = math.max(4, (w - (ts + 6 + tw)) / 2)
 	icon(pnl, PlaySprites.Trophy, start + ts / 2, HEAD_H / 2, ts, ts)
-	label(
-		pnl,
-		{ Name = "Title", Text = text, Size = size, Fixed = true, X = start + ts + 6 + tw / 2, Y = HEAD_H / 2, W = tw + 12 }
-	)
+	label(pnl, {
+		Name = "Title",
+		Text = text,
+		Size = size,
+		Fixed = true,
+		X = start + ts + 6 + tw / 2,
+		Y = HEAD_H / 2,
+		W = tw + 12,
+	})
 end
 
 -- WORLDS: left column ---------------------------------------------------------------------------------------
@@ -373,10 +378,55 @@ local function chipArt(chip)
 		return QuestLogic.dieArt(chip.Id or "")
 	elseif chip.Kind == "Item" then
 		return BagSprites["Mat" .. tostring(chip.Id)] or Sprites.Gem
+	elseif chip.Kind == "Xp" then
+		return Q.BadgeXp
 	elseif chip.Kind == "RandomDie" then
 		return BagSprites["RandomDie" .. tostring(chip.Id)] or Sprites.Icon.Roll, nil
 	end
 	return Sprites.Gem
+end
+
+-- Reward chips (icon + amount) spread evenly between x0 and x1 on the line y = ly.
+local function layoutChips(strip, chips, x0: number, x1: number, ly: number, isz: number, line: number, z: number, tint)
+	local items, used = {}, 0
+	for i, chip in chips do
+		local img = make("ImageLabel", {
+			Name = "Chip" .. i,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Size = UDim2.fromOffset(isz, isz),
+			ZIndex = z,
+		}, strip)
+		local art, artTint = chipArt(chip)
+		Parts.image(img, art)
+		img.ScaleType = Enum.ScaleType.Fit
+		img.ImageColor3 = artTint or WHITE
+		local txt = label(strip, {
+			Name = "Amount" .. i,
+			Text = chip.Text,
+			Size = line,
+			Fixed = true,
+			AX = 0,
+			X = 0,
+			Y = ly,
+			W = 400, -- wide, so the real rendered width (TextBounds) can be read
+			Color = tint,
+			Stroke = 2,
+			Z = z,
+		})
+		local tw = if txt.TextBounds.X > 0 then txt.TextBounds.X else measure(chip.Text, line) * 1.12
+		items[i] = { img = img, txt = txt, tw = tw }
+		used += isz + 3 + tw
+	end
+	local gap = (x1 - x0 - used) / (#items + 1) -- the same space before the first chip, between chips and after the last
+	local left = x0
+	for _, it in items do
+		left += gap
+		it.img.Position = UDim2.fromOffset(round(left), round(ly))
+		it.txt.Position = UDim2.fromOffset(round(left + isz + 3), round(ly))
+		it.txt.Size = UDim2.fromOffset(round(it.tw) + 2, it.txt.Size.Y.Offset)
+		left += isz + 3 + it.tw
+	end
 end
 
 local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, hitMin: number)
@@ -453,47 +503,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 		})
 	end
 	local ly = if R.narrow then h * 0.74 else h / 2 -- the rewards' line
-	local line, isz = R.line, R.isz
-	local x0, x1 = R.dx + 3, w - 4 -- the free span between the divider and the frame
-	local items, used = {}, 0
-	for i, chip in row.Chips do
-		local img = make("ImageLabel", {
-			Name = "Chip" .. i,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Size = UDim2.fromOffset(isz, isz),
-			ZIndex = z,
-		}, strip)
-		local art, artTint = chipArt(chip)
-		Parts.image(img, art)
-		img.ScaleType = Enum.ScaleType.Fit
-		img.ImageColor3 = artTint or WHITE
-		local txt = label(strip, {
-			Name = "Amount" .. i,
-			Text = chip.Text,
-			Size = line,
-			Fixed = true,
-			AX = 0,
-			X = 0,
-			Y = ly,
-			W = 400, -- wide, so the real rendered width (TextBounds) can be read
-			Color = tint,
-			Stroke = 2,
-			Z = z,
-		})
-		local tw = if txt.TextBounds.X > 0 then txt.TextBounds.X else measure(chip.Text, line) * 1.12
-		items[i] = { img = img, txt = txt, tw = tw }
-		used += isz + 3 + tw
-	end
-	local gap = (x1 - x0 - used) / (#items + 1) -- the same space before the first chip, between chips and after the last
-	local left = x0
-	for _, it in items do
-		left += gap
-		it.img.Position = UDim2.fromOffset(round(left), round(ly))
-		it.txt.Position = UDim2.fromOffset(round(left + isz + 3), round(ly))
-		it.txt.Size = UDim2.fromOffset(round(it.tw) + 2, it.txt.Size.Y.Offset)
-		left += isz + 3 + it.tw
-	end
+	layoutChips(strip, row.Chips, R.dx + 3, w - 4, ly, R.isz, R.line, z, tint)
 end
 
 -- Row layout: the WAVE size (the widest "WAVE n" fits the 76 px CLAIM slot) and the amount / icon size are shared by every row.
@@ -561,7 +571,8 @@ function View:_buildMid(pnl)
 	local rh = if narrow then 76 else 58 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
 	local list = scroll(pnl, "Rows", 6, HEAD_H, w - 12, listH)
 	list.ScrollBarThickness = 4
-	local R = rowRoles(rows, if L.h < 440 and hasClaim and not narrow then rw - 84 else rw, rh, hasClaim, L.h < 440, narrow) -- phones: CLAIM takes the right 84 px
+	local R =
+		rowRoles(rows, if L.h < 440 and hasClaim and not narrow then rw - 84 else rw, rh, hasClaim, L.h < 440, narrow) -- phones: CLAIM takes the right 84 px
 	local pitch = rh + 7
 	local hitMin = math.ceil(44 / K)
 	for i, row in rows do
@@ -984,10 +995,217 @@ end
 
 -- 1v1 ---------------------------------------------------------------------------------------------------------
 
+-- 1v1 trophy road, a vertical timeline in the middle panel: the future (highest DR) at the top, the past at the bottom, a spine
+-- down the left with a node per step (a rank shield on every tier), and a reward card beside each node. The spine is orange
+-- from the player's own step down. The list opens centred on that step (and again every time the menu is reopened).
+-- The road has 150 steps, so only the rows near the visible part are built; the rest are built as the list scrolls.
+local NODE_H, MILE_H, ROAD_GAP = 66, 96, 8
+function View:_buildRoad(mid, tint)
+	local L = self._L
+	local w = L.mid
+	header(mid, "TROPHY ROAD", w)
+	local rows = self._road
+	local viewH = L.h - HEAD_H - 6
+	local list = scroll(mid, "Road", 6, HEAD_H, w - 12, viewH)
+	local lw = w - 12
+	local spineX, cardX = 34, 66
+	local cardW = lw - cardX - 10
+	local z0 = list.ZIndex + 1
+	local order, total = {}, 6 -- top-down: the last (highest DR) row first
+	for k = 1, #rows do
+		local row = rows[#rows - k + 1]
+		local h = if row.Milestone then MILE_H else NODE_H
+		order[k] = { row = row, y = total, h = h }
+		total += h + ROAD_GAP
+	end
+	local canvasH = total + 4
+	local spine = make("Frame", {
+		Name = "Spine",
+		BackgroundColor3 = Color3.fromRGB(58, 60, 78),
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromOffset(spineX, 0),
+		Size = UDim2.fromOffset(6, canvasH),
+		ZIndex = z0,
+	}, list)
+	make("UICorner", { CornerRadius = UDim.new(0, 3) }, spine)
+	local focus
+	for _, item in order do
+		if item.row.Current then
+			focus = item.y + item.h / 2
+			make("Frame", { -- the part of the spine already travelled
+				Name = "Travelled",
+				BackgroundColor3 = ORANGE,
+				BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromOffset(spineX, focus),
+				Size = UDim2.fromOffset(6, canvasH - focus),
+				ZIndex = z0 + 1,
+			}, list)
+		end
+	end
+
+	-- One step: a holder at its slot with the node and the card inside.
+	local function buildStep(item)
+		local row, h = item.row, item.h
+		local claim, claimed, locked = row.State == "Claimable", row.State == "Claimed", row.State == "Locked"
+		local rank = tint(row.Rank)
+		local holder = make("Frame", {
+			Name = "Step" .. row.Id,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, item.y),
+			Size = UDim2.fromOffset(lw, h),
+			ZIndex = z0,
+		}, list)
+		local cy = h / 2
+		local nodeStroke = if claim then GLOW_IN elseif claimed or row.Current then ORANGE else Chrome.PanelRim
+		local nd = if row.Milestone then 52 else 24
+		local node = make("Frame", {
+			Name = "Node",
+			BackgroundColor3 = Color3.fromRGB(26, 28, 44),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(spineX, round(cy)),
+			Size = UDim2.fromOffset(nd, nd),
+			ZIndex = z0 + 2,
+		}, holder)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, node)
+		make("UIStroke", { Color = nodeStroke, Thickness = if row.Current or claim then 4 else 3 }, node)
+		if row.Milestone then
+			local shield = icon(node, emblem(row.Art), nd / 2, nd / 2, 38, 42, node.ZIndex + 1)
+			shield.ImageTransparency = if locked then 0.45 else 0
+		elseif claimed then
+			icon(node, Shared.Tick, nd / 2, nd / 2, 16, 16, node.ZIndex + 1)
+		end
+		local strip = Chrome.strip(holder, {
+			Name = "Card" .. row.Id,
+			Position = UDim2.fromOffset(cardX, 0),
+			Size = UDim2.fromOffset(cardW, h),
+			ZIndex = z0 + 1,
+		})
+		local z = strip.ZIndex + 1
+		strip.UIStroke.Color = if row.Current then ORANGE elseif claim then GLOW_IN else Chrome.PanelRim
+		if claim then
+			bloom(holder, cardX, 0, cardW, h, 10, z0)
+		end
+		local lineY = if row.Milestone then 46 else 20
+		if row.Milestone then
+			label(strip, {
+				Name = "Name",
+				Text = row.Name,
+				Size = 26,
+				AX = 0,
+				X = 12,
+				Y = 22,
+				W = cardW - 110,
+				Color = if locked then rank:Lerp(Color3.fromRGB(90, 90, 100), 0.5) else rank,
+				Z = z,
+			})
+		end
+		icon(strip, PlaySprites.Trophy, 21, lineY, 18, 18, z)
+		label(strip, {
+			Name = "Dr",
+			Text = if row.DR == 0 then "START" else `{PlayLogic.short(row.DR)} DR`,
+			Size = if row.Milestone then 18 else 22,
+			AX = 0,
+			X = 36,
+			Y = lineY,
+			W = 80,
+			Color = if locked then GREY else WHITE,
+			Stroke = 2,
+			Z = z,
+		})
+		if row.RankUp then
+			label(
+				strip,
+				{
+					Name = "RankUp",
+					Text = "NEW RANK",
+					Size = 14,
+					Fixed = true,
+					X = 140,
+					Y = lineY,
+					W = 80,
+					Color = rank,
+					Stroke = 2,
+					Z = z,
+				}
+			)
+		end
+		if row.Current then
+			label(
+				strip,
+				{ Name = "YouTag", Text = "YOU", Size = 16, Fixed = true, X = 206, Y = lineY, W = 44, Stroke = 2, Z = z }
+			)
+		end
+		local bx, by = cardW - 48, if row.Milestone then 24 else 21
+		if claim then
+			local hit = make("ImageButton", {
+				Name = "Claim",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(round(bx), by),
+				Size = UDim2.fromOffset(78, math.max(34, math.ceil(44 / K))),
+				ZIndex = z + 1,
+			}, strip)
+			Parts.interact(hit)
+			local visual = Parts.button(hit, {
+				Name = "Visual",
+				Style = "Green",
+				Label = "CLAIM",
+				TextSize = 20,
+				Size = UDim2.fromOffset(76, 34),
+				Enabled = not row.Busy,
+			})
+			visual.AnchorPoint = Vector2.new(0.5, 0.5)
+			visual.Position = UDim2.fromScale(0.5, 0.5)
+			visual.Interactable = false
+			visual.Selectable = false
+			visual.Label.TextTruncate = Enum.TextTruncate.None
+			hit.Activated:Connect(function()
+				if self._onRankClaim then
+					self._onRankClaim(row)
+				end
+			end)
+		elseif claimed then
+			icon(strip, Shared.Tick, bx, by, 26, 26, z).Name = "Tick"
+		elseif locked then
+			icon(strip, Shared.Padlock, bx, by, 26, 26, z).Name = "Padlock"
+		end
+		if #row.Chips > 0 then
+			layoutChips(strip, row.Chips, 8, cardW - 8, h - 21, 20, 16, z, if locked then GREY else WHITE)
+		end
+		return holder
+	end
+
+	-- Builds the steps within a screen of the view and drops the ones further than that.
+	local built = {}
+	local function populate()
+		local top = list.CanvasPosition.Y
+		for i, item in order do
+			local near = item.y + item.h >= top - viewH and item.y <= top + 2 * viewH
+			local far = item.y + item.h < top - 2 * viewH or item.y > top + 3 * viewH
+			if near and not built[i] then
+				built[i] = buildStep(item)
+			elseif far and built[i] then
+				built[i]:Destroy()
+				built[i] = nil
+			end
+		end
+	end
+
+	list.CanvasSize = UDim2.fromOffset(0, canvasH)
+	if focus then
+		list.CanvasPosition = Vector2.new(0, math.clamp(focus - viewH / 2, 0, math.max(0, canvasH - viewH)))
+	end
+	populate()
+	list:GetPropertyChangedSignal("CanvasPosition"):Connect(populate)
+	self._scrolls.Road = list
+end
+
 function View:_buildRanks()
 	local L = self._L
-	local left = panel(self, "RanksPanel", 0, L.lw)
-	local mid = panel(self, "RecordPanel", L.midX, L.mid)
+	local left = panel(self, "RecordPanel", 0, L.lw)
+	local mid = panel(self, "RoadPanel", L.midX, L.mid)
 	local right = panel(self, "RankPanel", L.rightX, L.rw)
 	local rating = self._rating -- RatingLogic.rating(snap.Rating), nil on an old snapshot
 	local mine = if rating then rating.Rank else "Bronze"
@@ -995,60 +1213,12 @@ function View:_buildRanks()
 		local c = RatingLogic.rankColor(rank)
 		return Color3.fromRGB(c[1], c[2], c[3])
 	end
-	-- rank ladder: the three ranks, the player's own highlighted and tagged YOU
 	local ranks = PlayLogic.RANKS
 	local tier = if rating then rating.Tier else 1
-	local y0, rgap = if L.h < 440 then 12 else 27, if L.h < 440 then 8 else 13
-	local ch = math.clamp(math.floor((L.h - 2 * y0 - (#ranks - 1) * rgap) / #ranks), 40, 112) -- 112 at Full; shorter on phones
-	local cw = L.lw - 24
-	for i, rk in ranks do
-		local y = y0 + (i - 1) * (ch + rgap)
-		local sel = rk.Id == mine
-		if sel then
-			bloom(left, 12, y, cw, ch, 10, left.ZIndex + 1)
-		end
-		local card = Chrome.strip(left, {
-			Name = "Rank_" .. rk.Id,
-			Position = UDim2.fromOffset(12, y),
-			Size = UDim2.fromOffset(cw, ch),
-			ZIndex = left.ZIndex + 2,
-			Radius = 12,
-		})
-		card.UIStroke.Color = if sel then ORANGE else Chrome.PanelRim
-		local art = emblem(rk.Art .. "1") -- the ladder shows each rank at Tier I; your own tier is on the right
-		local sw = math.min((ch - 16) * art.Size.X / art.Size.Y, cw * 0.3) -- narrow phone cards: the shield leaves the name room
-		local sh = sw * art.Size.Y / art.Size.X
-		icon(card, art, 10 + sw / 2, ch / 2, sw, sh, card.ZIndex + 1)
-		local tx = 10 + sw + 12
-		local tagW = if sel then 46 else 0
-		local nameW = cw - tx - 12 - tagW
-		label(card, {
-			Name = "Name",
-			Text = rk.Name,
-			Size = math.min(36, math.floor(ch * 0.4)),
-			Min = 8, -- label() shrinks the name to its box (floor 8), never cuts it
-			AX = 0,
-			X = tx,
-			Y = ch / 2,
-			W = nameW + 6,
-			Color = tint(rk.Id),
-		})
-		if sel then
-			label(card, {
-				Name = "YouTag",
-				Text = "YOU",
-				Size = 16,
-				Fixed = true,
-				X = cw - 12 - tagW / 2,
-				Y = ch / 2,
-				W = tagW,
-				Stroke = 2,
-			})
-		end
-	end
+	self:_buildRoad(mid, tint)
 	-- record: wins / losses / best streak
-	header(mid, "YOUR RECORD", L.mid)
-	local rec = scroll(mid, "Record", 0, HEAD_H, L.mid, L.h - HEAD_H)
+	header(left, "YOUR RECORD", L.lw)
+	local rec = scroll(left, "Record", 0, HEAD_H, L.lw, L.h - HEAD_H)
 	local rows = {
 		{ "WINS", if rating then rating.Wins else 0 },
 		{ "LOSSES", if rating then rating.Losses else 0 },
@@ -1064,7 +1234,7 @@ function View:_buildRanks()
 			AX = 0,
 			X = 14,
 			Y = ry + rowH / 2,
-			W = L.mid * 0.6,
+			W = L.lw * 0.6,
 			Color = GREY,
 			Stroke = 2,
 		})
@@ -1073,9 +1243,9 @@ function View:_buildRanks()
 			Text = tostring(r[2]),
 			Size = 24,
 			AX = 0,
-			X = L.mid * 0.66,
+			X = L.lw * 0.66,
 			Y = ry + rowH / 2,
-			W = L.mid * 0.3,
+			W = L.lw * 0.3,
 		})
 	end
 	local noteY = 8 + #rows * rowH + 14
@@ -1085,9 +1255,9 @@ function View:_buildRanks()
 		Size = 16,
 		Fixed = true,
 		Color = GREY,
-		X = L.mid / 2,
+		X = L.lw / 2,
 		Y = noteY + 30,
-		W = L.mid - 28,
+		W = L.lw - 28,
 		H = 60,
 		Stroke = 2,
 	})
@@ -1258,10 +1428,11 @@ function View:_build()
 		self:_buildRight(panel(self, "WorldPanel", L.rightX, L.rw))
 	end
 	for name, s in self._scrolls do
-		if keep[name] then
+		if keep[name] and not (name == "Road" and self._recenter) then
 			s.CanvasPosition = keep[name]
 		end
 	end
+	self._recenter = false
 end
 
 -- Setters arrive together on every render: one rebuild per frame.
@@ -1279,7 +1450,7 @@ end
 function View.new(slot)
 	local self = setmetatable({}, View)
 	self._conns, self._scrolls = {}, {}
-	self._page, self._worlds, self._selected, self._rows = 1, {}, nil, {}
+	self._page, self._worlds, self._selected, self._rows, self._road = 1, {}, nil, {}, {}
 	self._tiles, self._boss, self._startState = {}, nil, "Disabled"
 	self._duel, self._ratingRaw, self._rating = { State = "Disabled", Label = "FIND MATCH" }, nil, nil
 	self._root = make(
@@ -1348,6 +1519,24 @@ function View:SetMilestones(rows)
 	self:_queue()
 end
 
+-- rows = PlayLogic.rankRoad
+function View:SetRoad(rows)
+	local parts = table.create(#rows)
+	for i, r in rows do -- every render sends the road: rebuild only when something on it changed
+		parts[i] = `{r.Id}{r.State}{if r.Current then "*" else ""}{if r.Busy then "!" else ""}`
+	end
+	local key = table.concat(parts, ",")
+	self._road = rows
+	if key ~= self._roadKey then
+		self._roadKey = key
+		self:_queue()
+	end
+end
+
+function View:OnRankClaim(cb)
+	self._onRankClaim = cb
+end
+
 function View:SetRepeat(tiles, boss: string?)
 	self._tiles, self._boss = tiles, boss
 	self:_queue()
@@ -1410,9 +1599,16 @@ function View:OnClaim(cb)
 end
 
 function View:SetScroll(y: number)
-	for _, s in self._scrolls do
-		s.CanvasPosition = Vector2.new(0, y)
+	for name, s in self._scrolls do
+		if name ~= "Road" then -- the trophy road reopens on the player's own step instead (RecenterRoad)
+			s.CanvasPosition = Vector2.new(0, y)
+		end
 	end
+end
+
+function View:RecenterRoad()
+	self._recenter = true
+	self:_queue()
 end
 
 function View:Destroy()

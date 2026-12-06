@@ -28,6 +28,7 @@ local Dice = require(script.Parent.Parent.Config.Dice)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
@@ -180,6 +181,13 @@ function Catalog.Build(now: number?)
 				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
 			end
 			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = lines }
+		end),
+		RankRewards = map(RankRewards.List, function(r)
+			local lines = Rewards.Lines(r.Reward)
+			for rarity, n in r.Random or {} do
+				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+			end
+			return { Id = r.Id, DR = r.DR, Rewards = lines }
 		end),
 		Achievements = map(Achievements.List, function(a)
 			return {

@@ -93,8 +93,8 @@ local function glow(id: string, tier: string, at: number, dur: number, s: number
 end
 
 -- Flash: SoftGlow tinted to the die colour, alpha capped near 0.7 (no white blob).
-local function flash(id: string, at: number, dur: number, s: number)
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { HI, TEAL }, "easeOut", "decay", {
+local function flash(id: string, at: number, dur: number, s: number, tex: string?)
+	return em(id, "FLASH", tex or "SoftGlow", "low", at, dur, s, { HI, TEAL }, "easeOut", "decay", {
 		count = 1,
 		lifetime = 0.1,
 		size_start = 0.5 * s,
@@ -137,8 +137,16 @@ end
 -- Sizes are peaks in studs: boss > heavy > normal clearly. Rings end well inside the frame (<= 50%).
 local function hit(sfx: string, p: { number }, ring2: number): { [string]: any }
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 150, p[2] * 2.2),
-		ring("hit_ring" .. sfx, "Shockwave", "low", 100, p[4], p[3], { colors = { TEAL, TEAL, DEEP } }),
+		flash("hit_flash" .. sfx, 0, 150, p[2] * 2.2, "E02_MirrorDiamond2"), -- fix12: diamond shard flash, not a plain blob
+		ring(
+			"hit_ring" .. sfx,
+			"Shockwave",
+			"low",
+			100,
+			p[4],
+			p[3],
+			{ colors = { TEAL, TEAL, DEEP }, att_offset = { 0, 0.3, 0 } }
+		),
 		glow("hit_faint" .. sfx, "full", 200, p[6], p[5], { alpha_keys = SOFT(0.7, 0.8, 1) }),
 	}
 	if ring2 == 0 then
@@ -212,22 +220,34 @@ E02.beats = {
 	flight = {
 		dur_ms = 500,
 		layers = {
-			em("orb", "CORE", "HardGlow", "low", 0, 500, 1.6, { HI, TEAL, DEEP }, "snap", "linearOut", {
-				count = 1,
-				rate = 24,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 1.8, GLOWC, "linearOut", "linear", {
+			em(
+				"orb",
+				"CORE",
+				"E02_MirrorDiamond2",
+				"low",
+				0,
+				500,
+				1.6,
+				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 24,
+					lifetime = 0.12,
+					locked_to_part = true,
+					squash = 0,
+					alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+					neon = false,
+				}
+			),
+			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 2.4, GLOWC, "linearOut", "linear", {
 				count = 1,
 				rate = 16,
 				lifetime = 0.22,
-				size_start = 1.8,
+				size_start = 2.4,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.3, 0.5, 1),
+				alpha_keys = SOFT(0.2, 0.4, 1), -- fix12: stronger cyan halo behind the gem
 			}),
 			-- Core of the tail: hot thin Back-only line right behind the orb (id kept for the study id list).
 			em("streak", "SPARKS", "HardGlow", "full", 0, 500, 0.45, RAMP, "linearOut", "linearOut", {
@@ -247,13 +267,13 @@ E02.beats = {
 				count = 1,
 				rate = 100,
 				lifetime = 0.3,
-				att_offset = { 0, 0, 1.0 }, -- one-sided tail texture: head end sits on the orb
+				att_offset = { 0, 0, 2.34 }, -- one-sided tail texture: head end sits on the orb
 				speed = { 0.1, 0.5 },
 				spread = 1,
 				squash = -0.6,
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
+				emit_dir = "Front",
 				locked_to_part = false,
 				alpha_keys = { { 0, 0.3 }, { 1, 0.8 } },
 			}),
@@ -324,25 +344,47 @@ E02.beats = {
 			},
 		},
 	},
-	-- Merge (650): glow shell, the flat mirror pane on the top face, flare, ground shockwave, rising glints (beam dropped:
-	-- the merge ctx carries no from / to parts).
+	-- Merge (650): glow shell, the flat mirror pane on the top face, flare, ground shockwave, source -> die link beam.
 	merge = {
 		dur_ms = 650,
 		layers = {
 			glow("merge_shell", "full", 0, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-			em("diamond", "CORE", "HardGlow", "low", 0, 300, 1.8, { HI, TEAL, DEEP }, "backOut", "linearOut", {
-				texture = "square", -- sheet: a flat square rotated 45 on the top face
-				flat = true,
-				count = 1,
-				lifetime = 0.3,
-				size_start = 0.6,
-				rot = { 45, 45 },
-				squash = 0,
-				att_offset = { 0, 1.3, 0 },
-				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
-			}),
+			em(
+				"diamond",
+				"CORE",
+				"E02_MirrorDiamond2",
+				"low",
+				0,
+				300,
+				1.8,
+				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
+				"backOut",
+				"linearOut",
+				{
+					flat = true,
+					count = 1,
+					lifetime = 0.3,
+					size_start = 0.6,
+					rot = { 0, 0 }, -- gpt4: sprite is already a diamond, point up
+					squash = 0,
+					att_offset = { 0, 1.3, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
+				}
+			),
 			flash("merge_flare", 0, 120, 1.6),
 			dc("ground_shockwave", "low", 0, 350, 8, FLATC),
+			{
+				id = "merge_beam", -- source die -> merged die (needs ctx.from / ctx.to; skipped without them)
+				role = "TRAIL",
+				kind = "beam",
+				tier = "full",
+				start_ms = 0,
+				dur_ms = 300,
+				curves = { size = "linearOut", alpha = "snap" },
+				colors = { TEAL },
+				size_studs = { 0.4, 0.05, 0.05 },
+				count = 0,
+			},
 		},
 	},
 	-- Summon (450): glow shell, rim ring, ground shockwave, flare, rising glints (die scale is the board's).

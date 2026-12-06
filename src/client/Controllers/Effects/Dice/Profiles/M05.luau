@@ -233,7 +233,19 @@ local function portal(id: string, role: string, tier: string, at: number, dur: n
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, role, "Spiral", tier, at, dur, s, PORTAL, "outCubic", "linearOut", t)
+	return em(
+		id,
+		role,
+		if role == "GLOW" then "Spiral" else "M05_Portal2",
+		tier,
+		at,
+		dur,
+		s,
+		PORTAL,
+		"outCubic",
+		"linearOut",
+		t
+	)
 end
 
 -- Vertical streak (the lane slit): orient VelocityParallel + emit Top stands the sprite up.
@@ -539,8 +551,8 @@ M05.beats = {
 					squash = -0.8,
 					orient = "VelocityParallel",
 					aim = true,
-					att_offset = { 0, 0, 2.4 },
-					emit_dir = "Back",
+					att_offset = { 0, 0, 4.64 },
+					emit_dir = "Front",
 					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 					neon = true,
 				}
@@ -645,16 +657,6 @@ M05.beats = {
 			name = "raid_portal",
 			dur_ms = 1450,
 			layers = {
-				em("rim", "RING", "RingThick", "low", 0, 1450, 3.0, RINGR, "backOut", "linearOut", {
-					rate = 4,
-					lifetime = 1.0,
-					size_keys = { { 0, 0.6 }, { 0.2, 3.0 }, { 0.4, 2.8 }, { 1, 2.6 } },
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.3 }, { 1, 0.7 } },
-					att_offset = { 0, 2.3, 0 },
-					rot = { 12, 80 },
-					rot_speed = { -30, 30 },
-					neon = true,
-				}),
 				portal("swirl", "CORE", "low", 0, 1450, 3.0, {
 					count = 1,
 					rate = 4,
@@ -759,14 +761,6 @@ M05.beats = {
 			name = "raid_close",
 			dur_ms = 550,
 			layers = {
-				em("rim_close", "RING", "RingThick", "low", 0, 350, 3.0, RINGR, "easeIn", "linearOut", {
-					count = 1,
-					lifetime = 0.35,
-					size_keys = { { 0, 3.0 }, { 0.6, 1.6 }, { 1, 0.4 } },
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
-					att_offset = { 0, 2.3, 0 },
-					neon = true,
-				}),
 				portal("close_swirl", "CORE", "low", 0, 350, 3.0, {
 					lifetime = 0.35,
 					size_keys = { { 0, 3.0 }, { 0.6, 1.5 }, { 1, 0.3 } },

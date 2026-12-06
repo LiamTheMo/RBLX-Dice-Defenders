@@ -213,6 +213,16 @@ local function card(
 	return em(id, "CORE", "square", tier, at, dur, s, colors, "snap", "linearOut", t)
 end
 
+-- Batch-7 sprite on a card()/em() layer: a painted luma burst/fan, upright and untilted (no square-at-45 rotation or squash), additive.
+local function sprite(l: { [string]: any }, tex: string): { [string]: any }
+	l.texture = "FxTex_" .. tex
+	l.squash = 0
+	l.squash_keys = nil
+	l.rot = { 0, 0 }
+	l.neon = true
+	return l
+end
+
 local function glints(
 	id: string,
 	tier: string,
@@ -252,13 +262,15 @@ local function hit(variant: string): { [string]: any }
 	local cs = if variant == "normal" then 1.2 elseif variant == "heavy" then 1.5 else 2.2 -- core diamond size
 	local layers = {
 		flash("hit_flash" .. sfx, 0, 90, 2.4 * k ^ 0.75),
-		card("hit_core" .. sfx, "low", 0, 160, cs, { TP, T, TD }, { { 0, 0 }, { 1, 0 } }, {
-			count = 1,
-			lifetime = 0.16,
-			rot = { 42, 48 },
-			size_keys = { { 0, 0.5 * cs }, { 0.45, cs }, { 1, 0.7 * cs } },
-			alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
-		}),
+		sprite(
+			card("hit_core" .. sfx, "low", 0, 160, cs, { TP, T, TD }, { { 0, 0 }, { 1, 0 } }, {
+				count = 1,
+				lifetime = 0.16,
+				size_keys = { { 0, 1.2 * cs }, { 0.45, 2.2 * cs }, { 1, 2.6 * cs } },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+			}),
+			"M04_DiamondBurst2"
+		),
 		glow(
 			"hit_glow" .. sfx,
 			"full",
@@ -429,11 +441,15 @@ local function flip(pre: string, up: boolean)
 	if up then
 		table.insert(
 			layers,
-			glints(pre .. "_sparkle", "full", 100, 600, 11, 0.9, { 5, 11 }, 0.65, { TP, T, M }, {
-				emit_dir = "Top",
-				spread = 70,
-				accel = { 0, 4, 0 },
-			})
+			sprite(
+				glints(pre .. "_sparkle", "full", 100, 600, 3, 1.8, { 3, 7 }, 0.65, { TP, T, M }, {
+					emit_dir = "Top",
+					spread = 70,
+					accel = { 0, 4, 0 },
+					rot_speed = { -60, 60 },
+				}),
+				"M04_DiamondBurst2"
+			)
 		)
 		table.insert(
 			layers,
@@ -562,6 +578,19 @@ local function tele(pre: string, up: boolean)
 				{ att_offset = { 0, 0.8, 0 } }
 			),
 			light(pre .. "_light", "full", 0, 300, 7, 3, "easeIn", if up then T else M),
+			-- card fan opens upward from a pivot at the die (sprite pivot is its bottom edge)
+			sprite(
+				em(pre .. "_fan", "CORE", "square", "full", 0, 300, 3.2, { TP, TP, T }, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.3,
+					att_offset = { 0, 1.9, 0 },
+					speed = 0.01,
+					spread = 0,
+					size_keys = { { 0, 1.2 }, { 0.6, 3.2 }, { 1, 3.4 } },
+					alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
+				}),
+				"M04_CardFan2"
+			),
 		},
 	}
 end
@@ -851,7 +880,7 @@ M04.beats = {
 				neon = true,
 			}),
 			-- short faint streak tail (not a long bar: 0.9 studs behind, 0.2 s)
-			em("flight_trail", "SPARKS", "Streak", "low", 120, 300, 1.6, { M, T, TD }, "linearOut", "linearOut", {
+			em("flight_trail", "SPARKS", "Streak", "low", 120, 300, 2.6, { M, T, TD }, "linearOut", "linearOut", {
 				rate = 24,
 				lifetime = 0.2,
 				speed_range = { 1, 2 },
@@ -860,18 +889,19 @@ M04.beats = {
 				orient = "VelocityParallel",
 				aim = true,
 				z_offset = -1,
-				att_offset = { 0, 0, 0.9 },
+				att_offset = { 0, 0, 0.5 },
 				emit_dir = "Back",
-				alpha_keys = { { 0, 0.6 }, { 1, 1 } },
+				-- r13: more opaque so the trail reads attached to the card
+				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
 				color_keys = { { 0, M }, { 0.35, T }, { 0.8, M }, { 1, MD } },
 			}),
 			-- dealt diamonds shed behind the card (sheet: dealt sparkles), gold like the deal layer
 			em("flight_deal", "SPARKS", "Sparkle4", "full", 120, 300, 0.7, GOLD, "linearOut", "linearOut", {
 				count = 12,
 				rate = 36,
-				lifetime = 0.35,
-				speed_range = { 0.5, 2 },
-				spread = 25,
+				lifetime = 0.2, -- r13 stays on trail line
+				speed_range = { 0.1, 0.4 },
+				spread = 8,
 				emit_dir = "Back",
 				rot = { 8, 52 },
 				rot_speed = { -200, 200 },
@@ -930,24 +960,17 @@ M04.beats = {
 		dur_ms = 1500,
 		layers = {
 			flash("merge_snap", 300, 120, 3.4, FLASHC),
-			card("merge_fan_m", "low", 0, 350, 1.2, RAMP_M, { { 0, 0.3 }, { 1, 0.3 } }, {
-				count = 3,
-				lifetime = 0.35,
-				att_offset = { 0, 2.6, 0 },
-				speed = 0.01,
-				spread = 0,
-				rot = { -45, -8 },
-				size_keys = { { 0, 0.25 }, { 0.4, 1.2 }, { 1, 1.1 } },
-			}),
-			card("merge_fan_t", "full", 0, 350, 1.2, RAMP_T, { { 0, 0.3 }, { 1, 0.3 } }, {
-				count = 2,
-				lifetime = 0.35,
-				att_offset = { 0, 2.6, 0 },
-				speed = 0.01,
-				spread = 0,
-				rot = { 10, 46 },
-				size_keys = { { 0, 0.25 }, { 0.4, 1.2 }, { 1, 1.1 } },
-			}),
+			sprite(
+				card("merge_fan_m", "low", 0, 350, 1.2, { TP, TP, T }, { { 0, 0 }, { 1, 0 } }, {
+					count = 1,
+					lifetime = 0.35,
+					att_offset = { 0, 2.2, 0 },
+					speed = 0.01,
+					spread = 0,
+					size_keys = { { 0, 1.2 }, { 0.4, 3.4 }, { 1, 3.2 } },
+				}),
+				"M04_CardFan2"
+			),
 			dia("merge_conf_m", "SPARKS", "low", 300, 900, 0.5, RAMP_M, {
 				rate = 10,
 				lifetime = 0.7,
@@ -980,12 +1003,15 @@ M04.beats = {
 	summon = {
 		dur_ms = 550,
 		layers = {
-			card("sum_card", "low", 0, 350, 1.2, { M, T, TD }, { { 0, 0.9 }, { 0.5, 0 }, { 1, 0.1 } }, {
-				count = 1,
-				lifetime = 0.35,
-				att_offset = { 0, 1.5, 0 },
-				size_keys = { { 0, 0.2 }, { 0.5, 1.2 }, { 1, 0.9 } },
-			}),
+			sprite(
+				card("sum_card", "low", 0, 350, 1.2, { TP, TP, T }, { { 0, 0 }, { 1, 0 } }, {
+					count = 1,
+					lifetime = 0.35,
+					att_offset = { 0, 1.5, 0 },
+					size_keys = { { 0, 0.8 }, { 0.5, 2.8 }, { 1, 2.4 } },
+				}),
+				"M04_CardFan2"
+			),
 			dia("sum_dia", "SPARKS", "low", 0, 400, 0.56, DEAL, {
 				count = 8,
 				lifetime = 0.4,

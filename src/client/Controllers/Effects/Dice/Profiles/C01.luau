@@ -66,28 +66,28 @@ local function hit(sfx: string, durMs: number, k: number, glints: number, speed:
 			em(
 				"hit_core" .. sfx,
 				"SMOKE-DUST",
-				"HardGlow",
+				"C01_Rock2",
 				"low",
 				0,
 				160,
-				1.4 * k,
+				1.9 * k,
 				{ HI, MID, BASE },
 				"outCubic",
 				"linearOut",
 				{
 					count = 1,
 					lifetime = 0.15,
-					size_keys = { { 0, 0.9 * k }, { 1, 1.4 * k } },
+					size_keys = { { 0, 0.9 * k }, { 1, 1.9 * k } },
 					squash = 0,
 					neon = false,
 				}
 			),
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 2.2 * k, { WHITE, HI }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 3.2 * k, { WHITE, HI }, "easeOut", "decay", {
 				count = 1,
-				lifetime = 0.14,
+				lifetime = 0.16,
 				neon = true,
 			}),
-			em("hit_glints" .. sfx, "SPARKS", "Sparkle4", "low", 0, 260, 0.9, GLINT, "linearOut", "linearOut", {
+			em("hit_glints" .. sfx, "SPARKS", "Sparkle4", "low", 0, 260, 1.5, GLINT, "linearOut", "linearOut", {
 				count = glints,
 				lifetime = 0.25,
 				speed = speed * 0.8,
@@ -170,7 +170,7 @@ C01.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_head", "CORE", "HardGlow", "low", 0, 400, 1.2, { MID, BASE, BASE }, "snap", "linearOut", {
+			em("flight_head", "CORE", "C01_Rock2", "low", 0, 400, 1.2, { MID, BASE, BASE }, "snap", "linearOut", {
 				count = 1,
 				rate = 5,
 				lifetime = 0.2,
@@ -184,11 +184,11 @@ C01.beats = {
 				rate = 5,
 				lifetime = 0.25,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.78 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.86 }, { 0.5, 0.9 }, { 1, 1 } },
 				neon = false,
 			}),
 			-- round matte ball ~1.1 studs (sheet 0.9); was a Chip rhombus = flat diamond card
-			em("flight_core", "SPARKS", "HardGlow", "low", 0, 400, 1.5, { MID, MID, BASE }, "snap", "linearOut", {
+			em("flight_core", "SPARKS", "C01_Rock2", "low", 0, 400, 1.5, { MID, MID, BASE }, "snap", "linearOut", {
 				count = 1,
 				rate = 5,
 				lifetime = 0.2,
@@ -245,24 +245,24 @@ C01.beats = {
 			name = "grunt_bonus",
 			dur_ms = 600,
 			layers = {
-				em("proc_chip", "SPARKS", "HardGlow", "low", 0, 350, 1.8, RAMP, "snap", "linearOut", {
+				em("proc_chip", "SPARKS", "C01_Rock2", "low", 0, 350, 1.8, RAMP, "snap", "linearOut", {
 					count = 1,
 					lifetime = 0.35,
 					speed_range = { 5, 9 },
 					emit_dir = "Left", -- one chip left, one right (no downward drift)
 					spread = 20,
-					squash_keys = { { 0, 0.15 }, { 1, 0.15 } },
+					squash = 0, -- Rock2 is a pebble sprite: no flattening
 					size_keys = { { 0, 1.8 }, { 1, 0.2 } },
 					rot = { 0, 360 },
 					neon = false,
 				}),
-				em("proc_chip2", "SPARKS", "HardGlow", "full", 0, 350, 1.0, RAMP, "snap", "linearOut", {
+				em("proc_chip2", "SPARKS", "C01_Rock2", "full", 0, 350, 1.0, RAMP, "snap", "linearOut", {
 					count = 1,
 					lifetime = 0.3,
 					speed_range = { 3, 6 },
 					emit_dir = "Right",
 					spread = 20,
-					squash_keys = { { 0, 0.2 }, { 1, 0.15 } },
+					squash = 0,
 					size_keys = { { 0, 1.0 }, { 1, 0.16 } },
 					rot = { 0, 360 },
 					neon = false,

@@ -432,6 +432,36 @@ test("emitter shape levers: validated, applied after borrow, reset on release", 
 	expectEq(ring.VelocityInheritance, 0, "VelocityInheritance restored")
 end)
 
+test("emitter flipbook: validated, applied, reset; absent = untouched", function()
+	local host = fakeHost()
+	local base = { kind = "emitter", texture = "dot", burst = 1, lifetime = 0.2 }
+	local function with(fb)
+		local l = table.clone(base)
+		l.flipbook = fb
+		return l
+	end
+	local good = { layout = "Grid2x2", mode = "PingPong", fps = 14 }
+	expectEq(Layers.validate(with(good)), nil, "flipbook ok")
+	expect(Layers.validate(with({ layout = "Grid3x3", mode = "Loop", fps = 12 })) ~= nil, "bad layout")
+	expect(Layers.validate(with({ layout = "Grid2x2", mode = "Random", fps = 12 })) ~= nil, "bad mode")
+	expect(Layers.validate(with({ layout = "Grid2x2", mode = "Loop", fps = 0 })) ~= nil, "fps range")
+	expect(Layers.validate(with("Grid2x2")) ~= nil, "flipbook must be a table")
+	local phase = {
+		layers = { coin = with(good), plain = base },
+		timeline = { { t = 0, layer = "coin" }, { t = 0, layer = "plain" } },
+	}
+	expectEq(Loop.validate(phase), nil, "phase valid")
+	Loop.run(phase, ctx(), host)
+	local coin, plain = host.made[1], host.made[2]
+	expectEq(coin.FlipbookLayout, Enum.ParticleFlipbookLayout.Grid2x2, "FlipbookLayout")
+	expectEq(coin.FlipbookMode, Enum.ParticleFlipbookMode.PingPong, "FlipbookMode")
+	expectEq(coin.FlipbookFramerate.Min, 14, "FlipbookFramerate")
+	expectEq(plain.FlipbookLayout, nil, "layers without the field stay untouched")
+	host.advance(1, 0.02)
+	expectEq(coin.FlipbookLayout, Enum.ParticleFlipbookLayout.None, "layout restored for the pool")
+	expectEq(coin.FlipbookMode, Enum.ParticleFlipbookMode.Loop, "mode restored")
+end)
+
 test("hold layers persist until cancelled; without a cancel the safety stop ends them", function()
 	local host = fakeHost()
 	local phase = {

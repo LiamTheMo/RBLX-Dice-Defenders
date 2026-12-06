@@ -125,15 +125,15 @@ local function hit(sfx: string, durMs: number, k: number, n: number)
 			count = 1,
 			lifetime = 0.26,
 			att_offset = { 0, 0.5, 0 },
-			squash = 0.35,
+			squash = 0.6,
 			alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
 		}),
 		disc("ripple_2" .. sfx, "SPARKS", "Shockwave", "low", 0, 300, 5.0 * k ^ 0.57, { ACC, ACC, DEEP }, "outCubic", {
 			count = 1,
 			lifetime = 0.3,
 			att_offset = { 0, 0.4, 0 },
-			squash = 0.3,
-			alpha_keys = { { 0, 0.35 }, { 0.6, 0.55 }, { 1, 1 } }, -- fix8: dimmer, it reads as a hairline edge-on
+			squash = 0.75, -- r13: even less edge-on (hairline)
+			alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
 		}),
 	}
 	if n > 0 then -- sheet: inward motes on heavy / boss only
@@ -273,8 +273,8 @@ E03.beats = {
 				count = 1,
 				rate = 40,
 				lifetime = 0.2,
-				att_offset = { 0, 0, 1.2 }, -- one-sided tail texture, behind the orb only
-				emit_dir = "Back",
+				att_offset = { 0, 0, 3.12 }, -- one-sided tail texture, behind the orb only
+				emit_dir = "Front",
 				speed_range = { 0.2, 1 },
 				spread = 6,
 				squash = -0.6,

@@ -95,6 +95,32 @@ test("short: k / m / b suffixes, up to two decimals, never rounded up", function
 	end
 end)
 
+test("rankRoad: start row, a step every 100 DR, states from Meta, the current step is the last one reached", function()
+	local roadMeta = { RankRewards = { { Id = "DR1000", Claimed = true }, { Id = "DR2000", Claimable = true } } }
+	local rows = PlayLogic.rankRoad(CATALOG, roadMeta, 2600)
+	local by = {}
+	for _, r in rows do
+		by[r.Id] = r
+	end
+	expectEq(#rows, #CATALOG.RankRewards + 1, "start + steps")
+	expectEq(rows[2].DR, 100, "a step every 100 DR")
+	expectEq(rows[1].State, "Start", "start")
+	expectEq(by.DR1000.State, "Claimed", "DR1000")
+	expectEq(by.DR2000.State, "Claimable", "DR2000")
+	expectEq(by.DR3000.State, "Locked", "DR3000")
+	expectEq(by.DR2600.Current, true, "2600 DR sits on the 2600 step")
+	expectEq(by.DR2000.Current, false, "only one current step")
+	expectEq(by.DR3000.RankUp, true, "Silver I opens a new rank")
+	expectEq(by.DR3100.RankUp, false, "only the first step of a rank is NEW RANK")
+	expectEq(by.DR2900.RankUp, false, "a late Bronze step is not")
+	expectEq(by.DR3000.Milestone, true, "a tier boundary")
+	expectEq(by.DR2300.Milestone, false, "a plain step")
+	expectEq(by.DR3000.Art, "Silver1", "art key")
+	expectEq(by.DR2000.Name, "BRONZE III", "name")
+	expectEq(select(2, PlayLogic.rankAt(12000)), 3, "Gold stays at tier III")
+	expectEq(#PlayLogic.rankRoad(nil, nil, 0), 1, "no catalog: just the start row")
+end)
+
 test("milestones: one row per Catalog milestone, states from Meta", function()
 	local m = meta({
 		{ Id = "P10", Claimed = false, Claimable = true },

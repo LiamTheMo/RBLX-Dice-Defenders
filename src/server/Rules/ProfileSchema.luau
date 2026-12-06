@@ -10,6 +10,7 @@ local PassConfig = require(script.Parent.Parent.Config.Passes)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local Quests = require(script.Parent.Parent.Config.Quests)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
@@ -429,6 +430,15 @@ local function cleanFlags(stored: any, list, accept: ((any) -> boolean)?)
 	return flags
 end
 
+-- Play milestones and 1v1 rank rewards keep their claimed flags in one table.
+local function cleanMilestones(stored: any)
+	local flags = cleanFlags(stored, Milestones.List)
+	for id in cleanFlags(stored, RankRewards.List) do
+		flags[id] = true
+	end
+	return flags
+end
+
 -- Redeemed code ids: `true` flags for ids in the Codes catalog only. Walks the
 -- catalog, not the stored table, so an oversized stored table costs nothing.
 local function cleanRedeemed(stored: any)
@@ -637,7 +647,7 @@ function ProfileSchema.Migrate(stored: any)
 			Streak = if Validate.IsInt(login.Streak, 0, 7) then login.Streak else 0,
 			LastDay = count(login.LastDay),
 		},
-		Milestones = cleanFlags(data.Milestones, Milestones.List),
+		Milestones = cleanMilestones(data.Milestones),
 		Achievements = cleanFlags(data.Achievements, Achievements.List),
 		Mastery = cleanMastery(data.Mastery),
 		Settings = cleanSettings(data.Settings),

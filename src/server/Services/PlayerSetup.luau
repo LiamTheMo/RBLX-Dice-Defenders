@@ -7,7 +7,8 @@ local TextChatService = game:GetService("TextChatService")
 local PlayerSetup = {}
 
 local GROUP = "Players"
-local SEE_DISTANCE = 10000 -- studs
+local SEE_DISTANCE = 10000 -- studs, chat bubbles
+local NAME_DISTANCE = 200 -- studs, name tags: far enough for the match camera, not across the ocean
 
 local function setGroup(character: Model)
 	for _, part in character:GetDescendants() do
@@ -25,7 +26,7 @@ end
 local function onCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
-		humanoid.NameDisplayDistance = SEE_DISTANCE
+		humanoid.NameDisplayDistance = NAME_DISTANCE
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	end
@@ -36,10 +37,17 @@ function PlayerSetup.Init()
 	workspace.Terrain.WaterReflectance = 0.25 -- at 1 the water mirrors the sun as a white glare across the arena
 	PhysicsService:RegisterCollisionGroup(GROUP)
 	PhysicsService:CollisionGroupSetCollidable(GROUP, GROUP, false)
+	-- the place has no BubbleChatConfiguration child by default, so the old lookup found nothing and bubbles kept the 100 stud
+	-- limit; create it, and keep bubbles full size at distance (they shrink past MinimizeDistance)
 	local bubbles = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
-	if bubbles then
-		bubbles.MaxDistance = SEE_DISTANCE
+	if not bubbles then
+		bubbles = Instance.new("BubbleChatConfiguration")
+		bubbles.Parent = TextChatService
 	end
+	bubbles.Enabled = true
+	bubbles.MaxDistance = SEE_DISTANCE
+	bubbles.MinimizeDistance = SEE_DISTANCE
+	bubbles.TextSize = 24
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(onCharacter)
 		if player.Character then

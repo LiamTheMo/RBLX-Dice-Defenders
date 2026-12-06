@@ -100,6 +100,17 @@ local function hammer(
 	)
 end
 
+-- Hammer-head sprite accent (FxTex_C03_HammerHead2, handle lower-left): one emitter particle, no mesh.
+local function hhead(id: string, tier: string, at: number, dur: number, size: number, color: string, alphaC: string)
+	return em(id, "CORE", "C03_HammerHead2", tier, at, dur, size, { color, color, color }, "backOut", alphaC, {
+		count = 1,
+		lifetime = dur / 1000,
+		speed = 0.01,
+		spread = 0,
+		neon = false,
+	})
+end
+
 local CHUNK_SQUASH = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 0.15 } }
 
 -- Impact: starburst flash + glow, hammer-head slam accent, gold Streak leaf shards + rock chunks + embers.
@@ -116,14 +127,14 @@ local function hit(
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 40, 2 * k, { HI, WHITE, HI }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 40, 3 * k, { HI, WHITE, HI }, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.05,
 				size_start = 1.2 * k,
 				rot = { 0, 22 }, -- never axis-aligned
 				neon = true,
 			}),
-			hammer("hit_core" .. sfx, "low", 0, coreMs, 1.2 * k, MID, "linearOut", { neon = false }), -- sheet: amber hammer 1.2 studs, 0-120 ms
+			hhead("hit_core" .. sfx, "low", 0, coreMs, 1.2 * k, MID, "linearOut"), -- sheet: amber hammer 1.2 studs, 0-120 ms
 			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 280, 3.6 * k, { HI, HI, HI }, "snap", "linearOut", {
 				count = shards,
 				lifetime = 0.3,
@@ -225,19 +236,21 @@ C03.beats = {
 		},
 	},
 	flight = {
-		-- Round head + halo + two short forward spikes riding the projectile (locked), copper embers behind, aimed trail.
+		-- Hammer-head sprite + halo riding the projectile (locked), copper embers behind, aimed trail.
 		dur_ms = 400,
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.44, { HI, HI, HI }, "snap", "linearOut", {
+			em("flight_core", "CORE", "C03_HammerHead2", "low", 0, 400, 1.44, { MID, MID, MID }, "snap", "linearOut", {
 				count = 1,
-				rate = 12,
+				rate = 20,
 				lifetime = 0.2,
 				locked_to_part = true,
 				squash = 0,
+				rot = { 0, 360 },
+				rot_speed = { 540, 720 }, -- r10: the hammer spins (sheet 720 deg/s)
 				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 0.4 } },
-				neon = true,
+				neon = false, -- gpt2: hammer-head sprite (handle lower-left), upright
 			}),
 			-- amber glossy body (~1.2 studs visible) + bright halo
 			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 400, 4.6, { HI, MID, MID }, "snap", "linearOut", {
@@ -248,70 +261,34 @@ C03.beats = {
 				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_spike", "CORE", "Streak", "full", 0, 400, 1.4, SPIKE, "snap", "linearOut", {
-				count = 1,
-				rate = 12,
-				att_offset = { 0, 0, -0.28 },
-				lifetime = 0.2,
-				locked_to_part = true,
-				aim = true,
-				emit_dir = "Front",
-				speed = 8,
-				spread = 0,
-				squash = -0.4,
-				orient = "VelocityParallel",
-				att_angles = { -20, 0, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.2 } },
-				neon = true,
-			}),
-			em("flight_spike3", "CORE", "Streak", "full", 0, 400, 1.3, SPIKE, "snap", "linearOut", {
-				count = 1,
-				rate = 12,
-				att_offset = { 0, 0, -0.26 },
-				lifetime = 0.2,
-				locked_to_part = true,
-				aim = true,
-				emit_dir = "Front",
-				speed = 8,
-				spread = 0,
-				squash = -0.4,
-				orient = "VelocityParallel",
-				att_angles = { 0, 0, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.2 } },
-				neon = true,
-			}),
-			em("flight_spike2", "CORE", "Streak", "full", 0, 400, 1.2, SPIKE, "snap", "linearOut", {
-				count = 1,
-				rate = 12,
-				att_offset = { 0, 0, -0.24 },
-				lifetime = 0.2,
-				locked_to_part = true,
-				aim = true,
-				emit_dir = "Front",
-				speed = 8,
-				spread = 0,
-				squash = -0.4,
-				orient = "VelocityParallel",
-				att_angles = { 20, 0, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.2 } },
-				neon = true,
-			}),
-			em("flight_streak", "SPARKS", "Streak", "low", 0, 400, 4.5, { HI, HI, MID }, "linearOut", "linearOut", {
-				size_keys = { { 0, 4.5 }, { 1, 3.6 } },
-				count = 1,
-				rate = 30,
-				lifetime = 0.35,
-				locked_to_part = true,
-				att_offset = { 0, 0, 2.5 },
-				speed_range = { 1.5, 3 },
-				spread = 5,
-				squash = -0.3,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"flight_streak",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				0,
+				400,
+				3.8,
+				{ HI, HI, MID },
+				"linearOut",
+				"linearOut",
+				{
+					size_keys = { { 0, 3.8 }, { 1, 3.0 } },
+					count = 1,
+					rate = 30,
+					lifetime = 0.25,
+					locked_to_part = true,
+					att_offset = { 0, 0, 4.1 },
+					speed_range = { 0.2, 0.5 },
+					spread = 5,
+					squash = -0.3,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {
@@ -325,7 +302,7 @@ C03.beats = {
 			name = "armoured",
 			dur_ms = 500,
 			layers = {
-				hammer("proc_slam_2", "low", 60, 200, 2, HI, "linearOut"),
+				hhead("proc_slam_2", "low", 60, 200, 2, HI, "linearOut"),
 				em("proc_chunk", "SPARKS", "HardGlow", "full", 60, 300, 0.7, EMBER, "snap", "linearOut", {
 					count = 3,
 					lifetime = 0.3,
@@ -478,7 +455,7 @@ C03.beats = {
 	summon = {
 		dur_ms = 300,
 		layers = {
-			hammer("summon_hammer_drop", "low", 0, 150, 2.2, HI, "linearOut"),
+			hhead("summon_hammer_drop", "low", 0, 150, 2.2, HI, "linearOut"),
 			em("summon_smoke_dust", "SMOKE-DUST", "Dust", "low", 150, 150, 1.6, DUSTY, "outExpo", "linearOut", {
 				count = 3,
 				lifetime = 0.15,

@@ -10,9 +10,9 @@ local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 -- L03 Meridian, L04 Pillar, L05 Mosaic, L06 Pantheon (board-fill / variety bonuses, Amount hook) and M03 Gavel, M04 Harlequin,
 -- M05 Marauder (a merge made one, Merge hook: a hit on the opponent in Duel, a boon for the owner in Solo / Co-op). Hooks are
 -- documented in Rules/NewDice. Bonuses are read off the board at shot time, so selling or merging a die ends them; the only
--- state kept is on the seat (seat.decree) and on a die (die.lockedUntil, read by Match).
+-- state kept is on the seat (seat.gavelMerges) and on a die (die.lockedUntil, read by Match).
 -- Marker records (Id = 0, Damage = 0, Type = die id, Cell/Seat of the die) for the client:
---   Gv  Gavel:     { Cells, Seat, Until } Duel locks (cells of seat `Seat` until the server time), or { Decree, Until } Co-op
+--   Gv  Gavel:     { Cells, Seat, Until } Duel locks (cells of seat `Seat` until the server time), or { Decree, Speed, Until } Co-op / Solo
 --   Hq  Harlequin: { Cells, Pips, Seat } the cells whose pip changed and what they are now
 --   Mr  Marauder:  { Grunts, Seat } Duel raid into lane `Seat`, or { Mp } Co-op payout
 
@@ -154,17 +154,18 @@ local function boardMul(seat, cell: number, target, waves: number): (number, num
 	return mul, speed
 end
 
+-- Gavel merges so far this match (every seat gets each one, up to the cap): +coopBonus damage and +coopSpeed attack speed each.
+local function gavelSteps(seat): number
+	return seat.gavelMerges or 0
+end
+
 -- Attack-speed fraction added to Formulas.Period (Match passes the seat and cell of the die).
 function Ascended.Speed(die, now: number, seat, cell: number): number
 	if not seat then
 		return 0
 	end
 	local _, speed = boardMul(seat, cell, nil, 0)
-	local decree = seat.decree
-	if decree and now < decree.at then
-		speed += decree.speed
-	end
-	return speed
+	return speed + gavelSteps(seat) * Dice.Types.M03.gavel.coopSpeed
 end
 
 function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
@@ -173,10 +174,7 @@ function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
 	end
 	local seat, cell = owner(state, die)
 	local mul = boardMul(seat, cell, target, state.wavesCompleted or 0)
-	local decree = seat.decree
-	if decree and state.lastNow < decree.at then
-		mul *= decree.mul
-	end
+	mul *= 1 + gavelSteps(seat) * Dice.Types.M03.gavel.coopBonus
 	if mul == 1 then
 		return amount
 	end
@@ -228,32 +226,49 @@ function Ascended.Merge(state, index: number, cell: number, now: number, typeId:
 			end
 			marker(state, die, cell, index, { Gv = { Cells = cells, Seat = oppIndex, Until = now + g.lockFor } })
 		else
+			local steps = 0
 			for _, s in seatsOf(state) do
-				s.decree = { mul = 1 + g.coopBonus, speed = g.coopSpeed, at = now + g.coopFor }
+				steps = math.min(g.cap, gavelSteps(s) + 1)
+				s.gavelMerges = steps
 			end
-			marker(state, die, cell, index, { Gv = { Decree = g.coopBonus, Speed = g.coopSpeed, Until = now + g.coopFor } })
+			-- Until: a short flash on the dice (the buff itself lasts the whole match)
+			marker(
+				state,
+				die,
+				cell,
+				index,
+				{ Gv = { Decree = steps * g.coopBonus, Speed = steps * g.coopSpeed, Until = now + 2 } }
+			)
 		end
 	elseif t.harlequin then
 		local h = view.harlequin
 		local cells, pips = {}, {}
-		local board = if duel then opp.board else seat.board
+		-- Duel: the opponent's board; Co-op: the teammate's; Solo: your own (not the die just made)
+		local mate = if duel then opp elseif state.partner then (if index == 2 then state else state.partner) else nil
+		local board = if mate then mate.board else seat.board
 		local list = {}
 		for at = 1, Balance.BoardCells do
 			local d = board[at]
-			if d and (duel or at ~= cell) and ((duel and d.pip > 1) or (not duel and d.pip < Board.MAX_PIP)) then
+			if d and (mate or at ~= cell) and ((duel and d.pip > 1) or (not duel and d.pip < Board.MAX_PIP)) then
 				table.insert(list, at)
 			end
 		end
-		table.sort(list, function(a, b)
-			local pa, pb = board[a].pip, board[b].pip
-			if pa ~= pb then
-				return if duel then pa > pb else pa < pb -- Duel: the highest first, Co-op: the lowest first
-			end
-			return a < b
-		end)
+		if duel then
+			table.sort(list, function(a, b)
+				local pa, pb = board[a].pip, board[b].pip
+				if pa ~= pb then
+					return pa > pb -- the highest first
+				end
+				return a < b
+			end)
+		else
+			list = pick(state.rng, list, h.dice) -- random dice, each lifted by 1 or 2 pips
+		end
 		for i = 1, math.min(h.dice, #list) do
 			local d = board[list[i]]
-			d.pip = if duel then state.rng:NextInteger(1, d.pip - 1) else math.min(Board.MAX_PIP, d.pip + h.coopPips)
+			d.pip = if duel
+				then state.rng:NextInteger(1, d.pip - 1)
+				else math.min(Board.MAX_PIP, d.pip + state.rng:NextInteger(1, h.coopPips))
 			table.insert(cells, list[i])
 			table.insert(pips, d.pip)
 		end
@@ -262,7 +277,7 @@ function Ascended.Merge(state, index: number, cell: number, now: number, typeId:
 			die,
 			cell,
 			index,
-			{ Hq = { Cells = cells, Pips = pips, Seat = if duel then oppIndex else index } }
+			{ Hq = { Cells = cells, Pips = pips, Seat = if mate then (if duel then oppIndex else 3 - index) else index } }
 		)
 	else
 		local m = view.marauder

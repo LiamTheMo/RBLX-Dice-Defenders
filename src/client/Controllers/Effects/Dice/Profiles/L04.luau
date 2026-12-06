@@ -196,11 +196,11 @@ end
 
 -- Flash: SoftGlow (never a Star), tinted to the die colour, alpha capped ~0.65.
 local function flash(id: string, at: number, dur: number, s: number)
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { GLOW, HI }, "easeOut", "decay", {
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { HI, HI }, "easeOut", "decay", {
 		count = 1,
 		lifetime = 0.1,
 		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.35, 0.5, 1),
+		alpha_keys = SOFT(0.65, 0.75, 1),
 	})
 end
 
@@ -229,7 +229,9 @@ local function column(
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, role, "Streak", tier, at, dur, s, colors, "outCubic", "linearOut", t)
+	local tex = t.tex or "Streak"
+	t.tex = nil
+	return em(id, role, tex, tier, at, dur, s, colors, "outCubic", "linearOut", t)
 end
 
 -- Stone chips: chunky squashed HardGlow, thrown up and falling (unequal rot, never exactly 0 / 90).
@@ -295,7 +297,7 @@ local function hit(kind: string): { [string]: any }
 		return {
 			dur_ms = 500,
 			layers = {
-				flash("hit_flash", 0, 50, 1.5),
+				flash("hit_flash", 0, 50, 1.1),
 				chips(
 					"hit_core",
 					"low",
@@ -490,38 +492,71 @@ L04.beats = {
 				size_start = 0.9,
 				speed = { 0.2, 0.6 },
 				spread = 3,
+				tex = "StreakClean", -- gpt2: plain Streak drew a vertical needle ahead of the head
 				squash = -0.2,
 				locked_to_part = true,
+				alpha_keys = { { 0, 0.9 }, { 0.7, 0.92 }, { 1, 1 } }, -- near-clear: a solid tick hid the body's groove
 			}),
-			em("flight_body", "CORE", "HardGlow", "low", 0, 533, 2.2, { STONE, STONE, STONE }, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.16,
-				size_start = 2.2,
-				squash = 0.3,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_trail", "SPARKS", "Streak", "full", 0, 533, 2.0, { HI, HI, SHADOW }, "linearOut", "linearOut", {
-				rate = 70, -- a long blue ribbon behind the pillar (HI, not cream)
-				count = 2,
-				lifetime = 0.35,
-				size_start = 2.4,
-				speed = { 2, 4 },
-				spread = 4,
-				squash = -0.15,
-				att_offset = { 0, 0, 0.5 },
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-			}),
+			em(
+				"flight_body",
+				"CORE",
+				"L04_Pillar2",
+				"low",
+				0,
+				533,
+				2.2,
+				{ STONE, STONE, STONE },
+				"snap",
+				"linearOut",
+				{
+					rate = 30,
+					count = 1, -- full body from t = 0 (it popped in at ~90 ms)
+					lifetime = 0.16,
+					size_start = 2.2,
+					squash = 0,
+					emit_dir = "Front", -- gpt1: column length along travel (sprite faces +X)
+					speed = 1.5,
+					spread = 0,
+					orient = "VelocityParallel",
+					aim = true,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+					neon = false,
+				}
+			),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"StreakClean",
+				"full",
+				0,
+				533,
+				2.0,
+				{ HI, HI, SHADOW },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 70, -- a long blue ribbon behind the pillar (HI, not cream)
+					count = 2,
+					lifetime = 0.35,
+					size_start = 2.4,
+					speed = { 2, 4 },
+					spread = 4,
+					squash = -0.15,
+					att_offset = { 0, 0, 1.5 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				}
+			),
 			column("flight_groove", "CORE", "full", 0, 533, 0.6, { HI, HI, HI }, { -- the blue groove down the prism
 				rate = 30,
 				lifetime = 0.14,
 				size_start = 0.6,
 				speed = { 0.2, 0.6 },
 				spread = 2,
+				tex = "StreakClean",
 				squash = -0.8,
 				locked_to_part = true,
 			}),

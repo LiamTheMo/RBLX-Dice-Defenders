@@ -10,7 +10,7 @@ local WHITE, PALE, ICE, CYAN, DEEP, UNDER, GRAY =
 	"#F0FCFF", "#D4F6FF", "#BEEFFF", "#6CE0FF", "#2FB4FF", "#14578F", "#A3A7AD"
 local BODY = { PALE, ICE, CYAN } -- core: pale -> ice -> cyan
 local HALO = { ICE, CYAN, UNDER }
-local ARM = { PALE, ICE, CYAN }
+local ARM = { ICE, CYAN, CYAN } -- gpt2: saturated, the sprite carries its own white centre
 local SHARD = { PALE, ICE, DEEP }
 local GLINT = { WHITE, ICE, CYAN }
 
@@ -52,7 +52,9 @@ local function arm(id: string, tier: string, at: number, dur: number, size: numb
 	for k, v in o do
 		t[k] = v
 	end
-	return em(id, "CORE", "Spike", tier, at, dur, size, ARM, "outCubic", "linearOut", t)
+	local tex = t.tex or "Spike"
+	t.tex = nil
+	return em(id, "CORE", tex, tier, at, dur, size, ARM, "outCubic", "linearOut", t)
 end
 
 -- Hit beat; k grows flash / snowflake / shards with the enemy (normal 1, heavy 1.4, boss 1.9).
@@ -60,6 +62,8 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 	local function snow(id: string, tier: string, f: number, rot: number)
 		local size = snowEnd * f -- arm end size in studs: 1.4 / 1.8 / 2.4 for normal / heavy / boss
 		return arm(id .. sfx, tier, 0, 160 + 60 * (k - 1), size, rot, {
+			tex = "C06_Snowflake2",
+			squash = 0,
 			count = 1,
 			lifetime = 0.2 + 0.05 * (k - 1),
 			rot_speed = { 260, 300 }, -- rigid ~60 degree turn over the life (draft @60-160)
@@ -70,15 +74,25 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "HardGlow", "low", 0, 40, k ^ 0.75, { WHITE, ICE }, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.05 + 0.01 * k,
-				alpha_keys = { { 0, 0.6 }, { 0.4, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
-			snow("hit_snowflake", "low", 1, 0),
-			snow("hit_snow2", "full", 0.9, 60),
-			snow("hit_snow3", "full", 0.8, 120),
+			em(
+				"hit_flash" .. sfx,
+				"FLASH",
+				"HardGlow",
+				"low",
+				0,
+				40,
+				1.8 * k ^ 0.75,
+				{ WHITE, ICE },
+				"easeOut",
+				"decay",
+				{
+					count = 1,
+					lifetime = 0.05 + 0.01 * k,
+					alpha_keys = { { 0, 0.15 }, { 0.4, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			snow("hit_snowflake", "low", 1.4, 0), -- gpt2: Snowflake2 sprite is the whole flake (replaces hit_snow2/3)
 			em("hit_halo" .. sfx, "CORE", "SoftGlow", "low", 0, 200, 3.2 * k, HALO, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
@@ -211,38 +225,50 @@ C06.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.3, BODY, "snap", "linearOut", {
+			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.3, { WHITE, PALE, ICE }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.1 }, { 0.9, 0.25 }, { 1, 1 } },
-				neon = true,
+				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 1 } },
+				neon = false, -- gpt2: additive core + halo + trail summed to white at 91-159 ms
 			}),
 			em("flight_halo", "SPARKS", "SoftGlow", "low", 0, 150, 3.4, { CYAN, CYAN, CYAN }, "snap", "linearOut", {
 				count = 1,
-				rate = 30,
+				rate = 20,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.2 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_trail", "SPARKS", "Streak", "low", 0, 150, 3.2, { ICE, ICE, CYAN }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				locked_to_part = true,
-				att_offset = { 0, 0, 1.75 },
-				lifetime = 0.25,
-				speed_range = { 1.5, 3 },
-				spread = 3,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				0,
+				150,
+				3.2,
+				{ CYAN, CYAN, CYAN },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 40,
+					locked_to_part = true,
+					att_offset = { 0, 0, 4.64 },
+					lifetime = 0.25,
+					speed_range = { 0.2, 0.5 },
+					spread = 3,
+					squash = -0.8,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {
@@ -261,7 +287,7 @@ C06.beats = {
 					role = "DECAL",
 					kind = "decal",
 					tier = "low",
-					texture = "FxTex_RingThick",
+					texture = "FxTex_C06_Snowflake2",
 					start_ms = 0,
 					dur_ms = 1500,
 					curves = { size = "outCubic", alpha = "snap" },

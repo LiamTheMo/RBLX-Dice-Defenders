@@ -14,7 +14,6 @@ local CoopPopup = require(script.Parent.CoopPopup)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
-local Parts = require(script.Parent.Parent.Bag.Parts)
 local View = require(script.Parent.View)
 
 local ACTION = "PlayClose"
@@ -37,13 +36,8 @@ function Play.new(parent, deps)
 	local view = View.new(shell.Slots.Content)
 	local coop = CoopPopup.new(shell, { toast = deps.toast })
 	shell:SetTabs({ { Id = "Worlds", Label = "WORLDS" }, { Id = "Ranks", Label = "1v1" } })
-	local soon = Parts.comingSoon(shell.Slots.Content, shell.Slots.Content.ZIndex + 20)
 	shell:OnTab(function(i)
-		-- shortcut: 1v1 shows COMING SOON and its page is never built; call view:SetPage(i) for every tab to bring it back.
-		soon.Visible = i == 2
-		if i == 1 then
-			view:SetPage(i)
-		end
+		view:SetPage(i)
 	end)
 	shell:SetTab(1)
 
@@ -74,6 +68,8 @@ function Play.new(parent, deps)
 		view:SetCoopState(if CoopLogic.canOpen(snap, blocked == true) then "Ready" else "Disabled")
 		local rating = (snap and snap.Rating) or (NetClient.LastMeta and NetClient.LastMeta.Rating)
 		view:SetDuel(RatingLogic.queueButton(snap, busy, blocked == true, workspace:GetServerTimeNow()), rating)
+		local dr = rating and tonumber(rating.DR) or 0
+		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
 	end
 
 	view:OnSelect(function(id)
@@ -85,7 +81,7 @@ function Play.new(parent, deps)
 	view:OnDuelBlocked(function(note)
 		deps.toast(note)
 	end)
-	view:OnClaim(function(row)
+	local function claim(row)
 		local id = PlayLogic.claimTarget(row, pending)
 		if not id then
 			return
@@ -101,7 +97,9 @@ function Play.new(parent, deps)
 				render()
 			end
 		end)
-	end)
+	end
+	view:OnClaim(claim)
+	view:OnRankClaim(claim) -- the trophy road claims through the same router
 	view:OnStart(function()
 		if busy then
 			return
@@ -184,6 +182,7 @@ function Play.new(parent, deps)
 		coop:Hide()
 		ContextActionService:UnbindAction(ACTION)
 		view:SetScroll(0)
+		view:RecenterRoad()
 		hud:SetBagMode(false)
 	end)
 	table.insert(

@@ -8,11 +8,10 @@
 local C08 = {}
 
 local FLASH, ORANGE, EMBER, DEEP = "#FFF1D6", "#FFB347", "#E8861A", "#5A3A30"
-local TOP, STONE, SHADE = "#A9AEB8", "#6B7380", "#3A3F4A"
+local STONE = "#6B7380"
 local SMOKE, SMOKE2, SMOKE3 = "#C9C9C4", "#9A9A98", "#5A5C62"
 local SPARK = { "#FFE3B0", ORANGE, DEEP } -- hot lens -> orange -> dark burnt end
 local LENS = { ORANGE, ORANGE, EMBER } -- chunky orange almonds: no pale start (they read as beige dots)
-local BODY = { TOP, STONE, SHADE } -- stone bar / anvil
 local HALO = { "#FFD9A0", ORANGE, EMBER }
 local DUSTY = { SMOKE, SMOKE2, SMOKE3 }
 
@@ -108,19 +107,19 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, dust: 
 				"low",
 				0,
 				100,
-				3.0 * k,
-				{ ORANGE, ORANGE, EMBER },
+				3.6 * k,
+				{ "#FFF1D6", ORANGE, EMBER },
 				"snap",
 				"linearOut",
 				{
 					count = 2, -- sheet: burst 2, 0.1 s, 1.2 to 3.0 to 2.0 studs
 					lifetime = 0.1,
-					size_keys = { { 0, 1.2 * k }, { 0.4, 3.0 * k }, { 1, 2.0 * k } },
+					size_keys = { { 0, 1.2 * k }, { 0.4, 3.6 * k }, { 1, 2.4 * k } },
 					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
 					neon = true,
 				}
 			),
-			em("hit_sparks" .. sfx, "SPARKS", "C08_SparkLens", "low", 0, 400, 1.0, LENS, "linearOut", "linearOut", {
+			em("hit_sparks" .. sfx, "SPARKS", "HardGlow", "low", 0, 400, 1.0, LENS, "linearOut", "linearOut", {
 				count = sparks,
 				lifetime = 0.4 + 0.02 * (k - 1),
 				speed_range = { speed * 0.55, speed },
@@ -187,28 +186,22 @@ C08.beats = {
 		-- Wind-up: the anvil rises 1.6 studs over 500 ms and holds; embers rise with it; a dust kick at 500 ms.
 		dur_ms = 720,
 		layers = {
-			bar("fire_slab", "low", 0, 600, 3.2, BODY, { -- the stone slab (sheet), not the anvil glyph
-				count = 1,
-				lifetime = 0.6,
-				speed = 2.6,
-				spread = 0,
-				emit_dir = "Top",
-				att_offset = { 0, 1.2, 0 },
-			}),
 			bar(
-				"fire_slab_bar",
-				"full",
+				"fire_slab",
+				"low",
 				0,
 				600,
-				3.6,
-				{ SHADE, SHADE, SHADE },
-				{ -- dark under-bar behind the anvil: depth
+				3.2,
+				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
+				{ -- gpt3: Slab2 sprite (dark rim, no neon)
+					texture = "FxTex_C08_Slab2",
+					squash = 0,
 					count = 1,
 					lifetime = 0.6,
 					speed = 2.6,
 					spread = 0,
 					emit_dir = "Top",
-					att_offset = { 0, 0.8, 0 },
+					att_offset = { 0, 1.2, 0 },
 				}
 			),
 			em("fire_rise", "SPARKS", "HardGlow", "low", 0, 500, 0.5, SPARK, "linearOut", "linearOut", {
@@ -239,16 +232,16 @@ C08.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			-- hard-rectangle slab (R05_LinkBar on a square quad draws ~1.7:1) tumbling; anchor = lit top at 1.44, big stone body on SPARKS
+			-- gpt3: C08_Slab2 sprite (mask, dark rim: neon off, normal blend), long axis along travel, no tumble; the lit-top bar is gone
 			em(
 				"flight_slab",
 				"SPARKS",
-				"R05_LinkBar",
+				"C08_Slab2",
 				"low",
 				0,
 				150,
-				1.7,
-				{ STONE, STONE, STONE },
+				2.0,
+				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
 				"snap",
 				"linearOut",
 				{
@@ -256,22 +249,28 @@ C08.beats = {
 					rate = 30,
 					lifetime = 0.12,
 					locked_to_part = true,
-					squash = 0.4,
-					rot = { 0, 20 },
-					rot_speed = { 420, 600 },
+					rot = { 0, 360 },
+					rot_speed = { 540, 720 }, -- r10: slab must tumble (unverified with VelocityParallel)
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					speed = 1.5,
+					spread = 0,
+					squash = 0,
 					neon = false,
-					alpha_keys = { { 0, 0.1 }, { 0.8, 0.15 }, { 1, 0.3 } },
+					alpha_keys = { { 0, 0 }, { 0.8, 0 }, { 1, 0.1 } },
 				}
 			),
+			-- CORE anchor for the head-size rule (the slab sprite rides SPARKS): small orange glow at the slab's front edge
 			em(
-				"flight_slab_top",
+				"flight_slab_glow",
 				"CORE",
-				"R05_LinkBar",
+				"SoftGlow",
 				"full",
 				0,
 				150,
-				0.8,
-				{ TOP, TOP, STONE },
+				1.2,
+				{ ORANGE, ORANGE, EMBER },
 				"snap",
 				"linearOut",
 				{
@@ -279,12 +278,8 @@ C08.beats = {
 					rate = 30,
 					lifetime = 0.12,
 					locked_to_part = true,
-					att_offset = { 0, 0.2, 0 },
-					squash = 0.4,
-					rot = { 0, 20 },
-					rot_speed = { 420, 600 },
-					neon = false,
-					alpha_keys = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 0.3 } },
+					alpha_keys = { { 0, 0.4 }, { 0.8, 0.5 }, { 1, 0.7 } },
+					neon = true,
 				}
 			),
 			-- wide orange ribbon (sheet width 0.9), behind only
@@ -293,13 +288,13 @@ C08.beats = {
 				rate = 50,
 				lifetime = 0.2,
 				locked_to_part = true,
-				att_offset = { 0, 0, 2.3 },
-				speed_range = { 1.5, 3 },
+				att_offset = { 0, 0, 4.2 },
+				speed_range = { 0.2, 0.5 },
 				spread = 3,
 				squash = -0.2,
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
+				emit_dir = "Front",
 				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
 				neon = true,
 			}),
@@ -310,7 +305,7 @@ C08.beats = {
 				"full",
 				0,
 				150,
-				3.0,
+				0.8, -- r13: ring well inside the slab
 				{ ORANGE, ORANGE, EMBER },
 				"snap",
 				"linearOut",
@@ -319,7 +314,7 @@ C08.beats = {
 					rate = 40,
 					lifetime = 0.15,
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 0.35 } },
+					alpha_keys = { { 0, 0.7 }, { 0.5, 0.7 }, { 1, 0.8 } },
 					neon = true,
 				}
 			),
@@ -456,21 +451,15 @@ C08.beats = {
 		-- The anvil drops 3 studs in 250 ms and lands: dust and a spark fan at 250 ms.
 		dur_ms = 400,
 		layers = {
-			bar("summon_slab", "low", 0, 250, 3.2, BODY, {
+			bar("summon_slab", "low", 0, 250, 3.2, { "#FFFFFF", "#FFFFFF", "#FFFFFF" }, {
+				texture = "FxTex_C08_Slab2",
+				squash = 0,
 				count = 1,
 				lifetime = 0.25,
 				speed = 12,
 				spread = 0,
 				emit_dir = "Bottom",
 				att_offset = { 0, 4.2, 0 },
-			}),
-			bar("summon_slab_bar", "full", 0, 250, 3.6, { SHADE, SHADE, SHADE }, {
-				count = 1,
-				lifetime = 0.25,
-				speed = 12,
-				spread = 0,
-				emit_dir = "Bottom",
-				att_offset = { 0, 3.8, 0 },
 			}),
 			em("summon_smoke_dust", "SMOKE-DUST", "Smoke1", "full", 250, 150, 1, DUSTY, "outCubic", "linearOut", {
 				count = 4,

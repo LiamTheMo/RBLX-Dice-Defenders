@@ -1528,6 +1528,15 @@ test("S01 lane burn: a segment whose Play returns nil (pool/budget full) is retr
 		end
 	end
 	expectEq(lit, 3 + 62, "3 segments + 62 retries (never dropped, even past 2 s)")
+	local keys, distinct = {}, 0
+	for _, c in calls do
+		local dk = c.ctx.abilityIndex == 4 and c.ctx.dieKey
+		if dk and not keys[dk] then
+			keys[dk] = true
+			distinct += 1
+		end
+	end
+	expectEq(distinct, 3, "each lane segment has its own dieKey (own Dice scene-budget slot)")
 	profiles.S01 = saved
 	Wiring.Clear()
 end)
@@ -1872,9 +1881,44 @@ test(
 			end
 		end
 		expect(settle ~= nil and settle.ctx.cf == "L", "settle at the die's top face")
+		fire("C09", { Wg = 6 })
+		expectEq(countIdx("C09", "ability", 3), 1, "bucket 6 settles with the Pips5 variant")
 		restore()
 	end
 )
+
+test("wiring 2: E02 merge beam, L02 telegraph + counter, L11 tag, L09 Brute share", function()
+	setup()
+	local restore = v2Stubs({ "E02", "L02", "L11", "L09" })
+	Wiring.Record({ Type = "E02", Id = 0, Cell = 3, Seat = 1, CopiedCell = 9 })
+	Wiring.Merge("E02", "cf", false, 4, "1:3")
+	local merge = find("E02", "merge")
+	expect(merge.ctx.from == "die1:9" and merge.ctx.to == "die1:3", "merge beam: copied-from die to the merged die")
+	Wiring.Merge("E02", "cf", false, 4, "1:5")
+	expectEq(calls[#calls].ctx.from, nil, "no copy source for another die: no beam")
+	Wiring.Record({ Type = "L02", Id = 0, Cell = 3, Seat = 1, TransformedCell = 4, Fp = 2, Fe = 4 })
+	expectEq(countIdx("L02", "ability", 2), 0, "no free die: no telegraph")
+	expectEq(find("L02", "ability").ctx.badgeText, "2/4", "pip counter")
+	Wiring.Record({ Type = "L02", Id = 0, Cell = 3, Seat = 1, TransformedCell = 4, FreeCell = 7, Fp = 0, Fe = 4 })
+	expectEq(countIdx("L02", "ability", 2), 1, "telegraph on the server's free cell")
+	expectEq(calls[#calls].ctx.cf.cell, 7, "at FreeCell")
+	Wiring.Record({ Type = "L11", Id = 0, Cell = 3, Seat = 1, Pt = 0.15 })
+	local tag = find("L11", "proc")
+	expect(tag.ctx.abilityIndex == 3 and tag.ctx.badgeText == "-15%", "powerup_tag with the discount")
+	enemy(1)
+	enemy(2, "Brute")
+	Wiring.Record(shotRec("L09", { Nx = { 1, 2 } }))
+	Wiring.Step(1)
+	local texts = {}
+	for _, c in calls do
+		if c.id == "L09" and c.phase == "status" and c.ctx.statusStage == "start" then
+			table.insert(texts, c.ctx.badgeText or "-")
+		end
+	end
+	table.sort(texts)
+	expectEq(table.concat(texts, ","), "-,7.5%", "Brute status carries the half share")
+	restore()
+end)
 
 test("batch 13: L08 heavy / boss impact and summon, M02 boost_up, L09 thin strands, L01 boss slow", function()
 	setup()

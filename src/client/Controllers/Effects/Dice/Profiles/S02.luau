@@ -152,10 +152,16 @@ local function flash(id: string, at: number, dur: number, s: number, o: { [strin
 		size_start = 0.5 * s,
 		alpha_keys = SOFT(0.5, 0.6, 1),
 	}
+	local tex = "SoftGlow"
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, FLASHC, "easeOut", "decay", t)
+	if t.tex then -- o.tex swaps the sprite (burst flashes use the batch-7 starburst)
+		tex = t.tex
+		t.tex = nil
+		t.neon, t.rot, t.rot_speed = true, { 0, 360 }, { -30, 30 }
+	end
+	return em(id, "FLASH", tex, "low", at, dur, s, FLASHC, "easeOut", "decay", t)
 end
 
 local function glow(
@@ -253,7 +259,7 @@ local function hit(
 	withSmoke: boolean
 )
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 80 + 10 * math.floor((k - 1) * 3), flashS),
+		flash("hit_flash" .. sfx, 0, 80 + 10 * math.floor((k - 1) * 3), flashS, { tex = "S02_Starburst2" }),
 		spikes("hit_spikes_a" .. sfx, "low", 0, 260 + math.floor(50 * (k - 1) + 0.5), a, spikeS, speed, 0.26, RAMP),
 		spikes(
 			"hit_ticks" .. sfx,
@@ -267,7 +273,9 @@ local function hit(
 			RAMP
 		),
 		glow("hit_glow" .. sfx, "low", 30, 220 + math.floor(150 * (k - 1) + 0.5), 3.6 * k, GLOWC),
-		ring("hit_ring" .. sfx, "full", 0, 300 + math.floor(100 * (k - 1) + 0.5), 0.8, ringS, RIM),
+		ring("hit_ring" .. sfx, "full", 0, 300 + math.floor(100 * (k - 1) + 0.5), 0.4, ringS, RIM, {
+			alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } }, -- r13 clearer ring
+		}),
 	}
 	if withSmoke then
 		table.insert(
@@ -424,7 +432,7 @@ S02.beats = {
 					lifetime = 0.3,
 					locked_to_part = true,
 					rot = { 20, 20 },
-					rot_speed = { 120, 120 },
+					rot_speed = { 0, 0 }, -- copies overlap (rate 12, life 0.3): equal rotation keeps the rim single
 					squash = 0,
 					neon = false,
 					size_start = 1.5,
@@ -453,7 +461,7 @@ S02.beats = {
 				rate = 80,
 				lifetime = 0.15,
 				speed_range = { 1, 3 },
-				spread = 3,
+				spread = 0,
 				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
@@ -469,7 +477,7 @@ S02.beats = {
 				0,
 				300,
 				2.4,
-				{ CYAN, "#5A4BC8", "#3A3FA0" },
+				{ SILVER, MIDB, "#5A4BC8" }, -- r13 silver ramp
 				"linearOut",
 				"linearOut",
 				{
@@ -477,7 +485,7 @@ S02.beats = {
 					rate = 60,
 					lifetime = 0.35,
 					speed_range = { 1, 3 },
-					spread = 8,
+					spread = 2, -- r13 no forked strand
 					squash = -0.6,
 					orient = "VelocityParallel",
 					aim = true,
@@ -575,7 +583,7 @@ S02.beats = {
 			name = "strike",
 			dur_ms = 720,
 			layers = {
-				flash("strike_flash", 0, 120, 5.0, { att_offset = { 0, 0.8, 0 } }),
+				flash("strike_flash", 0, 120, 5.0, { tex = "S02_Starburst2", att_offset = { 0, 0.8, 0 } }),
 				ring("strike_ring", "low", 0, 450, 2.0, 16, RIM, { att_offset = { 0, 0.6, 0 } }),
 				spikes("strike_sparks", "low", 0, 450, 18, 1.3, { 14, 30 }, 0.45, RAMP, { att_offset = { 0, 0.8, 0 } }),
 				glow(
@@ -764,7 +772,7 @@ S02.beats = {
 		layers = {
 			ring("md_ring_in", "low", 0, 500, 3.5, 1.0, RIM, { att_offset = { 0, 1.0, 0 } }),
 			spikes("md_ticks", "full", 150, 350, 8, 0.9, { 6, 12 }, 0.4, RAMP, { att_offset = { 0, 1.0, 0 } }),
-			flash("md_flash", 500, 120, 4.5, { att_offset = { 0, 1.0, 0 } }),
+			flash("md_flash", 500, 120, 4.5, { tex = "S02_Starburst2", att_offset = { 0, 1.0, 0 } }),
 			em("md_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
 				rate = 8,
 				lifetime = 0.8,
@@ -786,7 +794,7 @@ S02.beats = {
 		layers = {
 			ring("summon_stamp", "low", 0, 400, 0.8, 3.8, RIM, { att_offset = { 0, 0.8, 0 } }),
 			spikes("summon_ticks", "full", 150, 300, 8, 0.9, { 4, 8 }, 0.3, RAMP, { att_offset = { 0, 1.0, 0 } }),
-			flash("summon_flash", 350, 150, 3.4, { att_offset = { 0, 1.0, 0 } }),
+			flash("summon_flash", 350, 150, 3.4, { tex = "S02_Starburst2", att_offset = { 0, 1.0, 0 } }),
 			em("summon_motes", "SPARKS", "HardGlow", "full", 0, 500, 0.5, RAMP, "linearOut", "linearOut", {
 				count = 8,
 				lifetime = 0.5,

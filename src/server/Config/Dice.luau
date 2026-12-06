@@ -396,16 +396,16 @@ Dice.Pending = table.freeze({
 		rarity = "Mythic",
 		base = 9000,
 		rate = 1.00,
-		gavel = frozen({ locks = 2, lockFor = 5, coopBonus = 1.00, coopSpeed = 0.60, coopFor = 8 }),
-		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5 s. Co-op: all your dice deal double damage and attack 60% faster for 8 s.",
+		gavel = frozen({ locks = 2, lockFor = 5, coopBonus = 0.05, coopSpeed = 0.025, cap = 100 }),
+		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5 s. Co-op / Solo: every Gavel merge gives ALL dice, teammates' too, +5% damage and +2.5% attack speed for the rest of the match (up to 100 merges).",
 	}),
 	M04 = frozen({ -- 9000
 		name = "Harlequin",
 		rarity = "Mythic",
 		base = 9000,
 		rate = 1.00,
-		harlequin = frozen({ dice = 2, coopPips = 2 }),
-		description = "Merge two Harlequins: Duel knocks the opponent's 2 highest-pip dice down to a lower pip. Co-op: your 2 lowest-pip dice gain 2 pips.",
+		harlequin = frozen({ dice = 2, coopPips = 2 }), -- coopPips: each lifted die gains 1..coopPips
+		description = "Merge two Harlequins: Duel knocks the opponent's 2 highest-pip dice down to a lower pip. Co-op: 2 random dice on your teammate's board gain 1-2 pips (Solo: on your own board).",
 	}),
 	M05 = frozen({ -- 9000
 		name = "Marauder",

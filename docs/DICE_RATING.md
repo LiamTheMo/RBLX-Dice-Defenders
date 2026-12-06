@@ -41,6 +41,8 @@ Per finished Duel, with `gap = opponent rank index - my rank index`:
 - An aborted or errored match changes nothing. Rewards and DR apply once per match (`Rating.LastDuelRunId`).
 - XP and Gems (`Balance.DuelReward`): per cleared wave, counting at most 20, the winner gets the Solo XP and Gems; the loser gets 40% of the XP and no Gems; a bot match halves both. Gold stays the streak Gold; bot matches multiply it by 0.5 (`Matchmaking.BotGoldFactor`).
 
+Trophy road (`Config/RankRewards.luau`): a step every 100 DR up to 15000, each paid once when the DR is reached (claimed with `ClaimQuest("DR100")` and so on; flags live in `profile.Milestones`). Every step pays Gold, Gems and account XP; every 500 DR upgrade tablets; every 1000 DR a random Rare / Epic / Legendary die; every 3000 DR doubled Gold and tripled Gems; 5000 DR steps add a Mythic tablet. It all feeds Co-op (rolls, upgrades, deck dice). The 1v1 page shows it as a vertical timeline in the middle panel, future at the top, opening on the player's own step. Claims check current DR, not peak DR, so after a DR drop a waiting claim is blocked until the player climbs back. Amounts are tuned values, not from Random Dice (its per-class rewards are not published in a source found).
+
 Profile data: `profile.Rating = { DR, Streak, BestStreak, Wins, Losses, Draws (legacy, never incremented), LastDuelRunId, Recent }`.
 
 ## 3. Matchmaking (`Rules/Matchmaker`, `DuelQueue`, `DuelRoom`, `Services/QueueService`)

@@ -387,9 +387,9 @@ local function build()
 		ClipsDescendants = true,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K),
-		Size = UDim2.fromOffset(190 * BAR_K, 64 * BAR_K),
+		Size = UDim2.fromOffset(190 * BAR_K, 80 * BAR_K), -- 64 clipped the glyph tops/bottoms a hair on phones
 	}, ui.Bar)
-	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
+	ui.Wave =text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
 	ui.MP = text(ui.Bar, {
 		Name = "MpText", -- MpFlight's coin target
 		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),

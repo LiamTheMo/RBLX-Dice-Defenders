@@ -11,6 +11,7 @@ local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 local QuestConfig = require(Server.Config.Quests)
 local Daily = require(Server.Config.Daily)
 local Milestones = require(Server.Config.Milestones)
+local RankRewards = require(Server.Config.RankRewards)
 local Achievements = require(Server.Config.Achievements)
 local Progression = require(Server.Config.Progression)
 local Dice = require(Server.Config.Dice)
@@ -93,7 +94,8 @@ end)
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
 	local p = fresh()
 	p.RunsPlayed = 1
-	p.Weekly = { Week = math.floor((D + 3) / 7), Kills = 5000, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
+	p.Weekly =
+		{ Week = math.floor((D + 3) / 7), Kills = 5000, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
 	for _, id in { "S1", "W1" } do
 		local reward = QuestConfig.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems
@@ -171,10 +173,7 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		expectEq(day.Day, i, "day order " .. i)
 		check(day.Reward, "day " .. i)
 		for key, value in day.Reward do
-			expect(
-				key == "Gold" or key == "Gems" or key == "Items" or key == "Items" or key == "Dice",
-				"kind " .. key
-			)
+			expect(key == "Gold" or key == "Gems" or key == "Items" or key == "Items" or key == "Dice", "kind " .. key)
 			if key == "Dice" then
 				for id in value do
 					expect(table.find(Dice.Deck, id) ~= nil, "day " .. i .. " die is a starter: " .. id)
@@ -183,7 +182,10 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	local seven = Daily.Days[7].Reward
-	expect(seven.Gems == 2000 and Daily.Days[7].Random.Mythic == 1, "day 7 bundle: 2,000 Gems and one random Mythic die")
+	expect(
+		seven.Gems == 2000 and Daily.Days[7].Random.Mythic == 1,
+		"day 7 bundle: 2,000 Gems and one random Mythic die"
+	)
 	expect(Daily.Days[7].Potions.RollPotion > 0 and Daily.Days[7].Potions.TabletPotion > 0, "day 7 potions")
 end)
 
@@ -284,6 +286,24 @@ test("View.Login: Streak, ClaimedToday, NextClaimAt and NextDay; View is pure", 
 	p.Login = { Streak = 2, LastDay = D + 50 }
 	v = Claims.View(p, N).Login
 	expect(v.ClaimedToday == true and v.NextDay == nil and v.NextClaimAt == (D + 51) * DAY, "far future: locked")
+end)
+
+test("rank rewards: claimable once DR reaches the step, paid once, flag survives a schema clean", function()
+	for _, r in RankRewards.List do
+		local p = fresh()
+		p.Rating.DR = r.DR - 1
+		reject(p, r.Id, N, "NotComplete", r.Id .. " below its DR")
+		p.Rating.DR = r.DR
+		expect(Claims.Claim(p, r.Id, N), r.Id .. " claimable at its DR")
+		expectEq(p.Milestones[r.Id], true, "flag written")
+		reject(p, r.Id, N, "AlreadyClaimed", r.Id .. " twice")
+		expectEq(ProfileSchema.Migrate(ProfileSchema.DeepCopy(p)).Milestones[r.Id], true, "flag kept")
+	end
+	local p = fresh()
+	p.Rating.DR = 1000
+	local row = row(Claims.View(p, N).RankRewards, "DR1000")
+	expectEq(row.Claimable, true, "view: claimable")
+	expectEq(Claims.Kind("DR1000"), "RankReward", "kind")
 end)
 
 test("milestones: P10 pays once after BestWave >= 10; every milestone is claimable at its wave", function()

@@ -225,7 +225,7 @@ local function lockBody(
 		count = 1,
 		lifetime = dur / 1000,
 		size_start = 0.4 * s,
-		squash = 0.1,
+		squash = 0,
 		rot = { -3, 3 },
 		alpha_keys = SOFT(0.1, 0.2, 0.35),
 		neon = false,
@@ -233,7 +233,7 @@ local function lockBody(
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, role, "square", tier, at, dur, s, FACER, "backOut", "linearOut", t)
+	return em(id, role, "M03_Padlock2", tier, at, dur, s, FACER, "backOut", "linearOut", t)
 end
 
 local function lockArc(
@@ -342,12 +342,23 @@ local function hit(sfx: string, p: { [string]: any }): { [string]: any }
 					neon = true,
 				}
 			),
-			flat("hit_core" .. sfx, "CORE", "square", "full", 0, 120, p.core, { LILAC, LILAC, PURPLE }, "outCubic", {
-				squash = 0.3,
-				rot = { 18, 40 },
-				size_start = 0.5 * p.core,
-				alpha_keys = SOFT(0.5, 0.6, 1),
-			}),
+			flat(
+				"hit_core" .. sfx,
+				"CORE",
+				"M03_ImpactBurst2",
+				"full",
+				0,
+				120,
+				p.core * 1.3,
+				{ LILAC, LILAC, PURPLE },
+				"outCubic",
+				{
+					squash = 0,
+					rot = { 18, 40 },
+					size_start = 0.6 * p.core,
+					alpha_keys = SOFT(0.05, 0.2, 1),
+				}
+			),
 			glow("hit_glow" .. sfx, "low", 20, p.gl, p.glow, GLOWR, { att_offset = { 0, 0.8, 0 } }),
 			plate("hit_chips" .. sfx, "SPARKS", "low", 20, p.cl, p.chips, { LILAC, PURPLE, IRON3 }, "linearOut", {
 				count = p.nch,
@@ -363,10 +374,10 @@ local function hit(sfx: string, p: { [string]: any }): { [string]: any }
 				rot = { 0, 360 },
 				rot_speed = { -420, 420 },
 			}),
-			flat("hit_ring" .. sfx, "RING", "Shockwave", "full", 40, p.rg, p.ring, RING, "outCubic", {
+			flat("hit_ring" .. sfx, "RING", "Shockwave", "full", 40, p.rg, p.ring * 1.25, RING, "outCubic", {
 				lifetime = p.rg / 1000,
 				size_start = 0.5,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
 			}),
 			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 280, 1.0, SMOKE, "outCubic", "linearOut", {
 				count = p.nsm,
@@ -483,7 +494,7 @@ M03.beats = {
 			em(
 				"flight_head",
 				"SPARKS",
-				"M03_Hammer",
+				"M03_Hammer3",
 				"low",
 				0,
 				300,
@@ -497,8 +508,13 @@ M03.beats = {
 					lifetime = 0.15,
 					locked_to_part = true,
 					size_start = 2.4,
-					rot = { 30, 30 },
-					rot_speed = { 560, 560 },
+					rot = { 0, 0 }, -- gpt1: sprite faces +X, head leads, handle trails (no tumble on the head)
+					rot_speed = { 0, 0 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					speed = 1.5,
+					spread = 0,
 					squash = 0,
 					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
 					neon = false,
@@ -518,7 +534,7 @@ M03.beats = {
 			em(
 				"flight_ghost",
 				"SPARKS",
-				"M03_Hammer",
+				"M03_Hammer3",
 				"full",
 				0,
 				300,
@@ -533,7 +549,7 @@ M03.beats = {
 					rot = { 30, 30 },
 					rot_speed = { 560, 560 },
 					squash = 0,
-					alpha_keys = { { 0, 0.65 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.45 }, { 1, 1 } },
 					neon = true,
 					att_offset = { 0, 0, 3.2 },
 					emit_dir = "Back",
@@ -562,8 +578,8 @@ M03.beats = {
 					neon = true,
 				}
 			),
-			plate("flight_sheds", "SPARKS", "full", 0, 300, 0.45, PLATE, "linearOut", {
-				count = 6,
+			plate("flight_sheds", "SPARKS", "full", 0, 300, 0.3, PLATE, "linearOut", {
+				count = 4,
 				rate = 40,
 				lifetime = 0.45,
 				speed_range = { 0.3, 1.2 },
@@ -594,8 +610,8 @@ M03.beats = {
 					squash = -0.8,
 					orient = "VelocityParallel",
 					aim = true,
-					att_offset = { 0, 0, 1.4 },
-					emit_dir = "Back",
+					att_offset = { 0, 0, 3.48 },
+					emit_dir = "Front",
 					alpha_keys = { { 0, 0.15 }, { 1, 1 } },
 					neon = true,
 				}
@@ -811,11 +827,6 @@ M03.beats = {
 					lifetime = 0.45,
 					att_offset = { 0, 2.2, 0 },
 					size_keys = { { 0, 4.4 }, { 0.5, 2.0 }, { 1, 2.2 } },
-				}),
-				lockArc("d3_shackle", "RING", "full", 0, 300, 2.0, {
-					lifetime = 0.45,
-					att_offset = { 0, 3.3, 0 },
-					size_keys = { { 0, 3.2 }, { 0.5, 1.5 }, { 1, 1.6 } },
 				}),
 				flat("d3_ring", "RING", "Shockwave", "low", 0, 400, 4.6, RING, "outCubic", {
 					lifetime = 0.4,
@@ -1144,11 +1155,6 @@ M03.beats = {
 					att_offset = { 0, 2.8, 0 },
 					size_keys = { { 0, 4.4 }, { 0.5, 1.5 }, { 1, 1.7 } },
 				}),
-				lockArc("lock_shackle", "RING", "full", 0, 300, 2.0, {
-					lifetime = 0.3,
-					att_offset = { 0, 3.7, 0 },
-					size_keys = { { 0, 3.0 }, { 0.5, 1.2 }, { 1, 1.3 } },
-				}),
 				em(
 					"lock_chains",
 					"SPARKS",
@@ -1204,14 +1210,6 @@ M03.beats = {
 					att_offset = { 0, 2.8, 0 },
 					alpha_keys = SOFT(0.2, 0.4, 0.2),
 					upright = true,
-				}),
-				lockArc("lock_padlock_arc", "RING", "full", 0, 1000, 1.3, {
-					count = 1,
-					rate = 3,
-					lifetime = 2,
-					size_start = 1.2,
-					att_offset = { 0, 3.7, 0 },
-					alpha_keys = SOFT(0.3, 0.45, 0.3),
 				}),
 				em(
 					"lock_chain_ring",

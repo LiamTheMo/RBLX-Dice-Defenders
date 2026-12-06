@@ -228,7 +228,7 @@ local function flameFlash(id: string, at: number, dur: number, s: number, o: { [
 		alpha_keys = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 } },
 		neon = true,
 	}
-	local tex = "S01_PaintStar"
+	local tex = "S01_Starburst2"
 	if o then
 		tex = o.tex or tex
 		o.tex = nil

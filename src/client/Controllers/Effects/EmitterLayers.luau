@@ -70,6 +70,9 @@ local EXTRAS: { [string]: { prop: string, enum: string?, values: { [string]: boo
 	lockedToPart = { prop = "LockedToPart", default = false },
 }
 
+local FLIPBOOK_LAYOUTS = { Grid2x2 = true, Grid4x4 = true, Grid8x8 = true }
+local FLIPBOOK_MODES = { Loop = true, OneShot = true, PingPong = true }
+
 -- Error string or nil for the extra levers of one layer (FxCore.validateLayer covers the rest).
 function EmitterLayers.validateExtras(layer: Layer): string?
 	for field, spec in EXTRAS do
@@ -90,6 +93,21 @@ function EmitterLayers.validateExtras(layer: Layer): string?
 	end
 	if layer.hold ~= nil and type(layer.hold) ~= "boolean" then
 		return "hold must be a boolean"
+	end
+	local fb = (layer :: any).flipbook
+	if fb ~= nil then
+		if
+			not (
+				type(fb) == "table"
+				and FLIPBOOK_LAYOUTS[fb.layout]
+				and FLIPBOOK_MODES[fb.mode]
+				and type(fb.fps) == "number"
+				and fb.fps >= 1
+				and fb.fps <= 60
+			)
+		then
+			return "flipbook needs layout Grid2x2|Grid4x4|Grid8x8, mode Loop|OneShot|PingPong and fps within 1..60"
+		end
 	end
 	for _, field in { "yaw", "arcStart" } do
 		local v = (layer :: any)[field]
@@ -190,6 +208,13 @@ local function applyExtras(h: any, layer: Layer): { string }
 			table.insert(touched, field)
 		end
 	end
+	local fb = (layer :: any).flipbook
+	if fb ~= nil then
+		target.FlipbookLayout = (Enum :: any).ParticleFlipbookLayout[fb.layout]
+		target.FlipbookMode = (Enum :: any).ParticleFlipbookMode[fb.mode]
+		target.FlipbookFramerate = NumberRange.new(fb.fps)
+		table.insert(touched, "flipbook")
+	end
 	return touched
 end
 
@@ -197,6 +222,12 @@ local function resetExtras(h: any, touched: { string })
 	local target = h.emitter or h
 	for _, field in touched do
 		local spec = EXTRAS[field]
+		if spec == nil then -- flipbook back to the pooled default
+			target.FlipbookLayout = (Enum :: any).ParticleFlipbookLayout.None
+			target.FlipbookMode = (Enum :: any).ParticleFlipbookMode.Loop
+			target.FlipbookFramerate = NumberRange.new(1)
+			continue
+		end
 		target[spec.prop] = extraValue(spec, spec.default)
 	end
 end

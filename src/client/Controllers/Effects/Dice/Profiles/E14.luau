@@ -121,6 +121,7 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 		bolt("hit_bolt" .. sfx, "low", 0, 220, 2.0 * s, 1, {
 			tex = "Star8", -- sheet: 8-point starburst core (not the jagged bolt)
 			orient = "FacingCamera",
+			squash = 0, -- r13: round starburst, not an hourglass
 			rot = { 10, 70 },
 			size_keys = { { 0, 0.25 * s }, { 0.4, 2.0 * s }, { 1, 1.6 * s } },
 		}),
@@ -161,7 +162,7 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 				count = 1,
 				lifetime = 0.25,
 				flat = true,
-				att_offset = { 0, 0.5, 0 },
+				att_offset = { 0, 0.2, 0 },
 				alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
 				neon = true,
 			}
@@ -366,13 +367,14 @@ E14.beats = {
 		dur_ms = 300,
 		layers = {
 			bolt("flight_bolt", "low", 0, 300, 4.2, 2, {
+				tex = "E14_Bolt3", -- gpt2: straightened sprite, tip right, rot 0
 				role = "SPARKS",
 				colors = { MID, BASE, BASE }, -- orange edge so the bolt reads bold
 				alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 0.5 } }, -- big bolt rides SPARKS: Layers.travelScale pins non-spark sizes to ~1.2
 				rate = 30,
 				lifetime = 0.12,
 				locked_to_part = true,
-				rot = { 0, 0 },
+				rot = { 90, 90 }, -- fix12: UNVERIFIED lay the zigzag along the flight line, tip forward
 				orient = "VelocityParallel",
 				aim = true,
 			}),
@@ -387,10 +389,10 @@ E14.beats = {
 			}),
 			em("flight_trail", "SPARKS", "CometTail", "low", 0, 300, 1.9, { BASE, DEEP, DEEP }, "snap", "linearOut", {
 				count = 1,
-				rate = 60,
+				rate = 100,
 				lifetime = 0.2,
-				att_offset = { 0, 0, 0.2 }, -- fix8: +z is behind the head; 0.95 left a gap to the bolt
-				emit_dir = "Back",
+				att_offset = { 0, 0, 2.11 }, -- fix8: +z is behind the head; 0.95 left a gap to the bolt
+				emit_dir = "Front",
 				speed_range = { 0.3, 1 },
 				spread = 3,
 				squash = -0.35,
@@ -399,7 +401,7 @@ E14.beats = {
 				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_shed", "SPARKS", "Ember", "full", 0, 300, 1.0, EMB, "linearOut", "linearOut", {
+			em("flight_shed", "SPARKS", "Ember", "full", 0, 300, 0.7, EMB, "linearOut", "linearOut", {
 				count = 1,
 				rate = 40,
 				lifetime = 0.4,

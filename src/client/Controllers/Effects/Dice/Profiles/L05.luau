@@ -232,7 +232,7 @@ local function tiles(
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "CORE", "HardGlow", tier, at, dur, s, TILE, "snap", "linearOut", t)
+	return em(id, "CORE", "L05_Tile2", tier, at, dur, s, TILE, "snap", "linearOut", t)
 end
 
 local function glints(
@@ -302,7 +302,7 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 500,
 			layers = {
 				flash("hit_flash", 0, 50, 2.0),
-				tiles("hit_core", "low", 0, 500, 1.0, 10, { 6, 11 }, 0.5, { colors = { TEAL, BASE, MAG } }), -- sheet: four tile colours, not one
+				tiles("hit_core", "low", 0, 500, 0.3, 18, { 6, 11 }, 0.5, { colors = TILE }), -- sheet: four tile colours, not one
 				glints("hit_sparks", "full", 0, 400, 8, { 3, 8 }, 0.4),
 				glow("hit_glow", "low", 0, 300, 3.2, { MAG, MAG, BASE }),
 				ring(
@@ -338,7 +338,7 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 450,
 			layers = {
 				flash("hit_flash_heavy", 0, 60, 3.0, { PT, TEAL }),
-				tiles("hit_core_heavy", "low", 0, 450, 1.3, 18, { 4, 9 }, 0.5),
+				tiles("hit_core_heavy", "low", 0, 450, 0.7, 20, { 4, 9 }, 0.5),
 				glints("hit_sparks_heavy", "full", 0, 450, 14, { 4, 9 }, 0.4),
 				glow("hit_glow_heavy", "low", 0, 350, 4.2, HOT),
 				ring("hit_ring_heavy", "Shockwave", "full", 0, 260, 3.4, { TEAL, TEAL, TEAL }),
@@ -370,7 +370,7 @@ local function hit(kind: string): { [string]: any }
 		dur_ms = 650,
 		layers = {
 			flash("hit_flash_boss", 0, 80, 4.0, { PT, TEAL }),
-			tiles("hit_core_boss", "low", 0, 600, 1.6, 24, { 4, 10 }, 0.6),
+			tiles("hit_core_boss", "low", 0, 600, 0.9, 26, { 4, 10 }, 0.6),
 			glints("hit_sparks_boss", "full", 0, 500, 30, { 4, 10 }, 0.5),
 			glow("hit_glow_boss", "low", 0, 450, 5.2, HOT),
 			ring("hit_rings", "Shockwave", "full", 0, 300, 6.4, { TEAL, TEAL, TEAL }),
@@ -513,12 +513,11 @@ L05.beats = {
 		dur_ms = 533,
 		layers = {
 			-- spinning tile (720 deg/s = 360 per 0.5 s) cycling teal -> magenta -> gold -> indigo
-			em("flight_core", "CORE", "Chip", "low", 0, 533, 1.4, TILE, "snap", "linearOut", {
-				rate = 30,
-				count = 1,
-				lifetime = 0.2,
-				size_start = 1.4,
-				squash = 0,
+			em("flight_core", "CORE", "L05_Tile2", "low", 0, 533, 1.6, TILE, "snap", "linearOut", {
+				count = 1, -- ONE tile for the whole flight: it flips (squash 0 -> 0.6 -> 0, twice) like the sheet's 360 flip
+				lifetime = 0.533,
+				size_start = 1.6,
+				squash_keys = { { 0, 0.15 }, { 0.25, 0.7 }, { 0.5, 0.15 }, { 0.75, 0.7 }, { 1, 0.15 } },
 				locked_to_part = true,
 				rot = { 0, 0 },
 				rot_speed = { 0, 0 },
@@ -526,31 +525,32 @@ L05.beats = {
 				neon = false,
 			}),
 			-- gold rim: a slightly larger additive gold tile behind the body (sheet: glossy gold rim)
-			em("flight_rim", "GLOW", "Chip", "low", 0, 533, 1.5, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
+			em("flight_rim", "GLOW", "Chip", "low", 0, 533, 1.6, { BASE, BASE, BASE }, "snap", "linearOut", {
 				rate = 30,
 				count = 1,
 				lifetime = 0.2,
-				size_start = 1.5,
+				size_start = 1.6,
 				squash = 0,
 				locked_to_part = true,
 				rot = { 0, 0 },
 				rot_speed = { 0, 0 },
-				alpha_keys = { { 0, 0.8 }, { 0.7, 0.85 }, { 1, 1 } },
+				alpha_keys = { { 0, 1 }, { 0.7, 1 }, { 1, 1 } }, -- invisible: the opaque rim read as a dark outline
 			}),
-			em("flight_ribbon", "TRAIL", "Streak", "full", 0, 533, 2.2, GLINT, "linearOut", "linearOut", {
+			em("flight_ribbon", "SPARKS", "Streak", "full", 0, 533, 2.6, GLINT, "linearOut", "linearOut", {
 				rate = 50,
 				count = 1,
 				lifetime = 0.3,
-				size_start = 2.2,
+				size_start = 2.6,
 				speed = { 1, 3 },
 				spread = 4,
 				squash = -0.45,
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
+				emit_dir = "Front",
+				att_offset = { 0, 0, 2.3 },
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
-			em("flight_scatter", "TRAIL", "Chip", "full", 0, 533, 0.45, TILE, "snap", "linearOut", {
+			em("flight_scatter", "TRAIL", "L05_Tile2", "full", 0, 533, 0.45, TILE, "snap", "linearOut", {
 				rate = 40,
 				count = 3,
 				lifetime = 0.4,
@@ -564,11 +564,11 @@ L05.beats = {
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.5, { TEAL, TEAL, BASE }, "linearOut", "linear", {
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.3, { TEAL, TEAL, BASE }, "linearOut", "linear", {
 				rate = 20,
 				count = 1,
 				lifetime = 0.25,
-				size_start = 1.1,
+				size_start = 1.0,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.9, 0.9, 1),
 			}),

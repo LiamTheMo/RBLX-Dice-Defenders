@@ -336,7 +336,7 @@ local function hit(kind: string): { [string]: any }
 				shards("hit_core_b", "full", 0, 450, 5, 0.8, ARM_B, { 4, 9 }, 0.45),
 				glints("hit_sparks", "full", 0, 400, 8, { 3, 8 }, 0.4),
 				glow("hit_glow", "low", 0, 300, 3.4, RED_GLOW),
-				column("hit_shaft", "GLOW", "full", 0, 80, 3.0, { GOLD, GOLD, GOLD }, { speed = { 1, 2 }, spread = 4 }),
+				column("hit_shaft", "GLOW", "full", 0, 80, 1.2, { GOLD, GOLD, GOLD }, { speed = { 1, 2 }, spread = 4 }),
 				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 2.6, { GLOW, GOLD, GOLD }, "linearOut", {
 					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				}),
@@ -679,18 +679,18 @@ L06.beats = {
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "Chip", "low", 0, 533, 1.1, { RED, RED, DEEPRED }, "snap", "linearOut", {
+			em("flight_core", "CORE", "Chip", "low", 0, 533, 1.4, { RED, RED, DEEPRED }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.2,
-				size_start = 1.1,
+				size_start = 1.4,
 				locked_to_part = true,
-				squash = 0,
+				squash = 0.25,
 				rot = { 44, 46 },
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_ring", "CORE", "RingThick", "full", 0, 533, 1.8, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
+			em("flight_ring", "CORE", "RingThick", "full", 0, 533, 1.0, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.18,
@@ -700,18 +700,18 @@ L06.beats = {
 				alpha_keys = { { 0, 0.15 }, { 0.7, 0.25 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 533, 1.5, { RED, GOLD, GLOW }, "linearOut", "linearOut", {
+			em("flight_trail", "SPARKS", "Streak", "low", 0, 533, 2.4, { RED, GOLD, GLOW }, "linearOut", "linearOut", {
 				count = 2,
 				rate = 60,
 				lifetime = 0.35,
-				size_start = 1.5,
+				size_start = 2.4,
 				speed = { 0.5, 1.5 },
 				spread = 4,
 				squash = -0.6,
-				att_offset = { 0, 0, 0.5 },
+				att_offset = { 0, 0, 3.1 },
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
+				emit_dir = "Front",
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
 			em(
@@ -721,7 +721,7 @@ L06.beats = {
 				"full",
 				0,
 				533,
-				1.7,
+				1.4,
 				{ RED, RED, DEEPRED },
 				"linearOut",
 				"linearOut",
@@ -729,9 +729,9 @@ L06.beats = {
 					count = 1,
 					rate = 20,
 					lifetime = 0.2,
-					size_start = 1.2,
+					size_start = 1.1,
 					locked_to_part = true,
-					alpha_keys = SOFT(0.4, 0.55, 1),
+					alpha_keys = SOFT(0.25, 0.4, 1),
 					neon = true,
 				}
 			),

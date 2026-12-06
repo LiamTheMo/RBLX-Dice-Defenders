@@ -24,6 +24,7 @@ local Bot = require(script.Parent.Parent.Rules.Bot)
 local Claims = require(script.Parent.Parent.Rules.Claims)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local ShopService = require(script.Parent.ShopService)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local DuelRoom = require(script.Parent.Parent.Rules.DuelRoom)
@@ -144,6 +145,7 @@ local CLAIM_REASON = {
 	Achievement = Analytics.Reason.QuestClaim,
 	Mastery = Analytics.Reason.QuestClaim,
 	Milestone = Analytics.Reason.MilestoneClaim,
+	RankReward = Analytics.Reason.MilestoneClaim,
 	Login = Analytics.Reason.LoginClaim,
 }
 
@@ -382,6 +384,7 @@ local function meta(player: Player, profile)
 		WeeklyResetAt = view.WeeklyResetAt,
 		Login = claims.Login,
 		Milestones = claims.Milestones,
+		RankRewards = claims.RankRewards,
 		Achievements = claims.Achievements,
 		Mastery = claims.Mastery,
 		Rating = Rating.View(profile.Rating),
@@ -1079,7 +1082,7 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 		elseif paid then
 			local random = if kind == "Login"
 				then Daily.Days[profile.Login.Streak].Random
-				else Milestones.ById[id].Random
+				else (Milestones.ById[id] or RankRewards.ById[id]).Random
 			ShopService.FireClaim(player, { Id = id, Random = random }, paid)
 		end
 		ProfileService.MarkChanged(player)

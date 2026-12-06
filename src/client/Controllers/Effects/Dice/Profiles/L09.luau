@@ -312,7 +312,7 @@ local function hex(id: string, tier: string, at: number, dur: number, s: number,
 	for k, v in o do
 		t[k] = v
 	end
-	return em(id, "RING", "HexMark", tier, at, dur, s, { GLOW, GLOW, BODY }, "outCubic", "linearOut", t)
+	return em(id, "RING", "L09_Web2", tier, at, dur, s, { GLOW, GLOW, BODY }, "outCubic", "linearOut", t)
 end
 
 -- Hit beat. normal / heavy / boss grow clearly (core 2.0 / 3.0 / 4.0, glow 3.0 / 4.2 / 5.6). Study smoke, flare + god-rays,
@@ -413,7 +413,7 @@ L09.beats = {
 	fire = {
 		dur_ms = 230,
 		layers = {
-			dc("fire_hex", "RING", "HexMark", "full", 0, 180, 2.4, "snap", "die"),
+			dc("fire_hex", "RING", "L09_Web2", "full", 0, 180, 2.4, "snap", "die"),
 			nodes("fire_nodes", "low", 0, 180, 1.5, {
 				count = 2,
 				lifetime = 0.18,
@@ -449,8 +449,8 @@ L09.beats = {
 				squash = -0.3,
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
-				att_offset = { 0, 0, 0.6 },
+				emit_dir = "Front",
+				att_offset = { 0, 0, 2.3 },
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
 			}),
@@ -460,9 +460,8 @@ L09.beats = {
 				lifetime = 0.2,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.1 }, { 1, 1 } },
-				neon = false,
-			}),
+				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+			}), -- emissive (neon) so the bead reads #D9E6FF, not matte grey
 			em(
 				"flight_trail",
 				"SPARKS",
@@ -482,8 +481,8 @@ L09.beats = {
 					squash = -0.35,
 					orient = "VelocityParallel",
 					aim = true,
-					emit_dir = "Back",
-					att_offset = { 0, 0, 0.5 },
+					emit_dir = "Front",
+					att_offset = { 0, 0, 2.89 },
 					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
 				}
 			),
@@ -517,7 +516,7 @@ L09.beats = {
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("form_strands", "low", 0, 2000, 0.25, "outCubic"),
-				dc("form_hex", "RING", "HexMark", "full", 0, 300, 3.4, "linearOut"),
+				dc("form_hex", "RING", "L09_Web2", "full", 0, 300, 3.4, "linearOut"),
 				sparks("form_sparks", "full", 0, 150, 4, { 2, 6 }, 0.3, { att_offset = { 0, 1, 0 } }),
 				light("form_light", "full", 0, 300, 4.0, 0.8, "easeInOut", "die"),
 			},
@@ -666,7 +665,7 @@ L09.beats = {
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("thin_strands", "low", 0, 2000, 0.12, "outCubic"),
-				dc("thin_hex", "RING", "HexMark", "full", 0, 300, 2.4, "linearOut"),
+				dc("thin_hex", "RING", "L09_Web2", "full", 0, 300, 2.4, "linearOut"),
 				sparks("thin_sparks", "full", 0, 150, 2, { 1.5, 4 }, 0.25, { att_offset = { 0, 1, 0 } }),
 			},
 		},
@@ -696,7 +695,7 @@ L09.beats = {
 		start = {
 			dur_ms = 300,
 			layers = {
-				dc("st_ring", "RING", "HexMark", "full", 0, 300, 2.2, "snap"),
+				dc("st_ring", "RING", "L09_Web2", "full", 0, 300, 2.2, "snap"),
 				nodes("st_node", "low", 0, 150, 1.0, {
 					count = 2,
 					lifetime = 0.15,
@@ -704,6 +703,7 @@ L09.beats = {
 					att_offset = { 0, 1.6, 0 },
 				}),
 				glow("st_outline", "low", 0, 250, 2.4, HEAT, { count = 3, att_offset = { 0, 0.9, 0 } }),
+				tx("st_share", 0, 300, nil, PALE, "enemy", 0.8), -- Brute "7.5%" (ctx.badgeText; wiring sets it on Brutes only)
 			},
 		},
 		loop = {
@@ -769,7 +769,7 @@ L09.beats = {
 			sparks("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5, { att_offset = { 0, 1, 0 } }),
 			flash("merge_flare", 0, 200, 3.0, { att_offset = { 0, 1, 0 } }),
 			dc("merge_ring", "RING", "Shockwave", "low", 0, 400, 5.0, "linearOut"),
-			dc("merge_web", "RING", "HexMark", "low", 0, 300, 3.0, "linearOut"),
+			dc("merge_web", "RING", "L09_Web2", "low", 0, 300, 3.0, "linearOut"),
 			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, LINE, "easeOut", "linearOut", {
 				count = 4,
 				lifetime = 0.6,

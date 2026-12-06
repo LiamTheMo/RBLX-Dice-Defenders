@@ -321,17 +321,17 @@ E12.beats = {
 				lifetime = 0.15,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.5 }, { 0.8, 0.5 }, { 1, 0.8 } },
+				alpha_keys = { { 0, 0.55 }, { 0.8, 0.55 }, { 1, 0.85 } },
 				neon = true,
 			}),
-			em("flight_tail", "SPARKS", "Streak", "low", 0, 300, 3.2, GLOWC, "snap", "linearOut", {
+			em("flight_tail", "SPARKS", "CometTail", "low", 0, 300, 2.6, GLOWC, "snap", "linearOut", {
 				count = 1,
 				rate = 60,
 				lifetime = 0.25,
-				att_offset = { 0, 0, 1.2 }, -- fix8: symmetric Streak texture; shift it back so no tip shows ahead of the head
-				emit_dir = "Back",
-				speed_range = { 2, 5 },
-				spread = 6,
+				att_offset = { 0, 0, 3.38 }, -- r13: one-sided CometTail (wide end on the head), offset = size*1.3
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 }, -- fix12: trail rule; 2-5 drifted the symmetric Streak ahead of the head
+				spread = 2,
 				squash = -0.6,
 				orient = "VelocityParallel",
 				aim = true,
@@ -379,7 +379,7 @@ E12.beats = {
 				em(
 					"pulse_chevrons",
 					"SPARKS",
-					"Streak",
+					"E12_Chevrons2",
 					"low",
 					20,
 					140,
@@ -388,12 +388,12 @@ E12.beats = {
 					"snap",
 					"linearOut",
 					{
-						count = 14,
+						count = 6,
 						lifetime = 0.3,
 						emit_dir = "Front", -- needs ctx.cf = lookAt(from, to): DiceWiring passes world.lookAt for pulses
 						speed_range = { 14, 18 },
 						spread = 20, -- fan of arrow streaks
-						squash = -0.8,
+						squash = 0,
 						alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
 						orient = "VelocityParallel",
 						neon = true,

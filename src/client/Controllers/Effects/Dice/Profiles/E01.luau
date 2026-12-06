@@ -166,11 +166,19 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 	return {
 		dur_ms = 600,
 		layers = {
-			flash("flash" .. id, "low", 0, 150, 4.5 * s, 1 + (if k > 1 then 1 else 0), {
-				tex = "Sparkle4", -- the sheet's bright star at t=0
-				colors = HITC,
-				alpha_keys = SOFT(0.2, 0.4, 1),
-			}),
+			flash(
+				"flash" .. id,
+				"low",
+				0,
+				150,
+				6.5 * s, -- fix12: bigger star burst
+				1 + (if k > 1 then 1 else 0),
+				{
+					tex = "Sparkle4", -- the sheet's bright star at t=0
+					colors = HITC,
+					alpha_keys = SOFT(0.2, 0.4, 1),
+				}
+			),
 			em(
 				"puff" .. id,
 				"SMOKE-DUST",
@@ -209,15 +217,16 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 					count = 1, -- fix8: was a dim Smoke1 smudge; now the solid fire body behind the star spikes
 					lifetime = 0.3,
 					size_keys = { { 0, 1.4 * sp }, { 1, 3.4 * sp } },
-					alpha_keys = SOFT(0.05, 0.2, 1),
+					alpha_keys = SOFT(0.0, 0.15, 1),
 					neon = true,
 				}
 			),
 			embers("hit_embers" .. id, "full", 100, 500, ember, { lifetime = 0.5, speed_range = { 3, 8 } }),
-			ring("ring" .. id, "low", 0, 250 + 50 * (k - 1), 3.4 * sp, {
+			ring("ring" .. id, "low", 0, 250 + 50 * (k - 1), 4.4 * sp, {
 				count = ringN,
+				att_offset = { 0, 0.3, 0 }, -- fix12: on the hit point, not above the flare
 				lifetime = 0.25 + 0.05 * (k - 1),
-				size_keys = { { 0, 0.5 * sp }, { 1, 3.4 * sp } },
+				size_keys = { { 0, 0.5 * sp }, { 1, 4.4 * sp } },
 			}),
 		},
 	}
@@ -302,16 +311,28 @@ E01.beats = {
 				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_swirl", "CORE", "Spiral", "full", 0, 400, 1.4, FLIGHTC, "snap", "linearOut", {
-				count = 1,
-				rate = 28,
-				lifetime = 0.22,
-				locked_to_part = true,
-				rot = { 7, 83 },
-				rot_speed = { 160, 240 },
-				alpha_keys = SOFT(0.2, 0.4, 1),
-				neon = true,
-			}),
+			em(
+				"flight_swirl",
+				"CORE",
+				"E01_EmberBall2",
+				"full",
+				0,
+				400,
+				1.4,
+				{ "#FFFFFF", "#FFFFFF", RED },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 28,
+					lifetime = 0.22,
+					locked_to_part = true,
+					rot = { 7, 83 },
+					rot_speed = { -240, -160 }, -- gpt4: EmberBall2 swirl reads CCW; spin the other way (sign unverified in Studio)
+					alpha_keys = SOFT(0.2, 0.4, 1),
+					neon = true,
+				}
+			),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 3.0, HEAT, "snap", "linearOut", {
 				count = 1,
 				rate = 18,
@@ -323,8 +344,8 @@ E01.beats = {
 			em("wake", "SPARKS", "CometTail", "low", 0, 400, 1.4, { ORANGE, RED, RED }, "snap", "linearOut", {
 				rate = 50,
 				lifetime = 0.2,
-				att_offset = { 0, 0, 1.0 }, -- one-sided tail texture: head end sits on the projectile
-				emit_dir = "Back",
+				att_offset = { 0, 0, 1.72 }, -- one-sided tail texture: head end sits on the projectile
+				emit_dir = "Front",
 				aim = true,
 				speed_range = { 0.2, 0.8 },
 				spread = 4,

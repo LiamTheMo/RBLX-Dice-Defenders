@@ -181,6 +181,9 @@ end
 -- Flash: SoftGlow (never a Star), tinted to the die colour, alpha capped ~0.65.
 local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
 	local t: { [string]: any } = { count = 1, lifetime = 0.1, size_start = 0.5 * s, alpha_keys = SOFT(0.35, 0.5, 1) }
+	if id:sub(1, 4) == "hit_" then -- impact flash is the ray starburst (radial, symmetric: no orientation)
+		t.texture, t.lifetime, t.size_start = "FxTex_L03_Rays2", 0.18, 0.8 * s
+	end
 	for k, v in o or {} do
 		t[k] = v
 	end
@@ -392,41 +395,41 @@ L03.beats = {
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 533, 3.0, { GOLD, GOLD, GOLD }, "easeOut", "linearOut", {
+			em("flight_core", "CORE", "L03_Blade2", "low", 0, 533, 1.5, { PALE, GLOW, GOLD }, "easeOut", "linearOut", {
 				rate = 45,
 				count = 1,
 				lifetime = 0.14,
-				size_start = 3.0,
+				size_start = 1.5, -- sprite is the lozenge (4.5:1, nose +X): no squash; head-size cap 1.5
 				speed = { 0.3, 0.8 },
 				spread = 2,
-				squash = -0.75,
+				squash = 0,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Front",
 				locked_to_part = true,
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 533, 3.0, LINE, "linearOut", "linearOut", {
+			em("flight_trail", "SPARKS", "Streak", "low", 0, 533, 3.4, LINE, "linearOut", "linearOut", {
 				rate = 70,
 				count = 1,
 				lifetime = 0.5,
-				size_start = 3.0,
+				size_start = 3.4,
 				speed = { 1, 3 },
 				spread = 3,
-				squash = -0.4,
-				att_offset = { 0, 0, 0.5 },
+				squash = -0.1,
+				att_offset = { 0, 0, 2.65 },
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
+				emit_dir = "Front",
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
 			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.5, HEAT, "linearOut", "linear", {
 				rate = 30,
 				count = 1,
 				lifetime = 0.2,
-				size_start = 1.1,
+				size_start = 1.5,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.25, 0.4, 1),
+				alpha_keys = SOFT(0.45, 0.6, 1),
 			}),
 			em("flight_sparks", "SPARKS", "Streak", "full", 0, 533, 1.4, LINE, "linearOut", "linearOut", {
 				rate = 40, -- side streaks above/below the lozenge (sheet)

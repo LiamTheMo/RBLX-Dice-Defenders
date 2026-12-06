@@ -88,7 +88,7 @@ local function hit(sfx: string, durMs: number, k: number, rays: number, glints: 
 				}
 			),
 			-- the 8-point read: one big tilted 4-point star under the radial rays
-			em("hit_star" .. sfx, "FLASH", "Star4", "full", 0, 220, 4.0 * k, FLASH, "easeOut", "linearOut", {
+			em("hit_star" .. sfx, "FLASH", "R07_Glint2", "full", 0, 220, 4.0 * k, FLASH, "easeOut", "linearOut", {
 				count = 1,
 				lifetime = 0.22,
 				att_offset = { 0, 0.9, 0 },
@@ -132,7 +132,7 @@ local function hit(sfx: string, durMs: number, k: number, rays: number, glints: 
 			em(
 				"hit_glints" .. sfx,
 				"SPARKS",
-				"Star4",
+				"R07_Glint2",
 				"full",
 				40,
 				220,
@@ -263,13 +263,12 @@ R07.beats = {
 		-- every emitter rides the shot (locked_to_part); the tail is aimed streaks emitted Back. Live ~27.
 		dur_ms = 300,
 		layers = {
-			-- fix 5: the baked-gold coin sprite (rim + face), pale-gold tint so the multiply stays warm; flips edge-on and back
-			em("fl_coin", "CORE", "M05_Coin", "low", 0, 300, 1.2, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
+			-- coin flip: ONE coin for the whole flight, face / three-quarter / edge-on / three-quarter-mirrored flipbook at 16 fps (~4.8 frames = 2.4 half flips in 0.3 s)
+			em("fl_coin", "CORE", "R07_CoinGrid", "low", 0, 300, 1.44, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.07, -- fix8: short life so only ~3 flip phases overlap (no doubled saucer)
+				lifetime = 0.3,
 				locked_to_part = true,
-				squash_keys = { { 0, 0 }, { 0.5, -0.8 }, { 1, 0 } },
+				flipbook = { layout = "Grid2x2", mode = "Loop", fps = 16 },
 				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
 				neon = true, -- fix8: additive lifts the amber sprite to gold
 			}),
@@ -278,34 +277,46 @@ R07.beats = {
 				rate = 40,
 				lifetime = 0.3,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 2, 4 },
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
 				spread = 4,
 				squash = -0.75,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0, 1.1 }, -- clear of the coin: no forward spike
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 1 } },
+				att_offset = { 0, 0, 3.81 }, -- clear of the coin: no forward spike
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.75 }, { 1, 1 } }, -- r12: dimmer so the coin face reads
 				neon = true,
 			}),
-			em("fl_sparks", "SPARKS", "Star4", "full", 0, 300, 1.2, { GOLD, GOLD, DEEP }, "linearOut", "linearOut", {
-				count = 1,
-				rate = 45,
-				lifetime = 0.25,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 1, 3 },
-				spread = 40,
-				rot = { 5, 80 },
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.5, HALO, "snap", "linearOut", {
+			em(
+				"fl_sparks",
+				"SPARKS",
+				"R07_Glint2",
+				"full",
+				0,
+				300,
+				0.5,
+				{ GOLD, GOLD, DEEP },
+				"linearOut",
+				"linearOut",
+				{
+					count = 1,
+					rate = 18,
+					lifetime = 0.25,
+					locked_to_part = true,
+					emit_dir = "Back",
+					speed_range = { 1, 3 },
+					spread = 40,
+					rot = { 5, 80 },
+					alpha_keys = { { 0, 0.6 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 0.9, HALO, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.9 }, { 0.5, 0.93 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.96 }, { 0.5, 0.97 }, { 1, 1 } },
 				neon = true,
 			}),
 		},

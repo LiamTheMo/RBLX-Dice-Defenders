@@ -66,7 +66,7 @@ end
 
 -- Hit beat; k grows flash / crystal fan / shards / glow with the enemy (normal 1, heavy 1.4, boss 1.9).
 local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS: number)
-	local centre, fan = 2.0 * k, 1.7 * k
+	local centre, fan = 2.0 * k, 2.6 * k
 	return {
 		dur_ms = durMs,
 		layers = {
@@ -99,6 +99,9 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 			}),
 			-- four fanned crystals at random angles up to ~75 degrees, unequal sizes (no equal-armed star)
 			spike("hit_fan" .. sfx, "CORE", "full", 20, 240, fan, { -78, 78 }, {
+				texture = "FxTex_R01_IceShard2", -- gpt3: crossed ice shards = the hit star
+				colors = { LIGHT, LIGHT, LIGHT },
+				squash = 0,
 				count = if k > 1.5 then 6 else 4,
 				lifetime = 0.22,
 				att_offset = { 0, 0.7 * k, 0 },
@@ -247,28 +250,45 @@ R01.beats = {
 		-- Round 3: Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales every layer: CORE anchors stay <= 1.44 (round glow + camera-facing kite); halo and trails ride role SPARKS. 2 layers.
 		dur_ms = 300,
 		layers = {
-			em("fl_core", "CORE", "HardGlow", "low", 0, 300, 1.2, { LIGHT, LIGHT, CYAN }, "snap", "linearOut", {
+			em("fl_core", "CORE", "HardGlow", "low", 0, 300, 0.4, { LIGHT, LIGHT, CYAN }, "snap", "linearOut", {
 				count = 1,
 				rate = 40,
 				lifetime = 0.15,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.5 }, { 0.7, 0.6 }, { 1, 1 } }, -- r12: faint dot, the shard is the head
 				neon = false,
 			}),
 			-- the skewed crystal facet: a kite on the ball (draft flight: parallelogram, long axis along travel)
-			em("fl_crystal", "CORE", "Chip", "full", 0, 300, 1.44, { LIGHT, CYAN, CYAN }, "easeOut", "linearOut", {
-				count = 1,
-				rate = 30,
-				lifetime = 0.15,
-				size_start = 0.9, -- grows launch -> hit
-				locked_to_part = true,
-				squash = -0.75, -- fix8: elongated shard, not a square diamond
-				rot = { 60, 75 },
-				rot_speed = { 40, 120 },
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-				neon = true,
-			}),
+			-- gpt3: IceShard2 sprite (luma) replaces the kite: nose leads along travel, notched tail trails
+			em(
+				"fl_crystal",
+				"SPARKS",
+				"R01_IceShard2",
+				"full",
+				0,
+				300,
+				1.3, -- fix13: head 2.8 -> 1.3 (was 2.5+ studs); lifetime to the full beat so no 70 ms empty gap before the hit
+				{ LIGHT, LIGHT, LIGHT },
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					rate = 30,
+					lifetime = 0.3,
+					locked_to_part = true,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					speed = 1.5,
+					spread = 0,
+					squash = 0,
+					rot = { 0, 0 },
+					rot_speed = { 0, 0 },
+					alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			em("fl_core_halo", "SPARKS", "SoftGlow", "full", 0, 300, 1.4, HALO, "snap", "linearOut", {
 				rate = 40,
 				lifetime = 0.15,
@@ -282,14 +302,14 @@ R01.beats = {
 				rate = 40,
 				lifetime = 0.45,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 6 },
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
 				spread = 4,
 				squash = -0.75,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0, 1.8 }, -- fix8: further back, no tip ahead of the head
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
+				att_offset = { 0, 0, 3.53 }, -- gpt3: behind the 2.8-stud shard; fix8: further back, no tip ahead of the head
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.85 }, { 1, 1 } }, -- r12: thinner so the crystal face shows
 				neon = true,
 			}),
 			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 1.8, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
@@ -297,14 +317,14 @@ R01.beats = {
 				rate = 24,
 				lifetime = 0.3,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 2, 4 },
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
 				spread = 12,
 				squash = -0.8,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0.12, 2.2 }, -- fix8: fully behind the head (no forward spikes)
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.8 }, { 1, 1 } },
+				att_offset = { 0, 0.12, 2.61 }, -- gpt3: behind the shard; fix8: fully behind the head (no forward spikes)
+				alpha_keys = { { 0, 0.8 }, { 0.5, 0.9 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(

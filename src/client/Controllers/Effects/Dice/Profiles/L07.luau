@@ -245,9 +245,20 @@ local function hit(sfx: string, durMs: number, k: number, ring: string?)
 	local slashDur = durMs - 10
 	local boss = k > 1.5
 	local layers = {
-		flash("hit_flash" .. sfx, "low", 0, 60, 1.5 * s, { CREAM, ORANGE }, 0.1),
+		flash("hit_flash" .. sfx, "low", 0, 60, 1.5 * s, { ORANGE, ORANGE }, 0.1), -- no cream: it read as a stray white dot
 		glow("hit_glow" .. sfx, 0, 200, 2.8 * k, 2, 0.2),
-		blade("hit_slash" .. sfx, "Spike", "low", 0, slashDur, 3.4 * k, 0, life, BODY),
+		blade(
+			"hit_slash" .. sfx,
+			"L07_SlashX2",
+			"low",
+			0,
+			slashDur,
+			3.4 * k,
+			0,
+			life,
+			HOT,
+			{ orient = "FacingCamera", squash = 0 }
+		), -- X of slashes replaces the red needle
 		blade(
 			"hit_slash2" .. sfx,
 			"Streak",
@@ -399,13 +410,13 @@ L07.beats = {
 	flight = {
 		dur_ms = 450,
 		layers = {
-			em("flight_core", "CORE", "Chip", "low", 0, 450, 1.4, { ORANGE, ORANGE, ORANGE }, "snap", "linearOut", {
+			em("flight_core", "CORE", "Chip", "low", 0, 450, 1.8, { ORANGE, "#E0501F", RED }, "snap", "linearOut", {
 				rate = 40,
 				count = 1,
 				lifetime = 0.2,
-				size_start = 1.4,
+				size_start = 1.8,
 				locked_to_part = true,
-				squash = -0.6,
+				squash = -0.85, -- long slash blade (sheet 2.8:1)
 				speed_range = { 0.3, 0.8 },
 				spread = 2,
 				emit_dir = "Front",
@@ -416,12 +427,12 @@ L07.beats = {
 			}),
 			em(
 				"flight_trail",
-				"TRAIL",
+				"SPARKS",
 				"Streak",
 				"low",
 				0,
 				450,
-				1.5,
+				2.6,
 				{ ORANGE, ORANGE, RED },
 				"linearOut",
 				"linearOut",
@@ -429,9 +440,9 @@ L07.beats = {
 					rate = 60,
 					count = 1,
 					lifetime = 0.3,
-					size_start = 1.5,
-					emit_dir = "Back",
-					att_offset = { 0, 0, 0.5 },
+					size_start = 2.6,
+					emit_dir = "Front",
+					att_offset = { 0, 0, 3.0 },
 					speed_range = { 1, 3 },
 					spread = 3,
 					squash = -0.4,
@@ -443,12 +454,12 @@ L07.beats = {
 			),
 			em(
 				"flight_trail2",
-				"TRAIL",
+				"SPARKS",
 				"Streak",
 				"full",
 				0,
 				450,
-				1.0,
+				1.8,
 				{ ORANGE, ORANGE, RED },
 				"linearOut",
 				"linearOut",
@@ -456,14 +467,14 @@ L07.beats = {
 					rate = 60,
 					count = 1,
 					lifetime = 0.25,
-					size_start = 1.0,
-					emit_dir = "Back",
+					size_start = 1.8,
+					emit_dir = "Front",
 					speed_range = { 1, 3 },
 					spread = 3,
 					squash = -0.4,
 					orient = "VelocityParallel",
 					aim = true,
-					att_offset = { 0, -0.25, 0.5 },
+					att_offset = { 0, -0.25, 2.07 },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.45 }, { 1, 1 } },
 					neon = true,
 				}
@@ -491,11 +502,11 @@ L07.beats = {
 					neon = true,
 				}
 			),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 450, 2.0, { RED, RED, DEEP }, "snap", "linearOut", {
+			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 450, 1.5, { RED, RED, DEEP }, "snap", "linearOut", {
 				rate = 30,
 				count = 1,
 				lifetime = 0.2,
-				size_start = 1.8,
+				size_start = 1.4,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
 				neon = false,

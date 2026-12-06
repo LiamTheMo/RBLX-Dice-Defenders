@@ -487,6 +487,7 @@ end
 -- Beam: straight ribbon, or bent (curve), or a jittering lightning bolt (jag) with up to 2 forks (extra beams on the
 -- same ends). Every borrowed beam goes back through release(); hold keeps it to the layer's safety stop.
 local JAG_HZ = 20 -- jitter re-rolls per second
+local BEAM_EMISSION, BEAM_MIN_TRANSPARENCY = 0.3, 0.2 -- caps so beams keep their profile colour
 
 local function buildBeam(layer: Layer, ctx: any, k: number, reduced: boolean): Runtime?
 	if ctx.from == nil or ctx.to == nil then
@@ -525,8 +526,9 @@ local function buildBeam(layer: Layer, ctx: any, k: number, reduced: boolean): R
 		local handle = h.Beam(from, to, {
 			Color = layer.color,
 			Width0 = FxCore.sample(width, 0),
-			LightEmission = layer.lightEmission,
-			Transparency = if reduced then math.max(layer.transparency or 0, 0.4) else layer.transparency,
+			-- Additive overlap of stacked beams whites out: cap emission (Fx.Beam's 0.8 default) and keep a little see-through.
+			LightEmission = math.min(layer.lightEmission or BEAM_EMISSION, BEAM_EMISSION),
+			Transparency = math.max(layer.transparency or 0, if reduced then 0.4 else BEAM_MIN_TRANSPARENCY),
 			Segments = if jag > 0 then layer.segments or 8 else layer.segments,
 			CurveSize0 = curve,
 			CurveSize1 = curve,

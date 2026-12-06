@@ -69,6 +69,7 @@ local sets = {} -- link sets (E12 tether, L09 web, R05 links): key -> { members,
 local seenBoard = {} -- side -> cell -> die id, last Board sync
 local growth = {} -- key -> { gw, gp, density } (L08 server multiplier / per-wave gain)
 local mintPeriod, doom, forgeAt, lastWave = {}, {}, {}, nil
+local copyFrom = {} -- E02: die key -> { cell, at } of the last server CopiedCell source (the merge beam reads it)
 local FORK_HIT_S = 0.279 -- C04 fork blade hit frame (ability start_ms)
 local mintRank = {} -- E13 key -> the Mint's server rank on its board (Mk), picks its badge slot
 local s01Pre = {} -- S01 key -> the next trigger whose telegraph the previous marker already scheduled (Wf0)
@@ -306,7 +307,7 @@ local function flags(id: string, profile, rec, g, ctx)
 			if g.launchCf then -- ability[2] settle: the die's top face, at damage time
 				local settle =
 					{ cf = g.launchCf, dieSize = ctx.dieSize, parent = ctx.parent, reducedMotion = ctx.reducedMotion }
-				h.Play(id, "ability", merged(settle, { abilityIndex = 2 }))
+				h.Play(id, "ability", merged(settle, { abilityIndex = if rec.Wg >= 5 then 3 else 2 })) -- 5-6: Pips5 variant
 			end
 		elseif id == "C08" and rec.Hv then
 			h.Play(id, "status", merged(ctx, { statusStage = "start", badgeText = profile.badgeText(rec.Vs) }))
@@ -1144,7 +1145,12 @@ local function webSet(k: string, rec, flight: number)
 				strands(0)
 				if v2 then
 					for _, m in members do
-						play("L09", "status", { statusStage = "start", cf = world.ground(m.part), enemy = m.part })
+						play("L09", "status", {
+							statusStage = "start",
+							cf = world.ground(m.part),
+							enemy = m.part,
+							badgeText = if m.kind == "Brute" then "7.5%" else nil, -- the Brute's half share
+						})
 					end
 				else
 					lights()
@@ -1367,7 +1373,7 @@ end
 local function harlequin(rec, side: number, arena, top, size: number)
 	local hq = rec.Hq
 	local tside = hq.Seat or side
-	local duel = tside ~= side
+	local duel = if rec.Arena then rec.Arena == "Duel" else tside ~= side -- a Co-op lift can land on the teammate's board
 	local base = if duel then 0 else 4 -- Duel = ability [1]-[4], Co-op = [5]-[8], afterglow [9] (down) / [10] (up)
 	play("M04", "proc", { cf = top, dieSize = size, abilityIndex = base + 1 })
 	for _, cell in hq.Cells or {} do
@@ -1530,6 +1536,7 @@ local function marker(rec): boolean
 		end)
 	end
 	if rec.CopiedCell and id == "E02" then
+		copyFrom[keyOf(side, rec.Cell)] = { cell = rec.CopiedCell, at = clock }
 		play(id, "proc", {
 			cf = top,
 			dieSize = size,
@@ -1540,8 +1547,17 @@ local function marker(rec): boolean
 	elseif rec.TransformedCell and id == "L02" then
 		forgeAt[side] = clock
 		play(id, "merge", { cf = topCf(side, rec.TransformedCell, arena, id, 1.5), dieSize = size })
-		if Router.isV2(profile) then -- schema 2: ability[1] = the pip fill on every forge merge
-			play(id, "ability", { cf = topCf(side, rec.Cell, arena, id), dieSize = size, abilityIndex = 1 })
+		if Router.isV2(profile) then -- schema 2: ability[1] = the pip fill on every forge merge ("n/4"), [2] = telegraph
+			local count = if rec.FreeCell then rec.Fe else rec.Fp -- the free-die merge shows the full counter
+			play(id, "ability", {
+				cf = topCf(side, rec.Cell, arena, id),
+				dieSize = size,
+				abilityIndex = 1,
+				badgeText = if count and rec.Fe then ("%d/%d"):format(count, rec.Fe) else nil,
+			})
+			if rec.FreeCell then -- the server picked the empty cell for the free pip-1 die
+				play(id, "ability", { cf = baseCf(side, rec.FreeCell, arena), dieSize = size, abilityIndex = 2 })
+			end
 		end
 		return true
 	elseif rec.PullIds and id == "E03" then
@@ -1730,7 +1746,7 @@ local function marker(rec): boolean
 		gavel(rec, side, arena, top, size)
 		return true
 	elseif rec.Hq and id == "M04" and Router.isV2(profile) then
-		if (rec.Hq.Seat or side) ~= side then -- Duel only
+		if (if rec.Arena then rec.Arena == "Duel" else (rec.Hq.Seat or side) ~= side) then -- Duel only
 			play(id, "merge", { cf = top, dieSize = size })
 		else
 			play("M04", "proc", { cf = top, dieSize = size, abilityIndex = 11 }) -- Co-op / Solo: the teal merge tint (ability[11])
@@ -1740,6 +1756,16 @@ local function marker(rec): boolean
 	elseif rec.Mr and id == "M05" and Router.isV2(profile) then
 		play(id, "merge", { cf = top, dieSize = size })
 		marauder(rec, arena, top, size)
+		return true
+	elseif rec.Pt and id == "L11" then -- a Power Up was bought with the Vault discount: the tag beat on the die
+		if Router.isV2(profile) then
+			play(id, "proc", {
+				cf = top,
+				dieSize = size,
+				abilityIndex = 3,
+				badgeText = if type(rec.Pt) == "number" then ("-%d%%"):format(math.floor(rec.Pt * 100 + 0.5)) else nil,
+			})
+		end
 		return true
 	elseif rec.Va and id == "L11" then
 		play(id, "proc", {
@@ -1814,11 +1840,14 @@ local function marker(rec): boolean
 						return
 					end
 					local cancel = if v2
-						then play(
-							id,
-							"proc",
-							{ cf = cf, dieSize = size, ageMs = age, holdS = wf.Dur + 1, abilityIndex = 4 }
-						)
+						then play(id, "proc", {
+							cf = cf,
+							dieSize = size,
+							ageMs = age,
+							holdS = wf.Dur + 1,
+							abilityIndex = 4,
+							dieKey = k .. ":lane" .. i, -- Dice's per-key scene cap (225 live / 1 s) counted all 7 segments (~38 each) as one die
+						})
 						else runPhase(
 							profile.lanePhase(wf.Dur),
 							{ cf = cf, dieSize = size, ageMs = age, holdS = wf.Dur + 1 }
@@ -2564,7 +2593,17 @@ function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: strin
 		holdStop(key, "reap")
 		holdStop("su:" .. key, "buff")
 	end
-	return (H().Play(id, "merge", { cf = cf, dieSize = size, reducedMotion = reduced }))
+	local ctx = { cf = cf, dieSize = size, reducedMotion = reduced }
+	local copy = if key then copyFrom[key] else nil
+	if id == "E02" and key and copy and clock - copy.at < 1.5 and world.dieAt then -- beam from the copied-from die
+		local side, cell = key:match("^(%d+):(%d+)$")
+		if side and cell then
+			ctx.from, ctx.to =
+				world.dieAt(tonumber(side) :: number, copy.cell),
+				world.dieAt(tonumber(side) :: number, tonumber(cell) :: number)
+		end
+	end
+	return (H().Play(id, "merge", ctx))
 end
 
 function Wiring.Step(dt: number)
@@ -2641,6 +2680,7 @@ function Wiring.Clear()
 	table.clear(mintPeriod)
 	table.clear(doom)
 	table.clear(forgeAt)
+	table.clear(copyFrom)
 	table.clear(mintRank)
 	table.clear(s01Pre)
 	table.clear(rawBoard)
