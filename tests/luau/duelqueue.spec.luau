@@ -16,11 +16,13 @@ local function world()
 	end
 	w.queueStore = InMemoryMemoryStore.new(now)
 	w.ticketStore = InMemoryMemoryStore.new(now)
+	w.duelStore = InMemoryMemoryStore.new(now)
 	function w.server(seed, overrides)
 		local teleport = InMemoryTeleport.new()
 		local q = DuelQueue.new({
 			queue = (overrides and overrides.queue) or w.queueStore,
 			tickets = (overrides and overrides.tickets) or w.ticketStore,
+			duels = (overrides and overrides.duels) or w.duelStore,
 			teleport = teleport,
 			now = now,
 			rng = Random.new(seed or 1),
@@ -119,7 +121,7 @@ test("rank gap larger than one is never paired", function()
 	local a = w.server(1)
 	local b = w.server(2)
 	a:Enqueue(player(1), info(0)) -- Bronze
-	b:Enqueue(player(2), info(700)) -- Gold
+	b:Enqueue(player(2), info(6000)) -- Gold
 	expectEq(#a:Poll(), 0, "no pair")
 	expectEq(#b:Poll(), 0, "no pair")
 	expectEq(queued(w), 2, "both still waiting")
@@ -523,6 +525,7 @@ test("shouldStop ends a Poll round early", function()
 	local q = DuelQueue.new({
 		queue = w.queueStore,
 		tickets = w.ticketStore,
+		duels = w.duelStore,
 		teleport = InMemoryTeleport.new(),
 		now = function()
 			return w.t
@@ -543,4 +546,56 @@ test("shouldStop ends a Poll round early", function()
 	expectEq(queued(w), 1, "entry untouched")
 	stop = false
 	expectEq(kinds(q:Poll()), "Matched:1", "resumes normally")
+end)
+
+test("a reserved server's descriptor is stored under its private server id before anyone is sent", function()
+	local w = world()
+	local a, ta = w.server(1)
+	local b = w.server(2)
+	a:Enqueue(player(1), info(0))
+	b:Enqueue(player(2), info(0))
+	a:Poll()
+	local ok, stored = w.duelStore:Get("psid-1")
+	expect(ok and stored ~= nil, "descriptor under the private server id")
+	expectEq(stored.Mode, "Duel", "mode")
+	expectEq(stored.MatchId, "match-1", "match id")
+	expectEq(#stored.Players, 2, "both seats")
+	w.t += Config.MatchTtlSeconds
+	local _, gone = w.duelStore:Get("psid-1")
+	expectEq(gone, nil, "expires with the ticket")
+	expectEq(#reservedCalls(ta), 1, "A sent its own player after the descriptor was stored")
+end)
+
+test("a descriptor that cannot be stored fails the pairing closed: nobody is sent", function()
+	local w = world()
+	local a, ta = w.server(1)
+	local b = w.server(2)
+	a:Enqueue(player(1), info(0))
+	b:Enqueue(player(2), info(0))
+	w.duelStore.failNext = 1
+	a:Poll()
+	expectEq(#reservedCalls(ta), 0, "no teleport")
+	local _, ticket = w.ticketStore:Get("1")
+	expectEq(ticket, nil, "no ticket without a descriptor")
+	expectEq(queued(w), 2, "both entries are back in the queue")
+end)
+
+test("a bot Duel stores its descriptor, bot included; a failed store degrades to a same-server bot", function()
+	local w = world()
+	local a, ta = w.server(1)
+	a:Enqueue(player(1), info(0))
+	w.t += Config.BotAfterSeconds
+	a:Poll()
+	local _, stored = w.duelStore:Get("psid-1")
+	expect(stored ~= nil and stored.Bot ~= nil and stored.Bot.IsBot == true, "bot descriptor stored")
+	expectEq(#reservedCalls(ta), 1, "sent to the reserved server")
+
+	local w2 = world()
+	local c, tc = w2.server(1)
+	c:Enqueue(player(3), info(0))
+	w2.duelStore.failNext = 1
+	w2.t += Config.BotAfterSeconds
+	local events = c:Poll()
+	expectEq(kinds(events), "LocalBot:3", "same-server bot")
+	expectEq(#reservedCalls(tc), 0, "nobody teleported without a descriptor")
 end)

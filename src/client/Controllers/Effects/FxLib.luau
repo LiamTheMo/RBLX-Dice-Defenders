@@ -1,7 +1,9 @@
 --!strict
--- Shared runtime for 3D dice effects (rulings R3/R6): pooled MeshParts, pooled Trails/Beams, one
--- Heartbeat loop, global cap, easing/curves, quality tier. No textures, SurfaceGui, Decal or
--- ParticleEmitter. After warm-up a pool only grows (Clone) up to its max; nothing is created per shot.
+-- Shared runtime for 3D dice effects (rulings R3/R6): pooled MeshParts, pooled Trails/Beams, pooled
+-- ParticleEmitters, one Heartbeat loop, global cap, easing/curves, quality tier. Policy (owner, 2026-11-27,
+-- supersedes the old no-emitter rule): existing dice stay mesh-only; NEW effects may use layered
+-- ParticleEmitters with built-in engine textures only (FxCore.EMITTER_TEXTURES), driven by EmitterLayers.
+-- No uploads, SurfaceGui or Decal. After warm-up a pool only grows (Clone) up to its max; nothing is created per shot.
 -- Pure logic lives in FxCore (tested headless); mesh ids/sizes come from FxMeshes (generated).
 
 local AssetService = game:GetService("AssetService")
@@ -47,6 +49,8 @@ export type BeamProps = {
 	Transparency: number?,
 }
 
+export type EmitterHandle = { emitter: ParticleEmitter, att: Attachment }
+
 export type TrailHandle = { trail: Trail, a0: Attachment, a1: Attachment }
 export type BeamHandle = { beam: Beam, a0: Attachment, a1: Attachment }
 
@@ -59,6 +63,7 @@ Fx.Meshes = FxMeshes
 local PART_POOL_MAX = 32
 local TRAIL_POOL_MAX = 30 -- budget: <= 30 trails alive
 local BEAM_POOL_MAX = 12 -- budget: <= 12 beams alive
+local EMITTER_POOL_MAX = FxCore.EMITTER_POOL_MAX -- budget: <= 24 emitters alive in the whole game
 
 -- Scale / curves (pure) --------------------------------------------------------------------------------
 
@@ -69,20 +74,11 @@ Fx.Lerp = FxCore.lerp
 
 -- Quality -----------------------------------------------------------------------------------------------
 
-local tierOverride: Tier? = nil
-
-function Fx.SetTier(tier: Tier?)
-	tierOverride = tier
-end
-
 local function isPhone(): boolean
 	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and not UserInputService.MouseEnabled
 end
 
 function Fx.Tier(reducedMotion: boolean): Tier
-	if tierOverride then
-		return tierOverride
-	end
 	return FxCore.tier(reducedMotion, isPhone())
 end
 
@@ -216,6 +212,11 @@ function Fx.Warm(keys: { string }?)
 		end
 		task.spawn(warmKey, key)
 	end
+end
+
+-- True once the mesh template of key has loaded (Fx.Part returns nil before that).
+function Fx.Ready(meshKey: string): boolean
+	return templates[meshKey] ~= nil
 end
 
 -- Borrow a MeshPart for a mesh key. Returns nil while loading or at the pool cap (drop the flourish).
@@ -378,6 +379,179 @@ function Fx.ReleaseBeam(h: BeamHandle?)
 	if h then
 		beamPool.release(h)
 	end
+end
+
+-- Emitter pool -------------------------------------------------------------------------------------------------
+-- One ParticleEmitter on one Attachment (parented to Terrain, placed by WorldCFrame). Created once, reused:
+-- release = FxCore.resetEmitter (Enabled=false, Rate=0, :Clear(), detach, defaults restored).
+
+local EMITTER_DEFAULTS: { [string]: any } = {
+	Texture = FxCore.EMITTER_TEXTURES.sparkles,
+	Color = ColorSequence.new(DEFAULT_COLOR),
+	Size = NumberSequence.new(1),
+	Transparency = NumberSequence.new(0),
+	Lifetime = NumberRange.new(1),
+	Speed = NumberRange.new(0),
+	SpreadAngle = Vector2.zero,
+	Acceleration = Vector3.zero,
+	EmissionDirection = Enum.NormalId.Top,
+	Orientation = Enum.ParticleOrientation.FacingCamera,
+	Drag = 0,
+	RotSpeed = NumberRange.new(0),
+	Rotation = NumberRange.new(0),
+	Squash = NumberSequence.new(0),
+	ZOffset = 0,
+	LightEmission = 1,
+	LightInfluence = 0, -- Instance.new defaults to 0 but Studio-inserted is 1: always explicit
+	LockedToPart = false,
+	TimeScale = 1,
+}
+
+local function newEmitterHandle(): EmitterHandle?
+	local att = Instance.new("Attachment")
+	local emitter = Instance.new("ParticleEmitter")
+	for name, value in EMITTER_DEFAULTS do
+		(emitter :: any)[name] = value
+	end
+	emitter.Enabled = false
+	emitter.Rate = 0
+	emitter.Parent = att
+	return { emitter = emitter, att = att }
+end
+
+local function resetEmitter(h: EmitterHandle)
+	FxCore.resetEmitter(h.emitter, EMITTER_DEFAULTS)
+	h.emitter.Parent = h.att -- it stays on its own attachment; only the attachment leaves the world
+	h.att.Parent = nil
+end
+
+local emitterPool = FxCore.newPool(newEmitterHandle, resetEmitter, EMITTER_POOL_MAX)
+emitterPool.warm(FxCore.POOL_WARM)
+
+local function seqKeys(x: any, make: (number, any) -> any, seq: any): any
+	if typeof(x) == "table" then
+		local keys = {}
+		for _, k in x :: { any } do
+			table.insert(keys, make(k[1], k[2]))
+		end
+		return seq(keys)
+	end
+	return nil
+end
+
+local function numberSequence(x: any): NumberSequence
+	if type(x) == "number" then
+		return NumberSequence.new(x)
+	end
+	return seqKeys(x, NumberSequenceKeypoint.new, NumberSequence.new) or x
+end
+
+local function colorSequence(x: any): ColorSequence
+	if typeof(x) == "Color3" then
+		return ColorSequence.new(x)
+	end
+	return seqKeys(x, ColorSequenceKeypoint.new, ColorSequence.new) or x
+end
+
+local function numberRange(x: any): NumberRange
+	if type(x) == "number" then
+		return NumberRange.new(x)
+	end
+	if type(x) == "table" then
+		return NumberRange.new(x[1], x[2])
+	end
+	return x
+end
+
+-- Whitelisted ParticleEmitter properties; each converter turns authoring data into the engine type.
+local EMITTER_PROPS: { [string]: (any) -> any } = {
+	Texture = function(v)
+		local path = FxCore.EMITTER_TEXTURES[v]
+		if path == nil then
+			error("Fx.Emitter: unknown texture " .. tostring(v), 4)
+		end
+		return path
+	end,
+	Color = colorSequence,
+	Size = numberSequence,
+	Transparency = numberSequence,
+	Squash = numberSequence,
+	Lifetime = numberRange,
+	Speed = numberRange,
+	RotSpeed = numberRange,
+	Rotation = numberRange,
+	SpreadAngle = function(v)
+		return if type(v) == "number" then Vector2.new(v, v) else v
+	end,
+	Orientation = function(v)
+		return if type(v) == "string" then Enum.ParticleOrientation[v] else v
+	end,
+	Rate = function(v)
+		return math.clamp(v, 0, FxCore.MAX_RATE) -- hard mobile cap
+	end,
+	Acceleration = function(v)
+		return v
+	end,
+	Drag = function(v)
+		return v
+	end,
+	ZOffset = function(v)
+		return v
+	end,
+	LightEmission = function(v)
+		return v
+	end,
+	Enabled = function(v)
+		return v
+	end,
+}
+
+local function setEmitterProp(h: EmitterHandle, name: string, value: any)
+	local convert = EMITTER_PROPS[name]
+	if convert == nil then
+		error("Fx.Emitter: unsupported prop " .. name, 3)
+	end
+	(h.emitter :: any)[name] = convert(value)
+end
+
+-- Borrow an emitter placed at `cf` (world). props use authoring data (see EMITTER_PROPS: texture key,
+-- {{t, v}} keys or plain numbers/Color3). Starts disabled with Rate as given: call Fx.Emit or Enabled=true.
+-- Returns nil at the pool cap (drop the flourish).
+function Fx.Emitter(cf: CFrame, props: { [string]: any }?): EmitterHandle?
+	local p = props or {}
+	for name in p do
+		if EMITTER_PROPS[name] == nil then
+			error("Fx.Emitter: unsupported prop " .. name, 2)
+		end
+	end
+	local h = emitterPool.borrow()
+	if h == nil then
+		return nil
+	end
+	for name, value in p do
+		setEmitterProp(h, name, value)
+	end
+	h.att.Parent = workspace.Terrain
+	h.att.WorldCFrame = cf
+	return h
+end
+
+function Fx.SetEmitter(h: EmitterHandle, name: string, value: any)
+	setEmitterProp(h, name, value)
+end
+
+function Fx.Emit(h: EmitterHandle, n: number)
+	h.emitter:Emit(n)
+end
+
+function Fx.ReleaseEmitter(h: EmitterHandle?)
+	if h then
+		emitterPool.release(h)
+	end
+end
+
+function Fx.EmitterStats(): { live: number, total: number, max: number }
+	return { live = emitterPool.live(), total = emitterPool.total(), max = EMITTER_POOL_MAX }
 end
 
 -- Orientation ---------------------------------------------------------------------------------------------------

@@ -22,7 +22,7 @@ function InMemoryTeleport:ReserveServer(placeId: number)
 		return false, "simulated failure"
 	end
 	self._reserved += 1
-	return true, "code-" .. self._reserved
+	return true, "code-" .. self._reserved, "psid-" .. self._reserved
 end
 
 function InMemoryTeleport:TeleportPlayerToReserved(player, accessCode: string, teleportData: any, placeId: number)
@@ -34,8 +34,8 @@ function InMemoryTeleport:TeleportPlayerToReserved(player, accessCode: string, t
 	return true
 end
 
-function InMemoryTeleport:TeleportToLobby(player)
-	if not self:_record({ Kind = "Lobby", Player = player }) then
+function InMemoryTeleport:TeleportToLobby(player, teleportData: any?)
+	if not self:_record({ Kind = "Lobby", Player = player, TeleportData = teleportData }) then
 		return false, "simulated failure"
 	end
 	return true

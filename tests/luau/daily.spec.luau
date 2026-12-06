@@ -74,12 +74,12 @@ test("days: the Catalog calendar maps onto the view's reward kinds and fits the 
 	local catalogDays = Catalog.Build().Daily.Days
 	local days = DailyLogic.days(catalogDays)
 	expectEq(#days, 7, "day count")
-	local viewKinds = { Coins = true, Gems = true, Potion = true, Die = true, Crystals = true }
+	local viewKinds =
+		{ Coins = true, Gems = true, Potion = true, Die = true, RandomDie = true, Crystals = true, RollPotion = true, TabletPotion = true }
 	for i, day in days do
 		expectEq(day.Day, i, "order " .. i)
-		expectEq(day.Chest == true, i == 7, "chest only on day 7 " .. i)
 		expectEq(#day.Rewards, #catalogDays[i].Rewards, "nothing dropped " .. i)
-		expect(#day.Rewards <= (if i == 7 then 3 else 4), "fits the card's cells " .. i)
+		expect(#day.Rewards <= 4, "fits the card's cells " .. i)
 		for _, r in day.Rewards do
 			expect(viewKinds[r.Kind], "view kind " .. i .. " " .. tostring(r.Kind))
 			expect(r.Amount > 0, "amount " .. i)
@@ -89,7 +89,7 @@ test("days: the Catalog calendar maps onto the view's reward kinds and fits the 
 			end
 		end
 	end
-	for kind, want in { Gold = "Coins", Gems = "Gems", Item = "Potion", Material = "Crystals", Die = "Die" } do
+	for kind, want in { Gold = "Coins", Gems = "Gems", Item = "Potion", Die = "Die" } do
 		expectEq(DailyLogic.KIND[kind], want, "kind " .. kind)
 	end
 	local mixed = DailyLogic.days({
@@ -114,6 +114,7 @@ test("amountText", function()
 	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 750 }), "+750", "750")
 	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 1000 }), "+1,000", "1000")
 	expectEq(DailyLogic.amountText({ Kind = "Die", Amount = 1 }), "\u{00D7}1", "die")
+	expectEq(DailyLogic.amountText({ Kind = "RollPotion", Amount = 1800 }), "30 min", "potion time")
 end)
 
 test("coinTier", function()

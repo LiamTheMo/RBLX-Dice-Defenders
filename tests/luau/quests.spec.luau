@@ -5,8 +5,10 @@ local Quests = require(Server.Rules.Quests)
 local Config = require(Server.Config.Quests)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Economy = require(Server.Rules.Economy)
+local Balance = require(Server.Config.Balance)
 
-local NAN, INF = 0 / 0, math.huge
+-- No tablet drops unless a test forces them: keeps every exact payout assertion deterministic.
+Quests.Rng = { NextNumber = function() return 0.9999 end }
 
 local DAY = 86400
 local N = 20000 * DAY -- start of day 20000
@@ -24,25 +26,6 @@ local function find(view, id)
 	error("quest missing " .. id)
 end
 
--- Deterministic dump of a profile (sorted keys) for before/after comparison.
-local function snap(value)
-	if type(value) ~= "table" then
-		return tostring(value)
-	end
-	local keys = {}
-	for k in value do
-		table.insert(keys, k)
-	end
-	table.sort(keys, function(a, b)
-		return tostring(a) < tostring(b)
-	end)
-	local parts = {}
-	for _, k in keys do
-		table.insert(parts, tostring(k) .. "=" .. snap(value[k]))
-	end
-	return "{" .. table.concat(parts, ",") .. "}"
-end
-
 test("View is pure, ordered like the catalog, with derived and capped progress", function()
 	local p = fresh()
 	p.RunsPlayed, p.BestWave, p.TrialCleared = 4, 9, true
@@ -55,7 +38,7 @@ test("View is pure, ordered like the catalog, with derived and capped progress",
 	end
 	expectEq(find(view, "S1").Progress, 1, "capped at goal")
 	expectEq(find(view, "S2").Progress, 5, "capped at goal 5")
-	expectEq(find(view, "S3").Progress, 1, "boolean stat")
+	expectEq(find(view, "S7").Progress, 4, "runs stat")
 	expectEq(find(view, "D1").Daily, true, "daily flag")
 	expectEq(view.DailyResetAt, 20001 * DAY, "reset at next UTC midnight")
 end)
@@ -66,14 +49,15 @@ test("Claim: UnknownQuest, NotComplete, ok, AlreadyClaimed; stats never change",
 		local _, code = Quests.Claim(p, bad, N)
 		expectEq(code, "UnknownQuest", "unknown " .. tostring(bad))
 	end
+	p.Tutorial = { Stage = "Roll", Rolls = {} } -- First Steps: finish the tutorial
 	local before = snap(p)
 	local _, notYet = Quests.Claim(p, "S1", N)
 	expectEq(notYet, "NotComplete", "not complete")
 	expectEq(snap(p), before, "unchanged")
-	p.RunsPlayed = 1
+	p.Tutorial = { Stage = "Gift" }
 	local stats = p.RunsPlayed .. p.BestWave .. tostring(p.TrialCleared) .. p.LastRewardRunId
 	expect(Quests.Claim(p, "S1", N), "claimed")
-	expectEq(p.Gold, 50, "gold paid")
+	expectEq(p.Gold, 500, "gold paid")
 	expect(find(Quests.View(p, N), "S1").Claimed, "view shows claimed")
 	local _, again = Quests.Claim(p, "S1", N)
 	expectEq(again, "AlreadyClaimed", "once")
@@ -97,7 +81,7 @@ end)
 test("SettleRun pays once per runId and counts kills only when paid", function()
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 7, 3, 40, N)
-	expect(ok and bundle.Gold == 15 and bundle.Xp == 30 and bundle.Materials.Fragment == 3, "paid 3 waves of a loss")
+	expect(ok and bundle.Gold == 15 and bundle.Xp == 30 and bundle.Items == nil, "paid 3 waves of a loss")
 	expectEq(p.Daily.Kills, 40, "kills added")
 	expectEq(p.Daily.Day, 20000, "day set")
 	expectEq(p.RunsPlayed, 1, "run counted")
@@ -107,6 +91,14 @@ test("SettleRun pays once per runId and counts kills only when paid", function()
 	expectEq(snap(p), before, "replay changes nothing, kills not doubled")
 	expect(Quests.SettleRun(p, 8, 1, 10, N + 1), "second run")
 	expectEq(p.Daily.Kills, 50, "accumulates within a day")
+end)
+
+test("SettleRun gemBonus raises only the Gems, rounded down", function()
+	local plain, boosted = fresh(), fresh()
+	local _, a = Quests.SettleRun(plain, 1, 10, 0, N)
+	local _, b = Quests.SettleRun(boosted, 1, 10, 0, N, nil, 0.15)
+	expectEq(b.Gems, math.floor(a.Gems * 1.15), "gems +15%")
+	expectEq(b.Gold, a.Gold, "gold unchanged")
 end)
 
 test("SettleRun rejects bad kills and now without touching the profile", function()
@@ -143,7 +135,7 @@ test("daily quest: rolls to day N+1; yesterday's unclaimed daily is not claimabl
 	local q = fresh()
 	Quests.SettleRun(q, 1, 1, 150, N)
 	expect(Quests.Claim(q, "D1", N + 100), "claim today")
-	expectEq(q.Gold, 5 + 100, "run reward + quest gold")
+	expectEq(q.Gold, 5 + 300, "run reward + quest gold")
 	local _, again = Quests.Claim(q, "D1", N + 200)
 	expectEq(again, "AlreadyClaimed", "once per day")
 end)
@@ -166,13 +158,13 @@ test("a clock going backwards never reopens a claimed day", function()
 end)
 
 -- Moved from economy.spec with Economy.GrantRunReward.
-test("SettleRun pays Gold 5, Xp 10, Fragments 1 and Gems 1-3 a wave (no win bonus), once per run id", function()
+test("SettleRun pays Gold 5, Xp 10 and Gems 10-30 a wave (no win bonus), once per run id", function()
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 7, 4, 0, N)
-	expect(ok and bundle.Gold == 20 and bundle.Xp == 40 and bundle.Materials.Fragment == 4, "4-wave loss")
-	expectEq(bundle.Gems, 5, "gems for waves 1-4")
-	expect(p.Gold == 20 and p.Xp == 40 and p.Materials.Fragment == 4, "paid onto the profile")
-	expectEq(p.Gems, 55, "gems paid onto the profile")
+	expect(ok and bundle.Gold == 20 and bundle.Xp == 40 and bundle.Items == nil, "4-wave loss")
+	expectEq(bundle.Gems, 50, "gems for waves 1-4")
+	expect(p.Gold == 20 and p.Xp == 40 and next(p.Items) == nil, "paid onto the profile")
+	expectEq(p.Gems, 100, "gems paid onto the profile")
 	expect(p.BestWave == 4 and p.RunsPlayed == 1 and p.TrialCleared == false, "stats")
 	expectEq(p.LastRewardRunId, 7, "run id recorded")
 
@@ -182,8 +174,8 @@ test("SettleRun pays Gold 5, Xp 10, Fragments 1 and Gems 1-3 a wave (no win bonu
 	expectEq(snap(p), before, "replay changes nothing")
 
 	local ok3, win = Quests.SettleRun(p, 8, 10, 0, N)
-	expect(ok3 and win.Gold == 50 and win.Xp == 100 and win.Materials.Fragment == 10, "10-wave trial clear")
-	expect(p.Gold == 70 and p.Xp == 140 and p.Materials.Fragment == 14, "sums")
+	expect(ok3 and win.Gold == 50 and win.Xp == 100 and win.Items == nil, "10-wave trial clear")
+	expect(p.Gold == 70 and p.Xp == 140 and next(p.Items) == nil, "sums")
 	expect(p.BestWave == 10 and p.TrialCleared == true, "best wave raised, cleared")
 
 	Quests.SettleRun(p, 9, 1, 0, N)
@@ -194,7 +186,7 @@ test("a wave-0 loss pays nothing but still counts the run and its kills", functi
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 3, 0, 12, N)
 	expect(ok and next(bundle) == nil, "empty bundle")
-	expect(p.Gold == 0 and p.Xp == 0 and p.Gems == 50 and next(p.Materials) == nil, "nothing paid")
+	expect(p.Gold == 0 and p.Xp == 0 and p.Gems == 50 and next(p.Items) == nil, "nothing paid")
 	expect(p.RunsPlayed == 1 and p.LastRewardRunId == 3 and p.Daily.Kills == 12, "run counted once")
 	local _, code = Quests.SettleRun(p, 3, 0, 12, N)
 	expectEq(code, "AlreadyGranted", "still once per run id")
@@ -223,7 +215,7 @@ test("SettleRun rejects bad run input and leaves the profile unchanged", functio
 		{ 1, 1.5, "BadWaves" },
 		{ 1, NAN, "BadWaves" },
 		{ 1, INF, "BadWaves" },
-		{ 1, 1001, "BadWaves" },
+		{ 1, Balance.MaxRunWaves + 1, "BadWaves" },
 	}
 	for index, args in cases do
 		local ok, code = Quests.SettleRun(p, args[1], args[2], 5, N)
@@ -243,11 +235,54 @@ test("a full counter refuses the whole run: Overflow, nothing changes, run id no
 		expectEq(p.LastRewardRunId, 0, field .. ": run id not written")
 	end
 	local q = fresh()
-	q.Materials.Fragment = Economy.MAX
+	q.Items.TabletCommon = Economy.MAX
 	local before = snap(q)
+	local rng = Quests.Rng
+	Quests.Rng = { NextNumber = function() return 0 end } -- force the Common drop
 	local _, code = Quests.SettleRun(q, 1, 5, 40, N)
-	expectEq(code, "Overflow", "fragments at MAX")
-	expectEq(snap(q), before, "fragments: unchanged")
+	Quests.Rng = rng
+	expectEq(code, "Overflow", "tablets at MAX")
+	expectEq(snap(q), before, "tablets: unchanged")
+end)
+
+test("DropPct: 0 before From, StartPct at From, +PerWavePct a wave, capped at MaxPct", function()
+	for _, drop in Balance.TabletDrops do
+		expectEq(Quests.DropPct(drop, drop.From - 1), 0, drop.Item .. " before From")
+		expectEq(Quests.DropPct(drop, drop.From), drop.StartPct, drop.Item .. " at From")
+		expectNear(
+			Quests.DropPct(drop, drop.From + 3),
+			math.min(drop.MaxPct, drop.StartPct + 3 * drop.PerWavePct),
+			1e-9,
+			drop.Item .. " rises"
+		)
+		expectEq(Quests.DropPct(drop, drop.From + 100000), drop.MaxPct, drop.Item .. " capped")
+	end
+end)
+
+test("SettleRun drops tablets: always-drop Rng gives one Common per wave onto Items", function()
+	local rng = Quests.Rng
+	Quests.Rng = { NextNumber = function() return 0 end }
+	local p = fresh()
+	local ok, bundle = Quests.SettleRun(p, 1, 3, 0, N)
+	Quests.Rng = rng
+	expect(ok, "settled")
+	expectEq(snap(bundle.Items), snap({ TabletCommon = 3 }), "3 Common (From = 1), nothing else below wave 5")
+	expectEq(snap(p.Items), snap({ TabletCommon = 3 }), "landed on the profile")
+end)
+
+test("TabletDrops: a seeded Rng is repeatable; Mythic needs wave 50", function()
+	local rng = Quests.Rng
+	Quests.Rng = Random.new(1)
+	local a = Quests.TabletDrops(100)
+	Quests.Rng = Random.new(1)
+	local b = Quests.TabletDrops(100)
+	expectEq(snap(a), snap(b), "same seed, same drops")
+	Quests.Rng = { NextNumber = function() return 0 end }
+	local late = Quests.TabletDrops(100)
+	local early = Quests.TabletDrops(49)
+	Quests.Rng = rng
+	expect(late ~= nil and late.TabletMythic == 51, "Mythic drops from wave 50 (51 waves to 100)")
+	expect(early ~= nil and early.TabletMythic == nil and early.TabletSecret == nil, "no Mythic or Secret before their wave")
 end)
 
 local MON = 20003 * DAY -- a Monday 00:00 UTC (day % 7 == 4; 1970-01-05 was a Monday)
@@ -263,15 +298,15 @@ end
 test("quest claims pay their Reward bundle (Gold and Gems) once; rows show Gold, Gems and Section", function()
 	local p = fresh()
 	p.RunsPlayed, p.BestWave, p.TrialCleared = 1, 5, true
-	for _, id in { "S1", "S2", "S3" } do
+	for _, id in { "S1", "S2" } do
 		local reward = Config.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems
 		expect(Quests.Claim(p, id, N), id .. " claimed")
 		expect(p.Gold == gold + reward.Gold and p.Gems == gems + reward.Gems, id .. " paid Gold and Gems")
 		refuse(p, id, N, "AlreadyClaimed", id .. " twice")
 	end
-	expectEq(p.Gold, 50 + 100 + 250, "story Gold")
-	expectEq(p.Gems, 50 + 10 + 20 + 50, "story Gems")
+	expectEq(p.Gold, 500 + 300, "story Gold")
+	expectEq(p.Gems, 50 + 500 + 50, "story Gems")
 	local view = Quests.View(p, N)
 	for _, q in Config.List do
 		local r = find(view, q.Id)
@@ -308,8 +343,8 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 	local gold, gems = p.Gold, p.Gems
 	expect(Quests.Claim(p, "W1", MON + 60), "W1 claimed")
 	expect(Quests.Claim(p, "W2", MON + 60), "W2 claimed")
-	expectEq(p.Gold, gold + 200 + 300, "weekly Gold")
-	expectEq(p.Gems, gems + 30 + 30, "weekly Gems")
+	expectEq(p.Gold, gold + 1000 + 1500, "weekly Gold")
+	expectEq(p.Gems, gems + 150 + 200, "weekly Gems")
 	expect(p.Weekly.Claimed.W1 and p.Weekly.Claimed.W2, "weekly flags")
 	expect(p.Claimed.W1 == nil and p.Daily.Claimed.W1 == nil, "flags only in Weekly")
 	refuse(p, "W1", MON + 70, "AlreadyClaimed", "W1 twice")
@@ -375,4 +410,24 @@ test("SettleRun adds Mastery Xp = waves to owned deck dice only, once per run id
 	Quests.SettleRun(p, 3, 0, 0, N, { "C03" })
 	expectEq(p.Mastery.C03, nil, "a wave-0 run adds nothing")
 	expect(Quests.SettleRun(fresh(), 1, 2, 0, N), "no deck is fine")
+end)
+
+test("SettleRun pays deep runs past wave 1500 and refuses only above the anti-abuse cap", function()
+	local p = fresh()
+	expect(Quests.SettleRun(p, 1, 1600, 10, N), "wave 1600 accepted")
+	local ok, code = Quests.SettleRun(p, 2, Balance.MaxRunWaves + 1, 10, N)
+	expect(not ok and code == "BadWaves", "above the cap refused")
+end)
+
+test("Tablet Potion: every drop chance is x1.5 while it lasts (SettleRun checks TabletPotionUntil against now)", function()
+	local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
+	local old = Quests.Rng
+	-- a roll of 5 (percent): below Common's 4% + 0.2% * 0 only when boosted? 4% < 5 < 6% boosted
+	Quests.Rng = { NextNumber = function() return 0.05 end }
+	local plain = Quests.TabletDrops(1)
+	local boosted = Quests.TabletDrops(1, true)
+	expect(plain == nil, "5 is above Common's 4% at wave 1")
+	expect(boosted ~= nil and boosted.TabletCommon == 1, "5 is below the boosted 6%")
+	expectEq(Balance.TabletPotionMul, 1.5, "the multiplier")
+	Quests.Rng = old
 end)

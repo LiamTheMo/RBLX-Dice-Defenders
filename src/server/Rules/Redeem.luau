@@ -23,7 +23,7 @@ end
 
 -- Redeems `text` once per player. Codes: Invalid (unknown or not started yet),
 -- Expired, AlreadyRedeemed, or a Rewards.Apply code (Overflow); a rejection changes
--- nothing. The bundle {Gold, Gems?}, then the flag, with no yield between. `codes`
+-- nothing. The bundle {Gold, Gems?, Items?}, then the flag, with no yield between. `codes`
 -- overrides the catalog (specs only).
 function Redeem.Claim(profile: any, text: any, now: number, codes: any?): (boolean, string?)
 	local key = Redeem.Normalize(text)
@@ -37,7 +37,7 @@ function Redeem.Claim(profile: any, text: any, now: number, codes: any?): (boole
 	if profile.Redeemed[entry.Id] then
 		return false, "AlreadyRedeemed"
 	end
-	local ok, code = Rewards.Apply(profile, { Gold = entry.Gold, Gems = entry.Gems })
+	local ok, code = Rewards.Apply(profile, { Gold = entry.Gold, Gems = entry.Gems, Items = entry.Items })
 	if not ok then
 		return false, code
 	end

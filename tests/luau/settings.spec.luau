@@ -4,7 +4,7 @@ local SettingsLogic =
 	require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Settings.SettingsLogic)
 
 test("registry", function()
-	expectEq(#SettingsLogic.DEFS, 20, "count")
+	expectEq(#SettingsLogic.DEFS, 19, "count")
 	local seen, perTab, real = {}, {}, {}
 	for _, def in SettingsLogic.DEFS do
 		expect(not seen[def.id], "duplicate " .. def.id)
@@ -16,17 +16,17 @@ test("registry", function()
 			real[def.id] = true
 		end
 	end
-	for tab, n in { GAMEPLAY = 4, GRAPHICS = 6, AUDIO = 5, MISC = 5 } do
+	for tab, n in { GAMEPLAY = 4, GRAPHICS = 6, AUDIO = 5, MISC = 4 } do
 		expectEq(perTab[tab], n, tab)
 	end
 	expectEq(table.concat(SettingsLogic.TABS, ","), "GAMEPLAY,GRAPHICS,AUDIO,MISC", "tab order")
 	local want = {
 		shadows = true,
 		uiScale = true,
-		reducedMotion = true,
 		showFps = true,
 		projectileEffects = true,
 		masterVolume = true,
+		musicVolume = true,
 		sfxVolume = true,
 		interfaceVolume = true,
 	}

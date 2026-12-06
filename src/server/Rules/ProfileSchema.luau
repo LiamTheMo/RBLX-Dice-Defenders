@@ -1,10 +1,12 @@
--- Persisted player profile, v10 (docs/MVP.md "Profile"). Pure: no Instances.
+-- Persisted player profile, v10 (docs/_archive/MVP.md "Profile"). Pure: no Instances.
 -- Default() builds a new profile; Migrate() validates stored data. The store
 -- metadata (profileRevision, sessionLease) rides along but is not gameplay data.
 
 local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Codes = require(script.Parent.Parent.Config.Codes)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local GiftConfig = require(script.Parent.Parent.Config.Gifts)
+local PassConfig = require(script.Parent.Parent.Config.Passes)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
@@ -20,7 +22,7 @@ local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 15
+ProfileSchema.VERSION = 17
 
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
 
@@ -47,18 +49,50 @@ local function cleanRollPity(stored: any)
 	return pity
 end
 
--- Purchases per limited Config/Shop offer: an integer in 1..Limit (0 is not stored). Walks the offers.
+-- Purchases per limited (or FirstBonus) Config/Shop offer: an integer in 1..Limit (FirstBonus: 1) (0 is not stored). Walks the offers.
 local function cleanPurchases(stored: any)
 	local purchases = {}
 	if type(stored) == "table" then
 		for _, offer in ShopConfig.Offers do
 			local n = stored[offer.Id]
-			if offer.Limit and Validate.IsInt(n, 1, offer.Limit) then
+			local cap = offer.Limit or (if offer.FirstBonus then 1 else nil)
+			if cap and Validate.IsInt(n, 1, cap) then
 				purchases[offer.Id] = n
 			end
 		end
 	end
 	return purchases
+end
+
+-- Claimed global gift ids (Rules/Gift): 8..16 letters/digits, deduped, the newest GiftConfig.Ring kept in order.
+local function cleanGifts(stored: any)
+	local newest, seen = {}, {}
+	if type(stored) == "table" then
+		for i = #stored, 1, -1 do
+			local id = stored[i]
+			if type(id) == "string" and #id >= 8 and #id <= 16 and string.find(id, "^%w+$") and not seen[id] then
+				seen[id] = true
+				table.insert(newest, 1, id)
+				if #newest >= GiftConfig.Ring then
+					break
+				end
+			end
+		end
+	end
+	return newest
+end
+
+-- Game passes an admin granted for free (Rules/Admin): { [passKey] = true } for keys in Config/Passes only.
+local function cleanGrantedPasses(stored: any)
+	local granted = {}
+	if type(stored) == "table" then
+		for key in PassConfig do
+			if stored[key] == true then
+				granted[key] = true
+			end
+		end
+	end
+	return granted
 end
 
 -- Marketplace PurchaseIds already granted: strings of 1..64 bytes, deduped, the newest MaxReceipts kept in order.
@@ -100,11 +134,10 @@ function ProfileSchema.Default()
 		Deck = table.clone(Dice.Deck),
 		Teams = {},
 		Claimed = {},
-		Daily = { Day = 0, Kills = 0, Claimed = {} },
+		Daily = { Day = 0, Kills = 0, Runs = 0, Claimed = {} },
 		Redeemed = {},
 		Gems = LEGACY_STARTER_GEMS,
 		Xp = 0,
-		Materials = {},
 		Items = {},
 		Cosmetics = { Owned = {}, Equipped = {} },
 		Stats = { Kills = 0, Wins = 0, Rolls = 0 },
@@ -114,11 +147,25 @@ function ProfileSchema.Default()
 		Achievements = {},
 		Mastery = {},
 		Settings = {},
-		Locked = {},
 		RollPity = cleanRollPity(nil),
 		Purchases = {},
 		Receipts = {},
-		Rating = { DR = 0, Streak = 0, BestStreak = 0, Wins = 0, Losses = 0, Draws = 0, LastDuelRunId = 0, Recent = {} },
+		Gifts = {},
+		GrantedPasses = {},
+		RollPotionUntil = 0,
+		TabletPotionUntil = 0,
+		Rating = {
+			DR = 0,
+			Streak = 0,
+			BestStreak = 0,
+			Wins = 0,
+			Losses = 0,
+			Draws = 0,
+			LastDuelRunId = 0,
+			LostDR = 0,
+			LostDRRunId = 0,
+			Recent = {},
+		},
 	}
 end
 
@@ -327,6 +374,25 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		end
 		return data
 	end,
+	-- v15 -> v16: Materials fold into Items (one stackable pool); a saved Materials count adds onto the same id.
+	[15] = function(data)
+		local items = if type(data.Items) == "table" then data.Items else {}
+		if type(data.Materials) == "table" then
+			for id, n in data.Materials do
+				if Validate.IsInt(n, 1, Validate.MAX_INT) then
+					local have = if Validate.IsInt(items[id], 1, Validate.MAX_INT) then items[id] else 0
+					items[id] = math.min(have + n, Validate.MAX_INT)
+				end
+			end
+		end
+		data.Items, data.Materials = items, nil
+		return data
+	end,
+	-- v16 -> v17: Gifts (claimed global gift ids) starts empty (any stray value is dropped).
+	[16] = function(data)
+		data.Gifts = nil
+		return data
+	end,
 }
 
 local function count(value: any): number
@@ -408,26 +474,12 @@ local function cleanCosmetics(stored: any)
 	return { Owned = owned, Equipped = equipped }
 end
 
--- Locked Material and Item ids: `true` flags only; walks the catalogue like cleanCounts.
-local function cleanLocked(stored: any)
-	local locked = {}
-	if type(stored) == "table" then
-		for _, catalog in { Inventory.Materials, Inventory.Items } do
-			for id in catalog do
-				if stored[id] == true then
-					locked[id] = true
-				end
-			end
-		end
-	end
-	return locked
-end
-
 local function cleanDaily(stored: any)
 	local daily = if type(stored) == "table" then stored else {}
 	return {
 		Day = count(daily.Day),
 		Kills = count(daily.Kills),
+		Runs = count(daily.Runs),
 		Claimed = cleanFlags(daily.Claimed, Quests.List, function(quest)
 			return quest.Daily == true
 		end),
@@ -499,6 +551,8 @@ local function cleanRating(stored: any)
 		Losses = count(rating.Losses),
 		Draws = count(rating.Draws),
 		LastDuelRunId = clampInt(rating.LastDuelRunId, 0, 2 ^ 31 - 1, 0),
+		LostDR = count(rating.LostDR),
+		LostDRRunId = clampInt(rating.LostDRRunId, 0, 2 ^ 31 - 1, 0), -- absent (older saves) = 0: no restorable loss
 		Recent = cleanRecent(rating.Recent),
 	}
 end
@@ -570,7 +624,6 @@ function ProfileSchema.Migrate(stored: any)
 		Redeemed = cleanRedeemed(data.Redeemed),
 		Gems = count(data.Gems),
 		Xp = count(data.Xp),
-		Materials = cleanCounts(data.Materials, Inventory.Materials),
 		Items = cleanCounts(data.Items, Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),
 		Stats = { Kills = count(stats.Kills), Wins = count(stats.Wins), Rolls = count(stats.Rolls) },
@@ -583,10 +636,13 @@ function ProfileSchema.Migrate(stored: any)
 		Achievements = cleanFlags(data.Achievements, Achievements.List),
 		Mastery = cleanMastery(data.Mastery),
 		Settings = cleanSettings(data.Settings),
-		Locked = cleanLocked(data.Locked),
 		RollPity = cleanRollPity(data.RollPity),
 		Purchases = cleanPurchases(data.Purchases),
 		Receipts = cleanReceipts(data.Receipts),
+		Gifts = cleanGifts(data.Gifts),
+		GrantedPasses = cleanGrantedPasses(data.GrantedPasses),
+		RollPotionUntil = if Validate.IsInt(data.RollPotionUntil, 0, 2 ^ 40) then data.RollPotionUntil else 0, -- os.time the Roll Potion lasts to
+		TabletPotionUntil = if Validate.IsInt(data.TabletPotionUntil, 0, 2 ^ 40) then data.TabletPotionUntil else 0, -- same for the Tablet Potion
 		Rating = cleanRating(data.Rating),
 	}
 

@@ -1,96 +1,85 @@
-# Dice Catalog — launch roster and mechanics
+# Dice catalog
 
-**Current roster:** 7 Common, 5 Rare, 3 Epic, 2 Legendary, 1 Mythic (Astral), and 1 Secret (Dragon). The starter deck uses the first five Commons. Standard rolls award Astral at 0.1% and Dragon at 0.01% before pity.
+The source of truth is `src/server/Config/Dice.luau`. Display names, colours and rarities for the client are in `src/shared/Display.luau`. Dice ids are stable and shared by art, config and saved profiles.
 
-Profile v12 retires the ten dice outside the model roster. Existing copies, levels, and mastery move to replacements of the same rarity. If a replacement is already equipped, the retired slot uses an unused starter die.
+**Roster:** 11 Common, 7 Rare, 7 Epic, 7 Legendary, 2 Mythic (Astral, Eclipse) and 2 Secret (Wyvern, Doomsday), 36 dice (the 19 earlier dice plus the 17 ND dice below). The starter deck is C01 to C05.
 
-Profile v13 moves Mirror to E02 and Gravity to E03. Saved dice, equipped slots, and mastery follow their original die.
+## Rules in code
 
-The tables below contain the original design notes. Current combat values live in the server configuration.
+- A loadout holds up to five distinct dice; a match needs five equipped dice per player and summons from them with equal probability.
+- Attacks per second = `rate x pip` (pips 1 to 7, `Balance.PipRate`). Damage per hit has no pip term. Each pip is its own shooter; `Balance.MaxAttacksPerTick` (8) bounds attacks per die per simulation step.
+- Hit damage = `max(1, floor(base x perks x Power Up multiplier))` plus any flat proc. Power Up: tier 1 to 5, +10% of base per tier, costs 100 / 200 / 400 / 700 MP, match only.
+- Perks in code: `vsKind` (damage multiplier against one enemy kind), `vsArmored` (against armored enemies; only Brutes are armored), `shots`, `procEvery` and `procFlat` (every Nth hit of a die instance adds flat damage), `slow` and `slowDuration`, `aura` and `singularity`.
+- Merge: same type, same pip 1 to 6, new type re-rolled from the deck.
+- Die levels cost copies and Gold, add account crit damage and raise hit damage up to x6 at the top level; see GDD.md.
+- Per-pip DPS (base x shots x rate) is about 300 Common, 800 Rare, 3300 Epic, 23000 Legendary (Mythic and Secret higher). With the abilities below, `python tools/balance_sim.py` puts full-rarity decks at about wave 19-24 (Common), 25-38 (Rare), 38-49 (Epic) and 77-79 (Legendary, careful play). Reasoning and the full derivation: [DICE_REBALANCE_PROPOSAL.md](DICE_REBALANCE_PROPOSAL.md).
+- Abilities live in `src/server/Rules/Abilities.luau` and are data-driven from `Config/Dice` (field list at the top of that file). Guardrails: slow cap 60% (bosses 50%), bosses never freeze or rewind, one enemy rewinds at most 3 times, procs never trigger procs.
 
-## Universal dice rules
-- Loadouts can hold up to five unique dice. A match requires five equipped dice per player and samples the five with equal probability. A die's visual asset and game definition share a stable unique ID.
-- Pips: attacks per second = rate x `Balance.PipRate[pip]` ({1,...,7}, *tune*); damage per hit has no pip term. Power Up (in match, per deck die type, tier 1-5): +10% of base hit damage per tier above 1, costs 100 / 200 / 400 / 700 MP (*tune*). Aura dice (`aura = {base, perPip, perTier}`) give orthogonal neighbours attack speed, total per die capped at 30% (*tune*): Beacon gives 6% at base. All of this is implemented; `docs/BALANCING.md` has the figures. Ability-specific proc rates are normalized to attack rate to avoid rapid fire exploiting chances.
-- Dice merge only with identical type and pips 1–6; rerolls type from deck at target with pip+1. Merge-bonus abilities trigger exactly once per server merge transaction.
-- Levels 1–7 are persistent (cap is one constant, *tune*); +3% base damage per level is a proposal, not implemented (level has no combat effect yet), with role-specific alternatives. In-run power tiers are separate.
-- **Status policy:** slow cap 45%; vulnerability cap 25%; armor shred cap 30%; on-hit proc coefficients damp very high-frequency attacks; unique effect IDs avoid multiplicative duplicates.
-- Support dice can deal minimal damage but contribute meaningful utility. No rarity provides unconditional superiority over a well-built deck.
-- All procs have explicit internal cooldowns (ICDs) or event budgets; multi-projectile attacks use per-volley rather than per-hit rolls unless specified.
+## Common
 
-## Common — 7
-| ID / name | Base damage | Attacks/s | Signature and trigger | Intended use |
-|---|---:|---:|---|---|
-| C01 **Pebble** | 16 | 1.00 | Always: stable first-target single shot; +5% damage vs Grunts | Consistent baseline |
-| C02 **Needle** | 9 | 1.75 | On-hit: every 6th hit adds 8 true damage (one stack per dice instance) | Fast single-target |
-| C03 **Hammer** | 30 | 0.55 | Always: +12% against armored targets; slower turn speed | Heavy / armor soft-counter |
-| C04 **Twinshot** | 6 per projectile | 0.95 | One shot hits the front enemy and one hits a random living enemy, including the front enemy | Random secondary coverage |
-| C05 **Longshot** | 22 | 0.72 | Always: -10% vs bosses (the +25% range perk is moot under global targeting; replacement TBD) | Replacement perk TBD |
-| C06 **Chill** | 14 | 1.00 | Hits slow enemies by 15% for 1.5 seconds. Repeated hits refresh the slow. | Tempo |
-| C07 **Spark** | 12 | 1.15 | Every fourth hit adds 5 damage. | Single-target burst |
+| ID | Name | Base | Attacks/s | DPS/pip | Perk |
+|---|---|---:|---:|---:|---|
+| C01 | Pebble | 300 | 1.00 | 300 | +5% damage against Grunts |
+| C02 | Needle | 170 | 1.75 | 298 + 44 | Every 6th hit of that die adds 150 flat damage |
+| C03 | Hammer | 570 | 0.55 | 314 | +12% against armored enemies |
+| C04 | Twinshot | 130 per shot | 0.95 | 247 | Two shots: one at the front enemy, one at a random living enemy (may be the same) |
+| C05 | Longshot | 420 | 0.72 | 302 | Sniper: always aims at the highest-HP enemy |
+| C06 | Chill | 270 | 1.00 | 270 | Hits slow the enemy by 15% for 1.5 s; repeats refresh |
+| C07 | Spark | 230 | 1.15 | 265 + 27 | Every 4th attack chains to 1 more enemy for 60% of the hit |
 
-## Rare — 5
-| ID / name | Damage | Attacks/s | Signature and trigger | Intended use |
-|---|---:|---:|---|---|
-| R01 **Frost** | 12 | 1.00 | On-hit 22% per attack: 18% slow for 2.5 s; repeated hits refresh, not stack | Tempo / runners |
-| R02 **Arc** | 12 | 0.90 | Every 4th attack: lightning chains to 2 additional enemies at 65% then 45% damage; unique targets | Cluster clear |
-| R03 **Volley** | 8 | 1.15 | Every attack: 3 distinct-target bolts at 65% damage; single-target bolts consolidate at 55% | Multi-target burst |
-| R04 **Venom** | 11 | 0.85 | On-hit 30%: poison 5 dmg/s for 5 s; up to 3 stacks per target across sources | DoT sustain / bosses |
-| R05 **Beacon** | 6 | 0.85 | Implemented: orthogonally adjacent dice +6% attack speed (+1% per extra pip and per Power Up tier), each die's total capped at 30%; no isolation penalty | Positional support |
+## Rare, Epic, Legendary, Mythic, Secret
 
-## Epic — 3
-| ID / name | Damage | Attacks/s | Signature and trigger | Intended use |
-|---|---:|---:|---|---|
-| E01 **Emberstorm** | 13 | 0.75 | On-hit: applies Burn (6 dmg/s × 4 s). Every 6 s detonates burning enemies in a small radius for 45% attack damage, max 8 targets | Area/DoT engine |
-| E02 **Mirror** | 7 | 1.00 | On summon and after merging INTO a Mirror: copy 35% of damage of strongest orthogonal neighbor for 8 s, not proc effects; refresh only on qualifying event | Board puzzle / carry amplifier |
-| E03 **Gravity** | 14 | 0.70 | Every 7 s pull up to 5 normal enemies back 0.6 path units, boss immune; if 3+ dice in its column, cooldown 5.5 s; no chain of pulls within 1.5 s | Spatial control |
+| ID | Name | Rarity | Base | Attacks/s | DPS/pip | Ability |
+|---|---|---|---:|---:|---:|---|
+| R01 | Frost | Rare | 750 | 1.00 | 750 | 20% per hit: slow 25% for 2.5 s. Every 8th hit freezes a non-boss for 0.6 s |
+| R02 | Arc | Rare | 750 | 0.90 | 675 | Every hit strikes the front enemy for 90% of its damage, the enemy behind it for 40% and a third for 20% |
+| R03 | Volley | Rare | 225 x 3 | 1.15 | 776 | Three bolts per attack, each at a different enemy when possible |
+| R04 | Venom | Rare | 675 | 0.85 | 574 | Hits stack poison (90/s for 4 s, up to 4 stacks per die); a poisoned enemy that dies passes it to the nearest enemy |
+| R05 | Beacon | Rare | 855 | 0.85 | 727 | Aura: +6% attack speed to the four orthogonal neighbours, +1% per extra pip and per Power Up tier above 1; capped at +30% (`Balance.AuraCap`) |
+| E01 | Emberstorm | Epic | 4200 | 0.75 | 3150 | Hits burn (400/s for 3 s). Every 6 s all burning enemies take their remaining burn at once and ignite enemies within 10 studs |
+| E02 | Mirror | Epic | 3300 | 1.00 | 3300 | On summon or merge copies the highest pip count on the board (never fewer pips than it has) |
+| E03 | Gravity | Epic | 4900 | 0.70 | 3430 | Every 7 s pulls up to 5 non-boss enemies back 12% of the lane; bosses are slowed 35% for 1.5 s |
+| L01 | Chrono | Legendary | 27500 | 0.85 | 23375 | Every 10 s a Time Rift on the lead enemy slows enemies within 18 studs 60% for 4 s (bosses 30%); every 3rd rift also rewinds non-bosses 15% of the lane (max 3 per enemy) |
+| L02 | Forge | Legendary | 31200 | 0.75 | 23400 | A merge next to Forge keeps the merged type (no re-roll); every 4th such merge adds a free pip-1 die (one per 5 s) |
+| M01 | Astral | Mythic | 34900 | 0.80 | 27920 (x5.5 expected with Singularity) | Singularity: with exactly one Astral on the board it deals 5x damage, and 10% of its hits deal 10x (plus the account crit bonus from die levels) |
+| S01 | Wyvern | Secret | 40500 | 0.80 | 32400 | Shots pierce the next 3 enemies behind the target at full damage. Every 12 s Wyrmfire burns the whole lane for 6 s at 0.4% max HP per second (bosses 0.1%) |
 
-## Legendary — 2
-| ID / name | Damage | Attacks/s | Signature and trigger | Intended use |
-|---|---:|---:|---|---|
-| L01 **Chrono** | 9 | 0.85 | Always: nearby same-row dice have 10% shorter ability ICDs (max 15% effective from all Chronos), but Chrono itself has -30% projectile damage | Ability engine / alignment |
-| L02 **Forge** | 14 | 0.75 | On 3rd merge consumed anywhere on own board: transform one random 1–3 pip die into a random deck type of same pip and +25% output for 8 s; ICD 15 s, cannot retrigger itself | Merge economy / reroll control |
+The Roll menu features Chrono, Astral and Forge. Standard roll odds are in BALANCING.md (Astral 0.1%, Wyvern 0.01%, before pity).
 
-## Mythic — 1
-| ID / name | Damage | Attacks/s | Signature and trigger | Intended use |
-|---|---:|---:|---|---|
-| M01 **Astral** | 140 | 0.80 | Implemented: Singularity activates while exactly one Astral occupies your board. That Astral hits for 5× damage, with a 10% chance to crit for 10× damage. | One Astral per board |
+Retired ids: profile v12 retired ten earlier dice and moved saved copies, levels and mastery to same-rarity replacements; v13 moved Mirror to E02 and Gravity to E03. Saves follow the die, not the number.
 
-**Mythic parity guardrail:** M01 should not exceed best available Legendary-centered decks by >10–15% sustained boss DPS on comparable investment during target-wave tests. It should lose to specialized Epic setups on relevant maps, making it a desirable *option*, not a necessity.
+## ND dice (C08-C11, R06-R07, E11-E14, L07-L11, M02, S02)
 
-## Planned synergies and counterplay
-- Frost + Gravity + Emberstorm: cluster slow enemies for burn detonations; bosses resist displacement.
-- Beacon + Needle/Volley: physical adjacency matters more than raw rarity; Beacon cap prevents stacking monopoly.
-- Chrono + Gravity: longer stalls until enemy fast-resistances and ICD caps; Chrono has low standalone DPS.
-- Astral + other attackers: keep one Astral and fill the other cells with different dice to maintain Singularity.
-- New world modifiers (e.g. Burn resistance, high mobility, armored squads, lane splits) should change optimal decks; communicate modifiers *before* deck lock.
+Released in `Config/Dice.luau` (`RELEASED` block), rule code in `src/server/Rules/NewDice/`, models in `Shared/DiceAssets.luau`. Base is level-1 hit damage from config (earlier tables above list pre-rebalance numbers). C09 is named Wager in game and Dicecoin as an asset (`Display.Dice` Name vs the model/ModelData key).
 
-## Acquisition and leveling (proposed)
-| Tier | First attainable | Repeatable route |
-|---|---|---|
-| Common | All five tutorial starters | Gold shop, common chest, copies |
-| Rare | Guaranteed choice on Wave 20 first-clear | Gold shop, rare chest, world fragments |
-| Epic | One guaranteed Epic choice on Wave 60 first-clear | World boss fragments, crafting, chest pity |
-| Legendary | Wave 100 first-clear **choice of a Legendary blueprint** (not complete die) | Long-term crafting, rare premium/free chest pity |
-| Mythic | Post-clear mastery quest ending in guaranteed Astral schematic | Repeated world mastery crafting; optional high-tier chest at disclosed low chance |
-| Secret | Standard rolls | Dragon at 0.01% before pity |
+| ID | Name | Rarity | Base | Attacks/s | Ability |
+|---|---|---|---:|---:|---|
+| C08 | Anvil | Common | 273 | 0.55 | 60% more damage to Brutes and Bosses |
+| C09 | Wager | Common | 150 | 1.00 | Every hit rolls 40% to 260% of its damage (skewed low, mean 100%) |
+| C10 | Shackle | Common | 130 | 1.00 | Small chance to root a normal enemy 1.5 s, once per enemy |
+| C11 | Blast | Common | 145 | 1.00 | Hits splash enemies within 8 studs for 50% |
+| R06 | Hex | Rare | 500 | 1.00 | Marks: +8% damage from every die per stack, 3 stacks (bosses half) |
+| R07 | Tithe | Rare | 500 | 1.00 | Enemies it kills pay 25% more MP |
+| E11 | Reaper | Epic | 2800 | 1.00 | Every 4th hit deals 3% of current health (a quarter on bosses) |
+| E12 | Tether | Epic | 2900 | 1.00 | Marks 3 enemies, damage to one is shared 30% with the others |
+| E13 | Mint | Epic | 2900 | 1.00 | Pays MP on a timer, at most 3 Mints per board |
+| E14 | Surge | Epic | 2700 | 1.00 | Every 8 s a random die gets +50% attack speed for 6 s |
+| L07 | Sunder | Legendary | 16000 | 1.00 | Every 5th hit deals 2% of current health (0.5% on bosses) |
+| L08 | Overgrowth | Legendary | 13000 | 1.00 | +2% damage per wave cleared this match, up to +200% |
+| L09 | Nexus | Legendary | 17000 | 1.00 | Links up to 6 enemies, shares 15% of its damage (bosses never linked, Brutes half) |
+| L10 | Prism | Legendary | 16000 | 1.00 | Every 12 s re-triggers adjacent dice's timer abilities (Eclipse at most once per 10 s) |
+| L11 | Vault | Legendary | 16000 | 1.00 | +5% on MP earned, Power Up costs 15% less |
+| M02 | Eclipse | Mythic | 8500 | 1.00 | Every 15 s, for 5 s, all enemies take +50% damage (+25% bosses) |
+| S02 | Doomsday | Secret | 19000 | 1.00 | Every 30 s deals 10% of current health to every enemy (2.5% on bosses) |
 
-**Persistent leveling proposal:** Levels 1–7, +3% baseline role-specific stat/level (not implemented); level-ups spend spare copies of the same die (1, 1, 1, 2, 2, 3 for 1→2 … 6→7, *tune*), no Gold cost yet; unlock any dice's defining ability immediately at acquisition, not paywalled behind upgrading. All players receive the exact same **ability rules** at any level; levels change output, not feature ownership. Crafting guarantees targeted unlocks given time investment. Details in BALANCING.md.
+Roll odds stay per rarity (Roll.luau); inside a rarity every released die has equal weight, so the new dice dilute their siblings (a Common is now 1 in 11, Rare 1 in 7, Epic 1 in 7, Legendary 1 in 7, Mythic 1 in 2, Secret 1 in 2). Only Chrono, Astral and Forge are featured. Bag lists owned dice only; no icon art yet for the 17, so tiles use the roll glyph tinted with the Display colour (see `Assets/Models/Dice/reference/v1.00 Release/new/dice icons/README.md`).
 
-## Ability implementation contract
-```lua
--- Data-only proposal; server validates events and performs effects
-DiceDefinition = {
-    Id = "R01", Rarity = "Rare", BaseDamage = 12, AttacksPerSecond = 1.0,
-    TargetPolicy = "First",
-    Ability = {
-        Trigger = "OnHit", Chance = 0.22, InternalCooldown = 0,
-        Effect = "Slow", Magnitude = 0.18, Duration = 2.5,
-        StackGroup = "Slow", Cap = 0.45,
-        ProcCoefficient = 1.0
-    }
-}
-```
-Trigger events: OnHit, OnKill, OnMergeConsumed, OnMergeProduced, OnSummon, OnTimer, OnWaveStart, OnBossSpawn, OnAdjacentChanged, OnPipChanged, OnBoardFull, OnMapTagActive, OnEnemyThreshold. **Immutable run seed** + server RNG produce outcomes; apply ordering: validate event → compute conditions → cap & cooldown → activate → enqueue effects → publish FX. Max **3 nested proc generations** and **24 effect events per dice per server tick** initially; throttled FX must not throttle damage truth.
+## Asset deliverables
 
-## Dice asset deliverables (mandatory for each new die)
-One original AI-generated icon/portrait and rarity treatment; orthographic top/front/side/back views and 3/4 isometric beauty view; **one large clean modeling-breakdown sheet** with separated/exploded base cube, bevels, pip/star inlays, face details, projectiles, glow meshes, moving parts, labeled material/colors, proportions and approximate Roblox studs; silhouette verification at tiny size. See ART_PIPELINE.md for export contract and no-splicing rule.
+Each die needs UI art, a 3D breakdown sheet and a model; see [ART_PIPELINE.md](ART_PIPELINE.md). In code, per-rarity model data is in `src/client/Controllers/Dice/*ModelData.luau`.
+
+## Classes (die upgrades)
+
+Every die levels up to class 15: class = level + the rarity's offset (Common 0, Rare 2, Epic 4, Legendary 6, Mythic 8, Secret 10), so a rarer die starts at a higher class with fewer levels (Common 15, Rare 13, Epic 11, Legendary 9, Mythic 7, Secret 5). `Config/Progression` holds the copies per step per rarity (totals 456 / 145 / 53 / 19 / 6 / 4) and the gold per class (totals 62,090 / 62,075 / 62,000 / 61,700 / 60,500 / 56,000). Hit damage grows evenly to x6 (+500%) at the top level (`Progression.DamageMul`). Each die's ability numbers also grow with class (`Config/DiceClasses`, from the owner's class table). Mirror only gains the damage; Astral only the damage and the account crit damage. A match plays each die at its owner's level.
+
+Account crit: every die crits on 3% of shots (`Balance.Crit`) for 2x plus the crit damage earned from die levels; a lone Astral keeps its own 10% chance and 10x.

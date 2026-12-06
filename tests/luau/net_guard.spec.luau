@@ -5,7 +5,6 @@ local Server = game:GetService("ServerScriptService").Server
 local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 local Balance = require(Server.Config.Balance)
 
-local NAN, INF = 0 / 0, math.huge
 local P = table.pack
 
 -- A SaveSettings patch of n well-formed entries with distinct keys.
@@ -172,8 +171,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, {}, "Fragment", 1),
 			P(1, "Sell", "", 1), -- "" only with Unequip
 			P(1, "Use", "", 1),
-			P(1, "Lock", "", 1),
-			P(1, "Unlock", "", 1),
+			P(1, "Use", "", 1),
+			P(1, "Use", "", 1),
 			P(1, "Equip", "", 1),
 			P(1, "Sell", ("x"):rep(17), 1),
 			P(1, "Sell", 5, 1),
@@ -187,8 +186,6 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Sell", "Fragment", 1e7),
 			P(1, "Sell", "Fragment", "1"),
 			P(1, "Sell", "Fragment", nil),
-			P(1, "Lock", "Fragment", 2), -- qty is 1 unless Sell or Use
-			P(1, "Unlock", "Fragment", 2),
 			P(1, "Equip", "ThornDice", 2),
 			P(1, "Unequip", "ThornDice", 2),
 			P(1, "Unequip", "", 2),
@@ -265,11 +262,61 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Revoke", 123, "Items", "XpTome", 1),
 			P(1, "Revoke", 123, "Dice", "C01", 2),
 			P(1, "Reset", 123, "", "", 0),
+			P(1, "Tutorial", 123, "", "", 1),
+		},
+		AdminRoll = {
+			P(1, 123, "Legendary"),
+			P(1, 123, "Nope", 5),
+			P(1, 123, "Legendary", -1),
+			P(1, "x", "Legendary", 5),
+		},
+		AdminGift = {
+			P(1, "Gems", ""),
+			P(1, "Gems", "", 5, 24),
+			P(1, "Gems", "", 0),
+			P(1, "Gems", "", -5),
+			P(1, "Gems", "", 100001),
+			P(1, "Gems", "", NAN),
+			P(1, "Gems", "", INF),
+			P(1, "Gems", "", 1.5),
+			P(1, "Gems", "x", 5),
+			P(1, "Gold", "", 5000001),
+			P(1, "Items", "", 5),
+			P(1, "Items", "NoSuchItem", 5),
+			P(1, "Dice", "R01", 11),
+			P(1, "Dice", "ZZZ", 1),
+			P(1, "Xp", "", 5),
+			P(1, nil, "", 5),
+			P(1, {}, "", 5),
 		},
 		CoopReady = { P(1), P(1, "true"), P(1, true, 2) },
+		PartyAction = {
+			P(1),
+			P(1, "Create"),
+			P(1, "Create", true),
+			P(1, "Join", "nope"),
+			P(1, "Join", false),
+			P(1, "Invite", "123"),
+			P(1, "Invite", 1.5),
+			P(1, "Search", 1),
+			P(1, "Warp", false),
+			P(1, "Leave", false, 2),
+		},
 		QueueDuel = { P(1), P(1, "true"), P(1, true, 2), P(1, 1), P(1, nil), P(1, {}) },
 		Surrender = { P(), P(1, true), P(1, 1) },
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
+		LoadingDone = { P(), P(1, true), P(1, 1) },
+		Telemetry = {
+			P(),
+			P(1),
+			P(1, "Nope"),
+			P(1, "ShopOpened", 2),
+			P(1, 5),
+			P(1, nil),
+			P(1, {}),
+			P(1, ""),
+			P(1, ("x"):rep(4096)),
+		},
 		TutorialAction = { P(1, "Claim"), P(1, "Other", ""), P(1, "Convert", ""), P(1, "End", "R01") },
 		Merge = {
 			P(),
@@ -310,10 +357,15 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		UpgradeDie = P(1, "C01"),
 		PowerUp = P(1, "C01"),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
+		AdminRoll = P(1, 123, "Legendary", 5),
+		AdminGift = P(1, "Gems", "", 5),
 		CoopReady = P(1, true),
+		PartyAction = P(1, "Join", "ab2cd"),
 		QueueDuel = P(1, true),
 		Surrender = P(1),
 		LeaveDuel = P(1),
+		LoadingDone = P(1),
+		Telemetry = P(1, "ShopOpened"),
 		TutorialAction = P(1, "Roll", ""),
 	}
 	for name in RemoteGuard.Specs do
@@ -409,11 +461,11 @@ test("token bucket per player and remote: burst, refill, independence", function
 	expectEq(limited, "RateLimited", "summon over burst")
 end)
 
-test("summon rate limit supports the client sending every 0.125 seconds", function()
+test("summon rate limit supports the client sending every 0.1 seconds", function()
 	local env, owner = make(), {}
 	local source = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/NetClient"]
 	local interval = tonumber(string.match(source, "\n%s*Summon = ([%d%.]+),"))
-	expectEq(interval, 0.125, "client summon interval")
+	expectEq(interval, 0.1, "client summon interval")
 	for seq = 1, 32 do
 		expect(env.guard:Call(owner, "Summon", env.handler, seq), "summon " .. seq)
 		env.t += interval or 0
@@ -565,9 +617,9 @@ test("EquipDeck and ClaimQuest pass their arguments through; ids of 1 and 16 byt
 	expect(env.call(owner, "EquipDeck", 6, {}), "clearing the deck reaches the handler")
 end)
 
-test("EquipDeck and ClaimQuest buckets match Balance (burst 3 and 4), per remote", function()
-	expectEq(Balance.Remotes.EquipDeck.burst, 3, "equip burst")
-	expectEq(Balance.Remotes.ClaimQuest.burst, 4, "claim burst")
+test("EquipDeck and ClaimQuest buckets match Balance (burst 12 each), per remote", function()
+	expectEq(Balance.Remotes.EquipDeck.burst, 12, "equip burst")
+	expectEq(Balance.Remotes.ClaimQuest.burst, 12, "claim burst")
 	local env, owner = make(), {}
 	local ids = { "C01", "C02", "C03", "C04", "C05" }
 	local seq = 0
@@ -575,16 +627,16 @@ test("EquipDeck and ClaimQuest buckets match Balance (burst 3 and 4), per remote
 		seq += 1
 		return env.guard:Call(owner, name, env.handler, seq, arg)
 	end
-	for i = 1, 3 do
+	for i = 1, 12 do
 		expect(raw("EquipDeck", ids), "equip " .. i)
 	end
 	local ok, code = raw("EquipDeck", ids)
-	expect(not ok and code == "RateLimited", "equip 4th limited")
-	for i = 1, 4 do
+	expect(not ok and code == "RateLimited", "equip 13th limited")
+	for i = 1, 12 do
 		expect(raw("ClaimQuest", "S1"), "claim " .. i)
 	end
 	local ok2, code2 = raw("ClaimQuest", "S1")
-	expect(not ok2 and code2 == "RateLimited", "claim 5th limited")
+	expect(not ok2 and code2 == "RateLimited", "claim 13th limited")
 end)
 
 test("seq is shared: a seq used on Summon is BadSeq on EquipDeck and ClaimQuest", function()
@@ -677,7 +729,7 @@ test("RedeemCode soft codes are not counted and never kick", function()
 	expectEq(#env.kicks, 0, "no kick")
 end)
 
-test("SaveSettings passes the patch through; 20 entries and 1/32-byte keys and values are well formed", function()
+test("SaveSettings passes the patch through; 19 entries and 1/32-byte keys and values are well formed", function()
 	local env, owner = make(), {}
 	local got
 	env.handler = function(_, ...)
@@ -688,7 +740,7 @@ test("SaveSettings passes the patch through; 20 entries and 1/32-byte keys and v
 	expect(env.call(owner, "SaveSettings", 1, patch), "ok")
 	expect(got.n == 1 and got[1] == patch, "patch passed unchanged")
 	expect(env.call(owner, "SaveSettings", 2, {}), "empty patch")
-	expect(env.call(owner, "SaveSettings", 3, entries(20)), "20 entries (the registry size)")
+	expect(env.call(owner, "SaveSettings", 3, entries(19)), "19 entries (the registry size)")
 	expect(
 		env.call(owner, "SaveSettings", 4, { k = ("x"):rep(32), [("k"):rep(32)] = "" }),
 		"1/32-byte keys, 32/0-byte values"
@@ -746,25 +798,25 @@ test("BagAction passes action, id and qty through; edge shapes are well formed",
 	expect(got.n == 3 and got[1] == "Sell" and got[2] == "Fragment" and got[3] == 3, "args passed")
 	expect(env.call(owner, "BagAction", 2, "Use", "XpTome", 1e6), "qty 1e6")
 	expect(env.call(owner, "BagAction", 3, "Unequip", "", 1), "Unequip all")
-	expect(env.call(owner, "BagAction", 4, "Lock", ("x"):rep(16), 1), "16-byte id (unknown ids are the rule's job)")
+	expect(env.call(owner, "BagAction", 4, "Use", ("x"):rep(16), 1), "16-byte id (unknown ids are the rule's job)")
 	expectEq(env.guard:Violations(owner), 0, "no violations")
 end)
 
-test("BagAction bucket is burst 6 at 3/s; soft codes are not counted; NetClient's interval never trips it", function()
+test("BagAction bucket is burst 12 at 10/s; soft codes are not counted; NetClient's interval never trips it", function()
 	local limits = Balance.Remotes.BagAction
-	expect(limits.rate == 3 and limits.burst == 6, "Balance")
+	expect(limits.rate == 10 and limits.burst == 12, "Balance")
 	local env, owner = make(), {}
 	local seq = 0
 	local function raw()
 		seq += 1
-		return env.guard:Call(owner, "BagAction", env.handler, seq, "Lock", "Fragment", 1)
+		return env.guard:Call(owner, "BagAction", env.handler, seq, "Use", "Fragment", 1)
 	end
-	for i = 1, 6 do
+	for i = 1, 12 do
 		expect(raw(), "burst " .. i)
 	end
 	local ok, code = raw()
-	expect(not ok and code == "RateLimited", "7th in the same instant limited")
-	env.t += 0.34 -- just over 1/rate ((1/3) * 3 rounds below one token)
+	expect(not ok and code == "RateLimited", "13th in the same instant limited")
+	env.t += 0.11 -- just over 1/rate
 	expect(raw(), "one token per 1/rate s")
 	expectEq(env.guard:Violations(owner), 1, "RateLimited is a hard violation")
 
@@ -811,24 +863,24 @@ test("Roll passes pool and count through; 1/16-byte pools and counts 1..50 are w
 end)
 
 test(
-	"Roll bucket is burst 2 at 1/s; double-fire is limited; soft codes are not counted; NetClient's interval never trips it",
+	"Roll bucket is burst 12 at 10/s; double-fire is limited; soft codes are not counted; NetClient's interval never trips it",
 	function()
 		local limits = Balance.Remotes.Roll
-		expect(limits.rate == 1 and limits.burst == 2, "Balance")
+		expect(limits.rate == 10 and limits.burst == 12, "Balance")
 		local env, owner = make(), {}
 		local seq = 0
 		local function raw()
 			seq += 1
 			return env.guard:Call(owner, "Roll", env.handler, seq, "Standard", 1)
 		end
-		for i = 1, 2 do
+		for i = 1, 12 do
 			expect(raw(), "burst " .. i)
 		end
 		local ok, code = raw()
-		expect(not ok and code == "RateLimited", "3rd in the same instant limited")
-		expectEq(env.calls, 2, "the limited call never reached the handler")
-		env.t += 1
-		expect(raw(), "one token per second")
+		expect(not ok and code == "RateLimited", "13th in the same instant limited")
+		expectEq(env.calls, 12, "the limited call never reached the handler")
+		env.t += 0.11
+		expect(raw(), "one token per 1/rate s")
 		expectEq(env.guard:Violations(owner), 1, "RateLimited is a hard violation")
 		local replay = env.guard:Call(owner, "Roll", env.handler, seq, "Standard", 1)
 		expect(not replay, "a replayed seq (double-fire of the same request) is refused")
@@ -861,10 +913,10 @@ test(
 )
 
 test(
-	"Buy passes the offer id through (1 and 16 bytes); its bucket is burst 3 at 1/s; NetClient's interval never trips it",
+	"Buy passes the offer id through (1 and 16 bytes); its bucket is burst 12 at 10/s; NetClient's interval never trips it",
 	function()
 		local limits = Balance.Remotes.Buy
-		expect(limits.rate == 1 and limits.burst == 3, "Balance")
+		expect(limits.rate == 10 and limits.burst == 12, "Balance")
 		local env, owner = make(), {}
 		local got
 		env.handler = function(_, ...)
@@ -880,8 +932,11 @@ test(
 		expect(got.n == 1 and got[1] == "Frag20", "args passed")
 		expect(raw("x"), "1-byte id")
 		expect(raw(("x"):rep(16)), "16-byte id (unknown offers are the rule's job)")
+		for _ = 4, 12 do
+			expect(raw("Frag20"), "rest of the burst")
+		end
 		local ok, code = raw("Frag20")
-		expect(not ok and code == "RateLimited", "4th in the same instant limited")
+		expect(not ok and code == "RateLimited", "13th in the same instant limited")
 		expectEq(env.guard:Violations(owner), 1, "RateLimited is a hard violation")
 
 		local soft = make()
@@ -911,10 +966,10 @@ test(
 )
 
 test(
-	"UpgradeDie passes the die id through (1 and 8 bytes); bucket 2/s burst 4; soft codes not counted; seq is shared; NetClient never trips it",
+	"UpgradeDie passes the die id through (1 and 8 bytes); bucket 10/s burst 12; soft codes not counted; seq is shared; NetClient never trips it",
 	function()
 		local limits = Balance.Remotes.UpgradeDie
-		expect(limits.rate == 2 and limits.burst == 4, "Balance")
+		expect(limits.rate == 10 and limits.burst == 12, "Balance")
 		local env, owner = make(), {}
 		local got
 		env.handler = function(_, ...)
@@ -930,9 +985,11 @@ test(
 		expect(got.n == 1 and got[1] == "C01", "args passed")
 		expect(raw("x"), "1-byte id")
 		expect(raw(("x"):rep(8)), "8-byte id (unknown dice are the rule's job)")
-		expect(raw("C01"), "4th burst token")
+		for _ = 4, 12 do
+			expect(raw("C01"), "rest of the burst")
+		end
 		local ok, code = raw("C01")
-		expect(not ok and code == "RateLimited", "5th in the same instant limited")
+		expect(not ok and code == "RateLimited", "13th in the same instant limited")
 		expectEq(env.guard:Violations(owner), 1, "RateLimited is a hard violation")
 
 		local soft = make()
@@ -979,10 +1036,10 @@ test(
 )
 
 test(
-	"PowerUp passes the die id through (1 and 8 bytes); bucket 2/s burst 4; soft codes not counted; seq is shared; NetClient never trips it",
+	"PowerUp passes the die id through (1 and 8 bytes); bucket 10/s burst 12; soft codes not counted; seq is shared; NetClient never trips it",
 	function()
 		local limits = Balance.Remotes.PowerUp
-		expect(limits.rate == 2 and limits.burst == 4, "Balance")
+		expect(limits.rate == 10 and limits.burst == 12, "Balance")
 		local env, owner = make(), {}
 		local got
 		env.handler = function(_, ...)
@@ -998,9 +1055,11 @@ test(
 		expect(got.n == 1 and got[1] == "C01", "args passed")
 		expect(raw("x"), "1-byte id")
 		expect(raw(("x"):rep(8)), "8-byte id (NotInDeck is the rule's job)")
-		expect(raw("C01"), "4th burst token")
+		for _ = 4, 12 do
+			expect(raw("C01"), "rest of the burst")
+		end
 		local ok, code = raw("C01")
-		expect(not ok and code == "RateLimited", "5th in the same instant limited")
+		expect(not ok and code == "RateLimited", "13th in the same instant limited")
 		expectEq(env.guard:Violations(owner), 1, "RateLimited is a hard violation")
 
 		local soft = make()
@@ -1043,3 +1102,14 @@ test(
 		expectEq(#kicker.kicks, 1, "20 BadArgs kick exactly once")
 	end
 )
+
+test("AdminGift is refused for a non-admin before the handler, allowed for the admin", function()
+	local Admin = require(Server.Rules.Admin)
+	local env = make(function(player, remote)
+		return remote ~= "AdminGift" or Admin.IsAllowed(player.UserId), "Forbidden"
+	end)
+	local ok, code = env.call({ UserId = 123 }, "AdminGift", 1, "Gems", "", 5)
+	expect(not ok and code == "Forbidden", "player refused")
+	expectEq(env.calls, 0, "handler not reached")
+	expect(env.call({ UserId = 855002824 }, "AdminGift", 1, "Gems", "", 5), "admin reaches the handler")
+end)

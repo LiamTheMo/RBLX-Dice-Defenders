@@ -8,17 +8,22 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
+local TweenService = game:GetService("TweenService")
 
 local NetClient = require(script.Parent.NetClient)
-local Preload = require(script.Parent.Preload)
+local UiSounds = require(script.Parent.UiSounds)
 local Chrome = require(script.Parent.Bag.Chrome)
+local Parts = require(script.Parent.Bag.Parts)
 local HudLogic = require(script.Parent.HudLogic)
+local BossPortraits = require(script.Parent.BossPortraitSprites)
+local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
 local RatingLogic = require(script.Parent.RatingLogic)
 local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local Bosses = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Bosses"))
 
 local make, label = UiKit.make, UiKit.label
 local WHITE, NAVY = UiKit.WHITE, UiKit.NAVY
@@ -48,10 +53,10 @@ local MAX_SCALE = 1.5
 local BAR_K = 717 / 660 -- status bar art (660x74) scaled uniformly
 local SLOT_K = 158 / 140 -- upgrade tile art (128x140) scaled uniformly
 local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 158, 12
+local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = 347, 122
 local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
 local GEAR_ART, GEAR_HIT, GEAR_RIGHT, GEAR_Y = 52, 88, 64.5, 51 -- the lobby gear exactly
-local SURRENDER_W, SURRENDER_H, SURRENDER_Y = 176, 56, 150 -- under the gear (its hit box ends at y 95)
 local CONFIRM_W, CONFIRM_H, CONFIRM_BTN_W, CONFIRM_BTN_H = 600, 300, 250, 92
 local PRESS_NUDGE = 3 -- sheet scale: the pressed row's text sits 3 px lower
 
@@ -66,6 +71,7 @@ local Hud = {}
 
 local connections = {}
 local gui, ui
+local trackKey -- last wave-track state drawn (nil forces a rebuild, e.g. after a rescale)
 local toastToken = 0
 
 local function request(name: string)
@@ -311,6 +317,8 @@ local function line(parent: Instance, props: { [string]: any }, str: string, siz
 	return strip, t
 end
 
+local vignette: { Frame } = {} -- leak flash edge strips
+
 local function build()
 	gui = make("ScreenGui", {
 		Name = "Hud",
@@ -320,8 +328,34 @@ local function build()
 		IgnoreGuiInset = true, -- deliberate: safe-area handled by DeviceSafeInsets; top bar is centred, clear of core buttons
 	})
 	ui = { SlotList = {} }
+	table.clear(vignette)
 
 	ui.Root = make("Frame", { Name = "Root", BackgroundTransparency = 1 }, gui)
+	-- Red screen-edge vignette flashed on a leak: four edge strips, each a red gradient fading inward.
+	for _, edge in
+		{
+			{ UDim2.new(1, 0, 0.2, 0), UDim2.fromScale(0, 0), 90 },
+			{ UDim2.new(1, 0, 0.2, 0), UDim2.fromScale(0, 0.8), 270 },
+			{ UDim2.new(0.12, 0, 1, 0), UDim2.fromScale(0, 0), 0 },
+			{ UDim2.new(0.12, 0, 1, 0), UDim2.fromScale(0.88, 0), 180 },
+		}
+	do
+		local strip = make("Frame", {
+			Name = "LeakVignette",
+			Size = edge[1],
+			Position = edge[2],
+			BackgroundColor3 = Color3.fromRGB(220, 20, 20),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Active = false,
+			ZIndex = 50,
+		}, gui)
+		make("UIGradient", {
+			Rotation = edge[3],
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+		}, strip)
+		table.insert(vignette, strip)
+	end
 	ui.Scale = make("UIScale", {}, ui.Root)
 
 	-- Top centre: status bar, then the wave / boss countdown lines.
@@ -347,19 +381,20 @@ local function build()
 		Size = UDim2.fromOffset(660 * BAR_K, 74 * BAR_K),
 		LayoutOrder = 1,
 	}, top)
-	ui.Wave = text(ui.Bar, { Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K) }, 48, 190 * BAR_K)
+	ui.WaveClip = make("Frame", { -- clips the old and new wave number while one rolls up into the other
+		Name = "WaveClip",
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K),
+		Size = UDim2.fromOffset(190 * BAR_K, 64 * BAR_K),
+	}, ui.Bar)
+	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
 	ui.MP = text(ui.Bar, {
+		Name = "MpText", -- MpFlight's coin target
 		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),
 		TextColor3 = CYAN,
 	}, 48, 190 * BAR_K)
-	make("ImageLabel", {
-		Name = "Divider",
-		BackgroundTransparency = 1,
-		Image = Sprites.Hud.GameDivider,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(430 * BAR_K, 37 * BAR_K),
-		Size = UDim2.fromOffset(8 * BAR_K, 40 * BAR_K),
-	}, ui.Bar)
 	ui.Hearts = make("Frame", {
 		Name = "Hearts",
 		BackgroundTransparency = 1,
@@ -412,12 +447,46 @@ local function build()
 	make("UIStroke", { Color = INK, Thickness = 2 }, botText):SetAttribute("Rim", 2)
 	ui.WaitBox, ui.Wait =
 		line(top, { Name = "DuelWait", LayoutOrder = 3, Visible = false }, RatingLogic.WAITING_TEXT, 24)
-	ui.NextWaveBox, ui.NextWave = line(top, { Name = "NextWave", LayoutOrder = 4, Visible = false }, "", 26)
-	ui.BossBox, ui.Boss =
-		line(top, { Name = "Boss", LayoutOrder = 5, Visible = false }, "", 28, Color3.fromRGB(255, 150, 120))
+	ui.NextWaveBox, ui.NextWave =
+		line(ui.Root, { -- centred over the hotbar group (its centre sits 12 px right of the screen's)
+			Name = "NextWave",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 12, 1, -(SLOT_H * GROUP_K + 28 + 6)),
+			Visible = false,
+		}, "", 26, Color3.fromRGB(255, 60, 60))
+	-- The countdown and the wave dots float on the scene: no panel behind them.
+	local function unframe(strip: Frame)
+		strip.BackgroundTransparency = 1
+		for _, c in strip:GetChildren() do
+			if c:IsA("UIStroke") or c:IsA("UIGradient") then
+				c:Destroy()
+			end
+		end
+	end
+	unframe(ui.NextWaveBox)
+	-- Wave track under the status bar: a dot per wave, the boss waves as portrait circles (rebuilt on a wave change).
+	ui.TrackBox = Chrome.strip(top, {
+		Name = "WaveTrack",
+		LayoutOrder = 4,
+		Visible = false,
+		AutomaticSize = Enum.AutomaticSize.XY,
+	})
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 16),
+		PaddingRight = UDim.new(0, 16),
+		PaddingTop = UDim.new(0, 5),
+		PaddingBottom = UDim.new(0, 5),
+	}, ui.TrackBox)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, TRACK_GAP),
+	}, ui.TrackBox)
+	unframe(ui.TrackBox)
 
-	-- Top right: gear. Draws idle / hover / pressed and does nothing: Settings only exists in the lobby and
-	-- closes itself mid-match. The hit box grows to 44 real px on phones (see rescale).
+	-- Top right: a white flag (Solo, Co-op and Duel): opens the surrender confirm. Settings only exists in the lobby.
+	-- The hit box grows to 44 real px on phones (see rescale).
 	local gearHit = make("TextButton", {
 		Name = "Gear",
 		BackgroundTransparency = 1,
@@ -429,7 +498,8 @@ local function build()
 	}, ui.Root)
 	local gearImage = make("ImageLabel", {
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.Gear,
+		Image = Sprites.Hud.Surrender, -- the lobby Gear button's art with a white flag
+		ImageColor3 = Color3.fromRGB(255, 105, 105), -- shortcut: a tint, so the flag goes salmon too; re-export the art with a red base to fix
 		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -437,43 +507,9 @@ local function build()
 	}, gearHit)
 	make("UIAspectRatioConstraint", { AspectRatio = 166 / 162 }, gearImage)
 	local gearScale = make("UIScale", {}, gearImage)
-	ui.Gear = { Hit = gearHit }
+	ui.Gear = { Hit = gearHit, Image = gearImage }
 	UiKit.wire(gearHit, function(mode)
 		UiKit.feel(gearImage, gearScale, mode, true)
-	end)
-
-	-- Duel only: SURRENDER under the gear (top right: clear of the board, the dice hand and the Summon pill). Opens a
-	-- confirm dialog; the server decides (Match.Forfeit). The strip is the look, the transparent hit box is >= 46 real px tall.
-	ui.Surrender = Chrome.strip(ui.Root, {
-		Name = "Surrender",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(1, -GEAR_RIGHT, 0, SURRENDER_Y),
-		Size = UDim2.fromOffset(SURRENDER_W, SURRENDER_H),
-		BackgroundColor3 = Color3.fromRGB(96, 36, 40),
-		Visible = false,
-		ZIndex = 2,
-		Radius = 14,
-	})
-	ui.SurrenderText = text(ui.Surrender, {
-		Position = UDim2.fromScale(0.5, 0.5),
-		Text = "SURRENDER",
-		ZIndex = 3,
-	}, 24, SURRENDER_W - 16)
-	ui.SurrenderHit = make("TextButton", {
-		Name = "Hit",
-		BackgroundTransparency = 1,
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 0, 0, SURRENDER_H),
-		ZIndex = 4,
-	}, ui.Surrender)
-	UiKit.wire(ui.SurrenderHit, function(mode)
-		ui.Surrender.BackgroundColor3 = if mode == "Pressed"
-			then Color3.fromRGB(70, 24, 28)
-			elseif mode == "Hover" then Color3.fromRGB(128, 48, 52)
-			else Color3.fromRGB(96, 36, 40)
 	end)
 
 	-- Confirm dialog: backdrop (tap = cancel) over the whole HUD; Cancel holds the default focus.
@@ -503,39 +539,26 @@ local function build()
 		Position = UDim2.fromOffset(CONFIRM_W / 2, 90),
 		ZIndex = 22,
 	}, 36, CONFIRM_W - 48)
-	setText(prompt, RatingLogic.SURRENDER_PROMPT)
-	local function choice(name: string, str: string, x: number, color: Color3)
-		local b = Chrome.strip(card, {
+	ui.ConfirmPrompt = prompt
+	local function choice(name: string, str: string, x: number, style: string)
+		local b = Parts.button(card, {
 			Name = name,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x, CONFIRM_H - 70),
+			Style = style,
+			Label = str,
+			TextSize = 30,
 			Size = UDim2.fromOffset(CONFIRM_BTN_W, CONFIRM_BTN_H),
-			BackgroundColor3 = color,
-			ZIndex = 22,
-			Radius = 14,
 		})
-		text(b, { Position = UDim2.fromScale(0.5, 0.5), Text = str, ZIndex = 23 }, 30, CONFIRM_BTN_W - 16)
-		local hit = make("TextButton", {
-			Name = "Hit",
-			BackgroundTransparency = 1,
-			Text = "",
-			AutoButtonColor = false,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(CONFIRM_BTN_W, CONFIRM_BTN_H),
-			ZIndex = 24,
-			Selectable = true,
-		}, b)
-		UiKit.wire(hit, function(mode)
-			b.BackgroundColor3 = if mode == "Pressed"
-				then shade(color, 0.7)
-				elseif mode == "Hover" then shade(color, 1.2)
-				else color
-		end)
-		return hit
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.fromOffset(x, CONFIRM_H - 70)
+		b.ZIndex = 22
+		b.Label.ZIndex = 23
+		local focus = Instance.new("Frame") -- no default selection box: the pill's own press / hover tint is the feedback
+		focus.BackgroundTransparency = 1
+		b.SelectionImageObject = focus
+		return b
 	end
-	ui.ConfirmCancel = choice("Cancel", "CANCEL", CONFIRM_W * 0.27, Color3.fromRGB(58, 64, 96))
-	ui.ConfirmOk = choice("Surrender", "SURRENDER", CONFIRM_W * 0.73, Color3.fromRGB(150, 48, 52))
+	ui.ConfirmCancel = choice("Cancel", "CANCEL", CONFIRM_W * 0.27, "Grey")
+	ui.ConfirmOk = choice("Surrender", "SURRENDER", CONFIRM_W * 0.73, "Red")
 
 	-- Bottom: upgrade tiles on the left, Summon on the right, one group centred on the screen.
 	ui.Bottom = make("Frame", {
@@ -616,12 +639,6 @@ local function build()
 
 	-- Above the bottom group: toast over the hint.
 	local aboveBottom = SLOT_H * GROUP_K + 28 + 14
-	ui.HintBox = line(ui.Root, {
-		Name = "Hint",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -aboveBottom),
-		Visible = false,
-	}, "Tap a die, then a matching die to merge", 24)
 	ui.ToastFrame, ui.Toast = line(ui.Root, {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -667,14 +684,22 @@ local function rescale()
 	ui.Root.Size = UDim2.fromOffset(screen.X / s, screen.Y / s) -- the emulated screen when EmulateSize is set
 	local hit = math.max(GEAR_HIT, math.ceil(44 / s)) -- touch target >= 44 real px
 	ui.Gear.Hit.Size = UDim2.fromOffset(hit, hit)
-	ui.SurrenderHit.Size = UDim2.new(1, 0, 0, math.max(SURRENDER_H, math.ceil(46 / s))) -- touch targets >= 46 real px
 	local choiceH = math.max(CONFIRM_BTN_H, math.ceil(46 / s))
 	for _, choiceHit in { ui.ConfirmCancel, ui.ConfirmOk } do
 		choiceHit.Size = UDim2.fromOffset(CONFIRM_BTN_W, choiceH)
 	end
 	Chrome.restroke(ui.Root, s * GROUP_K)
+	-- Phones: real-px minimums (text >= 13, dots >= 8, portraits >= 22) are met by growing the design size and dropping
+	-- passed waves from the track, never by shrinking art.
+	ui.NextWave.TextSize = math.max(26, math.ceil(13 / (s * GROUP_K)))
+	trackKey = nil
 end
 
+local SURRENDER_PROMPTS = {
+	Duel = RatingLogic.SURRENDER_PROMPT,
+	Coop = "Surrender? Your team's run ends.",
+	Solo = "Surrender this run?",
+}
 local surrendering = false -- a Surrender request is in flight or accepted: the button stays off until the match changes
 local function closeConfirm()
 	local sel = GuiService.SelectedObject
@@ -691,8 +716,137 @@ local function openConfirm()
 	GuiService.SelectedObject = ui.ConfirmCancel -- default focus is the safe choice
 end
 local function paintSurrender()
-	ui.SurrenderHit.Active = not surrendering
-	ui.SurrenderText.TextTransparency = if surrendering then 0.5 else 0
+	ui.Gear.Hit.Active = not surrendering
+	ui.Gear.Image.ImageTransparency = if surrendering then 0.5 else 0
+end
+
+-- Rebuilds the wave track: the dots up to the next boss and its portrait frame at the end (see WaveTrackLogic.window).
+local TRACK_DIM = Color3.fromRGB(96, 96, 108)
+local TRACK_MAX_W = 700 -- design px (the Top group is 717 wide)
+-- Boss variant per boss wave, remembered from the plan while that boss is still upcoming: once it spawns the server's
+-- "next boss" moves on, and without this the frame would show the NEXT boss during the boss's own round.
+local bossSeen: { [number]: string } = {}
+local lastWaveSeen = 0
+local function rememberBosses(snap)
+	local wave = snap.Wave or 0
+	if wave < lastWaveSeen then
+		table.clear(bossSeen) -- a new match
+	end
+	lastWaveSeen = wave
+	if type(snap.BossWave) == "number" and type(snap.BossVariant) == "string" then
+		bossSeen[snap.BossWave] = snap.BossVariant
+	end
+	for _, e in if type(snap.BossPlan) == "table" then snap.BossPlan else {} do
+		if type(e) == "table" and type(e.Wave) == "number" and type(e.Variant) == "string" then
+			bossSeen[e.Wave] = e.Variant
+		end
+	end
+end
+
+local function buildTrack(snap)
+	for _, c in ui.TrackBox:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local k = ui.Scale.Scale * GROUP_K
+	-- Skull per wave kind, the same skull art in all three, sized regular < elite < boss. A boss wave also keeps its portrait.
+	local dotSize = math.max(28, math.ceil(17 / k))
+	local eliteSize = math.ceil(dotSize * 1.35)
+	local portraitSize = math.max(46, math.ceil(27 / k))
+	local bossSkull = math.ceil(portraitSize * 0.95)
+	local bossW = portraitSize + math.ceil(bossSkull * 0.65)
+	local items = WaveTrackLogic.window(snap.Wave, snap.BossPlan)
+	local function width(list)
+		local w = 32 + TRACK_GAP * (#list - 1)
+		for _, it in list do
+			w += if it.Boss then bossW elseif it.Brute then eliteSize else dotSize
+		end
+		return w
+	end
+	while #items > 1 and width(items) > TRACK_MAX_W do -- drop passed waves first, then the far end
+		table.remove(items, if items[1].Past then 1 else #items)
+	end
+	local function skull(parent, art: string, size: number, it)
+		return make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = art,
+			ScaleType = Enum.ScaleType.Fit,
+			ImageColor3 = if it.Past then TRACK_DIM else WHITE,
+			ImageTransparency = if it.Past then 0.35 else 0,
+			Size = UDim2.fromOffset(size, size),
+		}, parent)
+	end
+	for i, it in items do
+		local cell
+		if it.Boss then
+			cell = make("Frame", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(bossW, portraitSize),
+			}, ui.TrackBox)
+			local sk = skull(cell, Sprites.Wave.Boss, bossSkull, it) -- peeks out behind the portrait's left side
+			sk.Position = UDim2.fromOffset(0, math.floor((portraitSize - bossSkull) / 2))
+			sk.ZIndex = 1
+			local frame = make("Frame", {
+				BackgroundColor3 = Chrome.FieldFill,
+				BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				Size = UDim2.fromOffset(portraitSize, portraitSize),
+				ZIndex = 2,
+			}, cell)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, frame)
+			local rim = make("UIStroke", {
+				Color = if it.Current then CYAN else GOLD_TEXT,
+				Thickness = 4,
+			}, frame)
+			rim:SetAttribute("Rim", rim.Thickness)
+			local info = Bosses.Info[it.Variant or bossSeen[it.Wave] or snap.BossVariant]
+			local portrait = info and BossPortraits[info.Portrait]
+			local art = portrait and portrait.Image or ""
+			if art ~= "" then
+				local img = make("ImageLabel", {
+					BackgroundTransparency = 1,
+					Image = art,
+					ScaleType = Enum.ScaleType.Crop,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 3,
+				}, frame)
+				make("UICorner", { CornerRadius = UDim.new(1, 0) }, img)
+			else
+				-- No portrait art for this variant: a generic "?" in the HUD font.
+				local q = make("TextLabel", {
+					BackgroundTransparency = 1,
+					Font = FONT,
+					Text = "?",
+					TextSize = math.floor(portraitSize * 0.6),
+					TextColor3 = GOLD_TEXT,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 3,
+				}, frame)
+				make("UIStroke", { Color = INK, Thickness = 2 }, q):SetAttribute("Rim", 2)
+			end
+		else
+			local base = if it.Brute then eliteSize else dotSize
+			local size = if it.Current then math.ceil(base * 1.2) else base
+			cell = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size) }, ui.TrackBox)
+			if it.Current then -- cyan ring marks the wave being played
+				local ring = make("Frame", {
+					BackgroundColor3 = Chrome.FieldFill,
+					BackgroundTransparency = 0.3,
+					BorderSizePixel = 0,
+					Size = UDim2.fromScale(1, 1),
+				}, cell)
+				make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+				make("UIStroke", { Color = CYAN, Thickness = 3 }, ring):SetAttribute("Rim", 3)
+			end
+			local sk = skull(cell, if it.Brute then Sprites.Wave.Elite else Sprites.Wave.Regular, size, it)
+			sk.ZIndex = 2
+		end
+		cell.Name = "W" .. it.Wave
+		cell.LayoutOrder = i
+	end
+	Chrome.restroke(ui.TrackBox, k)
 end
 
 local function updateCountdowns()
@@ -702,38 +856,85 @@ local function updateCountdowns()
 	end
 	local now = workspace:GetServerTimeNow()
 	local nextIn = snap.NextWaveAt and snap.NextWaveAt - now
-	local bossIn = snap.BossAt and snap.BossAt - now
 	ui.NextWaveBox.Visible = snap.Phase == "Playing" and nextIn ~= nil and nextIn > 0
 	if ui.NextWaveBox.Visible then
 		ui.NextWave.Text = ("Next wave in %ds"):format(math.ceil(nextIn))
 	end
-	ui.BossBox.Visible = snap.Phase == "Playing" and bossIn ~= nil and bossIn > 0
-	if ui.BossBox.Visible then
-		ui.Boss.Text = ("%s approaches \u{2014} %ds"):format(Display.Enemies.Boss.Name, math.ceil(bossIn))
+	local mode = snap.Mode
+	local key = ("%s:%s:%s:%s"):format(
+		tostring(snap.Wave),
+		tostring(snap.BossWave),
+		tostring(snap.BossVariant),
+		tostring(mode)
+	)
+	rememberBosses(snap)
+	if key ~= trackKey then
+		trackKey = key
+		buildTrack(snap)
+	end
+	ui.TrackBox.Visible = snap.Phase == "Playing" and mode ~= "Duel" -- a Duel has a boss every round: nothing to track
+end
+
+local lastLives: number? -- own lives while Playing; a drop is a leak
+
+local function flashVignette()
+	for _, edge in vignette do
+		edge.BackgroundTransparency = 0
+		TweenService:Create(
+			edge,
+			TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ BackgroundTransparency = 1 }
+		):Play()
 	end
 end
 
+-- The wave number scrolls up into the next one (the old text leaves through the top, the new one comes from below).
+local function rollWave(str: string)
+	local old = ui.Wave.Text
+	if old == str then
+		return
+	end
+	local ghost = if old ~= "" and ui.Bar.Visible then ui.Wave:Clone() else nil
+	setText(ui.Wave, str)
+	if not ghost then
+		return
+	end
+	local info = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	ghost.Parent = ui.WaveClip
+	TweenService:Create(ghost, info, { Position = UDim2.fromScale(0.5, -0.5) }):Play()
+	task.delay(0.35, function()
+		ghost:Destroy()
+	end)
+	ui.Wave.Position = UDim2.fromScale(0.5, 1.5)
+	TweenService:Create(ui.Wave, info, { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+end
+
 local function render(snap)
+	local lives = if snap.Phase == "Playing" and type(snap.Lives) == "number" then snap.Lives else nil
+	if lives and lastLives and lives < lastLives then
+		UiSounds.Leak()
+		flashVignette()
+	end
+	lastLives = lives
 	local phase = snap.Phase
-	local message = MESSAGES[phase] or if Preload.Done then nil else "Loading\u{2026}" -- hold until every menu's art is in
+	local message = MESSAGES[phase] -- the start-up screen (art preload) is LoadingScreen
 	ui.Message.Visible = message ~= nil
-	ui.Message.BackgroundTransparency = if Preload.Done then 0.1 else 0 -- opaque while menu art warms up beneath it
 	ui.MessageText.Text = message or ""
 
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
-	ui.Gear.Hit.Visible = vis.Bar
-	setText(ui.Wave, HudLogic.waveText(snap.Wave))
+	rollWave(HudLogic.waveText(snap.Wave))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)
 	ui.OpponentBox.Visible = vis.Bar and duel.Show
 	local sur = RatingLogic.surrender(snap)
-	ui.Surrender.Visible = vis.Bar and sur.Show
+	local canSurrender = vis.Bar and snap.CanSurrender == true
+	ui.Gear.Hit.Visible = canSurrender
 	ui.WaitBox.Visible = vis.Bar and sur.Waiting
 	ui.BotTag.Visible = duel.Show and duel.IsBot
-	if not (vis.Bar and sur.Show) then
+	if not canSurrender then
 		surrendering = false -- the match ended or changed: re-arm for the next one
 		closeConfirm()
 	end
@@ -750,7 +951,6 @@ local function render(snap)
 	paintSummon()
 
 	renderPowerUps(snap, vis.Slots)
-	ui.HintBox.Visible = vis.Hint
 
 	updateCountdowns()
 end
@@ -778,7 +978,11 @@ function Hud.Start()
 	)
 	table.insert(
 		connections,
-		ui.SurrenderHit.Activated:Connect(function()
+		ui.Gear.Hit.Activated:Connect(function()
+			setText(
+				ui.ConfirmPrompt,
+				SURRENDER_PROMPTS[NetClient.Last and NetClient.Last.Mode] or SURRENDER_PROMPTS.Solo
+			)
 			openConfirm()
 		end)
 	)
@@ -803,12 +1007,6 @@ function Hud.Start()
 		end)
 	)
 	table.insert(connections, RunService.Heartbeat:Connect(updateCountdowns))
-	table.insert(
-		connections,
-		Preload.Finished:Connect(function()
-			render(NetClient.Last or { Phase = "Loading" })
-		end)
-	)
 
 	render(NetClient.Last or { Phase = "Loading" })
 end

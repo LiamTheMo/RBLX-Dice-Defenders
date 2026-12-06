@@ -1,4 +1,4 @@
--- The ClaimQuest router (docs/MVP.md "Other claims" and Remotes) and the small claim domains: the
+-- The ClaimQuest router (docs/_archive/MVP.md "Other claims" and Remotes) and the small claim domains: the
 -- LOGIN calendar, play milestones, achievements and die mastery. Pure: callers pass
 -- `now` (os.time() seconds). Each claim validates fully, then pays one Rewards.Apply
 -- bundle and writes its own once-only flag, with no yield between and the flag only
@@ -14,6 +14,7 @@ local Progression = require(script.Parent.Parent.Config.Progression)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Quests = require(script.Parent.Quests)
 local Rewards = require(script.Parent.Rewards)
+local Shop = require(script.Parent.Shop)
 
 local Claims = {}
 
@@ -104,23 +105,44 @@ end
 
 -- Claimable once per UTC day after LastDay. A claim the day after LastDay continues
 -- the streak (after Day 7 comes Day 1); a missed day starts again at Day 1.
-local function claimLogin(profile, now: number): (boolean, string?)
+local function claimLogin(profile, now: number): (boolean, string?, any?)
 	local login, today = profile.Login, Quests.Day(now)
 	if today <= login.LastDay then
 		return false, "AlreadyClaimed" -- also a clock behind LastDay or a far-future LastDay
 	end
 	local streak = if login.LastDay == today - 1 then login.Streak % 7 + 1 else 1
-	local ok, code = Rewards.Apply(profile, Daily.Days[streak].Reward)
+	local day = Daily.Days[streak]
+	local bundle = day.Reward
+	if day.Random then -- the dice are drawn now, so the same bundle is what the client animates
+		bundle = table.clone(bundle)
+		bundle.Dice = table.clone(bundle.Dice or {})
+		for rarity, n in day.Random do
+			for _ = 1, n do
+				local die = Shop.RandomDie(rarity)
+				bundle.Dice[die] = (bundle.Dice[die] or 0) + 1
+			end
+		end
+	end
+	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
 		return false, code
 	end
+	if day.Potions then -- potions stack their time like a bought one (Rules/Shop)
+		if day.Potions.RollPotion then
+			profile.RollPotionUntil = math.max(profile.RollPotionUntil, now) + day.Potions.RollPotion
+		end
+		if day.Potions.TabletPotion then
+			profile.TabletPotionUntil = math.max(profile.TabletPotionUntil, now) + day.Potions.TabletPotion
+		end
+	end
 	login.Streak, login.LastDay = streak, today
-	return true, nil
+	return true, nil, if day.Random then bundle else nil
 end
 
 -- Routes one ClaimQuest id. Codes: BadTime, UnknownQuest, AlreadyClaimed,
 -- NotComplete, or a Rewards.Apply code (Overflow).
-function Claims.Claim(profile: any, id: any, now: any): (boolean, string?)
+-- A paid milestone also returns the bundle it paid (its random dice resolved) as a third value.
+function Claims.Claim(profile: any, id: any, now: any): (boolean, string?, any?)
 	if not validNow(now) then
 		return false, "BadTime"
 	end
@@ -136,7 +158,19 @@ function Claims.Claim(profile: any, id: any, now: any): (boolean, string?)
 		elseif not m.Reachable or profile.BestWave < m.Wave then
 			return false, "NotComplete"
 		end
-		return pay(profile, m.Reward, profile.Milestones, id)
+		local bundle = m.Reward
+		if m.Random then -- the dice are drawn now, so the same bundle is what the client animates
+			bundle = table.clone(bundle)
+			bundle.Dice = table.clone(bundle.Dice or {})
+			for rarity, n in m.Random do
+				for _ = 1, n do
+					local die = Shop.RandomDie(rarity)
+					bundle.Dice[die] = (bundle.Dice[die] or 0) + 1
+				end
+			end
+		end
+		local ok, code = pay(profile, bundle, profile.Milestones, id)
+		return ok, code, if ok then bundle else nil
 	elseif kind == "Achievement" then
 		local a = Achievements.ById[id]
 		if profile.Achievements[id] then

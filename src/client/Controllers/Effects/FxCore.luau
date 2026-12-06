@@ -2,6 +2,8 @@
 -- Pure (Roblox-free) logic behind FxLib: easing, curve sampling, generic pool, limiter, the one-loop
 -- scheduler and the quality-tier rules. Kept separate so tests/luau can run it headless.
 
+local FxTextures = require(script.Parent.FxTextures)
+
 local FxCore = {}
 
 export type Easing = (number) -> number
@@ -313,7 +315,7 @@ function FxCore.tier(reducedMotion: boolean, isPhone: boolean): Tier
 	return "High"
 end
 
--- layer: "projectile" | "flash" | "trail" | "ring" | "shard" | "support" | "status"
+-- layer: "projectile" | "flash" | "trail" | "ring" | "shard" | "support" | "status" (emitter layers: see scaleCount)
 function FxCore.layerAllowed(tier: Tier, layer: string): boolean
 	if tier == "High" then
 		return true
@@ -327,6 +329,197 @@ function FxCore.flashOpacity(reducedMotion: boolean, opacity: number): number
 		return math.min(opacity, 0.6)
 	end
 	return opacity
+end
+
+-- Emitter layers (pure) -----------------------------------------------------------------------------------
+-- Caps and rules behind FxLib's emitter pool and EmitterLayers. All numbers are untested starting points.
+
+FxCore.EMITTER_POOL_MAX = 24 -- hard cap on pooled ParticleEmitters alive in the whole game
+FxCore.EMITTERS_PER_EFFECT = 6
+FxCore.LIVE_PER_EFFECT = 150 -- estimated live particles one effect may claim
+FxCore.EMITTER_LIVE_BUDGET = 300 -- estimated live particles across every playing effect
+FxCore.EMITTER_PLAYS = 16 -- simultaneous emitter effects
+FxCore.MAX_RATE = 100 -- Roblox's mobile Rate cap
+FxCore.MAX_LIFETIME = 2
+FxCore.MAX_BURST = 40
+
+local P = "rbxasset://textures/particles/"
+local BUILTIN_TEXTURES = { -- built-in engine textures (rulings R2)
+	sparkles = P .. "sparkles_main.dds",
+	smoke = P .. "smoke_main.dds",
+	fire = P .. "fire_main.dds",
+	fireSparks = P .. "fire_sparks_main.dds",
+	core = P .. "explosion01_core_main.dds",
+	implosion = P .. "explosion01_implosion_main.dds",
+	shockwave = P .. "explosion01_shockwave_main.dds",
+	darkSmoke = P .. "explosion01_smoke_main.dds",
+	glow = P .. "forcefield_glow_main.dds",
+	vortex = P .. "forcefield_vortex_main.dds",
+	square = P .. "SquareParticle.png",
+	flare = "rbxasset://textures/glow.png",
+	star = "rbxasset://textures/sparkle.png",
+	dot = "rbxasset://textures/whiteCircle.png",
+}
+
+-- Built-ins merged with the generated FxTextures (uploaded painted sprites): a key whose upload is missing or not
+-- Approved resolves to its built-in fallback, so nothing draws a blank square. Built-in keys never change.
+local merged = table.clone(BUILTIN_TEXTURES)
+for key, info in FxTextures do
+	merged[key] = info.Texture or BUILTIN_TEXTURES[info.fallback]
+end
+FxCore.EMITTER_TEXTURES = table.freeze(merged)
+
+-- Numeric properties a layer's `tween` may drive over the effect's time (keys {{t, v}}).
+FxCore.TWEEN_PROPS = table.freeze({ Rate = true, LightEmission = true, Speed = true })
+
+-- Reset a pooled emitter for reuse: stop, zero the rate, kill live particles, detach, restore defaults.
+function FxCore.resetEmitter(e: any, defaults: { [string]: any })
+	e.Enabled = false
+	e.Rate = 0
+	e:Clear()
+	e.Parent = nil
+	for name, value in defaults do
+		e[name] = value
+	end
+end
+
+-- Estimated-live-particle budget. claim() refuses (false) when it would pass the cap; release() gives back.
+export type Budget = { claim: (n: number) -> boolean, release: (n: number) -> (), live: () -> number, reset: () -> () }
+
+function FxCore.newBudget(cap: number): Budget
+	local live = 0
+	local b = {} :: Budget
+	function b.claim(n: number): boolean
+		if live + n > cap then
+			return false
+		end
+		live += n
+		return true
+	end
+	function b.release(n: number)
+		live = math.max(0, live - n)
+	end
+	function b.live(): number
+		return live
+	end
+	function b.reset()
+		live = 0
+	end
+	return b
+end
+
+-- Particles to emit / rate to use after quality rules. Low tier halves (rounding up so a lone flash
+-- survives), layer.low == "skip" drops the layer on Low, reduced motion drops spark layers entirely.
+export type Layer = { [string]: any }
+
+function FxCore.scaleCount(tier: Tier, reducedMotion: boolean, layer: Layer, n: number): number
+	if n <= 0 or (reducedMotion and layer.spark) then
+		return 0
+	end
+	if tier == "Low" or reducedMotion then
+		if layer.low == "skip" then
+			return 0
+		end
+		return math.ceil(n / 2)
+	end
+	return n
+end
+
+-- Reduced motion: a flash layer's opacity <= 0.6, i.e. transparency >= 0.4 (number or keys {{t, v}}).
+function FxCore.flashTransparency(reducedMotion: boolean, layer: Layer, tr: any): any
+	if not (reducedMotion and layer.flash) or tr == nil then
+		return tr
+	end
+	if type(tr) == "number" then
+		return math.max(tr, 0.4)
+	end
+	local out = {}
+	for i, key in tr do
+		out[i] = { key[1], math.max(key[2], 0.4) }
+	end
+	return out
+end
+
+local function rangeMax(r: any): number
+	if type(r) == "number" then
+		return r
+	end
+	return math.max(r[1], r[2])
+end
+
+-- Seconds a layer keeps emitting plus the longest a particle lives = when its emitter can be released.
+function FxCore.layerEnd(layer: Layer): number
+	local life = rangeMax(layer.lifetime or 1)
+	local last = layer.at or 0
+	if layer.window then
+		last = math.max(last, layer.window[2])
+	end
+	return last + life
+end
+
+-- Estimated live particles of a layer at its peak (burst + steady rate over the window).
+function FxCore.layerLive(layer: Layer, burst: number, rate: number): number
+	local life = rangeMax(layer.lifetime or 1)
+	local span = if layer.window then layer.window[2] - layer.window[1] else 0
+	return burst + rate * math.min(life, span)
+end
+
+-- Authoring check for one layer spec; returns an error string or nil.
+function FxCore.validateLayer(layer: Layer): string?
+	if FxCore.EMITTER_TEXTURES[layer.texture] == nil then
+		return "unknown texture " .. tostring(layer.texture)
+	end
+	local life = layer.lifetime or 1
+	if type(life) ~= "number" and type(life) ~= "table" then
+		return "lifetime must be a number or {min,max}"
+	end
+	if not (rangeMax(life) > 0 and rangeMax(life) <= FxCore.MAX_LIFETIME) then
+		return "lifetime must be in (0, " .. FxCore.MAX_LIFETIME .. "]"
+	end
+	if (layer.rate or 0) < 0 or (layer.rate or 0) > FxCore.MAX_RATE then
+		return "rate over " .. FxCore.MAX_RATE
+	end
+	if (layer.burst or 0) < 0 or (layer.burst or 0) > FxCore.MAX_BURST then
+		return "burst over " .. FxCore.MAX_BURST
+	end
+	if (layer.at or 0) < 0 then
+		return "negative at"
+	end
+	local w = layer.window
+	if w and not (type(w) == "table" and w[1] >= 0 and w[2] > w[1]) then
+		return "window must be {t0, t1} with t1 > t0"
+	end
+	if (layer.rate or 0) > 0 and w == nil then
+		return "rate needs a window"
+	end
+	for name, keys in layer.tween or {} do
+		if not FxCore.TWEEN_PROPS[name] then
+			return "tween prop not allowed: " .. name
+		end
+		if type(keys) ~= "table" or #keys == 0 then
+			return "tween " .. name .. " needs keys"
+		end
+	end
+	return nil
+end
+
+-- Whole-effect check: layer count and estimated live particles (full tier, no scaling).
+function FxCore.validateSpec(layers: { Layer }): string?
+	if #layers > FxCore.EMITTERS_PER_EFFECT then
+		return "more than " .. FxCore.EMITTERS_PER_EFFECT .. " layers"
+	end
+	local live = 0
+	for i, layer in layers do
+		local err = FxCore.validateLayer(layer)
+		if err then
+			return ("layer %d: %s"):format(i, err)
+		end
+		live += FxCore.layerLive(layer, layer.burst or 0, layer.rate or 0)
+	end
+	if live > FxCore.LIVE_PER_EFFECT then
+		return "estimated live particles " .. live .. " over " .. FxCore.LIVE_PER_EFFECT
+	end
+	return nil
 end
 
 return FxCore

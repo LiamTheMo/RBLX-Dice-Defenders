@@ -4,6 +4,9 @@
 --   NetClient.Meta / .LastMeta : lobby payload (dice, deck, quests), same shape of API
 --   NetClient.Catalog / .LastCatalog : display catalogue (sent once, before the first Meta)
 --   NetClient.RollResult       : Signal (result) after one of this player's Roll requests succeeded
+--   NetClient.Notice           : Signal (text), a display-only server line
+--   NetClient.Invite           : Signal (payload), a Co-op invite { FromUserId, FromName, Seconds }
+--   NetClient.SecretRoll       : Signal (dieId), a global Secret-roll announcement
 --   NetClient.Last             : latest State snapshot or nil
 --   NetClient.Request(name, ...) -> (ok, code?)   yields
 --   NetClient.Rejected         : Signal (name, code) on every false result
@@ -20,32 +23,40 @@ NetClient.Rejected = Signal.new()
 NetClient.Meta = Signal.new()
 NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
+NetClient.PurchaseFx = Signal.new() -- (payload) a Robux offer was granted: the reward animation (Remotes.PurchaseFx)
+NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed global gift)
+NetClient.Invite = Signal.new() -- (payload { FromUserId, FromName, Seconds }): a friend invited this player to a Co-op party
+NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
+NetClient.Teleporting = Signal.new() -- (): this player is about to change servers (Remotes.Teleporting)
 NetClient.Last = nil
 NetClient.LastMeta = nil
 NetClient.LastCatalog = nil
 
--- Minimum seconds between sends per intent, below the server's token buckets, plus
+-- Minimum seconds between sends per intent (0.1 = 10 clicks/s for buttons), below the server's token buckets, plus
 -- one request in flight per intent: an honest client can never trip RateLimited.
 local MIN_INTERVAL = {
 	Start = 1.0,
-	Summon = 0.125,
-	Merge = 0.25,
-	EquipDeck = 1.0,
-	TeamAction = 1.0, -- server bucket 1/s, burst 3
-	ClaimQuest = 0.5,
+	Summon = 0.1,
+	Merge = 0.1,
+	EquipDeck = 0.1,
+	TeamAction = 0.1,
+	ClaimQuest = 0.1,
 	RedeemCode = 1.0,
 	SaveSettings = 2.0,
-	BagAction = 0.4, -- server bucket 3/s
-	Roll = 1.0, -- server bucket 1/s, burst 2
-	Buy = 1.0, -- server bucket 1/s, burst 3
-	UpgradeDie = 0.5, -- server bucket 2/s, burst 4
-	PowerUp = 0.5, -- server bucket 2/s, burst 4
+	BagAction = 0.1,
+	Roll = 0.1,
+	Buy = 0.1,
+	UpgradeDie = 0.1,
+	PowerUp = 0.1,
 	AdminAction = 1.0,
-	CoopReady = 0.5,
-	QueueDuel = 0.5, -- server bucket 1/s, burst 3
+	AdminGift = 1.0,
+	AdminRoll = 0.5,
+	CoopReady = 0.1,
+	PartyAction = 0.5,
+	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
-	TutorialAction = 0.5,
+	TutorialAction = 0.1,
 }
 local pending = {}
 local seq = 0
@@ -80,6 +91,18 @@ function NetClient.Request(name: string, ...): (boolean, string?)
 	return true, if type(code) == "string" then code else nil
 end
 
+-- Fire-and-forget funnel moment (server allowlist: Analytics.ClientKeys). Never yields the caller, never toasts or
+-- fires Rejected; every failure is swallowed.
+function NetClient.Report(key: string)
+	task.spawn(function()
+		local remote = functions.Telemetry
+		if remote then
+			seq += 1
+			pcall(remote.InvokeServer, remote, seq, key)
+		end
+	end)
+end
+
 function NetClient.Start()
 	-- Waiting for the server's remotes must not block the other controllers.
 	task.spawn(function()
@@ -100,11 +123,16 @@ function NetClient.Start()
 				"UpgradeDie",
 				"PowerUp",
 				"AdminAction",
+				"AdminGift",
+				"AdminRoll",
 				"CoopReady",
+				"PartyAction",
 				"QueueDuel",
 				"Surrender",
 				"LeaveDuel",
+				"LoadingDone",
 				"TutorialAction",
+				"Telemetry",
 			}
 		do
 			functions[name] = folder:WaitForChild(name)
@@ -127,6 +155,35 @@ function NetClient.Start()
 		end)
 		folder:WaitForChild("RollResult").OnClientEvent:Connect(function(result)
 			NetClient.RollResult:Fire(result)
+		end)
+		folder:WaitForChild("PurchaseFx").OnClientEvent:Connect(function(payload)
+			if type(payload) == "table" then
+				NetClient.PurchaseFx:Fire(payload)
+			end
+		end)
+		folder:WaitForChild("Announce").OnClientEvent:Connect(function(data)
+			if type(data) == "table" and type(data.Id) == "string" then
+				NetClient.SecretRoll:Fire(data.Id)
+			end
+		end)
+		folder:WaitForChild("Notice").OnClientEvent:Connect(function(notice)
+			if type(notice) == "table" and type(notice.Text) == "string" then
+				NetClient.Notice:Fire(string.sub(notice.Text, 1, 80))
+			end
+		end)
+		folder:WaitForChild("Teleporting").OnClientEvent:Connect(function()
+			NetClient.Teleporting:Fire()
+		end)
+		folder:WaitForChild("CoopInvite").OnClientEvent:Connect(function(p)
+			if
+				type(p) == "table"
+				and type(p.FromUserId) == "number"
+				and type(p.FromName) == "string"
+				and #p.FromName <= 40
+				and type(p.Seconds) == "number"
+			then
+				NetClient.Invite:Fire(p)
+			end
 		end)
 	end)
 end

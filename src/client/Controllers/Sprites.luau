@@ -13,9 +13,24 @@ return {
 		Codes = "rbxassetid://74109008812258",
 		Daily = "rbxassetid://109962548987845",
 	},
+	Loading = "rbxassetid://112565623237415", -- loading screen picture: Assets/UI/new/loading menu/loading screen.png
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
+	-- Wave-kind skulls (same skull size in all three): Assets/UI/new/game hud/export/Wave_*.png, uploaded by tools/upload_wave_icons.py.
+	Wave = {
+		Regular = "rbxassetid://126379185361082",
+		Elite = "rbxassetid://138985054296637", -- the mini-boss (Brute) wave
+		Boss = "rbxassetid://116635587781673",
+	},
 	-- HUD tiles (label baked in), deck slot frames, plus and gear: awaiting upload.
+	-- Profile block (top left): uploaded from Assets/UI/new/lobby hud/profile/export (uploads.json). Rank emblems: RankSprites.
+	Profile = {
+		Ring = "rbxassetid://83813084924144", -- avatar ring
+		BarLv = "rbxassetid://121159629861082", -- Lv + XP bar, angled right end
+		BarDR = "rbxassetid://101442059445758", -- DR bar
+		XpTrack = "rbxassetid://82345159933417", -- XP track pill
+		XpFill = "rbxassetid://71155793075695", -- XP fill pill (clipped to the fraction)
+	},
 	Hud = {
 		Shop = "rbxassetid://90341484257657", -- HUD_Shop.png
 		Roll = "rbxassetid://139496074840525", -- HUD_Roll.png
@@ -29,6 +44,7 @@ return {
 		SlotGrey = "rbxassetid://86679428947492", -- HUD_SlotGrey.png (lighter grey: loading)
 		Plus = "rbxassetid://107677699351348", -- HUD_Plus.png (empty slot)
 		Gear = "rbxassetid://121271384774331", -- HUD_Gear.png
+		Surrender = "rbxassetid://71435271035743", -- HUD_Surrender.png: the Gear button with a white flag (in-match surrender)
 		-- In-match HUD (text-free sheet, native px, whole art, no slicing; keep aspect when scaling).
 		GameBar = "rbxassetid://72468083657559", -- Game_StatusBar.png 660x74
 		GameDivider = "rbxassetid://105844333790925", -- Game_StatusDivider.png 8x40
@@ -38,11 +54,103 @@ return {
 	},
 	-- Dice without a thumbnail use the Roll icon tinted with their Display colour.
 	Dice = {
-		Astral = "rbxthumb://type=Asset&id=100392198939888&w=420&h=420",
-		Dragon = "rbxthumb://type=Asset&id=140058325428836&w=420&h=420",
+		-- Die icons (Assets/UI/new/real items/dice), group-owned Image assets uploaded 2026-11-27 after an imagery review.
+		Pebble = "rbxassetid://121655489456322",
+		Needle = "rbxassetid://99630575561018",
+		Hammer = "rbxassetid://88826910378432",
+		Twinshot = "rbxassetid://96649025203369",
+		Longshot = "rbxassetid://91078322084884",
+		Chill = "rbxassetid://102910639114106",
+		Spark = "rbxassetid://74718684101696",
+		Emberstorm = "rbxassetid://83435095919265",
+		Frost = "rbxassetid://73085727478775",
+		Arc = "rbxassetid://108779957447214",
+		Volley = "rbxassetid://91406940881602",
+		Venom = "rbxassetid://128060362837884",
+		Beacon = "rbxassetid://102100012993419",
+		Mirror = "rbxassetid://109485211892314",
+		Gravity = "rbxassetid://116155124108405",
+		Chrono = "rbxassetid://79993192825711",
+		Forge = "rbxassetid://107137343829400",
+		Sunder = "rbxassetid://99148533058410",
+		Astral = "rbxassetid://72421605523441",
+		Dragon = "rbxassetid://79424302978046", -- Wyvern (S01); replaced 2026-11-28 (was 111461360208634)
+		-- New die icons (Assets/Models/Dice/reference/v1.00 Release/dice top icon), group-owned Images uploaded 2026-11-28.
+		Anvil = "rbxassetid://132384282232669",
+		Wager = "rbxassetid://85798126631582",
+		Shackle = "rbxassetid://137387612157967",
+		Blast = "rbxassetid://125736630903340",
+		Hex = "rbxassetid://123010422424406",
+		Tithe = "rbxassetid://122681526885217",
+		Reaper = "rbxassetid://116928186300076",
+		Tether = "rbxassetid://95883465602288",
+		Mint = "rbxassetid://110217422272850",
+		Surge = "rbxassetid://100255479064542",
+		Overgrowth = "rbxassetid://124736580342565",
+		Nexus = "rbxassetid://82172056773906",
+		Prism = "rbxassetid://117515545478418",
+		Vault = "rbxassetid://101912686463441",
+		Eclipse = "rbxassetid://106330655348812",
+		Doomsday = "rbxassetid://112995193053294",
+		Meridian = "rbxassetid://110989557628869",
+		Pillar = "rbxassetid://81842567682353",
+		Mosaic = "rbxassetid://116992755642502",
+		Pantheon = "rbxassetid://97677197854907",
+		Gavel = "rbxassetid://84457988166520",
+		Harlequin = "rbxassetid://114854528184522",
+		Marauder = "rbxassetid://104970779323550",
 	},
+	-- Boss portraits by variant (HUD "approaches" strip), group-owned Image assets uploaded 2026-11-24.
+	Boss = {
+		GoblinKing = "rbxthumb://type=Asset&id=96056308738131&w=256&h=256",
+		CursedKing = "rbxthumb://type=Asset&id=135490538869758&w=256&h=256",
+		CourtJester = "rbxthumb://type=Asset&id=140208999198089&w=256&h=256",
+	},
+	-- Per-art size nudge for the lobby deck tiles: the art is drawn smaller inside its export than the others (1 = default).
+	DiceScale = { Sunder = 1.15 },
 	DieArt = {
+		C01 = "Pebble",
+		C02 = "Needle",
+		C03 = "Hammer",
+		C04 = "Twinshot",
+		C05 = "Longshot",
+		C06 = "Chill",
+		C07 = "Spark",
+		R01 = "Frost",
+		R02 = "Arc",
+		R03 = "Volley",
+		R04 = "Venom",
+		R05 = "Beacon",
+		E01 = "Emberstorm",
+		E02 = "Mirror",
+		E03 = "Gravity",
+		L01 = "Chrono",
+		L02 = "Forge",
+		L07 = "Sunder",
 		M01 = "Astral",
 		S01 = "Dragon",
+		C08 = "Anvil",
+		C09 = "Wager",
+		C10 = "Shackle",
+		C11 = "Blast",
+		R06 = "Hex",
+		R07 = "Tithe",
+		E11 = "Reaper",
+		E12 = "Tether",
+		E13 = "Mint",
+		E14 = "Surge",
+		L08 = "Overgrowth",
+		L09 = "Nexus",
+		L10 = "Prism",
+		L11 = "Vault",
+		M02 = "Eclipse",
+		S02 = "Doomsday",
+		L03 = "Meridian",
+		L04 = "Pillar",
+		L05 = "Mosaic",
+		L06 = "Pantheon",
+		M03 = "Gavel",
+		M04 = "Harlequin",
+		M05 = "Marauder",
 	},
 }

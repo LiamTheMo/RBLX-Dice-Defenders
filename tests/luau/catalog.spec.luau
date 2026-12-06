@@ -75,7 +75,7 @@ end)
 
 test("every Inventory entry appears once with equal display fields", function()
 	local c = Catalog.Build()
-	for _, kind in { "Materials", "Items", "Cosmetics" } do
+	for _, kind in { "Items", "Cosmetics" } do
 		local rows = c[kind]
 		expectEq(#rows, count(Inventory[kind]), kind .. " count")
 		expect(sortedIds(rows), kind .. " sorted by Id")
@@ -91,7 +91,6 @@ test("every Inventory entry appears once with equal display fields", function()
 	for _, row in c.Items do
 		use[row.Id] = row.Use
 	end
-	expectEq(use.XpTome, "+100 XP", "XpTome use text")
 	expectEq(use.GoldPouch, "+200 Gold", "GoldPouch use text")
 end)
 
@@ -121,8 +120,7 @@ test("Rewards.Lines: one {Kind, Id?, Amount} per part in a fixed order", functio
 		Gems = 5,
 		Gold = 10,
 		Xp = 3,
-		Materials = { Fragment = 2 },
-		Items = { XpTome = 1, GoldPouch = 2 },
+		Items = { Fragment = 2, XpTome = 1, GoldPouch = 2 },
 		Dice = { C01 = 1 },
 		Cosmetics = { SproutCap = true },
 	})
@@ -130,7 +128,7 @@ test("Rewards.Lines: one {Kind, Id?, Amount} per part in a fixed order", functio
 		{ Kind = "Gold", Amount = 10 },
 		{ Kind = "Gems", Amount = 5 },
 		{ Kind = "Xp", Amount = 3 },
-		{ Kind = "Material", Id = "Fragment", Amount = 2 },
+		{ Kind = "Item", Id = "Fragment", Amount = 2 },
 		{ Kind = "Item", Id = "GoldPouch", Amount = 2 },
 		{ Kind = "Item", Id = "XpTome", Amount = 1 },
 		{ Kind = "Die", Id = "C01", Amount = 1 },
@@ -145,10 +143,20 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 	expectEq(#c.Daily.Days, #DailyConfig.Days, "calendar days")
 	for i, day in c.Daily.Days do
 		local cfg = DailyConfig.Days[i]
-		expect(day.Day == i and day.Chest == cfg.Chest, "day " .. i)
-		expectEq(dump(day.Rewards), dump(Rewards.Lines(cfg.Reward)), "day " .. i .. " rewards")
+		expect(day.Day == i, "day " .. i)
+		local want = Rewards.Lines(cfg.Reward)
+		for rarity, n in cfg.Random or {} do
+			table.insert(want, { Kind = "RandomDie", Id = rarity, Amount = n })
+		end
+		local shown = {} -- the potions are display lines after the bundle's own
+		for _, rec in day.Rewards do
+			if rec.Kind ~= "RollPotion" and rec.Kind ~= "TabletPotion" then
+				table.insert(shown, rec)
+			end
+		end
+		expectEq(dump(shown), dump(want), "day " .. i .. " rewards")
 	end
-	expectEq(c.Daily.Days[7].Chest, true, "day 7 chest")
+	expectEq(c.Daily.Days[7].Rewards[#c.Daily.Days[7].Rewards].Kind, "TabletPotion", "day 7 ends with the potions")
 	expectEq(#c.Milestones, #MilestoneConfig.List, "milestones")
 	for i, m in c.Milestones do
 		local cfg = MilestoneConfig.List[i]
@@ -178,13 +186,17 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 	end
 	local r = Balance.Reward
 	local perWave = {
-		Gold = r.goldPerWave,
+		Gold = Balance.WaveGems[1].wave * Balance.GoldPerGem,
 		Gems = Balance.WaveGems[1].wave,
 		Xp = r.xpPerWave,
-		Materials = { Fragment = r.fragmentsPerWave },
+		Items = { Fragment = r.fragmentsPerWave },
 	}
 	expectEq(dump(c.Repeat.PerWave), dump(Rewards.Lines(perWave)), "repeat per wave")
-	expectEq(dump(c.Repeat.BossWave), dump(Rewards.Lines({ Gems = Balance.WaveGems[1].boss })), "repeat boss wave")
+	expectEq(
+		dump(c.Repeat.BossWave),
+		dump(Rewards.Lines({ Gold = Balance.WaveGems[1].boss * Balance.GoldPerGem, Gems = Balance.WaveGems[1].boss })),
+		"repeat boss wave"
+	)
 	expectEq(c.Repeat.Win, nil, "no win bonus")
 end)
 
@@ -243,11 +255,6 @@ test(
 			expectEq(dump(row.Rewards), dump(Rewards.Lines(o.Grant)), o.Id .. " rewards")
 			expectEq(row.Available, o.Currency ~= "Robux" or o.ProductId ~= nil, o.Id .. " available")
 			expect(row.Rewards ~= o.Grant, "own copy")
-			expectEq(
-				row.Available,
-				row.Currency ~= "Robux",
-				row.Id .. ": no Robux offer is available while ProductIds are empty"
-			)
 		end
 	end
 )

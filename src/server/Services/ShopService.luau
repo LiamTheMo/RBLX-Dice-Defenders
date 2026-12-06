@@ -8,15 +8,66 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local DiceConfig = require(script.Parent.Parent.Config.Dice)
+local Net = require(script.Parent.Parent.Infrastructure.Net)
+local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local ProfileService = require(script.Parent.ProfileService)
 
 local ShopService = {}
 
-local function io(player: Player)
+-- The client's reward animation: what the receipt paid, in display terms (the random die of a bundle comes as a roll).
+local function fxPayload(player: Player, offer, bundle)
+	local profile = ProfileService.Get(player)
+	local payload = { Offer = offer.Id, Dice = {}, Items = {} }
+	for key, amount in bundle do
+		if key == "Gold" or key == "Gems" then
+			if amount > 0 then
+				payload[key] = amount
+			end
+		elseif key == "Dice" then
+			for id in amount do
+				table.insert(payload.Dice, id)
+			end
+			table.sort(payload.Dice)
+		elseif key == "Items" then
+			for id, count in amount do
+				table.insert(payload.Items, { Id = id, Amount = count })
+			end
+			table.sort(payload.Items, function(a, b)
+				return a.Id < b.Id
+			end)
+		end
+	end
+	local rolled = if offer.RandomDie then { [offer.RandomDie] = true } else offer.Random -- rarities drawn at grant time
+	if rolled then -- the client plays the roll cutscene for the drawn dice
+		local results = {}
+		for _, id in payload.Dice do
+			local rarity = DiceConfig.Types[id].rarity
+			if rolled[rarity] then
+				local owned = if profile then profile.Dice[id] else nil -- { Level, Copies }: Copies 0 = just unlocked
+				table.insert(results, { Id = id, Rarity = rarity, New = owned ~= nil and owned.Copies == 0 })
+			end
+		end
+		if #results > 0 then
+			payload.Roll = { Pool = "Bundle", Results = results }
+		end
+	end
+	return payload
+end
+
+local function io(player: Player, onGrant: (() -> ())?)
 	return {
+		granted = function(offer, bundle)
+			pcall(function()
+				Net.Fire("PurchaseFx", player, fxPayload(player, offer, bundle))
+			end)
+		end,
 		changed = function()
 			ProfileService.MarkChanged(player)
+			if onGrant then
+				pcall(onGrant) -- Rules/Shop calls this right after the grant, before the yielding save
+			end
 		end,
 		save = function(): boolean
 			return (ProfileService.SaveNow(player)) == true
@@ -39,12 +90,34 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 	if player == nil or profile == nil then
 		return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox retries when they are back
 	end
-	return decision(Shop.ProcessProduct(profile, receipt.ProductId, receipt.PurchaseId, io(player)))
+	local before = Analytics.Snap(profile)
+	local offer = ShopConfig.ByProduct[receipt.ProductId]
+	-- Settled inside io.changed (grant done, no yield yet): the diff holds only this purchase; the PurchaseId dedupe
+	-- covers a retry after a failed save.
+	local result = Shop.ProcessProduct(
+		profile,
+		receipt.ProductId,
+		receipt.PurchaseId,
+		io(player, function()
+			if offer then
+				Analytics.Purchase(player, profile, before, offer.Id, receipt.PurchaseId, offer.Price)
+				Analytics.Funnel(player, Analytics.Funnels.Shop, Analytics.Steps.Shop.Purchased, { offer.Id, "Robux" })
+			end
+		end)
+	)
+	return decision(result)
 end
 
 -- Studio only: the same grant code for a Robux offer, with a fake PurchaseId. Not a remote; from the command bar call
 -- game.ServerStorage.StudioGrant:Invoke(player, offerId).
 -- Yields (the save). Returns the same decision string as a receipt.
+-- A paid play milestone (Claims.Claim's third value) animates like a purchase: offer = { Id, Random? = Config/Milestones Random }.
+function ShopService.FireClaim(player: Player, milestone, bundle)
+	pcall(function()
+		Net.Fire("PurchaseFx", player, fxPayload(player, milestone, bundle))
+	end)
+end
+
 function ShopService.StudioGrant(player: Player, offerId: string): string
 	if not RunService:IsStudio() then
 		error("ShopService.StudioGrant is Studio-only")

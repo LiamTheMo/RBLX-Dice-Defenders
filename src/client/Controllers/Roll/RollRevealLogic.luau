@@ -1,0 +1,137 @@
+-- Roll reveal popup, pure logic: grid layout, per-cell stagger and the click state machine. No Roblox calls.
+-- Layout(count, maxW, maxH, gap?) -> { Cols = 8, Rows, Cell, GridW, GridH, FullH, Scroll }: 8 columns, cell from the width; extra rows scroll. Stagger: Delay(count) seconds per cell (50 dice finish in about 2.5 s).
+-- State = RollRevealLogic.new(count, now, reduced?): :Revealed(now) cells shown, :Click(now) -> "ignore" | "skip" | "close".
+
+local RollRevealLogic = {}
+
+RollRevealLogic.GAP = 12 -- desktop gap; GapFor scales it down on phones
+RollRevealLogic.COLS = 8 -- cells per row at every viewport and dice count
+RollRevealLogic.MIN_CELL = 24 -- guard only: 8 columns never get smaller than this
+RollRevealLogic.MAX_CELL = 132
+RollRevealLogic.IGNORE = 0.15 -- clicks this soon after opening are the ROLL press, not a skip
+RollRevealLogic.STEP = 0.09
+RollRevealLogic.TOTAL = 2.5
+
+function RollRevealLogic.Delay(count: number): number
+	return math.min(RollRevealLogic.STEP, RollRevealLogic.TOTAL / math.max(count, 1))
+end
+
+-- Gap between cells for a viewport height: 7 px at 375, 8 at 390, 12 from ~580 up.
+function RollRevealLogic.GapFor(viewH: number): number
+	return math.clamp(math.floor(viewH / 48), 6, RollRevealLogic.GAP)
+end
+
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
+
+-- Rolled dice in descending rarity (Secret first); ties by die id, then original order. Returns a new array.
+function RollRevealLogic.Sort(results: { any }): { any }
+	local keyed = {}
+	for i, r in results do
+		keyed[i] = { r = r, rank = RANK[r.Rarity] or 0, id = tostring(r.Id), i = i }
+	end
+	table.sort(keyed, function(a, b)
+		if a.rank ~= b.rank then
+			return a.rank > b.rank
+		elseif a.id ~= b.id then
+			return a.id < b.id
+		end
+		return a.i < b.i
+	end)
+	local out = table.create(#keyed)
+	for i, k in keyed do
+		out[i] = k.r
+	end
+	return out
+end
+
+-- Duplicate dice collapse into one cell with a Count: { { Id, Rarity, New, Count } } in first-seen order (a sorted list stays sorted).
+function RollRevealLogic.Stack(results: { any }): { any }
+	local out, at = {}, {}
+	for _, r in results do
+		local i = at[r.Id]
+		if i then
+			out[i].Count += 1
+			out[i].New = out[i].New or r.New
+		else
+			at[r.Id] = #out + 1
+			table.insert(out, { Id = r.Id, Rarity = r.Rarity, New = r.New, Count = 1 })
+		end
+	end
+	return out
+end
+
+-- Always COLS columns: the cell is the biggest square that fits COLS across (never shrunk for more rows); a partial row is centred
+-- by the grid layout, so one die is as big as one of 50. Scroll = the rows are taller than maxH (GridH is then maxH).
+function RollRevealLogic.Layout(count: number, maxW: number, maxH: number, gapOverride: number?)
+	local gap, cols = gapOverride or RollRevealLogic.GAP, RollRevealLogic.COLS
+	local cell = math.floor(math.min((maxW - (cols - 1) * gap) / cols, RollRevealLogic.MAX_CELL))
+	cell = math.max(cell, RollRevealLogic.MIN_CELL)
+	local rows = math.ceil(math.max(count, 1) / cols)
+	local fullH = rows * cell + (rows - 1) * gap
+	local scroll = fullH > maxH
+	return {
+		Cols = cols,
+		Rows = rows,
+		Cell = cell,
+		GridW = math.min(math.max(count, 1), cols) * cell + (math.min(math.max(count, 1), cols) - 1) * gap, -- the popup grows with the dice, up to COLS across
+		GridH = if scroll then math.floor(maxH) else fullH,
+		FullH = fullH,
+		Scroll = scroll,
+	}
+end
+
+-- Canvas Y to scroll to so row `row` (0-based) is fully visible in a window `winH` tall; `y` when it already is.
+function RollRevealLogic.ScrollTo(
+	row: number,
+	cell: number,
+	gap: number,
+	inset: number,
+	winH: number,
+	y: number
+): number
+	local top = inset + row * (cell + gap)
+	local bottom = top + cell + inset
+	if bottom > y + winH then
+		return bottom - winH
+	elseif top - inset < y then
+		return math.max(0, top - inset)
+	end
+	return y
+end
+
+RollRevealLogic.DRAG = 8 -- px: a press that moved this far is a scroll drag, not a tap
+
+function RollRevealLogic.IsTap(dx: number, dy: number): boolean
+	return dx * dx + dy * dy < RollRevealLogic.DRAG * RollRevealLogic.DRAG
+end
+
+local State = {}
+State.__index = State
+
+function RollRevealLogic.new(count: number, now: number, reduced: boolean?)
+	return setmetatable({
+		count = count,
+		t0 = now,
+		delay = if reduced then 0 else RollRevealLogic.Delay(count),
+		skipped = false,
+	}, State)
+end
+
+function State:Revealed(now: number): number
+	if self.skipped or self.delay <= 0 then
+		return self.count
+	end
+	return math.clamp(math.floor((now - self.t0) / self.delay) + 1, 0, self.count)
+end
+
+function State:Click(now: number): string
+	if now - self.t0 < RollRevealLogic.IGNORE then
+		return "ignore"
+	elseif self:Revealed(now) < self.count then
+		self.skipped = true
+		return "skip"
+	end
+	return "close"
+end
+
+return RollRevealLogic

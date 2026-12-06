@@ -5,12 +5,14 @@ local function rank(index: number, name: string, min: number)
 end
 
 return table.freeze({
-	-- Ascending by Min; DR above the last Min keeps counting (no rank 4).
+	-- Ascending by Min. Each rank has 3 tiers of TierSize DR (I, II, III); the top tier (Gold III) keeps counting above 8000.
 	Ranks = table.freeze({
 		rank(1, "Bronze", 0),
-		rank(2, "Silver", 300),
-		rank(3, "Gold", 700),
+		rank(2, "Silver", 3000),
+		rank(3, "Gold", 6000),
 	}),
+	TierSize = 1000,
+	TiersPerRank = 3,
 	WinBase = 30,
 	LossBase = -20,
 	GapStep = 3, -- per rank of (opponent - mine)

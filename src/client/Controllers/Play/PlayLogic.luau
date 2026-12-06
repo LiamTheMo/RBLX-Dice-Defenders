@@ -15,17 +15,16 @@ PlayLogic.LOCKED_WORLDS = table.freeze({
 	table.freeze({ Id = "ShadowRealm", Name = "SHADOW REALM", Art = "WorldShadow" }),
 })
 
--- 1v1 rank ladder (names and art; the server owns DR ranges). Colours live in RatingLogic.
+-- 1v1 rank ladder (names; Art = the RankSprites prefix: "<Art><tier>"; the server owns DR ranges). Colours live in RatingLogic.
 PlayLogic.RANKS = table.freeze({
-	table.freeze({ Id = "Bronze", Name = "BRONZE", Art = "RankBronze", Locked = false }),
-	table.freeze({ Id = "Silver", Name = "SILVER", Art = "RankSilver", Locked = false }),
-	table.freeze({ Id = "Gold", Name = "GOLD", Art = "RankGold", Locked = false }),
+	table.freeze({ Id = "Bronze", Name = "BRONZE", Art = "Bronze", Locked = false }),
+	table.freeze({ Id = "Silver", Name = "SILVER", Art = "Silver", Locked = false }),
+	table.freeze({ Id = "Gold", Name = "GOLD", Art = "Gold", Locked = false }),
 })
 
 -- Repeat-reward tiles. Only materials drop from a run (Verdant Fragments); the rest are placeholders marked Soon.
 PlayLogic.TILES = table.freeze({
-	table.freeze({ Label = "MATERIALS", Icon = "IconCrystals" }),
-	table.freeze({ Label = "ITEMS", Icon = "Potion", Soon = true }),
+	table.freeze({ Label = "ITEMS", Icon = "IconCrystals" }),
 	table.freeze({ Label = "COSMETICS", Icon = "Crown", Soon = true }),
 	table.freeze({ Label = "RARE DICE", Icon = "IconGalaxyDie", Soon = true }),
 })
@@ -35,18 +34,23 @@ PlayLogic.DISPLAY_WAVES = 100
 
 -- Reward kinds (Rewards.Lines): counters read as a word, the rest by their Catalog name.
 local COUNTER = { Gold = "GOLD", Gems = "GEMS", Xp = "XP" }
-local CATALOG_LIST = { Material = "Materials", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
--- Row icon: the most special reward picks it (view sprite keys; Coin / Gem are the HUD's currency sprites).
-local ICON = {
-	Die = "IconGalaxyDie",
-	Cosmetic = "Crown",
-	Item = "Potion",
-	Material = "IconCrystals",
-	Gems = "Gem",
-	Gold = "Coin",
-	Xp = "BadgeXp",
-}
-local ICON_RANK = { "Die", "Cosmetic", "Item", "Material", "Gems", "Gold", "Xp" }
+local CATALOG_LIST = { Material = "Items", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
+-- Reward line kind -> chip kind (the View draws the icon): the HUD coin / gem, a die, an item or tablet, a random die of a rarity.
+local CHIP =
+	{ Gold = "Coin", Gems = "Gem", Xp = "Xp", Die = "Die", Item = "Item", Material = "Item", RandomDie = "RandomDie" }
+
+-- 950 -> "950", 1000 -> "1k", 1250 -> "1.25k", 2000000 -> "2m": up to two decimals, trailing zeros dropped, never rounded up
+-- to the next unit (999999 -> "999.99k").
+function PlayLogic.short(n: number): string
+	local units = { { 1e9, "b" }, { 1e6, "m" }, { 1e3, "k" } }
+	for _, u in units do
+		if n >= u[1] then
+			local v = math.floor(n / (u[1] / 100)) / 100 -- dividing by the hundredth unit keeps 1150 exact
+			return (string.gsub(string.format("%.2f", v), "%.?0+$", "")) .. u[2]
+		end
+	end
+	return tostring(n)
+end
 
 -- BEST pill text. `shown` lets the view pass a rich-text-wrapped number in place of `best`.
 function PlayLogic.bestWaveText(best: string, form: "full" | "short" | "min", shown: string?): string
@@ -124,8 +128,8 @@ end
 
 -- One row per Catalog milestone, in its order. State (the server decides via Meta): "Claimed", "Claimable", "Locked"
 -- (a wave the Trial has, not reached yet) or "Soon" (a wave the game does not have yet). Busy = a claim is in flight.
--- Lines sit beside the row's reward icon (desktop; a claimable row's CLAIM takes the icon's place, so it gets Full); Full is
--- the same rewards for phone rows, which draw no icon. Malformed Catalog rows and rewards are skipped.
+-- Chips = one per reward: { Kind = "Coin"|"Gem"|"Xp"|"Die"|"Item"|"RandomDie"|"Other", Id?, Text = "+500" }, drawn as an icon
+-- with its amount, no words. Malformed Catalog rows and rewards are skipped.
 function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: boolean }?)
 	local status = {}
 	for _, m in (if meta and type(meta.Milestones) == "table" then meta.Milestones else {}) :: { any } do
@@ -144,24 +148,17 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 			elseif s and s.Claimable == true then "Claimable"
 			elseif m.Reachable then "Locked"
 			else "Soon"
-		local lines, full, icon, rank = {}, {}, nil, math.huge
+		local chips = {}
 		for _, r in (if type(m.Rewards) == "table" then m.Rewards else {}) :: { any } do
 			if type(r) ~= "table" then
 				continue
 			end
-			table.insert(lines, PlayLogic.rewardText(r, catalog, "Icon"))
-			table.insert(full, PlayLogic.rewardText(r, catalog))
-			local at = table.find(ICON_RANK, r.Kind)
-			if at and at < rank then
-				icon, rank = ICON[r.Kind], at
-			end
+			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = "+" .. PlayLogic.short(r.Amount) })
 		end
 		table.insert(out, {
 			Id = m.Id,
 			Wave = m.Wave,
-			Icon = icon or "IconCrystals",
-			Lines = if state == "Claimable" then full else lines,
-			Full = full,
+			Chips = chips,
 			State = state,
 			Busy = pending ~= nil and pending[m.Id] == true,
 		})
@@ -215,8 +212,55 @@ local TILE = {
 	Gold = { "GOLD", "Coin" },
 	Gems = { "GEMS", "Gem" },
 	Xp = { "XP", "BadgeXp" },
-	Material = { "MATERIALS", "IconCrystals" },
+	Item = { "ITEMS", "IconCrystals" },
 }
+-- 4 -> "4", 0.03 -> "0.03", 0.0014 -> "0.0014": at most 4 decimals, trailing zeros dropped.
+local function pct(n: number): string
+	return (string.gsub(string.gsub(string.format("%.4f", n), "0+$", ""), "%.$", ""))
+end
+
+-- "Wave 20+ · 0.15% +0.005%/wave · max 3%": the start chance, its growth per wave and the cap.
+local function chanceText(d: any, boss: string?): string
+	local when = if boss then `On {boss} wave clear` else `Wave {d.From}+`
+	return `{when}: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
+end
+
+-- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per cleared
+-- boss wave), whose icon and chance cycle through the possible drops (Cycle = { { Kind, Id, Text } }; the view rotates it).
+-- Tip = { Title, Rows = { { Kind?, Id?, Icon?, Text } } } is the hover / tap popup: an icon per row, little text.
+local function addDrops(tiles: { any }, rep: any)
+	local tablets, cycle, rows = rep.Drops.Tablets, {}, {}
+	for _, d in (if type(tablets) == "table" then tablets else {}) :: { any } do
+		local rarity = string.match(tostring(d.Item), "^Tablet(%a+)$") -- the tile takes its rarity colours, as in the Bag
+		table.insert(cycle, { Kind = "Item", Id = d.Item, Rarity = rarity, Text = `{pct(d.StartPct)}%` })
+		table.insert(rows, { Kind = "Item", Id = d.Item, Text = chanceText(d) })
+	end
+	if #cycle > 0 then
+		table.insert(tiles, {
+			Label = "TABLETS",
+			Icon = "IconCrystals",
+			Text = cycle[1].Text,
+			Cycle = cycle,
+			Tip = { Title = "TABLETS", Rows = rows },
+		})
+	end
+	local boss = rep.Drops.BossDice
+	if type(boss) == "table" and type(boss.Dice) == "table" and #boss.Dice > 0 then
+		local bc, brows = {}, {}
+		for _, id in boss.Dice do
+			table.insert(bc, { Kind = "Die", Id = id, Rarity = "Mythic", Text = `{pct(boss.StartPct)}%` })
+			table.insert(brows, { Kind = "Die", Id = id, Text = chanceText(boss, (boss.Bosses or {})[id]) })
+		end
+		table.insert(tiles, {
+			Label = "BOSS DICE",
+			Icon = "IconGalaxyDie",
+			Text = bc[1].Text,
+			Cycle = bc,
+			Tip = { Title = "DICE", Rows = brows },
+		})
+	end
+end
+
 function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, Text: string } }, string?)
 	local rep = catalog and catalog.Repeat
 	if type(rep) ~= "table" then
@@ -226,7 +270,7 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 	for _, r in (if type(rep.PerWave) == "table" then rep.PerWave else {}) :: { any } do
 		local t = type(r) == "table" and TILE[r.Kind]
 		if t then
-			table.insert(tiles, { Label = t[1], Icon = t[2], Text = `+{tostring(r.Amount)}` })
+			table.insert(tiles, { Label = t[1], Icon = t[2], Text = `+{tostring(r.Amount)}`, Kind = r.Kind })
 		end
 	end
 	local boss = {}
@@ -234,6 +278,62 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 		if type(r) == "table" then
 			table.insert(boss, PlayLogic.rewardText(r, catalog, "Short"))
 		end
+	end
+	local ORDER = { Gold = 1, Gems = 2, Xp = 3 }
+	table.sort(tiles, function(a, b)
+		return (ORDER[a.Kind] or 9) < (ORDER[b.Kind] or 9)
+	end)
+	local bossPay = {}
+	for _, r in (if type(rep.BossWave) == "table" then rep.BossWave else {}) :: { any } do
+		if type(r) == "table" then
+			bossPay[r.Kind] = r.Amount
+		end
+	end
+	local sched = rep.Schedule
+	for _, t in tiles do
+		local rows = { { Icon = t.Icon, Text = `{t.Text} every wave` } }
+		local mul = if t.Kind == "Gems"
+			then 1
+			elseif t.Kind == "Gold" and type(sched) == "table" then sched.GoldPerGem
+			else nil
+		if mul and type(sched) == "table" and type(sched.Bands) == "table" then
+			rows = {}
+			-- Pay segments for a band, scaled by `scale` (a Challenge Tier multiplier); the view draws each Icon (a wave-kind skull).
+			local function payParts(b: any, scale: number): { any }
+				local parts = {}
+				-- bands past wave 36 have no normal waves, so no regular entry
+				if b.Wave > 0 then
+					table.insert(parts, { Icon = "WaveRegular", Text = `+{math.floor(b.Wave * mul * scale)}` })
+				end
+				table.insert(parts, { Icon = "WaveElite", Text = `+{math.floor(b.Brute * mul * scale)}` })
+				table.insert(parts, { Icon = "WaveBoss", Text = `+{math.floor(b.Boss * mul * scale)}` })
+				return parts
+			end
+			local from = 1
+			local bands = sched.Bands :: { any }
+			for _, b in bands do
+				local range = if b.MaxWave == nil then `Wave {from}+` else `Waves {from}-{b.MaxWave}`
+				table.insert(rows, { Icon = t.Icon, Text = `{range}:`, Pay = payParts(b, 1) })
+				from = (b.MaxWave or from) + 1
+			end
+			-- one more line for every Challenge Tier step up: the band that wave falls in, times the tier's multiplier
+			for _, tier in (if type(sched.Tiers) == "table" then sched.Tiers else {}) :: { any } do
+				local band = bands[#bands]
+				for _, b in bands do
+					if b.MaxWave == nil or tier.From <= b.MaxWave then
+						band = b
+						break
+					end
+				end
+				table.insert(rows, { Icon = t.Icon, Text = `Wave {tier.From}+:`, Pay = payParts(band, tier.Mul) })
+			end
+		elseif bossPay[t.Kind] then
+			table.insert(rows, { Icon = "Crown", Text = `+{bossPay[t.Kind]} on boss waves` })
+		end
+		t.Tip = { Title = t.Label, Rows = rows }
+	end
+	if type(rep.Drops) == "table" then
+		addDrops(tiles, rep)
 	end
 	return tiles, if #boss > 0 then "BOSS WAVE: " .. table.concat(boss, " ") else nil
 end

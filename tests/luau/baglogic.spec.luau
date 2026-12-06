@@ -2,7 +2,7 @@
 
 local Bag = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Bag
 local BagLogic = require(Bag.BagLogic)
-local Tabs = { require(Bag.Tabs.Materials), require(Bag.Tabs.Items), require(Bag.Tabs.Cosmetics) }
+local Tabs = { require(Bag.Tabs.Items), require(Bag.Tabs.Cosmetics) }
 local DiceTab = require(Bag.Tabs.Dice)
 local Catalog = require(game:GetService("ServerScriptService").Server.Rules.Catalog)
 
@@ -126,12 +126,10 @@ test("replaceSlot: rejects duplicate, unowned, bad size, bad slot, nil input", f
 end)
 
 local CATALOG = {
-	Materials = {
+	Items = {
 		{ Id = "Fragment", Name = "Verdant Fragments", Rarity = "Common", Description = "Shards.", Sell = 2 },
 		{ Id = "Ore", Name = "Ore", Rarity = "Rare", Description = "Rock." },
 		{ Id = "Unowned", Name = "Unowned", Rarity = "Epic", Description = "Not in Meta." },
-	},
-	Items = {
 		{
 			Id = "GoldPouch",
 			Name = "Gold Pouch",
@@ -170,34 +168,38 @@ local CATALOG = {
 	},
 }
 local META = {
-	Materials = { { Id = "Fragment", Quantity = 1248 }, { Id = "Gone", Quantity = 9 }, { Id = "Ore", Quantity = 3 } },
-	Items = { { Id = "GoldPouch", Quantity = 2 }, { Id = "XpTome", Quantity = 7 } },
+	Items = {
+		{ Id = "Fragment", Quantity = 1248 },
+		{ Id = "Gone", Quantity = 9 },
+		{ Id = "Ore", Quantity = 3 },
+		{ Id = "GoldPouch", Quantity = 2 },
+		{ Id = "XpTome", Quantity = 7 },
+	},
 	Cosmetics = { { Id = "Firefly" }, { Id = "Sprout" }, { Id = "Thorn" }, { Id = "Gone" } },
 }
 
 test("inventory: owned quantities joined with catalogue display fields", function()
-	local m = BagLogic.inventory(META, CATALOG, "Materials")
-	expectEq(ids(m), "Fragment,Ore", "Meta order, unowned catalogue entry absent")
+	local m = BagLogic.inventory(META, CATALOG, "Items")
+	expectEq(ids(m), "Fragment,Ore,GoldPouch,XpTome", "Meta order, unowned catalogue entry absent")
 	expect(m[1].Name == "Verdant Fragments" and m[1].Rarity == "Common" and m[1].Description == "Shards.", "fields")
 	expectEq(m[1].Quantity, 1248, "quantity from Meta")
 	expect(m[1].Equipped == nil and m[1].Sell == 2 and m[2].Sell == nil, "no Equipped; the Catalog price, if any")
-	expect(m[1].UserLocked == false, "not locked without Meta.Locked")
 	local it = BagLogic.inventory(META, CATALOG, "Items")
-	expect(it[1].Icon == "Coins" and it[2].Icon == nil, "item icon passed through")
-	expectEq(it[2].Quantity, 7, "item quantity")
+	expect(it[3].Icon == "Coins" and it[2].Icon == nil, "item icon passed through")
+	expectEq(it[4].Quantity, 7, "item quantity")
 	local c = BagLogic.inventory(META, CATALOG, "Cosmetics")
 	expect(c[3].Type == "Dice Skin (Cosmetic)" and c[3].Name == "Thornbark Dice", "cosmetic type")
 	expect(c[1].Equipped == false and c[2].Equipped == false and c[3].Equipped == false, "never equipped yet")
 end)
 
 test("inventory: ids missing from the catalogue are skipped", function()
-	expectEq(#BagLogic.inventory(META, CATALOG, "Materials"), 2, "materials")
+	expectEq(#BagLogic.inventory(META, CATALOG, "Items"), 4, "items")
 	expectEq(ids(BagLogic.inventory(META, CATALOG, "Cosmetics")), "Firefly,Sprout,Thorn", "cosmetics")
-	expectEq(#BagLogic.inventory(META, { Materials = {} }, "Materials"), 0, "empty catalogue section")
+	expectEq(#BagLogic.inventory(META, { Items = {} }, "Items"), 0, "empty catalogue section")
 end)
 
 test("inventory: missing or empty Meta / Catalog give no rows", function()
-	for _, kind in { "Materials", "Items", "Cosmetics" } do
+	for _, kind in { "Items", "Cosmetics" } do
 		expectEq(#BagLogic.inventory(nil, CATALOG, kind), 0, "nil meta " .. kind)
 		expectEq(#BagLogic.inventory(META, nil, kind), 0, "nil catalog " .. kind)
 		expectEq(#BagLogic.inventory({}, {}, kind), 0, "empty " .. kind)
@@ -209,15 +211,15 @@ test("inventory: missing or empty Meta / Catalog give no rows", function()
 end)
 
 test("tabs: rows sort as the Bag shows them (each tab's default sort)", function()
-	local mat, items, cos = Tabs[1], Tabs[2], Tabs[3]
-	local rows = BagLogic.sort(mat.GetItems(META, CATALOG), mat.DefaultSort)
-	expectEq(ids(rows), "Ore,Fragment", "materials: rarity high to low")
-	expectEq(rows[2].Footer, "x1,248", "materials card count")
-	expectEq(rows[2].TopTag, "COMMON", "materials rarity pill")
-	expectEq(mat.Detail(rows[2]).Stepper.Max, 1248, "detail stepper max")
+	local items, cos = Tabs[1], Tabs[2]
+	local rows = BagLogic.sort(items.GetItems(META, CATALOG), items.DefaultSort)
+	expectEq(ids(rows), "Ore,XpTome,GoldPouch,Fragment", "items: rarity high to low, materials and items mixed")
+	expectEq(rows[4].Footer, "x1,248", "material card count")
+	expectEq(rows[4].TopTag, "COMMON", "material rarity pill")
+	expectEq(items.Detail(rows[4]).Quantity, 1248, "detail quantity")
 	expectEq(
-		ids(BagLogic.sort(items.GetItems(META, CATALOG), items.DefaultSort)),
-		"XpTome,GoldPouch",
+		ids(BagLogic.sort(items.GetItems(META, CATALOG), "Quantity")),
+		"Fragment,XpTome,Ore,GoldPouch",
 		"items: quantity"
 	)
 	local cosRows = BagLogic.sort(cos.GetItems(META, CATALOG), cos.DefaultSort)
@@ -227,7 +229,7 @@ end)
 
 test("inventory: every entry the server catalogue sends maps to a full row", function()
 	local catalog = Catalog.Build()
-	for _, kind in { "Materials", "Items", "Cosmetics" } do
+	for _, kind in { "Items", "Cosmetics" } do
 		local meta = { [kind] = {} }
 		for _, c in catalog[kind] do
 			table.insert(meta[kind], { Id = c.Id, Quantity = 1 })
@@ -283,20 +285,20 @@ test(
 			return table.concat(out, ",")
 		end
 		local needle = detail(catalog, "C02")
-		expectEq(values(needle), "9,0.57s,Front", "Damage, Attack Speed (s), Targeting (Front by default)")
+		expectEq(values(needle), "9,0.57s,Front,15.75", "Damage, Attack Speed (s), Targeting (Front by default), DPS")
 		expectEq(needle.Description, "placeholder desc", "owned Common: the default description")
 		local frost = detail(catalog, "R01")
-		expectEq(values(frost), "19,1s,Front", "1.0 shows as 1")
+		expectEq(values(frost), "19,1s,Front,19", "1.0 shows as 1")
 		expectEq(frost.Description, "placeholder desc", "owned Rare: the default description")
 		expectEq(detail(nil, "C02").Stats[1].Value, D, "no Catalog yet: dash")
 		meta = { Dice = { { Id = "R05", Level = 1 } }, Deck = {} }
 		local rows = detail(catalog, "R05").Stats
 		expectEq(
 			values(detail(catalog, "R05")),
-			"5,1.25s,Front,12.5%,3 / s",
+			"5,1.25s,Front,4,12.5%,3 / s",
 			"extra stats follow in order; Aura is not a row; a row without a label is skipped"
 		)
-		expectEq(rows[4].Label, "Crit Chance", "label kept")
+		expectEq(rows[5].Label, "Crit Chance", "label kept")
 	end
 )
 
@@ -307,23 +309,23 @@ test("cosmetics counter: owned / total from the Catalog", function()
 			{ Id = "SproutCap", Name = "S", Rarity = "Rare", Type = "x" },
 		},
 	}
-	expectEq(Tabs[3].Count({ Cosmetics = { { Id = "ThornDice", Quantity = 1 } } }, cat), "1 / 2", "one of two")
-	expectEq(Tabs[3].Count({}, nil), nil, "Catalog not loaded")
+	expectEq(Tabs[2].Count({ Cosmetics = { { Id = "ThornDice", Quantity = 1 } } }, cat), "1 / 2", "one of two")
+	expectEq(Tabs[2].Count({}, nil), nil, "Catalog not loaded")
 end)
 
 test("iconFor: the new icon only once uploaded, else the Catalog's own", function()
-	expectEq(BagLogic.iconFor("Fragment", nil, nil), nil, "no sprites (headless)")
+	expectEq(BagLogic.iconFor("TabletCommon", nil, nil), nil, "no sprites (headless)")
 	expectEq(
-		BagLogic.iconFor("Fragment", "IconCrystals", { MatSprout = { Image = "" } }),
+		BagLogic.iconFor("TabletCommon", "IconCrystals", { MatTabletCommon = { Image = "" } }),
 		"IconCrystals",
 		"not uploaded"
 	)
 	expectEq(
-		BagLogic.iconFor("Fragment", "IconCrystals", { MatSprout = { Image = "rbxassetid://1" } }),
-		"MatSprout",
+		BagLogic.iconFor("TabletCommon", "IconCrystals", { MatTabletCommon = { Image = "rbxassetid://1" } }),
+		"MatTabletCommon",
 		"uploaded"
 	)
-	expectEq(BagLogic.iconFor("Nope", "Coins", { MatSprout = { Image = "rbxassetid://1" } }), "Coins", "unmapped id")
+	expectEq(BagLogic.iconFor("Nope", "Coins", { MatTabletCommon = { Image = "rbxassetid://1" } }), "Coins", "unmapped id")
 end)
 
 local function button(model, id)
@@ -334,27 +336,6 @@ local function button(model, id)
 	end
 	return nil
 end
-
-test("inventory: Meta.Locked marks rows locked; Meta cosmetics carry Equipped", function()
-	local meta = {
-		Materials = { { Id = "Fragment", Quantity = 5 } },
-		Items = { { Id = "XpTome", Quantity = 2 } },
-		Cosmetics = { { Id = "Firefly", Equipped = true }, { Id = "Sprout", Equipped = false } },
-		Locked = { "Fragment" },
-	}
-	local m = BagLogic.inventory(meta, CATALOG, "Materials")
-	expect(m[1].UserLocked == true and m[1].Sell == 2, "locked material, price")
-	local it = BagLogic.inventory(meta, CATALOG, "Items")
-	expect(it[1].UserLocked == false and it[1].Use == "+100 XP" and it[1].Sell == 50, "unlocked item, use and price")
-	local c = BagLogic.inventory(meta, CATALOG, "Cosmetics")
-	expect(c[1].Equipped == true and c[2].Equipped == false, "equipped from Meta")
-	local mat, cos = Tabs[1], Tabs[3]
-	local rows = mat.GetItems(meta, CATALOG)
-	expectEq(rows[1].CornerBadge, "Lock", "locked card shows the padlock")
-	expect(rows[1].Locked == nil, "a player lock never uses the unowned (sorted-last) flag")
-	local cosRows = cos.GetItems(meta, CATALOG)
-	expectEq(cosRows[1].Equipped, true, "Equipped from Meta")
-end)
 
 test("stepQty: 1..owned, MAX picks owned, never above the server's 1e6 cap", function()
 	local BagRule = require(game:GetService("ServerScriptService").Server.Rules.Bag)
@@ -369,46 +350,45 @@ test("stepQty: 1..owned, MAX picks owned, never above the server's 1e6 cap", fun
 	expectEq(BagLogic.stepQty(1, "max", 5e6), 1e6, "MAX never above 1e6")
 end)
 
-test("materials and items detail: SELL / USE / LOCK states and the Catalog price", function()
-	local mat, items = Tabs[1], Tabs[2]
-	local frag = { Id = "Fragment", Name = "F", Rarity = "Common", Quantity = 8, Description = "Shards.", Sell = 2 }
-	local d = mat.Detail(frag, 3)
-	expect(d.Stepper.Qty == 3 and d.Stepper.Enabled, "stepper live at the chosen qty")
+test("items detail: USE / SELL states, the Catalog price and the header by kind", function()
+	local items = Tabs[1]
+	local frag = {
+		Kind = "Items",
+		Id = "Fragment",
+		Name = "F",
+		Rarity = "Common",
+		Quantity = 8,
+		Description = "Shards.",
+		Sell = 2,
+	}
+	local d = items.Detail(frag, 3)
+	expectEq(d.Header, "COMMON", "header is the rarity")
+	expect(not button(d, "Use").Enabled and button(d, "Use").Hint == "Can't be used", "material: USE off")
 	expect(button(d, "Sell").Enabled and button(d, "Sell").Send, "SELL live")
-	expect(button(d, "Lock").Enabled and button(d, "Lock").Send, "LOCK live")
 	expect(string.find(d.Description, "2 Gold", 1, true) ~= nil, "server price shown: " .. d.Description)
-	frag.UserLocked = true
-	local dl = mat.Detail(frag)
-	expect(dl.Stepper.Qty == 1 and not dl.Stepper.Enabled, "locked: stepper off, qty defaults to 1")
-	expect(not button(dl, "Sell").Enabled, "locked: SELL off")
-	expect(button(dl, "Unlock").Enabled and button(dl, "Lock") == nil, "locked: UNLOCK instead of LOCK")
-	local ore = mat.Detail({ Id = "Ore", Name = "O", Rarity = "Rare", Quantity = 1, Description = "Rock." })
+	local ore =
+		items.Detail({ Kind = "Items", Id = "Ore", Name = "O", Rarity = "Rare", Quantity = 1, Description = "Rock." })
 	expect(not button(ore, "Sell").Enabled and button(ore, "Sell").Hint == "Can't be sold", "no price: SELL off")
 
 	local pouch =
-		{ Id = "GoldPouch", Name = "G", Rarity = "Common", Quantity = 2, Description = "Gold.", Use = "+200 Gold" }
+		{ Kind = "Items", Id = "GoldPouch", Name = "G", Rarity = "Common", Quantity = 2, Description = "Gold.", Use = "+200 Gold" }
 	local p = items.Detail(pouch, 2)
+	expectEq(p.Header, "COMMON", "item header is the rarity")
 	expect(button(p, "Use").Enabled and button(p, "Use").Send, "USE live")
 	expect(not button(p, "Sell").Enabled, "no Sell: SELL off")
-	expect(p.Stepper.Enabled and p.Stepper.Qty == 2, "stepper live")
-	pouch.UserLocked = true
-	local pl = items.Detail(pouch)
-	expect(not button(pl, "Use").Enabled and button(pl, "Use").Hint == "Unlock it first", "locked: USE off")
-	expect(button(pl, "Unlock").Enabled, "locked: UNLOCK live")
 	local frag2 = items.Detail({ Id = "X", Name = "X", Rarity = "Common", Quantity = 1, Description = "X.", Sell = 5 })
 	expect(not button(frag2, "Use").Enabled and button(frag2, "Use").Hint == "Can't be used", "no Use: USE off")
+	local tab = items.Detail({ Kind = "Items", Id = "TabletRare", Name = "T", Rarity = "Rare", Quantity = 2, Description = "T." })
+	expectEq(tab.TabletRarity, "Rare", "tablet carries its rarity")
+	expect(button(tab, "Use").Enabled and button(tab, "Use").Send, "tablet: USE live (picks a die)")
 end)
 
-test("cosmetics detail: EQUIP / UNEQUIP live, LOCK off with a reason, no-visual note", function()
-	local cos = Tabs[3]
+test("cosmetics detail: EQUIP / UNEQUIP live, no LOCK, no-visual note", function()
+	local cos = Tabs[2]
 	local item = { Id = "Thorn", Name = "T", Rarity = "Rare", Type = "Dice Skin (Cosmetic)", Description = "T." }
 	local d = cos.Detail(item)
 	expect(button(d, "Equip").Enabled and button(d, "Equip").Send, "EQUIP live")
 	expect(not button(d, "Unequip").Enabled, "UNEQUIP off when not equipped")
-	expect(
-		not button(d, "Lock").Enabled and not button(d, "Lock").Send and button(d, "Lock").Hint ~= "Coming soon",
-		"LOCK off"
-	)
 	expect(string.find(d.Description, "No visual effect yet", 1, true) ~= nil, "note")
 	item.Equipped = true
 	local e = cos.Detail(item)
@@ -432,7 +412,6 @@ test("dice: UNEQUIP ALL can clear any equipped loadout and the selected die has 
 			local reEquip = DiceTab.Detail(DiceTab.GetItems({ Dice = meta.Dice, Deck = {} }, catalog)[1])
 			expect(button(reEquip, "Equip").Enabled, "owned die can be equipped again")
 			expect(button(d, "Sell") == nil, "no SELL on dice")
-			expect(button(d, "Lock") == nil, "no LOCK on dice")
 		end
 	end
 end)
@@ -462,7 +441,7 @@ test("dice upgrade: UPGRADE gates on copies, cap and Catalog; copies show on car
 	local _, dg = die(4, 2, catalog, nil, 49) -- level 4 costs 50 gold
 	expect(not button(dg, "Upgrade").Enabled and button(dg, "Upgrade").Hint == "Need 50 gold", "gold - 1 off")
 	expectEq(dg.UpgradeCost.Amount, 50, "gold price on the tag")
-	expectEq(dg.UpgradeCost.Crit, 3, "crit the level adds on the tag")
+	expectEq(dg.Preview, "+3%", "crit the level adds, shown on the toolbar preview")
 	expect(not dg.UpgradeCost.Afford, "unaffordable price flagged")
 	local _, dr = die(2, 9, catalog, "R01") -- a Rare starts at class 3
 	expectEq(dr.UpgradeCost.Amount, 50, "Rare level 2 is class 4: its gold")
@@ -498,7 +477,43 @@ test("dice upgrade: UPGRADE gates on copies, cap and Catalog; copies show on car
 		)
 	end
 	expect(#DiceTab.GetItems({ Dice = {}, Deck = {} }, catalog) == 0, "unowned dice are not listed")
-	expect(button(d, "Lock") == nil and button(d, "Upgrade").Style == "Yellow", "UPGRADE replaces LOCK")
+end)
+
+test("dice detail: ability stats by level, with the green +N an UPGRADE adds", function()
+	local catalog = Catalog.Build()
+	local meta = {
+		Dice = {
+			{ Id = "C06", Level = 2, Copies = 50 },
+			{ Id = "E02", Level = 1, Copies = 5 },
+			{ Id = "S01", Level = 5, Copies = 3 },
+		},
+		Deck = {},
+		Gold = 1e9,
+	}
+	local function rows(id)
+		for _, it in DiceTab.GetItems(meta, catalog) do
+			if it.Id == id then
+				local out = {}
+				for _, st in DiceTab.Detail(it).Stats do
+					out[st.Label] = st
+				end
+				return out
+			end
+		end
+		error("no die " .. id)
+	end
+	local chill = rows("C06")
+	expectEq(chill["Chill Chance"].Value, "16%", "Chill's slow at level 2")
+	expectEq(chill["Chill Chance"].Gain, "+1%", "next level adds 1%")
+	expectEq(chill["Chill Time"].Value, "1.55s", "Chill's duration at level 2")
+	expectEq(chill["Chill Time"].Gain, "+0.05s", "next level adds 0.05 s")
+	expect(chill.Damage.Gain ~= nil and string.sub(chill.Damage.Gain, 1, 1) == "+", "damage grows each level")
+	expect(chill.DPS.Gain ~= nil, "so does DPS")
+	expect(rows("E02")["Pull Every"] == nil, "Mirror has no ability numbers to show")
+	local wyvern = rows("S01") -- level 5 is its cap
+	expectEq(wyvern.Pierce.Value, "5", "Wyvern at class 15 pierces 5")
+	expectEq(wyvern.Pierce.Gain, nil, "no gain past the cap")
+	expectEq(wyvern.Damage.Gain, nil, "no damage gain past the cap")
 end)
 
 test("only owned Config dice are listed; removed ids are not", function()
@@ -515,7 +530,7 @@ test("only owned Config dice are listed; removed ids are not", function()
 	expect(find({ Dice = {} }, "E05") == nil, "retired Gravity ID never listed")
 	local chill = find({ Dice = { { Id = "C06", Level = 1 } } }, "C06")
 	expect(
-		chill ~= nil and DiceTab.Detail(chill).Description == "Hits slow enemies by 15% for 1.5 seconds.",
+		chill ~= nil and DiceTab.Detail(chill).Description == "Hits slow enemies for a short time.",
 		"Chill ability visible"
 	)
 end)

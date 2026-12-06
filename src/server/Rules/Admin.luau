@@ -1,5 +1,7 @@
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
+local RollConfig = require(script.Parent.Parent.Config.Roll)
+local Passes = require(script.Parent.Parent.Config.Passes)
 local Economy = require(script.Parent.Economy)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
@@ -7,12 +9,19 @@ local Validate = require(script.Parent.Validate)
 
 local Admin = {}
 local ALLOWED_USERS = table.freeze({ [855002824] = true })
-local CATALOGS =
-	{ Dice = Dice.Types, Materials = Inventory.Materials, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
+local CATALOGS = { Dice = Dice.Types, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
 local COUNTERS = { Gold = true, Gems = true, Xp = true, MP = true }
 
 function Admin.IsAllowed(userId: number): boolean
 	return ALLOWED_USERS[userId] == true
+end
+
+-- RemoteGuard validator for AdminRoll (userId, rarity, count): count 0 clears the target's forced rarity.
+function Admin.RollShape(userId, rarity, count): boolean
+	return Validate.IsInt(userId, 1, 2 ^ 53 - 1)
+		and type(rarity) == "string"
+		and RollConfig.Pools[1].ByRarity[rarity] ~= nil
+		and Validate.IsInt(count, 0, RollConfig.MaxCount * 10)
 end
 
 function Admin.Shape(action, userId, kind, id, quantity)
@@ -28,11 +37,17 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Reset" then
 		return kind == "" and id == "RESET" and quantity == 0
 	end
+	if action == "Tutorial" then
+		return kind == "" and id == "TUTORIAL" and quantity == 0
+	end
 	if action == "Revoke" then
 		return kind == "Dice" and #id > 0 and quantity == 1
 	end
 	if action ~= "Give" and action ~= "Take" then
 		return false
+	end
+	if kind == "Passes" then
+		return Passes[id] ~= nil and quantity == 1
 	end
 	if not Validate.IsInt(quantity, 1, Economy.MAX) then
 		return false
@@ -44,16 +59,30 @@ function Admin.Shape(action, userId, kind, id, quantity)
 end
 
 function Admin.Apply(profile, action, kind, id, quantity)
+	if action == "Tutorial" then -- back to the first tutorial step; the First Steps quest can be claimed again
+		profile.Tutorial = { Stage = "Roll", Rolls = {} }
+		profile.Claimed.S1 = nil
+		return true
+	end
 	if action == "Reset" then
 		local fresh = ProfileSchema.Migrate(nil)
 		-- Store metadata and paid receipt IDs survive a gameplay reset.
 		fresh.profileRevision, fresh.sessionLease = profile.profileRevision, profile.sessionLease
 		fresh.adminEditId = profile.adminEditId
 		fresh.Receipts = profile.Receipts
+		fresh.Gifts = profile.Gifts -- a reset must not re-arm a claimed global gift
+		fresh.GrantedPasses = profile.GrantedPasses -- granted passes are entitlements, not progress
 		table.clear(profile)
 		for key, value in fresh do
 			profile[key] = value
 		end
+		return true
+	end
+	if kind == "Passes" then
+		if not Passes[id] then
+			return false, "UnknownItem"
+		end
+		profile.GrantedPasses[id] = if action == "Give" then true else nil
 		return true
 	end
 	if COUNTERS[kind] then
@@ -106,9 +135,6 @@ function Admin.Apply(profile, action, kind, id, quantity)
 		return true
 	end
 	local ok, code = Rewards.Apply(profile, { [kind] = { [id] = -quantity } })
-	if ok and profile[kind][id] == nil then
-		profile.Locked[id] = nil
-	end
 	return ok, code
 end
 

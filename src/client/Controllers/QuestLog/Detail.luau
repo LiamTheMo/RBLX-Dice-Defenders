@@ -130,18 +130,10 @@ function Detail.new(parent)
 	local quest = kind("Quest")
 	local qGlow, qIcon = glow(quest), heroImage(quest, "Icon")
 	local qName = label(quest, "Name", 30, { TextTruncate = Enum.TextTruncate.None, Stroke = 3 })
-	local qObjBox, qProgBox, qRewBox = box(quest, "ObjectiveBox"), box(quest, "ProgressBox"), box(quest, "RewardsBox")
-	local qObjChip, qProgChip, qRewChip =
-		chip(quest, "ObjectiveChip", "OBJECTIVE", 135),
-		chip(quest, "ProgressChip", "PROGRESS", 135),
-		chip(quest, "RewardsChip", "REWARDS", 135)
+	local qObjBox, qRewBox = box(quest, "ObjectiveBox"), box(quest, "RewardsBox")
+	local qObjChip, qRewChip =
+		chip(quest, "ObjectiveChip", "OBJECTIVE", 135), chip(quest, "RewardsChip", "REWARDS", 135)
 	local qObj = label(quest, "ObjectiveText", 16, { TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
-	local qBar = Kit.bar(quest, {
-		Name = "ProgressBar",
-		AnchorPoint = V2(0.5, 0.5),
-		Size = UDim2.fromOffset(250, 25),
-		ZIndex = quest.ZIndex + 4,
-	}, Kit.Yellow, 19)
 	local function rewardPair(f, prefix: string, ref, color: Color3)
 		local ic = make("ImageLabel", { Name = prefix .. "Icon", BackgroundTransparency = 1, ZIndex = f.ZIndex + 4 }, f)
 		Kit.setIcon(ic, ref)
@@ -306,8 +298,7 @@ function Detail.new(parent)
 			put(chipInst, cx, y0 + dy)
 		end
 		section(qObjBox, qObjChip, 147, 200)
-		section(qProgBox, qProgChip, 221, 275)
-		section(qRewBox, qRewChip, 296, 368)
+		section(qRewBox, qRewChip, 221, 293) -- the progress box is gone: the list row already shows the bar
 		qObj.Text = b.Desc or ""
 		qObj.Size = UDim2.fromOffset(BW - 20, 36)
 		put(qObj, cx, 181 + dy) -- starts under the OBJECTIVE chip
@@ -315,14 +306,6 @@ function Detail.new(parent)
 		while qObj.TextBounds.Y > qObj.AbsoluteSize.Y and qObj.TextSize > 11 do -- wrapped value must stay inside its box, clear of the chip
 			qObj.TextSize -= 1
 		end
-		qBar.Frame.Size = UDim2.fromOffset(BW - 28, 25)
-		put(qBar.Frame, cx, 250 + dy)
-		local complete = b.Goal > 0 and b.Progress >= b.Goal
-		qBar:Set(
-			QuestLogic.percent(b.Progress, b.Goal),
-			QuestLogic.progressText(b.Progress, b.Goal),
-			if complete then Kit.Green else Kit.Yellow
-		)
 		local hasGems = b.Gems ~= nil
 		local half = BW / 2 - 10
 		local function pair(ic, text, str: string, cxp: number, maxW: number)
@@ -331,9 +314,9 @@ function Detail.new(parent)
 			local tw = math.ceil(Kit.measure(str, text.TextSize)) + 2
 			local left = cxp - (36 + 6 + tw) / 2
 			ic.Size = UDim2.fromOffset(36, 36)
-			put(ic, left + 18, 334 + dy)
+			put(ic, left + 18, 259 + dy)
 			text.Size = UDim2.fromOffset(tw, 36)
-			put(text, left + 42 + tw / 2, 334 + dy)
+			put(text, left + 42 + tw / 2, 259 + dy)
 		end
 		pair(
 			coinIcon,

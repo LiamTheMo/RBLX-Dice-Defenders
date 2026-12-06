@@ -12,6 +12,7 @@ local NetClient = require(script.Parent.Parent.NetClient)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
+local Parts = require(script.Parent.Parent.Bag.Parts)
 local Kit = require(script.Parent.Kit)
 local QuestLogic = require(script.Parent.QuestLogic)
 local Toolbar = require(script.Parent.Toolbar)
@@ -22,6 +23,9 @@ local Mastery = require(script.Parent.Tabs.Mastery)
 
 local ACTION = "QuestLogClose"
 local DAY = 86400
+local SOON_TABS = { [2] = true, [3] = true } -- MASTERY and ACHIEVEMENTS show COMING SOON for now
+local CLAIM_ALL_H = 30 -- design px: a slim Bag-style pill; an invisible hit box grows to >= 44 real px
+local CLAIM_ALL_W = Parts.measure("CLAIM ALL", 20) + 36 -- hugs the label
 
 local PLACEHOLDERS = { "Search", "Search", "Search" } -- tab order: QUESTS, MASTERY, ACHIEVEMENTS
 local OPTIONS = {
@@ -116,7 +120,29 @@ function QuestLog.new(parent, deps)
 	local achievements = Achievements.new(grid)
 	local mastery = Mastery.new(grid)
 	local detail = Detail.new(detailSlot)
+	local soon = Parts.comingSoon(content, content.ZIndex + 8)
 	local scaleObj = shell.Scaled:FindFirstChildOfClass("UIScale")
+	local claimable = 0 -- unclaimed-but-complete quests in the list; CLAIM ALL shows only when > 0
+	local claimAllBtn = Parts.button(content, {
+		Name = "ClaimAll",
+		Style = "Green",
+		Label = "CLAIM ALL",
+		TextSize = 20,
+		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
+	})
+	claimAllBtn.AnchorPoint, claimAllBtn.ZIndex, claimAllBtn.Visible = Vector2.new(0.5, 0.5), content.ZIndex + 6, false
+	claimAllBtn.Label.ZIndex = claimAllBtn.ZIndex + 1 -- the label was built under the old ZIndex and would sit behind the art
+	claimAllBtn.Selectable = false
+	local claimAllHit = UiKit.make("TextButton", { -- the slim pill is the look, this is the touch target
+		Name = "Hit",
+		BackgroundTransparency = 1,
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = claimAllBtn.ZIndex + 3,
+		Selectable = false,
+	}, claimAllBtn)
 
 	-- Mockup split (1068 x 507 content): toolbar 52, list panel from y 61, detail panel 302 wide. Achievements draw their cards bare.
 	local function layout()
@@ -130,14 +156,24 @@ function QuestLog.new(parent, deps)
 		local detailW = math.clamp(math.floor(W * 0.283), 240, 304)
 		local leftW = W - detailW - gap
 		local tbH = math.max(52, Kit.minHit + 6)
-		local top = tbH + (if compact then 2 else 9)
-		local bare = shell:GetTab() == 3
+		local tab = shell:GetTab()
+		local bare = tab == 3
+		local noBar = tab == 1 -- the Quests tab has no search / filter row: the list starts at the top, level with the detail panel
+		local top = if noBar then 4 else tbH + (if compact then 2 else 9)
+		local btnH = CLAIM_ALL_H
+		local footer = 0 -- CLAIM ALL now sits on the list header row, so the list keeps the full height
+		toolbarSlot.Visible = not noBar
 		toolbarSlot.Size = UDim2.fromOffset(leftW, tbH)
 		listPanel.Visible = not bare
 		listPanel.Position = UDim2.fromOffset(0, top)
-		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4)
+		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4 - footer)
 		grid.Position = UDim2.fromOffset(if bare then 0 else 3, top + (if bare then 0 else 3))
-		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - (if bare then 0 else 6))
+		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
+		claimAllBtn.Visible = noBar and claimable > 0
+		-- small, top right of the list frame: on the STORY heading row, clear of the scrollbar gutter
+		claimAllBtn.Position = UDim2.fromOffset(leftW - 3 - 8 - 6 - CLAIM_ALL_W / 2, top + 10 + btnH / 2)
+		claimAllBtn.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH)
+		claimAllHit.Size = UDim2.fromOffset(CLAIM_ALL_W + 8, math.max(btnH, Kit.minHit))
 		detailPanel.Position = UDim2.fromOffset(leftW + gap, 4)
 		detailPanel.Size = UDim2.fromOffset(detailW, H - 8)
 		detailSlot.Size = UDim2.fromOffset(detailW, H - 8)
@@ -173,13 +209,34 @@ function QuestLog.new(parent, deps)
 	local function render()
 		local meta = NetClient.LastMeta
 		local all = QuestLogic.questRows(meta and meta.Quests)
-		rows = QuestLogic.filterQuests(all, query, mode)
+		local open = {}
+		for _, row in all do
+			if not row.Claimed then -- a claimed quest leaves the list
+				table.insert(open, row)
+			end
+		end
+		rows = QuestLogic.filterQuests(open, query, mode)
+		claimable = 0
+		for _, row in rows do
+			if QuestLogic.claimState(row) == "Claim" then
+				claimable += 1
+			end
+		end
+		layout() -- the CLAIM ALL strip comes and goes with `claimable`
 		quests:SetRows(rows)
 		refreshTimers()
 		local pick
 		for _, row in rows do
 			if row.Id == selected then
 				pick = row
+			end
+		end
+		if not pick then -- the detail panel starts on the first row shown: the top Story quest
+			for _, row in rows do
+				if row.Section == "Story" then
+					pick = row
+					break
+				end
 			end
 		end
 		pick = pick or rows[1]
@@ -235,13 +292,10 @@ function QuestLog.new(parent, deps)
 	end
 
 	local function renderTab()
-		local tab = shell:GetTab()
-		if tab == 1 then
+		-- shortcut: Mastery / Achievements are covered by COMING SOON, so they are not built; drop SOON_TABS and call
+		-- renderMastery() / renderAch() here again to bring them back.
+		if shell:GetTab() == 1 then
 			render()
-		elseif tab == 2 then
-			renderMastery()
-		elseif tab == 3 then
-			renderAch()
 		end
 	end
 
@@ -263,15 +317,39 @@ function QuestLog.new(parent, deps)
 		end)
 	end
 
+	-- Sends ClaimQuest for every complete quest in the list, one after another (the server checks each, and the Meta push removes it).
+	local claimingAll = false
+	local function claimAll()
+		if claimingAll then
+			return
+		end
+		claimingAll = true
+		local ids = {}
+		for _, row in rows do
+			if QuestLogic.claimState(row) == "Claim" and not pending[row.Id] then
+				table.insert(ids, row.Id)
+			end
+		end
+		task.spawn(function()
+			for _, id in ids do
+				pending[id] = true
+				if not NetClient.Request("ClaimQuest", id) then
+					pending[id] = nil
+				end
+			end
+			claimingAll = false
+			if shell:IsOpen() then
+				renderTab()
+			end
+		end)
+	end
+
 	-- HOOKS ------------------------------------------------------------------------------------------------
 	hooks = {
 		OnSelect = function(id: string, row) -- default: highlight the row and show it in the detail panel
 			selected = id
 			quests:SetSelected(id)
 			detail:Show(questModel(row, pending[id]))
-		end,
-		OnClaim = function(id: string, row)
-			claim(id, QuestLogic.claimState(row) == "Claim")
 		end,
 		OnAchSelect = function(id: string, item) -- Achievements tab: highlight the cell and show it in the detail panel
 			achSelected = id
@@ -295,9 +373,6 @@ function QuestLog.new(parent, deps)
 	quests:OnSelect(function(id, row)
 		hooks.OnSelect(id, row)
 	end)
-	quests:OnClaim(function(id, row)
-		hooks.OnClaim(id, row)
-	end)
 	achievements:OnSelect(function(id, item)
 		hooks.OnAchSelect(id, item)
 	end)
@@ -313,7 +388,7 @@ function QuestLog.new(parent, deps)
 	detail:OnAction(function(_, model)
 		claim(model.ClaimId, model.Action.Enabled)
 	end)
-	quests:SetEmptyText("No quests found")
+	claimAllHit.Activated:Connect(claimAll)
 	achievements:SetEmptyText("No achievements found")
 	mastery:SetEmptyText("No dice found")
 
@@ -328,13 +403,20 @@ function QuestLog.new(parent, deps)
 		toolbar:SetOptions(if tab == 1 then OPTIONS elseif tab == 3 then ACH_OPTIONS else MASTERY_OPTIONS, default)
 		toolbar:SetCount(nil)
 		layout() -- the Achievements tab draws no list panel
-		quests:SetVisible(tab == 1)
-		mastery:SetVisible(tab == 2)
-		achievements:SetVisible(tab == 3)
 		if tab == 1 then
 			selected = nil
 		end
+		-- Hide all, feed the new tab its rows while it is still hidden, then show it: one rebuild instead of one per resize.
+		quests:SetVisible(false)
+		mastery:SetVisible(false)
+		achievements:SetVisible(false)
+		soon.Visible = SOON_TABS[tab] == true
+		if soon.Visible then
+			detail:Show(nil)
+			return
+		end
 		renderTab()
+		quests:SetVisible(tab == 1)
 	end
 
 	shell:SetTabs({

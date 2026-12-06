@@ -1,5 +1,6 @@
 -- Play menu controller: one Shell (title, close, WORLDS / 1v1 tabs) hosting the Play View.
--- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
+-- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :OpenCoop() :Close() :Toggle() :IsOpen() :Destroy()
+-- CO-OP opens CoopPopup (the party, matchmaking, invites and ready-up live there).
 -- Renders from PlayLogic with NetClient.Last, LastCatalog and LastMeta on open, whenever the phase, best wave or clear state
 -- changes and on every Catalog / Meta push; START sends the guarded Start request, one at a time. CLAIM sends ClaimQuest for
 -- that milestone, once per id until the next Meta (the server re-checks it and re-pushes Meta).
@@ -8,9 +9,12 @@ local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 
 local NetClient = require(script.Parent.Parent.NetClient)
+local CoopLogic = require(script.Parent.CoopLogic)
+local CoopPopup = require(script.Parent.CoopPopup)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
+local Parts = require(script.Parent.Parent.Bag.Parts)
 local View = require(script.Parent.View)
 
 local ACTION = "PlayClose"
@@ -31,9 +35,15 @@ function Play.new(parent, deps)
 		banner = { text = "PLAY" },
 	})
 	local view = View.new(shell.Slots.Content)
+	local coop = CoopPopup.new(shell, { toast = deps.toast })
 	shell:SetTabs({ { Id = "Worlds", Label = "WORLDS" }, { Id = "Ranks", Label = "1v1" } })
+	local soon = Parts.comingSoon(shell.Slots.Content, shell.Slots.Content.ZIndex + 20)
 	shell:OnTab(function(i)
-		view:SetPage(i)
+		-- shortcut: 1v1 shows COMING SOON and its page is never built; call view:SetPage(i) for every tab to bring it back.
+		soon.Visible = i == 2
+		if i == 1 then
+			view:SetPage(i)
+		end
 	end)
 	shell:SetTab(1)
 
@@ -41,7 +51,7 @@ function Play.new(parent, deps)
 	local alive = true
 	local function viewKey(snap)
 		return snap
-			and `{snap.Phase}|{snap.BestWave}|{snap.TrialCleared}|{snap.CanSolo}|{snap.CanCoop}|{snap.CoopReady}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
+			and `{snap.Phase}|{snap.BestWave}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
 				snap.Rating
 			).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
 	end
@@ -61,15 +71,7 @@ function Play.new(parent, deps)
 		view:SetStartState(
 			if blocked or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
 		)
-		view:SetCoopState(
-			if busy
-					or blocked
-					or not snap
-					or not snap.CanCoop
-				then "Disabled"
-				elseif snap.CoopReady then "Waiting"
-				else "Ready"
-		)
+		view:SetCoopState(if CoopLogic.canOpen(snap, blocked == true) then "Ready" else "Disabled")
 		local rating = (snap and snap.Rating) or (NetClient.LastMeta and NetClient.LastMeta.Rating)
 		view:SetDuel(RatingLogic.queueButton(snap, busy, blocked == true, workspace:GetServerTimeNow()), rating)
 	end
@@ -116,22 +118,8 @@ function Play.new(parent, deps)
 			end
 		end)
 	end)
-	view:OnCoop(function(ready)
-		if busy then
-			return
-		end
-		busy = true
-		render()
-		task.spawn(function()
-			local ok = NetClient.Request("CoopReady", ready)
-			busy = false
-			if shell:IsOpen() then
-				if ok and ready then
-					deps.toast("Ready for co-op. Waiting for your partner.")
-				end
-				render()
-			end
-		end)
+	view:OnCoop(function()
+		coop:Open()
 	end)
 	view:OnDuel(function(on)
 		if busy then
@@ -193,6 +181,7 @@ function Play.new(parent, deps)
 	)
 
 	shell:OnClose(function()
+		coop:Hide()
 		ContextActionService:UnbindAction(ACTION)
 		view:SetScroll(0)
 		hud:SetBagMode(false)
@@ -204,7 +193,7 @@ function Play.new(parent, deps)
 		end)
 	)
 
-	self.Shell, self.View, self._conns = shell, view, conns
+	self.Shell, self.View, self._conns, self._coop = shell, view, conns, coop
 	self._kill = function()
 		alive = false
 	end
@@ -217,7 +206,11 @@ function Play.new(parent, deps)
 		hud:SetBagMode(true, "Play")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then
-				shell:Close()
+				if coop:IsOpen() then
+					coop:Hide()
+				else
+					shell:Close()
+				end
 			end
 			return Enum.ContextActionResult.Sink
 		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
@@ -227,6 +220,12 @@ end
 
 function Play:Open()
 	self._open()
+end
+
+-- Opens the Play window with the Co-op popup on top (an accepted invite).
+function Play:OpenCoop()
+	self._open()
+	self._coop:Open()
 end
 
 function Play:Close()
@@ -254,6 +253,7 @@ function Play:Destroy()
 	if self.Shell:IsOpen() then
 		self.Shell:Close() -- unbinds ButtonB and restores the HUD
 	end
+	self._coop:Destroy()
 	self.View:Destroy()
 	self.Shell:Destroy()
 end

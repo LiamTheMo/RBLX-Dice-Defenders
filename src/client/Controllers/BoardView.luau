@@ -3,8 +3,10 @@
 -- in the workspace while a run is playing; between runs players walk the lobby map.
 
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Display = require(ReplicatedStorage.Shared.Display)
@@ -13,6 +15,12 @@ local NetClient = require(script.Parent.NetClient)
 local DiceVisuals = require(script.Parent.Dice.Visuals)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local PortalFx = require(script.Parent.Effects.PortalFx)
+local LockFx = require(script.Parent.Effects.LockFx)
+local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
+local CommonsFx = require(script.Parent.Effects.NewDice.CommonsFx)
+local RareFx = require(script.Parent.Effects.NewDice.RareFx)
+local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
+local DiceWiring = require(script.Parent.Effects.DiceWiring)
 
 local BoardView = {}
 
@@ -87,6 +95,7 @@ local function buildWorld()
 			portal.destroy() -- return pooled meshes before the arena (and their parent) is destroyed
 		end
 		table.clear(portals)
+		LockFx.Clear()
 		arena:Destroy()
 	end
 	root = world()
@@ -109,6 +118,19 @@ local function buildWorld()
 		map:PivotTo(map:GetPivot() + Vector3.new(shift, 0, 0))
 	end
 	map.Parent = arena
+	-- The arena's own sea (a clone of the lobby's, so the match never shows the lobby water): scroll its textures
+	-- exactly like Lobby_v3.Effects.Water does. Tweens die with the cloned textures when the arena is destroyed.
+	local sea = map:FindFirstChild("Water")
+	for name, scroll in { Vfx_WaterTexture = { 24, -1 }, Vfx_WaterCaustics = { 16, 1 } } do
+		local tex = sea and sea:FindFirstChild(name)
+		if tex then
+			TweenService:Create(
+				tex,
+				TweenInfo.new(scroll[1], Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1),
+				{ OffsetStudsU = scroll[2] * tex.StudsPerTileU }
+			):Play()
+		end
+	end
 
 	-- Portals sit on the ends of the route and face the board camera (coop camera when two players share the arena, this seat's camera in a duel).
 	local portalsFolder = Instance.new("Folder")
@@ -254,7 +276,7 @@ end
 
 local function canMerge(a: number, b: number): boolean
 	local x, y = board[a], board[b]
-	return a ~= b and x and y and x.T == y.T and x.P == y.P and x.P <= 6 or false
+	return a ~= b and x and y and x.T == y.T and x.P == y.P and x.P <= 6 and not x.L and not y.L or false
 end
 
 local function refreshPads()
@@ -283,6 +305,74 @@ local function refreshPads()
 	end
 end
 
+-- Per-world look: a map model may carry Lighting properties as attributes (Brightness, Ambient, ClockTime ...) and a
+-- Sky / Atmosphere child. They apply on this client while its arena shows and the lobby's values come back after.
+-- Nothing set: the map just inherits the lobby look. Client-side, so other sessions never see it.
+local LOOK_CLASSES = { "Sky", "Atmosphere" }
+local lookMap: Instance?
+local lookSaved: { [string]: any } = {}
+local lookSwapped: { Instance } = {} -- the lobby's Sky/Atmosphere, parked while the map's own are in use
+local lookAdded: { Instance } = {}
+
+local function restoreLook()
+	for _, inst in lookAdded do
+		inst:Destroy()
+	end
+	for _, inst in lookSwapped do
+		inst.Parent = Lighting
+	end
+	for prop, value in lookSaved do
+		Lighting[prop] = value
+	end
+	lookMap, lookSaved, lookSwapped, lookAdded = nil, {}, {}, {}
+end
+
+local function setLook(map: Instance?)
+	if map == lookMap then
+		return
+	end
+	restoreLook()
+	if map == nil then
+		return
+	end
+	lookMap = map
+	for prop, value in map:GetAttributes() do
+		local ok, current = pcall(function()
+			return Lighting[prop]
+		end)
+		if ok and typeof(current) == typeof(value) then
+			lookSaved[prop] = current
+			Lighting[prop] = value
+		end
+	end
+	for _, class in LOOK_CLASSES do
+		local own = map:FindFirstChildOfClass(class)
+		if own then
+			local old = Lighting:FindFirstChildOfClass(class)
+			if old then
+				old.Parent = nil
+				table.insert(lookSwapped, old)
+			end
+			local copy = own:Clone()
+			copy.Parent = Lighting
+			table.insert(lookAdded, copy)
+		end
+	end
+end
+
+-- The one merge hook for id-keyed cues (each id belongs to one group, so no die plays two). EpicCues and LegendaryFx keep
+-- their own board-snapshot merge cues: they also reset stateful rings / accents and (Legendary) wait for the shrink swap.
+local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean, key: string)
+	local size = DiceVisuals.Size(id)
+	local cf = CFrame.new(cellPosition + Vector3.new(0, size + Layout.PadTop - Layout.Y, 0))
+	if DiceWiring.Merge(id, cf, reduced, size, key) then -- the unified profile's merge replaces the old cue
+		return
+	end
+	for _, group in { CommonsFx, RareFx, MythicSecretFx } do
+		group.Merge(id, cf, reduced, size / 5)
+	end
+end
+
 local function render(snapshot)
 	local previous = board
 	playing = snapshot.Phase == "Playing"
@@ -293,6 +383,7 @@ local function render(snapshot)
 		buildWorld()
 	end
 	arena.Parent = if playing then root else nil
+	setLook(if playing then arena:FindFirstChild("Map") else nil)
 	board = if playing then snapshot.Board or {} else {}
 	local still = SettingsLogic.get("reducedMotion")
 	local now = os.clock()
@@ -309,6 +400,9 @@ local function render(snapshot)
 			end
 			if die.key ~= parts[i] then
 				die.key = parts[i]
+				if before and entry.P > before.P then -- pips grew: a merge landed here
+					mergeCues(entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i)
+				end
 				if not still and before and entry.P > before.P then
 					animateDie(die, now, true, entry)
 				else
@@ -349,13 +443,36 @@ local function render(snapshot)
 			local key = entry.T .. entry.P
 			if die.key ~= key then
 				die.key = key
+				if die.mergeT == entry.T and entry.P > die.mergeP then
+					mergeCues(entry.T, Layout.CellPosition(i, 3 - seat, arenaKey), still, 3 - seat .. ":" .. i)
+				end
+				die.mergeT, die.mergeP = entry.T, entry.P
 				applyDie(die, entry)
 			end
 			die.model.Parent = diceFolder
 		elseif die then
 			die.model.Parent = nil
+			die.mergeT = nil
 		end
 	end
+	local mine, theirs = {}, {}
+	if playing then
+		for i = 1, CELLS do
+			mine[i] = if board[i] and board[i].L then true else nil
+			theirs[i] = if ally and ally[i] and ally[i].L then true else nil
+		end
+	end
+	LockFx.Sync("own", mine, function(cell)
+		return Layout.CellPosition(cell, seat, arenaKey)
+	end)
+	LockFx.Sync("ally", theirs, function(cell)
+		return Layout.CellPosition(cell, 3 - seat, arenaKey)
+	end)
+	LegendaryFx.Sync(board, seat, arenaKey, if playing then snapshot.Wave else nil, true) -- L07..L11 floating accents + merge cues
+	LegendaryFx.Sync(ally, 3 - seat, arenaKey, nil, false)
+	local fx = playing and SettingsLogic.get("projectileEffects") -- unified dice holds: accents, auras, links, timers
+	DiceWiring.Board(seat, if fx then board else nil, { arena = arenaKey, wave = snapshot.Wave, own = true })
+	DiceWiring.Board(3 - seat, if fx then ally else nil, { arena = arenaKey })
 	refreshPads()
 end
 
@@ -410,7 +527,7 @@ local function onInput(input: InputObject, processed: boolean)
 	end
 	local point = groundPoint(input.Position)
 	local cell = point and cellAt(point)
-	if cell and board[cell] then
+	if cell and board[cell] and not board[cell].L then -- a die locked by a boss cannot be dragged
 		dragging = { from = cell, input = input }
 		selected = cell -- lifts the die and lights up the dice it can merge with
 		refreshPads()
@@ -447,8 +564,83 @@ local function onInputEnded(input: InputObject)
 	end
 end
 
+-- Tutorial: the first two cells that can merge, and a die's on-screen square (viewport px) to spotlight.
+function BoardView.MergePair(): (number?, number?)
+	for a = 1, CELLS do
+		for b = a + 1, CELLS do
+			if canMerge(a, b) then
+				return a, b
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Tutorial: outlines the two dice themselves (call every frame while the step shows; it clears itself a moment after the last call).
+local tutHighlights: { [number]: Highlight } = {}
+local tutToken = 0
+local function clearTutorial()
+	for cell, h in tutHighlights do
+		h:Destroy()
+		tutHighlights[cell] = nil
+	end
+end
+function BoardView.HighlightPair(a: number, b: number)
+	tutToken += 1
+	local token = tutToken
+	for cell, h in tutHighlights do
+		if cell ~= a and cell ~= b or not h.Parent then
+			h:Destroy()
+			tutHighlights[cell] = nil
+		end
+	end
+	for _, cell in { a, b } do
+		local die = dice[cell]
+		if die and die.model.Parent and not tutHighlights[cell] then
+			local h = Instance.new("Highlight")
+			h.Adornee = die.model
+			h.FillColor = Color3.fromRGB(255, 205, 60)
+			h.FillTransparency = 0.65
+			h.OutlineColor = Color3.fromRGB(255, 205, 60)
+			h.OutlineTransparency = 0
+			h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			h.Parent = die.model
+			tutHighlights[cell] = h
+		end
+	end
+	task.delay(0.25, function()
+		if token == tutToken then
+			clearTutorial()
+		end
+	end)
+end
+
+function BoardView.DieRect(cell: number): (Vector2?, Vector2?)
+	local die, camera = dice[cell], workspace.CurrentCamera
+	if not (die and camera and die.model.Parent) then
+		return nil, nil
+	end
+	local at = die.part.Position
+	local screen, visible = camera:WorldToViewportPoint(at)
+	if not visible then
+		return nil, nil
+	end
+	local edge = camera:WorldToViewportPoint(at + camera.CFrame.RightVector * (die.part.Size.X * 0.7))
+	local r = math.max(math.abs(edge.X - screen.X), 22)
+	return Vector2.new(screen.X - r, screen.Y - r), Vector2.new(2 * r, 2 * r)
+end
+
 function BoardView.Start()
 	buildWorld()
+	DiceWiring.setWorld({
+		dieAt = function(side: number, cell: number): BasePart?
+			local die = if side == seat then dice[cell] else allyDice[cell]
+			return if die and die.model.Parent then die.part else nil
+		end,
+	})
+	for typeId in Display.Dice do
+		DiceVisuals.Warm(typeId) -- fetch every die model and top texture now, so a die never pops in half-drawn
+	end
 	RunService.RenderStepped:Connect(stepAnimations)
 	UserInputService.InputBegan:Connect(onInput)
 	UserInputService.InputChanged:Connect(onInputChanged)

@@ -9,10 +9,17 @@ local SoundService = game:GetService("SoundService")
 local Display = require(ReplicatedStorage.Shared.Display)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local EnemyRig = require(script.Parent.EnemyRig)
+local BossAbilityPlayer = require(script.Parent.BossAbilityPlayer)
 local NetClient = require(script.Parent.NetClient)
-local CommonProjectiles = require(script.Parent.Effects.CommonProjectiles)
+local Projectiles = require(script.Parent.Effects.Projectiles)
 local RarityEffects = require(script.Parent.Effects.RarityEffects)
+local DiceWiring = require(script.Parent.Effects.DiceWiring)
+local DiceVisuals = require(script.Parent.Dice.Visuals)
 local DamageText = require(script.Parent.Effects.DamageText)
+local RareFx = require(script.Parent.Effects.NewDice.RareFx)
+local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
+local EpicCues = require(script.Parent.Effects.NewDice.EpicCues)
+local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 local EnemyView = {}
@@ -20,6 +27,7 @@ local EnemyView = {}
 local SIZES = { Grunt = 2.4, Runner = 1.8, Brute = 3.4, Boss = 7 }
 local TRACER_MAX = 40
 local TRACER_SECONDS = 0.12
+local GROUND_Y = Layout.Y - 0.8 + 0.05 -- flat dice-effect layers sit just over the route cap (Projectiles GROUND_Y)
 
 local HIT_SOUND_IDS = {
 	137084730581181,
@@ -37,9 +45,24 @@ local tracerFolder: Folder
 local chronoCells
 local chronoSeat, chronoPlayerCount
 
+-- Spawn pop-in: the same ease-out expand the board dice use (BoardView MIN_DIE_SCALE / EXPAND_TIME).
+local MIN_SCALE = 0.001
+local EXPAND_TIME = 0.25
+
+local function setScale(e, s: number)
+	if e.rig then
+		e.rig.model:ScaleTo(s)
+	else
+		e.part.Size = Vector3.one * e.size * s
+	end
+	e.scale = s
+end
+
 local function remove(id: number)
 	local e = enemies[id]
 	if e then
+		RareFx.ClearEnemy(e) -- hex marks back to the pool
+		Projectiles.CancelTarget(e.part) -- shots still in the air at a gone enemy vanish with it
 		e.part:Destroy()
 		enemies[id] = nil
 	end
@@ -51,13 +74,37 @@ local function clear()
 	end
 end
 
+-- Shots land on the server's flight clock: until then their damage is "in the air" and the bar still counts it.
+-- Lands the shots whose time has come (damage number, bar drop); a killed enemy leaves when the landed damage has
+-- used up its hit points, which also drops every shot still flying at it (a closer die landed the lethal hit first).
+local function settle(id: number, e, now: number)
+	local flying = e.flying
+	for i = #flying, 1, -1 do
+		local shot = flying[i]
+		if shot.at <= now then
+			table.remove(flying, i)
+			DamageText.Add(id, e.part.Position, shot.amount, shot.critical)
+		end
+	end
+	local airborne = 0
+	for _, shot in flying do
+		airborne += shot.amount
+	end
+	local hp = math.max(0, e.hp - e.over + airborne)
+	e.fill.Size = UDim2.fromScale(math.clamp(hp / e.maxHp, 0, 1), 1)
+	e.hpText.Text = DamageText.Format(math.ceil(hp))
+	if e.dead and (hp <= 0 or #flying == 0) then
+		remove(id)
+	end
+end
+
 local function spawn(record)
 	if enemies[record.Id] then
 		return
 	end
 	local size = SIZES[record.Kind] or 2.4
-	local style = Display.Enemies[record.Kind]
-	local height = EnemyRig.Height(record.Kind) -- nil: no rigged model, keep the cube
+	local style = Display.Enemies[record.Variant or record.Kind] or Display.Enemies[record.Kind]
+	local height = EnemyRig.Height(record.Kind, record.Variant) -- nil: no rigged model, keep the cube
 	if height then
 		size = height
 	end
@@ -75,7 +122,7 @@ local function spawn(record)
 		record.Seat,
 		record.Arena or record.PlayerCount
 	) + Vector3.yAxis * (size / 2)
-	local rig = if height then EnemyRig.New(record.Kind, p) else nil
+	local rig = if height then EnemyRig.New(record.Kind, p, record.Variant, record.Arena or record.PlayerCount) else nil
 	if rig then
 		p.Transparency = 1 -- the invisible box only carries the health bar and the hit position
 	end
@@ -116,11 +163,23 @@ local function spawn(record)
 		speed = record.Speed,
 		maxHp = record.MaxHp,
 		hp = record.Hp,
+		over = 0, -- hp the counted shots overshoot 0 by (the server clamps Hp at 0)
+		flying = {}, -- { at = server time of landing, amount, critical } per shot still in the air
+		dead = false, -- the server removed it; it leaves once the shots that kill it have landed
 		lift = size / 2,
 		rig = rig,
+		variant = record.Variant,
+		kind = record.Kind,
 		seat = record.Seat,
 		playerCount = record.Arena or record.PlayerCount, -- the layout arena key
+		size = size,
+		scale = 1,
+		born = if SettingsLogic.get("reducedMotion") then nil else os.clock(),
 	}
+	local e = enemies[record.Id]
+	if e.born then
+		setScale(e, MIN_SCALE)
+	end
 end
 
 local function tracer()
@@ -189,18 +248,36 @@ local function fire(record)
 	if e == nil then
 		return
 	end
-	if record.Damage then
-		DamageText.Add(record.Id, e.part.Position, record.Damage, record.Critical)
-	end
 	local effectsEnabled = SettingsLogic.get("projectileEffects")
+	if record.Damage then
+		if effectsEnabled and record.Flight then
+			table.insert(e.flying, {
+				at = workspace:GetServerTimeNow() + record.Flight,
+				amount = record.Damage,
+				critical = record.Critical,
+			})
+		else
+			DamageText.Add(record.Id, e.part.Position, record.Damage, record.Critical)
+		end
+	end
+	if record.Hx and not (effectsEnabled and Projectiles.Owns(record, "Hx")) then -- R06 Hex: stacks after this hit, shown when the shot lands (the new status replaces it)
+		RareFx.HexMark(e, record.Hx, if effectsEnabled then record.Flight else nil, SettingsLogic.get("reducedMotion"))
+	end
+	if record.Ecl and effectsEnabled and not Projectiles.Owns(record, "Ecl") then -- M02 Eclipse boosted this shot: red "+50%" glow ("+25%" bosses) once it lands
+		MythicSecretFx.Boost(e, SettingsLogic.get("reducedMotion"), record.Flight)
+	end
 	local handled, hasImpact
 	if effectsEnabled then
 		handled, hasImpact =
-			CommonProjectiles.Fire(tracerFolder, e, record, SettingsLogic.get("reducedMotion"), playHitSound)
+			Projectiles.Fire(tracerFolder, e, record, SettingsLogic.get("reducedMotion"), playHitSound, enemies)
 	end
 	if not hasImpact then
 		playHitSound()
 	end
+	if effectsEnabled then
+		DiceWiring.Record(record) -- per-die cue fields of the new profiles (Reap, Sk, Gw, Tt, Nx, Sh ...)
+	end
+	LegendaryFx.OnRecord(record, e) -- L07..L11 trigger / status cues from the F-record fields (and Id = 0 markers via onBatch)
 	if handled or not effectsEnabled then
 		return
 	end
@@ -219,39 +296,96 @@ local function fire(record)
 	t.untilTime = os.clock() + TRACER_SECONDS
 end
 
+-- The single dispatch for Id = 0 marker records (they have no enemy: fire() ignores them). Each handler is gated by
+-- record.Type, so a marker reaches exactly one: L10/L11 Pq Pr Va (LegendaryFx), M02/S02 Ec0 Dm (MythicSecretFx). E13 Mp and
+-- E14 Su markers are drawn by EpicCues' own Enemies listener, which also ignores every other type.
+local function onMarker(record)
+	LegendaryFx.OnRecord(record, nil)
+	if SettingsLogic.get("projectileEffects") then
+		MythicSecretFx.Marker(record, SettingsLogic.get("reducedMotion"), enemies)
+		if not DiceWiring.Record(record) then -- E02 / E03 / L02 and the Id = 0 cues of the new profiles
+			Projectiles.Marker(tracerFolder, record, SettingsLogic.get("reducedMotion"), enemies)
+		end
+	end
+end
+
 local function onBatch(batch)
 	for _, record in batch.S or {} do
 		spawn(record)
 	end
+	-- F before H: a shot is in the air before the bar learns the server's new hp, and the projectile still
+	-- leads a target that is alive on screen.
+	for _, record in batch.F or {} do
+		fire(record)
+		if record.Id == 0 then
+			onMarker(record)
+		end
+	end
+	local now = workspace:GetServerTimeNow()
 	for _, record in batch.H or {} do
 		local e = enemies[record.Id]
 		if e then
-			e.hp = record.Hp
-			e.fill.Size = UDim2.fromScale(math.clamp(record.Hp / e.maxHp, 0, 1), 1)
-			e.hpText.Text = DamageText.Format(math.ceil(record.Hp))
+			e.hp, e.over = record.Hp, record.Over or 0
 			if record.Speed and record.SpawnAt then
 				e.speed, e.spawnAt = record.Speed, record.SpawnAt
 			end
+			settle(record.Id, e, now)
 		end
 	end
-	for _, record in batch.F or {} do
-		fire(record)
+	for _, record in batch.A or {} do
+		local e = enemies[record.Id]
+		if e then
+			BossAbilityPlayer.On(e, record)
+		end
 	end
 	for _, record in batch.R or {} do
-		remove(record.Id)
+		local e = enemies[record.Id]
+		if e and record.Why == "Kill" then
+			RareFx.Kill(e, record, NetClient.Last and NetClient.Last.Seat or 1, SettingsLogic.get("reducedMotion")) -- R07 Tithe
+			if SettingsLogic.get("projectileEffects") then
+				Projectiles.Kill(
+					record,
+					e,
+					enemies,
+					SettingsLogic.get("reducedMotion"),
+					tracerFolder,
+					NetClient.Last and NetClient.Last.Seat or 1
+				) -- R04 poison spread
+			end
+			e.dead = true
+			settle(record.Id, e, now)
+		else
+			remove(record.Id)
+		end
 	end
 end
 
 local function onFrame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	local still = SettingsLogic.get("reducedMotion")
-	for _, e in enemies do
+	for id, e in enemies do
+		if #e.flying > 0 then
+			settle(id, e, now)
+			if not enemies[id] then
+				continue
+			end
+		end
 		local dist = e.speed * (now - e.spawnAt)
 		local p = Layout.PositionAt(dist, e.seat, e.playerCount)
-		e.part.Position = p + Vector3.new(0, e.lift, 0)
+		if e.born then
+			local t = math.min(1, (os.clock() - e.born) / EXPAND_TIME)
+			setScale(e, 1 - (1 - MIN_SCALE) * (1 - t) ^ 2)
+			if t == 1 then
+				e.born = nil
+			end
+		end
+		-- a rig's invisible box keeps its full size (health bar, hit point); only a cube grows from the ground
+		e.part.Position = p + Vector3.new(0, e.lift * (if e.rig then 1 else e.scale), 0)
 		if e.rig then
 			local ahead = Layout.PositionAt(dist + 1, e.seat, e.playerCount)
-			EnemyRig.Step(e.rig, dist, p, ahead, still)
+			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
+			local override = if e.ability and not still then BossAbilityPlayer.Pose(e, now) else nil
+			EnemyRig.Step(e.rig, dist, p, ahead, still, override)
 		end
 	end
 	local clock = os.clock()
@@ -261,7 +395,8 @@ local function onFrame(dt: number)
 		end
 	end
 	local reducedMotion = SettingsLogic.get("reducedMotion")
-	CommonProjectiles.Step(dt, reducedMotion)
+	Projectiles.Step(dt, reducedMotion)
+	LegendaryFx.Step(dt, reducedMotion)
 	RarityEffects.StepStatus(now, reducedMotion)
 	DamageText.Step(dt, reducedMotion)
 	if chronoCells then
@@ -270,7 +405,9 @@ local function onFrame(dt: number)
 end
 
 local function clearEffects()
-	CommonProjectiles.Clear()
+	Projectiles.Clear()
+	LegendaryFx.Clear()
+	MythicSecretFx.Clear()
 	RarityEffects.ClearStatus()
 	DamageText.Clear()
 	for _, t in tracers do
@@ -311,6 +448,80 @@ function EnemyView.Start()
 	tracerFolder.Parent = root
 
 	DamageText.Start(root)
+	DiceWiring.setWorld({
+		parent = tracerFolder,
+		reduced = function()
+			return SettingsLogic.get("reducedMotion")
+		end,
+		size = DiceVisuals.Size,
+		cols = Layout.COLS,
+		enemy = function(id: number)
+			return enemies[id]
+		end,
+		cellCf = function(side: number, cell: number, arenaKey, up: number)
+			local c = Layout.CellPosition(cell, side, arenaKey)
+			return CFrame.new(c.X, Layout.PadTop + up, c.Z)
+		end,
+		atPart = function(part: BasePart)
+			return CFrame.new(part.Position)
+		end,
+		ground = function(part: BasePart)
+			return CFrame.new(part.Position.X, GROUND_Y, part.Position.Z)
+		end,
+		mid = function(a: BasePart, b: BasePart)
+			return CFrame.new((a.Position + b.Position) / 2)
+		end,
+		lookAt = function(a: BasePart, b: BasePart)
+			return CFrame.lookAt(a.Position, b.Position)
+		end,
+		centroid = function(parts)
+			local sum = Vector3.zero
+			for _, part in parts do
+				sum += part.Position
+			end
+			local mean = sum / math.max(#parts, 1)
+			return CFrame.new(mean.X, GROUND_Y, mean.Z)
+		end,
+		lane = function(side: number, arenaKey)
+			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+			for _, p in Layout.Path(side, arenaKey) do
+				x0, x1, z0, z1 = math.min(x0, p.X), math.max(x1, p.X), math.min(z0, p.Z), math.max(z1, p.Z)
+			end
+			return {
+				centre = CFrame.new((x0 + x1) / 2, GROUND_Y, (z0 + z1) / 2),
+				length = Layout.PathLength,
+				segments = function(n: number) -- n evenly spaced flat cframes along the lane, facing down it
+					local out = {}
+					for j = 1, n do
+						local at = Layout.PathLength * (j - 0.5) / n
+						local here = Layout.PositionAt(at, side, arenaKey)
+						local ahead = Layout.PositionAt(at + 1, side, arenaKey)
+						table.insert(
+							out,
+							CFrame.lookAt(
+								Vector3.new(here.X, GROUND_Y, here.Z),
+								Vector3.new(ahead.X, GROUND_Y, ahead.Z)
+							)
+						)
+					end
+					return out
+				end,
+			}
+		end,
+		victims = function(record)
+			local duel = Layout.ArenaOf(record.Arena or record.PlayerCount) == "Duel"
+			local out = {}
+			for _, e in enemies do
+				if e.part.Parent and not e.dead and not (duel and e.seat ~= (record.Seat or 1)) then
+					table.insert(out, e.part)
+				end
+			end
+			return out
+		end,
+	})
+	LegendaryFx.SetLookup(function(id: number)
+		return enemies[id]
+	end)
 	NetClient.Enemies:Connect(onBatch)
 	NetClient.State:Connect(function(snapshot)
 		chronoCells = if snapshot.Phase == "Playing" then snapshot.ChronoCells else nil
@@ -318,6 +529,10 @@ function EnemyView.Start()
 		if SettingsLogic.get("projectileEffects") then
 			RarityEffects.SetChronoAllies(tracerFolder, chronoCells, chronoSeat, chronoPlayerCount)
 		end
+		MythicSecretFx.Sync( -- M02/S02 board accents (rings, timer arc, countdown skull); nil clears
+			if SettingsLogic.get("projectileEffects") then snapshot else nil,
+			SettingsLogic.get("reducedMotion")
+		)
 		if snapshot.Phase ~= "Playing" then
 			clear()
 			clearEffects()
@@ -335,10 +550,11 @@ function EnemyView.Start()
 				clearEffects()
 			end
 		elseif id == "reducedMotion" and value then
-			CommonProjectiles.Clear(true)
+			Projectiles.Clear(true)
 		end
 	end)
 	RunService.RenderStepped:Connect(onFrame)
+	EpicCues.Start(enemies) -- E11..E14 trigger / status / merge cues (own Enemies + State listeners)
 end
 
 return EnemyView

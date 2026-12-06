@@ -64,13 +64,22 @@ function Board.Summon(board: { any }, cell: any, typeId: any, id: number): (bool
 end
 
 -- Code IllegalMerge for anything outside: both cells occupied, from ~= to, same
--- type, same pip, pip <= 6.
+-- type, same pip, pip <= 6, neither die locked by a boss.
 function Board.CheckMerge(board: { any }, from: any, to: any): (boolean, string?)
 	if not (Validate.IsInt(from, 1, Balance.BoardCells) and Validate.IsInt(to, 1, Balance.BoardCells)) then
 		return false, "IllegalMerge"
 	end
 	local a, b = board[from], board[to]
-	if from == to or not a or not b or a.type ~= b.type or a.pip ~= b.pip or a.pip >= Board.MAX_PIP then
+	if
+		from == to
+		or not a
+		or not b
+		or a.type ~= b.type
+		or a.pip ~= b.pip
+		or a.pip >= Board.MAX_PIP
+		or a.lockedBy
+		or b.lockedBy
+	then
 		return false, "IllegalMerge"
 	end
 	return true, nil
@@ -89,6 +98,11 @@ function Board.Merge(board: { any }, from: any, to: any, newType: any): (boolean
 	die.pip += 1
 	die.type = newType
 	die.hits = 0
+	die.mirror, die.nextAt, die.rifts = nil, nil, nil -- a new type starts with fresh ability state
+	-- merge ends per-die effects of the old type (Tether set, Eclipse window/clock, Doomsday countdown, Surge buff, Mint hold, web)
+	die.tether, die.web, die.mintHold = nil, nil, nil
+	die.eclNext, die.eclOn, die.eclOff, die.eclBonus, die.eclBoss, die.doomAt = nil, nil, nil, nil, nil, nil
+	die.surgeFrom, die.surgeUntil, die.surgeSpeed = nil, nil, nil
 	board[from] = false
 	return true, nil
 end

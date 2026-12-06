@@ -1,14 +1,13 @@
--- Roll menu view: featured dice | rarity chances, pity row and the two ROLL buttons, drawn inside the shared shell's content slot.
+-- Roll menu view: featured dice | rarity chances, pity row and the three ROLL buttons, drawn inside the shared shell's content slot.
 -- Visual only: no NetClient, no game data. Design px under the shell's UIScale; the slot's Size offset picks the layout.
 -- View.new(slot) -> :SetPool("Standard"|"Event") :SetFeatured({ [1..3] = {Id, Rarity, Name}? }, title?) :SetOdds(RollLogic.oddsRows)
 --   :SetPity({Count, Max, Rarity}) :SetButtons({ {Count, Price, Enabled} x2 }) :SetNotice("gems"|"region"?) :OnRoll(cb(count)) :OnInfo(cb()) :Destroy()
--- :SetRolling({ Count, Still }?) shows the placeholder roll animation (neutral dice, grey buttons) until nil; :SetPop(bool) fades the next result tiles in.
--- shortcut: placeholder roll animation, replace with real VFX later
+-- :SetRolling({ Count, Max }?) greys the buttons ("ROLLING...") until nil; the roll itself plays as the 3D cutscene. The featured panel is static: a roll never changes it (the reveal popup shows the result).
 -- Setters only store state; one deferred rebuild draws it (also on every slot size change).
 -- One layout path (plan 1672x941 design: content 1068 x 507): vertical sizes scale by f = H / 507 (0.5 .. 1), horizontal ones by W / 1068,
 -- text never drops under 14 real px; under the f floor the stack scrolls. Panels / rows / chip / bar are Chrome (code), art is whole.
 
-local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
@@ -27,7 +26,7 @@ local NOTICE =
 	{ -- chip text of a disabled button, longest first: the first that fits the chip at the 14 real px floor is used
 		gems = { "Not enough Gems", "Need Gems", "Gems" },
 		region = { "Not in your region", "Region locked", "N/A" },
-		starter = { "Starter rolls are single", "Single roll", "N/A" },
+		starter = { "Use ROLL MAX", "ROLL MAX", "N/A" },
 	} -- chip text of a disabled button; the toast carries the full sentence
 -- Row colours sampled from the mockup: { top, bottom, rim }.
 local function rgb(r, g, b)
@@ -57,9 +56,7 @@ local BUTTON = {
 local DISABLED = { rgb(91, 90, 104), rgb(54, 52, 63), rgb(151, 150, 167), rgb(30, 30, 34) }
 local GEM_YELLOW = Color3.fromRGB(254, 229, 1)
 
-local function round(n: number): number
-	return math.floor(n + 0.5)
-end
+local round = UiKit.round
 
 local function aspect(rec): number
 	return rec.Ink.Width / rec.Ink.Height
@@ -163,6 +160,25 @@ function View:_drawFeatured(L, z: number)
 	local plateH = round(42 * f)
 	local plateTop = round(12 * f)
 	heading(panel, L, if self._rolling then ROLLING else self._featuredTitle, Pw / 2, plateTop, plateH, z + 1)
+	self._timer = nil
+	if self._period and self._featuredTitle == "FEATURED DICE" and not self._rolling then
+		local edge = round(14 * f)
+		local plateW = math.min(plateH, (Pw - 18) / aspect(RollSprites.HeaderPlate)) * aspect(RollSprites.HeaderPlate)
+		self._timer = label(panel, L, { -- countdown to the next banner, top left corner, clear of the title plate
+			Name = "BannerTimer",
+			Text = "",
+			Base = 22,
+			Plain = "Changes in 29:59",
+			AX = 0,
+			X = edge,
+			Y = plateTop + plateH / 2,
+			W = math.max(60, math.min(round(224 * f), (Pw - plateW) / 2 - edge - 6)),
+			H = round(30 * f),
+			Color = Color3.fromRGB(255, 214, 102), -- gold, matches the plate diamonds
+			Z = z + 1,
+		})
+		self:_updateTimer()
+	end
 	local list = self._featuredIds
 	local last, hole = 0, false
 	for i = 1, 3 do
@@ -184,36 +200,10 @@ function View:_drawFeatured(L, z: number)
 	local function cx(i: number): number
 		return Pw / 2 + (i - (n + 1) / 2) * pitch
 	end
-	if self._rolling then -- placeholder: three NEUTRAL dice (never a rarity or die id) tumble until the result arrives
-		for i = 1, 3 do
-			local x = Pw / 2 + (i - 2) * 0.31 * Pw
-			local h = dieS * 0.7
-			local d = whole(panel, RollSprites.Die1, "RollingDie", x, dieCy, h, z + 2)
-			if not self._rolling.Still then
-				local spin = TweenService:Create(
-					d,
-					TweenInfo.new(0.7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
-					{ Rotation = 360 }
-				)
-				local hop = TweenService:Create(
-					d,
-					TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, (i - 1) * 0.08),
-					{ Position = d.Position - UDim2.fromOffset(0, round(h * 0.15)) }
-				)
-				table.insert(self._tweens, spin)
-				table.insert(self._tweens, hop)
-				spin:Play()
-				hop:Play()
-			end
-		end
-		return
-	end
-	local pop = self._pop
-	self._pop = false
 	for i = 1, 3 do
 		local item = list[i]
 		if item == nil then
-			continue -- an empty slot (a single roll result sits in the middle)
+			continue -- an empty slot
 		end
 		local x = cx(i)
 		-- the die's own art (Sprites.DieArt, else the roll glyph tinted with its colour, as the Bag DICE tab)
@@ -221,16 +211,6 @@ function View:_drawFeatured(L, z: number)
 		local art, tint = QuestLogic.dieArt(item.Id)
 		Draw.icon(die, art, x, dieCy, dieS, dieS)
 		die.ImageColor3 = tint or Color3.new(1, 1, 1)
-		if pop then -- placeholder reveal: the die fades in (SetPop is never set under Reduced Motion)
-			die.ImageTransparency = 1
-			local t = TweenService:Create(
-				die,
-				TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ ImageTransparency = 0 }
-			)
-			table.insert(self._tweens, t)
-			t:Play()
-		end
 		local word = string.upper(item.Rarity)
 		label(panel, L, {
 			Name = "DieName" .. i,
@@ -386,14 +366,14 @@ function View:_drawPity(L, z: number, y: number)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill.Gloss)
 	if pity then
 		local color = Parts.RarityColor[pity.Rarity] or Color3.new(1, 1, 1)
-		local plain = `{pity.Rarity} guarantee`
+		local plain = `{pity.Rarity} pity`
 		local textY = H * 0.33
 		local count = RollLogic.pityText(pity.Count, pity.Max)
 		local countW = math.ceil(Parts.measure(count, math.max(round(28 * f), L.tmin))) + 6
 		label(panel, L, {
 			Name = "PityText",
 			Text = plain,
-			Rich = `<font color="#{color:ToHex()}">{pity.Rarity}</font> guarantee`,
+			Rich = `<font color="#{color:ToHex()}">{pity.Rarity}</font> pity`,
 			Plain = plain,
 			Base = 28,
 			AX = 0,
@@ -450,10 +430,11 @@ function View:_drawButtons(L, z: number, y: number)
 		Draw.icon(die, d, bwi * 0.18, bh / 2, dw, dh)
 		die.ImageColor3 = if on then Color3.new(1, 1, 1) else rgb(190, 190, 203)
 		local cx = bwi * 0.64
-		local busy = rolling and (if isMax then rolling.Max == true else rolling.Max ~= true and rolling.Count == st.Count)
+		local busy = rolling
+			and (if isMax then rolling.Max == true else rolling.Max ~= true and rolling.Count == st.Count)
 		local text = if busy
 			then ROLLING
-			elseif isMax then (if st.Count > 1 then `ROLL MAX x{st.Count}` else "ROLL MAX")
+			elseif isMax then (if RollLogic.maxUsable(st.Count) then `ROLL MAX x{st.Count}` else "ROLL MAX")
 			else `ROLL {st.Count}`
 		label(btn, L, {
 			Name = "Label",
@@ -612,8 +593,8 @@ function View.new(slot)
 	self._conns, self._connsBuild = {}, {}
 	self._pool = "Standard"
 	self._featuredIds, self._featuredTitle, self._rows, self._pity = {}, "FEATURED DICE", {}, nil
+	self._tweens = {}
 	self._buttonState = {}
-	self._tweens, self._pop = {}, false
 	local scroll = make("ScrollingFrame", {
 		Name = "RollView",
 		BackgroundTransparency = 1,
@@ -672,6 +653,17 @@ function View.new(slot)
 	end
 	self._rebuild = rebuild
 	table.insert(self._conns, slot:GetPropertyChangedSignal("Size"):Connect(rebuild))
+	local acc = 0
+	table.insert(
+		self._conns,
+		RunService.Heartbeat:Connect(function(dt) -- the banner countdown ticks about once a second
+			acc += dt
+			if acc >= 0.5 then
+				acc = 0
+				self:_updateTimer()
+			end
+		end)
+	)
 	rebuild()
 	return self
 end
@@ -679,6 +671,19 @@ end
 function View:SetPool(pool: string)
 	self._pool = pool
 	self._rebuild()
+end
+
+-- Seconds between banner changes (Catalog.Roll.FeaturedPeriod); the server rotates on multiples of it from the epoch.
+function View:SetBannerPeriod(period: number?)
+	self._period = if type(period) == "number" and period > 0 then period else nil
+end
+
+function View:_updateTimer()
+	local timer, period = self._timer, self._period
+	if timer and timer.Parent and period then
+		local left = math.ceil(period - workspace:GetServerTimeNow() % period)
+		timer.Text = string.format("Changes in %d:%02d", left // 60, left % 60)
+	end
 end
 
 function View:SetFeatured(list, title: string?)
@@ -729,10 +734,6 @@ end
 function View:SetRolling(state)
 	self._rolling = state
 	self._rebuild()
-end
-
-function View:SetPop(on: boolean)
-	self._pop = on
 end
 
 function View:OnRoll(cb)

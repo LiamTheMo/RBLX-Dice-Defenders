@@ -85,6 +85,7 @@ local coalescer = DamageText.newCoalescer()
 local folder: Folder?
 local pool = {} -- { part, label, stroke, scale, age, life, crit, still, base, live }
 local liveCount = 0
+local flip = {} -- enemy id -> +1 / -1, last side used
 
 local function build()
 	local part = Instance.new("Part")
@@ -151,7 +152,9 @@ local function show(entry: Entry, reducedMotion: boolean)
 	stroke.Thickness = if entry.crit then 3 else 1.5
 	stroke.Transparency = 0
 	n.scale.Scale = if entry.crit and not reducedMotion then DamageText.POP_FROM else 1
-	n.base = entry.pos + Vector3.new((math.random() - 0.5) * 1.2, 0, (math.random() - 0.5) * 1.2)
+	-- alternate sides per enemy instead of random x/z: random offsets made one enemy's numbers hop around
+	flip[entry.id] = -(flip[entry.id] or 1)
+	n.base = entry.pos + Vector3.new(flip[entry.id] * 0.5, 0, 0)
 	n.part.Position = n.base
 	n.part.Parent = folder
 end
@@ -192,6 +195,7 @@ end
 -- Arena torn down or effects reset: drop pending numbers and hide live ones. Pooled instances are kept.
 function DamageText.Clear()
 	coalescer.Clear()
+	table.clear(flip)
 	for _, n in pool do
 		if n.live then
 			release(n)

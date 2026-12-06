@@ -1,5 +1,5 @@
 --!strict
--- Remote names under ReplicatedStorage.Remotes (docs/MVP.md, "Remotes").
+-- Remote names under ReplicatedStorage.Remotes (docs/_archive/MVP.md, "Remotes").
 -- Function = RemoteFunction (client -> server intent, returns (ok, code?));
 -- Event = RemoteEvent (server -> client). Nothing else is shared with clients
 -- except Core/Loader, Core/Signal, Layout, Display and SettingsDefs.
@@ -15,21 +15,31 @@ Remotes.Kinds = table.freeze({
 	ClaimQuest = "Function", -- (seq, questId)
 	RedeemCode = "Function", -- (seq, code)
 	SaveSettings = "Function", -- (seq, patch): {[settingId] = value}, cleaned against Shared/SettingsDefs
-	BagAction = "Function", -- (seq, action, id, qty): Sell/Use/Lock/Unlock/Equip/Unequip (Rules/Bag)
+	BagAction = "Function", -- (seq, action, id, qty): Sell/Use/Tablet/Equip/Unequip (Rules/Bag)
 	Roll = "Function", -- (seq, pool, count): paid random dice (Rules/Roll); odds, prices and pity stay on the server
+	LoadingDone = "Function", -- (seq): the client's loading screen is gone; the server spawns its character (Services/LoadingService)
+	Telemetry = "Function", -- (seq, key): a client funnel moment, key in Analytics.ClientKeys (Services/TelemetryService)
 	Buy = "Function", -- (seq, offerId): a Gold or Gems Shop offer (Rules/Shop); price and grant stay on the server
 	UpgradeDie = "Function", -- (seq, dieId): spend spare copies of that die for +1 level (Rules/Upgrade); the client never sends a level, copies or cost
 	PowerUp = "Function", -- (seq, dieId): in-match Power Up of one die type of the deck (Rules/Match.TryPowerUp); MP, tier and cost stay on the server
 	AdminAction = "Function", -- (seq, action, userId, kind, id, quantity)
+	AdminGift = "Function", -- (seq, kind, id, quantity): admin only; a gift for every player on every server (Rules/Gift); codes Forbidden, Cooldown, TooManyActive, Busy, Unavailable, BadGift
+	AdminRoll = "Function", -- (seq, userId, rarity, count): admin only; the next `count` Roll results of a player in THIS server are `rarity` (0 clears); memory only, gone when they leave; codes Forbidden, NotInServer
 	CoopReady = "Function", -- (seq, ready)
-	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable
+	PartyAction = "Function", -- (seq, action, arg): Co-op party (Rules/Party.ACTIONS, Services/PartyService): Create/Leave (arg false), Join (code), Invite/Accept/Decline (userId), Search (boolean); codes WrongPhase, BadCode, OwnCode, PartyFull, NotLeader, NotInServer, AlreadyInParty, InviteExpired, Cooldown, Unavailable, FinishStarterRolls, BadDeck
+	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable, Cooldown
 	Surrender = "Function", -- (seq): give up the live Duel (Rules/Match.Surrender); codes WrongPhase, NotInDuel
 	LeaveDuel = "Function", -- (seq): leave a Duel server back to the public lobby; codes NotInDuel, WrongPhase, Unavailable
 	TutorialAction = "Function", -- (seq, action, dieId)
+	CoopInvite = "Event", -- S -> C, that player only: {FromUserId, FromName, Seconds}; a friend invited you to a Co-op party (answer with PartyAction Accept / Decline)
 	State = "Event", -- S -> C snapshot
-	Enemies = "Event", -- S -> C, match participants: {S, H, R, F}
-	Meta = "Event", -- S -> C, that player only: lobby payload (docs/MVP.md "Meta")
+	Enemies = "Event", -- S -> C, match participants: {S, H, R, F, A}
+	Meta = "Event", -- S -> C, that player only: lobby payload (docs/_archive/MVP.md "Meta")
 	Catalog = "Event", -- S -> C, that player only, once on load before Meta: display catalogue
+	Notice = "Event", -- S -> C, that player only: {Text}; display-only line for a toast (a claimed global gift)
+	Teleporting = "Event", -- S -> C, that player only: {}; a server move is starting (before the reserve + teleport calls), so the client shows its moving screen at once
+	Announce = "Event", -- S -> C, every player: {Id}; a Secret die was rolled on any server (Services/AnnounceService); the client builds the chat line
+	PurchaseFx = "Event", -- S -> C, that player only, after a Robux offer was granted: {Offer, Gold?, Gems?, Dice = {id}, Items = {{Id, Amount}}, Roll? = RollResult shape for a random-die bundle}
 	RollResult = "Event", -- S -> C, that player only, after a successful Roll: {Pool, Results = {{Id, Rarity, New}}, Pity}
 })
 

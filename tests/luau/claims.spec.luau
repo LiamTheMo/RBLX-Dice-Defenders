@@ -15,32 +15,12 @@ local Achievements = require(Server.Config.Achievements)
 local Progression = require(Server.Config.Progression)
 local Dice = require(Server.Config.Dice)
 
-local NAN, INF = 0 / 0, math.huge
 local DAY = 86400
 local D = 20000 -- a UTC day number
 local N = D * DAY + 3600 -- 01:00 on day D
 
 local function fresh()
 	return ProfileSchema.Default()
-end
-
--- Deterministic dump of a profile (sorted keys) for before/after comparison.
-local function snap(value)
-	if type(value) ~= "table" then
-		return tostring(value)
-	end
-	local keys = {}
-	for k in value do
-		table.insert(keys, k)
-	end
-	table.sort(keys, function(a, b)
-		return tostring(a) < tostring(b)
-	end)
-	local parts = {}
-	for _, k in keys do
-		table.insert(parts, tostring(k) .. "=" .. snap(value[k]))
-	end
-	return "{" .. table.concat(parts, ",") .. "}"
 end
 
 -- A refused claim must return `code` and leave the profile deep-equal to before.
@@ -93,17 +73,21 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 			add(id .. ":" .. level, "Mastery")
 		end
 	end
-	for _, id in { "S1", "S2", "S3", "D1", "W1", "W2" } do
+	for _, id in { "S1", "S2", "S4", "S5", "S6", "S7", "D1", "D2", "D3", "D4", "D5", "W1", "W2", "W3", "W4", "W5" } do
 		expectEq(seen[id], "Quest", "quest " .. id)
 	end
-	for _, id in { "P10", "P20", "P30", "P40", "P50", "P100" } do
+	for _, id in { "P10", "P20", "P30", "P40", "P50", "P60", "P70", "P80", "P90", "P100" } do
 		expectEq(seen[id], "Milestone", "milestone " .. id)
 	end
 	for _, id in { "A1", "A2", "A3", "A4", "A5" } do
 		expectEq(seen[id], "Achievement", "achievement " .. id)
 	end
 	expectEq(seen["C01:5"], "Mastery", "mastery C01:5")
-	expectEq(n, 6 + 1 + 6 + 5 + 29 * 4, "every id counted once")
+	local dice = 0
+	for _ in Dice.Types do
+		dice += 1
+	end
+	expectEq(n, 10 + 1 + #QuestConfig.List + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
@@ -186,10 +170,9 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 	for i, day in Daily.Days do
 		expectEq(day.Day, i, "day order " .. i)
 		check(day.Reward, "day " .. i)
-		expectEq(day.Chest == true, i == 7, "chest only on day 7 (" .. i .. ")")
 		for key, value in day.Reward do
 			expect(
-				key == "Gold" or key == "Gems" or key == "Items" or key == "Materials" or key == "Dice",
+				key == "Gold" or key == "Gems" or key == "Items" or key == "Items" or key == "Dice",
 				"kind " .. key
 			)
 			if key == "Dice" then
@@ -200,7 +183,8 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	local seven = Daily.Days[7].Reward
-	expect(seven.Gems == 100 and seven.Gold == 1000 and seven.Items.XpTome == 2, "day 7 chest bundle")
+	expect(seven.Gems == 2000 and Daily.Days[7].Random.Mythic == 1, "day 7 bundle: 2,000 Gems and one random Mythic die")
+	expect(Daily.Days[7].Potions.RollPotion > 0 and Daily.Days[7].Potions.TabletPotion > 0, "day 7 potions")
 end)
 
 test("LOGIN: first claim pays Day 1, the next UTC day Day 2; the same day twice is AlreadyClaimed", function()
@@ -241,12 +225,19 @@ end)
 test("LOGIN: Day 7 pays the whole chest bundle", function()
 	local p = fresh()
 	p.Login = { Streak = 6, LastDay = D - 1 }
-	local gold, gems = p.Gold, p.Gems
+	local gems = p.Gems
 	expect(Claims.Claim(p, "LOGIN", N), "day 7")
 	expectEq(p.Login.Streak, 7, "streak 7")
-	expectEq(p.Gold - gold, 1000, "1000 Gold")
-	expectEq(p.Gems - gems, 100, "100 Gems")
-	expectEq(p.Items.XpTome, 2, "2 XP Tomes")
+	expectEq(p.Gems - gems, 2000, "2,000 Gems")
+	local mythics = 0
+	for id, d in p.Dice do
+		if Dice.Types[id].rarity == "Mythic" then
+			mythics += 1 + d.Copies
+		end
+	end
+	expectEq(mythics, 1, "one random Mythic die")
+	expectEq(p.RollPotionUntil, N + Daily.Days[7].Potions.RollPotion, "Roll Potion time")
+	expectEq(p.TabletPotionUntil, N + Daily.Days[7].Potions.TabletPotion, "Tablet Potion time")
 end)
 
 test("LOGIN: a clock going backwards or a far-future LastDay never pays; bad time is BadTime", function()
@@ -302,8 +293,8 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	p.BestWave = 10
 	local gems = p.Gems
 	expect(Claims.Claim(p, "P10", N), "P10 claimed")
-	expectEq(p.Gems, gems + 50, "50 Gems")
-	expectEq(p.Dice.R01 and p.Dice.R01.Level, 1, "the tutorial's Frost die unlocked")
+	expectEq(p.Gems, gems + 250, "250 Gems")
+	expectEq(p.Dice.R01 and p.Dice.R01.Level, 1, "the Frost die unlocked")
 	expectEq(p.Milestones.P10, true, "flag written")
 	reject(p, "P10", N, "AlreadyClaimed", "P10 twice")
 	for _, m in Milestones.List do
@@ -316,7 +307,16 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	for _, m in Milestones.List do
 		expectEq(m.Reachable, true, m.Id .. " reachable: runs are endless")
 	end
-	p.BestWave = 10
+	local r = fresh()
+	r.BestWave = 100
+	local ok, _, paid = Claims.Claim(r, "P80", N)
+	local legendaries = 0
+	for id, n in paid.Dice do
+		legendaries += if Dice.Types[id].rarity == "Legendary" then n else 0
+	end
+	expect(ok and legendaries == 3, "P80 pays 3 random legendary dice")
+	expect(Claims.Claim(r, "P90", N), "P90 pays")
+	p.BestWave = 5
 	local view = Claims.View(p, N).Milestones
 	expectEq(#view, #Milestones.List, "one row per milestone")
 	for i, m in Milestones.List do
@@ -325,7 +325,7 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	expect(row(view, "P10").Claimed == true and row(view, "P10").Claimable == false, "P10 claimed")
 	expect(row(view, "P20").Claimed == false and row(view, "P20").Claimable == false, "P20 locked")
 	local q = fresh()
-	q.BestWave = 10
+	q.BestWave = 5
 	expect(row(Claims.View(q, N).Milestones, "P10").Claimable == true, "P10 claimable")
 end)
 
@@ -396,7 +396,7 @@ test("mastery: NotComplete before the level, once per level, owned dice only", f
 	reject(p, "C02:5", N, "NotComplete", "another die has its own mastery")
 	p.Mastery.C01.Xp = 950 -- max level
 	expect(Claims.Claim(p, "C01:10", N), "Lv10")
-	expectEq(p.Items.XpTome, 1, "Lv10 XP Tome")
+	expectEq(p.Items.TabletCommon, 3, "Lv10 Common Tablets")
 	expect(Claims.Claim(p, "C01:15", N) and Claims.Claim(p, "C01:20", N), "Lv15 and Lv20")
 	p.Mastery.R01 = { Xp = 950, Claimed = {} } -- a die the profile does not own
 	reject(p, "R01:5", N, "NotComplete", "unowned die")

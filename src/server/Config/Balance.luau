@@ -1,4 +1,4 @@
--- All tunable numbers (docs/MVP.md). Server-only; clients never see this module.
+-- All tunable numbers (docs/_archive/MVP.md). Server-only; clients never see this module.
 local Balance = {}
 
 Balance.BoardCells = 15 -- 5 x 3, row-major
@@ -21,30 +21,57 @@ Balance.PipRate = table.freeze({ 1, 2, 3, 4, 5, 6, 7 })
 Balance.PowerUp = table.freeze({ Max = 5, Costs = table.freeze({ 100, 200, 400, 700 }), DamagePerTier = 0.10 })
 -- Most attack-speed bonus (fraction) one die receives from adjacent aura dice combined (Dice `aura`) (*tune*).
 Balance.AuraCap = 0.30
+-- Account-wide crit (every die, every player): Chance is a percent per shot; Damage the starter multiplier (a crit hits for
+-- 2x) before the crit damage earned from die levels (Upgrade.CritBonus). Astral's Singularity keeps its own, higher chance.
+Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
+-- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
+Balance.SpawnGrace = 0.5
 
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.
-Balance.Reward = table.freeze({ goldPerWave = 5, xpPerWave = 10, fragmentsPerWave = 1 })
--- Gems per wave cleared: Random Dice co-op's card schedule (1 a wave, 2 on a mini-boss wave, 3 on a boss
--- wave; 2 and 6 after wave 45). The first band whose maxWave >= w; a wave with both pays `boss`.
+-- Gold per wave follows the gem schedule (Formulas.WaveGold = WaveGems x GoldPerGem, so mini-boss and boss waves pay more).
+Balance.Reward = table.freeze({ goldPerWave = 15, xpPerWave = 10 })
+Balance.GoldPerGem = 1.5 -- gold per gem of a wave: slightly more than the gems
+-- Tablet drops (*tune*): every cleared wave rolls each tablet once. Chance in percent = StartPct at wave From, plus PerWavePct
+-- for each wave after it, capped at MaxPct; 0 before From. Mythic is ~0.1% a wave at wave 100.
+local function drop(item, from, startPct, perWavePct, maxPct)
+	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
+end
+-- Boss dice (Config/Dice M03-M05): clearing a boss wave past wave 50 drops that boss's Mythic with this chance in percent,
+-- StartPct on wave From, plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
+Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
+Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
+Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts
+Balance.TabletDrops = table.freeze({
+	drop("TabletCommon", 1, 4, 0.2, 30),
+	drop("TabletRare", 5, 1, 0.1, 12),
+	drop("TabletEpic", 10, 0.4, 0.05, 6),
+	drop("TabletLegendary", 20, 0.15, 0.005, 3),
+	drop("TabletMythic", 50, 0.03, 0.0014, 2),
+	drop("TabletSecret", 100, 0.01, 0.0005, 1),
+})
+-- Gems per wave cleared: Random Dice co-op's card schedule x10 (a gem is worth a tenth of a card). By wave number:
+-- up to 35 a plain wave pays 1 card, a mini-boss wave (w % 5 == 3) 2, a boss wave (w % 5 == 0) 3; from 36 there are no plain
+-- waves: even = mini-boss, odd = boss (2 / 6 cards). The first band whose maxWave >= w; `brute` = mini-boss wave.
+-- Formulas.WaveGems then multiplies by the Challenge Tier's GemMul (owner: the cards become gems, 10 gems per card).
+Balance.GemsPerCard = 10
 Balance.WaveGems = table.freeze({
-	table.freeze({ maxWave = 45, wave = 1, brute = 2, boss = 3 }),
-	table.freeze({ maxWave = math.huge, wave = 2, brute = 6, boss = 6 }),
+	table.freeze({ maxWave = 35, wave = 10, brute = 20, boss = 30 }),
+	table.freeze({ maxWave = math.huge, wave = 0, brute = 20, boss = 60 }),
 })
+-- Challenge Tiers: `from` is the first wave of the tier. GemMul is the owner's (1, 2, 3, 4, 5). The owner gave no numbers for
+-- the monster HP / movement speed jump or the shorter boss skill cooldowns, so those factors are neutral 1.0: TODO-owner.
+-- Nothing reads HpMul / SpeedMul / CooldownMul yet.
+Balance.ChallengeTiers = table.freeze({
+	table.freeze({ from = 1, GemMul = 1, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }),
+	table.freeze({ from = 112, GemMul = 2, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Tier 1 (112-499)
+	table.freeze({ from = 500, GemMul = 3, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Tier 2 (500-1000)
+	table.freeze({ from = 1001, GemMul = 4, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Tier 3 (1001-1500)
+	table.freeze({ from = 1501, GemMul = 5, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Max tier (1501+)
+})
+Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
+Balance.MaxRunWaves = 5000 -- anti-abuse cap on the waves a run may report (Quests.SettleRun)
 
--- Enemy HP (*tune*): base * growth * ease * hpMul. growth multiplies (1 + rate) for each wave after the
--- first, at the rate of the band the wave is in; the steep band is the Commons wall (docs/MVP.md "Waves");
--- ease = min(1, easeFrom + (1 - easeFrom) * (w - 1) / easeWaves).
-Balance.EnemyHp = table.freeze({
-	base = 275,
-	growth = table.freeze({
-		table.freeze({ toWave = 10, rate = 0.07 }),
-		table.freeze({ toWave = 15, rate = 0.26 }),
-		table.freeze({ toWave = math.huge, rate = 0.07 }),
-	}),
-	easeFrom = 0.4,
-	easeWaves = 3,
-})
 -- Kill MP (*tune*): the first band whose maxWave >= w; Brute pays x5, Boss x10.
 Balance.KillMp = table.freeze({
 	table.freeze({ maxWave = 5, mp = 10 }),
@@ -57,48 +84,61 @@ Balance.BruteMpMul = 5
 Balance.BossMpMul = 10
 
 -- 1v1 Duel (docs/DICE_RATING.md sections 4 and 9): no wave cap and no draws; it ends at 0 lives or a surrender/forfeit.
--- Scaling from Random Dice PvP (docs/DUEL_SCALING.md): a boss ends every wave with HP BossPerRound x wave + AbsorbShare x the
+-- Scaling from Random Dice PvP (docs/_archive/DUEL_SCALING.md): a boss ends every wave with HP BossPerRound x wave + AbsorbShare x the
 -- lane's remaining mob HP (the boss absorbs them); from DeathWave mobs get tougher and faster; from BerserkWave a kill pays a
--- fixed BerserkMp and the boss is faster. All *tune* (the source's 25000 x round is on a larger HP scale than ours).
+-- fixed BerserkMp and the boss is faster. (25000 x round was the owner's Random Dice spec; 40000 since docs/DICE_REBALANCE_PROPOSAL.md; the 40 s floor is the spec).
 Balance.Duel = table.freeze({
 	MinWavesForRewards = 3,
-	BossPerRound = 300,
+	BossPerRound = 40000,
 	AbsorbShare = 0.5,
-	-- Round timer (randomdice.gg): 90 s, 10 s shorter each wave, floor 60 s. The boss comes once the mobs have spawned and
+	BossRampWave = 4, -- past this wave each wave adds BossRampPerWave to the boss HP multiplier (*tune*: keeps early bosses fair, ends long games)
+	BossRampPerWave = 0.4,
+	-- Round timer (randomdice.gg): 90 s, 10 s shorter each wave, floor 40 s. The boss comes once the mobs have spawned and
 	-- the timer has run out, or earlier when both lanes are clear.
 	RoundStart = 90,
 	RoundStep = 10,
-	RoundMin = 60,
+	RoundMin = 40,
 	DeathWave = 7,
 	DeathHpPerWave = 0.08,
 	DeathSpeedPerWave = 0.03,
 	BerserkWave = 11,
-	KillMpPerWave = 10, -- kill MP = this x wave (10, then +10 per boss killed), capped at BerserkMp
-	BerserkMp = 110,
+	KillMpPerWave = 10, -- kill SP = min(BerserkMp, this x wave) (owner spec)
+	BerserkMp = 110, -- the SP cap
+	BossKillMul = 2, -- a boss pays this x the wave's regular-kill SP (max 220); Co-op keeps Balance.BossMpMul
 	BerserkBossSpeed = 1.25,
 }) -- a forfeit or surrender before this many cleared waves pays the winner nothing (win-trading guard, *tune*)
+
+-- Duel XP and Gems (same Rewards path as Solo/Co-op; Gold stays Rating's streak Gold). Per wave cleared the winner earns
+-- Formulas.RewardXp / RewardGems (the Solo payout), counting at most MaxWaves waves (long stalls cannot farm). The loser gets
+-- LossXpFactor of the XP and LossGemFactor of the Gems; a bot match multiplies both by BotFactor. An early forfeit pays none. *tune*
+Balance.DuelReward = table.freeze({ MaxWaves = 20, LossXpFactor = 0.4, LossGemFactor = 0, BotFactor = 0.5 })
 
 -- Net: token buckets per player and remote, and the hard-violation kick.
 Balance.Remotes = table.freeze({
 	Start = table.freeze({ rate = 1, burst = 2 }),
-	CoopReady = table.freeze({ rate = 2, burst = 3 }),
-	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune*
+	CoopReady = table.freeze({ rate = 10, burst = 12 }),
+	PartyAction = table.freeze({ rate = 2, burst = 6 }), -- *tune* (Join / Search can cost MemoryStore calls)
+	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune* (each call can cost a MemoryStore write)
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
-	TutorialAction = table.freeze({ rate = 2, burst = 3 }),
-	Summon = table.freeze({ rate = 10, burst = 8 }),
-	Merge = table.freeze({ rate = 5, burst = 8 }),
-	EquipDeck = table.freeze({ rate = 1, burst = 3 }),
-	TeamAction = table.freeze({ rate = 1, burst = 3 }),
-	ClaimQuest = table.freeze({ rate = 2, burst = 4 }),
+	TutorialAction = table.freeze({ rate = 10, burst = 12 }),
+	Summon = table.freeze({ rate = 10, burst = 12 }),
+	Merge = table.freeze({ rate = 10, burst = 12 }),
+	EquipDeck = table.freeze({ rate = 10, burst = 12 }),
+	TeamAction = table.freeze({ rate = 10, burst = 12 }),
+	ClaimQuest = table.freeze({ rate = 10, burst = 12 }),
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
 	SaveSettings = table.freeze({ rate = 0.5, burst = 3 }), -- *tune*
-	BagAction = table.freeze({ rate = 3, burst = 6 }), -- *tune*
-	Roll = table.freeze({ rate = 1, burst = 2 }), -- *tune*
-	Buy = table.freeze({ rate = 1, burst = 3 }), -- *tune*
-	UpgradeDie = table.freeze({ rate = 2, burst = 4 }), -- *tune*
-	PowerUp = table.freeze({ rate = 2, burst = 4 }), -- *tune*
+	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	LoadingDone = table.freeze({ rate = 1, burst = 3 }),
+	Telemetry = table.freeze({ rate = 10, burst = 12 }), -- *tune*; client funnel steps (Shop / Roll opened)
+	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
+	AdminRoll = table.freeze({ rate = 1, burst = 3 }),
+	AdminGift = table.freeze({ rate = 0.2, burst = 2 }), -- *tune*; the real gate is Config/Gifts.CooldownSeconds
 })
 Balance.KickThreshold = 20
 Balance.LogInterval = 5 -- seconds between violation log lines per player

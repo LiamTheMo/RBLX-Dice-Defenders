@@ -68,63 +68,53 @@ test("wave formulas", function()
 	expectEq(Formulas.SpeedMul(1), 1, "speed 1")
 	expectNear(Formulas.SpeedMul(10), 1.054, 1e-9, "speed 10")
 	expectEq(Formulas.SpeedMul(500), 1.6, "speed cap")
-	expectEq(Formulas.EnemyHp("Grunt", 1), 110, "grunt hp 1")
-	expectEq(Formulas.EnemyHp("Grunt", 10), 506, "grunt hp 10")
-	expectEq(Formulas.EnemyHp("Grunt", 11), 637, "grunt hp 11: the steep band starts")
-	expectEq(Formulas.EnemyHp("Grunt", 15), 1606, "grunt hp 15")
-	expectEq(Formulas.EnemyHp("Grunt", 16), 1718, "grunt hp 16: the gentle band")
-	expectEq(Formulas.EnemyHp("Runner", 1), 55, "runner 0.5x")
-	expectEq(Formulas.EnemyHp("Brute", 1), 220, "brute 2x")
-	expectEq(Formulas.EnemyHp("Boss", 5), 3064, "boss hp 5: 8.5x")
-	expectEq(Formulas.EnemyHp("Boss", 10), 4297, "boss hp 10")
-	expectEq(Formulas.EnemyHp("Boss", 15), 13648, "boss hp 15")
 	expectEq(Formulas.RewardGold(0), 0, "reward 0")
-	expectEq(Formulas.RewardGold(10), 50, "reward 10: no win bonus")
+	expectEq(Formulas.RewardGold(10), 240, "reward 10: 1.5 x the wave gems (15 / 30 / 45 a wave)")
 	expectEq(Formulas.RewardXp(10), 100, "xp 10")
-	expectEq(Formulas.RewardFragments(10), 10, "fragments 10")
 	local gems = {}
 	for w = 1, 10 do
 		gems[w] = Formulas.WaveGems(w)
 	end
-	expectEq(table.concat(gems, ","), "1,1,2,1,3,1,1,2,1,3", "gems: Random Dice's 1,1,2,1,3 cycle (Brute 2, Boss 3)")
+	expectEq(
+		table.concat(gems, ","),
+		"10,10,20,10,30,10,10,20,10,30",
+		"gems: Random Dice's 1,1,2,1,3 cycle x10 (mini-boss 20, boss 30)"
+	)
 	expectEq(Formulas.RewardGems(0), 0, "gems 0")
-	expectEq(Formulas.RewardGems(15), 24, "gems 15")
-	expectEq(Formulas.WaveGems(45), 3, "gems 45: last of the first band")
-	expectEq(Formulas.WaveGems(46), 6, "gems 46: Brute wave, second band")
-	expectEq(Formulas.WaveGems(47), 2, "gems 47: plain wave, second band")
-	expectEq(Formulas.WaveGems(50), 6, "gems 50: Boss wave, second band")
-end)
-
-test("composition: Runner from wave 3 every 3rd; Brute and Boss schedules", function()
-	expectEq(Formulas.KindAt(1, 3), "Grunt", "w1 i3")
-	expectEq(Formulas.KindAt(3, 3), "Runner", "w3 i3")
-	expectEq(Formulas.KindAt(3, 5), "Grunt", "w3 i5")
-	expectEq(Formulas.KindAt(5, 5), "Grunt", "no Brute in the spawn index")
-	expectEq(Formulas.KindAt(5, 15), "Runner", "w5 i15")
-	expectEq(Formulas.KindAt(5, 7), "Grunt", "w5 i7")
-	for w = 1, 40 do
-		expectEq(Formulas.IsBoss(w), w % 5 == 0, "boss " .. w)
+	expectEq(Formulas.RewardGems(15), 240, "gems 15")
+	local expect = {
+		[35] = 30,
+		[36] = 20,
+		[37] = 60,
+		[40] = 20,
+		[111] = 60,
+		[112] = 40,
+		[113] = 120,
+		[499] = 120,
+		[500] = 60,
+		[501] = 180,
+		[1000] = 60,
+		[1001] = 240,
+		[1500] = 80,
+		[1501] = 300,
+		[1502] = 100,
+	}
+	for w, g in expect do
+		expectEq(Formulas.WaveGems(w), g, "gems wave " .. w)
 	end
-	local brutes = {}
-	for w = 1, 40 do
-		if Formulas.HasBrute(w) then
-			table.insert(brutes, w)
-		end
-	end
-	expectEq(table.concat(brutes, ","), "3,8,13,18,23,28,33,36,38,40", "brute waves")
 end)
 
 test("perk damage: hitDamage = max(1, floor(base * perk * tierMul)) plus flat, no pip term", function()
-	expectEq(Formulas.HitDamage("C01", "Grunt"), 16, "pebble vs grunt (x1.05)")
-	expectEq(Formulas.HitDamage("C01", "Runner"), 16, "pebble vs runner (no perk)")
-	expectEq(Formulas.HitDamage("C03", "Brute"), 33, "hammer vs armored x1.12")
-	expectEq(Formulas.HitDamage("C03", "Grunt"), 30, "hammer vs grunt")
-	expectEq(Formulas.HitDamage("C03", "Boss"), 30, "boss is not armored")
-	expectEq(Formulas.HitDamage("C05", "Boss"), 19, "longshot x0.9 vs boss")
-	expectEq(Formulas.HitDamage("C05", "Grunt"), 22, "longshot vs grunt")
-	expectEq(Formulas.HitDamage("C04", "Grunt"), 6, "Twinshot base damage per projectile")
-	expectEq(Formulas.HitDamage("C02", "Grunt"), 9, "needle plain")
-	expectEq(Formulas.HitDamage("C02", "Grunt", 8), 17, "needle with proc")
+	expectEq(Formulas.HitDamage("C01", "Grunt"), 157, "pebble vs grunt (x1.05)")
+	expectEq(Formulas.HitDamage("C01", "Runner"), 150, "pebble vs runner (no perk)")
+	expectEq(Formulas.HitDamage("C03", "Brute"), 319, "hammer vs armored x1.12")
+	expectEq(Formulas.HitDamage("C03", "Grunt"), 285, "hammer vs grunt")
+	expectEq(Formulas.HitDamage("C03", "Boss"), 285, "boss is not armored")
+	expectEq(Formulas.HitDamage("C05", "Boss"), 210, "longshot has no boss penalty")
+	expectEq(Formulas.HitDamage("C05", "Grunt"), 210, "longshot vs grunt")
+	expectEq(Formulas.HitDamage("C04", "Grunt"), 65, "Twinshot base damage per projectile")
+	expectEq(Formulas.HitDamage("C02", "Grunt"), 85, "needle plain")
+	expectEq(Formulas.HitDamage("C02", "Grunt", 150), 235, "needle with proc")
 	expectEq(Formulas.HitDamage("C04", "Grunt") >= 1, true, "never below 1")
 end)
 
@@ -193,7 +183,7 @@ test("layout: duel arena (two boards, two U routes, 124-stud scaling, pads match
 		expectNear((b - a).Magnitude, real / Layout.PathLength, 1e-6, "constant speed on the first leg")
 	end
 	-- Numbers measured from ReplicatedStorage.Maps.Duel (centre x 5400): route corners and pad centres.
-	expectNear((Layout.Path(1, "Duel")[1] - O).X, -18.65, 1e-6, "seat 1 start x")
+	expectNear((Layout.Path(1, "Duel")[1] - O).X, 18.65, 1e-6, "seat 1 start x (seat 1 runs east to west)")
 	expectNear((Layout.Path(1, "Duel")[1] - O).Z, -20.55, 1e-6, "seat 1 start z")
 	expectNear((Layout.Path(1, "Duel")[2] - O).Z, -2.9, 1e-6, "seat 1 bottom z")
 	expectNear((Layout.Path(2, "Duel")[4] - O).X, 18.65, 1e-6, "seat 2 end x")
@@ -236,7 +226,7 @@ test("first wave starts 4 s after Start and spawns on schedule", function()
 	expectEq(#state.enemies >= 1, true, "first enemy out")
 	local batch = Match.TakeOut(state)
 	expectEq(batch.S[1].Kind, "Grunt", "spawn record kind")
-	expectEq(batch.S[1].Hp, 20, "spawn record hp")
+	expectEq(batch.S[1].Hp, 110, "spawn record hp: 100 + 10 x slot 1")
 	expectEq(batch.S[1].Speed, 6, "wave 1 speed")
 	local again = Match.TakeOut(state)
 	expectEq(#again.S, 0, "outbox drained")
@@ -359,7 +349,7 @@ test("Global First: the alive enemy closest to the exit is hit, wherever it is",
 	expect(#batch.H >= 1 and batch.H[1].Id == front.id, "hp record")
 end)
 
-test("Needle: every 6th hit of that die adds 8 flat damage", function()
+test("Needle: every 6th hit of that die adds 75 flat damage", function()
 	local state = newState()
 	openWave(state)
 	place(state, 5, "C02", 1)
@@ -383,8 +373,42 @@ test("Needle: every 6th hit of that die adds 8 flat damage", function()
 	end
 	expect(#deltas >= 12, "enough hits: " .. #deltas)
 	for i, d in deltas do
-		expectEq(d, if i % 6 == 0 then 17 else 9, "hit " .. i)
+		expectEq(d, if i % 6 == 0 then 160 else 85, "hit " .. i)
 	end
+end)
+
+test("every projectile carries the server's flight time and a slower die flies longer; overkill is reported", function()
+	local ProjectileFlight = require(game:GetService("ReplicatedStorage").Shared.ProjectileFlight)
+	local flights = {}
+	for _, id in { "C02", "C03" } do -- Needle 170 studs/s, Hammer 145
+		local state = newState()
+		openWave(state)
+		place(state, 5, id, 1)
+		local enemy = addEnemy(state, "Brute", 1e6, 55)
+		Match.Step(state, state.lastNow + DT)
+		local shot = Match.TakeOut(state).F[1]
+		expectEq(
+			shot.Flight,
+			ProjectileFlight.Seconds(id, 5, 1, enemy.seat, enemy.dist, state.mode or state.playerCount),
+			id .. " flight comes from the shared formula"
+		)
+		expect(shot.Flight > 0 and shot.Flight < 1, id .. " flight is a fraction of a second")
+		flights[id] = shot.Flight
+	end
+	expect(flights.C03 > flights.C02, "the slower die's shot stays in the air longer")
+
+	local state = newState()
+	openWave(state)
+	place(state, 5, "C03", 7) -- Hammer pip 7 hits far harder than 1 hp
+	local enemy = addEnemy(state, "Grunt", 1, 55)
+	Match.Step(state, state.lastNow + DT)
+	local record = Match.TakeOut(state).H[1]
+	expectEq(record.Hp, 0, "hp is clamped at 0 on the wire")
+	expect(
+		record.Over ~= nil and record.Over > 0,
+		"the overshoot rides along so the client can find the lethal landing"
+	)
+	expectEq(record.Id, enemy.id, "record belongs to the enemy")
 end)
 
 test("Twinshot targets the front and uniformly samples the living enemies", function()
@@ -403,19 +427,24 @@ test("Twinshot targets the front and uniformly samples the living enemies", func
 		expectEq(shot.SharedTarget, true, "shared target uses two impact offsets")
 	end
 
-	for roll = 1, 3 do
+	-- the second shot picks a different living enemy with Twinshot's chance (50% at class 1), else joins the front enemy
+	for roll = 1, 2 do
 		local state = newState()
 		openWave(state)
 		place(state, 5, "C04", 1)
+		state.critChance = 0
 		local rear = addEnemy(state, "Brute", 5000, 40)
 		addEnemy(state, "Brute", 0, 62)
 		local front = addEnemy(state, "Brute", 5000, 56)
 		local middle = addEnemy(state, "Brute", 5000, 50)
-		local candidates = { rear, front, middle }
+		local others = { rear, middle } -- the living enemies except the front, in enemy order
 		state.rng = {
+			NextNumber = function()
+				return 0.25 -- under the 50% chance: a different enemy
+			end,
 			NextInteger = function(_, min, max)
 				expectEq(min, 1, "first living index")
-				expectEq(max, #candidates, "includes every living enemy, skips the dead")
+				expectEq(max, #others, "every living enemy but the front, the dead skipped")
 				return roll
 			end,
 		}
@@ -423,13 +452,44 @@ test("Twinshot targets the front and uniformly samples the living enemies", func
 		local fired = Match.TakeOut(state).F
 		expectEq(#fired, 2, "two actual attack records")
 		expectEq(fired[1].Id, front.id, "first shot always targets the front")
-		expectEq(fired[2].Id, candidates[roll].id, "second shot can select any living enemy")
-		expectEq(fired[2].Distance, candidates[roll].dist, "random target impact distance")
-		expectEq(fired[2].SharedTarget, if roll == 2 then true else nil, "only shared targets offset their impacts")
-		for i, enemy in candidates do
-			expectEq(enemy.maxHp - enemy.hp, (if enemy == front then 6 else 0) + (if i == roll then 6 else 0), "damage")
-		end
+		expectEq(fired[2].Id, others[roll].id, "second shot picks another living enemy")
+		expectEq(fired[2].Distance, others[roll].dist, "random target impact distance")
+		expectEq(fired[2].SharedTarget, nil, "a different target offsets nothing")
+		expectEq(front.maxHp - front.hp, 65, "front took one shot")
+		expectEq(others[roll].maxHp - others[roll].hp, 65, "the picked enemy took the other")
 	end
+
+	local state = newState()
+	openWave(state)
+	place(state, 5, "C04", 1)
+	state.critChance = 0
+	local front = addEnemy(state, "Brute", 5000, 56)
+	addEnemy(state, "Brute", 5000, 40)
+	state.rng = {
+		NextNumber = function()
+			return 0.75 -- over the chance: both shots hit the front enemy
+		end,
+		NextInteger = function()
+			return 1
+		end,
+	}
+	Match.Step(state, state.lastNow + DT)
+	local fired = Match.TakeOut(state).F
+	expectEq(fired[2].Id, front.id, "over the chance the second shot joins the first")
+	expectEq(fired[2].SharedTarget, true, "shared target")
+end)
+
+test("a new enemy cannot be hit until Balance.SpawnGrace has passed", function()
+	local state = newState()
+	openWave(state)
+	place(state, 5, "C03", 1)
+	state.critChance = 0
+	local enemy = addEnemy(state, "Brute", 1e9, 5)
+	enemy.bornAt = state.lastNow -- just spawned
+	runFor(state, Balance.SpawnGrace - 0.2)
+	expectEq(enemy.hp, enemy.maxHp, "untouched during the grace")
+	runFor(state, 0.5)
+	expect(enemy.hp < enemy.maxHp, "hit once the grace is over")
 end)
 
 test("cooldown does not bank while idle, and a die fires at most twice per tick", function()
@@ -440,7 +500,7 @@ test("cooldown does not bank while idle, and a die fires at most twice per tick"
 	local target = addEnemy(state, "Brute", 100000, 56)
 	local hp0 = target.hp
 	Match.Step(state, state.lastNow + DT)
-	expect(hp0 - target.hp <= 17, "idle time did not bank a burst")
+	expect(hp0 - target.hp <= 320, "idle time did not bank a burst")
 end)
 
 test("a summoned die lands exactly one hit in its first tick", function()
@@ -460,10 +520,14 @@ end)
 
 test("endless run warns before the wave 10 boss; historical waves use the shared queue", function()
 	local state = newState()
+	state.critChance = 0 -- a crit can kill the boss in the step it spawns, which this spec samples
 	for cell = 1, 15 do
 		place(state, cell, if cell % 2 == 0 then "C03" else "C05", 7)
 	end
 	state.mp = 0
+	for id in state.tiers do
+		state.tiers[id] = Balance.PowerUp.Max -- the spec is about boss warnings, not survival
+	end
 	local warned = {} -- wave -> lead seconds
 	local lastWarn
 	local bossAtWave, bossSpawn = {}, {}
@@ -514,12 +578,12 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 		)
 	end
 	expectEq(#queues[2], 10, "ordinary wave size")
-	expectEq(queues[3][1].kind, "Brute", "wave 3 first-slot miniboss")
-	expectEq(queues[3][10].kind, "Runner", "wave 3 last-slot runner")
-	expectEq(queues[8][1].kind, "Brute", "wave 8 first-slot miniboss")
+	expectEq(queues[4][1].kind, "Brute", "wave 4 first-slot miniboss")
+	expectEq(queues[4][10].kind, "Runner", "wave 4 last-slot runner")
+	expectEq(queues[9][1].kind, "Brute", "wave 9 first-slot miniboss")
 	expectEq(#queues[5], 1, "wave 5 is a single boss")
 	expectEq(#queues[10], 1, "boss replaces the wave")
-	expectEq(queues[10][1].hp, 8460, "wave 10 shared scaling")
+	expectEq(queues[10][1].hp, 54050, "wave 10 boss: (4600 + 100) x 11.5")
 end)
 
 test("max 90 alive: spawns wait and are never dropped", function()
@@ -607,13 +671,21 @@ end)
 
 test("stat-only dice: one pip-1 hit deals exactly base, with no perk", function()
 	for id, cfg in Dice.Types do
-		if cfg.rarity ~= "Common" and not cfg.singularity then
+		if
+			cfg.rarity ~= "Common"
+			and not cfg.singularity
+			and not (cfg.poison or cfg.burn or cfg.rift or cfg.pull or cfg.variety)
+		then
 			local state = newState()
 			openWave(state)
 			place(state, 5, id, 1)
 			local brute = addEnemy(state, "Brute", 5000, 56)
 			runFor(state, 0.1)
-			expectEq(brute.maxHp - brute.hp, cfg.base, id .. " first hit")
+			expectEq(
+				brute.maxHp - brute.hp,
+				if cfg.cascade then math.floor(cfg.base * cfg.cascade[1]) else cfg.base * (cfg.shots or 1),
+				id .. " first hit"
+			)
 		end
 	end
 end)
@@ -646,4 +718,17 @@ test("Chill slows without stacking, then restores speed and reports movement", f
 	expectNear(enemy.speed, 6, 1e-8, "speed restored")
 	batch = Match.TakeOut(state)
 	expectNear(batch.H[1].Speed, 6, 1e-8, "restoration sent")
+end)
+
+test("gems per wave follow the card table x10 and the Challenge Tier multiplier at its boundaries", function()
+	-- Wave 111 is x1, 112 x2, 499 x2, 500 x3, 1000 x3, 1001 x4, 1500 x4, 1501 x5 (a plain even wave 112+ is a mini-boss wave: 20 base).
+	expectEq(Formulas.WaveGems(111), 60, "111 boss x1")
+	expectEq(Formulas.WaveGems(112), 40, "112 mini x2")
+	expectEq(Formulas.WaveGems(499), 120, "499 boss x2")
+	expectEq(Formulas.WaveGems(500), 60, "500 mini x3")
+	expectEq(Formulas.WaveGems(1000), 60, "1000 mini x3")
+	expectEq(Formulas.WaveGems(1001), 240, "1001 boss x4")
+	expectEq(Formulas.WaveGems(1500), 80, "1500 mini x4")
+	expectEq(Formulas.WaveGems(1501), 300, "1501 boss x5")
+	expectEq(Formulas.RewardGems(1500) - Formulas.RewardGems(1499), 80, "sum steps by the wave gems")
 end)

@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "Assets" / "Models" / "Dice" / "_vfx" / "uploads.json"
+KIT = ROOT / "Assets" / "Models" / "Dice" / "pipeline" / "vfx" / "meshes" / "assets.json"
 OUT = ROOT / "src" / "client" / "Controllers" / "Effects" / "FxMeshes.luau"
 
 HEADER = """--!strict
@@ -45,6 +46,18 @@ def main() -> None:
         rows.append(
             f'	{key} = mesh({a["meshId"].split("//")[1]}, Vector3.new({x}, {y}, {z}), "{src}"),'
         )
+    # shared VFX kit (W-062): Approved Model assets whose meshId was resolved in Studio
+    # per-die VFX meshes (Dice/<rarity>/<die>/vfx/assets.json) register the same way
+    manifests = ([KIT] if KIT.exists() else []) + sorted(KIT.parents[3].glob("*/*/vfx/assets.json"))
+    for m in manifests:
+        for a in json.loads(m.read_text(encoding="utf-8"))["assets"]:
+            if a.get("kind", "mesh") != "mesh":
+                continue
+            if a.get("meshId") and a.get("moderation") == "Approved":
+                assert a["key"] not in seen, a["key"]
+                seen.add(a["key"])
+                x, y, z = a["sizeStuds"]
+                rows.append(f'	{a["key"]} = mesh({a["meshId"]}, Vector3.new({x}, {y}, {z}), "{Path(a["file"]).stem}"),')
     OUT.write_text(HEADER + "\n".join(rows) + "\n}) :: { [string]: MeshInfo }\n", encoding="utf-8", newline="\n")
     print(f"wrote {len(rows)} meshes to {OUT}")
 

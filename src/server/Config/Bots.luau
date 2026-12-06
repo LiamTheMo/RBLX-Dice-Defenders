@@ -48,7 +48,7 @@ return table.freeze({
 	Ranks = table.freeze({
 		rank({
 			Name = "Bronze",
-			DR = table.freeze({ Min = 0, Max = 299 }),
+			DR = table.freeze({ Min = 0, Max = 2999 }),
 			Commons = 5,
 			ReactionMin = 1.8,
 			ReactionMax = 3.6,
@@ -61,7 +61,7 @@ return table.freeze({
 		}),
 		rank({
 			Name = "Silver",
-			DR = table.freeze({ Min = 300, Max = 699 }),
+			DR = table.freeze({ Min = 3000, Max = 5999 }),
 			RareMin = 3,
 			RareMax = 4,
 			ReactionMin = 1.0,
@@ -75,7 +75,7 @@ return table.freeze({
 		}),
 		rank({
 			Name = "Gold",
-			DR = table.freeze({ Min = 700, Max = 1100 }),
+			DR = table.freeze({ Min = 6000, Max = 7000 }),
 			EpicMin = 1,
 			EpicMax = 2,
 			ReactionMin = 0.5,

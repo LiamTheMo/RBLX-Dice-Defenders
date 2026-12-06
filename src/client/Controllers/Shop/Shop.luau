@@ -3,7 +3,7 @@
 -- Renders the server's Catalog.Shop offers with the Gems (Meta) and Gold (State) balances. A Gold or Gems offer sends Buy(id);
 -- an available Robux offer only prompts the developer product (the server grants it from the Marketplace receipt); an
 -- offer without a ProductId shows "Not available yet". GAMEPASSES shows the VIP pass card (PromptGamePassPurchase; "Coming soon" while the
--- server offers no pass); SHARDS shows the "Coming soon" card.
+-- server offers no pass).
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -16,17 +16,17 @@ local ShopLogic = require(script.Parent.ShopLogic)
 local View = require(script.Parent.View)
 
 local ACTION = "ShopClose"
-local PRESS_COOLDOWN = 0.5 -- UX throttle only
+local PRESS_COOLDOWN = 0.1 -- UX throttle only (10 presses per second)
 local REPLIES = {
 	Insufficient = "Not enough currency",
-	SoldOut = "Already owned",
+	SoldOut = "Already purchased",
 	UnknownOffer = "Not available yet",
 	NotAvailable = "Not available yet",
 	Overflow = "You can't hold that much",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
-	RateLimited = "Slow down",
+	Throttled = "Too fast, try again",
+	RateLimited = "Too fast, try again",
 	Network = "Connection problem",
 	Error = "Something went wrong",
 }
@@ -73,7 +73,12 @@ function Shop.new(parent, deps)
 			task.delay(PRESS_COOLDOWN, flight.finish)
 			local vip = d and d.Vip
 			if vip and vip.Offer then
-				pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, Players.LocalPlayer, vip.Offer.PassId)
+				pcall(
+					MarketplaceService.PromptGamePassPurchase,
+					MarketplaceService,
+					Players.LocalPlayer,
+					vip.Offer.PassId
+				)
 			else
 				deps.toast("Already owned")
 			end
@@ -91,6 +96,12 @@ function Shop.new(parent, deps)
 		end
 		task.delay(PRESS_COOLDOWN, flight.finish)
 		if action == "Prompt" then
+			-- Paid random item: the server's PlayerPolicy answer (Meta.RollAllowed; false until it arrives = fail closed)
+			if (offer :: any).RandomDie and not (NetClient.LastMeta and NetClient.LastMeta.RollAllowed == true) then
+				deps.toast("Not available in your region")
+				return
+			end
+			NetClient.Report("ShopPrompted")
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
 		else
 			deps.toast(arg)
@@ -127,6 +138,7 @@ function Shop.new(parent, deps)
 		end
 		render(false) -- the balances and offers as of now
 		shell:Open()
+		NetClient.Report("ShopOpened")
 		hud:SetBagMode(true, "Shop")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

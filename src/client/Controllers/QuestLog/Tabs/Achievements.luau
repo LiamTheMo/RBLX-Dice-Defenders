@@ -199,11 +199,32 @@ function Achievements.new(parent)
 		end
 		empty.Visible = #items == 0
 	end
-	table.insert(conns, parent:GetPropertyChangedSignal("Size"):Connect(rebuild))
+	-- Rebuild only the shown tab, and once: the grid is shared, so every tab switch resizes it for all three tabs.
+	local dirty, queued = false, false
+	local function flush()
+		if dirty and root.Visible then
+			dirty = false
+			rebuild()
+		end
+	end
+	table.insert(
+		conns,
+		parent:GetPropertyChangedSignal("Size"):Connect(function()
+			dirty = true
+			if root.Visible and not queued then
+				queued = true
+				task.defer(function() -- a SetRows right after the resize already rebuilt: then nothing is left to do
+					queued = false
+					flush()
+				end)
+			end
+		end)
+	)
 
 	function api:SetItems(list)
 		items = list or {}
-		rebuild()
+		dirty = true
+		flush()
 	end
 	function api:SetSelected(id: string?)
 		selected = id
@@ -222,6 +243,7 @@ function Achievements.new(parent)
 	end
 	function api:SetVisible(on: boolean)
 		root.Visible = on
+		flush() -- a tab hidden through a resize or new data catches up here, once
 	end
 	function api:Destroy()
 		for _, c in conns do

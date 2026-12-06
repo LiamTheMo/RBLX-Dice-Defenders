@@ -1,4 +1,4 @@
--- Pip rate, tier damage, in-match Power Up legality, aura adjacency/cap, Catalog fields.
+-- Pip rate, tier damage, in-match Power Up legality, aura adjacency/cap, Catalog fields, Astral Singularity.
 
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
@@ -75,10 +75,10 @@ test("tier multiplier and damage: 1 + DamagePerTier x (tier - 1), floored, never
 		expectEq(Formulas.HitDamage("C03", "Grunt", nil, tier), expected, "hammer tier " .. tier)
 	end
 	expect(Formulas.HitDamage("C03", "Grunt", nil, PU.Max) > Formulas.HitDamage("C03", "Grunt", nil, 1), "grows")
-	expectEq(Formulas.HitDamage("C02", "Grunt", 8, 1), 17, "flat proc added after")
+	expectEq(Formulas.HitDamage("C02", "Grunt", 150, 1), 235, "flat proc added after")
 	expectEq(
-		Formulas.HitDamage("C02", "Grunt", 8, PU.Max) - Formulas.HitDamage("C02", "Grunt", nil, PU.Max),
-		8,
+		Formulas.HitDamage("C02", "Grunt", 150, PU.Max) - Formulas.HitDamage("C02", "Grunt", nil, PU.Max),
+		150,
 		"tier leaves the proc alone"
 	)
 	expectEq(Formulas.HitDamage("C04", "Grunt", nil, nil), Formulas.HitDamage("C04", "Grunt", nil, 1), "nil tier is 1")
@@ -246,4 +246,54 @@ test("no die deals a zero-damage hit to any enemy kind", function()
 			expect(Formulas.HitDamage(id, kind) >= 1, id .. " vs " .. kind)
 		end
 	end
+end)
+
+test("Singularity applies only to the sole Astral on a board", function()
+	local astral = { type = "M01", pip = 3 }
+	expect(not Formulas.HasSingularity({ false, { type = "C01" } }), "zero Astral")
+	expect(Formulas.HasSingularity({ false, astral, { type = "C01" } }), "one Astral at any pip count")
+	expect(not Formulas.HasSingularity({ astral, false, { type = "M01" } }), "two Astrals disable it")
+	expectEq(Formulas.HitDamage("M01", "Grunt"), Dice.Types.M01.base, "unbuffed")
+	expectEq(
+		Formulas.HitDamage("M01", "Grunt", nil, 1, true, false),
+		Dice.Types.M01.base * 5,
+		"exactly five times base"
+	)
+	expectEq(
+		Formulas.HitDamage("M01", "Grunt", nil, 1, true, true),
+		Dice.Types.M01.base * 10,
+		"crit doubles the buffed hit"
+	)
+	expectEq(
+		Formulas.HitDamage("M01", "Grunt", nil, 2, true, true),
+		math.floor(Dice.Types.M01.base * 10 * 1.1),
+		"crit stacks with Power Up"
+	)
+	expectEq(
+		Formulas.HitDamage("C01", "Grunt", nil, 1, true, true),
+		315,
+		"a crit doubles any die; only Astral gets the x5"
+	)
+end)
+
+test("every die crits on 3 of 100 tickets; a lone Astral on 10", function()
+	local ticket, draws = 10, 0
+	local rng = {
+		NextInteger = function(_, low, high)
+			draws += 1
+			expectEq(low, 1, "lower bound")
+			expectEq(high, 100, "upper bound")
+			return ticket
+		end,
+	}
+	expect(Formulas.SingularityCrit("M01", true, rng), "ticket ten crits a lone Astral")
+	ticket = 11
+	expect(not Formulas.SingularityCrit("M01", true, rng), "ticket eleven misses")
+	expect(not Formulas.SingularityCrit("M01", false, rng), "Astral off Singularity uses the account chance")
+	ticket = 3
+	expect(Formulas.SingularityCrit("C01", false, rng), "ticket three crits any die")
+	expect(Formulas.SingularityCrit("M01", false, rng), "and an Astral that is not alone")
+	ticket = 4
+	expect(not Formulas.SingularityCrit("C01", true, rng), "ticket four misses")
+	expectEq(draws, 6, "one draw per shot")
 end)

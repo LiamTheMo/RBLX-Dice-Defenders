@@ -1,4 +1,4 @@
--- Bag controller: one Shell, four tabs, per-tab view state until close. Reads NetClient, sends intents only
+-- Bag controller: one Shell, three tabs (DICE, ITEMS, COSMETICS), per-tab view state until close. Reads NetClient, sends intents only
 -- (EquipDeck, BagAction); the deck and inventory change when the server pushes Meta, never optimistically.
 -- Bag.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> bag :Open(tab: number?) :Close() :Toggle() :IsOpen() :Destroy()
 
@@ -9,30 +9,30 @@ local NetClient = require(script.Parent.Parent.NetClient)
 local Shell = require(script.Parent.Shell)
 local Parts = require(script.Parent.Parts)
 local TeamsPopup = require(script.Parent.TeamsPopup)
+local QtyPopup = require(script.Parent.QtyPopup)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Sprites = require(script.Parent.BagSprites)
+local DieSprites = require(script.Parent.Parent.Sprites)
 local BagLogic = require(script.Parent.BagLogic)
 local Dice = require(script.Parent.Tabs.Dice)
-local Materials = require(script.Parent.Tabs.Materials)
 local Items = require(script.Parent.Tabs.Items)
 local Cosmetics = require(script.Parent.Tabs.Cosmetics)
 
 local ACTION = "BagClose"
-local SEND_GAP = 1.0 -- server rate is 1/s: stay at or under it
+local SEND_GAP = 0.1 -- server rate is 10/s: stay at or under it
 
-local TABS = { Dice, Materials, Items, Cosmetics }
+local TABS = { Dice, Items, Cosmetics }
 
 -- BagAction replies (NetClient refusals included) and successes, shown through the Bag's toast.
 local REPLIES = {
 	UnknownItem = "Unknown item",
 	NotOwned = "You don't own that",
 	Insufficient = "You don't have that many",
-	Locked = "Unlock it first",
 	NotSellable = "Can't be sold",
 	NotUsable = "Can't be used",
 	Overflow = "You can't hold that much",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
 	Network = "Connection problem",
 }
 local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Something went wrong", never a raw code
@@ -40,16 +40,20 @@ local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Somet
 	UnknownDie = "Unknown die",
 	NotOwned = "You don't own that",
 	WrongPhase = "Not during a match",
-	RateLimited = "Slow down",
+	RateLimited = "Too fast, try again",
 	Insufficient = "Not enough copies",
 	NoGold = "Not enough gold",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
-	Throttled = "Slow down",
 	Network = "Connection problem",
 }
-local DONE =
-	{ Sell = "Sold", Use = "Used", Lock = "Locked", Unlock = "Unlocked", Equip = "Equipped", Unequip = "Unequipped" }
+local DONE = {
+	Sell = "Sold",
+	Use = "Used",
+	Equip = "Equipped",
+	Unequip = "Unequipped",
+	Tablet = "+1 copy",
+}
 
 local Bag = {}
 Bag.__index = Bag
@@ -102,6 +106,7 @@ function Bag.new(parent, deps)
 	Parts.setButton(unequipAll, { Label = "UNEQUIP ALL" })
 	Parts.setButton(teamsButton, { Label = "TEAMS" })
 	local teamsPopup = TeamsPopup.new(shell.Window, 60)
+	local qtyPopup = QtyPopup.new(shell.Window, 70)
 
 	local meta -- latest Meta payload (NetClient.LastMeta)
 	local catalog -- display catalogue (NetClient.LastCatalog)
@@ -223,8 +228,33 @@ function Bag.new(parent, deps)
 	local function sendBag(action: string, id: string, qty: number)
 		task.spawn(function()
 			local ok, code = NetClient.Request("BagAction", action, id, qty)
-			toast(if ok then DONE[action] else REPLIES[code] or tostring(code))
+			if code == "Throttled" then
+				return -- the HUD already says "Too fast, try again"
+			end
+			toast(
+				if ok
+					then (if action == "Tablet" and qty > 1 then ("+%d copies"):format(qty) else DONE[action])
+					else REPLIES[code] or tostring(code)
+			)
 		end)
+	end
+
+	-- Owned dice of one rarity (Meta order) for the tablet picker.
+	local function ownedDice(rarity: string)
+		local list = {}
+		for _, d in meta and meta.Dice or {} do
+			local info = Display.Dice[d.Id]
+			if info and info.Rarity == rarity then
+				local art = DieSprites.Dice[DieSprites.DieArt[d.Id] or ""]
+				table.insert(list, {
+					Id = d.Id,
+					Name = info.Name,
+					Icon = art or DieSprites.Icon.Roll, -- no art: the tinted fallback glyph
+					Tint = if art then nil else info.Color,
+				})
+			end
+		end
+		return list
 	end
 
 	-- One UpgradeDie intent (the server decides level, copies and cost); the new level comes back through Meta.
@@ -247,7 +277,9 @@ function Bag.new(parent, deps)
 			local ok, code = NetClient.Request("UpgradeDie", id)
 			upgrading = false
 			if not ok then
-				toast(UPGRADE_REPLIES[code] or "Something went wrong")
+				if code ~= "Throttled" then -- the HUD already says "Too fast, try again"
+					toast(UPGRADE_REPLIES[code] or "Something went wrong")
+				end
 				return
 			end
 			local level = levelOf() -- the refreshed Meta may land after the reply: only a risen level is trusted
@@ -310,8 +342,30 @@ function Bag.new(parent, deps)
 				return
 			end
 			local st = state[cur]
-			if btn.Send then -- a BagAction: the stepper's qty for Sell and Use, else 1
-				sendBag(id, st.selected, if id == "Sell" or id == "Use" then st.qty else 1)
+			if cur == 2 and (id == "Sell" or id == "Use") then -- Items: ask how many (and which die, for a tablet)
+				local item = st.selected
+				if id == "Use" and model.TabletRarity then
+					qtyPopup:OnConfirm(function(qty, die)
+						sendBag("Tablet", die, qty)
+					end)
+					qtyPopup:Open({
+						Title = model.Name,
+						Max = model.Quantity,
+						Confirm = "CONFIRM",
+						Rarity = model.TabletRarity,
+						Dice = ownedDice(model.TabletRarity),
+						Empty = ("You own no %s dice"):format(model.TabletRarity),
+					})
+				else
+					qtyPopup:OnConfirm(function(qty)
+						sendBag(id, item, qty)
+					end)
+					qtyPopup:Open({ Title = model.Name, Max = model.Quantity, Confirm = string.upper(id) })
+				end
+				return
+			end
+			if btn.Send then
+				sendBag(id, st.selected, 1)
 			elseif id == "Upgrade" then
 				sendUpgrade(st.selected)
 			elseif id == "Equip" then
@@ -405,10 +459,34 @@ function Bag.new(parent, deps)
 		hud:SetBagMode(false)
 	end)
 
+	-- Preload: the first time the data is in, build the first tab's cards while the menu is still hidden (SetItems keeps
+	-- them on open while the cards would look the same), so opening the Bag does not stall to build every die card.
+	local warmed = false
 	local function refresh()
 		if shell:IsOpen() then
 			state[cur].scroll = grid:GetScroll()
 			render(true)
+		elseif not warmed and meta and catalog then
+			warmed = true
+			render(false)
+			-- then the other tabs, one per beat while the menu is closed (their cards stay cached in the grid)
+			task.spawn(function()
+				for i = 1, #TABS do
+					if i ~= cur then
+						task.wait(0.3)
+						if shell:IsOpen() then
+							return
+						end
+						local shown = cur
+						cur = i
+						render(false)
+						cur = shown
+					end
+				end
+				if not shell:IsOpen() then
+					render(false) -- back to the shown tab: a cache hit
+				end
+			end)
 		end
 	end
 	table.insert(

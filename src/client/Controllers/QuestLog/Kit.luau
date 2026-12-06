@@ -20,8 +20,7 @@ local Kit = {
 	Gold = Color3.fromRGB(255, 191, 51), -- selected rim / ready slot
 	Green = Color3.fromRGB(62, 232, 30), -- complete bar
 	Yellow = Color3.fromRGB(254, 224, 20), -- progress bar
-	Purple = Color3.fromRGB(158, 37, 254), -- scrollbar thumb
-	CoinText = Color3.fromRGB(251, 243, 137),
+	CoinText = Color3.new(1, 1, 1), -- reward amounts are white
 	Soft = Color3.fromRGB(203, 203, 202), -- descriptions
 	RowFill = Color3.fromRGB(50, 50, 52),
 	PanelFill = Color3.fromRGB(46, 45, 48),
@@ -105,15 +104,21 @@ function Kit.card(parent, props, o)
 	end
 end
 
-local function tint(fill, c: Color3)
+-- The Bag's Copies bar look (Chrome.track): glossy gradient, outline a darker shade of the fill. Re-applied when the colour changes.
+local function tint(track, fill, c: Color3)
 	fill.UIGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, c:Lerp(WHITE, 0.2)),
+		ColorSequenceKeypoint.new(0, c:Lerp(WHITE, 0.35)),
 		ColorSequenceKeypoint.new(0.5, c),
-		ColorSequenceKeypoint.new(1, c:Lerp(BLACK, 0.08)),
+		ColorSequenceKeypoint.new(1, c:Lerp(BLACK, 0.2)),
 	})
+	track:FindFirstChildOfClass("UIStroke").Color = c:Lerp(BLACK, 0.45)
 end
 
-function Kit.bar(parent, props, color: Color3?, textSize: number)
+-- Every quest-menu bar is the Bag's Copies bar amber (UPGRADE_YELLOW), whatever colour the caller passes: complete or not.
+local BAR = Color3.fromRGB(255, 190, 20)
+
+function Kit.bar(parent, props, _color: Color3?, textSize: number)
+	local color = BAR
 	local z = props.ZIndex or parent.ZIndex + 1
 	props.ZIndex = z
 	local track, fill = Chrome.track(parent, props, color or Kit.Yellow)
@@ -125,12 +130,12 @@ function Kit.bar(parent, props, color: Color3?, textSize: number)
 		TextSize = textSize,
 		TextTruncate = Enum.TextTruncate.None,
 		ZIndex = z + 3,
-	}, 2)
+	}, 1) -- thin text stroke, as on the Bag's Copies bar
 	local bar = { Frame = track }
-	function bar:Set(pct: number, text: string, c: Color3?)
+	function bar:Set(pct: number, text: string, _c: Color3?)
 		fill.Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1)
 		fill.Visible = pct > 0
-		tint(fill, c or color or Kit.Yellow)
+		tint(track, fill, color)
 		label.Text = text
 		label.TextSize = math.min(
 			Kit.fitSize(text, math.max(10, track.Size.X.Offset - 8), textSize, 9),
@@ -150,19 +155,14 @@ function Kit.scrollbar(root, scroll, z: number)
 		ZIndex = z,
 	}, root)
 	corner(track, 999)
-	Chrome.stroke(track, Chrome.PanelRim, 1)
 	local thumb = make("Frame", {
 		Name = "Thumb",
 		AnchorPoint = Vector2.new(0.5, 0),
-		BackgroundColor3 = WHITE,
+		BackgroundColor3 = Chrome.Light, -- copied from the Bag's Parts.scrollBar
 		BorderSizePixel = 0,
 		ZIndex = z + 1,
 	}, track)
 	corner(thumb, 999)
-	make("UIGradient", {
-		Color = ColorSequence.new(Kit.Purple:Lerp(WHITE, 0.3), Kit.Purple:Lerp(BLACK, 0.15)),
-		Rotation = 0,
-	}, thumb)
 	local visibleH, barW = 0, 12
 	local api = { Track = track }
 	local function update()
@@ -170,7 +170,7 @@ function Kit.scrollbar(root, scroll, z: number)
 		local maxY = math.max(0, canvas - win)
 		track.Visible = maxY > 1 and visibleH > 0
 		local h = math.clamp(math.floor(visibleH * win / canvas), 40, math.max(40, visibleH))
-		thumb.Size = UDim2.fromOffset(math.max(4, barW - 3), h)
+		thumb.Size = UDim2.fromOffset(barW, h)
 		thumb.Position =
 			UDim2.new(0.5, 0, 0, math.floor((visibleH - h) * (if maxY > 0 then scroll.CanvasPosition.Y / maxY else 0)))
 	end

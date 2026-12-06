@@ -1,20 +1,22 @@
 local Dice = require(script.Parent.Parent.Config.Dice)
-local RollConfig = require(script.Parent.Parent.Config.Roll)
 local Economy = require(script.Parent.Economy)
 local Rewards = require(script.Parent.Rewards)
+local QuestConfig = require(script.Parent.Parent.Config.Quests)
 
 local Tutorial = {}
 
 Tutorial.RollCost = 100
-Tutorial.TargetWave = 10
-Tutorial.GiftGems = 500
-Tutorial.GiftShards = 5
+Tutorial.TargetWave = 5
+-- The gift is the "First Steps" quest (Finish the tutorial), claimed in the Quests menu like any other.
+Tutorial.GiftQuest = "S1"
+local gift = QuestConfig.ById[Tutorial.GiftQuest].Reward
+Tutorial.GiftGems = gift.Gems
+Tutorial.GiftGold = gift.Gold
 
 local STARTERS = Dice.Deck
-local EPICS = RollConfig.ById.Standard.ByRarity.Epic
 local STAGES = { Play = true, Choose = true, Gift = true, Done = true }
 
-assert(#STARTERS == 5 and #EPICS > 0, "Tutorial needs five starters and an Epic reward pool")
+assert(#STARTERS == 5, "Tutorial needs five starters")
 
 function Tutorial.Restore(stored, owned)
 	if type(stored) ~= "table" then
@@ -45,10 +47,8 @@ function Tutorial.Shape(action: any, dieId: any): boolean
 	if type(dieId) ~= "string" then
 		return false
 	end
-	if action == "Convert" then
-		return #dieId >= 1 and #dieId <= 8
-	end
-	return dieId == "" and (action == "Roll" or action == "End" or action == "Continue" or action == "Claim")
+	return dieId == ""
+		and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "End" or action == "Continue")
 end
 
 function Tutorial.View(profile)
@@ -65,7 +65,7 @@ function Tutorial.View(profile)
 		Gems = (#STARTERS - rolls) * Tutorial.RollCost,
 		TargetWave = Tutorial.TargetWave,
 		GiftGems = Tutorial.GiftGems,
-		GiftShards = Tutorial.GiftShards,
+		GiftGold = Tutorial.GiftGold,
 	}
 end
 
@@ -89,7 +89,7 @@ function Tutorial.Finish(profile): boolean
 	if not Tutorial.CanFinish(profile) then
 		return false
 	end
-	profile.Tutorial.Stage = "Gift"
+	profile.Tutorial.Stage = if profile.Claimed[Tutorial.GiftQuest] then "Done" else "Gift"
 	return true
 end
 
@@ -120,30 +120,55 @@ function Tutorial.Roll(profile, rng)
 	return true, nil, { Pool = "Tutorial", Results = { { Id = id, Rarity = Dice.Types[id].rarity, New = isNew } } }
 end
 
-function Tutorial.Claim(profile, rng): (boolean, string?)
-	if not profile.Tutorial or profile.Tutorial.Stage ~= "Gift" then
+-- SKIP TUTORIAL (any step): the starters still missing are handed over and the deck set when it was not yet, so a skipper
+-- still has a team. The First Steps quest stays claimable.
+function Tutorial.Skip(profile)
+	local tutorial = profile.Tutorial
+	if not tutorial or tutorial.Stage == "Done" then
 		return false, "WrongTutorialStep"
 	end
-	local id = EPICS[rng:NextInteger(1, #EPICS)]
-	local ok, code = Rewards.Apply(profile, {
-		Dice = { [id] = 1 },
-		Gems = Tutorial.GiftGems,
-		Materials = { DieShard = Tutorial.GiftShards },
-	})
-	if not ok then
-		return false, code
+	for _, id in STARTERS do
+		if profile.Dice[id] == nil then
+			local ok, code = Rewards.Apply(profile, { Dice = { [id] = 1 } })
+			if not ok then
+				return false, code
+			end
+		end
 	end
-	profile.Tutorial.Stage = "Done"
-	return true, id
+	if tutorial.Stage == "Roll" then
+		profile.Deck = table.clone(STARTERS)
+	end
+	profile.Tutorial = { Stage = "Done" }
+	return true
 end
 
-function Tutorial.Convert(profile, id: string): (boolean, string?)
-	if not profile.Dice[id] or not Dice.Types[id] then
-		return false, "NotOwned"
-	elseif profile.Locked.DieShard then
-		return false, "Locked"
+-- ROLL MAX in the tutorial: every starter die still missing, drawn in one go (one merged result for the reveal).
+function Tutorial.RollAll(profile, rng)
+	local all
+	while profile.Tutorial and profile.Tutorial.Stage == "Roll" do
+		local ok, code, result = Tutorial.Roll(profile, rng)
+		if not ok then
+			return all ~= nil, if all then nil else code, all
+		end
+		if all then
+			table.insert(all.Results, result.Results[1])
+		else
+			all = result
+		end
 	end
-	return Rewards.Apply(profile, { Dice = { [id] = 1 }, Materials = { DieShard = -1 } })
+	if not all then
+		return false, "WrongTutorialStep"
+	end
+	return true, nil, all
+end
+
+-- Called after any successful claim: taking the First Steps quest ends the tutorial.
+function Tutorial.Claimed(profile, id: string): boolean
+	if id ~= Tutorial.GiftQuest or not profile.Tutorial or profile.Tutorial.Stage ~= "Gift" then
+		return false
+	end
+	profile.Tutorial.Stage = "Done"
+	return true
 end
 
 return table.freeze(Tutorial)

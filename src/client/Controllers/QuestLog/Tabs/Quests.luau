@@ -1,11 +1,10 @@
--- Quest Log, QUESTS tab: sections (DAILY / WEEKLY / STORY) of quest rows in one ScrollingFrame with a code-drawn scrollbar.
--- Quests.new(grid) -> :SetRows(rows) :SetResetText(daily, weekly) :SetSelected(id) :OnSelect(cb(id, row)) :OnClaim(cb(id, row))
--- :SetEmptyText(s) :SetScroll(n) :SetVisible(b) :Destroy(). Visual only; rows come from QuestLogic.questRows (already filtered).
+-- Quest Log, QUESTS tab: sections (STORY / DAILY / WEEKLY) of quest rows in one ScrollingFrame with a code-drawn scrollbar.
+-- Quests.new(grid) -> :SetRows(rows) :SetResetText(daily, weekly) :SetSelected(id) :OnSelect(cb(id, row))
+-- :SetScroll(n) :SetVisible(b) :Destroy(). Visual only; rows come from QuestLogic.questRows (already filtered, claimed ones dropped).
 -- Design px; `grid` is the list panel's interior. Row layout keys on the width: full (>= 560) or narrow (phones: two lines, stacked rewards).
--- Name paths: QuestsTab.QuestScroll.Head_<Section> / Row_<Id> (.Claim / .Progress), QuestsTab.ScrollTrack.
+-- Name paths: QuestsTab.QuestScroll.Head_<Section> / Row_<Id> (.Progress), QuestsTab.ScrollTrack.
 
 local UiKit = require(script.Parent.Parent.Parent.UiKit)
-local Parts = require(script.Parent.Parent.Parent.Bag.Parts)
 local HudSprites = require(script.Parent.Parent.Parent.Sprites)
 local QuestLogic = require(script.Parent.Parent.QuestLogic)
 local Kit = require(script.Parent.Parent.Kit)
@@ -13,12 +12,13 @@ local Kit = require(script.Parent.Parent.Kit)
 local make = UiKit.make
 local WHITE = Color3.new(1, 1, 1)
 
-local PAD_L, PAD_R, PAD_T, PAD_B = 8, 30, 6, 6 -- right = scrollbar gutter
+local PAD_L, PAD_R, PAD_T, PAD_B = 8, 20, 6, 6 -- right = scrollbar gutter
+local GEM_COL, COIN_COL = 104, 128 -- fixed reward column widths (icon, gap, widest amount): the bar column never moves
 local ROW_H, GAP, HEAD_H, SEC_GAP = 50, 5, 40, 12
 local SECTIONS = {
-	{ Id = "Daily", Title = "DAILY QUESTS", Icon = "QuestCalendar", Reset = true },
-	{ Id = "Weekly", Title = "WEEKLY QUESTS", Icon = "QuestCalendarWeek", Reset = true, Mark = "7" },
-	{ Id = "Story", Title = "STORY QUESTS", Icon = "IconQuestScroll", Reset = false },
+	{ Id = "Story", Title = "STORY", Icon = "IconQuestScroll", Reset = false },
+	{ Id = "Daily", Title = "DAILY", Icon = "QuestCalendar", Reset = true },
+	{ Id = "Weekly", Title = "WEEKLY", Icon = "QuestCalendarWeek", Reset = true, Mark = "7" },
 }
 
 local function icon(parent, ref, props)
@@ -33,7 +33,7 @@ local Quests = {}
 
 function Quests.new(parent)
 	local api, conns = {}, {}
-	local rows, selected, onSelect, onClaim = {}, nil, nil, nil
+	local rows, selected, onSelect = {}, nil, nil
 	local resetText = { Daily = nil, Weekly = nil }
 	local setOns, heads = {}, {} -- setOns[id](bool); heads[sectionId] = timer
 	local narrow = false
@@ -63,18 +63,6 @@ function Quests.new(parent)
 		PaddingBottom = UDim.new(0, PAD_B),
 	}, scroll)
 	make("UIListLayout", { Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
-	local empty = Kit.text(root, {
-		Name = "EmptyLabel",
-		Text = "No quests yet",
-		TextSize = 24,
-		TextWrapped = true,
-		TextColor3 = Kit.Soft,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -60, 0, 80),
-		Visible = false,
-		ZIndex = scroll.ZIndex + 1,
-	})
 	local sbar = Kit.scrollbar(root, scroll, scroll.ZIndex + 2)
 
 	local function buildHeader(sec, order: number, first: boolean, cw: number)
@@ -139,40 +127,7 @@ function Quests.new(parent)
 		Kit.fit(title, avail, title.TextSize, 12)
 	end
 
-	local function claimButton(btn, row, x: number, cy: number, w: number, h: number, textSize: number)
-		local hitH = math.min(btn.Size.Y.Offset, math.max(h, Kit.minHit))
-		local hit = make("TextButton", {
-			Name = "ClaimHit",
-			BackgroundTransparency = 1,
-			Text = "",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(x - math.max(0, (Kit.minHit - w) / 2), cy),
-			Size = UDim2.fromOffset(math.max(w, Kit.minHit), hitH),
-			ZIndex = btn.ZIndex + 4,
-		}, btn)
-		local visual = Parts.button(hit, {
-			Name = "Claim",
-			Style = "Green",
-			Label = "CLAIM",
-			TextSize = textSize,
-			Size = UDim2.fromOffset(w, h),
-		})
-		visual.AnchorPoint = Vector2.new(0.5, 0.5)
-		visual.Position = UDim2.fromScale(0.5, 0.5)
-		visual.Interactable = false -- the transparent hit button above takes the tap
-		visual.Selectable = false
-		UiKit.wire(hit, function(state)
-			visual:SetAttribute("DebugState", if state == "Normal" then nil else state)
-		end)
-		hit.Activated:Connect(function()
-			if onClaim then
-				onClaim(row.Id, row)
-			end
-		end)
-	end
-
 	local function buildRow(row, order: number, cw: number)
-		local state = QuestLogic.claimState(row)
 		local rowH = math.max(if narrow then 56 else ROW_H, Kit.minHit)
 		local btn, setOn = Kit.card(scroll, {
 			Name = "Row_" .. row.Id,
@@ -190,27 +145,8 @@ function Quests.new(parent)
 		local cy = rowH / 2
 		local complete = row.Goal > 0 and row.Progress >= row.Goal
 
-		-- Right to left: claim slot, gem, coin, bar; the left column keeps the rest.
-		local claimW = if narrow then 72 else 93
-		local claimH = if narrow then 32 else 34
-		local claimX = cw - 8 - claimW
-		if state == "Claim" then
-			claimButton(btn, row, claimX, cy, claimW, claimH, if narrow then 17 else 21)
-		elseif state == "Claimed" then
-			local pill = Parts.Pill(btn, "Equipped", "CLAIMED", {
-				Check = true,
-				Name = "Claimed",
-				InkW = claimW,
-				InkH = if narrow then 26 else 30,
-				TextSize = if narrow then 15 else 19,
-				CheckLeft = true,
-			})
-			pill.AnchorPoint = Vector2.new(0, 0.5)
-			pill.Position = UDim2.fromOffset(claimX, cy)
-		end
-		local noButton = state == "Progress"
-		local reserve = if narrow then not noButton else not (row.Section ~= "Daily" and noButton) -- weekly / story rows run to the edge
-		local right = if reserve then claimX - 14 else cw - 18
+		-- Right to left: gem, coin, bar; the left column keeps the rest. No claim tag: claiming is the detail panel / CLAIM ALL.
+		local right = cw - 18
 		local gold = "+" .. QuestLogic.format(row.Gold or 0)
 		local gems = if row.Gems then "+" .. QuestLogic.format(row.Gems) else nil
 
@@ -218,9 +154,9 @@ function Quests.new(parent)
 		local textL = if narrow then 46 else 66
 		local nameR
 		if not narrow then
-			local function reward(ref, text: string, color: Color3, edge: number): number
+			-- Fixed columns (gems, then coin, then the bar): every quest's bar and reward icons sit in the same spot.
+			local function reward(ref, text: string, color: Color3, left: number)
 				local tw = math.ceil(Kit.measure(text, 22)) + 2
-				local left = edge - (26 + 4 + tw)
 				icon(btn, ref, {
 					Name = "RewardIcon",
 					AnchorPoint = Vector2.new(0, 0.5),
@@ -240,15 +176,15 @@ function Quests.new(parent)
 					Size = UDim2.fromOffset(tw, 28),
 					ZIndex = z,
 				}, 2)
-				return left
 			end
-			local edge = right
+			local gemLeft = right - GEM_COL
+			local coinLeft = gemLeft - 14 - COIN_COL
 			if gems then
-				edge = reward(HudSprites.Gem, gems, WHITE, edge) - 14
+				reward(HudSprites.Gem, gems, WHITE, gemLeft)
 			end
-			edge = reward(HudSprites.Coin, gold, Kit.CoinText, edge) - 14
+			reward(HudSprites.Coin, gold, Kit.CoinText, coinLeft)
 			barW = 150
-			barLeft = edge - barW
+			barLeft = coinLeft - 14 - barW
 			nameR = barLeft - 12
 			local bar = Kit.bar(btn, {
 				Name = "Progress",
@@ -268,10 +204,7 @@ function Quests.new(parent)
 			if gems then
 				table.insert(lines, { HudSprites.Gem, gems, Color3.new(1, 1, 1) })
 			end
-			local widest = 0
-			for _, l in lines do
-				widest = math.max(widest, math.ceil(Kit.measure(l[2], 15)) + 2)
-			end
+			local widest = math.ceil(Kit.measure("+10,000", 15)) + 2 -- fixed, so the bar is the same width on every row
 			local left = right - (18 + 3 + widest)
 			for i, l in lines do
 				local y = cy + (if #lines == 1 then 0 else (i - 1.5) * 20)
@@ -361,10 +294,13 @@ function Quests.new(parent)
 		if W <= 0 then
 			return
 		end
-		narrow = W - PAD_L - PAD_R < 560
-		pad.PaddingRight = UDim.new(0, if narrow then 20 else PAD_R)
-		local cw = W - PAD_L - (if narrow then 20 else PAD_R)
-		sbar.Layout(H - 14, if narrow then 12 else 16, if narrow then 3 else 5, 7)
+		narrow = W < PAD_L + 30 + 560 -- the width the old 30 px gutter implied
+		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
+		local need = PAD_T + PAD_B + 3 * HEAD_H + 2 * SEC_GAP + (#rows + 2) * GAP + #rows * math.max(if narrow then 56 else ROW_H, Kit.minHit)
+		local gutter = if need > H then 20 else PAD_L
+		pad.PaddingRight = UDim.new(0, gutter)
+		local cw = W - PAD_L - gutter
+		sbar.Layout(H - 14, 6, 7, 7)
 		local order, shown = 0, 0
 		for _, sec in SECTIONS do
 			local list = {}
@@ -373,23 +309,41 @@ function Quests.new(parent)
 					table.insert(list, row)
 				end
 			end
-			if #list > 0 then
+			order += 1 -- the header stays even with nothing left to claim, so the reset timer is always visible
+			buildHeader(sec, order, shown == 0, cw)
+			shown += 1
+			for _, row in list do
 				order += 1
-				buildHeader(sec, order, shown == 0, cw)
-				shown += 1
-				for _, row in list do
-					order += 1
-					buildRow(row, order, cw)
-				end
+				buildRow(row, order, cw)
 			end
 		end
-		empty.Visible = #rows == 0
 	end
-	table.insert(conns, parent:GetPropertyChangedSignal("Size"):Connect(rebuild))
+	-- Rebuild only the shown tab, and once: the grid is shared, so every tab switch resizes it for all three tabs.
+	local dirty, queued = false, false
+	local function flush()
+		if dirty and root.Visible then
+			dirty = false
+			rebuild()
+		end
+	end
+	table.insert(
+		conns,
+		parent:GetPropertyChangedSignal("Size"):Connect(function()
+			dirty = true
+			if root.Visible and not queued then
+				queued = true
+				task.defer(function() -- a SetRows right after the resize already rebuilt: then nothing is left to do
+					queued = false
+					flush()
+				end)
+			end
+		end)
+	)
 
 	function api:SetRows(list)
 		rows = list or {}
-		rebuild()
+		dirty = true
+		flush()
 	end
 	function api:SetResetText(daily: string?, weekly: string?)
 		resetText.Daily, resetText.Weekly = daily, weekly
@@ -411,17 +365,12 @@ function Quests.new(parent)
 	function api:OnSelect(cb)
 		onSelect = cb
 	end
-	function api:OnClaim(cb)
-		onClaim = cb
-	end
-	function api:SetEmptyText(s: string)
-		empty.Text = s
-	end
 	function api:SetScroll(n: number)
 		scroll.CanvasPosition = Vector2.new(0, n)
 	end
 	function api:SetVisible(on: boolean)
 		root.Visible = on
+		flush() -- a tab hidden through a resize or new data catches up here, once
 	end
 	function api:Destroy()
 		for _, c in conns do

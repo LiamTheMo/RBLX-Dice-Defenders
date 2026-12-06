@@ -11,11 +11,21 @@ local REAL_ICONS = {
 	D1 = "IconDie",
 	S1 = "IconQuestScroll",
 	S2 = "IconWings",
-	S3 = "IconCrown",
+	S4 = "IconWings",
+	S5 = "IconCrown",
+	S6 = "IconGalaxyDie",
+	S7 = "IconDie",
+	D2 = "IconDie",
+	D3 = "IconDie",
+	D4 = "IconChest",
+	D5 = "IconChest",
+	W4 = "IconGalaxyDie",
+	W5 = "IconChest",
+	W3 = "IconGalaxyDie",
 	W1 = "IconGalaxyDie",
 	W2 = "IconChest",
 }
-local SECTION_ORDER = { "Daily", "Weekly", "Story" }
+local SECTION_ORDER = { "Story", "Daily", "Weekly" }
 -- Reward line Kind -> icon: a QuestSprites key, or the HUD coin / gem asset id (menus reuse the HUD currency icons).
 local REWARD_ICON = {
 	Gold = Sprites.Coin,
@@ -27,7 +37,7 @@ local REWARD_ICON = {
 	Cosmetic = "CrownPlain",
 }
 local COUNTER_LABEL = { Gold = "Gold", Gems = "Gems", Xp = "XP" }
-local CATALOG_LIST = { Material = "Materials", Item = "Items", Cosmetic = "Cosmetics", Die = "Dice" }
+local CATALOG_LIST = { Material = "Items", Item = "Items", Cosmetic = "Cosmetics", Die = "Dice" }
 
 -- 2,500 / -2,500
 function QuestLogic.format(n: number): string
@@ -106,7 +116,7 @@ local function realRow(q)
 	}
 end
 
--- Meta.Quests (may be nil/malformed) grouped Daily, Weekly, Story by their Section.
+-- Meta.Quests (may be nil/malformed) grouped Story, Daily, Weekly by their Section.
 function QuestLogic.questRows(quests)
 	local buckets = { Daily = {}, Weekly = {}, Story = {} }
 	if type(quests) == "table" then
@@ -245,7 +255,7 @@ function QuestLogic.rewardIcon(line): string
 	return REWARD_ICON[line and line.Kind] or "Crystals"
 end
 
--- "30 Gems + XP Tome": Catalog reward lines as text; ids are named from the catalogue lists (" x2" when more than one).
+-- "30 Gems + Gold Pouch": Catalog reward lines as text; ids are named from the catalogue lists (" x2" when more than one).
 function QuestLogic.rewardsText(lines, catalog): string
 	local parts = {}
 	for _, line in lines or {} do

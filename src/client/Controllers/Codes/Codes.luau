@@ -33,6 +33,7 @@ function Codes.new(parent, deps)
 		end,
 		name = "Codes",
 		free = true,
+		window = { W = 540, H = 395 }, -- the Codes content (800 x 500) at 62% plus the 44 / 84 px frame: a small menu
 		banner = { text = "CODES" },
 	})
 	local view = View.new(shell.Slots.Content)
@@ -160,8 +161,8 @@ function Codes.new(parent, deps)
 		end
 		if box:IsFocused() and UserInputService.OnScreenKeyboardVisible then
 			local pos, size = UserInputService.OnScreenKeyboardPosition, UserInputService.OnScreenKeyboardSize
-			if pos.Y > 0 then -- screen px; GUI space starts below the top inset
-				return pos.Y - GuiService:GetGuiInset().Y - parent.AbsolutePosition.Y
+			if pos.Y > 0 then -- screen px; the Lobby gui ignores the top inset, so its space starts at the screen top
+				return pos.Y - parent.AbsolutePosition.Y
 			elseif size.Y > 0 then -- no position reported: it sits on the screen's bottom edge
 				return parent.AbsoluteSize.Y - size.Y
 			end

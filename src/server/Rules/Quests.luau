@@ -17,6 +17,8 @@ local Validate = require(script.Parent.Validate)
 
 local Quests = {}
 
+Quests.Rng = Random.new() -- the tablet drop rolls; tests swap it
+
 local DAY = 86400
 local MAX_KILLS_PER_RUN = 1_000_000
 
@@ -53,7 +55,12 @@ local function status(profile, quest, day: number, week: number): (number, boole
 		if profile.Daily.Day ~= day then
 			return 0, false -- not rolled yet: a new day starts empty
 		end
-		return math.min(quest.Goal, profile.Daily.Kills), profile.Daily.Claimed[quest.Id] == true
+		return math.min(quest.Goal, profile.Daily[quest.Stat or "Kills"]), profile.Daily.Claimed[quest.Id] == true
+	end
+	if quest.Stat == "TutorialDone" then
+		local t = profile.Tutorial
+		local done = t == nil or t.Stage == "Gift" or t.Stage == "Done"
+		return if done then 1 else 0, profile.Claimed[quest.Id] == true
 	end
 	local stat = profile[quest.Stat]
 	local value = if type(stat) == "boolean" then (if stat then 1 else 0) else stat
@@ -116,13 +123,69 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	return true, nil
 end
 
--- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Materials?}
+-- Chance in percent that a cleared wave `wave` drops one of a Balance.TabletDrops entry (0 before its From wave).
+function Quests.DropPct(drop: any, wave: number): number
+	if wave < drop.From then
+		return 0
+	end
+	return math.min(drop.MaxPct, drop.StartPct + drop.PerWavePct * (wave - drop.From))
+end
+
+-- The Mythic a cleared boss wave `wave` drops (id) or nil: past wave 50, Balance.BossDieDrop chance, only for a released die.
+function Quests.BossDieDrop(wave: number, variant: string?): string?
+	local cfg, id = Balance.BossDieDrop, if variant then Balance.BossDice[variant] else nil
+	if id == nil or Dice.Types[id] == nil or wave < cfg.From then
+		return nil
+	end
+	local pct = math.min(cfg.MaxPct, cfg.StartPct + cfg.PerWavePct * (wave - cfg.From))
+	return if Quests.Rng:NextNumber() * 100 < pct then id else nil
+end
+
+-- {[tabletId] = count} dropped by the one cleared wave `wave` (every tablet rolls once), or nil when nothing dropped.
+function Quests.WaveDrops(wave: number, boosted: boolean?): { [string]: number }?
+	local mul = if boosted then Balance.TabletPotionMul else 1
+	local items = nil
+	for _, drop in Balance.TabletDrops do
+		if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
+			items = items or {}
+			items[drop.Item] = (items[drop.Item] or 0) + 1
+		end
+	end
+	return items
+end
+
+-- {[tabletId] = count} for the waves 1..`waves` of a run (each wave rolls every tablet once), or nil when nothing dropped.
+function Quests.TabletDrops(waves: number, boosted: boolean?): { [string]: number }?
+	local mul = if boosted then Balance.TabletPotionMul else 1
+	local items = nil
+	for _, drop in Balance.TabletDrops do
+		for wave = drop.From, waves do
+			if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
+				items = items or {}
+				items[drop.Item] = (items[drop.Item] or 0) + 1
+			end
+		end
+	end
+	return items
+end
+
+-- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Items?}
 -- (zero parts left out), then updates the stats, adds the run's kills to today's and
 -- this week's totals and gives each owned die of the match `deck` Mastery Xp = waves.
 -- Returns (true, bundle) or (false, code); codes: BadKills, BadTime, BadRun,
 -- BadWaves, BadResult, AlreadyGranted (a replay: no kills), or a Rewards.Apply code
 -- (Overflow): on any refusal nothing changes, LastRewardRunId included.
-function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now: any, deck: { string }?): (boolean, any)
+function Quests.SettleRun(
+	profile: any,
+	runId: any,
+	waves: any,
+	kills: any,
+	now: any,
+	deck: { string }?,
+	gemBonus: number?, -- e.g. 0.15 for +15% run gems
+	drops: { [string]: number }?, -- the tablets already rolled wave by wave (none = a table, even empty); nil rolls them here
+	dieDrops: { [string]: number }? -- boss Mythics rolled wave by wave
+): (boolean, any)
 	if not Validate.IsInt(kills, 0, MAX_KILLS_PER_RUN) then
 		return false, "BadKills"
 	end
@@ -132,19 +195,22 @@ function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now:
 	if not Validate.IsInt(runId, 1, 2 ^ 31 - 1) then
 		return false, "BadRun"
 	end
-	if not Validate.IsInt(waves, 0, 1000) then
+	if not Validate.IsInt(waves, 0, Balance.MaxRunWaves) then
 		return false, "BadWaves"
 	end
 	if profile.LastRewardRunId == runId then
 		return false, "AlreadyGranted"
 	end
-	local gold, xp, fragments = Formulas.RewardGold(waves), Formulas.RewardXp(waves), Formulas.RewardFragments(waves)
-	local gems = Formulas.RewardGems(waves)
+	local gold, xp = Formulas.RewardGold(waves), Formulas.RewardXp(waves)
+	local gems = math.floor(Formulas.RewardGems(waves) * (1 + (gemBonus or 0)))
 	local bundle = {
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,
 		Xp = if xp > 0 then xp else nil,
-		Materials = if fragments > 0 then { Fragment = fragments } else nil,
+		Dice = if dieDrops and next(dieDrops) then dieDrops else nil,
+		Items = if drops
+			then (if next(drops) then drops else nil)
+			else Quests.TabletDrops(waves, profile.TabletPotionUntil > now),
 	}
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
@@ -157,9 +223,10 @@ function Quests.SettleRun(profile: any, runId: any, waves: any, kills: any, now:
 	profile.TrialCleared = profile.TrialCleared or won
 	local day = effectiveDay(profile, now)
 	if day > profile.Daily.Day then
-		profile.Daily = { Day = day, Kills = 0, Claimed = {} }
+		profile.Daily = { Day = day, Kills = 0, Runs = 0, Claimed = {} }
 	end
 	profile.Daily.Kills = math.min(Economy.MAX, profile.Daily.Kills + kills)
+	profile.Daily.Runs = math.min(Economy.MAX, profile.Daily.Runs + 1)
 	local week = effectiveWeek(profile, now)
 	if week > profile.Weekly.Week then
 		profile.Weekly = { Week = week, Kills = 0, Runs = 0, Claimed = {} }

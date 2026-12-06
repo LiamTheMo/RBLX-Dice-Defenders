@@ -1,5 +1,6 @@
--- Decisions of a reserved Duel server (docs/DICE_RATING.md section 9). Pure: TeleportData in, plain tables out.
--- The service reads `player:GetJoinData().TeleportData`, hands it to Parse, and asks Decide every tick.
+-- Decisions of a reserved Duel server (docs/DICE_RATING.md section 9). Pure: a descriptor in, plain tables out.
+-- The lobby server stores the descriptor in MemoryStore under the reserved server's private id; the Duel server reads
+-- it, hands it to Parse and asks Decide every tick. Client-carried TeleportData is never authoritative.
 
 local Config = require(script.Parent.Parent.Config.Matchmaking)
 local Dice = require(script.Parent.Parent.Config.Dice)
@@ -88,6 +89,15 @@ function DuelRoom.Parse(data: any)
 	return { MatchId = data.MatchId, Players = players, Bot = bot }
 end
 
+-- MemoryStore key of a reserved server's descriptor: its private server id (game.PrivateServerId there equals the id
+-- ReserveServer returned in the lobby). nil for anything that is not a plausible id.
+function DuelRoom.StoreKey(privateServerId: any): string?
+	if type(privateServerId) ~= "string" or #privateServerId < 1 or #privateServerId > 128 then
+		return nil
+	end
+	return privateServerId
+end
+
 -- Seat (1 or 2) of a user in the descriptor, or nil for an unexpected player.
 function DuelRoom.SeatOf(desc, userId: number): number?
 	for index, info in desc.Players do
@@ -96,6 +106,15 @@ function DuelRoom.SeatOf(desc, userId: number): number?
 		end
 	end
 	return nil
+end
+
+-- Joiner check. `desc` is the Parse of the server-side stored descriptor; `teleportData` is client-carried and only
+-- cross-checks the MatchId. The seat is decided by the server-known UserId.
+function DuelRoom.Admit(desc: any, teleportData: any, userId: number): boolean
+	return desc ~= nil
+		and type(teleportData) == "table"
+		and teleportData.MatchId == desc.MatchId
+		and DuelRoom.SeatOf(desc, userId) ~= nil
 end
 
 -- "Start" when every expected human is loaded; "Abort" when one failed to load or the wait ran out (no DR changes);

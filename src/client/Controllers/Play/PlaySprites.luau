@@ -1,5 +1,5 @@
 -- Play menu sprite asset ids (only the sprites the Play menu adds; everything else reuses Bag / Quest Log / lobby sprites).
--- Source PNGs: Assets/UI/play menu/export/Play_<Name>.png, cut from the sheets by tools/slice_play.py (Size, Ink and the Rects below
+-- Source PNGs: Assets/UI/new/play menu/export/Play_<Name>.png, cut from the sheets by tools/slice_play.py (Size, Ink and the Rects below
 -- are copied from its export/manifest.json; all are export pixels). Same entry format as QuestSprites.
 -- Images must be owned by the experience's group (33284082). An empty id renders blank; never guess an id.
 -- Slice = SliceCenter for 9-slice sprites only; no Slice = ornate art, draw unsliced by its aspect (PurpleBox is the only 9-slice).
@@ -104,17 +104,6 @@ return {
 	Start = { Image = "rbxassetid://137516428251478", Size = Vector2.new(458, 120), Ink = Rect.new(0, 0, 458, 120) }, -- Play_Start.png (green button, play arrow, no text)
 	Crown = { Image = "rbxassetid://136843704207563", Size = Vector2.new(125, 90), Ink = Rect.new(0, 0, 125, 90) }, -- Play_Crown.png
 	Trophy = { Image = "rbxassetid://113168285493063", Size = Vector2.new(109, 97), Ink = Rect.new(0, 0, 109, 97) }, -- Play_Trophy.png
-	RankBronze = {
-		Image = "rbxassetid://119454664970528",
-		Size = Vector2.new(163, 180),
-		Ink = Rect.new(0, 0, 163, 180),
-	}, -- Play_RankBronze.png
-	RankSilver = {
-		Image = "rbxassetid://126425480535598",
-		Size = Vector2.new(164, 180),
-		Ink = Rect.new(0, 0, 164, 180),
-	}, -- Play_RankSilver.png
-	RankGold = { Image = "rbxassetid://81609697914210", Size = Vector2.new(163, 180), Ink = Rect.new(0, 0, 163, 180) }, -- Play_RankGold.png
 	Crystals = { Image = "rbxassetid://131377800166120", Size = Vector2.new(126, 105), Ink = Rect.new(0, 0, 126, 105) }, -- Play_Crystals.png
 	CrownGems = { Image = "rbxassetid://90119331133176", Size = Vector2.new(141, 103), Ink = Rect.new(0, 0, 141, 103) }, -- Play_CrownGems.png
 }

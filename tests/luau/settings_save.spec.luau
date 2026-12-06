@@ -8,26 +8,6 @@ local Server = game:GetService("ServerScriptService").Server
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Settings = require(Server.Rules.Settings)
 
-local NAN, INF = 0 / 0, math.huge
-
-local function snap(value)
-	if type(value) ~= "table" then
-		return tostring(value)
-	end
-	local keys = {}
-	for k in value do
-		table.insert(keys, k)
-	end
-	table.sort(keys, function(a, b)
-		return tostring(a) < tostring(b)
-	end)
-	local parts = {}
-	for _, k in keys do
-		table.insert(parts, tostring(k) .. "=" .. snap(value[k]))
-	end
-	return "{" .. table.concat(parts, ",") .. "}"
-end
-
 local function fresh()
 	return ProfileSchema.Default()
 end
@@ -36,7 +16,7 @@ test("one registry: the client store reads the shared defs; frozen", function()
 	expectEq(SettingsLogic.DEFS, SettingsDefs.DEFS, "same DEFS table")
 	expectEq(SettingsLogic.byId, SettingsDefs.ById, "same lookup")
 	expectEq(SettingsLogic.clean, SettingsDefs.clean, "same cleaner")
-	expectEq(#SettingsDefs.DEFS, 20, "20 settings")
+	expectEq(#SettingsDefs.DEFS, 19, "19 settings")
 	expect(table.isfrozen(SettingsDefs.DEFS) and table.isfrozen(SettingsDefs.ById), "registry frozen")
 	for _, def in SettingsDefs.DEFS do
 		expect(table.isfrozen(def), def.id .. " frozen")

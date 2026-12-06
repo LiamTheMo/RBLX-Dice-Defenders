@@ -13,7 +13,7 @@ local Shell = require(script.Parent.Parent.Bag.Shell)
 local View = require(script.Parent.View)
 
 local ACTION = "DailyClose"
-local PRESS_COOLDOWN = 0.5 -- UX throttle only
+local PRESS_COOLDOWN = 0.1 -- UX throttle only (10 presses per second)
 
 local Daily = {}
 Daily.__index = Daily

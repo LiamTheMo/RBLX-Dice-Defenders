@@ -141,7 +141,7 @@ SettingsDefs.DEFS = table.freeze({
 		min = 0,
 		max = 100,
 		step = 5,
-		noEffectYet = true,
+		noEffectYet = false,
 	},
 	{
 		id = "sfxVolume",
@@ -180,15 +180,6 @@ SettingsDefs.DEFS = table.freeze({
 		noEffectYet = true,
 	},
 	-- MISC
-	{
-		id = "reducedMotion",
-		tab = "MISC",
-		kind = "toggle",
-		name = "Reduced Motion",
-		desc = "Minimize non-essential animations and screen motion.",
-		default = false,
-		noEffectYet = false,
-	},
 	{
 		id = "highContrast",
 		tab = "MISC",

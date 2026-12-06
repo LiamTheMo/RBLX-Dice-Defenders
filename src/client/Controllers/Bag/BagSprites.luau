@@ -1,5 +1,5 @@
 -- Bag menu sprite asset ids: the one place to swap Bag art.
--- Source PNGs: Assets/UI/bag menu/export/Bag_<Name>.png, cut from the sheets by tools/slice_bag.py (sizes and
+-- Source PNGs: Assets/UI/old/bag menu/export/Bag_<Name>.png (old cutter tools/slice_bag.py; new-art ids come from Assets/UI/new/bag menu/export via tools/slice_bag_new.py) (sizes and
 -- Slice values below are copied from its export/manifest.json; Size and Slice are export pixels).
 -- Images must be owned by the experience's group (33284082): a user-owned image fails in-game with
 -- "Requester does not have permission". An empty id renders blank; never guess an id.
@@ -131,7 +131,22 @@ return {
 	-- New-art icons (Assets/UI/new/bag menu/export, tools/slice_bag_new.py), one per real Config/Inventory entry.
 	-- Ids stay "" until uploaded: BagLogic.iconFor then keeps the older icon, so nothing renders blank meanwhile.
 	MatSprout = { Image = "rbxassetid://134661070927650", Size = Vector2.new(306, 210) }, -- Bag_MatSprout.png
-	ItemXpTicket = { Image = "rbxassetid://102844076473765", Size = Vector2.new(279, 202) }, -- Bag_ItemXpTicket.png
+	MatTabletCommon = { Image = "rbxassetid://71418332317073", Size = Vector2.new(406, 367) }, -- Tablet_Common.png
+	MatTabletRare = { Image = "rbxassetid://106657114393679", Size = Vector2.new(409, 369) }, -- Tablet_Rare.png
+	MatTabletEpic = { Image = "rbxassetid://70402446920251", Size = Vector2.new(411, 381) }, -- Tablet_Epic.png
+	MatTabletLegendary = { Image = "rbxassetid://79022711218877", Size = Vector2.new(395, 405) }, -- Tablet_Legendary.png
+	MatTabletMythic = { Image = "rbxassetid://111775903553026", Size = Vector2.new(416, 433) }, -- Tablet_Mythic.png
+	-- "1 random <rarity> die" art: Assets/UI/new/real items/random-dice-icons (tools/slice_random_dice.py)
+	RandomDieCommon = { Image = "rbxassetid://134762711733615", Size = Vector2.new(512, 512) },
+	RandomDieRare = { Image = "rbxassetid://95114646982708", Size = Vector2.new(512, 512) },
+	RandomDieEpic = { Image = "rbxassetid://77325557457749", Size = Vector2.new(512, 512) },
+	RandomDieLegendary = { Image = "rbxassetid://118162140760710", Size = Vector2.new(512, 512) },
+	RandomDieMythic = { Image = "rbxassetid://136092323494304", Size = Vector2.new(512, 512) },
+	RandomDieSecret = { Image = "rbxassetid://85180424531990", Size = Vector2.new(512, 512) },
+	-- Roll / Tablet Potion art: Assets/UI/new/real items/potion-icons
+	PotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) },
+	PotionTablet = { Image = "rbxassetid://88045151572940", Size = Vector2.new(512, 512) },
+	MatTabletSecret = { Image = "rbxassetid://120555559290141", Size = Vector2.new(419, 434) }, -- Tablet_Secret.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png
 	CosCrown = { Image = "rbxassetid://135319981707362", Size = Vector2.new(294, 229) }, -- Bag_CosCrown.png

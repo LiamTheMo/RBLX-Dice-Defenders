@@ -1,6 +1,6 @@
--- Quest catalog (docs/MVP.md). Ids are never reused: they key saved claim flags.
---   Stat   = profile stat that drives progress (RunsPlayed, BestWave, TrialCleared)
---   Daily  = true: progress is today's kill count (Daily.Kills) and resets each UTC day
+-- Quest catalog (docs/_archive/MVP.md). Ids are never reused: they key saved claim flags.
+--   Stat   = profile stat that drives progress (RunsPlayed, BestWave, TrialCleared, TutorialDone)
+--   Daily  = true: progress is today's kill count (Daily.Kills), or Daily.Runs when Stat = "Runs" and resets each UTC day
 --   Weekly = "Kills" | "Runs": progress is this week's Weekly[counter]; resets each Monday 00:00 UTC
 --   Reward = Rules/Rewards bundle paid once (once per day or week for Daily and Weekly) *tune*
 local function quest(fields)
@@ -12,10 +12,10 @@ local List = table.freeze({
 	quest({
 		Id = "S1",
 		Name = "First Steps",
-		Desc = "Finish a Trial run",
+		Desc = "Finish the tutorial",
 		Goal = 1,
-		Stat = "RunsPlayed",
-		Reward = { Gold = 50, Gems = 10 },
+		Stat = "TutorialDone", -- derived (Rules/Quests): the tutorial reached its Gift stage, was skipped, or never ran
+		Reward = { Gold = 500, Gems = 500 }, -- the tutorial gift (Rules/Tutorial.GiftQuest)
 	}),
 	quest({
 		Id = "S2",
@@ -23,15 +23,39 @@ local List = table.freeze({
 		Desc = "Clear wave 5",
 		Goal = 5,
 		Stat = "BestWave",
-		Reward = { Gold = 100, Gems = 20 },
+		Reward = { Gold = 300, Gems = 50 },
 	}),
 	quest({
-		Id = "S3",
-		Name = "Verdant Victor",
-		Desc = "Clear the Verdant Trial",
-		Goal = 1,
-		Stat = "TrialCleared",
-		Reward = { Gold = 250, Gems = 50 },
+		Id = "S4",
+		Name = "Wave Fifteen",
+		Desc = "Reach wave 15 in any run",
+		Goal = 15,
+		Stat = "BestWave",
+		Reward = { Gold = 600, Gems = 100 },
+	}),
+	quest({
+		Id = "S5",
+		Name = "Wave Thirty",
+		Desc = "Reach wave 30 in any run",
+		Goal = 30,
+		Stat = "BestWave",
+		Reward = { Gold = 1200, Gems = 200 },
+	}),
+	quest({
+		Id = "S6",
+		Name = "Wave Fifty",
+		Desc = "Reach wave 50 in any run",
+		Goal = 50,
+		Stat = "BestWave",
+		Reward = { Gold = 2500, Gems = 400 },
+	}),
+	quest({
+		Id = "S7",
+		Name = "Dice Roller",
+		Desc = "Play 25 runs",
+		Goal = 25,
+		Stat = "RunsPlayed",
+		Reward = { Gold = 1000, Gems = 150 },
 	}),
 	quest({
 		Id = "D1",
@@ -39,7 +63,41 @@ local List = table.freeze({
 		Desc = "Defeat 150 enemies today",
 		Goal = 150,
 		Daily = true,
-		Reward = { Gold = 100, Gems = 10 },
+		Reward = { Gold = 300, Gems = 40 },
+	}),
+	quest({
+		Id = "D2",
+		Name = "Exterminator",
+		Desc = "Defeat 400 enemies today",
+		Goal = 400,
+		Daily = true,
+		Reward = { Gold = 500, Gems = 60 },
+	}),
+	quest({
+		Id = "D3",
+		Name = "Swarm Breaker",
+		Desc = "Defeat 800 enemies today",
+		Goal = 800,
+		Daily = true,
+		Reward = { Gold = 800, Gems = 100 },
+	}),
+	quest({
+		Id = "D4",
+		Name = "Daily Grind",
+		Desc = "Play 3 runs today",
+		Goal = 3,
+		Daily = true,
+		Stat = "Runs",
+		Reward = { Gold = 400, Gems = 50 },
+	}),
+	quest({
+		Id = "D5",
+		Name = "Marathon",
+		Desc = "Play 6 runs today",
+		Goal = 6,
+		Daily = true,
+		Stat = "Runs",
+		Reward = { Gold = 800, Gems = 100 },
 	}),
 	quest({
 		Id = "W1",
@@ -47,7 +105,7 @@ local List = table.freeze({
 		Desc = "Defeat 1000 enemies this week",
 		Goal = 1000,
 		Weekly = "Kills",
-		Reward = { Gold = 200, Gems = 30 },
+		Reward = { Gold = 1000, Gems = 150 },
 	}),
 	quest({
 		Id = "W2",
@@ -55,7 +113,31 @@ local List = table.freeze({
 		Desc = "Finish 10 runs this week",
 		Goal = 10,
 		Weekly = "Runs",
-		Reward = { Gold = 300, Gems = 30 },
+		Reward = { Gold = 1500, Gems = 200 },
+	}),
+	quest({
+		Id = "W3",
+		Name = "Bug Season",
+		Desc = "Defeat 4000 enemies this week",
+		Goal = 4000,
+		Weekly = "Kills",
+		Reward = { Gold = 2000, Gems = 300 },
+	}),
+	quest({
+		Id = "W4",
+		Name = "Exterminator Prime",
+		Desc = "Defeat 8000 enemies this week",
+		Goal = 8000,
+		Weekly = "Kills",
+		Reward = { Gold = 3000, Gems = 500 },
+	}),
+	quest({
+		Id = "W5",
+		Name = "Dedicated",
+		Desc = "Finish 25 runs this week",
+		Goal = 25,
+		Weekly = "Runs",
+		Reward = { Gold = 3000, Gems = 500 },
 	}),
 })
 

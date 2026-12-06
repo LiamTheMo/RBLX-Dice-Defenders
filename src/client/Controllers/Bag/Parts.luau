@@ -64,6 +64,7 @@ local PILL = {
 	Pink = Color3.fromRGB(222, 62, 162),
 	Wide = Color3.fromRGB(136, 62, 216),
 }
+Parts.Tone = PILL -- rarity -> card colour (QtyPopup's die tiles reuse the Bag cell look)
 local GLOW = {
 	Common = "GlowCommon",
 	Uncommon = "GlowUncommon",
@@ -138,6 +139,31 @@ function Parts.text(parent, props, strokeThickness: number?)
 		label
 	)
 	return label
+end
+
+-- Full-box "COMING SOON" cover over a menu page (hidden until shown); it eats clicks so nothing underneath can be used.
+function Parts.comingSoon(parent: GuiObject, z: number)
+	local cover = Chrome.panel(parent, {
+		Name = "ComingSoon",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = z,
+		Visible = false,
+		Active = true,
+		Radius = 14,
+		Rim = 3,
+	})
+	local t = Parts.text(cover, {
+		Name = "Text",
+		Text = "COMING SOON",
+		TextSize = 56,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.9, 0.2),
+		ZIndex = z + 1,
+	}, 4)
+	t.TextScaled = true
+	make("UITextSizeConstraint", { MaxTextSize = 56, MinTextSize = 12 }, t)
+	return cover
 end
 
 local function measure(str: string, size: number): number
@@ -273,14 +299,6 @@ function Parts.setButton(btn, o)
 	refreshers[btn]()
 end
 
-function Parts.refresherCount(): number -- debug: live button refreshers (leak check)
-	local n = 0
-	for _ in refreshers do
-		n += 1
-	end
-	return n
-end
-
 function Parts.button(parent, o)
 	local btn = img(parent, {
 		Name = o.Name or "Button",
@@ -350,6 +368,13 @@ end
 local function touchMin(slot): number
 	local k = slot.AbsoluteSize.X / math.max(1, slot.Size.X.Offset)
 	return if k > 0.01 then math.max(56, math.ceil(44 / k)) else 56
+end
+
+-- Design px that make 28 REAL px: the phone search / sort boxes are thin strips (owner: the old 44 px ones ate the list).
+local THIN_REAL = 28
+local function thinMin(slot): number
+	local k = slot.AbsoluteSize.X / math.max(1, slot.Size.X.Offset)
+	return if k > 0.01 then math.max(24, math.ceil(THIN_REAL / k)) else 30
 end
 
 -- Toolbar -----------------------------------------------------------------------------------------------
@@ -470,14 +495,14 @@ function Parts.Toolbar(parent)
 	local ctrlH = CONTROL_H
 	local placeholder = "Search"
 	local function layout()
-		ctrlH = if parent:GetAttribute("Compact") == true then touchMin(parent) else CONTROL_H -- phones: >= 44 real px
+		ctrlH = if parent:GetAttribute("Compact") == true then thinMin(parent) else CONTROL_H -- phones: a thin strip
 		-- Full: the search box starts at the inventory frame's left edge (7 px in) and grows by the 7 px it gained
 		local full = parent:GetAttribute("Compact") ~= true
 		local padL = if full then 7 else 14
 		rootPad.PaddingLeft = UDim.new(0, padL)
 		rootPad.PaddingTop = UDim.new(0, if full then 7 else 4) -- centred on the pill buttons to the right
 		local inner = parent.Size.X.Offset - padL - 18 -- design px (the shell sets slot sizes in offsets)
-		sortW = if inner >= 440 then math.max(SORT_W, math.ceil(measure(sortLabel.Text, 21) + 104)) else 56
+		sortW = if inner >= 440 and full then math.max(SORT_W, math.ceil(measure(sortLabel.Text, 21) + 104)) else 56
 		input.TextSize = if sortW > 56 then 24 else 16
 		input.PlaceholderText = if sortW > 56 then placeholder else placeholder:match("%S+") or placeholder
 		local cw = 0
@@ -513,10 +538,14 @@ function Parts.Toolbar(parent)
 				)
 			end
 		end
-		local boxH = if tabular then COUNT_ROW_H else CONTROL_H
+		local boxH = if tabular then COUNT_ROW_H else ctrlH
+		if tabular and not full then -- the thin phone toolbar: two count rows shrink to fit its height
+			boxH = math.min(COUNT_ROW_H, math.max(parent.Size.Y.Offset - 4, 20))
+			size = math.min(size, math.max(10, math.floor(boxH / (2 * COUNT_LINE)) - 1))
+		end
 		for _, box in { count, countVals } do
 			box.Size = UDim2.fromOffset(math.max(cw - 8, 0), boxH)
-			box.Position = UDim2.new(1, COUNT_NUDGE, 0, (CONTROL_H - boxH) / 2)
+			box.Position = UDim2.new(1, COUNT_NUDGE, 0, (ctrlH - boxH) / 2)
 			box.TextSize = size
 			box.LineHeight = COUNT_LINE
 		end
@@ -542,8 +571,17 @@ function Parts.Toolbar(parent)
 		chevron.Visible = sortW > 56
 		sortLabel.Visible = sortW > 56
 		arrows.Position = if sortW > 56 then UDim2.new(0, 14, 0.5, 0) else UDim2.new(0.5, -14, 0.5, 0)
-		input.Position = UDim2.fromOffset(60, 0)
-		input.Size = UDim2.new(1, -(60 + 16), 1, 0)
+		local icon = if full then 28 else math.max(14, ctrlH - 10)
+		for _, glyph in { mag, arrows } do
+			glyph.Size = UDim2.fromOffset(icon, icon)
+		end
+		mag.Position = UDim2.new(0, if full then 14 else 8, 0.5, 0)
+		if sortW <= 56 then
+			arrows.Position = UDim2.new(0.5, -icon / 2, 0.5, 0)
+		end
+		local inputX = if full then 60 else icon + 14
+		input.Position = UDim2.fromOffset(inputX, 0)
+		input.Size = UDim2.new(1, -(inputX + 8), 1, 0)
 	end
 	connect(conns, parent:GetPropertyChangedSignal("Size"), layout)
 	connect(conns, parent:GetPropertyChangedSignal("AbsoluteSize"), layout) -- the real scale changed
@@ -731,17 +769,6 @@ local DICE_EXTRA = 101 -- Dice grid slot height gained over the old strip layout
 local GLOW_X, GLOW_Y = 16, 4 -- the CanvasGroup/scroll window extends this far past the cards so the selected glow is never clipped
 local FULL_L, FULL_R = 0, 14 -- Full grid: the slot matches the loadout strip, so card ink starts at its left rim; the right 14 px hold the 6 px scrollbar
 local BOT, TOP = 4, 10 -- Full: first row starts TOP below the toolbar; visible rows end BOT above the slot bottom
--- Concentric stroke ring: sits grow px outside the parent frame's edge, drawn thick px wide.
-local function glowRing(parent, grow: number, thick: number, color: Color3, transparency: number, radius: number)
-	local f = make("Frame", {
-		BackgroundTransparency = 1,
-		ZIndex = parent.ZIndex + 1, -- the Lobby ScreenGui is Global z-order: children need an explicit ZIndex above the parent
-		Position = UDim2.fromOffset(-grow, -grow),
-		Size = UDim2.new(1, 2 * grow, 1, 2 * grow),
-	}, parent)
-	make("UICorner", { CornerRadius = UDim.new(0, radius + grow) }, f)
-	make("UIStroke", { Color = color, Thickness = thick, Transparency = transparency }, f)
-end
 
 -- Styled scrollbar: ScrollTrack + ScrollThumb under `root`, driven by `scroll` (hide its native bar). api.Layout(visibleH, barW,
 -- rightInset) sizes the track (barW x visibleH, rightInset px from root's right edge, top 0), re-skins both pieces and refreshes the
@@ -871,7 +898,7 @@ function Parts.Grid(parent)
 			return math.max(1, math.floor(n * sc + 0.5))
 		end
 		local card = img(scroll, { Name = "Card_" .. item.Id, LayoutOrder = order }, "ImageButton")
-		-- Code-drawn card face (plan D1): neutral dark (Dice, Items, Cosmetics) or tinted by rarity (Materials), rim 3 px.
+		-- Code-drawn card face (plan D1): tinted by rarity on every tab (background and rim), rim 3 px.
 		local face = img(card, {
 			Name = "Face",
 			Position = UDim2.fromOffset(cellM / 2, cellM / 2),
@@ -888,27 +915,18 @@ function Parts.Grid(parent)
 		}, face)
 		Chrome.stroke(face, if tinted then tone:Lerp(WHITE, 0.15) else Color3.fromRGB(104, 104, 112), 3)
 		Parts.interact(card)
-		-- Selected, toggled by SetSelected: a thick gold rim ON the card rim with a warm glow.
+		-- Selected, toggled by SetSelected: the one highlight on the card, a thick gold rim ON the card rim.
 		do
-			local t = if compactNow then 3 else 7
+			local t = if compactNow then 3 else 5
 			local sel = img(card, {
 				Name = "SelRim",
 				Position = UDim2.fromOffset(cellM / 2 + t, cellM / 2 + t),
 				Size = UDim2.new(1, -(cellM + 2 * t), 1, -(cellM + 2 * t)),
 				Visible = item.Id == selected,
 			}, "Frame")
-			sel.ZIndex = card.ZIndex + 8 -- transparent middle: the glow draws over the neighbouring cards
+			sel.ZIndex = card.ZIndex + 8
 			make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, sel)
 			make("UIStroke", { Color = Color3.fromRGB(252, 205, 10), Thickness = t }, sel)
-			local r = px(14) -- bright core + warm glow (ref ~10 px; phones ~4 px so it stays inside the scroll window)
-			if compactNow then
-				glowRing(sel, 1, 2, Color3.fromRGB(255, 246, 89), 0, r) -- no outer halo: it would reach the panel rim
-			else
-				glowRing(sel, 2, 3, Color3.fromRGB(255, 246, 89), 0, r)
-				glowRing(sel, t, 3, Color3.fromRGB(255, 150, 30), 0.45, r)
-				glowRing(sel, t + 3, 3, Color3.fromRGB(255, 140, 30), 0.68, r)
-				glowRing(sel, t + 6, 3, Color3.fromRGB(255, 130, 30), 0.85, r)
-			end
 		end
 		local function place(inst, y, pw, ph, anchorY)
 			inst.AnchorPoint = Vector2.new(0.5, anchorY or 0)
@@ -947,7 +965,20 @@ function Parts.Grid(parent)
 		end
 		local icon = img(card, { Name = "Icon" })
 		local isz, itop
-		if compactNow then -- phone tier keeps the small icons clear of the tags
+		-- Phone Dice cells: footer, rarity tag and name stack up from the bottom rim so the whole card is used (owner), and the icon
+		-- takes the room between the top tag and the name. Centres: footer, tag, name.
+		local stack
+		if compactNow and kind == "Dice" then
+			local foot = h - 15
+			local pill = foot - 16
+			stack = { foot = foot, pill = pill, title = pill - 16 }
+		end
+		if stack then
+			local top = 26 -- the EQUIPPED tag's bottom edge (+ a little air)
+			local room = stack.title - 7 - 3 - top -- name top is 7 above its centre
+			isz = math.floor(math.max(24, math.min(w * 0.7, room)))
+			itop = math.floor(top + (room - isz) / 2)
+		elseif compactNow then -- phone tier keeps the small icons clear of the tags
 			if kind == "Dice" then
 				isz, itop = math.floor(math.min(w * 0.55, h * 0.31)), math.floor(h * 0.2)
 			elseif kind == "Items" then
@@ -989,7 +1020,13 @@ function Parts.Grid(parent)
 			end
 		elseif kind == "Dice" then
 			local title = Parts.text(card, { Name = "Title", Text = item.Name, TextSize = px(tsize(22, 15)) })
-			place(title, math.floor(h * tsize(0.615, 0.55)), w - px(12), px(tsize(26, 17)), 0.5)
+			place(
+				title,
+				if stack then stack.title else math.floor(h * tsize(0.615, 0.55)),
+				w - px(12),
+				px(tsize(26, 17)),
+				0.5
+			)
 			Parts.fit(title, w - px(14), px(tsize(22, 15)), 11)
 			if item.SubTag then
 				local pill = Parts.Pill(card, item.Rarity, item.SubTag, {
@@ -1000,7 +1037,7 @@ function Parts.Grid(parent)
 					Pad = if compactNow then nil else px(13), -- ref: 12-14 px between the text and the pill ends
 				})
 				pill.AnchorPoint = Vector2.new(0.5, 0.5)
-				pill.Position = UDim2.new(0.5, 0, 0, math.floor(h * tsize(0.765, 0.69)))
+				pill.Position = UDim2.new(0.5, 0, 0, if stack then stack.pill else math.floor(h * tsize(0.765, 0.69)))
 			end
 			if item.Footer then
 				-- short cards (small windows) lift the line a little so it keeps clear of the bottom rim
@@ -1009,12 +1046,19 @@ function Parts.Grid(parent)
 					card,
 					{ Name = "Footer", Text = item.Footer, TextSize = tsize(px(22), 13), TextColor3 = WHITE }
 				)
-				place(foot, math.floor(h * tsize(0.91, 0.82)) - lift, w - px(12), px(tsize(22, 17)), 0.5)
+				place(
+					foot,
+					if stack then stack.foot else math.floor(h * tsize(0.91, 0.82)) - lift,
+					w - px(12),
+					px(tsize(22, 17)),
+					0.5
+				)
 			end
 			if item.Count then -- spare copies: the Items count style, over the icon's bottom-right corner
 				local qty = Parts.text(card, { Name = "Qty", Text = item.Count, TextSize = px(tsize(20, 13)) })
 				qty.AnchorPoint = Vector2.new(1, 1)
-				qty.Position = UDim2.new(1, -px(14), 0, math.floor(h * tsize(0.91, 0.82)) + px(tsize(11, 8))) -- the footer row, right: clear of the die art
+				local footY = if stack then stack.foot else math.floor(h * tsize(0.91, 0.82))
+				qty.Position = UDim2.new(1, -px(14), 0, footY + px(tsize(11, 8))) -- the footer row, right: clear of the die art
 				qty.Size = UDim2.fromOffset(math.floor(w * 0.34), px(tsize(22, 14)))
 				qty.TextXAlignment = Enum.TextXAlignment.Right
 				qty.TextTruncate = Enum.TextTruncate.None -- never "x0(": fit the width instead
@@ -1050,6 +1094,37 @@ function Parts.Grid(parent)
 		cards[item.Id] = card
 	end
 
+	-- Everything a card draws, so a changed die level / equip / count rebuilds and an unrelated field (gold, stats) does not.
+	local builtKey
+	-- Card sets of other tabs, kept off-screen by gridKey so switching back re-parents them instead of rebuilding ~50 cards
+	-- (that rebuild was the hitch on a tab switch). Oldest dropped past CACHE_MAX.
+	local cache, cacheOrder = {}, {}
+	local CACHE_MAX = 4
+	local function gridKey(): string
+		local parts =
+			{ kind, tostring(tinted), tostring(cosCard), tostring(fallback), tostring(compactNow), cardW, cardH }
+		for _, it in items do
+			table.insert(
+				parts,
+				table.concat({
+					it.Id,
+					tostring(it.Rarity),
+					tostring(it.TopTag),
+					tostring(it.TopTagStyle),
+					tostring(it.Icon),
+					tostring(it.Tint),
+					tostring(it.Locked),
+					tostring(it.Name),
+					tostring(it.Equipped),
+					tostring(it.SubTag),
+					tostring(it.Footer),
+					tostring(it.Count),
+					tostring(it.CornerBadge),
+				}, "\1")
+			)
+		end
+		return table.concat(parts, "\2")
+	end
 	local function rebuild()
 		local g = GRIDS[kind]
 		local compact = parent:GetAttribute("Compact")
@@ -1065,7 +1140,7 @@ function Parts.Grid(parent)
 		local inner = if compact then W - 2 * side - 21 - lead else W - FULL_L - FULL_R
 		local cols = math.min(g.cols, math.max(1, math.floor((inner + gx) / (MIN_CARD_W + gx))))
 		cardW = math.min(if compact then 190 else g.maxW or 190, math.floor((inner - (cols - 1) * gx) / cols))
-		local pt = if compact then math.max(10, touchMin(parent) - 55) else TOP -- compact: clear of the toolbar (4 + control height, grid slot starts at 63) and 10 px for the selected glow
+		local pt = if compact then 10 else TOP -- compact: 10 px for the selected glow (the thin toolbar sits above the grid slot)
 		local rows, c0, capped
 		if compact then -- whole rows that fill the height: the row count whose card height stays nearest the aspect height
 			c0 = math.floor(cardW / g.aspect)
@@ -1122,13 +1197,42 @@ function Parts.Grid(parent)
 			track.Position = UDim2.new(1, 0, 0, topOff)
 		end
 		updateFade()
-		for _, c in cards do
-			c:Destroy()
+		local key = gridKey()
+		if builtKey ~= key then
+			if builtKey ~= nil then -- park the current set (not destroyed) and bring back the one for `key` if there is one
+				for _, c in cards do
+					c.Parent = nil
+				end
+				cache[builtKey] = cards
+				table.insert(cacheOrder, builtKey)
+				while #cacheOrder > CACHE_MAX do
+					local old = table.remove(cacheOrder, 1)
+					for _, c in cache[old] do
+						c:Destroy()
+					end
+					cache[old] = nil
+				end
+			else
+				for _, c in cards do
+					c:Destroy()
+				end
+			end
+			local hit = cache[key]
+			if hit then
+				cache[key] = nil
+				table.remove(cacheOrder, table.find(cacheOrder, key))
+				cards = hit
+				for _, c in cards do
+					c.Parent = scroll
+				end
+			else
+				cards = {}
+				for i, item in items do
+					buildCard(item, i)
+				end
+			end
 		end
-		table.clear(cards)
-		for i, item in items do
-			buildCard(item, i)
-		end
+		builtKey = key
 		empty.Text = emptyText
 		empty.Visible = #items == 0
 		updateFade()
@@ -1142,13 +1246,16 @@ function Parts.Grid(parent)
 	end)
 
 	function api:SetKind(k: string)
-		-- Materials draw as Items cells, Cosmetics as Dice cards
+		-- Every tab's cells are rarity-tinted (border and background); Cosmetics draw as Dice cards
 		kind = if GRIDS[k] then k else "Dice"
-		tinted, cosCard = k == "Materials", k == "Cosmetics"
+		tinted, cosCard = true, k == "Cosmetics"
 	end
 	function api:SetItems(list)
 		items = list
-		rebuild()
+		-- Reopening a menu with the same cards (gold ticks do not change a card) keeps them: no rebuild, no hitch.
+		if builtKey == nil or gridKey() ~= builtKey then
+			rebuild()
+		end
 	end
 	function api:SetSelected(id: string?)
 		selected = id
@@ -1181,6 +1288,11 @@ function Parts.Grid(parent)
 		scroll.CanvasPosition = Vector2.new(0, y)
 	end
 	function api:Destroy()
+		for _, set in cache do
+			for _, c in set do
+				c:Destroy()
+			end
+		end
 		disconnectAll(conns)
 		root:Destroy()
 	end
@@ -1815,6 +1927,17 @@ function Parts.Detail(parent)
 			local rowH, pitch = 24, 26 -- compact: 2x2 grid so all four rows fit without a scroll
 			local top = 0 -- phones: no header, so every row fits above the buttons
 			local cw = math.floor((bodyW() - 4) / 2)
+			-- One text size for every label and value of the grid (owner): the largest size (<= 13) at which the widest value
+			-- and every label still fit their half-width cell.
+			local valW = 0
+			for _, st in list do
+				valW = math.max(valW, math.ceil(measure(st.Value, 13)))
+			end
+			valW += 6
+			local statSize = 13
+			for _, st in list do
+				statSize = math.min(statSize, Parts.fitSize(st.Label, cw - (rowH + 4) - valW - 10, 13, 9))
+			end
 			for i = 1, #list do
 				local st = list[i]
 				local n = #list
@@ -1831,25 +1954,25 @@ function Parts.Detail(parent)
 					Position = UDim2.new(0, 6, 0.5, 0),
 				})
 				Parts.image(ic, st.Icon)
-				local lw = rw - (rowH + 6) - 22
-				local lbl = Parts.text(r, {
+				local lw = rw - (rowH + 4) - valW - 10
+				Parts.text(r, {
 					Text = st.Label,
-					TextSize = 13,
+					TextSize = statSize,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.None,
 					Position = UDim2.fromOffset(rowH + 4, 0),
 					Size = UDim2.fromOffset(lw, rowH),
 				}, 2)
-				Parts.fit(lbl, lw, 13, 9)
-				local val = Parts.text(r, {
+				Parts.text(r, {
 					Text = st.Value,
-					TextSize = 14,
+					TextSize = statSize,
 					TextXAlignment = Enum.TextXAlignment.Right,
+					TextTruncate = Enum.TextTruncate.None,
 					TextColor3 = st.Color or STAT_GREEN,
 					AnchorPoint = Vector2.new(1, 0),
 					Position = UDim2.new(1, -8, 0, 0),
-					Size = UDim2.fromOffset(20, rowH),
+					Size = UDim2.fromOffset(valW, rowH),
 				}, 2)
-				Parts.fit(val, 20, 14, 9) -- "0.55" would truncate at 14
 			end
 			extraH = top + (math.ceil(#list / 2) - 1) * pitch + rowH
 		elseif model.Stepper then
@@ -2138,7 +2261,7 @@ function Parts.Detail(parent)
 			nameH = line
 		end
 		renderSubline(model.Subline)
-		-- description: boxed (QtyField) on materials, bare text elsewhere; at most 3 lines (2 compact)
+		-- description: boxed (QtyField) on materials, bare text elsewhere; as many lines as it needs
 		local text = model.Description or ""
 		local dsize = if c then 15 else (model.DescSize or 21)
 		local lineH = if c then 18 else math.floor(dsize * 1.15)
@@ -2147,8 +2270,10 @@ function Parts.Detail(parent)
 		descBox.Visible = text ~= ""
 		descH = 0
 		if text ~= "" then
-			local lines =
-				math.min(if c then 2 else 3, math.max(1, math.ceil(measure(text, dsize) / math.max(1, w - 28))))
+			-- as many lines as the wrapped text needs (the panel scrolls, so a long description just extends down)
+			local wrapped =
+				TextService:GetTextSize(text, dsize, Enum.Font.Nunito, Vector2.new(math.max(1, (w - 28) * 0.96), 1e5))
+			local lines = math.max(1, math.ceil(wrapped.Y / (dsize * 1.2)))
 			descH = lines * lineH + (if model.DescBox then (if c then 10 else 20) else 6)
 			descBox.BackgroundTransparency = if model.DescBox then 0 else 1
 			descBox.BackgroundColor3 = FIELD_FILL

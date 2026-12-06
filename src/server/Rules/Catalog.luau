@@ -4,13 +4,14 @@
 -- redeem code list.
 --   { StarterDeck = { ids }, Dice = {{Id, Name, Rarity, Damage, Rate, AttackSpeed, Aura?, Description?, Stats?}},
 --     PowerUp = { Max, Costs, DamagePerTier },
---     Materials = {{Id, Name, Rarity, Description, Sell?}},
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
---     Daily = { Days = {{Day, Chest?, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
+--     Daily = { Days = {{Day, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
 --     Achievements = {{Id, Name, Desc, Goal, Badge, Rewards}},
 --     Mastery = { Max, Need = { per level 1..Max-1 }, Milestones = {{Lv, Rewards}} },
---     DieLevel = { Max, Copies = { per level 1..Max-1 }, Gold = { per class }, Crit = { per class percent }, Offset = { [rarity] = class offset } },
+--     DieLevel = { Max, MaxClass, DamageBonus, MaxBy = { [rarity] = cap }, Copies = Common's list, CopiesBy = { [rarity] = { per level } },
+--       Gold = { per class }, Crit = { per class percent }, Offset = { [rarity] = class offset } },
+--     CritChance = account-wide crit chance percent (every die),
 --     Repeat = { PerWave = Rewards, BossWave = Rewards },  -- a boss wave pays BossWave gems instead of PerWave's
 --     Roll = { MaxCount, Pools = {{Id, Name, Prices = {{Count, Gems}}, Odds = {{Rarity, Bp}}, Dice = {{Id, Rarity}},
 --              Pity = {Rarity, Max}, Featured = { ids }}} },
@@ -24,6 +25,7 @@ local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
 local Progression = require(script.Parent.Parent.Config.Progression)
@@ -31,6 +33,7 @@ local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
+local ShopRules = require(script.Parent.Shop)
 
 local Catalog = {}
 
@@ -73,11 +76,45 @@ local function map(list, row)
 	return out
 end
 
-function Catalog.Build()
+local function bossDice(): { string }
+	local list = {}
+	for _, variant in { "CursedKing", "CourtJester", "GoblinKing" } do
+		local id = Balance.BossDice[variant]
+		if Dice.Types[id] then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
+-- A die's ability numbers for every level (Config/DiceClasses.Stats): { Labels, Suffixes, Values = { [level] = { n, ... } } },
+-- so the Bag can show the current level's numbers and the green "+N" the next level adds. Shots = bolts per attack by level.
+local function classStats(id: string, rarity: string)
+	local labels, suffixes, values, shots = {}, {}, {}, {}
+	for level = 1, Progression.MaxLevel(rarity) do
+		local class = Progression.Class(rarity, level)
+		local list = DiceClasses.Stats(id, class, Progression.DamageMul(rarity, level))
+		shots[level] = DiceClasses.View(id, class).shots or 1 -- Volley's bolts grow with class, and so does its DPS
+		local row = {}
+		for i, stat in list do
+			labels[i], suffixes[i], row[i] = stat[1], stat[3] or "", stat[2]
+		end
+		values[level] = row
+	end
+	return { Labels = labels, Suffixes = suffixes, Values = values, Shots = shots }
+end
+
+-- now (os.time): the Featured roll dice for that moment (Config/Roll.FeaturedAt); nil keeps the configured list.
+function Catalog.Build(now: number?)
 	local mastery, reward, dieLevel = Progression.Mastery, Balance.Reward, Progression.DieLevel
 	local need = {}
 	for level = 1, mastery.Max - 1 do
 		need[level] = mastery.Need(level)
+	end
+	local maxBy, copiesBy = {}, {}
+	for rarity, list in dieLevel.CopiesBy do
+		maxBy[rarity] = Progression.MaxLevel(rarity)
+		copiesBy[rarity] = table.clone(list)
 	end
 	return {
 		StarterDeck = table.clone(Dice.Deck),
@@ -93,15 +130,14 @@ function Catalog.Build()
 				Rarity = t.rarity,
 				Damage = t.base,
 				Rate = t.rate,
+				Shots = t.shots,
 				AttackSpeed = math.floor(Formulas.Period(id, 1) * 100 + 0.5) / 100,
 				Aura = if t.aura then math.floor(Formulas.Aura(id, 1, 1) * 1000 + 0.5) / 10 else nil,
 				Description = t.description,
 				Stats = if t.stats then table.clone(t.stats) else nil,
 				Targeting = t.targeting or Dice.DefaultTargeting,
+				ClassStats = classStats(id, t.rarity),
 			}
-		end),
-		Materials = rows(Inventory.Materials, function(id, m)
-			return { Id = id, Name = m.Name, Rarity = m.Rarity, Description = m.Description, Sell = m.Sell }
 		end),
 		Items = rows(Inventory.Items, function(id, item)
 			return {
@@ -126,11 +162,24 @@ function Catalog.Build()
 		end),
 		Daily = {
 			Days = map(Daily.Days, function(d)
-				return { Day = d.Day, Chest = d.Chest, Rewards = Rewards.Lines(d.Reward) }
+				local lines = Rewards.Lines(d.Reward)
+				for rarity, n in d.Random or {} do -- display only: which die is drawn at claim time
+					table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+				end
+				for _, kind in { "RollPotion", "TabletPotion" } do -- display: seconds of potion time
+					if d.Potions and d.Potions[kind] then
+						table.insert(lines, { Kind = kind, Amount = d.Potions[kind] })
+					end
+				end
+				return { Day = d.Day, Rewards = lines }
 			end),
 		},
 		Milestones = map(Milestones.List, function(m)
-			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = Rewards.Lines(m.Reward) }
+			local lines = Rewards.Lines(m.Reward)
+			for rarity, n in m.Random or {} do -- display only: which die is drawn at claim time
+				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+			end
+			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = lines }
 		end),
 		Achievements = map(Achievements.List, function(a)
 			return {
@@ -149,24 +198,66 @@ function Catalog.Build()
 				return { Lv = level, Rewards = Rewards.Lines(mastery.Rewards[level]) }
 			end),
 		},
+		CritChance = Balance.Crit.Chance,
 		DieLevel = {
 			Max = dieLevel.Max,
-			Copies = table.clone(dieLevel.Copies),
+			MaxClass = dieLevel.MaxClass,
+			DamageBonus = dieLevel.DamageBonus,
+			MaxBy = maxBy,
+			Copies = table.clone(dieLevel.CopiesBy.Common),
+			CopiesBy = copiesBy,
 			Gold = table.clone(dieLevel.Gold),
 			Crit = table.clone(dieLevel.Crit),
 			Offset = table.clone(dieLevel.Offset),
 		},
 		Repeat = {
 			PerWave = Rewards.Lines({
-				Gold = reward.goldPerWave,
+				Gold = Balance.WaveGems[1].wave * Balance.GoldPerGem,
 				Gems = Balance.WaveGems[1].wave,
 				Xp = reward.xpPerWave,
-				Materials = { Fragment = reward.fragmentsPerWave },
 			}),
-			BossWave = Rewards.Lines({ Gems = Balance.WaveGems[1].boss }),
+			BossWave = Rewards.Lines({
+				Gold = Balance.WaveGems[1].boss * Balance.GoldPerGem,
+				Gems = Balance.WaveGems[1].boss,
+			}),
+			-- Gem / Gold schedule, display only (Formulas.WaveGems): bands by wave, then the Challenge Tier multipliers.
+			Schedule = {
+				Bands = map(Balance.WaveGems, function(b)
+					return {
+						MaxWave = if b.maxWave == math.huge then nil else b.maxWave,
+						Wave = b.wave,
+						Brute = b.brute,
+						Boss = b.boss,
+					}
+				end),
+				GoldPerGem = Balance.GoldPerGem,
+				Tiers = (function()
+					local list = {}
+					for _, t in Balance.ChallengeTiers do
+						if t.GemMul > 1 then
+							table.insert(list, { From = t.from, Mul = t.GemMul })
+						end
+					end
+					return list
+				end)(),
+			},
+			-- Chance drops, display only (Quests rolls them): every cleared wave rolls each tablet once (1 each);
+			-- a cleared boss wave rolls its boss's Mythic, only for released dice.
+			Drops = {
+				Tablets = map(Balance.TabletDrops, table.clone),
+				BossDice = {
+					From = Balance.BossDieDrop.From,
+					StartPct = Balance.BossDieDrop.StartPct,
+					PerWavePct = Balance.BossDieDrop.PerWavePct,
+					MaxPct = Balance.BossDieDrop.MaxPct,
+					Bosses = { M03 = "Cursed King", M04 = "Court Jester", M05 = "Goblin King" }, -- whose wave clear drops each die
+					Dice = bossDice(),
+				},
+			},
 		},
 		Roll = {
 			MaxCount = RollConfig.MaxCount, -- ROLL MAX buys at most this many
+			FeaturedPeriod = RollConfig.FeaturedPeriod, -- seconds between banner changes (the Roll menu's countdown)
 			Pools = map(RollConfig.Pools, function(pool)
 				return {
 					Id = pool.Id,
@@ -175,7 +266,7 @@ function Catalog.Build()
 					Odds = map(pool.Odds, table.clone),
 					Dice = map(pool.Dice, table.clone),
 					Pity = table.clone(pool.Pity),
-					Featured = table.clone(pool.Featured),
+					Featured = if now then RollConfig.FeaturedAt(pool, now) else table.clone(pool.Featured),
 				}
 			end),
 		},
@@ -189,6 +280,12 @@ function Catalog.Build()
 					Price = o.Price,
 					Rewards = Rewards.Lines(o.Grant),
 					Limit = o.Limit,
+					RandomDie = o.RandomDie, -- rarity of the extra random die, shown as a bullet
+					RandomPool = if o.RandomDie then ShopRules.RandomPool(o.RandomDie) else nil, -- its possible dice, equal odds (odds disclosure)
+					RollPotion = o.RollPotion, -- seconds of Roll Potion time
+					TabletPotion = o.TabletPotion, -- seconds of Tablet Potion time
+					FirstBonus = o.FirstBonus, -- the first purchase grants double Gems
+					DrRestore = o.DrRestore,
 					ProductId = o.ProductId,
 					Available = o.Currency ~= "Robux" or o.ProductId ~= nil, -- a Robux offer needs its developer product
 				}

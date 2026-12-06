@@ -8,17 +8,18 @@ local RatingLogic = {}
 -- Three ranks only. Colours are RGB triples (the views build Color3s) so this stays headless.
 RatingLogic.RANKS = table.freeze({
 	table.freeze({ Name = "Bronze", Color = table.freeze({ 205, 127, 50 }), Floor = 0 }),
-	table.freeze({ Name = "Silver", Color = table.freeze({ 205, 212, 224 }), Floor = 300 }),
-	table.freeze({ Name = "Gold", Color = table.freeze({ 255, 205, 60 }), Floor = 700 }),
+	table.freeze({ Name = "Silver", Color = table.freeze({ 205, 212, 224 }), Floor = 3000 }),
+	table.freeze({ Name = "Gold", Color = table.freeze({ 255, 205, 60 }), Floor = 6000 }),
 })
 local FALLBACK = RatingLogic.RANKS[1]
 
-local function whole(n: any): number
+function RatingLogic.whole(n: any): number
 	if type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge then
 		return 0
 	end
 	return math.floor(n)
 end
+local whole = RatingLogic.whole
 
 local function rankRow(rank: any)
 	for _, r in RatingLogic.RANKS do
@@ -37,6 +38,11 @@ function RatingLogic.rankColor(rank: any): { number }
 	return rankRow(rank).Color
 end
 
+-- "BRONZE II" for a rating { Rank, Tier }.
+function RatingLogic.tierLabel(v): string
+	return `{string.upper(v.Rank)} {({ "I", "II", "III" })[v.Tier]}`
+end
+
 -- Normalised Rating snapshot, or nil when the server sent none (old snapshot).
 function RatingLogic.rating(r: any)
 	if type(r) ~= "table" then
@@ -48,6 +54,7 @@ function RatingLogic.rating(r: any)
 	return {
 		DR = math.max(0, whole(r.DR)),
 		Rank = rankRow(r.Rank).Name,
+		Tier = math.clamp(whole(r.Tier), 1, 3), -- 1..3 within the rank (Bronze I, II, III)
 		NextRankAt = next,
 		Streak = math.max(0, whole(r.Streak)),
 		BestStreak = math.max(0, whole(r.BestStreak)),
@@ -57,6 +64,8 @@ function RatingLogic.rating(r: any)
 end
 
 -- Progress toward the next rank: Frac 0..1 (1 at Gold, which has no next rank) and its caption.
+RatingLogic.TIER_DR = 1000
+
 function RatingLogic.progress(r: any): { Frac: number, Text: string }
 	local v = RatingLogic.rating(r)
 	if not v then
@@ -65,11 +74,11 @@ function RatingLogic.progress(r: any): { Frac: number, Text: string }
 	if v.NextRankAt == nil then
 		return { Frac = 1, Text = `{v.DR} DR  MAX RANK` }
 	end
-	local floor = rankRow(v.Rank).Floor
-	local span = math.max(1, v.NextRankAt - floor)
+	-- the bar is the current tier: TIER_DR wide, ending at the next tier's DR (server Config/Rating.TierSize)
+	local floor = v.NextRankAt - RatingLogic.TIER_DR
 	return {
-		Frac = math.clamp((v.DR - floor) / span, 0, 1),
-		Text = `{v.DR} / {v.NextRankAt} DR`,
+		Frac = math.clamp((v.DR - floor) / RatingLogic.TIER_DR, 0, 1),
+		Text = `{v.DR - floor} / {RatingLogic.TIER_DR} DR`,
 	}
 end
 
@@ -126,6 +135,7 @@ local DUEL_CODES = {
 	BadDeck = "Your deck is not ready for 1v1.",
 	Unavailable = "1v1 is unavailable right now. Try again soon.",
 	WrongPhase = "You can't do that right now.",
+	Cooldown = "Wait a few seconds before searching again.",
 	NotLoaded = "Still loading your profile. Try again in a moment.",
 }
 function RatingLogic.duelCodeText(code: any): string?

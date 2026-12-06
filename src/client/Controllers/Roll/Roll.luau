@@ -1,8 +1,8 @@
 -- Roll menu controller: one Shell (banner, close, STANDARD / EVENT tabs) hosting the Roll View.
 -- Roll.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
--- Renders the server's numbers only: odds, prices, pity max and featured dice from Catalog.Roll, Gems / pity count /
--- RollAllowed from Meta. ROLL 1 / ROLL 10 send Roll(pool, count); the draw arrives as RollResult (shown in the featured
--- panel as "YOUR ROLL" until the menu closes, plus a toast). Not allowed (paid random items policy): buttons off and
+-- Renders the server's numbers only: odds, prices, pity max from Catalog.Roll, Gems / pity count /
+-- RollAllowed from Meta. ROLL 1 / ROLL 10 send Roll(pool, count); ROLL MAX only above 10 affordable rolls; the draw arrives as RollResult (the
+-- reveal popup, plus a toast; the featured-dice panel never changes with a roll). Not allowed (paid random items policy): buttons off and
 -- "Not available in your region". The EVENT tab shows "No event right now"; no rotation timer exists (plan A8), so none is drawn and the tab row has no gap for one.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -12,7 +12,11 @@ local Players = game:GetService("Players")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local RollFlow = require(script.Parent.RollFlow)
+local RollCutscene = require(script.Parent.Cutscene.RollCutscene)
+local RollCutsceneSounds = require(script.Parent.Cutscene.RollCutsceneSounds)
 local RollLogic = require(script.Parent.RollLogic)
+local RollMusicDuck = require(script.Parent.Cutscene.RollMusicDuck)
+local RollRevealView = require(script.Parent.RollRevealView)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local View = require(script.Parent.View)
@@ -21,7 +25,7 @@ local ACTION = "RollClose"
 local POOLS = { "Standard", "Event" }
 local POOL = "Standard" -- the Catalog pool the STANDARD tab shows and rolls
 local REPLIES = RollFlow.REPLIES
-local PRESS_COOLDOWN = 0.5 -- UX throttle only
+local PRESS_COOLDOWN = 0.1 -- UX throttle only (10 presses per second)
 
 local Roll = {}
 Roll.__index = Roll
@@ -36,13 +40,11 @@ function Roll.new(parent, deps)
 		end,
 		name = "Roll",
 		free = true,
-		tabW = 296, -- mockup STANDARD 296 / EVENT 284 (mean)
 		banner = { text = "ROLL" },
 	})
 	shell:SetTabs({ { Id = "Standard", Label = "STANDARD" }, { Id = "Event", Label = "EVENT" } })
 	local view = View.new(shell.Slots.Content)
 
-	local result -- the last RollResult of this opening (shown in the featured panel until the menu closes)
 	local shown -- the Catalog / Meta fields the last render drew
 	local function starterRoll(meta)
 		local tutorial = meta and meta.Tutorial
@@ -74,33 +76,29 @@ function Roll.new(parent, deps)
 			gems,
 			allowed,
 			pity,
-			`{pool ~= nil}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}`
+			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}`
 	end
 	local function render()
 		local pool, gems, allowed, pity, key = inputs()
 		shown = key
 		local starter = starterRoll(NetClient.LastMeta)
 		if starter then
-			view:SetFeatured(
-				if result then RollLogic.resultTiles(result.Results) else {},
-				`STARTER DICE {starter.Rolls}/{starter.RollCount}`
-			)
+			view:SetFeatured(RollLogic.featured(pool), `STARTER DICE {starter.Rolls}/{starter.RollCount}`)
 			view:SetOdds({ { Rarity = "Common", Pct = 100, Text = "100%" } })
 			view:SetPity({ Count = starter.Rolls, Max = starter.RollCount, Rarity = "Starter" })
+			local left = starter.RollCount - starter.Rolls -- ROLL MAX draws every starter still missing
 			view:SetButtons({
-				{ Count = 1, Price = starter.RollCost, Enabled = true },
+				{ Count = 1, Price = "-", Enabled = false },
 				{ Count = 10, Price = "-", Enabled = false },
-					{ Count = 0, Price = "-", Enabled = false, Max = true },
+				{ Count = left, Price = left * starter.RollCost, Enabled = true, Max = true },
 			})
 			view:SetVip(nil)
 			view:SetNotice("starter")
 			return
 		end
-		if result then
-			view:SetFeatured(RollLogic.resultTiles(result.Results), "YOUR ROLL")
-		else
-			view:SetFeatured(RollLogic.featured(pool))
-		end
+		local catalog = NetClient.LastCatalog
+		view:SetBannerPeriod(catalog and catalog.Roll and catalog.Roll.FeaturedPeriod)
+		view:SetFeatured(RollLogic.featured(pool))
 		view:SetOdds(RollLogic.oddsRows(pool))
 		view:SetPity(if pool then { Count = pity, Max = pool.Pity.Max, Rarity = pool.Pity.Rarity } else nil)
 		view:SetButtons(RollLogic.buttons(pool, gems, allowed, discount(), maxCap()))
@@ -110,12 +108,37 @@ function Roll.new(parent, deps)
 	end
 
 	-- ROLL 1 / ROLL 10: RollFlow gates (one request, 0.6 s spin, 10 s timeout); the server checks everything again.
-	-- shortcut: placeholder roll animation, replace with real VFX later
 	local flow = RollFlow.new()
 	local cooling = false -- short press cooldown (UX only)
 	local pressed, pressedMax = 1, false
 	local wake -- the pending flow tick
 	local apply
+	local function endCut() -- every exit path of a cutscene (done, abort, error, timeout, stale, no station)
+		RollMusicDuck.Restore()
+		RollCutscene.Abort() -- also fades the score out
+	end
+	local function startCut()
+		RollMusicDuck.Duck()
+		RollCutscene.Start({
+			reduced = SettingsLogic.get("reducedMotion") == true,
+			hideUi = function(hidden)
+				local scaled = shell.Bag:FindFirstChild("Scaled")
+				if scaled then
+					scaled.Visible = not hidden
+				end
+				hud.Hud.Visible = not hidden
+			end,
+			onDone = function()
+				RollMusicDuck.Restore()
+				apply(flow:Done(os.clock())) -- nil unless the flow is still Playing
+			end,
+			onCue = function(name, pitch, volume)
+				if name ~= "Duck" and name ~= "Unduck" then
+					RollCutsceneSounds.Play(name, pitch, volume)
+				end
+			end,
+		})
+	end
 	local function schedule()
 		if wake then
 			task.cancel(wake)
@@ -137,20 +160,42 @@ function Roll.new(parent, deps)
 			if a.late then -- paid for after the flow moved on: always toast, show it only in an open, idle menu
 				deps.toast(RollLogic.resultToast(a.late.Results))
 				if shell:IsOpen() and flow:IsIdle() then
-					result = a.late
 					render()
 				end
+			elseif a.show == "playing" then
+				if RollCutscene.IsActive() then
+					local rem = RollCutscene.Known(a.result)
+					apply(flow:Deadline(os.clock() + rem + 2))
+				else -- the director ended before the result: show it at once
+					endCut()
+					apply(flow:Done(os.clock()))
+					return
+				end
 			elseif a.show == "rolling" then
-				view:SetRolling({ Count = pressed, Max = pressedMax, Still = SettingsLogic.get("reducedMotion") == true })
+				if a.cut then
+					startCut()
+				end
+				view:SetRolling({
+					Count = pressed,
+					Max = pressedMax,
+				})
 			elseif a.show == "reveal" then
+				if a.abort then
+					endCut() -- watchdog
+				end
 				deps.toast(RollLogic.resultToast(a.result.Results))
-				result = a.result
 				view:SetRolling(nil)
-				view:SetPop(SettingsLogic.get("reducedMotion") ~= true)
 				render()
+				RollRevealView.Show(
+					shell.Bag,
+					a.result.Results,
+					{ reduced = SettingsLogic.get("reducedMotion") == true }
+				)
 			elseif a.show == "idle" then
+				if not a.settle then -- a settle follows the reveal: the director is still fading back in
+					endCut() -- error / timeout / stale: restore under the existing toast
+				end
 				view:SetRolling(nil)
-				view:SetPop(false)
 				render() -- buttons back to the current Meta's state
 			end
 		end
@@ -167,17 +212,20 @@ function Roll.new(parent, deps)
 		local meta = NetClient.LastMeta
 		local starter = starterRoll(meta)
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
-		if isMax and meta and pool then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
+		if isMax and meta and pool and not starter then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
 			count = RollLogic.maxCount(pool, meta.Gems, discount(), maxCap())
 		end
 		if meta == nil or pool == nil then
 			deps.toast(REPLIES.NotLoaded)
 			return
-		elseif starter and (count ~= 1 or isMax) then
-			deps.toast("Roll one die at a time for your starter deck.")
+		elseif starter and not isMax then
+			deps.toast("Tap ROLL MAX to roll your starter dice.")
 			return
 		elseif not starter and meta.RollAllowed ~= true then
 			deps.toast(REPLIES.Restricted)
+			return
+		elseif isMax and not starter and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
+			deps.toast(`Need gems for {RollLogic.MAX_MIN + 1}+ rolls`)
 			return
 		elseif not starter and not RollLogic.canAfford(meta.Gems, RollLogic.price(pool, count, discount())) then
 			deps.toast(REPLIES.Insufficient)
@@ -188,12 +236,13 @@ function Roll.new(parent, deps)
 			cooling = false
 		end)
 		pressed, pressedMax = count, isMax == true
-		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true)
+		local cut = RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
+		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true, cut)
 		apply(a)
 		task.spawn(function()
 			local ok, code
 			if starter then
-				ok, code = NetClient.Request("TutorialAction", "Roll", "")
+				ok, code = NetClient.Request("TutorialAction", "RollAll", "")
 			else
 				ok, code = NetClient.Request("Roll", POOL, count)
 			end
@@ -208,13 +257,13 @@ function Roll.new(parent, deps)
 	end)
 	view:OnInfo(function()
 		if starterRoll(NetClient.LastMeta) then
-			deps.toast("Starter rolls use your free tutorial Gems and guarantee five different dice.")
+			deps.toast("ROLL MAX uses your free tutorial Gems and gives five different dice.")
 			return
 		end
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
 		deps.toast(
 			if pool
-				then `Base odds per roll; a {pool.Pity.Rarity} is guaranteed by roll {pool.Pity.Max}`
+				then `Base odds per roll; pity gives a {pool.Pity.Rarity} die by roll {pool.Pity.Max}`
 				else REPLIES.NotLoaded
 		)
 	end)
@@ -263,9 +312,9 @@ function Roll.new(parent, deps)
 			task.cancel(wake)
 			wake = nil
 		end
+		endCut()
 		view:SetRolling(nil)
-		view:SetPop(false)
-		result = nil -- the next opening shows the featured dice again
+		RollRevealView.Close()
 		if closed and closed.late then -- paid for but closed before the reveal: still tell the player
 			deps.toast(RollLogic.resultToast(closed.late.Results))
 		end
@@ -284,6 +333,7 @@ function Roll.new(parent, deps)
 		end
 		render()
 		shell:Open()
+		NetClient.Report("RollOpened")
 		hud:SetBagMode(true, "Roll")
 		local meta = NetClient.LastMeta
 		if meta and not starterRoll(meta) and meta.RollAllowed ~= true then

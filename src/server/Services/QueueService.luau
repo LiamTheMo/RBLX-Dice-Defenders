@@ -10,10 +10,12 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local Config = require(script.Parent.Parent.Config.Matchmaking)
+local Net = require(script.Parent.Parent.Infrastructure.Net)
 local MemoryStoreGateway = require(script.Parent.Parent.Infrastructure.MemoryStoreGateway)
 local TeleportGateway = require(script.Parent.Parent.Infrastructure.TeleportGateway)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local DuelQueue = require(script.Parent.Parent.Rules.DuelQueue)
+local DuelRoom = require(script.Parent.Parent.Rules.DuelRoom)
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
 local ProfileService = require(script.Parent.ProfileService)
 
@@ -24,13 +26,16 @@ QueueService.LocalBot = Signal.new()
 
 local queue = nil -- DuelQueue
 local teleport = nil -- TeleportGateway
+local duels = nil -- MemoryStoreGateway of the Duel descriptors (key = private server id)
 local stopped = false
 local SHUTDOWN_CANCEL_SECONDS = 5 -- BindToClose budget for removing the queue entries of leaving players
 
 local function build()
 	local localOnly = RunService:IsStudio()
 	teleport = TeleportGateway.new({})
+	duels = MemoryStoreGateway.new({ name = "DuelRooms_v1" })
 	queue = DuelQueue.new({
+		duels = duels,
 		queue = MemoryStoreGateway.new({ name = "DuelQueue_v1" }),
 		tickets = MemoryStoreGateway.new({ name = "DuelTickets_v1" }),
 		teleport = teleport,
@@ -70,12 +75,44 @@ function QueueService.State(player: Player): string?
 	return if queue then queue:State(player.UserId) else nil
 end
 
+-- Duel server: the descriptor the lobby stored for THIS reserved server. Yields. (true, raw|nil) or (false, reason);
+-- nil or false means "no trustworthy descriptor": the caller sends everyone home.
+function QueueService.LoadDuelRoom(): (boolean, any?)
+	local roomKey = DuelRoom.StoreKey(game.PrivateServerId)
+	if duels == nil or roomKey == nil then
+		return false, "Unavailable"
+	end
+	return duels:Get(roomKey)
+end
+
 -- Teleports one player to the public lobby server. Yields; returns (ok, reason?).
-function QueueService.TeleportToLobby(player: Player)
+-- Tells the client(s) a server move is starting, before the (slow) reserve and teleport calls, so their moving screen shows first.
+function QueueService.AnnounceMove(who: any)
+	for _, player in if typeof(who) == "Instance" then { who } else who do
+		pcall(Net.Fire, "Teleporting", player, {})
+	end
+end
+
+function QueueService.TeleportToLobby(player: Player, teleportData: any?)
 	if teleport == nil or RunService:IsStudio() then
 		return false, "Unavailable"
 	end
-	return teleport:TeleportToLobby(player)
+	QueueService.AnnounceMove(player)
+	return teleport:TeleportToLobby(player, teleportData)
+end
+
+-- One player to a newly reserved server of this place that starts their Solo run (MatchService.trySoloServer). Yields; (ok, reason?).
+-- `who` may be a list (a Co-op pair travels together); `data` replaces the Solo marker (Co-op: { CoopServer, Members }).
+function QueueService.TeleportToFreshServer(who: any, data: any?)
+	if teleport == nil or RunService:IsStudio() then
+		return false, "Unavailable"
+	end
+	QueueService.AnnounceMove(who)
+	local reserved, code = teleport:ReserveServer(game.PlaceId)
+	if not reserved then
+		return false, code
+	end
+	return teleport:TeleportPlayerToReserved(who, code, data or { SoloServer = true }, game.PlaceId)
 end
 
 local function pollOnce()

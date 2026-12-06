@@ -98,17 +98,13 @@ function BagLogic.formatCount(n: number): string
 	return group(n)
 end
 
--- Owned rows for the MATERIALS / ITEMS / COSMETICS tabs (kind = "Materials" | "Items" | "Cosmetics"): Meta's owned
+-- Owned rows for the ITEMS / COSMETICS tabs (kind = "Items" | "Cosmetics"): Meta's owned
 -- ids and quantities joined with the Catalog's display fields (Sell price, Use text), in Meta order. Ids the Catalog
--- lacks are skipped. UserLocked = the player's lock (Meta.Locked); Equipped (cosmetics) comes from Meta.
+-- lacks are skipped. Equipped (cosmetics) comes from Meta.
 function BagLogic.inventory(meta, catalog, kind: string)
 	local info = {}
 	for _, c in catalog and catalog[kind] or {} do
 		info[c.Id] = c
-	end
-	local locked = {}
-	for _, id in meta and meta.Locked or {} do
-		locked[id] = true
 	end
 	local rows = {}
 	for _, owned in meta and meta[kind] or {} do
@@ -124,7 +120,6 @@ function BagLogic.inventory(meta, catalog, kind: string)
 				Type = c.Type,
 				Sell = c.Sell,
 				Use = c.Use,
-				UserLocked = locked[c.Id] == true,
 				Equipped = if kind == "Cosmetics" then owned.Equipped == true else nil,
 			})
 		end
@@ -135,8 +130,12 @@ end
 -- Closest new-art icon (a BagSprites key) per Config/Inventory id. Used only once that sprite has an uploaded
 -- image; until then (or for an id without art) `fallback` (the Catalog's own Icon, may be nil) stays.
 local ICON = {
-	Fragment = "MatSprout",
-	XpTome = "ItemXpTicket",
+	TabletCommon = "MatTabletCommon",
+	TabletRare = "MatTabletRare",
+	TabletEpic = "MatTabletEpic",
+	TabletLegendary = "MatTabletLegendary",
+	TabletMythic = "MatTabletMythic",
+	TabletSecret = "MatTabletSecret",
 	GoldPouch = "ItemCoinTicket",
 	ThornDice = "CosLeafyDie",
 	SproutCap = "CosCrown",
@@ -152,19 +151,6 @@ function BagLogic.stepQty(qty: number?, delta, owned: number?): number
 	local top = math.max(1, math.min(owned or 1, BagLogic.MAX_QTY))
 	local q = if delta == "max" then top else (qty or 1) + (if type(delta) == "number" then delta else 0)
 	return math.clamp(q, 1, top)
-end
-
--- LOCK / UNLOCK detail button for a Material or Item (sends BagAction Lock / Unlock). UNLOCK drops the
--- padlock so the longer label fits the shared action-row text size.
-function BagLogic.lockButton(locked: boolean)
-	return {
-		Id = if locked then "Unlock" else "Lock",
-		Label = if locked then "UNLOCK" else "LOCK",
-		Style = "Grey",
-		Icon = if locked then nil else "Lock",
-		Enabled = true,
-		Send = true,
-	}
 end
 
 -- Replace a slot or fill the next empty slot, keeping the loadout a dense array.
