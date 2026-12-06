@@ -7,7 +7,7 @@
 -- <= 2 non-flash layers, flight emitters locked_to_part. Copy beam needs ctx.from / ctx.to (the marker already passes them).
 local E02 = {}
 
-local HI, TEAL, DEEP = "#7FFFF0", "#00FFE6", "#008C7A"
+local HI, TEAL, DEEP = "#EFFFFF", "#00FFE6", "#008C7A" -- sheet palette only
 local RAMP = { HI, TEAL, DEEP }
 local GLOWC = { TEAL, TEAL, DEEP }
 local FLATC = { TEAL, TEAL, DEEP }
@@ -98,7 +98,7 @@ local function flash(id: string, at: number, dur: number, s: number)
 		count = 1,
 		lifetime = 0.1,
 		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.35, 0.5, 1),
+		alpha_keys = SOFT(0.1, 0.3, 1),
 	})
 end
 
@@ -114,50 +114,32 @@ local function ring(id: string, tex: string, tier: string, at: number, dur: numb
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "RING", tex, tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
+	local sc = t.sizeC or "outCubic"
+	t.sizeC = nil
+	return em(id, "RING", tex, tier, at, dur, s, RAMP, sc, "linearOut", t)
 end
 
--- Glass glints: thin Sparkle4 crosses with unequal rotation / spin so they never read as an equal-armed plus.
+-- Glass glints: round HardGlow dots (the sheet forbids star sparks and shards anywhere).
 local function glints(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
 	local t: { [string]: any } = {
 		lifetime = 0.4,
-		size_start = 0.5 * s,
-		rot = { 8, 38 },
-		rot_speed = { -90, 140 },
+		size_start = 0.25 * s,
+		squash = 0,
 		alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
 	}
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "SPARKS", "Sparkle4", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
-end
-
--- Tiny hard shards thrown off a hit (Chip stays <= 0.3 as debris).
-local function shards(id: string, at: number, dur: number, n: number, speed: { number }, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.3,
-		speed_range = speed,
-		spread = 180,
-		size_start = 0.3,
-		rot = { 7, 80 },
-		rot_speed = { -200, 320 },
-		drag = 3,
-		accel = { 0, -6, 0 },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "Chip", "full", at, dur, 0.3, RAMP, "linearOut", "linearOut", t)
+	return em(id, "SPARKS", "HardGlow", tier, at, dur, 0.5 * s, RAMP, "outCubic", "linearOut", t)
 end
 
 -- Hit beat. p = { dur, flash, ring, ringMs, faint, faintMs, shards }; normal has flecks, heavy / boss a second RingThick.
 -- Sizes are peaks in studs: boss > heavy > normal clearly. Rings end well inside the frame (<= 50%).
 local function hit(sfx: string, p: { number }, ring2: number): { [string]: any }
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 100, p[2]),
-		ring("hit_ring" .. sfx, "Shockwave", "low", 100, p[4], p[3]),
-		glow("hit_faint" .. sfx, "full", 300, p[6], p[5], { alpha_keys = SOFT(0.7, 0.8, 1) }),
+		flash("hit_flash" .. sfx, 0, 150, p[2] * 2.2),
+		ring("hit_ring" .. sfx, "Shockwave", "low", 100, p[4], p[3], { colors = { TEAL, TEAL, DEEP } }),
+		glow("hit_faint" .. sfx, "full", 200, p[6], p[5], { alpha_keys = SOFT(0.7, 0.8, 1) }),
 	}
 	if ring2 == 0 then
 		table.insert(
@@ -174,10 +156,12 @@ local function hit(sfx: string, p: { number }, ring2: number): { [string]: any }
 	else
 		table.insert(
 			layers,
-			ring("hit_ring2" .. sfx, "RingThick", "full", 180, p[4] + 40, ring2, { att_offset = { 0, 1.2, 0 } })
+			ring("hit_ring2" .. sfx, "Shockwave", "full", 180, p[4] + 40, ring2, { att_offset = { 0, 1.2, 0 } })
 		)
 	end
-	table.insert(layers, shards("hit_shards" .. sfx, 0, 300, if ring2 == 0 then 4 else 8, { 3, 7 + ring2 }))
+	if sfx == "_boss" then -- boss: a 60 ms pale flare (sheet: camera flare)
+		table.insert(layers, flash("hit_flare_boss", 0, 60, 1.5))
+	end
 	return { dur_ms = p[1], layers = layers }
 end
 
@@ -228,52 +212,61 @@ E02.beats = {
 	flight = {
 		dur_ms = 500,
 		layers = {
-			em("orb", "CORE", "HardGlow", "low", 100, 400, 1.3, { TEAL, TEAL, DEEP }, "snap", "linearOut", {
+			em("orb", "CORE", "HardGlow", "low", 0, 500, 1.6, { HI, TEAL, DEEP }, "snap", "linearOut", {
+				count = 1,
 				rate = 24,
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("glow", "GLOW", "SoftGlow", "full", 100, 400, 2.4, GLOWC, "linearOut", "linear", {
+			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 1.8, GLOWC, "linearOut", "linear", {
+				count = 1,
 				rate = 16,
 				lifetime = 0.22,
-				size_start = 1.2,
+				size_start = 1.8,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.45, 0.6, 1),
+				alpha_keys = SOFT(0.3, 0.5, 1),
 			}),
 			-- Core of the tail: hot thin Back-only line right behind the orb (id kept for the study id list).
-			em("streak", "SPARKS", "HardGlow", "full", 100, 400, 0.45, RAMP, "linearOut", "linearOut", {
+			em("streak", "SPARKS", "HardGlow", "full", 0, 500, 0.45, RAMP, "linearOut", "linearOut", {
+				count = 1,
 				rate = 100,
 				lifetime = 0.2,
 				speed = { 0.5, 1.5 },
 				spread = 2,
-				squash = -0.6,
+				squash = -0.8,
 				orient = "VelocityParallel",
 				emit_dir = "Back",
 				aim = true,
 				locked_to_part = false,
 			}),
 			-- One continuous comet tail: Back-only, unlocked, dense and short-lived so it touches the orb (no forward lobe).
-			em("trail", "TRAIL", "HardGlow", "low", 100, 400, 0.9, { TEAL, TEAL, DEEP }, "linearOut", "linearOut", {
+			em("trail", "SPARKS", "CometTail", "low", 0, 500, 1.8, { TEAL, TEAL, DEEP }, "linearOut", "linearOut", {
+				count = 1,
 				rate = 100,
-				lifetime = 0.2,
-				speed = { 0.5, 1.5 },
-				spread = 2,
+				lifetime = 0.3,
+				att_offset = { 0, 0, 1.0 }, -- one-sided tail texture: head end sits on the orb
+				speed = { 0.1, 0.5 },
+				spread = 1,
 				squash = -0.6,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Back",
 				locked_to_part = false,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.3 }, { 1, 0.8 } },
 			}),
-			glints("flight_glints", "full", 100, 400, 0.8, {
-				rate = 12,
-				lifetime = 0.25,
-				speed = { 0.5, 2 },
-				spread = 40,
+			glints("flight_glints", "full", 0, 500, 0.8, {
+				count = 1,
+				rate = 8,
+				lifetime = 0.5,
+				speed = { 0, 0.3 },
+				spread = 30,
 				emit_dir = "Back",
+				squash = -0.95,
+				orient = "VelocityParallel",
+				aim = true,
 				locked_to_part = true,
 			}),
 		},
@@ -291,7 +284,12 @@ E02.beats = {
 			dur_ms = 800,
 			layers = {
 				glow("shell", "low", 40, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-				ring("rim", "RingThin", "full", 80, 350, 5.4, { att_offset = { 0, 0.9, 0 } }),
+				ring("rim", "RingThin", "full", 80, 350, 5.4, {
+					att_offset = { 0, 0.9, 0 },
+					size_start = 5.4,
+					size_keys = { { 0, 5.4 }, { 1, 3.6 } }, -- sheet: the rim ring CLOSES IN 5.4 -> 3.6
+					sizeC = "easeIn",
+				}),
 				{
 					id = "beam",
 					role = "TRAIL",
@@ -301,7 +299,19 @@ E02.beats = {
 					dur_ms = 300,
 					curves = { size = "linearOut", alpha = "snap" },
 					colors = { TEAL },
-					size_studs = { 0.25, 0.1, 0.1 },
+					size_studs = { 0.4, 0.05, 0.05 }, -- glow beam 0.4 -> 0.05
+					count = 0,
+				},
+				{
+					id = "beam_core",
+					role = "TRAIL",
+					kind = "beam",
+					tier = "full",
+					start_ms = 0,
+					dur_ms = 300,
+					curves = { size = "linearOut", alpha = "snap" },
+					colors = { HI },
+					size_studs = { 0.14, 0.02, 0.02 }, -- white-ish core beam 0.14 -> 0.02
 					count = 0,
 				},
 				glints("copy_motes", "full", 150, 650, 0.9, {
@@ -320,25 +330,19 @@ E02.beats = {
 		dur_ms = 650,
 		layers = {
 			glow("merge_shell", "full", 0, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-			em("diamond", "CORE", "Sparkle4", "low", 0, 300, 1.8, { HI, TEAL, DEEP }, "backOut", "linearOut", {
+			em("diamond", "CORE", "HardGlow", "low", 0, 300, 1.8, { HI, TEAL, DEEP }, "backOut", "linearOut", {
+				texture = "square", -- sheet: a flat square rotated 45 on the top face
+				flat = true,
 				count = 1,
 				lifetime = 0.3,
 				size_start = 0.6,
 				rot = { 45, 45 },
 				squash = 0,
-				orient = "FacingCamera",
 				att_offset = { 0, 1.3, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
 			flash("merge_flare", 0, 120, 1.6),
 			dc("ground_shockwave", "low", 0, 350, 8, FLATC),
-			glints("merge_glints", "full", 50, 450, 0.9, {
-				count = 6,
-				lifetime = 0.5,
-				speed = { 3, 6 },
-				spread = 60,
-				emit_dir = "Top",
-			}),
 		},
 	},
 	-- Summon (450): glow shell, rim ring, ground shockwave, flare, rising glints (die scale is the board's).

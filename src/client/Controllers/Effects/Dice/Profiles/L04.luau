@@ -20,7 +20,16 @@ L04.name = "Pillar"
 L04.palette = { hot = GLOW, mid = HI, cool = SHADOW }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+local function tx(
+	id: string,
+	at: number,
+	dur: number,
+	text: string?,
+	color: string,
+	anchor: string,
+	rise: number,
+	w: number?
+)
 	return {
 		id = id,
 		role = "BADGE",
@@ -30,7 +39,7 @@ local function tx(id: string, at: number, dur: number, text: string?, color: str
 		dur_ms = dur,
 		curves = { size = "backOut", alpha = "snap" },
 		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
+		size_studs = { w or 2.4, rise, w or 2.4 },
 		count = 0,
 		anchor = anchor,
 		text = text,
@@ -300,10 +309,19 @@ local function hit(kind: string): { [string]: any }
 				),
 				glints("hit_sparks", "full", 0, 350, 8, { 3, 8 }, 0.35),
 				glow("hit_glow", "low", 0, 300, 3.4, HEAT),
-				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 3.4, { HI, HI, HI }, "linearOut", {
+				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 2.4, { HI, HI, HI }, "linearOut", {
 					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
 				}),
-				dc("scorch", "DECAL", "Crack", "full", 0, 500, 2.6, { HI, HI, HI }, "linearOut"),
+				column(
+					"hit_spike_n",
+					"GLOW",
+					"full",
+					0,
+					220,
+					1.8,
+					{ HI, HI, HI },
+					{ count = 4, speed = { 4, 8 }, spread = 14 }
+				), -- sheet: blue light spike on every hit
 			},
 		}
 	elseif kind == "heavy" then
@@ -311,7 +329,6 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 500,
 			layers = {
 				flash("hit_flash_heavy", 0, 60, 3.0),
-				tx("hit_x2", 0, 400, "x2", GLOW, "enemy", 0.8), -- Brute / Boss: the double hit
 				column(
 					"hit_spike",
 					"GLOW",
@@ -344,7 +361,6 @@ local function hit(kind: string): { [string]: any }
 		dur_ms = 650,
 		layers = {
 			flash("hit_flash_boss", 0, 80, 4.0),
-			tx("hit_x2_boss", 0, 400, "x2", GLOW, "enemy", 0.8),
 			column(
 				"hit_spike_boss",
 				"GLOW",
@@ -468,50 +484,74 @@ L04.beats = {
 	flight = {
 		dur_ms = 533,
 		layers = {
-			column("flight_core", "CORE", "low", 200, 333, 0.93, { GLOW, HI, HI }, {
+			column("flight_core", "CORE", "low", 0, 533, 0.93, { HI, HI, HI }, {
 				rate = 45,
 				lifetime = 0.14,
 				size_start = 0.9,
 				speed = { 0.2, 0.6 },
 				spread = 3,
-				squash = -0.35,
+				squash = -0.2,
 				locked_to_part = true,
 			}),
-			em("flight_body", "CORE", "HardGlow", "low", 200, 333, 1.3, { STONE, HI, SHADOW }, "snap", "linearOut", {
+			em("flight_body", "CORE", "HardGlow", "low", 0, 533, 2.2, { STONE, STONE, STONE }, "snap", "linearOut", {
 				rate = 30,
 				lifetime = 0.16,
-				size_start = 1.3,
-				squash = 0.6,
+				size_start = 2.2,
+				squash = 0.3,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_trail", "TRAIL", "Streak", "full", 200, 333, 1.4, BEAM, "linearOut", "linearOut", {
-				rate = 70, -- fix 5: a long streak (about 2 studs) behind the bolt, not a stub
-				lifetime = 0.45,
-				size_start = 1.4,
-				speed = { 3, 6 },
+			em("flight_trail", "SPARKS", "Streak", "full", 0, 533, 2.0, { HI, HI, SHADOW }, "linearOut", "linearOut", {
+				rate = 70, -- a long blue ribbon behind the pillar (HI, not cream)
+				count = 2,
+				lifetime = 0.35,
+				size_start = 2.4,
+				speed = { 2, 4 },
 				spread = 4,
-				squash = -0.6,
+				squash = -0.15,
+				att_offset = { 0, 0, 0.5 },
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Back",
 				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 200, 333, 2.2, HEAT, "linearOut", "linear", {
-				rate = 20,
-				lifetime = 0.2,
-				size_start = 1.2,
+			column("flight_groove", "CORE", "full", 0, 533, 0.6, { HI, HI, HI }, { -- the blue groove down the prism
+				rate = 30,
+				lifetime = 0.14,
+				size_start = 0.6,
+				speed = { 0.2, 0.6 },
+				spread = 2,
+				squash = -0.8,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
 			}),
-			chips("flight_chips", "full", 200, 333, 0, 0.5, { 0.5, 1.5 }, 0.35, {
-				rate = 14,
+			em(
+				"flight_glow",
+				"SPARKS",
+				"SoftGlow",
+				"full",
+				0,
+				533,
+				2.2,
+				{ "#5CC8FF", "#5CC8FF", SHADOW },
+				"linearOut",
+				"linear",
+				{
+					rate = 20,
+					lifetime = 0.2,
+					size_start = 1.2,
+					locked_to_part = true,
+					alpha_keys = SOFT(0.6, 0.7, 1),
+				}
+			),
+			chips("flight_chips", "full", 0, 533, 3, 0.5, { 1, 2.5 }, 0.45, {
+				rate = 30,
+				colors = { HI, HI, SHADOW },
 				spread = 40,
 				emit_dir = "Bottom",
 				accel = { 0, -18, 0 },
 			}),
-			light("flight_light", "full", 200, 333, 3.0, 0.6, "easeInOut", "projectile"),
+			light("flight_light", "full", 0, 533, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
 	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },
@@ -522,7 +562,7 @@ L04.beats = {
 			name = "column_activate",
 			dur_ms = 900,
 			layers = {
-				tx("act_tag", 0, 900, "COLUMN", GLOW, "die", 0.8),
+				tx("act_tag", 0, 900, "+15% SPD", GLOW, "die", 0.8, 3.6),
 				flash("act_flash", 0, 90, 6.5),
 				beam("act_run", "low", 0, 700, 0.8, GLOW, "pulse"), -- fix 5: joins the whole column (replaces the act_run streak; cap 6)
 				column("act_pillar_up", "GLOW", "low", 100, 600, 4.4, BEAM, {
@@ -659,7 +699,7 @@ L04.beats = {
 					size_start = 1.2,
 					att_offset = { 0, 1.2, 0 },
 				}),
-				chips("deact_chips", "low", 0, 350, 24, 2.0, { 1, 3 }, 0.5, { emit_dir = "Bottom", spread = 90 }),
+				chips("deact_chips", "low", 0, 350, 8, 2.0, { 1, 3 }, 0.5, { emit_dir = "Bottom", spread = 90 }),
 			},
 		},
 		-- 5 boost_shot: a shot whose record carries Bm > 1 (wiring plays it on the projectile part for the flight window).
@@ -690,7 +730,7 @@ L04.beats = {
 				-- upright pillar streaks (Top) like flight_core: a sideways emit_dir made them lie flat along the ground
 				column("flight_motes", "SPARKS", "low", 0, 333, 3.0, { HI, HI, HI }, {
 					count = 3,
-					rate = 40,
+					rate = 64,
 					lifetime = 0.25,
 					speed = { 0.2, 0.6 },
 					spread = 6,

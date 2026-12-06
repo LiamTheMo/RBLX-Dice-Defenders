@@ -386,8 +386,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 			forge, forgeCell = near, n
 		end
 	end
-	-- Harlequin keeps its type outside Duel (its Co-op boon is a pip lift, so the merge must not re-roll the die).
-	local keep = forge ~= nil or (state.mode ~= "Duel" and Dice.Types[board[from].type].harlequin ~= nil)
+	local keep = forge ~= nil
 	local typeId = if keep then board[from].type else seat.deck[state.rng:NextInteger(1, #seat.deck)]
 	local mergedType = board[from].type -- both dice are this type (CheckMerge); Gavel / Harlequin / Marauder fire on it
 	local ok, mergeCode = Board.Merge(board, from, to, typeId)
@@ -778,7 +777,8 @@ local function hammerLock(state, boss, rng): { number }
 	return cells
 end
 
--- Dice Shuffle: Dice random dice of the boss's board get a random pip 1 to MAX_PIP (type and cell stay).
+-- Dice Shuffle: Dice random dice of the boss's board each go up or down 1 to Change pips (type and cell stay, a rise stops
+-- at MAX_PIP). A die that would drop to 0 or below is removed from the board; its entry in the returned pips is 0.
 local function diceShuffle(state, boss, rng): ({ number }, { number })
 	local board = Match.Seat(state, boss.seat).board
 	local occupied = {}
@@ -789,8 +789,15 @@ local function diceShuffle(state, boss, rng): ({ number }, { number })
 	end
 	local cells, pips = pickDistinct(rng, occupied, boss.ability.cfg.Dice), {}
 	for i, cell in cells do
-		pips[i] = rng:NextInteger(1, Board.MAX_PIP)
-		board[cell].pip = pips[i]
+		local step = rng:NextInteger(1, boss.ability.cfg.Change) * (if rng:NextInteger(0, 1) == 1 then 1 else -1)
+		local pip = math.min(Board.MAX_PIP, board[cell].pip + step)
+		if pip < 1 then
+			board[cell] = false
+			pip = 0
+		else
+			board[cell].pip = pip
+		end
+		pips[i] = pip
 	end
 	return cells, pips
 end

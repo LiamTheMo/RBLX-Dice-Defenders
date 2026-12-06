@@ -16,7 +16,7 @@ local RAMP = { PALE, GOLD, ORANGE } -- embers, rays, rims
 local GLOWC = { GOLD, ORANGE, EMBER } -- glows: bright soft start, orange-ember tail
 local HALO = { GOLD, ORANGE, BROWN } -- big halos: end dark gold so they fade without a hard edge
 local DARK = { NAVY, NAVY, NAVY } -- sun disc / lane dim
-local SMOKE = { GREY, GREY, GREY }
+local SMOKE = { ORANGE, EMBER, BROWN } -- warm neon puff: the old non-neon grey read as a black blob at the hit
 local RIM = { PALE, GOLD, ORANGE } -- rings keep one bright SOFT stop
 local FLASHC = { PALE, GOLD }
 local BOOSTC = { GOLD, ORANGE, ORANGE } -- boost streaks / rim: no PALE stop, additive overlap blew it out to white
@@ -227,11 +227,11 @@ local function embers(id: string, tier: string, at: number, dur: number, s: numb
 end
 
 -- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Six layers: flash, sunburst rays, glow, flecks, flat ring, short smoke.
--- The dark disc remnant, point light and nudge are dropped for the cap (study layers hit_disc / hit_light / hit_nudge).
+-- Point light and nudge are dropped for the cap; the normal hit swaps the rays for the disc remnant.
 local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 	local ringMs = math.floor(300 + 100 * (k - 1) + 0.5)
 	local glowMs = math.floor(280 + 80 * (k - 1) + 0.5)
-	return {
+	local out = {
 		dur_ms = durMs,
 		layers = {
 			flash("hit_flash" .. sfx, 0, 90, 1.6 * k),
@@ -273,27 +273,28 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 					rot = { 0, 360 },
 					size_keys = { { 0, 0.8 * k }, { 0.5, 1.6 * k }, { 1, 1.0 } },
 					alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
-					neon = false,
+					neon = true,
 				}
 			),
 		},
 	}
+	return out
 end
 
 local UP = { 0, 0.9, 0 }
 
 M02.beats = {
-	-- Idle (4000 loop): two counter-rotating flat gold orbit rings (3.6 / 3.0 studs, inside the ~5 stud capture frame), a soft core glow, sparse embers, a light.
+	-- Idle (4000 loop): two counter-rotating flat gold orbit rings (6.0 / 5.2 studs, the sheet sizes), a soft core glow, sparse embers, a light.
 	idle = {
 		dur_ms = 4000,
 		loop = true,
 		layers = {
 			light("idle_light", "full", 0, 4000, 5.0, 0.45, "pulse"),
-			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 3.6, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
+			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 6.0, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
 				count = 1,
 				rate = 2,
 				lifetime = 2,
-				size_start = 3.6,
+				size_start = 6.0,
 				flat = true,
 				orient = FLAT.orient,
 				speed = FLAT.speed,
@@ -303,11 +304,11 @@ M02.beats = {
 				att_offset = { 0, 1, 0 },
 				alpha_keys = SOFT(0.5, 0.5, 0.6),
 			}),
-			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 3.0, { ORANGE, ORANGE, GOLD }, "linearOut", "snap", {
+			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 5.2, { ORANGE, ORANGE, GOLD }, "linearOut", "snap", {
 				count = 1,
 				rate = 2,
 				lifetime = 2,
-				size_start = 3.0,
+				size_start = 5.2,
 				flat = true,
 				orient = FLAT.orient,
 				speed = FLAT.speed,
@@ -369,64 +370,91 @@ M02.beats = {
 	flight = {
 		dur_ms = 300,
 		layers = {
-			em("flight_disc", "CORE", "HardGlow", "low", 0, 300, 1.5, DARK, "snap", "linearOut", {
-				count = 2,
-				rate = 60,
-				lifetime = 0.2,
+			em("flight_disc", "CORE", "M02_Disc", "low", 0, 270, 1.4, DARK, "snap", "linearOut", {
+				count = 1,
+				rate = 100,
+				lifetime = 0.05,
 				size_start = 1.4,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0 }, { 0.7, 0 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_rim", "RING", "RingThick", "full", 0, 300, 1.4, { GOLD, ORANGE, ORANGE }, "snap", "linearOut", {
-				count = 2,
-				rate = 30,
-				lifetime = 0.12,
-				size_start = 1.3,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
-			}),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
-				count = 2,
-				rate = 24,
-				lifetime = 0.2,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
-			}),
+			em(
+				"flight_rim",
+				"SPARKS",
+				"RingThick",
+				"full",
+				0,
+				300,
+				1.9,
+				{ GOLD, ORANGE, ORANGE },
+				"snap",
+				"linearOut",
+				{
+					count = 2,
+					rate = 30,
+					lifetime = 0.12,
+					size_start = 1.8,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
+				}
+			),
+			em(
+				"flight_halo",
+				"SPARKS",
+				"SoftGlow",
+				"full",
+				0,
+				300,
+				3.6,
+				{ ORANGE, ORANGE, EMBER },
+				"snap",
+				"linearOut",
+				{
+					count = 2,
+					rate = 24,
+					lifetime = 0.2,
+					size_keys = { { 0, 4.2 }, { 1, 3.4 } },
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.02 }, { 0.5, 0.12 }, { 1, 1 } },
+				}
+			),
 			em(
 				"flight_comet",
-				"TRAIL",
+				"SPARKS",
 				"Streak",
 				"low",
 				0,
 				300,
-				3,
+				4,
 				{ GOLD, ORANGE, BROWN },
 				"linearOut",
 				"linearOut",
 				{
 					count = 2,
-					rate = 40,
-					lifetime = 0.25,
+					rate = 60,
+					lifetime = 0.35,
 					speed_range = { 0.2, 0.8 },
 					spread = 0,
-					squash = -0.5,
+					squash = -0.8,
 					orient = "VelocityParallel",
 					aim = true,
+					att_offset = { 0, 0, 3.0 },
 					emit_dir = "Back",
 					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
 				}
 			),
-			em("flight_embers", "SPARKS", "Ember", "full", 0, 300, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 20,
-				lifetime = 0.3,
+			em("flight_embers", "SPARKS", "Ember", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
+				count = 3,
+				rate = 36,
+				lifetime = 0.35,
 				speed_range = { 0.5, 2 },
 				spread = 25,
 				emit_dir = "Back",
 				squash = 0,
-				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
+				size_keys = { { 0, 0.8 }, { 1, 0.15 } },
+				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
 			}),
 		},
 	},
@@ -450,7 +478,7 @@ M02.beats = {
 					alpha_keys = { { 0, 0.9 }, { 0.5, 0.85 }, { 1, 1 } },
 					neon = false,
 				}),
-				ring("tele_expand", "Shockwave", "low", 0, 400, 1.0, 11, RIM, { lifetime = 0.4 }),
+				ring("tele_expand", "Shockwave", "low", 0, 400, 1.0, 18, RIM, { lifetime = 0.4 }),
 				glow("tele_glow", "full", 0, 400, 4.0, GLOWC, { att_offset = UP, count = 2 }),
 			},
 		},
@@ -460,12 +488,12 @@ M02.beats = {
 			name = "active",
 			dur_ms = 5000,
 			layers = {
-				em("act_rim", "RING", "RingThin", "low", 0, 5000, 6, BOOSTC, "linearOut", "snap", {
+				em("act_rim", "RING", "RingThin", "low", 0, 5000, 18, BOOSTC, "linearOut", "snap", {
 					count = 1,
 					rate = 2, -- 6 additive rings clamped to cream; ~2.4 overlap stays gold
 					light_emission = 0.5,
 					lifetime = 1.2,
-					size_start = 5.5,
+					size_start = 17,
 					flat = true,
 					orient = FLAT.orient,
 					speed = FLAT.speed,
@@ -475,11 +503,11 @@ M02.beats = {
 					att_offset = { 0, 0.6, 0 },
 					alpha_keys = SOFT(0.55, 0.6, 0.8),
 				}),
-				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 5, HALO, "linearOut", "snap", {
+				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 21.2, HALO, "linearOut", "snap", {
 					count = 1,
 					rate = 6,
 					lifetime = 1.0,
-					size_start = 4.6,
+					size_start = 20.2,
 					flat = true,
 					att_offset = { 0, 0.5, 0 },
 					alpha_keys = SOFT(0.6, 0.7, 0.9),
@@ -491,15 +519,15 @@ M02.beats = {
 					"full",
 					0,
 					5000,
-					8,
+					19.2,
 					{ GOLD, GOLD, ORANGE },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
-						rate = 2,
+						rate = 1,
 						lifetime = 1.5,
-						size_start = 3,
+						size_start = 18,
 						flat = true,
 						orient = FLAT.orient,
 						speed = FLAT.speed,
@@ -520,11 +548,11 @@ M02.beats = {
 					size_keys = { { 0, 0.4 }, { 0.5, 0.7 }, { 1, 0.15 } },
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
 				}),
-				em("act_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 5000, 12, DARK, "linearOut", "snap", {
+				em("act_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 5000, 17.1, DARK, "linearOut", "snap", {
 					count = 1,
 					rate = 3,
 					lifetime = 1.8,
-					size_start = 12,
+					size_start = 14.4,
 					flat = true,
 					att_offset = { 0, 0.7, 0 },
 					alpha_keys = SOFT(0.88, 0.85, 0.9),
@@ -619,6 +647,7 @@ M02.beats = {
 		start = {
 			dur_ms = 600,
 			layers = {
+				tx("st_label", 60, 540, nil, GOLD, "enemy", 0.9),
 				flash("st_flash", 0, 220, 1.8, { att_offset = UP }),
 				glow(
 					"st_glow",
@@ -744,11 +773,11 @@ M02.beats = {
 	summon = {
 		dur_ms = 550,
 		layers = {
-			disc("sum_disc_pop", "low", 0, 400, 0.5, 2.0, {
+			disc("sum_disc_pop", "low", 0, 400, 0.5, 1.2, {
 				alpha_keys = { { 0, 0.15 }, { 0.35, 0.3 }, { 1, 1 } },
 				att_offset = { 0, 1.4, 0 },
 			}),
-			ring("sum_corona", "RingThick", "low", 0, 400, 0.8, 3.6, BOOSTC, {
+			ring("sum_corona", "RingThick", "low", 0, 400, 0.5, 5.0, BOOSTC, {
 				alpha_keys = { { 0, 0.3 }, { 0.35, 0.55 }, { 1, 1 } },
 				lifetime = 0.4,
 			}),

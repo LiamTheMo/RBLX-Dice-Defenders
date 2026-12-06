@@ -14,7 +14,7 @@ local RED, BLUE, GREEN, YELLOW, PURPLE = "#E5484D", "#3E7BFA", "#3FCB6B", "#F5D5
 local DEEPRED = "#8A2230"
 local GEMS = { RED, BLUE, GREEN, YELLOW, PURPLE }
 local RAMP = { GLOW, GOLD, DEEP } -- gold body, ends deep gold so it reads on bright ground
-local HOT = { GOLD, GOLD, SMOKE } -- heavy / boss glow ends neutral grey (stands in for the dropped smoke)
+local HOT = { GLOW, GOLD, DEEP } -- heavy / boss glow ends neutral grey (stands in for the dropped smoke)
 local RED_GLOW = { GLOW, RED, DEEPRED }
 local ARM_A = { RED, YELLOW, GOLD } -- shard clusters: together they show all five gem hues
 local ARM_B = { BLUE, GREEN, PURPLE } -- green here so normal / heavy hits show all five hues
@@ -332,13 +332,13 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 500,
 			layers = {
 				flash("hit_flash", 0, 50, 1.5),
-				shards("hit_core", "low", 0, 500, 6, 1.0, ARM_A, { 6, 11 }, 0.5),
+				shards("hit_core", "low", 0, 500, 6, 1.0, ARM_A, { 6, 11 }, 0.5, { texture = "FxTex_Chip" }), -- faceted gem shards
 				shards("hit_core_b", "full", 0, 450, 5, 0.8, ARM_B, { 4, 9 }, 0.45),
 				glints("hit_sparks", "full", 0, 400, 8, { 3, 8 }, 0.4),
 				glow("hit_glow", "low", 0, 300, 3.4, RED_GLOW),
 				column("hit_shaft", "GLOW", "full", 0, 80, 3.0, { GOLD, GOLD, GOLD }, { speed = { 1, 2 }, spread = 4 }),
-				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 3.4, { GLOW, GOLD, GOLD }, "linearOut", {
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 2.6, { GLOW, GOLD, GOLD }, "linearOut", {
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				}),
 				dc("mark_decal", "DECAL", "Star4", "full", 0, 500, 1.8, { RED, RED, DEEPRED }, "linearOut"),
 			},
@@ -405,7 +405,7 @@ local function countUp(n: number): { [string]: any }
 			att_offset = { 0, HALO_Y, 0 },
 			alpha_keys = SOFT(0.35, 0.5, 1),
 		}),
-		em("up_ring_" .. n, "RING", "RingThin", "full", 250, 350, 7.0, { c, c, c }, "outCubic", "linearOut", {
+		em("up_ring_" .. n, "RING", "RingThin", "full", 250, 350, 2.2, { c, c, c }, "outCubic", "linearOut", {
 			count = 1,
 			lifetime = 0.35,
 			orient = FLAT.orient,
@@ -674,62 +674,54 @@ L06.beats = {
 			flash("fire_flash", 200, 50, 1.8),
 		},
 	},
-	-- Flight (200 -> 533): a red gem head inside a tilting gold ring, red glow, a gem-to-gold dust streak left behind, gold sparks.
+	-- Flight (200 -> 533): faceted red gem (Chip diamond) inside a tumbling gold ring, red glow, a red -> gold streak left
+	-- behind, gold glints. Windows 0 -> beat; non-spark sizes <= 1.8 (head-size rule, Layers.travelScale).
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 200, 333, 1.2, { RED, RED, DEEPRED }, "snap", "linearOut", {
+			em("flight_core", "CORE", "Chip", "low", 0, 533, 1.1, { RED, RED, DEEPRED }, "snap", "linearOut", {
 				count = 1,
-				rate = 25,
+				rate = 30,
 				lifetime = 0.2,
+				size_start = 1.1,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.15 }, { 0.7, 0.25 }, { 1, 1 } },
+				rot = { 44, 46 },
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_ring", "CORE", "RingThick", "full", 200, 333, 1.7, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
+			em("flight_ring", "CORE", "RingThick", "full", 0, 533, 1.8, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.18,
 				locked_to_part = true,
 				squash_keys = { { 0, 0.15 }, { 0.5, 0.7 }, { 1, 0.15 } },
 				rot_speed = { 200, 360 },
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.25 }, { 1, 1 } },
 				neon = false,
 			}),
-			em(
-				"flight_trail",
-				"TRAIL",
-				"Streak",
-				"low",
-				200,
-				333,
-				1.9,
-				{ RED, GOLD, DEEP },
-				"linearOut",
-				"linearOut",
-				{
-					count = 2,
-					rate = 40,
-					lifetime = 0.4,
-					speed = { 0.5, 1.5 },
-					spread = 4,
-					squash = -0.5,
-					orient = "VelocityParallel",
-					aim = true,
-					emit_dir = "Back",
-					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-					neon = false,
-				}
-			),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 533, 1.5, { RED, GOLD, GLOW }, "linearOut", "linearOut", {
+				count = 2,
+				rate = 60,
+				lifetime = 0.35,
+				size_start = 1.5,
+				speed = { 0.5, 1.5 },
+				spread = 4,
+				squash = -0.6,
+				att_offset = { 0, 0, 0.5 },
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Back",
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
+			}),
 			em(
 				"flight_glow",
 				"GLOW",
 				"SoftGlow",
 				"full",
-				200,
-				333,
-				2.2,
+				0,
+				533,
+				1.7,
 				{ RED, RED, DEEPRED },
 				"linearOut",
 				"linearOut",
@@ -737,18 +729,19 @@ L06.beats = {
 					count = 1,
 					rate = 20,
 					lifetime = 0.2,
-					size_start = 1.6,
+					size_start = 1.2,
 					locked_to_part = true,
-					alpha_keys = SOFT(0.55, 0.7, 1),
-					neon = false,
+					alpha_keys = SOFT(0.4, 0.55, 1),
+					neon = true,
 				}
 			),
-			glints("flight_sparks", "full", 200, 333, 0, { 1, 3 }, 0.3, {
-				rate = 10,
+			glints("flight_sparks", "full", 0, 533, 3, { 1, 3 }, 0.35, {
+				rate = 20,
+				size_start = 0.5,
 				spread = 25,
 				emit_dir = "Back",
 			}),
-			light("flight_light", "full", 200, 333, 3.0, 0.6, "easeInOut", "projectile"),
+			light("flight_light", "full", 0, 533, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
 	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },

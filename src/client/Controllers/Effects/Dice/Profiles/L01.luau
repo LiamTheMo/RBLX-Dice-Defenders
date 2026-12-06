@@ -55,6 +55,24 @@ local function layer(
 	return l
 end
 
+-- Floating text label (schema-2 text layer): ctx.badgeText (server value) wins, else the static sheet string.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 L01.beats = {
 	-- Idle: soft pulse, spinning clock face (TickRing), arrow ring (RingDash, 6 s/turn), sweeping hand, sand motes.
 	idle = {
@@ -203,7 +221,7 @@ L01.beats = {
 				"easeIn",
 				"linear",
 				{ WHITE, WHITE, TEAL },
-				2.6,
+				1.8,
 				1,
 				{ lifetime = 0.2, rot_speed = { -420, -300 } }
 			),
@@ -254,7 +272,9 @@ L01.beats = {
 			),
 		},
 	},
-	-- Flight: diamond head + soft glow + tapered trail + comet streaks + glints (flight window = every rate layer).
+	-- Flight: steady 0.9-stud diamond head (no spin, sheet) + wide tapered streak + glow + shed sparks. Every layer runs 0 ->
+	-- beat (rate window = the flight); locked layers ride the projectile, the streak is world-space so it trails.
+	-- Sizes stay <= 1.5 so the head-size rule (Layers.travelScale) does not shrink the diamond.
 	flight = {
 		dur_ms = 600,
 		layers = {
@@ -264,38 +284,47 @@ L01.beats = {
 				"emitter",
 				"low",
 				"FxTex_Chip",
-				200,
-				400,
+				0,
+				600,
 				"easeOut",
 				"linearOut",
-				RAMP,
-				0.6,
+				{ CYAN, CYAN, TEAL },
+				1.4,
 				1,
-				{ rate = 40, lifetime = 0.2, squash = 0.45, rot = { 40, 50 }, size_start = 0.5, locked_to_part = true }
+				{
+					rate = 40,
+					lifetime = 0.2,
+					squash = 0,
+					rot = { 0, 0 },
+					size_start = 1.2,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
+				}
 			),
 			layer(
 				"flight_streak",
 				"TRAIL",
 				"emitter",
-				"full",
+				"low",
 				"FxTex_Streak",
-				200,
-				400,
+				0,
+				600,
 				"linearOut",
 				"linearOut",
 				{ CYAN, TEAL, DEEP },
-				1.2,
+				1.5,
 				1,
 				{
-					rate = 40,
-					lifetime = 0.35,
+					rate = 70,
+					lifetime = 0.7,
+					size_start = 3.0,
 					speed = { 0.5, 1.5 },
 					spread = 5,
-					squash = -0.5,
+					squash = -0.2,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Back",
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.45 }, { 1, 1 } },
 				}
 			),
 			layer(
@@ -304,14 +333,20 @@ L01.beats = {
 				"emitter",
 				"full",
 				"FxTex_SoftGlow",
-				200,
-				400,
+				0,
+				600,
 				"linearOut",
 				"linear",
 				WARM,
-				1.0,
+				1.5,
 				1,
-				{ rate = 20, lifetime = 0.3, size_start = 0.6, locked_to_part = true }
+				{
+					rate = 20,
+					lifetime = 0.3,
+					size_start = 1.1,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
+				}
 			),
 			layer(
 				"flight_sparks",
@@ -319,16 +354,16 @@ L01.beats = {
 				"emitter",
 				"full",
 				"FxTex_HardGlow",
-				200,
-				400,
+				0,
+				600,
 				"linearOut",
 				"linearOut",
-				RAMP,
-				0.3,
-				1,
+				{ "#B8FFFC", CYAN, TEAL },
+				0.45,
+				2,
 				{
 					locked_to_part = true,
-					rate = 25,
+					rate = 60,
 					lifetime = 0.3,
 					speed = { 0.5, 2.5 },
 					spread = 35,
@@ -369,7 +404,7 @@ L01.beats = {
 					"outCubic",
 					"linearOut",
 					RAMP,
-					1.8,
+					1.5,
 					1,
 					{ lifetime = 0.25, squash = 0.25, rot = { 40, 50 }, size_start = 0.4 }
 				),
@@ -399,7 +434,7 @@ L01.beats = {
 					"outCubic",
 					"linearOut",
 					{ CYAN, TEAL },
-					6,
+					3.6,
 					0,
 					{ anchor = "ground" }
 				),
@@ -463,7 +498,7 @@ L01.beats = {
 					160,
 					"outCubic",
 					"linearOut",
-					RAMP,
+					{ CYAN, CYAN, DEEP },
 					4,
 					1,
 					{ lifetime = 0.2, squash = 0.25, rot = { 40, 50 } }
@@ -539,20 +574,20 @@ L01.beats = {
 					"CORE",
 					"emitter",
 					"low",
-					"FxTex_HardGlow",
+					"FxTex_Chip",
 					0,
 					300,
 					"linearOut",
 					"linearOut",
 					RAMP,
 					2.6,
-					8,
+					4,
 					{
 						lifetime = 0.5,
 						size_start = 1.6,
 						speed = { 8, 14 },
 						spread = 180,
-						squash = 0.2,
+						squash = 0.3,
 						rot = { 0, 360 },
 						rot_speed = { -200, 260 },
 					}
@@ -644,18 +679,28 @@ L01.beats = {
 				),
 				layer(
 					"rift_dial",
-					"DECAL",
-					"decal",
+					"RING",
+					"emitter",
 					"full",
 					"FxTex_TickRing",
 					300,
 					3700,
 					"outCubic",
-					"snap",
+					"linearOut",
 					WARM,
 					12,
-					0,
-					{ anchor = "ground" }
+					1,
+					{
+						rate = 3,
+						lifetime = 2,
+						rot = { 11, 37 },
+						rot_speed = { -190, -170 },
+						size_start = 6,
+						orient = "VelocityPerpendicular",
+						upright = true,
+						speed = 0.01,
+						spread = 0,
+					}
 				),
 				layer(
 					"rift_godrays",
@@ -701,7 +746,21 @@ L01.beats = {
 						rot_speed = { -80, 120 },
 					}
 				),
-				layer("rift_tint", "SCREEN", "screen", "full", nil, 0, 250, "pulse", "pulse", { CYAN }, 0.25, 0),
+				layer(
+					"rift_flash",
+					"FLASH",
+					"emitter",
+					"low",
+					"FxTex_SoftGlow",
+					0,
+					80,
+					"outCubic",
+					"decay",
+					{ CYAN, CYAN, TEAL },
+					3.2,
+					1,
+					{ lifetime = 0.1 }
+				),
 			},
 		},
 		{
@@ -718,7 +777,7 @@ L01.beats = {
 					400,
 					"outCubic",
 					"linearOut",
-					{ WHITE, CYAN, DEEP },
+					{ CYAN, CYAN, DEEP },
 					1.5,
 					1,
 					{
@@ -741,7 +800,7 @@ L01.beats = {
 					290,
 					"outCubic",
 					"linearOut",
-					{ WHITE, CYAN, DEEP },
+					{ CYAN, CYAN, DEEP },
 					1.5,
 					1,
 					{
@@ -764,7 +823,7 @@ L01.beats = {
 					180,
 					"outCubic",
 					"linearOut",
-					{ WHITE, CYAN, DEEP },
+					{ CYAN, CYAN, DEEP },
 					1.5,
 					1,
 					{
@@ -803,7 +862,7 @@ L01.beats = {
 					"outCubic",
 					"linearOut",
 					WARM,
-					4,
+					2.6,
 					0,
 					{ anchor = "ground" }
 				),
@@ -1125,7 +1184,7 @@ L01.beats = {
 					"outCubic",
 					"decay",
 					{ CYAN, TEAL, TEAL },
-					2.6,
+					1.8,
 					0,
 					{ anchor = "ground" }
 				),
@@ -1159,21 +1218,7 @@ L01.beats = {
 					3,
 					{ lifetime = 0.8, speed = { 0.4, 1.4 }, spread = 40, rot = { 0, 90 } }
 				),
-				layer(
-					"st_badge",
-					"BADGE",
-					"badge",
-					"low",
-					"FxTex_BadgePlate",
-					0,
-					300,
-					"backOut",
-					"snap",
-					{ CYAN, TEAL },
-					1,
-					0,
-					{ anchor = "enemy" }
-				),
+				tx("st_badge", 0, 300, "40%", CYAN, "enemy", 1.0), -- slow %; boss shows 70% only if wiring passes ctx.badgeText
 			},
 		},
 		loop = {
@@ -1430,11 +1475,17 @@ L01.beats = {
 				0,
 				450,
 				"linearOut",
-				"pulse",
+				"linearOut",
 				{ CYAN, TEAL, DEEP },
 				2.6,
-				0,
-				{ rate = 7, lifetime = 0.45, rot = { 0, 60 }, rot_speed = { -330, -240 } }
+				3,
+				{
+					lifetime = 0.45,
+					rot = { 0, 60 },
+					rot_speed = { -330, -240 },
+					size_keys = { { 0, 2.6 }, { 1, 0.8 } },
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+				}
 			),
 			layer(
 				"sum_flash",

@@ -14,7 +14,6 @@ local IRON, IRON2, IRON3 = "#1A1424", "#2E2244", "#4A3A68"
 local PURPLE, DEEP, LILAC, PALE = "#7A2FD0", "#4A1A8A", "#C58BFF", "#E4CFFF"
 local GLOWR = { LILAC, PURPLE, DEEP } -- soft glow: ends deep purple so it reads on bright ground
 local PLATE = { LILAC, PURPLE, IRON3 } -- plates, shards: lilac edge to iron
-local HEADR = { IRON3, IRON2, IRON } -- hammer head body
 local FACER = { LILAC, PURPLE, PURPLE } -- lit face
 local FLASHR = { PALE, LILAC, PURPLE }
 local RING = { LILAC, PURPLE, PURPLE }
@@ -205,7 +204,7 @@ end
 
 -- Hammer-mark stamp: a flat tilted square (diamond on the floor), purple fading to iron.
 local function stamp(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = { squash = 0.3, rot = { 18, 40 }, colors = nil, alpha_keys = SOFT(0.2, 0.35, 1) }
+	local t: { [string]: any } = { squash = 0.3, rot = { 18, 40 }, colors = nil, alpha_keys = SOFT(0.5, 0.6, 1) }
 	for k, v in o or {} do
 		t[k] = v
 	end
@@ -358,7 +357,7 @@ local function hit(sfx: string, p: { [string]: any }): { [string]: any }
 				emit_dir = "Top",
 				accel = { 0, -16, 0 },
 				drag = 2,
-				att_offset = { 0, 0.8, 0 },
+				att_offset = { 0, 0, 0 },
 				size_start = 0.15,
 				squash = 0.3,
 				rot = { 0, 360 },
@@ -481,40 +480,93 @@ M03.beats = {
 	flight = {
 		dur_ms = 300,
 		layers = {
-			em("flight_head", "CORE", "square", "low", 0, 300, 1.3, HEADR, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.1,
+			em(
+				"flight_head",
+				"SPARKS",
+				"M03_Hammer",
+				"low",
+				0,
+				300,
+				2.4,
+				{ "#7A728C", "#7A728C", "#7A728C" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 30,
+					lifetime = 0.15,
+					locked_to_part = true,
+					size_start = 2.4,
+					rot = { 30, 30 },
+					rot_speed = { 560, 560 },
+					squash = 0,
+					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+					neon = false,
+				}
+			),
+			-- lit lilac strike glow at the hammer head: the brightest element (CORE)
+			em("flight_face", "CORE", "SoftGlow", "full", 0, 300, 1.2, FACER, "snap", "linearOut", {
+				count = 1,
+				rate = 30,
+				lifetime = 0.15,
 				locked_to_part = true,
 				size_start = 1.2,
-				rot = { 20, 40 },
-				rot_speed = { 400, 700 },
-				squash_keys = { { 0, 0.15 }, { 0.5, 0.55 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.6 }, { 0.7, 0.65 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_face", "CORE", "square", "full", 0, 300, 1.1, FACER, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.1,
-				locked_to_part = true,
-				size_start = 1.0,
-				rot = { 20, 40 },
-				rot_speed = { 400, 700 },
-				squash_keys = { { 0, 0.15 }, { 0.5, 0.45 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.75 }, { 0.6, 0.8 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.8, { PURPLE, PURPLE, DEEP }, "easeOut", "linear", {
-				rate = 14,
-				lifetime = 0.25,
-				size_start = 1.4,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
-				neon = true,
-			}),
-			plate("flight_sheds", "SPARKS", "full", 0, 300, 0.55, PLATE, "linearOut", {
-				rate = 22,
-				lifetime = 0.3,
-				speed_range = { 0.5, 2 },
+			-- sheet: 4-5 ghost copies of the hammer tumbling in the world behind the head
+			em(
+				"flight_ghost",
+				"SPARKS",
+				"M03_Hammer",
+				"full",
+				0,
+				300,
+				2.4,
+				{ LILAC, PURPLE, DEEP },
+				"linear",
+				"linearOut",
+				{
+					count = 4,
+					rate = 40,
+					lifetime = 0.2,
+					rot = { 30, 30 },
+					rot_speed = { 560, 560 },
+					squash = 0,
+					alpha_keys = { { 0, 0.65 }, { 1, 1 } },
+					neon = true,
+					att_offset = { 0, 0, 3.2 },
+					emit_dir = "Back",
+					speed_range = { 2, 4 },
+					spread = 8,
+				}
+			),
+			em(
+				"flight_glow",
+				"SPARKS",
+				"SoftGlow",
+				"full",
+				0,
+				300,
+				4.4,
+				{ PURPLE, PURPLE, DEEP },
+				"easeOut",
+				"linear",
+				{
+					count = 2,
+					rate = 20,
+					lifetime = 0.25,
+					size_start = 3.4,
+					locked_to_part = true,
+					alpha_keys = SOFT(0.12, 0.3, 1),
+					neon = true,
+				}
+			),
+			plate("flight_sheds", "SPARKS", "full", 0, 300, 0.45, PLATE, "linearOut", {
+				count = 6,
+				rate = 40,
+				lifetime = 0.45,
+				speed_range = { 0.3, 1.2 },
 				spread = 20,
 				emit_dir = "Back",
 				accel = { 0, -8, 0 },
@@ -524,25 +576,27 @@ M03.beats = {
 			}),
 			em(
 				"flight_trail",
-				"TRAIL",
+				"SPARKS",
 				"Streak",
 				"low",
 				0,
 				300,
-				1.7,
+				2.4,
 				{ LILAC, PURPLE, DEEP },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 45,
-					lifetime = 0.3,
+					count = 2,
+					rate = 60,
+					lifetime = 0.35,
 					speed_range = { 1, 3 },
 					spread = 4,
-					squash = -0.5,
+					squash = -0.8,
 					orient = "VelocityParallel",
 					aim = true,
+					att_offset = { 0, 0, 1.4 },
 					emit_dir = "Back",
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.15 }, { 1, 1 } },
 					neon = true,
 				}
 			),
@@ -605,7 +659,7 @@ M03.beats = {
 			name = "duel_telegraph",
 			dur_ms = 300,
 			layers = {
-				stamp("d1_stamp", "low", 0, 300, 6.0, { size_start = 1.4 }),
+				stamp("d1_stamp", "low", 0, 300, 3.0, { size_start = 1.2 }),
 				plate("d1_plate_charge", "CORE", "full", 0, 300, 1.2, { LILAC, PURPLE, PURPLE }, "outCubic", {
 					count = 2,
 					lifetime = 0.3,
@@ -775,7 +829,7 @@ M03.beats = {
 					"full",
 					20,
 					380,
-					0.8,
+					1.3,
 					{ LILAC, PURPLE, IRON3 },
 					"linearOut",
 					"linearOut",
@@ -807,7 +861,7 @@ M03.beats = {
 			name = "coop_telegraph",
 			dur_ms = 300,
 			layers = {
-				stamp("c1_stamp", "low", 0, 300, 6.0, { size_start = 1.4 }),
+				stamp("c1_stamp", "low", 0, 300, 3.0, { size_start = 1.2 }),
 				crownBand("c1_glyph", "full", 0, 300, 1.8, { att_offset = { 0, 2.4, 0 }, lifetime = 0.3 }),
 				tine("c1_tine_l", "full", 0, 300, 1.4, -30, { x = -0.55, y = 2.8 }),
 				tine("c1_tine_c", "full", 0, 300, 1.9, 0, { x = 0, y = 2.8 }),
@@ -929,7 +983,7 @@ M03.beats = {
 			name = "coop_peak",
 			dur_ms = 500,
 			layers = {
-				crownBand("c3_crown", "low", 0, 500, 2.0, { att_offset = { 0, 2.4, 0 }, lifetime = 0.5 }),
+				crownBand("c3_crown", "low", 0, 500, 2.6, { att_offset = { 0, 2.4, 0 }, lifetime = 0.5 }),
 				tine("c3_tine_l", "full", 0, 500, 1.6, -30, { x = -0.6, y = 2.9 }),
 				tine("c3_tine_c", "full", 0, 500, 2.2, 0, { x = 0, y = 2.9 }),
 				tine("c3_tine_r", "full", 0, 500, 1.6, 30, { x = 0.6, y = 2.9 }),
@@ -1123,14 +1177,14 @@ M03.beats = {
 					"full",
 					0,
 					300,
-					4.0,
+					2.6,
 					{ IRON2, IRON, IRON },
 					"easeOut",
 					"linearOut",
 					{
 						count = 3,
 						lifetime = 0.3,
-						size_start = 2.0,
+						size_start = 1.4,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = SOFT(0.75, 0.75, 1),
 						neon = false,
@@ -1194,7 +1248,7 @@ M03.beats = {
 					"full",
 					0,
 					1000,
-					4.0,
+					2.4,
 					{ IRON2, IRON, IRON },
 					"easeInOut",
 					"pulse",
@@ -1202,7 +1256,7 @@ M03.beats = {
 						count = 1,
 						rate = 3,
 						lifetime = 2,
-						size_start = 3.4,
+						size_start = 2.0,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = SOFT(0.6, 0.5, 0.6),
 						neon = false,
@@ -1300,10 +1354,10 @@ M03.beats = {
 				neon = false,
 			}),
 			flash("md_impact", "low", 300, 150, 4.6, { att_offset = { 0, 1, 0 } }),
-			stamp("md_stamp", "full", 300, 1200, 6.0, {
+			stamp("md_stamp", "full", 300, 1200, 3.5, {
 				lifetime = 1.2,
 				size_start = 1.5,
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
 			}),
 			plate("md_cracks", "SPARKS", "full", 300, 400, 1.0, PLATE, "linearOut", {
 				count = 12,

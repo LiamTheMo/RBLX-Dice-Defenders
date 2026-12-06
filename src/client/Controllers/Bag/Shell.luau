@@ -224,7 +224,8 @@ function Shell.new(parent, deps)
 		local hf = if compact then math.clamp(dh, 250, full.H) else full.H
 		local side, gap = t.side, t.gap
 		local inner = winW - 2 * side
-		local cols = math.clamp(math.floor((inner - gap - DETAIL_MIN - 10) / t.pitch), 2, 5)
+		-- phones squeeze the info panel (220 design px) so the grid gets a third column
+		local cols = math.clamp(math.floor((inner - gap - (if compact then 220 else DETAIL_MIN) - 10) / t.pitch), 2, 5)
 		local leftW = cols * t.pitch + 10
 		local detailW = math.min(DETAIL_MAX, inner - gap - leftW)
 		if not compact then -- mockup: the detail panel's right edge is fixed, its width differs per tab (SetDetailWidth)

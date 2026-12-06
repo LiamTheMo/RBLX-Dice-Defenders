@@ -10,10 +10,10 @@
 -- not show in captures, R15), the chunk Highlight, the summon die_scale, the ring segment counter n/4 (see notes).
 local E11 = {}
 
-local FLASHC, PALE, TEAL, DEEP, STEEL = "#E8FFF8", "#B8FBE6", "#7CF5D0", "#2F8F7E", "#A0A8C0"
+local FLASHC, PALE, TEAL, DEEP, STEEL, BASE = "#E8FFF8", "#E8FFF8", "#7CF5D0", "#A0A8C0", "#A0A8C0", "#1F1B2E" -- sheet palette only
 local HEAD = { PALE, TEAL, DEEP } -- slash / head: pale -> teal -> deep teal
 local GLOWC = { TEAL, TEAL, DEEP }
-local SOUL = { STEEL, TEAL, DEEP } -- wisps: desaturated steel -> teal
+local SOUL = { STEEL, TEAL, BASE } -- wisps: desaturated steel -> teal -> the sheet base #1F1B2E
 local SHARD = { PALE, TEAL, STEEL }
 local RINGC = { STEEL, TEAL, DEEP }
 
@@ -47,6 +47,24 @@ local function em(
 		l[k] = v
 	end
 	return l
+end
+
+-- Floating label (schema-2 text layer): ctx.badgeText when the wiring passes it, else the static text (nil = nothing).
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
 end
 
 -- A thin diagonal slash: a Streak squashed flat and turned `rot` degrees (never a star or cross).
@@ -135,6 +153,7 @@ local function hit(sfx: string, k: number, shards: number, arcs: number)
 				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				speed_range = { 14, 26 },
 				spread = 48,
+				emit_dir = "Right", -- one-direction fan along the slash (sheet: inner arc, not a radial burst)
 				squash = -0.8,
 				orient = "VelocityParallel",
 				neon = true,
@@ -213,7 +232,7 @@ E11.beats = {
 			em(
 				"idle_edge_glint",
 				"FLASH",
-				"Sparkle4",
+				"HardGlow",
 				"full",
 				0,
 				3000,
@@ -227,7 +246,7 @@ E11.beats = {
 					att_offset = { 0, 1, 0 },
 					speed_range = { 0.2, 0.6 },
 					spread = 180,
-					rot = { 10, 70 },
+					squash = 0,
 					alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 					neon = true,
 				}
@@ -264,62 +283,88 @@ E11.beats = {
 				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			slash("fire_arc_flick", "CORE", "low", 40, 150, 3.6, 35, { att_offset = { 0, 1, 0 } }),
 		},
 	},
 	flight = {
 		-- every rate emitter rides the head (locked_to_part) except the wisp tail left in the world; live ~34
 		dur_ms = 400,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.5, { PALE, TEAL, DEEP }, "snap", "linearOut", {
+			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.2, { "#7CF5D0", TEAL, DEEP }, "snap", "linearOut", {
 				rate = 40,
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.1 }, { 0.7, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 400, 3.2, HEAD, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.18,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 6 },
-				spread = 4,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			-- open tapered arc: a fan of aimed streaks behind the head, unequal speeds
-			em("flight_arc_fan", "SPARKS", "Streak", "full", 0, 400, 2.4, SHARD, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.14,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 4, 9 },
-				spread = 45,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				aim = true,
-				neon = true,
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.8, GLOWC, "snap", "linearOut", {
+			em(
+				"flight_trail",
+				"SPARKS",
+				"CometTail",
+				"low",
+				0,
+				400,
+				0.9,
+				{ TEAL, TEAL, "#1F6B58" },
+				"snap",
+				"linearOut",
+				{
+					rate = 70,
+					lifetime = 0.2,
+					att_offset = { 0, 0, 0 }, -- fix8: the 0.7 offset pushed the tail away from the head
+					emit_dir = "Back",
+					speed_range = { 0.1, 0.4 },
+					spread = 2,
+					squash = -0.3,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.65 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			-- open tapered arc: the main smear behind the head
+			em(
+				"flight_arc_fan",
+				"SPARKS",
+				"E11_Arc",
+				"full",
+				0,
+				400,
+				4.0,
+				{ TEAL, TEAL, STEEL },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 60,
+					lifetime = 0.22,
+					att_offset = { 0, 0, 0.4 }, -- crescent smear, curls one way, head on the core
+					emit_dir = "Back",
+					speed_range = { 0.1, 0.4 },
+					spread = 2,
+					squash = -0.2,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.2, GLOWC, "snap", "linearOut", {
+				count = 1,
 				rate = 18,
 				lifetime = 0.22,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_wisp_tail", "SMOKE-DUST", "Wisp1", "full", 0, 400, 1.4, SOUL, "outCubic", "linearOut", {
-				rate = 24,
-				lifetime = 0.4,
-				speed_range = { 0.5, 1.5 },
+			em("flight_wisp_tail", "SPARKS", "Wisp1", "full", 0, 400, 0.9, SOUL, "outCubic", "linearOut", {
+				count = 2,
+				rate = 40,
+				lifetime = 0.28,
+				speed_range = { 0.2, 0.8 },
 				spread = 40,
 				accel = { 0, 1.5, 0 },
 				rot = { 0, 360 },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.45 }, { 0.5, 0.65 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
@@ -335,6 +380,7 @@ E11.beats = {
 			name = "chunk",
 			dur_ms = 800,
 			layers = {
+				tx("chunk_text", 150, 600, nil, TEAL, "enemy", 1.6), -- "-N%": needs ctx.badgeText = E11.chunkText(chunkFrac)
 				slash("chunk_sweep_arc", "CORE", "low", 0, 250, 9, 28, {}),
 				slash("chunk_sweep_arc2", "CORE", "full", 20, 230, 7, 52, {}),
 				em(
@@ -366,6 +412,7 @@ E11.beats = {
 					lifetime = 0.16,
 					speed_range = { 14, 28 },
 					spread = 48,
+					emit_dir = "Right",
 					squash = -0.8,
 					orient = "VelocityParallel",
 					neon = true,
@@ -374,7 +421,8 @@ E11.beats = {
 					count = 10,
 					lifetime = 0.3,
 					speed_range = { 5, 12 },
-					spread = 180,
+					spread = 70,
+					emit_dir = "Right",
 					squash = -0.8,
 					orient = "VelocityParallel",
 					neon = true,
@@ -408,7 +456,7 @@ E11.beats = {
 						neon = true,
 					}
 				),
-				em("windup_pulse", "GLOW", "SoftGlow", "low", 0, 250, 3.4, GLOWC, "outCubic", "linearOut", {
+				em("windup_pulse", "GLOW", "SoftGlow", "low", 0, 250, 3.6, GLOWC, "outCubic", "linearOut", {
 					rate = 12,
 					lifetime = 0.25,
 					size_start = 1.2,
@@ -417,7 +465,6 @@ E11.beats = {
 					neon = true,
 				}),
 				-- the arc cocks back (mirrored diagonal) before the sweep
-				slash("windup_arc_raise", "CORE", "low", 0, 250, 3.6, 145, { att_offset = { 0, 1, 0 } }),
 				em(
 					"windup_ring",
 					"RING",
@@ -471,7 +518,8 @@ E11.beats = {
 					count = 8,
 					lifetime = 0.2,
 					speed_range = { 4, 8 },
-					spread = 180,
+					spread = 55,
+					emit_dir = "Top",
 					att_offset = { 0, 0.9, 0 },
 					squash = -0.8,
 					orient = "VelocityParallel",
@@ -573,7 +621,7 @@ E11.beats = {
 		dur_ms = 650,
 		layers = {
 			-- soul swirl: a flat spinning Spiral, wisps rising out of it
-			em("merge_swirl", "RING", "Spiral", "low", 30, 620, 4, RINGC, "outCubic", "linearOut", {
+			em("merge_swirl", "RING", "Spiral", "low", 30, 620, 6, RINGC, "outCubic", "linearOut", {
 				rate = 6,
 				lifetime = 0.5,
 				flat = true,
@@ -632,7 +680,7 @@ E11.beats = {
 			em(
 				"summon_ground_arc",
 				"RING",
-				"RingDash",
+				"ArcCircle", -- open arc, not a closed circle
 				"low",
 				0,
 				200,

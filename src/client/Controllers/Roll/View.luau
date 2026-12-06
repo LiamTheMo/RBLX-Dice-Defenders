@@ -90,10 +90,11 @@ local function compute(W: number, H: number, vip: boolean)
 	L.btnGap = round(11 * f)
 	-- the panel never gets shorter than six rows of the 14 real px text under the heading: below that the stack scrolls
 	local panelMin = round(61 * f) + 6 * (L.tmin + 4) + 5 * round(2 * f) + round(12 * f)
-	local stacked = W * K < 530
+	local stacked = W * K < 380 -- only a very narrow window stacks the two panels; phones keep them side by side
+	local split = if W * K < 700 then 0.52 else 0.64 -- featured panel's share of the width
 	L.vipH = if vip then math.max(round(40 * f), math.ceil(44 / K)) + L.btnGap else 0 -- the VIP offer row under the buttons
 	L.panelH = math.max(panelMin, H - L.pityH - L.btnH - 2 * L.btnGap - 8 - L.vipH)
-	L.fw = if stacked then W else round(W * 0.64)
+	L.fw = if stacked then W else round(W * split)
 	L.featureH = if stacked then math.max(round(198 * f), 4 * L.tmin + 70) else L.panelH
 	L.rx = if stacked then 0 else L.fw + L.gap
 	L.ry = if stacked then L.featureH + L.btnGap else 0
@@ -164,11 +165,13 @@ function View:_drawFeatured(L, z: number)
 	if self._period and self._featuredTitle == "FEATURED DICE" and not self._rolling then
 		local edge = round(14 * f)
 		local plateW = math.min(plateH, (Pw - 18) / aspect(RollSprites.HeaderPlate)) * aspect(RollSprites.HeaderPlate)
+		local room = (Pw - plateW) / 2 - edge - 6
+		self._timerShort = room < 110 -- a narrow panel (phones) shows just "29:59": "Changes in" would be cut off
 		self._timer = label(panel, L, { -- countdown to the next banner, top left corner, clear of the title plate
 			Name = "BannerTimer",
 			Text = "",
 			Base = 22,
-			Plain = "Changes in 29:59",
+			Plain = if self._timerShort then "29:59" else "Changes in 29:59",
 			AX = 0,
 			X = edge,
 			Y = plateTop + plateH / 2,
@@ -682,7 +685,7 @@ function View:_updateTimer()
 	local timer, period = self._timer, self._period
 	if timer and timer.Parent and period then
 		local left = math.ceil(period - workspace:GetServerTimeNow() % period)
-		timer.Text = string.format("Changes in %d:%02d", left // 60, left % 60)
+		timer.Text = string.format(if self._timerShort then "%d:%02d" else "Changes in %d:%02d", left // 60, left % 60)
 	end
 end
 

@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local LoadingScreen = require(script.Parent.LoadingScreen)
@@ -19,6 +20,25 @@ local view = Layout.Camera
 local controls: any = nil -- PlayerModule's ControlModule, once loaded
 local bodyOn = false -- the character is standing on the board
 local returnCFrame: CFrame? = nil -- fallback return spot if the lobby has no LobbySpawn
+
+local bounds = Layout.WalkBounds.Solo -- the walkable box of this run's map (see Layout.WalkBounds)
+
+-- The invisible wall: while the body is on the board, keep it inside the courtyard and kill the push into the edge.
+local function clampBody()
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (bodyOn and root and root:IsA("BasePart")) then
+		return
+	end
+	local origin, p = Layout.ORIGIN, root.Position
+	local x = math.clamp(p.X, origin.X + bounds.MinX, origin.X + bounds.MaxX)
+	local z = math.clamp(p.Z, origin.Z + bounds.MinZ, origin.Z + bounds.MaxZ)
+	if x ~= p.X or z ~= p.Z then
+		local v = root.AssemblyLinearVelocity
+		root.CFrame = root.CFrame.Rotation + Vector3.new(x, p.Y, z)
+		root.AssemblyLinearVelocity = Vector3.new(if x ~= p.X then 0 else v.X, v.Y, if z ~= p.Z then 0 else v.Z)
+	end
+end
 
 local function setControls()
 	if controls then
@@ -92,6 +112,7 @@ local function onState(snapshot)
 	if bodyOn and not board then
 		setBody(false) -- the match ended: the body goes back to the lobby
 	end
+	bounds = Layout.WalkBounds[if snapshot.Mode == "Duel" then "Duel" elseif snapshot.PlayerCount == 2 then "Coop" else "Solo"]
 	local nextView = if snapshot.Mode == "Duel"
 		then Layout.DuelCamera(snapshot.Seat)
 		elseif snapshot.PlayerCount == 2 then Layout.CoopCameraFor(snapshot.Seat)
@@ -110,6 +131,7 @@ function CameraController.Start()
 	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watch)
 	watch()
 	NetClient.State:Connect(onState)
+	RunService.Heartbeat:Connect(clampBody)
 	Players.LocalPlayer.CharacterAdded:Connect(function()
 		bodyOn = false -- a fresh character spawns in the lobby
 		setControls()

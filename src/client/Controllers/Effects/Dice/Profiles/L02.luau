@@ -19,24 +19,6 @@ L02.name = "Forge"
 L02.palette = { hot = GOLD, mid = MOLTEN, cool = BASE }
 
 -- Emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, orient, att_offset, ...).
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
 local function em(
 	id: string,
 	role: string,
@@ -201,7 +183,7 @@ local function hit(sfx: string, p: { number })
 		return { dur_ms = 300, layers = layers }
 	end
 	local id = if sfx == "_heavy" then "" else sfx -- heavy keeps the study ids hit_ring / hit_sparks / hit_smoke
-	local ringColors = { GOLD, GOLD, GOLD }
+	local ringColors = { MOLTEN, MOLTEN, BASE }
 	table.insert(
 		layers,
 		dc(
@@ -235,7 +217,7 @@ L02.beats = {
 				size_start = 1.5,
 				alpha_keys = SOFT(0.8, 0.55, 0.8),
 			}),
-			em("idle_diamond", "CORE", "Star4", "low", 0, 2000, 1.2, RAMP, "easeInOut", "pulse", {
+			em("idle_diamond", "CORE", "Star4", "low", 0, 2000, 1.2, { GOLD, MOLTEN, BASE }, "easeInOut", "pulse", {
 				rate = 3,
 				lifetime = 2,
 				size_start = 0.9,
@@ -284,54 +266,109 @@ L02.beats = {
 			flash("fire_flash", 200, 50, 1.8),
 		},
 	},
-	-- Flight (200 -> 533): diamond head + glow + tapered streak + drops, every layer rides the projectile.
+	-- Flight (200 -> 533): solid gold diamond + orange halo + two fat world-space streaks + molten drops. Windows 0 -> beat.
+	-- Non-spark sizes stay <= 1.5 (head-size rule, Layers.travelScale) so the diamond is not shrunk.
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "Star4", "low", 200, 333, 2.2, { GOLD, GOLD, MOLTEN }, "easeOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.2,
-				size_start = 1.0,
-				rot = { 6, 34 },
-				rot_speed = { -80, -30 },
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 200, 333, 2.4, BODY, "linearOut", "linearOut", {
-				rate = 40,
+			em(
+				"flight_core",
+				"CORE",
+				"Chip",
+				"low",
+				0,
+				533,
+				1.4,
+				{ "#FFB020", "#FF9A10", MOLTEN },
+				"easeOut",
+				"linearOut",
+				{
+					rate = 40,
+					count = 1,
+					lifetime = 0.2,
+					size_start = 1.2,
+					squash = 0.15,
+					rot = { 44, 46 },
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
+				}
+			),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 533, 1.5, BODY, "linearOut", "linearOut", {
+				rate = 60,
+				count = 1,
 				lifetime = 0.3,
+				size_start = 1.5,
 				speed = { 1, 3 },
 				spread = 5,
-				squash = -0.5,
+				squash = -0.6,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Back",
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+				att_offset = { 0, 0.22, 0.5 },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.45 }, { 1, 1 } },
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 200, 333, 2.6, HEAT, "linearOut", "linear", {
-				rate = 24,
-				lifetime = 0.25,
-				size_start = 1.4,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.45, 0.6, 1),
-			}),
-			em("flight_sparks", "SPARKS", "Spike", "full", 200, 333, 0.5, BODY, "linearOut", "linearOut", {
-				rate = 14,
-				lifetime = 0.25,
+			em(
+				"flight_trail2",
+				"TRAIL",
+				"Streak",
+				"full",
+				0,
+				533,
+				1.3,
+				{ MOLTEN, MOLTEN, BASE },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 60,
+					count = 1,
+					lifetime = 0.3,
+					size_start = 1.3,
+					speed = { 1, 3 },
+					spread = 5,
+					squash = -0.6,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Back",
+					att_offset = { 0, -0.22, 0.5 },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.5 }, { 1, 1 } },
+				}
+			),
+			em(
+				"flight_glow",
+				"GLOW",
+				"SoftGlow",
+				"full",
+				0,
+				533,
+				2.5,
+				{ MOLTEN, MOLTEN, BASE },
+				"linearOut",
+				"linear",
+				{
+					rate = 24,
+					count = 1,
+					lifetime = 0.25,
+					size_start = 2.0,
+					locked_to_part = true,
+					alpha_keys = SOFT(0.15, 0.3, 1),
+				}
+			),
+			em("flight_sparks", "SPARKS", "Ember", "full", 0, 533, 0.8, BODY, "linearOut", "linearOut", {
+				rate = 28,
+				count = 2,
+				lifetime = 0.4,
+				size_start = 0.8,
 				speed = { 1, 3 },
-				spread = 35,
-				squash = -0.6,
-				orient = "VelocityParallel",
+				spread = 30,
 				emit_dir = "Back",
-				locked_to_part = true,
+				accel = { 0, -8, 0 },
 			}),
 		},
 	},
 	hit = {
 		normal = hit("", { 300, 1.8, 50, 2.4, 100, 3.4, 300, 0, 0, 0, 0, 0, 0 }),
 		heavy = hit("_heavy", { 400, 2.6, 60, 3.4, 150, 4.4, 350, 7, 240, 14, 8, 6, 300 }),
-		boss = hit("_boss", { 650, 3.4, 80, 4.4, 200, 5.4, 450, 8, 360, 30, 12, 8, 550 }),
+		boss = hit("_boss", { 650, 4.5, 80, 5.4, 200, 6.5, 450, 8, 360, 30, 12, 8, 550 }),
 	},
 	-- Abilities: 1 pip fill, 2 telegraph on the empty cell, 3 the free die rises (gap bar dropped: it was a badge).
 	ability = {
@@ -348,7 +385,6 @@ L02.beats = {
 			name = "telegraph",
 			dur_ms = 250,
 			layers = {
-				tx("gap_tag", 0, 250, "GAP BAR", GOLD, "ground", 1.2),
 				dc("tele_puddle", "DECAL", "SoftGlow", "low", 0, 250, 3.2, HEAT, "linearOut"),
 				dc("tele_ring", "RING", "RingThin", "low", 0, 250, 3.4, { GOLD, MOLTEN, MOLTEN }, "linearOut"),
 				drops("tele_drops", 0, 250, 10, { 3, 7 }, { emit_dir = "Top", spread = 25, lifetime = 0.4 }),
@@ -387,7 +423,7 @@ L02.beats = {
 					"low",
 					250,
 					350,
-					1.8,
+					2.6,
 					{ BASE, MOLTEN, DARK },
 					"backOut",
 					"linearOut",

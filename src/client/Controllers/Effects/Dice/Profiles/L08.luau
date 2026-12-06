@@ -278,13 +278,13 @@ L08.proc = {
 			lightEmission = 0.9,
 			flash = true,
 		},
-		ring = { -- plain area-of-effect shockwave (faint texture: stacked x2), r 3.2 -> diameter 6.4
+		ring = { -- plain area-of-effect shockwave (faint texture: stacked x2), sheet r 2.0 -> diameter 4.0
 			kind = "emitter",
 			texture = "shockwave",
 			color = fade(GLOW, GLOW, BODY),
 			burst = 2,
 			lifetime = 0.44,
-			size = { { 0, 0.5 }, { 0.6, 6.4 }, { 1, 6.8 } },
+			size = { { 0, 0.5 }, { 0.6, 4.0 }, { 1, 4.3 } },
 			transparency = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
 			speed = 0.01,
 			orientation = "VelocityPerpendicular",

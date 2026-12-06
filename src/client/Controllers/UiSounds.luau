@@ -147,7 +147,7 @@ function UiSounds.RewardCue(cue: string, kind: string?)
 	elseif cue == "Collect" then
 		local variants = rewardCollect[kind or ""]
 		if variants then
-			playCopy(variants[math.random(#variants)], "sfxVolume", 0.8, 1.15)
+			playCopy(variants[math.random(#variants)], "sfxVolume", 1.2, 1.7) -- raised from 0.8-1.15: a brighter pickup
 		end
 	end
 end

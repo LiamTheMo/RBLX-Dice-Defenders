@@ -414,7 +414,8 @@ local function flags(id: string, profile, rec, g, ctx)
 			})
 		end
 		if id == "M01" and rec.Critical then -- ability[1] crit at the enemy; ability[2] sweep down the lane, one per lane
-			h.Play(id, "ability", merged(ctx, { abilityIndex = 1 }))
+			local dmg = if type(rec.Damage) == "number" then tostring(math.floor(rec.Damage + 0.5)) else nil
+			h.Play(id, "ability", merged(ctx, { abilityIndex = 1, badgeText = dmg })) -- crit_label
 			local lane = rec.Seat or 1
 			if g.from and g.to and world.lookAt and (sweepAt[lane] == nil or clock - sweepAt[lane] > 0.9) then
 				sweepAt[lane] = clock -- shortcut: the sweep starts at the die (no point behind the enemy), not at the enemy
@@ -444,6 +445,8 @@ local function flags(id: string, profile, rec, g, ctx)
 				end
 				later(ECL_V2_S, check, part)
 			end
+		elseif id == "L01" and g.groundCf then -- ability[4] scorch mark under the enemy on each hit
+			h.Play(id, "ability", merged(ctx, { abilityIndex = 4, cf = g.groundCf }))
 		elseif id == "L09" and g.enemy.kind == "Boss" then -- bounce: ability[3], facing the die
 			local at = if g.from and g.to and world.lookAt then world.lookAt(g.to, g.from) else ctx.cf
 			h.Play(id, "ability", merged(ctx, { abilityIndex = 3, cf = at }))
@@ -568,6 +571,7 @@ local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 		ctx.boss, ctx.heavy = Router.hitScale(g.enemy.kind, id, rec.Hv, rec.Critical) -- W-105; a crit is a heavy hit
 		if id == "C09" and type(rec.Wg) == "number" and not ctx.boss then -- roll bucket: 1-3 normal, 4-5 heavy, 6 boss
 			ctx.boss, ctx.heavy = rec.Wg >= 6, (rec.Wg >= 4 and rec.Wg < 6) or (rec.Critical == true and rec.Wg < 6)
+			ctx.badgeText = tostring(rec.Wg) -- status_numeral (status.start merges this ctx)
 		end
 	end
 	local v2 = Router.isV2(profile)
@@ -612,6 +616,9 @@ function Wiring.Shot(rec, g): boolean
 			elseif id == "C08" and (rec.Hv or kind == "Brute" or kind == "Boss") then 1
 			elseif id == "M01" and rec.Sg then 6 -- server Sg: the lone Astral's singularity shot
 			elseif id == "M03" and rec.Bm then 10
+			elseif
+				(id == "L03" or id == "L04") and (rec.Bm or 1) > 1
+			then 5 -- boost_shot, at the launch (no projectile handle)
 			else nil
 		if id == "L06" and rec.Cell then
 			local gk = (rec.Seat or 1) .. ":" .. rec.Cell -- keyOf is defined below
@@ -1045,6 +1052,7 @@ local function tetherPulses(rec, flight: number)
 							cf = world.lookAt(a, b),
 							share = share,
 							abilityIndex = if v2 then 1 else nil,
+							badgeText = if v2 and profile.pulseText then profile.pulseText(share) else nil, -- pulse_text
 						})
 					end
 				end)
@@ -1166,6 +1174,9 @@ local function webSet(k: string, rec, flight: number)
 							cf = at,
 							share = share,
 							abilityIndex = if v2 then (if b.kind == "Brute" then 7 else 2) else nil,
+							badgeText = if v2 and share > 0
+								then ("%s%%"):format(tostring(math.floor(share * 1000 + 0.5) / 10)) -- rip_share / thin_share
+								else nil,
 						})
 					end
 				end)
@@ -1270,6 +1281,8 @@ riftCues = function(event, ageMs: number)
 			local at = { cf = world.ground(e.part), enemy = e.part, statusMs = left, slow = entry.slowFraction }
 			local cancel
 			if e.kind == "Boss" and Router.isV2(H().Get("L01")) then -- boss slow: slow_boss [5] then slow_boss_loop [6] held to the end
+				-- the sheet's badge is the speed left ("70%" for the server's 30% slow)
+				at.badgeText = ("%d%%"):format(math.floor(100 - entry.slowFraction * 100 + 0.5))
 				play("L01", "proc", merged(at, { abilityIndex = 5 }))
 				cancel = play("L01", "proc", merged(at, { abilityIndex = 6, holdS = math.min(left / 1000, 35) }))
 			else
@@ -1467,6 +1480,11 @@ local function marker(rec): boolean
 	local side, arena = sideOf(rec), arenaOf(rec)
 	local k, size = keyOf(side, rec.Cell), sizeOf(id)
 	local top = topCf(side, rec.Cell, arena, id)
+	if rec.Rf and id == "L01" and Router.isV2(profile) and mayHold(k) then -- ability[3] rift_cycle dial restarts at each rift
+		holdStart(k, "cycle", function()
+			return play(id, "proc", { cf = top, dieSize = size, abilityIndex = 3, holdS = 35 })
+		end)
+	end
 	if rec.Det and id == "E01" and Router.isV2(profile) then
 		-- E01 schema 2: fill = ability[3] from the detonation (cancelled by the next one), telegraph = ability[2] when the fill ends.
 		-- The ring itself is drawn by Wiring.Marker; this does not claim the marker (returns false below).
@@ -1603,7 +1621,7 @@ local function marker(rec): boolean
 				dieSize = size,
 				mp = rec.Mp,
 				abilityIndex = 1,
-				badgeText = if type(rec.Mp) == "number" then ("+%d"):format(math.floor(rec.Mp + 0.5)) else nil,
+				badgeText = if profile.mpText then profile.mpText(rec.Mp) else nil, -- "+N MP"
 			})
 			if rec.Mk and mintRank[k] ~= rec.Mk then -- the server rank picks the badge slot (replaces the held one)
 				mintRank[k] = rec.Mk
@@ -1724,17 +1742,13 @@ local function marker(rec): boolean
 		marauder(rec, arena, top, size)
 		return true
 	elseif rec.Va and id == "L11" then
-		play(
-			id,
-			"proc",
-			{
-				cf = top,
-				dieSize = size,
-				paid = rec.Va,
-				abilityIndex = if Router.isV2(profile) then 1 else nil,
-				badgeText = if type(rec.Va) == "number" then ("+%d"):format(math.floor(rec.Va + 0.5)) else nil,
-			}
-		)
+		play(id, "proc", {
+			cf = top,
+			dieSize = size,
+			paid = rec.Va,
+			abilityIndex = if Router.isV2(profile) then 1 else nil,
+			badgeText = if type(rec.Va) == "number" then ("+%d"):format(math.floor(rec.Va + 0.5)) else nil,
+		})
 		if Router.isV2(profile) then -- the 2 s interest window re-syncs the optional cycle glow (ability[2])
 			play(id, "proc", { cf = top, dieSize = size, abilityIndex = 2 })
 		end
@@ -1784,28 +1798,48 @@ local function marker(rec): boolean
 		end
 		later(math.max(wf.T - now, 0), function()
 			local age = math.max(0, (h.Now() - wf.T) * 1000)
-			play(
-				id,
-				"proc",
-				{ cf = top, dieSize = size, pct = wf.Pct, ageMs = age, abilityIndex = if v2 then 3 else nil }
-			)
+			play(id, "proc", {
+				cf = top,
+				dieSize = size,
+				pct = wf.Pct,
+				ageMs = age,
+				abilityIndex = if v2 then 3 else nil,
+				badgeText = if v2 and profile.burnText then profile.burnText(wf.Pct) else nil, -- proc_label
+			})
 			local cancels = {}
-			for _, cf in segs do
-				local cancel = if v2
-					then play(
-						id,
-						"proc",
-						{ cf = cf, dieSize = size, ageMs = age, holdS = wf.Dur + 1, abilityIndex = 4 }
-					)
-					else runPhase(
-						profile.lanePhase(wf.Dur),
-						{ cf = cf, dieSize = size, ageMs = age, holdS = wf.Dur + 1 }
-					)
-				if cancel then
-					table.insert(cancels, cancel)
+			local stopped = false
+			for i, cf in segs do -- segments run entrance -> exit: the fire front starts at the exit (profile.sweepDelay)
+				local function ignite()
+					if stopped then
+						return
+					end
+					local cancel = if v2
+						then play(
+							id,
+							"proc",
+							{ cf = cf, dieSize = size, ageMs = age, holdS = wf.Dur + 1, abilityIndex = 4 }
+						)
+						else runPhase(
+							profile.lanePhase(wf.Dur),
+							{ cf = cf, dieSize = size, ageMs = age, holdS = wf.Dur + 1 }
+						)
+					if cancel then
+						table.insert(cancels, cancel)
+					elseif h.Now() < wf.T + wf.Dur then
+						-- Play is nil while ability 3 + other effects hold the play/live budget/emitter pool (real speed lights all 7
+						-- inside 0.4 s; the entrance is last so it loses the race); keep retrying until the burn ends or is stopped
+						later(0.05, ignite)
+					end
+				end
+				local delay = if profile.sweepDelay then profile.sweepDelay(i, #segs) else 0
+				if delay > 0 then
+					later(delay, ignite)
+				else
+					ignite()
 				end
 			end
 			holdAttach(k, "burn", function()
+				stopped = true
 				for _, cancel in cancels do
 					cancel()
 				end
@@ -1818,7 +1852,13 @@ local function marker(rec): boolean
 						break
 					end
 					local cf = world.atPart(part)
-					local sctx = { cf = cf, enemy = part, statusMs = wf.Dur * 1000, holdS = wf.Dur + 0.35 }
+					local sctx = {
+						cf = cf,
+						enemy = part,
+						statusMs = wf.Dur * 1000,
+						holdS = wf.Dur + 0.35,
+						badgeText = if profile.burnText then profile.burnText(wf.Pct) else nil, -- st_label
+					}
 					play(id, "status", merged(sctx, { statusStage = "start" }))
 					local entry = setStatus(part, skey, play(id, "status", merged(sctx, { statusStage = "loop" })))
 					later(math.max(wf.T + wf.Dur - h.Now(), 0), function()
@@ -1866,11 +1906,12 @@ local function marker(rec): boolean
 					if i > 12 then
 						break
 					end
-					play(
-						id,
-						if v2 then "proc" else "drain",
-						{ enemy = part, cf = world.atPart(part), abilityIndex = if v2 then 3 else nil }
-					)
+					play(id, if v2 then "proc" else "drain", {
+						enemy = part,
+						cf = world.atPart(part),
+						abilityIndex = if v2 then 3 else nil,
+						badgeText = if v2 and rec.Dp then ("-%d%%"):format(math.floor(rec.Dp * 100 + 0.5)) else nil, -- drain_label
+					})
 				end
 			end
 		end
@@ -1903,7 +1944,12 @@ local function shotCues(rec, flight: number)
 			if at then
 				local frac = profile.chunkFraction(rec.Chunk, e.maxHp)
 				later(math.max(flight, profile.WINDUP_MS / 1000), function()
-					play(id, "proc", { cf = at, enemy = e.part, chunkFrac = frac })
+					play(id, "proc", {
+						cf = at,
+						enemy = e.part,
+						chunkFrac = frac,
+						badgeText = if profile.chunkText then profile.chunkText(frac) else nil, -- chunk_text "-N%"
+					})
 				end)
 			end
 		end
@@ -1972,6 +2018,9 @@ local function shotCues(rec, flight: number)
 					enemy = e.part,
 					chunkFrac = frac,
 					abilityIndex = if v2 and e.kind == "Boss" then 2 else nil,
+					badgeText = if v2 and frac > 0
+						then ("%s%%"):format(tostring(math.floor(frac * 1000 + 0.5) / 10))
+						else nil, -- ab_chunk
 				})
 			end)
 		end
@@ -2047,6 +2096,15 @@ local function boardAdd(
 			play(id, "status", merged(sctx, { statusStage = "start" }))
 			holdStart(k, "status", function()
 				return play(id, "status", merged(sctx, { statusStage = "loop", holdS = 35 }))
+			end)
+		end
+		if id == "L01" and mayHold(k) then -- rift_cycle dial from the summon (each rift marker restarts it)
+			holdStart(k, "cycle", function()
+				return play(
+					id,
+					"proc",
+					{ cf = topCf(side, cell, arena, id), dieSize = size, abilityIndex = 3, holdS = 35 }
+				)
 			end)
 		end
 		if id == "E13" and mayHold(k) then -- timer ring: start on spawn, loop held (restarted after each payout, see marker)

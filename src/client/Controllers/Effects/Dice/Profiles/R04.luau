@@ -8,7 +8,7 @@ local R04 = {}
 
 local PALE, HI, BODY, MIDG, DARK = "#D9FF8F", "#B9FF57", "#55D20A", "#2E8F07", "#0B5A00"
 local RAMP = { HI, BODY, BODY } -- glow / orb: bright lime over body green
-local FLASH = { PALE, HI, BODY }
+local FLASH = { BODY, BODY, MIDG } -- fix 5: saturated lime, the pale first stop read as a cream disc
 local SMOKE = { BODY, MIDG, DARK } -- dark under the additive layers (bright-ground read)
 local BUBBLE = { HI, BODY, MIDG }
 local RIM = { HI, BODY, DARK } -- rings keep one bright SOFT stop (never dark on dark)
@@ -95,11 +95,11 @@ local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop:
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 80, 2.8 * k ^ 0.75, FLASH, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 100, 2.8 * k ^ 0.75, FLASH, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.12,
 				size_start = math.min(1.4, 1.2 * k ^ 0.75),
-				alpha_keys = { { 0, 0.3 }, { 0.4, 0.45 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.5 }, { 0.4, 0.65 }, { 1, 1 } }, -- fix8: lime, not a cream disc
 				neon = true,
 			}),
 			em("hit_splat" .. sfx, "SPARKS", "Spike", "low", 0, 250, splat, RAMP, "outCubic", "linearOut", {
@@ -198,7 +198,7 @@ R04.beats = {
 		layers = {
 			-- the orb swells at the die top, droplets fall back into it, a thin lime ring lies under it (draft p5)
 			em("fire_core", "CORE", "HardGlow", "low", 0, 150, 1.7, RAMP, "outCubic", "linearOut", {
-				count = 2,
+				count = 1,
 				lifetime = 0.15,
 				size_start = 0.6,
 				att_offset = { 0, 1, 0 },
@@ -243,16 +243,18 @@ R04.beats = {
 		-- every emitter rides the orb (locked_to_part); roles CORE, GLOW, TRAIL, SPARKS. Live ~29.
 		dur_ms = 200,
 		layers = {
-			em("fly_core", "CORE", "HardGlow", "low", 0, 200, 1.5, RAMP, "snap", "linearOut", {
+			em("fly_core", "CORE", "HardGlow", "low", 0, 200, 2.4, RAMP, "snap", "linearOut", {
+				count = 1,
 				rate = 50,
-				size_start = 1.4,
+				size_start = 2.2,
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("fly_glow", "GLOW", "SoftGlow", "full", 0, 200, 3.0, RAMP, "snap", "linearOut", {
+			em("fly_glow", "SPARKS", "SoftGlow", "full", 0, 200, 3.0, RAMP, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
 				lifetime = 0.15,
 				locked_to_part = true,
@@ -260,29 +262,33 @@ R04.beats = {
 				neon = true,
 			}),
 			-- wide soft lime smear behind the orb (draft p6: several horizontal streaks, widest at the orb)
-			em("fly_trail", "TRAIL", "Streak", "low", 0, 200, 1.9, { HI, BODY, DARK }, "snap", "linearOut", {
+			em("fly_trail", "SPARKS", "Streak", "low", 0, 200, 1.5, { BODY, BODY, DARK }, "snap", "linearOut", {
+				count = 1,
 				rate = 50,
-				lifetime = 0.18,
+				lifetime = 0.35,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 1.5, 3 },
 				spread = 5,
-				squash = -0.4, -- half length, double width
+				squash = -0.55, -- shorter, wider smear: not a lens flare
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+				att_offset = { 0, 0, 0.95 }, -- one-sided: behind the orb, clear of the head (no forward stub)
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			drops("fly_drops", "full", 0, 200, 0.5, 0, {
-				rate = 24,
-				lifetime = 0.2,
+			drops("fly_drops", "full", 0, 200, 0.8, 0, {
+				count = 1,
+				rate = 30,
+				lifetime = 0.3,
 				locked_to_part = true,
 				emit_dir = "Back",
-				speed_range = { 1, 3 },
+				speed_range = { 2, 4 },
 				spread = 40,
 				accel = { 0, -12, 0 },
 			}),
 			bubbles("fly_bubbles", "full", 0, 200, 0.8, 0, {
+				count = 1,
 				rate = 12,
 				lifetime = 0.25,
 				locked_to_part = true,
@@ -477,7 +483,7 @@ R04.beats = {
 	merge = {
 		dur_ms = 500,
 		layers = {
-			em("mrg_ring", "RING", "RingThick", "low", 0, 350, 5, RIM, "outCubic", "linearOut", {
+			em("mrg_ring", "RING", "RingThick", "low", 0, 350, 3.0, RIM, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.35,
 				size_start = 1.0,
@@ -527,7 +533,7 @@ R04.beats = {
 		layers = {
 			-- a drop falls from above onto the cell (stretched along its fall), then a ripple, droplets and a glow
 			em("sum_drop", "CORE", "HardGlow", "low", 0, 200, 1.6, RAMP, "snap", "linearOut", {
-				count = 2,
+				count = 1,
 				lifetime = 0.2,
 				emit_dir = "Bottom",
 				speed_range = { 22, 30 },
@@ -536,7 +542,7 @@ R04.beats = {
 				squash = -0.5,
 				orient = "VelocityParallel",
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = true,
+				neon = false, -- additive stacking read as a white blob; sheet drop is lime
 			}),
 			em("sum_splash", "RING", "Ripple", "low", 200, 250, 3.4, RIM, "outCubic", "linearOut", {
 				count = 1,

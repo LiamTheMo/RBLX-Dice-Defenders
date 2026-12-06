@@ -316,8 +316,8 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 	local fall = { 0, -50, 0 }
 	local src = { 0, 5, 0 }
 	local flip = {
-		{ { 0, 0 }, { 0.25, 0.9 }, { 0.5, 0 }, { 0.75, 0.9 }, { 1, 0 } },
-		{ { 0, 0.9 }, { 0.25, 0 }, { 0.5, 0.9 }, { 0.75, 0 }, { 1, 0.9 } },
+		{ { 0, 0 }, { 0.25, 0.65 }, { 0.5, 0 }, { 0.75, 0.65 }, { 1, 0 } },
+		{ { 0, 0.65 }, { 0.25, 0 }, { 0.5, 0.65 }, { 0.75, 0 }, { 1, 0.65 } },
 	}
 	return {
 		-- one constant card size from drop to landing (no pop); rate 10 so the first card is out by 100 ms
@@ -446,13 +446,20 @@ local function flip(pre: string, up: boolean)
 				accel = { 0, 4, 0 },
 			})
 		)
+		-- sheet bell glyph at 300 ms: a flared gold cone (square, taller than wide) over a clapper dot
 		table.insert(
 			layers,
-			glints(pre .. "_bell", "full", 300, 300, 1, 1.8, { 0.01, 0.01 }, 0.3, GOLD, {
-				att_offset = { 0, 2.6, 0 },
+			em(pre .. "_bell", "CORE", "square", "full", 300, 300, 1.1, GOLD, "backOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 2.7, 0 },
+				speed = 0.01,
 				spread = 0,
-				size_keys = { { 0, 0.5 }, { 0.4, 1.8 }, { 1, 0.2 } },
-				neon = true,
+				rot = { -3, 3 },
+				squash = -0.3,
+				size_keys = { { 0, 0.5 }, { 0.4, 1.1 }, { 1, 0.9 } },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+				neon = false,
 			})
 		)
 		table.insert(layers, light(pre .. "_light", "full", 0, 700, 5, 2, "pulse", T))
@@ -807,49 +814,69 @@ M04.beats = {
 	flight = {
 		dur_ms = 420,
 		layers = {
-			-- ONE card: edge-on at 75 / 225 ms and the colour swaps exactly there (magenta -> teal -> magenta), so the flip reads
-			card("flight_card_m", "low", 120, 300, 1.5, RAMP_M, {
-				{ 0, 0 },
-				{ 0.25, 0.95 },
-				{ 0.5, 0 },
-				{ 0.75, 0.95 },
-				{ 1, 0 },
+			-- ONE playing card (~2:3, squash 0.33 at rest), the dominant layer: the old card used the default emit dir (Top = world up), so
+			-- VelocityParallel stood it upright, and an additive glow (rate 20 x 2.2 studs) piled to near-white over it. Now it emits Front at
+			-- speed 1 (locked to the carrier): VelocityParallel lays its long side along the flight, tip first; colour swaps pink <-> teal at
+			-- the edge-on points (squash 0.95); glow and trail sit behind it, faint and short.
+			-- v3: the squash sweep made the card spin about the flight axis (tall <-> wide frames), so it is now a CONSTANT squash -0.2
+			-- (long side along the flight, ~3:2 along x across) and only the colour alternates pink / teal / pink.
+			card("flight_card_m", "low", 120, 300, 1.0, RAMP_M, {
+				{ 0, -0.2 },
+				{ 1, -0.2 },
 			}, {
 				count = 1,
-				lifetime = 0.3,
+				lifetime = 0.3, -- the colour keys span the life: pink -> teal -> pink inside the 0.3 s flight
+				rot = { 0, 0 },
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Front",
+				speed = 1,
+				spread = 0,
 				locked_to_part = true,
-				size_keys = { { 0, 1.5 }, { 1, 1.5 } },
-				alpha_keys = { { 0, 0.05 }, { 0.85, 0.1 }, { 1, 1 } },
-				color_keys = { { 0, M }, { 0.24, M }, { 0.26, T }, { 0.74, T }, { 0.76, M }, { 1, MD } },
+				z_offset = 1,
+				size_keys = { { 0, 1.0 }, { 1, 1.0 } },
+				alpha_keys = { { 0, 0 }, { 0.85, 0 }, { 1, 1 } },
+				color_keys = { { 0, M }, { 0.32, M }, { 0.34, T }, { 0.66, T }, { 0.68, M }, { 1, M } },
 			}),
-			-- gold glint rim (Sparkle4, not additive, so it stays gold instead of olive over teal)
-			em("flight_edge", "CORE", "Sparkle4", "full", 120, 300, 1.9, { G, G, GD }, "linearOut", "linearOut", {
+			-- faint saturated halo behind the card (never white: pink / teal, high transparency, pushed back)
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 120, 300, 1.6, { M, T, M }, "linearOut", "linear", {
 				count = 1,
-				lifetime = 0.3,
-				locked_to_part = true,
-				rot = { 8, 52 },
-				rot_speed = { 90, 180 },
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 120, 300, 2.8, MIX, "linearOut", "linear", {
-				rate = 14,
+				rate = 10,
 				lifetime = 0.25,
 				size_start = 1.2,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
+				z_offset = -1,
+				alpha_keys = SOFT(0.7, 0.8, 1),
+				color_keys = { { 0, M }, { 0.24, M }, { 0.26, T }, { 0.74, T }, { 0.76, M }, { 1, MD } },
 				neon = true,
 			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 120, 300, 2.6, MIX, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.35,
-				speed = { 1, 3 },
-				spread = 4,
-				squash = -0.8,
+			-- short faint streak tail (not a long bar: 0.9 studs behind, 0.2 s)
+			em("flight_trail", "SPARKS", "Streak", "low", 120, 300, 1.6, { M, T, TD }, "linearOut", "linearOut", {
+				rate = 24,
+				lifetime = 0.2,
+				speed_range = { 1, 2 },
+				spread = 3,
+				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
+				z_offset = -1,
+				att_offset = { 0, 0, 0.9 },
 				emit_dir = "Back",
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.6 }, { 1, 1 } },
+				color_keys = { { 0, M }, { 0.35, T }, { 0.8, M }, { 1, MD } },
+			}),
+			-- dealt diamonds shed behind the card (sheet: dealt sparkles), gold like the deal layer
+			em("flight_deal", "SPARKS", "Sparkle4", "full", 120, 300, 0.7, GOLD, "linearOut", "linearOut", {
+				count = 12,
+				rate = 36,
+				lifetime = 0.35,
+				speed_range = { 0.5, 2 },
+				spread = 25,
+				emit_dir = "Back",
+				rot = { 8, 52 },
+				rot_speed = { -200, 200 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = false,
 			}),
 			light("flight_light", "full", 120, 300, 5, 1.0, "easeInOut", M),
 		},

@@ -60,7 +60,8 @@ Bosses.Ability = table.freeze({
 		Interval = 12,
 		CastAt = 1.0,
 		ClipSeconds = 1.8,
-		Dice = 5, -- dice whose pips are re-rolled per cast (1 to 7, may equal the old value)
+		Dice = 5, -- dice hit per cast: each goes up or down 1 to Change pips (a die left with none is removed)
+		Change = 2,
 	}),
 })
 

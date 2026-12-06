@@ -13,7 +13,7 @@ local M05 = {}
 local MOSS, MOSS2, DEEP = "#2F5D2A", "#3F7A36", "#1C3A19"
 local LIME, PALE = "#9BFF2E", "#D2FF93"
 local BRASS, GOLD, DBRASS = "#B8742A", "#E3A64B", "#7B4A1B"
-local AMBER = "#CC8420" -- darker gold sack body (no pale / cream stop)
+local TIE = "#8A3A1E" -- the sack's red-brown tie (sheet)
 local GLOWR = { LIME, LIME, MOSS } -- soft glow: ends moss so it reads on bright ground
 local FLASHR = { "#C4FF6E", LIME, MOSS2 }
 local PORTAL = { LIME, MOSS2, MOSS }
@@ -26,6 +26,24 @@ M05.schema = 2
 M05.id = "M05"
 M05.name = "Marauder"
 M05.palette = { hot = LIME, mid = BRASS, cool = MOSS }
+
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when it is set.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
 
 local function em(
 	id: string,
@@ -295,6 +313,25 @@ local function hit(sfx: string, p: { [string]: any }): { [string]: any }
 	}
 end
 
+-- discrete painted gold coins (FxTex_M05_Coin), never the round blobs the hit coins use
+local function flightCoins(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	n: number,
+	sz: number,
+	speed: { number },
+	o: { [string]: any }
+)
+	local l = coins(id, tier, at, dur, n, sz, speed, o)
+	l.texture = "FxTex_M05_Coin"
+	l.colors = { "#F8F4EE", "#F8F4EE", "#F8F4EE" }
+	l.rot = { 0, 360 }
+	l.rot_speed = { -300, 300 }
+	return l
+end
+
 M05.beats = {
 	-- Idle (4000 loop): a small portal swirl breathes on the die, lime motes drawn in, brass glints, light pulses.
 	idle = {
@@ -401,29 +438,39 @@ M05.beats = {
 		layers = {
 			-- R17: round HardGlow blob with a squash wobble reads as a lumpy sack, not a crisp crate; count 1 at t=0 (R19)
 			-- sack: bright gold body (contrast vs the dark board), opaque almost to the end of its life
-			em("flight_sack", "CORE", "HardGlow", "low", 0, 300, 1.7, { AMBER, BRASS, DBRASS }, "snap", "linearOut", {
+			em(
+				"flight_sack",
+				"SPARKS",
+				"M05_Sack",
+				"low",
+				0,
+				300,
+				1.6,
+				{ "#F8F4EE", "#F8F4EE", "#F8F4EE" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 25,
+					lifetime = 0.2,
+					locked_to_part = true,
+					size_start = 1.6,
+					rot = { -10, 10 },
+					rot_speed = { -60, 60 },
+					squash = 0,
+					alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 0.6 } },
+					neon = false,
+				}
+			),
+			-- travelScale anchor: the only non-SPARKS layer, near-invisible, sets the projectile scale (1.3 key -> ~1x)
+			em("flight_anchor", "CORE", "HardGlow", "full", 0, 300, 1.3, { TIE, TIE, DBRASS }, "snap", "linearOut", {
 				count = 1,
 				rate = 25,
 				lifetime = 0.2,
 				locked_to_part = true,
-				size_start = 1.6,
-				rot = { 0, 360 },
-				rot_speed = { 300, 600 },
-				squash_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 0.05 } },
-				alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 0.6 } },
-				neon = false,
-			}),
-			-- lime outline one step bigger than the sack: gold vs lime separates the sack from the board
-			em("flight_rim", "CORE", "HardGlow", "full", 0, 300, 2.3, { LIME, LIME, MOSS2 }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.2,
-				locked_to_part = true,
-				size_start = 2.2,
-				rot = { 0, 360 },
-				rot_speed = { -400, -200 },
-				squash_keys = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.5 }, { 0.8, 0.6 }, { 1, 1 } },
+				size_start = 1.3,
+				squash = 0,
+				alpha_keys = { { 0, 0.97 }, { 1, 0.97 } },
 				neon = false,
 			}),
 			em(
@@ -433,13 +480,14 @@ M05.beats = {
 				"full",
 				0,
 				300,
-				0.7,
+				1.0,
 				{ LIME, LIME, MOSS2 },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 16,
-					lifetime = 0.15,
+					count = 3,
+					rate = 30,
+					lifetime = 0.2,
 					locked_to_part = true,
 					spread = 180,
 					speed_range = { 1, 2 },
@@ -448,49 +496,52 @@ M05.beats = {
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
 				}
 			),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.4, GLOWR, "easeOut", "linear", {
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 4.6, GLOWR, "easeOut", "linear", {
+				count = 2,
 				rate = 24,
 				lifetime = 0.3,
-				size_start = 2.0,
+				size_start = 3.2,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.6, 0.7, 1),
+				alpha_keys = SOFT(0.15, 0.3, 1),
 				neon = false,
 			}),
 			-- locked: the coin cluster rides the part and fans out behind it; world-space coins over the 0.3 s window left 2-3 dots.
-			-- burst 6 + rate 100 over the window = ~36 emitted, live est 6 + 100 x 0.3 = 36
-			coins("flight_coins", "low", 0, 300, 6, 1.1, { 2, 7 }, {
-				rate = 100,
-				lifetime = 0.6,
+			-- burst 10 + rate 40 x 0.5 s: live est ~30
+			flightCoins("flight_coins", "low", 0, 300, 8, 0.35, { 5, 10 }, {
+				rate = 20,
+				lifetime = 0.4,
 				colors = { GOLD, GOLD, BRASS },
 				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.8 } },
 				spread = 35,
 				emit_dir = "Back",
 				locked_to_part = true,
-				accel = { 0, -4, 0 },
-				drag = 2,
-				att_offset = { 0, 0, 0 },
+				accel = { 0, -40, 0 },
+				drag = 0,
+				att_offset = { 0, 0, 2.0 },
 			}),
 			em(
 				"flight_trail",
-				"TRAIL",
+				"SPARKS",
 				"Streak",
 				"full",
 				0,
 				300,
-				2.4,
-				{ LIME, MOSS2, MOSS },
+				3.2,
+				{ LIME, LIME, MOSS2 },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 40,
-					lifetime = 0.3,
+					count = 2,
+					rate = 60,
+					lifetime = 0.35,
 					speed_range = { 1, 3 },
 					spread = 4,
-					squash = -0.5,
+					squash = -0.8,
 					orient = "VelocityParallel",
 					aim = true,
+					att_offset = { 0, 0, 2.4 },
 					emit_dir = "Back",
-					alpha_keys = { { 0, 0.5 }, { 1, 1 } }, -- dimmer: the coins win
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 					neon = true,
 				}
 			),
@@ -500,12 +551,12 @@ M05.beats = {
 		normal = hit("", {
 			dur = 400,
 			fl = 90,
-			flash = 1.2,
+			flash = 1.8,
 			nb = 5,
 			core = 1.45,
 			gl = 300,
 			glow = 2.6,
-			nc = 8,
+			nc = 10,
 			cl = 320,
 			cs = { 8, 15 },
 			rg = 220,
@@ -515,12 +566,12 @@ M05.beats = {
 		heavy = hit("_heavy", {
 			dur = 450,
 			fl = 100,
-			flash = 1.8,
+			flash = 2.4,
 			nb = 7,
 			core = 2.05,
 			gl = 320,
 			glow = 3.2,
-			nc = 12,
+			nc = 14,
 			cl = 340,
 			cs = { 7, 13 },
 			rg = 340,
@@ -530,12 +581,12 @@ M05.beats = {
 		boss = hit("_boss", {
 			dur = 650,
 			fl = 110,
-			flash = 2.4,
+			flash = 3.0,
 			nb = 9,
 			core = 2.75,
 			gl = 400,
 			glow = 4.0,
-			nc = 16,
+			nc = 18,
 			cl = 420,
 			cs = { 6, 11 },
 			rg = 420,
@@ -614,7 +665,7 @@ M05.beats = {
 					att_offset = { 0, 2.3, 0 },
 				}),
 				flash("flash", "full", 0, 120, 5.0, { att_offset = { 0, 2.3, 0 } }),
-				claws("hands", "full", 50, 1350, 1, 1.5, {
+				claws("hands", "full", 50, 1350, 3, 2.2, {
 					rate = 6,
 					lifetime = 0.5,
 					att_offset = { 0, 2.3, 0 },
@@ -729,10 +780,10 @@ M05.beats = {
 					size_keys = { { 0, 2.4 }, { 0.6, 1.2 }, { 1, 0.3 } },
 					att_offset = { 0, 1.7, 0 },
 				}),
-				em("puff", "SMOKE-DUST", "Smoke2", "full", 150, 400, 1.0, SMOKE, "outCubic", "linearOut", {
+				em("puff", "SMOKE-DUST", "Smoke2", "full", 0, 550, 4.0, SMOKE, "outCubic", "linearOut", {
 					count = 4,
-					lifetime = 0.3,
-					size_start = 0.5,
+					lifetime = 0.5,
+					size_keys = { { 0, 4.0 }, { 1, 0.4 } },
 					speed_range = { 0.5, 1.5 },
 					spread = 120,
 					att_offset = { 0, 1.8, 0 },
@@ -818,6 +869,7 @@ M05.beats = {
 						alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
 					}
 				),
+				tx("mp_label", 500, 1000, "+MP", GOLD, "die", 1.4),
 				light("loot_light", 0, 500, 5, 1.6, GOLD, "linearOut"),
 			},
 		},

@@ -98,7 +98,10 @@ local function label(parent, o)
 	l.TextTruncate = Enum.TextTruncate.None
 	local plain = o.Plain or o.Text
 	local size = if o.Fixed then o.Size else fitSize(plain, o.W * 0.95, o.Size, o.Min or floorSize())
-	local w = measure(plain, size)
+	local w = 0
+	for line in string.gmatch(plain, "[^\n]+") do -- a broken line only needs its widest part to fit (a 2-line popup row was shrunk as if it were one line)
+		w = math.max(w, measure(line, size))
+	end
 	if w > o.W * 0.97 then
 		size = math.max(8, math.floor(size * o.W * 0.97 / w))
 	end
@@ -230,9 +233,13 @@ local function header(pnl, text: string, w: number)
 	local size = fitSize(text, w - 90, 30, floorSize())
 	local tw = measure(text, size)
 	local ts = 38
-	local cx = w / 2
-	icon(pnl, PlaySprites.Trophy, cx - tw / 2 - ts / 2 - 6, HEAD_H / 2, ts, ts)
-	label(pnl, { Name = "Title", Text = text, Size = size, Fixed = true, X = cx + ts / 2, Y = HEAD_H / 2, W = tw + 12 })
+	-- trophy + title are one group, centred in the panel and never starting left of its edge
+	local start = math.max(4, (w - (ts + 6 + tw)) / 2)
+	icon(pnl, PlaySprites.Trophy, start + ts / 2, HEAD_H / 2, ts, ts)
+	label(
+		pnl,
+		{ Name = "Title", Text = text, Size = size, Fixed = true, X = start + ts + 6 + tw / 2, Y = HEAD_H / 2, W = tw + 12 }
+	)
 end
 
 -- WORLDS: left column ---------------------------------------------------------------------------------------
@@ -387,7 +394,8 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 	local tint = if row.State == "Soon" then GREY else WHITE
 	local bd = R.bd
 	local badge = if claimed then Shared.Tick elseif claim then PlaySprites.Trophy else Shared.Padlock
-	local b = icon(strip, badge, R.badgeX or 10 + bd / 2, h / 2, bd, bd, z)
+	local top = if R.narrow then h * 0.3 else h / 2 -- narrow rows: WAVE and CLAIM on the top line, the rewards under them
+	local b = icon(strip, badge, R.badgeX or 10 + bd / 2, top, bd, bd, z)
 	b.Name = "Badge"
 	local claimInSlot = claim and not R.claimRight -- the button takes the WAVE text's place; the reward icon stays
 	if not claimInSlot then
@@ -398,7 +406,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			Fixed = true,
 			AX = 0,
 			X = R.waveX,
-			Y = h / 2,
+			Y = top,
 			W = R.waveW + 8,
 			Color = tint,
 			Z = z,
@@ -409,8 +417,11 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			Name = "Claim",
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(round(if R.claimRight then w - 49 else R.waveX + R.slot / 2), round(h / 2)),
-			Size = UDim2.fromOffset(78, math.max(h, hitMin)),
+			Position = UDim2.fromOffset(
+				round(if R.narrow then w - 41 elseif R.claimRight then w - 49 else R.waveX + R.slot / 2),
+				round(top)
+			),
+			Size = UDim2.fromOffset(78, if R.narrow then hitMin else math.max(h, hitMin)),
 			ZIndex = z + 1,
 		}, strip)
 		Parts.interact(hit)
@@ -419,7 +430,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			Style = "Green",
 			Label = "CLAIM",
 			TextSize = 20,
-			Size = UDim2.fromOffset(76, 38),
+			Size = UDim2.fromOffset(76, if R.narrow then 30 else 38),
 			Enabled = not row.Busy,
 		})
 		visual.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -433,12 +444,15 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			end
 		end)
 	end
-	Chrome.divider(strip, {
-		Name = "Divider",
-		Position = UDim2.fromOffset(round(R.dx), round(h / 2 - (h - 20) / 2)),
-		Size = UDim2.fromOffset(3, h - 20),
-		ZIndex = z,
-	})
+	if not R.narrow then
+		Chrome.divider(strip, {
+			Name = "Divider",
+			Position = UDim2.fromOffset(round(R.dx), round(h / 2 - (h - 20) / 2)),
+			Size = UDim2.fromOffset(3, h - 20),
+			ZIndex = z,
+		})
+	end
+	local ly = if R.narrow then h * 0.74 else h / 2 -- the rewards' line
 	local line, isz = R.line, R.isz
 	local x0, x1 = R.dx + 3, w - 4 -- the free span between the divider and the frame
 	local items, used = {}, 0
@@ -461,7 +475,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			Fixed = true,
 			AX = 0,
 			X = 0,
-			Y = h / 2,
+			Y = ly,
 			W = 400, -- wide, so the real rendered width (TextBounds) can be read
 			Color = tint,
 			Stroke = 2,
@@ -475,8 +489,8 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 	local left = x0
 	for _, it in items do
 		left += gap
-		it.img.Position = UDim2.fromOffset(round(left), round(h / 2))
-		it.txt.Position = UDim2.fromOffset(round(left + isz + 3), round(h / 2))
+		it.img.Position = UDim2.fromOffset(round(left), round(ly))
+		it.txt.Position = UDim2.fromOffset(round(left + isz + 3), round(ly))
 		it.txt.Size = UDim2.fromOffset(round(it.tw) + 2, it.txt.Size.Y.Offset)
 		left += isz + 3 + it.tw
 	end
@@ -484,8 +498,8 @@ end
 
 -- Row layout: the WAVE size (the widest "WAVE n" fits the 76 px CLAIM slot) and the amount / icon size are shared by every row.
 -- phone: CLAIM sits at the right edge (w is already reduced by it) instead of in the WAVE slot.
-local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: boolean)
-	local bd = math.min(h - 14, 40)
+local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: boolean, narrow: boolean)
+	local bd = if narrow then 26 else math.min(h - 14, 40)
 	local waveX = 8 + bd + 6
 	local a, ww = 22, 0
 	while a > 10 do
@@ -499,10 +513,10 @@ local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: bo
 		a -= 1
 	end
 	local slot = if hasClaim and not phone then math.max(ww, 76) else ww -- the CLAIM button sits in the WAVE slot
-	local dx = waveX + slot + 8
+	local dx = if narrow then 5 else waveX + slot + 8 -- narrow: the rewards run the full row width on their own line
 	local c, isz = 8, 16 -- one amount size and one icon size for every row: the largest that fits the fullest row
-	for try = 26, 8, -1 do
-		isz = math.min(h - 14, math.max(16, round(try * 1.6)))
+	for try = if narrow then 16 else 26, 8, -1 do
+		isz = math.min(if narrow then 22 else h - 14, math.max(16, round(try * 1.6)))
 		local fits = true
 		for _, r in rows do
 			local need = 4 * (#r.Chips + 1)
@@ -526,7 +540,8 @@ local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: bo
 		dx = dx,
 		line = c,
 		isz = isz,
-		claimRight = phone,
+		claimRight = phone or narrow,
+		narrow = narrow,
 	}
 end
 
@@ -541,12 +556,13 @@ function View:_buildMid(pnl)
 		hasClaim = hasClaim or r.State == "Claimable"
 	end
 	local listH = L.h - HEAD_H - 6
-	local rh = 58 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
 	local rw = w - 28 -- the rows sit 14 px from each panel edge (the list's own 6 + the 8 inset on both sides)
+	local narrow = rw < 250 -- phones: too narrow for WAVE, rewards and CLAIM on one line; the row grows to two lines
+	local rh = if narrow then 76 else 58 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
 	local list = scroll(pnl, "Rows", 6, HEAD_H, w - 12, listH)
 	list.ScrollBarThickness = 4
-	local R = rowRoles(rows, if L.h < 440 and hasClaim then rw - 84 else rw, rh, hasClaim, L.h < 440) -- phones: CLAIM takes the right 84 px
-	local pitch = 65
+	local R = rowRoles(rows, if L.h < 440 and hasClaim and not narrow then rw - 84 else rw, rh, hasClaim, L.h < 440, narrow) -- phones: CLAIM takes the right 84 px
+	local pitch = rh + 7
 	local hitMin = math.ceil(44 / K)
 	for i, row in rows do
 		buildRow(list, row, 3 + (i - 1) * pitch, rw, rh, R, function(r)
@@ -582,21 +598,21 @@ function View:_buildRight(pnl)
 	local y = if tight then 8 else pad
 	if wd then
 		local ah = aw / ASP
-		local art = if tight
-			then nil
-			else make("ImageLabel", {
-				Name = "Preview",
-				BackgroundTransparency = 1,
-				Image = PlaySprites[BANNER[wd.Id]].Image,
-				ScaleType = Enum.ScaleType.Stretch,
-				Position = UDim2.fromOffset(pad, y),
-				Size = UDim2.fromOffset(aw, ah),
-				ZIndex = info.ZIndex + 1,
-			}, info)
-		if art then
+		-- phones keep the banner too, as a shorter cropped strip so the rewards still fit under it
+		ah = if tight then math.min(ah, 62) else ah
+		local art = make("ImageLabel", {
+			Name = "Preview",
+			BackgroundTransparency = 1,
+			Image = PlaySprites[BANNER[wd.Id]].Image,
+			ScaleType = if tight then Enum.ScaleType.Crop else Enum.ScaleType.Stretch,
+			Position = UDim2.fromOffset(pad, y),
+			Size = UDim2.fromOffset(aw, ah),
+			ZIndex = info.ZIndex + 1,
+		}, info)
+		if not tight then
 			make("UIAspectRatioConstraint", { AspectRatio = ASP }, art)
-			y += ah + 6
 		end
+		y += ah + 6
 		local nameSize = fitSize(wd.Name, aw, 30, floorSize())
 		label(
 			info,
@@ -615,9 +631,10 @@ function View:_buildRight(pnl)
 			"full",
 			if wd.Best == "--" then wd.Best else `<font color="{YELLOW_HEX}">{wd.Best}</font>`
 		)
-		local bsz = fitSize(plain, aw - 70, 24, floorSize())
+		local bsz = fitSize(plain, aw - 64, 24, floorSize())
 		local tw = measure(plain, bsz)
-		icon(bs, PlaySprites.Crown, aw / 2 - tw / 2 - 18, 17, 30, 24)
+		local bx = math.max(8, (aw - (30 + 6 + tw)) / 2) -- crown + text centred as one group, clear of the strip's edge
+		icon(bs, PlaySprites.Crown, bx + 15, 17, 30, 24)
 		label(bs, {
 			Name = "BestText",
 			Text = rich,
@@ -625,15 +642,14 @@ function View:_buildRight(pnl)
 			Rich = true,
 			Size = bsz,
 			Fixed = true,
-			X = aw / 2 + 16,
+			X = bx + 36 + tw / 2,
 			Y = 16,
 			W = tw + 14,
 			Stroke = 2,
 		})
 		y += 34 + (if tight then 10 else 23)
 	end
-	local head = "REWARDS \u{2022} HOVER FOR DETAILS"
-	local headTop = y -- the details popup sits right above the heading and grows upward
+	local head = "REWARDS \u{2022} " .. (if UserInputService.TouchEnabled then "TAP" else "HOVER") .. " FOR DETAILS"
 	label(info, {
 		Name = "RepeatHeading",
 		Text = head:gsub("\u{2022}", `<font color="{YELLOW_HEX}">\u{2022}</font>`),
@@ -666,11 +682,15 @@ function View:_buildRight(pnl)
 		strip.CanvasSize = UDim2.fromOffset(cols * (tw2 + tgap) - tgap + 2 * inset, 0)
 		strip.ZIndex = info.ZIndex + 1
 		-- Details popup (hover with a mouse, tap on a phone): lives on the panel so it floats over everything.
+		-- phones: the popup also covers the milestones column beside it, so its rows have room to stay at one size
+		local wide = L.h < 440
+		local tipX = if wide then L.midX - L.rightX + pad else pad
+		local tipOuter = if wide then L.rightX + rw - L.midX - 2 * pad else aw
 		local tip = Chrome.panel(pnl, {
 			Name = "RewardTip",
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromOffset(pad, headTop - 2),
-			Size = UDim2.fromOffset(aw, 0),
+			Position = UDim2.fromOffset(tipX, L.h - btnH - 12), -- bottom-anchored above SOLO / CO-OP: grows upward inside the panel
+			Size = UDim2.fromOffset(tipOuter, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			ZIndex = pnl.ZIndex + 30,
 			Visible = false,
@@ -684,7 +704,8 @@ function View:_buildRight(pnl)
 			PaddingRight = UDim.new(0, 10),
 		}, tip)
 		local list = make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, tip)
-		local tipW = aw - 20
+		local tipW = tipOuter - 20
+		local needed = 0 -- widest row of the popup being shown: the panel shrinks to it instead of leaving empty space on the right
 		local function tipRow(r, order: number, size: number)
 			local rowH = if tight then 24 else 28
 			-- one font size everywhere: a line too long for the popup breaks after the colon instead of shrinking
@@ -692,9 +713,41 @@ function View:_buildRight(pnl)
 			if measure(text, size) > avail * 0.95 then
 				text = string.gsub(text, ": ", ":\n", 1)
 			end
+			-- then wrap any line still too wide at its spaces, so every row keeps the same size as the Gems / Gold ones
+			local wrapped = {}
+			for line in string.gmatch(text, "[^\n]+") do
+				local cur = ""
+				for word in string.gmatch(line, "%S+") do
+					local try = if cur == "" then word else cur .. " " .. word
+					if cur ~= "" and measure(try, size) > avail * 0.95 then
+						table.insert(wrapped, cur)
+						cur = word
+					else
+						cur = try
+					end
+				end
+				table.insert(wrapped, cur)
+			end
+			text = table.concat(wrapped, "\n")
+			for _, line in wrapped do
+				needed = math.max(needed, rowH + 4 + measure(line, size) + 8)
+			end
 			local lines = select(2, string.gsub(text, "\n", "")) + 1
 			local top = rowH + (lines - 1) * (size + 2) -- the header (icon + text); a Pay row adds one line of skull icons below
-			local rh = top + (if r.Pay then rowH else 0)
+			-- The Pay icons start at the popup's left edge and wrap onto another line when a row is too wide for it.
+			local isz = rowH - 2
+			local placed, px, py = {}, 0, 0
+			for _, seg in r.Pay or {} do
+				local w = math.ceil(measure(seg.Text, size)) + 4
+				local need = isz + 2 + w
+				if px > 0 and px + need > tipW then
+					px, py = 0, py + rowH
+				end
+				table.insert(placed, { seg = seg, x = px, y = py, w = w })
+				px += need + 10
+				needed = math.max(needed, px - 10)
+			end
+			local rh = top + (if r.Pay then py + rowH else 0)
 			local row = make("Frame", {
 				Name = "Row",
 				BackgroundTransparency = 1,
@@ -726,33 +779,29 @@ function View:_buildRight(pnl)
 				Stroke = 2,
 				Z = tip.ZIndex + 2,
 			})
-			local x = rowH + 4
-			for _, seg in r.Pay or {} do
-				local isz = rowH - 2
+			for _, p in placed do
 				make("ImageLabel", {
 					Name = "PayIcon",
 					BackgroundTransparency = 1,
-					Image = ICON[seg.Icon] or "",
+					Image = ICON[p.seg.Icon] or "",
 					ScaleType = Enum.ScaleType.Fit,
 					Size = UDim2.fromOffset(isz, isz),
-					Position = UDim2.fromOffset(x, top + 1),
+					Position = UDim2.fromOffset(p.x, top + 1 + p.y),
 					ZIndex = tip.ZIndex + 2,
 				}, row)
-				local w = math.ceil(measure(seg.Text, size)) + 4
 				label(row, {
 					Name = "PayText",
-					Text = seg.Text,
+					Text = p.seg.Text,
 					H = rowH,
 					Size = size,
 					Fixed = true,
 					AX = 0,
-					X = x + isz + 2,
-					Y = top + rowH / 2,
-					W = w,
+					X = p.x + isz + 2,
+					Y = top + p.y + rowH / 2,
+					W = p.w,
 					Stroke = 2,
 					Z = tip.ZIndex + 2,
 				})
-				x += isz + 2 + w + 10
 			end
 		end
 		local tipToken = 0
@@ -768,11 +817,11 @@ function View:_buildRight(pnl)
 				end
 			end
 			list.Parent = tip
-			tip.Position = UDim2.fromOffset(pad, headTop - 2 - info.CanvasPosition.Y) -- follows the Info scroll
+			needed = measure(t.Tip.Title, 16)
 			label(tip, {
 				Name = "Title",
 				Text = t.Tip.Title,
-				Size = if tight then 14 else 16,
+				Size = 16,
 				Min = 9,
 				AX = 0,
 				X = 0,
@@ -782,10 +831,11 @@ function View:_buildRight(pnl)
 				Stroke = 2,
 			}).LayoutOrder =
 				0
-			local size = if tight then 13 else 15
+			local size = 15
 			for n, r in t.Tip.Rows do
 				tipRow(r, n, size)
 			end
+			tip.Size = UDim2.fromOffset(math.clamp(needed + 24, 140, tipOuter), 0)
 			tip.Visible = true -- stays until the mouse leaves or something else is pressed
 		end
 		-- A press anywhere closes it; a tile's own Activated (fires on release) then reopens it for that tile.

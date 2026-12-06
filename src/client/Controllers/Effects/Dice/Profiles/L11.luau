@@ -9,6 +9,7 @@
 local L11 = {}
 
 local PALE, GOLD, DEEP = "#FFE9A0", "#FFD34D", "#8A6414"
+local AMB = "#D9951A" -- saturated head tint (no cream add-up)
 local RAMP = { PALE, GOLD, GOLD } -- cores, sparks, coins
 local HEAT = { GOLD, GOLD, DEEP } -- glows end dark gold
 local SMOKE = { "#6A6A72", "#4A4A52", "#2A2E36" }
@@ -258,7 +259,7 @@ L11.beats = {
 		dur_ms = 4000,
 		loop = true,
 		layers = {
-			em("idle_rim_glow", "GLOW", "SoftGlow", "low", 0, 4000, 2.8, RAMP, "easeInOut", "pulse", {
+			em("idle_rim_glow", "GLOW", "SoftGlow", "low", 0, 4000, 2.8, HEAT, "easeInOut", "pulse", {
 				count = 2,
 				rate = 6,
 				lifetime = 2,
@@ -342,7 +343,7 @@ L11.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
 			}),
 			glow("fire_glow", "low", 0, 150, 2.2, { att_offset = { 0, 1, 0 } }),
-			em("fire_flare", "FLASH", "SoftGlow", "low", 70, 100, 2.2, RAMP, "easeOut", "decay", {
+			em("fire_flare", "FLASH", "SoftGlow", "low", 70, 100, 1.6, RAMP, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.1,
 				size_start = 1.0,
@@ -351,50 +352,71 @@ L11.beats = {
 			}),
 		},
 	},
-	-- Flight (300): aimed Spike wedge + glow ride the bolt (locked), a soft Streak stays behind (unlocked, Back, offset), embers shed.
+	-- Flight: solid gold arrow-head (Chip wedge, bigger) + glow ride the bolt (locked), a fat gold Streak tail stays behind
+	-- (unlocked, Back), world-space specks leave a dotted gold line. Windows 0 -> 450. Non-spark sizes <= 1.5 (head-size
+	-- rule, Layers.travelScale) so the wedge is not shrunk; the 2.8-stud tail is a long streak, not a bigger sprite.
 	flight = {
-		dur_ms = 300,
+		dur_ms = 450,
 		layers = {
-			em("flight_wedge", "CORE", "Spike", "low", 0, 300, 1.2, { PALE, GOLD, GOLD }, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.12,
-				size_start = 1.0,
-				speed_range = { 1, 3 },
-				spread = 3,
-				emit_dir = "Back",
-				squash = -0.6,
-				orient = "VelocityParallel",
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.4, HEAT, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.22,
-				size_start = 1.3,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.45, 0.6, 1),
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 300, 1.2, { PALE, GOLD, DEEP }, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.12,
-				att_offset = { 0, 0, 1.0 },
-				emit_dir = "Back",
-				speed_range = { 1, 3 },
-				spread = 5,
-				squash = -0.5,
+			em("flight_wedge", "CORE", "Chip", "low", 0, 450, 0.9, { AMB, AMB, AMB }, "snap", "linearOut", {
+				count = 1,
+				rate = 40,
+				lifetime = 0.15,
+				size_start = 0.95,
+				squash = -0.85,
+				speed_range = { 0.3, 0.8 },
+				spread = 2,
+				emit_dir = "Front",
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				locked_to_part = true,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 			}),
-			em("flight_specks", "SPARKS", "Ember", "full", 0, 300, 0.4, RAMP, "linearOut", "linearOut", {
-				rate = 14,
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 450, 1.5, { AMB, AMB, DEEP }, "snap", "linearOut", {
+				count = 1,
+				rate = 24,
 				lifetime = 0.22,
-				speed_range = { 1, 3 },
-				spread = 35,
-				emit_dir = "Back",
-				locked_to_part = false,
-				rot = { 0, 360 },
+				size_start = 0.9,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.5, 0.6, 1),
 			}),
+			em("flight_trail", "TRAIL", "Streak", "low", 0, 450, 1.5, { GOLD, GOLD, DEEP }, "linearOut", "linearOut", {
+				count = 1,
+				rate = 60,
+				lifetime = 0.6,
+				size_start = 3.0,
+				att_offset = { 0, 0, 0.5 },
+				emit_dir = "Back",
+				speed_range = { 3, 6 },
+				spread = 4,
+				squash = -0.2,
+				orient = "VelocityParallel",
+				aim = true,
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
+			}),
+			em(
+				"flight_specks",
+				"SPARKS",
+				"Ember",
+				"full",
+				0,
+				450,
+				0.8,
+				{ GOLD, GOLD, DEEP },
+				"linearOut",
+				"linearOut",
+				{
+					count = 3,
+					rate = 40,
+					lifetime = 0.8,
+					size_start = 0.8,
+					speed_range = { 0.2, 0.8 },
+					spread = 35,
+					emit_dir = "Back",
+					locked_to_part = false,
+					rot = { 0, 360 },
+				}
+			),
 		},
 	},
 	hit = {

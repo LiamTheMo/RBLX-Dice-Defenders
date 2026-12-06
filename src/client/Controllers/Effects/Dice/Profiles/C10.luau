@@ -53,22 +53,16 @@ local STEELR = { SHI, STEEL, SDARK } -- steel body
 local DARKSTEEL = { STEEL, SDARK, SDARK } -- chain bits trailing behind: no pale colour
 local DUSTY = { SMOKE, SMID, SDK } -- smoke: light over a dark underlayer
 local FLASH = { SHI, STEEL } -- hit flash (steel, not white)
-local LIMEGLOW = { LIME, GREEN, GREEN }
+local LIMEGLOW = { LIME, LIME, GREEN }
 
--- Impact: steel flash + lime ripple, streak spikes, shed chain links, short dust. k grows the whole hit.
-local function hit(sfx: string, durMs: number, k: number, spikes: number, links: number, dust: number, speed: number)
+-- Impact (sheet): steel-white spiky burst + short dust only; no green and no ring on a normal hit. k grows the whole hit.
+local function hit(sfx: string, durMs: number, k: number, spikes: number, dust: number, speed: number)
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 2.2 * k, FLASH, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 90, 2.2 * k, FLASH, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.14,
-				neon = true,
-			}),
-			em("hit_ring" .. sfx, "FLASH", "Ripple", "full", 0, 220, 2.6 * k, LIMER, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.22,
-				att_offset = { 0, 1, 0 },
 				neon = true,
 			}),
 			em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 300, 1.6 * k, STEELR, "linearOut", "linearOut", {
@@ -79,17 +73,6 @@ local function hit(sfx: string, durMs: number, k: number, spikes: number, links:
 				squash = -0.6,
 				orient = "VelocityParallel",
 				neon = true,
-			}),
-			em("hit_links" .. sfx, "SPARKS", "ChainLink", "full", 0, 300, 0.9 * k, DARKSTEEL, "snap", "linearOut", {
-				count = links,
-				lifetime = 0.3,
-				speed_range = { speed * 0.3, speed * 0.7 },
-				spread = 180,
-				accel = { 0, -12, 0 },
-				drag = 2,
-				rot = { 0, 360 },
-				rot_speed = { -300, 300 },
-				neon = false,
 			}),
 			em(
 				"hit_smoke_dust" .. sfx,
@@ -146,15 +129,6 @@ C10.beats = {
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("idle_links", "SPARKS", "ChainLink", "full", 0, 2000, 0.7, DARKSTEEL, "pulse", "pulse", {
-				rate = 3,
-				lifetime = 0.9,
-				speed = 0.5,
-				spread = 90,
-				rot = { 0, 360 },
-				rot_speed = { -90, 90 },
-				neon = false,
-			}),
 		},
 	},
 	fire = {
@@ -200,75 +174,88 @@ C10.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			-- steel bolt head + lime halo ride the projectile; a chain of links and an aimed lime streak trail behind
-			em(
-				"flight_head_chain",
-				"CORE",
-				"SoftGlow",
-				"low",
-				0,
-				400,
-				2.0,
-				{ LIME, GREEN, GREEN }, -- soft lime orb, not a grey disc
-				"snap",
-				"linearOut",
-				{
-					rate = 30,
-					lifetime = 0.2,
-					locked_to_part = true,
-					squash = 0,
-					alpha_keys = { { 0, 0.35 }, { 0.7, 0.5 }, { 1, 1 } }, -- no white hot spot
-					neon = false,
-				}
-			),
-			em("flight_halo", "CORE", "SoftGlow", "full", 0, 400, 2.0, LIMEGLOW, "snap", "linearOut", {
-				rate = 18,
-				lifetime = 0.25,
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			em("flight_head_chain", "CORE", "HardGlow", "low", 0, 400, 1.44, STEELR, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.2,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				squash = 0,
+				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_chain", "TRAIL", "ChainLink", "full", 0, 400, 2.0, DARKSTEEL, "snap", "linearOut", {
-				rate = 18,
+			-- pointed steel spear tip: short fat Streak aimed along the flight
+			em("flight_tip", "CORE", "Streak", "full", 0, 400, 1.44, { STEEL, STEEL, SDARK }, "snap", "linearOut", {
+				count = 1,
+				rate = 30,
+				lifetime = 0.1,
+				att_offset = { 0, 0, -0.3 },
+				locked_to_part = true,
+				aim = true,
+				emit_dir = "Front",
+				speed = 8,
+				spread = 0,
+				squash = 0.1,
+				orient = "VelocityParallel",
+				alpha_keys = { { 0, 0.05 }, { 0.5, 0.1 }, { 1, 0.3 } },
+				neon = false,
+			}),
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 400, 3.4, LIMEGLOW, "snap", "linearOut", {
+				count = 1,
+				rate = 14,
 				lifetime = 0.25,
 				locked_to_part = true,
-				emit_dir = "Back", -- links hang right behind the head
-				speed_range = { 2, 4 },
-				spread = 20,
-				size_keys = { { 0, 2.0 }, { 1, 1.0 } },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.5 } },
+				neon = false,
+			}),
+			em("flight_chain", "SPARKS", "ChainLink", "full", 0, 400, 1.5, DARKSTEEL, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.1,
+				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 0.5, 1 },
+				spread = 15,
+				size_keys = { { 0, 1.5 }, { 1, 0.9 } },
 				rot = { 0, 360 },
 				rot_speed = { -200, 200 },
 				neon = false,
 			}),
 			em(
 				"flight_streak",
-				"TRAIL",
+				"SPARKS",
 				"Streak",
 				"low",
 				0,
 				400,
-				3.2,
+				4.2,
 				{ LIME, GREEN, DEEP },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 30,
-					lifetime = 0.3,
-					speed_range = { 0.5, 1.5 },
+					count = 1,
+					rate = 26,
+					lifetime = 0.35,
+					size_keys = { { 0, 4.2 }, { 1, 3.4 } },
+					locked_to_part = true,
+					att_offset = { 0, 0, 2.3 },
+					speed_range = { 1.5, 3 },
 					spread = 5,
-					squash = -0.5,
+					squash = -0.4,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Back",
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.1 }, { 0.7, 0.25 }, { 1, 0.4 } },
 					neon = true,
 				}
 			),
 			em("flight_shed", "SPARKS", "ChainLink", "full", 0, 400, 1.0, DARKSTEEL, "snap", "linearOut", {
-				rate = 12,
-				lifetime = 0.2,
+				count = 1,
+				rate = 20,
+				lifetime = 0.07,
 				emit_dir = "Back",
-				speed_range = { 1, 3 },
+				speed_range = { 0.5, 1.5 },
 				spread = 40,
 				rot = { 0, 360 },
 				rot_speed = { -300, 300 },
@@ -277,9 +264,9 @@ C10.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 8, 4, 2, 15),
-		heavy = hit("_heavy", 450, 1.4, 11, 5, 3, 12),
-		boss = hit("_boss", 500, 2.6, 14, 6, 3, 11),
+		normal = hit("", 400, 1, 10, 2, 15),
+		heavy = hit("_heavy", 450, 1.4, 14, 3, 12),
+		boss = hit("_boss", 500, 2.6, 18, 3, 11),
 	},
 	ability = {
 		{
@@ -287,7 +274,7 @@ C10.beats = {
 			name = "root",
 			dur_ms = 1800,
 			layers = {
-				em("proc_wrap", "RING", "RingDash", "low", 0, 450, 4.6, LIMER, "easeIn", "linearOut", {
+				em("proc_wrap", "RING", "RingDash", "low", 0, 450, 3.4, LIMER, "easeIn", "linearOut", {
 					count = 1,
 					lifetime = 0.45,
 					rot = { 11, 37 },
@@ -301,7 +288,7 @@ C10.beats = {
 					neon = true,
 				}),
 				em("proc_wrap_links", "RING", "ChainLink", "full", 0, 400, 0.9, DARKSTEEL, "snap", "linearOut", {
-					count = 8,
+					count = 4,
 					lifetime = 0.4,
 					speed_range = { 5, 8 },
 					shape = "Disc",
@@ -527,35 +514,12 @@ C10.beats = {
 				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("merge_dash", "RING", "RingDash", "full", 0, 350, 3.4, LIMER, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.35,
-				rot = { 11, 37 },
-				rot_speed = { 90, 300 },
-				att_offset = { 0, 1.3, 0 },
-				neon = true,
-			}),
 			em("merge_stars", "SPARKS", "Star4", "low", 0, 300, 0.7, LIMER, "linearOut", "linearOut", {
 				count = 6,
 				lifetime = 0.3,
 				speed_range = { 3, 7 },
 				spread = 180,
 				rot = { 0, 70 },
-				neon = true,
-			}),
-			em("merge_links", "SPARKS", "ChainLink", "full", 0, 350, 0.8, DARKSTEEL, "snap", "linearOut", {
-				count = 4,
-				lifetime = 0.3,
-				speed_range = { 2, 5 },
-				spread = 180,
-				rot = { 0, 360 },
-				rot_speed = { -300, 300 },
-				neon = false,
-			}),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.0, LIMEGLOW, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.3,
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
 		},

@@ -8,7 +8,8 @@
 -- Not expressible: a per-emitter speed range on aimed lanes; the spike fan is two emitters (att_angles pitch +-20).
 local C03 = {}
 
-local HI, MID, BASE, DEEP, WHITE = "#FFC34D", "#F57C00", "#B8734A", "#7A4A2A", "#FFFFFF"
+local HI, MID, BASE, DEEP, WHITE = "#FFC34D", "#F57C00", "#B8734A", "#7A4A2A", "#FFF3D9"
+local SPIKE = { HI, HI, HI } -- flight spikes stay gold (RAMP ends copper = salmon)
 local RAMP = { HI, MID, BASE } -- gold -> orange -> copper body
 local EMBER = { MID, BASE, DEEP } -- chunks / dark under-layer
 local GLINT = { WHITE, HI, MID }
@@ -73,7 +74,16 @@ local function em(
 end
 
 -- The one accent mesh: the hammer head (longest side = size studs).
-local function hammer(id: string, tier: string, at: number, dur: number, size: number, color: string, alphaC: string)
+local function hammer(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	color: string,
+	alphaC: string,
+	over: { [string]: any }?
+)
 	return layer(
 		"mesh",
 		id,
@@ -86,7 +96,7 @@ local function hammer(id: string, tier: string, at: number, dur: number, size: n
 		{ color },
 		"backOut",
 		alphaC,
-		{ mesh = "Fx_C03_Hammer", roll = -30 }
+		{ mesh = "Fx_C03_Hammer", roll = -30, neon = if over then over.neon else nil }
 	)
 end
 
@@ -106,21 +116,14 @@ local function hit(
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 60, 2 * k, { HI, WHITE, HI }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 40, 2 * k, { HI, WHITE, HI }, "easeOut", "decay", {
 				count = 1,
-				lifetime = 0.1,
+				lifetime = 0.05,
 				size_start = 1.2 * k,
 				rot = { 0, 22 }, -- never axis-aligned
 				neon = true,
 			}),
-			em("hit_glow" .. sfx, "FLASH", "SoftGlow", "full", 0, 240, 5 * k, RAMP, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.22,
-				size_start = 2.6 * k,
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
-			hammer("hit_core" .. sfx, "low", 0, coreMs, 2.4 * k, HI, "linearOut"),
+			hammer("hit_core" .. sfx, "low", 0, coreMs, 1.2 * k, MID, "linearOut", { neon = false }), -- sheet: amber hammer 1.2 studs, 0-120 ms
 			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 280, 3.6 * k, { HI, HI, HI }, "snap", "linearOut", {
 				count = shards,
 				lifetime = 0.3,
@@ -225,78 +228,96 @@ C03.beats = {
 		-- Round head + halo + two short forward spikes riding the projectile (locked), copper embers behind, aimed trail.
 		dur_ms = 400,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 7, { MID, MID, BASE }, "snap", "linearOut", {
-				size_start = 5,
-				rate = 30,
-				lifetime = 0.2,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_halo", "CORE", "SoftGlow", "full", 0, 400, 4.6, { HI, MID, BASE }, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.25,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_spike", "CORE", "Spike", "full", 0, 400, 3.6, RAMP, "snap", "linearOut", {
-				rate = 14,
-				lifetime = 0.15,
-				locked_to_part = true,
-				aim = true,
-				emit_dir = "Front",
-				speed = 8,
-				spread = 0,
-				squash = -0.1,
-				orient = "VelocityParallel",
-				att_angles = { -20, 0, 0 }, -- fan up
-				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_spike2", "CORE", "Spike", "full", 0, 400, 3, RAMP, "snap", "linearOut", {
-				rate = 14,
-				lifetime = 0.15,
-				locked_to_part = true,
-				aim = true,
-				emit_dir = "Front",
-				speed = 8,
-				spread = 0,
-				squash = -0.1,
-				orient = "VelocityParallel",
-				att_angles = { 20, 0, 0 }, -- fan down (shorter: unequal)
-				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_streak", "TRAIL", "Streak", "low", 0, 400, 7.8, { HI, HI, MID }, "linearOut", "linearOut", {
-				rate = 28,
-				lifetime = 0.3,
-				speed_range = { 0.5, 1.5 },
-				spread = 5,
-				squash = -0.15,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back", -- world-space trail, not locked (a locked layer has no trail)
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_embers", "SPARKS", "Ember", "full", 0, 400, 1.0, EMBER, "snap", "linearOut", {
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.44, { HI, HI, HI }, "snap", "linearOut", {
+				count = 1,
 				rate = 12,
 				lifetime = 0.2,
 				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 0.4 } },
+				neon = true,
+			}),
+			-- amber glossy body (~1.2 studs visible) + bright halo
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 400, 4.6, { HI, MID, MID }, "snap", "linearOut", {
+				count = 1,
+				rate = 10,
+				lifetime = 0.25,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_spike", "CORE", "Streak", "full", 0, 400, 1.4, SPIKE, "snap", "linearOut", {
+				count = 1,
+				rate = 12,
+				att_offset = { 0, 0, -0.28 },
+				lifetime = 0.2,
+				locked_to_part = true,
+				aim = true,
+				emit_dir = "Front",
+				speed = 8,
+				spread = 0,
+				squash = -0.4,
+				orient = "VelocityParallel",
+				att_angles = { -20, 0, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.2 } },
+				neon = true,
+			}),
+			em("flight_spike3", "CORE", "Streak", "full", 0, 400, 1.3, SPIKE, "snap", "linearOut", {
+				count = 1,
+				rate = 12,
+				att_offset = { 0, 0, -0.26 },
+				lifetime = 0.2,
+				locked_to_part = true,
+				aim = true,
+				emit_dir = "Front",
+				speed = 8,
+				spread = 0,
+				squash = -0.4,
+				orient = "VelocityParallel",
+				att_angles = { 0, 0, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.2 } },
+				neon = true,
+			}),
+			em("flight_spike2", "CORE", "Streak", "full", 0, 400, 1.2, SPIKE, "snap", "linearOut", {
+				count = 1,
+				rate = 12,
+				att_offset = { 0, 0, -0.24 },
+				lifetime = 0.2,
+				locked_to_part = true,
+				aim = true,
+				emit_dir = "Front",
+				speed = 8,
+				spread = 0,
+				squash = -0.4,
+				orient = "VelocityParallel",
+				att_angles = { 20, 0, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.2 } },
+				neon = true,
+			}),
+			em("flight_streak", "SPARKS", "Streak", "low", 0, 400, 4.5, { HI, HI, MID }, "linearOut", "linearOut", {
+				size_keys = { { 0, 4.5 }, { 1, 3.6 } },
+				count = 1,
+				rate = 30,
+				lifetime = 0.35,
+				locked_to_part = true,
+				att_offset = { 0, 0, 2.5 },
+				speed_range = { 1.5, 3 },
+				spread = 5,
+				squash = -0.3,
+				orient = "VelocityParallel",
+				aim = true,
 				emit_dir = "Back",
-				speed_range = { 2, 4 },
-				spread = 25,
-				rot = { 0, 360 },
+				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 280, 8, 3, 4, 9),
-		heavy = hit("_heavy", 450, 1.25, 320, 10, 4, 5, 6),
-		boss = hit("_boss", 500, 1.7, 400, 12, 5, 6, 5),
+		normal = hit("", 400, 1, 120, 8, 3, 4, 9),
+		heavy = hit("_heavy", 450, 1.25, 140, 10, 4, 5, 6),
+		boss = hit("_boss", 500, 1.7, 160, 12, 5, 6, 5),
 	},
 	ability = {
 		{
@@ -392,7 +413,7 @@ C03.beats = {
 					"Crack",
 					0,
 					900,
-					30,
+					8,
 					{ HI, MID },
 					"outCubic",
 					"linearOut",

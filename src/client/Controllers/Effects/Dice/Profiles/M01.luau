@@ -203,13 +203,13 @@ end
 -- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Normal keeps the drawn six (flash, star, ghost, glow, motes, smoke, no ring);
 -- heavy / boss swap the motes for a flat violet ring (the note drops the motes there) and drop the light + nudge (cap).
 local function hit(sfx: string, durMs: number, k: number, withRing: boolean)
-	local ghostMs = math.floor(260 + 50 * (k - 1) + 0.5)
+	local ghostMs = math.floor(300 + 50 * (k - 1) + 0.5)
 	local gs = if k > 1.5 then 4.4 elseif k > 1 then 3.2 else 2.6
 	local gl = if k > 1.5 then 6.8 elseif k > 1 then 6.2 else 4.5
 	local layers = {
 		flash("hit_flash" .. sfx, 0, 90, 2.6 * k),
 		star("hit_star" .. sfx, "CORE", "low", 0, 100, (if k > 1.5 then 2.8 elseif k > 1 then 1.9 else 1.6)),
-		star("hit_ghost" .. sfx, "CORE", "full", 40, ghostMs, gs, {
+		star("hit_ghost" .. sfx, "CORE", "full", 0, ghostMs, gs, {
 			size_keys = { { 0, 0.5 * gs }, { 0.35, gs }, { 1, 1.05 * gs } },
 			rot = { 14, 44 },
 			rot_speed = { 15, 40 },
@@ -268,11 +268,12 @@ local function sing(phase: string)
 					"low",
 					0,
 					400,
-					3.6,
+					3.0,
 					{ VIO, VIO, IND },
 					{ att_offset = at, alpha_keys = SOFT(0.65, 0.55, 1) }
 				),
 				star("sing_crown", "CORE", "low", 0, 400, 1.4, { att_offset = { 0, 1.2, 0 } }),
+				tx("sing_5x_start", 0, 400, "5x", PINK, "die", 0.8),
 				ring("sing_rim", "full", 0, 400, 1.6, 4.4, RIM, { att_offset = at }),
 			},
 		}
@@ -341,7 +342,7 @@ M01.beats = {
 			light("idle_light", "full", 0, 2000, 5.0, 0.45, "pulse"),
 			em("idle_orbit", "RING", "RingThin", "low", 0, 2000, 4.5, { VIO, LILAC, PINK }, "linearOut", "snap", {
 				count = 1,
-				rate = 3,
+				rate = 6,
 				lifetime = 2,
 				size_start = 4.5,
 				flat = true,
@@ -418,42 +419,49 @@ M01.beats = {
 	flight = {
 		dur_ms = 300,
 		layers = {
-			em("flight_star", "CORE", "Star4", "low", 0, 300, 1.8, RAMP, "snap", "linearOut", {
-				rate = 45,
-				lifetime = 0.12,
-				size_start = 1.6,
-				locked_to_part = true,
-				rot = { 8, 38 },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.8, GLOWC, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.2,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
-			}),
-			em("flight_streak", "TRAIL", "Streak", "low", 0, 300, 2.6, RAMP, "linearOut", "linearOut", {
+			em("flight_star", "CORE", "Sparkle4", "low", 0, 300, 1.44, RAMP, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
-				lifetime = 0.3,
+				lifetime = 0.12,
+				size_start = 1.44,
+				locked_to_part = true,
+				rot = { 15, 15 },
+				rot_speed = { 90, 90 },
+				alpha_keys = { { 0, 0.3 }, { 0.7, 0.4 }, { 1, 1 } },
+			}),
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 3.4, GLOWC, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.2,
+				size_start = 2.6,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.5, 0.6, 1),
+			}),
+			em("flight_streak", "SPARKS", "Streak", "low", 0, 300, 3.2, RAMP, "linearOut", "linearOut", {
+				count = 1,
+				rate = 50,
+				lifetime = 0.4,
 				speed_range = { 1, 3 },
 				spread = 4,
-				squash = -0.5,
+				squash = -0.8,
 				orient = "VelocityParallel",
 				aim = true,
+				att_offset = { 0, 0, 3.0 },
 				emit_dir = "Back",
-				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 			}),
-			em("flight_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 20,
-				lifetime = 0.3,
+			em("flight_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
+				count = 3,
+				rate = 36,
+				lifetime = 0.35,
 				speed_range = { 0.5, 2 },
 				spread = 25,
 				emit_dir = "Back",
 				squash = 0,
-				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
+				size_keys = { { 0, 0.8 }, { 1, 0.15 } },
+				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
 			}),
-			light("flight_light", "full", 0, 300, 6.0, 1.0, "easeInOut"),
+			light("flight_light", "full", 0, 300, 6.0, 0.5, "easeInOut"),
 		},
 	},
 	hit = {
@@ -489,7 +497,8 @@ M01.beats = {
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
 				}),
 				flash("crit_flash", 0, 160, 4.5),
-				light("crit_light", "full", 0, 250, 6.0, 1.4, "easeOut"),
+				-- sheet "123,456" damage label (60-900 ms): text comes from ctx.badgeText, none is sent yet (wiring list); replaces crit_light for the 6-layer cap
+				tx("crit_label", 60, 390, nil, PINK, "enemy", 1.2),
 				plain("crit_tint", "SCREEN", "screen", "full", 0, 300, { 0.25, 0.1, 0.25 }, { VIO }, "pulse", "pulse"),
 			},
 		},
@@ -497,9 +506,9 @@ M01.beats = {
 		-- cf that looks away from the die); the streaks fan from 8 to 24 studs/s so they trail the head.
 		{
 			name = "sweep",
-			dur_ms = 900,
+			dur_ms = 1600,
 			layers = {
-				em("sweep_star", "CORE", "Star4", "low", 0, 800, 2.4, RAMP, "linearOut", "linearOut", {
+				em("sweep_star", "CORE", "Star4", "low", 750, 800, 2.4, RAMP, "linearOut", "linearOut", {
 					count = 1,
 					lifetime = 0.9,
 					speed = 25,
@@ -515,7 +524,7 @@ M01.beats = {
 					"TRAIL",
 					"Streak",
 					"low",
-					0,
+					750,
 					800,
 					2.7,
 					{ LILAC, VIO, VIO },
@@ -532,7 +541,7 @@ M01.beats = {
 						alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
 					}
 				),
-				em("sweep_glow", "GLOW", "SoftGlow", "full", 0, 800, 3.0, GLOWC, "linearOut", "linearOut", {
+				em("sweep_glow", "GLOW", "SoftGlow", "full", 750, 800, 3.0, GLOWC, "linearOut", "linearOut", {
 					count = 1,
 					lifetime = 0.9,
 					speed = 25,
@@ -573,7 +582,7 @@ M01.beats = {
 				rot = { 8, 52 },
 				rot_speed = { -90, 90 },
 				size_keys = { { 0, 1.0 }, { 1, 0.5 } },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.6, 0.5 }, { 1, 1 } },
 			}),
 			flash("md_flash", 500, 120, 5.0),
 			ring("mb_ground_ring", "full", 0, 500, 0.8, 5.5, RIM, { lifetime = 0.5 }),

@@ -10,12 +10,12 @@
 -- Abilities: [1] proc (neighbour re-fire), [2] charge (Pq), [3] fan (beam per Pr.cells entry), [4] trigger (Pr.t accents).
 local L10 = {}
 
-local LAV, PINK, VIOLET, DEEP, CYAN = "#C9A8FF", "#FF8AF4", "#7C4DFF", "#2A1766", "#7FD8FF"
+local LAV, PINK, VIOLET, DEEP = "#C9A8FF", "#FF8AF4", "#7C4DFF", "#2A1766"
 local RAMP = { LAV, PINK, VIOLET } -- diamond / core / rays: pale lavender -> pink -> violet
 local HEAT = { PINK, VIOLET, DEEP } -- glow: ends deep violet so it reads on bright ground
 local RIM = { PINK, VIOLET, VIOLET } -- rings keep one bright SOFT stop
-local SPEC = { CYAN, PINK, VIOLET } -- spectrum glints
-local SMOKE = { "#6A5C94", "#4A4A6E", DEEP } -- grey-violet cloud
+local SPEC = { LAV, PINK, VIOLET } -- spectrum glints
+local SMOKE = { "#6A5C94", "#4A4A52", DEEP } -- grey-violet cloud
 
 L10.schema = 2
 L10.id = "L10"
@@ -354,47 +354,93 @@ L10.beats = {
 			}),
 		},
 	},
-	-- Flight (340): faceted diamond head + violet bloom ride the orb (locked), a soft streak stays behind (unlocked, Back,
-	-- offset one half-length), spectrum motes trail off. Live ~25.
+	-- Flight: horizontal faceted diamond (Chip, long axis along travel) + white-hot pink centre + bright pink bloom ride the orb
+	-- (locked), a fat soft streak stays behind (unlocked, Back, joined to the body), pink sparkles shed behind. Windows 0 -> 500.
+	-- Non-spark sizes <= 1.5 (head-size rule, Layers.travelScale).
 	flight = {
-		dur_ms = 340,
+		dur_ms = 500,
 		layers = {
-			em("flight_core", "CORE", "Star4", "low", 0, 340, 1.35, RAMP, "snap", "linearOut", {
+			em("flight_core", "CORE", "Chip", "low", 0, 500, 1.4, { PINK, VIOLET, "#7C4DFF" }, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
 				lifetime = 0.15,
-				size_start = 1.2,
-				rot = { 8, 38 },
-				rot_speed = { -140, -70 },
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 340, 2.6, HEAT, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.25,
-				size_start = 1.4,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.45, 0.6, 1),
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 340, 2.2, { LAV, PINK, VIOLET }, "snap", "linearOut", {
-				count = 3,
-				rate = 60,
-				lifetime = 0.2,
-				att_offset = { 0, 0, 1.0 },
-				emit_dir = "Back",
-				speed_range = { 1, 3 },
-				spread = 5,
-				squash = -0.5,
+				size_start = 1.1,
+				squash = -0.7,
+				speed_range = { 0.3, 0.8 },
+				spread = 2,
+				emit_dir = "Front",
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				locked_to_part = true,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 			}),
-			rays("flight_sparks", "full", 0, 340, 0, 0.5, { 1, 3 }, {
-				rate = 16,
+			-- white-hot centre: a small bright-tint bead (no white stop)
+			em(
+				"flight_hot",
+				"CORE",
+				"HardGlow",
+				"full",
+				0,
+				500,
+				0.6,
+				{ "#FF8AF4", "#FF8AF4", VIOLET },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 30,
+					lifetime = 0.15,
+					size_start = 0.6,
+					squash = 0,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.8 }, { 0.7, 0.8 }, { 1, 1 } },
+				}
+			),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 500, 1.5, { PINK, PINK, VIOLET }, "snap", "linearOut", {
+				count = 1,
+				rate = 24,
 				lifetime = 0.25,
+				size_start = 1.1,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.4, 0.55, 1),
+			}),
+			em(
+				"flight_trail",
+				"TRAIL",
+				"Streak",
+				"low",
+				0,
+				500,
+				2.2,
+				{ PINK, PINK, VIOLET },
+				"linearOut",
+				"linearOut",
+				{
+					count = 1,
+					rate = 60,
+					lifetime = 0.25,
+					size_start = 2.2,
+					att_offset = { 0, 0, 0.5 },
+					emit_dir = "Back",
+					speed_range = { 1, 3 },
+					spread = 3,
+					squash = -0.3,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
+				}
+			),
+			-- pink sparkles shed behind (the Spike rays were hair-thin and read as rays, not shimmer)
+			em("flight_sparks", "SPARKS", "Sparkle4", "full", 0, 500, 0.7, SPEC, "linearOut", "linearOut", {
+				count = 1,
+				rate = 24,
+				lifetime = 0.3,
+				size_start = 0.7,
+				speed_range = { 1, 3 },
 				spread = 35,
 				emit_dir = "Back",
-				locked_to_part = true,
-				spectrum = true,
+				rot = { 8, 52 },
+				rot_speed = { -90, 90 },
 			}),
 		},
 	},
@@ -571,7 +617,7 @@ L10.beats = {
 		start = {
 			dur_ms = 800,
 			layers = {
-				tx("lock_time", 0, 800, nil, CYAN, "die", 0.8), -- "N s": the server lock window (ctx.badgeText)
+				tx("lock_time", 0, 800, nil, PINK, "die", 0.8), -- "N s": the server lock window (ctx.badgeText)
 				ring("lock_plate", "low", 0, 250, 1.45, 2),
 				rays(
 					"lock_motes",

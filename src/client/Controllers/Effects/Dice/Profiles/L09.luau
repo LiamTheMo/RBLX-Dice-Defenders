@@ -9,6 +9,7 @@
 local L09 = {}
 
 local PALE, GLOW, BODY = "#D9E6FF", "#5CC8FF", "#1B4FA0"
+local RED = "#E5484D" -- only the boss-bounce X marker (the sheet draws it red)
 local RAMP = { PALE, GLOW, GLOW } -- cores, stars, sparks
 local HEAT = { GLOW, GLOW, BODY } -- glows end deep blue so they read on bright ground
 local LINE = { PALE, GLOW, GLOW } -- streaks
@@ -99,6 +100,24 @@ local function em(
 end
 
 -- Non-emitter layer (decal, beam, light, screen): size = size_studs.
+-- Floating text label (schema-2 text layer): ctx.badgeText (server value) wins, else the static sheet string.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function plain(
 	id: string,
 	role: string,
@@ -305,7 +324,7 @@ local function hit(kind: string): { [string]: any }
 			layers = {
 				flash("hit_flash", 0, 50, 2.0),
 				star("hit_core", "low", 0, 160, 2.0),
-				dc("hit_ring", "RING", "HexMark", "full", 0, 300, 2.6, "linearOut"),
+				dc("hit_ring", "RING", "HexMark", "full", 0, 300, 3.4, "linearOut"),
 				glow("hit_glow", "low", 0, 300, 3.0, HEAT),
 			},
 		}
@@ -419,53 +438,68 @@ L09.beats = {
 	},
 	-- Flight (200): aimed core streak + steady bead ride the head (locked), halo locked; trail and glints stay behind (Back).
 	flight = {
-		dur_ms = 200,
+		dur_ms = 500,
 		layers = {
-			em("flight_core", "CORE", "Streak", "low", 0, 200, 2.4, { PALE, GLOW, GLOW }, "easeOut", "linearOut", {
-				rate = 45,
-				lifetime = 0.14,
+			em("flight_core", "CORE", "Streak", "low", 0, 500, 1.8, { GLOW, GLOW, GLOW }, "easeOut", "linearOut", {
+				rate = 80,
+				lifetime = 0.25,
 				size_start = 1.4,
 				speed = { 0.3, 0.8 },
 				spread = 4,
-				squash = -0.4,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Front",
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_head", "CORE", "HardGlow", "full", 0, 200, 0.9, RAMP, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.2,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 200, 2.6, { GLOW, GLOW, BODY }, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.35,
-				speed = { 1, 3 },
-				spread = 4,
-				squash = -0.5,
+				squash = -0.3,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Back",
-				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+				att_offset = { 0, 0, 0.6 },
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 200, 2.2, HEAT, "linearOut", "linear", {
+			em("flight_head", "CORE", "HardGlow", "full", 0, 500, 1.1, { PALE, PALE, PALE }, "snap", "linearOut", {
+				rate = 40,
+				count = 1,
+				lifetime = 0.2,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.05 }, { 0.7, 0.1 }, { 1, 1 } },
+				neon = false,
+			}),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				500,
+				2.6,
+				{ GLOW, GLOW, BODY },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 90,
+					lifetime = 0.45,
+					speed = { 1, 3 },
+					spread = 4,
+					squash = -0.35,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Back",
+					att_offset = { 0, 0, 0.5 },
+					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+				}
+			),
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 500, 2.2, HEAT, "linearOut", "linear", {
 				rate = 20,
 				lifetime = 0.2,
 				size_start = 1.2,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.5, 0.65, 1),
 			}),
-			sparks("flight_glint", "full", 0, 200, 0, { 1.5, 3.5 }, 0.25, {
-				rate = 14,
+			sparks("flight_glint", "full", 0, 500, 3, { 1.5, 3.5 }, 0.4, {
+				rate = 30,
 				spread = 40,
 				emit_dir = "Back",
 			}),
-			light("flight_light", "full", 0, 200, 3.0, 0.6, "easeInOut", "projectile"),
+			light("flight_light", "full", 0, 500, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
 	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },
@@ -507,6 +541,7 @@ L09.beats = {
 				}),
 				flash("rip_arrive", 150, 80, 1.6, { att_offset = { 0, 1, 0 } }),
 				hex("rip_ring", "full", 150, 350, 2.4, { count = 1, lifetime = 0.35, size_start = 1.0 }),
+				tx("rip_share", 150, 450, "15%", PALE, "enemy", 0.8), -- sheet badge; ctx.badgeText wins
 			},
 		},
 		-- 3 boss_bounce: a Boss is never linked: a bead goes out, flashes with a ring, and comes back (cf = hit point).
@@ -523,6 +558,38 @@ L09.beats = {
 					att_offset = { 0, 1, 0 },
 				}),
 				flash("bnc_flash", 150, 90, 2.4, { att_offset = { 0, 1, 0 } }),
+				em(
+					"bnc_x_a",
+					"CORE",
+					"Streak",
+					"full",
+					0,
+					300,
+					1.4,
+					{ RED, RED, RED },
+					"outCubic",
+					"linearOut",
+					{ -- sheet: red X at the boss edge
+						count = 1,
+						lifetime = 0.3,
+						squash = -0.8,
+						rot = { 40, 50 },
+						speed = 0.01,
+						spread = 0,
+						att_offset = { 0, 1, 0 },
+						alpha_keys = SOFT(0.2, 0.3, 1),
+					}
+				),
+				em("bnc_x_b", "CORE", "Streak", "full", 0, 300, 1.4, { RED, RED, RED }, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.3,
+					squash = -0.8,
+					rot = { 130, 140 },
+					speed = 0.01,
+					spread = 0,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = SOFT(0.2, 0.3, 1),
+				}),
 				em(
 					"bnc_ring",
 					"RING",
@@ -620,6 +687,7 @@ L09.beats = {
 					neon = true,
 				}),
 				flash("thin_arrive", 150, 80, 1.0, { att_offset = { 0, 1, 0 } }),
+				tx("thin_share", 150, 450, "7.5%", PALE, "enemy", 0.8), -- Brute half share
 			},
 		},
 	},

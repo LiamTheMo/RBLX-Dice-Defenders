@@ -88,6 +88,13 @@ function TutorialView.new(find, toast)
 		Radius = 14,
 		ZIndex = 4,
 	})
+	-- The little die sits on the card's left edge, a bit taller than the card.
+	local cardDie = UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = TutorialSprites.Die.Image,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 6,
+	}, card)
 	local cardText = Parts.text(card, { Name = "Text", Size = UDim2.fromScale(1, 1), TextSize = 28 })
 
 	-- The finish screen: shown once when the Gift stage ends (First Steps claimed); a tap anywhere closes it.
@@ -107,27 +114,57 @@ function TutorialView.new(find, toast)
 		AutoButtonColor = false,
 		Size = UDim2.fromScale(1, 1),
 	}, done)
-	local doneCard = Chrome.panel(doneHit, {
-		Name = "Card",
+	-- A 520x330 stage (design px) shrunk to fit small screens: a burst and the trophy rise out of the top of the card.
+	local stage = UiKit.make("Frame", {
+		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(520, 230),
+		Size = UDim2.fromOffset(520, 330),
+	}, doneHit)
+	local stageScale = UiKit.make("UIScale", {}, stage)
+	local function fitStage()
+		local s = doneHit.AbsoluteSize
+		stageScale.Scale = math.clamp(math.min(s.Y / 350, (s.X - 16) / 520), 0.3, 1)
+	end
+	doneHit:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
+	fitStage()
+	UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = TutorialSprites.Burst.Image,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(260, 80),
+		Size = UDim2.fromOffset(460, 307),
+		ZIndex = 1,
+	}, stage)
+	local doneCard = Chrome.panel(stage, {
+		Name = "Card",
+		Position = UDim2.fromOffset(0, 70),
+		Size = UDim2.fromOffset(520, 260),
 		Radius = 20,
 		Active = true,
+		ZIndex = 2,
 	})
+	UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = TutorialSprites.Trophy.Image,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(260, 74),
+		Size = UDim2.fromOffset(170, 141),
+		ZIndex = 8,
+	}, stage)
 	Parts.text(
 		doneCard,
-		{ Position = UDim2.fromOffset(16, 26), Size = UDim2.new(1, -32, 0, 56), TextSize = 46, Text = "Congratulations!" },
+		{ Position = UDim2.fromOffset(16, 84), Size = UDim2.new(1, -32, 0, 56), TextSize = 46, Text = "Congratulations!" },
 		3
 	)
 	Parts.text(doneCard, {
-		Position = UDim2.fromOffset(16, 98),
+		Position = UDim2.fromOffset(16, 148),
 		Size = UDim2.new(1, -32, 0, 36),
 		TextSize = 28,
 		Text = "You finished the tutorial",
 	})
 	Parts.text(doneCard, {
-		Position = UDim2.fromOffset(16, 168),
+		Position = UDim2.fromOffset(16, 210),
 		Size = UDim2.new(1, -32, 0, 28),
 		TextSize = 22,
 		Text = "Tap anywhere to continue",
@@ -222,11 +259,17 @@ function TutorialView.new(find, toast)
 		local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
 		card.Visible = words ~= nil
 		skipBtn.Visible = card.Visible
-		if words and cardText.Text ~= words then
+		local textSize = if phone then 20 else 28
+		local dieW = if phone then 36 else 52
+		if words and (cardText.Text ~= words or cardText.TextSize ~= textSize) then
 			cardText.Text = words
-			card.Size = UDim2.fromOffset(Parts.measure(words, 28) + 56, if phone then 40 else 56)
+			-- measured at the size it is drawn at, and never wider than the screen
+			card.Size = UDim2.fromOffset(math.min(Parts.measure(words, textSize) + 56 + dieW, W - 24), if phone then 40 else 56)
 		end
-		cardText.TextSize = if phone then 20 else 28
+		cardText.Position, cardText.Size = UDim2.fromOffset(dieW / 2, 0), UDim2.new(1, -dieW / 2, 1, 0)
+		cardDie.Size = UDim2.fromOffset(dieW + 10, dieW + 10)
+		cardDie.Position = UDim2.new(0, dieW / 2 + 6, 0.5, 0)
+		cardText.TextSize = textSize
 		ring.Visible, arrow.Visible = target ~= nil, target ~= nil
 		hand.Visible = false
 		for _, d in dims do

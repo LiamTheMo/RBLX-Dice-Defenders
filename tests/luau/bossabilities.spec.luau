@@ -369,7 +369,7 @@ local function shuffleRun(dice: number)
 	return state, castRecord(Match.TakeOut(state))
 end
 
-test("DiceShuffle: 5 distinct dice get a random pip 1 to 7, types and cells stay, deterministic", function()
+test("DiceShuffle: 5 distinct dice go up or down 1-2 pips, empty ones are removed, types stay, deterministic", function()
 	local state, cast = shuffleRun(12)
 	expectEq(cast.Ability, "DiceShuffle", "ability")
 	expectEq(#cast.Target, 5, "5 dice")
@@ -378,12 +378,17 @@ test("DiceShuffle: 5 distinct dice get a random pip 1 to 7, types and cells stay
 	local picked = {}
 	for i, cell in cast.Target do
 		picked[cell] = true
-		local pip = cast.Info.Pips[i]
-		expect(pip >= 1 and pip <= 7 and pip == math.floor(pip), "pip in range: " .. pip)
-		expectEq(state.board[cell].pip, pip, "board updated")
+		local was, pip = 1 + cell % 3, cast.Info.Pips[i]
+		if pip == 0 then
+			expect(was - 2 < 1, "only a die with too few pips is removed")
+			expect(state.board[cell] == false, "removed from the board")
+		else
+			expect(pip >= 1 and pip <= 7 and pip ~= was and math.abs(pip - was) <= 2, "moved by 1-2: " .. pip)
+			expectEq(state.board[cell].pip, pip, "board updated")
+			expectEq(state.board[cell].type, if cell % 2 == 0 then "C01" else "C02", "type stays")
+		end
 	end
 	for cell = 1, 12 do
-		expectEq(state.board[cell].type, if cell % 2 == 0 then "C01" else "C02", "type stays")
 		if not picked[cell] then
 			expectEq(state.board[cell].pip, 1 + cell % 3, "others untouched")
 		end
@@ -416,7 +421,8 @@ test("DiceShuffle: only the own seat of the boss is touched (Duel)", function()
 	end
 	local changed = 0
 	for cell = 1, 8 do
-		changed += if state.partner.board[cell].pip ~= 1 then 1 else 0
+		local die = state.partner.board[cell]
+		changed += if die == false or die.pip ~= 1 then 1 else 0
 	end
 	expect(changed >= 1, "seat 2 shuffled")
 end)

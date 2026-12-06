@@ -168,23 +168,6 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 					neon = true,
 				}
 			),
-			-- the damage numeral plate, drawn last so it sits above the emitters (static text: the server number is not wired)
-			{
-				id = "hit_numeral_plate" .. sfx,
-				role = "BADGE",
-				kind = "badge",
-				tier = "full",
-				texture = "FxTex_BadgePlate",
-				start_ms = 40,
-				dur_ms = 460,
-				curves = { size = "backOut", alpha = "snap" },
-				alpha_keys = { { 0, 0.1 }, { 0.85, 0.1 }, { 1, 1 } }, -- opaque plate, fade only at the end
-				colors = { VIOLET, GOLD },
-				size_studs = { 2.2 * k, 2.2 * k, 2.2 * k },
-				text = "4",
-				count = 0,
-				anchor = "enemy",
-			},
 		},
 	}
 end
@@ -264,15 +247,15 @@ C09.beats = {
 				"low",
 				40,
 				150,
-				2.0,
-				{ GOLD, PINK, VIOLET },
+				0.8,
+				{ GOLD, GOLD, AMBER },
 				"outCubic",
 				"linearOut",
 				{
 					count = 1,
 					lifetime = 0.15,
 					rot = { 0, 360 },
-					size_keys = { { 0, 0.8 }, { 0.4, 2.0 }, { 1, 1.2 } },
+					size_keys = { { 0, 0.4 }, { 0.4, 0.8 }, { 1, 0.5 } }, -- sheet: a small gold flick
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
 					att_offset = { 0, 1, 0 },
 					neon = true,
@@ -308,52 +291,59 @@ C09.beats = {
 		-- every emitter rides the coin (locked_to_part); window ~ the default 350 ms flight
 		dur_ms = 350,
 		layers = {
-			-- the coin: gold rim + cream emblem, both flipping (squash_keys) so it reads as a turning disc
-			em("flight_coin", "CORE", "HardGlow", "low", 0, 350, 1.9, COIN, "snap", "linearOut", {
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			-- coin: gold rim disc (anchor; CoinEmblem is a solid disc with pip holes) + cream face on top; flip never goes edge-on (squash <= 0.3, R17)
+			em("flight_coin", "CORE", "C09_CoinEmblem", "low", 0, 350, 1.44, COIN, "snap", "linearOut", {
+				count = 1,
 				rate = 18,
 				lifetime = 0.25,
 				locked_to_part = true,
-				squash_keys = FLIP,
-				rot = { 10, 30 }, -- 20 degree tilt
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_coin_face", "CORE", "C09_CoinEmblem", "full", 0, 350, 1.5, FACE, "snap", "linearOut", {
-				rate = 18,
-				lifetime = 0.25,
-				locked_to_part = true,
-				squash_keys = FLIP,
+				squash_keys = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 0.05 } },
 				rot = { 10, 30 },
 				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 350, 3.8, AURA, "snap", "linearOut", {
+			em("flight_coin_face", "CORE", "C09_CoinEmblem", "full", 0, 350, 1.15, FACE, "snap", "linearOut", {
+				count = 1,
+				rate = 18,
+				lifetime = 0.25,
+				locked_to_part = true,
+				squash_keys = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 0.05 } },
+				rot = { 10, 30 },
+				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
+				neon = false,
+			}),
+			-- non-rotating pink aura so the coin is never blank, and a thick pink ribbon behind it
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 350, 4.4, { PINK, PINK, VIOLET }, "snap", "linearOut", {
+				count = 1,
 				rate = 20,
 				lifetime = 0.2,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			-- pink comet tail trailing the coin (aimed, not locked in direction)
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 350, 3.6, { PINK, PINK, VIOLET }, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.2,
+			em("flight_trail", "SPARKS", "Streak", "low", 0, 350, 4.2, { PINK, PINK, VIOLET }, "snap", "linearOut", {
+				count = 1,
+				rate = 45,
+				lifetime = 0.25,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 6 },
-				spread = 5,
-				squash = -0.7,
+				att_offset = { 0, 0, 2.3 },
+				speed_range = { 1.5, 3 },
+				spread = 3,
+				squash = -0.2,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				emit_dir = "Back",
+				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 1, 7, 2),
-		heavy = hit("_heavy", 1.25, 11, 5),
-		boss = hit("_boss", 1.45, 13, 6),
+		normal = hit("", 1, 6, 2),
+		heavy = hit("_heavy", 1.25, 12, 5),
+		boss = hit("_boss", 1.45, 20, 6),
 	},
 	ability = {
 		{
@@ -470,7 +460,7 @@ C09.beats = {
 	status = {
 		-- A violet-pink afterglow where the numeral sits (the draft has no status mark; kept visible per R12, droppable).
 		start = {
-			dur_ms = 400,
+			dur_ms = 800,
 			layers = {
 				em(
 					"status_glow",
@@ -493,6 +483,20 @@ C09.beats = {
 						neon = true,
 					}
 				),
+				-- the rolled numeral (1..6) on the hit, 500-800 ms: text comes from ctx.badgeText only (no static digit)
+				{
+					id = "status_numeral",
+					role = "BADGE",
+					kind = "text",
+					tier = "full",
+					start_ms = 500,
+					dur_ms = 300,
+					curves = { size = "backOut", alpha = "snap" },
+					colors = { GOLD, VIOLET },
+					size_studs = { 1.6, 0.4, 1.6 },
+					count = 0,
+					anchor = "enemy",
+				},
 			},
 		},
 	},
@@ -545,13 +549,6 @@ C09.beats = {
 					neon = true,
 				}
 			),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, AURA, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.2, 0 },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
-				neon = true,
-			}),
 		},
 	},
 	summon = {

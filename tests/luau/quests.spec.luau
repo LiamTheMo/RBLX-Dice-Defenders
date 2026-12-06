@@ -306,7 +306,7 @@ test("quest claims pay their Reward bundle (Gold and Gems) once; rows show Gold,
 		refuse(p, id, N, "AlreadyClaimed", id .. " twice")
 	end
 	expectEq(p.Gold, 500 + 300, "story Gold")
-	expectEq(p.Gems, 50 + 500 + 50, "story Gems")
+	expectEq(p.Gems, 50 + 500 + 100, "story Gems")
 	local view = Quests.View(p, N)
 	for _, q in Config.List do
 		local r = find(view, q.Id)
@@ -344,7 +344,7 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 	expect(Quests.Claim(p, "W1", MON + 60), "W1 claimed")
 	expect(Quests.Claim(p, "W2", MON + 60), "W2 claimed")
 	expectEq(p.Gold, gold + 1000 + 1500, "weekly Gold")
-	expectEq(p.Gems, gems + 150 + 200, "weekly Gems")
+	expectEq(p.Gems, gems + 1000 + 1500, "weekly Gems")
 	expect(p.Weekly.Claimed.W1 and p.Weekly.Claimed.W2, "weekly flags")
 	expect(p.Claimed.W1 == nil and p.Daily.Claimed.W1 == nil, "flags only in Weekly")
 	refuse(p, "W1", MON + 70, "AlreadyClaimed", "W1 twice")

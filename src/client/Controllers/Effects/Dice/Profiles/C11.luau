@@ -72,7 +72,7 @@ end
 -- study's (12/4, 18/6, 20/8 trimmed so flash 2 + sparks + embers stays <= 30).
 local function hit(sfx: string, k: number, sparks: number, embers: number, speed: number)
 	return {
-		dur_ms = 700,
+		dur_ms = 800, -- sheet: marker held to 680 ms, gone by 800
 		layers = {
 			em("hit_star" .. sfx, "FLASH", "SoftGlow", "low", 0, 250, 4.2 * k, FLASHC, "outCubic", "linearOut", {
 				count = 1,
@@ -101,15 +101,15 @@ local function hit(sfx: string, k: number, sparks: number, embers: number, speed
 				orient = DROP.orient,
 				spread = DROP.spread,
 			}),
-			em("hit_embers" .. sfx, "SPARKS", "Ember", "full", 60, 600, 0.7, SPARK, "linearOut", "linearOut", {
+			em("hit_embers" .. sfx, "SPARKS", "Ember", "full", 60, 740, 0.7, SPARK, "linearOut", "linearOut", {
 				count = embers,
-				lifetime = 0.6,
+				lifetime = 0.7, -- sheet: embers follow on to ~1260 ms (capped by the 800 ms beat)
 				speed_range = { 2, 6 },
 				spread = 180,
 				accel = { 0, 3, 0 },
 				neon = true,
 			}),
-			marker("hit_decal" .. sfx, "low", 0, 350, { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 1 } }),
+			marker("hit_decal" .. sfx, "low", 0, 800, { { 0, 0.1 }, { 0.85, 0.15 }, { 1, 1 } }),
 		},
 	}
 end
@@ -181,47 +181,56 @@ C11.beats = {
 		-- Orb: orange ball + hot core + halo + a short orange comet tail; everything rides the part (locked).
 		dur_ms = 300,
 		layers = {
-			em("flight_orb", "CORE", "HardGlow", "low", 0, 300, 1.5, ORB, "snap", "linearOut", {
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			-- hot centre = anchor; orange ball ~1.1 studs + halo + fat ember comet on SPARKS
+			em("flight_hot", "CORE", "HardGlow", "low", 0, 300, 1.44, { HOT, YELLOW, ORANGE }, "snap", "linearOut", {
+				count = 1,
 				rate = 30,
-				lifetime = 0.2,
+				lifetime = 0.15,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_hot", "CORE", "HardGlow", "full", 0, 300, 0.9, { HOT, YELLOW, ORANGE }, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.1,
-				locked_to_part = true,
-				att_offset = { 0.1, 0.15, 0 },
 				alpha_keys = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_streak", "TRAIL", "Streak", "low", 83, 217, 3.4, { ORANGE, BODY, DEEP }, "snap", "linearOut", {
+			em("flight_orb", "SPARKS", "HardGlow", "full", 0, 300, 3.8, ORB, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.2,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("flight_streak", "SPARKS", "Streak", "low", 83, 217, 4.4, { ORANGE, BODY, DEEP }, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
-				lifetime = 0.16,
-				emit_dir = "Back", -- not locked: a locked streak has no velocity, so VelocityParallel drew it centred on the orb
-				speed_range = { 2, 4 },
-				spread = 0,
-				squash = -0.5,
+				lifetime = 0.2,
+				locked_to_part = true,
+				att_offset = { 0, 0, 2.4 },
+				speed_range = { 1.5, 3 },
+				spread = 6,
+				squash = -0.25,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+				emit_dir = "Back",
+				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 300, 2.4, GLOW, "snap", "linearOut", {
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 300, 4.2, GLOW, "snap", "linearOut", {
+				count = 1,
 				rate = 18,
 				lifetime = 0.2,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	hit = {
 		normal = hit("", 1, 12, 4, 14),
-		heavy = hit("_heavy", 1.45, 16, 6, 16),
-		boss = hit("_boss", 2.0, 18, 8, 15),
+		heavy = hit("_heavy", 1.45, 18, 6, 16),
+		boss = hit("_boss", 2.0, 20, 8, 15),
 	},
 	-- Splash (server radius 8): 1 telegraph marker on the shot's target, 2 spark fan on each nearby victim.
 	ability = {
@@ -295,14 +304,6 @@ C11.beats = {
 				size_keys = { { 0, 1.6 }, { 0.5, 1 }, { 1, 0.2 } },
 				neon = true,
 			}),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, FLASHC, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				size_start = 1.2,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
-				neon = true,
-			}),
 		},
 	},
 	summon = {
@@ -324,7 +325,7 @@ C11.beats = {
 				150,
 				150,
 				2.2,
-				{ HOT, YELLOW, ORANGE },
+				STAR, -- not HOT: stacked additively it read white
 				"outCubic",
 				"linearOut",
 				{

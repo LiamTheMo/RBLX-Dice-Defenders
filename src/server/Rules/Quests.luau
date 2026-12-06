@@ -223,10 +223,12 @@ function Quests.SettleRun(
 	profile.TrialCleared = profile.TrialCleared or won
 	local day = effectiveDay(profile, now)
 	if day > profile.Daily.Day then
-		profile.Daily = { Day = day, Kills = 0, Runs = 0, Claimed = {} }
+		profile.Daily = { Day = day, Kills = 0, Runs = 0, Wave30 = 0, Wave50 = 0, Claimed = {} }
 	end
 	profile.Daily.Kills = math.min(Economy.MAX, profile.Daily.Kills + kills)
 	profile.Daily.Runs = math.min(Economy.MAX, profile.Daily.Runs + 1)
+	profile.Daily.Wave30 = math.min(Economy.MAX, profile.Daily.Wave30 + (if waves >= 30 then 1 else 0))
+	profile.Daily.Wave50 = math.min(Economy.MAX, profile.Daily.Wave50 + (if waves >= 50 then 1 else 0))
 	local week = effectiveWeek(profile, now)
 	if week > profile.Weekly.Week then
 		profile.Weekly = { Week = week, Kills = 0, Runs = 0, Claimed = {} }

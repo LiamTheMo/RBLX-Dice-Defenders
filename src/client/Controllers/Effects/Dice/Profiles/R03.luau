@@ -6,7 +6,8 @@
 -- Rare cap: 4 layers per beat. Screen nudge (spread_nudge) is refused for Rare by LayerFxLogic, so it is omitted.
 local R03 = {}
 
-local WHITE, SOFT, RED, DEEP, EMBER = "#FFFFFF", "#FF7A7A", "#FF3B3B", "#D61F1F", "#B7192A"
+-- Sheet is red only: WHITE is a bright red tint (no white stops), SOFT = base red so mids never read salmon/pink.
+local WHITE, SOFT, RED, DEEP, EMBER = "#FF5A5A", "#FF3B3B", "#FF3B3B", "#D61F1F", "#B7192A"
 local HOT = { WHITE, SOFT, RED } -- white core -> soft red -> red
 local COOL = { RED, DEEP, EMBER }
 
@@ -51,12 +52,12 @@ local function hit(
 				kind = "emitter",
 				texture = "FxTex_SoftGlow",
 				start_ms = 0,
-				dur_ms = 80,
+				dur_ms = 120,
 				size = "easeOut",
-				colors = HOT,
+				colors = { SOFT, RED, DEEP },
 				s = flash,
 				count = 1,
-				lifetime = 0.08,
+				lifetime = 0.12,
 				tier = "low",
 			}),
 			layer({
@@ -68,7 +69,8 @@ local function hit(
 				dur_ms = 200,
 				size = "easeOut",
 				colors = HOT,
-				s = star * 0.55,
+				s = star * 0.8,
+				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
 				count = rays,
 				lifetime = 0.2,
 				speed = if boss then 9 else 5,
@@ -188,20 +190,6 @@ local fireArrow = arrow("fire_core", {
 local FIRE_ANG = { { 0, 0, -90 }, { 0, 0, -90 }, { 0, 0, -90 } } -- parallel: no collapse into a cross
 local FIRE_OFF = { { 0.3, 0.35, 0 }, { 0, 0, 0 }, { -0.3, -0.35, 0 } }
 
-local flArrow = arrow("fl_core", {
-	dur_ms = 300,
-	s = 0.5,
-	size_start = 0.4,
-	rate = 24,
-	lifetime = 0.15,
-	speed = 8,
-	locked_to_part = true,
-	aim = true,
-	emit_dir = "Front",
-})
-local FL_ANG = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } } -- parallel along the shot
-local FL_OFF = { { 0, 0.35, 0.3 }, { 0, 0, 0 }, { 0, -0.35, -0.3 } }
-
 local spreadArrow = arrow("spread_core", {
 	dur_ms = 120,
 	s = 0.5,
@@ -215,7 +203,6 @@ local SPR_OFF = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
 
 local idleShafts = lanes(idleSpike, { "idle_spike", "idle_spike2", "idle_spike3" }, FLAT, IDLE_OFF)
 local fireShafts = lanes(fireArrow, { "fire_core", "fire_arrow2", "fire_arrow3" }, FIRE_ANG, FIRE_OFF)
-local flShafts = lanes(flArrow, { "fl_core", "fl_arrow2", "fl_arrow3" }, FL_ANG, FL_OFF)
 local spreadShafts = lanes(spreadArrow, { "spread_core", "spread_core2", "spread_core3" }, SPR_ANG, SPR_OFF)
 
 -- Round 9 (W-167): the centre arrow of each beat is ONE small accent mesh layer (Fx_R03_Arrow, camera-facing, snap = held
@@ -332,49 +319,84 @@ R03.beats = {
 			}
 		),
 	},
-	flight = { -- one per bolt; every emitter rides the bolt (locked_to_part): soft comet halo, trail, flank arrows
+	flight = { -- one per bolt; every emitter rides the bolt (locked_to_part). Fix 5: one red lance head, soft streak tail behind, no flank shards
 		dur_ms = 300,
-		layers = cat(
-			{
-				meshArrow("fl_arrow", 300, 0.4),
-			},
-			flanks(flShafts, { "fl_head1", "fl_head3" }, { rate = 12 }),
-			{
-				layer({
-					id = "fl_trail",
-					role = "TRAIL",
-					kind = "trail",
-					texture = "FxTex_SoftGlow",
-					start_ms = 0,
-					dur_ms = 300,
-					colors = { RED, DEEP },
-					s = 0.05,
-					lifetime = 0.3,
-					alpha = "linearOut",
-					tier = "low",
-				}),
-				glow("fl_glow", 300, {
-					rate = 20,
-					count = 1,
-					lifetime = 0.2,
-					s = 1.1,
-					size_start = 0.8,
-					locked_to_part = true,
-					tier = "full",
-				}),
-				-- sparks ride the GLOW role: the Rare cap (4 layers) has no slot for a separate SPARKS layer here
-				sparks("fl_sparks", 300, {
-					role = "GLOW",
-					count = 0,
-					rate = 24,
-					lifetime = 0.25,
-					speed = 2,
-					spread = 40,
-					locked_to_part = true,
-					tier = "full",
-				}),
-			}
-		),
+		layers = {
+			-- pointed 1.4 x 0.45 stud lance (FxTex_R03_Lance), red-led, Front-aimed so it points along the shot
+			layer({
+				id = "fl_core",
+				role = "CORE",
+				kind = "emitter",
+				texture = "FxTex_R03_Lance",
+				start_ms = 0,
+				dur_ms = 300,
+				colors = { RED, RED, DEEP }, -- fix6: pure red centre, no pink-white
+				alpha_keys = { { 0, 0.3 }, { 0.8, 0.3 }, { 1, 1 } }, -- fix8: opacity cap 0.7 so additive stacking stays red
+				s = 1.6,
+				size_start = 1.4,
+				count = 1,
+				rate = 40,
+				lifetime = 0.12,
+				speed = 1.5,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				locked_to_part = true,
+				aim = true,
+				neon = true,
+				tier = "low",
+			}),
+			-- tapered soft streak shed BEHIND the head (soft ramp, deep red), replaces the flat trail bar
+			layer({
+				id = "fl_trail",
+				role = "SPARKS",
+				kind = "emitter",
+				texture = "FxTex_Streak",
+				start_ms = 0,
+				dur_ms = 300,
+				colors = { RED, DEEP, DEEP },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.5 }, { 1, 1 } },
+				s = 2.4,
+				size_start = 1.8,
+				count = 1,
+				rate = 40,
+				lifetime = 0.3,
+				speed = 3,
+				spread = 4,
+				squash = -0.7,
+				emit_dir = "Back",
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 1.8 },
+				locked_to_part = true,
+				aim = true,
+				neon = true,
+				tier = "low",
+			}),
+			glow("fl_glow", 300, {
+				role = "SPARKS",
+				alpha_keys = { { 0, 0.85 }, { 1, 1 } },
+				rate = 20,
+				count = 1,
+				lifetime = 0.2,
+				s = 1.0,
+				size_start = 0.6,
+				locked_to_part = true,
+				tier = "full",
+			}),
+			-- shed behind only, back axis, narrow cone, small
+			sparks("fl_sparks", 300, {
+				count = 1,
+				rate = 10,
+				lifetime = 0.25,
+				speed = 3,
+				s = 0.3,
+				size_start = 0.25,
+				emit_dir = "Back",
+				att_offset = { 0, 0, 0.6 },
+				spread = 15,
+				locked_to_part = true,
+				tier = "full",
+			}),
+		},
 	},
 	hit = {
 		normal = hit("", 560, "FxTex_Star12", 8, 2.0, 3.0, 3.4),
@@ -391,7 +413,7 @@ R03.beats = {
 				},
 				flanks(spreadShafts, { "spread_head1", "spread_head3" }, { size_studs = { 0.8, 0.8, 0.8 } }),
 				{
-					glow("spread_glow", 120, { s = 1.3, size_start = 0.9, lifetime = 0.16 }),
+					glow("spread_glow", 120, { s = 1.9, size_start = 0.9, lifetime = 0.16 }),
 					sparks("spread_sparks", 120, { lifetime = 0.16, speed = 8, spread = 60 }),
 				}
 			),

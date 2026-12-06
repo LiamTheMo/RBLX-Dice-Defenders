@@ -6,13 +6,14 @@
 -- Rare cap: 4 layers per beat (same-role emitters are one layer), 6 emitters per effect, live <= 60.
 local R07 = {}
 
-local CREAM, PALE, GOLD, DEEP = "#FFD166", "#FFD166", "#FFD166", "#C98A1B" -- no near-white stops: all gold
+-- Sheet gold set: coin #FFD700, body #B8860B, accent glints #F7E7A1 (the #FFF6D0 flash is kept at #F7E7A1: no near-white stops).
+local CREAM, PALE, GOLD, DEEP = "#F7E7A1", "#F7E7A1", "#FFD700", "#B8860B"
 local COIN = { GOLD, GOLD, DEEP } -- coin / spill: bright face, deep rim by the end of life
 local HALO = { GOLD, GOLD, DEEP }
-local FLASH = { PALE, GOLD, GOLD } -- gold-led: a cream first stop blew out to a white blob
-local GLINT = { CREAM, PALE, GOLD }
+local FLASH = { "#F2B900", "#F2B900", "#F2B900" } -- fix 5: saturated gold (the cream first stop read as a white starburst)
+local GLINT = { GOLD, GOLD, GOLD } -- fix6: no cream stop
 local SOFTGLINT = { PALE, PALE, GOLD }
-local RING = { PALE, GOLD, DEEP }
+local RING = { GOLD, GOLD, GOLD } -- fix6: stays gold, no olive fade
 
 local function em(
 	id: string,
@@ -116,7 +117,7 @@ local function hit(sfx: string, durMs: number, k: number, rays: number, glints: 
 				}
 			),
 			-- radial rays, unequal lengths and speeds (no equal-armed star)
-			em("hit_rays" .. sfx, "SPARKS", "Streak", "low", 0, 260, ray, { PALE, GOLD, DEEP }, "snap", "linearOut", {
+			em("hit_rays" .. sfx, "SPARKS", "Streak", "low", 0, 260, ray, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
 				count = rays,
 				lifetime = lifeS,
 				speed_range = { 7 * k ^ 0.5, 14 * k ^ 0.5 },
@@ -166,6 +167,7 @@ local function hit(sfx: string, durMs: number, k: number, rays: number, glints: 
 					count = 1,
 					lifetime = (durMs - 80) / 1000,
 					att_offset = { 0, 1.2, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.25 }, { 1, 1 } },
 					neon = true,
 				}
 			),
@@ -221,18 +223,6 @@ R07.beats = {
 				rot_speed = { -40, 40 },
 				neon = true,
 			}),
-			-- faint flat gold ring, a slow turn round the die
-			em("idle_rim", "RING", "RingThin", "full", 0, 2000, 5.0, RING, "snap", "linearOut", {
-				rate = 1.5,
-				lifetime = 1.6,
-				size_start = 5.0,
-				flat = true,
-				att_offset = { 0, 0.5, 0 },
-				rot = { 10, 80 },
-				rot_speed = { 40, 70 },
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
 		},
 	},
 	fire = {
@@ -273,17 +263,20 @@ R07.beats = {
 		-- every emitter rides the shot (locked_to_part); the tail is aimed streaks emitted Back. Live ~27.
 		dur_ms = 300,
 		layers = {
-			em("fl_coin", "CORE", "HardGlow", "low", 0, 300, 2.4, COIN, "snap", "linearOut", {
+			-- fix 5: the baked-gold coin sprite (rim + face), pale-gold tint so the multiply stays warm; flips edge-on and back
+			em("fl_coin", "CORE", "M05_Coin", "low", 0, 300, 1.2, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
-				lifetime = 0.12,
+				lifetime = 0.07, -- fix8: short life so only ~3 flip phases overlap (no doubled saucer)
 				locked_to_part = true,
-				squash_keys = { { 0, 0 }, { 0.5, 0.3 }, { 1, 0 } },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 1 } },
-				neon = false,
+				squash_keys = { { 0, 0 }, { 0.5, -0.8 }, { 1, 0 } },
+				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+				neon = true, -- fix8: additive lifts the amber sprite to gold
 			}),
-			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 1.0, { PALE, GOLD, DEEP }, "snap", "linearOut", {
+			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 2.7, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
-				lifetime = 0.12,
+				lifetime = 0.3,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 2, 4 },
@@ -291,11 +284,13 @@ R07.beats = {
 				squash = -0.75,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				att_offset = { 0, 0, 1.1 }, -- clear of the coin: no forward spike
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_sparks", "SPARKS", "Star4", "full", 0, 300, 0.4, SOFTGLINT, "linearOut", "linearOut", {
-				rate = 30,
+			em("fl_sparks", "SPARKS", "Star4", "full", 0, 300, 1.2, { GOLD, GOLD, DEEP }, "linearOut", "linearOut", {
+				count = 1,
+				rate = 45,
 				lifetime = 0.25,
 				locked_to_part = true,
 				emit_dir = "Back",
@@ -305,11 +300,12 @@ R07.beats = {
 				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.0, HALO, "snap", "linearOut", {
+			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.5, HALO, "snap", "linearOut", {
+				count = 1,
 				rate = 30,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.9 }, { 0.5, 0.93 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
@@ -317,14 +313,14 @@ R07.beats = {
 	hit = {
 		normal = hit("", 300, 1, 8, 4, 0.2),
 		heavy = hit("_heavy", 350, 1.5, 10, 6, 0.25),
-		boss = hit("_boss", 400, 2.2, 16, 8, 0.3),
+		boss = hit("_boss", 400, 2.2, 12, 8, 0.3),
 	},
 	ability = {
 		-- [1] payout: the paying kill (R07.shouldPlay). Coins spill up from the enemy; the "+N MP" label is a badge
 		-- (R15: does not render) so it is dropped here and left to the HUD flight.
 		{
 			name = "payout",
-			dur_ms = 500,
+			dur_ms = 1050,
 			layers = {
 				em("pay_tele", "GLOW", "RingThin", "low", 0, 60, 1.6, { PALE, PALE, GOLD }, "easeOut", "linearOut", {
 					count = 1,
@@ -377,6 +373,20 @@ R07.beats = {
 					alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
 					neon = true,
 				}),
+				{
+					id = "pay_label",
+					role = "BADGE",
+					kind = "text",
+					tier = "full",
+					start_ms = 450,
+					dur_ms = 600,
+					curves = { size = "backOut", alpha = "linearOut" },
+					colors = { CREAM, GOLD },
+					size_studs = { 2.4, 1.0, 2.4 },
+					text = "+25%", -- sheet string, static (server payout value is not wired)
+					count = 0,
+					anchor = "enemy",
+				},
 			},
 		},
 	},
@@ -507,7 +517,6 @@ local function addRim(layers: { any }, coinId: string, rimId: string)
 	end
 end
 addRim(R07.beats.fire.layers, "fire_coin", "fire_rim")
-addRim(R07.beats.flight.layers, "fl_coin", "fl_rim")
 addRim(R07.beats.ability[1].layers, "pay_coins", "pay_rim")
 addRim(R07.beats.summon.layers, "sm_coin", "sm_rim")
 

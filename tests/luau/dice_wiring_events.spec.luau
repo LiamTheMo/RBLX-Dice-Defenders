@@ -1117,7 +1117,14 @@ test("E01/E12/E13/L03 schema 2: detonation + fill + telegraph, tether beats, min
 	local saved = { E01 = profiles.E01, E12 = profiles.E12, E13 = profiles.E13, L03 = profiles.L03 }
 	profiles.E01 = profile({ schema = 2, beats = {} })
 	profiles.E12 = profile({ schema = 2, beats = {}, edges = edges, shouldPulse = profiles.E12.shouldPulse })
-	profiles.E13 = profile({ schema = 2, beats = {}, TELEGRAPH_MS = 500 })
+	profiles.E13 = profile({
+		schema = 2,
+		beats = {},
+		TELEGRAPH_MS = 500,
+		mpText = function(mp)
+			return ("+%d MP"):format(mp)
+		end,
+	})
 	profiles.L03 = profile({ schema = 2, beats = {} })
 	-- E01: Marker draws ability[1] scaled by the event radius; the Det record starts the fill, the next Det cancels it
 	local det = { Type = "E01", Id = 0, Cell = 3, Seat = 1, Det = { t = now, radius = 5 } }
@@ -1159,7 +1166,7 @@ test("E01/E12/E13/L03 schema 2: detonation + fill + telegraph, tether beats, min
 	setup()
 	Wiring.Record({ Type = "E13", Id = 0, Cell = 3, Seat = 1, Mp = 40, MintAt = now + 10 })
 	expectEq(countIdx("E13", "proc", 1), 1, "payout = ability[1]")
-	expectEq(find("E13", "proc").ctx.badgeText, "+40", "payout label from the server Mp")
+	expectEq(find("E13", "proc").ctx.badgeText, "+40 MP", "payout label from the server Mp")
 	expectEq(count("E13", "status"), 3, "stop, then start + held loop")
 	Wiring.Step(9.4)
 	expectEq(countIdx("E13", "proc", 2), 0, "no telegraph yet")
@@ -1472,6 +1479,58 @@ test(
 		profiles.L11, profiles.S01, profiles.S02 = saved.L11, saved.S01, saved.S02
 	end
 )
+
+test("S01 lane burn: a segment whose Play returns nil (pool/budget full) is retried and still ignites", function()
+	setup()
+	local saved = profiles.S01
+	profiles.S01 = profile({ schema = 2, beats = {}, laneSegments = saved.laneSegments })
+	local refused = 0
+	Wiring.setHost({
+		Get = function(id)
+			return profiles[id]
+		end,
+		Play = function(id, phase, ctx)
+			table.insert(calls, { id = id, phase = phase, ctx = ctx })
+			if ctx.abilityIndex == 4 and refused < 62 then -- 60 more than the old 40-try (2 s) cap
+				refused += 1
+				return false, nil
+			end
+			return true, handle(id .. "." .. phase)
+		end,
+		Run = function()
+			return handle("run")
+		end,
+		Travel = function()
+			return handle("travel")
+		end,
+		Low = function()
+			return false
+		end,
+		Now = function()
+			return now
+		end,
+		Clock = function()
+			return clockNow
+		end,
+	})
+	Wiring.Board(1, board({ [3] = "S01" }), { arena = "Solo" })
+	Wiring.Record({ Type = "S01", Id = 0, Cell = 3, Seat = 1, Wf = { T = 101, Dur = 4, Pct = 0.05, Every = 12 } })
+	now = 101
+	Wiring.Step(1)
+	for _ = 1, 120 do
+		Wiring.Step(0.05)
+	end
+	expectEq(refused, 62, "62 plays were refused")
+	local lit = 0
+	for _, c in calls do
+		if c.id == "S01" and c.ctx.abilityIndex == 4 and c.ctx.cf ~= nil then
+			lit += 1
+		end
+	end
+	expectEq(lit, 3 + 62, "3 segments + 62 retries (never dropped, even past 2 s)")
+	profiles.S01 = saved
+	Wiring.Clear()
+end)
 
 test("batch 12: crit heavy hit, C11 splash victims, C10 / C02 badge values, C04 single fire, status on hit", function()
 	local function land(id, rec, kind)

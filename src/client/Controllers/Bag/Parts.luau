@@ -565,6 +565,9 @@ function Parts.Toolbar(parent)
 				then ('%s <font color="#7CFF7C">%s</font>'):format(countText, countGain)
 				else countText
 		end
+		-- Search and sort only show when the search box keeps a usable width; on a narrow phone panel the count has the row.
+		local showFind = inner - sortW - cw - 26 >= 90
+		search.Visible, sort.Visible = showFind, showFind
 		sort.Size = UDim2.fromOffset(sortW, ctrlH)
 		sort.Position = UDim2.new(1, -cw, 0, 0)
 		search.Size = UDim2.fromOffset(math.min(SEARCH_W + (14 - padL), inner - sortW - cw - 26), ctrlH) -- 440 as in the reference; spare width sits between the boxes

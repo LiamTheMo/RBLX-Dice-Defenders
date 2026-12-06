@@ -77,16 +77,30 @@ local function hit(sfx: string, durMs: number, k: number, ticks: number, ring: n
 				neon = true,
 			}),
 			-- soft violet core only (a camera-facing hexagon here doubled up with the flat ring)
-			em("hit_core" .. sfx, "CORE", "SoftGlow", "low", 0, 60, 1.0 * k, HALO, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.06,
-				att_offset = { 0, 0.9 * k, 0 },
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"hit_core" .. sfx,
+				"CORE",
+				"SoftGlow",
+				"low",
+				0,
+				120,
+				2.2 * k,
+				{ GLOW, GLOW, GLOW }, -- fix8: no pale centre
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.12,
+					att_offset = { 0, 0.9 * k, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			-- flat stamp: 0.3 -> 1 in 120 ms, then holds and fades to the beat end
 			flatHex("hit_ring" .. sfx, "low", 0, durMs - 30, ring, {
-				att_offset = { 0, 0.5, 0 },
+				upright = false, -- round 3: the edge-on flat stamp read as a vertical "!"; camera-facing hex ring instead
+				orient = "FacingCamera",
+				att_offset = { 0, 0.9, 0 },
 				size_keys = { { 0, 0.3 * ring }, { 0.2, ring }, { 1, ring } },
 				alpha_keys = { { 0, 0.6 }, { 0.2, 0.6 }, { 0.6, 0.75 }, { 1, 1 } },
 			}),
@@ -98,7 +112,7 @@ local function hit(sfx: string, durMs: number, k: number, ticks: number, ring: n
 				"full",
 				0,
 				450,
-				0.34 * k ^ 0.5,
+				0.55 * k ^ 0.5, -- fix6: dots 0.34 -> 0.55 (read 0.2 stud)
 				{ GLOW, GLOW, BODY },
 				"linearOut",
 				"linearOut",
@@ -107,12 +121,9 @@ local function hit(sfx: string, durMs: number, k: number, ticks: number, ring: n
 					lifetime = 0.45,
 					speed_range = { 4 * k ^ 0.5, 9 * k ^ 0.5 },
 					-- default Top emission: the Disc lies flat, so Outward is radial on the ground (Front stood it up as a column)
-					spread = 0,
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Outward",
+					spread = 180,
 					drag = 4,
-					att_offset = { 0, 0.5, 0 },
+					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
 					neon = true,
 				}
@@ -211,37 +222,41 @@ R06.beats = {
 		-- 4 layers, live ~36.
 		dur_ms = 300,
 		layers = {
-			em("fl_core", "CORE", "HexMark", "low", 0, 300, 1.5, MARK, "snap", "linearOut", {
-				rate = 10, -- one hexagon alive at a time (30/s stacked 3-4 at different angles)
-				lifetime = 0.1,
+			em("fl_core", "CORE", "HexMark", "low", 0, 300, 1.44, { GLOW, GLOW, GLOW }, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.3, -- round 3: overlapping particles so the hex never drops out mid-flight; fix 5: GLOW-only tint, stacked additive pale rim went cream
 				locked_to_part = true,
 				rot = { 0, 60 },
 				rot_speed = { 150, 220 },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
-				neon = true,
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } }, -- fix6: alpha cap 0.8, no rim bloom to a circle
+				neon = false,
 			}),
-			em("fl_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.8, HALO, "snap", "linearOut", {
+			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.8, HALO, "snap", "linearOut", {
+				count = 1,
 				rate = 30,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 0.5, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.45 }, { 0.5, 0.65 }, { 1, 1 } }, -- fix8: filled glow
 				neon = true,
 			}),
 			-- wide violet streak behind the shot, aimed along the path
-			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 2.0, { LIGHT, LIGHT, GLOW }, "snap", "linearOut", {
+			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 3.0, { GLOW, GLOW, BODY }, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
-				lifetime = 0.2,
+				lifetime = 0.3,
 				emit_dir = "Back",
-				att_offset = { 0, 0, 1.0 }, -- centred streak: spawn one half-length behind so no half sits ahead of the core
+				att_offset = { 0, 0, 1.55 }, -- centred streak: spawn a full half-length (+margin) behind so no tip sits ahead of the core
 				speed_range = { 2, 4 },
 				spread = 2,
-				squash = -0.75,
+				squash = -0.6,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_sparks", "SPARKS", "HardGlow", "full", 0, 300, 0.4, RAMP, "linearOut", "linearOut", {
+			em("fl_sparks", "SPARKS", "HardGlow", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
+				count = 1,
 				rate = 30,
 				lifetime = 0.2,
 				locked_to_part = true,
@@ -277,7 +292,7 @@ R06.beats = {
 					lifetime = 0.1,
 					att_offset = { 0, 2.2, 0 },
 					size_keys = { { 0, 0.6 }, { 0.5, 2.4 }, { 1, 2.2 } },
-					alpha_keys = { { 0, 0.25 }, { 0.6, 0.35 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.05 }, { 0.6, 0.15 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("mk_pop_flash", "FLASH", "SoftGlow", "low", 120, 100, 2.6, RAMP, "easeOut", "decay", {
@@ -305,7 +320,7 @@ R06.beats = {
 					alpha_keys = { { 0, 0.25 }, { 0.6, 0.35 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("st_start_ring", "RING", "ArcCircle", "low", 0, 400, 4.4, HALO, "outCubic", "linearOut", {
+				em("st_start_ring", "RING", "HardGlow", "low", 0, 400, 1.6, HALO, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.4,
 					upright = true,
@@ -340,10 +355,10 @@ R06.beats = {
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.35 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("st_loop_ring", "RING", "ArcCircle", "low", 0, 1200, 4.4, HALO, "snap", "linearOut", {
+				em("st_loop_ring", "RING", "HardGlow", "low", 0, 1200, 1.6, HALO, "snap", "linearOut", {
 					rate = 2,
 					lifetime = 1.6,
-					size_start = 4.4,
+					size_start = 1.6,
 					upright = true,
 					orient = "VelocityPerpendicular",
 					speed = 0.01,
@@ -393,10 +408,10 @@ R06.beats = {
 						neon = true,
 					}
 				),
-				em("st_ring_fade", "RING", "ArcCircle", "low", 0, 400, 5.2, HALO, "outCubic", "linearOut", {
+				em("st_ring_fade", "RING", "HardGlow", "low", 0, 400, 2.0, HALO, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.4,
-					size_start = 4.4,
+					size_start = 1.6,
 					upright = true,
 					orient = "VelocityPerpendicular",
 					speed = 0.01,
@@ -412,7 +427,7 @@ R06.beats = {
 	merge = {
 		dur_ms = 500,
 		layers = {
-			em("mg_ring", "RING", "RingThin", "low", 0, 350, 4.0, RAMP, "outCubic", "linearOut", {
+			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.0, RAMP, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.35,
 				att_offset = { 0, 1.4, 0 },
@@ -453,7 +468,7 @@ R06.beats = {
 	summon = {
 		dur_ms = 450,
 		layers = {
-			em("sm_core", "CORE", "HexMark", "low", 0, 250, 3.4, MARK, "outCubic", "linearOut", {
+			em("sm_core", "CORE", "HexMark", "low", 0, 250, 2.6, MARK, "outCubic", "linearOut", {
 				count = 2,
 				lifetime = 0.25,
 				att_offset = { 0, 1, 0 },
@@ -518,11 +533,11 @@ local function hexStack(n: number, boss: boolean)
 	end
 	table.insert(
 		layers,
-		em(("hx%d_ring%s"):format(n, sfx), "RING", "ArcCircle", "low", 0, 1200, 4.4, HALO, "snap", "linearOut", {
+		em(("hx%d_ring%s"):format(n, sfx), "RING", "HardGlow", "low", 0, 1200, 1.6, HALO, "snap", "linearOut", {
 			count = 1,
 			rate = 2,
 			lifetime = 1.6,
-			size_start = 4.4,
+			size_start = 1.6,
 			upright = true,
 			orient = "VelocityPerpendicular",
 			speed = 0.01,

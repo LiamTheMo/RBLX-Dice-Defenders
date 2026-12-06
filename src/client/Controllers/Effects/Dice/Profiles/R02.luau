@@ -7,7 +7,8 @@
 -- Palette: pale violet #E9D6FF, violet #D77BFF, base #7A2BD8, deep #4A0FB9; no white stops.
 local R02 = {}
 
-local PALE, VIOLET, BASE, DEEP = "#E9D6FF", "#D77BFF", "#7A2BD8", "#4A0FB9"
+-- DEEP #4A0FB9 is not on the sheet: it equals BASE so no stop leaves the sheet palette.
+local PALE, VIOLET, BASE, DEEP = "#E9D6FF", "#D77BFF", "#7A2BD8", "#7A2BD8"
 local BODY = { PALE, VIOLET, BASE }
 local ORB = { VIOLET, VIOLET, BASE }
 local HALO = { VIOLET, BASE, DEEP }
@@ -206,7 +207,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, lifeS:
 				"full",
 				100,
 				durMs - 260,
-				3.4 * k ^ 0.8,
+				2.6 * k ^ 0.8,
 				{ VIOLET, VIOLET, BASE },
 				"outCubic",
 				"linearOut",
@@ -321,54 +322,58 @@ R02.beats = {
 		layers = {
 			-- the spinning cracked orb
 			em("fl_core", "CORE", "R02_CrackSphere", "low", 0, 300, 0.9, ORB, "snap", "linearOut", {
+				count = 1,
 				rate = 60,
 				lifetime = 0.15,
 				locked_to_part = true,
 				rot = { 0, 360 },
 				rot_speed = { 380, 520 },
-				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("fl_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.2, HALO, "snap", "linearOut", {
+			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, HALO, "snap", "linearOut", {
 				rate = 40,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.65 }, { 0.5, 0.75 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.88 }, { 0.5, 0.9 }, { 1, 1 } },
 				neon = false,
 			}),
 			-- comet tail: bright strand + a wider faint one (fan), aimed back along the lane
-			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 1.4, { VIOLET, BASE, DEEP }, "snap", "linearOut", {
-				att_offset = { 0, 0, 0.7 }, -- centre sits half a length behind the head: no forward tip
-				size_keys = { { 0, 1.4 }, { 1, 0.9 } },
+			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 3.4, { VIOLET, VIOLET, BASE }, "snap", "linearOut", {
+				count = 1,
+				att_offset = { 0, 0, 1.6 }, -- centre a full half-length (+margin) behind the head: no forward tip
+				size_keys = { { 0, 3.4 }, { 1, 1.8 } },
 				rate = 40,
-				lifetime = 0.18,
+				lifetime = 0.3,
 				emit_dir = "Back",
 				speed_range = { 8, 12 },
 				spread = 3,
-				squash = -0.75,
+				squash = -0.3,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.05 }, { 0.7, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_trail2", "TRAIL", "Streak", "full", 0, 300, 1.2, { BASE, DEEP, DEEP }, "snap", "linearOut", {
-				size_keys = { { 0, 1.2 }, { 1, 0.8 } },
+			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 2.8, { VIOLET, BASE, BASE }, "snap", "linearOut", {
+				count = 1,
+				size_keys = { { 0, 2.8 }, { 1, 1.5 } },
 				rate = 30,
-				lifetime = 0.15,
+				lifetime = 0.3,
 				emit_dir = "Back",
 				speed_range = { 7, 10 },
 				spread = 6,
-				squash = -0.8,
+				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0.15, 0.6 },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+				att_offset = { 0, 0.15, 1.6 },
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
 			-- flecks shed into the tail
 			em("fl_shed", "SPARKS", "Ember", "full", 0, 300, 0.6, ORB, "linearOut", "linearOut", {
-				rate = 18,
-				lifetime = 0.2,
+				count = 1,
+				rate = 25,
+				lifetime = 0.3,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 2, 4 },
@@ -445,7 +450,7 @@ R02.beats = {
 		start = {
 			dur_ms = 400,
 			layers = {
-				plain("marks", "DECAL", "decal", "low", 400, { 1.6, 0.25, 0.25 }, { VIOLET }, "outCubic", "snap", {
+				plain("marks", "DECAL", "decal", "low", 400, { 1.2, 0.25, 0.25 }, { VIOLET }, "outCubic", "snap", {
 					texture = "FxTex_Streak",
 					anchor = "ground",
 					alpha_keys = { { 0, 0.3 }, { 0.7, 0.35 }, { 1, 1 } },
@@ -512,7 +517,7 @@ R02.beats = {
 	merge = {
 		dur_ms = 500,
 		layers = {
-			em("mg_ring", "RING", "RingThick", "low", 0, 350, 3.6, { VIOLET, VIOLET, BASE }, "outCubic", "linearOut", {
+			em("mg_ring", "RING", "RingThick", "low", 0, 350, 3.0, { VIOLET, VIOLET, BASE }, "outCubic", "linearOut", {
 				count = 1,
 				orient = "VelocityPerpendicular", -- lies flat (OWNER_LIST 45), emitted straight up
 				speed = 0.01,

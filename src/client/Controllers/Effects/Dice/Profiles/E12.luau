@@ -54,6 +54,24 @@ local function em(
 	return l
 end
 
+-- Floating label (schema-2 text layer): ctx.badgeText when the wiring passes it, else the static text (nil = nothing).
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 -- Straight thread between ctx.from / ctx.to: flat colour + width, grows with the size curve to `width` studs.
 local function beam(id: string, tier: string, at: number, dur: number, width: number, color: string, sizeC: string?)
 	return {
@@ -106,13 +124,13 @@ end
 local function hit(sfx: string, k: number, spikes: number, smoke: number, spray: number, boss: boolean)
 	local s = k ^ 0.85
 	local layers = {
-		em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 110, 1.5 * s, FLASHC, "easeOut", "decay", {
+		em("hit_flash" .. sfx, "FLASH", "Sparkle4", "low", 0, 110, 1.4 * s, FLASHC, "easeOut", "decay", {
 			count = 1,
 			lifetime = 0.12,
 			alpha_keys = A,
 			neon = true,
 		}),
-		em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 300, 2.6 * s, RAMP, "linearOut", "linearOut", {
+		em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 300, 1.6 * s, RAMP, "linearOut", "linearOut", {
 			count = spikes,
 			lifetime = 0.25,
 			speed_range = { 8, 17 },
@@ -133,6 +151,7 @@ local function hit(sfx: string, k: number, spikes: number, smoke: number, spray:
 			lifetime = 0.3,
 			speed_range = { 1, 3 },
 			spread = 180,
+			alpha_keys = { { 0, 0.65 }, { 0.5, 0.75 }, { 1, 1 } },
 			neon = false,
 		}),
 	}
@@ -209,6 +228,7 @@ E12.beats = {
 		loop = true,
 		layers = {
 			em("idle_rim", "GLOW", "SoftGlow", "low", 0, 2400, 3.0, GLOWC, "easeOut", "snap", {
+				count = 1,
 				rate = 3,
 				lifetime = 1.6,
 				size_start = 1.8,
@@ -216,25 +236,43 @@ E12.beats = {
 				alpha_keys = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } },
 				neon = true,
 			}),
-			ring("idle_tri_ring", "RingDash", "low", 0, 2400, 2.2, {
-				rate = 3,
-				lifetime = 1.8,
-				rot_speed = { 20, 40 },
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
-			}),
-			em("idle_nodes", "CORE", "HardGlow", "full", 0, 2400, 0.8, EMB, "linearOut", "linearOut", {
-				rate = 3,
+			-- three nodes at the triangle corners (sheet), not one disc at the centre
+			em("idle_nodes", "CORE", "HardGlow", "low", 0, 2400, 0.8, EMB, "linearOut", "linearOut", {
+				count = 1,
+				rate = 4,
 				lifetime = 0.9,
-				speed_range = { 0.2, 0.6 },
-				att_offset = { 0, 1, 0 },
-				shape = "Disc",
-				shape_style = "Surface",
+				speed_range = { 0.1, 0.3 },
+				spread = 20,
+				att_offset = { 0, 1, 1.8 },
+				squash = 0,
+				alpha_keys = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_node2", "CORE", "HardGlow", "full", 0, 2400, 0.8, EMB, "linearOut", "linearOut", {
+				count = 1,
+				rate = 4,
+				lifetime = 0.9,
+				speed_range = { 0.1, 0.3 },
+				spread = 20,
+				att_offset = { 1.6, 1, -0.9 },
+				squash = 0,
+				alpha_keys = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_node3", "CORE", "HardGlow", "full", 0, 2400, 0.8, EMB, "linearOut", "linearOut", {
+				count = 1,
+				rate = 4,
+				lifetime = 0.9,
+				speed_range = { 0.1, 0.3 },
+				spread = 20,
+				att_offset = { -1.6, 1, -0.9 },
 				squash = 0,
 				alpha_keys = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("idle_hum", "SPARKS", "Ember", "full", 0, 2400, 0.7, EMB, "linearOut", "linearOut", {
-				rate = 2,
+				count = 1,
+				rate = 4,
 				lifetime = 0.9,
 				speed_range = { 0.3, 1 },
 				spread = 180,
@@ -271,50 +309,46 @@ E12.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fire_streak", "SPARKS", "Streak", "full", 90, 80, 1.6, RAMP, "linearOut", "linearOut", {
-				count = 14,
-				lifetime = 0.09,
-				speed_range = { 6, 10 },
-				spread = 180, -- radial starburst, not one spike
-				squash = -0.8,
-				orient = "VelocityParallel",
-				neon = true,
-			}),
 		},
 	},
 	flight = {
 		-- core + halo ride the head (locked); tail and motes stay behind (unlocked, Back); live ~19
 		dur_ms = 300,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 300, 1.0, { MID, MID, BASE }, "snap", "linearOut", {
-				rate = 60,
-				lifetime = 0.25,
+			em("flight_core", "CORE", "HardGlow", "low", 0, 300, 1.2, { MID, MID, BASE }, "snap", "linearOut", {
+				count = 1,
+				rate = 40,
+				lifetime = 0.15,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.8, 0.3 }, { 1, 0.7 } },
+				alpha_keys = { { 0, 0.5 }, { 0.8, 0.5 }, { 1, 0.8 } },
 				neon = true,
 			}),
-			em("flight_tail", "TRAIL", "Streak", "low", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
-				rate = 40,
+			em("flight_tail", "SPARKS", "Streak", "low", 0, 300, 3.2, GLOWC, "snap", "linearOut", {
+				count = 1,
+				rate = 60,
 				lifetime = 0.25,
+				att_offset = { 0, 0, 1.2 }, -- fix8: symmetric Streak texture; shift it back so no tip shows ahead of the head
 				emit_dir = "Back",
 				speed_range = { 2, 5 },
 				spread = 6,
-				squash = -0.8,
+				squash = -0.6,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
-				lifetime = 0.3,
+				lifetime = 0.2,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.5 }, { 0.8, 0.55 }, { 1, 0.9 } },
+				alpha_keys = { { 0, 0.3 }, { 0.8, 0.4 }, { 1, 0.9 } },
 				neon = true,
 			}),
 			em("flight_motes", "SPARKS", "Ember", "full", 0, 300, 0.5, EMB, "linearOut", "linearOut", {
-				rate = 14,
+				count = 1,
+				rate = 60,
 				lifetime = 0.3,
 				emit_dir = "Back",
 				speed_range = { 1, 3 },
@@ -335,7 +369,7 @@ E12.beats = {
 			name = "pulse",
 			dur_ms = 400,
 			layers = {
-				beam("pulse_swell", "low", 0, 180, 1.0, HI),
+				beam("pulse_swell", "low", 0, 180, 0.27, HI), -- sheet: thread swells 0.16 -> 0.27
 				em("pulse_head", "FLASH", "SoftGlow", "low", 0, 180, 3.5, FLASHC, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.18,
@@ -365,6 +399,7 @@ E12.beats = {
 						neon = true,
 					}
 				),
+				tx("pulse_text", 0, 400, nil, HI, "enemy", 1.2), -- share "30%": needs ctx.badgeText = E12.pulseText(ctx.share)
 				em("pulse_halo", "GLOW", "SoftGlow", "full", 0, 160, 2.6, GLOWC, "easeOut", "linearOut", {
 					count = 1,
 					lifetime = 0.16,
@@ -377,8 +412,9 @@ E12.beats = {
 			name = "form",
 			dur_ms = 2000,
 			layers = {
-				beam("form_core", "low", 0, 2000, 0.22, HI),
-				beam("form_bloom", "low", 0, 2000, 0.6, MID),
+				beam("form_core", "low", 0, 2000, 0.07, HI), -- sheet: bloom 0.5, edge 0.16, core 0.07
+				beam("form_edge", "full", 0, 2000, 0.16, MID),
+				beam("form_bloom", "low", 0, 2000, 0.5, MID),
 				em("form_nodes", "SPARKS", "Sparkle4", "full", 60, 400, 1.4, EMB, "linearOut", "linearOut", {
 					count = 4,
 					lifetime = 0.4,
@@ -387,29 +423,6 @@ E12.beats = {
 					rot = { 10, 70 },
 					neon = true,
 				}),
-				em(
-					"form_chevrons",
-					"SPARKS",
-					"Streak",
-					"full",
-					0,
-					1900,
-					4.0,
-					{ MID, MID, BASE },
-					"snap",
-					"linearOut",
-					{
-						rate = 16,
-						lifetime = 0.6,
-						-- DiceWiring's form cf is world.mid (no aim), so Front would point at world -Z: radial spikes at the midpoint instead
-						speed_range = { 2, 4 },
-						spread = 180,
-						squash = -0.8,
-						orient = "VelocityParallel",
-						alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
-						neon = true,
-					}
-				),
 				em("form_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.8, GLOWC, "easeOut", "linearOut", {
 					count = 3,
 					lifetime = 0.3,
@@ -650,7 +663,7 @@ E12.beats = {
 			em("summon_node1", "CORE", "SoftGlow", "low", 0, 250, 1.4, GLOWC, "backOut", "linearOut", {
 				count = 3,
 				lifetime = 0.2,
-				att_offset = { 0, 1, 3.2 },
+				att_offset = { 0, 1, 2.8 },
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),

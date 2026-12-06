@@ -7,7 +7,8 @@
 -- Palette: pale ice, #7FEFFF light, #00D9FF cyan, deep blue under-glow; white only on flashes.
 local R01 = {}
 
-local WHITE, PALE, LIGHT, CYAN, UNDER = "#FFFFFF", "#BFF6FF", "#7FEFFF", "#00D9FF", "#14578F"
+-- UNDER (deep blue) is not on the sheet: it now equals CYAN so ramps stay #7FEFFF/#00D9FF/#E6FDFF-family.
+local WHITE, PALE, LIGHT, CYAN, UNDER = "#E6FDFF", "#BFF6FF", "#7FEFFF", "#00D9FF", "#00D9FF"
 local BODY = { PALE, LIGHT, CYAN }
 local HALO = { LIGHT, CYAN, UNDER }
 local SHARD = { PALE, LIGHT, CYAN }
@@ -56,7 +57,7 @@ local function spike(
 	rot: { number },
 	o: { [string]: any }
 )
-	local t: { [string]: any } = { speed = 0.01, spread = 0, squash = -0.75, rot = rot, neon = true }
+	local t: { [string]: any } = { speed = 0.01, spread = 0, squash = -0.45, rot = rot, neon = true }
 	for k, v in o do
 		t[k] = v
 	end
@@ -75,20 +76,21 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 				"HardGlow",
 				"low",
 				0,
-				60,
+				90,
 				0.96 * k ^ 0.75,
-				{ LIGHT, LIGHT, CYAN },
+				{ CYAN, CYAN, CYAN }, -- fix8: pure cyan (stacked additive LIGHT clipped to cream)
 				"easeOut",
 				"decay",
 				{
 					count = 1,
-					lifetime = 0.1,
-					alpha_keys = { { 0, 0.5 }, { 0.4, 0.5 }, { 1, 1 } },
+					lifetime = 0.14,
+					alpha_keys = { { 0, 0.4 }, { 0.4, 0.5 }, { 1, 1 } },
 					neon = true,
 				}
 			),
 			-- centre crystal: grows to full by ~150 ms, gone by ~230 (draft impact @50/@150)
 			spike("hit_sparks" .. sfx, "CORE", "low", 0, 240, centre, { -3, 3 }, {
+				colors = { CYAN, CYAN, CYAN },
 				count = 1,
 				lifetime = 0.24,
 				att_offset = { 0, 0.9 * k, 0 },
@@ -242,38 +244,43 @@ R01.beats = {
 		},
 	},
 	flight = {
-		-- every emitter rides the shot (locked_to_part); roles CORE x2, GLOW, TRAIL x2, SPARKS = 4 layers. Live ~41.
+		-- Round 3: Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales every layer: CORE anchors stay <= 1.44 (round glow + camera-facing kite); halo and trails ride role SPARKS. 2 layers.
 		dur_ms = 300,
 		layers = {
-			em("fl_core", "CORE", "HardGlow", "low", 0, 300, 1.0, { CYAN, CYAN, UNDER }, "snap", "linearOut", {
-				rate = 50,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
-				neon = false,
-			}),
-			-- the skewed crystal facet: a kite on the ball (draft flight: parallelogram, long axis along travel)
-			em("fl_crystal", "CORE", "Chip", "full", 0, 300, 1.8, { PALE, LIGHT, CYAN }, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0.45,
-				rot = { 60, 75 },
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("fl_core_halo", "GLOW", "SoftGlow", "full", 0, 300, 3.2, HALO, "snap", "linearOut", {
+			em("fl_core", "CORE", "HardGlow", "low", 0, 300, 1.2, { LIGHT, LIGHT, CYAN }, "snap", "linearOut", {
+				count = 1,
 				rate = 40,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+				squash = 0,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				neon = false,
+			}),
+			-- the skewed crystal facet: a kite on the ball (draft flight: parallelogram, long axis along travel)
+			em("fl_crystal", "CORE", "Chip", "full", 0, 300, 1.44, { LIGHT, CYAN, CYAN }, "easeOut", "linearOut", {
+				count = 1,
+				rate = 30,
+				lifetime = 0.15,
+				size_start = 0.9, -- grows launch -> hit
+				locked_to_part = true,
+				squash = -0.75, -- fix8: elongated shard, not a square diamond
+				rot = { 60, 75 },
+				rot_speed = { 40, 120 },
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_core_halo", "SPARKS", "SoftGlow", "full", 0, 300, 1.4, HALO, "snap", "linearOut", {
+				rate = 40,
+				lifetime = 0.15,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.8 }, { 0.5, 0.88 }, { 1, 1 } },
 				neon = true,
 			}),
 			-- cyan tail, two strands (bright + faint): aimed streaks trailing the shot
-			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 4.4, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
-				rate = 50,
-				lifetime = 0.18,
+			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 2.5, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
+				count = 1,
+				rate = 40,
+				lifetime = 0.45,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 3, 6 },
@@ -281,12 +288,14 @@ R01.beats = {
 				squash = -0.75,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+				att_offset = { 0, 0, 1.8 }, -- fix8: further back, no tip ahead of the head
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_trail2", "TRAIL", "Streak", "full", 0, 300, 3.2, { PALE, LIGHT, UNDER }, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.15,
+			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 1.8, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
+				count = 1,
+				rate = 24,
+				lifetime = 0.3,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 2, 4 },
@@ -294,21 +303,33 @@ R01.beats = {
 				squash = -0.8,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0.15, 0 },
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				att_offset = { 0, 0.12, 2.2 }, -- fix8: fully behind the head (no forward spikes)
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.8 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_sparks", "SPARKS", "Sparkle4", "full", 0, 300, 0.9, GLINT, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.25,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 1, 3 },
-				spread = 40,
-				rot = { 0, 70 },
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"fl_sparks",
+				"SPARKS",
+				"Sparkle4",
+				"full",
+				0,
+				300,
+				0.9,
+				{ LIGHT, CYAN, CYAN },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 14,
+					lifetime = 0.3,
+					locked_to_part = true,
+					emit_dir = "Back",
+					speed_range = { 1, 3 },
+					spread = 40,
+					rot = { 0, 70 },
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {
@@ -346,9 +367,9 @@ R01.beats = {
 						lifetime = 0.6,
 						size_start = 1.7,
 						att_offset = { 0, 1.2, 0 },
-						squash = 0.15,
-						size_keys = { { 0, 1.8 }, { 0.17, 2.6 }, { 0.75, 2.4 }, { 1, 1.6 } },
-						alpha_keys = { { 0, 0.7 }, { 0.2, 0.55 }, { 0.8, 0.6 }, { 1, 1 } },
+						squash = 0,
+						size_keys = { { 0, 2.2 }, { 0.17, 3.2 }, { 0.75, 3.0 }, { 1, 2.0 } },
+						alpha_keys = { { 0, 0.55 }, { 0.2, 0.42 }, { 0.8, 0.48 }, { 1, 1 } },
 						neon = false,
 					}
 				),
@@ -432,24 +453,6 @@ R01.beats = {
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
 				}),
-				em(
-					"slow_ring",
-					"RING",
-					"Ripple",
-					"full",
-					0,
-					260,
-					3.0,
-					{ PALE, LIGHT, CYAN },
-					"outCubic",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 0.26,
-						att_offset = { 0, 0.8, 0 },
-						neon = true,
-					}
-				),
 			},
 		},
 	},
@@ -459,23 +462,26 @@ R01.beats = {
 			dur_ms = 2650,
 			layers = {
 				spike("snow_start", "CORE", "low", 150, 2500, 1.1, { -2, 2 }, {
+					count = 1,
 					rate = 4,
 					lifetime = 0.9,
 					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
 				}),
-				spike("snow_arm_b", "CORE", "full", 150, 2500, 1.0, { 58, 62 }, {
+				spike("snow_arm_b", "CORE", "full", 150, 2500, 1.1, { 58, 62 }, {
+					count = 1,
 					rate = 4,
 					lifetime = 0.9,
-					size_start = 1.0,
+					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
 				}),
-				spike("snow_arm_c", "CORE", "full", 150, 2500, 0.9, { 118, 122 }, {
+				spike("snow_arm_c", "CORE", "full", 150, 2500, 1.1, { 118, 122 }, {
+					count = 1,
 					rate = 4,
 					lifetime = 0.9,
-					size_start = 0.9,
+					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
 				}),
@@ -539,6 +545,7 @@ R01.beats = {
 					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
+					rot_speed = { 40, 50 },
 				}),
 				spike("snow_loop_b", "CORE", "full", 0, 2000, 1.0, { 58, 62 }, {
 					count = 1,
@@ -547,6 +554,7 @@ R01.beats = {
 					size_start = 1.0,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
+					rot_speed = { 40, 50 },
 				}),
 				spike("snow_loop_c", "CORE", "full", 0, 2000, 0.9, { 118, 122 }, {
 					count = 1,
@@ -555,6 +563,7 @@ R01.beats = {
 					size_start = 0.9,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
+					rot_speed = { 40, 50 },
 				}),
 				em("snow_loop_glow", "GLOW", "SoftGlow", "full", 0, 2000, 1.4, HALO, "outCubic", "linearOut", {
 					count = 1,

@@ -41,6 +41,24 @@ function S02.quarter(elapsedS: number, periodS: number): number
 	return math.clamp(math.floor(elapsedS / periodS * 4), 0, 4)
 end
 
+-- Floating text label (schema-2 text layer): the server value from ctx.badgeText when set, else `text`.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -389,32 +407,49 @@ S02.beats = {
 	flight = {
 		dur_ms = 300,
 		layers = {
-			em("flight_rock", "CORE", "HardGlow", "low", 0, 300, 1.5, { ROCK, NAVY, NAVY }, "snap", "linearOut", {
-				count = 1,
-				rate = 70,
-				lifetime = 0.3,
-				locked_to_part = true,
-				squash = 0,
-				neon = false,
-				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
-			}),
-			em("flight_veins", "SPARKS", "Sparkle4", "full", 0, 300, 0.6, RAMP, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.12,
-				size_start = 0.5,
+			em(
+				"flight_rock",
+				"SPARKS",
+				"S02_Rock",
+				"low",
+				0,
+				300,
+				1.5,
+				{ "#F4F8FF", "#F4F8FF", "#F4F8FF" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 12,
+					lifetime = 0.3,
+					locked_to_part = true,
+					rot = { 20, 20 },
+					rot_speed = { 120, 120 },
+					squash = 0,
+					neon = false,
+					size_start = 1.5,
+					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+				}
+			),
+			em("flight_veins", "CORE", "Sparkle4", "full", 0, 300, 1.0, GLOWC, "snap", "linearOut", {
+				count = 4,
+				rate = 60,
+				lifetime = 0.2,
+				size_start = 0.9,
 				locked_to_part = true,
 				rot = { 8, 52 },
 				rot_speed = { 90, 220 },
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 1 } },
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.8, GLOWC, "snap", "linearOut", {
-				count = 1,
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
+				count = 2,
 				rate = 40,
 				lifetime = 0.3,
+				size_start = 1.4,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
+				alpha_keys = SOFT(0.1, 0.25, 1),
 			}),
-			em("flight_core", "SPARKS", "Streak", "full", 0, 300, 1.2, RAMP, "linearOut", "linearOut", {
+			em("flight_core", "SPARKS", "Streak", "full", 0, 300, 0.9, GLOWC, "linearOut", "linearOut", {
 				rate = 80,
 				lifetime = 0.15,
 				speed_range = { 1, 3 },
@@ -423,27 +458,40 @@ S02.beats = {
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Back",
-				att_offset = { 0, 0, 0.7 },
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+				att_offset = { 0, 0, 1.2 },
+				alpha_keys = { { 0, 0.35 }, { 1, 1 } },
 			}),
-			em("flight_tail", "TRAIL", "Streak", "low", 0, 300, 2.8, { CYAN, MIDB, NAVY }, "linearOut", "linearOut", {
-				rate = 60,
-				lifetime = 0.35,
-				speed_range = { 1, 3 },
-				spread = 4,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				att_offset = { 0, 0, 1.4 },
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-			}),
+			em(
+				"flight_tail",
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				300,
+				2.4,
+				{ CYAN, "#5A4BC8", "#3A3FA0" },
+				"linearOut",
+				"linearOut",
+				{
+					count = 2,
+					rate = 60,
+					lifetime = 0.35,
+					speed_range = { 1, 3 },
+					spread = 8,
+					squash = -0.6,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Back",
+					att_offset = { 0, 0, 1.6 },
+					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				}
+			),
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 7, 11, 0.6, 3.8, false),
-		heavy = hit("_heavy", 450, 1.35, 1.9, 1.4, { 9, 18 }, 10, 14, 0.8, 5.0, true),
-		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 10, 12, 1.0, 6.3, true),
+		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 7, 11, 0.6, 6.0, false),
+		heavy = hit("_heavy", 450, 1.35, 1.9, 1.4, { 9, 18 }, 10, 14, 0.8, 6.5, true),
+		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 10, 12, 1.0, 7.0, true),
 	},
 	ability = {
 		-- [1] telegraph (1000, on the activating die): double flat ring draws in, long + short ticks, motes converge, core flash.
@@ -562,6 +610,7 @@ S02.beats = {
 				flash("drain_flash", 0, 250, 4.0, { att_offset = { 0, 0.8, 0 }, count = 2 }),
 				ring("drain_ring", "full", 0, 250, 1.0, 3.5, RIM, { att_offset = { 0, 0.6, 0 } }),
 				spikes("drain_spikes", "full", 0, 250, 4, 1.0, { 6, 12 }, 0.25, RAMP, { att_offset = { 0, 0.8, 0 } }),
+				tx("drain_label", 120, 180, nil, CYAN, "enemy", 1.2),
 				light("drain_hit", "low", 0, 120, 4.0, 1.0, "easeOut", "enemy"),
 			},
 		},

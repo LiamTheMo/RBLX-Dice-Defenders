@@ -442,7 +442,7 @@ function CJ.Impact(_model: Model, _rig: any, info: Info)
 				text.TextScaled = true
 				text.TextColor3 = P.CourtJester.Gold
 				text.TextStrokeTransparency = 0
-				text.Text = tostring(data.Pips[k])
+				text.Text = if data.Pips[k] == 0 then "X" else tostring(data.Pips[k])
 				text.Parent = gui
 				labels[k] = { anchor = anchor, text = text }
 			end

@@ -155,6 +155,14 @@ function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | stri
 	return waypoints[#waypoints]
 end
 
+-- Where a player's body may walk during a run: the courtyard inside the seawalls, as X/Z limits around ORIGIN
+-- (measured by raycasting each map's solid floor, then kept inside its narrowest rows). CameraController clamps the body to it.
+Layout.WalkBounds = table.freeze({
+	Solo = table.freeze({ MinX = -23, MaxX = 23, MinZ = -16, MaxZ = 18 }),
+	Coop = table.freeze({ MinX = -24, MaxX = 25, MinZ = -26, MaxZ = 26 }),
+	Duel = table.freeze({ MinX = -24, MaxX = 25, MinZ = -26, MaxZ = 26 }),
+})
+
 -- Fixed top-down-ish views framing each map's route and board (tuned for phones: 844x390 and 667x375).
 Layout.Camera = table.freeze({
 	Position = O + Vector3.new(0.1, 44.9, 19.9), -- ~65 degrees down (was ~74), a little further back; slid so the dice board sits at screen centre
