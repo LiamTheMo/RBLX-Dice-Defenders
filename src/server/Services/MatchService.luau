@@ -1069,7 +1069,14 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 		if kind == "Login" then
 			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
 		end
-		if paid then
+		if paid and kind == "Quest" then -- a Daily / Weekly bonus: a random die flies in, a potion is a notice
+			if paid.Die then
+				ShopService.FireClaim(player, { Id = id }, { Dice = { [paid.Die] = 1 } })
+			elseif paid.Potion then
+				local name = if paid.Potion == "RollPotion" then "Roll Potion" else "Tablet Potion"
+				Net.Fire("Notice", player, { Text = string.format("Bonus! %d min %s", paid.Seconds // 60, name) })
+			end
+		elseif paid then
 			local random = if kind == "Login"
 				then Daily.Days[profile.Login.Streak].Random
 				else Milestones.ById[id].Random

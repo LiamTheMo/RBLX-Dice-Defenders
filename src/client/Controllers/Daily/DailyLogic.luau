@@ -45,9 +45,9 @@ function DailyLogic.amountText(reward: { Kind: string, Amount: number }): string
 		return math.floor(reward.Amount / 60) .. " min"
 	end
 	if reward.Kind == "Die" or reward.Kind == "RandomDie" then
-		return "\u{00D7}" .. QuestLogic.format(reward.Amount)
+		return "\u{00D7}" .. QuestLogic.short(reward.Amount)
 	end
-	return "+" .. QuestLogic.format(reward.Amount)
+	return "+" .. QuestLogic.short(reward.Amount)
 end
 
 -- Catalog days -> view days: {Day, Rewards = {{Kind (view), Id?, Amount}}}.

@@ -93,7 +93,7 @@ end)
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
 	local p = fresh()
 	p.RunsPlayed = 1
-	p.Weekly = { Week = math.floor((D + 3) / 7), Kills = 1000, Runs = 0, Claimed = {} }
+	p.Weekly = { Week = math.floor((D + 3) / 7), Kills = 5000, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
 	for _, id in { "S1", "W1" } do
 		local reward = QuestConfig.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems

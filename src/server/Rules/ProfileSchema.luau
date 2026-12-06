@@ -141,7 +141,7 @@ function ProfileSchema.Default()
 		Items = {},
 		Cosmetics = { Owned = {}, Equipped = {} },
 		Stats = { Kills = 0, Wins = 0, Rolls = 0 },
-		Weekly = { Week = 0, Kills = 0, Runs = 0, Claimed = {} },
+		Weekly = { Week = 0, Kills = 0, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} },
 		Login = { Streak = 0, LastDay = 0 },
 		Milestones = {},
 		Achievements = {},
@@ -494,6 +494,9 @@ local function cleanWeekly(stored: any)
 		Week = count(weekly.Week),
 		Kills = count(weekly.Kills),
 		Runs = count(weekly.Runs),
+		Wave50 = count(weekly.Wave50),
+		Wave80 = count(weekly.Wave80),
+		Wave100 = count(weekly.Wave100),
 		Claimed = cleanFlags(weekly.Claimed, Quests.List, function(quest)
 			return quest.Weekly ~= nil
 		end),

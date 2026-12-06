@@ -333,13 +333,13 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 	local p = fresh()
 	expectEq(find(Quests.View(p, MON), "W1").Progress, 0, "nothing yet")
 	for run = 1, 9 do
-		Quests.SettleRun(p, run, 1, 100, MON + run)
+		Quests.SettleRun(p, run, 50, 500, MON + run)
 	end
-	expectEq(find(Quests.View(p, MON + 50), "W1").Progress, 900, "W1 kills this week")
+	expectEq(find(Quests.View(p, MON + 50), "W1").Progress, 4500, "W1 kills this week")
 	expectEq(find(Quests.View(p, MON + 50), "W2").Progress, 9, "W2 runs this week")
-	refuse(p, "W1", MON + 50, "NotComplete", "W1 at 900")
+	refuse(p, "W1", MON + 50, "NotComplete", "W1 at 4500")
 	refuse(p, "W2", MON + 50, "NotComplete", "W2 at 9")
-	Quests.SettleRun(p, 10, 0, 100, MON + 10) -- a wave-0 loss still counts as a run
+	Quests.SettleRun(p, 10, 50, 500, MON + 10) -- W2 counts runs that reached wave 50
 	local gold, gems = p.Gold, p.Gems
 	expect(Quests.Claim(p, "W1", MON + 60), "W1 claimed")
 	expect(Quests.Claim(p, "W2", MON + 60), "W2 claimed")
@@ -355,25 +355,51 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 	expect(r.Progress == 0 and r.Claimed == false, "a new week starts empty in the view")
 	refuse(p, "W1", nextMon, "NotComplete", "not rolled by Claim")
 	expectEq(p.Weekly.Week, Quests.Week(MON), "View and Claim never roll")
-	Quests.SettleRun(p, 11, 1, 5, nextMon - 1) -- Sunday 23:59:59
-	expect(p.Weekly.Week == Quests.Week(MON) and p.Weekly.Kills == 1005, "Sunday joins the old week")
-	Quests.SettleRun(p, 12, 1, 7, nextMon)
+	Quests.SettleRun(p, 31, 1, 5, nextMon - 1) -- Sunday 23:59:59
+	expect(p.Weekly.Week == Quests.Week(MON) and p.Weekly.Kills == 5005, "Sunday joins the old week")
+	Quests.SettleRun(p, 32, 1, 7, nextMon)
 	expect(p.Weekly.Week == Quests.Week(nextMon) and p.Weekly.Kills == 7 and p.Weekly.Runs == 1, "rolled")
 	expect(next(p.Weekly.Claimed) == nil, "claims reset")
 end)
 
+test("daily claim bonus: a low roll adds a random die, a mid roll a potion; the tablet always pays", function()
+	local real = Quests.Rng
+	local function claimWith(...)
+		local p = fresh()
+		Quests.SettleRun(p, 1, 1, 300, N)
+		local tablets = p.Items.TabletCommon or 0
+		local rolls, i = { ... }, 0
+		Quests.Rng = {
+			NextNumber = function()
+				i += 1
+				return rolls[i] or 0.99
+			end,
+		}
+		local ok, _, bonus = Quests.Claim(p, "D1", N + 100)
+		Quests.Rng = real
+		expect(ok and (p.Items.TabletCommon or 0) == tablets + 1, "reward and tablet paid")
+		return p, bonus
+	end
+	local p, bonus = claimWith(0)
+	expect(bonus and bonus.Die and p.Dice[bonus.Die] ~= nil, "random die")
+	local q, potion = claimWith(0.02, 0.9)
+	expect(potion and potion.Potion == "TabletPotion" and q.TabletPotionUntil == N + 100 + 1800, "tablet potion time")
+	local _, none = claimWith(0.5)
+	expect(none == nil, "most claims have no bonus")
+end)
+
 test("weekly: a clock going backwards never reopens a claimed week", function()
 	local p = fresh()
-	p.Weekly = { Week = Quests.Week(MON), Kills = 1000, Runs = 0, Claimed = {} }
+	p.Weekly = { Week = Quests.Week(MON), Kills = 5000, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
 	expect(Quests.Claim(p, "W1", MON), "claimed on Monday")
 	refuse(p, "W1", MON - 1, "AlreadyClaimed", "clock back to Sunday")
 	refuse(p, "W1", MON - 30 * DAY, "AlreadyClaimed", "clock a month back")
 	expectEq(find(Quests.View(p, MON - 1), "W1").Claimed, true, "view agrees")
 	expectEq(Quests.View(p, MON - 1).WeeklyResetAt, MON + 7 * DAY, "reset uses the effective week")
 	Quests.SettleRun(p, 1, 1, 7, MON - 3 * DAY)
-	expect(p.Weekly.Week == Quests.Week(MON) and p.Weekly.Kills == 1007, "the week did not go back")
+	expect(p.Weekly.Week == Quests.Week(MON) and p.Weekly.Kills == 5007, "the week did not go back")
 	local q = fresh()
-	q.Weekly = { Week = Quests.Week(MON) + 500, Kills = 5000, Runs = 50, Claimed = { W1 = true } }
+	q.Weekly = { Week = Quests.Week(MON) + 500, Kills = 30000, Runs = 80, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = { W1 = true } }
 	refuse(q, "W1", MON, "AlreadyClaimed", "far-future week stays claimed")
 end)
 

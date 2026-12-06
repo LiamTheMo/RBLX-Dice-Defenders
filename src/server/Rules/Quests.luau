@@ -13,6 +13,7 @@ local Dice = require(script.Parent.Parent.Config.Dice)
 local Economy = require(script.Parent.Economy)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
+local Shop = require(script.Parent.Shop)
 local Validate = require(script.Parent.Validate)
 
 local Quests = {}
@@ -43,6 +44,12 @@ local function effectiveWeek(profile, now: number): number
 	return math.max(Quests.Week(now), profile.Weekly.Week)
 end
 
+-- The quest's guaranteed tablet {Id, Amount} for the row, or nil.
+local function tabletOf(quest)
+	local id, amount = next(quest.Reward.Items or {})
+	return if id then { Id = id, Amount = amount } else nil
+end
+
 -- (progress, claimed) for one quest on `day` / `week`; progress is capped at Goal.
 local function status(profile, quest, day: number, week: number): (number, boolean)
 	if quest.Weekly then
@@ -67,7 +74,7 @@ local function status(profile, quest, day: number, week: number): (number, boole
 	return math.min(quest.Goal, value), profile.Claimed[quest.Id] == true
 end
 
--- { Quests = {{Id, Name, Desc, Goal, Progress, Gold, Gems, Claimed, Daily, Section}},
+-- { Quests = {{Id, Name, Desc, Goal, Progress, Gold, Gems, Tablet = {Id, Amount}?, Claimed, Daily, Section}},
 -- DailyResetAt, WeeklyResetAt } for the Meta push; Section is "Story", "Daily" or "Weekly".
 function Quests.View(profile: any, now: number)
 	local day, week = effectiveDay(profile, now), effectiveWeek(profile, now)
@@ -82,6 +89,7 @@ function Quests.View(profile: any, now: number)
 			Progress = progress,
 			Gold = quest.Reward.Gold or 0,
 			Gems = quest.Reward.Gems or 0,
+			Tablet = tabletOf(quest),
 			Claimed = claimed,
 			Daily = quest.Daily == true,
 			Section = if quest.Daily then "Daily" elseif quest.Weekly then "Weekly" else "Story",
@@ -91,9 +99,25 @@ function Quests.View(profile: any, now: number)
 	return { Quests = list, DailyResetAt = (day + 1) * DAY, WeeklyResetAt = ((week + 1) * 7 - 3) * DAY }
 end
 
+-- The claim-time surprise for a Daily or Weekly quest (Config.Bonus): { Die = id } or { Potion = "RollPotion" | "TabletPotion",
+-- Seconds } or nil. One roll: a random die first, then a potion; both are rare.
+local function rollBonus(quest)
+	local cfg = Config.Bonus[if quest.Daily then "Daily" elseif quest.Weekly then "Weekly" else ""]
+	if cfg == nil then
+		return nil
+	end
+	local roll = Quests.Rng:NextNumber() * 100
+	if roll < cfg.DiePct then
+		return { Die = Shop.RandomDie(cfg.DieRarity) }
+	elseif roll < cfg.DiePct + cfg.PotionPct then
+		return { Potion = if Quests.Rng:NextNumber() < 0.5 then "RollPotion" else "TabletPotion", Seconds = cfg.PotionSecs }
+	end
+	return nil
+end
+
 -- Pays the quest's Reward bundle, then writes its flag (Daily, Weekly or Claimed)
 -- with no yield between. Codes: BadTime, UnknownQuest, AlreadyClaimed, NotComplete,
--- or a Rewards.Apply code (Overflow); a rejection changes nothing.
+-- or a Rewards.Apply code (Overflow); a rejection changes nothing. A paid claim returns (true, nil, bonus?), see rollBonus.
 function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	if not validNow(now) then
 		return false, "BadTime"
@@ -109,9 +133,19 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	if progress < quest.Goal then
 		return false, "NotComplete"
 	end
-	local ok, code = Rewards.Apply(profile, quest.Reward)
+	local bundle = table.clone(quest.Reward)
+	bundle.Items = table.clone(bundle.Items or {})
+	local bonus = rollBonus(quest)
+	if bonus and bonus.Die then
+		bundle.Dice = { [bonus.Die] = 1 }
+	end
+	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
 		return false, code
+	end
+	if bonus and bonus.Potion then
+		local field = if bonus.Potion == "RollPotion" then "RollPotionUntil" else "TabletPotionUntil"
+		profile[field] = math.max(profile[field], now) + bonus.Seconds
 	end
 	if quest.Weekly then
 		profile.Weekly.Claimed[quest.Id] = true
@@ -120,7 +154,7 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	else
 		profile.Claimed[quest.Id] = true
 	end
-	return true, nil
+	return true, nil, bonus
 end
 
 -- Chance in percent that a cleared wave `wave` drops one of a Balance.TabletDrops entry (0 before its From wave).
@@ -227,14 +261,18 @@ function Quests.SettleRun(
 	end
 	profile.Daily.Kills = math.min(Economy.MAX, profile.Daily.Kills + kills)
 	profile.Daily.Runs = math.min(Economy.MAX, profile.Daily.Runs + 1)
-	profile.Daily.Wave30 = math.min(Economy.MAX, profile.Daily.Wave30 + (if waves >= 30 then 1 else 0))
-	profile.Daily.Wave50 = math.min(Economy.MAX, profile.Daily.Wave50 + (if waves >= 50 then 1 else 0))
+	for field, wave in { Wave30 = 30, Wave50 = 50 } do
+		profile.Daily[field] = math.min(Economy.MAX, profile.Daily[field] + (if waves >= wave then 1 else 0))
+	end
 	local week = effectiveWeek(profile, now)
 	if week > profile.Weekly.Week then
-		profile.Weekly = { Week = week, Kills = 0, Runs = 0, Claimed = {} }
+		profile.Weekly = { Week = week, Kills = 0, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
 	end
 	profile.Weekly.Kills = math.min(Economy.MAX, profile.Weekly.Kills + kills)
 	profile.Weekly.Runs = math.min(Economy.MAX, profile.Weekly.Runs + 1)
+	for field, wave in { Wave50 = 50, Wave80 = 80, Wave100 = 100 } do
+		profile.Weekly[field] = math.min(Economy.MAX, profile.Weekly[field] + (if waves >= wave then 1 else 0))
+	end
 	profile.Stats.Kills = math.min(Economy.MAX, profile.Stats.Kills + kills)
 	profile.Stats.Wins = math.min(Economy.MAX, profile.Stats.Wins + (if won then 1 else 0))
 	if waves > 0 and type(deck) == "table" then

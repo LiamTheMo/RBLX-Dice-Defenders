@@ -44,7 +44,7 @@ test("percent and progressText", function()
 	expectEq(QuestLogic.percent(5, 0), 0, "goal 0")
 	expectEq(QuestLogic.percent(5, -1), 0, "goal negative")
 	expectEq(QuestLogic.progressText(50, 50), "50 / 50", "plain")
-	expectEq(QuestLogic.progressText(1500, 2500), "1,500 / 2,500", "grouped")
+	expectEq(QuestLogic.progressText(1500, 2500), "1.5k / 2.5k", "short")
 end)
 
 test("resetText boundaries", function()

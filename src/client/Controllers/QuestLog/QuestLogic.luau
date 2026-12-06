@@ -2,6 +2,7 @@
 -- Display only: claim states and targets just enable buttons; the server re-checks every ClaimQuest.
 
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local Sprites = require(script.Parent.Parent.Sprites)
 
 local QuestLogic = {}
@@ -60,8 +61,11 @@ function QuestLogic.percent(progress: number, goal: number): number
 	return math.clamp(progress / goal, 0, 1)
 end
 
+-- 4000 -> "4k", 1250 -> "1.25k" (Play's rule: up to two decimals, none when not needed); used wherever a menu shows an amount.
+QuestLogic.short = PlayLogic.short
+
 function QuestLogic.progressText(progress: number, goal: number): string
-	return QuestLogic.format(progress) .. " / " .. QuestLogic.format(goal)
+	return QuestLogic.short(progress) .. " / " .. QuestLogic.short(goal)
 end
 
 function QuestLogic.resetText(secondsLeft: number): string
@@ -111,6 +115,9 @@ local function realRow(q)
 		Progress = q.Progress,
 		Gold = if type(q.Gold) == "number" then q.Gold else 0,
 		Gems = if type(q.Gems) == "number" and q.Gems > 0 then q.Gems else nil, -- nil hides the gems box
+		Tablet = if type(q.Tablet) == "table" and type(q.Tablet.Id) == "string" and type(q.Tablet.Amount) == "number"
+			then { Id = q.Tablet.Id, Amount = q.Tablet.Amount }
+			else nil,
 		Section = q.Section,
 		Claimed = q.Claimed == true,
 	}

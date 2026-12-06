@@ -302,32 +302,39 @@ function Detail.new(parent)
 		qObj.Text = b.Desc or ""
 		qObj.Size = UDim2.fromOffset(BW - 20, 36)
 		put(qObj, cx, 181 + dy) -- starts under the OBJECTIVE chip
-		qObj.TextSize = Kit.fitSize(qObj.Text, (BW - 20) * 1.8, 16, 10)
+		qObj.TextSize = Kit.fitSize(qObj.Text, BW - 26, 16, 10) -- one line: the wrapped height is not measured until the next frame
 		while qObj.TextBounds.Y > qObj.AbsoluteSize.Y and qObj.TextSize > 11 do -- wrapped value must stay inside its box, clear of the chip
 			qObj.TextSize -= 1
 		end
 		local hasGems = b.Gems ~= nil
-		local half = BW / 2 - 10
-		local function pair(ic, text, str: string, cxp: number, maxW: number)
-			text.Text = str
-			text.TextSize = Kit.fitSize(str, maxW - 42, 28, 14)
-			local tw = math.ceil(Kit.measure(str, text.TextSize)) + 2
-			local left = cxp - (36 + 6 + tw) / 2
-			ic.Size = UDim2.fromOffset(36, 36)
-			put(ic, left + 18, 259 + dy)
-			text.Size = UDim2.fromOffset(tw, 36)
-			put(text, left + 42 + tw / 2, 259 + dy)
+		-- Icon + amount pairs share one centred row (a gap between them), so a long amount can never run into the other icon.
+		local goldStr = "+" .. QuestLogic.short(b.Gold or 0)
+		local gemStr = if hasGems then "+" .. QuestLogic.short(b.Gems) else nil
+		-- One font size for both amounts: the largest at which icon + amount (+ gap + icon + amount) fits inside the box.
+		local size, gw, mw, iw = 28, 0, 0, 36
+		while true do
+			iw = math.min(36, size + 8) -- the icon shrinks with the text
+			gw = math.ceil(Kit.measure(goldStr, size)) + 2
+			mw = if gemStr then math.ceil(Kit.measure(gemStr, size)) + 2 else 0
+			if size <= 12 or iw + 6 + gw + (if gemStr then 14 + iw + 6 + mw else 0) <= BW - 24 then
+				break
+			end
+			size -= 1
 		end
-		pair(
-			coinIcon,
-			coinText,
-			"+" .. QuestLogic.format(b.Gold or 0),
-			if hasGems then BW * 0.28 else cx,
-			if hasGems then half else BW - 20
-		)
+		local function pair(ic, text, str: string, left: number, size: number, tw: number)
+			text.Text, text.TextSize = str, size
+			ic.Size = UDim2.fromOffset(iw, iw)
+			put(ic, left + iw / 2, 259 + dy)
+			text.Size = UDim2.fromOffset(tw, 36)
+			put(text, left + iw + 6 + tw / 2, 259 + dy)
+		end
 		toggleHero(hasGems, gemIcon, gemText)
 		if hasGems then
-			pair(gemIcon, gemText, "+" .. QuestLogic.format(b.Gems), BW * 0.74, half)
+			local left = cx - (iw + 6 + gw + 14 + iw + 6 + mw) / 2
+			pair(coinIcon, coinText, goldStr, left, size, gw)
+			pair(gemIcon, gemText, gemStr, left + iw + 6 + gw + 14, size, mw)
+		else
+			pair(coinIcon, coinText, goldStr, cx - (iw + 6 + gw) / 2, size, gw)
 		end
 		placeAction(actions, parent.Size.X.Offset / 2, ACTION_H / 2 - 8, 226, 52, 34)
 	end
@@ -375,7 +382,7 @@ function Detail.new(parent)
 				Kit.setIcon(r.icon, QuestLogic.rewardIcon(entry))
 				r.icon.Size = UDim2.fromOffset(76, 72)
 				put(r.icon, x, 376 + dy)
-				r.text.Text = "x" .. QuestLogic.format(entry.Amount)
+				r.text.Text = "x" .. QuestLogic.short(entry.Amount)
 				r.text.Size = UDim2.fromOffset(80, 28)
 				put(r.text, x, 428 + dy)
 				r.text.TextSize = Kit.fitSize(r.text.Text, 78, 24, 13)

@@ -112,7 +112,7 @@ end)
 
 test("amountText", function()
 	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 750 }), "+750", "750")
-	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 1000 }), "+1,000", "1000")
+	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 1000 }), "+1k", "1000")
 	expectEq(DailyLogic.amountText({ Kind = "Die", Amount = 1 }), "\u{00D7}1", "die")
 	expectEq(DailyLogic.amountText({ Kind = "RollPotion", Amount = 1800 }), "30 min", "potion time")
 end)

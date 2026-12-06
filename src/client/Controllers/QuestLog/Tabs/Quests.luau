@@ -8,6 +8,7 @@ local UiKit = require(script.Parent.Parent.Parent.UiKit)
 local HudSprites = require(script.Parent.Parent.Parent.Sprites)
 local QuestLogic = require(script.Parent.Parent.QuestLogic)
 local Kit = require(script.Parent.Parent.Kit)
+local BagSprites = require(script.Parent.Parent.Parent.Bag.BagSprites)
 
 local make = UiKit.make
 local WHITE = Color3.new(1, 1, 1)
@@ -128,7 +129,7 @@ function Quests.new(parent)
 	end
 
 	local function buildRow(row, order: number, cw: number)
-		local rowH = math.max(if narrow then 56 else ROW_H, Kit.minHit)
+		local rowH = math.max(if narrow then (if row.Tablet then 66 else 56) else ROW_H, Kit.minHit)
 		local btn, setOn = Kit.card(scroll, {
 			Name = "Row_" .. row.Id,
 			LayoutOrder = order,
@@ -147,8 +148,10 @@ function Quests.new(parent)
 
 		-- Right to left: gem, coin, bar; the left column keeps the rest. No claim tag: claiming is the detail panel / CLAIM ALL.
 		local right = cw - 18
-		local gold = "+" .. QuestLogic.format(row.Gold or 0)
-		local gems = if row.Gems then "+" .. QuestLogic.format(row.Gems) else nil
+		local gold = "+" .. QuestLogic.short(row.Gold or 0)
+		local gems = if row.Gems then "+" .. QuestLogic.short(row.Gems) else nil
+		local tablet = if row.Tablet then BagSprites["Mat" .. row.Tablet.Id] else nil -- the guaranteed tablet; nil: no art, no chip
+		local tabletText = if tablet then "+" .. row.Tablet.Amount else nil
 
 		local barLeft, barW
 		local textL = if narrow then 46 else 66
@@ -183,8 +186,12 @@ function Quests.new(parent)
 				reward(HudSprites.Gem, gems, WHITE, gemLeft)
 			end
 			reward(HudSprites.Coin, gold, Kit.CoinText, coinLeft)
-			barW = 150
-			barLeft = coinLeft - 14 - barW
+			local tabLeft = coinLeft - 10 - 64
+			if tablet then
+				reward(tablet, tabletText, WHITE, tabLeft)
+			end
+			barW = if tablet then 110 else 150
+			barLeft = (if tablet then tabLeft else coinLeft) - 14 - barW
 			nameR = barLeft - 12
 			local bar = Kit.bar(btn, {
 				Name = "Progress",
@@ -204,10 +211,13 @@ function Quests.new(parent)
 			if gems then
 				table.insert(lines, { HudSprites.Gem, gems, Color3.new(1, 1, 1) })
 			end
+			if tablet then
+				table.insert(lines, { tablet, tabletText, Color3.new(1, 1, 1) })
+			end
 			local widest = math.ceil(Kit.measure("+10,000", 15)) + 2 -- fixed, so the bar is the same width on every row
 			local left = right - (18 + 3 + widest)
 			for i, l in lines do
-				local y = cy + (if #lines == 1 then 0 else (i - 1.5) * 20)
+				local y = cy + (if #lines == 1 then 0 else (i - (#lines + 1) / 2) * 20)
 				icon(btn, l[1], {
 					Name = "RewardIcon",
 					AnchorPoint = Vector2.new(0, 0.5),
@@ -296,7 +306,10 @@ function Quests.new(parent)
 		end
 		narrow = W < PAD_L + 30 + 560 -- the width the old 30 px gutter implied
 		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
-		local need = PAD_T + PAD_B + 3 * HEAD_H + 2 * SEC_GAP + (#rows + 2) * GAP + #rows * math.max(if narrow then 56 else ROW_H, Kit.minHit)
+		local need = PAD_T + PAD_B + 3 * HEAD_H + 2 * SEC_GAP + (#rows + 2) * GAP
+		for _, r in rows do
+			need += math.max(if narrow then (if r.Tablet then 66 else 56) else ROW_H, Kit.minHit)
+		end
 		local gutter = if need > H then 20 else PAD_L
 		pad.PaddingRight = UDim.new(0, gutter)
 		local cw = W - PAD_L - gutter
