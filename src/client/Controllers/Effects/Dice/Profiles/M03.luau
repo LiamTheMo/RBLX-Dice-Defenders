@@ -265,7 +265,7 @@ local function crownBand(id: string, tier: string, at: number, dur: number, s: n
 		count = 1,
 		lifetime = dur / 1000,
 		size_start = 0.3 * s,
-		squash = 0.7,
+		squash = 0.85,
 		rot = { -2, 2 },
 		alpha_keys = SOFT(0.2, 0.3, 0.5),
 		neon = false,
@@ -276,25 +276,41 @@ local function crownBand(id: string, tier: string, at: number, dur: number, s: n
 	return em(id, "CORE", "square", tier, at, dur, s, FACER, "backOut", "linearOut", t)
 end
 
-local function crownTines(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
+-- One pointed tine. A crown = three of these (roll -30 / 0 / +30, centre taller): att_angles is per layer, so one layer
+-- cannot fan itself. R18: Streak, not Spike (hair-thin needle). o.y = tine base height, o.x = lateral offset.
+local function tine(id: string, tier: string, at: number, dur: number, s: number, roll: number, o: { [string]: any })
 	local t: { [string]: any } = {
-		count = 3,
+		count = 1,
 		lifetime = dur / 1000,
-		size_start = 0.7 * s,
-		speed_range = { 1.5, 2.5 },
-		spread = 40,
+		size_start = 0.8 * s,
+		speed_range = { 1.2, 1.6 },
+		spread = 0,
 		emit_dir = "Top",
 		orient = "VelocityParallel",
 		squash = -0.8,
-		att_offset = { 0, 0.5, 0 },
-		alpha_keys = SOFT(0.05, 0.15, 0.8),
+		att_angles = { 0, 0, roll },
+		alpha_keys = SOFT(0.05, 0.1, 0.6),
 		neon = true,
 	}
-	for k, v in o or {} do
+	local y, x = o.y, o.x
+	t.att_offset = { x, y, 0 }
+	o.x, o.y = nil, nil
+	for k, v in o do
 		t[k] = v
 	end
-	-- R18: Streak, not Spike (hair-thin needle); speed_range fans the 3 tines apart
-	return em(id, "CORE", "Streak", tier, at, dur, s, { LILAC, LILAC, PURPLE }, "outCubic", "linearOut", t)
+	return em(id, "CORE", "Streak", tier, at, dur, s, { PALE, LILAC, LILAC }, "outCubic", "linearOut", t)
+end
+
+-- Held loop tine: births spread over the 1000 ms beat, lifetime 2 s, so the glyph is alive to 2000 ms+ (R19).
+local function loopTine(id: string, s: number, roll: number, x: number, y: number)
+	return tine(id, "full", 0, 1000, s, roll, {
+		x = x,
+		y = y,
+		rate = 3,
+		lifetime = 2,
+		speed_range = { 0.1, 0.2 },
+		alpha_keys = SOFT(0.1, 0.15, 0.4),
+	})
 end
 
 -- Hit beat. p = { dur, fl, sp, core, glow, gl, chips, cs, cl, ring, rg, smoke }: normal / heavy / boss grow clearly.
@@ -395,29 +411,19 @@ M03.beats = {
 					neon = true,
 				}
 			),
-			plate(
-				"idle_chips",
-				"RING",
-				"low",
-				0,
-				4000,
-				0.35,
-				{ LILAC, PURPLE, PURPLE },
-				"linearOut",
-				{
-					count = 2,
-					rate = 2,
-					lifetime = 2,
-					size_start = 0.3,
-					speed_range = { 0.2, 0.5 },
-					shape = "Disc",
-					shape_style = "Surface",
-					att_offset = { 0, 0.8, 0 },
-					rot = { 14, 50 },
-					rot_speed = { 80, 100 },
-					alpha_keys = SOFT(0.3, 0.4, 0.8),
-				}
-			),
+			plate("idle_chips", "RING", "low", 0, 4000, 0.35, { LILAC, PURPLE, PURPLE }, "linearOut", {
+				count = 2,
+				rate = 2,
+				lifetime = 2,
+				size_start = 0.3,
+				speed_range = { 0.2, 0.5 },
+				shape = "Disc",
+				shape_style = "Surface",
+				att_offset = { 0, 0.8, 0 },
+				rot = { 14, 50 },
+				rot_speed = { 80, 100 },
+				alpha_keys = SOFT(0.3, 0.4, 0.8),
+			}),
 			em(
 				"idle_motes",
 				"SPARKS",
@@ -803,7 +809,9 @@ M03.beats = {
 			layers = {
 				stamp("c1_stamp", "low", 0, 300, 6.0, { size_start = 1.4 }),
 				crownBand("c1_glyph", "full", 0, 300, 1.8, { att_offset = { 0, 2.4, 0 }, lifetime = 0.3 }),
-				crownTines("c1_tines", "full", 0, 300, 1.6, { att_offset = { 0, 2.9, 0 }, lifetime = 0.3 }),
+				tine("c1_tine_l", "full", 0, 300, 1.4, -30, { x = -0.55, y = 2.8 }),
+				tine("c1_tine_c", "full", 0, 300, 1.9, 0, { x = 0, y = 2.8 }),
+				tine("c1_tine_r", "full", 0, 300, 1.4, 30, { x = 0.55, y = 2.8 }),
 				em(
 					"c1_suck",
 					"SPARKS",
@@ -828,7 +836,6 @@ M03.beats = {
 						neon = true,
 					}
 				),
-				light("c1_light", "full", 0, 300, 7.0, 3.0, "easeIn", "die"),
 			},
 		},
 		-- [5] coop_wave (C2, the full-lane moment, 1100): two flat rings sweep the board, a thin bright edge, iron dim cloud, sparks.
@@ -923,23 +930,15 @@ M03.beats = {
 			dur_ms = 500,
 			layers = {
 				crownBand("c3_crown", "low", 0, 500, 2.0, { att_offset = { 0, 2.4, 0 }, lifetime = 0.5 }),
-				crownTines("c3_tines", "full", 0, 500, 1.8, { att_offset = { 0, 3.0, 0 }, lifetime = 0.5 }),
+				tine("c3_tine_l", "full", 0, 500, 1.6, -30, { x = -0.6, y = 2.9 }),
+				tine("c3_tine_c", "full", 0, 500, 2.2, 0, { x = 0, y = 2.9 }),
+				tine("c3_tine_r", "full", 0, 500, 1.6, 30, { x = 0.6, y = 2.9 }),
 				flat("c3_rim", "RING", "RingThick", "low", 0, 400, 4.6, RING, "outCubic", {
 					lifetime = 0.4,
 					size_start = 3.0,
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.4 }, { 1, 1 } },
 				}),
 				flash("c3_flare", "low", 0, 160, 3.0, { att_offset = { 0, 1, 0 } }),
-				plate("c3_burst", "SPARKS", "full", 0, 400, 0.6, PLATE, "linearOut", {
-					count = 4,
-					lifetime = 0.4,
-					speed_range = { 3, 7 },
-					spread = 180,
-					accel = { 0, -8, 0 },
-					att_offset = { 0, 1.2, 0 },
-					squash = 0.3,
-				}),
-				plain("c3_tint", "SCREEN", "screen", "full", 0, 500, { 0.2, 0.1, 0.2 }, { PURPLE }, "pulse", "pulse"),
 			},
 		},
 		-- [7] decree_held (loop 1000, on each decreed die for Gv.Until): purple rim breathes, a small crown badge, motes, glow.
@@ -961,8 +960,8 @@ M03.beats = {
 					"pulse",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.6,
+						rate = 3,
+						lifetime = 2,
 						size_keys = { { 0, 4.0 }, { 0.5, 4.5 }, { 1, 4.0 } },
 						upright = true,
 						orient = "VelocityPerpendicular",
@@ -975,21 +974,15 @@ M03.beats = {
 				),
 				crownBand("dec_badge", "low", 0, 1000, 1.1, {
 					count = 1,
-					rate = 2,
-					lifetime = 1.6,
+					rate = 3,
+					lifetime = 2,
 					size_start = 1.0,
 					att_offset = { 0, 2.6, 0 },
-					alpha_keys = SOFT(0.5, 0.35, 0.5),
+					alpha_keys = SOFT(0.4, 0.3, 0.4),
 				}),
-				crownTines("dec_tines", "full", 0, 1000, 1.0, {
-					count = 1,
-					rate = 2,
-					lifetime = 1.6,
-					size_start = 0.9,
-					spread = 25,
-					att_offset = { 0, 3.0, 0 },
-					alpha_keys = SOFT(0.5, 0.4, 0.5),
-				}),
+				loopTine("dec_tine_l", 0.9, -30, -0.35, 3.0),
+				loopTine("dec_tine_c", 1.2, 0, 0, 3.0),
+				loopTine("dec_tine_r", 0.9, 30, 0.35, 3.0),
 				em(
 					"dec_glow",
 					"GLOW",
@@ -1003,36 +996,11 @@ M03.beats = {
 					"pulse",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.6,
+						rate = 3,
+						lifetime = 2,
 						size_start = 2.8,
 						att_offset = { 0, 0.4, 0 },
 						alpha_keys = SOFT(0.8, 0.65, 0.8),
-						neon = true,
-					}
-				),
-				em(
-					"dec_motes",
-					"SPARKS",
-					"HardGlow",
-					"full",
-					0,
-					1000,
-					0.3,
-					{ LILAC, PURPLE, PURPLE },
-					"linearOut",
-					"linearOut",
-					{
-						count = 1,
-						rate = 4,
-						lifetime = 1.0,
-						speed_range = { 0.5, 1.2 },
-						spread = 25,
-						emit_dir = "Top",
-						accel = { 0, 0.5, 0 },
-						att_offset = { 0, 0.6, 0 },
-						squash = 0,
-						alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
 						neon = true,
 					}
 				),
@@ -1176,8 +1144,8 @@ M03.beats = {
 			layers = {
 				lockBody("lock_padlock", "CORE", "low", 0, 1000, 1.7, {
 					count = 1,
-					rate = 2,
-					lifetime = 1.6,
+					rate = 3,
+					lifetime = 2,
 					size_start = 1.6,
 					att_offset = { 0, 2.8, 0 },
 					alpha_keys = SOFT(0.2, 0.4, 0.2),
@@ -1185,8 +1153,8 @@ M03.beats = {
 				}),
 				lockArc("lock_padlock_arc", "RING", "full", 0, 1000, 1.3, {
 					count = 1,
-					rate = 2,
-					lifetime = 1.6,
+					rate = 3,
+					lifetime = 2,
 					size_start = 1.2,
 					att_offset = { 0, 3.7, 0 },
 					alpha_keys = SOFT(0.3, 0.45, 0.3),
@@ -1198,15 +1166,15 @@ M03.beats = {
 					"low",
 					0,
 					1000,
-					3.2,
+					2.0,
 					{ PURPLE, LILAC, PURPLE },
 					"linear",
 					"linearOut",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.6,
-						size_start = 3.2,
+						rate = 3,
+						lifetime = 2,
+						size_start = 2.0,
 						upright = true,
 						orient = "VelocityPerpendicular",
 						speed = 0.01,
@@ -1215,7 +1183,7 @@ M03.beats = {
 						rot_speed = { 36, 44 },
 						att_offset = { 0, 0.9, 0 },
 						squash = 0.25,
-						alpha_keys = SOFT(0.4, 0.35, 0.4),
+						alpha_keys = SOFT(0.3, 0.3, 0.3),
 						neon = true,
 					}
 				),
@@ -1232,8 +1200,8 @@ M03.beats = {
 					"pulse",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.6,
+						rate = 3,
+						lifetime = 2,
 						size_start = 3.4,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = SOFT(0.6, 0.5, 0.6),

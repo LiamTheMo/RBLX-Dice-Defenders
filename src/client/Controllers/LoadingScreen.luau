@@ -160,7 +160,7 @@ function LoadingScreen.Start()
 			gui_.Enabled = true
 		end
 		for kind, was in coreBefore do
-			if was then
+			if was and kind ~= Enum.CoreGuiType.PlayerList then -- the custom TabList owns the player list: never bring Roblox's back
 				pcall(StarterGui.SetCoreGuiEnabled, StarterGui, kind, true)
 			end
 		end
@@ -171,7 +171,8 @@ function LoadingScreen.Start()
 			if camera and camera.CameraType == Enum.CameraType.Scriptable then
 				camera.CameraType = Enum.CameraType.Custom
 				camera.FieldOfView = DEFAULT_FOV
-				local humanoid = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+				local humanoid = Players.LocalPlayer.Character
+					and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 				if humanoid then
 					camera.CameraSubject = humanoid
 				end
@@ -197,7 +198,8 @@ function LoadingScreen.Start()
 			local from, from_fov, t = pose, fov, 0
 			while t < FLY_TIME do
 				t += RunService.RenderStepped:Wait()
-				local a = TweenService:GetValue(math.min(t / FLY_TIME, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+				local a =
+					TweenService:GetValue(math.min(t / FLY_TIME, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 				pose, fov = from:Lerp(goal, a), from_fov + (DEFAULT_FOV - from_fov) * a
 			end
 		end

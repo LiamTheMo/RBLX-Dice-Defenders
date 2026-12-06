@@ -36,15 +36,15 @@ local LOOK = {
 
 -- The sea of the loading-screen art: a deep saturated blue instead of near-black navy (*tune*). Every water part of the
 -- lobby and the arena maps used the old navy, so any part named *Water* still wearing it is recoloured.
-local WATER = Color3.fromRGB(14, 70, 160)
-local OLD_WATER = Color3.fromRGB(7, 35, 91)
+local WATER = Color3.fromRGB(45, 150, 238)
+local OLD_WATER = { Color3.fromRGB(7, 35, 91), Color3.fromRGB(14, 70, 160), Color3.fromRGB(25, 120, 215) } -- the navy and earlier blues
 
 local function recolour(root: Instance?)
 	if root == nil then
 		return
 	end
 	for _, part in root:GetDescendants() do
-		if part:IsA("BasePart") and part.Name:find("Water") and part.Color == OLD_WATER then
+		if part:IsA("BasePart") and part.Name:find("Water") and table.find(OLD_WATER, part.Color) then
 			part.Color = WATER
 		end
 	end
@@ -56,7 +56,7 @@ function LightingService.Start()
 	local sea = lobby and lobby:FindFirstChild("Water") and lobby.Water:FindFirstChild("Map_Water")
 	if sea and sea:IsA("BasePart") then
 		sea.Color = WATER
-		sea.Transparency = 0.2
+		sea.Transparency = 0.08
 	end
 	recolour(lobby)
 	recolour(game:GetService("ReplicatedStorage"):FindFirstChild("Maps"))

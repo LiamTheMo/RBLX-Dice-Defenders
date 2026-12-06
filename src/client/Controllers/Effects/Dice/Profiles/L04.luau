@@ -101,6 +101,21 @@ local function plain(
 	return l
 end
 
+-- The column line: ONE beam from ctx.from to ctx.to (the two column ends; the wiring passes cap-height points). Width in studs,
+-- sizeC pulse (appears and fades), outCubic (rises, then holds: pair with hold) or linearOut (drops). No ends = plays nothing.
+local function beam(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	w: number,
+	color: string,
+	sizeC: string,
+	hold: boolean?
+)
+	return plain(id, "TRAIL", "beam", tier, at, dur, { w, w, w }, { color }, sizeC, "snap", { hold = hold })
+end
+
 local function SOFT(a: number, b: number, c: number)
 	return { { 0, a }, { 0.5, b }, { 1, c } }
 end
@@ -471,16 +486,17 @@ L04.beats = {
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_trail", "TRAIL", "Streak", "full", 200, 333, 0.5, BEAM, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.35,
-				speed = { 1, 3 },
+			em("flight_trail", "TRAIL", "Streak", "full", 200, 333, 1.4, BEAM, "linearOut", "linearOut", {
+				rate = 70, -- fix 5: a long streak (about 2 studs) behind the bolt, not a stub
+				lifetime = 0.45,
+				size_start = 1.4,
+				speed = { 3, 6 },
 				spread = 4,
-				squash = -0.5,
+				squash = -0.6,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Back",
-				alpha_keys = { { 0, 0.6 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
 			}),
 			em("flight_glow", "GLOW", "SoftGlow", "full", 200, 333, 2.2, HEAT, "linearOut", "linear", {
 				rate = 20,
@@ -508,17 +524,8 @@ L04.beats = {
 			layers = {
 				tx("act_tag", 0, 900, "COLUMN", GLOW, "die", 0.8),
 				flash("act_flash", 0, 90, 6.5),
-				column(
-					"act_run",
-					"TRAIL",
-					"full",
-					0,
-					500,
-					2.0,
-					{ GLOW, HI, HI },
-					{ rot = { 0, 0 }, count = 2, speed = { 5, 8 }, spread = 3, lifetime = 0.5 }
-				),
-				column("act_pillar_up", "GLOW", "low", 100, 600, 3.0, BEAM, {
+				beam("act_run", "low", 0, 700, 0.8, GLOW, "pulse"), -- fix 5: joins the whole column (replaces the act_run streak; cap 6)
+				column("act_pillar_up", "GLOW", "low", 100, 600, 4.4, BEAM, {
 					count = 3,
 					lifetime = 0.6,
 					speed = { 4, 7 },
@@ -556,13 +563,13 @@ L04.beats = {
 			dur_ms = 700,
 			layers = {
 				glow("act_peak_glow", "low", 0, 500, 3.6, HEAT, { count = 2, att_offset = { 0, 0.9, 0 } }),
-				column("act_pillar", "GLOW", "full", 0, 500, 3.0, BEAM, {
+				column("act_pillar", "GLOW", "full", 0, 500, 4.0, BEAM, {
 					rot = { 0, 0 },
 					lifetime = 0.5,
 					speed = { 3, 5 },
 					att_offset = { 0, 0.4, 0 },
 				}),
-				em("act_halo", "RING", "RingThin", "full", 150, 500, 3.2, { GLOW, HI, HI }, "outCubic", "linearOut", {
+				em("act_halo", "RING", "RingThin", "full", 150, 500, 4.4, { GLOW, HI, HI }, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.5,
 					orient = FLAT.orient,
@@ -579,7 +586,9 @@ L04.beats = {
 			loop = true,
 			layers = {
 				light("held_light", "full", 0, 2000, 3.5, 0.8, "pulse", "die"),
+				beam("held_beam", "low", 0, 2000, 0.4, HI, "outCubic", true), -- the column line, held until cancelled (middle die carries from / to)
 				column("held_run", "TRAIL", "full", 0, 2000, 3.0, { HI, HI, HI }, {
+					hold = true, -- fix 5: the loop beat is not replayed for 30 s: layers must hold to the cancel
 					rot = { 0, 0 },
 					count = 2,
 					rate = 4,
@@ -591,6 +600,7 @@ L04.beats = {
 					alpha_keys = SOFT(0.3, 0.5, 0.9),
 				}),
 				column("held_groove", "GLOW", "low", 0, 2000, 3.6, BEAM, {
+					hold = true,
 					rot = { 0, 0 },
 					count = 3,
 					rate = 3,
@@ -601,15 +611,17 @@ L04.beats = {
 					att_offset = { 0, 0.3, 0 },
 					alpha_keys = SOFT(0.7, 0.4, 0.7),
 				}),
-				glints("held_motes", "low", 0, 2000, 4, { 0.6, 1.2 }, 1.0, {
+				glints("held_motes", "full", 0, 2000, 4, { 0.6, 1.2 }, 1.0, {
+					hold = true,
 					rate = 8,
-					size_start = 1.1,
+					size_start = 1.8,
 					spread = 20,
 					emit_dir = "Top",
 					rot = { 6, 40 },
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 0.9 } },
 				}),
 				em("held_ring", "GLOW", "RingThin", "full", 0, 2000, 4.0, { GLOW, HI, HI }, "outCubic", "linearOut", {
+					hold = true,
 					count = 2,
 					rate = 3,
 					lifetime = 1.6,
@@ -628,6 +640,7 @@ L04.beats = {
 			dur_ms = 450,
 			layers = {
 				glow("deact_light", "low", 0, 300, 3.0, HEAT, { lifetime = 0.35 }),
+				beam("deact_beam", "full", 0, 350, 0.5, HI, "linearOut"), -- the column line drops (ends = the column ends)
 				column(
 					"deact_run",
 					"TRAIL",
@@ -654,14 +667,26 @@ L04.beats = {
 			name = "boost_shot",
 			dur_ms = 333,
 			layers = {
-				em("boost_glow", "GLOW", "SoftGlow", "low", 0, 333, 5.0, HEAT, "linearOut", "linear", {
-					count = 2,
-					rate = 30,
-					lifetime = 0.2,
-					size_start = 2.0,
-					locked_to_part = true,
-					alpha_keys = SOFT(0.4, 0.55, 1),
-				}),
+				em(
+					"boost_glow",
+					"GLOW",
+					"SoftGlow",
+					"low",
+					0,
+					333,
+					5.0,
+					{ HI, HI, SHADOW },
+					"linearOut",
+					"linear",
+					{ -- fix 5: HI body, no near-white core
+						count = 2,
+						rate = 30,
+						lifetime = 0.2,
+						size_start = 2.0,
+						locked_to_part = true,
+						alpha_keys = SOFT(0.55, 0.65, 1),
+					}
+				),
 				-- upright pillar streaks (Top) like flight_core: a sideways emit_dir made them lie flat along the ground
 				column("flight_motes", "SPARKS", "low", 0, 333, 3.0, { HI, HI, HI }, {
 					count = 3,
@@ -673,7 +698,7 @@ L04.beats = {
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.2 }, { 1, 0.9 } },
 				}),
-				column("flight_motes_b", "SPARKS", "full", 0, 333, 2.4, BEAM, {
+				column("flight_motes_b", "SPARKS", "full", 0, 333, 2.4, { HI, HI, HI }, {
 					count = 2,
 					rate = 24,
 					lifetime = 0.25,

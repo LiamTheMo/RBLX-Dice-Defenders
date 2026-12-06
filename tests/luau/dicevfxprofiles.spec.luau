@@ -205,7 +205,7 @@ local STUDY = {
 	},
 	L04 = { -- emitter-first (W-155/W-195): column bolt = upright Streak, cap / chips = squashed HardGlow, rays = vertical Streak, rings = RingThin / decals, column line = beam; hit variants carry _heavy / _boss
 		ids = "idle_light idle_cap idle_groove idle_beamlet idle_dust fire_light fire_groove fire_cap fire_rise fire_flash flight_core flight_trail flight_glow flight_chips flight_motes hit_flash hit_core hit_sparks hit_ring hit_glow hit_spike hit_smoke hit_light hit_nudge hit_badge hit_tint act_flash act_run act_sparks act_ring act_halo act_tag act_tint act_nudge held_run held_light held_groove held_motes held_ring held_arcs deact_run deact_groove deact_light deact_chips deact_tag scorch merge_dust merge_sparks merge_flare merge_ring merge_core merge_pillar merge_light merge_tint sum_column sum_cap sum_ring sum_sparks sum_light",
-		extra = "flight_body flight_light hit_flash_heavy hit_spike_boss hit_core_heavy hit_core_boss hit_sparks_heavy hit_sparks_boss hit_ring_heavy hit_rings hit_glow_heavy hit_glow_boss hit_flash_boss scorch_heavy scorch_boss act_peak_glow act_pillar flight_motes_b boost_glow act_pillar_up deact_fall hit_x2 hit_x2_boss",
+		extra = "flight_body flight_light hit_flash_heavy hit_spike_boss hit_core_heavy hit_core_boss hit_sparks_heavy hit_sparks_boss hit_ring_heavy hit_rings hit_glow_heavy hit_glow_boss hit_flash_boss scorch_heavy scorch_boss act_peak_glow act_pillar flight_motes_b boost_glow act_pillar_up deact_fall hit_x2 hit_x2_boss held_beam deact_beam",
 		dropped = {
 			act_sparks = "traded for the act_tag text label (6-layer cap)",
 			scorch_heavy = "traded for the hit_x2 text label (6-layer cap)",
@@ -226,8 +226,11 @@ local STUDY = {
 	},
 	L05 = { -- emitter-first (W-155/W-195): tile = flat HardGlow card (squash_keys flip), snake = RingDash, ripple / rings = flat Shockwave emitters, flashes = SoftGlow; hit variants carry _heavy / _boss
 		ids = "idle_light idle_glint idle_motes fire_light fire_core fire_sparks fire_flash flight_core flight_ribbon flight_scatter flight_light flight_sparks hit_flash hit_core hit_sparks hit_ring hit_glow hit_smoke hit_flare hit_light hit_nudge hit_rings on_ring on_tiles on_sparks on_glow on_flash on_tag on_tint on_nudge held_glow held_edge held_motes held_snake off_edge off_glow off_sparks left_tiles merge_dust merge_sparks merge_flare merge_ring merge_tiles merge_pillar merge_light merge_tint sum_tiles sum_ring sum_sparks sum_light",
-		extra = "idle_glow idle_snake fire_glow flight_glow hit_flash_heavy hit_core_heavy hit_sparks_heavy hit_glow_heavy hit_ring_heavy hit_flash_boss hit_core_boss hit_sparks_boss hit_glow_boss hit_rings_b left_tiles_boss on_snake cell_light cell_glow cell_sparks held_light off_light sum_glow",
+		extra = "idle_glow idle_snake fire_glow flight_glow hit_flash_heavy hit_core_heavy hit_sparks_heavy hit_glow_heavy hit_ring_heavy hit_flash_boss hit_core_boss hit_sparks_boss hit_glow_boss hit_rings_b left_tiles_boss on_snake cell_light cell_glow cell_sparks held_light off_light sum_glow merge_tiles_b merge_tiles_c sum_tiles_b sum_tiles_c sum_tiles_d",
 		dropped = {
+			merge_pillar = "pillar dropped: 6-emitter cap, three row layers build the 3x3 mosaic",
+			sum_sparks = "summon sparks dropped: 6-layer cap, four fixed corner tile layers",
+			sum_light = "summon light dropped: 6-layer cap, four fixed corner tile layers",
 			hit_flare = "camera-facing flare dropped: 6-layer cap on heavy / boss, the SoftGlow flash carries it",
 			hit_light = "point light dropped: 6-layer cap on heavy / boss",
 			hit_nudge = "screen nudge dropped: 6-layer cap on heavy / boss",
@@ -239,8 +242,10 @@ local STUDY = {
 	},
 	L06 = { -- emitter-first (W-155/W-195): gem bolt = HardGlow + squashed RingThick, shards = neon squashed HardGlow, halo = RingThin, star = C09_Star5; the ability is one beat per gem colour (count_up_n / count_down_n)
 		ids = "idle_light idle_halo idle_star idle_motes fire_light fire_ring fire_sparks fire_flash flight_core flight_trail flight_glow flight_light flight_sparks hit_flash hit_core hit_sparks hit_ring hit_glow hit_shaft heavy_flash heavy_core heavy_sparks heavy_ring heavy_smoke heavy_glow boss_flash boss_core boss_sparks boss_rings boss_smoke boss_glow up_sparks up_core up_flash up_ring up_light up_tag up_screen down_core down_sparks down_ring down_light loop_star loop_sweep loop_motes mark_decal merge_dust merge_sparks merge_flare merge_ring merge_core merge_light merge_screen summon_halo summon_ring summon_sparks summon_light",
-		extra = "idle_glow idle_gem_c idle_gem_l idle_gem_r fire_glow flight_ring hit_core_b heavy_core_b boss_core_b boss_core_c boss_ring_b merge_gems_b merge_pillar merge_tint up_spark_1 up_core_1 up_flash_1 up_ring_1 up_glow_1 up_spark_2 up_core_2 up_flash_2 up_ring_2 up_glow_2 up_spark_3 up_core_3 up_flash_3 up_ring_3 up_glow_3 up_spark_4 up_core_4 up_flash_4 up_ring_4 up_glow_4 up_spark_5 up_core_5 up_flash_5 up_ring_5 up_glow_5 up_ring2_5 loop_glow up_screen_3 up_screen_5 down_core_1 down_sparks_1 down_ring_1 down_glow_1 down_core_2 down_sparks_2 down_ring_2 down_glow_2 down_core_3 down_sparks_3 down_ring_3 down_glow_3 down_core_4 down_sparks_4 down_ring_4 down_glow_4 down_core_5 down_sparks_5 down_ring_5 down_glow_5 gf_glow_1 gf_sparks_1 gl_head_1 gl_trail_1 gh_flash_1 gh_shards_1 gh_ring_1 gf_glow_2 gf_sparks_2 gl_head_2 gl_trail_2 gh_flash_2 gh_shards_2 gh_ring_2 gf_glow_3 gf_sparks_3 gl_head_3 gl_trail_3 gh_flash_3 gh_shards_3 gh_ring_3 gf_glow_4 gf_sparks_4 gl_head_4 gl_trail_4 gh_flash_4 gh_shards_4 gh_ring_4 gf_glow_5 gf_sparks_5 gl_head_5 gl_trail_5 gh_flash_5 gh_shards_5 gh_ring_5 up_tag_1 up_tag_2 up_tag_3 up_tag_4 up_tag_5 loop_gem_c loop_gem_l loop_gem_r gf_core_1 gf_ring_1 gf_flash_1 gf_core_2 gf_ring_2 gf_flash_2 gf_core_3 gf_ring_3 gf_flash_3 gf_core_4 gf_ring_4 gf_flash_4 gf_core_5 gf_ring_5 gf_flash_5",
+		extra = "idle_glow idle_gem_c idle_gem_l idle_gem_r fire_glow flight_ring hit_core_b heavy_core_b boss_core_b boss_core_c boss_ring_b merge_gems_b merge_pillar merge_tint up_spark_1 up_core_1 up_flash_1 up_ring_1 up_glow_1 up_spark_2 up_core_2 up_flash_2 up_ring_2 up_glow_2 up_spark_3 up_core_3 up_flash_3 up_ring_3 up_glow_3 up_spark_4 up_core_4 up_flash_4 up_ring_4 up_glow_4 up_spark_5 up_core_5 up_flash_5 up_ring_5 up_glow_5 up_ring2_5 loop_glow up_screen_3 up_screen_5 down_core_1 down_sparks_1 down_ring_1 down_glow_1 down_core_2 down_sparks_2 down_ring_2 down_glow_2 down_core_3 down_sparks_3 down_ring_3 down_glow_3 down_core_4 down_sparks_4 down_ring_4 down_glow_4 down_core_5 down_sparks_5 down_ring_5 down_glow_5 gf_glow_1 gf_sparks_1 gl_head_1 gl_trail_1 gh_flash_1 gh_shards_1 gh_ring_1 gf_glow_2 gf_sparks_2 gl_head_2 gl_trail_2 gh_flash_2 gh_shards_2 gh_ring_2 gf_glow_3 gf_sparks_3 gl_head_3 gl_trail_3 gh_flash_3 gh_shards_3 gh_ring_3 gf_glow_4 gf_sparks_4 gl_head_4 gl_trail_4 gh_flash_4 gh_shards_4 gh_ring_4 gf_glow_5 gf_sparks_5 gl_head_5 gl_trail_5 gh_flash_5 gh_shards_5 gh_ring_5 up_tag_1 up_tag_2 up_tag_3 up_tag_4 up_tag_5 loop_gem_c loop_gem_l loop_gem_r loop_gem_l2 loop_gem_r2 gf_core_1 gf_ring_1 gf_flash_1 gf_core_2 gf_ring_2 gf_flash_2 gf_core_3 gf_ring_3 gf_flash_3 gf_core_4 gf_ring_4 gf_flash_4 gf_core_5 gf_ring_5 gf_flash_5",
 		dropped = {
+			loop_sweep = "set_held: sweep traded for the 4th/5th gem (loop_gem_l2 / loop_gem_r2), 6-layer cap",
+			loop_motes = "set_held: motes traded for the 4th/5th gem (loop_gem_l2 / loop_gem_r2), 6-layer cap",
 			loop_glow = "set_held: the halo gems now carry the glow; layer traded for loop_gem_l / loop_gem_r (6-layer cap)",
 			up_spark_3 = "muzzle sparks traded for the up_tag_3 text label (6-layer cap)",
 			up_spark_5 = "muzzle sparks traded for the up_tag_5 text label (6-layer cap)",
@@ -374,7 +379,7 @@ local STUDY = {
 	},
 	M03 = { -- emitter-first (W-155/W-195): hammer head = squashed `square` slab, padlock = square + RingThin, crown = square band + Spike tines, stamps / rings / decree wave = flat emitters, chains = ChainLink; hit variants carry _heavy / _boss; Duel / Co-op = ability[1-3] / [4-6], decree held / end = ability[7-8], lock = status
 		ids = "idle_chips idle_cracks idle_motes idle_light fire_gather fire_flare fire_light flight_head flight_face flight_glow flight_sheds flight_trail hit_spikes hit_core hit_glow hit_chips hit_ring hit_smoke d1_stamp d1_plate_charge d1_chain d1_suck d1_light d2_plate d2_trail d2_chain d2_glow d2_light d3_flash d3_slam d3_ring d3_chains d3_smoke c1_stamp c1_glyph c1_suck c1_light c2_wave c2_edge c2_dim c2_die_light c2_sparks c3_crown c3_rim c3_flare c3_burst c3_tint end_ring lock_slam lock_chains lock_dim lock_padlock lock_chain_ring lock_glint lock_break lock_chains_fall lock_undim dec_rim_loop dec_badge dec_motes dec_end_ring mb_ring mc_pillar mc_tint md_hammer md_impact md_stamp md_cracks summon_stamp summon_chips summon_sparks summon_light",
-		extra = "fire_face d2_key d3_shackle c1_tines c2_wave2 c3_tines dec_tines dec_glow lock_shackle lock_padlock_arc lock_dim_loop hit_spikes_heavy hit_spikes_boss hit_core_heavy hit_core_boss hit_glow_heavy hit_glow_boss hit_chips_heavy hit_chips_boss hit_ring_heavy hit_ring_boss hit_smoke_heavy hit_smoke_boss hit_ring2_boss hit_light_boss hit_tint_boss dec_shot_rim dec_shot_glow",
+		extra = "fire_face d2_key d3_shackle c1_tine_l c1_tine_c c1_tine_r c2_wave2 c3_tine_l c3_tine_c c3_tine_r dec_tine_l dec_tine_c dec_tine_r dec_glow lock_shackle lock_padlock_arc lock_dim_loop hit_spikes_heavy hit_spikes_boss hit_core_heavy hit_core_boss hit_glow_heavy hit_glow_boss hit_chips_heavy hit_chips_boss hit_ring_heavy hit_ring_boss hit_smoke_heavy hit_smoke_boss hit_ring2_boss hit_light_boss hit_tint_boss dec_shot_rim dec_shot_glow",
 		dropped = {
 			flight_light = "point light is not a travel layer (toTravel ignores lights); flight_glow carries it",
 			hit_flash = "Highlight on the enemy is not a schema-2 layer; hit_spikes (FLASH) carries the pop",
@@ -388,6 +393,10 @@ local STUDY = {
 			ma_flare = "merge flare folded into md_impact (SoftGlow flash at the strike)",
 			mb_motes = "merge motes dropped: 6-emitter cap, mc_pillar carries the rise",
 			mb_light = "merge light dropped: 6-layer cap",
+			c1_light = "telegraph light dropped: 3 separate crown tines need the 6-layer cap",
+			c3_burst = "peak shards dropped: 3 separate crown tines need the 6-layer cap, c3_rim + c3_flare carry the pop",
+			c3_tint = "peak board tint dropped: 3 separate crown tines need the 6-layer cap",
+			dec_motes = "held motes dropped: 3 separate crown tines need the 6-layer cap, dec_glow carries the loop",
 		},
 	},
 	M04 = { -- emitter-first (W-155/W-195): diamond = builtin square at 45 deg, card flip = squash sweep in two opposite-phase emitters (magenta / teal), rings = Shockwave decals, lane crossing = beam; hit variants carry _heavy / _boss; ability = Duel tele / mark / card / flip = [1-4], Co-op [5-8], afterglow down / up = [9-10]
@@ -438,7 +447,7 @@ local STUDY = {
 	},
 	L09 = { -- emitter-first (W-155/W-195): orb / nodes = SoftGlow / HardGlow, hexagons = HexMark (flat emitter or decal), strands = beams, hit core = Star4; web_form / ripple / boss_bounce / relink / expire = ability[1..5]; hit variants carry _heavy / _boss
 		ids = "idle_light idle_orb idle_ring idle_motes fire_hex fire_nodes fire_inflow fire_flash fire_light flight_core flight_head flight_trail flight_glint flight_light hit_flash hit_core hit_ring hit_glow hit_sparks hit_smoke hit_flare hit_light hit_nudge form_nodes form_strands form_hex form_sparks form_light rip_bead rip_strand rip_arrive rip_badge bnc_bead bnc_flash bnc_ring rl_dead rl_lost rl_node rl_new ex_strands ex_nodes st_outline st_node scorch merge_dust merge_sparks merge_flare merge_ring merge_web merge_pillar merge_light merge_tint sum_nodes sum_strands sum_flash sum_shock sum_light",
-		extra = "idle_glow idle_nodes sum_glow flight_glow rip_ring ex_glow st_ring st_loop_ring st_loop_node st_loop_glow st_end_node st_end_glow hit_flash_heavy hit_core_heavy hit_ring_heavy hit_shock_heavy hit_sparks_heavy hit_glow_heavy hit_flash_boss hit_core_boss hit_ring_boss hit_shock_boss hit_sparks_boss hit_glow_boss thin_nodes thin_strands thin_hex thin_sparks thin_strand thin_bead thin_arrive",
+		extra = "idle_glow idle_nodes sum_nodes_b sum_nodes_c flight_glow rip_ring ex_glow st_ring st_loop_ring st_loop_node st_loop_glow st_end_node st_end_glow hit_flash_heavy hit_core_heavy hit_ring_heavy hit_shock_heavy hit_sparks_heavy hit_glow_heavy hit_flash_boss hit_core_boss hit_ring_boss hit_shock_boss hit_sparks_boss hit_glow_boss thin_nodes thin_strands thin_hex thin_sparks thin_strand thin_bead thin_arrive",
 		dropped = {
 			hit_sparks = "heavy / boss only (hit_sparks_heavy, hit_sparks_boss); the normal hit draws layers only (W-091)",
 			hit_smoke = "neutral smoke dropped: heavy / boss are at the 6-layer Legendary cap; the glow ramp ends deep blue",
@@ -448,6 +457,7 @@ local STUDY = {
 			rip_badge = "BADGE plate does not render (R15); the share text is the server share, owner list",
 			merge_dust = "merge dust dropped: 6-layer cap (tint kept, W-087)",
 			merge_light = "merge light dropped: 6-layer cap",
+			sum_light = "summon light dropped: 6-layer cap (three node pairs, hex, flash, shock)",
 		},
 	},
 	L11 = { -- emitter-first (W-155/W-195): zero meshes; wedge = aimed Spike, coins = round HardGlow dots, wheel rim = C11_DashRing; ability = interest / cycle / powerup_tag = [1-3]; status start / loop / stop; hit variants carry _normal / _heavy / _boss
@@ -495,9 +505,9 @@ local STUDY = {
 			md_flash = "second merge flash dropped: ma_flare and mb_core carry it",
 		},
 	},
-	S01 = { -- emitter-first (W-155/W-195): flames = Streak (VelocityParallel; upright tongues emit_dir Top), glows / flashes = SoftGlow, rings = flat RingThin, embers = Ember; ability = pierce / pre / trigger / lane (loop) / burn_end = [1-5], status start / loop / stop; hit variants carry _heavy / _boss
+	S01 = { -- emitter-first (W-155/W-195): flames = FxTex_S01_FlameTongue / FlameStreak / FlamePuff (fat tongues emit_dir Top, lenses VelocityParallel, beds drift), glows = SoftGlow, rings = flat RingThin, embers = Ember; ability = pierce / pre / trigger / lane (loop) / burn_end = [1-5], status start / loop / stop; hit variants carry _heavy / _boss
 		ids = "idle_heat idle_flame idle_embers idle_rim idle_light fire_gather fire_rim fire_muzzle fire_light flight_dart flight_body flight_long flight_embers flight_glow flight_light hit_flash hit_spikes hit_glow hit_embers hit_smoke hit_highlight hit_ring hit_light hit_flare hit_nudge pierce_flash pierce_spikes pierce_embers fill_arc pre_gather proc_disc proc_star proc_ring proc_embers proc_label proc_flare proc_light proc_tint proc_nudge lane_flame lane_core lane_embers lane_base burnend_flames burnend_embers status_label status_puff loop_puff loop_embers end_puff ma_dust ma_sparks ma_flare mb_motes mb_ring mb_light mc_pillar mc_tint md_breath md_glow md_carpet md_embers summon_ring summon_flame_puff summon_core summon_embers",
-		extra = "idle_flame2 lane_flame2 pre_ring burnend_glow pre_glow status_glow loop_glow hit_flash_heavy hit_spikes_heavy hit_glow_heavy hit_embers_heavy hit_smoke_heavy hit_ring_heavy hit_flash_boss hit_spikes_boss hit_glow_boss hit_embers_boss hit_smoke_boss hit_ring_boss",
+		extra = "idle_flame2 lane_flame2 pre_ring pre_flame burnend_puff status_flame summon_tongues burnend_glow pre_glow status_glow loop_glow hit_flash_heavy hit_spikes_heavy hit_glow_heavy hit_embers_heavy hit_smoke_heavy hit_ring_heavy hit_flash_boss hit_spikes_boss hit_glow_boss hit_embers_boss hit_smoke_boss hit_ring_boss",
 		dropped = {
 			hit_highlight = "enemy highlight is not a schema-2 layer kind",
 			hit_ring = "heavy / boss only (hit_ring_heavy, hit_ring_boss)",

@@ -466,7 +466,8 @@ end
 
 local function buildSigil(d, dm: number)
 	releaseSigil(d)
-	local centre, radius = laneCentre(d.seat, d.arena)
+	local _, radius = laneCentre(d.seat, d.arena)
+	local centre = d.base + UP * 0.2 -- on the activating die, not the lane centre
 	local s = {
 		forDm = dm,
 		tele0 = dm - DOOM.telegraph,
@@ -683,7 +684,8 @@ local function strike(d, record, now: number, enemies)
 	end
 	d.countUntil = if (record.Ds or 0) > 0 then now + DOOM.countShow else nil -- nothing hit: no "x0"
 	d.countText = "x" .. tostring(record.Ds) -- the server's victim count only; the client never works out who was hit
-	local centre, _, reach = laneCentre(d.seat, d.arena)
+	local _, _, reach = laneCentre(d.seat, d.arena) -- reach stays lane-wide; the ring is centred on the die
+	local centre = d.base + UP * 0.2
 	local s = { t0 = now, centre = centre, reach = reach, parts = {} }
 	local own = not DiceWiring.Handles("S02", "proc") -- the new strike draws the shock ring; the bar chunks stay here
 	for j, color in if own then { C.doomRed, C.doomGold } else {} do

@@ -6,7 +6,7 @@
 -- Palette (note hex, no white stop): #101628 navy (body / dark tails), #C8DBE6 silver (hot stop), #32D9E6 cyan (the colour),
 -- #6A86BC blue-violet (tail mid, W-114), #4A4A52 smoke. No red, no violet accent, no skull or glyph (W-113).
 -- Secret: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
--- Staging: ability[1] telegraph (1000 ms, on the lane centre ground point, played Dm - 1 s), ability[2] strike (at Dm),
+-- Staging: ability[1] telegraph (1000 ms, on the activating die's ground point, played Dm - 1 s), ability[2] strike (at Dm),
 -- ability[3] drain (per victim); status start / loop / stop is the die countdown (see emitter_build.md for the wiring needs).
 local S02 = {}
 
@@ -280,21 +280,33 @@ S02.beats = {
 		dur_ms = 4000,
 		loop = true,
 		layers = {
-			em("idle_basering", "RING", "Wisp1", "low", 0, 4000, 3.6, { "#3A4E86", ROCK, ROCK }, "linearOut", "snap", {
-				count = 1,
-				rate = 3,
-				lifetime = 1.8,
-				size_start = 3.6,
-				flat = true,
-				orient = FLAT.orient,
-				speed = FLAT.speed,
-				spread = FLAT.spread,
-				rot = { 11, 37 },
-				rot_speed = { 8, 12 },
-				att_offset = { 0, 0.8, 0 },
-				neon = false,
-				alpha_keys = SOFT(0.15, 0.1, 0.15), -- transparency: near opaque so the navy ring reads on the dark board
-			}),
+			em(
+				"idle_basering",
+				"RING",
+				"RingThin",
+				"low",
+				0,
+				4000,
+				3.0,
+				{ "#5A74B8", "#3A4E86", ROCK },
+				"linearOut",
+				"snap",
+				{
+					count = 1,
+					rate = 3,
+					lifetime = 1.8,
+					size_start = 3.0,
+					flat = true,
+					orient = FLAT.orient,
+					speed = FLAT.speed,
+					spread = FLAT.spread,
+					rot = { 11, 37 },
+					rot_speed = { 8, 12 },
+					att_offset = { 0, 0.8, 0 },
+					neon = false,
+					alpha_keys = SOFT(0.1, 0.1, 0.1), -- transparency: opaque thin RingThin rim in lifted navy-blue so it reads as a ring, not a wash
+				}
+			),
 			em("idle_veins", "SPARKS", "Sparkle4", "low", 0, 4000, 0.7, RAMP, "easeInOut", "pulse", {
 				rate = 5,
 				lifetime = 0.9,
@@ -327,11 +339,11 @@ S02.beats = {
 				alpha_keys = SOFT(0.82, 0.8, 0.82),
 			}),
 			-- cyan veins in the cracked rock: flat Crack on the base ring
-			em("idle_cracks", "SPARKS", "Crack", "full", 0, 4000, 2.8, { CYAN, MIDB, MIDB }, "linearOut", "snap", {
+			em("idle_cracks", "SPARKS", "Crack", "full", 0, 4000, 1.5, { CYAN, CYAN, MIDB }, "linearOut", "snap", {
 				count = 1,
 				rate = 2,
 				lifetime = 2.0,
-				size_start = 2.8,
+				size_start = 1.5,
 				orient = FLAT.orient,
 				speed = FLAT.speed,
 				spread = FLAT.spread,
@@ -434,7 +446,7 @@ S02.beats = {
 		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 10, 12, 1.0, 6.3, true),
 	},
 	ability = {
-		-- [1] telegraph (1000, on the lane centre): double flat ring draws in, long + short ticks, motes converge, core flash.
+		-- [1] telegraph (1000, on the activating die): double flat ring draws in, long + short ticks, motes converge, core flash.
 		{
 			name = "telegraph",
 			dur_ms = 1000,

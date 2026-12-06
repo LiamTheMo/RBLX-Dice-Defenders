@@ -144,7 +144,7 @@ end
 local function makeBadge(p: Part)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Badge"
-	gui.AlwaysOnTop = true
+	gui.AlwaysOnTop = false -- see makeLabel
 	gui.LightInfluence = 0
 	gui.MaxDistance = 250
 	gui.Size = UDim2.fromOffset(BADGE_W, BADGE_H)
@@ -225,7 +225,7 @@ end
 local function makeLabel(p: Part)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Label"
-	gui.AlwaysOnTop = true
+	gui.AlwaysOnTop = false -- true is not drawn by Studio screen/video capture (verified); depth-tested text is lifted clear of the die
 	gui.LightInfluence = 0
 	gui.MaxDistance = 250
 	gui.Size = UDim2.fromOffset(LABEL_W, LABEL_H)

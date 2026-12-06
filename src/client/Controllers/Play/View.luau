@@ -707,7 +707,7 @@ function View:_buildRight(pnl)
 					Name = "Icon",
 					BackgroundTransparency = 1,
 					Size = UDim2.fromOffset(rowH - 2, rowH - 2),
-					Position = UDim2.fromOffset(0, (rh - rowH) / 2 + 1),
+					Position = UDim2.fromOffset(0, (top - rowH) / 2 + 1),
 					ZIndex = tip.ZIndex + 2,
 				}, row)
 				Parts.image(img, if r.Kind then chipArt(r) else ICON[r.Icon] or PlaySprites.Crystals)
@@ -716,16 +716,44 @@ function View:_buildRight(pnl)
 			label(row, {
 				Name = "Text",
 				Text = text,
-				H = rh,
+				H = top,
 				Size = size,
 				Fixed = true, -- one size for every row of the popup
 				AX = 0,
 				X = rowH + 4,
-				Y = rh / 2,
+				Y = top / 2,
 				W = avail,
 				Stroke = 2,
 				Z = tip.ZIndex + 2,
 			})
+			local x = rowH + 4
+			for _, seg in r.Pay or {} do
+				local isz = rowH - 2
+				make("ImageLabel", {
+					Name = "PayIcon",
+					BackgroundTransparency = 1,
+					Image = ICON[seg.Icon] or "",
+					ScaleType = Enum.ScaleType.Fit,
+					Size = UDim2.fromOffset(isz, isz),
+					Position = UDim2.fromOffset(x, top + 1),
+					ZIndex = tip.ZIndex + 2,
+				}, row)
+				local w = math.ceil(measure(seg.Text, size)) + 4
+				label(row, {
+					Name = "PayText",
+					Text = seg.Text,
+					H = rowH,
+					Size = size,
+					Fixed = true,
+					AX = 0,
+					X = x + isz + 2,
+					Y = top + rowH / 2,
+					W = w,
+					Stroke = 2,
+					Z = tip.ZIndex + 2,
+				})
+				x += isz + 2 + w + 10
+			end
 		end
 		local tipToken = 0
 		local function hideTip()

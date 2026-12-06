@@ -36,9 +36,7 @@ local scale = {
 	C04 = function(c)
 		return { diffChance = ramp(c, 1, 0.5, 0.5 / 14) } -- 50% at class 1 to 100% at class 15
 	end,
-	C05 = function(c)
-		return { slow = 0.01 * (c - 1), slowDuration = 1.5, slowKinds = { Brute = true, Boss = true } }
-	end,
+	-- C05 (Longshot) has no class scaling: its spec says "no bonus and no status" (the ability is the Strongest target choice).
 	C06 = function(c)
 		return { slow = ramp(c, 1, 0.15, 0.01), slowDuration = ramp(c, 1, 1.5, 0.05) }
 	end,

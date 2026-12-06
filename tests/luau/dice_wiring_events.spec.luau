@@ -216,7 +216,7 @@ local function setup(withWorld)
 				return "die" .. side .. ":" .. cell
 			end,
 			cellCf = function(side, cell, _, up)
-				return { side = side, cell = cell, up = up }
+				return { side = side, cell = cell, up = up, Position = { cell = cell, up = up } }
 			end,
 			atPart = function(part)
 				return { at = part.name }
@@ -682,6 +682,10 @@ test(
 		expectEq(count("S02", "telegraph"), 1, "telegraph one second before the strike")
 		Wiring.Record({ Type = "S02", Id = 0, Cell = 3, Seat = 1, Dm = 160, Ds = 2, Dp = 0.1 })
 		expectEq(find("S02", "proc").ctx.pct, 0.1, "server chunk fraction")
+		local tele, strike = find("S02", "telegraph").ctx.cf, find("S02", "proc").ctx.cf
+		expectEq(tele.cell, 3, "telegraph is centred on the activating die's cell, not the lane centre")
+		expectEq(tele.up, 0, "telegraph on the die's ground point")
+		expectEq(strike.cell, 3, "strike is centred on the activating die's cell")
 		expectEq(count("S02", "drain"), 2, "drain flash per victim")
 	end
 )
@@ -1207,7 +1211,11 @@ test("L04 / L05 / L06 schema 2: column, full board, gem count beats", function()
 	Wiring.Board(1, board(cells(false, { [1] = "L04", [6] = "C02", [11] = "C02" })), { arena = 1 })
 	expectEq(countIdx("L04", "proc", 1), 1, "column_activate")
 	local act = find("L04", "proc")
-	expect(act.ctx.from == "die1:11" and act.ctx.to == "die1:1" and act.ctx.cf.cell == 11, "beam = column ends")
+	expect(
+		act.ctx.from.cell == 11 and act.ctx.to.cell == 1 and act.ctx.cf.cell == 11,
+		"beam = column ends as points, not die parts"
+	)
+	expect(act.ctx.from.up == 4 + 1.8 and act.ctx.to.up == 4 + 1.8, "beam ends at cap height (1.8 above the top)")
 	expectEq(countIdx("L04", "proc", 3), 3, "column_held on each die")
 	Wiring.Step(0.5)
 	expectEq(countIdx("L04", "proc", 2), 3, "column_cell on each die, staggered")

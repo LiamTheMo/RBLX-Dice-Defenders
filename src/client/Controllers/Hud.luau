@@ -754,13 +754,13 @@ local function buildTrack(snap)
 	local dotSize = math.max(28, math.ceil(17 / k))
 	local eliteSize = math.ceil(dotSize * 1.35)
 	local portraitSize = math.max(46, math.ceil(27 / k))
-	local bossSkull = math.ceil(portraitSize * 0.95)
-	local bossW = portraitSize + math.ceil(bossSkull * 0.65)
+	local bossSkull = math.ceil(portraitSize * 0.9)
+	local bossH = portraitSize + math.ceil(bossSkull * 0.6) -- the boss skull sits above the portrait, overlapping its top edge
 	local items = WaveTrackLogic.window(snap.Wave, snap.BossPlan)
 	local function width(list)
 		local w = 32 + TRACK_GAP * (#list - 1)
 		for _, it in list do
-			w += if it.Boss then bossW elseif it.Brute then eliteSize else dotSize
+			w += if it.Boss then portraitSize elseif it.Brute then eliteSize else dotSize
 		end
 		return w
 	end
@@ -782,16 +782,13 @@ local function buildTrack(snap)
 		if it.Boss then
 			cell = make("Frame", {
 				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(bossW, portraitSize),
+				Size = UDim2.fromOffset(portraitSize, bossH),
 			}, ui.TrackBox)
-			local sk = skull(cell, Sprites.Wave.Boss, bossSkull, it) -- peeks out behind the portrait's left side
-			sk.Position = UDim2.fromOffset(0, math.floor((portraitSize - bossSkull) / 2))
-			sk.ZIndex = 1
 			local frame = make("Frame", {
 				BackgroundColor3 = Chrome.FieldFill,
 				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
 				Size = UDim2.fromOffset(portraitSize, portraitSize),
 				ZIndex = 2,
 			}, cell)
@@ -801,6 +798,10 @@ local function buildTrack(snap)
 				Thickness = 4,
 			}, frame)
 			rim:SetAttribute("Rim", rim.Thickness)
+			local sk = skull(cell, Sprites.Wave.Boss, bossSkull, it)
+			sk.AnchorPoint = Vector2.new(0.5, 0)
+			sk.Position = UDim2.fromScale(0.5, 0)
+			sk.ZIndex = 4
 			local info = Bosses.Info[it.Variant or bossSeen[it.Wave] or snap.BossVariant]
 			local portrait = info and BossPortraits[info.Portrait]
 			local art = portrait and portrait.Image or ""
@@ -829,17 +830,18 @@ local function buildTrack(snap)
 		else
 			local base = if it.Brute then eliteSize else dotSize
 			local size = if it.Current then math.ceil(base * 1.2) else base
-			cell = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size) }, ui.TrackBox)
-			if it.Current then -- cyan ring marks the wave being played
-				local ring = make("Frame", {
-					BackgroundColor3 = Chrome.FieldFill,
-					BackgroundTransparency = 0.3,
-					BorderSizePixel = 0,
-					Size = UDim2.fromScale(1, 1),
-				}, cell)
-				make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
-				make("UIStroke", { Color = CYAN, Thickness = 3 }, ring):SetAttribute("Rim", 3)
-			end
+			cell = make("Frame", {
+				BackgroundColor3 = Chrome.FieldFill,
+				BackgroundTransparency = if it.Past then 0 else 0.3,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(size, size),
+			}, ui.TrackBox)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, cell)
+			local rim = make("UIStroke", {
+				Color = if it.Current then CYAN elseif it.Past then TRACK_DIM else Chrome.PanelRim,
+				Thickness = if it.Current then 3 else 2,
+			}, cell)
+			rim:SetAttribute("Rim", rim.Thickness)
 			local sk = skull(cell, if it.Brute then Sprites.Wave.Elite else Sprites.Wave.Regular, size, it)
 			sk.ZIndex = 2
 		end

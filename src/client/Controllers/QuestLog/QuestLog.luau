@@ -161,7 +161,8 @@ function QuestLog.new(parent, deps)
 		local noBar = tab == 1 -- the Quests tab has no search / filter row: the list starts at the top, level with the detail panel
 		local top = if noBar then 4 else tbH + (if compact then 2 else 9)
 		local btnH = CLAIM_ALL_H
-		local footer = 0 -- CLAIM ALL now sits on the list header row, so the list keeps the full height
+		local showAll = noBar and claimable > 0
+		local footer = if showAll then btnH + 8 else 0 -- CLAIM ALL gets its own strip under the list, clear of the reset timers
 		toolbarSlot.Visible = not noBar
 		toolbarSlot.Size = UDim2.fromOffset(leftW, tbH)
 		listPanel.Visible = not bare
@@ -169,9 +170,8 @@ function QuestLog.new(parent, deps)
 		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4 - footer)
 		grid.Position = UDim2.fromOffset(if bare then 0 else 3, top + (if bare then 0 else 3))
 		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
-		claimAllBtn.Visible = noBar and claimable > 0
-		-- small, top right of the list frame: on the STORY heading row, clear of the scrollbar gutter
-		claimAllBtn.Position = UDim2.fromOffset(leftW - 3 - 8 - 6 - CLAIM_ALL_W / 2, top + 10 + btnH / 2)
+		claimAllBtn.Visible = showAll
+		claimAllBtn.Position = UDim2.fromOffset(leftW - 6 - CLAIM_ALL_W / 2, H - 4 - btnH / 2)
 		claimAllBtn.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH)
 		claimAllHit.Size = UDim2.fromOffset(CLAIM_ALL_W + 8, math.max(btnH, Kit.minHit))
 		detailPanel.Position = UDim2.fromOffset(leftW + gap, 4)
@@ -336,6 +336,7 @@ function QuestLog.new(parent, deps)
 				if not NetClient.Request("ClaimQuest", id) then
 					pending[id] = nil
 				end
+				task.wait(0.15) -- NetClient throttles ClaimQuest to one per 0.1 s; back-to-back calls were dropped
 			end
 			claimingAll = false
 			if shell:IsOpen() then

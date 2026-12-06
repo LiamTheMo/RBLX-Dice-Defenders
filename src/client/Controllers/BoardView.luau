@@ -313,6 +313,14 @@ local lookMap: Instance?
 local lookSaved: { [string]: any } = {}
 local lookSwapped: { Instance } = {} -- the lobby's Sky/Atmosphere, parked while the map's own are in use
 local lookAdded: { Instance } = {}
+local lookEffects: { [Instance]: { [string]: any } } = {} -- effect -> its lobby property values, put back after the match
+-- The arena's own grade over the lobby look (*tune*): the lobby's warm sun reads peach on the pale arena stone, so the match
+-- cools the sun, the haze and the tint a little. A map's own attributes / Sky / Atmosphere still win.
+local ARENA_LOOK = {
+	{ class = "Lighting", props = { ColorShift_Top = Color3.fromRGB(242, 240, 238) } },
+	{ class = "Atmosphere", props = { Decay = Color3.fromRGB(165, 155, 150), Color = Color3.fromRGB(208, 206, 208) } },
+	{ class = "ColorCorrectionEffect", props = { TintColor = Color3.fromRGB(250, 246, 242) } },
+}
 
 local function restoreLook()
 	for _, inst in lookAdded do
@@ -324,6 +332,13 @@ local function restoreLook()
 	for prop, value in lookSaved do
 		Lighting[prop] = value
 	end
+	-- last: a map attribute saved the already-graded value
+	for inst, saved in lookEffects do
+		for prop, value in saved do
+			inst[prop] = value
+		end
+	end
+	lookEffects = {}
 	lookMap, lookSaved, lookSwapped, lookAdded = nil, {}, {}, {}
 end
 
@@ -336,6 +351,16 @@ local function setLook(map: Instance?)
 		return
 	end
 	lookMap = map
+	for _, grade in ARENA_LOOK do
+		local inst = if grade.class == "Lighting" then Lighting else Lighting:FindFirstChildOfClass(grade.class)
+		if inst then
+			lookEffects[inst] = {}
+			for prop, value in grade.props do
+				lookEffects[inst][prop] = inst[prop]
+				inst[prop] = value
+			end
+		end
+	end
 	for prop, value in map:GetAttributes() do
 		local ok, current = pcall(function()
 			return Lighting[prop]

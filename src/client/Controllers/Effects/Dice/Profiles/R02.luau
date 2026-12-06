@@ -231,16 +231,18 @@ R02.beats = {
 		dur_ms = 2200,
 		loop = true,
 		layers = {
-			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2200, 2.4, HALO, "linearOut", "snap", {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2200, 1.4, HALO, "linearOut", "snap", {
+				count = 1,
 				rate = 3,
 				lifetime = 1.6,
-				size_start = 2.2,
+				size_start = 1.3,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("idle_motes", "SPARKS", "Ember", "low", 0, 2200, 1.0, ORB, "linearOut", "linearOut", {
+				count = 1,
 				rate = 5,
 				lifetime = 1.6,
 				speed_range = { 0.3, 0.9 },
@@ -250,7 +252,8 @@ R02.beats = {
 			}),
 			-- the dashed orbit ellipse, one slow turn (study orbit r 2.6, 40 deg/s)
 			em("idle_orbit", "RING", "RingDash", "full", 0, 2200, 5.2, { PALE, VIOLET, BASE }, "snap", "linearOut", {
-				rate = 1.5,
+				count = 1,
+				rate = 2,
 				lifetime = 1.6,
 				size_start = 5.2,
 				flat = true,
@@ -261,16 +264,17 @@ R02.beats = {
 				neon = true,
 			}),
 			-- a faint cracked orb floating over the die
-			em("idle_core", "CORE", "R02_CrackSphere", "full", 0, 2200, 0.9, ORB, "snap", "linearOut", {
+			em("idle_core", "CORE", "R02_CrackSphere", "full", 0, 2200, 0.4, ORB, "snap", "linearOut", {
+				count = 1,
 				rate = 2,
 				lifetime = 1.6,
-				size_start = 0.9,
+				size_start = 0.4,
 				flat = true,
-				size_keys = { { 0, 0.9 }, { 1, 0.9 } },
+				size_keys = { { 0, 0.4 }, { 1, 0.4 } },
 				att_offset = { 0, 1.8, 0 },
 				rot = { 0, 360 },
 				rot_speed = { -20, 20 },
-				alpha_keys = { { 0, 0.8 }, { 0.5, 0.75 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = false,
 			}),
 		},
@@ -333,7 +337,9 @@ R02.beats = {
 				neon = false,
 			}),
 			-- comet tail: bright strand + a wider faint one (fan), aimed back along the lane
-			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 3.0, { VIOLET, BASE, DEEP }, "snap", "linearOut", {
+			em("fl_trail", "TRAIL", "Streak", "low", 0, 300, 1.4, { VIOLET, BASE, DEEP }, "snap", "linearOut", {
+				att_offset = { 0, 0, 0.7 }, -- centre sits half a length behind the head: no forward tip
+				size_keys = { { 0, 1.4 }, { 1, 0.9 } },
 				rate = 40,
 				lifetime = 0.18,
 				emit_dir = "Back",
@@ -345,7 +351,8 @@ R02.beats = {
 				alpha_keys = { { 0, 0.05 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_trail2", "TRAIL", "Streak", "full", 0, 300, 2.4, { BASE, DEEP, DEEP }, "snap", "linearOut", {
+			em("fl_trail2", "TRAIL", "Streak", "full", 0, 300, 1.2, { BASE, DEEP, DEEP }, "snap", "linearOut", {
+				size_keys = { { 0, 1.2 }, { 1, 0.8 } },
 				rate = 30,
 				lifetime = 0.15,
 				emit_dir = "Back",
@@ -354,7 +361,7 @@ R02.beats = {
 				squash = -0.8,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0.15, 0 },
+				att_offset = { 0, 0.15, 0.6 },
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
@@ -450,18 +457,19 @@ R02.beats = {
 					"full",
 					0,
 					400,
-					0.5,
+					1.3,
 					{ VIOLET, VIOLET, BASE },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
 						lifetime = 0.3,
-						flat = true,
+						orient = "VelocityPerpendicular",
+						squash = -0.75,
 						speed = 0.01,
 						spread = 0,
 						rot = { 35, 35 },
-						att_offset = { 0, 0.1, 0 },
+						att_offset = { -0.25, 0.1, 0 },
 						alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
 						neon = true,
 					}
@@ -473,28 +481,29 @@ R02.beats = {
 					"full",
 					0,
 					400,
-					0.5,
+					1.3,
 					{ VIOLET, VIOLET, BASE },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
 						lifetime = 0.3,
-						flat = true,
+						orient = "VelocityPerpendicular",
+						squash = -0.75,
 						speed = 0.01,
 						spread = 0,
 						rot = { -35, -35 },
-						att_offset = { 0, 0.1, 0 },
+						att_offset = { 0.25, 0.1, 0 },
 						alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
 						neon = true,
 					}
 				),
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 400, 0.5, HALO, "outCubic", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.4,
 					size_start = 0.4,
 					att_offset = { 0, 0.3, 0 },
-					alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.8 }, { 0.5, 0.85 }, { 1, 1 } },
 					neon = true,
 				}),
 			},
@@ -503,9 +512,11 @@ R02.beats = {
 	merge = {
 		dur_ms = 500,
 		layers = {
-			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.6, { VIOLET, VIOLET, BASE }, "outCubic", "linearOut", {
+			em("mg_ring", "RING", "RingThick", "low", 0, 350, 3.6, { VIOLET, VIOLET, BASE }, "outCubic", "linearOut", {
 				count = 1,
-				flat = true,
+				orient = "VelocityPerpendicular", -- lies flat (OWNER_LIST 45), emitted straight up
+				speed = 0.01,
+				spread = 0,
 				lifetime = 0.35,
 				att_offset = { 0, 1.4, 0 },
 				neon = true,
@@ -529,7 +540,7 @@ R02.beats = {
 				neon = true,
 			}),
 			-- motes drawn in towards the die
-			em("mg_motes", "SPARKS", "Ember", "full", 0, 500, 0.5, ORB, "linearOut", "linearOut", {
+			em("mg_motes", "SPARKS", "Ember", "full", 0, 500, 0.3, ORB, "linearOut", "linearOut", {
 				count = 8,
 				lifetime = 0.3,
 				speed_range = { 2, 4 },

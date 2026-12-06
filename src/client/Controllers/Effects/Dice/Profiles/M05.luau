@@ -13,6 +13,7 @@ local M05 = {}
 local MOSS, MOSS2, DEEP = "#2F5D2A", "#3F7A36", "#1C3A19"
 local LIME, PALE = "#9BFF2E", "#D2FF93"
 local BRASS, GOLD, DBRASS = "#B8742A", "#E3A64B", "#7B4A1B"
+local AMBER = "#CC8420" -- darker gold sack body (no pale / cream stop)
 local GLOWR = { LIME, LIME, MOSS } -- soft glow: ends moss so it reads on bright ground
 local FLASHR = { "#C4FF6E", LIME, MOSS2 }
 local PORTAL = { LIME, MOSS2, MOSS }
@@ -400,9 +401,9 @@ M05.beats = {
 		layers = {
 			-- R17: round HardGlow blob with a squash wobble reads as a lumpy sack, not a crisp crate; count 1 at t=0 (R19)
 			-- sack: bright gold body (contrast vs the dark board), opaque almost to the end of its life
-			em("flight_sack", "CORE", "HardGlow", "low", 0, 300, 1.7, { GOLD, GOLD, BRASS }, "snap", "linearOut", {
+			em("flight_sack", "CORE", "HardGlow", "low", 0, 300, 1.7, { AMBER, BRASS, DBRASS }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
+				rate = 25,
 				lifetime = 0.2,
 				locked_to_part = true,
 				size_start = 1.6,
@@ -422,8 +423,8 @@ M05.beats = {
 				rot = { 0, 360 },
 				rot_speed = { -400, -200 },
 				squash_keys = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.35 }, { 0.8, 0.45 }, { 1, 1 } },
-				neon = true,
+				alpha_keys = { { 0, 0.5 }, { 0.8, 0.6 }, { 1, 1 } },
+				neon = false,
 			}),
 			em(
 				"flight_stitch",
@@ -433,7 +434,7 @@ M05.beats = {
 				0,
 				300,
 				0.7,
-				{ PALE, LIME, MOSS2 },
+				{ LIME, LIME, MOSS2 },
 				"linearOut",
 				"linearOut",
 				{
@@ -452,18 +453,21 @@ M05.beats = {
 				lifetime = 0.3,
 				size_start = 2.0,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.3, 0.45, 1),
-				neon = true,
+				alpha_keys = SOFT(0.6, 0.7, 1),
+				neon = false,
 			}),
-			coins("flight_coins", "low", 0, 300, 4, 1.2, { 2, 6 }, {
-				rate = 90,
-				lifetime = 0.4,
+			-- locked: the coin cluster rides the part and fans out behind it; world-space coins over the 0.3 s window left 2-3 dots.
+			-- burst 6 + rate 100 over the window = ~36 emitted, live est 6 + 100 x 0.3 = 36
+			coins("flight_coins", "low", 0, 300, 6, 1.1, { 2, 7 }, {
+				rate = 100,
+				lifetime = 0.6,
 				colors = { GOLD, GOLD, BRASS },
 				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.8 } },
-				spread = 50,
+				spread = 35,
 				emit_dir = "Back",
-				accel = { 0, -10, 0 },
-				drag = 1,
+				locked_to_part = true,
+				accel = { 0, -4, 0 },
+				drag = 2,
 				att_offset = { 0, 0, 0 },
 			}),
 			em(

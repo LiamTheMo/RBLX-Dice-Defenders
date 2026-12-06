@@ -1842,8 +1842,7 @@ local function marker(rec): boolean
 		end)
 		return true
 	elseif rec.Dm and id == "S02" then
-		local lane = world.lane and world.lane(side, arena)
-		local centre = if lane then lane.centre else top
+		local centre = baseCf(side, rec.Cell, arena) -- Doomsday is centred on the activating die's own cell, not the lane centre
 		if rec.Ds == nil then -- countdown marker: telegraph one second before the strike, quarter status follows
 			local v2 = Router.isV2(profile) -- schema 2: telegraph = ability[1]; status start + held loop for the countdown
 			armDoom(rec, side, arena, k, centre, profile)
@@ -2229,7 +2228,11 @@ local function ascended(side: number, board, arena, firstSync: boolean)
 			local was = colFull[key] == true
 			colFull[key] = full
 			local at = changedIn(cells) or cells[2]
-			local ends = { from = world.dieAt(side, cells[#cells]), to = world.dieAt(side, cells[1]) }
+			-- Beam ends are Vector3 at the stone-cap height (a die-part to die-part beam would hide inside the dice).
+			local function capAt(cell: number)
+				return topCf(side, cell, arena, raw[cell] or "L04", 1.8).Position
+			end
+			local ends = { from = capAt(cells[#cells]), to = capAt(cells[1]) }
 			if full and not was and not firstSync then
 				play("L04", "proc", ctxAt("L04", at, merged(ends, { abilityIndex = 1 })))
 				for i, cell in cells do

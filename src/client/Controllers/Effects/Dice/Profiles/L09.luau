@@ -225,6 +225,23 @@ local function nodes(id: string, tier: string, at: number, dur: number, s: numbe
 	return em(id, "CORE", "HardGlow", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
 end
 
+-- Summon nodes: a fixed pair (leader + follower, speeds differ) starts at a fixed offset and flies at the die along one axis;
+-- three of these (+x, -x, +y) = six nodes, deterministic (no random disc positions). Deep-blue end, no pale stops.
+local function sumNodes(id: string, tier: string, off: { number }, dir: string)
+	return em(id, "CORE", "HardGlow", tier, 0, 300, 1.4, { GLOW, GLOW, BODY }, "linearOut", "linearOut", {
+		count = 2,
+		lifetime = 0.3,
+		speed_range = { 6.5, 9 },
+		spread = 0,
+		emit_dir = dir,
+		squash = 0,
+		att_offset = off,
+		size_keys = { { 0, 1.4 }, { 0.7, 1.0 }, { 1, 0.5 } },
+		alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 0.8 } },
+		neon = true,
+	})
+end
+
 -- Star core of the hit: Star4 with unequal spin (never an equal-armed plus).
 local function star(id: string, tier: string, at: number, dur: number, s: number)
 	return em(id, "CORE", "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", {
@@ -702,23 +719,12 @@ L09.beats = {
 	summon = {
 		dur_ms = 450,
 		layers = {
-			em("sum_nodes", "CORE", "HardGlow", "low", 0, 300, 1.2, RAMP, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
-				speed_range = { 9, 13 }, -- fast spread so the six read as separate nodes
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 0.8 } },
-				neon = true,
-			}),
-			glow("sum_glow", "low", 0, 350, 2.6, HEAT, { att_offset = { 0, 0.6, 0 } }), -- keeps 150-300 ms alive
+			sumNodes("sum_nodes", "low", { 2.4, 1, 0 }, "Left"),
+			sumNodes("sum_nodes_b", "low", { -2.4, 1, 0 }, "Right"),
+			sumNodes("sum_nodes_c", "full", { 0, 3.4, 0 }, "Bottom"),
 			dc("sum_strands", "RING", "HexMark", "full", 250, 200, 2.6, "linearOut"), -- ground decal: lands on the ring
-			flash("sum_flash", 400, 50, 3.0, { att_offset = { 0, 1, 0 } }),
+			flash("sum_flash", 400, 50, 3.0, { att_offset = { 0, 1, 0 }, colors = { GLOW, GLOW, GLOW }, neon = true }),
 			dc("sum_shock", "RING", "Shockwave", "full", 300, 150, 4.0, "linearOut"),
-			light("sum_light", "full", 0, 450, 3.0, 1.2, "linearOut", "die"),
 		},
 	},
 }

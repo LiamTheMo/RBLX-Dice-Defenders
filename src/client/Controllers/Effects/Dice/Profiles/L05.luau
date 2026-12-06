@@ -251,6 +251,41 @@ local function glints(
 	return em(id, "SPARKS", "Sparkle4", tier, at, dur, 0.5, { GOLD, GOLD, TEAL }, "linearOut", "linearOut", t)
 end
 
+-- One fixed mosaic tile slot: count 1, speed 0.01 (no drift), own att_offset, short stagger (deterministic, no random disc).
+local function slot(id: string, tier: string, at: number, x: number, z: number, s: number, life: number)
+	return em(id, "CORE", "HardGlow", tier, at, 300, s, TILE, "backOut", "linearOut", {
+		count = 1,
+		lifetime = life,
+		size_start = 0.7 * s,
+		speed = 0.01,
+		spread = 0,
+		emit_dir = "Top",
+		squash = 0,
+		rot = { 11, 37 },
+		att_offset = { x, 1.6, z },
+		alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
+		neon = false,
+	})
+end
+
+-- Merge row (shortcut: 9 fixed slots would be 9 emitters, cap is 6): ONE layer per row at its own z, three tiles fanned along X
+-- by speed (Right, 1.5-6 studs/s, no drag) from x = -2: a 3 wide line per row, the three rows stack into the 3x3 block.
+local function mrow(id: string, tier: string, at: number, z: number)
+	return em(id, "CORE", "HardGlow", tier, at, 500, 1.5, TILE, "backOut", "linearOut", {
+		count = 3,
+		lifetime = 0.5,
+		size_start = 1.0,
+		speed_range = { 1.5, 6 },
+		spread = 0,
+		emit_dir = "Right",
+		squash = 0,
+		rot = { 11, 37 },
+		att_offset = { -2, 1.6, z },
+		alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
+		neon = false,
+	})
+end
+
 -- Hit beat: normal / heavy / boss grow by layers (smoke on heavy, ring B on boss) and size, never size alone.
 local function hit(kind: string): { [string]: any }
 	if kind == "normal" then
@@ -359,7 +394,7 @@ L05.beats = {
 		layers = {
 			light("idle_light", "full", 0, 2800, 3.5, 0.45, "pulse", "die"),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2800, 3.0, HEAT, "easeInOut", "pulse", {
-				count = 1,
+				count = 2,
 				rate = 3,
 				lifetime = 2,
 				size_start = 2,
@@ -367,7 +402,7 @@ L05.beats = {
 				alpha_keys = SOFT(0.6, 0.4, 0.6),
 			}),
 			em("idle_glint", "CORE", "HardGlow", "low", 0, 2800, 0.9, GLINT, "easeInOut", "pulse", {
-				count = 1,
+				count = 2,
 				rate = 5,
 				lifetime = 0.7,
 				size_start = 0.6,
@@ -608,7 +643,7 @@ L05.beats = {
 			layers = {
 				light("held_light", "full", 0, 2000, 3.5, 0.9, "pulse", "die"),
 				em("held_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.6, HEAT, "easeInOut", "pulse", {
-					count = 1,
+					count = 2,
 					rate = 3,
 					lifetime = 2,
 					size_start = 2.2,
@@ -616,7 +651,7 @@ L05.beats = {
 					alpha_keys = SOFT(0.4, 0.3, 0.4),
 				}),
 				ring("held_edge", "RingThin", "low", 0, 2000, 3.6, { TEAL, MAG, TEAL }, {
-					count = 1, -- burst at t=0 so the loop reads from frame 0 (rate alone starts ~330 ms late)
+					count = 2, -- burst at t=0 so the loop reads from frame 0 (rate alone starts ~330 ms late)
 					rate = 3,
 					lifetime = 2,
 					size_start = 3.4,
@@ -698,33 +733,9 @@ L05.beats = {
 			glints("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5),
 			flash("merge_flare", 0, 200, 3.4, { PG, GOLD }),
 			ring("merge_ring", "Shockwave", "low", 0, 400, 4.0, { TEAL, TEAL, GOLD }),
-			em("merge_tiles", "CORE", "HardGlow", "low", 0, 600, 1.5, TILE, "backOut", "linearOut", {
-				count = 9,
-				lifetime = 0.6,
-				size_start = 1.0,
-				speed = { 2.5, 3.5 }, -- outward from the centre: a 3x3 spread, not one inward point
-				drag = 3,
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Outward",
-				emit_dir = "Top",
-				spread = 0,
-				squash = 0,
-				rot = { 0, 90 },
-				rot_speed = { -30, 30 },
-				att_offset = { 0, 1.6, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, { TEAL, TEAL, BASE }, "easeOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
-				speed = { 2, 5 },
-				spread = 14,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				emit_dir = "Top",
-			}),
+			mrow("merge_tiles", "low", 0, -1.7),
+			mrow("merge_tiles_b", "full", 40, 0),
+			mrow("merge_tiles_c", "full", 80, 1.7),
 			plain("merge_tint", "SCREEN", "screen", "full", 0, 250, { 0.25, 0.05, 0.25 }, { TEAL }, "pulse", "pulse"),
 		},
 	},
@@ -732,27 +743,12 @@ L05.beats = {
 	summon = {
 		dur_ms = 400,
 		layers = {
-			em("sum_tiles", "CORE", "HardGlow", "low", 0, 350, 1.4, TILE, "backOut", "linearOut", {
-				count = 4,
-				lifetime = 0.4,
-				size_start = 0.9,
-				speed = { 3, 4 }, -- outward to the corners (inward collapsed all 4 onto one point)
-				drag = 2,
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Outward",
-				emit_dir = "Top",
-				spread = 0,
-				squash = 0,
-				rot = { 0, 90 },
-				att_offset = { 0, 1.6, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
-				neon = false,
-			}),
+			slot("sum_tiles", "low", 0, -1.1, -1.1, 1.4, 0.4),
+			slot("sum_tiles_b", "full", 30, 1.1, -1.1, 1.4, 0.4),
+			slot("sum_tiles_c", "full", 60, -1.1, 1.1, 1.4, 0.4),
+			slot("sum_tiles_d", "full", 90, 1.1, 1.1, 1.4, 0.4),
 			ring("sum_ring", "Shockwave", "full", 0, 400, 3.2, { TEAL, TEAL, GOLD }),
-			glints("sum_sparks", "full", 0, 400, 8, { 2, 5 }, 0.4),
 			glow("sum_glow", "low", 0, 400, 3.0, HEAT, { att_offset = { 0, 0.9, 0 } }),
-			light("sum_light", "full", 0, 400, 3.0, 1.2, "linearOut", "die"),
 		},
 	},
 }
