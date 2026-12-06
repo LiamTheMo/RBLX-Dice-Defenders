@@ -22,6 +22,11 @@ local BADGE_MS = 1500 -- C08 xN badge over a Brute/Boss (no server duration exis
 local ECL_MS = 1200 -- M02 enemy marker (schema 1)
 local ECL_V2_S = 0.6 -- M02 enemy marker (schema 2): each Ecl shot re-arms it
 local REFRESH_BELOW = 0.35 -- seconds left before a slow / burn status is re-played for an extended end time
+local LOOP_LAG_S = { C06 = 1.75, R01 = 2.65 } -- the slow loop starts after the status.start beat (its dur_ms) ends
+-- stack rows replace status.loop (never both): ability index = base (+ shift on a Boss) + n, n <= max; R04 pop = 10 + n
+local ROWS = { R04 = { base = 2, shift = 4, max = 4 }, R06 = { base = 1, shift = 3, max = 3 } }
+local E03_CYCLE_S, E03_TELE_S = 6.6, 0.4 -- E03 first cycle = the pull period (later ones use the server Pn stamp); telegraph lead
+local MARK_CAP_S = 10 -- C10 mark-to-death loop cap (no death hook beyond CancelEnemy)
 
 -- ids whose OLD merge cue the new profile replaces: CommonsFx / RareFx / MythicSecretFx (BoardView.mergeCues) plus the
 -- E11-E14 / L08-L11 / S01 cues that EpicCues, LegendaryFx and MythicSecretFx gate on Handles(id, "merge")
@@ -65,9 +70,12 @@ local seenBoard = {} -- side -> cell -> die id, last Board sync
 local growth = {} -- key -> { gw, gp, density } (L08 server multiplier / per-wave gain)
 local mintPeriod, doom, forgeAt, lastWave = {}, {}, {}, nil
 local FORK_HIT_S = 0.279 -- C04 fork blade hit frame (ability start_ms)
-local volleys = {} -- R03 "seat:cell" -> { at = clock, fired }: one spread beat per multi-bolt volley
+local mintRank = {} -- E13 key -> the Mint's server rank on its board (Mk), picks its badge slot
+local s01Pre = {} -- S01 key -> the next trigger whose telegraph the previous marker already scheduled (Wf0)
 local sweepAt = {} -- M01 lane (seat) -> clock of the last crit sweep (one per lane at a time)
 local singAt = {} -- M01 side -> cell of the lone Astral whose singularity loop runs (nil: none)
+local gemShots = {} -- L06 die key -> shots fired (cosmetic gem colour 1..5; the record carries no gem index)
+local ownSeat -- the local player's seat (from the own Board sync); M05 receiver juice only plays there
 local riftCues -- L01 per-enemy slow marks and rewinds of one rift event (assigned with the event cues below)
 
 local function defaultHost()
@@ -180,6 +188,14 @@ function Wiring.Owns(rec, field: string): boolean
 	return OWNED_FIELD[field] == rec.Type and rec.Distance ~= nil and rec.Flight ~= nil and H().Get(rec.Type) ~= nil
 end
 
+-- R04 poison / R06 hex: the held stack row for n stacks (ability[base + n], boss rows after the normal ones). Returns its cancel.
+local function stackRow(id: string, n: number, boss: boolean, ctx, holdS: number)
+	local row = ROWS[id]
+	local index = row.base + (if boss then row.shift else 0) + math.clamp(n, 1, row.max)
+	local _, cancel = H().Play(id, "ability", merged(ctx, { abilityIndex = index, holdS = holdS, statusMs = HOLD_MS }))
+	return cancel
+end
+
 -- Schema-2 status router (W-049/W-061): per server `*Until` stamp, start beat on first sight, loop beat for the stamp's
 -- remaining time (+ tail), stop beat at the stamp. A later stamp extends the loop without replaying start.
 local function v2Status(id: string, rec, g, ctx, now: number)
@@ -200,18 +216,60 @@ local function v2Status(id: string, rec, g, ctx, now: number)
 			if plan == "start" then
 				h.Play(id, "status", merged(sctx, { statusStage = "start" }))
 				if (id == "C06" and field == "SlowUntil") or (id == "C10" and field == "Rt") then
-					h.Play(id, "ability", merged(sctx, { abilityIndex = 1 })) -- C06 "slow" / C10 "root", once per start
+					h.Play(
+						id,
+						"ability",
+						merged(sctx, {
+							abilityIndex = 1,
+							badgeText = if id == "C06" and rec.Sl then ("-%d%%"):format(rec.Sl) else nil, -- server slow percent
+						})
+					) -- C06 "slow" / C10 "root", once per start
 				elseif id == "R01" and field == "SlowUntil" then
 					h.Play(id, "ability", merged(sctx, { abilityIndex = 2 }))
 				end
 			end
-			local _, cancel = h.Play(id, "status", merged(sctx, { statusStage = "loop" }))
+			if id == "C10" and plan == "start" then
+				clearStatus(part, "v2:C10Mark") -- a new root replaces the old mark
+			end
+			-- no loop here for R04 (its stack row, see flags) and C10 (its loop is the mark after the root ends); C06 / R01 loop after the start beat
+			local cancel
+			local t0 = if plan == "start" then clock else (old and old.at or -math.huge) -- extends keep the first start's time
+			local lag = if field == "SlowUntil" and LOOP_LAG_S[id]
+				then math.max(LOOP_LAG_S[id] - (clock - t0), 0)
+				else 0
+			if lag > 0 and left > lag and #pending < MAX_PENDING then
+				local dead, live = false, nil
+				later(lag, function()
+					if not dead then
+						local lctx =
+							merged(sctx, { statusStage = "loop", holdS = math.min(left - lag + Router.TAIL_S, 35) })
+						local _, c = h.Play(id, "status", lctx)
+						live = c
+					end
+				end, part)
+				cancel = function()
+					dead = true
+					stop({ cancel = live })
+				end
+			elseif lag == 0 and id ~= "R04" and id ~= "C10" then
+				local _, c = h.Play(id, "status", merged(sctx, { statusStage = "loop" }))
+				cancel = c
+			end
 			local entry = setStatus(part, key, cancel, untilT)
+			entry.at = t0
 			if #pending < MAX_PENDING then
 				later(left, function()
 					if statuses[part] and statuses[part][key] == entry then
 						clearStatus(part, key)
 						h.Play(id, "status", merged(ctx, { statusStage = "stop" }))
+						if id == "R04" then
+							clearStatus(part, "poisonN") -- the stack row ends with the poison
+						elseif id == "C10" and part.Parent then -- the root ended: the mark stays until the enemy dies
+							local mctx =
+								merged(ctx, { statusStage = "loop", holdS = MARK_CAP_S, statusMs = MARK_CAP_S * 1000 })
+							local _, mark = h.Play(id, "status", mctx)
+							setStatus(part, "v2:C10Mark", mark, nil)
+						end
 					end
 				end, part)
 			end
@@ -245,6 +303,11 @@ local function flags(id: string, profile, rec, g, ctx)
 		end
 		if id == "C09" and rec.Wg then
 			h.Play(id, "ability", merged(ctx, { abilityIndex = 1, badgeText = tostring(rec.Wg) })) -- the roll numeral
+			if g.launchCf then -- ability[2] settle: the die's top face, at damage time
+				local settle =
+					{ cf = g.launchCf, dieSize = ctx.dieSize, parent = ctx.parent, reducedMotion = ctx.reducedMotion }
+				h.Play(id, "ability", merged(settle, { abilityIndex = 2 }))
+			end
 		elseif id == "C08" and rec.Hv then
 			h.Play(id, "status", merged(ctx, { statusStage = "start", badgeText = profile.badgeText(rec.Vs) }))
 		end
@@ -257,9 +320,15 @@ local function flags(id: string, profile, rec, g, ctx)
 		end
 		if id == "R04" and rec.PoisonStacks then
 			local old = statuses[part] and statuses[part].poisonN
-			if old == nil or old.n ~= rec.PoisonStacks then -- stack beat on a count change
-				h.Play(id, "ability", merged(ctx, { abilityIndex = 2 }))
-				setStatus(part, "poisonN", nil, rec.PoisonUntil, rec.PoisonStacks)
+			if old == nil or old.n ~= rec.PoisonStacks then -- stack beat on a count change; the held row replaces status.loop
+				if old and old.n and rec.PoisonStacks < old.n then
+					h.Play(id, "ability", merged(ctx, { abilityIndex = 10 + math.min(old.n, ROWS.R04.max) })) -- pop: the lost slot
+				else
+					h.Play(id, "ability", merged(ctx, { abilityIndex = 2 }))
+				end
+				local left = if rec.PoisonUntil then rec.PoisonUntil - now + Router.TAIL_S else 35
+				local row = stackRow(id, rec.PoisonStacks, boss, ctx, math.clamp(left, 1, 35))
+				setStatus(part, "poisonN", row, rec.PoisonUntil, rec.PoisonStacks)
 			end
 		end
 		if id == "C07" and rec.Boosted and rec.ChainTo and g.chain then
@@ -321,17 +390,19 @@ local function flags(id: string, profile, rec, g, ctx)
 			if old == nil or old.n ~= rec.Hx then
 				h.Play(id, "ability", merged(ctx, { abilityIndex = 1, stacks = rec.Hx }))
 			end
-			if old == nil then
-				local sctx = merged(ctx, { holdS = 35, statusMs = HOLD_MS })
-				h.Play(id, "status", merged(sctx, { statusStage = "start" }))
-				local _, loop = h.Play(id, "status", merged(sctx, { statusStage = "loop" }))
-				setStatus(part, "hexV2", function()
-					stop({ cancel = loop })
+			if old == nil then -- the held hex row (ability[1 + n]) replaces status.loop
+				h.Play(id, "status", merged(ctx, { holdS = 35, statusMs = HOLD_MS, statusStage = "start" }))
+				local entry
+				entry = setStatus(part, "hexV2", function()
+					stop({ cancel = entry.row })
 					if part.Parent then
 						h.Play(id, "status", merged(ctx, { statusStage = "stop" }))
 					end
 				end, nil, rec.Hx)
-			else
+				entry.row = stackRow(id, rec.Hx, boss, ctx, 35)
+			elseif old.n ~= rec.Hx then
+				stop({ cancel = old.row })
+				old.row = stackRow(id, rec.Hx, boss, ctx, 35)
 				old.n = rec.Hx
 			end
 		end
@@ -357,6 +428,7 @@ local function flags(id: string, profile, rec, g, ctx)
 			else
 				local sctx = merged(ctx, { statusMs = ECL_V2_S * 1000, holdS = 35 })
 				h.Play(id, "status", merged(sctx, { statusStage = "start" }))
+				h.Play(id, "ability", merged(ctx, { abilityIndex = if rec.Eb then 5 else 4 })) -- boost_up / boost_up_boss, with the start
 				local _, loop = h.Play(id, "status", merged(sctx, { statusStage = "loop" }))
 				local entry = setStatus(part, key, loop)
 				entry.exp = clock + ECL_V2_S
@@ -479,7 +551,7 @@ local function flags(id: string, profile, rec, g, ctx)
 	end
 end
 
-local function land(id: string, profile, rec, g, ageMs: number)
+local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 	local h = H()
 	if g.onImpact then
 		g.onImpact()
@@ -505,8 +577,15 @@ local function land(id: string, profile, rec, g, ageMs: number)
 		h.Play(id, profile.impactPhase(h.Clock(), h.Low(g.reduced)), ctx) -- pooled ring cap, ring-less impactLite beyond it
 	elseif not v2 and id == "C08" and rec.Hv then
 		h.Play(id, "proc", ctx) -- the heavy hit replaces the normal impact
+	elseif not v2 and id == "L08" and (g.enemy.kind == "Brute" or g.enemy.kind == "Boss") then
+		h.Play(id, if g.enemy.kind == "Boss" then "impact_boss" else "impact_heavy", ctx)
 	else
 		h.Play(id, "impact", ctx)
+	end
+	if v2 and id == "M03" and ctx.boss then
+		h.Play(id, "ability", merged(ctx, { abilityIndex = 9 })) -- boss_extra beside hit.boss
+	elseif gem then
+		h.Play(id, "ability", merged(ctx, { abilityIndex = 11 + 3 * gem })) -- L06 gem_hit_n (14, 17, 20, 23, 26)
 	end
 	flags(id, profile, rec, g, ctx)
 end
@@ -522,16 +601,30 @@ function Wiring.Shot(rec, g): boolean
 	if not (id == "C04" and rec.Lane == -1 and Router.isV2(profile)) then -- twin shot: one bow draw, both orbs leave on it
 		h.Play(id, "launch", merged(base, { cf = g.launchCf }))
 	end
-	if id == "R03" and rec.Cell and Router.isV2(profile) then
-		-- No server flag: a multi-bolt volley is >1 F records of one cell in the same tick (Match.luau fires them in one loop)
-		local vk = (rec.Seat or 1) .. ":" .. rec.Cell
-		local v = volleys[vk]
-		if v == nil or v.at ~= clock then
-			volleys[vk] = { at = clock, fired = false }
-		elseif not v.fired then
-			v.fired = true
-			h.Play(id, "ability", merged(base, { cf = g.launchCf, abilityIndex = 1 }))
+	local gem = nil
+	if Router.isV2(profile) then
+		-- launch extras played beside the normal fire beat: the fire_special telegraphs (C02 / C07 Boosted, C03 Vs > 1, C08 Hv or
+		-- a Brute / Boss target), the M01 singularity pulse (lone Astral), the M03 decree pulse (Bm), the L06 gem fire
+		local kind = g.enemy.kind
+		local extra = if (id == "C02" or id == "C07") and rec.Boosted
+			then 2
+			elseif id == "C03" and rec.Ar then 2 -- server Ar: the armoured-kind bonus applied
+			elseif id == "C08" and (rec.Hv or kind == "Brute" or kind == "Boss") then 1
+			elseif id == "M01" and rec.Sg then 6 -- server Sg: the lone Astral's singularity shot
+			elseif id == "M03" and rec.Bm then 10
+			else nil
+		if id == "L06" and rec.Cell then
+			local gk = (rec.Seat or 1) .. ":" .. rec.Cell -- keyOf is defined below
+			gemShots[gk] = (gemShots[gk] or 0) + 1
+			gem = (gemShots[gk] - 1) % 5 + 1
+			extra = 9 + 3 * gem -- gem_fire_n (12, 15, 18, 21, 24)
 		end
+		if extra then
+			h.Play(id, "ability", merged(base, { cf = g.launchCf, abilityIndex = extra }))
+		end
+	end
+	if id == "R03" and rec.Vo and Router.isV2(profile) then -- server Vo: the attack is a multi-bolt volley (flagged once)
+		h.Play(id, "ability", merged(base, { cf = g.launchCf, abilityIndex = 1 }))
 	end
 	if id == "C04" and rec.Lane == -1 and not rec.SharedTarget and Router.isV2(profile) then
 		-- fork: shot 2 (server Lane -1) hit a different enemy than shot 1 (no SharedTarget); blades land at ability start_ms 279
@@ -570,7 +663,7 @@ function Wiring.Shot(rec, g): boolean
 	local entry
 	entry = later(g.flight, function(late)
 		entry.flying = false
-		land(id, profile, rec, g, late)
+		land(id, profile, rec, g, late, gem)
 	end, g.enemy.part, true)
 	entry.cancel = cancel
 	return true
@@ -591,8 +684,8 @@ function Wiring.Kill(rec, g): boolean
 		later(0.6, function() -- the poison lands as the spread orb arrives
 			local sctx = merged(ctx, { cf = g.receiverCf, enemy = part, holdS = 35 })
 			h.Play("R04", "status", merged(sctx, { statusStage = "start" }))
-			local _, cancel = h.Play("R04", "status", merged(sctx, { statusStage = "loop" }))
-			setStatus(part, "v2:R04PoisonUntil", cancel, nil, rec.PoisonStacks)
+			local row = stackRow("R04", rec.PoisonStacks, g.receiver.kind == "Boss", sctx, 35) -- the row replaces status.loop
+			setStatus(part, "poisonN", row, nil, rec.PoisonStacks)
 		end, part)
 	elseif rec.PoisonStacks then
 		local part = g.receiver.part
@@ -605,14 +698,15 @@ function Wiring.Kill(rec, g): boolean
 	return true
 end
 
--- R07 Tithe: ability[1] payout on a PAYING kill only (server Tt / Ts via R07.shouldPlay), kills within 250 ms share one beat, max 6 per second.
+-- R07 Tithe: ability[1] payout on a PAYING kill of any seat (server Tt > 0), kills within 250 ms share one beat, max 6 per second.
 -- g = { cf, enemy, dieSize?, parent, reduced, localSeat }. status.start has no server field: not played.
 local payTimes = {}
 
 function Wiring.Payout(rec, g): boolean
 	local h = H()
 	local profile = h.Get("R07")
-	if profile == nil or not Router.isV2(profile) or g == nil or not profile.shouldPlay(rec, g.localSeat) then
+	-- every seat's paying kill plays (the profile's shouldPlay is local-seat only; the MP flight stays local)
+	if profile == nil or not Router.isV2(profile) or g == nil or type(rec.Tt) ~= "number" or rec.Tt <= 0 then
 		return false
 	end
 	local now = h.Clock()
@@ -831,7 +925,7 @@ local function dropKey(k: string)
 	dropSet("r05:" .. k)
 	dropSet("e12:" .. k)
 	dropSet("l09:" .. k)
-	growth[k], mintPeriod[k], doom[k] = nil, nil, nil
+	growth[k], mintPeriod[k], doom[k], gemShots[k], mintRank[k], s01Pre[k] = nil, nil, nil, nil, nil, nil
 end
 
 local function liveMembers(ids)
@@ -981,7 +1075,7 @@ local function webSet(k: string, rec, flight: number)
 					to = b.part,
 					cf = world.ground(b.part),
 					ageMs = age,
-					abilityIndex = if v2 then 1 else nil,
+					abilityIndex = if v2 then (if b.kind == "Brute" then 6 else 1) else nil, -- thin strand to a Brute
 				})
 			end
 		end
@@ -1066,11 +1160,13 @@ local function webSet(k: string, rec, flight: number)
 				later(flight + item.t / 1000, function()
 					if a.part.Parent and b.part.Parent then
 						local at = if v2 and world.lookAt then world.lookAt(a.part, b.part) else world.ground(b.part)
-						play(
-							"L09",
-							if v2 then "proc" else "ripple",
-							{ from = a.part, to = b.part, cf = at, share = share, abilityIndex = if v2 then 2 else nil }
-						)
+						play("L09", if v2 then "proc" else "ripple", {
+							from = a.part,
+							to = b.part,
+							cf = at,
+							share = share,
+							abilityIndex = if v2 then (if b.kind == "Brute" then 7 else 2) else nil,
+						})
 					end
 				end)
 			end
@@ -1171,11 +1267,14 @@ riftCues = function(event, ageMs: number)
 		local e = world.enemy(entry.id)
 		local left = entry.statusMs - ageMs
 		if e and e.part.Parent and left > 0 then
-			local cancel = play(
-				"L01",
-				"status",
-				{ cf = world.ground(e.part), enemy = e.part, statusMs = left, slow = entry.slowFraction }
-			)
+			local at = { cf = world.ground(e.part), enemy = e.part, statusMs = left, slow = entry.slowFraction }
+			local cancel
+			if e.kind == "Boss" and Router.isV2(H().Get("L01")) then -- boss slow: slow_boss [5] then slow_boss_loop [6] held to the end
+				play("L01", "proc", merged(at, { abilityIndex = 5 }))
+				cancel = play("L01", "proc", merged(at, { abilityIndex = 6, holdS = math.min(left / 1000, 35) }))
+			else
+				cancel = play("L01", "status", at)
+			end
 			setStatus(e.part, "rift", cancel, nil) -- replaced by the next rift, ends with the enemy
 		end
 	end
@@ -1279,7 +1378,10 @@ local function harlequin(rec, side: number, arena, top, size: number)
 			end
 		end)
 		later(3.5, function()
-			holdStop(k, "m04glow")
+			if holds[k] and holds[k].m04glow then -- the afterglow ends: Duel down [12], Co-op up [13] fade out
+				holdStop(k, "m04glow")
+				play("M04", "proc", { cf = cf, dieSize = size, abilityIndex = if duel then 12 else 13 })
+			end
 		end)
 	end
 end
@@ -1290,6 +1392,9 @@ local function marauder(rec, arena, top, size: number)
 		local lane = world.lane and world.lane(mr.Seat, arena)
 		local cf = if lane then lane.centre else top
 		play("M05", "proc", { cf = top, dieSize = size, abilityIndex = 1 })
+		if mr.Seat == ownSeat then -- receiver juice (ability[6], screen layer): the raided player's client only
+			play("M05", "proc", { cf = top, dieSize = size, abilityIndex = 6 })
+		end
 		local function at(delay: number, index: number)
 			later(delay, function()
 				play("M05", "proc", { cf = cf, dieSize = size, abilityIndex = index })
@@ -1323,6 +1428,34 @@ local function armDoom(rec, side: number, arena, k: string, centre, profile)
 	later(math.max(rec.Dm - 1 - h.Now(), 0), function()
 		play(id, if v2 then "proc" else "telegraph", { cf = centre, dieSize = 4, abilityIndex = if v2 then 1 else nil })
 	end)
+end
+
+-- E03 Vortex (schema 2): fill = ability[2] over the pull period, restarted at summon and at each pull; telegraph = ability[3]
+-- just before the next pull (the server stamp Pn, else the predicted summon + period). A newer cycle replaces the older one.
+local function e03Cycle(k: string, top, size: number, nextPull: number?)
+	holdAttach(k, "e03fill", play("E03", "proc", { cf = top, dieSize = size, abilityIndex = 2 }))
+	local entry = holds[k].e03fill
+	local total = if nextPull then math.max(nextPull - H().Now(), E03_TELE_S) else E03_CYCLE_S
+	later(total - E03_TELE_S, function()
+		if holds[k] and holds[k].e03fill == entry then
+			play("E03", "proc", { cf = top, dieSize = size, abilityIndex = 3 })
+		end
+	end)
+end
+
+-- The enemy parts for server victim ids (S01 Wf.Ids, S02 Dv); no ids = the old lane-wide world.victims(rec).
+local function victimParts(ids, rec)
+	if ids == nil then
+		return if world.victims then world.victims(rec) else {}
+	end
+	local list = {}
+	for _, id in ids do
+		local e = world.enemy(id)
+		if e and e.part.Parent then
+			table.insert(list, e.part)
+		end
+	end
+	return list
 end
 
 local function marker(rec): boolean
@@ -1399,6 +1532,9 @@ local function marker(rec): boolean
 			if e and e.part.Parent then
 				play(id, "proc", { cf = world.ground(e.part), enemy = e.part })
 				if e.kind == "Boss" then
+					if rec.Pb and Router.isV2(profile) then -- ability[4] boss_rim at each Boss the server listed (Pb)
+						play(id, "proc", { cf = world.ground(e.part), enemy = e.part, abilityIndex = 4 })
+					end
 					local at = { cf = world.ground(e.part), enemy = e.part, statusMs = profile.bossSlowMs }
 					if Router.isV2(profile) then -- schema 2: stopwatch start, then its stop beat when the slow ends
 						at.statusStage = "start"
@@ -1411,6 +1547,9 @@ local function marker(rec): boolean
 					end
 				end
 			end
+		end
+		if Router.isV2(profile) and mayHold(k) then
+			e03Cycle(k, top, size, rec.Pn) -- the pull restarts the fill; the next pull is the server stamp Pn
 		end
 		return true
 	elseif rec.Su and rec.SuAt and id == "E14" then
@@ -1459,7 +1598,22 @@ local function marker(rec): boolean
 		if Router.isV2(profile) then
 			-- schema 2: payout = ability[1]; telegraph ability[2] 500 ms before the next MintAt; status start + held loop
 			-- restart after each payout (stop beat first). No MintAt (extra Mints, rank > 3) = the payout only, no timer.
-			play(id, "proc", { cf = top, dieSize = size, mp = rec.Mp, abilityIndex = 1 })
+			play(id, "proc", {
+				cf = top,
+				dieSize = size,
+				mp = rec.Mp,
+				abilityIndex = 1,
+				badgeText = if type(rec.Mp) == "number" then ("+%d"):format(math.floor(rec.Mp + 0.5)) else nil,
+			})
+			if rec.Mk and mintRank[k] ~= rec.Mk then -- the server rank picks the badge slot (replaces the held one)
+				mintRank[k] = rec.Mk
+				if mayHold(k) then
+					local slot = 2 + math.clamp(rec.Mk, 1, 3)
+					holdStart(k, "e13badge", function()
+						return play(id, "proc", { cf = top, dieSize = size, abilityIndex = slot, holdS = 35 })
+					end, slot)
+				end
+			end
 			holdStop(k, "mint")
 			play(id, "status", { cf = top, dieSize = size, statusStage = "stop" })
 			if rec.MintAt then
@@ -1492,6 +1646,7 @@ local function marker(rec): boolean
 	elseif rec.Pq and id == "L10" then
 		local v2 = Router.isV2(profile) -- schema 2: charge = ability[2]
 		later(math.max(rec.Pq - 0.55 - h.Now(), 0), function()
+			holdStop(k, "l10fill") -- the charge ends the cycle fill
 			play(
 				id,
 				if v2 then "proc" else "charge",
@@ -1520,6 +1675,11 @@ local function marker(rec): boolean
 		if v2 then
 			later(math.max(pr.t - now, 0), function()
 				play(id, "proc", { cf = top, dieSize = size, abilityIndex = 4 })
+				if mayHold(k) then -- cycle_fill (ability[5]) from each trigger until the Pq charge
+					holdStart(k, "l10fill", function()
+						return play(id, "proc", { cf = top, dieSize = size, abilityIndex = 5, holdS = 35 })
+					end)
+				end
 			end)
 		end
 		if pr.lk and lockMs then
@@ -1527,7 +1687,8 @@ local function marker(rec): boolean
 			local lockCf = topCf(side, pr.lk[1], arena, id)
 			later(math.max(pr.t - now, 0), function()
 				if v2 then
-					play(id, "status", { cf = lockCf, statusStage = "start" })
+					local secs = math.floor(lockMs / 1000 + 0.5)
+					play(id, "status", { cf = lockCf, statusStage = "start", badgeText = ("%d s"):format(secs) }) -- server lock window
 				end
 				holdStart(lock, "lock", function()
 					return play(id, "status", {
@@ -1553,6 +1714,8 @@ local function marker(rec): boolean
 	elseif rec.Hq and id == "M04" and Router.isV2(profile) then
 		if (rec.Hq.Seat or side) ~= side then -- Duel only
 			play(id, "merge", { cf = top, dieSize = size })
+		else
+			play("M04", "proc", { cf = top, dieSize = size, abilityIndex = 11 }) -- Co-op / Solo: the teal merge tint (ability[11])
 		end
 		harlequin(rec, side, arena, top, size)
 		return true
@@ -1564,7 +1727,13 @@ local function marker(rec): boolean
 		play(
 			id,
 			"proc",
-			{ cf = top, dieSize = size, paid = rec.Va, abilityIndex = if Router.isV2(profile) then 1 else nil }
+			{
+				cf = top,
+				dieSize = size,
+				paid = rec.Va,
+				abilityIndex = if Router.isV2(profile) then 1 else nil,
+				badgeText = if type(rec.Va) == "number" then ("+%d"):format(math.floor(rec.Va + 0.5)) else nil,
+			}
 		)
 		if Router.isV2(profile) then -- the 2 s interest window re-syncs the optional cycle glow (ability[2])
 			play(id, "proc", { cf = top, dieSize = size, abilityIndex = 2 })
@@ -1603,9 +1772,16 @@ local function marker(rec): boolean
 		local v2 = Router.isV2(profile) -- schema 2: pre = ability[2], trigger = [3], lane loop = [4] held, burn_end = [5]
 		local lane = world.lane and world.lane(side, arena)
 		local segs = if lane then lane.segments(profile.laneSegments(lane.length, h.Low(reducedNow()))) else {}
-		later(math.max(wf.T - 0.3 - now, 0), function()
+		local function pre()
 			play(id, if v2 then "proc" else "pre", { cf = top, dieSize = size, abilityIndex = if v2 then 2 else nil })
-		end)
+		end
+		if not (s01Pre[k] and math.abs(s01Pre[k] - wf.T) < 0.5) then -- not already scheduled by the previous marker (Wf0)
+			later(math.max(wf.T - 0.3 - now, 0), pre)
+		end
+		s01Pre[k] = rec.Wf0
+		if rec.Wf0 then -- the next trigger stamp: its telegraph plays 0.3 s ahead, before that marker arrives
+			later(math.max(rec.Wf0 - 0.3 - now, 0), pre)
+		end
 		later(math.max(wf.T - now, 0), function()
 			local age = math.max(0, (h.Now() - wf.T) * 1000)
 			play(
@@ -1634,10 +1810,10 @@ local function marker(rec): boolean
 					cancel()
 				end
 			end)
-			if v2 and profile.beats and profile.beats.status and world.victims then
-				-- client-approximate: the enemies of the lane at T burn for Dur (the server stamps no per-enemy burn)
+			if v2 and profile.beats and profile.beats.status and (wf.Ids or world.victims) then
+				-- the enemies the server listed (Ids) burn until T + Dur; without Ids, the lane at T (client-approximate)
 				local skey = "v2:S01Wf"
-				for i, part in world.victims(rec) do
+				for i, part in victimParts(wf.Ids, rec) do
 					if i > 12 then
 						break
 					end
@@ -1686,8 +1862,8 @@ local function marker(rec): boolean
 			if v2 and rec.Dm and rec.Dm > h.Now() then
 				armDoom(rec, side, arena, k, centre, profile) -- the strike marker carries the next Dm: countdown + telegraph again
 			end
-			if world.victims then
-				for i, part in world.victims(rec) do
+			if rec.Dv or world.victims then
+				for i, part in victimParts(rec.Dv, rec) do
 					if i > 12 then
 						break
 					end
@@ -1857,6 +2033,9 @@ local function boardAdd(
 	if Router.isV2(profile) then -- schema 2: summon once on spawn (not on the first board sync), idle while it stands
 		if fresh then
 			play(id, "summon", { cf = topCf(side, cell, arena, id), dieSize = size })
+			if id == "E03" and mayHold(k) then
+				e03Cycle(k, topCf(side, cell, arena, id), size) -- the first fill runs from the summon
+			end
 		end
 
 		if mayHold(k) and profile.beats.idle then
@@ -1882,6 +2061,9 @@ local function boardAdd(
 	end
 	if forgeP and not Router.isV2(forgeP) then -- a die that appeared with a Forge merge: the free pip-1 die
 		play("L02", "free", { cf = topCf(side, cell, arena, id), dieSize = size })
+	end
+	if id == "L08" and fresh then -- schema 1 L08: the seedling sprouts (schema 2 dice summon above)
+		play(id, "summon", { cf = baseCf(side, cell, arena), dieSize = size })
 	end
 	if not mayHold(k) then
 		return
@@ -2186,6 +2368,35 @@ local function singularity(side: number, board, arena, firstSync: boolean)
 	end
 end
 
+-- E13 Mint badge: each Mint holds ability[2 + n], n = that seat's Mints on the board (max 3 coin slots); replaced on a count change.
+local function mintBadges(side: number, board, arena)
+	if not Router.isV2(H().Get("E13")) then
+		return
+	end
+	local n = 0
+	for cell = 1, CELLS do
+		local entry = board and board[cell]
+		n += if entry and entry.T == "E13" then 1 else 0
+	end
+	for cell = 1, CELLS do
+		local entry = board and board[cell]
+		local k = keyOf(side, cell)
+		local index = 2 + math.clamp(mintRank[k] or n, 1, 3) -- the server rank (Mk) once a payout named it, else the count
+		if not (entry and entry.T == "E13") then
+			holdStop(k, "e13badge")
+			mintRank[k] = nil
+		elseif not (holds[k] and holds[k].e13badge and holds[k].e13badge.n == index) and mayHold(k) then
+			holdStart(k, "e13badge", function()
+				return play(
+					"E13",
+					"proc",
+					{ cf = topCf(side, cell, arena, "E13"), dieSize = sizeOf("E13"), abilityIndex = index, holdS = 35 }
+				)
+			end, index)
+		end
+	end
+end
+
 -- Board snapshot (BoardView): holds follow the dice standing on a board; board nil clears that side.
 -- g = { arena, wave?, own? }
 function Wiring.Board(side: number, board, g)
@@ -2226,9 +2437,11 @@ function Wiring.Board(side: number, board, g)
 	l03Rows(side, board, arena, seenBoard[side] == nil)
 	ascended(side, board, arena, seenBoard[side] == nil)
 	singularity(side, board, arena, seenBoard[side] == nil)
+	mintBadges(side, board, arena)
 	seenBoard[side] = nextSeen
 	if g and g.own then
 		lastWave = if board then g.wave else nil
+		ownSeat = if board then side else nil
 	end
 	beaconLinks(side, board, arena)
 end
@@ -2367,7 +2580,8 @@ function Wiring.Clear()
 	table.clear(mintPeriod)
 	table.clear(doom)
 	table.clear(forgeAt)
-	table.clear(volleys)
+	table.clear(mintRank)
+	table.clear(s01Pre)
 	table.clear(rawBoard)
 	table.clear(rowFull)
 	table.clear(ascPrev)
@@ -2376,6 +2590,8 @@ function Wiring.Clear()
 	table.clear(pantheonN)
 	table.clear(sweepAt)
 	table.clear(singAt)
+	table.clear(gemShots)
+	ownSeat = nil
 	lastWave = nil
 end
 

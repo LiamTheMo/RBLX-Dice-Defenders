@@ -2261,7 +2261,7 @@ function Parts.Detail(parent)
 			nameH = line
 		end
 		renderSubline(model.Subline)
-		-- description: boxed (QtyField) on materials, bare text elsewhere; at most 3 lines (2 compact)
+		-- description: boxed (QtyField) on materials, bare text elsewhere; as many lines as it needs
 		local text = model.Description or ""
 		local dsize = if c then 15 else (model.DescSize or 21)
 		local lineH = if c then 18 else math.floor(dsize * 1.15)
@@ -2270,8 +2270,10 @@ function Parts.Detail(parent)
 		descBox.Visible = text ~= ""
 		descH = 0
 		if text ~= "" then
-			local lines =
-				math.min(if c then 2 else 3, math.max(1, math.ceil(measure(text, dsize) / math.max(1, w - 28))))
+			-- as many lines as the wrapped text needs (the panel scrolls, so a long description just extends down)
+			local wrapped =
+				TextService:GetTextSize(text, dsize, Enum.Font.Nunito, Vector2.new(math.max(1, (w - 28) * 0.96), 1e5))
+			local lines = math.max(1, math.ceil(wrapped.Y / (dsize * 1.2)))
 			descH = lines * lineH + (if model.DescBox then (if c then 10 else 20) else 6)
 			descBox.BackgroundTransparency = if model.DescBox then 0 else 1
 			descBox.BackgroundColor3 = FIELD_FILL

@@ -3,6 +3,8 @@
 --   decal    flat textured mark on the ground or under an enemy: size keys (studs) + opacity keys
 --   light    PointLight pulse: Range = size_studs[1], peak Brightness = size_studs[2], brightness = peak * alpha curve
 --   badge    shared BillboardGui badge (FxTex_BadgePlate plate + text): size curve = pop, alpha curve = fade (W-030)
+--   text     short-lived BillboardGui label (layer.text, else ctx.badgeText): rises size_studs[2] studs, size curve = pop,
+--            alpha curve = fade; no plate texture, so it cannot vanish with a missing asset
 --   screen   ColorCorrection tint (strength = size_studs[1] <= MAX_TINT) + camera FOV nudge (degrees = size_studs[2]
 --            <= MAX_NUDGE_DEG); refused for Common / Rare, off on Low and Reduced (Quality.allowed)
 -- Curve value f(u) in 0..1 follows Curves: opacity = f(alpha), scale = f(size).
@@ -13,7 +15,7 @@ local LayerFxLogic = {}
 
 LayerFxLogic.MAX_TINT = 0.25 -- tint opacity ceiling (ColorCorrection blend toward the colour)
 LayerFxLogic.MAX_NUDGE_DEG = 3
-LayerFxLogic.KINDS = table.freeze({ decal = true, light = true, badge = true, screen = true })
+LayerFxLogic.KINDS = table.freeze({ decal = true, light = true, badge = true, text = true, screen = true })
 LayerFxLogic.ANCHORS = table.freeze({ die = true, ground = true, enemy = true, projectile = true })
 LayerFxLogic.MAX_TEXT = 12
 local SCREEN_RARITIES = { E = true, L = true, M = true, S = true }
@@ -28,13 +30,13 @@ function LayerFxLogic.validate(layer: { [string]: any }, letter: string): string
 	if layer.anchor ~= nil and not LayerFxLogic.ANCHORS[layer.anchor] then
 		return "anchor must be die, ground, enemy or projectile"
 	end
-	if layer.text ~= nil and kind ~= "badge" then
-		return "text is for badge layers"
+	if layer.text ~= nil and kind ~= "badge" and kind ~= "text" then
+		return "text is for badge and text layers"
 	end
-	if kind == "badge" then
+	if kind == "badge" or kind == "text" then
 		local t = layer.text
 		if t ~= nil and not (type(t) == "string" and #t >= 1 and #t <= LayerFxLogic.MAX_TEXT) then
-			return "badge text must be 1.." .. LayerFxLogic.MAX_TEXT .. " characters"
+			return "badge/text text must be 1.." .. LayerFxLogic.MAX_TEXT .. " characters"
 		end
 	elseif kind == "screen" then
 		if not SCREEN_RARITIES[letter] then

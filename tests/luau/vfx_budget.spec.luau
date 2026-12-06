@@ -166,6 +166,21 @@ test("pooled-kind caps and key existence", function()
 	expect(Logic.validate("L01", profile("L01", many("badge", "BADGE", 2))) ~= nil, "2 badges refused")
 	expect(Logic.validate("L01", profile("L01", many("badge", "BADGE", 1))) == nil, "1 badge ok")
 	expect(Logic.validate("L01", profile("L01", many("screen", "SCREEN", 2))) ~= nil, "2 screens refused")
+	local function texts(count)
+		local layers = many("text", "BADGE", count)
+		for _, l in layers do
+			l.text, l.anchor = "x2", "enemy"
+		end
+		return layers
+	end
+	expect(Logic.validate("L01", profile("L01", texts(2))) == nil, "2 text labels ok")
+	expect(Logic.validate("L01", profile("L01", texts(3))) ~= nil, "3 text labels refused")
+	expect(Logic.estimate({ dur_ms = 1, layers = texts(2) }, "Full").labels == 2, "labels counted")
+	local long = texts(1)
+	long[1].text = "way too long label"
+	expect(Logic.validate("L01", profile("L01", long)) ~= nil, "text over 12 characters refused")
+	local phase = Logic.toPhase({ dur_ms = 1, layers = texts(1) }, "Full", false)
+	expect(phase.layers.k1.kind == "label" and phase.layers.k1.text == "x2", "text maps to the label layer")
 	expect(Logic.validate("L01", profile("L01", many("decal", "DECAL", 4))) ~= nil, "4 decals refused")
 	expect(
 		Logic.validate("R01", profile("R01", { emitter("e", 5, 0, 0.5, { texture = "nope" }) })) ~= nil,

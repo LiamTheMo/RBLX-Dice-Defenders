@@ -325,14 +325,16 @@ L09.beats = {
 		loop = true,
 		layers = {
 			light("idle_light", "full", 0, 3000, 4.0, 0.4, "pulse", "die"),
-			em("idle_orb", "CORE", "SoftGlow", "low", 0, 3000, 1.3, RAMP, "easeInOut", "pulse", {
+			em("idle_orb", "CORE", "SoftGlow", "low", 0, 3000, 1.3, HEAT, "easeInOut", "pulse", {
+				count = 1, -- burst at t=0: no empty first frames
 				rate = 3,
 				lifetime = 2,
 				size_start = 1.0,
 				att_offset = { 0, 1.8, 0 },
-				alpha_keys = SOFT(0.45, 0.3, 0.45),
+				alpha_keys = SOFT(0.6, 0.5, 0.6), -- transparency: never near-white
 			}),
 			em("idle_ring", "RING", "RingThin", "low", 0, 3000, 2.2, { GLOW, GLOW, BODY }, "easeInOut", "pulse", {
+				count = 1,
 				rate = 3,
 				lifetime = 2,
 				size_start = 2.0,
@@ -345,15 +347,16 @@ L09.beats = {
 				alpha_keys = SOFT(0.6, 0.5, 0.7),
 				neon = true,
 			}),
-			nodes("idle_nodes", "full", 0, 3000, 0.35, {
+			nodes("idle_nodes", "full", 0, 3000, 0.5, {
+				count = 6, -- the six linked nodes, visible from t=0
 				rate = 6,
 				lifetime = 1.2,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				att_offset = { 0, 1.8, 0 },
 			}),
-			sparks("idle_motes", "full", 0, 3000, 0, { 0.6, 1.2 }, 0.8, {
-				rate = 2,
+			sparks("idle_motes", "full", 0, 3000, 1, { 0.6, 1.2 }, 0.8, {
+				rate = 4,
 				spread = 20,
 				emit_dir = "Top",
 				att_offset = { 0, 1.8, 0 },
@@ -361,7 +364,7 @@ L09.beats = {
 			}),
 			glow("idle_glow", "full", 0, 3000, 3.0, HEAT, {
 				rate = 3,
-				count = 0,
+				count = 1,
 				lifetime = 1.6,
 				size_start = 2.0,
 				flat = true,
@@ -494,14 +497,15 @@ L09.beats = {
 			name = "boss_bounce",
 			dur_ms = 300,
 			layers = {
-				nodes("bnc_bead", "low", 0, 150, 0.8, {
-					count = 2,
+				nodes("bnc_bead", "low", 0, 150, 1.2, {
+					count = 3,
+					lifetime = 0.25,
 					emit_dir = "Front",
 					speed_range = { 10, 16 },
 					spread = 0,
 					att_offset = { 0, 1, 0 },
 				}),
-				flash("bnc_flash", 150, 80, 1.6, { att_offset = { 0, 1, 0 } }),
+				flash("bnc_flash", 150, 90, 2.4, { att_offset = { 0, 1, 0 } }),
 				em(
 					"bnc_ring",
 					"RING",
@@ -509,14 +513,15 @@ L09.beats = {
 					"full",
 					150,
 					150,
-					3.0,
+					3.8,
 					{ GLOW, GLOW, BODY },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
 						lifetime = 0.15,
-						size_start = 0.8,
+						size_start = 1.6,
+						alpha_keys = SOFT(0.2, 0.3, 1),
 						orient = FLAT.orient,
 						speed = FLAT.speed,
 						spread = FLAT.spread,
@@ -532,17 +537,17 @@ L09.beats = {
 			name = "relink",
 			dur_ms = 250,
 			layers = {
-				nodes("rl_dead", "low", 0, 150, 1.0, {
+				nodes("rl_dead", "low", 0, 150, 1.2, {
 					count = 2,
-					lifetime = 0.15,
-					size_keys = { { 0, 1.0 }, { 1, 0.1 } },
+					lifetime = 0.22,
+					size_keys = { { 0, 1.2 }, { 1, 0.6 } }, -- never ~0: no gap mid-travel
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("rl_lost", "low", 0, 200, 0.25, "linearOut"),
-				nodes("rl_node", "full", 150, 100, 1.0, {
+				nodes("rl_node", "full", 100, 150, 1.6, {
 					count = 2,
-					lifetime = 0.1,
-					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
+					lifetime = 0.15,
+					size_keys = { { 0, 0.8 }, { 0.5, 1.6 }, { 1, 1.1 } }, -- pop at the new node
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("rl_new", "full", 200, 50, 0.25, "outCubic"),
@@ -621,18 +626,22 @@ L09.beats = {
 			loop = true,
 			layers = {
 				hex("st_loop_ring", "full", 0, 1000, 2.2, {
-					rate = 3,
+					count = 1,
+					rate = 4,
 					lifetime = 1.2,
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 0.8 } },
+					size_keys = { { 0, 2.2 }, { 1, 2.2 } }, -- constant size, pulse alpha only
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.3 }, { 1, 0.55 } },
 				}),
 				nodes("st_loop_node", "low", 0, 1000, 0.9, {
-					rate = 3,
+					count = 1,
+					rate = 4,
 					lifetime = 1.0,
 					size_keys = { { 0, 0.7 }, { 0.5, 0.9 }, { 1, 0.7 } },
 					att_offset = { 0, 1.6, 0 },
 				}),
 				em("st_loop_glow", "GLOW", "SoftGlow", "low", 0, 1000, 2.2, HEAT, "outCubic", "linearOut", {
-					rate = 3,
+					count = 1,
+					rate = 4,
 					lifetime = 0.8,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
@@ -679,20 +688,28 @@ L09.beats = {
 	summon = {
 		dur_ms = 450,
 		layers = {
-			em("sum_nodes", "CORE", "HardGlow", "low", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
+			em("sum_nodes", "CORE", "HardGlow", "low", 0, 300, 1.2, RAMP, "linearOut", "linearOut", {
 				count = 6,
-				lifetime = 0.3,
+				lifetime = 0.35,
 				speed_range = { 5, 8 },
 				shape = "Disc",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
 				squash = 0,
 				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 0.8 } },
 				neon = true,
 			}),
-			hex("sum_strands", "full", 300, 150, 2.6, { count = 1, lifetime = 0.15, size_start = 1.4 }),
-			flash("sum_flash", 400, 50, 1.8, { att_offset = { 0, 1, 0 } }),
+			glow("sum_glow", "low", 0, 350, 2.6, HEAT, { att_offset = { 0, 0.6, 0 } }), -- keeps 150-300 ms alive
+			hex(
+				"sum_strands",
+				"full",
+				250,
+				200,
+				2.6,
+				{ count = 1, lifetime = 0.2, size_start = 1.4, att_offset = { 0, 0.05, 0 } }
+			),
+			flash("sum_flash", 400, 50, 3.0, { att_offset = { 0, 1, 0 } }),
 			dc("sum_shock", "RING", "Shockwave", "full", 300, 150, 4.0, "linearOut"),
 			light("sum_light", "full", 0, 450, 3.0, 1.2, "linearOut", "die"),
 		},

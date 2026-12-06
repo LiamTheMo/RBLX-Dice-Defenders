@@ -55,7 +55,7 @@ local function status(profile, quest, day: number, week: number): (number, boole
 		if profile.Daily.Day ~= day then
 			return 0, false -- not rolled yet: a new day starts empty
 		end
-		return math.min(quest.Goal, profile.Daily.Kills), profile.Daily.Claimed[quest.Id] == true
+		return math.min(quest.Goal, profile.Daily[quest.Stat or "Kills"]), profile.Daily.Claimed[quest.Id] == true
 	end
 	if quest.Stat == "TutorialDone" then
 		local t = profile.Tutorial
@@ -223,9 +223,10 @@ function Quests.SettleRun(
 	profile.TrialCleared = profile.TrialCleared or won
 	local day = effectiveDay(profile, now)
 	if day > profile.Daily.Day then
-		profile.Daily = { Day = day, Kills = 0, Claimed = {} }
+		profile.Daily = { Day = day, Kills = 0, Runs = 0, Claimed = {} }
 	end
 	profile.Daily.Kills = math.min(Economy.MAX, profile.Daily.Kills + kills)
+	profile.Daily.Runs = math.min(Economy.MAX, profile.Daily.Runs + 1)
 	local week = effectiveWeek(profile, now)
 	if week > profile.Weekly.Week then
 		profile.Weekly = { Week = week, Kills = 0, Runs = 0, Claimed = {} }

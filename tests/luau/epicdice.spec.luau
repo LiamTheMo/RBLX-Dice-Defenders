@@ -164,6 +164,7 @@ test("Mint: 10 MP per 10 s for the first 3 Mints by cell; the 4th is paused and 
 	local paid = records(state, "Mp")
 	expectEq(#paid, 3, "three payout records")
 	expect(paid[1].Cell == 2 and paid[1].Mp == 10 and paid[1].MintAt ~= nil, "record fields")
+	expect(paid[1].Mk == 1 and paid[3].Mk == 3, "Mk = the Mint's rank")
 	expect(state.board[8].mintHold ~= nil, "4th Mint paused")
 	state.board[2] = false -- selling one frees a slot: the 4th arms its own 10 s timer
 	runFor(state, 10.0)

@@ -265,9 +265,9 @@ local function crownBand(id: string, tier: string, at: number, dur: number, s: n
 		count = 1,
 		lifetime = dur / 1000,
 		size_start = 0.3 * s,
-		squash = 0.55,
+		squash = 0.7,
 		rot = { -2, 2 },
-		alpha_keys = SOFT(0.1, 0.2, 0.4),
+		alpha_keys = SOFT(0.2, 0.3, 0.5),
 		neon = false,
 	}
 	for k, v in o or {} do
@@ -280,20 +280,21 @@ local function crownTines(id: string, tier: string, at: number, dur: number, s: 
 	local t: { [string]: any } = {
 		count = 3,
 		lifetime = dur / 1000,
-		size_start = 0.4 * s,
-		speed = 0.01,
+		size_start = 0.7 * s,
+		speed_range = { 1.5, 2.5 },
 		spread = 40,
 		emit_dir = "Top",
 		orient = "VelocityParallel",
-		squash = -0.3,
+		squash = -0.8,
 		att_offset = { 0, 0.5, 0 },
-		alpha_keys = SOFT(0.15, 0.3, 1),
+		alpha_keys = SOFT(0.05, 0.15, 0.8),
 		neon = true,
 	}
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "CORE", "Spike", tier, at, dur, s, { LILAC, LILAC, PURPLE }, "outCubic", "linearOut", t)
+	-- R18: Streak, not Spike (hair-thin needle); speed_range fans the 3 tines apart
+	return em(id, "CORE", "Streak", tier, at, dur, s, { LILAC, LILAC, PURPLE }, "outCubic", "linearOut", t)
 end
 
 -- Hit beat. p = { dur, fl, sp, core, glow, gl, chips, cs, cl, ring, rg, smoke }: normal / heavy / boss grow clearly.
@@ -385,6 +386,7 @@ M03.beats = {
 				"easeInOut",
 				"pulse",
 				{
+					count = 1,
 					rate = 3,
 					lifetime = 2,
 					size_start = 2.8,
@@ -393,18 +395,29 @@ M03.beats = {
 					neon = true,
 				}
 			),
-			plate("idle_chips", "RING", "low", 0, 4000, 0.7, { LILAC, PURPLE, PURPLE }, "linearOut", {
-				rate = 1.6,
-				lifetime = 2,
-				size_start = 0.5,
-				speed_range = { 0.2, 0.5 },
-				shape = "Disc",
-				shape_style = "Surface",
-				att_offset = { 0, 0.8, 0 },
-				rot = { 14, 50 },
-				rot_speed = { 80, 100 },
-				alpha_keys = SOFT(0.3, 0.4, 0.8),
-			}),
+			plate(
+				"idle_chips",
+				"RING",
+				"low",
+				0,
+				4000,
+				0.35,
+				{ LILAC, PURPLE, PURPLE },
+				"linearOut",
+				{
+					count = 2,
+					rate = 2,
+					lifetime = 2,
+					size_start = 0.3,
+					speed_range = { 0.2, 0.5 },
+					shape = "Disc",
+					shape_style = "Surface",
+					att_offset = { 0, 0.8, 0 },
+					rot = { 14, 50 },
+					rot_speed = { 80, 100 },
+					alpha_keys = SOFT(0.3, 0.4, 0.8),
+				}
+			),
 			em(
 				"idle_motes",
 				"SPARKS",
@@ -417,6 +430,7 @@ M03.beats = {
 				"linearOut",
 				"linearOut",
 				{
+					count = 2,
 					rate = 3,
 					lifetime = 1.2,
 					speed_range = { 0.5, 1.0 },
@@ -822,21 +836,42 @@ M03.beats = {
 			name = "coop_wave",
 			dur_ms = 1100,
 			layers = {
-				flat("c2_wave", "RING", "Shockwave", "low", 0, 800, 30, { PURPLE, LILAC, PURPLE }, "outCubic", {
-					lifetime = 0.8,
-					size_start = 1.0,
-					alpha_keys = { { 0, 0.3 }, { 0.4, 0.5 }, { 1, 1 } },
-				}),
-				flat("c2_wave2", "RING", "Shockwave", "full", 100, 800, 24, { LILAC, PURPLE, PURPLE }, "outCubic", {
-					lifetime = 0.8,
-					size_start = 1.0,
-					alpha_keys = { { 0, 0.4 }, { 0.4, 0.6 }, { 1, 1 } },
-				}),
-				flat("c2_edge", "TRAIL", "RingThin", "low", 0, 800, 30, { LILAC, LILAC, PURPLE }, "outCubic", {
-					lifetime = 0.75,
-					size_start = 1.0,
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
-				}),
+				flat(
+					"c2_wave",
+					"RING",
+					"RingThin",
+					"low",
+					0,
+					800,
+					18,
+					{ PURPLE, PURPLE, DEEP },
+					"outCubic",
+					{ lifetime = 0.8, size_start = 1.0, alpha_keys = { { 0, 0.55 }, { 0.4, 0.7 }, { 1, 1 } } }
+				),
+				flat(
+					"c2_wave2",
+					"RING",
+					"RingThin",
+					"full",
+					100,
+					800,
+					13,
+					{ PURPLE, PURPLE, DEEP },
+					"outCubic",
+					{ lifetime = 0.8, size_start = 1.0, alpha_keys = { { 0, 0.6 }, { 0.4, 0.75 }, { 1, 1 } } }
+				),
+				flat(
+					"c2_edge",
+					"TRAIL",
+					"RingThin",
+					"low",
+					0,
+					800,
+					15,
+					{ LILAC, PURPLE, DEEP },
+					"outCubic",
+					{ lifetime = 0.75, size_start = 1.0, alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } } }
+				),
 				em(
 					"c2_dim",
 					"SMOKE-DUST",
@@ -844,16 +879,16 @@ M03.beats = {
 					"full",
 					0,
 					800,
-					14,
+					8,
 					{ IRON2, IRON, IRON },
 					"easeInOut",
 					"pulse",
 					{
 						rate = 3,
 						lifetime = 0.9,
-						size_start = 10,
+						size_start = 6,
 						att_offset = { 0, 0.4, 0 },
-						alpha_keys = { { 0, 0.9 }, { 0.5, 0.75 }, { 1, 1 } },
+						alpha_keys = { { 0, 0.92 }, { 0.5, 0.85 }, { 1, 1 } },
 						neon = false,
 					}
 				),
@@ -926,7 +961,7 @@ M03.beats = {
 					"pulse",
 					{
 						count = 1,
-						rate = 1.25,
+						rate = 2,
 						lifetime = 1.6,
 						size_keys = { { 0, 4.0 }, { 0.5, 4.5 }, { 1, 4.0 } },
 						upright = true,
@@ -940,7 +975,7 @@ M03.beats = {
 				),
 				crownBand("dec_badge", "low", 0, 1000, 1.1, {
 					count = 1,
-					rate = 1.25,
+					rate = 2,
 					lifetime = 1.6,
 					size_start = 1.0,
 					att_offset = { 0, 2.6, 0 },
@@ -948,7 +983,7 @@ M03.beats = {
 				}),
 				crownTines("dec_tines", "full", 0, 1000, 1.0, {
 					count = 1,
-					rate = 1.25,
+					rate = 2,
 					lifetime = 1.6,
 					size_start = 0.9,
 					spread = 25,
@@ -968,7 +1003,7 @@ M03.beats = {
 					"pulse",
 					{
 						count = 1,
-						rate = 1.25,
+						rate = 2,
 						lifetime = 1.6,
 						size_start = 2.8,
 						att_offset = { 0, 0.4, 0 },
@@ -1008,11 +1043,18 @@ M03.beats = {
 			name = "decree_end",
 			dur_ms = 500,
 			layers = {
-				flat("end_ring", "RING", "Shockwave", "low", 0, 500, 20, { PURPLE, LILAC, PURPLE }, "outCubic", {
-					lifetime = 0.5,
-					size_start = 1.0,
-					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
-				}),
+				flat(
+					"end_ring",
+					"RING",
+					"RingThin",
+					"low",
+					0,
+					500,
+					14,
+					{ PURPLE, PURPLE, DEEP },
+					"outCubic",
+					{ lifetime = 0.5, size_start = 1.0, alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } } }
+				),
 				flat("dec_end_ring", "RING", "RingThin", "full", 0, 400, 3.2, RING, "outCubic", {
 					lifetime = 0.4,
 					size_start = 2.8,
@@ -1134,7 +1176,7 @@ M03.beats = {
 			layers = {
 				lockBody("lock_padlock", "CORE", "low", 0, 1000, 1.7, {
 					count = 1,
-					rate = 1.25,
+					rate = 2,
 					lifetime = 1.6,
 					size_start = 1.6,
 					att_offset = { 0, 2.8, 0 },
@@ -1143,7 +1185,7 @@ M03.beats = {
 				}),
 				lockArc("lock_padlock_arc", "RING", "full", 0, 1000, 1.3, {
 					count = 1,
-					rate = 1.25,
+					rate = 2,
 					lifetime = 1.6,
 					size_start = 1.2,
 					att_offset = { 0, 3.7, 0 },
@@ -1156,15 +1198,15 @@ M03.beats = {
 					"low",
 					0,
 					1000,
-					4.2,
+					3.2,
 					{ PURPLE, LILAC, PURPLE },
 					"linear",
 					"linearOut",
 					{
 						count = 1,
-						rate = 1.25,
+						rate = 2,
 						lifetime = 1.6,
-						size_start = 4.2,
+						size_start = 3.2,
 						upright = true,
 						orient = "VelocityPerpendicular",
 						speed = 0.01,
@@ -1190,7 +1232,7 @@ M03.beats = {
 					"pulse",
 					{
 						count = 1,
-						rate = 1.25,
+						rate = 2,
 						lifetime = 1.6,
 						size_start = 3.4,
 						att_offset = { 0, 0.9, 0 },
@@ -1210,7 +1252,8 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 2,
+						count = 1,
+						rate = 6,
 						lifetime = 0.5,
 						speed_range = { 0.5, 1.5 },
 						spread = 180,
@@ -1225,7 +1268,7 @@ M03.beats = {
 		stop = {
 			dur_ms = 300,
 			layers = {
-				plate("lock_break", "SPARKS", "low", 0, 300, 0.7, PLATE, "linearOut", {
+				plate("lock_break", "SPARKS", "low", 0, 300, 0.7, { PURPLE, PURPLE, IRON3 }, "linearOut", {
 					count = 6,
 					lifetime = 0.3,
 					speed_range = { 4, 9 },
@@ -1233,7 +1276,7 @@ M03.beats = {
 					accel = { 0, -14, 0 },
 					att_offset = { 0, 2.8, 0 },
 					squash = 0.3,
-					alpha_keys = { { 0, 0.5 }, { 0.6, 0.6 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.7 }, { 0.6, 0.7 }, { 1, 1 } },
 				}),
 				em(
 					"lock_chains_fall",
@@ -1243,16 +1286,17 @@ M03.beats = {
 					0,
 					300,
 					0.8,
-					{ LILAC, PURPLE, IRON3 },
+					{ PURPLE, PURPLE, IRON3 },
 					"linearOut",
 					"linearOut",
 					{
-						count = 6,
+						count = 4,
 						lifetime = 0.3,
-						speed_range = { 1, 3 },
+						speed_range = { 2, 4 },
 						spread = 120,
 						accel = { 0, -16, 0 },
 						att_offset = { 0, 1.0, 0 },
+						alpha_keys = { { 0, 0.7 }, { 0.6, 0.7 }, { 1, 1 } },
 						rot = { 10, 80 },
 						rot_speed = { -300, 300 },
 					}
@@ -1263,8 +1307,8 @@ M03.beats = {
 					0,
 					300,
 					2.0,
-					GLOWR,
-					{ count = 2, size_start = 0.8, alpha_keys = SOFT(0.5, 0.65, 1), att_offset = { 0, 0.9, 0 } }
+					{ PURPLE, PURPLE, DEEP },
+					{ count = 1, size_start = 0.8, alpha_keys = SOFT(0.8, 0.85, 1), att_offset = { 0, 0.9, 0 } }
 				),
 			},
 		},

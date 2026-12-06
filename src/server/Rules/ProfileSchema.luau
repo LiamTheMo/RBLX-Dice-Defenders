@@ -134,7 +134,7 @@ function ProfileSchema.Default()
 		Deck = table.clone(Dice.Deck),
 		Teams = {},
 		Claimed = {},
-		Daily = { Day = 0, Kills = 0, Claimed = {} },
+		Daily = { Day = 0, Kills = 0, Runs = 0, Claimed = {} },
 		Redeemed = {},
 		Gems = LEGACY_STARTER_GEMS,
 		Xp = 0,
@@ -479,6 +479,7 @@ local function cleanDaily(stored: any)
 	return {
 		Day = count(daily.Day),
 		Kills = count(daily.Kills),
+		Runs = count(daily.Runs),
 		Claimed = cleanFlags(daily.Claimed, Quests.List, function(quest)
 			return quest.Daily == true
 		end),

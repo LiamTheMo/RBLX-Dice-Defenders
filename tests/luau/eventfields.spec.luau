@@ -141,6 +141,8 @@ test("E03 Gravity: one marker lists every pulled or slowed enemy with PullUntil"
 	expectEq(list[1].Id, 0, "Id = 0 marker")
 	expect(table.find(list[1].PullIds, grunt.id) ~= nil and table.find(list[1].PullIds, boss.id) ~= nil, "both ids")
 	expect(list[1].PullUntil > state.lastNow - DT, "an end time")
+	expect(list[1].Pn > state.lastNow, "Pn = the next pull stamp")
+	expect(#list[1].Pb == 1 and list[1].Pb[1] == boss.id, "Pb lists the Boss in range")
 	runFor(state, 2)
 	expectEq(#records(state, "PullUntil"), 1, "not again before the next pull")
 end)

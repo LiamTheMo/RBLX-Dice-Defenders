@@ -6,9 +6,9 @@
 --   status = { start?, loop?, stop? }
 -- Beat = { dur_ms, clip?, loop?, layers = { Layer } } ; clip = ClipData key the layers' clip_track names live in.
 -- Layer = { id, role, kind, tier, start_ms, dur_ms, curves = {size, alpha, rot?, color?}, colors, size_studs, count,
---   mesh?, texture?, rate?, lifetime?, speed?, spread?, flat?, hold?, clip_track?, neon?, anchor? (die|ground|enemy|projectile), text? (badge) } (CONVENTIONS 3a)
+--   mesh?, texture?, rate?, lifetime?, speed?, spread?, flat?, hold?, clip_track?, neon?, anchor? (die|ground|enemy|projectile), text? (badge|text) } (CONVENTIONS 3a)
 -- Vocabulary: roles FLASH CORE GLOW TRAIL SPARKS SMOKE-DUST RING DECAL BADGE LIGHT SCREEN; kinds emitter mesh trail beam
--- decal light badge screen; tier = lowest quality it still plays on ("full" dropped on Low, "low"/"reduced" kept).
+-- decal light badge text screen; tier = lowest quality it still plays on ("full" dropped on Low, "low"/"reduced" kept).
 
 local Curves = require(script.Parent.Curves)
 
@@ -36,6 +36,7 @@ ProfileSchema.KINDS = table.freeze({
 	decal = true,
 	light = true,
 	badge = true,
+	text = true,
 	screen = true,
 })
 ProfileSchema.TIERS = table.freeze({ full = true, low = true, reduced = true })
@@ -49,7 +50,7 @@ local ROLE_KINDS: { [string]: { [string]: boolean } } = {
 	["SMOKE-DUST"] = { emitter = true },
 	RING = { emitter = true, mesh = true, decal = true },
 	DECAL = { decal = true },
-	BADGE = { badge = true },
+	BADGE = { badge = true, text = true },
 	LIGHT = { light = true },
 	SCREEN = { screen = true },
 }

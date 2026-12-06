@@ -18,6 +18,24 @@ L03.id = "L03"
 L03.name = "Meridian"
 L03.palette = { hot = GLOW, mid = GOLD, cool = DEEP }
 
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -298,6 +316,7 @@ L03.beats = {
 		layers = {
 			light("idle_light", "full", 0, 2600, 4.0, 0.55, "pulse", "die"),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2600, 3.0, { GOLD, GOLD, DEEP }, "easeInOut", "pulse", {
+				count = 1,
 				rate = 3,
 				lifetime = 2,
 				size_start = 2,
@@ -305,6 +324,7 @@ L03.beats = {
 				alpha_keys = SOFT(0.8, 0.55, 0.8),
 			}),
 			em("idle_diamond", "CORE", "Star4", "low", 0, 2600, 0.6, { GOLD, GOLD, DEEP }, "easeInOut", "pulse", {
+				count = 1,
 				rate = 3,
 				lifetime = 2,
 				size_start = 0.5,
@@ -314,7 +334,8 @@ L03.beats = {
 				alpha_keys = SOFT(0.4, 0.25, 0.4),
 			}),
 			em("idle_streak", "SPARKS", "Streak", "full", 0, 2600, 1.6, LINE, "linearOut", "linearOut", {
-				rate = 2,
+				count = 1,
+				rate = 3,
 				lifetime = 1.4,
 				speed = 2,
 				spread = 4,
@@ -324,6 +345,7 @@ L03.beats = {
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
 			em("idle_motes", "SPARKS", "Sparkle4", "full", 0, 2600, 0.3, RAMP, "linearOut", "linearOut", {
+				count = 1,
 				rate = 3,
 				lifetime = 1.2,
 				speed = { 0.6, 1.2 },
@@ -424,29 +446,30 @@ L03.beats = {
 			name = "row_activate",
 			dur_ms = 900,
 			layers = {
-				flash("act_flash", 0, 60, 2.6),
-				plain("act_run", "TRAIL", "beam", "low", 0, 500, { 0.5, 0.5, 0.5 }, { GLOW }, "linearOut", "snap"),
+				tx("act_tag", 0, 900, "ROW", GLOW, "die", 0.8),
+				flash("act_flash", 0, 100, 3.6, { lifetime = 0.15 }),
+				plain("act_run", "TRAIL", "beam", "low", 0, 800, { 1.0, 1.0, 1.0 }, { GLOW }, "linearOut", "snap"),
 				em(
 					"act_edge",
 					"RING",
 					"RingThin",
 					"full",
 					0,
-					500,
-					4.6,
+					800,
+					6.5,
 					{ GLOW, GOLD, GOLD },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
-						lifetime = 0.5,
+						lifetime = 0.8,
 						orient = FLAT.orient,
 						speed = FLAT.speed,
 						spread = FLAT.spread,
 						att_offset = { 0, 0.2, 0 },
 					}
 				),
-				glow("act_glow", "low", 0, 400, 3.2, HEAT, { att_offset = { 0, 0.9, 0 } }),
+				glow("act_glow", "low", 0, 700, 4.2, HEAT, { att_offset = { 0, 0.9, 0 } }),
 				plain(
 					"act_tint",
 					"SCREEN",
@@ -469,7 +492,12 @@ L03.beats = {
 				glow("act_peak_glow", "low", 0, 500, 5.8, HEAT, { count = 2, att_offset = { 0, 0.9, 0 } }),
 				dc("act_peak", "DECAL", "SoftGlow", "low", 0, 500, 6.0, HEAT, "linearOut"),
 				dc("act_bar", "RING", "Streak", "full", 200, 500, 5.0, { GOLD, GOLD, GOLD }, "linearOut"),
-				glints("act_sparks", "full", 0, 400, 4, { 2, 5 }, 0.35, { att_offset = { 0, 0.6, 0 } }),
+				glints("act_sparks", "full", 0, 450, 6, { 2, 5 }, 0.45, {
+					size_start = 1.0,
+					size_studs = { 1.2, 1.2, 1.2 },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
+					att_offset = { 0, 0.6, 0 },
+				}),
 			},
 		},
 		-- 3 row_held (loop 1800): each buffed die: run line along the row, light, two band studs pulse, rising motes.
@@ -478,17 +506,17 @@ L03.beats = {
 			dur_ms = 1800,
 			loop = true,
 			layers = {
-				plain("held_run", "TRAIL", "beam", "low", 0, 1800, { 0.5, 0.5, 0.5 }, { GLOW }, "outCubic", "snap"),
+				plain("held_run", "TRAIL", "beam", "low", 0, 1800, { 1.2, 1.2, 1.2 }, { GLOW }, "pulse", "snap"),
 				light("held_light", "full", 0, 1800, 3.5, 0.8, "pulse", "die"),
 				em("held_studs", "CORE", "Star4", "low", 0, 1800, 1.6, { GLOW, GOLD, GOLD }, "outCubic", "snap", {
 					count = 2,
 					rate = 6,
 					lifetime = 1.0,
-					size_start = 1.2,
+					size_start = 1.6,
 					rot = { 8, 38 },
 					rot_speed = { -12, -6 },
 					att_offset = { -1.5, 0.4, 0 },
-					alpha_keys = SOFT(0.4, 0.25, 0.4),
+					alpha_keys = SOFT(0.1, 0, 0.2),
 				}),
 				em(
 					"held_glow",
@@ -507,11 +535,11 @@ L03.beats = {
 					count = 2,
 					rate = 6,
 					lifetime = 1.0,
-					size_start = 1.2,
+					size_start = 1.6,
 					rot = { 14, 44 },
 					rot_speed = { 6, 12 },
 					att_offset = { 1.5, 0.4, 0 },
-					alpha_keys = SOFT(0.4, 0.25, 0.4),
+					alpha_keys = SOFT(0.1, 0, 0.2),
 				}),
 				em("held_motes", "SPARKS", "Sparkle4", "full", 0, 1800, 0.3, RAMP, "linearOut", "linearOut", {
 					rate = 6,
@@ -549,32 +577,37 @@ L03.beats = {
 			name = "boost_shot",
 			dur_ms = 333,
 			layers = {
-				em("boost_glow", "GLOW", "SoftGlow", "low", 0, 333, 7.0, HEAT, "linearOut", "linear", {
-					rate = 18,
-					lifetime = 0.2,
-					size_start = 3.5,
-					locked_to_part = true,
-					alpha_keys = SOFT(0.5, 0.65, 1),
-				}),
-				em("flight_motes", "SPARKS", "Streak", "low", 0, 333, 2.2, LINE, "linearOut", "linearOut", {
-					rate = 10,
+				em("boost_glow", "GLOW", "SoftGlow", "low", 0, 333, 9.0, HEAT, "linearOut", "linear", {
+					count = 1,
+					rate = 30,
 					lifetime = 0.25,
-					speed = { 1.5, 3 },
+					size_start = 4.5,
+					locked_to_part = true,
+					alpha_keys = SOFT(0.2, 0.4, 1),
+				}),
+				em("flight_motes", "SPARKS", "Streak", "low", 0, 333, 3.0, LINE, "linearOut", "linearOut", {
+					count = 1,
+					rate = 30,
+					lifetime = 0.3,
+					size_start = 2.2,
+					speed = { 2, 4 },
 					spread = 8,
 					squash = 0.35,
 					emit_dir = "Left",
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.2 }, { 1, 0.9 } },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
 				}),
-				em("flight_motes_r", "SPARKS", "Streak", "full", 0, 333, 2.2, LINE, "linearOut", "linearOut", {
-					rate = 10,
-					lifetime = 0.25,
-					speed = { 1.5, 3 },
+				em("flight_motes_r", "SPARKS", "Streak", "full", 0, 333, 3.0, LINE, "linearOut", "linearOut", {
+					count = 1,
+					rate = 30,
+					lifetime = 0.3,
+					size_start = 2.2,
+					speed = { 2, 4 },
 					spread = 8,
 					squash = 0.35,
 					emit_dir = "Right",
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.2 }, { 1, 0.9 } },
+					alpha_keys = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
 				}),
 			},
 		},
@@ -608,17 +641,19 @@ L03.beats = {
 	summon = {
 		dur_ms = 450,
 		layers = {
-			lines("sum_band", "low", 0, 300, 2, 4.0, { 0.01, 0.02 }, {
+			lines("sum_band", "low", 0, 280, 2, 4.0, { 0.01, 0.02 }, {
 				spread = 0,
-				lifetime = 0.3,
+				lifetime = 0.28,
 				att_offset = { 0, 0.8, 0 },
-				size_keys = { { 0, 0.6 }, { 0.6, 4.0 }, { 1, 4.0 } },
+				size_keys = { { 0, 0.6 }, { 0.5, 4.0 }, { 1, 1.5 } },
 			}),
-			diamond("sum_diamond", "full", 100, 350, 1.6, { att_offset = { 0, 1.8, 0 } }),
-			dc("sum_ring", "RING", "Shockwave", "full", 0, 400, 3.6, { GLOW, GLOW, GOLD }, "linearOut"),
-			glints("sum_sparks", "full", 0, 400, 8, { 2, 5 }, 0.4),
-			glow("sum_glow", "low", 0, 400, 3.0, HEAT, { att_offset = { 0, 0.9, 0 } }),
-			light("sum_light", "full", 0, 450, 3.0, 1.2, "linearOut", "die"),
+			diamond("sum_diamond", "full", 100, 250, 1.6, { lifetime = 0.28, att_offset = { 0, 1.8, 0 } }),
+			dc("sum_ring", "RING", "Shockwave", "full", 0, 320, 3.6, { GLOW, GLOW, GOLD }, "linearOut", {
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
+			}),
+			glints("sum_sparks", "full", 0, 320, 8, { 2, 5 }, 0.32),
+			glow("sum_glow", "low", 0, 350, 3.0, HEAT, { att_offset = { 0, 0.9, 0 } }),
+			light("sum_light", "full", 0, 400, 3.0, 1.2, "linearOut", "die"),
 		},
 	},
 }

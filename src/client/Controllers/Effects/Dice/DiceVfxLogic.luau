@@ -29,6 +29,7 @@ export type Estimate = {
 	lights: number,
 	decals: number,
 	badges: number,
+	labels: number,
 	screens: number,
 }
 
@@ -53,6 +54,7 @@ DiceVfxLogic.KIND_CAPS = table.freeze({
 	lights = 4,
 	decals = 3,
 	badges = 1,
+	labels = 2,
 	screens = 1,
 })
 DiceVfxLogic.DEFAULT_LIFETIME = 1 -- seconds, when an emitter layer states none (same default as FxCore.layerLive)
@@ -101,6 +103,7 @@ function DiceVfxLogic.estimate(beat: Beat, q: Quality.Tier, reduced: boolean?): 
 		lights = 0,
 		decals = 0,
 		badges = 0,
+		labels = 0,
 		screens = 0,
 	}
 	local counter = {
@@ -110,6 +113,7 @@ function DiceVfxLogic.estimate(beat: Beat, q: Quality.Tier, reduced: boolean?): 
 		light = "lights",
 		decal = "decals",
 		badge = "badges",
+		text = "labels",
 		screen = "screens",
 	}
 	local roles: { [string]: boolean } = {}
@@ -182,6 +186,7 @@ local function checkBeat(id: string, name: string, beat: Beat): string?
 				lights = kc.lights,
 				decals = kc.decals,
 				badges = kc.badges,
+				labels = kc.labels,
 				screens = kc.screens,
 			}
 		do
@@ -397,6 +402,17 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 			text = l.text,
 			color = color3(l.colors[1]),
 			anchor = l.anchor or "enemy",
+			size = keysFromCurve(l.curves.size, 0, 1, KEYS, dur),
+			transparency = keysFromCurve(l.curves.alpha, 1, 0, KEYS, dur, 0, 1),
+		}
+	elseif l.kind == "text" then
+		old = {
+			kind = "label",
+			dur = dur,
+			text = l.text,
+			color = color3(l.colors[1]),
+			anchor = l.anchor or "enemy",
+			rise = s[2],
 			size = keysFromCurve(l.curves.size, 0, 1, KEYS, dur),
 			transparency = keysFromCurve(l.curves.alpha, 1, 0, KEYS, dur, 0, 1),
 		}

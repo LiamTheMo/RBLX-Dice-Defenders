@@ -253,7 +253,7 @@ test("Migrate is idempotent on v2 and never mutates a frozen v2 input", function
 		Gold = 5,
 		Deck = { "C02", "C01", "C03", "C04", "C05" },
 		Claimed = { S1 = true },
-		Daily = { Day = 7, Kills = 3, Claimed = { D1 = true } },
+		Daily = { Day = 7, Kills = 3, Runs = 0, Claimed = { D1 = true } },
 	})
 	local second = ProfileSchema.Migrate(ProfileSchema.DeepCopy(first))
 	expectEq(second.Deck[1], "C02", "deck stable")
@@ -275,7 +275,7 @@ test("v2 -> v8 keeps every v2 field, starts Redeemed empty, never touches a froz
 		Dice = table.freeze({ C01 = table.freeze({ Level = 3, Copies = 2 }) }),
 		Deck = table.freeze({ "C05", "C04", "C03", "C02", "C01" }),
 		Claimed = table.freeze({ S1 = true }),
-		Daily = table.freeze({ Day = 7, Kills = 3, Claimed = table.freeze({ D1 = true }) }),
+		Daily = table.freeze({ Day = 7, Kills = 3, Runs = 0, Claimed = table.freeze({ D1 = true }) }),
 		sessionLease = table.freeze({ jobId = "A", expiresAt = 9 }),
 		Redeemed = table.freeze({ welcome = true }), -- stray: v2 had no codes
 	})
@@ -333,7 +333,7 @@ test("v3 -> v8 keeps every v3 value, adds 50 Gems and empty inventories, never t
 		Dice = table.freeze({ C01 = table.freeze({ Level = 3, Copies = 2 }) }),
 		Deck = table.freeze({ "C05", "C04", "C03", "C02", "C01" }),
 		Claimed = table.freeze({ S1 = true }),
-		Daily = table.freeze({ Day = 7, Kills = 3, Claimed = table.freeze({ D1 = true }) }),
+		Daily = table.freeze({ Day = 7, Kills = 3, Runs = 0, Claimed = table.freeze({ D1 = true }) }),
 		Redeemed = table.freeze({ welcome = true }),
 		sessionLease = table.freeze({ jobId = "A", expiresAt = 9 }),
 		-- stray: v3 had none of these
@@ -436,7 +436,7 @@ test("v4 -> v8 keeps every v4 value and drops stray values of the new fields; fr
 		Dice = f({ C01 = f({ Level = 3, Copies = 2 }), R01 = f({ Level = 1, Copies = 0 }) }),
 		Deck = f({ "R01", "C02", "C03", "C04", "C05" }),
 		Claimed = f({ S1 = true }),
-		Daily = f({ Day = 7, Kills = 3, Claimed = f({ D1 = true }) }),
+		Daily = f({ Day = 7, Kills = 3, Runs = 0, Claimed = f({ D1 = true }) }),
 		Redeemed = f({ welcome = true }),
 		Items = f({ TabletCommon = 9, XpTome = 2 }),
 		Cosmetics = f({ Owned = f({ ThornDice = true }) }),
@@ -585,7 +585,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		}),
 		Deck = f({ "R01", "C02", "C03", "C04", "C05" }),
 		Claimed = f({ S1 = true }),
-		Daily = f({ Day = 7, Kills = 3, Claimed = f({ D1 = true }) }),
+		Daily = f({ Day = 7, Kills = 3, Runs = 0, Claimed = f({ D1 = true }) }),
 		Redeemed = f({ welcome = true }),
 		Items = f({ TabletCommon = 9, XpTome = 2 }),
 		Cosmetics = f({ Owned = f({ ThornDice = true }) }),
@@ -701,7 +701,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 		}),
 		Deck = f({ "R01", "C02", "C03", "C04", "C05" }),
 		Claimed = f({ S1 = true }),
-		Daily = f({ Day = 7, Kills = 3, Claimed = f({ D1 = true }) }),
+		Daily = f({ Day = 7, Kills = 3, Runs = 0, Claimed = f({ D1 = true }) }),
 		Redeemed = f({ welcome = true }),
 		Items = f({ TabletCommon = 9, XpTome = 2 }),
 		Cosmetics = f({ Owned = f({ ThornDice = true }), Equipped = f({ DiceSkin = "ThornDice" }) }), -- stray Equipped
@@ -798,7 +798,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 		}),
 		Deck = f({ "R01", "C02", "C03", "C04", "C05" }),
 		Claimed = f({ S1 = true }),
-		Daily = f({ Day = 7, Kills = 3, Claimed = f({ D1 = true }) }),
+		Daily = f({ Day = 7, Kills = 3, Runs = 0, Claimed = f({ D1 = true }) }),
 		Redeemed = f({ welcome = true }),
 		Items = f({ TabletCommon = 9, XpTome = 2 }),
 		Cosmetics = f({ Owned = f({ ThornDice = true }), Equipped = f({ DiceSkin = "ThornDice" }) }),

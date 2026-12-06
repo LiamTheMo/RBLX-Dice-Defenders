@@ -36,6 +36,7 @@ local list = {
 		Limit = 1,
 		ProductId = 3738128753, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ E03 = 1 }) },
+		RollPotion = 1800, -- a 30 min Roll Potion (Legendary+ luck)
 	}),
 	offer({
 		Id = "MythBundle",

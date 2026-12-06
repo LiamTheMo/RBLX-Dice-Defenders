@@ -38,7 +38,7 @@ test("View is pure, ordered like the catalog, with derived and capped progress",
 	end
 	expectEq(find(view, "S1").Progress, 1, "capped at goal")
 	expectEq(find(view, "S2").Progress, 5, "capped at goal 5")
-	expectEq(find(view, "S3").Progress, 1, "boolean stat")
+	expectEq(find(view, "S7").Progress, 4, "runs stat")
 	expectEq(find(view, "D1").Daily, true, "daily flag")
 	expectEq(view.DailyResetAt, 20001 * DAY, "reset at next UTC midnight")
 end)
@@ -135,7 +135,7 @@ test("daily quest: rolls to day N+1; yesterday's unclaimed daily is not claimabl
 	local q = fresh()
 	Quests.SettleRun(q, 1, 1, 150, N)
 	expect(Quests.Claim(q, "D1", N + 100), "claim today")
-	expectEq(q.Gold, 5 + 100, "run reward + quest gold")
+	expectEq(q.Gold, 5 + 300, "run reward + quest gold")
 	local _, again = Quests.Claim(q, "D1", N + 200)
 	expectEq(again, "AlreadyClaimed", "once per day")
 end)
@@ -298,15 +298,15 @@ end
 test("quest claims pay their Reward bundle (Gold and Gems) once; rows show Gold, Gems and Section", function()
 	local p = fresh()
 	p.RunsPlayed, p.BestWave, p.TrialCleared = 1, 5, true
-	for _, id in { "S1", "S2", "S3" } do
+	for _, id in { "S1", "S2" } do
 		local reward = Config.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems
 		expect(Quests.Claim(p, id, N), id .. " claimed")
 		expect(p.Gold == gold + reward.Gold and p.Gems == gems + reward.Gems, id .. " paid Gold and Gems")
 		refuse(p, id, N, "AlreadyClaimed", id .. " twice")
 	end
-	expectEq(p.Gold, 500 + 100 + 250, "story Gold")
-	expectEq(p.Gems, 50 + 500 + 20 + 50, "story Gems")
+	expectEq(p.Gold, 500 + 300, "story Gold")
+	expectEq(p.Gems, 50 + 500 + 50, "story Gems")
 	local view = Quests.View(p, N)
 	for _, q in Config.List do
 		local r = find(view, q.Id)
@@ -343,8 +343,8 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 	local gold, gems = p.Gold, p.Gems
 	expect(Quests.Claim(p, "W1", MON + 60), "W1 claimed")
 	expect(Quests.Claim(p, "W2", MON + 60), "W2 claimed")
-	expectEq(p.Gold, gold + 200 + 300, "weekly Gold")
-	expectEq(p.Gems, gems + 30 + 30, "weekly Gems")
+	expectEq(p.Gold, gold + 1000 + 1500, "weekly Gold")
+	expectEq(p.Gems, gems + 150 + 200, "weekly Gems")
 	expect(p.Weekly.Claimed.W1 and p.Weekly.Claimed.W2, "weekly flags")
 	expect(p.Claimed.W1 == nil and p.Daily.Claimed.W1 == nil, "flags only in Weekly")
 	refuse(p, "W1", MON + 70, "AlreadyClaimed", "W1 twice")

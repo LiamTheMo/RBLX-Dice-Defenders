@@ -50,7 +50,14 @@ local FEATURED_VFX = {
 	L09 = true,
 	L10 = true,
 	L11 = true,
+	L03 = true,
+	L04 = true,
+	L05 = true,
+	L06 = true,
 	M02 = true,
+	M03 = true,
+	M04 = true,
+	M05 = true,
 	S01 = true,
 	S02 = true,
 }
@@ -1008,6 +1015,9 @@ local function attack(state, seat, index: number, now: number)
 						ProcFlat = if shot == 1 and flat > 0 then flat else nil, -- client info: the flat proc bonus in Damage
 						Slowed = if showProjectile and slowed then true else nil,
 						SlowUntil = if slowed then target.slowUntil else nil,
+						Sl = if showProjectile and slowed and ab.slow then math.floor(ab.slow * 100 + 0.5) else nil, -- C06 "-N%": the slow percent
+						Sg = if singularity and die.type == "M01" then true else nil, -- M01: the lone Astral's singularity shot
+						Vo = if cfg.spread and shot == 2 then true else nil, -- R03: the attack is a multi-bolt volley (one beat)
 						PoisonUntil = if ab.poison and target.hp > 0 then now + ab.poison.duration else nil,
 						SupportCells = supportCells,
 						Lane = if twinshot then (if shot == 1 then 1 else -1) else nil,

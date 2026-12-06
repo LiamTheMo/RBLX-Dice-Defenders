@@ -73,7 +73,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 			add(id .. ":" .. level, "Mastery")
 		end
 	end
-	for _, id in { "S1", "S2", "S3", "D1", "W1", "W2" } do
+	for _, id in { "S1", "S2", "S4", "S5", "S6", "S7", "D1", "D2", "D3", "D4", "D5", "W1", "W2", "W3", "W4", "W5" } do
 		expectEq(seen[id], "Quest", "quest " .. id)
 	end
 	for _, id in { "P10", "P20", "P30", "P40", "P50", "P60", "P70", "P80", "P90", "P100" } do
@@ -87,7 +87,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 10 + 1 + 6 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 10 + 1 + #QuestConfig.List + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()

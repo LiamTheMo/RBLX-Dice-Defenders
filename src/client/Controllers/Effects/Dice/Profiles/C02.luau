@@ -431,14 +431,13 @@ C02.beats = {
 				{
 					id = "proc_badge",
 					role = "BADGE",
-					kind = "badge",
-					tier = "low",
-					texture = "FxTex_BadgePlate",
+					kind = "text",
+					tier = "full",
 					start_ms = 60,
 					dur_ms = 340,
 					curves = curves("backOut", "snap"),
 					colors = { HI, SHADOW },
-					size_studs = { 2.4, 2.4, 2.4 },
+					size_studs = { 2.4, 1.0, 2.4 },
 					text = "+75", -- static; the server proc value is not wired
 					count = 0,
 					anchor = "enemy",

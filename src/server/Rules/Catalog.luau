@@ -250,6 +250,7 @@ function Catalog.Build(now: number?)
 					StartPct = Balance.BossDieDrop.StartPct,
 					PerWavePct = Balance.BossDieDrop.PerWavePct,
 					MaxPct = Balance.BossDieDrop.MaxPct,
+					Bosses = { M03 = "Cursed King", M04 = "Court Jester", M05 = "Goblin King" }, -- whose wave clear drops each die
 					Dice = bossDice(),
 				},
 			},

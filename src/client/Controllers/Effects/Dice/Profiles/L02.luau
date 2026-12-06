@@ -19,6 +19,24 @@ L02.name = "Forge"
 L02.palette = { hot = GOLD, mid = MOLTEN, cool = BASE }
 
 -- Emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, orient, att_offset, ...).
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -330,6 +348,7 @@ L02.beats = {
 			name = "telegraph",
 			dur_ms = 250,
 			layers = {
+				tx("gap_tag", 0, 250, "GAP BAR", GOLD, "ground", 1.2),
 				dc("tele_puddle", "DECAL", "SoftGlow", "low", 0, 250, 3.2, HEAT, "linearOut"),
 				dc("tele_ring", "RING", "RingThin", "low", 0, 250, 3.4, { GOLD, MOLTEN, MOLTEN }, "linearOut"),
 				drops("tele_drops", 0, 250, 10, { 3, 7 }, { emit_dir = "Top", spread = 25, lifetime = 0.4 }),

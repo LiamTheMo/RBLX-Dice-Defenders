@@ -13,6 +13,7 @@ local make = UiKit.make
 local WHITE = Color3.new(1, 1, 1)
 
 local PAD_L, PAD_R, PAD_T, PAD_B = 8, 20, 6, 6 -- right = scrollbar gutter
+local GEM_COL, COIN_COL = 104, 128 -- fixed reward column widths (icon, gap, widest amount): the bar column never moves
 local ROW_H, GAP, HEAD_H, SEC_GAP = 50, 5, 40, 12
 local SECTIONS = {
 	{ Id = "Story", Title = "STORY", Icon = "IconQuestScroll", Reset = false },
@@ -153,9 +154,9 @@ function Quests.new(parent)
 		local textL = if narrow then 46 else 66
 		local nameR
 		if not narrow then
-			local function reward(ref, text: string, color: Color3, edge: number): number
+			-- Fixed columns (gems, then coin, then the bar): every quest's bar and reward icons sit in the same spot.
+			local function reward(ref, text: string, color: Color3, left: number)
 				local tw = math.ceil(Kit.measure(text, 22)) + 2
-				local left = edge - (26 + 4 + tw)
 				icon(btn, ref, {
 					Name = "RewardIcon",
 					AnchorPoint = Vector2.new(0, 0.5),
@@ -175,15 +176,15 @@ function Quests.new(parent)
 					Size = UDim2.fromOffset(tw, 28),
 					ZIndex = z,
 				}, 2)
-				return left
 			end
-			local edge = right
+			local gemLeft = right - GEM_COL
+			local coinLeft = gemLeft - 14 - COIN_COL
 			if gems then
-				edge = reward(HudSprites.Gem, gems, WHITE, edge) - 14
+				reward(HudSprites.Gem, gems, WHITE, gemLeft)
 			end
-			edge = reward(HudSprites.Coin, gold, Kit.CoinText, edge) - 14
+			reward(HudSprites.Coin, gold, Kit.CoinText, coinLeft)
 			barW = 150
-			barLeft = edge - barW
+			barLeft = coinLeft - 14 - barW
 			nameR = barLeft - 12
 			local bar = Kit.bar(btn, {
 				Name = "Progress",
@@ -203,10 +204,7 @@ function Quests.new(parent)
 			if gems then
 				table.insert(lines, { HudSprites.Gem, gems, Color3.new(1, 1, 1) })
 			end
-			local widest = 0
-			for _, l in lines do
-				widest = math.max(widest, math.ceil(Kit.measure(l[2], 15)) + 2)
-			end
+			local widest = math.ceil(Kit.measure("+10,000", 15)) + 2 -- fixed, so the bar is the same width on every row
 			local left = right - (18 + 3 + widest)
 			for i, l in lines do
 				local y = cy + (if #lines == 1 then 0 else (i - 1.5) * 20)
@@ -297,8 +295,11 @@ function Quests.new(parent)
 			return
 		end
 		narrow = W < PAD_L + 30 + 560 -- the width the old 30 px gutter implied
-		pad.PaddingRight = UDim.new(0, if narrow then 20 else PAD_R)
-		local cw = W - PAD_L - (if narrow then 20 else PAD_R)
+		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
+		local need = PAD_T + PAD_B + 3 * HEAD_H + 2 * SEC_GAP + (#rows + 2) * GAP + #rows * math.max(if narrow then 56 else ROW_H, Kit.minHit)
+		local gutter = if need > H then 20 else PAD_L
+		pad.PaddingRight = UDim.new(0, gutter)
+		local cw = W - PAD_L - gutter
 		sbar.Layout(H - 14, 6, 7, 7)
 		local order, shown = 0, 0
 		for _, sec in SECTIONS do
@@ -308,14 +309,12 @@ function Quests.new(parent)
 					table.insert(list, row)
 				end
 			end
-			if #list > 0 then
+			order += 1 -- the header stays even with nothing left to claim, so the reset timer is always visible
+			buildHeader(sec, order, shown == 0, cw)
+			shown += 1
+			for _, row in list do
 				order += 1
-				buildHeader(sec, order, shown == 0, cw)
-				shown += 1
-				for _, row in list do
-					order += 1
-					buildRow(row, order, cw)
-				end
+				buildRow(row, order, cw)
 			end
 		end
 	end

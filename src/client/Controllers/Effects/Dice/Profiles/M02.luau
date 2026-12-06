@@ -25,6 +25,24 @@ M02.id = "M02"
 M02.name = "Eclipse"
 M02.palette = { hot = PALE, mid = GOLD, cool = NAVY }
 
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -270,7 +288,7 @@ M02.beats = {
 		loop = true,
 		layers = {
 			light("idle_light", "full", 0, 4000, 5.0, 0.45, "pulse"),
-			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 3.6, { ORANGE, GOLD, PALE }, "linearOut", "snap", {
+			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 3.6, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
 				count = 1,
 				rate = 2,
 				lifetime = 2,
@@ -282,9 +300,9 @@ M02.beats = {
 				rot = { 11, 37 },
 				rot_speed = { 70, 100 },
 				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.3, 0.3, 0.4),
+				alpha_keys = SOFT(0.5, 0.5, 0.6),
 			}),
-			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 3.0, { ORANGE, GOLD, GOLD }, "linearOut", "snap", {
+			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 3.0, { ORANGE, ORANGE, GOLD }, "linearOut", "snap", {
 				count = 1,
 				rate = 2,
 				lifetime = 2,
@@ -296,17 +314,19 @@ M02.beats = {
 				rot = { 23, 59 },
 				rot_speed = { -85, -60 },
 				att_offset = { 0, 1.1, 0 },
-				alpha_keys = SOFT(0.35, 0.35, 0.45),
+				alpha_keys = SOFT(0.55, 0.55, 0.65),
 			}),
-			em("idle_core_glow", "GLOW", "SoftGlow", "full", 0, 4000, 1.6, GLOWC, "linearOut", "snap", {
+			em("idle_core_glow", "GLOW", "SoftGlow", "full", 0, 4000, 2.4, GLOWC, "linearOut", "snap", {
+				count = 1,
 				rate = 2,
 				lifetime = 1.6,
-				size_start = 1.6,
+				size_start = 2.4,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = SOFT(0.8, 0.7, 0.8),
 			}),
 			em("idle_embers", "SPARKS", "Ember", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
+				count = 2,
 				rate = 3,
 				lifetime = 1.0,
 				speed_range = { 0.3, 0.9 },
@@ -358,14 +378,16 @@ M02.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_rim", "RING", "RingThick", "full", 0, 300, 1.4, RIM, "snap", "linearOut", {
-				rate = 20,
+			em("flight_rim", "RING", "RingThick", "full", 0, 300, 1.4, { GOLD, ORANGE, ORANGE }, "snap", "linearOut", {
+				count = 2,
+				rate = 30,
 				lifetime = 0.12,
 				size_start = 1.3,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
 			}),
 			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
+				count = 2,
 				rate = 24,
 				lifetime = 0.2,
 				locked_to_part = true,
@@ -378,15 +400,16 @@ M02.beats = {
 				"low",
 				0,
 				300,
-				1.2,
+				3,
 				{ GOLD, ORANGE, BROWN },
 				"linearOut",
 				"linearOut",
 				{
+					count = 2,
 					rate = 40,
-					lifetime = 0.3,
-					speed_range = { 1, 3 },
-					spread = 4,
+					lifetime = 0.25,
+					speed_range = { 0.2, 0.8 },
+					spread = 0,
 					squash = -0.5,
 					orient = "VelocityParallel",
 					aim = true,
@@ -436,7 +459,7 @@ M02.beats = {
 			name = "active",
 			dur_ms = 5000,
 			layers = {
-				em("act_rim", "RING", "RingThick", "low", 0, 5000, 6, RIM, "linearOut", "snap", {
+				em("act_rim", "RING", "RingThick", "low", 0, 5000, 6, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
 					count = 1,
 					rate = 6,
 					lifetime = 1.2,
@@ -448,7 +471,7 @@ M02.beats = {
 					rot = { 11, 37 },
 					rot_speed = { 8, 20 },
 					att_offset = { 0, 0.6, 0 },
-					alpha_keys = SOFT(0.35, 0.45, 0.6),
+					alpha_keys = SOFT(0.5, 0.55, 0.7),
 				}),
 				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 5, HALO, "linearOut", "snap", {
 					count = 1,
@@ -467,20 +490,20 @@ M02.beats = {
 					0,
 					5000,
 					8,
-					{ PALE, GOLD, GOLD },
+					{ GOLD, GOLD, ORANGE },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
-						rate = 1.5,
-						lifetime = 1.0,
+						rate = 2,
+						lifetime = 1.5,
 						size_start = 3,
 						flat = true,
 						orient = FLAT.orient,
 						speed = FLAT.speed,
 						spread = FLAT.spread,
 						att_offset = { 0, 0.7, 0 },
-						alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+						alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
 					}
 				),
 				em("act_drift", "SPARKS", "Ember", "full", 0, 5000, 0.6, RAMP, "linearOut", "linearOut", {
@@ -547,12 +570,13 @@ M02.beats = {
 		-- one small on a boss. Cosmetic; the bonus itself is the server's.
 		{
 			name = "boost_up",
-			dur_ms = 500,
+			dur_ms = 700,
 			layers = {
-				em("boost_rise", "CORE", "Streak", "low", 0, 500, 1.6, RAMP, "linearOut", "linearOut", {
-					count = 3,
+				tx("boost_label", 0, 700, "+50%", GOLD, "enemy", 0.9),
+				em("boost_rise", "CORE", "Streak", "low", 0, 500, 3.2, RAMP, "linearOut", "linearOut", {
+					count = 5,
 					lifetime = 0.5,
-					speed_range = { 3, 5 },
+					speed_range = { 4, 7 },
 					spread = 14,
 					emit_dir = "Top",
 					squash = -0.8,
@@ -560,25 +584,28 @@ M02.beats = {
 					att_offset = UP,
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
 				}),
-				glow("boost_glow", "full", 0, 400, 2.2, GLOWC, { att_offset = UP, lifetime = 0.4 }),
+				ring("boost_ring", "RingThin", "full", 0, 500, 0.8, 3.0, RIM, { lifetime = 0.5 }),
+				glow("boost_glow", "full", 0, 400, 3.2, GLOWC, { att_offset = UP, lifetime = 0.4 }),
 			},
 		},
 		{
 			name = "boost_up_boss",
-			dur_ms = 500,
+			dur_ms = 700,
 			layers = {
-				em("boost_rise_boss", "CORE", "Streak", "low", 0, 500, 2.2, RAMP, "linearOut", "linearOut", {
-					count = 1,
+				tx("boost_label_boss", 0, 700, "+25%", GOLD, "enemy", 0.9),
+				em("boost_rise_boss", "CORE", "Streak", "low", 0, 500, 3.4, RAMP, "linearOut", "linearOut", {
+					count = 3,
 					lifetime = 0.5,
-					speed_range = { 2.5, 3.5 },
-					spread = 0,
+					speed_range = { 3.5, 5 },
+					spread = 8,
 					emit_dir = "Top",
 					squash = -0.8,
 					orient = "VelocityParallel",
 					att_offset = UP,
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
 				}),
-				glow("boost_glow_boss", "full", 0, 400, 2.8, GLOWC, { att_offset = UP, lifetime = 0.4 }),
+				ring("boost_ring_boss", "RingThin", "full", 0, 500, 1.0, 3.6, RIM, { lifetime = 0.5 }),
+				glow("boost_glow_boss", "full", 0, 400, 3.8, GLOWC, { att_offset = UP, lifetime = 0.4 }),
 			},
 		},
 	},
@@ -692,13 +719,15 @@ M02.beats = {
 		dur_ms = 1400,
 		layers = {
 			flash("merge_flare", 0, 120, 3.6, { att_offset = { 0, 1.4, 0 } }),
-			disc("merge_disc", "low", 120, 780, 0.8, 2.6, { att_offset = { 0, 1.4, 0 } }),
-			glow("merge_bloom", "low", 120, 500, 7.0, HALO, {
+			disc("merge_disc", "low", 120, 600, 0.8, 2.6, { att_offset = { 0, 1.4, 0 } }),
+			glow("merge_bloom", "low", 120, 700, 10.0, { GOLD, ORANGE, ORANGE }, {
 				att_offset = { 0, 1.4, 0 },
-				size_keys = { { 0, 2 }, { 1, 7 } },
+				lifetime = 0.7,
+				size_keys = { { 0, 3 }, { 0.6, 9 }, { 1, 10 } },
+				alpha_keys = SOFT(0.25, 0.35, 1),
 			}),
 			ring("merge_ring", "RingThin", "full", 0, 500, 0.8, 4.6, RIM, { lifetime = 0.5 }),
-			ring("merge_ring2", "RingThick", "full", 900, 500, 1.0, 5.0, { GOLD, ORANGE, BROWN }, { lifetime = 0.5 }),
+			ring("merge_ring2", "RingThick", "full", 900, 500, 1.0, 7.0, { GOLD, ORANGE, BROWN }, { lifetime = 0.5 }),
 			embers("merge_embers", "full", 0, 900, 0.6, 14, {
 				lifetime = 0.7,
 				speed_range = { 3, 9 },

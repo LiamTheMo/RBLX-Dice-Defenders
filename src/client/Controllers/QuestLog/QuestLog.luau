@@ -24,7 +24,8 @@ local Mastery = require(script.Parent.Tabs.Mastery)
 local ACTION = "QuestLogClose"
 local DAY = 86400
 local SOON_TABS = { [2] = true, [3] = true } -- MASTERY and ACHIEVEMENTS show COMING SOON for now
-local CLAIM_ALL_W, CLAIM_ALL_H = 240, 42 -- design px; the hit box grows to >= 44 real px
+local CLAIM_ALL_H = 30 -- design px: a slim Bag-style pill; an invisible hit box grows to >= 44 real px
+local CLAIM_ALL_W = Parts.measure("CLAIM ALL", 20) + 36 -- hugs the label
 
 local PLACEHOLDERS = { "Search", "Search", "Search" } -- tab order: QUESTS, MASTERY, ACHIEVEMENTS
 local OPTIONS = {
@@ -126,12 +127,22 @@ function QuestLog.new(parent, deps)
 		Name = "ClaimAll",
 		Style = "Green",
 		Label = "CLAIM ALL",
-		TextSize = 22,
+		TextSize = 20,
 		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
 	})
 	claimAllBtn.AnchorPoint, claimAllBtn.ZIndex, claimAllBtn.Visible = Vector2.new(0.5, 0.5), content.ZIndex + 6, false
 	claimAllBtn.Label.ZIndex = claimAllBtn.ZIndex + 1 -- the label was built under the old ZIndex and would sit behind the art
 	claimAllBtn.Selectable = false
+	local claimAllHit = UiKit.make("TextButton", { -- the slim pill is the look, this is the touch target
+		Name = "Hit",
+		BackgroundTransparency = 1,
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = claimAllBtn.ZIndex + 3,
+		Selectable = false,
+	}, claimAllBtn)
 
 	-- Mockup split (1068 x 507 content): toolbar 52, list panel from y 61, detail panel 302 wide. Achievements draw their cards bare.
 	local function layout()
@@ -149,8 +160,8 @@ function QuestLog.new(parent, deps)
 		local bare = tab == 3
 		local noBar = tab == 1 -- the Quests tab has no search / filter row: the list starts at the top, level with the detail panel
 		local top = if noBar then 4 else tbH + (if compact then 2 else 9)
-		local btnH = math.max(CLAIM_ALL_H, Kit.minHit)
-		local footer = if noBar and claimable > 0 then btnH + 6 else 0 -- CLAIM ALL strip under the list
+		local btnH = CLAIM_ALL_H
+		local footer = 0 -- CLAIM ALL now sits on the list header row, so the list keeps the full height
 		toolbarSlot.Visible = not noBar
 		toolbarSlot.Size = UDim2.fromOffset(leftW, tbH)
 		listPanel.Visible = not bare
@@ -158,9 +169,11 @@ function QuestLog.new(parent, deps)
 		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4 - footer)
 		grid.Position = UDim2.fromOffset(if bare then 0 else 3, top + (if bare then 0 else 3))
 		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
-		claimAllBtn.Visible = footer > 0
-		claimAllBtn.Position = UDim2.fromOffset(leftW / 2, H - 4 - btnH / 2)
-		claimAllBtn.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH) -- the button itself is the hit box
+		claimAllBtn.Visible = noBar and claimable > 0
+		-- small, top right of the list frame: on the STORY heading row, clear of the scrollbar gutter
+		claimAllBtn.Position = UDim2.fromOffset(leftW - 3 - 8 - 6 - CLAIM_ALL_W / 2, top + 10 + btnH / 2)
+		claimAllBtn.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH)
+		claimAllHit.Size = UDim2.fromOffset(CLAIM_ALL_W + 8, math.max(btnH, Kit.minHit))
 		detailPanel.Position = UDim2.fromOffset(leftW + gap, 4)
 		detailPanel.Size = UDim2.fromOffset(detailW, H - 8)
 		detailSlot.Size = UDim2.fromOffset(detailW, H - 8)
@@ -375,7 +388,7 @@ function QuestLog.new(parent, deps)
 	detail:OnAction(function(_, model)
 		claim(model.ClaimId, model.Action.Enabled)
 	end)
-	claimAllBtn.Activated:Connect(claimAll)
+	claimAllHit.Activated:Connect(claimAll)
 	achievements:SetEmptyText("No achievements found")
 	mastery:SetEmptyText("No dice found")
 

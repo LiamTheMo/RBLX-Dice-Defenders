@@ -23,6 +23,24 @@ local RIMC = { COINDEEP, "#8A5A12", "#8A5A12" } -- darker gold rim (RingThick) a
 local SPIKEC = { COINHI, COIN, BASE }
 local DARKC = { MID, BASE, DEEP } -- dark smoke under the bright glow
 
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -392,8 +410,9 @@ E13.beats = {
 	ability = {
 		{
 			name = "payout",
-			dur_ms = 700,
+			dur_ms = 900,
 			layers = {
+				tx("pay_mp", 0, 900, nil, COINHI, "die", 1.2), -- "+MP": the server's payout (ctx.badgeText)
 				em("pay_pop", "FLASH", "SoftGlow", "low", 0, 150, 4.0, { COIN, COIN, COINDEEP }, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.15,

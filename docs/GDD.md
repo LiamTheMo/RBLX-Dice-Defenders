@@ -53,7 +53,7 @@ Mastery: after a run every owned die in the match deck gains Mastery XP equal to
 | XP / account level | 10 per wave | Levels 1 to 50 (`Progression.Account`) |
 | MP | Kills | Match only, never saved |
 
-Claimed through the lobby: Quests (S1-S3, D1, W1, W2), the 7-day login calendar, play milestones (P10 to P100), achievements (A1-A5), mastery rewards and redeem codes. Rewards are `Rules/Rewards` bundles; every write is all-or-nothing and runs once per run id.
+Claimed through the lobby: Quests (S1, S2, S4-S7, D1-D5, W1-W5), the 7-day login calendar, play milestones (P10 to P100), achievements (A1-A5), mastery rewards and redeem codes. Rewards are `Rules/Rewards` bundles; every write is all-or-nothing and runs once per run id.
 
 Roll (Standard pool): 100 Gems per roll, 1000 for ten; Mythic pity at 1500 rolls. Shop: Gold and Gem offers, Robux Starter Pack and Gem packs (Robux offers stay unavailable until real developer product ids are set), and the VIP game pass (every roll 10% cheaper). Numbers are in BALANCING.md.
 

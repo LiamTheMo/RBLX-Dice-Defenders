@@ -280,10 +280,16 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 	end
 	if ab.wyrmfire and due(die, "wyrmfire", ab.wyrmfire.every, now) then
 		-- client info: trigger block for NewDice/MythicSecret.Timers (Pct = the normal-enemy share)
-		die.wyrmFx = { T = now, Dur = ab.wyrmfire.duration, Pct = ab.wyrmfire.pct, Every = ab.wyrmfire.every }
+		-- Nx = the next trigger stamp, Ids = the burning enemies (at most 12); every burn ends at T + Dur
+		local fx = { T = now, Dur = ab.wyrmfire.duration, Pct = ab.wyrmfire.pct, Every = ab.wyrmfire.every, Ids = {} }
+		die.wyrmFx = fx
+		fx.Nx = die.nextAt.wyrmfire
 		for _, e in lane(state, reach) do
 			local pct = if e.kind == "Boss" then ab.wyrmfire.bossPct else ab.wyrmfire.pct
 			addDot(e, "w" .. die.id, pct * e.maxHp, now + ab.wyrmfire.duration)
+			if #fx.Ids < 12 then
+				table.insert(fx.Ids, e.id)
+			end
 		end
 	end
 end

@@ -339,15 +339,14 @@ C10.beats = {
 				{
 					id = "proc_badge",
 					role = "BADGE",
-					kind = "badge",
+					kind = "text",
 					tier = "full",
-					texture = "FxTex_BadgePlate",
 					start_ms = 0,
 					dur_ms = 600,
 					curves = curves("backOut", "snap"),
 					alpha_keys = { { 0, 0.1 }, { 0.85, 0.1 }, { 1, 1 } },
 					colors = { SHI, DEEP },
-					size_studs = { 2.4, 2.4, 2.4 },
+					size_studs = { 2.4, 1.0, 2.4 },
 					text = "8%", -- static; the server chance is not wired
 					count = 0,
 					anchor = "enemy",

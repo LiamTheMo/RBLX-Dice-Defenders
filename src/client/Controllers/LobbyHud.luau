@@ -203,6 +203,8 @@ function LobbyHud.build(parent, cb)
 	end
 	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 	parent:GetAttributeChangedSignal("EmulateSize"):Connect(rescale)
+	-- Roblox reports the top bar inset (58 px) only once its core UI is up, after this runs: place the profile block again then.
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(rescale) -- lives as long as the HUD (one per session)
 	-- Registered before any menu Shell, so the insets they read are already rescaled.
 	hud.Destroying:Connect(SettingsLogic.onChanged(function(id)
 		if id == "uiScale" then

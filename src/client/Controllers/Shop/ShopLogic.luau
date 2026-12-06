@@ -171,6 +171,9 @@ local function bullets(catalog: any, offer: any): { any }
 			ArtKey = if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then line.Id else nil,
 		})
 	end
+	if offer.RollPotion then
+		table.insert(out, { Icon = "RollPotion", Text = `{offer.RollPotion // 60} min Roll Potion` })
+	end
 	if offer.RandomDie then
 		table.insert(out, { Icon = "Dice3", Text = `1 Random {offer.RandomDie} Die`, RandomRarity = offer.RandomDie })
 	end

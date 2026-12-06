@@ -213,9 +213,6 @@ local function card(
 	return em(id, "CORE", "square", tier, at, dur, s, colors, "snap", "linearOut", t)
 end
 
-local FACE = { { 0, 0 }, { 0.5, 0.9 }, { 1, 0 } } -- face -> edge-on -> face
-local EDGE = { { 0, 0.9 }, { 0.5, 0 }, { 1, 0.9 } } -- opposite phase
-
 local function glints(
 	id: string,
 	tier: string,
@@ -323,41 +320,44 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 		{ { 0, 0.9 }, { 0.25, 0 }, { 0.5, 0.9 }, { 0.75, 0 }, { 1, 0.9 } },
 	}
 	return {
-		card(pre .. "_card_m", "low", 0, 500, 1.8, RAMP_M, flip[1], {
-			rate = 5,
+		-- one constant card size from drop to landing (no pop); rate 10 so the first card is out by 100 ms
+		card(pre .. "_card_m", "low", 0, 500, 1.2, RAMP_M, flip[1], {
+			rate = 10,
 			lifetime = 0.45,
 			att_offset = src,
 			speed = 0.01,
 			spread = 0,
 			accel = fall,
+			size_keys = { { 0, 1.2 }, { 1, 1.2 } },
 		}),
-		card(pre .. "_card_t", "full", 0, 500, 1.8, RAMP_T, flip[2], {
-			rate = 5,
+		card(pre .. "_card_t", "full", 0, 500, 1.2, RAMP_T, flip[2], {
+			rate = 10,
 			lifetime = 0.45,
 			att_offset = src,
 			speed = 0.01,
 			spread = 0,
 			accel = fall,
+			size_keys = { { 0, 1.2 }, { 1, 1.2 } },
 		}),
-		em(pre .. "_trail", "GLOW", "SoftGlow", "low", 0, 500, 2.0, trailC, "linearOut", "linearOut", {
+		em(pre .. "_trail", "GLOW", "SoftGlow", "low", 0, 500, 1.4, trailC, "linearOut", "linearOut", {
 			rate = 30,
 			lifetime = 0.35,
 			att_offset = src,
 			speed = 0.01,
 			spread = 0,
 			accel = fall,
-			size_start = 1.0,
-			alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
+			size_start = 0.8,
+			alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
 			neon = true,
 		}),
 		em(
 			pre .. "_arrow",
 			"SPARKS",
-			"Spike",
+			"Streak",
 			"full",
 			0,
 			500,
-			1.4,
+			1.8,
 			arrowC,
 			"linearOut",
 			"linearOut",
@@ -368,10 +368,10 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 					att_offset = { 0, 2.0, 0 },
 					emit_dir = "Top",
 					speed_range = { 3, 5 },
-					spread = 6,
-					squash = -0.5,
+					spread = 12,
+					squash = -0.8,
 					orient = "VelocityParallel",
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } },
 				}
 				else {
 					rate = 6,
@@ -379,10 +379,10 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 					att_offset = src,
 					emit_dir = "Bottom",
 					speed_range = { 8, 11 },
-					spread = 6,
-					squash = -0.5,
+					spread = 12,
+					squash = -0.8,
 					orient = "VelocityParallel",
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } },
 				}
 		),
 		dia(pre .. "_deal", "SPARKS", "full", 0, 500, 0.7, DEAL, {
@@ -401,7 +401,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			"full",
 			0,
 			500,
-			{ 0.5, 0.5, 0.5 },
+			{ 1.0, 1.0, 1.0 },
 			{ if up then T else M },
 			"linearOut",
 			"snap"
@@ -509,7 +509,7 @@ end
 
 -- Wind-up on the merged die: diamonds sucked inward, a growing glow, a light ramp.
 local function tele(pre: string, up: boolean)
-	local a = if up then { 14, 6 } else { 10, 10 }
+	local a = if up then { 16, 10 } else { 12, 12 }
 	return {
 		name = pre,
 		dur_ms = 300,
@@ -527,16 +527,16 @@ local function tele(pre: string, up: boolean)
 				"linearOut",
 				{
 					count = a[1],
-					lifetime = 0.25,
-					shape = "Disc",
+					lifetime = 0.3,
+					shape = "Sphere", -- Sphere + Inward: a true suck onto the die (Disc read as falling)
 					shape_style = "Surface",
 					shape_in_out = "Inward",
-					speed_range = { 6, 14 },
+					speed_range = { 5, 10 },
 					att_offset = { 0, 0.8, 0 },
 					rot = { 20, 70 },
 					rot_speed = { -200, 200 },
-					size_keys = { { 0, 0.8 }, { 1, 0.1 } },
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+					size_keys = { { 0, 1.1 }, { 1, 0.4 } },
+					alpha_keys = { { 0, 0.05 }, { 0.8, 0.15 }, { 1, 1 } },
 					neon = false,
 				}
 			),
@@ -553,16 +553,16 @@ local function tele(pre: string, up: boolean)
 				"linearOut",
 				{
 					count = a[2],
-					lifetime = 0.25,
-					shape = "Disc",
+					lifetime = 0.3,
+					shape = "Sphere", -- Sphere + Inward: a true suck onto the die (Disc read as falling)
 					shape_style = "Surface",
 					shape_in_out = "Inward",
-					speed_range = { 6, 14 },
+					speed_range = { 5, 10 },
 					att_offset = { 0, 0.8, 0 },
 					rot = { 25, 65 },
 					rot_speed = { -160, 160 },
-					size_keys = { { 0, 0.7 }, { 1, 0.1 } },
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+					size_keys = { { 0, 1.0 }, { 1, 0.4 } },
+					alpha_keys = { { 0, 0.05 }, { 0.8, 0.15 }, { 1, 1 } },
 					neon = false,
 				}
 			),
@@ -571,7 +571,7 @@ local function tele(pre: string, up: boolean)
 				"low",
 				0,
 				300,
-				3.6,
+				4.4,
 				if up then { T, TP, TD } else { M, MP, MD },
 				{ att_offset = { 0, 0.8, 0 } }
 			),
@@ -582,27 +582,7 @@ end
 
 -- Mark on one target die while the cards come (Duel: shivering teal pulses; Co-op: a gentle held glow).
 local function mark(pre: string, up: boolean)
-	if up then
-		return {
-			name = pre,
-			dur_ms = 300,
-			layers = {
-				glow(pre .. "_glow", "low", 0, 300, 2.6, { TP, T, TD }, { count = 2, att_offset = { 0, 0.8, 0 } }),
-				glints(
-					pre .. "_motes",
-					"full",
-					0,
-					300,
-					3,
-					0.6,
-					{ 1, 3 },
-					0.3,
-					{ TP, T, M },
-					{ emit_dir = "Top", spread = 40 }
-				),
-			},
-		}
-	end
+	-- up (Co-op) keeps the same diamond shiver as Duel (R19-style shape fix) but with a calmer jitter
 	return {
 		name = pre,
 		dur_ms = 300,
@@ -616,7 +596,7 @@ local function mark(pre: string, up: boolean)
 				neon = true,
 			}),
 			dia(pre .. "_jitter", "SPARKS", "full", 0, 300, 0.8, RAMP_T, {
-				rate = 50,
+				rate = if up then 30 else 50,
 				lifetime = 0.2,
 				speed_range = { 0.3, 0.8 },
 				att_offset = { 0, 1.0, 0 },
@@ -640,26 +620,38 @@ local function afterglow(pre: string, name: string, up: boolean)
 		loop = true,
 		layers = {
 			em(pre .. "_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.8, body, "easeOut", "snap", {
-				rate = 6,
+				rate = 12, -- rate*lifetime >= 3 (R19) and overlapping, so the wrap never shows an empty frame
 				lifetime = 1.0,
 				size_start = 1.6,
 				att_offset = { 0, 1.0, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em(pre .. "_flick", "SPARKS", "square", "full", 0, 2000, 0.5, { MP, M, M }, "snap", "linearOut", {
-				rate = 10,
-				lifetime = 0.2,
-				att_offset = { 0.4, 2.1, 0.3 },
-				speed_range = { 0.2, 0.6 },
-				spread = 180,
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				pre .. "_flick",
+				"SPARKS",
+				"square",
+				"full",
+				0,
+				2000,
+				0.5,
+				if up then { TP, T, T } else { MP, M, M },
+				"snap",
+				"linearOut",
+				{
+					rate = 20,
+					lifetime = 0.3,
+					att_offset = { 0.4, 2.1, 0.3 },
+					speed_range = { 0.2, 0.6 },
+					spread = 180,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			em(
 				pre .. "_arrow",
 				"CORE",
-				"Spike",
+				"Streak",
 				"low",
 				0,
 				2000,
@@ -668,13 +660,13 @@ local function afterglow(pre: string, name: string, up: boolean)
 				"linearOut",
 				"linearOut",
 				{
-					rate = 4,
+					rate = 6,
 					lifetime = 1.0,
 					att_offset = { 0, if up then 1.8 else 3.0, 0 },
 					emit_dir = if up then "Top" else "Bottom",
 					speed_range = { 1.2, 2.0 },
 					spread = 0,
-					squash = -0.5,
+					squash = -0.8,
 					orient = "VelocityParallel",
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 				}
@@ -709,15 +701,28 @@ local function afterglowEnd(pre: string, name: string, up: boolean)
 				orient = "VelocityParallel",
 				alpha_keys = { { 0, 0.2 }, { 0.5, 0.45 }, { 1, 1 } },
 			}),
-			em(pre .. "_flick_end", "SPARKS", "square", "full", 0, 500, 0.5, { MP, M, M }, "snap", "linearOut", {
-				count = 4,
-				lifetime = 0.25,
-				att_offset = { 0.4, 2.1, 0.3 },
-				speed_range = { 0.6, 1.4 },
-				spread = 180,
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = true,
-			}),
+			-- loop tint, not additive, no pale first key: no white pop at the start
+			em(
+				pre .. "_flick_end",
+				"SPARKS",
+				"square",
+				"full",
+				0,
+				500,
+				0.5,
+				if up then { T, T, TD } else { M, M, MD },
+				"snap",
+				"linearOut",
+				{
+					count = 4,
+					lifetime = 0.3,
+					att_offset = { 0.4, 2.1, 0.3 },
+					speed_range = { 0.6, 1.4 },
+					spread = 180,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					neon = false,
+				}
+			),
 		},
 	}
 end
@@ -823,24 +828,42 @@ M04.beats = {
 	flight = {
 		dur_ms = 420,
 		layers = {
-			card("flight_card_m", "low", 120, 300, 1.4, RAMP_M, FACE, {
-				rate = 40,
-				lifetime = 0.1,
+			-- one card each living the whole beat (0.3 s): edge-on at 75 / 225 ms, magenta and teal in opposite phase (R17)
+			card("flight_card_m", "low", 120, 300, 1.2, RAMP_M, {
+				{ 0, 0 },
+				{ 0.25, 0.95 },
+				{ 0.5, 0 },
+				{ 0.75, 0.95 },
+				{ 1, 0 },
+			}, {
+				count = 1,
+				lifetime = 0.3,
 				locked_to_part = true,
+				size_keys = { { 0, 1.2 }, { 1, 1.2 } },
+				alpha_keys = { { 0, 0.05 }, { 0.85, 0.1 }, { 1, 1 } },
 			}),
-			card("flight_card_t", "full", 120, 300, 1.3, RAMP_T, EDGE, {
-				rate = 40,
-				lifetime = 0.1,
+			card("flight_card_t", "full", 120, 300, 1.2, RAMP_T, {
+				{ 0, 0.95 },
+				{ 0.25, 0 },
+				{ 0.5, 0.95 },
+				{ 0.75, 0 },
+				{ 1, 0.95 },
+			}, {
+				count = 1,
+				lifetime = 0.3,
 				locked_to_part = true,
+				size_keys = { { 0, 1.2 }, { 1, 1.2 } },
+				alpha_keys = { { 0, 0.05 }, { 0.85, 0.1 }, { 1, 1 } },
 			}),
-			em("flight_edge", "CORE", "square", "full", 120, 300, 1.7, { G, G, GD }, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.1,
+			-- gold glint rim (Sparkle4, not additive, so it stays gold instead of olive over teal)
+			em("flight_edge", "CORE", "Sparkle4", "full", 120, 300, 1.9, { G, G, GD }, "linearOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
 				locked_to_part = true,
-				rot = { 42, 48 },
-				size_keys = { { 0, 1.7 }, { 1, 1.5 } },
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
-				neon = true,
+				rot = { 8, 52 },
+				rot_speed = { 90, 180 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = false,
 			}),
 			em("flight_glow", "GLOW", "SoftGlow", "full", 120, 300, 2.8, MIX, "linearOut", "linear", {
 				rate = 14,
@@ -859,12 +882,12 @@ M04.beats = {
 				spread = 25,
 				size_keys = { { 0, 0.7 }, { 1, 0.1 } },
 			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 120, 300, 1.2, MIX, "linearOut", "linearOut", {
+			em("flight_trail", "TRAIL", "Streak", "low", 120, 300, 2.0, MIX, "linearOut", "linearOut", {
 				rate = 40,
 				lifetime = 0.35,
 				speed = { 1, 3 },
 				spread = 4,
-				squash = -0.5,
+				squash = -0.8,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Back",
@@ -904,7 +927,12 @@ M04.beats = {
 					"pulse",
 					"pulse"
 				),
-				ring("coop_tint_ring", "full", 800, 600, 5.0, T),
+				ring("coop_tint_ring", "full", 700, 800, 7.5, T),
+				-- teal wash on the die from 0 so the beat is never empty before the ring
+				glow("coop_tint_glow", "low", 0, 1500, 6.5, { TP, T, TD }, {
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.55 }, { 0.4, 0.45 }, { 1, 1 } },
+				}),
 			},
 		},
 		-- 12 / 13 afterglow end (500, once on each changed die when the loop is cancelled at ~3500): the glow shrinks away and

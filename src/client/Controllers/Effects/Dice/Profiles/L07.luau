@@ -32,6 +32,24 @@ end
 local SLANT = -55 -- roll about Z: the slash rises ~35 degrees (draft p8)
 local PX, PY = -0.574, 0.819 -- unit vector across the slash (perpendicular to the slant)
 
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -268,9 +286,9 @@ end
 
 -- Hit-5 crack beat (500 ms): vertical Spike crack, ember burst, ring + fissure decals, tint. k scales boss.
 local function crack(sfx: string, k: number)
-	local s = math.sqrt(k)
 	local layers = {
 		flash("ab_flash" .. sfx, "low", 0, 60, 2.4 * k, { CREAM, ORANGE }, 0.12),
+		tx("ab_chunk" .. sfx, 0, 500, "HP CHUNK", ORANGE, "enemy", 1.0),
 		glow("ab_glow" .. sfx, 0, 300, 3.8 * k, 3, 0.3),
 		em("ab_crack" .. sfx, "CORE", "Spike", "low", 0, 300, 4.8 * k, HOT, "outCubic", "linearOut", {
 			count = 1,
@@ -284,7 +302,6 @@ local function crack(sfx: string, k: number)
 			alpha_keys = { { 0, 0.05 }, { 0.6, 0.15 }, { 1, 1 } },
 			neon = true,
 		}),
-		embers("ab_sparks" .. sfx, "full", 0, 400, 0.7, math.floor(20 * s), 0.4, { 4, 11 * s }),
 		dc(
 			"ab_ring" .. sfx,
 			"RING",

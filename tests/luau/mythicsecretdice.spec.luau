@@ -195,6 +195,7 @@ test("Doomsday strikes every 30 s for 10% of CURRENT hp (bosses 2.5%), never let
 	expectEq(one.hp, 1, "1 hp is left alone")
 	local strike = state.out.F[#state.out.F]
 	expect(strike.Dm == 60 and strike.Ds == 4, "strike marker: next strike at 60, 4 victims")
+	expect(type(strike.Dv) == "table", "Dv rides the strike marker")
 	MythicSecret.Timers(env, state, dice[1], ab, 30.05, allReach)
 	expectEq(grunt.hp, 900, "stamped once")
 	MythicSecret.Timers(env, state, dice[1], ab, 60, allReach)
@@ -228,6 +229,7 @@ test("Doomsday in a match: stamps one strike on the 30 s mark and the enemy lose
 	runFor(state, 0.7)
 	local strike = markers(state, "Ds")[1]
 	expect(strike ~= nil and strike.Ds == 1 and strike.Type == "S02", "one strike marker")
+	expect(strike.Dv ~= nil and #strike.Dv == 1, "Dv names the one victim")
 	expectNear((before - e.hp) / before, 0.025, 0.002, "boss chunk 2.5% (plus its own shots)")
 end)
 

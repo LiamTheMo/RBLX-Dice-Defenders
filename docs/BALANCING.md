@@ -66,7 +66,7 @@ Roll, Standard pool: 1 roll 100 Gems, 10 rolls 1000 Gems, at most 50 rolls at on
 
 Shop: XP Tome 300 Gold; 20 Fragments 100 Gold; 3 XP Tomes 40 Gems; Robux Starter Pack (99 Robux: 1200 Gems, 2000 Gold, 1 Gravity, once per account) and Gem packs 400 / 1200 / 3500 Gems for 99 / 249 / 699 Robux. Robux offers have no developer product id yet, so they show "Not available yet". Spec rule: nothing sells for more Gold than it cost, and nothing turns Gems or Robux into Gold.
 
-Quests (S1-S3 one-time, D1 daily, W1 and W2 weekly), the login calendar (Day 7 pays 1000 Gold, 100 Gems and 2 XP Tomes), play milestones (P10 to P100) and achievements (A1-A5) are listed in `Config/Quests`, `Daily`, `Milestones` and `Achievements`. Daily resets at 00:00 UTC; weeks start Monday 00:00 UTC; a skewed clock never reopens a claimed period.
+Quests (S1, S2, S4-S7 one-time, D1-D5 daily, W1-W5 weekly), the login calendar (Day 7 pays 1000 Gold, 100 Gems and 2 XP Tomes), play milestones (P10 to P100) and achievements (A1-A5) are listed in `Config/Quests`, `Daily`, `Milestones` and `Achievements`. Daily resets at 00:00 UTC; weeks start Monday 00:00 UTC; a skewed clock never reopens a claimed period.
 
 ## 8. Rate limits
 

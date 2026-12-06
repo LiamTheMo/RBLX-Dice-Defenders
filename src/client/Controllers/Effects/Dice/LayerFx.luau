@@ -7,6 +7,8 @@
 --   light   pooled Part + PointLight (Shadows off); max MAX_LIGHTS live
 --   badge   pooled BillboardGui on a carrier part: FxTex_BadgePlate plate (falls back to a flat tinted plate while the
 --           texture is missing) + text (layer.text, else ctx.badgeText from a server value); max MAX_BADGES live
+--   label   pooled plate-less BillboardGui TextLabel (schema "text" kind): pops, rises layer.rise studs, fades; max
+--           MAX_LABELS live
 --   screen  ONE shared ColorCorrection tint (<= MAX_TINT blend) + camera FOV nudge, one at a time, restored on release
 
 local FxCore = require(script.Parent.Parent.FxCore)
@@ -16,6 +18,7 @@ local LayerFx = {}
 LayerFx.MAX_DECALS = 6
 LayerFx.MAX_LIGHTS = 4
 LayerFx.MAX_BADGES = 4
+LayerFx.MAX_LABELS = 6
 local BADGE_W, BADGE_H = 110, 44
 local DECAL_THICK = 0.05
 local BADGE_LIFT = 2.5 -- studs above the anchor
@@ -54,7 +57,7 @@ local function newPartPool(build: (Part) -> (), reset: (Part) -> (), max: number
 	end, max)
 end
 
-local decalPool: any, lightPool: any, badgePool: any
+local decalPool: any, lightPool: any, badgePool: any, labelPool: any
 
 function LayerFx.decal(layer: { [string]: any }, ctx: any, k: number, reduced: boolean): Runtime?
 	if decalPool == nil then
@@ -214,6 +217,73 @@ function LayerFx.badge(layer: { [string]: any }, ctx: any, k: number, reduced: b
 		end,
 		release = function()
 			badgePool.release(p)
+		end,
+	}
+end
+
+local function makeLabel(p: Part)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Label"
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 250
+	gui.Size = UDim2.fromOffset(BADGE_W, BADGE_H)
+	gui.Adornee = p
+	gui.Enabled = false
+	local text = Instance.new("TextLabel")
+	text.Name = "Text"
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.GothamBlack
+	text.TextScaled = true
+	text.TextStrokeColor3 = Color3.new(0, 0, 0)
+	text.Parent = gui
+	gui.Parent = p
+end
+
+function LayerFx.label(layer: { [string]: any }, ctx: any, k: number, reduced: boolean): Runtime?
+	local label: string? = ctx.badgeText or layer.text
+	if label == nil then
+		return nil
+	end
+	if labelPool == nil then
+		labelPool = newPartPool(makeLabel, function(p)
+			(p:FindFirstChild("Label") :: BillboardGui).Enabled = false
+		end, LayerFx.MAX_LABELS)
+	end
+	local part: Part? = labelPool.borrow()
+	if part == nil then
+		return nil
+	end
+	local gui = part:FindFirstChild("Label") :: BillboardGui
+	local text = gui:FindFirstChild("Text") :: TextLabel
+	text.Text = label
+	text.TextColor3 = layer.color
+	part.Parent = ctx.parent or workspace
+	local point = pointOf(layer, ctx, false)
+	local size, tr = {}, {}
+	for i, key in layer.size do
+		size[i] = { t = key[1], v = key[2] }
+	end
+	for i, key in layer.transparency do
+		tr[i] = { t = key[1], v = key[2] }
+	end
+	local p: Part = part
+	gui.Enabled = true
+	return {
+		step = function(ms: number): boolean
+			local u = math.clamp(ms / math.max(layer.dur, 1), 0, 1)
+			local lift = BADGE_LIFT * k + (if reduced then 0 else layer.rise * k * u) -- reduced motion: no rise
+			p.CFrame = CFrame.new(point() + Vector3.new(0, lift, 0))
+			local s = if reduced then 1 else math.max(FxCore.sample(size, ms), 0.01)
+			local a = FxCore.sample(tr, ms)
+			gui.Size = UDim2.fromOffset(BADGE_W * s, BADGE_H * s)
+			text.TextTransparency = a
+			text.TextStrokeTransparency = math.max(a, 0.4)
+			return ms >= layer.dur
+		end,
+		release = function()
+			labelPool.release(p)
 		end,
 	}
 end

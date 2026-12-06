@@ -15,9 +15,9 @@ local Registry = require(script.Parent.TimerRegistry)
 -- emitted at the cycle start / countdown start / strike and carry:
 --   Ec0, EcOn, EcOff   Eclipse: telegraph start, window start, window end (server clock)
 --   Dm, Ds             Doomsday: next strike time (telegraph = Dm - 1, countdown starts one period earlier);
---                      Ds = victims hit, present only on the strike marker
+--                      Ds = victims hit, Dv = their ids (<= 12), present only on the strike marker
 -- Boosted shots also carry Ecl = true and Eb = the bonus fraction applied. Doomsday markers also carry Dp / Dpb (pct, bossPct);
--- S01 Wyvern marker { Wf = { T, Dur, Pct, Every } } at each Wyrmfire trigger.
+-- S01 Wyvern marker { Wf = { T, Dur, Pct, Every, Nx, Ids }, Wf0 } at each Wyrmfire trigger (Nx = Wf0 = the next trigger, Ids = burning enemies).
 
 local TELEGRAPH = 0.4
 local CHUNKS_PER_SECOND = 3
@@ -71,7 +71,7 @@ function MythicSecret.Timers(env, state, die, ab, now: number, reach)
 	local wf = die.wyrmFx
 	if wf then
 		die.wyrmFx = nil
-		marker(state, die, { Wf = wf })
+		marker(state, die, { Wf = wf, Wf0 = wf.Nx }) -- Wf0 = the next trigger (telegraph lead)
 	end
 	local e = ab.eclipse
 	if e then
@@ -94,6 +94,7 @@ function MythicSecret.Timers(env, state, die, ab, now: number, reach)
 		elseif now >= at then
 			die.doomAt = now + d.every
 			local hit = 0
+			local victims = {} -- Dv: the drained enemies' ids, at most 12
 			for _, enemy in state.enemies do
 				if reach(enemy) then
 					if enemy.doomT == nil or now - enemy.doomT >= 1 then
@@ -107,10 +108,13 @@ function MythicSecret.Timers(env, state, die, ab, now: number, reach)
 						enemy.doomN += 1
 						env.damage(state, enemy, chunk)
 						hit += 1
+						if #victims < 12 then
+							table.insert(victims, enemy.id)
+						end
 					end
 				end
 			end
-			marker(state, die, { Dm = die.doomAt, Ds = hit, Dp = d.pct, Dpb = d.bossPct })
+			marker(state, die, { Dm = die.doomAt, Ds = hit, Dv = victims, Dp = d.pct, Dpb = d.bossPct })
 		end
 	end
 end

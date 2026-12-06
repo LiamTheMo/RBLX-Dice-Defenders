@@ -310,15 +310,14 @@ C06.beats = {
 				{
 					id = "proc_badge",
 					role = "BADGE",
-					kind = "badge",
-					tier = "low",
-					texture = "FxTex_BadgePlate",
+					kind = "text",
+					tier = "full",
 					start_ms = 0,
 					dur_ms = 1500,
 					curves = { size = "backOut", alpha = "snap" },
 					alpha_keys = { { 0, 0.1 }, { 0.85, 0.1 }, { 1, 1 } }, -- opaque plate, fade only at the end
 					colors = { CYAN, ICE },
-					size_studs = { 2.4, 2.4, 2.4 },
+					size_studs = { 2.4, 1.0, 2.4 },
 					text = "-15%", -- static; the server slow value is not wired
 					count = 0,
 					anchor = "enemy",

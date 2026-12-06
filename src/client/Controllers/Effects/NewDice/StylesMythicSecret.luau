@@ -31,7 +31,8 @@ local StylesMythicSecret = {}
 -- Palettes (brief; S02 uses the brief palette over the sheet's cyan, rulings S02) -------------------------------------------
 local ECL_DARK, ECL_GOLD, ECL_ORANGE = hex("0B0B1E"), hex("F5C542"), hex("FF9F1C")
 local ECL_WHITE, ECL_RED = hex("FFF3C4"), hex("FF2D2D")
-local DOOM_BODY, DOOM_RED, DOOM_GOLD, DOOM_BONE = hex("3B0A12"), hex("FF2D2D"), hex("FFB703"), hex("FFE2A8")
+-- S02 keeps the die's own scheme (navy / cyan / silver, see Profiles/S02.luau); the names are historical.
+local DOOM_BODY, DOOM_RED, DOOM_GOLD, DOOM_BONE = hex("101628"), hex("32D9E6"), hex("6A86BC"), hex("C8DBE6")
 
 StylesMythicSecret.Colors = table.freeze({
 	eclDark = ECL_DARK,
@@ -558,7 +559,7 @@ function StylesMythicSecret.register(reg: { profiles: { [string]: any }, Registr
 		return style("M02", "Eclipse", "Orb", "F5C542", "FF9F1C", "F5C542", "0B0B1E", "FFF3C4")
 	end
 	reg.Registry.S02 = function(style, _curve)
-		return style("S02", "Doomsday", "Meteor", "FF2D2D", "FFB703", "FF2D2D", "3B0A12", "FFE2A8")
+		return style("S02", "Doomsday", "Meteor", "32D9E6", "6A86BC", "32D9E6", "101628", "C8DBE6")
 	end
 end
 

@@ -162,7 +162,7 @@ test("layer fields", function()
 end)
 
 test("every role has a kind it may use, new kinds are in the vocabulary", function()
-	for _, k in { "decal", "light", "badge", "screen" } do
+	for _, k in { "decal", "light", "badge", "text", "screen" } do
 		expect(Schema.KINDS[k], "kind " .. k)
 	end
 	for _, r in

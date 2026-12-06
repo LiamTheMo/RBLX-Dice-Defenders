@@ -22,6 +22,24 @@ L10.id = "L10"
 L10.name = "Prism"
 L10.palette = { hot = PINK, mid = VIOLET, cool = DEEP }
 
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -551,8 +569,9 @@ L10.beats = {
 	-- Status: the lock on an Eclipse die, only when the server sent Pr.lk (the 'N s' label is a badge that never renders).
 	status = {
 		start = {
-			dur_ms = 250,
+			dur_ms = 800,
 			layers = {
+				tx("lock_time", 0, 800, nil, CYAN, "die", 0.8), -- "N s": the server lock window (ctx.badgeText)
 				ring("lock_plate", "low", 0, 250, 1.45, 2),
 				rays(
 					"lock_motes",

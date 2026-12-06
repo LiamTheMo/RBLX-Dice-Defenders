@@ -214,8 +214,8 @@ test("palettes follow the brief", function()
 	end
 	expect(same(S.Colors.eclDark, "0B0B1E") and same(S.Colors.eclGold, "F5C542"), "M02")
 	expect(same(S.Colors.eclOrange, "FF9F1C"), "M02 orange")
-	expect(same(S.Colors.doomBody, "3B0A12") and same(S.Colors.doomRed, "FF2D2D"), "S02")
-	expect(same(S.Colors.doomGold, "FFB703"), "S02 gold")
+	expect(same(S.Colors.doomBody, "101628") and same(S.Colors.doomRed, "32D9E6"), "S02")
+	expect(same(S.Colors.doomGold, "6A86BC"), "S02 gold")
 end)
 
 test("Doomsday sigil: strike time follows the server Dm, built early, drawn for the whole 1 s", function()

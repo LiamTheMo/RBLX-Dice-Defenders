@@ -220,8 +220,9 @@ local function pct(n: number): string
 end
 
 -- "Wave 20+ · 0.15% +0.005%/wave · max 3%": the start chance, its growth per wave and the cap.
-local function chanceText(d: any): string
-	return `Wave {d.From}+ \u{2022} {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave \u{2022} max {pct(d.MaxPct)}%`
+local function chanceText(d: any, boss: string?): string
+	local when = if boss then `On {boss} wave clear` else `Wave {d.From}+`
+	return `{when}: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
 end
 
 -- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per cleared
@@ -248,7 +249,7 @@ local function addDrops(tiles: { any }, rep: any)
 		local bc, brows = {}, {}
 		for _, id in boss.Dice do
 			table.insert(bc, { Kind = "Die", Id = id, Rarity = "Mythic", Text = `{pct(boss.StartPct)}%` })
-			table.insert(brows, { Kind = "Die", Id = id, Text = chanceText(boss) })
+			table.insert(brows, { Kind = "Die", Id = id, Text = chanceText(boss, (boss.Bosses or {})[id]) })
 		end
 		table.insert(tiles, {
 			Label = "BOSS DICE",
@@ -297,28 +298,31 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 			else nil
 		if mul and type(sched) == "table" and type(sched.Bands) == "table" then
 			rows = {}
+			-- "regular +15 • mini-boss +30 • boss +45" for a band, scaled by `scale` (a Challenge Tier multiplier)
+			local function payLine(b: any, scale: number): string
+				return table.concat({
+					`regular +{math.floor(b.Wave * mul * scale)}`,
+					`mini-boss +{math.floor(b.Brute * mul * scale)}`,
+					`boss +{math.floor(b.Boss * mul * scale)}`,
+				}, " \u{2022} ")
+			end
 			local from = 1
-			for _, b in sched.Bands :: { any } do
-				local last = b.MaxWave == nil
-				local range = if last then `Wave {from}+` else `Waves {from}-{b.MaxWave}`
-				local parts = {}
-				if b.Wave > 0 then
-					table.insert(parts, `+{math.floor(b.Wave * mul)}`)
-				end
-				table.insert(parts, `mini-boss +{math.floor(b.Brute * mul)}`)
-				table.insert(parts, `boss +{math.floor(b.Boss * mul)}`)
-				table.insert(rows, { Icon = t.Icon, Text = `{range} \u{2022} {table.concat(parts, " \u{2022} ")}` })
+			local bands = sched.Bands :: { any }
+			for _, b in bands do
+				local range = if b.MaxWave == nil then `Wave {from}+` else `Waves {from}-{b.MaxWave}`
+				table.insert(rows, { Icon = t.Icon, Text = `{range}: {payLine(b, 1)}` })
 				from = (b.MaxWave or from) + 1
 			end
-			local tiers = {}
+			-- one more line for every Challenge Tier step up: the band that wave falls in, times the tier's multiplier
 			for _, tier in (if type(sched.Tiers) == "table" then sched.Tiers else {}) :: { any } do
-				table.insert(tiers, `{tier.From}+ x{tier.Mul}`)
-			end
-			if #tiers > 0 then
-				table.insert(
-					rows,
-					{ Icon = "Crown", Text = `Higher tiers \u{2022} wave {table.concat(tiers, " \u{2022} ")}` }
-				)
+				local band = bands[#bands]
+				for _, b in bands do
+					if b.MaxWave == nil or tier.From <= b.MaxWave then
+						band = b
+						break
+					end
+				end
+				table.insert(rows, { Icon = t.Icon, Text = `Wave {tier.From}+: {payLine(band, tier.Mul)}` })
 			end
 		elseif bossPay[t.Kind] then
 			table.insert(rows, { Icon = "Crown", Text = `+{bossPay[t.Kind]} on boss waves` })

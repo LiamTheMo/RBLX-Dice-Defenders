@@ -95,7 +95,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	for _, b in hero.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
-	expectEq(table.concat(text, "|"), "Coin:2,000 Gold|Gem:1,200 Gems|Dice3:1 Gravity Die", "bullets from the Catalog")
+	expectEq(table.concat(text, "|"), "Coin:2,000 Gold|Gem:1,200 Gems|Dice3:1 Gravity Die|RollPotion:30 min Roll Potion", "bullets from the Catalog")
 	local leg = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
 	expect(leg.Id == "MythBundle" and leg.Price == 499 and leg.Currency == "Robux", "Mythic bundle offer")
 	text = {}

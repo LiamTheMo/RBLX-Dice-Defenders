@@ -22,6 +22,24 @@ M01.id = "M01"
 M01.name = "Astral"
 M01.palette = { hot = PINK, mid = VIO, cool = IND }
 
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function em(
 	id: string,
 	role: string,
@@ -531,8 +549,9 @@ M01.beats = {
 		-- renders (R15), so a crown star pops above the die with a violet ring. Cosmetic; the 5x damage is the server's.
 		{
 			name = "sing_pulse",
-			dur_ms = 300,
+			dur_ms = 500,
 			layers = {
+				tx("sing_5x", 0, 500, "5x", PINK, "die", 0.8), -- the lone Astral's x5 (Config.Dice singularity.damage)
 				star("sing_pulse_star", "CORE", "low", 0, 300, 1.8, { att_offset = { 0, 1.4, 0 } }),
 				ring("sing_pulse_ring", "full", 0, 300, 2.0, 4.8, RIM, { att_offset = { 0, 0.9, 0 } }),
 				flash("sing_pulse_flash", 0, 120, 2.4),

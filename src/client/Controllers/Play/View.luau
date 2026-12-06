@@ -684,10 +684,10 @@ function View:_buildRight(pnl)
 		local tipW = aw - 20
 		local function tipRow(r, order: number, size: number)
 			local rowH = if tight then 24 else 28
-			-- one font size everywhere: a line too long for the popup breaks before "max" instead of shrinking
+			-- one font size everywhere: a line too long for the popup breaks after the colon instead of shrinking
 			local text, avail = r.Text, tipW - rowH - 4
 			if measure(text, size) > avail * 0.95 then
-				text = string.gsub(text, " \u{2022} max", "\nmax")
+				text = string.gsub(text, ": ", ":\n", 1)
 			end
 			local lines = select(2, string.gsub(text, "\n", "")) + 1
 			local rh = rowH + (lines - 1) * (size + 2)
@@ -730,7 +730,6 @@ function View:_buildRight(pnl)
 		end
 		local function showTip(t)
 			tipToken += 1
-			local token = tipToken
 			for _, c in tip:GetChildren() do
 				if c.Name == "Row" or c.Name == "Title" then
 					c:Destroy()
@@ -755,12 +754,7 @@ function View:_buildRight(pnl)
 			for n, r in t.Tip.Rows do
 				tipRow(r, n, size)
 			end
-			tip.Visible = true
-			task.delay(4, function() -- collapses on its own (taps elsewhere close it sooner)
-				if token == tipToken then
-					tip.Visible = false
-				end
-			end)
+			tip.Visible = true -- stays until the mouse leaves or something else is pressed
 		end
 		-- A press anywhere closes it; a tile's own Activated (fires on release) then reopens it for that tile.
 		self._tipConn = UserInputService.InputBegan:Connect(function(input)

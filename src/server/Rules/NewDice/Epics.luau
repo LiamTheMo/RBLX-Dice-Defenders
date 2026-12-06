@@ -188,7 +188,20 @@ function Epics.Timers(_env, state, die, ab, now: number)
 		die.pulled = nil
 		local seat, index, cell = find(state, die)
 		if seat and #pulled > 0 then
-			marker(state, index, cell, die, { Id = 0, Damage = 0, PullIds = pulled, PullUntil = now + PULL_FX })
+			local bosses = {} -- Pb: the Boss ids among them (slowed, not pulled)
+			for _, e in state.enemies do
+				if e.kind == "Boss" and table.find(pulled, e.id) then
+					table.insert(bosses, e.id)
+				end
+			end
+			marker(state, index, cell, die, {
+				Id = 0,
+				Damage = 0,
+				PullIds = pulled,
+				PullUntil = now + PULL_FX,
+				Pn = die.nextAt.pull, -- the next pull stamp
+				Pb = if #bosses > 0 then bosses else nil,
+			})
 		end
 	end
 	local mint, surge = ab.mint, ab.surge
@@ -218,7 +231,7 @@ function Epics.Timers(_env, state, die, ab, now: number)
 			end
 			if due(die, "mint", mint.every, now) then
 				Economy.TryChange(seat, "mp", mint.mp)
-				marker(state, index, cell, die, { Mp = mint.mp, MintAt = die.nextAt.mint })
+				marker(state, index, cell, die, { Mp = mint.mp, MintAt = die.nextAt.mint, Mk = rank }) -- Mk = this Mint's rank on the board
 			end
 		end
 	end

@@ -272,6 +272,25 @@ local function find(id, phase)
 	return nil
 end
 
+local function countIdx(id, phase, index)
+	local n = 0
+	for _, c in calls do
+		if c.id == id and c.phase == phase and c.ctx.abilityIndex == index then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function findIdx(id, phase, index)
+	for _, c in calls do
+		if c.id == id and c.phase == phase and c.ctx.abilityIndex == index then
+			return c
+		end
+	end
+	return nil
+end
+
 local function cancelled(tag)
 	local n = 0
 	for _, t in cancels do
@@ -736,16 +755,16 @@ test("R03 schema 2: spread plays once when one tick carries more than one bolt o
 	profiles.R03 = profile({ schema = 2, beats = {} })
 	enemy(1)
 	local g = { enemy = { part = enemies[1].part, kind = "Grunt" }, flight = 0.1, dieSize = 4, launchCf = "cf" }
-	local function bolt(cell)
-		Wiring.Shot({ Type = "R03", Id = 1, Distance = 5, Flight = 0.1, Cell = cell, Seat = 1 }, g)
+	local function bolt(cell, vo)
+		Wiring.Shot({ Type = "R03", Id = 1, Distance = 5, Flight = 0.1, Cell = cell, Seat = 1, Vo = vo }, g)
 	end
 	bolt(3)
 	expectEq(count("R03", "ability"), 0, "single bolt: no spread")
 	Wiring.Step(0.2)
 	bolt(3)
+	bolt(3, true)
 	bolt(3)
-	bolt(3)
-	expectEq(count("R03", "ability"), 1, "3-bolt volley: one spread")
+	expectEq(count("R03", "ability"), 1, "3-bolt volley: one spread (server Vo on bolt 2)")
 	expectEq(find("R03", "ability").ctx.abilityIndex, 1)
 	bolt(4)
 	expectEq(count("R03", "ability"), 1, "another cell's first bolt: none")
@@ -755,7 +774,7 @@ test("R03 schema 2: spread plays once when one tick carries more than one bolt o
 	profiles.R03 = profile({})
 	table.clear(calls)
 	bolt(3)
-	bolt(3)
+	bolt(3, true)
 	expectEq(count("R03", "ability"), 0, "legacy profile untouched")
 	profiles.R03 = nil
 end)
@@ -780,15 +799,15 @@ test("C02/C03/C04 schema 2: ability beats, hit status, fork only on a different 
 		Wiring.Step(0.5)
 	end
 	hit({ Type = "C02", Boosted = true })
-	expectEq(count("C02", "ability"), 1, "boosted")
+	expectEq(countIdx("C02", "ability", 1), 1, "boosted")
 	expectEq(count("C02", "status"), 1, "hit mark")
 	hit({ Type = "C02" })
-	expectEq(count("C02", "ability"), 1, "plain hit: none")
+	expectEq(countIdx("C02", "ability", 1), 1, "plain hit: none")
 	hit({ Type = "C03", Vs = 2 })
-	expectEq(find("C03", "ability").ctx.abilityIndex, 1)
+	expectEq(countIdx("C03", "ability", 1), 1)
 	expectEq(count("C03", "status"), 1)
 	hit({ Type = "C03" })
-	expectEq(count("C03", "ability"), 1, "no armour bonus: none")
+	expectEq(countIdx("C03", "ability", 1), 1, "no armour bonus: none")
 	hit({ Type = "C04", Lane = 1 })
 	hit({ Type = "C04", Lane = -1, SharedTarget = true })
 	expectEq(count("C04", "ability"), 0, "same target: no fork")
@@ -850,10 +869,10 @@ test("R01/R04/R05 schema 2: freeze+slow abilities, poison stack beat, beacon abi
 	end
 	hit({ Type = "R01", SlowUntil = now + 3, FrozenUntil = now + 0.6 })
 	expectEq(count("R01", "ability"), 2, "freeze ability[1] + slow ability[2]")
-	expectEq(count("R01", "status"), 2, "slow start + loop only (no freeze status)")
+	expectEq(count("R01", "status"), 1, "slow start only (no freeze status; the loop follows the 2.65 s start beat)")
 	hit({ Type = "R04", PoisonStacks = 2, PoisonUntil = now + 3 })
 	hit({ Type = "R04", PoisonStacks = 2, PoisonUntil = now + 3 })
-	expectEq(count("R04", "ability"), 1, "stack beat once per count")
+	expectEq(countIdx("R04", "ability", 2), 1, "stack beat once per count")
 	Wiring.Kill({ SpreadTo = 2, PoisonStacks = 2 }, { dead = enemies[1].part, receiver = { part = enemies[1].part } })
 	Wiring.Step(0.7)
 	expectEq(count("R04", "proc"), 1, "spread = ability[1] via proc")
@@ -893,7 +912,7 @@ test("C10/E03/E11 schema 2: root ability + stamp status, boss stopwatch stop, wi
 	Wiring.Step(0.1)
 	Wiring.Step(0.5)
 	expectEq(count("C10", "ability"), 1, "root = ability[1]")
-	expectEq(count("C10", "status"), 2, "stamp status start + loop")
+	expectEq(count("C10", "status"), 1, "stamp status start (the mark loop follows the root)")
 	Wiring.Record(shotRec("E11", { Reap = 4, Chunk = 80 }))
 	expectEq(count("E11", "windup"), 0, "no windup phase for schema 2")
 	expectEq(find("E11", "proc").ctx.abilityIndex, 2, "windup = ability[2]")
@@ -978,7 +997,7 @@ test("C05/C07/C11 schema 2: lock at launch, chain arc at the chained enemy, spla
 	end
 	Wiring.Shot({ Type = "C07", Id = 1, Distance = 5, Flight = 0.1, Boosted = true, ChainTo = 2 }, g)
 	Wiring.Step(0.2)
-	local arc = find("C07", "ability")
+	local arc = findIdx("C07", "ability", 1)
 	expectEq(arc.ctx.abilityIndex, 1, "arc = ability[1]")
 	expect(arc.ctx.cf == "chainCf" and arc.ctx.from ~= nil and arc.ctx.to ~= nil, "arc at the chain cf")
 	expect(arc.ctx.from == enemies[1].part and arc.ctx.to == enemies[1].part, "arc ends are enemy parts, never Vector3")
@@ -1027,24 +1046,24 @@ test(
 		g = { enemy = { part = victim.part, kind = "Grunt" }, flight = 0.1, dieSize = 4, impactCf = "I" }
 		Wiring.Shot({ Type = "R06", Id = 1, Distance = 5, Flight = 0.1, Hx = 1 }, g)
 		Wiring.Step(0.2)
-		expectEq(count("R06", "status"), 2, "start + held loop on the first Hx")
-		expectEq(count("R06", "ability"), 1, "stack_pop on the first Hx")
+		expectEq(count("R06", "status"), 1, "start on the first Hx (the hex row replaces the loop)")
+		expectEq(countIdx("R06", "ability", 1), 1, "stack_pop on the first Hx")
+		expectEq(countIdx("R06", "ability", 2), 1, "hex row for 1 stack")
 		Wiring.Shot({ Type = "R06", Id = 2, Distance = 5, Flight = 0.1, Hx = 2 }, g)
 		Wiring.Step(0.2)
-		expectEq(count("R06", "ability"), 2, "stack_pop when Hx rises")
-		expectEq(count("R06", "status"), 2, "no second start")
+		expectEq(countIdx("R06", "ability", 1), 2, "stack_pop when Hx rises")
+		expectEq(count("R06", "status"), 1, "no second start")
 		Wiring.Shot({ Type = "R06", Id = 3, Distance = 5, Flight = 0.1, Hx = 2 }, g)
 		Wiring.Step(0.2)
-		expectEq(count("R06", "ability"), 2, "no pop when Hx is unchanged")
+		expectEq(countIdx("R06", "ability", 1), 2, "no pop when Hx is unchanged")
 		Wiring.CancelEnemy(victim.part)
-		expectEq(cancelled("R06.status"), 1, "loop stopped on cancel")
-		expectEq(count("R06", "status"), 3, "stop beat on cancel")
+		expectEq(cancelled("R06.ability"), 2, "row replaced once, then stopped on cancel")
+		expectEq(count("R06", "status"), 2, "stop beat on cancel")
 		setup()
 		local at = { cf = "k", enemy = victim.part, localSeat = 1 }
-		expectEq(Wiring.Payout({ Tt = 5, Ts = 2 }, at), false, "other seat's payout is not drawn")
+		expectEq(Wiring.Payout({ Tt = 5, Ts = 2 }, at), true, "other seat's payout is drawn too")
 		expectEq(Wiring.Payout({}, at), false, "non-paying kill")
-		expectEq(Wiring.Payout({ Tt = 5, Ts = 1 }, at), true, "paying kill")
-		expectEq(Wiring.Payout({ Tt = 5, Ts = 1 }, at), false, "coalesced within 250 ms")
+		expectEq(Wiring.Payout({ Tt = 5, Ts = 1 }, at), false, "coalesced within 250 ms, any seat")
 		for i = 1, 8 do
 			clockNow = 0.3 * i
 			Wiring.Payout({ Tt = 5, Ts = 1 }, at)
@@ -1088,16 +1107,6 @@ test("the pending cap keeps event timers bounded and Clear leaves nothing behind
 	local c = Wiring.counts()
 	expectEq(c.pending + c.statuses + c.holds + c.sets, 0, "everything cleared")
 end)
-
-local function countIdx(id, phase, index)
-	local n = 0
-	for _, c in calls do
-		if c.id == id and c.phase == phase and c.ctx.abilityIndex == index then
-			n += 1
-		end
-	end
-	return n
-end
 
 test("E01/E12/E13/L03 schema 2: detonation + fill + telegraph, tether beats, mint payout + timer, L03 rows", function()
 	setup()
@@ -1146,6 +1155,7 @@ test("E01/E12/E13/L03 schema 2: detonation + fill + telegraph, tether beats, min
 	setup()
 	Wiring.Record({ Type = "E13", Id = 0, Cell = 3, Seat = 1, Mp = 40, MintAt = now + 10 })
 	expectEq(countIdx("E13", "proc", 1), 1, "payout = ability[1]")
+	expectEq(find("E13", "proc").ctx.badgeText, "+40", "payout label from the server Mp")
 	expectEq(count("E13", "status"), 3, "stop, then start + held loop")
 	Wiring.Step(9.4)
 	expectEq(countIdx("E13", "proc", 2), 0, "no telegraph yet")
@@ -1354,11 +1364,13 @@ test(
 		enemy(3)
 		Wiring.Record(shotRec("L09", { Nx = { 1, 2, 3 }, Nr = { 2 }, Ns = 0.2 }))
 		Wiring.Step(0.5)
-		expectEq(countIdx("L09", "proc", 1), 3, "web_form per strand (the Brute strand has no variant)")
+		expectEq(countIdx("L09", "proc", 1), 2, "web_form per normal strand")
+		expectEq(countIdx("L09", "proc", 6), 1, "web_form_thin on the strand to the Brute")
 		expectEq(count("L09", "form") + count("L09", "formThin") + count("L09", "aura"), 0, "no legacy phases")
 		expectEq(countIdx("L09", "status", nil), 6, "start + loop per member")
 		Wiring.Step(2)
-		expectEq(countIdx("L09", "proc", 2), 3, "ripple per strand")
+		expectEq(countIdx("L09", "proc", 2), 2, "ripple per normal strand")
+		expectEq(countIdx("L09", "proc", 7), 1, "ripple_thin on the Brute strand")
 		Wiring.CancelEnemy(enemies[1].part)
 		expectEq(count("L09", "unlink"), 0, "no legacy unlink")
 		-- L10: charge [2], proc [1] per neighbour, fan [3] per cell, trigger [4], lock status start / loop / stop
@@ -1409,6 +1421,7 @@ test(
 		expectEq(count("L11", "status"), 2, "buff start + held loop")
 		Wiring.Record({ Type = "L11", Id = 0, Cell = 3, Seat = 1, Va = 12 })
 		expectEq(countIdx("L11", "proc", 1), 1, "interest = ability[1]")
+		expectEq(find("L11", "proc").ctx.badgeText, "+12", "interest label from the server Va")
 		expectEq(count("L11", "accent"), 0, "no legacy accent")
 		-- S01 pierce = ability[1] per victim
 		enemy(1)
@@ -1496,7 +1509,7 @@ test("batch 12: crit heavy hit, C11 splash victims, C10 / C02 badge values, C04 
 	expectEq(find("C10", "ability").ctx.badgeText, "8%", "server chance in the badge")
 	setup()
 	land("C02", { Boosted = true, ProcFlat = 75 })
-	expectEq(find("C02", "ability").ctx.badgeText, "+75", "server flat value in the badge")
+	expectEq(findIdx("C02", "ability", 1).ctx.badgeText, "+75", "server flat value in the badge")
 	setup()
 	local rec = { Type = "C04", Id = 1, Distance = 5, Flight = 0.1, Lane = 1 }
 	local g = { enemy = { part = enemy(1).part, kind = "Grunt" }, flight = 0.1, dieSize = 4 }
@@ -1604,5 +1617,288 @@ test(
 		for _, id in { "M03", "M04", "M05" } do
 			profiles[id] = nil
 		end
+	end
+)
+
+-- Batch 13: the gap beats built in audit_cov/built_*.md ---------------------------------------------------------------------
+
+local function v2Stubs(ids)
+	local saved = {}
+	for _, id in ids do
+		saved[id] = profiles[id] or false
+		local p = table.clone(profiles[id] or {})
+		p.schema, p.beats = 2, p.beats or {}
+		profiles[id] = p
+	end
+	return function()
+		for id, old in saved do
+			profiles[id] = old or nil
+		end
+	end
+end
+
+local function fire(id, fields, kind, seat)
+	local e = enemy(1, kind)
+	local rec = shotRec(id, fields)
+	rec.Distance, rec.Seat = 5, seat or 1
+	local g = {
+		enemy = { part = e.part, kind = e.kind },
+		flight = 0.1,
+		dieSize = 4,
+		launchCf = "L",
+		impactCf = "I",
+		groundCf = "G",
+	}
+	Wiring.Shot(rec, g)
+	Wiring.Step(0.2)
+	return e
+end
+
+local function stageCount(id, stage)
+	local n = 0
+	for _, c in calls do
+		if c.id == id and c.phase == "status" and (c.ctx.statusStage or "start") == stage then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("batch 13: C06 / R01 slow loops start after the start beat, C10 keeps a capped mark after the root", function()
+	setup()
+	local restore = v2Stubs({ "C06", "C10", "R01" })
+	local e = fire("C06", { SlowUntil = now + 4 })
+	expectEq(stageCount("C06", "start"), 1, "start beat on first sight")
+	expectEq(stageCount("C06", "loop"), 0, "loop waits for the 1.75 s start beat")
+	Wiring.Step(1.7)
+	expectEq(stageCount("C06", "loop"), 0, "still inside the start beat")
+	Wiring.Step(0.1)
+	expectEq(stageCount("C06", "loop"), 1, "loop after the start beat")
+	Wiring.CancelEnemy(e.part)
+	expectEq(cancelled("C06.status"), 1, "the loop ends with the enemy")
+	setup()
+	fire("R01", { SlowUntil = now + 1.5 })
+	Wiring.Step(3)
+	expectEq(stageCount("R01", "loop"), 0, "a slow shorter than the 2.65 s start beat never loops")
+	expectEq(stageCount("R01", "stop"), 1, "stop beat at the stamp")
+	setup()
+	local mark = fire("C10", { Rt = now + 2 })
+	expectEq(stageCount("C10", "start"), 1, "root start")
+	expectEq(stageCount("C10", "loop"), 0, "no loop while rooted")
+	Wiring.Step(2)
+	expectEq(stageCount("C10", "stop"), 1, "root stop")
+	expectEq(stageCount("C10", "loop"), 1, "mark loop after the root")
+	local loop
+	for _, c in calls do
+		if c.id == "C10" and c.ctx.statusStage == "loop" then
+			loop = c
+		end
+	end
+	expectEq(loop.ctx.holdS, 10, "10 s cap")
+	Wiring.CancelEnemy(mark.part)
+	expectEq(cancelled("C10.status"), 1, "mark cancelled on death")
+	restore()
+end)
+
+test(
+	"batch 13: R04 / R06 hold one stack row (never status.loop), pop on a drop, boss rows, stop with the enemy",
+	function()
+		setup()
+		local restore = v2Stubs({ "R04", "R06" })
+		local e = fire("R04", { PoisonStacks = 2, PoisonUntil = now + 3 })
+		expectEq(stageCount("R04", "loop"), 0, "no status.loop")
+		expectEq(countIdx("R04", "ability", 4), 1, "row for 2 stacks = ability[2 + n]")
+		local g = { enemy = { part = e.part, kind = "Grunt" }, flight = 0.1, dieSize = 4 }
+		local function hit(stacks)
+			Wiring.Shot(shotRec("R04", { PoisonStacks = stacks, PoisonUntil = now + 3, Distance = 5 }), g)
+			Wiring.Step(0.2)
+		end
+		hit(3)
+		expectEq(countIdx("R04", "ability", 5), 1, "row replaced on a count change")
+		expectEq(cancelled("R04.ability"), 1, "old row stopped")
+		hit(2)
+		expectEq(countIdx("R04", "ability", 13), 1, "pop of the lost slot 3 = ability[10 + 3]")
+		Wiring.Step(3.5)
+		expectEq(Wiring.counts().statuses, 0, "row and status gone with the poison")
+		setup()
+		fire("R04", { PoisonStacks = 1, PoisonUntil = now + 3 }, "Boss")
+		expectEq(countIdx("R04", "ability", 7), 1, "boss row = ability[6 + n]")
+		setup()
+		local hex = fire("R06", { Hx = 2 })
+		expectEq(stageCount("R06", "loop"), 0, "no status.loop")
+		expectEq(countIdx("R06", "ability", 3), 1, "hex row = ability[1 + n]")
+		Wiring.Shot(
+			shotRec("R06", { Hx = 3, Distance = 5 }),
+			{ enemy = { part = hex.part, kind = "Grunt" }, flight = 0.1, dieSize = 4 }
+		)
+		Wiring.Step(0.2)
+		expectEq(countIdx("R06", "ability", 4), 1, "row replaced on a count change")
+		expectEq(cancelled("R06.ability"), 1, "old row stopped")
+		Wiring.CancelEnemy(hex.part)
+		expectEq(cancelled("R06.ability"), 2, "row stopped with the enemy")
+		expectEq(stageCount("R06", "stop"), 1, "stop beat")
+		setup()
+		fire("R06", { Hx = 1 }, "Boss")
+		expectEq(countIdx("R06", "ability", 5), 1, "boss row = ability[4 + n]")
+		restore()
+	end
+)
+
+test(
+	"batch 13: launch extras (fire_special, M01 pulse, M03 decree, L06 gems) and hit extras (M03 boss, L06 gem, C09 settle)",
+	function()
+		setup()
+		local restore = v2Stubs({ "C02", "C03", "C07", "C08", "C09", "M01", "M03", "L06" })
+		profiles.C03.bonusText = function(m)
+			return "+" .. m
+		end
+		profiles.C08.badgeText = function(v)
+			return "x" .. tostring(v)
+		end
+		local function launches(id, index)
+			local n = 0
+			for _, c in calls do
+				if c.id == id and c.phase == "ability" and c.ctx.abilityIndex == index and c.ctx.cf == "L" then
+					n += 1
+				end
+			end
+			return n
+		end
+		fire("C02", {})
+		expectEq(launches("C02", 2), 0, "plain C02 shot: no telegraph")
+		fire("C02", { Boosted = true })
+		expectEq(launches("C02", 2), 1, "C02 boosted telegraph at the muzzle")
+		fire("C03", { Vs = 1.5, Ar = true })
+		expectEq(launches("C03", 2), 1, "C03 armoured")
+		fire("C07", { Boosted = true })
+		expectEq(launches("C07", 2), 1, "C07 boosted")
+		fire("C08", {})
+		expectEq(launches("C08", 1), 0, "C08 on a Grunt: none")
+		fire("C08", {}, "Brute")
+		fire("C08", { Hv = true })
+		expectEq(launches("C08", 1), 2, "C08 Brute and Hv")
+		fire("M03", { Bm = 1.2 })
+		expectEq(launches("M03", 10), 1, "M03 decree pulse")
+		expectEq(countIdx("M03", "ability", 9), 0, "no boss_extra on a normal hit")
+		fire("M03", { Bm = 1.2 }, "Boss")
+		expectEq(countIdx("M03", "ability", 9), 1, "boss_extra beside hit.boss")
+		fire("M01", { Sg = true })
+		expectEq(launches("M01", 6), 1, "M01 pulse on the server Sg flag")
+		fire("M01", {})
+		expectEq(launches("M01", 6), 1, "no flag, no pulse")
+		setup()
+		for _ = 1, 6 do
+			fire("L06", {})
+		end
+		expectEq(countIdx("L06", "ability", 12), 2, "gem 1 fires again on the 6th shot")
+		expectEq(countIdx("L06", "ability", 15), 1, "gem 2")
+		expectEq(countIdx("L06", "ability", 24), 1, "gem 5")
+		expectEq(countIdx("L06", "ability", 14), 2, "gem_hit_1 follows gem 1 at the landing")
+		expectEq(countIdx("L06", "ability", 26), 1, "gem_hit_5")
+		setup()
+		fire("C09", { Wg = 2 })
+		expectEq(countIdx("C09", "ability", 1), 1, "roll readout")
+		local settle
+		for _, c in calls do
+			if c.id == "C09" and c.ctx.abilityIndex == 2 then
+				settle = c
+			end
+		end
+		expect(settle ~= nil and settle.ctx.cf == "L", "settle at the die's top face")
+		restore()
+	end
+)
+
+test("batch 13: L08 heavy / boss impact and summon, M02 boost_up, L09 thin strands, L01 boss slow", function()
+	setup()
+	local restore = v2Stubs({ "M02", "L09", "L01" })
+	fire("L08", {}, "Brute")
+	fire("L08", {}, "Boss")
+	fire("L08", {})
+	expectEq(count("L08", "impact_heavy"), 1, "Brute")
+	expectEq(count("L08", "impact_boss"), 1, "Boss")
+	expectEq(count("L08", "impact"), 1, "Grunt")
+	Wiring.Board(1, board({}), { arena = "Solo" })
+	Wiring.Board(1, board({ [3] = "L08" }), { arena = "Solo" })
+	expectEq(count("L08", "summon"), 1, "seedling on a fresh die")
+	Wiring.Board(1, board({ [3] = "L08", [4] = "L08" }), { arena = "Solo" })
+	expectEq(count("L08", "summon"), 2, "and on the next new one only")
+	setup()
+	fire("M02", { Ecl = true })
+	fire("M02", { Ecl = true, Eb = 0.25 }, "Boss")
+	expectEq(countIdx("M02", "ability", 4), 1, "boost_up")
+	expectEq(countIdx("M02", "ability", 5), 1, "boost_up_boss")
+	setup()
+	enemy(1)
+	enemy(2, "Brute")
+	enemy(3)
+	Wiring.Record(shotRec("L09", { Nx = { 1, 2, 3 }, Nr = { 2 }, Ns = 0.2 }))
+	Wiring.Step(0.5)
+	expectEq(countIdx("L09", "proc", 6), 1, "thin web_form strand to the Brute")
+	expectEq(countIdx("L09", "proc", 1), 2, "normal strands")
+	Wiring.Step(2)
+	expectEq(countIdx("L09", "proc", 7), 1, "thin ripple")
+	expectEq(countIdx("L09", "proc", 2), 2, "normal ripples")
+	setup()
+	enemy(1, "Boss")
+	enemy(2)
+	local slows = { { id = 1, slowFraction = 0.3, statusMs = 4000 }, { id = 2, slowFraction = 0.3, statusMs = 4000 } }
+	Wiring.Marker({ Type = "L01", Id = 0, Rf = { t = now, radius = 10, Sl = slows } }, { cf = "c", dieSize = 4 })
+	expectEq(countIdx("L01", "proc", 5), 1, "slow_boss on the Boss")
+	expectEq(countIdx("L01", "proc", 6), 1, "held slow_boss_loop")
+	expectEq(count("L01", "status"), 1, "normal slow start on the Grunt only")
+	Wiring.CancelEnemy(enemies[1].part)
+	expectEq(cancelled("L01.proc"), 1, "boss loop ends with the enemy")
+	restore()
+end)
+
+test(
+	"batch 13: E03 fill / telegraph cycle, E13 mint badge, L10 cycle_fill, M04 tint + afterglow end, M05 receiver",
+	function()
+		setup()
+		local restore = v2Stubs({ "E03", "E13", "L10", "M04", "M05" })
+		Wiring.Board(1, board({}), { arena = "Solo" })
+		Wiring.Board(1, board({ [3] = "E03" }), { arena = "Solo" })
+		expectEq(countIdx("E03", "proc", 2), 1, "fill from the summon")
+		Wiring.Step(2)
+		enemy(1)
+		Wiring.Record({ Type = "E03", Id = 0, Cell = 3, Seat = 1, PullIds = { 1 } })
+		expectEq(countIdx("E03", "proc", 2), 2, "the pull restarts the fill")
+		Wiring.Step(4.4)
+		expectEq(countIdx("E03", "proc", 3), 0, "a replaced cycle never plays its telegraph")
+		Wiring.Step(2)
+		expectEq(countIdx("E03", "proc", 3), 1, "telegraph 0.4 s before the next pull")
+		setup()
+		Wiring.Board(1, board({ [3] = "E13", [4] = "E13" }), { arena = "Solo" })
+		expectEq(countIdx("E13", "proc", 4), 2, "two Mints: two filled slots on each")
+		Wiring.Board(1, board({ [3] = "E13", [4] = "E13", [5] = "E13", [6] = "E13" }), { arena = "Solo" })
+		expectEq(countIdx("E13", "proc", 5), 4, "capped at three slots")
+		Wiring.Board(1, board({ [3] = "E13" }), { arena = "Solo" })
+		expectEq(countIdx("E13", "proc", 3), 1, "one Mint")
+		setup()
+		Wiring.Record({ Type = "L10", Id = 0, Cell = 3, Seat = 1, Pr = { t = now + 0.5, cells = { 4 } } })
+		Wiring.Step(0.6)
+		expectEq(countIdx("L10", "proc", 5), 1, "cycle_fill from the trigger")
+		Wiring.Record({ Type = "L10", Id = 0, Cell = 3, Seat = 1, Pq = now + 1.0 })
+		Wiring.Step(0.5)
+		expectEq(cancelled("L10.proc"), 1, "fill held until the charge")
+		expectEq(countIdx("L10", "proc", 2), 1, "charge")
+		setup()
+		Wiring.Record({ Type = "M04", Id = 0, Cell = 3, Seat = 1, Hq = { Cells = { 4 }, Seat = 1 } })
+		expectEq(countIdx("M04", "proc", 11), 1, "Co-op merge tint")
+		Wiring.Step(4)
+		expectEq(countIdx("M04", "proc", 13), 1, "Co-op afterglow end")
+		setup()
+		Wiring.Record({ Type = "M04", Id = 0, Cell = 3, Seat = 1, Hq = { Cells = { 4 }, Seat = 2 } })
+		expectEq(countIdx("M04", "proc", 11), 0, "no tint in Duel")
+		Wiring.Step(4)
+		expectEq(countIdx("M04", "proc", 12), 1, "Duel afterglow end")
+		setup()
+		Wiring.Board(1, board({}), { arena = "Duel", own = true })
+		Wiring.Record({ Type = "M05", Id = 0, Cell = 3, Seat = 2, Mr = { Seat = 1, Grunts = 1 } })
+		expectEq(countIdx("M05", "proc", 6), 1, "receiver juice on the raided client")
+		Wiring.Record({ Type = "M05", Id = 0, Cell = 3, Seat = 1, Mr = { Seat = 2, Grunts = 1 } })
+		expectEq(countIdx("M05", "proc", 6), 1, "not on the raider")
+		restore()
 	end
 )

@@ -218,7 +218,7 @@ test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and t
 	expectEq(tiles[5].Cycle[1].Text, "0.1%", "boss die chance")
 	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per tablet")
 	expect(string.find(tiles[4].Tip.Rows[1].Text, "Wave 1+", 1, true) ~= nil, "tip row text")
-	expect(string.find(tiles[4].Tip.Rows[1].Text, "max 30%", 1, true) ~= nil, "tip row cap")
+	expect(string.find(tiles[4].Tip.Rows[1].Text, "30% CAP", 1, true) ~= nil, "tip row cap")
 	expectEq(tiles[1].Tip.Title, "GOLD", "gold is first")
 	expectEq(tiles[2].Label, "GEMS", "then gems")
 	expectEq(tiles[3].Label, "XP", "then xp")
@@ -231,7 +231,11 @@ test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and t
 	expect(string.find(sched[2].Tip.Rows[1].Text, "Waves 1-35", 1, true) ~= nil, "gems: first band")
 	expect(string.find(sched[2].Tip.Rows[2].Text, "boss +60", 1, true) ~= nil, "gems: second band")
 	expect(string.find(sched[1].Tip.Rows[1].Text, "boss +45", 1, true) ~= nil, "gold = gems x 1.5")
-	expect(string.find(sched[2].Tip.Rows[3].Text, "112+ x2", 1, true) ~= nil, "tier multiplier")
+	expect(
+		string.find(sched[2].Tip.Rows[3].Text, "Wave 112+: regular +0", 1, true) ~= nil
+			and string.find(sched[2].Tip.Rows[3].Text, "boss +120", 1, true) ~= nil,
+		"a line per tier, multiplied"
+	)
 end)
 
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()

@@ -51,6 +51,7 @@ Layers.KINDS = table.freeze({
 	decal = true, -- decal / light / badge / screen: LayerFx (schema-2 profiles, DiceVfxLogic.toPhase)
 	light = true,
 	badge = true,
+	label = true, -- schema-2 "text" kind (the old "text" kind is the host damage-number label)
 	screen = true,
 })
 Layers.MAX_SIMPLE = 6 -- mesh + beam + trail + text + status + highlight entries per phase
@@ -236,8 +237,8 @@ function Layers.validate(layer: Layer): string?
 		if kind == "beam" then
 			return validBeamExtras(layer)
 		end
-	elseif kind == "decal" or kind == "light" or kind == "badge" or kind == "screen" then
-		local keys = { decal = "size", light = "brightness", badge = "size", screen = "tint" }
+	elseif kind == "decal" or kind == "light" or kind == "badge" or kind == "label" or kind == "screen" then
+		local keys = { decal = "size", light = "brightness", badge = "size", label = "size", screen = "tint" }
 		if layer.color == nil or not validKeys(layer[keys[kind]]) then
 			return kind .. " needs color and " .. keys[kind] .. " keys"
 		end
@@ -617,7 +618,7 @@ function Layers.build(layer: Layer, ctx: any, k: number, reduced: boolean): Runt
 		return buildStatus(layer, ctx, k, reduced)
 	elseif kind == "highlight" then
 		return buildHighlight(layer, ctx, reduced)
-	elseif kind == "decal" or kind == "light" or kind == "badge" or kind == "screen" then
+	elseif kind == "decal" or kind == "light" or kind == "badge" or kind == "label" or kind == "screen" then
 		return (require(script.Parent.LayerFx) :: any)[kind](layer, ctx, k, reduced)
 	end
 	return nil

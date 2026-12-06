@@ -65,7 +65,7 @@ local ART = { -- product art per ShopLogic ART key
 	RandomDieMythic = BagSprites.RandomDieMythic,
 	RandomDieSecret = BagSprites.RandomDieSecret,
 }
-local BULLET = { Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, Chest = Q.IconChest }
+local BULLET = { Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, RollPotion = BagSprites.PotionRoll, Chest = Q.IconChest }
 local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle1, -0.85, -0.6, 20 },
 	{ Q.Sparkle2, 0.85, -0.65, 20 },
@@ -77,7 +77,7 @@ local SPARKS = { -- x / y in art half sizes from its centre, box
 -- { sprite, dx, dy from the art centre (design px), box, rotation, z }; later entries draw on top at equal z.
 local STARTER_PILE = {
 	{ Sprites.Dice.Gravity, -92, -20, 66, -12, 26 },
-	{ Q.Potion, 96, -14, 56, 10, 26 },
+	{ BagSprites.PotionRoll, 96, -14, 56, 10, 26 },
 	{ ShopSprites.ChestOpenGems, 0, -4, 128, 0, 27 }, -- the gem-pack art, not the old chest icon
 	{ ICON.Gold, -112, 50, 30, -20, 28 },
 	{ ICON.Gold, -84, 56, 36, 10, 29 },
@@ -303,9 +303,11 @@ function View:_drawHero(L, item, y: number)
 		glow(panel, glowKey(item.Art, "GlowLegendary"), artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8)), 25)
 	end
 	if ART[item.Art] and item.Art ~= "HeroArt" then
-		if ART[item.Extra] then -- a bundle: its tablet and its random die side by side
-			pic(panel, ART[item.Art], artCx - 62 * fx, cy + 2, 150 * fx, 150, 26, "Art")
-			pic(panel, ART[item.Extra], artCx + 70 * fx, cy + 2, 140 * fx, 140, 27, "Art2")
+		if ART[item.Extra] then -- a bundle: the random die centred, its tablets tucked close around it
+			for _, o in { { -88, -26 }, { -78, 46 }, { 88, 20 } } do
+				pic(panel, ART[item.Art], artCx + o[1] * fx, cy + o[2], 74 * fx, 74, 26, "Art")
+			end
+			pic(panel, ART[item.Extra], artCx, cy + 2, 150 * fx, 150, 27, "Art2")
 		else
 			art(panel, ART[item.Art], item.Pile, artCx, cy + 2, 300 * fx, 150, 26)
 		end
