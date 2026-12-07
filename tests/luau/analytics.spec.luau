@@ -178,6 +178,17 @@ test("Client keys: only the allowlist opens a step", function()
 	expectEq(calls[1].args[1], "Shop", "funnel")
 end)
 
+test("Tutorial funnel: the server opens it, two client moments join it, the run start closes it", function()
+	fake()
+	local S = Analytics.Steps.Tutorial
+	expect(Analytics.Funnel(player, "Tutorial", S.RollDone), "roll done opens a traversal")
+	expect(Analytics.Client(player, "TutorialRevealClosed"), "reveal closed joins it")
+	expect(Analytics.Client(player, "TutorialPlayOpened"), "play opened joins it")
+	expect(Analytics.Funnel(player, "Tutorial", S.RunStarted), "run started closes it")
+	expectEq(calls[1].args[2], calls[4].args[2], "one traversal id")
+	expectEq(calls[4].args[4], "RunStarted", "last step name")
+end)
+
 test("Funnel: a client cannot restart a funnel opened less than 10 s ago", function()
 	fake()
 	expect(Analytics.Client(player, "ShopOpened"), "first")

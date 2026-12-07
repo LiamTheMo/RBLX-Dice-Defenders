@@ -245,6 +245,9 @@ function Play.new(parent, deps)
 		render()
 		shell:Open()
 		settleRoad()
+		if NetClient.LastMeta and NetClient.LastMeta.Tutorial then
+			NetClient.Report("TutorialPlayOpened")
+		end
 		hud:SetBagMode(true, "Play")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

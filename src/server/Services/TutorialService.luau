@@ -29,6 +29,7 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 			Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
 			if profile.Tutorial and profile.Tutorial.Stage == "Play" then
 				Analytics.Onboarding(player, Analytics.Onboard.StarterDiceDone)
+				Analytics.Funnel(player, Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.RollDone)
 			end
 		elseif action == "Continue" then
 			Analytics.TutorialRewardReady(player, profile)

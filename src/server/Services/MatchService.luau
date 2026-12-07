@@ -719,6 +719,7 @@ local function startMatch(player, partner): (boolean, string?)
 		local memberProfile = ProfileService.Get(member)
 		if memberProfile and memberProfile.Tutorial and memberProfile.Tutorial.Stage == "Play" then
 			Analytics.Onboarding(member, Analytics.Onboard.FirstMatchStarted)
+			Analytics.Funnel(member, Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.RunStarted)
 		end
 	end
 	return true, nil

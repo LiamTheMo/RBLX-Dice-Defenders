@@ -70,6 +70,7 @@ local FUNNELS = {
 	Roll = { "Opened", "Bought", "EpicPlus", "LegendaryPlus" },
 	Login = { "Offered", "Claimed" },
 	Waves = { "Wave10", "Wave30", "Wave50", "Wave70" }, -- post-tutorial wave milestones (the one world); see MatchService.tick
+	Tutorial = { "RollDone", "RevealClosed", "PlayOpened", "RunStarted" }, -- where new players stall between the starter roll and the first run
 }
 local ONBOARDING = {
 	"Joined",
@@ -104,6 +105,8 @@ local CLIENT = {
 	ShopOpened = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Opened },
 	ShopPrompted = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Prompted }, -- a Robux product prompt was shown
 	RollOpened = { Analytics.Funnels.Roll, Analytics.Steps.Roll.Opened },
+	TutorialRevealClosed = { Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.RevealClosed },
+	TutorialPlayOpened = { Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.PlayOpened },
 }
 Analytics.ClientKeys = indexOf((function()
 	local keys = {}

@@ -190,6 +190,9 @@ function Roll.new(parent, deps)
 				RollRevealView.Show(shell.Bag, results, {
 					reduced = SettingsLogic.get("reducedMotion") == true,
 					onClose = function() -- every rolled die scatters over the screen and floats into the Bag
+						if a.result.Pool == "Tutorial" then
+							NetClient.Report("TutorialRevealClosed")
+						end
 						if deps.fly then
 							local groups = {}
 							for _, r in results do
