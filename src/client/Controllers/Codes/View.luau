@@ -26,9 +26,10 @@ local TONE = {
 	Info = UiKit.WHITE,
 	Error = Color3.fromRGB(255, 99, 99),
 	Success = UiKit.GREEN,
+	Warn = Color3.fromRGB(255, 214, 64),
 }
 local FIELD_RIM = Color3.fromRGB(205, 199, 214) -- mockup rim (215,209,225) outside, (128,119,138) at the inner edge
-local FIELD_TONE = { Default = FIELD_RIM, Error = TONE.Error, Success = TONE.Success }
+local FIELD_TONE = { Default = FIELD_RIM, Error = TONE.Error, Success = TONE.Success, Warn = TONE.Warn }
 local FREDOKA = "rbxasset://fonts/families/FredokaOne.json"
 local PLACEHOLDER_FONT = Font.new(FREDOKA, Enum.FontWeight.Regular, Enum.FontStyle.Italic)
 local TEXT_FONT = Font.new(FREDOKA, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
@@ -61,7 +62,7 @@ local SHARDS = {
 local CAPTION_SIZE = Parts.fitSize(CAPTION, 631, 100, 20)
 local STATUS_FONT = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.SemiBold)
 local STATUS_REF_W = 567 -- the mockup line is 545 wide; built ink measured 4% small
-local BADGE = { Info = ART.InfoBadge, Success = Shared.Check, Error = Shared.Close }
+local BADGE = { Info = ART.InfoBadge, Success = Shared.Check, Error = Shared.Close, Warn = ART.InfoBadge }
 
 local View = {}
 View.__index = View
@@ -171,6 +172,23 @@ function View.new(slot)
 	}, field)
 	make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_PAD), PaddingRight = UDim.new(0, TEXT_PAD) }, box)
 	local textW = FIELD_W - 2 * TEXT_PAD
+	-- A result shown in the field itself: covers the typed code until it is cleared (a timer, or the player typing again).
+	local note = make("TextLabel", {
+		Name = "Note",
+		BackgroundTransparency = 1,
+		Visible = false,
+		FontFace = TEXT_FONT,
+		TextSize = TEXT_SIZE,
+		TextColor3 = TONE.Error,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.None,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(FIELD_W, FIELD_H),
+		ZIndex = Z + 3,
+	}, field)
+	make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_PAD), PaddingRight = UDim.new(0, TEXT_PAD) }, note)
+	self._note, self._noteW = note, textW
 	-- Unfocused overflow ends in "..."; while typing the box clips and follows the cursor instead (AtEnd would hide the caret's end).
 	table.insert(
 		conns,
@@ -300,7 +318,19 @@ function View:SetMessage(text: string?, tone: string?)
 	self._badge.Size = UDim2.fromOffset(44, 44 * b.Size.Y / b.Size.X)
 end
 
--- Field rim tone: Default / Error / Success.
+-- nil text = back to the typed code; otherwise the message replaces what the field shows (the typed code is kept underneath).
+function View:SetFieldText(text: string?, tone: string?)
+	local note = self._note
+	note.Visible = text ~= nil
+	self.Box.TextTransparency = if text ~= nil then 1 else 0
+	if text then
+		note.Text = text
+		note.TextColor3 = TONE[tone or "Error"] or TONE.Error
+		note.TextSize = Parts.fitSize(text, self._noteW * 0.95, TEXT_SIZE, TEXT_MIN)
+	end
+end
+
+-- Field rim tone: Default / Error / Success / Warn.
 function View:SetField(tone: string)
 	self._fieldRim.Color = FIELD_TONE[tone] or FIELD_RIM
 end

@@ -118,6 +118,41 @@ function ShopService.FireClaim(player: Player, milestone, bundle)
 	end)
 end
 
+-- What a profile holds that a grant can raise: Gold, Gems, item counts and each die's copies (an unowned die = 0, a new one = 1+).
+function ShopService.Holdings(profile)
+	local dice = {}
+	for id, die in profile.Dice do
+		dice[id] = die.Copies + 1
+	end
+	return { Gold = profile.Gold, Gems = profile.Gems, Items = table.clone(profile.Items), Dice = dice }
+end
+
+-- Plays the reward fly-in for whatever the profile gained since `before` (ShopService.Holdings): quests, the daily gift, codes
+-- and gem / gold shop buys all go through this, so every gain scatters into the HUD the same way.
+function ShopService.FireGain(player: Player, profile, before)
+	local bundle = { Dice = {}, Items = {} }
+	for _, key in { "Gold", "Gems" } do
+		local gain = profile[key] - before[key]
+		if gain > 0 then
+			bundle[key] = gain
+		end
+	end
+	for id, count in profile.Items do
+		local gain = count - (before.Items[id] or 0)
+		if gain > 0 then
+			bundle.Items[id] = gain
+		end
+	end
+	for id, die in profile.Dice do
+		if die.Copies + 1 > (before.Dice[id] or 0) then
+			bundle.Dice[id] = true
+		end
+	end
+	if bundle.Gold or bundle.Gems or next(bundle.Items) or next(bundle.Dice) then
+		ShopService.FireClaim(player, { Id = "gain" }, bundle)
+	end
+end
+
 function ShopService.StudioGrant(player: Player, offerId: string): string
 	if not RunService:IsStudio() then
 		error("ShopService.StudioGrant is Studio-only")

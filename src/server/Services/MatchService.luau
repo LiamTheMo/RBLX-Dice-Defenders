@@ -1050,6 +1050,7 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 	if profile == nil then
 		return false, "NotLoaded"
 	end
+	local holdings = ShopService.Holdings(profile)
 	local before = Analytics.Snap(profile)
 	local ok, code, paid = Claims.Claim(profile, id, os.time())
 	if ok then
@@ -1072,18 +1073,17 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 		if kind == "Login" then
 			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
 		end
-		if paid and kind == "Quest" then -- a Daily / Weekly bonus: a random die flies in, a potion is a notice
-			if paid.Die then
-				ShopService.FireClaim(player, { Id = id }, { Dice = { [paid.Die] = 1 } })
-			elseif paid.Potion then
-				local name = if paid.Potion == "RollPotion" then "Roll Potion" else "Tablet Potion"
-				Net.Fire("Notice", player, { Text = string.format("Bonus! %d min %s", paid.Seconds // 60, name) })
-			end
-		elseif paid then
+		if paid and kind == "Quest" and paid.Potion then -- a Daily / Weekly bonus potion is a notice
+			local name = if paid.Potion == "RollPotion" then "Roll Potion" else "Tablet Potion"
+			Net.Fire("Notice", player, { Text = string.format("Bonus! %d min %s", paid.Seconds // 60, name) })
+		end
+		if paid and kind ~= "Quest" then -- a paid bundle (random dice resolved): the same fly-in as a purchase
 			local random = if kind == "Login"
 				then Daily.Days[profile.Login.Streak].Random
 				else (Milestones.ById[id] or RankRewards.ById[id]).Random
 			ShopService.FireClaim(player, { Id = id, Random = random }, paid)
+		else -- quests and the plain daily gift: whatever the profile gained
+			ShopService.FireGain(player, profile, holdings)
 		end
 		ProfileService.MarkChanged(player)
 	end
@@ -1186,8 +1186,10 @@ local function handleBuy(player: Player, offerId: string): (boolean, string?)
 		return false, "NotLoaded"
 	end
 	local before = Analytics.Snap(profile)
+	local holdings = ShopService.Holdings(profile)
 	local ok, code = Shop.Buy(profile, offerId)
 	if ok then
+		ShopService.FireGain(player, profile, holdings)
 		local offer = ShopConfig.ById[offerId]
 		Analytics.Settle(player, profile, before, Analytics.Reason.ShopBuy, { sku = offerId })
 		Analytics.Funnel(

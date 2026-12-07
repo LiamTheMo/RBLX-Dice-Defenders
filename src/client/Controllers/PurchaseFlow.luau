@@ -1,7 +1,8 @@
 -- What a Robux purchase looks like: the server's PurchaseFx event (what the receipt granted) plays, in order,
 --   1. the cutscene, if the offer has one (a random die: the roll cutscene all the way through to the "YOU ROLLED" popup),
 --   2. THEN the reward icons floating into the HUD (coins / gems into their pills, dice and items into the Bag button).
--- Rule: any bundle that has a cutscene plays it before the icons; purchases queue so two never overlap.
+-- Rule: any bundle that has a cutscene plays it before the icons, and cutscenes queue so two never overlap; a bundle without one
+-- flies at once, alongside whatever is already flying.
 -- PurchaseFlow.start({ closeMenus = () -> (), hideUi = (hidden) -> (), target = (kind: "Coin"|"Gem"|"Xp"|"Bag") -> GuiObject?,
 --                      revealParent = () -> Instance })
 
@@ -116,8 +117,15 @@ end
 
 function PurchaseFlow.start(deps)
 	return NetClient.PurchaseFx:Connect(function(payload)
-		table.insert(queue, payload)
-		pump(deps)
+		local cutscene = type(payload.Roll) == "table"
+			and type(payload.Roll.Results) == "table"
+			and #payload.Roll.Results > 0
+		if cutscene then -- a roll cutscene is one at a time; every plain reward just plays the moment it is claimed
+			table.insert(queue, payload)
+			pump(deps)
+		else
+			RewardFx.Fly({ Groups = groupsOf(payload, deps), OnCue = UiSounds.RewardCue })
+		end
 	end)
 end
 

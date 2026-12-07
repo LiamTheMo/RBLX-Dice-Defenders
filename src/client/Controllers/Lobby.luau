@@ -274,6 +274,21 @@ local function renderProfile(snap)
 	end
 end
 
+-- The HUD piece reward icons fly into (RewardFx / PurchaseFlow).
+local function fxTarget(kind: string): GuiObject?
+	local hud = ui and ui.LobbyHud
+	if not hud then
+		return nil
+	elseif kind == "Coin" then
+		return hud.GoldLabel.Parent
+	elseif kind == "Gem" then
+		return hud.GemLabel.Parent
+	elseif kind == "Xp" then
+		return hud.XpBar
+	end
+	return hud.Buttons.Bag
+end
+
 local function renderState(snap)
 	local phase = snap.Phase
 	local active = phase == "Lobby" or phase == "Ended"
@@ -296,9 +311,8 @@ local function renderMeta()
 	local meta = NetClient.LastMeta
 	ui.LobbyHud:SetDeck(meta and meta.Deck)
 	if meta then
-		ui.LobbyHud:SetGems(
-			meta.Gems + (if meta.Tutorial and meta.Tutorial.Stage == "Roll" then meta.Tutorial.Gems else 0)
-		)
+		local gems = meta.Gems + (if meta.Tutorial and meta.Tutorial.Stage == "Roll" then meta.Tutorial.Gems else 0)
+		ui.LobbyHud:SetGems(gems)
 		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
 		ui.LobbyHud:SetRating(meta.Rating)
 	end
@@ -306,21 +320,6 @@ local function renderMeta()
 	if NetClient.Last then
 		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
 	end
-end
-
--- The HUD piece reward icons fly into (RewardFx / PurchaseFlow).
-local function fxTarget(kind: string): GuiObject?
-	local hud = ui and ui.LobbyHud
-	if not hud then
-		return nil
-	elseif kind == "Coin" then
-		return hud.GoldLabel.Parent
-	elseif kind == "Gem" then
-		return hud.GemLabel.Parent
-	elseif kind == "Xp" then
-		return hud.XpBar
-	end
-	return hud.Buttons.Bag
 end
 
 local tutorialCache = {}
@@ -412,7 +411,16 @@ local function build()
 	ui.Bag = Bag.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.QuestLog = QuestLog.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Play = Play.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
-	ui.Roll = Roll.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Roll = Roll.new(ui.Root, {
+		hud = ui.LobbyHud,
+		toast = toast,
+		fly = function(groups)
+			for _, g in groups do
+				g.Target = fxTarget("Bag")
+			end
+			RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+		end,
+	})
 	ui.Shop = Shop.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Daily = Daily.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })

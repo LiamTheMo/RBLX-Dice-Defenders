@@ -186,11 +186,19 @@ function Roll.new(parent, deps)
 				deps.toast(RollLogic.resultToast(a.result.Results))
 				view:SetRolling(nil)
 				render()
-				RollRevealView.Show(
-					shell.Bag,
-					a.result.Results,
-					{ reduced = SettingsLogic.get("reducedMotion") == true }
-				)
+				local results = a.result.Results
+				RollRevealView.Show(shell.Bag, results, {
+					reduced = SettingsLogic.get("reducedMotion") == true,
+					onClose = function() -- every rolled die scatters over the screen and floats into the Bag
+						if deps.fly then
+							local groups = {}
+							for _, r in results do
+								table.insert(groups, { Kind = "Die", Id = r.Id, Scatter = true })
+							end
+							deps.fly(groups)
+						end
+					end,
+				})
 			elseif a.show == "idle" then
 				if not a.settle then -- a settle follows the reveal: the director is still fading back in
 					endCut() -- error / timeout / stale: restore under the existing toast

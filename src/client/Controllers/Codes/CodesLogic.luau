@@ -12,24 +12,32 @@ CodesLogic.MESSAGE_SECONDS = 3 -- how long a result message replaces the caption
 CodesLogic.FREE_FAILURES, CodesLogic.LOCK_SECONDS, CodesLogic.MAX_LOCK_SECONDS = 5, 15, 600
 
 export type Mode = "Disabled" | "Ready" | "Waiting" | "Cooldown"
-export type Tone = "Success" | "Error" | "Info"
+export type Tone = "Success" | "Error" | "Info" | "Warn"
 -- seconds = how long the message shows: MESSAGE_SECONDS, or the whole cooldown when that is longer.
-export type Result = { text: string, tone: Tone, cooldown: number, clear: boolean, seconds: number }
+-- inField = shown in the code field itself (over the typed code) instead of the info strip.
+export type Result = { text: string, tone: Tone, cooldown: number, clear: boolean, seconds: number, inField: boolean? }
 
 local PRESS = CodesLogic.PRESS_COOLDOWN
-local function result(text: string, tone: Tone, cooldown: number, clear: boolean): Result
+local function result(text: string, tone: Tone, cooldown: number, clear: boolean, inField: boolean?): Result
 	local seconds = math.max(CodesLogic.MESSAGE_SECONDS, cooldown)
-	return table.freeze({ text = text, tone = tone, cooldown = cooldown, clear = clear, seconds = seconds })
+	return table.freeze({
+		text = text,
+		tone = tone,
+		cooldown = cooldown,
+		clear = clear,
+		seconds = seconds,
+		inField = inField,
+	})
 end
 
 local FAILURES: { [string]: Result } = {
-	Invalid = result("That code isn't valid.", "Error", PRESS, false),
+	Invalid = result("The code is invalid!", "Error", PRESS, false, true),
 	Expired = result("That code has expired.", "Error", PRESS, false),
-	AlreadyRedeemed = result("You already used that code.", "Info", PRESS, false),
+	AlreadyRedeemed = result("You've already claimed this code!", "Warn", PRESS, false, true),
 }
 local RATE_TEXT = "Too many tries! Wait a moment."
 CodesLogic.RATE_TEXT = RATE_TEXT
-local SUCCESS = result("Code redeemed!", "Success", PRESS, true)
+local SUCCESS = result("Code claimed!", "Success", PRESS, true, true)
 local FALLBACK = result("Something went wrong. Try again.", "Error", PRESS, false)
 
 -- Keeps only the server's accepted bytes (ASCII A-Z a-z 0-9 - _), then caps at MAX_LEN.
@@ -80,7 +88,7 @@ function CodesLogic.buttonMode(text: string, waiting: boolean, now: number, cool
 		return "Waiting"
 	elseif now < cooldownUntil then
 		return "Cooldown"
-	elseif CodesLogic.sanitize(text) == "" then
+	elseif text == "" then
 		return "Disabled"
 	end
 	return "Ready"
