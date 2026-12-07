@@ -173,9 +173,7 @@ end
 local function newProfile()
 	local profile = ProfileSchema.Default()
 	profile.Gems = 0
-	profile.Dice = {}
-	profile.Deck = {}
-	profile.Tutorial = { Stage = "Roll", Rolls = {} }
+	profile.Tutorial = Tutorial.Fresh() -- starters and deck come from Default: the first run needs no roll
 	return profile
 end
 
@@ -609,7 +607,7 @@ function ProfileSchema.Migrate(stored: any)
 			data.Version += 1
 		end
 	end
-	local rolling = type(data.Tutorial) == "table" and data.Tutorial.Stage == "Roll"
+	local rolling = type(data.Tutorial) == "table" and data.Tutorial.Stage == "Roll" and data.Tutorial.Late ~= true
 	local dice = cleanDice(data.Dice, rolling)
 	local tutorial = Tutorial.Restore(data.Tutorial, dice)
 	local stats = if type(data.Stats) == "table" then data.Stats else {}

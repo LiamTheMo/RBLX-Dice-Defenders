@@ -27,9 +27,13 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 	if ok then
 		if action == "Roll" or action == "RollAll" then
 			Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
-			if profile.Tutorial and profile.Tutorial.Stage == "Play" then
+			local stage = profile.Tutorial and profile.Tutorial.Stage
+			if stage == "Play" or stage == "Gift" or stage == "Done" then -- the last roll: before the run (old order) or after it
 				Analytics.Onboarding(player, Analytics.Onboard.StarterDiceDone)
 				Analytics.Funnel(player, Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.RollDone)
+				if stage ~= "Play" then
+					Analytics.TutorialRewardReady(player, profile)
+				end
 			end
 		elseif action == "Continue" then
 			Analytics.TutorialRewardReady(player, profile)

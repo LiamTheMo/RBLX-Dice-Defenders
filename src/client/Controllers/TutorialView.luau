@@ -153,16 +153,12 @@ function TutorialView.new(find, toast)
 		Size = UDim2.fromOffset(170, 141),
 		ZIndex = 8,
 	}, stage)
-	Parts.text(
-		doneCard,
-		{
-			Position = UDim2.fromOffset(16, 84),
-			Size = UDim2.new(1, -32, 0, 56),
-			TextSize = 46,
-			Text = "Congratulations!",
-		},
-		3
-	)
+	Parts.text(doneCard, {
+		Position = UDim2.fromOffset(16, 84),
+		Size = UDim2.new(1, -32, 0, 56),
+		TextSize = 46,
+		Text = "Congratulations!",
+	}, 3)
 	Parts.text(doneCard, {
 		Position = UDim2.fromOffset(16, 148),
 		Size = UDim2.new(1, -32, 0, 36),
@@ -180,7 +176,8 @@ function TutorialView.new(find, toast)
 	end)
 	local lastStage
 	local spendShown, spendTaught = false, false -- the spend-your-MP prompt shows once per session
-	local duelGuide, duelSkipped = false, false -- the first-1v1 guide: shown at level 3 until a Duel is played or it is skipped (this session)
+	local duelGuide, duelSkipped = false, false -- a lobby guide after the tutorial (first own run, then first 1v1): shown until done or skipped (this session)
+	local firstGuide = false -- true while that guide is the first-own-run one
 
 	local busy = false
 	local render
@@ -383,13 +380,22 @@ function TutorialView.new(find, toast)
 			done.Enabled = done.Enabled or lastStage == "Gift"
 			lastStage = nil
 			local rating = meta and meta.Rating
-			duelGuide = not duelSkipped
-				and phase == "Lobby"
-				and rating ~= nil
-				and (meta.Level or 1) >= DUEL_GUIDE_LEVEL
-				and rating.Wins + rating.Losses + rating.Draws == 0
+			firstGuide = not duelSkipped and phase == "Lobby" and snap ~= nil and (snap.RunsPlayed or 0) <= 1
+			duelGuide = firstGuide
+				or (
+					not duelSkipped
+					and phase == "Lobby"
+					and rating ~= nil
+					and (meta.Level or 1) >= DUEL_GUIDE_LEVEL
+					and rating.Wins + rating.Losses + rating.Draws == 0
+				)
 			skipBtn.Label.Text = if duelGuide then "SKIP" else "SKIP TUTORIAL"
-			if duelGuide then
+			if firstGuide then
+				steps = {
+					{ "SoloButton", "Tap Solo to start your own game!" },
+					{ "PlayTile", "Now start your own game! Open the Play menu." },
+				}
+			elseif duelGuide then
 				steps = {
 					{ "DuelFind", "Tap FIND MATCH to play your first 1v1!" },
 					{ "DuelTab", "1v1 is unlocked! Open the 1v1 tab" },
@@ -406,6 +412,7 @@ function TutorialView.new(find, toast)
 			if stage == "Roll" then
 				steps = {
 					{ "RollReveal", "Tap anywhere to continue", "any" },
+					{ "ResultsContinue", "Tap Continue" },
 					{ "RollMax", `Roll for dice {tutorial.Rolls}/{tutorial.RollCount}` },
 					{ "RollTile", "Open the Roll menu." },
 				}

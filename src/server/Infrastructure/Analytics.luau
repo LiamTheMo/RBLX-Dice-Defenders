@@ -70,7 +70,7 @@ local FUNNELS = {
 	Roll = { "Opened", "Bought", "EpicPlus", "LegendaryPlus" },
 	Login = { "Offered", "Claimed" },
 	Waves = { "Wave10", "Wave30", "Wave50", "Wave70" }, -- post-tutorial wave milestones (the one world); see MatchService.tick
-	Tutorial = { "RollDone", "RevealClosed", "PlayOpened", "RunStarted" }, -- where new players stall between the starter roll and the first run
+	Tutorial = { "RunStarted", "RollDone", "RevealClosed", "PlayOpened" }, -- play first: the run, the roll reward, then the player opens Play for their own game
 }
 local ONBOARDING = {
 	"Joined",

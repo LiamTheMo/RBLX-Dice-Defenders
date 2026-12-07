@@ -20,12 +20,18 @@ local STAGES = { Play = true, Choose = true, Gift = true, Done = true }
 
 assert(#STARTERS == 5, "Tutorial needs five starters")
 
+-- A new player starts in the run itself (Late: the roll comes after it, as the reward). Players saved before this keep the
+-- old order (roll, run) because their tutorial has no Late flag.
+function Tutorial.Fresh()
+	return { Stage = "Play", Late = true }
+end
+
 function Tutorial.Restore(stored, owned)
 	if type(stored) ~= "table" then
 		return nil
 	end
 	if STAGES[stored.Stage] then
-		return { Stage = stored.Stage }
+		return { Stage = stored.Stage, Late = stored.Late == true or nil }
 	end
 	if stored.Stage ~= "Roll" then
 		return nil
@@ -41,15 +47,14 @@ function Tutorial.Restore(stored, owned)
 			end
 		end
 	end
-	return { Stage = "Roll", Rolls = rolls }
+	return { Stage = "Roll", Rolls = rolls, Late = stored.Late == true or nil }
 end
 
 function Tutorial.Shape(action: any, dieId: any): boolean
 	if type(dieId) ~= "string" then
 		return false
 	end
-	return dieId == ""
-		and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "Continue")
+	return dieId == "" and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "Continue")
 end
 
 function Tutorial.View(profile)
@@ -60,6 +65,7 @@ function Tutorial.View(profile)
 	local rolls = if tutorial.Rolls then #tutorial.Rolls else #STARTERS
 	return {
 		Stage = tutorial.Stage,
+		Late = tutorial.Late == true,
 		Rolls = rolls,
 		RollCount = #STARTERS,
 		RollCost = Tutorial.RollCost,
@@ -89,6 +95,10 @@ end
 function Tutorial.Finish(profile): boolean
 	if not Tutorial.CanFinish(profile) then
 		return false
+	end
+	if profile.Tutorial.Late then
+		profile.Tutorial = { Stage = "Roll", Rolls = {}, Late = true } -- the run is over: now the roll reward
+		return true
 	end
 	profile.Tutorial.Stage = if profile.Claimed[Tutorial.GiftQuest] then "Done" else "Gift"
 	return true
@@ -125,7 +135,11 @@ function Tutorial.Roll(profile, rng)
 			end
 		end
 		profile.Deck = deck
-		profile.Tutorial = { Stage = "Play" }
+		if tutorial.Late then
+			profile.Tutorial = { Stage = if profile.Claimed[Tutorial.GiftQuest] then "Done" else "Gift" }
+		else
+			profile.Tutorial = { Stage = "Play" }
+		end
 	end
 	return true, nil, { Pool = "Tutorial", Results = { { Id = id, Rarity = Dice.Types[id].rarity, New = isNew } } }
 end

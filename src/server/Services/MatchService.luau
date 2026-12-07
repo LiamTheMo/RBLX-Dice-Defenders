@@ -567,7 +567,7 @@ local function settle(room, skipPlayer: Player?)
 				Analytics.Onboarding(player, Analytics.Onboard.TargetWave)
 			end
 			local finished = Tutorial.Finish(profile)
-			if finished then
+			if finished and profile.Tutorial.Stage ~= "Roll" then -- the play-first tutorial rolls before its gift
 				Analytics.TutorialRewardReady(player, profile)
 			end
 			local changed = finished or reached
@@ -1570,6 +1570,12 @@ function MatchService.Start()
 		if soloAuto[player] then
 			soloAuto[player] = nil
 			task.defer(startMatch, player, nil)
+		else
+			local profile = ProfileService.Get(player)
+			local tutorial = profile and profile.Tutorial
+			if tutorial and tutorial.Late and tutorial.Stage == "Play" and not isDuelServer then
+				task.defer(startMatch, player, nil) -- play first: a new player lands straight in the run
+			end
 		end
 		local room = coopRoom
 		if room then
