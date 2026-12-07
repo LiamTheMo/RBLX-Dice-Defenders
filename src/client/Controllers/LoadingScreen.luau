@@ -25,7 +25,10 @@ local LOBBY_VIEW = { Pos = Vector3.new(0, 55, -185), Look = Vector3.new(0, 18, 0
 local DEFAULT_FOV = 70
 -- After the screen goes, the camera waits where it is until the body exists, then flies to the usual follow position
 -- behind it (*tune*): distance back and height above the character, and the flight time.
-local CAM_BACK, CAM_UP, FLY_TIME = 12, 6.5, 1.5
+local CAM_BACK, CAM_UP, FLY_TIME = 12, 6.5, 0.6
+-- The screen never waits for the art: it goes as soon as the server has the profile in (the first real State), or after
+-- MAX_WAIT seconds at the latest. Sprites and models keep loading in the background (Preload).
+local MAX_WAIT = 6
 
 local KEEP = { LoadingScreen = true, PreloadWarmup = true, TeleportingGui = true } -- gui names that stay on
 
@@ -43,9 +46,13 @@ end
 
 local LoadingScreen = { Active = false } -- Active: CameraController leaves the camera alone while the screen holds it
 
+local function ready(snap): boolean
+	return snap ~= nil and snap.Phase ~= nil and snap.Phase ~= "Loading"
+end
+
 function LoadingScreen.Start()
-	if Preload.Done then
-		sendDone()
+	if Preload.Done or ready(NetClient.Last) then
+		sendDone() -- nothing left to wait for: no screen at all
 		return
 	end
 	local gui = UiKit.make("ScreenGui", {
@@ -188,11 +195,11 @@ function LoadingScreen.Start()
 			local character = Players.LocalPlayer.Character
 			root = character and character:FindFirstChild("HumanoidRootPart")
 			if not root then
-				task.wait(0.1)
+				task.wait(0.05)
 			end
 		until root or os.clock() > deadline
 		if root then
-			task.wait(0.2) -- the server turns the body to face the island right after it spawns
+			task.wait(0.1) -- the server turns the body to face the island right after it spawns
 			local p, look = root.Position, root.CFrame.LookVector
 			local goal = CFrame.lookAt(p - look * CAM_BACK + Vector3.new(0, CAM_UP, 0), p + Vector3.new(0, 2, 0))
 			local from, from_fov, t = pose, fov, 0
@@ -231,6 +238,12 @@ function LoadingScreen.Start()
 	end
 	skip.Activated:Connect(close)
 	Preload.Finished:Connect(close)
+	NetClient.State:Connect(function(snap)
+		if ready(snap) then
+			close() -- the profile is in: the player can play while the art finishes
+		end
+	end)
+	task.delay(MAX_WAIT, close)
 	Preload.Progress:Connect(function(stage: string, done: number, total: number, overall: number)
 		what.Text = `{stage} {done}/{total}`
 		fill.Visible = overall > 0
