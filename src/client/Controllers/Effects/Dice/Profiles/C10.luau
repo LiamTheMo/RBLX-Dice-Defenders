@@ -241,7 +241,7 @@ C10.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 1,
+					count = 2, -- r13b: trail already present on the first frame (burst + rate; was rate only)
 					rate = 26,
 					lifetime = 0.35,
 					size_keys = { { 0, 4.2 }, { 1, 3.4 } },

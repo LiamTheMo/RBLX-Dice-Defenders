@@ -239,7 +239,7 @@ local function hit(
 	ringSize: number
 )
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 90 + 10 * (k - 1), 2.4 * k ^ 0.75),
+		flash("hit_flash" .. sfx, 0, 90 + 10 * (k - 1), 3.0 * k ^ 0.75),
 		diamond("hit_core" .. sfx, "low", 0, 90 + 20 * (k - 1), 2.0 * k ^ 0.8, { lifetime = 0.14 }),
 		rays(
 			"hit_rays" .. sfx,
@@ -256,10 +256,13 @@ local function hit(
 	if ringSize > 0 then
 		local rid = if sfx == "_heavy" then "" else sfx -- heavy keeps the study id hit_ring
 		table.insert(layers, ring("hit_ring" .. rid, "full", 0, 250 + 100 * (k - 1), ringSize, 2))
-	else
+	end
+	if nFlecks > 0 then
 		table.insert(layers, flecks("hit_flecks" .. sfx, "full", 0, 300, nFlecks, 0.4))
 	end
-	table.insert(layers, puff("hit_smoke" .. sfx, 50, 250 + 50 * (k - 1), nSmoke))
+	if nSmoke > 0 then
+		table.insert(layers, puff("hit_smoke" .. sfx, 50, 250 + 50 * (k - 1), nSmoke))
+	end
 	return { dur_ms = durMs, layers = layers }
 end
 
@@ -360,32 +363,29 @@ L10.beats = {
 	flight = {
 		dur_ms = 500,
 		layers = {
-			em(
-				"flight_core",
-				"CORE",
-				"L10_Bolt2",
-				"low",
-				0,
-				500,
-				1.8,
-				{ PINK, VIOLET, "#7C4DFF" },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 40,
-					lifetime = 0.15,
-					size_start = 1.6,
-					squash = 0,
-					speed_range = { 0.3, 0.8 },
-					spread = 2,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					aim = true,
-					locked_to_part = true,
-					alpha_keys = { { 0, 0.1 }, { 0.7, 0.15 }, { 1, 1 } },
-				}
-			),
+			em("flight_core", "CORE", "L10_Diamond3", "low", 0, 500, 1.2, { LAV, LAV, VIOLET }, "snap", "linearOut", {
+				count = 1,
+				rate = 40,
+				lifetime = 0.15,
+				size_start = 1.2,
+				squash = 0,
+				speed_range = { 0.3, 0.8 },
+				spread = 2,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				aim = true,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.1 }, { 0.7, 0.15 }, { 1, 1 } },
+			}),
+			em("flight_orb", "GLOW", "L10_Orb3", "full", 0, 500, 1.2, { LAV, PINK, VIOLET }, "snap", "linearOut", {
+				count = 1,
+				rate = 24,
+				lifetime = 0.15,
+				size_start = 1.2,
+				squash = 0,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.7, 0.75, 1), -- faint secondary glow behind the gem head
+			}),
 			-- white-hot centre: a small bright-tint bead (no white stop)
 			em(
 				"flight_hot",
@@ -395,7 +395,7 @@ L10.beats = {
 				0,
 				500,
 				0.6,
-				{ "#FF8AF4", "#FF8AF4", VIOLET },
+				{ "#E8B8FF", "#FF8AF4", VIOLET },
 				"snap",
 				"linearOut",
 				{
@@ -408,11 +408,11 @@ L10.beats = {
 					alpha_keys = { { 0, 0.95 }, { 0.7, 0.95 }, { 1, 1 } }, -- faint: the white-pink centre was the only blown part
 				}
 			),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 500, 1.4, { PINK, PINK, VIOLET }, "snap", "linearOut", {
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 500, 1.2, { PINK, PINK, VIOLET }, "snap", "linearOut", {
 				count = 1,
 				rate = 24,
 				lifetime = 0.25,
-				size_start = 1.0,
+				size_start = 1.2,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.65, 0.75, 1),
 			}),
@@ -424,7 +424,7 @@ L10.beats = {
 				0,
 				500,
 				3.3,
-				{ PINK, PINK, VIOLET },
+				{ "#E8B8FF", PINK, VIOLET },
 				"linearOut",
 				"linearOut",
 				{

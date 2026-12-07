@@ -12,7 +12,6 @@ local PALE, GOLD, DEEP = "#FFE9A0", "#FFD34D", "#8A6414"
 local AMB = "#F5BF28" -- saturated head tint (no cream add-up)
 local RAMP = { PALE, GOLD, GOLD } -- cores, sparks, coins
 local HEAT = { GOLD, GOLD, DEEP } -- glows end dark gold
-local SMOKE = { "#6A6A72", "#4A4A52", "#2A2E36" }
 
 L11.schema = 2
 L11.id = "L11"
@@ -165,10 +164,10 @@ local function coins(
 	local t: { [string]: any } = {
 		count = n,
 		lifetime = 0.35,
-		size_start = 0.6 * s,
+		size_start = 0.45 * s,
 		speed_range = speed,
-		spread = 80,
-		drag = 3,
+		spread = 140,
+		drag = 1.5,
 		accel = { 0, -8, 0 },
 		squash = 0,
 		neon = false,
@@ -177,35 +176,40 @@ local function coins(
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "SPARKS", "HardGlow", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
+	return em(id, "SPARKS", "Chip", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
 end
 
 -- Short grey cloud under the glow (<= 0.3 s, end size about 1).
 local function puff(id: string, at: number, dur: number, n: number, s: number)
-	return em(id, "SMOKE-DUST", "Smoke1", "full", at, dur, s, SMOKE, "outExpo", "linearOut", {
-		count = n,
-		lifetime = 0.3,
-		size_start = 0.5,
+	return em(id, "SMOKE-DUST", "Smoke1", "full", at, dur, s, { "#9AA0A8", "#4A4A52" }, "outExpo", "linearOut", {
+		count = n + 2,
+		lifetime = 0.45,
+		size_start = 2.2,
 		speed_range = { 0.5, 2 },
 		spread = 90,
 		rot = { 0, 360 },
 		neon = false,
-		alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+		alpha_keys = { { 0, 0.15 }, { 1, 1 } },
 	})
 end
 
--- Flat ring lying on the floor.
+-- Flat gold ring decal on the ground (r13d: the edge-on emitter ring drew a horizontal line).
 local function ring(id: string, tier: string, at: number, dur: number, size: number)
-	return em(id, "RING", "RingThin", tier, at, dur, size, { GOLD, GOLD, DEEP }, "outCubic", "linearOut", {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.8,
-		att_offset = { 0, 0.6, 0 },
-		alpha_keys = { { 0, 0.15 }, { 1, 1 } },
-		orient = FLAT.orient,
-		speed = FLAT.speed,
-		spread = FLAT.spread,
-	})
+	return {
+		id = id,
+		role = "RING",
+		kind = "decal",
+		tier = tier,
+		texture = "FxTex_RingThin",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "outCubic", alpha = "linearOut" },
+		colors = { GOLD, GOLD, GOLD },
+		size_studs = { size, 1, size },
+		count = 0,
+		anchor = "ground",
+		alpha_keys = { { 0, 0.0 }, { 1, 1 } },
+	}
 end
 
 -- Upward god-ray Streaks.
@@ -227,27 +231,24 @@ local function hit(sfx: string, durMs: number, k: number, nSpark: number, nSmoke
 		return math.floor(v + 0.5)
 	end
 	local layers = {
-		flash("hit_flash" .. sfx, 0, ms(60 + 15 * (k - 1)), 1.4 * k ^ 0.75),
+		flash("hit_flash" .. sfx, 0, ms(60 + 15 * (k - 1)), 3.6 * k ^ 0.75),
 		sparks(
 			"hit_burst" .. sfx,
 			"low",
 			0,
 			ms(220 + 60 * (k - 1)),
 			nSpark,
-			0.9 * k ^ 0.8,
+			1.2 * k ^ 0.8,
 			{ 6 * k ^ 0.4, 12 * k ^ 0.4 },
 			{
 				lifetime = 0.22 + 0.04 * (k - 1),
 			}
 		),
-		glow("hit_glow" .. sfx, "low", 30, ms(220 + 100 * (k - 1)), 3.0 * k, { lifetime = 0.22 + 0.1 * (k - 1) }),
-		puff("hit_smoke" .. sfx, 40, ms(300 + 150 * (k - 1)), nSmoke, 1.0 + 0.1 * (k - 1)),
+		glow("hit_glow" .. sfx, "low", 30, ms(220 + 100 * (k - 1)), 2.2 * k, { lifetime = 0.16 + 0.1 * (k - 1) }),
+		puff("hit_smoke" .. sfx, 40, ms(260 + 150 * (k - 1)), nSmoke, 1.0 + 0.1 * (k - 1)),
 	}
-	table.insert(
-		layers,
-		coins("hit_coins" .. sfx, "full", 40, ms(260 + 60 * (k - 1)), if k > 1.5 then 5 else 6, 0.7, { 4, 9 })
-	)
-	table.insert(layers, ring("hit_ring" .. sfx, "full", 0, ms(280 + 100 * (k - 1)), 2.2 * k))
+	table.insert(layers, coins("hit_coins" .. sfx, "full", 40, ms(260 + 60 * (k - 1)), 8, 1.3, { 7, 13 }))
+	table.insert(layers, ring("hit_ring" .. sfx, "full", 0, ms(280 + 100 * (k - 1)), 4.0 * k))
 	return { dur_ms = durMs, layers = layers }
 end
 
@@ -357,20 +358,32 @@ L11.beats = {
 	flight = {
 		dur_ms = 450,
 		layers = {
-			em("flight_wedge", "CORE", "L11_Chevron", "low", 0, 450, 1.7, { AMB, AMB, AMB }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.15,
-				size_start = 1.7,
-				squash = -0.1, -- gpt1: chevron sprite, nose right
-				speed_range = { 0.3, 0.8 },
-				spread = 2,
-				emit_dir = "Front",
-				orient = "VelocityParallel",
-				aim = true,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-			}),
+			em(
+				"flight_wedge",
+				"CORE",
+				"L11_Arrow3",
+				"low",
+				0,
+				450,
+				2.2,
+				{ "#FFD34D", "#FFD34D", "#FFD34D" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 40,
+					lifetime = 0.15,
+					size_start = 2.2,
+					squash = 0, -- r14: gold wedge sprite, nose right
+					speed_range = { 0.3, 0.8 },
+					spread = 2,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					aim = true,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				}
+			),
 			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 450, 1.4, { AMB, AMB, DEEP }, "snap", "linearOut", {
 				count = 1,
 				rate = 24,
@@ -386,23 +399,23 @@ L11.beats = {
 				"low",
 				0,
 				450,
-				4.5,
-				{ GOLD, GOLD, DEEP },
+				3.0,
+				{ GOLD, DEEP, DEEP },
 				"linearOut",
 				"linearOut",
 				{
 					count = 1,
 					rate = 80,
-					lifetime = 1.0,
-					size_start = 4.5,
-					att_offset = { 0, 0, 4.5 },
+					lifetime = 0.5,
+					size_start = 3.0,
+					att_offset = { 0, 0, 2.4 },
 					emit_dir = "Front",
 					speed_range = { 3, 6 },
 					spread = 4,
-					squash = -0.2,
+					squash = -0.65,
 					orient = "VelocityParallel",
 					aim = true,
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.35 }, { 0.7, 0.6 }, { 1, 1 } },
 				}
 			),
 			em(
@@ -412,7 +425,7 @@ L11.beats = {
 				"full",
 				0,
 				450,
-				0.8,
+				2.4,
 				{ GOLD, GOLD, DEEP },
 				"linearOut",
 				"linearOut",
@@ -420,7 +433,8 @@ L11.beats = {
 					count = 3,
 					rate = 40,
 					lifetime = 0.8,
-					size_start = 0.8,
+					size_start = 2.4,
+					alpha_keys = { { 0, 0.1 }, { 1, 1 } },
 					speed_range = { 0.2, 0.8 },
 					spread = 35,
 					emit_dir = "Back",

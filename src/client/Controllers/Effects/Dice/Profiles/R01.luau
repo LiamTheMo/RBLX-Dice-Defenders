@@ -77,14 +77,14 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 				"low",
 				0,
 				90,
-				0.96 * k ^ 0.75,
+				1.3 * k ^ 0.75,
 				{ CYAN, CYAN, CYAN }, -- fix8: pure cyan (stacked additive LIGHT clipped to cream)
 				"easeOut",
 				"decay",
 				{
 					count = 1,
 					lifetime = 0.14,
-					alpha_keys = { { 0, 0.4 }, { 0.4, 0.5 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.05 }, { 0.4, 0.3 }, { 1, 1 } }, -- fix13b: full strength from frame 1 (hit was ~70 ms late)
 					neon = true,
 				}
 			),
@@ -94,7 +94,7 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 				count = 1,
 				lifetime = 0.24,
 				att_offset = { 0, 0.9 * k, 0 },
-				size_keys = { { 0, 0.3 * centre }, { 0.6, centre }, { 1, 0.5 * centre } },
+				size_keys = { { 0, 0.7 * centre }, { 0.6, centre }, { 1, 0.5 * centre } },
 				alpha_keys = { { 0, 0.15 }, { 0.65, 0.3 }, { 1, 1 } },
 			}),
 			-- four fanned crystals at random angles up to ~75 degrees, unequal sizes (no equal-armed star)
@@ -105,7 +105,7 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 				count = if k > 1.5 then 6 else 4,
 				lifetime = 0.22,
 				att_offset = { 0, 0.7 * k, 0 },
-				size_keys = { { 0, 0.3 * fan }, { 0.55, fan }, { 1, 0.4 * fan } },
+				size_keys = { { 0, 0.7 * fan }, { 0.55, fan }, { 1, 0.4 * fan } },
 				alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
 			}),
 			em("hit_glow" .. sfx, "GLOW", "SoftGlow", "low", 0, 300, 3.4 * k, HALO, "outCubic", "linearOut", {
@@ -268,8 +268,8 @@ R01.beats = {
 				"full",
 				0,
 				300,
-				1.3, -- fix13: head 2.8 -> 1.3 (was 2.5+ studs); lifetime to the full beat so no 70 ms empty gap before the hit
-				{ LIGHT, LIGHT, LIGHT },
+				1.4, -- fix13d: readable facets (13c had 1.0)
+				{ LIGHT, CYAN, CYAN },
 				"easeOut",
 				"linearOut",
 				{
@@ -285,7 +285,7 @@ R01.beats = {
 					squash = 0,
 					rot = { 0, 0 },
 					rot_speed = { 0, 0 },
-					alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+					alpha_keys = { { 0, 0 }, { 0.9, 0 }, { 1, 1 } }, -- fix13b: crystal held opaque to the hit
 					neon = true,
 				}
 			),
@@ -293,7 +293,7 @@ R01.beats = {
 				rate = 40,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.8 }, { 0.5, 0.88 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.93 }, { 0.5, 0.95 }, { 1, 1 } }, -- fix13c: fainter halo (it added the cream)
 				neon = true,
 			}),
 			-- cyan tail, two strands (bright + faint): aimed streaks trailing the shot
@@ -334,12 +334,12 @@ R01.beats = {
 				"full",
 				0,
 				300,
-				0.9,
+				0.5,
 				{ LIGHT, CYAN, CYAN },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 14,
+					rate = 6,
 					lifetime = 0.3,
 					locked_to_part = true,
 					emit_dir = "Back",

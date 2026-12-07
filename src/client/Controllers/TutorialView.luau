@@ -173,6 +173,7 @@ function TutorialView.new(find, toast)
 		done.Enabled = false
 	end)
 	local lastStage
+	local spendShown, spendTaught = false, false -- the spend-your-MP prompt shows once per session
 
 	local busy = false
 	local render
@@ -401,10 +402,24 @@ function TutorialView.new(find, toast)
 				else
 					local clear =
 						`Clear wave {math.min(snap.WavesCompleted or 0, tutorial.TargetWave)}/{tutorial.TargetWave}`
+					-- kills pay MP: new players left it unspent and stalled before wave 5, so point at Summon until they cannot afford one
+					local spend = snap.SummonCost ~= nil and (snap.MP or 0) >= snap.SummonCost and not spendTaught
+					if spend then
+						spendShown = true
+					elseif spendShown then
+						spendTaught = true -- once they have spent it down, never prompt again
+					end
+					steps = {}
 					if (snap.Merges or 0) < 1 and snap.PlayerCount == 1 then
-						steps = { { "MergePair", "Drag to merge two matching die" }, { false, clear } }
+						table.insert(steps, { "MergePair", "Drag to merge two matching die" })
+					end
+					if spend then
+						table.insert(steps, { "SummonButton", "Kills give MP! Summon more dice" })
+					end
+					if #steps == 0 then
+						steps, plain = nil, clear
 					else
-						plain = clear
+						table.insert(steps, { false, clear })
 					end
 				end
 			elseif stage == "Choose" then

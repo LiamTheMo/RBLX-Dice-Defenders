@@ -70,27 +70,27 @@ local function hit(sfx: string, durMs: number, k: number, glints: number, speed:
 				"low",
 				0,
 				160,
-				1.9 * k,
+				2.8 * k, -- r13b: bigger rock chunk
 				{ HI, MID, BASE },
 				"outCubic",
 				"linearOut",
 				{
 					count = 1,
 					lifetime = 0.15,
-					size_keys = { { 0, 0.9 * k }, { 1, 1.9 * k } },
+					size_keys = { { 0, 1.2 * k }, { 1, 2.8 * k } },
 					squash = 0,
 					neon = false,
 				}
 			),
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 3.2 * k, { WHITE, HI }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 100, 8 * k, { WHITE, HI }, "easeOut", "decay", {
 				count = 1,
-				lifetime = 0.16,
+				lifetime = 0.3,
 				neon = true,
 			}),
-			em("hit_glints" .. sfx, "SPARKS", "Sparkle4", "low", 0, 260, 1.5, GLINT, "linearOut", "linearOut", {
+			em("hit_glints" .. sfx, "SPARKS", "Sparkle4", "low", 0, 300, 1.2, GLINT, "linearOut", "linearOut", {
 				count = glints,
-				lifetime = 0.25,
-				speed = speed * 0.8,
+				lifetime = 0.3,
+				speed = speed * 1.6,
 				spread = 180,
 				rot = { 0, 90 },
 				neon = true,
@@ -170,67 +170,56 @@ C01.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_head", "CORE", "C01_Rock2", "low", 0, 400, 1.2, { MID, BASE, BASE }, "snap", "linearOut", {
+			em("flight_head", "CORE", "C01_Rock2", "low", 0, 400, 1.2, { HI, HI, MID }, "snap", "linearOut", {
 				count = 1,
 				rate = 5,
-				lifetime = 0.2,
+				lifetime = 0.27,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 1 } },
+				alpha_keys = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } },
 				neon = false,
 			}),
 			em("flight_ball", "SPARKS", "SoftGlow", "full", 0, 400, 5.8, { MID, BASE, BASE }, "snap", "linearOut", {
 				count = 1,
 				rate = 5,
-				lifetime = 0.25,
+				lifetime = 0.27,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.86 }, { 0.5, 0.9 }, { 1, 1 } },
 				neon = false,
 			}),
 			-- round matte ball ~1.1 studs (sheet 0.9); was a Chip rhombus = flat diamond card
-			em("flight_core", "SPARKS", "C01_Rock2", "low", 0, 400, 1.5, { MID, MID, BASE }, "snap", "linearOut", {
+			em("flight_core", "SPARKS", "C01_Rock2", "low", 0, 400, 1.5, { HI, HI, MID }, "snap", "linearOut", {
 				count = 1,
 				rate = 5,
-				lifetime = 0.2,
+				lifetime = 0.27,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.6 }, { 0.8, 0.85 }, { 1, 1 } }, -- fix13h: faint so the dark outline does not double
 				neon = false,
 			}),
-			em("flight_chips", "SPARKS", "HardGlow", "full", 0, 400, 1.2, { MID, MID, BASE }, "snap", "linearOut", {
+			em("flight_chips", "SPARKS", "Chip", "full", 0, 400, 0.5, { MID, MID, BASE }, "snap", "linearOut", {
 				count = 2,
-				rate = 34,
+				rate = 10,
+				att_offset = { 0, 0, 1.0 },
 				lifetime = 0.3,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 3, 5 },
 				spread = 25,
 				squash_keys = { { 0, 0.6 }, { 1, 0.5 } },
-				size_keys = { { 0, 1.2 }, { 1, 0.6 } },
+				size_keys = { { 0, 0.25 }, { 1, 0.1 } },
 				rot = { 0, 360 },
 				neon = false,
 			}),
-			em("flight_chip2", "SPARKS", "HardGlow", "full", 0, 400, 1.2, DARKROCK, "snap", "linearOut", {
-				count = 1,
-				rate = 16,
-				lifetime = 0.3,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 5 },
-				spread = 30,
-				squash_keys = { { 0, 0.6 }, { 1, 0.5 } },
-				size_keys = { { 0, 0.8 }, { 1, 0.5 } },
-				rot = { 0, 360 },
-				neon = false,
-			}),
-			em("flight_smoke", "SMOKE-DUST", "Smoke2", "full", 0, 400, 1.0, DUSTY, "outExpo", "linearOut", {
+			em("flight_smoke", "SMOKE-DUST", "Smoke2", "full", 0, 400, 1.8, DUSTY, "outExpo", "linearOut", {
 				count = 1,
 				rate = 30,
-				lifetime = 0.12,
+				lifetime = 0.3,
+				locked_to_part = true, -- r13b: dust rides the head (was left hanging in the air)
 				speed = 0,
 				spread = 30,
-				att_offset = { 0, 0, 0 },
-				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
+				att_offset = { 0, 0, 0.8 },
+				alpha_keys = { { 0, 0.4 }, { 0.6, 0.7 }, { 1, 1 } },
 				neon = false,
 			}),
 		},

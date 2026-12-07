@@ -234,6 +234,15 @@ function PlayLogic.rankRoad(catalog: any, meta: any, dr: number, pending: { [str
 	return out
 end
 
+-- The player's line under the DR leaderboard. Ranks are exact up to PlayLogic.RANKED_TO (the server reads that many entries).
+PlayLogic.RANKED_TO = 300
+function PlayLogic.standing(rank: number?, played: boolean): string
+	if type(rank) == "number" then
+		return `YOU - TOP #{math.floor(rank)}`
+	end
+	return if played then `YOU - OUTSIDE TOP {PlayLogic.RANKED_TO}` else "YOU - UNRANKED"
+end
+
 -- The milestone id a CLAIM press should send, or nil (not claimable, or a claim for it is already in flight).
 function PlayLogic.claimTarget(row: any, pending: { [string]: boolean }): string?
 	if row and row.State == "Claimable" and not pending[row.Id] then

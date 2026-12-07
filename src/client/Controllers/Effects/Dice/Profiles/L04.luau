@@ -263,7 +263,7 @@ local function chips(
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "CORE", "HardGlow", tier, at, dur, s, CHIP, "snap", "linearOut", t)
+	return em(id, "CORE", "L04_Chip4", tier, at, dur, s, CHIP, "snap", "linearOut", t) -- r13c: square chip, the HardGlow oval read as a cream blob
 end
 
 local function glints(
@@ -297,22 +297,22 @@ local function hit(kind: string): { [string]: any }
 		return {
 			dur_ms = 500,
 			layers = {
-				flash("hit_flash", 0, 50, 1.1),
+				flash("hit_flash", 0, 50, 0.5),
 				chips(
 					"hit_core",
 					"low",
 					0,
 					450,
-					10,
-					0.9,
-					{ 7, 10 },
-					0.45,
-					{ squash_keys = { { 0, 0.45 }, { 0.5, 0.45 }, { 1, 0.4 } } }
+					7,
+					0.4,
+					{ 9, 14 },
+					0.5,
+					{ drag = 0.6, colors = { HI, HI, SHADOW }, squash_keys = { { 0, 0.8 }, { 0.5, 0.8 }, { 1, 0.8 } } }
 				),
 				glints("hit_sparks", "full", 0, 350, 8, { 3, 8 }, 0.35),
 				glow("hit_glow", "low", 0, 300, 3.4, HEAT),
-				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 2.4, { HI, HI, HI }, "linearOut", {
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 4.2, { HI, HI, HI }, "linearOut", {
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				}),
 				column(
 					"hit_spike_n",
@@ -320,9 +320,9 @@ local function hit(kind: string): { [string]: any }
 					"full",
 					0,
 					220,
-					1.8,
+					1.2,
 					{ HI, HI, HI },
-					{ count = 4, speed = { 4, 8 }, spread = 14 }
+					{ count = 4, speed = { 4, 8 }, spread = 30 }
 				), -- sheet: blue light spike on every hit
 			},
 		}
@@ -495,16 +495,16 @@ L04.beats = {
 				tex = "StreakClean", -- gpt2: plain Streak drew a vertical needle ahead of the head
 				squash = -0.2,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.9 }, { 0.7, 0.92 }, { 1, 1 } }, -- near-clear: a solid tick hid the body's groove
+				alpha_keys = { { 0, 0.97 }, { 0.7, 0.98 }, { 1, 1 } }, -- near-clear: a solid tick hid the body's groove
 			}),
 			em(
 				"flight_body",
 				"CORE",
-				"L04_Pillar2",
+				"L04_Column3",
 				"low",
 				0,
 				533,
-				2.2,
+				2.0,
 				{ STONE, STONE, STONE },
 				"snap",
 				"linearOut",
@@ -512,8 +512,9 @@ L04.beats = {
 					rate = 30,
 					count = 1, -- full body from t = 0 (it popped in at ~90 ms)
 					lifetime = 0.16,
-					size_start = 2.2,
+					size_start = 2.0,
 					squash = 0,
+					rot = { 0, 0 }, -- r13c: frames showed rot 90 lying flat (dumbbell); 0 stands the hex pillar upright
 					emit_dir = "Front", -- gpt1: column length along travel (sprite faces +X)
 					speed = 1.5,
 					spread = 0,
@@ -536,29 +537,31 @@ L04.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 70, -- a long blue ribbon behind the pillar (HI, not cream)
+					rate = 100, -- a long blue ribbon behind the pillar (HI, not cream)
 					count = 2,
-					lifetime = 0.35,
-					size_start = 2.4,
-					speed = { 2, 4 },
+					lifetime = 0.6,
+					size_start = 3.0,
+					speed = { 0.4, 1 },
 					spread = 4,
-					squash = -0.15,
-					att_offset = { 0, 0, 1.5 },
+					squash = 0,
+					att_offset = { 0, 0, 0.9 },
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Front",
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.6 }, { 1, 1 } },
+					neon = false,
 				}
 			),
-			column("flight_groove", "CORE", "full", 0, 533, 0.6, { HI, HI, HI }, { -- the blue groove down the prism
+			column("flight_groove", "CORE", "full", 0, 533, 0.4, { HI, HI, HI }, { -- the blue groove down the prism
 				rate = 30,
 				lifetime = 0.14,
-				size_start = 0.6,
+				size_start = 0.4,
 				speed = { 0.2, 0.6 },
 				spread = 2,
 				tex = "StreakClean",
 				squash = -0.8,
 				locked_to_part = true,
+				alpha_keys = { { 0, 0.92 }, { 1, 1 } }, -- r13c: near-clear, the solid white tick through the head
 			}),
 			em(
 				"flight_glow",
@@ -579,8 +582,8 @@ L04.beats = {
 					alpha_keys = SOFT(0.6, 0.7, 1),
 				}
 			),
-			chips("flight_chips", "full", 0, 533, 3, 0.5, { 1, 2.5 }, 0.45, {
-				rate = 30,
+			chips("flight_chips", "full", 0, 533, 3, 0.35, { 1, 2.5 }, 0.45, {
+				rate = 15,
 				colors = { HI, HI, SHADOW },
 				spread = 40,
 				emit_dir = "Bottom",

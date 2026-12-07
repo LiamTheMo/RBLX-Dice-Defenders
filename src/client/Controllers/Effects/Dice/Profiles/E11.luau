@@ -290,14 +290,26 @@ E11.beats = {
 		-- every rate emitter rides the head (locked_to_part) except the wisp tail left in the world; live ~34
 		dur_ms = 400,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.2, { "#7CF5D0", TEAL, DEEP }, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.5 }, { 1, 1 } }, -- fix12: less over-exposed, reads teal not white
-				neon = true,
-			}),
+			em(
+				"flight_core",
+				"CORE",
+				"HardGlow",
+				"low",
+				0,
+				400,
+				1.0,
+				{ "#E8FFF8", "#7CF5D0", TEAL },
+				"snap",
+				"linearOut",
+				{ -- fix13c: bright cream point head
+					rate = 40,
+					lifetime = 0.12,
+					locked_to_part = true,
+					squash = 0,
+					alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } }, -- fix13c; fix13b: smaller + dimmer so the head is jade not near-white; fix12: less over-exposed, reads teal not white
+					neon = true,
+				}
+			),
 			em(
 				"flight_trail",
 				"SPARKS",
@@ -305,21 +317,21 @@ E11.beats = {
 				"low",
 				0,
 				400,
-				0.9,
+				1.4, -- fix13c: wider, wide end on the head
 				{ TEAL, TEAL, "#1F6B58" },
 				"snap",
 				"linearOut",
 				{
-					rate = 70,
-					lifetime = 0.2,
-					att_offset = { 0, 0, 0.97 }, -- fix8: the 0.7 offset pushed the tail away from the head
+					rate = 80,
+					lifetime = 0.28,
+					att_offset = { 0, 0, 1.72 }, -- 1.4*(0.85+0.375), fix13e squash -0.5
 					emit_dir = "Front",
 					speed_range = { 0.1, 0.4 },
 					spread = 2,
-					squash = -0.3,
+					squash = -0.5,
 					orient = "VelocityParallel",
 					aim = true,
-					alpha_keys = { { 0, 0.65 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.85 }, { 0.5, 0.9 }, { 1, 1 } }, -- fix13d: fainter wedge so the arc leads from t=0
 					neon = true,
 				}
 			),
@@ -331,21 +343,21 @@ E11.beats = {
 				"full",
 				0,
 				400,
-				3.0, -- fix12: one open arc ~3 studs (was a 5-stud fan of copies)
+				3.2, -- fix13e: hooks overlap into one smear; fix13c: bolder open arc (fix12: one arc, not a fan of copies)
 				{ TEAL, TEAL, STEEL },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 14, -- r13: fewer copies, one arc
-					lifetime = 0.16,
+					rate = 30, -- fix13g: overlapping short copies make one continuous smear
+					lifetime = 0.12,
 					att_offset = { 0, 0, 0.2 }, -- crescent smear, curls one way, head on the core
 					emit_dir = "Back",
-					speed_range = { 0.1, 0.4 },
-					spread = 2,
+					speed_range = { 0.1, 0.8 },
+					spread = 14,
 					squash = 0,
 					orient = "VelocityParallel",
 					aim = true,
-					alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } }, -- fix13h: arc visible at slow_02
 					neon = true,
 				}
 			),

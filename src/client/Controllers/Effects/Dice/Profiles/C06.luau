@@ -92,7 +92,7 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 					neon = true,
 				}
 			),
-			snow("hit_snowflake", "low", 1.4, 0), -- gpt2: Snowflake2 sprite is the whole flake (replaces hit_snow2/3)
+			snow("hit_snowflake", "low", 2.2, 0), -- gpt2: Snowflake2 sprite is the whole flake (replaces hit_snow2/3)
 			em("hit_halo" .. sfx, "CORE", "SoftGlow", "low", 0, 200, 3.2 * k, HALO, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
@@ -102,20 +102,21 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 			em(
 				"hit_shards" .. sfx,
 				"SPARKS",
-				"Chip",
+				"R01_IceShard2", -- r13b: ice-diamond shards (Chip read as grey flecks)
 				"full",
 				0,
 				250 + 50 * (k - 1),
-				0.5 * k,
+				1.1 * k,
 				SHARD,
 				"linearOut",
 				"linearOut",
 				{
 					count = shards,
 					lifetime = lifeS,
-					speed_range = { 3.5, 6.5 },
+					speed_range = { 4, 8 },
 					spread = 180,
-					squash = 0.35,
+					squash = 0,
+					orient = "VelocityParallel",
 					rot = { 0, 70 },
 					rot_speed = { -220, 220 },
 					neon = false,
@@ -225,8 +226,8 @@ C06.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.3, { WHITE, PALE, ICE }, "snap", "linearOut", {
-				count = 1,
+			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.3, { WHITE, PALE, PALE }, "snap", "linearOut", {
+				count = 2, -- r13b: pale orb on every frame, never teal
 				rate = 30,
 				lifetime = 0.12,
 				locked_to_part = true,
@@ -234,12 +235,12 @@ C06.beats = {
 				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 1 } },
 				neon = false, -- gpt2: additive core + halo + trail summed to white at 91-159 ms
 			}),
-			em("flight_halo", "SPARKS", "SoftGlow", "low", 0, 150, 3.4, { CYAN, CYAN, CYAN }, "snap", "linearOut", {
+			em("flight_halo", "SPARKS", "SoftGlow", "low", 0, 150, 2.8, { ICE, CYAN, CYAN }, "snap", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(

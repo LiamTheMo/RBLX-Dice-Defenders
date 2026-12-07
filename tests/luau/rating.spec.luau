@@ -258,3 +258,12 @@ test("Restore only undoes the latest settled match's loss", function()
 	local kept = ProfileSchema.Migrate({ Version = ProfileSchema.VERSION, Rating = { LostDRRunId = 12.5 } })
 	expectEq(kept.Rating.LostDRRunId, 0, "a non-integer id is cleaned")
 end)
+
+test("a loss re-arms the trophy road steps above the new DR", function()
+	local p = profile(1010)
+	p.Milestones = { DR900 = true, DR1000 = true }
+	apply(p, "Loss", 1010)
+	expect(p.Rating.DR < 1000, "dropped below 1000")
+	expectEq(p.Milestones.DR1000, nil, "DR1000 claimable again")
+	expectEq(p.Milestones.DR900, true, "DR900 still claimed")
+end)

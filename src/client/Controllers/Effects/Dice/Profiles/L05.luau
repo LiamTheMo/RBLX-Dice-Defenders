@@ -220,7 +220,7 @@ local function tiles(
 		lifetime = life,
 		speed_range = speed,
 		spread = 180,
-		squash_keys = { { 0, 0.6 }, { 0.5, 0.3 }, { 1, 0.55 } },
+		squash_keys = { { 0, 0.9 }, { 0.5, 0.9 }, { 1, 0.9 } },
 		size_keys = { { 0, s }, { 0.6, 0.8 * s }, { 1, 0.3 * s } },
 		alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
 		rot = { 0, 360 },
@@ -232,7 +232,7 @@ local function tiles(
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "CORE", "L05_Tile2", tier, at, dur, s, TILE, "snap", "linearOut", t)
+	return em(id, "CORE", "L04_Chip4", tier, at, dur, s, TILE, "snap", "linearOut", t) -- r13c: plain Chip squares take the four tile colours (Tile2 art is all blue)
 end
 
 local function glints(
@@ -301,35 +301,25 @@ local function hit(kind: string): { [string]: any }
 		return {
 			dur_ms = 500,
 			layers = {
-				flash("hit_flash", 0, 50, 2.0),
-				tiles("hit_core", "low", 0, 500, 0.3, 18, { 6, 11 }, 0.5, { colors = TILE }), -- sheet: four tile colours, not one
-				glints("hit_sparks", "full", 0, 400, 8, { 3, 8 }, 0.4),
+				flash("hit_flash", 0, 50, 4.2, { "#FFF0F8", MAG }),
+				-- r13d: one colour per emitter (a ramp blends one hue per life); hit_sparks / left_tiles traded for the cap
+				tiles("hit_core", "low", 0, 500, 0.5, 5, { 6, 11 }, 0.5, { colors = { TEAL, TEAL, TEAL } }),
+				tiles("hit_core_b", "full", 0, 500, 0.5, 5, { 6, 11 }, 0.5, { colors = { GOLD, GOLD, GOLD } }),
+				tiles("hit_core_c", "full", 0, 500, 0.5, 5, { 6, 11 }, 0.5, { colors = { MAG, MAG, MAG } }),
 				glow("hit_glow", "low", 0, 300, 3.2, { MAG, MAG, BASE }),
-				ring(
-					"hit_ring",
-					"Shockwave",
-					"full",
-					0,
-					220,
-					2.6,
-					{ TEAL, TEAL, TEAL },
-					{ alpha_keys = { { 0, 0.1 }, { 1, 0.9 } } }
-				),
+				-- ground decal (the edge-on emitter ring drew a horizontal needle)
 				plain(
-					"left_tiles",
-					"DECAL",
+					"hit_ring",
+					"RING",
 					"decal",
 					"full",
 					0,
-					500,
-					{ 2.4, 1, 2.4 },
-					{ TEAL, MAG, GOLD },
+					220,
+					{ 4.1, 1, 4.1 },
+					{ TEAL, TEAL, TEAL },
 					"outCubic",
 					"linearOut",
-					{
-						texture = "FxTex_HardGlow",
-						anchor = "ground",
-					}
+					{ texture = "FxTex_Shockwave", anchor = "ground", alpha_keys = { { 0, 0.1 }, { 1, 0.9 } } }
 				),
 			},
 		}
@@ -513,48 +503,42 @@ L05.beats = {
 		dur_ms = 533,
 		layers = {
 			-- spinning tile (720 deg/s = 360 per 0.5 s) cycling teal -> magenta -> gold -> indigo
-			em("flight_core", "CORE", "L05_Tile2", "low", 0, 533, 1.6, TILE, "snap", "linearOut", {
-				count = 1, -- ONE tile for the whole flight: it flips (squash 0 -> 0.6 -> 0, twice) like the sheet's 360 flip
-				lifetime = 0.533,
-				size_start = 1.6,
-				squash_keys = { { 0, 0.15 }, { 0.25, 0.7 }, { 0.5, 0.15 }, { 0.75, 0.7 }, { 1, 0.15 } },
-				locked_to_part = true,
-				rot = { 0, 0 },
-				rot_speed = { 0, 0 },
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-				neon = false,
-			}),
-			-- gold rim: a slightly larger additive gold tile behind the body (sheet: glossy gold rim)
-			em("flight_rim", "GLOW", "Chip", "low", 0, 533, 1.6, { BASE, BASE, BASE }, "snap", "linearOut", {
-				rate = 30,
+			-- Tile3 chevron is drawn tilted ~20 deg: rot -20 counter-rotates it so it points along the flight (VelocityParallel + aim)
+			em("flight_core", "CORE", "L05_Tile4", "low", 0, 533, 1.0, { "#FFE3F2", "#FFE3F2" }, "snap", "linearOut", {
 				count = 1,
-				lifetime = 0.2,
-				size_start = 1.6,
+				lifetime = 0.533,
+				size_start = 1.0,
 				squash = 0,
+				speed_range = { 0.3, 0.8 },
+				spread = 2,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				aim = true,
 				locked_to_part = true,
-				rot = { 0, 0 },
+				rot = { -25, -25 }, -- r13f: tilt ~25 deg like the sheet
 				rot_speed = { 0, 0 },
-				alpha_keys = { { 0, 1 }, { 0.7, 1 }, { 1, 1 } }, -- invisible: the opaque rim read as a dark outline
+				alpha_keys = { { 0, 0 }, { 0.7, 0 }, { 1, 0 } },
+				neon = true, -- r13d: sprite carries its own colour; the old pink/gold ramp tinted the rim red
 			}),
 			em("flight_ribbon", "SPARKS", "Streak", "full", 0, 533, 2.6, GLINT, "linearOut", "linearOut", {
-				rate = 50,
+				rate = 90,
 				count = 1,
 				lifetime = 0.3,
-				size_start = 2.6,
+				size_start = 1.8,
 				speed = { 1, 3 },
 				spread = 4,
 				squash = -0.45,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Front",
-				att_offset = { 0, 0, 2.3 },
+				att_offset = { 0, 0, 2.6 },
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
-			em("flight_scatter", "TRAIL", "L05_Tile2", "full", 0, 533, 0.45, TILE, "snap", "linearOut", {
+			em("flight_scatter", "TRAIL", "Chip", "full", 0, 533, 0.45, { TEAL, TEAL, TEAL }, "snap", "linearOut", {
 				rate = 40,
-				count = 3,
-				lifetime = 0.4,
-				speed = { 1, 3 },
+				count = 2,
+				lifetime = 0.25,
+				speed = { 0.4, 1.2 },
 				spread = 30,
 				emit_dir = "Back",
 				squash = 0.1,
@@ -564,7 +548,21 @@ L05.beats = {
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.3, { TEAL, TEAL, BASE }, "linearOut", "linear", {
+			em("flight_scatter_b", "TRAIL", "Chip", "full", 0, 533, 0.45, { MAG, GOLD, GOLD }, "snap", "linearOut", {
+				rate = 40,
+				count = 2,
+				lifetime = 0.25,
+				speed = { 0.4, 1.2 },
+				spread = 30,
+				emit_dir = "Back",
+				squash = 0.1,
+				rot = { 0, 360 },
+				rot_speed = { -200, 200 },
+				size_keys = { { 0, 0.6 }, { 1, 0.2 } },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.3, { MAG, GOLD_C, BASE }, "linearOut", "linear", {
 				rate = 20,
 				count = 1,
 				lifetime = 0.25,

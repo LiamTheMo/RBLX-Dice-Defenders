@@ -294,8 +294,8 @@ L01.beats = {
 				{
 					rate = 40,
 					lifetime = 0.2,
-					squash = 0.35,
-					rot = { 0, 0 },
+					squash = 0, -- r13c: Chip turned 45 deg = steady diamond
+					rot = { 45, 45 },
 					size_start = 1.6,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },

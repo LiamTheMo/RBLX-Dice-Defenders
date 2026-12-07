@@ -103,6 +103,11 @@ return {
 	}, -- Play_BannerShadow.png
 	Start = { Image = "rbxassetid://137516428251478", Size = Vector2.new(458, 120), Ink = Rect.new(0, 0, 458, 120) }, -- Play_Start.png (green button, play arrow, no text)
 	Crown = { Image = "rbxassetid://136843704207563", Size = Vector2.new(125, 90), Ink = Rect.new(0, 0, 125, 90) }, -- Play_Crown.png
+	StreakFire = {
+		Image = "rbxassetid://135127056714655",
+		Size = Vector2.new(379, 512),
+		Ink = Rect.new(0, 0, 379, 512),
+	}, -- Play_StreakFire.png
 	Trophy = { Image = "rbxassetid://113168285493063", Size = Vector2.new(109, 97), Ink = Rect.new(0, 0, 109, 97) }, -- Play_Trophy.png
 	Crystals = { Image = "rbxassetid://131377800166120", Size = Vector2.new(126, 105), Ink = Rect.new(0, 0, 126, 105) }, -- Play_Crystals.png
 	CrownGems = { Image = "rbxassetid://90119331133176", Size = Vector2.new(141, 103), Ink = Rect.new(0, 0, 141, 103) }, -- Play_CrownGems.png

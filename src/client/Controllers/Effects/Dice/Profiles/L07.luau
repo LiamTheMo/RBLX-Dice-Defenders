@@ -179,14 +179,27 @@ local function blade(
 end
 
 -- Soft glow flash (FLASH role; the hit glow shares the role so one layer carries both).
-local function flash(id: string, tier: string, at: number, dur: number, size: number, colors: { string }, life: number)
-	return em(id, "FLASH", "SoftGlow", tier, at, dur, size, colors, "easeOut", "decay", {
+local function flash(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	life: number,
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
 		count = 1,
 		lifetime = life,
 		size_keys = { { 0, size * 0.6 }, { 1, size } },
 		alpha_keys = { { 0, 0.5 }, { 0.4, 0.5 }, { 1, 1 } },
 		neon = true,
-	})
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "FLASH", "SoftGlow", tier, at, dur, size, colors, "easeOut", "decay", t)
 end
 
 local function glow(
@@ -245,37 +258,40 @@ local function hit(sfx: string, durMs: number, k: number, ring: string?)
 	local slashDur = durMs - 10
 	local boss = k > 1.5
 	local layers = {
-		flash("hit_flash" .. sfx, "low", 0, 60, 1.5 * s, { ORANGE, ORANGE }, 0.1), -- no cream: it read as a stray white dot
-		glow("hit_glow" .. sfx, 0, 200, 2.8 * k, 2, 0.2),
+		flash("hit_flash" .. sfx, "low", 0, 60, 2.8 * s, { "#FFF2D0", CREAM }, 0.1, { att_offset = { 0, 1, 0 } }),
+		glow("hit_glow" .. sfx, 0, 200, 2.8 * k, 2, 0.2, { att_offset = { 0, 1, 0 } }),
 		blade(
 			"hit_slash" .. sfx,
-			"L07_SlashX2",
+			"L07_Blade4",
 			"low",
 			0,
 			slashDur,
-			3.4 * k,
+			3.0 * k,
 			0,
 			life,
 			HOT,
-			{ orient = "FacingCamera", squash = 0 }
-		), -- X of slashes replaces the red needle
+			{ orient = "FacingCamera", squash = -0.5, rot = { -35, -35 } }
+		), -- r14: crimson slash sprite on a rising diagonal; hit_slash2 crosses it
+		-- r13d: second slash crosses the first at +35 (the X)
 		blade(
 			"hit_slash2" .. sfx,
-			"Streak",
+			"L07_Blade4",
 			"full",
 			15,
 			slashDur - 15,
 			2.6 * k,
-			if boss then 0.9 else 0.3,
+			0,
 			life,
 			HOT,
-			{
-				squash = 0.3,
-				att_angles = { 0, 0, if boss then SLANT - 35 else SLANT },
-				alpha_keys = { { 0, 0.05 }, { 0.6, 0.1 }, { 1, 1 } },
-			}
+			{ orient = "FacingCamera", squash = -0.5, rot = { 35, 35 } }
 		),
-		embers("hit_sparks" .. sfx, "low", 0, 200, 0.6, math.floor(10 * k), 0.25 + 0.05 * (k - 1), { 4, 9 * s }),
+		embers("hit_sparks" .. sfx, "low", 0, 200, 0.6, math.floor(5 * k), 0.25 + 0.05 * (k - 1), { 4, 9 * s }, {
+			colors = BODY,
+			att_offset = { 0, 1, 0 },
+			accel = { 0, 0, 0 },
+			drag = 4,
+			alpha_keys = { { 0, 0.7 }, { 1, 1 } },
+		}),
 		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 0, 250, 1.0 * s, DUSTY, "outExpo", "linearOut", {
 			count = math.floor(2 * k),
 			lifetime = 0.25,
@@ -410,19 +426,19 @@ L07.beats = {
 	flight = {
 		dur_ms = 450,
 		layers = {
-			em("flight_core", "CORE", "Chip", "low", 0, 450, 1.8, { ORANGE, "#E0501F", RED }, "snap", "linearOut", {
-				rate = 40,
+			em("flight_core", "CORE", "L07_Blade4", "low", 0, 450, 1.8, { CREAM, ORANGE, RED }, "snap", "linearOut", {
+				rate = 60,
 				count = 1,
-				lifetime = 0.2,
-				size_start = 1.8,
+				lifetime = 0.3,
+				size_start = 4.6,
+				rot = { -20, -20 },
 				locked_to_part = true,
-				squash = -0.85, -- long slash blade (sheet 2.8:1)
+				squash = 0.5, -- r13f: FacingCamera shows the blade face
 				speed_range = { 0.3, 0.8 },
 				spread = 2,
 				emit_dir = "Front",
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				orient = "FacingCamera",
+				alpha_keys = { { 0, 0.05 }, { 1, 0.05 } },
 				neon = true,
 			}),
 			em(
@@ -432,7 +448,7 @@ L07.beats = {
 				"low",
 				0,
 				450,
-				2.6,
+				2.0,
 				{ ORANGE, ORANGE, RED },
 				"linearOut",
 				"linearOut",
@@ -440,12 +456,12 @@ L07.beats = {
 					rate = 60,
 					count = 1,
 					lifetime = 0.3,
-					size_start = 2.6,
+					size_start = 3.4,
 					emit_dir = "Front",
-					att_offset = { 0, 0, 3.0 },
+					att_offset = { 0, 0, 0.9 },
 					speed_range = { 1, 3 },
 					spread = 3,
-					squash = -0.4,
+					squash = 0,
 					orient = "VelocityParallel",
 					aim = true,
 					alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
@@ -467,14 +483,14 @@ L07.beats = {
 					rate = 60,
 					count = 1,
 					lifetime = 0.25,
-					size_start = 1.8,
+					size_start = 2.8,
 					emit_dir = "Front",
 					speed_range = { 1, 3 },
 					spread = 3,
-					squash = -0.4,
+					squash = 0,
 					orient = "VelocityParallel",
 					aim = true,
-					att_offset = { 0, -0.25, 2.07 },
+					att_offset = { 0, -0.1, 0.8 },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.45 }, { 1, 1 } },
 					neon = true,
 				}
@@ -502,20 +518,20 @@ L07.beats = {
 					neon = true,
 				}
 			),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 450, 1.5, { RED, RED, DEEP }, "snap", "linearOut", {
+			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 450, 1.5, { ORANGE, RED, DEEP }, "snap", "linearOut", {
 				rate = 30,
 				count = 1,
 				lifetime = 0.2,
 				size_start = 1.4,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
-				neon = false,
+				neon = true,
 			}),
 			lt("flight_glow", 0, 450, 3.0, 0.6, "snap", "projectile"),
 		},
 	},
 	hit = {
-		normal = hit("", 250, 1, nil),
+		normal = hit("", 250, 1, "hit_ring_normal"),
 		heavy = hit("_heavy", 250, 1.4, "hit_ring"),
 		boss = hit("_boss", 300, 1.9, "hit_ring_boss"),
 	},

@@ -97,8 +97,9 @@ local function flash(id: string, at: number, dur: number, s: number, tex: string
 	return em(id, "FLASH", tex or "SoftGlow", "low", at, dur, s, { HI, TEAL }, "easeOut", "decay", {
 		count = 1,
 		lifetime = 0.1,
-		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.1, 0.3, 1),
+		size_start = 0.6 * s,
+		att_offset = { 0, 1, 0 }, -- fix13c: same centre as the ring
+		alpha_keys = SOFT(0.0, 0.4, 1),
 	})
 end
 
@@ -137,31 +138,22 @@ end
 -- Sizes are peaks in studs: boss > heavy > normal clearly. Rings end well inside the frame (<= 50%).
 local function hit(sfx: string, p: { number }, ring2: number): { [string]: any }
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 150, p[2] * 2.2, "E02_MirrorDiamond2"), -- fix12: diamond shard flash, not a plain blob
-		ring(
-			"hit_ring" .. sfx,
-			"Shockwave",
-			"low",
-			100,
-			p[4],
-			p[3],
-			{ colors = { TEAL, TEAL, DEEP }, att_offset = { 0, 0.3, 0 } }
-		),
+		flash("hit_flash" .. sfx, 0, 150, p[2] * 3.4), -- fix13c: round bright flash (the held opaque diamond read as a bare gem)
+		dc("hit_ring" .. sfx, "low", 80, p[4] + 120, p[3] * 2.2, { TEAL, TEAL, DEEP }), -- fix13d: ground decal (the camera-facing emitter ring never showed)
 		glow("hit_faint" .. sfx, "full", 200, p[6], p[5], { alpha_keys = SOFT(0.7, 0.8, 1) }),
 	}
-	if ring2 == 0 then
-		table.insert(
-			layers,
-			glints(
-				"hit_flecks",
-				"full",
-				130,
-				270,
-				0.5,
-				{ count = 4, lifetime = 0.35, speed_range = { 2, 5 }, spread = 180, drag = 4 }
-			)
+	table.insert(
+		layers,
+		glints(
+			"hit_flecks" .. sfx,
+			"full",
+			0,
+			300,
+			0.7,
+			{ count = 6, lifetime = 0.35, speed_range = { 2, 5 }, spread = 180, drag = 4, att_offset = { 0, 1, 0 } }
 		)
-	else
+	)
+	if ring2 ~= 0 then
 		table.insert(
 			layers,
 			ring("hit_ring2" .. sfx, "Shockwave", "full", 180, p[4] + 40, ring2, { att_offset = { 0, 1.2, 0 } })
@@ -227,8 +219,8 @@ E02.beats = {
 				"low",
 				0,
 				500,
-				1.6,
-				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
+				0.9, -- fix13e: gem reads as the orb core inside the cyan halo
+				{ "#E8FFFF", TEAL, TEAL },
 				"snap",
 				"linearOut",
 				{
@@ -241,13 +233,14 @@ E02.beats = {
 					neon = false,
 				}
 			),
-			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 2.4, GLOWC, "linearOut", "linear", {
+			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 3.0, GLOWC, "linearOut", "linear", {
+				neon = true, -- fix13c: orb halo behind the gem
 				count = 1,
 				rate = 16,
 				lifetime = 0.22,
-				size_start = 2.4,
+				size_start = 3.0,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.2, 0.4, 1), -- fix12: stronger cyan halo behind the gem
+				alpha_keys = { { 0, 0.35 }, { 0.6, 0.5 }, { 1, 1 } }, -- fix13e: halo now shows -- fix13b: bolder cyan halo -- fix12: stronger cyan halo behind the gem
 			}),
 			-- Core of the tail: hot thin Back-only line right behind the orb (id kept for the study id list).
 			em("streak", "SPARKS", "HardGlow", "full", 0, 500, 0.45, RAMP, "linearOut", "linearOut", {
@@ -293,7 +286,7 @@ E02.beats = {
 	},
 	-- Hit: three soft stages (flash 0, ring +100, faint glow +300) plus glass flecks / shards. Highlight and light dropped.
 	hit = {
-		normal = hit("", { 600, 1.6, 2.8, 200, 3.0, 300 }, 0),
+		normal = hit("", { 600, 1.6, 2.8, 200, 3.0, 300 }, 2.8), -- fix13f: lifted hit-point ring
 		heavy = hit("_heavy", { 600, 2.4, 3.9, 200, 3.3, 300 }, 3.3),
 		boss = hit("_boss", { 700, 3.2, 4.8, 200, 4.5, 400 }, 4.5),
 	},

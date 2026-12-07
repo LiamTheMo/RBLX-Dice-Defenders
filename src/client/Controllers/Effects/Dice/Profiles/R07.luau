@@ -264,29 +264,53 @@ R07.beats = {
 		dur_ms = 300,
 		layers = {
 			-- coin flip: ONE coin for the whole flight, face / three-quarter / edge-on / three-quarter-mirrored flipbook at 16 fps (~4.8 frames = 2.4 half flips in 0.3 s)
-			em("fl_coin", "CORE", "R07_CoinGrid", "low", 0, 300, 1.44, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				locked_to_part = true,
-				flipbook = { layout = "Grid2x2", mode = "Loop", fps = 16 },
-				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
-				neon = true, -- fix8: additive lifts the amber sprite to gold
-			}),
-			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 2.7, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.3,
-				locked_to_part = true,
-				emit_dir = "Front",
-				speed_range = { 0.2, 0.5 },
-				spread = 4,
-				squash = -0.75,
-				orient = "VelocityParallel",
-				aim = true,
-				att_offset = { 0, 0, 3.81 }, -- clear of the coin: no forward spike
-				alpha_keys = { { 0, 0.55 }, { 0.5, 0.75 }, { 1, 1 } }, -- r12: dimmer so the coin face reads
-				neon = true,
-			}),
+			em(
+				"fl_coin",
+				"CORE",
+				"R07_CoinGrid",
+				"low",
+				0,
+				300,
+				1.44,
+				{ "#FFE866", "#FFE04D", "#FFD700" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.3,
+					locked_to_part = true,
+					flipbook = { layout = "Grid2x2", mode = "Loop", fps = 16 },
+					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+					neon = true, -- fix8: additive lifts the amber sprite to gold
+				}
+			),
+			em(
+				"fl_trail",
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				300,
+				2.7,
+				{ "#FFD84A", "#FFD84A", DEEP },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 40,
+					lifetime = 0.3,
+					locked_to_part = true,
+					emit_dir = "Front",
+					speed_range = { 0.2, 0.5 },
+					spread = 4,
+					squash = -0.75,
+					orient = "VelocityParallel",
+					aim = true,
+					att_offset = { 0, 0, 3.81 }, -- clear of the coin: no forward spike
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.75 }, { 1, 1 } }, -- r12: dimmer so the coin face reads
+					neon = true,
+				}
+			),
 			em(
 				"fl_sparks",
 				"SPARKS",

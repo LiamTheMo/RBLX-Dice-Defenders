@@ -194,14 +194,14 @@ C07.beats = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
 			-- the smear was a kind=trail ribbon (flat hard bar): now a soft Streak emitter
-			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { CORE, CORE, ARC }, "snap", "linearOut", {
+			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { CORE, CORE, CORE }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 0.15 } },
-				neon = false, -- gpt2: additive core + glow + smear summed to near-white at 91-111 ms
+				neon = true, -- r13b: neon core keeps #FFF066 bright (non-neon read olive); glow/smear alpha lowered to avoid white sum
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 150, 3.4, HALO, "snap", "linearOut", {
 				size_keys = { { 0, 3.2 }, { 1, 3.2 } },
@@ -209,7 +209,7 @@ C07.beats = {
 				rate = 25,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.45 }, { 0.6, 0.5 }, { 1, 0.55 } },
+				alpha_keys = { { 0, 0.6 }, { 0.6, 0.65 }, { 1, 0.7 } },
 				neon = true,
 			}),
 			em(
@@ -224,7 +224,7 @@ C07.beats = {
 				"snap",
 				"linearOut",
 				{
-					size_keys = { { 0, 2.8 }, { 1, 2.4 } },
+					size_keys = { { 0, 2.6 }, { 1, 2.6 } }, -- r13b: constant width
 					count = 1,
 					rate = 60,
 					lifetime = 0.2,
@@ -236,7 +236,7 @@ C07.beats = {
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Front",
-					alpha_keys = { { 0, 0.2 }, { 0.8, 0.4 }, { 1, 0.6 } },
+					alpha_keys = { { 0, 0.4 }, { 0.8, 0.45 }, { 1, 0.5 } },
 					neon = true,
 				}
 			),

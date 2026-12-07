@@ -110,7 +110,7 @@ test("fill bonuses keep growing past wave 80, so the four together out-scale the
 	expect(near(hit(state, 2, "Grunt"), 1400), "unchanged before the growth wave")
 end)
 
-test("Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op every merge gives every die +5% damage and +2.5% speed for good (cap 100)", function()
+test("Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op every merge gives every die its Gavel damage and speed for good (cap 100)", function()
 	local state = duel()
 	place(state, 1, "M03")
 	fill(state.partner, { 1, 2, 3 }, "C01")
@@ -131,15 +131,16 @@ test("Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op every merge gives 
 	place(coop, 2, "C01")
 	coop.lastNow = 10
 	Abilities.Merge(coop, 1, 1, 10, "M03")
-	expect(near(hit(coop, 2, "Grunt"), 1050), "+5% damage")
-	expectEq(Abilities.Speed(coop.board[2], 12, coop, 2), 0.025, "+2.5% attack speed")
+	local gv = Dice.Types.M03.gavel
+	expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.coopBonus)), "one stack of damage")
+	expectEq(Abilities.Speed(coop.board[2], 12, coop, 2), gv.coopSpeed, "one stack of attack speed")
 	coop.lastNow = 500
-	expect(near(hit(coop, 2, "Grunt"), 1050), "no expiry")
+	expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.coopBonus)), "no expiry")
 	for _ = 1, 150 do
 		Abilities.Merge(coop, 1, 1, 10, "M03")
 	end
-	expect(near(hit(coop, 2, "Grunt"), 6000), "capped at 100 merges: +500% damage")
-	expect(near(Abilities.Speed(coop.board[2], 600, coop, 2), 2.5), "capped: +250% speed")
+	expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.cap * gv.coopBonus)), "capped at 100 merges")
+	expect(near(Abilities.Speed(coop.board[2], 600, coop, 2), gv.cap * gv.coopSpeed), "capped speed")
 end)
 
 test("a timed lock stops the die and clears itself", function()

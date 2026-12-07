@@ -396,8 +396,8 @@ Dice.Pending = table.freeze({
 		rarity = "Mythic",
 		base = 9000,
 		rate = 1.00,
-		gavel = frozen({ locks = 2, lockFor = 5, coopBonus = 0.05, coopSpeed = 0.025, cap = 100 }),
-		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5 s. Co-op / Solo: every Gavel merge gives ALL dice, teammates' too, +5% damage and +2.5% attack speed for the rest of the match (up to 100 merges).",
+		gavel = frozen({ locks = 2, lockFor = 5, coopBonus = 0.15, coopSpeed = 0.075, cap = 100 }),
+		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5 s. Co-op / Solo: every Gavel merge gives ALL dice, teammates' too, +15% damage and +7.5% attack speed for the rest of the match (up to 100 merges).",
 	}),
 	M04 = frozen({ -- 9000
 		name = "Harlequin",

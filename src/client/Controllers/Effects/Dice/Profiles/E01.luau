@@ -140,7 +140,9 @@ local function ring(id: string, tier: string, at: number, dur: number, size: num
 	end
 	local tex = t.tex or "RingDash"
 	t.tex = nil
-	return em(id, "RING", tex, tier, at, dur, size, FIRE, "outCubic", "linearOut", t)
+	local cols = t.colors or FIRE
+	t.colors = nil
+	return em(id, "RING", tex, tier, at, dur, size, cols, "outCubic", "linearOut", t)
 end
 
 -- Flat ground ring as a decal (always lies on the floor, scales with the beat). Size grows 0 -> size over dur.
@@ -174,8 +176,8 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 				6.5 * s, -- fix12: bigger star burst
 				1 + (if k > 1 then 1 else 0),
 				{
-					tex = "Sparkle4", -- the sheet's bright star at t=0
-					colors = HITC,
+					tex = "Star12", -- fix13b: 12-spike star (the 4-arm Sparkle4 read as a soft cross)
+					colors = { HOT, ORANGE, ORANGE }, -- fix13e: hot centre fading to orange
 					alpha_keys = SOFT(0.2, 0.4, 1),
 				}
 			),
@@ -186,20 +188,20 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 				"low",
 				30,
 				300,
-				2.6 * sp,
-				{ GOLD, ORANGE, RED },
+				3.6 * sp, -- fix13b: bigger fire puff
+				{ ORANGE, ORANGE, RED },
 				"outCubic",
 				"linearOut",
 				{
-					count = puffs,
-					lifetime = 0.3,
-					size_start = 0.9 * sp,
+					count = puffs * 2, -- fix13f: puff outlives the star
+					lifetime = 0.5,
+					size_start = 3.0 * sp,
 					rot = { 7, 330 },
 					rot_speed = { -40, 40 },
 					speed_range = { 0.5, 2 },
 					spread = 180,
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
-					neon = true,
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } }, -- fix13e: opaque orange cloud
+					neon = false,
 				}
 			),
 			em(
@@ -210,20 +212,26 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 				0,
 				300,
 				3.0 * sp,
-				{ GOLD, ORANGE, RED },
+				{ DARK, DARK, DARK },
 				"outCubic",
 				"decay",
 				{
 					count = 1, -- fix8: was a dim Smoke1 smudge; now the solid fire body behind the star spikes
-					lifetime = 0.3,
-					size_keys = { { 0, 1.4 * sp }, { 1, 3.4 * sp } },
-					alpha_keys = SOFT(0.0, 0.15, 1),
-					neon = true,
+					lifetime = 0.5,
+					size_keys = { { 0, 3.2 * sp }, { 1, 5.6 * sp } },
+					alpha_keys = { { 0, 0.45 }, { 1, 1 } }, -- fix13h: darker, more opaque smoke mass
+					neon = false,
 				}
 			),
-			embers("hit_embers" .. id, "full", 100, 500, ember, { lifetime = 0.5, speed_range = { 3, 8 } }),
+			embers("hit_embers" .. id, "full", 100, 500, ember + 12, {
+				lifetime = 0.7,
+				speed_range = { 3, 8 },
+				size_keys = { { 0, 1.8 }, { 1, 0.7 } },
+				colors = { ORANGE, ORANGE, RED },
+			}),
 			ring("ring" .. id, "low", 0, 250 + 50 * (k - 1), 4.4 * sp, {
 				count = ringN,
+				colors = { ORANGE, ORANGE, RED },
 				att_offset = { 0, 0.3, 0 }, -- fix12: on the hit point, not above the flare
 				lifetime = 0.25 + 0.05 * (k - 1),
 				size_keys = { { 0, 0.5 * sp }, { 1, 4.4 * sp } },

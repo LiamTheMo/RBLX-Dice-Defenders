@@ -306,6 +306,24 @@ test("rank rewards: claimable once DR reaches the step, paid once, flag survives
 	expectEq(Claims.Kind("DR1000"), "RankReward", "kind")
 end)
 
+test("rank rewards: 1000 DR pays a random Legendary, 2000 DR a random Mythic, every step a tablet", function()
+	expectEq(RankRewards.ById.DR1000.Random.Legendary, 1, "1000 DR Legendary")
+	expectEq(RankRewards.ById.DR2000.Random.Mythic, 1, "2000 DR Mythic")
+	for _, r in RankRewards.List do
+		local tablets = 0
+		for id in r.Reward.Items or {} do
+			tablets += if string.sub(id, 1, 6) == "Tablet" then 1 else 0
+		end
+		expect(tablets >= 1, r.Id .. " pays a tablet")
+		if r.DR < 1000 then
+			expect(
+				r.Random == nil or r.Random.Legendary == nil and r.Random.Mythic == nil,
+				r.Id .. " stays below the Legendary"
+			)
+		end
+	end
+end)
+
 test("milestones: P10 pays once after BestWave >= 10; every milestone is claimable at its wave", function()
 	local p = fresh()
 	p.BestWave = 9

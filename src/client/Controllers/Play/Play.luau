@@ -7,6 +7,8 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local CoopLogic = require(script.Parent.CoopLogic)
@@ -36,8 +38,23 @@ function Play.new(parent, deps)
 	local view = View.new(shell.Slots.Content)
 	local coop = CoopPopup.new(shell, { toast = deps.toast })
 	shell:SetTabs({ { Id = "Worlds", Label = "WORLDS" }, { Id = "Ranks", Label = "1v1" } })
+	local settling = 0
+	local function settleRoad() -- the window scales and lays out while it opens or changes page: keep centring until it settles
+		settling += 1
+		local mine = settling
+		task.spawn(function()
+			for _ = 1, 45 do
+				if mine ~= settling then
+					return
+				end
+				view:CenterRoad()
+				task.wait()
+			end
+		end)
+	end
 	shell:OnTab(function(i)
 		view:SetPage(i)
+		settleRoad()
 	end)
 	shell:SetTab(1)
 
@@ -98,6 +115,32 @@ function Play.new(parent, deps)
 			end
 		end)
 	end
+	-- The DR leaderboard: the server publishes the top 100 as JSON and sets this player's own DRRank attribute.
+	local LocalPlayer = game:GetService("Players").LocalPlayer
+	local function pushBoard(value: StringValue)
+		local ok, rows = pcall(HttpService.JSONDecode, HttpService, value.Value)
+		view:SetBoard(if ok and type(rows) == "table" then rows else {}, LocalPlayer:GetAttribute("DRRank"))
+	end
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild("Leaderboards", 30)
+		local value = folder and folder:WaitForChild("DR", 30)
+		if not value or not alive then
+			return
+		end
+		pushBoard(value)
+		table.insert(
+			conns,
+			value.Changed:Connect(function()
+				pushBoard(value)
+			end)
+		)
+		table.insert(
+			conns,
+			LocalPlayer:GetAttributeChangedSignal("DRRank"):Connect(function()
+				pushBoard(value)
+			end)
+		)
+	end)
 	view:OnClaim(claim)
 	view:OnRankClaim(claim) -- the trophy road claims through the same router
 	view:OnStart(function()
@@ -182,7 +225,6 @@ function Play.new(parent, deps)
 		coop:Hide()
 		ContextActionService:UnbindAction(ACTION)
 		view:SetScroll(0)
-		view:RecenterRoad()
 		hud:SetBagMode(false)
 	end)
 	table.insert(
@@ -202,6 +244,7 @@ function Play.new(parent, deps)
 		end
 		render()
 		shell:Open()
+		settleRoad()
 		hud:SetBagMode(true, "Play")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

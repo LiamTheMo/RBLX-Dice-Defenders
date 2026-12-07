@@ -121,6 +121,12 @@ test("rankRoad: start row, a step every 100 DR, states from Meta, the current st
 	expectEq(#PlayLogic.rankRoad(nil, nil, 0), 1, "no catalog: just the start row")
 end)
 
+test("standing: the player's line under the DR leaderboard", function()
+	expectEq(PlayLogic.standing(15, true), "YOU - TOP #15", "ranked")
+	expectEq(PlayLogic.standing(nil, true), "YOU - OUTSIDE TOP 300", "played but beyond the exact ranks")
+	expectEq(PlayLogic.standing(nil, false), "YOU - UNRANKED", "never played")
+end)
+
 test("milestones: one row per Catalog milestone, states from Meta", function()
 	local m = meta({
 		{ Id = "P10", Claimed = false, Claimable = true },

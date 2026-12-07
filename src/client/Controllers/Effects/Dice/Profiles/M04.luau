@@ -105,6 +105,17 @@ local function ring(id: string, tier: string, at: number, dur: number, s: number
 	})
 end
 
+-- Hit ring: opaque-start camera-facing Shockwave emitter (the ground decal never showed on the board camera).
+local function hring(id: string, tier: string, at: number, dur: number, s: number, col: string)
+	return em(id, "RING", "Shockwave", tier, at, dur, s, { col, col, col }, "outCubic", "linearOut", {
+		count = 1,
+		lifetime = dur / 1000,
+		size_keys = { { 0, 0.4 }, { 1, s } },
+		alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
+		att_offset = { 0, 0.6, 0 },
+	})
+end
+
 local function light(
 	id: string,
 	tier: string,
@@ -156,7 +167,7 @@ end
 local function flash(id: string, at: number, dur: number, s: number, colors: { string }?)
 	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, colors or { MP, M }, "easeOut", "decay", {
 		count = 1,
-		lifetime = 0.12,
+		lifetime = math.max(0.12, dur / 1000),
 		size_start = 0.5 * s,
 		alpha_keys = SOFT(0.35, 0.5, 1),
 		neon = true,
@@ -261,7 +272,7 @@ local function hit(variant: string): { [string]: any }
 	local speed = if variant == "normal" then { 10, 18 } elseif variant == "heavy" then { 8, 13 } else { 6, 10 }
 	local cs = if variant == "normal" then 1.2 elseif variant == "heavy" then 1.5 else 2.2 -- core diamond size
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 90, 2.4 * k ^ 0.75),
+		flash("hit_flash" .. sfx, 0, 140, 2.4 * k ^ 0.75),
 		sprite(
 			card("hit_core" .. sfx, "low", 0, 160, cs, { TP, T, TD }, { { 0, 0 }, { 1, 0 } }, {
 				count = 1,
@@ -294,29 +305,12 @@ local function hit(variant: string): { [string]: any }
 		}),
 	}
 	if variant == "normal" then
-		table.insert(
-			layers,
-			em("hit_smoke", "SMOKE-DUST", "Smoke2", "full", 40, 300, 1.0, SMOKE, "outCubic", "linearOut", {
-				count = 2,
-				lifetime = 0.3,
-				speed_range = { 0.3, 1.2 },
-				spread = 180,
-				size_keys = { { 0, 0.7 }, { 1, 1.0 } },
-				alpha_keys = { { 0, 0.5 }, { 0.6, 0.65 }, { 1, 1 } },
-				neon = false,
-			})
-		)
-		table.insert(layers, ring("hit_ring_m", "full", 40, 300, 3.4, M))
+		table.insert(layers, hring("hit_ring_m", "full", 40, 300, 3.4, M))
 	elseif variant == "heavy" then
-		table.insert(
-			layers,
-			glints("hit_glints_heavy", "full", 20, 350, 5, 1.0, { 4, 10 }, 0.35, GOLD, { neon = true })
-		)
-		table.insert(layers, ring("hit_ring_m_heavy", "full", 40, 330, 5.0, M))
+		table.insert(layers, hring("hit_ring_m_heavy", "full", 40, 330, 5.0, M))
 		table.insert(layers, ring("hit_ring_t_heavy", "full", 80, 330, 3.8, T))
 	else
-		table.insert(layers, glints("hit_glints_boss", "full", 20, 450, 8, 1.2, { 3, 9 }, 0.45, GOLD, { neon = true }))
-		table.insert(layers, ring("hit_ring_m_boss", "full", 40, 350, 3.6, M))
+		table.insert(layers, hring("hit_ring_m_boss", "full", 40, 350, 3.6, M))
 		table.insert(layers, ring("hit_ring_t_boss", "full", 100, 450, 4.8, T)) -- second step +60 ms
 	end
 	return { dur_ms = dur, layers = layers }
@@ -880,29 +874,31 @@ M04.beats = {
 				neon = true,
 			}),
 			-- short faint streak tail (not a long bar: 0.9 studs behind, 0.2 s)
-			em("flight_trail", "SPARKS", "Streak", "low", 120, 300, 2.6, { M, T, TD }, "linearOut", "linearOut", {
-				rate = 24,
-				lifetime = 0.2,
+			em("flight_trail", "SPARKS", "Streak", "low", 120, 300, 4.0, { M, T, TD }, "linearOut", "linearOut", {
+				rate = 40,
+				lifetime = 0.3,
 				speed_range = { 1, 2 },
 				spread = 3,
 				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
-				z_offset = -1,
-				att_offset = { 0, 0, 0.5 },
-				emit_dir = "Back",
-				-- r13: more opaque so the trail reads attached to the card
-				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
+				z_offset = 0,
+				-- trail rule: Front + z = size * (0.85 - 0.75 * squash), so the thick tail ends on the card rear
+				att_offset = { 0, 0, 4.9 },
+				emit_dir = "Front",
+				-- r13b: wider (x1.3 size) and more opaque so the trail reads attached to the card
+				alpha_keys = { { 0, 0 }, { 1, 1 } },
 				color_keys = { { 0, M }, { 0.35, T }, { 0.8, M }, { 1, MD } },
 			}),
 			-- dealt diamonds shed behind the card (sheet: dealt sparkles), gold like the deal layer
-			em("flight_deal", "SPARKS", "Sparkle4", "full", 120, 300, 0.7, GOLD, "linearOut", "linearOut", {
+			em("flight_deal", "SPARKS", "Sparkle4", "full", 120, 300, 0.5, GOLD, "linearOut", "linearOut", {
 				count = 12,
 				rate = 36,
-				lifetime = 0.2, -- r13 stays on trail line
-				speed_range = { 0.1, 0.4 },
-				spread = 8,
+				lifetime = 0.12, -- r13b: short and slow, so the gold sparkle stays on the card instead of floating behind
+				speed_range = { 0.05, 0.2 },
+				spread = 4,
 				emit_dir = "Back",
+				att_offset = { 0, 0, 0.5 },
 				rot = { 8, 52 },
 				rot_speed = { -200, 200 },
 				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },

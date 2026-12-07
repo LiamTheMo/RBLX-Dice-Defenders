@@ -139,16 +139,16 @@ local function boardMul(seat, cell: number, target, waves: number): (number, num
 			typeSpeed = math.max(typeSpeed, v.speedPerType or 0)
 		end
 	end
-	local mul = (1 + rowBonus) * (1 + colBonus)
+	local mul = 1 + rowBonus + colBonus -- every Ascended bonus adds to the others (Gavel too, in Amount); none multiplies
 	if full then
-		mul *= 1 + fillBonus
+		mul += fillBonus
 	end
 	local speed = rowSpeed + colSpeed
 	if full then
 		speed += fillSpeed
 	end
 	if perType > 0 then
-		mul *= 1 + perType * math.min(kindCount, typeCap)
+		mul += perType * math.min(kindCount, typeCap)
 		speed += typeSpeed * math.min(kindCount, typeCap)
 	end
 	return mul, speed
@@ -174,7 +174,7 @@ function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
 	end
 	local seat, cell = owner(state, die)
 	local mul = boardMul(seat, cell, target, state.wavesCompleted or 0)
-	mul *= 1 + gavelSteps(seat) * Dice.Types.M03.gavel.coopBonus
+	mul += gavelSteps(seat) * Dice.Types.M03.gavel.coopBonus
 	if mul == 1 then
 		return amount
 	end

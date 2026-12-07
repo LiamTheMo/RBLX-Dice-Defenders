@@ -10,7 +10,7 @@ local R02 = {}
 -- DEEP #4A0FB9 is not on the sheet: it equals BASE so no stop leaves the sheet palette.
 local PALE, VIOLET, BASE, DEEP = "#E9D6FF", "#D77BFF", "#7A2BD8", "#7A2BD8"
 local BODY = { PALE, VIOLET, BASE }
-local ORB = { VIOLET, VIOLET, BASE }
+local ORB = { "#B455EE", "#7A2BD8", "#7A2BD8" } -- fix13b: deeper violet (was flat pink #D77BFF)
 local HALO = { VIOLET, BASE, DEEP }
 
 R02.MAX_CHAIN = 2 -- Abilities cascade: front enemy + up to 2 behind it, so 1..2 extra beams
@@ -321,42 +321,54 @@ R02.beats = {
 		dur_ms = 300,
 		layers = {
 			-- the spinning cracked orb
-			em("fl_core", "CORE", "R02_CrackSphere", "low", 0, 300, 0.9, ORB, "snap", "linearOut", {
-				count = 1,
-				rate = 60,
-				lifetime = 0.15,
-				locked_to_part = true,
-				rot = { 0, 360 },
-				rot_speed = { 380, 520 },
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
-				neon = false,
-			}),
+			em(
+				"fl_core",
+				"CORE",
+				"R02_CrackSphere",
+				"low",
+				0,
+				300,
+				1.5,
+				{ "#7A2BD8", "#5A1FB0", "#5A1FB0" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 20,
+					lifetime = 0.15,
+					locked_to_part = true,
+					rot = { 0, 360 },
+					rot_speed = { 380, 520 },
+					alpha_keys = { { 0, 0 }, { 0.9, 0 }, { 1, 1 } }, -- fix13d: opaque deep-violet disc, cracks read light
+					neon = false, -- fix13e: neon stacking whited the head out
+				}
+			),
 			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, HALO, "snap", "linearOut", {
 				rate = 40,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.88 }, { 0.5, 0.9 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.95 }, { 0.5, 0.97 }, { 1, 1 } }, -- fix13c: fainter (cream cast)
 				neon = false,
 			}),
 			-- comet tail: bright strand + a wider faint one (fan), aimed back along the lane
-			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 3.4, { VIOLET, VIOLET, BASE }, "snap", "linearOut", {
+			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 4.2, { "#B455EE", BASE, BASE }, "snap", "linearOut", {
 				count = 1,
-				att_offset = { 0, 0, 3.65 }, -- centre a full half-length (+margin) behind the head: no forward tip
-				size_keys = { { 0, 3.4 }, { 1, 1.8 } },
+				att_offset = { 0, 0, 2.4 }, -- centre a full half-length (+margin) behind the head: no forward tip
+				size_keys = { { 0, 3.6 }, { 1, 3.6 } },
 				rate = 40,
 				lifetime = 0.3,
 				emit_dir = "Front",
 				speed_range = { 8, 12 },
 				spread = 3,
-				squash = -0.3,
+				squash = -0.1,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.2 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.8 }, { 0.7, 0.85 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 2.8, { VIOLET, BASE, BASE }, "snap", "linearOut", {
+			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 3.6, { VIOLET, BASE, BASE }, "snap", "linearOut", {
 				count = 1,
-				size_keys = { { 0, 2.8 }, { 1, 1.5 } },
+				size_keys = { { 0, 3.6 }, { 1, 1.9 } },
 				rate = 30,
 				lifetime = 0.3,
 				emit_dir = "Front",
@@ -365,8 +377,8 @@ R02.beats = {
 				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0.15, 3.43 },
-				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+				att_offset = { 0, 0.15, 2.6 }, -- fix13b: +0.45 so the forward spike is gone
+				alpha_keys = { { 0, 0.7 }, { 0.7, 0.82 }, { 1, 1 } },
 				neon = true,
 			}),
 			-- flecks shed into the tail

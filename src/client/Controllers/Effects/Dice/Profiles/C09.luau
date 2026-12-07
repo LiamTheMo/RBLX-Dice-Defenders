@@ -12,7 +12,7 @@ local FLASH, GOLD, PINK, VIOLET, LAV, DARK, CREAM, SMOKE =
 	"#FFF6DD", "#F4D03F", "#FF5CA8", "#7A3FB5", "#B27CFF", "#4A2478", "#FEE5B3", "#C9C9C4"
 local AMBER = "#C98F1E"
 local COIN = { GOLD, GOLD, AMBER } -- thick gold rim
-local FACE = { CREAM, CREAM, GOLD } -- coin face
+
 local AURA = { LAV, VIOLET, DARK } -- violet glow body
 
 local function em(
@@ -62,7 +62,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 				0,
 				120,
 				2.6 * k,
-				{ FLASH, GOLD, PINK },
+				{ PINK, PINK, VIOLET }, -- r13b: pink burst, not a cream ball
 				"outCubic",
 				"linearOut",
 				{
@@ -84,7 +84,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 				"full",
 				0,
 				350,
-				3.4 * k,
+				2.6 * k,
 				{ PINK, PINK, VIOLET },
 				"outCubic",
 				"linearOut",
@@ -92,7 +92,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 					count = 1,
 					lifetime = 0.35,
 					att_offset = { 0, 1, 0 },
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.75 }, { 0.5, 0.82 }, { 1, 1 } },
 					neon = true,
 				}
 			), -- rays: unequal streaks fanned over the hit
@@ -103,7 +103,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 				"low",
 				30,
 				300,
-				0.9 * k,
+				1.5 * k,
 				{ PINK, PINK, GOLD },
 				"linearOut",
 				"linearOut",
@@ -141,30 +141,33 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 					rot_speed = { -180, 180 },
 					accel = { 0, 0, 0 },
 					size_keys = if stars <= 2
-						then { { 0, 0.03 }, { 1, 0.03 } } -- normal hits (bucket 1-3): stars hidden, id kept
+						then { { 0, 0.4 * k }, { 0.4, 0.8 * k }, { 1, 0.2 * k } } -- r13b: normal hits show 2 gold stars
 						else { { 0, 0.5 * k }, { 0.4, 1.0 * k }, { 1, 0.2 * k } },
 					att_offset = { 0, 1, 0 },
 					neon = true,
 				}
 			),
-			-- the unplanned expanding ring: kept for its id only, invisible (tiny, fully transparent)
+			-- r13c: id kept (was an invisible ring); now the pink "7" numeral popup (wager roll)
 			em(
 				"hit_ring" .. sfx,
 				"CORE",
-				"Ripple",
+				"C09_Numeral4", -- r17: solid gold 6
 				"full",
 				0,
-				300,
-				0.1,
-				{ GOLD, PINK, VIOLET },
-				"outCubic",
+				380,
+				2.2 * k,
+				{ GOLD, GOLD, AMBER },
+				"backOut",
 				"linearOut",
 				{
 					count = 1,
-					lifetime = 0.3,
-					att_offset = { 0, 1, 0 },
-					size_keys = { { 0, 0.05 }, { 1, 0.1 } },
-					alpha_keys = { { 0, 1 }, { 1, 1 } },
+					lifetime = 0.4,
+					speed = 0.01,
+					spread = 0,
+					rot = { -8, 8 },
+					att_offset = { 0, 0.8, 0 },
+					size_keys = { { 0, 0.8 * k }, { 0.3, 2.2 * k }, { 1, 1.4 * k } },
+					alpha_keys = { { 0, 0.1 }, { 0.8, 0.3 }, { 1, 1 } },
 					neon = true,
 				}
 			),
@@ -296,22 +299,12 @@ C09.beats = {
 			-- coin: gold rim disc (anchor; CoinEmblem is a solid disc with pip holes) + cream face on top; flip never goes edge-on (squash <= 0.3, R17)
 			em("flight_coin", "CORE", "C09_CoinEmblem", "low", 0, 350, 1.44, COIN, "snap", "linearOut", {
 				count = 1,
-				rate = 18,
-				lifetime = 0.25,
+				rate = 4,
+				lifetime = 0.26, -- r13e: rate x life ~1, no flicker
 				locked_to_part = true,
-				squash_keys = { { 0, 0.05 }, { 0.5, 0.5 }, { 1, 0.05 } },
+				squash_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 0.5 } },
 				rot = { 10, 30 },
 				rot_speed = { 300, 540 },
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_coin_face", "CORE", "C09_CoinEmblem", "full", 0, 350, 1.15, FACE, "snap", "linearOut", {
-				count = 1,
-				rate = 18,
-				lifetime = 0.25,
-				locked_to_part = true,
-				squash_keys = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 0.05 } },
-				rot = { 10, 30 },
 				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
 				neon = false,
 			}),
@@ -323,7 +316,7 @@ C09.beats = {
 				"full",
 				0,
 				350,
-				4.4,
+				3.6,
 				{ VIOLET, VIOLET, DARK },
 				"snap",
 				"linearOut",
@@ -336,21 +329,33 @@ C09.beats = {
 					neon = true,
 				}
 			),
-			em("flight_trail", "SPARKS", "Streak", "low", 0, 350, 4.2, { PINK, PINK, VIOLET }, "snap", "linearOut", {
-				count = 1,
-				rate = 45,
-				lifetime = 0.25,
-				locked_to_part = true,
-				att_offset = { 0, 0, 4.2 },
-				speed_range = { 0.2, 0.5 },
-				spread = 3,
-				squash = -0.2,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Front",
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"CometTail",
+				"low",
+				0,
+				350,
+				2.6,
+				{ PINK, PINK, VIOLET },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 22,
+					lifetime = 0.25,
+					locked_to_part = true,
+					att_offset = { 0, 0, 3.8 }, -- r13b: one-sided tapered tail (was a symmetric Streak lens)
+					speed_range = { 0.2, 0.5 },
+					spread = 3,
+					squash = -0.8,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.45 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {
@@ -372,7 +377,7 @@ C09.beats = {
 					start_ms = 0,
 					dur_ms = 560,
 					curves = { size = "backOut", alpha = "snap" },
-					colors = { VIOLET, PINK },
+					colors = { GOLD, GOLD }, -- r13c: gold badge (sheet #F4D03F)
 					size_studs = { 2.6, 2.6, 2.6 },
 					text = "?",
 					count = 0,

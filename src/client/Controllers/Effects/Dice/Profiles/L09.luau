@@ -262,8 +262,8 @@ local function sumNodes(id: string, tier: string, off: { number }, dir: string)
 end
 
 -- Star core of the hit: Star4 with unequal spin (never an equal-armed plus).
-local function star(id: string, tier: string, at: number, dur: number, s: number)
-	return em(id, "CORE", "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", {
+local function star(id: string, tier: string, at: number, dur: number, s: number, colors: { string }?)
+	return em(id, "CORE", "Star4", tier, at, dur, s, colors or RAMP, "outCubic", "linearOut", {
 		count = 1,
 		lifetime = dur / 1000,
 		size_start = 0.4 * s,
@@ -323,9 +323,10 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 300,
 			layers = {
 				flash("hit_flash", 0, 50, 2.0),
-				star("hit_core", "low", 0, 160, 2.0),
+				star("hit_core", "low", 0, 160, 2.8, { "#5CC8FF", "#5CC8FF", BODY }),
 				dc("hit_ring", "RING", "HexMark", "full", 0, 300, 3.4, "linearOut"),
 				glow("hit_glow", "low", 0, 300, 3.0, HEAT),
+				sparks("hit_sparks", "full", 0, 300, 8, { 3, 8 }, 0.3),
 			},
 		}
 	elseif kind == "heavy" then
@@ -440,21 +441,33 @@ L09.beats = {
 	flight = {
 		dur_ms = 500,
 		layers = {
-			em("flight_core", "CORE", "Streak", "low", 0, 500, 1.8, { GLOW, GLOW, GLOW }, "easeOut", "linearOut", {
-				rate = 80,
-				lifetime = 0.25,
-				size_start = 1.4,
-				speed = { 0.3, 0.8 },
-				spread = 4,
-				squash = -0.3,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Front",
-				att_offset = { 0, 0, 2.3 },
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_head", "CORE", "HardGlow", "full", 0, 500, 1.1, { PALE, PALE, PALE }, "snap", "linearOut", {
+			em(
+				"flight_core",
+				"CORE",
+				"Streak",
+				"low",
+				0,
+				500,
+				1.8,
+				{ "#5CC8FF", "#5CC8FF", "#D9E6FF" },
+				"easeOut",
+				"linearOut",
+				{
+					rate = 80,
+					lifetime = 0.25,
+					size_start = 1.2,
+					speed = { 0.3, 0.8 },
+					spread = 4,
+					squash = -0.3,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					att_offset = { 0, 0, 1.25 },
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
+				}
+			),
+			em("flight_head", "CORE", "HardGlow", "full", 0, 500, 1.5, { GLOW, GLOW, GLOW }, "snap", "linearOut", {
 				rate = 40,
 				count = 1,
 				lifetime = 0.2,
@@ -469,7 +482,7 @@ L09.beats = {
 				"low",
 				0,
 				500,
-				2.6,
+				1.8,
 				{ GLOW, GLOW, BODY },
 				"linearOut",
 				"linearOut",
@@ -478,12 +491,13 @@ L09.beats = {
 					lifetime = 0.45,
 					speed = { 1, 3 },
 					spread = 4,
-					squash = -0.35,
+					squash = -0.2,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Front",
-					att_offset = { 0, 0, 2.89 },
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+					att_offset = { 0, 0, 1.75 },
+					size_start = 1.8,
+					alpha_keys = { { 0, 0.3 }, { 0.8, 0.6 }, { 1, 1 } },
 				}
 			),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 500, 2.2, HEAT, "linearOut", "linear", {

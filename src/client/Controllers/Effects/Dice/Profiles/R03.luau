@@ -52,12 +52,14 @@ local function hit(
 				kind = "emitter",
 				texture = "FxTex_SoftGlow",
 				start_ms = 0,
-				dur_ms = 120,
+				dur_ms = 160,
 				size = "easeOut",
 				colors = { SOFT, RED, DEEP },
-				s = flash,
+				s = flash * 1.15,
+				size_start = flash * 0.9, -- fix13b: big from t0 (no tiny-dot gap)
+				alpha_keys = { { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } }, -- fix13c: holds into the ring (no empty frame)
 				count = 1,
-				lifetime = 0.12,
+				lifetime = 0.16,
 				tier = "low",
 			}),
 			layer({
@@ -68,9 +70,10 @@ local function hit(
 				start_ms = 0,
 				dur_ms = 200,
 				size = "easeOut",
-				colors = HOT,
+				colors = { SOFT, RED, DEEP }, -- fix13c: deeper red, less cream/pink-white
 				s = star * 0.8,
-				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
+				size_start = star * 0.5,
+				alpha_keys = { { 0, 0.05 }, { 1, 1 } },
 				count = rays,
 				lifetime = 0.2,
 				speed = if boss then 9 else 5,
@@ -90,6 +93,7 @@ local function hit(
 				size = "easeOut",
 				colors = { WHITE, RED, DEEP },
 				s = star,
+				size_start = star * 0.6,
 				count = 1,
 				lifetime = 0.25,
 				rot = { -8, 8 },
@@ -104,7 +108,8 @@ local function hit(
 				dur_ms = durMs - 10,
 				size = "easeOut",
 				colors = if boss then { RED, RED, DEEP } else COOL, -- no white stops
-				alpha_keys = if boss then { { 0, 0.3 }, { 1, 1 } } else nil, -- boss ring opacity <= 0.7
+				alpha_keys = if boss then { { 0, 0.3 }, { 1, 1 } } else { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } }, -- boss ring opacity <= 0.7; fix13c: ring visible from frame 1
+				size_start = (if boss then 4.5 else halo) * 0.55,
 				s = if boss then 4.5 else halo,
 				count = 1,
 				lifetime = (durMs - 10) / 1000,

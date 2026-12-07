@@ -19,7 +19,7 @@ local DARK = { NAVY, NAVY, NAVY } -- sun disc / lane dim
 local SMOKE = { ORANGE, EMBER, BROWN } -- warm neon puff: the old non-neon grey read as a black blob at the hit
 local RIM = { PALE, GOLD, ORANGE } -- rings keep one bright SOFT stop
 local FLASHC = { PALE, GOLD }
-local BOOSTC = { GOLD, ORANGE, ORANGE } -- boost streaks / rim: no PALE stop, additive overlap blew it out to white
+local BOOSTC = { GOLD, GOLD, ORANGE } -- boost streaks / rim: no PALE stop, additive overlap blew it out to white
 
 M02.schema = 2
 M02.id = "M02"
@@ -190,6 +190,9 @@ local function ring(
 	for k, v in o or {} do
 		t[k] = v
 	end
+	if t.facing then -- camera-facing ring (a flat one reads edge-on from the board camera)
+		t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil
+	end
 	return em(id, "RING", tex, tier, at, dur, s1, colors, "outCubic", "linearOut", t)
 end
 
@@ -234,7 +237,7 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 	local out = {
 		dur_ms = durMs,
 		layers = {
-			flash("hit_flash" .. sfx, 0, 90, 1.6 * k),
+			flash("hit_flash" .. sfx, 0, 90, 3.2 * k),
 			-- sunburst: 4-5 short unequal soft rays out of the core, short (the draft shows 14; fewer reads cleaner on a phone)
 			em("hit_core" .. sfx, "CORE", "Streak", "low", 0, 200, 1.5 * k, RAMP, "linearOut", "linearOut", {
 				count = if k >= 1.7 then 4 else 5,
@@ -255,14 +258,19 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 			}),
 			ring(
 				"hit_ring" .. sfx,
-				"M02_CoronaRing2",
+				"RingThick",
 				"full",
 				40,
 				ringMs,
 				0.4,
-				4.2 * k,
+				5.2 * k,
 				{ GOLD, GOLD, ORANGE },
-				{ lifetime = ringMs / 1000, alpha_keys = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } } }
+				{
+					lifetime = ringMs / 1000,
+					facing = true,
+					att_offset = { 0, 0, 0 },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } },
+				}
 			),
 			em(
 				"hit_smoke" .. sfx,
@@ -402,9 +410,10 @@ M02.beats = {
 				"snap",
 				"linearOut",
 				{
-					count = 2,
-					rate = 30,
-					lifetime = 0.2,
+					count = 1,
+					rate = 10,
+					lifetime = 0.12,
+					neon = false,
 					size_start = 2.0,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } },
@@ -418,26 +427,27 @@ M02.beats = {
 				0,
 				300,
 				3.6,
-				{ ORANGE, ORANGE, EMBER },
+				{ ORANGE, ORANGE, ORANGE },
 				"snap",
 				"linearOut",
 				{
-					count = 2,
-					rate = 24,
+					neon = true,
+					count = 3,
+					rate = 40,
 					lifetime = 0.2,
-					size_keys = { { 0, 3.0 }, { 1, 2.6 } },
+					size_keys = { { 0, 5.2 }, { 1, 4.8 } },
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.45 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.4 }, { 1, 0.6 } },
 				}
 			),
 			em(
 				"flight_comet",
 				"SPARKS",
-				"Streak",
+				"StreakRev",
 				"low",
 				0,
 				300,
-				4,
+				2.0,
 				{ GOLD, ORANGE, BROWN },
 				"linearOut",
 				"linearOut",
@@ -447,10 +457,10 @@ M02.beats = {
 					lifetime = 0.35,
 					speed_range = { 0.2, 0.8 },
 					spread = 0,
-					squash = -0.8,
+					squash = -0.4,
 					orient = "VelocityParallel",
 					aim = true,
-					att_offset = { 0, 0, 5.8 },
+					att_offset = { 0, 0, 1.0 },
 					emit_dir = "Front",
 					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
 				}
@@ -463,7 +473,7 @@ M02.beats = {
 				spread = 25,
 				emit_dir = "Back",
 				squash = 0,
-				size_keys = { { 0, 0.8 }, { 1, 0.15 } },
+				size_keys = { { 0, 0.5 }, { 1, 0.15 } },
 				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
 			}),
 		},

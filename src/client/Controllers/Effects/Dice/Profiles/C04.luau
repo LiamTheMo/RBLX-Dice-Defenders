@@ -88,7 +88,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 2.4 * k, { IVORY, LILAC }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 80, 4.6 * k, { IVORY, IVORY }, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.14,
 				neon = true,
@@ -101,7 +101,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 				"full",
 				0,
 				60,
-				2.7 * k,
+				1.3 * k,
 				{ WHITE, VIOLET, VIOLET },
 				"easeOut",
 				"linearOut",
@@ -120,7 +120,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 				"full",
 				0,
 				60,
-				2.7 * k,
+				1.3 * k,
 				{ WHITE, VIOLET, VIOLET },
 				"easeOut",
 				"linearOut",
@@ -139,7 +139,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 				"full",
 				0,
 				60,
-				2.7 * k,
+				1.3 * k,
 				{ WHITE, VIOLET, VIOLET },
 				"easeOut",
 				"linearOut",
@@ -158,7 +158,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 				"low",
 				0,
 				100,
-				0.9 * k,
+				1.6 * k,
 				{ IVORY, IVORY, VIOLET },
 				"outCubic",
 				"linearOut",
@@ -168,20 +168,32 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 					speed_range = { 0.2, 1.0 },
 					spread = 180,
 					squash = 0,
-					size_keys = { { 0, 0.4 * k }, { 0.5, 0.7 * k }, { 1, 0.9 * k } }, -- sheet: ivory orb 0.4 to 0.9 studs
+					size_keys = { { 0, 0.6 * k }, { 0.5, 1.0 * k }, { 1, 1.6 * k } }, -- sheet: ivory orb 0.4 to 0.9 studs
 					alpha_keys = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
 					neon = false,
 				}
 			),
-			em("hit_sparks" .. sfx, "SPARKS", "Sparkle4", "low", 0, 200, 2.2 * k, VBLADE, "linearOut", "linearOut", {
-				count = sparks,
-				lifetime = 0.2, -- sheet: 0-200 ms
-				speed_range = { 5, 8 },
-				spread = 180,
-				rot = { 0, 70 },
-				rot_speed = { -200, 200 },
-				neon = true,
-			}),
+			em(
+				"hit_sparks" .. sfx,
+				"SPARKS",
+				"Sparkle4",
+				"low",
+				0,
+				200,
+				1.8 * k,
+				{ "#D9B8FF", "#B895FF", "#8B4DFF" },
+				"linearOut",
+				"linearOut",
+				{
+					count = sparks,
+					lifetime = 0.2, -- sheet: 0-200 ms
+					speed_range = { 9, 14 },
+					spread = 180,
+					rot = { 0, 70 },
+					rot_speed = { -200, 200 },
+					neon = true,
+				}
+			),
 		},
 	}
 end
@@ -278,15 +290,27 @@ C04.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { LILAC, LILAC, VIOLET }, "snap", "linearOut", {
-				count = 1,
-				rate = 30,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.9, 0.3 }, { 1, 0.3 } },
-				neon = false, -- gpt2: additive ivory core + halo summed to a white ball at 93-137 ms
-			}),
+			em(
+				"flight_core",
+				"CORE",
+				"HardGlow",
+				"low",
+				0,
+				150,
+				1.3,
+				{ IVORY, IVORY, LILAC },
+				"snap",
+				"linearOut",
+				{ -- r13b: ivory core (was pink)
+					count = 1,
+					rate = 30,
+					lifetime = 0.12,
+					locked_to_part = true,
+					squash = 0,
+					alpha_keys = { { 0, 0.15 }, { 0.9, 0.2 }, { 1, 0.2 } },
+					neon = false, -- gpt2: additive ivory core + halo summed to a white ball at 93-137 ms
+				}
+			),
 			em(
 				"flight_halo",
 				"SPARKS",
@@ -335,10 +359,10 @@ C04.beats = {
 					neon = true,
 				}
 			),
-			em("flight_motes", "SPARKS", "Sparkle4", "full", 0, 150, 0.9, GLINT, "linearOut", "linearOut", {
-				count = 1,
-				rate = 15,
-				lifetime = 0.2,
+			em("flight_motes", "SPARKS", "Sparkle4", "full", 0, 150, 1.2, GLINT, "linearOut", "linearOut", {
+				count = 1, -- r13b: steady sparkle from frame 1 (was intermittent)
+				rate = 30,
+				lifetime = 0.15,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 1, 3 },

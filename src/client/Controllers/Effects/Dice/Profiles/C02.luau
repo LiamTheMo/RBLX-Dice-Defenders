@@ -121,11 +121,11 @@ end
 -- Impact: starburst flash + steel glow, three scratch blades, outward dart burst. One call per size class.
 local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpeed: { number }, life: number)
 	local flash = {
-		em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 50, 1.4 * k, { HI, HI }, "outCubic", "decay", {
+		em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 100, 2.4 * k, { HI, HI }, "outCubic", "decay", {
 			count = 1,
-			lifetime = 0.05,
+			lifetime = 0.1,
 			rot = { 11, 37 },
-			size_keys = { { 0, 1.0 * k }, { 1, 2.0 * k } },
+			size_keys = { { 0, 1.2 * k }, { 1, 3.2 * k } },
 			alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
 			neon = true,
 		}),
@@ -135,15 +135,15 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 			"SoftGlow",
 			"full",
 			0,
-			50,
-			3.4 * k,
-			{ LB, SHADOW, SHADOW },
+			80,
+			2.4 * k,
+			{ BASE, SHADOW, SHADOW }, -- r13b: lighter, smaller under-glow (read as a dim blue disc)
 			"easeOut",
 			"linearOut",
 			{
 				count = 1,
-				lifetime = 0.05, -- sheet: 33 ms flash, no lingering halo
-				alpha_keys = { { 0, 0.75 }, { 0.5, 0.85 }, { 1, 1 } },
+				lifetime = 0.08,
+				alpha_keys = { { 0, 0.8 }, { 0.5, 0.9 }, { 1, 1 } },
 				neon = true,
 			}
 		),
@@ -155,8 +155,8 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 		"low",
 		0,
 		200,
-		1.1 * math.sqrt(k),
-		{ LB, LB, LB },
+		2.6 * math.sqrt(k),
+		{ HI, LB, LB },
 		"snap",
 		"linearOut",
 		{
@@ -191,8 +191,8 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 					speed = 0.01,
 					spread = 0,
 					rot = { 0, 0 },
-					size_keys = { { 0, 1.4 * k }, { 0.4, 2.2 * k }, { 1, 1.8 * k } },
-					alpha_keys = { { 0, 0 }, { 0.6, 0.05 }, { 1, 1 } },
+					size_keys = { { 0, 2.0 * k }, { 0.4, 3.2 * k }, { 1, 2.6 * k } },
+					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
 					neon = true,
 				}
 			),

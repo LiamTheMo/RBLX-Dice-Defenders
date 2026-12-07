@@ -68,14 +68,26 @@ local function hit(sfx: string, durMs: number, k: number, ticks: number, ring: n
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 100, 2.6 * k, RAMP, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.1,
-				size_start = 2.2 * k,
-				att_offset = { 0, 0.6, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.4, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"hit_flash" .. sfx,
+				"FLASH",
+				"SoftGlow", -- fix13c: round lilac flash (HexFlash3 rendered blue with spikes; sprite not regenerated)
+				"low",
+				0,
+				100,
+				3.4 * k,
+				{ "#F4E6FF", LIGHT, GLOW },
+				"easeOut",
+				"decay",
+				{
+					count = 1,
+					lifetime = 0.1,
+					size_start = 3.0 * k, -- fix13b: bolder pale-lilac flash from frame 1
+					att_offset = { 0, 0.6, 0 },
+					alpha_keys = { { 0, 0 }, { 0.5, 0.15 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			-- soft violet core only (a camera-facing hexagon here doubled up with the flat ring)
 			em(
 				"hit_core" .. sfx,
@@ -91,8 +103,9 @@ local function hit(sfx: string, durMs: number, k: number, ticks: number, ring: n
 				{
 					count = 1,
 					lifetime = 0.12,
+					size_start = 1.4 * k, -- fix13b: no tiny-hex frame before the glow
 					att_offset = { 0, 0.9 * k, 0 },
-					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					alpha_keys = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
 					neon = true,
 				}
 			),
@@ -246,7 +259,7 @@ R06.beats = {
 				rate = 40,
 				lifetime = 0.3,
 				emit_dir = "Front",
-				att_offset = { 0, 0, 3.9 }, -- centred streak: spawn a full half-length (+margin) behind so no tip sits ahead of the core
+				att_offset = { 0, 0, 4.4 }, -- fix13b: +0.5 so no spear line crosses the core; centred streak: spawn a full half-length (+margin) behind so no tip sits ahead of the core
 				speed_range = { 2, 4 },
 				spread = 2,
 				squash = -0.6,

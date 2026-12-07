@@ -197,7 +197,7 @@ C11.beats = {
 
 			-- hot centre = anchor; orange ball ~1.1 studs + halo + fat ember comet on SPARKS
 			em("flight_hot", "CORE", "HardGlow", "low", 0, 300, 1.44, { HOT, YELLOW, ORANGE }, "snap", "linearOut", {
-				count = 1,
+				count = 2, -- r13b: orb present on the first frames
 				rate = 30,
 				lifetime = 0.15,
 				locked_to_part = true,
@@ -206,7 +206,7 @@ C11.beats = {
 				neon = true,
 			}),
 			em("flight_orb", "SPARKS", "HardGlow", "full", 0, 300, 3.8, ORB, "snap", "linearOut", {
-				count = 1,
+				count = 2,
 				rate = 20,
 				lifetime = 0.2,
 				locked_to_part = true,

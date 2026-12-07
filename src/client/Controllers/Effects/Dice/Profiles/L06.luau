@@ -16,8 +16,8 @@ local GEMS = { RED, BLUE, GREEN, YELLOW, PURPLE }
 local RAMP = { GLOW, GOLD, DEEP } -- gold body, ends deep gold so it reads on bright ground
 local HOT = { GLOW, GOLD, DEEP } -- heavy / boss glow ends neutral grey (stands in for the dropped smoke)
 local RED_GLOW = { GLOW, RED, DEEPRED }
-local ARM_A = { RED, YELLOW, GOLD } -- shard clusters: together they show all five gem hues
-local ARM_B = { BLUE, GREEN, PURPLE } -- green here so normal / heavy hits show all five hues
+local ARM_A = { RED, YELLOW, GREEN } -- shard clusters: together they show all five gem hues
+local ARM_B = { BLUE, PURPLE, RED } -- green here so normal / heavy hits show all five hues
 local ARM_C = { GREEN, GREEN, GOLD }
 
 L06.schema = 2
@@ -227,7 +227,7 @@ local function flash(id: string, at: number, dur: number, s: number, o: { [strin
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { GOLD, GOLD }, "easeOut", "decay", t)
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { "#FFF4D8", GOLD }, "easeOut", "decay", t)
 end
 
 -- Vertical streak (light shaft).
@@ -331,14 +331,59 @@ local function hit(kind: string): { [string]: any }
 		return {
 			dur_ms = 500,
 			layers = {
-				flash("hit_flash", 0, 50, 1.5),
-				shards("hit_core", "low", 0, 500, 6, 1.0, ARM_A, { 6, 11 }, 0.5, { texture = "FxTex_Chip" }), -- faceted gem shards
-				shards("hit_core_b", "full", 0, 450, 5, 0.8, ARM_B, { 4, 9 }, 0.45),
-				glints("hit_sparks", "full", 0, 400, 8, { 3, 8 }, 0.4),
+				flash("hit_flash", 0, 50, 1.8),
+				-- r13d: one layer per gem; a 3-stop ramp over the life blended red -> yellow into orange
+				shards(
+					"hit_core",
+					"low",
+					0,
+					500,
+					2,
+					0.7,
+					{ RED, RED, RED },
+					{ 6, 11 },
+					0.5,
+					{ texture = "FxTex_Chip", neon = false }
+				),
+				shards(
+					"hit_core_b",
+					"full",
+					0,
+					450,
+					2,
+					0.7,
+					{ BLUE, BLUE, BLUE },
+					{ 4, 9 },
+					0.45,
+					{ texture = "FxTex_Chip", neon = false }
+				),
+				shards(
+					"hit_core_c",
+					"full",
+					0,
+					450,
+					2,
+					0.7,
+					{ GREEN, GREEN, GREEN },
+					{ 4, 9 },
+					0.45,
+					{ texture = "FxTex_Chip", neon = false }
+				),
+				shards(
+					"hit_core_e",
+					"full",
+					0,
+					450,
+					2,
+					0.7,
+					{ PURPLE, PURPLE, PURPLE },
+					{ 4, 9 },
+					0.45,
+					{ texture = "FxTex_Chip", neon = false }
+				),
 				glow("hit_glow", "low", 0, 300, 3.4, RED_GLOW),
-				column("hit_shaft", "GLOW", "full", 0, 80, 1.2, { GOLD, GOLD, GOLD }, { speed = { 1, 2 }, spread = 4 }),
-				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 2.6, { GLOW, GOLD, GOLD }, "linearOut", {
-					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 4.2, { GOLD, GOLD, GOLD }, "linearOut", {
+					alpha_keys = { { 0, 0.0 }, { 0.7, 0.1 }, { 1, 1 } },
 				}),
 				dc("mark_decal", "DECAL", "Star4", "full", 0, 500, 1.8, { RED, RED, DEEPRED }, "linearOut"),
 			},
@@ -348,8 +393,8 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 500,
 			layers = {
 				flash("heavy_flash", 0, 60, 3.0),
-				shards("heavy_core", "low", 0, 500, 12, 1.3, ARM_A, { 4, 9 }, 0.5),
-				shards("heavy_core_b", "full", 0, 450, 10, 1.1, ARM_B, { 4, 9 }, 0.5),
+				shards("heavy_core", "low", 0, 500, 12, 1.3, ARM_A, { 4, 9 }, 0.5, { neon = false }),
+				shards("heavy_core_b", "full", 0, 450, 10, 1.1, ARM_B, { 4, 9 }, 0.5, { neon = false }),
 				glints("heavy_sparks", "full", 0, 450, 14, { 4, 9 }, 0.4),
 				smoke("heavy_smoke", 0, 450, 6, 1.8),
 				glow("heavy_glow", "low", 0, 350, 4.6, HOT),
@@ -679,24 +724,24 @@ L06.beats = {
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "Chip", "low", 0, 533, 1.4, { RED, RED, DEEPRED }, "snap", "linearOut", {
+			em("flight_core", "CORE", "L06_Gem3", "low", 0, 533, 1.4, { RED, RED, DEEPRED }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.2,
 				size_start = 1.4,
 				locked_to_part = true,
-				squash = 0.25,
-				rot = { 44, 46 },
+				squash = 0, -- r14: upright symmetric kite sprite (long axis vertical), no tilt
+				rot = { 0, 0 },
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_ring", "CORE", "RingThick", "full", 0, 533, 1.0, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
+			em("flight_ring", "CORE", "RingThick", "full", 0, 533, 0.7, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.18,
 				locked_to_part = true,
-				squash_keys = { { 0, 0.15 }, { 0.5, 0.7 }, { 1, 0.15 } },
-				rot_speed = { 200, 360 },
+				squash = 0, -- r13c: full round ring around the gem, not a tilted spinning ellipse
+				rot = { 0, 0 },
 				alpha_keys = { { 0, 0.15 }, { 0.7, 0.25 }, { 1, 1 } },
 				neon = false,
 			}),

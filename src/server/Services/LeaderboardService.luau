@@ -48,26 +48,49 @@ function LeaderboardService.Wave(player: Player, wave: number, mode: string?)
 	end)
 end
 
+-- The DR board is read to RANKED_TO entries so each player in the server can be told their own rank (attribute DRRank, shown as
+-- "Top #n" in the 1v1 menu); only the first Rules.Size go to the lobby panels. Beyond RANKED_TO there is no exact rank (each page
+-- read costs data store budget), so the attribute is cleared and the menu says so.
+local RANKED_TO = 300
+
 local function refresh(board: string)
 	local store = stores[board]
 	local ok, rows = pcall(function()
-		return store:GetSortedAsync(false, Rules.Size):GetCurrentPage()
+		local pages = store:GetSortedAsync(false, Rules.Size)
+		local all = table.clone(pages:GetCurrentPage())
+		if board == "DR" then
+			while not pages.IsFinished and #all < RANKED_TO do
+				pages:AdvanceToNextPageAsync()
+				table.move(pages:GetCurrentPage(), 1, Rules.Size, #all + 1, all)
+			end
+		end
+		return all
 	end)
 	if not ok then
 		return
 	end
-	local out = {}
-	for _, entry in rows do
+	local out, rankOf = {}, {}
+	for i, entry in rows do
 		local userId = tonumber(entry.key)
 		if userId then
-			local value, mode = entry.value, nil
-			if board == "Wave" then
-				value, mode = Rules.DecodeWave(entry.value)
+			if board == "DR" and i <= RANKED_TO then
+				rankOf[userId] = i
 			end
-			table.insert(out, { U = userId, N = nameOf(userId), V = value, M = mode })
+			if i <= Rules.Size then
+				local value, mode = entry.value, nil
+				if board == "Wave" then
+					value, mode = Rules.DecodeWave(entry.value)
+				end
+				table.insert(out, { U = userId, N = nameOf(userId), V = value, M = mode })
+			end
 		end
 	end
 	values[board].Value = HttpService:JSONEncode(out)
+	if board == "DR" then
+		for _, player in Players:GetPlayers() do
+			player:SetAttribute("DRRank", rankOf[player.UserId])
+		end
+	end
 end
 
 function LeaderboardService.Init()

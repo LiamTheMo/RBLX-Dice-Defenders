@@ -100,11 +100,11 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 			em(
 				"hit_flash" .. sfx,
 				"FLASH",
-				"SoftGlow",
+				"R07_Glint2",
 				"low",
 				0,
 				100,
-				3.6 * k,
+				3.2 * k,
 				{ GOLD, GOLD, AMBER }, -- fix6: saturated gold, no cream flash
 				"easeOut",
 				"decay",
@@ -122,18 +122,18 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 				"low",
 				0,
 				300,
-				2.4 * k,
-				{ GOLD, GOLD, AMBER }, -- fix8: no pale first stop
+				3.2 * k, -- fix13f: stay a core
+				{ PALE, AMBER, AMBER }, -- fix8: no pale first stop
 				"outCubic",
 				"linearOut",
 				{
 					count = 2,
-					lifetime = 0.3,
+					lifetime = 0.24,
 					spread = 180,
 					speed_range = { 0.3, 1.2 },
 					squash = 0,
-					alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } }, -- fix8: bright expanding core
-					neon = false,
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 1 } }, -- fix8: bright expanding core
+					neon = true,
 				}
 			),
 			em(
@@ -143,7 +143,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 				"low",
 				0,
 				250,
-				1.6 * k,
+				2.8 * k,
 				{ GOLD, GOLD, AMBER },
 				"linearOut",
 				"linearOut",
@@ -152,7 +152,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 					lifetime = 0.25,
 					speed_range = { speed * 0.6, speed },
 					spread = 180,
-					squash = 0.5,
+					squash = 0.35,
 					orient = "VelocityParallel",
 					drag = 4,
 					rot = { 0, 90 },
@@ -162,17 +162,18 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 			em(
 				"hit_ring" .. sfx,
 				"RING",
-				"RingThin",
+				"RingThick",
 				"full",
-				100,
-				ringDur,
-				3.8 * k,
+				0,
+				ringDur + 40,
+				5.2 * k,
 				{ GOLD, GOLD, AMBER },
 				"outCubic",
 				"linearOut",
 				{
 					count = 1,
 					lifetime = 0.2 + 0.05 * (k - 1) * 2, -- r12: no y offset, centred on the burst
+					alpha_keys = { { 0, 0 }, { 0.5, 0.1 }, { 1, 1 } },
 					neon = true,
 				}
 			),

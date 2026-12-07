@@ -284,8 +284,8 @@ local function hit(kind: string): { [string]: any }
 				lines("hit_core_r", "full", 0, 200, 3, 1.3, { 8, 12 }, HR),
 				glints("hit_sparks", "full", 0, 350, 5, { 3, 8 }, 0.35),
 				glow("hit_glow", "low", 0, 300, 3.4, HEAT),
-				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 2.6, { GLOW, GLOW, GLOW }, "linearOut", {
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 3.4, { GLOW, GLOW, GLOW }, "linearOut", {
+					alpha_keys = { { 0, 0.1 }, { 1, 1 } },
 				}),
 			},
 		}
@@ -409,15 +409,15 @@ L03.beats = {
 				locked_to_part = true,
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 			}),
-			em("flight_trail", "SPARKS", "Streak", "low", 0, 533, 3.4, LINE, "linearOut", "linearOut", {
+			em("flight_trail", "SPARKS", "Streak", "low", 0, 533, 2.0, HEAT, "linearOut", "linearOut", {
 				rate = 70,
 				count = 1,
 				lifetime = 0.5,
-				size_start = 3.4,
+				size_start = 2.0,
 				speed = { 1, 3 },
 				spread = 3,
 				squash = -0.1,
-				att_offset = { 0, 0, 2.65 },
+				att_offset = { 0, 0, 1.8 },
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Front",
@@ -443,7 +443,7 @@ L03.beats = {
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Left",
-				alpha_keys = { { 0, 0.2 }, { 0.6, 0.45 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
 			}),
 			em("flight_sparks_r", "SPARKS", "Streak", "full", 0, 533, 1.4, LINE, "linearOut", "linearOut", {
 				rate = 40, -- side streaks above/below the lozenge (sheet)
@@ -457,7 +457,7 @@ L03.beats = {
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Right",
-				alpha_keys = { { 0, 0.2 }, { 0.6, 0.45 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
 			}),
 			light("flight_light", "full", 0, 533, 3.0, 0.6, "easeInOut", "projectile"),
 		},

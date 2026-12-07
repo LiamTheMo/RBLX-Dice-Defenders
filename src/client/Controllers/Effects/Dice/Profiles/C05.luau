@@ -110,17 +110,17 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 40, 1.2 * k, RAMP, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 3.6 * k, RAMP, "easeOut", "decay", {
 				count = 1,
-				lifetime = 0.05,
-				size_start = 0.8 * k,
+				lifetime = 0.07,
+				size_start = 1.8 * k,
 				alpha_keys = SOFT(0.3, 0.45, 1),
 				neon = true,
 			}),
-			em("hit_core" .. sfx, "CORE", "SoftGlow", "low", 0, 200, 1.6 * k, BODY, "outCubic", "linearOut", {
+			em("hit_core" .. sfx, "CORE", "SoftGlow", "low", 0, 250, 4.4 * k, BODY, "outCubic", "linearOut", {
 				count = 1,
-				lifetime = 0.2, -- sheet: lime bloom 0.6 to 1.6, 0-200 ms
-				size_start = 0.6 * k,
+				lifetime = 0.25, -- r13b: bloom 1.0 to 3.4 (was ~70 px)
+				size_start = 1.6 * k,
 				alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
@@ -191,7 +191,7 @@ C05.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "HardGlow", "low", 0, 170, 1.3, { BRIGHT, PALE, LIME }, "snap", "linearOut", {
+			em("flight_core", "CORE", "HardGlow", "low", 0, 170, 0.7, { BRIGHT, PALE, LIME }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.12,
@@ -200,38 +200,37 @@ C05.beats = {
 				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 0.3 } },
 				neon = true,
 			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 170, 3.0, { LIME, LIME, MID }, "snap", "linearOut", {
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 170, 1.5, { LIME, LIME, MID }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.15,
 				locked_to_part = true,
-				size_keys = { { 0, 3.0 }, { 1, 3.0 } },
+				size_keys = { { 0, 1.5 }, { 1, 1.5 } },
 				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 0.35 } },
 				neon = true,
 			}),
 			-- 6 stud tail tapering to ~0, width ~0.6 at the head, behind only
-			em("flight_trail", "SPARKS", "StreakClean", "low", 0, 170, 6.0, { LIME, MID, BASE }, "snap", "linearOut", {
+			em("flight_trail", "SPARKS", "StreakClean", "low", 0, 170, 3.2, { LIME, LIME, MID }, "snap", "linearOut", {
 				count = 1,
-				rate = 50,
-				lifetime = 0.18,
+				rate = 40,
+				lifetime = 0.25,
 				locked_to_part = true,
-				att_offset = { 0, 0, 6 },
+				att_offset = { 0, 0, 3.8 }, -- r13d: C02 recipe, touches the head and tapers
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 },
 				spread = 4,
-				size_keys = { { 0, 6.0 }, { 0.9, 5.0 }, { 1, 0.5 } },
-				squash = -0.3,
+				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.2 }, { 0.9, 0.35 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 6, { 9, 12 }),
-		heavy = hit("_heavy", 400, 1.7, 6, { 7, 10 }),
-		boss = hit("_boss", 450, 3.4, 6, { 8, 12 }),
+		normal = hit("", 400, 1, 6, { 18, 24 }),
+		heavy = hit("_heavy", 400, 1.7, 6, { 14, 20 }),
+		boss = hit("_boss", 450, 3.4, 6, { 16, 24 }),
 	},
 	-- Ability 1: the lock-on reticle snaps onto the Strongest target, a lime flash at the lock (look only).
 	ability = {

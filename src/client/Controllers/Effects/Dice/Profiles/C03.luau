@@ -135,7 +135,7 @@ local function hit(
 				neon = true,
 			}),
 			hhead("hit_core" .. sfx, "low", 0, coreMs, 1.2 * k, MID, "linearOut"), -- sheet: amber hammer 1.2 studs, 0-120 ms
-			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 280, 3.6 * k, { HI, HI, HI }, "snap", "linearOut", {
+			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 280, 2.6 * k, { HI, HI, HI }, "snap", "linearOut", {
 				count = shards,
 				lifetime = 0.3,
 				speed_range = { speed * 0.8, speed * 1.3 },
@@ -143,7 +143,7 @@ local function hit(
 				squash = 0.4,
 				rot = { 0, 360 },
 				orient = "VelocityParallel",
-				size_keys = { { 0, 3.6 * k }, { 1, 1 * k } },
+				size_keys = { { 0, 2.6 * k }, { 1, 0.8 * k } },
 				neon = false,
 			}),
 			em("hit_chunk" .. sfx, "SPARKS", "HardGlow", "full", 0, 300, 1.2 * k, EMBER, "snap", "linearOut", {
@@ -241,19 +241,25 @@ C03.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "C03_HammerHead2", "low", 0, 400, 1.44, { MID, MID, MID }, "snap", "linearOut", {
+			-- r16: C03_Orb3 (amber orb, 3 spikes right, streak trails left) is the one head layer; nose-first along travel
+			em("flight_core", "CORE", "C03_Orb3", "low", 0, 400, 1.44, SPIKE, "snap", "linearOut", {
 				count = 1,
-				rate = 20,
-				lifetime = 0.2,
+				rate = 5,
+				lifetime = 0.21,
 				locked_to_part = true,
 				squash = 0,
-				rot = { 0, 360 },
-				rot_speed = { 540, 720 }, -- r10: the hammer spins (sheet 720 deg/s)
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 0.4 } },
-				neon = false, -- gpt2: hammer-head sprite (handle lower-left), upright
+				rot = { 0, 0 },
+				rot_speed = { 0, 0 },
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Front",
+				speed = 1.5,
+				spread = 0,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.3 } },
+				neon = true, -- luma sprite (additive)
 			}),
 			-- amber glossy body (~1.2 studs visible) + bright halo
-			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 400, 4.6, { HI, MID, MID }, "snap", "linearOut", {
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 400, 3.6, { HI, MID, MID }, "snap", "linearOut", {
 				count = 1,
 				rate = 10,
 				lifetime = 0.25,
@@ -273,10 +279,10 @@ C03.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					size_keys = { { 0, 3.8 }, { 1, 3.0 } },
+					size_keys = { { 0, 3.8 }, { 1, 2.0 } },
 					count = 1,
 					rate = 30,
-					lifetime = 0.25,
+					lifetime = 0.15,
 					locked_to_part = true,
 					att_offset = { 0, 0, 4.1 },
 					speed_range = { 0.2, 0.5 },

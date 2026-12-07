@@ -192,17 +192,27 @@ end
 local function hit(sfx: string, p: { number })
 	local layers = {
 		flash("hit_flash" .. sfx, 0, p[3], p[2]),
-		diamond("hit_core" .. sfx, "low", 0, p[5], p[4]),
-		glow("hit_glow" .. sfx, "low", 0, p[7], p[6]),
+		diamond(
+			"hit_core" .. sfx,
+			"low",
+			0,
+			if p[8] == 0 then 140 else p[5],
+			p[4],
+			if p[8] == 0 then { rot = { 40, 50 } } else nil
+		),
+		glow("hit_glow" .. sfx, "low", 0, if p[8] == 0 then 220 else p[7], if p[8] == 0 then 6.5 else p[6], {
+			alpha_keys = if p[8] == 0 then SOFT(0.0, 0.2, 0.7) else SOFT(0.4, 0.6, 1),
+			neon = true,
+		}),
 	}
 	if p[8] == 0 then
 		table.insert(
 			layers,
-			dc("hit_ring_normal", "RING", "RingThin", "full", 0, 280, 2.6, { MOLTEN, MOLTEN, BASE }, "linearOut", {
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+			dc("hit_ring_normal", "RING", "RingThin", "full", 0, 280, 7, { MOLTEN, MOLTEN, BASE }, "linearOut", {
+				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
 			})
 		)
-		table.insert(layers, drops("hit_drops", 200, 100, 12, { 4, 9 }, { lifetime = 0.22 }))
+		table.insert(layers, drops("hit_drops", 40, 220, 16, { 6, 12 }, { lifetime = 0.3, size_start = 0.5 }))
 		return { dur_ms = 300, layers = layers }
 	end
 	local id = if sfx == "_heavy" then "" else sfx -- heavy keeps the study ids hit_ring / hit_sparks / hit_smoke
@@ -328,7 +338,7 @@ L02.beats = {
 				"low",
 				0,
 				533,
-				3.0,
+				3.6,
 				{ GOLD, GOLD, MOLTEN },
 				"linearOut",
 				"linearOut",
@@ -336,14 +346,14 @@ L02.beats = {
 					rate = 60,
 					count = 1,
 					lifetime = 0.3,
-					size_start = 3.0,
+					size_start = 3.6,
 					speed = { 1, 3 },
 					spread = 5,
 					squash = -0.6,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Front",
-					att_offset = { 0, 0.22, 3.9 },
+					att_offset = { 0, 0.1, 4.68 },
 					alpha_keys = { { 0, 0.1 }, { 0.6, 0.45 }, { 1, 1 } },
 				}
 			),
@@ -354,7 +364,7 @@ L02.beats = {
 				"full",
 				0,
 				533,
-				2.6,
+				3.2,
 				{ MOLTEN, MOLTEN, BASE },
 				"linearOut",
 				"linearOut",
@@ -362,14 +372,14 @@ L02.beats = {
 					rate = 60,
 					count = 1,
 					lifetime = 0.3,
-					size_start = 2.6,
+					size_start = 3.2,
 					speed = { 1, 3 },
 					spread = 5,
 					squash = -0.6,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Front",
-					att_offset = { 0, -0.22, 3.38 },
+					att_offset = { 0, -0.1, 4.16 },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.5 }, { 1, 1 } },
 				}
 			),
@@ -406,7 +416,7 @@ L02.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", { 300, 1.8, 50, 2.4, 100, 3.4, 300, 0, 0, 0, 0, 0, 0 }),
+		normal = hit("", { 300, 2.6, 50, 2.4, 110, 4.4, 300, 0, 0, 0, 0, 0, 0 }),
 		heavy = hit("_heavy", { 400, 2.6, 60, 3.4, 150, 4.4, 350, 7, 240, 14, 8, 6, 300 }),
 		boss = hit("_boss", { 650, 4.5, 80, 5.4, 200, 6.5, 450, 8, 360, 30, 12, 8, 550 }),
 	},

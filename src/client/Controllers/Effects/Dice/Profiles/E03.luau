@@ -98,16 +98,17 @@ local function hit(sfx: string, durMs: number, k: number, n: number)
 			"SoftGlow",
 			"low",
 			0,
-			150,
+			200,
 			4.5 * k ^ 0.75,
-			{ "#FFFFFF", PALE, ACC },
+			{ PALE, PALE, ACC }, -- fix13b: no white stop
 			"easeOut",
 			"decay",
 			{
 				count = 1,
-				lifetime = 0.15,
+				lifetime = 0.2,
 				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.4, 0.25 }, { 1, 1 } },
+				size_start = 3.3 * k ^ 0.75, -- fix13d: big, visible at t0
+				alpha_keys = { { 0, 0 }, { 0.5, 0.1 }, { 1, 1 } },
 				neon = true,
 			}
 		),
@@ -117,24 +118,41 @@ local function hit(sfx: string, durMs: number, k: number, n: number)
 			flat = true,
 			lifetime = 0.3,
 			att_offset = { 0, 0.8, 0 },
-			alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
+			alpha_keys = { { 0, 0.15 }, { 0.5, 0.25 }, { 1, 1 } },
 			neon = true,
 		}),
 		-- two flat rings of different size: inner pale Ripple, outer violet Shockwave (the small ground shockwave)
-		disc("ripple_1" .. sfx, "SPARKS", "Ripple", "full", 0, 260, 3.0 * r, { PALE, ACC, DEEP }, "outCubic", {
+		disc("ripple_1" .. sfx, "SPARKS", "Ripple", "full", 0, 260, 3.0 * r, { PALE, "#A56BFF", ACC }, "outCubic", {
 			count = 1,
 			lifetime = 0.26,
-			att_offset = { 0, 0.5, 0 },
-			squash = 0.6,
-			alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+			att_offset = { 0, 0.8, 0 },
+			upright = false, -- fix13b: camera-facing ring; the edge-on flat disc rendered as a 1 px hairline
+			orient = "FacingCamera",
+			squash = 0,
+			size_start = 0.8,
+			alpha_keys = { { 0, 0.0 }, { 0.6, 0.15 }, { 1, 1 } },
 		}),
-		disc("ripple_2" .. sfx, "SPARKS", "Shockwave", "low", 0, 300, 5.0 * k ^ 0.57, { ACC, ACC, DEEP }, "outCubic", {
-			count = 1,
-			lifetime = 0.3,
-			att_offset = { 0, 0.4, 0 },
-			squash = 0.75, -- r13: even less edge-on (hairline)
-			alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
-		}),
+		disc(
+			"ripple_2" .. sfx,
+			"SPARKS",
+			"Shockwave",
+			"low",
+			0,
+			300,
+			5.0 * k ^ 0.57,
+			{ "#A56BFF", "#A56BFF", ACC },
+			"outCubic",
+			{
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 0.8, 0 },
+				upright = false, -- fix13b: camera-facing ring (no hairline)
+				orient = "FacingCamera",
+				squash = 0,
+				size_start = 1.0,
+				alpha_keys = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
+			}
+		),
 	}
 	if n > 0 then -- sheet: inward motes on heavy / boss only
 		table.insert(layers, motes("hit_motes" .. sfx, "full", 20, 300, 0.9, { count = n, speed_range = { 5, 10 } }))
@@ -242,7 +260,7 @@ E03.beats = {
 		-- every emitter rides the shot (locked_to_part); roles CORE x3, GLOW, TRAIL, SPARKS = 4 layers. Live ~35.
 		dur_ms = 330,
 		layers = {
-			em("shell", "CORE", "E03_Shell", "low", 0, 330, 1.2, { PALE, ACC, ACC }, "snap", "linearOut", {
+			em("shell", "CORE", "E03_Shell", "low", 0, 330, 1.2, { ACC, ACC, ACC }, "snap", "linearOut", {
 				count = 1,
 				rate = 30,
 				lifetime = 0.2,
@@ -252,14 +270,26 @@ E03.beats = {
 				alpha_keys = { { 0, 0.35 }, { 0.7, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("core", "CORE", "SoftGlow", "full", 0, 330, 1.0, { PALE, PALE, ACC }, "snap", "linearOut", {
-				count = 1,
-				rate = 20,
-				lifetime = 0.15,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"core",
+				"CORE",
+				"SoftGlow",
+				"full",
+				0,
+				330,
+				1.0,
+				{ PALE, ACC, DEEP },
+				"snap",
+				"linearOut",
+				{ -- fix13h: lilac first stop, not pink-white
+					count = 1,
+					rate = 20,
+					lifetime = 0.15,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } }, -- fix13f: lilac centre, not white
+					neon = true,
+				}
+			),
 			-- a small spinning spiral disc riding the orb: the gravity well
 			em("glow", "SPARKS", "SoftGlow", "full", 0, 330, 2.4, HALO, "snap", "linearOut", {
 				count = 1,
@@ -269,20 +299,32 @@ E03.beats = {
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("speed_lines", "SPARKS", "CometTail", "low", 0, 300, 2.4, { ACC, ACC, DEEP }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.2,
-				att_offset = { 0, 0, 3.12 }, -- one-sided tail texture, behind the orb only
-				emit_dir = "Front",
-				speed_range = { 0.2, 1 },
-				spread = 6,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"speed_lines",
+				"SPARKS",
+				"CometTail",
+				"low",
+				0,
+				300,
+				2.6,
+				{ ACC, DEEP, DEEP },
+				"snap",
+				"linearOut",
+				{ -- fix13e: fewer stacked neon discs, lilac not white
+					count = 1,
+					rate = 6, -- fix13h: one copy at a time (stepped hook was overlapping widths)
+					lifetime = 0.2,
+					att_offset = { 0, 0, 2.4 }, -- 2.6*0.85 at squash 0; one-sided tail texture, behind the orb only
+					emit_dir = "Front",
+					speed_range = { 0.2, 1 },
+					spread = 6,
+					squash = 0,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.25 }, { 0.6, 0.5 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			em("fl_sparks", "SPARKS", "SoftGlow", "full", 0, 300, 0.5, { PALE, ACC, DEEP }, "linearOut", "linearOut", {
 				count = 1,
 				rate = 14,

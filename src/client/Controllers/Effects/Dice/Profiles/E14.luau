@@ -123,15 +123,16 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 			orient = "FacingCamera",
 			squash = 0, -- r13: round starburst, not an hourglass
 			rot = { 10, 70 },
-			size_keys = { { 0, 0.25 * s }, { 0.4, 2.0 * s }, { 1, 1.6 * s } },
+			size_keys = { { 0, 1.4 * s }, { 0.4, 2.4 * s }, { 1, 1.9 * s } }, -- fix13c: round and big at t0
+			colors = { MID, MID, BASE }, -- fix13c: #FFE066 star (was cream)
 		}),
 		em(
 			"hit_streaks" .. sfx,
 			"SPARKS",
 			"Streak",
 			"low",
-			0,
-			330,
+			25, -- fix13c: not at t0 (the pile of parallel streaks read as a squashed hourglass)
+			305,
 			3 * s * (if k > 1 then 0.7 else 0.65),
 			EMB,
 			"linearOut",
@@ -142,7 +143,7 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 				alpha_keys = { { 0, 0.25 }, { 0.5, 0.45 }, { 1, 1 } },
 				speed_range = { 6, 15 },
 				spread = 180,
-				squash = -0.8,
+				squash = -0.5, -- fix13b: fatter streaks
 				orient = "VelocityParallel",
 				neon = true,
 			}
@@ -154,7 +155,7 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 			"full",
 			0,
 			260,
-			if boss then 4.5 else 2.0 * s,
+			if boss then 4.5 else 3.0 * s, -- fix13b: 2.0 -> 3.0 ring reads around the burst
 			RINGC,
 			"outCubic",
 			"linearOut",
@@ -162,8 +163,8 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 				count = 1,
 				lifetime = 0.25,
 				flat = true,
-				att_offset = { 0, 0.2, 0 },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
+				att_offset = { 0, 0.6, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } },
 				neon = true,
 			}
 		),

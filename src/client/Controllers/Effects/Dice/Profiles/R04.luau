@@ -6,7 +6,7 @@
 -- Palette (note hex, no white): #B9FF57 highlight, #55D20A body, #0B5A00 shadow; flashes start on a pale lime, not white.
 local R04 = {}
 
-local PALE, HI, BODY, MIDG, DARK = "#D9FF8F", "#B9FF57", "#55D20A", "#2E8F07", "#0B5A00"
+local HI, BODY, MIDG, DARK = "#B9FF57", "#55D20A", "#2E8F07", "#0B5A00"
 local RAMP = { HI, BODY, BODY } -- glow / orb: bright lime over body green
 local FLASH = { BODY, BODY, MIDG } -- fix 5: saturated lime, the pale first stop read as a cream disc
 local SMOKE = { BODY, MIDG, DARK } -- dark under the additive layers (bright-ground read)
@@ -91,30 +91,30 @@ end
 -- Hit beat; k = 1 normal, 1.4 heavy, 1.8 boss (study W-051). Roles: FLASH, SPARKS, SMOKE-DUST, GLOW. Splat = 3-5 Spike
 -- emitters with random roll in one emitter (unequal arms, jittered), droplets + bubbles ride the same SPARKS layer.
 local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop: number, nBub: number, nCloud: number)
-	local splat = 2.2 * k -- gpt3: Splat2 sprite, ~2.2 studs on a normal hit
+	local splat = 3.2 * k -- gpt3: Splat2 sprite, ~2.2 studs on a normal hit
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 100, 2.8 * k ^ 0.75, FLASH, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 100, 2.0 * k ^ 0.75, FLASH, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.12,
-				size_start = math.min(1.4, 1.2 * k ^ 0.75),
-				alpha_keys = { { 0, 0.5 }, { 0.4, 0.65 }, { 1, 1 } }, -- fix8: lime, not a cream disc
+				size_start = 0.7,
+				alpha_keys = { { 0, 0.85 }, { 0.4, 0.9 }, { 1, 1 } }, -- fix8: lime, not a cream disc
 				neon = true,
 			}),
 			em(
 				"hit_splat" .. sfx,
 				"SPARKS",
-				"R04_Splat2",
+				"R04_Smear4", -- r16: soft wide lime smear
 				"low",
 				0,
 				250,
 				splat,
-				{ PALE, PALE, HI },
+				{ HI, HI, BODY },
 				"outCubic",
 				"linearOut",
 				{
-					count = if nSplat >= 5 then 2 else 1, -- gpt3: Splat2 sprite (mask, dark rim: neon off)
+					count = 2, -- gpt3: Splat2 sprite (mask, dark rim: neon off)
 					lifetime = 0.25,
 					speed = 0.01,
 					spread = 0,
@@ -123,11 +123,11 @@ local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop:
 					rot_speed = { 0, 0 },
 					size_keys = { { 0, 0.5 * splat }, { 0.35, splat }, { 1, 0.65 * splat } },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
-					neon = false,
+					neon = true, -- r13c: Smear3 is a luma sprite (additive)
 				}
 			),
 			drops("hit_drops" .. sfx, "low", 0, 300, 0.8 * k, nDrop, { lifetime = 0.3 + 0.03 * (k - 1) }),
-			bubbles("hit_bubbles" .. sfx, "full", 0, 300, 1.1 * k, nBub, nil),
+			bubbles("hit_bubbles" .. sfx, "full", 0, 300, 0.8 * k, nBub, nil),
 			em("hit_cloud" .. sfx, "SMOKE-DUST", "Wisp2", "full", 100, 300, 2.6 * k, SMOKE, "outCubic", "linearOut", {
 				count = nCloud,
 				lifetime = 0.3,
@@ -135,8 +135,8 @@ local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop:
 				spread = 180,
 				rot = { 0, 360 },
 				rot_speed = { -60, 60 },
-				size_start = 1.0 * k,
-				alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
+				size_start = 1.6 * k,
+				alpha_keys = { { 0, 0.3 }, { 0.6, 0.45 }, { 1, 1 } },
 				neon = false,
 			}),
 			em(
@@ -255,10 +255,10 @@ R04.beats = {
 		-- every emitter rides the orb (locked_to_part); roles CORE, GLOW, TRAIL, SPARKS. Live ~29.
 		dur_ms = 200,
 		layers = {
-			em("fly_core", "CORE", "HardGlow", "low", 0, 200, 2.4, RAMP, "snap", "linearOut", {
+			em("fly_core", "CORE", "HardGlow", "low", 0, 200, 3.4, RAMP, "snap", "linearOut", {
 				count = 1,
 				rate = 50,
-				size_start = 2.2,
+				size_start = 3.1, -- fix13c: bigger orb (sheet 0.8 stud)
 				lifetime = 0.12,
 				locked_to_part = true,
 				squash = 0,
@@ -274,28 +274,29 @@ R04.beats = {
 				neon = true,
 			}),
 			-- wide soft lime smear behind the orb (draft p6: several horizontal streaks, widest at the orb)
-			em("fly_trail", "SPARKS", "Streak", "low", 0, 200, 1.5, { BODY, BODY, DARK }, "snap", "linearOut", {
+			em("fly_trail", "SPARKS", "R04_Smear4", "low", 0, 200, 3.4, { BODY, BODY, DARK }, "snap", "linearOut", {
 				count = 1,
+				size_keys = { { 0, 3.0 }, { 1, 2.0 } }, -- fix13e: Smear4 sprite, touches the orb
 				rate = 50,
 				lifetime = 0.35,
 				locked_to_part = true,
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 },
 				spread = 5,
-				squash = -0.3, -- r12: wider smear, not a needle
+				squash = 0,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0, 1.89 }, -- one-sided: behind the orb, clear of the head (no forward stub)
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
+				att_offset = { 0, 0, 2.0 }, -- fix13e: closes the gap to the orb
+				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
 				neon = true,
 			}),
-			drops("fly_drops", "full", 0, 200, 0.8, 0, {
+			drops("fly_drops", "full", 0, 200, 2.4, 0, {
 				count = 1,
-				rate = 30,
-				lifetime = 0.3,
+				rate = 42,
+				lifetime = 0.4,
 				locked_to_part = true,
 				emit_dir = "Back",
-				speed_range = { 2, 4 },
+				speed_range = { 1, 2 },
 				spread = 40,
 				accel = { 0, -12, 0 },
 			}),

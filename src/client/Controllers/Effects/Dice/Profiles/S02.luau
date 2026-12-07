@@ -209,6 +209,9 @@ local function ring(
 	for k, v in o or {} do
 		t[k] = v
 	end
+	if t.facing then -- camera-facing ring (a flat one reads edge-on from the board camera)
+		t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil
+	end
 	return em(id, "RING", "RingThin", tier, at, dur, math.max(s0, s1), colors, "outCubic", "linearOut", t)
 end
 
@@ -259,7 +262,13 @@ local function hit(
 	withSmoke: boolean
 )
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 80 + 10 * math.floor((k - 1) * 3), flashS, { tex = "S02_Starburst2" }),
+		flash(
+			"hit_flash" .. sfx,
+			0,
+			80 + 10 * math.floor((k - 1) * 3),
+			flashS,
+			{ tex = "S02_Starburst2", att_offset = { 0, 0.6, 0 } }
+		),
 		spikes("hit_spikes_a" .. sfx, "low", 0, 260 + math.floor(50 * (k - 1) + 0.5), a, spikeS, speed, 0.26, RAMP),
 		spikes(
 			"hit_ticks" .. sfx,
@@ -268,13 +277,17 @@ local function hit(
 			360 + math.floor(100 * (k - 1) + 0.5),
 			ticks,
 			tickS,
-			{ 4, 9 },
+			{ 9, 16 }, -- r13e: ticks reach the ring edge
 			0.36,
 			RAMP
 		),
-		glow("hit_glow" .. sfx, "low", 30, 220 + math.floor(150 * (k - 1) + 0.5), 3.6 * k, GLOWC),
+		glow("hit_glow" .. sfx, "low", 30, 220 + math.floor(150 * (k - 1) + 0.5), 3.6 * k, GLOWC, {
+			size_start = 2.8,
+			alpha_keys = SOFT(0.1, 0.25, 1),
+		}),
 		ring("hit_ring" .. sfx, "full", 0, 300 + math.floor(100 * (k - 1) + 0.5), 0.4, ringS, RIM, {
-			alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } }, -- r13 clearer ring
+			facing = true,
+			alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } }, -- r13d opaque start, camera-facing
 		}),
 	}
 	if withSmoke then
@@ -428,36 +441,36 @@ S02.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 12,
+					rate = 4,
 					lifetime = 0.3,
 					locked_to_part = true,
 					rot = { 20, 20 },
-					rot_speed = { 0, 0 }, -- copies overlap (rate 12, life 0.3): equal rotation keeps the rim single
+					rot_speed = { 720, 720 }, -- one turn per flight; ~1 live copy, old one is transparent when the next spawns
 					squash = 0,
 					neon = false,
 					size_start = 1.5,
 					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
 				}
 			),
-			em("flight_veins", "CORE", "Sparkle4", "full", 0, 300, 1.0, GLOWC, "snap", "linearOut", {
-				count = 4,
-				rate = 60,
+			em("flight_veins", "CORE", "Sparkle4", "full", 0, 300, 1.0, { CYAN, CYAN, CYAN }, "snap", "linearOut", {
+				count = 3,
+				rate = 36,
 				lifetime = 0.2,
-				size_start = 0.9,
+				size_start = 0.5,
 				locked_to_part = true,
 				rot = { 8, 52 },
 				rot_speed = { 90, 220 },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
 			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.0, { CYAN, CYAN, MIDB }, "snap", "linearOut", {
 				count = 2,
 				rate = 40,
 				lifetime = 0.3,
-				size_start = 1.4,
+				size_keys = { { 0, 2.8 }, { 1, 0.8 } },
 				locked_to_part = true,
-				alpha_keys = SOFT(0.1, 0.25, 1),
+				alpha_keys = SOFT(0.4, 0.5, 1),
 			}),
-			em("flight_core", "SPARKS", "Streak", "full", 0, 300, 0.9, GLOWC, "linearOut", "linearOut", {
+			em("flight_core", "SPARKS", "Streak", "full", 0, 300, 0.9, { CYAN, CYAN, "#1B2A5C" }, "linearOut", "linearOut", {
 				rate = 80,
 				lifetime = 0.15,
 				speed_range = { 1, 3 },
@@ -465,19 +478,19 @@ S02.beats = {
 				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
-				att_offset = { 0, 0, 1.2 },
-				alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+				emit_dir = "Front",
+				att_offset = { 0, 0, 0.8 },
+				alpha_keys = { { 0, 0.05 }, { 1, 1 } },
 			}),
 			em(
 				"flight_tail",
 				"SPARKS",
-				"Streak",
+				"StreakRev",
 				"low",
 				0,
 				300,
 				2.4,
-				{ SILVER, MIDB, "#5A4BC8" }, -- r13 silver ramp
+				{ CYAN, SILVER, "#1B2A5C" }, -- r13e cyan near the rock -> silver -> navy
 				"linearOut",
 				"linearOut",
 				{
@@ -486,18 +499,18 @@ S02.beats = {
 					lifetime = 0.35,
 					speed_range = { 1, 3 },
 					spread = 2, -- r13 no forked strand
-					squash = -0.6,
+					squash = -0.4,
 					orient = "VelocityParallel",
 					aim = true,
-					emit_dir = "Back",
-					att_offset = { 0, 0, 1.6 },
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+					emit_dir = "Front",
+					att_offset = { 0, 0, 1.0 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 0.9 } },
 				}
 			),
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 7, 11, 0.6, 6.0, false),
+		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 7, 11, 0.9, 6.0, false),
 		heavy = hit("_heavy", 450, 1.35, 1.9, 1.4, { 9, 18 }, 10, 14, 0.8, 6.5, true),
 		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 10, 12, 1.0, 7.0, true),
 	},

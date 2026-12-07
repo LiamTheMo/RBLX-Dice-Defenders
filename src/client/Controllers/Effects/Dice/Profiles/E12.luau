@@ -124,34 +124,47 @@ end
 local function hit(sfx: string, k: number, spikes: number, smoke: number, spray: number, boss: boolean)
 	local s = k ^ 0.85
 	local layers = {
-		em("hit_flash" .. sfx, "FLASH", "Sparkle4", "low", 0, 110, 1.4 * s, FLASHC, "easeOut", "decay", {
-			count = 1,
-			lifetime = 0.12,
-			alpha_keys = A,
-			neon = true,
-		}),
-		em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 300, 1.6 * s, RAMP, "linearOut", "linearOut", {
+		em(
+			"hit_flash" .. sfx,
+			"FLASH",
+			"Sparkle4",
+			"low",
+			0,
+			250,
+			3.6 * s,
+			FLASHC,
+			"easeOut",
+			"decay",
+			{ -- fix13h: white-hot centre at hit_01
+				count = 1,
+				lifetime = 0.25,
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.4 }, { 1, 1 } },
+				neon = true,
+			}
+		),
+		em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 300, 2.8 * s, RAMP, "linearOut", "linearOut", {
 			count = spikes,
 			lifetime = 0.25,
 			speed_range = { 8, 17 },
 			spread = 180,
-			squash = -0.8,
+			squash = -0.45,
 			orient = "VelocityParallel",
-			alpha_keys = { { 0, 0.25 }, { 0.5, 0.45 }, { 1, 1 } },
+			rot = { 0, 360 }, -- fix13d: even fan (SpreadAngle clamps at 180)
+			alpha_keys = { { 0, 0.6 }, { 0.5, 0.8 }, { 1, 1 } },
 			neon = true,
 		}),
-		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "low", 40, 280, 3.2 * s, GLOWC, "easeOut", "linearOut", {
+		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "low", 0, 300, 5.0 * s, GLOWC, "easeOut", "linearOut", {
 			count = 1,
-			lifetime = 0.3,
-			alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
+			lifetime = 0.45, -- fix13g: survives to hit_03
+			alpha_keys = { { 0, 0.75 }, { 0.5, 0.5 }, { 1, 1 } }, -- fix13h: faint at t0 so the star is not washed
 			neon = true,
 		}),
 		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 20, 320, 1.0, DUSTY, "outCubic", "linearOut", {
 			count = smoke,
-			lifetime = 0.3,
+			lifetime = 0.5,
 			speed_range = { 1, 3 },
 			spread = 180,
-			alpha_keys = { { 0, 0.65 }, { 0.5, 0.75 }, { 1, 1 } },
+			alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 			neon = false,
 		}),
 	}
@@ -326,19 +339,20 @@ E12.beats = {
 			}),
 			em("flight_tail", "SPARKS", "CometTail", "low", 0, 300, 2.6, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 60,
-				lifetime = 0.25,
-				att_offset = { 0, 0, 3.38 }, -- r13: one-sided CometTail (wide end on the head), offset = size*1.3
+				rate = 50, -- fix13g: shorter copies + size taper
+				lifetime = 0.2,
+				size_keys = { { 0, 2.6 }, { 1, 0.8 } },
+				att_offset = { 0, 0, 4.07 }, -- fix13e: 2.6*(0.85+0.7125); fix13c, thinner; r13: one-sided CometTail (wide end on the head)
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 }, -- fix12: trail rule; 2-5 drifted the symmetric Streak ahead of the head
 				spread = 2,
-				squash = -0.6,
+				squash = -0.95,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.45 }, { 1, 1 } }, -- fix13f: tail fades toward the far end
 				neon = true,
 			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
 				count = 1,
 				rate = 40,
 				lifetime = 0.2,
