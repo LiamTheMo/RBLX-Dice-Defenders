@@ -8,6 +8,8 @@
 --                            equal parts as they arrive, so the number climbs at the rate the icons are collected
 --   :Arrive()                one expected icon landed
 --   :Finish()                the fly-in is over: whatever is still held back is released
+--   :Hold(on, now)           true while the player cannot see the number move (the results screen): a rise waits, so the
+--                            climb plays when the icons fly in or the lobby shows, not behind the screen
 --   :Step(dt, now) -> number the displayed value (a float)
 local Scroller = {}
 Scroller.__index = Scroller
@@ -85,6 +87,13 @@ function Scroller:Arrive()
 	end
 end
 
+function Scroller:Hold(on: boolean, now: number)
+	self.held = on
+	if not on and self.target and self.target > self.goal and self.expected <= 0 then
+		self.waitUntil = now + Scroller.GRACE -- the lobby is back: let any reward icons announce themselves, then climb
+	end
+end
+
 function Scroller:Finish()
 	self.expected, self.owed, self.waitUntil = 0, 0, nil
 	if self.target and self.target > self.goal then
@@ -99,7 +108,7 @@ function Scroller:Step(dt: number, now: number): number?
 	if self.expected > 0 and now > self.expectUntil + 4 then
 		self:Finish() -- the icons never came: do not hold the number back forever
 	end
-	if self.waitUntil and now >= self.waitUntil then
+	if self.waitUntil and now >= self.waitUntil and not self.held then
 		self.waitUntil = nil
 		self.goal, self.rate = self.target, Scroller.RATE_UP
 	end

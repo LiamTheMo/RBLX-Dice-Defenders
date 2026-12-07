@@ -758,6 +758,13 @@ function LobbyHud:SetGems(gems: number?)
 end
 
 -- RewardFx hooks: `count` icons of that kind (Coin / Gem / Xp) are flying in; each landing hands out a share of the rise.
+-- Held while the results screen is up: the numbers wait there and climb when the reward icons fly in (or the lobby shows).
+function LobbyHud:SetHold(on: boolean)
+	for _, s in self.Scrollers do
+		s:Hold(on, os.clock())
+	end
+end
+
 function LobbyHud:Expect(kind: string, count: number)
 	local s = self.Scrollers[kind]
 	if s then

@@ -294,6 +294,7 @@ local function renderState(snap)
 	local phase = snap.Phase
 	local active = phase == "Lobby" or phase == "Ended"
 	ui.Root.Visible = active
+	ui.LobbyHud:SetHold(phase ~= "Lobby") -- in a match or on the results screen the numbers wait for the reward icons
 	if not active then
 		if lobbyActive then
 			showPanel(nil) -- closes every menu; only on the transition, not every State tick
