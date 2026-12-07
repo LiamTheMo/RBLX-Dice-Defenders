@@ -183,7 +183,7 @@ function RewardFx.Fly(opts)
 								sink:Arrive(g.Kind)
 							end
 							cue(if g.Kind == "Die" or g.Kind == "Item" then "Plop" else "Collect", g.Kind, arrived)
-							if single or arrived == n then
+							if (single or arrived == n) and g.Kind ~= "Xp" then -- the XP bar only fills: no jump of the profile
 								bump(target, if single then 1.3 else 1.15)
 							end
 						else

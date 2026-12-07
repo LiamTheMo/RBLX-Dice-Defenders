@@ -1,7 +1,7 @@
 -- Level-up celebration: a LEVEL UP banner pops in the middle of the screen with the new level, rings and XP stars burst out
 -- of it, then it fades. Purely cosmetic (the level is the server's). Called again while it is up it just updates the number
 -- and pops again, so a multi-level gain reads as one banner counting up.
---   LevelUpFx.Play(level: number, anchor: GuiObject?)   anchor = the HUD level label, which gets a bump too
+--   LevelUpFx.Play(level: number)
 --   LevelUpFx.Cue = ((name: string) -> ())?             sound hook, called with "LevelUp"
 
 local Players = game:GetService("Players")
@@ -85,17 +85,6 @@ local function burst(layer: Frame, reduced: boolean)
 	end
 end
 
-local function bumpAnchor(anchor: GuiObject?)
-	if not anchor or not anchor.Parent then
-		return
-	end
-	local scale = anchor:FindFirstChild("LevelPop") or UiKit.make("UIScale", { Name = "LevelPop" }, anchor)
-	scale.Scale = 1
-	tween(scale, 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Scale = 1.45 }).Completed:Once(function()
-		tween(scale, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
-	end)
-end
-
 local function build()
 	local gui = UiKit.make("ScreenGui", {
 		Name = "LevelUpFx",
@@ -143,7 +132,7 @@ local function build()
 	return { gui = gui, layer = layer, banner = banner, number = number, pop = pop, gen = 0 }
 end
 
-function LevelUpFx.Play(level: number, anchor: GuiObject?)
+function LevelUpFx.Play(level: number)
 	local reduced = SettingsLogic.get("reducedMotion") == true
 	if current == nil or current.gui.Parent == nil then
 		current = build()
@@ -155,7 +144,6 @@ function LevelUpFx.Play(level: number, anchor: GuiObject?)
 	fx.banner.GroupTransparency, fx.banner.Position = 0, UDim2.fromScale(0.5, 0.5)
 	popScale(fx.pop, if reduced then 1 else 1.15)
 	burst(fx.layer, reduced)
-	bumpAnchor(anchor)
 	if LevelUpFx.Cue then
 		LevelUpFx.Cue("LevelUp")
 	end

@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
+local XP_FILL_SECONDS = 3 -- the XP bar takes this long to fill a gain, at a steady speed
 local Sprites = require(script.Parent.Sprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
@@ -442,7 +443,7 @@ function LobbyHud.build(parent, cb)
 	self.GemLabel.Text = "\u{2014}" -- until the first Meta (SetGems)
 	self.GoldLabel.Text = formatGold(0)
 	-- The numbers scroll to the server value (RewardFx drives the climb while icons fly in; spending drops fast).
-	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Xp = Scroller.new(0.002) }
+	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Xp = Scroller.new(0.002, XP_FILL_SECONDS) }
 	self._lastShown = {}
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
@@ -811,7 +812,7 @@ function LobbyHud:_paintXp(p: number)
 	self.XpFraction = math.clamp(frac, 0, 1)
 	self:_layoutXp()
 	if self._lastLevel and level > self._lastLevel then
-		LevelUpFx.Play(level, self.LvlLabel)
+		LevelUpFx.Play(level)
 	end
 	self._lastLevel = level
 end
