@@ -12,6 +12,7 @@ local UiKit = require(script.Parent.UiKit)
 local TutorialView = {}
 
 local SUMMONS = 4 -- dice the player must summon in the run
+local DUEL_GUIDE_LEVEL = 3 -- account level at which the first-1v1 guide starts (1v1 itself is open to everyone)
 local PAD = 6
 local OVER = 400 -- the blackout reaches past the screen edges, over the top bar inset
 local GOLD = Color3.fromRGB(255, 214, 64)
@@ -154,7 +155,12 @@ function TutorialView.new(find, toast)
 	}, stage)
 	Parts.text(
 		doneCard,
-		{ Position = UDim2.fromOffset(16, 84), Size = UDim2.new(1, -32, 0, 56), TextSize = 46, Text = "Congratulations!" },
+		{
+			Position = UDim2.fromOffset(16, 84),
+			Size = UDim2.new(1, -32, 0, 56),
+			TextSize = 46,
+			Text = "Congratulations!",
+		},
 		3
 	)
 	Parts.text(doneCard, {
@@ -174,6 +180,7 @@ function TutorialView.new(find, toast)
 	end)
 	local lastStage
 	local spendShown, spendTaught = false, false -- the spend-your-MP prompt shows once per session
+	local duelGuide, duelSkipped = false, false -- the first-1v1 guide: shown at level 3 until a Duel is played or it is skipped (this session)
 
 	local busy = false
 	local render
@@ -205,6 +212,11 @@ function TutorialView.new(find, toast)
 	skipBtn.AnchorPoint, skipBtn.ZIndex, skipBtn.Visible = Vector2.new(0.5, 0), 5, false
 	skipBtn.Label.ZIndex = 6
 	skipBtn.Activated:Connect(function()
+		if duelGuide then
+			duelSkipped = true
+			render()
+			return
+		end
 		lastStage = nil -- skipping is not finishing: no congratulations
 		request("Skip")
 	end)
@@ -265,7 +277,8 @@ function TutorialView.new(find, toast)
 		if words and (cardText.Text ~= words or cardText.TextSize ~= textSize) then
 			cardText.Text = words
 			-- measured at the size it is drawn at, and never wider than the screen
-			card.Size = UDim2.fromOffset(math.min(Parts.measure(words, textSize) + 56 + dieW, W - 24), if phone then 40 else 56)
+			card.Size =
+				UDim2.fromOffset(math.min(Parts.measure(words, textSize) + 56 + dieW, W - 24), if phone then 40 else 56)
 		end
 		cardText.Position, cardText.Size = UDim2.fromOffset(dieW / 2, 0), UDim2.new(1, -dieW / 2, 1, 0)
 		cardDie.Size = UDim2.fromOffset(dieW + 10, dieW + 10)
@@ -369,8 +382,24 @@ function TutorialView.new(find, toast)
 		if not tutorial then
 			done.Enabled = done.Enabled or lastStage == "Gift"
 			lastStage = nil
+			local rating = meta and meta.Rating
+			duelGuide = not duelSkipped
+				and phase == "Lobby"
+				and rating ~= nil
+				and (meta.Level or 1) >= DUEL_GUIDE_LEVEL
+				and rating.Wins + rating.Losses + rating.Draws == 0
+			skipBtn.Label.Text = if duelGuide then "SKIP" else "SKIP TUTORIAL"
+			if duelGuide then
+				steps = {
+					{ "DuelFind", "Tap FIND MATCH to play your first 1v1!" },
+					{ "DuelTab", "1v1 is unlocked! Open the 1v1 tab" },
+					{ "PlayTile", "1v1 is unlocked! Open the Play menu." },
+				}
+			end
 			return
 		end
+		duelGuide = false
+		skipBtn.Label.Text = "SKIP TUTORIAL"
 		local stage = tutorial.Stage
 		lastStage = stage
 		if phase == "Lobby" or phase == "Ended" then

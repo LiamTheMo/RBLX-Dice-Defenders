@@ -99,8 +99,13 @@ test("FindPair: longest waiting first, best partner, deterministic", function()
 end)
 
 test("bot threshold and expiry", function()
-	expect(not Matchmaker.WantsBot(entry(1, 1, 0, NOW - 11), NOW), "11s waits on")
-	expect(Matchmaker.WantsBot(entry(1, 1, 0, NOW - 12), NOW), "12s gets a bot")
+	local wait = Config.BotAfterSeconds
+	expect(not Matchmaker.WantsBot(entry(1, 1, 0, NOW - wait + 1), NOW), "just under the wait keeps waiting")
+	expect(Matchmaker.WantsBot(entry(1, 1, 0, NOW - wait), NOW), "the wait gets a bot")
+	local fresh = entry(2, 1, 0, NOW)
+	fresh.Fresh = true
+	expect(Matchmaker.WantsBot(fresh, NOW), "a first Duel gets a bot at once")
+	expect(not Matchmaker.Compatible(fresh, entry(3, 1, 0, NOW), NOW), "a first Duel is never paired with a human")
 	expect(not Matchmaker.IsExpired(NOW - 59, NOW), "ticket alive")
 	expect(Matchmaker.IsExpired(NOW - 60, NOW), "ticket dead")
 	expect(not Matchmaker.IsExpired(NOW - 89, NOW, Config.MatchTtlSeconds), "match alive")

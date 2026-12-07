@@ -6,7 +6,7 @@ Dice Defenders is a Roblox dice-merging lane defense written in Luau. Enemies wa
 
 - **Solo:** one player, one lane. Clearing wave 10 counts as a Trial clear; the run goes on.
 - **Co-op:** two players share wave progress and lives. Each has their own board, deck, MP and Power Up tiers. Two mirrored lanes join before the exit.
-- **Duel (1v1, ranked):** each player has their own lane and lives. Each wave ends with a boss per lane, and the match ends at 0 lives or a surrender. Players are matched by rank, or get a bot after 12 s, and earn Dice Rating (DR).
+- **Duel (1v1, ranked):** each player has their own lane and lives. Each wave ends with a boss per lane, and the match ends at 0 lives or a surrender. Players are matched by rank, or get a bot after 6 s, and earn Dice Rating (DR).
 
 ## How a match works
 

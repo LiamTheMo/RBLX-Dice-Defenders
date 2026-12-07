@@ -100,14 +100,15 @@ local function validTicket(value: any, userId: number): boolean
 end
 
 -- (true) or (false, "Unavailable"). `info` = { DR, Recent, IsAdmin }. A second Enqueue for the same user is a no-op.
-function DuelQueue:Enqueue(player: any, info: { DR: number, Recent: any?, IsAdmin: boolean? })
+function DuelQueue:Enqueue(player: any, info: { DR: number, Recent: any?, IsAdmin: boolean?, Fresh: boolean? })
 	local userId = player.UserId
 	if self._searching[userId] then
 		return true
 	end
 	local now = self._now()
 	local rank = Rating.RankOf(info.DR)
-	local entry = Matchmaker.QueueEntry(userId, info.DR, rank.Index, info.Recent or {}, info.IsAdmin == true, now)
+	local entry =
+		Matchmaker.QueueEntry(userId, info.DR, rank.Index, info.Recent or {}, info.IsAdmin == true, now, info.Fresh)
 	local named: any = entry -- the pairing server needs the display name for the ticket
 	named.Name = player.DisplayName or player.Name or "Player"
 	self._cancelled[userId] = nil

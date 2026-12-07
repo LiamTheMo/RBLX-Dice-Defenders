@@ -16,7 +16,7 @@ World 1 is the Verdant Trial (a toy-diorama meadow). Its enemies are Grunts, Run
 |---|---|---|
 | Solo | 1 | One board, one lane. Endless. Clearing wave 10 sets Trial cleared; the run continues. |
 | Co-op | 2 | Each player has a board, deck, MP, summon budget and Power Up tiers. Two mirrored lanes join before the exit. Wave progress and lives are shared; every kill pays MP to both players. Players form a party from the Play menu's CO-OP button (`PartyAction`): random matchmaking, a short join code that works across servers, or an invite to a friend in the same server (a slide-in card). The party popup lists every other player in the server (friends first) with an invite button, plus a button for Roblox's own invite menu. Both then ready up (`CoopReady`). Two Roblox friends playing together earn +15% run Gems (`Balance.CoopFriendGemBonus`). See `Services/PartyService`. |
-| Duel (1v1, ranked) | 2 | Each player has their own lane, lives and MP. Both lanes get the same mobs, and each wave ends with a boss per lane. Ends at 0 lives or a surrender; there are no draws. Players are matched by rank (`QueueDuel`), or get a bot after 12 s. See [DICE_RATING.md](DICE_RATING.md). |
+| Duel (1v1, ranked) | 2 | Each player has their own lane, lives and MP. Both lanes get the same mobs, and each wave ends with a boss per lane. Ends at 0 lives or a surrender; there are no draws. Players are matched by rank (`QueueDuel`), or get a bot after 6 s. See [DICE_RATING.md](DICE_RATING.md). |
 
 Solo and Co-op run in the lobby place. A Duel runs in a reserved server (a same-server bot Duel in Studio or when teleporting is unavailable).
 

@@ -19,6 +19,7 @@ export type Entry = {
 	EnqueuedAt: number,
 	Recent: { Recent },
 	IsAdmin: boolean?,
+	Fresh: boolean?, -- the player's very first Duel: a bot at once, never paired with a human
 }
 export type PlayerInfo = { UserId: number, DR: number, RankIndex: number, Rank: string, Name: string }
 export type Ticket = {
@@ -39,7 +40,7 @@ local function foughtRecently(entry: Entry, otherId: number, now: number): boole
 end
 
 function Matchmaker.Compatible(a: Entry, b: Entry, now: number): boolean
-	if a.UserId == b.UserId or math.abs(a.RankIndex - b.RankIndex) > Config.MaxRankGap then
+	if a.Fresh or b.Fresh or a.UserId == b.UserId or math.abs(a.RankIndex - b.RankIndex) > Config.MaxRankGap then
 		return false
 	end
 	if a.IsAdmin or b.IsAdmin then
@@ -81,7 +82,7 @@ function Matchmaker.FindPair(entries: { Entry }, now: number): (Entry?, Entry?)
 end
 
 function Matchmaker.WantsBot(entry: Entry, now: number): boolean
-	return now - entry.EnqueuedAt >= Config.BotAfterSeconds
+	return entry.Fresh == true or now - entry.EnqueuedAt >= Config.BotAfterSeconds
 end
 
 -- A ticket or entry created `createdAt` is dead after `ttl` seconds (default: the queue ticket lifetime).
@@ -115,9 +116,18 @@ function Matchmaker.QueueEntry(
 	rankIndex: number,
 	recent: { Recent },
 	isAdmin: boolean,
-	now: number
+	now: number,
+	fresh: boolean?
 ): Entry
-	return { UserId = userId, DR = dr, RankIndex = rankIndex, EnqueuedAt = now, Recent = recent, IsAdmin = isAdmin }
+	return {
+		UserId = userId,
+		DR = dr,
+		RankIndex = rankIndex,
+		EnqueuedAt = now,
+		Recent = recent,
+		IsAdmin = isAdmin,
+		Fresh = fresh == true or nil,
+	}
 end
 
 function Matchmaker.PlayerInfo(userId: number, dr: number, rankIndex: number, rank: string, name: string): PlayerInfo

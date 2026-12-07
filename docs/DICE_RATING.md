@@ -49,7 +49,7 @@ Profile data: `profile.Rating = { DR, Streak, BestStreak, Wins, Losses, Draws (l
 
 - "Find match" calls `QueueDuel(seq, on)`. A player may face an opponent at most 1 rank away. The same two humans are not paired again within 600 s (`Recent`, last 10); admins ignore this.
 - Cross-server: waiting tickets sit in a MemoryStore sorted map (60 s lifetime); the server that finds a pair reserves a private server and teleports both players. The Duel server waits up to 45 s for the second player, then aborts with no DR change.
-- Bots: with no human after 12 s the player gets a bot in the same server. Bronze bots use five Commons, Silver 3-4 Rares plus Commons, Gold five Rares with 1-2 replaced by Epics. Bot skill (reaction delay, merge eagerness, Power Up use, mistakes) scales by rank (`Config/Bots`). The UI shows a BOT tag; DR applies normally.
+- Bots: with no human after 6 s the player gets a bot in the same server; a player's very first Duel gets a bot at once and is never paired with a human (the level-3 first-1v1 guide leads into it). Bronze bots use five Commons, Silver 3-4 Rares plus Commons, Gold five Rares with 1-2 replaced by Epics. Bot skill (reaction delay, merge eagerness, Power Up use, mistakes) scales by rank (`Config/Bots`). The UI shows a BOT tag; DR applies normally.
 - Teleport and MemoryStore sit behind gateways with in-memory fakes, so the matchmaker is tested headless. Studio cannot test teleports.
 - Remotes: `QueueDuel(seq, on)`, `Surrender(seq)`, `LeaveDuel(seq)`. Snapshot fields: `CanQueue`, `QueueState` (nil, "Searching", "Matched"), `QueueSince`, `QueueBotAfter`, `CanSurrender`, `InDuelServer`, `DuelWaiting`, `Opponent = { Name, DR, Rank, IsBot }`, and `DuelResult` at the end.
 

@@ -358,6 +358,16 @@ local function tutorialTarget(name: string): any
 		found = steps and ui.QuestLog._shell.Bag:FindFirstChild("Action", true)
 	elseif name == "RollMax" then
 		found = ui.Roll.Shell.Bag:FindFirstChild("RollMax", true)
+	elseif name == "DuelTab" then
+		found = ui.Play.Shell.TabBar:FindFirstChild("Tab2") -- the 1v1 tab of the Play window
+	elseif name == "DuelFind" then
+		for _, d in ui.Play.Shell.Bag:GetDescendants() do
+			local tag = d.Name == "Start" and d:FindFirstChild("Label")
+			if tag and tag.Text == "FIND MATCH" then
+				found = d
+				break
+			end
+		end
 	else
 		local bag = ui.Play.Shell.Bag
 		for _, d in bag:GetDescendants() do -- SoloButton: the "Start" buttons are SOLO, CO-OP and the Duel queue

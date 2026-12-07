@@ -62,6 +62,7 @@ function QueueService.Enqueue(player: Player): boolean
 		DR = profile.Rating.DR,
 		Recent = table.clone(profile.Rating.Recent or {}),
 		IsAdmin = Admin.IsAllowed(player.UserId),
+		Fresh = profile.Rating.Wins + profile.Rating.Losses + profile.Rating.Draws == 0, -- first Duel: guided, vs a bot
 	})
 end
 
