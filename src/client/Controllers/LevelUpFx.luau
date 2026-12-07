@@ -7,16 +7,16 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local Chrome = require(script.Parent.Bag.Chrome)
+local Parts = require(script.Parent.Bag.Parts)
 local ResultsSprites = require(script.Parent.Results.ResultsSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
 
 local LevelUpFx = { Cue = nil }
 
-local FONT = Enum.Font.FredokaOne
 local GOLD = Color3.fromRGB(255, 214, 92)
 local VIOLET = Color3.fromRGB(190, 120, 255)
-local STROKE = Color3.fromRGB(40, 12, 70)
 local HOLD = 1.7
 local SPARKS = 16
 
@@ -113,36 +113,33 @@ local function build()
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(340, 120),
-		BackgroundColor3 = Color3.fromRGB(28, 20, 48),
-		BackgroundTransparency = 0.15,
+		Size = UDim2.fromOffset(360, 150),
+		BackgroundTransparency = 1,
 		ZIndex = 2,
 	}, layer)
-	UiKit.make("UICorner", { CornerRadius = UDim.new(0, 26) }, banner)
-	UiKit.make("UIStroke", { Color = GOLD, Thickness = 4 }, banner)
+	Chrome.window(banner, 1) -- the same window body as every menu: dark line, light rim, gradient fill
 	local pop = UiKit.make("UIScale", { Scale = 0.6 }, banner)
-	local title = UiKit.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Font = FONT,
+	Parts.text(banner, {
 		Text = "LEVEL UP!",
-		TextSize = 44,
-		TextColor3 = GOLD,
-		Position = UDim2.fromOffset(0, 8),
+		TextSize = 46,
+		TextTruncate = Enum.TextTruncate.None,
+		Position = UDim2.fromOffset(0, 16),
 		Size = UDim2.new(1, 0, 0, 56),
 		ZIndex = 3,
-	}, banner)
-	UiKit.make("UIStroke", { Color = STROKE, Thickness = 3 }, title)
-	local number = UiKit.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Font = FONT,
-		Text = "",
-		TextSize = 34,
-		TextColor3 = Color3.new(1, 1, 1),
-		Position = UDim2.fromOffset(0, 64),
-		Size = UDim2.new(1, 0, 0, 44),
+	}, 4)
+	local strip = Chrome.strip(banner, {
+		Position = UDim2.fromOffset(28, 84),
+		Size = UDim2.new(1, -56, 0, 46),
 		ZIndex = 3,
-	}, banner)
-	UiKit.make("UIStroke", { Color = STROKE, Thickness = 3 }, number)
+	})
+	local number = Parts.text(strip, {
+		Text = "",
+		TextSize = 30,
+		TextColor3 = GOLD,
+		TextTruncate = Enum.TextTruncate.None,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 4,
+	}, 3)
 	return { gui = gui, layer = layer, banner = banner, number = number, pop = pop, gen = 0 }
 end
 
