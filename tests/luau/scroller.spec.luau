@@ -71,25 +71,8 @@ test("a fractional scroller (XP progress) settles on its target", function()
 	expect(math.abs(s.shown - 2.1) < 1e-9, "settled exactly")
 end)
 
-test(
-	"linear mode (the XP bar): a rise moves at a steady speed, no fast start, and takes about `linear` seconds",
-	function()
-		local s = Scroller.new(0.002, 3)
-		s:Set(0.2, 0)
-		s:Step(0.016, 0)
-		s:Set(0.8, 1)
-		local now = run(s, 1, 1.5, 0.016) -- the grace wait
-		local at1 = s:Step(0.016, 2.0)
-		local at2 = s:Step(0.016, 2.016)
-		expect(at1 < 0.8 and at1 > 0.2, "still rising")
-		expectNear(at2 - at1, 0.6 / 3 * 0.016, 0.0005, "constant speed of gap / 3 s")
-		run(s, 2.016, 5.2, 0.016)
-		expectEq(s:Step(0.016, 5.3), 0.8, "arrived within about three seconds of starting")
-	end
-)
-
-test("held (results screen): a rise waits, then climbs one share per landing icon, steadily for the XP bar", function()
-	local s = Scroller.new(0.002, 3)
+test("held (results screen): a rise waits, then climbs one share per landing icon", function()
+	local s = Scroller.new(0.002)
 	s:Set(0.2, 0)
 	s:Step(0.016, 0)
 	s:Hold(true, 0)

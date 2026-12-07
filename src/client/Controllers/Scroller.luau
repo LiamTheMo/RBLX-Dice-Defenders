@@ -1,7 +1,6 @@
 -- A number that scrolls to its target instead of jumping (HUD gold / gems / XP). Pure: no services, the caller passes `now`
 -- and steps it each frame. Display only: the target is always the server's value.
---   Scroller.new(eps, linear?)  eps = how close counts as arrived (0.5 for whole numbers, ~0.002 for a level fraction).
---                            linear = seconds a rise takes at a steady speed (the XP bar fills slowly instead of easing in fast)
+--   Scroller.new(eps)        eps = how close counts as arrived (0.5 for whole numbers, ~0.002 for a level fraction)
 --   :Set(value, now)         the server value changed. A drop (spending) scrolls down quickly; a rise waits a moment for the
 --                            reward icons that pay it (:Expect) and otherwise scrolls up at a gentle pace
 --   :Expect(count, now)      `count` reward icons are about to land for this number: a rise is held back and handed out in
@@ -20,10 +19,8 @@ Scroller.RATE_UP = 5 -- a rise nothing paid for: about a second
 Scroller.GRACE = 0.5 -- seconds a rise waits for its icons (they may be announced just after the value)
 Scroller.EXPECT_TTL = 3 -- seconds an announced fly-in may wait for its value to arrive
 
-function Scroller.new(eps: number?, linear: number?)
+function Scroller.new(eps: number?)
 	return setmetatable({
-		linear = linear,
-		speed = 0,
 		shown = nil,
 		goal = nil,
 		target = nil,
@@ -114,10 +111,7 @@ function Scroller:Step(dt: number, now: number): number?
 	end
 	local gap = self.goal - self.shown
 	if math.abs(gap) < self.eps then
-		self.shown, self.speed = self.goal, 0
-	elseif self.linear and gap > 0 then -- a rise: constant speed, the biggest gap seen so far taking `linear` seconds
-		self.speed = math.max(self.speed, gap / self.linear)
-		self.shown += math.min(gap, self.speed * dt)
+		self.shown = self.goal
 	else
 		self.shown += gap * (1 - math.exp(-self.rate * dt))
 	end
