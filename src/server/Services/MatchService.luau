@@ -963,7 +963,7 @@ local function handleSummon(player: Player): (boolean, string?)
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TrySummon(match, index)
-	flush(true)
+	flush(ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
 
@@ -973,7 +973,7 @@ local function handleMerge(player: Player, from: number, to: number): (boolean, 
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TryMerge(match, from, to, index)
-	flush(true)
+	flush(ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
 
@@ -983,7 +983,7 @@ local function handlePowerUp(player: Player, typeId: string): (boolean, string?)
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TryPowerUp(match, typeId, index)
-	flush(true)
+	flush(ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
 
@@ -1264,12 +1264,13 @@ end
 
 -- Reserved Duel server: a joining player must be one the stored descriptor seats; anyone else goes back to the lobby.
 local function adoptDuelPlayer(player: Player)
-	if trySoloServer(player) or tryCoopServer(player) then
-		return
-	end
 	local ok, joinData = pcall(player.GetJoinData, player)
 	local teleportData = if ok and type(joinData) == "table" then joinData.TeleportData else nil
 	local desc = loadDuelDesc()
+	-- TeleportData is client-forgeable: a server with a stored Duel descriptor never turns into a Solo/Co-op server.
+	if desc == nil and (trySoloServer(player) or tryCoopServer(player)) then
+		return
+	end
 	if player.Parent == nil then
 		return
 	end
