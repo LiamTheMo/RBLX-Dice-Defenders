@@ -24,6 +24,7 @@ local TutorialView = require(script.Parent.TutorialView)
 local RatingLogic = require(script.Parent.RatingLogic)
 local BoardView = require(script.Parent.BoardView)
 local PurchaseFlow = require(script.Parent.PurchaseFlow)
+local LevelUpFx = require(script.Parent.LevelUpFx)
 local RewardFx = require(script.Parent.RewardFx)
 local UiSounds = require(script.Parent.UiSounds)
 
@@ -414,6 +415,10 @@ local function build()
 		end)
 	end)
 	ui.Hud = ui.LobbyHud.Hud
+	RewardFx.Sink = ui.LobbyHud -- gold / gems / XP numbers scroll as the reward icons land
+	LevelUpFx.Cue = function()
+		UiSounds.RewardCue("Collect", "Xp")
+	end
 	-- Sibling of Hud (so Hud.Visible never hides it); Toast lives on the gui and stays above.
 	ui.Bag = Bag.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.QuestLog = QuestLog.new(ui.Root, { hud = ui.LobbyHud, toast = toast })

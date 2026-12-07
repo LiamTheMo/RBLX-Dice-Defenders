@@ -6,7 +6,10 @@
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
+local LevelUpFx = require(script.Parent.LevelUpFx)
+local Scroller = require(script.Parent.Scroller)
 local Sprites = require(script.Parent.Sprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
@@ -438,6 +441,26 @@ function LobbyHud.build(parent, cb)
 	self.GemLabel = counter(currencies, 2, "Gems", Sprites.Gem, Vector2.new(63, 61))
 	self.GemLabel.Text = "\u{2014}" -- until the first Meta (SetGems)
 	self.GoldLabel.Text = formatGold(0)
+	-- The numbers scroll to the server value (RewardFx drives the climb while icons fly in; spending drops fast).
+	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Xp = Scroller.new(0.002) }
+	self._lastShown = {}
+	RunService.Heartbeat:Connect(function(dt)
+		local now = os.clock()
+		for kind, label in { Coin = self.GoldLabel, Gem = self.GemLabel } do
+			local value = self.Scrollers[kind]:Step(dt, now)
+			if value then
+				local n = math.floor(value + 0.5)
+				if n ~= self._lastShown[kind] then
+					self._lastShown[kind] = n
+					label.Text = formatGold(n)
+				end
+			end
+		end
+		local p = self.Scrollers.Xp:Step(dt, now)
+		if p and p ~= self._lastP then
+			self:_paintXp(p)
+		end
+	end)
 
 	-- Deck slots: a zero-size anchor centred above the bottom edge; each slot is placed from its centre.
 	local deck = make("Frame", {
@@ -718,20 +741,77 @@ function LobbyHud:GetBagInsets()
 end
 
 function LobbyHud:SetGold(gold: number?)
-	self.GoldLabel.Text = formatGold(gold)
+	if gold == nil then
+		self.GoldLabel.Text = formatGold(nil)
+		return
+	end
+	self.Scrollers.Coin:Set(gold, os.clock())
 end
 
 function LobbyHud:SetGems(gems: number?)
-	self.GemLabel.Text = formatGold(gems)
+	if gems == nil then
+		self.GemLabel.Text = formatGold(nil)
+		return
+	end
+	self.Scrollers.Gem:Set(gems, os.clock())
+end
+
+-- RewardFx hooks: `count` icons of that kind (Coin / Gem / Xp) are flying in; each landing hands out a share of the rise.
+function LobbyHud:Expect(kind: string, count: number)
+	local s = self.Scrollers[kind]
+	if s then
+		s:Expect(count, os.clock())
+	end
+end
+
+function LobbyHud:Arrive(kind: string)
+	local s = self.Scrollers[kind]
+	if s then
+		s:Arrive()
+	end
+end
+
+function LobbyHud:Finish(kind: string)
+	local s = self.Scrollers[kind]
+	if s then
+		s:Finish()
+	end
 end
 
 -- Meta Level / XpInto / XpNeed; XpNeed = 0 at max level: full bar, "MAX".
 function LobbyHud:SetXp(level: number?, into: number?, need: number?)
 	into, need = into or 0, need or 0
-	self.LvlLabel.Text = "Lv. " .. tostring(level or 1)
-	self.XpLabel.Text = if need > 0 then ("%s / %s XP"):format(formatGold(into), formatGold(need)) else "MAX"
-	self.XpFraction = if need > 0 then math.clamp(into / need, 0, 1) else 1
+	level = level or 1
+	self.XpNeed, self.XpMaxed, self.XpMetaLevel = need, need <= 0, level
+	local frac = if need > 0 then math.clamp(into / need, 0, 1) else 0.999999
+	self.Scrollers.Xp:Set(level - 1 + frac, os.clock())
+	local shown = self.Scrollers.Xp.shown
+	if shown then
+		self:_paintXp(shown)
+	end
+end
+
+-- The bar scrolls through one continuous progress number, (level - 1) + fraction, so a gain that crosses a level fills the
+-- bar, passes the level (the level-up animation) and carries on, with no need to know the earlier levels' XP needs.
+function LobbyHud:_paintXp(p: number)
+	self._lastP = p
+	local level = math.floor(p + 1e-9) + 1
+	local frac = p - (level - 1)
+	local maxed = self.XpMaxed and level >= self.XpMetaLevel
+	if maxed then
+		level, frac = self.XpMetaLevel, 1
+	end
+	local need = self.XpNeed or 0
+	self.XpLabel.Text = if maxed
+		then "MAX"
+		else ("%s / %s XP"):format(formatGold(math.floor(frac * need + 0.5)), formatGold(need))
+	self.LvlLabel.Text = "Lv. " .. tostring(level)
+	self.XpFraction = math.clamp(frac, 0, 1)
 	self:_layoutXp()
+	if self._lastLevel and level > self._lastLevel then
+		LevelUpFx.Play(level, self.LvlLabel)
+	end
+	self._lastLevel = level
 end
 
 -- Meta.Rating (raw snapshot, or nil): the DR and the rank tier emblem ("Bronze" + Tier 1..3, RankSprites).

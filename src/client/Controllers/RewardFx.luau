@@ -20,7 +20,9 @@ local ResultsSprites = require(script.Parent.Results.ResultsSprites)
 local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
 
-local RewardFx = {}
+local RewardFx = { Sink = nil } -- Sink: the HUD whose gold / gems / XP numbers scroll as the icons land (Expect / Arrive / Finish)
+
+local SCROLLED = { Coin = true, Gem = true, Xp = true }
 
 local SIZE = { Coin = 26, Gem = 28, Xp = 30, Die = 48, Item = 48 }
 local MARGIN = 200 -- icons scatter inside this border from every screen edge
@@ -110,9 +112,16 @@ function RewardFx.Fly(opts)
 		local rng = Random.new()
 
 		local pending = 0
+		local sink = RewardFx.Sink
+		local kinds = {}
 		local function finish()
 			pending -= 1
 			if pending <= 0 then
+				if sink then
+					for kind in kinds do
+						sink:Finish(kind) -- whatever the icons did not hand out is released
+					end
+				end
 				gui:Destroy()
 				if opts.OnDone then
 					opts.OnDone()
@@ -129,6 +138,10 @@ function RewardFx.Fly(opts)
 			local target: GuiObject? = if shown(g.Target) then g.Target else nil
 			local arrived = 0
 			pending += n
+			if sink and target and SCROLLED[g.Kind] then
+				kinds[g.Kind] = true
+				sink:Expect(g.Kind, n) -- the HUD number climbs one share per icon that lands
+			end
 			for i = 1, n do
 				task.delay(
 					(gi - 1) * (if g.Kind == "Die" or g.Kind == "Item" then 0.06 else 0.2) + (i - 1) * 0.04,
@@ -166,6 +179,9 @@ function RewardFx.Fly(opts)
 								Size = UDim2.fromOffset(size * 0.35, size * 0.35),
 							}).Completed:Wait()
 							arrived += 1
+							if sink and SCROLLED[g.Kind] then
+								sink:Arrive(g.Kind)
+							end
 							cue(if g.Kind == "Die" or g.Kind == "Item" then "Plop" else "Collect", g.Kind, arrived)
 							if single or arrived == n then
 								bump(target, if single then 1.3 else 1.15)
