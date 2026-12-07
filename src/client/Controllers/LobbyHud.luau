@@ -783,6 +783,8 @@ function LobbyHud:SetXp(level: number?, into: number?, need: number?)
 	into, need = into or 0, need or 0
 	level = level or 1
 	self.XpNeed, self.XpMaxed, self.XpMetaLevel = need, need <= 0, level
+	self.XpNeeds = self.XpNeeds or {}
+	self.XpNeeds[level] = need -- the bar text uses the need of the level it is showing, not the newest one
 	local frac = if need > 0 then math.clamp(into / need, 0, 1) else 0.999999
 	self.Scrollers.Xp:Set(level - 1 + frac, os.clock())
 	local shown = self.Scrollers.Xp.shown
@@ -801,7 +803,7 @@ function LobbyHud:_paintXp(p: number)
 	if maxed then
 		level, frac = self.XpMetaLevel, 1
 	end
-	local need = self.XpNeed or 0
+	local need = (self.XpNeeds and self.XpNeeds[level]) or self.XpNeed or 0
 	self.XpLabel.Text = if maxed
 		then "MAX"
 		else ("%s / %s XP"):format(formatGold(math.floor(frac * need + 0.5)), formatGold(need))
