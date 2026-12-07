@@ -277,7 +277,6 @@ local function snapshot(player: Player)
 	end
 	out.NextWaveAt = if match.waveState == "Prep"
 			and match.phase == "Playing"
-			and not (match.playerCount == 1 and Tutorial.CanFinish(profile))
 		then match.nextWaveAt
 		else nil
 	out.BossAt = match.bossAt
@@ -1355,11 +1354,6 @@ local function tick()
 	if match == nil or match.phase ~= "Playing" then
 		return
 	end
-	local soloProfile = if match.playerCount == 1 and participants[1] then ProfileService.Get(participants[1]) else nil
-	if soloProfile and Tutorial.CanFinish(soloProfile) and match.wavesCompleted >= Tutorial.TargetWave then
-		match.lastNow, match.nextWaveAt = now, now + 1
-		return
-	end
 	if botState and match.bot then
 		local botOk, botErr = pcall(Bot.Step, botState, match, 2, now)
 		if not botOk then
@@ -1428,19 +1422,6 @@ function MatchService.AdminReset(player: Player)
 		settle(player)
 		flush(true)
 	end
-end
-
-function MatchService.FinishTutorial(player: Player): (boolean, string?)
-	if not match or match.phase ~= "Playing" or not seatFor(player) or match.wavesCompleted < Tutorial.TargetWave then
-		return false, "WrongTutorialStep"
-	end
-	if match.playerCount ~= 1 then
-		return false, "ContinueCoop"
-	end
-	Match.Finish(match, "Aborted")
-	settle()
-	flush(true)
-	return true, nil
 end
 
 function MatchService.Init()

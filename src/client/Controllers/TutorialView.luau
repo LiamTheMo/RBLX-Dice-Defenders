@@ -423,14 +423,7 @@ function TutorialView.new(find, toast)
 					end
 				end
 			elseif stage == "Choose" then
-				if snap.PlayerCount == 2 then
-					request("Continue") -- surrendering would end the shared run: the co-op run just goes on
-				else -- the run is frozen at the target wave: surrender it (flag, then the confirm) to finish the tutorial
-					steps = {
-						{ "SurrenderOk", "Tap Surrender" },
-						{ "SurrenderFlag", `Wave {tutorial.TargetWave} cleared! Tap the flag` },
-					}
-				end
+				request("Continue") -- the run just goes on; the gift unlocks when it ends
 			end
 		end
 	end

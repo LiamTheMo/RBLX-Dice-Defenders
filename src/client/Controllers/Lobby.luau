@@ -347,9 +347,6 @@ local function tutorialTarget(name: string): any
 		return ui.Roll.Shell.Bag:FindFirstChild("RollReveal")
 	elseif name == "ResultsContinue" then
 		return if ui.Results:IsOpen() then ui.Results._view._hit else nil
-	elseif name == "SurrenderFlag" or name == "SurrenderOk" then -- the in-match HUD flag, then its confirm button
-		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
-		found = hud and hud:FindFirstChild(if name == "SurrenderFlag" then "Gear" else "Surrender", true)
 	elseif ui.Results:IsOpen() or ui.Roll.Shell.Bag:FindFirstChild("RollReveal") then
 		return nil -- never dim a summary or the roll reveal
 	elseif name == "RollTile" or name == "PlayTile" then

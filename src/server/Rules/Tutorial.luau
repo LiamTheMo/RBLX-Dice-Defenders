@@ -48,7 +48,7 @@ function Tutorial.Shape(action: any, dieId: any): boolean
 		return false
 	end
 	return dieId == ""
-		and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "End" or action == "Continue")
+		and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "Continue")
 end
 
 function Tutorial.View(profile)
