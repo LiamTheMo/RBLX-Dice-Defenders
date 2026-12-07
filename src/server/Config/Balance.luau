@@ -2,6 +2,7 @@
 local Balance = {}
 
 Balance.BoardCells = 15 -- 5 x 3, row-major
+Balance.MaxPlots = 10 -- matches one server runs at once (20 players: a Solo takes 1, a Co-op or Duel 2); more go to a fresh server
 Balance.StartMP = 100 -- exactly four summons: 10 + 20 + 30 + 40
 Balance.StartLives = 3
 Balance.TrialWave = 10 -- clearing this wave counts as a Trial clear (the run itself is endless)
