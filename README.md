@@ -31,7 +31,6 @@ Dice Defenders is a Roblox dice-merging lane defense written in Luau. Enemies wa
 - `src/shared/` (`ReplicatedStorage.Shared`): code used by client and server: `Bosses`, `Display`, `Layout`, `SettingsDefs`, `Core/` (loader, signal) and `Net/Remotes`.
 - `src/client/` (`StarterPlayerScripts.Client`): `Controllers/` for the HUD, lobby menus, board and enemy views, effects and dice visuals, plus the client entry point.
 - `tests/luau/`: headless specs for the game logic. Run `python tests/luau/run.py`; it needs the `luau` CLI on your PATH.
-- `tools/`: the balance simulator (`python tools/balance_sim.py [seeds]`, needs the `luau` CLI) and Python scripts that slice UI sheets, build asset data and generate boss animation data.
 - `docs/`: design documents (below). `docs/_archive/` holds superseded ones.
 - `default.project.json`: the Rojo project that maps `src` into Roblox Studio.
 - `Assets/`: art, models, audio and references. It is gitignored and exists only on the owner's machine, so a fresh clone does not have it.
