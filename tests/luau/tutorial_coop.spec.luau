@@ -45,20 +45,22 @@ test("skip, even after some rolls, hands over the missing starters and ends the 
 	expect(not ok and code == "WrongTutorialStep", "nothing left to skip")
 end)
 
-test("tutorial rolls unlock five distinct dice and award the First Steps gift once", function()
+test("tutorial rolls use the real Standard odds, leave a five-die owned deck and award the First Steps gift once", function()
 	local profile = ProfileSchema.Migrate(nil)
 	local rng = Random.new(8)
 	expectEq(Tutorial.View(profile).Gems, 500, "free starter reserve")
 	expect(not Tutorial.CanStart(profile), "roll before playing")
-	local seen = {}
 	for _ = 1, 5 do
 		local ok, _, result = Tutorial.Roll(profile, rng)
 		expect(ok, "roll succeeds")
-		local id = result.Results[1].Id
-		expect(not seen[id], "no starter duplicates")
-		seen[id] = true
+		expect(Dice.Types[result.Results[1].Id] ~= nil, "a real catalogue die")
 	end
 	expectEq(#profile.Deck, 5, "auto-equipped five")
+	local seen = {}
+	for _, id in profile.Deck do
+		expect(profile.Dice[id] ~= nil and not seen[id], "owned and distinct: " .. id)
+		seen[id] = true
+	end
 	expect(not Tutorial.ReachWave(profile, 4), "wave four does not qualify")
 	expect(Tutorial.ReachWave(profile, 5) and Tutorial.Finish(profile), "checkpoint reached")
 	expectEq(profile.Tutorial.Stage, "Gift", "gift stage")

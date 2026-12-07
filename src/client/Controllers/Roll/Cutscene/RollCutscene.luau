@@ -48,8 +48,6 @@ local RollCutscene = {}
 local STEP_NAME = "RollCut"
 local RING_PARTS = { GoldA = "RingGoldA", GoldB = "RingGoldB", Purple = "RingPurple" }
 local SKIP_INPUTS = {
-	Enum.UserInputType.MouseButton1,
-	Enum.UserInputType.Touch,
 	Enum.KeyCode.ButtonA,
 	Enum.KeyCode.Space,
 	Enum.KeyCode.Return,

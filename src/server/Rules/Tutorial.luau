@@ -1,6 +1,8 @@
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Economy = require(script.Parent.Economy)
 local Rewards = require(script.Parent.Rewards)
+local Roll = require(script.Parent.Roll)
+local RollConfig = require(script.Parent.Parent.Config.Roll)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 
 local Tutorial = {}
@@ -28,14 +30,13 @@ function Tutorial.Restore(stored, owned)
 	if stored.Stage ~= "Roll" then
 		return nil
 	end
-	local rolls, seen = {}, {}
+	local rolls = {}
 	if type(stored.Rolls) == "table" then
 		for _, id in stored.Rolls do
 			if #rolls >= #STARTERS - 1 then
 				break
 			end
-			if type(id) == "string" and table.find(STARTERS, id) and owned[id] and not seen[id] then
-				seen[id] = true
+			if type(id) == "string" and Dice.Types[id] and owned[id] then
 				table.insert(rolls, id)
 			end
 		end
@@ -93,19 +94,14 @@ function Tutorial.Finish(profile): boolean
 	return true
 end
 
--- Each draw spends one tutorial-only Gem credit; regular Gems and paid roll odds stay separate.
+-- Each draw spends one tutorial-only Gem credit and uses the Standard pool's real odds (no pity, no luck). After the last
+-- draw the deck is the distinct dice rolled, topped up with starters (handed over) to five.
 function Tutorial.Roll(profile, rng)
 	local tutorial = profile.Tutorial
 	if not tutorial or tutorial.Stage ~= "Roll" then
 		return false, "WrongTutorialStep"
 	end
-	local available = {}
-	for _, id in STARTERS do
-		if not table.find(tutorial.Rolls, id) then
-			table.insert(available, id)
-		end
-	end
-	local id = available[rng:NextInteger(1, #available)]
+	local id = Roll.Draw(0, RollConfig.ById.Standard, 1, rng)[1].Id
 	local isNew = profile.Dice[id] == nil
 	local ok, code = Rewards.Apply(profile, { Dice = { [id] = 1 } })
 	if not ok then
@@ -114,7 +110,21 @@ function Tutorial.Roll(profile, rng)
 	profile.Stats.Rolls = math.min(Economy.MAX, profile.Stats.Rolls + 1)
 	table.insert(tutorial.Rolls, id)
 	if #tutorial.Rolls == #STARTERS then
-		profile.Deck = table.clone(tutorial.Rolls)
+		local deck = {}
+		for _, rolled in tutorial.Rolls do
+			if not table.find(deck, rolled) then
+				table.insert(deck, rolled)
+			end
+		end
+		for _, starter in STARTERS do
+			if #deck < #STARTERS and not table.find(deck, starter) then
+				table.insert(deck, starter)
+				if profile.Dice[starter] == nil then
+					Rewards.Apply(profile, { Dice = { [starter] = 1 } })
+				end
+			end
+		end
+		profile.Deck = deck
 		profile.Tutorial = { Stage = "Play" }
 	end
 	return true, nil, { Pool = "Tutorial", Results = { { Id = id, Rarity = Dice.Types[id].rarity, New = isNew } } }
