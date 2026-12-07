@@ -296,7 +296,7 @@ test(
 		expectEq(force.Left, 1, "spent after the roll landed")
 		local q = profile(1000)
 		q.Dice.C01.Copies = Economy.MAX
-		local f2 = { Rarity = "Epic", Left = 2 }
+		local f2 = { Rarity = "Common", Left = 2 }
 		expect(not Roll.Buy(q, "Standard", 1, true, fixed(1), 0, nil, f2), "Overflow refuses")
 		expectEq(f2.Left, 2, "a refused Buy keeps the force")
 	end

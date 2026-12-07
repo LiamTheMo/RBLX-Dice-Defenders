@@ -89,7 +89,7 @@ end)
 
 test("quest catalog is well formed", function()
 	local seen = {}
-	local stats = { RunsPlayed = true, BestWave = true, TrialCleared = true }
+	local stats = { RunsPlayed = true, BestWave = true, TrialCleared = true, TutorialDone = true }
 	expect(#Quests.List >= 1, "has quests")
 	for _, q in Quests.List do
 		expect(type(q.Id) == "string" and #q.Id >= 1 and #q.Id <= 16, "id " .. tostring(q.Id))

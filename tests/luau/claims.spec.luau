@@ -156,7 +156,11 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		check(q.Reward, "quest " .. q.Id)
 	end
 	for _, m in Milestones.List do
-		check(m.Reward, "milestone " .. m.Id)
+		if next(m.Reward) == nil then -- paid only by Random dice (P80)
+			expect(m.Random ~= nil and next(m.Random) ~= nil, "milestone " .. m.Id .. " pays something")
+		else
+			check(m.Reward, "milestone " .. m.Id)
+		end
 	end
 	for _, a in Achievements.List do
 		check(a.Reward, "achievement " .. a.Id)
@@ -363,7 +367,7 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	expect(row(view, "P10").Claimed == true and row(view, "P10").Claimable == false, "P10 claimed")
 	expect(row(view, "P20").Claimed == false and row(view, "P20").Claimable == false, "P20 locked")
 	local q = fresh()
-	q.BestWave = 5
+	q.BestWave = Milestones.ById.P10.Wave
 	expect(row(Claims.View(q, N).Milestones, "P10").Claimable == true, "P10 claimable")
 end)
 

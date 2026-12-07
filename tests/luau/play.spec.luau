@@ -65,8 +65,8 @@ test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function
 	expectEq(PlayLogic.rewardText({ Kind = "Gold", Amount = 100 }, CATALOG), "+100 GOLD", "gold")
 	expectEq(PlayLogic.rewardText({ Kind = "Gems", Amount = 50 }, CATALOG), "+50 GEMS", "gems")
 	expectEq(PlayLogic.rewardText({ Kind = "Xp", Amount = 10 }, CATALOG), "+10 XP", "xp")
-	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "XpTome", Amount = 1 }, CATALOG), "+1 XP TOME", "item")
-	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "XpTome", Amount = 2 }, CATALOG), "+2 XP TOMES", "plural")
+	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 1 }, CATALOG), "+1 RARE TABLET", "item")
+	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 2 }, CATALOG), "+2 RARE TABLETS", "plural")
 	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "+1 FROST DIE", "die")
 	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "+1 FROST", "die icon")
 	local frag = { Kind = "Material", Id = "TabletCommon", Amount = 5 }
@@ -150,7 +150,15 @@ test("milestones: one row per Catalog milestone, states from Meta", function()
 		end
 		return table.concat(out, "|")
 	end
-	expectEq(chipText(rows[1]), "Gem+500|Item:TabletCommon+5|Die:R01+1", "P10: gems, tablets, the tutorial's die")
+	local function gemsOf(milestone)
+		for _, r in milestone.Rewards do
+			if r.Kind == "Gems" then
+				return r.Amount
+			end
+		end
+		return 0
+	end
+	expectEq(chipText(rows[1]), "Gem+" .. gemsOf(CATALOG.Milestones[1]) .. "|Item:TabletCommon+5|Die:R01+1", "P10: gems, tablets, the tutorial's die")
 	expectEq(chipText(rows[2]), "Coin+500|Item:TabletRare+1", "P20")
 	expectEq(chipText(rows[5]), "Gem+500|RandomDie:Legendary+1", "P50: a random legendary die")
 	expectEq(chipText(rows[8]), "RandomDie:Legendary+3", "P80")
@@ -208,9 +216,12 @@ test("repeatLines: the real per-run payout, no drop odds", function()
 	for i, line in lines do
 		text[i] = table.concat(line, " ")
 	end
+	local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
+	local bossGems = Balance.WaveGems[1].boss
+	local bossGold = bossGems * Balance.GoldPerGem
 	expectEq(
 		table.concat(text, "|"),
-		"PER WAVE:|+15 GOLD +10 GEMS +10 XP|BOSS WAVE: +30 GEMS",
+		`PER WAVE:|+15 GOLD +10 GEMS +10 XP|BOSS WAVE: +{bossGold} GOLD +{bossGems} GEMS`,
 		"payout from Balance.Reward and WaveGems"
 	)
 	for _, t in text do

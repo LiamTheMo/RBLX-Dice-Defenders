@@ -6,12 +6,15 @@ local Config = require(Server.Config.Quests)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Economy = require(Server.Rules.Economy)
 local Balance = require(Server.Config.Balance)
+local Formulas = require(Server.Rules.Formulas)
 
 -- No tablet drops unless a test forces them: keeps every exact payout assertion deterministic.
 Quests.Rng = { NextNumber = function() return 0.9999 end }
 
 local DAY = 86400
 local N = 20000 * DAY -- start of day 20000
+
+local D1 = Config.ById.D1 -- the daily kill quest; its Goal and Reward.Gold drive the claim tests
 
 local function fresh()
 	return ProfileSchema.Default()
@@ -57,11 +60,11 @@ test("Claim: UnknownQuest, NotComplete, ok, AlreadyClaimed; stats never change",
 	p.Tutorial = { Stage = "Gift" }
 	local stats = p.RunsPlayed .. p.BestWave .. tostring(p.TrialCleared) .. p.LastRewardRunId
 	expect(Quests.Claim(p, "S1", N), "claimed")
-	expectEq(p.Gold, 500, "gold paid")
+	expectEq(p.Gold, Config.ById.S1.Reward.Gold, "gold paid")
 	expect(find(Quests.View(p, N), "S1").Claimed, "view shows claimed")
 	local _, again = Quests.Claim(p, "S1", N)
 	expectEq(again, "AlreadyClaimed", "once")
-	expectEq(p.Gold, 50, "no double pay")
+	expectEq(p.Gold, Config.ById.S1.Reward.Gold, "no double pay")
 	expectEq(p.RunsPlayed .. p.BestWave .. tostring(p.TrialCleared) .. p.LastRewardRunId, stats, "stats untouched")
 end)
 
@@ -81,7 +84,7 @@ end)
 test("SettleRun pays once per runId and counts kills only when paid", function()
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 7, 3, 40, N)
-	expect(ok and bundle.Gold == 15 and bundle.Xp == 30 and bundle.Items == nil, "paid 3 waves of a loss")
+	expect(ok and bundle.Gold == Formulas.RewardGold(3) and bundle.Xp == Formulas.RewardXp(3) and bundle.Items == nil, "paid 3 waves of a loss")
 	expectEq(p.Daily.Kills, 40, "kills added")
 	expectEq(p.Daily.Day, 20000, "day set")
 	expectEq(p.RunsPlayed, 1, "run counted")
@@ -133,16 +136,16 @@ test("daily quest: rolls to day N+1; yesterday's unclaimed daily is not claimabl
 	expect(next(p.Daily.Claimed) == nil, "claims reset")
 
 	local q = fresh()
-	Quests.SettleRun(q, 1, 1, 150, N)
+	Quests.SettleRun(q, 1, 1, D1.Goal, N)
 	expect(Quests.Claim(q, "D1", N + 100), "claim today")
-	expectEq(q.Gold, 5 + 300, "run reward + quest gold")
+	expectEq(q.Gold, Formulas.RewardGold(1) + D1.Reward.Gold, "run reward + quest gold")
 	local _, again = Quests.Claim(q, "D1", N + 200)
 	expectEq(again, "AlreadyClaimed", "once per day")
 end)
 
 test("a clock going backwards never reopens a claimed day", function()
 	local p = fresh()
-	Quests.SettleRun(p, 1, 1, 150, N + DAY) -- day N+1
+	Quests.SettleRun(p, 1, 1, D1.Goal, N + DAY) -- day N+1
 	expect(Quests.Claim(p, "D1", N + DAY), "claimed on N+1")
 	local gold = p.Gold
 	local _, code = Quests.Claim(p, "D1", N) -- clock now says day N
@@ -151,20 +154,20 @@ test("a clock going backwards never reopens a claimed day", function()
 	expectEq(Quests.View(p, N).DailyResetAt, 20002 * DAY, "reset uses effective day")
 	Quests.SettleRun(p, 2, 1, 30, N) -- backwards clock must not roll back
 	expectEq(p.Daily.Day, 20001, "day did not go back")
-	expectEq(p.Daily.Kills, 180, "kills join the stored day")
+	expectEq(p.Daily.Kills, D1.Goal + 30, "kills join the stored day")
 	local _, code2 = Quests.Claim(p, "D1", N)
 	expectEq(code2, "AlreadyClaimed", "still claimed after another run")
-	expectEq(p.Gold, gold + 5, "only the run reward arrived")
+	expectEq(p.Gold, gold + Formulas.RewardGold(1), "only the run reward arrived")
 end)
 
 -- Moved from economy.spec with Economy.GrantRunReward.
-test("SettleRun pays Gold 5, Xp 10 and Gems 10-30 a wave (no win bonus), once per run id", function()
+test("SettleRun pays the Formulas gold, xp and gems per wave (no win bonus), once per run id", function()
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 7, 4, 0, N)
-	expect(ok and bundle.Gold == 20 and bundle.Xp == 40 and bundle.Items == nil, "4-wave loss")
-	expectEq(bundle.Gems, 50, "gems for waves 1-4")
-	expect(p.Gold == 20 and p.Xp == 40 and next(p.Items) == nil, "paid onto the profile")
-	expectEq(p.Gems, 100, "gems paid onto the profile")
+	expect(ok and bundle.Gold == Formulas.RewardGold(4) and bundle.Xp == Formulas.RewardXp(4) and bundle.Items == nil, "4-wave loss")
+	expectEq(bundle.Gems, Formulas.RewardGems(4), "gems for waves 1-4")
+	expect(p.Gold == bundle.Gold and p.Xp == bundle.Xp and next(p.Items) == nil, "paid onto the profile")
+	expectEq(p.Gems, 50 + bundle.Gems, "gems paid onto the profile")
 	expect(p.BestWave == 4 and p.RunsPlayed == 1 and p.TrialCleared == false, "stats")
 	expectEq(p.LastRewardRunId, 7, "run id recorded")
 
@@ -174,8 +177,8 @@ test("SettleRun pays Gold 5, Xp 10 and Gems 10-30 a wave (no win bonus), once pe
 	expectEq(snap(p), before, "replay changes nothing")
 
 	local ok3, win = Quests.SettleRun(p, 8, 10, 0, N)
-	expect(ok3 and win.Gold == 50 and win.Xp == 100 and win.Items == nil, "10-wave trial clear")
-	expect(p.Gold == 70 and p.Xp == 140 and next(p.Items) == nil, "sums")
+	expect(ok3 and win.Gold == Formulas.RewardGold(10) and win.Xp == Formulas.RewardXp(10) and win.Items == nil, "10-wave trial clear")
+	expect(p.Gold == Formulas.RewardGold(4) + win.Gold and p.Xp == Formulas.RewardXp(4) + win.Xp and next(p.Items) == nil, "sums")
 	expect(p.BestWave == 10 and p.TrialCleared == true, "best wave raised, cleared")
 
 	Quests.SettleRun(p, 9, 1, 0, N)

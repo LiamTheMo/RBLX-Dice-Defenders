@@ -287,11 +287,13 @@ test("PortalSummon: not counted toward the wave quota; the wave waits for them, 
 	run(state, 9)
 	expectEq(#summoned(state, boss), 4, "all 4 were created although the boss died")
 	expectEq(state.waveState, "Active", "still active while they live")
+	local clearing = state.wave
 	for _, e in state.enemies do
 		e.hp = 0
 	end
 	run(state, 0.2)
-	expectEq(state.waveState, "Prep", "cleared once they are dead")
+	-- a clear goes Prep and the next wave starts at once, so check the completed counter instead of waveState
+	expectEq(state.wavesCompleted, clearing, "cleared once they are dead")
 	expect(state.kills >= 4, "kills count like any enemy")
 end)
 

@@ -31,7 +31,7 @@ local function newProfile()
 		Gold = 100,
 		Gems = 10,
 		Xp = 0,
-		Items = { TabletCommon = 3, XpTome = 1 },
+		Items = { TabletCommon = 3, TabletRare = 1 },
 		Dice = { C01 = { Level = 2, Copies = 4 } },
 		Cosmetics = { Owned = {} },
 	}
@@ -50,7 +50,7 @@ test("every kind of reward applies", function()
 		Gold = 50,
 		Gems = 5,
 		Xp = 30,
-		Items = { TabletCommon = 2, XpTome = 1, GoldPouch = 2 },
+		Items = { TabletCommon = 2, TabletRare = 1, GoldPouch = 2 },
 		Dice = { C02 = 3 },
 		Cosmetics = { ThornDice = true },
 	})
@@ -59,7 +59,7 @@ test("every kind of reward applies", function()
 	expectEq(profile.Gems, 15, "gems")
 	expectEq(profile.Xp, 30, "xp")
 	expectEq(profile.Items.TabletCommon, 5, "material")
-	expectEq(profile.Items.XpTome, 2, "owned item")
+	expectEq(profile.Items.TabletRare, 2, "owned item")
 	expectEq(profile.Items.GoldPouch, 2, "new item")
 	expectEq(profile.Dice.C02.Level, 1, "new die level")
 	expectEq(profile.Dice.C02.Copies, 2, "new die: first copy unlocks, the rest are copies")
@@ -69,10 +69,10 @@ end)
 
 test("costs subtract and a count reaching 0 removes its key", function()
 	local profile = newProfile()
-	expect(Rewards.Apply(profile, { Gold = -100, Items = { TabletCommon = -3, XpTome = -1 } }), "paid")
+	expect(Rewards.Apply(profile, { Gold = -100, Items = { TabletCommon = -3, TabletRare = -1 } }), "paid")
 	expectEq(profile.Gold, 0, "gold to zero stays a number")
 	expect(profile.Items.TabletCommon == nil, "material at 0 removed")
-	expect(profile.Items.XpTome == nil, "item at 0 removed")
+	expect(profile.Items.TabletRare == nil, "item at 0 removed")
 	expect(next(profile.Items) == nil and next(profile.Items) == nil, "no empty entries left")
 end)
 
@@ -85,7 +85,7 @@ test("a failing part rejects the whole bundle", function()
 		Gold = 1,
 		Gems = 1,
 		Xp = 1,
-		Items = { XpTome = 1 },
+		Items = { TabletRare = 1 },
 		Dice = { C01 = 1, C02 = 1 },
 		Cosmetics = { ThornDice = true },
 		Items = { TabletCommon = -5 },
@@ -104,7 +104,7 @@ test("malformed bundles are BadBundle and change nothing", function()
 		{ "array entry", { 5 } },
 		{ "unknown material", { Items = { Nope = 1 } } },
 		{ "die id in Items", { Items = { C01 = 1 } } },
-		{ "item id in Dice", { Dice = { XpTome = 1 } } },
+		{ "item id in Dice", { Dice = { TabletRare = 1 } } },
 		{ "unknown cosmetic", { Cosmetics = { Nope = true } } },
 		{ "map not a table", { Items = 5 } },
 		{ "string amount", { Gold = "5" } },
@@ -121,7 +121,7 @@ test("malformed bundles are BadBundle and change nothing", function()
 		table.insert(bad, { "Gems " .. label, { Gems = amount } })
 		table.insert(bad, { "Xp " .. label, { Xp = amount } })
 		table.insert(bad, { "Items " .. label, { Items = { TabletCommon = amount } } })
-		table.insert(bad, { "Items " .. label, { Items = { XpTome = amount } } })
+		table.insert(bad, { "Items " .. label, { Items = { TabletRare = amount } } })
 		table.insert(bad, { "Dice " .. label, { Dice = { C01 = amount } } })
 	end
 	for _, case in bad do
@@ -234,7 +234,6 @@ test("Config/Inventory: ids, sell prices, use bundles and display fields", funct
 	end
 	expect(count >= 6, "catalogue has entries (" .. count .. ")")
 	expectEq(Inventory.Items.GoldPouch.Sell, nil, "Gold Pouch is not sellable")
-	expectEq(Inventory.Items.XpTome.Sell, nil, "XP Tome is not sellable: the Shop sells it for Gems")
 end)
 
 test("tables with metatables or frozen write targets are refused before any write", function()

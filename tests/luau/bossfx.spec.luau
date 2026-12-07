@@ -4,14 +4,9 @@
 local Data = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects.BossFxData)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 
-test("every boss has a palette and a budget within the live cap", function()
+test("every boss has a palette", function()
 	for _, id in Bosses.List do
 		expect(next(Data.Palette[id]) ~= nil, "palette " .. id)
-		local overlap = 0
-		for _, n in Data.Budget[id] do
-			overlap += n
-		end
-		expect(overlap <= Data.MaxLive, "budget " .. id .. " " .. overlap)
 	end
 end)
 

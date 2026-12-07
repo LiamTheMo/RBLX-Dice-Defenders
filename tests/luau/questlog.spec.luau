@@ -186,7 +186,7 @@ test("rewardIcon: HUD currencies and existing sprites only", function()
 	expectEq(QuestLogic.rewardIcon({ Kind = "Gems", Amount = 1 }), Sprites.Gem, "gems = HUD gem")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Xp", Amount = 1 }), "BadgeXp", "xp")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Material", Id = "Fragment", Amount = 1 }), "Crystals", "material")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Item", Id = "XpTome", Amount = 1 }), "Potion", "item")
+	expectEq(QuestLogic.rewardIcon({ Kind = "Item", Id = "GoldPouch", Amount = 1 }), "Potion", "item")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Die", Id = "C01", Amount = 1 }), "IconDie", "die")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Cosmetic", Id = "SproutCap", Amount = 1 }), "CrownPlain", "cosmetic")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Bogus", Amount = 1 }), "Crystals", "unknown kind")
@@ -203,10 +203,10 @@ test("rewardsText: counters, catalogue names, amounts", function()
 	expectEq(QuestLogic.rewardsText({ { Kind = "Xp", Amount = 100 } }, CATALOG), "100 XP", "xp")
 	expectEq(
 		QuestLogic.rewardsText(
-			{ { Kind = "Gems", Amount = 30 }, { Kind = "Item", Id = "XpTome", Amount = 1 } },
+			{ { Kind = "Gems", Amount = 30 }, { Kind = "Item", Id = "TabletRare", Amount = 1 } },
 			CATALOG
 		),
-		"30 Gems + XP Tome",
+		"30 Gems + Rare Tablet",
 		"joined, item named from the catalogue"
 	)
 	expectEq(

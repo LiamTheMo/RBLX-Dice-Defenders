@@ -162,7 +162,11 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 		local cfg = MilestoneConfig.List[i]
 		expect(m.Id == cfg.Id and m.Wave == cfg.Wave and m.Reachable == cfg.Reachable, "milestone " .. cfg.Id)
 		expectEq(m.Reachable, true, cfg.Id .. " reachable")
-		expectEq(dump(m.Rewards), dump(Rewards.Lines(cfg.Reward)), cfg.Id .. " rewards")
+		local want = Rewards.Lines(cfg.Reward)
+		for rarity, n in cfg.Random or {} do -- display lines for the random dice, after the fixed rewards
+			table.insert(want, { Kind = "RandomDie", Id = rarity, Amount = n })
+		end
+		expectEq(dump(m.Rewards), dump(want), cfg.Id .. " rewards")
 	end
 	expectEq(#c.Achievements, #AchievementConfig.List, "achievements")
 	for i, a in c.Achievements do

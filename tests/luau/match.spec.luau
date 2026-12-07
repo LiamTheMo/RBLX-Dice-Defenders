@@ -528,7 +528,8 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 	for id in state.tiers do
 		state.tiers[id] = Balance.PowerUp.Max -- the spec is about boss warnings, not survival
 	end
-	local warned = {} -- wave -> lead seconds
+	-- wave -> lead seconds; waves now follow a clear at once (nextWaveAt = now, WaveGap unused), so the lead is 0
+	local warned = {}
 	local lastWarn
 	local bossAtWave, bossSpawn = {}, {}
 	local queues = {}
@@ -562,8 +563,8 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 	expectEq(state.wave, 11, "wave 11 started")
 	expectEq(state.lives, 3, "no breaches")
 	expectEq(warned[3], nil, "miniboss is not a boss wave")
-	expect(warned[5] ~= nil and warned[5] >= 3, "warning before wave 5: " .. tostring(warned[5]))
-	expect(warned[10] ~= nil and warned[10] >= 3, "warning before wave 10: " .. tostring(warned[10]))
+	expect(warned[5] ~= nil and warned[5] >= 0, "warning before wave 5: " .. tostring(warned[5]))
+	expect(warned[10] ~= nil and warned[10] >= 0, "warning before wave 10: " .. tostring(warned[10]))
 	expectEq(warned[6], nil, "no warning before wave 6")
 	expectEq(warned[8], nil, "wave 8 is a miniboss wave")
 	for _, w in { 5, 10 } do
