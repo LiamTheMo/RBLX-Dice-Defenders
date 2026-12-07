@@ -6,7 +6,7 @@ The source of truth is `src/server/Config/` (mainly `Balance.luau`, `Progression
 
 Enemy HP follows the Random Dice model (`Config/CoopWaves`); the full rules, schedule and checkpoints are in [WAVE_SCALING.md](WAVE_SCALING.md). Speeds are Grunt 6, Runner 9, Brute 16/3, Boss 3 studs/s, multiplied by `min(1.6, 1 + 0.006 x (wave - 1))`. At most 90 enemies are alive (`Balance.MaxAlive`). Lives: 3; a Grunt or Runner breach costs 1, a Brute or Boss 2.
 
-Owner targets used by the simulator (`python tools/balance_sim.py [seeds]`, three bot skill levels): with fully levelled dice (damage x6 at each die's top level): starter Commons at level 1 end about wave 12-16, Commons + Rares about 50, Epics + Rares about 80, Legendary/Mythic 120-150 once the percent-of-HP dice (Sunder, Reaper, Hex, Eclipse) exist; today's simulated late deck reaches about 90-95 (the tutorial run clears wave 10); gems per wave equal the Random Dice co-op card schedule. Re-run the simulator after changing any balance number.
+Owner targets from the retired balance simulator (three bot skill levels; the script was removed): with fully levelled dice (damage x6 at each die's top level): starter Commons at level 1 end about wave 12-16, Commons + Rares about 50, Epics + Rares about 80, Legendary/Mythic 120-150 once the percent-of-HP dice (Sunder, Reaper, Hex, Eclipse) exist; today's simulated late deck reaches about 90-95 (the tutorial run clears wave 10); gems per wave equal the Random Dice co-op card schedule. Re-check these targets by playtest after changing any balance number.
 
 ## 2. Dice damage
 

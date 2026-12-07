@@ -34,7 +34,7 @@ Drop: clearing a boss wave past wave 50 drops that boss's Mythic, 0.1% on wave 5
 (`Balance.BossDieDrop`, `Balance.BossDice`, `Quests.BossDieDrop`). They are never in the Roll pool, never featured and never
 a shop / milestone random die. The drop shows in the loot feed; the die is paid with the run reward.
 
-## Wave 500 (`tools/balance_sim.luau` through the `tests/luau/run.py` bundle with the seven dice released, all dice top level, 12 seeds, "full" bot)
+## Wave 500 (retired balance simulator, with the seven dice released, all dice top level, 12 seeds, "full" bot)
 
 | Deck | Lost wave min / median / max (cap 800) |
 |------|------------------------------------------|
