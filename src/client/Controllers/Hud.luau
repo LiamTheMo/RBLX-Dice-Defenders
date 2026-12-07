@@ -17,7 +17,9 @@ local Parts = require(script.Parent.Bag.Parts)
 local HudLogic = require(script.Parent.HudLogic)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
+local RankSprites = require(script.Parent.RankSprites)
 local RatingLogic = require(script.Parent.RatingLogic)
+local PlayLogic = require(script.Parent.Play.PlayLogic)
 local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Sprites = require(script.Parent.Sprites)
@@ -410,8 +412,36 @@ local function build()
 	}, ui.Hearts)
 
 	-- Duel only: the opponent's name, rank and lives under the status bar (hidden in Solo / Co-op).
-	ui.OpponentBox, ui.Opponent = line(top, { Name = "Opponent", LayoutOrder = 2, Visible = false }, "", 22)
+	ui.OpponentBox, ui.Opponent = line(top, { Name = "Opponent", LayoutOrder = 2, Visible = false }, "", 24)
 	ui.Opponent.LayoutOrder = 1
+	-- the opponent's rank shield before the name, then a heart and their lives after it
+	ui.OppRank = make("ImageLabel", {
+		Name = "OppRank",
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		LayoutOrder = 0,
+		Size = UDim2.fromOffset(34, 34),
+		ZIndex = 3,
+	}, ui.OpponentBox)
+	make("ImageLabel", {
+		Name = "OppHeart",
+		BackgroundTransparency = 1,
+		Image = Sprites.Hud.HeartFull,
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(30, 30),
+		ZIndex = 3,
+	}, ui.OpponentBox)
+	ui.OppLives = make("TextLabel", {
+		Name = "OppLives",
+		BackgroundTransparency = 1,
+		Font = FONT,
+		TextSize = 24,
+		TextColor3 = WHITE,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		LayoutOrder = 3,
+		ZIndex = 3,
+	}, ui.OpponentBox)
+	make("UIStroke", { Color = INK, Thickness = 2 }, ui.OppLives):SetAttribute("Rim", 2)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -424,7 +454,7 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(70, 110, 190),
 		BorderSizePixel = 0,
 		AutomaticSize = Enum.AutomaticSize.XY,
-		LayoutOrder = 2,
+		LayoutOrder = 4,
 		Visible = false,
 		ZIndex = 3,
 	}, ui.OpponentBox)
@@ -942,9 +972,10 @@ local function render(snap)
 	end
 	paintSurrender()
 	if duel.Show then
-		ui.Opponent.Text = duel.Text
-		local c = RatingLogic.rankColor(snap.Opponent and snap.Opponent.Rank)
-		ui.Opponent.TextColor3 = Color3.fromRGB(c[1], c[2], c[3])
+		ui.Opponent.Text = duel.Name
+		ui.OppLives.Text = tostring(duel.Lives)
+		local name, tier = PlayLogic.rankAt(tonumber(snap.Opponent and snap.Opponent.DR) or 0)
+		ui.OppRank.Image = RankSprites[name .. tier].Image
 	end
 
 	ui.SummonButton.Visible = vis.Summon

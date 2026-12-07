@@ -163,6 +163,9 @@ local function flat(id: string, tex: string, tier: string, at: number, dur: numb
 	for k, v in o or {} do
 		t[k] = v
 	end
+	if t.facing then -- camera-facing ring (flat reads edge-on from the board camera)
+		t.upright, t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil, nil
+	end
 	return em(id, "RING", tex, tier, at, dur, s, RINGR, "outCubic", "linearOut", t)
 end
 
@@ -309,7 +312,7 @@ local function hit(sfx: string, p: { [string]: any }): { [string]: any }
 				40,
 				p.rg,
 				p.ring,
-				{ lifetime = p.rg / 1000, size_start = 0.5 }
+				{ lifetime = p.rg / 1000, size_start = 0.5, facing = true }
 			),
 			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 280, 3.5, SMOKE, "outCubic", "linearOut", {
 				count = p.ns,
@@ -563,16 +566,16 @@ M05.beats = {
 		normal = hit("", {
 			dur = 400,
 			fl = 90,
-			flash = 2.7,
+			flash = 3.8,
 			nb = 5,
-			core = 3.4,
+			core = 4.6,
 			gl = 300,
 			glow = 3.0,
 			nc = 16,
 			cl = 320,
 			cs = { 8, 15 },
 			rg = 220,
-			ring = 1.6,
+			ring = 3.2,
 			ns = 2,
 		}),
 		heavy = hit("_heavy", {
@@ -580,14 +583,14 @@ M05.beats = {
 			fl = 100,
 			flash = 2.4,
 			nb = 7,
-			core = 2.05,
+			core = 3.4,
 			gl = 320,
 			glow = 3.2,
 			nc = 14,
 			cl = 340,
 			cs = { 7, 13 },
 			rg = 340,
-			ring = 2.6,
+			ring = 4.0,
 			ns = 3,
 		}),
 		boss = hit("_boss", {
@@ -595,14 +598,14 @@ M05.beats = {
 			fl = 110,
 			flash = 3.0,
 			nb = 9,
-			core = 2.75,
+			core = 4.4,
 			gl = 400,
 			glow = 4.0,
 			nc = 18,
 			cl = 420,
 			cs = { 6, 11 },
 			rg = 420,
-			ring = 3.6,
+			ring = 5.0,
 			ns = 3,
 		}),
 	},

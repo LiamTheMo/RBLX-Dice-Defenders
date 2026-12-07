@@ -1029,7 +1029,7 @@ local function handleTeamAction(player: Player, action: string, slot: number): (
 end
 
 local function handleUpgradeDie(player: Player, id: string): (boolean, string?)
-	if match and match.phase == "Playing" then
+	if match and match.phase == "Playing" and seatFor(player) then -- only the players in the match, not others in the lobby
 		return false, "WrongPhase"
 	end
 	local profile = ProfileService.Get(player)
@@ -1317,8 +1317,9 @@ end
 local function duelServerTick(now: number)
 	if match == nil then
 		checkDuelStart(now)
-	elseif match.phase == "Ended" then
+	elseif match.phase == "Ended" and isDuelServer then
 		isDuelServer, soloServer = false, true
+		pushAll() -- the lobby buttons (Solo, Co-op, Find match) were drawn while this was still a Duel server: refresh them once
 	end
 end
 

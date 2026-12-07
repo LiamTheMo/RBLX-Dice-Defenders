@@ -189,7 +189,7 @@ local function puff(id: string, at: number, dur: number, n: number, s: number)
 		spread = 90,
 		rot = { 0, 360 },
 		neon = false,
-		alpha_keys = { { 0, 0.15 }, { 1, 1 } },
+		alpha_keys = { { 0, 0.05 }, { 0.5, 0.5 }, { 1, 1 } },
 	})
 end
 
@@ -244,8 +244,8 @@ local function hit(sfx: string, durMs: number, k: number, nSpark: number, nSmoke
 				lifetime = 0.22 + 0.04 * (k - 1),
 			}
 		),
-		glow("hit_glow" .. sfx, "low", 30, ms(220 + 100 * (k - 1)), 2.2 * k, { lifetime = 0.16 + 0.1 * (k - 1) }),
-		puff("hit_smoke" .. sfx, 40, ms(260 + 150 * (k - 1)), nSmoke, 1.0 + 0.1 * (k - 1)),
+		glow("hit_glow" .. sfx, "low", 30, ms(220 + 100 * (k - 1)), 2.2 * k, { lifetime = 0.10 + 0.1 * (k - 1) }),
+		puff("hit_smoke" .. sfx, 40, ms(260 + 150 * (k - 1)), nSmoke, 1.6 + 0.1 * (k - 1)),
 	}
 	table.insert(layers, coins("hit_coins" .. sfx, "full", 40, ms(260 + 60 * (k - 1)), 8, 1.3, { 7, 13 }))
 	table.insert(layers, ring("hit_ring" .. sfx, "full", 0, ms(280 + 100 * (k - 1)), 4.0 * k))

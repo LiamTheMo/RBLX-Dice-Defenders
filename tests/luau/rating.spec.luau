@@ -47,54 +47,54 @@ end)
 
 test("win and loss deltas follow the rank gap", function()
 	-- Silver (3000) vs Bronze / Silver / Gold opponents.
-	expectEq(apply(profile(3000), "Win", 0).DRDelta, 27, "win vs lower rank")
-	expectEq(apply(profile(3000), "Win", 3000).DRDelta, 30, "win vs same rank")
-	expectEq(apply(profile(3000), "Win", 6000).DRDelta, 33, "win vs higher rank")
+	for _, opp in { 0, 3000, 6000 } do -- a win is 25-30 whatever the opponent
+		for _ = 1, 20 do
+			local d = apply(profile(3000), "Win", opp).DRDelta
+			expect(d >= 25 and d <= 30, "win delta in range: " .. d)
+		end
+	end
 	expectEq(apply(profile(3000), "Loss", 0).DRDelta, -23, "loss vs lower rank")
 	expectEq(apply(profile(3000), "Loss", 3000).DRDelta, -20, "loss vs same rank")
 	expectEq(apply(profile(3000), "Loss", 6000).DRDelta, -17, "loss vs higher rank")
 	-- Bronze vs Gold (gap 2) and Gold vs Bronze (gap -2).
-	expectEq(apply(profile(10), "Win", 6000).DRDelta, 36, "win gap +2")
 	expectEq(apply(profile(6000), "Loss", 10).DRDelta, -26, "loss gap -2")
 end)
 
 test("clamp bounds are configured and bracket the gap range", function()
 	local Config = require(Server.Config.Rating)
 	-- Ranks give a gap of -2..2, which cannot reach the clamps by default; check the bounds themselves.
-	expectEq(Config.WinMin, 15, "win floor")
-	expectEq(Config.WinMax, 45, "win ceiling")
+	expectEq(Config.WinMin, 25, "win floor")
+	expectEq(Config.WinMax, 30, "win ceiling")
 	expectEq(Config.LossMin, -35, "loss floor")
 	expectEq(Config.LossMax, -5, "loss ceiling")
-	expect(Config.WinMin <= Config.WinBase - 2 * Config.GapStep, "win floor below the gap range")
-	expect(Config.WinMax >= Config.WinBase + 2 * Config.GapStep, "win ceiling above the gap range")
 	expect(Config.LossMin <= Config.LossBase - 2 * Config.GapStep, "loss floor below the gap range")
 	expect(Config.LossMax >= Config.LossBase + 2 * Config.GapStep, "loss ceiling above the gap range")
 end)
 
-test("streak bonus ladder to the cap, bronze/silver step 2", function()
+test("streak bonus ladder: +1 per win, capped at +10", function()
 	local p = profile(0)
-	local expectedBonus = { 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 18, 18 }
+	local expectedBonus = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10 }
 	for i, bonus in expectedBonus do
 		-- Keep the DR in Silver so the rank (and the gap against a Silver opponent) stays fixed.
 		p.Rating.DR = 4000
 		local r = apply(p, "Win", 4000)
 		expectEq(r.StreakBonus, bonus, "bonus at win " .. i)
-		expectEq(r.DRDelta, 30 + bonus, "delta at win " .. i)
+		expect(r.DRDelta >= 25 + bonus and r.DRDelta <= 30 + bonus, "delta at win " .. i)
 		expectEq(r.Gold, 100 * math.min(i, 10), "gold at win " .. i)
 	end
-	expectEq(p.Rating.Streak, 12, "streak keeps counting")
-	expectEq(p.Rating.BestStreak, 12, "best streak")
-	expectEq(p.Rating.Wins, 12, "wins")
+	expectEq(p.Rating.Streak, 13, "streak keeps counting")
+	expectEq(p.Rating.BestStreak, 13, "best streak")
+	expectEq(p.Rating.Wins, 13, "wins")
 end)
 
 test("gold rank streak step is 1", function()
 	local p = profile(8000)
-	local expectedBonus = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9 }
+	local expectedBonus = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10 }
 	for i, bonus in expectedBonus do
 		p.Rating.DR = 8000
 		local r = apply(p, "Win", 8000)
 		expectEq(r.StreakBonus, bonus, "gold bonus at win " .. i)
-		expectEq(r.DRDelta, 30 + bonus, "gold delta at win " .. i)
+		expect(r.DRDelta >= 25 + bonus and r.DRDelta <= 30 + bonus, "gold delta at win " .. i)
 	end
 end)
 
@@ -124,7 +124,7 @@ test("rank change is reported", function()
 	local r = apply(profile(2990), "Win", 0)
 	expectEq(r.RankBefore, "Bronze", "before")
 	expectEq(r.RankAfter, "Silver", "after")
-	expectEq(r.DRAfter, 3020, "2990 + 30")
+	expect(r.DRAfter >= 3015 and r.DRAfter <= 3020, "2990 + 25..30")
 	r = apply(profile(3000), "Loss", 3000)
 	expectEq(r.RankAfter, "Bronze", "dropped")
 end)
@@ -147,7 +147,8 @@ test("a run id applies once", function()
 	local ok2, code = Rating.Apply(p, "Win", 400, 77)
 	expectEq(ok2, false, "second refused")
 	expectEq(code, "AlreadyApplied", "code")
-	expectEq(p.Rating.DR, 430, "no second change")
+	local after = p.Rating.DR
+	expect(after >= 425 and after <= 430, "one win only")
 	expectEq(p.Rating.Wins, 1, "no second win")
 end)
 

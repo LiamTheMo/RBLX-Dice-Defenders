@@ -1318,12 +1318,14 @@ function View:_buildBoard(pnl)
 			Text = PlayLogic.short(row.V),
 			Size = 18,
 			X = rowW - 44,
-			Y = BOARD_ROW / 2,
+			Y = 15,
 			W = 76,
 			Color = GREY,
 			Stroke = 2,
 			Z = z,
 		})
+		local rankName, rankTier = PlayLogic.rankAt(row.V)
+		icon(strip, emblem(rankName .. rankTier), rowW - 44, 38, 24, 24, z) -- the rank shield under the DR
 		return strip
 	end
 	local built = {}
@@ -1376,11 +1378,12 @@ function View:_buildBoard(pnl)
 		Text = `{PlayLogic.short(dr)} DR`,
 		Size = 18,
 		X = w - 20 - 46,
-		Y = BOARD_BAR / 2,
+		Y = 14,
 		W = 80,
 		Color = WHITE,
 		Stroke = 2,
 	})
+	icon(bar, emblem(`{if self._rating then self._rating.Rank else "Bronze"}{if self._rating then self._rating.Tier else 1}`), w - 20 - 46, 37, 24, 24, bar.ZIndex + 1)
 end
 
 function View:_buildRanks()
@@ -1513,7 +1516,7 @@ function View:_buildRanks()
 	})
 	label(card, {
 		Name = "Record",
-		Text = `{if rating then rating.Wins else 0} W  -  {if rating then rating.Losses else 0} L`,
+		Text = `{RatingLogic.winPercent(rating)}% WIN RATE`,
 		Size = 16,
 		AX = 0,
 		X = 150,

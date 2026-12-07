@@ -113,8 +113,8 @@ function Rating.Apply(profile, outcome: string, opponentDr: number, runId: numbe
 	if outcome == "Win" then
 		local n = math.min(record.Streak + 1, Config.StreakCap)
 		local step = if rankBefore.Index >= #Config.Ranks then Config.TopRankStreakStep else Config.StreakStep
-		bonus = step * (n - 1)
-		delta = math.clamp(Config.WinBase + Config.GapStep * gap, Config.WinMin, Config.WinMax) + bonus
+		bonus = math.min(step * record.Streak, Config.StreakBonusCap)
+		delta = Random.new(runId):NextInteger(Config.WinMin, Config.WinMax) + bonus -- the same run id always rolls the same
 		gold = Config.WinGold * n
 		record.Streak = math.min(record.Streak + 1, MAX_INT)
 		record.BestStreak = math.max(record.BestStreak, record.Streak)

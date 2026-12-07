@@ -237,7 +237,7 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 	local out = {
 		dur_ms = durMs,
 		layers = {
-			flash("hit_flash" .. sfx, 0, 90, 3.2 * k),
+			flash("hit_flash" .. sfx, 0, 90, 4.2 * k),
 			-- sunburst: 4-5 short unequal soft rays out of the core, short (the draft shows 14; fewer reads cleaner on a phone)
 			em("hit_core" .. sfx, "CORE", "Streak", "low", 0, 200, 1.5 * k, RAMP, "linearOut", "linearOut", {
 				count = if k >= 1.7 then 4 else 5,
@@ -256,22 +256,12 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 				speed_range = { 5 * k * (if k >= 1.7 then 0.8 else 1), 12 * k * (if k >= 1.7 then 0.8 else 1) },
 				accel = { 0, -8, 0 },
 			}),
-			ring(
-				"hit_ring" .. sfx,
-				"RingThick",
-				"full",
-				40,
-				ringMs,
-				0.4,
-				5.2 * k,
-				{ GOLD, GOLD, ORANGE },
-				{
-					lifetime = ringMs / 1000,
-					facing = true,
-					att_offset = { 0, 0, 0 },
-					alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } },
-				}
-			),
+			ring("hit_ring" .. sfx, "RingThick", "full", 40, ringMs, 0.4, 6.0 * k, { GOLD, GOLD, ORANGE }, {
+				lifetime = ringMs / 1000,
+				facing = true,
+				att_offset = { 0, 0, 0 },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } },
+			}),
 			em(
 				"hit_smoke" .. sfx,
 				"SMOKE-DUST",
@@ -398,27 +388,15 @@ M02.beats = {
 				alpha_keys = { { 0, 0 }, { 0.7, 0 }, { 1, 1 } },
 				neon = false,
 			}),
-			em(
-				"flight_rim",
-				"SPARKS",
-				"RingThick",
-				"full",
-				0,
-				300,
-				1.9,
-				{ GOLD, ORANGE, ORANGE },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 10,
-					lifetime = 0.12,
-					neon = false,
-					size_start = 2.0,
-					locked_to_part = true,
-					alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } },
-				}
-			),
+			em("flight_rim", "SPARKS", "RingThick", "full", 0, 300, 1.9, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
+				count = 1,
+				rate = 10,
+				lifetime = 0.12,
+				neon = false,
+				size_start = 2.0,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } },
+			}),
 			em(
 				"flight_halo",
 				"SPARKS",
@@ -447,7 +425,7 @@ M02.beats = {
 				"low",
 				0,
 				300,
-				2.0,
+				2.6,
 				{ GOLD, ORANGE, BROWN },
 				"linearOut",
 				"linearOut",
@@ -455,14 +433,15 @@ M02.beats = {
 					count = 2,
 					rate = 60,
 					lifetime = 0.35,
-					speed_range = { 0.2, 0.8 },
+					speed_range = { 0.2, 0.5 },
 					spread = 0,
-					squash = -0.4,
+					squash = 0,
+					size_keys = { { 0, 6 }, { 1, 0.6 } }, -- live-tuned: fat at the head, tapers to nothing
 					orient = "VelocityParallel",
 					aim = true,
-					att_offset = { 0, 0, 1.0 },
+					att_offset = { 0, 0, 2.6 },
 					emit_dir = "Front",
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.65 }, { 1, 1 } },
 				}
 			),
 			em("flight_embers", "SPARKS", "Ember", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
@@ -472,8 +451,9 @@ M02.beats = {
 				speed_range = { 0.5, 2 },
 				spread = 25,
 				emit_dir = "Back",
+				att_offset = { 0, 0, 1.0 }, -- live-tuned: no spawn dot in the disc centre
 				squash = 0,
-				size_keys = { { 0, 0.5 }, { 1, 0.15 } },
+				size_keys = { { 0, 0.3 }, { 1, 0.15 } },
 				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
 			}),
 		},

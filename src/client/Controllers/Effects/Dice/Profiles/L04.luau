@@ -555,7 +555,7 @@ L04.beats = {
 			column("flight_groove", "CORE", "full", 0, 533, 0.4, { HI, HI, HI }, { -- the blue groove down the prism
 				rate = 30,
 				lifetime = 0.14,
-				size_start = 0.4,
+				size_start = 0.2,
 				speed = { 0.2, 0.6 },
 				spread = 2,
 				tex = "StreakClean",

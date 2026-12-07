@@ -441,7 +441,7 @@ local function startWave(state)
 	local duel = state.mode == "Duel"
 	state.queue, state.carriedHp = CoopWaves.Next(wave, state.carriedHp, duel)
 	if duel then
-		local mul = 1 + Balance.Duel.DeathHpPerWave * math.max(0, wave - Balance.Duel.DeathWave + 1)
+		local mul = Balance.Duel.DeathHpGrowth ^ math.max(0, wave - Balance.Duel.DeathWave + 1)
 		for _, entry in state.queue do
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
@@ -502,7 +502,7 @@ function Match.BossPlan(state, count: number): { { Wave: number, Variant: string
 	return plan
 end
 
--- Seconds a Duel wave lasts before its boss: 90, 80, 70, 60, 50, 40 ...
+-- Seconds a Duel wave lasts before its boss: 90, 80, 70 ... down to 40.
 function Match.RoundTime(wave: number): number
 	local cfg = Balance.Duel
 	return math.max(cfg.RoundMin, cfg.RoundStart - cfg.RoundStep * (wave - 1))
@@ -537,7 +537,10 @@ local function spawnDuelBosses(state, now: number)
 		local hp = math.max(
 			1,
 			math.floor(
-				cfg.BossPerRound * state.wave * (1 + cfg.BossRampPerWave * math.max(0, state.wave - cfg.BossRampWave))
+				cfg.BossPerRound
+						* state.wave
+						* cfg.BossGrowth ^ math.max(0, state.wave - cfg.BossRampWave)
+						* (cfg.BossEarlyMul[state.wave] or 1)
 					+ cfg.AbsorbShare * absorbed[index]
 					+ 0.5
 			)
@@ -699,7 +702,7 @@ end
 local function summonHp(state, kind: string): number
 	local hp = state.carriedHp * Enemies.Kinds[kind].hpMul
 	if state.mode == "Duel" then
-		hp *= 1 + Balance.Duel.DeathHpPerWave * math.max(0, state.wave - Balance.Duel.DeathWave + 1)
+		hp *= Balance.Duel.DeathHpGrowth ^ math.max(0, state.wave - Balance.Duel.DeathWave + 1)
 	end
 	return math.max(1, math.floor(hp + 0.5))
 end
@@ -1075,14 +1078,7 @@ function Match.Step(state, now: number)
 	if state.waveState == "Active" then
 		spawn(state, now)
 		if state.mode == "Duel" and not state.bossSpawned and state.qi > #state.queue then
-			local clear = true
-			for _, enemy in state.enemies do
-				if enemy.hp > 0 then
-					clear = false
-					break
-				end
-			end
-			if clear or now >= state.waveStartAt + Match.RoundTime(state.wave) then
+			if now >= state.waveStartAt + Match.RoundTime(state.wave) then
 				spawnDuelBosses(state, now)
 			end
 		end

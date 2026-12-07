@@ -91,15 +91,18 @@ Balance.Duel = table.freeze({
 	MinWavesForRewards = 3,
 	BossPerRound = 40000,
 	AbsorbShare = 0.5,
+	-- A new player's first dice cannot hurt a full-size boss: waves 1 to 5 scale the boss HP by this (wave 1 = 2000 HP, wave 2 = 8000,
+	-- wave 3 = 30000 ...); from wave 6 it is the full BossPerRound curve. (*tune*)
+	BossEarlyMul = table.freeze({ 0.05, 0.1, 0.25, 0.5, 0.8 }),
 	BossRampWave = 4, -- past this wave each wave adds BossRampPerWave to the boss HP multiplier (*tune*: keeps early bosses fair, ends long games)
-	BossRampPerWave = 0.4,
-	-- Round timer (randomdice.gg): 90 s, 10 s shorter each wave, floor 40 s. The boss comes once the mobs have spawned and
-	-- the timer has run out, or earlier when both lanes are clear.
+	BossGrowth = 1.15, -- past BossRampWave the boss HP is multiplied by this each wave (exponential, so strong decks cannot stall forever)
+	-- Round timer: 90 s, 10 s shorter each wave, floor 40 s (*tune*). The boss comes when the timer runs out, once the mobs have
+	-- spawned; mobs still alive then are absorbed into it.
 	RoundStart = 90,
 	RoundStep = 10,
 	RoundMin = 40,
 	DeathWave = 7,
-	DeathHpPerWave = 0.08,
+	DeathHpGrowth = 1.08, -- from DeathWave mob HP is multiplied by this each wave (exponential)
 	DeathSpeedPerWave = 0.03,
 	BerserkWave = 11,
 	KillMpPerWave = 10, -- kill SP = min(BerserkMp, this x wave) (owner spec)

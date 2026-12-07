@@ -302,7 +302,7 @@ E03.beats = {
 			em(
 				"speed_lines",
 				"SPARKS",
-				"CometTail",
+				"StreakRev",
 				"low",
 				0,
 				300,
@@ -312,16 +312,17 @@ E03.beats = {
 				"linearOut",
 				{ -- fix13e: fewer stacked neon discs, lilac not white
 					count = 1,
-					rate = 6, -- fix13h: one copy at a time (stepped hook was overlapping widths)
-					lifetime = 0.2,
+					rate = 90, -- live: chained copies, size taper makes the comet
+					lifetime = 0.3,
+					size_keys = { { 0, 3.0 }, { 1, 0.2 } },
 					att_offset = { 0, 0, 2.4 }, -- 2.6*0.85 at squash 0; one-sided tail texture, behind the orb only
 					emit_dir = "Front",
 					speed_range = { 0.2, 1 },
 					spread = 6,
-					squash = 0,
+					squash = -0.6,
 					orient = "VelocityParallel",
 					aim = true,
-					alpha_keys = { { 0, 0.25 }, { 0.6, 0.5 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.55 }, { 1, 1 } },
 					neon = true,
 				}
 			),

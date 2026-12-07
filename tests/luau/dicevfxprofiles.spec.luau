@@ -178,7 +178,7 @@ local STUDY = {
 		},
 	},
 	M01 = { -- emitter-first (W-155/W-195): star = Star4, glows = SoftGlow, rings = flat RingThin emitters, rays / sweep = Streak; crit = ability[1], sweep = [2], singularity start / loop / end = [3..5]; hit variants carry _heavy / _boss
-		ids = "idle_orbit idle_motes idle_glint idle_light fire_gather fire_flare fire_light flight_star flight_glow flight_streak flight_motes flight_light hit_flash hit_star hit_ghost hit_glow hit_motes hit_smoke hit_ring hit_light hit_nudge crit_star crit_glow crit_rays crit_flash crit_label crit_light crit_tint crit_nudge sweep_star sweep_trail sweep_light sing_aura sing_crown sing_badge ma_dust ma_sparks ma_flare mb_motes mb_ground_ring mb_light mc_pillar mc_tint md_stars_in md_flash md_echo_ring md_fade_motes star_pop motes pillar sparkle summon_base_ring",
+		ids = "idle_orbit idle_motes idle_glint idle_light fire_gather fire_flare fire_light flight_star flight_glow flight_streak flight_streak_head flight_motes flight_light hit_flash hit_star hit_ghost hit_glow hit_motes hit_smoke hit_ring hit_light hit_nudge crit_star crit_glow crit_rays crit_flash crit_label crit_light crit_tint crit_nudge sweep_star sweep_trail sweep_light sing_aura sing_crown sing_badge ma_dust ma_sparks ma_flare mb_motes mb_ground_ring mb_light mc_pillar mc_tint md_stars_in md_flash md_echo_ring md_fade_motes star_pop motes pillar sparkle summon_base_ring",
 		extra = "idle_glow fire_glow fire_star sweep_glow sing_rim sing_aura_loop sing_crown_loop sing_aura_end sing_crown_end sum_glow hit_flash_heavy hit_star_heavy hit_ghost_heavy hit_glow_heavy hit_ring_heavy hit_smoke_heavy hit_flash_boss hit_star_boss hit_ghost_boss hit_glow_boss hit_ring_boss hit_smoke_boss sing_pulse_star sing_pulse_ring sing_pulse_flash sing_5x sing_5x_start",
 		dropped = {
 			crit_light = "point light dropped: 6-layer Mythic cap, crit_label takes the slot",
@@ -919,7 +919,9 @@ test(
 						size = math.max(size, k[2])
 					end
 					expect(
-						l.texture:find("StreakRev") or l.att_offset[3] >= math.min(6, size * (0.85 - 0.75 * math.min(l.squash or 0, 0)) * 0.95),
+						l.texture:find("StreakRev")
+							or l.att_offset[3]
+								>= math.min(6, size * (0.85 - 0.75 * math.min(l.squash or 0, 0)) * 0.95),
 						id .. " " .. l.id .. " att_offset z too small: tip ahead of the head"
 					)
 				end

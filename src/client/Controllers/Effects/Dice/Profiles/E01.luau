@@ -219,12 +219,12 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 					count = 1, -- fix8: was a dim Smoke1 smudge; now the solid fire body behind the star spikes
 					lifetime = 0.5,
 					size_keys = { { 0, 3.2 * sp }, { 1, 5.6 * sp } },
-					alpha_keys = { { 0, 0.45 }, { 1, 1 } }, -- fix13h: darker, more opaque smoke mass
+					alpha_keys = { { 0, 0.25 }, { 1, 1 } }, -- fix13i: opaque from t0
 					neon = false,
 				}
 			),
-			embers("hit_embers" .. id, "full", 100, 500, ember + 12, {
-				lifetime = 0.7,
+			embers("hit_embers" .. id, "full", 100, 500, ember + 16, {
+				lifetime = 0.8,
 				speed_range = { 3, 8 },
 				size_keys = { { 0, 1.8 }, { 1, 0.7 } },
 				colors = { ORANGE, ORANGE, RED },

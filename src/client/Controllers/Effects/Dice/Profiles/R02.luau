@@ -351,34 +351,34 @@ R02.beats = {
 				neon = false,
 			}),
 			-- comet tail: bright strand + a wider faint one (fan), aimed back along the lane
-			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 4.2, { "#B455EE", BASE, BASE }, "snap", "linearOut", {
+			em("fl_trail", "SPARKS", "StreakRev", "low", 0, 300, 4.2, { "#B455EE", BASE, BASE }, "snap", "linearOut", {
 				count = 1,
-				att_offset = { 0, 0, 2.4 }, -- centre a full half-length (+margin) behind the head: no forward tip
-				size_keys = { { 0, 3.6 }, { 1, 3.6 } },
-				rate = 40,
+				att_offset = { 0, 0, 3.1 }, -- live-tuned: fat band at the orb, no forward needle
+				size_keys = { { 0, 5 }, { 1, 0.6 } }, -- fat at the orb, tapers to nothing
+				rate = 60,
 				lifetime = 0.3,
 				emit_dir = "Front",
-				speed_range = { 8, 12 },
-				spread = 3,
-				squash = -0.1,
+				speed_range = { 0.2, 0.5 },
+				spread = 0,
+				squash = 0,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.8 }, { 0.7, 0.85 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.55 }, { 0.7, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 3.6, { VIOLET, BASE, BASE }, "snap", "linearOut", {
+			em("fl_trail2", "SPARKS", "StreakRev", "full", 0, 300, 3.6, { VIOLET, BASE, BASE }, "snap", "linearOut", {
 				count = 1,
-				size_keys = { { 0, 3.6 }, { 1, 1.9 } },
-				rate = 30,
+				size_keys = { { 0, 4 }, { 1, 1 } },
+				rate = 36,
 				lifetime = 0.3,
 				emit_dir = "Front",
-				speed_range = { 7, 10 },
-				spread = 6,
-				squash = -0.5,
+				speed_range = { 0.2, 0.5 },
+				spread = 0,
+				squash = 0,
 				orient = "VelocityParallel",
 				aim = true,
-				att_offset = { 0, 0.15, 2.6 }, -- fix13b: +0.45 so the forward spike is gone
-				alpha_keys = { { 0, 0.7 }, { 0.7, 0.82 }, { 1, 1 } },
+				att_offset = { 0, 0, 2.7 }, -- live-tuned, no forward spike
+				alpha_keys = { { 0, 0.6 }, { 0.7, 0.75 }, { 1, 1 } },
 				neon = true,
 			}),
 			-- flecks shed into the tail

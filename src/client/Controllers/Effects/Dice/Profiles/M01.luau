@@ -437,18 +437,29 @@ M01.beats = {
 				locked_to_part = true,
 				alpha_keys = SOFT(0.15, 0.3, 1),
 			}),
-			em("flight_streak", "SPARKS", "StreakRev", "low", 0, 300, 2.4, RAMP, "linearOut", "linearOut", {
+			em("flight_streak", "SPARKS", "StreakRev", "low", 0, 300, 3.4, RAMP, "linearOut", "linearOut", {
 				count = 1,
 				rate = 100,
-				lifetime = 0.4, -- r13h fat-at-head taper (live ~40; rate cap 100)
-				speed_range = { 1, 3 },
-				spread = 4,
-				squash = -0.6,
+				lifetime = 0.4, -- live ~40; rate cap 100
+				speed_range = { 0, 0.3 }, -- overlap into one band
+				spread = 0,
+				squash = 0.5,
+				size_keys = { { 0, 8 }, { 1, 0.8 } }, -- live-tuned: no forward needle, continuous band
 				orient = "VelocityParallel",
 				aim = true,
+				att_offset = { 0, 0, 4.0 },
+				emit_dir = "Front",
+				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+			}),
+			em("flight_streak_head", "SPARKS", "SoftGlow", "full", 0, 300, 1.2, GLOWC, "linearOut", "linearOut", {
+				count = 1,
+				rate = 100,
+				lifetime = 0.12,
+				speed_range = { 0, 0.3 },
+				spread = 0,
 				att_offset = { 0, 0, 0.8 },
 				emit_dir = "Front",
-				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
 			}),
 			em("flight_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
 				count = 1,

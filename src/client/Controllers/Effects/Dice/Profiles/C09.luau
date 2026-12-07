@@ -84,7 +84,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 				"full",
 				0,
 				350,
-				2.6 * k,
+				2.1 * k,
 				{ PINK, PINK, VIOLET },
 				"outCubic",
 				"linearOut",
@@ -92,8 +92,8 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 					count = 1,
 					lifetime = 0.35,
 					att_offset = { 0, 1, 0 },
-					alpha_keys = { { 0, 0.75 }, { 0.5, 0.82 }, { 1, 1 } },
-					neon = true,
+					alpha_keys = { { 0, 0.8 }, { 0.5, 0.85 }, { 1, 1 } },
+					neon = false, -- r13i: additive pink over the gold 6 washed it cream
 				}
 			), -- rays: unequal streaks fanned over the hit
 			em(
@@ -168,7 +168,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 					att_offset = { 0, 0.8, 0 },
 					size_keys = { { 0, 0.8 * k }, { 0.3, 2.2 * k }, { 1, 1.4 * k } },
 					alpha_keys = { { 0, 0.1 }, { 0.8, 0.3 }, { 1, 1 } },
-					neon = true,
+					neon = false,
 				}
 			),
 		},
@@ -305,7 +305,7 @@ C09.beats = {
 				squash_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 0.5 } },
 				rot = { 10, 30 },
 				rot_speed = { 300, 540 },
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.05 }, { 0.7, 0.1 }, { 1, 0.5 } },
 				neon = false,
 			}),
 			-- non-rotating pink aura so the coin is never blank, and a thick pink ribbon behind it
@@ -325,7 +325,7 @@ C09.beats = {
 					rate = 20,
 					lifetime = 0.2,
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
 					neon = true,
 				}
 			),

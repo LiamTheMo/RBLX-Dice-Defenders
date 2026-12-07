@@ -147,15 +147,15 @@ local function hit(sfx: string, k: number, spikes: number, smoke: number, spray:
 			lifetime = 0.25,
 			speed_range = { 8, 17 },
 			spread = 180,
-			squash = -0.45,
+			squash = -0.2,
 			orient = "VelocityParallel",
 			rot = { 0, 360 }, -- fix13d: even fan (SpreadAngle clamps at 180)
 			alpha_keys = { { 0, 0.6 }, { 0.5, 0.8 }, { 1, 1 } },
 			neon = true,
 		}),
-		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "low", 0, 300, 5.0 * s, GLOWC, "easeOut", "linearOut", {
+		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "low", 0, 300, 5.5 * s, GLOWC, "easeOut", "linearOut", {
 			count = 1,
-			lifetime = 0.45, -- fix13g: survives to hit_03
+			lifetime = 0.6, -- fix13g: survives to hit_03
 			alpha_keys = { { 0, 0.75 }, { 0.5, 0.5 }, { 1, 1 } }, -- fix13h: faint at t0 so the star is not washed
 			neon = true,
 		}),
@@ -337,19 +337,19 @@ E12.beats = {
 				alpha_keys = { { 0, 0.55 }, { 0.8, 0.55 }, { 1, 0.85 } },
 				neon = true,
 			}),
-			em("flight_tail", "SPARKS", "CometTail", "low", 0, 300, 2.6, GLOWC, "snap", "linearOut", {
+			em("flight_tail", "SPARKS", "StreakRev", "low", 0, 300, 2.6, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 50, -- fix13g: shorter copies + size taper
-				lifetime = 0.2,
-				size_keys = { { 0, 2.6 }, { 1, 0.8 } },
-				att_offset = { 0, 0, 4.07 }, -- fix13e: 2.6*(0.85+0.7125); fix13c, thinner; r13: one-sided CometTail (wide end on the head)
+				rate = 100, -- live: short dense chain, fat near the head
+				lifetime = 0.15,
+				size_keys = { { 0, 3.0 }, { 0.4, 1.2 }, { 1, 0.1 } }, -- fix13i: StreakRev (fat head)
+				att_offset = { 0, 0, 3.0 }, -- fix13e: 2.6*(0.85+0.7125); fix13c, thinner; r13: one-sided CometTail (wide end on the head)
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 }, -- fix12: trail rule; 2-5 drifted the symmetric Streak ahead of the head
 				spread = 2,
-				squash = -0.95,
+				squash = -0.8,
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.45 }, { 1, 1 } }, -- fix13f: tail fades toward the far end
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } }, -- fix13f: tail fades toward the far end
 				neon = true,
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {

@@ -259,7 +259,7 @@ test("every Duel wave ends in one boss per lane, HP = BossPerRound x wave + half
 	local state, bosses = toBoss(1)
 	expect(state.bossSpawned, "boss spawned")
 	expect(bosses[1] and bosses[2], "a boss on each lane")
-	local base = Balance.Duel.BossPerRound * 1
+	local base = Balance.Duel.BossPerRound * Balance.Duel.BossEarlyMul[1]
 	for seat = 1, 2 do
 		expect(bosses[seat].maxHp >= base, "boss HP is at least the per-round base")
 		expect(bosses[seat].maxHp <= base + Balance.Duel.AbsorbShare * 2000, "absorbed share stays modest in wave 1")
@@ -269,13 +269,17 @@ test("every Duel wave ends in one boss per lane, HP = BossPerRound x wave + half
 	end
 end)
 
-test("the boss comes early when both lanes are clear, otherwise after the round timer", function()
+test("the boss waits for the round timer even when both lanes are clear", function()
 	local state = newDuel()
 	state.wave, state.waveState, state.qi, state.queue = 3, "Active", 1, {}
 	state.waveStartAt = 0
 	state.bossSpawned = false
 	Match.Step(state, DT)
-	expect(state.bossSpawned, "clear lanes: boss at once")
+	expect(not state.bossSpawned, "clear lanes: still waiting for the timer")
+	for now = 0.25, Match.RoundTime(3) + 1, 0.25 do
+		Match.Step(state, now)
+	end
+	expect(state.bossSpawned, "boss once the timer is up")
 	local slow = newDuel()
 	slow.wave, slow.waveState, slow.qi, slow.queue = 3, "Active", 1, {}
 	slow.waveStartAt = 0
@@ -302,7 +306,11 @@ test("the boss comes early when both lanes are clear, otherwise after the round 
 			seat1 = enemy
 		end
 	end
-	expectEq(seat1.maxHp, math.floor(Balance.Duel.BossPerRound * 3 + 0.5 * 50 + 0.5), "absorbs the mob's HP")
+	expectEq(
+		seat1.maxHp,
+		math.floor(Balance.Duel.BossPerRound * 3 * Balance.Duel.BossEarlyMul[3] + 0.5 * 50 + 0.5),
+		"absorbs the mob's HP"
+	)
 end)
 
 test("Duel kill MP is 10 x wave (+10 per boss killed), fixed at 110 from berserk, boss x2", function()

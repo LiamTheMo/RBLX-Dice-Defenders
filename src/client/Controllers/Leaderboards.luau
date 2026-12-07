@@ -6,6 +6,8 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PlayLogic = require(script.Parent.Play.PlayLogic)
+local RankSprites = require(script.Parent.RankSprites)
 local UiKit = require(script.Parent.UiKit)
 local make = UiKit.make
 
@@ -71,9 +73,20 @@ local function draw(list: ScrollingFrame, config, rows)
 			Text = score,
 			TextColor3 = GOLD,
 			TextXAlignment = Enum.TextXAlignment.Right,
-			Position = UDim2.fromOffset(496, 14),
-			Size = UDim2.fromOffset(280, 56),
+			Position = UDim2.fromOffset(496, if config.Unit == "DR" then 4 else 14),
+			Size = UDim2.fromOffset(280, if config.Unit == "DR" then 44 else 56),
 		}, frame)
+		if config.Unit == "DR" then -- the rank shield lies under the DR
+			local name, tier = PlayLogic.rankAt(row.V)
+			make("ImageLabel", {
+				BackgroundTransparency = 1,
+				Image = RankSprites[name .. tier].Image,
+				ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromOffset(636, 48),
+				Size = UDim2.fromOffset(40, 34),
+			}, frame)
+		end
 	end
 	list.CanvasSize = UDim2.fromOffset(0, #rows * 84)
 end

@@ -520,19 +520,19 @@ L05.beats = {
 				alpha_keys = { { 0, 0 }, { 0.7, 0 }, { 1, 0 } },
 				neon = true, -- r13d: sprite carries its own colour; the old pink/gold ramp tinted the rim red
 			}),
-			em("flight_ribbon", "SPARKS", "Streak", "full", 0, 533, 2.6, GLINT, "linearOut", "linearOut", {
-				rate = 90,
+			em("flight_ribbon", "SPARKS", "StreakRev", "full", 0, 533, 2.6, GLINT, "linearOut", "linearOut", {
+				rate = 100,
 				count = 1,
-				lifetime = 0.3,
-				size_start = 1.8,
+				lifetime = 0.12,
+				size_keys = { { 0, 3.4 }, { 1, 0.2 } },
 				speed = { 1, 3 },
 				spread = 4,
 				squash = -0.45,
 				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Front",
-				att_offset = { 0, 0, 2.6 },
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
+				att_offset = { 0, 0, 2.9 },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
 			em("flight_scatter", "TRAIL", "Chip", "full", 0, 533, 0.45, { TEAL, TEAL, TEAL }, "snap", "linearOut", {
 				rate = 40,
