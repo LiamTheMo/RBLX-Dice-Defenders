@@ -112,7 +112,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, dust: 
 				"snap",
 				"linearOut",
 				{
-					count = 2, -- sheet: burst 2, 0.1 s, 1.2 to 3.0 to 2.0 studs
+					count = 1, -- sheet: burst 2, 0.1 s, 1.2 to 3.0 to 2.0 studs
 					lifetime = 0.14,
 					size_keys = { { 0, 1.0 * k }, { 0.3, 3.4 * k }, { 1, 1.6 * k } },
 					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
@@ -132,7 +132,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, dust: 
 				"linearOut",
 				{ -- r16: gold leaf sparks
 					count = sparks,
-					lifetime = 0.4 + 0.02 * (k - 1),
+					lifetime = 0.6 + 0.02 * (k - 1),
 					speed_range = { speed * 0.55, speed },
 					spread = 180,
 					accel = { 0, -20, 0 },
@@ -155,7 +155,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, dust: 
 				"linearOut",
 				{
 					count = dust,
-					lifetime = 0.5, -- sheet: grey skirt 2.4 / 3.6 / 4.8 studs wide, 0.6 s
+					lifetime = 0.8, -- sheet: grey skirt 2.4 / 3.6 / 4.8 studs wide, 0.6 s
 					speed_range = { 1, 4 },
 					spread = 180,
 					squash = -0.55, -- r13c: low flat skirt, not a round puff
@@ -178,7 +178,7 @@ C08.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 0.7, HALO, "easeOut", "snap", {
-				rate = 0.5,
+				rate = 1.5,
 				lifetime = 2,
 				size_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 0.5 } },
 				att_offset = { 0, 1, 0 },
@@ -186,8 +186,8 @@ C08.beats = {
 				neon = true,
 			}),
 			em("idle_embers", "SPARKS", "Ember", "full", 0, 2400, 0.9, SPARK, "linearOut", "linearOut", {
-				rate = 2,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.4, 1 },
 				spread = 40,
 				emit_dir = "Top",
@@ -219,8 +219,8 @@ C08.beats = {
 				}
 			),
 			em("fire_rise", "SPARKS", "HardGlow", "low", 0, 500, 0.5, SPARK, "linearOut", "linearOut", {
-				rate = 20,
-				lifetime = 0.3,
+				rate = 8,
+				lifetime = 0.4,
 				speed_range = { 5, 8 },
 				spread = 14,
 				emit_dir = "Top",
@@ -229,8 +229,8 @@ C08.beats = {
 				neon = true,
 			}),
 			em("fire_smoke_dust", "SMOKE-DUST", "Smoke1", "full", 500, 200, 0.8, DUSTY, "outExpo", "linearOut", {
-				count = 4,
-				lifetime = 0.3,
+				count = 2,
+				lifetime = 0.5,
 				size_start = 0.4,
 				speed_range = { 0.8, 2.5 },
 				spread = 180,
@@ -260,8 +260,8 @@ C08.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 8,
-					lifetime = 0.13, -- r13e: rate x life ~1, no flicker
+					rate = 0,
+					lifetime = 0.15,
 					locked_to_part = true,
 					rot = { 0, 0 },
 					rot_speed = { 0, 0 },
@@ -289,8 +289,8 @@ C08.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 30,
-					lifetime = 0.12,
+					rate = 0,
+					lifetime = 0.15,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.4 }, { 0.8, 0.5 }, { 1, 0.7 } },
 					neon = true,
@@ -310,7 +310,7 @@ C08.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 24,
+					rate = 0,
 					lifetime = 0.2,
 					locked_to_part = true,
 					att_offset = { 0, 0, 5.2 }, -- r13b: one-sided tapered tail (was a symmetric Streak lens); head end on the slab
@@ -337,7 +337,7 @@ C08.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 40,
+					rate = 0,
 					lifetime = 0.15,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.85 }, { 0.5, 0.85 }, { 1, 0.9 } },
@@ -347,9 +347,9 @@ C08.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 640, 1, 10, 4, 14),
-		heavy = hit("_heavy", 640, 1.45, 16, 6, 16),
-		boss = hit("_boss", 640, 2.0, 20, 8, 15),
+		normal = hit("", 640, 1, 5, 2, 14),
+		heavy = hit("_heavy", 640, 1.45, 8, 3, 16),
+		boss = hit("_boss", 640, 2.0, 10, 4, 15),
 	},
 	ability = {
 		{
@@ -373,8 +373,8 @@ C08.beats = {
 					neon = true,
 				}),
 				em("fs_embers", "SPARKS", "Ember", "full", 0, 600, 0.9, SPARK, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.5,
+					count = 3,
+					lifetime = 0.8,
 					speed_range = { 1, 3 },
 					spread = 30,
 					emit_dir = "Top",
@@ -406,8 +406,8 @@ C08.beats = {
 					}
 				),
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.4, HALO, "outCubic", "linearOut", {
-					count = 3,
-					lifetime = 0.4,
+					count = 1,
+					lifetime = 0.6,
 					size_start = 1.2,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -461,8 +461,8 @@ C08.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 6, 10 },
 					spread = 180,
 					rot = { 0, 70 },
@@ -488,8 +488,8 @@ C08.beats = {
 				att_offset = { 0, 4.2, 0 },
 			}),
 			em("summon_smoke_dust", "SMOKE-DUST", "Smoke1", "full", 250, 150, 1, DUSTY, "outCubic", "linearOut", {
-				count = 4,
-				lifetime = 0.3,
+				count = 2,
+				lifetime = 0.5,
 				size_start = 0.5,
 				speed_range = { 1, 3 },
 				spread = 180,
@@ -498,8 +498,8 @@ C08.beats = {
 				neon = false,
 			}),
 			em("summon_sparks", "SPARKS", "HardGlow", "low", 250, 150, 0.55, SPARK, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.25,
+				count = 3,
+				lifetime = 0.4,
 				speed_range = { 5, 9 },
 				spread = 180,
 				att_offset = { 0, 0.6, 0 },

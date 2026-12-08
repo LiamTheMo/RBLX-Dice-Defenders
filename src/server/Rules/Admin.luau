@@ -5,6 +5,7 @@ local Passes = require(script.Parent.Parent.Config.Passes)
 local Economy = require(script.Parent.Economy)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
+local Tutorial = require(script.Parent.Tutorial)
 local Validate = require(script.Parent.Validate)
 
 local Admin = {}
@@ -60,7 +61,7 @@ end
 
 function Admin.Apply(profile, action, kind, id, quantity)
 	if action == "Tutorial" then -- back to the first tutorial step; the First Steps quest can be claimed again
-		profile.Tutorial = { Stage = "Roll", Rolls = {} }
+		profile.Tutorial = Tutorial.Fresh() -- back to the first run
 		profile.Claimed.S1 = nil
 		return true
 	end

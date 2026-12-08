@@ -102,8 +102,8 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 				texture = "FxTex_R01_IceShard2", -- gpt3: crossed ice shards = the hit star
 				colors = { LIGHT, LIGHT, LIGHT },
 				squash = 0,
-				count = if k > 1.5 then 6 else 4,
-				lifetime = 0.22,
+				count = if k > 1.5 then 3 else 2,
+				lifetime = 0.3,
 				att_offset = { 0, 0.7 * k, 0 },
 				size_keys = { { 0, 0.7 * fan }, { 0.55, fan }, { 1, 0.4 * fan } },
 				alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
@@ -175,8 +175,8 @@ R01.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.2, HALO, "linearOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2.2,
 				flat = true,
 				att_offset = { 0, 1, 0 },
@@ -184,8 +184,8 @@ R01.beats = {
 				neon = true,
 			}),
 			em("idle_motes", "SPARKS", "Sparkle4", "low", 0, 2000, 0.9, GLINT, "linearOut", "linearOut", {
-				rate = 3,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.3, 0.9 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
@@ -196,7 +196,7 @@ R01.beats = {
 			-- the orbit, one turn per 4 s, flat around the die (study idle_motes orbit radius 2.8)
 			em("idle_orbit", "RING", "RingDash", "full", 0, 2000, 5.6, { PALE, LIGHT, CYAN }, "snap", "linearOut", {
 				rate = 1.5,
-				lifetime = 1.6,
+				lifetime = 2,
 				size_start = 5.6,
 				flat = true,
 				att_offset = { 0, 0.5, 0 },
@@ -206,8 +206,8 @@ R01.beats = {
 				neon = true,
 			}),
 			spike("idle_crystal", "CORE", "full", 0, 2000, 1.8, { -4, 4 }, {
-				rate = 2,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.8,
 				att_offset = { 0, 1.8, 0 },
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.55 }, { 1, 1 } },
@@ -252,8 +252,8 @@ R01.beats = {
 		layers = {
 			em("fl_core", "CORE", "HardGlow", "low", 0, 300, 0.4, { LIGHT, LIGHT, CYAN }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.15,
+				rate = 20,
+				lifetime = 0.3,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.5 }, { 0.7, 0.6 }, { 1, 1 } }, -- r12: faint dot, the shard is the head
@@ -274,8 +274,8 @@ R01.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 30,
-					lifetime = 0.3,
+					rate = 10,
+					lifetime = 0.6,
 					locked_to_part = true,
 					orient = "VelocityParallel",
 					aim = true,
@@ -290,8 +290,8 @@ R01.beats = {
 				}
 			),
 			em("fl_core_halo", "SPARKS", "SoftGlow", "full", 0, 300, 1.4, HALO, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.15,
+				rate = 20,
+				lifetime = 0.3,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.93 }, { 0.5, 0.95 }, { 1, 1 } }, -- fix13c: fainter halo (it added the cream)
 				neon = true,
@@ -299,8 +299,8 @@ R01.beats = {
 			-- cyan tail, two strands (bright + faint): aimed streaks trailing the shot
 			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 2.5, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.45,
+				rate = 20,
+				lifetime = 0.7,
 				locked_to_part = true,
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 },
@@ -314,8 +314,8 @@ R01.beats = {
 			}),
 			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 1.8, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
 				count = 1,
-				rate = 24,
-				lifetime = 0.3,
+				rate = 12,
+				lifetime = 0.5,
 				locked_to_part = true,
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 },
@@ -339,8 +339,8 @@ R01.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 6,
-					lifetime = 0.3,
+					rate = 3,
+					lifetime = 0.5,
 					locked_to_part = true,
 					emit_dir = "Back",
 					speed_range = { 1, 3 },
@@ -353,9 +353,9 @@ R01.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 340, 1, 6, 0.28),
-		heavy = hit("_heavy", 400, 1.4, 8, 0.32),
-		boss = hit("_boss", 450, 1.9, 10, 0.36),
+		normal = hit("", 400, 1, 3, 0.5),
+		heavy = hit("_heavy", 450, 1.4, 4, 0.55),
+		boss = hit("_boss", 500, 1.9, 5, 0.6),
 	},
 	ability = {
 		-- [1] freeze (every Nth hit, non-boss): ability[1] is what DiceWiring's "proc" call plays
@@ -394,15 +394,15 @@ R01.beats = {
 					}
 				),
 				spike("freeze_ribs", "CORE", "full", 30, 600, 2.0, { -70, 70 }, {
-					count = 5,
+					count = 3,
 					lifetime = 0.55,
 					att_offset = { 0, 1.2, 0 },
 					size_keys = { { 0, 1.2 }, { 0.2, 2.0 }, { 0.8, 1.9 }, { 1, 1.1 } },
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.6 }, { 1, 1 } },
 				}),
 				em("freeze_crystals", "SPARKS", "Chip", "full", 30, 340, 0.9, SHARD, "linearOut", "linearOut", {
-					count = 8,
-					lifetime = 0.4,
+					count = 4,
+					lifetime = 0.6,
 					speed_range = { 4, 9 },
 					spread = 180,
 					squash = 0.35,
@@ -414,7 +414,7 @@ R01.beats = {
 					neon = false,
 				}),
 				em("freeze_glow", "GLOW", "SoftGlow", "low", 30, 600, 2.8, HALO, "outCubic", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.6,
 					size_start = 2.4,
 					att_offset = { 0, 0.6, 0 },
@@ -453,8 +453,8 @@ R01.beats = {
 			dur_ms = 360,
 			layers = {
 				em("slow_flecks", "SPARKS", "Chip", "low", 0, 320, 0.7, SHARD, "linearOut", "linearOut", {
-					count = 4,
-					lifetime = 0.32,
+					count = 2,
+					lifetime = 0.45,
 					speed_range = { 2.5, 5 },
 					spread = 35,
 					emit_dir = "Top",
@@ -466,7 +466,7 @@ R01.beats = {
 					neon = false,
 				}),
 				em("slow_glow", "GLOW", "SoftGlow", "low", 0, 300, 2.6, HALO, "easeOut", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.3,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
@@ -483,24 +483,24 @@ R01.beats = {
 			layers = {
 				spike("snow_start", "CORE", "low", 150, 2500, 1.1, { -2, 2 }, {
 					count = 1,
-					rate = 4,
-					lifetime = 0.9,
+					rate = 1,
+					lifetime = 2,
 					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
 				}),
 				spike("snow_arm_b", "CORE", "full", 150, 2500, 1.1, { 58, 62 }, {
 					count = 1,
-					rate = 4,
-					lifetime = 0.9,
+					rate = 1,
+					lifetime = 2,
 					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
 				}),
 				spike("snow_arm_c", "CORE", "full", 150, 2500, 1.1, { 118, 122 }, {
 					count = 1,
-					rate = 4,
-					lifetime = 0.9,
+					rate = 1,
+					lifetime = 2,
 					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
@@ -517,9 +517,9 @@ R01.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 3,
-						rate = 3,
-						lifetime = 1.0,
+						count = 1,
+						rate = 1.5,
+						lifetime = 2,
 						size_start = 1.0,
 						att_offset = { 0, 2.2, 0 },
 						alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
@@ -527,8 +527,8 @@ R01.beats = {
 					}
 				),
 				em("snow_motes", "SPARKS", "Sparkle4", "full", 150, 2500, 0.8, GLINT, "linearOut", "linearOut", {
-					rate = 5,
-					lifetime = 0.6,
+					rate = 2,
+					lifetime = 1.5,
 					speed_range = { 0.5, 1.4 },
 					spread = 180,
 					att_offset = { 0, 2.0, 0 },
@@ -560,35 +560,32 @@ R01.beats = {
 			layers = {
 				spike("snow_loop_a", "CORE", "low", 0, 2000, 1.1, { -2, 2 }, {
 					count = 1,
-					rate = 4,
-					lifetime = 0.9,
+					rate = 1,
+					lifetime = 2,
 					size_start = 1.1,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
-					rot_speed = { 40, 50 },
 				}),
 				spike("snow_loop_b", "CORE", "full", 0, 2000, 1.0, { 58, 62 }, {
 					count = 1,
-					rate = 4,
-					lifetime = 0.9,
+					rate = 1,
+					lifetime = 2,
 					size_start = 1.0,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
-					rot_speed = { 40, 50 },
 				}),
 				spike("snow_loop_c", "CORE", "full", 0, 2000, 0.9, { 118, 122 }, {
 					count = 1,
-					rate = 4,
-					lifetime = 0.9,
+					rate = 1,
+					lifetime = 2,
 					size_start = 0.9,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
-					rot_speed = { 40, 50 },
 				}),
 				em("snow_loop_glow", "GLOW", "SoftGlow", "full", 0, 2000, 1.4, HALO, "outCubic", "linearOut", {
 					count = 1,
-					rate = 3,
-					lifetime = 1.2,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.0,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
@@ -596,8 +593,8 @@ R01.beats = {
 				}),
 				em("snow_loop_motes", "SPARKS", "Sparkle4", "full", 0, 2000, 0.8, GLINT, "linearOut", "linearOut", {
 					count = 1,
-					rate = 5,
-					lifetime = 0.6,
+					rate = 2,
+					lifetime = 1.5,
 					speed_range = { 0.5, 1.4 },
 					spread = 180,
 					att_offset = { 0, 2.0, 0 },
@@ -627,8 +624,8 @@ R01.beats = {
 			dur_ms = 250,
 			layers = {
 				em("snow_end", "CORE", "SoftGlow", "full", 0, 240, 2.8, HALO, "linearOut", "linearOut", {
-					count = 3,
-					lifetime = 0.24,
+					count = 1,
+					lifetime = 0.3,
 					size_start = 2.0,
 					att_offset = { 0, 2.2, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
@@ -662,8 +659,8 @@ R01.beats = {
 				neon = true,
 			}),
 			em("mg_stars", "SPARKS", "Star4", "low", 0, 300, 1.6, GLINT, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.4,
 				speed_range = { 6, 10 },
 				spread = 180,
 				att_offset = { 0, 1.4, 0 },
@@ -691,8 +688,8 @@ R01.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 8,
-					lifetime = 0.5,
+					count = 4,
+					lifetime = 0.7,
 					speed_range = { 1, 3 },
 					spread = 60,
 					emit_dir = "Top",
@@ -715,7 +712,7 @@ R01.beats = {
 		dur_ms = 500,
 		layers = {
 			em("sm_core", "CORE", "HardGlow", "low", 0, 150, 2.0, BODY, "outCubic", "linearOut", {
-				count = 2,
+				count = 1,
 				lifetime = 0.15,
 				size_start = 0.8,
 				att_offset = { 0, 1, 0 },
@@ -735,8 +732,8 @@ R01.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.4,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 1, 3 },
 					spread = 60,
 					emit_dir = "Top",

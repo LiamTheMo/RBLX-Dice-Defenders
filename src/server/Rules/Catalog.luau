@@ -250,7 +250,7 @@ function Catalog.Build(now: number?)
 				end)(),
 			},
 			-- Chance drops, display only (Quests rolls them): every cleared wave rolls each tablet once (1 each);
-			-- a cleared boss wave rolls its boss's Mythic, only for released dice.
+			-- each boss rolls its Mythic at spawn (a flat StartPct, rising from wave From), only for released dice.
 			Drops = {
 				Tablets = map(Balance.TabletDrops, table.clone),
 				BossDice = {

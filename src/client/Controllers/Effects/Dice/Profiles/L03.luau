@@ -230,7 +230,7 @@ local function lines(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
+		count = math.max(1, math.ceil(n * 0.55)),
 		lifetime = dur / 1000,
 		speed_range = speed,
 		spread = 180,
@@ -255,8 +255,8 @@ local function glints(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
+		count = math.max(1, math.ceil(n * 0.55)),
+		lifetime = life * 1.4,
 		speed_range = speed,
 		spread = 180,
 		rot = { 8, 52 },
@@ -329,7 +329,7 @@ L03.beats = {
 			light("idle_light", "full", 0, 2600, 4.0, 0.55, "pulse", "die"),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2600, 3.0, { GOLD, GOLD, DEEP }, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 2,
 				att_offset = { 0, -1.4, 0 },
@@ -337,18 +337,18 @@ L03.beats = {
 			}),
 			em("idle_diamond", "CORE", "Star4", "low", 0, 2600, 0.6, { GOLD, GOLD, DEEP }, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 0.5,
 				rot = { 8, 38 },
-				rot_speed = { -14, -8 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 1.8, 0 },
 				alpha_keys = SOFT(0.4, 0.25, 0.4),
 			}),
 			em("idle_streak", "SPARKS", "Streak", "full", 0, 2600, 1.6, LINE, "linearOut", "linearOut", {
 				count = 1,
-				rate = 3,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed = 2,
 				spread = 4,
 				squash = 0.35,
@@ -358,8 +358,8 @@ L03.beats = {
 			}),
 			em("idle_motes", "SPARKS", "Sparkle4", "full", 0, 2600, 0.3, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 3,
-				lifetime = 1.2,
+				rate = 1.5,
+				lifetime = 2,
 				speed = { 0.6, 1.2 },
 				spread = 20,
 				emit_dir = "Top",
@@ -376,8 +376,8 @@ L03.beats = {
 			light("fire_light", "full", 0, 200, 3.0, 1.2, "easeIn", "die"),
 			diamond("fire_diamond", "low", 0, 200, 0.9, { lifetime = 0.18, att_offset = { 0, 1.8, 0 } }),
 			em("fire_gather", "SPARKS", "Streak", "full", 0, 200, 1.2, LINE, "linearOut", "linearOut", {
-				rate = 50,
-				lifetime = 0.2,
+				rate = 20,
+				lifetime = 0.3,
 				speed = { 3, 5 },
 				squash = 0.35,
 				shape = "Disc",
@@ -396,7 +396,7 @@ L03.beats = {
 		dur_ms = 533,
 		layers = {
 			em("flight_core", "CORE", "L03_Blade2", "low", 0, 533, 1.5, { PALE, GLOW, GOLD }, "easeOut", "linearOut", {
-				rate = 45,
+				rate = 20,
 				count = 1,
 				lifetime = 0.14,
 				size_start = 1.5, -- sprite is the lozenge (4.5:1, nose +X): no squash; head-size cap 1.5
@@ -410,7 +410,7 @@ L03.beats = {
 				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 			}),
 			em("flight_trail", "SPARKS", "Streak", "low", 0, 533, 2.0, HEAT, "linearOut", "linearOut", {
-				rate = 70,
+				rate = 30,
 				count = 1,
 				lifetime = 0.5,
 				size_start = 2.0,
@@ -424,17 +424,17 @@ L03.beats = {
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
 			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.5, HEAT, "linearOut", "linear", {
-				rate = 30,
+				rate = 14,
 				count = 1,
-				lifetime = 0.2,
+				lifetime = 0.3,
 				size_start = 1.5,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.45, 0.6, 1),
 			}),
 			em("flight_sparks", "SPARKS", "Streak", "full", 0, 533, 1.4, LINE, "linearOut", "linearOut", {
-				rate = 40, -- side streaks above/below the lozenge (sheet)
+				rate = 18, -- side streaks above/below the lozenge (sheet)
 				count = 1,
-				lifetime = 0.3,
+				lifetime = 0.4,
 				size_start = 1.4,
 				speed = { 0.8, 1.8 },
 				spread = 6,
@@ -446,9 +446,9 @@ L03.beats = {
 				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
 			}),
 			em("flight_sparks_r", "SPARKS", "Streak", "full", 0, 533, 1.4, LINE, "linearOut", "linearOut", {
-				rate = 40, -- side streaks above/below the lozenge (sheet)
+				rate = 18, -- side streaks above/below the lozenge (sheet)
 				count = 1,
-				lifetime = 0.3,
+				lifetime = 0.4,
 				size_start = 1.4,
 				speed = { 0.8, 1.8 },
 				spread = 6,
@@ -513,7 +513,7 @@ L03.beats = {
 			name = "row_cell",
 			dur_ms = 700,
 			layers = {
-				glow("act_peak_glow", "low", 0, 500, 5.8, HEAT, { count = 2, att_offset = { 0, 0.9, 0 } }),
+				glow("act_peak_glow", "low", 0, 500, 5.8, HEAT, { count = 1, att_offset = { 0, 0.9, 0 } }),
 				dc("act_peak", "DECAL", "SoftGlow", "low", 0, 500, 6.0, HEAT, "linearOut"),
 				dc("act_bar", "RING", "Streak", "full", 200, 500, 5.0, { GOLD, GOLD, GOLD }, "linearOut"),
 				glints("act_sparks", "full", 0, 450, 6, { 2, 5 }, 0.45, {
@@ -533,13 +533,13 @@ L03.beats = {
 				plain("held_run", "TRAIL", "beam", "low", 0, 1800, { 1.2, 1.2, 1.2 }, { GLOW }, "pulse", "snap"),
 				light("held_light", "full", 0, 1800, 3.5, 0.8, "pulse", "die"),
 				em("held_studs", "CORE", "Star4", "low", 0, 1800, 2.4, { GLOW, GOLD, GOLD }, "outCubic", "linearOut", {
-					count = 2,
-					rate = 6,
-					lifetime = 1.0,
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 2.0,
 					neon = false,
 					rot = { 8, 38 },
-					rot_speed = { -12, -6 },
+					rot_speed = { 0, 0 },
 					att_offset = { -1.6, 0.9, 0 },
 					alpha_keys = SOFT(0.15, 0.1, 0.6),
 				}),
@@ -554,7 +554,7 @@ L03.beats = {
 					{ GLOW, GOLD, DEEP },
 					"outCubic",
 					"snap",
-					{ count = 2, rate = 3, lifetime = 1.0, size_start = 1.8, alpha_keys = SOFT(0.4, 0.5, 0.7) }
+					{ count = 1, rate = 1.5, lifetime = 2, size_start = 1.8, alpha_keys = SOFT(0.4, 0.5, 0.7) }
 				),
 				em(
 					"held_studs_r",
@@ -568,20 +568,20 @@ L03.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 2,
-						rate = 6,
-						lifetime = 1.0,
+						count = 1,
+						rate = 1.5,
+						lifetime = 2,
 						size_start = 2.0,
 						neon = false,
 						rot = { 14, 44 },
-						rot_speed = { 6, 12 },
+						rot_speed = { 0, 0 },
 						att_offset = { 1.6, 0.9, 0 },
 						alpha_keys = SOFT(0.15, 0.1, 0.6),
 					}
 				),
 				em("held_motes", "SPARKS", "Sparkle4", "full", 0, 1800, 0.3, RAMP, "linearOut", "linearOut", {
-					rate = 6,
-					lifetime = 1.0,
+					rate = 2,
+					lifetime = 1.5,
 					speed = { 0.6, 1.2 },
 					spread = 20,
 					emit_dir = "Top",
@@ -629,8 +629,8 @@ L03.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 30,
-						lifetime = 0.25,
+						rate = 14,
+						lifetime = 0.35,
 						size_start = 3.0,
 						locked_to_part = true,
 						neon = false,
@@ -650,8 +650,8 @@ L03.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 30,
-						lifetime = 0.3,
+						rate = 14,
+						lifetime = 0.4,
 						size_start = 1.8,
 						speed = { 3, 6 },
 						spread = 8,
@@ -675,8 +675,8 @@ L03.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 30,
-						lifetime = 0.3,
+						rate = 14,
+						lifetime = 0.4,
 						size_start = 1.8,
 						speed = { 3, 6 },
 						spread = 8,
@@ -704,8 +704,8 @@ L03.beats = {
 				size_keys = { { 0, 0.8 }, { 0.5, 5.5 }, { 1, 5.5 } },
 			}),
 			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, LINE, "easeOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
+				count = 2,
+				lifetime = 0.8,
 				speed = { 2, 5 },
 				spread = 14,
 				squash = -0.5,

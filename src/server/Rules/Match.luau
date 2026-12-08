@@ -22,6 +22,7 @@ local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 local ProjectileFlight = require(game:GetService("ReplicatedStorage").Shared.ProjectileFlight)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local BossAbilities = require(script.Parent.BossAbilities)
+local Quests = require(script.Parent.Quests)
 local Abilities = require(script.Parent.Abilities)
 
 local Match = {}
@@ -121,6 +122,7 @@ function Match.New(
 		bossAt = nil,
 		bossCount = 0, -- bosses spawned so far
 		bossByWave = {}, -- [wave] = the boss variant that spawned on it (Balance.BossDieDrop)
+		bossDropByWave = {}, -- [wave][seat] = the die id that seat's boss drops when its wave is cleared and it was killed, or false (rolled at spawn)
 		nextBossVariant = Bosses.Roll(runId, 1, nil), -- the upcoming boss, fixed until it spawns (shown in advance)
 		queue = {},
 		carriedHp = CoopWaves.InitialHp,
@@ -130,6 +132,7 @@ function Match.New(
 		pending = {}, -- Goblin King portal spawns not yet due: { at, dist, kind, seat }
 		nextEnemyId = 1,
 		lastNow = now,
+		paused = 0, -- seconds of drop-cutscene pause so far: sim time = clock - paused, clients get SpawnAt/At + paused
 		startedAt = now, -- read-only: the Ended snapshot reports lastNow - startedAt as the run time
 		rewardGranted = false,
 		out = newOut(),
@@ -264,12 +267,8 @@ function Match.TrySummon(state, index: number?): (boolean, string?)
 	end
 	local cell = empty[state.rng:NextInteger(1, #empty)]
 	local typeId = seat.deck[state.rng:NextInteger(1, #seat.deck)]
-	if seat.rig then -- tutorial only: the first two summons are the same die, so a merge is always on offer
-		if seat.summons == 0 then
-			seat.rig = typeId
-		elseif seat.summons == 1 and type(seat.rig) == "string" then
-			typeId = seat.rig
-		end
+	if state.tutorial and seat.summons < 2 then
+		typeId = seat.deck[1] -- the merge the guide asks for needs two of the same die
 	end
 	local ok, code = Economy.TryChange(seat, "mp", -cost)
 	if not ok then
@@ -464,6 +463,19 @@ local function takeBossVariant(state): string
 	return variant
 end
 
+-- Co-op: each seat's boss rolls the Mythic drop once at spawn; rollLoot pays that seat only. Returns whether the seat's roll won.
+local function rollSeatDrop(state, seat: number, variant: string): boolean
+	local seats = state.bossDropByWave[state.wave]
+	if seats == nil then
+		seats = {}
+		state.bossDropByWave[state.wave] = seats
+	end
+	if seats[seat] == nil then
+		seats[seat] = Quests.BossDieDrop(state.wave, variant) or false
+	end
+	return seats[seat] ~= false
+end
+
 -- Wave number of the boss still to come (nil when none is near): this wave while its boss has not spawned, else a later one.
 function Match.NextBossWave(state): number?
 	local start = state.wave + 1
@@ -573,6 +585,7 @@ local function spawnDuelBosses(state, now: number)
 		})
 	end
 	state.bossSpawned = true
+	state.qi = #state.queue + 1 -- the wave's mob list stops here: the round is over
 	state.out.dirty = true
 end
 
@@ -582,7 +595,14 @@ local function spawn(state, now: number)
 	if state.mode == "Duel" then
 		speedMul *= duelSpeedMul(state.wave)
 	end
-	while state.qi <= #state.queue and state.nextSpawnAt <= now do
+	-- Duel: the wave's mobs repeat until the round timer runs out (the boss then comes); Co-op / Solo spawn the list once.
+	local roundEnds = if state.mode == "Duel" and not state.bossSpawned and state.waveStartAt and #state.queue > 0
+		then state.waveStartAt + Match.RoundTime(state.wave)
+		else nil
+	while (state.qi <= #state.queue or (roundEnds and state.nextSpawnAt < roundEnds)) and state.nextSpawnAt <= now do
+		if state.qi > #state.queue then
+			state.qi = 1
+		end
 		if #state.enemies + state.playerCount > Balance.MaxAlive then
 			state.nextSpawnAt = math.max(state.nextSpawnAt, now) -- wait, never drop
 			return
@@ -590,6 +610,7 @@ local function spawn(state, now: number)
 		local entry = state.queue[state.qi]
 		local variant = if entry.kind == "Boss" then takeBossVariant(state) else nil
 		for index = 1, state.playerCount do
+			local special = if variant and state.mode ~= "Duel" then rollSeatDrop(state, index, variant) else nil
 			local enemy = {
 				id = state.nextEnemyId,
 				kind = entry.kind,
@@ -610,7 +631,8 @@ local function spawn(state, now: number)
 				Id = enemy.id,
 				Kind = enemy.kind,
 				Variant = variant,
-				SpawnAt = enemy.spawnAt,
+				Special = special,
+				SpawnAt = enemy.spawnAt + state.paused,
 				Speed = enemy.speed,
 				MaxHp = enemy.maxHp,
 				Hp = enemy.hp,
@@ -624,15 +646,22 @@ local function spawn(state, now: number)
 	end
 end
 
-local function updateEnemy(state, enemy)
+local HOLD_SPEED = 1e-4 -- Speed of a held enemy: ~0 (the client reproduces dist = speed x (now - spawnAt), so a true 0 would lose the position)
+
+-- held: tell the client to stand the enemy still where it is now (the cutscene pause).
+local function updateEnemy(state, enemy, held: boolean?)
 	local out = state.out
+	local spawnAt = enemy.spawnAt + state.paused
+	if held then
+		spawnAt = state.lastNow + state.paused - math.max(0, enemy.speed * (state.lastNow - enemy.spawnAt)) / HOLD_SPEED
+	end
 	-- Over: how far the shots counted so far overshoot 0 hp, so the client can tell which landing is the lethal one.
 	local record = {
 		Id = enemy.id,
 		Hp = math.max(0, enemy.hp),
 		Over = if enemy.hp < 0 then -enemy.hp else nil,
-		Speed = enemy.speed,
-		SpawnAt = enemy.spawnAt,
+		Speed = if held then HOLD_SPEED else enemy.speed,
+		SpawnAt = spawnAt,
 	}
 	local index = out.Hidx[enemy.id]
 	if index then
@@ -657,8 +686,21 @@ local function setSpeed(state, enemy, speed, now)
 	updateEnemy(state, enemy)
 end
 
--- Speed of a held boss: ~0 (the client reproduces dist = speed x (now - spawnAt), so a true 0 would lose the position).
-local HOLD_SPEED = 1e-4
+-- Solo boss-die drop cutscene: freezes the whole simulation for `seconds` of clock (Step does nothing until then, then
+-- resumes from the same sim time). Drops while paused add their own seconds. Co-op / Duel never pause.
+function Match.Pause(state, now: number, seconds: number)
+	if state.mode ~= "Solo" or state.phase ~= "Playing" then
+		return
+	end
+	if state.pauseUntil then
+		state.pauseUntil += seconds
+		return
+	end
+	state.pauseStart, state.pauseUntil = now, now + seconds
+	for _, enemy in state.enemies do
+		updateEnemy(state, enemy, true)
+	end
+end
 
 -- One speed from every modifier: base x slow, or HOLD_SPEED while a boss ability keeps it still.
 -- baseSpeed exists only while a modifier is active, so a hand-set enemy.speed is never shadowed.
@@ -675,6 +717,25 @@ end
 
 local function pathLengthOf(state): number
 	return if state.playerCount == 2 then Layout.CoopPathLength else Layout.PathLength
+end
+
+-- The tutorial run (Balance.Tutorial): a Solo match with the player's own deck, held before its first wave until the first merge
+-- (Match.Resume). The first two summons are the same die so the merge is always on offer; a breach never takes the last heart,
+-- and Match.Step ends the run once Balance.Tutorial.EndWave waves are cleared.
+function Match.Guide(state)
+	state.tutorial = true
+	state.mp = Balance.Tutorial.MP
+	state.nextWaveAt = math.huge
+	state.out.dirty = true
+	return state
+end
+
+-- The tutorial's first merge: the held first wave starts after Balance.Tutorial.StartDelay (sim time); a no-op otherwise.
+function Match.Resume(state)
+	if state.tutorial and state.nextWaveAt == math.huge then
+		state.nextWaveAt = state.lastNow + Balance.Tutorial.StartDelay
+		state.out.dirty = true
+	end
 end
 
 local function distAt(enemy, t: number): number
@@ -698,9 +759,10 @@ local function pickDistinct(rng, list: { number }, n: number): { number }
 	return picked
 end
 
--- Hit points of a Goblin King summon: the wave's last regular slot (state.carriedHp) like the queue, Duel scaling included.
-local function summonHp(state, kind: string): number
-	local hp = state.carriedHp * Enemies.Kinds[kind].hpMul
+-- Hit points of a Goblin King summon: the wave's last regular slot (state.carriedHp) / 5, the same for every summon kind
+-- (Grunt and the fast one alike), Duel scaling included.
+local function summonHp(state): number
+	local hp = state.carriedHp / 5
 	if state.mode == "Duel" then
 		hp *= Balance.Duel.DeathHpGrowth ^ math.max(0, state.wave - Balance.Duel.DeathWave + 1)
 	end
@@ -748,7 +810,7 @@ local function spawnPending(state, now: number)
 		if state.mode == "Duel" then
 			speed *= duelSpeedMul(state.wave)
 		end
-		local hp = summonHp(state, p.kind)
+		local hp = summonHp(state)
 		local enemy = {
 			id = state.nextEnemyId,
 			kind = p.kind,
@@ -765,7 +827,7 @@ local function spawnPending(state, now: number)
 		table.insert(state.out.S, {
 			Id = enemy.id,
 			Kind = enemy.kind,
-			SpawnAt = enemy.spawnAt,
+			SpawnAt = enemy.spawnAt + state.paused,
 			Speed = speed,
 			MaxHp = hp,
 			Hp = hp,
@@ -886,7 +948,7 @@ local function bossEvent(state, boss, event)
 			Id = boss.id,
 			Ability = cfg.Id,
 			Phase = phase,
-			At = event.CastAt,
+			At = event.CastAt + state.paused,
 			Target = event.Target,
 			Info = event.Info,
 		})
@@ -1068,6 +1130,17 @@ function Match.Step(state, now: number)
 	if state.phase ~= "Playing" then
 		return
 	end
+	if state.pauseUntil then
+		if now < state.pauseUntil then
+			return
+		end
+		state.paused += state.pauseUntil - state.pauseStart
+		state.pauseStart, state.pauseUntil = nil, nil
+		for _, enemy in state.enemies do
+			updateEnemy(state, enemy) -- moving again, in the shifted clients' time
+		end
+	end
+	now -= state.paused
 	local dt = math.clamp(now - state.lastNow, 0, Balance.MaxStep)
 	now = state.lastNow + dt
 	state.lastNow = now
@@ -1077,7 +1150,7 @@ function Match.Step(state, now: number)
 	end
 	if state.waveState == "Active" then
 		spawn(state, now)
-		if state.mode == "Duel" and not state.bossSpawned and state.qi > #state.queue then
+		if state.mode == "Duel" and not state.bossSpawned and state.waveStartAt then
 			if now >= state.waveStartAt + Match.RoundTime(state.wave) then
 				spawnDuelBosses(state, now)
 			end
@@ -1110,6 +1183,13 @@ function Match.Step(state, now: number)
 		if enemy.dist >= pathLength then
 			local owner = if duel then Match.Seat(state, enemy.seat) else state
 			owner.lives -= Enemies.Kinds[enemy.kind].lives
+			if state.tutorial and owner.lives < 1 then
+				owner.lives = 1 -- the guided run cannot be lost
+			end
+			local seats = if enemy.kind == "Boss" and not duel then state.bossDropByWave[state.wave] else nil
+			if seats then
+				seats[enemy.seat] = false -- a boss that breaches is not killed: no Mythic for its seat
+			end
 			table.insert(state.out.R, { Id = enemy.id, Why = "Breach", Arena = state.mode, Seat = enemy.seat })
 			state.out.dirty = true
 		else
@@ -1212,6 +1292,9 @@ function Match.Step(state, now: number)
 		state.waveState = "Prep"
 		state.nextWaveAt = now -- nothing left alive: the next wave starts at once
 		state.bossAt = if state.mode ~= "Duel" and CoopWaves.IsBoss(state.wave + 1) then state.nextWaveAt else nil
+		if state.tutorial and state.wavesCompleted >= Balance.Tutorial.EndWave then
+			Match.Finish(state, "Lost") -- the guided run is over: the results pay the fixed tutorial reward
+		end
 	end
 end
 

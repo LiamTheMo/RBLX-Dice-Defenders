@@ -66,7 +66,7 @@ local function status(profile, quest, day: number, week: number): (number, boole
 	end
 	if quest.Stat == "TutorialDone" then
 		local t = profile.Tutorial
-		local done = t == nil or t.Stage == "Gift" or t.Stage == "Done"
+		local done = t == nil or not (t.Stage == "Run" or t.Stage == "Roll" or t.Stage == "Equip") -- open from the Quest stage on
 		return if done then 1 else 0, profile.Claimed[quest.Id] == true
 	end
 	local stat = profile[quest.Stat]
@@ -110,7 +110,10 @@ local function rollBonus(quest)
 	if roll < cfg.DiePct then
 		return { Die = Shop.RandomDie(cfg.DieRarity) }
 	elseif roll < cfg.DiePct + cfg.PotionPct then
-		return { Potion = if Quests.Rng:NextNumber() < 0.5 then "RollPotion" else "TabletPotion", Seconds = cfg.PotionSecs }
+		return {
+			Potion = if Quests.Rng:NextNumber() < 0.5 then "RollPotion" else "TabletPotion",
+			Seconds = cfg.PotionSecs,
+		}
 	end
 	return nil
 end
@@ -165,13 +168,13 @@ function Quests.DropPct(drop: any, wave: number): number
 	return math.min(drop.MaxPct, drop.StartPct + drop.PerWavePct * (wave - drop.From))
 end
 
--- The Mythic a cleared boss wave `wave` drops (id) or nil: past wave 50, Balance.BossDieDrop chance, only for a released die.
+-- The Mythic a cleared boss wave `wave` drops (id) or nil: StartPct from the first boss, rising from wave From, only for a released die.
 function Quests.BossDieDrop(wave: number, variant: string?): string?
 	local cfg, id = Balance.BossDieDrop, if variant then Balance.BossDice[variant] else nil
-	if id == nil or Dice.Types[id] == nil or wave < cfg.From then
+	if id == nil or Dice.Types[id] == nil then
 		return nil
 	end
-	local pct = math.min(cfg.MaxPct, cfg.StartPct + cfg.PerWavePct * (wave - cfg.From))
+	local pct = math.min(cfg.MaxPct, cfg.StartPct + cfg.PerWavePct * math.max(0, wave - cfg.From))
 	return if Quests.Rng:NextNumber() * 100 < pct then id else nil
 end
 
@@ -209,6 +212,46 @@ end
 -- Returns (true, bundle) or (false, code); codes: BadKills, BadTime, BadRun,
 -- BadWaves, BadResult, AlreadyGranted (a replay: no kills), or a Rewards.Apply code
 -- (Overflow): on any refusal nothing changes, LastRewardRunId included.
+-- The guided first run's payout (Balance.Tutorial): the fixed Gold / Gems / Xp for everyone, plus the usual per-wave rewards
+-- for the waves cleared, the gem bonus and the drops rolled on the way. No best wave, daily or weekly progress, kills or
+-- mastery: the guided run is not a real run.
+function Quests.SettleTutorialRun(
+	profile: any,
+	runId: any,
+	waves: any,
+	gemBonus: number?,
+	drops: { [string]: number }?,
+	dieDrops: { [string]: number }?
+): (boolean, any)
+	if not Validate.IsInt(runId, 1, 2 ^ 31 - 1) then
+		return false, "BadRun"
+	end
+	if not Validate.IsInt(waves, 0, Balance.MaxRunWaves) then
+		return false, "BadWaves"
+	end
+	if profile.LastRewardRunId == runId then
+		return false, "AlreadyGranted"
+	end
+	local cfg = Balance.Tutorial
+	local survived = waves
+	local bonusPct = math.floor((gemBonus or 0) * 100 + 0.5)
+	local extraGems = Formulas.BonusGems(Formulas.RewardGems(survived), bonusPct)
+	local bundle = {
+		Gold = cfg.Gold + Formulas.RewardGold(survived),
+		Gems = cfg.Gems + extraGems,
+		Xp = cfg.Xp + Formulas.RewardXp(survived),
+		Items = if drops and next(drops) then drops else nil,
+		Dice = if dieDrops and next(dieDrops) then dieDrops else nil,
+	}
+	local ok, code = Rewards.Apply(profile, bundle)
+	if not ok then
+		return false, code
+	end
+	profile.LastRewardRunId = runId
+	profile.RunsPlayed = math.min(Economy.MAX, profile.RunsPlayed + 1)
+	return true, bundle
+end
+
 function Quests.SettleRun(
 	profile: any,
 	runId: any,

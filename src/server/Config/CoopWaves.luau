@@ -6,6 +6,11 @@
 local CoopWaves = {}
 
 CoopWaves.InitialHp = 100
+-- Everything but the boss and the mini-boss is also multiplied by 1 + RegularGrowth x (boss waves so far - 1): a gentle copy of the boss's own
+-- growth (bosses step by 1.5 each time), so normal waves harden as the bosses do. The chain `base` below is NOT multiplied,
+-- so this never compounds, and a boss or mini-boss keeps its exact HP (the mini-boss already grows by its own count; with
+-- this on top it reached 3-4x the boss from wave ~40). Duel waves (plain) are untouched. *tune*
+CoopWaves.RegularGrowth = 0.2
 local SLOTS = 10 -- regular monsters per wave
 
 -- Flat HP added per slot (owner's exact Random Dice formula): d(1) = 10 and d(w) = d(w-1) + Delta(w) with
@@ -62,6 +67,7 @@ function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 			elseif wave >= 67 then 7
 			else 6
 	end
+	local mul = if plain then 1 else 1 + CoopWaves.RegularGrowth * math.max(0, countUpTo(CoopWaves.IsBoss, wave) - 1)
 	local queue = table.create(count)
 	for slot = 1, count do
 		local hp = base + d * slot
@@ -75,6 +81,9 @@ function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 		elseif slot > SLOTS - runnerCount then
 			kind = "Runner"
 			hp /= 2
+		end
+		if kind == "Grunt" or kind == "Runner" then
+			hp *= mul
 		end
 		queue[slot] = { kind = kind, hp = math.max(1, math.floor(hp + 0.5)) }
 	end

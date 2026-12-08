@@ -16,7 +16,7 @@ test("one registry: the client store reads the shared defs; frozen", function()
 	expectEq(SettingsLogic.DEFS, SettingsDefs.DEFS, "same DEFS table")
 	expectEq(SettingsLogic.byId, SettingsDefs.ById, "same lookup")
 	expectEq(SettingsLogic.clean, SettingsDefs.clean, "same cleaner")
-	expectEq(#SettingsDefs.DEFS, 21, "21 settings")
+	expectEq(#SettingsDefs.DEFS, 19, "19 settings")
 	expect(table.isfrozen(SettingsDefs.DEFS) and table.isfrozen(SettingsDefs.ById), "registry frozen")
 	for _, def in SettingsDefs.DEFS do
 		expect(table.isfrozen(def), def.id .. " frozen")

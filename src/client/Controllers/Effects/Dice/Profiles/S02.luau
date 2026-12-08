@@ -269,7 +269,7 @@ local function hit(
 			flashS,
 			{ tex = "S02_Starburst2", att_offset = { 0, 0.6, 0 } }
 		),
-		spikes("hit_spikes_a" .. sfx, "low", 0, 260 + math.floor(50 * (k - 1) + 0.5), a, spikeS, speed, 0.26, RAMP),
+		spikes("hit_spikes_a" .. sfx, "low", 0, 260 + math.floor(50 * (k - 1) + 0.5), a, spikeS, speed, 0.4, RAMP),
 		spikes(
 			"hit_ticks" .. sfx,
 			"full",
@@ -278,7 +278,7 @@ local function hit(
 			ticks,
 			tickS,
 			{ 14 * k, 22 * k },
-			0.36,
+			0.5,
 			RAMP
 		),
 		glow("hit_glow" .. sfx, "low", 30, 220 + math.floor(150 * (k - 1) + 0.5), 3.6 * k, GLOWC, {
@@ -294,8 +294,8 @@ local function hit(
 		table.insert(
 			layers,
 			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 40, 300, 1.8 * k, SMOKE, "outCubic", "linearOut", {
-				count = if k > 1.5 then 3 else 2,
-				lifetime = 0.3,
+				count = if k > 1.5 then 2 else 1,
+				lifetime = 0.45,
 				speed_range = { 0.3, 1.2 },
 				spread = 180,
 				rot = { 0, 360 },
@@ -307,7 +307,7 @@ local function hit(
 	else
 		table.insert(
 			layers,
-			spikes("hit_spikes_b" .. sfx, "full", 20, 180, 5, 1.0, { 6, 12 }, 0.18, { SILVER, CYAN, MIDB })
+			spikes("hit_spikes_b" .. sfx, "full", 20, 180, 3, 1.0, { 6, 12 }, 0.3, { SILVER, CYAN, MIDB })
 		)
 	end
 	return { dur_ms = durMs, layers = layers }
@@ -332,23 +332,23 @@ S02.beats = {
 				"snap",
 				{
 					count = 1,
-					rate = 3,
-					lifetime = 1.8,
+					rate = 0.5, -- ~1 long-lived ring, replaced as it ends
+					lifetime = 2,
 					size_start = 3.0,
 					flat = true,
 					orient = FLAT.orient,
 					speed = FLAT.speed,
 					spread = FLAT.spread,
 					rot = { 11, 37 },
-					rot_speed = { 8, 12 },
+					rot_speed = { 0, 0 },
 					att_offset = { 0, 0.8, 0 },
 					neon = false,
 					alpha_keys = SOFT(0.1, 0.1, 0.1), -- transparency: opaque thin RingThin rim in lifted navy-blue so it reads as a ring, not a wash
 				}
 			),
 			em("idle_veins", "SPARKS", "Sparkle4", "low", 0, 4000, 0.7, RAMP, "easeInOut", "pulse", {
-				rate = 5,
-				lifetime = 0.9,
+				rate = 2,
+				lifetime = 1.5,
 				size_start = 0.5,
 				rot = { 8, 52 },
 				rot_speed = { -40, 40 },
@@ -358,8 +358,8 @@ S02.beats = {
 				alpha_keys = SOFT(0.4, 0.25, 0.4),
 			}),
 			em("idle_dust", "SMOKE-DUST", "HardGlow", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
-				rate = 6,
-				lifetime = 0.8,
+				rate = 2.5,
+				lifetime = 1.5,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				squash = 0,
@@ -370,7 +370,7 @@ S02.beats = {
 			-- small dim cyan core: rate 2 x 2 s = 4 live, non-neon so overlaps never stack to white
 			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 4000, 0.9, { CYAN, MIDB, NAVY }, "linearOut", "snap", {
 				count = 1,
-				rate = 2,
+				rate = 0.5,
 				lifetime = 2.0,
 				size_start = 0.9,
 				att_offset = { 0, 1, 0 },
@@ -380,14 +380,14 @@ S02.beats = {
 			-- cyan veins in the cracked rock: flat Crack on the base ring
 			em("idle_cracks", "SPARKS", "Crack", "full", 0, 4000, 1.5, { CYAN, CYAN, MIDB }, "linearOut", "snap", {
 				count = 1,
-				rate = 2,
+				rate = 0.5,
 				lifetime = 2.0,
 				size_start = 1.5,
 				orient = FLAT.orient,
 				speed = FLAT.speed,
 				spread = FLAT.spread,
 				rot = { 11, 37 },
-				rot_speed = { 6, 10 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 0.9, 0 },
 				alpha_keys = SOFT(0.55, 0.5, 0.55),
 			}),
@@ -399,7 +399,7 @@ S02.beats = {
 		dur_ms = 200,
 		layers = {
 			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.45, RAMP, "linearOut", "linearOut", {
-				count = 8,
+				count = 4,
 				lifetime = 0.1,
 				speed_range = { 3, 6 },
 				shape = "Disc",
@@ -417,7 +417,7 @@ S02.beats = {
 				120,
 				3.0,
 				GLOWC,
-				{ att_offset = { 0, 1, 0 }, size_start = 1.2, lifetime = 0.12, count = 2 }
+				{ att_offset = { 0, 1, 0 }, size_start = 1.2, lifetime = 0.12, count = 1 }
 			),
 			flash("fire_flare", 70, 100, 2.4, { att_offset = { 0, 1, 0 } }),
 			light("fire_light", "full", 0, 150, 6.0, 1.0, "easeOut"),
@@ -453,9 +453,9 @@ S02.beats = {
 				}
 			),
 			em("flight_veins", "CORE", "Sparkle4", "full", 0, 300, 1.0, { CYAN, CYAN, CYAN }, "snap", "linearOut", {
-				count = 3,
-				rate = 36,
-				lifetime = 0.2,
+				count = 1,
+				rate = 18,
+				lifetime = 0.25,
 				size_start = 0.5,
 				locked_to_part = true,
 				rot = { 8, 52 },
@@ -463,8 +463,8 @@ S02.beats = {
 				alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.0, { CYAN, CYAN, MIDB }, "snap", "linearOut", {
-				count = 2,
-				rate = 40,
+				count = 1,
+				rate = 20,
 				lifetime = 0.3,
 				size_keys = { { 0, 2.8 }, { 1, 0.8 } },
 				locked_to_part = true,
@@ -482,8 +482,8 @@ S02.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 80,
-					lifetime = 0.15,
+					rate = 40,
+					lifetime = 0.2,
 					speed_range = { 1, 3 },
 					spread = 0,
 					squash = -0.8,
@@ -506,9 +506,9 @@ S02.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 2,
-					rate = 60,
-					lifetime = 0.35,
+					count = 1,
+					rate = 36,
+					lifetime = 0.4,
 					speed_range = { 0.2, 0.5 },
 					spread = 0,
 					squash = 0,
@@ -523,9 +523,9 @@ S02.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 7, 11, 0.9, 6.0, false),
-		heavy = hit("_heavy", 450, 1.35, 1.9, 1.4, { 9, 18 }, 10, 14, 0.8, 6.5, true),
-		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 10, 12, 1.0, 7.0, true),
+		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 4, 6, 0.9, 6.0, false),
+		heavy = hit("_heavy", 450, 1.35, 1.9, 1.4, { 9, 18 }, 5, 7, 0.8, 6.5, true),
+		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 5, 6, 1.0, 7.0, true),
 	},
 	ability = {
 		-- [1] telegraph (1000, on the activating die): double flat ring draws in, long + short ticks, motes converge, core flash.
@@ -589,8 +589,8 @@ S02.beats = {
 					}
 				),
 				em("tele_converge", "SPARKS", "HardGlow", "full", 200, 450, 0.8, RAMP, "linearOut", "linearOut", {
-					rate = 20,
-					lifetime = 0.3,
+					rate = 10,
+					lifetime = 0.45,
 					speed_range = { 4, 9 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -611,7 +611,7 @@ S02.beats = {
 			layers = {
 				flash("strike_flash", 0, 120, 5.0, { tex = "S02_Starburst2", att_offset = { 0, 0.8, 0 } }),
 				ring("strike_ring", "low", 0, 450, 2.0, 16, RIM, { att_offset = { 0, 0.6, 0 } }),
-				spikes("strike_sparks", "low", 0, 450, 18, 1.3, { 14, 30 }, 0.45, RAMP, { att_offset = { 0, 0.8, 0 } }),
+				spikes("strike_sparks", "low", 0, 450, 10, 1.3, { 14, 30 }, 0.6, RAMP, { att_offset = { 0, 0.8, 0 } }),
 				glow(
 					"strike_glow",
 					"full",
@@ -641,9 +641,9 @@ S02.beats = {
 			name = "drain",
 			dur_ms = 300,
 			layers = {
-				flash("drain_flash", 0, 250, 4.0, { att_offset = { 0, 0.8, 0 }, count = 2 }),
+				flash("drain_flash", 0, 250, 4.0, { att_offset = { 0, 0.8, 0 }, count = 1 }),
 				ring("drain_ring", "full", 0, 250, 1.0, 3.5, RIM, { att_offset = { 0, 0.6, 0 } }),
-				spikes("drain_spikes", "full", 0, 250, 4, 1.0, { 6, 12 }, 0.25, RAMP, { att_offset = { 0, 0.8, 0 } }),
+				spikes("drain_spikes", "full", 0, 250, 3, 1.0, { 6, 12 }, 0.25, RAMP, { att_offset = { 0, 0.8, 0 } }),
 				tx("drain_label", 120, 180, nil, CYAN, "enemy", 1.2),
 				light("drain_hit", "low", 0, 120, 4.0, 1.0, "easeOut", "enemy"),
 			},
@@ -680,8 +680,8 @@ S02.beats = {
 					{ count = 1, upright = true, att_offset = { 0, 0.3, 0 } }
 				),
 				em("cd_fill", "SPARKS", "HardGlow", "full", 0, 400, 0.4, RAMP, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.35,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 2, 4 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -703,12 +703,11 @@ S02.beats = {
 			},
 		},
 		loop = {
-			dur_ms = 1000,
+			dur_ms = 2000,
 			loop = true,
 			layers = {
-				em("cd_under_loop", "RING", "Wisp1", "low", 0, 1000, 3.2, { ROCK, NAVY, NAVY }, "linearOut", "snap", {
-					count = 1,
-					rate = 6,
+				em("cd_under_loop", "RING", "Wisp1", "low", 0, 2000, 3.2, { ROCK, NAVY, NAVY }, "linearOut", "snap", {
+					count = 1, -- one long-lived layer for the whole 2 s loop
 					lifetime = 2.0,
 					size_start = 2.4,
 					orient = FLAT.orient,
@@ -716,7 +715,7 @@ S02.beats = {
 					spread = FLAT.spread,
 					upright = true,
 					rot = { 11, 37 },
-					rot_speed = { 8, 12 },
+					rot_speed = { 0, 0 },
 					att_offset = { 0, 0.2, 0 },
 					neon = false,
 					alpha_keys = SOFT(0.5, 0.4, 0.5),
@@ -727,14 +726,13 @@ S02.beats = {
 					"RingThin",
 					"low",
 					0,
-					1000,
+					2000,
 					2.0,
 					{ CYAN, CYAN, MIDB },
 					"linearOut",
 					"snap",
 					{
 						count = 1,
-						rate = 6,
 						lifetime = 2.0,
 						size_start = 2.0,
 						orient = FLAT.orient,
@@ -746,9 +744,9 @@ S02.beats = {
 						alpha_keys = SOFT(0.45, 0.4, 0.45),
 					}
 				),
-				em("cd_fill_loop", "SPARKS", "HardGlow", "full", 0, 1000, 0.4, RAMP, "linearOut", "linearOut", {
-					rate = 13,
-					lifetime = 0.35,
+				em("cd_fill_loop", "SPARKS", "HardGlow", "full", 0, 2000, 0.4, RAMP, "linearOut", "linearOut", {
+					rate = 6,
+					lifetime = 0.5,
 					speed_range = { 2, 4 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -758,9 +756,8 @@ S02.beats = {
 					size_keys = { { 0, 0.4 }, { 1, 0.1 } },
 					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
 				}),
-				em("cd_core_loop", "GLOW", "SoftGlow", "full", 0, 1000, 1.8, GLOWC, "easeInOut", "pulse", {
+				em("cd_core_loop", "GLOW", "SoftGlow", "full", 0, 2000, 1.8, GLOWC, "easeInOut", "pulse", {
 					count = 1,
-					rate = 6,
 					lifetime = 2.0,
 					size_start = 1.2,
 					att_offset = { 0, 0.9, 0 },
@@ -797,11 +794,11 @@ S02.beats = {
 		dur_ms = 1400,
 		layers = {
 			ring("md_ring_in", "low", 0, 500, 3.5, 1.0, RIM, { att_offset = { 0, 1.0, 0 } }),
-			spikes("md_ticks", "full", 150, 350, 8, 0.9, { 6, 12 }, 0.4, RAMP, { att_offset = { 0, 1.0, 0 } }),
+			spikes("md_ticks", "full", 150, 350, 4, 0.9, { 6, 12 }, 0.6, RAMP, { att_offset = { 0, 1.0, 0 } }),
 			flash("md_flash", 500, 120, 4.5, { tex = "S02_Starburst2", att_offset = { 0, 1.0, 0 } }),
 			em("md_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 8,
-				lifetime = 0.8,
+				rate = 4,
+				lifetime = 1.4,
 				speed_range = { 0.5, 1.5 },
 				spread = 40,
 				emit_dir = "Top",
@@ -819,11 +816,11 @@ S02.beats = {
 		dur_ms = 550,
 		layers = {
 			ring("summon_stamp", "low", 0, 400, 0.8, 3.8, RIM, { att_offset = { 0, 0.8, 0 } }),
-			spikes("summon_ticks", "full", 150, 300, 8, 0.9, { 4, 8 }, 0.3, RAMP, { att_offset = { 0, 1.0, 0 } }),
+			spikes("summon_ticks", "full", 150, 300, 4, 0.9, { 4, 8 }, 0.45, RAMP, { att_offset = { 0, 1.0, 0 } }),
 			flash("summon_flash", 350, 150, 3.4, { tex = "S02_Starburst2", att_offset = { 0, 1.0, 0 } }),
 			em("summon_motes", "SPARKS", "HardGlow", "full", 0, 500, 0.5, RAMP, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.5,
+				count = 4,
+				lifetime = 0.7,
 				speed_range = { 2, 6 },
 				spread = 180,
 				squash = 0,

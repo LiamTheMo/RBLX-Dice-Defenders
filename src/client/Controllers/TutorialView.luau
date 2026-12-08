@@ -11,8 +11,6 @@ local UiKit = require(script.Parent.UiKit)
 -- short instruction. It lives in its own ScreenGui above the lobby (6) and the match Hud (7).
 local TutorialView = {}
 
-local SUMMONS = 4 -- dice the player must summon in the run
-local DUEL_GUIDE_LEVEL = 3 -- account level at which the first-1v1 guide starts (1v1 itself is open to everyone)
 local PAD = 6
 local OVER = 400 -- the blackout reaches past the screen edges, over the top bar inset
 local GOLD = Color3.fromRGB(255, 214, 64)
@@ -32,7 +30,7 @@ local function onScreen(obj: GuiObject): boolean
 	return o ~= nil and (not o:IsA("ScreenGui") or o.Enabled)
 end
 
--- find(name) -> GuiObject?: RollTile, PlayTile, QuestsTile, QuestClaim, RollMax, SoloButton, SummonButton (resolved by Lobby).
+-- find(name) -> GuiObject?: RollTile, PlayTile, QuestsTile, QuestClaim, RollMax, SoloButton, SummonButton, Roll1, BagRow, BagStats, MergePair (resolved by Lobby).
 function TutorialView.new(find, toast)
 	local gui = UiKit.make("ScreenGui", {
 		Name = "TutorialSpotlight",
@@ -98,8 +96,8 @@ function TutorialView.new(find, toast)
 	}, card)
 	local cardText = Parts.text(card, { Name = "Text", Size = UDim2.fromScale(1, 1), TextSize = 28 })
 
-	-- The finish screen: shown once when the Gift stage ends (First Steps claimed): the instruction card's skin in the middle of the
-	-- screen, "Tutorial Complete!" and the confetti on its right. A tap anywhere closes it, or it closes itself after DONE_SECONDS.
+	-- The finish screen: shown once when the Again stage ends (the goal wave of the second run): the instruction card's skin in the middle of the
+	-- screen, "You're ready!", a teaser line and the confetti on its right. A tap anywhere closes it, or it closes itself after DONE_SECONDS.
 	local done = UiKit.make("ScreenGui", {
 		Name = "TutorialDone",
 		ResetOnSpawn = false,
@@ -118,7 +116,10 @@ function TutorialView.new(find, toast)
 		Name = "Card",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(Parts.measure("Tutorial Complete!", 34) + 150, 68),
+		Size = UDim2.fromOffset(
+			math.min(Parts.measure("Come back daily for rewards. 1v1 unlocks at level 3!", 20) + 150, 640),
+			96
+		),
 		Radius = 14,
 		Active = true,
 		ZIndex = 2,
@@ -131,16 +132,20 @@ function TutorialView.new(find, toast)
 		Size = UDim2.fromOffset(62, 62),
 		ZIndex = 6,
 	}, doneCard)
-	Parts.text(
-		doneCard,
-		{
-			Name = "Text",
-			Position = UDim2.fromOffset(34, 0),
-			Size = UDim2.new(1, -34 - 54, 1, 0),
-			TextSize = 34,
-			Text = "Tutorial Complete!",
-		}
-	)
+	Parts.text(doneCard, {
+		Name = "Text",
+		Position = UDim2.fromOffset(34, 6),
+		Size = UDim2.new(1, -34 - 54, 0, 46),
+		TextSize = 34,
+		Text = "You're ready!",
+	})
+	Parts.text(doneCard, {
+		Name = "Teaser",
+		Position = UDim2.fromOffset(34, 52),
+		Size = UDim2.new(1, -34 - 54, 0, 38),
+		TextSize = 20,
+		Text = "Come back daily for rewards. 1v1 unlocks at level 3!",
+	})
 	UiKit.make("ImageLabel", {
 		BackgroundTransparency = 1,
 		Image = TutorialSprites.Confetti.Image,
@@ -160,12 +165,9 @@ function TutorialView.new(find, toast)
 	doneHit.Activated:Connect(function()
 		done.Enabled = false
 	end)
-	local lastStage
-	local spendShown, spendTaught = false, false -- the spend-your-MP prompt shows once per session
-	local duelGuide, duelSkipped = false, false -- a lobby guide after the tutorial (first own run, then first 1v1): shown until done or skipped (this session)
-	local firstGuide = false -- true while that guide is the first-own-run one
-
+	local lastStage -- the stage shown last frame: leaving "Again" for no tutorial at all is the finish
 	local busy = false
+	local statsTimer = false -- the Bag step's stats are on show and counting down
 	local render
 	local function request(name)
 		if busy then
@@ -173,14 +175,10 @@ function TutorialView.new(find, toast)
 		end
 		busy = true
 		task.spawn(function()
-			local ok, code = NetClient.Request("TutorialAction", name, "")
+			local ok = NetClient.Request("TutorialAction", name, "")
 			busy = false
 			if not ok then
-				toast(
-					if code == "ContinueCoop"
-						then "Your shared co-op run can keep going."
-						else "That tutorial action is unavailable right now."
-				)
+				toast("That tutorial action is unavailable right now.")
 			end
 		end)
 	end
@@ -195,11 +193,6 @@ function TutorialView.new(find, toast)
 	skipBtn.AnchorPoint, skipBtn.ZIndex, skipBtn.Visible = Vector2.new(0.5, 0), 5, false
 	skipBtn.Label.ZIndex = 6
 	skipBtn.Activated:Connect(function()
-		if duelGuide then
-			duelSkipped = true
-			render()
-			return
-		end
 		lastStage = nil -- skipping is not finishing: no congratulations
 		request("Skip")
 	end)
@@ -207,21 +200,43 @@ function TutorialView.new(find, toast)
 	local function placeCard(avoid: { number }?)
 		local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
 		local cw, ch = card.Size.X.Offset, card.Size.Y.Offset
+		local phone = H < UiKit.PHONE_H
+		local skipW = if phone then skipBtn.AbsoluteSize.X + 6 else 0
+		local cx = W / 2
 		local function hits(top: number): boolean
 			return avoid ~= nil
-				and W / 2 + cw / 2 > avoid[1]
-				and W / 2 - cw / 2 < avoid[3]
+				and cx + cw / 2 > avoid[1]
+				and cx - cw / 2 < avoid[3]
 				and top + ch > avoid[2]
 				and top < avoid[4]
 		end
-		local bottomTop = H * 0.8 - ch
-		if hits(bottomTop) and not hits(H * 0.2) then
-			card.AnchorPoint, card.Position = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.2)
+		local low = if phone then 0.74 else 0.8 -- phones: clear of the gold / gems row above the deck bar
+		local bottomTop = H * low - ch
+		local topAt = H * 0.2
+		if hits(bottomTop) and not hits(topAt) then
+			card.AnchorPoint, card.Position = Vector2.new(0.5, 0), UDim2.new(0, cx, 0.2, 0)
 		else
-			card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 0.8)
+			if avoid and hits(bottomTop) and phone then -- a tall target (a details panel): keep to the side of it, never over it
+				if avoid[1] >= cw + skipW + 12 then
+					cx = (avoid[1] - skipW) / 2
+				elseif W - avoid[3] >= cw + skipW + 12 then
+					cx = avoid[3] + (W - avoid[3] - skipW) / 2
+				end
+			end
+			card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.new(0, cx, low, 0)
 		end
-		local cardBottom = (if card.AnchorPoint.Y == 1 then H * 0.8 else H * 0.2 + ch)
-		skipBtn.Position = UDim2.fromOffset(W / 2, cardBottom + 8)
+		local cardBottom = (if card.AnchorPoint.Y == 1 then H * low else H * 0.2 + ch)
+		if phone then -- phones: a small SKIP beside the card, not a second row under it
+			local sh = skipBtn.AbsoluteSize.Y
+			skipBtn.AnchorPoint = Vector2.new(0, 0)
+			skipBtn.Position = UDim2.fromOffset(
+				math.min(cx + cw / 2 + 6, W - skipBtn.AbsoluteSize.X - 6),
+				cardBottom - ch + (ch - sh) / 2
+			)
+		else
+			skipBtn.AnchorPoint = Vector2.new(0.5, 0)
+			skipBtn.Position = UDim2.fromOffset(W / 2, cardBottom + 8)
+		end
 	end
 	local steps, plain -- what this frame shows: { {target, words} } or an instruction-only line
 	local conn
@@ -255,18 +270,22 @@ function TutorialView.new(find, toast)
 		local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
 		card.Visible = words ~= nil
 		skipBtn.Visible = card.Visible
-		local textSize = if phone then 20 else 28
-		local dieW = if phone then 36 else 52
+		local textSize = if phone then 17 else 28
+		local dieW = if phone then 30 else 52
 		if words and (cardText.Text ~= words or cardText.TextSize ~= textSize) then
 			cardText.Text = words
 			-- measured at the size it is drawn at, and never wider than the screen
-			card.Size =
-				UDim2.fromOffset(math.min(Parts.measure(words, textSize) + 56 + dieW, W - 24), if phone then 40 else 56)
+			card.Size = UDim2.fromOffset(
+				math.min(Parts.measure(words, textSize) + 56 + dieW, W - 24 - (if phone then 162 else 0)),
+				if phone then 34 else 56
+			)
 		end
 		cardText.Position, cardText.Size = UDim2.fromOffset(dieW / 2, 0), UDim2.new(1, -dieW / 2, 1, 0)
 		cardDie.Size = UDim2.fromOffset(dieW + 10, dieW + 10)
 		cardDie.Position = UDim2.new(0, dieW / 2 + 6, 0.5, 0)
 		cardText.TextSize = textSize
+		skipBtn.Size = if phone then UDim2.fromOffset(150, 30) else UDim2.fromOffset(210, 44)
+		skipBtn.Label.TextSize = if phone then 16 else 22
 		ring.Visible, arrow.Visible = target ~= nil, target ~= nil
 		hand.Visible = false
 		for _, d in dims do
@@ -295,8 +314,7 @@ function TutorialView.new(find, toast)
 			if target.Models then -- loop: press on die 1, drag to die 2, lift, rest
 				local function centre(i: number): Vector2
 					local r = target.Rects[i]
-					-- the rect is the die's base point; the model stands above it, so aim up at its body
-					return r.Position + r.Size / 2 - layer.AbsolutePosition - Vector2.new(0, r.Size.Y * 0.6)
+					return r.Position + r.Size / 2 - layer.AbsolutePosition -- DieRect is centred on the die's body
 				end
 				local a, b = centre(1), centre(2)
 				local t = os.clock() % 2.4
@@ -327,10 +345,8 @@ function TutorialView.new(find, toast)
 			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
 			p, s = target.Position - layer.AbsolutePosition, target.Size
 		else
-			local src = target:FindFirstAncestorOfClass("ScreenGui")
-			if src then -- same coordinate space as the target's own gui
-				gui.IgnoreGuiInset, gui.ScreenInsets = src.IgnoreGuiInset, src.ScreenInsets
-			end
+			-- always the full screen (a safe-area gui would leave the notch strips unblacked); Abs positions share one screen space
+			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
 			p, s = target.AbsolutePosition - layer.AbsolutePosition, target.AbsoluteSize
 		end
 		local x0, y0 = math.floor(p.X - PAD), math.floor(p.Y - PAD)
@@ -355,98 +371,120 @@ function TutorialView.new(find, toast)
 			arrow.Text, arrow.AnchorPoint = "▲", Vector2.new(0.5, 0)
 			arrow.Position = UDim2.fromOffset(cx, y1 + 4 + bob)
 		end
+		if typeof(target) == "table" and target.NoArrow then
+			arrow.Visible = false -- the ring alone: an arrow would sit on top of what is being shown
+		end
 	end)
+
+	-- The lobby steps of each stage, most urgent first: the first one whose button is on screen is shown (see the render loop).
+	-- { button, words, "any"? }: "any" is a tap-anywhere screen with no blackout.
+	local REVEAL = { "RollReveal", "Tap anywhere to continue", "any" }
+	local CONTINUE = { "ResultsContinue", "Nice! Here's your loot. Tap Continue." }
+	local LOBBY = {
+		Roll = {
+			REVEAL,
+			{ "RollMax", "Roll for your dice!" },
+			{ "RollTile", "Open the Roll menu." },
+		},
+		Run = {
+			REVEAL, -- the last roll's result first
+			{ "SoloButton", "Select Solo." },
+			{ "PlayTile", "Open the Play menu." },
+		},
+		Equip = {
+			CONTINUE,
+			{ "BagStats", "These are your new die's stats!" },
+			{ "BagRow", "Your new dice are equipped. Tap one!" },
+			{ "BagTile", "Open your Bag." },
+		},
+		Quest = {
+			CONTINUE,
+			REVEAL,
+			{ "QuestClaim", "Claim your reward!" },
+			{ "QuestsTile", "Open the Quests menu." },
+		},
+		Spend = {
+			REVEAL,
+			{ "Roll1", "Spend your Gems on another roll!" },
+			{ "RollTile", "Open the Roll menu." },
+		},
+		Again = {
+			REVEAL,
+			CONTINUE,
+			{ "SoloButton", "Try again with your new dice!" },
+			{ "PlayTile", "Try again with your new dice!" },
+		},
+	}
+	local WELCOME_S = 2 -- the opening line, before any spotlight
+	local CALLOUT_AT, CALLOUT_S = 6, 3 -- the lives line: this long after the first wave starts, for this long
+	local welcomeAt, waveAt -- when the welcome began / when the first wave of the guided run was first seen
+	local function renderIn(seconds: number)
+		task.delay(seconds + 0.05, function()
+			if gui.Parent then
+				render()
+			end
+		end)
+	end
 
 	function render()
 		local meta, snap = NetClient.LastMeta, NetClient.Last
 		local tutorial = meta and meta.Tutorial
 		local phase = snap and snap.Phase
 		steps, plain = nil, nil
+		if phase ~= "Playing" then
+			waveAt = nil
+		end
 		if not tutorial then
-			done.Enabled = done.Enabled or lastStage == "Gift"
+			done.Enabled = done.Enabled or lastStage == "Again" -- the goal wave of the second run ended the guide
 			lastStage = nil
-			local rating = meta and meta.Rating
-			firstGuide = not duelSkipped and phase == "Lobby" and snap ~= nil and (snap.RunsPlayed or 0) <= 1
-			duelGuide = firstGuide
-				or (
-					not duelSkipped
-					and phase == "Lobby"
-					and rating ~= nil
-					and (meta.Level or 1) >= DUEL_GUIDE_LEVEL
-					and rating.Wins + rating.Losses + rating.Draws == 0
-				)
-			skipBtn.Label.Text = if duelGuide then "SKIP" else "SKIP TUTORIAL"
-			if firstGuide then
-				steps = {
-					{ "SoloButton", "Tap Solo to start your own game!" },
-					{ "PlayTile", "Now start your own game! Open the Play menu." },
-				}
-			elseif duelGuide then
-				steps = {
-					{ "DuelFind", "Tap FIND MATCH to play your first 1v1!" },
-					{ "DuelTab", "1v1 is unlocked! Open the 1v1 tab" },
-					{ "PlayTile", "1v1 is unlocked! Open the Play menu." },
-				}
-			end
 			return
 		end
-		duelGuide = false
-		skipBtn.Label.Text = "SKIP TUTORIAL"
-		local stage = tutorial.Stage
-		lastStage = stage
+		lastStage = tutorial.Stage
 		if phase == "Lobby" or phase == "Ended" then
-			if stage == "Roll" then
-				steps = {
-					{ "RollReveal", "Tap anywhere to continue", "any" },
-					{ "ResultsContinue", "Tap Continue" },
-					{ "RollMax", `Roll for dice {tutorial.Rolls}/{tutorial.RollCount}` },
-					{ "RollTile", "Open the Roll menu." },
-				}
-			elseif stage == "Play" then
-				steps = {
-					{ "RollReveal", "Tap anywhere to continue", "any" },
-					{ "ResultsContinue", "Tap Continue" },
-					{ "SoloButton", "Select Solo" },
-					{ "PlayTile", "Open the Play menu." },
-				}
-			elseif stage == "Gift" then
-				steps = {
-					{ "ResultsContinue", "Tap Continue" },
-					{ "RollReveal", "Tap anywhere to continue", "any" }, -- the last roll's result first, then the Quests menu
-					{ "QuestClaim", "Claim your reward" },
-					{ "QuestsTile", "Open the Quests menu." },
-				}
+			if tutorial.Stage == "Roll" and tutorial.Rolls == 0 then
+				welcomeAt = welcomeAt or os.clock()
+				local left = welcomeAt + WELCOME_S - os.clock()
+				if left > 0 then
+					steps = { { false, "Welcome! Let's get your first dice." } }
+					renderIn(left)
+					return
+				end
 			end
+			if tutorial.Stage == "Equip" and find("BagStats") and not statsTimer then
+				statsTimer = true -- the stats are on show: a few seconds to read them, then on to the quest
+				task.delay(3, function()
+					statsTimer = false
+					local now = NetClient.LastMeta and NetClient.LastMeta.Tutorial
+					if now and now.Stage == "Equip" then
+						request("Equipped")
+					end
+				end)
+			end
+			steps = LOBBY[tutorial.Stage]
 		elseif phase == "Playing" then
-			if stage == "Play" then
-				local made = snap.Summons or 0
-				if made < SUMMONS then
-					steps = { { "SummonButton", `Summon dice {made}/{SUMMONS}` } }
+			if tutorial.Stage == "Run" and snap.TutorialRun == true then
+				-- the guided run (Match.Guide): the first wave is held until the dice are summoned and the first merge is done
+				local made, goal = snap.Summons or 0, tutorial.Summons
+				if made < goal then
+					steps = { { "SummonButton", `Tap SUMMON to fill your board! {made}/{goal}` } }
+				elseif (snap.Merges or 0) < 1 then
+					steps = { { "MergePair", "Merge two matching dice. Every merge buffs ALL your dice!" } }
 				else
-					local clear =
-						`Clear wave {math.min(snap.WavesCompleted or 0, tutorial.TargetWave)}/{tutorial.TargetWave}`
-					-- kills pay MP: new players left it unspent and stalled before wave 5, so point at Summon until they cannot afford one
-					local spend = snap.SummonCost ~= nil and (snap.MP or 0) >= snap.SummonCost and not spendTaught
-					if spend then
-						spendShown = true
-					elseif spendShown then
-						spendTaught = true -- once they have spent it down, never prompt again
-					end
-					steps = {}
-					if (snap.Merges or 0) < 1 and snap.PlayerCount == 1 then
-						table.insert(steps, { "MergePair", "Drag to merge two matching die" })
-					end
-					if spend then
-						table.insert(steps, { "SummonButton", "Kills give MP! Summon more dice" })
-					end
-					if #steps == 0 then
-						steps, plain = nil, clear
-					else
-						table.insert(steps, { false, clear })
+					plain = "Keep summoning and merging!"
+					if (snap.Wave or 0) >= 1 then -- a few seconds into the first wave: the hearts, once
+						waveAt = waveAt or os.clock()
+						local age = os.clock() - waveAt
+						if age < CALLOUT_AT then
+							renderIn(CALLOUT_AT - age)
+						elseif age < CALLOUT_AT + CALLOUT_S then
+							steps, plain = { { "Hearts", "Don't let enemies through!" } }, nil
+							renderIn(CALLOUT_AT + CALLOUT_S - age)
+						end
 					end
 				end
-			elseif stage == "Choose" then
-				request("Continue") -- the run just goes on; the gift unlocks when it ends
+			elseif tutorial.Stage == "Again" and snap.Mode ~= "Duel" then
+				local goal = tutorial.AgainWave
+				plain = `Reach wave {goal} for a bonus chest! ({math.min(snap.WavesCompleted or 0, goal)}/{goal})`
 			end
 		end
 	end

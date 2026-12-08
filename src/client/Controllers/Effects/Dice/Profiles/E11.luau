@@ -135,7 +135,7 @@ local function hit(sfx: string, k: number, shards: number, arcs: number)
 			neon = true,
 		}),
 		em("hit_wisps" .. sfx, "SMOKE-DUST", "Wisp1", "full", 120, 500, 2.4 * k, SOUL, "outCubic", "linearOut", {
-			count = 3,
+			count = 2,
 			lifetime = 0.5,
 			speed_range = { 0.6, 1.6 },
 			spread = 70,
@@ -212,16 +212,16 @@ E11.beats = {
 		loop = true,
 		layers = {
 			em("idle_rim_glow", "GLOW", "SoftGlow", "low", 0, 3000, 2.4, GLOWC, "easeOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.6,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("idle_soul_wisps", "SMOKE-DUST", "Wisp1", "low", 0, 3000, 1.1, SOUL, "outCubic", "linearOut", {
-				rate = 3,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.3, 0.8 },
 				spread = 40,
 				accel = { 0, 0.8, 0 },
@@ -242,8 +242,8 @@ E11.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 2,
-					lifetime = 0.5,
+					rate = 1,
+					lifetime = 1.2,
 					att_offset = { 0, 1, 0 },
 					speed_range = { 0.2, 0.6 },
 					spread = 180,
@@ -254,7 +254,7 @@ E11.beats = {
 			),
 			em("idle_ring", "RING", "RingDash", "full", 0, 3000, 5.6, RINGC, "snap", "linearOut", {
 				rate = 1.5,
-				lifetime = 1.8,
+				lifetime = 2,
 				flat = true,
 				att_offset = { 0, 0.4, 0 },
 				rot = { 20, 22 },
@@ -267,7 +267,7 @@ E11.beats = {
 		dur_ms = 190,
 		layers = {
 			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.7, GLOWC, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.1,
 				speed_range = { 4, 8 },
 				att_offset = { 0, 1, 0 },
@@ -302,8 +302,8 @@ E11.beats = {
 				"snap",
 				"linearOut",
 				{ -- fix13c: bright cream point head
-					rate = 40,
-					lifetime = 0.12,
+					rate = 16,
+					lifetime = 0.3,
 					locked_to_part = true,
 					squash = 0,
 					alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } }, -- fix13c; fix13b: smaller + dimmer so the head is jade not near-white; fix12: less over-exposed, reads teal not white
@@ -322,8 +322,8 @@ E11.beats = {
 				"snap",
 				"linearOut",
 				{
-					rate = 80,
-					lifetime = 0.28,
+					rate = 32,
+					lifetime = 0.7,
 					att_offset = { 0, 0, 1.72 }, -- 1.4*(0.85+0.375), fix13e squash -0.5
 					emit_dir = "Front",
 					speed_range = { 0.1, 0.4 },
@@ -348,8 +348,8 @@ E11.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 30, -- fix13g: overlapping short copies make one continuous smear
-					lifetime = 0.12,
+					rate = 12, -- fix13g: overlapping short copies make one continuous smear
+					lifetime = 0.3,
 					att_offset = { 0, 0, 0.2 }, -- crescent smear, curls one way, head on the core
 					emit_dir = "Back",
 					speed_range = { 0.1, 0.8 },
@@ -363,16 +363,16 @@ E11.beats = {
 			),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.2, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 18,
-				lifetime = 0.22,
+				rate = 8,
+				lifetime = 0.45,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("flight_wisp_tail", "SPARKS", "Wisp1", "full", 0, 400, 0.9, SOUL, "outCubic", "linearOut", {
-				count = 2,
-				rate = 40,
-				lifetime = 0.28,
+				count = 1,
+				rate = 16,
+				lifetime = 0.5,
 				speed_range = { 0.2, 0.8 },
 				spread = 40,
 				accel = { 0, 1.5, 0 },
@@ -383,9 +383,9 @@ E11.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 1, 5, 0),
-		heavy = hit("_heavy", 1.4, 8, 6),
-		boss = hit("_boss", 2.7, 11, 6),
+		normal = hit("", 1, 3, 0),
+		heavy = hit("_heavy", 1.4, 5, 4),
+		boss = hit("_boss", 2.7, 7, 4),
 	},
 	-- ability[1] = the 4th-hit chunk (DiceWiring plays "proc"); ability[2] = its windup (needs abilityIndex = 2, see notes)
 	ability = {
@@ -408,7 +408,7 @@ E11.beats = {
 					"easeOut",
 					"linearOut",
 					{
-						count = 2,
+						count = 1,
 						lifetime = 0.3,
 						alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 						neon = true,
@@ -421,7 +421,7 @@ E11.beats = {
 					neon = true,
 				}),
 				em("chunk_inner", "SPARKS", "Streak", "full", 40, 180, 1.8, HEAD, "linearOut", "linearOut", {
-					count = 6,
+					count = 4,
 					lifetime = 0.16,
 					speed_range = { 14, 28 },
 					spread = 48,
@@ -431,8 +431,8 @@ E11.beats = {
 					neon = true,
 				}),
 				em("chunk_tear", "SPARKS", "Streak", "full", 180, 400, 1.6, SHARD, "linearOut", "linearOut", {
-					count = 10,
-					lifetime = 0.3,
+					count = 6,
+					lifetime = 0.4,
 					speed_range = { 5, 12 },
 					spread = 70,
 					emit_dir = "Right",
@@ -458,7 +458,7 @@ E11.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 12,
+						count = 6,
 						lifetime = 0.25,
 						speed_range = { 5, 9 },
 						att_offset = { 0, 1, 0 },
@@ -470,8 +470,8 @@ E11.beats = {
 					}
 				),
 				em("windup_pulse", "GLOW", "SoftGlow", "low", 0, 250, 3.6, GLOWC, "outCubic", "linearOut", {
-					rate = 12,
-					lifetime = 0.25,
+					rate = 6,
+					lifetime = 0.4,
 					size_start = 1.2,
 					att_offset = { 0, 1, 0 },
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
@@ -490,8 +490,8 @@ E11.beats = {
 					"snap",
 					"linearOut",
 					{
-						rate = 12,
-						lifetime = 0.25,
+						rate = 6,
+						lifetime = 0.4,
 						flat = true,
 						att_offset = { 0, 0.4, 0 },
 						rot = { 20, 22 },
@@ -520,7 +520,7 @@ E11.beats = {
 					"backOut",
 					"decay",
 					{
-						count = 3,
+						count = 2,
 						lifetime = 0.25,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
@@ -528,7 +528,7 @@ E11.beats = {
 					}
 				),
 				em("status_pop_rays", "SPARKS", "Streak", "full", 0, 200, 2.2, HEAD, "linearOut", "linearOut", {
-					count = 8,
+					count = 5,
 					lifetime = 0.2,
 					speed_range = { 4, 8 },
 					spread = 55,
@@ -565,8 +565,8 @@ E11.beats = {
 					"snap",
 					"linearOut",
 					{
-						rate = 2,
-						lifetime = 1.4,
+						rate = 1.5,
+						lifetime = 2,
 						flat = true,
 						att_offset = { 0, 0.4, 0 },
 						rot = { 20, 22 },
@@ -575,8 +575,8 @@ E11.beats = {
 					}
 				),
 				em("status_lit_motes", "SPARKS", "HardGlow", "full", 0, 950, 0.8, SHARD, "linearOut", "linearOut", {
-					rate = 16,
-					lifetime = 0.5,
+					rate = 6,
+					lifetime = 0.8,
 					speed_range = { 0.5, 1.6 },
 					spread = 180,
 					att_offset = { 0, 0.6, 0 },
@@ -584,8 +584,8 @@ E11.beats = {
 					neon = true,
 				}),
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 950, 2.2, GLOWC, "outCubic", "linearOut", {
-					rate = 3,
-					lifetime = 1.4,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
@@ -621,7 +621,7 @@ E11.beats = {
 					neon = true,
 				}),
 				em("status_end_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, GLOWC, "easeOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.3,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
@@ -635,8 +635,8 @@ E11.beats = {
 		layers = {
 			-- soul swirl: a flat spinning Spiral, wisps rising out of it
 			em("merge_swirl", "RING", "Spiral", "low", 30, 620, 6, RINGC, "outCubic", "linearOut", {
-				rate = 6,
-				lifetime = 0.5,
+				rate = 3,
+				lifetime = 0.8,
 				flat = true,
 				att_offset = { 0, 1.4, 0 },
 				rot = { 20, 200 },
@@ -652,7 +652,7 @@ E11.beats = {
 				neon = true,
 			}),
 			em("merge_stars", "SPARKS", "HardGlow", "low", 0, 300, 0.8, SHARD, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.3,
 				speed_range = { 3, 7 },
 				spread = 180,
@@ -661,8 +661,8 @@ E11.beats = {
 				neon = true,
 			}),
 			em("merge_motes", "SPARKS", "Wisp1", "full", 80, 570, 1.0, SOUL, "outCubic", "linearOut", {
-				count = 8,
-				lifetime = 0.6,
+				count = 5,
+				lifetime = 0.9,
 				speed_range = { 1, 3 },
 				spread = 180,
 				accel = { 0, 2, 0 },
@@ -713,8 +713,8 @@ E11.beats = {
 				}
 			),
 			em("summon_ground_sparks", "SPARKS", "Streak", "low", 0, 200, 1.6, SHARD, "linearOut", "linearOut", {
-				count = 12,
-				lifetime = 0.2,
+				count = 7,
+				lifetime = 0.3,
 				speed_range = { 3, 8 },
 				spread = 75,
 				emit_dir = "Top",
@@ -731,8 +731,8 @@ E11.beats = {
 				neon = true,
 			}),
 			em("summon_wisps", "SMOKE-DUST", "Wisp1", "full", 60, 340, 1.4, SOUL, "outCubic", "linearOut", {
-				count = 4,
-				lifetime = 0.4,
+				count = 3,
+				lifetime = 0.6,
 				speed_range = { 0.6, 1.6 },
 				spread = 80,
 				accel = { 0, 1.5, 0 },

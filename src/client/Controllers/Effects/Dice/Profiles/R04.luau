@@ -173,8 +173,8 @@ R04.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.4, RAMP, "linearOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2.4, -- flat: a slow lime halo, no growth
 				flat = true,
 				att_offset = { 0, 1, 0 },
@@ -182,8 +182,8 @@ R04.beats = {
 				neon = true,
 			}),
 			em("idle_drips", "SPARKS", "HardGlow", "low", 0, 2400, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 3,
-				lifetime = 0.8,
+				rate = 1.5,
+				lifetime = 1.2,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				accel = { 0, -12, 0 }, -- drips off the top-face rim
@@ -194,8 +194,8 @@ R04.beats = {
 				neon = true,
 			}),
 			bubbles("idle_bubbles", "full", 0, 2400, 0.9, 0, {
-				rate = 2,
-				lifetime = 1.4,
+				rate = 1,
+				lifetime = 2,
 				speed_range = { 0.3, 0.8 },
 				spread = 40,
 				accel = { 0, 1.5, 0 },
@@ -257,9 +257,9 @@ R04.beats = {
 		layers = {
 			em("fly_core", "CORE", "HardGlow", "low", 0, 200, 3.4, RAMP, "snap", "linearOut", {
 				count = 1,
-				rate = 50,
+				rate = 25,
 				size_start = 3.1, -- fix13c: bigger orb (sheet 0.8 stud)
-				lifetime = 0.12,
+				lifetime = 0.25,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
@@ -267,8 +267,8 @@ R04.beats = {
 			}),
 			em("fly_glow", "SPARKS", "SoftGlow", "full", 0, 200, 3.0, RAMP, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.15,
+				rate = 20,
+				lifetime = 0.3,
 				locked_to_part = true,
 				alpha_keys = ALPHA_GLOW,
 				neon = true,
@@ -277,8 +277,8 @@ R04.beats = {
 			em("fly_trail", "SPARKS", "R04_Smear4", "low", 0, 200, 3.4, { BODY, BODY, DARK }, "snap", "linearOut", {
 				count = 1,
 				size_keys = { { 0, 3.0 }, { 1, 2.0 } }, -- fix13e: Smear4 sprite, touches the orb
-				rate = 50,
-				lifetime = 0.35,
+				rate = 25,
+				lifetime = 0.6,
 				locked_to_part = true,
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 },
@@ -292,8 +292,8 @@ R04.beats = {
 			}),
 			drops("fly_drops", "full", 0, 200, 2.4, 0, {
 				count = 1,
-				rate = 42,
-				lifetime = 0.4,
+				rate = 18,
+				lifetime = 0.6,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 1, 2 },
@@ -302,8 +302,8 @@ R04.beats = {
 			}),
 			bubbles("fly_bubbles", "full", 0, 200, 0.8, 0, {
 				count = 1,
-				rate = 12,
-				lifetime = 0.25,
+				rate = 6,
+				lifetime = 0.45,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 0.5, 2 },
@@ -313,9 +313,9 @@ R04.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 600, 1, 1, 8, 4, 5), -- splat 1 (schema forbids count 0 without rate)
-		heavy = hit("_heavy", 650, 1.4, 2, 11, 5, 6),
-		boss = hit("_boss", 700, 1.8, 3, 14, 6, 8),
+		normal = hit("", 600, 1, 1, 4, 2, 3), -- splat 1 (schema forbids count 0 without rate)
+		heavy = hit("_heavy", 650, 1.4, 2, 6, 3, 3),
+		boss = hit("_boss", 700, 1.8, 3, 7, 3, 4),
 	},
 	ability = {
 		{
@@ -324,7 +324,7 @@ R04.beats = {
 			name = "spread",
 			dur_ms = 800,
 			layers = {
-				bubbles("spr_swell", "full", 0, 200, 1.4, 4, {
+				bubbles("spr_swell", "full", 0, 200, 1.4, 2, {
 					role = "CORE",
 					lifetime = 0.3,
 					speed_range = { 0.5, 1.5 },
@@ -341,7 +341,7 @@ R04.beats = {
 					neon = false,
 				}),
 				em("spr_puff", "SMOKE-DUST", "Wisp2", "full", 200, 200, 6.0, SMOKE, "outCubic", "linearOut", {
-					count = 5,
+					count = 3,
 					lifetime = 0.3,
 					speed_range = { 0.5, 2 },
 					spread = 180,
@@ -365,9 +365,9 @@ R04.beats = {
 					count = 0,
 				},
 				em("spr_glow", "GLOW", "SoftGlow", "full", 0, 400, 3.0, RAMP, "easeOut", "linearOut", {
-					count = 2,
-					rate = 4,
-					lifetime = 0.3,
+					count = 1,
+					rate = 2,
+					lifetime = 0.4,
 					size_start = 1.4,
 					att_offset = { 0, 1, 0 },
 					alpha_keys = ALPHA_GLOW,
@@ -381,7 +381,7 @@ R04.beats = {
 			dur_ms = 300,
 			layers = {
 				em("stk_glow", "GLOW", "SoftGlow", "low", 0, 100, 2.2, RAMP, "easeOut", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.15,
 					size_start = 1.0,
 					att_offset = { 0, 1.2, 0 },
@@ -402,7 +402,7 @@ R04.beats = {
 					160,
 					140,
 					0.5,
-					4,
+					2,
 					{ lifetime = 0.25, speed_range = { 2, 5 }, att_offset = { 0, 1.4, 0 } }
 				),
 			},
@@ -414,7 +414,7 @@ R04.beats = {
 		start = {
 			dur_ms = 300,
 			layers = {
-				bubbles("st_start_bubbles", "low", 0, 200, 1.0, 3, {
+				bubbles("st_start_bubbles", "low", 0, 200, 1.0, 2, {
 					lifetime = 0.5,
 					speed_range = { 0.3, 0.8 },
 					spread = 60,
@@ -422,14 +422,14 @@ R04.beats = {
 					accel = { 0, 1, 0 },
 				}),
 				em("st_start_ring", "GLOW", "SoftGlow", "low", 0, 250, 2.4, RAMP, "outCubic", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.3,
 					size_start = 1.0,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = ALPHA_GLOW,
 					neon = true,
 				}),
-				drops("st_start_drips", "full", 0, 250, 0.45, 4, {
+				drops("st_start_drips", "full", 0, 250, 0.45, 2, {
 					lifetime = 0.5,
 					speed_range = { 0.5, 1.5 },
 					att_offset = { 0, 1.4, 0 },
@@ -442,8 +442,8 @@ R04.beats = {
 			layers = {
 				-- the bubble cluster: bubbles forming above the enemy and rising/popping (replaces the bobbing meshes)
 				bubbles("st_loop_bob", "low", 0, 1000, 1.0, 0, {
-					rate = 4,
-					lifetime = 0.9,
+					rate = 2,
+					lifetime = 1.4,
 					speed_range = { 0.2, 0.7 },
 					spread = 50,
 					accel = { 0, 1.2, 0 },
@@ -452,15 +452,15 @@ R04.beats = {
 					alpha_keys = { { 0, 0.45 }, { 0.5, 0.35 }, { 1, 1 } },
 				}),
 				drops("st_loop_drips", "low", 0, 1000, 0.45, 0, {
-					rate = 4,
-					lifetime = 0.8,
+					rate = 1.5,
+					lifetime = 1.2,
 					speed_range = { 0.2, 0.6 },
 					att_offset = { 0, 1.4, 0 },
 					accel = { 0, -12, 0 },
 				}),
 				em("st_loop_glow", "GLOW", "SoftGlow", "full", 0, 1000, 2.2, RAMP, "outCubic", "linearOut", {
-					rate = 3,
-					lifetime = 0.8,
+					rate = 1.5,
+					lifetime = 1.5,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
@@ -471,19 +471,19 @@ R04.beats = {
 		stop = {
 			dur_ms = 250,
 			layers = {
-				bubbles("st_end_pop", "low", 0, 200, 1.2, 4, {
+				bubbles("st_end_pop", "low", 0, 200, 1.2, 2, {
 					lifetime = 0.3,
 					speed_range = { 0.5, 1.5 },
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0 }, { 0.6, 0.35 }, { 1, 1 } },
 				}),
-				drops("st_end_drips", "low", 0, 200, 0.45, 6, {
+				drops("st_end_drips", "low", 0, 200, 0.45, 3, {
 					lifetime = 0.25,
 					speed_range = { 2, 5 },
 					att_offset = { 0, 0.9, 0 },
 				}),
 				em("st_end_glow", "GLOW", "SoftGlow", "full", 0, 200, 1.6, RAMP, "easeOut", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.25,
 					size_start = 1.0,
 					att_offset = { 0, 0.9, 0 },
@@ -512,8 +512,8 @@ R04.beats = {
 				neon = true,
 			}),
 			em("mrg_stars", "SPARKS", "Star4", "low", 0, 350, 1.2, RAMP, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.4,
 				speed_range = { 3, 7 },
 				spread = 180,
 				att_offset = { 0, 1.4, 0 },
@@ -523,8 +523,8 @@ R04.beats = {
 			}),
 			-- 8 glossy bubbles rising off the die, one per ~60 ms (study mrg_motes)
 			bubbles("mrg_motes", "full", 0, 500, 1.0, 0, {
-				rate = 16,
-				lifetime = 0.5,
+				rate = 8,
+				lifetime = 0.7,
 				speed_range = { 1, 3 },
 				spread = 60,
 				emit_dir = "Top",
@@ -570,7 +570,7 @@ R04.beats = {
 				200,
 				250,
 				0.7,
-				6,
+				3,
 				{ lifetime = 0.3, speed_range = { 3, 8 }, att_offset = { 0, 1, 0 } }
 			),
 			em("sum_glow", "GLOW", "SoftGlow", "full", 200, 250, 3.0, RAMP, "easeOut", "linearOut", {
@@ -600,8 +600,9 @@ local function stackRow(n: number, boss: boolean)
 		table.insert(
 			layers,
 			bubbles(("stk%d_b%d%s"):format(n, i, sfx), if i <= 2 then "low" else "full", 0, 1000, 1.0 * k, 1, {
-				rate = 3,
-				lifetime = 1.0,
+				count = 1,
+				rate = 0.5,
+				lifetime = 2,
 				speed_range = { 0.1, 0.3 },
 				spread = 20,
 				accel = { 0, 0.4, 0 },
@@ -615,8 +616,8 @@ local function stackRow(n: number, boss: boolean)
 		layers,
 		em(("stk%d_glow%s"):format(n, sfx), "GLOW", "SoftGlow", "full", 0, 1000, 2.2, RAMP, "outCubic", "linearOut", {
 			count = 1,
-			rate = 3,
-			lifetime = 0.8,
+			rate = 1.5,
+			lifetime = 1.5,
 			size_start = 1.4,
 			att_offset = { 0, 0.9, 0 },
 			alpha_keys = if boss
@@ -634,14 +635,14 @@ local function stackPop(n: number)
 		name = ("pop%d"):format(n),
 		dur_ms = 300,
 		layers = {
-			bubbles(("pop%d_pop"):format(n), "low", 0, 200, 1.2, 3, {
+			bubbles(("pop%d_pop"):format(n), "low", 0, 200, 1.2, 2, {
 				lifetime = 0.3,
 				speed_range = { 0.5, 1.5 },
 				att_offset = at,
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
 			}),
 			em(("pop%d_glow"):format(n), "GLOW", "SoftGlow", "low", 0, 200, 1.6, RAMP, "easeOut", "linearOut", {
-				count = 2,
+				count = 1,
 				lifetime = 0.25,
 				size_start = 1.0,
 				att_offset = at,
@@ -654,7 +655,7 @@ local function stackPop(n: number)
 				0,
 				250,
 				0.45,
-				4,
+				2,
 				{ lifetime = 0.25, speed_range = { 2, 5 }, att_offset = at }
 			),
 		},

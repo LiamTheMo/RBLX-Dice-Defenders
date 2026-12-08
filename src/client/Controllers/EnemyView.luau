@@ -20,6 +20,7 @@ local RareFx = require(script.Parent.Effects.NewDice.RareFx)
 local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local EpicCues = require(script.Parent.Effects.NewDice.EpicCues)
 local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
+local BossAura = require(script.Parent.Effects.BossAura.BossAura)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 local EnemyView = {}
@@ -62,6 +63,7 @@ local function remove(id: number)
 	local e = enemies[id]
 	if e then
 		RareFx.ClearEnemy(e) -- hex marks back to the pool
+		BossAura.Release(e) -- fades out in the world before the part goes
 		Projectiles.CancelTarget(e.part) -- shots still in the air at a gone enemy vanish with it
 		e.part:Destroy()
 		enemies[id] = nil
@@ -169,6 +171,7 @@ local function spawn(record)
 		lift = size / 2,
 		rig = rig,
 		variant = record.Variant,
+		special = record.Special == true, -- this boss drops a Mythic die when its wave is cleared
 		kind = record.Kind,
 		seat = record.Seat,
 		playerCount = record.Arena or record.PlayerCount, -- the layout arena key
@@ -179,6 +182,9 @@ local function spawn(record)
 	local e = enemies[record.Id]
 	if e.born then
 		setScale(e, MIN_SCALE)
+	end
+	if rig and record.Kind == "Boss" then
+		BossAura.Attach(e, record.Variant, e.special)
 	end
 end
 
@@ -363,6 +369,7 @@ end
 local function onFrame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	local still = SettingsLogic.get("reducedMotion")
+	local camera = workspace.CurrentCamera
 	for id, e in enemies do
 		if #e.flying > 0 then
 			settle(id, e, now)
@@ -386,6 +393,9 @@ local function onFrame(dt: number)
 			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
 			local override = if e.ability and not still then BossAbilityPlayer.Pose(e, now) else nil
 			EnemyRig.Step(e.rig, dist, p, ahead, still, override)
+			if camera then
+				BossAura.Step(e, os.clock(), camera.CFrame.Position)
+			end
 		end
 	end
 	local clock = os.clock()
@@ -405,6 +415,7 @@ local function onFrame(dt: number)
 end
 
 local function clearEffects()
+	BossAura.ClearAll()
 	Projectiles.Clear()
 	LegendaryFx.Clear()
 	MythicSecretFx.Clear()

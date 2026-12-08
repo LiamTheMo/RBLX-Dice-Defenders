@@ -57,13 +57,18 @@ One-time onboarding (`Analytics.Onboard`, step number = list position; forward o
 | Step | Name | Fires in | Condition |
 |---|---|---|---|
 | 1 | Joined | ProfileService, once the profile is attached | `profile.Tutorial ~= nil and Stage ~= "Done"` (new or mid-tutorial players only) |
-| 2 | FirstRoll | TutorialService.handle, action `Roll` ok | `#profile.Tutorial.Rolls == 1` (or the Roll stage's first draw) |
-| 3 | StarterDiceDone | TutorialService.handle, `Roll` ok | `profile.Tutorial.Stage == "Play"` now (all 5 starters drawn) |
-| 4 | FirstMatchStarted | MatchService.startMatch success | `Tutorial.Stage == "Play"` |
-| 5 | Wave5 | MatchService.tick (next to `Tutorial.ReachWave`) | Stage `Play` and `match.wavesCompleted >= 5` |
-| 6 | Wave10 | MatchService tick, where `Tutorial.ReachWave` returned true | Stage became `Choose` |
-| 7 | RewardReady | MatchService tick and TutorialService.handle `End`/`Continue` ok (`Analytics.TutorialRewardReady`) | `Tutorial.Finish` true: the gameplay is done, the First Steps reward is unclaimed |
-| 8 | QuestClaimed | MatchService.handleClaimQuest where `Tutorial.Claimed` is true (also sent right after step 7 when the reward was already claimed) | Stage became `Done`: the tutorial ends at the claim |
+| 2 | FirstRoll | TutorialService.handle, `Roll`/`RollAll` ok | first tutorial roll |
+| 3 | RollDone | TutorialService.handle | the last first roll |
+| 4 | RunStarted | MatchService.startMatch | the guided first run began (Solo pressed in the lobby) |
+| 5 | FirstSummon | MatchService.handleSummon ok | tutorial run |
+| 6 | BoardFull | MatchService.handleSummon ok | tutorial run, `Balance.Tutorial.Summons` dice summoned |
+| 7 | Merged | MatchService.handleMerge ok | the first merge, which starts the held first wave |
+| 8 | RunEnded | MatchService.settle | the guided run ended (`Balance.Tutorial.EndWave` waves cleared) |
+| 9 | BagOpened | TutorialService.handle, `Equipped` ok | a rolled die was looked at in the Bag |
+| 10 | QuestClaimed | MatchService.handleClaimQuest | First Steps claimed |
+| 11 | Spent | MatchService.handleRoll | the quest Gems went into a real roll |
+| 12 | AgainStarted | MatchService.startMatch | the second run (a normal Solo run with a goal wave) began |
+| 13 | Finished | MatchService.tickRoom | the goal wave was reached: bonus chest paid, the tutorial ends |
 
 No spawn, countdown or teleport steps (engine lifecycle, drop-off ~0).
 
@@ -117,7 +122,7 @@ Opening the shop and the Roll menu are pure client UI. Add ONE `Telemetry` remot
   Log at apply time even when the save failed (the grant happened); `Purchase` also dedupes on PurchaseId, so a later retry
   cannot log twice. A receipt whose grant failed with Overflow (id absent) logs nothing.
 - Ordering inside MatchService.settle: take Snap before `Quests.SettleRun` / `DuelSettle.Run`, Settle after the call.
-  Tutorial.ReachWave and Tutorial.Finish do not move currencies. A duel `skipPlayer` or missing profile logs nothing.
+  The tutorial stage moves in Rules/Tutorial do not move currencies themselves (the quest claim and the goal-wave chest settle through Analytics.Settle). A duel `skipPlayer` or missing profile logs nothing.
 - Same trigger, one primary event: purchases are Economy only (no custom "BundlePurchased"); matches are Funnel only plus
   the one RunWaves value event; tutorial milestones are Onboarding steps (the P10 gift currency is E3, a different fact).
 - Onboarding steps go forward only and once per server session. Do not backfill steps for returning players; Roblox

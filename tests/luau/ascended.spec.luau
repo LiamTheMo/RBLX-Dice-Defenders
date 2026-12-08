@@ -110,38 +110,41 @@ test("fill bonuses keep growing past wave 80, so the four together out-scale the
 	expect(near(hit(state, 2, "Grunt"), 1400), "unchanged before the growth wave")
 end)
 
-test("Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op every merge gives every die its Gavel damage and speed for good (cap 100)", function()
-	local state = duel()
-	place(state, 1, "M03")
-	fill(state.partner, { 1, 2, 3 }, "C01")
-	Abilities.Merge(state, 1, 1, 10, "M03")
-	local locked = 0
-	for cell = 1, 3 do
-		local die = state.partner.board[cell]
-		if die.lockedUntil then
-			locked += 1
-			expectEq(die.lockedUntil, 15, "locked for 5 s")
+test(
+	"Gavel in a Duel locks 2 opponent dice for 5 s; in Co-op every merge gives every die its Gavel damage and speed for good (cap 100)",
+	function()
+		local state = duel()
+		place(state, 1, "M03")
+		fill(state.partner, { 1, 2, 3 }, "C01")
+		Abilities.Merge(state, 1, 1, 10, "M03")
+		local locked = 0
+		for cell = 1, 3 do
+			local die = state.partner.board[cell]
+			if die.lockedUntil then
+				locked += 1
+				expectEq(die.lockedUntil, 15, "locked for 5 s")
+			end
 		end
-	end
-	expectEq(locked, 2, "exactly 2 locked")
-	expectEq(state.board[1].lockedUntil, nil, "the owner's board is untouched")
+		expectEq(locked, 2, "exactly 2 locked")
+		expectEq(state.board[1].lockedUntil, nil, "the owner's board is untouched")
 
-	local coop = solo()
-	place(coop, 1, "M03")
-	place(coop, 2, "C01")
-	coop.lastNow = 10
-	Abilities.Merge(coop, 1, 1, 10, "M03")
-	local gv = Dice.Types.M03.gavel
-	expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.coopBonus)), "one stack of damage")
-	expectEq(Abilities.Speed(coop.board[2], 12, coop, 2), gv.coopSpeed, "one stack of attack speed")
-	coop.lastNow = 500
-	expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.coopBonus)), "no expiry")
-	for _ = 1, 150 do
+		local coop = solo()
+		place(coop, 1, "M03")
+		place(coop, 2, "C01")
+		coop.lastNow = 10
 		Abilities.Merge(coop, 1, 1, 10, "M03")
+		local gv = Dice.Types.M03.gavel
+		expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.coopBonus)), "one stack of damage")
+		expectEq(Abilities.Speed(coop.board[2], 12, coop, 2), gv.coopSpeed, "one stack of attack speed")
+		coop.lastNow = 500
+		expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.coopBonus)), "no expiry")
+		for _ = 1, 150 do
+			Abilities.Merge(coop, 1, 1, 10, "M03")
+		end
+		expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.cap * gv.coopBonus)), "capped at 100 merges")
+		expect(near(Abilities.Speed(coop.board[2], 600, coop, 2), gv.cap * gv.coopSpeed), "capped speed")
 	end
-	expect(near(hit(coop, 2, "Grunt"), 1000 * (1 + gv.cap * gv.coopBonus)), "capped at 100 merges")
-	expect(near(Abilities.Speed(coop.board[2], 600, coop, 2), gv.cap * gv.coopSpeed), "capped speed")
-end)
+)
 
 test("a timed lock stops the die and clears itself", function()
 	local state = duel()
@@ -214,7 +217,7 @@ test("Marauder: Duel sends 6 Grunts into the opponent's lane; Co-op pays 2 Summo
 	expectEq(coop.mp - before, 2 * Formulas.SummonCost(coop.summons), "two Summons' worth")
 end)
 
-test("the boss Mythic drops only past wave 50, at 0.1% rising 0.01% a wave to 1%", function()
+test("the boss Mythic can drop at any boss wave: flat 0.1% before 51, then +0.01% a wave to 1%", function()
 	local rng = Quests.Rng
 	local function drop(roll, wave, boss)
 		Quests.Rng = {
@@ -226,7 +229,9 @@ test("the boss Mythic drops only past wave 50, at 0.1% rising 0.01% a wave to 1%
 		Quests.Rng = rng
 		return id
 	end
-	expectEq(drop(0, 50, "CursedKing"), nil, "wave 50: not yet")
+	expectEq(drop(0, 4, "CursedKing"), "M03", "the very first boss can drop")
+	expectEq(drop(0.0009, 50, "CursedKing"), "M03", "wave 50: flat 0.1%")
+	expectEq(drop(0.0011, 50, "CursedKing"), nil, "0.11% misses the flat 0.1%")
 	expectEq(drop(0, 51, "CursedKing"), "M03", "wave 51 can drop")
 	expectEq(drop(0.0011, 51, "CursedKing"), nil, "0.11% misses the 0.1%")
 	expectEq(drop(0.0098, 140, "CourtJester"), "M04", "0.99% hits at wave 140")

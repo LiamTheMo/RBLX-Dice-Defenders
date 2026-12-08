@@ -134,7 +134,7 @@ local function hit(sfx: string, k: number, sparks: number)
 				"linearOut",
 				{
 					count = sparks,
-					lifetime = 0.3,
+					lifetime = 0.5,
 					speed_range = { 4, 8 }, -- sheet: a few small embers, not long spokes
 					spread = 180,
 					drag = 4,
@@ -158,8 +158,8 @@ C07.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.2, { CORE, ARC, AMBER }, "easeOut", "snap", {
-				rate = 2.5,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_keys = { { 0, 1.8 }, { 0.5, 2.4 }, { 1, 1.8 } },
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.2 }, { 1, 1 } },
@@ -172,15 +172,15 @@ C07.beats = {
 		dur_ms = 240,
 		layers = {
 			em("fire_gather", "GLOW", "SoftGlow", "low", 0, 80, 1.8, HALO, "snap", "linearOut", {
-				count = 2,
-				lifetime = 0.08,
+				count = 1,
+				lifetime = 0.1,
 				size_keys = { { 0, 1.8 }, { 1, 0.4 } },
 				alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("fire_muzzle", "CORE", "HardGlow", "low", 150, 80, 2.4, { FLASH, CORE, ARC }, "snap", "linearOut", {
-				count = 2,
-				lifetime = 0.08,
+				count = 1,
+				lifetime = 0.1,
 				size_keys = { { 0, 1.2 }, { 0.4, 2.4 }, { 1, 0.5 } },
 				alpha_keys = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
 				neon = true,
@@ -196,8 +196,8 @@ C07.beats = {
 			-- the smear was a kind=trail ribbon (flat hard bar): now a soft Streak emitter
 			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { CORE, CORE, CORE }, "snap", "linearOut", {
 				count = 1,
-				rate = 30,
-				lifetime = 0.12,
+				rate = 0,
+				lifetime = 0.15,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 0.15 } },
@@ -206,7 +206,7 @@ C07.beats = {
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 150, 3.4, HALO, "snap", "linearOut", {
 				size_keys = { { 0, 3.2 }, { 1, 3.2 } },
 				count = 1,
-				rate = 25,
+				rate = 0,
 				lifetime = 0.15,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.6 }, { 0.6, 0.65 }, { 1, 0.7 } },
@@ -226,7 +226,7 @@ C07.beats = {
 				{
 					size_keys = { { 0, 2.6 }, { 1, 2.6 } }, -- r13b: constant width
 					count = 1,
-					rate = 60,
+					rate = 0,
 					lifetime = 0.2,
 					locked_to_part = true,
 					att_offset = { 0, 0, 2.69 },
@@ -243,9 +243,9 @@ C07.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 1, 4),
-		heavy = hit("_heavy", 1.3, 6),
-		boss = hit("_boss", 1.6, 8),
+		normal = hit("", 1, 2),
+		heavy = hit("_heavy", 1.3, 3),
+		boss = hit("_boss", 1.6, 4),
 	},
 	ability = {
 		{
@@ -301,8 +301,8 @@ C07.beats = {
 			dur_ms = 240,
 			layers = {
 				em("fs_gather", "GLOW", "SoftGlow", "low", 0, 120, 2.4, { ARC, ARC, AMBER }, "snap", "linearOut", {
-					count = 3,
-					lifetime = 0.1,
+					count = 1,
+					lifetime = 0.12,
 					size_keys = { { 0, 2.4 }, { 1, 0.5 } },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
 					neon = true,
@@ -315,8 +315,8 @@ C07.beats = {
 					neon = true,
 				}),
 				em("fs_motes", "SPARKS", "CometHead", "full", 0, 200, 1.4, SPARK, "linearOut", "linearOut", {
-					count = 5,
-					lifetime = 0.2,
+					count = 3,
+					lifetime = 0.35,
 					speed_range = { 4, 9 },
 					spread = 180,
 					drag = 3,
@@ -352,8 +352,8 @@ C07.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 6, 10 },
 					spread = 180,
 					att_offset = { 0, 1.4, 0 },
@@ -367,8 +367,8 @@ C07.beats = {
 		dur_ms = 400,
 		layers = {
 			em("summon_core", "FLASH", "SoftGlow", "low", 0, 100, 3.0, { FLASH, CORE, ARC }, "snap", "linearOut", {
-				count = 2,
-				lifetime = 0.1,
+				count = 1,
+				lifetime = 0.12,
 				size_keys = { { 0, 2.4 }, { 1, 1.0 } },
 				alpha_keys = { { 0, 0.05 }, { 0.5, 0.2 }, { 1, 1 } },
 				neon = true,
@@ -385,8 +385,8 @@ C07.beats = {
 				"outCubic",
 				"linearOut",
 				{
-					count = 3,
-					lifetime = 0.3,
+					count = 2,
+					lifetime = 0.5,
 					speed_range = { 1, 3 },
 					spread = 180,
 					att_offset = { 0, 0.5, 0 },
@@ -396,8 +396,8 @@ C07.beats = {
 				}
 			),
 			em("summon_sparks", "SPARKS", "Ember", "low", 0, 400, 1.5, SPARK, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.6,
 				speed_range = { 4, 8 },
 				spread = 40,
 				emit_dir = "Top",

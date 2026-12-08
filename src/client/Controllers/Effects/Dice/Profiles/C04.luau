@@ -186,7 +186,7 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 				"linearOut",
 				{
 					count = sparks,
-					lifetime = 0.2, -- sheet: 0-200 ms
+					lifetime = 0.3, -- sheet: 0-200 ms
 					speed_range = { 9, 14 },
 					spread = 180,
 					rot = { 0, 70 },
@@ -223,8 +223,8 @@ C04.beats = {
 		layers = cat(
 			chevrons("idle_chev_glow", "idle_chev2", "GLOW", "full", 0, 1053, {
 				count = 1,
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1,
 				speed = 0.01,
 				orient = "FacingCameraWorldUp",
@@ -233,8 +233,8 @@ C04.beats = {
 			}),
 			{
 				em("idle_glow", "GLOW", "SoftGlow", "full", 0, 1053, 2.4, { VIOLET, DEEP, DEEP }, "easeOut", "snap", {
-					rate = 4,
-					lifetime = 1.6,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.6,
 					att_offset = { 0, 1, 0 },
 					alpha_keys = { { 0, 0.85 }, { 0.4, 0.7 }, { 1, 1 } },
@@ -303,8 +303,8 @@ C04.beats = {
 				"linearOut",
 				{ -- r13b: ivory core (was pink)
 					count = 1,
-					rate = 30,
-					lifetime = 0.12,
+					rate = 0,
+					lifetime = 0.15,
 					locked_to_part = true,
 					squash = 0,
 					alpha_keys = { { 0, 0.15 }, { 0.9, 0.2 }, { 1, 0.2 } },
@@ -324,7 +324,7 @@ C04.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 16,
+					rate = 0,
 					lifetime = 0.15,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.5 }, { 0.8, 0.6 }, { 1, 0.7 } },
@@ -345,7 +345,7 @@ C04.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 70,
+					rate = 0,
 					lifetime = 0.18,
 					speed_range = { 0.2, 0.5 },
 					spread = 3,
@@ -361,7 +361,7 @@ C04.beats = {
 			),
 			em("flight_motes", "SPARKS", "Sparkle4", "full", 0, 150, 1.2, GLINT, "linearOut", "linearOut", {
 				count = 1, -- r13b: steady sparkle from frame 1 (was intermittent)
-				rate = 30,
+				rate = 12,
 				lifetime = 0.15,
 				locked_to_part = true,
 				emit_dir = "Back",
@@ -373,9 +373,9 @@ C04.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 4, 8.5),
-		heavy = hit("_heavy", 450, 1.45, 6, 9),
-		boss = hit("_boss", 500, 2.0, 8, 8),
+		normal = hit("", 400, 1, 2, 8.5),
+		heavy = hit("_heavy", 450, 1.45, 3, 9),
+		boss = hit("_boss", 500, 2.0, 4, 8),
 	},
 	ability = {
 		{
@@ -426,9 +426,9 @@ C04.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 3,
-						rate = 8,
-						lifetime = 0.3,
+						count = 1,
+						rate = 3,
+						lifetime = 0.5,
 						size_start = 0.8,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
@@ -459,8 +459,8 @@ C04.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 3, 7 },
 					spread = 180,
 					rot = { 0, 70 },
@@ -495,8 +495,8 @@ C04.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 3,
-						lifetime = 0.3,
+						count = 2,
+						lifetime = 0.4,
 						size_start = 0.3,
 						speed = 0.8,
 						spread = 80,

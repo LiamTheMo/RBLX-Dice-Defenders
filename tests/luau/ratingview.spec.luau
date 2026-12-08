@@ -160,3 +160,14 @@ test("result: why lines, early forfeit, bot", function()
 	expectEq(b.GoldText, "+150 Gold", "gold kept")
 	expectEq(r({ Outcome = "Win" }).BotText, nil, "human match")
 end)
+
+test("1v1 button: locked below the unlock level, with the level in the note", function()
+	local b = RatingLogic.queueButton({ DuelLocked = true, DuelLevel = 3, CanQueue = false }, false, false, 0)
+	expectEq(b.State, "Disabled", "disabled")
+	expectEq(b.Note, "1v1 unlocks at level 3.", "note")
+	expectEq(
+		RatingLogic.queueButton({ DuelLocked = false, CanQueue = true }, false, false, 0).State,
+		"Find",
+		"open once unlocked"
+	)
+end)

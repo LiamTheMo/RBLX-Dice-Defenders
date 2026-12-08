@@ -255,6 +255,27 @@ local function toBoss(wave: number)
 	return state, bosses
 end
 
+test("Duel mobs keep spawning until the round timer runs out, then the boss comes and the list stops", function()
+	local state = newDuel()
+	state.wave, state.waveState, state.waveStartAt, state.nextSpawnAt = 1, "Active", 0, 0
+	state.queue = { { kind = "Grunt", hp = 10 }, { kind = "Grunt", hp = 10 } }
+	state.qi, state.bossSpawned = 1, false
+	state.lives, state.partner.lives = 99, 99
+	for now = 0.25, 12, 0.25 do
+		Match.Step(state, now)
+	end
+	expect(state.nextEnemyId > 5, "more than one pass of the two-mob list spawned")
+	expect(not state.bossSpawned, "the boss waits for the timer")
+	for now = 12.25, Match.RoundTime(1) + 1, 0.25 do
+		state.lives, state.partner.lives = 99, 99
+		Match.Step(state, now)
+	end
+	expect(state.bossSpawned, "boss once the timer is up")
+	local after = state.nextEnemyId
+	Match.Step(state, Match.RoundTime(1) + 2)
+	expectEq(state.nextEnemyId, after, "no mob spawns once the boss is out")
+end)
+
 test("every Duel wave ends in one boss per lane, HP = BossPerRound x wave + half the absorbed mobs", function()
 	local state, bosses = toBoss(1)
 	expect(state.bossSpawned, "boss spawned")

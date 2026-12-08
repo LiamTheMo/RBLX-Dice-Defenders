@@ -326,7 +326,7 @@ local function hit(kind: string): { [string]: any }
 				star("hit_core", "low", 0, 160, 2.8, { "#5CC8FF", "#5CC8FF", BODY }),
 				dc("hit_ring", "RING", "HexMark", "full", 0, 300, 3.4, "linearOut"),
 				glow("hit_glow", "low", 0, 300, 3.0, HEAT),
-				sparks("hit_sparks", "full", 0, 300, 8, { 3, 8 }, 0.3),
+				sparks("hit_sparks", "full", 0, 300, 5, { 3, 8 }, 0.45),
 			},
 		}
 	elseif kind == "heavy" then
@@ -337,7 +337,7 @@ local function hit(kind: string): { [string]: any }
 				star("hit_core_heavy", "low", 0, 200, 3.0),
 				dc("hit_ring_heavy", "RING", "HexMark", "full", 0, 350, 3.6, "linearOut"),
 				dc("hit_shock_heavy", "RING", "Shockwave", "full", 0, 350, 5.0, "linearOut"),
-				sparks("hit_sparks_heavy", "full", 0, 420, 10, { 4, 9 }, 0.4),
+				sparks("hit_sparks_heavy", "full", 0, 420, 6, { 4, 9 }, 0.6),
 				glow("hit_glow_heavy", "low", 0, 350, 4.2, HEAT),
 			},
 		}
@@ -349,7 +349,7 @@ local function hit(kind: string): { [string]: any }
 			star("hit_core_boss", "low", 0, 260, 4.0),
 			dc("hit_ring_boss", "RING", "HexMark", "full", 0, 450, 4.6, "linearOut"),
 			dc("hit_shock_boss", "RING", "Shockwave", "full", 0, 450, 7.0, "linearOut"),
-			sparks("hit_sparks_boss", "full", 0, 500, 20, { 4, 10 }, 0.5),
+			sparks("hit_sparks_boss", "full", 0, 500, 10, { 4, 10 }, 0.8),
 			glow("hit_glow_boss", "low", 0, 450, 5.6, HEAT),
 		},
 	}
@@ -364,7 +364,7 @@ L09.beats = {
 			light("idle_light", "full", 0, 3000, 4.0, 0.4, "pulse", "die"),
 			em("idle_orb", "CORE", "SoftGlow", "low", 0, 3000, 1.3, HEAT, "easeInOut", "pulse", {
 				count = 1, -- burst at t=0: no empty first frames
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 1.0,
 				att_offset = { 0, 1.8, 0 },
@@ -372,7 +372,7 @@ L09.beats = {
 			}),
 			em("idle_ring", "RING", "RingThin", "low", 0, 3000, 2.2, { GLOW, GLOW, BODY }, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 2.0,
 				orient = FLAT.orient,
@@ -386,21 +386,21 @@ L09.beats = {
 			}),
 			nodes("idle_nodes", "full", 0, 3000, 0.5, {
 				count = 6, -- the six linked nodes, visible from t=0
-				rate = 6,
-				lifetime = 1.2,
+				rate = 3.5,
+				lifetime = 1.8,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				att_offset = { 0, 1.8, 0 },
 			}),
-			sparks("idle_motes", "full", 0, 3000, 1, { 0.6, 1.2 }, 0.8, {
-				rate = 4,
+			sparks("idle_motes", "full", 0, 3000, 1, { 0.6, 1.2 }, 1.5, {
+				rate = 2,
 				spread = 20,
 				emit_dir = "Top",
 				att_offset = { 0, 1.8, 0 },
 				size_start = 0.3,
 			}),
 			glow("idle_glow", "full", 0, 3000, 3.0, HEAT, {
-				rate = 3,
+				rate = 2,
 				count = 1,
 				lifetime = 1.6,
 				size_start = 2.0,
@@ -416,14 +416,14 @@ L09.beats = {
 		layers = {
 			dc("fire_hex", "RING", "L09_Web2", "full", 0, 180, 2.4, "snap", "die"),
 			nodes("fire_nodes", "low", 0, 180, 1.5, {
-				count = 2,
-				lifetime = 0.18,
+				count = 1,
+				lifetime = 0.2,
 				att_offset = { 0, 1, 0 },
 				size_keys = { { 0, 0.6 }, { 0.6, 1.5 }, { 1, 1.1 } },
 			}),
 			em("fire_inflow", "SPARKS", "HardGlow", "full", 0, 180, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.18,
+				count = 4,
+				lifetime = 0.2,
 				speed_range = { 4, 7 },
 				shape = "Disc",
 				shape_style = "Surface",
@@ -453,8 +453,8 @@ L09.beats = {
 				"easeOut",
 				"linearOut",
 				{
-					rate = 80,
-					lifetime = 0.25,
+					rate = 36,
+					lifetime = 0.35,
 					size_start = 1.2,
 					speed = { 0.3, 0.8 },
 					spread = 4,
@@ -468,9 +468,9 @@ L09.beats = {
 				}
 			),
 			em("flight_head", "CORE", "HardGlow", "full", 0, 500, 1.5, { GLOW, GLOW, GLOW }, "snap", "linearOut", {
-				rate = 40,
+				rate = 18,
 				count = 1,
-				lifetime = 0.2,
+				lifetime = 0.3,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
@@ -487,8 +487,8 @@ L09.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 90,
-					lifetime = 0.45,
+					rate = 40,
+					lifetime = 0.6,
 					speed = { 1, 3 },
 					spread = 4,
 					squash = -0.2,
@@ -501,14 +501,14 @@ L09.beats = {
 				}
 			),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 500, 2.2, HEAT, "linearOut", "linear", {
-				rate = 20,
-				lifetime = 0.2,
+				rate = 10,
+				lifetime = 0.3,
 				size_start = 1.2,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.5, 0.65, 1),
 			}),
-			sparks("flight_glint", "full", 0, 500, 3, { 1.5, 3.5 }, 0.4, {
-				rate = 30,
+			sparks("flight_glint", "full", 0, 500, 2, { 1.5, 3.5 }, 0.6, {
+				rate = 12,
 				spread = 40,
 				emit_dir = "Back",
 			}),
@@ -524,14 +524,14 @@ L09.beats = {
 			dur_ms = 2000,
 			layers = {
 				nodes("form_nodes", "low", 0, 150, 1.0, {
-					count = 2,
-					lifetime = 0.2,
+					count = 1,
+					lifetime = 0.25,
 					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("form_strands", "low", 0, 2000, 0.25, "outCubic"),
 				dc("form_hex", "RING", "L09_Web2", "full", 0, 300, 3.4, "linearOut"),
-				sparks("form_sparks", "full", 0, 150, 4, { 2, 6 }, 0.3, { att_offset = { 0, 1, 0 } }),
+				sparks("form_sparks", "full", 0, 150, 2, { 2, 6 }, 0.45, { att_offset = { 0, 1, 0 } }),
 				light("form_light", "full", 0, 300, 4.0, 0.8, "easeInOut", "die"),
 			},
 		},
@@ -542,7 +542,7 @@ L09.beats = {
 			layers = {
 				beam("rip_strand", "low", 0, 300, 0.4, "pulse"),
 				em("rip_bead", "CORE", "HardGlow", "low", 0, 200, 0.8, RAMP, "snap", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.15,
 					emit_dir = "Front",
 					speed_range = { 30, 45 },
@@ -563,8 +563,8 @@ L09.beats = {
 			dur_ms = 300,
 			layers = {
 				nodes("bnc_bead", "low", 0, 150, 1.2, {
-					count = 3,
-					lifetime = 0.25,
+					count = 2,
+					lifetime = 0.3,
 					emit_dir = "Front",
 					speed_range = { 10, 16 },
 					spread = 0,
@@ -635,15 +635,15 @@ L09.beats = {
 			dur_ms = 250,
 			layers = {
 				nodes("rl_dead", "low", 0, 150, 1.2, {
-					count = 2,
-					lifetime = 0.22,
+					count = 1,
+					lifetime = 0.3,
 					size_keys = { { 0, 1.2 }, { 1, 0.6 } }, -- never ~0: no gap mid-travel
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("rl_lost", "low", 0, 200, 0.25, "linearOut"),
 				nodes("rl_node", "full", 100, 150, 1.6, {
-					count = 2,
-					lifetime = 0.15,
+					count = 1,
+					lifetime = 0.2,
 					size_keys = { { 0, 0.8 }, { 0.5, 1.6 }, { 1, 1.1 } }, -- pop at the new node
 					att_offset = { 0, 1, 0 },
 				}),
@@ -657,8 +657,8 @@ L09.beats = {
 			layers = {
 				beam("ex_strands", "low", 0, 350, 0.25, "linearOut"),
 				nodes("ex_nodes", "low", 0, 350, 0.9, {
-					count = 2,
-					lifetime = 0.35,
+					count = 1,
+					lifetime = 0.4,
 					size_keys = { { 0, 0.9 }, { 1, 0.15 } },
 					att_offset = { 0, 1, 0 },
 				}),
@@ -673,14 +673,14 @@ L09.beats = {
 			dur_ms = 2000,
 			layers = {
 				nodes("thin_nodes", "low", 0, 150, 0.7, {
-					count = 2,
-					lifetime = 0.2,
+					count = 1,
+					lifetime = 0.25,
 					size_keys = { { 0, 0.2 }, { 0.5, 0.7 }, { 1, 0.5 } },
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("thin_strands", "low", 0, 2000, 0.12, "outCubic"),
 				dc("thin_hex", "RING", "L09_Web2", "full", 0, 300, 2.4, "linearOut"),
-				sparks("thin_sparks", "full", 0, 150, 2, { 1.5, 4 }, 0.25, { att_offset = { 0, 1, 0 } }),
+				sparks("thin_sparks", "full", 0, 150, 1, { 1.5, 4 }, 0.4, { att_offset = { 0, 1, 0 } }),
 			},
 		},
 		{
@@ -689,7 +689,7 @@ L09.beats = {
 			layers = {
 				beam("thin_strand", "low", 0, 300, 0.2, "pulse"),
 				em("thin_bead", "CORE", "HardGlow", "low", 0, 200, 0.5, RAMP, "snap", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.15,
 					emit_dir = "Front",
 					speed_range = { 30, 45 },
@@ -711,12 +711,12 @@ L09.beats = {
 			layers = {
 				dc("st_ring", "RING", "L09_Web2", "full", 0, 300, 2.2, "snap"),
 				nodes("st_node", "low", 0, 150, 1.0, {
-					count = 2,
-					lifetime = 0.15,
+					count = 1,
+					lifetime = 0.25,
 					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
 					att_offset = { 0, 1.6, 0 },
 				}),
-				glow("st_outline", "low", 0, 250, 2.4, HEAT, { count = 3, att_offset = { 0, 0.9, 0 } }),
+				glow("st_outline", "low", 0, 250, 2.4, HEAT, { count = 1, att_offset = { 0, 0.9, 0 } }),
 				tx("st_share", 0, 300, nil, PALE, "enemy", 0.8), -- Brute "7.5%" (ctx.badgeText; wiring sets it on Brutes only)
 			},
 		},
@@ -726,7 +726,7 @@ L09.beats = {
 			layers = {
 				hex("st_loop_ring", "full", 0, 2500, 1.5, {
 					count = 1,
-					rate = 4,
+					rate = 2,
 					lifetime = 2,
 					size_keys = { { 0, 1.5 }, { 1, 1.5 } }, -- constant, small: stays inside the frame
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.4 }, { 1, 0.5 } }, -- holds, never fades out
@@ -734,7 +734,7 @@ L09.beats = {
 				}),
 				nodes("st_loop_node", "low", 0, 2500, 0.9, {
 					count = 1,
-					rate = 4,
+					rate = 2,
 					lifetime = 2,
 					size_keys = { { 0, 0.8 }, { 0.5, 0.9 }, { 1, 0.8 } },
 					alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 0.25 } },
@@ -753,8 +753,8 @@ L09.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 4,
-						lifetime = 1.5,
+						rate = 2,
+						lifetime = 2,
 						size_start = 1.6,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = SOFT(0.7, 0.7, 0.8),
@@ -766,8 +766,8 @@ L09.beats = {
 			dur_ms = 400,
 			layers = {
 				nodes("st_end_node", "low", 0, 200, 0.9, {
-					count = 2,
-					lifetime = 0.2,
+					count = 1,
+					lifetime = 0.3,
 					size_keys = { { 0, 0.9 }, { 1, 0.1 } },
 					att_offset = { 0, 1.6, 0 },
 				}),
@@ -780,13 +780,13 @@ L09.beats = {
 	merge = {
 		dur_ms = 800,
 		layers = {
-			sparks("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5, { att_offset = { 0, 1, 0 } }),
+			sparks("merge_sparks", "full", 0, 500, 7, { 3, 7 }, 0.9, { att_offset = { 0, 1, 0 } }),
 			flash("merge_flare", 0, 200, 3.0, { att_offset = { 0, 1, 0 } }),
 			dc("merge_ring", "RING", "Shockwave", "low", 0, 400, 5.0, "linearOut"),
 			dc("merge_web", "RING", "L09_Web2", "low", 0, 300, 3.0, "linearOut"),
 			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, LINE, "easeOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
+				count = 2,
+				lifetime = 0.8,
 				speed = { 2, 5 },
 				spread = 14,
 				squash = -0.5,

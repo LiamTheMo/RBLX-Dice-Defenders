@@ -20,7 +20,7 @@ World 1 is the Verdant Trial (a toy-diorama meadow). Its enemies are Grunts, Run
 
 Solo and Co-op run in the lobby place. A Duel runs in a reserved server (a same-server bot Duel in Studio or when teleporting is unavailable).
 
-A new profile first plays the tutorial: five free starter rolls (500 tutorial Gems, `Rules/Tutorial`), then a Solo run to wave 5, then a choice to end or keep playing, then the "First Steps" quest (Finish the tutorial: 500 Gems and 500 Gold), which a tutorial arrow guides the player to claim in the Quests menu. The first Play milestone is wave 10 (a Frost die, 250 Gems, 5 Common Tablets). Solo and Co-op need five equipped dice (`Deck.IsReady`).
+A new profile plays one guide, a line of stages in `Rules/Tutorial` (spotlight steps in `TutorialView`): **Roll** (five free starter rolls with 500 tutorial Gems; the first die is Rare or better), **Run** (a guided Solo run with the rolled dice: summon, merge, hold the line; the first wave waits for the first merge, a breach never takes the last heart, it ends after 5 waves with a fixed payout, `Balance.Tutorial`), **Equip** (look at a rolled die in the Bag), **Quest** (claim "First Steps": 500 Gems and 500 Gold), **Spend** (one real roll with those Gems), **Again** (a normal Solo run with extra opening MP; reaching wave 12 pays a 300 Gem / 1,000 Gold bonus chest and ends the guide, `Balance.TutorialAgain`). SKIP TUTORIAL ends it at any step. The first Play milestone is wave 10 (a Frost die, 250 Gems, 5 Common Tablets). 1v1 unlocks at account level 3 (`Balance.DuelMinLevel`). Solo and Co-op need five equipped dice (`Deck.IsReady`).
 
 ## 3. A match
 

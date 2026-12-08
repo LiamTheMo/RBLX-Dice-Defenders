@@ -590,10 +590,10 @@ local function onInputEnded(input: InputObject)
 end
 
 -- Tutorial: the first two cells that can merge, and a die's on-screen square (viewport px) to spotlight.
-function BoardView.MergePair(): (number?, number?)
+function BoardView.MergePair(typeId: string?): (number?, number?)
 	for a = 1, CELLS do
 		for b = a + 1, CELLS do
-			if canMerge(a, b) then
+			if canMerge(a, b) and (typeId == nil or board[a].T == typeId) then
 				return a, b
 			end
 		end
@@ -645,12 +645,13 @@ function BoardView.DieRect(cell: number): (Vector2?, Vector2?)
 	if not (die and camera and die.model.Parent) then
 		return nil, nil
 	end
-	local at = die.part.Position
+	local box, extent = die.model:GetBoundingBox() -- the die's body, not its base part: the rect centres on what the player sees
+	local at = box.Position
 	local screen, visible = camera:WorldToViewportPoint(at)
 	if not visible then
 		return nil, nil
 	end
-	local edge = camera:WorldToViewportPoint(at + camera.CFrame.RightVector * (die.part.Size.X * 0.7))
+	local edge = camera:WorldToViewportPoint(at + camera.CFrame.RightVector * (math.max(extent.X, extent.Z) * 0.5))
 	local r = math.max(math.abs(edge.X - screen.X), 22)
 	return Vector2.new(screen.X - r, screen.Y - r), Vector2.new(2 * r, 2 * r)
 end

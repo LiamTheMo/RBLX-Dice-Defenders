@@ -96,7 +96,7 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 		Kind = if d == nil then "Summary" elseif win then "Victory" else "Defeat",
 		Mode = mode,
 		ModeText = MODE_TEXT[mode],
-		Title = if d == nil then "SUMMARY" elseif win then "VICTORY" else "DEFEAT",
+		Title = if d == nil then (if snap.TutorialRun == true then "NICE WORK!" else "SUMMARY") elseif win then "VICTORY" else "DEFEAT",
 		OutcomeLine = if d == nil then OUTCOME_LINE[snap.Result] else nil,
 		Wave = if d == nil and type(snap.Wave) == "number" then ResultsLogic.commas(snap.Wave) else nil,
 		RunTime = if type(snap.DurationSec) == "number" then RatingLogic.clock(snap.DurationSec) else nil,

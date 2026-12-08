@@ -247,8 +247,8 @@ local function chips(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
+		count = math.max(1, math.ceil(n * 0.55)),
+		lifetime = life * 1.3,
 		speed_range = speed,
 		spread = 70,
 		emit_dir = "Top",
@@ -277,8 +277,8 @@ local function glints(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
+		count = math.max(1, math.ceil(n * 0.55)),
+		lifetime = life * 1.4,
 		speed_range = speed,
 		spread = 180,
 		rot = { 8, 52 },
@@ -322,7 +322,7 @@ local function hit(kind: string): { [string]: any }
 					220,
 					1.2,
 					{ HI, HI, HI },
-					{ count = 4, speed = { 4, 8 }, spread = 30 }
+					{ count = 2, speed = { 4, 8 }, spread = 30 }
 				), -- sheet: blue light spike on every hit
 			},
 		}
@@ -339,7 +339,7 @@ local function hit(kind: string): { [string]: any }
 					300,
 					1.8,
 					{ HI, HI, HI },
-					{ count = 9, speed = { 4, 8 }, spread = 14 }
+					{ count = 4, speed = { 4, 8 }, spread = 14 }
 				),
 				chips("hit_core_heavy", "low", 0, 500, 14, 1.4, { 5, 9 }, 0.5),
 				glints("hit_sparks_heavy", "full", 0, 450, 14, { 4, 9 }, 0.4),
@@ -371,7 +371,7 @@ local function hit(kind: string): { [string]: any }
 				350,
 				2.4,
 				{ HI, HI, HI },
-				{ count = 7, speed = { 5, 10 }, spread = 24 }
+				{ count = 4, speed = { 5, 10 }, spread = 24 }
 			),
 			chips("hit_core_boss", "low", 0, 550, 24, 1.7, { 4, 9 }, 0.6),
 			glints("hit_sparks_boss", "full", 0, 500, 30, { 4, 10 }, 0.5),
@@ -392,7 +392,7 @@ L04.beats = {
 			light("idle_light", "full", 0, 2800, 4.0, 0.55, "pulse", "die"),
 			em("idle_cap", "CORE", "HardGlow", "low", 0, 2800, 1.2, { HI, HI, SHADOW }, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 1.0,
 				squash = 0.45,
@@ -403,7 +403,7 @@ L04.beats = {
 				neon = false,
 			}),
 			column("idle_groove", "GLOW", "low", 0, 2800, 1.8, BEAM, {
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				speed = 0.01,
 				spread = 0,
@@ -412,8 +412,8 @@ L04.beats = {
 				alpha_keys = SOFT(0.8, 0.55, 0.8),
 			}),
 			column("idle_beamlet", "SPARKS", "full", 0, 2800, 1.0, BEAM, {
-				rate = 3,
-				lifetime = 1.2,
+				rate = 1.5,
+				lifetime = 2,
 				speed = { 1.2, 1.8 },
 				size_start = 0.8,
 				att_offset = { 0, 0.4, 0 },
@@ -431,8 +431,8 @@ L04.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 2,
-					lifetime = 1.4,
+					rate = 1.5,
+					lifetime = 2,
 					speed = { 0.2, 0.5 },
 					spread = 60,
 					size_start = 0.5,
@@ -469,8 +469,8 @@ L04.beats = {
 				neon = false,
 			}),
 			em("fire_rise", "SPARKS", "Sparkle4", "full", 0, 200, 0.45, RAMP, "linearOut", "linearOut", {
-				rate = 100,
-				lifetime = 0.2,
+				rate = 35,
+				lifetime = 0.3,
 				speed = { 3, 6 },
 				spread = 10,
 				emit_dir = "Top",
@@ -487,7 +487,7 @@ L04.beats = {
 		dur_ms = 533,
 		layers = {
 			column("flight_core", "CORE", "low", 0, 533, 0.93, { HI, HI, HI }, {
-				rate = 45,
+				rate = 20,
 				lifetime = 0.14,
 				size_start = 0.9,
 				speed = { 0.2, 0.6 },
@@ -509,9 +509,9 @@ L04.beats = {
 				"snap",
 				"linearOut",
 				{
-					rate = 30,
+					rate = 14,
 					count = 1, -- full body from t = 0 (it popped in at ~90 ms)
-					lifetime = 0.16,
+					lifetime = 0.2,
 					size_start = 2.0,
 					squash = 0,
 					rot = { 0, 0 }, -- r13c: frames showed rot 90 lying flat (dumbbell); 0 stands the hex pillar upright
@@ -537,8 +537,8 @@ L04.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 100, -- a long blue ribbon behind the pillar (HI, not cream)
-					count = 2,
+					rate = 40, -- a long blue ribbon behind the pillar (HI, not cream)
+					count = 1,
 					lifetime = 0.6,
 					size_start = 3.0,
 					speed = { 0.4, 1 },
@@ -553,7 +553,7 @@ L04.beats = {
 				}
 			),
 			column("flight_groove", "CORE", "full", 0, 533, 0.4, { HI, HI, HI }, { -- the blue groove down the prism
-				rate = 30,
+				rate = 14,
 				lifetime = 0.14,
 				size_start = 0.2,
 				speed = { 0.2, 0.6 },
@@ -575,15 +575,15 @@ L04.beats = {
 				"linearOut",
 				"linear",
 				{
-					rate = 20,
-					lifetime = 0.2,
+					rate = 10,
+					lifetime = 0.3,
 					size_start = 1.2,
 					locked_to_part = true,
 					alpha_keys = SOFT(0.6, 0.7, 1),
 				}
 			),
-			chips("flight_chips", "full", 0, 533, 3, 0.35, { 1, 2.5 }, 0.45, {
-				rate = 15,
+			chips("flight_chips", "full", 0, 533, 1, 0.35, { 1, 2.5 }, 0.45, {
+				rate = 7,
 				colors = { HI, HI, SHADOW },
 				spread = 40,
 				emit_dir = "Bottom",
@@ -604,7 +604,7 @@ L04.beats = {
 				flash("act_flash", 0, 90, 6.5),
 				beam("act_run", "low", 0, 700, 0.8, GLOW, "pulse"), -- fix 5: joins the whole column (replaces the act_run streak; cap 6)
 				column("act_pillar_up", "GLOW", "low", 100, 600, 4.4, BEAM, {
-					count = 3,
+					count = 2,
 					lifetime = 0.6,
 					speed = { 4, 7 },
 					spread = 6,
@@ -640,7 +640,7 @@ L04.beats = {
 			name = "column_cell",
 			dur_ms = 700,
 			layers = {
-				glow("act_peak_glow", "low", 0, 500, 3.6, HEAT, { count = 2, att_offset = { 0, 0.9, 0 } }),
+				glow("act_peak_glow", "low", 0, 500, 3.6, HEAT, { count = 1, att_offset = { 0, 0.9, 0 } }),
 				column("act_pillar", "GLOW", "full", 0, 500, 4.0, BEAM, {
 					rot = { 0, 0 },
 					lifetime = 0.5,
@@ -668,9 +668,9 @@ L04.beats = {
 				column("held_run", "TRAIL", "full", 0, 2000, 3.0, { HI, HI, HI }, {
 					hold = true, -- fix 5: the loop beat is not replayed for 30 s: layers must hold to the cancel
 					rot = { 0, 0 },
-					count = 2,
-					rate = 4,
-					lifetime = 1.0,
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
 					speed = 0.01,
 					spread = 0,
 					size_start = 2.4,
@@ -680,8 +680,8 @@ L04.beats = {
 				column("held_groove", "GLOW", "low", 0, 2000, 3.6, BEAM, {
 					hold = true,
 					rot = { 0, 0 },
-					count = 3,
-					rate = 3,
+					count = 1,
+					rate = 1.5,
 					lifetime = 2,
 					speed = 0.01,
 					spread = 0,
@@ -691,7 +691,7 @@ L04.beats = {
 				}),
 				glints("held_motes", "full", 0, 2000, 4, { 0.6, 1.2 }, 1.0, {
 					hold = true,
-					rate = 8,
+					rate = 3,
 					size_start = 1.8,
 					spread = 20,
 					emit_dir = "Top",
@@ -700,9 +700,9 @@ L04.beats = {
 				}),
 				em("held_ring", "GLOW", "RingThin", "full", 0, 2000, 4.0, { GLOW, HI, HI }, "outCubic", "linearOut", {
 					hold = true,
-					count = 2,
-					rate = 3,
-					lifetime = 1.6,
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 2.4,
 					orient = FLAT.orient,
 					speed = FLAT.speed,
@@ -757,9 +757,9 @@ L04.beats = {
 					"linearOut",
 					"linear",
 					{ -- fix 5: HI body, no near-white core
-						count = 2,
-						rate = 30,
-						lifetime = 0.2,
+						count = 1,
+						rate = 14,
+						lifetime = 0.3,
 						size_start = 2.0,
 						locked_to_part = true,
 						alpha_keys = SOFT(0.55, 0.65, 1),
@@ -767,9 +767,9 @@ L04.beats = {
 				),
 				-- upright pillar streaks (Top) like flight_core: a sideways emit_dir made them lie flat along the ground
 				column("flight_motes", "SPARKS", "low", 0, 333, 3.0, { HI, HI, HI }, {
-					count = 3,
-					rate = 64,
-					lifetime = 0.25,
+					count = 1,
+					rate = 24,
+					lifetime = 0.35,
 					speed = { 0.2, 0.6 },
 					spread = 6,
 					size_start = 2.4,
@@ -777,9 +777,9 @@ L04.beats = {
 					alpha_keys = { { 0, 0.2 }, { 1, 0.9 } },
 				}),
 				column("flight_motes_b", "SPARKS", "full", 0, 333, 2.4, { HI, HI, HI }, {
-					count = 2,
-					rate = 24,
-					lifetime = 0.25,
+					count = 1,
+					rate = 10,
+					lifetime = 0.35,
 					speed = { 0.2, 0.6 },
 					spread = 10,
 					size_start = 1.8,

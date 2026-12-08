@@ -112,7 +112,7 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 			"easeOut",
 			"decay",
 			{
-				count = if boss then 2 else 1,
+				count = 1,
 				lifetime = if boss then 0.2 else 0.12,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = true,
@@ -172,7 +172,7 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 	if boss then
 		table.insert(
 			layers,
-			bolt("hit_column" .. sfx, "full", 0, 200, 4.8, 2, {
+			bolt("hit_column" .. sfx, "full", 0, 200, 4.8, 1, {
 				att_offset = { 0, 2.2, 0 },
 				rot = { -6, 6 },
 			})
@@ -243,8 +243,8 @@ E14.beats = {
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 3.2, GLOWC, "easeOut", "snap", {
 				count = 1,
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } },
@@ -263,8 +263,8 @@ E14.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 4,
-					lifetime = 0.8,
+					rate = 2,
+					lifetime = 1.5,
 					att_offset = { 0, 1, 0 },
 					speed_range = { 0.3, 1 },
 					spread = 180,
@@ -276,8 +276,8 @@ E14.beats = {
 			-- three orbiter balls at 120 degree spacing (sheet), radius 1.6
 			em("idle_orbit", "CORE", "HardGlow", "full", 0, 2400, 0.9, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 5,
-				lifetime = 0.7,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.2, 0.5 },
 				spread = 30,
 				att_offset = { 0, 1, 1.6 },
@@ -287,8 +287,8 @@ E14.beats = {
 			}),
 			em("idle_orbit2", "CORE", "HardGlow", "full", 0, 2400, 0.9, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 5,
-				lifetime = 0.7,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.2, 0.5 },
 				spread = 30,
 				att_offset = { 1.4, 1, -0.8 },
@@ -298,8 +298,8 @@ E14.beats = {
 			}),
 			em("idle_orbit3", "CORE", "HardGlow", "full", 0, 2400, 0.9, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 5,
-				lifetime = 0.7,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.2, 0.5 },
 				spread = 30,
 				att_offset = { -1.4, 1, -0.8 },
@@ -309,8 +309,8 @@ E14.beats = {
 			}),
 			em("idle_orbit_tail", "TRAIL", "Streak", "full", 0, 2400, 1.1, BOLTC, "linearOut", "linearOut", {
 				count = 1,
-				rate = 6,
-				lifetime = 0.5,
+				rate = 2,
+				lifetime = 1.5,
 				att_offset = { 0, 1, 0 },
 				speed_range = { 1, 2.5 },
 				spread = 180,
@@ -325,7 +325,7 @@ E14.beats = {
 		dur_ms = 300,
 		layers = {
 			em("fire_halo", "GLOW", "SoftGlow", "low", 0, 200, 1.8, GLOWC, "outCubic", "linearOut", {
-				count = 3,
+				count = 2,
 				lifetime = 0.2,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
@@ -343,7 +343,7 @@ E14.beats = {
 				neon = true,
 			}),
 			em("fire_inflow", "SPARKS", "HardGlow", "low", 0, 220, 0.7, EMB, "linearOut", "linearOut", {
-				count = 8,
+				count = 5,
 				lifetime = 0.2,
 				speed_range = { 5, 9 },
 				att_offset = { 0, 1, 0 },
@@ -367,13 +367,13 @@ E14.beats = {
 		-- every rate emitter rides the head (locked_to_part); live ~31
 		dur_ms = 300,
 		layers = {
-			bolt("flight_bolt", "low", 0, 300, 4.2, 2, {
+			bolt("flight_bolt", "low", 0, 300, 4.2, 1, {
 				tex = "E14_Bolt3", -- gpt2: straightened sprite, tip right, rot 0
 				role = "SPARKS",
 				colors = { MID, BASE, BASE }, -- orange edge so the bolt reads bold
 				alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 0.5 } }, -- big bolt rides SPARKS: Layers.travelScale pins non-spark sizes to ~1.2
-				rate = 30,
-				lifetime = 0.12,
+				rate = 14,
+				lifetime = 0.26,
 				locked_to_part = true,
 				rot = { 90, 90 }, -- fix12: UNVERIFIED lay the zigzag along the flight line, tip forward
 				orient = "VelocityParallel",
@@ -381,8 +381,8 @@ E14.beats = {
 			}),
 			em("flight_core", "CORE", "HardGlow", "full", 0, 300, 1.2, { HI, MID, BASE }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.12,
+				rate = 16,
+				lifetime = 0.3,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
@@ -390,8 +390,8 @@ E14.beats = {
 			}),
 			em("flight_trail", "SPARKS", "CometTail", "low", 0, 300, 1.9, { BASE, DEEP, DEEP }, "snap", "linearOut", {
 				count = 1,
-				rate = 100,
-				lifetime = 0.2,
+				rate = 40,
+				lifetime = 0.5,
 				att_offset = { 0, 0, 2.11 }, -- fix8: +z is behind the head; 0.95 left a gap to the bolt
 				emit_dir = "Front",
 				speed_range = { 0.3, 1 },
@@ -404,8 +404,8 @@ E14.beats = {
 			}),
 			em("flight_shed", "SPARKS", "Ember", "full", 0, 300, 0.7, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.4,
+				rate = 16,
+				lifetime = 0.8,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 2, 5 },
@@ -414,8 +414,8 @@ E14.beats = {
 			}),
 			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 18,
-				lifetime = 0.22,
+				rate = 8,
+				lifetime = 0.5,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
@@ -423,9 +423,9 @@ E14.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 1, 10, 0, false),
-		heavy = hit("_heavy", 1.4, 14, 4, false),
-		boss = hit("_boss", 1.9, 20, 0, true),
+		normal = hit("", 1, 6, 0, false),
+		heavy = hit("_heavy", 1.4, 8, 2, false),
+		boss = hit("_boss", 1.9, 11, 0, true),
 	},
 	-- ability[1] = the strike on the target die (DiceWiring plays "proc"); ability[2] = its telegraph (wiring "pre", needs
 	-- abilityIndex = 2); ability[3] = the last-500-ms warn pulse (wiring "warn", abilityIndex = 3).
@@ -443,7 +443,7 @@ E14.beats = {
 					neon = true,
 				}),
 				em("strike_glow", "FLASH", "SoftGlow", "full", 30, 300, 5, GLOWC, "easeOut", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.3,
 					att_offset = { 0, 0.8, 0 },
 					alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
@@ -469,8 +469,8 @@ E14.beats = {
 					}
 				),
 				em("strike_sparks", "SPARKS", "Ember", "low", 0, 330, 0.8, EMB, "linearOut", "linearOut", {
-					count = 20,
-					lifetime = 0.3,
+					count = 10,
+					lifetime = 0.5,
 					speed_range = { 5, 13 },
 					spread = 180,
 					att_offset = { 0, 0.8, 0 },
@@ -483,16 +483,16 @@ E14.beats = {
 			dur_ms = 300,
 			layers = {
 				em("tele_glow", "GLOW", "SoftGlow", "low", 0, 300, 3.4, { HI, MID, BASE }, "outCubic", "linearOut", {
-					rate = 12,
-					lifetime = 0.25,
+					rate = 5,
+					lifetime = 0.4,
 					size_start = 1.2,
 					att_offset = { 0, 1, 0 },
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("tele_ring", "RING", "RingThin", "full", 0, 300, 4.6, RINGC, "outCubic", "linearOut", {
-					rate = 10,
-					lifetime = 0.3,
+					rate = 5,
+					lifetime = 0.45,
 					att_offset = { 0, 1, 0 },
 					orient = "VelocityPerpendicular",
 					speed = 0.01,
@@ -513,8 +513,8 @@ E14.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 20,
-						lifetime = 0.35,
+						rate = 8,
+						lifetime = 0.5,
 						att_offset = { 0, 1, 0 },
 						speed_range = { 1, 3 },
 						spread = 180,
@@ -524,8 +524,8 @@ E14.beats = {
 					}
 				),
 				em("tele_mote", "CORE", "HardGlow", "full", 0, 300, 0.8, EMB, "linearOut", "linearOut", {
-					rate = 14,
-					lifetime = 0.3,
+					rate = 6,
+					lifetime = 0.45,
 					emit_dir = "Top",
 					speed_range = { 2, 4 },
 					spread = 15,
@@ -534,8 +534,8 @@ E14.beats = {
 					neon = true,
 				}),
 				bolt("tele_bolt", "full", 60, 220, 2.6, 0, {
-					rate = 8,
-					lifetime = 0.2,
+					rate = 4,
+					lifetime = 0.3,
 					att_offset = { 0, 3, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.6, 0.6 }, { 1, 1 } },
 				}),
@@ -546,21 +546,21 @@ E14.beats = {
 			dur_ms = 500,
 			layers = {
 				ring("warn_ring", "low", 0, 500, 3.1, {
-					rate = 12,
-					lifetime = 0.1,
+					rate = 6,
+					lifetime = 0.2,
 					alpha_keys = { { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } },
 				}),
 				em("warn_glow", "GLOW", "SoftGlow", "low", 0, 500, 2.8, WARNC, "outCubic", "linearOut", {
-					rate = 12,
-					lifetime = 0.12,
+					rate = 6,
+					lifetime = 0.2,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("warn_sparks", "SPARKS", "Ember", "full", 0, 500, 0.6, WARNC, "linearOut", "linearOut", {
-					rate = 14,
-					lifetime = 0.3,
+					rate = 6,
+					lifetime = 0.5,
 					att_offset = { 0, 0.8, 0 },
 					speed_range = { 0.5, 2 },
 					spread = 180,
@@ -575,7 +575,7 @@ E14.beats = {
 			dur_ms = 300,
 			layers = {
 				em("status_flash", "FLASH", "SoftGlow", "full", 0, 250, 1.8, { HI, MID, BASE }, "backOut", "decay", {
-					count = 3,
+					count = 2,
 					lifetime = 0.25,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
@@ -589,8 +589,8 @@ E14.beats = {
 					rot_speed = { 300, 450 },
 				}),
 				em("status_burst", "SPARKS", "Streak", "low", 0, 220, 2.2, BOLTC, "linearOut", "linearOut", {
-					count = 10,
-					lifetime = 0.2,
+					count = 6,
+					lifetime = 0.3,
 					speed_range = { 4, 9 },
 					spread = 180,
 					att_offset = { 0, 0.9, 0 },
@@ -607,16 +607,16 @@ E14.beats = {
 			layers = {
 				ring("status_speed_ring", "low", 0, 950, 3.1, {
 					count = 1,
-					rate = 4,
-					lifetime = 1.4,
+					rate = 1.5,
+					lifetime = 2,
 					rot_speed = { 330, 450 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
 				}),
 				-- four speed-line emitters on a radius-2.0 square (sheet: 4 orbiting trails), tangent emission
 				em("status_lines", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
 					count = 1,
-					rate = 8,
-					lifetime = 0.4,
+					rate = 3,
+					lifetime = 1.0,
 					speed_range = { 3, 6 },
 					spread = 8,
 					emit_dir = "Front",
@@ -628,8 +628,8 @@ E14.beats = {
 				}),
 				em("status_lines2", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
 					count = 1,
-					rate = 8,
-					lifetime = 0.4,
+					rate = 3,
+					lifetime = 1.0,
 					speed_range = { 3, 6 },
 					spread = 8,
 					emit_dir = "Right",
@@ -641,8 +641,8 @@ E14.beats = {
 				}),
 				em("status_lines3", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
 					count = 1,
-					rate = 8,
-					lifetime = 0.4,
+					rate = 3,
+					lifetime = 1.0,
 					speed_range = { 3, 6 },
 					spread = 8,
 					emit_dir = "Back",
@@ -654,8 +654,8 @@ E14.beats = {
 				}),
 				em("status_lines4", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
 					count = 1,
-					rate = 8,
-					lifetime = 0.4,
+					rate = 3,
+					lifetime = 1.0,
 					speed_range = { 3, 6 },
 					spread = 8,
 					emit_dir = "Left",
@@ -667,8 +667,8 @@ E14.beats = {
 				}),
 				em("status_glow", "GLOW", "SoftGlow", "low", 0, 950, 2.6, GLOWC, "outCubic", "linearOut", {
 					count = 1,
-					rate = 3,
-					lifetime = 1.4,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
@@ -685,7 +685,7 @@ E14.beats = {
 					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
 				}),
 				em("status_end_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, GLOWC, "easeOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.3,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
@@ -713,7 +713,7 @@ E14.beats = {
 		dur_ms = 650,
 		layers = {
 			em("merge_dust", "SMOKE-DUST", "Smoke2", "full", 0, 320, 1.0, DUSTY, "outCubic", "linearOut", {
-				count = 4,
+				count = 2,
 				lifetime = 0.3,
 				speed_range = { 1, 3 },
 				spread = 180,
@@ -721,8 +721,8 @@ E14.beats = {
 				neon = false,
 			}),
 			em("merge_sparks", "SPARKS", "Ember", "low", 0, 500, 0.7, EMB, "linearOut", "linearOut", {
-				count = 22,
-				lifetime = 0.45,
+				count = 12,
+				lifetime = 0.6,
 				speed_range = { 4, 10 },
 				spread = 180,
 				att_offset = { 0, 1.4, 0 },
@@ -736,8 +736,8 @@ E14.beats = {
 				neon = true,
 			}),
 			em("merge_motes", "CORE", "HardGlow", "low", 80, 570, 0.8, EMB, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.55,
+				count = 5,
+				lifetime = 0.8,
 				speed_range = { 1.5, 3.5 },
 				spread = 60,
 				emit_dir = "Top",
@@ -773,8 +773,8 @@ E14.beats = {
 				neon = true,
 			}),
 			em("summon_sparks", "SPARKS", "Ember", "full", 300, 200, 0.7, EMB, "linearOut", "linearOut", {
-				count = 12,
-				lifetime = 0.2,
+				count = 7,
+				lifetime = 0.3,
 				speed_range = { 3, 9 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
@@ -782,7 +782,7 @@ E14.beats = {
 			}),
 			bolt("summon_bolt", "full", 300, 180, 2.1, 1, { att_offset = { 0, 1, 0 }, rot = { -8, 8 } }),
 			em("summon_glow", "GLOW", "SoftGlow", "full", 300, 200, 3.5, GLOWC, "easeOut", "linearOut", {
-				count = 2,
+				count = 1,
 				lifetime = 0.2,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },

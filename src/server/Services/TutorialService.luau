@@ -3,10 +3,12 @@ local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local ProfileService = require(script.Parent.ProfileService)
 
+-- The client's side of the guide: the starter rolls, "I looked at a die" and SKIP. Every other step is driven by what the
+-- player really does (the run, the quest claim, a roll, the goal wave) in MatchService.
 local TutorialService = {}
 local rng = Random.new()
 
-local function handle(player: Player, action: string, dieId: string): (boolean, string?)
+local function handle(player: Player, action: string, _dieId: string): (boolean, string?)
 	local profile = ProfileService.Get(player)
 	if not profile then
 		return false, "NotLoaded"
@@ -16,10 +18,11 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 		ok, code, result = (if action == "Roll" then Tutorial.Roll else Tutorial.RollAll)(profile, rng)
 	elseif action == "Skip" then
 		ok, code = Tutorial.Skip(profile)
-	elseif action == "Continue" then
-		ok, code = Tutorial.Finish(profile), "WrongTutorialStep"
+	elseif action == "Equipped" then
+		ok, code = Tutorial.Equipped(profile), "WrongTutorialStep"
 		if ok then
 			code = nil
+			Analytics.Onboarding(player, Analytics.Onboard.BagOpened)
 		end
 	else
 		return false, "WrongTutorialStep"
@@ -27,16 +30,9 @@ local function handle(player: Player, action: string, dieId: string): (boolean, 
 	if ok then
 		if action == "Roll" or action == "RollAll" then
 			Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
-			local stage = profile.Tutorial and profile.Tutorial.Stage
-			if stage == "Play" or stage == "Gift" or stage == "Done" then -- the last roll: before the run (old order) or after it
-				Analytics.Onboarding(player, Analytics.Onboard.StarterDiceDone)
-				Analytics.Funnel(player, Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.RollDone)
-				if stage ~= "Play" then
-					Analytics.TutorialRewardReady(player, profile)
-				end
+			if profile.Tutorial and profile.Tutorial.Stage ~= "Roll" then -- the last starter roll
+				Analytics.Onboarding(player, Analytics.Onboard.RollDone)
 			end
-		elseif action == "Continue" then
-			Analytics.TutorialRewardReady(player, profile)
 		end
 		ProfileService.MarkChanged(player)
 		if result then

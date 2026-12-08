@@ -25,7 +25,10 @@ local OUT_TIME = 0.2
 
 local TabList = {}
 
-local gui, scale, panel, scroll
+local gui, scale, panel, scroll, toggle
+local arms: { Frame } = {} -- the chevron's two strokes
+local ARM_W, ARM_H, ARM_T = 12, 30, 6 -- design px: a steep chevron (tip to open ends: 12 across, 30 tall), stroke thickness
+local EDGE_X, LIST_X = -4, -(PANEL_W + MARGIN + 2) -- the chevron's x from the right edge: shut at the edge, open beside the list
 local open = false
 local dirty = false
 local watched = {}
@@ -112,13 +115,26 @@ local function rebuild(animate: boolean?)
 			Position = UDim2.fromOffset(54, 0),
 			Size = UDim2.new(1, -54 - 110, 1, 0),
 		})
-		if mine then -- in a match the list shows each player's total damage instead of gems
+		if mine then -- in a match the list shows each player's total damage and current wave instead of gems
+			local snap = NetClient.Last
+			local wave = player:GetAttribute("MatchWave")
+			if player == Players.LocalPlayer and snap and snap.Wave then
+				wave = snap.Wave -- your own wave is live, not a second old
+			end
 			text(frame, {
-				Text = NumberFormat.Compact(damage[player.UserId] or 0),
+				Text = NumberFormat.Compact(damage[player.UserId] or player:GetAttribute("MatchDamage") or 0),
 				TextColor3 = Color3.fromRGB(255, 190, 90),
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Position = UDim2.new(1, -118, 0, 0),
-				Size = UDim2.new(0, 104, 1, 0),
+				Position = UDim2.new(1, -118, 0, 4),
+				Size = UDim2.new(0, 104, 0.55, 0),
+			})
+			text(frame, {
+				Text = if player:GetAttribute("MatchTutorial") == true then "Tutorial" else `Wave {wave or 0}`,
+				TextSize = 16,
+				TextColor3 = Color3.fromRGB(190, 220, 255),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				Position = UDim2.new(1, -118, 0.52, 0),
+				Size = UDim2.new(0, 104, 0.4, 0),
 			})
 		elseif player:GetAttribute("InMatch") == true then -- seen from the lobby
 			text(frame, {
@@ -137,13 +153,15 @@ local function rebuild(animate: boolean?)
 				Position = UDim2.new(1, -78, 0.5, 0),
 				Size = UDim2.fromOffset(26, 26),
 			}, frame)
-			text(frame, {
+			local gems = text(frame, {
 				Text = NumberFormat.Compact(player:GetAttribute("Gems") or 0),
+				TextScaled = true, -- a long amount shrinks instead of being cut off
 				TextColor3 = Color3.fromRGB(215, 170, 255),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Position = UDim2.new(1, -70, 0, 0),
 				Size = UDim2.new(0, 60, 1, 0),
 			})
+			make("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 8 }, gems)
 		end
 	end
 end
@@ -168,11 +186,12 @@ local function rescale()
 	end
 	local s = math.min(screen.X / DESIGN.X, screen.Y / DESIGN.Y)
 	if screen.Y < UiKit.PHONE_H then
-		s = math.max(s, 0.5)
+		s = math.max(s, 0.62) -- phones: a bit larger so the rows stay readable
 	else
 		s *= SettingsLogic.get("uiScale") / 100
 	end
 	scale.Scale = math.min(s, 1.5)
+	toggle.Visible = true -- desktop too
 end
 
 local function setOpen(on: boolean)
@@ -180,6 +199,13 @@ local function setOpen(on: boolean)
 		return
 	end
 	open = on
+	local tilt = math.deg(math.atan2(ARM_H / 2, ARM_W)) * (if on then -1 else 1) -- "<" to open, ">" to close
+	arms[1].Rotation, arms[2].Rotation = -tilt, tilt
+	TweenService:Create(
+		toggle,
+		TweenInfo.new(if on then SLIDE_TIME else OUT_TIME, Enum.EasingStyle.Quad, if on then Enum.EasingDirection.Out else Enum.EasingDirection.In),
+		{ Position = UDim2.new(1, if on then LIST_X else EDGE_X, 0, TOP + ROW_H / 2) }
+	):Play() -- rides along on the left side of the list
 	if on then
 		rebuild(true)
 		panel.Visible = true
@@ -231,6 +257,33 @@ function TabList.Start()
 		Size = UDim2.fromOffset(PANEL_W + MARGIN, PANEL_H),
 		Visible = false,
 	}, gui)
+	toggle = make("TextButton", { -- touch screens have no Tab key: just a thin chevron beside the list opens and closes it
+		Name = "Toggle",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, EDGE_X, 0, TOP + ROW_H / 2),
+		Size = UDim2.fromOffset(ARM_W + 12, ROW_H),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+	}, gui)
+	local armLen = math.sqrt(ARM_W ^ 2 + (ARM_H / 2) ^ 2)
+	for i = 1, 2 do
+		arms[i] = make("Frame", { -- the pills' colour and transparency, no outline
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, if i == 1 then -ARM_H / 4 else ARM_H / 4),
+			Size = UDim2.fromOffset(armLen, ARM_T),
+			BackgroundColor3 = INK,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+		}, toggle)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, arms[i])
+	end
+	local tilt0 = math.deg(math.atan2(ARM_H / 2, ARM_W))
+	arms[1].Rotation, arms[2].Rotation = -tilt0, tilt0 -- starts as "<"
+	toggle.Activated:Connect(function()
+		setOpen(not open)
+	end)
 	scroll = make("ScrollingFrame", {
 		Name = "Rows",
 		BackgroundTransparency = 1,

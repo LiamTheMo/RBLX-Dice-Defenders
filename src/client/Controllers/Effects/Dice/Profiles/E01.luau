@@ -193,8 +193,8 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 				"outCubic",
 				"linearOut",
 				{
-					count = puffs * 2, -- fix13f: puff outlives the star
-					lifetime = 0.5,
+					count = puffs, -- fix13f: puff outlives the star
+					lifetime = 0.6,
 					size_start = 3.0 * sp,
 					rot = { 7, 330 },
 					rot_speed = { -40, 40 },
@@ -223,8 +223,8 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 					neon = false,
 				}
 			),
-			embers("hit_embers" .. id, "full", 100, 500, ember + 16, {
-				lifetime = 0.8,
+			embers("hit_embers" .. id, "full", 100, 500, ember + 6, {
+				lifetime = 1.0,
 				speed_range = { 3, 8 },
 				size_keys = { { 0, 1.8 }, { 1, 0.7 } },
 				colors = { ORANGE, ORANGE, RED },
@@ -248,21 +248,21 @@ E01.beats = {
 		layers = {
 			tongue("rim_flame", "CORE", "low", 0, 2000, 0.4, {
 				count = 1,
-				rate = 4,
-				lifetime = 0.8,
+				rate = 2,
+				lifetime = 1.5,
 				att_offset = { 0, 0.8, 0 },
 				speed_range = { 0.8, 1.8 },
 			}),
 			glow("idle_glow", "low", 0, 2000, 2.6, {
 				count = 1,
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.8,
 				alpha_keys = SOFT(0.45, 0.3, 0.45), -- SoftGlow body behind the tongues
 				att_offset = { 0, 0.8, 0 },
 			}),
 			embers("embers", "full", 0, 2000, 1, {
-				rate = 5,
+				rate = 2.5,
 				lifetime = 1.2,
 				speed_range = { 0.6, 1.6 },
 				spread = 30,
@@ -275,7 +275,7 @@ E01.beats = {
 	fire = {
 		dur_ms = 320,
 		layers = {
-			embers("gather", "full", 0, 100, 6, {
+			embers("gather", "full", 0, 100, 4, {
 				lifetime = 0.1,
 				speed_range = { 6, 10 },
 				att_offset = { 0, 1, 0 },
@@ -285,8 +285,8 @@ E01.beats = {
 			}),
 			flash("flare", "low", 70, 100, 2.0, 1, { alpha_keys = SOFT(0.3, 0.3, 0.6) }),
 			em("swirl", "CORE", "Wisp2", "low", 70, 200, 1.0, FIRE, "outCubic", "linearOut", {
-				count = 5, -- sheet: exactly five flame puffs, one curl
-				lifetime = 0.25,
+				count = 3, -- sheet: exactly five flame puffs, one curl
+				lifetime = 0.35,
 				size_start = 0.6,
 				size_keys = { { 0, 0.6 }, { 1, 1.0 } },
 				rot = { 7, 83 },
@@ -294,9 +294,9 @@ E01.beats = {
 				alpha_keys = SOFT(0.3, 0.45, 1),
 				neon = true,
 			}),
-			glow("glow", "low", 70, 250, 3.0, { count = 2, lifetime = 0.25 }),
+			glow("glow", "low", 70, 250, 3.0, { count = 1, lifetime = 0.4 }),
 			em("muzzle", "SPARKS", "Streak", "full", 90, 100, 1.4, { HOT, ORANGE, RED }, "linearOut", "linearOut", {
-				count = 3,
+				count = 2,
 				lifetime = 0.15,
 				speed_range = { 8, 12 },
 				spread = 25,
@@ -312,8 +312,8 @@ E01.beats = {
 		layers = {
 			em("core", "CORE", "HardGlow", "low", 0, 400, 1.2, FLIGHTC, "snap", "linearOut", {
 				count = 1,
-				rate = 24,
-				lifetime = 0.12,
+				rate = 12,
+				lifetime = 0.24,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
@@ -332,8 +332,8 @@ E01.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 28,
-					lifetime = 0.22,
+					rate = 14,
+					lifetime = 0.44,
 					locked_to_part = true,
 					rot = { 7, 83 },
 					rot_speed = { -240, -160 }, -- gpt4: EmberBall2 swirl reads CCW; spin the other way (sign unverified in Studio)
@@ -343,15 +343,15 @@ E01.beats = {
 			),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 3.0, HEAT, "snap", "linearOut", {
 				count = 1,
-				rate = 18,
-				lifetime = 0.25,
+				rate = 9,
+				lifetime = 0.5,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.35, 0.55, 1),
 				neon = true,
 			}),
 			em("wake", "SPARKS", "CometTail", "low", 0, 400, 1.4, { ORANGE, RED, RED }, "snap", "linearOut", {
-				rate = 50,
-				lifetime = 0.2,
+				rate = 25,
+				lifetime = 0.4,
 				att_offset = { 0, 0, 1.72 }, -- one-sided tail texture: head end sits on the projectile
 				emit_dir = "Front",
 				aim = true,
@@ -364,8 +364,8 @@ E01.beats = {
 			}),
 			em("ember_tail", "SPARKS", "Ember", "full", 0, 400, 1.0, FLIGHTC, "linearOut", "linearOut", {
 				count = 1,
-				rate = 100,
-				lifetime = 0.5,
+				rate = 40,
+				lifetime = 0.8,
 				size_keys = { { 0, 0.55 }, { 1, 0 } },
 				locked_to_part = true,
 				emit_dir = "Back",
@@ -379,7 +379,7 @@ E01.beats = {
 	hit = {
 		normal = hit("", 1, 2, 6, 1),
 		heavy = hit("_heavy", 1.4, 3, 10, 1),
-		boss = hit("_boss", 1.9, 4, 14, 2),
+		boss = hit("_boss", 1.9, 4, 14, 1),
 	},
 	-- ability[1] = DETONATION (Wiring.Marker, ground point of the event), [2] = telegraph (5.4-6.0 s), [3] = the 5.4 s fill.
 	ability = {
@@ -388,7 +388,7 @@ E01.beats = {
 			dur_ms = 700,
 			layers = {
 				tongue("flame", "CORE", "low", 0, 400, 1.2, {
-					count = 3,
+					count = 2,
 					lifetime = 0.3,
 					speed_range = { 0.5, 1.5 },
 					spread = 40,
@@ -403,7 +403,7 @@ E01.beats = {
 					60,
 					100,
 					4.0,
-					2,
+					1,
 					{ tex = "Sparkle4", colors = HITC, alpha_keys = SOFT(0.45, 0.6, 1) }
 				),
 				-- ring: 0 -> 9 studs over 60-615 ms (the wiring scales the whole beat by radius / 10)
@@ -421,8 +421,8 @@ E01.beats = {
 					"linearOut",
 					{
 						emit_dir = "Top",
-						count = 14,
-						lifetime = 0.3,
+						count = 8,
+						lifetime = 0.4,
 						speed_range = { 10, 16 },
 						drag = 3,
 						squash = -0.8,
@@ -433,7 +433,7 @@ E01.beats = {
 						neon = true,
 					}
 				),
-				embers("det_embers", "full", 130, 550, 10, { lifetime = 0.5, speed_range = { 3, 9 }, spread = 180 }),
+				embers("det_embers", "full", 130, 550, 6, { lifetime = 0.8, speed_range = { 3, 9 }, spread = 180 }),
 			},
 		},
 		{
@@ -441,8 +441,8 @@ E01.beats = {
 			dur_ms = 600,
 			layers = {
 				glow("swell", "low", 0, 600, 3.0, {
-					rate = 20,
-					lifetime = 0.4,
+					rate = 8,
+					lifetime = 0.5,
 					size_start = 1.6,
 					att_offset = { 0, 0.9, 0 },
 				}),
@@ -454,7 +454,7 @@ E01.beats = {
 					0,
 					600,
 					0.6,
-					{ rate = 14, lifetime = 0.4, att_offset = { 0, 0.8, 0 } }
+					{ rate = 7, lifetime = 0.6, att_offset = { 0, 0.8, 0 } }
 				),
 			},
 		},
@@ -462,9 +462,9 @@ E01.beats = {
 			name = "fill",
 			dur_ms = 5400,
 			layers = {
-				embers("motes", "low", 0, 5400, 2, {
-					rate = 24,
-					lifetime = 0.5,
+				embers("motes", "low", 0, 5400, 1, {
+					rate = 8,
+					lifetime = 0.8,
 					size_keys = { { 0, 1.0 }, { 1, 0.2 } },
 					speed_range = { 1, 3 },
 					att_offset = { 0, 0.6, 0 },
@@ -487,7 +487,7 @@ E01.beats = {
 					0,
 					250,
 					1.5,
-					{ count = 3, lifetime = 0.25, att_offset = { 0, 0.9, 0 }, alpha_keys = SOFT(0.7, 0.7, 1) }
+					{ count = 2, lifetime = 0.25, att_offset = { 0, 0.9, 0 }, alpha_keys = SOFT(0.7, 0.7, 1) }
 				),
 				tongue(
 					"status_core",
@@ -496,7 +496,7 @@ E01.beats = {
 					0,
 					300,
 					0.5,
-					{ rate = 14, lifetime = 0.35, att_offset = { 0, 0.8, 0 } }
+					{ rate = 7, lifetime = 0.5, att_offset = { 0, 0.8, 0 } }
 				),
 			},
 		},
@@ -511,19 +511,19 @@ E01.beats = {
 					0,
 					1500,
 					0.6,
-					{ count = 1, rate = 16, lifetime = 0.5, att_offset = { 0, 0.8, 0 } }
+					{ count = 1, rate = 6, lifetime = 1.0, att_offset = { 0, 0.8, 0 } }
 				),
 				glow("status_glow", "low", 0, 1500, 1.6, {
 					count = 1,
-					rate = 6,
-					lifetime = 1.2,
+					rate = 2.5,
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = SOFT(0.6, 0.6, 0.6), -- constant floor: no gap at the loop seam
 				}),
 				embers("status_embers", "full", 0, 1500, 1, {
-					rate = 5,
-					lifetime = 0.6,
+					rate = 2.5,
+					lifetime = 1.2,
 					speed_range = { 1, 3 },
 					spread = 40,
 					emit_dir = "Top",
@@ -534,7 +534,7 @@ E01.beats = {
 					"full",
 					1300,
 					200,
-					3,
+					2,
 					{ lifetime = 0.5, speed_range = { 2, 5 }, att_offset = { 0, 0.8, 0 } }
 				),
 			},
@@ -549,10 +549,10 @@ E01.beats = {
 					0,
 					200,
 					1.1,
-					{ count = 3, lifetime = 0.2, att_offset = { 0, 0.8, 0 } }
+					{ count = 2, lifetime = 0.2, att_offset = { 0, 0.8, 0 } }
 				),
 				em("smoke_puff", "SMOKE-DUST", "Smoke1", "full", 0, 350, 1.0, SMOKEC, "outExpo", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.25,
 					speed_range = { 0.5, 2 },
 					spread = 60,
@@ -579,7 +579,7 @@ E01.beats = {
 				neon = true,
 			}),
 			em("stars", "SPARKS", "Sparkle4", "low", 0, 300, 0.9, { HOT, GOLD, ORANGE }, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.3,
 				speed_range = { 10, 16 },
 				spread = 180,
@@ -593,8 +593,8 @@ E01.beats = {
 				"full",
 				80,
 				570,
-				8,
-				{ lifetime = 0.6, speed_range = { 2, 5 }, emit_dir = "Top", spread = 40 }
+				5,
+				{ lifetime = 0.9, speed_range = { 2, 5 }, emit_dir = "Top", spread = 40 }
 			),
 			em("shockwave", "RING", "Shockwave", "full", 0, 350, 2.5, { GOLD, RED, RED }, "outCubic", "linearOut", {
 				count = 1,
@@ -621,10 +621,10 @@ E01.beats = {
 				"full",
 				100,
 				300,
-				8,
-				{ lifetime = 0.4, speed_range = { 2, 6 }, emit_dir = "Top", spread = 40 }
+				5,
+				{ lifetime = 0.6, speed_range = { 2, 6 }, emit_dir = "Top", spread = 40 }
 			),
-			glow("summon_glow", "full", 0, 300, 3.0, { count = 2, lifetime = 0.3, att_offset = { 0, 1, 0 } }),
+			glow("summon_glow", "full", 0, 300, 3.0, { count = 1, lifetime = 0.3, att_offset = { 0, 1, 0 } }),
 		},
 	},
 }

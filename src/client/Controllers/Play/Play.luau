@@ -245,10 +245,6 @@ function Play.new(parent, deps)
 		render()
 		shell:Open()
 		settleRoad()
-		local snap = NetClient.Last
-		if (NetClient.LastMeta and NetClient.LastMeta.Tutorial) or (snap and (snap.RunsPlayed or 0) <= 1) then
-			NetClient.Report("TutorialPlayOpened") -- the tutorial run is the only one played so far
-		end
 		hud:SetBagMode(true, "Play")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

@@ -109,15 +109,15 @@ C01.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "Crack", "full", 0, 1000, 2.6, { HI, MID, BASE }, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 2,
+				lifetime = 2,
 				size_start = 2,
 				alpha_keys = { { 0, 1 }, { 0.4, 0.45 }, { 1, 1 } },
 				neon = false,
 			}),
 			em("idle_halo", "GLOW", "SoftGlow", "full", 0, 1000, 3.2, { MID, BASE, BASE }, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 2,
+				lifetime = 2,
 				size_start = 2,
 				alpha_keys = { { 0, 1 }, { 0.4, 0.4 }, { 1, 1 } },
 				neon = false,
@@ -141,7 +141,7 @@ C01.beats = {
 				{ count = 1, lifetime = 0.25, neon = true }
 			),
 			em("fire_chips", "SMOKE-DUST", "Chip", "low", 60, 290, 0.3, RAMP, "snap", "linearOut", {
-				count = 5,
+				count = 3,
 				lifetime = 0.28,
 				speed = 1.6,
 				spread = 50,
@@ -161,7 +161,7 @@ C01.beats = {
 				DUSTY,
 				"outExpo",
 				"linearOut",
-				{ count = 3, lifetime = 0.3, speed = 0.8, spread = 40, neon = false }
+				{ count = 2, lifetime = 0.3, speed = 0.8, spread = 40, neon = false }
 			),
 		},
 	},
@@ -172,8 +172,8 @@ C01.beats = {
 
 			em("flight_head", "CORE", "C01_Rock2", "low", 0, 400, 1.2, { HI, HI, MID }, "snap", "linearOut", {
 				count = 1,
-				rate = 5,
-				lifetime = 0.27,
+				rate = 0,
+				lifetime = 0.4,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } },
@@ -181,8 +181,8 @@ C01.beats = {
 			}),
 			em("flight_ball", "SPARKS", "SoftGlow", "full", 0, 400, 5.8, { MID, BASE, BASE }, "snap", "linearOut", {
 				count = 1,
-				rate = 5,
-				lifetime = 0.27,
+				rate = 0,
+				lifetime = 0.4,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.86 }, { 0.5, 0.9 }, { 1, 1 } },
 				neon = false,
@@ -190,16 +190,16 @@ C01.beats = {
 			-- round matte ball ~1.1 studs (sheet 0.9); was a Chip rhombus = flat diamond card
 			em("flight_core", "SPARKS", "C01_Rock2", "low", 0, 400, 1.5, { HI, HI, MID }, "snap", "linearOut", {
 				count = 1,
-				rate = 5,
-				lifetime = 0.27,
+				rate = 0,
+				lifetime = 0.4,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.6 }, { 0.8, 0.85 }, { 1, 1 } }, -- fix13h: faint so the dark outline does not double
 				neon = false,
 			}),
 			em("flight_chips", "SPARKS", "Chip", "full", 0, 400, 0.5, { MID, MID, BASE }, "snap", "linearOut", {
-				count = 2,
-				rate = 10,
+				count = 1,
+				rate = 5,
 				att_offset = { 0, 0, 1.0 },
 				lifetime = 0.3,
 				locked_to_part = true,
@@ -213,8 +213,8 @@ C01.beats = {
 			}),
 			em("flight_smoke", "SMOKE-DUST", "Smoke2", "full", 0, 400, 1.8, DUSTY, "outExpo", "linearOut", {
 				count = 1,
-				rate = 30,
-				lifetime = 0.3,
+				rate = 12,
+				lifetime = 0.4,
 				locked_to_part = true, -- r13b: dust rides the head (was left hanging in the air)
 				speed = 0,
 				spread = 30,
@@ -225,9 +225,9 @@ C01.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 5, 12),
-		heavy = hit("_heavy", 450, 1.2, 5, 5.5),
-		boss = hit("_boss", 500, 1.6, 5, 4.5),
+		normal = hit("", 400, 1, 3, 12),
+		heavy = hit("_heavy", 450, 1.2, 3, 5.5),
+		boss = hit("_boss", 500, 1.6, 3, 4.5),
 	},
 	ability = {
 		{
@@ -268,8 +268,8 @@ C01.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 2,
-						lifetime = 0.2,
+						count = 1,
+						lifetime = 0.3,
 						speed = 7,
 						spread = 180, -- short soft streaks trailing the chips outward
 						squash = 0.5,
@@ -342,7 +342,7 @@ C01.beats = {
 				GLINT,
 				"linearOut",
 				"linearOut",
-				{ count = 6, lifetime = 0.3, speed = 6, spread = 180, rot = { 0, 90 }, neon = true }
+				{ count = 4, lifetime = 0.4, speed = 6, spread = 180, rot = { 0, 90 }, neon = true }
 			),
 		},
 	},
@@ -360,11 +360,11 @@ C01.beats = {
 				DUSTY,
 				"outExpo",
 				"linearOut",
-				{ count = 3, lifetime = 0.35, speed = 0.8, spread = 80, neon = false }
+				{ count = 2, lifetime = 0.5, speed = 0.8, spread = 80, neon = false }
 			),
 			em("summon_chips", "SPARKS", "Chip", "low", 0, 300, 0.4, RAMP, "snap", "linearOut", {
-				count = 5,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.4,
 				speed = 2.5,
 				spread = 60,
 				squash = 0.45,

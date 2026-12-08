@@ -13,6 +13,7 @@ local NetClient = require(script.Parent.NetClient)
 
 local CameraController = {}
 
+local PHONE_H, PHONE_ZOOM = 500, 1.15 -- screens shorter than this (px, as UiKit.PHONE_H) see the board 15% wider
 local DEFAULT_FOV = 70 -- Roblox's default camera field of view, restored when leaving the board
 
 local onBoard = false
@@ -37,6 +38,23 @@ local function clampBody()
 		local v = root.AssemblyLinearVelocity
 		root.CFrame = root.CFrame.Rotation + Vector3.new(x, p.Y, z)
 		root.AssemblyLinearVelocity = Vector3.new(if x ~= p.X then 0 else v.X, v.Y, if z ~= p.Z then 0 else v.Z)
+	end
+end
+
+-- The lobby sea is a non-solid sheet at Y 0 with nothing under it, so a player who jumps in sinks to the kill height.
+-- Below this Y (root part sits ~3 studs above the feet) a lobby player is put back on the spawn.
+local SEA_RESCUE_Y = -4
+
+local function rescueFromSea()
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if bodyOn or not (root and root:IsA("BasePart")) or root.Position.Y > SEA_RESCUE_Y then
+		return
+	end
+	local spawn = workspace:FindFirstChild("LobbySpawn", true)
+	if spawn and spawn:IsA("BasePart") then
+		character:PivotTo(spawn.CFrame + Vector3.yAxis * 3)
+		root.AssemblyLinearVelocity = Vector3.zero
 	end
 end
 
@@ -81,7 +99,8 @@ local function apply()
 		if camera.CameraType ~= Enum.CameraType.Scriptable then
 			camera.CameraType = Enum.CameraType.Scriptable
 		end
-		camera.FieldOfView = view.FieldOfView
+		-- phones zoom out a little so the boss and its HP bar clear the top info bar
+		camera.FieldOfView = view.FieldOfView * (if camera.ViewportSize.Y < PHONE_H then PHONE_ZOOM else 1)
 		camera.CFrame = CFrame.lookAt(view.Position, view.LookAt)
 	elseif camera.CameraType == Enum.CameraType.Scriptable and not LoadingScreen.Active then
 		camera.CameraType = Enum.CameraType.Custom
@@ -132,6 +151,7 @@ function CameraController.Start()
 	watch()
 	NetClient.State:Connect(onState)
 	RunService.Heartbeat:Connect(clampBody)
+	RunService.Heartbeat:Connect(rescueFromSea)
 	Players.LocalPlayer.CharacterAdded:Connect(function()
 		bodyOn = false -- a fresh character spawns in the lobby
 		setControls()

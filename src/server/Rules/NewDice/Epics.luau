@@ -56,8 +56,8 @@ function Epics.Amount(_env, _state, die, ab, target, amount: number, extra)
 	if p and die and die.hits % p.every == 0 then
 		local frac = if target.kind == "Boss" then p.bossPct or p.pct * (p.bossMul or 1) else p.pct
 		local chunk = math.max(1, math.floor(target.hp * frac + 1e-9))
-		if p.bruteCap and target.kind == "Brute" then
-			chunk = math.min(chunk, math.floor(p.bruteCap * amount))
+		if p.bossCap and target.kind == "Boss" then
+			chunk = math.min(chunk, math.floor(p.bossCap * amount))
 		end
 		extra.Chunk = chunk
 		amount += chunk

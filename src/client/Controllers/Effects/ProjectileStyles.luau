@@ -55,7 +55,7 @@ export type Style = {
 	limiter: Fx.Limiter,
 }
 
-local MAX_SHOTS = 40
+local MAX_SHOTS = 80
 
 local function key(t: number, v: number, ease: Fx.Easing?): Fx.Key
 	return { t = t, v = v, ease = ease }

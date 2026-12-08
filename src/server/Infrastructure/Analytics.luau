@@ -52,7 +52,7 @@ local REASONS = {
 	ShopBuy = "Shop", -- Rules/Shop.Buy with Gold or Gems (itemSku = offerId)
 	ShopIAP = "IAP", -- Robux receipt (itemSku = offerId)
 	GlobalGift = "TimedReward", -- Rules/Gift: an admin gift for every player (itemSku = GlobalGift, field = gift id)
-	TutorialGift = "Onboarding", -- the first-milestone (P10) gift claimed while the tutorial is in its Gift stage
+	TutorialGift = "Onboarding", -- the first-milestone (P10) gift claimed while the tutorial is in its Quest stage
 }
 Analytics.Reason = table.freeze((function()
 	local names = {}
@@ -70,17 +70,23 @@ local FUNNELS = {
 	Roll = { "Opened", "Bought", "EpicPlus", "LegendaryPlus" },
 	Login = { "Offered", "Claimed" },
 	Waves = { "Wave10", "Wave30", "Wave50", "Wave70" }, -- post-tutorial wave milestones (the one world); see MatchService.tick
-	Tutorial = { "RunStarted", "RollDone", "RevealClosed", "PlayOpened" }, -- play first: the run, the roll reward, then the player opens Play for their own game
 }
+-- The ONE new-player funnel, in the order a new player meets it: the first rolls, the guided run, the Bag, the quest reward,
+-- the spending roll, the second run.
 local ONBOARDING = {
-	"Joined",
-	"FirstRoll",
-	"StarterDiceDone",
-	"FirstMatchStarted",
-	"Wave5",
-	"TargetWave", -- the tutorial wave (was Wave10 while it was 10; same step number)
-	"RewardReady", -- the tutorial's gameplay is done (Tutorial.Finish): the First Steps reward waits to be claimed
-	"QuestClaimed", -- the reward was claimed: this is where the tutorial really ends
+	"Joined", -- the player loaded in
+	"FirstRoll", -- the first roll in the Roll menu
+	"RollDone", -- the last first roll
+	"RunStarted", -- the guided first game began (the player pressed Solo from the lobby)
+	"FirstSummon", -- the first die was summoned
+	"BoardFull", -- the summon goal of the guide was reached
+	"Merged", -- the first merge: the first wave starts
+	"RunEnded", -- the guided run is over
+	"BagOpened", -- the player looked at a die in the Bag
+	"QuestClaimed", -- the First Steps reward was claimed
+	"Spent", -- the quest Gems were spent on a real roll
+	"AgainStarted", -- the second run (a normal Solo run with a goal wave) began
+	"Finished", -- the goal wave was reached: the tutorial is over
 }
 
 local function indexOf(list)
@@ -105,8 +111,6 @@ local CLIENT = {
 	ShopOpened = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Opened },
 	ShopPrompted = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Prompted }, -- a Robux product prompt was shown
 	RollOpened = { Analytics.Funnels.Roll, Analytics.Steps.Roll.Opened },
-	TutorialRevealClosed = { Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.RevealClosed },
-	TutorialPlayOpened = { Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.PlayOpened },
 }
 Analytics.ClientKeys = indexOf((function()
 	local keys = {}
@@ -532,15 +536,6 @@ function Analytics.Onboarding(player: any, step: number): boolean
 	end
 	onboarding[player] = step
 	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name, nil)
-end
-
--- The tutorial's gameplay just finished (Tutorial.Finish returned true). It only ends when the First Steps reward is claimed
--- (handleClaimQuest sends QuestClaimed); a player who had claimed it already is Done now, so both steps go out together.
-function Analytics.TutorialRewardReady(player: any, profile: any)
-	Analytics.Onboarding(player, Analytics.Onboard.RewardReady)
-	if profile.Tutorial and profile.Tutorial.Stage == "Done" then
-		Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed)
-	end
 end
 
 -- A client moment reported through the Telemetry remote: `key` must be in Analytics.ClientKeys (validate with

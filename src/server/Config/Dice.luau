@@ -270,7 +270,7 @@ Dice.Pending = table.freeze({
 		rarity = "Epic",
 		base = 2800,
 		rate = 1.00,
-		pctHit = frozen({ every = 4, pct = 0.03, bossMul = 0.25, bruteCap = 6 }), -- bruteCap: chunk <= 6 x the base hit (tune)
+		pctHit = frozen({ every = 4, pct = 0.03, bossMul = 0.25, bossCap = 8 }), -- bossCap: boss chunk <= 8 x the base hit (tune)
 		description = "Every 4th hit deals 3% of the enemy's current health (a quarter of that on bosses).",
 	}),
 	E12 = frozen({ -- 2900
@@ -302,7 +302,7 @@ Dice.Pending = table.freeze({
 		rarity = "Legendary",
 		base = 16000,
 		rate = 1.00,
-		pctHit = frozen({ every = 5, pct = 0.02, bossPct = 0.005 }),
+		pctHit = frozen({ every = 5, pct = 0.02, bossPct = 0.005, bossCap = 8 }), -- bossCap: boss chunk <= 8 x the base hit (tune)
 		description = "Every 5th hit deals 2% of the enemy's current health (0.5% on bosses).",
 	}),
 	L08 = frozen({ -- 13000 at the start of a match
@@ -390,7 +390,7 @@ Dice.Pending = table.freeze({
 		description = "Every die you own deals +10% damage and attacks 4% faster for each different die type on your board (up to 5).",
 	}),
 	-- Boss Mythics (M03-M05): the effect fires when two of the die are merged together. Duel: a hit on the opponent's board; Co-op / Solo:
-	-- a boon for your own. They drop from bosses past wave 50 (Balance.BossDieDrop), never from Roll.
+	-- a boon for your own. They drop from bosses at any wave, rarely (Balance.BossDieDrop), never from Roll.
 	M03 = frozen({ -- 9000
 		name = "Gavel",
 		rarity = "Mythic",

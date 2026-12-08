@@ -2,6 +2,7 @@
 -- Sizes are design px (the Bag shell scales them); slots read the "Compact" attribute the shell sets on their parent.
 -- Sprite schema: BagSprites[Name] = { Image, Size, Slice? }; a missing key or Image = "" renders blank.
 
+local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -1261,6 +1262,59 @@ function Parts.Grid(parent)
 			rebuild()
 		end
 	end
+	-- Replace mode: the cards in `ids` ({ [id] = true }) shake in small movements and carry a gold ring; nil ends it.
+	local pickIds: { [string]: boolean }?
+	local pickConn: RBXScriptConnection?
+	local pickShaken: { [Instance]: boolean } = {}
+	local function endPick(card: Instance)
+		if card.Parent then
+			(card :: any).Rotation = 0
+			local ring = card:FindFirstChild("PickRing")
+			if ring then
+				(ring :: any).Visible = false
+			end
+		end
+		pickShaken[card] = nil
+	end
+	local function stepPick()
+		local t = os.clock()
+		for id, card in cards do
+			if pickIds and pickIds[id] then
+				local ring = card:FindFirstChild("PickRing")
+				if not ring then
+					ring = make("Frame", {
+						Name = "PickRing",
+						BackgroundTransparency = 1,
+						Size = UDim2.fromScale(1, 1),
+						ZIndex = card.ZIndex + 6,
+					}, card)
+					make("UICorner", { CornerRadius = UDim.new(0, 12) }, ring)
+					make("UIStroke", { Color = GOLD, Thickness = 3 }, ring)
+				end
+				ring.Visible = true
+				card.Rotation = math.sin(t * 26 + #id * 1.7) * 2.2
+				pickShaken[card] = true
+			elseif pickShaken[card] then
+				endPick(card)
+			end
+		end
+	end
+	function api:SetPickTargets(ids: { [string]: boolean }?)
+		pickIds = ids
+		if ids then
+			if not pickConn then
+				pickConn = RunService.Heartbeat:Connect(stepPick)
+			end
+		else
+			if pickConn then
+				pickConn:Disconnect()
+				pickConn = nil
+			end
+			for card in table.clone(pickShaken) do
+				endPick(card)
+			end
+		end
+	end
 	function api:SetSelected(id: string?)
 		selected = id
 		for cid, card in cards do
@@ -1292,6 +1346,7 @@ function Parts.Grid(parent)
 		scroll.CanvasPosition = Vector2.new(0, y)
 	end
 	function api:Destroy()
+		api:SetPickTargets(nil)
 		for _, set in cache do
 			for _, c in set do
 				c:Destroy()
@@ -1915,6 +1970,7 @@ function Parts.Detail(parent)
 		extraH = H
 	end
 
+	local MAX_STAT = 16 -- phones: the largest size the 2x2 stat grid's text may take (it shrinks until the widest label fits)
 	local function renderExtra(model)
 		for _, ch in extra:GetChildren() do
 			ch:Destroy()
@@ -1928,19 +1984,19 @@ function Parts.Detail(parent)
 		elseif model.Stepper and not c then
 			renderStepperFull(model)
 		elseif list then
-			local rowH, pitch = 24, 26 -- compact: 2x2 grid so all four rows fit without a scroll
+			local rowH, pitch = 28, 30 -- compact: 2x2 grid so all four rows fit without a scroll
 			local top = 0 -- phones: no header, so every row fits above the buttons
 			local cw = math.floor((bodyW() - 4) / 2)
 			-- One text size for every label and value of the grid (owner): the largest size (<= 13) at which the widest value
 			-- and every label still fit their half-width cell.
 			local valW = 0
 			for _, st in list do
-				valW = math.max(valW, math.ceil(measure(st.Value, 13)))
+				valW = math.max(valW, math.ceil(measure(st.Value, MAX_STAT)))
 			end
-			valW += 6
-			local statSize = 13
+			valW += 2
+			local statSize = MAX_STAT
 			for _, st in list do
-				statSize = math.min(statSize, Parts.fitSize(st.Label, cw - (rowH + 4) - valW - 10, 13, 9))
+				statSize = math.min(statSize, Parts.fitSize(st.Label, cw - (rowH + 4) - valW - 4, MAX_STAT, 9))
 			end
 			for i = 1, #list do
 				local st = list[i]
@@ -1953,12 +2009,12 @@ function Parts.Detail(parent)
 				})
 				skinField(r, 8)
 				local ic = img(r, {
-					Size = UDim2.fromOffset(rowH - 6, rowH - 6),
+					Size = UDim2.fromOffset(rowH - 8, rowH - 8),
 					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, 6, 0.5, 0),
+					Position = UDim2.new(0, 5, 0.5, 0),
 				})
 				Parts.image(ic, st.Icon)
-				local lw = rw - (rowH + 4) - valW - 10
+				local lw = rw - (rowH + 4) - valW - 4
 				Parts.text(r, {
 					Text = st.Label,
 					TextSize = statSize,
@@ -2046,7 +2102,7 @@ function Parts.Detail(parent)
 		local bw = lastModel and lastModel.BtnW -- mockup widths per button (Full tier)
 		local function widthOf(i: number): number
 			if c then
-				return math.min(127, math.floor((parent.Size.X.Offset - 16 - 2 * 8) / 3))
+				return math.min(if n >= 3 then 127 else 170, math.floor((parent.Size.X.Offset - 16 - (n - 1) * 8) / n)) -- split the row among the buttons actually there
 			end
 			local avail = parent.Size.X.Offset - 32 - (n - 1) * BTN_GAP
 			local sum = 0

@@ -211,7 +211,7 @@ C02.beats = {
 		layers = {
 			-- breathing rim: a flat steel ring on the top face (R4), soft glow behind, rare glints
 			em("idle_rim", "GLOW", "RingThin", "low", 0, 1800, 2.4, { HI, SHADOW, SHADOW }, "easeOut", "snap", {
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				rot = { 11, 37 },
 				size_start = 1.8,
@@ -222,15 +222,15 @@ C02.beats = {
 				neon = true,
 			}),
 			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 1800, 3.0, { BASE, SHADOW, SHADOW }, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2,
 				alpha_keys = { { 0, 1 }, { 0.4, 0.5 }, { 1, 1 } },
 				neon = false,
 			}),
 			em("idle_glints", "SPARKS", "Sparkle4", "low", 0, 1800, 0.35, { HI, BASE, SHADOW }, "pulse", "pulse", {
-				rate = 3,
-				lifetime = 0.5,
+				rate = 1.5,
+				lifetime = 1,
 				speed = 0.4,
 				spread = 90,
 				rot = { 12, 70 },
@@ -264,8 +264,8 @@ C02.beats = {
 			blades("fire_scratch", "", 0, 160, 1.3, 0.17, { alpha_keys = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } } }),
 			{
 				em("fire_sparks", "SPARKS", "Star4", "low", 0, 140, 0.8, { WHITE, HI, LB }, "linearOut", "linearOut", {
-					count = 3,
-					lifetime = 0.12,
+					count = 2,
+					lifetime = 0.2,
 					speed = 4,
 					spread = 90,
 					rot = { 11, 37 },
@@ -281,8 +281,8 @@ C02.beats = {
 
 			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.3, { HI, LB, SHADOW }, "snap", "linearOut", {
 				count = 1,
-				rate = 30,
-				lifetime = 0.1,
+				rate = 0,
+				lifetime = 0.4,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.1 }, { 0.7, 0.25 }, { 1, 1 } },
@@ -301,8 +301,8 @@ C02.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 30,
-					lifetime = 0.12,
+					rate = 0,
+					lifetime = 0.4,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 					neon = true,
@@ -322,8 +322,8 @@ C02.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 40,
-					lifetime = 0.25,
+					rate = 0,
+					lifetime = 0.3,
 					speed_range = { 0.2, 0.5 },
 					spread = 3,
 					squash = -0.5,
@@ -349,8 +349,8 @@ C02.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 12,
-					lifetime = 0.2,
+					rate = 5,
+					lifetime = 0.4,
 					locked_to_part = true,
 					emit_dir = "Back",
 					speed_range = { 1, 3 },
@@ -362,9 +362,9 @@ C02.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 6, { 5, 8 }, 0.18),
-		heavy = hit("_heavy", 450, 1.4, 6, { 3, 5 }, 0.18),
-		boss = hit("_boss", 500, 1.9, 6, { 3, 5 }, 0.18),
+		normal = hit("", 400, 1, 4, { 5, 8 }, 0.18),
+		heavy = hit("_heavy", 450, 1.4, 4, { 3, 5 }, 0.18),
+		boss = hit("_boss", 500, 1.9, 4, { 3, 5 }, 0.18),
 	},
 	ability = {
 		{
@@ -515,8 +515,8 @@ C02.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 4,
-						lifetime = 0.45,
+						count = 2,
+						lifetime = 0.8,
 						speed = 1.2,
 						spread = 90,
 						rot = { 12, 70 },
@@ -568,8 +568,8 @@ C02.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed = 6,
 					spread = 180,
 					rot = { 11, 70 },

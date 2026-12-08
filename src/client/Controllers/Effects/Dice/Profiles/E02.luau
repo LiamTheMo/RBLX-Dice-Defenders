@@ -150,7 +150,7 @@ local function hit(sfx: string, p: { number }, ring2: number): { [string]: any }
 			0,
 			300,
 			0.7,
-			{ count = 6, lifetime = 0.35, speed_range = { 2, 5 }, spread = 180, drag = 4, att_offset = { 0, 1, 0 } }
+			{ count = 4, lifetime = 0.5, speed_range = { 2, 5 }, spread = 180, drag = 4, att_offset = { 0, 1, 0 } }
 		)
 	)
 	if ring2 ~= 0 then
@@ -172,19 +172,19 @@ E02.beats = {
 		loop = true,
 		layers = {
 			em("rim_glow", "GLOW", "SoftGlow", "low", 0, 4000, 2.6, GLOWC, "easeInOut", "pulse", {
-				rate = 3,
-				lifetime = 1.8,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.6,
 				alpha_keys = SOFT(0.75, 0.55, 0.75),
 			}),
 			glints("glint_sweep", "low", 0, 4000, 1.4, {
 				rate = 1,
-				lifetime = 0.6,
+				lifetime = 1.2,
 				att_offset = { 0.8, 1.1, 0.8 },
 			}),
 			em("motes", "SPARKS", "HardGlow", "full", 0, 4000, 0.3, RAMP, "linearOut", "linearOut", {
-				rate = 3,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed = { 0.4, 1 },
 				spread = 30,
 				emit_dir = "Top",
@@ -197,7 +197,7 @@ E02.beats = {
 		dur_ms = 100,
 		layers = {
 			em("gather", "SPARKS", "HardGlow", "full", 0, 100, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 5,
+				count = 3,
 				lifetime = 0.1,
 				speed = 6,
 				shape = "Disc",
@@ -225,8 +225,8 @@ E02.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 24,
-					lifetime = 0.12,
+					rate = 12,
+					lifetime = 0.24,
 					locked_to_part = true,
 					squash = 0,
 					alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
@@ -236,8 +236,8 @@ E02.beats = {
 			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 3.0, GLOWC, "linearOut", "linear", {
 				neon = true, -- fix13c: orb halo behind the gem
 				count = 1,
-				rate = 16,
-				lifetime = 0.22,
+				rate = 8,
+				lifetime = 0.44,
 				size_start = 3.0,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.35 }, { 0.6, 0.5 }, { 1, 1 } }, -- fix13e: halo now shows -- fix13b: bolder cyan halo -- fix12: stronger cyan halo behind the gem
@@ -245,8 +245,8 @@ E02.beats = {
 			-- Core of the tail: hot thin Back-only line right behind the orb (id kept for the study id list).
 			em("streak", "SPARKS", "HardGlow", "full", 0, 500, 0.45, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 100,
-				lifetime = 0.2,
+				rate = 40,
+				lifetime = 0.5,
 				speed = { 0.5, 1.5 },
 				spread = 2,
 				squash = -0.8,
@@ -258,8 +258,8 @@ E02.beats = {
 			-- One continuous comet tail: Back-only, unlocked, dense and short-lived so it touches the orb (no forward lobe).
 			em("trail", "SPARKS", "CometTail", "low", 0, 500, 1.8, { TEAL, TEAL, DEEP }, "linearOut", "linearOut", {
 				count = 1,
-				rate = 100,
-				lifetime = 0.3,
+				rate = 40,
+				lifetime = 0.75,
 				att_offset = { 0, 0, 2.34 }, -- one-sided tail texture: head end sits on the orb
 				speed = { 0.1, 0.5 },
 				spread = 1,
@@ -272,8 +272,8 @@ E02.beats = {
 			}),
 			glints("flight_glints", "full", 0, 500, 0.8, {
 				count = 1,
-				rate = 8,
-				lifetime = 0.5,
+				rate = 4,
+				lifetime = 1.0,
 				speed = { 0, 0.3 },
 				spread = 30,
 				emit_dir = "Back",
@@ -328,8 +328,8 @@ E02.beats = {
 					count = 0,
 				},
 				glints("copy_motes", "full", 150, 650, 0.9, {
-					count = 5,
-					lifetime = 0.6,
+					count = 3,
+					lifetime = 0.8,
 					speed = { 1, 3 },
 					spread = 40,
 					accel = { 0, 1.5, 0 },
@@ -389,7 +389,7 @@ E02.beats = {
 			dc("ground", "low", 0, 250, 6, FLATC),
 			flash("sm_flare", 0, 100, 2.2),
 			glints("sm_glints", "full", 50, 350, 0.8, {
-				count = 4,
+				count = 3,
 				lifetime = 0.4,
 				speed = { 2, 5 },
 				spread = 50,

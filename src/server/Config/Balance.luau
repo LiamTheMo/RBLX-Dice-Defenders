@@ -28,6 +28,25 @@ Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
 -- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
 Balance.SpawnGrace = 0.5
 
+-- The tutorial run (Rules/Tutorial "Run"): a normal Solo run with the player's rolled dice, guided and unlosable (a breach never
+-- takes the last heart). The first wave is held until the player has summoned `Summons` dice and merged once; the wave starts
+-- `StartDelay` seconds after that merge, and the run ends with a payout once `EndWave` waves are cleared (*tune*).
+Balance.Tutorial = table.freeze({
+	Summons = 6, -- dice to summon before the merge step
+	MP = 1000, -- starting MP: the six summons cost 210, the rest is for playing on
+	StartDelay = 3, -- seconds between the first merge and the first wave
+	EndWave = 5, -- waves cleared to end the run
+	Gems = 500,
+	Gold = 1000,
+	Xp = 50,
+})
+
+-- The tutorial's second run (Rules/Tutorial "Again"): a normal Solo run that starts with `MP` extra MP (the easier opening);
+-- clearing `Wave` pays the bonus chest and ends the guide (starter Commons end near wave 15, so 12 is within reach) (*tune*).
+Balance.TutorialAgain = table.freeze({ Wave = 12, MP = 300, Gems = 300, Gold = 1000 })
+
+Balance.DuelMinLevel = 3 -- account level that unlocks 1v1 (FIND MATCH)
+
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.
 -- Gold per wave follows the gem schedule (Formulas.WaveGold = WaveGems x GoldPerGem, so mini-boss and boss waves pay more).
@@ -38,8 +57,8 @@ Balance.GoldPerGem = 1.5 -- gold per gem of a wave: slightly more than the gems
 local function drop(item, from, startPct, perWavePct, maxPct)
 	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
 end
--- Boss dice (Config/Dice M03-M05): clearing a boss wave past wave 50 drops that boss's Mythic with this chance in percent,
--- StartPct on wave From, plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
+-- Boss dice (Config/Dice M03-M05): killing a boss on a cleared wave can drop that boss's Mythic (rolled per seat), from the first boss on, with this
+-- chance in percent: StartPct up to wave From, then plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
 Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
 Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
 Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts

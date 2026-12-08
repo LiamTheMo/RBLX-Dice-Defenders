@@ -68,7 +68,6 @@ function InviteToast.new(gui, deps)
 		task.spawn(function()
 			local ok = NetClient.Request("PartyAction", action, invite.FromUserId) -- a rejection toasts from Lobby
 			if ok and action == "Accept" and alive then
-				deps.toast(`Joined {invite.FromName}'s party`)
 				deps.openCoop()
 			end
 		end)

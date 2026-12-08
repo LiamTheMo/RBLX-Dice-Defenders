@@ -333,7 +333,21 @@ local function playV2(profile: any, phaseName: string, ctx: any): (boolean, (() 
 	end
 end
 
+-- Rapid-fire dice would replay the same launch / impact / proc / ability burst every shot: one die plays each at most once per
+-- REPEAT_GAP_S (the hit sound and the damage numbers are not affected). The throttled play counts as handled.
+local REPEAT_GAP_S = 0.7
+local THROTTLED = { launch = true, impact = true, proc = true, ability = true, crit = true, bounce = true, pierce = true }
+local lastPlayed: { [string]: number } = {}
+
 function Dice.Play(id: string, phaseName: string, ctx: any): (boolean, (() -> ())?)
+	if THROTTLED[phaseName] then
+		local key = `{ctx.dieKey or id}:{phaseName}:{ctx.abilityIndex or 0}`
+		local now = os.clock()
+		if now - (lastPlayed[key] or -math.huge) < REPEAT_GAP_S then
+			return true, nil
+		end
+		lastPlayed[key] = now
+	end
 	local profile = PROFILES[id]
 	if profile and (profile :: any).schema == 2 then
 		return playV2(profile, phaseName, ctx)

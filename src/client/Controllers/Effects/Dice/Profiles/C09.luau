@@ -66,10 +66,10 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 				"outCubic",
 				"linearOut",
 				{
-					count = 2,
-					lifetime = 0.25,
+					count = 1,
+					lifetime = 0.3,
 					rot = { 0, 360 },
-					rot_speed = { -90, 90 },
+					rot_speed = { 0, 0 },
 					size_keys = { { 0, 1.0 * k }, { 0.4, 2.6 * k }, { 1, 1.8 * k } },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
 					att_offset = { 0, 1, 0 },
@@ -109,7 +109,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 				"linearOut",
 				{
 					count = rays,
-					lifetime = 0.3,
+					lifetime = 0.5,
 					speed_range = { 6 * k, 11 * k },
 					spread = 180,
 					drag = 4,
@@ -134,7 +134,7 @@ local function hit(sfx: string, k: number, rays: number, stars: number)
 				"linearOut",
 				{
 					count = stars,
-					lifetime = 0.45,
+					lifetime = 0.7,
 					speed_range = { 3 * k, 8 * k },
 					spread = 180,
 					rot = { -30, 30 },
@@ -185,8 +185,8 @@ C09.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 3.6, AURA, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.85 }, { 0.4, 0.7 }, { 1, 1 } },
@@ -206,7 +206,7 @@ C09.beats = {
 				"linearOut",
 				{
 					rate = 1.5,
-					lifetime = 1.2,
+					lifetime = 2,
 					speed_range = { 0.3, 0.9 },
 					spread = 60,
 					rot = { 10, 70 },
@@ -234,8 +234,8 @@ C09.beats = {
 				"easeIn",
 				"linearOut",
 				{
-					count = 3,
-					rate = 12,
+					count = 1,
+					rate = 0,
 					lifetime = 0.15,
 					size_keys = { { 0, 2.2 }, { 1, 0.5 } },
 					att_offset = { 0, 1, 0 },
@@ -276,8 +276,8 @@ C09.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 4,
-					lifetime = 0.2,
+					count = 2,
+					lifetime = 0.35,
 					speed_range = { 3, 7 },
 					spread = 16,
 					drag = 2,
@@ -299,8 +299,8 @@ C09.beats = {
 			-- coin: gold rim disc (anchor; CoinEmblem is a solid disc with pip holes) + cream face on top; flip never goes edge-on (squash <= 0.3, R17)
 			em("flight_coin", "CORE", "C09_CoinEmblem", "low", 0, 350, 1.44, COIN, "snap", "linearOut", {
 				count = 1,
-				rate = 4,
-				lifetime = 0.26, -- r13e: rate x life ~1, no flicker
+				rate = 0,
+				lifetime = 0.35,
 				locked_to_part = true,
 				squash_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 0.5 } },
 				rot = { 10, 30 },
@@ -322,8 +322,8 @@ C09.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 20,
-					lifetime = 0.2,
+					rate = 0,
+					lifetime = 0.35,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
 					neon = true,
@@ -342,8 +342,8 @@ C09.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 22,
-					lifetime = 0.25,
+					rate = 0,
+					lifetime = 0.3,
 					locked_to_part = true,
 					att_offset = { 0, 0, 3.8 }, -- r13b: one-sided tapered tail (was a symmetric Streak lens)
 					speed_range = { 0.2, 0.5 },
@@ -359,9 +359,9 @@ C09.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 1, 6, 2),
-		heavy = hit("_heavy", 1.25, 12, 5),
-		boss = hit("_boss", 1.45, 20, 6),
+		normal = hit("", 1, 3, 2),
+		heavy = hit("_heavy", 1.25, 6, 3),
+		boss = hit("_boss", 1.45, 10, 4),
 	},
 	ability = {
 		{
@@ -396,8 +396,8 @@ C09.beats = {
 					"snap",
 					"linearOut",
 					{
-						count = 3,
-						rate = 20,
+						count = 1,
+						rate = 0,
 						lifetime = 0.15,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
@@ -465,8 +465,8 @@ C09.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 2,
-						lifetime = 0.4,
+						count = 1,
+						lifetime = 0.5,
 						att_offset = { 0, 1.1, 0 },
 						alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
 						neon = true,
@@ -533,8 +533,8 @@ C09.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 2,
-						lifetime = 0.4,
+						count = 1,
+						lifetime = 0.5,
 						att_offset = { 0, 1.1, 0 },
 						alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
 						neon = true,
@@ -560,9 +560,9 @@ C09.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 3,
-						rate = 8,
-						lifetime = 0.35,
+						count = 1,
+						rate = 0,
+						lifetime = 0.8,
 						size_start = 0.5,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.95 }, { 0.5, 0.97 }, { 1, 1 } },
@@ -625,8 +625,8 @@ C09.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 6, 10 },
 					spread = 180,
 					rot = { -30, 30 },
@@ -733,8 +733,8 @@ C09.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.25,
+					count = 3,
+					lifetime = 0.4,
 					speed_range = { 3, 7 },
 					spread = 180,
 					squash = -0.7,

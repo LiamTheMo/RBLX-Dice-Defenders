@@ -134,6 +134,21 @@ local function clear()
 	end
 end
 
+-- A boss Mythic in the log starts its drop cutscene (client presentation only; lazy require so a broken cutscene never
+-- takes the loot feed down).
+local function startDropCutscenes(loot, from: number)
+	local ok, err = pcall(function()
+		local folder = script.Parent.Play.DropCutscene
+		local DropCutscene = require(folder.DropCutscene)
+		for _, id in require(folder.DropCutsceneLogic).DropIds(loot, from, DropCutscene.IDS) do
+			DropCutscene.Start(id)
+		end
+	end)
+	if not ok then
+		warn("[LootFeed] drop cutscene: " .. tostring(err))
+	end
+end
+
 local function onState(snap)
 	local loot = snap.Loot
 	if type(loot) ~= "table" or #loot < shown then -- a new run (or none): start over
@@ -156,6 +171,7 @@ local function onState(snap)
 		end)
 		queued += 1
 	end
+	startDropCutscenes(loot, shown)
 	shown = #loot
 end
 

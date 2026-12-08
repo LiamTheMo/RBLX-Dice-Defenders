@@ -205,8 +205,9 @@ R07.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.6, HALO, "linearOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				count = 1,
+				rate = 0.5,
+				lifetime = 2,
 				size_start = 1.6,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.8 }, { 0.5, 0.65 }, { 1, 1 } },
@@ -214,8 +215,8 @@ R07.beats = {
 			}),
 			-- glints drifting round the die
 			em("idle_motes", "SPARKS", "Star4", "low", 0, 2000, 0.55, SOFTGLINT, "linearOut", "linearOut", {
-				rate = 3,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.3, 0.9 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
@@ -297,8 +298,8 @@ R07.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 40,
-					lifetime = 0.3,
+					rate = 20,
+					lifetime = 0.5,
 					locked_to_part = true,
 					emit_dir = "Front",
 					speed_range = { 0.2, 0.5 },
@@ -324,8 +325,8 @@ R07.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 18,
-					lifetime = 0.25,
+					rate = 8,
+					lifetime = 0.5,
 					locked_to_part = true,
 					emit_dir = "Back",
 					speed_range = { 1, 3 },
@@ -337,8 +338,8 @@ R07.beats = {
 			),
 			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 0.9, HALO, "snap", "linearOut", {
 				count = 1,
-				rate = 30,
-				lifetime = 0.15,
+				rate = 15,
+				lifetime = 0.3,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.96 }, { 0.5, 0.97 }, { 1, 1 } },
 				neon = true,
@@ -346,9 +347,9 @@ R07.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 300, 1, 8, 4, 0.2),
-		heavy = hit("_heavy", 350, 1.5, 10, 6, 0.25),
-		boss = hit("_boss", 400, 2.2, 12, 8, 0.3),
+		normal = hit("", 300, 1, 4, 2, 0.3),
+		heavy = hit("_heavy", 350, 1.5, 5, 3, 0.35),
+		boss = hit("_boss", 400, 2.2, 6, 4, 0.4),
 	},
 	ability = {
 		-- [1] payout: the paying kill (R07.shouldPlay). Coins spill up from the enemy; the "+N MP" label is a badge
@@ -366,7 +367,7 @@ R07.beats = {
 					neon = true,
 				}),
 				em("pay_coins", "CORE", "HardGlow", "low", 60, 390, 1.1, COIN, "snap", "linearOut", {
-					count = 5,
+					count = 3,
 					lifetime = 0.4,
 					speed_range = { 7, 12 },
 					spread = 75,
@@ -391,8 +392,8 @@ R07.beats = {
 					neon = false,
 				}),
 				em("pay_glints", "SPARKS", "Star4", "full", 80, 300, 0.9, GLINT, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.4,
 					speed_range = { 3, 8 },
 					spread = 180,
 					rot = { 5, 80 },
@@ -431,8 +432,8 @@ R07.beats = {
 			dur_ms = 400,
 			layers = {
 				em("tail_glints", "SPARKS", "Star4", "low", 0, 400, 0.9, GLINT, "linearOut", "linearOut", {
-					count = 3,
-					lifetime = 0.4,
+					count = 2,
+					lifetime = 0.5,
 					speed_range = { 0.5, 2 },
 					spread = 60,
 					emit_dir = "Top",
@@ -443,7 +444,7 @@ R07.beats = {
 					neon = true,
 				}),
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 400, 1.7, HALO, "outCubic", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.4,
 					size_start = 1.2,
 					att_offset = { 0, 0.9, 0 },
@@ -469,8 +470,8 @@ R07.beats = {
 				neon = true,
 			}),
 			em("mg_stars", "SPARKS", "Star4", "low", 0, 350, 1.2, { CREAM, GOLD, GOLD }, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.45,
 				speed_range = { 5, 10 },
 				spread = 180,
 				att_offset = { 0, 1.2, 0 },
@@ -487,8 +488,8 @@ R07.beats = {
 			}),
 			-- motes spiralling in to the die, then gone (study radius 2 -> 0.5)
 			em("mg_motes", "SPARKS", "Star4", "full", 0, 500, 0.8, GLINT, "linearOut", "linearOut", {
-				rate = 16,
-				lifetime = 0.5,
+				rate = 8,
+				lifetime = 0.7,
 				speed_range = { 2, 4 },
 				shape = "Disc",
 				shape_style = "Surface",
@@ -522,8 +523,8 @@ R07.beats = {
 				neon = true,
 			}),
 			em("sm_glints", "SPARKS", "Star4", "full", 230, 220, 0.8, GLINT, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.22,
+				count = 2,
+				lifetime = 0.3,
 				speed_range = { 2, 6 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },

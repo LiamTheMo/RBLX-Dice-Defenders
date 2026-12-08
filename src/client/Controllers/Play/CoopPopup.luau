@@ -444,7 +444,6 @@ function CoopPopup.new(shell, deps)
 			end
 			act("Join", c, function()
 				typed = ""
-				deps.toast("Joining...")
 				hide() -- a code on another server teleports the player
 			end)
 		end

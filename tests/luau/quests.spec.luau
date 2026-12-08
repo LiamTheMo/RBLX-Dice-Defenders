@@ -57,7 +57,7 @@ test("Claim: UnknownQuest, NotComplete, ok, AlreadyClaimed; stats never change",
 	local _, notYet = Quests.Claim(p, "S1", N)
 	expectEq(notYet, "NotComplete", "not complete")
 	expectEq(snap(p), before, "unchanged")
-	p.Tutorial = { Stage = "Gift" }
+	p.Tutorial = { Stage = "Quest" }
 	local stats = p.RunsPlayed .. p.BestWave .. tostring(p.TrialCleared) .. p.LastRewardRunId
 	expect(Quests.Claim(p, "S1", N), "claimed")
 	expectEq(p.Gold, Config.ById.S1.Reward.Gold, "gold paid")

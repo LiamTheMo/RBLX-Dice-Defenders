@@ -933,9 +933,13 @@ local function updateCountdowns()
 	end
 	local now = workspace:GetServerTimeNow()
 	local nextIn = snap.NextWaveAt and snap.NextWaveAt - now
-	ui.NextWaveBox.Visible = snap.Phase == "Playing" and nextIn ~= nil and nextIn > 0
+	local bossIn = snap.RoundEndsAt and snap.RoundEndsAt - now -- Duel: the round timer, the boss comes when it runs out
+	local showNext = nextIn ~= nil and nextIn > 0
+	ui.NextWaveBox.Visible = snap.Phase == "Playing" and (showNext or (bossIn ~= nil and bossIn > 0))
 	if ui.NextWaveBox.Visible then
-		ui.NextWave.Text = ("Next wave in %ds"):format(math.ceil(nextIn))
+		ui.NextWave.Text = if showNext
+			then ("Next wave in %ds"):format(math.ceil(nextIn))
+			else ("Boss in %ds"):format(math.ceil(bossIn))
 	end
 	local mode = snap.Mode
 	local key = ("%s:%s:%s:%s"):format(

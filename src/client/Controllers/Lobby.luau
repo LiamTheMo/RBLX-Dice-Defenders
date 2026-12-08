@@ -5,6 +5,7 @@
 -- world / mode cards, die icons (colour squares now), rarity badges, results banner, toast frame.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local NetClient = require(script.Parent.NetClient)
 local UiKit = require(script.Parent.UiKit)
@@ -325,6 +326,7 @@ local function renderMeta()
 end
 
 local tutorialCache = {}
+local bagPicked, bagHooked = false, setmetatable({}, { __mode = "k" }) -- the Bag tour: a highlighted die was tapped; the cards whose tap is watched
 -- The real button a tutorial step spotlights (nil when it is not built or must stay unblocked).
 local function tutorialTarget(name: string): any
 	local cached = tutorialCache[name]
@@ -336,8 +338,15 @@ local function tutorialTarget(name: string): any
 	if name == "SummonButton" then
 		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
 		found = hud and hud:FindFirstChild("Summon", true)
+	elseif name == "Hearts" then -- the lives row of the match Hud
+		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
+		found = hud and hud:FindFirstChild("Hearts", true)
 	elseif name == "MergePair" then
-		local a, b = BoardView.MergePair()
+		local deck = NetClient.LastMeta and NetClient.LastMeta.Deck
+		local a, b = BoardView.MergePair(deck and deck[1]) -- the guided run's first two summons are the deck's first die
+		if not a then
+			a, b = BoardView.MergePair(nil)
+		end
 		local pa, sa = BoardView.DieRect(a or 0)
 		local pb, sb = BoardView.DieRect(b or 0)
 		if not (pa and sa and pb and sb) then
@@ -347,29 +356,71 @@ local function tutorialTarget(name: string): any
 		return { Models = true, Rects = { { Position = pa, Size = sa }, { Position = pb, Size = sb } } }
 	elseif name == "RollReveal" then
 		return ui.Roll.Shell.Bag:FindFirstChild("RollReveal")
+	elseif name == "BagRow" or name == "BagStats" then -- the Bag tour: the equipped row (tap the first die), then the stats panel
+		if not ui.Bag:IsOpen() then
+			return nil
+		end
+		local bagGui = ui.Bag._shell.Bag
+		if name == "BagStats" then
+			return if bagPicked then bagGui:FindFirstChild("DetailBody", true) else nil
+		end
+		local first
+		for _, d in bagGui:GetDescendants() do
+			if string.sub(d.Name, 1, 5) == "Card_" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 then
+				local a, b = d.AbsolutePosition, first and first.AbsolutePosition
+				if not first or a.Y < b.Y - 4 or (math.abs(a.Y - b.Y) <= 4 and a.X < b.X) then
+					first = d
+				end
+			end
+		end
+		if not first then
+			return nil
+		end
+		local lo, hi = first.AbsolutePosition, first.AbsolutePosition + first.AbsoluteSize
+		for _, d in bagGui:GetDescendants() do -- the rest of the first row (up to the five equipped dice)
+			if
+				string.sub(d.Name, 1, 5) == "Card_"
+				and d:IsA("GuiObject")
+				and math.abs(d.AbsolutePosition.Y - lo.Y) <= 4
+			then
+				hi = hi:Max(d.AbsolutePosition + d.AbsoluteSize)
+				if not bagHooked[d] then -- tapping any highlighted die passes the step
+					bagHooked[d] = true
+					local card: any = d
+					card.Activated:Connect(function()
+						bagPicked = true
+						ui.RenderTutorial(anyMenuOpen())
+					end)
+				end
+			end
+		end
+		return { Position = lo, Size = hi - lo } -- Abs positions share the screen space the tutorial layer measures in
 	elseif name == "ResultsContinue" then
-		return if ui.Results:IsOpen() then ui.Results._view._hit else nil
+		if not ui.Results:IsOpen() then
+			return nil
+		end
+		local hit = ui.Results._view._hit
+		local frame = ui.Results._view.Window:FindFirstChild("rewards")
+		frame = frame and frame:FindFirstChild("Frame") -- the RUN REWARDS panel: spotlight it together with CONTINUE
+		if not frame then
+			return hit
+		end
+		local lo = hit.AbsolutePosition:Min(frame.AbsolutePosition)
+		local hi = (hit.AbsolutePosition + hit.AbsoluteSize):Max(frame.AbsolutePosition + frame.AbsoluteSize)
+		return { Position = lo, Size = hi - lo, NoArrow = true }
 	elseif ui.Results:IsOpen() or ui.Roll.Shell.Bag:FindFirstChild("RollReveal") then
 		return nil -- never dim a summary or the roll reveal
 	elseif name == "RollTile" or name == "PlayTile" then
 		found = ui.LobbyHud.Buttons[string.sub(name, 1, 4)]
 	elseif name == "QuestsTile" then
 		found = ui.LobbyHud.Quests
+	elseif name == "BagTile" then
+		found = ui.LobbyHud.Buttons.Bag
 	elseif name == "QuestClaim" then -- the CLAIM in the open Quests menu's detail panel (First Steps is the row it starts on)
 		local steps = ui.QuestLog._shell.Bag:FindFirstChild("Row_S1", true)
 		found = steps and ui.QuestLog._shell.Bag:FindFirstChild("Detail", true) -- the whole details panel (objective, rewards, CLAIM)
-	elseif name == "RollMax" then
-		found = ui.Roll.Shell.Bag:FindFirstChild("RollMax", true)
-	elseif name == "DuelTab" then
-		found = ui.Play.Shell.TabBar:FindFirstChild("Tab2") -- the 1v1 tab of the Play window
-	elseif name == "DuelFind" then
-		for _, d in ui.Play.Shell.Bag:GetDescendants() do
-			local tag = d.Name == "Start" and d:FindFirstChild("Label")
-			if tag and tag.Text == "FIND MATCH" then
-				found = d
-				break
-			end
-		end
+	elseif name == "RollMax" or name == "Roll1" then
+		found = ui.Roll.Shell.Bag:FindFirstChild(name, true)
 	else
 		local bag = ui.Play.Shell.Bag
 		for _, d in bag:GetDescendants() do -- SoloButton: the "Start" buttons are SOLO, CO-OP and the Duel queue
@@ -487,6 +538,45 @@ local function build()
 	outline(ui.Toast)
 end
 
+-- Walk-up triggers: the Roll station's radius opens Roll, stepping into the castle arch (PlayPortal) opens Play.
+-- A trigger re-arms only after the player leaves it (menus never pop open again while standing still).
+local ROLL_RADIUS, ROLL_LEAVE = 20, 26 -- studs around the RollingStation (XZ)
+local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
+local zoneArmed = { Roll = true, Play = true }
+local function watchZones()
+	local lobby = workspace:FindFirstChild("Lobby_v3")
+	local pois = lobby and lobby:FindFirstChild("Pois")
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if not (pois and root and ui and ui.Roll) then
+		return
+	end
+	local phase = NetClient.Last and NetClient.Last.Phase
+	local free = (phase == "Lobby" or phase == "Ended") and not anyMenuOpen() and not ui.Results:IsOpen()
+	local station = pois:FindFirstChild("RollingStation")
+	if station and station:IsA("Model") then
+		local d = root.Position - station:GetPivot().Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > ROLL_LEAVE then
+			zoneArmed.Roll = true
+		elseif dist <= ROLL_RADIUS and zoneArmed.Roll and free then
+			zoneArmed.Roll = false
+			showPanel("Roll")
+			return
+		end
+	end
+	local face = pois:FindFirstChild("PlayPortal_PortalBack", true)
+	if face and face:IsA("BasePart") then
+		local l = face.CFrame:PointToObjectSpace(root.Position)
+		local inside = math.abs(l.X) <= PORTAL_BOX.X and math.abs(l.Y) <= PORTAL_BOX.Y and math.abs(l.Z) <= PORTAL_BOX.Z
+		if not inside then
+			zoneArmed.Play = true
+		elseif zoneArmed.Play and free then
+			zoneArmed.Play = false
+			showPanel("Play")
+		end
+	end
+end
+
 function Lobby.Start()
 	build()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -506,6 +596,7 @@ function Lobby.Start()
 		end
 	end
 	table.insert(connections, NetClient.Notice:Connect(toast))
+	table.insert(connections, RunService.Heartbeat:Connect(watchZones))
 	table.insert(
 		connections,
 		NetClient.Rejected:Connect(function(name, code)

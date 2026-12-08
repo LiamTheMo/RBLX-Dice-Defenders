@@ -108,7 +108,7 @@ local function hit(sfx: string, k: number, sparks: number, embers: number, speed
 			),
 			em("hit_sparks" .. sfx, "SPARKS", "Spike", "low", 0, 400, 1.3, SPARK, "linearOut", "linearOut", {
 				count = sparks,
-				lifetime = 0.35,
+				lifetime = 0.5,
 				speed_range = { speed * 0.4, speed * 0.8 },
 				drag = 2,
 				size_keys = { { 0, 1.3 }, { 1, 0.2 } },
@@ -133,16 +133,16 @@ C11.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.2, ORB, "easeOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.4,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.8 }, { 0.4, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("idle_motes", "SPARKS", "Ember", "full", 0, 2400, 0.6, SPARK, "linearOut", "linearOut", {
-				rate = 2,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.4, 1 },
 				spread = 40,
 				emit_dir = "Top",
@@ -164,8 +164,8 @@ C11.beats = {
 				neon = true,
 			}),
 			em("fire_motes", "SPARKS", "Ember", "low", 0, 200, 0.9, STAR, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.2,
+				count = 3,
+				lifetime = 0.35,
 				speed_range = { 4, 6 },
 				rot = { 13, 71 },
 				rot_speed = { -200, 260 },
@@ -194,18 +194,18 @@ C11.beats = {
 
 			-- hot centre = anchor; orange ball ~1.1 studs + halo + fat ember comet on SPARKS
 			em("flight_hot", "CORE", "HardGlow", "low", 0, 300, 1.44, { HOT, YELLOW, ORANGE }, "snap", "linearOut", {
-				count = 2, -- r13b: orb present on the first frames
-				rate = 30,
-				lifetime = 0.15,
+				count = 1, -- r13b: orb present on the first frames
+				rate = 0,
+				lifetime = 0.3,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("flight_orb", "SPARKS", "HardGlow", "full", 0, 300, 3.8, ORB, "snap", "linearOut", {
-				count = 2,
-				rate = 20,
-				lifetime = 0.2,
+				count = 1,
+				rate = 0,
+				lifetime = 0.3,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 1 } },
@@ -224,8 +224,8 @@ C11.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 40,
-					lifetime = 0.2,
+					rate = 0,
+					lifetime = 0.3,
 					locked_to_part = true,
 					att_offset = { 0, 0, 4.57 },
 					speed_range = { 0.2, 0.5 },
@@ -240,8 +240,8 @@ C11.beats = {
 			),
 			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 300, 4.2, GLOW, "snap", "linearOut", {
 				count = 1,
-				rate = 18,
-				lifetime = 0.2,
+				rate = 0,
+				lifetime = 0.3,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
@@ -249,9 +249,9 @@ C11.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 1, 12, 4, 14),
-		heavy = hit("_heavy", 1.45, 18, 6, 16),
-		boss = hit("_boss", 2.0, 20, 8, 15),
+		normal = hit("", 1, 6, 4, 14),
+		heavy = hit("_heavy", 1.45, 9, 6, 16),
+		boss = hit("_boss", 2.0, 10, 8, 15),
 	},
 	-- Splash (server radius 8): 1 telegraph marker on the shot's target, 2 spark fan on each nearby victim.
 	ability = {
@@ -271,8 +271,8 @@ C11.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 3,
-						lifetime = 0.2,
+						count = 2,
+						lifetime = 0.35,
 						speed_range = { 5, 9 },
 						emit_dir = "Top",
 						spread = 30,
@@ -323,8 +323,8 @@ C11.beats = {
 				neon = true,
 			}),
 			em("merge_stars", "SPARKS", "Star4", "low", 0, 300, 1.6, STAR, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.5,
 				speed_range = { 6, 10 },
 				spread = 180,
 				rot = { 11, 70 },
@@ -367,8 +367,8 @@ C11.beats = {
 				}
 			),
 			em("summon_sparks", "SPARKS", "Star4", "low", 150, 250, 0.9, SPARK, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.25,
+				count = 3,
+				lifetime = 0.4,
 				speed_range = { 3, 6 },
 				spread = 60,
 				emit_dir = "Top",

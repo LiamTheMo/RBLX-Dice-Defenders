@@ -93,10 +93,10 @@ L01.beats = {
 				1.0,
 				1,
 				{
-					rate = 3,
+					rate = 1.5,
 					lifetime = 2,
 					rot = { 11, 37 },
-					rot_speed = { -14, -9 },
+					rot_speed = { 0, 0 },
 					size_start = 0.8,
 					orient = "VelocityPerpendicular",
 					upright = true,
@@ -118,7 +118,7 @@ L01.beats = {
 				1.1,
 				1,
 				{
-					rate = 3,
+					rate = 1.5,
 					lifetime = 2,
 					size_start = 0.8,
 					rot = { 0, 0 },
@@ -142,7 +142,7 @@ L01.beats = {
 				RAMP,
 				1.1,
 				1,
-				{ rate = 3, lifetime = 2, rot = { 0, 360 }, rot_speed = { 34, 38 }, squash = -0.55, size_start = 0.8 }
+				{ rate = 1.5, lifetime = 2, rot = { 0, 360 }, rot_speed = { 0, 0 }, squash = -0.55, size_start = 0.8 }
 			),
 			layer(
 				"idle_glow",
@@ -157,7 +157,7 @@ L01.beats = {
 				WARM,
 				1.7,
 				1,
-				{ rate = 3, lifetime = 2, size_start = 1.6, alpha_keys = { { 0, 1 }, { 0.5, 0.7 }, { 1, 1 } } }
+				{ rate = 1.5, lifetime = 2, size_start = 1.6, alpha_keys = { { 0, 1 }, { 0.5, 0.7 }, { 1, 1 } } }
 			),
 			layer(
 				"idle_motes",
@@ -172,7 +172,7 @@ L01.beats = {
 				RAMP,
 				0.16,
 				1,
-				{ rate = 4, lifetime = 1, speed = { 0.3, 0.9 }, spread = 30, rot = { 0, 90 }, rot_speed = { -40, 60 } }
+				{ rate = 1.5, lifetime = 2, speed = { 0.3, 0.9 }, spread = 30, rot = { 0, 90 }, rot_speed = { -40, 60 } }
 			),
 			layer(
 				"idle_hourglass",
@@ -187,7 +187,7 @@ L01.beats = {
 				RAMP,
 				0.7,
 				1,
-				{ rate = 3, lifetime = 2, speed = { 0.2, 0.5 }, spread = 10 }
+				{ rate = 1.5, lifetime = 2, speed = { 0.2, 0.5 }, spread = 10 }
 			),
 		},
 	},
@@ -253,7 +253,7 @@ L01.beats = {
 				WARM,
 				0.12,
 				1,
-				{ rate = 60, lifetime = 0.2, speed = { 0.5, 3 }, spread = 180 }
+				{ rate = 25, lifetime = 0.3, speed = { 0.5, 3 }, spread = 180 }
 			),
 			layer(
 				"fire_flash",
@@ -292,7 +292,7 @@ L01.beats = {
 				1.8,
 				1,
 				{
-					rate = 40,
+					rate = 18,
 					lifetime = 0.2,
 					squash = 0, -- r13c: Chip turned 45 deg = steady diamond
 					rot = { 45, 45 },
@@ -315,7 +315,7 @@ L01.beats = {
 				4.0,
 				1,
 				{
-					rate = 70,
+					rate = 30,
 					lifetime = 0.7,
 					size_start = 4.0,
 					speed = { 0.5, 1.5 },
@@ -342,8 +342,8 @@ L01.beats = {
 				1.5,
 				1,
 				{
-					rate = 20,
-					lifetime = 0.3,
+					rate = 10,
+					lifetime = 0.4,
 					size_start = 1.1,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
@@ -361,11 +361,11 @@ L01.beats = {
 				"linearOut",
 				{ "#B8FFFC", CYAN, TEAL },
 				0.45,
-				2,
+				1,
 				{
 					locked_to_part = true,
-					rate = 60,
-					lifetime = 0.3,
+					rate = 26,
+					lifetime = 0.4,
 					speed = { 0.5, 2.5 },
 					spread = 35,
 					rot = { 0, 90 },
@@ -451,8 +451,8 @@ L01.beats = {
 					"linearOut",
 					RAMP,
 					0.28,
-					12,
-					{ lifetime = 0.3, speed = { 2, 7 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 240 } }
+					6,
+					{ lifetime = 0.45, speed = { 2, 7 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 240 } }
 				),
 				layer(
 					"hit_flare",
@@ -516,8 +516,8 @@ L01.beats = {
 					"linearOut",
 					RAMP,
 					0.32,
-					20,
-					{ lifetime = 0.4, speed = { 2.5, 9 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 260 } }
+					10,
+					{ lifetime = 0.6, speed = { 2.5, 9 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 260 } }
 				),
 				layer(
 					"hit_smoke_heavy",
@@ -531,8 +531,8 @@ L01.beats = {
 					"linearOut",
 					DUST,
 					2,
-					4,
-					{ lifetime = 0.6, speed = { 0.5, 2 }, spread = 90 }
+					2,
+					{ lifetime = 0.8, speed = { 0.5, 2 }, spread = 90 }
 				),
 				layer(
 					"hit_shock_heavy",
@@ -582,9 +582,9 @@ L01.beats = {
 					"linearOut",
 					RAMP,
 					2.6,
-					4,
+					2,
 					{
-						lifetime = 0.5,
+						lifetime = 0.7,
 						size_start = 1.6,
 						speed = { 8, 14 },
 						spread = 180,
@@ -605,8 +605,8 @@ L01.beats = {
 					"linearOut",
 					RAMP,
 					0.3,
-					30,
-					{ lifetime = 0.5, speed = { 3, 11 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 280 } }
+					14,
+					{ lifetime = 0.7, speed = { 3, 11 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 280 } }
 				),
 				layer(
 					"hit_smoke_boss",
@@ -620,8 +620,8 @@ L01.beats = {
 					"linearOut",
 					DUST,
 					2.6,
-					6,
-					{ lifetime = 0.6, speed = { 0.5, 2.5 }, spread = 90 }
+					3,
+					{ lifetime = 0.8, speed = { 0.5, 2.5 }, spread = 90 }
 				),
 				layer(
 					"hit_shock_boss",
@@ -659,7 +659,7 @@ L01.beats = {
 					"outCubic",
 					"linearOut",
 					{ CYAN, CYAN, TEAL },
-					36,
+					22,
 					0,
 					{ anchor = "ground" }
 				),
@@ -674,7 +674,7 @@ L01.beats = {
 					"outCubic",
 					"snap",
 					{ TEAL, TEAL, DEEP },
-					36,
+					22,
 					0,
 					{ anchor = "ground" }
 				),
@@ -689,14 +689,14 @@ L01.beats = {
 					"outCubic",
 					"linearOut",
 					WARM,
-					12,
+					8,
 					1,
 					{
-						rate = 3,
+						rate = 1.5,
 						lifetime = 2,
 						rot = { 11, 37 },
-						rot_speed = { -190, -170 },
-						size_start = 6,
+						rot_speed = { 0, 0 },
+						size_start = 4,
 						orient = "VelocityPerpendicular",
 						upright = true,
 						speed = 0.01,
@@ -715,9 +715,9 @@ L01.beats = {
 					"linearOut",
 					{ WHITE, CYAN, TEAL },
 					6,
-					5,
+					3,
 					{
-						lifetime = 0.6,
+						lifetime = 0.8,
 						speed = { 3, 8 },
 						spread = 14,
 						squash = -0.45,
@@ -739,8 +739,8 @@ L01.beats = {
 					0.2,
 					0,
 					{
-						rate = 6,
-						lifetime = 0.8,
+						rate = 3,
+						lifetime = 1.5,
 						speed = { 1, 5 },
 						spread = 180,
 						rot = { 0, 90 },
@@ -849,8 +849,8 @@ L01.beats = {
 					"linearOut",
 					{ CYAN, TEAL, DEEP },
 					2.2,
-					8,
-					{ lifetime = 0.2, speed = { 2, 5 }, spread = 12, squash = -0.6, orient = "VelocityParallel" }
+					4,
+					{ lifetime = 0.35, speed = { 2, 5 }, spread = 12, squash = -0.6, orient = "VelocityParallel" }
 				),
 				layer(
 					"rw_ring",
@@ -899,15 +899,15 @@ L01.beats = {
 					"easeOut",
 					"linear",
 					WARM,
-					8,
+					5.5,
 					1,
 					{
-						rate = 3,
+						rate = 1.5,
 						lifetime = 2,
-						size_start = 7,
+						size_start = 5,
 						alpha_keys = { { 0, 0.4 }, { 0.3, 0.15 }, { 1, 0.15 } },
 						rot = { 11, 37 },
-						rot_speed = { 8, 14 },
+						rot_speed = { 0, 0 },
 						speed = 0.01,
 						spread = 0,
 						orient = "VelocityPerpendicular",
@@ -927,10 +927,10 @@ L01.beats = {
 					3.5,
 					1,
 					{
-						rate = 4,
-						lifetime = 0.7,
+						rate = 1.5,
+						lifetime = 2,
 						rot = { 0, 360 },
-						rot_speed = { 34, 38 },
+						rot_speed = { 0, 0 },
 						squash = -0.55,
 						speed = 0.01,
 						spread = 0,
@@ -948,7 +948,7 @@ L01.beats = {
 					"outCubic",
 					"linear",
 					{ CYAN, TEAL, DEEP },
-					36,
+					22,
 					0,
 					{ anchor = "ground" }
 				),
@@ -966,8 +966,8 @@ L01.beats = {
 					0.2,
 					0,
 					{
-						rate = 40,
-						lifetime = 0.25,
+						rate = 16,
+						lifetime = 0.4,
 						speed = { 1, 4 },
 						spread = 180,
 						rot = { 0, 90 },
@@ -985,12 +985,12 @@ L01.beats = {
 					"easeOut",
 					"linear",
 					WARM,
-					8,
+					5.5,
 					1,
 					{
-						rate = 2,
+						rate = 1.5,
 						lifetime = 2,
-						size_start = 6,
+						size_start = 4.5,
 						speed = 0.01,
 						spread = 0,
 						orient = "VelocityPerpendicular",
@@ -1008,12 +1008,12 @@ L01.beats = {
 					"easeOut",
 					"pulse",
 					WARM,
-					8,
+					5.5,
 					1,
 					{
-						rate = 2,
+						rate = 1.5,
 						lifetime = 2,
-						size_start = 7,
+						size_start = 5,
 						alpha_keys = { { 0, 1 }, { 0.3, 0.7 }, { 1, 0.8 } },
 						speed = 0.01,
 						spread = 0,
@@ -1093,7 +1093,7 @@ L01.beats = {
 					{ TEAL, TEAL, DEEP },
 					4,
 					1,
-					{ rate = 6, lifetime = 0.5, size_start = 2, att_offset = { 0, 0.9, 0 } }
+					{ rate = 3, lifetime = 0.7, size_start = 2, att_offset = { 0, 0.9, 0 } }
 				),
 				layer(
 					"sb_dots",
@@ -1107,8 +1107,8 @@ L01.beats = {
 					"linearOut",
 					{ TEAL, TEAL, DEEP },
 					0.35,
-					4,
-					{ lifetime = 0.8, speed = { 0.4, 1.6 }, spread = 40, rot = { 0, 90 } }
+					2,
+					{ lifetime = 1.2, speed = { 0.4, 1.6 }, spread = 40, rot = { 0, 90 } }
 				),
 			},
 		},
@@ -1131,10 +1131,10 @@ L01.beats = {
 					5,
 					1,
 					{
-						rate = 2,
-						lifetime = 1.5,
+						rate = 1.5,
+						lifetime = 2,
 						rot = { 13, 41 },
-						rot_speed = { 330, 380 },
+						rot_speed = { 0, 0 },
 						size_start = 4.5,
 						speed = 0.01,
 						spread = 0,
@@ -1157,8 +1157,8 @@ L01.beats = {
 					0.4,
 					1,
 					{
-						rate = 6,
-						lifetime = 0.8,
+						rate = 3,
+						lifetime = 1.5,
 						speed = { 0.3, 1.2 },
 						spread = 40,
 						rot = { 0, 90 },
@@ -1202,7 +1202,7 @@ L01.beats = {
 					WARM,
 					2.2,
 					1,
-					{ rate = 6, lifetime = 0.5, size_start = 1 }
+					{ rate = 3, lifetime = 0.7, size_start = 1 }
 				),
 				layer(
 					"st_dots",
@@ -1216,8 +1216,8 @@ L01.beats = {
 					"linearOut",
 					RAMP,
 					0.2,
-					3,
-					{ lifetime = 0.8, speed = { 0.4, 1.4 }, spread = 40, rot = { 0, 90 } }
+					2,
+					{ lifetime = 1.2, speed = { 0.4, 1.4 }, spread = 40, rot = { 0, 90 } }
 				),
 				tx("st_badge", 0, 300, "40%", CYAN, "enemy", 1.0), -- slow %; boss shows 70% only if wiring passes ctx.badgeText
 			},
@@ -1240,10 +1240,10 @@ L01.beats = {
 					2.6,
 					0,
 					{
-						rate = 2,
-						lifetime = 1.5,
+						rate = 1.5,
+						lifetime = 2,
 						rot = { 13, 41 },
-						rot_speed = { 330, 380 },
+						rot_speed = { 0, 0 },
 						size_start = 2.1,
 						speed = 0.01,
 						spread = 0,
@@ -1266,8 +1266,8 @@ L01.beats = {
 					0.3,
 					0,
 					{
-						rate = 6,
-						lifetime = 0.8,
+						rate = 3,
+						lifetime = 1.5,
 						speed = { 0.3, 1.2 },
 						spread = 40,
 						rot = { 0, 90 },
@@ -1308,15 +1308,15 @@ L01.beats = {
 					2.8,
 					1,
 					{
-						rate = 8,
-						lifetime = 0.6,
+						rate = 4,
+						lifetime = 0.8,
 						size_start = 2.4,
 						speed = 0.01,
 						spread = 0,
 						orient = "VelocityPerpendicular",
 						upright = true,
 						rot = { 13, 41 },
-						rot_speed = { 200, 300 },
+						rot_speed = { 0, 0 },
 					}
 				),
 				layer(
@@ -1332,7 +1332,7 @@ L01.beats = {
 					WARM,
 					3,
 					1,
-					{ rate = 6, lifetime = 0.6, size_start = 1.5, att_offset = { 0, 0.8, 0 } }
+					{ rate = 3, lifetime = 0.8, size_start = 1.5, att_offset = { 0, 0.8, 0 } }
 				),
 				layer(
 					"st_dots_end",
@@ -1346,8 +1346,8 @@ L01.beats = {
 					"linearOut",
 					RAMP,
 					0.3,
-					8,
-					{ lifetime = 0.6, speed = { 0.8, 2.5 }, spread = 60, rot = { 0, 90 } }
+					4,
+					{ lifetime = 0.9, speed = { 0.8, 2.5 }, spread = 60, rot = { 0, 90 } }
 				),
 				layer(
 					"st_badge_end",
@@ -1383,8 +1383,8 @@ L01.beats = {
 				"linearOut",
 				DUST,
 				3,
-				6,
-				{ lifetime = 0.35, speed = { 0.5, 2.5 }, spread = 90 }
+				3,
+				{ lifetime = 0.6, speed = { 0.5, 2.5 }, spread = 90 }
 			),
 			layer(
 				"merge_motes",
@@ -1398,8 +1398,8 @@ L01.beats = {
 				"linearOut",
 				RAMP,
 				0.26,
-				8,
-				{ lifetime = 0.5, speed = { 1.5, 4 }, spread = 30, rot = { 0, 90 }, rot_speed = { -90, 150 } }
+				4,
+				{ lifetime = 0.8, speed = { 1.5, 4 }, spread = 30, rot = { 0, 90 }, rot_speed = { -90, 150 } }
 			),
 			layer(
 				"merge_flare",
@@ -1443,7 +1443,7 @@ L01.beats = {
 				"linearOut",
 				{ WHITE, CYAN, TEAL },
 				2.4,
-				3,
+				2,
 				{ lifetime = 0.8, speed = { 3, 6 }, spread = 8, squash = -0.7, orient = "VelocityParallel" }
 			),
 			layer(
@@ -1479,9 +1479,9 @@ L01.beats = {
 				"linearOut",
 				{ CYAN, TEAL, DEEP },
 				2.6,
-				3,
+				2,
 				{
-					lifetime = 0.45,
+					lifetime = 0.6,
 					rot = { 0, 60 },
 					rot_speed = { -330, -240 },
 					size_keys = { { 0, 2.6 }, { 1, 0.8 } },
@@ -1530,8 +1530,8 @@ L01.beats = {
 				"linearOut",
 				RAMP,
 				0.26,
-				10,
-				{ lifetime = 0.3, speed = { 1.5, 5 }, spread = 180, rot = { 0, 90 }, rot_speed = { 60, 200 } }
+				5,
+				{ lifetime = 0.5, speed = { 1.5, 5 }, spread = 180, rot = { 0, 90 }, rot_speed = { 60, 200 } }
 			),
 			layer(
 				"sum_shock",

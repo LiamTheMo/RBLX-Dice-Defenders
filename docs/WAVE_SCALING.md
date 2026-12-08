@@ -34,7 +34,7 @@ Duel mobs use the same HP model with no boss or mini-boss in the wave queue; Run
 
 ## Tutorial and first gifts
 
-New profiles receive 500 tutorial Gems reserved for five free, distinct starter rolls. The game equips the resulting dice. Clearing wave 10 in the Solo tutorial pauses progression for the player's choice to end or keep playing. The separate gift grants one random Epic die, 500 regular Gems and five Dice Shards. One shard converts into one spare copy of a die the player owns.
+New profiles receive 500 tutorial Gems reserved for five free, distinct starter rolls (the first die is Rare or better), then play a guided five-wave run. The game equips the resulting dice. The separate gift grants one random Epic die, 500 regular Gems and five Dice Shards. One shard converts into one spare copy of a die the player owns.
 
 ## Sources and limits
 

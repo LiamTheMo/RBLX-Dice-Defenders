@@ -142,6 +142,7 @@ function Bag.new(parent, deps)
 		shell:SetTopBar(has)
 		if not has then
 			hud:SetPickMode(nil)
+			grid:SetPickTargets(nil)
 			teamsPopup:Hide()
 			return
 		end
@@ -150,6 +151,14 @@ function Bag.new(parent, deps)
 		topButton = t.UnequipAll
 		Parts.setButton(unequipAll, { Label = t.UnequipAll.Label, Enabled = t.UnequipAll.Enabled })
 		hud:SetPickMode(if pending then pickSlot else nil)
+		local equipped
+		if pending and meta and meta.Deck then
+			equipped = {}
+			for _, id in meta.Deck do
+				equipped[id] = true
+			end
+		end
+		grid:SetPickTargets(equipped) -- the equipped dice shake: tap one to swap the waiting die in
 	end
 
 	local function renderDetail()
@@ -213,8 +222,7 @@ function Bag.new(parent, deps)
 
 	local function sendDeck(ids)
 		if inFlight or os.clock() - lastSend < SEND_GAP then
-			toast("Please wait")
-			return
+			return -- a send is still in flight: nothing to say
 		end
 		inFlight, lastSend = true, os.clock()
 		task.spawn(function()
@@ -258,15 +266,9 @@ function Bag.new(parent, deps)
 	end
 
 	-- One UpgradeDie intent (the server decides level, copies and cost); the new level comes back through Meta.
-	local upgrading = false
-	local function sendUpgrade(id: string)
-		if upgrading then
-			return
-		end
-		upgrading = true
+	local function sendUpgrade(id: string) -- NetClient throttles to 10 per second with a few in flight, so a held-down press keeps pace
 		task.spawn(function()
 			local ok, code = NetClient.Request("UpgradeDie", id)
-			upgrading = false
 			if not ok then
 				if code ~= "Throttled" then -- the HUD already says "Too fast, try again"
 					toast(UPGRADE_REPLIES[code] or "Something went wrong")
@@ -308,6 +310,13 @@ function Bag.new(parent, deps)
 	end)
 	grid:OnSelect(function(item)
 		safe("select", function()
+			if pending and item.Equipped == true and meta and meta.Deck then
+				local slot = table.find(meta.Deck, item.Id)
+				if slot then
+					pickSlot(slot) -- replace mode: tapping an equipped die swaps the waiting one into its slot
+					return
+				end
+			end
 			if state[cur].selected ~= item.Id then
 				state[cur].qty = 1
 			end
@@ -363,13 +372,9 @@ function Bag.new(parent, deps)
 					pending = st.selected
 					pickSlot(#deck + 1)
 				elseif deck then
-					if hud.DeckBar.Visible then
-						pending = st.selected
-						renderFooter()
-						toast("Pick a hotbar slot to replace")
-					else
-						toast("Unequip a die first") -- phones hide the hotbar while a menu is open
-					end
+					pending = st.selected -- the equipped dice shake in the grid (and the hotbar ringed): tap one to replace it
+					renderFooter()
+					toast("Tap an equipped die to replace it")
 				end
 			elseif id == "Unequip" and meta and meta.Deck then
 				local slot = table.find(meta.Deck, st.selected)
@@ -404,10 +409,7 @@ function Bag.new(parent, deps)
 	teamsPopup:OnAction(function(action: string, slot: number)
 		task.spawn(function()
 			-- A refusal is toasted by Lobby's NetClient.Rejected handler; the rows redraw from the next Meta.
-			local ok = NetClient.Request("TeamAction", action, slot)
-			if ok then
-				toast(if action == "Save" then ("Saved to Team %d"):format(slot) else ("Equipped Team %d"):format(slot))
-			end
+			NetClient.Request("TeamAction", action, slot)
 		end)
 	end)
 	unequipAll.Activated:Connect(function()
@@ -444,6 +446,7 @@ function Bag.new(parent, deps)
 		resetState()
 		grid:ResetScroll()
 		hud:SetPickMode(nil)
+		grid:SetPickTargets(nil)
 		teamsPopup:Hide()
 		hud:SetBagMode(false)
 	end)

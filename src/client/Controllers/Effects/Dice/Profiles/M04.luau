@@ -268,7 +268,7 @@ local function hit(variant: string): { [string]: any }
 	local sfx = if variant == "normal" then "" else "_" .. variant
 	local k = if variant == "normal" then 1 elseif variant == "heavy" then 1.4 else 1.9
 	local dur = if variant == "normal" then 450 elseif variant == "heavy" then 500 else 650
-	local n = if variant == "normal" then 4 elseif variant == "heavy" then 3 else 8 -- diamonds per colour
+	local n = if variant == "normal" then 2 elseif variant == "heavy" then 2 else 4 -- diamonds per colour
 	local speed = if variant == "normal" then { 10, 18 } elseif variant == "heavy" then { 8, 13 } else { 6, 10 }
 	local cs = if variant == "normal" then 1.2 elseif variant == "heavy" then 1.5 else 2.2 -- core diamond size
 	local layers = {
@@ -328,7 +328,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 	return {
 		-- one constant card size from drop to landing (no pop); rate 10 so the first card is out by 100 ms
 		card(pre .. "_card_m", "low", 0, 500, 1.2, RAMP_M, flip[1], {
-			rate = 10,
+			rate = 6,
 			lifetime = 0.45,
 			att_offset = src,
 			speed = 0.01,
@@ -337,7 +337,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			size_keys = { { 0, 1.2 }, { 1, 1.2 } },
 		}),
 		card(pre .. "_card_t", "full", 0, 500, 1.2, RAMP_T, flip[2], {
-			rate = 10,
+			rate = 6,
 			lifetime = 0.45,
 			att_offset = src,
 			speed = 0.01,
@@ -346,7 +346,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			size_keys = { { 0, 1.2 }, { 1, 1.2 } },
 		}),
 		em(pre .. "_trail", "GLOW", "SoftGlow", "low", 0, 500, 1.4, trailC, "linearOut", "linearOut", {
-			rate = 30,
+			rate = 14,
 			lifetime = 0.35,
 			att_offset = src,
 			speed = 0.01,
@@ -369,7 +369,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			"linearOut",
 			if up
 				then {
-					rate = 6,
+					rate = 3,
 					lifetime = 0.25,
 					att_offset = { 0, 2.0, 0 },
 					emit_dir = "Top",
@@ -380,7 +380,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } },
 				}
 				else {
-					rate = 6,
+					rate = 3,
 					lifetime = 0.25,
 					att_offset = src,
 					emit_dir = "Bottom",
@@ -420,8 +420,8 @@ local function flip(pre: string, up: boolean)
 			}
 		),
 		em(pre .. "_scramble", "SPARKS", "SoftGlow", "low", 50, 250, 0.9, scrC, "snap", "linearOut", {
-			rate = 16,
-			lifetime = 0.07,
+			rate = 8,
+			lifetime = 0.14,
 			att_offset = { 0, 2.2, 0 },
 			speed = 0.01,
 			spread = 0,
@@ -448,8 +448,8 @@ local function flip(pre: string, up: boolean)
 		table.insert(
 			layers,
 			dia(pre .. "_dia", "SPARKS", "full", 100, 500, 0.6, { T, M, MD }, {
-				count = 6,
-				lifetime = 0.55,
+				count = 3,
+				lifetime = 0.7,
 				speed_range = { 4, 9 },
 				emit_dir = "Top",
 				spread = 60,
@@ -474,7 +474,7 @@ local function flip(pre: string, up: boolean)
 		)
 		table.insert(layers, light(pre .. "_light", "full", 0, 700, 5, 2, "pulse", T))
 	else
-		for _, c in { { "_down_m", RAMP_M, 8 }, { "_down_t", RAMP_T, 8 } } do
+		for _, c in { { "_down_m", RAMP_M, 4 }, { "_down_t", RAMP_T, 4 } } do
 			table.insert(
 				layers,
 				dia(pre .. (c[1] :: string), "SPARKS", "full", 100, 500, 0.8, c[2] :: { string }, {
@@ -505,7 +505,7 @@ end
 
 -- Wind-up on the merged die: diamonds sucked inward, a growing glow, a light ramp.
 local function tele(pre: string, up: boolean)
-	local a = if up then { 16, 10 } else { 12, 12 }
+	local a = if up then { 8, 5 } else { 6, 6 }
 	return {
 		name = pre,
 		dur_ms = 300,
@@ -597,21 +597,21 @@ local function mark(pre: string, up: boolean)
 		dur_ms = 300,
 		layers = {
 			em(pre .. "_shiver", "GLOW", "SoftGlow", "low", 0, 300, 2.6, { TP, T, TD }, "outCubic", "linearOut", {
-				rate = 60,
-				lifetime = 0.2,
+				rate = 10,
+				lifetime = 0.3,
 				size_start = 1.4,
 				att_offset = { 0, 0.8, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = true,
 			}),
 			dia(pre .. "_jitter", "SPARKS", "full", 0, 300, 0.8, RAMP_T, {
-				rate = if up then 30 else 50,
-				lifetime = 0.2,
+				rate = if up then 10 else 15,
+				lifetime = 0.3,
 				speed_range = { 0.3, 0.8 },
 				att_offset = { 0, 1.0, 0 },
 			}),
 			dia(pre .. "_burst", "SPARKS", "full", 100, 200, 0.7, DEAL, {
-				count = 3,
+				count = 2,
 				lifetime = 0.2,
 				speed_range = { 1, 3 },
 				att_offset = { 0, 1.0, 0 },
@@ -629,8 +629,8 @@ local function afterglow(pre: string, name: string, up: boolean)
 		loop = true,
 		layers = {
 			em(pre .. "_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.8, body, "easeOut", "snap", {
-				rate = 12, -- rate*lifetime >= 3 (R19) and overlapping, so the wrap never shows an empty frame
-				lifetime = 1.0,
+				rate = 1.5, -- rate*lifetime >= 3 (R19) and overlapping, so the wrap never shows an empty frame
+				lifetime = 2.0,
 				size_start = 1.6,
 				att_offset = { 0, 1.0, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -648,8 +648,8 @@ local function afterglow(pre: string, name: string, up: boolean)
 				"snap",
 				"linearOut",
 				{
-					rate = 20,
-					lifetime = 0.3,
+					rate = 3,
+					lifetime = 1.0,
 					att_offset = { 0.4, 2.1, 0.3 },
 					speed_range = { 0.2, 0.6 },
 					spread = 180,
@@ -669,11 +669,11 @@ local function afterglow(pre: string, name: string, up: boolean)
 				"linearOut",
 				"linearOut",
 				{
-					rate = 6,
+					rate = 3,
 					lifetime = 1.0,
 					att_offset = { 0, if up then 1.8 else 3.0, 0 },
 					emit_dir = if up then "Top" else "Bottom",
-					speed_range = { 1.2, 2.0 },
+					speed_range = { 0.6, 1.0 },
 					spread = 0,
 					squash = -0.8,
 					orient = "VelocityParallel",
@@ -745,49 +745,51 @@ M04.beats = {
 		layers = {
 			light("idle_light", "full", 0, 3000, 5, 0.4, "pulse", M),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 3000, 2.2, BREATH, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2.0,
 				size_start = 1.6,
 				alpha_keys = { { 0, 0.8 }, { 0.4, 0.6 }, { 1, 1 } },
 				neon = false,
 			}),
 			dia("idle_dia_m", "SPARKS", "low", 0, 3000, 0.45, { M, M, MD }, {
-				rate = 2,
+				rate = 1.5,
 				lifetime = 2.0,
 				speed_range = { 0.5, 1.0 },
 				att_offset = { 0, 0.4, 0 },
-				rot_speed = { -40, 40 },
+				rot_speed = { -15, 15 },
 				size_keys = { { 0, 0.38 }, { 0.5, 0.45 }, { 1, 0.3 } },
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
 			dia("idle_dia_t", "SPARKS", "full", 0, 3000, 0.38, { T, T, TD }, {
-				rate = 2,
+				rate = 1.5,
 				lifetime = 2.0,
 				speed_range = { 0.4, 0.9 },
 				att_offset = { 0, 0.4, 0 },
-				rot_speed = { -30, 50 },
+				rot_speed = { -15, 20 },
 				size_keys = { { 0, 0.3 }, { 0.5, 0.38 }, { 1, 0.26 } },
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
 			em("idle_flicker", "SPARKS", "square", "full", 0, 3000, 0.5, { MP, M, M }, "snap", "linearOut", {
-				rate = 4,
-				lifetime = 0.2,
+				rate = 2,
+				lifetime = 1.5,
 				att_offset = { 0.5, 2.1, 0.4 },
 				speed_range = { 0.2, 0.6 },
 				spread = 180,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
-			glints("idle_bell_a", "full", 0, 3000, 0, 0.9, { 0.01, 0.01 }, 0.5, GOLD, {
-				rate = 3,
+			glints("idle_bell_a", "full", 0, 3000, 0, 0.9, { 0.01, 0.01 }, 2.0, GOLD, {
+				rate = 1.5,
 				spread = 0,
+				rot_speed = { 0, 0 },
 				att_offset = { -1.8, 2.0, -1.8 },
 				size_keys = { { 0, 0.3 }, { 0.5, 0.9 }, { 1, 0.3 } },
 				neon = true,
 			}),
-			glints("idle_bell_b", "full", 0, 3000, 0, 0.8, { 0.01, 0.01 }, 0.5, GOLD, {
-				rate = 3,
+			glints("idle_bell_b", "full", 0, 3000, 0, 0.8, { 0.01, 0.01 }, 2.0, GOLD, {
+				rate = 1.5,
 				spread = 0,
+				rot_speed = { 0, 0 },
 				att_offset = { 1.8, 2.0, 1.8 },
 				rot = { 14, 46 },
 				size_keys = { { 0, 0.3 }, { 0.5, 0.8 }, { 1, 0.3 } },
@@ -875,7 +877,7 @@ M04.beats = {
 			}),
 			-- short faint streak tail (not a long bar: 0.9 studs behind, 0.2 s)
 			em("flight_trail", "SPARKS", "Streak", "low", 120, 300, 4.0, { M, T, TD }, "linearOut", "linearOut", {
-				rate = 40,
+				rate = 20,
 				lifetime = 0.3,
 				speed_range = { 1, 2 },
 				spread = 3,
@@ -892,8 +894,8 @@ M04.beats = {
 			}),
 			-- dealt diamonds shed behind the card (sheet: dealt sparkles), gold like the deal layer
 			em("flight_deal", "SPARKS", "Sparkle4", "full", 120, 300, 0.5, GOLD, "linearOut", "linearOut", {
-				count = 12,
-				rate = 36,
+				count = 6,
+				rate = 18,
 				lifetime = 0.12, -- r13b: short and slow, so the gold sparkle stays on the card instead of floating behind
 				speed_range = { 0.05, 0.2 },
 				spread = 4,
@@ -968,8 +970,8 @@ M04.beats = {
 				"M04_CardFan2"
 			),
 			dia("merge_conf_m", "SPARKS", "low", 300, 900, 0.5, RAMP_M, {
-				rate = 10,
-				lifetime = 0.7,
+				rate = 5,
+				lifetime = 0.9,
 				speed_range = { 6, 14 },
 				emit_dir = "Top",
 				spread = 70,
@@ -977,8 +979,8 @@ M04.beats = {
 				att_offset = { 0, 1.0, 0 },
 			}),
 			dia("merge_conf_t", "SPARKS", "full", 300, 900, 0.45, RAMP_T, {
-				rate = 10,
-				lifetime = 0.7,
+				rate = 5,
+				lifetime = 0.9,
 				speed_range = { 5, 12 },
 				emit_dir = "Top",
 				spread = 70,
@@ -1009,7 +1011,7 @@ M04.beats = {
 				"M04_CardFan2"
 			),
 			dia("sum_dia", "SPARKS", "low", 0, 400, 0.56, DEAL, {
-				count = 8,
+				count = 4,
 				lifetime = 0.4,
 				speed_range = { 4, 8 },
 				emit_dir = "Top",

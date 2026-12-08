@@ -173,8 +173,8 @@ E03.beats = {
 		loop = true,
 		layers = {
 			em("rim_glow", "GLOW", "SoftGlow", "low", 0, 3000, 2.6, HALO, "linearOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2.4,
 				flat = true,
 				att_offset = { 0, 1, 0 },
@@ -184,7 +184,7 @@ E03.beats = {
 			-- tilted orbit ring, one turn per ~13 s (25 deg/s, one sign)
 			disc("orbit_ring", "RING", "RingDash", "low", 0, 3000, 5.6, BODY, "snap", {
 				rate = 1.5,
-				lifetime = 1.6,
+				lifetime = 2,
 				size_start = 5.6,
 				att_offset = { 0, 0.6, 0 },
 				rot = { 11, 37 },
@@ -195,8 +195,8 @@ E03.beats = {
 			-- the planet: a lilac sphere inside the ring (sheet), not a spiral disc
 			em("idle_planet", "CORE", "HardGlow", "full", 0, 3000, 1.4, { PALE, PALE, ACC }, "snap", "linearOut", {
 				count = 1,
-				rate = 2,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.4,
 				att_offset = { 0, 1, 0 },
 				squash = 0,
@@ -205,8 +205,8 @@ E03.beats = {
 			}),
 			-- two unequal moons, not opposite each other (two emitters, different size and speed)
 			em("moons", "SPARKS", "SoftGlow", "full", 0, 3000, 0.55, { PALE, ACC, DEEP }, "linearOut", "linearOut", {
-				rate = 2,
-				lifetime = 1.5,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.2, 0.6 },
 				spread = 180,
 				att_offset = { 1.4, 1, 0.6 },
@@ -224,8 +224,8 @@ E03.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 2,
-					lifetime = 1.3,
+					rate = 1.5,
+					lifetime = 2,
 					speed_range = { 0.3, 0.8 },
 					spread = 180,
 					att_offset = { -1.8, 1.1, -0.2 },
@@ -246,7 +246,7 @@ E03.beats = {
 				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 			}),
-			motes("gather", "low", 0, 110, 0.9, { count = 6, lifetime = 0.1 }),
+			motes("gather", "low", 0, 110, 0.9, { count = 4, lifetime = 0.1 }),
 			em("flare", "FLASH", "SoftGlow", "full", 60, 120, 2.0, FLASH, "easeOut", "linearOut", {
 				count = 1,
 				lifetime = 0.12,
@@ -262,8 +262,8 @@ E03.beats = {
 		layers = {
 			em("shell", "CORE", "E03_Shell", "low", 0, 330, 1.2, { ACC, ACC, ACC }, "snap", "linearOut", {
 				count = 1,
-				rate = 30,
-				lifetime = 0.2,
+				rate = 15,
+				lifetime = 0.4,
 				locked_to_part = true,
 				squash = 0,
 				size_keys = { { 0, 1.2 }, { 1, 0.7 } }, -- sheet: shell 1.0 -> 0.5
@@ -283,8 +283,8 @@ E03.beats = {
 				"linearOut",
 				{ -- fix13h: lilac first stop, not pink-white
 					count = 1,
-					rate = 20,
-					lifetime = 0.15,
+					rate = 10,
+					lifetime = 0.3,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } }, -- fix13f: lilac centre, not white
 					neon = true,
@@ -293,8 +293,8 @@ E03.beats = {
 			-- a small spinning spiral disc riding the orb: the gravity well
 			em("glow", "SPARKS", "SoftGlow", "full", 0, 330, 2.4, HALO, "snap", "linearOut", {
 				count = 1,
-				rate = 30,
-				lifetime = 0.2,
+				rate = 15,
+				lifetime = 0.4,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
@@ -312,8 +312,8 @@ E03.beats = {
 				"linearOut",
 				{ -- fix13e: fewer stacked neon discs, lilac not white
 					count = 1,
-					rate = 90, -- live: chained copies, size taper makes the comet
-					lifetime = 0.3,
+					rate = 36, -- live: chained copies, size taper makes the comet
+					lifetime = 0.75,
 					size_keys = { { 0, 3.0 }, { 1, 0.2 } },
 					att_offset = { 0, 0, 2.4 }, -- 2.6*0.85 at squash 0; one-sided tail texture, behind the orb only
 					emit_dir = "Front",
@@ -328,8 +328,8 @@ E03.beats = {
 			),
 			em("fl_sparks", "SPARKS", "SoftGlow", "full", 0, 300, 0.5, { PALE, ACC, DEEP }, "linearOut", "linearOut", {
 				count = 1,
-				rate = 14,
-				lifetime = 0.25,
+				rate = 7,
+				lifetime = 0.5,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 1, 3 },
@@ -341,8 +341,8 @@ E03.beats = {
 	},
 	hit = {
 		normal = hit("", 340, 1, 0),
-		heavy = hit("_heavy", 400, 1.35, 8),
-		boss = hit("_boss", 450, 1.8, 12),
+		heavy = hit("_heavy", 400, 1.35, 5),
+		boss = hit("_boss", 450, 1.8, 8),
 	},
 	ability = {
 		-- [1] pull: DiceWiring plays this once per pulled enemy at its ground point (the server stamps PullIds only)
@@ -352,8 +352,8 @@ E03.beats = {
 			layers = {
 				-- the vortex: one big flat spiral disc, one sign, pops open then settles
 				disc("vortex", "CORE", "Spiral", "full", 0, 1100, 5.6, BODY, "backOut", {
-					rate = 6,
-					lifetime = 0.9,
+					rate = 2.5,
+					lifetime = 1.2,
 					size_start = 1.6,
 					att_offset = { 0, 0.6, 0 },
 					rot = { 11, 37 },
@@ -364,8 +364,8 @@ E03.beats = {
 				}),
 				-- dashed turning ring over it (300 deg/s, same sign)
 				disc("turn", "RING", "RingDash", "low", 0, 1100, 6.4, { PALE, ACC, DEEP }, "outCubic", {
-					rate = 2,
-					lifetime = 1.0,
+					rate = 1.5,
+					lifetime = 1.2,
 					size_start = 3.2,
 					att_offset = { 0, 0.8, 0 },
 					rot = { 11, 37 },
@@ -380,8 +380,8 @@ E03.beats = {
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.55 }, { 1, 1 } },
 				}),
 				motes("motes", "full", 100, 800, 0.9, {
-					rate = 24,
-					lifetime = 0.35,
+					rate = 10,
+					lifetime = 0.5,
 					speed_range = { 5, 9 },
 					att_offset = { 0, 0.8, 0 },
 				}),
@@ -405,8 +405,8 @@ E03.beats = {
 					}
 				),
 				em("pull_glow", "GLOW", "SoftGlow", "full", 0, 1100, 2.0, HALO, "outCubic", "linearOut", {
-					rate = 3,
-					lifetime = 0.9,
+					rate = 2,
+					lifetime = 1.2,
 					size_start = 1.4,
 					att_offset = { 0, 0.7, 0 },
 					flat = true,
@@ -423,8 +423,8 @@ E03.beats = {
 			layers = {
 				disc("fill_ring_a", "RING", "RingDash", "low", 0, 6600, 5.6, BODY, "snap", {
 					count = 1,
-					rate = 2,
-					lifetime = 1.6,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 5.6,
 					att_offset = { 0, 0.6, 0 },
 					rot = { 11, 37 },
@@ -434,8 +434,8 @@ E03.beats = {
 				}),
 				disc("fill_ring_b", "RING", "RingDash", "full", 2200, 4400, 5.2, BODY, "snap", {
 					count = 1,
-					rate = 5,
-					lifetime = 1.2,
+					rate = 2.5,
+					lifetime = 1.6,
 					size_start = 5.2,
 					att_offset = { 0, 0.6, 0 },
 					rot = { 13, 41 },
@@ -445,8 +445,8 @@ E03.beats = {
 				}),
 				disc("fill_ring_c", "RING", "RingDash", "full", 4400, 2200, 4.8, BODY, "snap", {
 					count = 1,
-					rate = 12,
-					lifetime = 1.0,
+					rate = 4,
+					lifetime = 1.2,
 					size_start = 4.8,
 					att_offset = { 0, 0.6, 0 },
 					rot = { 17, 43 },
@@ -467,8 +467,8 @@ E03.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.5,
+						rate = 1.5,
+						lifetime = 2,
 						speed_range = { 0.4, 0.8 },
 						spread = 20,
 						accel = { 0, 1.2, 0 },
@@ -478,8 +478,8 @@ E03.beats = {
 				),
 				em("fill_glow", "GLOW", "SoftGlow", "low", 0, 6600, 2.6, HALO, "linearOut", "snap", {
 					count = 1,
-					rate = 3,
-					lifetime = 1.6,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 2.2,
 					flat = true,
 					att_offset = { 0, 1, 0 },
@@ -503,7 +503,7 @@ E03.beats = {
 					alpha_keys = { { 0, 0.7 }, { 0.5, 0.55 }, { 1, 0.4 } },
 				}),
 				em("tele_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.4, HALO, "outCubic", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.4,
 					size_start = 1.2,
 					flat = true,
@@ -511,7 +511,7 @@ E03.beats = {
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
 					neon = true,
 				}),
-				motes("tele_motes", "full", 0, 400, 0.7, { count = 6, lifetime = 0.4, speed_range = { 3, 6 } }),
+				motes("tele_motes", "full", 0, 400, 0.7, { count = 4, lifetime = 0.4, speed_range = { 3, 6 } }),
 			},
 		},
 		-- [4] boss_rim (0.4 s at each boss in range, at its ground point): a faint violet rim tying the telegraph to the target.
@@ -528,7 +528,7 @@ E03.beats = {
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.6 }, { 1, 1 } },
 				}),
 				em("bossrim_glow", "GLOW", "SoftGlow", "low", 0, 400, 3.0, HALO, "outCubic", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.4,
 					size_start = 1.4,
 					flat = true,
@@ -545,8 +545,8 @@ E03.beats = {
 			dur_ms = 1650,
 			layers = {
 				em("face", "RING", "RingThick", "low", 0, 1650, 2.2, { PALE, ACC, DEEP }, "backOut", "snap", {
-					rate = 3,
-					lifetime = 0.9,
+					count = 1,
+					lifetime = 1.65,
 					size_start = 1.8,
 					att_offset = { 0, 2.6, 0 },
 					size_keys = { { 0, 1.6 }, { 0.2, 2.2 }, { 1, 2.0 } },
@@ -555,8 +555,8 @@ E03.beats = {
 				}),
 				-- one short sweeping hand (360 deg per 1.5 s = 240 deg/s, one sign); lifetime keeps a single hand live
 				em("hands", "CORE", "Spike", "low", 0, 1650, 1.2, { ACC, ACC, DEEP }, "snap", "linearOut", {
-					rate = 2.2,
-					lifetime = 0.35,
+					count = 1,
+					lifetime = 1.65,
 					size_start = 1.2,
 					att_offset = { 0, 2.6, 0 },
 					speed = 0.01,
@@ -568,8 +568,8 @@ E03.beats = {
 					neon = true,
 				}),
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 1650, 1.4, HALO, "outCubic", "linearOut", {
-					rate = 3,
-					lifetime = 1.0,
+					count = 1,
+					lifetime = 1.65,
 					size_start = 1.0,
 					att_offset = { 0, 2.6, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
@@ -587,8 +587,8 @@ E03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 20,
-						lifetime = 0.25,
+						rate = 8,
+						lifetime = 0.4,
 						speed_range = { 2, 4 },
 						spread = 180,
 						squash = -0.6,
@@ -619,7 +619,7 @@ E03.beats = {
 			dur_ms = 250,
 			layers = {
 				em("status_end", "GLOW", "SoftGlow", "low", 0, 240, 1.4, HALO, "linearOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.24,
 					size_start = 1.2,
 					att_offset = { 0, 2.6, 0 },
@@ -667,7 +667,7 @@ E03.beats = {
 				alpha_keys = { { 0, 0.4 }, { 0.6, 0.55 }, { 1, 1 } },
 			}),
 			em("stars", "SPARKS", "Star4", "low", 0, 300, 1.4, { ACC, ACC, DEEP }, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.3,
 				speed_range = { 5, 10 },
 				spread = 180,
@@ -677,8 +677,8 @@ E03.beats = {
 				neon = true,
 			}),
 			em("mg_motes", "SPARKS", "HardGlow", "full", 80, 570, 0.6, { PALE, ACC, DEEP }, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.55,
+				count = 5,
+				lifetime = 0.8,
 				speed_range = { 1.5, 3.5 },
 				spread = 60,
 				emit_dir = "Top",
@@ -712,7 +712,7 @@ E03.beats = {
 				lifetime = 0.25,
 				att_offset = { 0, 0.6, 0 },
 			}),
-			motes("sm_motes", "full", 100, 300, 0.9, { count = 6 }),
+			motes("sm_motes", "full", 100, 300, 0.9, { count = 4 }),
 		},
 	},
 }

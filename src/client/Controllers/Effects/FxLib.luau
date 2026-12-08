@@ -63,7 +63,7 @@ Fx.Meshes = FxMeshes
 local PART_POOL_MAX = 32
 local TRAIL_POOL_MAX = 30 -- budget: <= 30 trails alive
 local BEAM_POOL_MAX = 12 -- budget: <= 12 beams alive
-local EMITTER_POOL_MAX = FxCore.EMITTER_POOL_MAX -- budget: <= 24 emitters alive in the whole game
+local EMITTER_POOL_MAX = FxCore.EMITTER_POOL_MAX -- budget: <= 96 emitters alive in the whole game
 
 -- Scale / curves (pure) --------------------------------------------------------------------------------
 

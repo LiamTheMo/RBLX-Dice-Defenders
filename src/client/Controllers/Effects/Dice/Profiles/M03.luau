@@ -305,11 +305,10 @@ end
 
 -- Held loop tine: births spread over the 1000 ms beat, lifetime 2 s, so the glyph is alive to 2000 ms+ (R19).
 local function loopTine(id: string, s: number, roll: number, x: number, y: number)
-	return tine(id, "full", 0, 1000, s, roll, {
+	return tine(id, "full", 0, 2000, s, roll, {
 		x = x,
 		y = y,
-		rate = 3,
-		lifetime = 2,
+		lifetime = 2, -- one tine per 2 s loop
 		speed_range = { 0.1, 0.2 },
 		alpha_keys = SOFT(0.1, 0.15, 0.4),
 	})
@@ -438,7 +437,6 @@ M03.beats = {
 				"pulse",
 				{
 					count = 1,
-					rate = 3,
 					lifetime = 2,
 					size_start = 2.8,
 					att_offset = { 0, -1.0, 0 },
@@ -447,8 +445,8 @@ M03.beats = {
 				}
 			),
 			plate("idle_chips", "RING", "low", 0, 4000, 0.35, { LILAC, PURPLE, PURPLE }, "linearOut", {
-				count = 2,
-				rate = 2,
+				count = 1,
+				rate = 0.5,
 				lifetime = 2,
 				size_start = 0.3,
 				speed_range = { 0.2, 0.5 },
@@ -456,7 +454,7 @@ M03.beats = {
 				shape_style = "Surface",
 				att_offset = { 0, 0.8, 0 },
 				rot = { 14, 50 },
-				rot_speed = { 80, 100 },
+				rot_speed = { 0, 0 },
 				alpha_keys = SOFT(0.3, 0.4, 0.8),
 			}),
 			em(
@@ -471,9 +469,9 @@ M03.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 2,
-					rate = 3,
-					lifetime = 1.2,
+					count = 1,
+					rate = 1.5,
+					lifetime = 1.8,
 					speed_range = { 0.5, 1.0 },
 					spread = 20,
 					emit_dir = "Top",
@@ -491,7 +489,7 @@ M03.beats = {
 		dur_ms = 180,
 		layers = {
 			plate("fire_gather", "SPARKS", "low", 0, 120, 0.9, PLATE, "linearOut", {
-				count = 8,
+				count = 4,
 				lifetime = 0.12,
 				speed_range = { 5, 9 },
 				shape = "Disc",
@@ -503,7 +501,7 @@ M03.beats = {
 			}),
 			flash("fire_flare", "low", 60, 120, 2.6, { att_offset = { 0, 1, 0 } }),
 			glow("fire_face", "full", 0, 150, 1.8, GLOWR, {
-				count = 2,
+				count = 1,
 				size_start = 0.7,
 				alpha_keys = SOFT(0.5, 0.65, 1),
 				att_offset = { 0, 1, 0 },
@@ -529,8 +527,8 @@ M03.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 5, -- r13g: 2 overlapping copies keep the head present from t=0
-					lifetime = 0.4,
+					rate = 4, -- ~2 overlapping copies keep the head present from t=0
+					lifetime = 0.5,
 					locked_to_part = true,
 					size_start = 1.2,
 					rot = { 0, 0 },
@@ -542,8 +540,8 @@ M03.beats = {
 			), -- lit lilac strike glow at the hammer head: the brightest element (CORE)
 			em("flight_face", "CORE", "SoftGlow", "full", 0, 300, 0.6, FACER, "snap", "linearOut", {
 				count = 1,
-				rate = 30,
-				lifetime = 0.15,
+				rate = 16,
+				lifetime = 0.2,
 				locked_to_part = true,
 				size_start = 0.6,
 				alpha_keys = { { 0, 0.92 }, { 1, 1 } },
@@ -562,8 +560,8 @@ M03.beats = {
 				"linear",
 				"linearOut",
 				{
-					count = 2,
-					rate = 20, -- r13g visible ghosts (~24 live)
+					count = 1,
+					rate = 10, -- ~6 visible ghosts
 					lifetime = 0.6,
 					rot = { 30, 30 },
 					rot_speed = { 540, 540 },
@@ -588,9 +586,9 @@ M03.beats = {
 				"easeOut",
 				"linear",
 				{
-					count = 2,
-					rate = 20,
-					lifetime = 0.25,
+					count = 1,
+					rate = 12,
+					lifetime = 0.3,
 					size_start = 1.7,
 					locked_to_part = true,
 					alpha_keys = SOFT(0.12, 0.3, 1),
@@ -609,9 +607,9 @@ M03.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 2,
-					rate = 60,
-					lifetime = 0.35,
+					count = 1,
+					rate = 36,
+					lifetime = 0.4,
 					speed_range = { 0.2, 0.5 },
 					spread = 0,
 					squash = 0,
@@ -630,50 +628,50 @@ M03.beats = {
 		normal = hit("", {
 			dur = 400,
 			fl = 90,
-			nsp = 8,
+			nsp = 4,
 			sp = 2.0,
 			core = 2.2,
 			glow = 3.2,
 			gl = 300,
 			chips = 0.52,
-			nch = 8,
+			nch = 4,
 			cs = { 7, 13 },
 			cl = 300,
 			ring = 2.2,
 			rg = 300,
-			nsm = 2,
+			nsm = 1,
 		}),
 		heavy = hit("_heavy", {
 			dur = 450,
 			fl = 100,
-			nsp = 9,
+			nsp = 5,
 			sp = 2.2,
 			core = 2.4,
 			glow = 4.2,
 			gl = 320,
 			chips = 0.65,
-			nch = 8,
+			nch = 4,
 			cs = { 6, 11 },
 			cl = 300,
 			ring = 3.0,
 			rg = 330,
-			nsm = 3,
+			nsm = 2,
 		}),
 		boss = hit("_boss", {
 			dur = 650,
 			fl = 110,
-			nsp = 11,
+			nsp = 6,
 			sp = 2.5,
 			core = 3.2,
 			glow = 4.6,
 			gl = 400,
 			chips = 0.78,
-			nch = 14,
+			nch = 7,
 			cs = { 5, 9 },
 			cl = 350,
 			ring = 3.8,
 			rg = 410,
-			nsm = 3,
+			nsm = 2,
 		}),
 	},
 	-- Abilities (merge of two Gavels; all wired from the Gv marker, see emitter_build.md for the wiring list).
@@ -685,7 +683,7 @@ M03.beats = {
 			layers = {
 				stamp("d1_stamp", "low", 0, 300, 3.0, { size_start = 1.2 }),
 				plate("d1_plate_charge", "CORE", "full", 0, 300, 1.2, { LILAC, PURPLE, PURPLE }, "outCubic", {
-					count = 2,
+					count = 1,
 					lifetime = 0.3,
 					size_start = 0.4,
 					speed_range = { 1, 2 },
@@ -706,7 +704,7 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 6,
+						count = 3,
 						lifetime = 0.3,
 						speed_range = { 1, 3 },
 						spread = 60,
@@ -729,8 +727,8 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 20,
-						lifetime = 0.25,
+						count = 10,
+						lifetime = 0.4,
 						speed_range = { 6, 14 },
 						shape = "Disc",
 						shape_style = "Surface",
@@ -751,8 +749,8 @@ M03.beats = {
 			dur_ms = 650,
 			layers = {
 				plate("d2_plate", "CORE", "low", 0, 650, 1.8, { LILAC, PURPLE, PURPLE }, "snap", {
-					rate = 20,
-					lifetime = 0.1,
+					rate = 12,
+					lifetime = 0.15,
 					locked_to_part = true,
 					size_start = 1.6,
 					squash = 0.12,
@@ -761,16 +759,16 @@ M03.beats = {
 					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
 				}),
 				em("d2_key", "CORE", "HardGlow", "full", 0, 650, 0.5, { IRON2, IRON, IRON }, "snap", "linearOut", {
-					rate = 20,
-					lifetime = 0.1,
+					rate = 12,
+					lifetime = 0.15,
 					locked_to_part = true,
 					squash = 0,
 					alpha_keys = { { 0, 0.05 }, { 0.7, 0.2 }, { 1, 1 } },
 					neon = false,
 				}),
 				em("d2_glow", "GLOW", "SoftGlow", "full", 0, 650, 2.8, { PURPLE, PURPLE, DEEP }, "easeOut", "linear", {
-					rate = 12,
-					lifetime = 0.25,
+					rate = 8,
+					lifetime = 0.3,
 					size_start = 1.4,
 					locked_to_part = true,
 					alpha_keys = SOFT(0.5, 0.65, 1),
@@ -788,8 +786,8 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 40,
-						lifetime = 0.35,
+						rate = 24,
+						lifetime = 0.5,
 						speed_range = { 0, 1 },
 						spread = 4,
 						squash = -0.5,
@@ -812,8 +810,8 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 25,
-						lifetime = 0.4,
+						rate = 12,
+						lifetime = 0.5,
 						speed_range = { 0.5, 2 },
 						spread = 40,
 						emit_dir = "Back",
@@ -853,8 +851,8 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 10,
-						lifetime = 0.35,
+						count = 5,
+						lifetime = 0.5,
 						speed_range = { 6, 12 },
 						spread = 180,
 						accel = { 0, -10, 0 },
@@ -864,8 +862,8 @@ M03.beats = {
 					}
 				),
 				em("d3_smoke", "SMOKE-DUST", "Smoke2", "full", 20, 400, 1.0, SMOKE, "outCubic", "linearOut", {
-					count = 3,
-					lifetime = 0.28,
+					count = 2,
+					lifetime = 0.4,
 					size_start = 0.5,
 					speed_range = { 0.5, 1.5 },
 					spread = 120,
@@ -897,8 +895,8 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 20,
-						lifetime = 0.25,
+						count = 10,
+						lifetime = 0.4,
 						speed_range = { 6, 14 },
 						shape = "Disc",
 						shape_style = "Surface",
@@ -964,8 +962,8 @@ M03.beats = {
 					"easeInOut",
 					"pulse",
 					{
-						rate = 3,
-						lifetime = 0.9,
+						count = 1,
+						lifetime = 1.1,
 						size_start = 6,
 						att_offset = { 0, 0.4, 0 },
 						alpha_keys = { { 0, 0.92 }, { 0.5, 0.85 }, { 1, 1 } },
@@ -984,8 +982,8 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 60,
-						lifetime = 0.4,
+						rate = 24,
+						lifetime = 0.6,
 						speed_range = { 4, 10 },
 						spread = 180,
 						rot = { 8, 52 },
@@ -1017,7 +1015,7 @@ M03.beats = {
 		-- [7] decree_held (loop 1000, on each decreed die for Gv.Until): purple rim breathes, a small crown badge, motes, glow.
 		{
 			name = "decree_held",
-			dur_ms = 1000,
+			dur_ms = 2000,
 			loop = true,
 			layers = {
 				em(
@@ -1026,14 +1024,13 @@ M03.beats = {
 					"RingThick",
 					"low",
 					0,
-					1000,
+					2000,
 					4.4,
 					{ PURPLE, LILAC, PURPLE },
 					"easeInOut",
 					"pulse",
 					{
 						count = 1,
-						rate = 3,
 						lifetime = 2,
 						size_keys = { { 0, 4.0 }, { 0.5, 4.5 }, { 1, 4.0 } },
 						upright = true,
@@ -1045,9 +1042,8 @@ M03.beats = {
 						neon = true,
 					}
 				),
-				crownBand("dec_badge", "low", 0, 1000, 1.1, {
+				crownBand("dec_badge", "low", 0, 2000, 1.1, {
 					count = 1,
-					rate = 3,
 					lifetime = 2,
 					size_start = 1.0,
 					att_offset = { 0, 2.6, 0 },
@@ -1062,14 +1058,13 @@ M03.beats = {
 					"SoftGlow",
 					"full",
 					0,
-					1000,
+					2000,
 					3.4,
 					{ PURPLE, PURPLE, DEEP },
 					"easeInOut",
 					"pulse",
 					{
 						count = 1,
-						rate = 3,
 						lifetime = 2,
 						size_start = 2.8,
 						att_offset = { 0, 0.4, 0 },
@@ -1175,7 +1170,7 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 6,
+						count = 3,
 						lifetime = 0.3,
 						speed_range = { 4, 9 },
 						spread = 180,
@@ -1196,7 +1191,7 @@ M03.beats = {
 					"easeOut",
 					"linearOut",
 					{
-						count = 3,
+						count = 1,
 						lifetime = 0.3,
 						size_start = 1.4,
 						att_offset = { 0, 0.9, 0 },
@@ -1207,12 +1202,11 @@ M03.beats = {
 			},
 		},
 		loop = {
-			dur_ms = 1000,
+			dur_ms = 2000,
 			loop = true,
 			layers = {
-				lockBody("lock_padlock", "CORE", "low", 0, 1000, 1.7, {
+				lockBody("lock_padlock", "CORE", "low", 0, 2000, 1.7, {
 					count = 1,
-					rate = 3,
 					lifetime = 2,
 					size_start = 1.6,
 					att_offset = { 0, 2.8, 0 },
@@ -1225,14 +1219,13 @@ M03.beats = {
 					"RingDash",
 					"low",
 					0,
-					1000,
+					2000,
 					2.0,
 					{ PURPLE, LILAC, PURPLE },
 					"linear",
 					"linearOut",
 					{
 						count = 1,
-						rate = 3,
 						lifetime = 2,
 						size_start = 2.0,
 						upright = true,
@@ -1240,7 +1233,7 @@ M03.beats = {
 						speed = 0.01,
 						spread = 0,
 						rot = { 11, 37 },
-						rot_speed = { 36, 44 },
+						rot_speed = { 0, 0 },
 						att_offset = { 0, 0.9, 0 },
 						squash = 0.25,
 						alpha_keys = SOFT(0.3, 0.3, 0.3),
@@ -1253,14 +1246,13 @@ M03.beats = {
 					"SoftGlow",
 					"full",
 					0,
-					1000,
+					2000,
 					2.4,
 					{ IRON2, IRON, IRON },
 					"easeInOut",
 					"pulse",
 					{
 						count = 1,
-						rate = 3,
 						lifetime = 2,
 						size_start = 2.0,
 						att_offset = { 0, 0.9, 0 },
@@ -1274,15 +1266,15 @@ M03.beats = {
 					"Sparkle4",
 					"full",
 					0,
-					1000,
+					2000,
 					0.8,
 					{ PALE, LILAC, PURPLE },
 					"linearOut",
 					"linearOut",
 					{
 						count = 1,
-						rate = 6,
-						lifetime = 0.5,
+						rate = 2,
+						lifetime = 1.0,
 						speed_range = { 0.5, 1.5 },
 						spread = 180,
 						rot = { 8, 52 },
@@ -1297,7 +1289,7 @@ M03.beats = {
 			dur_ms = 300,
 			layers = {
 				plate("lock_break", "SPARKS", "low", 0, 300, 0.7, { PURPLE, PURPLE, IRON3 }, "linearOut", {
-					count = 6,
+					count = 3,
 					lifetime = 0.3,
 					speed_range = { 4, 9 },
 					spread = 180,
@@ -1318,7 +1310,7 @@ M03.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 4,
+						count = 2,
 						lifetime = 0.3,
 						speed_range = { 2, 4 },
 						spread = 120,
@@ -1347,7 +1339,7 @@ M03.beats = {
 		dur_ms = 1500,
 		layers = {
 			em("md_hammer", "CORE", "square", "low", 180, 140, 2.6, { IRON3, IRON2, IRON2 }, "snap", "linearOut", {
-				count = 3,
+				count = 2,
 				lifetime = 0.14,
 				size_start = 2.4,
 				emit_dir = "Bottom",
@@ -1366,8 +1358,8 @@ M03.beats = {
 				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
 			}),
 			plate("md_cracks", "SPARKS", "full", 300, 400, 1.0, PLATE, "linearOut", {
-				count = 12,
-				lifetime = 0.4,
+				count = 6,
+				lifetime = 0.6,
 				speed_range = { 10, 20 },
 				spread = 180,
 				emit_dir = "Top",
@@ -1382,8 +1374,8 @@ M03.beats = {
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
 			}),
 			em("mc_pillar", "GLOW", "Streak", "full", 200, 600, 2.2, { LILAC, PURPLE, DEEP }, "easeOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
+				count = 2,
+				lifetime = 0.9,
 				speed_range = { 2, 5 },
 				spread = 10,
 				squash = -0.5,
@@ -1402,8 +1394,8 @@ M03.beats = {
 		layers = {
 			stamp("summon_stamp", "low", 0, 450, 3.6, { lifetime = 0.45, size_start = 1.0 }),
 			plate("summon_chips", "SPARKS", "low", 0, 400, 0.8, { LILAC, PURPLE, PURPLE }, "linearOut", {
-				count = 3,
-				lifetime = 0.4,
+				count = 2,
+				lifetime = 0.6,
 				speed_range = { 4, 8 },
 				spread = 180,
 				att_offset = { 0, 1.0, 0 },
@@ -1421,8 +1413,8 @@ M03.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 8,
-					lifetime = 0.35,
+					count = 4,
+					lifetime = 0.5,
 					speed_range = { 6, 12 },
 					spread = 180,
 					rot = { 8, 52 },

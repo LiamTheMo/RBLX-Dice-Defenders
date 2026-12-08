@@ -143,8 +143,8 @@ C06.beats = {
 		loop = true,
 		layers = {
 			em("idle_snowflake_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.6, HALO, "linearOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.6, -- flat: no growth, no streak texture
 				flat = true,
 				att_offset = { 0, 1, 0 },
@@ -152,32 +152,32 @@ C06.beats = {
 				neon = true,
 			}),
 			arm("idle_arm_a", "low", 0, 2000, 1.2, 0, {
-				rate = 2,
-				lifetime = 1.8,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.2,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
 			}),
 			arm("idle_arm_b", "full", 0, 2000, 1.1, 60, {
-				rate = 2,
-				lifetime = 1.8,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.1,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
 			}),
 			arm("idle_arm_c", "full", 0, 2000, 1.0, 120, {
-				rate = 2,
-				lifetime = 1.8,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.0,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
 			}),
 			em("idle_glints", "SPARKS", "Sparkle4", "full", 0, 2000, 1.0, GLINT, "linearOut", "linearOut", {
-				rate = 3,
-				lifetime = 1.2,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
@@ -201,7 +201,7 @@ C06.beats = {
 				neon = false,
 			}),
 			em("fire_shards_in", "SPARKS", "Chip", "full", 0, 200, 0.45, SHARD, "linearOut", "linearOut", {
-				count = 4,
+				count = 2,
 				lifetime = 0.2,
 				speed_range = { 5, 8 },
 				shape = "Disc",
@@ -227,9 +227,9 @@ C06.beats = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
 			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.3, { WHITE, PALE, PALE }, "snap", "linearOut", {
-				count = 2, -- r13b: pale orb on every frame, never teal
-				rate = 30,
-				lifetime = 0.12,
+				count = 1, -- r13b: pale orb on every frame, never teal
+				rate = 0,
+				lifetime = 0.15,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 1 } },
@@ -237,7 +237,7 @@ C06.beats = {
 			}),
 			em("flight_halo", "SPARKS", "SoftGlow", "low", 0, 150, 2.8, { ICE, CYAN, CYAN }, "snap", "linearOut", {
 				count = 1,
-				rate = 20,
+				rate = 0,
 				lifetime = 0.15,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
@@ -256,10 +256,10 @@ C06.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 40,
+					rate = 0,
 					locked_to_part = true,
 					att_offset = { 0, 0, 4.64 },
-					lifetime = 0.25,
+					lifetime = 0.2,
 					speed_range = { 0.2, 0.5 },
 					spread = 3,
 					squash = -0.8,
@@ -273,9 +273,9 @@ C06.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 4, 0.25, 1.4),
-		heavy = hit("_heavy", 450, 1.4, 6, 0.3, 1.8),
-		boss = hit("_boss", 500, 1.9, 8, 0.4, 2.4),
+		normal = hit("", 400, 1, 2, 0.4, 1.4),
+		heavy = hit("_heavy", 450, 1.4, 3, 0.5, 1.8),
+		boss = hit("_boss", 500, 1.9, 4, 0.6, 2.4),
 	},
 	ability = {
 		{
@@ -299,17 +299,17 @@ C06.beats = {
 					anchor = "ground",
 				},
 				em("proc_glow", "GLOW", "SoftGlow", "full", 0, 250, 1.2, HALO, "easeOut", "linearOut", {
-					count = 3,
-					rate = 6,
-					lifetime = 0.25,
+					count = 1,
+					rate = 2,
+					lifetime = 0.4,
 					size_start = 0.8,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("proc_mist", "GLOW", "Mist", "full", 0, 250, 1.2, { ICE, CYAN, UNDER }, "outCubic", "linearOut", {
-					count = 3,
-					lifetime = 0.25,
+					count = 2,
+					lifetime = 0.4,
 					speed = 0.8,
 					spread = 180,
 					att_offset = { 0, 0.6, 0 },
@@ -355,9 +355,9 @@ C06.beats = {
 					anchor = "ground",
 				},
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 1750, 1.6, HALO, "outCubic", "linearOut", {
-					count = 3,
-					rate = 3,
-					lifetime = 0.6,
+					count = 1,
+					rate = 0,
+					lifetime = 1.75,
 					size_start = 1.0,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
@@ -377,8 +377,8 @@ C06.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 1.5,
-						lifetime = 1.4,
+						rate = 0,
+						lifetime = 1.6,
 						flat = true,
 						rot = { 0, 90 },
 						rot_speed = { 220, 250 },
@@ -387,8 +387,8 @@ C06.beats = {
 					}
 				),
 				em("status_chips", "SPARKS", "Chip", "full", 150, 1600, 0.25, SHARD, "linearOut", "linearOut", {
-					rate = 4,
-					lifetime = 0.8,
+					rate = 2,
+					lifetime = 1.5,
 					speed_range = { 0.4, 1.2 },
 					spread = 180,
 					att_offset = { 0, 0.6, 0 },
@@ -406,8 +406,8 @@ C06.beats = {
 			layers = {
 				em("status_loop_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.6, HALO, "outCubic", "linearOut", {
 					count = 1,
-					rate = 3,
-					lifetime = 1.2,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.2,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
@@ -426,8 +426,8 @@ C06.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.5,
+						rate = 1,
+						lifetime = 2,
 						flat = true,
 						rot = { 0, 90 },
 						rot_speed = { 220, 250 },
@@ -437,8 +437,8 @@ C06.beats = {
 				),
 				em("status_loop_flakes", "SPARKS", "Chip", "full", 0, 2000, 0.25, SHARD, "linearOut", "linearOut", {
 					count = 1,
-					rate = 4,
-					lifetime = 0.8,
+					rate = 2,
+					lifetime = 1.5,
 					speed_range = { 0.4, 1.2 },
 					spread = 180,
 					att_offset = { 0, 0.6, 0 },
@@ -454,15 +454,15 @@ C06.beats = {
 			dur_ms = 450,
 			layers = {
 				em("status_thaw_glow", "GLOW", "SoftGlow", "low", 0, 300, 2.2, HALO, "easeOut", "linearOut", {
-					count = 2,
-					lifetime = 0.3,
+					count = 1,
+					lifetime = 0.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("status_thaw_shards", "SPARKS", "Chip", "full", 0, 450, 0.4, SHARD, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.4,
+					count = 3,
+					lifetime = 0.6,
 					speed_range = { 1.5, 3.5 },
 					spread = 180,
 					accel = { 0, -10, 0 },
@@ -503,8 +503,8 @@ C06.beats = {
 				neon = true,
 			}),
 			em("merge_sparks", "SPARKS", "Star4", "low", 0, 350, 1.2, { PALE, ICE, CYAN }, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.5,
 				speed_range = { 3, 7 },
 				spread = 180,
 				rot = { 0, 70 },
@@ -526,8 +526,8 @@ C06.beats = {
 				neon = false,
 			}),
 			em("summon_flakes", "SPARKS", "Ember", "low", 0, 300, 0.9, { ICE, CYAN, DEEP }, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.5,
 				speed_range = { 1, 3 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },

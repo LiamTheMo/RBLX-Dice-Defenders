@@ -569,13 +569,13 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	local nameSize = if pack then L.packSize else L.nameSize
 	local nameCx, nameW = colCx, w - artZone + 12 * fx
 	local firstTag = item.Struck ~= nil and item.Desc == "FIRST TIME" -- first-buy pack: the tag sits left of the new amount, on its row
-	if firstTag then -- the new amount sits right over the crossed-out one ("3k Gems" is centred below); FIRST TIME fills the room on its left
+	if firstTag then -- the new amount sits right over the crossed-out one ("3k Gems" is centred below); FIRST TIME sits on its left, same size
 		local amountW = Parts.measure(nameText, nameSize)
 		local oldW = Parts.measure(string.match(item.Struck, "^%S+") or item.Struck, nameSize)
 		local oldLeft = colCx - Parts.measure(item.Struck, nameSize) / 2
 		nameCx, nameW = oldLeft + oldW / 2, amountW + 8
 		local tagRight = nameCx - amountW / 2 - 8
-		local tagSize = Parts.fitSize("FIRST TIME", tagRight - (artZone + 2), nameSize, 11) -- the name's font, shrunk only to clear the art
+		local tagSize = nameSize -- exactly the amount's font and size; it may overlap the art
 		local tagW = Parts.measure("FIRST TIME", tagSize)
 		label(panel, "Desc1", "FIRST TIME", role, tagSize, tagRight - tagW / 2, nameY, tagW + 8, 29)
 	end

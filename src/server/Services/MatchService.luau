@@ -37,6 +37,7 @@ local Teams = require(script.Parent.Parent.Rules.Teams)
 local Economy = require(script.Parent.Parent.Rules.Economy)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
 local Match = require(script.Parent.Parent.Rules.Match)
+local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
 local Quests = require(script.Parent.Parent.Rules.Quests)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
@@ -99,7 +100,10 @@ local function gemBonusOf(match: any, player: Player): (number, { any })
 	end
 	if match.friendBonus then
 		total += Balance.CoopFriendGemBonus
-		table.insert(sources, { Name = "Playing with a friend", Pct = math.floor(Balance.CoopFriendGemBonus * 100 + 0.5) })
+		table.insert(
+			sources,
+			{ Name = "Playing with a friend", Pct = math.floor(Balance.CoopFriendGemBonus * 100 + 0.5) }
+		)
 	end
 	return total, sources
 end
@@ -109,32 +113,38 @@ local rollRng = Random.new() -- server-only: every Roll draw
 local function newLoot()
 	return { runId = -1, wave = 0, totals = {}, dice = {}, log = {} }
 end
-local function rollLoot(room)
+local function rollLoot(room, now: number)
 	local match, participants, loot = room.match, room.participants, room.loot
 	if loot.runId ~= match.runId then
-		loot = { runId = match.runId, wave = 0, totals = {}, dice = {}, log = {} }
+		loot = {
+			runId = match.runId,
+			wave = 0,
+			totals = {},
+			dice = {},
+			log = {},
+		}
 		room.loot = loot
 	end
 	while loot.wave < match.wavesCompleted do
 		loot.wave += 1
-		for _, player in participants do
+		for seat, player in participants do
 			local profile = ProfileService.Get(player)
 			local log = loot.log[player] or {}
 			loot.log[player] = log
-			local gems = Formulas.BonusGems(
-				Formulas.WaveGems(loot.wave),
-				math.floor((gemBonusOf(match, player)) * 100 + 0.5)
-			)
+			local gems =
+				Formulas.BonusGems(Formulas.WaveGems(loot.wave), math.floor((gemBonusOf(match, player)) * 100 + 0.5))
 			table.insert(log, { Wave = loot.wave, Id = "Gems", Count = gems }) -- display only: settle pays from Formulas
 			table.insert(log, { Wave = loot.wave, Id = "Gold", Count = Formulas.WaveGold(loot.wave) })
-			local die = if profile and CoopWaves.IsBoss(loot.wave)
-				then Quests.BossDieDrop(loot.wave, match.bossByWave[loot.wave])
-				else nil
+			local seats = match.bossDropByWave[loot.wave]
+			local die = if profile and seats then seats[seat] or nil else nil -- this seat's roll at boss spawn
 			if die then
 				local won = loot.dice[player] or {}
 				won[die] = (won[die] or 0) + 1
 				loot.dice[player] = won
 				table.insert(log, { Wave = loot.wave, Id = die, Count = 1 })
+				if DropCutscene.IDS[die] then
+					Match.Pause(match, now, DropCutscene.TOTAL) -- Solo only (Match.Pause ignores the rest): the cutscene costs no match time
+				end
 			end
 			local drops = if profile then Quests.WaveDrops(loot.wave, profile.TabletPotionUntil > os.time()) else nil
 			if drops then
@@ -150,7 +160,7 @@ local function rollLoot(room)
 end
 local rollForce = {} -- [userId] = {Rarity, Left}: an admin's forced rarity for that player's next rolls; memory only, dropped when they leave
 local lastDay = Quests.Day(os.time()) -- UTC day of the last Meta day-change check
-local waveReported: { [Player]: boolean } = {} -- analytics: the onboarding Wave5 step was checked this run (keeps tick cheap)
+
 local MILESTONES = { -- analytics Waves funnel: post-tutorial wave milestones (only one world exists, so no world check)
 	{ 10, Analytics.Steps.Waves.Wave10 },
 	{ 30, Analytics.Steps.Waves.Wave30 },
@@ -195,8 +205,13 @@ local function boardView(match, seat)
 end
 
 -- Everything the lobby needs to draw the Find match button for this player.
+local function duelUnlocked(profile): boolean
+	return Progression.Level(profile.Xp, Progression.Account) >= Balance.DuelMinLevel
+end
+
 local function canQueue(profile, match): boolean
 	return not isDuelServer
+		and duelUnlocked(profile)
 		and (match == nil or match.phase ~= "Playing")
 		and Tutorial.CanStart(profile)
 		and Deck.IsReady(profile)
@@ -226,6 +241,8 @@ local function snapshot(player: Player)
 		Party = PartyService.View(player), -- {Code, Leader, Members = {{UserId, Name, Ready, Rank, Tier}}, Searching} or nil
 		CoopReady = readyForCoop[player] == true,
 		CanQueue = canQueue(profile, match),
+		DuelLocked = not duelUnlocked(profile), -- 1v1 opens at Balance.DuelMinLevel
+		DuelLevel = Balance.DuelMinLevel,
 		QueueState = QueueService.State(player),
 		QueueSince = searchSince[player],
 		QueueBotAfter = Matchmaking.BotAfterSeconds,
@@ -293,6 +310,7 @@ local function snapshot(player: Player)
 	end
 	out.Scores = scores
 	out.Mode = match.mode
+	out.TutorialRun = match.tutorial == true -- the guided first run: its results say "NICE WORK!"
 	out.CanSurrender = match.phase == "Playing" -- every mode: the HUD flag
 	out.Lives = match.lives
 	if match.mode == "Duel" then
@@ -309,8 +327,15 @@ local function snapshot(player: Player)
 		}
 		out.DuelResult = if match.phase == "Ended" then duelResults[player] else nil
 	end
-	out.NextWaveAt = if match.waveState == "Prep" and match.phase == "Playing" then match.nextWaveAt else nil
+	out.NextWaveAt = if match.waveState == "Prep"
+			and match.phase == "Playing"
+			and match.nextWaveAt ~= math.huge
+		then match.nextWaveAt
+		else nil -- (the tutorial holds its first wave until the merge)
 	out.BossAt = match.bossAt
+	out.RoundEndsAt = if match.mode == "Duel" and match.phase == "Playing" and match.waveState == "Active" and not match.bossSpawned
+		then match.waveStartAt + Match.RoundTime(match.wave)
+		else nil -- Duel: when this wave's round timer runs out and the boss comes
 	out.BossVariant = match.nextBossVariant -- the boss that comes next, fixed until it spawns
 	out.BossWave = Match.NextBossWave(match)
 	out.BossPlan = Match.BossPlan(match, 4) -- read-only: upcoming boss waves, all fixed by runId
@@ -573,30 +598,39 @@ local function settle(room, skipPlayer: Player?)
 		if profile then
 			local seat = Match.Seat(match, index)
 			local before = Analytics.Snap(profile)
-			local ok, bundle = Quests.SettleRun(
-				profile,
-				match.runId,
-				match.wavesCompleted,
-				match.kills,
-				os.time(),
-				seat.deck,
-				(gemBonusOf(match, player)),
-				if loot.runId == match.runId then loot.totals[player] or {} else nil,
-				if loot.runId == match.runId then loot.dice[player] or {} else nil
-			)
-			local reached = Tutorial.ReachWave(profile, match.wavesCompleted)
-			if reached then
-				Analytics.Onboarding(player, Analytics.Onboard.TargetWave)
+			local ok, bundle
+			if match.tutorial then
+				ok, bundle = Quests.SettleTutorialRun( -- the fixed payout plus what the waves survived earn on top
+					profile,
+					match.runId,
+					match.wavesCompleted,
+					(gemBonusOf(match, player)),
+					if loot.runId == match.runId then loot.totals[player] or {} else nil,
+					if loot.runId == match.runId then loot.dice[player] or {} else nil
+				)
+			else
+				ok, bundle = Quests.SettleRun(
+					profile,
+					match.runId,
+					match.wavesCompleted,
+					match.kills,
+					os.time(),
+					seat.deck,
+					(gemBonusOf(match, player)),
+					if loot.runId == match.runId then loot.totals[player] or {} else nil,
+					if loot.runId == match.runId then loot.dice[player] or {} else nil
+				)
 			end
-			local finished = Tutorial.Finish(profile)
-			if finished and profile.Tutorial.Stage ~= "Roll" then -- the play-first tutorial rolls before its gift
-				Analytics.TutorialRewardReady(player, profile)
+			local changed = match.tutorial and Tutorial.RunOver(profile) -- the first run is over: on to the first rolls
+			if changed then
+				Analytics.Onboarding(player, Analytics.Onboard.RunEnded)
 			end
-			local changed = finished or reached
 			if ok then
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
-				LeaderboardService.Wave(player, match.wavesCompleted, match.mode)
+				if not match.tutorial then -- the scripted first run starts on a late wave: it is no record
+					LeaderboardService.Wave(player, match.wavesCompleted, match.mode)
+				end
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end
@@ -659,13 +693,7 @@ local function onLoaded(player: Player)
 	end
 	pushAll()
 	Net.Fire("Catalog", player, catalog) -- before the first Meta, which refers to its ids
-	local profile = ProfileService.Get(player)
-	if profile and Tutorial.Finish(profile) then
-		ProfileService.MarkChanged(player)
-		task.spawn(ProfileService.SaveNow, player)
-	else
-		pushMeta(player)
-	end
+	pushMeta(player)
 end
 
 -- A departing teammate ends the shared run and settles earned rewards before profile release.
@@ -701,7 +729,6 @@ local function onRemoving(player: Player)
 	end
 	pendingResult[player] = nil
 	returning[player] = nil
-	waveReported[player] = nil
 	milestoneReported[player] = nil
 	Analytics.Forget(player)
 end
@@ -752,8 +779,9 @@ local function startMatch(player, partner): (boolean, string?)
 		readyForCoop[member] = nil
 		QueueService.Cancel(member) -- starting a match ends a search
 		searchSince[member] = nil
-		waveReported[member], milestoneReported[member] = nil, nil
+		milestoneReported[member] = nil
 	end
+	local scripted = not partner and Tutorial.IsGuidedRun(profile) -- the first run is the guided tutorial run
 	local match = Match.New(
 		newRunId(profile, otherProfile),
 		Random.new(),
@@ -765,17 +793,20 @@ local function startMatch(player, partner): (boolean, string?)
 		Upgrade.Levels(profile),
 		otherProfile and Upgrade.Levels(otherProfile)
 	)
+	if scripted then
+		Match.Guide(match) -- run 1: held before its first wave until the first merge, unlosable, ends after a few waves
+	elseif not partner and profile.Tutorial ~= nil and profile.Tutorial.Stage == "Again" then
+		match.mp += Balance.TutorialAgain.MP -- run 2: an easier opening
+	end
 	room.match = match
 	match.friendBonus = partner ~= nil and PartyService.FriendsTogether(player) -- Co-op with a friend: bonus run gems
-	if not partner and profile.Tutorial and profile.Tutorial.Stage == "Play" then
-		match.rig = true -- Match.TrySummon: the tutorial's first two summons are the same die
-	end
 	flush(room, true)
 	for _, member in room.participants do
 		local memberProfile = ProfileService.Get(member)
-		if memberProfile and memberProfile.Tutorial and memberProfile.Tutorial.Stage == "Play" then
-			Analytics.Onboarding(member, Analytics.Onboard.FirstMatchStarted)
-			Analytics.Funnel(member, Analytics.Funnels.Tutorial, Analytics.Steps.Tutorial.RunStarted)
+		if scripted and memberProfile then
+			Analytics.Onboarding(member, Analytics.Onboard.RunStarted)
+		elseif memberProfile and not partner and memberProfile.Tutorial and memberProfile.Tutorial.Stage == "Again" then
+			Analytics.Onboarding(member, Analytics.Onboard.AgainStarted)
 		end
 	end
 	return true, nil
@@ -962,6 +993,9 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 	if isDuelServer or playing(player) then
 		return false, "WrongPhase"
 	end
+	if not duelUnlocked(profile) then
+		return false, "DuelLocked"
+	end
 	if not Tutorial.CanStart(profile) then
 		return false, "FinishStarterRolls"
 	end
@@ -1026,6 +1060,13 @@ local function handleSummon(player: Player): (boolean, string?)
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TrySummon(match, index)
+	if ok and match.tutorial then
+		Analytics.Onboarding(player, Analytics.Onboard.FirstSummon)
+		local seat = Match.Seat(match, index)
+		if seat and seat.summons >= Balance.Tutorial.Summons then
+			Analytics.Onboarding(player, Analytics.Onboard.BoardFull)
+		end
+	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
@@ -1038,6 +1079,10 @@ local function handleMerge(player: Player, from: number, to: number): (boolean, 
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TryMerge(match, from, to, index)
+	if ok and match.tutorial and match.nextWaveAt == math.huge then
+		Match.Resume(match) -- the tutorial's first merge: the held boss wave starts
+		Analytics.Onboarding(player, Analytics.Onboard.Merged)
+	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
@@ -1214,6 +1259,10 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
 		Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.Bought, { poolId })
+		if Tutorial.Rolled(profile) then -- the quest Gems were spent: on to the second run
+			Analytics.Onboarding(player, Analytics.Onboard.Spent)
+			task.spawn(ProfileService.SaveNow, player)
+		end
 		local best = 0
 		for _, row in result.Results do
 			best = math.max(best, RARITY_RANK[row.Rarity] or 0)
@@ -1393,6 +1442,20 @@ local function duelServerTick(now: number)
 	end
 end
 
+-- The player list (Tab) shows everyone's damage and wave, also players in other rooms: published as attributes, once a second.
+local statAt = setmetatable({}, { __mode = "k" })
+local function publishStats(match, participants)
+	local at = os.clock()
+	for index, player in participants do
+		if at - (statAt[player] or 0) >= 1 then
+			statAt[player] = at
+			player:SetAttribute("MatchDamage", math.floor(Match.Seat(match, index).damageDealt or 0))
+			player:SetAttribute("MatchWave", match.wave)
+			player:SetAttribute("MatchTutorial", match.tutorial == true)
+		end
+	end
+end
+
 local function tickRoom(room, now: number)
 	local match, participants = room.match, room.participants
 	if match == nil or match.phase ~= "Playing" then
@@ -1405,6 +1468,7 @@ local function tickRoom(room, now: number)
 			room.botState = nil
 		end
 	end
+	publishStats(match, participants)
 	local ok, err = pcall(Match.Step, match, now)
 	if not ok then
 		warn("[MatchService] Step failed: " .. tostring(err))
@@ -1413,10 +1477,26 @@ local function tickRoom(room, now: number)
 	for _, player in participants do
 		local profile = if match.mode ~= "Duel" then ProfileService.Get(player) else nil -- no Tutorial rewards in a Duel
 		if profile then
-			if not waveReported[player] and match.wavesCompleted >= 5 then
-				waveReported[player] = true
-				if profile.Tutorial and profile.Tutorial.Stage == "Play" then
-					Analytics.Onboarding(player, Analytics.Onboard.Wave5)
+			if
+				not match.tutorial
+				and profile.Tutorial
+				and profile.Tutorial.Stage == "Again"
+				and match.wavesCompleted >= Balance.TutorialAgain.Wave
+			then
+				local before = Analytics.Snap(profile)
+				local reached, bundle = Tutorial.AgainReached(profile, match.wavesCompleted) -- the goal wave: the bonus chest
+				if reached then
+					Analytics.Settle(
+						player,
+						profile,
+						before,
+						Analytics.Reason.TutorialGift,
+						{ fields = { "Again" }, tx = Analytics.Tx.Onboarding }
+					)
+					Analytics.Onboarding(player, Analytics.Onboard.Finished)
+					Net.Fire("Notice", player, { Text = `Bonus chest! +{bundle.Gems} Gems, +{bundle.Gold} Gold` })
+					ProfileService.MarkChanged(player)
+					task.spawn(ProfileService.SaveNow, player)
 				end
 			end
 			if not profile.Tutorial or profile.Tutorial.Stage == "Done" then -- tutorial matches are not milestones
@@ -1428,14 +1508,9 @@ local function tickRoom(room, now: number)
 				milestoneReported[player] = m
 			end
 		end
-		if profile and Tutorial.ReachWave(profile, match.wavesCompleted) then
-			Analytics.Onboarding(player, Analytics.Onboard.TargetWave)
-			ProfileService.MarkChanged(player)
-			task.spawn(ProfileService.SaveNow, player)
-		end
 	end
 	if match.mode ~= "Duel" then
-		rollLoot(room)
+		rollLoot(room, now)
 	end
 	if match.phase == "Playing" and now - (room.lastScorePush or 0) >= 1 then
 		room.lastScorePush = now
@@ -1592,12 +1667,6 @@ function MatchService.Start()
 		if soloAuto[player] then
 			soloAuto[player] = nil
 			task.defer(startMatch, player, nil)
-		else
-			local profile = ProfileService.Get(player)
-			local tutorial = profile and profile.Tutorial
-			if tutorial and tutorial.Late and tutorial.Stage == "Play" and not isDuelServer then
-				task.defer(startMatch, player, nil) -- play first: a new player lands straight in the run
-			end
 		end
 		local room = coopRoom
 		if room then

@@ -65,6 +65,7 @@ local BANNER = {
 }
 local ASP = 413 / 173 -- world banner aspect (w / h)
 local START_ASP = 458 / 120
+local btnAsp = START_ASP -- phones: a chunkier pill (set per build), the slim art ratio leaves SOLO / CO-OP too small to hit
 local MIN_CARD = 76 -- smallest card height before the list scrolls
 
 local round = UiKit.round
@@ -174,7 +175,7 @@ local function bigButton(
 	sizeText: string? -- the widest label a live button can show (the Duel timer); also means no play arrow
 )
 	w = round(w)
-	h = math.min(round(h), round(w / START_ASP)) -- the old art's proportions: a slim pill, not a slab
+	h = math.min(round(h), round(w / btnAsp)) -- the old art's proportions: a slim pill, not a slab
 	local size = fitSize(sizeText or text, w * (if sizeText then 0.8 else 0.55), math.floor(h * 0.5), 8)
 	local btn = Parts.button(parent, {
 		Name = "Start",
@@ -205,9 +206,11 @@ View.__index = View
 
 -- Column shares of the free width (the WORLDS mockup, 331 / 399 / 333 of 1060); the 1v1 page uses the same three frames.
 local SHARE = { 0.312, 0.316 }
-local function compute(W: number, H: number)
+local PHONE_RANKS = { 0.25, 0.29 } -- the phone 1v1 page: a wider road between slimmer side columns
+local function compute(W: number, H: number, ranks: boolean?)
 	local gap = 8
-	local lw, rw = round((W - 2 * gap) * SHARE[1]), round((W - 2 * gap) * SHARE[2])
+	local sh = if ranks and H < 440 then PHONE_RANKS else SHARE
+	local lw, rw = round((W - 2 * gap) * sh[1]), round((W - 2 * gap) * sh[2])
 	return {
 		W = W,
 		H = H,
@@ -301,6 +304,9 @@ function View:_buildLeft(pnl)
 	local L = self._L
 	local worlds = self._worlds
 	local pad, cgap = 15, 12
+	if L.h < 440 then -- phones: the cards sit snug in the frame
+		pad, cgap = 7, 6
+	end
 	local n = math.max(1, #worlds)
 	local cw = L.lw - 2 * pad
 	local fit = (L.h - 2 * pad - (n - 1) * cgap) / n
@@ -598,6 +604,7 @@ function View:_buildRight(pnl)
 	local rw = L.rw
 	local pad = 12
 	local aw = rw - 2 * pad
+	btnAsp = if L.h < 440 then 2.4 else START_ASP
 	local startH = math.clamp(math.max(round(L.h * 0.157), math.ceil(46 / K)), 56, 80) -- >= 44 real px tall
 	local wd
 	for _, w in self._worlds do
@@ -607,7 +614,7 @@ function View:_buildRight(pnl)
 	end
 	wd = wd or self._worlds[1]
 	local sideW = math.floor((rw - 28) / 2)
-	local btnH = math.min(startH, round(sideW / START_ASP)) -- bigButton caps the pill at its art aspect, shorter than startH
+	local btnH = math.min(startH, round(sideW / btnAsp)) -- bigButton caps the pill at its art aspect, shorter than startH
 	local availH = L.h - btnH - 14 -- the rewards run down to just above SOLO / CO-OP
 	local info = scroll(pnl, "Info", 0, 0, rw, availH)
 	local tight = L.h < 440 -- phones: no banner preview, shorter tiles, so the repeat rewards fit above START
@@ -700,8 +707,8 @@ function View:_buildRight(pnl)
 		-- Details popup (hover with a mouse, tap on a phone): lives on the panel so it floats over everything.
 		-- phones: the popup also covers the milestones column beside it, so its rows have room to stay at one size
 		local wide = true -- everywhere: the popup spreads over the milestones column too, so a Pay row fits on one line
-		local tipX = if wide then L.midX - L.rightX + pad else pad
-		local tipOuter = if wide then L.rightX + rw - L.midX - 2 * pad else aw
+		local tipX = if wide then L.midX - L.rightX + pad + 50 else pad
+		local tipOuter = if wide then L.rightX + rw - L.midX - 2 * pad - 50 else aw
 		local tip = Chrome.panel(pnl, {
 			Name = "RewardTip",
 			AnchorPoint = Vector2.new(0, 1),
@@ -721,6 +728,7 @@ function View:_buildRight(pnl)
 		}, tip)
 		local list = make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, tip)
 		local tipW = tipOuter - 20
+		local payX, colW = 0, {} -- see showTip
 		local needed = 0 -- widest row of the popup being shown: the panel shrinks to it instead of leaving empty space on the right
 		local function tipRow(r, order: number, size: number)
 			local rowH = if tight then 30 else 38
@@ -757,10 +765,10 @@ function View:_buildRight(pnl)
 			for _, line in wrapped do
 				textW = math.max(textW, measure(line, size))
 			end
-			local startX = rowH + 4 + math.ceil(textW) + 16
+			local startX = math.max(rowH + 4 + math.ceil(textW) + 16, payX) -- payX: the popup's widest label, so every row's skulls line up
 			local placed, px, py = {}, startX, 0
-			for _, seg in r.Pay or {} do
-				local w = math.ceil(measure(seg.Text, size)) + 4
+			for i, seg in r.Pay or {} do
+				local w = math.max(math.ceil(measure(seg.Text, size)) + 4, colW[i] or 0)
 				local need = isz + 2 + w
 				if px > startX and px + need > tipW then
 					px, py = rowH + 4, py + rowH
@@ -854,6 +862,15 @@ function View:_buildRight(pnl)
 			}).LayoutOrder =
 				0
 			local size = 21
+			payX, colW = 0, {} -- shared by all rows: the skull columns start at the widest label and are as wide as their widest amount
+			for _, r in t.Tip.Rows do
+				if r.Pay then
+					payX = math.max(payX, (if tight then 30 else 38) + 4 + math.ceil(measure(r.Text, size)) + 16)
+					for i, seg in r.Pay do
+						colW[i] = math.max(colW[i] or 0, math.ceil(measure(seg.Text, size)) + 4)
+					end
+				end
+			end
 			for n, r in t.Tip.Rows do
 				tipRow(r, n, size)
 			end
@@ -1018,7 +1035,8 @@ function View:_buildRoad(mid, tint)
 	local viewH = L.h - 12
 	local list = scroll(mid, "Road", 6, 6, w - 12, viewH)
 	local lw = w - 12
-	local spineX, cardX = 34, 66
+	local phone = L.h < 440
+	local spineX, cardX = if phone then 22 else 34, if phone then 46 else 66
 	local cardW = lw - cardX - 10
 	local z0 = list.ZIndex + 1
 	local order, total = {}, 6 -- top-down: the last (highest DR) row first
@@ -1070,7 +1088,7 @@ function View:_buildRoad(mid, tint)
 		}, list)
 		local cy = h / 2
 		local nodeStroke = if claim then GLOW_IN elseif claimed or row.Current then ORANGE else Chrome.PanelRim
-		local nd = if row.Milestone then 52 else 24
+		local nd = if row.Milestone then (if phone then 44 else 52) else (if phone then 20 else 24)
 		local node = make("Frame", {
 			Name = "Node",
 			BackgroundColor3 = Color3.fromRGB(26, 28, 44),
@@ -1082,7 +1100,7 @@ function View:_buildRoad(mid, tint)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, node)
 		make("UIStroke", { Color = nodeStroke, Thickness = if row.Current or claim then 4 else 3 }, node)
 		if row.Milestone then
-			local shield = icon(node, emblem(row.Art), nd / 2, nd / 2, 38, 42, node.ZIndex + 1)
+			local shield = icon(node, emblem(row.Art), nd / 2, nd / 2, if phone then 32 else 38, if phone then 35 else 42, node.ZIndex + 1)
 			shield.ImageTransparency = if locked then 0.45 else 0
 		elseif claimed then
 			icon(node, Shared.Tick, nd / 2, nd / 2, 16, 16, node.ZIndex + 1)
@@ -1103,11 +1121,11 @@ function View:_buildRoad(mid, tint)
 			label(strip, {
 				Name = "Name",
 				Text = row.Name,
-				Size = 26,
+				Size = if phone then 20 else 26,
 				AX = 0,
 				X = 12,
 				Y = 22,
-				W = cardW - 110,
+				W = cardW - (if phone then 60 else 110),
 				Color = if locked then rank:Lerp(Color3.fromRGB(90, 90, 100), 0.5) else rank,
 				Z = z,
 			})
@@ -1116,7 +1134,7 @@ function View:_buildRoad(mid, tint)
 		label(strip, {
 			Name = "Dr",
 			Text = if row.DR == 0 then "START" else `{PlayLogic.short(row.DR)} DR`,
-			Size = if row.Milestone then 18 else 22,
+			Size = if row.Milestone then (if phone then 17 else 18) else (if phone then 19 else 22),
 			AX = 0,
 			X = 36,
 			Y = lineY,
@@ -1129,9 +1147,9 @@ function View:_buildRoad(mid, tint)
 			label(strip, {
 				Name = "RankUp",
 				Text = "NEW RANK",
-				Size = 14,
+				Size = if phone then 12 else 14,
 				Fixed = true,
-				X = 140,
+				X = if phone then 132 else 140,
 				Y = lineY,
 				W = 80,
 				Color = rank,
@@ -1143,16 +1161,16 @@ function View:_buildRoad(mid, tint)
 			label(strip, {
 				Name = "YouTag",
 				Text = "YOU",
-				Size = 16,
+				Size = if phone then 14 else 16,
 				Fixed = true,
-				X = 206,
+				X = if phone then cardW - 58 else 206,
 				Y = lineY,
 				W = 44,
 				Stroke = 2,
 				Z = z,
 			})
 		end
-		local bx, by = cardW - 48, if row.Milestone then 24 else 21
+		local bx, by = cardW - (if phone then 20 else 48), if row.Milestone then 24 else 21
 		if claim then
 			local hit = make("ImageButton", {
 				Name = "Claim",
@@ -1182,9 +1200,9 @@ function View:_buildRoad(mid, tint)
 				end
 			end)
 		elseif claimed then
-			icon(strip, Shared.Tick, bx, by, 26, 26, z).Name = "Tick"
+			icon(strip, Shared.Tick, bx, by, if phone then 20 else 26, if phone then 20 else 26, z).Name = "Tick"
 		elseif locked then
-			icon(strip, Shared.Padlock, bx, by, 26, 26, z).Name = "Padlock"
+			icon(strip, Shared.Padlock, bx, by, if phone then 20 else 26, if phone then 20 else 26, z).Name = "Padlock"
 		end
 		if #row.Chips > 0 then
 			local crowded = #row.Chips >= 5 -- gold, gems, XP, a tablet and a die: smaller so they fit the card
@@ -1194,8 +1212,8 @@ function View:_buildRoad(mid, tint)
 				6,
 				cardW - 6,
 				h - 21,
-				if crowded then 17 else 20,
-				if crowded then 13 else 16,
+				if crowded then (if phone then 14 else 17) else (if phone then 17 else 20),
+				if crowded then (if phone then 11 else 13) else (if phone then 14 else 16),
 				z,
 				if locked then GREY else WHITE
 			)
@@ -1254,9 +1272,11 @@ local PODIUM = { Color3.fromRGB(252, 213, 26), Color3.fromRGB(205, 210, 220), Co
 function View:_buildBoard(pnl)
 	local L = self._L
 	local w = L.lw
+	local narrow = w < 190 -- phones: the rows keep the rank, head and name on one line and the DR under the name
+	local barH = if narrow then 64 else BOARD_BAR
 	header(pnl, "LEADERBOARD", w)
 	local rows = self._board
-	local viewH = L.h - HEAD_H - BOARD_BAR - 14
+	local viewH = L.h - HEAD_H - barH - 14
 	local list = scroll(pnl, "Board", 6, HEAD_H, w - 12, viewH)
 	local rowW = w - 28
 	local pitch = BOARD_ROW + BOARD_GAP
@@ -1288,11 +1308,11 @@ function View:_buildBoard(pnl)
 		label(strip, {
 			Name = "Rank",
 			Text = "#" .. i,
-			Size = 20,
+			Size = if narrow then 16 else 20,
 			AX = 0,
-			X = 10,
+			X = if narrow then 6 else 10,
 			Y = BOARD_ROW / 2,
-			W = 54,
+			W = if narrow then 32 else 54,
 			Color = PODIUM[i] or WHITE,
 			Z = z,
 		})
@@ -1301,8 +1321,8 @@ function View:_buildBoard(pnl)
 			BackgroundColor3 = Color3.fromRGB(26, 28, 44),
 			Image = `rbxthumb://type=AvatarHeadShot&id={row.U}&w=150&h=150`,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(58, BOARD_ROW / 2),
-			Size = UDim2.fromOffset(40, 40),
+			Position = UDim2.fromOffset(if narrow then 38 else 58, BOARD_ROW / 2),
+			Size = if narrow then UDim2.fromOffset(32, 32) else UDim2.fromOffset(40, 40),
 			ZIndex = z,
 		}, strip)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, head)
@@ -1310,11 +1330,11 @@ function View:_buildBoard(pnl)
 		label(strip, {
 			Name = "Name",
 			Text = tostring(row.N),
-			Size = 18,
+			Size = if narrow then 15 else 18,
 			AX = 0,
-			X = 106,
-			Y = BOARD_ROW / 2,
-			W = rowW - 106 - 84,
+			X = if narrow then 76 else 106,
+			Y = if narrow then 16 else BOARD_ROW / 2,
+			W = if narrow then rowW - 80 else rowW - 106 - 84,
 			Color = if mine then ORANGE else WHITE,
 			Stroke = 2,
 			Z = z,
@@ -1322,16 +1342,17 @@ function View:_buildBoard(pnl)
 		label(strip, {
 			Name = "Dr",
 			Text = PlayLogic.short(row.V),
-			Size = 18,
-			X = rowW - 44,
-			Y = 15,
-			W = 76,
+			Size = if narrow then 15 else 18,
+			AX = if narrow then 0 else nil,
+			X = if narrow then 76 else rowW - 44,
+			Y = if narrow then 36 else 15,
+			W = if narrow then rowW - 76 - 26 else 76,
 			Color = GREY,
 			Stroke = 2,
 			Z = z,
 		})
 		local rankName, rankTier = PlayLogic.rankAt(row.V)
-		icon(strip, emblem(rankName .. rankTier), rowW - 44, 38, 24, 24, z) -- the rank shield under the DR
+		icon(strip, emblem(rankName .. rankTier), if narrow then rowW - 16 else rowW - 44, if narrow then 36 else 38, if narrow then 20 else 24, if narrow then 20 else 24, z) -- the rank shield under the DR
 		return strip
 	end
 	local built = {}
@@ -1361,8 +1382,8 @@ function View:_buildBoard(pnl)
 	-- the player's own standing
 	local bar = Chrome.strip(pnl, {
 		Name = "Standing",
-		Position = UDim2.fromOffset(10, L.h - BOARD_BAR - 8),
-		Size = UDim2.fromOffset(w - 20, BOARD_BAR),
+		Position = UDim2.fromOffset(10, L.h - barH - 8),
+		Size = UDim2.fromOffset(w - 20, barH),
 		ZIndex = pnl.ZIndex + 2,
 		Radius = 12,
 	})
@@ -1372,24 +1393,25 @@ function View:_buildBoard(pnl)
 	label(bar, {
 		Name = "Me",
 		Text = PlayLogic.standing(self._myRank, played),
-		Size = 20,
+		Size = if narrow then 15 else 20,
 		AX = 0,
-		X = 12,
-		Y = BOARD_BAR / 2,
-		W = w - 20 - 24 - 80,
+		X = if narrow then 8 else 12,
+		Y = if narrow then 18 else barH / 2,
+		W = if narrow then w - 36 else w - 20 - 24 - 80,
 		Color = ORANGE,
 	})
 	label(bar, {
 		Name = "MyDr",
 		Text = `{PlayLogic.short(dr)} DR`,
-		Size = 18,
-		X = w - 20 - 46,
-		Y = 14,
-		W = 80,
+		Size = if narrow then 16 else 18,
+		AX = if narrow then 0 else nil,
+		X = if narrow then 8 else w - 20 - 46,
+		Y = if narrow then 44 else 14,
+		W = if narrow then w - 70 else 80,
 		Color = WHITE,
 		Stroke = 2,
 	})
-	icon(bar, emblem(`{if self._rating then self._rating.Rank else "Bronze"}{if self._rating then self._rating.Tier else 1}`), w - 20 - 46, 37, 24, 24, bar.ZIndex + 1)
+	icon(bar, emblem(`{if self._rating then self._rating.Rank else "Bronze"}{if self._rating then self._rating.Tier else 1}`), if narrow then w - 36 else w - 20 - 46, if narrow then 44 else 37, 24, 24, bar.ZIndex + 1)
 end
 
 function View:_buildRanks()
@@ -1416,6 +1438,7 @@ function View:_buildRanks()
 	end
 	rk = rk or ranks[1]
 	local rw = L.rw
+	local phone = L.h < 440
 	local startH = math.clamp(math.max(round(L.h * 0.157), math.ceil(46 / K)), 56, 80) -- >= 44 real px tall
 	local startW = math.min(rw - 24, startH * START_ASP)
 	local availH = L.h - startH - 22
@@ -1474,36 +1497,36 @@ function View:_buildRanks()
 		y += 28
 	end
 	-- streak box: the fire, the current win streak, and the best streak / record beside it
-	local boxH = 76
+	local boxH = if phone then 104 else 76
 	y += 30
 	local card = Chrome.strip(info, {
 		Name = "StreakBox",
-		Position = UDim2.fromOffset(24, y),
-		Size = UDim2.fromOffset(rw - 48, boxH),
+		Position = UDim2.fromOffset(if phone then 12 else 24, y),
+		Size = UDim2.fromOffset(rw - (if phone then 24 else 48), boxH),
 		ZIndex = info.ZIndex + 1,
 		Radius = 14,
 	})
 	card.UIStroke.Color = tint(rk.Id)
 	local cz = card.ZIndex + 1
 	local streakNow = if rating then rating.Streak else 0
-	icon(card, PlaySprites.StreakFire, 34, boxH / 2, 40, 58, cz)
+	icon(card, PlaySprites.StreakFire, if phone then 24 else 34, if phone then 30 else boxH / 2, if phone then 28 else 40, if phone then 40 else 58, cz)
 	label(card, {
 		Name = "StreakNumber",
 		Text = tostring(streakNow),
-		Size = 40,
-		X = 90,
-		Y = boxH / 2 - 8,
-		W = 70,
+		Size = if phone then 30 else 40,
+		X = if phone then 70 else 90,
+		Y = if phone then 24 else boxH / 2 - 8,
+		W = if phone then 56 else 70,
 		Color = if streakNow > 0 then ORANGE else GREY,
 		Z = cz,
 	})
 	label(card, {
 		Name = "StreakCaption",
 		Text = "WIN STREAK",
-		Size = 13,
-		X = 90,
-		Y = boxH / 2 + 20,
-		W = 80,
+		Size = if phone then 12 else 13,
+		X = if phone then 78 else 90,
+		Y = if phone then 52 else boxH / 2 + 20,
+		W = if phone then 96 else 80,
 		Color = GREY,
 		Stroke = 2,
 		Z = cz,
@@ -1511,11 +1534,11 @@ function View:_buildRanks()
 	label(card, {
 		Name = "Best",
 		Text = `BEST STREAK  {if rating then rating.BestStreak else 0}`,
-		Size = 16,
-		AX = 0,
-		X = 150,
-		Y = boxH / 2 - 12,
-		W = rw - 48 - 150 - 8,
+		Size = if phone then 15 else 16,
+		AX = if phone then 0.5 else 0,
+		X = if phone then (rw - 24) / 2 else 150,
+		Y = if phone then 74 else boxH / 2 - 12,
+		W = if phone then rw - 36 else rw - 48 - 150 - 8,
 		Color = WHITE,
 		Stroke = 2,
 		Z = cz,
@@ -1523,11 +1546,11 @@ function View:_buildRanks()
 	label(card, {
 		Name = "Record",
 		Text = `{RatingLogic.winPercent(rating)}% WIN RATE`,
-		Size = 16,
-		AX = 0,
-		X = 150,
-		Y = boxH / 2 + 12,
-		W = rw - 48 - 150 - 8,
+		Size = if phone then 15 else 16,
+		AX = if phone then 0.5 else 0,
+		X = if phone then (rw - 24) / 2 else 150,
+		Y = if phone then 94 else boxH / 2 + 12,
+		W = if phone then rw - 36 else rw - 48 - 150 - 8,
 		Color = GREY,
 		Stroke = 2,
 		Z = cz,
@@ -1549,7 +1572,7 @@ function View:_buildRanks()
 	end
 	label(right, { -- sits right above the button
 		Name = "MatchCaption",
-		Text = "Opponents are within one rank of yours.",
+		Text = if phone then "Matched within 1 rank" else "Opponents are within one rank of yours.",
 		Size = 18,
 		X = rw / 2,
 		Y = L.h - startH - 12 - 16,
@@ -1590,7 +1613,7 @@ function View:_build()
 	if not self._L or not self._root.Parent then
 		return
 	end
-	local L = compute(self._L.W, self._L.H)
+	local L = compute(self._L.W, self._L.H, self._page == 2)
 	self._L = L
 	local keep = {}
 	for name, s in self._scrolls do
@@ -1669,7 +1692,7 @@ function View.new(slot)
 				return
 			end
 			K = k
-			self._L = compute(w, h)
+			self._L = compute(w, h, self._page == 2)
 			self:_build()
 		end)
 	end

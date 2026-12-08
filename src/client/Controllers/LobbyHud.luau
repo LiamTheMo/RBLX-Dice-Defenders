@@ -719,23 +719,36 @@ function LobbyHud:_layoutXp()
 	self.XpFill.Visible = f > 0
 end
 
--- A menu open: the coin row and the slots move down and the slots shrink (mockups). Phones: the menu takes that strip and the
--- left grid's columns, so both hide; they return on close. menu = the HUD button of the open menu.
+-- A menu open: the coin row and the slots move down and the slots shrink (mockups). Phones: the menu takes that strip, so the coin row and slots hide
+-- (the six left buttons stay: menus start to their right); they return on close. menu = the HUD button of the open menu.
 function LobbyHud:SetBagMode(on: boolean, menu: string?)
 	self.BagOn, self.BagMenu = on, menu
 	local phone = UiKit.screenSize(self.Hud.Parent).Y < UiKit.PHONE_H
 	self:_layoutBottom(if on then OPEN else CLOSED)
 	self.Currencies.Visible = not (on and phone)
 	self.DeckBar.Visible = not (on and phone)
-	self.LeftGrid.Visible = not (on and phone)
 end
 
 -- Real px (Root space) the menu window must stay clear of: icon columns on the left (the window overlaps column 2's edge as
 -- in the mockup), and the bottom (window region ends WINDOW_BOTTOM_GAP design px above the bottom: the mockup's window y 86..752).
 function LobbyHud:GetBagInsets()
 	local screen, s = UiKit.screenSize(self.Hud.Parent), self.UiScale.Scale
+	local left = 144 * s - 2
+	if screen.Y < UiKit.PHONE_H then -- phones: menus start to the right of the six menu buttons, never over them
+		local gui = self.Hud:FindFirstAncestorOfClass("ScreenGui")
+		local right = 0
+		for _, name in { "Shop", "Roll", "Play", "Bag", "Codes", "Daily" } do
+			local b = self.Buttons[name]
+			if typeof(b) == "Instance" and b:IsA("GuiObject") and b.Visible then
+				right = math.max(right, b.AbsolutePosition.X + b.AbsoluteSize.X - (if gui then gui.AbsolutePosition.X else 0))
+			end
+		end
+		if right > 0 then
+			left = right + 6
+		end
+	end
 	return {
-		leftReal = if screen.Y < UiKit.PHONE_H then 144 * s - 2 else WINDOW_LEFT * s,
+		leftReal = if screen.Y < UiKit.PHONE_H then left else WINDOW_LEFT * s,
 		bottomTopReal = if screen.Y < UiKit.PHONE_H then screen.Y else screen.Y - WINDOW_BOTTOM_GAP * s,
 	}
 end

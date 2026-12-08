@@ -41,8 +41,8 @@ test("the base chain carries across waves: b2 200, b10 4600, b11 5600, b12 6800"
 		expectEq(base, want[wave], "b" .. wave + 1)
 	end
 	local queue = CoopWaves.Next(11, 5600)
-	expectEq(queue[1].hp, 5720, "wave 11 slot 1 = 5600 + 120")
-	expectEq(queue[10].hp, 6800, "wave 11 slot 10")
+	expectEq(queue[1].hp, 6864, "wave 11 slot 1 = (5600 + 120) x 1.2 (two boss waves so far)")
+	expectEq(queue[10].hp, 8160, "wave 11 slot 10 = 6800 x 1.2")
 end)
 
 test(
@@ -65,6 +65,17 @@ test("Boss x10 on wave 5, x11.5 on the second boss (wave 10)", function()
 	expectEq(queue[1].hp, 11500, "(1100 + 50) x 10")
 	expectEq(nextBase, 1600, "wave 6 starts at 1600")
 	expectEq(CoopWaves.Next(10, 4600)[1].hp, 54050, "(4600 + 100) x 11.5")
+end)
+
+test("regular waves harden with the boss count; bosses and Duel waves keep their exact HP", function()
+	expectEq(CoopWaves.Next(4, 700)[10].hp, 550, "no boss yet: unchanged")
+	expectEq(CoopWaves.Next(5, 1100)[1].hp, 11500, "first boss: unchanged")
+	expectEq(
+		CoopWaves.Next(21, 24000)[1].hp,
+		math.floor((24000 + CoopWaves.Step(21)) * 1.6 + 0.5),
+		"four boss waves so far: x1.6"
+	)
+	expectEq(CoopWaves.Next(21, 24000, true)[1].hp, 24000 + CoopWaves.Step(21), "Duel: no growth")
 end)
 
 test("Duel plain waves: ten mobs and Runners grow with the wave, no boss or brute", function()
@@ -111,3 +122,11 @@ test(
 		expectEq(b[1500], 28290492600, "b1500")
 	end
 )
+
+test("the mini-boss keeps its own multiplier, not the boss-count growth", function()
+	expectEq(
+		CoopWaves.Next(24, 600000)[1].hp,
+		math.floor((600000 + CoopWaves.Step(24)) * 11 + 0.5),
+		"wave 24: x11 (5th brute), no x1.8"
+	)
+end)

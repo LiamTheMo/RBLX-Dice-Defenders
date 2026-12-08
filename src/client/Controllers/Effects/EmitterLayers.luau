@@ -26,8 +26,8 @@
 --                the attachment is moved onto a pooled invisible part of 2 x radius); ignored when `anchor` carries it
 -- Size keys are multiplied by the caller's k: the unified Dice layers pass dieSize / 4 (authored for a 4-stud die,
 -- Layers.EDGE), the legacy RarityEffects path passes dieSize / 5 (FxCore.scale).
--- Budgets: <= 6 layers and ~150 estimated live particles per effect, ~300 across the game, 24 pooled
--- emitters, 16 simultaneous effects. Over any cap the layer (or effect) is skipped, never gameplay.
+-- Budgets: <= 6 layers and ~150 estimated live particles per effect, ~1000 across the game, 96 pooled
+-- emitters, 48 simultaneous effects. Over any cap the layer (or effect) is skipped, never gameplay.
 
 local FxCore = require(script.Parent.FxCore)
 

@@ -398,8 +398,8 @@ local function hit(sfx: string, durMs: number, k: number, flashMs: number, n: nu
 			"outCubic",
 			"linearOut",
 			{
-				count = 2,
-				lifetime = 0.4,
+				count = 1,
+				lifetime = 0.5,
 				speed_range = { 0.3, 1.2 },
 				spread = 180,
 				rot = { 0, 360 },
@@ -429,31 +429,30 @@ S01.beats = {
 		layers = {
 			light("idle_light", "full", 0, 3000, 5.0, 0.45, "pulse"),
 			em("idle_heat", "GLOW", "SoftGlow", "low", 0, 3000, 3.0, GLOWC, "easeOut", "snap", {
-				rate = 4,
-				count = 1,
+				count = 1, -- one long-lived heat halo per loop
 				lifetime = 2.0,
 				size_start = 2.0,
 				att_offset = AT,
 				alpha_keys = SOFT(0.7, 0.55, 0.7),
 			}),
-			tongues("idle_flame", "CORE", "low", 0, 3000, 2.4, 1.0, {
+			tongues("idle_flame", "CORE", "low", 0, 3000, 2.4, 1.4, {
 				tex = "S01_PaintRoll",
-				rate = 6,
-				count = 2,
+				rate = 3,
+				count = 1,
 				att_offset = { 0, 0.8, 0 },
 				speed_range = { 0.2, 0.6 },
 			}),
-			licks("idle_flame2", "full", 0, 3000, 1.6, 0.7, {
+			licks("idle_flame2", "full", 0, 3000, 1.6, 1.0, {
 				tex = "S01_PaintTall",
-				rate = 8,
-				count = 2,
+				rate = 4,
+				count = 1,
 				att_offset = { 0, 0.9, 0 },
 				speed_range = { 0.4, 1.0 },
 			}),
 			em("idle_embers", "SPARKS", "S01_PaintSparks", "full", 0, 3000, 1.0, BODY, "linearOut", "linearOut", {
-				rate = 3,
+				rate = 1.5,
 				count = 1,
-				lifetime = 1.1,
+				lifetime = 1.8,
 				rot = { 0, 360 },
 				speed_range = { 0.4, 1.4 },
 				spread = 40,
@@ -464,7 +463,6 @@ S01.beats = {
 				neon = true,
 			}),
 			em("idle_rim", "RING", "RingThin", "full", 0, 3000, 3.0, { GOLD, GOLD, RED }, "linearOut", "snap", {
-				rate = 1,
 				count = 1,
 				lifetime = 2,
 				size_start = 2.8,
@@ -472,7 +470,7 @@ S01.beats = {
 				speed = 0.01,
 				spread = 0,
 				rot = { 11, 37 },
-				rot_speed = { 14, 22 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 0.8, 0 },
 				alpha_keys = SOFT(0.8, 0.7, 0.8),
 			}),
@@ -483,7 +481,7 @@ S01.beats = {
 		dur_ms = 200,
 		layers = {
 			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 120, 0.7, BODY, "linearOut", "linearOut", {
-				count = 6,
+				count = 3,
 				lifetime = 0.12,
 				speed_range = { 4, 8 },
 				shape = "Disc",
@@ -495,7 +493,7 @@ S01.beats = {
 				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
 			}),
 			em("fire_rim", "CORE", "S01_PaintStreak", "low", 0, 120, 2.2, FLAME, "linearOut", "linearOut", {
-				count = 7,
+				count = 4,
 				lifetime = 0.12,
 				speed_range = { 8, 12 },
 				shape = "Sphere",
@@ -509,7 +507,7 @@ S01.beats = {
 				neon = true,
 			}),
 			em("fire_muzzle", "FLASH", "S01_PaintStreak", "low", 100, 90, 4.0, FLAME, "linearOut", "linearOut", {
-				count = 4,
+				count = 2,
 				lifetime = 0.09,
 				speed_range = { 6, 12 },
 				spread = 10,
@@ -534,8 +532,8 @@ S01.beats = {
 		layers = {
 			em("flight_dart", "CORE", "S01_PaintFireball", "low", 0, 300, 1.3, STARC, "linearOut", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.14,
+				rate = 24,
+				lifetime = 0.2,
 				locked_to_part = true,
 				speed_range = { 0.01, 0.05 },
 				spread = 0,
@@ -561,9 +559,9 @@ S01.beats = {
 				neon = true,
 			}),
 			em("flight_long", "SPARKS", "S01_PaintLick", "full", 0, 300, 3.4, FLAME, "linearOut", "linearOut", {
-				count = 2,
-				rate = 100,
-				lifetime = 0.16,
+				count = 1,
+				rate = 50,
+				lifetime = 0.2,
 				speed_range = { 1, 3 },
 				spread = 5,
 				squash = 0.1,
@@ -586,9 +584,9 @@ S01.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 2,
-					rate = 60,
-					lifetime = 0.26,
+					count = 1,
+					rate = 30,
+					lifetime = 0.3,
 					speed_range = { 2, 4 },
 					spread = 4,
 					squash = 0.05,
@@ -603,8 +601,8 @@ S01.beats = {
 			em("flight_embers", "SPARKS", "S01_PaintSparks", "full", 0, 300, 1.0, BODY, "linearOut", "linearOut", {
 				count = 1,
 				rot = { 0, 360 },
-				rate = 18,
-				lifetime = 0.3,
+				rate = 9,
+				lifetime = 0.4,
 				speed_range = { 1, 3 },
 				spread = 30,
 				emit_dir = "Back",
@@ -614,8 +612,8 @@ S01.beats = {
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 16,
-				lifetime = 0.2,
+				rate = 10,
+				lifetime = 0.25,
 				locked_to_part = true,
 				speed_range = { 0, 0.1 },
 				spread = 0,
@@ -625,9 +623,9 @@ S01.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 350, 1, 220, 8, false),
-		heavy = hit("_heavy", 400, 1.4, 300, 10, true),
-		boss = hit("_boss", 700, 1.9, 480, 14, true),
+		normal = hit("", 350, 1, 220, 4, false),
+		heavy = hit("_heavy", 400, 1.4, 300, 5, true),
+		boss = hit("_boss", 700, 1.9, 480, 7, true),
 	},
 	ability = {
 		-- [1] pierce (per victim behind the target): not the normal hit: a flame burst + 8 fat flame lenses + 4 embers, no glow, no smoke.
@@ -636,7 +634,7 @@ S01.beats = {
 			dur_ms = 300,
 			layers = {
 				flameFlash("pierce_flash", 0, 220, 3.2),
-				spikes("pierce_spikes", "low", 0, 280, 2.4, 8, 1.0),
+				spikes("pierce_spikes", "low", 0, 280, 2.4, 4, 1.0),
 				embers("pierce_embers", "full", 60, 220, 0.55, 6, { lifetime = 0.22 }),
 			},
 		},
@@ -647,7 +645,7 @@ S01.beats = {
 			dur_ms = 300,
 			layers = {
 				em("pre_gather", "SPARKS", "S01_PaintLick", "low", 0, 300, 1.6, FLAME, "linearOut", "linearOut", {
-					count = 14,
+					count = 7,
 					lifetime = 0.28,
 					speed_range = { 8, 12 },
 					shape = "Sphere",
@@ -660,9 +658,9 @@ S01.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
 					neon = true,
 				}),
-				tongues("pre_flame", "CORE", "full", 0, 300, 2.6, 0.22, {
+				tongues("pre_flame", "CORE", "full", 0, 300, 2.6, 0.3, {
 					tex = "S01_PaintTongueC",
-					rate = 24,
+					rate = 12,
 					att_offset = { 0, 0.9, 0 },
 					speed_range = { 0.5, 1.5 },
 					size_keys = { { 0, 0.5 }, { 1, 2.6 } },
@@ -702,9 +700,9 @@ S01.beats = {
 			dur_ms = 1000,
 			loop = true,
 			layers = {
-				bed("lane_flame", "low", 0, 1000, 7.0, 1.8, {
-					rate = 12, -- one emitter per segment, ~7.5 studs apart: neighbours overlap into one unbroken strip
-					count = 3, -- ignition pop at t=0 (the flame front as each segment lights)
+				bed("lane_flame", "low", 0, 1000, 7.0, 2, {
+					rate = 6, -- one emitter per segment, ~7.5 studs apart: neighbours overlap into one unbroken strip
+					count = 2, -- ignition pop at t=0 (the flame front as each segment lights)
 					hold = true,
 					spread = 15,
 					speed_range = { 0.2, 1 },
@@ -720,13 +718,13 @@ S01.beats = {
 			layers = {
 				tongues("burnend_flames", "CORE", "low", 0, 300, 4.0, 0.28, {
 					tex = "S01_PaintTongueC",
-					count = 3,
+					count = 2,
 					att_offset = { 0, 0.4, 0 },
 					spread = 70,
 					size_keys = { { 0, 3.0 }, { 0.3, 4.0 }, { 1, 0.3 } },
 				}),
 				bed("burnend_puff", "full", 0, 300, 9.0, 0.28, {
-					count = 3,
+					count = 2,
 					att_offset = { 0, 0.3, 0 },
 					size_keys = { { 0, 9.0 }, { 1, 1.6 } },
 				}),
@@ -741,7 +739,7 @@ S01.beats = {
 				tx("st_label", 0, 280, nil, CREAM, "enemy", 0.9),
 				tongues("status_flame", "CORE", "low", 0, 280, 1.8, 0.28, {
 					tex = "S01_PaintTongueC",
-					count = 3,
+					count = 2,
 					att_offset = AT,
 					spread = 40,
 				}),
@@ -753,7 +751,7 @@ S01.beats = {
 					accel = { 0, 2, 0 },
 				}),
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 280, 2.0, HOTG, "outCubic", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.28,
 					size_start = 1.0,
 					att_offset = AT,
@@ -763,20 +761,20 @@ S01.beats = {
 			},
 		},
 		loop = {
-			dur_ms = 1000,
+			dur_ms = 2000,
 			loop = true,
 			layers = {
-				tongues("loop_puff", "CORE", "low", 0, 1000, 1.9, 0.8, {
+				tongues("loop_puff", "CORE", "low", 0, 2000, 1.9, 1.2, {
 					tex = "S01_PaintTongueB",
-					rate = 9,
-					count = 2,
+					rate = 4,
+					count = 1,
 					att_offset = { 0, 0.9, 0 },
 					speed_range = { 0.8, 1.8 },
 				}),
-				em("loop_embers", "SPARKS", "S01_PaintSparks", "low", 0, 1000, 0.9, BODY, "linearOut", "linearOut", {
-					rate = 5,
+				em("loop_embers", "SPARKS", "S01_PaintSparks", "low", 0, 2000, 0.9, BODY, "linearOut", "linearOut", {
+					rate = 2,
 					count = 1,
-					lifetime = 0.7,
+					lifetime = 1.0,
 					rot = { 0, 360 },
 					speed_range = { 0.5, 1.5 },
 					spread = 50,
@@ -786,10 +784,9 @@ S01.beats = {
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("loop_glow", "GLOW", "SoftGlow", "full", 0, 1000, 2.0, GLOWC, "outCubic", "linearOut", {
-					rate = 4,
-					count = 1,
-					lifetime = 1.1,
+				em("loop_glow", "GLOW", "SoftGlow", "full", 0, 2000, 2.0, GLOWC, "outCubic", "linearOut", {
+					count = 1, -- one glow for the whole 2 s loop
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = AT,
 					alpha_keys = SOFT(0.65, 0.7, 1),
@@ -801,7 +798,7 @@ S01.beats = {
 			layers = {
 				tongues("end_puff", "CORE", "low", 0, 300, 1.8, 0.3, {
 					tex = "S01_PaintTongueA",
-					count = 4,
+					count = 2,
 					att_offset = AT,
 					size_keys = { { 0, 1.6 }, { 1, 0.2 } },
 					colors = { RED, RED, DARK },
@@ -817,7 +814,7 @@ S01.beats = {
 			flash("ma_flare", 0, 120, 4.5),
 			ring("mb_ring", "low", 0, 500, 0.8, 4.6),
 			em("md_breath", "CORE", "S01_PaintStreak", "full", 0, 600, 6.0, FLAME, "linearOut", "linearOut", {
-				count = 3,
+				count = 2,
 				lifetime = 0.6,
 				speed_range = { 8, 16 },
 				spread = 6,
@@ -839,8 +836,8 @@ S01.beats = {
 				400,
 				1000,
 				4.0,
-				0.7,
-				{ tex = "S01_PaintRoll", rate = 14, count = 2, att_offset = { 0, 0.4, 0 } }
+				1.0,
+				{ tex = "S01_PaintRoll", rate = 7, count = 1, att_offset = { 0, 0.4, 0 } }
 			),
 			embers(
 				"md_embers",
@@ -860,14 +857,14 @@ S01.beats = {
 			ring("summon_ring", "low", 0, 350, 0.8, 3.5),
 			bed("summon_flame_puff", "low", 0, 400, 3.6, 0.4, {
 				tex = "S01_PaintRoll",
-				count = 3,
+				count = 2,
 				att_offset = { 0, 0.6, 0 },
 				spread = 30,
 				size_keys = { { 0, 1.2 }, { 0.5, 3.6 }, { 1, 0.6 } },
 			}),
 			tongues("summon_tongues", "CORE", "full", 0, 400, 2.2, 0.4, {
 				tex = "S01_PaintTall",
-				count = 5,
+				count = 3,
 				att_offset = { 0, 0.8, 0 },
 				spread = 35,
 			}),

@@ -147,7 +147,7 @@ local function diamond(id: string, tier: string, at: number, dur: number, s: num
 end
 
 local function drops(id: string, at: number, dur: number, n: number, speed: { number }, o: { [string]: any }?)
-	local t: { [string]: any } = { count = n, lifetime = 0.3, speed_range = speed, size_start = 0.3 }
+	local t: { [string]: any } = { count = math.max(1, math.ceil(n * 0.5)), lifetime = 0.4, speed_range = speed, size_start = 0.3 }
 	for k, v in DROP do
 		t[k] = v
 	end
@@ -159,8 +159,8 @@ end
 
 local function embers(id: string, at: number, dur: number, n: number, o: { [string]: any }?)
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.5,
+		count = math.max(1, math.ceil(n * 0.5)),
+		lifetime = 0.7,
 		speed_range = { 2, 5 },
 		spread = 180,
 		accel = { 0, -10, 0 },
@@ -174,8 +174,8 @@ end
 
 local function puff(id: string, at: number, dur: number, n: number, o: { [string]: any }?)
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.3,
+		count = math.max(1, math.ceil(n * 0.5)),
+		lifetime = 0.5,
 		speed = { 0.5, 2 },
 		spread = 90,
 		neon = false,
@@ -245,23 +245,23 @@ L02.beats = {
 		loop = true,
 		layers = {
 			em("idle_halo", "GLOW", "SoftGlow", "low", 0, 2000, 1.8, { MOLTEN, MOLTEN, BASE }, "easeInOut", "pulse", {
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 1.5,
 				alpha_keys = SOFT(0.8, 0.55, 0.8),
 			}),
 			em("idle_diamond", "CORE", "Star4", "low", 0, 2000, 1.2, { GOLD, MOLTEN, BASE }, "easeInOut", "pulse", {
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 0.9,
 				rot = { 8, 38 },
-				rot_speed = { -14, -8 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 0.9, 0 },
 				alpha_keys = SOFT(0.4, 0.25, 0.4),
 			}),
 			em("idle_embers", "SPARKS", "Ember", "full", 0, 2000, 0.24, BODY, "linearOut", "linearOut", {
-				rate = 5,
-				lifetime = 1.5,
+				rate = 2,
+				lifetime = 2,
 				speed = { 0.8, 1.6 },
 				spread = 25,
 				emit_dir = "Top",
@@ -316,7 +316,7 @@ L02.beats = {
 				"easeOut",
 				"linearOut",
 				{
-					rate = 40,
+					rate = 18,
 					count = 1,
 					lifetime = 0.2,
 					size_start = 1.6,
@@ -343,9 +343,9 @@ L02.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 60,
+					rate = 28,
 					count = 1,
-					lifetime = 0.3,
+					lifetime = 0.35,
 					size_start = 3.6,
 					speed = { 1, 3 },
 					spread = 5,
@@ -369,9 +369,9 @@ L02.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 60,
+					rate = 28,
 					count = 1,
-					lifetime = 0.3,
+					lifetime = 0.35,
 					size_start = 3.2,
 					speed = { 1, 3 },
 					spread = 5,
@@ -395,7 +395,7 @@ L02.beats = {
 				"linearOut",
 				"linear",
 				{
-					rate = 24,
+					rate = 12,
 					count = 1,
 					lifetime = 0.25,
 					size_start = 1.2,
@@ -404,9 +404,9 @@ L02.beats = {
 				}
 			),
 			em("flight_sparks", "SPARKS", "Ember", "full", 0, 533, 0.8, BODY, "linearOut", "linearOut", {
-				rate = 28,
-				count = 2,
-				lifetime = 0.4,
+				rate = 12,
+				count = 1,
+				lifetime = 0.5,
 				size_start = 0.8,
 				speed = { 1, 3 },
 				spread = 30,
@@ -451,8 +451,8 @@ L02.beats = {
 					"easeIn",
 					"linearOut",
 					{
-						count = 3,
-						lifetime = 0.25,
+						count = 2,
+						lifetime = 0.35,
 						speed = { 3, 6 },
 						spread = 14,
 						squash = -0.5,
@@ -501,8 +501,8 @@ L02.beats = {
 					"easeOut",
 					"linearOut",
 					{
-						count = 5,
-						lifetime = 0.35,
+						count = 3,
+						lifetime = 0.5,
 						speed = { 3, 7 },
 						spread = 16,
 						squash = -0.5,
@@ -542,7 +542,7 @@ L02.beats = {
 					0,
 					400,
 					2.0,
-					{ count = 3, att_offset = { 0, 0.9, 0 }, alpha_keys = SOFT(0.4, 0.5, 1) }
+					{ count = 1, att_offset = { 0, 0.9, 0 }, alpha_keys = SOFT(0.4, 0.5, 1) }
 				),
 				embers("status_start_embers", 0, 400, 6, { speed_range = { 1, 3 }, spread = 40, lifetime = 0.5 }),
 			},
@@ -552,15 +552,15 @@ L02.beats = {
 			loop = true,
 			layers = {
 				em("loop_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.8, HEAT, "easeInOut", "pulse", {
-					rate = 4,
-					lifetime = 1,
+					rate = 2,
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = SOFT(0.7, 0.45, 0.7),
 				}),
 				em("loop_embers", "SPARKS", "Ember", "full", 0, 2000, 0.24, BODY, "linearOut", "linearOut", {
-					rate = 4,
-					lifetime = 1,
+					rate = 2,
+					lifetime = 1.5,
 					speed = { 0.8, 1.6 },
 					spread = 25,
 					emit_dir = "Top",
@@ -572,7 +572,7 @@ L02.beats = {
 			dur_ms = 650,
 			layers = {
 				flash("end_ready_glint", 500, 100, 1.0),
-				glow("status_end_glow", "low", 0, 650, 2.0, { count = 3, att_offset = { 0, 0.9, 0 } }),
+				glow("status_end_glow", "low", 0, 650, 2.0, { count = 1, att_offset = { 0, 0.9, 0 } }),
 				embers("status_end_embers", 0, 650, 6, { speed_range = { 1, 3 }, spread = 40 }),
 			},
 		},
@@ -592,8 +592,8 @@ L02.beats = {
 				alpha_keys = SOFT(0.5, 0.35, 1),
 			}),
 			em("merge_diamonds", "CORE", "Star4", "full", 100, 500, 0.9, RAMP, "outCubic", "linearOut", {
-				count = 4,
-				lifetime = 0.5,
+				count = 2,
+				lifetime = 0.7,
 				size_start = 0.5,
 				speed = { 3, 5 },
 				spread = 25,
@@ -614,8 +614,8 @@ L02.beats = {
 				"easeOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.6,
+					count = 3,
+					lifetime = 0.8,
 					speed = { 2, 5 },
 					spread = 18,
 					squash = -0.5,
@@ -644,8 +644,8 @@ L02.beats = {
 			drops("sm_sparks", 200, 200, 10, { 4, 8 }, { lifetime = 0.3 }),
 			dc("sm_ring", "RING", "Shockwave", "full", 0, 400, 4.4, { GOLD, MOLTEN, MOLTEN }, "linearOut"),
 			em("sm_pillar", "GLOW", "Streak", "full", 0, 400, 2.6, { GOLD, MOLTEN, BASE }, "easeOut", "linearOut", {
-				count = 3,
-				lifetime = 0.4,
+				count = 2,
+				lifetime = 0.55,
 				speed = { 3, 6 },
 				spread = 8,
 				squash = -0.6,

@@ -216,8 +216,8 @@ local function tiles(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
+		count = math.max(1, math.ceil(n * 0.55)),
+		lifetime = life * 1.3,
 		speed_range = speed,
 		spread = 180,
 		squash_keys = { { 0, 0.9 }, { 0.5, 0.9 }, { 1, 0.9 } },
@@ -246,8 +246,8 @@ local function glints(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
+		count = math.max(1, math.ceil(n * 0.55)),
+		lifetime = life * 1.4,
 		speed_range = speed,
 		spread = 180,
 		rot = { 8, 52 },
@@ -344,8 +344,8 @@ local function hit(kind: string): { [string]: any }
 					"outExpo",
 					"linearOut",
 					{
-						count = 4,
-						lifetime = 0.3,
+						count = 2,
+						lifetime = 0.5,
 						speed = { 0.6, 1.6 },
 						spread = 180,
 						size_start = 0.5,
@@ -393,17 +393,17 @@ L05.beats = {
 		layers = {
 			light("idle_light", "full", 0, 2800, 3.5, 0.45, "pulse", "die"),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2800, 3.0, HEAT, "easeInOut", "pulse", {
-				count = 2,
-				rate = 3,
+				count = 1,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 2,
 				att_offset = { 0, 0.6, 0 },
 				alpha_keys = SOFT(0.6, 0.4, 0.6),
 			}),
 			em("idle_glint", "CORE", "HardGlow", "low", 0, 2800, 0.9, GLINT, "easeInOut", "pulse", {
-				count = 2,
-				rate = 5,
-				lifetime = 0.7,
+				count = 1,
+				rate = 2,
+				lifetime = 1.5,
 				size_start = 0.6,
 				squash = 0.2,
 				rot = { 11, 37 },
@@ -411,12 +411,12 @@ L05.beats = {
 				alpha_keys = SOFT(0.6, 0.35, 0.8),
 			}),
 			ring("idle_snake", "RingDash", "full", 0, 2800, 1.8, SNAKE, {
-				rate = 3,
+				rate = 1.5,
 				count = 1,
-				lifetime = 1.4,
+				lifetime = 2,
 				size_start = 1.5,
 				rot = { 11, 37 },
-				rot_speed = { -60, -30 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 1.6, 0 },
 				alpha_keys = SOFT(0.6, 0.35, 0.8),
 			}),
@@ -433,8 +433,8 @@ L05.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 4,
-					lifetime = 1.2,
+					rate = 1.5,
+					lifetime = 2,
 					speed = { 0.6, 1.2 },
 					spread = 40,
 					emit_dir = "Top",
@@ -451,8 +451,8 @@ L05.beats = {
 		layers = {
 			light("fire_light", "full", 0, 200, 3.0, 1.0, "easeIn", "die", GOLD),
 			em("fire_core", "CORE", "HardGlow", "low", 0, 200, 2.2, { MAG, MAG, GOLD }, "backOut", "linearOut", {
-				rate = 14,
-				lifetime = 0.18,
+				rate = 8,
+				lifetime = 0.25,
 				size_start = 0.7,
 				squash = 0.5,
 				speed = { 1.5, 2.5 },
@@ -474,8 +474,8 @@ L05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 40,
-					lifetime = 0.2,
+					rate = 16,
+					lifetime = 0.3,
 					speed = { 3, 5 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -521,9 +521,9 @@ L05.beats = {
 				neon = true, -- r13d: sprite carries its own colour; the old pink/gold ramp tinted the rim red
 			}),
 			em("flight_ribbon", "SPARKS", "StreakRev", "full", 0, 533, 2.6, GLINT, "linearOut", "linearOut", {
-				rate = 100,
+				rate = 40,
 				count = 1,
-				lifetime = 0.12,
+				lifetime = 0.2,
 				size_keys = { { 0, 3.4 }, { 1, 0.2 } },
 				speed = { 1, 3 },
 				spread = 4,
@@ -535,9 +535,9 @@ L05.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
 			em("flight_scatter", "TRAIL", "Chip", "full", 0, 533, 0.45, { TEAL, TEAL, TEAL }, "snap", "linearOut", {
-				rate = 40,
-				count = 2,
-				lifetime = 0.25,
+				rate = 16,
+				count = 1,
+				lifetime = 0.35,
 				speed = { 0.4, 1.2 },
 				spread = 30,
 				emit_dir = "Back",
@@ -549,9 +549,9 @@ L05.beats = {
 				neon = false,
 			}),
 			em("flight_scatter_b", "TRAIL", "Chip", "full", 0, 533, 0.45, { MAG, GOLD, GOLD }, "snap", "linearOut", {
-				rate = 40,
-				count = 2,
-				lifetime = 0.25,
+				rate = 16,
+				count = 1,
+				lifetime = 0.35,
 				speed = { 0.4, 1.2 },
 				spread = 30,
 				emit_dir = "Back",
@@ -563,9 +563,9 @@ L05.beats = {
 				neon = false,
 			}),
 			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.3, { MAG, GOLD_C, BASE }, "linearOut", "linear", {
-				rate = 20,
+				rate = 10,
 				count = 1,
-				lifetime = 0.25,
+				lifetime = 0.3,
 				size_start = 1.0,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.9, 0.9, 1),
@@ -582,9 +582,9 @@ L05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 24,
-					count = 3,
-					lifetime = 0.3,
+					rate = 10,
+					count = 1,
+					lifetime = 0.4,
 					speed = { 1.5, 3.5 },
 					spread = 40,
 					emit_dir = "Back",
@@ -656,16 +656,16 @@ L05.beats = {
 			layers = {
 				light("held_light", "full", 0, 2000, 3.5, 0.9, "pulse", "die"),
 				em("held_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.6, HEAT, "easeInOut", "pulse", {
-					count = 2,
-					rate = 3,
+					count = 1,
+					rate = 1.5,
 					lifetime = 2,
 					size_start = 2.2,
 					att_offset = { 0, 0.6, 0 },
 					alpha_keys = SOFT(0.4, 0.3, 0.4),
 				}),
 				ring("held_edge", "RingThin", "low", 0, 2000, 3.6, { TEAL, MAG, TEAL }, {
-					count = 2, -- burst at t=0 so the loop reads from frame 0 (rate alone starts ~330 ms late)
-					rate = 3,
+					count = 1, -- burst at t=0 so the loop reads from frame 0 (rate alone starts ~330 ms late)
+					rate = 1.5,
 					lifetime = 2,
 					size_start = 3.4,
 					rot = { 11, 37 },
@@ -674,11 +674,11 @@ L05.beats = {
 				}),
 				ring("held_snake", "RingDash", "full", 0, 2000, 2.4, SNAKE, {
 					count = 1,
-					rate = 5,
-					lifetime = 0.7,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.8,
 					rot = { 14, 44 },
-					rot_speed = { 40, 90 },
+					rot_speed = { 0, 0 },
 					att_offset = { 0, 1.6, 0 },
 					alpha_keys = SOFT(0.1, 0.2, 0.9),
 				}),
@@ -695,8 +695,8 @@ L05.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 4,
-						lifetime = 1.2,
+						rate = 1.5,
+						lifetime = 2,
 						speed = { 0.6, 1.2 },
 						spread = 30,
 						emit_dir = "Top",

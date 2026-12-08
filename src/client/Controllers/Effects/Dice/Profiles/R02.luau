@@ -234,8 +234,8 @@ R02.beats = {
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2200, 1.4, HALO, "linearOut", "snap", {
 				count = 1,
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.3,
 				flat = true,
 				att_offset = { 0, 1, 0 },
@@ -244,8 +244,8 @@ R02.beats = {
 			}),
 			em("idle_motes", "SPARKS", "Ember", "low", 0, 2200, 1.0, ORB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 5,
-				lifetime = 1.6,
+				rate = 2,
+				lifetime = 2,
 				speed_range = { 0.3, 0.9 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
@@ -254,8 +254,8 @@ R02.beats = {
 			-- the dashed orbit ellipse, one slow turn (study orbit r 2.6, 40 deg/s)
 			em("idle_orbit", "RING", "RingDash", "full", 0, 2200, 5.2, { PALE, VIOLET, BASE }, "snap", "linearOut", {
 				count = 1,
-				rate = 2,
-				lifetime = 1.6,
+				rate = 0.5,
+				lifetime = 2,
 				size_start = 5.2,
 				flat = true,
 				att_offset = { 0, 0.5, 0 },
@@ -267,8 +267,8 @@ R02.beats = {
 			-- a faint cracked orb floating over the die
 			em("idle_core", "CORE", "R02_CrackSphere", "full", 0, 2200, 0.4, ORB, "snap", "linearOut", {
 				count = 1,
-				rate = 2,
-				lifetime = 1.6,
+				rate = 0.5,
+				lifetime = 2,
 				size_start = 0.4,
 				flat = true,
 				size_keys = { { 0, 0.4 }, { 1, 0.4 } },
@@ -296,8 +296,8 @@ R02.beats = {
 			}),
 			-- pale slivers closing in on the orb
 			em("fire_inflow", "SPARKS", "Ember", "full", 0, 200, 0.5, ORB, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.18,
+				count = 4,
+				lifetime = 0.2,
 				speed_range = { 6, 10 },
 				shape = "Disc",
 				shape_style = "Surface",
@@ -334,8 +334,8 @@ R02.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 20,
-					lifetime = 0.15,
+					rate = 10,
+					lifetime = 0.3,
 					locked_to_part = true,
 					rot = { 0, 360 },
 					rot_speed = { 380, 520 },
@@ -344,8 +344,8 @@ R02.beats = {
 				}
 			),
 			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, HALO, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.15,
+				rate = 20,
+				lifetime = 0.3,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.95 }, { 0.5, 0.97 }, { 1, 1 } }, -- fix13c: fainter (cream cast)
 				neon = false,
@@ -355,8 +355,8 @@ R02.beats = {
 				count = 1,
 				att_offset = { 0, 0, 3.1 }, -- live-tuned: fat band at the orb, no forward needle
 				size_keys = { { 0, 5 }, { 1, 0.6 } }, -- fat at the orb, tapers to nothing
-				rate = 60,
-				lifetime = 0.3,
+				rate = 30,
+				lifetime = 0.5,
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 },
 				spread = 0,
@@ -369,8 +369,8 @@ R02.beats = {
 			em("fl_trail2", "SPARKS", "StreakRev", "full", 0, 300, 3.6, { VIOLET, BASE, BASE }, "snap", "linearOut", {
 				count = 1,
 				size_keys = { { 0, 4 }, { 1, 1 } },
-				rate = 36,
-				lifetime = 0.3,
+				rate = 18,
+				lifetime = 0.5,
 				emit_dir = "Front",
 				speed_range = { 0.2, 0.5 },
 				spread = 0,
@@ -384,8 +384,8 @@ R02.beats = {
 			-- flecks shed into the tail
 			em("fl_shed", "SPARKS", "Ember", "full", 0, 300, 0.6, ORB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 25,
-				lifetime = 0.3,
+				rate = 10,
+				lifetime = 0.5,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 2, 4 },
@@ -396,9 +396,9 @@ R02.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 560, 1, 8, 0.3, 250),
-		heavy = hit("_heavy", 610, 1.4, 10, 0.35, 300),
-		boss = hit("_boss", 610, 1.9, 14, 0.4, 300),
+		normal = hit("", 560, 1, 4, 0.45, 250),
+		heavy = hit("_heavy", 610, 1.4, 5, 0.5, 300),
+		boss = hit("_boss", 610, 1.9, 7, 0.55, 300),
 	},
 	ability = {
 		-- [1] chain jump: played once per chained enemy (ctx.from = previous enemy, ctx.to = next, ctx.cf at the next enemy)
@@ -407,7 +407,7 @@ R02.beats = {
 			dur_ms = 340,
 			layers = {
 				em("chain_forks", "SPARKS", "R02_Fork", "low", 0, 100, 2.2, ORB, "linearOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.1,
 					speed_range = { 3, 6 },
 					emit_dir = "Back",
@@ -431,7 +431,7 @@ R02.beats = {
 					"snap"
 				),
 				em("chain_halo", "GLOW", "SoftGlow", "full", 140, 120, 2.8, HALO, "pulse", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.12,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
@@ -439,7 +439,7 @@ R02.beats = {
 					neon = true,
 				}),
 				em("chain_halo2", "GLOW", "SoftGlow", "full", 165, 120, 2.8, HALO, "pulse", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.12,
 					size_start = 1.4,
 					att_offset = { -0.9, 0.9, 0 },
@@ -447,7 +447,7 @@ R02.beats = {
 					neon = true,
 				}),
 				em("chain_halo3", "GLOW", "SoftGlow", "full", 190, 120, 2.8, HALO, "pulse", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.12,
 					size_start = 1.4,
 					att_offset = { 0.9, 0.9, 0 },
@@ -539,8 +539,8 @@ R02.beats = {
 				neon = true,
 			}),
 			em("mg_stars", "SPARKS", "Star4", "low", 0, 350, 1.3, { VIOLET, VIOLET, BASE }, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.45,
 				speed_range = { 5, 9 },
 				spread = 180,
 				att_offset = { 0, 1.4, 0 },
@@ -558,8 +558,8 @@ R02.beats = {
 			}),
 			-- motes drawn in towards the die
 			em("mg_motes", "SPARKS", "Ember", "full", 0, 500, 0.3, ORB, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.3,
+				count = 4,
+				lifetime = 0.4,
 				speed_range = { 2, 4 },
 				shape = "Disc",
 				shape_style = "Surface",
@@ -588,8 +588,8 @@ R02.beats = {
 			}),
 			-- fork cracks converging on the new die
 			em("sm_cracks", "SPARKS", "R02_Fork", "low", 0, 250, 1.5, ORB, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.25,
+				count = 2,
+				lifetime = 0.35,
 				speed_range = { 4, 8 },
 				shape = "Disc",
 				shape_style = "Surface",

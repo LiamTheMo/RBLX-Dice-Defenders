@@ -11,7 +11,7 @@ local DiceWiring = require(script.Parent.DiceWiring)
 
 local Projectiles = {}
 
-local MAX_SHOTS = 40
+local MAX_SHOTS = 80
 local SIZE_SCALE = ProjectileScale.Flight
 local IMPACT_SCALE = ProjectileScale.Impact
 local IMPACT_BASE = ProjectileScale.FlightLegacy

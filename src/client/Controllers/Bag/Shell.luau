@@ -205,12 +205,15 @@ function Shell.new(parent, deps)
 		local phone = size.Y < UiKit.PHONE_H
 		local availW = size.X - 2 * (ins.leftReal + if phone then 8 else 6)
 		local vpad = if phone then 0 else 4 -- the window box may reach the bag row: its bottom margin is transparent
-		local availH = ins.bottomTopReal - 10 + vpad -- region [4, bottomTop - 6 + vpad]
+		local availH = (ins.bottomTopReal - 10 + vpad) * (if phone then 0.86 else 1) -- region [4, bottomTop - 6 + vpad]; phone menus stay shorter, centred
 		local full = if deps.window then setmetatable(deps.window, { __index = TIER.Full }) else TIER.Full -- deps.window: { W, H } of a smaller menu
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
 		local bs = if phone
 			then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
 			else math.min(size.X / 1672, size.Y / 941, MAX_SCALE)
+		if phone and deps.window then
+			bs = math.min(bs, 0.7) -- a small menu (Codes) stays small on phones instead of filling the free region
+		end
 		-- Settings UI Scale: Full tier only, es = bs at 100% (design layout below still uses bs)
 		local es = if phone then bs else bs * (SettingsLogic.get("uiScale") / 100)
 		uiScale.Scale = es
@@ -220,7 +223,7 @@ function Shell.new(parent, deps)
 
 		local compact = phone
 		local t = if compact then TIER.Compact else full
-		local winW = if compact then math.min(t.W, dw) else t.W
+		local winW = if compact then math.min(if deps.window then full.W else t.W, dw) else t.W -- a small menu (deps.window) keeps its own width on phones
 		local hf = if compact then math.clamp(dh, 250, full.H) else full.H
 		local side, gap = t.side, t.gap
 		local inner = winW - 2 * side

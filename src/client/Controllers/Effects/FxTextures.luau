@@ -154,4 +154,9 @@ return table.freeze({
 	FxTex_C09_Numeral4 = tex(130122798382828, "glow"),
 	FxTex_L07_Blade4 = tex(98548943393547, "glow"),
 	FxTex_StreakRev = tex(108341670116952, "glow"),
+	FxTex_CrystalShard = tex(78387537948297, "glow"),
+	FxTex_SwirlArrow = tex(79396859716349, "glow"),
+	FxTex_M04_SuitDiamond = tex(114410242408223, "glow"),
+	FxTex_M04_SuitSpade = tex(95479305461469, "glow"),
+	FxTex_ThinStreak = tex(84768055748756, "glow"),
 }) :: { [string]: TextureInfo }

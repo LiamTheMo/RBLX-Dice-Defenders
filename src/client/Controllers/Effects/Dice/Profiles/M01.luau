@@ -228,8 +228,8 @@ local function hit(sfx: string, durMs: number, k: number, withRing: boolean)
 		table.insert(
 			layers,
 			em("hit_motes" .. sfx, "SPARKS", "HardGlow", "full", 0, 300, 0.55, RAMP, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.45,
 				speed_range = { 8, 16 },
 				spread = 180,
 				drag = 5,
@@ -242,8 +242,8 @@ local function hit(sfx: string, durMs: number, k: number, withRing: boolean)
 	table.insert(
 		layers,
 		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 300, 1.2 * k, SMOKE, "outCubic", "linearOut", {
-			count = 2,
-			lifetime = 0.3,
+			count = 1,
+			lifetime = 0.45,
 			speed_range = { 0.3, 1.2 },
 			spread = 180,
 			rot = { 0, 360 },
@@ -280,7 +280,7 @@ local function sing(phase: string)
 	elseif phase == "loop" then
 		return {
 			name = "sing_loop",
-			dur_ms = 1000,
+			dur_ms = 2000,
 			loop = true,
 			layers = {
 				em(
@@ -289,27 +289,25 @@ local function sing(phase: string)
 					"SoftGlow",
 					"low",
 					0,
-					1000,
+					2000,
 					3.6,
 					{ VIO, VIO, IND },
 					"easeInOut",
 					"pulse",
 					{
-						count = 2,
-						rate = 4,
-						lifetime = 1.8,
+						count = 1, -- one aura for the whole 2 s loop
+						lifetime = 2,
 						size_start = 2.6,
 						att_offset = at,
 						alpha_keys = SOFT(0.7, 0.55, 0.7),
 					}
 				),
-				em("sing_crown_loop", "CORE", "Star4", "low", 0, 1000, 1.4, RAMP, "easeInOut", "pulse", {
-					count = 2,
-					rate = 4,
-					lifetime = 1.4,
+				em("sing_crown_loop", "CORE", "Star4", "low", 0, 2000, 1.4, RAMP, "easeInOut", "pulse", {
+					count = 1,
+					lifetime = 2,
 					size_start = 1.0,
 					rot = { 8, 38 },
-					rot_speed = { -14, -8 },
+					rot_speed = { 0, 0 },
 					att_offset = { 0, 1.2, 0 },
 					alpha_keys = SOFT(0.4, 0.25, 0.4),
 				}),
@@ -341,8 +339,7 @@ M01.beats = {
 		layers = {
 			light("idle_light", "full", 0, 2000, 5.0, 0.45, "pulse"),
 			em("idle_orbit", "RING", "RingThin", "low", 0, 2000, 4.5, { VIO, LILAC, PINK }, "linearOut", "snap", {
-				count = 1,
-				rate = 6,
+				count = 1, -- one long-lived ring per loop (was a rate-6 spinning stream)
 				lifetime = 2,
 				size_start = 4.5,
 				flat = true,
@@ -350,14 +347,14 @@ M01.beats = {
 				speed = FLAT.speed,
 				spread = FLAT.spread,
 				rot = { 11, 37 },
-				rot_speed = { 50, 70 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 1, 0 },
 				alpha_keys = SOFT(0.35, 0.3, 0.45),
 			}),
 			em("idle_motes", "SPARKS", "HardGlow", "full", 0, 2000, 0.4, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 3,
-				lifetime = 0.9,
+				rate = 1.5,
+				lifetime = 1.8,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				squash = 0,
@@ -367,17 +364,16 @@ M01.beats = {
 			}),
 			em("idle_glint", "SPARKS", "Star4", "low", 0, 2000, 0.8, RAMP, "easeInOut", "pulse", {
 				count = 1,
-				rate = 2,
-				lifetime = 1.2,
+				lifetime = 2,
 				size_start = 0.6,
 				rot = { 8, 38 },
-				rot_speed = { -20, -10 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 1.1, 0 },
 				alpha_keys = SOFT(0.45, 0.2, 0.45),
 			}),
 			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 2.4, { VIO, VIO, IND }, "linearOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				count = 1,
+				lifetime = 2,
 				size_start = 2.4,
 				flat = true,
 				att_offset = { 0, 1, 0 },
@@ -390,7 +386,7 @@ M01.beats = {
 		dur_ms = 180,
 		layers = {
 			em("fire_gather", "SPARKS", "Star4", "low", 0, 150, 0.8, RAMP, "linearOut", "linearOut", {
-				count = 6,
+				count = 3,
 				lifetime = 0.15,
 				speed_range = { 4, 8 },
 				shape = "Disc",
@@ -408,7 +404,7 @@ M01.beats = {
 				150,
 				2.8,
 				GLOWC,
-				{ att_offset = { 0, 1, 0 }, size_start = 1.0, lifetime = 0.15, count = 2 }
+				{ att_offset = { 0, 1, 0 }, size_start = 1.0, lifetime = 0.15, count = 1 }
 			),
 			flash("fire_flare", 60, 120, 2.4),
 			star("fire_star", "CORE", "full", 60, 120, 2.2, { att_offset = { 0, 1, 0 } }),
@@ -421,8 +417,8 @@ M01.beats = {
 		layers = {
 			em("flight_star", "CORE", "Star4", "low", 0, 300, 5.5, { PINK, PINK, LILAC }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.12,
+				rate = 24,
+				lifetime = 0.15,
 				size_start = 7,
 				locked_to_part = true,
 				rot = { 0, 0 },
@@ -431,16 +427,16 @@ M01.beats = {
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 3.4, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 20,
-				lifetime = 0.2,
+				rate = 12,
+				lifetime = 0.25,
 				size_start = 3.6,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.15, 0.3, 1),
 			}),
 			em("flight_streak", "SPARKS", "StreakRev", "low", 0, 300, 3.4, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 100,
-				lifetime = 0.4, -- live ~40; rate cap 100
+				rate = 60,
+				lifetime = 0.4, -- live ~24
 				speed_range = { 0, 0.3 }, -- overlap into one band
 				spread = 0,
 				squash = 0.5,
@@ -453,8 +449,8 @@ M01.beats = {
 			}),
 			em("flight_streak_head", "SPARKS", "SoftGlow", "full", 0, 300, 1.2, GLOWC, "linearOut", "linearOut", {
 				count = 1,
-				rate = 100,
-				lifetime = 0.12,
+				rate = 60,
+				lifetime = 0.15,
 				speed_range = { 0, 0.3 },
 				spread = 0,
 				att_offset = { 0, 0, 0.8 },
@@ -463,8 +459,8 @@ M01.beats = {
 			}),
 			em("flight_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 8,
-				lifetime = 0.35,
+				rate = 4,
+				lifetime = 0.5,
 				speed_range = { 0.5, 2 },
 				spread = 25,
 				emit_dir = "Back",
@@ -497,8 +493,8 @@ M01.beats = {
 				),
 				glow("crit_glow", "full", 0, 400, 11.0, DEEP, { size_keys = { { 0, 3.5 }, { 0.4, 10 }, { 1, 11 } } }),
 				em("crit_rays", "SPARKS", "Streak", "low", 20, 280, 1.4, RAMP, "linearOut", "linearOut", {
-					count = 10,
-					lifetime = 0.3,
+					count = 6,
+					lifetime = 0.45,
 					speed_range = { 10, 26 },
 					spread = 180,
 					drag = 5,
@@ -542,8 +538,8 @@ M01.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 6,
-						lifetime = 0.8,
+						count = 3,
+						lifetime = 1.0,
 						speed_range = { 8, 24 },
 						spread = 2,
 						emit_dir = "Front",
@@ -583,7 +579,7 @@ M01.beats = {
 		dur_ms = 1400,
 		layers = {
 			em("md_stars_in", "SPARKS", "Star4", "low", 0, 500, 1.0, RAMP, "linearOut", "linearOut", {
-				count = 4,
+				count = 3,
 				lifetime = 0.5,
 				speed_range = { 4, 5 },
 				shape = "Disc",
@@ -599,8 +595,8 @@ M01.beats = {
 			ring("mb_ground_ring", "full", 0, 500, 0.8, 5.5, RIM, { lifetime = 0.5 }),
 			ring("md_echo_ring", "low", 620, 780, 1.0, 4.0, { LILAC, VIO, IND }, { lifetime = 0.78 }),
 			em("md_fade_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 8,
-				lifetime = 0.9,
+				rate = 4,
+				lifetime = 1.5,
 				speed_range = { 0.5, 1.5 },
 				spread = 40,
 				emit_dir = "Top",
@@ -621,8 +617,8 @@ M01.beats = {
 				size_keys = { { 0, 0.8 }, { 0.4, 3.0 }, { 1, 2.4 } },
 			}),
 			em("motes", "SPARKS", "HardGlow", "full", 0, 400, 0.5, RAMP, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.4,
+				count = 4,
+				lifetime = 0.6,
 				speed_range = { 3, 8 },
 				spread = 180,
 				squash = 0,
@@ -631,8 +627,8 @@ M01.beats = {
 				alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
 			}),
 			em("pillar", "CORE", "Streak", "full", 0, 400, 4.0, RAMP, "outCubic", "linearOut", {
-				count = 3,
-				lifetime = 0.4,
+				count = 2,
+				lifetime = 0.6,
 				speed_range = { 3, 7 },
 				spread = 10,
 				squash = -0.5,
@@ -642,8 +638,8 @@ M01.beats = {
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 			}),
 			em("sparkle", "SPARKS", "Sparkle4", "full", 200, 300, 0.6, RAMP, "linearOut", "linearOut", {
-				count = 10,
-				lifetime = 0.3,
+				count = 5,
+				lifetime = 0.5,
 				speed_range = { 3, 8 },
 				spread = 180,
 				att_offset = { 0, 1.2, 0 },

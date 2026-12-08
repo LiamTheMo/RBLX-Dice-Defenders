@@ -297,12 +297,18 @@ local function pct(n: number): string
 end
 
 -- "Wave 20+ · 0.15% +0.005%/wave · max 3%": the start chance, its growth per wave and the cap.
-local function chanceText(d: any, boss: string?): string
-	local when = if boss then `{boss} wave` else `Wave {d.From}+`
-	return `{when}: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
+local function chanceText(d: any): string
+	return `Wave {d.From}+: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
 end
 
--- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per cleared
+-- A boss die's row: possible from the first boss at the flat start chance, rising only after wave From.
+local function bossChanceText(d: any, boss: string?): string
+	return `{boss or "Boss"}: {pct(d.StartPct)}% any wave, +{pct(d.PerWavePct)}%/wave after wave {d.From} ({pct(
+		d.MaxPct
+	)}% CAP)`
+end
+
+-- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per boss spawn, per seat
 -- boss wave), whose icon and chance cycle through the possible drops (Cycle = { { Kind, Id, Text } }; the view rotates it).
 -- Tip = { Title, Rows = { { Kind?, Id?, Icon?, Text } } } is the hover / tap popup: an icon per row, little text.
 local function addDrops(tiles: { any }, rep: any)
@@ -326,8 +332,16 @@ local function addDrops(tiles: { any }, rep: any)
 		local bc, brows = {}, {}
 		for _, id in boss.Dice do
 			table.insert(bc, { Kind = "Die", Id = id, Rarity = "Mythic", Text = `{pct(boss.StartPct)}%` })
-			table.insert(brows, { Kind = "Die", Id = id, Text = chanceText(boss, (boss.Bosses or {})[id]) })
+			table.insert(brows, { Kind = "Die", Id = id, Text = bossChanceText(boss, (boss.Bosses or {})[id]) })
 		end
+		-- Co-op: every player's own boss rolls on its own.
+		table.insert(
+			brows,
+			{
+				Icon = "IconGalaxyDie",
+				Text = "Co-op: each player's boss rolls alone; only the special boss's owner gets the die, once it is killed",
+			}
+		)
 		table.insert(tiles, {
 			Label = "BOSS DICE",
 			Icon = "IconGalaxyDie",

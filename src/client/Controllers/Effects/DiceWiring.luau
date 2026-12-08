@@ -674,6 +674,7 @@ function Wiring.Shot(rec, g): boolean
 		land(id, profile, rec, g, late, gem)
 	end, g.enemy.part, true)
 	entry.cancel = cancel
+	entry.onImpact = g.onImpact -- a kill before the shot lands drops the entry: CancelEnemy still plays the hit sound
 	return true
 end
 
@@ -2648,6 +2649,9 @@ function Wiring.CancelEnemy(part)
 		if entry.part == part then
 			if entry.flying then
 				stop({ cancel = entry.cancel })
+				if entry.onImpact then
+					entry.onImpact()
+				end
 			end
 			table.remove(pending, i)
 		end

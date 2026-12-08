@@ -118,6 +118,9 @@ function RatingLogic.queueButton(
 	if type(snap) ~= "table" or tutorialBlocked then
 		return { State = "Disabled", Label = "FIND MATCH" }
 	end
+	if snap.DuelLocked == true then
+		return { State = "Disabled", Label = "FIND MATCH", Note = `1v1 unlocks at level {snap.DuelLevel or 3}.` }
+	end
 	if snap.QueueState == "Matched" then
 		return { State = "Matched", Label = "MATCH FOUND..." }
 	end
@@ -138,6 +141,7 @@ end
 -- Toast wording for a QueueDuel / Surrender / LeaveDuel refusal code; nil = fall back to the generic table.
 local DUEL_CODES = {
 	FinishStarterRolls = "Finish your starter rolls to play 1v1.",
+	DuelLocked = "1v1 unlocks at level 3.",
 	BadDeck = "Your deck is not ready for 1v1.",
 	Unavailable = "1v1 is unavailable right now. Try again soon.",
 	WrongPhase = "You can't do that right now.",
@@ -159,7 +163,9 @@ RatingLogic.SURRENDER_PROMPT = "Surrender? You will lose DR."
 RatingLogic.WAITING_TEXT = "Waiting for opponent..."
 
 -- In-match HUD. Show = true only for a Duel snapshot; Solo / Co-op (or Mode nil) show nothing extra.
-function RatingLogic.hud(snap: any): { Show: boolean, Text: string, Name: string, Rank: string?, Lives: number, IsBot: boolean }
+function RatingLogic.hud(
+	snap: any
+): { Show: boolean, Text: string, Name: string, Rank: string?, Lives: number, IsBot: boolean }
 	if type(snap) ~= "table" or snap.Mode ~= "Duel" then
 		return { Show = false, Text = "", Name = "", Lives = 0, IsBot = false }
 	end

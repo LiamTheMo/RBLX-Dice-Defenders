@@ -80,8 +80,6 @@ function Shop.new(parent, deps)
 					Players.LocalPlayer,
 					pass.Offer.PassId
 				)
-			else
-				deps.toast("Already owned")
 			end
 			return
 		end
@@ -90,7 +88,9 @@ function Shop.new(parent, deps)
 		if action == "Buy" then
 			task.spawn(function()
 				local ok, code = NetClient.Request("Buy", offerId)
-				deps.toast(if ok then `Bought {(offer :: any).Name}` else REPLIES[code] or tostring(code))
+				if not ok then -- a success shows in the balance and the flying icons: no "Bought" toast
+					deps.toast(REPLIES[code] or tostring(code))
+				end
 				task.delay(PRESS_COOLDOWN, flight.finish)
 			end)
 			return

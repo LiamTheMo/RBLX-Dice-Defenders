@@ -46,7 +46,6 @@ function Roll.new(parent, deps)
 	local view = View.new(shell.Slots.Content)
 
 	local shown -- the Catalog / Meta fields the last render drew
-	local autoKey
 	local function starterRoll(meta)
 		local tutorial = meta and meta.Tutorial
 		return if tutorial and tutorial.Stage == "Roll" then tutorial else nil
@@ -65,34 +64,26 @@ function Roll.new(parent, deps)
 		local roll = type(catalog) == "table" and catalog.Roll
 		return if type(roll) == "table" and type(roll.MaxCount) == "number" then roll.MaxCount else 50
 	end
-	-- Auto Roll and Skip animation are saved settings (SettingsDefs tab ROLL) and only act for owners of the pass.
+	-- Auto Roll (always without the cutscene) starts by holding a roll button for a second and needs the pass.
 	local function owns(): boolean
 		local meta = NetClient.LastMeta
 		return meta ~= nil and meta.AutoRollOwned == true
 	end
+	local autoOn = false -- the Auto Roll loop runs until a tap on the popup, a plain roll press, a refusal or a closed menu
 	local function autoActive(): boolean
-		return owns() and SettingsLogic.get("autoRoll") == true
-	end
-	local function skipActive(): boolean
-		return owns() and SettingsLogic.get("skipRollAnimation") == true
+		return owns() and autoOn
 	end
 	local function autoState() -- { Owned, On, Robux } for the AUTO bar, or nil (no pass to sell or own)
 		local meta = NetClient.LastMeta
 		if meta and meta.AutoRollOwned == true then
 			return {
 				Owned = true,
-				On = SettingsLogic.get("autoRoll") == true,
-				Skip = SettingsLogic.get("skipRollAnimation") == true,
 			}
 		end
 		local o = meta and meta.AutoRollOffer
 		return if type(o) == "table" and type(o.PassId) == "number"
 			then { Owned = false, Robux = o.Robux, PassId = o.PassId }
 			else nil
-	end
-	function autoKey()
-		local a = autoState()
-		return if a then `{a.Owned}{a.On}{a.Skip}` else "-"
 	end
 	-- (pool, gems, allowed, pity count, key of those) from the latest Catalog and Meta
 	local function inputs()
@@ -106,7 +97,7 @@ function Roll.new(parent, deps)
 			gems,
 			allowed,
 			pity,
-			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}|{autoKey()}`
+			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}`
 	end
 	local function render()
 		local pool, gems, allowed, pity, key = inputs()
@@ -114,8 +105,8 @@ function Roll.new(parent, deps)
 		local starter = starterRoll(NetClient.LastMeta)
 		if starter then
 			view:SetFeatured(RollLogic.featured(pool), `STARTER DICE {starter.Rolls}/{starter.RollCount}`)
-			view:SetOdds({ { Rarity = "Common", Pct = 100, Text = "100%" } })
-			view:SetPity({ Count = starter.Rolls, Max = starter.RollCount, Rarity = "Starter" })
+			view:SetOdds(RollLogic.oddsRows(pool)) -- the tutorial shows the normal odds and pity
+			view:SetPity(if pool then { Count = pity, Max = pool.Pity.Max, Rarity = pool.Pity.Rarity } else nil)
 			local left = starter.RollCount - starter.Rolls -- ROLL MAX draws every starter still missing
 			view:SetButtons({
 				{ Count = 1, Price = "-", Enabled = false },
@@ -123,7 +114,6 @@ function Roll.new(parent, deps)
 				{ Count = left, Price = left * starter.RollCost, Enabled = true, Max = true },
 			})
 			view:SetVip(nil)
-			view:SetAuto(nil)
 			view:SetNotice("starter")
 			return
 		end
@@ -135,7 +125,6 @@ function Roll.new(parent, deps)
 		view:SetButtons(RollLogic.buttons(pool, gems, allowed, discount(), maxCap()))
 		local offer = vipOffer()
 		view:SetVip(if offer and allowed then { Pct = offer.Pct, Robux = offer.Robux } else nil)
-		view:SetAuto(if allowed then autoState() else nil)
 		view:SetNotice(if not allowed then "region" else nil) -- region lock shows in the chip; too few gems still shows the price (the click toasts why)
 	end
 
@@ -221,14 +210,13 @@ function Roll.new(parent, deps)
 				render()
 				local results = a.result.Results
 				local auto = autoActive()
-				local keep = auto and skipActive() -- Auto Roll + Skip animation: the popup stays, its cells are wiped and refilled
+				local keep = auto -- Auto Roll: the popup stays, its cells are wiped and refilled
 				RollRevealView.Show(shell.Bag, results, {
-					reduced = SettingsLogic.get("reducedMotion") == true, -- Skip animation still pops each cell
+					reduced = SettingsLogic.get("reducedMotion") == true,
 					auto = auto,
 					keep = keep,
-					onStop = function() -- a tap on the kept popup ends Auto Roll
-						SettingsLogic.set("autoRoll", false)
-						render()
+					onStop = function() -- a tap on the kept popup pauses the loop (the next roll button press resumes it)
+						autoOn = false
 					end,
 					onClose = function(kept) -- every rolled die scatters over the screen and floats into the Bag
 						if auto then -- roll again; a refusal (gems, region, closed menu) ends the loop and closes a kept popup
@@ -245,8 +233,7 @@ function Roll.new(parent, deps)
 									end
 								elseif not press(pressed, pressedMax) then
 									if refused then
-										SettingsLogic.set("autoRoll", false) -- not enough gems / region: Auto Roll switches itself off
-										render()
+										autoOn = false -- not enough gems / region: the loop ends
 										RollRevealView.Close()
 									elseif tries > 0 then
 										task.delay(0.1, again, tries - 1) -- a press that was only blocked for the moment: try again
@@ -254,9 +241,6 @@ function Roll.new(parent, deps)
 								end
 							end
 							task.delay(0.1, again, 30)
-						end
-						if a.result.Pool == "Tutorial" then
-							NetClient.Report("TutorialRevealClosed")
 						end
 						if deps.fly then
 							local groups = {}
@@ -315,8 +299,8 @@ function Roll.new(parent, deps)
 			cooling = false
 		end)
 		pressed, pressedMax = count, isMax == true
-		local cut = not skipActive() and RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
-		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true or skipActive(), cut)
+		local cut = not autoActive() and RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
+		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true or autoActive(), cut)
 		apply(a)
 		task.spawn(function()
 			local ok, code
@@ -329,22 +313,18 @@ function Roll.new(parent, deps)
 		end)
 		return true
 	end
-	view:OnRoll(press)
-	view:OnAuto(function()
-		local a = autoState()
-		if a and a.Owned then
-			SettingsLogic.set("autoRoll", SettingsLogic.get("autoRoll") ~= true)
-			render()
-		elseif a then -- the server learns of the purchase from PromptGamePassPurchaseFinished and pushes AutoRollOwned
-			pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, Players.LocalPlayer, a.PassId)
-		end
+	view:OnRoll(function(count, isMax) -- a plain press rolls once and ends any Auto Roll
+		autoOn = false
+		return press(count, isMax)
 	end)
-	view:OnSkip(function()
+	view:OnHold(function(count, isMax) -- holding a roll button for a second starts Auto Roll with that button
 		local a = autoState()
 		if a and a.Owned then
-			SettingsLogic.set("skipRollAnimation", SettingsLogic.get("skipRollAnimation") ~= true)
-			render()
-		elseif a then -- no pass: the same purchase prompt as AUTO ROLL
+			autoOn = true
+			if not press(count, isMax) then
+				autoOn = false
+			end
+		elseif a then -- the server learns of the purchase from PromptGamePassPurchaseFinished and pushes AutoRollOwned
 			pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, Players.LocalPlayer, a.PassId)
 		end
 	end)

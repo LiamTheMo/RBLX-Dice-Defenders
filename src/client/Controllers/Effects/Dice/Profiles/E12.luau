@@ -144,7 +144,7 @@ local function hit(sfx: string, k: number, spikes: number, smoke: number, spray:
 		),
 		em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 300, 2.8 * s, RAMP, "linearOut", "linearOut", {
 			count = spikes,
-			lifetime = 0.25,
+			lifetime = 0.35,
 			speed_range = { 8, 17 },
 			spread = 180,
 			squash = -0.2,
@@ -242,8 +242,8 @@ E12.beats = {
 		layers = {
 			em("idle_rim", "GLOW", "SoftGlow", "low", 0, 2400, 3.0, GLOWC, "easeOut", "snap", {
 				count = 1,
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.8,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } },
@@ -252,8 +252,8 @@ E12.beats = {
 			-- three nodes at the triangle corners (sheet), not one disc at the centre
 			em("idle_nodes", "CORE", "HardGlow", "low", 0, 2400, 0.8, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 4,
-				lifetime = 0.9,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.1, 0.3 },
 				spread = 20,
 				att_offset = { 0, 1, 1.8 },
@@ -263,8 +263,8 @@ E12.beats = {
 			}),
 			em("idle_node2", "CORE", "HardGlow", "full", 0, 2400, 0.8, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 4,
-				lifetime = 0.9,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.1, 0.3 },
 				spread = 20,
 				att_offset = { 1.6, 1, -0.9 },
@@ -274,8 +274,8 @@ E12.beats = {
 			}),
 			em("idle_node3", "CORE", "HardGlow", "full", 0, 2400, 0.8, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 4,
-				lifetime = 0.9,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.1, 0.3 },
 				spread = 20,
 				att_offset = { -1.6, 1, -0.9 },
@@ -285,8 +285,8 @@ E12.beats = {
 			}),
 			em("idle_hum", "SPARKS", "Ember", "full", 0, 2400, 0.7, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 4,
-				lifetime = 0.9,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.3, 1 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
@@ -298,7 +298,7 @@ E12.beats = {
 		dur_ms = 200,
 		layers = {
 			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.5, EMB, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.09,
 				speed_range = { 4, 8 },
 				att_offset = { 0, 1, 0 },
@@ -330,8 +330,8 @@ E12.beats = {
 		layers = {
 			em("flight_core", "CORE", "HardGlow", "low", 0, 300, 1.2, { MID, MID, BASE }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.15,
+				rate = 16,
+				lifetime = 0.38,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.55 }, { 0.8, 0.55 }, { 1, 0.85 } },
@@ -339,8 +339,8 @@ E12.beats = {
 			}),
 			em("flight_tail", "SPARKS", "StreakRev", "low", 0, 300, 2.6, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 100, -- live: short dense chain, fat near the head
-				lifetime = 0.15,
+				rate = 40, -- live: short dense chain, fat near the head
+				lifetime = 0.4,
 				size_keys = { { 0, 3.0 }, { 0.4, 1.2 }, { 1, 0.1 } }, -- fix13i: StreakRev (fat head)
 				att_offset = { 0, 0, 3.0 }, -- fix13e: 2.6*(0.85+0.7125); fix13c, thinner; r13: one-sided CometTail (wide end on the head)
 				emit_dir = "Front",
@@ -354,16 +354,16 @@ E12.beats = {
 			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.2,
+				rate = 16,
+				lifetime = 0.5,
 				locked_to_part = true,
 				alpha_keys = { { 0, 0.3 }, { 0.8, 0.4 }, { 1, 0.9 } },
 				neon = true,
 			}),
 			em("flight_motes", "SPARKS", "Ember", "full", 0, 300, 0.5, EMB, "linearOut", "linearOut", {
 				count = 1,
-				rate = 60,
-				lifetime = 0.3,
+				rate = 24,
+				lifetime = 0.6,
 				emit_dir = "Back",
 				speed_range = { 1, 3 },
 				spread = 40,
@@ -372,9 +372,9 @@ E12.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 1, 10, 2, 0, false),
-		heavy = hit("_heavy", 1.4, 18, 3, 8, false),
-		boss = hit("_boss", 1.9, 24, 4, 8, true),
+		normal = hit("", 1, 6, 1, 0, false),
+		heavy = hit("_heavy", 1.4, 10, 2, 5, false),
+		boss = hit("_boss", 1.9, 14, 3, 5, true),
 	},
 	-- ability[1] = one paid share (pulse, ctx.from / ctx.to, cf = lookAt source -> target); ability[2] = one thread (form,
 	-- refreshed while the set lives); ability[3] = one thread dying (death).
@@ -402,7 +402,7 @@ E12.beats = {
 					"snap",
 					"linearOut",
 					{
-						count = 6,
+						count = 4,
 						lifetime = 0.3,
 						emit_dir = "Front", -- needs ctx.cf = lookAt(from, to): DiceWiring passes world.lookAt for pulses
 						speed_range = { 14, 18 },
@@ -430,7 +430,7 @@ E12.beats = {
 				beam("form_edge", "full", 0, 2000, 0.16, MID),
 				beam("form_bloom", "low", 0, 2000, 0.5, MID),
 				em("form_nodes", "SPARKS", "Sparkle4", "full", 60, 400, 1.4, EMB, "linearOut", "linearOut", {
-					count = 4,
+					count = 3,
 					lifetime = 0.4,
 					speed_range = { 2, 6 },
 					spread = 180,
@@ -438,7 +438,7 @@ E12.beats = {
 					neon = true,
 				}),
 				em("form_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.8, GLOWC, "easeOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.3,
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
@@ -451,7 +451,7 @@ E12.beats = {
 			layers = {
 				beam("death_dashes", "low", 0, 200, 0.4, GREY, "pulse"),
 				ring("death_dashes_ring", "RingDash", "low", 0, 300, 2.6, {
-					count = 2,
+					count = 1,
 					lifetime = 0.3,
 					colors = GREYC,
 					rot_speed = { 90, 140 },
@@ -475,8 +475,8 @@ E12.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 10,
-						lifetime = 0.25,
+						count = 6,
+						lifetime = 0.35,
 						speed_range = { 1, 4 },
 						spread = 180,
 						neon = true,
@@ -494,7 +494,7 @@ E12.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 2,
+						count = 1,
 						lifetime = 0.3,
 						alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
 						speed_range = { 0.5, 1.5 },
@@ -512,7 +512,7 @@ E12.beats = {
 			layers = {
 				plate("status_plate", "low", 300, 2.2),
 				em("status_flash", "FLASH", "SoftGlow", "full", 0, 250, 1.8, FLASHC, "backOut", "decay", {
-					count = 3,
+					count = 2,
 					lifetime = 0.25,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
@@ -530,7 +530,7 @@ E12.beats = {
 					att_offset = { 0, 0.6, 0 },
 				}),
 				em("status_stem", "SPARKS", "Spike", "full", 30, 220, 0.9, RAMP, "linearOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.2,
 					emit_dir = "Top",
 					speed_range = { 2, 3 },
@@ -547,34 +547,34 @@ E12.beats = {
 			loop = true,
 			layers = {
 				ring("loop_plate", "HexMark", "low", 0, 1000, 2.2, {
-					rate = 3,
-					lifetime = 1.2,
+					rate = 1.5,
+					lifetime = 2,
 					rot = { 11, 37 },
 					att_offset = { 0, 0.5, 0 },
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.15 }, { 1, 0.8 } },
 				}),
 				ring("loop_arc", "ArcCircle", "low", 0, 1000, 1.4, {
-					rate = 2.5,
-					lifetime = 0.8,
+					rate = 1.5,
+					lifetime = 2,
 					rot_speed = { 30, 50 },
 					att_offset = { 0, 0.6, 0 },
 				}),
 				em("loop_glow", "GLOW", "SoftGlow", "full", 0, 1000, 2.2, DARK, "outCubic", "linearOut", {
-					rate = 3,
-					lifetime = 1.0,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.2,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
 				}),
 				ring("loop_rim", "RingThin", "full", 0, 1000, 2.3, {
-					rate = 3,
-					lifetime = 0.7,
+					rate = 1.5,
+					lifetime = 2,
 					att_offset = { 0, 0.4, 0 },
 				}),
 				em("loop_stem", "SPARKS", "Spike", "full", 0, 1000, 0.9, RAMP, "linearOut", "linearOut", {
-					rate = 6,
-					lifetime = 0.35,
+					rate = 3,
+					lifetime = 0.7,
 					emit_dir = "Top",
 					speed_range = { 2, 3 },
 					spread = 0,
@@ -589,7 +589,7 @@ E12.beats = {
 			dur_ms = 300,
 			layers = {
 				em("stop_glow", "GLOW", "SoftGlow", "full", 0, 250, 2.4, GLOWC, "easeOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.25,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
@@ -601,7 +601,7 @@ E12.beats = {
 					att_offset = { 0, 0.5, 0 },
 				}),
 				em("stop_motes", "SPARKS", "Ember", "full", 0, 200, 0.4, GREYC, "linearOut", "linearOut", {
-					count = 4,
+					count = 3,
 					lifetime = 0.2,
 					speed_range = { 1, 3 },
 					spread = 180,
@@ -638,7 +638,7 @@ E12.beats = {
 				att_offset = { 0, 1.2, 0 },
 			}),
 			em("merge_stars", "SPARKS", "Sparkle4", "full", 0, 300, 0.9, EMB, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.3,
 				speed_range = { 4, 9 },
 				spread = 180,
@@ -647,8 +647,8 @@ E12.beats = {
 				neon = true,
 			}),
 			em("merge_motes", "SPARKS", "Ember", "full", 80, 570, 0.5, EMB, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.5,
+				count = 5,
+				lifetime = 0.7,
 				speed_range = { 1.5, 4 },
 				spread = 180,
 				att_offset = { 0, 1.4, 0 },
@@ -675,22 +675,22 @@ E12.beats = {
 				neon = true,
 			}),
 			em("summon_node1", "CORE", "SoftGlow", "low", 0, 250, 1.4, GLOWC, "backOut", "linearOut", {
-				count = 3,
-				lifetime = 0.2,
+				count = 2,
+				lifetime = 0.3,
 				att_offset = { 0, 1, 2.8 },
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("summon_node2", "CORE", "SoftGlow", "full", 80, 250, 1.4, GLOWC, "backOut", "linearOut", {
-				count = 3,
-				lifetime = 0.2,
+				count = 2,
+				lifetime = 0.3,
 				att_offset = { 2.8, 1, -1.6 },
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("summon_node3", "CORE", "SoftGlow", "full", 160, 250, 1.4, GLOWC, "backOut", "linearOut", {
-				count = 3,
-				lifetime = 0.2,
+				count = 2,
+				lifetime = 0.3,
 				att_offset = { -2.8, 1, -1.6 },
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,

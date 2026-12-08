@@ -66,7 +66,11 @@ test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function
 	expectEq(PlayLogic.rewardText({ Kind = "Gems", Amount = 50 }, CATALOG), "+50 GEMS", "gems")
 	expectEq(PlayLogic.rewardText({ Kind = "Xp", Amount = 10 }, CATALOG), "+10 XP", "xp")
 	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 1 }, CATALOG), "+1 RARE TABLET", "item")
-	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 2 }, CATALOG), "+2 RARE TABLETS", "plural")
+	expectEq(
+		PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 2 }, CATALOG),
+		"+2 RARE TABLETS",
+		"plural"
+	)
 	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "+1 FROST DIE", "die")
 	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "+1 FROST", "die icon")
 	local frag = { Kind = "Material", Id = "TabletCommon", Amount = 5 }
@@ -158,7 +162,11 @@ test("milestones: one row per Catalog milestone, states from Meta", function()
 		end
 		return 0
 	end
-	expectEq(chipText(rows[1]), "Gem+" .. gemsOf(CATALOG.Milestones[1]) .. "|Item:TabletCommon+5|Die:R01+1", "P10: gems, tablets, the tutorial's die")
+	expectEq(
+		chipText(rows[1]),
+		"Gem+" .. gemsOf(CATALOG.Milestones[1]) .. "|Item:TabletCommon+5|Die:R01+1",
+		"P10: gems, tablets, the tutorial's die"
+	)
 	expectEq(chipText(rows[2]), "Coin+500|Item:TabletRare+1", "P20")
 	expectEq(chipText(rows[5]), "Gem+500|RandomDie:Legendary+1", "P50: a random legendary die")
 	expectEq(chipText(rows[8]), "RandomDie:Legendary+3", "P80")
@@ -259,6 +267,10 @@ test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and t
 	expectEq(tiles[4].Cycle[1].Text, "4%", "tablet tile shows the chance only")
 	expectEq(tiles[5].Cycle[1].Kind, "Die", "boss die")
 	expectEq(tiles[5].Cycle[1].Text, "0.1%", "boss die chance")
+	local brow = tiles[5].Tip.Rows
+	expectEq(brow[1].Text, "Boss: 0.1% any wave, +0.01%/wave after wave 51 (1% CAP)", "boss row: any wave, then rising")
+	expect(string.find(brow[#brow].Text, "Co-op", 1, true) ~= nil, "co-op per-player note")
+	expect(string.find(brow[1].Text, "past wave", 1, true) == nil, "no stale gate text")
 	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per tablet")
 	expect(string.find(tiles[4].Tip.Rows[1].Text, "Wave 1+", 1, true) ~= nil, "tip row text")
 	expect(string.find(tiles[4].Tip.Rows[1].Text, "30% CAP", 1, true) ~= nil, "tip row cap")

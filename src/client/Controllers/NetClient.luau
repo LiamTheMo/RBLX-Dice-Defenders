@@ -58,6 +58,9 @@ local MIN_INTERVAL = {
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
 	TutorialAction = 0.1,
 }
+-- Requests of an intent allowed in flight at once (default 1). A slow round trip would otherwise cap a spammed button below
+-- its 10 clicks/s: each upgrade / summon / merge / power-up press is its own action, so a few may overlap (server bucket 10/s, burst 12).
+local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, PowerUp = 3 }
 local pending = {}
 local seq = 0
 local lastSent = {}
@@ -74,14 +77,17 @@ function NetClient.Request(name: string, ...): (boolean, string?)
 		return reject(name, "Network")
 	end
 	local now = os.clock()
-	if pending[name] or (lastSent[name] and now - lastSent[name] < (MIN_INTERVAL[name] or 1)) then
+	if
+		(pending[name] or 0) >= (MAX_INFLIGHT[name] or 1)
+		or (lastSent[name] and now - lastSent[name] < (MIN_INTERVAL[name] or 1))
+	then
 		return reject(name, "Throttled")
 	end
 	lastSent[name] = now
 	seq += 1
-	pending[name] = true
+	pending[name] = (pending[name] or 0) + 1
 	local ok, result, code = pcall(remote.InvokeServer, remote, seq, ...)
-	pending[name] = nil
+	pending[name] -= 1
 	if not ok then
 		return reject(name, "Network")
 	end
