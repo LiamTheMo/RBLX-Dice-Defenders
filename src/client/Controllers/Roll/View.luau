@@ -77,7 +77,7 @@ View.__index = View
 
 -- Layout ----------------------------------------------------------------------------------------------------
 
-local function compute(W: number, H: number, vip: boolean)
+local function compute(W: number, H: number, rows: number) -- rows: offer bars under the buttons (VIP, AUTO)
 	W -= 14 -- inset panel rims and reserve the scrollbar lane
 	local f = math.clamp(H / 507, 0.5, 1)
 	local w = math.clamp(W / 1068, 0.4, 1.3)
@@ -92,7 +92,8 @@ local function compute(W: number, H: number, vip: boolean)
 	local panelMin = round(61 * f) + 6 * (L.tmin + 4) + 5 * round(2 * f) + round(12 * f)
 	local stacked = W * K < 380 -- only a very narrow window stacks the two panels; phones keep them side by side
 	local split = if W * K < 700 then 0.52 else 0.64 -- featured panel's share of the width
-	L.vipH = if vip then math.max(round(40 * f), math.ceil(44 / K)) + L.btnGap else 0 -- the VIP offer row under the buttons
+	L.rowH = math.max(round(40 * f), math.ceil(44 / K)) + L.btnGap
+	L.vipH = rows * L.rowH -- the VIP / AUTO bars under the buttons
 	L.panelH = math.max(panelMin, H - L.pityH - L.btnH - 2 * L.btnGap - 8 - L.vipH)
 	L.fw = if stacked then W else round(W * split)
 	L.featureH = if stacked then math.max(round(198 * f), 4 * L.tmin + 70) else L.panelH
@@ -550,6 +551,98 @@ function View:_drawVip(L, z: number, y: number)
 	)
 end
 
+-- Auto Roll lives behind a small gear at the bottom right: it opens a small panel with the AUTO ROLL toggle ("AUTO ROLL: ON / OFF"),
+-- or the pass offer ("AUTO ROLL - R$ 199") that prompts the purchase until it is owned.
+function View:_drawAuto(L, z: number, y: number)
+	local auto = self._auto
+	local h = L.rowH - L.btnGap
+	local g = math.max(round(34 * L.f), math.ceil(30 / K)) -- small: it overlaps the buttons' corner instead of taking a row
+	y -= g
+	local gear = make("ImageButton", {
+		Name = "AutoSettings",
+		Position = UDim2.fromOffset(L.W - g, y),
+		Size = UDim2.fromOffset(g, g),
+		BackgroundTransparency = 1,
+		Image = Sprites.Hud.Gear,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = z + 1,
+	}, self._canvas)
+	Parts.interact(gear)
+	table.insert(
+		self._connsBuild,
+		gear.Activated:Connect(function()
+			self._autoOpen = not self._autoOpen
+			self._rebuild()
+		end)
+	)
+	if not self._autoOpen then
+		return
+	end
+	local w = math.min(L.W - 16, 280)
+	local rows = { -- both toggles always show; without the pass they read OFF and a press prompts the pass (Roll.luau)
+		{
+			Name = "AutoRoll",
+			On = auto.Owned and auto.On,
+			Text = if auto.Owned and auto.On then "AUTO ROLL: ON" else "AUTO ROLL: OFF",
+			Cb = function()
+				if self._onAuto then
+					self._onAuto()
+				end
+			end,
+		},
+		{
+			Name = "SkipAnimation",
+			On = auto.Owned and auto.Skip,
+			Text = if auto.Owned and auto.Skip then "SKIP ANIMATION: ON" else "SKIP ANIMATION: OFF",
+			Cb = function()
+				if self._onSkip then
+					self._onSkip()
+				end
+			end,
+		},
+	}
+	local pop = Chrome.panel(self._canvas, {
+		Name = "AutoPanel",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromOffset(L.W, y - L.btnGap),
+		Size = UDim2.fromOffset(round(w + 16), #rows * (h + 8) + 8),
+		Radius = 13,
+		Active = true,
+		ZIndex = z + 10,
+	})
+	for i, row in rows do
+		local btn = make("TextButton", {
+			Name = row.Name,
+			Position = UDim2.fromOffset(8, 8 + (i - 1) * (h + 8)),
+			Size = UDim2.fromOffset(round(w), h),
+			Text = "",
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			ZIndex = z + 11,
+		}, pop)
+		local body =
+			Chrome.panel(btn, { Name = "Body", Size = UDim2.fromScale(1, 1), Radius = 11, Rim = 2, ZIndex = z + 11 })
+		if row.On then
+			body.UIGradient.Color = ColorSequence.new(rgb(80, 220, 90), rgb(30, 150, 50))
+			body.UIStroke.Color = rgb(190, 255, 190)
+		else
+			body.UIGradient.Color = ColorSequence.new(rgb(120, 122, 135), rgb(70, 72, 84))
+			body.UIStroke.Color = rgb(200, 202, 212)
+		end
+		Parts.interact(btn)
+		label(btn, L, {
+			Name = "Label",
+			Text = row.Text,
+			Size = textSize(L, 30, row.Text, w - 24),
+			X = w / 2,
+			Y = h / 2,
+			W = w - 24,
+			Z = z + 12,
+		})
+		table.insert(self._connsBuild, btn.Activated:Connect(row.Cb))
+	end
+end
+
 function View:_build()
 	local L = self._L
 	if not L or not self._canvas.Parent then
@@ -583,8 +676,13 @@ function View:_build()
 	local y = L.ry + L.panelH + L.btnGap
 	self:_drawPity(L, z, y)
 	self:_drawButtons(L, z, y + L.pityH + L.btnGap)
+	local by = y + L.pityH + L.btnGap + L.btnH + L.btnGap
 	if self._vip then
-		self:_drawVip(L, z, y + L.pityH + L.btnGap + L.btnH + L.btnGap)
+		self:_drawVip(L, z, by)
+		by += L.rowH
+	end
+	if self._auto then
+		self:_drawAuto(L, z, math.max(L.H, L.total)) -- the gear sits in the bottom right corner; the buttons keep their places
 	end
 	self._scroll.CanvasSize = UDim2.fromOffset(0, math.max(L.H, L.total))
 end
@@ -648,7 +746,7 @@ function View.new(slot)
 				a = a.Parent
 			end
 			K = k
-			local L = compute(w, h, self._vip ~= nil and self._pool == "Standard")
+			local L = compute(w, h, if self._pool == "Standard" and self._vip then 1 else 0)
 			canvas.Size = UDim2.fromOffset(w, math.max(h, L.total))
 			self._L = L
 			self:_build()
@@ -715,6 +813,23 @@ end
 function View:SetVip(offer)
 	self._vip = offer
 	self._rebuild()
+end
+
+-- The Auto Roll gear and its panel { Owned, On, Robux }, or nil (hidden: starter rolls, pass not created).
+function View:SetAuto(auto)
+	self._auto = auto
+	if not auto then
+		self._autoOpen = false
+	end
+	self._rebuild()
+end
+
+function View:OnAuto(cb)
+	self._onAuto = cb
+end
+
+function View:OnSkip(cb)
+	self._onSkip = cb
 end
 
 function View:OnVip(cb)

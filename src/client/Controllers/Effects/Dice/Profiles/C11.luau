@@ -74,52 +74,49 @@ local function hit(sfx: string, k: number, sparks: number, embers: number, speed
 	return {
 		dur_ms = 800, -- sheet: marker held to 680 ms, gone by 800
 		layers = {
-			em("hit_star" .. sfx, "FLASH", "SoftGlow", "low", 0, 250, 4.2 * k, FLASHC, "outCubic", "linearOut", {
+			-- Fireball: a big soft burst that blooms fast (the explosion body).
+			em("hit_star" .. sfx, "FLASH", "SoftGlow", "low", 0, 300, 5 * k, FLASHC, "outExpo", "linearOut", {
 				count = 1,
-				lifetime = 0.3,
-				size_start = 1.4 * k,
+				lifetime = 0.35,
+				size_start = 1.5 * k,
 				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
+			-- Shockwave: a flat ring that races out to the dashed marker's edge (16 studs) so the splash reach reads as a blast.
 			em(
-				"hit_star_in" .. sfx,
+				"hit_shock" .. sfx,
 				"FLASH",
-				"C11_StarFlash2",
+				"RingThick",
 				"full",
 				0,
-				160,
-				3.2 * k,
-				STAR,
-				"outCubic",
+				350,
+				13,
+				{ YELLOW, ORANGE, DEEP },
+				"outExpo",
 				"linearOut",
 				{
 					count = 1,
-					lifetime = 0.2,
-					size_start = 0.8 * k,
-					rot = { 11, 37 },
-					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					lifetime = 0.35,
+					size_start = 2,
+					orient = FLAT.orient,
+					speed = FLAT.speed,
+					spread = FLAT.spread,
+					att_offset = { 0, 0.3, 0 },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
 					neon = true,
 				}
 			),
-			em("hit_sparks" .. sfx, "SPARKS", "Spike", "low", 0, 350, 1.3, SPARK, "linearOut", "linearOut", {
+			em("hit_sparks" .. sfx, "SPARKS", "Spike", "low", 0, 400, 1.3, SPARK, "linearOut", "linearOut", {
 				count = sparks,
-				lifetime = 0.3,
-				speed_range = { speed * 0.55, speed },
-				drag = 4,
+				lifetime = 0.35,
+				speed_range = { speed * 0.4, speed * 0.8 },
+				drag = 2,
 				size_keys = { { 0, 1.3 }, { 1, 0.2 } },
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
 				neon = true,
 				squash = DROP.squash,
 				orient = DROP.orient,
 				spread = DROP.spread,
-			}),
-			em("hit_embers" .. sfx, "SPARKS", "Ember", "full", 60, 740, 0.7, SPARK, "linearOut", "linearOut", {
-				count = embers,
-				lifetime = 0.7, -- sheet: embers follow on to ~1260 ms (capped by the 800 ms beat)
-				speed_range = { 2, 6 },
-				spread = 180,
-				accel = { 0, 3, 0 },
-				neon = true,
 			}),
 			marker("hit_decal" .. sfx, "low", 0, 800, { { 0, 0.1 }, { 0.85, 0.15 }, { 1, 1 } }),
 		},
@@ -300,7 +297,14 @@ C11.beats = {
 			name = "splash_telegraph",
 			dur_ms = 300,
 			layers = {
-				marker("proc_telegraph", "low", 0, 300, { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 0.5 } }),
+				-- the dashed ring now appears WITH the explosion (hit beat); the launch-time telegraph is only a small glow at the aim point
+				em("proc_telegraph", "FLASH", "SoftGlow", "low", 0, 250, 1.6, FLASHC, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.25,
+					size_start = 0.6,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
 			},
 		},
 	},

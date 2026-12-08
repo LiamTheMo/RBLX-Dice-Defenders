@@ -46,6 +46,7 @@ function Roll.new(parent, deps)
 	local view = View.new(shell.Slots.Content)
 
 	local shown -- the Catalog / Meta fields the last render drew
+	local autoKey
 	local function starterRoll(meta)
 		local tutorial = meta and meta.Tutorial
 		return if tutorial and tutorial.Stage == "Roll" then tutorial else nil
@@ -64,6 +65,35 @@ function Roll.new(parent, deps)
 		local roll = type(catalog) == "table" and catalog.Roll
 		return if type(roll) == "table" and type(roll.MaxCount) == "number" then roll.MaxCount else 50
 	end
+	-- Auto Roll and Skip animation are saved settings (SettingsDefs tab ROLL) and only act for owners of the pass.
+	local function owns(): boolean
+		local meta = NetClient.LastMeta
+		return meta ~= nil and meta.AutoRollOwned == true
+	end
+	local function autoActive(): boolean
+		return owns() and SettingsLogic.get("autoRoll") == true
+	end
+	local function skipActive(): boolean
+		return owns() and SettingsLogic.get("skipRollAnimation") == true
+	end
+	local function autoState() -- { Owned, On, Robux } for the AUTO bar, or nil (no pass to sell or own)
+		local meta = NetClient.LastMeta
+		if meta and meta.AutoRollOwned == true then
+			return {
+				Owned = true,
+				On = SettingsLogic.get("autoRoll") == true,
+				Skip = SettingsLogic.get("skipRollAnimation") == true,
+			}
+		end
+		local o = meta and meta.AutoRollOffer
+		return if type(o) == "table" and type(o.PassId) == "number"
+			then { Owned = false, Robux = o.Robux, PassId = o.PassId }
+			else nil
+	end
+	function autoKey()
+		local a = autoState()
+		return if a then `{a.Owned}{a.On}{a.Skip}` else "-"
+	end
 	-- (pool, gems, allowed, pity count, key of those) from the latest Catalog and Meta
 	local function inputs()
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
@@ -76,7 +106,7 @@ function Roll.new(parent, deps)
 			gems,
 			allowed,
 			pity,
-			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}`
+			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}|{autoKey()}`
 	end
 	local function render()
 		local pool, gems, allowed, pity, key = inputs()
@@ -93,6 +123,7 @@ function Roll.new(parent, deps)
 				{ Count = left, Price = left * starter.RollCost, Enabled = true, Max = true },
 			})
 			view:SetVip(nil)
+			view:SetAuto(nil)
 			view:SetNotice("starter")
 			return
 		end
@@ -104,6 +135,7 @@ function Roll.new(parent, deps)
 		view:SetButtons(RollLogic.buttons(pool, gems, allowed, discount(), maxCap()))
 		local offer = vipOffer()
 		view:SetVip(if offer and allowed then { Pct = offer.Pct, Robux = offer.Robux } else nil)
+		view:SetAuto(if allowed then autoState() else nil)
 		view:SetNotice(if not allowed then "region" else nil) -- region lock shows in the chip; too few gems still shows the price (the click toasts why)
 	end
 
@@ -113,6 +145,8 @@ function Roll.new(parent, deps)
 	local pressed, pressedMax = 1, false
 	local wake -- the pending flow tick
 	local apply
+	local refused = false -- the last press failed for a real reason (not loaded, region, gems), not because a roll was still settling
+	local press -- (count, isMax) -> started?; ROLL 1 / 10 / MAX and the Auto Roll loop (declared before apply, which calls it)
 	local function endCut() -- every exit path of a cutscene (done, abort, error, timeout, stale, no station)
 		RollMusicDuck.Restore()
 		RollCutscene.Abort() -- also fades the score out
@@ -183,13 +217,44 @@ function Roll.new(parent, deps)
 				if a.abort then
 					endCut() -- watchdog
 				end
-				deps.toast(RollLogic.resultToast(a.result.Results))
-				view:SetRolling(nil)
+				view:SetRolling(nil) -- the reveal popup is the feedback: no "+N dice" toast over it
 				render()
 				local results = a.result.Results
+				local auto = autoActive()
+				local keep = auto and skipActive() -- Auto Roll + Skip animation: the popup stays, its cells are wiped and refilled
 				RollRevealView.Show(shell.Bag, results, {
-					reduced = SettingsLogic.get("reducedMotion") == true,
-					onClose = function() -- every rolled die scatters over the screen and floats into the Bag
+					reduced = SettingsLogic.get("reducedMotion") == true, -- Skip animation still pops each cell
+					auto = auto,
+					keep = keep,
+					onStop = function() -- a tap on the kept popup ends Auto Roll
+						SettingsLogic.set("autoRoll", false)
+						render()
+					end,
+					onClose = function(kept) -- every rolled die scatters over the screen and floats into the Bag
+						if auto then -- roll again; a refusal (gems, region, closed menu) ends the loop and closes a kept popup
+							local function again(tries: number) -- waits out a flow or cooldown that is still settling; only a real refusal ends it
+								if not autoActive() or not shell:IsOpen() then
+									if kept then
+										RollRevealView.Close()
+									end
+								elseif not flow:IsIdle() or cooling then
+									if tries > 0 then
+										task.delay(0.1, again, tries - 1)
+									elseif kept then
+										RollRevealView.Close()
+									end
+								elseif not press(pressed, pressedMax) then
+									if refused then
+										SettingsLogic.set("autoRoll", false) -- not enough gems / region: Auto Roll switches itself off
+										render()
+										RollRevealView.Close()
+									elseif tries > 0 then
+										task.delay(0.1, again, tries - 1) -- a press that was only blocked for the moment: try again
+									end
+								end
+							end
+							task.delay(0.1, again, 30)
+						end
 						if a.result.Pool == "Tutorial" then
 							NetClient.Report("TutorialRevealClosed")
 						end
@@ -212,13 +277,14 @@ function Roll.new(parent, deps)
 		end
 		schedule()
 	end
-	view:OnRoll(function(count, isMax)
+	function press(count, isMax)
+		refused = false
 		local blocked = flow:Blocked()
 		if blocked then
 			apply(blocked)
-			return
+			return false
 		elseif cooling then
-			return
+			return false
 		end
 		local meta = NetClient.LastMeta
 		local starter = starterRoll(meta)
@@ -226,29 +292,31 @@ function Roll.new(parent, deps)
 		if isMax and meta and pool and not starter then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
 			count = RollLogic.maxCount(pool, meta.Gems, discount(), maxCap())
 		end
+		refused = true -- every refusal from here on is a real one
 		if meta == nil or pool == nil then
 			deps.toast(REPLIES.NotLoaded)
-			return
+			return false
 		elseif starter and not isMax then
 			deps.toast("Tap ROLL MAX to roll your starter dice.")
-			return
+			return false
 		elseif not starter and meta.RollAllowed ~= true then
 			deps.toast(REPLIES.Restricted)
-			return
+			return false
 		elseif isMax and not starter and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
 			deps.toast(`Need gems for {RollLogic.MAX_MIN + 1}+ rolls`)
-			return
+			return false
 		elseif not starter and not RollLogic.canAfford(meta.Gems, RollLogic.price(pool, count, discount())) then
 			deps.toast(REPLIES.Insufficient)
-			return
+			return false
 		end
+		refused = false
 		cooling = true
 		task.delay(PRESS_COOLDOWN, function()
 			cooling = false
 		end)
 		pressed, pressedMax = count, isMax == true
-		local cut = RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
-		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true, cut)
+		local cut = not skipActive() and RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
+		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true or skipActive(), cut)
 		apply(a)
 		task.spawn(function()
 			local ok, code
@@ -259,6 +327,26 @@ function Roll.new(parent, deps)
 			end
 			apply(flow:Reply(a.gen, ok, code, os.clock()))
 		end)
+		return true
+	end
+	view:OnRoll(press)
+	view:OnAuto(function()
+		local a = autoState()
+		if a and a.Owned then
+			SettingsLogic.set("autoRoll", SettingsLogic.get("autoRoll") ~= true)
+			render()
+		elseif a then -- the server learns of the purchase from PromptGamePassPurchaseFinished and pushes AutoRollOwned
+			pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, Players.LocalPlayer, a.PassId)
+		end
+	end)
+	view:OnSkip(function()
+		local a = autoState()
+		if a and a.Owned then
+			SettingsLogic.set("skipRollAnimation", SettingsLogic.get("skipRollAnimation") ~= true)
+			render()
+		elseif a then -- no pass: the same purchase prompt as AUTO ROLL
+			pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, Players.LocalPlayer, a.PassId)
+		end
 	end)
 	view:OnVip(function()
 		local offer = vipOffer()

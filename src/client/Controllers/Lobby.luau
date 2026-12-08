@@ -357,7 +357,7 @@ local function tutorialTarget(name: string): any
 		found = ui.LobbyHud.Quests
 	elseif name == "QuestClaim" then -- the CLAIM in the open Quests menu's detail panel (First Steps is the row it starts on)
 		local steps = ui.QuestLog._shell.Bag:FindFirstChild("Row_S1", true)
-		found = steps and ui.QuestLog._shell.Bag:FindFirstChild("Action", true)
+		found = steps and ui.QuestLog._shell.Bag:FindFirstChild("Detail", true) -- the whole details panel (objective, rewards, CLAIM)
 	elseif name == "RollMax" then
 		found = ui.Roll.Shell.Bag:FindFirstChild("RollMax", true)
 	elseif name == "DuelTab" then

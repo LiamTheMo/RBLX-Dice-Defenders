@@ -4,7 +4,7 @@ local SettingsLogic =
 	require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Settings.SettingsLogic)
 
 test("registry", function()
-	expectEq(#SettingsLogic.DEFS, 19, "count")
+	expectEq(#SettingsLogic.DEFS, 21, "count")
 	local seen, perTab, real = {}, {}, {}
 	for _, def in SettingsLogic.DEFS do
 		expect(not seen[def.id], "duplicate " .. def.id)
@@ -29,6 +29,8 @@ test("registry", function()
 		musicVolume = true,
 		sfxVolume = true,
 		interfaceVolume = true,
+		autoRoll = true,
+		skipRollAnimation = true,
 	}
 	for id in want do
 		expect(real[id], "real " .. id)

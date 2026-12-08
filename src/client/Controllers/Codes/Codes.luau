@@ -32,7 +32,7 @@ function Codes.new(parent, deps)
 		end,
 		name = "Codes",
 		free = true,
-		window = { W = 540, H = 395 }, -- the Codes content (800 x 500) at 62% plus the 44 / 84 px frame: a small menu
+		window = { W = 540, H = 409 }, -- the Codes content (800 x 500) at 62% plus the 44 / 84 px frame: a small menu
 		banner = { text = "CODES" },
 	})
 	local view = View.new(shell.Slots.Content)
@@ -45,16 +45,14 @@ function Codes.new(parent, deps)
 	local msgToken = 0
 	local lockUntil = 0 -- os.clock() when the mirrored guessing lock ends (0 = none)
 	local showLock
-	local function show(text: string?, tone: string?, seconds: number?, inField: boolean?)
+	local function show(text: string?, tone: string?, seconds: number?)
 		msgToken += 1
 		local token = msgToken
-		view:SetMessage(if inField then nil else text, tone)
-		view:SetFieldText(if inField then text else nil, tone)
+		view:SetFieldText(text, tone)
 		view:SetField(FIELD_TONE[tone or ""] or "Default")
 		if seconds then
 			task.delay(seconds, function()
 				if alive and token == msgToken then
-					view:SetMessage(nil)
 					view:SetFieldText(nil)
 					view:SetField("Default")
 					showLock() -- a hint or result timer ending mid-lock hands the line back to the lock message
@@ -101,7 +99,7 @@ function Codes.new(parent, deps)
 		if CodesLogic.sanitize(code) ~= code then -- never send what the server's guard rejects
 			local r = CodesLogic.result(false, "Invalid") :: CodesLogic.Result
 			cooldownUntil = os.clock() + r.cooldown
-			show(r.text, r.tone, r.seconds, r.inField)
+			show(r.text, r.tone, r.seconds)
 			task.delay(r.cooldown + 0.05, refresh)
 			refresh()
 			return
@@ -121,7 +119,7 @@ function Codes.new(parent, deps)
 				if r.clear and box.Text == code then
 					box.Text = ""
 				end
-				show(r.text, r.tone, r.seconds, r.inField)
+				show(r.text, r.tone, r.seconds)
 				task.delay(r.cooldown + 0.05, refresh)
 			end
 			refresh()

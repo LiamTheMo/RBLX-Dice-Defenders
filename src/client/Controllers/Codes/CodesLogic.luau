@@ -33,6 +33,7 @@ end
 local FAILURES: { [string]: Result } = {
 	Invalid = result("The code is invalid!", "Error", PRESS, false, true),
 	Expired = result("That code has expired.", "Error", PRESS, false),
+	NotInGroup = result("Join the group, Like the game to redeem", "Error", PRESS, false, true),
 	AlreadyRedeemed = result("You've already claimed this code!", "Warn", PRESS, false, true),
 }
 local RATE_TEXT = "Too many tries! Wait a moment."

@@ -873,10 +873,8 @@ function RollCutscene.Start(opts)
 			rings = rings,
 		})
 		cue("Duck", 1, 0.35)
-		ContextActionService:BindActionAtPriority(Data.Skip.action, function(_, state)
-			if state == Enum.UserInputState.Begin then
-				RollCutscene.Skip()
-			end
+		-- The roll cannot be skipped by the player: the keys are only sunk so they do not move the character.
+		ContextActionService:BindActionAtPriority(Data.Skip.action, function()
 			return Enum.ContextActionResult.Sink
 		end, false, Data.Skip.priority, table.unpack(SKIP_INPUTS))
 		local player = Players.LocalPlayer

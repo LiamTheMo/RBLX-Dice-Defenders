@@ -5,6 +5,8 @@
 local ShopLogic = {}
 
 ShopLogic.VIP_ID = "VipPass" -- View item id of the VIP game pass card (not a Catalog.Shop offer)
+ShopLogic.AUTO_ID = "AutoRollPass" -- same for the Auto Roll pass
+local PASS_KEYS = { [ShopLogic.VIP_ID] = "Vip", [ShopLogic.AUTO_ID] = "AutoRoll" } -- pass card id -> data key
 
 export type Section = { Kind: string, Heading: string, Items: { any }? }
 
@@ -56,6 +58,22 @@ function ShopLogic.priceText(n: number): string
 	end
 end
 
+-- Amount with a k / M / B suffix and at most 2 decimals: 1200 -> "1.2k", 20000 -> "20k", 1234567 -> "1.23M". Floors; never negative.
+local UNITS = { { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }
+function ShopLogic.short(n: number): string
+	n = math.max(0, math.floor(n))
+	for i, unit in UNITS do
+		if n >= unit[1] then
+			local v = math.floor(n / unit[1] * 100 + 0.5) / 100
+			if v >= 1000 and i > 1 then
+				return ShopLogic.short(UNITS[i - 1][1]) -- 999,999 rounds up into the next unit
+			end
+			return (string.gsub(string.gsub(string.format("%.2f", v), "0+$", ""), "%.$", "")) .. unit[2]
+		end
+	end
+	return tostring(n)
+end
+
 -- The live inputs of one render, or nil until the Catalog (with its Shop) has arrived. `meta` and `snap` may be nil.
 function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 	if type(catalog) ~= "table" or type(catalog.Shop) ~= "table" then
@@ -70,6 +88,10 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 	local owned = type(meta) == "table" and type(meta.RollDiscountPct) == "number" and meta.RollDiscountPct > 0
 	return {
 		Vip = { Owned = owned, Offer = if type(meta) == "table" then meta.VipOffer else nil }, -- the VIP game pass (Meta)
+		AutoRoll = {
+			Owned = type(meta) == "table" and meta.AutoRollOwned == true,
+			Offer = if type(meta) == "table" then meta.AutoRollOffer else nil,
+		},
 		Catalog = catalog,
 		Offers = catalog.Shop.Offers,
 		Bought = bought,
@@ -149,7 +171,7 @@ end
 local function bullets(catalog: any, offer: any): { any }
 	local out = {}
 	for _, line in offer.Rewards do
-		local amount = ShopLogic.priceText(line.Amount)
+		local amount = ShopLogic.short(line.Amount)
 		local text
 		if line.Kind == "Gold" or line.Kind == "Gems" then
 			text = `{amount} {line.Kind}`
@@ -188,7 +210,7 @@ local function descOf(offer: any, data: any): string?
 		seconds, untilAt, what = offer.TabletPotion, data.TabletPotionUntil, "tablet drops"
 	end
 	if seconds == nil then
-		return if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then "FIRST BUY:\nDOUBLE GEMS" else nil
+		return if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then "FIRST TIME" else nil
 	end
 	local left = untilAt - os.time()
 	if left > 0 then
@@ -207,9 +229,18 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 			break
 		end
 	end
+	local name, struck = offer.Name, nil
+	local only = if #offer.Rewards == 1 then offer.Rewards[1] else nil
+	if only and (only.Kind == "Gems" or only.Kind == "Gold") then -- a currency pack: "1.2k Gems"
+		name = `{ShopLogic.short(only.Amount)} {only.Kind}`
+		if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then -- the first buy pays double: the real amount over the crossed-out normal one
+			name, struck = ShopLogic.short(only.Amount * 2), `{ShopLogic.short(only.Amount)} {only.Kind}`
+		end
+	end
 	return {
 		Id = offer.Id,
-		Name = offer.Name,
+		Name = name,
+		Struck = struck,
 		Price = offer.Price,
 		Currency = offer.Currency,
 		Art = art,
@@ -223,20 +254,26 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 	}
 end
 
--- The VIP game pass card (Id "VipPass"): Robux price, or "Owned" once the pass is held.
-function ShopLogic.vipItem(data: any): any
-	local vip = data.Vip
-	local offer = vip.Offer
+-- A game pass card (Id "VipPass" / "AutoRollPass"): Robux price, or "Owned" once the pass is held.
+function ShopLogic.passItem(data: any, id: string): any
+	local pass = data[PASS_KEYS[id]]
+	local offer = pass.Offer
+	local vip = id == ShopLogic.VIP_ID
 	return {
-		Id = ShopLogic.VIP_ID,
-		Name = "VIP",
+		Id = id,
+		Name = if vip then "VIP" else "Auto Roll",
 		Price = if offer then offer.Robux else 0,
 		Currency = "Robux",
-		Art = "VipPass",
-		Desc = `{if offer then offer.Pct else 10}% off every\nroll, forever`,
-		Label = if vip.Owned then "Owned" else nil,
-		Enabled = not vip.Owned,
+		Art = if vip then "VipPass" else "AutoRollPass",
+		Desc = if vip then `{if offer then offer.Pct else 10}% off rolls\nGain +10% more gems` else "Rolls for you,\nhands-free",
+		Label = if pass.Owned then "Owned" else nil,
+		Enabled = not pass.Owned,
 	}
+end
+
+-- The data key of a pass card id ("Vip" / "AutoRoll"), or nil for an offer id.
+function ShopLogic.passKey(id: any): string?
+	return PASS_KEYS[id]
 end
 
 function ShopLogic.sections(data: any): { Section }
@@ -246,9 +283,26 @@ function ShopLogic.sections(data: any): { Section }
 	local sections: { Section } = {}
 	for _, offer in data.Offers do
 		local heading = HEROES[offer.Id]
-		if heading then
-			table.insert(sections, { Kind = "Hero", Heading = heading, Items = { item(offer, data, true) } })
+		if heading then -- the first hero card carries the "BUNDLES" section title
+			table.insert(sections, {
+				Kind = "Hero",
+				Heading = heading,
+				Title = if #sections == 0 then "BUNDLES" else nil,
+				Items = { item(offer, data, true) },
+			})
 		end
+	end
+	local passes = {}
+	for _, id in { ShopLogic.VIP_ID, ShopLogic.AUTO_ID } do
+		local pass = data[PASS_KEYS[id]]
+		if pass.Owned or pass.Offer then
+			table.insert(passes, ShopLogic.passItem(data, id))
+		end
+	end
+	if #passes > 0 then
+		table.insert(sections, { Kind = "Cards", Heading = "GAMEPASSES", Items = passes })
+	else
+		table.insert(sections, { Kind = "Soon", Heading = "GAMEPASSES" })
 	end
 	for _, tab in TABS do
 		local cards = {}
@@ -261,17 +315,11 @@ function ShopLogic.sections(data: any): { Section }
 			table.insert(sections, { Kind = "Cards", Heading = tab[2], Items = cards })
 		end
 	end
-	local vip = data.Vip
-	if vip.Owned or vip.Offer then
-		table.insert(sections, { Kind = "Cards", Heading = "GAMEPASSES", Items = { ShopLogic.vipItem(data) } })
-	else
-		table.insert(sections, { Kind = "Soon", Heading = "GAMEPASSES" })
-	end
 	return sections
 end
 
 local function data_vip(data: any): string
-	return `{data.Vip.Owned}:{data.Vip.Offer ~= nil}`
+	return `{data.Vip.Owned}:{data.Vip.Offer ~= nil}:{data.AutoRoll.Owned}:{data.AutoRoll.Offer ~= nil}`
 end
 
 -- Changes whenever a render would look different (offers' states and their prices): the controller redraws only then.

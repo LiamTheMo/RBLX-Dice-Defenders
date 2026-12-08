@@ -87,7 +87,15 @@ local STUDY = {
 	},
 	C11 = { -- emitter-first (W-155): orb = HardGlow, star = SoftGlow + Star4 glint, sparks = Spike, marker = DashRing decal; hit variants carry _heavy / _boss
 		ids = "idle_glow fire_glow fire_motes fire_muzzle flight_orb flight_hot flight_streak hit_star hit_sparks hit_decal proc_victim_sparks merge_ring merge_stars summon_glow summon_star summon_sparks",
-		extra = "idle_motes flight_halo hit_star_in hit_embers proc_victim_glow proc_telegraph hit_star_heavy hit_star_in_heavy hit_sparks_heavy hit_embers_heavy hit_decal_heavy hit_star_boss hit_star_in_boss hit_sparks_boss hit_embers_boss hit_decal_boss",
+		extra = "hit_shock hit_shock_heavy hit_shock_boss idle_motes flight_halo hit_star_in hit_embers proc_victim_glow proc_telegraph hit_star_heavy hit_star_in_heavy hit_sparks_heavy hit_embers_heavy hit_decal_heavy hit_star_boss hit_star_in_boss hit_sparks_boss hit_embers_boss hit_decal_boss",
+		dropped = {
+			hit_star_in = "Common 3-layer cap: the fireball and shockwave carry the flash",
+			hit_star_in_heavy = "Common 3-layer cap: the fireball and shockwave carry the flash",
+			hit_star_in_boss = "Common 3-layer cap: the fireball and shockwave carry the flash",
+			hit_embers = "Common 3-layer cap: the shockwave ring took the slot",
+			hit_embers_heavy = "Common 3-layer cap: the shockwave ring took the slot",
+			hit_embers_boss = "Common 3-layer cap: the shockwave ring took the slot",
+		},
 	},
 	C06 = { -- emitter-first (W-155/W-176): the snowflake mesh is three Spike emitters, shards are Chip emitters; every study id is present
 		ids = "idle_snowflake_glow fire_core_form fire_shards_in flight_core flight_halo flight_trail hit_flash hit_snowflake hit_shards proc_slow_mark proc_badge status_slow_mark status_shards_orbit merge_ring merge_sparks summon_core summon_flakes",
@@ -529,9 +537,10 @@ local STUDY = {
 	},
 	S01 = { -- emitter-first (W-155/W-195): flames = hand-painted FxTex_S01_PaintTongueA/B/C / PaintLick / PaintBed (tongues emit_dir Top, lenses VelocityParallel, beds drift), glows = SoftGlow, rings = flat RingThin, embers = PaintSparks, smoke = PaintSmoke; ability = pierce / pre / trigger / lane (loop) / burn_end = [1-5], status start / loop / stop; hit variants carry _heavy / _boss
 		ids = "idle_heat idle_flame idle_embers idle_rim idle_light fire_gather fire_rim fire_muzzle fire_light flight_dart flight_body flight_long flight_embers flight_glow flight_light hit_flash hit_spikes hit_glow hit_embers hit_smoke hit_highlight hit_ring hit_light hit_flare hit_nudge pierce_flash pierce_spikes pierce_embers fill_arc pre_gather proc_disc proc_star proc_ring proc_embers proc_label proc_flare proc_light proc_tint proc_nudge lane_flame lane_base burnend_flames status_label status_puff loop_puff loop_embers end_puff ma_dust ma_sparks ma_flare mb_motes mb_ring mb_light mc_pillar mc_tint md_breath md_glow md_carpet md_embers summon_ring summon_flame_puff summon_core summon_embers",
-		extra = "flight_tail fire_flare idle_flame2 lane_flame2 pre_ring pre_flame burnend_puff status_flame summon_tongues pre_glow status_glow loop_glow hit_flash_heavy hit_spikes_heavy hit_glow_heavy hit_embers_heavy hit_smoke_heavy hit_ring_heavy hit_flash_boss hit_spikes_boss hit_glow_boss hit_embers_boss hit_ring_boss hit_ring2_boss st_label",
+		extra = "flight_tail fire_flare idle_flame2 pre_ring pre_flame burnend_puff status_flame summon_tongues pre_glow status_glow loop_glow hit_flash_heavy hit_spikes_heavy hit_glow_heavy hit_embers_heavy hit_smoke_heavy hit_ring_heavy hit_flash_boss hit_spikes_boss hit_glow_boss hit_embers_boss hit_ring_boss hit_ring2_boss st_label",
 		dropped = {
 			lane_core = "lane glow dropped: 24-emitter FxCore pool, 2 emitters per segment x 7",
+			lane_flame2 = "lane tongues dropped: 12 overlapping one-emitter segments make the unbroken trail",
 			lane_embers = "lane embers dropped: 24-emitter FxCore pool",
 			burnend_embers = "burn_end embers dropped: 24-emitter FxCore pool",
 			burnend_glow = "burn_end glow dropped: 24-emitter FxCore pool",

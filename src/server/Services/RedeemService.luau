@@ -19,6 +19,11 @@ local RedeemService = {}
 local sessions = {} -- player -> { limiter, lastLog }
 
 local function handleRedeem(player: Player, text: string): (boolean, string?)
+	-- Codes are for group members; checked before anything is evaluated, so it never counts as a guess.
+	local okGroup, inGroup = pcall(player.IsInGroup, player, Balance.RedeemGroupId)
+	if not (okGroup and inGroup) then
+		return false, "NotInGroup"
+	end
 	local profile = ProfileService.Get(player)
 	if profile == nil or player.Parent == nil then
 		return false, "NotLoaded"

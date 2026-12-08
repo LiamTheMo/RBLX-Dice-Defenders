@@ -1,5 +1,6 @@
 -- Shop offers (docs/_archive/MVP.md "Shop"; *tune*). Server-only: clients see the Catalog projection (ProductId included, it is no secret).
---   Id        1..16 ASCII bytes, never reused (keys Purchases)
+--   Id        1..16 ASCII bytes, never reused (keys Purchases). GemsNNN ids keep their original NNN though the packs were
+--             rebalanced 2026-12-08 (99 R$ = 1,000 Gems; ids key the first-buy bonus, so they must not change).
 --   Tab       "Featured" | "Gems" | "Gold" | "Tablets" | "Boosts" (the Shop section that lists it)
 --   Currency  "Gold" | "Gems" (Remote Buy pays it) | "Robux" (only Marketplace receipts grant it; Price is display only)
 --   Grant     Rules/Rewards bundle given on purchase
@@ -52,42 +53,42 @@ local list = {
 	offer({
 		Id = "Gems400",
 		Tab = "Gems",
-		Name = "400 Gems",
+		Name = "1k Gems",
 		FirstBonus = true,
 		Currency = "Robux",
 		Price = 99,
 		ProductId = 3738121902, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 400 },
+		Grant = { Gems = 1000 },
 	}),
 	offer({
 		Id = "Gems1200",
 		Tab = "Gems",
-		Name = "1,200 Gems",
+		Name = "3k Gems",
 		FirstBonus = true,
 		Currency = "Robux",
 		Price = 249,
 		ProductId = 3738121987, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 1200 },
+		Grant = { Gems = 3000 },
 	}),
 	offer({
 		Id = "Gems3500",
 		Tab = "Gems",
-		Name = "3,500 Gems",
+		Name = "8.8k Gems",
 		FirstBonus = true,
 		Currency = "Robux",
 		Price = 699,
 		ProductId = 3738122006, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 3500 },
+		Grant = { Gems = 8800 },
 	}),
 	offer({
 		Id = "Gems8000",
 		Tab = "Gems",
-		Name = "8,000 Gems",
+		Name = "20k Gems",
 		FirstBonus = true,
 		Currency = "Robux",
 		Price = 1499,
 		ProductId = 3738122026, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 8000 },
+		Grant = { Gems = 20000 },
 	}),
 	offer({
 		Id = "Gold5k",

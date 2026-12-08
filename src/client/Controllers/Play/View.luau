@@ -690,7 +690,7 @@ function View:_buildRight(pnl)
 		local tgap = 6
 		local inset = 3 -- the scroll frame clips the tile rims: keep them inside
 		local tw2 = math.floor((aw - 2 * inset - 2 * tgap) / 3)
-		local th = if tight then 54 else 64
+		local th = if tight then 54 else tw2 -- square tiles off phones: bigger icons
 		local cols = math.ceil(nt / 6) * 3
 		local strip = scroll(info, "Tiles", pad, y, aw, 2 * th + tgap + 2 * inset + (if cols > 3 then 6 else 0))
 		strip.ScrollingDirection = Enum.ScrollingDirection.X
@@ -699,7 +699,7 @@ function View:_buildRight(pnl)
 		strip.ZIndex = info.ZIndex + 1
 		-- Details popup (hover with a mouse, tap on a phone): lives on the panel so it floats over everything.
 		-- phones: the popup also covers the milestones column beside it, so its rows have room to stay at one size
-		local wide = L.h < 440
+		local wide = true -- everywhere: the popup spreads over the milestones column too, so a Pay row fits on one line
 		local tipX = if wide then L.midX - L.rightX + pad else pad
 		local tipOuter = if wide then L.rightX + rw - L.midX - 2 * pad else aw
 		local tip = Chrome.panel(pnl, {
@@ -723,7 +723,7 @@ function View:_buildRight(pnl)
 		local tipW = tipOuter - 20
 		local needed = 0 -- widest row of the popup being shown: the panel shrinks to it instead of leaving empty space on the right
 		local function tipRow(r, order: number, size: number)
-			local rowH = if tight then 24 else 28
+			local rowH = if tight then 30 else 38
 			-- one font size everywhere: a line too long for the popup breaks after the colon instead of shrinking
 			local text, avail = r.Text, tipW - rowH - 4
 			if measure(text, size) > avail * 0.95 then
@@ -751,19 +751,25 @@ function View:_buildRight(pnl)
 			local lines = select(2, string.gsub(text, "\n", "")) + 1
 			local top = rowH + (lines - 1) * (size + 2) -- the header (icon + text); a Pay row adds one line of skull icons below
 			-- The Pay icons start at the popup's left edge and wrap onto another line when a row is too wide for it.
+			-- A Pay row puts its skull icons on the header's line, after the text; they wrap under it only when the popup is full.
 			local isz = rowH - 2
-			local placed, px, py = {}, 0, 0
+			local textW = 0
+			for _, line in wrapped do
+				textW = math.max(textW, measure(line, size))
+			end
+			local startX = rowH + 4 + math.ceil(textW) + 16
+			local placed, px, py = {}, startX, 0
 			for _, seg in r.Pay or {} do
 				local w = math.ceil(measure(seg.Text, size)) + 4
 				local need = isz + 2 + w
-				if px > 0 and px + need > tipW then
-					px, py = 0, py + rowH
+				if px > startX and px + need > tipW then
+					px, py = rowH + 4, py + rowH
 				end
 				table.insert(placed, { seg = seg, x = px, y = py, w = w })
-				px += need + 10
-				needed = math.max(needed, px - 10)
+				px += need + 12
+				needed = math.max(needed, px - 12)
 			end
-			local rh = top + (if r.Pay then py + rowH else 0)
+			local rh = if r.Pay then math.max(top, py + rowH) else top
 			local row = make("Frame", {
 				Name = "Row",
 				BackgroundTransparency = 1,
@@ -802,7 +808,7 @@ function View:_buildRight(pnl)
 					Image = ICON[p.seg.Icon] or "",
 					ScaleType = Enum.ScaleType.Fit,
 					Size = UDim2.fromOffset(isz, isz),
-					Position = UDim2.fromOffset(p.x, top + 1 + p.y),
+					Position = UDim2.fromOffset(p.x, 1 + p.y),
 					ZIndex = tip.ZIndex + 2,
 				}, row)
 				label(row, {
@@ -813,7 +819,7 @@ function View:_buildRight(pnl)
 					Fixed = true,
 					AX = 0,
 					X = p.x + isz + 2,
-					Y = top + p.y + rowH / 2,
+					Y = p.y + rowH / 2,
 					W = p.w,
 					Stroke = 2,
 					Z = tip.ZIndex + 2,
@@ -833,11 +839,11 @@ function View:_buildRight(pnl)
 				end
 			end
 			list.Parent = tip
-			needed = measure(t.Tip.Title, 16)
+			needed = measure(t.Tip.Title, 22)
 			label(tip, {
 				Name = "Title",
 				Text = t.Tip.Title,
-				Size = 16,
+				Size = 22,
 				Min = 9,
 				AX = 0,
 				X = 0,
@@ -847,7 +853,7 @@ function View:_buildRight(pnl)
 				Stroke = 2,
 			}).LayoutOrder =
 				0
-			local size = 15
+			local size = 21
 			for n, r in t.Tip.Rows do
 				tipRow(r, n, size)
 			end

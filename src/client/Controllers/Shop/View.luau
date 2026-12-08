@@ -44,6 +44,7 @@ local Q = QuestSprites
 local ART = { -- product art per ShopLogic ART key
 	HeroArt = ShopSprites.HeroArt,
 	VipPass = ShopSprites.VipPass,
+	AutoRollPass = ShopSprites.AutoRollPass,
 	Potion = Q.Potion,
 	RollPotion = BagSprites.PotionRoll,
 	TabletPotion = BagSprites.PotionTablet,
@@ -65,7 +66,8 @@ local ART = { -- product art per ShopLogic ART key
 	RandomDieMythic = BagSprites.RandomDieMythic,
 	RandomDieSecret = BagSprites.RandomDieSecret,
 }
-local BULLET = { Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, RollPotion = BagSprites.PotionRoll, Chest = Q.IconChest }
+local BULLET =
+	{ Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, RollPotion = BagSprites.PotionRoll, Chest = Q.IconChest }
 local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle1, -0.85, -0.6, 20 },
 	{ Q.Sparkle2, 0.85, -0.65, 20 },
@@ -250,7 +252,7 @@ local function priceButton(
 	if iw > 0 then
 		pic(btn, ref, x0 + iw / 2, h / 2, iw, icon, z + 1, "CurrencyIcon")
 	end
-	btn:SetAttribute("Enabled", item.Enabled ~= false)
+	Parts.setButton(btn, { Enabled = item.Enabled ~= false }) -- also redraws now: the dim must not wait for a hover
 	return btn
 end
 
@@ -297,6 +299,7 @@ function View:_drawHero(L, item, y: number)
 		ZIndex = 24,
 		Radius = 18,
 	})
+	panel.ClipsDescendants = true -- the glow stays inside the bundle frame
 	local cy = HERO_H / 2
 	local artCx = 242 * fx
 	for _, g in { { 0, 330 }, { 0, 250 } } do -- warm glow behind the art, kept inside the panel
@@ -539,6 +542,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 		Radius = 16,
 	})
 	panel:SetAttribute("OfferId", item.Id)
+	panel.ClipsDescendants = true -- the glow stays inside the card frame
 	local artZone = (if pack then 129 else 162) * fx -- the pill and text column start here (mockup card x 129 / 162)
 	local colCx = artZone + (w - (if pack then 8 else 15) - artZone) / 2
 	local artCx = artZone / 2 + 2
@@ -560,20 +564,47 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	end
 	sparkles(panel, artCx, cy, aw, ah, 27)
 	local role = if pack then ROLE.pack else ROLE.name
-	local nameY = if pack then 24 else 25
-	label(
-		panel,
-		"Name",
-		if pack then item.Name else string.upper(item.Name),
-		role,
-		if pack then L.packSize else L.nameSize,
-		colCx,
-		nameY,
-		w - artZone + 12 * fx,
-		29
-	)
+	local nameY = if item.Struck then 20 else if pack then 24 else 25
+	local nameText = if pack then item.Name else string.upper(item.Name)
+	local nameSize = if pack then L.packSize else L.nameSize
+	local nameCx, nameW = colCx, w - artZone + 12 * fx
+	local firstTag = item.Struck ~= nil and item.Desc == "FIRST TIME" -- first-buy pack: the tag sits left of the new amount, on its row
+	if firstTag then -- the new amount sits right over the crossed-out one ("3k Gems" is centred below); FIRST TIME fills the room on its left
+		local amountW = Parts.measure(nameText, nameSize)
+		local oldW = Parts.measure(string.match(item.Struck, "^%S+") or item.Struck, nameSize)
+		local oldLeft = colCx - Parts.measure(item.Struck, nameSize) / 2
+		nameCx, nameW = oldLeft + oldW / 2, amountW + 8
+		local tagRight = nameCx - amountW / 2 - 8
+		local tagSize = Parts.fitSize("FIRST TIME", tagRight - (artZone + 2), nameSize, 11) -- the name's font, shrunk only to clear the art
+		local tagW = Parts.measure("FIRST TIME", tagSize)
+		label(panel, "Desc1", "FIRST TIME", role, tagSize, tagRight - tagW / 2, nameY, tagW + 8, 29)
+	end
+	label(panel, "Name", nameText, role, nameSize, nameCx, nameY, nameW, 29)
+	if item.Struck then -- first time: the real (doubled) amount above, the normal amount crossed out in red under it
+		local struck = label(panel, "Struck", item.Struck, role, L.packSize, colCx, 43, w - artZone + 12 * fx, 29)
+		struck.TextColor3 = Color3.new(1, 1, 1)
+		struck.RichText = true -- the crossed-out amount stays grey, the currency word is white
+		local amount, word = string.match(item.Struck, "^(%S+)%s+(.+)$")
+		if amount then
+			struck.Text = `<font color="#BEBEC6">{amount}</font> {word}`
+		end
+		-- the line crosses only the amount ("1k"), not the currency word; the text is centred, so offset from its left edge
+		local full = Parts.measure(item.Struck, struck.TextSize)
+		local tw = Parts.measure(string.match(item.Struck, "^%S+") or item.Struck, struck.TextSize) + 8
+		local slash = make("Frame", {
+			Name = "Cross",
+			BackgroundColor3 = Color3.fromRGB(255, 52, 52),
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(round(colCx - full / 2 + (tw - 8) / 2), 43),
+			Size = UDim2.fromOffset(round(tw), 4),
+			Rotation = -14,
+			ZIndex = 30,
+		}, panel)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, slash)
+	end
 	for n, line in string.split(item.Desc or "", "\n") do -- the Catalog gives no description today; the mockup's two lines at y 57 / 77
-		if line ~= "" then
+		if line ~= "" and not firstTag then
 			label(
 				panel,
 				"Desc" .. n,
@@ -581,7 +612,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 				ROLE.bullet,
 				20,
 				colCx,
-				(if pack then 47 else 57) + (n - 1) * 19,
+				(if item.Struck then 64 elseif pack then 47 else 57) + (n - 1) * 19,
 				w - artZone,
 				29
 			)
@@ -706,12 +737,13 @@ function View:_build()
 	L.priceSize = roleSize(ROLE.price, all, 118 * fx - 16 - L.cardIcon * 1.3, k)
 	local y = 4
 	for _, sec in sections do
-		if sec.Kind ~= "Hero" and sec.Kind ~= "Loading" then
-			local titleSize = roleSize(ROLE.name, { sec.Heading }, L.rowW - 12, k)
+		local head = if sec.Kind == "Hero" then sec.Title elseif sec.Kind ~= "Loading" then sec.Heading else nil
+		if head then
+			local titleSize = roleSize(ROLE.name, { head }, L.rowW - 12, k)
 			label(
 				self._canvas,
-				"Section_" .. sec.Heading,
-				sec.Heading,
+				"Section_" .. head,
+				head,
 				ROLE.name,
 				titleSize,
 				L.x0 + 4,

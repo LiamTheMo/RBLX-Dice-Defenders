@@ -69,15 +69,16 @@ function Shop.new(parent, deps)
 			return
 		end
 		local d = data()
-		if offerId == ShopLogic.VIP_ID then -- the VIP game pass: the server learns of the purchase from PromptGamePassPurchaseFinished
+		local passKey = ShopLogic.passKey(offerId)
+		if passKey then -- a game pass (VIP / Auto Roll): the server learns of the purchase from PromptGamePassPurchaseFinished
 			task.delay(PRESS_COOLDOWN, flight.finish)
-			local vip = d and d.Vip
-			if vip and vip.Offer then
+			local pass = d and d[passKey]
+			if pass and pass.Offer then
 				pcall(
 					MarketplaceService.PromptGamePassPurchase,
 					MarketplaceService,
 					Players.LocalPlayer,
-					vip.Offer.PassId
+					pass.Offer.PassId
 				)
 			else
 				deps.toast("Already owned")

@@ -216,7 +216,7 @@ function Quests.SettleRun(
 	kills: any,
 	now: any,
 	deck: { string }?,
-	gemBonus: number?, -- e.g. 0.15 for +15% run gems
+	gemBonus: number?, -- fraction of extra run gems, e.g. 0.25 for +25% (rounded up)
 	drops: { [string]: number }?, -- the tablets already rolled wave by wave (none = a table, even empty); nil rolls them here
 	dieDrops: { [string]: number }? -- boss Mythics rolled wave by wave
 ): (boolean, any)
@@ -236,7 +236,7 @@ function Quests.SettleRun(
 		return false, "AlreadyGranted"
 	end
 	local gold, xp = Formulas.RewardGold(waves), Formulas.RewardXp(waves)
-	local gems = math.floor(Formulas.RewardGems(waves) * (1 + (gemBonus or 0)))
+	local gems = Formulas.BonusGems(Formulas.RewardGems(waves), math.floor((gemBonus or 0) * 100 + 0.5))
 	local bundle = {
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,

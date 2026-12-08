@@ -86,7 +86,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(order, "|"),
-		"STARTER PACK|MYTHIC BUNDLE|GEMS|GOLD|DICE TABLETS|BOOSTS|GAMEPASSES",
+		"STARTER PACK|MYTHIC BUNDLE|GAMEPASSES|GEMS|GOLD|DICE TABLETS|BOOSTS",
 		"one page, in order"
 	)
 	local hero = (section(s, "STARTER PACK").Items :: { any })[1]
@@ -95,7 +95,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	for _, b in hero.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
-	expectEq(table.concat(text, "|"), "Coin:2,000 Gold|Gem:1,200 Gems|Dice3:1 Gravity Die|RollPotion:30 min Roll Potion", "bullets from the Catalog")
+	expectEq(table.concat(text, "|"), "Coin:2k Gold|Gem:1.2k Gems|Dice3:1 Gravity Die|RollPotion:30 min Roll Potion", "bullets from the Catalog")
 	local leg = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
 	expect(leg.Id == "MythBundle" and leg.Price == 499 and leg.Currency == "Robux", "Mythic bundle offer")
 	text = {}
@@ -247,7 +247,7 @@ test("GAMEPASSES: the VIP card shows its Robux price, then Owned; no offer and n
 	local card = sale.Items[1]
 	expect(sale.Kind == "Cards" and card.Id == ShopLogic.VIP_ID and card.Name == "VIP", "a VIP card")
 	expect(card.Price == 299 and card.Currency == "Robux" and card.Enabled and card.Label == nil, "299 Robux, buyable")
-	expectEq(card.Desc, "10% off every\nroll, forever", "perk text")
+	expectEq(card.Desc, "10% off rolls\nGain +10% more gems", "perk text")
 	expectEq(d.Vip.Offer.PassId, 7, "the press reads the pass id")
 	local owned = gamepasses({ Gems = 0, Purchases = {}, RollDiscountPct = 10 })
 	local o = owned.Items[1]
@@ -273,6 +273,8 @@ test("tablet offers show their real tablet; a pack of several is a pile; first-b
 	local bundle = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
 	expect(bundle.Art == "TabletMythic", "the Mythic Bundle shows a Mythic Tablet")
 	local gems = section(s, "GEMS").Items :: { any }
-	expectEq(find(gems, "Gems1200").Desc, "FIRST BUY:\nDOUBLE GEMS", "an unbought pack")
+	expectEq(find(gems, "Gems1200").Desc, "FIRST TIME", "an unbought pack")
+	expectEq(find(gems, "Gems1200").Name, "6k", "the real (doubled) amount, no currency word")
+	expectEq(find(gems, "Gems1200").Struck, "3k Gems", "the normal amount, crossed out")
 	expectEq(find(gems, "Gems400").Desc, nil, "a pack already bought once")
 end)

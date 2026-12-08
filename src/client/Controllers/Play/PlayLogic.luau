@@ -298,7 +298,7 @@ end
 
 -- "Wave 20+ · 0.15% +0.005%/wave · max 3%": the start chance, its growth per wave and the cap.
 local function chanceText(d: any, boss: string?): string
-	local when = if boss then `On {boss} wave clear` else `Wave {d.From}+`
+	local when = if boss then `{boss} wave` else `Wave {d.From}+`
 	return `{when}: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
 end
 

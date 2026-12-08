@@ -542,6 +542,51 @@ local function build()
 		UiKit.feel(gearImage, gearScale, mode, true)
 	end)
 
+	-- Gem bonus badge under the flag: a gem with "+N%" at its top right; hover / tap lists where the bonus comes from.
+	local bonus = make("TextButton", {
+		Name = "GemBonus",
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		Visible = false,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -12),
+		Size = UDim2.fromOffset(64, 64),
+	}, ui.Root)
+	make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = Sprites.Gem,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromOffset(44, 44),
+	}, bonus)
+	local bonusPct = text(bonus, { Position = UDim2.new(1, -2, 0, 8), TextColor3 = Color3.fromRGB(120, 255, 130) }, 24, 60)
+	bonusPct.AnchorPoint = Vector2.new(1, 0.5)
+	bonusPct.TextXAlignment = Enum.TextXAlignment.Right
+	local bonusTip = text(ui.Root, {
+		Visible = false,
+		ZIndex = 50,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		TextWrapped = true,
+	}, 22, 300)
+	bonusTip.AnchorPoint = Vector2.new(0, 1)
+	bonusTip.Position = UDim2.new(0, 84, 1, -12) -- right of the badge
+	ui.GemBonus = { Hit = bonus, Pct = bonusPct, Tip = bonusTip }
+	local function showTip(on: boolean)
+		bonusTip.Visible = on
+	end
+	bonus.MouseEnter:Connect(function()
+		showTip(true)
+	end)
+	bonus.MouseLeave:Connect(function()
+		showTip(false)
+	end)
+	bonus.Activated:Connect(function() -- touch has no hover
+		showTip(not bonusTip.Visible)
+	end)
+
 	-- Confirm dialog: backdrop (tap = cancel) over the whole HUD; Cancel holds the default focus.
 	ui.Confirm = make("TextButton", {
 		Name = "SurrenderConfirm",
@@ -971,6 +1016,20 @@ local function render(snap)
 		closeConfirm()
 	end
 	paintSurrender()
+	local gb = snap.GemBonus
+	local gbShow = vis.Bar and type(gb) == "table" and type(gb.Total) == "number" and gb.Total > 0
+	ui.GemBonus.Hit.Visible = gbShow
+	if gbShow then
+		ui.GemBonus.Pct.Text = `+{gb.Total}%`
+		local lines = {}
+		for _, src in gb.Sources do
+			table.insert(lines, `{src.Name}: +{src.Pct}%`)
+		end
+		ui.GemBonus.Tip.Text = table.concat(lines, "\n")
+		ui.GemBonus.Tip.Size = UDim2.fromOffset(300, 30 * #lines)
+	else
+		ui.GemBonus.Tip.Visible = false
+	end
 	if duel.Show then
 		ui.Opponent.Text = duel.Name
 		ui.OppLives.Text = tostring(duel.Lives)

@@ -96,7 +96,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local starter = ShopConfig.ById.Starter
 	expect(starter.Limit == 1 and starter.Grant.Gems == 1200 and starter.Grant.Gold == 2000, "Starter bundle")
 	expect(starter.Grant.Dice.E03 == 1, "Starter grants one E03 (Gravity)")
-	expect(ShopConfig.ById.Gems3500.Grant.Gems == 3500, "gem pack grants its Gems")
+	expect(ShopConfig.ById.Gems3500.Grant.Gems == 8800, "gem pack grants its Gems")
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
 	local leg = ShopConfig.ById.MythBundle
 	expect(leg.RandomDie == "Mythic" and leg.Grant.Items.TabletMythic == 3, "Mythic bundle")
@@ -190,8 +190,8 @@ test("receipts: a new PurchaseId grants once; the same id twice grants once", fu
 	expect(
 		Shop.Process(packs, ShopConfig.ById.Gems400, "a", io) == "PurchaseGranted"
 			and Shop.Process(packs, ShopConfig.ById.Gems400, "b", io) == "PurchaseGranted"
-			and packs.Gems == 1200,
-		"two distinct purchases of an unlimited pack both pay (the first one doubled: 800 + 400)"
+			and packs.Gems == 3000,
+		"two distinct purchases of an unlimited pack both pay (the first one doubled: 2000 + 1000)"
 	)
 end)
 
@@ -214,9 +214,9 @@ test("receipts: a failed save is NotProcessedYet and the retry does not grant ag
 	local p = profile(0, 0)
 	local io, log = newIo({ false, true })
 	expectEq(Shop.Process(p, pack, "r1", io), "NotProcessedYet", "save failed")
-	expect(p.Gems == 2400, "the grant (doubled, first buy) is on the profile, so an autosave cannot lose it")
+	expect(p.Gems == 6000, "the grant (doubled, first buy) is on the profile, so an autosave cannot lose it")
 	expectEq(Shop.Process(p, pack, "r1", io), "PurchaseGranted", "retry saves")
-	expect(p.Gems == 2400 and #p.Receipts == 1, "granted exactly once")
+	expect(p.Gems == 6000 and #p.Receipts == 1, "granted exactly once")
 	expectEq(log.saves, 2, "saved on each attempt")
 	expectEq(log.changed, 1, "changed on the grant only")
 end)
@@ -271,12 +271,12 @@ test("FirstBonus: the first purchase of a gem pack pays double Gems, later ones 
 	local p = profile(0, 0)
 	local io = newIo({ true })
 	Shop.Process(p, pack, "a", io)
-	expectEq(p.Gems, 2400, "first: 2 x 1,200")
+	expectEq(p.Gems, 6000, "first: 2 x 3,000")
 	expectEq(p.Purchases.Gems1200, 1, "counted")
 	Shop.Process(p, pack, "b", io)
-	expectEq(p.Gems, 3600, "second: 1,200")
+	expectEq(p.Gems, 9000, "second: 3,000")
 	Shop.Process(p, ShopConfig.ById.Gems400, "c", io)
-	expectEq(p.Gems, 4400, "another pack has its own first purchase")
+	expectEq(p.Gems, 11000, "another pack has its own first purchase")
 	expectEq(p.Purchases.Gems1200, 1, "the counter stays at 1")
 end)
 

@@ -1,8 +1,8 @@
--- Codes view: gift with sparkles and HUD-gem decoration, heading, code field, REDEEM and a result strip (shown only with a message),
+-- Codes view: possible-rewards cells, requirement line, heading, code field, REDEEM; every result shows in the code field itself,
 -- drawn in the shared shell's Content slot (the same window as every menu). Visual only: the controller owns focus, sanitising, the
 -- button state machine and the keyboard lift. Design px of the Full content box (1068 x 582, window origin + (22, 64)) under one
 -- UIScale, so phones shrink it uniformly with the window; the numbers are measured on codes-revised.png (slot = mockup - (302, 150)).
--- View.new(slot) -> .Box (TextBox) .Button (ImageButton) .Hit (its >= 44 real px TextButton) :SetButton(mode) :SetMessage(text?, tone?)
+-- View.new(slot) -> .Box (TextBox) .Button (ImageButton) .Hit (its >= 44 real px TextButton) :SetButton(mode)
 -- :SetField(tone) :Destroy()
 -- mode "Disabled" | "Ready" | "Waiting" | "Cooldown"; tone "Info" | "Error" | "Success"; field tone "Default" | "Error" | "Success".
 
@@ -10,18 +10,18 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local CodesSprites = require(script.Parent.CodesSprites)
-local Shared = require(script.Parent.Parent.SharedSprites)
+local HudSprites = require(script.Parent.Parent.Sprites)
+local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
 
-local TextService = game:GetService("TextService")
 
 local make = UiKit.make
 
-local W, H = 800, 500 -- content box: the widest piece (strip 785) plus a small margin; everything is centred on W / 2
+local W, H = 800, 520 -- content box: the widest piece plus a small margin; everything is centred on W / 2
 local CX = W / 2
 local Z = 22 -- the shell's Content slot
 local MIN_HIT = 44 -- real px
-local CAPTION = "Enter a code for rewards!"
-local DEFAULT_STATUS = "Enter a valid code to receive free rewards!"
+local CAPTION = "POSSIBLE REWARDS"
+local REQUIRE = "Like the game and Join Group to redeem"
 local TONE = {
 	Info = UiKit.WHITE,
 	Error = Color3.fromRGB(255, 99, 99),
@@ -33,36 +33,38 @@ local FIELD_TONE = { Default = FIELD_RIM, Error = TONE.Error, Success = TONE.Suc
 local FREDOKA = "rbxasset://fonts/families/FredokaOne.json"
 local PLACEHOLDER_FONT = Font.new(FREDOKA, Enum.FontWeight.Regular, Enum.FontStyle.Italic)
 local TEXT_FONT = Font.new(FREDOKA, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-local TEXT_SIZE, TEXT_MIN = 47, 24 -- typed codes shrink to fit, then clip
+local TEXT_MIN = 24 -- typed codes shrink to fit, then clip
 local FIELD_W, FIELD_H = 721, 67 -- frame; the 4 px rim draws outside it: ink 729 x 75
 local TEXT_PAD = 60 -- field edge to the placeholder / text start (mockup x 535)
-local STRIP_W, STRIP_H = 785, 78
-local STATUS_W = STRIP_W - 167 - 24
+local NOTE_PAD = 8 -- right padding of a result line (it starts where the hint does)
+-- One size for every line in the field (hint, typed code, results): what "You've already claimed this code!" fits to.
+local TEXT_SIZE = Parts.fitSize("You've already claimed this code!", (FIELD_W - 2 * TEXT_PAD) * 0.95, 47, TEXT_MIN)
 local BTN_W, BTN_H = 330, 100 -- the pill ink is 90 of the box height (81 measured at 90)
 local LABEL_W = 218 -- the mockup's REDEEM label width
 
--- Whole sheet assets at native aspect (ids in CodesSprites; Size = export px, from manifest.json).
-local SIZE = {
-	Gift = Vector2.new(248, 234),
-	Sparkle = Vector2.new(136, 150),
-	InfoBadge = Vector2.new(106, 108),
-	ShardBlue = Vector2.new(119, 202),
-	ShardPurple = Vector2.new(106, 185),
-}
-local ART = {}
-for name, size in SIZE do
-	ART[name] = { Image = CodesSprites[name].Image, Size = size }
+-- The reward cells: { frames } each { sprite, rarity? (default Common) }; cells with several frames cycle through them every CYCLE_SECONDS.
+local RARITIES = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+local function byRarity(spriteKey: string)
+	local frames = {}
+	for _, r in RARITIES do
+		local sprite = BagSprites[spriteKey .. r]
+		if sprite then
+			table.insert(frames, { sprite, r })
+		end
+	end
+	return frames
 end
--- Crystals around the gift (decoration, not currency): left side { name, art, centre x, centre y, height, rotation }; mirrored right.
-local SHARDS = {
-	{ "Blue", "ShardBlue", 388, 122, 98, -12 },
-	{ "Purple", "ShardPurple", 433, 138, 80, 8 },
-	{ "Small", "ShardPurple", 358, 153, 58, -60 },
+local ONE = Vector2.new(1, 1)
+local REWARDS = {
+	{ { { Image = HudSprites.Gem, Size = ONE } } },
+	{ { { Image = HudSprites.Coin, Size = ONE } } },
+	byRarity("RandomDie"),
+	byRarity("MatTablet"),
+	{ { BagSprites.PotionRoll }, { BagSprites.PotionTablet } },
 }
-local CAPTION_SIZE = Parts.fitSize(CAPTION, 631, 100, 20)
-local STATUS_FONT = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.SemiBold)
-local STATUS_REF_W = 567 -- the mockup line is 545 wide; built ink measured 4% small
-local BADGE = { Info = ART.InfoBadge, Success = Shared.Check, Error = Shared.Close, Warn = ART.InfoBadge }
+local CELL, CELL_GAP, CELL_ICON = 146, 17, 116
+local CYCLE_SECONDS = 1.6
+local CAPTION_SIZE = Parts.fitSize(CAPTION, 420, 100, 20)
 
 local View = {}
 View.__index = View
@@ -81,13 +83,6 @@ local function art(parent, sprite, name: string, cx: number, cy: number, w: numb
 	}, parent)
 end
 
--- TextSize at which `text` is `width` design px wide in the status font (never above 32 x the default's ratio when asked for a cap).
-local function statusFit(text: string, width: number, probe: number): number
-	local params = Instance.new("GetTextBoundsParams")
-	params.Font, params.Size, params.Text = STATUS_FONT, probe, text
-	return math.max(14, math.floor(probe * width / math.max(TextService:GetTextBoundsAsync(params).X, 1)))
-end
-
 function View.new(slot)
 	local self = setmetatable({}, View)
 	local conns = {}
@@ -101,47 +96,89 @@ function View.new(slot)
 	}, slot)
 	local scale = make("UIScale", {}, root)
 
-	-- Decoration: sparkles and crystal shards either side, tucked behind the gift.
-	local crystals = make("Frame", {
-		Name = "Crystals",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(W, H),
-		ZIndex = Z + 1,
-	}, root)
-	for sgn = -1, 1, 2 do
-		art(root, ART.Sparkle, "Sparkle", CX + sgn * 117, 53, 54, Z + 1)
-		for _, g in SHARDS do
-			local sprite = ART[g[2]]
-			local shard = art(
-				crystals,
-				sprite,
-				(if sgn < 0 then "Left" else "Right") .. g[1],
-				if sgn < 0 then g[3] else W - g[3],
-				g[4],
-				g[5] * sprite.Size.X / sprite.Size.Y,
-				Z + 1
-			)
-			shard.Rotation = -sgn * g[6]
-		end
-	end
-	art(root, ART.Gift, "Gift", CX, 112, 170, Z + 3)
-
-	local caption = Parts.text(root, {
-		Name = "Caption",
+	-- Possible rewards: a heading and a row of cells, one icon each.
+	Parts.text(root, {
+		Name = "RewardsTitle",
 		Text = CAPTION,
-		TextSize = CAPTION_SIZE, -- width matches the mockup (TextSize is line height)
+		TextSize = CAPTION_SIZE,
 		TextTruncate = Enum.TextTruncate.None,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CX, 218),
-		Size = UDim2.fromOffset(760, math.ceil(CAPTION_SIZE * 1.25)), -- the box holds the line height
+		Position = UDim2.fromOffset(CX, 30),
+		Size = UDim2.fromOffset(math.min(560, math.ceil(Parts.measure(CAPTION, CAPTION_SIZE)) + 6), math.ceil(CAPTION_SIZE * 1.05)), -- tight box, as the Daily menu's text
 		ZIndex = Z + 3,
 	}, 4)
+	local x0 = (W - (#REWARDS * CELL + (#REWARDS - 1) * CELL_GAP)) / 2
+	local cycling = {} -- { frames, index, set }
+	for i, frames in REWARDS do
+		local cell = make("Frame", {
+			Name = "Reward" .. i,
+			BackgroundColor3 = Color3.fromRGB(47, 47, 50),
+			Position = UDim2.fromOffset(x0 + (i - 1) * (CELL + CELL_GAP), 58),
+			Size = UDim2.fromOffset(CELL, CELL),
+			ZIndex = Z + 1,
+		}, root)
+		-- The Bag card face: rarity-tinted dark gradient and a rarity rim.
+		cell.BackgroundColor3 = Color3.new(1, 1, 1)
+		make("UICorner", { CornerRadius = UDim.new(0, 18) }, cell)
+		local fill = make("UIGradient", { Rotation = 90 }, cell)
+		local rim = Chrome.stroke(cell, FIELD_RIM, 3)
+		local icon = art(cell, frames[1][1], "Icon", CELL / 2, CELL / 2, CELL_ICON, Z + 2)
+		local entry = { frames = frames, index = 1 }
+		local function setFrame(f)
+			icon.Image = f[1].Image
+			icon.Size = UDim2.fromOffset(CELL_ICON, CELL_ICON * f[1].Size.Y / f[1].Size.X)
+			local tone = Parts.Tone[f[2] or "Common"]
+			local base = tone:Lerp(Color3.new(0, 0, 0), 0.7)
+			fill.Color = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.06), base:Lerp(Color3.new(0, 0, 0), 0.25))
+			rim.Color = tone:Lerp(Color3.new(1, 1, 1), 0.15)
+		end
+		entry.set = setFrame
+		setFrame(frames[1])
+		if #frames > 1 then
+			table.insert(cycling, entry)
+		end
+	end
+	local alive = true
+	task.spawn(function()
+		while alive do
+			task.wait(CYCLE_SECONDS)
+			for _, e in cycling do
+				e.index = e.index % #e.frames + 1
+				e.set(e.frames[e.index])
+			end
+		end
+	end)
+	table.insert(conns, { Disconnect = function() alive = false end })
+
+	-- Requirement line : thumb and group icons around the text.
+	local caption = make("Frame", {
+		Name = "Caption",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(CX, 258),
+		Size = UDim2.fromOffset(W, 60),
+		ZIndex = Z + 3,
+	}, root)
+	local reqSize = Parts.fitSize(REQUIRE, 600, 100, 16)
+	Parts.text(caption, {
+		Name = "Text",
+		Text = REQUIRE,
+		TextSize = reqSize,
+		TextTruncate = Enum.TextTruncate.None,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(CX, 30),
+		Size = UDim2.fromOffset(math.min(620, math.ceil(Parts.measure(REQUIRE, reqSize)) + 6), math.ceil(reqSize * 1.05)),
+		ZIndex = Z + 3,
+	}, 3)
+	for i, sprite in { CodesSprites.Like, CodesSprites.Community } do -- like / group
+		art(caption, { Image = sprite.Image, Size = ONE }, "Icon" .. i, if i == 1 then 40 else W - 40, 30, 64, Z + 3)
+	end
 
 	-- Field: code-drawn (Chrome), fill (47,47,50), 4 px lilac rim. The TextBox spans the field (a tap anywhere focuses), padded to the
 	-- text area, and grows to >= 44 real px tall on phones.
 	local field = Chrome.panel(root, {
 		Name = "Field",
-		Position = UDim2.fromOffset((W - FIELD_W) / 2, 275),
+		Position = UDim2.fromOffset((W - FIELD_W) / 2, 324),
 		Size = UDim2.fromOffset(FIELD_W, FIELD_H),
 		BackgroundColor3 = Color3.fromRGB(47, 47, 50),
 		NoGradient = true,
@@ -187,8 +224,8 @@ function View.new(slot)
 		Size = UDim2.fromOffset(FIELD_W, FIELD_H),
 		ZIndex = Z + 3,
 	}, field)
-	make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_PAD), PaddingRight = UDim.new(0, TEXT_PAD) }, note)
-	self._note, self._noteW = note, textW
+	make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_PAD), PaddingRight = UDim.new(0, NOTE_PAD) }, note)
+	self._note, self._noteW = note, FIELD_W - TEXT_PAD - NOTE_PAD
 	-- Unfocused overflow ends in "..."; while typing the box clips and follows the cursor instead (AtEnd would hide the caret's end).
 	table.insert(
 		conns,
@@ -219,7 +256,7 @@ function View.new(slot)
 		TextSize = Parts.fitSize("REDEEM", LABEL_W, 90, 20),
 		Size = UDim2.fromOffset(BTN_W, BTN_H),
 	})
-	button.AnchorPoint, button.Position, button.ZIndex = Vector2.new(0.5, 0), UDim2.fromOffset(CX, 378), Z + 1
+	button.AnchorPoint, button.Position, button.ZIndex = Vector2.new(0.5, 0), UDim2.fromOffset(CX, 424), Z + 1
 	local label = button.Label
 	label.TextTruncate = Enum.TextTruncate.None
 	label.ZIndex = Z + 2
@@ -238,45 +275,6 @@ function View.new(slot)
 		button:SetAttribute("DebugState", if state == "Normal" then nil else state)
 	end)
 
-	-- Info strip: Chrome strip, badge, divider, live status text.
-	local strip = Chrome.strip(root, {
-		Name = "Strip",
-		Position = UDim2.fromOffset((W - STRIP_W) / 2, 179), -- over the caption: a result replaces it, so no empty strip room below
-		Size = UDim2.fromOffset(STRIP_W, STRIP_H),
-		BackgroundColor3 = Color3.fromRGB(50, 50, 53),
-		NoGradient = true,
-		Radius = 16,
-		Rim = 3,
-		ZIndex = Z + 5,
-	})
-	strip:FindFirstChildOfClass("UIStroke").Color = Color3.fromRGB(200, 198, 201)
-	local badge = art(strip, ART.InfoBadge, "Badge", 92, STRIP_H / 2, 44, Z + 6)
-	Chrome.divider(strip, {
-		Name = "Divider",
-		BackgroundColor3 = Color3.fromRGB(245, 245, 246),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(140, STRIP_H / 2),
-		Size = UDim2.fromOffset(2, 42),
-		ZIndex = Z + 6,
-	})
-	local status = make("TextLabel", {
-		Name = "Status",
-		BackgroundTransparency = 1,
-		Text = DEFAULT_STATUS,
-		FontFace = STATUS_FONT,
-		TextColor3 = TONE.Info,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.None,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromOffset(167, STRIP_H / 2),
-		Size = UDim2.fromOffset(STATUS_W, 30),
-		ZIndex = Z + 6,
-	}, strip)
-	-- Status size: the default line is STATUS_REF_W wide (TextSize is line height, so measure instead of guessing).
-	local statusSize = statusFit(DEFAULT_STATUS, STATUS_REF_W, 32)
-	status.TextSize = statusSize
-	status.Size = UDim2.fromOffset(STATUS_W, math.ceil(statusSize * 1.25))
-
 	-- Uniform fit to the slot (design px); the field and REDEEM hit boxes grow to >= 44 real px (real px per design px = root / W).
 	local function fit()
 		local s = slot.Size
@@ -290,9 +288,7 @@ function View.new(slot)
 	table.insert(conns, root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 
 	self._root, self._conns = root, conns
-	self._strip, self._caption = strip, caption
-	strip.Visible = false -- the strip only appears with a result (error / success), never with the default hint
-	self._status, self._badge, self._fieldRim, self._statusSize = status, badge, fieldRim, statusSize
+	self._fieldRim = fieldRim
 	self.Box, self.Button, self.Hit = box, button, hit
 	return self
 end
@@ -305,19 +301,6 @@ function View:SetButton(mode: string)
 	self.Hit.Interactable = mode ~= "Waiting"
 end
 
--- nil text = the default status. Long messages shrink to fit the strip; the badge follows the tone.
-function View:SetMessage(text: string?, tone: string?)
-	local s = self._status
-	self._strip.Visible = text ~= nil
-	self._caption.Visible = text == nil
-	s.Text = text or DEFAULT_STATUS
-	s.TextColor3 = TONE[tone or "Info"] or TONE.Info
-	s.TextSize = math.min(self._statusSize, statusFit(s.Text, STATUS_W, 32))
-	local b = BADGE[tone or "Info"] or BADGE.Info
-	self._badge.Image = b.Image
-	self._badge.Size = UDim2.fromOffset(44, 44 * b.Size.Y / b.Size.X)
-end
-
 -- nil text = back to the typed code; otherwise the message replaces what the field shows (the typed code is kept underneath).
 function View:SetFieldText(text: string?, tone: string?)
 	local note = self._note
@@ -326,7 +309,7 @@ function View:SetFieldText(text: string?, tone: string?)
 	if text then
 		note.Text = text
 		note.TextColor3 = TONE[tone or "Error"] or TONE.Error
-		note.TextSize = Parts.fitSize(text, self._noteW * 0.95, TEXT_SIZE, TEXT_MIN)
+		note.TextSize = Parts.fitSize(text, self._noteW * 0.98, TEXT_SIZE, TEXT_MIN)
 	end
 end
 

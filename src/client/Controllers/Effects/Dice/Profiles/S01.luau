@@ -31,8 +31,8 @@ S01.palette = { hot = CREAM, mid = RED, cool = DARK }
 S01.FLIGHT_S = 0.30 -- chosen default flight; the server Flight stamp wins
 S01.PIERCE_STEP_MS = 80
 S01.MAX_PIERCE = 5 -- Config\DiceClasses: 3, 4 at class 13, 5 at class 15
-S01.SEGMENT_STUDS = 8
-S01.MAX_SEGMENTS = 7 -- ~13 studs apart on the ~90-stud solo path; the carpet covers the whole lane
+S01.SEGMENT_STUDS = 7.5
+S01.MAX_SEGMENTS = 12 -- ~7.5 studs apart on the ~90-stud path: one continuous trail of fire, 12 of the 24-emitter pool
 S01.SWEEP_S = 0.4 -- ignition front: exit -> entrance in this many seconds (end to end)
 
 -- Enemies behind the target the server pierced (its `pierce` value); never above the class ceiling.
@@ -696,30 +696,20 @@ S01.beats = {
 		},
 		-- [4] lane (LOOP, one per segment, ~13 studs apart along the REAL path, ignited exit -> entrance by the wiring with S01.sweepDelay,
 		-- cancelled at Wf.T + Wf.Dur): a CARPET of painted flame. A wide PaintBed drifts and swells (the ignition pop is its t=0 burst),
-		-- curled tongues lick over it, hold = true keeps both emitters up to ctx.holdS (loop=true alone does nothing). 2 emitters x 7 segments = 14 of the 24-emitter FxCore pool (the old 4 x 7 = 28 starved segments), ~6 live each.
+		-- curled tongues lick over it, hold = true keeps both emitters up to ctx.holdS (loop=true alone does nothing). 1 emitter x 12 segments = 12 of the 24-emitter FxCore pool (the old 4 x 7 = 28 starved segments), ~6 live each.
 		{
 			name = "lane",
 			dur_ms = 1000,
 			loop = true,
 			layers = {
 				bed("lane_flame", "low", 0, 1000, 7.0, 1.8, {
-					rate = 10, -- ~14 live of big overlapping beds: continuous carpet, neighbours (13 studs apart) overlap
+					rate = 12, -- one emitter per segment, ~7.5 studs apart: neighbours overlap into one unbroken strip
 					count = 3, -- ignition pop at t=0 (the flame front as each segment lights)
 					hold = true,
 					spread = 15,
 					speed_range = { 0.2, 1 },
 					size_keys = { { 0, 4.0 }, { 0.25, 7.0 }, { 1, 5.0 } },
 					att_offset = { 0, 0.3, 0 },
-				}),
-				tongues("lane_flame2", "CORE", "low", 0, 1000, 3.2, 1.6, {
-					tex = "S01_PaintTongueB",
-					rate = 9,
-					count = 3,
-					hold = true,
-					att_offset = { 0, 0.4, 0 },
-					speed_range = { 0.5, 1.5 },
-					spread = 25,
-					size_keys = { { 0, 1.6 }, { 0.3, 3.2 }, { 1, 1.0 } },
 				}),
 			},
 		},

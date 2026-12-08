@@ -89,6 +89,20 @@ local function runGems(waves: number): number
 	end
 	return gemsCache.total
 end
+-- The gem bonus a player earns in this match: additive sources, so VIP (+10%) and a Co-op friend (+15%) together are +25%.
+-- Returns the total as a fraction and the display list { {Name, Pct} } (the HUD's hover).
+local function gemBonusOf(match: any, player: Player): (number, { any })
+	local sources, total = {}, 0
+	if VipService.IsVip(player) then
+		total += Balance.VipGemBonus
+		table.insert(sources, { Name = "VIP", Pct = math.floor(Balance.VipGemBonus * 100 + 0.5) })
+	end
+	if match.friendBonus then
+		total += Balance.CoopFriendGemBonus
+		table.insert(sources, { Name = "Playing with a friend", Pct = math.floor(Balance.CoopFriendGemBonus * 100 + 0.5) })
+	end
+	return total, sources
+end
 local rollRng = Random.new() -- server-only: every Roll draw
 -- Tablet drops rolled wave by wave for the run in progress (the HUD's loot feed); settle pays exactly these.
 -- room.loot = { runId, wave, totals, dice, log }, totals/log by player: {[tabletId] = n} / { {Wave, Id, Count} }
@@ -107,8 +121,9 @@ local function rollLoot(room)
 			local profile = ProfileService.Get(player)
 			local log = loot.log[player] or {}
 			loot.log[player] = log
-			local gems = math.floor(
-				Formulas.WaveGems(loot.wave) * (1 + (if match.friendBonus then Balance.CoopFriendGemBonus else 0))
+			local gems = Formulas.BonusGems(
+				Formulas.WaveGems(loot.wave),
+				math.floor((gemBonusOf(match, player)) * 100 + 0.5)
 			)
 			table.insert(log, { Wave = loot.wave, Id = "Gems", Count = gems }) -- display only: settle pays from Formulas
 			table.insert(log, { Wave = loot.wave, Id = "Gold", Count = Formulas.WaveGold(loot.wave) })
@@ -259,8 +274,11 @@ local function snapshot(player: Player)
 	out.Wave = match.wave
 	out.WavesCompleted = match.wavesCompleted
 	if match.mode ~= "Duel" then -- the HUD's gem box: gems earned so far, and what this wave pays when cleared (Duels pay differently)
-		out.RunGems = runGems(match.wavesCompleted)
-		out.WaveGems = Formulas.WaveGems(math.max(1, match.wave)) -- wave 0 (before the first spawn) would read as a boss wave
+		local bonus, sources = gemBonusOf(match, player)
+		local pct = math.floor(bonus * 100 + 0.5)
+		out.RunGems = Formulas.BonusGems(runGems(match.wavesCompleted), pct)
+		out.WaveGems = Formulas.BonusGems(Formulas.WaveGems(math.max(1, match.wave)), pct) -- wave 0 (before the first spawn) would read as a boss wave
+		out.GemBonus = { Total = pct, Sources = sources } -- the HUD's gem bonus badge
 		out.Loot = if loot.runId == match.runId then loot.log[player] else nil -- every tablet dropped so far this run
 	end
 	local scores = {} -- the in-game player list: only the players of this match, with their total damage
@@ -417,6 +435,10 @@ local function meta(player: Player, profile)
 				and not VipService.IsVip(player) -- the pass for sale: nil once owned or not created
 			then { PassId = Passes.Vip.Id, Robux = Passes.Vip.Robux, Pct = RollConfig.VipDiscountPct }
 			else nil,
+		AutoRollOwned = VipService.Owns(player, "AutoRoll"), -- the Roll menu's AUTO toggle (client-side loop of normal rolls)
+		AutoRollOffer = if Passes.AutoRoll.Id ~= 0 and not VipService.Owns(player, "AutoRoll")
+			then { PassId = Passes.AutoRoll.Id, Robux = Passes.AutoRoll.Robux }
+			else nil,
 		Tutorial = Tutorial.View(profile),
 		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's pity, in Config/Roll order
 		Purchases = purchases, -- {{Id, Count}}: purchases of each limited Shop offer, in Config/Shop order
@@ -558,7 +580,7 @@ local function settle(room, skipPlayer: Player?)
 				match.kills,
 				os.time(),
 				seat.deck,
-				if match.friendBonus then Balance.CoopFriendGemBonus else nil,
+				(gemBonusOf(match, player)),
 				if loot.runId == match.runId then loot.totals[player] or {} else nil,
 				if loot.runId == match.runId then loot.dice[player] or {} else nil
 			)

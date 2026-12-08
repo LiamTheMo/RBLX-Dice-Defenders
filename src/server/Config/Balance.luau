@@ -71,6 +71,7 @@ Balance.ChallengeTiers = table.freeze({
 	table.freeze({ from = 1501, GemMul = 5, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Max tier (1501+)
 })
 Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
+Balance.VipGemBonus = 0.10 -- extra run gems for a VIP pass holder; additive with the friend bonus (together +25%)
 Balance.MaxRunWaves = 5000 -- anti-abuse cap on the waves a run may report (Quests.SettleRun)
 
 -- Kill MP (*tune*): the first band whose maxWave >= w; Brute pays x5, Boss x10.
@@ -151,5 +152,6 @@ Balance.LogInterval = 5 -- seconds between violation log lines per player
 -- player for lockSeconds, doubling per further failure up to maxLockSeconds; the
 -- kickFailures-th failure of a session kicks.
 Balance.Redeem = table.freeze({ freeFailures = 5, lockSeconds = 15, maxLockSeconds = 600, kickFailures = 50 })
+Balance.RedeemGroupId = 33284082 -- the experience group; codes need membership
 
 return table.freeze(Balance)

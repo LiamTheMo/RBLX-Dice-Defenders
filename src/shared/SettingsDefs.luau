@@ -179,6 +179,25 @@ SettingsDefs.DEFS = table.freeze({
 		step = 5,
 		noEffectYet = true,
 	},
+	-- ROLL (not a Settings menu tab: the Roll menu's gear panel owns these two, so they save with the profile)
+	{
+		id = "autoRoll",
+		tab = "ROLL",
+		kind = "toggle",
+		name = "Auto Roll",
+		desc = "Keep rolling after each result (Auto Roll pass).",
+		default = false,
+		noEffectYet = false,
+	},
+	{
+		id = "skipRollAnimation",
+		tab = "ROLL",
+		kind = "toggle",
+		name = "Skip Roll Animation",
+		desc = "Skip the roll cutscene (Auto Roll pass).",
+		default = false,
+		noEffectYet = false,
+	},
 	-- MISC
 	{
 		id = "highContrast",

@@ -98,7 +98,8 @@ function TutorialView.new(find, toast)
 	}, card)
 	local cardText = Parts.text(card, { Name = "Text", Size = UDim2.fromScale(1, 1), TextSize = 28 })
 
-	-- The finish screen: shown once when the Gift stage ends (First Steps claimed); a tap anywhere closes it.
+	-- The finish screen: shown once when the Gift stage ends (First Steps claimed): the instruction card's skin in the middle of the
+	-- screen, "Tutorial Complete!" and the confetti on its right. A tap anywhere closes it, or it closes itself after DONE_SECONDS.
 	local done = UiKit.make("ScreenGui", {
 		Name = "TutorialDone",
 		ResetOnSpawn = false,
@@ -108,69 +109,54 @@ function TutorialView.new(find, toast)
 		Enabled = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	local doneHit = UiKit.make("TextButton", {
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.4,
-		BorderSizePixel = 0,
+		BackgroundTransparency = 1,
 		Text = "",
 		AutoButtonColor = false,
 		Size = UDim2.fromScale(1, 1),
 	}, done)
-	-- A 520x330 stage (design px) shrunk to fit small screens: a burst and the trophy rise out of the top of the card.
-	local stage = UiKit.make("Frame", {
-		BackgroundTransparency = 1,
+	local doneCard = Chrome.panel(doneHit, {
+		Name = "Card",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(520, 330),
-	}, doneHit)
-	local stageScale = UiKit.make("UIScale", {}, stage)
-	local function fitStage()
-		local s = doneHit.AbsoluteSize
-		stageScale.Scale = math.clamp(math.min(s.Y / 350, (s.X - 16) / 520), 0.3, 1)
-	end
-	doneHit:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
-	fitStage()
-	UiKit.make("ImageLabel", {
-		BackgroundTransparency = 1,
-		Image = TutorialSprites.Burst.Image,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(260, 80),
-		Size = UDim2.fromOffset(460, 307),
-		ZIndex = 1,
-	}, stage)
-	local doneCard = Chrome.panel(stage, {
-		Name = "Card",
-		Position = UDim2.fromOffset(0, 70),
-		Size = UDim2.fromOffset(520, 260),
-		Radius = 20,
+		Size = UDim2.fromOffset(Parts.measure("Tutorial Complete!", 34) + 150, 68),
+		Radius = 14,
 		Active = true,
 		ZIndex = 2,
 	})
 	UiKit.make("ImageLabel", {
 		BackgroundTransparency = 1,
-		Image = TutorialSprites.Trophy.Image,
+		Image = TutorialSprites.Die.Image,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(260, 74),
-		Size = UDim2.fromOffset(170, 141),
-		ZIndex = 8,
-	}, stage)
-	Parts.text(doneCard, {
-		Position = UDim2.fromOffset(16, 84),
-		Size = UDim2.new(1, -32, 0, 56),
-		TextSize = 46,
-		Text = "Congratulations!",
-	}, 3)
-	Parts.text(doneCard, {
-		Position = UDim2.fromOffset(16, 148),
-		Size = UDim2.new(1, -32, 0, 36),
-		TextSize = 28,
-		Text = "You finished the tutorial",
-	})
-	Parts.text(doneCard, {
-		Position = UDim2.fromOffset(16, 210),
-		Size = UDim2.new(1, -32, 0, 28),
-		TextSize = 22,
-		Text = "Tap anywhere to continue",
-	})
+		Position = UDim2.new(0, 34, 0.5, 0),
+		Size = UDim2.fromOffset(62, 62),
+		ZIndex = 6,
+	}, doneCard)
+	Parts.text(
+		doneCard,
+		{
+			Name = "Text",
+			Position = UDim2.fromOffset(34, 0),
+			Size = UDim2.new(1, -34 - 54, 1, 0),
+			TextSize = 34,
+			Text = "Tutorial Complete!",
+		}
+	)
+	UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = TutorialSprites.Confetti.Image,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -38, 0.5, 0),
+		Size = UDim2.fromOffset(60, 60),
+		ZIndex = 6,
+	}, doneCard)
+	local DONE_SECONDS = 4
+	done:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if done.Enabled then
+			task.delay(DONE_SECONDS, function()
+				done.Enabled = false
+			end)
+		end
+	end)
 	doneHit.Activated:Connect(function()
 		done.Enabled = false
 	end)
@@ -426,6 +412,7 @@ function TutorialView.new(find, toast)
 			elseif stage == "Gift" then
 				steps = {
 					{ "ResultsContinue", "Tap Continue" },
+					{ "RollReveal", "Tap anywhere to continue", "any" }, -- the last roll's result first, then the Quests menu
 					{ "QuestClaim", "Claim your reward" },
 					{ "QuestsTile", "Open the Quests menu." },
 				}

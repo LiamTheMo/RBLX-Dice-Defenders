@@ -264,15 +264,6 @@ function Bag.new(parent, deps)
 			return
 		end
 		upgrading = true
-		local function levelOf()
-			for _, d in if meta then meta.Dice else {} do
-				if d.Id == id and type(d.Level) == "number" then
-					return d.Level
-				end
-			end
-			return nil
-		end
-		local before = levelOf()
 		task.spawn(function()
 			local ok, code = NetClient.Request("UpgradeDie", id)
 			upgrading = false
@@ -282,8 +273,6 @@ function Bag.new(parent, deps)
 				end
 				return
 			end
-			local level = levelOf() -- the refreshed Meta may land after the reply: only a risen level is trusted
-			toast(if level and before and level > before then ("Upgraded to Lv. %d"):format(level) else "Upgraded")
 		end)
 	end
 

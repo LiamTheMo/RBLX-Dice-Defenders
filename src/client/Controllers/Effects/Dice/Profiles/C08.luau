@@ -205,7 +205,7 @@ C08.beats = {
 				"low",
 				0,
 				600,
-				3.2,
+				2.2,
 				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
 				{ -- gpt3: Slab2 sprite (dark rim, no neon)
 					texture = "FxTex_C08_Slab2",

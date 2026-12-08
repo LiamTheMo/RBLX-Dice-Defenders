@@ -87,6 +87,11 @@ function Formulas.RewardGems(waves: number): number
 	return sum
 end
 
+-- Gems with a gem bonus (whole percent, e.g. 25 for +25%) added on, rounded UP. Integer maths: 100 gems at +10% is exactly 110.
+function Formulas.BonusGems(gems: number, bonusPct: number): number
+	return math.ceil(gems * (100 + bonusPct) / 100)
+end
+
 -- Duel XP and Gems for `waves` cleared (Balance.DuelReward): winner full, loser reduced, bot match scaled; floored.
 function Formulas.DuelReward(waves: number, won: boolean, vsBot: boolean): (number, number)
 	local cfg = Balance.DuelReward
