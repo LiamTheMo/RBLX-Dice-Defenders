@@ -594,7 +594,7 @@ local function spawnDuelBosses(state, now: number)
 end
 
 local function spawn(state, now: number)
-	local interval = Formulas.SpawnInterval(state.wave)
+	local interval = Formulas.SpawnInterval(state.wave) * (if state.mode == "Duel" then 1 else 0.5) -- Co-op / Solo spawn twice as fast (twice the mobs per wave)
 	local speedMul = Formulas.SpeedMul(state.wave)
 	if state.mode == "Duel" then
 		speedMul *= duelSpeedMul(state.wave)

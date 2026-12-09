@@ -42,8 +42,8 @@ local TEX = {
 local ARROW_ROT = { left = { -41, -33 }, right = { -130, -122 }, up = { 8, 12 }, orbit = { -63, -57 } }
 
 -- Palette (storyboard): lime smoke / arrows / ground rings, gold motes / rim / burst.
-local GOLD = ramp("#F7D27A", "#FFC93C", "#C9822E")
-local GOLD_HOT = ramp("#FFE27A", "#FFC93C", "#C9822E")
+local GOLD = ramp("#FFE27A", "#FFD040", "#FFC93C") -- no brown tail: a low-alpha halo over green read olive-brown on Low
+local GOLD_HOT = ramp("#FFE27A", "#FFD040", "#FFC93C")
 local LIME_RING = ramp("#D8F020", "#9BFF2E", "#4C9A3A")
 local LIME_ARROW = ramp("#B4E44A", "#7ED030", "#3F9A2A") -- warm green, not cyan-lime
 local SMOKE = ramp("#A8F848", "#48A826", "#2E8514") -- bright edge -> mid -> deep green, alpha-blended (LightEmission 0.3)
@@ -75,98 +75,88 @@ local gather = {
 	mk(FLAT, { -- concentric lime ripple rings pulsing out of the ground point
 		texture = "FxTex_Ripple",
 		color = LIME_RING,
-		size = { { 0, 4.5 }, { 1, 30 } },
-		transparency = { { 0, 1 }, { 0.18, 0.3 }, { 0.6, 0.55 }, { 1, 1 } },
+		size = { { 0, 9 }, { 1, 30 } },
+		transparency = { { 0, 0 }, { 0.18, 0.05 }, { 0.6, 0.45 }, { 1, 1 } },
 		lifetime = 0.9, -- gone before the wider boss shot, no ring over his cape
 		rotation = { 0, 360 },
 		burst = 1,
 		rate = 3.6,
+		highMul = 0.5, -- Full = Low's ring count
 		window = { 0, T_BOSS - 0.5 },
 	}),
 	{ -- many gold diamonds rising from the ring, thickening toward the boss (30+ visible)
-		texture = TEX.gem,
+		texture = TEX.diamond, -- r35: glowing diamonds, not flat square chips
 		color = GOLD_FLAT,
-		lightEmission = 0.6,
+		lightEmission = 1, -- a soft glow, not flat chips
 		size = { { 0, 0.2 }, { 0.35, 0.6 }, { 1, 0.15 } },
-		transparency = { { 0, 1 }, { 0.1, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+		transparency = { { 0, 0.6 }, { 0.1, 0.5 }, { 0.5, 0.65 }, { 0.8, 0.85 }, { 1, 1 } }, -- soft, never flat opaque squares
 		squash = 0,
 		lifetime = { 0.8, 1.0 }, -- all gone before the boss (clock 2.0 = show 1.4)
 		speed = { 5, 13 },
 		spread = 40,
 		accel = Vector3.new(0, 8, 0),
-		rotation = { -10, 10 },
-		rotSpeed = { -25, 25 },
+		rotation = { 0, 360 },
+		rotSpeed = { -60, 60 },
 		shape = "Disc",
 		shapeRadius = 11, -- spread wide, not one clump
 		attOffset = { 0, 1.5, 0 },
 		burst = 10,
 		rate = 90,
+		highMul = 0.5,
 		window = { 0, 0.5 },
 		tween = { Rate = { { 0, 60 }, { 0.5, 90 } } },
 	},
-	{ -- fewer, larger diamonds between them (unequal size, speed and spread)
-		texture = TEX.gem,
-		color = GOLD_FLAT,
-		size = { { 0, 0.25 }, { 0.35, 0.55 }, { 1, 0.2 } },
-		transparency = { { 0, 1 }, { 0.1, 0 }, { 0.6, 0.15 }, { 1, 1 } },
-		squash = 0,
-		lifetime = { 0.7, 0.9 }, -- gone before the boss comes up
-		speed = { 4, 10 },
-		spread = 30,
-		accel = Vector3.new(0, 7, 0),
-		rotation = { -10, 10 },
-		rotSpeed = { -40, 40 },
-		shape = "Disc",
-		shapeRadius = 8,
-		attOffset = { 0, 1.5, 0 },
-		burst = 6,
-		rate = 40,
-		window = { 0, 0.5 },
-		spark = true,
-	},
-	{ -- bright yellow-green pool under the ripples (panel 2), gone when the boss comes in
-		texture = "FxTex_SoftGlow",
-		color = LIME_RING,
-		size = { { 0, 13 }, { 1, 24 } },
-		transparency = { { 0, 1 }, { 0.25, 0.55 }, { 0.7, 0.65 }, { 1, 1 } }, -- softer centre bloom
-		lifetime = 0.9,
-		speed = 0,
-		zOffset = -1,
-		attOffset = { 0, 0.5, 0 },
-		burst = 1,
-		rate = 3.6,
-		window = { 0, T_BOSS - 0.5 },
-		low = "skip",
+	{ -- a curled smoke ribbon coiling up out of the ring
+		texture = TEX.curl,
+		color = SMOKE,
+		size = { { 0, 5 }, { 0.5, 12 }, { 1, 15 } },
+		transparency = { { 0, 0.75 }, { 0.4, 0.7 }, { 1, 1 } },
+		lifetime = { 1.2, 1.6 },
+		speed = { 2, 4 },
+		accel = Vector3.new(0, 3, 0),
+		rotation = { 0, 360 },
+		rotSpeed = { 60, 140 },
+		lightEmission = 0.3,
+		shape = "Sphere",
+		shapeRadius = 8, -- r38: wide and even on both tiers
+		attOffset = { 0, 1, 0 },
+		zOffset = -3,
+		burst = 3,
+		rate = 5,
+		lowFull = true,
+		window = { 0, 1.0 },
 	},
 	{ -- two curved gold arrows spiralling in from the top corners (panel 2)
 		texture = TEX.swirlArrow,
 		color = LIME_ARROW, -- storyboard: green swooshes, not yellow UI arrows
-		size = { { 0, 3.4 }, { 0.4, 6 }, { 1, 5 } },
-		transparency = { { 0, 1 }, { 0.15, 0.3 }, { 0.5, 0.5 }, { 0.8, 0.92 }, { 1, 1 } },
+		size = { { 0, 3.8 }, { 0.4, 5 }, { 1, 3.8 } }, -- r33: a bigger arrow at 0.7
+		transparency = { { 0, 0 }, { 0.3, 0 }, { 0.6, 0.35 }, { 0.85, 0.94 }, { 1, 1 } }, -- bright from the first frame (the clock-0.7 arrows read olive)
 		lightEmission = 1,
 		lifetime = 1.5, -- one arrow per side (a one-shot burst: no stacked duplicates)
 		speed = { 2, 3 },
-		accel = Vector3.new(5, -9, 0),
-		rotation = ARROW_ROT.left,
+		accel = Vector3.new(7, -10, 0), -- r37: from the upper corner, curving in and down
+		rotation = { -14, -9 },
+		rotSpeed = { -8, -4 },
 		zOffset = 2,
 		attOffset = { -6, 6, 1 },
 		burst = 1,
-		at = 0.1,
+		at = 0,
 	},
 	{
 		texture = TEX.swirlArrow,
 		color = LIME_ARROW, -- storyboard: green swooshes, not yellow UI arrows
-		size = { { 0, 3.4 }, { 0.4, 6 }, { 1, 5 } },
-		transparency = { { 0, 1 }, { 0.15, 0.3 }, { 0.5, 0.5 }, { 0.8, 0.92 }, { 1, 1 } },
+		size = { { 0, 3.8 }, { 0.4, 5 }, { 1, 3.8 } }, -- r33: a bigger arrow at 0.7
+		transparency = { { 0, 0 }, { 0.3, 0 }, { 0.6, 0.35 }, { 0.85, 0.94 }, { 1, 1 } }, -- bright from the first frame (the clock-0.7 arrows read olive)
 		lightEmission = 1,
 		lifetime = 1.5, -- one arrow per side (a one-shot burst: no stacked duplicates)
 		speed = { 2, 3 },
-		accel = Vector3.new(-5, -9, 0),
-		rotation = ARROW_ROT.orbit,
+		accel = Vector3.new(-7, -10, 0),
+		rotation = ARROW_ROT.right,
+		rotSpeed = { 4, 8 }, -- r37: head points in and down
 		zOffset = 2,
 		attOffset = { 6, 6, 1 },
 		burst = 1,
-		at = 0.1,
+		at = 0,
 	},
 }
 
@@ -176,7 +166,7 @@ local function curl(side: number)
 		texture = TEX.curl,
 		color = SMOKE,
 		size = { { 0, 9 }, { 0.5, 16 }, { 1, 22 } }, -- smaller, spinning wisps rather than static fog
-		transparency = { { 0, 1 }, { 0.3, 0.62 }, { 0.7, 0.78 }, { 1, 1 } }, -- soft, no hard blob edge, readable swirl
+		transparency = { { 0, 0.62 }, { 0.3, 0.66 }, { 0.7, 0.8 }, { 1, 1 } }, -- dimmer: no bright lump at the lower left of Full 5.25
 		lifetime = { 1.2, 1.5 }, -- short: puffs born in the gather are gone before the boss shot (no green veil over him)
 		speed = { 0.5, 2.5 },
 		accel = Vector3.new(-side * 1.2, 0.8, 0),
@@ -187,20 +177,23 @@ local function curl(side: number)
 		shape = "Sphere",
 		shapeRadius = 12,
 		attOffset = { side * 4, 3, -2 },
-		burst = 3,
-		rate = 3,
+		burst = 4,
+		rate = 4,
+		highMul = 0.5, -- Full = Low's smoke count at the gather
+		lowFull = true, -- r33: Low keeps both halves (Low's halving left the right side empty at 0.7)
 		window = { 0, T_STOP },
 		tween = fade(
 			3,
-			{ 0, 1 },
-			{ 0.6, 1 }, -- smoke wisps through the gather
+			{ 0, 0.6 },
+			{ 0.6, 0.6 }, -- smoke wisps through the gather
 			{ 0.8, 0 }, -- off while the boss shows (clock 2.0-3.5; puffs last 2 s): smoke drew over his body as a green veil
 			{ 2.9, 0 },
 			{ 3.4, 0.5 },
-			{ 4.1, 0.4 }, -- thin behind the silhouette: the boss stays opaque and clear
-			{ 4.6, 0.3 },
-			{ T_BURST, 0.45 },
-			{ T_BURST + 0.4, 1 },
+			{ 4.1, 0.8 }, -- fog behind the silhouette (Low too)
+			{ 4.6, 0.7 },
+			{ T_BURST, 0.3 },
+			{ T_BURST + 0.4, 0.5 }, -- r38: half the smoke at 6.2 (olive wash)
+			{ T_BURST + 1.4, 1 },
 			{ T_STOP - 0.4, 1 },
 			{ T_STOP, 0 }
 		),
@@ -213,15 +206,15 @@ local function goldArrow(side: number) -- from the bottom corners, heads curving
 	return {
 		texture = TEX.swirlArrow,
 		color = GOLD_FLAT, -- one flat gold: no brown tail
-		size = { { 0, 2 }, { 0.4, 3.6 }, { 1, 2.8 } }, -- panel 3: yellow arrows sweeping up past the hands
-		transparency = { { 0, 1 }, { 0.12, 0.2 }, { 0.5, 0.4 }, { 0.7, 1 }, { 1, 1 } }, -- gone before the end of the boss panel
+		size = { { 0, 2.8 }, { 0.4, 4.0 }, { 1, 3.8 } }, -- panel 3: r34 bigger
+		transparency = { { 0, 1 }, { 0.08, 0.1 }, { 0.75, 0.15 }, { 0.95, 1 }, { 1, 1 } }, -- r34: bright through 3.5
 		lightEmission = 1,
-		lifetime = 0.9, -- one arrow per side
+		lifetime = 2, -- one arrow per side
 		speed = { 3, 5 },
-		accel = Vector3.new(-side * 3, 6, 0), -- low sweep past the hands, never up to the crown
+		accel = Vector3.new(side * 4, 6, 0), -- rises and drifts outward beside the wide cape, never up to the crown
 		rotation = if side < 0 then ARROW_ROT.up else { -14, -9 },
-		zOffset = -5,
-		attOffset = { side * 6, -0.5, -6 }, -- pushed back (+ zOffset) so the claws stay opaque
+		zOffset = 2,
+		attOffset = { side * 6, -3, -2 }, -- beside the cape, drifting out (accel) in front of it, clear of the claws
 		burst = 1,
 	}
 end
@@ -235,17 +228,17 @@ local boss = {
 		size = { { 0, 0.25 }, { 0.4, 0.55 }, { 1, 0.15 } }, -- a rising stream, kept below the face
 		transparency = { { 0, 1 }, { 0.1, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 		squash = 0,
-		lifetime = { 0.6, 0.9 },
-		speed = { 2, 5 }, -- stays on the chest: never up over the face
-		spread = 25,
-		accel = Vector3.new(0, 1.5, 0),
+		lifetime = { 0.7, 0.9 },
+		speed = { 2.5, 5 }, -- r34: rise from the floor band, gone well below the face
+		spread = 20,
+		accel = Vector3.new(0, 2, 0),
 		rotation = { -10, 10 },
 		rotSpeed = { -30, 30 },
 		shape = "Disc",
-		shapeRadius = 4,
-		attOffset = { 0, 0.4, 0 },
-		burst = 8,
-		rate = 24,
+		shapeRadius = 9, -- a wide sparkle bed round the boss, not one stream
+		attOffset = { 0, -5, -1 }, -- from the bottom of the frame
+		burst = 20,
+		rate = 60,
 		window = { 0, 1.5 },
 		spark = true,
 	},
@@ -256,39 +249,26 @@ local function swirlArrow(side: number)
 	return {
 		texture = TEX.swirlArrow,
 		color = ramp("#FFD84A", "#FFD84A", "#FFD84A"), -- one colour, no muddy orange tail
-		size = { { 0, 2.4 }, { 0.4, 4 }, { 1, 3.3 } },
-		transparency = { { 0, 1 }, { 0.1, 0 }, { 0.6, 0.05 }, { 1, 1 } }, -- opaque gold (Low too)
+		size = { { 0, 3.6 }, { 0.4, 6.2 }, { 1, 5.2 } },
+		transparency = { { 0, 1 }, { 0.1, 0 }, { 0.88, 0.1 }, { 1, 0.6 } }, -- opaque gold (Low too), still on screen at 5.25
 		lightEmission = 1,
 		zOffset = 3,
-		lifetime = 1.8, -- one arrow per side, gone before the reveal
+		lifetime = 1.8, -- one arrow per side, closing in on the die until the reveal
 		speed = 0,
-		accel = Vector3.new(-side * 2, 6, 0), -- both sweep up from the low corners
+		accel = Vector3.new(side * 5.5, 6, 0), -- sweep up and a little out: still within x 250-1550 at 5.25 (r29: they hugged the screen edges)
 		rotation = if side < 0 then ARROW_ROT.up else { -14, -9 },
-		attOffset = { side * 5, -4, 3 }, -- flank the die low, heads curving up (panel 4)
+		attOffset = { side * 6, -5.5, 3 }, -- flank the die low, below the boss hem, heads curving up (panel 4)
 		burst = 1,
 	}
 end
 local rise = {
-	{ -- green rim glow round the die
-		texture = "FxTex_SoftGlow",
-		color = LIME_RING,
-		size = { { 0, 11 }, { 1, 15 } },
-		transparency = { { 0, 1 }, { 0.25, 0.65 }, { 0.7, 0.72 }, { 1, 1 } },
-		lifetime = 1.4,
-		speed = 0,
-		zOffset = -5,
-		attOffset = { 0, 5.5, 0 },
-		burst = 1,
-		rate = 2.5,
-		window = { 0, 1.8 },
-	},
 	swirlArrow(-1),
 	swirlArrow(1),
 	{ -- gold halo behind the die: the rim glow
 		texture = "FxTex_SoftGlow",
 		color = GOLD,
-		size = { { 0, 8 }, { 1, 12 } },
-		transparency = { { 0, 1 }, { 0.2, 0.45 }, { 0.7, 0.55 }, { 1, 1 } },
+		size = { { 0, 12 }, { 1, 17 } }, -- a wide soft halo, not a chest blob
+		transparency = { { 0, 1 }, { 0.2, 0.72 }, { 0.7, 0.8 }, { 1, 1 } },
 		lifetime = 1.4,
 		speed = 0,
 		zOffset = -4,
@@ -328,25 +308,26 @@ local burst = {
 		color = GOLD_HOT,
 		attOffset = { 0, -6, 0 }, -- on the die centre, not the apex above it
 		zOffset = -5, -- behind the die
-		size = { { 0, 1 }, { 0.2, 1.8 }, { 1, 2.6 } }, -- small core: the die top face stays visible
-		transparency = { { 0, 0.9 }, { 0.35, 0.95 }, { 1, 1 } }, -- capped: no white-blown flare under the die -- low bloom: the dragon head stays readable
-		lifetime = 0.4,
+		size = { { 0, 3 }, { 0.2, 8 }, { 1, 11 } }, -- warm bloom pop behind the die
+		transparency = { { 0, 0.9 }, { 0.35, 1 }, { 1, 1 } }, -- r38: nearly out, the rays are the burst
+		lifetime = 0.5,
 		speed = 0,
 		burst = 1,
 		flash = true,
 	},
 	{ -- 12 fat rays, slow spin
 		texture = "FxTex_Star12",
-		color = ramp("#FFC93C", "#FFC93C", "#FFC93C"),
+		color = ramp("#FFE070", "#FFE070", "#FFD04A"), -- yellow, never brown at low alpha
 		lightEmission = 1, -- additive gold rays, not muddy olive
-		size = { { 0, 2 }, { 0.2, 17 }, { 1, 21 } }, -- radial burst on all sides
-		attOffset = { 0, -6, 0 },
-		transparency = { { 0, 0.4 }, { 0.15, 0.5 }, { 0.6, 0.7 }, { 1, 1 } }, -- rays hold, slowly fading, to the hold (clock 6.4)
-		lifetime = 1.2,
+		size = { { 0, 2 }, { 0.2, 25 }, { 1, 32 } }, -- radial burst on all sides, wide
+		attOffset = { 0, -2.2, 0 }, -- centred on the raised die, not under it
+		transparency = { { 0, 0.38 }, { 0.15, 0.5 }, { 0.5, 0.78 }, { 1, 1 } }, -- r36: softer wash at 6.2; bright rays hold, slowly fading, to the hold (clock 6.4)
+		lifetime = 1.5,
 		speed = 0,
 		rotation = { 0, 360 },
 		rotSpeed = { -14, 14 },
-		burst = 5,
+		burst = 3,
+		lowFull = true, -- Low keeps the full ray count: no sparse olive fan
 		flash = true,
 	},
 	{ -- second fan, other roll and spin so the rays do not line up
@@ -354,13 +335,15 @@ local burst = {
 		color = ramp("#FFC93C", "#FFC93C", "#FFC93C"),
 		lightEmission = 1,
 		size = { { 0, 2 }, { 0.25, 12 }, { 1, 15 } },
-		attOffset = { 0, -6, 0 },
-		transparency = { { 0, 0.5 }, { 0.3, 0.65 }, { 1, 1 } },
+		attOffset = { 0, -2.2, 0 },
+		transparency = { { 0, 0.85 }, { 0.3, 1 }, { 1, 1 } }, -- r38: lifted so the three fans do not stack white
 		lifetime = 0.45,
 		speed = 0,
 		rotation = { 0, 360 },
 		rotSpeed = { 10, 22 },
-		burst = 4,
+		burst = 2,
+		highMul = 0.5, -- Full 6.2 = Low's fan: the double fan smeared the bloom left
+		lowFull = true,
 		flash = true,
 	},
 	{ -- big diamond shards flung out in every direction
@@ -399,15 +382,6 @@ local burst = {
 		burst = 22,
 		spark = true,
 	},
-	mk(FLAT, { -- green rim ring round the burst
-		texture = "FxTex_Shockwave",
-		color = LIME_RING,
-		size = { { 0, 4 }, { 1, 18 } },
-		transparency = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
-		lifetime = 0.8,
-		attOffset = { 0, -6, 0 }, -- as low as the spec allows: under the die, not through it
-		burst = 1,
-	}),
 }
 
 -- HOLD 6.4-8.2: sparse gold drift around the die, a breathing halo; the smoke curls keep going. Emission stops at 7.6.
@@ -416,7 +390,8 @@ local hold = {
 		texture = TEX.diamond,
 		color = GOLD_FLAT,
 		lightEmission = 0.6,
-		size = { { 0, 0.12 }, { 0.4, 0.55 }, { 1, 0.1 } },
+		size = { { 0, 0.08 }, { 0.4, 0.25 }, { 1, 0.06 } }, -- r36: smaller, fewer (highMul), clear of the boss face
+		highMul = 0.3,
 		transparency = { { 0, 1 }, { 0.12, 0 }, { 0.8, 0.1 }, { 1, 1 } },
 		squash = 0,
 		lifetime = { 1.8, 2.0 }, -- visible at clock 7.5 and 8.2: emitted up to 7.6, alive to 9.4
@@ -453,13 +428,13 @@ local hold = {
 	},
 	{ -- green floor glow under the die
 		texture = "FxTex_SoftGlow",
-		color = LIME_RING,
-		size = { { 0, 14 }, { 1, 20 } },
-		transparency = { { 0, 1 }, { 0.25, 0.6 }, { 0.7, 0.7 }, { 1, 1 } },
+		color = ramp("#2E9A28", "#26882A", "#1F7A24"), -- deep green fog over the boss's cut cape hem, also the floor glow
+		size = { { 0, 30 }, { 1, 34 } },
+		transparency = { { 0, 1 }, { 0.25, 0.68 }, { 0.7, 0.72 }, { 1, 1 } }, -- fainter: no flat slab under the die
 		lifetime = 2.0,
 		speed = 0,
-		zOffset = -5,
-		attOffset = { 0, -6, 0 },
+		zOffset = 0,
+		attOffset = { -4, -6, -2 },
 		burst = 1,
 		rate = 2,
 		window = { 0, 1.8 },
@@ -529,7 +504,7 @@ return table.freeze({
 	heroYaw = 145, -- die pose from the reveal on (_job/ref/hero_pose_M05_owner.png)
 	heroPitch = 40,
 	boss = "GoblinKing",
-	ghost = { hex("#FFC93C"), hex("#7CFF2E") }, -- boss rim light first -> last
+	ghost = { hex("#5CE04A"), hex("#7CFF2E") }, -- boss rim light first -> last: green, not gold
 	void = hex("#030A06"),
 	column = hex("#D8F020"),
 	smoke = { hex("#4CB82A"), hex("#4CB82A") }, -- the director's edge smoke (left / right): deep green
@@ -547,17 +522,17 @@ return table.freeze({
 
 	-- Stage fields read by the director when present (clock seconds; studs from the stage origin; tune at capture).
 	reducedPoseT = 6.6, -- reduced motion: the still stage is the hold pose
-	bossPose = { bossHeight = 40, bossBehind = 12.8, bossUp = -8.9, bossLean = 6 }, -- true look at FOV 35 (Test Place): crown ~8% from the top, hands in frame
+	bossPose = { bossHeight = 40, bossBehind = 12.8, bossUp = -11.4, bossLean = 6 }, -- true look at FOV 35 (Test Place): crown ~8% from the top, hands in frame
 	-- panel 2 low wide on the ring / panel 3 close on the boss (die hidden) / panel 4 die framed, boss above / panel 5 push / panel 6 hold
 	camera = {
 		{ t = 0.6, pos = Vector3.new(0, 8, 32), target = Vector3.new(0, 8, 0), fov = 46, ease = "linear" }, -- wide: the ring in the lower third, arrows overhead (floor is ~4 studs above the stage origin)
 		{ t = 1.8, pos = Vector3.new(0, 8, 30), target = Vector3.new(0, 8, 0), fov = 44, ease = "smooth" },
-		{ t = 2.45, pos = Vector3.new(0, 8, 28), target = Vector3.new(0, 8.6, -12.8), fov = 47, ease = "smooth" },
-		{ t = 3.5, pos = Vector3.new(0, 8, 27), target = Vector3.new(0, 8.6, -12.8), fov = 47, ease = "smooth" },
-		{ t = 4.4, pos = Vector3.new(0, 10.5, 31), target = Vector3.new(0, 8.8, 0), fov = 42, ease = "smooth" },
-		{ t = 5.3, pos = Vector3.new(0, 10.3, 30), target = Vector3.new(0, 8.8, 0), fov = 42, ease = "smooth" },
-		{ t = 5.8, pos = Vector3.new(0, 11.4, 29), target = Vector3.new(0, 10.2, 0), fov = 31, ease = "smooth" },
-		{ t = 8.2, pos = Vector3.new(0, 11.8, 33), target = Vector3.new(0, 11.6, 0), fov = 33, ease = "smooth" },
+		{ t = 2.45, pos = Vector3.new(-0.9, 8, 29.5), target = Vector3.new(0, 8.6, -12.8), fov = 53, ease = "smooth" },
+		{ t = 3.5, pos = Vector3.new(0.9, 8, 22.5), target = Vector3.new(0, 8.6, -12.8), fov = 50, ease = "smooth" }, -- the lunge: a real push 2.45 -> 3.5
+		{ t = 4.4, pos = Vector3.new(0, 10.5, 31), target = Vector3.new(0, 11.4, 0), fov = 60, ease = "smooth" },
+		{ t = 5.3, pos = Vector3.new(0, 10.3, 30), target = Vector3.new(0, 11.4, 0), fov = 58, ease = "smooth" },
+		{ t = 5.55, pos = Vector3.new(0, 11.4, 29), target = Vector3.new(0, 9, 0), fov = 38, ease = "smooth" },
+		{ t = 8.2, pos = Vector3.new(-5, 11.5, 30), target = Vector3.new(-5, 13, 0), fov = 40, ease = "smooth" }, -- die ~35% wide low-right, the boss left and clear
 	},
 	-- boss opacity (not scaled): in 2.0-2.35, held, a dim ghost from 3.5 on, fainter through the hold
 	ghostKeys = {

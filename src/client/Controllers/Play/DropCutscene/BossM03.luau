@@ -82,10 +82,10 @@ local gather = {
 	layers = {
 		steady({ -- lit smoke curls round the hollow: soft wisps that turn fast, bright along their edges only
 			texture = "FxTex_Wisp2",
-			lightEmission = 0.4, -- lit edges only: the cloud reads dark
-			color = ramp("#8A48B8", "#6A2A94", "#4A1A78"), -- darker curls: the core reads deep violet, not pink
+			lightEmission = 0.25, -- lit edges only: the cloud reads dark
+			color = ramp("#8A52D0", "#5A2A9A", "#3C1A70"), -- r30: brighter curl edges over a darker bank: contrast, not a flat wash
 			size = { { 0, 5 }, { 0.5, 9 }, { 1, 12 } },
-			transparency = { { 0, 1 }, { 0.3, 0.4 }, { 0.7, 0.55 }, { 1, 1 } },
+			transparency = { { 0, 1 }, { 0.2, 0.84 }, { 0.45, 0.76 }, { 0.75, 0.72 }, { 1, 1 } }, -- r35: starts at 0.2 of life: a faint curl is already there at 0.7
 			lifetime = { 1.0, 1.4 },
 			speed = { 0.5, 1.5 },
 			spread = 180,
@@ -94,7 +94,8 @@ local gather = {
 			shape = "Sphere",
 			shapeRadius = 7,
 			attOffset = VIEW,
-		}, 0.6, 10, 5),
+			lowFull = true, -- Low keeps the storm's curls (frames 1.3 / 1.9 read flat otherwise)
+		}, 1.4, 6, 3), -- r33: steady rate through clock 2.0
 		steady({ -- one slow vortex behind (the dark hollow with its curl)
 			texture = TEX.orbit,
 			lightEmission = 0.2, -- mostly dark smoke so the swirl has contrast
@@ -106,31 +107,53 @@ local gather = {
 			rotation = { 0, 360 },
 			rotSpeed = { -75, -55 },
 			attOffset = { 0, -1, 5 },
-		}, 0.6, 3, 1),
+			lowFull = true,
+		}, 1.4, 3, 1),
 		steady({ -- big dark smoke bank at a different scale, off-centre (cloud depth)
 			texture = "FxTex_Smoke2",
 			lightEmission = 0, -- dark smoke, not additive
-			color = ramp("#5A2A8E", "#4A2078", "#40186C"),
+			lowFull = true, -- the dark cloud stays on Low
+			color = ramp("#4A2A80", "#3C1A70", "#4A2A80"), -- r35: mottled violet (two tones), not flat indigo; both keep the 40% value floor
 			size = { { 0, 22 }, { 1, 38 } },
-			transparency = { { 0, 1 }, { 0.3, 0.7 }, { 0.7, 0.78 }, { 1, 1 } }, -- thin dark banks: voids between the lit curls
+			transparency = { { 0, 1 }, { 0.15, 0.86 }, { 0.3, 0.8 }, { 0.7, 0.82 }, { 1, 1 } }, -- r35: a faint bank already at 0.7
 			lifetime = { 1.2, 1.4 },
 			speed = { 0.3, 1 },
 			spread = 180,
 			rotation = { 0, 360 },
-			rotSpeed = { -20, 20 },
+			rotSpeed = { -45, -25 }, -- r33: the bank turns with the swirl
 			shape = "Sphere",
 			shapeRadius = 6,
 			attOffset = { -1.2, -1.5, 3 },
-		}, 0.6, 6, 3),
+		}, 1.4, 4, 2),
+		steady(
+			{ -- r37: a small soft violet glow at the centre of the hollow: the eye's focal point (the dark puff was imperceptible)
+				texture = "FxTex_SoftGlow",
+				lightEmission = 0.8,
+				lowFull = true,
+				color = ramp("#8A52D0", "#7A44C0", "#6A3AB0"),
+				size = { { 0, 5 }, { 1, 9 } },
+				transparency = { { 0, 1 }, { 0.25, 0.5 }, { 0.7, 0.7 }, { 1, 1 } },
+				lifetime = { 1.0, 1.2 }, -- r37b: gone by 2.6 so it does not light the boss torso at 2.7
+				speed = 0.2,
+				spread = 180,
+				rotation = { 0, 360 },
+				rotSpeed = { -30, -15 },
+				attOffset = { 0, -1, 4 },
+			},
+			1.4,
+			3,
+			1
+		),
 		steady(
 			{ -- violet crystals (the same shard as the fan and the floor) spiralling inward with streak trails; Low halves them
 				texture = TEX.crystal,
 				color = ramp("#C79BFF", "#9B5CFF", "#6A2BD6"),
-				size = { { 0, 1.1 }, { 0.5, 0.8 }, { 1, 0.3 } },
+				size = { { 0, 1.3 }, { 0.5, 0.95 }, { 1, 0.36 } }, -- r38: +20%
 				squash = -0.7, -- stretched along the flight: a trail
 				lightEmission = 1,
-				transparency = { { 0, 1 }, { 0.2, 0.15 }, { 0.8, 0.35 }, { 1, 1 } },
-				lifetime = { 0.9, 1.1 },
+				transparency = { { 0, 1 }, { 0.2, 0.5 }, { 0.8, 0.65 }, { 1, 1 } }, -- r34: softer
+				lowFull = true, -- r37: Low keeps the full count too (1.9 had only 3-4)
+				lifetime = { 1.3, 1.8 },
 				speed = { 7, 11 },
 				spread = 0,
 				orientation = "VelocityParallel",
@@ -142,8 +165,8 @@ local gather = {
 				accel = Vector3.new(6, -3, 0), -- a sideways pull bends the paths into a spiral
 				attOffset = VIEW,
 			},
-			0.8,
-			30,
+			1.4, -- r37: lifetime 1.1-1.6 keeps them alive through 1.9 (a window to 1.95 made 9 emitters at once)
+			8,
 			14
 		),
 	},
@@ -158,18 +181,19 @@ local function cornerArrow(x: number, y: number, size: number, off: number): { [
 	local dx, dy = -x, VIEW[2] - y
 	local dist = math.sqrt(dx * dx + dy * dy)
 	return steady({
-		texture = TEX.arrow,
-		color = ramp("#D9BCFF", "#B58CFF", "#8A4FE8"),
+		texture = "FxTex_Wisp2", -- r35: the notched SwirlArrow head drew the hard blades; a feathered wisp, stretched along the flight, keeps the curve
+		color = ramp("#A67BE8", "#8A55D8", "#6A3AB8"), -- capped brightness: no blown white streaks
 		size = { { 0, size * 0.9 }, { 0.4, size * 1.2 }, { 1, size * 0.6 } },
-		squash = -0.95, -- long and thin, tapered
-		transparency = { { 0, 1 }, { 0.2, 0.6 }, { 0.7, 0.75 }, { 1, 1 } },
+		squash = -0.7, -- r35: thin
+		transparency = { { 0, 1 }, { 0.2, 0.6 }, { 0.7, 0.8 }, { 1, 1 } }, -- r35: feathered start, no hard blade edge
 		lifetime = ARROW_LIFE,
 		speed = 0.3 * dist / ARROW_LIFE, -- each stream stops short of the centre: four curved streams, never an X through the middle
 		orientation = "VelocityParallel",
 		emissionDirection = "Top",
 		roll = math.deg(math.atan2(x, dy)) + off * 4, -- spiral inward: each stream is turned well off the centre line -- off: each stream misses the centre by its own angle, never an X
+		accel = Vector3.new(-x * 1.2, -(y + 1) * 1.2, 0), -- r37: pulled inward (offsets are capped, accel is not): each stream curves to the centre
 		attOffset = { x, y, 6 },
-	}, 0.6, 3.6, 1)
+	}, 1.4, 3.6, 1)
 end
 
 local gatherArrows = {
@@ -177,10 +201,8 @@ local gatherArrows = {
 	at = 0,
 	anchor = "boss",
 	layers = {
-		cornerArrow(-4.4, 1.8, 4.2, 8), -- upper left
-		cornerArrow(3.6, 3.0, 4.4, -7), -- upper right
-		cornerArrow(4.4, -2.5, 4.2, 9), -- lower right
-		cornerArrow(-3.6, -3.0, 4.2, -8), -- lower left (panel 2 has all four corners)
+		cornerArrow(-6, 2.6, 5.4, 2), -- r35: two thin streams (upper left, lower right), not four blades
+		cornerArrow(6, -3.4, 5.4, 2),
 	},
 }
 
@@ -234,7 +256,7 @@ local boss = {
 			texture = "FxTex_SoftGlow",
 			color = ramp("#FFF08A", "#FFD24A", "#E0A020"),
 			size = { { 0, 5 }, { 0.5, 6.5 }, { 1, 5 } },
-			transparency = { { 0, 1 }, { 0.3, 0.55 }, { 0.7, 0.6 }, { 1, 1 } },
+			transparency = { { 0, 1 }, { 0.3, 0.7 }, { 0.7, 0.75 }, { 1, 1 } },
 			lifetime = 1.4,
 			speed = 0,
 			attOffset = { 0, 1.0, 1.6 },
@@ -265,21 +287,6 @@ local ground = {
 	at = 1.4,
 	anchor = "floor",
 	layers = {
-		steady(
-			motes({
-				lifetime = { 1.2, 1.6 },
-				speed = { 3, 6 },
-				spread = 10,
-				shapeStyle = "Surface",
-				shape = "Disc",
-				shapeRadius = 11,
-				attOffset = { 0, 0.2, 0 },
-				size = { { 0, 0.5 }, { 0.5, 1.3 }, { 1, 0.5 } },
-			}),
-			3.2,
-			7,
-			5
-		),
 		steady({ -- big faceted foreground crystals rising at the bottom edge (panel 3's lower shards)
 			texture = TEX.crystal,
 			color = SHARD,
@@ -287,15 +294,37 @@ local ground = {
 			squash = 0.25,
 			lightEmission = 1,
 			transparency = { { 0, 1 }, { 0.25, 0.1 }, { 0.75, 0.3 }, { 1, 1 } },
-			lifetime = { 1.0, 1.2 },
+			lifetime = { 0.8, 1.0 },
 			speed = { 3, 6 },
 			spread = 14,
 			orientation = "VelocityParallel",
 			shape = "Disc",
 			shapeStyle = "Surface",
-			shapeRadius = 9,
+			shapeRadius = 11,
 			attOffset = { 0, 0.2, 0 },
-		}, 3.2, 3.4, 3),
+			lowFull = true, -- Low keeps all of the foreground crystals (>= 8 at 2.7 / 3.2)
+		}, 1.4, 11, 5), -- stops at 3.4 and is gone by 4.4: no flat floor quads at the bottom edge once the camera pulls back
+		steady(
+			{ -- a low violet smoke bank at the boss's feet, behind him (Low keeps it: the director's edge smoke is thinner there)
+				texture = "FxTex_Wisp2",
+				color = ramp("#6A3FB8", "#5530A0", "#402080"),
+				size = { { 0, 7 }, { 0.5, 11 }, { 1, 13 } },
+				transparency = { { 0, 1 }, { 0.3, 0.45 }, { 0.7, 0.6 }, { 1, 1 } },
+				lifetime = { 1.2, 1.5 },
+				speed = { 0.3, 1 },
+				spread = 180,
+				rotation = { 0, 360 },
+				rotSpeed = { -30, 30 },
+				shape = "Disc",
+				shapeStyle = "Surface",
+				shapeRadius = 9,
+				attOffset = { 0, 0.8, -3 },
+				lowFull = true,
+			},
+			1.4,
+			6,
+			4
+		),
 	},
 }
 
@@ -307,18 +336,27 @@ local rise = {
 	layers = {
 		steady({ -- thick soft halo behind the die: the rim of the silhouette (grows with the key curve)
 			texture = "FxTex_SoftGlow",
-			color = ramp("#C58BFF", "#A855FF", "#6A2BD6"),
-			size = { { 0, 12 }, { 0.5, 17 }, { 1, 21 } },
-			transparency = { { 0, 1 }, { 0.25, 0.3 }, { 0.75, 0.45 }, { 1, 1 } },
+			color = ramp("#A855FF", "#8A44E8", "#6A2BD6"),
+			size = { { 0, 9 }, { 0.5, 12 }, { 1, 14 } }, -- soft rim, small enough to leave the boss's torso clear
+			transparency = { { 0, 1 }, { 0.25, 0.68 }, { 0.75, 0.76 }, { 1, 1 } },
 			lifetime = 1.2,
 			speed = 0,
 			attOffset = { 0, 0, -3 },
 		}, 1.7, 3.4, 1),
+		steady({ -- a second, wider and fainter halo: the silhouette edge reads as a soft glow, not a stroke
+			texture = "FxTex_SoftGlow",
+			color = ramp("#8A44E8", "#6A2BD6", "#4A1FA0"),
+			size = { { 0, 14 }, { 0.5, 18 }, { 1, 21 } },
+			transparency = { { 0, 1 }, { 0.25, 0.72 }, { 0.75, 0.8 }, { 1, 1 } },
+			lifetime = 1.2,
+			speed = 0,
+			attOffset = { 0, 0, -4 },
+		}, 1.7, 3.4, 1),
 		steady({ -- irregular wisp clouds filling the upper frame (random size / roll / spot, not a mirrored shape)
 			texture = "FxTex_Wisp2",
 			color = CURL,
-			size = { { 0, 6 }, { 0.5, 11 }, { 1, 14 } },
-			transparency = { { 0, 1 }, { 0.3, 0.55 }, { 0.7, 0.65 }, { 1, 1 } },
+			size = { { 0, 5 }, { 0.5, 8 }, { 1, 10 } },
+			transparency = { { 0, 1 }, { 0.3, 0.8 }, { 0.7, 0.86 }, { 1, 1 } }, -- thin: the clouds never veil the boss's torso and crown
 			lifetime = { 0.9, 1.1 },
 			speed = { 0.5, 2 },
 			spread = 180,
@@ -334,7 +372,8 @@ local rise = {
 				speed = { 1, 3 },
 				accel = Vector3.new(0, 1.5, 0),
 				shapeStyle = "Surface",
-				shapeRadius = 6,
+				shapeRadius = 5,
+				attOffset = { 0, -3, -4 }, -- behind and below the silhouette: no shard across the crown or its edge
 			}),
 			1.7,
 			8,
@@ -348,76 +387,60 @@ local rise = {
 -- The director draws the white core flash and the edge smoke. Particle lifetimes end by 5.7 (the hold starts there).
 local FRONT = { emissionDirection = "Front", spread = 100 } -- radiating rays seen from the camera, never toward it
 
+-- r34: a fan of rays in the screen plane: `roll` turns the emitter's Top about the view axis (as the gather arrows do), the cone
+-- is wide enough that three fans cover 360 degrees. Thick soft streaks behind the die, Low keeps them all.
+local function rayFan(roll: number, s0: number, s1: number, alpha: { number }, n: number): { [string]: any }
+	return {
+		texture = "FxTex_StreakClean", -- feathered edge
+		color = ramp("#E3C2FF", "#B98AF5", "#7B3FE0"), -- violet, no white streaks
+		size = { { 0, s0 }, { 1, s1 } },
+		squash = -0.45, -- r35: thicker, softer
+		transparency = { { 0, alpha[2] }, { 0.5, alpha[2] + 0.2 }, { 1, 1 } },
+		lifetime = { 0.45, 0.7 },
+		speed = { 22, 36 },
+		drag = 1.5,
+		orientation = "VelocityParallel",
+		emissionDirection = "Top",
+		roll = roll,
+		spread = 62,
+		attOffset = { 0, 1.6, -6 }, -- the die body centre
+		lowFull = true,
+		zOffset = -5,
+		burst = n,
+	}
+end
+
 local burst = {
 	name = "Burst",
 	at = showAt("reveal"),
 	anchor = "apex",
 	layers = {
-		{
-			texture = "FxTex_StarBurst",
-			color = PALE,
-			size = { { 0, 14 }, { 0.4, 26 }, { 1, 32 } },
-			rotation = { 6, 24 },
-			rotSpeed = { -8, 8 },
-			transparency = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } }, -- lower core bloom behind the head
-			lifetime = 0.6,
+		rayFan(25, 10, 17, { 0, 0.3 }, 8), -- r36: rolls offset 25 degrees so no ray leaves the die toward the far left corner; r34: three fans 120 degrees apart: rays leave the die in every screen direction
+		rayFan(145, 9, 15, { 0, 0.35 }, 8),
+		rayFan(265, 8, 14, { 0, 0.4 }, 8),
+		{ -- r32: a bright white-violet halo round the die (peak 5.3-5.6): large additive soft sprite
+			texture = "FxTex_SoftGlow",
+			color = { { 0, hex("#EBD6FF") }, { 0.4, hex("#DDB8FF") }, { 1, hex("#7B3FE0") } },
+			size = { { 0, 20 }, { 0.35, 28 }, { 1, 30 } }, -- r34: 25-30 studs, rims the die on all sides
+			transparency = { { 0, 0.16 }, { 0.5, 0.38 }, { 1, 1 } }, -- r34: strong, peak 5.3-5.7, decays by 6.4 (0.08 blew the boss chest out)
+			lifetime = 1.2,
 			speed = 0,
-			attOffset = { 0, 0, -2 },
+			attOffset = { 0, 1.8, -5 }, -- r33: die body centre
 			burst = 1,
 			flash = true,
+			lowFull = true, -- r35: Low draws the same halo as High
 		},
-		with(FRONT, { -- broad tapered rays
-			texture = "FxTex_StreakClean", -- feathered edge: the spike sheet showed banding when stretched
-			color = PALE,
-			size = { { 0, 7 }, { 1, 16 } },
-			squash = -0.5,
-			transparency = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
-			lifetime = { 0.4, 0.65 },
-			speed = { 38, 62 },
-			orientation = "VelocityParallel",
-			attOffset = { 0, 0, -2 },
-			burst = 16,
-		}),
-		with(FRONT, { -- thin deep-violet rays between them (a second, longer layer)
-			texture = "FxTex_Spike",
-			color = ramp("#C79BFF", "#A855FF", "#6A2BD6"),
-			size = { { 0, 4 }, { 1, 11 } },
-			squash = -0.7,
-			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 0.9, 0.5 }, { 1, 1 } },
-			lifetime = { 1.2, 1.4 }, -- the thin rays outlive the broad ones: still there at 6.2
-			drag = 3,
-			speed = { 46, 74 },
-			orientation = "VelocityParallel",
-			attOffset = { 0, 0, -2.5 },
-			burst = 24,
-		}),
 		{ -- white-hot core halo behind the die: large additive soft sprite, white -> violet
 			texture = "FxTex_SoftGlow",
-			color = { { 0, hex("#EBD6FF") }, { 0.4, hex("#D9B0FF") }, { 1, hex("#7B3FE0") } },
-			size = { { 0, 20 }, { 0.5, 34 }, { 1, 40 } }, -- the white-hot core, ~1.4x the die width and wider
-			transparency = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } }, -- capped: the dragon head and die top face stay readable
-			lifetime = 1.1,
+			color = { { 0, hex("#EBD6FF") }, { 0.4, hex("#DDB8FF") }, { 1, hex("#7B3FE0") } },
+			size = { { 0, 16 }, { 0.5, 28 }, { 1, 34 } }, -- the white-hot core, ~1.4x the die width and wider
+			transparency = { { 0, 0.1 }, { 0.5, 0.45 }, { 1, 1 } }, -- r36: lower peak, gone by 6.5: no glare behind the fur at 6.2
+			lifetime = 1.4,
 			speed = 0,
-			attOffset = { 0, 0, -3.5 },
+			attOffset = { 0, 1.8, -5 }, -- r33: die body centre -- r31: on the die centre (the apex anchor is ~0.6 stud low)
 			burst = 1,
 			flash = true,
-		},
-		{ -- faceted violet crystal shards flying out
-			texture = TEX.crystal,
-			color = SHARD,
-			size = { { 0, 1.8 }, { 0.4, 3.2 }, { 1, 2 } },
-			squash = 0.25,
-			rotation = { 12, 68 },
-			rotSpeed = { -120, 120 },
-			lightEmission = 1,
-			transparency = { { 0, 0.1 }, { 0.7, 0.25 }, { 1, 1 } },
-			lifetime = { 0.8, 1.0 },
-			speed = { 12, 24 },
-			drag = 2,
-			shape = "Sphere",
-			shapeRadius = 1.5,
-			attOffset = { 0, 0, -0.5 },
-			burst = 14,
+			lowFull = true, -- r35: Low draws the same halo as High
 		},
 		{ -- gold diamond confetti (the crown's gold), flying out and falling away
 			texture = TEX.crystal,
@@ -431,9 +454,9 @@ local burst = {
 			speed = { 8, 18 },
 			drag = 1.5,
 			accel = Vector3.new(0, -4, 0),
-			shape = "Sphere",
-			shapeRadius = 2,
-			attOffset = { 0, 0, -0.5 },
+			emissionDirection = "Front",
+			spread = 100,
+			attOffset = { 0, 0, -3 },
 			burst = 10,
 			spark = true,
 		},
@@ -452,8 +475,9 @@ local burstFront = {
 			speed = { 8, 16 },
 			drag = 1.5,
 			shapeRadius = 2,
-			attOffset = { 0, 0, 3 },
-			burst = 14,
+			emissionDirection = "Front", -- thrown away from the camera from behind the die: no cascade over pips / wolf / fists
+			attOffset = { 0, 0, -3 },
+			burst = 8,
 		}),
 		{
 			texture = "FxTex_Sparkle4",
@@ -467,8 +491,9 @@ local burstFront = {
 			spread = 180,
 			shape = "Sphere",
 			shapeRadius = 2,
-			attOffset = { 0, 0, 3 },
-			burst = 14,
+			emissionDirection = "Front", -- behind the die, away from the camera: no white twinkles on the faces
+			attOffset = { 0, 0, -3 },
+			burst = 8,
 			spark = true,
 		},
 	},
@@ -482,61 +507,22 @@ local hold = {
 	at = 5.7,
 	anchor = "apex",
 	layers = {
-		steady({ -- violet backlight behind the die, lighting the King's ghost
-			texture = "FxTex_SoftGlow",
-			color = GLOW,
-			size = { { 0, 16 }, { 1, 20 } },
-			transparency = { { 0, 1 }, { 0.3, 0.55 }, { 0.7, 0.65 }, { 1, 1 } },
-			lifetime = 1.0,
-			speed = 0,
-			attOffset = { 0, 2, -6 },
-		}, 1.0, 3.4, 1),
-		steady({ -- violet fog behind the die through the hold (panels 2-5 atmosphere, not a black void)
-			texture = "FxTex_Smoke2",
-			lightEmission = 0,
-			color = ramp("#5A2A8E", "#4A2078", "#40186C"),
-			size = { { 0, 22 }, { 1, 38 } },
-			transparency = { { 0, 1 }, { 0.3, 0.5 }, { 0.7, 0.6 }, { 1, 1 } },
-			lifetime = { 1.0, 1.1 },
-			speed = { 0.3, 1 },
-			spread = 180,
-			rotation = { 0, 360 },
-			rotSpeed = { -20, 20 },
-			shape = "Sphere",
-			shapeRadius = 6,
-			attOffset = { 0, -1, -6 },
-		}, 0.7, 6, 3),
 		steady(
 			motes({
 				size = { { 0, 0.7 }, { 0.5, 1.6 }, { 1, 0.5 } },
-				lifetime = { 0.8, 0.9 },
+				lifetime = { 0.6, 0.7 },
 				speed = { 0.5, 1.6 },
+				highMul = 0, -- r34: layer isolation showed these are the High-only translucent shards under the die (Low skips the layer): none
+				zOffset = -5, -- r34: drawn behind the die, never over its lower edge
 				accel = Vector3.new(0, 0.6, 0),
 				shapeStyle = "Surface",
-				shapeRadius = 6,
+				shapeRadius = 5,
+				attOffset = { 0, -1, -5 }, -- behind the die: the drifting diamonds never cross its faces, fists or chest
 			}),
 			1.1,
 			22,
 			10
 		),
-		{ -- a few slow violet shards drifting round the die to the end (lower intensity; gone by show 7.7)
-			texture = TEX.crystal,
-			color = SHARD,
-			size = { { 0, 0.9 }, { 0.5, 1.6 }, { 1, 0.8 } },
-			squash = 0.25,
-			rotation = { 12, 68 },
-			rotSpeed = { -30, 30 },
-			transparency = { { 0, 1 }, { 0.2, 0.4 }, { 0.8, 0.5 }, { 1, 1 } },
-			lifetime = 1.0,
-			speed = { 0.5, 1.5 },
-			spread = 180,
-			shape = "Sphere",
-			shapeStyle = "Surface",
-			shapeRadius = 6,
-			attOffset = { 0, 0.5, 0 },
-			at = 1.0,
-			burst = 6,
-		},
 		steady({
 			texture = "FxTex_Sparkle4",
 			color = PIP,
@@ -547,7 +533,8 @@ local hold = {
 			speed = { 0.2, 0.8 },
 			spread = 180,
 			shape = "Sphere",
-			shapeRadius = 6,
+			shapeRadius = 5,
+			attOffset = { 0, 0, -4 }, -- behind the die: no white twinkle on its faces
 			spark = true,
 		}, 1.1, 10, 3),
 	},
@@ -592,7 +579,7 @@ return table.freeze({
 	heroYaw = 145, -- hero pose: die yaw about world up (degrees), 0 = local +Z face toward the camera
 	heroPitch = 40, -- and lean toward the camera (degrees) so the top and two side faces show
 	boss = "CursedKing",
-	ghost = { hex("#9A3CE0"), hex("#FFD060") }, -- rim / back-light colour (first -> last)
+	ghost = { hex("#9A3CE0"), hex("#7A40D8") }, -- rim / back-light colour (first -> last)
 	void = hex("#0B0716"), -- near-black violet void
 	column = hex("#C58BFF"),
 	smoke = { hex("#8A4FE8"), hex("#8A4FE8") }, -- the director's edge smoke (left / right)

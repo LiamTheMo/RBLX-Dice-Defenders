@@ -51,12 +51,13 @@ end
 -- Black overlay opacity (0 clear .. 1 black) t seconds after Start. The stage is cut to at showStart (>= FADE_IN: the
 -- director holds the black until the stage is built); the SHOW lasts showLen; the black rises again over the last
 -- END_BLACK of it (fade_out) and lifts over FADE_OUT once the world is restored (restore).
-function Logic.Black(t: number, showStart: number, showLen: number): number
+function Logic.Black(t: number, showStart: number, showLen: number, lift: number?): number
+	local cut = lift or Data.CUT_LIFT -- Tune cutLift: a boss whose first beat must read lifts the black faster
 	local s = t - showStart
 	if s < 0 then
 		return clamp01(t / Timing.FADE_IN)
-	elseif s < Data.CUT_LIFT then
-		return 1 - s / Data.CUT_LIFT
+	elseif s < cut then
+		return 1 - s / cut
 	elseif s < showLen - Data.END_BLACK then
 		return 0
 	elseif s < showLen then

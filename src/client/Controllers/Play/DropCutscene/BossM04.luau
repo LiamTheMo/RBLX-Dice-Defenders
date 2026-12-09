@@ -21,9 +21,10 @@ local TEX = {
 
 local PINK = ramp("#FF9AD2", "#FF2E92", "#8A1E7A")
 local TEAL = ramp("#8CFFF0", "#19E6CC", "#0E6E8A")
+local TEAL_G = ramp("#14B8A6", "#14B8A6", "#0E6E8A") -- gather arcs: no pale #8CFFF0 stop (it summed to cyan-white)
 local PINK_SMOKE = ramp("#C04AA8", "#8A2E8E", "#5B2A7A")
 local TEAL_SMOKE = ramp("#2FB8B0", "#1C7A92", "#2E4A8A")
-local ARROW_WHITE = ramp("#FFC8E6", "#FF8CC8", "#B03C96") -- the white streak arrows of panels 2-3 (never a white stop)
+local ARROW_WHITE = ramp("#FF3AA8", "#FF3AA8", "#C0287E") -- the white streak arrows of panels 2-3 (never a white stop)
 
 local FLAT = { orientation = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ground-plane stamps (speed 0 is degenerate)
 
@@ -98,27 +99,29 @@ end
 -- The glowing ground ring for the whole show (dashed ring = ring + streak particles, flat on the floor, no disc): 2 emitters (ring + rising motes).
 local ground = {
 	name = "Ground",
-	at = 5.8, -- the ring belongs to the hold (clock 6.4): no dashed arcs through gather, suspense or the 6.2 flash
+	at = 5.4, -- the ring is up by clock 6.0 (was 6.4): the 6.2 beat needs it on both tiers; no dashed arcs through gather or suspense
 	anchor = "floor",
 	layers = {
 		steady(
 			with(FLAT, {
 				texture = "FxTex_RingDash",
-				color = ramp("#8CFFF0", "#FF58B6", "#8A1E7A"),
+				lightEmission = 0.15, -- r37: fully alpha-blended ring vanished on High; a trace of glow keeps it visible
+				color = ramp("#35E0D0", "#12B5B0", "#0E7E88"),
 				size = { { 0, 10 }, { 0.5, 14 }, { 1, 18 } },
-				transparency = { { 0, 1 }, { 0.25, 0.55 }, { 0.75, 0.7 }, { 1, 1 } },
+				transparency = { { 0, 1 }, { 0.2, 0.05 }, { 0.55, 0.1 }, { 0.8, 1 }, { 1, 1 } }, -- r38: gone before 8.4 (slivers crossed the die)
 				zOffset = -5, -- behind the die, never over its lower face
 				lifetime = { 1.7, 2 },
 				rotation = { 10, 300 },
 				rotSpeed = { 25, 55 },
-				attOffset = { 0, 2.6, 0 }, -- just under the die, not on the far floor
+				attOffset = { 0, 1.2, 0 }, -- r38 extra: below the cube (2.6 and 3.6 both sliced it), not on the far floor
 				burst = 1,
 			}),
 			1.8,
 			2
 		),
 		steady( -- diamond motes rising off the ring (panel 2 / 4)
-			motes(ramp("#8CFFF0", "#FF58B6", "#FF9AD2"), {
+			motes(ramp("#19E6CC", "#FF3FA8", "#FF58B6"), {
+				size = { { 0, 0.1 }, { 0.5, 0.22 }, { 1, 0.1 } },
 				emissionDirection = "Top",
 				shape = "Disc",
 				shapeStyle = "Volume",
@@ -143,29 +146,29 @@ local function ringMotes(base: { [string]: any }, o: { [string]: any }): { [stri
 	return motes(
 		base.color,
 		with({
-			shape = "Disc",
+			shape = "Cylinder",
 			shapeStyle = "Surface",
-			shapeInOut = "Inward",
+			shapeInOut = "Outward",
 			tilt = 90,
-			shapeRadius = 12,
+			shapeRadius = 10,
 			attOffset = { 0, 2, -6 },
-			speed = { 2, 4 },
+			speed = { 0.5, 1.5 },
 			spread = 0,
 			zOffset = -5,
-			burst = 14,
+			burst = 8,
 			lifetime = { 1.0, 1.3 },
 		}, o)
 	)
 end
 local RING_PINK = ringMotes(
 	{ color = ramp("#FF4FB0", "#FF2E92", "#8A1E7A") },
-	{ size = { { 0, 0.8 }, { 0.5, 1.4 }, { 1, 0.8 } } }
+	{ size = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 0.3 } }, lowFull = true }
 )
-local RING_TEAL = ringMotes({ color = TEAL }, {
-	texture = TEX.spade,
-	size = { { 0, 0.9 }, { 0.5, 1.6 }, { 1, 0.8 } },
-	transparency = { { 0, 1 }, { 0.15, 0.5 }, { 0.7, 0.62 }, { 1, 1 } },
-})
+
+local RING_SPADE = ringMotes(
+	{ color = ramp("#19E6CC", "#19E6CC", "#0E6E8A") },
+	{ texture = TEX.spade, size = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 0.3 } }, lowFull = true }
+)
 
 local gather = {
 	name = "Gather",
@@ -174,52 +177,35 @@ local gather = {
 	layers = {
 		steady({
 			texture = "FxTex_E11_ScytheArc2",
-			color = TEAL,
-			size = { { 0, 10 }, { 0.5, 20 }, { 1, 25 } }, -- thin tapered crescent
-			squash = 0.5,
+			color = TEAL_G,
+			size = { { 0, 10 }, { 0.5, 19 }, { 1, 26 } }, -- no element over 35% of the frame
+			squash = 0.36,
 			lowFull = true,
-			transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.7, 0.5 }, { 1, 1 } }, -- big teal swoosh, panel 2
+			transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.55, 1 }, { 1, 1 } }, -- fully gone by 0.55 of life: nothing alive at the boss panel -- big teal swoosh, panel 2
 			lifetime = { 1.3, 1.6 },
 			speed = 0.3,
-			rotation = { 200, 250 },
+			rotation = { 235, 265 },
 			rotSpeed = { -35, -15 },
-			attOffset = { -6, 3, -2 },
+			attOffset = { -6, 0, -2 },
 			zOffset = -4, -- behind the Jester
 			burst = 1,
-		}, 2.9, 2.4, BOOST),
+		}, 1.2, 2.4), -- emission ends at show 1.2: last particle dies by show 2.1 (clock 2.7)
 		steady({ -- one pink arc (not a bullseye), sweeping the opposite way to the teal one
 			texture = "FxTex_E11_ScytheArc2",
 			color = PINK,
-			size = { { 0, 9 }, { 0.5, 18 }, { 1, 23 } },
-			squash = 0.5,
+			size = { { 0, 10 }, { 0.5, 19 }, { 1, 26 } }, -- no element over 35% of the frame
+			squash = 0.36,
 			lowFull = true,
-			transparency = { { 0, 1 }, { 0.2, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+			transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.55, 1 }, { 1, 1 } }, -- gone by 0.55 of life: no slab beside the neck
 			lifetime = { 1.3, 1.6 },
 			speed = 0.3,
-			rotation = { 20, 60 },
+			rotation = { 115, 145 },
 			rotSpeed = { -35, -15 }, -- both arcs turn the same way
-			attOffset = { 6, -3, -2 },
+			attOffset = { 6, 0, -2 },
 			zOffset = -4, -- behind the Jester
 			burst = 1,
-		}, 2.9, 2.5, BOOST),
-		steady({ -- big bottom-right arrow converging up and in (panel 2; pink ramp, never a white stop)
-			texture = TEX.arrow,
-			color = ARROW_WHITE,
-			size = { { 0, 3 }, { 1, 4.5 } },
-			squash = -0.5,
-			transparency = { { 0, 0.55 }, { 0.5, 0.45 }, { 1, 1 } }, -- dimmer: no white knot where the arrows meet
-			lifetime = { 0.8, 1.0 },
-			speed = { 7, 10 },
-			spread = 6,
-			orientation = "VelocityParallel",
-			emissionDirection = "Left",
-			attAngles = { 0, 0, -20 },
-			attOffset = { 6, -6, -2 },
-			zOffset = -4, -- behind the Jester
-			burst = 1,
-		}, 2.9, 4),
-		steady(RING_PINK, 2.5, 12, BOOST),
-		steady(RING_TEAL, 2.5, 12, BOOST),
+		}, 1.2, 2.5), -- emission ends at show 1.2
+		steady(RING_PINK, 2.5, 7, BOOST),
 	},
 }
 
@@ -229,8 +215,37 @@ local gather2 = {
 	at = 0,
 	anchor = "boss",
 	layers = {
-		steady(with(RING_PINK, { shapeRadius = 8, attOffset = { 0, 2, -6 } }), 2.5, 10, BOOST),
-		steady(with(RING_TEAL, { shapeRadius = 8, attOffset = { 0, 2, -6 } }), 2.5, 10, BOOST),
+		steady({ -- fourth vortex arc (bottom), pink
+			texture = "FxTex_E11_ScytheArc2",
+			color = PINK,
+			size = { { 0, 10 }, { 0.5, 19 }, { 1, 26 } }, -- no element over 35% of the frame
+			squash = 0.36,
+			lowFull = true,
+			transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.55, 1 }, { 1, 1 } }, -- gone by 0.55 of life: no slab beside the neck
+			lifetime = { 1.3, 1.6 },
+			speed = 0.3,
+			rotation = { 355, 385 },
+			rotSpeed = { -35, -15 },
+			attOffset = { 0, -6, -2 },
+			zOffset = -4,
+			burst = 1,
+		}, 1.2, 2.5), -- emission ends at show 1.2
+		steady({ -- pink + teal radial burst behind the Jester (panel 3 backdrop)
+			texture = "FxTex_StarBurst",
+			color = ramp("#FF4FB0", "#FF2E92", "#19E6CC"),
+			size = { { 0, 26 }, { 1, 36 } },
+			transparency = { { 0, 1 }, { 0.2, 0.88 }, { 0.8, 0.94 }, { 1, 1 } },
+			lightEmission = 0.3,
+			lifetime = { 1.4, 1.6 },
+			speed = 0,
+			rotation = { 0, 90 },
+			rotSpeed = { 6, 14 },
+			attOffset = { -3, 1, -4 }, -- left of centre: pink burst behind the boss
+			zOffset = -5,
+			lowFull = true,
+			burst = 1,
+		}, 2.6, 3),
+		steady(RING_SPADE, 2.5, 7, BOOST), -- soft teal spades on the arms (diamonds ride the Gather ring)
 	},
 }
 
@@ -244,7 +259,8 @@ local foreArc = {
 			texture = "FxTex_E11_ScytheArc2",
 			color = PINK,
 			size = { { 0, 18 }, { 0.5, 30 }, { 1, 34 } },
-			transparency = { { 0, 1 }, { 0.2, 0.5 }, { 0.7, 0.65 }, { 1, 1 } }, -- faint: bright additive over the Jester washes his hat and ruff pale in High
+			lightEmission = 0.4,
+			transparency = { { 0, 1 }, { 0.2, 0.7 }, { 0.7, 0.8 }, { 1, 1 } }, -- faint: bright additive over the Jester washes his hat and ruff pale in High
 			lifetime = { 1.0, 1.3 },
 			speed = 0.3,
 			rotation = { 150, 190 },
@@ -253,6 +269,60 @@ local foreArc = {
 			zOffset = 5,
 			burst = 1,
 		}, 0.9, 3.4),
+	},
+}
+
+-- BOSS swirl: two thin streaks and a motion arrow behind the Jester (panel 3), show 1.5-2.9. Gather's arcs end at 1.2, so the emitter count stays <= 8.
+local bossStreak = {
+	name = "BossStreak",
+	at = 1.5,
+	anchor = "boss",
+	layers = {
+		steady({
+			texture = "FxTex_E11_ScytheArc2",
+			color = TEAL_G,
+			size = { { 0, 16 }, { 0.5, 28 }, { 1, 34 } },
+			squash = 0.3,
+			lowFull = true,
+			transparency = { { 0, 1 }, { 0.15, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+			lifetime = { 0.9, 1.1 },
+			speed = 0.3,
+			rotation = { 200, 230 },
+			rotSpeed = { -25, -12 },
+			attOffset = { -5, -2, -3 },
+			zOffset = -4,
+			burst = 1,
+		}, 1.0, 4),
+		steady({
+			texture = "FxTex_E11_ScytheArc2",
+			color = PINK,
+			size = { { 0, 16 }, { 0.5, 28 }, { 1, 34 } },
+			squash = 0.3,
+			lowFull = true,
+			transparency = { { 0, 1 }, { 0.15, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+			lifetime = { 0.9, 1.1 },
+			speed = 0.3,
+			rotation = { 20, 50 },
+			rotSpeed = { -25, -12 },
+			attOffset = { 5, 2, -3 },
+			zOffset = -4,
+			burst = 1,
+		}, 1.0, 4),
+		steady({ -- the motion arrow
+			texture = TEX.arrow,
+			color = ARROW_WHITE,
+			size = { { 0, 5 }, { 0.5, 7.2 }, { 1, 5 } }, -- x1.6, lower right, clear of the cape
+			lowFull = true,
+			lightEmission = 0.1,
+			transparency = { { 0, 0.6 }, { 0.08, 0 }, { 0.6, 0 }, { 1, 1 } },
+			lifetime = { 0.9, 1.1 },
+			speed = 0.2,
+			rotation = { 150, 175 },
+			rotSpeed = { -10, -4 },
+			attOffset = { 6, -2, -3 },
+			zOffset = 5, -- in front of the cape
+			burst = 1,
+		}, 1.0, 4),
 	},
 }
 
@@ -267,7 +337,7 @@ local rise = {
 			texture = "FxTex_SoftGlow",
 			color = PINK,
 			size = { { 0, 14 }, { 1, 21 } },
-			transparency = { { 0, 1 }, { 0.2, 0.45 }, { 0.7, 0.55 }, { 1, 1 } },
+			transparency = { { 0, 1 }, { 0.2, 0.62 }, { 0.7, 0.7 }, { 1, 1 } },
 			lifetime = { 1.6, 1.8 },
 			speed = 0,
 			attOffset = { 2.5, 0.5, -3 },
@@ -277,7 +347,7 @@ local rise = {
 			texture = "FxTex_SoftGlow",
 			color = TEAL,
 			size = { { 0, 12 }, { 1, 18 } },
-			transparency = { { 0, 1 }, { 0.2, 0.45 }, { 0.7, 0.55 }, { 1, 1 } },
+			transparency = { { 0, 1 }, { 0.2, 0.62 }, { 0.7, 0.7 }, { 1, 1 } },
 			lifetime = { 1.6, 1.8 },
 			speed = 0,
 			attOffset = { -3.5, 0, -3 },
@@ -287,26 +357,30 @@ local rise = {
 			texture = TEX.arrow,
 			color = PINK,
 			size = { { 0, 2.5 }, { 0.5, 3.5 }, { 1, 2.5 } },
-			transparency = { { 0, 1 }, { 0.2, 0.4 }, { 0.6, 0.5 }, { 1, 1 } },
-			lifetime = { 0.8, 0.9 },
+			transparency = { { 0, 1 }, { 0.2, 0.05 }, { 0.6, 0.15 }, { 1, 1 } },
+			lightEmission = 0.2, -- r35: High's post bloom turned the additive arrows pale; Low's read solid
+			lifetime = { 0.5, 0.6 },
 			speed = 0.2,
 			rotation = { -35, -15 },
 			rotSpeed = { 6, 14 },
-			attOffset = { 4.5, 3.5, -2 }, -- behind the silhouette
+			highMul = 0.5, -- High doubled the arrowhead (Low halves rate)
+			attOffset = { 3.8, 2.6, -2 }, -- behind the silhouette (r36: Low 4.4 clipped at the top edge)
 			burst = 1,
-		}, 1.0, 4), -- ends by 4.8 so no arrow is left in the hold
+		}, 1.5, 6), -- emission to show 4.4: the last arrow lives to ~5.0 (clock 5.6), alive through 5.3
 		steady({
 			texture = TEX.arrow,
 			color = TEAL,
 			size = { { 0, 2.5 }, { 0.5, 3.5 }, { 1, 2.5 } },
-			transparency = { { 0, 1 }, { 0.2, 0.45 }, { 0.6, 0.55 }, { 1, 1 } },
-			lifetime = { 0.8, 0.9 },
+			transparency = { { 0, 1 }, { 0.2, 0.05 }, { 0.6, 0.15 }, { 1, 1 } },
+			lightEmission = 0.2, -- r35: High's post bloom turned the additive arrows pale; Low's read solid
+			lifetime = { 0.5, 0.6 },
 			speed = 0.2,
 			rotation = { 100, 128 }, -- not 180 from the pink arrow: no pinwheel
 			rotSpeed = { -14, -5 },
+			highMul = 0.5,
 			attOffset = { -4.5, -3.5, -2 },
 			burst = 1,
-		}, 1.0, 4), -- ends by 4.8 so no arrow is left in the hold
+		}, 1.5, 6), -- emission to show 4.4: the last arrow lives to ~5.0 (clock 5.6), alive through 5.3
 		steady({ -- tapered pink swirl arc behind the silhouette (panel 4)
 			texture = "FxTex_E11_ScytheArc2",
 			color = PINK,
@@ -369,37 +443,43 @@ local burst = {
 	layers = {
 		{ -- radial rays, pink, BEHIND the die so its faces stay readable (the director draws the flash sprite)
 			texture = "FxTex_StarBurst",
-			color = PINK,
+			color = ramp("#FF4FB0", "#FF2E92", "#8A1E7A"), -- saturated: a light stop adds up to white over the teal rays
 			size = { { 0, 24 }, { 0.5, 38 }, { 1, 48 } }, -- starts wide: the rays clear the die edge at the flash
-			transparency = { { 0, 0.2 }, { 0.4, 0.35 }, { 1, 1 } },
-			lifetime = { 0.6, 0.9 },
+			transparency = { { 0, 0.5 }, { 0.4, 0.72 }, { 1, 1 } }, -- crisper rays on both tiers (r33: High read as soft haze)
+			lightEmission = 0.36, -- half alpha-blended: the background keeps its pink / cyan instead of clipping to white
+			lifetime = { 0.5, 0.7 },
 			speed = 0,
-			rotation = { 8, 40 },
+			rotation = { 30, 70 },
 			rotSpeed = { -25, 25 },
 			attOffset = { 0, 0, -4 },
-			burst = 4,
+			burst = 2,
+			lowFull = true, -- same 2 rays on both tiers (High fired 4: the wash; Low's halving left no structure)
+			highMul = 1,
 			flash = true,
 		},
 		{ -- teal rays, thinner, counter-turning
 			texture = "FxTex_Star12",
-			color = TEAL,
+			color = ramp("#19E6CC", "#19E6CC", "#0E6E8A"),
 			size = { { 0, 22 }, { 0.5, 34 }, { 1, 42 } },
-			transparency = { { 0, 0.5 }, { 0.4, 0.65 }, { 1, 1 } },
-			lifetime = { 0.6, 0.9 },
+			transparency = { { 0, 0.5 }, { 0.4, 0.72 }, { 1, 1 } }, -- crisper rays on both tiers (r33: High read as soft haze)
+			lightEmission = 0.36,
+			lifetime = { 0.5, 0.7 },
 			speed = 0,
 			rotation = { 20, 70 },
 			rotSpeed = { 30, 70 },
 			attOffset = { 0, 0, -4 },
-			burst = 4,
+			burst = 2,
+			lowFull = true, -- same 2 rays on both tiers (High fired 4: the wash; Low's halving left no structure)
+			highMul = 1,
 			flash = true,
 		},
 		{ -- theme shards + diamond confetti shower, pink to teal (panels 5-6 are full of them)
 			texture = TEX.diamond, -- one layer only: a spade layer here would put 9 emitters up with Burst2; spades carry the hold
-			color = ramp("#FFD0E8", "#FF58B6", "#19E6CC"),
-			size = { { 0, 0.5 }, { 0.5, 0.9 }, { 1, 0.4 } },
-			transparency = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+			color = ramp("#FF3FA8", "#FF2E92", "#19E6CC"), -- saturated start: no white-pink squares
+			size = { { 0, 0.2 }, { 0.5, 0.34 }, { 1, 0.16 } },
+			transparency = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
 			lifetime = { 0.6, 0.7 },
-			speed = { 8, 24 },
+			speed = { 6, 16 },
 			spread = 180,
 			accel = Vector3.new(0, -5, 0),
 			drag = 1.2,
@@ -407,21 +487,21 @@ local burst = {
 			rotSpeed = { -40, 40 },
 			attOffset = { 0, 0, -3 }, -- behind the die, not on its front edge
 			burst = 40,
-			spark = true,
+			lowFull = true, -- no spark flag: Low gets the magenta/teal shower at 5.7
 		},
 		{ -- slow glints that hang through the reveal and into the hold
 			texture = "FxTex_Sparkle4",
-			color = ramp("#FFC8E6", "#8CFFF0", "#FF58B6"),
-			size = { { 0, 0.8 }, { 0.5, 1.8 }, { 1, 0.4 } },
+			color = ramp("#FF5CBE", "#35E0D0", "#FF2E92"),
+			size = { { 0, 0.3 }, { 0.5, 0.7 }, { 1, 0.2 } }, -- ~40% size: High 6.2 read as big stars
 			transparency = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
-			lifetime = { 0.6, 0.7 },
+			lifetime = { 1.3, 1.6 },
 			speed = { 3, 12 },
 			spread = 180,
 			drag = 1,
 			rotation = { 8, 52 },
 			rotSpeed = { -40, 40 },
-			burst = 24,
-			spark = true,
+			burst = 12,
+			lowFull = true, -- no spark flag: Low keeps its glints (sparkle floor at 6.2-7.5)
 		},
 	},
 }
@@ -433,26 +513,26 @@ local burst2 = {
 	anchor = "apex",
 	layers = {
 		{
-			texture = "FxTex_Shockwave",
-			color = TEAL,
-			size = { { 0, 3 }, { 1, 28 } },
-			transparency = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
+			texture = "FxTex_StarBurst",
+			color = ramp("#19E6CC", "#19E6CC", "#FF2E92"),
+			size = { { 0, 3 }, { 1, 22 } }, -- r33: the filled teal disc at 5.7 was this (diagnosed by hiding it): a faint thin ring now
+			transparency = { { 0, 0.7 }, { 0.5, 0.9 }, { 1, 1 } },
 			lifetime = 0.45,
 			speed = 0,
 			burst = 1,
 		},
 		{
-			texture = "FxTex_Bolt", -- jagged lightning, pink and teal, flung out from behind the die
-			color = ramp("#FFA6D8", "#19E6CC", "#FF2E92"),
-			size = { { 0, 5 }, { 0.4, 10 }, { 1, 8 } },
-			transparency = { { 0, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
-			lifetime = { 0.3, 0.45 },
+			texture = "FxTex_Sparkle4", -- was FxTex_Bolt: it drew as pale rectangular slabs at 5.7 (toggle diagnostic)
+			color = ramp("#FF5CBE", "#19E6CC", "#FF2E92"),
+			size = { { 0, 1.2 }, { 0.4, 2.6 }, { 1, 1 } },
+			transparency = { { 0, 0.2 }, { 0.6, 0.45 }, { 1, 1 } },
+			lifetime = { 0.4, 0.45 }, -- ends by show 5.4: the emitter budget at the hold start
 			speed = { 6, 14 },
 			spread = 180,
 			rotation = { 0, 360 },
-			rotSpeed = { -20, 20 },
+			rotSpeed = { -60, 60 },
 			attOffset = { 0, 0, -3 },
-			burst = 14,
+			burst = 8,
 			spark = true,
 		},
 	},
@@ -462,49 +542,54 @@ local burst2 = {
 -- under them), rising sparkles and diamonds. Anchor home. Emission stops at 7.6.
 local holdRing = {
 	name = "HoldRing",
-	at = 5.8, -- orbit swirls (fade in after clock 6.4) + top god-rays up by clock 6.0
+	at = 5.5, -- orbit swirls (fade in after clock 6.4) + top god-rays up by clock 6.0
 	anchor = "home",
 	layers = {
 		steady(
 			with(FLAT, {
 				texture = "FxTex_Spiral",
-				color = TEAL,
+				lightEmission = 0.15, -- r37: fully alpha-blended ring vanished on High; a trace of glow keeps it visible
+				color = ramp("#35E0D0", "#12B5B0", "#0E7E88"),
 				size = { { 0, 12 }, { 1, 17 } },
-				transparency = { { 0, 1 }, { 0.25, 0.3 }, { 0.75, 0.4 }, { 1, 1 } },
+				transparency = { { 0, 1 }, { 0.1, 0.05 }, { 0.75, 0.05 }, { 1, 1 } }, -- r35: the cyan ring is up by 6.2
 				lifetime = { 1.6, 1.8 },
 				rotation = { 20, 300 },
 				rotSpeed = { -70, -50 },
-				attOffset = { 0, -0.8, 0 },
+				attOffset = { 0, -3.4, 0 }, -- r38 extra: the spiral cut the cube at 8.4 (home anchor = die centre)
 				zOffset = -5,
 				burst = 1,
+				lowFull = true,
 			}),
 			1.8,
 			2
 		),
 		steady({
 			texture = "FxTex_StarBurst",
-			color = ramp("#FF7AC0", "#FFC0E0", "#8A1E7A"), -- pink / white shafts from above
-			size = { { 0, 38 }, { 1, 46 } },
-			transparency = { { 0, 0.5 }, { 0.3, 0.58 }, { 0.7, 0.75 }, { 1, 1 } },
+			color = ramp("#B02A8A", "#8A2078", "#7A2272"), -- r38 plum shafts; magenta shafts only: magenta + teal additive overlap summed to grey-mauve (teal comes from the ring)
+			size = { { 0, 44 }, { 1, 54 } },
+			transparency = { { 0, 0.45 }, { 0.3, 0.5 }, { 0.7, 0.6 }, { 1, 1 } }, -- r38: the flat hot magenta of 6.2-7.5
+			lightEmission = 0.3, -- half alpha-blended: additive on the pale hold backdrop drifted it to grey
 			lifetime = 2,
 			speed = 0,
 			rotation = { 10, 80 },
 			rotSpeed = { 4, 8 },
 			attOffset = { 0, 6, -4 }, -- high, so the rays fall from above
-			burst = 1,
+			lowFull = true,
+			burst = 2,
 		}, 1.8, 1.6),
 	},
 }
 
 local hold = {
 	name = "Hold",
-	at = 5.6,
+	at = 5.4,
 	anchor = "home",
 	layers = {
 		steady({
 			texture = "FxTex_Sparkle4",
 			color = TEAL,
-			size = { { 0, 0.5 }, { 0.5, 1.3 }, { 1, 0.3 } },
+			size = { { 0, 0.3 }, { 0.5, 0.75 }, { 1, 0.2 } }, -- ~55% size; highMul halves the count on High (6.2 read as big stars)
+			highMul = 0.5,
 			transparency = { { 0, 1 }, { 0.2, 0.25 }, { 0.7, 0.5 }, { 1, 1 } },
 			lifetime = { 1.2, 1.6 },
 			speed = { 0.5, 1.6 },
@@ -516,16 +601,18 @@ local hold = {
 			shapeStyle = "Volume",
 			shapeRadius = 9,
 			attOffset = { 0, 2.5, 0 },
+			lowFull = true,
 			burst = 12,
 		}, 2, 26),
 		steady(
 			motes(ramp("#FF4FB0", "#FF2E92", "#8A1E7A"), {
-				size = { { 0, 0.4 }, { 0.5, 0.9 }, { 1, 0.4 } },
+				size = { { 0, 0.08 }, { 0.5, 0.16 }, { 1, 0.08 } },
 				lifetime = { 1.6, 2 },
 				speed = { 0.3, 1.2 },
-				attOffset = { 0, 2.5, -4 }, -- back half only: nothing on the die's front edge
-				shapeRadius = 6,
+				attOffset = { 0, 2.5, -6 }, -- back half only: nothing on the die's front edge
+				shapeRadius = 4,
 				accel = Vector3.new(0, 0.5, 0),
+				lowFull = true,
 			}),
 			2,
 			6
@@ -533,11 +620,13 @@ local hold = {
 		steady(
 			motes(TEAL, {
 				texture = TEX.spade,
+				size = { { 0, 0.08 }, { 0.5, 0.16 }, { 1, 0.08 } },
 				lifetime = { 1.6, 2 },
 				speed = { 0.3, 1.2 },
-				attOffset = { 0, 2.5, -4 },
-				shapeRadius = 6,
+				attOffset = { 0, 2.5, -6 },
+				shapeRadius = 4,
 				accel = Vector3.new(0, 0.5, 0),
+				lowFull = true,
 			}),
 			2,
 			6
@@ -572,8 +661,14 @@ local reduced = {
 -- (0, 9.6, 0); the Jester stands at z = -12.8 with his head near y 25. Tune the numbers in the Studio capture.
 local camera = {
 	{ t = 0.6, pos = Vector3.new(0, 17, 22), target = Vector3.new(0, 15.5, -12.8), fov = 40, ease = "linear" },
-	{ t = 2.0, pos = Vector3.new(-2.5, 19, 16), target = Vector3.new(-2.5, 16, -12.8), fov = 38, ease = "smooth" },
-	{ t = 3.5, pos = Vector3.new(-2.5, 19, 14.8), target = Vector3.new(-2.5, 16.4, -12.8), fov = 36, ease = "smooth" },
+	{ t = 2.0, pos = Vector3.new(-3.5, 21, 19.5), target = Vector3.new(-2.5, 12.6, -12.8), fov = 44, ease = "smooth" },
+	{
+		t = 3.5,
+		pos = Vector3.new(0, 19.6, 17),
+		target = Vector3.new(-0.4, 14.0, -12.8),
+		fov = 38,
+		ease = "smooth",
+	},
 	{ t = 4.1, pos = Vector3.new(0, 11.4, 19.5), target = Vector3.new(0, 9.6, 0), fov = 35, ease = "smooth" },
 	{ t = 5.3, pos = Vector3.new(0, 11.4, 18.8), target = Vector3.new(0, 9.6, 0), fov = 35, ease = "smooth" },
 	{ t = 6.2, pos = Vector3.new(0, 11.2, 16.8), target = Vector3.new(0, 9.7, 0), fov = 35, ease = "smooth" },
@@ -598,6 +693,6 @@ return table.freeze({
 	dieSil = { 3.5, 5.3 }, -- die hidden before 3.5, a black rim-lit silhouette until 5.3, then the real die
 	rimLights = 1, -- one boss rim light (the engine's other lights: key + burst) = 3 lights in all
 	columnAlpha = 0.25,
-	events = { ground, gather, gather2, foreArc, rise, riseMotes, burst, burst2, holdRing, hold },
+	events = { ground, gather, gather2, foreArc, bossStreak, rise, riseMotes, burst, burst2, holdRing, hold },
 	reducedEvents = { reduced },
 })

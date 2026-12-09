@@ -14,6 +14,19 @@ local Shared = require(script.Parent.Parent.SharedSprites)
 local ShopLogic = require(script.Parent.ShopLogic)
 local ShopSprites = require(script.Parent.ShopSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
+local RarityCell = require(script.Parent.Parent.RarityCell)
+-- Gold, Gems and XP cells use their icons' colours instead of a rarity colour (as in the Play menu rewards)
+local CURRENCY = {
+	Gold = { Glow = Color3.fromRGB(255, 150, 20), P = RarityCell.palette(Color3.fromRGB(255, 150, 20)) },
+	Gems = { Glow = Color3.fromRGB(150, 70, 255), P = RarityCell.palette(Color3.fromRGB(150, 70, 255)) },
+	XP = {
+		Glow = Color3.fromRGB(255, 205, 70),
+		P = {
+			Fill = { Color3.fromRGB(46, 24, 96), Color3.fromRGB(122, 88, 28) },
+			Rim = { Color3.fromRGB(148, 108, 38), Color3.fromRGB(255, 226, 120) },
+		},
+	},
+}
 local UiKit = require(script.Parent.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
@@ -348,13 +361,21 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		valuePill(panel, item.Value, textX0 + textW, 30)
 	end
 	local bullets = item.Bullets or {}
-	local gap = 10
+	local gap = 20
 	local cw = math.min(112, math.floor((textW - (#bullets - 1) * gap) / math.max(1, #bullets)))
 	local ch, cellY = 108, 54
 	for i, b in bullets do
-		local col = Parts.RarityColor[b.Rarity] or Color3.fromRGB(170, 170, 185)
-		local black = Color3.new(0, 0, 0)
+		-- the Play menu's reward cell (= the Bag cell): rarity cell + glow, quantity top left (the Bag level's spot), name bottom right
+		local cur = CURRENCY[b.Name or ""]
+		local col = if cur then cur.Glow else Parts.RarityColor[b.Rarity] or Parts.RarityColor.Common
 		local x = textX0 + (i - 1) * (cw + gap)
+		local sc = math.clamp(cw / 140, 0.72, 1)
+		local function px(n: number): number
+			return math.max(1, math.floor(n * sc + 0.5))
+		end
+		local cg = RarityCell.glow(panel, col, 0, 27)
+		cg.Position = UDim2.fromOffset(round(x) - 16, cellY - 16)
+		cg.Size = UDim2.fromOffset(cw + 32, ch + 32)
 		local cell = make("Frame", {
 			Name = "Cell" .. i,
 			BackgroundColor3 = Color3.new(1, 1, 1),
@@ -362,23 +383,21 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 			Size = UDim2.fromOffset(cw, ch),
 			ZIndex = 28,
 		}, panel)
-		make("UICorner", { CornerRadius = UDim.new(0, 10) }, cell)
-		make("UIStroke", { Color = col, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, cell)
-		make("UIGradient", { Color = ColorSequence.new(col:Lerp(black, 0.4), col:Lerp(black, 0.8)), Rotation = 90 }, cell)
-		bulletIcon(cell, b, cw / 2, ch / 2 - 8, 29, cw * 0.6, ch * 0.5)
-		local qw = math.max(40, math.ceil(Parts.measure(b.Qty or "", 18)) + 16)
-		local tab = make("Frame", {
-			Name = "QtyTab",
-			BackgroundColor3 = Color3.fromRGB(22, 22, 28),
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(round(cw / 2), 0),
-			Size = UDim2.fromOffset(qw, 24),
-			ZIndex = 30,
-		}, cell)
-		make("UICorner", { CornerRadius = UDim.new(0, 8) }, tab)
-		label(tab, "Qty", b.Qty or "", ROLE.bullet, 18, qw / 2, 12, qw, 31)
-		local nameSize = Parts.fitSize(b.Name or "", cw - 8, 17, 11)
-		label(cell, "Name", b.Name or "", ROLE.bullet, nameSize, cw / 2, ch - 15, cw - 6, 29)
+		make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, cell)
+		local look = RarityCell.apply(cell, col, px(14), i * 0.2, 3)
+		if cur then
+			look.P = cur.P
+		end
+		bulletIcon(cell, b, cw / 2, ch / 2, 29, cw * 0.6, ch * 0.6)
+		local qty = label(cell, "Qty", b.Qty or "", ROLE.bullet, px(24), 0, 0, math.floor(cw * 0.6), 30)
+		qty.AnchorPoint, qty.TextXAlignment = Vector2.zero, Enum.TextXAlignment.Left
+		qty.Position, qty.Size = UDim2.fromOffset(px(9), px(4) - 1), UDim2.fromOffset(math.floor(cw * 0.6), px(28))
+		qty.TextSize = px(24)
+		local name = string.gsub(b.Name or "", "^%a+ Tablet$", "Tablet") -- the cell colour already shows the rarity
+		local nm = label(cell, "Name", name, ROLE.bullet, px(24), 0, 0, cw - px(12), 30)
+		nm.AnchorPoint, nm.TextXAlignment = Vector2.one, Enum.TextXAlignment.Right
+		nm.Position, nm.Size = UDim2.new(1, -px(6), 1, -px(3)), UDim2.fromOffset(cw - px(12), px(26))
+		Parts.fit(nm, cw - px(14), px(24), 10)
 	end
 	local rowY = HERO_H - L.heroBtnH - 14
 	if item.RandomPool then -- paid random item: the possible outcomes and their odds must be one tap away before purchase

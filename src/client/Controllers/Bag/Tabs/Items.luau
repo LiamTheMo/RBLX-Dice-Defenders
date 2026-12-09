@@ -25,7 +25,7 @@ function Items.GetItems(meta, catalog, sprites) -- sprites = BagSprites (nil in 
 	for _, it in BagLogic.inventory(meta, catalog, "Items") do
 		table.insert(items, {
 			Id = it.Id,
-			Name = it.Name,
+			Name = if string.match(it.Id, "^Tablet%a+$") then "Tablet" else it.Name, -- the cell colour already shows the rarity,
 			Rarity = it.Rarity,
 			Quantity = it.Quantity,
 			Description = it.Description,

@@ -171,14 +171,16 @@ test("hard caps: pool max, per-effect and global live budget, simultaneous plays
 	expectEq(host.pool.live(), 3, "4th 40-burst passes the 150 per-effect cap and is dropped")
 	host.sched.clear()
 
-	for _ = 1, 4 do -- 3 x 40 = 120 each: two fit under the 300 global budget (240), the rest do not
+	host = fakeHost(FxCore.EMITTER_POOL_MAX)
+	local full = FxCore.EMITTER_LIVE_BUDGET // 120 -- 3 x 40 = 120 each: `full` effects fit under the global budget, the rest do not
+	for _ = 1, full + 2 do
 		EmitterLayers.Play({ layer({ burst = 40 }), layer({ burst = 40 }), layer({ burst = 40 }) }, AT, false, 1)
 	end
 	expect(EmitterLayers.Budget().live() <= FxCore.EMITTER_LIVE_BUDGET, "budget never exceeded")
-	expect(host.pool.live() >= 6 and host.pool.live() < 12, "later effects dropped layers")
+	expect(host.pool.live() >= full * 3 and host.pool.live() < (full + 1) * 3, "later effects dropped layers")
 	host.sched.clear()
 
-	host = fakeHost(24)
+	host = fakeHost(FxCore.EMITTER_POOL_MAX)
 	local started = 0
 	for _ = 1, FxCore.EMITTER_PLAYS + 4 do
 		if EmitterLayers.Play({ layer({ burst = 1 }) }, AT, false, 1) then

@@ -49,7 +49,7 @@ local list = {
 		Limit = 1, -- one-time: the shop card then reads "Purchased"
 		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
 		RandomDie = "Mythic",
-		Grant = { Items = table.freeze({ TabletMythic = 3 }) },
+		Grant = { Gems = 25000, Gold = 40000, Items = table.freeze({ TabletMythic = 3 }) },
 	}),
 	offer({
 		Id = "Gems400",

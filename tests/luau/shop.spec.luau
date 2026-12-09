@@ -102,7 +102,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	for _, b in leg.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
-	expectEq(table.concat(text, "|"), "Chest:3 Mythic Tablets|Dice3:1 Random Mythic Die", "tablet and random die")
+	expectEq(table.concat(text, "|"), "Coin:40k Gold|Gem:25k Gems|Chest:3 Mythic Tablets|Dice3:1 Random Mythic Die", "tablet and random die")
 end)
 
 test("value tags: the Starter Pack reads 10X, the base pack has none, bigger packs read a percent", function()
@@ -112,7 +112,7 @@ test("value tags: the Starter Pack reads 10X, the base pack has none, bigger pac
 	expectEq(find(packs, "Gems400").Value, nil, "base pack")
 	local big = find(packs, "Gems8000").Value
 	expect(type(big) == "string" and string.find(big, "VALUE") ~= nil, "a bigger pack carries a value tag")
-	expectEq((section(s, "MYTHIC BUNDLE").Items :: { any })[1].Value, nil, "no Gems, no tag")
+	expectEq((section(s, "MYTHIC BUNDLE").Items :: { any })[1].Value, "5X VALUE", "25k Gems for 499 reads 5X")
 end)
 
 test("one page contains every pack, the Roll Potion text and upcoming features", function()

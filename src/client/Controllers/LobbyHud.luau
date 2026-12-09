@@ -345,7 +345,6 @@ function LobbyHud.build(parent, cb)
 	}, hud)
 	corner(xp, UDim.new(0.5, 0))
 	make("UIStroke", { Color = Color3.fromRGB(8, 8, 10), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, xp) -- the thick black outline
-	make("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2) }, xp)
 	xp.Activated:Connect(function()
 		open("Profile")
 	end)
@@ -360,7 +359,7 @@ function LobbyHud.build(parent, cb)
 		ZIndex = 3,
 	}, xp)
 	corner(self.XpFill, UDim.new(0.5, 0))
-	make("UISizeConstraint", { MinSize = Vector2.new(XP_H - 4, 0) }, self.XpFill)
+	make("UISizeConstraint", { MinSize = Vector2.new(XP_H, 0) }, self.XpFill)
 	make("UIGradient", {
 		Color = ColorSequence.new(Color3.fromRGB(255, 226, 90), Color3.fromRGB(255, 130, 20)),
 		Rotation = 90,
@@ -836,7 +835,7 @@ function LobbyHud:SetGemBonus(bonus: any)
 end
 
 function LobbyHud:SetStarterOffer(show: boolean)
-	self.StarterPromo.Visible = show
+	self.StarterPromo.Visible = false and show -- hidden for now (the owner); restore to `show` to bring the promo back
 end
 
 function LobbyHud:SetGems(gems: number?)

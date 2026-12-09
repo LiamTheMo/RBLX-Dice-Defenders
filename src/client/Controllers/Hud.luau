@@ -55,7 +55,7 @@ local PHONE_FLOOR = 0.5 -- same floor as the lobby HUD
 local MAX_SCALE = 1.5
 local BAR_K = 717 / 660 -- status bar art (660x74) scaled uniformly
 local SLOT_K = 158 / 140 -- upgrade tile art (128x140) scaled uniformly
-local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 158, 12
+local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 140, 18
 local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = 347, 122
 local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
@@ -156,7 +156,7 @@ local function paintSlot(slot)
 	slot.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * SLOT_K else 0)
 	slot.Icon.ImageColor3 = if state == "insufficient" then shade(slot.IconColor, 0.55) else slot.IconColor
 	slot.Level.Visible = state ~= "maxed"
-	slot.Cost.Position = UDim2.fromOffset(SLOT_W / 2, (if state == "maxed" then 102 else 110) * SLOT_K)
+	slot.Cost.Position = UDim2.fromOffset(SLOT_W / 2, if state == "maxed" then 93 else 107)
 	slot.Cost.TextColor3 = if state == "maxed" then GOLD_TEXT elseif state == "insufficient" then SALMON else CYAN
 	slot.Bar.Visible = state ~= "idle"
 	slot.Bar.BackgroundColor3 = if state == "maxed" then GOLD_BAR else SALMON_BAR
@@ -193,15 +193,15 @@ local function buildSlot(i: number, id: string)
 		Name = "Icon",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(SLOT_W / 2, 46),
-		Size = UDim2.fromOffset(86, 86),
+		Position = UDim2.fromOffset(SLOT_W / 2, 38),
+		Size = UDim2.fromOffset(72, 72),
 		Image = image,
 		ImageColor3 = color,
 		ScaleType = Enum.ScaleType.Fit,
 	}, content)
-	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 87 * SLOT_K) }, 34, SLOT_W - 16)
-	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 110 * SLOT_K) }, 31, SLOT_W - 30)
-	local underline = bar(content, 53, 5, SLOT_W / 2, 124 * SLOT_K)
+	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 83) }, 34, SLOT_W - 16)
+	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 107) }, 31, SLOT_W - 30)
+	local underline = bar(content, 53, 5, SLOT_W / 2, 123)
 	for _, d in content:GetDescendants() do -- Global ZIndex: everything in the content sits above the rarity cell
 		if d:IsA("GuiObject") then
 			d.ZIndex = 6

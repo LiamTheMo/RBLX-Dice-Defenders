@@ -389,6 +389,12 @@ local function touchMin(slot): number
 	return if k > 0.01 then math.max(56, math.ceil(44 / k)) else 56
 end
 
+-- Phone action buttons: 36 REAL px tall (owner: the 44 px ones were too tall).
+local function btnMin(slot): number
+	local k = slot.AbsoluteSize.X / math.max(1, slot.Size.X.Offset)
+	return if k > 0.01 then math.max(30, math.ceil(36 / k)) else 40
+end
+
 -- Design px that make 28 REAL px: the phone search / sort boxes are thin strips (owner: the old 44 px ones ate the list).
 local THIN_REAL = 28
 local function thinMin(slot): number
@@ -915,7 +921,7 @@ function Parts.Grid(parent)
 		local card = img(scroll, { Name = "Card_" .. item.Id, LayoutOrder = order }, "ImageButton")
 		local glowCol = Parts.RarityColor[item.Rarity or ""]
 		if cellLook(kind) and glowCol and not item.Locked then
-			RarityCell.glow(card, glowCol, cellM / 2, card.ZIndex)
+			RarityCell.glow(card, glowCol, cellM / 2 - 6, card.ZIndex - 1) -- the hotbar's glow, reaching 6 px further so it reads on the dark panel
 		end
 		-- Code-drawn card face (plan D1): tinted by rarity on every tab (background and rim), rim 3 px.
 		local face = img(card, {
@@ -1190,11 +1196,12 @@ function Parts.Grid(parent)
 	end
 	local function rebuild()
 		local g = GRIDS[kind]
-		local compact = parent:GetAttribute("Compact")
-		compactNow = compact == true
+		local compact = parent:GetAttribute("Compact") == true and not cellLook(kind) -- phones draw the Dice-tab cells too
+		compactNow = compact
 		local W, H = parent.Size.X.Offset, parent.Size.Y.Offset
 		local side = if compact then 6 else g.side
-		local gx, gy = if compact then 6 else g.gx, if compact then 6 else g.gy
+		local phoneCells = cellLook(kind) and parent:GetAttribute("Compact") == true -- phone panel: 3 square columns, tighter gaps
+		local gx, gy = if compact then 6 elseif phoneCells then 10 else g.gx, if compact then 6 elseif phoneCells then 10 else g.gy
 		local m = if compact then 0 else CARD_M -- visible card + margin = cell
 		cellM = m
 		-- Every tab reserves the scrollbar column the same way: Full centres the card ink in [FULL_L, W - FULL_R]
@@ -1202,9 +1209,9 @@ function Parts.Grid(parent)
 		local lead = if compact then 7 else 0 -- phones: extra left margin keeps the selected column-1 halo off the panel rim
 		local fl = if cellLook(kind) then FULL_L + 13 else FULL_L -- dice: the selection box sits ~9 px outside a cell, keep it clear of the slot edge
 		local inner = if compact then W - 2 * side - 21 - lead else W - fl - FULL_R
-		local cols = math.min(g.cols, math.max(1, math.floor((inner + gx) / (MIN_CARD_W + gx))))
+		local cols = math.min(if phoneCells then 3 else g.cols, math.max(1, math.floor((inner + gx) / ((if phoneCells then 80 else MIN_CARD_W) + gx))))
 		cardW = math.min(if compact then 190 else g.maxW or 190, math.floor((inner - (cols - 1) * gx) / cols))
-		local pt = if compact then 10 else TOP -- compact: 10 px for the selected glow (the thin toolbar sits above the grid slot)
+		local pt = if compact then 10 else TOP + (if cellLook(kind) then 6 else 0) -- compact: 10 px for the selected glow (the thin toolbar sits above the grid slot)
 		local rows, c0, capped
 		if compact then -- whole rows that fill the height: the row count whose card height stays nearest the aspect height
 			c0 = math.floor(cardW / g.aspect)
@@ -1701,7 +1708,7 @@ function Parts.Detail(parent)
 			relayoutFull()
 			return
 		end
-		local btnH, pad = touchMin(parent), 8
+		local btnH, pad = btnMin(parent), 8
 		local gap = 3
 		local y0 = if hasHeader then 11 else 15 -- clear of the panel rim and its corner (tags: a few px of fill under the rim outline)
 		local viewH = parent.Size.Y.Offset - (btnH + pad + 6 + costRise)
@@ -2173,7 +2180,7 @@ function Parts.Detail(parent)
 			end
 			return math.floor((if bw and bw[i] then bw[i] else avail / n) * math.min(1, avail / sum))
 		end
-		local h = if c then touchMin(parent) else BTN_H
+		local h = if c then btnMin(parent) else BTN_H
 		actionsList.Padding = UDim.new(0, if c then 8 else BTN_GAP)
 		-- one label size on every tab and every row: the widest label in the narrowest button; the label box is w - 16 (Parts.button)
 		local inset = math.floor(h * 0.5) + 6
@@ -2361,7 +2368,7 @@ function Parts.Detail(parent)
 				header,
 				model.Rarity,
 				model.Header,
-				{ Name = "HeaderPill", InkW = 217, InkH = if c then 24 else 32, TextSize = if c then 15 else 24 }
+				{ Name = "HeaderPill", InkW = if c then math.min(217, math.ceil(measure(model.Header, 15)) + 40) else 217, InkH = if c then 24 else 32, TextSize = if c then 15 else 24 }
 			)
 			hp.AnchorPoint, hp.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		end

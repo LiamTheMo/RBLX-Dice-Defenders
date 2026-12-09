@@ -386,12 +386,12 @@ local GRADE = {
 	CursedKing = {
 		{ "Cape", 0.55, 0.95 },
 		{ "Tabard", 0.6, 0.9 },
-		{ "Fist", 0.55, 0.5 },
+		{ "Fist", 0.5, 0.2 }, -- dark grey-violet, not brown
 		{ "UpperArm", 0.6, 0.5 },
 		{ "Chest", 0.7, 0.1 },
 		{ "Pauldron", 0.65, 0.5 },
-		{ "CrownGold", 0.85, 0.7 }, -- grey-ochre crown, not salmon
-		{ "EarKnobs", 0.85, 0.7 },
+		{ "CrownGold", 1, 0.85 }, -- gold crown, not salmon or brown
+		{ "EarKnobs", 1, 0.85 },
 		{ "GoldTorso", 0.7, 0.6 },
 	},
 	-- storyboard: olive skin (the model's lime #92B82A reads as a flat wash), maroon cape, cream ermine
@@ -416,9 +416,69 @@ local function matches(name: string, pats: { string }): boolean
 	return false
 end
 
+-- The glove is one chunky mesh (a fist): flatten it into a palm facing the camera and add four box fingers and a thumb as plain
+-- Parts (stage clone only, like the claws and shade lines). Returns { { part, glove } } so the caller can register them with the
+-- ghost fade / grade tables; every axis is a world axis (the stage camera looks down -Z). Names contain "Glove" so the recolour
+-- and grade patterns reach them.
+local function openGlove(glove: MeshPart): { { any } }
+	local back, up = Vector3.zAxis, Vector3.yAxis
+	local right = Vector3.xAxis
+	local size = glove.Size
+	local m = math.max(size.X, size.Y, size.Z)
+	local center = glove.Position
+	local far = center.X >= 0 -- the far (screen right) hand: one fused mitten + thumb, no finger boxes
+	glove.Size = if far then Vector3.new(m * 1.1, m * 1.15, m * 0.5) else Vector3.new(m * 0.9, m * 0.9, m * 0.4)
+	glove.CFrame = CFrame.fromMatrix(center, right, up, back)
+	local made = {}
+	local function addFinger(name: string, pos: Vector3, dirv: Vector3, w: number, len: number)
+		local vx = dirv:Cross(back).Unit
+		local f = Instance.new("Part")
+		f.Name = name
+		f.Size = Vector3.new(w, len, m * 0.3)
+		f.CFrame = CFrame.fromMatrix(pos, vx, dirv, vx:Cross(dirv))
+		f.Anchored, f.CanCollide, f.CanQuery, f.CanTouch, f.CastShadow = true, false, false, false, false
+		f.Material = Enum.Material.SmoothPlastic
+		f.Color = glove.Color
+		f.Transparency = glove.Transparency
+		f.Parent = glove.Parent
+		table.insert(made, { f, glove })
+	end
+	local k = if far then 0.75 else 1
+	local ts = if far then {} else { -0.4, -0.13, 0.13, 0.4 } -- far hand: 3 big fingers, no thumb (fewer boxes read cleaner)
+	for i, t in ts do
+		local dirv = (up * math.cos(t) + right * math.sin(t)).Unit
+		local base = center + up * (m * 0.42) + right * ((i - (#ts + 1) / 2) * m * (if far then 0.3 else 0.22) * k)
+		addFinger(
+			"Glove_Finger" .. i,
+			base + dirv * (m * 0.35),
+			dirv,
+			m * (if far then 0.27 else 0.19) * k,
+			m * (if far then 0.8 elseif i == 2 or i == 3 then 0.85 else 0.7) * k
+		)
+	end
+	local side = if far then -1 else 1 -- thumb toward the body
+	local td = (up * 0.8 + right * side * 0.6).Unit
+	addFinger(
+		"Glove_Thumb",
+		center + right * (side * m * 0.55) + up * (m * 0.05) + td * (m * 0.2),
+		td,
+		m * 0.26,
+		m * 0.45
+	)
+	return made
+end
+
 -- Rigidly swings each arm about its shoulder so shoulder -> hand points forward (toward the camera, slightly outward and up), then
 -- pushes the hands further along that line and scales them up. Stage clone parts only (anchored): the model file is never touched.
-local function reachArms(ghost: Model, arms: any, handScale: number, reach: number, aim: any?)
+local function reachArms(
+	ghost: Model,
+	arms: any,
+	handScale: number,
+	reach: number,
+	aim: any?,
+	open: boolean?
+): { { any } }
+	local made = {}
 	local frame = ghost:GetPivot()
 	for _, a in arms do
 		local shoulder = ghost:FindFirstChild(a.shoulder, true)
@@ -448,10 +508,16 @@ local function reachArms(ghost: Model, arms: any, handScale: number, reach: numb
 			end
 			for _, p in hands do
 				p.Size *= handScale
-				p.CFrame += w * (v.Magnitude * reach)
+				p.CFrame += w * (v.Magnitude * reach * (if open and p.Position.X >= 0 then 0.35 else 1)) -- far mitten stays on its sleeve cuff
+				if open and p.Name:find("Glove") then
+					for _, m in openGlove(p) do
+						table.insert(made, m)
+					end
+				end
 			end
 		end
 	end
+	return made
 end
 
 -- A per-cutscene director lever (Data.Tune[id]) over its Data.Stage default.
@@ -552,6 +618,14 @@ local function addDie(r)
 	end
 	local rest = S.origin + Vector3.new(0, S.dieY, 0)
 	r.dieRot = CFrame.Angles(math.rad(r.cfg.heroPitch), math.rad(r.cfg.heroYaw), 0)
+	local pipTone = (Data.Tune[r.id] or {}).pipTone -- Tune pipTone: the revealed die's Neon pips read as this colour, not a clipped white ellipse
+	if pipTone then
+		for _, d in parts(die) do
+			if d.Name:find("Pip") and d.Material == Enum.Material.Neon then
+				d.Color = Color3.fromHex(pipTone)
+			end
+		end
+	end
 	die:PivotTo(CFrame.new(rest) * r.dieRot)
 	r.dieHl = rimHighlight(r.stage, die, r.cfg.glow:Lerp(Color3.new(1, 1, 1), 0.3), 0.3)
 	r.die = die
@@ -581,7 +655,10 @@ local function addDie(r)
 				local lit = (pipsLit and d.Name:find("Pip")) or (d.Name:find("Eye") and tune(r, "silEyes") > 0) -- panel 4: two pips, no dragon eyes
 				local trimCol = if tn then tn.silTrim else nil -- M03: the cube's edge frame in dark violet, so the top plane and corners read
 				d.Color = if lit
-					then r.cfg.glow:Lerp(Color3.new(), (Data.Tune[r.id] or {}).silPipDim or 0)
+					then ((Data.Tune[r.id] or {}).silPipColor or r.cfg.glow):Lerp(
+						Color3.new(),
+						(Data.Tune[r.id] or {}).silPipDim or 0
+					)
 					elseif trimCol and d.Name:find("Trim") then trimCol
 					else Color3.fromRGB(2, 1, 3)
 				d.Material, d.Reflectance = Enum.Material.Neon, 0
@@ -589,6 +666,35 @@ local function addDie(r)
 					d.TextureID = ""
 				end
 			end
+		end
+		local tnS = Data.Tune[r.id]
+		for _, pat in (tnS and tnS.silHide) or {} do -- Tune silHide: part names dropped from the silhouette copy only (the real die keeps them)
+			for _, d in sil:GetDescendants() do
+				if d:IsA("BasePart") and d.Name:find(pat) then
+					d:Destroy()
+				end
+			end
+		end
+		local ws = tnS and tnS.silWolfScale -- Tune silWolfScale: the coil / horns / mane of the silhouette copy (and so its rim shell) grow about the die centre: thicker, taller horns
+		if ws then
+			local pv = sil:GetPivot()
+			for _, d in sil:GetDescendants() do
+				if d:IsA("BasePart") and d.Name:find("Wolf") then
+					local rel = pv:ToObjectSpace(d.CFrame)
+					d.Size *= ws
+					d.CFrame = pv * (rel - rel.Position + rel.Position * ws)
+				end
+			end
+		end
+		for i, sp in (tnS and tnS.silSpikes) or {} do -- Tune silSpikes: {offset, size, euler deg}: small black wedges that square the outline
+			local w = Instance.new("WedgePart")
+			w.Name = "SilSpike" .. i
+			w.Anchored, w.CanCollide, w.CanTouch, w.CanQuery, w.CastShadow = true, false, false, false, false
+			w.Size, w.Color, w.Material = sp[2], Color3.fromRGB(2, 1, 3), Enum.Material.Neon
+			w.CFrame = die:GetPivot()
+				* CFrame.new(sp[1])
+				* CFrame.Angles(math.rad(sp[3].X), math.rad(sp[3].Y), math.rad(sp[3].Z))
+			w.Parent = sil
 		end
 		sil.Parent = r.stage
 		r.dieSil = sil
@@ -600,6 +706,13 @@ local function addDie(r)
 		for _, d in shell:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Color = glowLit
+			end
+		end
+		for _, pat in (tnS and tnS.rimHide) or {} do -- Tune rimHide: part names left out of the glow shell (a clean cube rim, no fragmented coil edge)
+			for _, d in shell:GetDescendants() do
+				if d:IsA("BasePart") and d.Name:find(pat) then
+					d:Destroy()
+				end
 			end
 		end
 		shell.Parent = r.stage
@@ -642,7 +755,7 @@ local function buildStage(r)
 	-- No floor disc, pools, haze or light column: the ground glow is the Boss modules' particles only (panels: a glowing ring on a dark floor).
 	-- key light from the camera side (the die and the boss show their own colours), rim lights at the boss's flanks
 	r.key = lightAt(stage, "KeyLight", o + Vector3.new(-14, 24, 30), Color3.fromRGB(255, 244, 236), 90)
-	r.key.Brightness = S.keyLight * tune(r, "keyMul")
+	r.key.Brightness = S.keyLight * tune(r, "keyMul") * (if r.engineReduced then tune(r, "lowKeyMul") else 1)
 
 	addDie(r)
 
@@ -686,8 +799,50 @@ local function buildStage(r)
 				end
 			end
 		end
+		local cs = (Data.Tune[r.id] or {}).capeStretch -- Tune capeStretch { k, pats }: the cape hangs longer, its flat hem falls below the frame
+		if cs then
+			for p in r.ghostBase do
+				if p:IsA("BasePart") and matches(p.Name, cs.pats) then
+					local cf, sz = p.CFrame, p.Size
+					-- the cape mesh's long axis is not always local Y (r30: stretching Y widened it): take the local axis most vertical in the world
+					local axes = { cf.RightVector, cf.UpVector, cf.LookVector }
+					local dims = { sz.X, sz.Y, sz.Z }
+					local i = 1
+					for j = 2, 3 do
+						if math.abs(axes[j].Y) > math.abs(axes[i].Y) then
+							i = j
+						end
+					end
+					local dir = if axes[i].Y >= 0 then axes[i] else -axes[i] -- world-up end of that axis: the shoulder edge stays put
+					local top = cf.Position + dir * (dims[i] / 2)
+					dims[i] *= cs.k
+					if cs.narrow then -- Tune capeStretch.narrow: the widest other axis shrinks, so the long cape is a column, not a wide flat-sided slab
+						local w = if i == 1 then 2 else 1
+						for j = 1, 3 do
+							if j ~= i and dims[j] > dims[w] then
+								w = j
+							end
+						end
+						dims[w] *= cs.narrow
+					end
+					p.Size = Vector3.new(dims[1], dims[2], dims[3])
+					p.CFrame = cf - cf.Position + (top - dir * (dims[i] / 2))
+				end
+			end
+		end
 		if ARMS[cfg.boss] then
-			reachArms(ghost, ARMS[cfg.boss], tune(r, "handScale"), tune(r, "handReach"), (Data.Tune[r.id] or {}).armAim)
+			local made = reachArms(
+				ghost,
+				ARMS[cfg.boss],
+				tune(r, "handScale"),
+				tune(r, "handReach"),
+				(Data.Tune[r.id] or {}).armAim,
+				(Data.Tune[r.id] or {}).openHand
+			)
+			for _, m in made do -- the fingers fade and take the grade like the glove they copy
+				r.ghostBase[m[1]], r.ghostColor[m[1]] = r.ghostBase[m[2]], r.ghostColor[m[2]]
+				m[1].Transparency = 1
+			end
 		end
 		local bVal, bSat = tune(r, "bossVal"), tune(r, "bossSat")
 		for p in r.ghostColor do -- the grade is baked into the colours the dimming path starts from
@@ -819,6 +974,23 @@ local function addBurstFx(r)
 		light.Brightness = 0
 		light.Parent = part
 		r.lightPart, r.light = part, light
+		-- rim light (Tune sideRimMul): a teal light off to the boss's side so his flat-lit edge reads against the backdrop (boss phase only)
+		local rimPart = part:Clone()
+		rimPart.Name = "RimLight"
+		rimPart.CFrame = CFrame.new(S.origin + Vector3.new(9, S.dieY + 3, 4))
+		rimPart.Parent = r.stage
+		local rim = rimPart:FindFirstChildOfClass("PointLight") :: PointLight
+		rim.Color = Color3.fromHex("#5CF0E0")
+		rim.Range = S.lightRange
+		rim.Brightness = 0
+		r.rimLight = rim
+		local rimPart2 = rimPart:Clone()
+		rimPart2.Name = "RimLight2"
+		rimPart2.CFrame = CFrame.new(S.origin + Vector3.new(-9, S.dieY + 3, 4))
+		rimPart2.Parent = r.stage
+		local rim2 = rimPart2:FindFirstChildOfClass("PointLight") :: PointLight
+		rim2.Color = Color3.fromHex("#FF5CBE")
+		r.rimLight2 = rim2
 		-- the reveal's white core: a glow sprite BEHIND the die, so the die occludes it (a screen-space flash washed the die pale)
 		local core = Instance.new("Part")
 		core.Name = "FlashCore"
@@ -902,7 +1074,11 @@ local function addSmoke(r)
 	local folder = Instance.new("Folder")
 	folder.Name = "Fx_Smoke"
 	folder.Parent = r.stage
-	for _, sp in SMOKE_SPOTS do
+	local spots = table.clone(SMOKE_SPOTS)
+	if tune(r, "smokeCentre") > 0 then
+		table.insert(spots, { 0, 0.1, 1.0, 1.0, 1.6, true }) -- Tune smokeCentre: a fog bank behind the boss / die, so the hold centre never goes black
+	end
+	for _, sp in spots do
 		for _, l in layers do
 			local part = Instance.new("Part")
 			part.Name = "Fx"
@@ -938,10 +1114,15 @@ local function addSmoke(r)
 				emitter = e,
 				spot = sp,
 				size = l.size,
-				rate = sp[5] * l.rate * (if r.engineReduced then 0.5 else 1),
+				rate = sp[5]
+					* l.rate
+					* (if r.engineReduced and not sp[6] then 0.5 else tune(r, "smokeHigh"))
+					* (if sp[2] < -0.9 then tune(r, "smokeBottom") else 1), -- smokeBottom: a thicker bank along the bottom edge -- sp[6]: the centre bank keeps its full rate on Low
 				acc = 0,
 			})
-			e:Emit(math.ceil(sp[5] * l.rate * 2.5)) -- already smoky at the cut
+			if not (sp[6] and tune(r, "smokeCentreFrom") > 0) then -- Tune smokeCentreFrom: the centre bank starts later (the gather stays a dark cloud)
+				e:Emit(math.ceil(sp[5] * l.rate * 2.5)) -- already smoky at the cut
+			end
 		end
 	end
 end
@@ -962,7 +1143,7 @@ local function stepSmoke(r, view: { pos: Vector3, target: Vector3, fov: number }
 			NumberSequenceKeypoint.new(0, s.size * hh * 0.7 * wide),
 			NumberSequenceKeypoint.new(1, s.size * hh * 1.3 * wide),
 		})
-		s.acc += s.rate * dt
+		s.acc += if s.spot[6] and (r.smokeT or 0) < tune(r, "smokeCentreFrom") then 0 else s.rate * dt
 		local n = math.min(math.floor(s.acc), 4)
 		if n > 0 then
 			s.acc -= n
@@ -1105,7 +1286,7 @@ local function playEvent(r, e, showT0: number)
 		if r.engineReduced and (layer.spark or layer.low == "skip") then
 			continue
 		end
-		local scale = if r.engineReduced and not layer.lowFull then 0.5 else 1 -- lowFull: a cheap hero layer (swooshes) keeps its full count on Low
+		local scale = if r.engineReduced and not layer.lowFull then 0.5 else (layer.highMul or 1) -- lowFull: a cheap hero layer keeps its full count on Low; highMul thins a layer on Full
 		table.insert(states, {
 			emitter = makeEmitter(folder, cf, layer, r.engineReduced),
 			layer = layer,
@@ -1133,7 +1314,9 @@ local function playEvent(r, e, showT0: number)
 					-- Rate emission is thin and uneven in the engine (a rate of 30 showed ~3 sprites): emit by hand, steadily
 					local rate = layer.tween and layer.tween.Rate
 					local now = if rate then sample(rate, t) else s.rate
-					s.acc += math.min(now, FxCore.MAX_RATE) * (if r.engineReduced and not layer.lowFull then 0.5 else 1) * dt
+					s.acc += math.min(now, FxCore.MAX_RATE) * (if r.engineReduced and not layer.lowFull
+						then 0.5
+						else (layer.highMul or 1)) * dt
 					local n = math.min(math.floor(s.acc), 12)
 					if n > 0 then
 						s.acc -= n
@@ -1206,7 +1389,7 @@ local function updateShow(r, showT: number)
 		-- yaw offset about the world up axis (turn in, hold sway), then the hero pose
 		-- the silhouette keeps the reveal pose (no turn): its outline is the die's real one at the tilt it is revealed in
 		local sil = r.dieSil and not r.reduced and Logic.DieMode(poseT, span) == "sil"
-		local dieCf = CFrame.new(S.origin + Vector3.new(0, height, 0))
+		local dieCf = CFrame.new(S.origin + Vector3.new(tune(r, "dieSide") * ramp01(poseT, 6.3, 6.6), height, 0)) -- r38: the die slides right only for the hold
 			* CFrame.Angles(0, if sil then 0 else Logic.DieYaw(poseT), 0)
 			* r.dieRot
 		r.die:PivotTo(dieCf)
@@ -1222,10 +1405,25 @@ local function updateShow(r, showT: number)
 					p.Transparency = if mode == "sil" then base else 1
 				end
 				for p, base in r.rimBase do
-					p.Transparency = if mode == "sil" then base else 1
+					p.Transparency = if mode == "sil" and tune(r, "silShell") > 0 then base else 1
 				end
 				r.dieHl.Enabled = mode == "real"
-				r.silHl.Enabled = mode == "sil"
+				r.silHl.Enabled = mode == "sil" and tune(r, "silRim") < 1
+			end
+			local endFade = (Data.Tune[r.id] or {}).endFade -- Tune endFade: from this time the die, its fur and rim are hidden (pure black end)
+			if endFade and not r.reduced then
+				local gone = poseT >= endFade
+				if gone ~= (r.endGone or false) then
+					r.endGone = gone
+					if gone then
+						for p in r.dieBase do
+							p.Transparency = 1
+						end
+						r.dieHl.Enabled = false
+					else
+						r.dieMode = nil -- scrubbed back: the die is drawn again
+					end
+				end
 			end
 			if mode == "sil" then
 				-- rim: the glow copy's apparent size over the black one grows 4.4 -> 5.25 and breathes; it sits `back` studs behind the die
@@ -1237,7 +1435,8 @@ local function updateShow(r, showT: number)
 				local back = 5.5 * S.dieScale * pulse
 				r.dieRim:ScaleTo(S.dieScale * pulse * (1 + ratio) * (d + back) / d)
 				r.dieRim:PivotTo(dieCf + toDie.Unit * back)
-				local c = Color3.new():Lerp(r.cfg.glow:Lerp(Color3.new(1, 1, 1), 0.25), 0.55 + 0.45 * u)
+				local c = Color3.new()
+					:Lerp(r.cfg.glow:Lerp(Color3.new(1, 1, 1), tune(r, "silRimWhite")), 0.55 + 0.45 * u)
 				for p in r.rimBase do
 					p.Color = c
 				end
@@ -1249,12 +1448,19 @@ local function updateShow(r, showT: number)
 		local mode = Logic.DieMode(poseT, r.cfg.dieSil)
 		local silMul = tune(r, "silLightMul") -- < 0: the silhouette phase keeps lightMul; else its own (the boss chest is not blown out)
 		r.light.Brightness = Logic.Light(poseT)
+			* (if r.engineReduced and mode == "hidden" then tune(r, "lowKeyMul") else 1)
 			* (if mode == "hidden"
 				then tune(r, "keyMul")
 				elseif mode == "sil" and silMul >= 0 then silMul
 				else tune(r, "lightMul"))
 			* (1 - tune(r, "endDim") * ramp01(poseT, 7.0, 8.4)) -- the last 1.4 s of the hold dims slowly
 		r.lightPart.CFrame = CFrame.new(S.origin + Vector3.new(0, height, 10))
+		if r.rimLight then
+			r.rimLight.Brightness = if mode == "hidden"
+				then Logic.Light(poseT) * tune(r, "sideRimMul") * (if r.engineReduced then 0.4 else 1)
+				else 0 -- Low has no post bloom to absorb it: 3.2 blew out
+			r.rimLight2.Brightness = r.rimLight.Brightness
+		end
 	end
 	if r.tint then
 		local pulse = Logic.Pulse(poseT)
@@ -1264,6 +1470,10 @@ local function updateShow(r, showT: number)
 		r.bloom.Intensity = S.bloom * tune(r, "flashMul") * pulse
 			+ (if r.dieMode == "sil" then tune(r, "silBloom") else 0) -- sil: the rim glows
 			+ (if r.dieMode == "real" then tune(r, "realBloom") else tune(r, "eyeBloom")) -- before the die: eyeBloom keeps the boss's neon eyes lit on Full. Any post bloom replaces the engine's neon glow: this keeps the pips / gems lit on Full as on Low
+		local bd = (Data.Tune[r.id] or {}).bloomDip -- a Tune dip (cutscene 5.3-6.0) lowers the whole bloom so the die's facets read
+		if bd then
+			r.bloom.Intensity *= 1 - bd * math.clamp(math.min((poseT - 5.2) / 0.1, (6.1 - poseT) / 0.2), 0, 1)
+		end
 	end
 	if r.flash and not r.reduced then -- one white -> palette flash at the reveal (Low: dimmer; reduced motion shows no flash at all)
 		local f = Logic.Flash(poseT)
@@ -1300,11 +1510,17 @@ local function updateShow(r, showT: number)
 		a = math.min(a, Logic.GhostCap(poseT, S.ghostFaint)) -- from the silhouette on every boss is a faint ghost, whatever its keys
 		local seen, hold = tune(r, "ghostSeen"), tune(r, "ghostHold")
 		a = Logic.GhostShow(a, S.ghostFaint, Logic.GhostLevel(poseT, seen, hold, tune(r, "ghostReveal")))
+		r.ghostA = a
 		local g = Logic.GhostGrow(poseT)
-		if g ~= r.ghostG then -- bigger and higher once the camera pulls back to the die: he keeps his panel-3 size on screen
-			r.ghostG = g
-			r.ghost:ScaleTo(r.ghostScale0 * (1 + (tune(r, "ghostGrow") - 1) * g))
-			r.ghost:PivotTo(r.ghostCf0 + Vector3.new(0, tune(r, "ghostUp") * g, 0))
+		local gu = ramp01(poseT, 5.3, 5.65) -- Tune ghostSide / ghostLow: in the hold the boss steps aside and lower, clear of the big die
+		local hs = 1 - (1 - tune(r, "ghostHoldScale")) * ramp01(poseT, 6.3, 6.6) -- Tune ghostHoldScale: the hold boss is a bit smaller, early growth untouched
+		if g ~= r.ghostG or gu ~= r.ghostU or hs ~= r.ghostHs then -- bigger and higher once the camera pulls back to the die: he keeps his panel-3 size on screen
+			r.ghostG, r.ghostU, r.ghostHs = g, gu, hs
+			r.ghost:ScaleTo(r.ghostScale0 * (1 + (tune(r, "ghostGrow") - 1) * g) * hs)
+			r.ghost:PivotTo(
+				r.ghostCf0
+					+ Vector3.new(tune(r, "ghostSide") * gu, tune(r, "ghostUp") * g - tune(r, "ghostLow") * gu, 0)
+			)
 		end
 		if a > 0 or r.ghostShown then
 			r.ghostShown = a > 0
@@ -1329,12 +1545,75 @@ local function updateShow(r, showT: number)
 					p.Transparency = if base >= 1 or ((p.Name == "Claw" or p.Name == "Shade") and poseT > 5.0)
 						then 1
 						else 1 - (1 - base) * opaque
+					local cf = (Data.Tune[r.id] or {}).capeStretch
+					if cf and cf.haze and p.Transparency < 1 and matches(p.Name, cf.pats) then -- Tune capeStretch.haze: from the suspense on the hollow cape sides thin out (no hard dark posts beside the face)
+						p.Transparency = 1
+							- (1 - p.Transparency) * (1 - cf.haze * ramp01(poseT, cf.hazeT[1], cf.hazeT[2]))
+					end
+					if cf and cf.hideT and p.Transparency < 1 and matches(p.Name, cf.pats) then -- Tune capeStretch.hideT { in, out }: the hollow cape walls are hidden through the lunge (the dark carries it)
+						local hide = ramp01(poseT, cf.hideT[1], cf.hideT[1] + 0.1)
+							* (1 - ramp01(poseT, cf.hideT[2], cf.hideT[2] + 0.3))
+						p.Transparency = 1 - (1 - p.Transparency) * (1 - hide)
+					end
+					if cf and cf.fade and p.Transparency < 1 and matches(p.Name, cf.pats) then
+						p.Transparency = 1 - (1 - p.Transparency) * (1 - cf.fade * ramp01(poseT, 5.3, 6.3)) -- hold: the long cape dissolves, no hem or wedge beside the die
+					end
 					if p.Material ~= Enum.Material.Neon then
 						local c = r.ghostColor[p]
-						if grey > 0 then -- Tune ghostGrey: the hold ghost fades to a green-grey, not olive mud
+						local bg = tune(r, "bossGrey") -- Tune bossGrey / bossBright: a dark forest-green boss, not neon lime
+						if bg > 0 then
+							local l = c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+							c = c:Lerp(Color3.new(l, l, l), bg)
+						end
+						c = c:Lerp(
+							Color3.new(),
+							1
+								- math.min(
+									tune(r, "bossBright") * (1 + tune(r, "ghostBrighten") * ramp01(poseT, 5.3, 6.3)),
+									1
+								)
+						)
+						local gold = (Data.Tune[r.id] or {}).bossGold -- Tune bossGold: the yellow Crown parts keep this gold, whatever the grade
+						if (Data.Tune[r.id] or {}).gemKeep and p.Name:find("Gems") then -- Tune gemKeep: the crown gems stay violet through the grade and the hold fade
+							p.Color = r.ghostColor[p]:Lerp(Color3.new(), 1 - math.max(k, 0.8))
+							continue
+						end
+						if gold and p.Name:find("Crown") then
+							local h, s = r.ghostColor[p]:ToHSV()
+							if h > 0.08 and h < 0.3 and s > 0.15 then -- yellow / lime only: the violet gems keep their colour
+								p.Color = gold:Lerp(Color3.new(), 1 - math.max(k, 0.85)) -- fixed gold: skips the grey lerp below that pales it
+								continue
+							end
+						end
+						local keepK -- Tune keepHue { [name pattern] = value floor }: gold hue, constant dim, no grey drift
+						for pat, kk in (Data.Tune[r.id] or {}).keepHue or {} do
+							if p.Name:find(pat) then
+								keepK = kk
+							end
+						end
+						if keepK then
+							p.Color = Color3
+								.fromRGB(222, 156, 40)
+								:Lerp(c, 0.2) -- gold hue, constant: the dim is value only (violet light browned it)
+								:Lerp(Color3.new(), 1 - math.max(k, keepK))
+							continue
+						end
+						local painted = false -- Tune bossLook.holdKeep: painted parts keep their colour through the hold (no lift to lavender)
+						local bl = (Data.Tune[r.id] or {}).bossLook
+						if bl and bl.holdKeep then
+							for pat in bl.color do
+								painted = painted or p.Name:find(pat) ~= nil
+							end
+						end
+						if grey > 0 and not painted then -- Tune ghostGrey: the hold ghost fades to a green-grey, not olive mud
 							local _, _, v = c:ToHSV()
 							local w = math.min(v * 1.7 + 0.12, 1) -- light desaturated target
 							c = c:Lerp(Color3.new(w * gt.R, w * gt.G, w * gt.B), grey * (1 - a))
+							for pat, paint in (Data.Tune[r.id] or {}).ghostPaint or {} do -- Tune ghostPaint: parts that turn this colour in the hold (green gems)
+								if p.Name:find(pat) then
+									c = c:Lerp(paint, grey * (1 - a))
+								end
+							end
 						end
 						p.Color = c:Lerp(Color3.new(), 1 - k)
 						if p.Name == "Cape_Outer" then -- Tune capeDim: the dim ghost's cape hem stays a soft shape
@@ -1347,6 +1626,19 @@ local function updateShow(r, showT: number)
 					end
 				end
 			end
+			local hp = (Data.Tune[r.id] or {}).hideParts -- Tune hideParts { { pats }, from, to }: a ghost part seen through the smoke / ring glow is hidden for the window (the forearm patch)
+			if hp then
+				for p in r.ghostBase do
+					if poseT >= hp[2] and poseT <= hp[3] and matches(p.Name, hp[1]) then
+						p.Transparency = 1
+						r.hidParts = true
+					end
+				end
+				if r.hidParts and (poseT < hp[2] or poseT > hp[3]) then
+					r.hidParts = nil
+					r.ghostPeakLast = nil -- force the ghost loop to rewrite every part's transparency
+				end
+			end
 			local rim = r.cfg.ghost[1]:Lerp(r.cfg.ghost[2], Logic.GhostMix(poseT))
 			r.ghostHl.OutlineColor = rim
 			r.ghostHl.OutlineTransparency = 1 - a * tune(r, "rimOutline")
@@ -1355,6 +1647,94 @@ local function updateShow(r, showT: number)
 				l.Brightness = S.rimLight * tune(r, "rimMul") * a
 			end
 		end
+	end
+	local hem = (Data.Tune[r.id] or {}).hemFade -- Tune hemFade { color }: a camera-facing fog gradient over the boss clone's cut hem (stage only)
+	if hem and r.ghost and not r.reduced and r.stage then
+		if not r.hemPart then
+			local part = Instance.new("Part")
+			part.Name, part.Anchored, part.Transparency = "HemFade", true, 1
+			part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+			local sg = Instance.new("SurfaceGui")
+			sg.Face, sg.LightInfluence, sg.SizingMode, sg.PixelsPerStud =
+				Enum.NormalId.Front, 0, Enum.SurfaceGuiSizingMode.PixelsPerStud, 6
+			sg.Parent = part
+			local fr = Instance.new("Frame")
+			fr.Size, fr.BorderSizePixel, fr.BackgroundColor3 = UDim2.fromScale(1, 1), 0, hem.color
+			local gr = Instance.new("UIGradient") -- top (time 0) clear, the hem line about 70% down, mostly solid beneath
+			gr.Rotation = 90
+			gr.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.3, 0.8),
+				NumberSequenceKeypoint.new(0.55, 0.3),
+				NumberSequenceKeypoint.new(1, 0.1),
+			})
+			gr.Parent = fr
+			fr.Parent = sg
+			part.Parent = r.stage
+			r.hemPart, r.hemFrame = part, fr
+		end
+		-- visible parts only: the invisible joints (feet, root) hang below the cape hem
+		if r.hemCape == nil then
+			r.hemCape = false
+			for _, p in r.ghost:GetDescendants() do
+				if p:IsA("BasePart") and p.Name:find("Cape") then
+					r.hemCape = true
+					break
+				end
+			end
+		end
+		local lo, minX, maxX, maxZ = math.huge, math.huge, -math.huge, -math.huge
+		for _, p in r.ghost:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 0.99 and (p.Name:find("Cape") or not r.hemCape) then
+				local ps, pp = p.Size, p.Position
+				lo, minX, maxX =
+					math.min(lo, pp.Y - ps.Y / 2), math.min(minX, pp.X - ps.X / 2), math.max(maxX, pp.X + ps.X / 2)
+				maxZ = math.max(maxZ, pp.Z + ps.Z / 2)
+			end
+		end
+		if lo == math.huge then
+			lo, minX, maxX, maxZ = 0, 0, 0, 0
+		end
+		local bbSize = Vector3.new(maxX - minX, 0, 0)
+		local at = Vector3.new((minX + maxX) / 2, lo, maxZ + 1)
+		local toCam = camCf.Position * Vector3.new(1, 0, 1) + Vector3.new(0, at.Y, 0)
+		local h = 14 * math.max(r.ghost:GetScale() / r.ghostScale0, 0.5)
+		r.hemPart.Size = Vector3.new(bbSize.X * 1.5, h, 0.05)
+		r.hemPart.CFrame = CFrame.lookAt(at + Vector3.new(0, h * 0.2, 0), toCam + Vector3.new(0, h * 0.2, 0))
+		r.hemFrame.BackgroundTransparency = 1 - math.min((r.ghostA or 0) * 8, 1)
+	end
+	local bf = (Data.Tune[r.id] or {}).bottomFade -- Tune bottomFade { color, from, t = {a, b} }: a camera-facing dark gradient over the lower frame while the long cape hangs (no hem edge, any cape shape)
+	if bf and not r.reduced and r.stage then
+		if not r.fadePart then
+			local part = Instance.new("Part")
+			part.Name, part.Anchored, part.Transparency = "BottomFade", true, 1
+			part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+			local sg = Instance.new("SurfaceGui")
+			sg.Face, sg.LightInfluence, sg.AlwaysOnTop, sg.SizingMode, sg.PixelsPerStud =
+				Enum.NormalId.Front, 0, true, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20
+			sg.Parent = part
+			local fr = Instance.new("Frame")
+			fr.Size, fr.BorderSizePixel, fr.BackgroundColor3 = UDim2.fromScale(1, 1), 0, bf.color
+			local gr = Instance.new("UIGradient") -- top clear, solid-ish at the bottom edge
+			gr.Rotation = 90
+			gr.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(bf.from, 1),
+				NumberSequenceKeypoint.new(1, 0.1),
+			})
+			gr.Parent = fr
+			fr.Parent = sg
+			part.Parent = r.stage
+			r.fadePart, r.fadeFrame = part, fr
+		end
+		local cam = workspace.CurrentCamera
+		local d = 2
+		local hh = d * math.tan(math.rad(cam.FieldOfView / 2))
+		local vp = cam.ViewportSize
+		r.fadePart.Size = Vector3.new(hh * 2 * (vp.X / math.max(vp.Y, 1)) * 1.05, hh * 2 * 1.05, 0.05)
+		r.fadePart.CFrame = camCf * CFrame.new(0, 0, -d) * CFrame.Angles(0, math.pi, 0) -- the Front face looks back at the camera
+		local wa, wb = table.unpack(bf.t)
+		r.fadeFrame.BackgroundTransparency = 1 - ramp01(poseT, wa, wa + 0.3) * (1 - ramp01(poseT, wb - 0.3, wb))
 	end
 	local ringDefs = (Data.Tune[r.id] or {}).holdRing
 	if ringDefs and not r.reduced and r.stage then
@@ -1369,7 +1749,17 @@ local function updateShow(r, showT: number)
 		for _, ring in r.rings do
 			local wa, wb = table.unpack(ring.def.t or { 5.6, 8.6 })
 			local vis = ramp01(poseT, wa, wa + 0.5) * (1 - ramp01(poseT, wb - 0.3, wb)) -- full strength through its window, gone over the last 0.3 s
-			ring.part.CFrame = CFrame.new(centre + camCf.LookVector * (ring.def.back or back))
+			local endFade = (Data.Tune[r.id] or {}).endFade -- the end is pure black: the ring goes with the die
+			if endFade and poseT >= endFade then
+				vis = 0
+			end
+			local rb = ring.def.back or back
+			local at = centre + camCf.LookVector * rb
+			if ring.def.onRay then -- Tune holdRing onRay: pushed back along the camera's ray through the die, so it stays centred on the die on screen
+				local off = centre - camCf.Position
+				at = camCf.Position + off * ((off:Dot(camCf.LookVector) + rb) / off:Dot(camCf.LookVector))
+			end
+			ring.part.CFrame = CFrame.new(at)
 				* CFrame.Angles(
 					0,
 					math.rad((ring.def.wobble or 30) * math.sin(math.rad(ring.def.spin * (poseT - 5.6)))),
@@ -1390,6 +1780,7 @@ local function updateShow(r, showT: number)
 	end
 	cam.CFrame = camCf
 	if r.smoke then
+		r.smokeT = poseT
 		stepSmoke(r, view, camCf, math.clamp(showT - (r.smokeLast or showT), 0, 0.1))
 		r.smokeLast = showT
 	end
@@ -1422,6 +1813,7 @@ local function makeOverlay(r)
 	vig.ZIndex = 0
 	vig.Active = false
 	local vs = tune(r, "vignette")
+	r.vigGs, r.vigVs = {}, vs
 	for _, e in
 		{
 			{ UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0), 90 },
@@ -1488,6 +1880,13 @@ local function step(r)
 			r.showStartT = t - r.showLen
 		else
 			updateShow(r, showT)
+			local dip = (Data.Tune[r.id] or {}).vignetteDip -- the reveal (cutscene 5.3-6.4) lets the colour through
+			if dip then
+				local k = math.clamp(math.min((showT - 4.5) / 0.2, (5.9 - showT) / 0.2), 0, 1)
+				for _, g in r.vigGs do
+					g.Transparency = NumberSequence.new(1 - (r.vigVs + (dip - r.vigVs) * k), 1)
+				end
+			end
 			r.showStartT = t - showT -- the black follows the show clock (speed / freeze / scrub), not the wall clock
 		end
 	end
@@ -1495,7 +1894,8 @@ local function step(r)
 		r.audio:Update(if r.showStartT then Timing.SHOW_START + t - r.showStartT else math.min(t, Timing.SHOW_START))
 	end
 	r.vig.Visible = r.phase == "show" and not r.reduced
-	r.black.BackgroundTransparency = 1 - Logic.Black(t, r.showStartT or math.huge, r.showLen or Timing.SHOW)
+	r.black.BackgroundTransparency = 1
+		- Logic.Black(t, r.showStartT or math.huge, r.showLen or Timing.SHOW, (Data.Tune[r.id] or {}).cutLift)
 	if r.phase == "reveal" and t >= r.showStartT + r.showLen + Timing.FADE_OUT then
 		finish(r, nil)
 	end

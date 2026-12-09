@@ -15,6 +15,8 @@ local UserInputService = game:GetService("UserInputService")
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
+local RarityCell = require(script.Parent.Parent.RarityCell)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Draw = require(script.Parent.Parent.QuestLog.Draw)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
@@ -397,46 +399,96 @@ local function chipArt(chip)
 	return Sprites.Gem
 end
 
--- Reward chips (icon + amount) spread evenly between x0 and x1 on the line y = ly.
-local function layoutChips(strip, chips, x0: number, x1: number, ly: number, isz: number, line: number, z: number, tint)
-	local items, used = {}, 0
+-- Reward cells (the Bag cell look, as the repeat-reward tiles): the amount top left, the icon centred, the name bottom right.
+-- Gold, Gems and XP have their own colours; dice, tablets and random dice take their rarity's.
+local function chipLook(chip)
+	local C = Color3.fromRGB
+	if chip.Kind == "Coin" then
+		return "Gold", C(255, 150, 20), nil
+	elseif chip.Kind == "Gem" then
+		return "Gems", C(150, 70, 255), nil
+	elseif chip.Kind == "Xp" then
+		return "XP", C(255, 205, 70), {
+			Fill = { C(46, 24, 96), C(122, 88, 28) },
+			Rim = { C(148, 108, 38), C(255, 226, 120) },
+		}
+	elseif chip.Kind == "Die" then
+		local d = Display.Dice[chip.Id or ""]
+		return "Dice", Parts.RarityColor[d and d.Rarity or ""] or Parts.RarityColor.Common, nil
+	elseif chip.Kind == "RandomDie" then
+		return "Dice", Parts.RarityColor[tostring(chip.Id)] or Parts.RarityColor.Common, nil
+	end
+	local tablet = string.match(tostring(chip.Id), "^Tablet(%a+)$")
+	if tablet then
+		return "Tablet", Parts.RarityColor[tablet] or Parts.RarityColor.Common, nil
+	end
+	return "Item", Parts.RarityColor.Common, nil
+end
+
+-- Cells spread evenly between x0 and x1, centred on the line y = ly.
+local function layoutChips(strip, chips, x0: number, x1: number, ly: number, ch: number, z: number, gapPx: number?)
+	local n = #chips
+	if n == 0 then
+		return
+	end
+	local gap = gapPx or 10
+	local cw = math.min(ch, math.floor((x1 - x0 - gap * (n + 1)) / n)) -- square cells
+	local left = x0 + ((x1 - x0) - (n * cw + (n - 1) * gap)) / 2
+	local sc = math.clamp(math.min(cw, ch) / 120, 0.42, 1) -- text scales with the cell (the Bag's 24 px level on a 139 px cell)
+	local function px(v: number): number
+		return math.max(1, math.floor(v * sc + 0.5))
+	end
 	for i, chip in chips do
-		local img = make("ImageLabel", {
+		local name, col, pal = chipLook(chip)
+		local x = round(left + (i - 1) * (cw + gap))
+		local top = round(ly - ch / 2)
+		local glow = RarityCell.glow(strip, col, 0, z)
+		glow.Position, glow.Size = UDim2.fromOffset(x - 12, top - 12), UDim2.fromOffset(cw + 24, ch + 24)
+		local cell = make("Frame", {
 			Name = "Chip" .. i,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Size = UDim2.fromOffset(isz, isz),
-			ZIndex = z,
+			BackgroundColor3 = WHITE,
+			Position = UDim2.fromOffset(x, top),
+			Size = UDim2.fromOffset(cw, ch),
+			ZIndex = z + 1,
 		}, strip)
-		local art, artTint = chipArt(chip)
+		make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, cell)
+		local look = RarityCell.apply(cell, col, px(14), i * 0.2, 2)
+		if pal then
+			look.P = pal
+		end
+		local img = make("ImageLabel", {
+			Name = "Icon",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(math.floor(math.min(cw, ch) * 0.64), math.floor(math.min(cw, ch) * 0.64)),
+			ZIndex = z + 2,
+		}, cell)
+		local art = chipArt(chip)
 		Parts.image(img, art)
 		img.ScaleType = Enum.ScaleType.Fit
-		img.ImageColor3 = artTint or WHITE
-		local txt = label(strip, {
-			Name = "Amount" .. i,
-			Text = chip.Text,
-			Size = line,
-			Fixed = true,
-			AX = 0,
-			X = 0,
-			Y = ly,
-			W = 400, -- wide, so the real rendered width (TextBounds) can be read
-			Color = tint,
-			Stroke = 2,
-			Z = z,
-		})
-		local tw = if txt.TextBounds.X > 0 then txt.TextBounds.X else measure(chip.Text, line) * 1.12
-		items[i] = { img = img, txt = txt, tw = tw }
-		used += isz + 3 + tw
-	end
-	local gap = (x1 - x0 - used) / (#items + 1) -- the same space before the first chip, between chips and after the last
-	local left = x0
-	for _, it in items do
-		left += gap
-		it.img.Position = UDim2.fromOffset(round(left), round(ly))
-		it.txt.Position = UDim2.fromOffset(round(left + isz + 3), round(ly))
-		it.txt.Size = UDim2.fromOffset(round(it.tw) + 2, it.txt.Size.Y.Offset)
-		left += isz + 3 + it.tw
+		local amt = Parts.text(cell, {
+			Name = "Amount",
+			Text = chip.Text, -- "+250", top left where the Bag shows the level
+			TextSize = px(24),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.None,
+			Position = UDim2.fromOffset(px(9), px(4) - 1),
+			Size = UDim2.fromOffset(math.floor(cw * 0.7), px(28)),
+			ZIndex = z + 3,
+		}, 2)
+		amt.TextSize = Parts.fitSize(amt.Text, cw * 0.7, px(24), 8)
+		local nm = Parts.text(cell, {
+			Name = "RewardName",
+			Text = name,
+			TextSize = px(24),
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -px(6), 1, -px(3)),
+			Size = UDim2.fromOffset(cw - px(12), px(26)),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = z + 3,
+		}, 2)
+		Parts.fit(nm, cw - px(14), px(24), 8)
 	end
 end
 
@@ -454,10 +506,12 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 	end
 	local tint = if row.State == "Soon" then GREY else WHITE
 	local bd = R.bd
-	local badge = if claimed then Shared.Tick elseif claim then PlaySprites.Trophy else Shared.Padlock
+	local badge = if claimed then Shared.Tick elseif claim then nil else Shared.Padlock -- no trophy on a claimable row: CLAIM takes its place
 	local top = if R.narrow then h * 0.3 else h / 2 -- narrow rows: WAVE and CLAIM on the top line, the rewards under them
-	local b = icon(strip, badge, R.badgeX or 10 + bd / 2, top, bd, bd, z)
-	b.Name = "Badge"
+	if badge then
+		icon(strip, badge, R.badgeX or 10 + bd / 2, top, bd, bd, z).Name = "Badge"
+	end
+	local dx = if claim and not R.narrow and not R.claimRight then 8 + 76 + 8 else R.dx -- a claimable row has no badge: more room for the rewards
 	local claimInSlot = claim and not R.claimRight -- the button takes the WAVE text's place; the reward icon stays
 	if not claimInSlot then
 		label(strip, {
@@ -479,7 +533,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(
-				round(if R.narrow then w - 41 elseif R.claimRight then w - 49 else R.waveX + R.slot / 2),
+				round(if R.narrow then w - 41 elseif R.claimRight then w - 49 else 8 + 38),
 				round(top)
 			),
 			Size = UDim2.fromOffset(78, if R.narrow then hitMin else math.max(h, hitMin)),
@@ -508,13 +562,13 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 	if not R.narrow then
 		Chrome.divider(strip, {
 			Name = "Divider",
-			Position = UDim2.fromOffset(round(R.dx), round(h / 2 - (h - 20) / 2)),
+			Position = UDim2.fromOffset(round(dx), round(h / 2 - (h - 20) / 2)),
 			Size = UDim2.fromOffset(3, h - 20),
 			ZIndex = z,
 		})
 	end
 	local ly = if R.narrow then h * 0.74 else h / 2 -- the rewards' line
-	layoutChips(strip, row.Chips, R.dx + 3, w - 4, ly, R.isz, R.line, z, tint)
+	layoutChips(strip, row.Chips, dx + 3, w - 4, ly, if R.narrow then 46 else h - 12, z)
 end
 
 -- Row layout: the WAVE size (the widest "WAVE n" fits the 76 px CLAIM slot) and the amount / icon size are shared by every row.
@@ -579,7 +633,7 @@ function View:_buildMid(pnl)
 	local listH = L.h - HEAD_H - 6
 	local rw = w - 28 -- the rows sit 14 px from each panel edge (the list's own 6 + the 8 inset on both sides)
 	local narrow = rw < 250 -- phones: too narrow for WAVE, rewards and CLAIM on one line; the row grows to two lines
-	local rh = if narrow then 76 else 58 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
+	local rh = if narrow then 98 else 78 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
 	local list = scroll(pnl, "Rows", 6, HEAD_H, w - 12, listH)
 	list.ScrollBarThickness = 4
 	local R =
@@ -694,8 +748,8 @@ function View:_buildRight(pnl)
 	end
 	if nt > 0 then
 		-- Two rows of small tiles, three columns wide; more tiles scroll sideways. No words: the icons say what pays.
-		local tgap = 6
-		local inset = 3 -- the scroll frame clips the tile rims: keep them inside
+		local tgap = 14
+		local inset = 17 -- the scroll frame clips the tile rims and glow: keep them inside
 		local tw2 = math.floor((aw - 2 * inset - 2 * tgap) / 3)
 		local th = if tight then 54 else tw2 -- square tiles off phones: bigger icons
 		local cols = math.ceil(nt / 6) * 3
@@ -861,14 +915,32 @@ function View:_buildRight(pnl)
 				Stroke = 2,
 			}).LayoutOrder =
 				0
-			local size = 21
-			payX, colW = 0, {} -- shared by all rows: the skull columns start at the widest label and are as wide as their widest amount
-			for _, r in t.Tip.Rows do
-				if r.Pay then
-					payX = math.max(payX, (if tight then 30 else 38) + 4 + math.ceil(measure(r.Text, size)) + 16)
-					for i, seg in r.Pay do
-						colW[i] = math.max(colW[i] or 0, math.ceil(measure(seg.Text, size)) + 4)
+			local size = 22
+			-- a Pay row (label + skull amounts) stays on ONE line like the Gold / Gems rows: the popup text shrinks until it fits
+			while true do
+				size -= 1
+				payX, colW = 0, {} -- shared by all rows: the skull columns start at the widest label and are as wide as their widest amount
+				local widest = 0
+				local rowH, isz = if tight then 30 else 38, (if tight then 30 else 38) - 2
+				for _, r in t.Tip.Rows do
+					if r.Pay then
+						payX = math.max(payX, rowH + 4 + math.ceil(measure(r.Text, size)) + 16)
+						for i, seg in r.Pay do
+							colW[i] = math.max(colW[i] or 0, math.ceil(measure(seg.Text, size)) + 4)
+						end
 					end
+				end
+				for _, r in t.Tip.Rows do
+					if r.Pay then
+						local x = payX
+						for i in r.Pay do
+							x += isz + 2 + colW[i] + 12
+						end
+						widest = math.max(widest, x - 12)
+					end
+				end
+				if widest <= tipW or size <= 11 then
+					break
 				end
 			end
 			for n, r in t.Tip.Rows do
@@ -889,21 +961,26 @@ function View:_buildRight(pnl)
 				hideTip()
 			end
 		end)
-		-- Bag card look: the fill and rim take the rarity colour (a cycling tile re-tints with its icon).
+		-- Bag cell look: the rarity cell (moving stripes, star pattern, rim) plus its soft glow; a cycling tile re-tints with its icon.
+		local looks = {}
+		-- Gold, Gems and XP get their own colours (not rarity ones) that follow their icons: coin orange, gem violet, XP purple + star gold
+		local C = Color3.fromRGB
+		local CURRENCY = {
+			Coin = { Glow = C(255, 150, 20), P = RarityCell.palette(C(255, 150, 20)) },
+			Gem = { Glow = C(150, 70, 255), P = RarityCell.palette(C(150, 70, 255)) },
+			BadgeXp = {
+				Glow = C(255, 205, 70),
+				P = {
+					Fill = { C(46, 24, 96), C(122, 88, 28) },
+					Rim = { C(148, 108, 38), C(255, 226, 120) },
+				},
+			},
+		}
 		local function tint(tile, rarity: string?)
-			local tone = rarity and Parts.Tone[rarity]
-			if not tone then
-				return
-			end
-			local base = tone:Lerp(Color3.new(0, 0, 0), 0.7)
-			local grad = tile:FindFirstChildOfClass("UIGradient")
-			if grad then
-				grad.Color = ColorSequence.new(base:Lerp(WHITE, 0.06), base:Lerp(Color3.new(0, 0, 0), 0.25))
-			end
-			local stroke = tile:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Color = tone:Lerp(WHITE, 0.15)
-			end
+			local col = Parts.RarityColor[rarity or "Common"] or Parts.RarityColor.Common
+			local look = looks[tile]
+			look.Handle.P = RarityCell.palette(col)
+			look.Glow.ImageColor3 = col
 		end
 		for i, t in tiles do
 			-- row-major in pages of 3 x 2: gold / gems / xp share the first row; further pages scroll in sideways
@@ -917,10 +994,17 @@ function View:_buildRight(pnl)
 				Radius = 10,
 				Rim = 2,
 			})
-			if t.Cycle then
-				tint(tile, t.Cycle[1].Rarity)
+			local glow = RarityCell.glow(strip, Parts.RarityColor.Common, 0, tile.ZIndex - 1)
+			glow.Position = UDim2.fromOffset(tile.Position.X.Offset - 16, tile.Position.Y.Offset - 16)
+			glow.Size = UDim2.fromOffset(tw2 + 32, th + 32) -- the glow image's full 16 px reach
+			looks[tile] = { Handle = RarityCell.apply(tile, Parts.RarityColor.Common, 10, i * 0.2, 3), Glow = glow }
+			tint(tile, if t.Cycle then t.Cycle[1].Rarity else nil)
+			local cur = CURRENCY[t.Icon]
+			if cur and not t.Cycle then
+				looks[tile].Handle.P = cur.P
+				looks[tile].Glow.ImageColor3 = cur.Glow
 			end
-			local isz = th - (if tight then 24 else 28)
+			local isz = math.floor(th * 0.64)
 			local longest = t.Text
 			for _, c in t.Cycle or {} do
 				if #c.Text > #longest then
@@ -936,14 +1020,36 @@ function View:_buildRight(pnl)
 				W = tw2 - 6,
 				Stroke = 2,
 			})
-			amt.Text = t.Text
+			amt.Text = t.Text -- "+10", top left where the Bag shows the level
+			-- the Bag cell's level text, same place and size rule (card width / 140, clamped); the reward's name sits bottom right like its name
+			local sc = math.clamp(tw2 / 140, 0.72, 1)
+			local function px(n: number): number
+				return math.max(1, math.floor(n * sc + 0.5))
+			end
+			amt.AnchorPoint, amt.TextXAlignment = Vector2.zero, Enum.TextXAlignment.Left
+			amt.Position = UDim2.fromOffset(px(9), px(4) - 1)
+			amt.Size = UDim2.fromOffset(math.floor(tw2 * 0.6), px(28))
+			amt.TextSize = px(24)
+			amt.TextTruncate = Enum.TextTruncate.None
+			local NAMES = { GOLD = "Gold", GEMS = "Gems", XP = "XP", TABLETS = "Tablet", ["BOSS DICE"] = "Dice", ITEMS = "Items" }
+			local nm = Parts.text(tile, {
+				Name = "RewardName",
+				Text = NAMES[t.Label] or t.Label,
+				TextSize = px(24),
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -px(6), 1, -px(3)),
+				Size = UDim2.fromOffset(tw2 - px(12), px(26)),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				ZIndex = tile.ZIndex + 3,
+			})
+			Parts.fit(nm, tw2 - px(14), px(24), 11)
 			local art
 			if t.Cycle then
 				art = make("ImageLabel", {
 					Name = "Icon",
 					BackgroundTransparency = 1,
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromOffset(tw2 / 2, (th - 18) / 2 + 2),
+					Position = UDim2.fromOffset(tw2 / 2, th / 2),
 					Size = UDim2.fromOffset(isz, isz),
 					ZIndex = tile.ZIndex + 1,
 				}, tile)
@@ -954,7 +1060,7 @@ function View:_buildRight(pnl)
 					tile,
 					ICON[t.Icon] or PlaySprites.Crystals,
 					tw2 / 2,
-					(th - 18) / 2 + 2,
+					th / 2,
 					math.min(isz + 6, tw2 - 14),
 					isz
 				)
@@ -1027,7 +1133,7 @@ end
 -- down the left with a node per step (a rank shield on every tier), and a reward card beside each node. The spine is orange
 -- from the player's own step down. The list opens centred on that step (and again every time the menu is reopened).
 -- The road has 150 steps, so only the rows near the visible part are built; the rest are built as the list scrolls.
-local NODE_H, MILE_H, ROAD_GAP = 66, 96, 8
+local NODE_H, MILE_H, ROAD_GAP = 112, 158, 12
 function View:_buildRoad(mid, tint)
 	local L = self._L
 	local w = L.mid
@@ -1088,7 +1194,7 @@ function View:_buildRoad(mid, tint)
 		}, list)
 		local cy = h / 2
 		local nodeStroke = if claim then GLOW_IN elseif claimed or row.Current then ORANGE else Chrome.PanelRim
-		local nd = if row.Milestone then (if phone then 44 else 52) else (if phone then 20 else 24)
+		local nd = if row.Milestone then (if phone then 54 else 66) else (if phone then 20 else 24)
 		local node = make("Frame", {
 			Name = "Node",
 			BackgroundColor3 = Color3.fromRGB(26, 28, 44),
@@ -1100,7 +1206,7 @@ function View:_buildRoad(mid, tint)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, node)
 		make("UIStroke", { Color = nodeStroke, Thickness = if row.Current or claim then 4 else 3 }, node)
 		if row.Milestone then
-			local shield = icon(node, emblem(row.Art), nd / 2, nd / 2, if phone then 32 else 38, if phone then 35 else 42, node.ZIndex + 1)
+			local shield = icon(node, emblem(row.Art), nd / 2, nd / 2, if phone then 40 else 49, if phone then 44 else 54, node.ZIndex + 1)
 			shield.ImageTransparency = if locked then 0.45 else 0
 		elseif claimed then
 			icon(node, Shared.Tick, nd / 2, nd / 2, 16, 16, node.ZIndex + 1)
@@ -1112,19 +1218,30 @@ function View:_buildRoad(mid, tint)
 			ZIndex = z0 + 1,
 		})
 		local z = strip.ZIndex + 1
-		strip.UIStroke.Color = if claim then GLOW_IN elseif locked then rank:Lerp(Chrome.PanelRim, 0.6) else rank
+		if row.Milestone then
+			-- a rank step is the grand one: the moving rarity-cell fill and rim in the rank colour, a thick frame and a wide glow behind it
+			local col = if locked then rank:Lerp(Color3.fromRGB(90, 90, 100), 0.45) else rank
+			RarityCell.apply(strip, col, 10, 0, 5)
+			local halo = RarityCell.glow(holder, col, 0, z0)
+			halo.Position, halo.Size = UDim2.fromOffset(cardX - 16, -16), UDim2.fromOffset(cardW + 32, h + 32)
+			if claim then
+				strip.UIStroke.Color = GLOW_IN
+			end
+		else
+			strip.UIStroke.Color = if claim then GLOW_IN elseif locked then rank:Lerp(Chrome.PanelRim, 0.6) else rank
+		end
 		if claim then
 			bloom(holder, cardX, 0, cardW, h, 10, z0)
 		end
-		local lineY = if row.Milestone then 46 else 20
+		local lineY = if row.Milestone then 70 else 20
 		if row.Milestone then
 			label(strip, {
 				Name = "Name",
 				Text = row.Name,
-				Size = if phone then 20 else 26,
+				Size = if phone then 26 else 34,
 				AX = 0,
-				X = 12,
-				Y = 22,
+				X = 14,
+				Y = 30,
 				W = cardW - (if phone then 60 else 110),
 				Color = if locked then rank:Lerp(Color3.fromRGB(90, 90, 100), 0.5) else rank,
 				Z = z,
@@ -1134,7 +1251,7 @@ function View:_buildRoad(mid, tint)
 		label(strip, {
 			Name = "Dr",
 			Text = if row.DR == 0 then "START" else `{PlayLogic.short(row.DR)} DR`,
-			Size = if row.Milestone then (if phone then 17 else 18) else (if phone then 19 else 22),
+			Size = if row.Milestone then (if phone then 19 else 22) else (if phone then 19 else 22),
 			AX = 0,
 			X = 36,
 			Y = lineY,
@@ -1170,7 +1287,7 @@ function View:_buildRoad(mid, tint)
 				Z = z,
 			})
 		end
-		local bx, by = cardW - (if phone then 20 else 48), if row.Milestone then 24 else 21
+		local bx, by = cardW - (if phone then 20 else 48), if row.Milestone then 30 else 21
 		if claim then
 			local hit = make("ImageButton", {
 				Name = "Claim",
@@ -1205,18 +1322,7 @@ function View:_buildRoad(mid, tint)
 			icon(strip, Shared.Padlock, bx, by, if phone then 20 else 26, if phone then 20 else 26, z).Name = "Padlock"
 		end
 		if #row.Chips > 0 then
-			local crowded = #row.Chips >= 5 -- gold, gems, XP, a tablet and a die: smaller so they fit the card
-			layoutChips(
-				strip,
-				row.Chips,
-				6,
-				cardW - 6,
-				h - 21,
-				if crowded then (if phone then 14 else 17) else (if phone then 17 else 20),
-				if crowded then (if phone then 11 else 13) else (if phone then 14 else 16),
-				z,
-				if locked then GREY else WHITE
-			)
+			layoutChips(strip, row.Chips, 8, cardW - 8, if row.Milestone then h - 48 else h - 35, if row.Milestone then 68 else 56, z, 6) -- the same reward cells as the milestones
 		end
 		return holder
 	end

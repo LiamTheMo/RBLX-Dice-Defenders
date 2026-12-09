@@ -8,6 +8,7 @@ local SoundService = game:GetService("SoundService")
 
 local Display = require(ReplicatedStorage.Shared.Display)
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local Parts = require(script.Parent.Bag.Parts)
 local EnemyRig = require(script.Parent.EnemyRig)
 local BossAbilityPlayer = require(script.Parent.BossAbilityPlayer)
 local NetClient = require(script.Parent.NetClient)
@@ -93,8 +94,8 @@ local function settle(id: number, e, now: number)
 		airborne += shot.amount
 	end
 	local hp = math.max(0, e.hp - e.over + airborne)
-	e.fill.Size = UDim2.fromScale(math.clamp(hp / e.maxHp, 0, 1), 1)
-	e.hpText.Text = DamageText.Format(math.ceil(hp))
+	e.fill.Size = UDim2.new(math.clamp(hp / e.maxHp, 0, 1), 0, 1, 2)
+	e.hpText.Text = DamageText.Format(math.ceil(hp)) .. "/" .. DamageText.Format(math.ceil(e.maxHp))
 	if e.dead and (hp <= 0 or #flying == 0) then
 		remove(id)
 	end
@@ -129,32 +130,75 @@ local function spawn(record)
 		p.Transparency = 1 -- the invisible box only carries the health bar and the hit position
 	end
 
+	-- Health bar: the enemy's name above a red rounded bar with a dark outline and "current/max" over it.
+	local boss = record.Kind == "Boss"
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(if record.Kind == "Boss" then 120 else 64, 22)
-	gui.StudsOffset = Vector3.new(0, size / 2 + (if rig then 1.0 else 1.5), 0)
+	gui.Size = UDim2.fromOffset(if boss then 180 else 116, if boss then 30 else 24)
+	gui.StudsOffset = Vector3.new(0, size / 2 + (if rig then 1.3 else 1.8), 0)
 	gui.AlwaysOnTop = true
 	gui.Parent = p
+	local nameText = Parts.text(gui, {
+		Name = "EnemyName",
+		Text = if style then style.Name else tostring(record.Kind),
+		TextSize = if boss then 15 else 12,
+		TextTruncate = Enum.TextTruncate.None,
+		Size = UDim2.new(1, 0, 0, if boss then 17 else 14),
+		ZIndex = 2,
+	}, 1.5)
+	nameText.TextXAlignment = Enum.TextXAlignment.Center
+	local barH = if boss then 9 else 7 -- thin, like the player XP bar
 	local back = Instance.new("Frame")
-	back.Size = UDim2.new(1, 0, 0, 7)
-	back.Position = UDim2.new(0, 0, 1, -7)
-	back.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	back.Name = "Back"
+	back.Size = UDim2.new(1, 0, 0, barH)
+	back.Position = UDim2.new(0, 0, 1, -barH)
+	back.BackgroundColor3 = Color3.fromRGB(70, 10, 12) -- the XP bar's dark pill track: the only outline is on it, the fill runs right up to it
 	back.BorderSizePixel = 0
+	back.ClipsDescendants = true -- the fill is clipped to the rounded track and always fills it edge to edge
 	back.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = back
+	local outline = Instance.new("UIStroke")
+	outline.Color = Color3.fromRGB(8, 8, 10)
+	outline.Thickness = 2
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Parent = back
 	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(record.Hp / record.MaxHp, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(90, 220, 90)
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(record.Hp / record.MaxHp, 0, 1, 2) -- 1 px over at the top and bottom: nothing of the track shows above the fill
+	fill.Position = UDim2.fromOffset(0, -1)
+	fill.BackgroundColor3 = Color3.new(1, 1, 1)
 	fill.BorderSizePixel = 0
 	fill.Parent = back
-	local hpText = Instance.new("TextLabel") -- current total HP only, no max
-	hpText.Size = UDim2.new(1, 0, 0, 15)
-	hpText.BackgroundTransparency = 1
-	hpText.Font = Enum.Font.GothamBold
-	hpText.TextSize = 14
-	hpText.TextColor3 = Color3.new(1, 1, 1)
-	hpText.TextStrokeColor3 = Color3.new(0, 0, 0)
-	hpText.TextStrokeTransparency = 0
-	hpText.Text = DamageText.Format(math.ceil(record.Hp))
-	hpText.Parent = gui
+	local fillGradient = Instance.new("UIGradient")
+	fillGradient.Color = ColorSequence.new(Color3.fromRGB(255, 70, 60), Color3.fromRGB(196, 20, 24))
+	fillGradient.Rotation = 90
+	fillGradient.Parent = fill
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0.5, 0)
+	fillCorner.Parent = fill
+	for i = 1, 3 do -- the segment notches, as on the XP bar
+		local tick = Instance.new("Frame")
+		tick.Name = "Notch"
+		tick.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
+		tick.BorderSizePixel = 0
+		tick.AnchorPoint = Vector2.new(0.5, 0)
+		tick.Position = UDim2.fromScale(i / 4, 0)
+		tick.Size = UDim2.new(0, 2, 1, 0)
+		tick.ZIndex = 2
+		tick.Parent = back
+	end
+	local hpText = Parts.text(gui, { -- on the top layer and taller than the bar (not clipped by it), as the XP label
+		Name = "HpText",
+		Text = DamageText.Format(math.ceil(record.Hp)) .. "/" .. DamageText.Format(math.ceil(record.MaxHp)),
+		TextSize = if boss then 17 else 14, -- bigger than the bar: the text overflows it, outlined, as on the XP bar
+		TextTruncate = Enum.TextTruncate.None,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 1, -barH / 2),
+		Size = UDim2.new(1, 0, 0, barH + 12),
+		ZIndex = 10,
+	}, 2)
+	hpText.TextXAlignment = Enum.TextXAlignment.Center
 
 	p.Parent = folder
 	enemies[record.Id] = {

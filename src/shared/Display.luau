@@ -54,9 +54,9 @@ Display.Dice = table.freeze({
 Display.Locked = table.freeze({})
 
 Display.Enemies = table.freeze({
-	Grunt = table.freeze({ Name = "Grunt", Color = Color3.fromHex("#F5F5F5") }),
-	Runner = table.freeze({ Name = "Runner", Color = Color3.fromHex("#00E5FF") }),
-	Brute = table.freeze({ Name = "Brute", Color = Color3.fromHex("#3949AB") }),
+	Grunt = table.freeze({ Name = "Castle Slime", Color = Color3.fromHex("#F5F5F5") }),
+	Runner = table.freeze({ Name = "Mushroom Bandit", Color = Color3.fromHex("#00E5FF") }),
+	Brute = table.freeze({ Name = "Castle Guard", Color = Color3.fromHex("#3949AB") }),
 	Boss = table.freeze({ Name = "Thorn Warden", Color = Color3.fromHex("#101010") }), -- generic fallback
 	GoblinKing = table.freeze({ Name = Bosses.Info.GoblinKing.Name, Color = Bosses.Info.GoblinKing.Color }),
 	CursedKing = table.freeze({ Name = Bosses.Info.CursedKing.Name, Color = Bosses.Info.CursedKing.Color }),

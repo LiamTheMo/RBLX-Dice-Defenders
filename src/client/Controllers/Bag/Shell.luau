@@ -62,7 +62,6 @@ local TIER = {
 }
 local GAP = 10 -- vertical gap left panel to footer
 local TOOLBAR_H, FOOTER_H = 63, 83 -- mockup: grid top y 288 (content y 63), loadout strip 682x83 at y 651
-local GRID_INSET = 13
 local LINE_Y = -2 -- Full: the search / sort / action row sits this far from the content top (was 4)
 local FRAME_TOP, GRID_PAD = 50, 10 -- framed card grid: top below the search row; cards sit GRID_PAD inside the frame's sides
 local DETAIL_MAX, DETAIL_MIN = 368, 310 -- mockup detail panel 368 wide
@@ -277,18 +276,14 @@ function Shell.new(parent, deps)
 			local fx = if compact then 0 else 7 -- mockup: grid x 313, strip x 309 (panel x 302)
 			local footerY = contentH - FOOTER_H + (if compact then 0 else 2)
 			-- Full: the card grid sits inside a framed panel under the search row (same top and bottom as the detail panel).
-			local frameY = FRAME_TOP
-			local frameH = contentH - frameY
+			local frameY = if compact then TOOLBAR_H else FRAME_TOP -- phones: the frame sits right under the thin search strip
+			local frameH = contentH - frameY - (if compact and self._footerOn then minD + 12 else 0)
 			local gridFrame = self.GridFrame
-			gridFrame.Visible = not compact
+			gridFrame.Visible = true
 			gridFrame.Position = UDim2.fromOffset(fx, frameY)
 			gridFrame.Size = UDim2.fromOffset(leftW - 15, frameH)
-			grid.Position = if compact
-				then UDim2.fromOffset(3, TOOLBAR_H)
-				else UDim2.fromOffset(fx + GRID_PAD, frameY + 2)
-			grid.Size = if compact
-				then UDim2.fromOffset(leftW - 6, leftH - TOOLBAR_H - (if self._footerOn then minD + 12 else GRID_INSET))
-				else UDim2.fromOffset(leftW - 15 - 2 * GRID_PAD, frameH - 6)
+			grid.Position = UDim2.fromOffset(fx + GRID_PAD, frameY + 2)
+			grid.Size = UDim2.fromOffset(leftW - 15 - 2 * GRID_PAD, frameH - 6)
 			footer.Position = UDim2.fromOffset(fx, footerY) -- compact: an overlay on the panel bottom
 			footer.Size = UDim2.fromOffset(if compact then leftW else leftW - 15, FOOTER_H)
 			local topOn = self._topOn == true and not compact
