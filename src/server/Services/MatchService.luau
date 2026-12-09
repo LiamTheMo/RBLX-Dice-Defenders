@@ -190,6 +190,10 @@ local function playing(player: Player): boolean
 	return room ~= nil and room.match ~= nil and room.match.phase == "Playing"
 end
 
+local function byDropId(a, b)
+	return a.Id < b.Id
+end
+
 local function boardView(match, seat)
 	local view = {}
 	for i = 1, Balance.BoardCells do
@@ -364,6 +368,17 @@ local function snapshot(player: Player)
 		if reward then reward.Gold or 0 else nil,
 		if reward then reward.Xp or 0 else nil,
 		if reward then reward.Gems or 0 else nil
+	if reward then -- the tablets and boss dice the run dropped, for the results cells
+		local drops = {}
+		for id, count in reward.Items or {} do
+			table.insert(drops, { Id = id, Count = count, Item = true })
+		end
+		for id, count in reward.Dice or {} do
+			table.insert(drops, { Id = id, Count = count })
+		end
+		table.sort(drops, byDropId)
+		out.Drops = if #drops > 0 then drops else nil
+	end
 	out.Tiers = Match.TiersView(seat)
 	out.ChronoCells = if match.phase == "Playing" then Match.SupportCells(seat, "L01") else nil
 	out.Board = boardView(match, seat)

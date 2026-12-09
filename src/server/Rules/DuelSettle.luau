@@ -19,7 +19,7 @@ end
 -- (Rating.Apply's table plus Why), the Gold already credited to the profile. A seat that was not applied
 -- (no profile such as a bot seat, AlreadyApplied, a bad record) has no result. goldFactor (default 1) scales the
 -- winner's Gold, floored (bot matches); opponentIsBot marks results with VsBot = true for the caller.
--- Each applied result also carries Xp and Gems (Formulas.DuelReward) granted through Rewards.Apply in the same once-per-run
+-- Each applied result also carries Xp and Gems and a rolled bonus Gold (Formulas.DuelReward) granted through Rewards.Apply in the same once-per-run
 -- step as DR; an early forfeit and a refused bundle grant 0.
 function DuelSettle.Run(
 	profiles: { any },
@@ -66,16 +66,17 @@ function DuelSettle.Run(
 			if ok then
 				result.Why = if early then "EarlyForfeit" else duel.Why
 				result.VsBot = if opponentIsBot then true else nil
-				result.Gold = math.floor(result.Gold * factor)
+				local xp, gems, extraGold = 0, 0, 0
+				if not early then
+					local rng = Random.new(runId * 31 + seat)
+					xp, gems, extraGold = Formulas.DuelReward(result.Outcome == "Win", opponentIsBot == true, rng)
+				end
+				result.Gold = math.floor((result.Gold + extraGold) * factor)
 				if result.Gold > 0 then
 					local paid = Economy.TryChange(profile, "Gold", result.Gold)
 					if not paid then
 						result.Gold = 0 -- an overflowing balance forfeits the reward, never the DR
 					end
-				end
-				local xp, gems = 0, 0
-				if not early then
-					xp, gems = Formulas.DuelReward(wavesCompleted or 0, result.Outcome == "Win", opponentIsBot == true)
 				end
 				local bundle = { Xp = if xp > 0 then xp else nil, Gems = if gems > 0 then gems else nil }
 				if next(bundle) == nil or not Rewards.Apply(profile, bundle) then

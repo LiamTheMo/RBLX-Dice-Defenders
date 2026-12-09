@@ -181,20 +181,6 @@ local function setRim(panelFrame, color: Color3)
 	panelFrame:FindFirstChildOfClass("UIStroke").Color = color
 end
 
-local function glow(parent, x, y, w, h, radius, color, z)
-	local frames = {}
-	for i, a in { { 3, 0.55 }, { 8, 0.72 }, { 14, 0.85 }, { 22, 0.93 } } do
-		local f = box(parent, `Glow{i}`, x - a[1], y - a[1], w + 2 * a[1], h + 2 * a[1], {
-			BackgroundColor3 = color,
-			BackgroundTransparency = a[2],
-			ZIndex = z,
-		})
-		corner(f, radius + a[1])
-		table.insert(frames, f)
-	end
-	return frames
-end
-
 -- Neutral grey silhouette (no avatar yet / bot / unknown opponent).
 local function silhouette(parent)
 	local c = Color3.fromRGB(110, 116, 132)
@@ -404,16 +390,17 @@ end
 local TILE_CARD = { w = 140, h = 140, gap = 22 }
 local TILE_BIG = { w = 104, h = 104, gap = 18 }
 local CELL_KIND = { Coins = "Coin", Gems = "Gem", Xp = "Xp", Drop = "Die" }
+local DROP_GAP = 8 -- tighter spacing once drops join the three currencies
 
 local function buildTile(self, parent, t, x: number, y: number, mode: string)
 	local d = if mode == "card" then TILE_CARD else TILE_BIG
 	local drop = t.Kind == "Drop"
 	local tile = box(parent, `Tile_{t.Kind}`, x, y, d.w, d.h, { ZIndex = 3 })
 	local _, amount = RewardCell.Build(tile, {
-		Kind = CELL_KIND[t.Kind],
+		Kind = if drop and t.Item then "Item" else CELL_KIND[t.Kind],
 		Id = t.DieId or t.ArtKey,
-		Text = if drop then "+1" else t.Text,
-		Label = if drop then string.upper(t.Name or t.Rarity or "DIE") else nil,
+		Text = if drop then `+{t.Count or 1}` else t.Text,
+		Label = if drop and not t.Item then string.upper(t.Name or t.Rarity or "DIE") else nil,
 	}, 0, 0, d.w, 3, 1)
 	rise(self, tile)
 	if not drop then
@@ -426,7 +413,7 @@ end
 local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mode: string)
 	local d = if mode == "card" then TILE_CARD else TILE_BIG
 	local n = #tiles
-	local total = n * d.w + (n - 1) * d.gap
+	local total = n * d.w + (n - 1) * DROP_GAP
 	local out = {}
 	if total <= w then
 		local gap, x0 = d.gap, x + (w - total) / 2
@@ -456,7 +443,7 @@ local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mo
 		ZIndex = 3,
 	}, parent)
 	for i, t in tiles do
-		local left = pad + (i - 1) * (d.w + d.gap)
+		local left = pad + (i - 1) * (d.w + DROP_GAP)
 		-- the scroller moves to the tile just popped, so each new reward is in view
 		table.insert(
 			out,
@@ -589,9 +576,23 @@ local function playerCard(
 )
 	local card = panel(g, name, x, y, w, h, 22, 3, 3, Color3.fromRGB(20, 20, 21))
 	if winner then
-		for _, gf in glow(g, x, y, w, h, 22, Color3.fromRGB(255, 160, 0), 2) do
-			rise(self, gf)
-		end
+		local halo = make("ImageLabel", { -- the menus' soft glow (gradient tinted), not stacked frames
+			Name = "WinnerGlow",
+			BackgroundTransparency = 1,
+			Image = BagSprites.MenuGlow.Image,
+			ImageColor3 = WHITE,
+			ImageTransparency = 0.2,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(68, 68, 76, 76),
+			Position = UDim2.fromOffset(x - 24, y - 24),
+			Size = UDim2.fromOffset(w + 48, h + 48),
+			ZIndex = 2,
+		}, g)
+		make("UIGradient", {
+			Color = ColorSequence.new(Color3.fromRGB(255, 190, 20), Color3.fromRGB(255, 120, 0)),
+			Rotation = 90,
+		}, halo)
+		rise(self, halo)
 		setRim(card, Color3.fromRGB(248, 216, 40))
 		card:FindFirstChildOfClass("UIStroke"):SetAttribute("Rim", 4)
 		card:FindFirstChildOfClass("UIStroke").Thickness = 4

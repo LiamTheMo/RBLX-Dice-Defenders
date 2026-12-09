@@ -149,6 +149,18 @@ function Bot.Step(bot, state, seatIndex: number, now: number, match: any?)
 		return performed
 	end
 	local M = match or Match
+	-- Summons are spammed at their own pace (Bots.SummonsPerSecond), apart from the reaction delay that paces merges and Power Ups.
+	local first = M.Seat(state, seatIndex)
+	if
+		now >= (bot.summonAt or 0)
+		and #Board.EmptyCells(first.board) > 0
+		and first.mp >= Formulas.SummonCost(first.summons)
+		and M.TrySummon(state, seatIndex)
+	then
+		bot.summonAt = now + 1 / Bots.SummonsPerSecond
+		table.insert(performed, { Kind = "Summon" })
+		return performed
+	end
 	if bot.nextAt == nil then
 		bot.nextAt = now + delay(bot)
 	end

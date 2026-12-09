@@ -92,14 +92,15 @@ function Formulas.BonusGems(gems: number, bonusPct: number): number
 	return math.ceil(gems * (100 + bonusPct) / 100)
 end
 
--- Duel XP and Gems for `waves` cleared (Balance.DuelReward): winner full, loser reduced, bot match scaled; floored.
-function Formulas.DuelReward(waves: number, won: boolean, vsBot: boolean): (number, number)
+-- Duel Xp, Gems and Gold: one roll in the winner's or loser's range per player (Balance.DuelReward), from the caller's seeded
+-- `rng`. A bot match scales Xp and Gems by BotFactor (floored); the Gold is returned whole (the caller scales it).
+function Formulas.DuelReward(won: boolean, vsBot: boolean, rng): (number, number, number)
 	local cfg = Balance.DuelReward
-	local w = math.min(waves, cfg.MaxWaves)
+	local r = if won then cfg.Win else cfg.Loss
 	local scale = if vsBot then cfg.BotFactor else 1
-	local xp = math.floor(Formulas.RewardXp(w) * (if won then 1 else cfg.LossXpFactor) * scale)
-	local gems = math.floor(Formulas.RewardGems(w) * (if won then 1 else cfg.LossGemFactor) * scale)
-	return xp, gems
+	local xp = math.floor(rng:NextInteger(r.Xp[1], r.Xp[2]) * scale)
+	local gems = math.floor(rng:NextInteger(r.Gems[1], r.Gems[2]) * scale)
+	return xp, gems, rng:NextInteger(r.Gold[1], r.Gold[2])
 end
 
 -- Seconds between attacks: each pip is its own shooter (rate x PipRate[pip]); `aura` is the attack-speed

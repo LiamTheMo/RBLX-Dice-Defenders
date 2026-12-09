@@ -140,10 +140,17 @@ Balance.Duel = table.freeze({
 	BerserkBossSpeed = 1.25,
 }) -- a forfeit or surrender before this many cleared waves pays the winner nothing (win-trading guard, *tune*)
 
--- Duel XP and Gems (same Rewards path as Solo/Co-op; Gold stays Rating's streak Gold). Per wave cleared the winner earns
--- Formulas.RewardXp / RewardGems (the Solo payout), counting at most MaxWaves waves (long stalls cannot farm). The loser gets
--- LossXpFactor of the XP and LossGemFactor of the Gems; a bot match multiplies both by BotFactor. An early forfeit pays none. *tune*
-Balance.DuelReward = table.freeze({ MaxWaves = 20, LossXpFactor = 0.4, LossGemFactor = 0, BotFactor = 0.5 })
+-- Duel rewards (same Rewards path as Solo/Co-op): each player rolls Xp, Gems and Gold in the winner's or loser's range {min, max}
+-- (seeded by the match, so a run always pays the same). The Gold is added to Rating's streak Gold. A bot match multiplies Xp and
+-- Gems by BotFactor (Gold by the goldFactor of DuelSettle.Run). An early forfeit pays none of the three. *tune*
+local function range(lo: number, hi: number)
+	return table.freeze({ lo, hi })
+end
+Balance.DuelReward = table.freeze({
+	Win = table.freeze({ Xp = range(25, 45), Gems = range(100, 250), Gold = range(300, 600) }),
+	Loss = table.freeze({ Xp = range(8, 18), Gems = range(20, 50), Gold = range(50, 150) }),
+	BotFactor = 0.5,
+})
 
 -- Net: token buckets per player and remote, and the hard-violation kick.
 Balance.Remotes = table.freeze({

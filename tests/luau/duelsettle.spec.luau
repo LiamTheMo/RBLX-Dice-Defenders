@@ -2,6 +2,7 @@
 
 local Server = game:GetService("ServerScriptService").Server
 local DuelSettle = require(Server.Rules.DuelSettle)
+local Balance = require(Server.Config.Balance)
 
 local function profile(dr: number, streak: number?)
 	local s = streak or 0
@@ -20,7 +21,8 @@ test("winner gains DR and Gold, loser loses DR and nothing else", function()
 	expect(a.Rating.DR > 100 and b.Rating.DR < 100, "DR moved")
 	expectEq(a.Gold, results[1].Gold, "gold credited")
 	expect(a.Gold > 0, "winner paid")
-	expectEq(b.Gold, 0, "loser unpaid")
+	local lossGold = Balance.DuelReward.Loss.Gold
+	expect(b.Gold >= lossGold[1] and b.Gold <= lossGold[2], "loser gets only the small rolled Gold")
 end)
 
 test("both seats use the opponent's pre-match DR", function()
@@ -100,7 +102,7 @@ test("a bot seat has no profile: the human settles alone with goldFactor", funct
 	local full = profile(100)
 	local f = DuelSettle.Run({ full }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 40)
 	local half = profile(100)
-	local h = DuelSettle.Run({ half }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 41, 10, 0.5, true)
+	local h = DuelSettle.Run({ half }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 40, 10, 0.5, true)
 	expectEq(h[2], nil, "no result for the bot")
 	expectEq(h[1].Gold, math.floor(f[1].Gold * 0.5), "gold halved, floored")
 	expectEq(half.Gold, h[1].Gold, "credited")
@@ -123,31 +125,37 @@ local function rich(dr: number)
 	return p
 end
 
-test("duel XP and Gems: winner full, loser 40% XP and no Gems, through Rewards", function()
-	local Formulas = require(Server.Rules.Formulas)
-	local a, b = rich(100), rich(100)
-	local r = DuelSettle.Run({ a, b }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 50, 10)
-	local xp, gems = Formulas.RewardXp(10), Formulas.RewardGems(10)
-	expectEq(r[1].Xp, xp, "winner xp")
-	expectEq(r[1].Gems, gems, "winner gems")
-	expectEq(a.Xp, xp, "xp credited")
-	expectEq(a.Gems, gems, "gems credited")
-	expectEq(r[2].Xp, math.floor(xp * 0.4), "loser xp")
-	expectEq(r[2].Gems, 0, "loser gems")
-	expectEq(b.Xp, r[2].Xp, "loser xp credited")
-	expectEq(b.Gems, 0, "loser gems")
+test("duel Xp, Gems and Gold roll in the winner's / loser's range, through Rewards", function()
+	local cfg = Balance.DuelReward
+	local function within(v, r, what)
+		expect(v >= r[1] and v <= r[2], what .. " " .. v .. " in " .. r[1] .. ".." .. r[2])
+	end
+	local seen = {}
+	for runId = 50, 70 do
+		local a, b = rich(100), rich(100)
+		local r = DuelSettle.Run({ a, b }, { 100, 100 }, { Winner = 1, Why = "Lives" }, runId, 10)
+		within(r[1].Xp, cfg.Win.Xp, "winner xp")
+		within(r[1].Gems, cfg.Win.Gems, "winner gems")
+		within(r[2].Xp, cfg.Loss.Xp, "loser xp")
+		within(r[2].Gems, cfg.Loss.Gems, "loser gems")
+		expectEq(a.Xp, r[1].Xp, "xp credited")
+		expectEq(a.Gems, r[1].Gems, "gems credited")
+		expectEq(b.Xp, r[2].Xp, "loser xp credited")
+		seen[r[1].Gems] = true
+	end
+	local n = 0
+	for _ in seen do
+		n += 1
+	end
+	expect(n > 5, "the winner's gems vary from match to match")
 end)
 
-test("duel rewards: bot halves, wave cap, early forfeit none, idempotent", function()
-	local Formulas = require(Server.Rules.Formulas)
-	local human = rich(100)
-	local r = DuelSettle.Run({ human }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 51, 10, 0.5, true)
-	expectEq(r[1].Xp, math.floor(Formulas.RewardXp(10) * 0.5), "bot xp")
-	expectEq(r[1].Gems, math.floor(Formulas.RewardGems(10) * 0.5), "bot gems")
-	local capped, ref = rich(100), rich(100)
-	local c = DuelSettle.Run({ capped }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 52, 500)
-	local cap = DuelSettle.Run({ ref }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 53, 20)
-	expectEq(c[1].Xp, cap[1].Xp, "waves beyond MaxWaves pay nothing more")
+test("duel rewards: a bot match halves Xp and Gems, early forfeit none, idempotent", function()
+	local full, bot = rich(100), rich(100)
+	local f = DuelSettle.Run({ full, rich(100) }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 51, 10)
+	local r = DuelSettle.Run({ bot }, { 100, 100 }, { Winner = 1, Why = "Lives" }, 51, 10, 0.5, true)
+	expectEq(r[1].Xp, math.floor(f[1].Xp * 0.5), "bot xp")
+	expectEq(r[1].Gems, math.floor(f[1].Gems * 0.5), "bot gems")
 	local w, l = rich(100), rich(100)
 	local e = DuelSettle.Run({ w, l }, { 100, 100 }, { Winner = 1, Why = "Forfeit" }, 54, 2)
 	expectEq(e[1].Xp + e[1].Gems + e[2].Xp + e[2].Gems, 0, "early forfeit pays nobody")

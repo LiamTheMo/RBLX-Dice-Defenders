@@ -121,7 +121,7 @@ function BossAura.Attach(e: any, variant: string)
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
 		part.Transparency, part.Size = 1, Vector3.one * 0.2
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-		a1.Position = Vector3.new(0, 0.75 * k, 0)
+		a1.Position = Vector3.new(0, k, 0)
 		a0.Parent, a1.Parent = part, part
 		local trail = Instance.new("Trail")
 		trail.Attachment0, trail.Attachment1 = a0, a1

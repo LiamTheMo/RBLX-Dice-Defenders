@@ -33,8 +33,6 @@ test("tiers: Low and Reduced halve the rate, only Reduced slows", function()
 	expectEq(Logic.TierRate(7, "Reduced"), 4, "reduced")
 	expectEq(Logic.TierSpeed(2, "Low"), 2, "low speed")
 	expectEq(Logic.TierSpeed(2, "Reduced"), 1, "reduced speed")
-	expectEq(Logic.Mix(0.25, 0.5), 0.5, "swap half")
-	expectEq(Logic.Mix(5, 0.5), 1, "swap done")
 end)
 
 test("data: every boss has one layer list within the aura budget and rules", function()

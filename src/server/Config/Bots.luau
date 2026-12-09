@@ -5,6 +5,7 @@
 --   Bronze: Epics (3), Rares (1-2), the rest Common (0-1). Silver: Legendaries (3-4), the rest Epic.
 --   Gold: Mythics (2-3), the rest Legendary: half and half.
 --   Mix = { { Rarity, Min, Max } ... } takes that many of each rarity in order; Fill is the rarity of the remaining slots.
+-- SummonsPerSecond: how fast every bot spams Summon whenever it has MP and a free cell (merges and Power Ups keep the pace below).
 -- Skill knobs:
 --   ReactionMin/Max   seconds between two actions (the bot acts at most once per delay)
 --   MaxPerSecond      hard cap on performed intents per rolling second (a human cannot tap faster)
@@ -18,6 +19,8 @@ local function rank(settings)
 end
 
 return table.freeze({
+	SummonsPerSecond = 8,
+
 	-- Display names (Roblox-style).
 	Names = table.freeze({
 		"xX_Dicer_Xx",

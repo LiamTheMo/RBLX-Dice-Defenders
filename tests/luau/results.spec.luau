@@ -148,7 +148,7 @@ test("tiles: order, duel gems and xp, drops, zero hidden", function()
 	expectEq(t[4].Name, "Ice Dice", "drop name")
 	expectEq(t[4].Rarity, "Rare", "rarity")
 	expectEq(t[4].ArtKey, "L05", "art key falls back to id")
-	expectEq(t[5].Text, "L09", "id as name")
+	expectEq(t[5].Text, "Nexus", "a known die id shows its display name")
 	snap.RewardGems, snap.Drops = 0, {}
 	expectEq(#ResultsLogic.view(snap).Tiles, 3, "a real zero gems shows, empty drops none")
 	snap.RewardGems = nil

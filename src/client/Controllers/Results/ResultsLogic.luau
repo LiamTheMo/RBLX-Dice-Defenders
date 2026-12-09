@@ -38,6 +38,7 @@
 -- DR wording is kept (R4). No rule, price or reward is computed here.
 
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
 local ResultsLogic = {}
 
@@ -96,7 +97,10 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 		Kind = if d == nil then "Summary" elseif win then "Victory" else "Defeat",
 		Mode = mode,
 		ModeText = MODE_TEXT[mode],
-		Title = if d == nil then (if snap.TutorialRun == true then "NICE WORK!" else "SUMMARY") elseif win then "VICTORY" else "DEFEAT",
+		Title = if d == nil
+			then (if snap.TutorialRun == true then "NICE WORK!" else "SUMMARY")
+			elseif win then "VICTORY"
+			else "DEFEAT",
 		OutcomeLine = if d == nil then OUTCOME_LINE[snap.Result] else nil,
 		Wave = if d == nil and type(snap.Wave) == "number" then ResultsLogic.commas(snap.Wave) else nil,
 		RunTime = if type(snap.DurationSec) == "number" then RatingLogic.clock(snap.DurationSec) else nil,
@@ -115,13 +119,16 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 	if type(snap.Drops) == "table" then
 		for _, drop in snap.Drops do
 			if type(drop) == "table" and (type(drop.Name) == "string" or type(drop.Id) == "string") then
-				local name = if type(drop.Name) == "string" then drop.Name else drop.Id
+				local known = Display.Dice[drop.Id or ""]
+				local name = if type(drop.Name) == "string" then drop.Name elseif known then known.Name else drop.Id
 				table.insert(tiles, {
 					Kind = "Drop",
 					Text = name,
 					Name = name,
 					Rarity = if type(drop.Rarity) == "string" then drop.Rarity else nil,
-					DieId = if type(drop.Id) == "string" then drop.Id else nil,
+					Item = drop.Item == true or nil, -- a tablet / item (not a die)
+					Count = if type(drop.Count) == "number" then drop.Count else 1,
+					DieId = if type(drop.Id) == "string" and drop.Item ~= true then drop.Id else nil,
 					ArtKey = if type(drop.ArtKey) == "string"
 						then drop.ArtKey
 						elseif type(drop.Id) == "string" then drop.Id
