@@ -1,4 +1,4 @@
--- Boss aura: ramp curve, cull hysteresis, tier scaling, budget estimate, and the placeholder data against the aura rules.
+-- Boss aura: ramp curve, cull hysteresis, tier scaling, budget estimate, and the special-boss aura data against the aura rules.
 
 local Folder = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects.BossAura
 local Logic = require(Folder.BossAuraLogic)
@@ -37,49 +37,93 @@ test("tiers: Low and Reduced halve the rate, only Reduced slows", function()
 	expectEq(Logic.Mix(5, 0.5), 1, "swap done")
 end)
 
-test("data: every boss has both phases within the aura budget and rules", function()
+test("data: every boss has one layer list within the aura budget and rules", function()
 	for _, boss in Bosses.List do
 		local aura = Data[boss]
 		expectEq(aura ~= nil, true, boss .. " has an aura")
 		expectEq(aura.cull.distance, 80, boss .. " cull")
-		expectEq(#aura.phases.default.layers, #aura.phases.special.layers, boss .. " same layer count (in-place swap)")
-		for _, phase in { aura.phases.default, aura.phases.special } do
-			expectEq(#phase.layers <= Logic.EMITTERS, true, boss .. " emitter count")
-			expectEq(Logic.Budget(phase.layers, "Full") <= Logic.LIVE_FULL, true, boss .. " Full budget")
-			expectEq(Logic.Budget(phase.layers, "Low") <= Logic.LIVE_LOW, true, boss .. " Low budget")
-			for _, l in phase.layers do
-				expectEq(l.rate * l.lifetime[1] >= 3, true, boss .. " rate*life >= 3")
-				expectEq(l.color ~= Color3.new(1, 1, 1), true, boss .. " no white")
-				expectEq(string.sub(l.tex, 1, 6) == "FxTex_", true, boss .. " texture key")
+		expectEq(aura.phases, nil, boss .. " no default/special phases: only the special boss has an aura")
+		expectEq(#aura.layers <= Logic.EMITTERS, true, boss .. " emitter count")
+		expectEq(Logic.Budget(aura.layers, "Full") <= Logic.LIVE_FULL, true, boss .. " Full budget")
+		expectEq(Logic.Budget(aura.layers, "Low") <= Logic.LIVE_LOW, true, boss .. " Low budget")
+		for _, l in aura.layers do
+			expectEq(l.rate * l.lifetime[1] >= 3, true, boss .. " rate*life >= 3")
+			expectEq(#l.colors, 3, boss .. " 3-stop colours")
+			for _, c in l.colors do
+				expectEq(c ~= Color3.new(1, 1, 1), true, boss .. " no white")
 			end
+			expectEq(string.sub(l.tex, 1, 6) == "FxTex_", true, boss .. " texture key")
 		end
 	end
 end)
 
-test("stops: flat colour repeats, 3-stop ramp passes through and blends", function()
-	local flat = Logic.Stops({ color = Color3.new(1, 0, 0) })
-	expectEq(#flat, 3, "flat 3 stops")
-	expectEq(flat[3].R, 1, "flat end")
-	local d = { colors = { Color3.new(0, 0, 0), Color3.new(0, 1, 0), Color3.new(0, 0, 1) } }
-	local s = { color = Color3.new(1, 1, 1) }
-	local mid = Logic.BlendStops(d, s, 0.5)
-	expectEq(math.abs(mid[2].G - 1) + math.abs(mid[2].R - 0.5) < 1e-6, true, "mid stop blended")
-	expectEq(Logic.BlendStops(d, s, 0)[3].B, 1, "m=0 is default")
+test("helpers: maxLife over the layers, light follows the ramp", function()
+	local def = { layers = { { lifetime = { 1, 2 } }, { lifetime = { 1, 4 } } } }
+	expectEq(Logic.MaxLife(def), 4, "max lifetime")
+	local light = { brightness = 0.6 }
+	expectEq(Logic.LightLevel(nil, 1), 0, "no light")
+	expectEq(math.abs(Logic.LightLevel(light, 0.5) - 0.3) < 1e-9, true, "half ramp")
 end)
 
-test("swap helpers: maxLife over both phases, pick flips at midpoint, light follows mix and ramp", function()
-	local def = {
-		phases = {
-			default = { layers = { { lifetime = { 1, 2 } }, { lifetime = { 1, 4 } } } },
-			special = { layers = { { lifetime = { 1, 5 } }, { lifetime = { 1, 3 } } } },
-		},
-	}
-	expectEq(Logic.MaxLife(def), 5, "max of both phases")
-	expectEq(Logic.Pick("d", "s", 0.49), "d", "before midpoint")
-	expectEq(Logic.Pick("d", "s", 0.5), "s", "at midpoint")
-	expectEq(Logic.Lerp(2, 4, 0.25), 2.5, "lerp")
-	local light = { brightness = 0.6 }
-	expectEq(Logic.LightLevel(nil, 1, 1), 0, "no light")
-	expectEq(Logic.LightLevel(light, 0, 1), 0, "default phase dark")
-	expectEq(math.abs(Logic.LightLevel(light, 1, 0.5) - 0.3) < 1e-9, true, "special at half ramp")
+test("fade keys: old curve starts clear, hold curve starts visible and stays held to 20%", function()
+	local old = Logic.FadeKeys(0.4, nil)
+	expectEq(old[1][2], 1, "old starts invisible")
+	local hold = Logic.FadeKeys(0.25, true)
+	expectEq(hold[1][2], 0.25, "hold visible at birth")
+	expectEq(hold[2][2], 0.25, "held to 20%")
+	expectEq(hold[3][2], 0.625, "halfway to clear at 70%")
+	expectEq(hold[4][2], 1, "clear at the end")
+end)
+
+test("data: ramps start visible (>= 0.2) and reach full by 1.5 s", function()
+	for _, boss in Bosses.List do
+		expectEq(
+			Data[boss].ramp[1][2] >= 0.2 and Data[boss].ramp[#Data[boss].ramp][2] == 1,
+			true,
+			boss .. " ramp starts visible"
+		)
+	end
+end)
+
+test(
+	"data r15: reach stays near the boss, thin wisps, feet mist, streaks, ribbons, accent layers survive Low",
+	function()
+		for _, boss in Bosses.List do
+			local aura = Data[boss]
+			local accent = 0
+			for i, l in aura.layers do
+				if not l.feet then
+					local life, ay = l.lifetime[2], if l.accel then l.accel.Y else 0
+					local reach = l.speed * life + 0.5 * ay * life * life + l.size / 2
+					expectEq(reach <= 12, true, boss .. " layer " .. i .. " reach <= 12 studs (" .. reach .. ")")
+				end
+				if l.role == "CORE" or l.role == "SPARKS" then
+					accent += 1
+					expectEq(l.size >= 0.3, true, boss .. " accent size")
+					expectEq(Logic.TierRate(l.rate, "Low") >= 1, true, boss .. " accent kept at Low")
+				end
+			end
+			expectEq(accent >= 2, true, boss .. " has accent + sparks")
+			expectEq(aura.layers[1].size >= 4.5, true, boss .. " wisp size")
+			expectEq(aura.layers[2].feet == true, true, boss .. " layer 2 is the feet mist")
+			expectEq(aura.layers[5].orient, "VelocityParallel", boss .. " layer 5 streaks")
+			expectEq(#aura.trail, 2, boss .. " two ribbon colourways")
+			expectEq(string.find(aura.layers[1].tex, "Mist", 1, true) == nil, true, boss .. " wisp layer texture")
+		end
+	end
+)
+
+test("trails: counts per tier within the cap, ribbons stay between feet and above the head and never jump", function()
+	expectEq(Logic.TrailCount("Full") <= 5 and Logic.TrailCount("Low") <= 2, true, "trail counts")
+	local feetDrop, height = 2.75, 7
+	local prev: Vector3? = nil
+	for step = 0, 600 do
+		local o = Logic.TrailOffset(2, 4, step * 0.02, 1, feetDrop, height)
+		expectEq(o.Y >= -feetDrop and o.Y <= height - feetDrop + 1.01, true, "ribbon height in range")
+		expectEq(math.sqrt(o.X * o.X + o.Z * o.Z) <= 2.3, true, "ribbon radius")
+		if prev then
+			expectEq((o - prev).Magnitude < 0.6, true, "no jump between frames")
+		end
+		prev = o
+	end
 end)

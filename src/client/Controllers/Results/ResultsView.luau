@@ -11,11 +11,12 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
+local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
-local HudSprites = require(script.Parent.Parent.Sprites)
 local ShopSprites = require(script.Parent.Parent.Shop.ShopSprites)
 local Sprites = require(script.Parent.ResultsSprites)
 local ResultsLogic = require(script.Parent.ResultsLogic)
+local RewardCell = require(script.Parent.Parent.RewardCell)
 
 local make = UiKit.make
 
@@ -36,8 +37,8 @@ local floorSize = 11
 local WHITE = Color3.new(1, 1, 1)
 local SOFT = Color3.fromRGB(205, 210, 235)
 local DARK = Color3.fromRGB(17, 17, 19)
-local RIM = Color3.fromRGB(95, 95, 98)
 local ORANGE = Color3.fromRGB(253, 161, 11)
+local RIM = Color3.fromRGB(95, 95, 98)
 
 local THEME = {
 	Summary = {
@@ -274,29 +275,8 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 		ImageTransparency = 0.62,
 		ZIndex = 1,
 	}, window)
-	-- The 5 px rim stroke draws outside the body, so the body sits 5 px in and the rim's outer edge is the window box.
-	local outline = box(
-		window,
-		"Outline",
-		-1,
-		-1,
-		WIN_W + 2,
-		WIN_H + 2,
-		{ BackgroundColor3 = Color3.fromRGB(11, 10, 12), ZIndex = 2 }
-	)
-	corner(outline, 33)
-	local body = box(window, "Body", 5, 5, WIN_W - 10, WIN_H - 10, { BackgroundColor3 = WHITE, ZIndex = 3 })
-	corner(body, 27)
-	make(
-		"UIGradient",
-		{ Color = ColorSequence.new(Color3.fromRGB(27, 27, 29), Color3.fromRGB(17, 17, 19)), Rotation = 90 },
-		body
-	)
-	local rim = Chrome.stroke(body, RIM, 5)
-	make("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(215, 216, 222), Color3.fromRGB(120, 118, 124)),
-		Rotation = 90,
-	}, rim)
+	-- The same window body, rim and glow as every menu (Chrome.window: dark line, snake rim, gradient fill, soft glow).
+	Chrome.window(window, 2)
 
 	local skipHit = make("TextButton", {
 		Name = "SkipHit",
@@ -419,80 +399,25 @@ local function count(self, label, final: string)
 	end
 end
 
--- Reward tile (one component per layout): mode "card" = Summary 152x176 (icon, value, chip); "big" = duel 186x104.
-local TILE_CARD = { w = 152, h = 176, gap = 14 }
-local TILE_BIG = { w = 186, h = 104, gap = 12 }
-local CHIP = {
-	Coins = { "COINS", Color3.fromRGB(253, 209, 1), Color3.fromRGB(254, 138, 1) },
-	Gems = { "GEMS", Color3.fromRGB(237, 78, 253), Color3.fromRGB(139, 6, 252) },
-	Xp = { "XP", Color3.fromRGB(4, 221, 254), Color3.fromRGB(1, 116, 251) },
-}
-
-local function tileIcon(parent, t, h: number, x: number, y: number, maxW: number)
-	local key = if t.Kind == "Coins"
-		then "Coin"
-		elseif t.Kind == "Gems" then "Gem"
-		elseif t.Kind == "Xp" then "XpStar"
-		else nil
-	if key then
-		local w = artW(key, h)
-		local sc = math.min(1, maxW / w)
-		return art(parent, "Icon", key, h * sc, x + (maxW - w * sc) / 2, y, { ZIndex = 4 })
-	end
-	local img = t.ArtKey and HudSprites.DieArt[t.ArtKey]
-	img = (img and HudSprites.Dice[img]) or (t.DieId and HudSprites.Dice[HudSprites.DieArt[t.DieId] or ""]) or nil
-	if img then
-		return make("ImageLabel", {
-			Name = "Icon",
-			Image = img,
-			BackgroundTransparency = 1,
-			ScaleType = Enum.ScaleType.Fit,
-			Position = UDim2.fromOffset(x + (maxW - h) / 2, y),
-			Size = UDim2.fromOffset(h, h),
-			ZIndex = 4,
-		}, parent)
-	end
-	return art(parent, "Icon", "DieWhite", h, x + (maxW - artW("DieWhite", h)) / 2, y, { ZIndex = 4 }) -- unknown die art
-end
-
-local function chip(parent, name: string, str: string, c0: Color3, c1: Color3, x, y, w, h, size)
-	local pill = box(parent, name, x, y, w, h, { BackgroundColor3 = WHITE, ZIndex = 4 })
-	corner(pill, 999)
-	pillColors(pill, c0, c1)
-	Chrome.stroke(pill, Color3.fromRGB(8, 6, 8), 2)
-	text(pill, "Label", str, size, 0, 0, w, h, { ZIndex = 5 }, 3)
-end
+-- Reward tile (one component per layout): the shared reward cell (RewardCell, as the Play menu's), a square; mode "card" = Summary
+-- 140, "big" = duel 104. A cell is drawn with its glow, so the tile is a transparent holder the pop / rise tweens move.
+local TILE_CARD = { w = 140, h = 140, gap = 22 }
+local TILE_BIG = { w = 104, h = 104, gap = 18 }
+local CELL_KIND = { Coins = "Coin", Gems = "Gem", Xp = "Xp", Drop = "Die" }
 
 local function buildTile(self, parent, t, x: number, y: number, mode: string)
 	local d = if mode == "card" then TILE_CARD else TILE_BIG
-	local tile = panel(parent, `Tile_{t.Kind}`, x, y, d.w, d.h, 18, 3, 3, Color3.fromRGB(25, 25, 25))
-	rise(self, tile)
 	local drop = t.Kind == "Drop"
-	local c0, c1
-	local chipText
-	if drop then
-		local base = Parts.RarityColor[t.Rarity or ""] or Color3.fromRGB(150, 150, 165)
-		c0, c1 = base, base:Lerp(Color3.new(0, 0, 0), 0.35)
-		chipText = string.upper(t.Rarity or "DIE")
-	else
-		chipText, c0, c1 = CHIP[t.Kind][1], CHIP[t.Kind][2], CHIP[t.Kind][3]
-	end
-	if mode == "card" then
-		tileIcon(tile, t, 80, 0, 12, d.w)
-		local num = text(tile, "Value", t.Text, if drop then 26 else 42, 6, 90, d.w - 12, 42, nil, 3)
-		if not drop then
-			count(self, num, t.Text)
-		end
-		chip(tile, "Chip", chipText, c0, c1, 10, 136, d.w - 20, 32, 22)
-	else
-		tileIcon(tile, t, 56, 8, 8, 56)
-		if drop then
-			text(tile, "Value", t.Text, 22, 68, 14, d.w - 74, 40, nil, 2)
-		else
-			local num = text(tile, "Value", t.Text, 38, 68, 10, d.w - 74, 48, nil, 3)
-			count(self, num, t.Text)
-		end
-		chip(tile, "Chip", chipText, c0, c1, 10, 68, d.w - 20, 28, 18)
+	local tile = box(parent, `Tile_{t.Kind}`, x, y, d.w, d.h, { ZIndex = 3 })
+	local _, amount = RewardCell.Build(tile, {
+		Kind = CELL_KIND[t.Kind],
+		Id = t.DieId or t.ArtKey,
+		Text = if drop then "+1" else t.Text,
+		Label = if drop then string.upper(t.Name or t.Rarity or "DIE") else nil,
+	}, 0, 0, d.w, 3, 1)
+	rise(self, tile)
+	if not drop then
+		count(self, amount, t.Text)
 	end
 	return tile
 end
@@ -547,7 +472,23 @@ end
 
 -- The orange-rimmed rewards frame with its glints and title (Summary RUN REWARDS, Duel MATCH REWARDS).
 local function rewardsFrame(self, g, fy: number, fh: number, title: string)
-	glow(g, GUT, fy, CW, fh, 28, ORANGE, 1)
+	-- One soft glow image (the menus' MenuGlow) round the frame, tinted by an orange-to-gold gradient, instead of stacked frames.
+	local halo = make("ImageLabel", {
+		Name = "Glow",
+		BackgroundTransparency = 1,
+		Image = BagSprites.MenuGlow.Image,
+		ImageColor3 = WHITE,
+		ImageTransparency = 0.25,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(68, 68, 76, 76),
+		Position = UDim2.fromOffset(GUT - 28, fy - 28),
+		Size = UDim2.fromOffset(CW + 56, fh + 56),
+		ZIndex = 1,
+	}, g)
+	make("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 120, 0), Color3.fromRGB(255, 205, 40)),
+		Rotation = 90,
+	}, halo)
 	local frame = panel(g, "Frame", GUT, fy, CW, fh, 28, 5, 2, Color3.fromRGB(22, 22, 22))
 	setRim(frame, ORANGE)
 	for _, side in { -1, 1 } do
@@ -631,7 +572,7 @@ function ResultsView:_summary(v)
 		local g = group(self, "rewards", 4)
 		local fy, fh = 232, 262
 		rewardsFrame(self, g, fy, fh, "RUN REWARDS")
-		popRow(self, tilesRow(self, g, v.Tiles, GUT + 16, fy + 62, CW - 32, "card"), TILE_CARD)
+		popRow(self, tilesRow(self, g, v.Tiles, GUT + 16, fy + 84, CW - 32, "card"), TILE_CARD)
 	end
 end
 local function playerCard(

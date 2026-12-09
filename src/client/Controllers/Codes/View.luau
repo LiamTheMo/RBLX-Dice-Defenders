@@ -12,6 +12,7 @@ local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local CodesSprites = require(script.Parent.CodesSprites)
 local HudSprites = require(script.Parent.Parent.Sprites)
 local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
+local RarityCell = require(script.Parent.Parent.RarityCell)
 
 
 local make = UiKit.make
@@ -42,27 +43,29 @@ local TEXT_SIZE = Parts.fitSize("You've already claimed this code!", (FIELD_W - 
 local BTN_W, BTN_H = 330, 100 -- the pill ink is 90 of the box height (81 measured at 90)
 local LABEL_W = 218 -- the mockup's REDEEM label width
 
--- The reward cells: { frames } each { sprite, rarity? (default Common) }; cells with several frames cycle through them every CYCLE_SECONDS.
+-- The reward cells: { frames } each { sprite, rarity? (default Common), name, colour? }; cells with several frames cycle through them every
+-- CYCLE_SECONDS. A colour replaces the rarity's (the currencies and the potions have their own, none equal to a rarity's).
 local RARITIES = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
-local function byRarity(spriteKey: string)
+local function byRarity(spriteKey: string, name: string)
 	local frames = {}
 	for _, r in RARITIES do
 		local sprite = BagSprites[spriteKey .. r]
 		if sprite then
-			table.insert(frames, { sprite, r })
+			table.insert(frames, { sprite, r, name })
 		end
 	end
 	return frames
 end
+local GEM_COL, GOLD_COL, POTION_COL = Color3.fromRGB(150, 70, 255), Color3.fromRGB(255, 150, 20), Color3.fromRGB(30, 214, 176)
 local ONE = Vector2.new(1, 1)
 local REWARDS = {
-	{ { { Image = HudSprites.Gem, Size = ONE } } },
-	{ { { Image = HudSprites.Coin, Size = ONE } } },
-	byRarity("RandomDie"),
-	byRarity("MatTablet"),
-	{ { BagSprites.PotionRoll }, { BagSprites.PotionTablet } },
+	{ { { Image = HudSprites.Gem, Size = ONE }, nil, "Gems", GEM_COL } },
+	{ { { Image = HudSprites.Coin, Size = ONE }, nil, "Gold", GOLD_COL } },
+	byRarity("RandomDie", "Dice"),
+	byRarity("MatTablet", "Tablet"),
+	{ { BagSprites.PotionRoll, nil, "Potion", POTION_COL }, { BagSprites.PotionTablet, nil, "Potion", POTION_COL } },
 }
-local CELL, CELL_GAP, CELL_ICON = 146, 17, 116
+local CELL, CELL_GAP, CELL_ICON = 146, 17, 96
 local CYCLE_SECONDS = 1.6
 local CAPTION_SIZE = Parts.fitSize(CAPTION, 420, 100, 20)
 
@@ -117,20 +120,31 @@ function View.new(slot)
 			Size = UDim2.fromOffset(CELL, CELL),
 			ZIndex = Z + 1,
 		}, root)
-		-- The Bag card face: rarity-tinted dark gradient and a rarity rim.
+		-- The Play menu's reward cell (= the Bag cell): rarity cell + glow, the icon centred, the name bottom right
 		cell.BackgroundColor3 = Color3.new(1, 1, 1)
-		make("UICorner", { CornerRadius = UDim.new(0, 18) }, cell)
-		local fill = make("UIGradient", { Rotation = 90 }, cell)
-		local rim = Chrome.stroke(cell, FIELD_RIM, 3)
+		make("UICorner", { CornerRadius = UDim.new(0, 14) }, cell)
+		local glow = RarityCell.glow(root, Parts.RarityColor.Common, 0, Z)
+		glow.Position = UDim2.fromOffset(cell.Position.X.Offset - 16, cell.Position.Y.Offset - 16)
+		glow.Size = UDim2.fromOffset(CELL + 32, CELL + 32)
+		local look = RarityCell.apply(cell, Parts.RarityColor.Common, 14, i * 0.2, 3)
 		local icon = art(cell, frames[1][1], "Icon", CELL / 2, CELL / 2, CELL_ICON, Z + 2)
+		local nameLbl = Parts.text(cell, {
+			Name = "RewardName",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -8, 1, -4),
+			Size = UDim2.fromOffset(CELL - 16, 30),
+			TextSize = 26,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = Z + 3,
+		}, 2)
 		local entry = { frames = frames, index = 1 }
 		local function setFrame(f)
 			icon.Image = f[1].Image
 			icon.Size = UDim2.fromOffset(CELL_ICON, CELL_ICON * f[1].Size.Y / f[1].Size.X)
-			local tone = Parts.Tone[f[2] or "Common"]
-			local base = tone:Lerp(Color3.new(0, 0, 0), 0.7)
-			fill.Color = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.06), base:Lerp(Color3.new(0, 0, 0), 0.25))
-			rim.Color = tone:Lerp(Color3.new(1, 1, 1), 0.15)
+			local col = f[4] or Parts.RarityColor[f[2] or "Common"]
+			look.P = RarityCell.palette(col)
+			glow.ImageColor3 = col
+			nameLbl.Text = f[3] or ""
 		end
 		entry.set = setFrame
 		setFrame(frames[1])

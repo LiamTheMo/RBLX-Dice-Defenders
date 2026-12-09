@@ -106,7 +106,7 @@ Dice.Types = table.freeze({
 		slowChance = 0.20,
 		freezeEvery = 8,
 		freezeFor = 0.6,
-		description = "Hits can slow enemies, and every few hits freeze a normal enemy for 0.6 s.",
+		description = "Hits can slow enemies, and every few hits freeze a normal enemy for 0.6s.",
 	}),
 	R02 = frozen({
 		name = "Arc",
@@ -196,16 +196,16 @@ Dice.Types = table.freeze({
 		rarity = "Mythic",
 		base = 13500,
 		rate = 0.80,
-		singularity = frozen({ damage = 5, critChance = 10, critDamage = 2 }),
-		description = "Singularity: With exactly one Astral on your board, it deals 5× damage. 10% of those hits deal 10× damage.",
+		singularity = frozen({ damage = 10, speed = 1, critChance = 10, critDamage = 2 }),
+		description = "Singularity: With exactly one Astral on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage.",
 	}),
 	S01 = frozen({
 		name = "Wyvern",
 		rarity = "Secret",
 		base = 29000,
 		rate = 0.80,
-		pierce = 3,
-		wyrmfire = frozen({ every = 12, duration = 6, pct = 0.004, bossPct = 0.001 }),
+		pierce = 5,
+		wyrmfire = frozen({ every = 10, duration = 5, pct = 0.02, bossPct = 0.01 }),
 		description = "Shots pierce enemies behind the target. Every few seconds Wyrmfire burns the whole lane for a share of max health (bosses far less).",
 	}),
 })
@@ -239,7 +239,7 @@ Dice.Pending = table.freeze({
 		base = 130,
 		rate = 1.00,
 		root = frozen({ chance = 0.08, duration = 1.5, oncePerEnemy = true }),
-		description = "Hits have a small chance to root a normal enemy for 1.5 s, once per enemy.",
+		description = "Hits have a small chance to root a normal enemy for 1.5s, once per enemy.",
 	}),
 	C11 = frozen({ -- 145
 		name = "Blast",
@@ -270,7 +270,7 @@ Dice.Pending = table.freeze({
 		rarity = "Epic",
 		base = 2800,
 		rate = 1.00,
-		pctHit = frozen({ every = 4, pct = 0.03, bossMul = 0.25, bossCap = 8 }), -- bossCap: boss chunk <= 8 x the base hit (tune)
+		pctHit = frozen({ every = 4, pct = 0.03, bossMul = 0.25, cap = 8 }), -- cap: chunk <= 8 x the base hit, any enemy (tune)
 		description = "Every 4th hit deals 3% of the enemy's current health (a quarter of that on bosses).",
 	}),
 	E12 = frozen({ -- 2900
@@ -295,14 +295,14 @@ Dice.Pending = table.freeze({
 		base = 2700,
 		rate = 1.00,
 		surge = frozen({ every = 8, duration = 6, speed = 0.5 }),
-		description = "Every 8 s a random die on the board gets +50% attack speed for 6 s.",
+		description = "Every 8s a random die on the board gets +50% attack speed for 6s.",
 	}),
 	L07 = frozen({ -- 16000
 		name = "Sunder",
 		rarity = "Legendary",
 		base = 16000,
 		rate = 1.00,
-		pctHit = frozen({ every = 5, pct = 0.02, bossPct = 0.005, bossCap = 8 }), -- bossCap: boss chunk <= 8 x the base hit (tune)
+		pctHit = frozen({ every = 5, pct = 0.02, bossPct = 0.005 }), -- capped at 30 x the hit by Legendaries.SUNDER_CAP (tune)
 		description = "Every 5th hit deals 2% of the enemy's current health (0.5% on bosses).",
 	}),
 	L08 = frozen({ -- 13000 at the start of a match
@@ -327,7 +327,7 @@ Dice.Pending = table.freeze({
 		base = 16000,
 		rate = 1.00,
 		relay = frozen({ every = 12, eclipseGap = 10 }),
-		description = "Every 12 s re-triggers the timer abilities of adjacent dice (Eclipse at most once per 10 s).",
+		description = "Every 12s re-triggers the timer abilities of adjacent dice (Eclipse at most once per 10s).",
 	}),
 	L11 = frozen({ -- 16000
 		name = "Vault",
@@ -343,15 +343,15 @@ Dice.Pending = table.freeze({
 		base = 8500,
 		rate = 1.00,
 		eclipse = frozen({ every = 15, duration = 5, bonus = 0.5, bossBonus = 0.25 }),
-		description = "Every 15 s, for 5 s, all enemies take +50% damage (+25% on bosses).",
+		description = "Every 15s, all enemies take 1.5× damage (1.25× on bosses) for 5s.",
 	}),
 	S02 = frozen({ -- 19000
 		name = "Doomsday",
 		rarity = "Secret",
 		base = 19000,
 		rate = 1.00,
-		doom = frozen({ every = 30, pct = 0.10, bossPct = 0.025 }),
-		description = "Every 30 s deals 10% of current health to every enemy (2.5% on bosses).",
+		doom = frozen({ every = 15, pct = 0.10, bossPct = 0.025, cap = 50 }),
+		description = "Every 15 hits deals 10% of current health to every enemy (2.5% on bosses).",
 	}),
 	-- Board-fill Legendaries (L03-L06, rules in Rules/NewDice/Ascended): a bonus that switches on when a row, a column or the
 	-- whole 5 x 3 board is full. Past wave `from` each bonus also grows `perWave` per wave cleared, uncapped: together the four
@@ -397,7 +397,7 @@ Dice.Pending = table.freeze({
 		base = 9000,
 		rate = 1.00,
 		gavel = frozen({ locks = 2, lockFor = 5, coopBonus = 0.15, coopSpeed = 0.075, cap = 100 }),
-		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5 s. Co-op / Solo: every Gavel merge gives ALL dice, teammates' too, +15% damage and +7.5% attack speed for the rest of the match (up to 100 merges).",
+		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5s. Co-op / Solo: every Gavel merge gives ALL dice, teammates' too, +15% damage and +7.5% attack speed for the rest of the match (up to 100 merges).",
 	}),
 	M04 = frozen({ -- 9000
 		name = "Harlequin",

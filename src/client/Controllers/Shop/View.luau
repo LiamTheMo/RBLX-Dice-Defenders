@@ -328,12 +328,12 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	local panel = Chrome.panel(self._canvas, {
 		Name = "Hero",
 		Position = UDim2.fromOffset(L.x0, y),
-		Size = UDim2.fromOffset(L.rowW, HERO_H),
+		Size = UDim2.fromOffset(L.rowW, L.heroH),
 		ZIndex = 24,
 		Radius = 18,
 	})
 	panel.ClipsDescendants = true -- the glow stays inside the bundle frame
-	local cy = HERO_H / 2
+	local cy = L.heroH / 2
 	local artW = 300 * fx
 	local artCx = if artLeft then artW / 2 + 10 * fx else L.rowW - artW / 2 - 10 * fx
 	for _, g in { { 0, 330 }, { 0, 250 } } do -- warm glow behind the art, kept inside the panel
@@ -362,8 +362,10 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	end
 	local bullets = item.Bullets or {}
 	local gap = 20
-	local cw = math.min(112, math.floor((textW - (#bullets - 1) * gap) / math.max(1, #bullets)))
-	local ch, cellY = 108, 54
+	local SLOTS = 5 -- the widest bundle (Starter Pack): every bundle's cells are this one square size
+	local cw = math.min(112, math.floor((textW - (SLOTS - 1) * gap) / SLOTS))
+	local phone = L.fx < 0.85
+	local ch, cellY = math.min(108, cw), 54 -- square cells
 	for i, b in bullets do
 		-- the Play menu's reward cell (= the Bag cell): rarity cell + glow, quantity top left (the Bag level's spot), name bottom right
 		local cur = CURRENCY[b.Name or ""]
@@ -399,14 +401,14 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		nm.Position, nm.Size = UDim2.new(1, -px(6), 1, -px(3)), UDim2.fromOffset(cw - px(12), px(26))
 		Parts.fit(nm, cw - px(14), px(24), 10)
 	end
-	local rowY = HERO_H - L.heroBtnH - 14
+	local rowY = L.heroH - L.heroBtnH - 14
 	if item.RandomPool then -- paid random item: the possible outcomes and their odds must be one tap away before purchase
 		local odds = Parts.button(panel, {
 			Name = "Odds",
 			Style = "Purple",
 			Label = "ODDS DETAILS",
-			TextSize = 18,
-			Size = UDim2.fromOffset(170, 34),
+			TextSize = if phone then 14 else 18,
+			Size = UDim2.fromOffset(if phone then math.min(130, math.floor(textW * 0.5)) else 170, if phone then 26 else 34),
 		})
 		odds.AnchorPoint = Vector2.new(0, 0.5)
 		odds.Position = UDim2.fromOffset(round(textX0), rowY + L.heroBtnH / 2)
@@ -419,13 +421,17 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		)
 	end
 	local bw = L.heroBw
+	local priceX = textX0 + (textW - bw) / 2 -- centred under the reward cells
+	if item.RandomPool and priceX < textX0 + (if phone then 138 else 178) then
+		priceX = textX0 + textW - bw -- no room beside the ODDS button: the price goes to the right edge
+	end
 	local btn = priceButton(
 		panel,
 		item,
 		ROLE.heroPrice,
 		L.heroPriceSize,
 		L.heroIcon,
-		textX0 + textW - bw,
+		priceX,
 		rowY,
 		bw,
 		L.heroBtnH,
@@ -759,8 +765,9 @@ function View:_build()
 	L.fx = L.rowW / ROW_W
 	L.x0 = if reserve > 0 then 5 else math.floor((W - L.rowW) / 2)
 	L.btnH = math.max(BTN_H, math.ceil(44 / k)) -- >= 44 real px
-	L.heroBtnH = math.max(68, L.btnH)
+	L.heroBtnH = math.max(54, L.btnH)
 	L.heroBw = math.floor(211 * L.fx)
+	L.heroH = if L.fx < 0.85 then 200 else HERO_H -- phones: a shorter bundle card (the cells are squares, there is nothing to fill 252 px)
 	L.cols = 3
 	L.colW = (L.rowW - 2 * ROW_GAP) / 3
 	-- text sizes: one per role across everything it labels
@@ -841,7 +848,7 @@ function View:_build()
 		if sec.Kind == "Hero" then
 			heroes += 1
 			self:_drawHero(L, sec.Items[1], y, heroes % 2 == 1)
-			y += HERO_H
+			y += L.heroH
 		elseif sec.Kind == "Loading" or sec.Kind == "Soon" then
 			local h = math.max(54, math.ceil(34 / k))
 			self:_drawNotice(L, sec, y, h)

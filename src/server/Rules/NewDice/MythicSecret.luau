@@ -1,4 +1,5 @@
 local Dice = require(script.Parent.Parent.Parent.Config.Dice)
+local Formulas = require(script.Parent.Parent.Formulas)
 
 local Registry = require(script.Parent.TimerRegistry)
 -- M02 Eclipse (Mythic) and S02 Doomsday (Secret) rules. Hooks are documented in Rules/NewDice. All state lives on the die
@@ -85,38 +86,47 @@ function MythicSecret.Timers(env, state, die, ab, now: number, reach)
 			marker(state, die, { Ec0 = now, EcOn = die.eclOn, EcOff = die.eclOff })
 		end
 	end
+end
+
+-- Doomsday: every `every`-th attack of the die (die.hits, reset on summon/merge) drains every reachable enemy.
+function MythicSecret.OnAttack(env, state, die, ab, _first, amount, reach, _rec)
 	local d = ab.doom
-	if d then
-		local at = die.doomAt
-		if at == nil then
-			die.doomAt = now + d.every
-			marker(state, die, { Dm = die.doomAt, Dp = d.pct, Dpb = d.bossPct })
-		elseif now >= at then
-			die.doomAt = now + d.every
-			local hit = 0
-			local victims = {} -- Dv: the drained enemies' ids, at most 12
-			for _, enemy in state.enemies do
-				if reach(enemy) then
-					if enemy.doomT == nil or now - enemy.doomT >= 1 then
-						enemy.doomT, enemy.doomN = now, 0
-					end
-					local chunk = math.min(
-						math.max(1, math.floor(enemy.hp * (if enemy.kind == "Boss" then d.bossPct else d.pct) + 1e-9)),
-						math.ceil(enemy.hp) - 1 -- never the last hp
-					)
-					if chunk > 0 and enemy.doomN < CHUNKS_PER_SECOND then
-						enemy.doomN += 1
-						env.damage(state, enemy, chunk)
-						hit += 1
-						if #victims < 12 then
-							table.insert(victims, enemy.id)
-						end
-					end
+	if not d or die.hits % d.every ~= 0 then
+		return
+	end
+	local now = state.lastNow
+	local hit = 0
+	local victims = {} -- Dv: the drained enemies' ids, at most 12
+	for _, enemy in state.enemies do
+		if reach(enemy) then
+			if enemy.doomT == nil or now - enemy.doomT >= 1 then
+				enemy.doomT, enemy.doomN = now, 0
+			end
+			local chunk = math.max(1, math.floor(enemy.hp * (if enemy.kind == "Boss" then d.bossPct else d.pct) + 1e-9))
+			if d.cap and amount > 0 then
+				chunk = math.min(chunk, math.max(1, math.floor(d.cap * amount))) -- at most cap x the hit that carried it
+			end
+			chunk = math.min(chunk, math.ceil(enemy.hp) - 1) -- never the last hp
+			if chunk > 0 and enemy.doomN < CHUNKS_PER_SECOND then
+				enemy.doomN += 1
+				env.damage(state, enemy, chunk)
+				hit += 1
+				if #victims < 12 then
+					table.insert(victims, enemy.id)
 				end
 			end
-			marker(state, die, { Dm = die.doomAt, Ds = hit, Dv = victims, Dp = d.pct, Dpb = d.bossPct })
 		end
 	end
+	marker(state, die, { Dm = now, Ds = hit, Dv = victims, Dp = d.pct, Dpb = d.bossPct })
+end
+
+-- Astral's Singularity: a lone Astral attacks (1 + speed)x as fast (damage lives in Formulas.HitDamage).
+function MythicSecret.Speed(die, _now, seat, _cell): number
+	local s = Dice.Types[die.type].singularity
+	if s and seat and Formulas.HasSingularity(seat.board) then
+		return s.speed
+	end
+	return 0
 end
 
 function MythicSecret.Amount(_env, state, _die, _ab, target, amount: number, extra)

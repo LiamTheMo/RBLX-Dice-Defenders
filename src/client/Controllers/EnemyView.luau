@@ -132,21 +132,26 @@ local function spawn(record)
 
 	-- Health bar: the enemy's name above a red rounded bar with a dark outline and "current/max" over it.
 	local boss = record.Kind == "Boss"
+	local cam = workspace.CurrentCamera
+	local k = if cam and cam.ViewportSize.Y < 500 then 0.7 else 1 -- phones: a smaller bar (UiKit.PHONE_H)
+	local function S(n: number): number
+		return math.max(1, math.round(n * k))
+	end
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(if boss then 180 else 116, if boss then 30 else 24)
+	gui.Size = UDim2.fromOffset(S(if boss then 180 else 116), S(if boss then 30 else 24))
 	gui.StudsOffset = Vector3.new(0, size / 2 + (if rig then 1.3 else 1.8), 0)
 	gui.AlwaysOnTop = true
 	gui.Parent = p
 	local nameText = Parts.text(gui, {
 		Name = "EnemyName",
 		Text = if style then style.Name else tostring(record.Kind),
-		TextSize = if boss then 15 else 12,
+		TextSize = S(if boss then 15 else 12),
 		TextTruncate = Enum.TextTruncate.None,
-		Size = UDim2.new(1, 0, 0, if boss then 17 else 14),
+		Size = UDim2.new(1, 0, 0, S(if boss then 17 else 14)),
 		ZIndex = 2,
 	}, 1.5)
 	nameText.TextXAlignment = Enum.TextXAlignment.Center
-	local barH = if boss then 9 else 7 -- thin, like the player XP bar
+	local barH = S(if boss then 9 else 7) -- thin, like the player XP bar
 	local back = Instance.new("Frame")
 	back.Name = "Back"
 	back.Size = UDim2.new(1, 0, 0, barH)
@@ -191,13 +196,13 @@ local function spawn(record)
 	local hpText = Parts.text(gui, { -- on the top layer and taller than the bar (not clipped by it), as the XP label
 		Name = "HpText",
 		Text = DamageText.Format(math.ceil(record.Hp)) .. "/" .. DamageText.Format(math.ceil(record.MaxHp)),
-		TextSize = if boss then 17 else 14, -- bigger than the bar: the text overflows it, outlined, as on the XP bar
+		TextSize = S(if boss then 17 else 14), -- bigger than the bar: the text overflows it, outlined, as on the XP bar
 		TextTruncate = Enum.TextTruncate.None,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 1, -barH / 2),
-		Size = UDim2.new(1, 0, 0, barH + 12),
+		Position = UDim2.new(0.5, 0, 1, -barH / 2 - 2), -- the font sits low in its box: lifted to the bar's centre
+		Size = UDim2.new(1, 0, 0, barH + S(12)),
 		ZIndex = 10,
-	}, 2)
+	}, 1.5) -- the name's outline thickness
 	hpText.TextXAlignment = Enum.TextXAlignment.Center
 
 	p.Parent = folder
@@ -227,8 +232,9 @@ local function spawn(record)
 	if e.born then
 		setScale(e, MIN_SCALE)
 	end
-	if rig and record.Kind == "Boss" then
-		BossAura.Attach(e, record.Variant, e.special)
+	-- ScaleTo rescales every ParticleEmitter under the model: attach after the pop-in or the aura grows x1000
+	if rig and record.Kind == "Boss" and e.special and not e.born then -- only the special boss (drops the die) has an aura
+		BossAura.Attach(e, record.Variant)
 	end
 end
 
@@ -428,6 +434,9 @@ local function onFrame(dt: number)
 			setScale(e, 1 - (1 - MIN_SCALE) * (1 - t) ^ 2)
 			if t == 1 then
 				e.born = nil
+				if e.rig and e.kind == "Boss" and e.special then
+					BossAura.Attach(e, e.variant)
+				end
 			end
 		end
 		-- a rig's invisible box keeps its full size (health bar, hit point); only a cube grows from the ground

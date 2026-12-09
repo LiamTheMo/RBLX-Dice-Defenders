@@ -11,7 +11,6 @@ local Results = {
 	CrestShieldDie = { Image = "rbxassetid://136895909006505", Size = Vector2.new(229, 253) }, -- Results_CrestShieldDie.png
 	ShieldCube = { Image = "rbxassetid://125884155005926", Size = Vector2.new(174, 244) }, -- Results_ShieldCube.png
 	Skull = { Image = "rbxassetid://91740360066715", Size = Vector2.new(199, 215) }, -- Results_Skull.png
-	XpStar = { Image = "rbxassetid://85066897644026", Size = Vector2.new(200, 197) }, -- Results_XpStar.png
 	RibbonNeutral = { Image = "rbxassetid://99600631073954", Size = Vector2.new(534, 146) }, -- Results_RibbonNeutral.png
 	TrophyGold = { Image = "rbxassetid://112542137478480", Size = Vector2.new(266, 199) }, -- Results_TrophyGold.png
 	TrophyRed = { Image = "rbxassetid://100076601543291", Size = Vector2.new(260, 199) }, -- Results_TrophyRed.png
@@ -22,6 +21,7 @@ local Results = {
 }
 
 -- Reused art (ids stay in their own modules; owner rule: gems and coins are the HUD's Sprites.Coin / Sprites.Gem).
+Results.XpStar = QuestSprites.BadgeXp -- the one XP icon (the Play menu reward cell's star and laurels)
 Results.Coin = { Image = Hud.Coin, Size = Shared.Coin.Size }
 Results.Gem = { Image = Hud.Gem, Size = Shared.Gem.Size }
 Results.LaurelL = PlaySprites.LaurelL

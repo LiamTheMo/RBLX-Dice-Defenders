@@ -4,6 +4,8 @@ local RunService = game:GetService("RunService")
 local Chrome = require(script.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.NetClient)
 local Parts = require(script.Parent.Bag.Parts)
+local RarityCell = require(script.Parent.RarityCell)
+local Sprites = require(script.Parent.Sprites)
 local TutorialSprites = require(script.Parent.TutorialSprites)
 local UiKit = require(script.Parent.UiKit)
 
@@ -31,7 +33,7 @@ local function onScreen(obj: GuiObject): boolean
 end
 
 -- find(name) -> GuiObject?: RollTile, PlayTile, QuestsTile, QuestClaim, RollMax, SoloButton, SummonButton, Roll1, BagRow, BagStats, MergePair (resolved by Lobby).
-function TutorialView.new(find, toast)
+function TutorialView.new(find, toast, fly, hold)
 	local gui = UiKit.make("ScreenGui", {
 		Name = "TutorialSpotlight",
 		ResetOnSpawn = false,
@@ -112,14 +114,12 @@ function TutorialView.new(find, toast)
 		AutoButtonColor = false,
 		Size = UDim2.fromScale(1, 1),
 	}, done)
+	local CARD_W, CARD_H = 640, 350
 	local doneCard = Chrome.panel(doneHit, {
 		Name = "Card",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(
-			math.min(Parts.measure("Come back daily for rewards. 1v1 unlocks at level 3!", 20) + 150, 640),
-			96
-		),
+		Size = UDim2.fromOffset(CARD_W, CARD_H),
 		Radius = 14,
 		Active = true,
 		ZIndex = 2,
@@ -128,21 +128,21 @@ function TutorialView.new(find, toast)
 		BackgroundTransparency = 1,
 		Image = TutorialSprites.Die.Image,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 34, 0.5, 0),
+		Position = UDim2.fromOffset(50, 48),
 		Size = UDim2.fromOffset(62, 62),
 		ZIndex = 6,
 	}, doneCard)
 	Parts.text(doneCard, {
 		Name = "Text",
-		Position = UDim2.fromOffset(34, 6),
-		Size = UDim2.new(1, -34 - 54, 0, 46),
+		Position = UDim2.fromOffset(100, 6),
+		Size = UDim2.new(1, -200, 0, 46),
 		TextSize = 34,
 		Text = "You're ready!",
 	})
 	Parts.text(doneCard, {
 		Name = "Teaser",
-		Position = UDim2.fromOffset(34, 52),
-		Size = UDim2.new(1, -34 - 54, 0, 38),
+		Position = UDim2.fromOffset(20, 54),
+		Size = UDim2.new(1, -40, 0, 34),
 		TextSize = 20,
 		Text = "Come back daily for rewards. 1v1 unlocks at level 3!",
 	})
@@ -150,21 +150,105 @@ function TutorialView.new(find, toast)
 		BackgroundTransparency = 1,
 		Image = TutorialSprites.Confetti.Image,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -38, 0.5, 0),
+		Position = UDim2.new(1, -50, 0, 48),
 		Size = UDim2.fromOffset(60, 60),
 		ZIndex = 6,
 	}, doneCard)
-	local DONE_SECONDS = 4
+	Parts.text(doneCard, {
+		Name = "RewardsTitle",
+		Position = UDim2.fromOffset(20, 96),
+		Size = UDim2.new(1, -40, 0, 30),
+		TextSize = 24,
+		Text = "TUTORIAL REWARDS",
+	})
+	local rewardGems, rewardGold = 0, 0 -- remembered from the guide's last view (the table is gone once it is over)
+	local CELL = 118
+	local TINT = {
+		Gold = Color3.fromRGB(255, 150, 20),
+		Gems = Color3.fromRGB(150, 70, 255),
+	}
+	-- the square reward cells of the other menus (rarity cell + glow, "+N" top left, name bottom right)
+	local function fillRewards()
+		for _, c in doneCard:GetChildren() do
+			if string.sub(c.Name, 1, 4) == "Rwd_" then
+				c:Destroy()
+			end
+		end
+		local list = { { "Gems", rewardGems, Sprites.Gem }, { "Gold", rewardGold, Sprites.Coin } }
+		local gap = 28
+		local x0 = (CARD_W - (#list * CELL + (#list - 1) * gap)) / 2
+		for i, r in list do
+			local col = TINT[r[1]]
+			local x, y = x0 + (i - 1) * (CELL + gap), 138
+			local cg = RarityCell.glow(doneCard, col, 0, 3)
+			cg.Name = "Rwd_Glow" .. i
+			cg.Position, cg.Size = UDim2.fromOffset(x - 16, y - 16), UDim2.fromOffset(CELL + 32, CELL + 32)
+			local cell = UiKit.make("Frame", {
+				Name = "Rwd_Cell" .. i,
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				Position = UDim2.fromOffset(x, y),
+				Size = UDim2.fromOffset(CELL, CELL),
+				ZIndex = 4,
+			}, doneCard)
+			UiKit.make("UICorner", { CornerRadius = UDim.new(0, 14) }, cell)
+			RarityCell.apply(cell, col, 14, i * 0.2, 3)
+			UiKit.make("ImageLabel", {
+				BackgroundTransparency = 1,
+				Image = r[3],
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(CELL * 0.6, CELL * 0.6),
+				ScaleType = Enum.ScaleType.Fit,
+				ZIndex = 5,
+			}, cell)
+			local qty = Parts.text(cell, {
+				Name = "Qty",
+				Position = UDim2.fromOffset(9, 3),
+				Size = UDim2.fromOffset(CELL - 12, 28),
+				TextSize = 24,
+				Text = "+" .. r[2],
+				ZIndex = 6,
+			})
+			qty.TextXAlignment = Enum.TextXAlignment.Left
+			local nm = Parts.text(cell, {
+				Name = "Name",
+				AnchorPoint = Vector2.one,
+				Position = UDim2.new(1, -6, 1, -3),
+				Size = UDim2.fromOffset(CELL - 12, 26),
+				TextSize = 24,
+				Text = r[1],
+				ZIndex = 6,
+			})
+			nm.TextXAlignment = Enum.TextXAlignment.Right
+		end
+	end
+	local doneScale = UiKit.make("UIScale", {}, doneCard)
+	local claimBtn = Parts.button(doneCard, {
+		Name = "Claim",
+		Style = "Green",
+		Label = "CLAIM",
+		TextSize = 30,
+		Size = UDim2.fromOffset(230, 50),
+	})
+	claimBtn.AnchorPoint, claimBtn.Position, claimBtn.ZIndex = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), 7
+	claimBtn.Label.ZIndex = 8
 	done:GetPropertyChangedSignal("Enabled"):Connect(function()
 		if done.Enabled then
-			task.delay(DONE_SECONDS, function()
-				done.Enabled = false
-			end)
+			doneScale.Scale = math.clamp(done.AbsoluteSize.Y * 0.42 / CARD_H, 0.45, 1) -- never more than ~42% of the screen height
+			fillRewards()
+		end
+		if hold then
+			hold(done.Enabled) -- the HUD numbers wait while the popup is up: they scroll up as the CLAIM icons land (as after a run)
 		end
 	end)
-	doneHit.Activated:Connect(function()
+	-- CLAIM: the rewards were paid when the guide ended; this plays the scatter / collect into the HUD and closes the screen
+	claimBtn.Activated:Connect(function()
+		if fly then
+			fly({ { Kind = "Gem", Amount = rewardGems }, { Kind = "Coin", Amount = rewardGold } }, claimBtn)
+		end
 		done.Enabled = false
 	end)
+	local skipping = false -- SKIP was pressed: the guide ending counts as finishing, from any stage
 	local lastStage -- the stage shown last frame: leaving "Again" for no tutorial at all is the finish
 	local busy = false
 	local statsTimer = false -- the Bag step's stats are on show and counting down
@@ -178,6 +262,10 @@ function TutorialView.new(find, toast)
 			local ok = NetClient.Request("TutorialAction", name, "")
 			busy = false
 			if not ok then
+				skipping = false
+				if hold and not done.Enabled then
+					hold(false)
+				end
 				toast("That tutorial action is unavailable right now.")
 			end
 		end)
@@ -193,7 +281,11 @@ function TutorialView.new(find, toast)
 	skipBtn.AnchorPoint, skipBtn.ZIndex, skipBtn.Visible = Vector2.new(0.5, 0), 5, false
 	skipBtn.Label.ZIndex = 6
 	skipBtn.Activated:Connect(function()
-		lastStage = nil -- skipping is not finishing: no congratulations
+		skipping = true
+		if hold then
+			hold(true) -- the skip's reward lands in the HUD number only when CLAIM is pressed
+		end
+		-- a skip finishes the guide too: the same "You're ready!" screen with the same rewards
 		request("Skip")
 	end)
 	-- The instruction sits a fifth up from the bottom; when that covers the target or its arrow it moves a fifth down from the top.
@@ -201,7 +293,6 @@ function TutorialView.new(find, toast)
 		local W, H = layer.AbsoluteSize.X, layer.AbsoluteSize.Y
 		local cw, ch = card.Size.X.Offset, card.Size.Y.Offset
 		local phone = H < UiKit.PHONE_H
-		local skipW = if phone then skipBtn.AbsoluteSize.X + 6 else 0
 		local cx = W / 2
 		local function hits(top: number): boolean
 			return avoid ~= nil
@@ -213,17 +304,38 @@ function TutorialView.new(find, toast)
 		local low = if phone then 0.74 else 0.8 -- phones: clear of the gold / gems row above the deck bar
 		local bottomTop = H * low - ch
 		local topAt = H * 0.2
+		if avoid and hits(bottomTop) and hits(topAt) then -- a tall target: right above it, else right below it, never over it
+			if avoid[2] - ch - 4 >= 0 then
+				card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.fromOffset(cx, avoid[2] - 4)
+				bottomTop = avoid[2] - 4 - ch
+				low = nil
+			elseif avoid[4] + 4 + ch <= H then
+				card.AnchorPoint, card.Position = Vector2.new(0.5, 0), UDim2.fromOffset(cx, avoid[4] + 4)
+				low = nil
+			end
+		end
+		if low == nil then
+			local top = if card.AnchorPoint.Y == 1 then bottomTop else avoid[4] + 4
+			skipBtn.AnchorPoint = if phone then Vector2.zero else Vector2.new(0.5, 0)
+			if phone then
+				local sh = skipBtn.AbsoluteSize.Y
+				skipBtn.Position = UDim2.fromOffset(
+					math.min(cx + cw / 2 + 6, W - skipBtn.AbsoluteSize.X - 6),
+					top + (ch - skipBtn.AbsoluteSize.Y) / 2 + 0 * sh
+				)
+			else
+				skipBtn.Position = UDim2.fromOffset(W / 2, top + ch + 8)
+			end
+			return
+		end
 		if hits(bottomTop) and not hits(topAt) then
 			card.AnchorPoint, card.Position = Vector2.new(0.5, 0), UDim2.new(0, cx, 0.2, 0)
 		else
-			if avoid and hits(bottomTop) and phone then -- a tall target (a details panel): keep to the side of it, never over it
-				if avoid[1] >= cw + skipW + 12 then
-					cx = (avoid[1] - skipW) / 2
-				elseif W - avoid[3] >= cw + skipW + 12 then
-					cx = avoid[3] + (W - avoid[3] - skipW) / 2
-				end
+			if avoid and hits(bottomTop) and phone then -- a tall target (a details panel): the top spot, centred, as the other steps
+				card.AnchorPoint, card.Position = Vector2.new(0.5, 0), UDim2.new(0, cx, 0.2, 0)
+			else
+				card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.new(0, cx, low, 0)
 			end
-			card.AnchorPoint, card.Position = Vector2.new(0.5, 1), UDim2.new(0, cx, low, 0)
 		end
 		local cardBottom = (if card.AnchorPoint.Y == 1 then H * low else H * 0.2 + ch)
 		if phone then -- phones: a small SKIP beside the card, not a second row under it
@@ -299,8 +411,13 @@ function TutorialView.new(find, toast)
 		if typeof(target) == "table" and target.Rects then -- world dice: two rings, no blackout, nothing else dimmed
 			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
 			local lo, hi = Vector2.new(1e5, 1e5), Vector2.new(-1e5, -1e5)
+			-- camera viewport px -> this gui's px (equal on most screens; a phone's safe area / DPI can make them differ)
+			local cam = workspace.CurrentCamera
+			local f = if cam and cam.ViewportSize.X > 0 and cam.ViewportSize.Y > 0
+				then layer.AbsoluteSize / cam.ViewportSize
+				else Vector2.one
 			for i, r in { ring, ring2 } do
-				local at, size = target.Rects[i].Position, target.Rects[i].Size
+				local at, size = target.Rects[i].Position * f, target.Rects[i].Size * f
 				r.Visible = true
 				r.Position, r.Size =
 					UDim2.fromOffset(at.X - PAD, at.Y - PAD), UDim2.fromOffset(size.X + 2 * PAD, size.Y + 2 * PAD)
@@ -314,7 +431,7 @@ function TutorialView.new(find, toast)
 			if target.Models then -- loop: press on die 1, drag to die 2, lift, rest
 				local function centre(i: number): Vector2
 					local r = target.Rects[i]
-					return r.Position + r.Size / 2 -- DieRect is centred on the die's body (viewport px = this gui's px, as MpFlight uses them)
+					return (r.Position + r.Size / 2) * f -- DieRect is centred on the die's body (viewport px = this gui's px, as MpFlight uses them)
 				end
 				local a, b = centre(1), centre(2)
 				local t = os.clock() % 2.4
@@ -332,7 +449,7 @@ function TutorialView.new(find, toast)
 				else
 					fade = 0
 				end
-				setHand(if pressed then TutorialSprites.FingerPress else TutorialSprites.Finger, 96)
+				setHand(if pressed then TutorialSprites.FingerPress else TutorialSprites.Finger, if phone then 60 else 96)
 				hand.Position = UDim2.fromOffset(at.X, at.Y)
 				hand.ImageTransparency = 1 - fade
 				hand.Visible = fade > 0
@@ -344,6 +461,9 @@ function TutorialView.new(find, toast)
 		if typeof(target) == "table" then -- a world spot in viewport px
 			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
 			p, s = target.Position, target.Size
+			if target.Abs then -- a rect measured from gui Abs positions: same offset as a gui target
+				p -= layer.AbsolutePosition
+			end
 		else
 			-- always the full screen (a safe-area gui would leave the notch strips unblacked); Abs positions share one screen space
 			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
@@ -356,7 +476,11 @@ function TutorialView.new(find, toast)
 		dims[3].Position, dims[3].Size = UDim2.fromOffset(-OVER, y0), UDim2.fromOffset(x0 + OVER, y1 - y0)
 		dims[4].Position, dims[4].Size = UDim2.fromOffset(x1, y0), UDim2.new(1, OVER - x1, 0, y1 - y0)
 		ring.Position, ring.Size = UDim2.fromOffset(x0, y0), UDim2.fromOffset(x1 - x0, y1 - y0)
-		placeCard({ x0 - 90, y0 - 90, x1 + 90, y1 + 90 }) -- the arrow's room counts as part of the target
+		if typeof(target) == "table" and target.ArrowTo then
+			placeCard({ x0, y0, x1, y1 }) -- the arrow stays inside the ring: no extra room
+		else
+			placeCard({ x0 - 90, y0 - 90, x1 + 90, y1 + 90 }) -- the arrow's room counts as part of the target
+		end
 
 		local bob = math.sin(os.clock() * 7) * 8
 		local cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -370,6 +494,12 @@ function TutorialView.new(find, toast)
 		else
 			arrow.Text, arrow.AnchorPoint = "▲", Vector2.new(0.5, 0)
 			arrow.Position = UDim2.fromOffset(cx, y1 + 4 + bob)
+		end
+		if typeof(target) == "table" and target.ArrowTo then -- the ring frames a panel, the arrow points at one button in it
+			local b = target.ArrowTo
+			local bp = b.AbsolutePosition - layer.AbsolutePosition
+			arrow.Text, arrow.AnchorPoint = "▼", Vector2.new(0.5, 1)
+			arrow.Position = UDim2.fromOffset(bp.X + b.AbsoluteSize.X / 2, bp.Y - 4 - bob)
 		end
 		if typeof(target) == "table" and target.NoArrow then
 			arrow.Visible = false -- the ring alone: an arrow would sit on top of what is being shown
@@ -399,12 +529,15 @@ function TutorialView.new(find, toast)
 		},
 		Spend = {
 			REVEAL,
-			{ "Roll1", "Spend your Gems on another roll!" },
+			{ "RollMax", "Spend your Gems on a max roll!" },
 			{ "RollTile", "Open the Roll menu." },
 		},
 		Bag = {
 			REVEAL, -- the spending roll's result first
 			{ "BagStats", "These are your die's stats!" },
+			{ "BagSwap", "Now tap one of your equipped dice to swap it out!" },
+			{ "BagEquip", "Tap EQUIP!" },
+			{ "BagBest", "Your rarest die isn't equipped. Tap it!" },
 			{ "BagRow", "Here are your equipped dice. Tap one!" },
 			{ "BagTile", "Open your Bag." },
 		},
@@ -440,11 +573,13 @@ function TutorialView.new(find, toast)
 			waveAt = nil
 		end
 		if not tutorial then
-			done.Enabled = done.Enabled or lastStage == "Again" -- the goal wave of the second run ended the guide
+			done.Enabled = done.Enabled or lastStage == "Again" or skipping -- the goal wave of the second run, or a skip, ended the guide
+			skipping = false
 			lastStage = nil
 			return
 		end
 		lastStage = tutorial.Stage
+		rewardGems, rewardGold = tutorial.AgainGems or rewardGems, tutorial.AgainGold or rewardGold
 		if phase == "Lobby" or phase == "Ended" then
 			if tutorial.Stage == "Roll" and tutorial.Rolls == 0 then
 				welcomeAt = welcomeAt or os.clock()
@@ -489,7 +624,7 @@ function TutorialView.new(find, toast)
 				end
 			elseif tutorial.Stage == "Again" and snap.Mode ~= "Duel" then
 				local goal = tutorial.AgainWave
-				plain = `Reach wave {goal} for a bonus chest! ({math.min(snap.WavesCompleted or 0, goal)}/{goal})`
+				plain = `Reach wave {goal} for bonus gems! ({math.min(snap.WavesCompleted or 0, goal)}/{goal})`
 			end
 		end
 	end

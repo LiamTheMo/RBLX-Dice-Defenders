@@ -67,6 +67,7 @@ local world = {} -- accessors EnemyView / BoardView register (setWorld); nothing
 local holds = {} -- board die key "side:cell" -> name -> { run, cancel, refreshAt, n }
 local sets = {} -- link sets (E12 tether, L09 web, R05 links): key -> { members, cancels, expireAt, nextAt, refresh, fade }
 local seenBoard = {} -- side -> cell -> die id, last Board sync
+local bossLock = {} -- "side:cell" -> true while the padlock for a boss lock plays
 local growth = {} -- key -> { gw, gp, density } (L08 server multiplier / per-wave gain)
 local mintPeriod, doom, forgeAt, lastWave = {}, {}, {}, nil
 local copyFrom = {} -- E02: die key -> { cell, at } of the last server CopiedCell source (the merge beam reads it)
@@ -1316,14 +1317,12 @@ local function gavel(rec, side: number, arena, top, size: number)
 		play("M03", "proc", { cf = top, dieSize = size, abilityIndex = 1 })
 		for _, cell in gv.Cells or {} do
 			local k, cf = keyOf(gv.Seat, cell), topCf(gv.Seat, cell, arena, "M03")
-			later(0.3, function()
-				play("M03", "proc", { cf = cf, dieSize = size, abilityIndex = 2 })
-			end)
-			later(0.9, function()
+			play("M03", "proc", { cf = cf, dieSize = size, abilityIndex = 2 }) -- the plate leaves with the merge
+			later(0.35, function() -- the padlock lands while the plate is still in flight (was 0.9 s after the merge)
 				play("M03", "proc", { cf = cf, dieSize = size, abilityIndex = 3 })
 				play("M03", "status", { cf = cf, dieSize = size, statusStage = "start" })
 			end)
-			later(1.2, function()
+			later(0.65, function()
 				if mayHold(k) then
 					holdStart(k, "m03lock", function()
 						return play("M03", "status", { cf = cf, dieSize = size, statusStage = "loop", holdS = 35 })
@@ -1747,7 +1746,7 @@ local function marker(rec): boolean
 		gavel(rec, side, arena, top, size)
 		return true
 	elseif rec.Hq and id == "M04" and Router.isV2(profile) then
-		if (if rec.Arena then rec.Arena == "Duel" else (rec.Hq.Seat or side) ~= side) then -- Duel only
+		if if rec.Arena then rec.Arena == "Duel" else (rec.Hq.Seat or side) ~= side then -- Duel only
 			play(id, "merge", { cf = top, dieSize = size })
 		else
 			play("M04", "proc", { cf = top, dieSize = size, abilityIndex = 11 }) -- Co-op / Solo: the teal merge tint (ability[11])
@@ -2505,11 +2504,37 @@ function Wiring.Board(side: number, board, g)
 		local k = keyOf(side, cell)
 		if seen[cell] ~= id then
 			dropKey(k)
+			bossLock[k] = nil
 			if id then
 				boardAdd(k, side, cell, arena, id, entry, forged and seen[cell] == nil, seenBoard[side] ~= nil)
 			end
 		end
 		nextSeen[cell] = id
+		-- A boss's Hammer Lock (server LB flag): the same padlock the Gavel puts on a die, for as long as the lock holds.
+		local bossLocked = id ~= nil and entry.LB == true and H().Get("M03") ~= nil
+		if bossLocked and not bossLock[k] then
+			bossLock[k] = true
+			local cf, size = topCf(side, cell, arena, "M03"), sizeOf("M03")
+			play("M03", "proc", { cf = cf, dieSize = size, abilityIndex = 3 })
+			play("M03", "status", { cf = cf, dieSize = size, statusStage = "start" })
+			later(0.3, function()
+				if bossLock[k] and mayHold(k) then
+					holdStart(k, "m03lock", function()
+						return play("M03", "status", { cf = cf, dieSize = size, statusStage = "loop", holdS = 35 })
+					end)
+				end
+			end)
+		elseif bossLock[k] and not bossLocked then
+			bossLock[k] = nil
+			if holds[k] and holds[k].m03lock then
+				holdStop(k, "m03lock")
+				play(
+					"M03",
+					"status",
+					{ cf = topCf(side, cell, arena, "M03"), dieSize = sizeOf("M03"), statusStage = "stop" }
+				)
+			end
+		end
 		if id == "L08" and waveUp then -- wave clear: the server grows the die; the pop shows the server's per-wave gain
 			local st = growth[k] or {}
 			growth[k] = st
@@ -2665,6 +2690,7 @@ function Wiring.Clear()
 		end
 	end
 	table.clear(pending)
+	table.clear(bossLock)
 	for part, list in statuses do
 		for _, s in list do
 			stop(s)

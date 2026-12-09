@@ -270,8 +270,8 @@ test("C08 Vs, S02 Dp, M02 Eb, L09 Ns and E12 Ss exist on the wire", function()
 	openWave(doom)
 	local d = place(doom, 5, "S02")
 	addEnemy(doom, "Brute", 1e9, 60)
-	d.doomAt = 0
-	runFor(doom, 0.1)
+	d.hits = Dice.Types.S02.doom.every - 1
+	runFor(doom, 1.5)
 	expectEq(records(doom, "Dp")[1].Dp, Dice.Types.S02.doom.pct, "doom pct")
 
 	local ecl = newState()

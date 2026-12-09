@@ -144,7 +144,7 @@ test("Spark chains to one other enemy for 60% on every 4th attack", function()
 	expectEq(b.maxHp - b.hp, math.floor(Dice.Types.C07.base * 0.6), "chain 60%")
 end)
 
-test("Wyvern pierces the next three enemies behind the target", function()
+test("Wyvern pierces the next five enemies behind the target", function()
 	local state = newState()
 	openWave(state)
 	place(state, 5, "S01")
@@ -157,7 +157,7 @@ test("Wyvern pierces the next three enemies behind the target", function()
 	for _, e in list do
 		hit += if e.hp < e.maxHp then 1 else 0
 	end
-	expectEq(hit, 4, "target plus three behind it")
+	expectEq(hit, 5, "target plus five behind it (only five stand there)")
 end)
 
 test("Venom stacks poison to a cap and passes it to the nearest enemy on death", function()

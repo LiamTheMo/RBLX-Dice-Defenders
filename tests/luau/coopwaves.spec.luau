@@ -75,14 +75,15 @@ test("regular waves harden with the boss count; bosses and Duel waves keep their
 		math.floor((24000 + CoopWaves.Step(21) / 2) * 1.3 + 0.5),
 		"four boss waves so far: x1.3"
 	)
-	expectEq(CoopWaves.Next(21, 24000, true)[1].hp, 24000 + CoopWaves.Step(21), "Duel: no growth")
+	expectEq(CoopWaves.Next(21, 24000, true)[1].hp, 24000 + CoopWaves.Step(21) / 2, "Duel: no growth")
 end)
 
-test("Duel plain waves: ten mobs and Runners grow with the wave, no boss or brute", function()
+test("Duel plain waves: twenty mobs and Runners grow with the wave, no boss or brute", function()
 	local queue = CoopWaves.Next(3, 400, true)
 	expectEq(queue[1].kind, "Grunt", "no brute in Duel")
-	expectEq(queue[10].kind, "Runner", "one runner from wave 3")
-	expectEq(queue[10].hp, 350, "runner half HP")
+	expectEq(#queue, 20, "twenty mobs")
+	expectEq(queue[20].kind, "Runner", "two runners from wave 3")
+	expectEq(queue[20].hp, 350, "runner half HP")
 end)
 
 test(
@@ -115,7 +116,7 @@ test(
 		expectEq(b[20], 23600, "b20")
 		expectEq(b[50], 267600, "b50")
 		expectEq(b[51], 282600, "b51")
-		expectEq(CoopWaves.Next(51, 282600, true)[1].hp, 284400, "wave 51 first")
+		expectEq(CoopWaves.Next(51, 282600, true)[1].hp, 283500, "wave 51 first")
 		expectEq(b[52], 300600, "wave 51 tenth / b52")
 		expectEq(b[112], 8361100, "b112")
 		expectEq(b[1000], 8388055100, "b1000")

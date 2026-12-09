@@ -39,21 +39,14 @@ end
 local function buildDeck(rankIndex: number, rng): { string }
 	local s = settings(rankIndex)
 	local deck = {}
-	local commons, rares, epics = idsOf("Common"), idsOf("Rare"), idsOf("Epic")
-	if s.Commons then
-		deck = take(rng, commons, s.Commons)
-	elseif s.RareMin then
-		local nRare = rng:NextInteger(s.RareMin, s.RareMax)
-		deck = take(rng, rares, nRare)
-		for _, id in take(rng, commons, Deck.SIZE - nRare) do
+	for _, part in s.Mix do
+		local n = math.min(rng:NextInteger(part.Min, part.Max), Deck.SIZE - #deck)
+		for _, id in take(rng, idsOf(part.Rarity), n) do
 			table.insert(deck, id)
 		end
-	else
-		local nEpic = rng:NextInteger(s.EpicMin, s.EpicMax)
-		deck = take(rng, rares, Deck.SIZE - nEpic)
-		for _, id in take(rng, epics, nEpic) do
-			table.insert(deck, id)
-		end
+	end
+	for _, id in take(rng, idsOf(s.Fill), Deck.SIZE - #deck) do
+		table.insert(deck, id)
 	end
 	-- Shuffle the order (Fisher-Yates).
 	for i = #deck, 2, -1 do

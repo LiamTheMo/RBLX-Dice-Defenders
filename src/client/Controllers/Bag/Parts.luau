@@ -1189,6 +1189,7 @@ function Parts.Grid(parent)
 					tostring(it.Footer),
 					tostring(it.Count),
 					tostring(it.CornerBadge),
+					tostring(it.Level), -- the "Lvl N" tag
 				}, "\1")
 			)
 		end

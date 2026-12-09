@@ -199,6 +199,7 @@ local function boardView(match, seat)
 				T = die.type,
 				P = die.pip,
 				L = if die.lockedBy or (die.lockedUntil and match.lastNow < die.lockedUntil) then true else nil,
+				LB = if die.lockedBy then true else nil, -- locked by a boss (the client draws its padlock; a Gavel lock has its own)
 			}
 			else false
 	end
@@ -1481,7 +1482,7 @@ local function tickRoom(room, now: number)
 						{ fields = { "Again" }, tx = Analytics.Tx.Onboarding }
 					)
 					Analytics.Onboarding(player, Analytics.Onboard.Finished)
-					Net.Fire("Notice", player, { Text = `Bonus chest! +{bundle.Gems} Gems, +{bundle.Gold} Gold` })
+					Net.Fire("Notice", player, { Text = `Bonus gems! +{bundle.Gems} Gems, +{bundle.Gold} Gold` })
 					ProfileService.MarkChanged(player)
 					task.spawn(ProfileService.SaveNow, player)
 				end

@@ -1,8 +1,10 @@
 --!strict
--- Boss aura data (pure, headless-testable). PLACEHOLDER: one soft Mist layer per boss and phase; the build wave replaces
--- the layer lists. Authored for a 7-stud boss (height); sizes and speeds are multiplied by e.size / height.
--- Both phases keep the same layer count and order so the default -> special swap tweens the same emitters in place.
--- Rules: rate * lifetime.min >= 3; no white; transparency ramps end at 1 (invisible); additive over dark.
+-- Boss aura data (pure, headless-testable). Only the SPECIAL boss (the one that drops the die) has an aura; normal bosses have none.
+-- r15 (owner: "fumes" -> dynamic lines and particles): 1 thin ragged WISPS at the silhouette,
+-- 2 low FEET MIST (world space), 3 ACCENT shards / diamonds / coins scattered all around, 4 SPARKS glints, 5 STREAKS (curved
+-- arrow-like sweeps up and out), 6 MOTES / embers; plus `trail` ribbons orbiting the torso (BossAura.Step). Authored for a 7-stud boss
+-- (height); sizes and speeds are multiplied by e.size / height.
+-- Rules: rate * lifetime.min >= 3; no white; transparency ramps end at 1 (invisible).
 export type Layer = {
 	role: string, -- "CORE" | "GLOW" | "SPARKS" | "SMOKE-DUST" (Low keeps the first two by this order)
 	tex: string, -- FxCore.EMITTER_TEXTURES key
@@ -10,13 +12,12 @@ export type Layer = {
 	rate: number,
 	lifetime: { number }, -- { min, max }
 	size: number, -- studs at the authoring height
-	color: Color3,
 	speed: number,
 	transparency: number, -- start transparency (ends at 1)
 	lightEmission: number,
 	-- optional, read by the runtime (absent = old behaviour):
-	colors: { Color3 }?, -- 3-stop ramp over the particle life (replaces `color`)
-	feet: boolean?, -- world-space ground-pool layer at the feet (same in both phases)
+	colors: { Color3 }, -- 3-stop ramp over the particle life
+	feet: boolean?, -- world-space ground-pool layer at the feet
 	shape: string?, -- Enum.ParticleEmitterShape name
 	shapeStyle: string?,
 	shapeInOut: string?,
@@ -26,594 +27,257 @@ export type Layer = {
 	spread: number?, -- SpreadAngle degrees (default 180)
 	zOffset: number?,
 	squash: number?,
+	grow: number?, -- start size as a fraction of `size` (default 0.75 held / 0.5)
+	hold: boolean?, -- transparency holds at transparency to 20% of life, ~mid at 70%, 1 at the end (reads on light floors)
+	var: number?, -- per-particle size variance as a fraction of `size` (NumberSequence envelope)
+	orient: string?, -- Enum.ParticleOrientation name ("VelocityParallel" for streaks)
 }
-export type Phase = { layers: { Layer } }
 export type Aura = {
 	height: number,
 	anchor: string, -- Motor6D name whose Part1 carries the emitters
 	ramp: { { number } }, -- { { seconds, factor } }
 	cull: { distance: number, hysteresis: number },
-	phases: { default: Phase, special: Phase },
+	layers: { Layer },
+	trail: { { Color3 } }, -- two 3-stop ramps; ribbon i uses [(i - 1) % 2 + 1]
 	feetDrop: number?, -- studs from the anchor down to the feet at authoring height (default height / 2)
-	light: { color: Color3, range: number, brightness: number }?, -- soft PointLight, fades in with the special phase
+	light: { color: Color3, range: number, brightness: number }?, -- soft PointLight, fades in with the ramp
 }
 
-local function mist(color: Color3, rate: number, size: number, speed: number): Layer
-	return {
-		role = "GLOW",
-		tex = "FxTex_Mist",
-		space = "local",
-		rate = rate,
-		lifetime = { 0.9, 1.3 },
-		size = size,
-		color = color,
-		speed = speed,
-		transparency = 0.55,
-		lightEmission = 0.6,
-	}
-end
-
-local function aura(default: Color3, special: Color3): Aura
-	return {
-		height = 7,
-		anchor = "Torso",
-		ramp = { { 0, 0 }, { 0.5, 0.4 }, { 1.5, 1 } },
-		cull = { distance = 80, hysteresis = 8 },
-		phases = {
-			default = { layers = { mist(default, 6, 5, 0.6) } },
-			special = { layers = { mist(special, 10, 6.5, 1.2) } },
-		},
-	}
-end
-
--- Goblin layer: shared defaults (local space, GLOW/SPARKS roles set by the caller); `o` overrides any field.
-local function goblin(o: any): Layer
-	local l: any = { space = "local", transparency = 0, lightEmission = 1 }
+-- Layer defaults: local space, held opaque (`hold`); `o` overrides any field.
+local function L(o: any): Layer
+	local l: any = { space = "local", transparency = 0.25, lightEmission = 0.15, hold = true }
 	for k, v in o do
 		l[k] = v
 	end
 	return l
 end
 
+local function C(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+local function stops(a: Color3, b: Color3, c: Color3): { Color3 }
+	return { a, b, c }
+end
+
+-- p = the boss's look. Accents/sparks/motes are saturated, spread around the whole body and above the
+-- head (sphere volume + upward drift); wisps hug the silhouette edge; the feet mist is world space so it trails the walk.
+local function stack(p: any): { Layer }
+	return {
+		L({ -- 1 WISPS: thin ragged curls at the silhouette edge
+			role = "GLOW",
+			tex = p.wisp,
+			rate = p.wispRate or 3,
+			lifetime = { 2.4, 3.2 },
+			size = 5.5,
+			grow = 0.5,
+			speed = 1.1,
+			colors = p.wispC,
+			transparency = p.wispT or 0.5,
+			lightEmission = 0.05,
+			shape = "Cylinder",
+			shapeStyle = "Surface",
+			accel = Vector3.new(0, 0.8, 0),
+			drag = 0.3,
+			rotSpeed = { -15, 15 },
+			spread = 60,
+			zOffset = -2,
+		}),
+		L({ -- 2 FEET MIST: low, world space, rises a little
+			role = "GLOW",
+			tex = p.mist,
+			rate = p.mistRate or 4,
+			lifetime = { 2, 2.8 },
+			size = p.mistSize or 6,
+			grow = 0.45,
+			speed = 0.7,
+			colors = p.mistC,
+			transparency = p.mistT or 0.45,
+			lightEmission = 0.08,
+			space = "world",
+			feet = true,
+			shape = "Disc",
+			accel = Vector3.new(0, 0.7, 0),
+			spread = 90,
+			rotSpeed = { -15, 15 },
+		}),
+		L({ -- 3 ACCENT: shards / diamonds / coins, varied sizes, spinning, all around the body
+			role = "CORE",
+			tex = p.accent,
+			rate = p.accentRate or 4,
+			lifetime = { 2.2, 3 },
+			size = p.accentSize or 0.85,
+			var = 0.45,
+			grow = 1,
+			speed = 2.5,
+			colors = p.accentC,
+			transparency = p.accentT or 0,
+			lightEmission = p.accentLE or 0.45,
+			shape = "Sphere",
+			shapeStyle = "Volume",
+			accel = Vector3.new(0, 0.8, 0),
+			rotSpeed = { -150, 150 },
+			spread = 180,
+			zOffset = 3,
+		}),
+		L({ -- 4 SPARKS: glints / stars
+			role = "SPARKS",
+			tex = p.spark,
+			rate = p.sparkRate or 5,
+			lifetime = { 1.5, 2.3 },
+			size = 0.7,
+			var = 0.4,
+			grow = 1,
+			speed = 3,
+			colors = p.sparkC,
+			transparency = 0,
+			lightEmission = p.sparkLE or 0.5,
+			shape = "Sphere",
+			shapeStyle = "Volume",
+			accel = Vector3.new(0, 1.2, 0),
+			rotSpeed = { -180, 180 },
+			spread = 180,
+			zOffset = 3,
+		}),
+		L({ -- 5 STREAKS: thin curved arrows sweeping up and out (velocity-aligned, gravity bends them upward)
+			role = "SMOKE-DUST",
+			tex = p.streak or "FxTex_ThinStreak",
+			rate = 7,
+			lifetime = { 0.9, 1.3 },
+			size = 2.4,
+			var = 0.3,
+			grow = 1,
+			speed = 4.5,
+			colors = p.streakC,
+			transparency = 0.1,
+			lightEmission = 0.7,
+			hold = false,
+			shape = "Cylinder",
+			shapeStyle = "Surface",
+			accel = Vector3.new(0, 5, 0),
+			drag = 0.4,
+			spread = 15,
+			orient = "VelocityParallel",
+			zOffset = 2,
+		}),
+		L({ -- 6 MOTES / embers: tiny, many, drifting up
+			role = "SPARKS",
+			tex = p.mote,
+			rate = p.moteRate or 4,
+			lifetime = { 1.6, 2.4 },
+			size = p.moteSize or 0.45,
+			var = 0.5,
+			grow = 1,
+			speed = 2,
+			colors = p.moteC,
+			transparency = 0.1,
+			lightEmission = 0.6,
+			shape = "Sphere",
+			shapeStyle = "Volume",
+			accel = Vector3.new(0, 1.6, 0),
+			rotSpeed = { -90, 90 },
+			spread = 180,
+			zOffset = 2,
+		}),
+	}
+end
+
+local RAMP = { { 0, 0.25 }, { 0.5, 0.6 }, { 1.5, 1 } } -- clearly smaller/thinner at t1 than at 1.5 s+
+local CULL = { distance = 80, hysteresis = 8 }
+
 local Data: { [string]: Aura } = {
-	-- Goblin King: toxic green smoke streaming past the hat + feet pool + gold motes + sparks
-	-- -> treasure: warm gold haze + gold dust pool + spinning coins + star glints. 4 layers, same order in both phases.
+	-- Goblin King (treasure): golden dust wisps + small coins + thin glints + gold/pale-gold ribbons + floor swirl.
 	GoblinKing = {
 		height = 7,
 		feetDrop = 1.65, -- anchor (Torso) height above the ground at authoring scale, measured in Studio 2026-12-08
 		anchor = "Torso",
-		ramp = { { 0, 0.45 }, { 0.5, 0.8 }, { 1.5, 1 } },
-		cull = { distance = 80, hysteresis = 8 },
-		light = { color = Color3.fromRGB(255, 194, 74), range = 14, brightness = 0.8 },
-		phases = {
-			default = {
-				layers = {
-					goblin({ -- BASE MIST: wispy smoke rising to above the hat, ragged
-						role = "GLOW",
-						tex = "FxTex_Smoke1",
-						rate = 8,
-						lifetime = { 2.2, 3.2 },
-						size = 4.5,
-						colors = {
-							Color3.fromRGB(168, 212, 32),
-							Color3.fromRGB(124, 162, 8),
-							Color3.fromRGB(70, 86, 16),
-						},
-						speed = 1.6,
-						transparency = 0.45,
-						lightEmission = 0.3,
-						shape = "Box",
-						accel = Vector3.new(0, 1.2, 0),
-						drag = 1.5,
-						rotSpeed = { -25, 25 },
-						spread = 40,
-					}),
-					goblin({ -- GROUND POOL at the feet
-						role = "SMOKE-DUST",
-						tex = "FxTex_Mist",
-						space = "world",
-						feet = true,
-						rate = 3,
-						lifetime = { 2, 3 },
-						size = 5,
-						colors = {
-							Color3.fromRGB(124, 162, 8),
-							Color3.fromRGB(90, 120, 12),
-							Color3.fromRGB(70, 86, 16),
-						},
-						speed = 0.6,
-						transparency = 0.6,
-						lightEmission = 0.25,
-						spread = 90,
-					}),
-					goblin({ -- ACCENT: gold motes
-						role = "CORE",
-						tex = "FxTex_SoftGlow",
-						rate = 3,
-						lifetime = { 3, 4 },
-						size = 0.5,
-						colors = {
-							Color3.fromRGB(255, 254, 157),
-							Color3.fromRGB(253, 225, 77),
-							Color3.fromRGB(253, 225, 77),
-						},
-						speed = 0.9,
-						accel = Vector3.new(0, 0.5, 0),
-						spread = 70,
-					}),
-					goblin({ -- SPARKS: tiny twinkling stars
-						role = "SPARKS",
-						tex = "FxTex_Sparkle4",
-						rate = 4,
-						lifetime = { 1.2, 2.4 },
-						size = 0.3,
-						colors = {
-							Color3.fromRGB(255, 254, 200),
-							Color3.fromRGB(253, 225, 77),
-							Color3.fromRGB(253, 225, 77),
-						},
-						speed = 0.7,
-						transparency = 0.1,
-					}),
-				},
-			},
-			special = {
-				layers = {
-					goblin({ -- WARM GOLD HAZE
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						rate = 8,
-						lifetime = { 2.2, 3.4 },
-						size = 5,
-						colors = {
-							Color3.fromRGB(210, 144, 57),
-							Color3.fromRGB(177, 117, 54),
-							Color3.fromRGB(120, 76, 30),
-						},
-						speed = 1,
-						transparency = 0.45,
-						lightEmission = 0.3,
-						shape = "Box",
-						accel = Vector3.new(0, 0.8, 0),
-						drag = 1.5,
-						rotSpeed = { -30, 30 },
-						spread = 60,
-					}),
-					goblin({ -- GROUND SWIRL of gold dust, wide and flat
-						role = "SMOKE-DUST",
-						tex = "FxTex_Mist",
-						space = "world",
-						feet = true,
-						rate = 3,
-						lifetime = { 2, 3.4 },
-						size = 6,
-						colors = {
-							Color3.fromRGB(212, 154, 79),
-							Color3.fromRGB(198, 127, 42),
-							Color3.fromRGB(120, 76, 30),
-						},
-						speed = 1.2,
-						transparency = 0.55,
-						lightEmission = 0.35,
-						spread = 90,
-						rotSpeed = { -40, 40 },
-					}),
-					goblin({ -- ACCENT: spinning coins
-						role = "CORE",
-						tex = "FxTex_R07_Coin2",
-						rate = 3,
-						lifetime = { 3, 4 },
-						size = 0.8,
-						colors = {
-							Color3.fromRGB(254, 227, 75),
-							Color3.fromRGB(254, 227, 75),
-							Color3.fromRGB(253, 196, 28),
-						},
-						speed = 2,
-						transparency = 0.1,
-						lightEmission = 0.15,
-						accel = Vector3.new(0, 0.5, 0),
-						rotSpeed = { -120, 120 },
-						spread = 70,
-					}),
-					goblin({ -- SPARKS: four-point gold glints
-						role = "SPARKS",
-						tex = "FxTex_Sparkle4",
-						rate = 5,
-						lifetime = { 0.8, 1.6 },
-						size = 0.6,
-						colors = {
-							Color3.fromRGB(253, 251, 220),
-							Color3.fromRGB(242, 168, 29),
-							Color3.fromRGB(242, 168, 29),
-						},
-						speed = 0.5,
-					}),
-				},
-			},
+		ramp = RAMP,
+		cull = CULL,
+		light = { color = C(255, 194, 74), range = 14, brightness = 0.8 },
+		trail = {
+			stops(C(255, 235, 130), C(250, 190, 30), C(190, 120, 10)),
+			stops(C(255, 248, 200), C(255, 215, 90), C(220, 150, 20)),
 		},
+		layers = stack({
+			wisp = "FxTex_CurlSmoke1",
+			wispC = stops(C(235, 185, 70), C(217, 150, 30), C(150, 95, 15)),
+			wispT = 0.55,
+			mist = "FxTex_Spiral",
+			mistC = stops(C(250, 210, 110), C(225, 165, 50), C(170, 115, 30)),
+			mistSize = 5.5,
+			mistT = 0.5,
+			accent = "FxTex_R07_Coin2",
+			accentC = stops(C(255, 225, 90), C(250, 190, 30), C(210, 140, 10)),
+			accentSize = 0.75,
+			accentLE = 0.3,
+			spark = "FxTex_R07_Glint2",
+			sparkC = stops(C(255, 245, 190), C(255, 205, 50), C(225, 160, 20)),
+			streakC = stops(C(255, 235, 140), C(250, 190, 40), C(190, 120, 15)),
+			mote = "FxTex_Ember",
+			moteC = stops(C(255, 235, 130), C(255, 190, 40), C(200, 120, 10)),
+		}),
 	},
-	-- CursedKing: default = bright violet spectral mist + feet pool + shards + sparks; special = indigo void haze + pool + wisps + motes.
-	-- Layer order (mist, feet pool, accent, sparks) is the same in both phases so the swap tweens in place.
+	-- Cursed King (void): dark indigo wisps + indigo ribbons + magenta motes (no shards).
 	CursedKing = {
 		height = 7,
 		feetDrop = 2.75, -- anchor (Torso) height above the ground at authoring scale, measured in Studio 2026-12-08
 		anchor = "Torso",
-		ramp = { { 0, 0.5 }, { 0.5, 0.8 }, { 1.5, 1 } },
-		cull = { distance = 80, hysteresis = 8 },
-		light = { color = Color3.fromRGB(106, 47, 184), range = 10, brightness = 0.6 },
-		phases = {
-			default = {
-				layers = {
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "local",
-						rate = 10,
-						lifetime = { 1.8, 2.4 },
-						size = 5,
-						color = Color3.fromRGB(127, 24, 171),
-						colors = {
-							Color3.fromRGB(60, 12, 96),
-							Color3.fromRGB(127, 24, 171),
-							Color3.fromRGB(176, 70, 215),
-						},
-						speed = 1.2,
-						transparency = 0.45,
-						lightEmission = 0.45,
-						spread = 60,
-						accel = Vector3.new(0, 1.2, 0),
-					},
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "world",
-						rate = 5,
-						lifetime = { 2.0, 2.6 },
-						size = 6,
-						color = Color3.fromRGB(110, 20, 150),
-						colors = {
-							Color3.fromRGB(50, 8, 84),
-							Color3.fromRGB(110, 20, 150),
-							Color3.fromRGB(150, 50, 190),
-						},
-						speed = 1.5,
-						transparency = 0.5,
-						lightEmission = 0.4,
-						feet = true,
-						spread = 180,
-						shape = "Disc",
-					},
-					{
-						role = "CORE",
-						tex = "FxTex_L02_Diamond2",
-						space = "local",
-						rate = 3.5,
-						lifetime = { 1.8, 2.4 },
-						size = 0.9,
-						color = Color3.fromRGB(210, 110, 255),
-						colors = {
-							Color3.fromRGB(185, 42, 250),
-							Color3.fromRGB(210, 110, 255),
-							Color3.fromRGB(150, 40, 220),
-						},
-						speed = 2.2,
-						transparency = 0.2,
-						lightEmission = 0.8,
-						rotSpeed = { -90, 90 },
-						accel = Vector3.new(0, 1.5, 0),
-					},
-					{
-						role = "SPARKS",
-						tex = "FxTex_Sparkle4",
-						space = "world",
-						rate = 9,
-						lifetime = { 1.0, 1.8 },
-						size = 0.28,
-						color = Color3.fromRGB(180, 72, 208),
-						colors = {
-							Color3.fromRGB(230, 150, 255),
-							Color3.fromRGB(180, 72, 208),
-							Color3.fromRGB(120, 40, 170),
-						},
-						speed = 1.7,
-						transparency = 0,
-						lightEmission = 1,
-						spread = 180,
-						accel = Vector3.new(0, 2, 0),
-					},
-				},
-			},
-			special = {
-				layers = {
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "local",
-						rate = 9,
-						lifetime = { 1.8, 2.4 },
-						size = 6,
-						color = Color3.fromRGB(96, 60, 170),
-						colors = {
-							Color3.fromRGB(70, 40, 150),
-							Color3.fromRGB(96, 60, 170),
-							Color3.fromRGB(140, 90, 200),
-						},
-						speed = 1.3,
-						transparency = 0.45,
-						lightEmission = 0.35,
-						spread = 180,
-						accel = Vector3.new(0, 0.8, 0),
-					},
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "world",
-						rate = 5,
-						lifetime = { 2.0, 2.6 },
-						size = 7,
-						color = Color3.fromRGB(80, 50, 150),
-						colors = {
-							Color3.fromRGB(40, 24, 100),
-							Color3.fromRGB(80, 50, 150),
-							Color3.fromRGB(120, 80, 185),
-						},
-						speed = 1.8,
-						transparency = 0.5,
-						lightEmission = 0.35,
-						feet = true,
-						spread = 180,
-						shape = "Disc",
-					},
-					{
-						role = "CORE",
-						tex = "FxTex_Wisp1",
-						space = "local",
-						rate = 5,
-						lifetime = { 1.8, 2.4 },
-						size = 2.6,
-						color = Color3.fromRGB(130, 90, 230),
-						colors = {
-							Color3.fromRGB(90, 47, 176),
-							Color3.fromRGB(130, 90, 230),
-							Color3.fromRGB(200, 120, 255),
-						},
-						speed = 2,
-						transparency = 0.3,
-						lightEmission = 0.6,
-						rotSpeed = { -60, 60 },
-						accel = Vector3.new(0, 1, 0),
-					},
-					{
-						role = "SPARKS",
-						tex = "FxTex_SoftGlow",
-						space = "world",
-						rate = 6,
-						lifetime = { 1.5, 2.0 },
-						size = 0.3,
-						color = Color3.fromRGB(240, 110, 230),
-						colors = {
-							Color3.fromRGB(252, 155, 253),
-							Color3.fromRGB(240, 110, 230),
-							Color3.fromRGB(180, 70, 200),
-						},
-						speed = 1.1,
-						transparency = 0.15,
-						lightEmission = 0.9,
-						spread = 180,
-						accel = Vector3.new(0, 1.5, 0),
-					},
-				},
-			},
+		ramp = RAMP,
+		cull = CULL,
+		light = { color = C(106, 63, 181), range = 10, brightness = 0.6 },
+		trail = {
+			stops(C(255, 130, 235), C(150, 70, 230), C(60, 40, 160)),
+			stops(C(140, 120, 255), C(75, 58, 200), C(40, 25, 120)),
 		},
+		layers = stack({
+			wisp = "FxTex_CurlSmoke2",
+			wispC = stops(C(70, 40, 125), C(26, 8, 48), C(20, 6, 40)),
+			wispT = 0.45,
+			mist = "FxTex_Spiral",
+			mistC = stops(C(90, 60, 170), C(59, 42, 158), C(30, 15, 70)),
+			mistT = 0.5,
+			accent = "FxTex_Wisp1",
+			accentC = stops(C(110, 90, 220), C(59, 42, 158), C(40, 25, 120)),
+			accentSize = 1.6,
+			accentT = 0.35,
+			accentLE = 0.2,
+			spark = "FxTex_SoftGlow",
+			sparkC = stops(C(255, 130, 235), C(255, 61, 218), C(200, 40, 180)),
+			sparkLE = 0.6,
+			streakC = stops(C(130, 110, 240), C(75, 58, 200), C(40, 25, 120)),
+			mote = "FxTex_Ember",
+			moteC = stops(C(255, 130, 235), C(255, 61, 218), C(200, 40, 180)),
+		}),
 	},
-	CourtJester = { -- default: teal/magenta swirl + magenta diamonds + star glints + ground pool; special: cyan/violet (swap in place)
+	-- Court Jester (illusion): cyan + lavender ribbons and mist, soft stars only.
+	CourtJester = {
 		height = 7,
 		feetDrop = 3.1, -- anchor (Torso) height above the ground at authoring scale, measured in Studio 2026-12-08
 		anchor = "Torso",
-		ramp = { { 0, 0.6 }, { 0.5, 0.85 }, { 1.5, 1 } },
-		cull = { distance = 80, hysteresis = 8 },
-		light = { color = Color3.fromRGB(150, 200, 255), range = 14, brightness = 0.5 },
-		phases = {
-			default = {
-				layers = {
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "local",
-						rate = 6,
-						lifetime = { 2.8, 4.0 },
-						size = 5,
-						color = Color3.fromRGB(20, 184, 184),
-						colors = {
-							Color3.fromRGB(20, 184, 184),
-							Color3.fromRGB(120, 60, 200),
-							Color3.fromRGB(194, 31, 184),
-						},
-						speed = 1.4,
-						transparency = 0.55,
-						lightEmission = 0.5,
-						shape = "Cylinder",
-						rotSpeed = { -40, 40 },
-					},
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "local",
-						rate = 4,
-						lifetime = { 2.4, 3.6 },
-						size = 4.5,
-						color = Color3.fromRGB(194, 31, 184),
-						colors = {
-							Color3.fromRGB(194, 31, 184),
-							Color3.fromRGB(150, 40, 210),
-							Color3.fromRGB(20, 184, 184),
-						},
-						speed = 1.6,
-						transparency = 0.55,
-						lightEmission = 0.5,
-						shape = "Cylinder",
-						rotSpeed = { -50, 50 },
-					},
-					{
-						role = "CORE",
-						tex = "FxTex_L02_Diamond2",
-						space = "local",
-						rate = 4,
-						lifetime = { 1.6, 3.0 },
-						size = 0.7,
-						color = Color3.fromRGB(255, 63, 224),
-						colors = {
-							Color3.fromRGB(255, 63, 224),
-							Color3.fromRGB(255, 140, 240),
-							Color3.fromRGB(194, 31, 184),
-						},
-						speed = 2.1,
-						transparency = 0.15,
-						lightEmission = 0.8,
-						shape = "Cylinder",
-						rotSpeed = { -90, 90 },
-					},
-					{
-						role = "SPARKS",
-						tex = "FxTex_Star4",
-						space = "local",
-						rate = 6,
-						lifetime = { 0.8, 1.6 },
-						size = 0.7,
-						color = Color3.fromRGB(200, 255, 250),
-						colors = {
-							Color3.fromRGB(255, 255, 255),
-							Color3.fromRGB(46, 242, 232),
-							Color3.fromRGB(255, 120, 230),
-						},
-						speed = 0.6,
-						transparency = 0,
-						lightEmission = 1,
-						shape = "Cylinder",
-					},
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "world",
-						rate = 2,
-						lifetime = { 2.5, 3.0 },
-						size = 6,
-						color = Color3.fromRGB(20, 184, 184),
-						colors = {
-							Color3.fromRGB(20, 184, 184),
-							Color3.fromRGB(110, 60, 190),
-							Color3.fromRGB(194, 31, 184),
-						},
-						speed = 0.3,
-						transparency = 0.6,
-						lightEmission = 0.4,
-						feet = true,
-						shape = "Disc",
-						spread = 20,
-					},
-				},
-			},
-			special = {
-				layers = {
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "local",
-						rate = 6,
-						lifetime = { 2.8, 4.0 },
-						size = 5.5,
-						color = Color3.fromRGB(0, 204, 255),
-						colors = {
-							Color3.fromRGB(0, 204, 255),
-							Color3.fromRGB(153, 124, 220),
-							Color3.fromRGB(136, 206, 229),
-						},
-						speed = 2.5,
-						transparency = 0.55,
-						lightEmission = 0.5,
-						shape = "Cylinder",
-						rotSpeed = { -70, 70 },
-					},
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "local",
-						rate = 4,
-						lifetime = { 2.4, 3.6 },
-						size = 5,
-						color = Color3.fromRGB(136, 206, 229),
-						colors = {
-							Color3.fromRGB(136, 206, 229),
-							Color3.fromRGB(140, 90, 230),
-							Color3.fromRGB(0, 204, 255),
-						},
-						speed = 2.5,
-						transparency = 0.55,
-						lightEmission = 0.5,
-						shape = "Cylinder",
-						rotSpeed = { -80, 80 },
-					},
-					{
-						role = "CORE",
-						tex = "FxTex_L02_Diamond2",
-						space = "local",
-						rate = 4,
-						lifetime = { 1.6, 3.0 },
-						size = 0.8,
-						color = Color3.fromRGB(235, 199, 253),
-						colors = {
-							Color3.fromRGB(235, 199, 253),
-							Color3.fromRGB(150, 230, 245),
-							Color3.fromRGB(153, 124, 220),
-						},
-						speed = 2.0,
-						transparency = 0.15,
-						lightEmission = 0.8,
-						shape = "Cylinder",
-						rotSpeed = { -90, 90 },
-					},
-					{
-						role = "SPARKS",
-						tex = "FxTex_Star4",
-						space = "local",
-						rate = 6,
-						lifetime = { 0.8, 1.6 },
-						size = 0.6,
-						color = Color3.fromRGB(200, 255, 250),
-						colors = {
-							Color3.fromRGB(255, 255, 255),
-							Color3.fromRGB(150, 230, 245),
-							Color3.fromRGB(190, 150, 255),
-						},
-						speed = 0.8,
-						transparency = 0,
-						lightEmission = 1,
-						shape = "Cylinder",
-					},
-					{
-						role = "GLOW",
-						tex = "FxTex_Mist",
-						space = "world",
-						rate = 2,
-						lifetime = { 2.5, 3.0 },
-						size = 6,
-						color = Color3.fromRGB(0, 204, 255),
-						colors = {
-							Color3.fromRGB(0, 204, 255),
-							Color3.fromRGB(140, 90, 230),
-							Color3.fromRGB(136, 206, 229),
-						},
-						speed = 0.3,
-						transparency = 0.6,
-						lightEmission = 0.4,
-						feet = true,
-						shape = "Disc",
-						spread = 20,
-					},
-				},
-			},
+		ramp = RAMP,
+		cull = CULL,
+		light = { color = C(150, 200, 255), range = 14, brightness = 0.5 },
+		trail = {
+			stops(C(190, 245, 255), C(111, 231, 255), C(80, 150, 240)),
+			stops(C(215, 195, 255), C(183, 156, 255), C(110, 80, 210)),
 		},
+		layers = stack({
+			wisp = "FxTex_CurlSmoke1",
+			wispC = stops(C(111, 231, 255), C(80, 190, 250), C(150, 110, 245)),
+			wispT = 0.45,
+			mist = "FxTex_Spiral",
+			mistC = stops(C(190, 160, 255), C(140, 110, 230), C(90, 65, 175)),
+			mistSize = 5,
+			mistT = 0.5,
+			accent = "FxTex_SoftGlow",
+			accentC = stops(C(200, 245, 255), C(111, 231, 255), C(183, 156, 255)),
+			accentSize = 1,
+			spark = "FxTex_Star4",
+			sparkC = stops(C(200, 245, 255), C(111, 231, 255), C(183, 156, 255)),
+			streakC = stops(C(170, 240, 255), C(111, 200, 255), C(150, 110, 245)),
+			mote = "FxTex_Star4",
+			moteC = stops(C(225, 215, 255), C(183, 156, 255), C(120, 100, 210)),
+			moteSize = 0.5,
+		}),
 	},
 }
 return table.freeze(Data)

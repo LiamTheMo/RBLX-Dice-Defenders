@@ -29,6 +29,7 @@ local PurchaseFlow = require(script.Parent.PurchaseFlow)
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local RewardFx = require(script.Parent.RewardFx)
 local UiSounds = require(script.Parent.UiSounds)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
 local make, panel, label, button = UiKit.make, UiKit.panel, UiKit.label, UiKit.button
 local WHITE = UiKit.WHITE
@@ -343,6 +344,24 @@ end
 
 local tutorialCache = {}
 local bagPicked, bagHooked = false, setmetatable({}, { __mode = "k" }) -- the Bag tour: a highlighted die was tapped; the cards whose tap is watched
+local bagBestTapped, bagEquipTapped, bagTourDie = false, false, nil :: (string | boolean)? -- the equip tour: the best die was selected, then EQUIP was pressed
+local RARITY_RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
+-- The rarest owned die that is not equipped yet (nil when the whole collection is on the deck already).
+local function bestSpare(): string?
+	local meta = NetClient.LastMeta
+	if not (meta and meta.Deck and meta.Dice) then
+		return nil
+	end
+	local best, rank = nil, 0
+	for _, die in meta.Dice do
+		local info = Display.Dice[die.Id]
+		local r = info and RARITY_RANK[info.Rarity] or 0
+		if r > rank and not table.find(meta.Deck, die.Id) then
+			best, rank = die.Id, r
+		end
+	end
+	return best
+end
 -- The real button a tutorial step spotlights (nil when it is not built or must stay unblocked).
 local function tutorialTarget(name: string): any
 	local cached = tutorialCache[name]
@@ -372,17 +391,106 @@ local function tutorialTarget(name: string): any
 		return { Models = true, Rects = { { Position = pa, Size = sa }, { Position = pb, Size = sb } } }
 	elseif name == "RollReveal" then
 		return ui.Roll.Shell.Bag:FindFirstChild("RollReveal")
-	elseif name == "BagRow" or name == "BagStats" then -- the Bag tour: the equipped row (tap the first die), then the stats panel
+	elseif name == "BagRow" or name == "BagStats" or name == "BagBest" or name == "BagEquip" or name == "BagSwap" then
+		-- the Bag tour: pick the rarest spare die (BagBest), EQUIP it (BagEquip), tap an equipped die to swap it out (BagSwap),
+		-- read the stats (BagStats); with nothing spare the old tour applies (BagRow: tap one of the equipped dice)
 		if not ui.Bag:IsOpen() then
 			return nil
 		end
 		local bagGui = ui.Bag._shell.Bag
+		local function shown(d: Instance): boolean -- other tabs keep their cards built but hidden: only the open tab counts
+			local p: Instance? = d
+			while p and p ~= bagGui do
+				if p:IsA("GuiObject") and not p.Visible then
+					return false
+				end
+				p = p.Parent
+			end
+			return true
+		end
+		local meta = NetClient.LastMeta
+		local inBagStage = meta ~= nil and meta.Tutorial ~= nil and meta.Tutorial.Stage == "Bag"
+		if bagTourDie == nil and inBagStage then
+			bagTourDie = bestSpare() or false -- fixed for the whole tour: the swapped-out die becomes a spare too
+		end
+		local best = bagTourDie or nil
+		if best and meta and meta.Deck and table.find(meta.Deck, best) then
+			bagPicked = true -- the swap went through: now the stats
+		end
 		if name == "BagStats" then
 			return if bagPicked then bagGui:FindFirstChild("DetailBody", true) else nil
 		end
+		if name == "BagBest" or name == "BagEquip" then
+			if best == nil or bagPicked or (name == "BagBest") == bagBestTapped then
+				return nil
+			end
+			if name == "BagBest" then
+				local cam = workspace.CurrentCamera
+				local sixth
+				if cam and cam.ViewportSize.Y < UiKit.PHONE_H then
+					-- phones: the grid is three wide and the equipped five lead it, so the 6th slot is the rarest spare (no scrolling)
+					local cards = {}
+					for _, d in bagGui:GetDescendants() do
+						if string.sub(d.Name, 1, 5) == "Card_" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 and shown(d) then
+							table.insert(cards, d)
+						end
+					end
+					table.sort(cards, function(a, b)
+						local pa, pb = a.AbsolutePosition, b.AbsolutePosition
+						if math.abs(pa.Y - pb.Y) > 4 then
+							return pa.Y < pb.Y
+						end
+						return pa.X < pb.X
+					end)
+					sixth = cards[6]
+					if sixth then
+						bagTourDie = string.sub(sixth.Name, 6)
+						best = bagTourDie
+					end
+				end
+				for _, d in bagGui:GetDescendants() do
+					if d.Name == "Card_" .. best and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 and shown(d) then
+						if not bagHooked[d] then
+							bagHooked[d] = true
+							local card: any = d
+							card.Activated:Connect(function()
+								bagBestTapped, bagEquipTapped = true, false
+								ui.RenderTutorial(anyMenuOpen())
+							end)
+						end
+						return d
+					end
+				end
+				return nil
+			end
+			if bagEquipTapped then
+				return nil
+			end
+			for _, d in bagGui:GetDescendants() do
+				local text = if d:IsA("ImageButton") then d:FindFirstChild("Label") else nil
+				if text and text:IsA("TextLabel") and text.Text == "EQUIP" and d.AbsoluteSize.X > 0 and shown(d) then
+					if not bagHooked[d] then
+						bagHooked[d] = true
+						local btn: any = d
+						btn.Activated:Connect(function()
+							bagEquipTapped = true
+							ui.RenderTutorial(anyMenuOpen())
+						end)
+					end
+					return d
+				end
+			end
+			return nil
+		end
+		if name == "BagSwap" and not (best and bagBestTapped and bagEquipTapped) then
+			return nil
+		end
+		if name == "BagRow" and best ~= nil and inBagStage then
+			return nil -- the equip tour above handles this stage
+		end
 		local first
 		for _, d in bagGui:GetDescendants() do
-			if string.sub(d.Name, 1, 5) == "Card_" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 then
+			if string.sub(d.Name, 1, 5) == "Card_" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 and shown(d) then
 				local a, b = d.AbsolutePosition, first and first.AbsolutePosition
 				if not first or a.Y < b.Y - 4 or (math.abs(a.Y - b.Y) <= 4 and a.X < b.X) then
 					first = d
@@ -397,10 +505,11 @@ local function tutorialTarget(name: string): any
 			if
 				string.sub(d.Name, 1, 5) == "Card_"
 				and d:IsA("GuiObject")
+				and shown(d)
 				and math.abs(d.AbsolutePosition.Y - lo.Y) <= 4
 			then
 				hi = hi:Max(d.AbsolutePosition + d.AbsoluteSize)
-				if not bagHooked[d] then -- tapping any highlighted die passes the step
+				if name == "BagRow" and not bagHooked[d] then -- tapping any highlighted die passes the step
 					bagHooked[d] = true
 					local card: any = d
 					card.Activated:Connect(function()
@@ -410,7 +519,7 @@ local function tutorialTarget(name: string): any
 				end
 			end
 		end
-		return { Position = lo, Size = hi - lo } -- Abs positions share the screen space the tutorial layer measures in
+		return { Position = lo, Size = hi - lo, Abs = true } -- Abs positions share the screen space the tutorial layer measures in
 	elseif name == "UpgradeBtn" then -- the UPGRADE button of the Bag's detail panel
 		if not ui.Bag:IsOpen() then
 			return nil
@@ -434,7 +543,7 @@ local function tutorialTarget(name: string): any
 		end
 		local lo = hit.AbsolutePosition:Min(frame.AbsolutePosition)
 		local hi = (hit.AbsolutePosition + hit.AbsoluteSize):Max(frame.AbsolutePosition + frame.AbsoluteSize)
-		return { Position = lo, Size = hi - lo, NoArrow = true }
+		return { Position = lo, Size = hi - lo, Abs = true, ArrowTo = hit } -- the ring frames the rewards and CONTINUE, the arrow points at CONTINUE
 	elseif ui.Results:IsOpen() or ui.Roll.Shell.Bag:FindFirstChild("RollReveal") then
 		return nil -- never dim a summary or the roll reveal
 	elseif name == "RollTile" or name == "PlayTile" then
@@ -445,7 +554,20 @@ local function tutorialTarget(name: string): any
 		found = ui.LobbyHud.Buttons.Bag
 	elseif name == "QuestClaim" then -- the CLAIM in the open Quests menu's detail panel (First Steps is the row it starts on)
 		local steps = ui.QuestLog._shell.Bag:FindFirstChild("Row_S1", true)
-		found = steps and ui.QuestLog._shell.Bag:FindFirstChild("Detail", true) -- the whole details panel (objective, rewards, CLAIM)
+		local detail = steps and ui.QuestLog._shell.Bag:FindFirstChild("Detail", true) -- the whole details panel (objective, rewards, CLAIM)
+		if not (detail and detail:IsA("GuiObject")) then
+			return nil
+		end
+		for _, d in detail:GetDescendants() do -- the ring frames the panel, the arrow points at CLAIM
+			if d.Name == "Claim" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 then -- the green CLAIM visual (Detail.luau)
+				local cam = workspace.CurrentCamera
+				if cam and cam.ViewportSize.Y < UiKit.PHONE_H then
+					return d -- phones: the panel is mostly the screen, so only CLAIM is spotlit
+				end
+				return { Position = detail.AbsolutePosition, Size = detail.AbsoluteSize, Abs = true, ArrowTo = d }
+			end
+		end
+		found = detail
 	elseif name == "RollMax" or name == "Roll1" then
 		found = ui.Roll.Shell.Bag:FindFirstChild(name, true)
 	else
@@ -525,7 +647,14 @@ local function build()
 			ui.Play:OpenCoop()
 		end,
 	})
-	ui.RenderTutorial, ui.TutorialGui = TutorialView.new(tutorialTarget, toast)
+	ui.RenderTutorial, ui.TutorialGui = TutorialView.new(tutorialTarget, toast, function(groups, origin)
+		for _, g in groups do
+			g.Target = fxTarget(g.Kind)
+		end
+		RewardFx.Fly({ Groups = groups, Origin = origin, OnCue = UiSounds.RewardCue })
+	end, function(on: boolean)
+		ui.LobbyHud:SetHold(on)
+	end)
 
 	newPanel("Profile")
 

@@ -31,15 +31,18 @@ test("deck recipes and validity over many seeds", function()
 			expect(Deck.Check(owned, bot.Deck), "valid deck")
 			local c = counts(bot.Deck)
 			if rank == 1 then
-				expectEq(c.Common, 5, "bronze commons")
-			elseif rank == 2 then
-				expect(c.Rare >= 2 and c.Rare <= 4, "silver rares " .. c.Rare)
-				expectEq(c.Common, 5 - c.Rare, "silver commons")
+				expectEq(c.Epic, 3, "bronze epics")
+				expect((c.Rare or 0) >= 1 and (c.Rare or 0) <= 2, "bronze rares")
+				expectEq((c.Common or 0), 2 - c.Rare, "bronze commons fill the rest")
 				seenRare[c.Rare] = true
+			elseif rank == 2 then
+				expect(c.Legendary == 3 or c.Legendary == 4, "silver legendaries " .. c.Legendary)
+				expectEq(c.Epic, 5 - c.Legendary, "silver epics")
+				seenRare[c.Legendary] = true
 			else
-				expect(c.Epic == 1 or c.Epic == 2, "gold epics " .. c.Epic)
-				expectEq(c.Rare, 5 - c.Epic, "gold rares")
-				seenEpic[c.Epic] = true
+				expect(c.Mythic == 2 or c.Mythic == 3, "gold mythics " .. c.Mythic)
+				expectEq(c.Legendary, 5 - c.Mythic, "gold legendaries")
+				seenEpic[c.Mythic] = true
 			end
 			expect(table.find(Bots.Names, bot.Name) ~= nil, "name from pool")
 			local range = Bots.Ranks[rank].DR
@@ -47,7 +50,7 @@ test("deck recipes and validity over many seeds", function()
 		end
 	end
 	expect(seenRare[3] and seenRare[4], "silver varies 3 and 4 rares")
-	expect(seenEpic[1] and seenEpic[2], "gold varies 1 and 2 epics")
+	expect(seenEpic[2] and seenEpic[3], "gold varies 2 and 3 mythics")
 	expectEq(#Bots.Names >= 20, true, "name pool")
 end)
 

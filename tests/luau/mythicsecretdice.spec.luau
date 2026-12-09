@@ -177,28 +177,30 @@ local function allReach()
 	return true
 end
 
-test("Doomsday strikes every 30 s for 10% of CURRENT hp (bosses 2.5%), never lethal, never zero", function()
+test("Doomsday strikes every 15th hit for 10% of CURRENT hp (bosses 2.5%), never lethal, never zero", function()
 	local state, dice, env = doomState(1)
+	state.lastNow = 0
 	local ab = Dice.Types.S02
+	local die = dice[1]
+	die.hits = 0
 	local grunt, brute, boss = enemy(state, "Grunt", 1000), enemy(state, "Brute", 1000), enemy(state, "Boss", 1000)
 	local five, one = enemy(state, "Grunt", 5), enemy(state, "Grunt", 1)
-	MythicSecret.Timers(env, state, dice[1], ab, 0, allReach)
-	local init = state.out.F[1]
-	expect(init.Dm == 30 and init.Ds == nil and init.Damage == 0 and init.Id == 0, "countdown marker: strike at 30")
-	MythicSecret.Timers(env, state, dice[1], ab, 29.9, allReach)
-	expectEq(grunt.hp, 1000, "not before 30 s")
-	MythicSecret.Timers(env, state, dice[1], ab, 30, allReach)
+	die.hits = 14
+	MythicSecret.OnAttack(env, state, die, ab, nil, 0, allReach, nil)
+	expectEq(grunt.hp, 1000, "not before the 15th hit")
+	die.hits = 15
+	MythicSecret.OnAttack(env, state, die, ab, nil, 0, allReach, nil)
 	expectEq(grunt.hp, 900, "10% of current")
 	expectEq(brute.hp, 900, "Brutes take the full 10%")
 	expectEq(boss.hp, 975, "boss 2.5%")
 	expectEq(five.hp, 4, "floor 1 hp chunk, not lethal")
 	expectEq(one.hp, 1, "1 hp is left alone")
 	local strike = state.out.F[#state.out.F]
-	expect(strike.Dm == 60 and strike.Ds == 4, "strike marker: next strike at 60, 4 victims")
+	expect(strike.Ds == 4 and strike.Damage == 0 and strike.Id == 0, "strike marker: 4 victims")
 	expect(type(strike.Dv) == "table", "Dv rides the strike marker")
-	MythicSecret.Timers(env, state, dice[1], ab, 30.05, allReach)
-	expectEq(grunt.hp, 900, "stamped once")
-	MythicSecret.Timers(env, state, dice[1], ab, 60, allReach)
+	state.lastNow = 2
+	die.hits = 30
+	MythicSecret.OnAttack(env, state, die, ab, nil, 0, allReach, nil)
 	expectEq(grunt.hp, 810, "second strike: 10% of the lower hp")
 end)
 
@@ -210,27 +212,29 @@ test("Doomsday: at most 3 chunks per enemy per second across dice; unreachable e
 	local function reach(e)
 		return e ~= far
 	end
+	state.lastNow = 0
 	for _, die in dice do
-		MythicSecret.Timers(env, state, die, ab, 0, reach)
-		MythicSecret.Timers(env, state, die, ab, 30, reach)
+		die.hits = ab.doom.every
+		MythicSecret.OnAttack(env, state, die, ab, nil, 0, reach, nil)
 	end
 	expectEq(grunt.hp, 729, "three chunks (x0.9 each), the fourth Doomsday is capped")
 	expectEq(far.hp, 1000, "out of reach")
 end)
 
-test("Doomsday in a match: stamps one strike on the 30 s mark and the enemy loses about a tenth", function()
+test("Doomsday in a match: stamps a strike on the 15th hit and the enemy loses about a tenth", function()
 	local state = newState()
 	openWave(state)
 	place(state, 5, "S02")
+	local die = state.board[5]
 	local e = addEnemy(state, "Boss", 1e12)
-	runFor(state, 29.5)
-	expectEq(#markers(state, "Ds"), 0, "no strike yet")
-	local before = e.hp
-	runFor(state, 0.7)
+	local every = Dice.Types.S02.doom.every
+	runFor(state, 8)
+	expect(die.hits < every and #markers(state, "Ds") == 0, "no strike before the 15th hit")
+	runFor(state, 12)
+	expect(die.hits >= every, "15 hits reached")
 	local strike = markers(state, "Ds")[1]
 	expect(strike ~= nil and strike.Ds == 1 and strike.Type == "S02", "one strike marker")
 	expect(strike.Dv ~= nil and #strike.Dv == 1, "Dv names the one victim")
-	expectNear((before - e.hp) / before, 0.025, 0.002, "boss chunk 2.5% (plus its own shots)")
 end)
 
 test("Merge ends Eclipse and Doomsday state; the new die never boosts or strikes", function()
@@ -258,17 +262,4 @@ test("Merge ends Eclipse and Doomsday state; the new die never boosts or strikes
 	-- a type-gated window left by other means is ignored as well
 	e.eclOn, e.eclOff, e.eclBonus, e.eclBoss = 0, 1e9, 0.5, 0.2
 	expectEq(MythicSecret.Amount(nil, state, e, {}, { kind = "Grunt" }, 100, extra), 100, "type-gated")
-end)
-
-test("Doomsday strikes once after a long lock, then waits a full period", function()
-	local state = newState()
-	place(state, 5, "S02")
-	local die = state.board[5]
-	local now = state.lastNow
-	local every = Dice.Types.S02.doom.every
-	die.doomAt = now - 3 * every
-	MythicSecret.Timers({ damage = function() end }, state, die, Dice.Types.S02, now, function()
-		return false
-	end)
-	expectEq(die.doomAt, now + every, "rearmed to now + every")
 end)

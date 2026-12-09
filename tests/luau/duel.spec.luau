@@ -283,9 +283,9 @@ test("every Duel wave ends in one boss per lane, HP = BossPerRound x wave + half
 	local base = Balance.Duel.BossPerRound * Balance.Duel.BossEarlyMul[1]
 	for seat = 1, 2 do
 		expect(bosses[seat].maxHp >= base, "boss HP is at least the per-round base")
-		-- mobs keep coming all round: a lane holds ~20 unkilled ones at the end (30 is the loose bound)
+		-- mobs keep coming all round, twice as fast: a lane holds ~40 unkilled ones at the end (60 is the loose bound)
 		expect(
-			bosses[seat].maxHp <= base + Balance.Duel.AbsorbShare * 30 * state.queue[1].hp,
+			bosses[seat].maxHp <= base + Balance.Duel.AbsorbShare * 60 * (state.queue[#state.queue].hp + state.pass * state.passHp),
 			"absorbed share stays bounded in wave 1"
 		)
 	end
@@ -456,4 +456,30 @@ test("Duel HP scales with the decks' mean power, shared by both lanes", function
 		math.min(Balance.Duel.PowerCap, Formulas.DiePower("L01") / Balance.Duel.PowerRef),
 		"cap"
 	)
+end)
+
+test("Duel repeat passes keep stepping the HP up: a later pass never restarts at the first slot's HP", function()
+	local state = newDuel()
+	state.wave, state.waveState = 0, "Prep"
+	state.nextWaveAt, state.carriedHp = 0, 1000
+	Match.Step(state, 0.25) -- starts wave 1
+	local grunts = {}
+	for now = 0.5, 30, 0.25 do
+		state.lives, state.partner.lives = 99, 99
+		Match.Step(state, now)
+		for _, e in state.enemies do
+			if e.kind == "Grunt" and e.seat == 1 and not grunts[e.id] then
+				grunts[e.id] = e.maxHp
+			end
+		end
+	end
+	local ids = {}
+	for id in grunts do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	expect(#ids > 25, "more than one pass of Grunts spawned")
+	for i = 3, #ids do
+		expect(grunts[ids[i]] >= grunts[ids[i - 2]], "grunt HP never drops across passes: " .. i)
+	end
 end)

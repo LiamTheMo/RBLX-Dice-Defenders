@@ -1,8 +1,9 @@
 --!strict
--- Continuous boss aura. Own emitters (not the shared dice pool), one set per boss, hung on a body-part Attachment so they
--- follow the walk pose. Ramp 0/0.5/1.5 s by setting Rate in Step (called per boss from EnemyView.onFrame, no connection
--- of its own); the default -> special swap re-tweens the same emitters; culled beyond 80 studs; Release fades 0.4 s then
--- hands the emitters to a workspace folder so they outlive the boss part.
+-- Continuous aura of the SPECIAL boss only (the one that drops the die; EnemyView attaches only when e.special). Own emitters
+-- (not the shared dice pool), one set per boss, hung on a body-part Attachment so they follow the walk pose, plus ribbon Trails
+-- that orbit the torso (driven in Step). Ramp 0/0.5/1.5 s by setting Rate in Step (called per boss from EnemyView.onFrame, no
+-- connection of its own); culled beyond 80 studs; Release fades 0.4 s then hands the emitters to a workspace folder so they
+-- outlive the boss part.
 -- shortcut: emitter sets are created and destroyed per boss (3 bosses at most), no pool; pool them if more overlap.
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
@@ -15,7 +16,7 @@ local Logic = require(script.Parent.BossAuraLogic)
 
 local BossAura = {}
 local FADE = 0.4
-local AURA_SCALE = 0.55 -- owner 2026-12-08: the aura ran off the map and out of view; sizes and speeds (so the reach) x0.55
+local AURA_SCALE = 1 -- was 0.55 for 'aura fills the map'; the real cause was the spawn pop-in scaling emitters x1000 (fixed in EnemyView), so back to authored size
 local live: { [any]: any } = {} -- enemy -> aura state
 local folder: Folder?
 
@@ -40,61 +41,48 @@ local function fxFolder(): Folder
 	return f :: Folder
 end
 
--- Fields that cannot be lerped (texture, space, shape, spread...) come from one phase's layer; set only when the side flips.
-local function setStatic(em: ParticleEmitter, l: any, feet: boolean)
+local function colorSeq(st: { Color3 }): ColorSequence
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, st[1]),
+		ColorSequenceKeypoint.new(0.5, st[2]),
+		ColorSequenceKeypoint.new(1, st[3]),
+	})
+end
+
+-- Everything except Rate is written once at Attach (the look never changes afterwards); `k` scales sizes and speeds by boss height.
+local function configure(em: ParticleEmitter, l: any, k: number, tr: Logic.Tier)
+	local size = l.size * k
+	local env = size * (l.var or 0) -- random per-particle size spread
 	em.Texture = FxCore.EMITTER_TEXTURES[l.tex]
-	em.LockedToPart = l.space == "local" and not feet
+	em.LockedToPart = l.space == "local" and not l.feet
 	em.SpreadAngle = if l.spread then Vector2.new(l.spread, l.spread) else Vector2.new(180, 180)
 	em.Acceleration = l.accel or Vector3.zero
 	em.Drag = l.drag or 0
 	em.RotSpeed = if l.rotSpeed then NumberRange.new(l.rotSpeed[1], l.rotSpeed[2]) else NumberRange.new(0)
 	em.ZOffset = l.zOffset or 0
+	em.LightInfluence = 0 -- authored colours, not darkened to navy in shadowed arena corners
+	em.Rotation = NumberRange.new(0, 360)
+	em.Orientation = Enum.ParticleOrientation[l.orient or "FacingCamera"]
 	em.Shape = Enum.ParticleEmitterShape[l.shape or "Box"]
 	em.ShapeStyle = Enum.ParticleEmitterShapeStyle[l.shapeStyle or "Volume"]
-	em.ShapeInOut = Enum.ParticleEmitterShapeInOut[l.shapeInOut or "Outward"]
-end
-
--- Emitter values at blend m (0 default .. 1 special), scaled by the boss height; `ramp` multiplies the rate.
--- Everything is rewritten on the same emitters: no rebuild, no pop.
-local function apply(a, m: number, ramp: number)
-	local special = m >= 0.5
-	for i, em in a.emitters do
-		local d, s = a.def.phases.default.layers[i], a.def.phases.special.layers[i]
-		if a.side[i] ~= special then
-			a.side[i] = special
-			setStatic(em, Logic.Pick(d, s, m), d.feet == true)
-		end
-		if a.mixed ~= m then
-			local size = Logic.Lerp(d.size, s.size, m) * a.k
-			local st = Logic.BlendStops(d, s, m)
-			em.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, st[1]),
-				ColorSequenceKeypoint.new(0.5, st[2]),
-				ColorSequenceKeypoint.new(1, st[3]),
-			})
-			em.Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, size * 0.5),
-				NumberSequenceKeypoint.new(1, size),
-			})
-			em.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.25, Logic.Lerp(d.transparency, s.transparency, m)),
-				NumberSequenceKeypoint.new(1, 1),
-			})
-			em.Lifetime = NumberRange.new(
-				Logic.Lerp(d.lifetime[1], s.lifetime[1], m),
-				Logic.Lerp(d.lifetime[2], s.lifetime[2], m)
-			)
-			em.LightEmission = Logic.Lerp(d.lightEmission, s.lightEmission, m)
-			em.Speed = NumberRange.new(Logic.TierSpeed(Logic.Lerp(d.speed, s.speed, m), a.tier) * a.k)
-			em.Squash = NumberSequence.new(Logic.Lerp(d.squash or 0, s.squash or 0, m))
-		end
-		em.Rate = Logic.TierRate(Logic.Lerp(d.rate, s.rate, m), a.tier) * ramp
+	em.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	em.Color = colorSeq(l.colors)
+	em.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * (l.grow or (if l.hold then 0.75 else 0.5)), env),
+		NumberSequenceKeypoint.new(1, size, env),
+	})
+	local fade = {}
+	for j, key in Logic.FadeKeys(l.transparency, l.hold) do
+		fade[j] = NumberSequenceKeypoint.new(key[1], key[2])
 	end
-	a.mixed = m
+	em.Transparency = NumberSequence.new(fade)
+	em.Lifetime = NumberRange.new(l.lifetime[1], l.lifetime[2])
+	em.LightEmission = l.lightEmission
+	em.Speed = NumberRange.new(Logic.TierSpeed(l.speed, tr) * k)
+	em.Squash = NumberSequence.new(l.squash or 0)
 end
 
-function BossAura.Attach(e: any, variant: string, special: boolean?)
+function BossAura.Attach(e: any, variant: string)
 	local def = Data[variant]
 	if def == nil or live[e] then
 		return
@@ -106,8 +94,9 @@ function BossAura.Attach(e: any, variant: string, special: boolean?)
 	att.Parent = host
 	local k = (e.size or def.height) / def.height * AURA_SCALE
 	local feet: Part? -- world-space holder at the feet for ground-pool layers; follows the torso in Step
+	local tr = tier()
 	local emitters = {}
-	for i, l in def.phases.default.layers do
+	for i, l in def.layers do
 		local parent: Instance = att
 		if l.feet then
 			if feet == nil then
@@ -122,11 +111,35 @@ function BossAura.Attach(e: any, variant: string, special: boolean?)
 		local em = Instance.new("ParticleEmitter")
 		em.Rate = 0
 		em.Enabled = false
+		configure(em, l, k, tr)
 		em.Parent = parent
 		emitters[i] = em
 	end
+	local trails = {} -- orbiting ribbons: an anchored world holder per ribbon, positioned in Step
+	for i = 1, Logic.TrailCount(tr) do
+		local part = Instance.new("Part")
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		part.Transparency, part.Size = 1, Vector3.one * 0.2
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a1.Position = Vector3.new(0, 0.75 * k, 0)
+		a0.Parent, a1.Parent = part, part
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Lifetime, trail.MinLength, trail.FaceCamera = 0.9, 0.05, true
+		trail.LightEmission, trail.LightInfluence = 0.8, 0
+		trail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.6, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+		trail.Color = colorSeq(def.trail[(i - 1) % 2 + 1])
+		trail.Enabled = false
+		trail.Parent = part
+		part.Parent = fxFolder()
+		trails[i] = { part = part, trail = trail }
+	end
 	local light: PointLight? = nil
-	local tr = tier()
 	if def.light and tr ~= "Reduced" then
 		local pl = Instance.new("PointLight")
 		pl.Color, pl.Range, pl.Brightness, pl.Shadows = def.light.color, def.light.range * k, 0, false
@@ -134,23 +147,17 @@ function BossAura.Attach(e: any, variant: string, special: boolean?)
 		pl.Parent = att
 		light = pl
 	end
-	local m = if special then 1 else 0
 	local a = {
 		def = def,
 		att = att,
 		emitters = emitters,
-		side = {},
+		trails = trails,
 		light = light,
 		feet = feet,
 		feetDrop = (def.feetDrop or def.height / 2) * k,
 		tier = tr,
 		k = k,
 		t0 = os.clock(),
-		mix = m,
-		from = m,
-		to = m,
-		swapAt = 0,
-		over = 0.5,
 		culled = false,
 		maxLife = Logic.MaxLife(def),
 	}
@@ -158,17 +165,10 @@ function BossAura.Attach(e: any, variant: string, special: boolean?)
 	if feet then
 		feet.CFrame = CFrame.new(att.WorldPosition - Vector3.new(0, a.feetDrop, 0))
 	end
-	apply(a, m, 0)
-	for _, em in emitters do
+	for i, em in emitters do
+		em.Rate = Logic.TierRate(def.layers[i].rate, tr) * def.ramp[1][2]
 		em:Emit(1) -- the aura exists on frame 1
 		em.Enabled = true
-	end
-end
-
-function BossAura.SetPhase(e: any, phase: string, over: number?)
-	local a = live[e]
-	if a then
-		a.from, a.to, a.swapAt, a.over = a.mix, if phase == "special" then 1 else 0, os.clock(), over or 0.5
 	end
 end
 
@@ -180,20 +180,24 @@ function BossAura.Step(e: any, now: number, cameraPos: Vector3)
 	local d = a.def
 	local offset = cameraPos - a.att.WorldPosition
 	a.culled = Logic.Cull(a.culled, offset:Dot(offset), d.cull.distance, d.cull.hysteresis)
-	if a.mix ~= a.to then
-		a.mix = a.from + (a.to - a.from) * Logic.Mix(now - a.swapAt, a.over)
-	end
-	local ramp = Logic.Sample(d.ramp, now - a.t0)
-	apply(a, a.mix, ramp)
-	for _, em in a.emitters do
+	local t = now - a.t0
+	local ramp = Logic.Sample(d.ramp, t)
+	for i, em in a.emitters do
+		em.Rate = Logic.TierRate(d.layers[i].rate, a.tier) * ramp
 		em.Enabled = not a.culled
 	end
 	if a.feet then
 		a.feet.CFrame = CFrame.new(a.att.WorldPosition - Vector3.new(0, a.feetDrop, 0))
 	end
+	local n = #a.trails
+	local center = a.att.WorldPosition
+	for i, tr in a.trails do
+		tr.part.CFrame = CFrame.new(center + Logic.TrailOffset(i, n, t, a.k, a.feetDrop, d.height))
+		tr.trail.Enabled = not a.culled and ramp >= 0.25 + 0.75 * (i - 1) / n
+	end
 	local pl = a.light
 	if pl then
-		local b = Logic.LightLevel(d.light, a.mix, ramp)
+		local b = Logic.LightLevel(d.light, ramp)
 		pl.Brightness = b
 		pl.Enabled = b > 0.01 and not a.culled
 	end
@@ -207,6 +211,9 @@ local function drop(e: any, hard: boolean)
 	live[e] = nil
 	if hard then
 		a.att:Destroy()
+		for _, tr in a.trails do
+			tr.part:Destroy()
+		end
 		if a.feet then
 			a.feet:Destroy()
 		end
@@ -225,6 +232,10 @@ local function drop(e: any, hard: boolean)
 	end
 	if a.light then
 		TweenService:Create(a.light, TweenInfo.new(FADE), { Brightness = 0 }):Play()
+	end
+	for _, tr in a.trails do -- ribbons freeze where they are and die out with their lifetime
+		tr.trail.Enabled = false
+		Debris:AddItem(tr.part, 1.5)
 	end
 	if a.feet then
 		Debris:AddItem(a.feet, FADE + a.maxLife + 0.2)
@@ -247,13 +258,14 @@ function BossAura.ClearAll()
 	end
 end
 
-function BossAura.Stats(): { live: number, sets: number }
-	local n, sets = 0, 0
+function BossAura.Stats(): { live: number, sets: number, trails: number }
+	local n, sets, trails = 0, 0, 0
 	for _, a in live do
 		sets += 1
-		n += Logic.Budget(a.def.phases.default.layers, a.tier)
+		n += Logic.Budget(a.def.layers, a.tier)
+		trails += #a.trails
 	end
-	return { live = n, sets = sets }
+	return { live = n, sets = sets, trails = trails }
 end
 
 return BossAura

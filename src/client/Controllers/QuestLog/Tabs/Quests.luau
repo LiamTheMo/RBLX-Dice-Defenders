@@ -9,13 +9,12 @@ local HudSprites = require(script.Parent.Parent.Parent.Sprites)
 local QuestLogic = require(script.Parent.Parent.QuestLogic)
 local Kit = require(script.Parent.Parent.Kit)
 local BagSprites = require(script.Parent.Parent.Parent.Bag.BagSprites)
+local Parts = require(script.Parent.Parent.Parent.Bag.Parts)
 
 local make = UiKit.make
-local WHITE = Color3.new(1, 1, 1)
 
 local PAD_L, PAD_R, PAD_T, PAD_B = 8, 20, 6, 6 -- right = scrollbar gutter
-local GEM_COL, COIN_COL = 104, 128 -- fixed reward column widths (icon, gap, widest amount): the bar column never moves
-local ROW_H, GAP, HEAD_H, SEC_GAP = 50, 5, 40, 12
+local GAP, HEAD_H, SEC_GAP = 5, 40, 12
 local SECTIONS = {
 	{ Id = "Story", Title = "STORY", Icon = "IconQuestScroll", Reset = false },
 	{ Id = "Daily", Title = "DAILY", Icon = "QuestCalendar", Reset = true },
@@ -129,7 +128,7 @@ function Quests.new(parent)
 	end
 
 	local function buildRow(row, order: number, cw: number)
-		local rowH = math.max(if narrow then (if row.Tablet then 66 else 56) else ROW_H, Kit.minHit)
+		local rowH = math.max(if narrow then 62 else 64, Kit.minHit)
 		local btn, setOn = Kit.card(scroll, {
 			Name = "Row_" .. row.Id,
 			LayoutOrder = order,
@@ -153,45 +152,29 @@ function Quests.new(parent)
 		local tablet = if row.Tablet then BagSprites["Mat" .. row.Tablet.Id] else nil -- the guaranteed tablet; nil: no art, no chip
 		local tabletText = if tablet then "+" .. row.Tablet.Amount else nil
 
+		-- the reward cells, right aligned (tablet, gold, gems), square; every row's bar starts at the same place
+		local cells = {}
+		if tablet then
+			table.insert(cells, { Name = "Tablet", Text = tabletText, Icon = tablet, Color = Parts.RarityColor[string.match(row.Tablet.Id, "^Tablet(%a+)$") or "Common"] or Parts.RarityColor.Common })
+		end
+		table.insert(cells, { Name = "Gold", Text = gold, Icon = HudSprites.Coin, Color = Kit.GoldCol })
+		if gems then
+			table.insert(cells, { Name = "Gems", Text = gems, Icon = HudSprites.Gem, Color = Kit.GemCol })
+		end
+		local side = if narrow then 42 else rowH - 10
+		local cgap = 6
+		local cellsW = 3 * side + 2 * cgap -- room for three: the bar column never moves
+		for i, spec in cells do
+			local x = right - (#cells - i + 1) * side - (#cells - i) * cgap
+			Kit.rewardCell(btn, spec, x, cy - side / 2, side, z)
+		end
 		local barLeft, barW
 		local textL = if narrow then 46 else 66
 		local nameR
+		local complete_ = complete
 		if not narrow then
-			-- Fixed columns (gems, then coin, then the bar): every quest's bar and reward icons sit in the same spot.
-			local function reward(ref, text: string, color: Color3, left: number)
-				local tw = math.ceil(Kit.measure(text, 22)) + 2
-				icon(btn, ref, {
-					Name = "RewardIcon",
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.fromOffset(left, cy),
-					Size = UDim2.fromOffset(26, 26),
-					ZIndex = z,
-				})
-				Kit.text(btn, {
-					Name = "RewardText",
-					Text = text,
-					TextSize = 22,
-					TextColor3 = color,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.None,
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.fromOffset(left + 30, cy),
-					Size = UDim2.fromOffset(tw, 28),
-					ZIndex = z,
-				}, 2)
-			end
-			local gemLeft = right - GEM_COL
-			local coinLeft = gemLeft - 14 - COIN_COL
-			if gems then
-				reward(HudSprites.Gem, gems, WHITE, gemLeft)
-			end
-			reward(HudSprites.Coin, gold, Kit.CoinText, coinLeft)
-			local tabLeft = coinLeft - 10 - 64
-			if tablet then
-				reward(tablet, tabletText, WHITE, tabLeft)
-			end
-			barW = if tablet then 110 else 150
-			barLeft = (if tablet then tabLeft else coinLeft) - 14 - barW
+			barW = 130
+			barLeft = right - cellsW - 14 - barW
 			nameR = barLeft - 12
 			local bar = Kit.bar(btn, {
 				Name = "Progress",
@@ -199,46 +182,16 @@ function Quests.new(parent)
 				Position = UDim2.fromOffset(barLeft, cy),
 				Size = UDim2.fromOffset(barW, 22),
 				ZIndex = z,
-			}, if complete then Kit.Green else Kit.Yellow, 17)
+			}, if complete_ then Kit.Green else Kit.Yellow, 17)
 			bar:Set(
 				QuestLogic.percent(row.Progress, row.Goal),
 				QuestLogic.progressText(row.Progress, row.Goal),
-				if complete then Kit.Green else Kit.Yellow
+				if complete_ then Kit.Green else Kit.Yellow
 			)
 		else
-			-- phone: reward stack (coin over gem) right of the bar; the bar sits under the name
-			local lines = { { HudSprites.Coin, gold, Kit.CoinText } }
-			if gems then
-				table.insert(lines, { HudSprites.Gem, gems, Color3.new(1, 1, 1) })
-			end
-			if tablet then
-				table.insert(lines, { tablet, tabletText, Color3.new(1, 1, 1) })
-			end
-			local widest = math.ceil(Kit.measure("+10,000", 15)) + 2 -- fixed, so the bar is the same width on every row
-			local left = right - (18 + 3 + widest)
-			for i, l in lines do
-				local y = cy + (if #lines == 1 then 0 else (i - (#lines + 1) / 2) * 20)
-				icon(btn, l[1], {
-					Name = "RewardIcon",
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.fromOffset(left, y),
-					Size = UDim2.fromOffset(18, 18),
-					ZIndex = z,
-				})
-				Kit.text(btn, {
-					Name = "RewardText",
-					Text = l[2],
-					TextSize = 15,
-					TextColor3 = l[3],
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.None,
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.fromOffset(left + 21, y),
-					Size = UDim2.fromOffset(widest, 20),
-					ZIndex = z,
-				}, 2)
-			end
-			nameR = left - 8
+			-- phone: the cells sit right, the name above the bar on the left
+			local used = #cells * side + (#cells - 1) * cgap
+			nameR = right - used - 8
 			barLeft, barW = textL, math.max(40, nameR - textL)
 			local bar = Kit.bar(btn, {
 				Name = "Progress",
@@ -246,11 +199,11 @@ function Quests.new(parent)
 				Position = UDim2.fromOffset(barLeft, cy + 13),
 				Size = UDim2.fromOffset(barW, 16),
 				ZIndex = z,
-			}, if complete then Kit.Green else Kit.Yellow, 13)
+			}, if complete_ then Kit.Green else Kit.Yellow, 13)
 			bar:Set(
 				QuestLogic.percent(row.Progress, row.Goal),
 				QuestLogic.progressText(row.Progress, row.Goal),
-				if complete then Kit.Green else Kit.Yellow
+				if complete_ then Kit.Green else Kit.Yellow
 			)
 		end
 
@@ -307,8 +260,8 @@ function Quests.new(parent)
 		narrow = W < PAD_L + 30 + 560 -- the width the old 30 px gutter implied
 		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
 		local need = PAD_T + PAD_B + 3 * HEAD_H + 2 * SEC_GAP + (#rows + 2) * GAP
-		for _, r in rows do
-			need += math.max(if narrow then (if r.Tablet then 66 else 56) else ROW_H, Kit.minHit)
+		for _ = 1, #rows do
+			need += math.max(if narrow then 62 else 64, Kit.minHit)
 		end
 		local gutter = if need > H then 20 else PAD_L
 		pad.PaddingRight = UDim.new(0, gutter)

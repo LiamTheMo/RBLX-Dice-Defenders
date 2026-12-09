@@ -1,0 +1,127 @@
+-- Reward cell: the one look every menu gives a reward (the Play menu's chips, the match Summary tiles): a rarity cell with its
+-- soft glow, the amount top left, the icon centred, the name bottom right. Chip = { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item" |
+-- "RandomDie", Id?, Text = "+250", Label? (overrides the name) }.
+
+local UiKit = require(script.Parent.UiKit)
+local Parts = require(script.Parent.Bag.Parts)
+local RarityCell = require(script.Parent.RarityCell)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local Draw = require(script.Parent.QuestLog.Draw)
+local Sprites = require(script.Parent.Sprites)
+local BagSprites = require(script.Parent.Bag.BagSprites)
+local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
+
+local Q = Draw.Q
+local make = UiKit.make
+local round = UiKit.round
+local WHITE = Color3.new(1, 1, 1)
+
+local RewardCell = {}
+
+-- Icon (and tint) of a reward chip: the HUD coin / gem, a die's art, a tablet or item, a rarity-coloured die for a random one.
+function RewardCell.Art(chip)
+	if chip.Kind == "Coin" then
+		return Sprites.Coin
+	elseif chip.Kind == "Die" then
+		return QuestLogic.dieArt(chip.Id or "")
+	elseif chip.Kind == "Item" then
+		return BagSprites["Mat" .. tostring(chip.Id)] or Sprites.Gem
+	elseif chip.Kind == "Xp" then
+		return Q.BadgeXp
+	elseif chip.Kind == "RandomDie" then
+		return BagSprites["RandomDie" .. tostring(chip.Id)] or Sprites.Icon.Roll, nil
+	end
+	return Sprites.Gem
+end
+
+-- Reward cells (the Bag cell look, as the repeat-reward tiles): the amount top left, the icon centred, the name bottom right.
+-- Gold, Gems and XP have their own colours; dice, tablets and random dice take their rarity's.
+function RewardCell.Look(chip)
+	local C = Color3.fromRGB
+	if chip.Kind == "Coin" then
+		return "Gold", C(255, 150, 20), nil
+	elseif chip.Kind == "Gem" then
+		return "Gems", C(150, 70, 255), nil
+	elseif chip.Kind == "Xp" then
+		return "XP",
+			C(255, 205, 70),
+			{
+				Fill = { C(46, 24, 96), C(122, 88, 28) },
+				Rim = { C(148, 108, 38), C(255, 226, 120) },
+			}
+	elseif chip.Kind == "Die" then
+		local d = Display.Dice[chip.Id or ""]
+		return "Dice", Parts.RarityColor[d and d.Rarity or ""] or Parts.RarityColor.Common, nil
+	elseif chip.Kind == "RandomDie" then
+		return "Dice", Parts.RarityColor[tostring(chip.Id)] or Parts.RarityColor.Common, nil
+	end
+	local tablet = string.match(tostring(chip.Id), "^Tablet(%a+)$")
+	if tablet then
+		return "Tablet", Parts.RarityColor[tablet] or Parts.RarityColor.Common, nil
+	end
+	return "Item", Parts.RarityColor.Common, nil
+end
+
+-- Builds one square cell (side `cw`) with its glow at (x, top) inside `parent`; z = the glow's layer, the cell sits on z + 1.
+-- Returns the cell and its amount label (so a caller can count the number up).
+function RewardCell.Build(parent: GuiObject, chip, x: number, top: number, cw: number, z: number, i: number?)
+	local ch = cw
+	local sc = math.clamp(cw / 120, 0.42, 1) -- text scales with the cell (the Bag's 24 px level on a 139 px cell)
+	local function px(v: number): number
+		return math.max(1, math.floor(v * sc + 0.5))
+	end
+	local name, col, pal = RewardCell.Look(chip)
+	name = chip.Label or name
+	x, top = round(x), round(top)
+	local glow = RarityCell.glow(parent, col, 0, z)
+	glow.Position, glow.Size = UDim2.fromOffset(x - 12, top - 12), UDim2.fromOffset(cw + 24, ch + 24)
+	local cell = make("Frame", {
+		Name = "Chip" .. tostring(i or 0),
+		BackgroundColor3 = WHITE,
+		Position = UDim2.fromOffset(x, top),
+		Size = UDim2.fromOffset(cw, ch),
+		ZIndex = z + 1,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, cell)
+	local look = RarityCell.apply(cell, col, px(14), (i or 1) * 0.2, 2)
+	if pal then
+		look.P = pal
+	end
+	local img = make("ImageLabel", {
+		Name = "Icon",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(math.floor(math.min(cw, ch) * 0.64), math.floor(math.min(cw, ch) * 0.64)),
+		ZIndex = z + 2,
+	}, cell)
+	local art = RewardCell.Art(chip)
+	Parts.image(img, art)
+	img.ScaleType = Enum.ScaleType.Fit
+	local amt = Parts.text(cell, {
+		Name = "Amount",
+		Text = chip.Text, -- "+250", top left where the Bag shows the level
+		TextSize = px(24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.None,
+		Position = UDim2.fromOffset(px(9), px(4) - 1),
+		Size = UDim2.fromOffset(math.floor(cw * 0.7), px(28)),
+		ZIndex = z + 3,
+	}, 2)
+	amt.TextSize = Parts.fitSize(amt.Text, cw * 0.7, px(24), 8)
+	local nm = Parts.text(cell, {
+		Name = "RewardName",
+		Text = name,
+		TextSize = px(24),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -px(6), 1, -px(3)),
+		Size = UDim2.fromOffset(cw - px(12), px(26)),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = z + 3,
+	}, 2)
+	Parts.fit(nm, cw - px(14), px(24), 8)
+
+	return cell, amt
+end
+
+return RewardCell

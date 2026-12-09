@@ -3,7 +3,8 @@
 local Logic = {}
 
 export type Tier = "Full" | "Low" | "Reduced"
-Logic.LIVE_FULL, Logic.LIVE_LOW, Logic.EMITTERS = 60, 30, 5
+Logic.LIVE_FULL, Logic.LIVE_LOW, Logic.EMITTERS = 60, 30, 6 -- 5 body layers + 1 feet layer
+Logic.TRAILS_FULL, Logic.TRAILS_LOW = 4, 2 -- orbiting ribbons per boss (cap 5)
 
 -- Piecewise-linear sample of { { t, v } } keys (clamped at both ends).
 function Logic.Sample(keys: { { number } }, t: number): number
@@ -47,49 +48,43 @@ function Logic.Budget(layers: { any }, tier: Tier): number
 	return live
 end
 
--- Phase blend 0 (default) .. 1 (special) from the swap clock.
-function Logic.Mix(elapsed: number, over: number): number
-	return if over <= 0 then 1 else math.clamp(elapsed / over, 0, 1)
-end
-
--- Layer colour ramp as 3 stops: `colors` (start, mid, end) when the data gives it, else the flat `color` three times.
-function Logic.Stops(l: any): { Color3 }
-	local c = l.colors
-	if c ~= nil then
-		return { c[1], c[2] or c[1], c[3] or c[2] or c[1] }
+-- Transparency keys { { t, v } } over a particle life. Old curve: invisible at birth, `t0` at 25%, gone at the end.
+-- `hold` curve: `t0` from birth to 20%, halfway to clear at 70%, clear at the end (stays readable on a light floor).
+function Logic.FadeKeys(t0: number, hold: boolean?): { { number } }
+	if hold then
+		return { { 0, t0 }, { 0.2, t0 }, { 0.7, t0 + (1 - t0) * 0.5 }, { 1, 1 } }
 	end
-	return { l.color, l.color, l.color }
+	return { { 0, 1 }, { 0.25, t0 }, { 1, 1 } }
 end
 
--- Stops blended default -> special by m.
-function Logic.BlendStops(d: any, s: any, m: number): { Color3 }
-	local a, b = Logic.Stops(d), Logic.Stops(s)
-	return { a[1]:Lerp(b[1], m), a[2]:Lerp(b[2], m), a[3]:Lerp(b[3], m) }
+function Logic.TrailCount(tier: Tier): number
+	return if tier == "Full" then Logic.TRAILS_FULL else Logic.TRAILS_LOW
 end
 
-function Logic.Lerp(a: number, b: number, m: number): number
-	return a + (b - a) * m
+-- Position of ribbon i of n at time t relative to the torso: counter-rotating spiral, radius and height swing sinusoidally
+-- from the feet to above the head (a sine in height, never a sawtooth, so the ribbon never jumps).
+function Logic.TrailOffset(i: number, n: number, t: number, k: number, feetDrop: number, height: number): Vector3
+	local phase = (i - 1) * 2 * math.pi / n
+	local dir = if i % 2 == 0 then -1 else 1
+	local ang = dir * 2.2 * t + phase
+	local r = k * (1.7 + 0.5 * math.sin(1.3 * t + 2 * phase))
+	local lo, hi = -feetDrop + 0.5 * k, height * k - feetDrop + k
+	local y = lo + (hi - lo) * (0.5 + 0.5 * math.sin(0.9 * dir * t + 1.3 * phase))
+	return Vector3.new(r * math.cos(ang), y, r * math.sin(ang))
 end
 
--- Longest particle life over both phases: how long the ghost holder must survive after a boss is released.
+-- Longest particle life: how long the ghost holder must survive after a boss is released.
 function Logic.MaxLife(def: any): number
 	local life = 0
-	for _, phase in { def.phases.default, def.phases.special } do
-		for _, l in phase.layers do
-			life = math.max(life, l.lifetime[2])
-		end
+	for _, l in def.layers do
+		life = math.max(life, l.lifetime[2])
 	end
 	return life
 end
 
--- Non-lerpable layer fields (texture, space, shape...) switch at the swap midpoint.
-function Logic.Pick(d: any, s: any, m: number): any
-	return if m >= 0.5 then s else d
-end
-
--- Soft special light level: scales with the phase blend (0 in the default phase) and the aura ramp.
-function Logic.LightLevel(light: any?, mix: number, ramp: number): number
-	return if light == nil then 0 else light.brightness * mix * ramp
+-- Soft light level: follows the aura ramp.
+function Logic.LightLevel(light: any?, ramp: number): number
+	return if light == nil then 0 else light.brightness * ramp
 end
 
 return Logic

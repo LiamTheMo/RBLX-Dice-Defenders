@@ -96,6 +96,7 @@ function Tutorial.View(profile)
 		GiftGold = Tutorial.GiftGold,
 		AgainWave = Balance.TutorialAgain.Wave,
 		AgainGems = Balance.TutorialAgain.Gems,
+		AgainGold = Balance.TutorialAgain.Gold,
 	}
 end
 
@@ -275,6 +276,11 @@ function Tutorial.Skip(profile)
 	end
 	if tutorial.Stage == "Roll" then
 		profile.Deck = table.clone(STARTERS)
+	end
+	-- the finish reward is paid to a skipper as well
+	local ok, code = Rewards.Apply(profile, { Gems = Balance.TutorialAgain.Gems, Gold = Balance.TutorialAgain.Gold })
+	if not ok then
+		return false, code
 	end
 	profile.Tutorial = { Stage = "Done" }
 	return true

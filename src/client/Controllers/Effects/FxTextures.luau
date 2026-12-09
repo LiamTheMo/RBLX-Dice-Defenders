@@ -155,6 +155,8 @@ return table.freeze({
 	FxTex_L07_Blade4 = tex(98548943393547, "glow"),
 	FxTex_StreakRev = tex(108341670116952, "glow"),
 	FxTex_CrystalShard = tex(78387537948297, "glow"),
+	FxTex_CurlSmoke1 = tex(88282877699570, "glow"),
+	FxTex_CurlSmoke2 = tex(83986834321511, "glow"),
 	FxTex_SwirlArrow = tex(79396859716349, "glow"),
 	FxTex_M04_SuitDiamond = tex(114410242408223, "glow"),
 	FxTex_M04_SuitSpade = tex(95479305461469, "glow"),

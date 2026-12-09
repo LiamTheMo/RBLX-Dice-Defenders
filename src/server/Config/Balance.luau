@@ -36,14 +36,14 @@ Balance.Tutorial = table.freeze({
 	MP = 1000, -- starting MP: the six summons cost 210, the rest is for playing on
 	StartDelay = 3, -- seconds between the first merge and the first wave
 	EndWave = 5, -- waves cleared to end the run
-	Gems = 500,
-	Gold = 1000,
+	Gems = 0, -- no fixed Gems / Gold: the guide pays its reward at the end (TutorialAgain), the run pays the normal wave rewards
+	Gold = 0,
 	Xp = 50,
 })
 
 -- The tutorial's second run (Rules/Tutorial "Again"): a normal Solo run that starts with `MP` extra MP (the easier opening);
--- clearing `Wave` pays the bonus chest and ends the guide (starter Commons end near wave 15, so 12 is within reach) (*tune*).
-Balance.TutorialAgain = table.freeze({ Wave = 12, MP = 300, Gems = 300, Gold = 1000 })
+-- clearing `Wave` pays the bonus gems and ends the guide (starter Commons end near wave 15, so 12 is within reach) (*tune*).
+Balance.TutorialAgain = table.freeze({ Wave = 12, MP = 300, Gems = 500, Gold = 1000 })
 
 Balance.DuelMinLevel = 3 -- account level that unlocks 1v1 (FIND MATCH)
 

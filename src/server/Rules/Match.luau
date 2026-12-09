@@ -127,6 +127,8 @@ function Match.New(
 		queue = {},
 		carriedHp = CoopWaves.InitialHp,
 		qi = 1,
+		pass = 0, -- Duel: how many times this wave's list has repeated (startWave)
+		passHp = 0, -- Duel: the HP one repeat pass adds to each slot
 		nextSpawnAt = 0,
 		enemies = {},
 		pending = {}, -- Goblin King portal spawns not yet due: { at, dist, kind, seat }
@@ -439,7 +441,9 @@ local function startWave(state)
 	local wave = state.wave + 1
 	state.wave = wave
 	local duel = state.mode == "Duel"
-	state.queue, state.carriedHp = CoopWaves.Next(wave, state.carriedHp, duel)
+	local base = state.carriedHp
+	state.queue, state.carriedHp = CoopWaves.Next(wave, base, duel)
+	state.pass, state.passHp = 0, 0
 	if duel then
 		local mul = Balance.Duel.DeathHpGrowth ^ math.max(0, wave - Balance.Duel.DeathWave + 1)
 			* Balance.Duel.MobHpMul
@@ -447,6 +451,9 @@ local function startWave(state)
 		for _, entry in state.queue do
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
+		-- The Duel list repeats until the round timer ends: each pass continues the HP ramp where the last one stopped (one pass =
+		-- the wave's whole base step) instead of dropping back to the first slot's HP.
+		state.passHp = (state.carriedHp - base) * mul
 	end
 	state.qi = 1
 	state.nextSpawnAt = state.nextWaveAt
@@ -594,7 +601,7 @@ local function spawnDuelBosses(state, now: number)
 end
 
 local function spawn(state, now: number)
-	local interval = Formulas.SpawnInterval(state.wave) * (if state.mode == "Duel" then 1 else 0.5) -- Co-op / Solo spawn twice as fast (twice the mobs per wave)
+	local interval = Formulas.SpawnInterval(state.wave) * 0.5 -- every mode spawns twice as fast (twice the mobs per wave)
 	local speedMul = Formulas.SpeedMul(state.wave)
 	if state.mode == "Duel" then
 		speedMul *= duelSpeedMul(state.wave)
@@ -609,20 +616,28 @@ local function spawn(state, now: number)
 	while (state.qi <= #state.queue or (roundEnds and state.nextSpawnAt < roundEnds)) and state.nextSpawnAt <= now do
 		if state.qi > #state.queue then
 			state.qi = 1
+			state.pass += 1
 		end
 		if #state.enemies + state.playerCount > Balance.MaxAlive then
 			state.nextSpawnAt = math.max(state.nextSpawnAt, now) -- wait, never drop
 			return
 		end
 		local entry = state.queue[state.qi]
+		local hp = entry.hp
+		if state.pass > 0 then -- a Duel repeat pass: the ramp keeps climbing (a Runner's HP is half)
+			hp = math.max(
+				1,
+				math.floor(hp + state.pass * state.passHp * (if entry.kind == "Runner" then 0.5 else 1) + 0.5)
+			)
+		end
 		local variant = if entry.kind == "Boss" then takeBossVariant(state) else nil
 		for index = 1, state.playerCount do
 			local special = if variant and state.mode ~= "Duel" then rollSeatDrop(state, index, variant) else nil
 			local enemy = {
 				id = state.nextEnemyId,
 				kind = entry.kind,
-				hp = entry.hp,
-				maxHp = entry.hp,
+				hp = hp,
+				maxHp = hp,
 				speed = (if entry.kind == "Runner"
 					then Enemies.Kinds.Grunt.speed * 1.5
 					else Enemies.Kinds[entry.kind].speed) * speedMul,
@@ -766,10 +781,14 @@ local function pickDistinct(rng, list: { number }, n: number): { number }
 	return picked
 end
 
--- Hit points of a Goblin King summon: the wave's last regular slot (state.carriedHp) / 5, the same for every summon kind
+-- Waves send twice the mobs, spawned twice as fast, at half the HP (Match.spawn, CoopWaves): the Goblin King's portal does the
+-- same, so its summons are x2 in number and rate and x0.5 in HP, in every mode.
+local SUMMON_MUL = 2
+
+-- Hit points of a Goblin King summon: the wave's last regular slot (state.carriedHp) / 10, the same for every summon kind
 -- (Grunt and the fast one alike), Duel scaling included.
 local function summonHp(state): number
-	local hp = state.carriedHp / 5
+	local hp = state.carriedHp / (5 * SUMMON_MUL)
 	if state.mode == "Duel" then
 		hp *= Balance.Duel.DeathHpGrowth ^ math.max(0, state.wave - Balance.Duel.DeathWave + 1) * Balance.Duel.MobHpMul * state.duelPower ^ Balance.Duel.MobExp
 	end
@@ -787,13 +806,19 @@ local function portalSummon(state, boss, at: number): (number?, number?)
 		return nil, nil
 	end
 	local dist = math.min(bossDist + cfg.PortalAhead, limit) -- in front of the boss, in its walking direction
-	local n = cfg.SummonGrunts + cfg.SummonFast
-	local gap = Formulas.SpawnInterval(state.wave)
+	local k = SUMMON_MUL
+	local fast = cfg.SummonFast * k
+	local n = cfg.SummonGrunts * k + fast
+	local gap = Formulas.SpawnInterval(state.wave) / k
+	local runners = {} -- the fast ones are spread evenly along the line (one: the middle)
+	for f = 1, fast do
+		runners[(f * (n + 1)) // (fast + 1)] = true
+	end
 	for i = 1, n do
 		table.insert(state.pending, {
 			at = at + gap * (i - 1),
 			dist = dist,
-			kind = if i == (n + 1) // 2 then "Runner" else "Grunt", -- the fast one in the middle
+			kind = if runners[i] then "Runner" else "Grunt",
 			seat = boss.seat,
 		})
 	end

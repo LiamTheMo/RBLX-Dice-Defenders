@@ -204,9 +204,9 @@ local scale = {
 	end,
 	S01 = function(c)
 		local fire = table.clone(Dice.Types.S01.wyrmfire)
-		fire.every = pick(c, 12, { { 15, 9 } })
-		fire.pct = ramp(c, 11, 0.004, 0.0005)
-		return { pierce = pick(c, 3, { { 13, 4 }, { 15, 5 } }), wyrmfire = fire }
+		fire.every = pick(c, 10, { { 15, 9 } })
+		fire.pct = ramp(c, 11, 0.02, 0.0005)
+		return { pierce = 5, wyrmfire = fire }
 	end,
 	-- M02/S02 ramps are *tune* guesses (no owner class table yet): +1% Eclipse bonus, +0.5% Doomsday chunk per class.
 	M02 = function(c)
@@ -391,15 +391,26 @@ local shown = {
 	M05 = function(v)
 		return { { "Duel Grunts", v.marauder.grunts }, { "Co-op MP", v.marauder.coopMp, " Summons" } }
 	end,
+	M01 = function(v)
+		return {
+			{ "Solo Damage", v.singularity.damage, "x" },
+			{ "Solo Speed", 1 + v.singularity.speed, "x" },
+			{ "Solo Crit", v.singularity.critDamage * v.singularity.damage, "x" },
+		}
+	end,
 	S01 = function(v)
 		return {
 			{ "Pierce", v.pierce },
 			{ "Wyrmfire Every", v.wyrmfire.every, "s" },
 			{ "Wyrmfire Burn", math.floor(v.wyrmfire.pct * 10000 + 0.5) / 100, "%/s" },
+			{ "Burn Duration", v.wyrmfire.duration, "s" },
 		}
 	end,
 	M02 = function(v)
-		return { { "Damage Bonus", pct(v.eclipse.bonus), "%" }, { "Boss Bonus", pct(v.eclipse.bossBonus), "%" } }
+		return {
+			{ "Damage", hundredth(1 + v.eclipse.bonus), "x" },
+			{ "Boss Damage", hundredth(1 + v.eclipse.bossBonus), "x" },
+		}
 	end,
 	S02 = function(v)
 		return { { "Chunk", pct(v.doom.pct), "%" }, { "Boss Chunk", pct(v.doom.bossPct), "%" } }

@@ -256,17 +256,17 @@ test("Singularity applies only to the sole Astral on a board", function()
 	expectEq(Formulas.HitDamage("M01", "Grunt"), Dice.Types.M01.base, "unbuffed")
 	expectEq(
 		Formulas.HitDamage("M01", "Grunt", nil, 1, true, false),
-		Dice.Types.M01.base * 5,
-		"exactly five times base"
+		Dice.Types.M01.base * 10,
+		"exactly ten times base"
 	)
 	expectEq(
 		Formulas.HitDamage("M01", "Grunt", nil, 1, true, true),
-		Dice.Types.M01.base * 10,
+		Dice.Types.M01.base * 20,
 		"crit doubles the buffed hit"
 	)
 	expectEq(
 		Formulas.HitDamage("M01", "Grunt", nil, 2, true, true),
-		math.floor(Dice.Types.M01.base * 10 * 1.1),
+		math.floor(Dice.Types.M01.base * 20 * 1.1),
 		"crit stacks with Power Up"
 	)
 	expectEq(

@@ -47,6 +47,11 @@ function Detail.new(parent)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = parent.ZIndex,
 	}, parent)
+	-- A narrow panel (phones) lays out on a bigger virtual panel and shrinks it: every text and box scales together.
+	local fit = make("UIScale", {}, root)
+	local function panelW(): number
+		return parent.Size.X.Offset / fit.Scale
+	end
 	local z0 = root.ZIndex
 	local title = Kit.text(root, {
 		Name = "Title",
@@ -246,15 +251,19 @@ function Detail.new(parent)
 
 	-- Layout ------------------------------------------------------------------------------------------------------
 	local hero = true
+	local actionH = ACTION_H -- a short panel (phones) gets a slimmer CLAIM strip
 	local function stripH(k: string?): number
-		return if k == "Quest" then ACTION_H else 0
+		return if k == "Quest" then actionH else 0
 	end
 	local function fitScroll()
-		local W, H = parent.Size.X.Offset, parent.Size.Y.Offset
-		if W <= 0 then
+		if parent.Size.X.Offset <= 0 then
 			return
 		end
+		fit.Scale = if parent.Size.X.Offset < 260 then 0.7 else 1
+		root.Size = UDim2.fromScale(1 / fit.Scale, 1 / fit.Scale)
+		local W, H = parent.Size.X.Offset / fit.Scale, parent.Size.Y.Offset / fit.Scale
 		hero = H >= HERO_MIN
+		actionH = if hero then ACTION_H else 52
 		local k = current and current.Kind
 		title.Size = UDim2.fromOffset(W - 24, 36)
 		put(title, W / 2, TITLE_H / 2 - 1)
@@ -269,7 +278,7 @@ function Detail.new(parent)
 		body.Size = UDim2.fromOffset(W - 2 * INS, bodyH)
 		scroll.CanvasSize = UDim2.fromOffset(0, bodyH)
 		sbar.Layout(math.max(10, viewH - 8), 8, 3, top + 4)
-		actions.Size = UDim2.new(1, 0, 0, ACTION_H)
+		actions.Size = UDim2.new(1, 0, 0, actionH)
 	end
 
 	local function toggleHero(on: boolean, ...)
@@ -278,6 +287,7 @@ function Detail.new(parent)
 		end
 	end
 
+	local qCells = {}
 	local function showQuest(m)
 		local b = m.Body
 		local BW = body.Size.X.Offset
@@ -298,7 +308,9 @@ function Detail.new(parent)
 			put(chipInst, cx, y0 + dy)
 		end
 		section(qObjBox, qObjChip, 147, 200)
-		section(qRewBox, qRewChip, 221, 293) -- the progress box is gone: the list row already shows the bar
+		local side, gap = if hero then 88 else 76, if hero then 16 else 14 -- tall panel: 88; short panel (phones): 76, in a taller box
+		local rewY1 = 221 + side + (if hero then 34 else 30)
+		section(qRewBox, qRewChip, 221, rewY1) -- the progress box is gone: the list row already shows the bar
 		qObj.Text = b.Desc or ""
 		qObj.Size = UDim2.fromOffset(BW - 20, 36)
 		put(qObj, cx, 181 + dy) -- starts under the OBJECTIVE chip
@@ -306,37 +318,29 @@ function Detail.new(parent)
 		while qObj.TextBounds.Y > qObj.AbsoluteSize.Y and qObj.TextSize > 11 do -- wrapped value must stay inside its box, clear of the chip
 			qObj.TextSize -= 1
 		end
-		local hasGems = b.Gems ~= nil
-		-- Icon + amount pairs share one centred row (a gap between them), so a long amount can never run into the other icon.
-		local goldStr = "+" .. QuestLogic.short(b.Gold or 0)
-		local gemStr = if hasGems then "+" .. QuestLogic.short(b.Gems) else nil
-		-- One font size for both amounts: the largest at which icon + amount (+ gap + icon + amount) fits inside the box.
-		local size, gw, mw, iw = 28, 0, 0, 36
-		while true do
-			iw = math.min(36, size + 8) -- the icon shrinks with the text
-			gw = math.ceil(Kit.measure(goldStr, size)) + 2
-			mw = if gemStr then math.ceil(Kit.measure(gemStr, size)) + 2 else 0
-			if size <= 12 or iw + 6 + gw + (if gemStr then 14 + iw + 6 + mw else 0) <= BW - 24 then
-				break
-			end
-			size -= 1
+		-- the rewards as the shared square cells, centred in the REWARDS box
+		for _, c in qCells do
+			c:Destroy()
 		end
-		local function pair(ic, text, str: string, left: number, size: number, tw: number)
-			text.Text, text.TextSize = str, size
-			ic.Size = UDim2.fromOffset(iw, iw)
-			put(ic, left + iw / 2, 259 + dy)
-			text.Size = UDim2.fromOffset(tw, 36)
-			put(text, left + iw + 6 + tw / 2, 259 + dy)
+		table.clear(qCells)
+		for _, v in { coinIcon, coinText, gemIcon, gemText } do
+			v.Visible = false
 		end
-		toggleHero(hasGems, gemIcon, gemText)
-		if hasGems then
-			local left = cx - (iw + 6 + gw + 14 + iw + 6 + mw) / 2
-			pair(coinIcon, coinText, goldStr, left, size, gw)
-			pair(gemIcon, gemText, gemStr, left + iw + 6 + gw + 14, size, mw)
+		local specs = { { Name = "Gold", Text = "+" .. QuestLogic.short(b.Gold or 0), Icon = HudSprites.Coin, Color = Kit.GoldCol } }
+		if b.Gems ~= nil then
+			table.insert(specs, { Name = "Gems", Text = "+" .. QuestLogic.short(b.Gems), Icon = HudSprites.Gem, Color = Kit.GemCol })
+		end
+		local rx = cx - (#specs * side + (#specs - 1) * gap) / 2
+		for i, spec in specs do
+			local cell, glow = Kit.rewardCell(body, spec, rx + (i - 1) * (side + gap), (221 + rewY1) / 2 + dy - side / 2 + 8, side, z0 + 4)
+			table.insert(qCells, cell)
+			table.insert(qCells, glow)
+		end
+		if hero then
+			placeAction(actions, panelW() / 2, ACTION_H / 2 - 8, 226, 52, 34)
 		else
-			pair(coinIcon, coinText, goldStr, cx - (iw + 6 + gw) / 2, size, gw)
+			placeAction(actions, panelW() / 2, actionH / 2, math.min(190, panelW() - 40), 36, 24)
 		end
-		placeAction(actions, parent.Size.X.Offset / 2, ACTION_H / 2 - 8, 226, 52, 34)
 	end
 
 	local function showAchievement(m)
@@ -514,7 +518,7 @@ function Detail.new(parent)
 			return
 		end
 		title.Text = model.Title or ""
-		title.TextSize = Kit.fitSize(title.Text, parent.Size.X.Offset - 24, if hero then 28 else 22, 14)
+		title.TextSize = Kit.fitSize(title.Text, panelW() - 24, if hero then 28 else 22, 14)
 		scroll.CanvasPosition = Vector2.zero
 		local a = model.Action
 		actions.Visible = k == "Quest"

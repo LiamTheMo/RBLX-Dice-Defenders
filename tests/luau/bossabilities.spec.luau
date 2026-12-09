@@ -215,7 +215,7 @@ local function summoned(state, boss)
 	return list
 end
 
-test("PortalSummon: 3 Grunts and 1 Runner spawn one per regular interval, ahead of the boss", function()
+test("PortalSummon: 6 Grunts and 2 Runners spawn one per half regular interval (Solo), ahead of the boss", function()
 	local state = newSolo()
 	local boss = add(state, "Boss", "GoblinKing", 0)
 	park(state, boss, 30)
@@ -244,17 +244,17 @@ test("PortalSummon: 3 Grunts and 1 Runner spawn one per regular interval, ahead 
 			expectEq(r.Arena, "Solo", "arena")
 		end
 	end)
-	expectEq(#records, 4, "4 spawned")
+	expectEq(#records, 8, "8 spawned")
 	local kinds = { Grunt = 0, Runner = 0 }
 	for _, r in records do
 		kinds[r.Kind] += 1
 	end
-	expectEq(kinds.Grunt, 3, "3 grunts")
-	expectEq(kinds.Runner, 1, "1 runner")
-	expectEq(records[2].Kind, "Runner", "the fast one is in the middle")
-	local gap = Formulas.SpawnInterval(state.wave)
-	expect(math.abs(lastAt - 8 - 3 * gap) <= DT + 1e-6, "spaced by the regular spawn interval: " .. (lastAt - 8))
-	expectEq(#summoned(state, boss), 4, "all alive on the route")
+	expectEq(kinds.Grunt, 6, "6 grunts")
+	expectEq(kinds.Runner, 2, "2 runners")
+	expect(records[3].Kind == "Runner" and records[6].Kind == "Runner", "the fast ones are spread along the line")
+	local gap = Formulas.SpawnInterval(state.wave) / 2
+	expect(math.abs(lastAt - 8 - 7 * gap) <= DT + 1e-6, "spaced by the regular spawn interval: " .. (lastAt - 8))
+	expectEq(#summoned(state, boss), 8, "all alive on the route")
 end)
 
 test("PortalSummon: the cast record carries Info (distance, lane); the summons keep walking from there", function()
@@ -268,7 +268,7 @@ test("PortalSummon: the cast record carries Info (distance, lane); the summons k
 	expect(math.abs(cast.Target - AHEAD) < 0.01, "Target = the portal distance, ahead of the boss")
 	run(state, 10)
 	local mine = summoned(state, boss)
-	expectEq(#mine, 4, "alive")
+	expectEq(#mine, 8, "alive")
 	for _, e in mine do
 		expect(e.dist > AHEAD and e.dist < Layout.PathLength, "walked on from the boss: " .. e.dist)
 	end
@@ -285,7 +285,7 @@ test("PortalSummon: not counted toward the wave quota; the wave waits for them, 
 	expectEq(state.qi, 2, "queue index untouched")
 	expectEq(state.waveState, "Active", "the wave waits for the pending and living summons")
 	run(state, 9)
-	expectEq(#summoned(state, boss), 4, "all 4 were created although the boss died")
+	expectEq(#summoned(state, boss), 8, "all 8 were created although the boss died")
 	expectEq(state.waveState, "Active", "still active while they live")
 	local clearing = state.wave
 	for _, e in state.enemies do
@@ -354,8 +354,8 @@ test("PortalSummon: deterministic; each Duel lane summons on its own lane", func
 			expect(e.dist > (if e.seat == 1 then 19 else 39), "starts at its own boss: " .. e.seat .. " " .. e.dist)
 		end
 	end
-	expectEq(perLane[1], 4, "lane 1")
-	expectEq(perLane[2], 4, "lane 2")
+	expectEq(perLane[1], 8, "lane 1")
+	expectEq(perLane[2], 8, "lane 2")
 end)
 
 -- DiceShuffle ----------------------------------------------------------------------------------------------------------
