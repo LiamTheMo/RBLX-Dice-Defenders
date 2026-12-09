@@ -142,6 +142,8 @@ test("Onboarding: the funnel ends when the goal wave is reached", function()
 	fake()
 	expect(Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed), "the claim sends its step")
 	expect(Analytics.Onboarding(player, Analytics.Onboard.Spent), "the spending roll")
+	expect(Analytics.Onboarding(player, Analytics.Onboard.BagOpened), "the Bag")
+	expect(Analytics.Onboarding(player, Analytics.Onboard.Upgraded), "the level-up")
 	expect(Analytics.Onboarding(player, Analytics.Onboard.AgainStarted), "the second run")
 	expect(Analytics.Onboarding(player, Analytics.Onboard.Finished), "the goal wave sends the last step")
 	expectEq(calls[#calls].args[2], "Finished", "last step name")
@@ -242,9 +244,10 @@ test("Onboarding: one step per tutorial beat, in the order a player meets them",
 		"FirstMerge",
 		"FirstWaveCleared",
 		"RunEnded",
-		"BagOpened",
 		"QuestClaimed",
 		"Spent",
+		"BagOpened",
+		"Upgraded",
 		"AgainStarted",
 		"AgainHalfway",
 		"Finished",

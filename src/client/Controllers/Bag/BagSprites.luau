@@ -22,6 +22,8 @@ return {
 	IconCrown = { Image = "rbxassetid://115530210137734", Size = Vector2.new(266, 205), Ink = Rect.new(6, 5, 260, 199) },
 	Lock = { Image = "rbxassetid://97572278907033", Size = Vector2.new(116, 136), Ink = Rect.new(4, 4, 111, 132) },
 	Coins = { Image = "rbxassetid://107094953753317", Size = Vector2.new(137, 115), Ink = Rect.new(5, 4, 133, 111) },
+	MenuGlow = { Image = "rbxassetid://105166806777588", Size = Vector2.new(144, 144) }, -- the soft red glow around a menu frame (Assets/UI/MenuGlow.png)
+	EquippedCheck = { Image = "rbxassetid://137855963021526", Size = Vector2.new(256, 223) }, -- the green tick on an equipped die cell (Assets/UI/new/bag menu/Bag_EquippedCheck.png)
 	Check = { Image = "rbxassetid://84308256154435", Size = Vector2.new(138, 115), Ink = Rect.new(5, 5, 132, 109) },
 	Magnifier = { Image = "rbxassetid://100509891805364", Size = Vector2.new(105, 103), Ink = Rect.new(5, 5, 100, 98) },
 	SortArrows = {

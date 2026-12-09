@@ -138,8 +138,6 @@ function Dice.GetItems(meta, catalog)
 				Tint = if art(die.Id) == nil then info.Color else nil, -- elemental art keeps its own colours
 				TopTag = if equipped then "EQUIPPED" else nil,
 				TopTagStyle = "Equipped",
-				SubTag = string.upper(info.Rarity),
-				Footer = "Lv. " .. tostring(die.Level),
 				Count = "x" .. BagLogic.formatCount(spare), -- spare copies (the first copy unlocks the die)
 				Copies = spare,
 				LevelMax = rarityCap,

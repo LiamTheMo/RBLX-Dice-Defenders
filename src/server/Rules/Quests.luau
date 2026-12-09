@@ -66,7 +66,7 @@ local function status(profile, quest, day: number, week: number): (number, boole
 	end
 	if quest.Stat == "TutorialDone" then
 		local t = profile.Tutorial
-		local done = t == nil or not (t.Stage == "Run" or t.Stage == "Roll" or t.Stage == "Equip") -- open from the Quest stage on
+		local done = t == nil or not (t.Stage == "Run" or t.Stage == "Roll") -- open from the Quest stage on
 		return if done then 1 else 0, profile.Claimed[quest.Id] == true
 	end
 	local stat = profile[quest.Stat]

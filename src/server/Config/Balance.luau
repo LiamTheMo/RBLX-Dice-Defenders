@@ -91,6 +91,7 @@ Balance.ChallengeTiers = table.freeze({
 })
 Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
 Balance.VipGemBonus = 0.10 -- extra run gems for a VIP pass holder; additive with the friend bonus (together +25%)
+Balance.PremiumGemBonus = 0.10 -- extra run gems for a Roblox Premium member (player.MembershipType); additive with the others
 Balance.MaxRunWaves = 5000 -- anti-abuse cap on the waves a run may report (Quests.SettleRun)
 
 -- Kill MP (*tune*): the first band whose maxWave >= w; Brute pays x5, Boss x10.

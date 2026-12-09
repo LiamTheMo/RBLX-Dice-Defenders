@@ -61,8 +61,8 @@ Analytics.Reason = table.freeze((function()
 	return names
 end)())
 
--- The ONE funnel: Roblox's onboarding funnel, one step per beat of the guide (Rules/Tutorial stages Roll > Run > Equip >
--- Quest > Spend > Again). There are no recurring funnels. Numbers are stable history on the dashboard: append, never reorder.
+-- The ONE funnel: Roblox's onboarding funnel, one step per beat of the guide (Rules/Tutorial stages Roll > Run > Quest >
+-- Spend > Bag > Upgrade > Again). There are no recurring funnels. Numbers are stable history on the dashboard: append, never reorder.
 -- Every step is derived from server state, none from the client, and none is an engine lifecycle moment.
 local ONBOARDING = {
 	"Joined", -- the player loaded in mid-tutorial or new
@@ -73,9 +73,10 @@ local ONBOARDING = {
 	"FirstMerge", -- Run: the first merge, which starts the held first wave
 	"FirstWaveCleared", -- Run: the first wave was beaten
 	"RunEnded", -- Run: the guided run is over (Balance.Tutorial.EndWave waves)
-	"BagOpened", -- Equip stage: the player looked at a die in the Bag
 	"QuestClaimed", -- Quest stage: the First Steps reward was claimed
 	"Spent", -- Spend stage: the quest Gems were spent on a real roll
+	"BagOpened", -- Bag stage: the player looked at a die in the Bag
+	"Upgraded", -- Upgrade stage: a die was levelled up
 	"AgainStarted", -- Again stage: the second run (a normal Solo run with a goal wave) began
 	"AgainHalfway", -- Again: half of the goal wave (Balance.TutorialAgain.Wave) was reached
 	"Finished", -- Again: the goal wave was reached, the bonus chest paid, the tutorial is over

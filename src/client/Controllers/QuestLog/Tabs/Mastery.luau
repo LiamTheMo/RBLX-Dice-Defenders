@@ -40,7 +40,7 @@ function Mastery.slot(parent, m, s: number, cx: number, cy: number, z: number)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(cx, cy),
 		Size = UDim2.fromOffset(s, s),
-		BackgroundColor3 = Color3.fromRGB(35, 35, 37),
+		BackgroundColor3 = Color3.fromRGB(22, 22, 23),
 		Radius = 10,
 		ZIndex = z,
 	})

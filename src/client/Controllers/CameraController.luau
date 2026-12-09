@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local DropCutscene = require(script.Parent.Play.DropCutscene.DropCutscene)
 local LoadingScreen = require(script.Parent.LoadingScreen)
 local NetClient = require(script.Parent.NetClient)
 
@@ -102,7 +103,7 @@ local function apply()
 		-- phones zoom out a little so the boss and its HP bar clear the top info bar
 		camera.FieldOfView = view.FieldOfView * (if camera.ViewportSize.Y < PHONE_H then PHONE_ZOOM else 1)
 		camera.CFrame = CFrame.lookAt(view.Position, view.LookAt)
-	elseif camera.CameraType == Enum.CameraType.Scriptable and not LoadingScreen.Active then
+	elseif camera.CameraType == Enum.CameraType.Scriptable and not LoadingScreen.Active and not DropCutscene.IsActive() then -- the drop cutscene owns the camera (and its 35 degree FOV) while it runs
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = DEFAULT_FOV
 		local character = Players.LocalPlayer.Character

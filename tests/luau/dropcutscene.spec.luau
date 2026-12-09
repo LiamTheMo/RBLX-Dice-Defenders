@@ -97,6 +97,18 @@ test("every layer passes the emitter rules; events keep to six layers", function
 	end
 end)
 
+test("number sequences start at 0 and end at 1 (the engine rejects the whole event otherwise)", function()
+	eachLayer(function(id, e, layer)
+		for _, field in { "size", "transparency" } do
+			local seq = layer[field]
+			if type(seq) == "table" then
+				expectEq(seq[1][1], 0, id .. " " .. e.name .. " " .. field .. " starts at 0")
+				expectEq(seq[#seq][1], 1, id .. " " .. e.name .. " " .. field .. " ends at 1")
+			end
+		end
+	end)
+end)
+
 test("no white colour stop anywhere", function()
 	eachLayer(function(id, e, layer)
 		for _, key in layer.color do

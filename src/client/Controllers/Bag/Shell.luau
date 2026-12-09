@@ -397,17 +397,27 @@ function Shell:Fit()
 	self._fit()
 end
 
+-- Code-drawn tabs (reference): the selected one is an orange gradient pill, the rest are dark pills with a thin grey outline.
+local TAB_LOOK = {
+	Selected = { Color3.fromRGB(255, 200, 96), Color3.fromRGB(240, 150, 36), Color3.fromRGB(255, 226, 150) },
+	Idle = { Color3.fromRGB(34, 34, 40), Color3.fromRGB(23, 23, 28), Color3.fromRGB(60, 60, 67) },
+	Hover = { Color3.fromRGB(46, 46, 54), Color3.fromRGB(31, 31, 37), Color3.fromRGB(86, 86, 95) },
+	Pressed = { Color3.fromRGB(24, 24, 29), Color3.fromRGB(17, 17, 21), Color3.fromRGB(60, 60, 67) },
+	Disabled = { Color3.fromRGB(26, 26, 30), Color3.fromRGB(20, 20, 24), Color3.fromRGB(44, 44, 49) },
+}
+
 -- One tab's art: selected (underline) wins; else pressed / hover / normal. tab.Disabled uses the disabled art.
 function Shell:_skinTab(i: number)
 	local btn, def = self._tabButtons[i], self._tabs[i]
-	local key = if def.Disabled
-		then "TabDisabled"
-		elseif i == self._tab then "TabSelected"
-		elseif self._tabState[i] == "Pressed" then "TabPressed"
-		elseif self._tabState[i] == "Hover" then "TabHover"
-		else "Tab"
-	local h = self._tabH or TIER.Full.tabH
-	Parts.skinH(btn.Art, Shared[key], h) -- height = shown height: SliceScale = h / native h, nothing stretches vertically
+	local look = if def.Disabled
+		then TAB_LOOK.Disabled
+		elseif i == self._tab then TAB_LOOK.Selected
+		elseif self._tabState[i] == "Pressed" then TAB_LOOK.Pressed
+		elseif self._tabState[i] == "Hover" then TAB_LOOK.Hover
+		else TAB_LOOK.Idle
+	local art = btn.Art
+	art.UIGradient.Color = ColorSequence.new(look[1], look[2])
+	art.UIStroke.Color = look[3]
 end
 
 function Shell:_skinTabs()
@@ -431,14 +441,19 @@ function Shell:SetTabs(tabs)
 			Size = UDim2.fromOffset(254, 54),
 			ZIndex = Z + 4,
 		}, self.TabBar)
-		make("ImageLabel", {
+		local art = make("Frame", {
 			Name = "Art",
-			BackgroundTransparency = 1,
+			BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient carries the colour
+			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(254, 54),
 			ZIndex = Z + 4,
 		}, btn)
+		make("UICorner", { CornerRadius = UDim.new(0, 14) }, art)
+		make("UIGradient", { Rotation = 90 }, art)
+		local rim = make("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, art)
+		rim:SetAttribute("Rim", 2)
 		self._tabButtons[i] = btn
 		Parts.interact(btn, function(state)
 			self._tabState[i] = state

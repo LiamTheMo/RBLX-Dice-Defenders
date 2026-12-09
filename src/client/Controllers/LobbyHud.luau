@@ -3,9 +3,7 @@
 -- LobbyHud.build(parent, { open = (panel, tab?) -> (), toast = (text) -> () }) -> hud; hud:SetGold(n), hud:SetGems(n), hud:SetXp(level, into, need),
 -- hud:SetDeck(ids), hud:SetBagMode(on, menu), hud:GetBagInsets().
 
-local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local LevelUpFx = require(script.Parent.LevelUpFx)
@@ -14,8 +12,8 @@ local Sprites = require(script.Parent.Sprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
-local RankSprites = require(script.Parent.RankSprites)
-local RatingLogic = require(script.Parent.RatingLogic)
+local RarityCell = require(script.Parent.RarityCell)
+local Parts = require(script.Parent.Bag.Parts) -- RarityColor: the Bag's rarity palette
 
 local make = UiKit.make
 local FONT = Enum.Font.FredokaOne
@@ -47,16 +45,13 @@ local QUESTS_POS = { 1595, 491.5 } -- centre x, y (y at 941 tall)
 local GEAR_RIGHT, GEAR_Y = 64.5, 51 -- gear centre: from the right edge / the top
 local HIT = 95 -- touch box of every tile (>= 44 real px down to the 0.5 phone floor)
 
--- Profile block (top left; profile/mockup.png, design px): avatar ring, Lv bar with the XP track, DR bar with the rank emblem.
-local TRACK_X, TRACK_Y, TRACK_W, TRACK_H = 243, 44, 199, 24
-
 -- Closed / menu open: coin row centre and slot centre as distance above the bottom edge, slot width, slot pitch.
 -- Closed uses the menu-open look too, so the bottom row never shifts when a menu opens.
-local OPEN = { row = 154.5, deck = 71, slot = 104, pitch = 112 }
+local OPEN = { row = 182, deck = 84, slot = 100, pitch = 116 } -- 26 px higher than the old look: the XP bar runs along the bottom edge
 local CLOSED = OPEN
 -- The Shell window (1112x666) sits at y 86..752 at 941 tall: its region ends 103 design px above the bottom.
 local WINDOW_BOTTOM_GAP, WINDOW_LEFT = 103, 274
-local PROFILE_GAP = 6 -- real px between Roblox's top bar (menu / chat buttons) and the profile block under it
+local XP_W, XP_H, XP_GAP = 500, 12, 8 -- about the hotbar width; thin, as in the reference -- the XP bar along the bottom edge (design px): width, height, gap under it
 
 local LobbyHud = {}
 LobbyHud.__index = LobbyHud
@@ -125,12 +120,13 @@ local function artButton(parent, o)
 end
 
 -- Coin / gem box: icon over a dark pill that starts at the icon's centre; the pill grows with the number.
-local function counter(parent, order, name, icon, iconSize: Vector2)
+-- palette = { top, bottom, glow }: the number is a vertical gradient with a faint glow of the same hue (no background frame).
+local function counter(parent, order, name, icon, iconSize: Vector2, palette)
 	local box = make("Frame", {
 		Name = name,
 		BackgroundTransparency = 1,
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 44),
+		Size = UDim2.fromOffset(0, 34),
 		LayoutOrder = order,
 		ZIndex = 2,
 	}, parent)
@@ -152,22 +148,50 @@ local function counter(parent, order, name, icon, iconSize: Vector2)
 	local pill = make("Frame", {
 		Name = "Pill",
 		BackgroundColor3 = PILL,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 40),
+		Size = UDim2.fromOffset(0, 32),
 		LayoutOrder = 2,
 		ZIndex = 3,
 	}, box)
 	corner(pill, UDim.new(0.5, 0))
-	make("UIPadding", { PaddingLeft = UDim.new(0, iconSize.X / 2 + 19), PaddingRight = UDim.new(0, 22) }, pill)
-	return text({
+	make("UIPadding", { PaddingLeft = UDim.new(0, iconSize.X / 2 + 12), PaddingRight = UDim.new(0, 16) }, pill)
+	local pad = iconSize.X / 2 + 12
+	local function halo(label: string, col: Color3, tr: number, pos: UDim2, dim: UDim2, z: number) -- soft glow image (RarityCell.glow's art)
+		local g = RarityCell.glow(pill, col, 0, z)
+		g.Name, g.ImageTransparency, g.AnchorPoint, g.Position, g.Size = label, tr, Vector2.new(0.5, 0.5), pos, dim
+	end
+	halo("IconGlow", palette[3], 0.35, UDim2.new(0, -pad, 0.5, 0), UDim2.fromOffset(iconSize.X + 30, iconSize.Y + 30), 3) -- the icon's colour
+	halo("TextGlow", Color3.new(0, 0, 0), 0.3, UDim2.fromScale(0.5, 0.5), UDim2.new(1, 34, 0, 52), 4) -- black, for contrast behind the number
+	local value = text({
 		Name = "Value",
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 40),
-		TextSize = 31, -- FredokaOne renders ~0.7 of its nominal size: 31 gives the mockup width (~81 px for "12,480")
+		Size = UDim2.fromOffset(0, 32),
+		TextSize = 25, -- FredokaOne renders ~0.7 of its nominal size
 		ZIndex = 5,
 	}, pill)
+	make("UIGradient", { Color = ColorSequence.new(palette[1], palette[2]), Rotation = 90 }, value)
+	make("UIStroke", { Color = palette[3], Thickness = 5, Transparency = 0.72, LineJoinMode = Enum.LineJoinMode.Round }, value) -- the glow
+	local reach = iconSize.X / 2 + 12 -- the line starts under the icon and runs to the end of the number
+	local line = make("Frame", { -- thin underline in the number's colours, fading out to the right (reference)
+		Name = "Underline",
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, -reach, 1, 5),
+		Size = UDim2.new(1, reach, 0, 3),
+		ZIndex = 4,
+	}, value)
+	corner(line, UDim.new(0.5, 0))
+	make("UIGradient", {
+		Color = ColorSequence.new(palette[3], palette[2]),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.6, 0.15),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, line)
+	return value
 end
 
 function LobbyHud.build(parent, cb)
@@ -195,19 +219,12 @@ function LobbyHud.build(parent, cb)
 		end
 		uiScale.Scale = s
 		hud.Size = UDim2.fromScale(1 / s, 1 / s)
-		if self.XpBar then
-			-- The gui draws under Roblox's top bar: the profile block sits right below its buttons (the ring starts 20 design px down).
-			local bar = GuiService:GetGuiInset().Y
-			self.XpBar.Position = UDim2.fromOffset(0, math.max(0, (bar + PROFILE_GAP) / s - 20))
-		end
 		if self.BagOn then
 			self:SetBagMode(true, self.BagMenu) -- re-apply the phone rule after a resize/rotation
 		end
 	end
 	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 	parent:GetAttributeChangedSignal("EmulateSize"):Connect(rescale)
-	-- Roblox reports the top bar inset (58 px) only once its core UI is up, after this runs: place the profile block again then.
-	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(rescale) -- lives as long as the HUD (one per session)
 	-- Registered before any menu Shell, so the insets they read are already rescaled.
 	hud.Destroying:Connect(SettingsLogic.onChanged(function(id)
 		if id == "uiScale" then
@@ -261,6 +278,43 @@ function LobbyHud.build(parent, cb)
 		end,
 	})
 	buttons.Quests, buttons.Settings = quests, gear
+	-- Starter Pack promo under the Quests tile: a gold pill that opens the Shop's Featured tab while the pack is unbought
+	-- (SetStarterOffer shows it; Lobby decides when).
+	local promo = make("TextButton", {
+		Name = "StarterPromo",
+		BackgroundColor3 = Color3.fromRGB(255, 196, 40),
+		AutoButtonColor = false,
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, QUESTS_POS[1] - DESIGN.X, 0.5, QUESTS_POS[2] - DESIGN.Y / 2 + 118),
+		Size = UDim2.fromOffset(150, 64),
+		Visible = false,
+	}, hud)
+	corner(promo, UDim.new(0, 14))
+	make("UIStroke", { Color = Color3.fromRGB(120, 60, 10), Thickness = 3 }, promo)
+	make("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 226, 90), Color3.fromRGB(255, 150, 30)),
+		Rotation = 90,
+	}, promo)
+	text({
+		Text = "STARTER PACK",
+		TextSize = 22,
+		Position = UDim2.fromOffset(0, 6),
+		Size = UDim2.new(1, 0, 0, 26),
+		ZIndex = 3,
+	}, promo)
+	text({
+		Text = "10K GEMS +",
+		TextSize = 19,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Position = UDim2.fromOffset(0, 33),
+		Size = UDim2.new(1, 0, 0, 24),
+		ZIndex = 3,
+	}, promo)
+	promo.Activated:Connect(function()
+		open("Shop")
+	end)
+	self.StarterPromo = promo
 	self.Buttons, self.Gear, self.Quests = buttons, gear, quests
 	-- Red count of finished quests on the Quests tile's top left corner (hidden at 0); a child of the hit box, so hover scale skips it.
 	local badge = make("Frame", {
@@ -277,157 +331,59 @@ function LobbyHud.build(parent, cb)
 	self.QuestBadge = badge
 	self.QuestBadgeLabel = text({ Size = UDim2.fromScale(1, 1), Text = "", TextSize = 20, ZIndex = 7 }, badge)
 
-	-- Profile block (top left), laid out from profile/mockup.png in design px: the ring overlaps the left end of two angled bars
-	-- (Lv + XP on top, DR below). The bars are 9-sliced so their angled end keeps its shape; the XP pill is drawn natively
-	-- (dark pill, silver rim, purple fill) like the other HUD fields. One hit box opens Profile.
-	local xp = make("Frame", {
+	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
+	-- One hit box opens Profile. XpBar is also where XP reward icons fly to.
+	local xp = make("TextButton", {
 		Name = "XpBar",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.fromOffset(500, 150),
-	}, hud)
-	self.XpBar = xp
-	rescale() -- places the profile block now that it exists
-	local profileHit = make("TextButton", {
-		Name = "ProfileHit",
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Color3.fromRGB(28, 28, 32),
 		Text = "",
 		AutoButtonColor = false,
-		Position = UDim2.fromOffset(27, 20),
-		Size = UDim2.fromOffset(460, 126),
-		ZIndex = 1,
-	}, xp)
-	profileHit.Activated:Connect(function()
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -XP_GAP),
+		Size = UDim2.fromOffset(XP_W, XP_H),
+		ZIndex = 2,
+	}, hud)
+	corner(xp, UDim.new(0.5, 0))
+	make("UIStroke", { Color = Color3.fromRGB(8, 8, 10), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, xp) -- the thick black outline
+	make("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2) }, xp)
+	xp.Activated:Connect(function()
 		open("Profile")
 	end)
-	-- Uploaded sprites (Sprites.Profile). Each bar keeps its sprite's proportions (no stretching): sized by height, pinned to the
-	-- right tip, and a clip frame hides what lies left of `left`; both bars run under the avatar.
-	local P = Sprites.Profile
-	local function bar(name, image, srcW, srcH, left, tipX, y, h, wide)
-		local w = wide or math.floor(srcW / srcH * h + 0.5)
-		local clip = make("Frame", {
-			Name = name,
-			BackgroundTransparency = 1,
-			ClipsDescendants = true,
-			Position = UDim2.fromOffset(left, y),
-			Size = UDim2.fromOffset(tipX - left, h),
-			ZIndex = 2,
-		}, xp)
-		make("ImageLabel", {
-			Name = "Art",
-			BackgroundTransparency = 1,
-			Image = image,
-			Position = UDim2.fromOffset(tipX - left - w, 0),
-			Size = UDim2.fromOffset(w, h),
-			ZIndex = 2,
-		}, clip)
-	end
-	bar("LvBar", P.BarLv, 1124, 117, 100, 486, 30, 53)
-	bar("DrBar", P.BarDR, 504, 107, 104, 372, 85, 52, 268) -- starts inside the ring (its lower-left corner used to poke out); 268 wide is 9% over native
-	local avatar = make("Frame", {
-		Name = "Avatar",
-		BackgroundColor3 = Color3.fromRGB(58, 140, 220),
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(37, 31),
-		Size = UDim2.fromOffset(101, 101),
-		ZIndex = 3,
-	}, xp)
-	corner(avatar, UDim.new(0.5, 0))
-	local head = make("ImageLabel", {
-		Name = "Head",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 3,
-	}, avatar)
-	corner(head, UDim.new(0.5, 0)) -- the image itself is rounded: a frame's ClipsDescendants only clips to its rectangle
-	task.spawn(function()
-		local ok, content = pcall(function()
-			return Players:GetUserThumbnailAsync(
-				Players.LocalPlayer.UserId,
-				Enum.ThumbnailType.AvatarBust,
-				Enum.ThumbnailSize.Size150x150
-			)
-		end)
-		if ok and head.Parent then
-			head.Image = content
-		end
-	end)
-	make("ImageLabel", {
-		Name = "Ring",
-		BackgroundTransparency = 1,
-		Image = P.Ring,
-		Position = UDim2.fromOffset(27, 20),
-		Size = UDim2.fromOffset(121, 124),
-		ZIndex = 4,
-	}, xp)
-	self.LvlLabel = text({
-		Name = "LvlLabel",
-		Text = "Lv. \u{2014}",
-		TextSize = 28,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(165, 30),
-		Size = UDim2.fromOffset(78, 50),
-		ZIndex = 5,
-	}, xp)
-	local outline = make("Frame", { -- thin dark line outside the rim, as on the Roll rows
-		Name = "XpOutline",
-		BackgroundColor3 = Color3.fromRGB(22, 21, 28),
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(TRACK_X - 2, TRACK_Y - 2),
-		Size = UDim2.fromOffset(TRACK_W + 4, TRACK_H + 4),
-		ZIndex = 2,
-	}, xp)
-	corner(outline, UDim.new(0.5, 0))
-	local track = make("Frame", {
-		Name = "XpTrack",
-		BackgroundColor3 = Color3.fromRGB(22, 22, 30),
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(TRACK_X, TRACK_Y),
-		Size = UDim2.fromOffset(TRACK_W, TRACK_H),
-		ZIndex = 3,
-	}, xp)
-	corner(track, UDim.new(0.5, 0))
-	make("UIStroke", { Color = Color3.fromRGB(205, 150, 255), Thickness = 2.6 }, track) -- the Roll menu's Epic row: bright lilac rim round a deep violet body
+	self.XpBar = xp
+	-- The fill is a pill with a round right end; below one cap's width it stays a circle instead of squashing.
 	self.XpFill = make("Frame", {
 		Name = "Fill",
 		BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient below carries the colour
 		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(TRACK_H, TRACK_H),
+		Size = UDim2.fromScale(0, 1),
 		Visible = false,
-		ZIndex = 4,
-	}, track)
+		ZIndex = 3,
+	}, xp)
 	corner(self.XpFill, UDim.new(0.5, 0))
+	make("UISizeConstraint", { MinSize = Vector2.new(XP_H - 4, 0) }, self.XpFill)
 	make("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(125, 6, 240), Color3.fromRGB(93, 2, 212)), -- Roll's Epic row top / bottom
+		Color = ColorSequence.new(Color3.fromRGB(255, 226, 90), Color3.fromRGB(255, 130, 20)),
 		Rotation = 90,
 	}, self.XpFill)
+	for i = 1, 3 do -- the segment dividers
+		make("Frame", {
+			Name = "Tick",
+			BackgroundColor3 = Color3.fromRGB(8, 8, 10),
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(i / 4, 0),
+			Size = UDim2.new(0, 2, 1, 0),
+			ZIndex = 4,
+		}, xp)
+	end
 	self.XpLabel = text({
 		Name = "XpLabel",
-		Text = "\u{2014} / \u{2014} XP",
-		TextSize = 17,
-		StrokeColor = Color3.fromRGB(40, 12, 70),
+		Text = "LVL \u{2014}",
+		TextSize = 26, -- bigger than the bar: the text overflows it, outlined (reference)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 6,
-	}, track)
-	self.RankIcon = make("ImageLabel", {
-		Name = "RankIcon",
-		BackgroundTransparency = 1,
-		ScaleType = Enum.ScaleType.Fit,
-		Position = UDim2.fromOffset(160, 88),
-		Size = UDim2.fromOffset(44, 46),
-		ZIndex = 4,
-	}, xp)
-	self.DrLabel = text({
-		Name = "DrLabel",
-		Text = "0 DR",
-		TextSize = 28,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(214, 86),
-		Size = UDim2.fromOffset(150, 49),
-		ZIndex = 5,
 	}, xp)
 	self.XpFraction = 0 -- until the first Meta (SetXp): 0 fill (hidden)
-	self:SetRating(nil)
 
 	-- Coin / gem row (bottom centre): one hit box opens Profile.
 	local currencies = make("TextButton", {
@@ -451,11 +407,41 @@ function LobbyHud.build(parent, cb)
 		open("Profile")
 	end)
 	self.Currencies = currencies
-	self.GoldLabel = counter(currencies, 1, "Gold", Sprites.Coin, Vector2.new(57, 59))
-	self.GemLabel = counter(currencies, 2, "Gems", Sprites.Gem, Vector2.new(63, 61))
+	self.GoldLabel = counter(currencies, 1, "Gold", Sprites.Coin, Vector2.new(42, 43), {
+		Color3.fromRGB(255, 244, 140),
+		Color3.fromRGB(255, 170, 30),
+		Color3.fromRGB(255, 190, 60),
+	})
+	self.GemLabel = counter(currencies, 2, "Gems", Sprites.Gem, Vector2.new(42, 41), {
+		Color3.fromRGB(206, 150, 255),
+		Color3.fromRGB(150, 70, 235),
+		Color3.fromRGB(176, 100, 255),
+	})
 	self.GemLabel.Text = "\u{2014}" -- until the first Meta (SetGems)
+	-- Gem bonus tag (Premium / VIP): "+N%" on the pill's top right, hidden until Meta says there is one (SetGemBonus).
+	self.GemBonusTag = text({
+		Name = "GemBonus",
+		Text = "",
+		TextSize = 20,
+		TextColor3 = Color3.fromRGB(120, 255, 130),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -2, 0, 4),
+		Size = UDim2.fromOffset(60, 22),
+		Visible = false,
+		ZIndex = 8,
+	}, self.GemLabel.Parent.Parent:FindFirstChild("Icon")) -- the gem icon: the tag sits on its top right
 	self.GoldLabel.Text = formatGold(0)
 	-- The numbers scroll to the server value (RewardFx drives the climb while icons fly in; spending drops fast).
+	-- Hotbar stripes: every filled cell's gradients slide one stripe per 1.3 s (cols set by SetDeck).
+	RunService.Heartbeat:Connect(function()
+		local t = os.clock() / RarityCell.Period
+		for _, fx in self.SlotFx or {} do
+			if fx.Tint.Visible and fx.Fill then
+				fx.Gradient.Color = RarityCell.stripes(fx.Fill[1], fx.Fill[2], t + fx.Phase)
+				fx.StrokeGradient.Color = RarityCell.stripes(fx.Rim[1], fx.Rim[2], t + fx.Phase)
+			end
+		end
+	end)
 	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Xp = Scroller.new(0.002) }
 	self._lastShown = {}
 	RunService.Heartbeat:Connect(function(dt)
@@ -509,6 +495,63 @@ function LobbyHud.build(parent, cb)
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 4,
 		}, body)
+		-- Rarity look of the equipped die (SetDeck): a rim (bright pair of the rarity colour) with the cell (dark pair) inset in it. Both are
+		-- plain 45 deg gradients whose stripes (two shades trading places) the Heartbeat below slides top left to bottom right,
+		-- by rewriting the colours with a moving phase: it loops with no seam and nothing is rotated or clipped.
+		local glow = RarityCell.glow(body, Color3.new(1, 1, 1), 0, 3)
+		glow.Visible = false
+		local rim = make("Frame", {
+			Name = "RarityRim",
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			Visible = false,
+			ZIndex = 4,
+		}, body)
+		corner(rim, UDim.new(0, 16))
+		local rimGradient = make("UIGradient", { Rotation = 45 }, rim)
+		local tint = make("Frame", {
+			Name = "RarityTint",
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -8, 1, -8), -- 4 px rim
+			ZIndex = 5,
+		}, rim)
+		corner(tint, UDim.new(0, 12))
+		local tintGradient = make("UIGradient", { Rotation = 45 }, tint)
+		local pattern = make("ImageLabel", { -- asanoha star pattern (ChatGPT-made, white lines): the reference cells carry one
+			Name = "Pattern",
+			BackgroundTransparency = 1,
+			Image = RarityCell.PatternImage,
+			ImageTransparency = 0.72,
+			ScaleType = Enum.ScaleType.Stretch,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 6,
+		}, tint)
+		corner(pattern, UDim.new(0, 12))
+		self.SlotFx = self.SlotFx or {}
+		self.SlotFx[i] = {
+			Frame = frame,
+			Tint = rim,
+			Glow = glow,
+			Gradient = tintGradient,
+			StrokeGradient = rimGradient,
+			Phase = i * 0.2,
+		}
+		local level = text({ -- the die's mastery level, top left of the cell
+			Name = "DieLevel",
+			Text = "",
+			RichText = true,
+			TextSize = 22, -- the Bag cell's level: same size and place
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(10, 4),
+			Size = UDim2.fromOffset(90, 26),
+			Visible = false,
+			ZIndex = 9,
+		}, body)
+		self.SlotFx[i].Level = level
 		local plus = make("ImageLabel", {
 			Name = "Plus",
 			BackgroundTransparency = 1,
@@ -528,7 +571,7 @@ function LobbyHud.build(parent, cb)
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(0.74, 0.74),
 			Visible = false,
-			ZIndex = 5,
+			ZIndex = 8 -- above the cell pattern (6),
 		}, body)
 		slot:SetAttribute("Empty", true)
 		slot:SetAttribute("Loading", true)
@@ -729,8 +772,8 @@ end
 -- Purple fill = the fraction of the track (0 = hidden; at least a round cap wide).
 function LobbyHud:_layoutXp()
 	local f = self.XpFraction
-	self.XpFill.Size = UDim2.fromOffset(math.max(TRACK_H, math.floor(f * TRACK_W + 0.5)), TRACK_H)
 	self.XpFill.Visible = f > 0
+	self.XpFill.Size = UDim2.fromScale(f, 1)
 end
 
 -- A menu open: the coin row and the slots move down and the slots shrink (mockups). Phones: the menu takes that strip, so the coin row and slots hide
@@ -741,6 +784,7 @@ function LobbyHud:SetBagMode(on: boolean, menu: string?)
 	self:_layoutBottom(if on then OPEN else CLOSED)
 	self.Currencies.Visible = not (on and phone)
 	self.DeckBar.Visible = not (on and phone)
+	self.XpBar.Visible = not (on and phone)
 end
 
 -- Real px (Root space) the menu window must stay clear of: icon columns on the left (the window overlaps column 2's edge as
@@ -782,6 +826,17 @@ function LobbyHud:SetQuestBadge(n: number)
 		self.QuestBadgeLabel.Text = if n > 99 then "99+" else tostring(n)
 		self.QuestBadge.Size = UDim2.fromOffset(if n > 9 then 40 else 30, 30)
 	end
+end
+
+-- `bonus` = Meta.GemBonus { Total, Sources }: the percent extra run gems earned (Roblox Premium, VIP); hidden at 0 or nil.
+function LobbyHud:SetGemBonus(bonus: any)
+	local total = if type(bonus) == "table" and type(bonus.Total) == "number" then bonus.Total else 0
+	self.GemBonusTag.Visible = total > 0
+	self.GemBonusTag.Text = `+{total}%`
+end
+
+function LobbyHud:SetStarterOffer(show: boolean)
+	self.StarterPromo.Visible = show
 end
 
 function LobbyHud:SetGems(gems: number?)
@@ -848,9 +903,8 @@ function LobbyHud:_paintXp(p: number)
 	end
 	local need = (self.XpNeeds and self.XpNeeds[level]) or self.XpNeed or 0
 	self.XpLabel.Text = if maxed
-		then "MAX"
-		else ("%s / %s XP"):format(formatGold(math.floor(frac * need + 0.5)), formatGold(need))
-	self.LvlLabel.Text = "Lv. " .. tostring(level)
+		then ("LVL %d (MAX)"):format(level)
+		else ("LVL %d (%s/%s XP)"):format(level, formatGold(math.floor(frac * need + 0.5)), formatGold(need))
 	self.XpFraction = math.clamp(frac, 0, 1)
 	self:_layoutXp()
 	if self._lastLevel and level > self._lastLevel then
@@ -859,24 +913,48 @@ function LobbyHud:_paintXp(p: number)
 	self._lastLevel = level
 end
 
--- Meta.Rating (raw snapshot, or nil): the DR and the rank tier emblem ("Bronze" + Tier 1..3, RankSprites).
-function LobbyHud:SetRating(rating)
-	local v = RatingLogic.rating(rating)
-	local emblem = RankSprites[(if v then v.Rank else "Bronze") .. (if v then v.Tier else 1)]
-	self.RankIcon.Image = emblem.Image
-	self.DrLabel.Text = `{formatGold(if v then v.DR else 0)} DR`
-end
+-- Meta.Rating: the profile block that showed the DR and rank emblem is gone from the lobby HUD (the Profile menu has them).
+function LobbyHud:SetRating(_rating) end
 
 -- ids: array of up to 5 die ids. Dice with art use it; others show Icon.Roll tinted by their Display colour; no id = the "+" slot.
-function LobbyHud:SetDeck(ids)
+-- levels = { [dieId] = mastery level } (Meta.Mastery); omitted: the last ones stay.
+function LobbyHud:SetDeck(ids, levels)
+	self.DieLevels = levels or self.DieLevels or {}
 	for i, icon in self.Slots do
 		local id = ids and ids[i]
 		local slot = self.SlotParts[i]
 		slot:SetAttribute("Loading", nil)
 		slot:SetAttribute("Empty", not id)
+		local fx = self.SlotFx[i]
 		if not id then
 			icon.Visible = false
+			local grey, black = Color3.fromRGB(150, 150, 165), Color3.new(0, 0, 0) -- an empty cell: the same new cell, neutral grey, no shine
+			fx.Tint.Visible = true
+			fx.Glow.Visible = false
+			fx.Frame.Visible = false
+			fx.Fill = nil -- static: the Heartbeat leaves it alone
+			fx.Gradient.Color = ColorSequence.new(grey:Lerp(black, 0.55), grey:Lerp(black, 0.8))
+			fx.StrokeGradient.Color = ColorSequence.new(grey)
+			fx.Level.Visible = false
 		else
+			local rarity = Display.Dice[id] and Display.Dice[id].Rarity
+			local col = Parts.RarityColor[rarity or ""]
+			fx.Tint.Visible = col ~= nil
+			fx.Glow.Visible = col ~= nil
+			if col then
+				fx.Glow.ImageColor3 = col
+			end
+			fx.Frame.Visible = col == nil -- the grey sprite frame only shows where there is no rarity look
+			if col then
+				-- two shades of the rarity trading places (fill darker, rim brighter), never white
+				local pal = RarityCell.palette(col)
+				fx.Fill, fx.Rim = pal.Fill, pal.Rim
+			else
+				fx.Fill = nil
+			end
+			local lv = self.DieLevels[id]
+			fx.Level.Visible = lv ~= nil
+			fx.Level.Text = if lv then `Lvl <font color="#FFC72E">{lv}</font>` else ""
 			local art = Sprites.DieArt[id]
 			local mapped = art and Sprites.Dice[art]
 			if mapped == "" then

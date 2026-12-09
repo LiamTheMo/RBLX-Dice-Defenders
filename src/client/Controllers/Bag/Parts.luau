@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local UiKit = require(script.Parent.Parent.UiKit)
 local Sprites = require(script.Parent.BagSprites)
 local Chrome = require(script.Parent.Chrome)
+local RarityCell = require(script.Parent.Parent.RarityCell)
 local Shared = require(script.Parent.Parent.SharedSprites)
 
 local make = UiKit.make
@@ -249,21 +250,37 @@ end
 
 -- Buttons: one style for every action. Disabled still fires Activated (the controller toasts the hint).
 -- Shared pill art (approved exception X2: horizontal 3-slice, SliceScale = height / native height). Gold has no shared pill: it keeps the Bag art.
-local BTN = {
-	Green = Shared.PillGreen,
-	Red = Shared.PillRed,
-	Gold = Shared.PillGrey, -- legacy name: the shared grey pill
-	Purple = Shared.PillPurple,
-	Yellow = Shared.PillYellow,
-	Grey = Shared.PillGrey,
-}
 local PRESS_TINT = Color3.new(0.82, 0.82, 0.86)
+-- Code-drawn buttons (the new look): a vertical colour gradient pill with a lighter rim, instead of the pill sprites.
+local BTN_LOOK = {
+	Green = { Color3.fromRGB(122, 232, 80), Color3.fromRGB(52, 158, 40), Color3.fromRGB(196, 255, 160) },
+	Red = { Color3.fromRGB(255, 96, 96), Color3.fromRGB(196, 28, 44), Color3.fromRGB(255, 170, 170) },
+	Purple = { Color3.fromRGB(176, 100, 255), Color3.fromRGB(108, 38, 198), Color3.fromRGB(214, 178, 255) },
+	Yellow = { Color3.fromRGB(255, 216, 74), Color3.fromRGB(240, 150, 20), Color3.fromRGB(255, 238, 160) },
+	Grey = { Color3.fromRGB(92, 92, 102), Color3.fromRGB(54, 54, 62), Color3.fromRGB(140, 140, 150) },
+}
+BTN_LOOK.Gold = BTN_LOOK.Grey -- legacy name: the shared grey pill
+
+local function paintButton(btn, style: string)
+	local look = BTN_LOOK[style] or BTN_LOOK.Green
+	local face = btn:FindFirstChild("Face")
+	if not face then
+		btn.Image = ""
+		face = make("Frame", { Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, btn)
+		face.ZIndex = math.max(0, (btn:FindFirstChild("Label") and btn.Label.ZIndex or btn.ZIndex) - 1)
+		make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, face)
+		make("UIGradient", { Rotation = 90 }, face)
+		Chrome.stroke(face, look[3], 3)
+	end
+	face.UIGradient.Color = ColorSequence.new(look[1], look[2])
+	face.UIStroke.Color = look[3]
+end
 local refreshers = setmetatable({}, { __mode = "k" })
 
 function Parts.setButton(btn, o)
 	local label = btn.Label
 	if o.Style then
-		Parts.skinH(btn, BTN[o.Style] or Shared.PillGreen, btn.Size.Y.Offset)
+		paintButton(btn, o.Style)
 	end
 	local k = btn:GetAttribute("SliceK") -- action rows: corner scale independent of the height
 	if k then
@@ -318,9 +335,10 @@ function Parts.button(parent, o)
 	end)
 	refreshers[btn] = Parts.interact(btn, function(state)
 		local on = btn:GetAttribute("Enabled") ~= false
-		dimImage(btn, on)
-		if on and state == "Pressed" then
-			btn.ImageColor3 = PRESS_TINT -- normal / hover / pressed (tint) / disabled (dim)
+		local face = btn:FindFirstChild("Face")
+		if face then -- normal / hover / pressed (tint) / disabled (dim)
+			face.BackgroundColor3 = if not on then DISABLED_TINT elseif state == "Pressed" then PRESS_TINT else WHITE
+			face.BackgroundTransparency = if on then 0 else DISABLED_FADE
 		end
 		local ic = btn:FindFirstChild("Icon")
 		if ic then
@@ -353,7 +371,7 @@ local function disconnectAll(conns)
 end
 
 -- Code-drawn field body for any ImageLabel / ImageButton (plan D1; colours sampled from the mockups): fill, rim, round corners.
-local FIELD_FILL, FIELD_RIM = Color3.fromRGB(36, 36, 39), Color3.fromRGB(143, 139, 146)
+local FIELD_FILL, FIELD_RIM = Color3.fromRGB(22, 22, 24), Color3.fromRGB(72, 70, 73)
 local function skinField(inst, radius: number?)
 	inst.Image = ""
 	inst.BackgroundTransparency = 0
@@ -732,20 +750,22 @@ local GRID_FADE = 14 -- edge fade (design px)
 local MIN_CARD_W = 96
 -- Per-tab grid from the references (ink px): columns, rows (card height follows the slot), gaps, side margin.
 -- aspect (w/h) only drives the Compact tier. Dice 5x2 (also the Cosmetics cards), Items 5x3 (also the Materials cells).
+local function cellLook(k: string): boolean -- the Dice tab's cell look (rarity cell, glow, name bottom right) on these tabs
+	return k == "Dice" or k == "Items" or k == "Cosmetics"
+end
 local GRIDS = {
 	Dice = {
 		cols = 5,
-		rows = 2,
+		rows = 3, -- squarer cells: no rarity pill (the colours show it)
 		aspect = 0.73,
-		gx = 8,
-		gy = 10,
+		gx = 18,
+		gy = 18,
 		side = 22,
-		icon = 0.68,
-		iconY = 0.375,
+		icon = 0.6,
+		iconY = 0.5,
 		maxW = 139,
 		ratio = 201 / 139, -- card height / width at the reference size: short windows show a partial row, never a squashed card
 	},
-	Items = { cols = 5, rows = 3, aspect = 0.98, gx = 8, gy = 12, side = 20, icon = 0.8, iconY = 0.53, ratio = 1.17 },
 	Materials = {
 		cols = 4,
 		rows = 3,
@@ -757,23 +777,13 @@ local GRIDS = {
 		iconY = 0.53,
 		ratio = 0.86,
 	},
-	Cosmetics = {
-		cols = 4,
-		rows = 3,
-		aspect = 0.98,
-		gx = 8,
-		gy = 12,
-		side = 20,
-		icon = 0.62,
-		iconY = 0.42,
-		ratio = 0.9,
-	},
 }
+GRIDS.Items, GRIDS.Cosmetics = GRIDS.Dice, GRIDS.Dice -- same cells as the Dice tab
 local CARD_M = 5 -- card sprite transparent margin (both sides) at SliceScale 0.5: box = visible card + 5
 local DICE_EXTRA = 101 -- Dice grid slot height gained over the old strip layout (350): the framed grid is contentH - 62 tall (Shell)
 local GLOW_X, GLOW_Y = 16, 4 -- the CanvasGroup/scroll window extends this far past the cards so the selected glow is never clipped
 local FULL_L, FULL_R = 0, 14 -- Full grid: the slot matches the loadout strip, so card ink starts at its left rim; the right 14 px hold the 6 px scrollbar
-local BOT, TOP = 4, 10 -- Full: first row starts TOP below the toolbar; visible rows end BOT above the slot bottom
+local BOT, TOP = 4, 13 -- Full: first row starts TOP below the toolbar; visible rows end BOT above the slot bottom
 
 -- Styled scrollbar: ScrollTrack + ScrollThumb under `root`, driven by `scroll` (hide its native bar). api.Layout(visibleH, barW,
 -- rightInset) sizes the track (barW x visibleH, rightInset px from root's right edge, top 0), re-skins both pieces and refreshes the
@@ -903,6 +913,10 @@ function Parts.Grid(parent)
 			return math.max(1, math.floor(n * sc + 0.5))
 		end
 		local card = img(scroll, { Name = "Card_" .. item.Id, LayoutOrder = order }, "ImageButton")
+		local glowCol = Parts.RarityColor[item.Rarity or ""]
+		if cellLook(kind) and glowCol and not item.Locked then
+			RarityCell.glow(card, glowCol, cellM / 2, card.ZIndex)
+		end
 		-- Code-drawn card face (plan D1): tinted by rarity on every tab (background and rim), rim 3 px.
 		local face = img(card, {
 			Name = "Face",
@@ -911,27 +925,33 @@ function Parts.Grid(parent)
 			ZIndex = card.ZIndex,
 		}, "Frame")
 		local tone = PILL[item.Rarity] or PILL.Common
-		local base = if tinted then tone:Lerp(Color3.new(0, 0, 0), 0.7) else Color3.fromRGB(47, 47, 53)
+		local base = if tinted then tone:Lerp(Color3.new(0, 0, 0), 0.7) else Color3.fromRGB(29, 29, 33)
 		face.BackgroundTransparency, face.BackgroundColor3 = 0, WHITE
 		make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, face)
 		make("UIGradient", {
 			Color = ColorSequence.new(base:Lerp(WHITE, 0.06), base:Lerp(Color3.new(0, 0, 0), 0.25)),
 			Rotation = 90,
 		}, face)
-		Chrome.stroke(face, if tinted then tone:Lerp(WHITE, 0.15) else Color3.fromRGB(104, 104, 112), 3)
+		Chrome.stroke(face, if tinted then tone:Lerp(WHITE, 0.15) else Color3.fromRGB(52, 52, 56), 3)
+		local rarityCol = Parts.RarityColor[item.Rarity or ""]
+		if cellLook(kind) and rarityCol and not item.Locked then -- the hotbar's moving rarity cell (RarityCell)
+			RarityCell.apply(face, rarityCol, px(14), order * 0.07, 5)
+		end
 		Parts.interact(card)
 		-- Selected, toggled by SetSelected: the one highlight on the card, a thick gold rim ON the card rim.
 		do
 			local t = if compactNow then 3 else 5
+			local o = if cellLook(kind) then -7 else t -- dice: a white box just outside the cell, as the reference
+			local sh = if cellLook(kind) then 2 else 0 -- measured: 3 gave 4 px on every side, but the neighbours' glows brighten the right/bottom gap, so the top/left looked wider
 			local sel = img(card, {
 				Name = "SelRim",
-				Position = UDim2.fromOffset(cellM / 2 + t, cellM / 2 + t),
-				Size = UDim2.new(1, -(cellM + 2 * t), 1, -(cellM + 2 * t)),
+				Position = UDim2.fromOffset(cellM / 2 + o - sh, cellM / 2 + o - sh),
+				Size = UDim2.new(1, -(cellM + 2 * o) + sh, 1, -(cellM + 2 * o) + sh),
 				Visible = item.Id == selected,
 			}, "Frame")
 			sel.ZIndex = card.ZIndex + 8
 			make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, sel)
-			make("UIStroke", { Color = Color3.fromRGB(252, 205, 10), Thickness = t }, sel)
+			make("UIStroke", { Color = if cellLook(kind) then WHITE else Color3.fromRGB(252, 205, 10), Thickness = if cellLook(kind) then 5 else t }, sel)
 		end
 		local function place(inst, y, pw, ph, anchorY)
 			inst.AnchorPoint = Vector2.new(0.5, anchorY or 0)
@@ -939,7 +959,33 @@ function Parts.Grid(parent)
 			inst.Size = UDim2.fromOffset(pw, ph)
 		end
 		-- top pill: EQUIPPED (dice) or the rarity tag, floating inset ~70% of the card width
-		if item.TopTag then
+		local diceCell = cellLook(kind) and not item.Locked and not (compactNow and kind ~= "Dice")
+		if diceCell then
+			-- the die's level top left (as on the hotbar) and, when equipped, the green tick top right
+			local lv = if kind ~= "Dice" then nil else Parts.text(card, {
+				Name = "DieLevel",
+				Text = `Lvl <font color="#FFC72E">{item.Level or 1}</font>`,
+				RichText = true,
+				TextSize = px(tsize(24, 16)),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(cellM / 2 + px(9), cellM / 2 + px(4) - 1),
+				Size = UDim2.fromOffset(math.floor(w * 0.6), px(28)),
+			})
+			if lv then
+				lv.ZIndex = card.ZIndex + 3
+			end
+			if item.Equipped then
+				local ck = img(card, {
+					Name = "EquippedCheck",
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, -(cellM / 2 + px(5)), 0, cellM / 2 + px(4)),
+					Size = UDim2.fromOffset(px(tsize(38, 28)), math.floor(px(tsize(38, 28)) * 223 / 256 + 0.5)),
+					ZIndex = card.ZIndex + 3,
+				})
+				Parts.image(ck, Sprites.EquippedCheck)
+			end
+		end
+		if item.TopTag and not diceCell then
 			local eq = item.TopTagStyle == "Equipped"
 			local tagSize = if compactNow and kind == "Dice" then 11 else px(tsize(20, 15))
 			local pill = Parts.Pill(card, if eq then "Equipped" else item.Rarity, item.TopTag, {
@@ -992,12 +1038,12 @@ function Parts.Grid(parent)
 				isz, itop = math.floor(h * 0.54), math.floor(h * 0.2)
 			end
 		else
-			if kind == "Dice" then
+			if cellLook(kind) then
 				isz = math.floor(w * GRIDS.Dice.icon)
 			else
 				isz = math.floor(math.min(w * 0.8, h * GRIDS[kind].icon))
 			end
-			itop = math.floor(h * GRIDS[kind].iconY - isz / 2)
+			itop = math.floor(h * GRIDS[if cellLook(kind) then "Dice" else kind].iconY - isz / 2)
 		end
 		place(icon, itop, isz, isz)
 		local has = item.Icon ~= nil and item.Icon ~= ""
@@ -1005,7 +1051,8 @@ function Parts.Grid(parent)
 		icon.ImageColor3 = if item.Locked
 			then Color3.new(0.45, 0.45, 0.45)
 			else item.Tint or (if has then WHITE else Parts.RarityColor[item.Rarity] or WHITE)
-		if cosCard then -- rarity pill on top (TopTag), name underneath, or the green EQUIPPED pill in its place
+		local nameCell = cellLook(kind) and not compactNow and not item.Locked
+		if cosCard and not nameCell then -- rarity pill on top (TopTag), name underneath, or the green EQUIPPED pill in its place
 			if item.Equipped then
 				local pill = Parts.Pill(card, "Equipped", "EQUIPPED", {
 					Name = "EquippedTag",
@@ -1023,16 +1070,23 @@ function Parts.Grid(parent)
 				place(title, math.floor(h * tsize(0.865, 0.8)), w - px(12), px(tsize(26, 17)), 0.5)
 				Parts.fit(title, w - px(14), px(tsize(22, 15)), 11)
 			end
-		elseif kind == "Dice" then
-			local title = Parts.text(card, { Name = "Title", Text = item.Name, TextSize = px(tsize(22, 15)) })
+		elseif kind == "Dice" or nameCell then
+			local title = Parts.text(card, { Name = "Title", Text = item.Name, TextSize = px(tsize(24, 16)) })
 			place(
 				title,
-				if stack then stack.title else math.floor(h * tsize(0.615, 0.55)),
+				if stack then stack.title else math.floor(h * tsize(0.75, 0.55)),
 				w - px(12),
 				px(tsize(26, 17)),
 				0.5
 			)
-			Parts.fit(title, w - px(14), px(tsize(22, 15)), 11)
+			Parts.fit(title, w - px(14), px(tsize(24, 16)), 11)
+			local nameBottom = h - cellM / 2 - px(3) -- Full: the name sits bottom right, the count right above it
+			if not compactNow then
+				title.AnchorPoint = Vector2.new(1, 1)
+				title.Position = UDim2.new(1, -(cellM / 2 + px(6)), 0, nameBottom)
+				title.Size = UDim2.fromOffset(w - px(24), px(26))
+				title.TextXAlignment = Enum.TextXAlignment.Right
+			end
 			if item.SubTag then
 				local pill = Parts.Pill(card, item.Rarity, item.SubTag, {
 					Name = "SubTag",
@@ -1044,7 +1098,7 @@ function Parts.Grid(parent)
 				pill.AnchorPoint = Vector2.new(0.5, 0.5)
 				pill.Position = UDim2.new(0.5, 0, 0, if stack then stack.pill else math.floor(h * tsize(0.765, 0.69)))
 			end
-			if item.Footer then
+			if item.Footer and kind == "Dice" then
 				-- short cards (small windows) lift the line a little so it keeps clear of the bottom rim
 				local lift = if compactNow then 0 else math.clamp(math.floor((206 - h) / 20 + 0.5), 0, 1)
 				local foot = Parts.text(
@@ -1059,11 +1113,15 @@ function Parts.Grid(parent)
 					0.5
 				)
 			end
-			if item.Count then -- spare copies: the Items count style, over the icon's bottom-right corner
-				local qty = Parts.text(card, { Name = "Qty", Text = item.Count, TextSize = px(tsize(20, 13)) })
+			local countText = item.Count or (if kind ~= "Dice" then item.Footer else nil)
+			if countText then -- spare copies: the Items count style, over the icon's bottom-right corner
+				local qty = Parts.text(card, { Name = "Qty", Text = countText, TextSize = px(tsize(20, 13)) })
 				qty.AnchorPoint = Vector2.new(1, 1)
 				local footY = if stack then stack.foot else math.floor(h * tsize(0.91, 0.82))
 				qty.Position = UDim2.new(1, -px(14), 0, footY + px(tsize(11, 8))) -- the footer row, right: clear of the die art
+				if not compactNow then
+					qty.Position = UDim2.new(1, -(cellM / 2 + px(6)), 0, nameBottom - px(20))
+				end
 				qty.Size = UDim2.fromOffset(math.floor(w * 0.34), px(tsize(22, 14)))
 				qty.TextXAlignment = Enum.TextXAlignment.Right
 				qty.TextTruncate = Enum.TextTruncate.None -- never "x0(": fit the width instead
@@ -1142,7 +1200,8 @@ function Parts.Grid(parent)
 		-- Every tab reserves the scrollbar column the same way: Full centres the card ink in [FULL_L, W - FULL_R]
 		-- (bar ink at W - 19, so ~10 px clear of the last column); Compact keeps its own side/reserve.
 		local lead = if compact then 7 else 0 -- phones: extra left margin keeps the selected column-1 halo off the panel rim
-		local inner = if compact then W - 2 * side - 21 - lead else W - FULL_L - FULL_R
+		local fl = if cellLook(kind) then FULL_L + 13 else FULL_L -- dice: the selection box sits ~9 px outside a cell, keep it clear of the slot edge
+		local inner = if compact then W - 2 * side - 21 - lead else W - fl - FULL_R
 		local cols = math.min(g.cols, math.max(1, math.floor((inner + gx) / (MIN_CARD_W + gx))))
 		cardW = math.min(if compact then 190 else g.maxW or 190, math.floor((inner - (cols - 1) * gx) / cols))
 		local pt = if compact then 10 else TOP -- compact: 10 px for the selected glow (the thin toolbar sits above the grid slot)
@@ -1171,12 +1230,15 @@ function Parts.Grid(parent)
 			local refH = if kind == "Dice" then H - DICE_EXTRA else H
 			cardH = math.floor((refH - BOT - TOP - m - (g.rows - 1) * gy) / g.rows)
 			rows = g.rows -- whole rows at rest: the resting view shows g.rows full cards high
-			capped = kind == "Dice"
+			if cellLook(kind) then
+				cardH = cardW -- square cells; the spare height shows the start of the next row
+			end
+			capped = cellLook(kind)
 		end
 		layout.CellSize = UDim2.fromOffset(cardW + m, cardH + m)
 		layout.CellPadding = UDim2.fromOffset(gx - m, gy - m)
 		-- Rows are left-aligned (a lone result sits in column 1); the whole column block is centred by padding.
-		local pad = (if compact then side + lead else FULL_L - math.floor(m / 2))
+		local pad = (if compact then side + lead else fl - math.floor(m / 2))
 			+ (if compact then math.floor((inner - (cols * cardW + (cols - 1) * gx)) / 2) else 0) -- Full: always flush left
 		gridPad.PaddingLeft = UDim.new(0, pad + GLOW_X)
 		gridPad.PaddingRight = UDim.new(0, GLOW_X) -- the cells need the full width: only the glow margin is kept on the right

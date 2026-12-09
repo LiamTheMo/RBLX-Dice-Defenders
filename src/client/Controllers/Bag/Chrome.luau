@@ -3,19 +3,30 @@
 -- UIStroke thickness follows the UIScale above it (the shell's title stroke relies on it), so a design rim of 1 px would be
 -- 0.5 real px on a phone: strokes carry the Rim attribute and Chrome.restroke(root, realPerDesign) keeps them >= 1 real px.
 
+local TweenService = game:GetService("TweenService")
 local UiKit = require(script.Parent.Parent.UiKit)
+local BagSprites = require(script.Parent.BagSprites)
 
 local make = UiKit.make
 
 local Chrome = {}
 
-Chrome.Fill = { Top = Color3.fromRGB(44, 44, 52), Bottom = Color3.fromRGB(35, 35, 41) } -- window body gradient
-Chrome.Dark = Color3.fromRGB(22, 21, 28) -- inner and outer line of the window rim
-Chrome.Light = Color3.fromRGB(172, 172, 184) -- the window's light rim
-Chrome.PanelFill = { Top = Color3.fromRGB(39, 38, 42), Bottom = Color3.fromRGB(35, 34, 38) }
-Chrome.PanelRim = Color3.fromRGB(135, 133, 139)
-Chrome.FieldFill = Color3.fromRGB(30, 30, 34)
-Chrome.TrackFill = Color3.fromRGB(33, 32, 37)
+Chrome.Fill = { Top = Color3.fromRGB(27, 27, 32), Bottom = Color3.fromRGB(20, 20, 24) } -- window body gradient
+Chrome.Dark = Color3.fromRGB(8, 8, 11) -- inner and outer line of the window rim
+Chrome.Light = Color3.fromRGB(104, 104, 114) -- the window's light rim
+Chrome.Frame = Color3.fromRGB(255, 200, 40) -- the window frame colour (rim and glow): golden yellow
+-- The gradient's last ~30% ramps from the frame colour to an orange-shifted red, peaking right at its end: as it rotates that end
+-- sweeps the rim's edges one at a time, so there is one soft arc going round (a peak mid-gradient would show up twice).
+local DIM = Chrome.Frame:Lerp(Color3.fromRGB(255, 110, 15), 0.85)
+Chrome.Snake = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Chrome.Frame),
+	ColorSequenceKeypoint.new(0.7, Chrome.Frame),
+	ColorSequenceKeypoint.new(1, DIM),
+})
+Chrome.PanelFill = { Top = Color3.fromRGB(23, 23, 27), Bottom = Color3.fromRGB(19, 19, 23) }
+Chrome.PanelRim = Color3.fromRGB(78, 77, 85)
+Chrome.FieldFill = Color3.fromRGB(15, 15, 18)
+Chrome.TrackFill = Color3.fromRGB(17, 17, 21)
 
 local function corner(inst, radius: number)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, inst)
@@ -61,8 +72,24 @@ function Chrome.window(window: GuiObject, z: number)
 		corner(f, radius)
 		return f
 	end
+	-- One soft-edged glow image (alpha already fades outward) sliced round the frame; the snake gradient tints it and goes round.
+	local glow = make("ImageLabel", {
+		Name = "Glow",
+		BackgroundTransparency = 1,
+		Image = BagSprites.MenuGlow.Image,
+		ImageColor3 = Color3.new(1, 1, 1),
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(68, 68, 76, 76),
+		Position = UDim2.fromOffset(-40, -40),
+		Size = UDim2.new(1, 80, 1, 80),
+		ZIndex = z,
+	}, window)
+	local gg = make("UIGradient", { Color = Chrome.Snake }, glow)
+	TweenService:Create(gg, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 }):Play()
 	layer("Outline", 0, 28, Chrome.Dark)
-	layer("Rim", 1, 27, Chrome.Light)
+	local rim = layer("Rim", 1, 27, Color3.new(1, 1, 1)) -- the frame colour with an orange snake that goes round it, all menus
+	local snake = make("UIGradient", { Color = Chrome.Snake }, rim)
+	TweenService:Create(snake, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 }):Play()
 	layer("Inner", 4, 24, Chrome.Dark)
 	local fill = layer("Fill", 6, 22, Color3.new(1, 1, 1)) -- a UIGradient multiplies BackgroundColor3: base white
 	gradient(fill, Chrome.Fill.Top, Chrome.Fill.Bottom)

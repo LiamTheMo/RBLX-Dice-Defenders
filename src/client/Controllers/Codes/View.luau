@@ -112,7 +112,7 @@ function View.new(slot)
 	for i, frames in REWARDS do
 		local cell = make("Frame", {
 			Name = "Reward" .. i,
-			BackgroundColor3 = Color3.fromRGB(47, 47, 50),
+			BackgroundColor3 = Color3.fromRGB(29, 29, 31),
 			Position = UDim2.fromOffset(x0 + (i - 1) * (CELL + CELL_GAP), 58),
 			Size = UDim2.fromOffset(CELL, CELL),
 			ZIndex = Z + 1,
@@ -180,7 +180,7 @@ function View.new(slot)
 		Name = "Field",
 		Position = UDim2.fromOffset((W - FIELD_W) / 2, 324),
 		Size = UDim2.fromOffset(FIELD_W, FIELD_H),
-		BackgroundColor3 = Color3.fromRGB(47, 47, 50),
+		BackgroundColor3 = Color3.fromRGB(29, 29, 31),
 		NoGradient = true,
 		Radius = 22,
 		Rim = 4,

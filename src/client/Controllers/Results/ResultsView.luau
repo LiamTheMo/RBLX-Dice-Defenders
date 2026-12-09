@@ -35,8 +35,8 @@ local floorSize = 11
 
 local WHITE = Color3.new(1, 1, 1)
 local SOFT = Color3.fromRGB(205, 210, 235)
-local DARK = Color3.fromRGB(28, 28, 30)
-local RIM = Color3.fromRGB(190, 190, 196)
+local DARK = Color3.fromRGB(17, 17, 19)
+local RIM = Color3.fromRGB(95, 95, 98)
 local ORANGE = Color3.fromRGB(253, 161, 11)
 
 local THEME = {
@@ -171,7 +171,7 @@ local function panel(parent, name, x, y, w, h, radius, rim, z, fill: Color3?)
 		Size = UDim2.fromOffset(w, h),
 		Radius = radius,
 		Rim = rim,
-		BackgroundColor3 = fill or Color3.fromRGB(34, 34, 36),
+		BackgroundColor3 = fill or Color3.fromRGB(21, 21, 22),
 		ZIndex = z or 1,
 	})
 end
@@ -289,7 +289,7 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 	corner(body, 27)
 	make(
 		"UIGradient",
-		{ Color = ColorSequence.new(Color3.fromRGB(44, 44, 46), Color3.fromRGB(28, 28, 30)), Rotation = 90 },
+		{ Color = ColorSequence.new(Color3.fromRGB(27, 27, 29), Color3.fromRGB(17, 17, 19)), Rotation = 90 },
 		body
 	)
 	local rim = Chrome.stroke(body, RIM, 5)
@@ -465,7 +465,7 @@ end
 
 local function buildTile(self, parent, t, x: number, y: number, mode: string)
 	local d = if mode == "card" then TILE_CARD else TILE_BIG
-	local tile = panel(parent, `Tile_{t.Kind}`, x, y, d.w, d.h, 18, 3, 3, Color3.fromRGB(40, 40, 40))
+	local tile = panel(parent, `Tile_{t.Kind}`, x, y, d.w, d.h, 18, 3, 3, Color3.fromRGB(25, 25, 25))
 	rise(self, tile)
 	local drop = t.Kind == "Drop"
 	local c0, c1
@@ -548,7 +548,7 @@ end
 -- The orange-rimmed rewards frame with its glints and title (Summary RUN REWARDS, Duel MATCH REWARDS).
 local function rewardsFrame(self, g, fy: number, fh: number, title: string)
 	glow(g, GUT, fy, CW, fh, 28, ORANGE, 1)
-	local frame = panel(g, "Frame", GUT, fy, CW, fh, 28, 5, 2, Color3.fromRGB(36, 36, 36))
+	local frame = panel(g, "Frame", GUT, fy, CW, fh, 28, 5, 2, Color3.fromRGB(22, 22, 22))
 	setRim(frame, ORANGE)
 	for _, side in { -1, 1 } do
 		local gl =
@@ -646,7 +646,7 @@ local function playerCard(
 	winner: boolean,
 	badgeLeft: boolean
 )
-	local card = panel(g, name, x, y, w, h, 22, 3, 3, Color3.fromRGB(32, 32, 34))
+	local card = panel(g, name, x, y, w, h, 22, 3, 3, Color3.fromRGB(20, 20, 21))
 	if winner then
 		for _, gf in glow(g, x, y, w, h, 22, Color3.fromRGB(255, 160, 0), 2) do
 			rise(self, gf)

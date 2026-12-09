@@ -15,7 +15,7 @@ local make = UiKit.make
 
 local DESIGN = Vector2.new(1672, 941) -- the match HUD's design size, so the feed scales with it
 local PHONE_FLOOR, MAX_SCALE = 0.5, 1.5
-local ORIGIN = Vector2.new(24, 320) -- top-left of the stack, left of the board and under the top bar
+local ORIGIN = Vector2.new(24, 372) -- top-left of the stack, left of the board and under the top bar
 local PILL_W, PILL_H, GAP = 205, 46, 10
 local STAGGER = 0.25 -- seconds between pills of one wave
 local SLIDE_IN, HOLD, FADE_OUT = 0.45, 3.5, 0.4

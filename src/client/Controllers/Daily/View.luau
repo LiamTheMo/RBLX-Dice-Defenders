@@ -29,12 +29,12 @@ local MIN_PX = 12 -- smallest text, real px
 -- Per state: card fill, rim, plate fill, plate rim, pill fill and rim (CLAIM uses the shared green pill art), sampled from the mockup.
 local STATE = {
 	Upcoming = {
-		fill = Color3.fromRGB(37, 36, 38),
-		rim = Color3.fromRGB(143, 141, 146),
-		plate = Color3.fromRGB(58, 57, 59),
-		plateRim = Color3.fromRGB(126, 123, 124),
-		pill = Color3.fromRGB(70, 69, 72),
-		pillRim = Color3.fromRGB(150, 149, 152),
+		fill = Color3.fromRGB(23, 22, 24),
+		rim = Color3.fromRGB(72, 70, 73),
+		plate = Color3.fromRGB(36, 35, 37),
+		plateRim = Color3.fromRGB(63, 62, 62),
+		pill = Color3.fromRGB(43, 43, 45),
+		pillRim = Color3.fromRGB(75, 74, 76),
 	},
 	Claimed = {
 		fill = Color3.fromRGB(38, 59, 33),
@@ -45,9 +45,9 @@ local STATE = {
 		pillRim = Color3.fromRGB(112, 191, 87),
 	},
 	Today = {
-		fill = Color3.fromRGB(34, 34, 35),
+		fill = Color3.fromRGB(21, 21, 22),
 		rim = Color3.fromRGB(255, 190, 90),
-		plate = Color3.fromRGB(53, 51, 50),
+		plate = Color3.fromRGB(33, 32, 31),
 		plateRim = ORANGE,
 	},
 }
@@ -237,7 +237,7 @@ function View:_strip(L, parent)
 		Position = UDim2.fromOffset(round(L.W / 2), L.top),
 		Size = UDim2.fromOffset(w, h),
 		Radius = 20,
-		BackgroundColor3 = Color3.fromRGB(56, 56, 58),
+		BackgroundColor3 = Color3.fromRGB(35, 35, 36),
 		ZIndex = 24,
 	})
 	local ih = if c then h - 6 else 56 -- mockup calendar 55 x 56, left edge 37 px in
@@ -267,7 +267,7 @@ function View:_bar(L, parent)
 		Position = UDim2.fromOffset(L.inset, L.barY),
 		Size = UDim2.fromOffset(bw, bh),
 		Radius = 20,
-		BackgroundColor3 = Color3.fromRGB(43, 43, 47),
+		BackgroundColor3 = Color3.fromRGB(27, 27, 29),
 		ZIndex = 24,
 	})
 	local u = if c then 1 else bw / 1062 -- Full positions are measured on the mockup's 1062 wide bar

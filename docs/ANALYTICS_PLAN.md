@@ -57,7 +57,7 @@ once per step per server session; Roblox ignores repeats across sessions). All r
 Login, Waves) and the client `Telemetry` gateway were removed on 2026-12-08. Every step is derived from server state;
 none comes from the client, and none is an engine lifecycle moment (no spawn, countdown or teleport steps).
 
-One step per beat of the guide (Rules/Tutorial stages Roll > Run > Equip > Quest > Spend > Again):
+One step per beat of the guide (Rules/Tutorial stages Roll > Run > Quest > Spend > Bag > Upgrade > Again):
 
 | Step | Name | Stage | Fires in | Condition |
 |---|---|---|---|---|
@@ -68,16 +68,18 @@ One step per beat of the guide (Rules/Tutorial stages Roll > Run > Equip > Quest
 | 5 | SummonGoal | Run | MatchService.handleSummon | `Balance.Tutorial.Summons` dice summoned |
 | 6 | FirstMerge | Run | MatchService.handleMerge | first merge, which starts the held first wave |
 | 7 | FirstWaveCleared | Run | MatchService.tickRoom | tutorial match `wavesCompleted >= 1` |
-| 8 | RunEnded | Run | MatchService.settle | guided run over (`Balance.Tutorial.EndWave` waves), stage moves to Equip |
-| 9 | BagOpened | Equip | TutorialService.handle `Equipped` | a rolled die was looked at in the Bag |
-| 10 | QuestClaimed | Quest | MatchService.handleClaimQuest | First Steps claimed |
-| 11 | Spent | Spend | MatchService.handleRoll | the quest Gems went into a real roll |
-| 12 | AgainStarted | Again | MatchService.startMatch | second run (normal Solo, goal wave) began |
-| 13 | AgainHalfway | Again | MatchService.tickRoom | `wavesCompleted >= TutorialAgain.Wave // 2` |
-| 14 | Finished | Again | MatchService.tickRoom | goal wave reached: bonus chest paid, tutorial over |
+| 8 | RunEnded | Run | MatchService.settle | guided run over (`Balance.Tutorial.EndWave` waves), stage moves to Quest |
+| 9 | QuestClaimed | Quest | MatchService.handleClaimQuest | First Steps claimed |
+| 10 | Spent | Spend | MatchService.handleRoll | the quest Gems went into a real roll |
+| 11 | BagOpened | Bag | TutorialService.handle `Looked` | a die was looked at in the Bag (the upgrade kit is handed over) |
+| 12 | Upgraded | Upgrade | MatchService.handleUpgradeDie | a die was levelled up |
+| 13 | AgainStarted | Again | MatchService.startMatch | second run (normal Solo, goal wave) began |
+| 14 | AgainHalfway | Again | MatchService.tickRoom | `wavesCompleted >= TutorialAgain.Wave // 2` |
+| 15 | Finished | Again | MatchService.tickRoom | goal wave reached: bonus chest paid, tutorial over |
 
 Numbers are stable history on the dashboard: append new steps, never reorder or reuse a number. The 2026-12-08 rebuild
-renumbered the old 13-step list; old and new dashboard data for steps 2-14 do not line up.
+renumbered the old 13-step list and the 2026-12-09 reorder (quest and roll before the Bag, plus the Upgrade step) moved
+steps 9-14 again; dashboard data from before those days does not line up.
 
 Custom events (2 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
 (settle, once per player), f1 `Solo`/`Coop`, f2 `Lost`/`Aborted`. `Analytics.Event.TutorialSkipped`, value 1, f1 = the

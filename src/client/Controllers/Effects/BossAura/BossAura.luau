@@ -15,6 +15,7 @@ local Logic = require(script.Parent.BossAuraLogic)
 
 local BossAura = {}
 local FADE = 0.4
+local AURA_SCALE = 0.55 -- owner 2026-12-08: the aura ran off the map and out of view; sizes and speeds (so the reach) x0.55
 local live: { [any]: any } = {} -- enemy -> aura state
 local folder: Folder?
 
@@ -103,7 +104,7 @@ function BossAura.Attach(e: any, variant: string, special: boolean?)
 	local att = Instance.new("Attachment")
 	att.Name = "BossAura"
 	att.Parent = host
-	local k = (e.size or def.height) / def.height
+	local k = (e.size or def.height) / def.height * AURA_SCALE
 	local feet: Part? -- world-space holder at the feet for ground-pool layers; follows the torso in Step
 	local emitters = {}
 	for i, l in def.phases.default.layers do

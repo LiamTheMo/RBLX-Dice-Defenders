@@ -20,10 +20,9 @@ local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local make = UiKit.make
 
 local SPARK = Color3.fromRGB(255, 230, 150)
-local LINE = Color3.fromRGB(170, 170, 178)
 local ROW_W = 1058 -- the mockup's panel width (x 308..1366)
-local HERO_H, OFFER_H, PACK_H, BTN_H = 183, 155, 138, 42 -- panel heights and the unscaled price button height
-local ROW_GAP, BAR_W = 14, 10
+local HERO_H, OFFER_H, PACK_H, BTN_H = 252, 155, 190, 42 -- panel heights and the unscaled price button height
+local ROW_GAP, BAR_W, PACK_GAP = 14, 10, 26
 -- text roles: size (design px), minimum, outline px (cap heights measured on the mockup)
 local ROLE = {
 	title = { 31, 20, 3, { "STARTER PACK", 242 } }, -- 4th = mockup string and its measured text width: the size is calibrated to it
@@ -78,7 +77,7 @@ local SPARKS = { -- x / y in art half sizes from its centre, box
 -- Starter Pack art: a pile of what the pack holds, built from real sprites (Gravity die, gem chest, coins, gem bag, potion).
 -- { sprite, dx, dy from the art centre (design px), box, rotation, z }; later entries draw on top at equal z.
 local STARTER_PILE = {
-	{ Sprites.Dice.Gravity, -92, -20, 66, -12, 26 },
+	{ BagSprites.RandomDieLegendary, -92, -20, 66, -12, 26 }, -- the pack's random Legendary die
 	{ BagSprites.PotionRoll, 96, -14, 56, 10, 26 },
 	{ ShopSprites.ChestOpenGems, 0, -4, 128, 0, 27 }, -- the gem-pack art, not the old chest icon
 	{ ICON.Gold, -112, 50, 30, -20, 28 },
@@ -270,27 +269,48 @@ function View:_buy(btn, item)
 end
 
 -- Die bullet art: the elemental art (Sprites.DieArt) else the Roll glyph tinted with the Display colour.
-local function bulletIcon(parent, b, cx: number, cy: number, z: number)
+local function bulletIcon(parent, b, cx: number, cy: number, z: number, bw: number?, bh: number?)
+	bw, bh = bw or 40, bh or 30
 	if b.ArtKey and ART[b.ArtKey] then
-		return pic(parent, ART[b.ArtKey], cx, cy, 40, 30, z, "BulletIcon") -- the tablet's own icon
+		return pic(parent, ART[b.ArtKey], cx, cy, bw, bh, z, "BulletIcon") -- the tablet's own icon
 	elseif b.RandomRarity and BagSprites["RandomDie" .. b.RandomRarity] then
-		return pic(parent, BagSprites["RandomDie" .. b.RandomRarity], cx, cy, 40, 30, z, "BulletIcon")
+		return pic(parent, BagSprites["RandomDie" .. b.RandomRarity], cx, cy, bw, bh, z, "BulletIcon")
 	elseif b.Icon == "Dice3" then
 		local art = Sprites.Dice[Sprites.DieArt[b.DieId or ""] or ""]
 		if art then
-			return pic(parent, art, cx, cy, 40, 30, z, "BulletIcon")
+			return pic(parent, art, cx, cy, bw, bh, z, "BulletIcon")
 		end
 		local info = Display.Dice[b.DieId or ""]
-		local i = pic(parent, ROLL, cx, cy, 40, 30, z, "BulletIcon")
+		local i = pic(parent, ROLL, cx, cy, bw, bh, z, "BulletIcon")
 		if info then
 			i.ImageColor3 = info.Color
 		end
 		return i
 	end
-	return pic(parent, BULLET[b.Icon] or Q.IconChest, cx, cy, 40, 30, z, "BulletIcon")
+	return pic(parent, BULLET[b.Icon] or Q.IconChest, cx, cy, bw, bh, z, "BulletIcon")
 end
 
-function View:_drawHero(L, item, y: number)
+-- Orange "10X VALUE" pill with a dark outline on a card's top right (inside the panel: panels clip their children).
+local function valuePill(parent, text: string, rightX: number, z: number)
+	local w = math.ceil(Parts.measure(text, 18)) + 22
+	local pill = make("Frame", {
+		Name = "ValuePill",
+		BackgroundColor3 = Color3.fromRGB(255, 168, 28),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromOffset(round(rightX), 8),
+		Size = UDim2.fromOffset(w, 28),
+		ZIndex = z,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+	make("UIStroke", { Color = Color3.fromRGB(70, 36, 8), Thickness = 2.5 }, pill)
+	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 214, 80), Color3.fromRGB(255, 140, 20)), Rotation = 90 }, pill)
+	label(pill, "Text", text, ROLE.bullet, 18, w / 2, 14, w, z + 1)
+	return pill
+end
+
+-- A bundle card: the art on one side (it alternates down the page), the title, one rarity-tinted cell per reward (quantity
+-- tab on top, the reward's art, its name below), then ODDS DETAILS and the price at the bottom.
+function View:_drawHero(L, item, y: number, artLeft: boolean)
 	local fx = L.fx
 	local panel = Chrome.panel(self._canvas, {
 		Name = "Hero",
@@ -301,9 +321,10 @@ function View:_drawHero(L, item, y: number)
 	})
 	panel.ClipsDescendants = true -- the glow stays inside the bundle frame
 	local cy = HERO_H / 2
-	local artCx = 242 * fx
+	local artW = 300 * fx
+	local artCx = if artLeft then artW / 2 + 10 * fx else L.rowW - artW / 2 - 10 * fx
 	for _, g in { { 0, 330 }, { 0, 250 } } do -- warm glow behind the art, kept inside the panel
-		glow(panel, glowKey(item.Art, "GlowLegendary"), artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8)), 25)
+		glow(panel, glowKey(item.Art, "GlowLegendary"), artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8), 2 * (L.rowW - artCx - 8)), 25)
 	end
 	if ART[item.Art] and item.Art ~= "HeroArt" then
 		if ART[item.Extra] then -- a bundle: the random die centred, its tablets tucked close around it
@@ -320,46 +341,56 @@ function View:_drawHero(L, item, y: number)
 		end
 	end
 	sparkles(panel, artCx, cy, 330 * fx, 158, 27)
-	local function rule(x: number)
-		local d = Chrome.divider(panel, {
-			Name = "Divider",
-			Position = UDim2.fromOffset(round(x), 19),
-			Size = UDim2.fromOffset(2, HERO_H - 38),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			ZIndex = 28,
-		})
-		make("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new(LINE),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.15, 0),
-				NumberSequenceKeypoint.new(0.85, 0),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}, d)
+	local textX0 = if artLeft then artW + 24 * fx else 26 * fx
+	local textW = L.rowW - artW - 50 * fx
+	label(panel, "Title", string.upper(item.Name), ROLE.title, L.titleSize, textX0, 28, textW, 29, 0)
+	if item.Value then
+		valuePill(panel, item.Value, textX0 + textW, 30)
 	end
-	rule(456 * fx)
-	rule(786 * fx)
-	local textX, textW = 550 * fx, 224 * fx
-	label(panel, "Title", string.upper(item.Name), ROLE.title, L.titleSize, 481 * fx, 28, 300 * fx, 29, 0)
 	local bullets = item.Bullets or {}
-	local pitch = 30
+	local gap = 10
+	local cw = math.min(112, math.floor((textW - (#bullets - 1) * gap) / math.max(1, #bullets)))
+	local ch, cellY = 108, 54
 	for i, b in bullets do
-		local by = cy + (i - (#bullets + 1) / 2) * pitch + 6
-		bulletIcon(panel, b, 505 * fx, by, 28)
-		label(panel, "Bullet" .. i, b.Text, ROLE.bullet, L.bulletSize, textX, by, textW, 29, 0)
+		local col = Parts.RarityColor[b.Rarity] or Color3.fromRGB(170, 170, 185)
+		local black = Color3.new(0, 0, 0)
+		local x = textX0 + (i - 1) * (cw + gap)
+		local cell = make("Frame", {
+			Name = "Cell" .. i,
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			Position = UDim2.fromOffset(round(x), cellY),
+			Size = UDim2.fromOffset(cw, ch),
+			ZIndex = 28,
+		}, panel)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, cell)
+		make("UIStroke", { Color = col, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, cell)
+		make("UIGradient", { Color = ColorSequence.new(col:Lerp(black, 0.4), col:Lerp(black, 0.8)), Rotation = 90 }, cell)
+		bulletIcon(cell, b, cw / 2, ch / 2 - 8, 29, cw * 0.6, ch * 0.5)
+		local qw = math.max(40, math.ceil(Parts.measure(b.Qty or "", 18)) + 16)
+		local tab = make("Frame", {
+			Name = "QtyTab",
+			BackgroundColor3 = Color3.fromRGB(22, 22, 28),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(round(cw / 2), 0),
+			Size = UDim2.fromOffset(qw, 24),
+			ZIndex = 30,
+		}, cell)
+		make("UICorner", { CornerRadius = UDim.new(0, 8) }, tab)
+		label(tab, "Qty", b.Qty or "", ROLE.bullet, 18, qw / 2, 12, qw, 31)
+		local nameSize = Parts.fitSize(b.Name or "", cw - 8, 17, 11)
+		label(cell, "Name", b.Name or "", ROLE.bullet, nameSize, cw / 2, ch - 15, cw - 6, 29)
 	end
+	local rowY = HERO_H - L.heroBtnH - 14
 	if item.RandomPool then -- paid random item: the possible outcomes and their odds must be one tap away before purchase
 		local odds = Parts.button(panel, {
 			Name = "Odds",
 			Style = "Purple",
 			Label = "ODDS DETAILS",
 			TextSize = 18,
-			Size = UDim2.fromOffset(170, 30),
+			Size = UDim2.fromOffset(170, 34),
 		})
 		odds.AnchorPoint = Vector2.new(0, 0.5)
-		odds.Position = UDim2.fromOffset(round(490 * fx), cy + 62)
+		odds.Position = UDim2.fromOffset(round(textX0), rowY + L.heroBtnH / 2)
 		odds.ZIndex, odds.Label.ZIndex = 30, 31
 		table.insert(
 			self._connsBuild,
@@ -375,8 +406,8 @@ function View:_drawHero(L, item, y: number)
 		ROLE.heroPrice,
 		L.heroPriceSize,
 		L.heroIcon,
-		(786 * fx + (L.rowW - 786 * fx - bw) / 2),
-		cy - L.heroBtnH / 2,
+		textX0 + textW - bw,
+		rowY,
 		bw,
 		L.heroBtnH,
 		30
@@ -528,7 +559,34 @@ end
 -- A card: Full offer panel (tall, text column right of the art) or a gem pack (short).
 -- Card height: offer 155 with the price pill at 97; pack 138 with the pill at 84, under the name and the two-line FIRST BUY note; taller only for a 44 real px pill.
 local function cardH(L, pack: boolean): number
-	return if pack then math.max(PACK_H, 84 + L.btnH + 12) else math.max(OFFER_H, 97 + L.btnH + 12)
+	return if pack then PACK_H + math.max(0, L.btnH - BTN_H) else math.max(OFFER_H, 97 + L.btnH + 12)
+end
+
+-- Gem pack card (reference layout): name and "Instantly receive" line top left, the art on the right, a full-width price button below.
+function View:_drawPack(L, panel, item, w: number, h: number)
+	local btnH = L.btnH
+	local artCx, cy = w * 0.66, (h - btnH - 16) / 2 + 6
+	for _ = 1, 2 do
+		glow(panel, glowKey(item.Art, "GlowMythic"), artCx, cy, math.min(w * 0.5, 190), 25)
+	end
+	local u = 1.15
+	if item.Art == "Gems3" then
+		local gl = pic(panel, ICON.Gems, artCx - 36 * u, cy + 16 * u, 56 * u, 56 * u, 26, "GemL")
+		local gr = pic(panel, ICON.Gems, artCx + 36 * u, cy + 16 * u, 56 * u, 56 * u, 26, "GemR")
+		gl.Rotation, gr.Rotation = -14, 14
+		gl.ImageColor3, gr.ImageColor3 = Color3.fromRGB(205, 195, 225), Color3.fromRGB(205, 195, 225)
+		pic(panel, ICON.Gems, artCx, cy - 8 * u, 80 * u, 80 * u, 27, "Art")
+	else
+		art(panel, ART[item.Art] or ART.GemBag, item.Pile, artCx, cy, 130, 116, 26)
+	end
+	sparkles(panel, artCx, cy, 130, 116, 27)
+	local textW = w * 0.5
+	local size = math.min(L.packSize + 4, Parts.fitSize(item.Name, textW, 40, ROLE.pack[2]))
+	label(panel, "Name", item.Name, ROLE.pack, size, 14, 26, textW, 29, 0)
+	label(panel, "Desc1", "Instantly receive +" .. item.Name .. "!", ROLE.bullet, 15, 14, 26 + size * 0.5 + 12, textW, 29, 0)
+	local bw = w - 24
+	local btn = priceButton(panel, item, ROLE.price, L.priceSize, L.cardIcon, 12, h - btnH - 10, bw, btnH, 30)
+	self:_buy(btn, item)
 end
 
 function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number, bw: number)
@@ -543,6 +601,12 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	})
 	panel:SetAttribute("OfferId", item.Id)
 	panel.ClipsDescendants = true -- the glow stays inside the card frame
+	if item.Value then
+		valuePill(panel, item.Value, w - 8, 30)
+	end
+	if pack then
+		return self:_drawPack(L, panel, item, w, h)
+	end
 	local artZone = (if pack then 129 else 162) * fx -- the pill and text column start here (mockup card x 129 / 162)
 	local colCx = artZone + (w - (if pack then 8 else 15) - artZone) / 2
 	local artCx = artZone / 2 + 2
@@ -707,9 +771,9 @@ function View:_build()
 		L.heroPriceSize =
 			roleSize(ROLE.heroPrice, { ShopLogic.priceText(hero.Price) }, L.heroBw - 20 - L.heroIcon * 1.3, k)
 	end
-	L.packW = (L.rowW - 3 * 12.33) / 4 -- the mockup's 4 pack columns
+	L.packW = (L.rowW - 2 * ROW_GAP) / 3 -- reference: 3 pack columns, the last row wider
 	local textW = L.colW - 8 - 150 * fx
-	local packTextW = L.packW - 8 - 129 * fx
+	local packTextW = L.packW * 0.5
 	L.nameSize = roleSize(
 		ROLE.name,
 		strings(offers, function(i)
@@ -736,6 +800,7 @@ function View:_build()
 	L.cardIcon = math.floor(L.btnH * 0.64)
 	L.priceSize = roleSize(ROLE.price, all, 118 * fx - 16 - L.cardIcon * 1.3, k)
 	local y = 4
+	local heroes = 0
 	for _, sec in sections do
 		local head = if sec.Kind == "Hero" then sec.Title elseif sec.Kind ~= "Loading" then sec.Heading else nil
 		if head then
@@ -755,7 +820,8 @@ function View:_build()
 			y += titleSize + 8
 		end
 		if sec.Kind == "Hero" then
-			self:_drawHero(L, sec.Items[1], y)
+			heroes += 1
+			self:_drawHero(L, sec.Items[1], y, heroes % 2 == 1)
 			y += HERO_H
 		elseif sec.Kind == "Loading" or sec.Kind == "Soon" then
 			local h = math.max(54, math.ceil(34 / k))
@@ -773,15 +839,17 @@ function View:_build()
 			local cw = if pack then L.packW else L.colW
 			local colText = cw - (if pack then 8 else 15) - (if pack then 129 else 162) * fx
 			local bw = math.floor(math.min(colText, math.max((if pack then 118 else 167) * fx, labelW)))
-			local columns = if pack then 4 else 3
-			local rowGap = if pack then 12.33 else ROW_GAP
+			local columns = 3
 			local h = cardH(L, pack)
+			local n = #items
+			local gap = if pack then PACK_GAP else ROW_GAP -- the reference spaces its gem cards wide
 			for j, item in items do
-				local row = (j - 1) // columns
-				local x = L.x0 + ((j - 1) % columns) * (cw + rowGap)
-				self:_drawCard(L, item, x, y + row * (h + ROW_GAP), pack, cw, bw)
+				local row, col = (j - 1) // columns, (j - 1) % columns
+				local inRow = math.min(columns, n - row * columns)
+				local w = if pack then (L.rowW - (inRow - 1) * gap) / inRow else cw -- gem packs: the last row's cards widen to fill it
+				self:_drawCard(L, item, L.x0 + col * (w + gap), y + row * (h + gap), pack, w, bw)
 			end
-			y += math.ceil(#items / columns) * (h + ROW_GAP) - ROW_GAP
+			y += math.ceil(n / columns) * (h + gap) - gap
 		end
 		y += ROW_GAP
 	end

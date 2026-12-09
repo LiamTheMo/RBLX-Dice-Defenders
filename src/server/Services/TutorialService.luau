@@ -22,8 +22,8 @@ local function handle(player: Player, action: string, _dieId: string): (boolean,
 		if ok then
 			Analytics.Custom(player, Analytics.Event.TutorialSkipped, 1, { stage })
 		end
-	elseif action == "Equipped" then
-		ok, code = Tutorial.Equipped(profile), "WrongTutorialStep"
+	elseif action == "Looked" then
+		ok, code = Tutorial.Looked(profile), "WrongTutorialStep"
 		if ok then
 			code = nil
 			Analytics.Onboarding(player, Analytics.Onboard.BagOpened)

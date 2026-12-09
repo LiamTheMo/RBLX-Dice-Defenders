@@ -17,6 +17,7 @@ local ART = {
 	Gems1200 = "GemBag",
 	Gems3500 = "ChestOpenGems",
 	Gems8000 = "ChestOpenGems",
+	Gems16000 = "ChestOpenGems",
 	MythBundle = "Chest",
 	Gold5k = "Coin",
 	Gold20k = "Coin",
@@ -168,6 +169,24 @@ local function randomPool(catalog: any, offer: any): { any }
 	return out
 end
 
+-- The rarity a bundle cell is tinted with: a die's own, a tablet's (TabletLegendary), else a fixed one per currency.
+local function rarityOf(catalog: any, line: any): string
+	if line.Kind == "Die" then
+		for _, entry in catalog.Dice or {} do
+			if entry.Id == line.Id then
+				return entry.Rarity or "Common"
+			end
+		end
+	elseif line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
+		return string.sub(tostring(line.Id), 7)
+	elseif line.Kind == "Gems" then
+		return "Epic"
+	elseif line.Kind == "Gold" then
+		return "Legendary"
+	end
+	return "Rare"
+end
+
 local function bullets(catalog: any, offer: any): { any }
 	local out = {}
 	for _, line in offer.Rewards do
@@ -186,18 +205,41 @@ local function bullets(catalog: any, offer: any): { any }
 			end
 			text = `{amount} {name}`
 		end
+		local cellName = if line.Kind == "Gold" or line.Kind == "Gems"
+			then line.Kind
+			elseif line.Kind == "Xp" then "XP"
+			else nameOf(catalog, line)
+		if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
+			cellName = `{string.sub(tostring(line.Id), 7)} Tablet`
+		end
 		table.insert(out, {
 			Icon = BULLET_ICON[line.Kind] or "Chest",
 			Text = text,
+			Qty = if line.Kind == "Gold" or line.Kind == "Gems" or line.Kind == "Xp" then amount else `{amount}x`,
+			Name = cellName,
+			Rarity = rarityOf(catalog, line),
 			DieId = if line.Kind == "Die" then line.Id else nil,
 			ArtKey = if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then line.Id else nil,
 		})
 	end
 	if offer.RollPotion then
-		table.insert(out, { Icon = "RollPotion", Text = `{offer.RollPotion // 60} min Roll Potion` })
+		table.insert(out, {
+			Icon = "RollPotion",
+			Text = `{offer.RollPotion // 60} min Roll Potion`,
+			Qty = `{offer.RollPotion // 60}m`,
+			Name = "Roll Potion",
+			Rarity = "Rare",
+		})
 	end
 	if offer.RandomDie then
-		table.insert(out, { Icon = "Dice3", Text = `1 Random {offer.RandomDie} Die`, RandomRarity = offer.RandomDie })
+		table.insert(out, {
+			Icon = "Dice3",
+			Text = `1 Random {offer.RandomDie} Die`,
+			RandomRarity = offer.RandomDie,
+			Qty = "1x",
+			Name = "Random Die",
+			Rarity = offer.RandomDie,
+		})
 	end
 	return out
 end
@@ -217,6 +259,40 @@ local function descOf(offer: any, data: any): string?
 		return `x1.5 {what} ACTIVE\n{math.ceil(left / 60)} min left`
 	end
 	return `x1.5 {what}\nfor {seconds // 60} min`
+end
+
+-- "10X VALUE" / "+40% VALUE": the Gems per Robux of a Robux offer against the cheapest Gems pack (the base rate). Only Gems
+-- count, so a bundle reads as its Gems alone are worth; nil for the base pack, a non-Gems offer or less than +5%.
+local function gemsOf(offer: any): number
+	local n = 0
+	for _, line in offer.Rewards do
+		if line.Kind == "Gems" then
+			n += line.Amount
+		end
+	end
+	return n
+end
+
+function ShopLogic.valueTag(offer: any, data: any): string?
+	local gems = gemsOf(offer)
+	if offer.Currency ~= "Robux" or offer.Price <= 0 or gems == 0 then
+		return nil
+	end
+	local base
+	for _, o in data.Offers do
+		if o.Tab == "Gems" and o.Currency == "Robux" and o.Price > 0 and (base == nil or o.Price < base.Price) then
+			base = o
+		end
+	end
+	if base == nil or base.Id == offer.Id or gemsOf(base) == 0 then
+		return nil
+	end
+	local ratio = (gems / offer.Price) / (gemsOf(base) / base.Price)
+	if ratio >= 2 then
+		return `{math.floor(ratio + 0.5)}X VALUE`
+	end
+	local pct = math.floor(ratio * 100 - 100 + 0.5)
+	return if pct >= 5 then `+{pct}% VALUE` else nil
 end
 
 -- One View item for an offer: price + currency, art, and the button state (Label replaces the price when set).
@@ -248,6 +324,7 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 		Extra = if offer.RandomDie then "RandomDie" .. offer.RandomDie else nil, -- a bundle's second hero sprite (View ART key)
 		RandomPool = if offer.RandomDie then randomPool(data.Catalog, offer) else nil, -- { {Id, Name} } for the odds popup
 		Desc = descOf(offer, data),
+		Value = ShopLogic.valueTag(offer, data),
 		Label = LABEL[status],
 		Enabled = status == "Ready",
 		Bullets = if withBullets then bullets(data.Catalog, offer) else nil,

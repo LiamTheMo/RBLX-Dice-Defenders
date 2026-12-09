@@ -300,7 +300,7 @@ function TutorialView.new(find, toast)
 			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
 			local lo, hi = Vector2.new(1e5, 1e5), Vector2.new(-1e5, -1e5)
 			for i, r in { ring, ring2 } do
-				local at, size = target.Rects[i].Position - layer.AbsolutePosition, target.Rects[i].Size
+				local at, size = target.Rects[i].Position, target.Rects[i].Size
 				r.Visible = true
 				r.Position, r.Size =
 					UDim2.fromOffset(at.X - PAD, at.Y - PAD), UDim2.fromOffset(size.X + 2 * PAD, size.Y + 2 * PAD)
@@ -314,7 +314,7 @@ function TutorialView.new(find, toast)
 			if target.Models then -- loop: press on die 1, drag to die 2, lift, rest
 				local function centre(i: number): Vector2
 					local r = target.Rects[i]
-					return r.Position + r.Size / 2 - layer.AbsolutePosition -- DieRect is centred on the die's body
+					return r.Position + r.Size / 2 -- DieRect is centred on the die's body (viewport px = this gui's px, as MpFlight uses them)
 				end
 				local a, b = centre(1), centre(2)
 				local t = os.clock() % 2.4
@@ -343,7 +343,7 @@ function TutorialView.new(find, toast)
 		local p, s
 		if typeof(target) == "table" then -- a world spot in viewport px
 			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
-			p, s = target.Position - layer.AbsolutePosition, target.Size
+			p, s = target.Position, target.Size
 		else
 			-- always the full screen (a safe-area gui would leave the notch strips unblacked); Abs positions share one screen space
 			gui.IgnoreGuiInset, gui.ScreenInsets = true, Enum.ScreenInsets.None
@@ -391,12 +391,6 @@ function TutorialView.new(find, toast)
 			{ "SoloButton", "Select Solo." },
 			{ "PlayTile", "Open the Play menu." },
 		},
-		Equip = {
-			CONTINUE,
-			{ "BagStats", "These are your new die's stats!" },
-			{ "BagRow", "Your new dice are equipped. Tap one!" },
-			{ "BagTile", "Open your Bag." },
-		},
 		Quest = {
 			CONTINUE,
 			REVEAL,
@@ -407,6 +401,17 @@ function TutorialView.new(find, toast)
 			REVEAL,
 			{ "Roll1", "Spend your Gems on another roll!" },
 			{ "RollTile", "Open the Roll menu." },
+		},
+		Bag = {
+			REVEAL, -- the spending roll's result first
+			{ "BagStats", "These are your die's stats!" },
+			{ "BagRow", "Here are your equipped dice. Tap one!" },
+			{ "BagTile", "Open your Bag." },
+		},
+		Upgrade = {
+			{ "UpgradeBtn", "Tap UPGRADE to make this die stronger!" },
+			{ "BagRow", "Tap a die to upgrade it." },
+			{ "BagTile", "Open your Bag." },
 		},
 		Again = {
 			REVEAL,
@@ -450,13 +455,13 @@ function TutorialView.new(find, toast)
 					return
 				end
 			end
-			if tutorial.Stage == "Equip" and find("BagStats") and not statsTimer then
-				statsTimer = true -- the stats are on show: a few seconds to read them, then on to the quest
+			if tutorial.Stage == "Bag" and find("BagStats") and not statsTimer then
+				statsTimer = true -- the stats are on show: a few seconds to read them, then on to the upgrade
 				task.delay(3, function()
 					statsTimer = false
 					local now = NetClient.LastMeta and NetClient.LastMeta.Tutorial
-					if now and now.Stage == "Equip" then
-						request("Equipped")
+					if now and now.Stage == "Bag" then
+						request("Looked")
 					end
 				end)
 			end
@@ -470,7 +475,7 @@ function TutorialView.new(find, toast)
 				elseif (snap.Merges or 0) < 1 then
 					steps = { { "MergePair", "Merge two matching dice. Every merge buffs ALL your dice!" } }
 				else
-					plain = "Keep summoning and merging!"
+					plain = `Clear Wave {math.clamp(snap.Wave or 0, 1, tutorial.EndWave)}/{tutorial.EndWave}`
 					if (snap.Wave or 0) >= 1 then -- a few seconds into the first wave: the hearts, once
 						waveAt = waveAt or os.clock()
 						local age = os.clock() - waveAt

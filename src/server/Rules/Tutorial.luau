@@ -3,15 +3,17 @@ local Dice = require(script.Parent.Parent.Config.Dice)
 local Economy = require(script.Parent.Economy)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Rewards = require(script.Parent.Rewards)
+local Progression = require(script.Parent.Parent.Config.Progression)
 local Roll = require(script.Parent.Roll)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 
 -- The new-player guide, one line of stages (profile.Tutorial = { Stage, Rolls? }; the table stays as { Stage = "Done" }):
 --   Roll   ROLL MAX with free tutorial Gems: five different dice (the first draw is Rare or better), the deck set from them
 --   Run    the guided first run (Match.Guide): summon, merge, hold the line; unlosable, ends after a few waves with a payout
---   Equip  the Bag: the rolled dice are already equipped; look at one
 --   Quest  claim the First Steps quest (its Gems pay for the next roll)
 --   Spend  one real roll with those Gems
+--   Bag    the Bag: look at one of the equipped dice
+--   Upgrade  level one die up (a spare copy and the Gold are handed over for it)
 --   Again  a normal Solo run with an easier opening and a goal wave; reaching it pays the bonus chest and ends the guide
 --   Done
 local Tutorial = {}
@@ -24,12 +26,12 @@ Tutorial.GiftGems = gift.Gems
 Tutorial.GiftGold = gift.Gold
 
 local STARTERS = Dice.Deck
-local ORDER = { "Roll", "Run", "Equip", "Quest", "Spend", "Again", "Done" }
+local ORDER = { "Roll", "Run", "Quest", "Spend", "Bag", "Upgrade", "Again", "Done" }
 local INDEX = {}
 for i, name in ORDER do
 	INDEX[name] = i
 end
-local RENAMED = { Play = "Roll", Choose = "Equip", Dice = "Equip", Gift = "Quest" } -- saves from the retired guide
+local RENAMED = { Play = "Roll", Choose = "Quest", Dice = "Quest", Gift = "Quest", Equip = "Quest" } -- saves from the retired guides
 local RARE_UP = "Common" -- the rigged first draw must be anything above this rarity
 
 assert(#STARTERS == 5, "Tutorial needs five starters")
@@ -73,7 +75,7 @@ function Tutorial.Shape(action: any, dieId: any): boolean
 	if type(dieId) ~= "string" then
 		return false
 	end
-	return dieId == "" and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "Equipped")
+	return dieId == "" and (action == "Roll" or action == "RollAll" or action == "Skip" or action == "Looked")
 end
 
 function Tutorial.View(profile)
@@ -87,6 +89,7 @@ function Tutorial.View(profile)
 		Rolls = rolls,
 		RollCount = #STARTERS,
 		Summons = Balance.Tutorial.Summons,
+		EndWave = Balance.Tutorial.EndWave,
 		RollCost = Tutorial.RollCost,
 		Gems = (#STARTERS - rolls) * Tutorial.RollCost,
 		GiftGems = Tutorial.GiftGems,
@@ -106,12 +109,12 @@ function Tutorial.IsGuidedRun(profile): boolean
 	return profile.Tutorial ~= nil and profile.Tutorial.Stage == "Run"
 end
 
--- The guided run ended: on to the Bag.
+-- The guided run ended: on to the quest reward.
 function Tutorial.RunOver(profile): boolean
 	if not profile.Tutorial or profile.Tutorial.Stage ~= "Run" then
 		return false
 	end
-	profile.Tutorial = { Stage = "Equip" }
+	profile.Tutorial = { Stage = "Quest" }
 	return true
 end
 
@@ -177,12 +180,49 @@ function Tutorial.RollAll(profile, rng)
 	return true, nil, all
 end
 
--- The player looked at a die in the Bag: on to the quest reward (the quest may already be claimed: straight on to the roll).
-function Tutorial.Equipped(profile): boolean
-	if not profile.Tutorial or profile.Tutorial.Stage ~= "Equip" then
+-- What the Upgrade stage needs: the spare copies and the Gold for the first level-up of ANY equipped die (the rolls leave
+-- none spare), so whichever die the player taps can be upgraded.
+local function upgradeKit(profile)
+	local dice, gold = {}, 0
+	for _, id in profile.Deck do
+		local rarity = Dice.Types[id].rarity
+		local entry = profile.Dice[id]
+		local level = if entry then entry.Level else 1
+		local need = Progression.CopiesFor(rarity, level)
+		if need and (entry == nil or entry.Copies < need) then
+			dice[id] = need - (if entry then entry.Copies else 0)
+		end
+		gold = math.max(gold, Progression.GoldCost(rarity, level) or 0)
+	end
+	local bundle = {}
+	if next(dice) then
+		bundle.Dice = dice
+	end
+	if gold > profile.Gold then
+		bundle.Gold = gold - profile.Gold
+	end
+	return bundle
+end
+
+-- The player looked at a die in the Bag: on to the upgrade, with what it costs handed over.
+function Tutorial.Looked(profile): boolean
+	if not profile.Tutorial or profile.Tutorial.Stage ~= "Bag" then
 		return false
 	end
-	profile.Tutorial = { Stage = if profile.Claimed[Tutorial.GiftQuest] then "Spend" else "Quest" }
+	local bundle = upgradeKit(profile)
+	if next(bundle) and not Rewards.Apply(profile, bundle) then
+		return false
+	end
+	profile.Tutorial = { Stage = "Upgrade" }
+	return true
+end
+
+-- Called after any successful die upgrade: the guide goes on to the second run.
+function Tutorial.Upgraded(profile): boolean
+	if not profile.Tutorial or profile.Tutorial.Stage ~= "Upgrade" then
+		return false
+	end
+	profile.Tutorial = { Stage = "Again" }
 	return true
 end
 
@@ -195,12 +235,12 @@ function Tutorial.Claimed(profile, id: string): boolean
 	return true
 end
 
--- Called after any successful paid roll: the Gems of the quest were spent, on to the second run.
+-- Called after any successful paid roll: the Gems of the quest were spent, on to the Bag.
 function Tutorial.Rolled(profile): boolean
 	if not profile.Tutorial or profile.Tutorial.Stage ~= "Spend" then
 		return false
 	end
-	profile.Tutorial = { Stage = "Again" }
+	profile.Tutorial = { Stage = "Bag" }
 	return true
 end
 

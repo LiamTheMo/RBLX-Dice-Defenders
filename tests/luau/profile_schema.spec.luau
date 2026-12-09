@@ -902,7 +902,7 @@ test(
 	function()
 		local p =
 			ProfileSchema.Migrate({ Version = 9, Purchases = { Starter = 1, Gems400 = 1, Gold5k = 1, Nope = 1, XpTome1 = 1 } })
-		expectEq(snap(p.Purchases), snap({ Starter = 1, Gems400 = 1 }), "only limited and first-bonus offers")
+		expectEq(snap(p.Purchases), snap({ Starter = 1,  }), "only limited offers")
 		for _, bad in { 0, 2, -1, 1.5, "1", true, NAN, INF, {} } do
 			expect(
 				next(ProfileSchema.Migrate({ Version = 9, Purchases = { Starter = bad } }).Purchases) == nil,

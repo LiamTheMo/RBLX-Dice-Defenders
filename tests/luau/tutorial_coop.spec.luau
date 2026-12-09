@@ -1,4 +1,4 @@
--- Solo / Co-op lane HP and seats, and the new-player guide (Run, Roll, Equip, Quest, Spend, Again).
+-- Solo / Co-op lane HP and seats, and the new-player guide (Roll, Run, Quest, Spend, Bag, Upgrade, Again).
 
 local Server = game:GetService("ServerScriptService").Server
 local CoopWaves = require(Server.Config.CoopWaves)
@@ -9,6 +9,7 @@ local Claims = require(Server.Rules.Claims)
 local Balance = require(Server.Config.Balance)
 local Quests = require(Server.Rules.Quests)
 local Tutorial = require(Server.Rules.Tutorial)
+local Upgrade = require(Server.Rules.Upgrade)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 
 test("Solo and Co-op share the lane HP and seat two owns its board", function()
@@ -91,18 +92,15 @@ test("tutorial rolls leave a five-die owned deck and lead to the run", function(
 	expect(Tutorial.CanStart(profile) and Tutorial.IsGuidedRun(profile), "the first run is the guided one")
 end)
 
-test("the guide runs Roll, Run, Equip, Quest, Spend, Again, Done, each step once", function()
+test("the guide runs Roll, Run, Quest, Spend, Bag, Upgrade, Again, Done, each step once", function()
 	local profile = rollingProfile()
 	local rng = Random.new(7)
 	expect(Tutorial.RollAll(profile, rng), "roll all")
 	expectEq(profile.Tutorial.Stage, "Run", "rolls lead to the run")
 	expect(Tutorial.RunOver(profile), "run over")
 	expect(not Tutorial.RunOver(profile), "only once")
-	expectEq(profile.Tutorial.Stage, "Equip", "the run leads to the Bag")
+	expectEq(profile.Tutorial.Stage, "Quest", "the run leads to the quest reward")
 	expect(not Tutorial.IsGuidedRun(profile), "a second run is not the guided one")
-	expect(Tutorial.Equipped(profile), "a die was looked at")
-	expect(not Tutorial.Equipped(profile), "only once")
-	expectEq(profile.Tutorial.Stage, "Quest", "then the quest")
 	expect(not Tutorial.Claimed(profile, "X9"), "only the First Steps quest counts")
 	expect(Claims.Claim(profile, "S1", 1000000), "the First Steps quest claims")
 	expect(Tutorial.Claimed(profile, "S1"), "claiming it moves on")
@@ -112,6 +110,20 @@ test("the guide runs Roll, Run, Equip, Quest, Spend, Again, Done, each step once
 	expectEq(profile.Gold, 500, "tutorial gift gold")
 	expect(Tutorial.Rolled(profile), "a real roll")
 	expect(not Tutorial.Rolled(profile), "once")
+	expectEq(profile.Tutorial.Stage, "Bag", "then the Bag")
+	expect(not Tutorial.Upgraded(profile), "no upgrade before the Bag was seen")
+	profile.Gold = 0
+	expect(Tutorial.Looked(profile), "a die was looked at")
+	expect(not Tutorial.Looked(profile), "only once")
+	expectEq(profile.Tutorial.Stage, "Upgrade", "then the upgrade")
+	for _, id in profile.Deck do -- whichever die the player taps can be levelled up
+		local clone = table.clone(profile)
+		clone.Dice = table.clone(profile.Dice)
+		clone.Dice[id] = table.clone(profile.Dice[id])
+		expect(Upgrade.Die(clone, id), "the kit pays one level-up of " .. id)
+	end
+	expect(Tutorial.Upgraded(profile), "an upgrade moves on")
+	expect(not Tutorial.Upgraded(profile), "once")
 	expectEq(profile.Tutorial.Stage, "Again", "the second run")
 	local goal = Balance.TutorialAgain
 	expect(not Tutorial.AgainReached(profile, goal.Wave - 1), "one wave short pays nothing")
@@ -122,15 +134,6 @@ test("the guide runs Roll, Run, Equip, Quest, Spend, Again, Done, each step once
 	expect(not Tutorial.AgainReached(profile, goal.Wave), "the chest is paid once")
 end)
 
-test("a quest claimed before the Bag step skips the Quest stage", function()
-	local profile = rollingProfile()
-	Tutorial.RollAll(profile, Random.new(4))
-	Tutorial.RunOver(profile)
-	profile.Claimed.S1 = true
-	expect(Tutorial.Equipped(profile), "equipped")
-	expectEq(profile.Tutorial.Stage, "Spend", "straight on to the roll")
-end)
-
 test("saves from the retired guide map onto the new stages", function()
 	local function load(tutorial)
 		local stored = ProfileSchema.Migrate(nil)
@@ -138,9 +141,10 @@ test("saves from the retired guide map onto the new stages", function()
 		return ProfileSchema.Migrate(stored).Tutorial
 	end
 	expectEq(load({ Stage = "Play", Late = true }).Stage, "Roll", "the run-first guide now starts with the rolls")
-	expectEq(load({ Stage = "Dice", Late = true }).Stage, "Equip", "Dice is the Bag step")
+	expectEq(load({ Stage = "Dice", Late = true }).Stage, "Quest", "Dice goes on to the quest")
 	expectEq(load({ Stage = "Gift", Late = true }).Stage, "Quest", "Gift is the quest step")
-	expectEq(load({ Stage = "Choose" }).Stage, "Equip", "the retired checkpoint goes on to the Bag")
+	expectEq(load({ Stage = "Choose" }).Stage, "Quest", "the retired checkpoint goes on to the quest")
+	expectEq(load({ Stage = "Equip" }).Stage, "Quest", "the interim Equip stage goes on to the quest")
 	expectEq(load({ Stage = "Roll", Rolls = {}, Late = true }).Stage, "Roll", "rolls stay")
 	expectEq(load({ Stage = "Done", Guide = true }).Stage, "Done", "done stays done")
 	expectEq(load({ Stage = "Spend" }).Stage, "Spend", "new stages load")

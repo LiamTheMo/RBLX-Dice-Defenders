@@ -36,7 +36,8 @@ local list = {
 		Price = 99,
 		Limit = 1,
 		ProductId = 3738128753, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ E03 = 1 }) },
+		RandomDie = "Legendary", -- the odds popup lists every Legendary die (Catalog RandomPool)
+		Grant = { Gems = 10000, Gold = 15000, Items = table.freeze({ TabletLegendary = 3 }) },
 		RollPotion = 1800, -- a 30 min Roll Potion (Legendary+ luck)
 	}),
 	offer({
@@ -54,7 +55,6 @@ local list = {
 		Id = "Gems400",
 		Tab = "Gems",
 		Name = "1k Gems",
-		FirstBonus = true,
 		Currency = "Robux",
 		Price = 99,
 		ProductId = 3738121902, -- created via Open Cloud 2026-12-01
@@ -64,7 +64,6 @@ local list = {
 		Id = "Gems1200",
 		Tab = "Gems",
 		Name = "3k Gems",
-		FirstBonus = true,
 		Currency = "Robux",
 		Price = 249,
 		ProductId = 3738121987, -- created via Open Cloud 2026-12-01
@@ -74,7 +73,6 @@ local list = {
 		Id = "Gems3500",
 		Tab = "Gems",
 		Name = "8.8k Gems",
-		FirstBonus = true,
 		Currency = "Robux",
 		Price = 699,
 		ProductId = 3738122006, -- created via Open Cloud 2026-12-01
@@ -84,11 +82,19 @@ local list = {
 		Id = "Gems8000",
 		Tab = "Gems",
 		Name = "20k Gems",
-		FirstBonus = true,
 		Currency = "Robux",
 		Price = 1499,
 		ProductId = 3738122026, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 20000 },
+	}),
+	offer({
+		Id = "Gems16000",
+		Tab = "Gems",
+		Name = "60k Gems",
+		Currency = "Robux",
+		Price = 3999,
+		ProductId = 3741862804, -- created via Open Cloud 2026-12-09
+		Grant = { Gems = 60000 },
 	}),
 	offer({
 		Id = "Gold5k",

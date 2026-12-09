@@ -14,6 +14,7 @@ local NetClient = require(script.Parent.NetClient)
 local UiSounds = require(script.Parent.UiSounds)
 local Chrome = require(script.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Bag.Parts)
+local RarityCell = require(script.Parent.RarityCell)
 local HudLogic = require(script.Parent.HudLogic)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
@@ -171,13 +172,22 @@ local function buildSlot(i: number, id: string)
 		AutoButtonColor = false,
 	}, ui.Slots)
 	local art, scale = body(hit, "Frame", { Name = "Art" })
+	local rarityCol = Parts.RarityColor[Display.Dice[id] and Display.Dice[id].Rarity or ""]
+	if rarityCol then -- the new rarity cell (moving gradient, pattern, rim, soft glow) replaces the sprite tile
+		local glow = RarityCell.glow(art, rarityCol, 0, 1)
+		glow.Name = "Glow"
+		local face = make("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), ZIndex = 2 }, art)
+		make("UICorner", { CornerRadius = UDim.new(0, 16) }, face)
+		RarityCell.apply(face, rarityCol, 16, i * 0.2, 4)
+	end
 	local tile = make("ImageLabel", {
 		Name = "Tile",
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.UpgradeBlank,
+		Image = if rarityCol then "" else Sprites.Hud.UpgradeBlank,
 		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
 	}, art)
-	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, art)
+	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
 	local image, color = dieIcon(id)
 	local icon = make("ImageLabel", {
 		Name = "Icon",
@@ -192,6 +202,12 @@ local function buildSlot(i: number, id: string)
 	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 87 * SLOT_K) }, 34, SLOT_W - 16)
 	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 110 * SLOT_K) }, 31, SLOT_W - 30)
 	local underline = bar(content, 53, 5, SLOT_W / 2, 124 * SLOT_K)
+	for _, d in content:GetDescendants() do -- Global ZIndex: everything in the content sits above the rarity cell
+		if d:IsA("GuiObject") then
+			d.ZIndex = 6
+		end
+	end
+	icon.ZIndex = 6
 	local slot = {
 		Hit = hit,
 		Tile = tile,
@@ -242,17 +258,23 @@ local function renderPowerUps(snap, show: boolean)
 	end
 end
 
+local SUMMON_RIM = Color3.fromRGB(255, 226, 150)
+local SUMMON_LOOK = { -- the selected-tab orange, as the menus
+	Idle = ColorSequence.new(Color3.fromRGB(255, 200, 96), Color3.fromRGB(240, 150, 36)),
+	Press = ColorSequence.new(Color3.fromRGB(226, 172, 78), Color3.fromRGB(208, 126, 28)),
+	Dim = ColorSequence.new(Color3.fromRGB(112, 104, 112), Color3.fromRGB(78, 72, 78)),
+}
+
 local function paintSummon()
 	local s = ui.Summon
 	local insufficient = s.State == "insufficient"
 	local mode = s.Mode
 	UiKit.feel(s.Art, s.Scale, mode, true)
-	if insufficient then -- greyed purple, still pressable (the server answers with a toast)
-		s.Art.ImageColor3 = if mode == "Pressed" then Color3.fromRGB(110, 95, 110) else Color3.fromRGB(150, 125, 150)
-	end
+	-- greyed when it can't be afforded, still pressable (the server answers with a toast)
+	s.Gradient.Color = if insufficient then SUMMON_LOOK.Dim elseif mode == "Pressed" then SUMMON_LOOK.Press else SUMMON_LOOK.Idle
 	s.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * 1.15 else 0)
 	s.Icon.ImageColor3 = if insufficient then Color3.fromRGB(200, 195, 205) else WHITE
-	s.Cost.TextColor3 = if insufficient then SALMON else CYAN
+	s.Cost.TextColor3 = if insufficient then SALMON else WHITE
 	s.Bar.Visible = insufficient
 	s.Bar.BackgroundColor3 = Color3.fromRGB(225, 120, 120)
 end
@@ -400,13 +422,16 @@ local function build()
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, top)
 
-	ui.Bar = make("ImageLabel", {
+	ui.Bar = make("Frame", { -- the menus' dark window with the red outline, code-drawn
 		Name = "StatusBar",
-		BackgroundTransparency = 1,
-		Image = Sprites.Hud.GameBar,
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(660 * BAR_K, 74 * BAR_K),
 		LayoutOrder = 1,
 	}, top)
+	make("UICorner", { CornerRadius = UDim.new(0, 24) }, ui.Bar)
+	make("UIGradient", { Color = ColorSequence.new(Chrome.Fill.Top, Chrome.Fill.Bottom), Rotation = 90 }, ui.Bar)
+	Chrome.stroke(ui.Bar, Chrome.Frame, 4)
 	ui.WaveClip = make("Frame", { -- clips the old and new wave number while one rolls up into the other
 		Name = "WaveClip",
 		BackgroundTransparency = 1,
@@ -687,13 +712,14 @@ local function build()
 	}, ui.Bottom)
 	ui.SummonButton = summon
 	local art, scale = body(summon, "ImageLabel", {
-		Name = "Art",
-		Image = PILL.Image,
-		ScaleType = Enum.ScaleType.Slice,
-		SliceCenter = PILL.Slice,
-		SliceScale = SUMMON_H / PILL.Size.Y,
+		Name = "Art", -- no sprite any more: the code-drawn face below carries the look, this keeps the hover tint and scale hooks
+		Image = "",
 	})
-	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, art)
+	local face = make("Frame", { Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 }, art)
+	make("UICorner", { CornerRadius = UDim.new(0, 28) }, face)
+	local faceGradient = make("UIGradient", { Color = SUMMON_LOOK.Idle, Rotation = 90 }, face)
+	Chrome.stroke(face, SUMMON_RIM, 4)
+	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
 	local icon = make("ImageLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -713,7 +739,13 @@ local function build()
 	}, content)
 	make("UICorner", { CornerRadius = UDim.new(0, 18) }, recess)
 	local cost = text(content, { Position = UDim2.fromOffset(214, 77), TextColor3 = CYAN }, 42, 190)
+	for _, d in content:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 6
+		end
+	end
 	ui.Summon = {
+		Gradient = faceGradient,
 		State = "idle",
 		Mode = "Normal",
 		Art = art,
@@ -937,6 +969,8 @@ local function buildTrack(snap)
 			}, cell)
 			rim:SetAttribute("Rim", rim.Thickness)
 			local sk = skull(cell, if it.Brute then Sprites.Wave.Elite else Sprites.Wave.Regular, size, it)
+			sk.AnchorPoint, sk.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) -- centred in the circle, not hung from its corner
+			sk.Size = UDim2.fromScale(0.86, 0.86)
 			sk.ZIndex = 2
 		end
 		cell.Name = "W" .. it.Wave

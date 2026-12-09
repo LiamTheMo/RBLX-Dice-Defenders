@@ -47,6 +47,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		Gems1200 = { "Robux", 249 },
 		Gems3500 = { "Robux", 699 },
 		Gems8000 = { "Robux", 1499 },
+		Gems16000 = { "Robux", 3999 },
 		Gold5k = { "Robux", 49 },
 		Gold20k = { "Robux", 179 },
 		Gold60k = { "Robux", 499 },
@@ -69,6 +70,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		Gems1200 = 3738121987,
 		Gems3500 = 3738122006,
 		Gems8000 = 3738122026,
+		Gems16000 = 3741862804,
 		Gold5k = 3738128920,
 		Gold20k = 3738128935,
 		Gold60k = 3738128953,
@@ -84,7 +86,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		RollPot1 = 3738129149,
 		RollPot5 = 3738129169,
 	}
-	expectEq(#ShopConfig.Offers, 20, "offer count")
+	expectEq(#ShopConfig.Offers, 21, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
@@ -94,8 +96,8 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		expect(ShopConfig.ByProduct[product] == ShopConfig.ById[id], id .. " maps from its product")
 	end
 	local starter = ShopConfig.ById.Starter
-	expect(starter.Limit == 1 and starter.Grant.Gems == 1200 and starter.Grant.Gold == 2000, "Starter bundle")
-	expect(starter.Grant.Dice.E03 == 1, "Starter grants one E03 (Gravity)")
+	expect(starter.Limit == 1 and starter.Grant.Gems == 10000 and starter.Grant.Gold == 15000, "Starter bundle")
+	expect(starter.RandomDie == "Legendary" and starter.Grant.Items.TabletLegendary == 3, "Starter: a random Legendary die and 3 Legendary Tablets")
 	expect(ShopConfig.ById.Gems3500.Grant.Gems == 8800, "gem pack grants its Gems")
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
 	local leg = ShopConfig.ById.MythBundle
@@ -181,17 +183,22 @@ test("receipts: a new PurchaseId grants once; the same id twice grants once", fu
 	local p = profile(0, 0)
 	local io, log = newIo({ true })
 	expectEq(Shop.Process(p, starter, "r1", io), "PurchaseGranted", "first")
-	expect(p.Gems == 1200 and p.Gold == 2000 and p.Dice.E03 ~= nil, "bundle granted")
+	expect(p.Gems == 10000 and p.Gold == 15000 and p.Items.TabletLegendary == 3, "bundle granted")
+	local legendary = 0
+	for id in p.Dice do
+		legendary += if Dice.Types[id] and Dice.Types[id].rarity == "Legendary" then 1 else 0
+	end
+	expectEq(legendary, 1, "one random Legendary die")
 	expect(p.Purchases.Starter == 1 and p.Receipts[1] == "r1", "counted and recorded")
 	expectEq(Shop.Process(p, starter, "r1", io), "PurchaseGranted", "the retry")
-	expect(p.Gems == 1200 and p.Gold == 2000 and p.Purchases.Starter == 1 and #p.Receipts == 1, "no second grant")
+	expect(p.Gems == 10000 and p.Gold == 15000 and p.Purchases.Starter == 1 and #p.Receipts == 1, "no second grant")
 	expectEq(log.changed, 1, "changed once")
 	local packs = profile(0, 0)
 	expect(
 		Shop.Process(packs, ShopConfig.ById.Gems400, "a", io) == "PurchaseGranted"
 			and Shop.Process(packs, ShopConfig.ById.Gems400, "b", io) == "PurchaseGranted"
-			and packs.Gems == 3000,
-		"two distinct purchases of an unlimited pack both pay (the first one doubled: 2000 + 1000)"
+			and packs.Gems == 2000,
+		"two distinct purchases of an unlimited pack both pay (1000 each)"
 	)
 end)
 
@@ -201,10 +208,10 @@ test("receipts: a second paid Starter receipt still grants (the player was charg
 	local io = newIo({ true })
 	Shop.Process(p, starter, "r1", io)
 	expectEq(Shop.Process(p, starter, "r2", io), "PurchaseGranted", "second receipt granted")
-	expect(p.Gems == 2400 and p.Gold == 4000, "paid for each receipt")
+	expect(p.Gems == 20000 and p.Gold == 30000, "paid for each receipt")
 	expectEq(p.Purchases.Starter, 1, "the counter stays within 0..Limit, so the save stays valid")
 	expectEq(Shop.Process(p, starter, "r2", io), "PurchaseGranted", "its retry finds the id")
-	expect(#p.Receipts == 2 and p.Gems == 2400, "still once per id")
+	expect(#p.Receipts == 2 and p.Gems == 20000, "still once per id")
 	local ok, code = Shop.Buy(p, "Starter")
 	expect(not ok and code == "NotAvailable", "Robux offers never go through Buy")
 end)
@@ -214,9 +221,9 @@ test("receipts: a failed save is NotProcessedYet and the retry does not grant ag
 	local p = profile(0, 0)
 	local io, log = newIo({ false, true })
 	expectEq(Shop.Process(p, pack, "r1", io), "NotProcessedYet", "save failed")
-	expect(p.Gems == 6000, "the grant (doubled, first buy) is on the profile, so an autosave cannot lose it")
+	expect(p.Gems == 3000, "the grant is on the profile, so an autosave cannot lose it")
 	expectEq(Shop.Process(p, pack, "r1", io), "PurchaseGranted", "retry saves")
-	expect(p.Gems == 6000 and #p.Receipts == 1, "granted exactly once")
+	expect(p.Gems == 3000 and #p.Receipts == 1, "granted exactly once")
 	expectEq(log.saves, 2, "saved on each attempt")
 	expectEq(log.changed, 1, "changed on the grant only")
 end)
@@ -258,26 +265,13 @@ test("receipts: the ring keeps the newest 100 and never holds a duplicate", func
 	end
 end)
 
-test("FirstBonus: the first purchase of a gem pack pays double Gems, later ones normal", function()
-	local pack = ShopConfig.ById.Gems1200
-	expect(
-		ShopConfig.ById.Gems400.FirstBonus
-			and pack.FirstBonus
-			and ShopConfig.ById.Gems3500.FirstBonus
-			and ShopConfig.ById.Gems8000.FirstBonus,
-		"every gem pack"
-	)
-	expect(not ShopConfig.ById.Gold5k.FirstBonus, "gold packs are not doubled")
+test("gem packs pay their Gems every time (no first-buy bonus)", function()
+	expect(not ShopConfig.ById.Gems1200.FirstBonus, "no FirstBonus on gem packs")
 	local p = profile(0, 0)
 	local io = newIo({ true })
-	Shop.Process(p, pack, "a", io)
-	expectEq(p.Gems, 6000, "first: 2 x 3,000")
-	expectEq(p.Purchases.Gems1200, 1, "counted")
-	Shop.Process(p, pack, "b", io)
-	expectEq(p.Gems, 9000, "second: 3,000")
-	Shop.Process(p, ShopConfig.ById.Gems400, "c", io)
-	expectEq(p.Gems, 11000, "another pack has its own first purchase")
-	expectEq(p.Purchases.Gems1200, 1, "the counter stays at 1")
+	Shop.Process(p, ShopConfig.ById.Gems1200, "a", io)
+	Shop.Process(p, ShopConfig.ById.Gems1200, "b", io)
+	expectEq(p.Gems, 6000, "2 x 3,000")
 end)
 
 test("TabletPotion: sets TabletPotionUntil from now and stacks, separate from the Roll Potion", function()

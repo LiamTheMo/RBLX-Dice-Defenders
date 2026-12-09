@@ -313,10 +313,24 @@ end
 
 local function renderMeta()
 	local meta = NetClient.LastMeta
-	ui.LobbyHud:SetDeck(meta and meta.Deck)
+	local levels = {}
+	for _, d in meta and meta.Dice or {} do -- the die's class level, the one the Bag cards show ("Lv. 3")
+		if type(d) == "table" and type(d.Id) == "string" and type(d.Level) == "number" then
+			levels[d.Id] = d.Level
+		end
+	end
+	ui.LobbyHud:SetDeck(meta and meta.Deck, levels)
 	if meta then
 		local gems = meta.Gems + (if meta.Tutorial and meta.Tutorial.Stage == "Roll" then meta.Tutorial.Gems else 0)
 		ui.LobbyHud:SetGems(gems)
+		ui.LobbyHud:SetGemBonus(meta.GemBonus)
+		local unbought = true
+		for _, p in meta.Purchases or {} do
+			if p.Id == "Starter" and p.Count > 0 then
+				unbought = false
+			end
+		end
+		ui.LobbyHud:SetStarterOffer(unbought and meta.Tutorial == nil) -- not during the guide: it has its own pace
 		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
 		ui.LobbyHud:SetRating(meta.Rating)
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests))
@@ -397,6 +411,17 @@ local function tutorialTarget(name: string): any
 			end
 		end
 		return { Position = lo, Size = hi - lo } -- Abs positions share the screen space the tutorial layer measures in
+	elseif name == "UpgradeBtn" then -- the UPGRADE button of the Bag's detail panel
+		if not ui.Bag:IsOpen() then
+			return nil
+		end
+		for _, d in ui.Bag._shell.Bag:GetDescendants() do
+			local text = if d:IsA("ImageButton") then d:FindFirstChild("Label") else nil
+			if text and text:IsA("TextLabel") and text.Text == "UPGRADE" and d.AbsoluteSize.X > 0 then
+				found = d
+				break
+			end
+		end
 	elseif name == "ResultsContinue" then
 		if not ui.Results:IsOpen() then
 			return nil

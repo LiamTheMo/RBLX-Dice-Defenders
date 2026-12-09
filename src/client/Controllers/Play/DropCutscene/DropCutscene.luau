@@ -376,14 +376,23 @@ local ARMS = {
 -- the model's palette reads hotter than the storyboard's (CursedKing cape hot magenta vs maroon).
 local GRADE = {
 	-- storyboard panel 3: the hat lobe and trim read orange, not pale yellow (the gold is overexposed under the key light)
-	CourtJester = { { "Gold", 0.9, 1.25 }, { "HatLobeR_Lobe", 0.75, 0.8 }, { "Collar", 0.85, 1 } }, -- the purple lobe reads violet (#6A2C9A), not pink-magenta
+	CourtJester = {
+		{ "Gold", 0.9, 1.25 },
+		{ "HatLobeR_Lobe", 0.75, 0.8 },
+		{ "Collar", 0.8, 1 },
+		{ "Glove", 0.78, 1.4 },
+		{ "Mask", 0.8, 1.4 },
+	}, -- the purple lobe reads violet (#6A2C9A), not pink-magenta
 	CursedKing = {
 		{ "Cape", 0.55, 0.95 },
 		{ "Tabard", 0.6, 0.9 },
-		{ "Fist", 0.75, 0.4 },
-		{ "UpperArm", 0.8, 0.4 },
-		{ "Chest", 0.85, 0.35 },
-		{ "Pauldron", 0.85, 0.4 },
+		{ "Fist", 0.55, 0.5 },
+		{ "UpperArm", 0.6, 0.5 },
+		{ "Chest", 0.7, 0.1 },
+		{ "Pauldron", 0.65, 0.5 },
+		{ "CrownGold", 0.85, 0.7 }, -- grey-ochre crown, not salmon
+		{ "EarKnobs", 0.85, 0.7 },
+		{ "GoldTorso", 0.7, 0.6 },
 	},
 	-- storyboard: olive skin (the model's lime #92B82A reads as a flat wash), maroon cape, cream ermine
 	GoblinKing = {
@@ -522,10 +531,13 @@ local function addDie(r)
 				p.Color = col
 				if p:IsA("MeshPart") and p.TextureID ~= "" then -- Color is ignored under a TextureID: tint through a SurfaceAppearance instead
 					local sa = Instance.new("SurfaceAppearance")
-					sa.ColorMap = p.TextureID
-					sa.Color = col
-					p.TextureID = ""
-					sa.Parent = p
+					-- only a plugin may write ColorMap: a game script keeps the texture and lets the part Color tint it (measured: Color multiplies a TextureID mesh)
+					if pcall(function()
+						sa.ColorMap = p.TextureID
+					end) then
+						sa.Color = col
+						sa.Parent = p
+					end
 				end
 			end
 		end
@@ -646,7 +658,16 @@ local function buildStage(r)
 		end
 		ghost.Name = "BossGhost"
 		ghost.Parent = stage
-		local _, size = ghost:GetBoundingBox()
+		local lo, hi = math.huge, -math.huge -- height of the visible parts only: a hidden joint or stray part must not rescale the boss
+		for p, tr in r.ghostBase do
+			if tr < 1 and p:IsA("BasePart") then
+				local h = p.Size.Y / 2 * math.abs(p.CFrame.UpVector.Y)
+					+ (p.Size.X / 2) * math.abs(p.CFrame.RightVector.Y)
+					+ (p.Size.Z / 2) * math.abs(p.CFrame.LookVector.Y)
+				lo, hi = math.min(lo, p.Position.Y - h), math.max(hi, p.Position.Y + h)
+			end
+		end
+		local size = { Y = if hi > lo then hi - lo else select(2, ghost:GetBoundingBox()).Y }
 		local bp = cfg.bossPose or S -- a cutscene may place its boss (bossHeight / bossBehind / bossUp / bossLean)
 		ghost:ScaleTo(bp.bossHeight / math.max(size.Y, 0.1))
 		local target = o + Vector3.new(0, S.dieY + S.rise + bp.bossUp, -bp.bossBehind)
@@ -805,11 +826,15 @@ local function addBurstFx(r)
 		core.Transparency = 1
 		core.Size = Vector3.one
 		core.Parent = r.stage
-		local hm = tune(r, "haloMul") * tune(r, "dieMul") * 0.9 -- the halo follows the die size (die scale is 10% smaller)
+		local hm = tune(r, "haloMul") * tune(r, "dieMul") * tune(r, "dieBase") * 0.9 -- the halo follows the die size (die scale is 10% smaller)
 		-- two glow sprites: a wide soft bloom (the flash) and a tight white-hot halo hugging the die (storyboard panel 5)
 		local function glowEmitter(white: Color3, from: number, to: number, life: number, peak: number)
+			if r.engineReduced then
+				peak *= 0.6 -- Low emits once, not 3x: a full-strength sprite clips to a hard disc without the bloom
+			end
 			local e = Instance.new("ParticleEmitter")
 			e.Texture = FxCore.EMITTER_TEXTURES.FxTex_SoftGlow or FxCore.EMITTER_TEXTURES.glow
+			white = white:Lerp(r.cfg.glow, tune(r, "coreTint"))
 			e.Color = ColorSequence.new(white, r.cfg.glow:Lerp(white, 0.35))
 			e.Size =
 				NumberSequence.new({ NumberSequenceKeypoint.new(0, from * hm), NumberSequenceKeypoint.new(1, to * hm) })
@@ -1080,7 +1105,7 @@ local function playEvent(r, e, showT0: number)
 		if r.engineReduced and (layer.spark or layer.low == "skip") then
 			continue
 		end
-		local scale = if r.engineReduced then 0.5 else 1
+		local scale = if r.engineReduced and not layer.lowFull then 0.5 else 1 -- lowFull: a cheap hero layer (swooshes) keeps its full count on Low
 		table.insert(states, {
 			emitter = makeEmitter(folder, cf, layer, r.engineReduced),
 			layer = layer,
@@ -1108,7 +1133,7 @@ local function playEvent(r, e, showT0: number)
 					-- Rate emission is thin and uneven in the engine (a rate of 30 showed ~3 sprites): emit by hand, steadily
 					local rate = layer.tween and layer.tween.Rate
 					local now = if rate then sample(rate, t) else s.rate
-					s.acc += math.min(now, FxCore.MAX_RATE) * (if r.engineReduced then 0.5 else 1) * dt
+					s.acc += math.min(now, FxCore.MAX_RATE) * (if r.engineReduced and not layer.lowFull then 0.5 else 1) * dt
 					local n = math.min(math.floor(s.acc), 12)
 					if n > 0 then
 						s.acc -= n
@@ -1169,7 +1194,7 @@ local function updateShow(r, showT: number)
 	end
 	if r.die then
 		local span = r.cfg.dieSil
-		local size = if r.reduced then 1 else Logic.DieSize(poseT, span, tune(r, "dieMul"))
+		local size = (if r.reduced then 1 else Logic.DieSize(poseT, span, tune(r, "dieMul"))) * tune(r, "dieBase")
 		local pulse = Logic.DiePulse(poseT) * size
 		if pulse ~= r.pulse then
 			r.pulse = pulse
@@ -1221,9 +1246,13 @@ local function updateShow(r, showT: number)
 	end
 	if r.light then
 		-- before the die is on stage this light only reaches the boss: it follows his exposure lever (the die's own reveal light is untouched)
-		local boss = Logic.DieMode(poseT, r.cfg.dieSil) == "hidden"
+		local mode = Logic.DieMode(poseT, r.cfg.dieSil)
+		local silMul = tune(r, "silLightMul") -- < 0: the silhouette phase keeps lightMul; else its own (the boss chest is not blown out)
 		r.light.Brightness = Logic.Light(poseT)
-			* (if boss then tune(r, "keyMul") else tune(r, "lightMul"))
+			* (if mode == "hidden"
+				then tune(r, "keyMul")
+				elseif mode == "sil" and silMul >= 0 then silMul
+				else tune(r, "lightMul"))
 			* (1 - tune(r, "endDim") * ramp01(poseT, 7.0, 8.4)) -- the last 1.4 s of the hold dims slowly
 		r.lightPart.CFrame = CFrame.new(S.origin + Vector3.new(0, height, 10))
 	end
@@ -1231,7 +1260,10 @@ local function updateShow(r, showT: number)
 		local pulse = Logic.Pulse(poseT)
 		r.tint.TintColor = Color3.new(1, 1, 1):Lerp(r.cfg.glow, S.tint * tune(r, "tintMul") * pulse)
 		r.tint.Brightness = S.flashBrightness * pulse
-		r.bloom.Intensity = S.bloom * tune(r, "flashMul") * pulse + (if r.dieMode == "sil" then S.silBloom else 0) -- sil: the rim glows
+		r.bloom.Threshold = tune(r, "bloomThreshold")
+		r.bloom.Intensity = S.bloom * tune(r, "flashMul") * pulse
+			+ (if r.dieMode == "sil" then tune(r, "silBloom") else 0) -- sil: the rim glows
+			+ (if r.dieMode == "real" then tune(r, "realBloom") else tune(r, "eyeBloom")) -- before the die: eyeBloom keeps the boss's neon eyes lit on Full. Any post bloom replaces the engine's neon glow: this keeps the pips / gems lit on Full as on Low
 	end
 	if r.flash and not r.reduced then -- one white -> palette flash at the reveal (Low: dimmer; reduced motion shows no flash at all)
 		local f = Logic.Flash(poseT)
@@ -1278,13 +1310,22 @@ local function updateShow(r, showT: number)
 			r.ghostShown = a > 0
 			local peak = a * (r.cfg.ghostPeak or S.ghostAlpha)
 			local grey = tune(r, "ghostGrey") * ramp01(poseT, 5.0, 6.5)
+			local gt = (Data.Tune[r.id] or {}).greyTint or Color3.new(0.85, 1, 0.88) -- Tune greyTint: the hold ghost's grey target
 			if peak + grey * 1e-3 ~= r.ghostPeakLast then
 				r.ghostPeakLast = peak + grey * 1e-3
 				-- a dim level is an OPAQUE darker boss (translucent parts showed through each other as stray ghost pieces); only the last
 				-- quarter of the level fades to nothing. Neon parts (eyes) keep their glow.
-				local opaque = math.min(peak * 8, 1)
+				local opaque =
+					math.max(math.min(peak * 8, 1), ((Data.Tune[r.id] or {}).opaqueMin or 0) * math.min(a * 10, 1)) -- Tune opaqueMin: a dim boss stays opaque
+				if tune(r, "bossOpaque") > 0 then
+					opaque = math.min(a * 40, 1) -- bossOpaque: only the last tenth of the level fades; never a half-see-through boss
+				end
 				local k = math.clamp(tune(r, "bossFloor") + (1 - tune(r, "bossFloor")) * a, 0, 1) -- a dim boss stays tinted, not near-black mud
+				local solid = tune(r, "bossOpaque") > 0
 				for p, base in r.ghostBase do
+					if solid and base < 1 then
+						base = 0 -- Tune bossOpaque: the clone's translucent parts (claws, cape) are drawn solid
+					end
 					p.Transparency = if base >= 1 or ((p.Name == "Claw" or p.Name == "Shade") and poseT > 5.0)
 						then 1
 						else 1 - (1 - base) * opaque
@@ -1292,16 +1333,23 @@ local function updateShow(r, showT: number)
 						local c = r.ghostColor[p]
 						if grey > 0 then -- Tune ghostGrey: the hold ghost fades to a green-grey, not olive mud
 							local _, _, v = c:ToHSV()
-							local w = math.min(v * 1.3 + 0.08, 1) -- dim dark-green target
-							c = c:Lerp(Color3.new(w * 0.55, w, w * 0.6), grey * (1 - a))
+							local w = math.min(v * 1.7 + 0.12, 1) -- light desaturated target
+							c = c:Lerp(Color3.new(w * gt.R, w * gt.G, w * gt.B), grey * (1 - a))
 						end
 						p.Color = c:Lerp(Color3.new(), 1 - k)
+						if p.Name == "Cape_Outer" then -- Tune capeDim: the dim ghost's cape hem stays a soft shape
+							p.Color = p.Color:Lerp(Color3.new(), (1 - tune(r, "capeDim")) * (1 - a))
+						end
+					elseif tune(r, "eyeDim") > 0 then -- Tune eyeDim: clamp the eye glow
+						r.neonBase = r.neonBase or {}
+						r.neonBase[p] = r.neonBase[p] or p.Color
+						p.Color = r.neonBase[p]:Lerp(Color3.new(), tune(r, "eyeDim"))
 					end
 				end
 			end
 			local rim = r.cfg.ghost[1]:Lerp(r.cfg.ghost[2], Logic.GhostMix(poseT))
 			r.ghostHl.OutlineColor = rim
-			r.ghostHl.OutlineTransparency = 1 - a * 0.85
+			r.ghostHl.OutlineTransparency = 1 - a * tune(r, "rimOutline")
 			for _, l in r.rim do
 				l.Color = rim
 				l.Brightness = S.rimLight * tune(r, "rimMul") * a
@@ -1317,10 +1365,11 @@ local function updateShow(r, showT: number)
 			end
 		end
 		local centre = if r.die then r.die:GetBoundingBox().Position else S.origin + Vector3.new(0, height, 0) -- the die's own centre
+		local back = tune(r, "ringBack") -- studs away from the camera: the rings sit behind the boss, not across his crown
 		for _, ring in r.rings do
 			local wa, wb = table.unpack(ring.def.t or { 5.6, 8.6 })
 			local vis = ramp01(poseT, wa, wa + 0.5) * (1 - ramp01(poseT, wb - 0.3, wb)) -- full strength through its window, gone over the last 0.3 s
-			ring.part.CFrame = CFrame.new(centre)
+			ring.part.CFrame = CFrame.new(centre + camCf.LookVector * (ring.def.back or back))
 				* CFrame.Angles(
 					0,
 					math.rad((ring.def.wobble or 30) * math.sin(math.rad(ring.def.spin * (poseT - 5.6)))),
@@ -1330,7 +1379,7 @@ local function updateShow(r, showT: number)
 			for _, img in ring.labels do
 				img.ImageTransparency = 1 - vis * (ring.def.alpha or 0.85)
 				if ring.def.image then
-					img.Rotation = ring.def.turn * (poseT - 5.6) + (ring.def.phase or 0)
+					img.Rotation = (ring.def.turn or 0) * (poseT - 5.6) + (ring.def.phase or 0)
 				end
 			end
 		end

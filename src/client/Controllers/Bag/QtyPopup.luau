@@ -118,7 +118,7 @@ function QtyPopup.new(parent: GuiObject, z: number)
 	-- Dice (tablets only): a framed box holding the hint and a scrolling grid of owned dice of the tablet's rarity.
 	self._frame = Chrome.panel(panel, {
 		Name = "DiceFrame",
-		BackgroundColor3 = Color3.fromRGB(34, 34, 38),
+		BackgroundColor3 = Color3.fromRGB(21, 21, 24),
 		NoGradient = true,
 		Radius = 14,
 		Rim = 3,

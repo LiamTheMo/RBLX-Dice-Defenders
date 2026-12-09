@@ -5,6 +5,8 @@
 -- Images must be owned by the experience's group (33284082). An empty id renders blank; never guess an id.
 
 return {
+	CellGlow = "rbxassetid://118012007372076", -- soft rarity glow round a cell (Assets/UI/CellGlow.png), sliced 32/40
+	AsanohaFade = "rbxassetid://126356527785059", -- hotbar / Bag cell star pattern: one 3-star crop, clean alpha, faded toward the corners
 	Close = { Image = "rbxassetid://121869598091640", Size = Vector2.new(157, 146) }, -- Shared_Close.png
 	CloseHover = { Image = "rbxassetid://100721920652098", Size = Vector2.new(157, 146) }, -- Shared_CloseHover.png
 	ClosePressed = { Image = "rbxassetid://107474764520695", Size = Vector2.new(157, 147) }, -- Shared_ClosePressed.png

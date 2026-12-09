@@ -93,7 +93,7 @@ end
 
 -- Same name match as the station client script (RollingStation.client.luau `find`).
 local function norm(n)
-	return (n:gsub("%.%d+$", ""):gsub("_mesh$", ""))
+	return (n:gsub("%.%d+$", ""):gsub("_mesh$", ""):gsub("_Node$", ""))
 end
 local function find(root, key)
 	for _, d in root:GetDescendants() do

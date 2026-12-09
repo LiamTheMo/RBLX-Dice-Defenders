@@ -45,6 +45,7 @@ local Settings = require(script.Parent.Parent.Rules.Settings)
 local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
 local PlayerPolicy = require(script.Parent.PlayerPolicy)
+local BadgeService = require(script.Parent.BadgeService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local ProfileService = require(script.Parent.ProfileService)
 local PartyService = require(script.Parent.PartyService)
@@ -92,13 +93,17 @@ local function runGems(waves: number): number
 end
 -- The gem bonus a player earns in this match: additive sources, so VIP (+10%) and a Co-op friend (+15%) together are +25%.
 -- Returns the total as a fraction and the display list { {Name, Pct} } (the HUD's hover).
-local function gemBonusOf(match: any, player: Player): (number, { any })
+local function gemBonusOf(match: any?, player: Player): (number, { any })
 	local sources, total = {}, 0
+	if player.MembershipType == Enum.MembershipType.Premium then
+		total += Balance.PremiumGemBonus
+		table.insert(sources, { Name = "Roblox Premium", Pct = math.floor(Balance.PremiumGemBonus * 100 + 0.5) })
+	end
 	if VipService.IsVip(player) then
 		total += Balance.VipGemBonus
 		table.insert(sources, { Name = "VIP", Pct = math.floor(Balance.VipGemBonus * 100 + 0.5) })
 	end
-	if match.friendBonus then
+	if match and match.friendBonus then
 		total += Balance.CoopFriendGemBonus
 		table.insert(
 			sources,
@@ -106,6 +111,10 @@ local function gemBonusOf(match: any, player: Player): (number, { any })
 		)
 	end
 	return total, sources
+end
+local function lobbyGemBonus(player: Player): any
+	local total, sources = gemBonusOf(nil, player)
+	return { Total = math.floor(total * 100 + 0.5), Sources = sources }
 end
 local rollRng = Random.new() -- server-only: every Roll draw
 -- Tablet drops rolled wave by wave for the run in progress (the HUD's loot feed); settle pays exactly these.
@@ -449,6 +458,7 @@ local function meta(player: Player, profile)
 		Items = quantities(profile.Items),
 		Cosmetics = cosmetics,
 		Settings = table.clone(profile.Settings), -- {[settingId] = value}; a missing id is its default
+		GemBonus = lobbyGemBonus(player), -- { Total, Sources } for the lobby HUD's gem tag (a Co-op friend adds more in a match)
 		RollAllowed = PlayerPolicy.RollAllowed(player), -- false until the policy answer arrives (fail closed)
 		RollDiscountPct = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0, -- VIP pass perk
 		VipOffer = if Passes.Vip.Id ~= 0
@@ -610,13 +620,18 @@ local function settle(room, skipPlayer: Player?)
 					if loot.runId == match.runId then loot.dice[player] or {} else nil
 				)
 			end
-			local changed = match.tutorial and Tutorial.RunOver(profile) -- the first run is over: on to the first rolls
+			local changed = match.tutorial and Tutorial.RunOver(profile) -- the first run is over: on to the quest reward
 			if changed then
 				Analytics.Onboarding(player, Analytics.Onboard.RunEnded)
 			end
 			if ok then
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
+				BadgeService.Run(player, match.wavesCompleted)
+				local won = if loot.runId == match.runId then loot.dice[player] else nil
+				if won and next(won) then
+					BadgeService.BossDie(player)
+				end
 				if not match.tutorial then -- the scripted first run starts on a late wave: it is no record
 					LeaderboardService.Wave(player, match.wavesCompleted, match.mode)
 				end
@@ -1130,6 +1145,10 @@ local function handleUpgradeDie(player: Player, id: string): (boolean, string?)
 	local ok, code = Upgrade.Die(profile, id)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id } })
+		if Tutorial.Upgraded(profile) then -- the guide's level-up: on to the second run
+			Analytics.Onboarding(player, Analytics.Onboard.Upgraded)
+			task.spawn(ProfileService.SaveNow, player)
+		end
 		ProfileService.MarkChanged(player) -- Changed pushes State and Meta
 	end
 	return ok, code
@@ -1233,12 +1252,13 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
-		if Tutorial.Rolled(profile) then -- the quest Gems were spent: on to the second run
+		if Tutorial.Rolled(profile) then -- the quest Gems were spent: on to the Bag
 			Analytics.Onboarding(player, Analytics.Onboard.Spent)
 			task.spawn(ProfileService.SaveNow, player)
 		end
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
 		Net.Fire("RollResult", player, result)
+		BadgeService.Rolled(player, result.Results)
 		for _, id in SecretAnnounce.Secrets(result.Results) do
 			AnnounceService.Secret(id) -- global chat line; only this paid roll path announces
 		end

@@ -82,9 +82,10 @@ local gather = {
 	layers = {
 		steady({ -- lit smoke curls round the hollow: soft wisps that turn fast, bright along their edges only
 			texture = "FxTex_Wisp2",
+			lightEmission = 0.4, -- lit edges only: the cloud reads dark
 			color = ramp("#8A48B8", "#6A2A94", "#4A1A78"), -- darker curls: the core reads deep violet, not pink
 			size = { { 0, 5 }, { 0.5, 9 }, { 1, 12 } },
-			transparency = { { 0, 1 }, { 0.3, 0.6 }, { 0.7, 0.72 }, { 1, 1 } },
+			transparency = { { 0, 1 }, { 0.3, 0.4 }, { 0.7, 0.55 }, { 1, 1 } },
 			lifetime = { 1.0, 1.4 },
 			speed = { 0.5, 1.5 },
 			spread = 180,
@@ -96,9 +97,10 @@ local gather = {
 		}, 0.6, 10, 5),
 		steady({ -- one slow vortex behind (the dark hollow with its curl)
 			texture = TEX.orbit,
-			color = ramp("#7A3CC0", "#5A2A94", "#40186C"),
+			lightEmission = 0.2, -- mostly dark smoke so the swirl has contrast
+			color = ramp("#5A2A94", "#42207A", "#3C1A70"),
 			size = { { 0, 30 }, { 1, 44 } }, -- wide feather
-			transparency = { { 0, 1 }, { 0.3, 0.89 }, { 0.7, 0.92 }, { 1, 1 } }, -- ring -60% brightness
+			transparency = { { 0, 1 }, { 0.3, 0.86 }, { 0.7, 0.9 }, { 1, 1 } }, -- faint: dark voids show between the wisps
 			lifetime = 1.4,
 			speed = 0,
 			rotation = { 0, 360 },
@@ -110,7 +112,7 @@ local gather = {
 			lightEmission = 0, -- dark smoke, not additive
 			color = ramp("#5A2A8E", "#4A2078", "#40186C"),
 			size = { { 0, 22 }, { 1, 38 } },
-			transparency = { { 0, 1 }, { 0.3, 0.45 }, { 0.7, 0.55 }, { 1, 1 } }, -- denser dark smoke: contrast under the lit curls
+			transparency = { { 0, 1 }, { 0.3, 0.7 }, { 0.7, 0.78 }, { 1, 1 } }, -- thin dark banks: voids between the lit curls
 			lifetime = { 1.2, 1.4 },
 			speed = { 0.3, 1 },
 			spread = 180,
@@ -120,34 +122,30 @@ local gather = {
 			shapeRadius = 6,
 			attOffset = { -1.2, -1.5, 3 },
 		}, 0.6, 6, 3),
-		steady({ -- small dark puffs closer in
-			texture = "FxTex_Smoke2",
-			lightEmission = 0, -- dark smoke, not additive
-			color = ramp("#5A2A8E", "#4E2284", "#40186C"),
-			size = { { 0, 5 }, { 1, 9 } },
-			transparency = { { 0, 1 }, { 0.3, 0.68 }, { 0.7, 0.75 }, { 1, 1 } },
-			lifetime = { 1.0, 1.2 },
-			speed = { 0.5, 1.6 },
-			spread = 180,
-			rotation = { 0, 360 },
-			rotSpeed = { -40, 40 },
-			shape = "Sphere",
-			shapeRadius = 5,
-			attOffset = { 1.4, 0.8, 5 },
-		}, 0.6, 8, 3),
 		steady(
-			motes({
+			{ -- violet crystals (the same shard as the fan and the floor) spiralling inward with streak trails; Low halves them
+				texture = TEX.crystal,
+				color = ramp("#C79BFF", "#9B5CFF", "#6A2BD6"),
+				size = { { 0, 1.1 }, { 0.5, 0.8 }, { 1, 0.3 } },
+				squash = -0.7, -- stretched along the flight: a trail
+				lightEmission = 1,
+				transparency = { { 0, 1 }, { 0.2, 0.15 }, { 0.8, 0.35 }, { 1, 1 } },
+				lifetime = { 0.9, 1.1 },
+				speed = { 7, 11 },
+				spread = 0,
+				orientation = "VelocityParallel",
+				shape = "Disc", -- tilted to face the camera: the inward flight stays in the frame plane
+				tilt = 90,
+				shapeStyle = "Surface",
+				shapeInOut = "Inward",
+				shapeRadius = 12,
+				accel = Vector3.new(6, -3, 0), -- a sideways pull bends the paths into a spiral
 				attOffset = VIEW,
-				shapeRadius = 12, -- spread across the frame, not clumped
-				spark = false, -- Low keeps them (halved)
-				size = { { 0, 0.4 }, { 0.5, 0.8 }, { 1, 0.3 } },
-				lifetime = { 1.2, 1.5 },
-				transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.5 }, { 1, 1 } },
-			}),
-			0.6,
-			8,
-			6
-		), -- ~20 diamonds across the frame
+			},
+			0.8,
+			30,
+			14
+		),
 	},
 }
 
@@ -164,7 +162,7 @@ local function cornerArrow(x: number, y: number, size: number, off: number): { [
 		color = ramp("#D9BCFF", "#B58CFF", "#8A4FE8"),
 		size = { { 0, size * 0.9 }, { 0.4, size * 1.2 }, { 1, size * 0.6 } },
 		squash = -0.95, -- long and thin, tapered
-		transparency = { { 0, 1 }, { 0.2, 0.78 }, { 0.7, 0.86 }, { 1, 1 } },
+		transparency = { { 0, 1 }, { 0.2, 0.6 }, { 0.7, 0.75 }, { 1, 1 } },
 		lifetime = ARROW_LIFE,
 		speed = 0.3 * dist / ARROW_LIFE, -- each stream stops short of the centre: four curved streams, never an X through the middle
 		orientation = "VelocityParallel",
@@ -179,9 +177,10 @@ local gatherArrows = {
 	at = 0,
 	anchor = "boss",
 	layers = {
-		cornerArrow(-5.9, 2.4, 4.6, 8), -- upper left
-		cornerArrow(4.6, 3.9, 4.8, -7), -- upper right
-		cornerArrow(5.9, -3.2, 4.4, 9), -- lower right
+		cornerArrow(-4.4, 1.8, 4.2, 8), -- upper left
+		cornerArrow(3.6, 3.0, 4.4, -7), -- upper right
+		cornerArrow(4.4, -2.5, 4.2, 9), -- lower right
+		cornerArrow(-3.6, -3.0, 4.2, -8), -- lower left (panel 2 has all four corners)
 	},
 }
 
@@ -198,12 +197,12 @@ local function crystalFan(side: number): { [string]: any }
 		transparency = { { 0, 1 }, { 0.2, 0.05 }, { 0.75, 0.15 }, { 1, 1 } },
 		lifetime = { 1.2, 1.5 },
 		speed = { 3.5, 6 },
-		spread = 34,
+		spread = 70, -- a wide radial fan round the boss
 		orientation = "VelocityParallel",
 		emissionDirection = "Top",
 		roll = -side * 70,
-		attOffset = { side * 6, 3.2, -3 },
-	}, 1.4, 5, 4)
+		attOffset = { side * 6, 1.5, -3 },
+	}, 1.4, 3, 3)
 end
 
 -- Panel 3 (2.0-3.5): the King fills the frame, a violet halo behind him, a gold glow on the crown, bright faceted crystals and
@@ -231,21 +230,15 @@ local boss = {
 			speed = 0,
 			attOffset = { 0, 4.2, -1.5 },
 		}, 1.4, 2.4, 1),
-		steady({ -- low dark smoke under him (panel 3's floor haze)
-			texture = "FxTex_Smoke2",
-			lightEmission = 0, -- dark smoke, not additive
-			color = ramp("#4A2C90", "#46288A", "#3A2478"),
-			size = { { 0, 12 }, { 1, 20 } },
-			transparency = { { 0, 1 }, { 0.3, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
-			lifetime = { 1.2, 1.5 },
-			speed = { 0.3, 1 },
-			spread = 180,
-			rotation = { 0, 360 },
-			rotSpeed = { -20, 20 },
-			shape = "Sphere",
-			shapeRadius = 6,
-			attOffset = { 0, -5, 0 },
-		}, 1.4, 5, 3),
+		steady({ -- the eyes' glow (Low showed it, High did not): a soft yellow bloom over both eyes
+			texture = "FxTex_SoftGlow",
+			color = ramp("#FFF08A", "#FFD24A", "#E0A020"),
+			size = { { 0, 5 }, { 0.5, 6.5 }, { 1, 5 } },
+			transparency = { { 0, 1 }, { 0.3, 0.55 }, { 0.7, 0.6 }, { 1, 1 } },
+			lifetime = 1.4,
+			speed = 0,
+			attOffset = { 0, 1.0, 1.6 },
+		}, 1.4, 2.4, 1),
 		crystalFan(-1), -- radial crystals, three or four a side, thrown out sideways from the head (none toward the bottom edge)
 		crystalFan(1),
 		steady({ -- small gold and violet twinkles over the whole frame
@@ -366,7 +359,7 @@ local burst = {
 			size = { { 0, 14 }, { 0.4, 26 }, { 1, 32 } },
 			rotation = { 6, 24 },
 			rotSpeed = { -8, 8 },
-			transparency = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 } },
+			transparency = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } }, -- lower core bloom behind the head
 			lifetime = 0.6,
 			speed = 0,
 			attOffset = { 0, 0, -2 },
@@ -374,16 +367,16 @@ local burst = {
 			flash = true,
 		},
 		with(FRONT, { -- broad tapered rays
-			texture = "FxTex_Spike",
+			texture = "FxTex_StreakClean", -- feathered edge: the spike sheet showed banding when stretched
 			color = PALE,
 			size = { { 0, 7 }, { 1, 16 } },
 			squash = -0.5,
-			transparency = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
+			transparency = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
 			lifetime = { 0.4, 0.65 },
 			speed = { 38, 62 },
 			orientation = "VelocityParallel",
 			attOffset = { 0, 0, -2 },
-			burst = 26,
+			burst = 16,
 		}),
 		with(FRONT, { -- thin deep-violet rays between them (a second, longer layer)
 			texture = "FxTex_Spike",
@@ -498,6 +491,21 @@ local hold = {
 			speed = 0,
 			attOffset = { 0, 2, -6 },
 		}, 1.0, 3.4, 1),
+		steady({ -- violet fog behind the die through the hold (panels 2-5 atmosphere, not a black void)
+			texture = "FxTex_Smoke2",
+			lightEmission = 0,
+			color = ramp("#5A2A8E", "#4A2078", "#40186C"),
+			size = { { 0, 22 }, { 1, 38 } },
+			transparency = { { 0, 1 }, { 0.3, 0.5 }, { 0.7, 0.6 }, { 1, 1 } },
+			lifetime = { 1.0, 1.1 },
+			speed = { 0.3, 1 },
+			spread = 180,
+			rotation = { 0, 360 },
+			rotSpeed = { -20, 20 },
+			shape = "Sphere",
+			shapeRadius = 6,
+			attOffset = { 0, -1, -6 },
+		}, 0.7, 6, 3),
 		steady(
 			motes({
 				size = { { 0, 0.7 }, { 0.5, 1.6 }, { 1, 0.5 } },
@@ -574,10 +582,10 @@ local camera = {
 	{ t = 0.6, pos = Vector3.new(0, 13, 11), target = Vector3.new(0, 13, -12.8), fov = 35, ease = "linear" },
 	{ t = 2.0, pos = Vector3.new(0, 13, 10.8), target = Vector3.new(0, 13, -12.8), fov = 35, ease = "smooth" },
 	{ t = 3.5, pos = Vector3.new(0, 15, 10.4), target = Vector3.new(0, 15, -12.8), fov = 35, ease = "smooth" },
-	{ t = 4.3, pos = Vector3.new(0, 10.6, 25), target = Vector3.new(0, 14.2, 0), fov = 35, ease = "smooth" },
-	{ t = 5.3, pos = Vector3.new(0, 10.5, 24.6), target = Vector3.new(0, 14.2, 0), fov = 35, ease = "smooth" },
-	{ t = 6.4, pos = Vector3.new(0, 10.4, 23.4), target = Vector3.new(0, 14.2, 0), fov = 35, ease = "smooth" },
-	{ t = 8.2, pos = Vector3.new(0, 10.3, 22.8), target = Vector3.new(0, 14.2, 0), fov = 35, ease = "smooth" },
+	{ t = 4.3, pos = Vector3.new(0, 11.4, 25), target = Vector3.new(0, 15, 0), fov = 35, ease = "smooth" },
+	{ t = 5.3, pos = Vector3.new(0, 11.6, 26.4), target = Vector3.new(0, 15, 0), fov = 35, ease = "smooth" },
+	{ t = 6.4, pos = Vector3.new(0, 11.0, 26.4), target = Vector3.new(0, 14.4, 0), fov = 35, ease = "smooth" },
+	{ t = 8.2, pos = Vector3.new(0, 11.0, 26.2), target = Vector3.new(0, 14.4, 0), fov = 35, ease = "smooth" },
 }
 
 return table.freeze({
@@ -604,7 +612,7 @@ return table.freeze({
 	},
 	ghostPeak = 1,
 	-- the 6.87-unit King scaled to 16.5 studs, feet on the floor (y ~2.8), crown near y 19.3, 12.8 behind the die
-	bossPose = { bossHeight = 32, bossBehind = 12.8, bossUp = -2.15, bossLean = 6 },
+	bossPose = { bossHeight = 19.4, bossBehind = 12.8, bossUp = -0.35, bossLean = 6 },
 	reducedPoseT = 6.4, -- reduced motion: the still stage is the hold pose (lit die, hero pose)
 	dieSil = { 3.5, 5.3 }, -- die hidden before 3.5, a black rim-lit silhouette until 5.3, then the real die
 	rimLights = 1, -- one boss rim light (the engine's other lights: key + burst) = 3 lights in all

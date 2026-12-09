@@ -71,10 +71,10 @@ return {
 		Venom = "rbxassetid://128060362837884",
 		Beacon = "rbxassetid://102100012993419",
 		Mirror = "rbxassetid://109485211892314",
-		Gravity = "rbxassetid://116155124108405",
+		Gravity = "rbxassetid://102524671156082",
 		Chrono = "rbxassetid://79993192825711",
 		Forge = "rbxassetid://107137343829400",
-		Sunder = "rbxassetid://99148533058410",
+		Sunder = "rbxassetid://102737465642805",
 		Astral = "rbxassetid://72421605523441",
 		Dragon = "rbxassetid://79424302978046", -- Wyvern (S01); replaced 2026-11-28 (was 111461360208634)
 		-- New die icons (Assets/Models/Dice/reference/v1.00 Release/dice top icon), group-owned Images uploaded 2026-11-28.
@@ -109,7 +109,7 @@ return {
 		CourtJester = "rbxthumb://type=Asset&id=140208999198089&w=256&h=256",
 	},
 	-- Per-art size nudge for the lobby deck tiles: the art is drawn smaller inside its export than the others (1 = default).
-	DiceScale = { Sunder = 1.15 },
+	DiceScale = {}, -- (Sunder's nudge went into its enlarged export)
 	DieArt = {
 		C01 = "Pebble",
 		C02 = "Needle",

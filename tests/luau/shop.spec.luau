@@ -95,7 +95,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	for _, b in hero.Bullets do
 		table.insert(text, b.Icon .. ":" .. b.Text)
 	end
-	expectEq(table.concat(text, "|"), "Coin:2k Gold|Gem:1.2k Gems|Dice3:1 Gravity Die|RollPotion:30 min Roll Potion", "bullets from the Catalog")
+	expectEq(table.concat(text, "|"), "Coin:15k Gold|Gem:10k Gems|Chest:3 Legendary Tablets|RollPotion:30 min Roll Potion|Dice3:1 Random Legendary Die", "bullets from the Catalog")
 	local leg = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
 	expect(leg.Id == "MythBundle" and leg.Price == 499 and leg.Currency == "Robux", "Mythic bundle offer")
 	text = {}
@@ -105,11 +105,21 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	expectEq(table.concat(text, "|"), "Chest:3 Mythic Tablets|Dice3:1 Random Mythic Die", "tablet and random die")
 end)
 
+test("value tags: the Starter Pack reads 10X, the base pack has none, bigger packs read a percent", function()
+	local s = ShopLogic.sections(data(0, 0))
+	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "10X VALUE", "starter")
+	local packs = section(s, "GEMS").Items :: { any }
+	expectEq(find(packs, "Gems400").Value, nil, "base pack")
+	local big = find(packs, "Gems8000").Value
+	expect(type(big) == "string" and string.find(big, "VALUE") ~= nil, "a bigger pack carries a value tag")
+	expectEq((section(s, "MYTHIC BUNDLE").Items :: { any })[1].Value, nil, "no Gems, no tag")
+end)
+
 test("one page contains every pack, the Roll Potion text and upcoming features", function()
 	local s = ShopLogic.sections(data(0, 0))
 	expectEq(
 		ids(section(s, "GEMS")),
-		"Gems400:99,Gems1200:249,Gems3500:699,Gems8000:1499",
+		"Gems400:99,Gems1200:249,Gems3500:699,Gems8000:1499,Gems16000:3999",
 		"gem packs and Robux prices"
 	)
 	expectEq(ids(section(s, "GOLD")), "Gold5k:49,Gold20k:179,Gold60k:499", "gold packs")
@@ -259,7 +269,7 @@ test("GAMEPASSES: the VIP card shows its Robux price, then Owned; no offer and n
 	)
 end)
 
-test("tablet offers show their real tablet; a pack of several is a pile; first-buy gem packs say so", function()
+test("tablet offers show their real tablet; a pack of several is a pile; gem packs show no first-buy tag", function()
 	local s = ShopLogic.sections(data(0, 0, { { Id = "Starter", Count = 0 }, { Id = "Gems400", Count = 1 } }))
 	local tablets = section(s, "DICE TABLETS").Items :: { any }
 	local rare, epic, leg = find(tablets, "TabRare10"), find(tablets, "TabEpic5"), find(tablets, "TabLeg1")
@@ -273,8 +283,6 @@ test("tablet offers show their real tablet; a pack of several is a pile; first-b
 	local bundle = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
 	expect(bundle.Art == "TabletMythic", "the Mythic Bundle shows a Mythic Tablet")
 	local gems = section(s, "GEMS").Items :: { any }
-	expectEq(find(gems, "Gems1200").Desc, "FIRST TIME", "an unbought pack")
-	expectEq(find(gems, "Gems1200").Name, "6k", "the real (doubled) amount, no currency word")
-	expectEq(find(gems, "Gems1200").Struck, "3k Gems", "the normal amount, crossed out")
-	expectEq(find(gems, "Gems400").Desc, nil, "a pack already bought once")
+	expectEq(find(gems, "Gems1200").Desc, nil, "no first-time bonus")
+	expectEq(find(gems, "Gems1200").Struck, nil, "no crossed-out amount")
 end)

@@ -47,9 +47,9 @@ local TOGGLE_X = { [true] = 0.385, [false] = 0.636 } -- ON / OFF text centre as 
 local WHITE = Color3.new(1, 1, 1)
 
 -- Colours sampled from the mockups.
-local PANEL_FILL, PANEL_RIM = Color3.fromRGB(36, 37, 42), Color3.fromRGB(190, 190, 196)
-local ROW_FILL, ROW_RIM = Color3.fromRGB(39, 39, 44), Color3.fromRGB(150, 149, 155)
-local PILL_FILL, PILL_RIM = Color3.fromRGB(10, 11, 13), Color3.fromRGB(94, 94, 99)
+local PANEL_FILL, PANEL_RIM = Color3.fromRGB(22, 23, 26), Color3.fromRGB(95, 95, 98)
+local ROW_FILL, ROW_RIM = Color3.fromRGB(24, 24, 27), Color3.fromRGB(75, 74, 78)
+local PILL_FILL, PILL_RIM = Color3.fromRGB(6, 7, 8), Color3.fromRGB(58, 58, 61)
 local TRACK_RIM = Color3.fromRGB(225, 190, 10)
 local FLANK = Color3.fromRGB(175, 174, 178)
 local PURPLE_TOP, PURPLE_BOT = Color3.fromRGB(170, 60, 240), Color3.fromRGB(115, 15, 205)
@@ -488,7 +488,7 @@ function View:_build()
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = Color3.fromRGB(150, 150, 156),
+		ScrollBarImageColor3 = Color3.fromRGB(75, 75, 78),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		AutomaticCanvasSize = Enum.AutomaticSize.None,
 		Active = true,

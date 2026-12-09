@@ -22,10 +22,10 @@ local Kit = {
 	Yellow = Color3.fromRGB(254, 224, 20), -- progress bar
 	CoinText = Color3.new(1, 1, 1), -- reward amounts are white
 	Soft = Color3.fromRGB(203, 203, 202), -- descriptions
-	RowFill = Color3.fromRGB(50, 50, 52),
-	PanelFill = Color3.fromRGB(46, 45, 48),
-	DetailFill = Color3.fromRGB(31, 32, 34),
-	ChipFill = Color3.fromRGB(46, 46, 50),
+	RowFill = Color3.fromRGB(31, 31, 32),
+	PanelFill = Color3.fromRGB(29, 28, 30),
+	DetailFill = Color3.fromRGB(19, 20, 21),
+	ChipFill = Color3.fromRGB(29, 29, 31),
 }
 
 -- Our font renders ~25% smaller than the mockups' at the same TextSize: every size below is authored in mockup terms and scaled once here.
