@@ -93,7 +93,7 @@ test("Reaper: every 4th hit adds 3% of current HP and the counter spans targets"
 	expect(second.hp < second.maxHp, "second target hit")
 end)
 
-test("Reaper: Boss takes a quarter chunk, Brute chunk is capped at 6 x the hit", function()
+test("Reaper: Boss takes a quarter chunk capped at 8 x the hit, a Brute takes the full 3%", function()
 	local s = newState()
 	place(s, 5, "E11")
 	addEnemy(s, "Boss", 1e6, 40)
@@ -103,7 +103,12 @@ test("Reaper: Boss takes a quarter chunk, Brute chunk is capped at 6 x the hit",
 	place(b, 5, "E11")
 	addEnemy(b, "Brute", 1e9, 40)
 	runFor(b, 4.05)
-	expectEq(records(b, "Chunk")[1].Chunk, 6 * 2800, "brute chunk capped")
+	expectEq(records(b, "Chunk")[1].Chunk, math.floor((1e9 - 3 * 2800) * 0.03), "brute chunk is the full 3%")
+	local big = newState()
+	place(big, 5, "E11")
+	addEnemy(big, "Boss", 1e9, 40)
+	runFor(big, 4.05)
+	expectEq(records(big, "Chunk")[1].Chunk, 8 * 2800, "boss chunk capped at 8 x the hit")
 end)
 
 test("Tether: target + 2 nearest non-Boss enemies share 30% of a hit (Brutes half), never a Boss", function()

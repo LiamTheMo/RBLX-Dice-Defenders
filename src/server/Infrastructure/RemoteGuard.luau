@@ -6,7 +6,6 @@
 -- reaching the threshold calls `kick` exactly once. Soft rejections (anything the
 -- ready check or a handler returns) are never counted.
 local Balance = require(script.Parent.Parent.Config.Balance)
-local Analytics = require(script.Parent.Analytics)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Party = require(script.Parent.Parent.Rules.Party)
 local Gift = require(script.Parent.Parent.Rules.Gift)
@@ -66,7 +65,6 @@ RemoteGuard.Specs = table.freeze({
 	BagAction = table.freeze({ argc = 4, check = Bag.Shape }),
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),
 	Buy = table.freeze({ argc = 2, check = Shop.Shape }),
-	Telemetry = table.freeze({ argc = 2, check = Analytics.IsClientKey }),
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
 	AdminAction = table.freeze({ argc = 6, check = Admin.Shape }),
 	AdminGift = table.freeze({ argc = 4, check = Gift.Shape }), -- (kind, id, quantity)

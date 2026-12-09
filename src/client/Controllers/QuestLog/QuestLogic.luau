@@ -143,6 +143,17 @@ function QuestLogic.questRows(quests)
 	return out
 end
 
+-- How many quests are complete and not yet claimed (the red number on the lobby's Quests button).
+function QuestLogic.claimableCount(quests): number
+	local n = 0
+	for _, row in QuestLogic.questRows(quests) do
+		if QuestLogic.claimState(row) == "Claim" then
+			n += 1
+		end
+	end
+	return n
+end
+
 local function trimLower(query: string?): string
 	return string.lower(string.match(query or "", "^%s*(.-)%s*$") or "")
 end

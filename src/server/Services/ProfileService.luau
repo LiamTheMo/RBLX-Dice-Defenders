@@ -162,14 +162,10 @@ local function loadBody(player: Player, userId: number)
 	return profile, reason
 end
 
--- Funnels at attach: Onboarding Joined (new or mid-tutorial players) and Login Offered (today's reward unclaimed).
+-- Onboarding Joined at attach (new or mid-tutorial players only).
 local function trackJoin(player: Player, profile)
 	if profile.Tutorial ~= nil and profile.Tutorial.Stage ~= "Done" then
 		Analytics.Onboarding(player, Analytics.Onboard.Joined)
-	end
-	local login = Claims.View(profile, os.time()).Login
-	if not login.ClaimedToday then
-		Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Offered, { login.Streak })
 	end
 end
 

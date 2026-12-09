@@ -108,6 +108,29 @@ function Formulas.Period(typeId: string, pip: number, aura: number?): number
 	return 1 / (Dice.Types[typeId].rate * Balance.PipRate[pip] * (1 + (aura or 0)))
 end
 
+-- Level-1 damage per second of one pip of `typeId` (base x shots x rate): the figure Config/Dice quotes per rarity.
+function Formulas.DiePower(typeId: string): number
+	local die = Dice.Types[typeId]
+	return die.base * (die.shots or 1) * die.rate
+end
+
+-- Mean DiePower of a deck.
+function Formulas.DeckPower(deck: { string }): number
+	local sum = 0
+	for _, id in deck do
+		sum += Formulas.DiePower(id)
+	end
+	return sum / math.max(1, #deck)
+end
+
+-- Duel strength ratio shared by both lanes (docs/DICE_RATING.md): both decks' mean power over Balance.Duel.PowerRef, at least 1 and
+-- at most PowerCap. The boss and the regular mobs raise it to their own exponent.
+function Formulas.DuelPower(deckA: { string }, deckB: { string }): number
+	local cfg = Balance.Duel
+	local mean = (Formulas.DeckPower(deckA) + Formulas.DeckPower(deckB)) / 2
+	return math.clamp(mean / cfg.PowerRef, 1, cfg.PowerCap)
+end
+
 -- Damage multiplier of Power Up tier 1..Balance.PowerUp.Max.
 function Formulas.TierMul(tier: number): number
 	return 1 + Balance.PowerUp.DamagePerTier * (tier - 1)

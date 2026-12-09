@@ -17,7 +17,11 @@ local function handle(player: Player, action: string, _dieId: string): (boolean,
 	if action == "Roll" or action == "RollAll" then
 		ok, code, result = (if action == "Roll" then Tutorial.Roll else Tutorial.RollAll)(profile, rng)
 	elseif action == "Skip" then
+		local stage = if profile.Tutorial then profile.Tutorial.Stage else "Done"
 		ok, code = Tutorial.Skip(profile)
+		if ok then
+			Analytics.Custom(player, Analytics.Event.TutorialSkipped, 1, { stage })
+		end
 	elseif action == "Equipped" then
 		ok, code = Tutorial.Equipped(profile), "WrongTutorialStep"
 		if ok then
@@ -29,9 +33,8 @@ local function handle(player: Player, action: string, _dieId: string): (boolean,
 	end
 	if ok then
 		if action == "Roll" or action == "RollAll" then
-			Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
-			if profile.Tutorial and profile.Tutorial.Stage ~= "Roll" then -- the last starter roll
-				Analytics.Onboarding(player, Analytics.Onboard.RollDone)
+			if profile.Tutorial and profile.Tutorial.Stage ~= "Roll" then -- the last starter die was drawn
+				Analytics.Onboarding(player, Analytics.Onboard.RolledDice)
 			end
 		end
 		ProfileService.MarkChanged(player)

@@ -97,18 +97,6 @@ function NetClient.Request(name: string, ...): (boolean, string?)
 	return true, if type(code) == "string" then code else nil
 end
 
--- Fire-and-forget funnel moment (server allowlist: Analytics.ClientKeys). Never yields the caller, never toasts or
--- fires Rejected; every failure is swallowed.
-function NetClient.Report(key: string)
-	task.spawn(function()
-		local remote = functions.Telemetry
-		if remote then
-			seq += 1
-			pcall(remote.InvokeServer, remote, seq, key)
-		end
-	end)
-end
-
 function NetClient.Start()
 	-- Waiting for the server's remotes must not block the other controllers.
 	task.spawn(function()
@@ -138,7 +126,6 @@ function NetClient.Start()
 				"LeaveDuel",
 				"LoadingDone",
 				"TutorialAction",
-				"Telemetry",
 			}
 		do
 			functions[name] = folder:WaitForChild(name)

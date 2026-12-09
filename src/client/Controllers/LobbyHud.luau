@@ -262,6 +262,20 @@ function LobbyHud.build(parent, cb)
 	})
 	buttons.Quests, buttons.Settings = quests, gear
 	self.Buttons, self.Gear, self.Quests = buttons, gear, quests
+	-- Red count of finished quests on the Quests tile's top left corner (hidden at 0); a child of the hit box, so hover scale skips it.
+	local badge = make("Frame", {
+		Name = "Badge",
+		BackgroundColor3 = Color3.fromRGB(226, 36, 36),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(14, 12),
+		Size = UDim2.fromOffset(30, 30),
+		Visible = false,
+		ZIndex = 6,
+	}, quests)
+	corner(badge, UDim.new(0.5, 0))
+	make("UIStroke", { Color = Color3.fromRGB(140, 14, 14), Thickness = 2 }, badge)
+	self.QuestBadge = badge
+	self.QuestBadgeLabel = text({ Size = UDim2.fromScale(1, 1), Text = "", TextSize = 20, ZIndex = 7 }, badge)
 
 	-- Profile block (top left), laid out from profile/mockup.png in design px: the ring overlaps the left end of two angled bars
 	-- (Lv + XP on top, DR below). The bars are 9-sliced so their angled end keeps its shape; the XP pill is drawn natively
@@ -759,6 +773,15 @@ function LobbyHud:SetGold(gold: number?)
 		return
 	end
 	self.Scrollers.Coin:Set(gold, os.clock())
+end
+
+-- The red number on the Quests tile: `n` finished quests (0 hides it, 100+ shows 99+).
+function LobbyHud:SetQuestBadge(n: number)
+	self.QuestBadge.Visible = n > 0
+	if n > 0 then
+		self.QuestBadgeLabel.Text = if n > 99 then "99+" else tostring(n)
+		self.QuestBadge.Size = UDim2.fromOffset(if n > 9 then 40 else 30, 30)
+	end
 end
 
 function LobbyHud:SetGems(gems: number?)

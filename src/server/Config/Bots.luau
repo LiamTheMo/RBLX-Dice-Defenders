@@ -62,7 +62,7 @@ return table.freeze({
 		rank({
 			Name = "Silver",
 			DR = table.freeze({ Min = 3000, Max = 5999 }),
-			RareMin = 3,
+			RareMin = 2,
 			RareMax = 4,
 			ReactionMin = 1.0,
 			ReactionMax = 2.0,

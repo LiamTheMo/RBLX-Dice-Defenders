@@ -102,7 +102,6 @@ function Shop.new(parent, deps)
 				deps.toast("Not available in your region")
 				return
 			end
-			NetClient.Report("ShopPrompted")
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
 		else
 			deps.toast(arg)
@@ -139,7 +138,6 @@ function Shop.new(parent, deps)
 		end
 		render(false) -- the balances and offers as of now
 		shell:Open()
-		NetClient.Report("ShopOpened")
 		hud:SetBagMode(true, "Shop")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

@@ -341,6 +341,7 @@ local HIDE_BELOW = {
 		"Scepter",
 		"Belt",
 		"Buckle",
+		"StoneCracks", -- the black bar decals on the chest
 		"CapeTrim",
 		"CapeA",
 		"CapeB",
@@ -376,7 +377,14 @@ local ARMS = {
 local GRADE = {
 	-- storyboard panel 3: the hat lobe and trim read orange, not pale yellow (the gold is overexposed under the key light)
 	CourtJester = { { "Gold", 0.9, 1.25 }, { "HatLobeR_Lobe", 0.75, 0.8 }, { "Collar", 0.85, 1 } }, -- the purple lobe reads violet (#6A2C9A), not pink-magenta
-	CursedKing = { { "Cape", 0.7, 0.9 }, { "Tabard", 0.6, 0.9 }, { "Fist", 0.65, 0.9 }, { "UpperArm", 0.7, 0.9 } },
+	CursedKing = {
+		{ "Cape", 0.55, 0.95 },
+		{ "Tabard", 0.6, 0.9 },
+		{ "Fist", 0.75, 0.4 },
+		{ "UpperArm", 0.8, 0.4 },
+		{ "Chest", 0.85, 0.35 },
+		{ "Pauldron", 0.85, 0.4 },
+	},
 	-- storyboard: olive skin (the model's lime #92B82A reads as a flat wash), maroon cape, cream ermine
 	GoblinKing = {
 		{ "Skin_", 0.72, 0.8 },
@@ -451,7 +459,8 @@ local function makeRing(r, def)
 	part.Name = "HoldRing"
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 	part.Transparency = 1
-	part.Size = Vector3.new(def.size, 0.05, def.size)
+	local fit = if def.image then 0.7 else 1 -- a rotated square image must stay inside its canvas: no clipped corners
+	part.Size = Vector3.new(def.size / fit, 0.05, def.size / fit)
 	part.Parent = r.stage
 	local labels = {}
 	for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
@@ -460,16 +469,19 @@ local function makeRing(r, def)
 		g.Parent = part
 		local img = Instance.new("ImageLabel")
 		img.BackgroundTransparency = 1
-		img.Size = UDim2.fromScale(1, 1)
-		img.Image = FxCore.EMITTER_TEXTURES.FxTex_RingThick
+		img.Size = UDim2.fromScale(fit, fit)
+		img.Image = FxCore.EMITTER_TEXTURES[def.image or "FxTex_RingThick"]
 		img.ImageColor3 = def.color
+		img.AnchorPoint, img.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		img.Parent = g
 		table.insert(labels, img)
-		local edge = img:Clone() -- the bright edge line of the band
-		edge.Image = FxCore.EMITTER_TEXTURES.FxTex_RingThin or edge.Image
-		edge.ImageColor3 = Color3.new(1, 1, 1)
-		edge.Parent = g
-		table.insert(labels, edge)
+		if def.edge then -- the bright edge line of the band
+			local edge = img:Clone()
+			edge.Image = FxCore.EMITTER_TEXTURES.FxTex_RingThin or edge.Image
+			edge.ImageColor3 = Color3.new(1, 1, 1)
+			edge.Parent = g
+			table.insert(labels, edge)
+		end
 	end
 	return { part = part, labels = labels, def = def }
 end
@@ -700,17 +712,31 @@ local function buildStage(r)
 					local right = front:Cross(Vector3.yAxis).Unit
 					for i = 1, look.claws do
 						local off = (i - (look.claws + 1) / 2) * hs * 0.2
-						local pos = p.Position + front * (hs * 0.12) + right * off + Vector3.yAxis * (hs * 0.4)
+						local pos = p.Position + front * (hs * 0.12) + right * off + Vector3.yAxis * (hs * 0.22)
 						local c = Instance.new("WedgePart")
 						c.Name = "Claw"
-						c.Size = Vector3.new(hs * 0.07, hs * 0.07, hs * 0.22)
-						c.CFrame = CFrame.lookAt(pos, pos + front * 0.5 + Vector3.yAxis + right * off * 0.05)
+						c.Size = Vector3.new(hs * 0.14, hs * 0.14, hs * 0.2)
+						c.CFrame = CFrame.lookAt(pos, pos + front * 0.6 + Vector3.yAxis * 0.8 - right * off * 0.08)
 						c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow =
 							true, false, false, false, false
 						c.Material = Enum.Material.SmoothPlastic
 						c.Transparency = 1
 						c.Parent = ghost
 						r.ghostBase[c], r.ghostColor[c] = 0, Color3.fromHex(look.clawColor or "#E8DCC0")
+					end
+					for i = 1, if look.shade then 3 else 0 do -- Tune bossLook.shade: dark lines separating the fingers
+						local lx = (i - 2) * hs * 0.24
+						local pos = p.Position + front * (hs * 0.52) + right * lx + Vector3.yAxis * (hs * 0.12)
+						local c = Instance.new("Part")
+						c.Name = "Shade"
+						c.Size = Vector3.new(hs * 0.04, hs * 0.5, hs * 0.04)
+						c.CFrame = CFrame.lookAt(pos, pos + front)
+						c.Anchored, c.CanCollide, c.CanQuery, c.CanTouch, c.CastShadow =
+							true, false, false, false, false
+						c.Material = Enum.Material.SmoothPlastic
+						c.Transparency = 1
+						c.Parent = ghost
+						r.ghostBase[c], r.ghostColor[c] = 0, Color3.fromHex(look.shade)
 					end
 				end
 			end
@@ -779,7 +805,7 @@ local function addBurstFx(r)
 		core.Transparency = 1
 		core.Size = Vector3.one
 		core.Parent = r.stage
-		local hm = tune(r, "haloMul") * tune(r, "dieMul") -- the halo follows the die size
+		local hm = tune(r, "haloMul") * tune(r, "dieMul") * 0.9 -- the halo follows the die size (die scale is 10% smaller)
 		-- two glow sprites: a wide soft bloom (the flash) and a tight white-hot halo hugging the die (storyboard panel 5)
 		local function glowEmitter(white: Color3, from: number, to: number, life: number, peak: number)
 			local e = Instance.new("ParticleEmitter")
@@ -902,13 +928,14 @@ local function stepSmoke(r, view: { pos: Vector3, target: Vector3, fov: number }
 	local hh = d * math.tan(math.rad(view.fov / 2))
 	local vp = workspace.CurrentCamera.ViewportSize
 	local hw = hh * math.max(vp.X / math.max(vp.Y, 1), 1)
+	local wide = (Data.Tune[r.id] or {}).smokeWide or 1 -- Tune smokeWide: smoke centres and puffs oversize past the frame (no visible cloud edge)
 	for _, s in r.smoke do
 		local sp = s.spot
 		s.part.Size = Vector3.new(sp[3] * hw * 2, sp[4] * hh * 2, 2)
-		s.part.CFrame = camCf * CFrame.new(sp[1] * hw, sp[2] * hh, -d)
+		s.part.CFrame = camCf * CFrame.new(sp[1] * hw * wide, sp[2] * hh * wide, -d)
 		s.emitter.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, s.size * hh * 0.7),
-			NumberSequenceKeypoint.new(1, s.size * hh * 1.3),
+			NumberSequenceKeypoint.new(0, s.size * hh * 0.7 * wide),
+			NumberSequenceKeypoint.new(1, s.size * hh * 1.3 * wide),
 		})
 		s.acc += s.rate * dt
 		local n = math.min(math.floor(s.acc), 4)
@@ -1258,14 +1285,15 @@ local function updateShow(r, showT: number)
 				local opaque = math.min(peak * 8, 1)
 				local k = math.clamp(tune(r, "bossFloor") + (1 - tune(r, "bossFloor")) * a, 0, 1) -- a dim boss stays tinted, not near-black mud
 				for p, base in r.ghostBase do
-					p.Transparency = if base >= 1 or (p.Name == "Claw" and poseT > 5.0)
+					p.Transparency = if base >= 1 or ((p.Name == "Claw" or p.Name == "Shade") and poseT > 5.0)
 						then 1
 						else 1 - (1 - base) * opaque
 					if p.Material ~= Enum.Material.Neon then
 						local c = r.ghostColor[p]
 						if grey > 0 then -- Tune ghostGrey: the hold ghost fades to a green-grey, not olive mud
 							local _, _, v = c:ToHSV()
-							c = c:Lerp(Color3.new(v * 0.8, v, v * 0.85), grey * (1 - a))
+							local w = math.min(v * 1.3 + 0.08, 1) -- dim dark-green target
+							c = c:Lerp(Color3.new(w * 0.55, w, w * 0.6), grey * (1 - a))
 						end
 						p.Color = c:Lerp(Color3.new(), 1 - k)
 					end
@@ -1288,13 +1316,22 @@ local function updateShow(r, showT: number)
 				table.insert(r.rings, makeRing(r, def))
 			end
 		end
-		local vis = ramp01(poseT, 5.6, 6.2) * (1 - 0.85 * ramp01(poseT, 7.4, 9.0)) -- ~43% at 8.4, faint at 8.9
+		local centre = if r.die then r.die:GetBoundingBox().Position else S.origin + Vector3.new(0, height, 0) -- the die's own centre
 		for _, ring in r.rings do
-			ring.part.CFrame = CFrame.new(S.origin + Vector3.new(0, height, 0))
-				* CFrame.Angles(0, math.rad(30 * math.sin(math.rad(ring.def.spin * (poseT - 5.6)))), 0) -- a wobble, never edge-on
+			local wa, wb = table.unpack(ring.def.t or { 5.6, 8.6 })
+			local vis = ramp01(poseT, wa, wa + 0.5) * (1 - ramp01(poseT, wb - 0.3, wb)) -- full strength through its window, gone over the last 0.3 s
+			ring.part.CFrame = CFrame.new(centre)
+				* CFrame.Angles(
+					0,
+					math.rad((ring.def.wobble or 30) * math.sin(math.rad(ring.def.spin * (poseT - 5.6)))),
+					0
+				) -- a wobble, never edge-on
 				* CFrame.Angles(math.rad(ring.def.tilt), 0, 0)
 			for _, img in ring.labels do
-				img.ImageTransparency = 1 - vis * 0.85
+				img.ImageTransparency = 1 - vis * (ring.def.alpha or 0.85)
+				if ring.def.image then
+					img.Rotation = ring.def.turn * (poseT - 5.6) + (ring.def.phase or 0)
+				end
 			end
 		end
 	end

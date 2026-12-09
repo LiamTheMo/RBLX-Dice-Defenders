@@ -19,26 +19,75 @@ Data.Cutscenes = table.freeze({
 -- M04 no boss at all (the dragon's eyes are the only pink), M05 a visible boss in the suspense and a dim 28% one in the hold.
 Data.Tune = table.freeze({
 	M03 = table.freeze({
-		ghostSeen = 0.45,
-		ghostHold = 0.55,
+		ghostSeen = 0.7, -- a solid boss, not a washed ghost
+		ghostHold = 0.3, -- the boss dims in the hold
+		rimMul = 1.5, -- purple rim light on the boss
+		smokeWide = 1.45,
 		ghostReveal = 0.3,
 		ghostGrow = 1.2,
-		ghostUp = 2,
+		ghostUp = 3,
 		dieMul = 1.2,
 		silDrop = 0.1,
+		dieRaise = -0.09, -- the die sits a touch lower at the reveal / hold: mouth and chin clear
 		silNoWolf = true, -- the black silhouette is the clean cube (body, pips, trim, gems), no coiled creature
 		flashMul = 1.5,
-		haloMul = 1.6,
+		haloMul = 1.2,
 		tintMul = 0,
 		ambMul = 0.15,
 		lightMul = 0.8,
 		bodyDim = 0.05,
-		handScale = 0.35,
+		handScale = 0.75,
+		handReach = 0, -- the fists stay on the forearms: no gap
 		bossVal = 0.6,
 		bossSat = 0.9,
-		silPips = 0, -- no pip ellipses on the silhouette
 		holdRing = {
-			{ size = 21, tilt = 66, spin = 80, color = Color3.fromHex("#C99BFF") }, -- ONE band, ~1.3x the die width
+			-- suspense (3.6-5.3): two tilted orbit arrows round the silhouette (panel 4), one behind it on the left, one in front lower right
+			{
+				t = { 3.6, 5.3 },
+				size = 15,
+				tilt = 72,
+				spin = 40,
+				wobble = 0,
+				color = Color3.fromHex("#E2C4FF"),
+				image = "FxTex_SwirlArrow",
+				turn = -45,
+				alpha = 0.9,
+			},
+			{
+				t = { 3.6, 5.3 },
+				size = 15,
+				tilt = 72,
+				spin = 40,
+				wobble = 0,
+				color = Color3.fromHex("#C690FF"),
+				image = "FxTex_SwirlArrow",
+				turn = -45,
+				phase = 180,
+				alpha = 0.9,
+			},
+			-- hold (5.6-8.6): a thin bright ribbon, two opposite arcs, no thick halo ring
+			{ size = 21, tilt = 66, spin = 80, color = Color3.fromHex("#9B5CFF"), alpha = 0.3 },
+			{
+				size = 24,
+				tilt = 62,
+				spin = 60,
+				wobble = 8,
+				color = Color3.fromHex("#E0C8FF"),
+				image = "FxTex_SwirlArrow",
+				turn = 130,
+				alpha = 0.8,
+			},
+			{
+				size = 24,
+				tilt = 62,
+				spin = 60,
+				wobble = 8,
+				color = Color3.fromHex("#C99BFF"),
+				image = "FxTex_SwirlArrow",
+				turn = 130,
+				phase = 180,
+				alpha = 0.8,
+			},
 		},
 		silRim = 0.5, -- soft rim, not a hard stroke
 		silPipDim = 0.6, -- the silhouette's pips glow at ~40%
@@ -55,8 +104,8 @@ Data.Tune = table.freeze({
 		ghostHold = 0,
 		frameLift = 0.04,
 		dieMul = 1.15,
-		flashMul = 0.4,
-		haloMul = 0.35,
+		flashMul = 0.25,
+		haloMul = 0.2,
 		tintMul = 0, -- the Jester keeps his own orange / purple stripes
 		bossVal = 0.95, -- panel 3: saturated, not blown out
 		bossSat = 1.2,
@@ -77,12 +126,12 @@ Data.Tune = table.freeze({
 	}),
 	M05 = table.freeze({
 		ghostSeen = 0.4,
-		ghostHold = 0.14, -- faint ~25% look: dark, grey, no claws
+		ghostHold = 0.22, -- ~22% brightness, green-grey, no claws
 		ghostReveal = 0, -- fully gone at the reveal (5.3)
-		ghostGrey = 0.85, -- the hold ghost is desaturated green-grey
+		ghostGrey = 1, -- the hold ghost is desaturated green-grey
 		silRimMul = 0.55, -- thin even rim on the silhouette
 		bossLook = { -- stage-clone-only look of the Goblin King (the EnemyModels template is never touched)
-			drop = { "Medallion", "Belt_Strap" }, -- yellow shoulder discs and tan bar
+			drop = { "Medallion", "Belt_Strap", "Belly", "Skin_Torso" }, -- yellow discs, tan bar, and the belly ball (hidden behind the cape)
 			color = {
 				Cape_Outer = "#6E1426",
 				Cape_Lining = "#4A0C18",
@@ -101,24 +150,27 @@ Data.Tune = table.freeze({
 				Nose = "#A8505A",
 				Mouth_Tongue = "#A8505A",
 			},
-			claws = 4,
+			claws = 0, -- floating finger bars read as combs: none
 			clawColor = "#C9A24A", -- bronze talons, not bone
-			scale = { Skin_Torso = 0.78, Belly = 0.75, Cape_Outer = 1.25 }, -- smaller belly, bigger cape mass
+			scale = { Skin_Torso = 0.2, Belly = 0.6, Cape_Outer = 1.3 }, -- smaller belly, bigger cape mass
 		},
-		ghostUp = 11,
-		keyMul = 0.45,
-		rimMul = 0.15,
+		ghostUp = 8,
+		keyMul = 0.9,
+		rimMul = 0.6,
 		endDim = 0.6,
 		auraMul = 0.45,
 		bossFloor = 0.15,
 		dieRiseSpan = { 5.3, 5.9 }, -- low under the boss face to the reveal, then up to the hold height
-		silBare = true,
-		recolor = { Wolf = Color3.fromHex("#F6C840"), WolfHi = Color3.fromHex("#FFE27A") }, -- gold dragon, not orange-brown
+		silBare = false, -- the black dragon coil stays: a spiky head and mane on the cube (panel 4)
+		silTrim = Color3.fromHex("#060806"), -- uniform black silhouette: the thin gold rim is the only edge
+		silPipDim = 0.92, -- pips almost black: no face
+		recolor = { Wolf = Color3.fromHex("#E0A820"), WolfHi = Color3.fromHex("#F5CB4A") }, -- gold dragon, not orange-brown
 		silNoWolf = true, -- M05 die parts Wolf / WolfHi / Eye / Nose are dropped; Body, Pips, Trim, Gem, GemFrame stay
-		silDrop = 0.22, -- lower, under the boss face
+		silDrop = 0.3, -- lower, under the boss face
 		dieMul = 1.15, -- die ~-20%
 		handScale = 1.3,
-		flashMul = 1.3,
+		flashMul = 0.6,
+		dieRaise = -0.04, -- the die sits lower at the reveal / hold: the boss mouth stays clear
 		haloMul = 0.9,
 		tintMul = 0,
 	}),
@@ -134,7 +186,7 @@ Data.Stage = table.freeze({
 	dieY = 2.2 * U, -- rest (spec 0.45-1.00)
 	rise = 0.8 * U, -- to the spec's (0, 3, 0)
 	bob = 0.25,
-	dieScale = 0.57 * U,
+	dieScale = 0.513 * U, -- 0.57 x 0.9: the die reads ~10% smaller in every beat (owner, 2026-12-08)
 	dieSpin = 120, -- degrees short of the hero pose at the start of die_rise_turn120 (t 3.5-4.8); the turn ends exactly on it
 	holdSwing = 10, -- degrees the die sways either side of the hero pose over hold_die_turn20 (t 6.4-8.2), back on it at the end
 	bossHeight = 42,

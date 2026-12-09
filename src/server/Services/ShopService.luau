@@ -101,7 +101,6 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 		io(player, function()
 			if offer then
 				Analytics.Purchase(player, profile, before, offer.Id, receipt.PurchaseId, offer.Price)
-				Analytics.Funnel(player, Analytics.Funnels.Shop, Analytics.Steps.Shop.Purchased, { offer.Id, "Robux" })
 			end
 		end)
 	)

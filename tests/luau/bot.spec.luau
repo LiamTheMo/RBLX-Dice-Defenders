@@ -33,7 +33,7 @@ test("deck recipes and validity over many seeds", function()
 			if rank == 1 then
 				expectEq(c.Common, 5, "bronze commons")
 			elseif rank == 2 then
-				expect(c.Rare == 3 or c.Rare == 4, "silver rares " .. c.Rare)
+				expect(c.Rare >= 2 and c.Rare <= 4, "silver rares " .. c.Rare)
 				expectEq(c.Common, 5 - c.Rare, "silver commons")
 				seenRare[c.Rare] = true
 			else

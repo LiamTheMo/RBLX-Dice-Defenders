@@ -34,7 +34,6 @@ function Results.new(parent: GuiObject, deps: { fly: ((groups: { any }, origin: 
 				return
 			end
 			task.delay(1, self._flight.finish) -- short single-flight; the server grants on the receipt and pushes Meta
-			NetClient.Report("ShopPrompted")
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, r.ProductId)
 		end,
 	})

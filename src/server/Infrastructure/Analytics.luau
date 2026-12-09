@@ -7,8 +7,7 @@
 --     local before = Analytics.Snap(profile)            -- BEFORE the rule runs
 --     local ok, code = Rule(profile, ...)
 --     if ok then Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { "Standard" } }) end
---   Funnels:   Analytics.Funnel(player, Analytics.Funnels.Shop, Analytics.Steps.Shop.Opened)
---   Onboarding: Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
+--   Onboarding: Analytics.Onboarding(player, Analytics.Onboard.RolledDice)
 
 local Analytics = {}
 
@@ -62,31 +61,24 @@ Analytics.Reason = table.freeze((function()
 	return names
 end)())
 
--- Funnel definitions: ordered step names; the step number is the index. At most 9 recurring funnels (one slot is
--- Roblox's onboarding funnel), 100 steps each.
-local FUNNELS = {
-	Shop = { "Opened", "Prompted", "Purchased" },
-	Duel = { "Searching", "Started", "Ended" },
-	Roll = { "Opened", "Bought", "EpicPlus", "LegendaryPlus" },
-	Login = { "Offered", "Claimed" },
-	Waves = { "Wave10", "Wave30", "Wave50", "Wave70" }, -- post-tutorial wave milestones (the one world); see MatchService.tick
-}
--- The ONE new-player funnel, in the order a new player meets it: the first rolls, the guided run, the Bag, the quest reward,
--- the spending roll, the second run.
+-- The ONE funnel: Roblox's onboarding funnel, one step per beat of the guide (Rules/Tutorial stages Roll > Run > Equip >
+-- Quest > Spend > Again). There are no recurring funnels. Numbers are stable history on the dashboard: append, never reorder.
+-- Every step is derived from server state, none from the client, and none is an engine lifecycle moment.
 local ONBOARDING = {
-	"Joined", -- the player loaded in
-	"FirstRoll", -- the first roll in the Roll menu
-	"RollDone", -- the last first roll
-	"RunStarted", -- the guided first game began (the player pressed Solo from the lobby)
-	"FirstSummon", -- the first die was summoned
-	"BoardFull", -- the summon goal of the guide was reached
-	"Merged", -- the first merge: the first wave starts
-	"RunEnded", -- the guided run is over
-	"BagOpened", -- the player looked at a die in the Bag
-	"QuestClaimed", -- the First Steps reward was claimed
-	"Spent", -- the quest Gems were spent on a real roll
-	"AgainStarted", -- the second run (a normal Solo run with a goal wave) began
-	"Finished", -- the goal wave was reached: the tutorial is over
+	"Joined", -- the player loaded in mid-tutorial or new
+	"RolledDice", -- Roll stage: ROLL MAX drew the five starter dice
+	"RunStarted", -- Run stage: Solo pressed, the guided first game began
+	"FirstSummon", -- Run: the first die was summoned
+	"SummonGoal", -- Run: the summon goal of the guide was reached (Balance.Tutorial.Summons)
+	"FirstMerge", -- Run: the first merge, which starts the held first wave
+	"FirstWaveCleared", -- Run: the first wave was beaten
+	"RunEnded", -- Run: the guided run is over (Balance.Tutorial.EndWave waves)
+	"BagOpened", -- Equip stage: the player looked at a die in the Bag
+	"QuestClaimed", -- Quest stage: the First Steps reward was claimed
+	"Spent", -- Spend stage: the quest Gems were spent on a real roll
+	"AgainStarted", -- Again stage: the second run (a normal Solo run with a goal wave) began
+	"AgainHalfway", -- Again: half of the goal wave (Balance.TutorialAgain.Wave) was reached
+	"Finished", -- Again: the goal wave was reached, the bonus chest paid, the tutorial is over
 }
 
 local function indexOf(list)
@@ -97,43 +89,21 @@ local function indexOf(list)
 	return table.freeze(map)
 end
 
-local funnelNames, steps = {}, {}
-for name, list in FUNNELS do
-	funnelNames[name] = name
-	steps[name] = indexOf(list)
-end
-Analytics.Funnels = table.freeze(funnelNames) -- Analytics.Funnels.Shop
-Analytics.Steps = table.freeze(steps) -- Analytics.Steps.Shop.Opened == 1
-Analytics.Onboard = indexOf(ONBOARDING) -- Analytics.Onboard.FirstRoll == 2
+Analytics.Onboard = indexOf(ONBOARDING) -- Analytics.Onboard.RolledDice == 2
 
--- Client-reported moments (the Telemetry gateway remote): key -> { funnel, step }. Only these may be sent by a client.
-local CLIENT = {
-	ShopOpened = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Opened },
-	ShopPrompted = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Prompted }, -- a Robux product prompt was shown
-	RollOpened = { Analytics.Funnels.Roll, Analytics.Steps.Roll.Opened },
-}
-Analytics.ClientKeys = indexOf((function()
-	local keys = {}
-	for key in CLIENT do
-		table.insert(keys, key)
-	end
-	table.sort(keys)
-	return keys
-end)())
-
--- Custom event names (at most 100 per place; prefer fields). The only one: the wave a run ended on.
-Analytics.Event = table.freeze({ RunWaves = "RunWaves" })
+-- Custom event names (at most 100 per place; prefer fields). RunWaves: the wave a run ended on. TutorialSkipped: the
+-- player pressed SKIP (field 1 = the stage they left); it explains the onboarding drop-off that is not a quit.
+Analytics.Event = table.freeze({ RunWaves = "RunWaves", TutorialSkipped = "TutorialSkipped" })
 
 -- Limits --------------------------------------------------------------------------------------------------------------
 
 -- Token buckets per player: burst, refill per second. Place cap is 120 + 20 * CCU requests per minute (all events).
 local BUCKETS = {
 	economy = { burst = 30, perSecond = 0.5 },
-	funnel = { burst = 20, perSecond = 0.25 }, -- funnel steps, onboarding and custom events
+	funnel = { burst = 20, perSecond = 0.25 }, -- onboarding steps and custom events
 }
 -- One server-wide bucket too: Roblox budgets about 120 + 20 * players events per minute for the whole server.
 local GLOBAL_BASE, GLOBAL_PER_PLAYER = 120, 20
-local CLIENT_REOPEN_SECONDS = 10 -- a client may not restart a funnel it opened less than this long ago
 local DEDUPE_KEEP = 64 -- remembered dedupe keys per player
 local MAX_FIELD_CHARS = 50
 local FAIL_LIMIT, FAIL_PAUSE = 5, 60 -- consecutive backend errors before a pause (seconds)
@@ -145,7 +115,6 @@ local backend: any = nil
 local clock: () -> number = os.clock
 local buckets = setmetatable({}, WEAK) -- [player] = { [category] = { tokens, at } }
 local dedupe = setmetatable({}, WEAK) -- [player] = { set, list }
-local sessions = setmetatable({}, WEAK) -- [player] = { [funnel] = { id, fired } }
 local onboarding = setmetatable({}, WEAK) -- [player] = highest step fired this session
 local playerCount: () -> number = function()
 	local ok, n = pcall(function()
@@ -154,7 +123,6 @@ local playerCount: () -> number = function()
 	return if ok and type(n) == "number" then n else 0
 end
 local globalBucket = nil :: { tokens: number, at: number }?
-local counter = 0
 local failures, pausedUntil = 0, 0
 local stats = { sent = 0, dropped = 0, errors = 0 }
 local customNames, customCount = {}, 0
@@ -180,11 +148,10 @@ function Analytics.SetBackend(fake: any, fakeClock: (() -> number)?, fakeCount: 
 	Analytics.Reset()
 end
 
--- Clears buckets, dedupe, funnel sessions, onboarding progress, counters and the error pause (keeps the backend).
+-- Clears buckets, dedupe, onboarding progress, counters and the error pause (keeps the backend).
 function Analytics.Reset()
-	buckets, dedupe, sessions, onboarding =
-		setmetatable({}, WEAK), setmetatable({}, WEAK), setmetatable({}, WEAK), setmetatable({}, WEAK)
-	failures, pausedUntil, counter = 0, 0, 0
+	buckets, dedupe, onboarding = setmetatable({}, WEAK), setmetatable({}, WEAK), setmetatable({}, WEAK)
+	failures, pausedUntil = 0, 0
 	globalBucket = nil
 	stats = { sent = 0, dropped = 0, errors = 0 }
 	customNames, customCount = {}, 0
@@ -192,7 +159,7 @@ end
 
 -- Frees a player's state (call from PlayerRemoving; optional, tables are weak).
 function Analytics.Forget(player: any)
-	buckets[player], dedupe[player], sessions[player], onboarding[player] = nil, nil, nil, nil
+	buckets[player], dedupe[player], onboarding[player] = nil, nil, nil
 end
 
 -- { sent, dropped, errors } since the last Reset: dropped = rate limited, invalid, duplicate or paused.
@@ -476,55 +443,7 @@ function Analytics.Purchase(
 	})
 end
 
--- Funnels -------------------------------------------------------------------------------------------------------------
-
-local function newSessionId(player): string
-	counter += 1
-	return string.format("%d-%d-%d", os.time(), player.UserId or 0, counter)
-end
-
--- Logs `step` (Analytics.Steps.<Funnel>.<Name>) of a recurring funnel. Step 1 always opens a NEW traversal (a new
--- funnelSessionId); a later step joins the open one (or opens one if none) and is sent once per traversal. The last step
--- closes the traversal. fields = {a, b, c}? Returns true if sent.
-function Analytics.Funnel(player: any, funnel: string, step: number, fields: any?, fromClient: boolean?): boolean
-	local list = FUNNELS[funnel]
-	local name = list and list[step]
-	if name == nil then
-		stats.dropped += 1
-		return false
-	end
-	local perPlayer = sessions[player]
-	if perPlayer == nil then
-		perPlayer = {}
-		sessions[player] = perPlayer
-	end
-	local session = perPlayer[funnel]
-	if session ~= nil and step == 1 and fromClient and clock() - session.openedAt < CLIENT_REOPEN_SECONDS then
-		stats.dropped += 1 -- a client repeating step 1 must not burn the funnel bucket
-		return false
-	end
-	if session == nil or step == 1 then
-		session = { id = newSessionId(player), fired = {}, openedAt = clock() }
-		perPlayer[funnel] = session
-	end
-	if session.fired[step] then
-		stats.dropped += 1
-		return false
-	end
-	session.fired[step] = true
-	if step == #list then
-		perPlayer[funnel] = nil
-	end
-	return send(player, "funnel", "LogFunnelStepEvent", funnel, session.id, step, name, fieldsOf(fields))
-end
-
--- Drops an open traversal without a last step (the match ended another way, the player closed the menu).
-function Analytics.FunnelAbandon(player: any, funnel: string)
-	local perPlayer = sessions[player]
-	if perPlayer then
-		perPlayer[funnel] = nil
-	end
-end
+-- Onboarding -------------------------------------------------------------------------------------------------------------
 
 -- One-time new-player funnel step (Analytics.Onboard.<Name>). Once per step per player per server session, and only
 -- forward: a step at or below the highest one already sent is ignored. Roblox itself ignores repeats across sessions.
@@ -536,17 +455,6 @@ function Analytics.Onboarding(player: any, step: number): boolean
 	end
 	onboarding[player] = step
 	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name, nil)
-end
-
--- A client moment reported through the Telemetry remote: `key` must be in Analytics.ClientKeys (validate with
--- Analytics.IsClientKey in the RemoteGuard spec). Anything else is ignored, so a client can only open funnel steps.
-function Analytics.IsClientKey(key: any): boolean
-	return type(key) == "string" and CLIENT[key] ~= nil
-end
-
-function Analytics.Client(player: any, key: any): boolean
-	local entry = if type(key) == "string" then CLIENT[key] else nil
-	return entry ~= nil and Analytics.Funnel(player, entry[1], entry[2], nil, true)
 end
 
 -- Custom ---------------------------------------------------------------------------------------------------------------

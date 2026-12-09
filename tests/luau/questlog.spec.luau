@@ -151,6 +151,16 @@ test("questRows: sections from Meta, order, icons, gems", function()
 	end
 end)
 
+test("claimableCount: only finished, unclaimed quests count", function()
+	local function q(id, progress, claimed)
+		return { Id = id, Name = id, Goal = 5, Progress = progress, Section = "Daily", Claimed = claimed }
+	end
+	local list = { q("a", 5), q("b", 9), q("c", 2), q("d", 5, true) }
+	expectEq(QuestLogic.claimableCount(list), 2, "a and b are finished, c is not, d is already claimed")
+	expectEq(QuestLogic.claimableCount(nil), 0, "nil")
+	expectEq(QuestLogic.claimableCount("bad"), 0, "wrong type")
+end)
+
 test("questRows: nil and malformed meta", function()
 	expectEq(#QuestLogic.questRows(nil), 0, "nil")
 	expectEq(#QuestLogic.questRows("bad"), 0, "wrong type")

@@ -148,6 +148,7 @@ end
 function Match.NewDuel(runId: number, rng: any, now: number, deckA: { string }, deckB: { string })
 	local state = Match.New(runId, rng, now, deckA, deckB, 0, 0)
 	state.mode = "Duel"
+	state.duelPower = Formulas.DuelPower(deckA, deckB) -- both lanes' HP scale with the decks' average power
 	state.partner.lives = Balance.StartLives
 	return state
 end
@@ -441,6 +442,8 @@ local function startWave(state)
 	state.queue, state.carriedHp = CoopWaves.Next(wave, state.carriedHp, duel)
 	if duel then
 		local mul = Balance.Duel.DeathHpGrowth ^ math.max(0, wave - Balance.Duel.DeathWave + 1)
+			* Balance.Duel.MobHpMul
+			* state.duelPower ^ Balance.Duel.MobExp
 		for _, entry in state.queue do
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
@@ -553,6 +556,7 @@ local function spawnDuelBosses(state, now: number)
 						* state.wave
 						* cfg.BossGrowth ^ math.max(0, state.wave - cfg.BossRampWave)
 						* (cfg.BossEarlyMul[state.wave] or 1)
+						* state.duelPower ^ cfg.PowerExp
 					+ cfg.AbsorbShare * absorbed[index]
 					+ 0.5
 			)
@@ -596,7 +600,10 @@ local function spawn(state, now: number)
 		speedMul *= duelSpeedMul(state.wave)
 	end
 	-- Duel: the wave's mobs repeat until the round timer runs out (the boss then comes); Co-op / Solo spawn the list once.
-	local roundEnds = if state.mode == "Duel" and not state.bossSpawned and state.waveStartAt and #state.queue > 0
+	local roundEnds = if state.mode == "Duel"
+			and not state.bossSpawned
+			and state.waveStartAt
+			and #state.queue > 0
 		then state.waveStartAt + Match.RoundTime(state.wave)
 		else nil
 	while (state.qi <= #state.queue or (roundEnds and state.nextSpawnAt < roundEnds)) and state.nextSpawnAt <= now do
@@ -764,7 +771,7 @@ end
 local function summonHp(state): number
 	local hp = state.carriedHp / 5
 	if state.mode == "Duel" then
-		hp *= Balance.Duel.DeathHpGrowth ^ math.max(0, state.wave - Balance.Duel.DeathWave + 1)
+		hp *= Balance.Duel.DeathHpGrowth ^ math.max(0, state.wave - Balance.Duel.DeathWave + 1) * Balance.Duel.MobHpMul * state.duelPower ^ Balance.Duel.MobExp
 	end
 	return math.max(1, math.floor(hp + 0.5))
 end

@@ -283,6 +283,30 @@ local function setHearts(full: number, empty: number)
 	end
 end
 
+-- The opponent's lives as hearts, like the player's own row.
+local function setOppHearts(full: number, empty: number)
+	local key = full .. ":" .. empty
+	if ui.OppHeartKey == key then
+		return
+	end
+	ui.OppHeartKey = key
+	for _, child in ui.OppHearts:GetChildren() do
+		if child:IsA("ImageLabel") then
+			child:Destroy()
+		end
+	end
+	for i = 1, full + empty do
+		make("ImageLabel", {
+			Name = "Heart" .. i,
+			LayoutOrder = i,
+			BackgroundTransparency = 1,
+			Image = if i <= full then Sprites.Hud.HeartFull else Sprites.Hud.HeartEmpty,
+			Size = UDim2.fromOffset(30, 30),
+			ZIndex = 3,
+		}, ui.OppHearts)
+	end
+end
+
 local function showToast(str: string)
 	toastToken += 1
 	local token = toastToken
@@ -391,7 +415,7 @@ local function build()
 		Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K),
 		Size = UDim2.fromOffset(190 * BAR_K, 80 * BAR_K), -- 64 clipped the glyph tops/bottoms a hair on phones
 	}, ui.Bar)
-	ui.Wave =text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
+	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
 	ui.MP = text(ui.Bar, {
 		Name = "MpText", -- MpFlight's coin target
 		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),
@@ -414,7 +438,7 @@ local function build()
 	-- Duel only: the opponent's name, rank and lives under the status bar (hidden in Solo / Co-op).
 	ui.OpponentBox, ui.Opponent = line(top, { Name = "Opponent", LayoutOrder = 2, Visible = false }, "", 24)
 	ui.Opponent.LayoutOrder = 1
-	-- the opponent's rank shield before the name, then a heart and their lives after it
+	-- the opponent's rank shield before the name, then their lives as hearts
 	ui.OppRank = make("ImageLabel", {
 		Name = "OppRank",
 		BackgroundTransparency = 1,
@@ -423,25 +447,19 @@ local function build()
 		Size = UDim2.fromOffset(34, 34),
 		ZIndex = 3,
 	}, ui.OpponentBox)
-	make("ImageLabel", {
-		Name = "OppHeart",
+	ui.OppHearts = make("Frame", {
+		Name = "OppHearts",
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.HeartFull,
-		LayoutOrder = 2,
-		Size = UDim2.fromOffset(30, 30),
-		ZIndex = 3,
-	}, ui.OpponentBox)
-	ui.OppLives = make("TextLabel", {
-		Name = "OppLives",
-		BackgroundTransparency = 1,
-		Font = FONT,
-		TextSize = 24,
-		TextColor3 = WHITE,
 		AutomaticSize = Enum.AutomaticSize.XY,
-		LayoutOrder = 3,
+		LayoutOrder = 2,
 		ZIndex = 3,
 	}, ui.OpponentBox)
-	make("UIStroke", { Color = INK, Thickness = 2 }, ui.OppLives):SetAttribute("Rim", 2)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 2),
+	}, ui.OppHearts)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -561,7 +579,8 @@ local function build()
 		Position = UDim2.fromScale(0.5, 0.55),
 		Size = UDim2.fromOffset(44, 44),
 	}, bonus)
-	local bonusPct = text(bonus, { Position = UDim2.new(1, -2, 0, 8), TextColor3 = Color3.fromRGB(120, 255, 130) }, 24, 60)
+	local bonusPct =
+		text(bonus, { Position = UDim2.new(1, -2, 0, 8), TextColor3 = Color3.fromRGB(120, 255, 130) }, 24, 60)
 	bonusPct.AnchorPoint = Vector2.new(1, 0.5)
 	bonusPct.TextXAlignment = Enum.TextXAlignment.Right
 	local bonusTip = text(ui.Root, {
@@ -1036,7 +1055,7 @@ local function render(snap)
 	end
 	if duel.Show then
 		ui.Opponent.Text = duel.Name
-		ui.OppLives.Text = tostring(duel.Lives)
+		setOppHearts(HudLogic.hearts(duel.Lives, snap.MaxLives))
 		local name, tier = PlayLogic.rankAt(tonumber(snap.Opponent and snap.Opponent.DR) or 0)
 		ui.OppRank.Image = RankSprites[name .. tier].Image
 	end

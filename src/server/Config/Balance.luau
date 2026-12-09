@@ -112,11 +112,18 @@ Balance.Duel = table.freeze({
 	MinWavesForRewards = 3,
 	BossPerRound = 40000,
 	AbsorbShare = 0.5,
-	-- A new player's first dice cannot hurt a full-size boss: waves 1 to 5 scale the boss HP by this (wave 1 = 2000 HP, wave 2 = 8000,
-	-- wave 3 = 30000 ...); from wave 6 it is the full BossPerRound curve. (*tune*)
-	BossEarlyMul = table.freeze({ 0.05, 0.1, 0.25, 0.5, 0.8 }),
+	-- A new player's first dice cannot hurt a full-size boss: waves 1 to 8 scale the boss HP by this (wave 1 = 1600 HP, wave 2 = 6400,
+	-- wave 3 = 18000 ...); from wave 9 it is the full BossPerRound curve. (*tune*)
+	BossEarlyMul = table.freeze({ 0.04, 0.08, 0.15, 0.25, 0.4, 0.55, 0.7, 0.85 }),
+	-- Deck power scaling (Formulas.DuelPower): a duel's HP is multiplied by (mean deck power of both seats / PowerRef) ^ PowerExp,
+	-- held to PowerCap, so a Legendary mirror lasts about as long as a Common one. Power = base x shots x rate per pip (Dice.luau).
+	PowerRef = 150, -- the starter Commons and below read as x1 (*tune*)
+	PowerExp = 0.75, -- boss HP exponent (*tune*)
+	MobExp = 1.0, -- regular mob HP exponent (*tune*)
+	MobHpMul = 5, -- flat extra on every regular mob at Common power; mobs then scale linearly with deck power (*tune*)
+	PowerCap = 200, -- *tune*
 	BossRampWave = 4, -- past this wave each wave adds BossRampPerWave to the boss HP multiplier (*tune*: keeps early bosses fair, ends long games)
-	BossGrowth = 1.15, -- past BossRampWave the boss HP is multiplied by this each wave (exponential, so strong decks cannot stall forever)
+	BossGrowth = 1.12, -- past BossRampWave the boss HP is multiplied by this each wave (exponential, so strong decks cannot stall forever)
 	-- Round timer: 90 s, 10 s shorter each wave, floor 40 s (*tune*). The boss comes when the timer runs out, once the mobs have
 	-- spawned; mobs still alive then are absorbed into it.
 	RoundStart = 90,
@@ -157,7 +164,6 @@ Balance.Remotes = table.freeze({
 	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	LoadingDone = table.freeze({ rate = 1, burst = 3 }),
-	Telemetry = table.freeze({ rate = 10, burst = 12 }), -- *tune*; client funnel steps (Shop / Roll opened)
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),

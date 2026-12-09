@@ -161,14 +161,6 @@ end
 local rollForce = {} -- [userId] = {Rarity, Left}: an admin's forced rarity for that player's next rolls; memory only, dropped when they leave
 local lastDay = Quests.Day(os.time()) -- UTC day of the last Meta day-change check
 
-local MILESTONES = { -- analytics Waves funnel: post-tutorial wave milestones (only one world exists, so no world check)
-	{ 10, Analytics.Steps.Waves.Wave10 },
-	{ 30, Analytics.Steps.Waves.Wave30 },
-	{ 50, Analytics.Steps.Waves.Wave50 },
-	{ 70, Analytics.Steps.Waves.Wave70 },
-}
-local milestoneReported: { [Player]: number } = {}
-local RARITY_RANK = { Epic = 1, Legendary = 2, Mythic = 2, Secret = 2 } -- Roll funnel: 1 = EpicPlus, 2 = LegendaryPlus
 local CLAIM_REASON = {
 	Quest = Analytics.Reason.QuestClaim,
 	Achievement = Analytics.Reason.QuestClaim,
@@ -333,7 +325,10 @@ local function snapshot(player: Player)
 		then match.nextWaveAt
 		else nil -- (the tutorial holds its first wave until the merge)
 	out.BossAt = match.bossAt
-	out.RoundEndsAt = if match.mode == "Duel" and match.phase == "Playing" and match.waveState == "Active" and not match.bossSpawned
+	out.RoundEndsAt = if match.mode == "Duel"
+			and match.phase == "Playing"
+			and match.waveState == "Active"
+			and not match.bossSpawned
 		then match.waveStartAt + Match.RoundTime(match.wave)
 		else nil -- Duel: when this wave's round timer runs out and the boss comes
 	out.BossVariant = match.nextBossVariant -- the boss that comes next, fixed until it spawns
@@ -574,12 +569,6 @@ local function settle(room, skipPlayer: Player?)
 					Analytics.Reason.DuelPayout,
 					{ fields = { result.Outcome, who } }
 				)
-				Analytics.Funnel(
-					player,
-					Analytics.Funnels.Duel,
-					Analytics.Steps.Duel.Ended,
-					{ result.Outcome, result.Why }
-				)
 			end
 			ProfileService.MarkChanged(player) -- Changed pushes State and Meta (DR, Gold, Recent)
 			task.spawn(ProfileService.SaveNow, player)
@@ -729,7 +718,6 @@ local function onRemoving(player: Player)
 	end
 	pendingResult[player] = nil
 	returning[player] = nil
-	milestoneReported[player] = nil
 	Analytics.Forget(player)
 end
 
@@ -779,7 +767,6 @@ local function startMatch(player, partner): (boolean, string?)
 		readyForCoop[member] = nil
 		QueueService.Cancel(member) -- starting a match ends a search
 		searchSince[member] = nil
-		milestoneReported[member] = nil
 	end
 	local scripted = not partner and Tutorial.IsGuidedRun(profile) -- the first run is the guided tutorial run
 	local match = Match.New(
@@ -852,14 +839,6 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 		duelRoom = room
 	end
 	flush(room, true)
-	for _, human in room.participants do
-		Analytics.Funnel(
-			human,
-			Analytics.Funnels.Duel,
-			Analytics.Steps.Duel.Started,
-			{ if bot then "Bot" else "Human" }
-		)
-	end
 	return true
 end
 
@@ -1013,7 +992,6 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 			return false, "Unavailable"
 		end
 		searchSince[player] = workspace:GetServerTimeNow()
-		Analytics.Funnel(player, Analytics.Funnels.Duel, Analytics.Steps.Duel.Searching)
 	end
 	push(player) -- only the searcher's own state changed
 	return true, nil
@@ -1064,7 +1042,7 @@ local function handleSummon(player: Player): (boolean, string?)
 		Analytics.Onboarding(player, Analytics.Onboard.FirstSummon)
 		local seat = Match.Seat(match, index)
 		if seat and seat.summons >= Balance.Tutorial.Summons then
-			Analytics.Onboarding(player, Analytics.Onboard.BoardFull)
+			Analytics.Onboarding(player, Analytics.Onboard.SummonGoal)
 		end
 	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
@@ -1081,7 +1059,7 @@ local function handleMerge(player: Player, from: number, to: number): (boolean, 
 	local ok, code = Match.TryMerge(match, from, to, index)
 	if ok and match.tutorial and match.nextWaveAt == math.huge then
 		Match.Resume(match) -- the tutorial's first merge: the held boss wave starts
-		Analytics.Onboarding(player, Analytics.Onboard.Merged)
+		Analytics.Onboarding(player, Analytics.Onboard.FirstMerge)
 	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
@@ -1182,9 +1160,6 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 		if gift then
 			Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed) -- the reward claim ends the tutorial
 		end
-		if kind == "Login" then
-			Analytics.Funnel(player, Analytics.Funnels.Login, Analytics.Steps.Login.Claimed, { streak })
-		end
 		if paid and kind == "Quest" and paid.Potion then -- a Daily / Weekly bonus potion is a notice
 			local name = if paid.Potion == "RollPotion" then "Roll Potion" else "Tablet Potion"
 			Net.Fire("Notice", player, { Text = string.format("Bonus! %d min %s", paid.Seconds // 60, name) })
@@ -1258,20 +1233,9 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
-		Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.Bought, { poolId })
 		if Tutorial.Rolled(profile) then -- the quest Gems were spent: on to the second run
 			Analytics.Onboarding(player, Analytics.Onboard.Spent)
 			task.spawn(ProfileService.SaveNow, player)
-		end
-		local best = 0
-		for _, row in result.Results do
-			best = math.max(best, RARITY_RANK[row.Rarity] or 0)
-		end
-		if best >= 1 then
-			Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.EpicPlus)
-		end
-		if best >= 2 then
-			Analytics.Funnel(player, Analytics.Funnels.Roll, Analytics.Steps.Roll.LegendaryPlus)
 		end
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
 		Net.Fire("RollResult", player, result)
@@ -1306,14 +1270,7 @@ local function handleBuy(player: Player, offerId: string): (boolean, string?)
 	local ok, code = Shop.Buy(profile, offerId)
 	if ok then
 		ShopService.FireGain(player, profile, holdings)
-		local offer = ShopConfig.ById[offerId]
 		Analytics.Settle(player, profile, before, Analytics.Reason.ShopBuy, { sku = offerId })
-		Analytics.Funnel(
-			player,
-			Analytics.Funnels.Shop,
-			Analytics.Steps.Shop.Purchased,
-			{ offerId, offer and offer.Currency }
-		)
 		ProfileService.MarkChanged(player) -- Changed pushes State (Gold) and Meta
 	end
 	return ok, code
@@ -1477,6 +1434,16 @@ local function tickRoom(room, now: number)
 	for _, player in participants do
 		local profile = if match.mode ~= "Duel" then ProfileService.Get(player) else nil -- no Tutorial rewards in a Duel
 		if profile then
+			if match.tutorial and match.wavesCompleted >= 1 then
+				Analytics.Onboarding(player, Analytics.Onboard.FirstWaveCleared)
+			elseif
+				not match.tutorial
+				and profile.Tutorial
+				and profile.Tutorial.Stage == "Again"
+				and match.wavesCompleted >= Balance.TutorialAgain.Wave // 2
+			then
+				Analytics.Onboarding(player, Analytics.Onboard.AgainHalfway)
+			end
 			if
 				not match.tutorial
 				and profile.Tutorial
@@ -1498,14 +1465,6 @@ local function tickRoom(room, now: number)
 					ProfileService.MarkChanged(player)
 					task.spawn(ProfileService.SaveNow, player)
 				end
-			end
-			if not profile.Tutorial or profile.Tutorial.Stage == "Done" then -- tutorial matches are not milestones
-				local m = milestoneReported[player] or 0
-				while m < #MILESTONES and match.wavesCompleted >= MILESTONES[m + 1][1] do
-					m += 1
-					Analytics.Funnel(player, Analytics.Funnels.Waves, MILESTONES[m][2])
-				end
-				milestoneReported[player] = m
 			end
 		end
 	end

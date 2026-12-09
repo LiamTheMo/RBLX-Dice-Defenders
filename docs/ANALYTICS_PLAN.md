@@ -11,7 +11,7 @@ events after a rule succeeded. Economy uses a snapshot diff: `Snap(profile)` bef
 before, reason, opts)` after. Settle compares Gold, Gems, Xp, DR, DiceCopies and every Item, sends one Source or Sink
 per moved balance, and takes the ending balance from the profile itself, so mixed actions (Roll: Gems down, dice up;
 Shop Gems pack: Gems down, Tablets up) need two lines at the call site and cannot drift from Rewards.Apply. Names are
-constants (`Analytics.Currency`, `.Reason`, `.Funnels`, `.Steps`, `.Onboard`, `.Event`); a typo is a nil index in
+constants (`Analytics.Currency`, `.Reason`, `.Onboard`, `.Event`); a typo is a nil index in
 review, not a new dashboard row.
 
 Not instrumented (already on Roblox dashboards): joins, sessions, retention, Robux revenue per product, crashes. The
@@ -52,63 +52,38 @@ Notes:
 
 ## 2. Funnels
 
-One-time onboarding (`Analytics.Onboard`, step number = list position; forward only, once per step per session):
+There is exactly one funnel: Roblox's onboarding funnel (`Analytics.Onboard`, step number = list position; forward only,
+once per step per server session; Roblox ignores repeats across sessions). All recurring funnels (Shop, Duel, Roll,
+Login, Waves) and the client `Telemetry` gateway were removed on 2026-12-08. Every step is derived from server state;
+none comes from the client, and none is an engine lifecycle moment (no spawn, countdown or teleport steps).
 
-| Step | Name | Fires in | Condition |
-|---|---|---|---|
-| 1 | Joined | ProfileService, once the profile is attached | `profile.Tutorial ~= nil and Stage ~= "Done"` (new or mid-tutorial players only) |
-| 2 | FirstRoll | TutorialService.handle, `Roll`/`RollAll` ok | first tutorial roll |
-| 3 | RollDone | TutorialService.handle | the last first roll |
-| 4 | RunStarted | MatchService.startMatch | the guided first run began (Solo pressed in the lobby) |
-| 5 | FirstSummon | MatchService.handleSummon ok | tutorial run |
-| 6 | BoardFull | MatchService.handleSummon ok | tutorial run, `Balance.Tutorial.Summons` dice summoned |
-| 7 | Merged | MatchService.handleMerge ok | the first merge, which starts the held first wave |
-| 8 | RunEnded | MatchService.settle | the guided run ended (`Balance.Tutorial.EndWave` waves cleared) |
-| 9 | BagOpened | TutorialService.handle, `Equipped` ok | a rolled die was looked at in the Bag |
-| 10 | QuestClaimed | MatchService.handleClaimQuest | First Steps claimed |
-| 11 | Spent | MatchService.handleRoll | the quest Gems went into a real roll |
-| 12 | AgainStarted | MatchService.startMatch | the second run (a normal Solo run with a goal wave) began |
-| 13 | Finished | MatchService.tickRoom | the goal wave was reached: bonus chest paid, the tutorial ends |
+One step per beat of the guide (Rules/Tutorial stages Roll > Run > Equip > Quest > Spend > Again):
 
-No spawn, countdown or teleport steps (engine lifecycle, drop-off ~0).
-
-Recurring funnels (`Analytics.Funnels.X`, `Analytics.Steps.X.Name`). Step 1 always opens a new traversal; later steps join
-the open one (or open one); each step once per traversal; the last step closes it.
-
-| Funnel | Step | Name | Fires in | Notes |
+| Step | Name | Stage | Fires in | Condition |
 |---|---|---|---|---|
-| Shop | 1 | Opened | gateway: client Shop opens | new traversal per open |
-| Shop | 2 | Prompted | gateway: client calls PromptProductPurchase (Shop.luau, Results.luau restore) (the server `handleBuy` no longer fires it: the offer id was client-chosen before validation) | nothing (the product id is client data and is not sent) |
-| Shop | 3 | Purchased | handleBuy ok, or processReceipt granted | f1 offer id, f2 `"Robux"`/`"Gems"`/`"Gold"` |
-| Waves | 1-4 | Wave10, Wave30, Wave50, Wave70 | MatchService.tick, per participant, only after the tutorial is Done (the one world) | |
-| Duel | 1 | Searching | handleQueueDuel `on == true` ok | |
-| Duel | 2 | Started | beginDuel, per human | f1 `"Bot"`/`"Human"` |
-| Duel | 3 | Ended | settle Duel branch | f1 Outcome, f2 Why (`Forfeit`, `Surrender`, `EarlyForfeit`...) |
-| Roll | 1 | Opened | gateway: Roll menu opens | |
-| Roll | 2 | Bought | handleRoll ok | f1 pool id |
-| Roll | 3 | EpicPlus | handleRoll ok when a result rarity is Epic or higher | once per traversal |
-| Roll | 4 | LegendaryPlus | same, Legendary or higher | |
-| Login | 1 | Offered | ProfileService after attach, if `Claims.View(profile, now).Login.ClaimedToday == false` | f1 streak |
-| Login | 2 | Claimed | handleClaimQuest with `Claims.Kind(id) == "Login"` | f1 streak day |
+| 1 | Joined | - | ProfileService.trackJoin | profile attached, `Tutorial ~= nil and Stage ~= "Done"` |
+| 2 | RolledDice | Roll | TutorialService.handle | ROLL MAX drew the last starter die (stage left Roll) |
+| 3 | RunStarted | Run | MatchService.startMatch | scripted first run began (Solo pressed) |
+| 4 | FirstSummon | Run | MatchService.handleSummon | first die summoned |
+| 5 | SummonGoal | Run | MatchService.handleSummon | `Balance.Tutorial.Summons` dice summoned |
+| 6 | FirstMerge | Run | MatchService.handleMerge | first merge, which starts the held first wave |
+| 7 | FirstWaveCleared | Run | MatchService.tickRoom | tutorial match `wavesCompleted >= 1` |
+| 8 | RunEnded | Run | MatchService.settle | guided run over (`Balance.Tutorial.EndWave` waves), stage moves to Equip |
+| 9 | BagOpened | Equip | TutorialService.handle `Equipped` | a rolled die was looked at in the Bag |
+| 10 | QuestClaimed | Quest | MatchService.handleClaimQuest | First Steps claimed |
+| 11 | Spent | Spend | MatchService.handleRoll | the quest Gems went into a real roll |
+| 12 | AgainStarted | Again | MatchService.startMatch | second run (normal Solo, goal wave) began |
+| 13 | AgainHalfway | Again | MatchService.tickRoom | `wavesCompleted >= TutorialAgain.Wave // 2` |
+| 14 | Finished | Again | MatchService.tickRoom | goal wave reached: bonus chest paid, tutorial over |
 
-Custom event (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
-(settle, once per player), f1 `Solo`/`Coop`, f2 `Lost`/`Aborted`. It carries the wave distribution the funnel cannot.
+Numbers are stable history on the dashboard: append new steps, never reorder or reuse a number. The 2026-12-08 rebuild
+renumbered the old 13-step list; old and new dashboard data for steps 2-14 do not line up.
 
-Funnel count: 5 recurring + onboarding = 6 of 10.
+Custom events (2 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
+(settle, once per player), f1 `Solo`/`Coop`, f2 `Lost`/`Aborted`. `Analytics.Event.TutorialSkipped`, value 1, f1 = the
+stage the player left (TutorialService, SKIP): it explains the onboarding drop-off that is not a quit.
 
-### Gateway remote (only where the server cannot see the moment)
-
-Opening the shop and the Roll menu are pure client UI. Add ONE `Telemetry` remote:
-- `src/shared/Net/Remotes.luau`: `Telemetry = "Function", -- (seq, key): a client funnel moment (Analytics.ClientKeys)`.
-- `RemoteGuard.Specs.Telemetry = table.freeze({ argc = 2, check = Analytics.IsClientKey })` (require
-  `Infrastructure.Analytics` in RemoteGuard).
-- New `src/server/Services/TelemetryService.luau`: `Init`: `Net.Handle("Telemetry", function(player, key) Analytics.Client(player, key) return true end)`.
-  The Loader picks it up with the other services. The client can only send a key from the allowlist
-  (`ShopOpened`, `ShopPrompted`, `RollOpened`); it cannot name a funnel, step, amount or currency. RemoteGuard's token bucket
-  already throttles and kicks abusers, and Analytics adds its own per-player bucket.
-- Client: `NetClient.Request("Telemetry", "ShopOpened")` inside `task.spawn`, fire-and-forget, in
-  `Controllers/Shop/Shop.luau` (Open and the Prompt branch) and `Controllers/Roll/Roll.luau` (menu open), and
-  `Controllers/Results/Results.luau` (onRestore prompt -> `ShopPrompted`). Never per frame, never awaited by UI logic.
+Funnel count: 1 of 10 (onboarding only).
 
 ## 3. Dedupe and ordering
 
@@ -140,10 +115,9 @@ types top 20 shown, excess dropped silently.
 | Currencies | 7 (Gold, Gems, Xp, DR, Tablets, Consumables, DiceCopies) | 10 | `Analytics.Currency`, spec asserts <= 10 |
 | Transaction types | 5 (IAP, TimedReward, Onboarding, Shop, Gameplay) | 20 | `Analytics.Tx` |
 | Economy itemSku | 14 reasons + ~20 offer ids | 100 | Config/Shop ids; item ids go in a field |
-| Recurring funnels | 5 (+ onboarding) | 10 | `FUNNELS`, spec asserts <= 9 |
-| Steps per funnel | max 6 | 100 | |
-| Onboarding steps | 8 | 100 | |
-| Custom event names | 1 | 100 | name registry caps at 100 |
+| Funnels | 1 (onboarding only) | 10 | none recurring; spec asserts `Analytics.Funnels == nil` |
+| Onboarding steps | 14 | 100 | `ONBOARDING` |
+| Custom event names | 2 | 100 | name registry caps at 100 |
 | Custom fields per event | max 3 (strings, cut to 50 chars) | 3 | `fieldsOf` |
 | Field combos | Tablets id (6) x reason (~10) + small enums (<50 each) | 8,000 | far under |
 
@@ -157,6 +131,8 @@ success first. If a server's CCU grows past ~40 and the dashboard drops events, 
 consecutive backend errors pause sending for 60 s (never throws).
 
 ## 5. Work split for phase 2 (disjoint files)
+
+(Historical: the recurring-funnel hooks, the Telemetry gateway and its client calls named below were removed on 2026-12-08.)
 
 GROUP ECONOMY owns every file that mutates a currency, PLUS MatchService in full (see rationale). Edit only:
 - `src/server/Services/MatchService.luau`: E1, E2, E3, E5, E6, E7, E8 AND all of its funnel/onboarding/custom hooks:

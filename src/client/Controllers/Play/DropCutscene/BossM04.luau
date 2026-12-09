@@ -98,7 +98,7 @@ end
 -- The glowing ground ring for the whole show (dashed ring = ring + streak particles, flat on the floor, no disc): 2 emitters (ring + rising motes).
 local ground = {
 	name = "Ground",
-	at = 0,
+	at = 5.0, -- the ring belongs to the hold: no dashed arcs ("whiskers") through gather and suspense
 	anchor = "floor",
 	layers = {
 		steady(
@@ -106,7 +106,7 @@ local ground = {
 				texture = "FxTex_RingDash",
 				color = ramp("#8CFFF0", "#FF58B6", "#8A1E7A"),
 				size = { { 0, 10 }, { 0.5, 14 }, { 1, 18 } },
-				transparency = { { 0, 1 }, { 0.25, 0.8 }, { 0.75, 0.88 }, { 1, 1 } },
+				transparency = { { 0, 1 }, { 0.25, 0.55 }, { 0.75, 0.7 }, { 1, 1 } },
 				zOffset = -5, -- behind the die, never over its lower face
 				lifetime = { 1.7, 2 },
 				rotation = { 10, 300 },
@@ -114,7 +114,7 @@ local ground = {
 				attOffset = { 0, 0.2, 0 },
 				burst = 1,
 			}),
-			7.6,
+			2.6,
 			2
 		),
 		steady( -- diamond motes rising off the ring (panel 2 / 4)
@@ -129,7 +129,7 @@ local ground = {
 				lifetime = { 1.6, 2.0 },
 				attOffset = { 0, 0.5, -4 }, -- behind the die, never across the silhouette
 			}),
-			7.6,
+			2.6,
 			8
 		),
 	},
@@ -170,7 +170,7 @@ local gather = {
 		steady({ -- big bottom-right arrow converging up and in (panel 2; pink ramp, never a white stop)
 			texture = TEX.arrow,
 			color = ARROW_WHITE,
-			size = { { 0, 7 }, { 1, 11 } },
+			size = { { 0, 4 }, { 1, 6 } },
 			squash = -0.5,
 			transparency = { { 0, 0.55 }, { 0.5, 0.45 }, { 1, 1 } }, -- dimmer: no white knot where the arrows meet
 			lifetime = { 0.8, 1.0 },
@@ -183,17 +183,19 @@ local gather = {
 			burst = 1,
 		}, 2.9, 4),
 		steady(
-			motes(PINK, {
-				size = { { 0, 0.5 }, { 0.5, 1.2 }, { 1, 0.5 } },
-				attOffset = { -6, 0, -6 },
+			motes(ramp("#FF4FB0", "#FF2E92", "#8A1E7A"), {
+				size = { { 0, 0.4 }, { 0.5, 0.9 }, { 1, 0.4 } },
+				attOffset = { -6, 5, -6 },
 				shapeRadius = 6, -- small start sphere kept behind him (z -6); the speed flings it wide
 				shapeStyle = "Surface",
-				speed = { 4, 11 }, -- launched from a ring, flung wide: the centre stays dark
+				speed = { 7, 15 }, -- launched from a ring, flung wide: the centre stays dark
 				zOffset = -5,
+				accel = Vector3.new(0, -1, -12), -- flung backwards too: never across the Jester's body
 				burst = 5,
+				lifetime = { 0.8, 1.0 },
 			}),
-			2.9,
-			8,
+			2.5,
+			5,
 			BOOST
 		),
 		steady(
@@ -201,15 +203,60 @@ local gather = {
 				texture = TEX.spade,
 				size = { { 0, 1.2 }, { 0.5, 2.6 }, { 1, 1 } },
 				transparency = { { 0, 1 }, { 0.15, 0.5 }, { 0.7, 0.62 }, { 1, 1 } }, -- see-through spades: no opaque blob
-				attOffset = { 6, 0, -6 },
+				attOffset = { 6, -2, -6 },
 				shapeRadius = 6, -- small start sphere kept behind him (z -6); the speed flings it wide
 				shapeStyle = "Surface",
-				speed = { 4, 11 }, -- launched from a ring, flung wide: the centre stays dark
+				speed = { 7, 15 }, -- launched from a ring, flung wide: the centre stays dark
 				zOffset = -5,
+				accel = Vector3.new(0, -1, -12), -- flung backwards too: never across the Jester's body
 				burst = 5,
+				lifetime = { 0.8, 1.0 },
 			}),
-			2.9,
-			8,
+			2.5,
+			5,
+			BOOST
+		),
+	},
+}
+
+-- Second pair of confetti emitters: the other two corners (the layer cap per effect is 6).
+local gather2 = {
+	name = "Gather2",
+	at = 0,
+	anchor = "boss",
+	layers = {
+		steady(
+			motes(ramp("#FF4FB0", "#FF2E92", "#8A1E7A"), {
+				size = { { 0, 0.4 }, { 0.5, 0.9 }, { 1, 0.4 } },
+				attOffset = { 6, 5, -6 },
+				shapeRadius = 6, -- small start sphere kept behind him (z -6); the speed flings it wide
+				shapeStyle = "Surface",
+				speed = { 7, 15 }, -- launched from a ring, flung wide: the centre stays dark
+				zOffset = -5,
+				accel = Vector3.new(0, -1, -12), -- flung backwards too: never across the Jester's body
+				burst = 5,
+				lifetime = { 0.8, 1.0 },
+			}),
+			2.5,
+			5,
+			BOOST
+		),
+		steady(
+			motes(TEAL, {
+				texture = TEX.spade,
+				size = { { 0, 1.2 }, { 0.5, 2.6 }, { 1, 1 } },
+				transparency = { { 0, 1 }, { 0.15, 0.5 }, { 0.7, 0.62 }, { 1, 1 } }, -- see-through spades: no opaque blob
+				attOffset = { -6, -2, -6 },
+				shapeRadius = 6, -- small start sphere kept behind him (z -6); the speed flings it wide
+				shapeStyle = "Surface",
+				speed = { 7, 15 }, -- launched from a ring, flung wide: the centre stays dark
+				zOffset = -5,
+				accel = Vector3.new(0, -1, -12), -- flung backwards too: never across the Jester's body
+				burst = 5,
+				lifetime = { 0.8, 1.0 },
+			}),
+			2.5,
+			5,
 			BOOST
 		),
 	},
@@ -225,15 +272,15 @@ local foreArc = {
 			texture = "FxTex_E11_ScytheArc2",
 			color = PINK,
 			size = { { 0, 18 }, { 0.5, 30 }, { 1, 34 } },
-			transparency = { { 0, 1 }, { 0.2, 0.45 }, { 0.7, 0.6 }, { 1, 1 } },
-			lifetime = { 1.3, 1.6 },
+			transparency = { { 0, 1 }, { 0.2, 0.62 }, { 0.7, 0.75 }, { 1, 1 } }, -- faint: bright additive over the Jester washes his hat and ruff pale in High
+			lifetime = { 1.0, 1.3 },
 			speed = 0.3,
 			rotation = { 150, 190 },
 			rotSpeed = { -30, -15 },
 			attOffset = { 3, -6, 4 },
 			zOffset = 5,
 			burst = 1,
-		}, 1.4, 2.4),
+		}, 0.9, 3.4),
 	},
 }
 
@@ -267,51 +314,51 @@ local rise = {
 		steady({
 			texture = TEX.arrow,
 			color = PINK,
-			size = { { 0, 6 }, { 0.5, 9 }, { 1, 8 } },
-			transparency = { { 0, 1 }, { 0.2, 0.15 }, { 0.75, 0.3 }, { 1, 1 } },
-			lifetime = { 1.0, 1.2 },
+			size = { { 0, 2.5 }, { 0.5, 3.5 }, { 1, 2.5 } },
+			transparency = { { 0, 1 }, { 0.2, 0.4 }, { 0.6, 0.5 }, { 1, 1 } },
+			lifetime = { 0.8, 0.9 },
 			speed = 0.2,
 			rotation = { -35, -15 },
 			rotSpeed = { 6, 14 },
 			attOffset = { 4.5, 3.5, -2 }, -- behind the silhouette
 			burst = 1,
-		}, 1.3, 3.4), -- ends by 4.2 so no arrow is left in the hold
+		}, 1.0, 4), -- ends by 4.8 so no arrow is left in the hold
 		steady({
 			texture = TEX.arrow,
 			color = TEAL,
-			size = { { 0, 6 }, { 0.5, 9 }, { 1, 8 } },
-			transparency = { { 0, 1 }, { 0.2, 0.2 }, { 0.75, 0.35 }, { 1, 1 } },
-			lifetime = { 1.0, 1.2 },
+			size = { { 0, 2.5 }, { 0.5, 3.5 }, { 1, 2.5 } },
+			transparency = { { 0, 1 }, { 0.2, 0.45 }, { 0.6, 0.55 }, { 1, 1 } },
+			lifetime = { 0.8, 0.9 },
 			speed = 0.2,
 			rotation = { 100, 128 }, -- not 180 from the pink arrow: no pinwheel
 			rotSpeed = { -14, -5 },
 			attOffset = { -4.5, -3.5, -2 },
 			burst = 1,
-		}, 1.3, 3.4), -- ends by 4.2 so no arrow is left in the hold
+		}, 1.0, 4), -- ends by 4.8 so no arrow is left in the hold
 	},
 }
 
 local riseMotes = {
 	name = "RiseMotes",
-	at = 2.9,
+	at = 2.9, -- gone before 4.4: no stray grey diamonds over the silhouette
 	anchor = "apex",
 	layers = {
 		-- behind the black silhouette: small sphere, slow, centred at z -5
 		steady(
-			motes(PINK, { shapeRadius = 2.5, speed = { 0.5, 1.5 }, lifetime = { 0.6, 1 }, attOffset = { 0, 1, -5 } }),
-			0.8,
-			5
+			motes(PINK, { shapeRadius = 2.5, speed = { 0.5, 1.5 }, lifetime = { 0.5, 0.8 }, attOffset = { 0, 1, -5 } }),
+			0.4,
+			8
 		),
 		steady(
 			motes(TEAL, {
 				texture = TEX.spade,
 				shapeRadius = 2.5,
 				speed = { 0.5, 1.5 },
-				lifetime = { 0.6, 1 },
+				lifetime = { 0.5, 0.8 },
 				attOffset = { 0, 1, -5 },
 			}),
-			0.8,
-			5
+			0.4,
+			8
 		),
 	},
 }
@@ -424,28 +471,12 @@ local holdRing = {
 			with(FLAT, {
 				texture = "FxTex_Spiral",
 				color = TEAL,
-				size = { { 0, 16 }, { 1, 26 } },
-				transparency = { { 0, 0.4 }, { 0.25, 0.4 }, { 0.75, 0.55 }, { 1, 1 } },
+				size = { { 0, 12 }, { 1, 18 } },
+				transparency = { { 0, 1 }, { 0.25, 0.6 }, { 0.75, 0.75 }, { 1, 1 } },
 				lifetime = { 1.6, 1.8 },
 				rotation = { 20, 300 },
 				rotSpeed = { -70, -50 },
-				attOffset = { 0, -1.5, 0 },
-				zOffset = -5,
-				burst = 1,
-			}),
-			2.2,
-			2
-		),
-		steady(
-			with(FLAT, {
-				texture = "FxTex_Spiral",
-				color = PINK,
-				size = { { 0, 14 }, { 1, 22 } },
-				transparency = { { 0, 0.4 }, { 0.25, 0.35 }, { 0.75, 0.5 }, { 1, 1 } },
-				lifetime = { 1.6, 1.8 },
-				rotation = { 30, 320 },
-				rotSpeed = { 45, 70 },
-				attOffset = { 0, -1.2, 0 },
+				attOffset = { 0, -2.2, 0 },
 				zOffset = -5,
 				burst = 1,
 			}),
@@ -567,6 +598,6 @@ return table.freeze({
 	dieSil = { 3.5, 5.3 }, -- die hidden before 3.5, a black rim-lit silhouette until 5.3, then the real die
 	rimLights = 1, -- one boss rim light (the engine's other lights: key + burst) = 3 lights in all
 	columnAlpha = 0.25,
-	events = { ground, gather, foreArc, rise, riseMotes, burst, burst2, holdRing, hold },
+	events = { ground, gather, gather2, foreArc, rise, riseMotes, burst, burst2, holdRing, hold },
 	reducedEvents = { reduced },
 })

@@ -82,9 +82,9 @@ local gather = {
 	layers = {
 		steady({ -- lit smoke curls round the hollow: soft wisps that turn fast, bright along their edges only
 			texture = "FxTex_Wisp2",
-			color = ramp("#6E48B8", "#4A2A94", "#3A2478"), -- darker curls: the core reads deep violet, not pink
+			color = ramp("#8A48B8", "#6A2A94", "#4A1A78"), -- darker curls: the core reads deep violet, not pink
 			size = { { 0, 5 }, { 0.5, 9 }, { 1, 12 } },
-			transparency = { { 0, 1 }, { 0.3, 0.4 }, { 0.7, 0.55 }, { 1, 1 } },
+			transparency = { { 0, 1 }, { 0.3, 0.6 }, { 0.7, 0.72 }, { 1, 1 } },
 			lifetime = { 1.0, 1.4 },
 			speed = { 0.5, 1.5 },
 			spread = 180,
@@ -96,9 +96,9 @@ local gather = {
 		}, 0.6, 10, 5),
 		steady({ -- one slow vortex behind (the dark hollow with its curl)
 			texture = TEX.orbit,
-			color = ramp("#6A3CC0", "#4A2A94", "#2E1A66"),
-			size = { { 0, 22 }, { 1, 30 } },
-			transparency = { { 0, 1 }, { 0.3, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
+			color = ramp("#7A3CC0", "#5A2A94", "#40186C"),
+			size = { { 0, 30 }, { 1, 44 } }, -- wide feather
+			transparency = { { 0, 1 }, { 0.3, 0.89 }, { 0.7, 0.92 }, { 1, 1 } }, -- ring -60% brightness
 			lifetime = 1.4,
 			speed = 0,
 			rotation = { 0, 360 },
@@ -108,9 +108,9 @@ local gather = {
 		steady({ -- big dark smoke bank at a different scale, off-centre (cloud depth)
 			texture = "FxTex_Smoke2",
 			lightEmission = 0, -- dark smoke, not additive
-			color = ramp("#5A3CA0", "#46288A", "#3A2478"),
-			size = { { 0, 18 }, { 1, 30 } },
-			transparency = { { 0, 1 }, { 0.3, 0.62 }, { 0.7, 0.72 }, { 1, 1 } },
+			color = ramp("#5A2A8E", "#4A2078", "#40186C"),
+			size = { { 0, 22 }, { 1, 38 } },
+			transparency = { { 0, 1 }, { 0.3, 0.45 }, { 0.7, 0.55 }, { 1, 1 } }, -- denser dark smoke: contrast under the lit curls
 			lifetime = { 1.2, 1.4 },
 			speed = { 0.3, 1 },
 			spread = 180,
@@ -123,7 +123,7 @@ local gather = {
 		steady({ -- small dark puffs closer in
 			texture = "FxTex_Smoke2",
 			lightEmission = 0, -- dark smoke, not additive
-			color = ramp("#4A2C90", "#46288A", "#3A2478"),
+			color = ramp("#5A2A8E", "#4E2284", "#40186C"),
 			size = { { 0, 5 }, { 1, 9 } },
 			transparency = { { 0, 1 }, { 0.3, 0.68 }, { 0.7, 0.75 }, { 1, 1 } },
 			lifetime = { 1.0, 1.2 },
@@ -138,14 +138,16 @@ local gather = {
 		steady(
 			motes({
 				attOffset = VIEW,
-				shapeRadius = 7,
-				size = { { 0, 0.5 }, { 0.5, 1 }, { 1, 0.4 } },
+				shapeRadius = 12, -- spread across the frame, not clumped
+				spark = false, -- Low keeps them (halved)
+				size = { { 0, 0.4 }, { 0.5, 0.8 }, { 1, 0.3 } },
+				lifetime = { 1.2, 1.5 },
 				transparency = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.5 }, { 1, 1 } },
 			}),
 			0.6,
-			6,
-			4
-		), -- <= 8 small diamonds across the frame
+			8,
+			6
+		), -- ~20 diamonds across the frame
 	},
 }
 
@@ -160,14 +162,14 @@ local function cornerArrow(x: number, y: number, size: number, off: number): { [
 	return steady({
 		texture = TEX.arrow,
 		color = ramp("#D9BCFF", "#B58CFF", "#8A4FE8"),
-		size = { { 0, size * 0.8 }, { 0.4, size }, { 1, size * 0.55 } },
-		squash = -0.9,
-		transparency = { { 0, 1 }, { 0.2, 0.6 }, { 0.7, 0.72 }, { 1, 1 } },
+		size = { { 0, size * 0.9 }, { 0.4, size * 1.2 }, { 1, size * 0.6 } },
+		squash = -0.95, -- long and thin, tapered
+		transparency = { { 0, 1 }, { 0.2, 0.78 }, { 0.7, 0.86 }, { 1, 1 } },
 		lifetime = ARROW_LIFE,
-		speed = 0.34 * dist / ARROW_LIFE, -- each stream stops short of the centre: four curved streams, never an X through the middle
+		speed = 0.3 * dist / ARROW_LIFE, -- each stream stops short of the centre: four curved streams, never an X through the middle
 		orientation = "VelocityParallel",
 		emissionDirection = "Top",
-		roll = math.deg(math.atan2(x, dy)) + off, -- off: each stream misses the centre by its own angle, never an X
+		roll = math.deg(math.atan2(x, dy)) + off * 4, -- spiral inward: each stream is turned well off the centre line -- off: each stream misses the centre by its own angle, never an X
 		attOffset = { x, y, 6 },
 	}, 0.6, 3.6, 1)
 end
@@ -319,37 +321,6 @@ local rise = {
 			speed = 0,
 			attOffset = { 0, 0, -3 },
 		}, 1.7, 3.4, 1),
-		steady(
-			with(FLAT, { -- orbit arrow one: wide, upper-left start angles
-				texture = TEX.arrow,
-				color = PALE,
-				size = { { 0, 15 }, { 1, 18 } },
-				rotation = { 20, 70 },
-				rotSpeed = { -120, -90 },
-				transparency = { { 0, 1 }, { 0.2, 0.15 }, { 0.8, 0.3 }, { 1, 1 } },
-				lifetime = 1.0,
-				tilt = 22,
-			}),
-			1.7,
-			3.2,
-			1
-		),
-		steady(
-			with(FLAT, { -- orbit arrow two: smaller, counter-turning, lower-right start angles, other tilt
-				texture = TEX.arrow,
-				color = ramp("#D5A8FF", "#A855FF", "#6A2BD6"),
-				size = { { 0, 14 }, { 1, 17 } },
-				rotation = { 190, 235 },
-				rotSpeed = { 80, 110 },
-				transparency = { { 0, 1 }, { 0.2, 0.1 }, { 0.8, 0.25 }, { 1, 1 } },
-				lifetime = 1.0,
-				tilt = -28,
-				attOffset = { 0, -1, 0 },
-			}),
-			1.7,
-			3.2,
-			1
-		),
 		steady({ -- irregular wisp clouds filling the upper frame (random size / roll / spot, not a mirrored shape)
 			texture = "FxTex_Wisp2",
 			color = CURL,
@@ -407,12 +378,12 @@ local burst = {
 			color = PALE,
 			size = { { 0, 7 }, { 1, 16 } },
 			squash = -0.5,
-			transparency = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
+			transparency = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
 			lifetime = { 0.4, 0.65 },
 			speed = { 38, 62 },
 			orientation = "VelocityParallel",
 			attOffset = { 0, 0, -2 },
-			burst = 34,
+			burst = 26,
 		}),
 		with(FRONT, { -- thin deep-violet rays between them (a second, longer layer)
 			texture = "FxTex_Spike",
@@ -431,7 +402,7 @@ local burst = {
 			texture = "FxTex_SoftGlow",
 			color = { { 0, hex("#EBD6FF") }, { 0.4, hex("#D9B0FF") }, { 1, hex("#7B3FE0") } },
 			size = { { 0, 20 }, { 0.5, 34 }, { 1, 40 } }, -- the white-hot core, ~1.4x the die width and wider
-			transparency = { { 0, 0 }, { 0.5, 0.15 }, { 1, 1 } },
+			transparency = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } }, -- capped: the dragon head and die top face stay readable
 			lifetime = 1.1,
 			speed = 0,
 			attOffset = { 0, 0, -3.5 },

@@ -283,7 +283,11 @@ test("every Duel wave ends in one boss per lane, HP = BossPerRound x wave + half
 	local base = Balance.Duel.BossPerRound * Balance.Duel.BossEarlyMul[1]
 	for seat = 1, 2 do
 		expect(bosses[seat].maxHp >= base, "boss HP is at least the per-round base")
-		expect(bosses[seat].maxHp <= base + Balance.Duel.AbsorbShare * 2000, "absorbed share stays modest in wave 1")
+		-- mobs keep coming all round: a lane holds ~20 unkilled ones at the end (30 is the loose bound)
+		expect(
+			bosses[seat].maxHp <= base + Balance.Duel.AbsorbShare * 30 * state.queue[1].hp,
+			"absorbed share stays bounded in wave 1"
+		)
 	end
 	for _, enemy in state.enemies do
 		expect(enemy.kind == "Boss", "all remaining mobs were absorbed")
@@ -431,4 +435,25 @@ test("round timer: 90 s, 10 s shorter each wave, floor 40 s", function()
 	for wave, seconds in want do
 		expectEq(Match.RoundTime(wave), seconds, "wave " .. wave)
 	end
+end)
+
+test("Duel HP scales with the decks' mean power, shared by both lanes", function()
+	local commons = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, Dice.Deck)
+	expectEq(commons.duelPower, 1, "starter Commons read as x1")
+	local legend = { "L01", "L02", "L03", "L04", "L05" }
+	local strong = Match.NewDuel(1, Random.new(5), 0, legend, legend)
+	expect(strong.duelPower > 50, "a Legendary mirror is far above the Commons")
+	local mixed = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, legend)
+	expectEq(mixed.duelPower, Formulas.DuelPower(Dice.Deck, legend), "mean of both decks")
+	expect(mixed.duelPower < strong.duelPower and mixed.duelPower > 1, "a mixed pair sits in between")
+	for t = 1, math.ceil((Balance.FirstWaveDelay + 1) / Balance.MaxStep) do
+		Match.Step(strong, t * Balance.MaxStep)
+		Match.Step(commons, t * Balance.MaxStep)
+	end
+	expect(strong.queue[1].hp > commons.queue[1].hp * 50, "mobs are tougher against stronger decks")
+	expectEq(
+		Formulas.DuelPower({ "L01" }, { "L01" }),
+		math.min(Balance.Duel.PowerCap, Formulas.DiePower("L01") / Balance.Duel.PowerRef),
+		"cap"
+	)
 end)
