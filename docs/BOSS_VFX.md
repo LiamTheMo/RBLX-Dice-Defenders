@@ -58,17 +58,17 @@ drop. Duel never rolls.
 pause the emitters at the wanted clock and use Studio `screen_capture`. Frozen-frame jumps are invalid (emitters keep real time).
 Use the Test Place, Studio window in front.
 
-## 2. Boss auras (Cursed King, Court Jester, Goblin King)
+## 2. Boss auras (special Cursed King, Court Jester, Goblin King)
 
-- Data: `src/client/Controllers/Effects/BossAura/BossAuraData.luau`, key = `Bosses.List` id. Per boss `phases.default` and
-  `phases.special`, each a list of layers (`role`, `tex`, `space`, `rate`, `lifetime`, `size`, `color` / `colors` {c0,c1,c2}, `speed`,
-  `transparency`, `lightEmission`, optional `feet`, `spread`, `zOffset`, `rotSpeed`), plus `cull = {distance 80, hysteresis 8}`
-  and an optional PointLight. Both phases keep the same layer count and order so the swap can re-tween.
-- Runtime: `BossAura.luau` (`Attach(e, variant, special?)`, `SetPhase`, `Step`, `Release`, `ClearAll`, `Stats`), hooked from
-  `EnemyView` (spawn, onFrame, remove, clearEffects). Own emitters on a Torso attachment (fallback `e.part`), ramp 0 / 0.5 / 1.5 s.
-- Special swap: the spawn record's special flag selects the special look at `Attach`; `SetPhase` re-tweens the same emitters
-  (heavy properties flip at mix 0.5) for a mid-life change. It is module-verified but nothing triggers it yet.
-- Budgets (`BossAuraLogic`, enforced by `bossaura.spec`): <= 5 emitters per phase, <= 60 live in Full, <= 30 live in Low.
+- Only the SPECIAL boss (the one that drops the die) has an aura; `EnemyView` attaches only when `e.special`. Normal bosses get none.
+- Data: `src/client/Controllers/Effects/BossAura/BossAuraData.luau`, key = `Bosses.List` id. Per boss one `layers` list
+  (wisps, feet mist, accents, sparks, velocity-aligned streaks, motes; `role`, `tex`, `rate`, `lifetime`, `size`, `colors` {c0,c1,c2},
+  `speed`, `transparency`, `var`, `orient`, optional `feet`, `spread`, `zOffset`, `rotSpeed`), `trail` (two ribbon colourways),
+  `cull = {distance 80, hysteresis 8}` and an optional PointLight.
+- Runtime: `BossAura.luau` (`Attach(e, variant)`, `Step`, `Release`, `ClearAll`, `Stats`), hooked from `EnemyView` (spawn, onFrame,
+  remove, clearEffects). Own emitters on a Torso attachment (fallback `e.part`), 9 thin curling ribbon Trails (Low 4) driven in `Step`
+  (`Logic.RibbonPose`: a partial rising arc per 2-2.6 s cycle, trail off while it jumps), ramp 0 / 0.5 / 1.5 s.
+- Budgets (`BossAuraLogic`, enforced by `bossaura.spec`): <= 6 emitters, <= 9 ribbons (Low 4), <= 80 live in Full, <= 40 live in Low.
 - Cull: emitters disabled beyond 80 studs (8 stud hysteresis); `Step` must run after the camera is positioned.
 - Death: `Release` fades the rate over 0.4 s and hands the emitters to `workspace.BossAuraFx` (Debris `maxLife + 0.6`).
 - Tiers: Low (phone or `effectsQuality = Low`) halves rate; Reduced (`reducedMotion`) halves rate and speed. `reducedMotion` is not
@@ -92,7 +92,7 @@ SHOW 7.8, no white colour stop, 3-colour ramps ending invisible, a dark non-addi
 - New cutscene boss: add its id to `Shared/DropCutscene.IDS`, a `BossXNN.luau` (copy the BossM03 shape), a `Data.Cutscenes` entry and a
   `Data.Tune` entry; run `dropcutscene.spec`.
 - Retime: edit EVENTS in `Shared/DropCutscene.luau` only (the Solo pause follows) and keep `_job/timeline.json` in step.
-- New aura or look: edit `BossAuraData` (keep both phases equal in layer count), run `bossaura.spec`, then check budget and cull in Studio.
+- New aura or look: edit `BossAuraData`, run `bossaura.spec`, then check budget and cull in Studio.
 - New texture: generate, pass the two-reviewer moderation gate, upload to group 33284082 via Open Cloud, add a `FxTex_` key.
 - Audio: briefs, cue sheets (`M0x_cue_sheet.csv`), `audio_cues.json` and `_job/verify_audio_pack.py` are in the cutscene folder;
   they are targets only, no audio is generated or wired.

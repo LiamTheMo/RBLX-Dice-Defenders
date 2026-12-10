@@ -20,6 +20,7 @@ Remotes.Kinds = table.freeze({
 	LoadingDone = "Function", -- (seq): the client's loading screen is gone; the server spawns its character (Services/LoadingService)
 	Buy = "Function", -- (seq, offerId): a Gold or Gems Shop offer (Rules/Shop); price and grant stay on the server
 	UpgradeDie = "Function", -- (seq, dieId): spend spare copies of that die for +1 level (Rules/Upgrade); the client never sends a level, copies or cost
+	TraitReroll = "Function", -- (seq, dieId): spend Trait Crystals to reroll that die's trait (Rules/Traits); the reply is the new trait id
 	PowerUp = "Function", -- (seq, dieId): in-match Power Up of one die type of the deck (Rules/Match.TryPowerUp); MP, tier and cost stay on the server
 	AdminAction = "Function", -- (seq, action, userId, kind, id, quantity)
 	AdminGift = "Function", -- (seq, kind, id, quantity): admin only; a gift for every player on every server (Rules/Gift); codes Forbidden, Cooldown, TooManyActive, Busy, Unavailable, BadGift

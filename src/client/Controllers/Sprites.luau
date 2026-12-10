@@ -18,6 +18,7 @@ return {
 	Loading = "rbxassetid://112565623237415", -- loading screen picture: Assets/UI/new/loading menu/loading screen.png
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
+	TraitCrystal = "rbxassetid://100050969314234", -- Assets/UI/new/icons/currency/Trait Crystal.png
 	-- Wave-kind skulls (same skull size in all three): Assets/UI/new/game hud/export/Wave_*.png, uploaded by tools/upload_wave_icons.py.
 	Wave = {
 		Regular = "rbxassetid://126379185361082",

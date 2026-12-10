@@ -19,6 +19,10 @@ local RarityCell = require(script.Parent.Parent.RarityCell)
 local CURRENCY = {
 	Gold = { Glow = Color3.fromRGB(255, 150, 20), P = RarityCell.palette(Color3.fromRGB(255, 150, 20)) },
 	Gems = { Glow = Color3.fromRGB(150, 70, 255), P = RarityCell.palette(Color3.fromRGB(150, 70, 255)) },
+	Potion = { -- the Codes menu's potion cell: teal, whatever the potion
+		Glow = Color3.fromRGB(30, 214, 176),
+		P = RarityCell.palette(Color3.fromRGB(30, 214, 176)),
+	},
 	XP = {
 		Glow = Color3.fromRGB(255, 205, 70),
 		P = {
@@ -316,7 +320,11 @@ local function valuePill(parent, text: string, rightX: number, z: number)
 	}, parent)
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
 	make("UIStroke", { Color = Color3.fromRGB(70, 36, 8), Thickness = 2.5 }, pill)
-	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 214, 80), Color3.fromRGB(255, 140, 20)), Rotation = 90 }, pill)
+	make(
+		"UIGradient",
+		{ Color = ColorSequence.new(Color3.fromRGB(255, 214, 80), Color3.fromRGB(255, 140, 20)), Rotation = 90 },
+		pill
+	)
 	label(pill, "Text", text, ROLE.bullet, 18, w / 2, 14, w, z + 1)
 	return pill
 end
@@ -337,7 +345,14 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	local artW = 300 * fx
 	local artCx = if artLeft then artW / 2 + 10 * fx else L.rowW - artW / 2 - 10 * fx
 	for _, g in { { 0, 330 }, { 0, 250 } } do -- warm glow behind the art, kept inside the panel
-		glow(panel, glowKey(item.Art, "GlowLegendary"), artCx + g[1], cy, math.min(g[2], 2 * (artCx - 8), 2 * (L.rowW - artCx - 8)), 25)
+		glow(
+			panel,
+			glowKey(item.Art, "GlowLegendary"),
+			artCx + g[1],
+			cy,
+			math.min(g[2], 2 * (artCx - 8), 2 * (L.rowW - artCx - 8)),
+			25
+		)
 	end
 	if ART[item.Art] and item.Art ~= "HeroArt" then
 		if ART[item.Extra] then -- a bundle: the random die centred, its tablets tucked close around it
@@ -369,6 +384,7 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	for i, b in bullets do
 		-- the Play menu's reward cell (= the Bag cell): rarity cell + glow, quantity top left (the Bag level's spot), name bottom right
 		local cur = CURRENCY[b.Name or ""]
+			or (if b.Icon == "RollPotion" or b.Icon == "TabletPotion" then CURRENCY.Potion else nil)
 		local col = if cur then cur.Glow else Parts.RarityColor[b.Rarity] or Parts.RarityColor.Common
 		local x = textX0 + (i - 1) * (cw + gap)
 		local sc = math.clamp(cw / 140, 0.72, 1)
@@ -408,7 +424,10 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 			Style = "Purple",
 			Label = "ODDS DETAILS",
 			TextSize = if phone then 14 else 18,
-			Size = UDim2.fromOffset(if phone then math.min(130, math.floor(textW * 0.5)) else 170, if phone then 26 else 34),
+			Size = UDim2.fromOffset(
+				if phone then math.min(130, math.floor(textW * 0.5)) else 170,
+				if phone then 26 else 34
+			),
 		})
 		odds.AnchorPoint = Vector2.new(0, 0.5)
 		odds.Position = UDim2.fromOffset(round(textX0), rowY + L.heroBtnH / 2)
@@ -425,18 +444,7 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	if item.RandomPool and priceX < textX0 + (if phone then 138 else 178) then
 		priceX = textX0 + textW - bw -- no room beside the ODDS button: the price goes to the right edge
 	end
-	local btn = priceButton(
-		panel,
-		item,
-		ROLE.heroPrice,
-		L.heroPriceSize,
-		L.heroIcon,
-		priceX,
-		rowY,
-		bw,
-		L.heroBtnH,
-		30
-	)
+	local btn = priceButton(panel, item, ROLE.heroPrice, L.heroPriceSize, L.heroIcon, priceX, rowY, bw, L.heroBtnH, 30)
 	self:_buy(btn, item)
 end
 
@@ -608,7 +616,18 @@ function View:_drawPack(L, panel, item, w: number, h: number)
 	local textW = w * 0.5
 	local size = math.min(L.packSize + 4, Parts.fitSize(item.Name, textW, 40, ROLE.pack[2]))
 	label(panel, "Name", item.Name, ROLE.pack, size, 14, 26, textW, 29, 0)
-	label(panel, "Desc1", "Instantly receive +" .. item.Name .. "!", ROLE.bullet, 15, 14, 26 + size * 0.5 + 12, textW, 29, 0)
+	label(
+		panel,
+		"Desc1",
+		"Instantly receive +" .. item.Name .. "!",
+		ROLE.bullet,
+		15,
+		14,
+		26 + size * 0.5 + 12,
+		textW,
+		29,
+		0
+	)
 	local bw = w - 24
 	local btn = priceButton(panel, item, ROLE.price, L.priceSize, L.cardIcon, 12, h - btnH - 10, bw, btnH, 30)
 	self:_buy(btn, item)

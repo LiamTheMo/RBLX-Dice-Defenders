@@ -66,6 +66,7 @@ RemoteGuard.Specs = table.freeze({
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),
 	Buy = table.freeze({ argc = 2, check = Shop.Shape }),
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
+	TraitReroll = table.freeze({ argc = 2, check = Upgrade.Shape }),
 	AdminAction = table.freeze({ argc = 6, check = Admin.Shape }),
 	AdminGift = table.freeze({ argc = 4, check = Gift.Shape }), -- (kind, id, quantity)
 	AdminRoll = table.freeze({ argc = 4, check = Admin.RollShape }), -- (userId, rarity, count)

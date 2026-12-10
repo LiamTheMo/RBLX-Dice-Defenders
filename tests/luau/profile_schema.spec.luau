@@ -614,6 +614,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 	for key in ProfileSchema.Default() do
 		expect(
 			key == "Settings"
+				or key == "TraitCrystals"
 				or key == "Teams"
 				or key == "RollPity"
 				or key == "Purchases"
@@ -729,6 +730,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 	for key in ProfileSchema.Default() do
 		expect(
 			key == "Teams"
+				or key == "TraitCrystals"
 				or key == "RollPity"
 				or key == "Purchases"
 				or key == "Receipts"
@@ -824,7 +826,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 	end
 	for key in ProfileSchema.Default() do
 		expect(
-			key == "Teams" or key == "Purchases" or key == "Receipts" or key == "RollPotionUntil" or key == "TabletPotionUntil" or key == "Rating" or key == "Gifts" or key == "GrantedPasses" or fields[key] ~= nil,
+			key == "Teams" or key == "TraitCrystals" or key == "Purchases" or key == "Receipts" or key == "RollPotionUntil" or key == "TabletPotionUntil" or key == "Rating" or key == "Gifts" or key == "GrantedPasses" or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)
 	end

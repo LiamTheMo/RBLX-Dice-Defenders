@@ -324,6 +324,7 @@ local function renderMeta()
 	if meta then
 		local gems = meta.Gems + (if meta.Tutorial and meta.Tutorial.Stage == "Roll" then meta.Tutorial.Gems else 0)
 		ui.LobbyHud:SetGems(gems)
+		ui.LobbyHud:SetTraitCrystals(meta.TraitCrystals or 0)
 		ui.LobbyHud:SetGemBonus(meta.GemBonus)
 		local unbought = true
 		for _, p in meta.Purchases or {} do

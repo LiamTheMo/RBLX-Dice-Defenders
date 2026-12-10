@@ -11,7 +11,7 @@ local Validate = require(script.Parent.Validate)
 local Rewards = {}
 
 -- Lowest amount per counter key.
-local COUNTERS = { Gold = -Economy.MAX, Gems = -Economy.MAX, Xp = 1 }
+local COUNTERS = { Gold = -Economy.MAX, Gems = -Economy.MAX, TraitCrystals = -Economy.MAX, Xp = 1 }
 -- Catalogue and lowest amount per map key (Cosmetics values are exactly true).
 local MAPS = {
 	Items = { Inventory.Items, -Economy.MAX },

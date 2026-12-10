@@ -227,7 +227,7 @@ local function bullets(catalog: any, offer: any): { any }
 			Icon = "RollPotion",
 			Text = `{offer.RollPotion // 60} min Roll Potion`,
 			Qty = `{offer.RollPotion // 60}m`,
-			Name = "Roll Potion",
+			Name = "Potion", -- as the Codes menu cell
 			Rarity = "Rare",
 		})
 	end
@@ -342,7 +342,9 @@ function ShopLogic.passItem(data: any, id: string): any
 		Price = if offer then offer.Robux else 0,
 		Currency = "Robux",
 		Art = if vip then "VipPass" else "AutoRollPass",
-		Desc = if vip then `{if offer then offer.Pct else 10}% off rolls\nGain +10% more gems` else "Rolls for you,\nhands-free",
+		Desc = if vip
+			then `{if offer then offer.Pct else 10}% off rolls\nGain +10% more gems`
+			else "Rolls for you,\nhands-free",
 		Label = if pass.Owned then "Owned" else nil,
 		Enabled = not pass.Owned,
 	}

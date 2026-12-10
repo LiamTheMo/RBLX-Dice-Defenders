@@ -16,6 +16,7 @@ local Quests = require(script.Parent.Parent.Config.Quests)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
+local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local Deck = require(script.Parent.Deck)
 local Teams = require(script.Parent.Teams)
 local Tutorial = require(script.Parent.Tutorial)
@@ -138,6 +139,7 @@ function ProfileSchema.Default()
 		Daily = { Day = 0, Kills = 0, Runs = 0, Wave30 = 0, Wave50 = 0, Claimed = {} },
 		Redeemed = {},
 		Gems = LEGACY_STARTER_GEMS,
+		TraitCrystals = 0,
 		Xp = 0,
 		Items = {},
 		Cosmetics = { Owned = {}, Equipped = {} },
@@ -409,6 +411,7 @@ local function cleanDice(stored: any, rolling: boolean)
 				owned[id] = {
 					Level = if Validate.IsInt(entry.Level, 1, Progression.DieLevel.Max) then entry.Level else 1,
 					Copies = count(entry.Copies),
+					Trait = if TraitDefs.ById[entry.Trait] then entry.Trait else nil,
 				}
 			end
 		end
@@ -638,6 +641,7 @@ function ProfileSchema.Migrate(stored: any)
 		Daily = cleanDaily(data.Daily),
 		Redeemed = cleanRedeemed(data.Redeemed),
 		Gems = count(data.Gems),
+		TraitCrystals = count(data.TraitCrystals),
 		Xp = count(data.Xp),
 		Items = cleanCounts(data.Items, Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),

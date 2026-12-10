@@ -173,6 +173,7 @@ Balance.Remotes = table.freeze({
 	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	LoadingDone = table.freeze({ rate = 1, burst = 3 }),
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	TraitReroll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
 	AdminRoll = table.freeze({ rate = 1, burst = 3 }),

@@ -12,6 +12,7 @@
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
+local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local CoopWaves = require(script.Parent.Parent.Config.CoopWaves)
 local Enemies = require(script.Parent.Parent.Config.Enemies)
@@ -75,11 +76,17 @@ local function tiersFor(deck: { string })
 	return tiers
 end
 
-local function newSeat(deck: { string }, critBonus: number?, levels: { [string]: number }?)
+local function newSeat(
+	deck: { string },
+	critBonus: number?,
+	levels: { [string]: number }?,
+	traits: { [string]: string }?
+)
 	return {
 		deck = table.clone(deck),
 		critBonus = critBonus or 0, -- crit damage percent from this player's die levels
 		levels = levels or {}, -- this player's die levels by type id (a missing die plays at level 1)
+		traits = traits or {}, -- this player's dice traits by type id (Trait Reroll): a damage and an attack-speed bonus
 		tiers = tiersFor(deck),
 		mp = Balance.StartMP,
 		kills = 0, -- enemies killed on this seat's lane (state.kills is seat one's, and the lane total in Co-op)
@@ -98,7 +105,9 @@ function Match.New(
 	critBonus: number?,
 	partnerCritBonus: number?,
 	levels: { [string]: number }?,
-	partnerLevels: { [string]: number }?
+	partnerLevels: { [string]: number }?,
+	traits: { [string]: string }?,
+	partnerTraits: { [string]: string }?
 )
 	-- Keep the primary seat on the original state for solo callers.
 	local state = {
@@ -114,7 +123,7 @@ function Match.New(
 		result = nil,
 		lives = Balance.StartLives,
 		playerCount = if partnerDeck then 2 else 1,
-		partner = if partnerDeck then newSeat(partnerDeck, partnerCritBonus, partnerLevels) else nil,
+		partner = if partnerDeck then newSeat(partnerDeck, partnerCritBonus, partnerLevels, partnerTraits) else nil,
 		wave = 0,
 		wavesCompleted = 0,
 		waveState = "Prep",
@@ -139,7 +148,7 @@ function Match.New(
 		rewardGranted = false,
 		out = newOut(),
 	}
-	for key, value in newSeat(deck, critBonus, levels) do
+	for key, value in newSeat(deck, critBonus, levels, traits) do
 		state[key] = value
 	end
 	return state
@@ -162,8 +171,14 @@ function Match.DieCfg(seat, typeId: string)
 	return DiceClasses.View(typeId, Progression.Class(rarity, seat.levels[typeId] or 1))
 end
 
+-- The seat's trait on a die type (TraitDefs), or nil.
+function Match.Trait(seat, typeId: string)
+	return TraitDefs.ById[seat.traits[typeId] or ""]
+end
+
 function Match.ClassMul(seat, typeId: string): number
-	return Progression.DamageMul(Dice.Types[typeId].rarity, seat.levels[typeId] or 1)
+	local trait = Match.Trait(seat, typeId)
+	return Progression.DamageMul(Dice.Types[typeId].rarity, seat.levels[typeId] or 1) * (1 + (trait and trait.Dmg or 0))
 end
 
 function Match.Seat(state, index: number?)
@@ -1017,8 +1032,13 @@ local function attack(state, seat, index: number, now: number)
 			local ab = cfg
 			Abilities.Timers(abilityEnv, state, die, ab, now, reachable)
 			local tier = seat.tiers[die.type] or 1 -- a die off the deck (only a spec places one) is tier 1
-			local period =
-				Formulas.Period(die.type, die.pip, (auras[cell] or 0) + Abilities.Speed(die, now, seat, cell))
+			local period = Formulas.Period(
+				die.type,
+				die.pip,
+				(auras[cell] or 0)
+					+ Abilities.Speed(die, now, seat, cell)
+					+ (Match.Trait(seat, die.type) or { Spd = 0 }).Spd
+			)
 			local twinshot = die.type == "C04"
 			local showProjectile = cfg.rarity == "Common" or FEATURED_VFX[die.type]
 			local attacks = 0

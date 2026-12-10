@@ -238,6 +238,20 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, ("x"):rep(4096)),
 			P(1, NAN),
 		},
+		TraitReroll = {
+			P(),
+			P(1),
+			P(1, "C01", "C02"), -- extra arg
+			P(1, "C01", nil),
+			P(1, nil),
+			P(1, 5),
+			P(1, true),
+			P(1, {}),
+			P(1, ""),
+			P(1, ("x"):rep(9)), -- 9-byte id
+			P(1, ("x"):rep(4096)),
+			P(1, NAN),
+		},
 		PowerUp = {
 			P(),
 			P(1),
@@ -344,6 +358,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		Roll = P(1, "Standard", 1),
 		Buy = P(1, "Frag20"),
 		UpgradeDie = P(1, "C01"),
+		TraitReroll = P(1, "C01"),
 		PowerUp = P(1, "C01"),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
 		AdminRoll = P(1, 123, "Legendary", 5),

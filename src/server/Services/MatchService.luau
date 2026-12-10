@@ -44,6 +44,7 @@ local Shop = require(script.Parent.Parent.Rules.Shop)
 local Settings = require(script.Parent.Parent.Rules.Settings)
 local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
+local Traits = require(script.Parent.Parent.Rules.Traits)
 local PlayerPolicy = require(script.Parent.PlayerPolicy)
 local BadgeService = require(script.Parent.BadgeService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
@@ -426,7 +427,7 @@ end
 local function meta(player: Player, profile)
 	local dice = {}
 	for id, die in profile.Dice do
-		table.insert(dice, { Id = id, Level = die.Level, Copies = die.Copies })
+		table.insert(dice, { Id = id, Level = die.Level, Copies = die.Copies, Trait = die.Trait })
 	end
 	table.sort(dice, byId)
 	local equipped = {}
@@ -465,6 +466,7 @@ local function meta(player: Player, profile)
 		Mastery = claims.Mastery,
 		Rating = Rating.View(profile.Rating),
 		Gems = profile.Gems,
+		TraitCrystals = profile.TraitCrystals, -- the Trait Reroll NPC spends them
 		Gold = profile.Gold, -- die level-ups spend it
 		CritBonus = Upgrade.CritBonus(profile), -- account crit damage percent earned from die levels
 		Xp = profile.Xp,
@@ -809,7 +811,9 @@ local function startMatch(player, partner): (boolean, string?)
 		Upgrade.CritBonus(profile),
 		otherProfile and Upgrade.CritBonus(otherProfile),
 		Upgrade.Levels(profile),
-		otherProfile and Upgrade.Levels(otherProfile)
+		otherProfile and Upgrade.Levels(otherProfile),
+		Traits.Of(profile),
+		otherProfile and Traits.Of(otherProfile)
 	)
 	if scripted then
 		Match.Guide(match) -- run 1: held before its first wave until the first merge, unlosable, ends after a few waves
@@ -1168,6 +1172,24 @@ local function handleUpgradeDie(player: Player, id: string): (boolean, string?)
 		ProfileService.MarkChanged(player) -- Changed pushes State and Meta
 	end
 	return ok, code
+end
+
+local function handleTraitReroll(player: Player, id: string): (boolean, string?)
+	if playing(player) then
+		return false, "WrongPhase"
+	end
+	local profile = ProfileService.Get(player)
+	if profile == nil then
+		return false, "NotLoaded"
+	end
+	local before = Analytics.Snap(profile)
+	local ok, result = Traits.Reroll(profile, id, Random.new())
+	if ok then
+		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id, result } })
+		ProfileService.MarkChanged(player) -- Changed pushes Meta (the new trait and the crystals left)
+		return true, result
+	end
+	return false, result
 end
 
 local function handleClaimQuest(player: Player, id: string): (boolean, string?)
@@ -1607,6 +1629,7 @@ function MatchService.Init()
 	Net.Handle("Roll", handleRoll)
 	Net.Handle("Buy", handleBuy)
 	Net.Handle("UpgradeDie", handleUpgradeDie)
+	Net.Handle("TraitReroll", handleTraitReroll)
 end
 
 -- The queue found no human opponent in time (or the queue is unavailable): the Duel against a bot runs right here.

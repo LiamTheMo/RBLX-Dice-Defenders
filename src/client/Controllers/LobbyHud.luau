@@ -162,7 +162,14 @@ local function counter(parent, order, name, icon, iconSize: Vector2, palette)
 		local g = RarityCell.glow(pill, col, 0, z)
 		g.Name, g.ImageTransparency, g.AnchorPoint, g.Position, g.Size = label, tr, Vector2.new(0.5, 0.5), pos, dim
 	end
-	halo("IconGlow", palette[3], 0.35, UDim2.new(0, -pad, 0.5, 0), UDim2.fromOffset(iconSize.X + 30, iconSize.Y + 30), 3) -- the icon's colour
+	halo(
+		"IconGlow",
+		palette[3],
+		0.35,
+		UDim2.new(0, -pad, 0.5, 0),
+		UDim2.fromOffset(iconSize.X + 30, iconSize.Y + 30),
+		3
+	) -- the icon's colour
 	halo("TextGlow", Color3.new(0, 0, 0), 0.3, UDim2.fromScale(0.5, 0.5), UDim2.new(1, 34, 0, 52), 4) -- black, for contrast behind the number
 	local value = text({
 		Name = "Value",
@@ -172,7 +179,11 @@ local function counter(parent, order, name, icon, iconSize: Vector2, palette)
 		ZIndex = 5,
 	}, pill)
 	make("UIGradient", { Color = ColorSequence.new(palette[1], palette[2]), Rotation = 90 }, value)
-	make("UIStroke", { Color = palette[3], Thickness = 5, Transparency = 0.72, LineJoinMode = Enum.LineJoinMode.Round }, value) -- the glow
+	make(
+		"UIStroke",
+		{ Color = palette[3], Thickness = 5, Transparency = 0.72, LineJoinMode = Enum.LineJoinMode.Round },
+		value
+	) -- the glow
 	local reach = iconSize.X / 2 + 12 -- the line starts under the icon and runs to the end of the number
 	local line = make("Frame", { -- thin underline in the number's colours, fading out to the right (reference)
 		Name = "Underline",
@@ -344,7 +355,11 @@ function LobbyHud.build(parent, cb)
 		ZIndex = 2,
 	}, hud)
 	corner(xp, UDim.new(0.5, 0))
-	make("UIStroke", { Color = Color3.fromRGB(8, 8, 10), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, xp) -- the thick black outline
+	make(
+		"UIStroke",
+		{ Color = Color3.fromRGB(8, 8, 10), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border },
+		xp
+	) -- the thick black outline
 	xp.Activated:Connect(function()
 		open("Profile")
 	end)
@@ -417,6 +432,12 @@ function LobbyHud.build(parent, cb)
 		Color3.fromRGB(176, 100, 255),
 	})
 	self.GemLabel.Text = "\u{2014}" -- until the first Meta (SetGems)
+	self.CrystalLabel = counter(currencies, 3, "TraitCrystals", Sprites.TraitCrystal, Vector2.new(44, 44), {
+		Color3.fromRGB(190, 245, 255),
+		Color3.fromRGB(40, 170, 235),
+		Color3.fromRGB(90, 210, 255),
+	})
+	self.CrystalLabel.Text = "\u{2014}" -- until the first Meta (SetTraitCrystals)
 	-- Gem bonus tag (Premium / VIP): "+N%" on the pill's top right, hidden until Meta says there is one (SetGemBonus).
 	self.GemBonusTag = text({
 		Name = "GemBonus",
@@ -441,11 +462,11 @@ function LobbyHud.build(parent, cb)
 			end
 		end
 	end)
-	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Xp = Scroller.new(0.002) }
+	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Crystal = Scroller.new(), Xp = Scroller.new(0.002) }
 	self._lastShown = {}
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
-		for kind, label in { Coin = self.GoldLabel, Gem = self.GemLabel } do
+		for kind, label in { Coin = self.GoldLabel, Gem = self.GemLabel, Crystal = self.CrystalLabel } do
 			local value = self.Scrollers[kind]:Step(dt, now)
 			if value then
 				local n = math.floor(value + 0.5)
@@ -520,15 +541,16 @@ function LobbyHud.build(parent, cb)
 		}, rim)
 		corner(tint, UDim.new(0, 12))
 		local tintGradient = make("UIGradient", { Rotation = 45 }, tint)
-		local pattern = make("ImageLabel", { -- asanoha star pattern (ChatGPT-made, white lines): the reference cells carry one
-			Name = "Pattern",
-			BackgroundTransparency = 1,
-			Image = RarityCell.PatternImage,
-			ImageTransparency = 0.72,
-			ScaleType = Enum.ScaleType.Stretch,
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 6,
-		}, tint)
+		local pattern =
+			make("ImageLabel", { -- asanoha star pattern (ChatGPT-made, white lines): the reference cells carry one
+				Name = "Pattern",
+				BackgroundTransparency = 1,
+				Image = RarityCell.PatternImage,
+				ImageTransparency = 0.72,
+				ScaleType = Enum.ScaleType.Stretch,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 6,
+			}, tint)
 		corner(pattern, UDim.new(0, 12))
 		self.SlotFx = self.SlotFx or {}
 		self.SlotFx[i] = {
@@ -570,7 +592,7 @@ function LobbyHud.build(parent, cb)
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(0.74, 0.74),
 			Visible = false,
-			ZIndex = 8 -- above the cell pattern (6),
+			ZIndex = 8, -- above the cell pattern (6),
 		}, body)
 		slot:SetAttribute("Empty", true)
 		slot:SetAttribute("Loading", true)
@@ -797,7 +819,10 @@ function LobbyHud:GetBagInsets()
 		for _, name in { "Shop", "Roll", "Play", "Bag", "Codes", "Daily" } do
 			local b = self.Buttons[name]
 			if typeof(b) == "Instance" and b:IsA("GuiObject") and b.Visible then
-				right = math.max(right, b.AbsolutePosition.X + b.AbsoluteSize.X - (if gui then gui.AbsolutePosition.X else 0))
+				right = math.max(
+					right,
+					b.AbsolutePosition.X + b.AbsoluteSize.X - (if gui then gui.AbsolutePosition.X else 0)
+				)
 			end
 		end
 		if right > 0 then
@@ -844,6 +869,14 @@ function LobbyHud:SetGems(gems: number?)
 		return
 	end
 	self.Scrollers.Gem:Set(gems, os.clock())
+end
+
+function LobbyHud:SetTraitCrystals(n: number?)
+	if n == nil then
+		self.CrystalLabel.Text = formatGold(nil)
+		return
+	end
+	self.Scrollers.Crystal:Set(n, os.clock())
 end
 
 -- RewardFx hooks: `count` icons of that kind (Coin / Gem / Xp) are flying in; each landing hands out a share of the rise.

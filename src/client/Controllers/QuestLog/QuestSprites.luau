@@ -103,7 +103,11 @@ return {
 		Size = Vector2.new(328, 226),
 		Ink = Rect.new(13, 12, 317, 215),
 	},
-	BadgeXp = { Image = "rbxassetid://98302680014688", Size = Vector2.new(322, 233), Ink = Rect.new(12, 12, 310, 222) },
+	BadgeXp = {
+		Image = "rbxassetid://76135727236433",
+		Size = Vector2.new(1254, 1254),
+		Ink = Rect.new(46, 156, 1204, 1062),
+	}, -- Assets/UI/new/icons/currency/XP.png
 	BadgeTreasure = {
 		Image = "rbxassetid://128663407322037",
 		Size = Vector2.new(329, 213),
