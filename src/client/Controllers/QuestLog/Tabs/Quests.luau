@@ -5,20 +5,23 @@
 -- Name paths: QuestsTab.QuestScroll.Head_<Section> / Row_<Id> (.Progress), QuestsTab.ScrollTrack.
 
 local UiKit = require(script.Parent.Parent.Parent.UiKit)
-local HudSprites = require(script.Parent.Parent.Parent.Sprites)
 local QuestLogic = require(script.Parent.Parent.QuestLogic)
 local Kit = require(script.Parent.Parent.Kit)
-local BagSprites = require(script.Parent.Parent.Parent.Bag.BagSprites)
-local Parts = require(script.Parent.Parent.Parent.Bag.Parts)
+local Chrome = require(script.Parent.Parent.Parent.Bag.Chrome)
 
 local make = UiKit.make
 
-local PAD_L, PAD_R, PAD_T, PAD_B = 8, 20, 6, 6 -- right = scrollbar gutter
-local GAP, HEAD_H, SEC_GAP = 5, 40, 12
+local PAD_L, PAD_T, PAD_B = 8, 6, 6
+local GAP, TAB_H, TAB_GAP = 6, 46, 8
+local PILL_W = 104
+local STRIP = Color3.fromRGB(21, 21, 24) -- the icon strip, a shade under the row
 local SECTIONS = {
-	{ Id = "Story", Title = "STORY", Icon = "IconQuestScroll", Reset = false },
-	{ Id = "Daily", Title = "DAILY", Icon = "QuestCalendar", Reset = true },
-	{ Id = "Weekly", Title = "WEEKLY", Icon = "QuestCalendarWeek", Reset = true, Mark = "7" },
+	{ Id = "Story", Title = "Story", Icon = "IconQuestScroll" },
+	{ Id = "Daily", Title = "Daily", Icon = "QuestCalendar" },
+	{ Id = "Weekly", Title = "Weekly", Icon = "QuestCalendarWeek" },
+	{ Id = "Infinity", Title = "Infinity", Icon = "IconWings", Soon = true }, -- placeholder icon until the Infinity art exists
+	{ Id = "Mastery", Title = "Mastery", Icon = "IconGalaxyDie", Soon = true },
+	{ Id = "Achievements", Title = "Achievements", Icon = "IconCrown", Soon = true },
 }
 
 local function icon(parent, ref, props)
@@ -31,11 +34,13 @@ end
 
 local Quests = {}
 
-function Quests.new(parent)
+function Quests.new(parent, tabHost)
 	local api, conns = {}, {}
-	local rows, selected, onSelect = {}, nil, nil
+	local rows, selected, onSelect, onSection = {}, nil, nil, nil
+	local pillSize = 15
+	local section, tabsRight = "Daily", 0 -- tabsRight: px kept free at the row's right end for CLAIM ALL
 	local resetText = { Daily = nil, Weekly = nil }
-	local setOns, heads = {}, {} -- setOns[id](bool); heads[sectionId] = timer
+	local setOns, timers = {}, {} -- setOns[id](bool); timers = { { Section, Timer } } of the rows shown
 	local narrow = false
 
 	local root = make("Frame", {
@@ -58,193 +63,190 @@ function Quests.new(parent)
 	}, root)
 	local pad = make("UIPadding", {
 		PaddingLeft = UDim.new(0, PAD_L),
-		PaddingRight = UDim.new(0, PAD_R),
+		PaddingRight = UDim.new(0, 20),
 		PaddingTop = UDim.new(0, PAD_T),
 		PaddingBottom = UDim.new(0, PAD_B),
 	}, scroll)
 	make("UIListLayout", { Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
 	local sbar = Kit.scrollbar(root, scroll, scroll.ZIndex + 2)
+	local tabBar = make("Frame", { Name = "Tabs", BackgroundTransparency = 1, ZIndex = tabHost.ZIndex + 1 }, tabHost)
 
-	local function buildHeader(sec, order: number, first: boolean, cw: number)
-		local f = make("Frame", {
-			Name = "Head_" .. sec.Id,
-			BackgroundTransparency = 1,
-			LayoutOrder = order,
-			Size = UDim2.fromOffset(cw, HEAD_H + (if first then 0 else SEC_GAP - GAP)),
-			ZIndex = scroll.ZIndex + 1,
-		}, scroll)
-		local topPad = if first then 0 else SEC_GAP - GAP
-		local strip = f -- plain header (mockup): title, large calendar icon, clock + "Resets in"
-		local isz = if narrow then 36 else 44
-		local ic = icon(f, sec.Icon, {
-			Name = "Icon",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(if narrow then 4 else 8, topPad + HEAD_H / 2),
-			Size = UDim2.fromOffset(isz, isz),
-			ZIndex = strip.ZIndex + 1,
-		})
-		if sec.Mark then -- the weekly calendar's page number (live text, the art is a blank page)
-			make("TextLabel", {
-				Name = "Mark",
-				BackgroundTransparency = 1,
-				Font = Enum.Font.FredokaOne,
-				Text = sec.Mark,
-				TextSize = math.floor(isz * 0.42),
-				TextColor3 = Color3.fromRGB(215, 40, 52),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.64),
-				Size = UDim2.fromScale(0.6, 0.4),
-				ZIndex = ic.ZIndex + 1,
-			}, ic)
+	-- Category tabs (Story / Daily / Weekly) over the list; the claim-all pill sits at the right end of this row (QuestLog places it).
+	local function buildTabs(cw: number)
+		for _, c in tabBar:GetChildren() do
+			c:Destroy()
 		end
-		local timerW = if narrow then 150 else 226
-		local textL = (if narrow then 4 else 8) + isz + 8
-		local timer
-		if sec.Reset then
-			timer = Kit.timer(f, {
-				Name = "Reset",
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.fromOffset(cw - 6, topPad + HEAD_H / 2),
-				Size = UDim2.fromOffset(timerW, if narrow then 26 else 32),
-				ZIndex = strip.ZIndex + 1,
-			})
-			heads[sec.Id] = timer
-			if resetText[sec.Id] then
-				timer:Set("Resets in:", resetText[sec.Id])
+		local tabW = math.floor((cw - tabsRight - (#SECTIONS - 1) * TAB_GAP) / #SECTIONS)
+		tabBar.Size = UDim2.fromOffset(cw - tabsRight, TAB_H)
+		for i, sec in SECTIONS do
+			local on = sec.Id == section
+			local btn = make("TextButton", {
+				Name = "Tab_" .. sec.Id,
+				AutoButtonColor = false,
+				Text = "",
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset((i - 1) * (tabW + TAB_GAP), 0),
+				Size = UDim2.fromOffset(tabW, TAB_H),
+				ZIndex = tabBar.ZIndex + 1,
+			}, tabBar)
+			-- reference: the chosen tab is a bright gold slab, the others dark slabs with a faint rim
+			local grad = make("UIGradient", { Rotation = 90 }, btn)
+			Chrome.stroke(btn, if on then Color3.fromRGB(255, 232, 150) else Color3.fromRGB(52, 52, 58), 2)
+			local function paint(state: string)
+				local k = if state == "Hover" then 0.1 elseif state == "Pressed" then -0.15 else 0
+				local top = if on then Color3.fromRGB(255, 208, 84) else Color3.fromRGB(38, 38, 43)
+				local bot = if on then Color3.fromRGB(240, 150, 24) else Color3.fromRGB(24, 24, 27)
+				local function adj(c: Color3): Color3
+					return if k >= 0 then c:Lerp(Color3.new(1, 1, 1), k) else c:Lerp(Color3.new(0, 0, 0), -k)
+				end
+				grad.Color = ColorSequence.new(adj(top), adj(bot))
 			end
+			paint("Normal")
+			UiKit.wire(btn, paint)
+			make("UICorner", { CornerRadius = UDim.new(0, 10) }, btn)
+			local isz = TAB_H - 8
+			local ic = icon(btn, sec.Icon, {
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromOffset(10, TAB_H / 2),
+				Size = UDim2.fromOffset(isz, isz),
+				ZIndex = btn.ZIndex + 1,
+			})
+			local label = Kit.text(btn, {
+				Name = "Label",
+				Text = sec.Title,
+				TextSize = 19,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromOffset(ic.Position.X.Offset + isz + 6, TAB_H / 2),
+				Size = UDim2.fromOffset(math.max(20, tabW - isz - 26), TAB_H),
+				ZIndex = btn.ZIndex + 1,
+			}, 2)
+			Kit.fit(label, label.Size.X.Offset, 19, 10)
+			btn.Activated:Connect(function()
+				if section ~= sec.Id then
+					section = sec.Id
+					if onSection then
+						onSection(sec.Id)
+					end
+				end
+			end)
 		end
-		local avail = cw - textL - (if sec.Reset then timerW + 12 else 8)
-		local title = Kit.text(f, {
-			Name = "Title",
-			Text = sec.Title,
-			TextSize = if narrow then 19 else 25,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(textL, topPad + HEAD_H / 2),
-			Size = UDim2.fromOffset(math.max(20, avail), HEAD_H),
-			ZIndex = strip.ZIndex + 1,
-		}, 2)
-		Kit.fit(title, avail, title.TextSize, 12)
 	end
 
 	local function buildRow(row, order: number, cw: number)
-		local rowH = math.max(if narrow then 62 else 64, Kit.minHit)
+		local rowH = math.max(if narrow then 62 else 68, Kit.minHit)
 		local btn, setOn = Kit.card(scroll, {
 			Name = "Row_" .. row.Id,
 			LayoutOrder = order,
 			Size = UDim2.fromOffset(cw, rowH),
 		}, { Radius = 10 })
-		setOns[row.Id] = setOn
-		setOn(row.Id == selected)
+		local z = btn.ZIndex + 1
+		local cy = rowH / 2
+		local complete = row.Goal > 0 and row.Progress >= row.Goal
+
+		-- left strip: gold when selected, with the quest icon (the right half is squared off so only the card's corners round)
+		local stripW = if narrow then 46 else 58
+		local strip = make("Frame", {
+			Name = "Strip",
+			BackgroundColor3 = STRIP,
+			BorderSizePixel = 0,
+			Size = UDim2.new(0, stripW, 1, 0),
+			ZIndex = z,
+		}, btn)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, strip)
+		local square = make("Frame", {
+			Name = "Square",
+			BackgroundColor3 = STRIP,
+			BorderSizePixel = 0,
+			Position = UDim2.new(1, -12, 0, 0),
+			Size = UDim2.new(0, 12, 1, 0),
+			ZIndex = z,
+		}, strip)
+		local isz = stripW - 14
+		icon(btn, row.Icon, {
+			Name = "Icon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(stripW / 2, cy),
+			Size = UDim2.fromOffset(isz, isz),
+			ZIndex = z + 1,
+		})
+		setOns[row.Id] = function(on: boolean)
+			setOn(on)
+			local c = if on then Kit.Gold else STRIP
+			strip.BackgroundColor3, square.BackgroundColor3 = c, c
+		end
+		setOns[row.Id](row.Id == selected)
 		btn.Activated:Connect(function()
 			if onSelect then
 				onSelect(row.Id, row)
 			end
 		end)
-		local z = btn.ZIndex + 1
-		local cy = rowH / 2
-		local complete = row.Goal > 0 and row.Progress >= row.Goal
 
-		-- Right to left: gem, coin, bar; the left column keeps the rest. No claim tag: claiming is the detail panel / CLAIM ALL.
-		local right = cw - 18
-		local gold = "+" .. QuestLogic.short(row.Gold or 0)
-		local gems = if row.Gems then "+" .. QuestLogic.short(row.Gems) else nil
-		local tablet = if row.Tablet then BagSprites["Mat" .. row.Tablet.Id] else nil -- the guaranteed tablet; nil: no art, no chip
-		local tabletText = if tablet then "+" .. row.Tablet.Amount else nil
-
-		-- the reward cells, right aligned (tablet, gold, gems), square; every row's bar starts at the same place
-		local cells = {}
-		if tablet then
-			table.insert(cells, { Name = "Tablet", Text = tabletText, Icon = tablet, Color = Parts.RarityColor[string.match(row.Tablet.Id, "^Tablet(%a+)$") or "Common"] or Parts.RarityColor.Common })
-		end
-		table.insert(cells, { Name = "Gold", Text = gold, Icon = HudSprites.Coin, Color = Kit.GoldCol })
-		if gems then
-			table.insert(cells, { Name = "Gems", Text = gems, Icon = HudSprites.Gem, Color = Kit.GemCol })
-		end
-		local side = if narrow then 42 else rowH - 10
-		local cgap = 6
-		local cellsW = 3 * side + 2 * cgap -- room for three: the bar column never moves
-		for i, spec in cells do
-			local x = right - (#cells - i + 1) * side - (#cells - i) * cgap
-			Kit.rewardCell(btn, spec, x, cy - side / 2, side, z)
-		end
-		local barLeft, barW
-		local textL = if narrow then 46 else 66
-		local nameR
-		local complete_ = complete
-		if not narrow then
-			barW = 130
-			barLeft = right - cellsW - 14 - barW
-			nameR = barLeft - 12
-			local bar = Kit.bar(btn, {
-				Name = "Progress",
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(barLeft, cy),
-				Size = UDim2.fromOffset(barW, 22),
-				ZIndex = z,
-			}, if complete_ then Kit.Green else Kit.Yellow, 17)
-			bar:Set(
-				QuestLogic.percent(row.Progress, row.Goal),
-				QuestLogic.progressText(row.Progress, row.Goal),
-				if complete_ then Kit.Green else Kit.Yellow
-			)
-		else
-			-- phone: the cells sit right, the name above the bar on the left
-			local used = #cells * side + (#cells - 1) * cgap
-			nameR = right - used - 8
-			barLeft, barW = textL, math.max(40, nameR - textL)
-			local bar = Kit.bar(btn, {
-				Name = "Progress",
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(barLeft, cy + 13),
-				Size = UDim2.fromOffset(barW, 16),
-				ZIndex = z,
-			}, if complete_ then Kit.Green else Kit.Yellow, 13)
-			bar:Set(
-				QuestLogic.percent(row.Progress, row.Goal),
-				QuestLogic.progressText(row.Progress, row.Goal),
-				if complete_ then Kit.Green else Kit.Yellow
-			)
-		end
-
-		-- Left column: icon, name (+ desc).
-		local isz = if narrow then 34 else 44
-		icon(btn, row.Icon, {
-			Name = "Icon",
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(if narrow then 8 else 14, cy),
-			Size = UDim2.fromOffset(isz, isz),
-			ZIndex = z,
+		local textL = stripW + 14
+		-- progress pill, top right
+		local pillW = PILL_W
+		local _, pillLabel = Kit.chip(btn, QuestLogic.progressText(row.Progress, row.Goal), pillW, 28, {
+			Name = "Progress",
+			Position = UDim2.fromOffset(cw - 12 - pillW, 8),
+			ZIndex = z + 1,
 		})
-		local colW = math.max(40, nameR - textL)
+		pillLabel.TextSize = pillSize -- one size for every row
+		local colW = cw - textL - 16
+		-- line 1: "<Section> Quest" and the reset timer pill (Story has none)
+		local kind = Kit.text(btn, {
+			Name = "Kind",
+			Text = row.Section .. " Quest",
+			TextSize = 11,
+			TextColor3 = if complete then Kit.Green else Kit.Soft,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(textL, 13),
+			Size = UDim2.fromOffset(Kit.measure(row.Section .. " Quest", 11) + 8, 22),
+			ZIndex = z + 1,
+		}, 1)
+		if row.Section ~= "Story" then
+			local timer = Kit.timer(btn, {
+				Name = "Reset",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromOffset(textL + kind.Size.X.Offset + 6, 13),
+				Size = UDim2.fromOffset(60, 24),
+				ZIndex = z + 1,
+			})
+			timer.Frame.BackgroundTransparency, timer.Frame.BackgroundColor3 = 0, Kit.PanelFill
+			make("UICorner", { CornerRadius = UDim.new(0, 999) }, timer.Frame)
+			table.insert(timers, { Section = row.Section, Timer = timer })
+			if resetText[row.Section] then
+				timer:Set("", resetText[row.Section])
+			end
+		end
 		local name = Kit.text(btn, {
 			Name = "Name",
 			Text = row.Name,
-			TextSize = 14,
+			TextSize = 17,
+			TextColor3 = Kit.Gold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(textL, if narrow then cy - 11 else 15),
-			Size = UDim2.fromOffset(colW, 22),
-			ZIndex = z,
+			Position = UDim2.fromOffset(textL, 34),
+			Size = UDim2.fromOffset(colW - pillW, 26),
+			ZIndex = z + 1,
 		}, 2)
-		Kit.fit(name, colW, 14, 9)
-		if not narrow then
-			local desc = Kit.text(btn, {
-				Name = "Desc",
-				Text = row.Desc,
-				TextSize = 11,
-				TextColor3 = Kit.Soft,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(textL + 1, 37),
-				Size = UDim2.fromOffset(colW, 16),
-				ZIndex = z,
-			}, 1)
-			Kit.fit(desc, colW, 11, 8)
-		end
+		Kit.fit(name, colW - pillW, 17, 10)
+		local desc = Kit.text(btn, {
+			Name = "Desc",
+			Text = row.Desc,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(textL + 1, 54),
+			Size = UDim2.fromOffset(colW, 18),
+			ZIndex = z + 1,
+		}, 1)
+		Kit.fit(desc, colW, 12, 8)
 	end
 
-	-- Rebuilds every section and row (counts are tiny); the scroll offset is the controller's to keep.
+	-- Rebuilds the tabs and the shown section's rows (counts are tiny); the scroll offset is the controller's to keep.
+	local dirty, queued = false, false
 	local function rebuild()
 		for _, c in scroll:GetChildren() do
 			if not c:IsA("UIListLayout") and not c:IsA("UIPadding") then
@@ -252,40 +254,52 @@ function Quests.new(parent)
 			end
 		end
 		table.clear(setOns)
-		table.clear(heads)
+		table.clear(timers)
 		local W, H = parent.Size.X.Offset, parent.Size.Y.Offset
 		if W <= 0 then
+			dirty = true -- no size yet: the next resize builds it
 			return
 		end
 		narrow = W < PAD_L + 30 + 560 -- the width the old 30 px gutter implied
-		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
-		local need = PAD_T + PAD_B + 3 * HEAD_H + 2 * SEC_GAP + (#rows + 2) * GAP
-		for _ = 1, #rows do
-			need += math.max(if narrow then 62 else 64, Kit.minHit)
+		local top = 0
+		local list = {}
+		for _, row in rows do
+			if row.Section == section then
+				table.insert(list, row)
+			end
 		end
-		local gutter = if need > H then 20 else PAD_L
+		pillSize = 17 -- the longest "1.18k / 15k" sets the size every row's pill shares
+		for _, row in list do
+			pillSize =
+				math.min(pillSize, Kit.fitSize(QuestLogic.progressText(row.Progress, row.Goal), PILL_W - 20, 17, 9))
+		end
+		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
+		local need = PAD_T + PAD_B + #list * GAP
+		for _ = 1, #list do
+			need += math.max(if narrow then 62 else 68, Kit.minHit)
+		end
+		local gutter = if need > H - top then 20 else PAD_L
 		pad.PaddingRight = UDim.new(0, gutter)
 		local cw = W - PAD_L - gutter
+		buildTabs(tabHost.Size.X.Offset)
 		sbar.Layout(H - 14, 6, 7, 7)
-		local order, shown = 0, 0
+		for i, row in list do
+			buildRow(row, i, cw)
+		end
 		for _, sec in SECTIONS do
-			local list = {}
-			for _, row in rows do
-				if row.Section == sec.Id then
-					table.insert(list, row)
-				end
-			end
-			order += 1 -- the header stays even with nothing left to claim, so the reset timer is always visible
-			buildHeader(sec, order, shown == 0, cw)
-			shown += 1
-			for _, row in list do
-				order += 1
-				buildRow(row, order, cw)
+			if sec.Soon and sec.Id == section then
+				Kit.text(scroll, {
+					Name = "Soon",
+					Text = "COMING SOON",
+					TextSize = 26,
+					TextColor3 = Kit.Soft,
+					Size = UDim2.fromOffset(cw, 160),
+					ZIndex = scroll.ZIndex + 1,
+				}, 2)
 			end
 		end
 	end
 	-- Rebuild only the shown tab, and once: the grid is shared, so every tab switch resizes it for all three tabs.
-	local dirty, queued = false, false
 	local function flush()
 		if dirty and root.Visible then
 			dirty = false
@@ -313,12 +327,11 @@ function Quests.new(parent)
 	end
 	function api:SetResetText(daily: string?, weekly: string?)
 		resetText.Daily, resetText.Weekly = daily, weekly
-		for id, timer in heads do
-			if resetText[id] and resetText[id] ~= "" then
-				timer.Frame.Visible = true
-				timer:Set("Resets in:", resetText[id])
-			else
-				timer.Frame.Visible = false
+		for _, t in timers do
+			local v = resetText[t.Section]
+			t.Timer.Frame.Visible = v ~= nil and v ~= ""
+			if v then
+				t.Timer:Set("", v)
 			end
 		end
 	end
@@ -328,6 +341,15 @@ function Quests.new(parent)
 			setOn(rid == id)
 		end
 	end
+	function api:GetSection(): string
+		return section
+	end
+	function api:OnSection(cb)
+		onSection = cb
+	end
+	function api:SetTabsRight(px: number)
+		tabsRight = px
+	end
 	function api:OnSelect(cb)
 		onSelect = cb
 	end
@@ -335,7 +357,7 @@ function Quests.new(parent)
 		scroll.CanvasPosition = Vector2.new(0, n)
 	end
 	function api:SetVisible(on: boolean)
-		root.Visible = on
+		root.Visible, tabBar.Visible = on, on
 		flush() -- a tab hidden through a resize or new data catches up here, once
 	end
 	function api:Destroy()
@@ -343,6 +365,7 @@ function Quests.new(parent)
 			c:Disconnect()
 		end
 		table.clear(conns)
+		tabBar:Destroy()
 		root:Destroy()
 	end
 	return api

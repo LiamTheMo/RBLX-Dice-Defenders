@@ -5,6 +5,7 @@
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
@@ -25,7 +26,6 @@ local DESIGN = Vector2.new(1672, 941)
 local PILL = Color3.fromRGB(36, 35, 42)
 
 -- Measured on the mockup (design px). Tiles: export px x 0.389 (80 x 84 on screen), never upscaled past native.
-local TILE_K = 0.389
 local NATIVE = { -- export size per HUD sprite (manifest.json)
 	Shop = { 206, 215 },
 	Roll = { 202, 215 },
@@ -39,11 +39,33 @@ local NATIVE = { -- export size per HUD sprite (manifest.json)
 	Slot = { 244, 249 },
 	SlotGlow = { 251, 255 },
 }
-local GRID = { { "Shop", "Roll" }, { "Bag", "Play" }, { "Codes", "Daily" } }
-local GRID_X, GRID_PITCH, GRID_Y = 75, 95, 385 -- first tile centre x / y (y at 941 tall), pitch both ways
-local QUESTS_POS = { 1595, 491.5 } -- centre x, y (y at 941 tall)
+-- Menu cells are the hotbar slot's size (OPEN.slot wide, Slot aspect), 12 apart, 20 from the edge. Rows after the wide Shop: { HUD name, label }.
+local CELL_W = 100
+local CELL_H = math.floor(CELL_W * NATIVE.Slot[2] / NATIVE.Slot[1] + 0.5)
+local CELL_GAP, CELL_MARGIN, SHOP_H = 12, 20, 84
+local LEFT_ROWS = {
+	{ { "Bag", "Dice" }, { "Play", "Play" } },
+	{ { "Roll", "Items" }, { "Quests", "Quests" } },
+	{ { "Profile", "Profile" }, { "Guide", "Guide" } },
+}
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 230, 40)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 190, 40)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 60, 150)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(70, 120, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 230, 40)), -- ends where it starts: the spin has no seam
+})
+local CELL_HUE = { -- rim colour per cell (reference); Shop is the rainbow
+	Bag = Color3.fromRGB(255, 200, 60),
+	Play = Color3.fromRGB(255, 110, 110),
+	Roll = Color3.fromRGB(120, 235, 120),
+	Quests = Color3.fromRGB(255, 170, 70),
+	Profile = Color3.fromRGB(100, 170, 255),
+	Guide = Color3.fromRGB(255, 205, 70),
+	Codes = Color3.fromRGB(70, 200, 255),
+	Daily = Color3.fromRGB(170, 110, 255),
+}
 local GEAR_RIGHT, GEAR_Y = 64.5, 51 -- gear centre: from the right edge / the top
-local HIT = 95 -- touch box of every tile (>= 44 real px down to the 0.5 phone floor)
 
 -- Closed / menu open: coin row centre and slot centre as distance above the bottom edge, slot width, slot pitch.
 -- Closed uses the menu-open look too, so the bottom row never shifts when a menu opens.
@@ -114,6 +136,124 @@ local function artButton(parent, o)
 	local scale = make("UIScale", {}, art)
 	UiKit.wire(btn, function(state)
 		UiKit.feel(art, scale, state, btn.Interactable)
+	end)
+	btn.Activated:Connect(o.OnClick)
+	return btn
+end
+
+-- Menu cell (reference): dark patterned cell in a coloured rim, icon over a bottom label. Placeholder icon (the label's first letter)
+-- until Sprites.HudIcon[name] has an id. Hover / press scale the whole cell.
+local function cell(parent, o)
+	local wide = o.Size.X > CELL_W * 1.5
+	local hue = CELL_HUE[o.Name] or Color3.fromRGB(255, 255, 255)
+	local btn = make("ImageButton", {
+		Name = o.Name,
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Position = o.Position,
+		Size = UDim2.fromOffset(o.Size.X, o.Size.Y),
+		ZIndex = 2,
+	}, parent)
+	local art = make("Frame", { -- centred: UIScale grows a frame about its anchor, so hover grows outward evenly
+		Name = "Art",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
+	}, btn)
+	local scale = make("UIScale", {}, art)
+	local rim = make("Frame", { Name = "Rim", BackgroundColor3 = WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, art)
+	corner(rim, UDim.new(0, 16))
+	make("UIStroke", { Color = STROKE, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rim)
+	if o.Name == "Shop" then
+		local spin = make("UIGradient", { Color = RAINBOW }, rim)
+		RunService.Heartbeat:Connect(function() -- the colours snake around the border
+			spin.Rotation = (os.clock() * 120) % 360
+		end)
+	else
+		local pal = RarityCell.palette(hue)
+		make("UIGradient", { Color = ColorSequence.new(pal.Rim[2], pal.Rim[1]), Rotation = 90 }, rim)
+	end
+	local tint = make("Frame", {
+		Name = "Tint",
+		BackgroundColor3 = WHITE,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -8, 1, -8),
+		ZIndex = 4,
+	}, rim)
+	corner(tint, UDim.new(0, 12))
+	local fill = RarityCell.palette(if o.Name == "Shop" then Color3.fromRGB(150, 70, 235) else hue).Fill
+	make("UIGradient", { Color = ColorSequence.new(fill[2], fill[1]), Rotation = 45 }, tint)
+	local pattern = make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = RarityCell.PatternImage,
+		ImageTransparency = 0.72,
+		ScaleType = Enum.ScaleType.Stretch,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 5,
+	}, tint)
+	corner(pattern, UDim.new(0, 12))
+	local id = Sprites.HudIcon[o.Name]
+	local iconPos = if wide then UDim2.fromScale(0.2, 0.5) else UDim2.fromScale(0.5, 0.43) -- exactly centred across; up a touch for the label
+	local iconSize = if wide then UDim2.fromOffset(74, 74) else UDim2.fromOffset(80, 80)
+	local lifted -- the art icon: it tilts up and to the right on hover
+	if id and id ~= "" then
+		local icon = make("ImageLabel", {
+			Name = "Icon",
+			BackgroundTransparency = 1,
+			Image = id,
+			ImageColor3 = if o.Name == "Shop" then WHITE else hue:Lerp(WHITE, 0.3), -- the icons are grey: the cell's hue colours them
+			ScaleType = Enum.ScaleType.Fit,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = iconPos,
+			Size = iconSize,
+			ZIndex = 7,
+		}, art)
+		lifted = icon
+		if o.Name == "Shop" then -- rainbow that runs diagonally, top left to bottom right
+			local sweep = make("UIGradient", { Rotation = 45 }, icon)
+			RunService.Heartbeat:Connect(function()
+				local phase, keys = (os.clock() * 0.35) % 1, table.create(9)
+				for k = 1, 9 do
+					local t = (k - 1) / 8
+					keys[k] = ColorSequenceKeypoint.new(t, Color3.fromHSV((t - phase) % 1, 0.7, 1))
+				end
+				sweep.Color = ColorSequence.new(keys)
+			end)
+		end
+	else -- placeholder: a soft rounded square in the rim colour with the first letter
+		local ph = make("Frame", {
+			Name = "Icon",
+			BackgroundColor3 = hue,
+			BackgroundTransparency = 0.45,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = iconPos,
+			Size = iconSize,
+			ZIndex = 7,
+		}, art)
+		corner(ph, UDim.new(0, 14))
+		text({ Text = string.sub(o.Label, 1, 1), TextSize = 38, Size = UDim2.fromScale(1, 1), ZIndex = 8 }, ph)
+	end
+	text({
+		Name = "Label",
+		Text = o.Label,
+		TextSize = if wide then 40 else 22,
+		AnchorPoint = if wide then Vector2.new(0.5, 0.5) else Vector2.new(0.5, 1),
+		Position = if wide then UDim2.fromScale(0.62, 0.5) else UDim2.new(0.5, 0, 1, -4),
+		Size = if wide then UDim2.fromScale(0.55, 0.6) else UDim2.new(1, -6, 0, 26),
+		ZIndex = 9,
+	}, art)
+	UiKit.wire(btn, function(state)
+		scale.Scale = if state == "Pressed" then 0.93 elseif state == "Hover" then 1.07 else 1
+		if lifted then
+			local on = state ~= "Normal"
+			TweenService:Create(lifted, TweenInfo.new(0.15, Enum.EasingStyle.Quad), {
+				Rotation = if on then 8 else 0,
+				Position = iconPos - (if on then UDim2.fromOffset(0, 4) else UDim2.new()),
+			}):Play()
+		end
 	end)
 	btn.Activated:Connect(o.OnClick)
 	return btn
@@ -244,40 +384,51 @@ function LobbyHud.build(parent, cb)
 	end))
 	rescale()
 
-	-- Left grid: six tiles at the mockup's pitch, centred on the same line as QUESTS.
-	local grid = make("Frame", {
-		Name = "LeftGrid",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, GRID_Y - DESIGN.Y / 2 + GRID_PITCH),
-		Size = UDim2.fromOffset(2 * GRID_X + GRID_PITCH, 0),
-	}, hud)
+	-- Left column (reference): wide Shop on top, then two cells per row. Right column: Codes, Daily. Every cell is the hotbar slot's size.
+	local function column(name, anchorX, x, size)
+		local f = make("Frame", {
+			Name = name,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(anchorX, 0.5),
+			Position = UDim2.new(anchorX, x, 0.5, 0),
+			Size = UDim2.fromOffset(size.X, size.Y),
+		}, hud)
+		return f
+	end
+	local grid =
+		column("LeftGrid", 0, CELL_MARGIN, Vector2.new(2 * CELL_W + CELL_GAP, SHOP_H + 3 * (CELL_H + CELL_GAP)))
 	self.LeftGrid = grid
+	local rightCol = column("RightCol", 1, -CELL_MARGIN, Vector2.new(CELL_W, 2 * CELL_H + CELL_GAP))
 	local buttons = {}
-	for r, rowNames in GRID do
-		for c, name in rowNames do
-			buttons[name] = artButton(grid, {
-				Name = name,
-				K = TILE_K,
-				Hit = HIT,
-				Radius = 18,
-				Position = UDim2.fromOffset(GRID_X + (c - 1) * GRID_PITCH, (r - 2) * GRID_PITCH),
-				OnClick = function()
-					open(name)
-				end,
-			})
+	local function addCell(holder, name, label, x, y, w, h)
+		buttons[name] = cell(holder, {
+			Name = name,
+			Label = label,
+			Position = UDim2.fromOffset(x, y),
+			Size = Vector2.new(w, h),
+			OnClick = function()
+				open(name)
+			end,
+		})
+	end
+	addCell(grid, "Shop", "Shop", 0, 0, 2 * CELL_W + CELL_GAP, SHOP_H)
+	for r, rowNames in LEFT_ROWS do
+		for c, entry in rowNames do
+			addCell(
+				grid,
+				entry[1],
+				entry[2],
+				(c - 1) * (CELL_W + CELL_GAP),
+				SHOP_H + CELL_GAP + (r - 1) * (CELL_H + CELL_GAP),
+				CELL_W,
+				CELL_H
+			)
 		end
 	end
-	local quests = artButton(hud, {
-		Name = "Quests",
-		K = TILE_K,
-		Hit = HIT,
-		Radius = 18,
-		Position = UDim2.new(1, QUESTS_POS[1] - DESIGN.X, 0.5, QUESTS_POS[2] - DESIGN.Y / 2),
-		OnClick = function()
-			open("Quests")
-		end,
-	})
+	for i, entry in { { "Codes", "Codes" }, { "Daily", "Daily" } } do
+		addCell(rightCol, entry[1], entry[2], 0, (i - 1) * (CELL_H + CELL_GAP), CELL_W, CELL_H)
+	end
+	local quests = buttons.Quests
 	local gear = artButton(hud, {
 		Name = "Gear",
 		K = 52 / NATIVE.Gear[1], -- 52 x 51 on screen
@@ -288,8 +439,111 @@ function LobbyHud.build(parent, cb)
 			open("Settings")
 		end,
 	})
-	buttons.Quests, buttons.Settings = quests, gear
-	-- Starter Pack promo under the Quests tile: a gold pill that opens the Shop's Featured tab while the pack is unbought
+	buttons.Settings = gear
+	-- Top-right inlet bar in Roblox's own topbar look (dark translucent capsules): event + timer, player list, update, settings.
+	local BAR_H, BAR_INK, BAR_ALPHA = 56, Color3.fromRGB(18, 18, 21), 0.3
+	local BAR_FONT = Enum.Font.GothamBold
+	local bar = make("Frame", {
+		Name = "TopBar",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -16, 0, GEAR_Y),
+		Size = UDim2.fromOffset(0, BAR_H),
+		AutomaticSize = Enum.AutomaticSize.X,
+		ZIndex = 2,
+	}, hud)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+	}, bar)
+	local function capsule(class, name, order)
+		local c = make(class, {
+			Name = name,
+			BackgroundColor3 = BAR_INK,
+			BackgroundTransparency = BAR_ALPHA,
+			Size = UDim2.fromOffset(0, BAR_H),
+			AutomaticSize = Enum.AutomaticSize.X,
+			LayoutOrder = order,
+			ZIndex = 2,
+		}, bar)
+		if class == "TextButton" then
+			c.Text, c.AutoButtonColor = "", false
+		end
+		corner(c, UDim.new(0.5, 0))
+		make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }, c)
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 10),
+		}, c)
+		return c
+	end
+	local function barIcon(host, image, px)
+		return make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = image,
+			Size = UDim2.fromOffset(px, px),
+			LayoutOrder = 1,
+			ZIndex = 3,
+		}, host)
+	end
+	local function barLabel(host, props)
+		props.BackgroundTransparency = 1
+		props.Font = BAR_FONT
+		props.AutomaticSize = Enum.AutomaticSize.XY
+		props.TextXAlignment = Enum.TextXAlignment.Left
+		props.ZIndex = 3
+		return make("TextLabel", props, host)
+	end
+	-- Event: hidden until hud:SetEvent(name, endsAtEpoch) is called.
+	local eventPill = capsule("Frame", "Event", 1)
+	eventPill.Visible = false
+	barIcon(eventPill, "rbxassetid://110859429476696", 32)
+	local eventText = make("Frame", {
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		LayoutOrder = 2,
+		ZIndex = 3,
+	}, eventPill)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, eventText)
+	local eventName =
+		barLabel(eventText, { LayoutOrder = 1, TextSize = 13, TextColor3 = Color3.fromRGB(190, 150, 255) })
+	local eventTimer = barLabel(eventText, { LayoutOrder = 2, TextSize = 19, TextColor3 = WHITE, RichText = true })
+	self._event = { Pill = eventPill, Name = eventName, Timer = eventTimer }
+	-- Player list (the custom TabList).
+	local players = capsule("TextButton", "Players", 2)
+	players.AutomaticSize = Enum.AutomaticSize.None
+	players.Size = UDim2.fromOffset(BAR_H, BAR_H)
+	players:FindFirstChildOfClass("UIPadding"):Destroy()
+	local playersIcon = barIcon(players, "rbxassetid://88040209155008", 30)
+	playersIcon.AnchorPoint, playersIcon.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	players:FindFirstChildOfClass("UIListLayout"):Destroy()
+	players.Activated:Connect(function()
+		require(script.Parent.TabList).Toggle()
+	end)
+	-- Update notes.
+	local update = capsule("TextButton", "Update", 3)
+	barIcon(update, "rbxassetid://134999979404152", 30)
+	barLabel(update, { LayoutOrder = 2, Text = "Update", TextSize = 20, TextColor3 = WHITE })
+	update.Activated:Connect(function()
+		cb.toast("Update notes are coming soon")
+	end)
+	-- Settings: the existing gear, moved into the bar.
+	gear.Parent = bar
+	gear.Size = UDim2.fromOffset(BAR_H, BAR_H)
+	gear.LayoutOrder = 4
+	gear.BackgroundColor3, gear.BackgroundTransparency = BAR_INK, BAR_ALPHA
+	corner(gear, UDim.new(0.5, 0))
+	gear.Art.Size = UDim2.fromOffset(32, 32)
+	for _, b in { players, update, gear } do
+		UiKit.wire(b, function(state)
+			b.BackgroundTransparency = if state == "Hover" then 0.15 elseif state == "Pressed" then 0.05 else BAR_ALPHA
+		end)
+	end
+	-- Starter Pack promo under the right column: a gold pill that opens the Shop's Featured tab while the pack is unbought
 	-- (SetStarterOffer shows it; Lobby decides when).
 	local promo = make("TextButton", {
 		Name = "StarterPromo",
@@ -297,7 +551,7 @@ function LobbyHud.build(parent, cb)
 		AutoButtonColor = false,
 		Text = "",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, QUESTS_POS[1] - DESIGN.X, 0.5, QUESTS_POS[2] - DESIGN.Y / 2 + 118),
+		Position = UDim2.new(1, -(CELL_MARGIN + CELL_W / 2), 0.5, CELL_H + 80),
 		Size = UDim2.fromOffset(150, 64),
 		Visible = false,
 	}, hud)
@@ -330,17 +584,30 @@ function LobbyHud.build(parent, cb)
 	-- Red count of finished quests on the Quests tile's top left corner (hidden at 0); a child of the hit box, so hover scale skips it.
 	local badge = make("Frame", {
 		Name = "Badge",
-		BackgroundColor3 = Color3.fromRGB(226, 36, 36),
+		BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient below carries the red
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(14, 12),
-		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.new(1, -14, 0, 12),
+		Size = UDim2.fromOffset(38, 38),
 		Visible = false,
 		ZIndex = 6,
 	}, quests)
 	corner(badge, UDim.new(0.5, 0))
-	make("UIStroke", { Color = Color3.fromRGB(140, 14, 14), Thickness = 2 }, badge)
+	make("UIStroke", { Color = Color3.fromRGB(40, 8, 16), Thickness = 3 }, badge) -- thick dark outline (reference)
+	make("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(236, 74, 92), Color3.fromRGB(186, 30, 52)),
+		Rotation = 90,
+	}, badge)
+	local shine = make("Frame", { -- the soft lighter ring just inside the edge
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -6, 1, -6),
+		ZIndex = 6,
+	}, badge)
+	corner(shine, UDim.new(0.5, 0))
+	make("UIStroke", { Color = Color3.fromRGB(255, 140, 150), Thickness = 2, Transparency = 0.5 }, shine)
 	self.QuestBadge = badge
-	self.QuestBadgeLabel = text({ Size = UDim2.fromScale(1, 1), Text = "", TextSize = 20, ZIndex = 7 }, badge)
+	text({ Size = UDim2.fromScale(1, 1), Text = "!", TextSize = 28, ZIndex = 7 }, badge)
 
 	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
 	-- One hit box opens Profile. XpBar is also where XP reward icons fly to.
@@ -433,9 +700,9 @@ function LobbyHud.build(parent, cb)
 	})
 	self.GemLabel.Text = "\u{2014}" -- until the first Meta (SetGems)
 	self.CrystalLabel = counter(currencies, 3, "TraitCrystals", Sprites.TraitCrystal, Vector2.new(44, 44), {
-		Color3.fromRGB(190, 245, 255),
-		Color3.fromRGB(40, 170, 235),
-		Color3.fromRGB(90, 210, 255),
+		Color3.fromRGB(255, 232, 110), -- the star's yellow top to its pink bottom; the glow is the orange between
+		Color3.fromRGB(255, 70, 150),
+		Color3.fromRGB(255, 120, 60),
 	})
 	self.CrystalLabel.Text = "\u{2014}" -- until the first Meta (SetTraitCrystals)
 	-- Gem bonus tag (Premium / VIP): "+N%" on the pill's top right, hidden until Meta says there is one (SetGemBonus).
@@ -503,6 +770,8 @@ function LobbyHud.build(parent, cb)
 		local body = make("Frame", {
 			Name = "Body",
 			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5), -- centred so the hover UIScale grows outward evenly
+			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 3,
 		}, slot)
@@ -816,7 +1085,7 @@ function LobbyHud:GetBagInsets()
 	if screen.Y < UiKit.PHONE_H then -- phones: menus start to the right of the six menu buttons, never over them
 		local gui = self.Hud:FindFirstAncestorOfClass("ScreenGui")
 		local right = 0
-		for _, name in { "Shop", "Roll", "Play", "Bag", "Codes", "Daily" } do
+		for _, name in { "Shop", "Roll", "Play", "Bag", "Quests", "Profile", "Guide" } do
 			local b = self.Buttons[name]
 			if typeof(b) == "Instance" and b:IsA("GuiObject") and b.Visible then
 				right = math.max(
@@ -843,13 +1112,9 @@ function LobbyHud:SetGold(gold: number?)
 	self.Scrollers.Coin:Set(gold, os.clock())
 end
 
--- The red number on the Quests tile: `n` finished quests (0 hides it, 100+ shows 99+).
+-- The red "!" on the Quests tile: shown while `n` > 0 quests are finished.
 function LobbyHud:SetQuestBadge(n: number)
 	self.QuestBadge.Visible = n > 0
-	if n > 0 then
-		self.QuestBadgeLabel.Text = if n > 99 then "99+" else tostring(n)
-		self.QuestBadge.Size = UDim2.fromOffset(if n > 9 then 40 else 30, 30)
-	end
 end
 
 -- `bonus` = Meta.GemBonus { Total, Sources }: the percent extra run gems earned (Roblox Premium, VIP); hidden at 0 or nil.
@@ -857,6 +1122,31 @@ function LobbyHud:SetGemBonus(bonus: any)
 	local total = if type(bonus) == "table" and type(bonus.Total) == "number" then bonus.Total else 0
 	self.GemBonusTag.Visible = total > 0
 	self.GemBonusTag.Text = `+{total}%`
+end
+
+-- Event capsule in the top bar: name + live countdown to endsAt (os.time epoch); nil name hides it.
+function LobbyHud:SetEvent(name: string?, endsAt: number?)
+	local e = self._event
+	e.EndsAt = endsAt
+	e.Name.Text = string.upper(name or "")
+	e.Active = name ~= nil and endsAt ~= nil
+	if e.Active and not e.Loop then
+		e.Loop = task.spawn(function()
+			while self.Hud.Parent do
+				local left = if e.EndsAt then e.EndsAt - os.time() else 0
+				e.Pill.Visible = e.Active and left > 0
+				if left > 0 then
+					local t = if left >= 86400
+						then ("%dd %dh"):format(left // 86400, left % 86400 // 3600)
+						elseif left >= 3600 then ("%dh %dm"):format(left // 3600, left % 3600 // 60)
+						else ("%dm %ds"):format(left // 60, left % 60)
+					e.Timer.Text = `Ends in <font color="#FFD23C">{t}</font>`
+				end
+				task.wait(1)
+			end
+		end)
+	end
+	e.Pill.Visible = e.Active
 end
 
 function LobbyHud:SetStarterOffer(show: boolean)

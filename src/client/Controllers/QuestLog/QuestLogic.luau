@@ -115,7 +115,9 @@ local function realRow(q)
 		Progress = q.Progress,
 		Gold = if type(q.Gold) == "number" then q.Gold else 0,
 		Gems = if type(q.Gems) == "number" and q.Gems > 0 then q.Gems else nil, -- nil hides the gems box
-		Tablet = if type(q.Tablet) == "table" and type(q.Tablet.Id) == "string" and type(q.Tablet.Amount) == "number"
+		Tablet = if type(q.Tablet) == "table"
+				and type(q.Tablet.Id) == "string"
+				and type(q.Tablet.Amount) == "number"
 			then { Id = q.Tablet.Id, Amount = q.Tablet.Amount }
 			else nil,
 		Section = q.Section,

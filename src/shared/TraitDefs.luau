@@ -1,12 +1,10 @@
 -- Dice traits: one per owned die (Trait Reroll NPC), a permanent buff on that die type in every match.
 -- Shared by the server (Rules/Traits, Match) and the client (the reroll menu): pure data and pure functions, no services.
--- dmg / spd are fractions (0.10 = +10% damage / attack speed). Roll odds are per rarity (Weights), then even among its traits.
+-- dmg / spd are fractions (0.10 = +10% damage / attack speed). The roll odds are here for the menu's Index; the roll itself runs on the server (Rules/Traits).
 
 local TraitDefs = {}
 
 TraitDefs.Cost = 1 -- Trait Crystals per reroll
-TraitDefs.Rarities = table.freeze({ "Common", "Rare", "Epic", "Legendary", "Mythic" })
-TraitDefs.Weights = table.freeze({ Common = 50, Rare = 28, Epic = 14, Legendary = 6, Mythic = 2 })
 
 local function t(id: string, name: string, rarity: string, dmg: number, spd: number)
 	return table.freeze({ Id = id, Name = name, Rarity = rarity, Dmg = dmg, Spd = spd })
@@ -32,27 +30,22 @@ TraitDefs.ById = (function()
 	return table.freeze(by)
 end)()
 
--- The trait for roll values a (0..1: the rarity) and b (0..1: which of that rarity's traits).
-function TraitDefs.Pick(a: number, b: number)
-	local total = 0
+-- Roll odds: per rarity, then even among that rarity's traits. Published in the menu's Index; the server rolls with them.
+TraitDefs.Rarities = table.freeze({ "Common", "Rare", "Epic", "Legendary", "Mythic" })
+TraitDefs.Weights = table.freeze({ Common = 50, Rare = 28, Epic = 14, Legendary = 6, Mythic = 2 })
+
+-- Percent chance of one reroll landing on `trait`.
+function TraitDefs.Chance(trait): number
+	local total, same = 0, 0
 	for _, r in TraitDefs.Rarities do
 		total += TraitDefs.Weights[r]
 	end
-	local at, rarity = a * total, TraitDefs.Rarities[#TraitDefs.Rarities]
-	for _, r in TraitDefs.Rarities do
-		at -= TraitDefs.Weights[r]
-		if at < 0 then
-			rarity = r
-			break
+	for _, other in TraitDefs.List do
+		if other.Rarity == trait.Rarity then
+			same += 1
 		end
 	end
-	local pool = {}
-	for _, trait in TraitDefs.List do
-		if trait.Rarity == rarity then
-			table.insert(pool, trait)
-		end
-	end
-	return pool[math.min(#pool, math.floor(b * #pool) + 1)]
+	return TraitDefs.Weights[trait.Rarity] / total / same * 100
 end
 
 -- "+10% Damage" / "+15% Damage, +5% Atk Speed".

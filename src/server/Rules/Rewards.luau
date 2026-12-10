@@ -109,7 +109,7 @@ end
 
 -- Display form of a bundle for the Catalog: {{Kind, Id?, Amount}} with counters
 -- first (Gold, Gems, Xp), then each map's ids sorted; a cosmetic's Amount is 1.
-local COUNTER_ORDER = { "Gold", "Gems", "Xp" }
+local COUNTER_ORDER = { "Gold", "Gems", "Xp", "TraitCrystals" }
 local MAP_ORDER = { { "Items", "Item" }, { "Dice", "Die" }, { "Cosmetics", "Cosmetic" } }
 
 function Rewards.Lines(bundle): { any }

@@ -16,9 +16,8 @@ local Logic = require(script.Parent.BossAuraLogic)
 
 local BossAura = {}
 local FADE = 0.4
-local RESIDUE = 1.0 -- seconds after the boss is released until every aura particle, ribbon and holder is gone
+local RESIDUE = 0.8 -- seconds after the boss is released until every aura particle, ribbon and holder is gone
 local AURA_SCALE = 1 -- was 0.55 for 'aura fills the map'; the real cause was the spawn pop-in scaling emitters x1000 (fixed in EnemyView), so back to authored size
-local TRAIL_BAND = 0.12 -- visible (soft-gradient) share of the FxTex_Streak sprite's height: the Trail is built wider so the glow core is trailWidth
 local BODY_HALF = 1.6 -- studs at authoring height: ribbon heads are hidden while they pass in front of the body from the camera
 local live: { [any]: any } = {} -- enemy -> aura state
 local folder: Folder?
@@ -52,12 +51,20 @@ local function colorSeq(st: { Color3 }): ColorSequence
 	})
 end
 
+-- `shrink` (0.5..1) scales the sprite size: layers with `near` get it from the camera distance in Step.
+local function setSize(em: ParticleEmitter, l: any, k: number, shrink: number)
+	local size = l.size * k * shrink
+	local env = size * (l.var or 0) -- random per-particle size spread
+	em.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * (l.grow or (if l.hold then 0.75 else 0.5)), env),
+		NumberSequenceKeypoint.new(1, size, env),
+	})
+end
+
 -- Everything except Rate is written once at Attach (the look never changes afterwards); `k` scales sizes and speeds by boss height.
 local function configure(em: ParticleEmitter, l: any, k: number, tr: Logic.Tier)
-	local size = l.size * k
-	local env = size * (l.var or 0) -- random per-particle size spread
 	em.Texture = FxCore.EMITTER_TEXTURES[l.tex]
-	em.LockedToPart = l.space == "local" and l.host == nil
+	em.LockedToPart = (l.space == "local" and l.host == nil) or l.lock == true
 	em.SpreadAngle = if l.spread then Vector2.new(l.spread, l.spread) else Vector2.new(180, 180)
 	em.Acceleration = l.accel or Vector3.zero
 	em.Drag = l.drag or 0
@@ -70,10 +77,7 @@ local function configure(em: ParticleEmitter, l: any, k: number, tr: Logic.Tier)
 	em.ShapeStyle = Enum.ParticleEmitterShapeStyle[l.shapeStyle or "Volume"]
 	em.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
 	em.Color = colorSeq(l.colors)
-	em.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size * (l.grow or (if l.hold then 0.75 else 0.5)), env),
-		NumberSequenceKeypoint.new(1, size, env),
-	})
+	setSize(em, l, k, 1)
 	local fade = {}
 	for j, key in Logic.FadeKeys(l.transparency, l.hold, l.solid) do
 		fade[j] = NumberSequenceKeypoint.new(key[1], key[2])
@@ -101,15 +105,15 @@ function BossAura.Attach(e: any, variant: string)
 	local emitters = {}
 	for i, l in def.layers do
 		local parent: Instance = att
-		local host = l.host
-		if host then
-			local h = hosts[host]
+		local hostKey = l.host
+		if hostKey then
+			local h = hosts[hostKey]
 			if h == nil then
 				h = Instance.new("Part")
 				h.Anchored, h.CanCollide, h.CanQuery, h.CanTouch = true, false, false, false
-				h.Transparency, h.Size = 1, Logic.HostSize(def, host) * k
+				h.Transparency, h.Size = 1, Logic.HostSize(def, hostKey) * k
 				h.Parent = fxFolder()
-				hosts[host] = h
+				hosts[hostKey] = h
 			end
 			parent = h
 		end
@@ -120,44 +124,73 @@ function BossAura.Attach(e: any, variant: string)
 		em.Parent = parent
 		emitters[i] = em
 	end
-	local trails = {} -- orbiting smoke streams: an anchored world holder per stream carries its emitter (and a thin core Trail on the first few), positioned in Step
-	for i = 1, Logic.StreamCount(tr) do
+	local streams = {} -- low mist streams: an anchored world holder per stream carries its emitter, positioned in Step
+	for i = 1, math.min(Logic.StreamCount(tr), #def.streams) do
 		local part = Instance.new("Part")
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
 		part.Transparency, part.Size = 1, Vector3.one * 0.4
-		local l = def.streams[i]
 		local em = Instance.new("ParticleEmitter")
 		em.Rate, em.Enabled = 0, false
-		configure(em, l, k, tr)
+		configure(em, def.streams[i], k, tr)
 		em.Parent = part
-		local trail: Trail? = nil
-		if i <= Logic.TrailCount(tr) then
-			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-			a1.Position = Vector3.new(0, (def.trailWidth or 0.3) * k / TRAIL_BAND, 0) -- the sprite's glow core is trailWidth wide, the rest is transparent
-			a0.Parent, a1.Parent = part, part
-			local t = Instance.new("Trail")
-			t.Attachment0, t.Attachment1 = a0, a1
-			t.Lifetime, t.MinLength, t.FaceCamera = def.trailLife or 1.2, 0.05, true
-			t.LightEmission, t.LightInfluence = def.trailGlow or 0.5, 0
-			t.Texture = FxCore.EMITTER_TEXTURES.FxTex_Streak -- soft glow across the width; the transparency ramp fades the ends
-			t.TextureMode, t.TextureLength = Enum.TextureMode.Stretch, 1
-			t.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.08),
-				NumberSequenceKeypoint.new(0.5, 0.4),
-				NumberSequenceKeypoint.new(1, 1),
-			})
-			t.WidthScale = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.5, 0.6),
-				NumberSequenceKeypoint.new(1, 0),
-			})
-			t.Color = colorSeq(def.trail[(i - 1) % 2 + 1])
-			t.Enabled = false
-			t.Parent = part
-			trail = t
-		end
 		part.Parent = fxFolder()
-		trails[i] = { part = part, em = em, trail = trail }
+		streams[i] = { part = part, em = em }
+	end
+	-- r31 ribbons: a thin bright CORE Trail and a softer wider GLOW Trail share one orbiting holder (same path, concentric)
+	local function mkTrail(
+		part: Part,
+		width: number,
+		colors: { Color3 },
+		glow: number,
+		tp: { number },
+		ws: { number }
+	): Trail
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(0, -width * k / 2, 0), Vector3.new(0, width * k / 2, 0)
+		a0.Parent, a1.Parent = part, part
+		local t = Instance.new("Trail")
+		t.Attachment0, t.Attachment1 = a0, a1
+		t.Lifetime, t.MinLength, t.MaxLength, t.FaceCamera = def.trailLife or 1.1, 0.05, 40, true -- r35: short segments, no length cap
+		t.LightEmission, t.LightInfluence = glow, 0
+		t.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, tp[1]),
+			NumberSequenceKeypoint.new(0.5, tp[2]),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		t.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, ws[1]),
+			NumberSequenceKeypoint.new(0.5, ws[2]),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		t.Color = colorSeq(colors)
+		t.Enabled = false
+		t.Parent = part
+		return t
+	end
+	local ribbons = {}
+	for i = 1, Logic.RibbonCount(tr) do
+		local part = Instance.new("Part")
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		part.Transparency, part.Size = 1, Vector3.one * 0.4
+		local core = def.core
+		local glow = mkTrail(
+			part,
+			def.glowWidth or 0.7,
+			def.trail[(i - 1) % 2 + 1],
+			def.glowLE or 0.3,
+			def.glowT or { 0.25, 0.55 },
+			{ 1, 0.6 }
+		)
+		local cr = mkTrail(
+			part,
+			def.coreWidth or 0.3,
+			{ core, core, def.trail[(i - 1) % 2 + 1][2] },
+			0.6,
+			{ 0.05, 0.35 },
+			{ 1, 0.6 }
+		)
+		part.Parent = fxFolder()
+		ribbons[i] = { part = part, core = cr, glow = glow }
 	end
 	local light: PointLight? = nil
 	if def.light and tr ~= "Reduced" then
@@ -171,7 +204,8 @@ function BossAura.Attach(e: any, variant: string)
 		def = def,
 		att = att,
 		emitters = emitters,
-		trails = trails,
+		streams = streams,
+		ribbons = ribbons,
 		light = light,
 		hosts = hosts,
 		feetDrop = (def.feetDrop or def.height / 2) * k,
@@ -180,6 +214,7 @@ function BossAura.Attach(e: any, variant: string)
 		t0 = os.clock(),
 		culled = false,
 		maxLife = Logic.MaxLife(def),
+		shrunk = {}, -- layer index -> size shrink last applied
 	}
 	live[e] = a
 	for name, h in hosts do
@@ -202,24 +237,38 @@ function BossAura.Step(e: any, now: number, cameraPos: Vector3)
 	a.culled = Logic.Cull(a.culled, offset:Dot(offset), d.cull.distance, d.cull.hysteresis)
 	local t = now - a.t0
 	local ramp = Logic.Sample(d.ramp, t)
+	local shrink = 1
 	for i, em in a.emitters do
-		em.Rate = Logic.TierRate(d.layers[i].rate, a.tier) * ramp
+		local l = d.layers[i]
+		em.Rate = Logic.TierRate(l.rate, a.tier) * ramp
 		em.Enabled = not a.culled
+		if l.near then
+			shrink = Logic.CloseShrink(offset.Magnitude, l.near)
+			if math.abs(shrink - (a.shrunk[i] or 1)) > 0.04 then
+				a.shrunk[i] = shrink
+				setSize(em, l, a.k, shrink)
+			end
+		end
 	end
 	for name, h in a.hosts do
 		h.CFrame = CFrame.new(a.att.WorldPosition + Logic.HostOffset(d, name, a.feetDrop, a.k))
 	end
-	local n = #a.trails
 	local center = a.att.WorldPosition
-	for i, tr in a.trails do
-		local off, active = Logic.RibbonPose(i, n, t, a.k, a.feetDrop, d.height)
-		tr.part.CFrame = CFrame.new(center + off) -- moved before enabling: the next arc starts where the head is, no streak from the old one
-		local on = active and not a.culled and ramp >= 0.25 + 0.75 * (i - 1) / n
-		tr.em.Rate = Logic.TierRate(d.streams[i].rate, a.tier) * ramp
-		tr.em.Enabled = on
-		if tr.trail then
-			tr.trail.Enabled = on and not Logic.CoversBody(off, offset, BODY_HALF * a.k, a.feetDrop, d.height * a.k)
-		end
+	local ns, nr = #a.streams, #a.ribbons
+	for i, st in a.streams do
+		local off, active = Logic.StreamPose(i, ns, t, a.k, a.feetDrop, d.height)
+		st.part.CFrame = CFrame.new(center + off)
+		st.em.Rate = Logic.TierRate(d.streams[i].rate, a.tier) * ramp
+		st.em.Enabled = active and not a.culled and ramp >= 0.25 + 0.75 * (i - 1) / ns
+	end
+	for i, rb in a.ribbons do
+		local off, active = Logic.RibbonPose(i, nr, t, a.k, a.feetDrop, d.height, d.crescent)
+		rb.part.CFrame = CFrame.new(center + off) -- moved before enabling: the next arc starts where the head is, no streak from the old one
+		local on = active
+			and not a.culled
+			and ramp >= 0.25 + 0.75 * (i - 1) / nr
+			and not Logic.CoversBody(off, offset, BODY_HALF * a.k, a.feetDrop, d.height * a.k)
+		rb.core.Enabled, rb.glow.Enabled = on, on
 	end
 	local pl = a.light
 	if pl then
@@ -237,8 +286,11 @@ local function drop(e: any, hard: boolean)
 	live[e] = nil
 	if hard then
 		a.att:Destroy()
-		for _, tr in a.trails do
-			tr.part:Destroy()
+		for _, x in a.streams do
+			x.part:Destroy()
+		end
+		for _, x in a.ribbons do
+			x.part:Destroy()
 		end
 		for _, h in a.hosts do
 			h:Destroy()
@@ -268,12 +320,13 @@ local function drop(e: any, hard: boolean)
 	if a.light then
 		TweenService:Create(a.light, TweenInfo.new(FADE), { Brightness = 0 }):Play()
 	end
-	for _, tr in a.trails do -- streams stop where they are and die out with their lifetime
-		tr.em.Enabled = false
-		if tr.trail then
-			tr.trail.Enabled = false
-		end
-		Debris:AddItem(tr.part, RESIDUE)
+	for _, x in a.streams do -- streams stop where they are and die out with their lifetime
+		x.em.Enabled = false
+		Debris:AddItem(x.part, RESIDUE)
+	end
+	for _, x in a.ribbons do
+		x.core.Enabled, x.glow.Enabled = false, false
+		Debris:AddItem(x.part, RESIDUE)
 	end
 	for _, h in a.hosts do
 		Debris:AddItem(h, RESIDUE + 0.2)
@@ -296,9 +349,7 @@ function BossAura.Stats(): { live: number, sets: number, trails: number }
 	for _, a in live do
 		sets += 1
 		n += Logic.BossBudget(a.def, a.tier)
-		for _, tr in a.trails do
-			trails += if tr.trail then 1 else 0
-		end
+		trails += 2 * #a.ribbons
 	end
 	return { live = n, sets = sets, trails = trails }
 end

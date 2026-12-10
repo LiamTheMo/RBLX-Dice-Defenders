@@ -60,19 +60,19 @@ Use the Test Place, Studio window in front.
 
 ## 2. Boss auras (special Cursed King, Court Jester, Goblin King)
 
-- Only the SPECIAL boss (the one that drops the die) has an aura; `EnemyView` attaches only when `e.special`. Normal bosses get none.
-- Data: `src/client/Controllers/Effects/BossAura/BossAuraData.luau`, key = `Bosses.List` id. Per boss one `layers` list
-  (wisps, feet mist, accents, sparks, velocity-aligned streaks, motes; `role`, `tex`, `rate`, `lifetime`, `size`, `colors` {c0,c1,c2},
-  `speed`, `transparency`, `var`, `orient`, optional `feet`, `spread`, `zOffset`, `rotSpeed`), `trail` (two ribbon colourways),
-  `cull = {distance 80, hysteresis 8}` and an optional PointLight.
-- Runtime: `BossAura.luau` (`Attach(e, variant)`, `Step`, `Release`, `ClearAll`, `Stats`), hooked from `EnemyView` (spawn, onFrame,
-  remove, clearEffects). Own emitters on a Torso attachment (fallback `e.part`), 9 thin curling ribbon Trails (Low 4) driven in `Step`
-  (`Logic.RibbonPose`: a partial rising arc per 2-2.6 s cycle, trail off while it jumps), ramp 0 / 0.5 / 1.5 s.
-- Budgets (`BossAuraLogic`, enforced by `bossaura.spec`): <= 6 emitters, <= 9 ribbons (Low 4), <= 80 live in Full, <= 40 live in Low.
+- Only the SPECIAL boss (the one that drops the die) has an aura; `EnemyView` attaches only when `e.special`, after the pop-in. Normal bosses get none.
+- Data: `src/client/Controllers/Effects/BossAura/BossAuraData.luau`, key = `Bosses.List` id. Per boss: `layers` (feet haze rings, smoke streams, coins, sparkles/motes,
+  velocity-aligned streaks; `role`, `tex`, `rate`, `lifetime`, `size`, `colors` {c0,c1,c2}, `speed`, `transparency`, optional `feet`, `lock`, `near`, `host`), and
+  ribbon settings (5 ribbons; each = a thin bright CORE Trail + a wider GLOW Trail). CK/CJ ribbons use `crescent` paths, GK the plain arc path.
+- Runtime: `BossAura.luau` (`Attach(e, variant)`, `Step`, `Release`, `ClearAll`, `Stats`), hooked from `EnemyView`. Ribbon heads are driven every frame in `Step`
+  (`Logic.RibbonPose` arcs / `Logic.CrescentPose` tilted crescents, `Logic.CoversBody` hides a head in front of the body, `Logic.CloseShrink` caps sprite size near the camera). Ramp 0 / 0.5 / 1.5 s.
+- Ribbon lesson (r29): a Trail's Attachment1 offset sets its height. An 8-stud offset made 8-stud curtains that read as beams; keep core+glow offsets about 1 stud and the head turning >= 90 degrees per Lifetime (spec r29).
+- Budgets (`BossAuraLogic`, enforced by `bossaura.spec`): <= 150 live in Full, <= 75 in Low, <= 8 emitters per boss, 10 Trails Full (5 ribbons x 2) / 6 Low (3 ribbons).
+  Special bosses are rare, so the raised budget is deliberate (measured 16.8 ms frame, about 59.5 fps with a special on screen).
 - Cull: emitters disabled beyond 80 studs (8 stud hysteresis); `Step` must run after the camera is positioned.
-- Death: `Release` fades the rate over 0.4 s and hands the emitters to `workspace.BossAuraFx` (Debris `maxLife + 0.6`).
-- Tiers: Low (phone or `effectsQuality = Low`) halves rate; Reduced (`reducedMotion`) halves rate and speed. `reducedMotion` is not
-  defined in SettingsDefs today, so Reduced is never reached in the shipped game (OWNER_LIST 10).
+- Death: `Release` clears and destroys everything by about 0.8-1.0 s (aura residue is nil by +2.3 s).
+- Tiers: Low (phone or `effectsQuality = Low`) halves rate and uses 3 ribbons; Reduced (`reducedMotion`) halves rate and speed. `reducedMotion` is not defined in SettingsDefs today, so Reduced is never reached in the shipped game.
+- Look status at hand-off (independent reviewers, still frames only): Goblin King passes 3.5 on every still score; Court Jester and Cursed King are at about 3.0-3.5 (CK weakest: ribbons read banded, haze brownish on the tan floor). Motion was never verified (no strips: the lab renders blank in Studio).
 
 ## 3. Texture keys (`src/client/Controllers/Effects/FxTextures.luau`)
 Reused shared keys: `FxTex_SoftGlow`, `FxTex_Smoke2`, `FxTex_Mist`, `FxTex_Spiral`, `FxTex_Sparkle4`, plus rays and dots.

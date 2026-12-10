@@ -32,6 +32,10 @@ local ART = {
 	TabPot1 = "TabletPotion",
 	TabPot5 = "TabletPotion",
 	RollPot5 = "RollPotion",
+	Crystals5 = "TraitCrystal",
+	Crystals25 = "TraitCrystal",
+	Crystals100 = "TraitCrystal",
+	Crystals300 = "TraitCrystal",
 }
 local HEROES = { Starter = "STARTER PACK", MythBundle = "MYTHIC BUNDLE" } -- offers shown as a big bullet-list card
 -- Card sections in shop order after the Starter hero: Tab -> heading.
@@ -41,9 +45,11 @@ local TABS = {
 	{ "Gold", "GOLD" },
 	{ "Tablets", "DICE TABLETS" },
 	{ "Boosts", "BOOSTS" },
+	{ "Crystals", "TRAIT CRYSTALS" },
 }
 -- Hero bullet icon per Rewards.Lines Kind (View BULLET keys).
-local BULLET_ICON = { Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest" }
+local BULLET_ICON =
+	{ Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest", TraitCrystals = "Crystal" }
 -- A bought one-time offer reads "Purchased"; "Owned" is only for a game pass (the VIP card).
 local LABEL = { Owned = "Purchased", Unavailable = "Not available yet" }
 
@@ -183,6 +189,8 @@ local function rarityOf(catalog: any, line: any): string
 		return "Epic"
 	elseif line.Kind == "Gold" then
 		return "Legendary"
+	elseif line.Kind == "TraitCrystals" then
+		return "Epic"
 	end
 	return "Rare"
 end
@@ -196,6 +204,8 @@ local function bullets(catalog: any, offer: any): { any }
 			text = `{amount} {line.Kind}`
 		elseif line.Kind == "Xp" then
 			text = `{amount} XP`
+		elseif line.Kind == "TraitCrystals" then
+			text = `{amount} Trait Crystals`
 		elseif line.Kind == "Die" then
 			text = `{amount} {nameOf(catalog, line)} Die`
 		else
@@ -208,6 +218,7 @@ local function bullets(catalog: any, offer: any): { any }
 		local cellName = if line.Kind == "Gold" or line.Kind == "Gems"
 			then line.Kind
 			elseif line.Kind == "Xp" then "XP"
+			elseif line.Kind == "TraitCrystals" then "Trait Crystals"
 			else nameOf(catalog, line)
 		if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
 			cellName = `{string.sub(tostring(line.Id), 7)} Tablet`
@@ -215,7 +226,12 @@ local function bullets(catalog: any, offer: any): { any }
 		table.insert(out, {
 			Icon = BULLET_ICON[line.Kind] or "Chest",
 			Text = text,
-			Qty = if line.Kind == "Gold" or line.Kind == "Gems" or line.Kind == "Xp" then amount else `{amount}x`,
+			Qty = if line.Kind == "Gold"
+					or line.Kind == "Gems"
+					or line.Kind == "Xp"
+					or line.Kind == "TraitCrystals"
+				then amount
+				else `{amount}x`,
 			Name = cellName,
 			Rarity = rarityOf(catalog, line),
 			DieId = if line.Kind == "Die" then line.Id else nil,
@@ -307,6 +323,9 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 	end
 	local name, struck = offer.Name, nil
 	local only = if #offer.Rewards == 1 then offer.Rewards[1] else nil
+	if only and only.Kind == "TraitCrystals" then
+		name = `{ShopLogic.short(only.Amount)} Trait Crystals`
+	end
 	if only and (only.Kind == "Gems" or only.Kind == "Gold") then -- a currency pack: "1.2k Gems"
 		name = `{ShopLogic.short(only.Amount)} {only.Kind}`
 		if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then -- the first buy pays double: the real amount over the crossed-out normal one

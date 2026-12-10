@@ -470,6 +470,7 @@ local function meta(player: Player, profile)
 		Gold = profile.Gold, -- die level-ups spend it
 		CritBonus = Upgrade.CritBonus(profile), -- account crit damage percent earned from die levels
 		Xp = profile.Xp,
+		PlaySeconds = profile.PlaySeconds,
 		Level = level,
 		XpInto = xpInto,
 		XpNeed = xpNeed,
@@ -1187,6 +1188,7 @@ local function handleTraitReroll(player: Player, id: string): (boolean, string?)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id, result } })
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (the new trait and the crystals left)
+		task.spawn(ProfileService.SaveNow, player) -- saved at once: a crash or rejoin cannot undo the spend to re-roll for free
 		return true, result
 	end
 	return false, result

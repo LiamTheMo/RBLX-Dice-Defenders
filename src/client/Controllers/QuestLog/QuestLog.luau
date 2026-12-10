@@ -24,8 +24,8 @@ local Mastery = require(script.Parent.Tabs.Mastery)
 local ACTION = "QuestLogClose"
 local DAY = 86400
 local SOON_TABS = { [2] = true, [3] = true } -- MASTERY and ACHIEVEMENTS show COMING SOON for now
-local CLAIM_ALL_H = 30 -- design px: a slim Bag-style pill; an invisible hit box grows to >= 44 real px
-local CLAIM_ALL_W = Parts.measure("CLAIM ALL", 20) + 36 -- hugs the label
+local CLAIM_ALL_H = 40 -- design px; an invisible hit box grows to >= 44 real px
+local CLAIM_ALL_W = Parts.measure("Claim all", 24) + 40 -- hugs the label
 
 local PLACEHOLDERS = { "Search", "Search", "Search" } -- tab order: QUESTS, MASTERY, ACHIEVEMENTS
 local OPTIONS = {
@@ -45,7 +45,7 @@ local MASTERY_OPTIONS = {
 	{ Id = "LevelAsc", Label = "Level (Low → High)" },
 	{ Id = "Name", Label = "Name (A → Z)" },
 }
-local ACTION_LABEL = { Claim = "CLAIM", Claimed = "CLAIMED", Progress = "CLAIM" } -- Progress: a disabled CLAIM
+local ACTION_LABEL = { Claim = "Claim", Claimed = "Claimed", Progress = "Incomplete" } -- Progress: a disabled CLAIM
 
 -- Detail models carry ClaimId, the ClaimQuest id their button sends (nil: nothing to claim).
 local function questModel(row, busy)
@@ -58,6 +58,7 @@ local function questModel(row, busy)
 		ClaimId = row.Id,
 		Body = { Desc = row.Desc, Progress = row.Progress, Goal = row.Goal, Gold = row.Gold, Gems = row.Gems },
 		Action = { Label = ACTION_LABEL[state], State = state, Enabled = state == "Claim" and not busy },
+		Section = row.Section,
 	}
 end
 
@@ -116,7 +117,8 @@ function QuestLog.new(parent, deps)
 	)
 	local detailSlot = slotFrame("Slot", detailPanel, content.ZIndex + 3)
 	local toolbar = Toolbar.new(toolbarSlot)
-	local quests = Quests.new(grid)
+	local tabHost = slotFrame("Tabs", content, content.ZIndex + 5)
+	local quests = Quests.new(grid, tabHost)
 	local achievements = Achievements.new(grid)
 	local mastery = Mastery.new(grid)
 	local detail = Detail.new(detailSlot)
@@ -125,9 +127,9 @@ function QuestLog.new(parent, deps)
 	local claimable = 0 -- unclaimed-but-complete quests in the list; CLAIM ALL shows only when > 0
 	local claimAllBtn = Parts.button(content, {
 		Name = "ClaimAll",
-		Style = "Green",
-		Label = "CLAIM ALL",
-		TextSize = 20,
+		Style = "Grey", -- the reference's metal-grey button
+		Label = "Claim all",
+		TextSize = 24,
 		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
 	})
 	claimAllBtn.AnchorPoint, claimAllBtn.ZIndex, claimAllBtn.Visible = Vector2.new(0.5, 0.5), content.ZIndex + 6, false
@@ -144,6 +146,34 @@ function QuestLog.new(parent, deps)
 		Selectable = false,
 	}, claimAllBtn)
 
+	-- Header strip (the window's top band, right of the title ribbon): search field, and CLAIM ALL left of the close X.
+	local searchField = Chrome.field(content, {
+		Name = "Search",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Radius = 20,
+		ZIndex = content.ZIndex + 6,
+	})
+	Kit.magnifier(
+		searchField,
+		{ Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(14, 20), ZIndex = searchField.ZIndex + 1 }
+	)
+	local searchInput = UiKit.make("TextBox", {
+		Name = "Input",
+		BackgroundTransparency = 1,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.FredokaOne,
+		TextSize = 24,
+		TextColor3 = Color3.new(1, 1, 1),
+		PlaceholderColor3 = Color3.fromRGB(160, 160, 168),
+		PlaceholderText = "Search quests...",
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Position = UDim2.fromOffset(48, 0),
+		Size = UDim2.new(1, -58, 1, 0),
+		ZIndex = searchField.ZIndex + 2,
+	}, searchField)
+
 	-- Mockup split (1068 x 507 content): toolbar 52, list panel from y 61, detail panel 302 wide. Achievements draw their cards bare.
 	local function layout()
 		local W, H = content.Size.X.Offset, content.Size.Y.Offset
@@ -153,30 +183,38 @@ function QuestLog.new(parent, deps)
 		Kit.minHit = math.ceil(44 / math.max(0.1, scaleObj and scaleObj.Scale or 1))
 		local compact = content:GetAttribute("Compact") == true
 		local gap = if compact then 8 else 11
-		local detailW = math.clamp(math.floor(W * 0.283), 240, 304)
+		local detailW = math.clamp(math.floor(W * 0.38), 280, 430)
 		local leftW = W - detailW - gap
-		local tbH = math.max(52, Kit.minHit + 6)
-		local tab = shell:GetTab()
-		local bare = tab == 3
-		local noBar = tab == 1 -- the Quests tab has no search / filter row: the list starts at the top, level with the detail panel
-		local top = if noBar then 4 else tbH + (if compact then 2 else 9)
+		local bare = false
+		local tabH = math.max(46, Kit.minHit) -- the Story / Daily / ... tab row spans the whole content, above both panels
+		tabHost.Position, tabHost.Size = UDim2.fromOffset(0, 4), UDim2.fromOffset(W, tabH)
+		local top = 4 + tabH + 8
 		local btnH = CLAIM_ALL_H
-		local showAll = noBar and claimable > 0
-		local footer = if showAll then btnH + 8 else 0 -- CLAIM ALL gets its own strip under the list, clear of the reset timers
-		toolbarSlot.Visible = not noBar
-		toolbarSlot.Size = UDim2.fromOffset(leftW, tbH)
+		local showAll = true -- the pill is always there; green when something can be claimed, grey otherwise
+		local footer = 0
+		local winW = W + 2 * content.Position.X.Offset
+		local headH = content.Position.Y.Offset
+		local fieldH = math.clamp(headH - 16, 30, 42)
+		local x0 = math.floor(winW * 0.47) - content.Position.X.Offset -- clear of the title ribbon (it ends ~45% across the window)
+		local claimR = W + content.Position.X.Offset - 60 -- clear of the close X
+		local x1 = if showAll then claimR - CLAIM_ALL_W - 12 else claimR
+		searchField.Visible = x1 - x0 >= 140
+		searchField.Position = UDim2.fromOffset(x0, -headH / 2 + 3)
+		searchField.Size = UDim2.fromOffset(math.max(0, x1 - x0), fieldH)
+		searchInput.Size = UDim2.new(1, -58, 1, 0)
+		toolbarSlot.Visible = false
 		listPanel.Visible = not bare
 		listPanel.Position = UDim2.fromOffset(0, top)
 		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4 - footer)
 		grid.Position = UDim2.fromOffset(if bare then 0 else 3, top + (if bare then 0 else 3))
 		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
 		claimAllBtn.Visible = showAll
-		claimAllBtn.Position = UDim2.fromOffset(leftW - 6 - CLAIM_ALL_W / 2, H - 4 - btnH / 2)
+		claimAllBtn.Position = UDim2.fromOffset(claimR - CLAIM_ALL_W / 2, -headH / 2 + 3)
 		claimAllBtn.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH)
 		claimAllHit.Size = UDim2.fromOffset(CLAIM_ALL_W + 8, math.max(btnH, Kit.minHit))
-		detailPanel.Position = UDim2.fromOffset(leftW + gap, 4)
-		detailPanel.Size = UDim2.fromOffset(detailW, H - 8)
-		detailSlot.Size = UDim2.fromOffset(detailW, H - 8)
+		detailPanel.Position = UDim2.fromOffset(leftW + gap, top)
+		detailPanel.Size = UDim2.fromOffset(detailW, H - top - 4)
+		detailSlot.Size = UDim2.fromOffset(detailW, H - top - 4)
 	end
 	table.insert(conns, content:GetPropertyChangedSignal("Size"):Connect(layout))
 	table.insert(conns, content:GetAttributeChangedSignal("Compact"):Connect(layout))
@@ -200,10 +238,10 @@ function QuestLog.new(parent, deps)
 			then meta.DailyResetAt
 			else (now // DAY + 1) * DAY
 		local weeklyAt = meta and meta.WeeklyResetAt
-		quests:SetResetText(
-			QuestLogic.resetText(dailyAt - now),
-			if type(weeklyAt) == "number" then QuestLogic.resetText(weeklyAt - now) else nil
-		)
+		local d = QuestLogic.resetText(dailyAt - now)
+		local w = if type(weeklyAt) == "number" then QuestLogic.resetText(weeklyAt - now) else nil
+		quests:SetResetText(d, w)
+		detail:SetResetText(d, w)
 	end
 
 	local function render()
@@ -222,7 +260,8 @@ function QuestLog.new(parent, deps)
 				claimable += 1
 			end
 		end
-		layout() -- the CLAIM ALL strip comes and goes with `claimable`
+		Parts.setButton(claimAllBtn, { Style = if claimable > 0 then "Green" else "Grey", Enabled = claimable > 0 })
+		layout()
 		quests:SetRows(rows)
 		refreshTimers()
 		local pick
@@ -231,15 +270,14 @@ function QuestLog.new(parent, deps)
 				pick = row
 			end
 		end
-		if not pick then -- the detail panel starts on the first row shown: the top Story quest
+		if not pick then -- the detail panel starts on the first row of the shown tab
 			for _, row in rows do
-				if row.Section == "Story" then
+				if row.Section == quests:GetSection() then
 					pick = row
 					break
 				end
 			end
 		end
-		pick = pick or rows[1]
 		if pick then
 			hooks.OnSelect(pick.Id, pick)
 		else
@@ -294,9 +332,7 @@ function QuestLog.new(parent, deps)
 	local function renderTab()
 		-- shortcut: Mastery / Achievements are covered by COMING SOON, so they are not built; drop SOON_TABS and call
 		-- renderMastery() / renderAch() here again to bring them back.
-		if shell:GetTab() == 1 then
-			render()
-		end
+		render()
 	end
 
 	-- Sends ClaimQuest(id) once (`ok` = the button is live); the busy button shows until the reply, or the next Meta after a success.
@@ -371,6 +407,11 @@ function QuestLog.new(parent, deps)
 			renderTab()
 		end,
 	}
+	quests:OnSection(function()
+		selected = nil
+		quests:SetScroll(0)
+		render()
+	end)
 	quests:OnSelect(function(id, row)
 		hooks.OnSelect(id, row)
 	end)
@@ -389,17 +430,24 @@ function QuestLog.new(parent, deps)
 	detail:OnAction(function(_, model)
 		claim(model.ClaimId, model.Action.Enabled)
 	end)
+	table.insert(
+		conns,
+		searchInput:GetPropertyChangedSignal("Text"):Connect(function()
+			hooks.OnSearch(searchInput.Text)
+		end)
+	)
 	claimAllHit.Activated:Connect(claimAll)
 	achievements:SetEmptyText("No achievements found")
 	mastery:SetEmptyText("No dice found")
 
 	local function showTab()
-		local tab = shell:GetTab()
+		local tab = 1
 		toolbar:SetPlaceholder(PLACEHOLDERS[tab] or "Search...")
 		local default = if tab == 3 then "ProgressDesc" elseif tab == 2 then "LevelDesc" else "All"
 		query, mode = "", default
 		achSelected, masterySelected = nil, nil
 		toolbar:SetQuery("")
+		searchInput.Text = ""
 		toolbar:SetLabel(if tab == 3 then "SORT:" elseif tab == 2 then "Sort:" else "Show:")
 		toolbar:SetOptions(if tab == 1 then OPTIONS elseif tab == 3 then ACH_OPTIONS else MASTERY_OPTIONS, default)
 		toolbar:SetCount(nil)
@@ -420,12 +468,6 @@ function QuestLog.new(parent, deps)
 		quests:SetVisible(tab == 1)
 	end
 
-	shell:SetTabs({
-		{ Id = "Quests", Label = "QUESTS" },
-		{ Id = "Mastery", Label = "MASTERY" },
-		{ Id = "Achievements", Label = "ACHIEVEMENTS" },
-	})
-	shell:OnTab(showTab)
 	shell:OnClose(function()
 		ContextActionService:UnbindAction(ACTION)
 		timerToken += 1
@@ -476,7 +518,7 @@ function QuestLog.new(parent, deps)
 		task.spawn(function()
 			while token == timerToken do
 				task.wait(1)
-				if token == timerToken and shell:GetTab() == 1 then
+				if token == timerToken then
 					refreshTimers()
 				end
 			end
@@ -487,11 +529,13 @@ function QuestLog.new(parent, deps)
 			end
 			return Enum.ContextActionResult.Sink
 		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
-		if shell:GetTab() == idx then
-			showTab()
-		else
-			shell:SetTab(idx)
-		end
+		showTab()
+		task.defer(function() -- the window's size lands a frame after Open: build again once it is known
+			if shell:IsOpen() then
+				layout()
+				renderTab()
+			end
+		end)
 	end
 	return self
 end

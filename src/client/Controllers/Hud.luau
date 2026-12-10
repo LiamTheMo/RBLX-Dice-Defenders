@@ -44,7 +44,6 @@ local TOASTS = {
 	Throttled = "Too fast, try again", -- client throttle is per remote, so a 2nd power-up tap within 0.5 s is dropped
 }
 local MESSAGES = {
-	Loading = "Loading profile\u{2026}",
 	Failed = "Couldn't load your save. Rejoin to try again.",
 	NotOwner = "This server is in use. Join another server.",
 }
@@ -1051,7 +1050,7 @@ local function render(snap)
 	end
 	lastLives = lives
 	local phase = snap.Phase
-	local message = MESSAGES[phase] -- the start-up screen (art preload) is LoadingScreen
+	local message = MESSAGES[phase] -- start-up (profile + art) is the LoadingScreen, not a message
 	ui.Message.Visible = message ~= nil
 	ui.MessageText.Text = message or ""
 

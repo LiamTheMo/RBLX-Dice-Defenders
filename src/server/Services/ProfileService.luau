@@ -22,6 +22,7 @@ local ProfileService = {}
 -- Studio playtests get their own store so test progress never touches live profiles.
 ProfileService.STORE_NAME = if RunService:IsStudio() then "DD_Profiles_v1_Studio" else "DD_Profiles_v1"
 ProfileService.AUTOSAVE_SECONDS = 60
+local PLAY_TICK = 30
 -- A crashed server's lease lasts SessionLease.DURATION_SECONDS (120); keep waiting a bit longer.
 ProfileService.LOAD_WAIT_SECONDS = 130
 ProfileService.LOAD_RETRY_SECONDS = 3
@@ -244,6 +245,20 @@ function ProfileService.Start()
 		task.spawn(loadPlayer, player)
 	end
 	Players.PlayerRemoving:Connect(removePlayer)
+
+	-- Play time: every PLAY_TICK seconds each loaded player earns that many (a quit loses at most one tick).
+	task.spawn(function()
+		while true do
+			task.wait(PLAY_TICK)
+			for _, player in Players:GetPlayers() do
+				local profile = ProfileService.Get(player)
+				if profile then
+					profile.PlaySeconds = math.min(2 ^ 31 - 1, (profile.PlaySeconds or 0) + PLAY_TICK)
+					ProfileService.MarkChanged(player)
+				end
+			end
+		end
+	end)
 
 	-- Autosave renews every lease; profiles whose player left (a release that
 	-- failed earlier) are released again.

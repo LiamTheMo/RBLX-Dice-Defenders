@@ -28,6 +28,8 @@ local REPLY = {
 	WrongPhase = "Finish your match first.",
 }
 
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 } -- the grid lists the rarest dice first
+
 local Trait = {}
 Trait.__index = Trait
 
@@ -48,7 +50,7 @@ function Trait.new(parent, deps)
 		end,
 		name = "Trait",
 		free = true,
-		window = { W = 700, H = 500 },
+		window = { W = 980, H = 700 },
 		banner = { text = "TRAIT REROLL" },
 	})
 	local slot = shell.Slots.Content
@@ -145,6 +147,67 @@ function Trait.new(parent, deps)
 	button.Position = UDim2.fromOffset(RX + 10, 392)
 	button.ZIndex = Z + 2
 
+	-- Index: every trait with its effect and chance, over the whole menu.
+	local index = make("Frame", {
+		Name = "Index",
+		Visible = false,
+		BackgroundColor3 = Color3.fromRGB(24, 20, 36),
+		Size = UDim2.fromOffset(W, H),
+		ZIndex = Z + 20,
+	}, root)
+	make("UICorner", { CornerRadius = UDim.new(0, 14) }, index)
+	make("UIStroke", { Color = Color3.fromRGB(122, 58, 215), Thickness = 3 }, index)
+	Parts.text(index, {
+		Text = "TRAIT CHANCES",
+		TextSize = 30,
+		Position = UDim2.fromOffset(0, 6),
+		Size = UDim2.fromOffset(W, 40),
+		ZIndex = Z + 22,
+	}, 3)
+	local rowH = 38
+	for i, t in TraitDefs.List do
+		local y = 52 + (i - 1) * (rowH + 4)
+		local color = Parts.RarityColor[t.Rarity] or Parts.RarityColor.Common
+		local function cell(text, x, w, align, c)
+			local l = Parts.text(index, {
+				Text = text,
+				TextSize = 24,
+				TextXAlignment = align,
+				TextColor3 = c,
+				Position = UDim2.fromOffset(x, y),
+				Size = UDim2.fromOffset(w, rowH),
+				ZIndex = Z + 22,
+			}, 2)
+			return l
+		end
+		cell(t.Name, 30, 170, Enum.TextXAlignment.Left, color)
+		cell(t.Rarity, 200, 150, Enum.TextXAlignment.Left, color)
+		cell(TraitDefs.Describe(t), 350, 300, Enum.TextXAlignment.Left, Color3.new(1, 1, 1))
+		cell(string.format("%.1f%%", TraitDefs.Chance(t)), 650, 120, Enum.TextXAlignment.Right, Color3.new(1, 1, 1))
+	end
+	local back = Parts.button(index, {
+		Name = "Back",
+		Style = "Green",
+		Label = "BACK",
+		TextSize = 26,
+		Size = UDim2.fromOffset(160, 46),
+		ZIndex = Z + 22,
+	})
+	back.Position = UDim2.fromOffset(W - 180, H - 56)
+	back.ZIndex = Z + 22
+	back.Activated:Connect(function()
+		index.Visible = false
+	end)
+	local indexBtn = Parts.button(
+		root,
+		{ Name = "IndexBtn", Style = "Blue", Label = "INDEX", TextSize = 24, Size = UDim2.fromOffset(120, 40) }
+	)
+	indexBtn.Position = UDim2.fromOffset(8, 2)
+	indexBtn.ZIndex = Z + 3
+	indexBtn.Activated:Connect(function()
+		index.Visible = true
+	end)
+
 	local function dieList()
 		local out = {}
 		local meta = NetClient.LastMeta
@@ -153,6 +216,13 @@ function Trait.new(parent, deps)
 				table.insert(out, d)
 			end
 		end
+		table.sort(out, function(a, b)
+			local ra, rb = RANK[Display.Dice[a.Id].Rarity] or 0, RANK[Display.Dice[b.Id].Rarity] or 0
+			if ra ~= rb then
+				return ra > rb
+			end
+			return a.Id < b.Id
+		end)
 		return out
 	end
 
@@ -293,6 +363,7 @@ function Trait.new(parent, deps)
 		if shell:IsOpen() then
 			return
 		end
+		index.Visible = false
 		render()
 		shell:Open()
 		hud:SetBagMode(true, "Trait")

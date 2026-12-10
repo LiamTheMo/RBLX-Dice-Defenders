@@ -1,7 +1,7 @@
 -- Shop offers (docs/_archive/MVP.md "Shop"; *tune*). Server-only: clients see the Catalog projection (ProductId included, it is no secret).
 --   Id        1..16 ASCII bytes, never reused (keys Purchases). GemsNNN ids keep their original NNN though the packs were
 --             rebalanced 2026-12-08 (99 R$ = 1,000 Gems; ids key the first-buy bonus, so they must not change).
---   Tab       "Featured" | "Gems" | "Gold" | "Tablets" | "Boosts" (the Shop section that lists it)
+--   Tab       "Featured" | "Gems" | "Gold" | "Tablets" | "Boosts" | "Crystals" (the Shop section that lists it)
 --   Currency  "Gold" | "Gems" (Remote Buy pays it) | "Robux" (only Marketplace receipts grant it; Price is display only)
 --   Grant     Rules/Rewards bundle given on purchase
 --   RandomDie optional rarity: the buyer also gets one random die of it (picked on the server at grant time)
@@ -20,7 +20,7 @@ local Validate = require(script.Parent.Parent.Rules.Validate)
 local Shop = {}
 
 Shop.MaxReceipts = 100 -- newest Marketplace PurchaseIds kept per profile (Profile.Receipts)
-Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts", "Results" }) -- Results: sold from the match results, not listed in the Shop menu
+Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts", "Crystals", "Results" }) -- Results: sold from the match results, not listed in the Shop menu
 
 local function offer(fields)
 	table.freeze(fields.Grant)
@@ -196,6 +196,38 @@ local list = {
 		ProductId = 3738134937, -- created via Open Cloud 2026-12-01
 		TabletPotion = 9000,
 		Grant = {},
+	}),
+	offer({
+		Id = "Crystals5",
+		Tab = "Crystals",
+		Name = "5 Trait Crystals",
+		Currency = "Robux",
+		Price = 49, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
+		Grant = { TraitCrystals = 5 },
+	}),
+	offer({
+		Id = "Crystals25",
+		Tab = "Crystals",
+		Name = "25 Trait Crystals",
+		Currency = "Robux",
+		Price = 199, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
+		Grant = { TraitCrystals = 25 },
+	}),
+	offer({
+		Id = "Crystals100",
+		Tab = "Crystals",
+		Name = "100 Trait Crystals",
+		Currency = "Robux",
+		Price = 599, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
+		Grant = { TraitCrystals = 100 },
+	}),
+	offer({
+		Id = "Crystals300",
+		Tab = "Crystals",
+		Name = "300 Trait Crystals",
+		Currency = "Robux",
+		Price = 1499, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
+		Grant = { TraitCrystals = 300 },
 	}),
 	offer({
 		Id = "DrRestore",

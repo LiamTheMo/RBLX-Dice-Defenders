@@ -657,7 +657,7 @@ function View:_buildRight(pnl)
 	end
 	if nt > 0 then
 		-- Two rows of small tiles, three columns wide; more tiles scroll sideways. No words: the icons say what pays.
-		local tgap = if tight then 8 else 8
+		local tgap = 14 -- room for each cell's glow
 		local inset = if tight then 12 else 13 -- the scroll frame clips the tile rims and glow: keep them inside
 		local pc, pr = if tight then 2 else 3, if tight then 3 else 2 -- a page of 6: 2 wide x 3 tall on phones (bigger squares), else 3 x 2
 		local tw2 = math.floor((aw - 2 * inset - (pc - 1) * tgap) / pc)

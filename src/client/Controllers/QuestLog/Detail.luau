@@ -18,6 +18,7 @@ local Q = require(script.Parent.QuestSprites)
 local Achievements = require(script.Parent.Tabs.Achievements)
 local Mastery = require(script.Parent.Tabs.Mastery)
 
+local RewardCell = require(script.Parent.Parent.RewardCell)
 local make = UiKit.make
 local V2 = Vector2.new
 
@@ -26,7 +27,7 @@ local ACTION_H = 70 -- pinned CLAIM strip (quests only)
 local HERO_H = 84 -- the hero art's height; dropped when the panel is short
 local HERO_MIN = 430 -- panel height that still shows the hero
 local INS = 12 -- body side inset
-local BODY_H = { Quest = 376, Achievement = 444, Mastery = 448 }
+local BODY_H = { Quest = 400, Achievement = 444, Mastery = 448 }
 local ORANGE = Color3.fromRGB(255, 165, 40)
 
 local function put(inst, cx: number, cy: number)
@@ -149,6 +150,45 @@ function Detail.new(parent)
 	local coinIcon, coinText = rewardPair(quest, "Gold", HudSprites.Coin, Kit.CoinText)
 	local gemIcon, gemText = rewardPair(quest, "Gems", HudSprites.Gem, Color3.new(1, 1, 1))
 
+	-- Quest header (reference layout): purple art strip with "<Section> Quest" + reset timer, the name in gold; the objective card
+	-- holds the bullet text and the progress bar; the rewards panel is left aligned.
+	local qArt = make(
+		"Frame",
+		{ Name = "Art", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = quest.ZIndex + 1 },
+		quest
+	)
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, qArt)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(70, 34, 130), Kit.DetailFill),
+	}, qArt)
+	local qKind = label(
+		quest,
+		"Kind",
+		14,
+		{ TextColor3 = Kit.Gold, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.None }
+	)
+	local qTimer = Kit.timer(
+		quest,
+		{ Name = "Reset", AnchorPoint = V2(0, 0.5), Size = UDim2.fromOffset(120, 24), ZIndex = quest.ZIndex + 5 }
+	)
+	qTimer.Frame.BackgroundTransparency, qTimer.Frame.BackgroundColor3 = 0, Kit.PanelFill
+	make("UICorner", { CornerRadius = UDim.new(0, 999) }, qTimer.Frame)
+	local qPct = label(quest, "Percent", 15, { TextTruncate = Enum.TextTruncate.None })
+	local qBar = Kit.bar(quest, {
+		Name = "ProgressBar",
+		AnchorPoint = V2(0.5, 0.5),
+		ZIndex = quest.ZIndex + 5,
+		Size = UDim2.fromOffset(100, 20),
+	}, Kit.Yellow, 14)
+	local qRewLabel = label(quest, "RewardsLabel", 15, {
+		Text = "Rewards",
+		TextColor3 = Kit.Gold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.None,
+	})
+	local resetText = { Daily = nil, Weekly = nil }
+
 	-- Achievement kind --------------------------------------------------------------------------------------------
 	local ach = kind("Achievement")
 	ach.Visible = false
@@ -269,11 +309,11 @@ function Detail.new(parent)
 		put(title, W / 2, TITLE_H / 2 - 1)
 		titleRule.Position = UDim2.fromOffset(INS, TITLE_H)
 		titleRule.Size = UDim2.fromOffset(W - 2 * INS, 2)
-		local top = TITLE_H + 3
+		local top = if k == "Quest" then 4 else TITLE_H + 3
 		local viewH = H - top - stripH(k)
 		scroll.Position = UDim2.fromOffset(0, top)
 		scroll.Size = UDim2.fromOffset(W, math.max(10, viewH))
-		local bodyH = BODY_H[k or "Quest"] - (if hero then 0 else HERO_H)
+		local bodyH = BODY_H[k or "Quest"] - (if hero or k == "Quest" then 0 else HERO_H)
 		body.Position = UDim2.fromOffset(INS, 0)
 		body.Size = UDim2.fromOffset(W - 2 * INS, bodyH)
 		scroll.CanvasSize = UDim2.fromOffset(0, bodyH)
@@ -291,33 +331,47 @@ function Detail.new(parent)
 	local function showQuest(m)
 		local b = m.Body
 		local BW = body.Size.X.Offset
-		local cx = BW / 2
-		local dy = if hero then 0 else -HERO_H
-		put(qGlow, cx, 52)
-		put(qIcon, cx, 52)
-		qIcon.Size = UDim2.fromOffset(84, 84)
-		Kit.setIcon(qIcon, m.Icon)
-		toggleHero(hero, qGlow, qIcon)
+		toggleHero(false, qGlow, qIcon, qObjChip, qRewChip)
+		qArt.Position, qArt.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(BW, 118)
+		qKind.Text = (m.Section or "Story") .. " Quest"
+		local kw = Kit.measure(qKind.Text, 14) + 6
+		qKind.Size = UDim2.fromOffset(kw, 24)
+		qKind.AnchorPoint, qKind.Position = V2(0, 0.5), UDim2.fromOffset(14, 24)
+		local resets = if m.Section then resetText[m.Section] else nil
+		qTimer.Frame.Visible = resets ~= nil and resets ~= ""
+		if resets then
+			qTimer:Set("", resets)
+		end
+		qTimer.Frame.Position = UDim2.fromOffset(14 + kw + 8, 24)
 		qName.Text = m.Name or ""
-		qName.Size = UDim2.fromOffset(BW, 40)
-		put(qName, cx, 108 + dy)
-		qName.TextSize = Kit.fitSize(qName.Text, BW - 4, 30, 16)
-		local function section(boxInst, chipInst, y0: number, y1: number)
-			boxInst.Size = UDim2.fromOffset(BW, y1 - y0)
-			put(boxInst, cx, (y0 + y1) / 2 + dy)
-			put(chipInst, cx, y0 + dy)
-		end
-		section(qObjBox, qObjChip, 147, 200)
-		local side, gap = if hero then 88 else 76, if hero then 16 else 14 -- tall panel: 88; short panel (phones): 76, in a taller box
-		local rewY1 = 221 + side + (if hero then 34 else 30)
-		section(qRewBox, qRewChip, 221, rewY1) -- the progress box is gone: the list row already shows the bar
-		qObj.Text = b.Desc or ""
-		qObj.Size = UDim2.fromOffset(BW - 20, 36)
-		put(qObj, cx, 181 + dy) -- starts under the OBJECTIVE chip
-		qObj.TextSize = Kit.fitSize(qObj.Text, BW - 26, 16, 10) -- one line: the wrapped height is not measured until the next frame
-		while qObj.TextBounds.Y > qObj.AbsoluteSize.Y and qObj.TextSize > 11 do -- wrapped value must stay inside its box, clear of the chip
-			qObj.TextSize -= 1
-		end
+		qName.TextColor3 = Kit.Gold
+		qName.TextXAlignment = Enum.TextXAlignment.Left
+		qName.Size = UDim2.fromOffset(BW - 24, 40)
+		qName.AnchorPoint, qName.Position = V2(0, 0.5), UDim2.fromOffset(14, 70)
+		qName.TextSize = Kit.fitSize(qName.Text, BW - 28, 30, 16)
+		-- objective card
+		qObjBox.Size = UDim2.fromOffset(BW, 112)
+		put(qObjBox, BW / 2, 128 + 56)
+		qObj.Text = "\u{2022} " .. (b.Desc or "")
+		qObj.TextXAlignment = Enum.TextXAlignment.Left
+		qObj.Size = UDim2.fromOffset(BW - 28, 24)
+		qObj.AnchorPoint, qObj.Position = V2(0, 0.5), UDim2.fromOffset(14, 152)
+		qObj.TextSize = Kit.fitSize(qObj.Text, BW - 34, 15, 10)
+		local pct = QuestLogic.percent(b.Progress, b.Goal)
+		qPct.Text = QuestLogic.progressText(b.Progress, b.Goal) .. " (" .. math.floor(pct * 100 + 0.5) .. "%)"
+		qPct.Size = UDim2.fromOffset(BW - 28, 24)
+		put(qPct, BW / 2, 182)
+		qBar.Frame.Size = UDim2.fromOffset(BW - 28, 20)
+		put(qBar.Frame, BW / 2, 212)
+		qBar:Set(pct, "", Kit.Yellow)
+		-- rewards panel
+		local side, gap = if hero then 84 else 72, 14
+		local rewTop = 250
+		local rewY1 = rewTop + side + 52
+		qRewBox.Size = UDim2.fromOffset(BW, rewY1 - rewTop)
+		put(qRewBox, BW / 2, (rewTop + rewY1) / 2)
+		qRewLabel.Size = UDim2.fromOffset(BW - 28, 24)
+		qRewLabel.AnchorPoint, qRewLabel.Position = V2(0, 0.5), UDim2.fromOffset(14, rewTop + 22)
 		-- the rewards as the shared square cells, centred in the REWARDS box
 		for _, c in qCells do
 			c:Destroy()
@@ -326,21 +380,21 @@ function Detail.new(parent)
 		for _, v in { coinIcon, coinText, gemIcon, gemText } do
 			v.Visible = false
 		end
-		local specs = { { Name = "Gold", Text = "+" .. QuestLogic.short(b.Gold or 0), Icon = HudSprites.Coin, Color = Kit.GoldCol } }
+		local chips = { { Kind = "Coin", Text = "+" .. QuestLogic.short(b.Gold or 0) } }
 		if b.Gems ~= nil then
-			table.insert(specs, { Name = "Gems", Text = "+" .. QuestLogic.short(b.Gems), Icon = HudSprites.Gem, Color = Kit.GemCol })
+			table.insert(chips, { Kind = "Gem", Text = "+" .. QuestLogic.short(b.Gems) })
 		end
-		local rx = cx - (#specs * side + (#specs - 1) * gap) / 2
-		for i, spec in specs do
-			local cell, glow = Kit.rewardCell(body, spec, rx + (i - 1) * (side + gap), (221 + rewY1) / 2 + dy - side / 2 + 8, side, z0 + 4)
-			table.insert(qCells, cell)
-			table.insert(qCells, glow)
+		local holder = make(
+			"Frame",
+			{ Name = "RewardCells", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z0 + 4 },
+			body
+		)
+		table.insert(qCells, holder)
+		local rx = 18
+		for i, c in chips do
+			RewardCell.Build(holder, c, rx + (i - 1) * (side + gap), rewTop + 40, side, z0 + 4, i, true)
 		end
-		if hero then
-			placeAction(actions, panelW() / 2, ACTION_H / 2 - 8, 226, 52, 34)
-		else
-			placeAction(actions, panelW() / 2, actionH / 2, math.min(190, panelW() - 40), 36, 24)
-		end
+		placeAction(actions, panelW() / 2, actionH / 2, panelW() - 2 * INS, if hero then 46 else 38, 28)
 	end
 
 	local function showAchievement(m)
@@ -510,7 +564,8 @@ function Detail.new(parent)
 		current = model
 		local k = model and model.Kind
 		placeholder.Visible = model == nil
-		scroll.Visible, title.Visible, titleRule.Visible = model ~= nil, model ~= nil, model ~= nil
+		scroll.Visible, title.Visible, titleRule.Visible =
+			model ~= nil, k ~= "Quest" and model ~= nil, k ~= "Quest" and model ~= nil
 		quest.Visible, ach.Visible, mas.Visible = k == "Quest", k == "Achievement", k == "Mastery"
 		fitScroll()
 		if not model then
@@ -532,7 +587,19 @@ function Detail.new(parent)
 		local shown = a ~= nil and (k ~= "Mastery" or a.State == "Claim")
 		hit.Visible = shown
 		if shown then
-			Parts.setButton(visual, { Label = a.Label, Enabled = a.Enabled ~= false })
+			Parts.setButton(visual, {
+				Label = a.Label,
+				Enabled = a.Enabled ~= false,
+				Style = if a.State == "Claim" then "Green" else "Grey",
+			})
+		end
+	end
+	function api:SetResetText(daily: string?, weekly: string?)
+		resetText.Daily, resetText.Weekly = daily, weekly
+		local v = if current and current.Kind == "Quest" and current.Section then resetText[current.Section] else nil
+		if v and v ~= "" then
+			qTimer.Frame.Visible = true
+			qTimer:Set("", v)
 		end
 	end
 	function api:OnAction(cb)

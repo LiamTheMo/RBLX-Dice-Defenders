@@ -7,6 +7,31 @@ local Upgrade = require(script.Parent.Upgrade)
 
 local Traits = {}
 
+local RARITIES, WEIGHTS = TraitDefs.Rarities, TraitDefs.Weights
+
+-- The trait for roll values a (0..1: the rarity) and b (0..1: which of that rarity's traits).
+function Traits.Pick(a: number, b: number)
+	local total = 0
+	for _, r in RARITIES do
+		total += WEIGHTS[r]
+	end
+	local at, rarity = a * total, RARITIES[#RARITIES]
+	for _, r in RARITIES do
+		at -= WEIGHTS[r]
+		if at < 0 then
+			rarity = r
+			break
+		end
+	end
+	local pool = {}
+	for _, trait in TraitDefs.List do
+		if trait.Rarity == rarity then
+			table.insert(pool, trait)
+		end
+	end
+	return pool[math.min(#pool, math.floor(b * #pool) + 1)]
+end
+
 Traits.Shape = Upgrade.Shape -- the die id: 1..8 bytes
 
 -- Rerolls `id`'s trait. Returns (true, traitId) or (false, code): UnknownDie, NotOwned, NoCrystals, Overflow, BadAmount.
@@ -23,7 +48,7 @@ function Traits.Reroll(profile: any, id: any, rng: any): (boolean, string?)
 	if not ok then
 		return false, if left == "Insufficient" then "NoCrystals" else left
 	end
-	local trait = TraitDefs.Pick(rng:NextNumber(), rng:NextNumber())
+	local trait = Traits.Pick(rng:NextNumber(), rng:NextNumber())
 	profile.TraitCrystals, entry.Trait = left, trait.Id
 	return true, trait.Id
 end

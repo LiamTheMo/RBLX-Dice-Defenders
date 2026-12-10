@@ -31,6 +31,14 @@ local CURRENCY = {
 		},
 	},
 }
+local CRYSTAL = Color3.fromRGB(255, 120, 60) -- the HUD Trait Crystal counter's glow
+CURRENCY["Trait Crystals"] = { -- yellow / pink / orange, as the hotbar counter
+	Glow = CRYSTAL,
+	P = {
+		Fill = { Color3.fromRGB(70, 22, 58), Color3.fromRGB(150, 66, 40) },
+		Rim = { Color3.fromRGB(255, 70, 150), Color3.fromRGB(255, 232, 110) },
+	},
+}
 local UiKit = require(script.Parent.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
@@ -69,6 +77,7 @@ local ART = { -- product art per ShopLogic ART key
 	ChestOpenGems = ShopSprites.ChestOpenGems,
 	Coin = ICON.Gold, -- Gold packs: the HUD coin
 	Chest = Q.IconChest,
+	TraitCrystal = Sprites.TraitCrystal,
 	TabletCommon = BagSprites.MatTabletCommon, -- the real tablet icons (the Bag's)
 	TabletRare = BagSprites.MatTabletRare,
 	TabletEpic = BagSprites.MatTabletEpic,
@@ -82,8 +91,14 @@ local ART = { -- product art per ShopLogic ART key
 	RandomDieMythic = BagSprites.RandomDieMythic,
 	RandomDieSecret = BagSprites.RandomDieSecret,
 }
-local BULLET =
-	{ Gem = ICON.Gems, Coin = ICON.Gold, Potion = Q.Potion, RollPotion = BagSprites.PotionRoll, Chest = Q.IconChest }
+local BULLET = {
+	Gem = ICON.Gems,
+	Coin = ICON.Gold,
+	Potion = Q.Potion,
+	RollPotion = BagSprites.PotionRoll,
+	Chest = Q.IconChest,
+	Crystal = Sprites.TraitCrystal,
+}
 local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle1, -0.85, -0.6, 20 },
 	{ Q.Sparkle2, 0.85, -0.65, 20 },
@@ -600,7 +615,10 @@ function View:_drawPack(L, panel, item, w: number, h: number)
 	local btnH = L.btnH
 	local artCx, cy = w * 0.66, (h - btnH - 16) / 2 + 6
 	for _ = 1, 2 do
-		glow(panel, glowKey(item.Art, "GlowMythic"), artCx, cy, math.min(w * 0.5, 190), 25)
+		local g = glow(panel, glowKey(item.Art, "GlowMythic"), artCx, cy, math.min(w * 0.5, 190), 25)
+		if item.Art == "TraitCrystal" then
+			g.ImageColor3 = CRYSTAL
+		end
 	end
 	local u = 1.15
 	if item.Art == "Gems3" then
@@ -657,7 +675,10 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	local cy = h / 2
 	local gd = math.min(if pack then 150 else 190, 2 * (artCx - 6))
 	for _ = 1, 2 do
-		glow(panel, glowKey(item.Art, if pack then "GlowMythic" else "GlowLegendary"), artCx, cy, gd, 25)
+		local g = glow(panel, glowKey(item.Art, if pack then "GlowMythic" else "GlowLegendary"), artCx, cy, gd, 25)
+		if item.Art == "TraitCrystal" then
+			g.ImageColor3 = CRYSTAL
+		end
 	end
 	local aw, ah = (if pack then 108 else 133) * fx, if pack then 96 else 123
 	if item.Art == "Gems3" then -- three HUD gems: the big one over two tilted, darker ones

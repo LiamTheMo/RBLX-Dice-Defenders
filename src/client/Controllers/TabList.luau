@@ -203,7 +203,11 @@ local function setOpen(on: boolean)
 	arms[1].Rotation, arms[2].Rotation = -tilt, tilt
 	TweenService:Create(
 		toggle,
-		TweenInfo.new(if on then SLIDE_TIME else OUT_TIME, Enum.EasingStyle.Quad, if on then Enum.EasingDirection.Out else Enum.EasingDirection.In),
+		TweenInfo.new(
+			if on then SLIDE_TIME else OUT_TIME,
+			Enum.EasingStyle.Quad,
+			if on then Enum.EasingDirection.Out else Enum.EasingDirection.In
+		),
 		{ Position = UDim2.new(1, if on then LIST_X else EDGE_X, 0, TOP + ROW_H / 2) }
 	):Play() -- rides along on the left side of the list
 	if on then
@@ -257,16 +261,17 @@ function TabList.Start()
 		Size = UDim2.fromOffset(PANEL_W + MARGIN, PANEL_H),
 		Visible = false,
 	}, gui)
-	toggle = make("TextButton", { -- touch screens have no Tab key: just a thin chevron beside the list opens and closes it
-		Name = "Toggle",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, EDGE_X, 0, TOP + ROW_H / 2),
-		Size = UDim2.fromOffset(ARM_W + 12, ROW_H),
-		BackgroundTransparency = 1,
-		AutoButtonColor = false,
-		Text = "",
-		Visible = false,
-	}, gui)
+	toggle =
+		make("TextButton", { -- touch screens have no Tab key: just a thin chevron beside the list opens and closes it
+			Name = "Toggle",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, EDGE_X, 0, TOP + ROW_H / 2),
+			Size = UDim2.fromOffset(ARM_W + 12, ROW_H),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+			Visible = false,
+		}, gui)
 	local armLen = math.sqrt(ARM_W ^ 2 + (ARM_H / 2) ^ 2)
 	for i = 1, 2 do
 		arms[i] = make("Frame", { -- the pills' colour and transparency, no outline
@@ -329,6 +334,12 @@ function TabList.Start()
 			end
 		end)
 	)
+end
+
+function TabList.Toggle()
+	if gui then
+		setOpen(not open)
+	end
 end
 
 function TabList.Destroy()

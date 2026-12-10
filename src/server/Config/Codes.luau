@@ -7,6 +7,7 @@
 --             most 32 characters. Players may type it in any case.
 --   Gold      Gold granted once per player.
 --   Gems      optional Gems granted with it (one Rules/Rewards bundle).
+--   TraitCrystals optional Trait Crystals (the Trait Master's reroll currency) in the same bundle.
 --   Items     optional { [itemId] = count } of Config/Inventory items (tablets ...) in the same bundle.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
 --   ExpiresAt optional os.time() seconds (UTC): from then on it reads as Expired.
@@ -24,6 +25,7 @@ local List = table.freeze({
 		Gems = 1000,
 		Items = table.freeze({ TabletCommon = 10, TabletRare = 5, TabletEpic = 2, TabletLegendary = 1 }),
 	}),
+	code({ Id = "traits", Code = "TRAITS", Gold = 1, TraitCrystals = 25 }), -- a stand-in source until crystals have a real one
 })
 
 local FIELDS = {
@@ -31,6 +33,7 @@ local FIELDS = {
 	Code = "string",
 	Gold = "number",
 	Gems = "number",
+	TraitCrystals = "number",
 	Items = "table",
 	StartsAt = "number",
 	ExpiresAt = "number",

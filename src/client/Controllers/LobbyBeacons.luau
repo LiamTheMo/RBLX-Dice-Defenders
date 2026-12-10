@@ -10,8 +10,9 @@ local UiKit = require(script.Parent.UiKit)
 local LobbyBeacons = {}
 
 local ICON_STUDS, CAPTION_STUDS = 12, 3 -- world size: the hologram shrinks with distance like any object in the lobby
-local LIFT = 7 -- studs above the top of the place
-local STAND_ROLL = 32 -- studs in front of the Roll station (its stairs side; the walk-up trigger is 20)
+local FADE = { Roll = { 55, 85 }, Play = { 40, 70 } } -- studs from the player: fully faded at the first, fully shown at the second
+local SHOWN = 0.12 -- a touch of see-through: it is a hologram
+local STAND_ROLL = 20 -- studs in front of the Roll station: the flat top of its stairs (z 18..22 out), inside the walk-up trigger (22)
 local STAND_PLAY = 14 -- studs in front of the Play arch face (the walk-up box is 5 deep)
 local BOB_STUDS, BOB_SPEED = 1.2, 2
 
@@ -39,6 +40,7 @@ local function teleport(front: CFrame, distance: number)
 end
 
 local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick: () -> ())
+	local near, far = FADE[name][1], FADE[name][2]
 	local anchor = Instance.new("Part")
 	anchor.Name = "Beacon" .. name
 	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
@@ -61,7 +63,7 @@ local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Image = image,
-		ImageTransparency = 0.12, -- a touch of see-through: it is a hologram
+		ImageTransparency = SHOWN,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
 		Size = UDim2.fromScale(1, ICON_STUDS / (ICON_STUDS + CAPTION_STUDS)),
@@ -86,9 +88,20 @@ local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick
 	end)
 	icon.Activated:Connect(onClick)
 
+	local stroke = caption:FindFirstChildOfClass("UIStroke")
 	local phase = math.random() * 6
 	RunService.Heartbeat:Connect(function()
-		board.Enabled = lobbyPhase()
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		-- 0 right at the place (hidden), 1 from `far` studs out; no character yet: shown
+		local k = if root and root:IsA("BasePart")
+			then math.clamp((root.Position - anchorAt).Magnitude - near, 0, far - near) / (far - near)
+			else 1
+		icon.ImageTransparency = 1 - (1 - SHOWN) * k
+		caption.TextTransparency = 1 - k
+		stroke.Transparency = 1 - k
+		icon.Active = k > 0.05 -- a faded hologram does not eat clicks
+		board.Enabled = lobbyPhase() and k > 0.01
 		board.StudsOffsetWorldSpace = Vector3.yAxis * math.sin(os.clock() * BOB_SPEED + phase) * BOB_STUDS
 	end)
 end
@@ -104,16 +117,12 @@ function LobbyBeacons.Start()
 		end
 		local face = portal:FindFirstChild("PlayPortal_PortalBack", true)
 		if station:IsA("Model") and face and face:IsA("BasePart") then
-			local box, size = station:GetBoundingBox()
-			addBeacon(
-				"Roll",
-				Sprites.Beacon.Roll,
-				Vector3.new(station:GetPivot().X, box.Y + size.Y / 2 + LIFT, station:GetPivot().Z),
-				function()
-					teleport(station:GetPivot(), STAND_ROLL)
-				end
-			)
-			addBeacon("Play", Sprites.Beacon.Play, face.Position + Vector3.yAxis * (face.Size.Y / 2 + LIFT), function()
+			local die = station:FindFirstChild("RollingStation_Die", true) -- the hologram floats in the middle of the big die
+			local at = if die and die:IsA("BasePart") then die.Position else station:GetPivot().Position
+			addBeacon("Roll", Sprites.Beacon.Roll, at, function()
+				teleport(station:GetPivot(), STAND_ROLL)
+			end)
+			addBeacon("Play", Sprites.Beacon.Play, face.Position, function()
 				teleport(face.CFrame, STAND_PLAY)
 			end)
 		end

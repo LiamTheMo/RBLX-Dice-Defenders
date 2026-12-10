@@ -62,6 +62,10 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		DrRestore = { "Robux", 49 },
 		RollPot1 = { "Robux", 49 },
 		RollPot5 = { "Robux", 199 },
+		Crystals5 = { "Robux", 49 }, -- no developer product yet
+		Crystals25 = { "Robux", 199 },
+		Crystals100 = { "Robux", 599 },
+		Crystals300 = { "Robux", 1499 },
 	}
 	local created = {
 		Starter = 3738128753,
@@ -86,7 +90,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		RollPot1 = 3738129149,
 		RollPot5 = 3738129169,
 	}
-	expectEq(#ShopConfig.Offers, 21, "offer count")
+	expectEq(#ShopConfig.Offers, 25, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")

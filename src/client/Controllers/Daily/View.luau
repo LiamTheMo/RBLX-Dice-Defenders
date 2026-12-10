@@ -1,10 +1,10 @@
--- Daily menu view (daily-revised.png): two rows of day cards (1-4, 5-7), and the PROGRESS | CLAIM | timer bar, in the shell's slot.
+-- Daily menu view: two rows of day cards (1-4, 5-7) in the shell's slot; each card ends in a countdown pill, today's in a CLAIM button.
 -- Visual only: no NetClient. Design px under the shell's UIScale; the slot's Size offset and "Compact" attribute pick the numbers
 -- (one code path: Full = the mockup's 1068 x 582 content box, Compact = fixed-height strip and bar, the cards take the rest of the height).
--- View.new(slot) -> :SetDays(DailyLogic.days(Catalog.Daily.Days)) :SetLogin(Meta.Login) :SetTimer(prefix?, value?)
+-- View.new(slot) -> :SetDays(DailyLogic.days(Catalog.Daily.Days)) :SetLogin(Meta.Login) :SetTimes({[day] = seconds until it opens})
 --   :SetClaimState("Ready" | "Claimed" | "Soon") :SetSoon(on) (the loading card) :OnAction(cb()) (a CLAIM press while "Ready") :Destroy()
 -- Setters only store state; one deferred rebuild draws it (also on every slot size / Compact / scale change).
--- GUI paths under the slot: DailyRoot.Main.{Cards.Day1..Day7, Bar}, DailyRoot.Soon. Layers: cards 24, content 25-27.
+-- GUI paths under the slot: DailyRoot.Main.Cards.Day1..Day7, DailyRoot.Soon. Layers: cards 24, content 25-27.
 
 local Bag = require(script.Parent.Parent.Bag.BagSprites)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
@@ -62,7 +62,15 @@ local round = UiKit.round
 -- Currency cells keep their own colours (as in the Play menu); tablets and dice take their rarity colour.
 local TILE_COL = { Coins = Color3.fromRGB(255, 150, 20), Gems = Color3.fromRGB(150, 70, 255) }
 local POTION_COL = Color3.fromRGB(30, 214, 176) -- the Codes menu potion cell: teal, whatever the potion
-local NAME = { Coins = "Gold", Gems = "Gems", RollPotion = "Potion", TabletPotion = "Potion", RandomDie = "Dice", Die = "Dice", Crystals = "Crystals" }
+local NAME = {
+	Coins = "Gold",
+	Gems = "Gems",
+	RollPotion = "Potion",
+	TabletPotion = "Potion",
+	RandomDie = "Dice",
+	Die = "Dice",
+	Crystals = "Crystals",
+}
 
 local function rewardName(r): string
 	if r.Kind == "Potion" then
@@ -153,24 +161,23 @@ local function compute(W: number, H: number, compact: boolean)
 	local L = { W = W, H = H, compact = compact }
 	L.touch = math.ceil(44 / K) -- smallest button height that is >= 44 real px
 	if compact then
-		L.top, L.barH, L.g2, L.bottom = 0, 46, 4, 0
+		L.top, L.bottom, L.footH = 0, 0, 26
 		L.gap, L.inset = 4, 4
 	else
 		local k = math.min(1, H / 582)
-		L.top, L.barH, L.g2, L.bottom = 12 * k, 101 * k, 30 * k, 15 * k
+		L.top, L.bottom, L.footH = 12 * k, 15 * k, round(44 * k)
 		L.gap, L.inset = 9, 3
 	end
-	L.top, L.barH = round(L.top), round(L.barH)
+	L.top = round(L.top)
 	L.cardsY = L.top
-	L.cardH = round((H - L.cardsY - L.g2 - L.barH - L.bottom - L.gap) / 2) -- two rows: Days 1-4, then Days 5-7 (wider cards)
-	L.barY = L.cardsY + 2 * L.cardH + L.gap + round(L.g2)
+	L.cardH = round((H - L.cardsY - L.bottom - L.gap) / 2) -- two rows: Days 1-4, then Days 5-7 (wider cards)
 	L.tg = if compact then 8 else 14 -- the gap between the cells of a card
 	local pad = if compact then 8 else 20 -- card side padding around the cells
 	-- one cell size (and one line count) per row of cards: the height under the plate, or the tightest card's width, sets it; two lines
 	-- of cells are used when that makes them bigger
 	L.plateTop = math.max(if compact then 4 else 5, round(L.cardH * 0.04))
 	L.plateH = if compact then 22 else math.clamp(round(L.cardH * 0.19), 24, 36)
-	local th = L.cardH - L.plateTop - L.plateH - 14
+	local th = L.cardH - L.plateTop - L.plateH - 14 - L.footH
 	L.sideRow, L.linesRow = { th, th }, { 1, 1 }
 	for r = 1, 2 do
 		local s1, s2 = th, (th - L.tg) / 2
@@ -243,7 +250,7 @@ function View:_card(L, parent, day, state: string, x: number, y: number, w: numb
 
 	-- rewards: the Play menu's rewards cells (rarity cell + glow, amount top left, name bottom right), side by side under the plate
 	local areaTop = plateTop + ph + 6
-	local th = h - areaTop - 8
+	local th = h - areaTop - 8 - L.footH
 	local n = #day.Rewards
 	local tg = L.tg
 	local rowIx = if day.Day <= 4 then 1 else 2
@@ -256,14 +263,90 @@ function View:_card(L, parent, day, state: string, x: number, y: number, w: numb
 		local ln = math.floor((i - 1) / per)
 		local inLine = math.min(per, n - ln * per)
 		local lx = (w - (inLine * side + (inLine - 1) * tg)) / 2
-		self:_tile(card, r, lx + ((i - 1) % per) * (side + tg), y0 + ln * (side + tg), side, side, day.Day * 0.3 + i * 0.2)
+		self:_tile(
+			card,
+			r,
+			lx + ((i - 1) % per) * (side + tg),
+			y0 + ln * (side + tg),
+			side,
+			side,
+			day.Day * 0.3 + i * 0.2
+		)
+	end
+	self:_footer(L, card, day.Day, state, w)
+end
+
+-- Card foot: CLAIM while today is open, "Claimed" once taken, otherwise a pill counting down to the day (as the Quests timers).
+function View:_footer(L, card, dayNo: number, state: string, w: number)
+	local fh = L.footH
+	local fw = round(w - 2 * round(w * 0.11))
+	local fx, fy = round(w / 2), round(L.cardH - 8 - fh / 2)
+	if state == "Today" and self._claim == "Ready" then
+		local btn = Parts.button(card, {
+			Name = "Claim",
+			Style = "Green",
+			Label = "CLAIM",
+			TextSize = round(fh * 0.62),
+			Enabled = true,
+			Size = UDim2.fromOffset(fw, fh),
+		})
+		btn.AnchorPoint = Vector2.new(0.5, 0.5)
+		btn.Position = UDim2.fromOffset(fx, fy)
+		btn.ZIndex = 27
+		btn.Label.ZIndex = 28
+		table.insert(
+			self._connsBuild,
+			btn.Activated:Connect(function()
+				if self._claim == "Ready" and self._onAction then
+					self._onAction()
+				end
+			end)
+		)
+		return
+	end
+	local left = self._times and self._times[dayNo]
+	local claimed = state == "Claimed"
+	local pill = Chrome.strip(card, {
+		Name = "Timer",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(fx, fy),
+		Size = UDim2.fromOffset(fw, round(fh * 0.8)),
+		Radius = 999,
+		BackgroundColor3 = if claimed then Color3.fromRGB(34, 82, 26) else Color3.fromRGB(15, 15, 18),
+		ZIndex = 25,
+	})
+	if claimed then
+		txt(pill, "Label", "CLAIMED", round(fh * 0.5), fw / 2, round(fh * 0.4), fw - 12, 27)
+	elseif left then
+		local sw = round(fh * 0.5)
+		icon(pill, DailySprites.Stopwatch, 14 + sw / 2, round(fh * 0.4), sw, sw, 27, "Stopwatch")
+		local label = txt(
+			pill,
+			"Value",
+			DailyLogic.timerText(left),
+			round(fh * 0.5),
+			(fw + sw + 8) / 2,
+			round(fh * 0.4),
+			fw - sw - 28,
+			27,
+			{ fill = GOLD }
+		)
+		self._timerLabels[dayNo] = label
+	else
+		pill:Destroy()
 	end
 end
 
 function View:_tile(card, r, x: number, y: number, tw: number, th: number, phase: number)
 	local rec, tint = rewardRec(r)
-	local rarity = if r.Kind == "RandomDie" then r.Id elseif type(r.Id) == "string" then string.match(r.Id, "^Tablet(%a+)$") else nil
-	local col = TILE_COL[r.Kind] or (if r.Kind == "RollPotion" or r.Kind == "TabletPotion" then POTION_COL else nil) or Parts.RarityColor[rarity or "Common"] or Parts.RarityColor.Common
+	local rarity = if r.Kind == "RandomDie"
+		then r.Id
+		elseif type(r.Id) == "string" then string.match(r.Id, "^Tablet(%a+)$")
+		else nil
+	local col = TILE_COL[r.Kind]
+		or (if r.Kind == "RollPotion" or r.Kind == "TabletPotion" then POTION_COL else nil)
+		or Parts.RarityColor[rarity or "Common"]
+		or Parts.RarityColor.Common
 	local tile = Chrome.panel(card, {
 		Name = "Tile",
 		Position = UDim2.fromOffset(round(x), round(y)),
@@ -304,98 +387,6 @@ function View:_tile(card, r, x: number, y: number, tw: number, th: number, phase
 	icon(tile, rec, tw / 2, th * 0.48, side, side, 28, "Icon").ImageColor3 = tint or Color3.new(1, 1, 1)
 end
 
--- The bottom bar: calendar + PROGRESS + track | CLAIM | stopwatch + timer. Full segments sit at the mockup's offsets scaled with the bar width.
-function View:_bar(L, parent)
-	local c = L.compact
-	local bw, bh = L.W - 2 * L.inset, L.barH
-	local bar = Chrome.strip(parent, {
-		Name = "Bar",
-		Position = UDim2.fromOffset(L.inset, L.barY),
-		Size = UDim2.fromOffset(bw, bh),
-		Radius = 20,
-		BackgroundColor3 = Color3.fromRGB(27, 27, 29),
-		ZIndex = 24,
-	})
-	local u = if c then 1 else bw / 1062 -- Full positions are measured on the mockup's 1062 wide bar
-	local v = math.min(1, bh / 101)
-	local mid = bh / 2
-	-- left segment: calendar, PROGRESS title, track with "n / 7 DAYS"
-	icon(bar, DailySprites.Calendar, (if c then 40 else 66) * u, mid, 60 * v, 66 * v, 26, "Calendar")
-	local streak = if self._login then self._login.Streak else 0
-	local px = (if c then 70 else 113) * u
-	local pw = if c then math.clamp(bw * 0.2, 110, 150) else 202 * u
-	local pcx = px + pw / 2
-	txt(bar, "ProgressTitle", "PROGRESS", round(31 * v), pcx - 8, bh * 0.25 - 3, pw, 27)
-	local th = math.max(round(40 * v), 26)
-	local track, fill = Chrome.track(bar, {
-		Name = "Track",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(round(pcx), round(bh * 0.63)),
-		Size = UDim2.fromOffset(round(pw), th),
-		ZIndex = 25,
-	}, Color3.fromRGB(254, 172, 28))
-	-- inset pill fill: never narrower than it is tall, so a short fill is a round pill, not a squashed ellipse
-	local fh, inner = th - 8, round(pw) - 8
-	fill.Position = UDim2.fromOffset(4, 4)
-	fill.Size = UDim2.fromOffset(if streak > 0 then math.max(fh, round(inner * math.clamp(streak / DailyLogic.DAYS, 0, 1))) else 0, fh)
-	txt(track, "ProgressText", DailyLogic.progressText(streak), round(28 * v), pw / 2, th / 2, pw - 8, 28)
-	local div1 = px + pw + (if c then 10 else 33 * u)
-	local div2 = bw - (if c then math.clamp(bw * 0.27, 170, 270) else 340 * u)
-	for i, x in { div1, div2 } do
-		Chrome.divider(bar, {
-			Name = "Divider" .. i,
-			BackgroundColor3 = GOLD,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(round(x), round(mid)),
-			Size = UDim2.fromOffset(3, round(bh * 0.64)),
-			ZIndex = 25,
-		})
-	end
-	-- the CLAIM button fills the middle segment (>= 44 real px tall)
-	if self._claim ~= "Soon" then
-		local ready = self._claim == "Ready"
-		local cw = math.min(div2 - div1 - 2 * (if c then 14 else 40 * u), if c then 160 else 258)
-		local btn = Parts.button(bar, {
-			Name = "Claim",
-			Style = if ready then "Green" else "Grey",
-			Label = if ready then "CLAIM" else "CLAIMED",
-			TextSize = round(52 * v),
-			Enabled = ready,
-			Size = UDim2.fromOffset(round(cw), if c then math.min(math.ceil(30 / K), bh - 10) else math.min(math.max(round(63 * v), L.touch), bh - 8)),
-		})
-		btn.AnchorPoint = Vector2.new(0.5, 0.5)
-		btn.Position = UDim2.fromOffset(round((div1 + div2) / 2), round(mid))
-		btn.ZIndex = 26
-		btn.Label.ZIndex = 27
-		table.insert(
-			self._connsBuild,
-			btn.Activated:Connect(function()
-				if self._claim == "Ready" and self._onAction then
-					self._onAction()
-				end
-			end)
-		)
-	end
-	-- timer: stopwatch + two lines, hidden while a day can be claimed
-	self._timerLive = nil
-	if self._timer then
-		local prefix, value = self._timer[1], self._timer[2]
-		local tl, tr = div2 + (if c then 8 else 60 * u), bw - 14
-		local sw = (if c then 36 else 50) * v
-		icon(bar, DailySprites.Stopwatch, tl + sw / 2, mid, sw, sw * 1.05, 26, "Stopwatch")
-		local textW = tr - (tl + sw + 8)
-		local tx = tl + sw + 8 + textW / 2
-		txt(bar, "TimerPrefix", prefix, round(28 * v), tx, mid - bh * 0.17, textW, 27)
-		local vsize = round(40 * v)
-		self._timerLive = {
-			Label = txt(bar, "TimerValue", value, vsize, tx, mid + bh * 0.17, textW, 27, { fill = GOLD }),
-			Fit = function(s: string): number
-				return Parts.fitSize(s, textW, math.max(vsize, minText()), minText())
-			end,
-		}
-	end
-end
-
 function View:_drawSoon(L)
 	local W, H = L.W, L.H
 	local w, h = math.min(if L.compact then 340 else 520, W - 20), math.min(if L.compact then 150 else 240, H - 10)
@@ -431,6 +422,7 @@ function View:_build()
 		conn:Disconnect()
 	end
 	table.clear(self._connsBuild)
+	table.clear(self._timerLabels)
 	for _, parent in { self._main, self._soon } do
 		for _, ch in parent:GetChildren() do
 			ch:Destroy()
@@ -456,7 +448,6 @@ function View:_build()
 				self:_card(L, cards, day, DailyLogic.cardState(day.Day, self._login), x, y, w)
 			end
 		end
-		self:_bar(L, self._main)
 	end
 	Chrome.restroke(self._root, K)
 end
@@ -465,7 +456,7 @@ end
 
 function View.new(slot)
 	local self = setmetatable({}, View)
-	self._conns, self._connsBuild, self._days = {}, {}, {}
+	self._conns, self._connsBuild, self._days, self._timerLabels = {}, {}, {}, {}
 	self._login, self._claim, self._soonOn = nil, "Soon", true
 	local z = slot.ZIndex + 1
 	local root = make(
@@ -534,20 +525,27 @@ function View:SetLogin(login)
 	self._rebuild()
 end
 
--- prefix / value nil hides the timer.
--- Same prefix while shown: only the value text changes, so it is updated in place (no rebuild per tick).
-function View:SetTimer(prefix: string?, value: string?)
-	local was = self._timer
-	self._timer = if prefix and value then { prefix, value } else nil
-	local live = self._timerLive
-	if was and self._timer and was[1] == prefix and live and live.Label.Parent then
-		local l = live.Label
-		local size = live.Fit(value :: string)
-		l.Text, l.TextSize = value :: string, size
-		l.Size = UDim2.fromOffset(
-			math.min(l.Size.X.Offset, math.ceil(Parts.measure(value :: string, size)) + 6),
-			math.ceil(size * 1.05)
-		)
+-- times = { [day] = seconds until that day opens } (days already open or claimed absent). A countdown that only changes its
+-- value is updated in place; one that appears or ends rebuilds.
+function View:SetTimes(times)
+	local function sig(t): string
+		local keys = {}
+		for day, secs in t or {} do
+			if secs > 0 then
+				table.insert(keys, day)
+			end
+		end
+		table.sort(keys)
+		return table.concat(keys, ",")
+	end
+	local same = sig(self._times) == sig(times)
+	self._times = times
+	if same then
+		for day, label in self._timerLabels do
+			if label.Parent and times[day] then
+				label.Text = DailyLogic.timerText(times[day])
+			end
+		end
 		return
 	end
 	self._rebuild()

@@ -45,6 +45,7 @@ function Shop.new(parent, deps)
 		name = "Shop",
 		free = true,
 		banner = { text = "SHOP" },
+		rainbow = true,
 	})
 	local view = View.new(shell.Slots.Content)
 

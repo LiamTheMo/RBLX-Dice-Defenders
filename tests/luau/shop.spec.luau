@@ -86,7 +86,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(order, "|"),
-		"STARTER PACK|MYTHIC BUNDLE|GAMEPASSES|GEMS|GOLD|DICE TABLETS|BOOSTS",
+		"STARTER PACK|MYTHIC BUNDLE|GAMEPASSES|GEMS|GOLD|DICE TABLETS|BOOSTS|TRAIT CRYSTALS",
 		"one page, in order"
 	)
 	local hero = (section(s, "STARTER PACK").Items :: { any })[1]

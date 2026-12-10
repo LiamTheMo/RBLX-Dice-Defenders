@@ -196,6 +196,7 @@ function Parts.interact(btn, extra)
 	btn.AutoButtonColor = false
 	btn.SelectionImageObject = rim
 	local scale = make("UIScale", {}, btn)
+	UiKit.growFromCentre(scale)
 	return UiKit.wire(btn, function(state)
 		scale.Scale = if state == "Pressed" then 0.96 elseif state == "Hover" then 1.03 else 1
 		if extra then
@@ -266,7 +267,11 @@ local function paintButton(btn, style: string)
 	local face = btn:FindFirstChild("Face")
 	if not face then
 		btn.Image = ""
-		face = make("Frame", { Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, btn)
+		face = make(
+			"Frame",
+			{ Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) },
+			btn
+		)
 		face.ZIndex = math.max(0, (btn:FindFirstChild("Label") and btn.Label.ZIndex or btn.ZIndex) - 1)
 		make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, face)
 		make("UIGradient", { Rotation = 90 }, face)
@@ -756,7 +761,9 @@ local GRID_FADE = 14 -- edge fade (design px)
 local MIN_CARD_W = 96
 -- Per-tab grid from the references (ink px): columns, rows (card height follows the slot), gaps, side margin.
 -- aspect (w/h) only drives the Compact tier. Dice 5x2 (also the Cosmetics cards), Items 5x3 (also the Materials cells).
-local function cellLook(k: string): boolean -- the Dice tab's cell look (rarity cell, glow, name bottom right) on these tabs
+local function cellLook(
+	k: string
+): boolean -- the Dice tab's cell look (rarity cell, glow, name bottom right) on these tabs
 	return k == "Dice" or k == "Items" or k == "Cosmetics"
 end
 local GRIDS = {
@@ -957,7 +964,14 @@ function Parts.Grid(parent)
 			}, "Frame")
 			sel.ZIndex = card.ZIndex + 8
 			make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, sel)
-			make("UIStroke", { Color = if cellLook(kind) then WHITE else Color3.fromRGB(252, 205, 10), Thickness = if cellLook(kind) then 5 else t }, sel)
+			make(
+				"UIStroke",
+				{
+					Color = if cellLook(kind) then WHITE else Color3.fromRGB(252, 205, 10),
+					Thickness = if cellLook(kind) then 5 else t,
+				},
+				sel
+			)
 		end
 		local function place(inst, y, pw, ph, anchorY)
 			inst.AnchorPoint = Vector2.new(0.5, anchorY or 0)
@@ -968,15 +982,17 @@ function Parts.Grid(parent)
 		local diceCell = cellLook(kind) and not item.Locked and not (compactNow and kind ~= "Dice")
 		if diceCell then
 			-- the die's level top left (as on the hotbar) and, when equipped, the green tick top right
-			local lv = if kind ~= "Dice" then nil else Parts.text(card, {
-				Name = "DieLevel",
-				Text = `Lvl <font color="#FFC72E">{item.Level or 1}</font>`,
-				RichText = true,
-				TextSize = px(tsize(24, 16)),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(cellM / 2 + px(9), cellM / 2 + px(4) - 1),
-				Size = UDim2.fromOffset(math.floor(w * 0.6), px(28)),
-			})
+			local lv = if kind ~= "Dice"
+				then nil
+				else Parts.text(card, {
+					Name = "DieLevel",
+					Text = `Lvl <font color="#FFC72E">{item.Level or 1}</font>`,
+					RichText = true,
+					TextSize = px(tsize(24, 16)),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Position = UDim2.fromOffset(cellM / 2 + px(9), cellM / 2 + px(4) - 1),
+					Size = UDim2.fromOffset(math.floor(w * 0.6), px(28)),
+				})
 			if lv then
 				lv.ZIndex = card.ZIndex + 3
 			end
@@ -1202,7 +1218,8 @@ function Parts.Grid(parent)
 		local W, H = parent.Size.X.Offset, parent.Size.Y.Offset
 		local side = if compact then 6 else g.side
 		local phoneCells = cellLook(kind) and parent:GetAttribute("Compact") == true -- phone panel: 3 square columns, tighter gaps
-		local gx, gy = if compact then 6 elseif phoneCells then 10 else g.gx, if compact then 6 elseif phoneCells then 10 else g.gy
+		local gx, gy =
+			if compact then 6 elseif phoneCells then 10 else g.gx, if compact then 6 elseif phoneCells then 10 else g.gy
 		local m = if compact then 0 else CARD_M -- visible card + margin = cell
 		cellM = m
 		-- Every tab reserves the scrollbar column the same way: Full centres the card ink in [FULL_L, W - FULL_R]
@@ -1210,7 +1227,10 @@ function Parts.Grid(parent)
 		local lead = if compact then 7 else 0 -- phones: extra left margin keeps the selected column-1 halo off the panel rim
 		local fl = if cellLook(kind) then FULL_L + 13 else FULL_L -- dice: the selection box sits ~9 px outside a cell, keep it clear of the slot edge
 		local inner = if compact then W - 2 * side - 21 - lead else W - fl - FULL_R
-		local cols = math.min(if phoneCells then 3 else g.cols, math.max(1, math.floor((inner + gx) / ((if phoneCells then 80 else MIN_CARD_W) + gx))))
+		local cols = math.min(
+			if phoneCells then 3 else g.cols,
+			math.max(1, math.floor((inner + gx) / ((if phoneCells then 80 else MIN_CARD_W) + gx)))
+		)
 		cardW = math.min(if compact then 190 else g.maxW or 190, math.floor((inner - (cols - 1) * gx) / cols))
 		local pt = if compact then 10 else TOP + (if cellLook(kind) then 6 else 0) -- compact: 10 px for the selected glow (the thin toolbar sits above the grid slot)
 		local rows, c0, capped
@@ -2369,7 +2389,12 @@ function Parts.Detail(parent)
 				header,
 				model.Rarity,
 				model.Header,
-				{ Name = "HeaderPill", InkW = if c then math.min(217, math.ceil(measure(model.Header, 15)) + 40) else 217, InkH = if c then 24 else 32, TextSize = if c then 15 else 24 }
+				{
+					Name = "HeaderPill",
+					InkW = if c then math.min(217, math.ceil(measure(model.Header, 15)) + 40) else 217,
+					InkH = if c then 24 else 32,
+					TextSize = if c then 15 else 24,
+				}
 			)
 			hp.AnchorPoint, hp.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		end

@@ -59,6 +59,40 @@ function UiKit.label(props: { [string]: any }, parent: Instance, maxSize: number
 	return text
 end
 
+-- Hover / press UIScale grows its object about the AnchorPoint, so a top-left anchored button swells to the bottom right.
+-- Keeps the object's centre fixed instead: shifts Position by (0.5 - anchor) * size * (scale - 1). Needs a pixel Size and a
+-- free Position (layout children are skipped; give those a centred AnchorPoint themselves).
+function UiKit.growFromCentre(scale: UIScale)
+	local obj = scale.Parent
+	if not (obj and obj:IsA("GuiObject")) then
+		return
+	end
+	local base
+	scale:GetPropertyChangedSignal("Scale"):Connect(function()
+		local anchor, size = obj.AnchorPoint, obj.Size
+		if
+			(anchor.X == 0.5 and anchor.Y == 0.5)
+			or size.X.Scale ~= 0
+			or size.Y.Scale ~= 0
+			or (obj.Parent and obj.Parent:FindFirstChildWhichIsA("UIGridStyleLayout"))
+		then
+			return
+		end
+		if scale.Scale == 1 then
+			if base and obj.Position == base.moved then
+				obj.Position = base.rest
+			end
+			base = nil
+			return
+		end
+		base = base or { rest = obj.Position }
+		local k = scale.Scale - 1
+		base.moved = base.rest
+			+ UDim2.fromOffset((0.5 - anchor.X) * size.X.Offset * k * -1, (0.5 - anchor.Y) * size.Y.Offset * k * -1)
+		obj.Position = base.moved
+	end)
+end
+
 function UiKit.button(props: { [string]: any }, parent: Instance, color: Color3, onClick: () -> ()): any
 	props.BackgroundColor3 = color
 	props.BorderSizePixel = 0
@@ -77,6 +111,7 @@ function UiKit.button(props: { [string]: any }, parent: Instance, color: Color3,
 		PaddingBottom = UDim.new(0, 4),
 	}, btn)
 	local scale = UiKit.make("UIScale", { Scale = 1 }, btn)
+	UiKit.growFromCentre(scale)
 	local hover = false
 	btn.MouseEnter:Connect(function()
 		hover = true

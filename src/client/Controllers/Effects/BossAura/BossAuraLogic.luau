@@ -5,7 +5,7 @@ local Logic = {}
 export type Tier = "Full" | "Low" | "Reduced"
 Logic.LIVE_FULL, Logic.LIVE_LOW, Logic.EMITTERS = 150, 75, 8 -- W-028: special bosses are rare; emitters = layers + streams
 Logic.STREAMS_FULL, Logic.STREAMS_LOW = 4, 2 -- smoke streams (ribbon bodies) per boss
-Logic.TRAILS_FULL, Logic.TRAILS_LOW = 3, 1 -- thin bright core Trails on the first streams
+Logic.RIBBONS_FULL, Logic.RIBBONS_LOW = 5, 3 -- r31: thin ribbons; each is a bright CORE Trail + a softer wider GLOW Trail (2 Trails per ribbon)
 
 -- Piecewise-linear sample of { { t, v } } keys (clamped at both ends).
 function Logic.Sample(keys: { { number } }, t: number): number
@@ -63,7 +63,7 @@ end
 -- Live estimate of a whole boss: layers plus its smoke streams (nominal, ignores the 72% active share of a stream).
 function Logic.BossBudget(def: any, tier: Tier): number
 	local streams = {}
-	for i = 1, Logic.StreamCount(tier) do
+	for i = 1, math.min(Logic.StreamCount(tier), #def.streams) do
 		streams[i] = def.streams[i]
 	end
 	return Logic.Budget(def.layers, tier) + Logic.Budget(streams, tier)
@@ -73,8 +73,29 @@ function Logic.StreamCount(tier: Tier): number
 	return if tier == "Full" then Logic.STREAMS_FULL else Logic.STREAMS_LOW
 end
 
-function Logic.TrailCount(tier: Tier): number
-	return if tier == "Full" then Logic.TRAILS_FULL else Logic.TRAILS_LOW
+function Logic.RibbonCount(tier: Tier): number
+	return if tier == "Full" then Logic.RIBBONS_FULL else Logic.RIBBONS_LOW
+end
+
+-- r31: a mist stream rides the ribbon path but stays on the floor (0.05-0.25 of the body height, below the knees), so smoke never stacks up the body.
+function Logic.StreamPose(
+	i: number,
+	n: number,
+	t: number,
+	k: number,
+	feetDrop: number,
+	height: number
+): (Vector3, boolean, number)
+	local o, active, e = Logic.RibbonPose(i, n, t, k, feetDrop, height)
+	return Vector3.new(o.X, -feetDrop + k * height * (0.05 + 0.2 * ((i * 3) % 4) / 3), o.Z), active, e
+end
+
+-- Size factor 0.5..1 for a sprite layer with a `near` distance: full size from `near` studs out, half size at the boss itself.
+function Logic.CloseShrink(dist: number, near: number): number
+	if near <= 0 then
+		return 1
+	end
+	return math.clamp(dist / near, 0.5, 1)
 end
 
 -- Deterministic pseudo-random in [0,1) from (ribbon, cycle, salt): a ribbon picks a fresh start angle / height / radius every cycle.
@@ -83,32 +104,66 @@ local function hash(i: number, c: number, salt: number): number
 	return x - math.floor(x)
 end
 
-Logic.RIBBON_ACTIVE = 0.72 -- fraction of a cycle a ribbon is drawn (it is switched off while it jumps to its next start)
+Logic.RIBBON_ACTIVE = 0.85 -- fraction of a cycle a ribbon is drawn (it is switched off while it jumps to its next start)
 
--- Thin curling wisp i of n at time t relative to the torso. Each cycle (2-2.6 s) the head starts at a random angle and height, sweeps a PARTIAL arc
--- (86-137 degrees, never a belt), rises 1.5-3 studs and swells in radius (3-3.8 studs + a bulge) while it goes. Returns offset, active, e (0..1
--- progress along the arc). While active the path is continuous; the caller disables the Trail when not active so the jump to the next start draws nothing.
+-- r37 crescent style (CK, CJ; GK keeps the ring-like path): per-ribbon radius 2.4-4.2, rise 0.8-2.4 studs, orbit plane tilted 15-35 degrees so
+-- from above the ribbons cross as arcs, not concentric hoops. 4 of every 5 ribbons ride above chest height (0.6-0.95 of the body height).
+function Logic.CrescentPose(
+	i: number,
+	c: number,
+	k: number,
+	feetDrop: number,
+	height: number,
+	ang: number,
+	e: number
+): Vector3
+	local r = k * (2.4 + 1.8 * ((i * 2) % 5) / 4) + 0.25 * k * math.sin(math.pi * e)
+	local rise = k * (0.8 + 1.6 * hash(i, c, 4))
+	local lifted = i % 5 ~= 2
+	local frac = if lifted then 0.6 + 0.35 * hash(i, c, 5) else 0.3 + 0.2 * hash(i, c, 5)
+	local tilt = math.rad(15 + 20 * hash(i, c, 6)) * (if i % 2 == 0 then -1 else 1)
+	local phi = hash(i, c, 7) * 2 * math.pi
+	local x, z = r * math.cos(ang), r * math.sin(ang)
+	local w = -math.sin(phi) * x + math.cos(phi) * z -- component across the tilt axis
+	local y = -feetDrop + frac * height * k - 0.5 * rise + rise * e + w * math.sin(tilt)
+	local sc = (0.55 + 0.35 * hash(i, c, 8)) * math.cos(tilt) -- squashed across the axis: an ellipse from above, so arcs are crescents, not circles
+	return Vector3.new(
+		x + w * (1 - sc) * math.sin(phi),
+		math.max(y, -feetDrop + 0.9 * k),
+		z - w * (1 - sc) * math.cos(phi)
+	)
+end
+
+-- Curling wisp i of n at time t relative to the torso. Each cycle (1.1-1.3 s) the head starts at a random angle and sweeps a PARTIAL arc
+-- (172-206 degrees, never a belt) at 2.7-3.8 rad/s, so inside one Trail lifetime (~1 s) it turns >= 100 degrees even while the boss walks
+-- (r29: the old 65-135 deg/s plus the boss drift left the world-space trail a shallow ~50-90 degree bow, which read as a straight beam).
+-- Radius 2.6-3.5 studs (+ a small bulge), chest height (0.4-0.7 of the body height), rising at most 1.5 studs over the arc.
+-- Returns offset, active, e (0..1 progress along the arc). While active the path is continuous; the caller disables the Trail when not active.
 function Logic.RibbonPose(
 	i: number,
 	n: number,
 	t: number,
 	k: number,
 	feetDrop: number,
-	height: number
+	height: number,
+	crescent: boolean?
 ): (Vector3, boolean, number)
-	local period = 2 + 0.15 * ((i * 3) % 5)
+	local period = 1.1 + 0.05 * (((i * 3) % 5) + if i == 5 then 1 else 0)
 	local s = t / period + (i - 1) / n
 	local c = math.floor(s)
 	local u = s - c
 	local e = math.min(u / Logic.RIBBON_ACTIVE, 1)
-	local sweep = 1.5 + 0.9 * hash(i, c, 2)
+	local sweep = if crescent then 2.0 + 1.1 * hash(i, c, 2) else 3.0 + 0.6 * hash(i, c, 2) -- 172-206 degrees (crescent: 115-178)
 	local dir = if i % 2 == 0 then -1 else 1
 	local ang = hash(i, c, 1) * 2 * math.pi + dir * sweep * e
-	local r = k * (3 + 0.8 * hash(i, c, 3)) + 0.4 * k * math.sin(math.pi * e)
-	local rise = k * (1.5 + 1.5 * hash(i, c, 4))
-	local lo, hi = -feetDrop + 0.6 * k, height * k * 0.85 - feetDrop
-	local band = (i - 1 + hash(i, c, 5)) / n -- every ribbon owns a height band, so together they cover feet to above the head
-	local y = lo + (hi - lo - rise) * band + rise * e
+	local r = k * (2.6 + 0.7 * hash(i, c, 3)) + 0.2 * k * math.sin(math.pi * e)
+	local rise = k * (0.8 + 0.7 * hash(i, c, 4))
+	local lo, hi = 0.4 * height * k, 0.7 * height * k - rise -- chest band above the ground
+	local band = (i - 1 + hash(i, c, 5)) / n -- the ribbons spread over the chest band
+	local y = -feetDrop + lo + (hi - lo) * band + rise * e
+	if crescent then
+		return Logic.CrescentPose(i, c, k, feetDrop, height, ang, e), u < Logic.RIBBON_ACTIVE, e
+	end
 	return Vector3.new(r * math.cos(ang), y, r * math.sin(ang)), u < Logic.RIBBON_ACTIVE, e
 end
 

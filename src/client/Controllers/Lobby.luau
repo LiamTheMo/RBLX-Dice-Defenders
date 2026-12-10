@@ -21,6 +21,9 @@ local Daily = require(script.Parent.Daily.Daily)
 local Shop = require(script.Parent.Shop.Shop)
 local Settings = require(script.Parent.Settings.Settings)
 local Codes = require(script.Parent.Codes.Codes)
+local Trait = require(script.Parent.Trait.Trait)
+local Profile = require(script.Parent.Profile.Profile)
+local Guide = require(script.Parent.Guide.Guide)
 local Results = require(script.Parent.Results.Results)
 local TutorialView = require(script.Parent.TutorialView)
 local RatingLogic = require(script.Parent.RatingLogic)
@@ -31,17 +34,10 @@ local RewardFx = require(script.Parent.RewardFx)
 local UiSounds = require(script.Parent.UiSounds)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
-local make, panel, label, button = UiKit.make, UiKit.panel, UiKit.label, UiKit.button
-local WHITE = UiKit.WHITE
+local make, label = UiKit.make, UiKit.label
 -- Panel / toast skin matching the HUD: dark-brown fill, copper outline, white text with a dark outline.
-local BROWN = Color3.fromRGB(58, 30, 23)
-local COPPER = Color3.fromRGB(224, 135, 90)
-local ROW_BROWN = Color3.fromRGB(86, 46, 34)
-local ROW_EDGE = Color3.fromRGB(128, 70, 46) -- dark copper row outline
-local CREAM = Color3.fromRGB(242, 226, 205)
 local TEXT_STROKE = Color3.fromRGB(9, 14, 24)
 
-local ROW = 48 -- touch row / button height in px (>= 44)
 local TOAST_NAMES = {
 	Start = true,
 	EquipDeck = true,
@@ -102,6 +98,9 @@ local MENUS = {
 	{ Name = "Daily", Key = "Daily" },
 	{ Name = "Settings", Key = "Settings" },
 	{ Name = "Codes", Key = "Codes" },
+	{ Name = "Profile", Key = "Profile" },
+	{ Name = "Guide", Key = "Guide" },
+	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
 }
 
 local function closeMenus()
@@ -144,40 +143,6 @@ local function toast(text: string)
 	end)
 end
 
-local function clear(body)
-	for _, child in body:GetChildren() do
-		if not child:IsA("UIListLayout") then
-			child:Destroy()
-		end
-	end
-end
-
-local function row(body, order: number, height: number?)
-	local r = panel({
-		Size = UDim2.new(1, -8, 0, height or ROW),
-		LayoutOrder = order,
-		BackgroundColor3 = ROW_BROWN,
-	}, body)
-	r:FindFirstChildOfClass("UIStroke").Color = ROW_EDGE
-	return r
-end
-
-local function text(parent, str: string, size: UDim2, pos: UDim2?, maxSize: number, color: Color3?)
-	return label({
-		Text = str,
-		Size = size,
-		Position = pos or UDim2.new(),
-		TextColor3 = color or WHITE,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, parent, maxSize)
-end
-
-local function skin(frame)
-	frame.BackgroundColor3 = BROWN
-	frame:FindFirstChildOfClass("UIStroke").Color = COPPER
-	return frame
-end
-
 local function outline(lbl)
 	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, lbl)
 end
@@ -205,76 +170,6 @@ local function showPanel(name: string?, tab: number?)
 	ui.Hud.Visible = name == nil
 	if ui.RenderTutorial then
 		ui.RenderTutorial(anyMenuOpen())
-	end
-end
-
--- A panel with a header (title + Close) and a scrolling body.
-local function newPanel(name: string)
-	local frame = skin(panel({
-		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -24, 1, -24),
-		Visible = false,
-	}, ui.Root))
-	make("UISizeConstraint", { MaxSize = Vector2.new(720, 600) }, frame)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 8),
-		PaddingRight = UDim.new(0, 8),
-		PaddingTop = UDim.new(0, 8),
-		PaddingBottom = UDim.new(0, 8),
-	}, frame)
-	outline(
-		label({ Text = name, Size = UDim2.new(1, -110, 0, ROW), TextXAlignment = Enum.TextXAlignment.Left }, frame, 32)
-	)
-	local close = button(
-		{
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromOffset(100, ROW),
-			Text = "Close",
-		},
-		frame,
-		CREAM,
-		function()
-			showPanel(nil)
-		end
-	)
-	close.Name = "Close"
-	close.BackgroundColor3 = COPPER
-	close.TextColor3 = WHITE
-	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, close)
-	local body = make("ScrollingFrame", {
-		Name = "Body",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, ROW + 8),
-		Size = UDim2.new(1, 0, 1, -(ROW + 8)),
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = COPPER,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-	}, frame)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, body)
-	ui.Panels[name] = { Frame = frame, Body = body }
-	return body
-end
-
-local function renderProfile(snap)
-	local body = ui.Panels.Profile.Body
-	clear(body)
-	snap = snap or {}
-	local meta = NetClient.LastMeta or {}
-	local lines = {
-		"Gold: " .. tostring(snap.Gold or 0),
-		"XP: " .. tostring(meta.Xp or 0),
-		"Best wave: " .. tostring(snap.BestWave or 0),
-		"Runs played: " .. tostring(snap.RunsPlayed or 0),
-		"Trial cleared: " .. (snap.TrialCleared and "Yes" or "No"),
-	}
-	for i, line in lines do
-		text(row(body, i), line, UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), 26)
 	end
 end
 
@@ -307,7 +202,6 @@ local function renderState(snap)
 		return
 	end
 	lobbyActive = true
-	renderProfile(snap)
 	ui.LobbyHud:SetGold(snap.Gold)
 	ui.Results:Render(snap)
 end
@@ -337,7 +231,6 @@ local function renderMeta()
 		ui.LobbyHud:SetRating(meta.Rating)
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests))
 	end
-	renderProfile(NetClient.Last)
 	if NetClient.Last then
 		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
 	end
@@ -399,7 +292,9 @@ local function tutorialTarget(name: string): any
 			return nil
 		end
 		local bagGui = ui.Bag._shell.Bag
-		local function shown(d: Instance): boolean -- other tabs keep their cards built but hidden: only the open tab counts
+		local function shown(
+			d: Instance
+		): boolean -- other tabs keep their cards built but hidden: only the open tab counts
 			local p: Instance? = d
 			while p and p ~= bagGui do
 				if p:IsA("GuiObject") and not p.Visible then
@@ -432,7 +327,12 @@ local function tutorialTarget(name: string): any
 					-- phones: the grid is three wide and the equipped five lead it, so the 6th slot is the rarest spare (no scrolling)
 					local cards = {}
 					for _, d in bagGui:GetDescendants() do
-						if string.sub(d.Name, 1, 5) == "Card_" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 and shown(d) then
+						if
+							string.sub(d.Name, 1, 5) == "Card_"
+							and d:IsA("GuiObject")
+							and d.AbsoluteSize.X > 0
+							and shown(d)
+						then
 							table.insert(cards, d)
 						end
 					end
@@ -598,7 +498,19 @@ local function build()
 	ui = { Panels = {} }
 	ui.Root =
 		make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, gui)
-	ui.LobbyHud = LobbyHud.build(ui.Root, { open = showPanel, toast = toast })
+	ui.LobbyHud = LobbyHud.build(ui.Root, {
+		open = function(name: string, tab: number?)
+			-- HUD "Items" opens the Bag's Items tab; the Roll menu itself is the station walk-up (and the tutorial's Roll stage).
+			local meta = NetClient.LastMeta
+			local rollStage = meta ~= nil and meta.Tutorial ~= nil and meta.Tutorial.Stage == "Roll"
+			if name == "Roll" and not rollStage then
+				showPanel("Bag", 2)
+			else
+				showPanel(name, if name == "Bag" then tab or 1 else tab)
+			end
+		end,
+		toast = toast,
+	})
 	-- Dragging a hotbar die onto another slot swaps them (the server stays the authority; a refusal puts the hotbar back).
 	ui.LobbyHud:OnSwap(function(from: number, to: number)
 		local meta = NetClient.LastMeta
@@ -639,6 +551,9 @@ local function build()
 	ui.Daily = Daily.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
+	ui.Guide = Guide.new(ui.Root, { hud = ui.LobbyHud })
 	ui.Invites = InviteToast.new(gui, {
 		toast = toast,
 		openCoop = function()
@@ -656,8 +571,6 @@ local function build()
 	end, function(on: boolean)
 		ui.LobbyHud:SetHold(on)
 	end)
-
-	newPanel("Profile")
 
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
 	ui.Results = Results.new(ui.Root, {
@@ -697,7 +610,7 @@ end
 
 -- Walk-up triggers: the Roll station's radius opens Roll, stepping into the castle arch (PlayPortal) opens Play.
 -- A trigger re-arms only after the player leaves it (menus never pop open again while standing still).
-local ROLL_RADIUS, ROLL_LEAVE = 20, 26 -- studs around the RollingStation (XZ)
+local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): the top landing of its stairs (it ends ~18 studs out); the Roll hologram teleports inside it (LobbyBeacons STAND_ROLL)
 local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
 local zoneArmed = { Roll = true, Play = true }
 local function watchZones()
@@ -768,6 +681,13 @@ function Lobby.Start()
 	renderTutorial()
 end
 
+-- The Trait NPC's prompt: opens the Trait Reroll menu (lobby only).
+function Lobby.OpenTrait()
+	if ui and lobbyActive and not ui.Trait:IsOpen() then
+		showPanel("Trait")
+	end
+end
+
 function Lobby.Destroy()
 	for _, connection in connections do
 		connection:Disconnect()
@@ -800,6 +720,14 @@ function Lobby.Destroy()
 	end
 	if ui and ui.Codes then
 		ui.Codes:Destroy()
+	end
+	for _, key in { "Profile", "Guide" } do
+		if ui and ui[key] then
+			ui[key]:Destroy()
+		end
+	end
+	if ui and ui.Trait then
+		ui.Trait:Destroy()
 	end
 	if ui and ui.Invites then
 		ui.Invites:Destroy()

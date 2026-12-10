@@ -96,6 +96,7 @@ local function bind(hit, target, hoverScale: number, pressScale: number)
 	hit.AutoButtonColor = false
 	hit.SelectionImageObject = rim
 	local scale = make("UIScale", { Name = "Press" }, target)
+	UiKit.growFromCentre(scale)
 	UiKit.wire(hit, function(state)
 		scale.Scale = if not hit.Interactable
 			then 1

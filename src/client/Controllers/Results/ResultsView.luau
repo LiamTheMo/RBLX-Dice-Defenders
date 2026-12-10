@@ -802,6 +802,7 @@ function ResultsView:_restore(r)
 	}, btn)
 	text(btn, "Price", price, 30, bw - 18 - pw, 0, pw, bh, { TextXAlignment = Enum.TextXAlignment.Right }, 3)
 	local feel = make("UIScale", { Name = "Feel", Scale = 1 }, btn)
+	UiKit.growFromCentre(feel)
 	local hit = make("TextButton", {
 		Name = "Hit",
 		BackgroundTransparency = 1,

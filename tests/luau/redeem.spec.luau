@@ -182,8 +182,8 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 	expectEq(separate.failures, 3, "limiters are independent")
 end)
 
-test("shipped catalog: the launch code BETA; every code is well formed", function()
-	expectEq(#Codes.List, 1, "one code")
+test("shipped catalog: the launch code BETA first; every code is well formed", function()
+	expectEq(#Codes.List, 2, "BETA and the stand-in TRAITS code")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")

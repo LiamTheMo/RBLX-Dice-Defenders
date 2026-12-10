@@ -26,7 +26,7 @@ local DEFAULT_FOV = 70
 -- After the screen goes, the camera waits where it is until the body exists, then flies to the usual follow position
 -- behind it (*tune*): distance back and height above the character, and the flight time.
 local CAM_BACK, CAM_UP, FLY_TIME = 12, 6.5, 0.6
--- The screen never waits for the art: it goes as soon as the server has the profile in (the first real State), or after
+-- The screen covers the profile load: it goes as soon as the server has the profile in (the first real State), or after
 -- MAX_WAIT seconds at the latest. Sprites and models keep loading in the background (Preload).
 local MAX_WAIT = 6
 
@@ -51,8 +51,8 @@ local function ready(snap): boolean
 end
 
 function LoadingScreen.Start()
-	if Preload.Done or ready(NetClient.Last) then
-		sendDone() -- nothing left to wait for: no screen at all
+	if ready(NetClient.Last) then
+		sendDone() -- the profile is already in: no screen at all
 		return
 	end
 	local gui = UiKit.make("ScreenGui", {

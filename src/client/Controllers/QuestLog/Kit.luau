@@ -11,7 +11,6 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Q = require(script.Parent.QuestSprites)
-local RarityCell = require(script.Parent.Parent.RarityCell)
 
 local make = UiKit.make
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
@@ -59,62 +58,6 @@ local function focus()
 		make("UIStroke", { Color = Kit.Gold, Thickness = 3 }, focusRim)
 	end
 	return focusRim
-end
-
--- The shared reward cell (= the Play / Shop / Bag cell): rarity cell + glow, the icon centred, "+N" top left, the name bottom right.
--- spec = { Name, Text, Icon (ref), Color }; (x, y) is the top left, `side` the square. The glow is a sibling of the cell in `parent`.
-function Kit.rewardCell(parent, spec, x: number, y: number, side: number, z: number)
-	local col = spec.Color
-	local glow = RarityCell.glow(parent, col, 0, z)
-	glow.Position, glow.Size = UDim2.fromOffset(x - 12, y - 12), UDim2.fromOffset(side + 24, side + 24)
-	local cell = make("Frame", {
-		Name = "RewardCell",
-		BackgroundColor3 = WHITE,
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(side, side),
-		ZIndex = z + 1,
-	}, parent)
-	local sc = math.clamp(side / 120, 0.4, 1)
-	local function px(v: number): number
-		return math.max(1, math.floor(v * sc + 0.5))
-	end
-	make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, cell)
-	local look = RarityCell.apply(cell, col, px(14), 0, 2)
-	if spec.Palette then
-		look.P = spec.Palette
-	end
-	local img = make("ImageLabel", {
-		Name = "Icon",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(math.floor(side * 0.62), math.floor(side * 0.62)),
-		ZIndex = z + 2,
-	}, cell)
-	Kit.setIcon(img, spec.Icon)
-	local amt = Parts.text(cell, {
-		Name = "Amount",
-		Text = spec.Text,
-		TextSize = px(24),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.None,
-		Position = UDim2.fromOffset(px(8), px(3)),
-		Size = UDim2.fromOffset(math.floor(side * 0.9), px(28)),
-		ZIndex = z + 3,
-	}, 2)
-	amt.TextSize = Parts.fitSize(amt.Text, side * 0.85, px(24), 8)
-	local nm = Parts.text(cell, {
-		Name = "RewardName",
-		Text = spec.Name,
-		TextSize = px(22),
-		AnchorPoint = Vector2.one,
-		Position = UDim2.new(1, -px(6), 1, -px(3)),
-		Size = UDim2.fromOffset(side - px(10), px(26)),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		ZIndex = z + 3,
-	}, 2)
-	Parts.fit(nm, side - px(12), px(22), 8)
-	return cell, glow
 end
 
 -- The currency colours (not equal to a rarity's): gold orange, gems violet.
@@ -294,8 +237,16 @@ function Kit.timer(parent, props)
 	}, 2)
 	local timer = { Frame = pill, Label = label }
 	function timer:Set(prefix: string, value: string)
-		label.Text = `{prefix} <font color="#FCD51A">{value}</font>`
-		label.TextSize = Kit.fitSize(`{prefix} {value}`, avail, math.floor(h * 0.6), 10)
+		-- the pill hugs its text (clock + text + a little air); the left edge stays put
+		local text = if prefix == "" then value else `{prefix} {value}`
+		local size = math.floor(h * 0.6)
+		local lw = Kit.measure(text, size) + 4
+		pill.Size = UDim2.fromOffset(h + lw + 8, h)
+		label.Size = UDim2.fromOffset(lw, h)
+		label.Text = if prefix == ""
+			then `<font color="#FCD51A">{value}</font>`
+			else `{prefix} <font color="#FCD51A">{value}</font>`
+		label.TextSize = Kit.fitSize(text, lw, size, 10)
 	end
 	return timer
 end

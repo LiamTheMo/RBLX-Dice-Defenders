@@ -4,6 +4,7 @@
 
 local UiKit = require(script.Parent.UiKit)
 local Parts = require(script.Parent.Bag.Parts)
+local Chrome = require(script.Parent.Bag.Chrome)
 local RarityCell = require(script.Parent.RarityCell)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Draw = require(script.Parent.QuestLog.Draw)
@@ -64,7 +65,16 @@ end
 
 -- Builds one square cell (side `cw`) with its glow at (x, top) inside `parent`; z = the glow's layer, the cell sits on z + 1.
 -- Returns the cell and its amount label (so a caller can count the number up).
-function RewardCell.Build(parent: GuiObject, chip, x: number, top: number, cw: number, z: number, i: number?)
+function RewardCell.Build(
+	parent: GuiObject,
+	chip,
+	x: number,
+	top: number,
+	cw: number,
+	z: number,
+	i: number?,
+	tile: boolean?
+)
 	local ch = cw
 	local sc = math.clamp(cw / 120, 0.42, 1) -- text scales with the cell (the Bag's 24 px level on a 139 px cell)
 	local function px(v: number): number
@@ -74,16 +84,30 @@ function RewardCell.Build(parent: GuiObject, chip, x: number, top: number, cw: n
 	name = chip.Label or name
 	x, top = round(x), round(top)
 	local glow = RarityCell.glow(parent, col, 0, z)
-	glow.Position, glow.Size = UDim2.fromOffset(x - 12, top - 12), UDim2.fromOffset(cw + 24, ch + 24)
-	local cell = make("Frame", {
-		Name = "Chip" .. tostring(i or 0),
-		BackgroundColor3 = WHITE,
-		Position = UDim2.fromOffset(x, top),
-		Size = UDim2.fromOffset(cw, ch),
-		ZIndex = z + 1,
-	}, parent)
-	make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, cell)
-	local look = RarityCell.apply(cell, col, px(14), (i or 1) * 0.2, 2)
+	local reach = if tile then 16 else 12 -- tile: the Play menu's reward tile (Chrome panel face, 3 px rim, the glow image's full 16 px reach)
+	glow.Position, glow.Size =
+		UDim2.fromOffset(x - reach, top - reach), UDim2.fromOffset(cw + 2 * reach, ch + 2 * reach)
+	local cell
+	if tile then
+		cell = Chrome.panel(parent, {
+			Name = "Chip" .. tostring(i or 0),
+			Position = UDim2.fromOffset(x, top),
+			Size = UDim2.fromOffset(cw, ch),
+			ZIndex = z + 1,
+			Radius = 10,
+			Rim = 2,
+		})
+	else
+		cell = make("Frame", {
+			Name = "Chip" .. tostring(i or 0),
+			BackgroundColor3 = WHITE,
+			Position = UDim2.fromOffset(x, top),
+			Size = UDim2.fromOffset(cw, ch),
+			ZIndex = z + 1,
+		}, parent)
+		make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, cell)
+	end
+	local look = RarityCell.apply(cell, col, if tile then 10 else px(14), (i or 1) * 0.2, if tile then 3 else 2)
 	if pal then
 		look.P = pal
 	end

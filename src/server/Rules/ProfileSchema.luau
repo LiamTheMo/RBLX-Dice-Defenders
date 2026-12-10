@@ -129,6 +129,7 @@ function ProfileSchema.Default()
 		Gold = 0,
 		BestWave = 0,
 		RunsPlayed = 0,
+		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
 		LastRewardRunId = 0,
 		profileRevision = 0,
@@ -627,6 +628,7 @@ function ProfileSchema.Migrate(stored: any)
 		Gold = count(data.Gold),
 		BestWave = count(data.BestWave),
 		RunsPlayed = count(data.RunsPlayed),
+		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
 		profileRevision = Validate.IsInt(data.profileRevision, 0, 2 ^ 52) and data.profileRevision or 0,

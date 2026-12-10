@@ -11,7 +11,7 @@ local Validate = require(script.Parent.Validate)
 local Admin = {}
 local ALLOWED_USERS = table.freeze({ [855002824] = true })
 local CATALOGS = { Dice = Dice.Types, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
-local COUNTERS = { Gold = true, Gems = true, Xp = true, MP = true }
+local COUNTERS = { Gold = true, Gems = true, TraitCrystals = true, Xp = true, MP = true }
 
 function Admin.IsAllowed(userId: number): boolean
 	return ALLOWED_USERS[userId] == true

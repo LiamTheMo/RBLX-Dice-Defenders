@@ -23,6 +23,14 @@ Chrome.Snake = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.7, Chrome.Frame),
 	ColorSequenceKeypoint.new(1, DIM),
 })
+-- The Shop's frame: the same rim and glow in a seamless rainbow (as the Shop tile on the lobby HUD) that goes round.
+Chrome.Rainbow = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 230, 40)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 190, 40)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 60, 150)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(70, 120, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 230, 40)),
+})
 Chrome.PanelFill = { Top = Color3.fromRGB(23, 23, 27), Bottom = Color3.fromRGB(19, 19, 23) }
 Chrome.PanelRim = Color3.fromRGB(78, 77, 85)
 Chrome.FieldFill = Color3.fromRGB(15, 15, 18)
@@ -59,7 +67,7 @@ end
 
 -- The window body inside `window` (the container, 1112x666 at the Full tier): outer dark line, 3 px light rim, inner dark line, gradient fill.
 -- Measured on the mockups: dark 1 / light 3 / dark 2 px, outer corner radius 28.
-function Chrome.window(window: GuiObject, z: number)
+function Chrome.window(window: GuiObject, z: number, snakeColors: ColorSequence?)
 	local function layer(name: string, inset: number, radius: number, color: Color3)
 		local f = make("Frame", {
 			Name = name,
@@ -84,16 +92,20 @@ function Chrome.window(window: GuiObject, z: number)
 		Size = UDim2.new(1, 80, 1, 80),
 		ZIndex = z,
 	}, window)
-	local gg = make("UIGradient", { Color = Chrome.Snake }, glow)
-	TweenService:Create(gg, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 }):Play()
+	local seq = snakeColors or Chrome.Snake
+	local gg = make("UIGradient", { Color = seq }, glow)
+	TweenService:Create(gg, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 })
+		:Play()
 	layer("Outline", 0, 28, Chrome.Dark)
 	local rim = layer("Rim", 1, 27, Color3.new(1, 1, 1)) -- the frame colour with an orange snake that goes round it, all menus
-	local snake = make("UIGradient", { Color = Chrome.Snake }, rim)
-	TweenService:Create(snake, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 }):Play()
+	local snake = make("UIGradient", { Color = seq }, rim)
+	TweenService
+		:Create(snake, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 })
+		:Play()
 	layer("Inner", 4, 24, Chrome.Dark)
 	local fill = layer("Fill", 6, 22, Color3.new(1, 1, 1)) -- a UIGradient multiplies BackgroundColor3: base white
 	gradient(fill, Chrome.Fill.Top, Chrome.Fill.Bottom)
-	return fill
+	return fill, snake -- the rim's rotating gradient: the Shell title ribbon reads its colours
 end
 
 -- Inner dark panel with a thin light rim (Roll Featured / Rarity / Pity, Bag detail ...).

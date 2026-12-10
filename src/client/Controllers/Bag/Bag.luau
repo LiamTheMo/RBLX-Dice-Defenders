@@ -67,7 +67,7 @@ function Bag.new(parent, deps)
 			return hud:GetBagInsets()
 		end,
 		banner = {
-			text = "BAG",
+			text = "DICE",
 			textW = 0.525,
 			emblems = {
 				{
@@ -428,6 +428,7 @@ function Bag.new(parent, deps)
 		cur = shell:GetTab()
 		pending = nil
 		shell:SetDetailWidth(TABS[cur].DetailW)
+		shell:SetTitle(TABS[cur].Label)
 		render(true)
 	end
 	shell:SetTabs((function()
@@ -437,6 +438,7 @@ function Bag.new(parent, deps)
 		end
 		return list
 	end)())
+	shell:HideTabs()
 	shell:OnTab(function()
 		state[cur].scroll = grid:GetScroll() -- leaving: remember the offset
 		showTab()

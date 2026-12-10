@@ -41,10 +41,10 @@ test("data: every boss has one layer list within the aura budget and rules", fun
 		expectEq(aura ~= nil, true, boss .. " has an aura")
 		expectEq(aura.cull.distance, 80, boss .. " cull")
 		expectEq(aura.phases, nil, boss .. " no default/special phases: only the special boss has an aura")
-		expectEq(#aura.layers <= Logic.EMITTERS, true, boss .. " emitter count")
-		expectEq(Logic.Budget(aura.layers, "Full") <= Logic.LIVE_FULL, true, boss .. " Full budget")
-		expectEq(Logic.Budget(aura.layers, "Low") <= Logic.LIVE_LOW, true, boss .. " Low budget")
-		for _, l in aura.layers do
+		expectEq(#aura.layers + #aura.streams <= Logic.EMITTERS, true, boss .. " emitter count (layers + streams)")
+		expectEq(Logic.BossBudget(aura, "Full") <= Logic.LIVE_FULL, true, boss .. " Full budget")
+		expectEq(Logic.BossBudget(aura, "Low") <= Logic.LIVE_LOW, true, boss .. " Low budget")
+		for _, l in table.move(aura.streams, 1, #aura.streams, #aura.layers + 1, table.clone(aura.layers)) do
 			expectEq(l.rate * l.lifetime[1] >= 3, true, boss .. " rate*life >= 3")
 			expectEq(#l.colors, 3, boss .. " 3-stop colours")
 			if l.rotSpeed then
@@ -87,24 +87,25 @@ test("data: ramps start visible (>= 0.2) and reach full by 1.5 s", function()
 end)
 
 test(
-	"data r17: reach stays near the boss, feet haze, shell accents, streaks, ribbons, accent layers survive Low",
+	"data r25: reach stays near the boss, feet haze, shell accents, smoke streams, thin core trails, accent layers survive Low",
 	function()
 		for _, boss in Bosses.List do
 			local aura = Data[boss]
-			local accent, feet, streaks = 0, 0, 0
+			local accent, feet = 0, 0
 			for i, l in aura.layers do
 				if l.host == nil or l.host == "halo" then
 					local life, ay = l.lifetime[2], if l.accel then l.accel.Y else 0
 					local reach = l.speed * life + 0.5 * ay * life * life + l.size / 2
 					expectEq(reach <= 12, true, boss .. " layer " .. i .. " reach <= 12 studs (" .. reach .. ")")
 				end
-				if l.host == "feet" then
+				if l.host == "feet" or l.host == "point" then
 					feet += 1
 				end
-				if l.orient == "VelocityParallel" then
-					streaks += 1
-					expectEq(l.rate * (l.lifetime[1] + l.lifetime[2]) / 2 >= 3, true, boss .. " 3+ live streaks")
-				end
+				expectEq(
+					l.orient ~= "VelocityParallel" or (l.tex == "FxTex_Streak" and l.size <= 1),
+					true,
+					boss .. " no needle streak layers (only short soft streaks)"
+				)
 				if l.role == "CORE" or l.role == "SPARKS" then
 					accent += 1
 					expectEq(
@@ -126,25 +127,48 @@ test(
 				)
 			end
 			expectEq(accent >= 2, true, boss .. " has accents + sparks")
-			expectEq(feet >= 1 and streaks == 1, true, boss .. " feet layer and one streak layer")
-			expectEq(aura.layers[1].host, "feet", boss .. " layer 1 is the feet haze")
-			expectEq(#aura.trail, 2, boss .. " two ribbon colourways")
+			expectEq(feet >= 1, true, boss .. " feet haze ring")
 			expectEq(
-				(aura.trailWidth or 1.2) >= 0.2 and (aura.trailWidth or 1.2) <= 0.5,
+				#aura.streams >= Logic.STREAMS_LOW and #aura.streams <= Logic.STREAMS_FULL,
 				true,
-				boss .. " ribbons 0.2-0.5 stud wisps at the head"
+				boss .. " smoke streams (GoblinKing gives 2 slots to the base mist + glow disc)"
 			)
+			for _, s in aura.streams do
+				expectEq(s.space, "world", boss .. " stream emitter is world space (leaves the band behind)")
+				expectEq(
+					s.size >= 1.2 and s.size <= 1.5 and s.lifetime[2] <= 1.8 and s.rate <= 5,
+					true,
+					boss .. " stream mist small, low rate, short-lived"
+				)
+			end
+			expectEq(
+				aura.layers[1].host == "feet" or aura.layers[1].host == "point",
+				true,
+				boss .. " layer 1 is the floor haze / ring"
+			)
+			expectEq(#aura.trail, 2, boss .. " two core-line colourways")
+			expectEq(
+				(aura.coreWidth or 0.3) >= 0.28 and (aura.coreWidth or 0.3) <= 0.4,
+				true,
+				boss .. " thin core line"
+			)
+			expectEq((aura.glowWidth or 0.7) <= 1.1, true, boss .. " glow companion <= 1.1 (r37 crescents)")
+			expectEq(aura.core ~= nil, true, boss .. " light core colour")
 		end
 	end
 )
 
 test(
-	"ribbons r21: 8-10 Full / 3-4 Low, thin wisps that rise and curl (no belt), clear of the body, no streak between arcs",
+	"ribbons r31: 4 streams Full / 2 Low, 5 / 3 thin ribbons, host paths rise and curl (no belt), clear of the body, no jump inside an arc",
 	function()
-		expectEq(Logic.TrailCount("Full") >= 8 and Logic.TrailCount("Full") <= 10, true, "Full ribbons")
-		expectEq(Logic.TrailCount("Low") >= 3 and Logic.TrailCount("Low") <= 4, true, "Low ribbons")
+		expectEq(Logic.StreamCount("Full"), 4, "Full streams")
+		expectEq(Logic.StreamCount("Low"), 2, "Low streams")
+		expectEq(Logic.RibbonCount("Full"), 5, "5 ribbons Full")
+		expectEq(Logic.RibbonCount("Low"), 3, "3 ribbons Low")
+		local mo = Logic.StreamPose(1, 4, 0.5, 1, 2.75, 7)
+		expectEq(mo.Y + 2.75 <= 0.25 * 7 + 1e-6 and mo.Y + 2.75 >= 0.05 * 7 - 1e-6, true, "mist stays below the knees")
 		local feetDrop, height, dt = 2.75, 7, 0.02
-		local n = Logic.TrailCount("Full")
+		local n = Logic.RibbonCount("Full")
 		for i = 1, n do
 			local prev: Vector3? = nil
 			local wasActive, arcStart, startE, minR, activeTime, seen = false, 0, 0, 99, 0, false
@@ -155,7 +179,7 @@ test(
 				if active then
 					activeTime += dt
 					minR = math.min(minR, r)
-					expectEq(r >= 3 and r <= 4.3, true, "ribbon orbits clear of the body (>= 1.3x half-width) " .. r)
+					expectEq(r >= 2.6 and r <= 3.5, true, "ribbon orbits clear of the body (>= 1.3x half-width) " .. r)
 					if prev and wasActive then
 						expectEq((o - prev).Magnitude < 0.6, true, "continuous while drawn (no jump inside an arc)")
 					end
@@ -166,13 +190,47 @@ test(
 					end
 				elseif wasActive and seen then
 					local sweep = math.abs((math.atan2(prev.Z, prev.X) - arcStart + math.pi) % (2 * math.pi) - math.pi)
-					expectEq(sweep <= 2.6, true, "partial arc, never a belt (rad) " .. sweep)
+					expectEq(sweep <= 3.7, true, "partial arc, never a belt (rad) " .. sweep)
 					local rise = prev.Y - startE
-					expectEq(rise >= 1.4 and rise <= 3.1, true, "rises 1.5-3 studs per arc: " .. rise)
+					expectEq(rise >= 0.7 and rise <= 1.6, true, "rises at most 1.5 studs per arc: " .. rise)
 				end
 				prev, wasActive = o, active
 			end
-			expectEq(activeTime > 30 * 0.6 and activeTime < 30 * 0.8, true, "drawn about 72% of the time")
+			expectEq(activeTime > 30 * 0.78 and activeTime < 30 * 0.92, true, "drawn about 85% of the time")
+		end
+	end
+)
+
+test(
+	"r29: world-space ribbon turns >= 90 degrees inside one Trail lifetime (boss drifting 3 studs/s), no segment over 4 studs",
+	function()
+		local life, drift, dt = 0.9, 3, 0.1 -- the last 0.2 s of a 1.1 s Trail is already clear
+		local n = Logic.RibbonCount("Full")
+		for i = 1, n do
+			local pts, act = {}, {}
+			for s = 0, 300 do
+				local o, a = Logic.RibbonPose(i, n, s * dt, 1, 2.75, 7)
+				pts[s], act[s] = o + Vector3.new(drift * s * dt, 0, 0), a
+			end
+			local w, windows = life / dt, 0
+			for s = 0, 300 - w do
+				local ok = true
+				for j = s, s + w do
+					ok = ok and act[j]
+				end
+				if ok then
+					windows += 1
+					local d1, d2 = pts[s + 2] - pts[s], pts[s + w] - pts[s + w - 2]
+					local turn = math.deg(math.acos(math.clamp(d1:Dot(d2) / (d1.Magnitude * d2.Magnitude), -1, 1)))
+					expectEq(turn >= 90, true, "ribbon " .. i .. " turns " .. turn)
+				end
+			end
+			expectEq(windows > 5, true, "ribbon " .. i .. " has full-lifetime windows")
+			for s = 1, 300 do
+				if act[s] and act[s - 1] then
+					expectEq((pts[s] - pts[s - 1]).Magnitude < 4, true, "no segment over 4 studs")
+				end
+			end
 		end
 	end
 )
@@ -184,3 +242,90 @@ test("r23: ribbon heads are hidden in front of the body from the camera, shown a
 	expectEq(Logic.CoversBody(Vector3.new(0.5, 0, -3), toCam, 1.6, 2.75, 7), false, "behind the body: shown")
 	expectEq(Logic.CoversBody(Vector3.new(0.5, 6, 3), toCam, 1.6, 2.75, 7), false, "above the head: shown")
 end)
+
+test(
+	"r35: GK deep amber ribbons + rising arrows, Low keeps >= 5 coins + ring, CJ underlay, emitters <= 8, CK 5-stud haze",
+	function()
+		local gk, ck, cj = Data.GoblinKing, Data.CursedKing, Data.CourtJester
+		expectEq(gk.trail[1][1].R < 0.95 and gk.trail[1][1].B < 0.1, true, "GK ribbon colour is deep amber, not pale")
+		local coins, ring, arrows = 0, false, 0
+		for _, l in gk.layers do
+			if l.tex == "FxTex_M05_Coin" then
+				coins = Logic.TierRate(l.rate, "Low") * (l.lifetime[1] + l.lifetime[2]) / 2
+				expectEq(
+					l.size * (1 - l.var) >= 0.35 - 1e-6 and l.size * (1 + l.var) <= 0.5 + 1e-6,
+					true,
+					"coin size 0.35-0.5"
+				)
+			elseif l.tex == "FxTex_RingThin" then
+				ring = Logic.TierRate(l.rate, "Low") >= 1
+			elseif l.orient == "VelocityParallel" then
+				arrows += 1
+			end
+		end
+		expectEq(
+			coins >= 5 and ring and arrows == 1,
+			true,
+			"GK Low: " .. coins .. " coins live, ring " .. tostring(ring)
+		)
+		expectEq(gk.ramp[1][2] >= 0.5, true, "GK ramp floor raised")
+		expectEq(ck.feetSize >= 10, true, "CK haze radius 5")
+		expectEq(
+			cj.layers[2].colors[1].B > 0.85 and cj.layers[2].transparency == 0.4,
+			true,
+			"CJ lavender-cyan underlay"
+		)
+		for _, boss in Bosses.List do
+			local a = Data[boss]
+			expectEq(
+				#a.layers + math.min(Logic.STREAMS_FULL, #a.streams) <= Logic.EMITTERS,
+				true,
+				boss .. " emitters <= 8"
+			)
+			expectEq(
+				Logic.BossBudget(a, "Full") <= Logic.LIVE_FULL and Logic.BossBudget(a, "Low") <= Logic.LIVE_LOW,
+				true,
+				boss .. " budget"
+			)
+		end
+	end
+)
+
+test(
+	"r37 crescent ribbons (CK, CJ): varied radius 2.4-4.2, tilted planes, 4 of 5 above 0.6 height, continuous, GK keeps the old path",
+	function()
+		expectEq(Data.CursedKing.crescent and Data.CourtJester.crescent, true, "CK + CJ use crescents")
+		expectEq(Data.GoblinKing.crescent, nil, "GK untouched")
+		local feetDrop, height, dt, n = 2.75, 7, 0.02, 5
+		local lifted, rmin, rmax = 0, 99, 0
+		for i = 1, n do
+			local prev: Vector3? = nil
+			local ymin, ymax, hi = 99, -99, false
+			for step = 0, 1500 do
+				local o, active = Logic.RibbonPose(i, n, step * dt, 1, feetDrop, height, true)
+				if active then
+					local r = math.sqrt(o.X * o.X + o.Z * o.Z)
+					rmin, rmax = math.min(rmin, r), math.max(rmax, r)
+					ymin, ymax = math.min(ymin, o.Y), math.max(ymax, o.Y)
+					hi = hi or (o.Y + feetDrop) / height >= 0.6
+					expectEq(o.Y >= -feetDrop, true, "above the floor")
+					if prev then
+						expectEq((o - prev).Magnitude < 0.8, true, "continuous")
+					end
+					prev = o
+				else
+					prev = nil
+				end
+			end
+			expectEq(ymax - ymin > 1.5, true, "ribbon " .. i .. " is not a flat hoop")
+			lifted += if hi then 1 else 0
+		end
+		expectEq(lifted >= 3 and lifted <= 5, true, "lifted ribbons " .. lifted)
+		expectEq(rmin < 3.0 and rmax > 3.6, true, "radius varies " .. rmin .. " .. " .. rmax)
+		expectEq(
+			Logic.RibbonPose(1, 5, 0.7, 1, feetDrop, height) == Logic.RibbonPose(1, 5, 0.7, 1, feetDrop, height, false),
+			true,
+			"default path unchanged"
+		)
+	end
+)

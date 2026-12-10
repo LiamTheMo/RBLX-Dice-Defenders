@@ -37,7 +37,10 @@ function Redeem.Claim(profile: any, text: any, now: number, codes: any?): (boole
 	if profile.Redeemed[entry.Id] then
 		return false, "AlreadyRedeemed"
 	end
-	local ok, code = Rewards.Apply(profile, { Gold = entry.Gold, Gems = entry.Gems, Items = entry.Items })
+	local ok, code = Rewards.Apply(
+		profile,
+		{ Gold = entry.Gold, Gems = entry.Gems, TraitCrystals = entry.TraitCrystals, Items = entry.Items }
+	)
 	if not ok then
 		return false, code
 	end

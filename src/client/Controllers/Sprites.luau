@@ -13,6 +13,18 @@ return {
 		Codes = "rbxassetid://74109008812258",
 		Daily = "rbxassetid://109962548987845",
 	},
+	-- Lobby menu cell icons (LobbyHud cell): paste your own ids; "" shows a lettered placeholder.
+	HudIcon = {
+		Shop = "rbxassetid://125289299659936",
+		Bag = "rbxassetid://75591026231119",
+		Play = "rbxassetid://100183238680091",
+		Roll = "rbxassetid://105066497016412",
+		Quests = "rbxassetid://107064000719974",
+		Profile = "rbxassetid://128256374862464",
+		Guide = "rbxassetid://127901610537534",
+		Codes = "rbxassetid://84522259260042",
+		Daily = "rbxassetid://138272009659877",
+	},
 	-- World holograms over the Play portal and the Roll station (LobbyBeacons): Assets/UI/new/lobby hud/{lobby,roll} hologram.png, uploaded 2026-12-08.
 	Beacon = { Play = "rbxassetid://82384461859693", Roll = "rbxassetid://86416212219395" },
 	Loading = "rbxassetid://112565623237415", -- loading screen picture: Assets/UI/new/loading menu/loading screen.png

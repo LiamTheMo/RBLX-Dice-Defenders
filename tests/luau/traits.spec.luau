@@ -27,7 +27,7 @@ end)
 test("odds follow the rarity weights and every trait can roll", function()
 	local rng, seen, common = Random.new(7), {}, 0
 	for _ = 1, 4000 do
-		local t = TraitDefs.Pick(rng:NextNumber(), rng:NextNumber())
+		local t = Traits.Pick(rng:NextNumber(), rng:NextNumber())
 		seen[t.Id] = true
 		if t.Rarity == "Common" then
 			common += 1
