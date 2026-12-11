@@ -13,15 +13,20 @@ export type Section = { Kind: string, Heading: string, Items: { any }? }
 -- Product art per offer (View ART keys); an offer not listed shows the gem bag.
 local ART = {
 	Starter = "HeroArt",
-	Gems400 = "Gems3",
-	Gems1200 = "GemBag",
-	Gems3500 = "ChestOpenGems",
-	Gems8000 = "ChestOpenGems",
-	Gems16000 = "ChestOpenGems",
 	MythBundle = "Chest",
+	Gems400 = "Gem",
+	Gems1200 = "BundleGemGroup",
+	Gems3500 = "BundleGemPouch",
+	Gems8000 = "BundleGemBarrel",
+	Gems16000 = "BundleGemChest",
 	Gold5k = "Coin",
-	Gold20k = "Coin",
-	Gold60k = "Coin",
+	Gold20k = "BundleGoldGroup",
+	Gold60k = "BundleGoldPouch",
+	Crystals10 = "TraitCrystal",
+	Crystals50 = "BundleTraitGroup",
+	Crystals100 = "BundleTraitPouch",
+	Crystals200 = "BundleTraitBarrel",
+	Crystals500 = "BundleTraitChest",
 	TabRare10 = "Chest",
 	TabEpic5 = "Chest",
 	TabLeg1 = "Chest",
@@ -32,20 +37,16 @@ local ART = {
 	TabPot1 = "TabletPotion",
 	TabPot5 = "TabletPotion",
 	RollPot5 = "RollPotion",
-	Crystals5 = "TraitCrystal",
-	Crystals25 = "TraitCrystal",
-	Crystals100 = "TraitCrystal",
-	Crystals300 = "TraitCrystal",
 }
 local HEROES = { Starter = "STARTER PACK", MythBundle = "MYTHIC BUNDLE" } -- offers shown as a big bullet-list card
 -- Card sections in shop order after the Starter hero: Tab -> heading.
 local TABS = {
 	{ "Featured", "OFFERS" },
+	{ "Crystals", "TRAIT CRYSTALS" },
 	{ "Gems", "GEMS" },
 	{ "Gold", "GOLD" },
 	{ "Tablets", "DICE TABLETS" },
 	{ "Boosts", "BOOSTS" },
-	{ "Crystals", "TRAIT CRYSTALS" },
 }
 -- Hero bullet icon per Rewards.Lines Kind (View BULLET keys).
 local BULLET_ICON =
@@ -239,7 +240,14 @@ local function bullets(catalog: any, offer: any): { any }
 		})
 	end
 	if offer.RollPotion then
-		table.insert(out, {
+		local at = #out + 1 -- the potion sits before the tablets
+		for k, bullet in out do
+			if bullet.ArtKey then
+				at = k
+				break
+			end
+		end
+		table.insert(out, at, {
 			Icon = "RollPotion",
 			Text = `{offer.RollPotion // 60} min Roll Potion`,
 			Qty = `{offer.RollPotion // 60}m`,
@@ -277,12 +285,14 @@ local function descOf(offer: any, data: any): string?
 	return `x1.5 {what}\nfor {seconds // 60} min`
 end
 
--- "10X VALUE" / "+40% VALUE": the Gems per Robux of a Robux offer against the cheapest Gems pack (the base rate). Only Gems
--- count, so a bundle reads as its Gems alone are worth; nil for the base pack, a non-Gems offer or less than +5%.
-local function gemsOf(offer: any): number
+-- "+300% VALUE": the currency per Robux of a Robux offer against the cheapest pack of that currency (the base
+-- rate). Only that currency counts, so a bundle reads as its Gems alone are worth; nil for the base pack, an offer with none of
+-- it or less than +5%.
+local VALUE_TABS = { Gems = "Gems", TraitCrystals = "Crystals", Gold = "Gold" } -- currency -> the shop tab of its packs
+local function amountOf(offer: any, kind: string): number
 	local n = 0
 	for _, line in offer.Rewards do
-		if line.Kind == "Gems" then
+		if line.Kind == kind then
 			n += line.Amount
 		end
 	end
@@ -290,24 +300,36 @@ local function gemsOf(offer: any): number
 end
 
 function ShopLogic.valueTag(offer: any, data: any): string?
-	local gems = gemsOf(offer)
-	if offer.Currency ~= "Robux" or offer.Price <= 0 or gems == 0 then
+	if offer.Currency ~= "Robux" or offer.Price <= 0 then
 		return nil
 	end
+	local kind
+	for _, k in { "Gems", "TraitCrystals", "Gold" } do -- a bundle with Gems is rated by its Gems
+		if amountOf(offer, k) > 0 then
+			kind = k
+			break
+		end
+	end
+	if kind == nil then
+		return nil
+	end
+	local amount = amountOf(offer, kind)
 	local base
 	for _, o in data.Offers do
-		if o.Tab == "Gems" and o.Currency == "Robux" and o.Price > 0 and (base == nil or o.Price < base.Price) then
+		if
+			o.Tab == VALUE_TABS[kind]
+			and o.Currency == "Robux"
+			and o.Price > 0
+			and (base == nil or o.Price < base.Price)
+		then
 			base = o
 		end
 	end
-	if base == nil or base.Id == offer.Id or gemsOf(base) == 0 then
+	if base == nil or base.Id == offer.Id or amountOf(base, kind) == 0 then
 		return nil
 	end
-	local ratio = (gems / offer.Price) / (gemsOf(base) / base.Price)
-	if ratio >= 2 then
-		return `{math.floor(ratio + 0.5)}X VALUE`
-	end
-	local pct = math.floor(ratio * 100 - 100 + 0.5)
+	local ratio = (amount / offer.Price) / (amountOf(base, kind) / base.Price)
+	local pct = math.floor(ratio * 100 - 100 + 0.5) -- the bonus over the base pack
 	return if pct >= 5 then `+{pct}% VALUE` else nil
 end
 
@@ -316,7 +338,12 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 	local status = ShopLogic.status(offer, data)
 	local art, pile = ART[offer.Id] or "GemBag", nil
 	for _, line in offer.Rewards do -- a tablet offer shows its tablet; a pack of several is a pile
-		if line.Kind == "Item" and type(line.Id) == "string" and string.sub(line.Id, 1, 6) == "Tablet" then
+		if
+			ART[offer.Id] == nil
+			and line.Kind == "Item"
+			and type(line.Id) == "string"
+			and string.sub(line.Id, 1, 6) == "Tablet"
+		then
 			art, pile = line.Id, if line.Amount > 1 then line.Amount else nil
 			break
 		end

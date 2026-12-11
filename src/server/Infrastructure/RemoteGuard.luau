@@ -9,7 +9,6 @@ local Balance = require(script.Parent.Parent.Config.Balance)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Party = require(script.Parent.Parent.Rules.Party)
 local Gift = require(script.Parent.Parent.Rules.Gift)
-local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local Roll = require(script.Parent.Parent.Rules.Roll)
@@ -44,7 +43,6 @@ RemoteGuard.Specs = table.freeze({
 	Surrender = table.freeze({ argc = 1 }),
 	LeaveDuel = table.freeze({ argc = 1 }),
 	LoadingDone = table.freeze({ argc = 1 }),
-	TutorialAction = table.freeze({ argc = 3, check = Tutorial.Shape }),
 	Summon = table.freeze({ argc = 1 }),
 	EquipDeck = table.freeze({ argc = 2, check = Deck.Shape }),
 	TeamAction = table.freeze({ argc = 3, check = Teams.Shape }),

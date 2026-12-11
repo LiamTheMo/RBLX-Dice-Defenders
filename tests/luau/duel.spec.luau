@@ -285,7 +285,8 @@ test("every Duel wave ends in one boss per lane, HP = BossPerRound x wave + half
 		expect(bosses[seat].maxHp >= base, "boss HP is at least the per-round base")
 		-- mobs keep coming all round, twice as fast: a lane holds ~40 unkilled ones at the end (60 is the loose bound)
 		expect(
-			bosses[seat].maxHp <= base + Balance.Duel.AbsorbShare * 60 * (state.queue[#state.queue].hp + state.pass * state.passHp),
+			bosses[seat].maxHp
+				<= base + Balance.Duel.AbsorbShare * 60 * (state.queue[#state.queue].hp + state.pass * state.passHp),
 			"absorbed share stays bounded in wave 1"
 		)
 	end

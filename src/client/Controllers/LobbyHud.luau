@@ -307,7 +307,7 @@ local function counter(parent, order, name, icon, iconSize: Vector2, palette)
 		palette[3],
 		0.35,
 		UDim2.new(0, -pad, 0.5, 0),
-		UDim2.fromOffset(iconSize.X + 30, iconSize.Y + 30),
+		UDim2.fromOffset(72, 72), -- one size for every currency: a bigger icon (the crystal) must not smear the glow
 		3
 	) -- the icon's colour
 	halo("TextGlow", Color3.new(0, 0, 0), 0.3, UDim2.fromScale(0.5, 0.5), UDim2.new(1, 34, 0, 52), 4) -- black, for contrast behind the number
@@ -441,13 +441,13 @@ function LobbyHud.build(parent, cb)
 	})
 	buttons.Settings = gear
 	-- Top-right inlet bar in Roblox's own topbar look (dark translucent capsules): event + timer, player list, update, settings.
-	local BAR_H, BAR_INK, BAR_ALPHA = 56, Color3.fromRGB(18, 18, 21), 0.3
+	local BAR_H, BAR_INK, BAR_ALPHA = 54, Color3.fromRGB(12, 12, 14), 0.12 -- darker than before: Roblox's own top bar is nearly black
 	local BAR_FONT = Enum.Font.GothamBold
 	local bar = make("Frame", {
 		Name = "TopBar",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -16, 0, GEAR_Y),
+		Position = UDim2.new(1, -16, 0, GEAR_Y - 5), -- 5 up: level with Roblox's own buttons on the left
 		Size = UDim2.fromOffset(0, BAR_H),
 		AutomaticSize = Enum.AutomaticSize.X,
 		ZIndex = 2,
@@ -458,6 +458,12 @@ function LobbyHud.build(parent, cb)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 10),
 	}, bar)
+	local barScale = make("UIScale", {}, bar)
+	local function fitBar() -- phones shrink the whole HUD; keep the bar's buttons near Roblox's own ~44 px touch size
+		barScale.Scale = math.clamp(44 / (BAR_H * uiScale.Scale), 1, 2)
+	end
+	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitBar)
+	fitBar()
 	local function capsule(class, name, order)
 		local c = make(class, {
 			Name = name,
@@ -501,7 +507,7 @@ function LobbyHud.build(parent, cb)
 	-- Event: hidden until hud:SetEvent(name, endsAtEpoch) is called.
 	local eventPill = capsule("Frame", "Event", 1)
 	eventPill.Visible = false
-	barIcon(eventPill, "rbxassetid://110859429476696", 32)
+	barIcon(eventPill, Sprites.TopBar.Timer, 32)
 	local eventText = make("Frame", {
 		BackgroundTransparency = 1,
 		AutomaticSize = Enum.AutomaticSize.XY,
@@ -518,7 +524,7 @@ function LobbyHud.build(parent, cb)
 	players.AutomaticSize = Enum.AutomaticSize.None
 	players.Size = UDim2.fromOffset(BAR_H, BAR_H)
 	players:FindFirstChildOfClass("UIPadding"):Destroy()
-	local playersIcon = barIcon(players, "rbxassetid://88040209155008", 30)
+	local playersIcon = barIcon(players, Sprites.TopBar.Players, 32)
 	playersIcon.AnchorPoint, playersIcon.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	players:FindFirstChildOfClass("UIListLayout"):Destroy()
 	players.Activated:Connect(function()
@@ -526,7 +532,7 @@ function LobbyHud.build(parent, cb)
 	end)
 	-- Update notes.
 	local update = capsule("TextButton", "Update", 3)
-	barIcon(update, "rbxassetid://134999979404152", 30)
+	barIcon(update, Sprites.TopBar.Megaphone, 32)
 	barLabel(update, { LayoutOrder = 2, Text = "Update", TextSize = 20, TextColor3 = WHITE })
 	update.Activated:Connect(function()
 		cb.toast("Update notes are coming soon")
@@ -537,10 +543,14 @@ function LobbyHud.build(parent, cb)
 	gear.LayoutOrder = 4
 	gear.BackgroundColor3, gear.BackgroundTransparency = BAR_INK, BAR_ALPHA
 	corner(gear, UDim.new(0.5, 0))
-	gear.Art.Size = UDim2.fromOffset(32, 32)
+	gear.Art.Image = Sprites.TopBar.Settings
+	gear.Art.Size = UDim2.fromOffset(34, 34)
 	for _, b in { players, update, gear } do
 		UiKit.wire(b, function(state)
-			b.BackgroundTransparency = if state == "Hover" then 0.15 elseif state == "Pressed" then 0.05 else BAR_ALPHA
+			b.BackgroundColor3 = BAR_INK:Lerp(
+				Color3.new(1, 1, 1),
+				if state == "Hover" then 0.14 elseif state == "Pressed" then 0.22 else 0
+			)
 		end)
 	end
 	-- Starter Pack promo under the right column: a gold pill that opens the Shop's Featured tab while the pack is unbought
@@ -581,33 +591,71 @@ function LobbyHud.build(parent, cb)
 	end)
 	self.StarterPromo = promo
 	self.Buttons, self.Gear, self.Quests = buttons, gear, quests
-	-- Red count of finished quests on the Quests tile's top left corner (hidden at 0); a child of the hit box, so hover scale skips it.
-	local badge = make("Frame", {
-		Name = "Badge",
-		BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient below carries the red
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -14, 0, 12),
-		Size = UDim2.fromOffset(38, 38),
-		Visible = false,
-		ZIndex = 6,
-	}, quests)
-	corner(badge, UDim.new(0.5, 0))
-	make("UIStroke", { Color = Color3.fromRGB(40, 8, 16), Thickness = 3 }, badge) -- thick dark outline (reference)
-	make("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(236, 74, 92), Color3.fromRGB(186, 30, 52)),
-		Rotation = 90,
-	}, badge)
-	local shine = make("Frame", { -- the soft lighter ring just inside the edge
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -6, 1, -6),
-		ZIndex = 6,
-	}, badge)
-	corner(shine, UDim.new(0.5, 0))
-	make("UIStroke", { Color = Color3.fromRGB(255, 140, 150), Thickness = 2, Transparency = 0.5 }, shine)
-	self.QuestBadge = badge
-	text({ Size = UDim2.fromScale(1, 1), Text = "!", TextSize = 28, ZIndex = 7 }, badge)
+	-- Red "!" on a tile's top right corner (hidden until set); a child of the hit box, so hover scale skips it.
+	-- The tile itself rises above its neighbours (ZIndex) so the badge is never drawn under them.
+	local function makeBadge(tile, left)
+		tile.ZIndex = 10
+		local badge = make("Frame", {
+			Name = "Badge",
+			BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient below carries the red
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = if left then UDim2.fromOffset(14, 12) else UDim2.new(1, -14, 0, 12),
+			Size = UDim2.fromOffset(38, 38),
+			Visible = false,
+			ZIndex = 16,
+		}, tile)
+		corner(badge, UDim.new(0.5, 0))
+		make("UIStroke", { Color = Color3.fromRGB(40, 8, 16), Thickness = 3 }, badge) -- thick dark outline (reference)
+		make("UIGradient", {
+			Color = ColorSequence.new(Color3.fromRGB(236, 74, 92), Color3.fromRGB(186, 30, 52)),
+			Rotation = 90,
+		}, badge)
+		local shine = make("Frame", { -- the soft lighter ring just inside the edge
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -6, 1, -6),
+			ZIndex = 16,
+		}, badge)
+		corner(shine, UDim.new(0.5, 0))
+		make("UIStroke", { Color = Color3.fromRGB(255, 140, 150), Transparency = 0.5, Thickness = 2 }, shine)
+		text({ Size = UDim2.fromScale(1, 1), Text = "!", TextSize = 28, ZIndex = 17 }, badge)
+		-- Attention pulse (reference): two red rings swell and fade out while the marker itself swells and settles, ~1.4 s a beat.
+		local grow = make("UIScale", {}, badge)
+		local rings = {}
+		for k = 1, 1 do -- one ring per beat
+			local ring = make("Frame", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				ZIndex = 15,
+			}, badge)
+			corner(ring, UDim.new(0.5, 0))
+			rings[k] = {
+				Frame = ring,
+				Stroke = make("UIStroke", { Color = Color3.fromRGB(236, 74, 92), Thickness = 3 }, ring),
+			}
+		end
+		local PERIOD, SWELL = 2.2, 0.6 -- one beat; the swell (marker up and back down, rings out and faded) takes this share of it
+		RunService.Heartbeat:Connect(function()
+			if not badge.Visible then
+				return
+			end
+			local beat = (os.clock() / PERIOD) % 1
+			local swell = math.min(1, beat / SWELL) -- 0 -> 1 across the swell, then rest
+			grow.Scale = 1 + 0.18 * math.sin(math.pi * swell) -- big, then small again
+			for k, r in rings do
+				local delay = (k - 1) * 0.45
+				local p = math.clamp((swell - delay) / (1 - delay), 0, 1) -- the rings leave with the marker's swell
+				r.Frame.Size = UDim2.fromOffset(38 + 64 * p, 38 + 64 * p)
+				r.Stroke.Transparency = if p <= 0 or p >= 1 then 1 else p ^ 0.6
+			end
+		end)
+		return badge
+	end
+	self.QuestBadge = makeBadge(quests)
+	self.GuideBadge = makeBadge(buttons.Guide)
+	self.DailyBadge = makeBadge(buttons.Daily, true)
 
 	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
 	-- One hit box opens Profile. XpBar is also where XP reward icons fly to.
@@ -699,11 +747,18 @@ function LobbyHud.build(parent, cb)
 		Color3.fromRGB(176, 100, 255),
 	})
 	self.GemLabel.Text = "\u{2014}" -- until the first Meta (SetGems)
-	self.CrystalLabel = counter(currencies, 3, "TraitCrystals", Sprites.TraitCrystal, Vector2.new(44, 44), {
-		Color3.fromRGB(255, 232, 110), -- the star's yellow top to its pink bottom; the glow is the orange between
-		Color3.fromRGB(255, 70, 150),
-		Color3.fromRGB(255, 120, 60),
-	})
+	self.CrystalLabel = counter(
+		currencies,
+		3,
+		"TraitCrystals",
+		Sprites.TraitCrystal,
+		Vector2.new(50, 50),
+		{ -- the star is thinner than the coin and gem: drawn larger to read the same
+			Color3.fromRGB(255, 232, 110), -- the star's yellow top to its pink bottom; the glow is the orange between
+			Color3.fromRGB(255, 70, 150),
+			Color3.fromRGB(255, 120, 60),
+		}
+	)
 	self.CrystalLabel.Text = "\u{2014}" -- until the first Meta (SetTraitCrystals)
 	-- Gem bonus tag (Premium / VIP): "+N%" on the pill's top right, hidden until Meta says there is one (SetGemBonus).
 	self.GemBonusTag = text({
@@ -1115,6 +1170,16 @@ end
 -- The red "!" on the Quests tile: shown while `n` > 0 quests are finished.
 function LobbyHud:SetQuestBadge(n: number)
 	self.QuestBadge.Visible = n > 0
+end
+
+-- The red "!" on the Daily tile (top left): shown while a daily reward can be claimed.
+function LobbyHud:SetDailyBadge(on: boolean)
+	self.DailyBadge.Visible = on
+end
+
+-- The red "!" on the Guide tile: shown while a guide step's reward is waiting to be claimed.
+function LobbyHud:SetGuideBadge(on: boolean)
+	self.GuideBadge.Visible = on
 end
 
 -- `bonus` = Meta.GemBonus { Total, Sources }: the percent extra run gems earned (Roblox Premium, VIP); hidden at 0 or nil.

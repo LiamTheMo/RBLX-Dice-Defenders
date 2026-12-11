@@ -9,7 +9,7 @@ local RollLogic = {}
 -- Display order of the odds rows, top to bottom (the existing row art); also the rarity rank, best first.
 RollLogic.ORDER = { "Secret", "Mythic", "Legendary", "Epic", "Rare", "Common" }
 RollLogic.COUNTS = { 1, 10 } -- ROLL 1 and ROLL 10
-RollLogic.MAX_MIN = 4 -- ROLL MAX works only when the Gems cover MORE rolls than this (5+, so the tutorial's five starters fit)
+RollLogic.MAX_MIN = 4 -- ROLL MAX works only when the Gems cover MORE rolls than this (5+)
 
 -- Trailing zeros trimmed, at most `places` decimals (default 4): 0.01 -> "0.01%".
 function RollLogic.pctText(n: number, places: number?): string
@@ -162,7 +162,7 @@ function RollLogic.resultToast(results: { any }): string
 			new += 1
 		end
 	end
-	return `+{#results} dice` .. (if new > 0 then ` ({new} new)` else "")
+	return `{#results} dice` .. (if new > 0 then ` ({new} new)` else "")
 end
 
 return RollLogic

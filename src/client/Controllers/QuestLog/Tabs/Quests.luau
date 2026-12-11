@@ -12,8 +12,8 @@ local Chrome = require(script.Parent.Parent.Parent.Bag.Chrome)
 local make = UiKit.make
 
 local PAD_L, PAD_T, PAD_B = 8, 6, 6
-local GAP, TAB_H, TAB_GAP = 6, 46, 8
-local PILL_W = 104
+local GAP, TAB_H, TAB_GAP = 6, 54, 8
+local PILL_W = 84
 local STRIP = Color3.fromRGB(21, 21, 24) -- the icon strip, a shade under the row
 local SECTIONS = {
 	{ Id = "Story", Title = "Story", Icon = "IconQuestScroll" },
@@ -92,7 +92,7 @@ function Quests.new(parent, tabHost)
 			}, tabBar)
 			-- reference: the chosen tab is a bright gold slab, the others dark slabs with a faint rim
 			local grad = make("UIGradient", { Rotation = 90 }, btn)
-			Chrome.stroke(btn, if on then Color3.fromRGB(255, 232, 150) else Color3.fromRGB(52, 52, 58), 2)
+			Chrome.stroke(btn, if on then Color3.fromRGB(255, 232, 150) else Color3.fromRGB(66, 66, 74), 3)
 			local function paint(state: string)
 				local k = if state == "Hover" then 0.1 elseif state == "Pressed" then -0.15 else 0
 				local top = if on then Color3.fromRGB(255, 208, 84) else Color3.fromRGB(38, 38, 43)
@@ -115,14 +115,14 @@ function Quests.new(parent, tabHost)
 			local label = Kit.text(btn, {
 				Name = "Label",
 				Text = sec.Title,
-				TextSize = 19,
+				TextSize = 22,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.fromOffset(ic.Position.X.Offset + isz + 6, TAB_H / 2),
 				Size = UDim2.fromOffset(math.max(20, tabW - isz - 26), TAB_H),
 				ZIndex = btn.ZIndex + 1,
 			}, 2)
-			Kit.fit(label, label.Size.X.Offset, 19, 10)
+			Kit.fit(label, label.Size.X.Offset, 22, 10)
 			btn.Activated:Connect(function()
 				if section ~= sec.Id then
 					section = sec.Id
@@ -135,12 +135,12 @@ function Quests.new(parent, tabHost)
 	end
 
 	local function buildRow(row, order: number, cw: number)
-		local rowH = math.max(if narrow then 62 else 68, Kit.minHit)
+		local rowH = math.max(if narrow then 68 else 80, Kit.minHit)
 		local btn, setOn = Kit.card(scroll, {
 			Name = "Row_" .. row.Id,
 			LayoutOrder = order,
 			Size = UDim2.fromOffset(cw, rowH),
-		}, { Radius = 10 })
+		}, { Radius = 10, Rim = 3, RimColor = Color3.fromRGB(72, 72, 80) })
 		local z = btn.ZIndex + 1
 		local cy = rowH / 2
 		local complete = row.Goal > 0 and row.Progress >= row.Goal
@@ -188,7 +188,7 @@ function Quests.new(parent, tabHost)
 		local pillW = PILL_W
 		local _, pillLabel = Kit.chip(btn, QuestLogic.progressText(row.Progress, row.Goal), pillW, 28, {
 			Name = "Progress",
-			Position = UDim2.fromOffset(cw - 12 - pillW, 8),
+			Position = UDim2.fromOffset(cw - 12 - pillW, 10),
 			ZIndex = z + 1,
 		})
 		pillLabel.TextSize = pillSize -- one size for every row
@@ -197,20 +197,20 @@ function Quests.new(parent, tabHost)
 		local kind = Kit.text(btn, {
 			Name = "Kind",
 			Text = row.Section .. " Quest",
-			TextSize = 11,
+			TextSize = 13,
 			TextColor3 = if complete then Kit.Green else Kit.Soft,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(textL, 13),
-			Size = UDim2.fromOffset(Kit.measure(row.Section .. " Quest", 11) + 8, 22),
+			Position = UDim2.fromOffset(textL, 15),
+			Size = UDim2.fromOffset(Kit.measure(row.Section .. " Quest", 13) + 8, 24),
 			ZIndex = z + 1,
 		}, 1)
 		if row.Section ~= "Story" then
 			local timer = Kit.timer(btn, {
 				Name = "Reset",
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(textL + kind.Size.X.Offset + 6, 13),
-				Size = UDim2.fromOffset(60, 24),
+				Position = UDim2.fromOffset(textL + kind.Size.X.Offset + 6, 15),
+				Size = UDim2.fromOffset(66, 26),
 				ZIndex = z + 1,
 			})
 			timer.Frame.BackgroundTransparency, timer.Frame.BackgroundColor3 = 0, Kit.PanelFill
@@ -223,26 +223,27 @@ function Quests.new(parent, tabHost)
 		local name = Kit.text(btn, {
 			Name = "Name",
 			Text = row.Name,
-			TextSize = 17,
+			TextSize = 21,
 			TextColor3 = Kit.Gold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(textL, 34),
-			Size = UDim2.fromOffset(colW - pillW, 26),
+			Position = UDim2.fromOffset(textL, 41),
+			Size = UDim2.fromOffset(colW - pillW, 30),
 			ZIndex = z + 1,
 		}, 2)
-		Kit.fit(name, colW - pillW, 17, 10)
+		Kit.fit(name, colW - pillW, 21, 10)
 		local desc = Kit.text(btn, {
 			Name = "Desc",
-			Text = row.Desc,
-			TextSize = 12,
+			Text = Kit.goldNums(row.Desc),
+			RichText = true,
+			TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(textL + 1, 54),
-			Size = UDim2.fromOffset(colW, 18),
+			Position = UDim2.fromOffset(textL + 1, 65),
+			Size = UDim2.fromOffset(colW, 20),
 			ZIndex = z + 1,
 		}, 1)
-		Kit.fit(desc, colW, 12, 8)
+		desc.TextSize = Kit.fitSize(row.Desc, colW, 14, 8)
 	end
 
 	-- Rebuilds the tabs and the shown section's rows (counts are tiny); the scroll offset is the controller's to keep.

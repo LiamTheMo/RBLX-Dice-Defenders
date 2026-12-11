@@ -5,7 +5,6 @@ local Passes = require(script.Parent.Parent.Config.Passes)
 local Economy = require(script.Parent.Economy)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
-local Tutorial = require(script.Parent.Tutorial)
 local Validate = require(script.Parent.Validate)
 
 local Admin = {}
@@ -38,9 +37,6 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Reset" then
 		return kind == "" and id == "RESET" and quantity == 0
 	end
-	if action == "Tutorial" then
-		return kind == "" and id == "TUTORIAL" and quantity == 0
-	end
 	if action == "Revoke" then
 		return kind == "Dice" and #id > 0 and quantity == 1
 	end
@@ -60,11 +56,6 @@ function Admin.Shape(action, userId, kind, id, quantity)
 end
 
 function Admin.Apply(profile, action, kind, id, quantity)
-	if action == "Tutorial" then -- back to the first tutorial step; the First Steps quest can be claimed again
-		profile.Tutorial = Tutorial.Fresh() -- back to the first run
-		profile.Claimed.S1 = nil
-		return true
-	end
 	if action == "Reset" then
 		local fresh = ProfileSchema.Migrate(nil)
 		-- Store metadata and paid receipt IDs survive a gameplay reset.

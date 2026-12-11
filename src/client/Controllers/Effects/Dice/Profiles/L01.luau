@@ -172,7 +172,14 @@ L01.beats = {
 				RAMP,
 				0.16,
 				1,
-				{ rate = 1.5, lifetime = 2, speed = { 0.3, 0.9 }, spread = 30, rot = { 0, 90 }, rot_speed = { -40, 60 } }
+				{
+					rate = 1.5,
+					lifetime = 2,
+					speed = { 0.3, 0.9 },
+					spread = 30,
+					rot = { 0, 90 },
+					rot_speed = { -40, 60 },
+				}
 			),
 			layer(
 				"idle_hourglass",

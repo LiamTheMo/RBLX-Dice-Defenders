@@ -85,47 +85,50 @@ test("Make and a play-through are deterministic for a fixed seed", function()
 	expectEq(one, two, "same log")
 end)
 
-test("the bot never exceeds its tap-rate cap (summons aside) and its first merge or Power Up waits for a reaction delay", function()
-	for rank = 1, 3 do
-		local s = Bots.Ranks[rank]
-		local state = Match.NewDuel(1, Random.new(3), 0, Dice.Deck, Dice.Deck)
-		state.partner.mp = 100000
-		local bot = Bot.New(rank, Random.new(rank))
-		local times, summons, first = {}, {}, nil
-		for i = 1, 400 do
-			local now = i * 0.05
-			local done = Bot.Step(bot, state, 2, now)
-			for _, intent in done do
-				if intent.Kind == "Summon" then
-					table.insert(summons, now) -- summons are spammed at Bots.SummonsPerSecond, outside the tap-rate cap
-				else
-					table.insert(times, now)
-					first = first or now
+test(
+	"the bot never exceeds its tap-rate cap (summons aside) and its first merge or Power Up waits for a reaction delay",
+	function()
+		for rank = 1, 3 do
+			local s = Bots.Ranks[rank]
+			local state = Match.NewDuel(1, Random.new(3), 0, Dice.Deck, Dice.Deck)
+			state.partner.mp = 100000
+			local bot = Bot.New(rank, Random.new(rank))
+			local times, summons, first = {}, {}, nil
+			for i = 1, 400 do
+				local now = i * 0.05
+				local done = Bot.Step(bot, state, 2, now)
+				for _, intent in done do
+					if intent.Kind == "Summon" then
+						table.insert(summons, now) -- summons are spammed at Bots.SummonsPerSecond, outside the tap-rate cap
+					else
+						table.insert(times, now)
+						first = first or now
+					end
 				end
 			end
-		end
-		expect(#summons >= 10, "summons are spammed, rank " .. rank)
-		for i = 1, #summons do
-			local n = 0
-			for j = 1, #summons do
-				if summons[j] >= summons[i] and summons[j] < summons[i] + 1 then
-					n += 1
+			expect(#summons >= 10, "summons are spammed, rank " .. rank)
+			for i = 1, #summons do
+				local n = 0
+				for j = 1, #summons do
+					if summons[j] >= summons[i] and summons[j] < summons[i] + 1 then
+						n += 1
+					end
 				end
+				expect(n <= Bots.SummonsPerSecond + 1, "summon rate cap, rank " .. rank .. " got " .. n)
 			end
-			expect(n <= Bots.SummonsPerSecond + 1, "summon rate cap, rank " .. rank .. " got " .. n)
-		end
-		expect(first ~= nil and first >= s.ReactionMin - 1e-9, "first action after the delay, rank " .. rank)
-		for i = 1, #times do
-			local n = 0
-			for j = 1, #times do
-				if times[j] >= times[i] and times[j] < times[i] + 1 then
-					n += 1
+			expect(first ~= nil and first >= s.ReactionMin - 1e-9, "first action after the delay, rank " .. rank)
+			for i = 1, #times do
+				local n = 0
+				for j = 1, #times do
+					if times[j] >= times[i] and times[j] < times[i] + 1 then
+						n += 1
+					end
 				end
+				expect(n <= s.MaxPerSecond, "rate cap rank " .. rank .. " got " .. n)
 			end
-			expect(n <= s.MaxPerSecond, "rate cap rank " .. rank .. " got " .. n)
 		end
 	end
-end)
+)
 
 local function duel(botA, botB, seed)
 	local state = Match.NewDuel(seed, Random.new(seed), 0, botA.Deck, botB.Deck)

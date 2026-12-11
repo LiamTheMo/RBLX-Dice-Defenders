@@ -77,14 +77,10 @@ function Play.new(parent, deps)
 		view:SetSelected(PlayLogic.WORLD.Id)
 		view:SetMilestones(PlayLogic.milestones(catalog, NetClient.LastMeta, pending))
 		view:SetRepeat(PlayLogic.repeatTiles(catalog))
-		local tutorial = NetClient.LastMeta and NetClient.LastMeta.Tutorial
-		local blocked = tutorial and tutorial.Stage == "Roll"
-		view:SetStartState(
-			if blocked or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
-		)
-		view:SetCoopState(if CoopLogic.canOpen(snap, blocked == true) then "Ready" else "Disabled")
+		view:SetStartState(if snap and snap.CanSolo == false then "Disabled" else PlayLogic.startState(snap, busy))
+		view:SetCoopState(if CoopLogic.canOpen(snap) then "Ready" else "Disabled")
 		local rating = (snap and snap.Rating) or (NetClient.LastMeta and NetClient.LastMeta.Rating)
-		view:SetDuel(RatingLogic.queueButton(snap, busy, blocked == true, workspace:GetServerTimeNow()), rating)
+		view:SetDuel(RatingLogic.queueButton(snap, busy, workspace:GetServerTimeNow()), rating)
 		local dr = rating and tonumber(rating.DR) or 0
 		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
 	end
@@ -182,7 +178,7 @@ function Play.new(parent, deps)
 			task.wait(1)
 			local snap = NetClient.Last
 			if alive and shell:IsOpen() and snap and snap.QueueState == "Searching" then
-				view:SetDuelLabel(RatingLogic.queueButton(snap, false, false, workspace:GetServerTimeNow()).Label)
+				view:SetDuelLabel(RatingLogic.queueButton(snap, false, workspace:GetServerTimeNow()).Label)
 			end
 		end
 	end)

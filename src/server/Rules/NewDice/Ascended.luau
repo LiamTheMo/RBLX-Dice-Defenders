@@ -272,13 +272,13 @@ function Ascended.Merge(state, index: number, cell: number, now: number, typeId:
 			table.insert(cells, list[i])
 			table.insert(pips, d.pip)
 		end
-		marker(
-			state,
-			die,
-			cell,
-			index,
-			{ Hq = { Cells = cells, Pips = pips, Seat = if mate then (if duel then oppIndex else 3 - index) else index } }
-		)
+		marker(state, die, cell, index, {
+			Hq = {
+				Cells = cells,
+				Pips = pips,
+				Seat = if mate then (if duel then oppIndex else 3 - index) else index,
+			},
+		})
 	else
 		local m = view.marauder
 		if duel then

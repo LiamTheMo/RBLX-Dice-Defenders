@@ -47,7 +47,7 @@ function HudLogic.gemsText(gems: number?): string
 end
 
 function HudLogic.waveGemsText(gems: number?): string
-	return if gems and gems > 0 then "+" .. thousands(whole(gems)) else ""
+	return if gems and gems > 0 then thousands(whole(gems)) else ""
 end
 
 function HudLogic.levelText(tier: number?): string

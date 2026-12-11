@@ -82,7 +82,10 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		ZIndex = z + 4,
 	}, panel)
 	Parts.interact(close, function(state)
-		close.Image = Shared[if state == "Pressed" then "ClosePressed" elseif state == "Hover" then "CloseHover" else "Close"].Image
+		close.Image = Shared[if state == "Pressed"
+			then "ClosePressed"
+			elseif state == "Hover" then "CloseHover"
+			else "Close"].Image
 	end)
 	close.Activated:Connect(function()
 		self:Hide()
@@ -97,12 +100,27 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		ZIndex = z + 2,
 	}, panel)
 	self._stepRow = stepRow
-	self._minus = Parts.button(stepRow, { Name = "Minus", Style = "Purple", Label = "-", TextSize = 34, Size = UDim2.fromOffset(60, STEP_H) })
+	self._minus = Parts.button(
+		stepRow,
+		{ Name = "Minus", Style = "Purple", Label = "-", TextSize = 34, Size = UDim2.fromOffset(60, STEP_H) }
+	)
 	self._minus.Position = UDim2.fromOffset(0, 0)
-	self._value = Parts.text(stepRow, { Name = "Value", Text = "x1", TextSize = 32, Size = UDim2.fromOffset(120, STEP_H), Position = UDim2.fromOffset(70, 0) }, 2)
-	self._plus = Parts.button(stepRow, { Name = "Plus", Style = "Purple", Label = "+", TextSize = 34, Size = UDim2.fromOffset(60, STEP_H) })
+	self._value = Parts.text(stepRow, {
+		Name = "Value",
+		Text = "x1",
+		TextSize = 32,
+		Size = UDim2.fromOffset(120, STEP_H),
+		Position = UDim2.fromOffset(70, 0),
+	}, 2)
+	self._plus = Parts.button(
+		stepRow,
+		{ Name = "Plus", Style = "Purple", Label = "+", TextSize = 34, Size = UDim2.fromOffset(60, STEP_H) }
+	)
 	self._plus.Position = UDim2.fromOffset(200, 0)
-	self._maxBtn = Parts.button(stepRow, { Name = "Max", Style = "Purple", Label = "MAX", TextSize = 26, Size = UDim2.fromOffset(80, STEP_H) })
+	self._maxBtn = Parts.button(
+		stepRow,
+		{ Name = "Max", Style = "Purple", Label = "MAX", TextSize = 26, Size = UDim2.fromOffset(80, STEP_H) }
+	)
 	self._maxBtn.Position = UDim2.fromOffset(280, 0)
 	self._minus.ZIndex, self._plus.ZIndex, self._maxBtn.ZIndex = z + 3, z + 3, z + 3
 	self._minus.Activated:Connect(function()
@@ -147,20 +165,29 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		Visible = false,
 		ZIndex = z + 2,
 	}, panel)
+	Chrome.scrollBar(dice)
 	make("UIGridLayout", {
 		CellSize = UDim2.fromOffset(DIE_W, DIE_H),
 		CellPadding = UDim2.fromOffset(DIE_GAP, DIE_GAP),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, dice)
-	make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 20) }, dice) -- room for the rims, which a scroller clips; the right 20 px hold the scrollbar so it never covers a tile
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 4),
+		PaddingLeft = UDim.new(0, 4),
+		PaddingRight = UDim.new(0, 20),
+	}, dice) -- room for the rims, which a scroller clips; the right 20 px hold the scrollbar so it never covers a tile
 	self._dice = dice
 	self._dieButtons = {}
 	self._z = z
 	self._tone = Parts.Tone.Common
 
 	-- Confirm row.
-	self._confirm = Parts.button(panel, { Name = "Confirm", Style = "Green", Label = "CONFIRM", TextSize = 30, Size = UDim2.fromOffset(220, CONFIRM_H) })
+	self._confirm = Parts.button(
+		panel,
+		{ Name = "Confirm", Style = "Green", Label = "CONFIRM", TextSize = 30, Size = UDim2.fromOffset(220, CONFIRM_H) }
+	)
 	self._confirm.ZIndex = z + 3
 	self._confirm.Label.ZIndex = z + 4
 	self._confirm.Activated:Connect(function()
@@ -256,7 +283,12 @@ function QtyPopup:Open(opts)
 				Size = UDim2.new(1, 0, 0, 24),
 				ZIndex = self._z + 5,
 			}, 2)
-			local pill = Parts.Pill(b, opts.Rarity or "Common", string.upper(opts.Rarity or "Common"), { Name = "Rarity", H = 22, TextSize = 14, W = DIE_W - 24 })
+			local pill = Parts.Pill(
+				b,
+				opts.Rarity or "Common",
+				string.upper(opts.Rarity or "Common"),
+				{ Name = "Rarity", H = 22, TextSize = 14, W = DIE_W - 24 }
+			)
 			pill.AnchorPoint = Vector2.new(0.5, 0)
 			pill.Position = UDim2.new(0.5, 0, 0, 112)
 			b.Activated:Connect(function()

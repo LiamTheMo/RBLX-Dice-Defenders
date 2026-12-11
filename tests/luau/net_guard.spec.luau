@@ -320,7 +320,6 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		Surrender = { P(), P(1, true), P(1, 1) },
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
 		LoadingDone = { P(), P(1, true), P(1, 1) },
-		TutorialAction = { P(1, "Claim"), P(1, "Other", ""), P(1, "Convert", ""), P(1, "End", "R01") },
 		Merge = {
 			P(),
 			P(1),
@@ -369,7 +368,6 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		Surrender = P(1),
 		LeaveDuel = P(1),
 		LoadingDone = P(1),
-		TutorialAction = P(1, "Roll", ""),
 	}
 	for name in RemoteGuard.Specs do
 		expect(matrix[name] ~= nil and valid[name] ~= nil, name .. " is covered by the matrix")

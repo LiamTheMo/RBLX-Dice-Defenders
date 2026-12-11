@@ -36,8 +36,16 @@ PlayLogic.DISPLAY_WAVES = 100
 local COUNTER = { Gold = "GOLD", Gems = "GEMS", Xp = "XP" }
 local CATALOG_LIST = { Material = "Items", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
 -- Reward line kind -> chip kind (the View draws the icon): the HUD coin / gem, a die, an item or tablet, a random die of a rarity.
-local CHIP =
-	{ Gold = "Coin", Gems = "Gem", Xp = "Xp", Die = "Die", Item = "Item", Material = "Item", RandomDie = "RandomDie" }
+local CHIP = {
+	Gold = "Coin",
+	Gems = "Gem",
+	Xp = "Xp",
+	Die = "Die",
+	Item = "Item",
+	Material = "Item",
+	RandomDie = "RandomDie",
+	TraitCrystals = "TraitCrystal",
+}
 
 -- 950 -> "950", 1000 -> "1k", 1250 -> "1.25k", 2000000 -> "2m": up to two decimals, trailing zeros dropped, never rounded up
 -- to the next unit (999999 -> "999.99k").
@@ -123,7 +131,7 @@ function PlayLogic.rewardText(line: any, catalog: any, form: ("Icon" | "Short")?
 			label ..= "S"
 		end
 	end
-	return `+{tostring(line.Amount)} {label}`
+	return `{tostring(line.Amount)} {label}`
 end
 
 -- One row per Catalog milestone, in its order. State (the server decides via Meta): "Claimed", "Claimable", "Locked"
@@ -153,7 +161,7 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 			if type(r) ~= "table" then
 				continue
 			end
-			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = "+" .. PlayLogic.short(r.Amount) })
+			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = PlayLogic.short(r.Amount) })
 		end
 		table.insert(out, {
 			Id = m.Id,
@@ -215,10 +223,7 @@ function PlayLogic.rankRoad(catalog: any, meta: any, dr: number, pending: { [str
 		local chips = {}
 		for _, c in (if type(r.Rewards) == "table" then r.Rewards else {}) :: { any } do
 			if type(c) == "table" then
-				table.insert(
-					chips,
-					{ Kind = CHIP[c.Kind] or "Other", Id = c.Id, Text = "+" .. PlayLogic.short(c.Amount) }
-				)
+				table.insert(chips, { Kind = CHIP[c.Kind] or "Other", Id = c.Id, Text = PlayLogic.short(c.Amount) })
 			end
 		end
 		table.insert(out, row(r.Id, r.DR, state, chips))
@@ -335,13 +340,10 @@ local function addDrops(tiles: { any }, rep: any)
 			table.insert(brows, { Kind = "Die", Id = id, Text = bossChanceText(boss, (boss.Bosses or {})[id]) })
 		end
 		-- Co-op: every player's own boss rolls on its own.
-		table.insert(
-			brows,
-			{
-				Icon = "IconGalaxyDie",
-				Text = "Co-op: each player's boss rolls alone; only the special boss's owner gets the die, once it is killed",
-			}
-		)
+		table.insert(brows, {
+			Icon = "IconGalaxyDie",
+			Text = "Co-op: each player's boss rolls alone; only the special boss's owner gets the die, once it is killed",
+		})
 		table.insert(tiles, {
 			Label = "BOSS DICE",
 			Icon = "IconGalaxyDie",
@@ -361,7 +363,7 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 	for _, r in (if type(rep.PerWave) == "table" then rep.PerWave else {}) :: { any } do
 		local t = type(r) == "table" and TILE[r.Kind]
 		if t then
-			table.insert(tiles, { Label = t[1], Icon = t[2], Text = `+{tostring(r.Amount)}`, Kind = r.Kind })
+			table.insert(tiles, { Label = t[1], Icon = t[2], Text = tostring(r.Amount), Kind = r.Kind })
 		end
 	end
 	local boss = {}
@@ -394,10 +396,10 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 				local parts = {}
 				-- bands past wave 36 have no normal waves, so no regular entry
 				if b.Wave > 0 then
-					table.insert(parts, { Icon = "WaveRegular", Text = `+{math.floor(b.Wave * mul * scale)}` })
+					table.insert(parts, { Icon = "WaveRegular", Text = `{math.floor(b.Wave * mul * scale)}` })
 				end
-				table.insert(parts, { Icon = "WaveElite", Text = `+{math.floor(b.Brute * mul * scale)}` })
-				table.insert(parts, { Icon = "WaveBoss", Text = `+{math.floor(b.Boss * mul * scale)}` })
+				table.insert(parts, { Icon = "WaveElite", Text = `{math.floor(b.Brute * mul * scale)}` })
+				table.insert(parts, { Icon = "WaveBoss", Text = `{math.floor(b.Boss * mul * scale)}` })
 				return parts
 			end
 			local from = 1
@@ -419,7 +421,7 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 				table.insert(rows, { Icon = t.Icon, Text = `Wave {tier.From}+:`, Pay = payParts(band, tier.Mul) })
 			end
 		elseif bossPay[t.Kind] then
-			table.insert(rows, { Icon = "Crown", Text = `+{bossPay[t.Kind]} on boss waves` })
+			table.insert(rows, { Icon = "Crown", Text = `{bossPay[t.Kind]} on boss waves` })
 		end
 		t.Tip = { Title = t.Label, Rows = rows }
 	end

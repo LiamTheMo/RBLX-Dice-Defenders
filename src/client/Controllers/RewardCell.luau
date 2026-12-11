@@ -1,6 +1,6 @@
 -- Reward cell: the one look every menu gives a reward (the Play menu's chips, the match Summary tiles): a rarity cell with its
 -- soft glow, the amount top left, the icon centred, the name bottom right. Chip = { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item" |
--- "RandomDie", Id?, Text = "+250", Label? (overrides the name) }.
+-- "RandomDie" | "TraitCrystal", Id?, Text = "250", Label? (overrides the name) }.
 
 local UiKit = require(script.Parent.UiKit)
 local Parts = require(script.Parent.Bag.Parts)
@@ -31,6 +31,8 @@ function RewardCell.Art(chip)
 		return Q.BadgeXp
 	elseif chip.Kind == "RandomDie" then
 		return BagSprites["RandomDie" .. tostring(chip.Id)] or Sprites.Icon.Roll, nil
+	elseif chip.Kind == "TraitCrystal" then
+		return Sprites.TraitCrystal
 	end
 	return Sprites.Gem
 end
@@ -49,6 +51,13 @@ function RewardCell.Look(chip)
 			{
 				Fill = { C(46, 24, 96), C(122, 88, 28) },
 				Rim = { C(148, 108, 38), C(255, 226, 120) },
+			}
+	elseif chip.Kind == "TraitCrystal" then -- the crystal icon's orange-to-pink: cell fill, rim, glow and the snaking rim follow it
+		return "Trait Crystal",
+			C(255, 120, 60),
+			{
+				Fill = { C(120, 24, 78), C(168, 74, 20) },
+				Rim = { C(255, 64, 160), C(255, 206, 60) },
 			}
 	elseif chip.Kind == "Die" then
 		local d = Display.Dice[chip.Id or ""]
@@ -116,7 +125,10 @@ function RewardCell.Build(
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(math.floor(math.min(cw, ch) * 0.64), math.floor(math.min(cw, ch) * 0.64)),
+		Size = UDim2.fromOffset(
+			math.floor(math.min(cw, ch) * (if chip.Kind == "TraitCrystal" then 0.74 else 0.64)),
+			math.floor(math.min(cw, ch) * (if chip.Kind == "TraitCrystal" then 0.74 else 0.64))
+		),
 		ZIndex = z + 2,
 	}, cell)
 	local art = RewardCell.Art(chip)

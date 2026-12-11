@@ -5,6 +5,7 @@
 local TraitDefs = {}
 
 TraitDefs.Cost = 1 -- Trait Crystals per reroll
+TraitDefs.RerollOpen = false -- false: the menu shows COMING SOON and the server refuses every reroll (set true once the traits are final)
 
 local function t(id: string, name: string, rarity: string, dmg: number, spd: number)
 	return table.freeze({ Id = id, Name = name, Rarity = rarity, Dmg = dmg, Spd = spd })

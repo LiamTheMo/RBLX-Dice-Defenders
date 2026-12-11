@@ -103,7 +103,11 @@ local function apply()
 		-- phones zoom out a little so the boss and its HP bar clear the top info bar
 		camera.FieldOfView = view.FieldOfView * (if camera.ViewportSize.Y < PHONE_H then PHONE_ZOOM else 1)
 		camera.CFrame = CFrame.lookAt(view.Position, view.LookAt)
-	elseif camera.CameraType == Enum.CameraType.Scriptable and not LoadingScreen.Active and not DropCutscene.IsActive() then -- the drop cutscene owns the camera (and its 35 degree FOV) while it runs
+	elseif
+		camera.CameraType == Enum.CameraType.Scriptable
+		and not LoadingScreen.Active
+		and not DropCutscene.IsActive()
+	then -- the drop cutscene owns the camera (and its 35 degree FOV) while it runs
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = DEFAULT_FOV
 		local character = Players.LocalPlayer.Character
@@ -132,7 +136,10 @@ local function onState(snapshot)
 	if bodyOn and not board then
 		setBody(false) -- the match ended: the body goes back to the lobby
 	end
-	bounds = Layout.WalkBounds[if snapshot.Mode == "Duel" then "Duel" elseif snapshot.PlayerCount == 2 then "Coop" else "Solo"]
+	bounds = Layout.WalkBounds[if snapshot.Mode == "Duel"
+		then "Duel"
+		elseif snapshot.PlayerCount == 2 then "Coop"
+		else "Solo"]
 	local nextView = if snapshot.Mode == "Duel"
 		then Layout.DuelCamera(snapshot.Seat)
 		elseif snapshot.PlayerCount == 2 then Layout.CoopCameraFor(snapshot.Seat)

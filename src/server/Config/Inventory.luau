@@ -17,7 +17,6 @@ end
 
 local Inventory = {}
 
-
 -- Tablet material id per die rarity: BagAction "Tablet" spends the die's own rarity tablet for one spare copy of it.
 Inventory.TabletOf = table.freeze({
 	Common = "TabletCommon",

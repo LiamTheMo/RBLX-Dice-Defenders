@@ -273,7 +273,7 @@ local function sing(phase: string)
 					{ att_offset = at, alpha_keys = SOFT(0.65, 0.55, 1) }
 				),
 				star("sing_crown", "CORE", "low", 0, 400, 1.4, { att_offset = { 0, 1.2, 0 } }),
-				tx("sing_5x_start", 0, 400, "5x", PINK, "die", 0.8),
+				tx("sing_5x_start", 0, 400, "10x", PINK, "die", 0.8),
 				ring("sing_rim", "full", 0, 400, 1.6, 4.4, RIM, { att_offset = at }),
 			},
 		}
@@ -567,7 +567,7 @@ M01.beats = {
 			name = "sing_pulse",
 			dur_ms = 500,
 			layers = {
-				tx("sing_5x", 0, 500, "5x", PINK, "die", 0.8), -- the lone Astral's x5 (Config.Dice singularity.damage)
+				tx("sing_5x", 0, 500, "10x", PINK, "die", 0.8), -- the lone Astral's x10 (Config.Dice singularity.damage)
 				star("sing_pulse_star", "CORE", "low", 0, 300, 1.8, { att_offset = { 0, 1.4, 0 } }),
 				ring("sing_pulse_ring", "full", 0, 300, 2.0, 4.8, RIM, { att_offset = { 0, 0.9, 0 } }),
 				flash("sing_pulse_flash", 0, 120, 2.4),

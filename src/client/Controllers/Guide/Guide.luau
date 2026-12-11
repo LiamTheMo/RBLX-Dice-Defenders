@@ -1,54 +1,58 @@
--- Guidebook: the new-player steps (the Tutorial stages) as a list on the left, progress + the rewards on the right.
+-- Guidebook: feature-teaching steps as a list on the left, progress + the rewards still to earn on the right.
 -- Guide.new(parent, { hud = LobbyHud }) -> SimpleMenu (:Open :Close :Toggle :IsOpen :Destroy).
--- Reads NetClient.LastMeta.Tutorial = { Stage, GiftGems, GiftGold, AgainGems, AgainGold, ... } (nil once the guide is done).
--- Visual only: the steps pay out through the existing flows (Quests, the bonus chest); nothing is claimed here.
+-- The steps are quests with Section "Guide" (Meta.Quests, QuestLogic.guideRows); each CLAIM sends the usual ClaimQuest.
 
 local NetClient = require(script.Parent.Parent.NetClient)
+local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
+local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
+local QuestLogic = require(script.Parent.Parent.QuestLog.QuestLogic)
 local RewardCell = require(script.Parent.Parent.RewardCell)
 local SimpleMenu = require(script.Parent.Parent.SimpleMenu)
+local Sprites = require(script.Parent.Parent.Sprites)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 local make = UiKit.make
-local W, H = 940, 540
-local LEFT_W, GAP = 572, 16
-local PANEL = Color3.fromRGB(24, 24, 28)
-local ROW = Color3.fromRGB(31, 31, 35)
-local RIM = Color3.fromRGB(58, 58, 66)
+local W, H = 1060, 580
+local LEFT_W, GAP = 700, 16
+local PANEL = Color3.fromRGB(29, 28, 30) -- the Quests menu panel fill
+local ROW = Color3.fromRGB(36, 35, 38)
+local RIM = Chrome.PanelRim
 local GOLD = Color3.fromRGB(255, 191, 51)
-local GREEN = Color3.fromRGB(62, 232, 30)
 local SOFT = Color3.fromRGB(190, 190, 196)
 local BLUE = Color3.fromRGB(58, 150, 255)
 
--- Stage = the Tutorial stage that step is waiting on (Rules/Tutorial.luau ORDER).
-local STEPS = {
-	{ Stage = "Roll", Title = "Roll Your Dice", Desc = "Roll your starter dice at the Roll station." },
-	{ Stage = "Run", Title = "Your First Run", Desc = "Summon and merge dice to hold the line." },
-	{ Stage = "Quest", Title = "Claim a Quest", Desc = "Claim First Steps in the Quests menu.", Reward = "Gift" },
-	{ Stage = "Spend", Title = "Spend Your Gems", Desc = "Roll a new die with your gems." },
-	{ Stage = "Bag", Title = "Open the Bag", Desc = "Look at your equipped dice in the Bag." },
-	{ Stage = "Upgrade", Title = "Upgrade a Die", Desc = "Level one of your dice up." },
-	{
-		Stage = "Again",
-		Title = "Reach the Bonus Wave",
-		Desc = "Play a Solo run and reach the goal wave.",
-		Reward = "Again",
-	},
-}
-local INDEX = {}
-for i, s in STEPS do
-	INDEX[s.Stage] = i
+-- The shared inner panel (same fill, radius and 3 px rim as the other menus); `rim` recolours the outline.
+-- The lobby buttons' hues (LobbyHud CELL_HUE): the grey menu icons are coloured as on the button, hue:Lerp(white, 0.3).
+local function menu(name: string, hue: Color3)
+	return { Art = Sprites.HudIcon[name], Tint = hue:Lerp(Color3.new(1, 1, 1), 0.3) }
 end
+local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item / currency picture
+	G2 = menu("Daily", Color3.fromRGB(170, 110, 255)),
+	S1 = menu("Roll", Color3.fromRGB(120, 235, 120)),
+	G3 = menu("Play", Color3.fromRGB(255, 110, 110)),
+	G4 = menu("Play", Color3.fromRGB(255, 110, 110)),
+	G5 = { Art = BagSprites.MatTabletEpic },
+	G6 = menu("Bag", Color3.fromRGB(255, 200, 60)),
+	G7 = menu("Play", Color3.fromRGB(255, 110, 110)),
+	G8 = { Art = Sprites.TraitCrystal },
+	G9 = menu("Quests", Color3.fromRGB(255, 170, 70)),
+	G10 = menu("Codes", Color3.fromRGB(70, 200, 255)),
+	Guide = menu("Guide", Color3.fromRGB(255, 205, 70)), -- the right panel's crest
+}
 
 local function panel(parent, x, y, w, h, z, fill, rim)
-	local f = make("Frame", {
+	local f = Chrome.panel(parent, {
 		BackgroundColor3 = fill or PANEL,
 		Position = UDim2.fromOffset(x, y),
 		Size = UDim2.fromOffset(w, h),
 		ZIndex = z,
-	}, parent)
-	make("UICorner", { CornerRadius = UDim.new(0, 12) }, f)
-	make("UIStroke", { Color = rim or RIM, Thickness = 2 }, f)
+		Radius = 14,
+		Rim = 3,
+	})
+	if rim then
+		f:FindFirstChildOfClass("UIStroke").Color = rim
+	end
 	return f
 end
 
@@ -59,26 +63,28 @@ local function label(parent, o)
 	return Parts.text(parent, o, stroke)
 end
 
--- The step the player is on (1..#STEPS); #STEPS + 1 = every step done.
-local function currentStep(): (number, any)
-	local meta = NetClient.LastMeta
-	local tut = meta and meta.Tutorial
-	if type(tut) ~= "table" then
-		return #STEPS + 1, nil
+-- Draws step `id`'s picture (its menu icon in the button's colour, or its item / currency art) on an ImageLabel.
+local function setStepIcon(icon: ImageLabel, id: string)
+	local art = STEP_ICON[id] or { Art = Sprites.HudIcon.Guide }
+	if type(art.Art) == "string" then
+		icon.Image = art.Art
+	else
+		Parts.image(icon, art.Art)
 	end
-	return INDEX[tut.Stage] or 1, tut
+	icon.ImageColor3 = art.Tint or Color3.new(1, 1, 1)
 end
 
 local function build(root, Z)
 	local left = panel(root, 0, 0, LEFT_W, H, Z + 1)
 	local nextUp = panel(left, 12, 12, LEFT_W - 24, 64, Z + 2, Color3.fromRGB(14, 18, 30), BLUE)
-	label(nextUp, {
-		Text = "\u{2605}",
-		TextSize = 44,
-		TextColor3 = GOLD,
-		Position = UDim2.fromOffset(10, 4),
-		Size = UDim2.fromOffset(48, 56),
-	})
+	local nextIcon = make("ImageLabel", { -- the current step's picture
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Position = UDim2.fromOffset(8, 6),
+		Size = UDim2.fromOffset(52, 52),
+		ZIndex = Z + 4,
+	}, nextUp)
+	local nextStroke = nextUp:FindFirstChildOfClass("UIStroke")
 	local nextHead = label(nextUp, {
 		TextSize = 22,
 		TextColor3 = BLUE,
@@ -104,24 +110,27 @@ local function build(root, Z)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = Z + 2,
 	}, left)
+	Chrome.scrollBar(list)
 	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-	make(
-		"UIPadding",
-		{ PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) },
-		list
-	)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 5),
+		PaddingRight = UDim.new(0, 10),
+		PaddingTop = UDim.new(0, 5),
+		PaddingBottom = UDim.new(0, 5),
+	}, list)
 
 	local rx = LEFT_W + GAP
 	local rw = W - rx
 	local right = panel(root, rx, 0, rw, H, Z + 1)
-	label(right, {
-		Text = "\u{2605}",
-		TextSize = 120,
-		TextColor3 = GOLD,
-		Position = UDim2.fromOffset(0, 14),
-		Size = UDim2.new(1, 0, 0, 130),
-		Stroke = 4,
-	})
+	local crest = make("ImageLabel", { -- the Guide button's icon in its lobby colour
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 14),
+		Size = UDim2.fromOffset(130, 130),
+		ZIndex = right.ZIndex + 1,
+	}, right)
+	setStepIcon(crest, "Guide")
 	label(right, {
 		Text = "Guidebook",
 		TextSize = 34,
@@ -156,15 +165,6 @@ local function build(root, Z)
 		ZIndex = Z + 4,
 	}, track)
 	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
-	for i = 1, #STEPS - 1 do -- segment ticks
-		make("Frame", {
-			BackgroundColor3 = Color3.fromRGB(8, 8, 10),
-			BorderSizePixel = 0,
-			Position = UDim2.new(i / #STEPS, -1, 0, 0),
-			Size = UDim2.new(0, 2, 1, 0),
-			ZIndex = Z + 5,
-		}, track)
-	end
 	local progNote = label(prog, {
 		TextSize = 15,
 		TextColor3 = SOFT,
@@ -181,6 +181,7 @@ local function build(root, Z)
 		Position = UDim2.fromOffset(14, 6),
 		Size = UDim2.new(1, -28, 0, 24),
 	})
+	local pending = {} -- ClaimQuest ids in flight
 	local cells = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = Z + 3 }, rewHolder)
 	local status = Parts.button(right, {
 		Name = "Status",
@@ -191,118 +192,322 @@ local function build(root, Z)
 	})
 	status.Position, status.ZIndex = UDim2.fromOffset(14, H - 70), Z + 3
 	status.Interactable = false
+	local finalRow -- the completion reward's quest row (QuestLogic.guideFinal)
+	local finalHit = make("TextButton", {
+		BackgroundTransparency = 1,
+		Text = "",
+		Position = status.Position,
+		Size = status.Size,
+		ZIndex = Z + 5,
+	}, right)
+	finalHit.Activated:Connect(function()
+		if finalRow and QuestLogic.claimState(finalRow) == "Claim" and not pending[finalRow.Id] then
+			local id = finalRow.Id
+			pending[id] = true
+			task.spawn(function()
+				NetClient.Request("ClaimQuest", id)
+				pending[id] = nil
+			end)
+		end
+	end)
 
+	local ROW_H, ROW_W = 112, LEFT_W - 24 - 12 - 5
 	local function render()
-		local cur, tut = currentStep()
-		-- next-up banner
-		local step = STEPS[cur]
+		local meta = NetClient.LastMeta
+		local rows = QuestLogic.guideRows(meta and meta.Quests)
+		local total = #rows
+		local cur = total + 1 -- the first step not yet claimed (a claimable one counts)
+		for i, q in rows do
+			if not q.Claimed then
+				cur = i
+				break
+			end
+		end
+		local step = rows[cur]
 		nextUp.Visible = true
+		local stepReady = step ~= nil and QuestLogic.claimState(step) == "Claim" and not step.Locked
+		nextUp.BackgroundColor3 = if stepReady then Color3.fromRGB(40, 28, 10) else Color3.fromRGB(14, 18, 30)
+		nextStroke.Color = if stepReady then GOLD else BLUE
+		nextHead.TextColor3 = if stepReady then GOLD else BLUE
+		nextIcon.Visible = step ~= nil
 		if step then
-			nextHead.Text = `NEXT UP  <font color="#FFFFFF">{step.Title}</font>`
-			nextDesc.Text = step.Desc
+			setStepIcon(nextIcon, step.Id)
+			if stepReady then
+				nextHead.Text = `READY!  <font color="#FFFFFF">Claim {step.Name}</font>`
+				nextDesc.Text = "It's done: press CLAIM! on its card for the reward."
+			else
+				nextHead.Text = `NEXT UP  <font color="#FFFFFF">{step.Name}</font>`
+				nextDesc.Text = step.Desc
+			end
 		else
 			nextHead.Text = `<font color="#FFFFFF">All steps done!</font>`
 			nextDesc.Text = "You know the basics. Good luck out there."
 		end
-		-- rows
 		for _, c in list:GetChildren() do
 			if c:IsA("Frame") then
 				c:Destroy()
 			end
 		end
-		for i, s in STEPS do
-			local done, now = i < cur, i == cur
+		local function rewardsFor(q)
+			local chips = {}
+			if q.Gold > 0 then
+				table.insert(chips, { Kind = "Coin", Text = tostring(q.Gold), Label = "Gold" })
+			end
+			if q.Gems then
+				table.insert(chips, { Kind = "Gem", Text = tostring(q.Gems), Label = "Gems" })
+			end
+			if q.TraitCrystals then
+				table.insert(chips, { Kind = "TraitCrystal", Text = tostring(q.TraitCrystals) })
+			end
+			if q.RandomDie then
+				table.insert(chips, { Kind = "RandomDie", Id = q.RandomDie, Text = "1", Label = q.RandomDie })
+			end
+			return chips
+		end
+		for i, q in rows do
+			local done, now = q.Claimed, i == cur
+			local complete = q.Progress >= q.Goal -- finished, even while locked
+			local state = QuestLogic.claimState(q)
+			local ready = state == "Claim" and not q.Locked -- complete and unlocked: gold "READY!" look
 			local row = make("Frame", {
-				BackgroundColor3 = ROW,
-				LayoutOrder = i,
-				Size = UDim2.new(1, 0, 0, 72),
+				BackgroundColor3 = if ready
+					then Color3.fromRGB(40, 28, 10)
+					elseif now then Color3.fromRGB(14, 24, 40)
+					else ROW,
+				LayoutOrder = if done then 1000 + i else i, -- claimed steps sink to the bottom, in order
+				Size = UDim2.new(1, 0, 0, ROW_H),
 				ZIndex = Z + 3,
 			}, list)
-			make("UICorner", { CornerRadius = UDim.new(0, 10) }, row)
-			make(
-				"UIStroke",
-				{ Color = if now then BLUE elseif done then GREEN else RIM, Thickness = if now then 3 else 2 },
-				row
-			)
-			local num = make("Frame", {
-				BackgroundColor3 = if done then GREEN else Color3.fromRGB(14, 14, 17),
-				Position = UDim2.fromOffset(12, 18),
-				Size = UDim2.fromOffset(36, 36),
+			make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
+			make("UIStroke", { Color = if ready then GOLD elseif now then BLUE else RIM, Thickness = 3 }, row)
+			-- icon panel with the step number badge and a rowStatus pill under the glyph
+			local ip = make("Frame", {
+				BackgroundColor3 = if ready then Color3.fromRGB(78, 54, 14) else Color3.fromRGB(34, 32, 30),
+				Position = UDim2.fromOffset(12, 12),
+				Size = UDim2.fromOffset(88, 88),
 				ZIndex = Z + 4,
 			}, row)
+			make("UICorner", { CornerRadius = UDim.new(0, 10) }, ip)
+			make("UIStroke", { Color = if ready then GOLD else RIM, Thickness = 2 }, ip)
+			local icon = make("ImageLabel", { -- the step's own picture
+				BackgroundTransparency = 1,
+				ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(58, 58),
+				ZIndex = Z + 5,
+			}, ip)
+			setStepIcon(icon, q.Id)
+			if done then -- claimed: the Dice menu's tick over the picture
+				local tick = make("ImageLabel", {
+					BackgroundTransparency = 1,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromOffset(78, 68),
+					ZIndex = Z + 7,
+				}, ip)
+				Parts.image(tick, BagSprites.EquippedCheckGrey)
+				tick.ImageTransparency = 0.25
+			end
+			local num = make("Frame", {
+				BackgroundColor3 = if ready
+					then GOLD
+					elseif done or complete then Color3.fromRGB(46, 168, 40)
+					else Color3.fromRGB(14, 14, 17),
+				Position = UDim2.fromOffset(-6, -6),
+				Size = UDim2.fromOffset(36, 36),
+				ZIndex = Z + 6,
+			}, ip)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, num)
-			label(num, {
-				Text = if done then "\u{2713}" else tostring(i),
-				TextSize = 22,
-				TextColor3 = if done then Color3.fromRGB(20, 60, 12) else Color3.new(1, 1, 1),
-				Size = UDim2.fromScale(1, 1),
-				Stroke = if done then 0 else 2,
-			})
-			local dim = if now or done then 0 else 0.45
-			local t = label(row, {
-				Text = s.Title,
-				TextSize = 24,
+			make("UIStroke", {
+				Color = if ready
+					then Color3.fromRGB(92, 56, 8)
+					elseif done or complete then Color3.fromRGB(18, 66, 16)
+					else RIM,
+				Thickness = 2,
+			}, num)
+			label(num, { Text = tostring(i), TextSize = 21, Size = UDim2.fromScale(1, 1) })
+
+			if ready or (now and not done) then
+				local tag = make("Frame", {
+					BackgroundColor3 = if ready then GOLD else Color3.fromRGB(58, 160, 255),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(0.5, 0, 1, -13),
+					Size = UDim2.fromOffset(74, 22),
+					ZIndex = Z + 6,
+				}, ip)
+				make("UICorner", { CornerRadius = UDim.new(1, 0) }, tag)
+				make("UIStroke", { Color = Color3.fromRGB(10, 20, 40), Thickness = 2 }, tag)
+				label(tag, {
+					Text = if ready then "READY!" else "NEXT UP",
+					TextSize = 14,
+					TextColor3 = if ready then Color3.fromRGB(58, 30, 8) else Color3.fromRGB(10, 24, 50),
+					Size = UDim2.fromScale(1, 1),
+					Stroke = 0,
+				})
+			end
+			-- text column
+			local function txt(o)
+				return label(row, o)
+			end
+			txt({
+				Text = `STEP {i} OF {total}`,
+				TextSize = 16,
 				TextColor3 = GOLD,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(62, 8),
-				Size = UDim2.new(1, -200, 0, 32),
+				Position = UDim2.fromOffset(114, 10),
+				Size = UDim2.fromOffset(260, 20),
 			})
-			t.TextTransparency = dim
-			local d = label(row, {
-				Text = s.Desc,
-				TextSize = 16,
+			txt({
+				Text = q.Name,
+				TextSize = 28,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(114, 28),
+				Size = UDim2.fromOffset(300, 34),
+				Stroke = 3,
+			})
+			txt({
+				Text = q.Desc,
+				TextSize = 15,
 				TextColor3 = SOFT,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(62, 40),
-				Size = UDim2.new(1, -200, 0, 24),
+				Position = UDim2.fromOffset(114, 62),
+				Size = UDim2.fromOffset(330, 20),
 			})
-			d.TextTransparency = dim
-			local pill = label(row, {
-				Text = if done then "Done" elseif now then "Next Up" else "Locked",
+			-- progress bar + count
+			local rowBar = make("Frame", {
+				BackgroundColor3 = Color3.fromRGB(8, 8, 10),
+				Position = UDim2.fromOffset(114, 88),
+				Size = UDim2.fromOffset(210, 14),
+				ZIndex = Z + 4,
+			}, row)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, rowBar)
+			make("UIStroke", { Color = RIM, Thickness = 2 }, rowBar)
+			local frac = math.clamp(q.Progress / math.max(1, q.Goal), 0, 1)
+			if frac > 0 then
+				local rowFill = make("Frame", {
+					BackgroundColor3 = if ready or complete
+						then Color3.fromRGB(70, 210, 50)
+						else Color3.fromRGB(255, 190, 20),
+					Size = UDim2.fromScale(frac, 1),
+					ZIndex = Z + 5,
+				}, rowBar)
+				make("UICorner", { CornerRadius = UDim.new(1, 0) }, rowFill)
+			end
+			txt({
+				Text = `{math.min(q.Progress, q.Goal)}/{q.Goal}`,
+				TextColor3 = if ready or complete then Color3.fromRGB(80, 230, 60) else Color3.new(1, 1, 1),
 				TextSize = 20,
-				TextColor3 = if done then GREEN elseif now then BLUE else SOFT,
-				Position = UDim2.new(1, -120, 0, 20),
-				Size = UDim2.fromOffset(108, 32),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(334, 82),
+				Size = UDim2.fromOffset(90, 26),
 			})
-			pill.TextTransparency = dim
+			-- rewards (top right) and the rowStatus button (bottom right)
+			local chips = rewardsFor(q)
+			local side, cgap = 52, 8
+			for k, chip in chips do
+				local holder = make("Frame", {
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(ROW_W - 12 - k * (side + cgap) + cgap, 10),
+					Size = UDim2.fromOffset(side, side),
+					ZIndex = Z + 4,
+				}, row)
+				RewardCell.Build(holder, chip, 0, 0, side, Z + 4, k, true)
+			end
+			-- the Quests menu's claim button: green CLAIM when ready, grey while in progress / locked / claimed
+			local claimable = state == "Claim" and not q.Locked
+			local hit = make("TextButton", {
+				BackgroundTransparency = 1,
+				Text = "",
+				Position = UDim2.fromOffset(ROW_W - 12 - 112, 72),
+				Size = UDim2.fromOffset(112, 30),
+				ZIndex = Z + 6,
+			}, row)
+			local visual = Parts.button(hit, {
+				Name = "Claim",
+				Style = if claimable then "Green" else "Grey",
+				Label = if done
+					then "CLAIMED"
+					elseif q.Locked then "LOCKED"
+					elseif claimable then "CLAIM!"
+					else "IN PROGRESS",
+				TextSize = 18,
+				Size = UDim2.fromScale(1, 1),
+			})
+			visual.ZIndex = Z + 5
+			visual.Interactable = false -- the hit button above takes the tap
+			visual.Selectable = false
+			Parts.setButton(visual, {
+				Style = if claimable then "Green" else "Grey",
+				Label = if done
+					then "CLAIMED"
+					elseif q.Locked then "LOCKED"
+					elseif claimable then "CLAIM!"
+					else "IN PROGRESS",
+				Enabled = claimable,
+			})
+			if done then
+				visual.Label.Text = "Claimed!"
+				visual.Label.TextColor3 = Color3.fromRGB(80, 230, 60)
+			end
+			UiKit.wire(hit, function(st)
+				visual:SetAttribute("DebugState", if st == "Normal" then nil else st)
+			end)
+			hit.Visible = true
+			hit.Active = claimable
+			hit.Activated:Connect(function()
+				if not claimable or pending[q.Id] then
+					return
+				end
+				pending[q.Id] = true
+				task.spawn(function()
+					NetClient.Request("ClaimQuest", q.Id)
+					pending[q.Id] = nil
+				end)
+			end)
+			if q.Locked or done then -- greyed out until the steps before it are claimed, and once taken
+				local veil = make("Frame", {
+					BackgroundColor3 = Color3.new(0, 0, 0),
+					BackgroundTransparency = 0.55,
+					BorderSizePixel = 0,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = Z + 8,
+				}, row)
+				make("UICorner", { CornerRadius = UDim.new(0, 14) }, veil)
+			end
 		end
 		-- progress
-		local nDone = math.min(cur - 1, #STEPS)
-		progLabel.Text = `Progress <font color="#FFBF33">{math.floor(nDone / #STEPS * 100 + 0.5)}%</font>`
-		progCount.Text = `{nDone} / {#STEPS}`
-		fill.Size = UDim2.fromScale(nDone / #STEPS, 1)
+		local nDone = 0
+		for _, q in rows do
+			if q.Claimed then
+				nDone += 1
+			end
+		end
+		local pct = if total > 0 then nDone / total else 0
+		progLabel.Text = `Progress <font color="#FFBF33">{math.floor(pct * 100 + 0.5)}%</font>`
+		progCount.Text = `{nDone} / {total}`
+		fill.Size = UDim2.fromScale(pct, 1)
 		fill.Visible = nDone > 0
-		progNote.Text = if nDone >= #STEPS then "Every step complete" else `{#STEPS - nDone} more steps to go`
-		-- rewards still to earn: the amounts the guide hands out (known while it runs)
+		progNote.Text = if nDone >= total then "Every step complete" else `{total - nDone} more steps to go`
 		for _, c in cells:GetChildren() do
 			c:Destroy()
 		end
-		local gems, gold = 0, 0
-		if tut then
-			if cur <= INDEX.Quest then
-				gems += tut.GiftGems or 0
-				gold += tut.GiftGold or 0
-			end
-			gems += tut.AgainGems or 0
-			gold += tut.AgainGold or 0
-		end
-		local chips = {}
-		if gems > 0 then
-			table.insert(chips, { Kind = "Gem", Text = "+" .. gems })
-		end
-		if gold > 0 then
-			table.insert(chips, { Kind = "Coin", Text = "+" .. gold })
-		end
-		local side, cgap = 72, 16
+		finalRow = QuestLogic.guideFinal(meta and meta.Quests) -- the reward for finishing the whole Guidebook
+		local chips = if finalRow then rewardsFor(finalRow) else {}
+		local avail, cgap = rewHolder.Size.X.Offset - 40, 14 -- 20 px of padding either side; the cells shrink to fit, centred
+		local side = math.clamp(math.floor((avail - (#chips - 1) * cgap) / math.max(1, #chips)), 40, 72)
+		local x0 = math.floor((rewHolder.Size.X.Offset - (#chips * side + (#chips - 1) * cgap)) / 2)
 		for i, chip in chips do
-			RewardCell.Build(cells, chip, 20 + (i - 1) * (side + cgap), 38, side, Z + 3, i, true)
+			RewardCell.Build(cells, chip, x0 + (i - 1) * (side + cgap), 38, side, Z + 3, i, true)
 		end
 		rewHolder.Visible = #chips > 0
+		local state = if finalRow then QuestLogic.claimState(finalRow) else "Progress"
 		Parts.setButton(status, {
-			Style = if nDone >= #STEPS then "Green" else "Grey",
-			Label = if nDone >= #STEPS then "Complete" else "In Progress",
-			Enabled = nDone >= #STEPS,
+			Style = if state == "Claim" then "Green" else "Grey",
+			Label = if state == "Claim" then "CLAIM" elseif state == "Claimed" then "Claimed" else "In Progress",
+			Enabled = state == "Claim",
 		})
+		finalHit.Visible = state == "Claim"
 	end
 	return render
 end

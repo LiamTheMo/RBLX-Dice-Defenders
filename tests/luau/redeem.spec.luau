@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 2, "BETA and the stand-in TRAITS code")
+	expectEq(#Codes.List, 3, "BETA, RELEASE and the stand-in TRAITS code")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -229,7 +229,10 @@ test("Claim pays through Rewards.Apply: Gold and optional Gems land whole or not
 	local GEMS = { ByCode = { GEM = { Id = "gem", Code = "GEM", Gold = 10, Gems = 5 } } }
 	local p = fresh()
 	expect(Redeem.Claim(p, " gem ", T, GEMS), "redeemed")
-	expect(p.Gold == 10 and p.Gems == 55 and p.Redeemed.gem == true, "Gold and Gems paid, id recorded")
+	expect(
+		p.Gold == 10 and p.Gems == ProfileSchema.Default().Gems + 5 and p.Redeemed.gem == true,
+		"Gold and Gems paid, id recorded"
+	)
 	local before = snap(p)
 	local _, again = Redeem.Claim(p, "GEM", T, GEMS)
 	expectEq(again, "AlreadyRedeemed", "once")

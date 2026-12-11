@@ -22,7 +22,8 @@ function Bag.Shape(action: any, id: any, qty: any): boolean
 	elseif type(id) ~= "string" or #id > 16 or (id == "" and action ~= "Unequip") then
 		return false
 	end
-	return Validate.IsInt(qty, 1, Bag.MAX_QTY) and (qty == 1 or action == "Sell" or action == "Use" or action == "Tablet")
+	return Validate.IsInt(qty, 1, Bag.MAX_QTY)
+		and (qty == 1 or action == "Sell" or action == "Use" or action == "Tablet")
 end
 
 -- ("Items", config entry) for a stackable id, else nil.
@@ -100,7 +101,11 @@ local function tablet(profile, dieId: string, qty: number): (boolean, string?)
 	if refused then
 		return false, refused
 	end
-	return Rewards.Apply(profile, { Dice = { [dieId] = qty }, Items = { [tabletId] = -qty } })
+	local ok, code = Rewards.Apply(profile, { Dice = { [dieId] = qty }, Items = { [tabletId] = -qty } })
+	if ok then
+		profile.Stats.Tablets = math.min(Economy.MAX, profile.Stats.Tablets + qty)
+	end
+	return ok, code
 end
 
 local function equip(profile, id: string): (boolean, string?)

@@ -117,11 +117,11 @@ test("result toasts", function()
 	for i = 1, 10 do
 		ten[i] = { Id = "C01", Rarity = "Common", New = i <= 2 }
 	end
-	expectEq(RollLogic.resultToast(ten), "+10 dice (2 new)", "ten, two new")
+	expectEq(RollLogic.resultToast(ten), "10 dice (2 new)", "ten, two new")
 	for _, r in ten do
 		r.New = false
 	end
-	expectEq(RollLogic.resultToast(ten), "+10 dice", "ten, none new")
+	expectEq(RollLogic.resultToast(ten), "10 dice", "ten, none new")
 end)
 
 test("no client sample data or 'coming soon' path is left in the Roll menu", function()

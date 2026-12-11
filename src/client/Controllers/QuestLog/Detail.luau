@@ -122,7 +122,7 @@ function Detail.new(parent)
 			BackgroundColor3 = Kit.DetailFill,
 			NoGradient = true,
 			Radius = 10,
-			Rim = 2,
+			Rim = 3,
 			AnchorPoint = V2(0.5, 0.5),
 			ZIndex = f.ZIndex + 1,
 		})
@@ -352,11 +352,12 @@ function Detail.new(parent)
 		-- objective card
 		qObjBox.Size = UDim2.fromOffset(BW, 112)
 		put(qObjBox, BW / 2, 128 + 56)
-		qObj.Text = "\u{2022} " .. (b.Desc or "")
+		qObj.RichText = true
+		qObj.Text = "\u{2022} " .. Kit.goldNums(b.Desc or "")
 		qObj.TextXAlignment = Enum.TextXAlignment.Left
 		qObj.Size = UDim2.fromOffset(BW - 28, 24)
 		qObj.AnchorPoint, qObj.Position = V2(0, 0.5), UDim2.fromOffset(14, 152)
-		qObj.TextSize = Kit.fitSize(qObj.Text, BW - 34, 15, 10)
+		qObj.TextSize = Kit.fitSize("\u{2022} " .. (b.Desc or ""), BW - 34, 15, 10)
 		local pct = QuestLogic.percent(b.Progress, b.Goal)
 		qPct.Text = QuestLogic.progressText(b.Progress, b.Goal) .. " (" .. math.floor(pct * 100 + 0.5) .. "%)"
 		qPct.Size = UDim2.fromOffset(BW - 28, 24)
@@ -380,9 +381,9 @@ function Detail.new(parent)
 		for _, v in { coinIcon, coinText, gemIcon, gemText } do
 			v.Visible = false
 		end
-		local chips = { { Kind = "Coin", Text = "+" .. QuestLogic.short(b.Gold or 0) } }
+		local chips = { { Kind = "Coin", Text = QuestLogic.short(b.Gold or 0) } }
 		if b.Gems ~= nil then
-			table.insert(chips, { Kind = "Gem", Text = "+" .. QuestLogic.short(b.Gems) })
+			table.insert(chips, { Kind = "Gem", Text = QuestLogic.short(b.Gems) })
 		end
 		local holder = make(
 			"Frame",

@@ -57,7 +57,6 @@ local MIN_INTERVAL = {
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
-	TutorialAction = 0.1,
 }
 -- Requests of an intent allowed in flight at once (default 1). A slow round trip would otherwise cap a spammed button below
 -- its 10 clicks/s: each upgrade / summon / merge / power-up press is its own action, so a few may overlap (server bucket 10/s, burst 12).
@@ -127,7 +126,6 @@ function NetClient.Start()
 				"Surrender",
 				"LeaveDuel",
 				"LoadingDone",
-				"TutorialAction",
 			}
 		do
 			functions[name] = folder:WaitForChild(name)

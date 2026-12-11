@@ -50,6 +50,65 @@ local function tabletOf(quest)
 	return if id then { Id = id, Amount = amount } else nil
 end
 
+-- Stats the Guide quests read that are not a plain profile field.
+local function countKeys(t: any): number
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
+end
+local Derived = {
+	Rolls = function(profile)
+		return profile.Stats.Rolls
+	end,
+	DiceUpgraded = function(profile) -- dice levelled past 1
+		local n = 0
+		for _, entry in profile.Dice do
+			if entry.Level > 1 then
+				n += 1
+			end
+		end
+		return n
+	end,
+	DiceOwned = function(profile)
+		return countKeys(profile.Dice)
+	end,
+	DailyClaimed = function(profile) -- login rewards claimed (the streak never drops below its first day once claimed)
+		return profile.Login.Streak
+	end,
+	ReleaseRedeemed = function(profile)
+		return if profile.Redeemed.release then 1 else 0
+	end,
+	GuideClaimed = function(profile) -- Guide steps claimed (the completion reward waits for all of them)
+		local n = 0
+		for id in profile.Claimed do
+			if Config.ById[id].Guide then
+				n += 1
+			end
+		end
+		return n
+	end,
+	TabletsUsed = function(profile)
+		return profile.Stats.Tablets
+	end,
+	TraitRerolls = function(profile)
+		return profile.Stats.Rerolls
+	end,
+	DuelsPlayed = function(profile)
+		return profile.Rating.Wins + profile.Rating.Losses
+	end,
+	QuestsClaimed = function(profile) -- any quest but a Guide step
+		local n = countKeys(profile.Daily.Claimed) + countKeys(profile.Weekly.Claimed)
+		for id in profile.Claimed do
+			if not Config.ById[id].Guide then
+				n += 1
+			end
+		end
+		return n
+	end,
+}
+
 -- (progress, claimed) for one quest on `day` / `week`; progress is capped at Goal.
 local function status(profile, quest, day: number, week: number): (number, boolean)
 	if quest.Weekly then
@@ -64,12 +123,8 @@ local function status(profile, quest, day: number, week: number): (number, boole
 		end
 		return math.min(quest.Goal, profile.Daily[quest.Stat or "Kills"]), profile.Daily.Claimed[quest.Id] == true
 	end
-	if quest.Stat == "TutorialDone" then
-		local t = profile.Tutorial
-		local done = t == nil or not (t.Stage == "Run" or t.Stage == "Roll") -- open from the Quest stage on
-		return if done then 1 else 0, profile.Claimed[quest.Id] == true
-	end
-	local stat = profile[quest.Stat]
+	local derive = Derived[quest.Stat]
+	local stat = if derive then derive(profile) else profile[quest.Stat]
 	local value = if type(stat) == "boolean" then (if stat then 1 else 0) else stat
 	return math.min(quest.Goal, value), profile.Claimed[quest.Id] == true
 end
@@ -89,10 +144,17 @@ function Quests.View(profile: any, now: number)
 			Progress = progress,
 			Gold = quest.Reward.Gold or 0,
 			Gems = quest.Reward.Gems or 0,
+			TraitCrystals = quest.Reward.TraitCrystals or 0,
+			RandomDie = quest.Reward.RandomDie,
 			Tablet = tabletOf(quest),
 			Claimed = claimed,
 			Daily = quest.Daily == true,
-			Section = if quest.Daily then "Daily" elseif quest.Weekly then "Weekly" else "Story",
+			Section = if quest.Daily
+				then "Daily"
+				elseif quest.Weekly then "Weekly"
+				elseif quest.Guide then "Guide"
+				elseif quest.GuideFinal then "GuideFinal"
+				else "Story",
 		})
 	end
 	-- Week w starts on day 7w - 3 (a Monday).
@@ -136,11 +198,24 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	if progress < quest.Goal then
 		return false, "NotComplete"
 	end
+	if quest.Guide then -- Guide steps pay in order: progress counts early, the reward waits for the steps before it
+		for _, other in Config.List do
+			if other == quest then
+				break
+			elseif other.Guide and profile.Claimed[other.Id] ~= true then
+				return false, "Locked"
+			end
+		end
+	end
 	local bundle = table.clone(quest.Reward)
 	bundle.Items = table.clone(bundle.Items or {})
+	if bundle.RandomDie then
+		bundle.Dice, bundle.RandomDie = { [Shop.RandomDie(bundle.RandomDie)] = 1 }, nil
+	end
 	local bonus = rollBonus(quest)
 	if bonus and bonus.Die then
-		bundle.Dice = { [bonus.Die] = 1 }
+		bundle.Dice = bundle.Dice or {}
+		bundle.Dice[bonus.Die] = (bundle.Dice[bonus.Die] or 0) + 1
 	end
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
@@ -212,46 +287,6 @@ end
 -- Returns (true, bundle) or (false, code); codes: BadKills, BadTime, BadRun,
 -- BadWaves, BadResult, AlreadyGranted (a replay: no kills), or a Rewards.Apply code
 -- (Overflow): on any refusal nothing changes, LastRewardRunId included.
--- The guided first run's payout (Balance.Tutorial): the fixed Gold / Gems / Xp for everyone, plus the usual per-wave rewards
--- for the waves cleared, the gem bonus and the drops rolled on the way. No best wave, daily or weekly progress, kills or
--- mastery: the guided run is not a real run.
-function Quests.SettleTutorialRun(
-	profile: any,
-	runId: any,
-	waves: any,
-	gemBonus: number?,
-	drops: { [string]: number }?,
-	dieDrops: { [string]: number }?
-): (boolean, any)
-	if not Validate.IsInt(runId, 1, 2 ^ 31 - 1) then
-		return false, "BadRun"
-	end
-	if not Validate.IsInt(waves, 0, Balance.MaxRunWaves) then
-		return false, "BadWaves"
-	end
-	if profile.LastRewardRunId == runId then
-		return false, "AlreadyGranted"
-	end
-	local cfg = Balance.Tutorial
-	local survived = waves
-	local bonusPct = math.floor((gemBonus or 0) * 100 + 0.5)
-	local extraGems = Formulas.BonusGems(Formulas.RewardGems(survived), bonusPct)
-	local bundle = {
-		Gold = cfg.Gold + Formulas.RewardGold(survived),
-		Gems = cfg.Gems + extraGems,
-		Xp = cfg.Xp + Formulas.RewardXp(survived),
-		Items = if drops and next(drops) then drops else nil,
-		Dice = if dieDrops and next(dieDrops) then dieDrops else nil,
-	}
-	local ok, code = Rewards.Apply(profile, bundle)
-	if not ok then
-		return false, code
-	end
-	profile.LastRewardRunId = runId
-	profile.RunsPlayed = math.min(Economy.MAX, profile.RunsPlayed + 1)
-	return true, bundle
-end
-
 function Quests.SettleRun(
 	profile: any,
 	runId: any,

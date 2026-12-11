@@ -497,6 +497,7 @@ function View:_build()
 		Size = UDim2.fromOffset(round(L.panelW), round(L.listH)),
 		ZIndex = z + 1,
 	}, panel)
+	Chrome.scrollBar(list)
 	self._list = list
 
 	-- Row heights: a description that cannot fit one line at the minimum size wraps to a second line (the row grows to hold it).

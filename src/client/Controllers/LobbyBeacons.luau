@@ -10,11 +10,13 @@ local UiKit = require(script.Parent.UiKit)
 local LobbyBeacons = {}
 
 local ICON_STUDS, CAPTION_STUDS = 12, 3 -- world size: the hologram shrinks with distance like any object in the lobby
-local FADE = { Roll = { 55, 85 }, Play = { 40, 70 } } -- studs from the player: fully faded at the first, fully shown at the second
+local FADE = { Roll = { 35, 60 }, Play = { 60, 95 } } -- studs from the player: fully faded at the first, fully shown at the second
 local SHOWN = 0.12 -- a touch of see-through: it is a hologram
 local STAND_ROLL = 20 -- studs in front of the Roll station: the flat top of its stairs (z 18..22 out), inside the walk-up trigger (22)
 local STAND_PLAY = 14 -- studs in front of the Play arch face (the walk-up box is 5 deep)
 local BOB_STUDS, BOB_SPEED = 1.2, 2
+local HOLO_UP, HOLO_OUT = 6, 0 -- the Roll hologram hovers this high above the landing, centred over the station
+local ROLL_RING_RADIUS = 22 -- = Lobby's ROLL_RADIUS: the ring marks where the Roll menu opens
 
 local function lobbyPhase(): boolean
 	local phase = NetClient.Last and NetClient.Last.Phase
@@ -73,12 +75,12 @@ local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick
 		Font = Enum.Font.FredokaOne,
 		Text = string.upper(name),
 		TextScaled = true,
-		TextColor3 = Color3.fromRGB(150, 240, 255),
+		TextColor3 = Color3.new(1, 1, 1),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.fromScale(1, CAPTION_STUDS / (ICON_STUDS + CAPTION_STUDS)),
 	}, board)
-	UiKit.make("UIStroke", { Color = Color3.fromRGB(40, 10, 90), Thickness = 3 }, caption)
+	UiKit.make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5 }, caption)
 
 	icon.MouseEnter:Connect(function()
 		icon.Size = UDim2.fromScale(1.12, 1.12 * ICON_STUDS / (ICON_STUDS + CAPTION_STUDS))
@@ -106,6 +108,46 @@ local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick
 	end)
 end
 
+-- A glowing ring flat on the ground at `centre`: a thin cylinder whose top face carries an animated outline.
+local RING_PURPLE = Color3.fromRGB(185, 105, 255)
+function LobbyBeacons.AddRing(centre: Vector3, radius: number, colour: Color3?)
+	local tint = colour or RING_PURPLE
+	local part = Instance.new("Part")
+	part.Name = "RollZoneRing"
+	part.Shape = Enum.PartType.Cylinder
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+	part.Transparency = 1
+	part.Size = Vector3.new(0.2, radius * 2, radius * 2)
+	part.CFrame = CFrame.new(centre) * CFrame.Angles(0, 0, math.pi / 2) -- the cylinder's axis points up
+	part.Parent = workspace
+	local gui = UiKit.make("SurfaceGui", {
+		Face = Enum.NormalId.Right, -- the cap that faces up
+		SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+		PixelsPerStud = 24,
+		LightInfluence = 0,
+		AlwaysOnTop = false,
+	}, part)
+	local ring = UiKit.make("Frame", {
+		BackgroundTransparency = 0.85,
+		BackgroundColor3 = tint,
+		Size = UDim2.fromScale(1, 1),
+	}, gui)
+	UiKit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ring)
+	local edge = UiKit.make("UIStroke", { Color = tint, Thickness = 8 }, ring)
+	local sweep = UiKit.make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0.75),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+	}, edge)
+	RunService.Heartbeat:Connect(function()
+		gui.Enabled = lobbyPhase()
+		sweep.Rotation = (os.clock() * 60) % 360 -- the bright arc circles the ring
+		ring.BackgroundTransparency = 0.88 + 0.06 * math.sin(os.clock() * 2)
+	end)
+end
+
 function LobbyBeacons.Start()
 	task.spawn(function()
 		local lobby = workspace:WaitForChild("Lobby_v3", 60)
@@ -117,8 +159,13 @@ function LobbyBeacons.Start()
 		end
 		local face = portal:FindFirstChild("PlayPortal_PortalBack", true)
 		if station:IsA("Model") and face and face:IsA("BasePart") then
-			local die = station:FindFirstChild("RollingStation_Die", true) -- the hologram floats in the middle of the big die
-			local at = if die and die:IsA("BasePart") then die.Position else station:GetPivot().Position
+			local pivot = station:GetPivot()
+			local stand = pivot.Position + pivot.LookVector * STAND_ROLL
+			local hit = workspace:Raycast(stand + Vector3.yAxis * 10, Vector3.yAxis * -40)
+			local ground = if hit then hit.Position.Y else pivot.Position.Y
+			local at = pivot.Position + pivot.LookVector * HOLO_OUT -- in front of the station, low over the landing
+			at = Vector3.new(at.X, ground + HOLO_UP, at.Z)
+			LobbyBeacons.AddRing(Vector3.new(pivot.Position.X, ground + 0.1, pivot.Position.Z), ROLL_RING_RADIUS)
 			addBeacon("Roll", Sprites.Beacon.Roll, at, function()
 				teleport(station:GetPivot(), STAND_ROLL)
 			end)

@@ -62,23 +62,23 @@ test("worlds: real first, the others locked", function()
 end)
 
 test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function()
-	expectEq(PlayLogic.rewardText({ Kind = "Gold", Amount = 100 }, CATALOG), "+100 GOLD", "gold")
-	expectEq(PlayLogic.rewardText({ Kind = "Gems", Amount = 50 }, CATALOG), "+50 GEMS", "gems")
-	expectEq(PlayLogic.rewardText({ Kind = "Xp", Amount = 10 }, CATALOG), "+10 XP", "xp")
-	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 1 }, CATALOG), "+1 RARE TABLET", "item")
+	expectEq(PlayLogic.rewardText({ Kind = "Gold", Amount = 100 }, CATALOG), "100 GOLD", "gold")
+	expectEq(PlayLogic.rewardText({ Kind = "Gems", Amount = 50 }, CATALOG), "50 GEMS", "gems")
+	expectEq(PlayLogic.rewardText({ Kind = "Xp", Amount = 10 }, CATALOG), "10 XP", "xp")
+	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 1 }, CATALOG), "1 RARE TABLET", "item")
 	expectEq(
 		PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 2 }, CATALOG),
-		"+2 RARE TABLETS",
+		"2 RARE TABLETS",
 		"plural"
 	)
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "+1 FROST DIE", "die")
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "+1 FROST", "die icon")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "1 FROST DIE", "die")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "1 FROST", "die icon")
 	local frag = { Kind = "Material", Id = "TabletCommon", Amount = 5 }
-	expectEq(PlayLogic.rewardText(frag, CATALOG), "+5 COMMON TABLETS", "material")
-	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "+5 TABLET", "short")
+	expectEq(PlayLogic.rewardText(frag, CATALOG), "5 COMMON TABLETS", "material")
+	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "5 TABLET", "short")
 	frag.Amount = 1
-	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "+1 TABLET", "short one")
-	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "Nope", Amount = 1 }, nil), "+1 NOPE", "no catalog: the id")
+	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "1 TABLET", "short one")
+	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "Nope", Amount = 1 }, nil), "1 NOPE", "no catalog: the id")
 end)
 
 test("short: k / m / b suffixes, up to two decimals, never rounded up", function()
@@ -164,12 +164,12 @@ test("milestones: one row per Catalog milestone, states from Meta", function()
 	end
 	expectEq(
 		chipText(rows[1]),
-		"Gem+" .. gemsOf(CATALOG.Milestones[1]) .. "|Item:TabletCommon+5|Die:R01+1",
+		"Gem" .. gemsOf(CATALOG.Milestones[1]) .. "|Item:TabletCommon5|Die:R011",
 		"P10: gems, tablets, the tutorial's die"
 	)
-	expectEq(chipText(rows[2]), "Coin+500|Item:TabletRare+1", "P20")
-	expectEq(chipText(rows[5]), "Gem+500|RandomDie:Legendary+1", "P50: a random legendary die")
-	expectEq(chipText(rows[8]), "RandomDie:Legendary+3", "P80")
+	expectEq(chipText(rows[2]), "Coin500|Item:TabletRare1", "P20")
+	expectEq(chipText(rows[5]), "Gem500|RandomDie:Legendary1", "P50: a random legendary die")
+	expectEq(chipText(rows[8]), "RandomDie:Legendary3", "P80")
 
 	expectEq(
 		PlayLogic.milestones(CATALOG, meta({ { Id = "P10", Claimed = true, Claimable = false } }))[1].State,
@@ -204,7 +204,7 @@ test("milestones: nil or malformed Catalog / Meta never errors", function()
 	local good = PlayLogic.milestones(bad, nil)
 	expectEq(#good, 1, "malformed Catalog rows skipped")
 	expectEq(#good[1].Chips, 1, "malformed rewards skipped")
-	expectEq(good[1].Chips[1].Text, "+5", "the good reward")
+	expectEq(good[1].Chips[1].Text, "5", "the good reward")
 	expectEq(#PlayLogic.repeatLines(bad), 2, "malformed payout parts skipped")
 end)
 
@@ -229,7 +229,7 @@ test("repeatLines: the real per-run payout, no drop odds", function()
 	local bossGold = bossGems * Balance.GoldPerGem
 	expectEq(
 		table.concat(text, "|"),
-		`PER WAVE:|+15 GOLD +10 GEMS +10 XP|BOSS WAVE: +{bossGold} GOLD +{bossGems} GEMS`,
+		`PER WAVE:|15 GOLD 10 GEMS 10 XP|BOSS WAVE: {bossGold} GOLD {bossGems} GEMS`,
 		"payout from Balance.Reward and WaveGems"
 	)
 	for _, t in text do
@@ -291,21 +291,17 @@ test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and t
 		return table.concat(out, " ")
 	end
 	expect(string.find(sched[2].Tip.Rows[1].Text, "Waves 1-35", 1, true) ~= nil, "gems: first band")
-	expectEq(
-		pay(sched[2].Tip.Rows[1]),
-		"WaveRegular+10 WaveElite+20 WaveBoss+30",
-		"gems: first band pays all three kinds"
-	)
-	expectEq(pay(sched[2].Tip.Rows[2]), "WaveElite+20 WaveBoss+60", "gems: no regular entry past wave 36")
-	expectEq(pay(sched[1].Tip.Rows[1]), "WaveRegular+15 WaveElite+30 WaveBoss+45", "gold = gems x 1.5")
-	expectEq(pay(sched[2].Tip.Rows[3]), "WaveElite+40 WaveBoss+120", "a line per tier, multiplied")
+	expectEq(pay(sched[2].Tip.Rows[1]), "WaveRegular10 WaveElite20 WaveBoss30", "gems: first band pays all three kinds")
+	expectEq(pay(sched[2].Tip.Rows[2]), "WaveElite20 WaveBoss60", "gems: no regular entry past wave 36")
+	expectEq(pay(sched[1].Tip.Rows[1]), "WaveRegular15 WaveElite30 WaveBoss45", "gold = gems x 1.5")
+	expectEq(pay(sched[2].Tip.Rows[3]), "WaveElite40 WaveBoss120", "a line per tier, multiplied")
 end)
 
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()
 	local tiles, boss = PlayLogic.repeatTiles(CATALOG)
 	expectEq(#tiles, 5, "gold, gems, xp, tablets, boss dice")
 	expectEq(tiles[1].Label, "GOLD", "first")
-	expectEq(tiles[1].Text, "+" .. tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
+	expectEq(tiles[1].Text, tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
 	expectEq(boss ~= nil and string.sub(boss, 1, 11), "BOSS WAVE: ", "boss line")
 	expectEq(#PlayLogic.repeatTiles(nil), 0, "no Catalog")
 end)

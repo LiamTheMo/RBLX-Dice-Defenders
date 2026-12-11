@@ -41,33 +41,32 @@ test("clock: m:ss", function()
 end)
 
 test("queueButton: states, labels and the live timer", function()
-	local off = RatingLogic.queueButton(nil, false, false, 0)
+	local off = RatingLogic.queueButton(nil, false, 0)
 	expectEq(off.State, "Disabled", "no snapshot")
 	expectEq(off.Label, "FIND MATCH", "label")
-	local blocked = RatingLogic.queueButton({ CanQueue = false }, false, false, 0)
+	local blocked = RatingLogic.queueButton({ CanQueue = false }, false, 0)
 	expectEq(blocked.State, "Disabled", "cannot queue")
 	expectEq(blocked.Note, nil, "no note")
-	expectEq(RatingLogic.queueButton({}, false, false, 0).State, "Disabled", "old snapshot")
-	local find = RatingLogic.queueButton({ CanQueue = true }, false, false, 0)
+	expectEq(RatingLogic.queueButton({}, false, 0).State, "Disabled", "old snapshot")
+	local find = RatingLogic.queueButton({ CanQueue = true }, false, 0)
 	expectEq(find.State, "Find", "find")
 	expectEq(find.On, true, "queues")
-	expectEq(RatingLogic.queueButton({ CanQueue = true }, true, false, 0).State, "Disabled", "busy")
-	expectEq(RatingLogic.queueButton({ CanQueue = true }, false, true, 0).State, "Disabled", "tutorial")
-	local s = RatingLogic.queueButton({ QueueState = "Searching", QueueSince = 100 }, false, false, 107.4)
+	expectEq(RatingLogic.queueButton({ CanQueue = true }, true, 0).State, "Disabled", "busy")
+	local s = RatingLogic.queueButton({ QueueState = "Searching", QueueSince = 100 }, false, 107.4)
 	expectEq(s.State, "Searching", "searching")
 	expectEq(s.Label, "SEARCHING 0:07 - CANCEL", "timer")
 	expectEq(s.On, false, "cancels")
 	expectEq(
-		RatingLogic.queueButton({ QueueState = "Searching", QueueSince = 100 }, false, false, 172).Label,
+		RatingLogic.queueButton({ QueueState = "Searching", QueueSince = 100 }, false, 172).Label,
 		"SEARCHING 1:12 - CANCEL",
 		"minute rollover"
 	)
 	expectEq(
-		RatingLogic.queueButton({ QueueState = "Searching" }, false, false, 50).Label,
+		RatingLogic.queueButton({ QueueState = "Searching" }, false, 50).Label,
 		"SEARCHING 0:00 - CANCEL",
 		"no QueueSince"
 	)
-	local m = RatingLogic.queueButton({ QueueState = "Matched", CanQueue = true }, false, false, 0)
+	local m = RatingLogic.queueButton({ QueueState = "Matched", CanQueue = true }, false, 0)
 	expectEq(m.State, "Matched", "matched")
 	expectEq(m.Label, "MATCH FOUND...", "matched label")
 	expectEq(#RatingLogic.QUEUE_WIDEST >= #s.Label, true, "widest label bounds the timer")
@@ -126,7 +125,7 @@ test("result: card model", function()
 	expectEq(r.RankChanged, true, "rank change")
 	expectEq(r.RankUp, true, "rank up")
 	expectEq(r.RankChangeText, "RANK UP: BRONZE > SILVER", "change text")
-	expectEq(r.GoldText, "+300 Gold", "gold")
+	expectEq(r.GoldText, "300 Gold", "gold")
 	expectEq(r.StreakText, "3 win streak", "streak")
 	local l = RatingLogic.result({
 		DuelResult = { Outcome = "Loss", DRDelta = -20, RankBefore = "Gold", RankAfter = "Silver" },
@@ -157,16 +156,16 @@ test("result: why lines, early forfeit, bot", function()
 	expectEq(r({ Outcome = "Win", Why = "Lives" }).NoDR, false, "normal win")
 	local b = r({ Outcome = "Win", VsBot = true, Gold = 150 })
 	expectEq(b.BotText, "Practice match vs bot", "bot line")
-	expectEq(b.GoldText, "+150 Gold", "gold kept")
+	expectEq(b.GoldText, "150 Gold", "gold kept")
 	expectEq(r({ Outcome = "Win" }).BotText, nil, "human match")
 end)
 
 test("1v1 button: locked below the unlock level, with the level in the note", function()
-	local b = RatingLogic.queueButton({ DuelLocked = true, DuelLevel = 3, CanQueue = false }, false, false, 0)
+	local b = RatingLogic.queueButton({ DuelLocked = true, DuelLevel = 3, CanQueue = false }, false, 0)
 	expectEq(b.State, "Disabled", "disabled")
 	expectEq(b.Note, "1v1 unlocks at level 3.", "note")
 	expectEq(
-		RatingLogic.queueButton({ DuelLocked = false, CanQueue = true }, false, false, 0).State,
+		RatingLogic.queueButton({ DuelLocked = false, CanQueue = true }, false, 0).State,
 		"Find",
 		"open once unlocked"
 	)

@@ -3,122 +3,82 @@
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local Lobby = require(script.Parent.Lobby)
-local BagSprites = require(script.Parent.Bag.BagSprites)
+local LobbyBeacons = require(script.Parent.LobbyBeacons)
 local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
 local PROMPT = "TraitPrompt"
-local ORANGE = Color3.fromRGB(255, 160, 0)
 
 local TraitNpc = {}
 
-local function keyText(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType): string
-	if inputType == Enum.ProximityPromptInputType.Touch then
-		return "TAP"
-	elseif inputType == Enum.ProximityPromptInputType.Gamepad then
-		return "X"
+-- No key cap: the hologram name and the purple ring mark the NPC; E (or the prompt's own key) still opens the menu.
+local function show(): () -> ()
+	return function() end
+end
+
+-- The name above the NPC as a hologram, like the Roll / Play beacons: world-sized (it shrinks with distance), see-through, bobbing.
+local HOLO_UP, HOLO_BOB = 4.6, 0.25 -- studs above the root part; bob height
+local function addHologram()
+	local rig = workspace:WaitForChild("TraitNpc", 90)
+	local root = rig and rig:WaitForChild("HumanoidRootPart", 30)
+	if root == nil then
+		return
 	end
-	return UserInputService:GetStringForKeyCode(prompt.KeyboardKeyCode)
-end
-
-local function text(parent: Instance, props: { [string]: any }): TextLabel
-	props.BackgroundTransparency = 1
-	props.Font = Enum.Font.FredokaOne
-	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
-	local label = make("TextLabel", props, parent)
-	make(
-		"UIStroke",
-		{ Color = Color3.fromRGB(9, 14, 24), Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round },
-		label
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -20, 0))
+	LobbyBeacons.AddRing(
+		Vector3.new(root.Position.X, (if hit then hit.Position.Y else root.Position.Y - 3) + 0.1, root.Position.Z),
+		16,
+		Color3.fromRGB(255, 110, 70)
 	)
-	return label
-end
-
-local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
-	local gui = make("BillboardGui", {
-		Name = "TraitPromptGui",
-		Size = UDim2.fromOffset(120, 120),
-		StudsOffset = Vector3.new(0, 1.5, 0),
+	local board = make("BillboardGui", {
+		Name = "TraitHologram",
+		Adornee = root,
 		AlwaysOnTop = true,
-		Adornee = prompt.Parent,
+		LightInfluence = 0,
+		MaxDistance = 120,
+		Size = UDim2.fromScale(11, 3.6), -- studs
 		ResetOnSpawn = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
-	local halo = make("ImageLabel", { -- soft orange glow round the key, pulsing
-		Name = "Halo",
+	local title = make("TextLabel", {
+		Text = "TRAIT REROLL",
+		TextColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromScale(1, 0.6),
 		BackgroundTransparency = 1,
-		Image = BagSprites.MenuGlow.Image,
-		ImageColor3 = ORANGE,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(120, 120),
-		ZIndex = 1,
-	}, gui)
-	local card = make("Frame", { -- the key cap alone: violet-to-pink face, gold rim, gloss
-		Name = "Card",
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(72, 72),
-		ZIndex = 2,
-	}, gui)
-	make("UICorner", { CornerRadius = UDim.new(0, 18) }, card)
-	make("UIStroke", { Color = Color3.fromRGB(255, 205, 70), Thickness = 4 }, card)
-	make("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(190, 110, 255), Color3.fromRGB(255, 70, 150)),
+		Font = Enum.Font.FredokaOne,
+		TextScaled = true,
+		TextTransparency = 0.12,
+	}, board)
+	make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.12 }, title)
+	local sub = make("TextLabel", {
+		Text = "Reroll traits on your dice",
+		TextColor3 = Color3.new(1, 1, 1),
+		Position = UDim2.fromScale(0, 0.62),
+		Size = UDim2.fromScale(1, 0.36),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.FredokaOne,
+		TextScaled = true,
+		TextTransparency = 0.12,
+	}, board)
+	make("UIGradient", { -- the Trait Crystal counter's colours: yellow top, pink bottom
+		Color = ColorSequence.new(Color3.fromRGB(255, 232, 110), Color3.fromRGB(255, 70, 150)),
 		Rotation = 90,
-	}, card)
-	local sheen = make("Frame", {
-		Name = "Sheen",
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.82,
-		Position = UDim2.fromOffset(4, 4),
-		Size = UDim2.new(1, -8, 0.45, 0),
-		ZIndex = 3,
-	}, card)
-	make("UICorner", { CornerRadius = UDim.new(0, 14) }, sheen)
-	text(card, {
-		Name = "KeyText",
-		Text = keyText(prompt, inputType),
-		TextSize = 44,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 4,
-	})
-	local info = TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-	TweenService:Create(card, info, { Size = UDim2.fromOffset(80, 80) }):Play()
-	TweenService:Create(halo, info, { ImageTransparency = 0.5 }):Play()
-	-- Touch / click: the card itself is the button (Roblox's prompt has no input of its own once custom).
-	local hit =
-		make("TextButton", { Name = "Hit", BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1) }, card)
-	hit.InputBegan:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.Touch
-			or input.UserInputType == Enum.UserInputType.MouseButton1
-		then
-			prompt:InputHoldBegin()
-		end
+	}, sub)
+	make("UIStroke", { Color = Color3.fromRGB(255, 120, 60), Thickness = 1.5, Transparency = 0.5 }, sub)
+	local phase = math.random() * 6
+	RunService.Heartbeat:Connect(function()
+		board.StudsOffsetWorldSpace = Vector3.new(0, HOLO_UP + math.sin(os.clock() * 2 + phase) * HOLO_BOB, 0)
 	end)
-	hit.InputEnded:Connect(function(input)
-		if
-			input.UserInputType == Enum.UserInputType.Touch
-			or input.UserInputType == Enum.UserInputType.MouseButton1
-		then
-			prompt:InputHoldEnd()
-		end
-	end)
-	return function()
-		gui:Destroy()
-	end
 end
 
 function TraitNpc.Start()
+	task.spawn(addHologram)
 	local hide: { [ProximityPrompt]: () -> () } = {}
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Name == PROMPT and hide[prompt] == nil then
-			hide[prompt] = show(prompt, inputType)
+			hide[prompt] = show()
 		end
 	end)
 	ProximityPromptService.PromptHidden:Connect(function(prompt)

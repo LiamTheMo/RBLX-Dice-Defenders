@@ -399,7 +399,7 @@ local function buildTile(self, parent, t, x: number, y: number, mode: string)
 	local _, amount = RewardCell.Build(tile, {
 		Kind = if drop and t.Item then "Item" else CELL_KIND[t.Kind],
 		Id = t.DieId or t.ArtKey,
-		Text = if drop then `+{t.Count or 1}` else t.Text,
+		Text = if drop then tostring(t.Count or 1) else t.Text,
 		Label = if drop and not t.Item then string.upper(t.Name or t.Rarity or "DIE") else nil,
 	}, 0, 0, d.w, 3, 1)
 	rise(self, tile)

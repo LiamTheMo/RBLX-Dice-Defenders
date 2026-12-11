@@ -74,8 +74,16 @@ test("days: the Catalog calendar maps onto the view's reward kinds and fits the 
 	local catalogDays = Catalog.Build().Daily.Days
 	local days = DailyLogic.days(catalogDays)
 	expectEq(#days, 7, "day count")
-	local viewKinds =
-		{ Coins = true, Gems = true, Potion = true, Die = true, RandomDie = true, Crystals = true, RollPotion = true, TabletPotion = true }
+	local viewKinds = {
+		Coins = true,
+		Gems = true,
+		Potion = true,
+		Die = true,
+		RandomDie = true,
+		Crystals = true,
+		RollPotion = true,
+		TabletPotion = true,
+	}
 	for i, day in days do
 		expectEq(day.Day, i, "order " .. i)
 		expectEq(#day.Rewards, #catalogDays[i].Rewards, "nothing dropped " .. i)
@@ -111,8 +119,8 @@ test("progressText", function()
 end)
 
 test("amountText", function()
-	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 750 }), "+750", "750")
-	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 1000 }), "+1k", "1000")
+	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 750 }), "750", "750")
+	expectEq(DailyLogic.amountText({ Kind = "Coins", Amount = 1000 }), "1k", "1000")
 	expectEq(DailyLogic.amountText({ Kind = "Die", Amount = 1 }), "\u{00D7}1", "die")
 	expectEq(DailyLogic.amountText({ Kind = "RollPotion", Amount = 1800 }), "30 min", "potion time")
 end)

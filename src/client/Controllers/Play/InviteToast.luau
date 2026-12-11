@@ -2,7 +2,7 @@
 -- a countdown bar. Real px (it lives on the Lobby ScreenGui, above the menus, under the plain toast).
 -- InviteToast.new(gui, { toast = (string) -> (), openCoop = () -> () }) -> :Destroy()
 -- Listens to NetClient.Invite. One card at a time, the rest queue (CoopLogic.queue). Ignored while a match plays or the Roll
--- tutorial stage blocks play. A timeout counts as a decline WITHOUT sending anything (the server expires the invite itself).
+-- a match is on. A timeout counts as a decline WITHOUT sending anything (the server expires the invite itself).
 
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -78,8 +78,7 @@ function InviteToast.new(gui, deps)
 			return
 		end
 		local snap = NetClient.Last
-		local tut = NetClient.LastMeta and NetClient.LastMeta.Tutorial
-		if CoopLogic.inviteBlocked(snap, tut and tut.Stage) then
+		if CoopLogic.inviteBlocked(snap) then
 			queue:clear()
 			return
 		end
@@ -146,8 +145,7 @@ function InviteToast.new(gui, deps)
 		conns,
 		NetClient.Invite:Connect(function(payload)
 			local invite = CoopLogic.cleanInvite(payload)
-			local tut = NetClient.LastMeta and NetClient.LastMeta.Tutorial
-			if not invite or CoopLogic.inviteBlocked(NetClient.Last, tut and tut.Stage) then
+			if not invite or CoopLogic.inviteBlocked(NetClient.Last) then
 				return
 			end
 			queue:push(invite)
@@ -158,7 +156,7 @@ function InviteToast.new(gui, deps)
 	table.insert(
 		conns,
 		NetClient.State:Connect(function(snap)
-			if CoopLogic.inviteBlocked(snap, nil) then
+			if CoopLogic.inviteBlocked(snap) then
 				queue:clear()
 				dismiss()
 			end

@@ -43,29 +43,30 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local want = {
 		Starter = { "Robux", 99 },
 		MythBundle = { "Robux", 499 },
-		Gems400 = { "Robux", 99 },
-		Gems1200 = { "Robux", 249 },
-		Gems3500 = { "Robux", 699 },
-		Gems8000 = { "Robux", 1499 },
-		Gems16000 = { "Robux", 3999 },
+		Gems400 = { "Robux", 200 },
+		Gems1200 = { "Robux", 267 },
+		Gems3500 = { "Robux", 500 },
+		Gems8000 = { "Robux", 800 },
+		Gems16000 = { "Robux", 2500 },
 		Gold5k = { "Robux", 49 },
 		Gold20k = { "Robux", 179 },
 		Gold60k = { "Robux", 499 },
-		TabCommon10 = { "Robux", 19 },
-		TabRare10 = { "Robux", 49 },
+		TabCommon10 = { "Robux", 49 },
+		TabRare10 = { "Robux", 99 },
 		TabEpic5 = { "Robux", 149 },
-		TabLeg1 = { "Robux", 149 },
-		TabMyth1 = { "Robux", 349 },
-		TabSecret1 = { "Robux", 699 },
+		TabLeg1 = { "Robux", 299 },
+		TabMyth1 = { "Robux", 2999 },
+		TabSecret1 = { "Robux", 24999 },
 		TabPot1 = { "Robux", 49 },
 		TabPot5 = { "Robux", 199 },
 		DrRestore = { "Robux", 49 },
 		RollPot1 = { "Robux", 49 },
 		RollPot5 = { "Robux", 199 },
-		Crystals5 = { "Robux", 49 }, -- no developer product yet
-		Crystals25 = { "Robux", 199 },
-		Crystals100 = { "Robux", 599 },
-		Crystals300 = { "Robux", 1499 },
+		Crystals10 = { "Robux", 900 },
+		Crystals50 = { "Robux", 3000 },
+		Crystals100 = { "Robux", 4500 },
+		Crystals200 = { "Robux", 7200 },
+		Crystals500 = { "Robux", 11250 },
 	}
 	local created = {
 		Starter = 3738128753,
@@ -78,6 +79,11 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		Gold5k = 3738128920,
 		Gold20k = 3738128935,
 		Gold60k = 3738128953,
+		Crystals10 = 3742876229,
+		Crystals50 = 3742876462,
+		Crystals100 = 3742876487,
+		Crystals200 = 3742876514,
+		Crystals500 = 3742876533,
 		TabCommon10 = 3740224431,
 		TabRare10 = 3738128967,
 		TabEpic5 = 3738128995,
@@ -90,7 +96,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		RollPot1 = 3738129149,
 		RollPot5 = 3738129169,
 	}
-	expectEq(#ShopConfig.Offers, 25, "offer count")
+	expectEq(#ShopConfig.Offers, 26, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
@@ -101,8 +107,11 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	end
 	local starter = ShopConfig.ById.Starter
 	expect(starter.Limit == 1 and starter.Grant.Gems == 10000 and starter.Grant.Gold == 15000, "Starter bundle")
-	expect(starter.RandomDie == "Legendary" and starter.Grant.Items.TabletLegendary == 3, "Starter: a random Legendary die and 3 Legendary Tablets")
-	expect(ShopConfig.ById.Gems3500.Grant.Gems == 8800, "gem pack grants its Gems")
+	expect(
+		starter.RandomDie == "Legendary" and starter.Grant.Items.TabletLegendary == 3,
+		"Starter: a random Legendary die and 3 Legendary Tablets"
+	)
+	expect(ShopConfig.ById.Gems3500.Grant.Gems == 2500, "gem pack grants its Gems")
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
 	local leg = ShopConfig.ById.MythBundle
 	expect(leg.RandomDie == "Mythic" and leg.Grant.Items.TabletMythic == 3, "Mythic bundle")
@@ -201,8 +210,8 @@ test("receipts: a new PurchaseId grants once; the same id twice grants once", fu
 	expect(
 		Shop.Process(packs, ShopConfig.ById.Gems400, "a", io) == "PurchaseGranted"
 			and Shop.Process(packs, ShopConfig.ById.Gems400, "b", io) == "PurchaseGranted"
-			and packs.Gems == 2000,
-		"two distinct purchases of an unlimited pack both pay (1000 each)"
+			and packs.Gems == 1000,
+		"two distinct purchases of an unlimited pack both pay (500 each)"
 	)
 end)
 
@@ -225,9 +234,9 @@ test("receipts: a failed save is NotProcessedYet and the retry does not grant ag
 	local p = profile(0, 0)
 	local io, log = newIo({ false, true })
 	expectEq(Shop.Process(p, pack, "r1", io), "NotProcessedYet", "save failed")
-	expect(p.Gems == 3000, "the grant is on the profile, so an autosave cannot lose it")
+	expect(p.Gems == 1000, "the grant is on the profile, so an autosave cannot lose it")
 	expectEq(Shop.Process(p, pack, "r1", io), "PurchaseGranted", "retry saves")
-	expect(p.Gems == 3000 and #p.Receipts == 1, "granted exactly once")
+	expect(p.Gems == 1000 and #p.Receipts == 1, "granted exactly once")
 	expectEq(log.saves, 2, "saved on each attempt")
 	expectEq(log.changed, 1, "changed on the grant only")
 end)
@@ -275,7 +284,7 @@ test("gem packs pay their Gems every time (no first-buy bonus)", function()
 	local io = newIo({ true })
 	Shop.Process(p, ShopConfig.ById.Gems1200, "a", io)
 	Shop.Process(p, ShopConfig.ById.Gems1200, "b", io)
-	expectEq(p.Gems, 6000, "2 x 3,000")
+	expectEq(p.Gems, 2000, "2 x 1,000")
 end)
 
 test("TabletPotion: sets TabletPotionUntil from now and stacks, separate from the Roll Potion", function()

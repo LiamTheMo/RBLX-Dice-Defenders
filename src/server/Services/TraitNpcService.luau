@@ -9,11 +9,26 @@ local PROMPT = "TraitPrompt" -- the client styles prompts by this name (TraitNpc
 
 local TraitNpcService = {}
 
+-- The owner's own avatar: the experience's creator (a group's owner when a group owns it). nil when it cannot be looked up.
+local function ownerDescription(): HumanoidDescription?
+	local ok, desc = pcall(function()
+		local id = game.CreatorId
+		if game.CreatorType == Enum.CreatorType.Group then
+			id = game:GetService("GroupService"):GetGroupInfoAsync(game.CreatorId).Owner.Id
+		end
+		return Players:GetHumanoidDescriptionFromUserId(id)
+	end)
+	return if ok then desc else nil
+end
+
 local function buildRig(at: CFrame): Model?
-	local desc = Instance.new("HumanoidDescription")
-	desc.HeadColor, desc.TorsoColor = Color3.fromRGB(240, 205, 255), Color3.fromRGB(122, 58, 215)
-	desc.LeftArmColor, desc.RightArmColor = desc.HeadColor, desc.HeadColor
-	desc.LeftLegColor, desc.RightLegColor = Color3.fromRGB(70, 36, 130), Color3.fromRGB(70, 36, 130)
+	local desc = ownerDescription()
+	if desc == nil then -- fall back to the violet mannequin
+		desc = Instance.new("HumanoidDescription")
+		desc.HeadColor, desc.TorsoColor = Color3.fromRGB(240, 205, 255), Color3.fromRGB(122, 58, 215)
+		desc.LeftArmColor, desc.RightArmColor = desc.HeadColor, desc.HeadColor
+		desc.LeftLegColor, desc.RightLegColor = Color3.fromRGB(70, 36, 130), Color3.fromRGB(70, 36, 130)
+	end
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 	end)
@@ -45,28 +60,11 @@ local function addPrompt(rig: Model)
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 12
+	prompt.MaxActivationDistance = 16
 	prompt.RequiresLineOfSight = false
 	prompt.Style = Enum.ProximityPromptStyle.Custom -- the client draws it
 	prompt.Parent = root
-	local tag = Instance.new("BillboardGui") -- name tag above the head
-	tag.Name = "NameTag"
-	tag.Size = UDim2.fromOffset(220, 44)
-	tag.StudsOffset = Vector3.new(0, 3.6, 0)
-	tag.AlwaysOnTop = true
-	tag.MaxDistance = 60
-	tag.Adornee = root
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
-	label.Text = "TRAIT REROLL"
-	label.TextSize = 26
-	label.TextColor3 = Color3.fromRGB(255, 255, 255)
-	label.TextStrokeTransparency = 0
-	label.TextStrokeColor3 = Color3.fromRGB(40, 16, 80)
-	label.Parent = tag
-	tag.Parent = root
+	-- the name hologram above the head is drawn by the client (TraitNpc)
 end
 
 function TraitNpcService.Start()

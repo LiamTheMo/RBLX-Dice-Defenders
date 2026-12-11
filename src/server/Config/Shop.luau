@@ -37,7 +37,7 @@ local list = {
 		Limit = 1,
 		ProductId = 3738128753, -- created via Open Cloud 2026-12-01
 		RandomDie = "Legendary", -- the odds popup lists every Legendary die (Catalog RandomPool)
-		Grant = { Gems = 10000, Gold = 15000, Items = table.freeze({ TabletLegendary = 3 }) },
+		Grant = { Gems = 10000, Gold = 15000, TraitCrystals = 25, Items = table.freeze({ TabletLegendary = 3 }) },
 		RollPotion = 1800, -- a 30 min Roll Potion (Legendary+ luck)
 	}),
 	offer({
@@ -49,52 +49,52 @@ local list = {
 		Limit = 1, -- one-time: the shop card then reads "Purchased"
 		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
 		RandomDie = "Mythic",
-		Grant = { Gems = 25000, Gold = 40000, Items = table.freeze({ TabletMythic = 3 }) },
+		Grant = { Gems = 25000, Gold = 40000, TraitCrystals = 25, Items = table.freeze({ TabletMythic = 3 }) },
 	}),
 	offer({
 		Id = "Gems400",
 		Tab = "Gems",
-		Name = "1k Gems",
+		Name = "500 Gems",
 		Currency = "Robux",
-		Price = 99,
+		Price = 200,
 		ProductId = 3738121902, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 1000 },
+		Grant = { Gems = 500 },
 	}),
 	offer({
 		Id = "Gems1200",
 		Tab = "Gems",
-		Name = "3k Gems",
+		Name = "1k Gems",
 		Currency = "Robux",
-		Price = 249,
+		Price = 267, -- value tag +50%,
 		ProductId = 3738121987, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 3000 },
+		Grant = { Gems = 1000 },
 	}),
 	offer({
 		Id = "Gems3500",
 		Tab = "Gems",
-		Name = "8.8k Gems",
+		Name = "2.5k Gems",
 		Currency = "Robux",
-		Price = 699,
+		Price = 500, -- value tag +100%,
 		ProductId = 3738122006, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 8800 },
+		Grant = { Gems = 2500 },
 	}),
 	offer({
 		Id = "Gems8000",
 		Tab = "Gems",
-		Name = "20k Gems",
+		Name = "5k Gems",
 		Currency = "Robux",
-		Price = 1499,
+		Price = 800, -- value tag +150%,
 		ProductId = 3738122026, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 20000 },
+		Grant = { Gems = 5000 },
 	}),
 	offer({
 		Id = "Gems16000",
 		Tab = "Gems",
-		Name = "60k Gems",
+		Name = "25k Gems",
 		Currency = "Robux",
-		Price = 3999,
+		Price = 2500, -- value tag +300%,
 		ProductId = 3741862804, -- created via Open Cloud 2026-12-09
-		Grant = { Gems = 60000 },
+		Grant = { Gems = 25000 },
 	}),
 	offer({
 		Id = "Gold5k",
@@ -128,7 +128,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "10 Common Tablets",
 		Currency = "Robux",
-		Price = 19, -- *tune*; Gems/Gold purchases are planned for a later merchant
+		Price = 49, -- *tune*; Gems/Gold purchases are planned for a later merchant
 		ProductId = 3740224431, -- created via Open Cloud 2026-12-05
 		Grant = { Items = table.freeze({ TabletCommon = 10 }) },
 	}),
@@ -137,7 +137,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "10 Rare Tablets",
 		Currency = "Robux",
-		Price = 49, -- *tune*
+		Price = 99, -- *tune*
 		ProductId = 3738128967, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletRare = 10 }) },
 	}),
@@ -155,7 +155,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Legendary Tablet",
 		Currency = "Robux",
-		Price = 149, -- *tune*
+		Price = 299, -- *tune*
 		ProductId = 3738129094, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
 	}),
@@ -164,7 +164,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Mythic Tablet",
 		Currency = "Robux",
-		Price = 349, -- *tune*
+		Price = 2999, -- *tune*
 		ProductId = 3738129112, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletMythic = 1 }) },
 	}),
@@ -173,7 +173,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Secret Tablet",
 		Currency = "Robux",
-		Price = 699, -- *tune*
+		Price = 24999, -- *tune*
 		ProductId = 3738129136, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletSecret = 1 }) },
 	}),
@@ -198,36 +198,49 @@ local list = {
 		Grant = {},
 	}),
 	offer({
-		Id = "Crystals5",
+		Id = "Crystals10",
 		Tab = "Crystals",
-		Name = "5 Trait Crystals",
+		Name = "10 Trait Crystals",
 		Currency = "Robux",
-		Price = 49, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
-		Grant = { TraitCrystals = 5 },
+		Price = 900, -- the owner's pricing guide
+		ProductId = 3742876229, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 10 },
 	}),
 	offer({
-		Id = "Crystals25",
+		Id = "Crystals50",
 		Tab = "Crystals",
-		Name = "25 Trait Crystals",
+		Name = "50 Trait Crystals",
 		Currency = "Robux",
-		Price = 199, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
-		Grant = { TraitCrystals = 25 },
+		Price = 3000, -- value tag +50%
+		ProductId = 3742876462, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 50 },
 	}),
 	offer({
 		Id = "Crystals100",
 		Tab = "Crystals",
 		Name = "100 Trait Crystals",
 		Currency = "Robux",
-		Price = 599, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
+		Price = 4500, -- value tag +100%
+		ProductId = 3742876487, -- created via Open Cloud 2026-12-11
 		Grant = { TraitCrystals = 100 },
 	}),
 	offer({
-		Id = "Crystals300",
+		Id = "Crystals200",
 		Tab = "Crystals",
-		Name = "300 Trait Crystals",
+		Name = "200 Trait Crystals",
 		Currency = "Robux",
-		Price = 1499, -- *tune*; no ProductId yet: the card reads "Not available yet" until one is created via Open Cloud
-		Grant = { TraitCrystals = 300 },
+		Price = 7200, -- value tag +150%
+		ProductId = 3742876514, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 200 },
+	}),
+	offer({
+		Id = "Crystals500",
+		Tab = "Crystals",
+		Name = "500 Trait Crystals",
+		Currency = "Robux",
+		Price = 11250, -- value tag +300%
+		ProductId = 3742876533, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 500 },
 	}),
 	offer({
 		Id = "DrRestore",

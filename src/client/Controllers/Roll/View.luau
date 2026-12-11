@@ -27,7 +27,6 @@ local NOTICE =
 	{ -- chip text of a disabled button, longest first: the first that fits the chip at the 14 real px floor is used
 		gems = { "Not enough Gems", "Need Gems", "Gems" },
 		region = { "Not in your region", "Region locked", "N/A" },
-		starter = { "Use ROLL MAX", "ROLL MAX", "N/A" },
 	} -- chip text of a disabled button; the toast carries the full sentence
 -- Row colours sampled from the mockup: { top, bottom, rim }.
 local function rgb(r, g, b)
@@ -383,7 +382,9 @@ function View:_drawPity(L, z: number, y: number)
 		}, track)
 	end
 	if pity then
-		local color = if Parts.Tone[pity.Rarity] then Parts.Tone[pity.Rarity]:Lerp(Color3.new(1, 1, 1), 0.45) else Color3.new(1, 1, 1) -- the tag rim shade: readable on the dark panel
+		local color = if Parts.Tone[pity.Rarity]
+			then Parts.Tone[pity.Rarity]:Lerp(Color3.new(1, 1, 1), 0.45)
+			else Color3.new(1, 1, 1) -- the tag rim shade: readable on the dark panel
 		local plain = `{pity.Rarity} Pity`
 		local textY = H * 0.33
 		local count = RollLogic.pityText(pity.Count, pity.Max)
@@ -708,6 +709,7 @@ function View.new(slot)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = slot.ZIndex + 1,
 	}, slot)
+	Chrome.scrollBar(scroll)
 	local canvas = make("Frame", {
 		Name = "Canvas",
 		BackgroundTransparency = 1,

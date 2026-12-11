@@ -54,7 +54,7 @@ function ResultsLogic.commas(n: any): string
 end
 
 local function plus(n: any): string?
-	return if type(n) == "number" then "+" .. ResultsLogic.commas(math.max(0, n)) else nil
+	return if type(n) == "number" then ResultsLogic.commas(math.max(0, n)) else nil
 end
 
 local MODE_TEXT = { Solo = "SOLO", Coop = "COOP", Duel = "1V1" }
@@ -97,10 +97,7 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 		Kind = if d == nil then "Summary" elseif win then "Victory" else "Defeat",
 		Mode = mode,
 		ModeText = MODE_TEXT[mode],
-		Title = if d == nil
-			then (if snap.TutorialRun == true then "NICE WORK!" else "SUMMARY")
-			elseif win then "VICTORY"
-			else "DEFEAT",
+		Title = if d == nil then "SUMMARY" elseif win then "VICTORY" else "DEFEAT",
 		OutcomeLine = if d == nil then OUTCOME_LINE[snap.Result] else nil,
 		Wave = if d == nil and type(snap.Wave) == "number" then ResultsLogic.commas(snap.Wave) else nil,
 		RunTime = if type(snap.DurationSec) == "number" then RatingLogic.clock(snap.DurationSec) else nil,

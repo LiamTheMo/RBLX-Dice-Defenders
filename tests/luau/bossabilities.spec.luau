@@ -371,34 +371,37 @@ local function shuffleRun(dice: number)
 	return state, castRecord(Match.TakeOut(state))
 end
 
-test("DiceShuffle: 5 distinct dice go up or down 1-2 pips, empty ones are removed, types stay, deterministic", function()
-	local state, cast = shuffleRun(12)
-	expectEq(cast.Ability, "DiceShuffle", "ability")
-	expectEq(#cast.Target, 5, "5 dice")
-	expect(distinct(cast.Target), "distinct")
-	expectEq(#cast.Info.Pips, 5, "5 pips")
-	local picked = {}
-	for i, cell in cast.Target do
-		picked[cell] = true
-		local was, pip = 1 + cell % 3, cast.Info.Pips[i]
-		if pip == 0 then
-			expect(was - 2 < 1, "only a die with too few pips is removed")
-			expect(state.board[cell] == false, "removed from the board")
-		else
-			expect(pip >= 1 and pip <= 7 and pip ~= was and math.abs(pip - was) <= 2, "moved by 1-2: " .. pip)
-			expectEq(state.board[cell].pip, pip, "board updated")
-			expectEq(state.board[cell].type, if cell % 2 == 0 then "C01" else "C02", "type stays")
+test(
+	"DiceShuffle: 5 distinct dice go up or down 1-2 pips, empty ones are removed, types stay, deterministic",
+	function()
+		local state, cast = shuffleRun(12)
+		expectEq(cast.Ability, "DiceShuffle", "ability")
+		expectEq(#cast.Target, 5, "5 dice")
+		expect(distinct(cast.Target), "distinct")
+		expectEq(#cast.Info.Pips, 5, "5 pips")
+		local picked = {}
+		for i, cell in cast.Target do
+			picked[cell] = true
+			local was, pip = 1 + cell % 3, cast.Info.Pips[i]
+			if pip == 0 then
+				expect(was - 2 < 1, "only a die with too few pips is removed")
+				expect(state.board[cell] == false, "removed from the board")
+			else
+				expect(pip >= 1 and pip <= 7 and pip ~= was and math.abs(pip - was) <= 2, "moved by 1-2: " .. pip)
+				expectEq(state.board[cell].pip, pip, "board updated")
+				expectEq(state.board[cell].type, if cell % 2 == 0 then "C01" else "C02", "type stays")
+			end
 		end
-	end
-	for cell = 1, 12 do
-		if not picked[cell] then
-			expectEq(state.board[cell].pip, 1 + cell % 3, "others untouched")
+		for cell = 1, 12 do
+			if not picked[cell] then
+				expectEq(state.board[cell].pip, 1 + cell % 3, "others untouched")
+			end
 		end
+		local _, cast2 = shuffleRun(12)
+		expectEq(table.concat(cast2.Target, ","), table.concat(cast.Target, ","), "same dice")
+		expectEq(table.concat(cast2.Info.Pips, ","), table.concat(cast.Info.Pips, ","), "same pips")
 	end
-	local _, cast2 = shuffleRun(12)
-	expectEq(table.concat(cast2.Target, ","), table.concat(cast.Target, ","), "same dice")
-	expectEq(table.concat(cast2.Info.Pips, ","), table.concat(cast.Info.Pips, ","), "same pips")
-end)
+)
 
 test("DiceShuffle: fewer dice than 5 shuffle them all; an empty board is a no-op", function()
 	local _, three = shuffleRun(3)

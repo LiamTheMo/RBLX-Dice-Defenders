@@ -12,11 +12,7 @@ local function milestone(id: string, wave: number, reward, random: { [string]: n
 end
 
 local List = table.freeze({
-	milestone(
-		"P10",
-		10,
-		{ Gems = 250, Dice = table.freeze({ R01 = 1 }), Items = table.freeze({ TabletCommon = 5 }) }
-	), -- an ordinary milestone now: the tutorial gift is the "First Steps" quest
+	milestone("P10", 10, { Gems = 250, Dice = table.freeze({ R01 = 1 }), Items = table.freeze({ TabletCommon = 5 }) }), -- an ordinary milestone
 	milestone("P20", 20, { Gold = 500, Items = table.freeze({ TabletRare = 1 }) }),
 	milestone("P30", 30, { Gems = 500, Items = table.freeze({ TabletEpic = 1 }) }),
 	milestone("P40", 40, { Gems = 500, Gold = 1000 }),

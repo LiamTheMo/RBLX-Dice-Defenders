@@ -14,10 +14,9 @@ local HudSprites = require(script.Parent.Parent.Sprites)
 local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
 local RarityCell = require(script.Parent.Parent.RarityCell)
 
-
 local make = UiKit.make
 
-local W, H = 800, 520 -- content box: the widest piece plus a small margin; everything is centred on W / 2
+local W, H = 860, 520 -- content box: the widest piece plus a small margin; everything is centred on W / 2
 local CX = W / 2
 local Z = 22 -- the shell's Content slot
 local MIN_HIT = 44 -- real px
@@ -56,16 +55,23 @@ local function byRarity(spriteKey: string, name: string)
 	end
 	return frames
 end
-local GEM_COL, GOLD_COL, POTION_COL = Color3.fromRGB(150, 70, 255), Color3.fromRGB(255, 150, 20), Color3.fromRGB(30, 214, 176)
+local GEM_COL, GOLD_COL, POTION_COL =
+	Color3.fromRGB(150, 70, 255), Color3.fromRGB(255, 150, 20), Color3.fromRGB(30, 214, 176)
+local CRYSTAL_COL = Color3.fromRGB(255, 120, 60) -- the Trait Crystal icon's orange
+local CRYSTAL_PALETTE = { -- RewardCell's Trait Crystal cell: the icon's orange-to-pink
+	Fill = { Color3.fromRGB(120, 24, 78), Color3.fromRGB(168, 74, 20) },
+	Rim = { Color3.fromRGB(255, 64, 160), Color3.fromRGB(255, 206, 60) },
+}
 local ONE = Vector2.new(1, 1)
 local REWARDS = {
 	{ { { Image = HudSprites.Gem, Size = ONE }, nil, "Gems", GEM_COL } },
 	{ { { Image = HudSprites.Coin, Size = ONE }, nil, "Gold", GOLD_COL } },
+	{ { { Image = HudSprites.TraitCrystal, Size = ONE }, nil, "Trait", CRYSTAL_COL, CRYSTAL_PALETTE, 1.2 } }, -- the Trait Crystal cell of the other menus (RewardCell)
 	byRarity("RandomDie", "Dice"),
 	byRarity("MatTablet", "Tablet"),
 	{ { BagSprites.PotionRoll, nil, "Potion", POTION_COL }, { BagSprites.PotionTablet, nil, "Potion", POTION_COL } },
 }
-local CELL, CELL_GAP, CELL_ICON = 146, 17, 96
+local CELL, CELL_GAP, CELL_ICON = 128, 14, 84
 local CYCLE_SECONDS = 1.6
 local CAPTION_SIZE = Parts.fitSize(CAPTION, 420, 100, 20)
 
@@ -107,7 +113,10 @@ function View.new(slot)
 		TextTruncate = Enum.TextTruncate.None,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(CX, 30),
-		Size = UDim2.fromOffset(math.min(560, math.ceil(Parts.measure(CAPTION, CAPTION_SIZE)) + 6), math.ceil(CAPTION_SIZE * 1.05)), -- tight box, as the Daily menu's text
+		Size = UDim2.fromOffset(
+			math.min(560, math.ceil(Parts.measure(CAPTION, CAPTION_SIZE)) + 6),
+			math.ceil(CAPTION_SIZE * 1.05)
+		), -- tight box, as the Daily menu's text
 		ZIndex = Z + 3,
 	}, 4)
 	local x0 = (W - (#REWARDS * CELL + (#REWARDS - 1) * CELL_GAP)) / 2
@@ -140,9 +149,10 @@ function View.new(slot)
 		local entry = { frames = frames, index = 1 }
 		local function setFrame(f)
 			icon.Image = f[1].Image
-			icon.Size = UDim2.fromOffset(CELL_ICON, CELL_ICON * f[1].Size.Y / f[1].Size.X)
+			local px = CELL_ICON * (f[6] or 1) -- a thin icon (the crystal) is drawn larger
+			icon.Size = UDim2.fromOffset(px, px * f[1].Size.Y / f[1].Size.X)
 			local col = f[4] or Parts.RarityColor[f[2] or "Common"]
-			look.P = RarityCell.palette(col)
+			look.P = f[5] or RarityCell.palette(col)
 			glow.ImageColor3 = col
 			nameLbl.Text = f[3] or ""
 		end
@@ -162,7 +172,11 @@ function View.new(slot)
 			end
 		end
 	end)
-	table.insert(conns, { Disconnect = function() alive = false end })
+	table.insert(conns, {
+		Disconnect = function()
+			alive = false
+		end,
+	})
 
 	-- Requirement line : thumb and group icons around the text.
 	local caption = make("Frame", {
@@ -181,7 +195,10 @@ function View.new(slot)
 		TextTruncate = Enum.TextTruncate.None,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(CX, 30),
-		Size = UDim2.fromOffset(math.min(620, math.ceil(Parts.measure(REQUIRE, reqSize)) + 6), math.ceil(reqSize * 1.05)),
+		Size = UDim2.fromOffset(
+			math.min(620, math.ceil(Parts.measure(REQUIRE, reqSize)) + 6),
+			math.ceil(reqSize * 1.05)
+		),
 		ZIndex = Z + 3,
 	}, 3)
 	for i, sprite in { CodesSprites.Like, CodesSprites.Community } do -- like / group

@@ -2,6 +2,7 @@
 -- emblem, name, gems), scrollable. Lobby players list everyone in the server (players in a match read "In match"), players
 -- in a match list that match (server attribute InMatch). Display only; the server sets the Rank / Gems / InMatch attributes.
 
+local Chrome = require(script.Parent.Bag.Chrome)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -129,7 +130,7 @@ local function rebuild(animate: boolean?)
 				Size = UDim2.new(0, 104, 0.55, 0),
 			})
 			text(frame, {
-				Text = if player:GetAttribute("MatchTutorial") == true then "Tutorial" else `Wave {wave or 0}`,
+				Text = `Wave {wave or 0}`,
 				TextSize = 16,
 				TextColor3 = Color3.fromRGB(190, 220, 255),
 				TextXAlignment = Enum.TextXAlignment.Right,
@@ -191,7 +192,7 @@ local function rescale()
 		s *= SettingsLogic.get("uiScale") / 100
 	end
 	scale.Scale = math.min(s, 1.5)
-	toggle.Visible = true -- desktop too
+	toggle.Visible = false -- the chevron is gone: Tab or the top bar's player button opens the list
 end
 
 local function setOpen(on: boolean)
@@ -300,6 +301,7 @@ function TabList.Start()
 		ScrollBarImageTransparency = 0.4,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, panel)
+	Chrome.scrollBar(scroll)
 	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, GAP) }, scroll)
 	make("UIPadding", { PaddingRight = UDim.new(0, MARGIN) }, scroll)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")

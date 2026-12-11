@@ -186,7 +186,8 @@ local function buildSlot(i: number, id: string)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 3,
 	}, art)
-	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
+	local content =
+		make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
 	local image, color = dieIcon(id)
 	local icon = make("ImageLabel", {
 		Name = "Icon",
@@ -270,7 +271,10 @@ local function paintSummon()
 	local mode = s.Mode
 	UiKit.feel(s.Art, s.Scale, mode, true)
 	-- greyed when it can't be afforded, still pressable (the server answers with a toast)
-	s.Gradient.Color = if insufficient then SUMMON_LOOK.Dim elseif mode == "Pressed" then SUMMON_LOOK.Press else SUMMON_LOOK.Idle
+	s.Gradient.Color = if insufficient
+		then SUMMON_LOOK.Dim
+		elseif mode == "Pressed" then SUMMON_LOOK.Press
+		else SUMMON_LOOK.Idle
 	s.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * 1.15 else 0)
 	s.Icon.ImageColor3 = if insufficient then Color3.fromRGB(200, 195, 205) else WHITE
 	s.Cost.TextColor3 = if insufficient then SALMON else WHITE
@@ -714,11 +718,16 @@ local function build()
 		Name = "Art", -- no sprite any more: the code-drawn face below carries the look, this keeps the hover tint and scale hooks
 		Image = "",
 	})
-	local face = make("Frame", { Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 }, art)
+	local face = make(
+		"Frame",
+		{ Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 },
+		art
+	)
 	make("UICorner", { CornerRadius = UDim.new(0, 28) }, face)
 	local faceGradient = make("UIGradient", { Color = SUMMON_LOOK.Idle, Rotation = 90 }, face)
 	Chrome.stroke(face, SUMMON_RIM, 4)
-	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
+	local content =
+		make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
 	local icon = make("ImageLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),

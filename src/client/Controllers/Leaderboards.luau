@@ -2,6 +2,7 @@
 -- The server publishes the top 100 as JSON in ReplicatedStorage.Leaderboards.<DR|Wave> (Services/LeaderboardService).
 -- Each panel's BoardGui is moved to PlayerGui with the panel as Adornee so its list can be scrolled with the mouse/touch.
 
+local Chrome = require(script.Parent.Bag.Chrome)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -117,6 +118,7 @@ local function setup(board: string, config)
 		ScrollBarThickness = 8,
 		ScrollBarImageColor3 = GOLD,
 	}, gui)
+	Chrome.scrollBar(list)
 	local value = ReplicatedStorage:WaitForChild("Leaderboards"):WaitForChild(board)
 	local function show()
 		local ok, rows = pcall(HttpService.JSONDecode, HttpService, value.Value)

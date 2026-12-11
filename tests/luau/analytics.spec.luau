@@ -125,31 +125,6 @@ test("Settle: caller fields keep their columns on currency and item rows", funct
 	end
 end)
 
-test("Onboarding: in range, once, forward only", function()
-	fake()
-	expect(Analytics.Onboarding(player, Analytics.Onboard.Joined), "step 1")
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.Joined), "repeat")
-	expect(not Analytics.Onboarding(player, 0), "zero")
-	expect(not Analytics.Onboarding(player, 99), "past the last")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.FirstMerge), "skipping ahead is fine")
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.RunStarted), "going back is refused")
-	expectEq(#calls, 2, "two sent")
-	expectEq(calls[1].method, "LogOnboardingFunnelStepEvent", "method")
-	expectEq(calls[1].args[1], 1, "step")
-	expectEq(calls[1].args[2], "Joined", "name")
-end)
-test("Onboarding: the funnel ends when the goal wave is reached", function()
-	fake()
-	expect(Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed), "the claim sends its step")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.Spent), "the spending roll")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.BagOpened), "the Bag")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.Upgraded), "the level-up")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.AgainStarted), "the second run")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.Finished), "the goal wave sends the last step")
-	expectEq(calls[#calls].args[2], "Finished", "last step name")
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.Finished + 1), "nothing past the last")
-end)
-
 test("Global bucket: server-wide budget of 120 + 20 per player, drops counted", function()
 	local b = {}
 	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogCustomEvent" } do
@@ -206,7 +181,6 @@ test("A throwing backend never propagates and pauses after repeated failures", f
 	for _ = 1, 8 do
 		local ok = pcall(function()
 			Analytics.Source(player, "Gems", 1, 1, Analytics.Reason.RunPayout)
-			Analytics.Onboarding(player, 1)
 			Analytics.Custom(player, "A")
 			Analytics.Settle(player, ProfileSchema.Default(), Analytics.Snap({ Gems = 5 }), Analytics.Reason.RollBuy)
 		end)
@@ -226,40 +200,5 @@ test("Canonical tables stay within Roblox limits", function()
 		n += 1
 	end
 	expect(n <= 10, "at most 10 currencies")
-	n = 0
-	for _ in Analytics.Onboard do
-		n += 1
-	end
-	expect(n <= 100, "at most 100 onboarding steps")
 	expect(Analytics.Funnels == nil and Analytics.Funnel == nil, "no recurring funnels exist")
-end)
-
-test("Onboarding: one step per tutorial beat, in the order a player meets them", function()
-	local order = {
-		"Joined",
-		"RolledDice",
-		"RunStarted",
-		"FirstSummon",
-		"SummonGoal",
-		"FirstMerge",
-		"FirstWaveCleared",
-		"RunEnded",
-		"QuestClaimed",
-		"Spent",
-		"BagOpened",
-		"Upgraded",
-		"AgainStarted",
-		"AgainHalfway",
-		"Finished",
-	}
-	for i, name in order do
-		expectEq(Analytics.Onboard[name], i, name .. " keeps its number")
-	end
-end)
-
-test("Custom: TutorialSkipped is a known event name", function()
-	fake()
-	expect(Analytics.Custom(player, Analytics.Event.TutorialSkipped, 1, { "Run" }), "sent")
-	expectEq(calls[1].args[1], "TutorialSkipped", "name")
-	expectEq(calls[1].args[3].CustomField01, "Run", "stage field")
 end)

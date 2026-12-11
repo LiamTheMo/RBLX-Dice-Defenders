@@ -3,6 +3,6 @@
 
 return {
 	Calendar = { Image = "rbxassetid://114586679681233", Size = Vector2.new(133, 128) }, -- Daily_Calendar.png
-	Stopwatch = { Image = "rbxassetid://94016821201277", Size = Vector2.new(109, 127) }, -- Daily_Stopwatch.png
+	Stopwatch = { Image = "rbxassetid://92866825110217", Size = Vector2.new(256, 256) }, -- Daily_Stopwatch.png
 	Potion = { Image = "rbxassetid://102942596772502", Size = Vector2.new(101, 114) }, -- Daily_Potion.png
 }

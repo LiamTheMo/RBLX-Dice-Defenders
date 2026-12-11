@@ -336,7 +336,8 @@ end
 -- Rapid-fire dice would replay the same launch / impact / proc / ability burst every shot: one die plays each at most once per
 -- REPEAT_GAP_S (the hit sound and the damage numbers are not affected). The throttled play counts as handled.
 local REPEAT_GAP_S = 0.7
-local THROTTLED = { launch = true, impact = true, proc = true, ability = true, crit = true, bounce = true, pierce = true }
+local THROTTLED =
+	{ launch = true, impact = true, proc = true, ability = true, crit = true, bounce = true, pierce = true }
 local lastPlayed: { [string]: number } = {}
 
 function Dice.Play(id: string, phaseName: string, ctx: any): (boolean, (() -> ())?)

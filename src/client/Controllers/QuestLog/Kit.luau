@@ -37,6 +37,10 @@ function Kit.text(parent, props, stroke: number?)
 	props.TextSize = sc(props.TextSize)
 	return Parts.text(parent, props, stroke)
 end
+-- Rich text with every number (30, 5,000, 25K) in the gold of the names, for quest descriptions.
+function Kit.goldNums(str: string): string
+	return (string.gsub(str, "%d[%d,%.]*[KkMmBb]?", '<font color="#FFC72E">%0</font>'))
+end
 function Kit.fitSize(str: string, availW: number, maxSize: number, minSize: number): number
 	return Parts.fitSize(str, availW, sc(maxSize), sc(minSize))
 end
@@ -214,6 +218,8 @@ function Kit.timer(parent, props)
 	props.BackgroundTransparency = 1 -- plain text + clock (mockup: no bordered pill)
 	local pill = make("Frame", props, parent)
 	local z = pill.ZIndex
+	make("UICorner", { CornerRadius = UDim.new(0, 999) }, pill)
+	Chrome.stroke(pill, Color3.fromRGB(78, 77, 85), 2) -- the pill's outline
 	local sw = make("ImageLabel", {
 		Name = "Stopwatch",
 		BackgroundTransparency = 1,

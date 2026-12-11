@@ -225,36 +225,27 @@ end)
 test("the documented schema-2 example (every layer kind) validates and plays out on every tier", function()
 	local fullScreen = table.clone(screen) -- screens are never kept on Low, so tier "full" keeps the Low budget honest
 	fullScreen.tier = "full"
-	local P = profile(
-		"E01",
-		{
-			layer("hit_core", { role = "FLASH", mesh = "Fx_Star4", clip_track = "flash", anchor = "enemy" }),
-			decal,
-			badge,
-			fullScreen,
-		},
-		{ clip = "E01_hit" }
-	)
+	local P = profile("E01", {
+		layer("hit_core", { role = "FLASH", mesh = "Fx_Star4", clip_track = "flash", anchor = "enemy" }),
+		decal,
+		badge,
+		fullScreen,
+	}, { clip = "E01_hit" })
 	P.beats.fire = { dur_ms = 300, layers = { layer("fire_core"), light } }
 	P.beats.flight = {
 		dur_ms = 400,
 		layers = {
 			layer("fly_core"),
 			noMesh(layer("fly_trail", { role = "TRAIL", kind = "trail", size_studs = { 0.4, 1, 1 }, lifetime = 0.25 })),
-			noMesh(
-				layer(
-					"fly_shed",
-					{
-						role = "SPARKS",
-						kind = "emitter",
-						tier = "full",
-						texture = "sparkles",
-						count = 0,
-						rate = 12,
-						lifetime = 0.4,
-					}
-				)
-			),
+			noMesh(layer("fly_shed", {
+				role = "SPARKS",
+				kind = "emitter",
+				tier = "full",
+				texture = "sparkles",
+				count = 0,
+				rate = 12,
+				lifetime = 0.4,
+			})),
 		},
 	}
 	P.beats.ability = {
@@ -263,19 +254,14 @@ test("the documented schema-2 example (every layer kind) validates and plays out
 			dur_ms = 400,
 			layers = {
 				noMesh(layer("arc", { role = "TRAIL", kind = "beam", size_studs = { 0.3, 1, 1 } })),
-				noMesh(
-					layer(
-						"arc_sparks",
-						{
-							role = "SPARKS",
-							kind = "emitter",
-							tier = "full",
-							texture = "sparkles",
-							count = 8,
-							lifetime = 0.5,
-						}
-					)
-				),
+				noMesh(layer("arc_sparks", {
+					role = "SPARKS",
+					kind = "emitter",
+					tier = "full",
+					texture = "sparkles",
+					count = 8,
+					lifetime = 0.5,
+				})),
 			},
 		},
 	}

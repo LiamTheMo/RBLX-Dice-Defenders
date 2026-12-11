@@ -21,7 +21,7 @@ return {
 		Size = Vector2.new(414, 103),
 		Ink = Rect.new(12, 12, 403, 91),
 	},
-	Stopwatch = { Image = "rbxassetid://125124093222791", Size = Vector2.new(101, 106), Ink = Rect.new(11, 11, 89, 94) },
+	Stopwatch = { Image = "rbxassetid://92866825110217", Size = Vector2.new(256, 256), Ink = Rect.new(0, 0, 256, 256) },
 	IconQuestScroll = {
 		Image = "rbxassetid://137802432389859",
 		Size = Vector2.new(310, 268),
@@ -242,8 +242,8 @@ return {
 		Ink = Rect.new(0, 0, 156, 172),
 	}, -- Quests_CalendarWeek.png
 	QuestStopwatch = {
-		Image = "rbxassetid://112981991478099",
-		Size = Vector2.new(146, 172),
-		Ink = Rect.new(0, 0, 146, 172),
+		Image = "rbxassetid://92866825110217",
+		Size = Vector2.new(256, 256),
+		Ink = Rect.new(0, 0, 256, 256),
 	}, -- Quests_Stopwatch.png
 }

@@ -11,7 +11,7 @@ test("default profile has the v13 fields", function()
 	expectEq(p.RollPity.Standard, 0, "no rolls toward the Standard pity")
 	expectEq(p.Stats.Rolls, 0, "no rolls")
 	expectEq(p.Gold, 0, "gold")
-	expectEq(p.Gems, 50, "starter gems")
+	expectEq(p.Gems, 100, "starter gems")
 	expectEq(p.Xp, 0, "xp")
 	expect(next(p.Items) == nil and next(p.Items) == nil, "no materials or items")
 	expect(type(p.Cosmetics) == "table" and next(p.Cosmetics.Owned) == nil, "no cosmetics")
@@ -392,7 +392,10 @@ test("Gems, Xp, Items and Cosmetics keep only valid counts for catalogue ids", f
 	local missing = ProfileSchema.Migrate({ Version = 4 })
 	expect(missing.Gems == 0 and missing.Xp == 0, "a v4 save without Gems gets no second grant")
 	local again = ProfileSchema.Migrate(ProfileSchema.DeepCopy(p))
-	expect(again.Items.TabletCommon == 3 and again.Items.TabletRare == 1 and again.Cosmetics.Owned.ThornDice, "idempotent")
+	expect(
+		again.Items.TabletCommon == 3 and again.Items.TabletRare == 1 and again.Cosmetics.Owned.ThornDice,
+		"idempotent"
+	)
 end)
 
 test("a 10,000-entry junk Items table loads fast and clean", function()
@@ -450,7 +453,10 @@ test("v4 -> v8 keeps every v4 value and drops stray values of the new fields; fr
 		Mastery = f({ C01 = f({ Xp = 50, Claimed = f({ ["5"] = true }) }) }),
 	})
 	local p = ProfileSchema.Migrate(stored)
-	expect(p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.Gems == 120 and p.Xp == 345, "counters kept, no second Gem grant")
+	expect(
+		p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.Gems == 120 and p.Xp == 345,
+		"counters kept, no second Gem grant"
+	)
 	expect(p.BestWave == 6 and p.RunsPlayed == 3 and p.TrialCleared and p.LastRewardRunId == 99, "stats kept")
 	expect(p.Dice.C01.Copies == 2 and p.Dice.R01 ~= nil and p.Deck[1] == "R01", "dice and deck kept")
 	expect(p.Claimed.S1 and p.Daily.Day == 7 and p.Daily.Claimed.D1 and p.Redeemed.beta, "claims kept")
@@ -606,7 +612,11 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		if key == "Cosmetics" then
 			expectEq(snap(p.Cosmetics.Owned), snap(value.Owned), "Cosmetics.Owned kept")
 		elseif key == "Stats" then
-			expectEq(snap(p.Stats), snap({ Kills = 500, Wins = 3, Rolls = 0 }), "Stats kept, Rolls starts at 0")
+			expectEq(
+				snap(p.Stats),
+				snap({ Kills = 500, Wins = 3, Rolls = 0, Tablets = 0, Rerolls = 0 }),
+				"Stats kept, Rolls starts at 0"
+			)
 		elseif key ~= "Version" and key ~= "Settings" then
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
@@ -621,7 +631,10 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "Receipts"
 				or key == "RollPotionUntil"
 				or key == "TabletPotionUntil"
-				or key == "Rating" or key == "Gifts" or key == "GrantedPasses"
+				or key == "Rating"
+				or key == "Gifts"
+				or key == "GrantedPasses"
+				or key == "PlaySeconds"
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -722,7 +735,11 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 	expectEq(snap(p.Cosmetics.Owned), snap(fields.Cosmetics.Owned), "Cosmetics.Owned kept")
 	for key, value in fields do
 		if key == "Stats" then
-			expectEq(snap(p.Stats), snap({ Kills = 500, Wins = 3, Rolls = 0 }), "Stats kept, Rolls starts at 0")
+			expectEq(
+				snap(p.Stats),
+				snap({ Kills = 500, Wins = 3, Rolls = 0, Tablets = 0, Rerolls = 0 }),
+				"Stats kept, Rolls starts at 0"
+			)
 		elseif key ~= "Version" and key ~= "Cosmetics" then
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
@@ -736,7 +753,10 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "Receipts"
 				or key == "RollPotionUntil"
 				or key == "TabletPotionUntil"
-				or key == "Rating" or key == "Gifts" or key == "GrantedPasses"
+				or key == "Rating"
+				or key == "Gifts"
+				or key == "GrantedPasses"
+				or key == "PlaySeconds"
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -818,7 +838,11 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 	local p = ProfileSchema.Migrate(stored)
 	expectEq(p.Version, ProfileSchema.VERSION, "version")
 	expectEq(snap(p.RollPity), snap({ Standard = 0 }), "stray RollPity dropped")
-	expectEq(snap(p.Stats), snap({ Kills = 500, Wins = 3, Rolls = 0 }), "stray Stats.Rolls dropped, the rest kept")
+	expectEq(
+		snap(p.Stats),
+		snap({ Kills = 500, Wins = 3, Rolls = 0, Tablets = 0, Rerolls = 0 }),
+		"stray Stats.Rolls dropped, the rest kept"
+	)
 	for key, value in fields do
 		if key ~= "Version" and key ~= "RollPity" and key ~= "Stats" then
 			expectEq(snap(p[key]), snap(value), key .. " kept")
@@ -826,7 +850,17 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 	end
 	for key in ProfileSchema.Default() do
 		expect(
-			key == "Teams" or key == "TraitCrystals" or key == "Purchases" or key == "Receipts" or key == "RollPotionUntil" or key == "TabletPotionUntil" or key == "Rating" or key == "Gifts" or key == "GrantedPasses" or fields[key] ~= nil,
+			key == "Teams"
+				or key == "TraitCrystals"
+				or key == "Purchases"
+				or key == "Receipts"
+				or key == "RollPotionUntil"
+				or key == "TabletPotionUntil"
+				or key == "Rating"
+				or key == "Gifts"
+				or key == "GrantedPasses"
+				or key == "PlaySeconds"
+				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)
 	end
@@ -902,9 +936,11 @@ end)
 test(
 	"v9 Purchases keep 1..Limit for limited Config/Shop offers only; Receipts are deduped, 1..64 bytes, newest 100",
 	function()
-		local p =
-			ProfileSchema.Migrate({ Version = 9, Purchases = { Starter = 1, Gems400 = 1, Gold5k = 1, Nope = 1, XpTome1 = 1 } })
-		expectEq(snap(p.Purchases), snap({ Starter = 1,  }), "only limited offers")
+		local p = ProfileSchema.Migrate({
+			Version = 9,
+			Purchases = { Starter = 1, Gems400 = 1, Gold5k = 1, Nope = 1, XpTome1 = 1 },
+		})
+		expectEq(snap(p.Purchases), snap({ Starter = 1 }), "only limited offers")
 		for _, bad in { 0, 2, -1, 1.5, "1", true, NAN, INF, {} } do
 			expect(
 				next(ProfileSchema.Migrate({ Version = 9, Purchases = { Starter = bad } }).Purchases) == nil,

@@ -32,7 +32,7 @@ function Codes.new(parent, deps)
 		end,
 		name = "Codes",
 		free = true,
-		window = { W = 540, H = 409 }, -- the Codes content (800 x 500) at 62% plus the 44 / 84 px frame: a small menu
+		window = { W = 904, H = 604 }, -- the Codes content (860 x 520) at 100% plus the 44 / 84 px frame; the banner scales with the window width
 		banner = { text = "CODES" },
 	})
 	local view = View.new(shell.Slots.Content)

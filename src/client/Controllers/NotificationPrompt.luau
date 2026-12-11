@@ -1,5 +1,4 @@
--- Asks the player once per session to opt in to this experience's out-of-game notifications, right after the guided start is
--- over (Meta.Tutorial is nil) so it never interrupts the first run. The platform decides whether the prompt can show at all
+-- Asks the player once per session to opt in to this experience's out-of-game notifications once Meta has loaded. The platform decides whether the prompt can show at all
 -- (age, already opted in, asked too recently) and owns the dialog; sending notifications is a separate server step.
 local ExperienceNotificationService = game:GetService("ExperienceNotificationService")
 
@@ -19,7 +18,7 @@ end
 
 function NotificationPrompt.Start()
 	NetClient.Meta:Connect(function(meta)
-		if asked or type(meta) ~= "table" or meta.Tutorial ~= nil then
+		if asked or type(meta) ~= "table" then
 			return
 		end
 		asked = true

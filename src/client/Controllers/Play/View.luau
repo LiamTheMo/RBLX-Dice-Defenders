@@ -132,7 +132,7 @@ local function icon(parent, r, cx, cy, maxW, maxH, z)
 end
 
 local function scroll(parent, name, x, y, w, h)
-	return make("ScrollingFrame", {
+	local sf = make("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -144,6 +144,8 @@ local function scroll(parent, name, x, y, w, h)
 		CanvasSize = UDim2.new(),
 		ZIndex = parent.ZIndex + 1,
 	}, parent)
+	Chrome.scrollBar(sf) -- the Dice menu's bar look
+	return sf
 end
 
 -- Selected card outline: one live stroke hugging the card (rounded like the art).
@@ -532,19 +534,17 @@ end
 function View:_buildMid(pnl)
 	local L = self._L
 	local w = L.mid
-	header(pnl, "FIRST-TIME MILESTONES", w)
 	local rows = self._rows
 	local n = math.max(1, #rows)
 	local hasClaim = false
 	for _, r in rows do
 		hasClaim = hasClaim or r.State == "Claimable" or r.State == "Claimed"
 	end
-	local listH = L.h - HEAD_H - 6
+	local listH = L.h - 12 -- no header: the list takes the whole panel
 	local rw = w - 28 -- the rows sit 14 px from each panel edge (the list's own 6 + the 8 inset on both sides)
 	local narrow = rw < 250 -- phones: too narrow for WAVE, rewards and CLAIM on one line; the row grows to two lines
 	local rh = if narrow then 108 else 78 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
-	local list = scroll(pnl, "Rows", 6, HEAD_H, w - 12, listH)
-	list.ScrollBarThickness = 4
+	local list = scroll(pnl, "Rows", 6, 6, w - 12, listH)
 	local R =
 		rowRoles(rows, if L.h < 440 and hasClaim and not narrow then rw - 84 else rw, rh, hasClaim, L.h < 440, narrow) -- phones: CLAIM takes the right 84 px
 	local pitch = rh + 7

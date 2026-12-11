@@ -182,4 +182,61 @@ function Chrome.track(parent: Instance, props: { [string]: any }?, fillColor: Co
 	return track, fill
 end
 
+-- The Dice menu's scrollbar look for any ScrollingFrame: a dark rounded track with a light thumb, drawn beside the frame (a sibling, so
+-- it never scrolls with the content) and hidden while nothing overflows. The native bar is switched off; wheel, touch and drag still
+-- scroll. The track follows the frame's Position / Size / AnchorPoint, so the frame must sit directly in a plain GuiObject.
+function Chrome.scrollBar(scroll: ScrollingFrame, width: number?)
+	local w = width or 6 -- the Dice menu's bar: 6 px wide, a 40 px minimum thumb, inset 7 px from the right and 8 px top and bottom
+	scroll.ScrollBarThickness = 0
+	scroll.ScrollBarImageTransparency = 1
+	local track = make("Frame", {
+		Name = "ScrollTrack",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = Chrome.TrackFill,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = scroll.ZIndex + 3,
+	}, scroll.Parent)
+	corner(track, 999)
+	local thumb = make("Frame", {
+		Name = "Thumb",
+		BackgroundColor3 = Chrome.Light,
+		BorderSizePixel = 0,
+		ZIndex = track.ZIndex + 1,
+	}, track)
+	corner(thumb, 999)
+	local function place()
+		local p, s, a = scroll.Position, scroll.Size, scroll.AnchorPoint
+		track.Position = UDim2.new(
+			p.X.Scale + s.X.Scale * (1 - a.X),
+			p.X.Offset + s.X.Offset * (1 - a.X) - 7,
+			p.Y.Scale - a.Y * s.Y.Scale,
+			p.Y.Offset - a.Y * s.Y.Offset + 8
+		)
+		track.Size = UDim2.new(0, w, s.Y.Scale, s.Y.Offset - 16)
+	end
+	local function update()
+		local win, canvas = scroll.AbsoluteWindowSize.Y, math.max(1, scroll.AbsoluteCanvasSize.Y)
+		local maxY = canvas - win
+		track.Visible = scroll.Visible and maxY > 1
+		local trackH = track.AbsoluteSize.Y
+		local thumbH = math.clamp(math.floor(trackH * win / canvas), 40, math.max(40, trackH))
+		thumb.Size = UDim2.fromOffset(w, thumbH)
+		thumb.Position = UDim2.fromOffset(
+			0,
+			math.floor((trackH - thumbH) * (if maxY > 0 then math.clamp(scroll.CanvasPosition.Y / maxY, 0, 1) else 0))
+		)
+	end
+	place()
+	update()
+	for _, prop in { "Position", "Size", "AnchorPoint" } do
+		scroll:GetPropertyChangedSignal(prop):Connect(place)
+	end
+	track:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	for _, prop in { "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize", "Visible" } do
+		scroll:GetPropertyChangedSignal(prop):Connect(update)
+	end
+	return track
+end
+
 return Chrome

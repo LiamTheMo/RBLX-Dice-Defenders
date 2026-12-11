@@ -46,7 +46,7 @@ local make = UiKit.make
 
 local SPARK = Color3.fromRGB(255, 230, 150)
 local ROW_W = 1058 -- the mockup's panel width (x 308..1366)
-local HERO_H, OFFER_H, PACK_H, BTN_H = 252, 155, 190, 42 -- panel heights and the unscaled price button height
+local HERO_H, OFFER_H, PACK_H, BTN_H = 252, 155, 252, 42 -- panel heights and the unscaled price button height
 local ROW_GAP, BAR_W, PACK_GAP = 14, 10, 26
 -- text roles: size (design px), minimum, outline px (cap heights measured on the mockup)
 local ROLE = {
@@ -73,6 +73,19 @@ local ART = { -- product art per ShopLogic ART key
 	RollPotion = BagSprites.PotionRoll,
 	TabletPotion = BagSprites.PotionTablet,
 	Clover = ShopSprites.Clover,
+	BundleGemGroup = ShopSprites.BundleGemGroup,
+	BundleGemPouch = ShopSprites.BundleGemPouch,
+	BundleGemBarrel = ShopSprites.BundleGemBarrel,
+	BundleGemChest = ShopSprites.BundleGemChest,
+	BundleGoldPouch = ShopSprites.BundleGoldPouch,
+	BundleGoldBarrel = ShopSprites.BundleGoldBarrel,
+	BundleGoldChest = ShopSprites.BundleGoldChest,
+	BundleTraitGroup = ShopSprites.BundleTraitGroup,
+	BundleTraitPouch = ShopSprites.BundleTraitPouch,
+	BundleTraitBarrel = ShopSprites.BundleTraitBarrel,
+	BundleTraitChest = ShopSprites.BundleTraitChest,
+	BundleGoldGroup = ShopSprites.BundleGoldGroup,
+	Gem = ICON.Gems, -- the first pack of a currency: its single icon
 	GemBag = ShopSprites.GemBag,
 	ChestOpenGems = ShopSprites.ChestOpenGems,
 	Coin = ICON.Gold, -- Gold packs: the HUD coin
@@ -104,18 +117,6 @@ local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle2, 0.85, -0.65, 20 },
 	{ Q.Sparkle3, -0.9, 0.55, 14 },
 	{ Q.Sparkle4, 0.9, 0.5, 14 },
-}
-
--- Starter Pack art: a pile of what the pack holds, built from real sprites (Gravity die, gem chest, coins, gem bag, potion).
--- { sprite, dx, dy from the art centre (design px), box, rotation, z }; later entries draw on top at equal z.
-local STARTER_PILE = {
-	{ BagSprites.RandomDieLegendary, -92, -20, 66, -12, 26 }, -- the pack's random Legendary die
-	{ BagSprites.PotionRoll, 96, -14, 56, 10, 26 },
-	{ ShopSprites.ChestOpenGems, 0, -4, 128, 0, 27 }, -- the gem-pack art, not the old chest icon
-	{ ICON.Gold, -112, 50, 30, -20, 28 },
-	{ ICON.Gold, -84, 56, 36, 10, 29 },
-	{ ICON.Gold, -58, 46, 28, -6, 28 },
-	{ ShopSprites.GemBag, 98, 40, 60, 8, 29 },
 }
 
 local K = 1 -- real px per design px of the current build
@@ -187,6 +188,17 @@ local function sparkles(parent, cx: number, cy: number, w: number, h: number, z:
 		p.ImageColor3 = SPARK
 	end
 end
+
+local HEAD_ICON = { -- a picture before each section title
+	BUNDLES = ART.HeroArt,
+	OFFERS = ShopSprites.Clover,
+	GAMEPASSES = ShopSprites.Crown,
+	["TRAIT CRYSTALS"] = Sprites.TraitCrystal,
+	GEMS = ICON.Gems,
+	GOLD = ICON.Gold,
+	["DICE TABLETS"] = BagSprites.MatTabletEpic,
+	BOOSTS = BagSprites.PotionRoll,
+}
 
 local View = {}
 View.__index = View
@@ -303,6 +315,9 @@ end
 -- Die bullet art: the elemental art (Sprites.DieArt) else the Roll glyph tinted with the Display colour.
 local function bulletIcon(parent, b, cx: number, cy: number, z: number, bw: number?, bh: number?)
 	bw, bh = bw or 40, bh or 30
+	if b.Icon == "Crystal" then -- the star fills less of its square than a coin or gem: draw it larger
+		bw, bh = bw * 1.15, bh * 1.15
+	end
 	if b.ArtKey and ART[b.ArtKey] then
 		return pic(parent, ART[b.ArtKey], cx, cy, bw, bh, z, "BulletIcon") -- the tablet's own icon
 	elseif b.RandomRarity and BagSprites["RandomDie" .. b.RandomRarity] then
@@ -348,51 +363,41 @@ end
 -- tab on top, the reward's art, its name below), then ODDS DETAILS and the price at the bottom.
 function View:_drawHero(L, item, y: number, artLeft: boolean)
 	local fx = L.fx
+	local iconW = math.floor(L.heroH * 0.9) -- every bundle: its picture stands left of the frame, the frame holds just the rewards
+	local rowW = L.rowW - iconW
 	local panel = Chrome.panel(self._canvas, {
 		Name = "Hero",
-		Position = UDim2.fromOffset(L.x0, y),
-		Size = UDim2.fromOffset(L.rowW, L.heroH),
+		Position = UDim2.fromOffset(L.x0 + (if artLeft then iconW else 0), y), -- bundles alternate: picture left, then picture right
+		Size = UDim2.fromOffset(rowW, L.heroH),
 		ZIndex = 24,
 		Radius = 18,
 	})
 	panel.ClipsDescendants = true -- the glow stays inside the bundle frame
 	local cy = L.heroH / 2
-	local artW = 300 * fx
-	local artCx = if artLeft then artW / 2 + 10 * fx else L.rowW - artW / 2 - 10 * fx
-	for _, g in { { 0, 330 }, { 0, 250 } } do -- warm glow behind the art, kept inside the panel
-		glow(
-			panel,
-			glowKey(item.Art, "GlowLegendary"),
-			artCx + g[1],
-			cy,
-			math.min(g[2], 2 * (artCx - 8), 2 * (L.rowW - artCx - 8)),
-			25
-		)
+	local ox, oy, k = (if artLeft then L.x0 + iconW / 2 else L.x0 + L.rowW - iconW / 2), y + cy, iconW / 300 -- the picture's centre and its width factor (as fx inside the frame)
+	for _, d in { iconW * 1.1, iconW * 0.85 } do
+		glow(self._canvas, glowKey(item.Art, "GlowLegendary"), ox, oy, d, 25)
 	end
-	if ART[item.Art] and item.Art ~= "HeroArt" then
-		if ART[item.Extra] then -- a bundle: the random die centred, its tablets tucked close around it
-			for _, o in { { -88, -26 }, { -78, 46 }, { 88, 20 } } do
-				pic(panel, ART[item.Art], artCx + o[1] * fx, cy + o[2], 74 * fx, 74, 26, "Art")
-			end
-			pic(panel, ART[item.Extra], artCx, cy + 2, 150 * fx, 150, 27, "Art2")
-		else
-			art(panel, ART[item.Art], item.Pile, artCx, cy + 2, 300 * fx, 150, 26)
+	if item.Art == "HeroArt" then
+		pic(self._canvas, ART.HeroArt, ox, oy, iconW - 8, iconW - 8, 26, "Art")
+	elseif ART[item.Extra] then -- a bundle: the random die centred, its tablets tucked close around it
+		for _, o in { { -88, -26 }, { -78, 46 }, { 88, 20 } } do
+			pic(self._canvas, ART[item.Art], ox + o[1] * k, oy + o[2] * k, 74 * k, 74 * k, 26, "Art")
 		end
+		pic(self._canvas, ART[item.Extra], ox, oy + 2, 150 * k, 150 * k, 27, "Art2")
 	else
-		for _, o in STARTER_PILE do
-			pic(panel, o[1], artCx + o[2], cy + o[3], o[4], o[4], o[6], "Art").Rotation = o[5]
-		end
+		art(self._canvas, ART[item.Art], item.Pile, ox, oy + 2, 300 * k, 150 * k, 26)
 	end
-	sparkles(panel, artCx, cy, 330 * fx, 158, 27)
-	local textX0 = if artLeft then artW + 24 * fx else 26 * fx
-	local textW = L.rowW - artW - 50 * fx
+	sparkles(self._canvas, ox, oy, iconW, iconW * 0.5, 27)
+	local textX0 = 26 * fx
+	local textW = rowW - 50 * fx
 	label(panel, "Title", string.upper(item.Name), ROLE.title, L.titleSize, textX0, 28, textW, 29, 0)
 	if item.Value then
 		valuePill(panel, item.Value, textX0 + textW, 30)
 	end
 	local bullets = item.Bullets or {}
-	local gap = 20
-	local SLOTS = 5 -- the widest bundle (Starter Pack): every bundle's cells are this one square size
+	local gap = 16
+	local SLOTS = 6 -- the widest bundle (Starter Pack): every bundle's cells are this one square size
 	local cw = math.min(112, math.floor((textW - (SLOTS - 1) * gap) / SLOTS))
 	local phone = L.fx < 0.85
 	local ch, cellY = math.min(108, cw), 54 -- square cells
@@ -546,6 +551,7 @@ function View:_showOdds(item)
 		Size = UDim2.new(1, -32, 0, listH),
 		ZIndex = z + 2,
 	}, panel)
+	Chrome.scrollBar(list)
 	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	for i, die in pool do
 		local row = make("Frame", {
@@ -610,16 +616,31 @@ local function cardH(L, pack: boolean): number
 	return if pack then PACK_H + math.max(0, L.btnH - BTN_H) else math.max(OFFER_H, 97 + L.btnH + 12)
 end
 
+-- A product card's whole frame in the Bag's animated reward-cell look: grey Common by default, the currencies keep their colours.
+local function cardLook(panel, item)
+	local cur = if string.find(item.Art, "Gem")
+		then CURRENCY.Gems
+		elseif string.find(item.Art, "Gold") or item.Art == "Coin" then CURRENCY.Gold
+		elseif string.find(item.Art, "Trait") then CURRENCY["Trait Crystals"]
+		else nil
+	local look = RarityCell.apply(panel, if cur then cur.Glow else Parts.RarityColor.Common, 16, 0, 3)
+	if cur then
+		look.P = cur.P
+	end
+end
+
+-- The radial glow behind a product's art, always the grey Common one.
+local function commonGlow(panel, key: string, cx: number, cy: number, d: number)
+	for _ = 1, 2 do
+		glow(panel, key, cx, cy, d, 25).ImageColor3 = Parts.RarityColor.Common
+	end
+end
+
 -- Gem pack card (reference layout): name and "Instantly receive" line top left, the art on the right, a full-width price button below.
 function View:_drawPack(L, panel, item, w: number, h: number)
-	local btnH = L.btnH
-	local artCx, cy = w * 0.66, (h - btnH - 16) / 2 + 6
-	for _ = 1, 2 do
-		local g = glow(panel, glowKey(item.Art, "GlowMythic"), artCx, cy, math.min(w * 0.5, 190), 25)
-		if item.Art == "TraitCrystal" then
-			g.ImageColor3 = CRYSTAL
-		end
-	end
+	local btnH = math.max(30, L.btnH - 10) -- a slim price button: the art takes the room
+	local artCx, cy = w * 0.5, (h - btnH - 12) / 2 + 2 -- the art sits in the card's centre, over the name if need be
+	commonGlow(panel, glowKey(item.Art, "GlowMythic"), artCx, cy, math.min(w * 0.64, 270))
 	local u = 1.15
 	if item.Art == "Gems3" then
 		local gl = pic(panel, ICON.Gems, artCx - 36 * u, cy + 16 * u, 56 * u, 56 * u, 26, "GemL")
@@ -628,9 +649,19 @@ function View:_drawPack(L, panel, item, w: number, h: number)
 		gl.ImageColor3, gr.ImageColor3 = Color3.fromRGB(205, 195, 225), Color3.fromRGB(205, 195, 225)
 		pic(panel, ICON.Gems, artCx, cy - 8 * u, 80 * u, 80 * u, 27, "Art")
 	else
-		art(panel, ART[item.Art] or ART.GemBag, item.Pile, artCx, cy, 130, 116, 26)
+		local single = item.Art == "Gem" or item.Art == "Coin" or item.Art == "TraitCrystal" -- a lone icon fills its box: draw it smaller
+		art(
+			panel,
+			ART[item.Art] or ART.GemBag,
+			item.Pile,
+			artCx,
+			cy,
+			if single then 124 else 190,
+			if single then 112 else 170,
+			26
+		)
 	end
-	sparkles(panel, artCx, cy, 130, 116, 27)
+	sparkles(panel, artCx, cy, 190, 170, 27)
 	local textW = w * 0.5
 	local size = math.min(L.packSize + 4, Parts.fitSize(item.Name, textW, 40, ROLE.pack[2]))
 	label(panel, "Name", item.Name, ROLE.pack, size, 14, 26, textW, 29, 0)
@@ -646,8 +677,19 @@ function View:_drawPack(L, panel, item, w: number, h: number)
 		29,
 		0
 	)
-	local bw = w - 24
-	local btn = priceButton(panel, item, ROLE.price, L.priceSize, L.cardIcon, 12, h - btnH - 10, bw, btnH, 30)
+	local bw = math.floor(w * 0.6)
+	local btn = priceButton(
+		panel,
+		item,
+		ROLE.price,
+		L.priceSize,
+		math.floor(btnH * 0.64),
+		math.floor((w - bw) / 2),
+		h - btnH - 10,
+		bw,
+		btnH,
+		30
+	)
 	self:_buy(btn, item)
 end
 
@@ -662,6 +704,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 		Radius = 16,
 	})
 	panel:SetAttribute("OfferId", item.Id)
+	cardLook(panel, item)
 	panel.ClipsDescendants = true -- the glow stays inside the card frame
 	if item.Value then
 		valuePill(panel, item.Value, w - 8, 30)
@@ -674,13 +717,11 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	local artCx = artZone / 2 + 2
 	local cy = h / 2
 	local gd = math.min(if pack then 150 else 190, 2 * (artCx - 6))
-	for _ = 1, 2 do
-		local g = glow(panel, glowKey(item.Art, if pack then "GlowMythic" else "GlowLegendary"), artCx, cy, gd, 25)
-		if item.Art == "TraitCrystal" then
-			g.ImageColor3 = CRYSTAL
-		end
-	end
+	commonGlow(panel, glowKey(item.Art, "GlowLegendary"), artCx, cy, gd)
 	local aw, ah = (if pack then 108 else 133) * fx, if pack then 96 else 123
+	if item.Art == "Coin" or item.Art == "Gem" or item.Art == "TraitCrystal" then -- a lone icon fills its box: draw it smaller
+		aw, ah = aw * 0.68, ah * 0.68
+	end
 	if item.Art == "Gems3" then -- three HUD gems: the big one over two tilted, darker ones
 		local u = 0.77 -- the mockup's trio: 98 x 69
 		local gl = pic(panel, ICON.Gems, artCx - 36 * u, cy + 16 * u, 56 * u, 56 * u, 26, "GemL")
@@ -815,8 +856,9 @@ function View:_build()
 	for _, sec in sections do
 		if sec.Kind == "Hero" then
 			hero = sec.Items[1]
-		elseif sec.Kind == "Cards" and sec.Heading == "GEMS" then
-			packs = sec.Items
+		elseif sec.Kind == "Cards" and (sec.Heading == "GEMS" or sec.Heading == "TRAIT CRYSTALS") then
+			packs = table.clone(packs)
+			table.move(sec.Items, 1, #sec.Items, #packs + 1, packs)
 		elseif sec.Kind == "Cards" then
 			offers = table.clone(offers)
 			table.move(sec.Items, 1, #sec.Items, #offers + 1, offers) -- OFFERS and GAMEPASSES share the card role sizes
@@ -871,19 +913,27 @@ function View:_build()
 		local head = if sec.Kind == "Hero" then sec.Title elseif sec.Kind ~= "Loading" then sec.Heading else nil
 		if head then
 			local titleSize = roleSize(ROLE.name, { head }, L.rowW - 12, k)
-			label(
-				self._canvas,
-				"Section_" .. head,
-				head,
-				ROLE.name,
-				titleSize,
-				L.x0 + 4,
-				y + titleSize / 2,
-				L.rowW - 8,
-				29,
-				0
-			)
-			y += titleSize + 8
+			local rec = HEAD_ICON[head]
+			local iconH = if rec then math.floor(titleSize * 1.5) else 0
+			local textX = L.x0 + 4 + (if rec then iconH + 10 else 0)
+			if rec then
+				pic(self._canvas, rec, L.x0 + 4 + iconH / 2, y + iconH / 2, iconH, iconH, 29, "SectionIcon")
+			end
+			label(self._canvas, "Section_" .. head, head, ROLE.name, titleSize, textX, y + iconH / 2, L.rowW - 8, 29, 0)
+			local lineX = textX + Parts.measure(head, titleSize) + 14
+			local rule = make("Frame", { -- the rule after the title
+				Name = "SectionLine",
+				BackgroundColor3 = Color3.fromRGB(150, 130, 220),
+				BackgroundTransparency = 0,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(lineX, y + iconH / 2 - 1),
+				Size = UDim2.fromOffset(math.max(0, L.x0 + L.rowW - 4 - lineX), 3),
+				ZIndex = 29,
+			}, self._canvas)
+			make("UIGradient", { -- the rule fades out towards the right
+				Transparency = NumberSequence.new(0, 1),
+			}, rule)
+			y += math.max(titleSize, iconH) + 8
 		end
 		if sec.Kind == "Hero" then
 			heroes += 1
@@ -895,7 +945,7 @@ function View:_build()
 			y += h
 		else
 			local items = sec.Items or {}
-			local pack = sec.Heading == "GEMS"
+			local pack = sec.Heading == "GEMS" or sec.Heading == "TRAIT CRYSTALS"
 			local labelW = 0
 			for _, it in items do
 				if it.Label then

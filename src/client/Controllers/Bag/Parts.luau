@@ -964,14 +964,10 @@ function Parts.Grid(parent)
 			}, "Frame")
 			sel.ZIndex = card.ZIndex + 8
 			make("UICorner", { CornerRadius = UDim.new(0, px(14)) }, sel)
-			make(
-				"UIStroke",
-				{
-					Color = if cellLook(kind) then WHITE else Color3.fromRGB(252, 205, 10),
-					Thickness = if cellLook(kind) then 5 else t,
-				},
-				sel
-			)
+			make("UIStroke", {
+				Color = if cellLook(kind) then WHITE else Color3.fromRGB(252, 205, 10),
+				Thickness = if cellLook(kind) then 5 else t,
+			}, sel)
 		end
 		local function place(inst, y, pw, ph, anchorY)
 			inst.AnchorPoint = Vector2.new(0.5, anchorY or 0)
@@ -1229,7 +1225,7 @@ function Parts.Grid(parent)
 		local inner = if compact then W - 2 * side - 21 - lead else W - fl - FULL_R
 		local cols = math.min(
 			if phoneCells then 3 else g.cols,
-			math.max(1, math.floor((inner + gx) / ((if phoneCells then 80 else MIN_CARD_W) + gx)))
+			math.max(1, math.floor((inner + gx) / ((if phoneCells then 66 else MIN_CARD_W) + gx)))
 		)
 		cardW = math.min(if compact then 190 else g.maxW or 190, math.floor((inner - (cols - 1) * gx) / cols))
 		local pt = if compact then 10 else TOP + (if cellLook(kind) then 6 else 0) -- compact: 10 px for the selected glow (the thin toolbar sits above the grid slot)
@@ -2385,17 +2381,12 @@ function Parts.Detail(parent)
 		hasHeader = model.Header ~= nil
 		clearChildren(header, "ImageLabel")
 		if model.Header then
-			local hp = Parts.Pill(
-				header,
-				model.Rarity,
-				model.Header,
-				{
-					Name = "HeaderPill",
-					InkW = if c then math.min(217, math.ceil(measure(model.Header, 15)) + 40) else 217,
-					InkH = if c then 24 else 32,
-					TextSize = if c then 15 else 24,
-				}
-			)
+			local hp = Parts.Pill(header, model.Rarity, model.Header, {
+				Name = "HeaderPill",
+				InkW = if c then math.min(217, math.ceil(measure(model.Header, 15)) + 40) else 217,
+				InkH = if c then 24 else 32,
+				TextSize = if c then 15 else 24,
+			})
 			hp.AnchorPoint, hp.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		end
 		lay = {

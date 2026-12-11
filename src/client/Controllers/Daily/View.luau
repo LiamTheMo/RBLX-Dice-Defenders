@@ -27,6 +27,8 @@ local ORANGE = Color3.fromRGB(255, 152, 32) -- today's glow, plate and rim
 local MAX_SCALE = 1.5 -- the Shell's largest UIScale: art is never drawn past native / MAX_SCALE design px (no upscale at 2560x1440)
 local MIN_PX = 12 -- smallest text, real px
 
+local DONE_GREEN = Color3.fromRGB(62, 200, 40)
+
 -- Per state: card fill, rim, plate fill, plate rim, pill fill and rim (CLAIM uses the shared green pill art), sampled from the mockup.
 local STATE = {
 	Upcoming = {
@@ -38,16 +40,16 @@ local STATE = {
 		pillRim = Color3.fromRGB(75, 74, 76),
 	},
 	Claimed = {
-		fill = Color3.fromRGB(38, 59, 33),
-		rim = Color3.fromRGB(130, 143, 130),
-		plate = Color3.fromRGB(44, 105, 16),
-		plateRim = Color3.fromRGB(112, 191, 87),
-		pill = Color3.fromRGB(42, 92, 31),
-		pillRim = Color3.fromRGB(112, 191, 87),
+		fill = Color3.fromRGB(23, 22, 24), -- as the Guidebook's done rows: the dark card with a green outline
+		rim = DONE_GREEN,
+		plate = Color3.fromRGB(36, 35, 37),
+		plateRim = DONE_GREEN,
+		pill = Color3.fromRGB(15, 15, 18),
+		pillRim = DONE_GREEN,
 	},
 	Today = {
 		fill = Color3.fromRGB(21, 21, 22),
-		rim = Color3.fromRGB(255, 190, 90),
+		rim = Color3.fromRGB(72, 70, 73),
 		plate = Color3.fromRGB(33, 32, 31),
 		plateRim = ORANGE,
 	},
@@ -165,8 +167,8 @@ local function compute(W: number, H: number, compact: boolean)
 		L.gap, L.inset = 4, 4
 	else
 		local k = math.min(1, H / 582)
-		L.top, L.bottom, L.footH = 12 * k, 15 * k, round(44 * k)
-		L.gap, L.inset = 9, 3
+		L.top, L.bottom, L.footH = 2 * k, 4 * k, round(44 * k) -- the window frame already pads: use the room
+		L.gap, L.inset = 16, 6
 	end
 	L.top = round(L.top)
 	L.cardsY = L.top
@@ -181,7 +183,7 @@ local function compute(W: number, H: number, compact: boolean)
 	L.sideRow, L.linesRow = { th, th }, { 1, 1 }
 	for r = 1, 2 do
 		local s1, s2 = th, (th - L.tg) / 2
-		for i, n in { 3, 3, 3, 3, 3, 3, 4 } do -- most rewards per day; Days 1-4 sit in 4-wide cards, Days 5-7 in 3-wide
+		for i, n in { 4, 4, 4, 4, 6, 6, 6 } do -- rewards a day has room for (two lines of cells): Days 1-4 hold 4, Days 5-7 hold 6
 			if (i <= 4) == (r == 1) then
 				local w = (W - 2 * L.inset - ((if i <= 4 then 3 else 2) * L.gap)) / (if i <= 4 then 4 else 3)
 				local per = math.ceil(n / 2)
@@ -189,7 +191,7 @@ local function compute(W: number, H: number, compact: boolean)
 				s2 = math.min(s2, (w - pad - (per - 1) * L.tg) / per)
 			end
 		end
-		if compact and s2 > s1 then
+		if s2 > s1 then
 			L.sideRow[r], L.linesRow[r] = math.floor(s2), 2
 		else
 			L.sideRow[r] = math.floor(s1)
@@ -214,15 +216,7 @@ function View:_card(L, parent, day, state: string, x: number, y: number, w: numb
 		ZIndex = 24,
 	}, parent)
 	if today then
-		local glow = make("Frame", {
-			Name = "Glow",
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(-4, -4),
-			Size = UDim2.new(1, 8, 1, 8),
-			ZIndex = 23,
-		}, card)
-		make("UICorner", { CornerRadius = UDim.new(0, 24) }, glow)
-		Chrome.stroke(glow, ORANGE, 5).Transparency = 0.55
+		RarityCell.glow(card, ORANGE, 0, 23).Name = "Glow" -- a soft glow, not a second outline
 	end
 	local panel = Chrome.panel(card, {
 		Name = "Panel",
@@ -312,11 +306,24 @@ function View:_footer(L, card, dayNo: number, state: string, w: number)
 		Position = UDim2.fromOffset(fx, fy),
 		Size = UDim2.fromOffset(fw, round(fh * 0.8)),
 		Radius = 999,
-		BackgroundColor3 = if claimed then Color3.fromRGB(34, 82, 26) else Color3.fromRGB(15, 15, 18),
+		BackgroundColor3 = Color3.fromRGB(15, 15, 18),
 		ZIndex = 25,
 	})
 	if claimed then
-		txt(pill, "Label", "CLAIMED", round(fh * 0.5), fw / 2, round(fh * 0.4), fw - 12, 27)
+		pill.UIStroke.Color = DONE_GREEN
+	end
+	if claimed then
+		txt(
+			pill,
+			"Label",
+			"\u{2713} CLAIMED",
+			round(fh * 0.5),
+			fw / 2,
+			round(fh * 0.4),
+			fw - 12,
+			27,
+			{ fill = DONE_GREEN }
+		)
 	elseif left then
 		local sw = round(fh * 0.5)
 		icon(pill, DailySprites.Stopwatch, 14 + sw / 2, round(fh * 0.4), sw, sw, 27, "Stopwatch")

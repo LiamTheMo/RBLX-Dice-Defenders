@@ -18,6 +18,7 @@ local Play = require(script.Parent.Play.Play)
 local InviteToast = require(script.Parent.Play.InviteToast)
 local Roll = require(script.Parent.Roll.Roll)
 local Daily = require(script.Parent.Daily.Daily)
+local DailyLogic = require(script.Parent.Daily.DailyLogic)
 local Shop = require(script.Parent.Shop.Shop)
 local Settings = require(script.Parent.Settings.Settings)
 local Codes = require(script.Parent.Codes.Codes)
@@ -25,14 +26,11 @@ local Trait = require(script.Parent.Trait.Trait)
 local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
 local Results = require(script.Parent.Results.Results)
-local TutorialView = require(script.Parent.TutorialView)
 local RatingLogic = require(script.Parent.RatingLogic)
-local BoardView = require(script.Parent.BoardView)
 local PurchaseFlow = require(script.Parent.PurchaseFlow)
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local RewardFx = require(script.Parent.RewardFx)
 local UiSounds = require(script.Parent.UiSounds)
-local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
 local make, label = UiKit.make, UiKit.label
 -- Panel / toast skin matching the HUD: dark-brown fill, copper outline, white text with a dark outline.
@@ -156,9 +154,6 @@ local function showPanel(name: string?, tab: number?)
 				end
 			end
 			ui[menu.Key]:Toggle(tab)
-			if ui.RenderTutorial then
-				ui.RenderTutorial(anyMenuOpen())
-			end
 			return
 		end
 	end
@@ -168,9 +163,6 @@ local function showPanel(name: string?, tab: number?)
 		p.Frame.Visible = key == name
 	end
 	ui.Hud.Visible = name == nil
-	if ui.RenderTutorial then
-		ui.RenderTutorial(anyMenuOpen())
-	end
 end
 
 -- The HUD piece reward icons fly into (RewardFx / PurchaseFlow).
@@ -188,11 +180,23 @@ local function fxTarget(kind: string): GuiObject?
 	return hud.Buttons.Bag
 end
 
+-- Numbers wait for the reward icons only in a match or while the results window is up; after CONTINUE the phase stays "Ended",
+-- so the hold must follow the window, or a gift given there never shows.
+local holdOn = nil
+local function syncHold()
+	local phase = NetClient.Last and NetClient.Last.Phase
+	local hold = phase ~= nil and phase ~= "Lobby" and (phase ~= "Ended" or ui.Results:IsOpen())
+	if hold ~= holdOn then
+		holdOn = hold
+		ui.LobbyHud:SetHold(hold)
+	end
+end
+
 local function renderState(snap)
 	local phase = snap.Phase
 	local active = phase == "Lobby" or phase == "Ended"
 	ui.Root.Visible = active
-	ui.LobbyHud:SetHold(phase ~= "Lobby") -- in a match or on the results screen the numbers wait for the reward icons
+	syncHold()
 	if not active then
 		if lobbyActive then
 			showPanel(nil) -- closes every menu; only on the transition, not every State tick
@@ -206,6 +210,8 @@ local function renderState(snap)
 	ui.Results:Render(snap)
 end
 
+local dailyShown = false -- the Daily menu auto-opens once per join
+
 local function renderMeta()
 	local meta = NetClient.LastMeta
 	local levels = {}
@@ -216,8 +222,7 @@ local function renderMeta()
 	end
 	ui.LobbyHud:SetDeck(meta and meta.Deck, levels)
 	if meta then
-		local gems = meta.Gems + (if meta.Tutorial and meta.Tutorial.Stage == "Roll" then meta.Tutorial.Gems else 0)
-		ui.LobbyHud:SetGems(gems)
+		ui.LobbyHud:SetGems(meta.Gems)
 		ui.LobbyHud:SetTraitCrystals(meta.TraitCrystals or 0)
 		ui.LobbyHud:SetGemBonus(meta.GemBonus)
 		local unbought = true
@@ -226,263 +231,21 @@ local function renderMeta()
 				unbought = false
 			end
 		end
-		ui.LobbyHud:SetStarterOffer(unbought and meta.Tutorial == nil) -- not during the guide: it has its own pace
+		ui.LobbyHud:SetStarterOffer(unbought)
 		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
 		ui.LobbyHud:SetRating(meta.Rating)
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests))
+		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
+		ui.LobbyHud:SetDailyBadge(dailyReady)
+		if dailyReady and not dailyShown and ui.Daily then -- a Daily is waiting: open the menu once per join
+			dailyShown = true
+			ui.Daily:Open()
+		end
+		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
 	end
 	if NetClient.Last then
 		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
 	end
-end
-
-local tutorialCache = {}
-local bagPicked, bagHooked = false, setmetatable({}, { __mode = "k" }) -- the Bag tour: a highlighted die was tapped; the cards whose tap is watched
-local bagBestTapped, bagEquipTapped, bagTourDie = false, false, nil :: (string | boolean)? -- the equip tour: the best die was selected, then EQUIP was pressed
-local RARITY_RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
--- The rarest owned die that is not equipped yet (nil when the whole collection is on the deck already).
-local function bestSpare(): string?
-	local meta = NetClient.LastMeta
-	if not (meta and meta.Deck and meta.Dice) then
-		return nil
-	end
-	local best, rank = nil, 0
-	for _, die in meta.Dice do
-		local info = Display.Dice[die.Id]
-		local r = info and RARITY_RANK[info.Rarity] or 0
-		if r > rank and not table.find(meta.Deck, die.Id) then
-			best, rank = die.Id, r
-		end
-	end
-	return best
-end
--- The real button a tutorial step spotlights (nil when it is not built or must stay unblocked).
-local function tutorialTarget(name: string): any
-	local cached = tutorialCache[name]
-	if cached and cached:IsDescendantOf(game) then
-		return cached
-	end
-	tutorialCache[name] = nil
-	local found
-	if name == "SummonButton" then
-		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
-		found = hud and hud:FindFirstChild("Summon", true)
-	elseif name == "Hearts" then -- the lives row of the match Hud
-		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
-		found = hud and hud:FindFirstChild("Hearts", true)
-	elseif name == "MergePair" then
-		local deck = NetClient.LastMeta and NetClient.LastMeta.Deck
-		local a, b = BoardView.MergePair(deck and deck[1]) -- the guided run's first two summons are the deck's first die
-		if not a then
-			a, b = BoardView.MergePair(nil)
-		end
-		local pa, sa = BoardView.DieRect(a or 0)
-		local pb, sb = BoardView.DieRect(b or 0)
-		if not (pa and sa and pb and sb) then
-			return nil
-		end
-		BoardView.HighlightPair(a, b) -- the dice get an outline; Rects only place the instruction card
-		return { Models = true, Rects = { { Position = pa, Size = sa }, { Position = pb, Size = sb } } }
-	elseif name == "RollReveal" then
-		return ui.Roll.Shell.Bag:FindFirstChild("RollReveal")
-	elseif name == "BagRow" or name == "BagStats" or name == "BagBest" or name == "BagEquip" or name == "BagSwap" then
-		-- the Bag tour: pick the rarest spare die (BagBest), EQUIP it (BagEquip), tap an equipped die to swap it out (BagSwap),
-		-- read the stats (BagStats); with nothing spare the old tour applies (BagRow: tap one of the equipped dice)
-		if not ui.Bag:IsOpen() then
-			return nil
-		end
-		local bagGui = ui.Bag._shell.Bag
-		local function shown(
-			d: Instance
-		): boolean -- other tabs keep their cards built but hidden: only the open tab counts
-			local p: Instance? = d
-			while p and p ~= bagGui do
-				if p:IsA("GuiObject") and not p.Visible then
-					return false
-				end
-				p = p.Parent
-			end
-			return true
-		end
-		local meta = NetClient.LastMeta
-		local inBagStage = meta ~= nil and meta.Tutorial ~= nil and meta.Tutorial.Stage == "Bag"
-		if bagTourDie == nil and inBagStage then
-			bagTourDie = bestSpare() or false -- fixed for the whole tour: the swapped-out die becomes a spare too
-		end
-		local best = bagTourDie or nil
-		if best and meta and meta.Deck and table.find(meta.Deck, best) then
-			bagPicked = true -- the swap went through: now the stats
-		end
-		if name == "BagStats" then
-			return if bagPicked then bagGui:FindFirstChild("DetailBody", true) else nil
-		end
-		if name == "BagBest" or name == "BagEquip" then
-			if best == nil or bagPicked or (name == "BagBest") == bagBestTapped then
-				return nil
-			end
-			if name == "BagBest" then
-				local cam = workspace.CurrentCamera
-				local sixth
-				if cam and cam.ViewportSize.Y < UiKit.PHONE_H then
-					-- phones: the grid is three wide and the equipped five lead it, so the 6th slot is the rarest spare (no scrolling)
-					local cards = {}
-					for _, d in bagGui:GetDescendants() do
-						if
-							string.sub(d.Name, 1, 5) == "Card_"
-							and d:IsA("GuiObject")
-							and d.AbsoluteSize.X > 0
-							and shown(d)
-						then
-							table.insert(cards, d)
-						end
-					end
-					table.sort(cards, function(a, b)
-						local pa, pb = a.AbsolutePosition, b.AbsolutePosition
-						if math.abs(pa.Y - pb.Y) > 4 then
-							return pa.Y < pb.Y
-						end
-						return pa.X < pb.X
-					end)
-					sixth = cards[6]
-					if sixth then
-						bagTourDie = string.sub(sixth.Name, 6)
-						best = bagTourDie
-					end
-				end
-				for _, d in bagGui:GetDescendants() do
-					if d.Name == "Card_" .. best and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 and shown(d) then
-						if not bagHooked[d] then
-							bagHooked[d] = true
-							local card: any = d
-							card.Activated:Connect(function()
-								bagBestTapped, bagEquipTapped = true, false
-								ui.RenderTutorial(anyMenuOpen())
-							end)
-						end
-						return d
-					end
-				end
-				return nil
-			end
-			if bagEquipTapped then
-				return nil
-			end
-			for _, d in bagGui:GetDescendants() do
-				local text = if d:IsA("ImageButton") then d:FindFirstChild("Label") else nil
-				if text and text:IsA("TextLabel") and text.Text == "EQUIP" and d.AbsoluteSize.X > 0 and shown(d) then
-					if not bagHooked[d] then
-						bagHooked[d] = true
-						local btn: any = d
-						btn.Activated:Connect(function()
-							bagEquipTapped = true
-							ui.RenderTutorial(anyMenuOpen())
-						end)
-					end
-					return d
-				end
-			end
-			return nil
-		end
-		if name == "BagSwap" and not (best and bagBestTapped and bagEquipTapped) then
-			return nil
-		end
-		if name == "BagRow" and best ~= nil and inBagStage then
-			return nil -- the equip tour above handles this stage
-		end
-		local first
-		for _, d in bagGui:GetDescendants() do
-			if string.sub(d.Name, 1, 5) == "Card_" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 and shown(d) then
-				local a, b = d.AbsolutePosition, first and first.AbsolutePosition
-				if not first or a.Y < b.Y - 4 or (math.abs(a.Y - b.Y) <= 4 and a.X < b.X) then
-					first = d
-				end
-			end
-		end
-		if not first then
-			return nil
-		end
-		local lo, hi = first.AbsolutePosition, first.AbsolutePosition + first.AbsoluteSize
-		for _, d in bagGui:GetDescendants() do -- the rest of the first row (up to the five equipped dice)
-			if
-				string.sub(d.Name, 1, 5) == "Card_"
-				and d:IsA("GuiObject")
-				and shown(d)
-				and math.abs(d.AbsolutePosition.Y - lo.Y) <= 4
-			then
-				hi = hi:Max(d.AbsolutePosition + d.AbsoluteSize)
-				if name == "BagRow" and not bagHooked[d] then -- tapping any highlighted die passes the step
-					bagHooked[d] = true
-					local card: any = d
-					card.Activated:Connect(function()
-						bagPicked = true
-						ui.RenderTutorial(anyMenuOpen())
-					end)
-				end
-			end
-		end
-		return { Position = lo, Size = hi - lo, Abs = true } -- Abs positions share the screen space the tutorial layer measures in
-	elseif name == "UpgradeBtn" then -- the UPGRADE button of the Bag's detail panel
-		if not ui.Bag:IsOpen() then
-			return nil
-		end
-		for _, d in ui.Bag._shell.Bag:GetDescendants() do
-			local text = if d:IsA("ImageButton") then d:FindFirstChild("Label") else nil
-			if text and text:IsA("TextLabel") and text.Text == "UPGRADE" and d.AbsoluteSize.X > 0 then
-				found = d
-				break
-			end
-		end
-	elseif name == "ResultsContinue" then
-		if not ui.Results:IsOpen() then
-			return nil
-		end
-		local hit = ui.Results._view._hit
-		local frame = ui.Results._view.Window:FindFirstChild("rewards")
-		frame = frame and frame:FindFirstChild("Frame") -- the RUN REWARDS panel: spotlight it together with CONTINUE
-		if not frame then
-			return hit
-		end
-		local lo = hit.AbsolutePosition:Min(frame.AbsolutePosition)
-		local hi = (hit.AbsolutePosition + hit.AbsoluteSize):Max(frame.AbsolutePosition + frame.AbsoluteSize)
-		return { Position = lo, Size = hi - lo, Abs = true, ArrowTo = hit } -- the ring frames the rewards and CONTINUE, the arrow points at CONTINUE
-	elseif ui.Results:IsOpen() or ui.Roll.Shell.Bag:FindFirstChild("RollReveal") then
-		return nil -- never dim a summary or the roll reveal
-	elseif name == "RollTile" or name == "PlayTile" then
-		found = ui.LobbyHud.Buttons[string.sub(name, 1, 4)]
-	elseif name == "QuestsTile" then
-		found = ui.LobbyHud.Quests
-	elseif name == "BagTile" then
-		found = ui.LobbyHud.Buttons.Bag
-	elseif name == "QuestClaim" then -- the CLAIM in the open Quests menu's detail panel (First Steps is the row it starts on)
-		local steps = ui.QuestLog._shell.Bag:FindFirstChild("Row_S1", true)
-		local detail = steps and ui.QuestLog._shell.Bag:FindFirstChild("Detail", true) -- the whole details panel (objective, rewards, CLAIM)
-		if not (detail and detail:IsA("GuiObject")) then
-			return nil
-		end
-		for _, d in detail:GetDescendants() do -- the ring frames the panel, the arrow points at CLAIM
-			if d.Name == "Claim" and d:IsA("GuiObject") and d.AbsoluteSize.X > 0 then -- the green CLAIM visual (Detail.luau)
-				local cam = workspace.CurrentCamera
-				if cam and cam.ViewportSize.Y < UiKit.PHONE_H then
-					return d -- phones: the panel is mostly the screen, so only CLAIM is spotlit
-				end
-				return { Position = detail.AbsolutePosition, Size = detail.AbsoluteSize, Abs = true, ArrowTo = d }
-			end
-		end
-		found = detail
-	elseif name == "RollMax" or name == "Roll1" then
-		found = ui.Roll.Shell.Bag:FindFirstChild(name, true)
-	else
-		local bag = ui.Play.Shell.Bag
-		for _, d in bag:GetDescendants() do -- SoloButton: the "Start" buttons are SOLO, CO-OP and the Duel queue
-			local tag = d.Name == "Start" and d:FindFirstChild("Label")
-			if tag and tag.Text == "SOLO" then
-				found = d
-				break
-			end
-		end
-	end
-	tutorialCache[name] = found
-	return found
 end
 
 local function build()
@@ -500,10 +263,8 @@ local function build()
 		make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, gui)
 	ui.LobbyHud = LobbyHud.build(ui.Root, {
 		open = function(name: string, tab: number?)
-			-- HUD "Items" opens the Bag's Items tab; the Roll menu itself is the station walk-up (and the tutorial's Roll stage).
-			local meta = NetClient.LastMeta
-			local rollStage = meta ~= nil and meta.Tutorial ~= nil and meta.Tutorial.Stage == "Roll"
-			if name == "Roll" and not rollStage then
+			-- HUD "Items" opens the Bag's Items tab; the Roll menu itself is the station walk-up.
+			if name == "Roll" then
 				showPanel("Bag", 2)
 			else
 				showPanel(name, if name == "Bag" then tab or 1 else tab)
@@ -563,15 +324,6 @@ local function build()
 			ui.Play:OpenCoop()
 		end,
 	})
-	ui.RenderTutorial, ui.TutorialGui = TutorialView.new(tutorialTarget, toast, function(groups, origin)
-		for _, g in groups do
-			g.Target = fxTarget(g.Kind)
-		end
-		RewardFx.Fly({ Groups = groups, Origin = origin, OnCue = UiSounds.RewardCue })
-	end, function(on: boolean)
-		ui.LobbyHud:SetHold(on)
-	end)
-
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
 	ui.Results = Results.new(ui.Root, {
 		fly = function(groups, origin)
@@ -614,6 +366,9 @@ local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): 
 local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
 local zoneArmed = { Roll = true, Play = true }
 local function watchZones()
+	if ui and ui.Results then
+		syncHold()
+	end
 	local lobby = workspace:FindFirstChild("Lobby_v3")
 	local pois = lobby and lobby:FindFirstChild("Pois")
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -654,17 +409,6 @@ function Lobby.Start()
 
 	table.insert(connections, NetClient.State:Connect(renderState))
 	table.insert(connections, NetClient.Meta:Connect(renderMeta))
-	local function renderTutorial()
-		ui.RenderTutorial(anyMenuOpen())
-	end
-	table.insert(connections, NetClient.State:Connect(renderTutorial))
-	table.insert(connections, NetClient.Meta:Connect(renderTutorial))
-	for _, menu in MENUS do
-		local shell = ui[menu.Key].Shell
-		if shell and shell.Bag then
-			table.insert(connections, shell.Bag:GetPropertyChangedSignal("Visible"):Connect(renderTutorial))
-		end
-	end
 	table.insert(connections, NetClient.Notice:Connect(toast))
 	table.insert(connections, RunService.Heartbeat:Connect(watchZones))
 	table.insert(
@@ -678,7 +422,11 @@ function Lobby.Start()
 
 	renderMeta()
 	renderState(NetClient.Last or { Phase = "Loading" })
-	renderTutorial()
+end
+
+-- True while any lobby menu (or the results screen) is on screen.
+function Lobby.MenuOpen(): boolean
+	return ui ~= nil and (anyMenuOpen() or ui.Results:IsOpen())
 end
 
 -- The Trait NPC's prompt: opens the Trait Reroll menu (lobby only).
@@ -693,10 +441,6 @@ function Lobby.Destroy()
 		connection:Disconnect()
 	end
 	table.clear(connections)
-	table.clear(tutorialCache)
-	if ui and ui.TutorialGui then
-		ui.TutorialGui:Destroy()
-	end
 	if ui and ui.Bag then
 		ui.Bag:Destroy()
 	end

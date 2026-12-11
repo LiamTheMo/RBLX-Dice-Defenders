@@ -42,9 +42,9 @@ local Quests = require(script.Parent.Parent.Rules.Quests)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local Settings = require(script.Parent.Parent.Rules.Settings)
-local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
 local Traits = require(script.Parent.Parent.Rules.Traits)
+local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local PlayerPolicy = require(script.Parent.PlayerPolicy)
 local BadgeService = require(script.Parent.BadgeService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
@@ -220,7 +220,6 @@ local function canQueue(profile, match): boolean
 	return not isDuelServer
 		and duelUnlocked(profile)
 		and (match == nil or match.phase ~= "Playing")
-		and Tutorial.CanStart(profile)
 		and Deck.IsReady(profile)
 end
 
@@ -293,7 +292,7 @@ local function snapshot(player: Player)
 	out.PlayerCount = match.playerCount
 	out.MP = seat.mp
 	out.SummonCost = Match.SummonCost(seat)
-	out.Summons = seat.summons -- the tutorial counts "Summon dice n/4" and the merge step from these
+	out.Summons = seat.summons
 	out.Merges = seat.merges or 0
 	out.Wave = match.wave
 	out.WavesCompleted = match.wavesCompleted
@@ -317,7 +316,6 @@ local function snapshot(player: Player)
 	end
 	out.Scores = scores
 	out.Mode = match.mode
-	out.TutorialRun = match.tutorial == true -- the guided first run: its results say "NICE WORK!"
 	out.CanSurrender = match.phase == "Playing" -- every mode: the HUD flag
 	out.Lives = match.lives
 	if match.mode == "Duel" then
@@ -338,7 +336,7 @@ local function snapshot(player: Player)
 			and match.phase == "Playing"
 			and match.nextWaveAt ~= math.huge
 		then match.nextWaveAt
-		else nil -- (the tutorial holds its first wave until the merge)
+		else nil
 	out.BossAt = match.bossAt
 	out.RoundEndsAt = if match.mode == "Duel"
 			and match.phase == "Playing"
@@ -488,7 +486,6 @@ local function meta(player: Player, profile)
 		AutoRollOffer = if Passes.AutoRoll.Id ~= 0 and not VipService.Owns(player, "AutoRoll")
 			then { PassId = Passes.AutoRoll.Id, Robux = Passes.AutoRoll.Robux }
 			else nil,
-		Tutorial = Tutorial.View(profile),
 		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's pity, in Config/Roll order
 		Purchases = purchases, -- {{Id, Count}}: purchases of each limited Shop offer, in Config/Shop order
 		TabletPotionUntil = profile.TabletPotionUntil, -- same for the Tablet Potion (drop chance x1.5)
@@ -554,7 +551,7 @@ local function settle(room, skipPlayer: Player?)
 		end
 	end
 	if match.result == "Duel" then
-		-- DR and Gold apply once (Rating guards by run id); no quests and no Tutorial rewards for a Duel.
+		-- DR and Gold apply once (Rating guards by run id); no quests for a Duel.
 		local profiles = {}
 		for index, player in participants do
 			profiles[index] = if player ~= skipPlayer then ProfileService.Get(player) else nil
@@ -606,7 +603,7 @@ local function settle(room, skipPlayer: Player?)
 		return
 	end
 	if match.mode == "Duel" then
-		return -- an Aborted or Error Duel: no DR, no quest or Tutorial rewards, no reward panel
+		return -- an Aborted or Error Duel: no DR, no quest rewards, no reward panel
 	end
 	if match.result ~= "Lost" and match.result ~= "Aborted" then
 		return
@@ -616,33 +613,17 @@ local function settle(room, skipPlayer: Player?)
 		if profile then
 			local seat = Match.Seat(match, index)
 			local before = Analytics.Snap(profile)
-			local ok, bundle
-			if match.tutorial then
-				ok, bundle = Quests.SettleTutorialRun( -- the fixed payout plus what the waves survived earn on top
-					profile,
-					match.runId,
-					match.wavesCompleted,
-					(gemBonusOf(match, player)),
-					if loot.runId == match.runId then loot.totals[player] or {} else nil,
-					if loot.runId == match.runId then loot.dice[player] or {} else nil
-				)
-			else
-				ok, bundle = Quests.SettleRun(
-					profile,
-					match.runId,
-					match.wavesCompleted,
-					match.kills,
-					os.time(),
-					seat.deck,
-					(gemBonusOf(match, player)),
-					if loot.runId == match.runId then loot.totals[player] or {} else nil,
-					if loot.runId == match.runId then loot.dice[player] or {} else nil
-				)
-			end
-			local changed = match.tutorial and Tutorial.RunOver(profile) -- the first run is over: on to the quest reward
-			if changed then
-				Analytics.Onboarding(player, Analytics.Onboard.RunEnded)
-			end
+			local ok, bundle = Quests.SettleRun(
+				profile,
+				match.runId,
+				match.wavesCompleted,
+				match.kills,
+				os.time(),
+				seat.deck,
+				(gemBonusOf(match, player)),
+				if loot.runId == match.runId then loot.totals[player] or {} else nil,
+				if loot.runId == match.runId then loot.dice[player] or {} else nil
+			)
 			if ok then
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
@@ -651,14 +632,12 @@ local function settle(room, skipPlayer: Player?)
 				if won and next(won) then
 					BadgeService.BossDie(player)
 				end
-				if not match.tutorial then -- the scripted first run starts on a late wave: it is no record
-					LeaderboardService.Wave(player, match.wavesCompleted, match.mode)
-				end
+				LeaderboardService.Wave(player, match.wavesCompleted, match.mode)
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end
 			Analytics.Custom(player, Analytics.Event.RunWaves, match.wavesCompleted, { match.mode, match.result })
-			if changed or ok then
+			if ok then
 				ProfileService.MarkChanged(player)
 				task.spawn(ProfileService.SaveNow, player)
 			end
@@ -786,9 +765,6 @@ local function startMatch(player, partner): (boolean, string?)
 	if partner and not otherProfile then
 		return false, "NotLoaded"
 	end
-	if not Tutorial.CanStart(profile) or (otherProfile and not Tutorial.CanStart(otherProfile)) then
-		return false, "FinishStarterRolls"
-	end
 	if not Deck.IsReady(profile) then
 		return false, if partner then "PartnerDeck" else "BadDeck"
 	end
@@ -802,7 +778,6 @@ local function startMatch(player, partner): (boolean, string?)
 		QueueService.Cancel(member) -- starting a match ends a search
 		searchSince[member] = nil
 	end
-	local scripted = not partner and Tutorial.IsGuidedRun(profile) -- the first run is the guided tutorial run
 	local match = Match.New(
 		newRunId(profile, otherProfile),
 		Random.new(),
@@ -816,22 +791,9 @@ local function startMatch(player, partner): (boolean, string?)
 		Traits.Of(profile),
 		otherProfile and Traits.Of(otherProfile)
 	)
-	if scripted then
-		Match.Guide(match) -- run 1: held before its first wave until the first merge, unlosable, ends after a few waves
-	elseif not partner and profile.Tutorial ~= nil and profile.Tutorial.Stage == "Again" then
-		match.mp += Balance.TutorialAgain.MP -- run 2: an easier opening
-	end
 	room.match = match
 	match.friendBonus = partner ~= nil and PartyService.FriendsTogether(player) -- Co-op with a friend: bonus run gems
 	flush(room, true)
-	for _, member in room.participants do
-		local memberProfile = ProfileService.Get(member)
-		if scripted and memberProfile then
-			Analytics.Onboarding(member, Analytics.Onboard.RunStarted)
-		elseif memberProfile and not partner and memberProfile.Tutorial and memberProfile.Tutorial.Stage == "Again" then
-			Analytics.Onboarding(member, Analytics.Onboard.AgainStarted)
-		end
-	end
 	return true, nil
 end
 
@@ -936,9 +898,6 @@ local function handleCoopReady(player: Player, ready: boolean): (boolean, string
 		if not profile then
 			return false, "NotLoaded"
 		end
-		if not Tutorial.CanStart(profile) then
-			return false, "FinishStarterRolls"
-		end
 		if not Deck.IsReady(profile) then
 			return false, "BadDeck"
 		end
@@ -971,9 +930,6 @@ local function handlePartyAction(player: Player, action: string, arg: any): (boo
 		local profile = ProfileService.Get(player)
 		if profile == nil then
 			return false, "NotLoaded"
-		end
-		if not Tutorial.CanStart(profile) then
-			return false, "FinishStarterRolls"
 		end
 		if not Deck.IsReady(profile) then
 			return false, "BadDeck"
@@ -1010,9 +966,6 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 	end
 	if not duelUnlocked(profile) then
 		return false, "DuelLocked"
-	end
-	if not Tutorial.CanStart(profile) then
-		return false, "FinishStarterRolls"
 	end
 	if not Deck.IsReady(profile) then
 		return false, "BadDeck"
@@ -1074,13 +1027,6 @@ local function handleSummon(player: Player): (boolean, string?)
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TrySummon(match, index)
-	if ok and match.tutorial then
-		Analytics.Onboarding(player, Analytics.Onboard.FirstSummon)
-		local seat = Match.Seat(match, index)
-		if seat and seat.summons >= Balance.Tutorial.Summons then
-			Analytics.Onboarding(player, Analytics.Onboard.SummonGoal)
-		end
-	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
@@ -1093,10 +1039,6 @@ local function handleMerge(player: Player, from: number, to: number): (boolean, 
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TryMerge(match, from, to, index)
-	if ok and match.tutorial and match.nextWaveAt == math.huge then
-		Match.Resume(match) -- the tutorial's first merge: the held boss wave starts
-		Analytics.Onboarding(player, Analytics.Onboard.FirstMerge)
-	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
@@ -1166,16 +1108,15 @@ local function handleUpgradeDie(player: Player, id: string): (boolean, string?)
 	local ok, code = Upgrade.Die(profile, id)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id } })
-		if Tutorial.Upgraded(profile) then -- the guide's level-up: on to the second run
-			Analytics.Onboarding(player, Analytics.Onboard.Upgraded)
-			task.spawn(ProfileService.SaveNow, player)
-		end
 		ProfileService.MarkChanged(player) -- Changed pushes State and Meta
 	end
 	return ok, code
 end
 
 local function handleTraitReroll(player: Player, id: string): (boolean, string?)
+	if not TraitDefs.RerollOpen then
+		return false, "ComingSoon"
+	end
 	if playing(player) then
 		return false, "WrongPhase"
 	end
@@ -1204,20 +1145,10 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 	local ok, code, paid = Claims.Claim(profile, id, os.time())
 	if ok then
 		local kind = Claims.Kind(id)
-		local gift = Tutorial.Claimed(profile, id)
 		local streak = if kind == "Login" and profile.Login then tostring(profile.Login.Streak) else nil
-		local reason = if gift then Analytics.Reason.TutorialGift else CLAIM_REASON[kind]
+		local reason = CLAIM_REASON[kind]
 		if reason then
-			Analytics.Settle(
-				player,
-				profile,
-				before,
-				reason,
-				{ fields = { id, streak }, tx = if gift then Analytics.Tx.Onboarding else nil }
-			)
-		end
-		if gift then
-			Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed) -- the reward claim ends the tutorial
+			Analytics.Settle(player, profile, before, reason, { fields = { id, streak } })
 		end
 		if paid and kind == "Quest" and paid.Potion then -- a Daily / Weekly bonus potion is a notice
 			local name = if paid.Potion == "RollPotion" then "Roll Potion" else "Tablet Potion"
@@ -1274,9 +1205,6 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	if profile == nil then
 		return false, "NotLoaded"
 	end
-	if not Tutorial.CanStart(profile) then
-		return false, "FinishStarterRolls"
-	end
 	local discount = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0
 	local luck = profile.RollPotionUntil > os.time()
 	local before = Analytics.Snap(profile)
@@ -1292,10 +1220,6 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
-		if Tutorial.Rolled(profile) then -- the quest Gems were spent: on to the Bag
-			Analytics.Onboarding(player, Analytics.Onboard.Spent)
-			task.spawn(ProfileService.SaveNow, player)
-		end
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
 		Net.Fire("RollResult", player, result)
 		BadgeService.Rolled(player, result.Results)
@@ -1468,7 +1392,6 @@ local function publishStats(match, participants)
 			statAt[player] = at
 			player:SetAttribute("MatchDamage", math.floor(Match.Seat(match, index).damageDealt or 0))
 			player:SetAttribute("MatchWave", match.wave)
-			player:SetAttribute("MatchTutorial", match.tutorial == true)
 		end
 	end
 end
@@ -1490,43 +1413,6 @@ local function tickRoom(room, now: number)
 	if not ok then
 		warn("[MatchService] Step failed: " .. tostring(err))
 		Match.Finish(match, "Error")
-	end
-	for _, player in participants do
-		local profile = if match.mode ~= "Duel" then ProfileService.Get(player) else nil -- no Tutorial rewards in a Duel
-		if profile then
-			if match.tutorial and match.wavesCompleted >= 1 then
-				Analytics.Onboarding(player, Analytics.Onboard.FirstWaveCleared)
-			elseif
-				not match.tutorial
-				and profile.Tutorial
-				and profile.Tutorial.Stage == "Again"
-				and match.wavesCompleted >= Balance.TutorialAgain.Wave // 2
-			then
-				Analytics.Onboarding(player, Analytics.Onboard.AgainHalfway)
-			end
-			if
-				not match.tutorial
-				and profile.Tutorial
-				and profile.Tutorial.Stage == "Again"
-				and match.wavesCompleted >= Balance.TutorialAgain.Wave
-			then
-				local before = Analytics.Snap(profile)
-				local reached, bundle = Tutorial.AgainReached(profile, match.wavesCompleted) -- the goal wave: the bonus chest
-				if reached then
-					Analytics.Settle(
-						player,
-						profile,
-						before,
-						Analytics.Reason.TutorialGift,
-						{ fields = { "Again" }, tx = Analytics.Tx.Onboarding }
-					)
-					Analytics.Onboarding(player, Analytics.Onboard.Finished)
-					Net.Fire("Notice", player, { Text = `Bonus gems! +{bundle.Gems} Gems, +{bundle.Gold} Gold` })
-					ProfileService.MarkChanged(player)
-					task.spawn(ProfileService.SaveNow, player)
-				end
-			end
-		end
 	end
 	if match.mode ~= "Duel" then
 		rollLoot(room, now)

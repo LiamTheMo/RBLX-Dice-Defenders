@@ -74,7 +74,36 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 			add(id .. ":" .. level, "Mastery")
 		end
 	end
-	for _, id in { "S1", "S2", "S4", "S5", "S6", "S7", "D1", "D2", "D3", "D4", "D5", "W1", "W2", "W3", "W4", "W5" } do
+	for _, id in
+		{
+			"S1",
+			"G2",
+			"G3",
+			"G4",
+			"G5",
+			"G6",
+			"G7",
+			"G8",
+			"G9",
+			"G10",
+			"GF",
+			"S2",
+			"S4",
+			"S5",
+			"S6",
+			"S7",
+			"D1",
+			"D2",
+			"D3",
+			"D4",
+			"D5",
+			"W1",
+			"W2",
+			"W3",
+			"W4",
+			"W5",
+		}
+	do
 		expectEq(seen[id], "Quest", "quest " .. id)
 	end
 	for _, id in { "P10", "P20", "P30", "P40", "P50", "P60", "P70", "P80", "P90", "P100" } do
@@ -94,9 +123,11 @@ end)
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
 	local p = fresh()
 	p.RunsPlayed = 1
+	p.Stats.Rolls = 1
+	p.Login.Streak = 1
 	p.Weekly =
 		{ Week = math.floor((D + 3) / 7), Kills = 5000, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
-	for _, id in { "S1", "W1" } do
+	for _, id in { "G2", "S1", "W1" } do
 		local reward = QuestConfig.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems
 		expect(Claims.Claim(p, id, N), id .. " claimed")
@@ -153,7 +184,9 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	for _, q in QuestConfig.List do
-		check(q.Reward, "quest " .. q.Id)
+		local reward = table.clone(q.Reward)
+		reward.RandomDie = nil -- drawn at claim time
+		check(reward, "quest " .. q.Id)
 	end
 	for _, m in Milestones.List do
 		if next(m.Reward) == nil then -- paid only by Random dice (P80)
@@ -198,7 +231,7 @@ test("LOGIN: first claim pays Day 1, the next UTC day Day 2; the same day twice 
 	expect(Claims.Claim(p, "LOGIN", N), "first claim")
 	expect(p.Login.Streak == 1 and p.Login.LastDay == D, "day 1 recorded")
 	expectEq(p.Gold, Daily.Days[1].Reward.Gold, "day 1 Gold")
-	expectEq(p.Gems, 50 + Daily.Days[1].Reward.Gems, "day 1 Gems")
+	expectEq(p.Gems, ProfileSchema.Default().Gems + Daily.Days[1].Reward.Gems, "day 1 Gems")
 	reject(p, "LOGIN", N + 3000, "AlreadyClaimed", "same day")
 	reject(p, "LOGIN", (D + 1) * DAY - 1, "AlreadyClaimed", "last second of the day")
 	local gold = p.Gold

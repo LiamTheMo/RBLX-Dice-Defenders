@@ -3,6 +3,7 @@
 -- Reads NetClient.LastMeta (Dice[].Trait, TraitCrystals); the server rolls and pays (TraitReroll), the new trait comes back
 -- through Meta. The traits and their numbers are Shared/TraitDefs (display only).
 
+local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +27,7 @@ local REPLY = {
 	NoCrystals = "Not enough Trait Crystals!",
 	NotOwned = "You don't own that die.",
 	WrongPhase = "Finish your match first.",
+	ComingSoon = "Trait rerolls are coming soon!",
 }
 
 local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 } -- the grid lists the rarest dice first
@@ -89,6 +91,7 @@ function Trait.new(parent, deps)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = Z + 1,
 	}, root)
+	Chrome.scrollBar(grid)
 
 	-- Right: the picked die, its trait, the cost and REROLL.
 	local RX = gridW + 40
@@ -297,14 +300,15 @@ function Trait.new(parent, deps)
 		local crystals = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
 		cost.Text = `{crystals}/{TraitDefs.Cost}`
 		cost.TextColor3 = if crystals >= TraitDefs.Cost then Color3.new(1, 1, 1) else Color3.fromRGB(255, 99, 99)
-		Parts.setButton(
-			button,
-			{ Style = "Green", Label = "REROLL", Enabled = d ~= nil and crystals >= TraitDefs.Cost and not busy }
-		)
+		Parts.setButton(button, {
+			Style = if TraitDefs.RerollOpen then "Green" else "Grey",
+			Label = if TraitDefs.RerollOpen then "REROLL" else "COMING SOON",
+			Enabled = TraitDefs.RerollOpen and d ~= nil and crystals >= TraitDefs.Cost and not busy,
+		})
 	end
 
 	button.Activated:Connect(function()
-		if busy or selected == nil or button:GetAttribute("Enabled") == false then
+		if not TraitDefs.RerollOpen or busy or selected == nil or button:GetAttribute("Enabled") == false then
 			return
 		end
 		busy = true

@@ -24,14 +24,17 @@ test(
 	end
 )
 
-test("wave 1 is 105..200 over 20 slots (b 100, d 10 halved per slot); the next wave starts at the last regular base", function()
-	local queue, nextBase = CoopWaves.Next(1, CoopWaves.InitialHp)
-	expectEq(#queue, 20, "twenty regular slots")
-	expectEq(queue[1].hp, 105, "slot 1")
-	expectEq(queue[20].hp, 200, "slot 20")
-	expectEq(queue[20].kind, "Grunt", "no runner on wave 1")
-	expectEq(nextBase, 200, "b2 = 200")
-end)
+test(
+	"wave 1 is 105..200 over 20 slots (b 100, d 10 halved per slot); the next wave starts at the last regular base",
+	function()
+		local queue, nextBase = CoopWaves.Next(1, CoopWaves.InitialHp)
+		expectEq(#queue, 20, "twenty regular slots")
+		expectEq(queue[1].hp, 105, "slot 1")
+		expectEq(queue[20].hp, 200, "slot 20")
+		expectEq(queue[20].kind, "Grunt", "no runner on wave 1")
+		expectEq(nextBase, 200, "b2 = 200")
+	end
+)
 
 test("the base chain carries across waves: b2 200, b10 4600, b11 5600, b12 6800", function()
 	local base, want = CoopWaves.InitialHp, { 200, 400, 700, 1100, 1600, 2200, 2900, 3700, 4600, 5600, 6800 }

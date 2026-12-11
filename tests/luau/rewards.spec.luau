@@ -201,7 +201,8 @@ test("a cosmetic already owned is a no-op, not an error", function()
 end)
 
 test("Config/Inventory: ids, sell prices, use bundles and display fields", function()
-	local ranks = { Common = true, Uncommon = true, Rare = true, Epic = true, Legendary = true, Mythic = true, Secret = true }
+	local ranks =
+		{ Common = true, Uncommon = true, Rare = true, Epic = true, Legendary = true, Mythic = true, Secret = true }
 	local sprites = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/Bag/BagSprites"]
 	local seen, slots, count = {}, {}, 0
 	for kind, map in { Items = Inventory.Items, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics } do

@@ -50,6 +50,7 @@ function Traits.Reroll(profile: any, id: any, rng: any): (boolean, string?)
 	end
 	local trait = Traits.Pick(rng:NextNumber(), rng:NextNumber())
 	profile.TraitCrystals, entry.Trait = left, trait.Id
+	profile.Stats.Rerolls = math.min(Economy.MAX, profile.Stats.Rerolls + 1)
 	return true, trait.Id
 end
 

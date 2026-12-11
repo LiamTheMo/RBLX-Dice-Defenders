@@ -1,8 +1,10 @@
 -- Quest catalog (docs/_archive/MVP.md). Ids are never reused: they key saved claim flags.
---   Stat   = profile stat that drives progress (RunsPlayed, BestWave, TrialCleared, TutorialDone)
+--   Stat   = profile stat that drives progress (RunsPlayed, BestWave, TrialCleared) or a derived one (Rules/Quests Derived)
+--   Guide  = true: a Guidebook step (feature-teaching quest), listed in the Guide menu instead of Story
+--   GuideFinal = true: the Guidebook's completion reward (Goal = the number of Guide steps; claimed apart from them)
 --   Daily  = true: progress is today's kill count (Daily.Kills), or Daily[Stat] (Runs, Wave30, Wave50: runs that reached that wave) and resets each UTC day
 --   Weekly = "Kills" | "Runs" | "Wave50" | "Wave80" | "Wave100": progress is this week's Weekly[counter] (WaveN = runs that reached wave N); resets each Monday 00:00 UTC
---   Reward = Rules/Rewards bundle paid once (once per day or week for Daily and Weekly) *tune*
+--   Reward = Rules/Rewards bundle paid once (+ RandomDie = rarity: one random die of it, drawn at claim) (once per day or week for Daily and Weekly) *tune*
 local function quest(fields)
 	if fields.Reward.Items then
 		table.freeze(fields.Reward.Items)
@@ -13,12 +15,103 @@ end
 
 local List = table.freeze({
 	quest({
-		Id = "S1",
-		Name = "First Steps",
-		Desc = "Finish the tutorial",
+		Id = "G2",
+		Name = "Daily Reward",
+		Desc = "Claim your Daily reward",
 		Goal = 1,
-		Stat = "TutorialDone", -- derived (Rules/Quests): the tutorial reached its Gift stage, was skipped, or never ran
-		Reward = { Gold = 500, Gems = 500 }, -- the tutorial gift (Rules/Tutorial.GiftQuest)
+		Stat = "DailyClaimed",
+		Guide = true,
+		Reward = { Gold = 300, Gems = 50 },
+	}),
+	quest({
+		Id = "S1",
+		Name = "Roll for Dice",
+		Desc = "Roll a die in the Roll menu",
+		Goal = 1,
+		Stat = "Rolls",
+		Guide = true,
+		Reward = { Gold = 500, Gems = 100 },
+	}),
+	quest({
+		Id = "G3",
+		Name = "Start a Game",
+		Desc = "Play a run",
+		Goal = 1,
+		Stat = "RunsPlayed",
+		Guide = true,
+		Reward = { Gold = 300, Gems = 100 },
+	}),
+	quest({
+		Id = "G4",
+		Name = "Clear Wave 5",
+		Desc = "Reach wave 5 in a run",
+		Goal = 5,
+		Stat = "BestWave",
+		Guide = true,
+		Reward = { Gold = 400, Gems = 100 },
+	}),
+	quest({
+		Id = "G5",
+		Name = "Use a Tablet",
+		Desc = "Use a tablet in your Bag",
+		Goal = 1,
+		Stat = "TabletsUsed",
+		Guide = true,
+		Reward = { Gold = 400, Gems = 100 },
+	}),
+	quest({
+		Id = "G6",
+		Name = "Upgrade a Die",
+		Desc = "Level up one of your dice",
+		Goal = 1,
+		Stat = "DiceUpgraded",
+		Guide = true,
+		Reward = { Gold = 500, Gems = 150, TraitCrystals = 3 },
+	}),
+	quest({
+		Id = "G7",
+		Name = "Play a 1v1 Match",
+		Desc = "Finish a 1v1 duel",
+		Goal = 1,
+		Stat = "DuelsPlayed",
+		Guide = true,
+		Reward = { Gold = 600, Gems = 150 },
+	}),
+	quest({
+		Id = "G8",
+		Name = "Reroll a Trait",
+		Desc = "Reroll a die's trait",
+		Goal = 1,
+		Stat = "TraitRerolls",
+		Guide = true,
+		Reward = { Gold = 600, Gems = 150, TraitCrystals = 3 },
+	}),
+	quest({
+		Id = "G9",
+		Name = "Claim a Quest",
+		Desc = "Claim any quest reward",
+		Goal = 1,
+		Stat = "QuestsClaimed",
+		Guide = true,
+		Reward = { Gold = 700, Gems = 200 },
+	}),
+	quest({
+		Id = "G10",
+		Name = "Redeem RELEASE",
+		Desc = "Redeem the code RELEASE",
+		Goal = 1,
+		Stat = "ReleaseRedeemed",
+		Guide = true,
+		Reward = { Gold = 1000, Gems = 300 },
+	}),
+	quest({
+		Id = "GF",
+		Name = "Guidebook Complete",
+		Desc = "Claim every Guidebook step",
+		Goal = 10,
+		Stat = "GuideClaimed",
+		GuideFinal = true,
+		Reward = { Gold = 5000, Gems = 1000, TraitCrystals = 10, RandomDie = "Legendary" },
 	}),
 	quest({
 		Id = "S2",

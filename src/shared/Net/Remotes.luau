@@ -30,7 +30,6 @@ Remotes.Kinds = table.freeze({
 	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable, Cooldown
 	Surrender = "Function", -- (seq): give up the live Duel (Rules/Match.Surrender); codes WrongPhase, NotInDuel
 	LeaveDuel = "Function", -- (seq): leave a Duel server back to the public lobby; codes NotInDuel, WrongPhase, Unavailable
-	TutorialAction = "Function", -- (seq, action, dieId)
 	CoopInvite = "Event", -- S -> C, that player only: {FromUserId, FromName, Seconds}; a friend invited you to a Co-op party (answer with PartyAction Accept / Decline)
 	State = "Event", -- S -> C snapshot
 	Enemies = "Event", -- S -> C, match participants: {S, H, R, F, A}

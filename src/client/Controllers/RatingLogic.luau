@@ -112,10 +112,9 @@ RatingLogic.QUEUE_WIDEST = "SEARCHING 0:00 - CANCEL"
 function RatingLogic.queueButton(
 	snap: any,
 	busy: boolean,
-	tutorialBlocked: boolean,
 	now: number?
 ): { State: string, Label: string, Note: string?, On: boolean? }
-	if type(snap) ~= "table" or tutorialBlocked then
+	if type(snap) ~= "table" then
 		return { State = "Disabled", Label = "FIND MATCH" }
 	end
 	if snap.DuelLocked == true then
@@ -246,7 +245,7 @@ function RatingLogic.result(snap: any)
 			else nil,
 		DRText = `{math.max(0, whole(d.DRAfter))} DR`,
 		StreakText = if streak > 0 then `{streak} win streak` else "No win streak",
-		GoldText = if gold > 0 then `+{gold} Gold` else nil,
+		GoldText = if gold > 0 then `{gold} Gold` else nil,
 		Subtitle = RatingLogic.resultSubtitle(d),
 		NoDR = d.Why == "EarlyForfeit",
 		VsBot = d.VsBot == true,

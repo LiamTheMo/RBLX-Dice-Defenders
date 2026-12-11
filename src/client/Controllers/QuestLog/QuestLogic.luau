@@ -115,6 +115,8 @@ local function realRow(q)
 		Progress = q.Progress,
 		Gold = if type(q.Gold) == "number" then q.Gold else 0,
 		Gems = if type(q.Gems) == "number" and q.Gems > 0 then q.Gems else nil, -- nil hides the gems box
+		TraitCrystals = if type(q.TraitCrystals) == "number" and q.TraitCrystals > 0 then q.TraitCrystals else nil,
+		RandomDie = if type(q.RandomDie) == "string" then q.RandomDie else nil,
 		Tablet = if type(q.Tablet) == "table"
 				and type(q.Tablet.Id) == "string"
 				and type(q.Tablet.Amount) == "number"
@@ -143,6 +145,46 @@ function QuestLogic.questRows(quests)
 		end
 	end
 	return out
+end
+
+-- The Guidebook's completion reward row (Section "GuideFinal"), or nil.
+function QuestLogic.guideFinal(quests)
+	if type(quests) == "table" then
+		for _, q in quests do
+			local row = realRow(q)
+			if row and row.Section == "GuideFinal" then
+				return row
+			end
+		end
+	end
+	return nil
+end
+
+-- The Guidebook steps (Section "Guide"), in catalog order: they never appear in the quest log's sections.
+function QuestLogic.guideRows(quests)
+	local out = {}
+	if type(quests) == "table" then
+		for _, q in quests do
+			local row = realRow(q)
+			if row and row.Section == "Guide" then
+				row.Locked = #out > 0 and (out[#out].Locked or not out[#out].Claimed) -- steps pay in order
+				table.insert(out, row)
+			end
+		end
+	end
+	return out
+end
+
+-- How many Guidebook steps are complete and not yet claimed (the red mark on the lobby's Guide button).
+function QuestLogic.guideClaimable(quests): number
+	local final = QuestLogic.guideFinal(quests)
+	local n = if final and QuestLogic.claimState(final) == "Claim" then 1 else 0
+	for _, row in QuestLogic.guideRows(quests) do
+		if QuestLogic.claimState(row) == "Claim" and not row.Locked then
+			n += 1
+		end
+	end
+	return n
 end
 
 -- How many quests are complete and not yet claimed (the red number on the lobby's Quests button).

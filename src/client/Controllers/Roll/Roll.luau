@@ -46,10 +46,6 @@ function Roll.new(parent, deps)
 	local view = View.new(shell.Slots.Content)
 
 	local shown -- the Catalog / Meta fields the last render drew
-	local function starterRoll(meta)
-		local tutorial = meta and meta.Tutorial
-		return if tutorial and tutorial.Stage == "Roll" then tutorial else nil
-	end
 	local function discount() -- the server's VIP roll discount percent (0 when none)
 		local meta = NetClient.LastMeta
 		return if meta and type(meta.RollDiscountPct) == "number" then meta.RollDiscountPct else 0
@@ -92,31 +88,15 @@ function Roll.new(parent, deps)
 		local gems = if meta and type(meta.Gems) == "number" then meta.Gems else nil
 		local allowed = meta ~= nil and meta.RollAllowed == true
 		local pity = RollLogic.pityCount(meta, POOL)
-		local starter = starterRoll(meta)
 		return pool,
 			gems,
 			allowed,
 			pity,
-			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{starter and starter.Rolls}|{discount()}|{vipOffer() ~= nil}`
+			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{discount()}|{vipOffer() ~= nil}`
 	end
 	local function render()
 		local pool, gems, allowed, pity, key = inputs()
 		shown = key
-		local starter = starterRoll(NetClient.LastMeta)
-		if starter then
-			view:SetFeatured(RollLogic.featured(pool), `STARTER DICE {starter.Rolls}/{starter.RollCount}`)
-			view:SetOdds(RollLogic.oddsRows(pool)) -- the tutorial shows the normal odds and pity
-			view:SetPity(if pool then { Count = pity, Max = pool.Pity.Max, Rarity = pool.Pity.Rarity } else nil)
-			local left = starter.RollCount - starter.Rolls -- ROLL MAX draws every starter still missing
-			view:SetButtons({
-				{ Count = 1, Price = "-", Enabled = false },
-				{ Count = 10, Price = "-", Enabled = false },
-				{ Count = left, Price = left * starter.RollCost, Enabled = true, Max = true },
-			})
-			view:SetVip(nil)
-			view:SetNotice("starter")
-			return
-		end
 		local catalog = NetClient.LastCatalog
 		view:SetBannerPeriod(catalog and catalog.Roll and catalog.Roll.FeaturedPeriod)
 		view:SetFeatured(RollLogic.featured(pool))
@@ -271,25 +251,21 @@ function Roll.new(parent, deps)
 			return false
 		end
 		local meta = NetClient.LastMeta
-		local starter = starterRoll(meta)
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
-		if isMax and meta and pool and not starter then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
+		if isMax and meta and pool then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
 			count = RollLogic.maxCount(pool, meta.Gems, discount(), maxCap())
 		end
 		refused = true -- every refusal from here on is a real one
 		if meta == nil or pool == nil then
 			deps.toast(REPLIES.NotLoaded)
 			return false
-		elseif starter and not isMax then
-			deps.toast("Tap ROLL MAX to roll your starter dice.")
-			return false
-		elseif not starter and meta.RollAllowed ~= true then
+		elseif meta.RollAllowed ~= true then
 			deps.toast(REPLIES.Restricted)
 			return false
-		elseif isMax and not starter and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
+		elseif isMax and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
 			deps.toast(`Need gems for {RollLogic.MAX_MIN + 1}+ rolls`)
 			return false
-		elseif not starter and not RollLogic.canAfford(meta.Gems, RollLogic.price(pool, count, discount())) then
+		elseif not RollLogic.canAfford(meta.Gems, RollLogic.price(pool, count, discount())) then
 			deps.toast(REPLIES.Insufficient)
 			return false
 		end
@@ -304,11 +280,7 @@ function Roll.new(parent, deps)
 		apply(a)
 		task.spawn(function()
 			local ok, code
-			if starter then
-				ok, code = NetClient.Request("TutorialAction", "RollAll", "")
-			else
-				ok, code = NetClient.Request("Roll", POOL, count)
-			end
+			ok, code = NetClient.Request("Roll", POOL, count)
 			apply(flow:Reply(a.gen, ok, code, os.clock()))
 		end)
 		return true
@@ -335,10 +307,6 @@ function Roll.new(parent, deps)
 		end
 	end)
 	view:OnInfo(function()
-		if starterRoll(NetClient.LastMeta) then
-			deps.toast("ROLL MAX uses your free tutorial Gems and gives five different dice.")
-			return
-		end
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
 		deps.toast(
 			if pool
@@ -372,12 +340,7 @@ function Roll.new(parent, deps)
 	table.insert(
 		conns,
 		NetClient.RollResult:Connect(function(r)
-			if
-				type(r) ~= "table"
-				or (r.Pool ~= POOL and r.Pool ~= "Tutorial")
-				or type(r.Results) ~= "table"
-				or #r.Results == 0
-			then
+			if type(r) ~= "table" or r.Pool ~= POOL or type(r.Results) ~= "table" or #r.Results == 0 then
 				return
 			end
 			apply(flow:Result(r, os.clock()))
@@ -414,7 +377,7 @@ function Roll.new(parent, deps)
 		shell:Open()
 		hud:SetBagMode(true, "Roll")
 		local meta = NetClient.LastMeta
-		if meta and not starterRoll(meta) and meta.RollAllowed ~= true then
+		if meta and meta.RollAllowed ~= true then
 			deps.toast(REPLIES.Restricted)
 		end
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)

@@ -25,7 +25,19 @@ local List = table.freeze({
 		Gems = 1000,
 		Items = table.freeze({ TabletCommon = 10, TabletRare = 5, TabletEpic = 2, TabletLegendary = 1 }),
 	}),
-	code({ Id = "traits", Code = "TRAITS", Gold = 1, TraitCrystals = 25 }), -- a stand-in source until crystals have a real one
+	code({
+		Id = "release",
+		Code = "RELEASE",
+		Gold = 2000,
+		Gems = 1500,
+		TraitCrystals = 5,
+	}), -- the Guidebook's last step
+	code({
+		Id = "traits",
+		Code = "TRAITS",
+		Gold = 1,
+		TraitCrystals = 25,
+	}), -- a stand-in source until crystals have a real one
 })
 
 local FIELDS = {

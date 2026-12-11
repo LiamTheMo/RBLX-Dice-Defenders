@@ -189,8 +189,7 @@ local function mount(player)
 	local revoke = button(controls, "Revoke die", UDim2.new(1 / 3, -4, 1, 0), DANGER)
 	header(content, "Danger zone", 9)
 	local resetRow = row(content, 38, 10)
-	local reset = button(resetRow, "Reset profile…", UDim2.new(0.5, -3, 1, 0), DANGER)
-	local forceTutorial = button(resetRow, "Force tutorial", UDim2.new(0.5, -3, 1, 0), ACCENT)
+	local reset = button(resetRow, "Reset profile…", UDim2.fromScale(1, 1), DANGER)
 	local confirmRow = row(content, 38, 11)
 	confirmRow.Visible = false
 	local confirmText = field(confirmRow, "Type RESET", UDim2.new(0.58, -6, 1, 0))
@@ -386,14 +385,6 @@ local function mount(player)
 	end)
 	revoke.Activated:Connect(function()
 		adjust("Revoke")
-	end)
-	forceTutorial.Activated:Connect(function()
-		local id = userId()
-		if not id then
-			feedback("Enter a valid Roblox user ID.", true)
-			return
-		end
-		send("Tutorial", id, "", "TUTORIAL", 0)
 	end)
 	reset.Activated:Connect(function()
 		if pending then

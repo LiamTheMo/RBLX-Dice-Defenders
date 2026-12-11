@@ -198,6 +198,7 @@ function CoopPopup.new(shell, deps)
 			Size = size,
 			ZIndex = parent.ZIndex + 1,
 		}, parent)
+		Chrome.scrollBar(c)
 		make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, c)
 		make("UIPadding", {
 			PaddingTop = UDim.new(0, 3),

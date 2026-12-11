@@ -147,7 +147,8 @@ local function diamond(id: string, tier: string, at: number, dur: number, s: num
 end
 
 local function drops(id: string, at: number, dur: number, n: number, speed: { number }, o: { [string]: any }?)
-	local t: { [string]: any } = { count = math.max(1, math.ceil(n * 0.5)), lifetime = 0.4, speed_range = speed, size_start = 0.3 }
+	local t: { [string]: any } =
+		{ count = math.max(1, math.ceil(n * 0.5)), lifetime = 0.4, speed_range = speed, size_start = 0.3 }
 	for k, v in DROP do
 		t[k] = v
 	end

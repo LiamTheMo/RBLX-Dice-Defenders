@@ -7,7 +7,6 @@
 --     local before = Analytics.Snap(profile)            -- BEFORE the rule runs
 --     local ok, code = Rule(profile, ...)
 --     if ok then Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { "Standard" } }) end
---   Onboarding: Analytics.Onboarding(player, Analytics.Onboard.RolledDice)
 
 local Analytics = {}
 
@@ -51,7 +50,6 @@ local REASONS = {
 	ShopBuy = "Shop", -- Rules/Shop.Buy with Gold or Gems (itemSku = offerId)
 	ShopIAP = "IAP", -- Robux receipt (itemSku = offerId)
 	GlobalGift = "TimedReward", -- Rules/Gift: an admin gift for every player (itemSku = GlobalGift, field = gift id)
-	TutorialGift = "Onboarding", -- the first-milestone (P10) gift claimed while the tutorial is in its Quest stage
 }
 Analytics.Reason = table.freeze((function()
 	local names = {}
@@ -61,47 +59,15 @@ Analytics.Reason = table.freeze((function()
 	return names
 end)())
 
--- The ONE funnel: Roblox's onboarding funnel, one step per beat of the guide (Rules/Tutorial stages Roll > Run > Quest >
--- Spend > Bag > Upgrade > Again). There are no recurring funnels. Numbers are stable history on the dashboard: append, never reorder.
--- Every step is derived from server state, none from the client, and none is an engine lifecycle moment.
-local ONBOARDING = {
-	"Joined", -- the player loaded in mid-tutorial or new
-	"RolledDice", -- Roll stage: ROLL MAX drew the five starter dice
-	"RunStarted", -- Run stage: Solo pressed, the guided first game began
-	"FirstSummon", -- Run: the first die was summoned
-	"SummonGoal", -- Run: the summon goal of the guide was reached (Balance.Tutorial.Summons)
-	"FirstMerge", -- Run: the first merge, which starts the held first wave
-	"FirstWaveCleared", -- Run: the first wave was beaten
-	"RunEnded", -- Run: the guided run is over (Balance.Tutorial.EndWave waves)
-	"QuestClaimed", -- Quest stage: the First Steps reward was claimed
-	"Spent", -- Spend stage: the quest Gems were spent on a real roll
-	"BagOpened", -- Bag stage: the player looked at a die in the Bag
-	"Upgraded", -- Upgrade stage: a die was levelled up
-	"AgainStarted", -- Again stage: the second run (a normal Solo run with a goal wave) began
-	"AgainHalfway", -- Again: half of the goal wave (Balance.TutorialAgain.Wave) was reached
-	"Finished", -- Again: the goal wave was reached, the bonus chest paid, the tutorial is over
-}
-
-local function indexOf(list)
-	local map = {}
-	for i, name in list do
-		map[name] = i
-	end
-	return table.freeze(map)
-end
-
-Analytics.Onboard = indexOf(ONBOARDING) -- Analytics.Onboard.RolledDice == 2
-
--- Custom event names (at most 100 per place; prefer fields). RunWaves: the wave a run ended on. TutorialSkipped: the
--- player pressed SKIP (field 1 = the stage they left); it explains the onboarding drop-off that is not a quit.
-Analytics.Event = table.freeze({ RunWaves = "RunWaves", TutorialSkipped = "TutorialSkipped" })
+-- Custom event names (at most 100 per place; prefer fields). RunWaves: the wave a run ended on.
+Analytics.Event = table.freeze({ RunWaves = "RunWaves" })
 
 -- Limits --------------------------------------------------------------------------------------------------------------
 
 -- Token buckets per player: burst, refill per second. Place cap is 120 + 20 * CCU requests per minute (all events).
 local BUCKETS = {
 	economy = { burst = 30, perSecond = 0.5 },
-	funnel = { burst = 20, perSecond = 0.25 }, -- onboarding steps and custom events
+	funnel = { burst = 20, perSecond = 0.25 }, -- custom events
 }
 -- One server-wide bucket too: Roblox budgets about 120 + 20 * players events per minute for the whole server.
 local GLOBAL_BASE, GLOBAL_PER_PLAYER = 120, 20
@@ -116,7 +82,6 @@ local backend: any = nil
 local clock: () -> number = os.clock
 local buckets = setmetatable({}, WEAK) -- [player] = { [category] = { tokens, at } }
 local dedupe = setmetatable({}, WEAK) -- [player] = { set, list }
-local onboarding = setmetatable({}, WEAK) -- [player] = highest step fired this session
 local playerCount: () -> number = function()
 	local ok, n = pcall(function()
 		return #game:GetService("Players"):GetPlayers()
@@ -149,9 +114,9 @@ function Analytics.SetBackend(fake: any, fakeClock: (() -> number)?, fakeCount: 
 	Analytics.Reset()
 end
 
--- Clears buckets, dedupe, onboarding progress, counters and the error pause (keeps the backend).
+-- Clears buckets, dedupe, counters and the error pause (keeps the backend).
 function Analytics.Reset()
-	buckets, dedupe, onboarding = setmetatable({}, WEAK), setmetatable({}, WEAK), setmetatable({}, WEAK)
+	buckets, dedupe = setmetatable({}, WEAK), setmetatable({}, WEAK)
 	failures, pausedUntil = 0, 0
 	globalBucket = nil
 	stats = { sent = 0, dropped = 0, errors = 0 }
@@ -160,7 +125,7 @@ end
 
 -- Frees a player's state (call from PlayerRemoving; optional, tables are weak).
 function Analytics.Forget(player: any)
-	buckets[player], dedupe[player], onboarding[player] = nil, nil, nil
+	buckets[player], dedupe[player] = nil, nil
 end
 
 -- { sent, dropped, errors } since the last Reset: dropped = rate limited, invalid, duplicate or paused.
@@ -442,20 +407,6 @@ function Analytics.Purchase(
 		fields = { nil, robux and tostring(robux) or nil },
 		dedupeKey = "iap:" .. tostring(purchaseId),
 	})
-end
-
--- Onboarding -------------------------------------------------------------------------------------------------------------
-
--- One-time new-player funnel step (Analytics.Onboard.<Name>). Once per step per player per server session, and only
--- forward: a step at or below the highest one already sent is ignored. Roblox itself ignores repeats across sessions.
-function Analytics.Onboarding(player: any, step: number): boolean
-	local name = ONBOARDING[step]
-	if name == nil or step <= (onboarding[player] or 0) then
-		stats.dropped += 1
-		return false
-	end
-	onboarding[player] = step
-	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name, nil)
 end
 
 -- Custom ---------------------------------------------------------------------------------------------------------------

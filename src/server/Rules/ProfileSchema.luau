@@ -19,13 +19,13 @@ local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.Setting
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local Deck = require(script.Parent.Deck)
 local Teams = require(script.Parent.Teams)
-local Tutorial = require(script.Parent.Tutorial)
 local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
 ProfileSchema.VERSION = 17
 
+local NEW_PLAYER_GEMS = 100 -- a brand-new profile starts with these
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
 
 local function deepCopy(value)
@@ -139,12 +139,12 @@ function ProfileSchema.Default()
 		Claimed = {},
 		Daily = { Day = 0, Kills = 0, Runs = 0, Wave30 = 0, Wave50 = 0, Claimed = {} },
 		Redeemed = {},
-		Gems = LEGACY_STARTER_GEMS,
+		Gems = NEW_PLAYER_GEMS,
 		TraitCrystals = 0,
 		Xp = 0,
 		Items = {},
 		Cosmetics = { Owned = {}, Equipped = {} },
-		Stats = { Kills = 0, Wins = 0, Rolls = 0 },
+		Stats = { Kills = 0, Wins = 0, Rolls = 0, Tablets = 0, Rerolls = 0 },
 		Weekly = { Week = 0, Kills = 0, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} },
 		Login = { Streak = 0, LastDay = 0 },
 		Milestones = {},
@@ -174,12 +174,7 @@ function ProfileSchema.Default()
 end
 
 local function newProfile()
-	local profile = ProfileSchema.Default()
-	profile.Gems = 0
-	profile.Dice = {} -- the guide starts with the rolls: the dice and the deck come from them
-	profile.Deck = {}
-	profile.Tutorial = Tutorial.Fresh()
-	return profile
+	return ProfileSchema.Default() -- the starter dice and deck come with it
 end
 
 -- v10 -> v11: retired die -> same-rarity replacement.
@@ -404,8 +399,8 @@ local function count(value: any): number
 end
 
 -- Owned dice: known catalog ids only, Level 1..DieLevel.Max (anything else resets to 1), Copies a count; starters always present.
-local function cleanDice(stored: any, rolling: boolean)
-	local owned = if rolling then {} else starterDice()
+local function cleanDice(stored: any)
+	local owned = starterDice()
 	if type(stored) == "table" then
 		for id, entry in stored do
 			if type(id) == "string" and Dice.Types[id] ~= nil and type(entry) == "table" then
@@ -613,15 +608,10 @@ function ProfileSchema.Migrate(stored: any)
 			data.Version += 1
 		end
 	end
-	local rolling = type(data.Tutorial) == "table" and data.Tutorial.Stage == "Roll"
-	local dice = cleanDice(data.Dice, rolling)
-	local tutorial = Tutorial.Restore(data.Tutorial, dice)
+	local dice = cleanDice(data.Dice)
 	local stats = if type(data.Stats) == "table" then data.Stats else {}
 	local login = if type(data.Login) == "table" then data.Login else {}
-	local deck = if rolling
-		then {}
-		elseif Deck.Check(dice, data.Deck) then table.clone(data.Deck)
-		else table.clone(Dice.Deck)
+	local deck = if Deck.Check(dice, data.Deck) then table.clone(data.Deck) else table.clone(Dice.Deck)
 
 	local profile = {
 		Version = ProfileSchema.VERSION,
@@ -636,7 +626,6 @@ function ProfileSchema.Migrate(stored: any)
 		Dice = dice,
 		Deck = deck,
 		Teams = Teams.Clean(data.Teams, dice),
-		Tutorial = tutorial,
 		Claimed = cleanFlags(data.Claimed, Quests.List, function(quest)
 			return quest.Daily ~= true and quest.Weekly == nil
 		end),
@@ -647,7 +636,13 @@ function ProfileSchema.Migrate(stored: any)
 		Xp = count(data.Xp),
 		Items = cleanCounts(data.Items, Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),
-		Stats = { Kills = count(stats.Kills), Wins = count(stats.Wins), Rolls = count(stats.Rolls) },
+		Stats = {
+			Kills = count(stats.Kills),
+			Wins = count(stats.Wins),
+			Rolls = count(stats.Rolls),
+			Tablets = count(stats.Tablets),
+			Rerolls = count(stats.Rerolls),
+		},
 		Weekly = cleanWeekly(data.Weekly),
 		Login = {
 			Streak = if Validate.IsInt(login.Streak, 0, 7) then login.Streak else 0,

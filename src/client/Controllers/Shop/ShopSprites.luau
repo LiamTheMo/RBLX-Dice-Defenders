@@ -4,13 +4,73 @@
 -- An empty id renders blank; never guess an id (the overseer's uploader fills them).
 
 return {
-	HeroArt = { Image = "rbxassetid://88622657607968", Size = Vector2.new(317, 182), Ink = Rect.new(0, 0, 317, 182) }, -- Shop_HeroArt.png
+	HeroArt = { Image = "rbxassetid://71718026882001", Size = Vector2.new(512, 512), Ink = Rect.new(0, 0, 512, 512) }, -- StarterPack.png
 	GemBag = { Image = "rbxassetid://74905164109034", Size = Vector2.new(178, 189), Ink = Rect.new(0, 0, 178, 189) }, -- Shop_GemBag.png
 	ChestOpenGems = {
 		Image = "rbxassetid://135207190790007",
 		Size = Vector2.new(201, 188),
 		Ink = Rect.new(0, 0, 201, 188),
 	}, -- Shop_ChestOpenGems.png
+	BundleGemGroup = {
+		Image = "rbxassetid://121074493367429",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gem_Group.png
+	BundleGemPouch = {
+		Image = "rbxassetid://123701064635718",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gem_Pouch.png
+	BundleGemBarrel = {
+		Image = "rbxassetid://122221443243811",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gem_Barrel.png
+	BundleGemChest = {
+		Image = "rbxassetid://127242907583305",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gem_Chest.png
+	BundleGoldPouch = {
+		Image = "rbxassetid://92792500530245",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gold_Pouch.png
+	BundleGoldBarrel = {
+		Image = "rbxassetid://120040831155097",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gold_Barrel.png
+	BundleGoldChest = {
+		Image = "rbxassetid://117815173724608",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gold_Chest.png
+	BundleTraitGroup = {
+		Image = "rbxassetid://113032252068363",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Trait_Group.png
+	BundleTraitPouch = {
+		Image = "rbxassetid://109281383553353",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Trait_Pouch.png
+	BundleTraitBarrel = {
+		Image = "rbxassetid://79650434674122",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Trait_Barrel.png
+	BundleTraitChest = {
+		Image = "rbxassetid://103593083896974",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Trait_Chest.png
+	BundleGoldGroup = {
+		Image = "rbxassetid://78770561224044",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Gold_Group.png
 	Clover = { Image = "rbxassetid://111437107375643", Size = Vector2.new(179, 191), Ink = Rect.new(0, 0, 179, 191) }, -- Shop_Clover.png
 	Crown = { Image = "rbxassetid://96910090967843", Size = Vector2.new(230, 188), Ink = Rect.new(0, 0, 230, 188) }, -- Shop_Crown.png
 	VipPass = { Image = "rbxassetid://126869110345567", Size = Vector2.new(512, 512), Ink = Rect.new(0, 0, 512, 512) }, -- VIP game pass badge (Assets/UI/new/shop menu/gamepasses/VIP.png, Image asset in group 33284082)

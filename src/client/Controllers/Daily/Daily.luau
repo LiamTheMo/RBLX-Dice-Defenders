@@ -27,6 +27,7 @@ function Daily.new(parent, deps)
 		end,
 		name = "Daily",
 		free = true,
+		tight = true, -- content starts higher (Shell hiddenTop)
 		banner = { text = "DAILY" }, -- mockup title
 	})
 	local view = View.new(shell.Slots.Content)

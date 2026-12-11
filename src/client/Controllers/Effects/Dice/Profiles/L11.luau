@@ -247,7 +247,10 @@ local function hit(sfx: string, durMs: number, k: number, nSpark: number, nSmoke
 		glow("hit_glow" .. sfx, "low", 30, ms(220 + 100 * (k - 1)), 2.2 * k, { lifetime = 0.10 + 0.1 * (k - 1) }),
 		puff("hit_smoke" .. sfx, 40, ms(260 + 150 * (k - 1)), nSmoke, 1.6 + 0.1 * (k - 1)),
 	}
-	table.insert(layers, coins("hit_coins" .. sfx, "full", 40, ms(260 + 60 * (k - 1)), 5, 1.3, { 7, 13 }, { lifetime = 0.5 }))
+	table.insert(
+		layers,
+		coins("hit_coins" .. sfx, "full", 40, ms(260 + 60 * (k - 1)), 5, 1.3, { 7, 13 }, { lifetime = 0.5 })
+	)
 	table.insert(layers, ring("hit_ring" .. sfx, "full", 0, ms(280 + 100 * (k - 1)), 4.0 * k))
 	return { dur_ms = durMs, layers = layers }
 end

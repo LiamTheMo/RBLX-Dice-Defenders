@@ -285,9 +285,6 @@ function Match.TrySummon(state, index: number?): (boolean, string?)
 	end
 	local cell = empty[state.rng:NextInteger(1, #empty)]
 	local typeId = seat.deck[state.rng:NextInteger(1, #seat.deck)]
-	if state.tutorial and seat.summons < 2 then
-		typeId = seat.deck[1] -- the merge the guide asks for needs two of the same die
-	end
 	local ok, code = Economy.TryChange(seat, "mp", -cost)
 	if not ok then
 		return false, if code == "Insufficient" then "NoMP" else code
@@ -756,25 +753,6 @@ local function pathLengthOf(state): number
 	return if state.playerCount == 2 then Layout.CoopPathLength else Layout.PathLength
 end
 
--- The tutorial run (Balance.Tutorial): a Solo match with the player's own deck, held before its first wave until the first merge
--- (Match.Resume). The first two summons are the same die so the merge is always on offer; a breach never takes the last heart,
--- and Match.Step ends the run once Balance.Tutorial.EndWave waves are cleared.
-function Match.Guide(state)
-	state.tutorial = true
-	state.mp = Balance.Tutorial.MP
-	state.nextWaveAt = math.huge
-	state.out.dirty = true
-	return state
-end
-
--- The tutorial's first merge: the held first wave starts after Balance.Tutorial.StartDelay (sim time); a no-op otherwise.
-function Match.Resume(state)
-	if state.tutorial and state.nextWaveAt == math.huge then
-		state.nextWaveAt = state.lastNow + Balance.Tutorial.StartDelay
-		state.out.dirty = true
-	end
-end
-
 local function distAt(enemy, t: number): number
 	return math.max(0, enemy.speed * (t - enemy.spawnAt))
 end
@@ -1235,9 +1213,6 @@ function Match.Step(state, now: number)
 		if enemy.dist >= pathLength then
 			local owner = if duel then Match.Seat(state, enemy.seat) else state
 			owner.lives -= Enemies.Kinds[enemy.kind].lives
-			if state.tutorial and owner.lives < 1 then
-				owner.lives = 1 -- the guided run cannot be lost
-			end
 			local seats = if enemy.kind == "Boss" and not duel then state.bossDropByWave[state.wave] else nil
 			if seats then
 				seats[enemy.seat] = false -- a boss that breaches is not killed: no Mythic for its seat
@@ -1344,9 +1319,6 @@ function Match.Step(state, now: number)
 		state.waveState = "Prep"
 		state.nextWaveAt = now -- nothing left alive: the next wave starts at once
 		state.bossAt = if state.mode ~= "Duel" and CoopWaves.IsBoss(state.wave + 1) then state.nextWaveAt else nil
-		if state.tutorial and state.wavesCompleted >= Balance.Tutorial.EndWave then
-			Match.Finish(state, "Lost") -- the guided run is over: the results pay the fixed tutorial reward
-		end
 	end
 end
 

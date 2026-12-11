@@ -58,7 +58,7 @@ local TIER = {
 		freeTop = 52,
 		hiddenTop = 28,
 		bottomPad = 12,
-		pitch = 120,
+		pitch = 96, -- three dice per row on phones
 		title = { size = 38, stroke = 3, cy = 24 },
 		close = { w = 75, h = 75, dx = 6, cy = 7 },
 	},
@@ -308,7 +308,11 @@ function Shell.new(parent, deps)
 		local side, gap = t.side, t.gap
 		local inner = winW - 2 * side
 		-- phones squeeze the info panel (220 design px) so the grid gets a third column
-		local cols = math.clamp(math.floor((inner - gap - (if compact then 220 else DETAIL_MIN) - 10) / t.pitch), 2, 5)
+		local cols = math.clamp(
+			math.floor((inner - gap - (if compact then 220 else DETAIL_MIN) - 10) / t.pitch),
+			if compact then 3 else 2,
+			5
+		)
 		local leftW = cols * t.pitch + 10
 		local detailW = math.min(DETAIL_MAX, inner - gap - leftW)
 		if not compact then -- mockup: the detail panel's right edge is fixed, its width differs per tab (SetDetailWidth)
@@ -319,7 +323,7 @@ function Shell.new(parent, deps)
 		else
 			winW = 2 * side + gap + leftW + detailW
 		end
-		local contentTop = if self._hideTabs
+		local contentTop = if self._hideTabs or deps.tight
 			then t.hiddenTop
 			elseif free and #self._tabs == 0 then t.freeTop
 			else t.contentTop
