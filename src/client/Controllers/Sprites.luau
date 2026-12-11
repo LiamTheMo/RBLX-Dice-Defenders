@@ -12,6 +12,7 @@ return {
 		Play = "rbxassetid://128965276160933",
 		Codes = "rbxassetid://74109008812258",
 		Daily = "rbxassetid://109962548987845",
+		Worlds = "rbxassetid://87758081918918", -- Play_WorldsIcon.png (Play menu WORLDS tab)
 	},
 	-- Lobby menu cell icons (LobbyHud cell): paste your own ids; "" shows a lettered placeholder.
 	HudIcon = {
@@ -66,7 +67,7 @@ return {
 		SlotGrey = "rbxassetid://86679428947492", -- HUD_SlotGrey.png (lighter grey: loading)
 		Plus = "rbxassetid://107677699351348", -- HUD_Plus.png (empty slot)
 		Gear = "rbxassetid://121271384774331", -- HUD_Gear.png
-		Surrender = "rbxassetid://71435271035743", -- HUD_Surrender.png: the Gear button with a white flag (in-match surrender)
+		Surrender = "rbxassetid://90304780976944", -- Assets/UI/icons/hud/SurrenderFlag.png (in-match surrender flag), uploaded 2026-12-11
 		-- In-match HUD (text-free sheet, native px, whole art, no slicing; keep aspect when scaling).
 		GameBar = "rbxassetid://72468083657559", -- Game_StatusBar.png 660x74
 		GameDivider = "rbxassetid://105844333790925", -- Game_StatusDivider.png 8x40

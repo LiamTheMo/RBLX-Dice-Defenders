@@ -94,7 +94,7 @@ Balance.BossMpMul = 10
 -- fixed BerserkMp and the boss is faster. (25000 x round was the owner's Random Dice spec; 40000 since docs/DICE_REBALANCE_PROPOSAL.md; the 40 s floor is the spec).
 Balance.Duel = table.freeze({
 	MinWavesForRewards = 3,
-	BossPerRound = 40000,
+	BossPerRound = 20000,
 	AbsorbShare = 0.5,
 	-- A new player's first dice cannot hurt a full-size boss: waves 1 to 8 scale the boss HP by this (wave 1 = 1600 HP, wave 2 = 6400,
 	-- wave 3 = 18000 ...); from wave 9 it is the full BossPerRound curve. (*tune*)
@@ -104,7 +104,7 @@ Balance.Duel = table.freeze({
 	PowerRef = 150, -- the starter Commons and below read as x1 (*tune*)
 	PowerExp = 0.75, -- boss HP exponent (*tune*)
 	MobExp = 1.0, -- regular mob HP exponent (*tune*)
-	MobHpMul = 5, -- flat extra on every regular mob at Common power; mobs then scale linearly with deck power (*tune*)
+	MobHpMul = 2.5, -- flat extra on every regular mob at Common power; mobs then scale linearly with deck power (*tune*)
 	PowerCap = 200, -- *tune*
 	BossRampWave = 4, -- past this wave each wave adds BossRampPerWave to the boss HP multiplier (*tune*: keeps early bosses fair, ends long games)
 	BossGrowth = 1.12, -- past BossRampWave the boss HP is multiplied by this each wave (exponential, so strong decks cannot stall forever)

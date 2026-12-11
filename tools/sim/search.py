@@ -95,7 +95,7 @@ def main():
     ap.add_argument("--extra", default="{}", help="json merged into every job (e.g. trait maps ta/tb)")
     args = ap.parse_args()
     dice, _ = lib.dice_list()
-    ids = sorted(dice)
+    ids = sorted(d for d in dice if dice[d] in ("Legendary", "Mythic", "Secret"))  # Common-Epic never reach the best decks
     out = Path(args.out)
     ev = Evaluator(args.mode, args.frac, out.with_suffix(".cache.json"), json.loads(args.extra))
     seeds = list(range(1, args.seeds + 1))

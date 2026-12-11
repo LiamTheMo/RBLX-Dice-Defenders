@@ -194,7 +194,7 @@ Dice.Types = table.freeze({
 	M01 = frozen({
 		name = "Astral",
 		rarity = "Mythic",
-		base = 13500,
+		base = 20000,
 		rate = 0.80,
 		singularity = frozen({ damage = 10, speed = 1, critChance = 10, critDamage = 2 }),
 		description = "Singularity: With exactly one Astral on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage.",
@@ -202,7 +202,7 @@ Dice.Types = table.freeze({
 	S01 = frozen({
 		name = "Wyvern",
 		rarity = "Secret",
-		base = 29000,
+		base = 37500,
 		rate = 0.80,
 		pierce = 5,
 		wyrmfire = frozen({ every = 10, duration = 5, pct = 0.02, bossPct = 0.01 }),
@@ -340,7 +340,7 @@ Dice.Pending = table.freeze({
 	M02 = frozen({ -- 8500
 		name = "Eclipse",
 		rarity = "Mythic",
-		base = 8500,
+		base = 21000,
 		rate = 1.00,
 		eclipse = frozen({ every = 15, duration = 5, bonus = 0.5, bossBonus = 0.25 }),
 		description = "Every 15s, all enemies take 1.5× damage (1.25× on bosses) for 5s.",
@@ -348,7 +348,7 @@ Dice.Pending = table.freeze({
 	S02 = frozen({ -- 19000
 		name = "Doomsday",
 		rarity = "Secret",
-		base = 19000,
+		base = 30000,
 		rate = 1.00,
 		doom = frozen({ every = 15, pct = 0.10, bossPct = 0.025, cap = 50 }),
 		description = "Every 15 hits deals 10% of current health to every enemy (2.5% on bosses).",
@@ -394,7 +394,7 @@ Dice.Pending = table.freeze({
 	M03 = frozen({ -- 9000
 		name = "Gavel",
 		rarity = "Mythic",
-		base = 9000,
+		base = 21000,
 		rate = 1.00,
 		gavel = frozen({ locks = 2, lockFor = 5, coopBonus = 0.15, coopSpeed = 0.075, cap = 100 }),
 		description = "Merge two Gavels: Duel locks 2 of the opponent's dice for 5s. Co-op / Solo: every Gavel merge gives ALL dice, teammates' too, +15% damage and +7.5% attack speed for the rest of the match (up to 100 merges).",
@@ -402,7 +402,7 @@ Dice.Pending = table.freeze({
 	M04 = frozen({ -- 9000
 		name = "Harlequin",
 		rarity = "Mythic",
-		base = 9000,
+		base = 21000,
 		rate = 1.00,
 		harlequin = frozen({ dice = 2, coopPips = 2 }), -- coopPips: each lifted die gains 1..coopPips
 		description = "Merge two Harlequins: Duel knocks the opponent's 2 highest-pip dice down to a lower pip. Co-op: 2 random dice on your teammate's board gain 1-2 pips (Solo: on your own board).",
@@ -410,7 +410,7 @@ Dice.Pending = table.freeze({
 	M05 = frozen({ -- 9000
 		name = "Marauder",
 		rarity = "Mythic",
-		base = 9000,
+		base = 21000,
 		rate = 1.00,
 		marauder = frozen({ grunts = 6, coopMp = 2 }),
 		description = "Merge two Marauders: Duel sends 6 Grunts into the opponent's lane. Co-op: pays 2 Summons' worth of MP.",

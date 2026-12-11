@@ -25,6 +25,8 @@ local ACTION = "QuestLogClose"
 local DAY = 86400
 local SOON_TABS = { [2] = true, [3] = true } -- MASTERY and ACHIEVEMENTS show COMING SOON for now
 local CLAIM_ALL_H = 40 -- design px; an invisible hit box grows to >= 44 real px
+local BODY_UP = 10 -- phones: real px the body starts above the content box
+local BODY_W, BODY_H = 1068, 520 -- phones: the design size of the tabs + list + detail box (the mockup content), scaled uniformly to fit
 local CLAIM_ALL_W = Parts.measure("Claim all", 24) + 40 -- hugs the label
 
 local PLACEHOLDERS = { "Search", "Search", "Search" } -- tab order: QUESTS, MASTERY, ACHIEVEMENTS
@@ -105,19 +107,23 @@ function QuestLog.new(parent, deps)
 	local function slotFrame(name: string, par: Instance, z: number)
 		return UiKit.make("Frame", { Name = name, BackgroundTransparency = 1, ZIndex = z }, par)
 	end
-	local toolbarSlot = slotFrame("Toolbar", content, content.ZIndex + 5)
+	-- The body (tabs, list, detail) is one fixed design box. Phones scale it uniformly to fit, like the Guidebook, instead of
+	-- squeezing a reflowed layout; on desktop it is the content box itself at scale 1. The header (search, CLAIM ALL) stays on `content`.
+	local body = slotFrame("Body", content, content.ZIndex)
+	local bodyScale = UiKit.make("UIScale", {}, body)
+	local toolbarSlot = slotFrame("Toolbar", body, content.ZIndex + 5)
 	local listPanel = Chrome.panel(
-		content,
+		body,
 		{ Name = "ListPanel", BackgroundColor3 = Kit.PanelFill, Radius = 14, Rim = 3, ZIndex = content.ZIndex + 1 }
 	)
-	local grid = slotFrame("Grid", content, content.ZIndex + 3)
+	local grid = slotFrame("Grid", body, content.ZIndex + 3)
 	local detailPanel = Chrome.panel(
-		content,
+		body,
 		{ Name = "Detail", BackgroundColor3 = Kit.DetailFill, Radius = 14, Rim = 3, ZIndex = content.ZIndex + 1 }
 	)
 	local detailSlot = slotFrame("Slot", detailPanel, content.ZIndex + 3)
 	local toolbar = Toolbar.new(toolbarSlot)
-	local tabHost = slotFrame("Tabs", content, content.ZIndex + 5)
+	local tabHost = slotFrame("Tabs", body, content.ZIndex + 5)
 	local quests = Quests.new(grid, tabHost)
 	local achievements = Achievements.new(grid)
 	local mastery = Mastery.new(grid)
@@ -157,6 +163,7 @@ function QuestLog.new(parent, deps)
 		searchField,
 		{ Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(14, 20), ZIndex = searchField.ZIndex + 1 }
 	)
+	local searchScale = UiKit.make("UIScale", {}, searchField)
 	local searchInput = UiKit.make("TextBox", {
 		Name = "Input",
 		BackgroundTransparency = 1,
@@ -176,31 +183,52 @@ function QuestLog.new(parent, deps)
 
 	-- Mockup split (1068 x 507 content): toolbar 52, list panel from y 61, detail panel 302 wide. Achievements draw their cards bare.
 	local function layout()
-		local W, H = content.Size.X.Offset, content.Size.Y.Offset
-		if W <= 0 or H <= 0 then
+		local cW, cH = content.Size.X.Offset, content.Size.Y.Offset
+		if cW <= 0 or cH <= 0 then
 			return
 		end
-		Kit.minHit = math.ceil(44 / math.max(0.1, scaleObj and scaleObj.Scale or 1))
 		local compact = content:GetAttribute("Compact") == true
+		local W, H, bs = cW, cH, 1 -- the body's design size and its scale
+		if compact then
+			W = BODY_W
+			bs = cW / W -- the width sets the scale; the box takes all the height that is left, down to the window's bottom edge
+			H = math.max(BODY_H, math.ceil((cH + BODY_UP) / bs))
+		end
+		bodyScale.Scale = bs
+		body.Size = UDim2.fromOffset(W, H)
+		-- phones: the box sits at the top (a little above it, into the window's top margin) instead of centred
+		body.Position = UDim2.fromOffset(math.floor((cW - W * bs) / 2), if compact then -BODY_UP else math.floor((cH - H * bs) / 2))
+		Kit.minHit = math.ceil(44 / math.max(0.1, (scaleObj and scaleObj.Scale or 1) * bs))
 		local gap = if compact then 8 else 11
-		local detailW = math.clamp(math.floor(W * 0.38), 280, 430)
+		local detailW = if W < 598 then math.clamp(math.floor(W * 0.34), 190, 260) else math.clamp(math.floor(W * 0.38), 280, 430) -- phones: a slim detail pane like the Guidebook
 		local leftW = W - detailW - gap
 		local bare = false
 		local tabH = math.max(46, Kit.minHit) -- the Story / Daily / ... tab row spans the whole content, above both panels
-		tabHost.Position, tabHost.Size = UDim2.fromOffset(0, 4), UDim2.fromOffset(W, tabH)
-		local top = 4 + tabH + 8
+		local tabY = if compact then 16 else 4 -- phones: the tab row sits a little lower, under the header pills
+		tabHost.Position, tabHost.Size = UDim2.fromOffset(0, tabY), UDim2.fromOffset(W, tabH)
+		local top = tabY + tabH + 8
 		local btnH = CLAIM_ALL_H
 		local showAll = true -- the pill is always there; green when something can be claimed, grey otherwise
 		local footer = 0
-		local winW = W + 2 * content.Position.X.Offset
+		local winW = cW + 2 * content.Position.X.Offset
 		local headH = content.Position.Y.Offset
 		local fieldH = math.clamp(headH - 16, 30, 42)
-		local x0 = math.floor(winW * 0.47) - content.Position.X.Offset -- clear of the title ribbon (it ends ~45% across the window)
-		local claimR = W + content.Position.X.Offset - 60 -- clear of the close X
-		local x1 = if showAll then claimR - CLAIM_ALL_W - 12 else claimR
-		searchField.Visible = x1 - x0 >= 140
+		local fieldK = if compact then 0.6 else 1 -- phones: a smaller search field and Claim all pill
+		searchScale.Scale = fieldK
+		-- clear of the title ribbon: it ends ~45% across the desktop window, ~28% on a phone
+		local x0 = math.floor(winW * (if compact then 0.3 else 0.47)) - content.Position.X.Offset
+		local claimR = cW + content.Position.X.Offset - 60 -- clear of the close X
+		local claimK = if compact then 0.62 else 1 -- phones: a smaller pill (sized, not UIScale: the button already owns its one UIScale)
+		local claimW = math.floor(CLAIM_ALL_W * claimK)
+		local x1 = if showAll then claimR - claimW - 12 else claimR
+		searchField.Visible = x1 - x0 >= (if compact then 100 else 140)
+		local fieldW = math.max(0, x1 - x0)
+		if compact then
+			fieldW = math.min(fieldW, 190) -- phones: a short field, kept against the Claim all pill
+			x0 = x1 - fieldW
+		end
 		searchField.Position = UDim2.fromOffset(x0, -headH / 2 + 3)
-		searchField.Size = UDim2.fromOffset(math.max(0, x1 - x0), fieldH)
+		searchField.Size = UDim2.fromOffset(fieldW / fieldK, fieldH / fieldK)
 		searchInput.Size = UDim2.new(1, -58, 1, 0)
 		toolbarSlot.Visible = false
 		listPanel.Visible = not bare
@@ -209,9 +237,13 @@ function QuestLog.new(parent, deps)
 		grid.Position = UDim2.fromOffset(if bare then 0 else 3, top + (if bare then 0 else 3))
 		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
 		claimAllBtn.Visible = showAll
-		claimAllBtn.Position = UDim2.fromOffset(claimR - CLAIM_ALL_W / 2, -headH / 2 + 3)
-		claimAllBtn.Size = UDim2.fromOffset(CLAIM_ALL_W, btnH)
-		claimAllHit.Size = UDim2.fromOffset(CLAIM_ALL_W + 8, math.max(btnH, Kit.minHit))
+		claimAllBtn.Position = UDim2.fromOffset(claimR - claimW / 2, -headH / 2 + 3)
+		claimAllBtn.Size = UDim2.fromOffset(claimW, math.floor(btnH * claimK))
+		Parts.setButton(claimAllBtn, { Label = "Claim all" }) -- refit the label to the new width
+		-- phones: the pill is small and sits right above the tab row, so its tap area is the pill itself (a 44 px box would cover the tabs)
+		claimAllHit.Size = if compact
+			then UDim2.fromOffset(claimW + 4, math.floor(btnH * claimK) + 4)
+			else UDim2.fromOffset(CLAIM_ALL_W + 8, math.max(btnH, Kit.minHit))
 		detailPanel.Position = UDim2.fromOffset(leftW + gap, top)
 		detailPanel.Size = UDim2.fromOffset(detailW, H - top - 4)
 		detailSlot.Size = UDim2.fromOffset(detailW, H - top - 4)

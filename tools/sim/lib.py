@@ -55,7 +55,7 @@ def run_chunk(jobs, _retry=2):
     return out
 
 
-def run_jobs(jobs, workers=22, chunk=None):
+def run_jobs(jobs, workers=6, chunk=None):
     """jobs: list of dicts with unique id. Returns {id: result}. Longest-first is unknown, so small chunks keep cores busy."""
     chunk = chunk or max(1, -(-len(jobs) // (workers * 6)))  # each luau start compiles a 6 MB bundle: keep few, big chunks
     chunks = [jobs[i:i + chunk] for i in range(0, len(jobs), chunk)]

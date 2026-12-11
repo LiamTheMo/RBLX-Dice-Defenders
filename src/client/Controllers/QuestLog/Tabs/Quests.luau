@@ -14,7 +14,7 @@ local make = UiKit.make
 
 local PAD_L, PAD_T, PAD_B = 8, 6, 6
 local GAP, TAB_H, TAB_GAP = 6, 54, 8
-local PILL_W = 84
+local PILL_W, PILL_W_NARROW = 84, 62 -- the progress pill; phones get a slimmer one so names keep their room
 local STRIP = Color3.fromRGB(21, 21, 24) -- the icon strip, a shade under the row
 local SECTIONS = {
 	{ Id = "Story", Title = "Story", Icon = "IconQuestScroll" },
@@ -43,6 +43,9 @@ function Quests.new(parent, tabHost)
 	local resetText = { Daily = nil, Weekly = nil }
 	local setOns, timers = {}, {} -- setOns[id](bool); timers = { { Section, Timer } } of the rows shown
 	local narrow = false
+	local function pillWidth(): number
+		return if narrow then PILL_W_NARROW else PILL_W
+	end
 	local sig, fill = nil, nil -- sig: layout signature of the last build; fill: the LazyFill still building rows
 	local live, refs = {}, {} -- live[id] = latest row data; refs[id] = { Pill, Kind } of the built rows (patched in place)
 
@@ -115,6 +118,10 @@ function Quests.new(parent, tabHost)
 				Size = UDim2.fromOffset(isz, isz),
 				ZIndex = btn.ZIndex + 1,
 			})
+			local iconOnly = tabW < 104 -- phones: the word would be cut to a letter, so the icon alone is centred
+			if iconOnly then
+				ic.AnchorPoint, ic.Position = Vector2.new(0.5, 0.5), UDim2.fromOffset(tabW / 2, TAB_H / 2)
+			end
 			local label = Kit.text(btn, {
 				Name = "Label",
 				Text = sec.Title,
@@ -126,6 +133,7 @@ function Quests.new(parent, tabHost)
 				ZIndex = btn.ZIndex + 1,
 			}, 2)
 			Kit.fit(label, label.Size.X.Offset, 22, 10)
+			label.Visible = not iconOnly
 			btn.Activated:Connect(function()
 				if section ~= sec.Id then
 					section = sec.Id
@@ -189,10 +197,12 @@ function Quests.new(parent, tabHost)
 
 		local textL = stripW + 14
 		-- progress pill, top right
-		local pillW = PILL_W
-		local _, pillLabel = Kit.chip(btn, QuestLogic.progressText(row.Progress, row.Goal), pillW, 28, {
+		local pillW = pillWidth()
+		local pillH = if narrow then 24 else 28
+		-- phones: the pill sits level with the name (line 2), clear of the reset timer on line 1
+		local _, pillLabel = Kit.chip(btn, QuestLogic.progressText(row.Progress, row.Goal), pillW, pillH, {
 			Name = "Progress",
-			Position = UDim2.fromOffset(cw - 12 - pillW, 10),
+			Position = UDim2.fromOffset(cw - 10 - pillW, if narrow then 41 - pillH / 2 else 10),
 			ZIndex = z + 1,
 		})
 		pillLabel.TextSize = pillSize -- one size for every row
@@ -214,7 +224,7 @@ function Quests.new(parent, tabHost)
 				Name = "Reset",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.fromOffset(textL + kind.Size.X.Offset + 6, 15),
-				Size = UDim2.fromOffset(66, 26),
+				Size = UDim2.fromOffset(66, if narrow then 22 else 26),
 				ZIndex = z + 1,
 			})
 			timer.Frame.BackgroundTransparency, timer.Frame.BackgroundColor3 = 0, Kit.PanelFill
@@ -286,7 +296,7 @@ function Quests.new(parent, tabHost)
 		pillSize = 17 -- the longest "1.18k / 15k" sets the size every row's pill shares
 		for _, row in list do
 			pillSize =
-				math.min(pillSize, Kit.fitSize(QuestLogic.progressText(row.Progress, row.Goal), PILL_W - 20, 17, 9))
+				math.min(pillSize, Kit.fitSize(QuestLogic.progressText(row.Progress, row.Goal), pillWidth() - 14, 17, 9))
 		end
 		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
 		local need = PAD_T + PAD_B + #list * GAP

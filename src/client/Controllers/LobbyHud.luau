@@ -740,6 +740,64 @@ function LobbyHud.build(parent, cb)
 		end
 	end)
 	self.GuideArrow = arrow
+	-- Brand-new players: the whole screen dims except a hole over the Guide tile (four blocking bars around it; the tile stays tappable).
+	local bars, spotText = {}, nil
+	register(fast, function()
+		if not arrow.Visible or not self.GuideSpot then
+			for _, f in bars do
+				f.Visible = false
+			end
+			if spotText then
+				spotText.Visible = false
+			end
+			return
+		end
+		local gui = buttons.Guide:FindFirstAncestorOfClass("ScreenGui")
+		if not gui then
+			return
+		end
+		if #bars == 0 then
+			for i = 1, 4 do
+				bars[i] = make("Frame", {
+					Name = "GuideDim" .. i,
+					BackgroundColor3 = Color3.new(0, 0, 0),
+					BackgroundTransparency = 0.35,
+					BorderSizePixel = 0,
+					Active = true, -- swallows taps so nothing else opens
+					ZIndex = 20,
+				}, gui)
+			end
+			spotText = make("TextLabel", {
+				Name = "GuideDimText",
+				BackgroundTransparency = 1,
+				Font = Enum.Font.FredokaOne,
+				Text = "Open the Guide to get started!",
+				TextSize = 34,
+				TextColor3 = Color3.fromRGB(255, 205, 70),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Size = UDim2.fromOffset(420, 50),
+				ZIndex = 21,
+			}, gui)
+			make("UIStroke", { Color = Color3.fromRGB(58, 30, 23), Thickness = 3 }, spotText)
+		end
+		local g = buttons.Guide
+		local pad = 8
+		local o = gui.AbsolutePosition
+		local x0, y0 = g.AbsolutePosition.X - o.X - pad, g.AbsolutePosition.Y - o.Y - pad
+		local x1, y1 = x0 + g.AbsoluteSize.X + 2 * pad, y0 + g.AbsoluteSize.Y + 2 * pad
+		local sz = gui.AbsoluteSize
+		local M = 4000 -- the gui is the safe area: the bars run far past its edges so the notch / rounded corners are dimmed too
+		bars[1].Position, bars[1].Size = UDim2.fromOffset(-M, -M), UDim2.fromOffset(sz.X + 2 * M, y0 + M)
+		bars[2].Position, bars[2].Size = UDim2.fromOffset(-M, y1), UDim2.fromOffset(sz.X + 2 * M, math.max(0, sz.Y - y1) + M)
+		bars[3].Position, bars[3].Size = UDim2.fromOffset(-M, y0), UDim2.fromOffset(x0 + M, y1 - y0)
+		bars[4].Position, bars[4].Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(math.max(0, sz.X - x1) + M, y1 - y0)
+		spotText.Position = UDim2.fromOffset(x1 + 70, (y0 + y1) / 2)
+		for _, f in bars do
+			f.Visible = true
+		end
+		spotText.Visible = true
+	end)
 	self.DailyBadge = makeBadge(buttons.Daily, true)
 
 	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
@@ -1263,8 +1321,9 @@ function LobbyHud:SetDailyBadge(on: boolean)
 end
 
 -- The red "!" on the Guide tile: shown while a guide step's reward is waiting to be claimed.
-function LobbyHud:SetGuideArrow(on: boolean)
+function LobbyHud:SetGuideArrow(on: boolean, dim: boolean?)
 	self.GuideArrow.Visible = on
+	self.GuideSpot = on and dim == true
 end
 
 function LobbyHud:SetGuideBadge(on: boolean)

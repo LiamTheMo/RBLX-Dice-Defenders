@@ -250,7 +250,8 @@ local function renderMeta()
 		end
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
 		local first = QuestLogic.guideRows(meta.Quests)[1]
-		ui.LobbyHud:SetGuideArrow(not guideSeen and first ~= nil and not first.Claimed) -- a new player: point at the Guide
+		local pointAtGuide = not guideSeen and first ~= nil and not first.Claimed -- a new player: point at the Guide
+		ui.LobbyHud:SetGuideArrow(pointAtGuide, pointAtGuide and (meta.Level or 1) <= 1) -- a level-1 account also gets the dimmed screen
 	end
 	if NetClient.Last then
 		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot

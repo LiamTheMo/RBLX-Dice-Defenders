@@ -105,6 +105,23 @@ function Bag.new(parent, deps)
 	teamsButton:SetAttribute("TextFixed", TOP_TEXT)
 	Parts.setButton(unequipAll, { Label = "UNEQUIP ALL" })
 	Parts.setButton(teamsButton, { Label = "TEAMS" })
+	-- The bar's size follows the shell (desktop 368 x 42, phones a thin strip): two equal buttons filling it.
+	local topSlot = shell.Slots.TopBar
+	local function fitTop()
+		local w, h = topSlot.Size.X.Offset, topSlot.Size.Y.Offset
+		if w <= 0 or h <= 0 then
+			return
+		end
+		local bw = math.floor((w - 8) / 2)
+		unequipAll.Size, teamsButton.Size = UDim2.fromOffset(bw, h), UDim2.fromOffset(bw, h)
+		unequipAll.Position = UDim2.fromOffset(bw + 8, 0)
+		local fixed = Parts.fitSize("UNEQUIP ALL", bw - 22, 34, 10)
+		unequipAll:SetAttribute("TextFixed", fixed)
+		teamsButton:SetAttribute("TextFixed", fixed)
+		Parts.setButton(unequipAll, {})
+		Parts.setButton(teamsButton, {})
+	end
+	topSlot:GetPropertyChangedSignal("Size"):Connect(fitTop)
 	local teamsPopup = TeamsPopup.new(shell.Window, 60)
 	local qtyPopup = QtyPopup.new(shell.Window, 70)
 

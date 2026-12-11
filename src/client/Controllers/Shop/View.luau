@@ -49,6 +49,7 @@ local SPARK = Color3.fromRGB(255, 230, 150)
 local ROW_W = 1058 -- the mockup's panel width (x 308..1366)
 local HERO_H, OFFER_H, PACK_H, BTN_H = 252, 155, 252, 42 -- panel heights and the unscaled price button height
 local ROW_GAP, BAR_W, PACK_GAP = 14, 10, 26
+local UP = 30 -- design px the whole page sits higher than the slot top (the slot starts 64 / 52 px under the window top, below the title ribbon)
 -- text roles: size (design px), minimum, outline px (cap heights measured on the mockup)
 local ROLE = {
 	title = { 31, 20, 3, { "STARTER PACK", 242 } }, -- 4th = mockup string and its measured text width: the size is calibrated to it
@@ -1020,7 +1021,8 @@ function View.new(slot)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, -UP), -- the page starts a little higher in the window (desktop and phone)
+		Size = UDim2.new(1, 0, 1, UP),
 		ZIndex = slot.ZIndex + 1,
 	}, slot)
 	local canvas = make(

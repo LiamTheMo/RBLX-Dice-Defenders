@@ -17,6 +17,7 @@ local CoopPopup = require(script.Parent.CoopPopup)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
+local Sprites = require(script.Parent.Parent.Sprites)
 local View = require(script.Parent.View)
 
 local ACTION = "PlayClose"
@@ -35,10 +36,15 @@ function Play.new(parent, deps)
 		name = "Play",
 		free = true,
 		banner = { text = "PLAY" },
+		tabIconScale = 1.5, -- the WORLDS / 1v1 icons read bigger than the default 30 px
 	})
 	local view = View.new(shell.Slots.Content)
 	local coop = CoopPopup.new(shell, { toast = deps.toast })
-	shell:SetTabs({ { Id = "Worlds", Label = "WORLDS" }, { Id = "Ranks", Label = "1v1" } })
+	shell:SetTabs({
+		{ Id = "Worlds", Label = "WORLDS", Icon = Sprites.Icon.Worlds },
+		{ Id = "Ranks", Label = "1v1", Icon = Sprites.Icon.Play },
+	})
+	shell.TabBar.Tab1.Row.Icon.ImageColor3 = Color3.fromRGB(110, 175, 255) -- the castle art is grey: tint it blue
 	local settling = 0
 	local function settleRoad() -- the window scales and lays out while it opens or changes page: keep centring until it settles
 		settling += 1

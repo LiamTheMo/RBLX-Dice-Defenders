@@ -284,6 +284,14 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, 123, "Legendary", -1),
 			P(1, "x", "Legendary", 5),
 		},
+		AdminBoss = {
+			P(1, 123, "Boss", "", true, 9),
+			P(1, "x", "Boss", "", true),
+			P(1, 123, "Nope", "", true),
+			P(1, 123, "Boss", "NoSuchBoss", true),
+			P(1, 123, "Brute", "GoblinKing", false),
+			P(1, 123, "Boss", "", 1),
+		},
 		AdminGift = {
 			P(1, "Gems", ""),
 			P(1, "Gems", "", 5, 24),
@@ -362,6 +370,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
 		AdminRoll = P(1, 123, "Legendary", 5),
 		AdminGift = P(1, "Gems", "", 5),
+		AdminBoss = P(1, 123, "Boss", "GoblinKing", true),
 		CoopReady = P(1, true),
 		PartyAction = P(1, "Join", "ab2cd"),
 		QueueDuel = P(1, true),

@@ -1877,8 +1877,8 @@ function Parts.Detail(parent)
 		end
 		-- dark pill with a copper rim (no sprite): "Quantity: x1,248"; Gold paints the count yellow
 		local function qtyPill(text, gold, h, w, order)
-			local size = if c then 15 else 28
-			local pw = if c then math.max(150, measure(text, size) + 40) else w
+			local size = if c then 17 else 28
+			local pw = if c then math.max(160, measure(text, size) + 40) else w
 			local pill =
 				img(subline, { Name = "QtyPill", Size = UDim2.fromOffset(pw, h), LayoutOrder = order }, "Frame")
 			pill.BackgroundTransparency = 0
@@ -1898,7 +1898,7 @@ function Parts.Detail(parent)
 		list.FillDirection = Enum.FillDirection.Horizontal
 		list.Padding = UDim.new(0, 10)
 		if sub.Kind == "Level" then
-			local rowH = if c then 24 else 28
+			local rowH = if c then 26 else 28
 			subH = rowH
 			local row = subline
 			if sub.Copies then -- the level row over a copies pill: the Level subline stacks two rows
@@ -1908,13 +1908,13 @@ function Parts.Detail(parent)
 				list.Padding = UDim.new(0, if c then 3 else 4)
 			end
 			local txt = ("Lv. %d / %d"):format(sub.Value, sub.Max)
-			local size = if c then 15 else 26
+			local size = if c then 17 else 26
 			local tw = measure(txt, size) + 6
 			Parts.text(row, { Text = txt, TextSize = size, Size = UDim2.fromOffset(tw, rowH), LayoutOrder = 1 }, 2)
 			local barW = math.clamp(bodyW() - tw - 12, 100, 195)
 			local track, fill = Chrome.track(row, {
 				Name = "LevelBar",
-				Size = UDim2.fromOffset(barW, if c then 14 else 16),
+				Size = UDim2.fromOffset(barW, if c then 17 else 16),
 				LayoutOrder = 2,
 				ZIndex = row.ZIndex + 1,
 			}, sub.FillColor)
@@ -1926,17 +1926,17 @@ function Parts.Detail(parent)
 				Parts.text(track, {
 					Name = "Copies",
 					Text = sub.Copies,
-					TextSize = if c then 12 else 16,
+					TextSize = if c then 14 else 16,
 					Size = UDim2.fromScale(1, 1),
 					ZIndex = track.ZIndex + 3,
 				}, 1)
 			end
 		elseif sub.Kind == "Qty" then
-			subH = if c then 24 else (sub.H or 36)
+			subH = if c then 28 else (sub.H or 36)
 			qtyPill(sub.Text, sub.Gold, subH, sub.W or 226, 0)
 		elseif c then
-			subH = 24
-			Parts.Pill(subline, "Purple", sub.Text, { H = subH, MinW = 90, TextSize = 15, Icon = sub.Icon })
+			subH = 28
+			Parts.Pill(subline, "Purple", sub.Text, { H = subH, MinW = 100, TextSize = 17, Icon = sub.Icon })
 		else
 			local pill =
 				Parts.Pill(subline, "Wide", sub.Text, { InkW = 258, InkH = 38, TextSize = 23, Icon = sub.Icon })
@@ -2120,7 +2120,7 @@ function Parts.Detail(parent)
 		extraH = H
 	end
 
-	local MAX_STAT = 16 -- phones: the largest size the 2x2 stat grid's text may take (it shrinks until the widest label fits)
+	local MAX_STAT = 18 -- phones: the largest size the 2x2 stat grid's text may take (it shrinks until the widest label fits)
 	local function renderExtra(model)
 		for _, ch in extra:GetChildren() do
 			ch:Destroy()
@@ -2134,19 +2134,16 @@ function Parts.Detail(parent)
 		elseif model.Stepper and not c then
 			renderStepperFull(model)
 		elseif list then
-			local rowH, pitch = 28, 30 -- compact: 2x2 grid so all four rows fit without a scroll
+			local rowH, pitch = 38, 41 -- compact: label over value in each cell, so both can be big: 2x2 grid so all four rows fit without a scroll
 			local top = 0 -- phones: no header, so every row fits above the buttons
 			local cw = math.floor((bodyW() - 4) / 2)
 			-- One text size for every label and value of the grid (owner): the largest size (<= 13) at which the widest value
 			-- and every label still fit their half-width cell.
-			local valW = 0
+			local textX = 36 -- icon + gap
+			local valSize, statSize = MAX_STAT, 15 -- values (largest that fits the half cell) and labels
 			for _, st in list do
-				valW = math.max(valW, math.ceil(measure(st.Value, MAX_STAT)))
-			end
-			valW += 2
-			local statSize = MAX_STAT
-			for _, st in list do
-				statSize = math.min(statSize, Parts.fitSize(st.Label, cw - (rowH + 4) - valW - 4, MAX_STAT, 9))
+				valSize = math.min(valSize, Parts.fitSize(st.Value, cw - textX - 8, MAX_STAT, 10))
+				statSize = math.min(statSize, Parts.fitSize(st.Label, cw - textX - 6, 15, 10))
 			end
 			for i = 1, #list do
 				local st = list[i]
@@ -2159,42 +2156,39 @@ function Parts.Detail(parent)
 				})
 				skinField(r, 8)
 				local ic = img(r, {
-					Size = UDim2.fromOffset(rowH - 8, rowH - 8),
+					Size = UDim2.fromOffset(24, 24),
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = UDim2.new(0, 5, 0.5, 0),
 				})
 				Parts.image(ic, st.Icon)
-				local lw = rw - (rowH + 4) - valW - 4
 				Parts.text(r, {
 					Text = st.Label,
 					TextSize = statSize,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.None,
-					Position = UDim2.fromOffset(rowH + 4, 0),
-					Size = UDim2.fromOffset(lw, rowH),
+					Position = UDim2.fromOffset(textX, 1),
+					Size = UDim2.fromOffset(rw - textX - 4, 18),
 				}, 2)
 				local value = Parts.text(r, {
 					Text = st.Value,
-					TextSize = statSize,
-					TextXAlignment = Enum.TextXAlignment.Right,
+					TextSize = valSize,
+					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.None,
 					TextColor3 = st.Color or STAT_GREEN,
-					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.new(1, -8, 0, 0),
-					Size = UDim2.fromOffset(valW, rowH),
+					Position = UDim2.fromOffset(textX, 18),
+					Size = UDim2.fromOffset(rw - textX - 6, 20),
 				}, 2)
 				if type(st.Gain) == "string" then -- UPGRADE held: the green "+N" a level-up adds replaces the value
 					local gain = Parts.text(r, {
 						Name = "Gain",
 						Text = st.Gain,
-						TextSize = statSize,
-						TextXAlignment = Enum.TextXAlignment.Right,
+						TextSize = valSize,
+						TextXAlignment = Enum.TextXAlignment.Left,
 						TextTruncate = Enum.TextTruncate.None,
 						TextColor3 = GAIN_GREEN,
 						Visible = false,
-						AnchorPoint = Vector2.new(1, 0),
-						Position = UDim2.new(1, -8, 0, 0),
-						Size = UDim2.fromOffset(valW, rowH),
+						Position = UDim2.fromOffset(textX, 18),
+						Size = UDim2.fromOffset(rw - textX - 6, 20),
 					}, 3)
 					table.insert(previews, function(on: boolean)
 						gain.Visible = on
@@ -2323,7 +2317,7 @@ function Parts.Detail(parent)
 			if cost and type(cost.Amount) == "number" then
 				-- cost tag above UPGRADE: coin and the gold price (red when short), centred; the crit gain shows in the inventory
 				local c = compact()
-				local size, h = if c then 13 else 16, if c then 20 else 24
+				local size, h = if c then 17 else 16, if c then 26 else 24
 				local spaced = string.gsub(string.reverse(tostring(cost.Amount)), "(%d%d%d)", "%1,")
 				local price = string.gsub(string.reverse(spaced), "^,", "")
 				local amountColor = if cost.Afford then GOLD_TEXT else "#FF7A7A"
@@ -2436,7 +2430,7 @@ function Parts.Detail(parent)
 		lastModel = model
 		local on = model ~= nil
 		drop = if model and model.ActionDrop then model.ActionDrop else BTN_DROP
-		costRise = if model and model.UpgradeCost then (if compact() then 22 else 26) else 0
+		costRise = if model and model.UpgradeCost then (if compact() then 28 else 26) else 0
 		scroll.Visible, actions.Visible, placeholder.Visible = on, on, not on
 		if not on then
 			return
@@ -2447,9 +2441,9 @@ function Parts.Detail(parent)
 		if model.Header then
 			local hp = Parts.Pill(header, model.Rarity, model.Header, {
 				Name = "HeaderPill",
-				InkW = if c then math.min(217, math.ceil(measure(model.Header, 15)) + 40) else 217,
-				InkH = if c then 24 else 32,
-				TextSize = if c then 15 else 24,
+				InkW = if c then math.min(217, math.ceil(measure(model.Header, 19)) + 40) else 217,
+				InkH = if c then 28 else 32,
+				TextSize = if c then 17 else 24,
 			})
 			hp.AnchorPoint, hp.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		end
@@ -2474,8 +2468,8 @@ function Parts.Detail(parent)
 		-- name: Title Case on Dice/Items, caps on Materials/Cosmetics; shrinks to fit one line, wraps only when it still does not fit
 		local shown = if model.Upper then string.upper(model.Name) else model.Name
 		local w = bodyW()
-		local nameMax, nameMin = if c then 24 else model.NameMax or 46, if c then 18 else 24
-		local line = if c then 26 else 44
+		local nameMax, nameMin = if c then 28 else model.NameMax or 46, if c then 20 else 24
+		local line = if c then 31 else 44
 		name.Text = shown
 		name.Size = UDim2.new(1, 0, 0, line)
 		if measure(shown, nameMin) > w then
@@ -2491,8 +2485,8 @@ function Parts.Detail(parent)
 		renderSubline(model.Subline)
 		-- description: boxed (QtyField) on materials, bare text elsewhere; as many lines as it needs
 		local text = model.Description or ""
-		local dsize = if c then 15 else (model.DescSize or 21)
-		local lineH = if c then 18 else math.floor(dsize * 1.15)
+		local dsize = if c then 17 else (model.DescSize or 21)
+		local lineH = if c then 20 else math.floor(dsize * 1.15)
 		desc.TextSize = dsize
 		desc.Text = text
 		descBox.Visible = text ~= ""

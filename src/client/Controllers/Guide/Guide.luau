@@ -548,7 +548,7 @@ end
 local Guide = {}
 
 function Guide.new(parent, deps)
-	return SimpleMenu.new(parent, { hud = deps.hud, name = "Guide", title = "GUIDEBOOK", W = W, H = H, build = build })
+	return SimpleMenu.new(parent, { hud = deps.hud, name = "Guide", title = "GUIDEBOOK", W = W, H = H, build = build, Up = 14 })
 end
 
 return Guide

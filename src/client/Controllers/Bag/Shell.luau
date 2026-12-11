@@ -359,7 +359,7 @@ function Shell.new(parent, deps)
 			left.Size = UDim2.fromOffset(leftW, contentH)
 			leftPanel.Size = UDim2.fromOffset(leftW, leftH)
 			toolbar.Size = UDim2.fromOffset(leftW, TOOLBAR_H)
-			toolbar.Position = UDim2.fromOffset(0, if compact then 0 else LINE_Y - 4) -- the toolbar pads 4 px above its controls
+			toolbar.Position = UDim2.fromOffset(0, if compact then -8 else LINE_Y - 4) -- phones: up into the window top margin -- the toolbar pads 4 px above its controls
 			grid:SetAttribute("FooterInset", FOOTER_H + GAP - LEFT_PANEL_BOTTOM_INSET) -- Cosmetics sizes its cards as if the Dice footer were shown
 			local fx = if compact then 0 else 7 -- mockup: grid x 313, strip x 309 (panel x 302)
 			local footerY = contentH - FOOTER_H + (if compact then 0 else 2)
@@ -374,14 +374,15 @@ function Shell.new(parent, deps)
 			grid.Size = UDim2.fromOffset(leftW - 15 - 2 * GRID_PAD, frameH - 6)
 			footer.Position = UDim2.fromOffset(fx, footerY) -- compact: an overlay on the panel bottom
 			footer.Size = UDim2.fromOffset(if compact then leftW else leftW - 15, FOOTER_H)
-			local topOn = self._topOn == true and not compact
+			local topOn = self._topOn == true
 			local topBar = self.Slots.TopBar
 			topBar.Visible = topOn
 			-- With a top bar the detail panel drops below it and ends where the card grid ends (same height as the inventory).
-			local detailY = if topOn then FRAME_TOP else 0
+			-- Phones: the bar is the thin strip row (TEAMS / UNEQUIP ALL), the panel starts where the grid frame does.
+			local detailY = if topOn then (if compact then TOOLBAR_H else FRAME_TOP) else 0
 			local detailH = contentH - detailY
-			topBar.Position = UDim2.fromOffset(leftW + gap, LINE_Y)
-			topBar.Size = UDim2.fromOffset(detailW, 42)
+			topBar.Position = UDim2.fromOffset(leftW + gap, if compact then -6 else LINE_Y)
+			topBar.Size = UDim2.fromOffset(detailW, if compact then TOOLBAR_H - 6 else 42)
 			detail.Position = UDim2.fromOffset(leftW + gap, detailY)
 			detail.Size = UDim2.fromOffset(detailW, detailH)
 			detailSlot.Size = UDim2.fromOffset(detailW, detailH - 8) -- offsets: Parts read slot widths in design px
@@ -431,7 +432,7 @@ function Shell.new(parent, deps)
 				else math.min(deps.tabW, equal)
 		end
 		tabW = math.floor(tabW)
-		local icon = t.icon * (if compact then 1 else deps.tabIconScale or 1)
+		local icon = t.icon * (deps.tabIconScale or 1)
 		local labelSize = math.huge -- one text size for the whole bar: the largest every label fits at
 		for i, tab in self._tabButtons do
 			local hasIcon = self._tabs[i].Icon ~= nil

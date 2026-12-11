@@ -58,7 +58,6 @@ local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 140, 18
 local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = 347, 122
 local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
-local GEAR_ART, GEAR_HIT, GEAR_RIGHT, GEAR_Y = 52, 88, 64.5, 51 -- the lobby gear exactly
 local CONFIRM_W, CONFIRM_H, CONFIRM_BTN_W, CONFIRM_BTN_H = 600, 300, 250, 92
 local PRESS_NUDGE = 3 -- sheet scale: the pressed row's text sits 3 px lower
 
@@ -157,7 +156,7 @@ local function paintSlot(slot)
 	slot.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * SLOT_K else 0)
 	slot.Icon.ImageColor3 = if state == "insufficient" then shade(slot.IconColor, 0.55) else slot.IconColor
 	slot.Level.Visible = state ~= "maxed"
-	slot.Cost.Position = UDim2.fromOffset(SLOT_W / 2, if state == "maxed" then 93 else 107)
+	slot.Cost.Position = UDim2.fromOffset(SLOT_W / 2, if state == "maxed" then 108 else 124)
 	slot.Cost.TextColor3 = if state == "maxed" then GOLD_TEXT elseif state == "insufficient" then SALMON else CYAN
 	slot.Bar.Visible = state ~= "idle"
 	slot.Bar.BackgroundColor3 = if state == "maxed" then GOLD_BAR else SALMON_BAR
@@ -195,15 +194,15 @@ local function buildSlot(i: number, id: string)
 		Name = "Icon",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(SLOT_W / 2, 38),
-		Size = UDim2.fromOffset(72, 72),
+		Position = UDim2.fromOffset(SLOT_W / 2, 42),
+		Size = UDim2.fromOffset(96, 96),
 		Image = image,
 		ImageColor3 = color,
 		ScaleType = Enum.ScaleType.Fit,
 	}, content)
-	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 83) }, 34, SLOT_W - 16)
-	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 107) }, 31, SLOT_W - 30)
-	local underline = bar(content, 53, 5, SLOT_W / 2, 123)
+	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 99) }, 34, SLOT_W - 16)
+	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 124) }, 31, SLOT_W - 30)
+	local underline = bar(content, 53, 5, SLOT_W / 2, 137)
 	for _, d in content:GetDescendants() do -- Global ZIndex: everything in the content sits above the rarity cell
 		if d:IsA("GuiObject") then
 			d.ZIndex = 6
@@ -563,32 +562,81 @@ local function build()
 	}, ui.TrackBox)
 	unframe(ui.TrackBox)
 
-	-- Top right: a white flag (Solo, Co-op and Duel): opens the surrender confirm. Settings only exists in the lobby.
-	-- The hit box grows to 44 real px on phones (see rescale).
-	local gearHit = make("TextButton", {
-		Name = "Gear",
+	-- Top right: the lobby's inlet bar (player list, update notes) with the flag in the gear's place: it opens the surrender
+	-- confirm (Solo, Co-op and Duel). Same dark capsules and the same sizing rule as LobbyHud (Roblox's own top bar scale).
+	local BAR_H, BAR_INK = 54, Color3.fromRGB(12, 12, 14)
+	local topBar = make("Frame", {
+		Name = "TopBar",
 		BackgroundTransparency = 1,
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -GEAR_RIGHT, 0, GEAR_Y),
-		Size = UDim2.fromOffset(GEAR_HIT, GEAR_HIT),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(0, BAR_H),
+		AutomaticSize = Enum.AutomaticSize.X,
 	}, ui.Root)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+	}, topBar)
+	ui.Inlet = { Frame = topBar, Scale = make("UIScale", {}, topBar), H = BAR_H }
+	local function capsule(name: string, order: number, width: number)
+		local c = make("TextButton", {
+			Name = name,
+			BackgroundColor3 = BAR_INK,
+			BackgroundTransparency = 0.12,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(width, BAR_H),
+		}, topBar)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
+		UiKit.wire(c, function(mode)
+			c.BackgroundColor3 =
+				BAR_INK:Lerp(WHITE, if mode == "Hover" then 0.14 elseif mode == "Pressed" then 0.22 else 0)
+		end)
+		return c
+	end
+	local function capsuleIcon(host: Instance, image: string, px: number, x: number): ImageLabel
+		return make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = image,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x, 0.5),
+			Size = UDim2.fromOffset(px, px),
+			ScaleType = Enum.ScaleType.Fit,
+		}, host)
+	end
+	local playersBtn = capsule("Players", 2, BAR_H)
+	capsuleIcon(playersBtn, Sprites.TopBar.Players, 32, 0.5)
+	playersBtn.Activated:Connect(function()
+		require(script.Parent.TabList).Toggle()
+	end)
+	local updateBtn = capsule("Update", 3, 138)
+	capsuleIcon(updateBtn, Sprites.TopBar.Megaphone, 32, 0.22)
+	make("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		Text = "Update",
+		TextSize = 20,
+		TextColor3 = WHITE,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.4, 0.5),
+		Size = UDim2.fromOffset(70, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, updateBtn)
+	updateBtn.Activated:Connect(function()
+		showToast("Update notes are coming soon")
+	end)
+	local gearHit = capsule("Gear", 4, BAR_H)
 	local gearImage = make("ImageLabel", {
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.Surrender, -- the lobby Gear button's art with a white flag
-		ImageColor3 = Color3.fromRGB(255, 105, 105), -- shortcut: a tint, so the flag goes salmon too; re-export the art with a red base to fix
+		Image = Sprites.Hud.Surrender,
 		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(GEAR_ART, GEAR_ART),
+		Size = UDim2.fromOffset(34, 34),
 	}, gearHit)
-	make("UIAspectRatioConstraint", { AspectRatio = 166 / 162 }, gearImage)
-	local gearScale = make("UIScale", {}, gearImage)
 	ui.Gear = { Hit = gearHit, Image = gearImage }
-	UiKit.wire(gearHit, function(mode)
-		UiKit.feel(gearImage, gearScale, mode, true)
-	end)
 
 	-- Gem bonus badge under the flag: a gem with "+N%" at its top right; hover / tap lists where the bonus comes from.
 	local bonus = make("TextButton", {
@@ -818,8 +866,10 @@ local function rescale()
 	end
 	ui.Scale.Scale = s
 	ui.Root.Size = UDim2.fromOffset(screen.X / s, screen.Y / s) -- the emulated screen when EmulateSize is set
-	local hit = math.max(GEAR_HIT, math.ceil(44 / s)) -- touch target >= 44 real px
-	ui.Gear.Hit.Size = UDim2.fromOffset(hit, hit)
+	local inset = GuiService.TopbarInset.Height -- the bar copies Roblox's own top bar: buttons 44 px tall, 12 px in from the edge
+	local k = (if inset > 0 then inset else 58) / 58
+	ui.Inlet.Scale.Scale = math.clamp(44 * k / (ui.Inlet.H * s), 0.3, 2)
+	ui.Inlet.Frame.Position = UDim2.new(1, -12 * k / s, 0, 34 * k / s)
 	local choiceH = math.max(CONFIRM_BTN_H, math.ceil(46 / s))
 	for _, choiceHit in { ui.ConfirmCancel, ui.ConfirmOk } do
 		choiceHit.Size = UDim2.fromOffset(CONFIRM_BTN_W, choiceH)
@@ -1075,6 +1125,7 @@ local function render(snap)
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
+	ui.Inlet.Frame.Visible = vis.Bar -- the lobby has its own bar
 	rollWave(HudLogic.waveText(snap.Wave))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
