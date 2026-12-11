@@ -3,13 +3,13 @@
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local RunService = game:GetService("RunService")
 
 local Lobby = require(script.Parent.Lobby)
 local LobbyBeacons = require(script.Parent.LobbyBeacons)
 local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
+local TRAIT_RADIUS = Lobby.TRAIT_RADIUS
 local PROMPT = "TraitPrompt"
 
 local TraitNpc = {}
@@ -27,10 +27,12 @@ local function addHologram()
 	if root == nil then
 		return
 	end
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -20, 0))
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { rig } -- the floor, not the NPC's own legs
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -20, 0), params)
 	LobbyBeacons.AddRing(
 		Vector3.new(root.Position.X, (if hit then hit.Position.Y else root.Position.Y - 3) + 0.1, root.Position.Z),
-		16,
+		TRAIT_RADIUS,
 		Color3.fromRGB(255, 110, 70)
 	)
 	local board = make("BillboardGui", {
@@ -68,9 +70,13 @@ local function addHologram()
 	}, sub)
 	make("UIStroke", { Color = Color3.fromRGB(255, 120, 60), Thickness = 1.5, Transparency = 0.5 }, sub)
 	local phase = math.random() * 6
-	RunService.Heartbeat:Connect(function()
-		board.StudsOffsetWorldSpace = Vector3.new(0, HOLO_UP + math.sin(os.clock() * 2 + phase) * HOLO_BOB, 0)
-	end)
+	-- Shared lobby ~30 Hz loop; skipped past the billboard's MaxDistance (120) where it cannot be seen.
+	LobbyBeacons.OnTick(function(player, now)
+		if player and (player.Position - root.Position).Magnitude > 130 then
+			return
+		end
+		board.StudsOffsetWorldSpace = Vector3.new(0, HOLO_UP + math.sin(now * 2 + phase) * HOLO_BOB, 0)
+	end, function() end)
 end
 
 function TraitNpc.Start()

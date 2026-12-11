@@ -62,7 +62,15 @@ local DIE = Vector2.new(202, 213) -- the 10 elemental die icons are 200-205 x 21
 local round = UiKit.round
 
 -- Currency cells keep their own colours (as in the Play menu); tablets and dice take their rarity colour.
-local TILE_COL = { Coins = Color3.fromRGB(255, 150, 20), Gems = Color3.fromRGB(150, 70, 255) }
+local TILE_COL = {
+	Coins = Color3.fromRGB(255, 150, 20),
+	Gems = Color3.fromRGB(150, 70, 255),
+	TraitCrystals = Color3.fromRGB(255, 120, 60),
+}
+local CRYSTAL_PALETTE = { -- the Trait Crystal cell of the other menus (RewardCell)
+	Fill = { Color3.fromRGB(120, 24, 78), Color3.fromRGB(168, 74, 20) },
+	Rim = { Color3.fromRGB(255, 64, 160), Color3.fromRGB(255, 206, 60) },
+}
 local POTION_COL = Color3.fromRGB(30, 214, 176) -- the Codes menu potion cell: teal, whatever the potion
 local NAME = {
 	Coins = "Gold",
@@ -72,6 +80,7 @@ local NAME = {
 	RandomDie = "Dice",
 	Die = "Dice",
 	Crystals = "Crystals",
+	TraitCrystals = "Trait",
 }
 
 local function rewardName(r): string
@@ -143,6 +152,8 @@ local function rewardRec(r): (any, Color3?)
 		return Bag.PotionTablet
 	elseif kind == "Crystals" then
 		return Bag.IconCrystals
+	elseif kind == "TraitCrystals" then
+		return { Image = Sprites.TraitCrystal, Size = Vector2.new(256, 256) } -- native size caps the icon (Daily icon())
 	elseif kind == "RandomDie" then
 		return Bag["RandomDie" .. tostring(r.Id)] or ROLL
 	end
@@ -365,7 +376,10 @@ function View:_tile(card, r, x: number, y: number, tw: number, th: number, phase
 	local glow = RarityCell.glow(card, col, 0, 25)
 	glow.Position = UDim2.fromOffset(round(x) - 16, round(y) - 16)
 	glow.Size = UDim2.fromOffset(round(tw) + 32, round(th) + 32)
-	RarityCell.apply(tile, col, 10, phase, 3)
+	local look = RarityCell.apply(tile, col, 10, phase, 3)
+	if r.Kind == "TraitCrystals" then
+		look.P = CRYSTAL_PALETTE
+	end
 	local sc = math.clamp(tw / 140, 0.72, 1)
 	local floor = minText()
 	local amt = Parts.text(tile, {
@@ -390,8 +404,20 @@ function View:_tile(card, r, x: number, y: number, tw: number, th: number, phase
 		ZIndex = 29,
 	}, 2)
 	Parts.fit(nm, tw - 12 * sc, math.max(floor, round(22 * sc)), floor)
-	local side = math.min(tw - 14, th * 0.5)
-	icon(tile, rec, tw / 2, th * 0.48, side, side, 28, "Icon").ImageColor3 = tint or Color3.new(1, 1, 1)
+	-- the Codes menu's cell: the icon fits a 0.66 x cell box (84 of 128) centred in the cell, drawn at that size (no native cap)
+	local box = math.floor(math.min(tw, th) * 0.66)
+	local k = math.min(box / rec.Size.X, box / rec.Size.Y)
+	make("ImageLabel", {
+		Name = "Icon",
+		BackgroundTransparency = 1,
+		Image = rec.Image,
+		ImageColor3 = tint or Color3.new(1, 1, 1),
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(round(tw / 2), round(th / 2)),
+		Size = UDim2.fromOffset(round(rec.Size.X * k), round(rec.Size.Y * k)),
+		ZIndex = 28,
+	}, tile)
 end
 
 function View:_drawSoon(L)
@@ -425,6 +451,29 @@ function View:_build()
 	if not L or not self._root.Parent then
 		return
 	end
+	-- Everything the cards draw, as one string: Meta / Catalog pushes that change nothing visible skip the rebuild
+	-- (countdown values are updated in place by SetTimes).
+	local parts = { L.W, L.H, tostring(L.compact), K, tostring(self._soonOn), self._claim }
+	if not self._soonOn then
+		for i = 1, 7 do
+			local day = self._days[i]
+			if day then
+				local state = DailyLogic.cardState(day.Day, self._login)
+				table.insert(
+					parts,
+					table.concat({ day.Day, state, tostring(self._times ~= nil and self._times[day.Day] ~= nil) }, ":")
+				)
+				for _, r in day.Rewards do
+					table.insert(parts, r.Kind .. "." .. tostring(r.Id) .. "." .. DailyLogic.amountText(r))
+				end
+			end
+		end
+	end
+	local sig = table.concat(parts, "|")
+	if sig == self._sig then
+		return
+	end
+	self._sig = sig
 	for _, conn in self._connsBuild do
 		conn:Disconnect()
 	end

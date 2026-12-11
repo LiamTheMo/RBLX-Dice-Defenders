@@ -72,6 +72,25 @@ local function clear(parent)
 	end
 end
 
+-- Stable string of a plain value (tables by sorted key): the build's redraw gate.
+local function sig(v: any): string
+	if type(v) ~= "table" then
+		return tostring(v)
+	end
+	local keys = {}
+	for k in v do
+		table.insert(keys, k)
+	end
+	table.sort(keys, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	local out = {}
+	for _, k in keys do
+		table.insert(out, tostring(k) .. "=" .. sig(v[k]))
+	end
+	return "{" .. table.concat(out, ",") .. "}"
+end
+
 local View = {}
 View.__index = View
 
@@ -653,6 +672,26 @@ function View:_build()
 	if not L or not self._canvas.Parent then
 		return
 	end
+	-- Same inputs as the last draw: keep the built chips (SetX calls with unchanged data are common).
+	local key = sig({
+		K,
+		L.W,
+		L.H,
+		self._pool,
+		self._featuredIds,
+		self._featuredTitle,
+		self._rows,
+		self._pity,
+		self._buttonState,
+		self._vip,
+		self._notice,
+		self._rolling,
+		self._period,
+	})
+	if key == self._builtKey and #self._canvas:GetChildren() > 0 then
+		return
+	end
+	self._builtKey = key
 	for _, c in self._connsBuild do
 		c:Disconnect()
 	end
@@ -757,19 +796,29 @@ function View.new(slot)
 	end
 	self._rebuild = rebuild
 	table.insert(self._conns, slot:GetPropertyChangedSignal("Size"):Connect(rebuild))
-	local acc = 0
-	table.insert(
-		self._conns,
-		RunService.Heartbeat:Connect(function(dt) -- the banner countdown ticks about once a second
+	rebuild()
+	return self
+end
+
+-- The banner countdown only ticks while the Roll menu is open.
+function View:SetActive(on: boolean)
+	if on then
+		if self._beat then
+			return
+		end
+		local acc = 0
+		self._beat = RunService.Heartbeat:Connect(function(dt) -- about once a second
 			acc += dt
 			if acc >= 0.5 then
 				acc = 0
 				self:_updateTimer()
 			end
 		end)
-	)
-	rebuild()
-	return self
+		self:_updateTimer()
+	elseif self._beat then
+		self._beat:Disconnect()
+		self._beat = nil
+	end
 end
 
 function View:SetPool(pool: string)
@@ -853,6 +902,7 @@ function View:OnInfo(cb)
 end
 
 function View:Destroy()
+	self:SetActive(false)
 	for _, c in self._conns do
 		c:Disconnect()
 	end

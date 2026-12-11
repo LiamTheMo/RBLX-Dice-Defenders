@@ -419,6 +419,11 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	seat.merges = (seat.merges or 0) + 1
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
 	Abilities.Merge(state, index or 1, to, now, mergedType)
+	local merged = board[to]
+	local mergedTrait = merged and Match.Trait(seat, merged.type)
+	if mergedTrait and mergedTrait.Momentum then
+		merged.tSpd, merged.tSpdUntil = mergedTrait.Momentum.Spd, now + mergedTrait.Momentum.Secs
+	end
 	if forge then
 		local cfg = Match.DieCfg(seat, forge.type).forge
 		forge.merges = (forge.merges or 0) + 1
@@ -987,6 +992,58 @@ local abilityEnv = {
 	pathLength = pathLengthOf,
 }
 
+-- Per-attack trait rolls (Shared/TraitDefs): Overload's Nth attack, Jackpot, Echo. They draw from their own stream so the
+-- match rng (spawns, targets, merges) is untouched. Returns the attack's damage multiplier and whether it fires again at once.
+local function traitAttack(state, die, tr, now: number): (number, boolean)
+	local mul, echo = 1, false
+	if tr.Overload and die.hits % tr.Overload.Every == 0 then
+		mul *= tr.Overload.Mul
+	end
+	if tr.Jackpot or tr.Echo then
+		local rng = state.traitRng
+		if not rng then
+			rng = Random.new(7919)
+			state.traitRng = rng
+		end
+		if tr.Jackpot and rng:NextNumber() < tr.Jackpot.Chance then
+			mul *= tr.Jackpot.Mul
+			die.tSpd, die.tSpdUntil = tr.Jackpot.Spd, now + tr.Jackpot.Secs
+		end
+		echo = tr.Echo ~= nil and rng:NextNumber() < tr.Echo
+	end
+	return mul, echo
+end
+
+-- Damage multiplier from the target: the die's own trait (boss / healthy / wounded / focus) and any Hex mark on the enemy.
+local function traitTargetMul(tr, die, target, now: number): number
+	local mul = 1
+	if tr then
+		if tr.Boss and target.kind == "Boss" then
+			mul += tr.Boss
+		end
+		if tr.Opener and target.hp > target.maxHp * 0.75 then
+			mul += tr.Opener
+		end
+		if tr.Exec and target.hp < target.maxHp * 0.25 then
+			mul += tr.Exec
+		end
+		if tr.Focus then
+			if die.focusId == target.id then
+				die.focusN = math.min(tr.Focus.Max, (die.focusN or 0) + 1)
+			else
+				die.focusId, die.focusN = target.id, 0
+			end
+			mul += tr.Focus.Step * die.focusN
+		end
+	end
+	if target.hexUntil and now < target.hexUntil then
+		mul *= 1 + target.hexPct
+	end
+	return mul
+end
+
+local PYRE_RANGE = 10 -- studs along the lane
+
 local function attack(state, seat, index: number, now: number)
 	local enemies = state.enemies
 	local auras = Match.Auras(seat)
@@ -1007,6 +1064,7 @@ local function attack(state, seat, index: number, now: number)
 		elseif die then
 			local cfg = Match.DieCfg(seat, die.type)
 			local classMul = Match.ClassMul(seat, die.type)
+			local tr = Match.Trait(seat, die.type)
 			local ab = cfg
 			Abilities.Timers(abilityEnv, state, die, ab, now, reachable)
 			local tier = seat.tiers[die.type] or 1 -- a die off the deck (only a spec places one) is tier 1
@@ -1015,7 +1073,8 @@ local function attack(state, seat, index: number, now: number)
 				die.pip,
 				(auras[cell] or 0)
 					+ Abilities.Speed(die, now, seat, cell)
-					+ (Match.Trait(seat, die.type) or { Spd = 0 }).Spd
+					+ (if tr then tr.Spd or 0 else 0)
+					+ (if die.tSpdUntil and now < die.tSpdUntil then die.tSpd else 0)
 			)
 			local twinshot = die.type == "C04"
 			local showProjectile = cfg.rarity == "Common" or FEATURED_VFX[die.type]
@@ -1075,6 +1134,10 @@ local function attack(state, seat, index: number, now: number)
 					end
 				end
 				die.hits += 1
+				local attackMul, echoed = 1, false
+				if tr then
+					attackMul, echoed = traitAttack(state, die, tr, now)
+				end
 				local flat = if cfg.procEvery and die.hits % cfg.procEvery == 0
 					then math.floor(cfg.procFlat * classMul + 1e-9)
 					else 0
@@ -1094,6 +1157,10 @@ local function attack(state, seat, index: number, now: number)
 						cfg,
 						classMul
 					)
+					local traitMul = attackMul * traitTargetMul(tr, die, target, now)
+					if traitMul ~= 1 then
+						amount = math.max(1, math.floor(amount * traitMul + 1e-9))
+					end
 					lastAmount = amount -- the cascade and pierce hits scale from the full hit
 					if ab.cascade then
 						amount = math.max(1, math.floor(amount * ab.cascade[1]))
@@ -1104,7 +1171,10 @@ local function attack(state, seat, index: number, now: number)
 					damage(state, target, amount)
 					seat.damageDealt = (seat.damageDealt or 0) + math.min(amount, math.max(0, hpBefore)) -- no overkill
 					if target.hp <= 0 and not target.lastHit then
-						target.lastHit = { seat = index, cell = cell, ab = ab } -- kill attribution (Rules/NewDice)
+						target.lastHit = { seat = index, cell = cell, ab = ab, tr = tr, amount = amount } -- kill attribution (Rules/NewDice); the trait pays Siphon / Pyre
+					end
+					if tr and tr.Hex then
+						target.hexUntil, target.hexPct = now + tr.Hex.Secs, tr.Hex.Pct
 					end
 					local slowed = Abilities.OnHit(abilityEnv, state, die, ab, target, now, amount, extra)
 					table.insert(state.out.F, {
@@ -1147,7 +1217,9 @@ local function attack(state, seat, index: number, now: number)
 				end
 				Abilities.OnAttack(abilityEnv, state, die, ab, first, lastAmount, reachable, state.out.F[#state.out.F])
 				attacks += 1
-				die.cd += period
+				if not echoed then
+					die.cd += period
+				end
 			end
 			die.cd = math.max(die.cd, now - period)
 		end
@@ -1273,6 +1345,20 @@ function Match.Step(state, now: number)
 					Economy.TryChange(state.partner, "mp", gain)
 				end
 				state.kills += 1
+			end
+			local hit = enemy.lastHit
+			if hit and hit.tr and not duel then
+				if hit.tr.Siphon then
+					Economy.TryChange(Match.Seat(state, hit.seat), "mp", math.floor(gain * hit.tr.Siphon + 0.5))
+				end
+				if hit.tr.Pyre then
+					local splash = math.max(1, math.floor(hit.amount * hit.tr.Pyre))
+					for _, other in survivors do
+						if other ~= enemy and other.hp > 0 and math.abs(other.dist - enemy.dist) <= PYRE_RANGE then
+							damage(state, other, splash)
+						end
+					end
+				end
 			end
 			local bonus, bonusSeat, bonusCell = Abilities.Kill(state, enemy, gain)
 			if bonus and not Economy.TryChange(Match.Seat(state, bonusSeat), "mp", bonus) then -- only the killer's owner

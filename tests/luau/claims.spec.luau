@@ -79,7 +79,6 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 			"S1",
 			"G2",
 			"G3",
-			"G4",
 			"G5",
 			"G6",
 			"G7",
@@ -210,7 +209,15 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		expectEq(day.Day, i, "day order " .. i)
 		check(day.Reward, "day " .. i)
 		for key, value in day.Reward do
-			expect(key == "Gold" or key == "Gems" or key == "Items" or key == "Items" or key == "Dice", "kind " .. key)
+			expect(
+				key == "Gold"
+					or key == "Gems"
+					or key == "TraitCrystals"
+					or key == "Items"
+					or key == "Items"
+					or key == "Dice",
+				"kind " .. key
+			)
 			if key == "Dice" then
 				for id in value do
 					expect(table.find(Dice.Deck, id) ~= nil, "day " .. i .. " die is a starter: " .. id)

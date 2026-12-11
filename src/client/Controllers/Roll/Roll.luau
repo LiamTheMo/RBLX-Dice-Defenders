@@ -349,6 +349,7 @@ function Roll.new(parent, deps)
 	shell:OnClose(function()
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)
+		view:SetActive(false)
 		local closed = flow:Close(os.clock())
 		if wake then
 			task.cancel(wake)
@@ -374,6 +375,7 @@ function Roll.new(parent, deps)
 			return
 		end
 		render()
+		view:SetActive(true)
 		shell:Open()
 		hud:SetBagMode(true, "Roll")
 		local meta = NetClient.LastMeta

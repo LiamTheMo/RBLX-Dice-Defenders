@@ -73,7 +73,9 @@ local Hud = {}
 
 local connections = {}
 local gui, ui
-local trackKey -- last wave-track state drawn (nil forces a rebuild, e.g. after a rescale)
+local trackKey: boolean? -- wave track drawn (nil forces a rebuild, e.g. after a rescale); the fields below say for what
+local trackWave, trackBossWave, trackVariant, trackMode
+local shownSecs: number?, shownNext: boolean? -- NextWave text last written
 local toastToken = 0
 
 local function request(name: string)
@@ -998,20 +1000,27 @@ local function updateCountdowns()
 	local showNext = nextIn ~= nil and nextIn > 0
 	ui.NextWaveBox.Visible = snap.Phase == "Playing" and (showNext or (bossIn ~= nil and bossIn > 0))
 	if ui.NextWaveBox.Visible then
-		ui.NextWave.Text = if showNext
-			then ("Next wave in %ds"):format(math.ceil(nextIn))
-			else ("Boss in %ds"):format(math.ceil(bossIn))
+		-- only format/write when the displayed second (or kind) changes
+		local secs = math.ceil(if showNext then nextIn else bossIn)
+		if secs ~= shownSecs or showNext ~= shownNext then
+			shownSecs, shownNext = secs, showNext
+			ui.NextWave.Text = (if showNext then "Next wave in %ds" else "Boss in %ds"):format(secs)
+		end
+	else
+		shownSecs = nil
 	end
 	local mode = snap.Mode
-	local key = ("%s:%s:%s:%s"):format(
-		tostring(snap.Wave),
-		tostring(snap.BossWave),
-		tostring(snap.BossVariant),
-		tostring(mode)
-	)
 	rememberBosses(snap)
-	if key ~= trackKey then
-		trackKey = key
+	-- compare the fields directly: no per-frame string key
+	if
+		trackKey == nil
+		or snap.Wave ~= trackWave
+		or snap.BossWave ~= trackBossWave
+		or snap.BossVariant ~= trackVariant
+		or mode ~= trackMode
+	then
+		trackKey, trackWave, trackBossWave, trackVariant, trackMode =
+			true, snap.Wave, snap.BossWave, snap.BossVariant, mode
 		buildTrack(snap)
 	end
 	ui.TrackBox.Visible = snap.Phase == "Playing" and mode ~= "Duel" -- a Duel has a boss every round: nothing to track

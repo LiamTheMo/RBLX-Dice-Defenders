@@ -115,14 +115,14 @@ end)
 
 test("value tags: the Starter Pack reads 10X, the base pack has none, bigger packs read a percent", function()
 	local s = ShopLogic.sections(data(0, 0))
-	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+3940% VALUE", "starter")
+	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+2812% VALUE", "starter")
 	local packs = section(s, "GEMS").Items :: { any }
 	expectEq(find(packs, "Gems400").Value, nil, "base pack")
 	local big = find(packs, "Gems8000").Value
 	expect(type(big) == "string" and string.find(big, "VALUE") ~= nil, "a bigger pack carries a value tag")
 	expectEq(
 		(section(s, "MYTHIC BUNDLE").Items :: { any })[1].Value,
-		"+1904% VALUE",
+		"+2984% VALUE",
 		"25k Gems for 499 against the 500-gem base"
 	)
 end)

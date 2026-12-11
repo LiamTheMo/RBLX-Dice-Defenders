@@ -13,12 +13,12 @@ end
 
 return table.freeze({
 	Days = table.freeze({
-		day(1, { Gold = 500, Gems = 200 }), -- a Gem roll
-		day(2, { Gold = 1000, Gems = 250, Items = table.freeze({ TabletCommon = 5 }) }),
-		day(3, { Gold = 1500, Gems = 300, Items = table.freeze({ TabletRare = 3 }) }),
-		day(4, { Gold = 2000, Gems = 500, Items = table.freeze({ TabletEpic = 2 }) }),
-		day(5, { Gold = 2500, Gems = 750, Items = table.freeze({ TabletLegendary = 1 }) }),
-		day(6, { Gold = 3000, Gems = 1000, Items = table.freeze({ TabletMythic = 1 }) }),
-		day(7, { Gems = 2000 }, { RollPotion = 1800, TabletPotion = 1800 }, { Mythic = 1 }),
+		day(1, { Gold = 500, Gems = 200, TraitCrystals = 1 }), -- a Gem roll
+		day(2, { Gold = 1000, Gems = 250, TraitCrystals = 1, Items = table.freeze({ TabletCommon = 5 }) }),
+		day(3, { Gold = 1500, Gems = 300, TraitCrystals = 3, Items = table.freeze({ TabletRare = 3 }) }),
+		day(4, { Gold = 2000, Gems = 500, TraitCrystals = 3, Items = table.freeze({ TabletEpic = 2 }) }),
+		day(5, { Gold = 2500, Gems = 750, TraitCrystals = 5, Items = table.freeze({ TabletLegendary = 1 }) }),
+		day(6, { Gold = 3000, Gems = 1000, TraitCrystals = 5, Items = table.freeze({ TabletMythic = 1 }) }),
+		day(7, { Gems = 2000, TraitCrystals = 10 }, { RollPotion = 1800, TabletPotion = 1800 }, { Mythic = 1 }),
 	}),
 })

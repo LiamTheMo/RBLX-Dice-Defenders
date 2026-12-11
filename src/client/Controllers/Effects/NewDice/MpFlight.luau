@@ -213,27 +213,37 @@ function MpFlight.Badge(text: string, color: Color3, still: (() -> boolean)?)
 	local wasVisible = false
 	local shown = false
 	local conn: RBXScriptConnection? = nil
+	local strip: GuiObject? = nil
+	local pos: { number }? = nil
+	local geoAt, geoDirty = 0, true
 	local function place()
-		local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-		local hud = pg and pg:FindFirstChild("Hud")
-		local strip = hud and hud:FindFirstChild("PowerUps", true) :: GuiObject?
-		local pos: { number }? = nil
-		if shown and strip and strip.Visible and (strip.Parent :: GuiObject).Visible then
-			local tiles = {}
-			for _, c in strip:GetChildren() do
-				if c:IsA("GuiObject") and c.Visible then
-					table.insert(
-						tiles,
-						{ c.AbsolutePosition.X, c.AbsolutePosition.Y, c.AbsoluteSize.X, c.AbsoluteSize.Y }
-					)
-				end
+		-- geometry (strip lookup, tiles, anchor) is refreshed every 0.1 s; the pulse below runs every frame
+		local now = os.clock()
+		if geoDirty or now - geoAt >= 0.1 then
+			geoDirty, geoAt = false, now
+			if strip == nil or strip.Parent == nil then
+				local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+				local hud = pg and pg:FindFirstChild("Hud")
+				strip = hud and hud:FindFirstChild("PowerUps", true) :: GuiObject?
 			end
-			local view = r.AbsoluteSize
-			pos = BadgeAnchor.place(
-				tiles,
-				{ strip.AbsolutePosition.X, strip.AbsolutePosition.Y, strip.AbsoluteSize.X, strip.AbsoluteSize.Y },
-				{ view.X, view.Y }
-			)
+			pos = nil
+			if shown and strip and strip.Visible and (strip.Parent :: GuiObject).Visible then
+				local tiles = {}
+				for _, c in strip:GetChildren() do
+					if c:IsA("GuiObject") and c.Visible then
+						table.insert(
+							tiles,
+							{ c.AbsolutePosition.X, c.AbsolutePosition.Y, c.AbsoluteSize.X, c.AbsoluteSize.Y }
+						)
+					end
+				end
+				local view = r.AbsoluteSize
+				pos = BadgeAnchor.place(
+					tiles,
+					{ strip.AbsolutePosition.X, strip.AbsolutePosition.Y, strip.AbsoluteSize.X, strip.AbsoluteSize.Y },
+					{ view.X, view.Y }
+				)
+			end
 		end
 		if pos == nil then
 			tag.Visible = false
@@ -261,6 +271,7 @@ function MpFlight.Badge(text: string, color: Color3, still: (() -> boolean)?)
 	local badge = {}
 	function badge.Show(v: boolean)
 		shown = v
+		geoDirty = true
 		if not v then
 			tag.Visible = false
 		end

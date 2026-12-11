@@ -8,6 +8,7 @@ local UiKit = require(script.Parent.Parent.Parent.UiKit)
 local QuestLogic = require(script.Parent.Parent.QuestLogic)
 local Kit = require(script.Parent.Parent.Kit)
 local Chrome = require(script.Parent.Parent.Parent.Bag.Chrome)
+local LazyFill = require(script.Parent.Parent.Parent.LazyFill)
 
 local make = UiKit.make
 
@@ -42,6 +43,8 @@ function Quests.new(parent, tabHost)
 	local resetText = { Daily = nil, Weekly = nil }
 	local setOns, timers = {}, {} -- setOns[id](bool); timers = { { Section, Timer } } of the rows shown
 	local narrow = false
+	local sig, fill = nil, nil -- sig: layout signature of the last build; fill: the LazyFill still building rows
+	local live, refs = {}, {} -- live[id] = latest row data; refs[id] = { Pill, Kind } of the built rows (patched in place)
 
 	local root = make("Frame", {
 		Name = "QuestsTab",
@@ -143,6 +146,7 @@ function Quests.new(parent, tabHost)
 		}, { Radius = 10, Rim = 3, RimColor = Color3.fromRGB(72, 72, 80) })
 		local z = btn.ZIndex + 1
 		local cy = rowH / 2
+		row = live[row.Id] or row
 		local complete = row.Goal > 0 and row.Progress >= row.Goal
 
 		-- left strip: gold when selected, with the quest icon (the right half is squared off so only the card's corners round)
@@ -179,7 +183,7 @@ function Quests.new(parent, tabHost)
 		setOns[row.Id](row.Id == selected)
 		btn.Activated:Connect(function()
 			if onSelect then
-				onSelect(row.Id, row)
+				onSelect(row.Id, live[row.Id] or row)
 			end
 		end)
 
@@ -220,6 +224,7 @@ function Quests.new(parent, tabHost)
 				timer:Set("", resetText[row.Section])
 			end
 		end
+		refs[row.Id] = { Pill = pillLabel, Kind = kind }
 		local name = Kit.text(btn, {
 			Name = "Name",
 			Text = row.Name,
@@ -248,7 +253,11 @@ function Quests.new(parent, tabHost)
 
 	-- Rebuilds the tabs and the shown section's rows (counts are tiny); the scroll offset is the controller's to keep.
 	local dirty, queued = false, false
-	local function rebuild()
+	local function clearList()
+		if fill then
+			fill:Cancel()
+			fill = nil
+		end
 		for _, c in scroll:GetChildren() do
 			if not c:IsA("UIListLayout") and not c:IsA("UIPadding") then
 				c:Destroy()
@@ -256,8 +265,13 @@ function Quests.new(parent, tabHost)
 		end
 		table.clear(setOns)
 		table.clear(timers)
+		table.clear(refs)
+	end
+	local function rebuild()
 		local W, H = parent.Size.X.Offset, parent.Size.Y.Offset
 		if W <= 0 then
+			clearList()
+			sig = nil
 			dirty = true -- no size yet: the next resize builds it
 			return
 		end
@@ -282,11 +296,41 @@ function Quests.new(parent, tabHost)
 		local gutter = if need > H - top then 20 else PAD_L
 		pad.PaddingRight = UDim.new(0, gutter)
 		local cw = W - PAD_L - gutter
+		-- Same structure as the last build (only progress text moved): patch the pills; same everything: nothing to do.
+		local parts =
+			{ W, H, section, gutter, tostring(narrow), pillSize, tabsRight, tabHost.Size.X.Offset, Kit.minHit }
+		table.clear(live)
+		for _, row in list do
+			live[row.Id] = row
+			table.insert(parts, table.concat({ row.Id, row.Name, row.Desc, row.Icon, row.Section, row.Goal }, ":"))
+		end
+		local newSig = table.concat(parts, "|")
+		if newSig == sig then
+			for id, ref in refs do
+				local row = live[id]
+				ref.Pill.Text = QuestLogic.progressText(row.Progress, row.Goal)
+				ref.Kind.TextColor3 = if row.Goal > 0 and row.Progress >= row.Goal then Kit.Green else Kit.Soft
+			end
+			return
+		end
+		sig = newSig
+		clearList()
 		buildTabs(tabHost.Size.X.Offset)
 		sbar.Layout(H - 14, 6, 7, 7)
-		for i, row in list do
+		local rowH = math.max(if narrow then 68 else 80, Kit.minHit)
+		fill = LazyFill.run(scroll, list, function(row, i)
 			buildRow(row, i, cw)
-		end
+		end, {
+			sync = math.ceil(H / (rowH + GAP)) + 1,
+			placeholder = function(_, i)
+				return make("Frame", {
+					Name = "Pending",
+					BackgroundTransparency = 1,
+					LayoutOrder = i,
+					Size = UDim2.fromOffset(cw, rowH),
+				})
+			end,
+		})
 		for _, sec in SECTIONS do
 			if sec.Soon and sec.Id == section then
 				Kit.text(scroll, {
@@ -366,6 +410,9 @@ function Quests.new(parent, tabHost)
 			c:Disconnect()
 		end
 		table.clear(conns)
+		if fill then
+			fill:Cancel()
+		end
 		tabBar:Destroy()
 		root:Destroy()
 	end

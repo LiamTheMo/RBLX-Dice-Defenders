@@ -114,20 +114,6 @@ local function animate(dur: number, update: (number, number) -> (), onEnd: (() -
 	end
 end
 
--- Runs at server time `startAt` (or now when that is past), dur seconds.
-local function animateAt(startAt: number, dur: number, update: (number, number) -> (), onEnd: (() -> ())?)
-	after(startAt, function()
-		local late = nowT() - startAt
-		if late >= dur then
-			if onEnd then
-				onEnd()
-			end
-			return
-		end
-		animate(dur, update, onEnd, late)
-	end)
-end
-
 local function play(layers: any, pos: Vector3)
 	if layers ~= nil then
 		EmitterLayers.Play(layers, CFrame.new(pos), still(), 1)

@@ -1,7 +1,8 @@
 -- Quantity popup for Items: opened by SELL or USE, and by USE on a tablet (then with a die of the tablet's rarity to
--- copy; shown as icon tiles). Pure view: it reports the pick through OnConfirm; the Bag sends BagAction.
--- QtyPopup.new(parent, z) -> popup :Open({ Title, Max, Confirm, Dice?, Empty? }) :OnConfirm(cb(qty, dieId?)) :Hide() :IsOpen()
--- parent is the Bag window (design px); the popup dims everything under it and a click outside closes it.
+-- copy; shown with the Bag's own Dice-tab cells). Pure view: it reports the pick through OnConfirm; the Bag sends BagAction.
+-- QtyPopup.new(parent, z) -> popup :Open({ Title, Max, Confirm, Rarity?, Dice?, Empty? }) :OnConfirm(cb(qty, dieId?)) :Hide() :IsOpen()
+-- Dice = { {Id, Name, Icon?, Tint?, Level?} }. parent is the Bag window (design px); the popup dims everything under it and a
+-- click outside closes it. Chrome: the Bag window's (rim, yellow title ribbon, red diamond X); dice: a Parts.Grid instance.
 
 local Chrome = require(script.Parent.Chrome)
 local Parts = require(script.Parent.Parts)
@@ -10,19 +11,18 @@ local Shared = require(script.Parent.Parent.SharedSprites)
 local BagLogic = require(script.Parent.BagLogic)
 
 local make = UiKit.make
-local PANEL_W, HEAD_H, PAD = 450, 64, 20
-local STEP_H = 56
-local DICE_H = 250
-local CONFIRM_H = 60
-local DIE_W, DIE_H, DIE_GAP = 116, 140, 10
+local PANEL_W, SIDE, GAP, GRID_PAD = 480, 22, 10, 10
+local STEP_W = 272 -- [-] 56, x n 64, [+] 56, MAX 72, 8 px gaps
+local YELLOW = Color3.fromRGB(255, 214, 40)
 
 local QtyPopup = {}
 QtyPopup.__index = QtyPopup
 
 function QtyPopup.new(parent: GuiObject, z: number)
 	local self = setmetatable({}, QtyPopup)
+	self._parent = parent
 	self._open, self._onConfirm = false, nil
-	self._cap, self._qty, self._die = 1, 1, nil
+	self._cap, self._qty, self._die, self._hasDice = 1, 1, nil, false
 
 	local backdrop = make("TextButton", {
 		Name = "QtyBackdrop",
@@ -41,88 +41,113 @@ function QtyPopup.new(parent: GuiObject, z: number)
 	end)
 	self._backdrop = backdrop
 
-	local panel = Chrome.panel(backdrop, {
+	-- Window chrome (the Bag's): outline, gold snake rim, dark gradient body.
+	local win = make("Frame", {
 		Name = "Panel",
+		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(PANEL_W, 300),
 		ZIndex = z + 1,
-		Radius = 18,
-	})
-	self._panel = panel
+	}, backdrop)
+	Chrome.window(win, z + 1)
+	self._panel = win
 	local sink = make("TextButton", { -- a click on the panel itself must not reach the backdrop
 		Name = "Sink",
 		Text = "",
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
-		ZIndex = z + 1,
-	}, panel)
+		ZIndex = z + 2,
+	}, win)
 	sink.Active = true
+	local body =
+		make("Frame", { Name = "Body", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z + 3 }, win)
+	self._body = body
 
-	self._title = Parts.text(panel, {
-		Name = "Title",
+	-- Title ribbon: the Bag's banner art, orange to yellow, the title on it.
+	local ribbon = make("ImageLabel", {
+		Name = "Ribbon",
+		BackgroundTransparency = 1,
+		Image = Shared.Banner.Image,
+		ScaleType = Enum.ScaleType.Stretch,
+		AnchorPoint = Vector2.new(0, 0.5),
+		ZIndex = z + 20,
+	}, win)
+	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 160, 40), YELLOW) }, ribbon)
+	self._ribbon = ribbon
+	self._titleBox = make(
+		"Frame",
+		{ Name = "Banner", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), ZIndex = z + 21 },
+		win
+	)
+	self._title = Parts.text(self._titleBox, {
+		Name = "Text",
 		Text = "",
-		TextSize = 34,
-		Size = UDim2.new(1, -90, 0, 50),
-		Position = UDim2.fromOffset(PAD, 8),
-		ZIndex = z + 3,
-	}, 3)
-	self._title.TextXAlignment = Enum.TextXAlignment.Left
+		TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Size = UDim2.fromScale(1, 1),
+	}, 4)
+	self._title.UIStroke.Color = Color3.fromRGB(120, 54, 0)
+	self._title.UIStroke.Transparency = 0.35
 
-	-- Close X: the Bag's own close art (normal / hover / pressed), a square.
+	-- Close X: the Bag window's own art (normal / hover / pressed) with a hit box of at least 44 real px.
 	local close = make("ImageButton", {
 		Name = "Close",
 		BackgroundTransparency = 1,
-		Image = Shared.Close.Image,
+		Image = Shared.CloseX.Image,
 		ScaleType = Enum.ScaleType.Fit,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 9),
-		Size = UDim2.fromOffset(46, 46),
-		ZIndex = z + 4,
-	}, panel)
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(64, 64),
+		ZIndex = z + 22,
+	}, win)
 	Parts.interact(close, function(state)
 		close.Image = Shared[if state == "Pressed"
-			then "ClosePressed"
-			elseif state == "Hover" then "CloseHover"
-			else "Close"].Image
+			then "CloseXPressed"
+			elseif state == "Hover" then "CloseXHover"
+			else "CloseX"].Image
+	end)
+	local hit = make("TextButton", {
+		Name = "Hit",
+		BackgroundTransparency = 1,
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(64, 64),
+		ZIndex = z + 23,
+		Selectable = false,
+	}, close)
+	UiKit.wire(hit, function(state)
+		close:SetAttribute("DebugState", if state == "Normal" then nil else state)
+	end)
+	hit.Activated:Connect(function()
+		self:Hide()
 	end)
 	close.Activated:Connect(function()
 		self:Hide()
 	end)
+	self._close, self._hit = close, hit
 
-	-- Quantity row: [-] [x n] [+] [MAX], centred under the title.
-	local stepRow = make("Frame", {
-		Name = "Step",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(PAD, HEAD_H),
-		Size = UDim2.new(1, -2 * PAD, 0, STEP_H),
-		ZIndex = z + 2,
-	}, panel)
-	self._stepRow = stepRow
-	self._minus = Parts.button(
-		stepRow,
-		{ Name = "Minus", Style = "Purple", Label = "-", TextSize = 34, Size = UDim2.fromOffset(60, STEP_H) }
-	)
-	self._minus.Position = UDim2.fromOffset(0, 0)
-	self._value = Parts.text(stepRow, {
-		Name = "Value",
-		Text = "x1",
-		TextSize = 32,
-		Size = UDim2.fromOffset(120, STEP_H),
-		Position = UDim2.fromOffset(70, 0),
-	}, 2)
-	self._plus = Parts.button(
-		stepRow,
-		{ Name = "Plus", Style = "Purple", Label = "+", TextSize = 34, Size = UDim2.fromOffset(60, STEP_H) }
-	)
-	self._plus.Position = UDim2.fromOffset(200, 0)
-	self._maxBtn = Parts.button(
-		stepRow,
-		{ Name = "Max", Style = "Purple", Label = "MAX", TextSize = 26, Size = UDim2.fromOffset(80, STEP_H) }
-	)
-	self._maxBtn.Position = UDim2.fromOffset(280, 0)
-	self._minus.ZIndex, self._plus.ZIndex, self._maxBtn.ZIndex = z + 3, z + 3, z + 3
+	-- Dice (tablets only): hint, then the Bag's own framed grid of cells (same cards, glow, selection rim, styled scrollbar).
+	self._hint = Parts.text(body, { Name = "Hint", Text = "Pick the die to copy", TextSize = 22 }, 2)
+	self._frame = Chrome.panel(body, { Name = "GridFrame", ZIndex = z + 4, Visible = false })
+	local slot = make("Frame", { Name = "Slot", BackgroundTransparency = 1, ZIndex = z + 5 }, self._frame)
+	self._slot = slot
+	self._grid = Parts.Grid(slot)
+	self._grid:SetKind("Dice")
+	self._grid:OnSelect(function(item)
+		self._die = item.Id
+		self._grid:SetSelected(item.Id)
+		self:_refresh()
+	end)
+
+	-- Quantity row: [-] [x n] [+] [MAX]; buttons are the Items menu's (purple secondary, green primary).
+	local step = make("Frame", { Name = "Step", BackgroundTransparency = 1, ZIndex = z + 4 }, body)
+	self._step = step
+	self._minus = Parts.button(step, { Name = "Minus", Style = "Purple", Label = "-", TextSize = 34 })
+	self._value = Parts.text(step, { Name = "Value", Text = "x1", TextSize = 32 }, 2)
+	self._plus = Parts.button(step, { Name = "Plus", Style = "Purple", Label = "+", TextSize = 34 })
+	self._maxBtn = Parts.button(step, { Name = "Max", Style = "Purple", Label = "MAX", TextSize = 26 })
 	self._minus.Activated:Connect(function()
 		self:_setQty(self._qty - 1)
 	end)
@@ -133,63 +158,10 @@ function QtyPopup.new(parent: GuiObject, z: number)
 		self:_setQty(self._cap)
 	end)
 
-	-- Dice (tablets only): a framed box holding the hint and a scrolling grid of owned dice of the tablet's rarity.
-	self._frame = Chrome.panel(panel, {
-		Name = "DiceFrame",
-		BackgroundColor3 = Color3.fromRGB(21, 21, 24),
-		NoGradient = true,
-		Radius = 14,
-		Rim = 3,
-		Position = UDim2.fromOffset(PAD, HEAD_H),
-		Size = UDim2.new(1, -2 * PAD, 0, 100),
-		Visible = false,
-		ZIndex = z + 1,
-	})
-	self._hint = Parts.text(panel, {
-		Name = "Hint",
-		Text = "",
-		TextSize = 24,
-		Size = UDim2.new(1, -2 * PAD, 0, 30),
-		Position = UDim2.fromOffset(PAD, HEAD_H + 3), -- inside the frame's top rim
-		ZIndex = z + 2,
-	}, 2)
-	local dice = make("ScrollingFrame", {
-		Name = "Dice",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 6,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		Position = UDim2.fromOffset(PAD + 6, HEAD_H + 34),
-		Size = UDim2.new(1, -2 * PAD - 12, 0, DICE_H),
-		Visible = false,
-		ZIndex = z + 2,
-	}, panel)
-	Chrome.scrollBar(dice)
-	make("UIGridLayout", {
-		CellSize = UDim2.fromOffset(DIE_W, DIE_H),
-		CellPadding = UDim2.fromOffset(DIE_GAP, DIE_GAP),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-	}, dice)
-	make("UIPadding", {
-		PaddingTop = UDim.new(0, 4),
-		PaddingBottom = UDim.new(0, 4),
-		PaddingLeft = UDim.new(0, 4),
-		PaddingRight = UDim.new(0, 20),
-	}, dice) -- room for the rims, which a scroller clips; the right 20 px hold the scrollbar so it never covers a tile
-	self._dice = dice
-	self._dieButtons = {}
-	self._z = z
-	self._tone = Parts.Tone.Common
-
-	-- Confirm row.
-	self._confirm = Parts.button(
-		panel,
-		{ Name = "Confirm", Style = "Green", Label = "CONFIRM", TextSize = 30, Size = UDim2.fromOffset(220, CONFIRM_H) }
-	)
-	self._confirm.ZIndex = z + 3
-	self._confirm.Label.ZIndex = z + 4
+	local cframe = make("Frame", { Name = "ConfirmRow", BackgroundTransparency = 1, ZIndex = z + 4 }, body)
+	self._confirmRow = cframe
+	self._confirm = Parts.button(cframe, { Name = "Confirm", Style = "Green", Label = "CONFIRM", TextSize = 30 })
+	self._confirm.Size = UDim2.fromScale(1, 1)
 	self._confirm.Activated:Connect(function()
 		if not self:_ready() then
 			return
@@ -205,7 +177,7 @@ function QtyPopup.new(parent: GuiObject, z: number)
 end
 
 function QtyPopup:_ready(): boolean
-	return self._qty >= 1 and (self._dice.Visible == false or self._die ~= nil)
+	return self._qty >= 1 and (not self._hasDice or self._die ~= nil)
 end
 
 function QtyPopup:_refresh()
@@ -213,13 +185,7 @@ function QtyPopup:_refresh()
 	Parts.setButton(self._minus, { Enabled = self._qty > 1 })
 	Parts.setButton(self._plus, { Enabled = self._qty < self._cap })
 	Parts.setButton(self._maxBtn, { Enabled = self._qty < self._cap })
-	local ok = self:_ready()
-	Parts.setButton(self._confirm, { Enabled = ok })
-	for id, b in self._dieButtons do
-		local on = id == self._die -- selected: the Bag's gold rim; otherwise the rarity-tinted rim
-		b.UIStroke.Color = if on then Color3.fromRGB(252, 205, 10) else self._tone:Lerp(Color3.new(1, 1, 1), 0.15)
-		b.UIStroke.Thickness = if on then 5 else 3
-	end
+	Parts.setButton(self._confirm, { Enabled = self:_ready() })
 end
 
 function QtyPopup:_setQty(n: number)
@@ -227,87 +193,105 @@ function QtyPopup:_setQty(n: number)
 	self:_refresh()
 end
 
--- opts: { Title, Max, Confirm, Rarity? (tints the die tiles), Dice = { {Id, Name} }? (tablets: pick one), Empty? (text when no dice) }
+-- Sizes and places everything for this open (design px; k = real px per design px, for the 44 px touch minimum).
+function QtyPopup:_layout(nDice: number)
+	local parent = self._parent
+	local k = if parent.Size.X.Offset > 0 then parent.AbsoluteSize.X / parent.Size.X.Offset else 1
+	if k <= 0 then
+		k = 1
+	end
+	local minD = math.ceil(44 / k)
+	local availH = parent.Size.Y.Offset - 36 -- the ribbon overhangs the panel top
+	local compact = parent.Size.Y.Offset < 600 -- the Bag's phone tier (the full window is 666 tall)
+	local W = math.min(PANEL_W, parent.Size.X.Offset - 16)
+	local Wf = W - 2 * SIDE
+	local top, bot = if compact then 38 else 44, if compact then 14 else 20
+	local stepH = math.max(50, minD)
+	local oneRow = self._hasDice and availH < 440 -- phones: quantity and CONFIRM share one row to leave room for the cells
+	local showHint = self._hasDice and nDice > 0 and not oneRow
+
+	-- title ribbon (the Bag shell's proportions)
+	local rw = math.min(W - 40, if compact then 260 else 340)
+	local rh = math.floor(rw * 112 / 844)
+	local rx, ry = -math.floor(W * 0.045), -math.floor(W * 0.008)
+	self._ribbon.Position, self._ribbon.Size = UDim2.fromOffset(rx, ry), UDim2.fromOffset(rw, rh)
+	local avail = math.floor(rw * 0.62)
+	local ts = Parts.fitSize(self._title.Text, avail, math.floor(rh * 0.77), 14)
+	self._titleBox.Position = UDim2.fromOffset(rx + math.floor(rw * 0.11), ry)
+	self._titleBox.Size = UDim2.fromOffset(avail, math.ceil(ts * 1.25))
+	self._title.TextSize = ts
+	self._title.UIStroke.Thickness = math.max(2, math.floor(ts * 0.07))
+	self._close.Position = UDim2.fromOffset(W - 6, 6)
+	self._hit.Size = UDim2.fromOffset(math.max(64, minD), math.max(64, minD))
+
+	local y = top
+	self._hint.Visible = showHint
+	if showHint then
+		self._hint.Position, self._hint.Size = UDim2.fromOffset(SIDE, y), UDim2.fromOffset(Wf, 26)
+		y += 28
+	end
+	self._frame.Visible = self._hasDice
+	if self._hasDice then
+		-- same column maths as Parts.Grid (Dice kind) to size the frame to its rows
+		local inner = Wf - 2 * GRID_PAD - 13 - 14
+		local gx = if compact then 10 else 18
+		local cols = if compact then 3 else math.clamp(math.floor((inner + gx) / (96 + gx)), 1, 5)
+		local cardW = math.min(139, math.floor((inner - (cols - 1) * gx) / cols))
+		local pitch = cardW + gx
+		local rows = math.max(1, math.ceil(nDice / cols))
+		local want = 6 + 19 + rows * pitch - gx + 15
+		local fixed = y + GAP + (if oneRow then 0 else stepH + GAP) + stepH + bot
+		local fh = math.floor(math.clamp(want, 100, math.max(100, math.min(3 * pitch + 40, availH - fixed))))
+		self._frame.Position, self._frame.Size = UDim2.fromOffset(SIDE, y), UDim2.fromOffset(Wf, fh)
+		self._slot.Position, self._slot.Size =
+			UDim2.fromOffset(GRID_PAD, 2), UDim2.fromOffset(Wf - 2 * GRID_PAD, fh - 6)
+		self._slot:SetAttribute("Compact", compact)
+		y += fh + GAP
+	end
+
+	local stepX = if oneRow then SIDE else math.floor((W - STEP_W) / 2)
+	self._step.Position, self._step.Size = UDim2.fromOffset(stepX, y), UDim2.fromOffset(STEP_W, stepH)
+	self._minus.Size, self._minus.Position = UDim2.fromOffset(56, stepH), UDim2.fromOffset(0, 0)
+	self._value.Size, self._value.Position = UDim2.fromOffset(64, stepH), UDim2.fromOffset(64, 0)
+	self._plus.Size, self._plus.Position = UDim2.fromOffset(56, stepH), UDim2.fromOffset(136, 0)
+	self._maxBtn.Size, self._maxBtn.Position = UDim2.fromOffset(72, stepH), UDim2.fromOffset(200, 0)
+	local cH = math.max(56, minD)
+	if oneRow then
+		self._confirmRow.Position = UDim2.fromOffset(SIDE + STEP_W + 12, y)
+		self._confirmRow.Size = UDim2.fromOffset(Wf - STEP_W - 12, stepH)
+		y += stepH
+	else
+		y += stepH + GAP
+		self._confirmRow.Position = UDim2.fromOffset(math.floor((W - 220) / 2), y)
+		self._confirmRow.Size = UDim2.fromOffset(220, cH)
+		y += cH
+	end
+	self._confirm.Size = UDim2.fromScale(1, 1)
+	self._panel.Size = UDim2.fromOffset(W, y + bot)
+end
+
+-- opts: { Title, Max, Confirm, Rarity? (rarity of the die cells), Dice = { {Id, Name, Icon?, Tint?, Level?} }? (tablets: pick one), Empty? }
 function QtyPopup:Open(opts)
 	self._open = true
-	self._tone = Parts.Tone[opts.Rarity or ""] or Parts.Tone.Common
 	self._cap = math.max(1, opts.Max or 1)
 	self._qty, self._die = 1, nil
-	self._title.Text = opts.Title or ""
-	Parts.setButton(self._confirm, { Label = opts.Confirm or "CONTINUE" })
-	local hasDice = opts.Dice ~= nil
-	self._dice.Visible = hasDice
-	self._frame.Visible = hasDice
-	self._hint.Visible = hasDice
-	self._hint.Text = if hasDice then "Pick the die to copy" else ""
-	if hasDice then
-		if #opts.Dice == 0 then
-			self._hint.Text = opts.Empty or "You own no dice of that rarity"
-		end
-		for _, b in self._dieButtons do
-			b:Destroy()
-		end
-		table.clear(self._dieButtons)
+	self._title.Text = string.gsub(string.lower(opts.Title or ""), "%f[%a]%a", string.upper) -- Title Case, as the Bag banner
+	self._hasDice = opts.Dice ~= nil
+	local n = if opts.Dice then #opts.Dice else 0
+	self._backdrop.Visible = true -- visible first: the layout reads the parent's real scale
+	self:_layout(n) -- before the cells, so the grid builds once at its final size
+	if opts.Dice then
+		local rarity = opts.Rarity or "Common"
+		local items = table.create(n)
 		for i, d in opts.Dice do
-			local b = make("TextButton", {
-				Name = "Die" .. i,
-				Text = "",
-				AutoButtonColor = false,
-				BackgroundColor3 = Color3.new(1, 1, 1),
-				BorderSizePixel = 0,
-				LayoutOrder = i,
-				ZIndex = self._z + 3,
-			}, self._dice)
-			make("UICorner", { CornerRadius = UDim.new(0, 14) }, b)
-			local base = self._tone:Lerp(Color3.new(0, 0, 0), 0.7) -- Bag cell face: dark rarity tint, light top to darker bottom
-			make("UIGradient", {
-				Color = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.06), base:Lerp(Color3.new(0, 0, 0), 0.25)),
-				Rotation = 90,
-			}, b)
-			Chrome.stroke(b, self._tone:Lerp(Color3.new(1, 1, 1), 0.15), 3) -- Border mode: a plain UIStroke on a button strokes its text
-			make("ImageLabel", {
-				Name = "Icon",
-				BackgroundTransparency = 1,
-				Image = d.Icon or "",
-				ImageColor3 = d.Tint or Color3.new(1, 1, 1),
-				ScaleType = Enum.ScaleType.Fit,
-				Position = UDim2.fromOffset(12, 8),
-				Size = UDim2.fromOffset(DIE_W - 24, 76),
-				ZIndex = self._z + 4,
-			}, b)
-			Parts.text(b, {
-				Name = "Name",
-				Text = d.Name,
-				TextSize = 20,
-				Position = UDim2.fromOffset(0, 86),
-				Size = UDim2.new(1, 0, 0, 24),
-				ZIndex = self._z + 5,
-			}, 2)
-			local pill = Parts.Pill(
-				b,
-				opts.Rarity or "Common",
-				string.upper(opts.Rarity or "Common"),
-				{ Name = "Rarity", H = 22, TextSize = 14, W = DIE_W - 24 }
-			)
-			pill.AnchorPoint = Vector2.new(0.5, 0)
-			pill.Position = UDim2.new(0.5, 0, 0, 112)
-			b.Activated:Connect(function()
-				self._die = d.Id
-				self:_refresh()
-			end)
-			self._dieButtons[d.Id] = b
+			items[i] = { Id = d.Id, Name = d.Name, Icon = d.Icon, Tint = d.Tint, Rarity = rarity, Level = d.Level }
 		end
+		self._grid:SetEmptyText(opts.Empty or "You own no dice of that rarity")
+		self._grid:SetSelected(nil)
+		self._grid:SetItems(items)
+		self._grid:ResetScroll()
 	end
-	-- top to bottom: [hint + dice], quantity row, confirm
-	local rows = if hasDice then math.max(1, math.ceil(#opts.Dice / 3)) else 0 -- 3 tiles per row
-	local diceH = math.min(DICE_H, rows * (DIE_H + DIE_GAP) + 8)
-	self._dice.Size = UDim2.new(1, -2 * PAD - 12, 0, diceH)
-	self._frame.Size = UDim2.new(1, -2 * PAD, 0, 34 + diceH + 8)
-	local stepY = HEAD_H + (if hasDice then 34 + diceH + 18 else 8)
-	self._stepRow.Position = UDim2.fromOffset(PAD, stepY)
-	self._confirm.Position = UDim2.new(0.5, -110, 0, stepY + STEP_H + 14)
-	self._panel.Size = UDim2.fromOffset(PANEL_W, stepY + STEP_H + 14 + CONFIRM_H + PAD)
-	self._backdrop.Visible = true
+	Parts.setButton(self._confirm, { Label = opts.Confirm or "CONTINUE" })
 	self:_setQty(1)
 end
 
@@ -318,6 +302,7 @@ end
 function QtyPopup:Hide()
 	self._open = false
 	self._backdrop.Visible = false
+	self._close:SetAttribute("DebugState", nil) -- a hidden Hit may miss MouseLeave: never reopen stuck in Hover / Pressed
 end
 
 function QtyPopup:IsOpen(): boolean

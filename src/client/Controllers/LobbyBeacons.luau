@@ -23,6 +23,50 @@ local function lobbyPhase(): boolean
 	return phase == "Lobby" or phase == "Ended"
 end
 
+-- One shared ~30 Hz Heartbeat for every lobby hologram / ring (and the Trait NPC's bob). Outside the lobby phase it does no work:
+-- each item's `off` runs once on the way out (hides it), `tick(root, now)` runs while in the lobby.
+local TICK = 1 / 30
+local items = {}
+local tickConn: RBXScriptConnection?
+local acc, wasLobby = 0, true
+
+local function step(dt: number)
+	acc += dt
+	if acc < TICK then
+		return
+	end
+	acc %= TICK
+	if not lobbyPhase() then
+		if wasLobby then
+			wasLobby = false
+			for _, it in items do
+				it.off()
+			end
+		end
+		return
+	end
+	wasLobby = true
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and not root:IsA("BasePart") then
+		root = nil
+	end
+	local now = os.clock()
+	for _, it in items do
+		it.tick(root, now)
+	end
+end
+
+function LobbyBeacons.OnTick(tick: (root: BasePart?, now: number) -> (), off: () -> ())
+	if not lobbyPhase() then
+		off()
+	end
+	table.insert(items, { tick = tick, off = off })
+	if not tickConn then
+		tickConn = RunService.Heartbeat:Connect(step)
+	end
+end
+
 -- Puts the character `distance` studs in front of `front` (a CFrame whose LookVector is the way out), facing it.
 local function teleport(front: CFrame, distance: number)
 	local character = Players.LocalPlayer.Character
@@ -92,19 +136,19 @@ local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick
 
 	local stroke = caption:FindFirstChildOfClass("UIStroke")
 	local phase = math.random() * 6
-	RunService.Heartbeat:Connect(function()
-		local character = Players.LocalPlayer.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
+	LobbyBeacons.OnTick(function(root, now)
 		-- 0 right at the place (hidden), 1 from `far` studs out; no character yet: shown
-		local k = if root and root:IsA("BasePart")
+		local k = if root
 			then math.clamp((root.Position - anchorAt).Magnitude - near, 0, far - near) / (far - near)
 			else 1
 		icon.ImageTransparency = 1 - (1 - SHOWN) * k
 		caption.TextTransparency = 1 - k
 		stroke.Transparency = 1 - k
 		icon.Active = k > 0.05 -- a faded hologram does not eat clicks
-		board.Enabled = lobbyPhase() and k > 0.01
-		board.StudsOffsetWorldSpace = Vector3.yAxis * math.sin(os.clock() * BOB_SPEED + phase) * BOB_STUDS
+		board.Enabled = k > 0.01
+		board.StudsOffsetWorldSpace = Vector3.yAxis * math.sin(now * BOB_SPEED + phase) * BOB_STUDS
+	end, function()
+		board.Enabled = false
 	end)
 end
 
@@ -141,10 +185,12 @@ function LobbyBeacons.AddRing(centre: Vector3, radius: number, colour: Color3?)
 			NumberSequenceKeypoint.new(1, 0),
 		}),
 	}, edge)
-	RunService.Heartbeat:Connect(function()
-		gui.Enabled = lobbyPhase()
-		sweep.Rotation = (os.clock() * 60) % 360 -- the bright arc circles the ring
-		ring.BackgroundTransparency = 0.88 + 0.06 * math.sin(os.clock() * 2)
+	LobbyBeacons.OnTick(function(_, now)
+		gui.Enabled = true
+		sweep.Rotation = (now * 60) % 360 -- the bright arc circles the ring
+		ring.BackgroundTransparency = 0.88 + 0.06 * math.sin(now * 2)
+	end, function()
+		gui.Enabled = false
 	end)
 end
 

@@ -21,7 +21,7 @@ local function fxPayload(player: Player, offer, bundle)
 	local profile = ProfileService.Get(player)
 	local payload = { Offer = offer.Id, Dice = {}, Items = {} }
 	for key, amount in bundle do
-		if key == "Gold" or key == "Gems" then
+		if key == "Gold" or key == "Gems" or key == "TraitCrystals" then
 			if amount > 0 then
 				payload[key] = amount
 			end
@@ -123,15 +123,21 @@ function ShopService.Holdings(profile)
 	for id, die in profile.Dice do
 		dice[id] = die.Copies + 1
 	end
-	return { Gold = profile.Gold, Gems = profile.Gems, Items = table.clone(profile.Items), Dice = dice }
+	return {
+		Gold = profile.Gold,
+		Gems = profile.Gems,
+		TraitCrystals = profile.TraitCrystals or 0,
+		Items = table.clone(profile.Items),
+		Dice = dice,
+	}
 end
 
 -- Plays the reward fly-in for whatever the profile gained since `before` (ShopService.Holdings): quests, the daily gift, codes
 -- and gem / gold shop buys all go through this, so every gain scatters into the HUD the same way.
 function ShopService.FireGain(player: Player, profile, before)
 	local bundle = { Dice = {}, Items = {} }
-	for _, key in { "Gold", "Gems" } do
-		local gain = profile[key] - before[key]
+	for _, key in { "Gold", "Gems", "TraitCrystals" } do
+		local gain = (profile[key] or 0) - (before[key] or 0)
 		if gain > 0 then
 			bundle[key] = gain
 		end
@@ -147,7 +153,7 @@ function ShopService.FireGain(player: Player, profile, before)
 			bundle.Dice[id] = true
 		end
 	end
-	if bundle.Gold or bundle.Gems or next(bundle.Items) or next(bundle.Dice) then
+	if bundle.Gold or bundle.Gems or bundle.TraitCrystals or next(bundle.Items) or next(bundle.Dice) then
 		ShopService.FireClaim(player, { Id = "gain" }, bundle)
 	end
 end

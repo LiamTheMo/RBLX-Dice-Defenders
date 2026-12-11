@@ -30,6 +30,9 @@ local function groupsOf(payload, deps)
 	if payload.Gems then
 		table.insert(groups, { Kind = "Gem", Amount = payload.Gems, Target = deps.target("Gem") })
 	end
+	if payload.TraitCrystals then
+		table.insert(groups, { Kind = "Crystal", Amount = payload.TraitCrystals, Target = deps.target("Crystal") })
+	end
 	for _, id in payload.Dice or {} do
 		table.insert(groups, { Kind = "Die", Id = id, Target = deps.target("Bag") })
 	end

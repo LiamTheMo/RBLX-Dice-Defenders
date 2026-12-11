@@ -31,7 +31,6 @@ local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item /
 	G2 = menu("Daily", Color3.fromRGB(170, 110, 255)),
 	S1 = menu("Roll", Color3.fromRGB(120, 235, 120)),
 	G3 = menu("Play", Color3.fromRGB(255, 110, 110)),
-	G4 = menu("Play", Color3.fromRGB(255, 110, 110)),
 	G5 = { Art = BagSprites.MatTabletEpic },
 	G6 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G7 = menu("Play", Color3.fromRGB(255, 110, 110)),
@@ -152,19 +151,11 @@ local function build(root, Z)
 		Position = UDim2.new(0.5, 0, 0, 8),
 		Size = UDim2.new(0.5, -14, 0, 30),
 	})
-	local track = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(8, 8, 10),
-		Position = UDim2.fromOffset(14, 44),
-		Size = UDim2.new(1, -28, 0, 22),
-		ZIndex = Z + 3,
-	}, prog)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, track)
-	local fill = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(255, 190, 20),
-		Size = UDim2.fromScale(0, 1),
-		ZIndex = Z + 4,
-	}, track)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
+	local _, fill = Chrome.track( -- the Quests menus' bar: dark track, glossy amber fill, darker outline
+		prog,
+		{ Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 22), ZIndex = Z + 3 },
+		Color3.fromRGB(255, 190, 20)
+	)
 	local progNote = label(prog, {
 		TextSize = 15,
 		TextColor3 = SOFT,
@@ -211,14 +202,18 @@ local function build(root, Z)
 		end
 	end)
 
-	local ROW_H, ROW_W = 112, LEFT_W - 24 - 12 - 5
+	local rowCache = {} -- [quest id] = { Sig, Row }
+	local cellsSig = nil
+	local ROW_H, ROW_W = 122, LEFT_W - 24 - 12 - 5
+	local ROW_SCALE = 1.2 -- every row is drawn this much bigger (rewards included)
+	local DW = math.floor(ROW_W / ROW_SCALE) -- the design width of a row
 	local function render()
 		local meta = NetClient.LastMeta
 		local rows = QuestLogic.guideRows(meta and meta.Quests)
 		local total = #rows
 		local cur = total + 1 -- the first step not yet claimed (a claimable one counts)
 		for i, q in rows do
-			if not q.Claimed then
+			if not q.Claimed and not q.Soon then -- a SOON step is skipped
 				cur = i
 				break
 			end
@@ -243,9 +238,14 @@ local function build(root, Z)
 			nextHead.Text = `<font color="#FFFFFF">All steps done!</font>`
 			nextDesc.Text = "You know the basics. Good luck out there."
 		end
-		for _, c in list:GetChildren() do
-			if c:IsA("Frame") then
-				c:Destroy()
+		local keep = {} -- rows whose signature is unchanged stay as they are; the others are rebuilt
+		for _, q in rows do
+			keep[q.Id] = true
+		end
+		for id, c in rowCache do
+			if not keep[id] then
+				c.Row:Destroy()
+				rowCache[id] = nil
 			end
 		end
 		local function rewardsFor(q)
@@ -268,25 +268,59 @@ local function build(root, Z)
 			local done, now = q.Claimed, i == cur
 			local complete = q.Progress >= q.Goal -- finished, even while locked
 			local state = QuestLogic.claimState(q)
-			local ready = state == "Claim" and not q.Locked -- complete and unlocked: gold "READY!" look
+			local ready = state == "Claim" and not q.Locked and not q.Soon -- complete and unlocked: gold "READY!" look
+			local rsig = table.concat(
+				{
+					i,
+					total,
+					tostring(now),
+					q.Name,
+					q.Desc,
+					q.Progress,
+					q.Goal,
+					tostring(q.Locked),
+					tostring(q.Soon),
+					state,
+					tostring(done),
+					q.Gold,
+					tostring(q.Gems),
+					tostring(q.TraitCrystals),
+					tostring(q.RandomDie),
+				},
+				"/"
+			)
+			local old = rowCache[q.Id]
+			if old and old.Sig == rsig and old.Row.Parent then
+				continue
+			end
+			if old then
+				old.Row:Destroy()
+			end
 			local row = make("Frame", {
 				BackgroundColor3 = if ready
 					then Color3.fromRGB(40, 28, 10)
 					elseif now then Color3.fromRGB(14, 24, 40)
 					else ROW,
 				LayoutOrder = if done then 1000 + i else i, -- claimed steps sink to the bottom, in order
-				Size = UDim2.new(1, 0, 0, ROW_H),
+				Size = UDim2.new(1, 0, 0, math.floor(ROW_H * ROW_SCALE)),
 				ZIndex = Z + 3,
 			}, list)
+			rowCache[q.Id] = { Sig = rsig, Row = row }
 			make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
 			make("UIStroke", { Color = if ready then GOLD elseif now then BLUE else RIM, Thickness = 3 }, row)
+			local body = make("Frame", { -- the row's contents are laid out at 112 px high and scaled up as one
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(DW, ROW_H),
+				ZIndex = Z + 3,
+			}, row)
+			make("UIScale", { Scale = ROW_SCALE }, body)
 			-- icon panel with the step number badge and a rowStatus pill under the glyph
 			local ip = make("Frame", {
 				BackgroundColor3 = if ready then Color3.fromRGB(78, 54, 14) else Color3.fromRGB(34, 32, 30),
 				Position = UDim2.fromOffset(12, 12),
 				Size = UDim2.fromOffset(88, 88),
 				ZIndex = Z + 4,
-			}, row)
+			}, body)
 			make("UICorner", { CornerRadius = UDim.new(0, 10) }, ip)
 			make("UIStroke", { Color = if ready then GOLD else RIM, Thickness = 2 }, ip)
 			local icon = make("ImageLabel", { -- the step's own picture
@@ -306,8 +340,7 @@ local function build(root, Z)
 					Size = UDim2.fromOffset(78, 68),
 					ZIndex = Z + 7,
 				}, ip)
-				Parts.image(tick, BagSprites.EquippedCheckGrey)
-				tick.ImageTransparency = 0.25
+				Parts.image(tick, BagSprites.EquippedCheck) -- green; the row veil darkens it with the rest
 			end
 			local num = make("Frame", {
 				BackgroundColor3 = if ready
@@ -348,7 +381,7 @@ local function build(root, Z)
 			end
 			-- text column
 			local function txt(o)
-				return label(row, o)
+				return label(body, o)
 			end
 			txt({
 				Text = `STEP {i} OF {total}`,
@@ -374,60 +407,51 @@ local function build(root, Z)
 				Position = UDim2.fromOffset(114, 62),
 				Size = UDim2.fromOffset(330, 20),
 			})
-			-- progress bar + count
-			local rowBar = make("Frame", {
-				BackgroundColor3 = Color3.fromRGB(8, 8, 10),
-				Position = UDim2.fromOffset(114, 88),
-				Size = UDim2.fromOffset(210, 14),
-				ZIndex = Z + 4,
-			}, row)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, rowBar)
-			make("UIStroke", { Color = RIM, Thickness = 2 }, rowBar)
+			-- progress bar (the Quests menus' look) with the count inside it
 			local frac = math.clamp(q.Progress / math.max(1, q.Goal), 0, 1)
-			if frac > 0 then
-				local rowFill = make("Frame", {
-					BackgroundColor3 = if ready or complete
-						then Color3.fromRGB(70, 210, 50)
-						else Color3.fromRGB(255, 190, 20),
-					Size = UDim2.fromScale(frac, 1),
-					ZIndex = Z + 5,
-				}, rowBar)
-				make("UICorner", { CornerRadius = UDim.new(1, 0) }, rowFill)
-			end
+			local barCol = if ready or complete then Color3.fromRGB(70, 210, 50) else Color3.fromRGB(255, 190, 20)
+			local _, rowFill = Chrome.track(body, {
+				Position = UDim2.fromOffset(114, 94),
+				Size = UDim2.fromOffset(190, 12),
+				ZIndex = Z + 4,
+			}, barCol)
+			rowFill.Size = UDim2.fromScale(frac, 1)
+			rowFill.Visible = frac > 0
 			txt({
 				Text = `{math.min(q.Progress, q.Goal)}/{q.Goal}`,
 				TextColor3 = if ready or complete then Color3.fromRGB(80, 230, 60) else Color3.new(1, 1, 1),
-				TextSize = 20,
+				TextSize = 18,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(334, 82),
-				Size = UDim2.fromOffset(90, 26),
+				Position = UDim2.fromOffset(312, 87),
+				Size = UDim2.fromOffset(80, 26),
 			})
 			-- rewards (top right) and the rowStatus button (bottom right)
 			local chips = rewardsFor(q)
-			local side, cgap = 52, 8
+			local side, cgap = 60, 12
 			for k, chip in chips do
 				local holder = make("Frame", {
 					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(ROW_W - 12 - k * (side + cgap) + cgap, 10),
+					Position = UDim2.fromOffset(DW - 12 - k * (side + cgap) + cgap, 8),
 					Size = UDim2.fromOffset(side, side),
 					ZIndex = Z + 4,
-				}, row)
+				}, body)
 				RewardCell.Build(holder, chip, 0, 0, side, Z + 4, k, true)
 			end
 			-- the Quests menu's claim button: green CLAIM when ready, grey while in progress / locked / claimed
-			local claimable = state == "Claim" and not q.Locked
+			local claimable = state == "Claim" and not q.Locked and not q.Soon
 			local hit = make("TextButton", {
 				BackgroundTransparency = 1,
 				Text = "",
-				Position = UDim2.fromOffset(ROW_W - 12 - 112, 72),
-				Size = UDim2.fromOffset(112, 30),
+				Position = UDim2.fromOffset(DW - 12 - 124, 84),
+				Size = UDim2.fromOffset(124, 30),
 				ZIndex = Z + 6,
-			}, row)
+			}, body)
 			local visual = Parts.button(hit, {
 				Name = "Claim",
 				Style = if claimable then "Green" else "Grey",
 				Label = if done
 					then "CLAIMED"
+					elseif q.Soon then "SOON"
 					elseif q.Locked then "LOCKED"
 					elseif claimable then "CLAIM!"
 					else "IN PROGRESS",
@@ -441,6 +465,7 @@ local function build(root, Z)
 				Style = if claimable then "Green" else "Grey",
 				Label = if done
 					then "CLAIMED"
+					elseif q.Soon then "SOON"
 					elseif q.Locked then "LOCKED"
 					elseif claimable then "CLAIM!"
 					else "IN PROGRESS",
@@ -479,7 +504,7 @@ local function build(root, Z)
 		-- progress
 		local nDone = 0
 		for _, q in rows do
-			if q.Claimed then
+			if q.Claimed or q.Soon then -- the final reward counts a waiting step, as the server does
 				nDone += 1
 			end
 		end
@@ -489,15 +514,23 @@ local function build(root, Z)
 		fill.Size = UDim2.fromScale(pct, 1)
 		fill.Visible = nDone > 0
 		progNote.Text = if nDone >= total then "Every step complete" else `{total - nDone} more steps to go`
-		for _, c in cells:GetChildren() do
-			c:Destroy()
-		end
 		finalRow = QuestLogic.guideFinal(meta and meta.Quests) -- the reward for finishing the whole Guidebook
 		local chips = if finalRow then rewardsFor(finalRow) else {}
+		local csig = ""
+		for _, chip in chips do
+			csig ..= table.concat({ chip.Kind, tostring(chip.Id), chip.Text, tostring(chip.Label) }, ":") .. ";"
+		end
+		local rebuildCells = csig ~= cellsSig
+		if rebuildCells then
+			cellsSig = csig
+			for _, c in cells:GetChildren() do
+				c:Destroy()
+			end
+		end
 		local avail, cgap = rewHolder.Size.X.Offset - 40, 14 -- 20 px of padding either side; the cells shrink to fit, centred
 		local side = math.clamp(math.floor((avail - (#chips - 1) * cgap) / math.max(1, #chips)), 40, 72)
 		local x0 = math.floor((rewHolder.Size.X.Offset - (#chips * side + (#chips - 1) * cgap)) / 2)
-		for i, chip in chips do
+		for i, chip in if rebuildCells then chips else {} do
 			RewardCell.Build(cells, chip, x0 + (i - 1) * (side + cgap), 38, side, Z + 3, i, true)
 		end
 		rewHolder.Visible = #chips > 0

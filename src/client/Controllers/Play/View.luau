@@ -1063,7 +1063,7 @@ function View:_buildRoad(mid, tint)
 		order[k] = { row = row, y = total, h = h }
 		total += h + ROAD_GAP
 	end
-	local canvasH = total + 4
+	local canvasH = total - ROAD_GAP + 6 -- the last row ends 6 px (as the top pad) above the bottom, no trailing gap
 	local endY = order[#order].y + order[#order].h / 2 -- the spine stops at the START node: nothing lies below it
 	local spine = make("Frame", {
 		Name = "Spine",

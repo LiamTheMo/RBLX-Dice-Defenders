@@ -11,6 +11,7 @@ local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local QuestSprites = require(script.Parent.Parent.QuestLog.QuestSprites)
 local Shared = require(script.Parent.Parent.SharedSprites)
+local LazyFill = require(script.Parent.Parent.LazyFill)
 local ShopLogic = require(script.Parent.ShopLogic)
 local ShopSprites = require(script.Parent.ShopSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
@@ -67,6 +68,7 @@ local ROLL = { Image = Sprites.Icon.Roll, Size = Vector2.new(256, 185), Ink = Re
 local Q = QuestSprites
 local ART = { -- product art per ShopLogic ART key
 	HeroArt = ShopSprites.HeroArt,
+	MythArt = ShopSprites.MythArt,
 	VipPass = ShopSprites.VipPass,
 	AutoRollPass = ShopSprites.AutoRollPass,
 	Potion = Q.Potion,
@@ -378,8 +380,8 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	for _, d in { iconW * 1.1, iconW * 0.85 } do
 		glow(self._canvas, glowKey(item.Art, "GlowLegendary"), ox, oy, d, 25)
 	end
-	if item.Art == "HeroArt" then
-		pic(self._canvas, ART.HeroArt, ox, oy, iconW - 8, iconW - 8, 26, "Art")
+	if item.Art == "HeroArt" or item.Art == "MythArt" then
+		pic(self._canvas, ART[item.Art], ox, oy, iconW - 8, iconW - 8, 26, "Art")
 	elseif ART[item.Extra] then -- a bundle: the random die centred, its tablets tucked close around it
 		for _, o in { { -88, -26 }, { -78, 46 }, { 88, 20 } } do
 			pic(self._canvas, ART[item.Art], ox + o[1] * k, oy + o[2] * k, 74 * k, 74 * k, 26, "Art")
@@ -749,7 +751,11 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 		local tagW = Parts.measure("FIRST TIME", tagSize)
 		label(panel, "Desc1", "FIRST TIME", role, tagSize, tagRight - tagW / 2, nameY, tagW + 8, 29)
 	end
-	label(panel, "Name", nameText, role, nameSize, nameCx, nameY, nameW, 29)
+	if pack then
+		label(panel, "Name", nameText, role, nameSize, nameCx, nameY, nameW, 29)
+	else -- Gold / tablet cards: the name starts at the left of the text column (the value pill may overlap its right end)
+		label(panel, "Name", nameText, role, nameSize, artZone + 4 * fx, nameY, nameW, 29, 0)
+	end
 	if item.Struck then -- first time: the real (doubled) amount above, the normal amount crossed out in red under it
 		local struck = label(panel, "Struck", item.Struck, role, L.packSize, colCx, 43, w - artZone + 12 * fx, 29)
 		struck.TextColor3 = Color3.new(1, 1, 1)
@@ -835,8 +841,23 @@ function View:_build()
 		conn:Disconnect()
 	end
 	table.clear(self._connsBuild)
+	if self._fill then
+		self._fill:Cancel()
+		self._fill = nil
+	end
 	for _, ch in self._canvas:GetChildren() do
 		ch:Destroy()
+	end
+	-- Cards inside (or just around) the scroll window draw now; the rest fill in over the next frames. All cards are
+	-- absolutely placed and the canvas height is set below, so the layout never moves while they arrive.
+	local lazy = {}
+	local winTop = self._scroll.CanvasPosition.Y
+	local function emit(top: number, height: number, draw: () -> ())
+		if top < winTop + H * 1.25 and top + height > winTop - H * 0.25 then
+			draw()
+		else
+			table.insert(lazy, draw)
+		end
 	end
 	local sections = self._sections
 	self._bar.Layout(H, BAR_W, 4)
@@ -937,7 +958,10 @@ function View:_build()
 		end
 		if sec.Kind == "Hero" then
 			heroes += 1
-			self:_drawHero(L, sec.Items[1], y, heroes % 2 == 1)
+			local hy, odd = y, heroes % 2 == 1
+			emit(hy, L.heroH, function()
+				self:_drawHero(L, sec.Items[1], hy, odd)
+			end)
 			y += L.heroH
 		elseif sec.Kind == "Loading" or sec.Kind == "Soon" then
 			local h = math.max(54, math.ceil(34 / k))
@@ -963,7 +987,10 @@ function View:_build()
 				local row, col = (j - 1) // columns, (j - 1) % columns
 				local inRow = math.min(columns, n - row * columns)
 				local w = if pack then (L.rowW - (inRow - 1) * gap) / inRow else cw -- gem packs: the last row's cards widen to fill it
-				self:_drawCard(L, item, L.x0 + col * (w + gap), y + row * (h + gap), pack, w, bw)
+				local cx, cy = L.x0 + col * (w + gap), y + row * (h + gap)
+				emit(cy, h, function()
+					self:_drawCard(L, item, cx, cy, pack, w, bw)
+				end)
 			end
 			y += math.ceil(n / columns) * (h + gap) - gap
 		end
@@ -972,6 +999,11 @@ function View:_build()
 	local canvasH = math.ceil(y - ROW_GAP + 6)
 	self._canvas.Size = UDim2.new(1, 0, 0, canvasH)
 	self._bar.Track.Visible = canvasH > H
+	if #lazy > 0 then
+		self._fill = LazyFill.run(self._scroll, lazy, function(draw)
+			draw()
+		end)
+	end
 end
 
 -- Public ----------------------------------------------------------------------------------------------------
@@ -1048,6 +1080,10 @@ function View:OnAction(cb)
 end
 
 function View:Destroy()
+	if self._fill then
+		self._fill:Cancel()
+		self._fill = nil
+	end
 	for _, conn in self._conns do
 		conn:Disconnect()
 	end

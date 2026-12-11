@@ -24,6 +24,7 @@ local DiceWiring = require(script.Parent.Effects.DiceWiring)
 
 local BoardView = {}
 
+local WARM_BATCH = 4 -- dice whose models are warmed per frame at start
 local CELLS = Layout.COLS * Layout.ROWS
 local SELECT_COLOR = Color3.fromRGB(255, 220, 60)
 local PARTNER_COLOR = Color3.fromRGB(80, 220, 230)
@@ -597,9 +598,22 @@ function BoardView.Start()
 			return if die and die.model.Parent then die.part else nil
 		end,
 	})
-	for typeId in Display.Dice do
-		DiceVisuals.Warm(typeId) -- fetch every die model and top texture now, so a die never pops in half-drawn
+	-- fetch every die model and top texture, so a die never pops in half-drawn: the owner's deck first, the rest a few
+	-- per frame (Visuals.Apply also warms on demand)
+	local meta = NetClient.LastMeta
+	for _, typeId in if meta and type(meta.Deck) == "table" then meta.Deck else {} do
+		DiceVisuals.Warm(typeId)
 	end
+	task.spawn(function()
+		local n = 0
+		for typeId in Display.Dice do
+			DiceVisuals.Warm(typeId) -- no-op when already warmed
+			n += 1
+			if n % WARM_BATCH == 0 then
+				task.wait()
+			end
+		end
+	end)
 	RunService.RenderStepped:Connect(stepAnimations)
 	UserInputService.InputBegan:Connect(onInput)
 	UserInputService.InputChanged:Connect(onInputChanged)

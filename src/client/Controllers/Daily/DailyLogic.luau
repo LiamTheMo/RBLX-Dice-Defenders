@@ -12,6 +12,7 @@ DailyLogic.DAYS = 7
 DailyLogic.KIND = {
 	Gold = "Coins",
 	Gems = "Gems",
+	TraitCrystals = "TraitCrystals",
 	Item = "Potion", -- tablets, Gold Pouch
 	RollPotion = "RollPotion", -- Amount = seconds of potion time
 	TabletPotion = "TabletPotion",

@@ -145,7 +145,12 @@ local function outline(lbl)
 	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, lbl)
 end
 
+local guideSeen = false -- the Guide menu has been opened this session
 local function showPanel(name: string?, tab: number?)
+	if name == "Guide" and ui.LobbyHud then
+		guideSeen = true
+		ui.LobbyHud:SetGuideArrow(false)
+	end
 	for _, menu in MENUS do -- the menus are their own windows, not placeholder panels: opening one closes the rest
 		if menu.Name == name then
 			for _, other in MENUS do
@@ -174,6 +179,8 @@ local function fxTarget(kind: string): GuiObject?
 		return hud.GoldLabel.Parent
 	elseif kind == "Gem" then
 		return hud.GemLabel.Parent
+	elseif kind == "Crystal" then
+		return hud.CrystalLabel.Parent
 	elseif kind == "Xp" then
 		return hud.XpBar
 	end
@@ -242,6 +249,8 @@ local function renderMeta()
 			ui.Daily:Open()
 		end
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
+		local first = QuestLogic.guideRows(meta.Quests)[1]
+		ui.LobbyHud:SetGuideArrow(not guideSeen and first ~= nil and not first.Claimed) -- a new player: point at the Guide
 	end
 	if NetClient.Last then
 		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
@@ -364,20 +373,44 @@ end
 -- A trigger re-arms only after the player leaves it (menus never pop open again while standing still).
 local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): the top landing of its stairs (it ends ~18 studs out); the Roll hologram teleports inside it (LobbyBeacons STAND_ROLL)
 local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
-local zoneArmed = { Roll = true, Play = true }
-local function watchZones()
+local TRAIT_LEAVE = 11 -- studs around the Trait NPC: inside Lobby.TRAIT_RADIUS opens Trait Reroll; it re-arms past this
+Lobby.TRAIT_RADIUS = 8
+local zoneArmed = { Roll = true, Play = true, Trait = true }
+local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
+local zoneAcc = 0
+-- Scene lookups cached; re-resolved when the instance is gone from the workspace.
+local zonePois, zoneStation, zoneNpcRoot, zoneFace
+local function alive(inst: Instance?): boolean
+	return inst ~= nil and inst:IsDescendantOf(workspace)
+end
+local function watchZones(dt: number)
+	zoneAcc += dt
+	if zoneAcc < ZONE_STEP then
+		return
+	end
+	zoneAcc %= ZONE_STEP
 	if ui and ui.Results then
 		syncHold()
 	end
-	local lobby = workspace:FindFirstChild("Lobby_v3")
-	local pois = lobby and lobby:FindFirstChild("Pois")
+	local phase = NetClient.Last and NetClient.Last.Phase
+	if phase ~= "Lobby" and phase ~= "Ended" then
+		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait = true, true, true -- in a match the player is far from every zone
+		return
+	end
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if not alive(zonePois) then
+		local lobby = workspace:FindFirstChild("Lobby_v3")
+		zonePois, zoneStation, zoneFace = lobby and lobby:FindFirstChild("Pois"), nil, nil
+	end
+	local pois = zonePois
 	if not (pois and root and ui and ui.Roll) then
 		return
 	end
-	local phase = NetClient.Last and NetClient.Last.Phase
-	local free = (phase == "Lobby" or phase == "Ended") and not anyMenuOpen() and not ui.Results:IsOpen()
-	local station = pois:FindFirstChild("RollingStation")
+	local free = not anyMenuOpen() and not ui.Results:IsOpen()
+	if not alive(zoneStation) then
+		zoneStation = pois:FindFirstChild("RollingStation")
+	end
+	local station = zoneStation
 	if station and station:IsA("Model") then
 		local d = root.Position - station:GetPivot().Position
 		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
@@ -389,7 +422,26 @@ local function watchZones()
 			return
 		end
 	end
-	local face = pois:FindFirstChild("PlayPortal_PortalBack", true)
+	if not alive(zoneNpcRoot) then
+		local npc = workspace:FindFirstChild("TraitNpc")
+		zoneNpcRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	end
+	local npcRoot = zoneNpcRoot
+	if npcRoot and npcRoot:IsA("BasePart") then
+		local d = root.Position - npcRoot.Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > TRAIT_LEAVE then
+			zoneArmed.Trait = true
+		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Trait and free then
+			zoneArmed.Trait = false
+			Lobby.OpenTrait()
+			return
+		end
+	end
+	if not alive(zoneFace) then
+		zoneFace = pois:FindFirstChild("PlayPortal_PortalBack", true)
+	end
+	local face = zoneFace
 	if face and face:IsA("BasePart") then
 		local l = face.CFrame:PointToObjectSpace(root.Position)
 		local inside = math.abs(l.X) <= PORTAL_BOX.X and math.abs(l.Y) <= PORTAL_BOX.Y and math.abs(l.Z) <= PORTAL_BOX.Z

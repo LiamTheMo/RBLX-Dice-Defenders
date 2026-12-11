@@ -7,6 +7,7 @@ local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
 local TraitDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TraitDefs"))
@@ -30,7 +31,7 @@ local REPLY = {
 	ComingSoon = "Trait rerolls are coming soon!",
 }
 
-local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5 } -- the grid lists the rarest dice first
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 } -- the grid lists the rarest dice first
 
 local Trait = {}
 Trait.__index = Trait
@@ -167,26 +168,37 @@ function Trait.new(parent, deps)
 		Size = UDim2.fromOffset(W, 40),
 		ZIndex = Z + 22,
 	}, 3)
-	local rowH = 38
+	local rowH = 50
+	local indexList = make("ScrollingFrame", {
+		Name = "List",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.fromOffset(W, H - 52 - 64),
+		CanvasSize = UDim2.fromOffset(0, #TraitDefs.List * (rowH + 4)),
+		ZIndex = Z + 22,
+	}, index)
+	Chrome.scrollBar(indexList)
 	for i, t in TraitDefs.List do
-		local y = 52 + (i - 1) * (rowH + 4)
+		local y = (i - 1) * (rowH + 4)
 		local color = Parts.RarityColor[t.Rarity] or Parts.RarityColor.Common
-		local function cell(text, x, w, align, c)
-			local l = Parts.text(index, {
+		local function cell(text, x, w, align, c, size)
+			local l = Parts.text(indexList, {
 				Text = text,
-				TextSize = 24,
+				TextSize = size or 24,
 				TextXAlignment = align,
 				TextColor3 = c,
 				Position = UDim2.fromOffset(x, y),
 				Size = UDim2.fromOffset(w, rowH),
 				ZIndex = Z + 22,
 			}, 2)
+			l.TextWrapped = true
 			return l
 		end
-		cell(t.Name, 30, 170, Enum.TextXAlignment.Left, color)
-		cell(t.Rarity, 200, 150, Enum.TextXAlignment.Left, color)
-		cell(TraitDefs.Describe(t), 350, 300, Enum.TextXAlignment.Left, Color3.new(1, 1, 1))
-		cell(string.format("%.1f%%", TraitDefs.Chance(t)), 650, 120, Enum.TextXAlignment.Right, Color3.new(1, 1, 1))
+		cell(t.Name, 30, 150, Enum.TextXAlignment.Left, color)
+		cell(t.Rarity, 180, 120, Enum.TextXAlignment.Left, color, 20)
+		cell(TraitDefs.Describe(t), 300, 380, Enum.TextXAlignment.Left, Color3.new(1, 1, 1), 19)
+		cell(string.format("%.2f%%", TraitDefs.Chance(t)), 690, 90, Enum.TextXAlignment.Right, Color3.new(1, 1, 1))
 	end
 	local back = Parts.button(index, {
 		Name = "Back",
@@ -239,16 +251,58 @@ function Trait.new(parent, deps)
 	end
 
 	local render
-	local function paintGrid(list)
-		grid:ClearAllChildren()
-		for i, d in list do
-			local x = ((i - 1) % COLS) * (CELL + GAP) + 12
-			local y = math.floor((i - 1) / COLS) * (CELL + GAP) + 12
+	local cells = {} -- die id -> { holder, cell, sig, stroke }
+	local buildThread: thread? = nil
+	local FIRST, BATCH = 24, 8 -- cells built at once, then cells per Heartbeat frame
+
+	local function cancelBuild()
+		if buildThread then
+			task.cancel(buildThread)
+			buildThread = nil
+		end
+	end
+
+	-- The Dice menu's selection: a thick white rounded box just outside the cell (Parts.Grid SelRim, same offsets and corner).
+	local function styleSelected(c, id)
+		local want = id == selected
+		if want and not c.stroke then
+			local sel = make("Frame", {
+				Name = "SelRim",
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(-9, -9),
+				Size = UDim2.fromOffset(CELL + 16, CELL + 16),
+				ZIndex = Z + 7, -- over the cell, under the Hit button
+			}, c.holder)
+			make("UICorner", { CornerRadius = UDim.new(0, 10) }, sel)
+			make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 5 }, sel)
+			c.stroke = sel
+		elseif not want and c.stroke then
+			c.stroke:Destroy()
+			c.stroke = nil
+		end
+	end
+
+	local function applySelection()
+		for id, c in cells do
+			styleSelected(c, id)
+		end
+	end
+
+	-- Builds the die's cell, or reuses it when Level/Trait are unchanged (only moves it if its slot changed).
+	local function placeCell(i, d)
+		local x = ((i - 1) % COLS) * (CELL + GAP) + 16
+		local y = math.floor((i - 1) / COLS) * (CELL + GAP) + 16
+		local sig = `{d.Level}|{d.Trait or ""}`
+		local c = cells[d.Id]
+		if c and c.sig ~= sig then
+			c.holder:Destroy()
+			c = nil
+		end
+		if not c then
 			local t = TraitDefs.ById[d.Trait or ""]
 			local holder = make("Frame", {
 				Name = "Die_" .. d.Id,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(x, y),
 				Size = UDim2.fromOffset(CELL, CELL),
 				ZIndex = Z + 2,
 			}, grid)
@@ -258,9 +312,6 @@ function Trait.new(parent, deps)
 				Text = `Lv. {d.Level}`,
 				Label = if t then t.Name else nil,
 			}, 0, 0, CELL, Z + 2, i)
-			if d.Id == selected then
-				make("UIStroke", { Color = Color3.fromRGB(255, 226, 120), Thickness = 4 }, cell)
-			end
 			local hit = make("TextButton", {
 				Name = "Hit",
 				BackgroundTransparency = 1,
@@ -268,20 +319,63 @@ function Trait.new(parent, deps)
 				Size = UDim2.fromScale(1, 1),
 				ZIndex = Z + 8,
 			}, holder)
+			local id = d.Id
 			hit.Activated:Connect(function()
-				selected = d.Id
-				render()
+				if selected == id then
+					return
+				end
+				selected = id
+				applySelection()
+				render(true)
 			end)
+			c = { holder = holder, cell = cell, sig = sig }
+			cells[d.Id] = c
 		end
-		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#list / COLS) * (CELL + GAP) + 24)
+		c.holder.Position = UDim2.fromOffset(x, y)
+		styleSelected(c, d.Id)
 	end
 
-	render = function()
+	local function paintGrid(list)
+		cancelBuild()
+		local present = {}
+		for _, d in list do
+			present[d.Id] = true
+		end
+		for id, c in cells do
+			if not present[id] then
+				c.holder:Destroy()
+				cells[id] = nil
+			end
+		end
+		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#list / COLS) * (CELL + GAP) + 32)
+		for i = 1, math.min(FIRST, #list) do
+			placeCell(i, list[i])
+		end
+		if #list > FIRST then
+			buildThread = task.spawn(function()
+				local i = FIRST + 1
+				while i <= #list do
+					RunService.Heartbeat:Wait()
+					for j = i, math.min(i + BATCH - 1, #list) do
+						placeCell(j, list[j])
+					end
+					i += BATCH
+				end
+				buildThread = nil
+			end)
+		end
+	end
+
+	-- detailOnly: skip the grid (a selection change only restyles cells and refreshes the detail pane)
+	render = function(detailOnly)
 		local list = dieList()
 		if selected == nil or entryOf(selected) == nil then
 			selected = if list[1] then list[1].Id else nil
+			detailOnly = false
 		end
-		paintGrid(list)
+		if not detailOnly then
+			paintGrid(list)
+		end
 		pickBox:ClearAllChildren()
 		local d = entryOf(selected)
 		if d then
@@ -358,11 +452,12 @@ function Trait.new(parent, deps)
 		end)
 	)
 	shell:OnClose(function()
+		cancelBuild()
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)
 	end)
 
-	self.Shell, self._conns = shell, conns
+	self.Shell, self._conns, self._cancelBuild = shell, conns, cancelBuild
 	self._open = function()
 		if shell:IsOpen() then
 			return
@@ -402,6 +497,7 @@ function Trait:IsOpen(): boolean
 end
 
 function Trait:Destroy()
+	self._cancelBuild()
 	for _, c in self._conns do
 		c:Disconnect()
 	end

@@ -219,13 +219,11 @@ function Chrome.scrollBar(scroll: ScrollingFrame, width: number?)
 		local win, canvas = scroll.AbsoluteWindowSize.Y, math.max(1, scroll.AbsoluteCanvasSize.Y)
 		local maxY = canvas - win
 		track.Visible = scroll.Visible and maxY > 1
-		local trackH = track.AbsoluteSize.Y
-		local thumbH = math.clamp(math.floor(trackH * win / canvas), 40, math.max(40, trackH))
-		thumb.Size = UDim2.fromOffset(w, thumbH)
-		thumb.Position = UDim2.fromOffset(
-			0,
-			math.floor((trackH - thumbH) * (if maxY > 0 then math.clamp(scroll.CanvasPosition.Y / maxY, 0, 1) else 0))
-		)
+		local trackH = math.max(1, track.AbsoluteSize.Y)
+		-- proportions, not pixels: the menu is UIScale-d, so pixel offsets measured from AbsoluteSize would land short of the end
+		local frac = math.clamp(win / canvas, math.min(1, 40 / trackH), 1) -- 40 px minimum thumb
+		thumb.Size = UDim2.new(0, w, frac, 0)
+		thumb.Position = UDim2.fromScale(0, (1 - frac) * (if maxY > 0 then math.clamp(scroll.CanvasPosition.Y / maxY, 0, 1) else 0))
 	end
 	place()
 	update()

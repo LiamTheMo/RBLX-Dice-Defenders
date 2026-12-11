@@ -28,7 +28,7 @@ function FirstRunHints.Pick(snap: any, state: any, now: number): (string?, strin
 	if (snap.Summons or 0) < SUMMONS_TO_TEACH then
 		return "Tap SUMMON to add dice to your board!", "Summon"
 	elseif (snap.Merges or 0) < 1 then
-		return "Drag a die onto a matching die to merge them. Every merge buffs ALL your dice!", nil
+		return "Drag a die onto a matching die to merge!", nil
 	end
 	if (snap.Wave or 0) >= 1 and not state.heartsDone then
 		state.waveAt = state.waveAt or now
@@ -48,6 +48,7 @@ function FirstRunHints.Start()
 		ResetOnSpawn = false,
 		DisplayOrder = 8,
 		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, -- same space as the Hud, so its AbsolutePosition targets line up
 		Enabled = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	local card = Chrome.panel(gui, {
@@ -57,8 +58,13 @@ function FirstRunHints.Start()
 		Radius = 14,
 		ZIndex = 4,
 	})
-	local text =
-		Parts.text(card, { Size = UDim2.new(1, -24, 1, -8), Position = UDim2.fromOffset(12, 4), TextSize = 24 })
+	local text = Parts.text(card, {
+		Size = UDim2.new(1, -24, 1, -8),
+		Position = UDim2.fromOffset(12, 4),
+		TextSize = 24,
+		TextWrapped = true, -- long hints take two lines instead of being cut off
+		TextTruncate = Enum.TextTruncate.None,
+	})
 	local arrow = UiKit.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Font = Enum.Font.FredokaOne,
@@ -74,21 +80,87 @@ function FirstRunHints.Start()
 
 	local state = {}
 	local current: string?, targetName: string? = nil, nil
+	local cTarget: GuiObject?, cGeo: GuiObject?, cTop: Instance? = nil, nil, nil
+	local resolvedName: string?, resolvedAt, hotAt = nil, 0, 0
+	local hotArt: { GuiObject } = {}
 	local function place()
-		local target = if targetName then Players.LocalPlayer.PlayerGui:FindFirstChild("Hud") else nil
-		target = if target and targetName then target:FindFirstChild(targetName, true) else nil
+		local phone = gui.AbsoluteSize.Y < 500 -- small screens: a smaller card and arrow
+		local cw, ch = if phone then 230 else 440, if phone then 30 else 56
+		card.Size = UDim2.fromOffset(cw, ch)
+		text.TextSize = if phone then 12 else 22
+		arrow.Size = UDim2.fromOffset(32, 32)
+		arrow.TextSize = if phone then 28 else 40
+		-- AbsolutePosition is in screen space; Position on our cards is relative to this gui
+		local off = -gui.AbsolutePosition
+		local now = os.clock()
+		-- Hud lookups are cached; re-resolved on State, a name change, a lost instance, or every 0.25 s
+		if resolvedName ~= targetName or (cTarget and cTarget.Parent == nil) or now - resolvedAt >= 0.25 then
+			resolvedAt, resolvedName = now, targetName
+			local hudRoot = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
+			cTarget = if hudRoot and targetName then hudRoot:FindFirstChild(targetName, true) else nil
+			cGeo = if cTarget then cTarget:FindFirstChild("Face", true) or cTarget else nil
+			cTop = if cTarget then cTarget:FindFirstAncestor("Top") else nil
+		end
+		local target = cTarget
 		if target and onScreen(target) then
-			local p, s = target.AbsolutePosition, target.AbsoluteSize
+			local geo = cGeo or target -- the drawn face, not the taller hit box
+			local p, s = geo.AbsolutePosition + off, geo.AbsoluteSize
 			local bob = math.sin(os.clock() * 6) * 6
+			local cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 8))
 			arrow.Visible = true
-			arrow.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y - 4 + bob)
-			card.Position = UDim2.fromOffset(
-				math.clamp(p.X + s.X / 2, 220, math.max(220, gui.AbsoluteSize.X - 220)),
-				math.max(80, p.Y - 60)
-			)
+			if p.Y < gui.AbsoluteSize.Y * 0.35 then -- a target at the top (the hearts): the card goes under it, never over it
+				-- compact so it doesn't cover the top HUD / lane below the hearts
+				cw = if phone then 200 else 280
+				card.Size = UDim2.fromOffset(cw, if phone then 28 else 38)
+				text.TextSize = if phone then 12 else 16
+				cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 8))
+				-- clear the whole top HUD (bar + wave track), not just the hearts frame
+				local topHud = cTop
+				local below = if topHud then topHud.AbsolutePosition.Y + off.Y + topHud.AbsoluteSize.Y else p.Y + s.Y
+				arrow.Text, arrow.AnchorPoint = "\u{25B2}", Vector2.new(0.5, 0)
+				arrow.Position = UDim2.fromOffset(p.X + s.X / 2, below + 2 - bob)
+				card.AnchorPoint = Vector2.new(0.5, 0)
+				card.Position = UDim2.fromOffset(cx, below + 2 + arrow.AbsoluteSize.Y)
+			else
+				arrow.Text, arrow.AnchorPoint = "\u{25BC}", Vector2.new(0.5, 1)
+				arrow.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y - 4 + bob)
+				card.AnchorPoint = Vector2.new(0.5, 1)
+				card.Position = UDim2.fromOffset(cx, math.max(80, p.Y - 4 - arrow.AbsoluteSize.Y))
+			end
 		else
 			arrow.Visible = false
-			card.Position = UDim2.fromScale(0.5, 0.78)
+			card.AnchorPoint = Vector2.new(0.5, 1)
+			local bottom = gui.AbsoluteSize.Y * 0.78
+			-- right above the hotbar (dice slots / SUMMON, whichever sits higher)
+			if now - hotAt >= 0.25 then -- the Hud scan is cached; only the cheap Y reads below run per frame
+				hotAt = now
+				table.clear(hotArt)
+				local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
+				if hud then
+					-- the drawn art, not the hit boxes (those are taller than what you see)
+					for _, o in hud:GetDescendants() do
+						if
+							o:IsA("GuiObject")
+							and (
+								(o.Name == "Face" and o.Parent and o.Parent.Name == "Summon")
+								or (o.Name == "Art" and o.Parent and string.sub(o.Parent.Name, 1, 8) == "PowerUp_")
+							)
+						then
+							table.insert(hotArt, o)
+						end
+					end
+				end
+			end
+			local top = math.huge
+			for _, o in hotArt do
+				if o.Parent and onScreen(o) then
+					top = math.min(top, o.AbsolutePosition.Y + off.Y)
+				end
+			end
+			if top < math.huge then
+				bottom = top - 6
+			end
+			card.Position = UDim2.fromOffset(gui.AbsoluteSize.X / 2, bottom)
 		end
 	end
 	local function refresh()
@@ -102,7 +174,10 @@ function FirstRunHints.Start()
 		targetName = name
 		gui.Enabled = msg ~= nil
 	end
-	NetClient.State:Connect(refresh)
+	NetClient.State:Connect(function()
+		refresh()
+		resolvedAt, hotAt = 0, 0 -- re-resolve the cached Hud targets on the next place()
+	end)
 	RunService.RenderStepped:Connect(function()
 		refresh() -- the hearts hint is timed
 		if gui.Enabled then

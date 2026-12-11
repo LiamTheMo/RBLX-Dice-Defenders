@@ -5,6 +5,11 @@
 
 return {
 	HeroArt = { Image = "rbxassetid://71718026882001", Size = Vector2.new(512, 512), Ink = Rect.new(0, 0, 512, 512) }, -- StarterPack.png
+	MythArt = {
+		Image = "rbxassetid://71920881254429",
+		Size = Vector2.new(1254, 1254),
+		Ink = Rect.new(0, 0, 1254, 1254),
+	}, -- MythicBundle.png (Assets/UI/icons/shop, group 33284082)
 	GemBag = { Image = "rbxassetid://74905164109034", Size = Vector2.new(178, 189), Ink = Rect.new(0, 0, 178, 189) }, -- Shop_GemBag.png
 	ChestOpenGems = {
 		Image = "rbxassetid://135207190790007",

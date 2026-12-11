@@ -4,6 +4,7 @@
 -- hud:SetDeck(ids), hud:SetBagMode(on, menu), hud:GetBagInsets().
 
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -77,6 +78,68 @@ local XP_W, XP_H, XP_GAP = 500, 12, 8 -- about the hotbar width; thin, as in the
 
 local LobbyHud = {}
 LobbyHud.__index = LobbyHud
+
+-- One Heartbeat for every looping HUD effect (it used to be a dozen). `always` runs each frame (number scrollers: display state must
+-- keep stepping); `fast` runs each frame and `slow` ~20 Hz, both only while the HUD is on screen (not hidden by a menu, not in a match).
+local SLOW_STEP = 1 / 20
+local always, fast, slow = {}, {}, {}
+local hudGui: Frame? -- set by build
+local beatConn: RBXScriptConnection?
+local slowAcc = 0
+
+local function hudShown(): boolean
+	local h = hudGui
+	if not (h and h.Visible) then
+		return false
+	end
+	local p = h.Parent
+	return p ~= nil and (not p:IsA("GuiObject") or p.Visible)
+end
+
+local function beat(dt: number)
+	local now = os.clock()
+	for _, fn in always do
+		fn(dt, now)
+	end
+	if not hudShown() then
+		return
+	end
+	for _, fn in fast do
+		fn(dt, now)
+	end
+	slowAcc += dt
+	if slowAcc >= SLOW_STEP then
+		slowAcc %= SLOW_STEP
+		for _, fn in slow do
+			fn(now)
+		end
+	end
+end
+
+local function register(list, fn)
+	table.insert(list, fn)
+	if not beatConn then
+		beatConn = RunService.Heartbeat:Connect(beat)
+	end
+end
+
+-- The Shop icon's diagonal rainbow: 64 phases built on first use and reused (no per-frame ColorSequence).
+local SWEEP_PHASES = 64
+local sweepCache = {}
+local function sweepColors(now: number): ColorSequence
+	local i = math.floor(((now * 0.35) % 1) * SWEEP_PHASES)
+	local cs = sweepCache[i]
+	if not cs then
+		local phase, keys = i / SWEEP_PHASES, table.create(9)
+		for k = 1, 9 do
+			local t = (k - 1) / 8
+			keys[k] = ColorSequenceKeypoint.new(t, Color3.fromHSV((t - phase) % 1, 0.7, 1))
+		end
+		cs = ColorSequence.new(keys)
+		sweepCache[i] = cs
+	end
+	return cs
+end
 
 -- 2450 -> "2,450"; from 10,000,000 up 12.3M / 1.2B (decimal drops when 0, rounded down).
 local function formatGold(value: number?): string
@@ -168,8 +231,8 @@ local function cell(parent, o)
 	make("UIStroke", { Color = STROKE, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rim)
 	if o.Name == "Shop" then
 		local spin = make("UIGradient", { Color = RAINBOW }, rim)
-		RunService.Heartbeat:Connect(function() -- the colours snake around the border
-			spin.Rotation = (os.clock() * 120) % 360
+		register(slow, function(now) -- the colours snake around the border
+			spin.Rotation = (now * 120) % 360
 		end)
 	else
 		local pal = RarityCell.palette(hue)
@@ -214,13 +277,9 @@ local function cell(parent, o)
 		lifted = icon
 		if o.Name == "Shop" then -- rainbow that runs diagonally, top left to bottom right
 			local sweep = make("UIGradient", { Rotation = 45 }, icon)
-			RunService.Heartbeat:Connect(function()
-				local phase, keys = (os.clock() * 0.35) % 1, table.create(9)
-				for k = 1, 9 do
-					local t = (k - 1) / 8
-					keys[k] = ColorSequenceKeypoint.new(t, Color3.fromHSV((t - phase) % 1, 0.7, 1))
-				end
-				sweep.Color = ColorSequence.new(keys)
+			sweep.Color = sweepColors(os.clock())
+			register(slow, function(now)
+				sweep.Color = sweepColors(now)
 			end)
 		end
 	else -- placeholder: a soft rounded square in the rim colour with the first letter
@@ -351,6 +410,7 @@ function LobbyHud.build(parent, cb)
 
 	local hud = make("Frame", { Name = "Hud", BackgroundTransparency = 1 }, parent)
 	self.Hud = hud
+	hudGui = hud
 	local uiScale = make("UIScale", {}, hud)
 	self.UiScale = uiScale
 	local function rescale()
@@ -459,10 +519,14 @@ function LobbyHud.build(parent, cb)
 		Padding = UDim.new(0, 10),
 	}, bar)
 	local barScale = make("UIScale", {}, bar)
-	local function fitBar() -- phones shrink the whole HUD; keep the bar's buttons near Roblox's own ~44 px touch size
-		barScale.Scale = math.clamp(44 / (BAR_H * uiScale.Scale), 1, 2)
+	local function fitBar() -- Roblox's top bar is 58 px at 1x: buttons 44 px tall, 12 px down and 12 px in from the edge, all scaling together
+		local inset = GuiService.TopbarInset.Height
+		local k = (if inset > 0 then inset else 58) / 58 -- Roblox's own scale on this screen
+		barScale.Scale = math.clamp(44 * k / (BAR_H * uiScale.Scale), 0.3, 2)
+		bar.Position = UDim2.new(1, -12 * k / uiScale.Scale, 0, 34 * k / uiScale.Scale)
 	end
 	uiScale:GetPropertyChangedSignal("Scale"):Connect(fitBar)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fitBar)
 	fitBar()
 	local function capsule(class, name, order)
 		local c = make(class, {
@@ -637,12 +701,12 @@ function LobbyHud.build(parent, cb)
 			}
 		end
 		local PERIOD, SWELL = 2.2, 0.6 -- one beat; the swell (marker up and back down, rings out and faded) takes this share of it
-		RunService.Heartbeat:Connect(function()
+		register(fast, function(_, now)
 			if not badge.Visible then
 				return
 			end
-			local beat = (os.clock() / PERIOD) % 1
-			local swell = math.min(1, beat / SWELL) -- 0 -> 1 across the swell, then rest
+			local into = (now / PERIOD) % 1
+			local swell = math.min(1, into / SWELL) -- 0 -> 1 across the swell, then rest
 			grow.Scale = 1 + 0.18 * math.sin(math.pi * swell) -- big, then small again
 			for k, r in rings do
 				local delay = (k - 1) * 0.45
@@ -655,6 +719,27 @@ function LobbyHud.build(parent, cb)
 	end
 	self.QuestBadge = makeBadge(quests)
 	self.GuideBadge = makeBadge(buttons.Guide)
+	-- New players: a bobbing arrow beside the Guide tile, pointing at it, until the Guide menu has been opened once.
+	local arrow = make("TextLabel", {
+		Name = "GuideArrow",
+		BackgroundTransparency = 1,
+		Font = Enum.Font.FredokaOne,
+		Text = "\u{25C0}",
+		TextSize = 44,
+		TextColor3 = Color3.fromRGB(255, 205, 70),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, 6, 0.5, 0),
+		Size = UDim2.fromOffset(44, 44),
+		Visible = false,
+		ZIndex = 30,
+	}, buttons.Guide)
+	make("UIStroke", { Color = Color3.fromRGB(58, 30, 23), Thickness = 3 }, arrow)
+	register(fast, function(_, now)
+		if arrow.Visible then
+			arrow.Position = UDim2.new(1, 6 + math.abs(math.sin(now * 4)) * 10, 0.5, 0)
+		end
+	end)
+	self.GuideArrow = arrow
 	self.DailyBadge = makeBadge(buttons.Daily, true)
 
 	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
@@ -775,8 +860,8 @@ function LobbyHud.build(parent, cb)
 	self.GoldLabel.Text = formatGold(0)
 	-- The numbers scroll to the server value (RewardFx drives the climb while icons fly in; spending drops fast).
 	-- Hotbar stripes: every filled cell's gradients slide one stripe per 1.3 s (cols set by SetDeck).
-	RunService.Heartbeat:Connect(function()
-		local t = os.clock() / RarityCell.Period
+	register(slow, function(now)
+		local t = now / RarityCell.Period
 		for _, fx in self.SlotFx or {} do
 			if fx.Tint.Visible and fx.Fill then
 				fx.Gradient.Color = RarityCell.stripes(fx.Fill[1], fx.Fill[2], t + fx.Phase)
@@ -786,9 +871,9 @@ function LobbyHud.build(parent, cb)
 	end)
 	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Crystal = Scroller.new(), Xp = Scroller.new(0.002) }
 	self._lastShown = {}
-	RunService.Heartbeat:Connect(function(dt)
-		local now = os.clock()
-		for kind, label in { Coin = self.GoldLabel, Gem = self.GemLabel, Crystal = self.CrystalLabel } do
+	local numberLabels = { Coin = self.GoldLabel, Gem = self.GemLabel, Crystal = self.CrystalLabel } -- hoisted: no per-frame table
+	register(always, function(dt, now)
+		for kind, label in numberLabels do
 			local value = self.Scrollers[kind]:Step(dt, now)
 			if value then
 				local n = math.floor(value + 0.5)
@@ -1178,6 +1263,10 @@ function LobbyHud:SetDailyBadge(on: boolean)
 end
 
 -- The red "!" on the Guide tile: shown while a guide step's reward is waiting to be claimed.
+function LobbyHud:SetGuideArrow(on: boolean)
+	self.GuideArrow.Visible = on
+end
+
 function LobbyHud:SetGuideBadge(on: boolean)
 	self.GuideBadge.Visible = on
 end

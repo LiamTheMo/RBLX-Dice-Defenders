@@ -13,7 +13,7 @@ export type Section = { Kind: string, Heading: string, Items: { any }? }
 -- Product art per offer (View ART keys); an offer not listed shows the gem bag.
 local ART = {
 	Starter = "HeroArt",
-	MythBundle = "Chest",
+	MythBundle = "MythArt",
 	Gems400 = "Gem",
 	Gems1200 = "BundleGemGroup",
 	Gems3500 = "BundleGemPouch",
@@ -299,9 +299,57 @@ local function amountOf(offer: any, kind: string): number
 	return n
 end
 
+-- Robux per unit of a currency at its best (largest-pack) rate, or of one tablet at its shop price.
+local function unitRobux(data: any, kind: string): number
+	local best = 0
+	for _, o in data.Offers do
+		local n = amountOf(o, kind)
+		if o.Tab == VALUE_TABS[kind] and o.Currency == "Robux" and o.Price > 0 and n > 0 then
+			best = math.max(best, n / o.Price)
+		end
+	end
+	return if best > 0 then 1 / best else 0
+end
+local function tabletRobux(data: any, rarity: string): number
+	for _, o in data.Offers do
+		for _, line in o.Rewards do
+			if
+				o.Tab == "Tablets"
+				and line.Kind == "Item"
+				and line.Id == "Tablet" .. rarity
+				and o.Currency == "Robux"
+			then
+				return o.Price / line.Amount
+			end
+		end
+	end
+	return 0
+end
+
+-- A bundle (several reward lines): everything in it priced at the shop's own rates (currencies at the best pack rate,
+-- tablets and the random die at the tablet price) against the bundle's price.
+local function bundleTag(offer: any, data: any): string?
+	local worth = 0
+	for _, line in offer.Rewards do
+		if VALUE_TABS[line.Kind] then
+			worth += line.Amount * unitRobux(data, line.Kind)
+		elseif line.Kind == "Item" and type(line.Id) == "string" and string.sub(line.Id, 1, 6) == "Tablet" then
+			worth += line.Amount * tabletRobux(data, string.sub(line.Id, 7))
+		end
+	end
+	if offer.RandomDie then
+		worth += tabletRobux(data, offer.RandomDie)
+	end
+	local pct = math.floor(worth / offer.Price * 100 - 100 + 0.5)
+	return if pct >= 5 then `+{pct}% VALUE` else nil
+end
+
 function ShopLogic.valueTag(offer: any, data: any): string?
 	if offer.Currency ~= "Robux" or offer.Price <= 0 then
 		return nil
+	end
+	if #offer.Rewards > 1 then
+		return bundleTag(offer, data)
 	end
 	local kind
 	for _, k in { "Gems", "TraitCrystals", "Gold" } do -- a bundle with Gems is rated by its Gems
@@ -339,7 +387,8 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 	local art, pile = ART[offer.Id] or "GemBag", nil
 	for _, line in offer.Rewards do -- a tablet offer shows its tablet; a pack of several is a pile
 		if
-			ART[offer.Id] == nil
+			ART[offer.Id] ~= "HeroArt"
+			and ART[offer.Id] ~= "MythArt"
 			and line.Kind == "Item"
 			and type(line.Id) == "string"
 			and string.sub(line.Id, 1, 6) == "Tablet"

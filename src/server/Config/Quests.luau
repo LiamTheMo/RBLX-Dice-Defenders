@@ -15,13 +15,22 @@ end
 
 local List = table.freeze({
 	quest({
+		Id = "G3",
+		Name = "Start a Game",
+		Desc = "Play a run",
+		Goal = 1,
+		Stat = "RunsPlayed",
+		Guide = true,
+		Reward = { Gold = 300, Gems = 50 },
+	}),
+	quest({
 		Id = "G2",
 		Name = "Daily Reward",
 		Desc = "Claim your Daily reward",
 		Goal = 1,
 		Stat = "DailyClaimed",
 		Guide = true,
-		Reward = { Gold = 300, Gems = 50 },
+		Reward = { Gold = 400, Gems = 100 },
 	}),
 	quest({
 		Id = "S1",
@@ -31,24 +40,6 @@ local List = table.freeze({
 		Stat = "Rolls",
 		Guide = true,
 		Reward = { Gold = 500, Gems = 100 },
-	}),
-	quest({
-		Id = "G3",
-		Name = "Start a Game",
-		Desc = "Play a run",
-		Goal = 1,
-		Stat = "RunsPlayed",
-		Guide = true,
-		Reward = { Gold = 300, Gems = 100 },
-	}),
-	quest({
-		Id = "G4",
-		Name = "Clear Wave 5",
-		Desc = "Reach wave 5 in a run",
-		Goal = 5,
-		Stat = "BestWave",
-		Guide = true,
-		Reward = { Gold = 400, Gems = 100 },
 	}),
 	quest({
 		Id = "G5",
@@ -108,7 +99,7 @@ local List = table.freeze({
 		Id = "GF",
 		Name = "Guidebook Complete",
 		Desc = "Claim every Guidebook step",
-		Goal = 10,
+		Goal = 9,
 		Stat = "GuideClaimed",
 		GuideFinal = true,
 		Reward = { Gold = 5000, Gems = 1000, TraitCrystals = 10, RandomDie = "Legendary" },

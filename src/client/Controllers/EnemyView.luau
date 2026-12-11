@@ -440,7 +440,10 @@ local function onFrame(dt: number)
 			end
 		end
 		-- a rig's invisible box keeps its full size (health bar, hit point); only a cube grows from the ground
-		e.part.Position = p + Vector3.new(0, e.lift * (if e.rig then 1 else e.scale), 0)
+		local target = Vector3.new(p.X, p.Y + e.lift * (if e.rig then 1 else e.scale), p.Z)
+		if e.part.Position ~= target then
+			e.part.Position = target
+		end
 		if e.rig then
 			local ahead = Layout.PositionAt(dist + 1, e.seat, e.playerCount)
 			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
@@ -457,13 +460,12 @@ local function onFrame(dt: number)
 			t.part.Parent = nil
 		end
 	end
-	local reducedMotion = SettingsLogic.get("reducedMotion")
-	Projectiles.Step(dt, reducedMotion)
-	LegendaryFx.Step(dt, reducedMotion)
-	RarityEffects.StepStatus(now, reducedMotion)
-	DamageText.Step(dt, reducedMotion)
+	Projectiles.Step(dt, still)
+	LegendaryFx.Step(dt, still)
+	RarityEffects.StepStatus(now, still)
+	DamageText.Step(dt, still)
 	if chronoCells then
-		RarityEffects.StepChrono(reducedMotion)
+		RarityEffects.StepChrono(still)
 	end
 end
 

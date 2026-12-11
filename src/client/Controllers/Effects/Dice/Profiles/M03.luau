@@ -239,28 +239,6 @@ local function lockBody(
 	return em(id, role, "M03_Padlock2", tier, at, dur, s, FACER, "backOut", "linearOut", t)
 end
 
-local function lockArc(
-	id: string,
-	role: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.4 * s,
-		alpha_keys = SOFT(0.15, 0.25, 0.4),
-		neon = true,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, role, "RingThin", tier, at, dur, s, { LILAC, LILAC, PURPLE }, "backOut", "linearOut", t)
-end
-
 -- Crown glyph: a square band under a small fan of Spike tines (not a star, not a ring).
 local function crownBand(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
 	local t: { [string]: any } = {

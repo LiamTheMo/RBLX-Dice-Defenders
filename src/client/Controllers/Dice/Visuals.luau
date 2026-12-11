@@ -24,6 +24,7 @@ local MODEL_WAIT = 60 -- seconds Warm waits for the model folder and each model 
 -- a bare body first and the design a beat later. Every model is preloaded once and swaps in only when it is ready.
 local ready = {} -- model -> true once its meshes and textures are in memory
 local warmed = {} -- typeId -> true
+local meshParts: { [Instance]: { MeshPart } } = setmetatable({}, { __mode = "k" }) :: any -- template model -> its MeshParts, in GetDescendants order
 
 function Visuals.Warm(typeId: string)
 	if warmed[typeId] then
@@ -81,13 +82,21 @@ local function applyModel(anchor: BasePart, target: Instance, model: Model, type
 	if owner and ownerScale ~= 1 then
 		owner:ScaleTo(1)
 	end
-	for _, part in model:GetDescendants() do
-		if part:IsA("MeshPart") then
-			local mesh = part:Clone()
-			mesh.Size = part.Size * scale
-			mesh.CFrame = anchor.CFrame * CFrame.new(part.Position * scale)
-			mesh.Parent = target
+	local meshes = meshParts[model]
+	if meshes == nil then
+		meshes = {}
+		for _, part in model:GetDescendants() do
+			if part:IsA("MeshPart") then
+				table.insert(meshes, part)
+			end
 		end
+		meshParts[model] = meshes
+	end
+	for _, part in meshes do
+		local mesh = part:Clone()
+		mesh.Size = part.Size * scale
+		mesh.CFrame = anchor.CFrame * CFrame.new(part.Position * scale)
+		mesh.Parent = target
 	end
 	if owner and ownerScale ~= 1 then
 		owner:ScaleTo(ownerScale)

@@ -200,5 +200,9 @@ test("Canonical tables stay within Roblox limits", function()
 		n += 1
 	end
 	expect(n <= 10, "at most 10 currencies")
-	expect(Analytics.Funnels == nil and Analytics.Funnel == nil, "no recurring funnels exist")
+	expect(Analytics.Funnels == nil, "funnels are called by name, there is no registry to outgrow")
+	expect(
+		#Analytics.Onboard == 0 and Analytics.Onboard.RunFinished == 6,
+		"onboarding steps are named constants, append-only"
+	)
 end)

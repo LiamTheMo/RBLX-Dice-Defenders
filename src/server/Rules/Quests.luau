@@ -15,6 +15,12 @@ local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
 local Shop = require(script.Parent.Shop)
 local Validate = require(script.Parent.Validate)
+local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
+
+-- The Guide step that needs a reroll waits while rerolls are closed: unclaimable, and the rest of the Guide goes on without it.
+local function soon(id: string): boolean
+	return id == TraitDefs.GuideStep and not TraitDefs.RerollOpen
+end
 
 local Quests = {}
 
@@ -82,8 +88,8 @@ local Derived = {
 	end,
 	GuideClaimed = function(profile) -- Guide steps claimed (the completion reward waits for all of them)
 		local n = 0
-		for id in profile.Claimed do
-			if Config.ById[id].Guide then
+		for _, q in Config.List do
+			if q.Guide and (profile.Claimed[q.Id] == true or soon(q.Id)) then -- a waiting step counts, or nobody could finish
 				n += 1
 			end
 		end
@@ -198,11 +204,14 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	if progress < quest.Goal then
 		return false, "NotComplete"
 	end
+	if soon(quest.Id) then
+		return false, "ComingSoon"
+	end
 	if quest.Guide then -- Guide steps pay in order: progress counts early, the reward waits for the steps before it
 		for _, other in Config.List do
 			if other == quest then
 				break
-			elseif other.Guide and profile.Claimed[other.Id] ~= true then
+			elseif other.Guide and profile.Claimed[other.Id] ~= true and not soon(other.Id) then
 				return false, "Locked"
 			end
 		end

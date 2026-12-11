@@ -11,6 +11,7 @@ local Sprites = require(script.Parent.BagSprites)
 local Chrome = require(script.Parent.Chrome)
 local RarityCell = require(script.Parent.Parent.RarityCell)
 local Shared = require(script.Parent.Parent.SharedSprites)
+local LazyFill = require(script.Parent.Parent.LazyFill)
 
 local make = UiKit.make
 local FONT = Enum.Font.FredokaOne
@@ -919,6 +920,27 @@ function Parts.Grid(parent)
 		return if compactNow then small else full
 	end
 
+	-- What each built card was drawn from, so a refresh rebuilds only the cards whose item changed (patching).
+	local cardKey: { [Instance]: string } = setmetatable({}, { __mode = "k" })
+	local function itemKey(it): string
+		return table.concat({
+			it.Id,
+			tostring(it.Rarity),
+			tostring(it.TopTag),
+			tostring(it.TopTagStyle),
+			tostring(it.Icon),
+			tostring(it.Tint),
+			tostring(it.Locked),
+			tostring(it.Name),
+			tostring(it.Equipped),
+			tostring(it.SubTag),
+			tostring(it.Footer),
+			tostring(it.Count),
+			tostring(it.CornerBadge),
+			tostring(it.Level), -- the "Lvl N" tag
+		}, "\1")
+	end
+
 	local function buildCard(item, order)
 		local w, h = cardW + cellM, cardH + cellM
 		local sc = math.clamp(cardW / 140, 0.72, 1)
@@ -1173,6 +1195,7 @@ function Parts.Grid(parent)
 			end
 		end)
 		cards[item.Id] = card
+		cardKey[card] = itemKey(item)
 	end
 
 	-- Everything a card draws, so a changed die level / equip / count rebuilds and an unrelated field (gold, stats) does not.
@@ -1181,32 +1204,21 @@ function Parts.Grid(parent)
 	-- (that rebuild was the hitch on a tab switch). Oldest dropped past CACHE_MAX.
 	local cache, cacheOrder = {}, {}
 	local CACHE_MAX = 4
+	local function layoutKey(): string
+		return table.concat(
+			{ kind, tostring(tinted), tostring(cosCard), tostring(fallback), tostring(compactNow), cardW, cardH },
+			"\2"
+		)
+	end
 	local function gridKey(): string
-		local parts =
-			{ kind, tostring(tinted), tostring(cosCard), tostring(fallback), tostring(compactNow), cardW, cardH }
+		local parts = { layoutKey() }
 		for _, it in items do
-			table.insert(
-				parts,
-				table.concat({
-					it.Id,
-					tostring(it.Rarity),
-					tostring(it.TopTag),
-					tostring(it.TopTagStyle),
-					tostring(it.Icon),
-					tostring(it.Tint),
-					tostring(it.Locked),
-					tostring(it.Name),
-					tostring(it.Equipped),
-					tostring(it.SubTag),
-					tostring(it.Footer),
-					tostring(it.Count),
-					tostring(it.CornerBadge),
-					tostring(it.Level), -- the "Lvl N" tag
-				}, "\1")
-			)
+			table.insert(parts, itemKey(it))
 		end
 		return table.concat(parts, "\2")
 	end
+	local fill -- LazyFill handle while the cards of the current set are still being built
+	local builtLayout
 	local function rebuild()
 		local g = GRIDS[kind]
 		local compact = parent:GetAttribute("Compact") == true and not cellLook(kind) -- phones draw the Dice-tab cells too
@@ -1290,7 +1302,27 @@ function Parts.Grid(parent)
 		updateFade()
 		local key = gridKey()
 		if builtKey ~= key then
-			if builtKey ~= nil then -- park the current set (not destroyed) and bring back the one for `key` if there is one
+			local lk = layoutKey()
+			local partial = fill ~= nil and not fill:IsDone()
+			if fill then
+				fill:Cancel()
+				fill = nil
+			end
+			local hit = cache[key]
+			local patch = hit == nil and builtKey ~= nil and builtLayout == lk
+			if patch then -- same look, other items (a die levelled, a search): keep the cards that still match, rebuild the rest
+				local byId = {}
+				for _, it in items do
+					byId[it.Id] = it
+				end
+				for id, c in cards do
+					local it = byId[id]
+					if not it or cardKey[c] ~= itemKey(it) then
+						c:Destroy()
+						cards[id] = nil
+					end
+				end
+			elseif builtKey ~= nil and not partial then -- park the current set (not destroyed) for a switch back
 				for _, c in cards do
 					c.Parent = nil
 				end
@@ -1303,12 +1335,13 @@ function Parts.Grid(parent)
 					end
 					cache[old] = nil
 				end
-			else
+				cards = {}
+			else -- nothing to keep, or a half-built set that must never be parked
 				for _, c in cards do
 					c:Destroy()
 				end
+				cards = {}
 			end
-			local hit = cache[key]
 			if hit then
 				cache[key] = nil
 				table.remove(cacheOrder, table.find(cacheOrder, key))
@@ -1317,12 +1350,39 @@ function Parts.Grid(parent)
 					c.Parent = scroll
 				end
 			else
-				cards = {}
+				local todo = {}
 				for i, item in items do
-					buildCard(item, i)
+					local c = cards[item.Id]
+					if c then
+						c.LayoutOrder = i
+					else
+						table.insert(todo, { item = item, order = i })
+					end
+				end
+				if #todo > 0 then
+					-- first screenful now (near the scroll offset), the rest in 4 ms slices; invisible stand-ins hold the layout
+					local f
+					f = LazyFill.run(scroll, todo, function(e)
+						buildCard(e.item, e.order)
+					end, {
+						sync = cols * (math.ceil(visibleH / pitch) + 1),
+						placeholder = function(e)
+							return make(
+								"Frame",
+								{ Name = "Slot", BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = e.order }
+							)
+						end,
+						onDone = function()
+							if fill == f then
+								fill = nil
+							end
+						end,
+					})
+					fill = if f:IsDone() then nil else f
 				end
 			end
 		end
+		builtLayout = layoutKey()
 		builtKey = key
 		empty.Text = emptyText
 		empty.Visible = #items == 0
@@ -1433,6 +1493,10 @@ function Parts.Grid(parent)
 	end
 	function api:Destroy()
 		api:SetPickTargets(nil)
+		if fill then
+			fill:Cancel()
+			fill = nil
+		end
 		for _, set in cache do
 			for _, c in set do
 				c:Destroy()

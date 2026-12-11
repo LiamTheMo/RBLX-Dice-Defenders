@@ -81,13 +81,14 @@ test("days: the Catalog calendar maps onto the view's reward kinds and fits the 
 		Die = true,
 		RandomDie = true,
 		Crystals = true,
+		TraitCrystals = true,
 		RollPotion = true,
 		TabletPotion = true,
 	}
 	for i, day in days do
 		expectEq(day.Day, i, "order " .. i)
 		expectEq(#day.Rewards, #catalogDays[i].Rewards, "nothing dropped " .. i)
-		expect(#day.Rewards <= 4, "fits the card's cells " .. i)
+		expect(#day.Rewards <= (if i <= 4 then 4 else 6), "fits the card's cells " .. i) -- Days 1-4 hold 4, Days 5-7 hold 6
 		for _, r in day.Rewards do
 			expect(viewKinds[r.Kind], "view kind " .. i .. " " .. tostring(r.Kind))
 			expect(r.Amount > 0, "amount " .. i)

@@ -39,6 +39,7 @@ local Formulas = require(script.Parent.Parent.Rules.Formulas)
 local Match = require(script.Parent.Parent.Rules.Match)
 local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
 local Quests = require(script.Parent.Parent.Rules.Quests)
+local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local Settings = require(script.Parent.Parent.Rules.Settings)
@@ -627,6 +628,7 @@ local function settle(room, skipPlayer: Player?)
 			if ok then
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
+				Analytics.Onboarding(player, Analytics.Onboard.RunFinished)
 				BadgeService.Run(player, match.wavesCompleted)
 				local won = if loot.runId == match.runId then loot.dice[player] else nil
 				if won and next(won) then
@@ -694,6 +696,7 @@ local function onLoaded(player: Player)
 		owner = player
 	end
 	pushAll()
+	Analytics.Onboarding(player, Analytics.Onboard.Joined)
 	Net.Fire("Catalog", player, catalog) -- before the first Meta, which refers to its ids
 	pushMeta(player)
 end
@@ -792,6 +795,9 @@ local function startMatch(player, partner): (boolean, string?)
 		otherProfile and Traits.Of(otherProfile)
 	)
 	room.match = match
+	for _, member in room.participants do
+		Analytics.Onboarding(member, Analytics.Onboard.RunStarted)
+	end
 	match.friendBonus = partner ~= nil and PartyService.FriendsTogether(player) -- Co-op with a friend: bonus run gems
 	flush(room, true)
 	return true, nil
@@ -1027,6 +1033,9 @@ local function handleSummon(player: Player): (boolean, string?)
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TrySummon(match, index)
+	if ok then
+		Analytics.Onboarding(player, Analytics.Onboard.FirstSummon)
+	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
@@ -1039,6 +1048,9 @@ local function handleMerge(player: Player, from: number, to: number): (boolean, 
 		return false, "WrongPhase"
 	end
 	local ok, code = Match.TryMerge(match, from, to, index)
+	if ok then
+		Analytics.Onboarding(player, Analytics.Onboard.FirstMerge)
+	end
 	flush(room, ok) -- a refused intent pushes nothing: no spam lever
 	return ok, code
 end
@@ -1146,6 +1158,21 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 	if ok then
 		local kind = Claims.Kind(id)
 		local streak = if kind == "Login" and profile.Login then tostring(profile.Login.Streak) else nil
+		local quest = QuestConfig.ById[id]
+		if quest and quest.Guide then -- the Guidebook funnel: its steps are claimed in order
+			local step = 0
+			for _, q in QuestConfig.List do
+				if q.Guide then
+					step += 1
+				end
+				if q == quest then
+					break
+				end
+			end
+			Analytics.Funnel(player, "Guidebook", step, quest.Name)
+		elseif quest and quest.GuideFinal then
+			Analytics.Funnel(player, "Guidebook", 11, "Guidebook complete")
+		end
 		local reason = CLAIM_REASON[kind]
 		if reason then
 			Analytics.Settle(player, profile, before, reason, { fields = { id, streak } })
@@ -1220,6 +1247,7 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	)
 	if ok then
 		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
+		Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
 		Net.Fire("RollResult", player, result)
 		BadgeService.Rolled(player, result.Results)

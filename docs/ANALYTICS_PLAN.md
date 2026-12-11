@@ -87,6 +87,14 @@ stage the player left (TutorialService, SKIP): it explains the onboarding drop-o
 
 Funnel count: 1 of 10 (onboarding only).
 
+### 2b. Funnels added 2026-12-10 (after the tutorial was removed)
+
+- **Onboarding** (`Analytics.Onboarding(player, Analytics.Onboard.X)`, once per player and step): 1 Joined (MatchService.onLoaded),
+  2 FirstRoll (handleRoll), 3 RunStarted (startMatch, every participant), 4 FirstSummon (handleSummon), 5 FirstMerge (handleMerge),
+  6 RunFinished (settle). Append-only. The old 15-step tutorial table above is history; those hooks no longer exist.
+- **Guidebook** (recurring funnel, `Analytics.Funnel(player, "Guidebook", step, name)`, session id = user id): step N = the Nth Guide
+  quest, fired when it is claimed (they pay in order, so this funnel is ordered); step 11 = the completion reward. Funnels in use: 1 of 9.
+
 ## 3. Dedupe and ordering
 
 - One event per player action: the service logs, never the rule, never both Rewards.Apply and the service. Rules/Shop.pay

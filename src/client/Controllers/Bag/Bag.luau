@@ -257,6 +257,7 @@ function Bag.new(parent, deps)
 				table.insert(list, {
 					Id = d.Id,
 					Name = info.Name,
+					Level = d.Level,
 					Icon = art or DieSprites.Icon.Roll, -- no art: the tinted fallback glyph
 					Tint = if art then nil else info.Color,
 				})

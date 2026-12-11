@@ -428,4 +428,43 @@ function Analytics.Custom(player: any, eventName: string, value: number?, fields
 	return send(player, "funnel", "LogCustomEvent", eventName, value or 1, fieldsOf(fields))
 end
 
+-- Funnels --------------------------------------------------------------------------------------------------------------
+
+-- The first-time-user funnel (one slot per place, one pass per player): steps are in the order a new player normally meets
+-- them and are append-only (never renumber: the dashboard keeps history per number; a later step auto-completes the ones before).
+Analytics.Onboard = table.freeze({
+	Joined = 1,
+	FirstRoll = 2,
+	RunStarted = 3,
+	FirstSummon = 4,
+	FirstMerge = 5,
+	RunFinished = 6,
+})
+local ONBOARD_NAMES = {
+	"Joined",
+	"First Roll",
+	"Run Started",
+	"First Summon",
+	"First Merge",
+	"Run Finished",
+}
+
+-- One onboarding step (Analytics.Onboard.X); only the first call per player and step goes out.
+function Analytics.Onboarding(player: any, step: number): boolean
+	local name = ONBOARD_NAMES[step]
+	if name == nil or not firstTime(player, "onboard" .. step) then
+		return false
+	end
+	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name)
+end
+
+-- A step of a named funnel (at most 9 besides onboarding), once per player and step; the session id is the user id, so a
+-- player is one pass through it. Used for the Guidebook: step = the guide step's index, in claim order.
+function Analytics.Funnel(player: any, funnel: string, step: number, stepName: string): boolean
+	if type(funnel) ~= "string" or type(step) ~= "number" or not firstTime(player, funnel .. step) then
+		return false
+	end
+	return send(player, "funnel", "LogFunnelStepEvent", funnel, tostring(player.UserId), step, stepName)
+end
+
 return Analytics

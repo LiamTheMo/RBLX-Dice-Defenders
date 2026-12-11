@@ -27,6 +27,9 @@ local bounds = Layout.WalkBounds.Solo -- the walkable box of this run's map (see
 
 -- The invisible wall: while the body is on the board, keep it inside the courtyard and kill the push into the edge.
 local function clampBody()
+	if not bodyOn then
+		return
+	end
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not (bodyOn and root and root:IsA("BasePart")) then

@@ -4,6 +4,7 @@
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local Sprites = require(script.Parent.Parent.Sprites)
+local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
 
 local QuestLogic = {}
 
@@ -163,11 +164,16 @@ end
 -- The Guidebook steps (Section "Guide"), in catalog order: they never appear in the quest log's sections.
 function QuestLogic.guideRows(quests)
 	local out = {}
+	local gate -- the last step that gates the next one (a SOON step does not)
 	if type(quests) == "table" then
 		for _, q in quests do
 			local row = realRow(q)
 			if row and row.Section == "Guide" then
-				row.Locked = #out > 0 and (out[#out].Locked or not out[#out].Claimed) -- steps pay in order
+				row.Soon = row.Id == TraitDefs.GuideStep and not TraitDefs.RerollOpen
+				row.Locked = gate ~= nil and (gate.Locked or not gate.Claimed) -- steps pay in order
+				if not row.Soon then
+					gate = row
+				end
 				table.insert(out, row)
 			end
 		end
@@ -180,7 +186,7 @@ function QuestLogic.guideClaimable(quests): number
 	local final = QuestLogic.guideFinal(quests)
 	local n = if final and QuestLogic.claimState(final) == "Claim" then 1 else 0
 	for _, row in QuestLogic.guideRows(quests) do
-		if QuestLogic.claimState(row) == "Claim" and not row.Locked then
+		if QuestLogic.claimState(row) == "Claim" and not row.Locked and not row.Soon then
 			n += 1
 		end
 	end

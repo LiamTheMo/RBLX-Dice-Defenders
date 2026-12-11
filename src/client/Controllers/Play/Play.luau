@@ -9,6 +9,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local CoopLogic = require(script.Parent.CoopLogic)
@@ -42,14 +43,21 @@ function Play.new(parent, deps)
 	local function settleRoad() -- the window scales and lays out while it opens or changes page: keep centring until it settles
 		settling += 1
 		local mine = settling
+		local touched = false -- the player took over: stop fighting their scroll
+		local conn = UserInputService.InputChanged:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseWheel or input.UserInputType == Enum.UserInputType.Touch then
+				touched = true
+			end
+		end)
 		task.spawn(function()
 			for _ = 1, 45 do
-				if mine ~= settling then
-					return
+				if mine ~= settling or touched then
+					break
 				end
 				view:CenterRoad()
 				task.wait()
 			end
+			conn:Disconnect()
 		end)
 	end
 	shell:OnTab(function(i)
