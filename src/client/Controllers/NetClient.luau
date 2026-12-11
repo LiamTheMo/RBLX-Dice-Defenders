@@ -52,6 +52,7 @@ local MIN_INTERVAL = {
 	AdminAction = 1.0,
 	AdminGift = 1.0,
 	AdminRoll = 0.5,
+	AdminBoss = 0.5,
 	CoopReady = 0.1,
 	PartyAction = 0.5,
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
@@ -120,6 +121,7 @@ function NetClient.Start()
 				"AdminAction",
 				"AdminGift",
 				"AdminRoll",
+				"AdminBoss",
 				"CoopReady",
 				"PartyAction",
 				"QueueDuel",

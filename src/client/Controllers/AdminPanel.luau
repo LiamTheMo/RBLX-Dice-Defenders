@@ -227,6 +227,13 @@ local function mount(player)
 		row = row,
 		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
 	})
+	require(script.Parent.AdminBoss.BossSection).Build(content, 15, {
+		make = make,
+		button = button,
+		stack = stack,
+		row = row,
+		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
+	})
 	local kind = "Gold"
 	local selected = {}
 	local pending = false

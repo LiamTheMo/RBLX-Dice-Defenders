@@ -10,7 +10,7 @@ local UiKit = require(script.Parent.UiKit)
 local LobbyBeacons = {}
 
 local ICON_STUDS, CAPTION_STUDS = 12, 3 -- world size: the hologram shrinks with distance like any object in the lobby
-local FADE = { Roll = { 35, 60 }, Play = { 60, 95 } } -- studs from the player: fully faded at the first, fully shown at the second
+local FADE = { Roll = { 35, 60 }, Play = { 35, 60 }, Trait = { 25, 50 } } -- studs from the player: fully faded at the first, fully shown at the second
 local SHOWN = 0.12 -- a touch of see-through: it is a hologram
 local STAND_ROLL = 20 -- studs in front of the Roll station: the flat top of its stairs (z 18..22 out), inside the walk-up trigger (22)
 local STAND_PLAY = 14 -- studs in front of the Play arch face (the walk-up box is 5 deep)
@@ -85,7 +85,7 @@ local function teleport(front: CFrame, distance: number)
 	root.AssemblyLinearVelocity = Vector3.zero
 end
 
-local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick: () -> ())
+function LobbyBeacons.AddBeacon(name: string, image: string, anchorAt: Vector3, onClick: () -> (), label: string?)
 	local near, far = FADE[name][1], FADE[name][2]
 	local anchor = Instance.new("Part")
 	anchor.Name = "Beacon" .. name
@@ -117,7 +117,7 @@ local function addBeacon(name: string, image: string, anchorAt: Vector3, onClick
 	local caption = UiKit.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Font = Enum.Font.FredokaOne,
-		Text = string.upper(name),
+		Text = string.upper(label or name),
 		TextScaled = true,
 		TextColor3 = Color3.new(1, 1, 1),
 		AnchorPoint = Vector2.new(0, 1),
@@ -212,10 +212,10 @@ function LobbyBeacons.Start()
 			local at = pivot.Position + pivot.LookVector * HOLO_OUT -- in front of the station, low over the landing
 			at = Vector3.new(at.X, ground + HOLO_UP, at.Z)
 			LobbyBeacons.AddRing(Vector3.new(pivot.Position.X, ground + 0.1, pivot.Position.Z), ROLL_RING_RADIUS)
-			addBeacon("Roll", Sprites.Beacon.Roll, at, function()
+			LobbyBeacons.AddBeacon("Roll", Sprites.Beacon.Roll, at, function()
 				teleport(station:GetPivot(), STAND_ROLL)
 			end)
-			addBeacon("Play", Sprites.Beacon.Play, face.Position, function()
+			LobbyBeacons.AddBeacon("Play", Sprites.Beacon.Play, face.Position, function()
 				teleport(face.CFrame, STAND_PLAY)
 			end)
 		end

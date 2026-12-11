@@ -1,3 +1,4 @@
+local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
@@ -22,6 +23,15 @@ function Admin.RollShape(userId, rarity, count): boolean
 		and type(rarity) == "string"
 		and RollConfig.Pools[1].ByRarity[rarity] ~= nil
 		and Validate.IsInt(count, 0, RollConfig.MaxCount * 10)
+end
+
+-- RemoteGuard validator for AdminBoss (userId, kind, variant, drop): kind Boss or Brute; variant "" or one of Bosses.List.
+function Admin.BossShape(userId, kind, variant, drop): boolean
+	return Validate.IsInt(userId, 1, 2 ^ 53 - 1)
+		and (kind == "Boss" or kind == "Brute")
+		and type(drop) == "boolean"
+		and type(variant) == "string"
+		and (variant == "" or (kind == "Boss" and Bosses.IsVariant(variant)))
 end
 
 function Admin.Shape(action, userId, kind, id, quantity)

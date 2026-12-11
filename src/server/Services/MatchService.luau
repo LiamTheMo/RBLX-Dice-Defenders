@@ -1271,6 +1271,26 @@ local function handleAdminRoll(admin: Player, userId: number, rarity: string, co
 	return true, nil
 end
 
+-- Admin: spawn a Boss (variant "", "GoblinKing", "CursedKing", "CourtJester") or "Brute" in the target's live match; drop = it drops its boss die.
+local function handleAdminBoss(admin: Player, userId: number, kind: string, variant: string, drop: boolean): (boolean, string?)
+	if not Admin.IsAllowed(admin.UserId) then
+		return false, "Forbidden"
+	end
+	local target = Players:GetPlayerByUserId(userId)
+	if target == nil then
+		return false, "NotInServer"
+	end
+	if not playing(target) then
+		return false, "NoLiveMatch"
+	end
+	local ok, code = Match.AdminSpawn(plots:RoomOf(target).match, kind, if variant == "" then nil else variant, drop)
+	if ok then
+		print(("[Admin] %d spawned %s %s in %d's match"):format(admin.UserId, kind, variant, userId))
+		push(target)
+	end
+	return ok, code
+end
+
 -- One Gold or Gems Shop purchase: Rules/Shop validates, pays one bundle and counts a limited offer.
 local function handleBuy(player: Player, offerId: string): (boolean, string?)
 	local profile = ProfileService.Get(player)
@@ -1510,7 +1530,7 @@ end
 
 function MatchService.Init()
 	Net.SetReadyCheck(function(player, name)
-		if name == "AdminAction" or name == "AdminGift" or name == "AdminRoll" then
+		if name == "AdminAction" or name == "AdminGift" or name == "AdminRoll" or name == "AdminBoss" then
 			return Admin.IsAllowed(player.UserId), "Forbidden"
 		end
 		if name == "LoadingDone" then
@@ -1525,6 +1545,7 @@ function MatchService.Init()
 		return true, nil
 	end)
 	Net.Handle("AdminRoll", handleAdminRoll)
+	Net.Handle("AdminBoss", handleAdminBoss)
 	Players.PlayerRemoving:Connect(function(player)
 		rollForce[player.UserId] = nil
 	end)

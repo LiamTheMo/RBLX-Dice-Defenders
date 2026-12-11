@@ -6,6 +6,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Lobby = require(script.Parent.Lobby)
 local LobbyBeacons = require(script.Parent.LobbyBeacons)
+local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
@@ -19,8 +20,9 @@ local function show(): () -> ()
 	return function() end
 end
 
--- The name above the NPC as a hologram, like the Roll / Play beacons: world-sized (it shrinks with distance), see-through, bobbing.
-local HOLO_UP, HOLO_BOB = 4.6, 0.25 -- studs above the root part; bob height
+-- Above the NPC: the name text (low) and, higher up, the Roll / Play style hologram icon (world-sized, fades near, bobs, click walks you over).
+local HOLO_UP, HOLO_BOB = 4.6, 0.25 -- text: studs above the root part; bob height
+local ICON_UP = 14 -- the icon board is 15 studs tall and centred here, so it clears the text
 local function addHologram()
 	local rig = workspace:WaitForChild("TraitNpc", 90)
 	local root = rig and rig:WaitForChild("HumanoidRootPart", 30)
@@ -35,6 +37,14 @@ local function addHologram()
 		TRAIT_RADIUS,
 		Color3.fromRGB(255, 110, 70)
 	)
+	LobbyBeacons.AddBeacon("Trait", Sprites.Beacon.Trait, root.Position + Vector3.yAxis * ICON_UP, function()
+		local character = Players.LocalPlayer.Character
+		local me = character and character:FindFirstChild("HumanoidRootPart")
+		if me and me:IsA("BasePart") then -- walk-up: stand in front of the NPC, facing it
+			local at = root.Position + root.CFrame.LookVector * 6
+			character:PivotTo(CFrame.lookAt(Vector3.new(at.X, me.Position.Y, at.Z), Vector3.new(root.Position.X, me.Position.Y, root.Position.Z)))
+		end
+	end, "Trait Reroll")
 	local board = make("BillboardGui", {
 		Name = "TraitHologram",
 		Adornee = root,

@@ -685,6 +685,60 @@ local function spawn(state, now: number)
 	end
 end
 
+-- Admin: puts one extra Boss (a named variant, or the next in the run's chain) or Brute on every seat's lane right now. Co-op / Solo only.
+-- HP is the strongest entry of this wave's list times the kind's multiplier (a close stand-in for the schedule's own boss HP);
+-- `drop` makes it a die-dropping boss (the aura one): that variant's boss die is paid to every seat when the wave is cleared.
+-- Otherwise no loot is rolled for it. Naming a variant leaves the run's boss chain alone.
+function Match.AdminSpawn(state, kind: string, variant: string?, drop: boolean?): (boolean, string?)
+	if state.phase ~= "Playing" or state.mode == "Duel" or state.wave < 1 or #state.queue == 0 then
+		return false, "NoLiveMatch"
+	end
+	local hp = 1
+	for _, entry in state.queue do
+		hp = math.max(hp, if entry.kind == "Boss" or entry.kind == "Brute" then entry.hp / (if entry.kind == "Boss" then 10 else 5) else entry.hp)
+	end
+	hp = math.floor(hp * (if kind == "Boss" then 10 else 5) + 0.5)
+	local picked = if kind == "Boss" then variant or takeBossVariant(state) else nil
+	local at = state.lastNow
+	local dieId = if drop and picked then Balance.BossDice[picked] else nil
+	for index = 1, state.playerCount do
+		if dieId then
+			local seats = state.bossDropByWave[state.wave] or {}
+			state.bossDropByWave[state.wave] = seats
+			seats[index] = dieId
+		end
+		local enemy = {
+			id = state.nextEnemyId,
+			kind = kind,
+			hp = hp,
+			maxHp = hp,
+			speed = Enemies.Kinds[kind].speed * Formulas.SpeedMul(state.wave),
+			spawnAt = at,
+			bornAt = at,
+			dist = 0,
+			seat = index,
+			ability = if picked then BossAbilities.New(picked, at) else nil,
+		}
+		state.nextEnemyId += 1
+		table.insert(state.enemies, enemy)
+		table.insert(state.out.S, {
+			Id = enemy.id,
+			Kind = kind,
+			Variant = picked,
+			Special = if dieId then true else nil,
+			SpawnAt = at + state.paused,
+			Speed = enemy.speed,
+			MaxHp = hp,
+			Hp = hp,
+			Seat = index,
+			PlayerCount = state.playerCount,
+			Arena = state.mode,
+		})
+	end
+	state.out.dirty = true
+	return true, nil
+end
+
 local HOLD_SPEED = 1e-4 -- Speed of a held enemy: ~0 (the client reproduces dist = speed x (now - spawnAt), so a true 0 would lose the position)
 
 -- held: tell the client to stand the enemy still where it is now (the cutscene pause).

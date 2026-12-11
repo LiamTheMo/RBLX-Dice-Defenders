@@ -33,12 +33,12 @@ def lua(v):
     return "{" + ",".join(lua(x) for x in v) + "}"
 
 
-def run_chunk(jobs):
+def run_chunk(jobs, _retry=2):
     text = base_bundle().replace(MARK, "local JOBS = " + lua(jobs))
     f = WORK / f"b_{os.getpid()}_{id(jobs)}.luau"
     f.write_text(text, encoding="utf-8")
     try:
-        r = subprocess.run(["luau", "-O2", str(f)], capture_output=True, text=True)
+        r = subprocess.run(["luau", "-O2", str(f)], capture_output=True, text=True, creationflags=0x4000)  # BELOW_NORMAL priority: keep the PC responsive
     finally:
         f.unlink(missing_ok=True)
     out = {}
@@ -47,7 +47,11 @@ def run_chunk(jobs):
         if p[0] == "R":
             out[p[1]] = dict(wave=int(p[2]), cleared=int(p[3]), status=p[4], time=float(p[5]), dmg=float(p[6]))
     if len(out) != len(jobs):
-        print("WARN: chunk lost jobs", len(out), len(jobs), r.stderr[-400:], file=sys.stderr)
+        print("WARN: chunk lost jobs", len(out), len(jobs), r.returncode, r.stderr[-400:], file=sys.stderr, flush=True)
+        if _retry:  # a crashed process (memory, sleep) loses its whole chunk: run the missing ones again, one by one
+            for job in jobs:
+                if job["id"] not in out:
+                    out.update(run_chunk([job], _retry - 1))
     return out
 
 
