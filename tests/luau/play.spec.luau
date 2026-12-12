@@ -14,13 +14,13 @@ test("BEST WAVE denominator is 100 on every world card", function()
 	local rows = PlayLogic.worlds({ BestWave = 35 })
 	table.move(PlayLogic.worlds(nil), 1, #rows, #rows + 1, rows)
 	for _, w in rows do
-		expectEq(PlayLogic.bestWaveText(w.Best, "full"), `BEST WAVE {w.Best} / 100`, "full " .. w.Id)
-		expectEq(PlayLogic.bestWaveText(w.Best, "short"), `BEST {w.Best}/100`, "short " .. w.Id)
-		expectEq(PlayLogic.bestWaveText(w.Best, "min"), `{w.Best}/100`, "min " .. w.Id)
+		expectEq(PlayLogic.bestWaveText(w.Best, "full"), `BEST WAVE {w.Best}`, "full " .. w.Id)
+		expectEq(PlayLogic.bestWaveText(w.Best, "short"), `BEST {w.Best}`, "short " .. w.Id)
+		expectEq(PlayLogic.bestWaveText(w.Best, "min"), `{w.Best}`, "min " .. w.Id)
 	end
 	expectEq(rows[1].Best, "35", "real best")
 	expectEq(rows[#PlayLogic.LOCKED_WORLDS + 2].Best, "--", "real nil best")
-	expectEq(PlayLogic.bestWaveText("35", "full", "<b>35</b>"), "BEST WAVE <b>35</b> / 100", "shown")
+	expectEq(PlayLogic.bestWaveText("35", "full", "<b>35</b>"), "BEST WAVE <b>35</b>", "shown")
 end)
 
 test("bestText", function()

@@ -47,6 +47,9 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Reset" then
 		return kind == "" and id == "RESET" and quantity == 0
 	end
+	if action == "World" then -- test hook: set the target's next run to World 1 or 2
+		return kind == "World" and (id == "1" or id == "2") and quantity == 0
+	end
 	if action == "Revoke" then
 		return kind == "Dice" and #id > 0 and quantity == 1
 	end

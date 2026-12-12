@@ -117,10 +117,11 @@ function FirstRunHints.Start()
 				-- clear the whole top HUD (bar + wave track), not just the hearts frame
 				local topHud = cTop
 				local below = if topHud then topHud.AbsolutePosition.Y + off.Y + topHud.AbsoluteSize.Y else p.Y + s.Y
-				arrow.Text, arrow.AnchorPoint = "\u{25B2}", Vector2.new(0.5, 0)
-				arrow.Position = UDim2.fromOffset(p.X + s.X / 2, below + 2 - bob)
+				-- the arrow hangs above the hearts, pointing down at them: right under the bar it read as pointing at the enemy track
+				arrow.Text, arrow.AnchorPoint = "\u{25BC}", Vector2.new(0.5, 1)
+				arrow.Position = UDim2.fromOffset(p.X + s.X / 2, math.max(arrow.AbsoluteSize.Y, p.Y) - 2 + bob)
 				card.AnchorPoint = Vector2.new(0.5, 0)
-				card.Position = UDim2.fromOffset(cx, below + 2 + arrow.AbsoluteSize.Y)
+				card.Position = UDim2.fromOffset(cx, below + 4)
 			else
 				arrow.Text, arrow.AnchorPoint = "\u{25BC}", Vector2.new(0.5, 1)
 				arrow.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y - 4 + bob)

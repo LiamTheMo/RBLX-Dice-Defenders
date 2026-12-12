@@ -96,6 +96,11 @@ local function newSeat(
 	}
 end
 
+-- The run's world: 1 (default) or 2; anything else (a bad admin/remote value) falls back to 1.
+function Match.ValidWorld(world: any): number
+	return if world == 2 then 2 else 1
+end
+
 function Match.New(
 	runId: number,
 	rng: any,
@@ -107,12 +112,14 @@ function Match.New(
 	levels: { [string]: number }?,
 	partnerLevels: { [string]: number }?,
 	traits: { [string]: string }?,
-	partnerTraits: { [string]: string }?
+	partnerTraits: { [string]: string }?,
+	world: number?
 )
 	-- Keep the primary seat on the original state for solo callers.
 	local state = {
 		kills = 0,
 		mode = if partnerDeck then "Coop" else "Solo",
+		world = Match.ValidWorld(world),
 		runId = runId,
 		rng = rng,
 		-- Crits roll on their own stream so they never shift the main one (spawns, targets); critChance is the account-wide
@@ -156,8 +163,8 @@ end
 
 -- 1v1 Duel (docs/DICE_RATING.md section 4): two seats, the same waves on both lanes, own lives, own MP, no crit bonus.
 -- Seat two lives on state.partner like Co-op; each seat carries its own `lives`.
-function Match.NewDuel(runId: number, rng: any, now: number, deckA: { string }, deckB: { string })
-	local state = Match.New(runId, rng, now, deckA, deckB, 0, 0)
+function Match.NewDuel(runId: number, rng: any, now: number, deckA: { string }, deckB: { string }, world: number?)
+	local state = Match.New(runId, rng, now, deckA, deckB, 0, 0, nil, nil, nil, nil, world)
 	state.mode = "Duel"
 	state.duelPower = Formulas.DuelPower(deckA, deckB) -- both lanes' HP scale with the decks' average power
 	state.partner.lives = Balance.StartLives
@@ -419,6 +426,10 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	seat.merges = (seat.merges or 0) + 1
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
 	Abilities.Merge(state, index or 1, to, now, mergedType)
+	local twin = Match.Trait(seat, mergedType)
+	if twin and twin.MergeTwice then
+		Abilities.Merge(state, index or 1, to, now, mergedType)
+	end
 	local merged = board[to]
 	local mergedTrait = merged and Match.Trait(seat, merged.type)
 	if mergedTrait and mergedTrait.Momentum then
@@ -695,7 +706,12 @@ function Match.AdminSpawn(state, kind: string, variant: string?, drop: boolean?)
 	end
 	local hp = 1
 	for _, entry in state.queue do
-		hp = math.max(hp, if entry.kind == "Boss" or entry.kind == "Brute" then entry.hp / (if entry.kind == "Boss" then 10 else 5) else entry.hp)
+		hp = math.max(
+			hp,
+			if entry.kind == "Boss" or entry.kind == "Brute"
+				then entry.hp / (if entry.kind == "Boss" then 10 else 5)
+				else entry.hp
+		)
 	end
 	hp = math.floor(hp * (if kind == "Boss" then 10 else 5) + 0.5)
 	local picked = if kind == "Boss" then variant or takeBossVariant(state) else nil
@@ -1230,6 +1246,7 @@ local function attack(state, seat, index: number, now: number)
 					if tr and tr.Hex then
 						target.hexUntil, target.hexPct = now + tr.Hex.Secs, tr.Hex.Pct
 					end
+					die.tDot = tr and tr.Dot or nil
 					local slowed = Abilities.OnHit(abilityEnv, state, die, ab, target, now, amount, extra)
 					table.insert(state.out.F, {
 						Cell = cell,

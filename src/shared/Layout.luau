@@ -21,6 +21,27 @@ Layout.DUEL_ORIGIN = Vector3.new(1000, 0, 0)
 Layout.SOLO_MAP_X = 5000
 Layout.COOP_MAP_X = 5800
 Layout.DUEL_MAP_X = 5400
+-- World 2 maps (ReplicatedStorage.Maps.World2.*) are authored >= 2000 studs from World 1 and drop into the same origins.
+Layout.W2_MAP_X = table.freeze({ Solo = 9000, Duel = 9400, Coop = 9800 })
+
+-- Map model to clone for a run (world 1: Maps[arenaKey], unchanged) and the X shift that moves it to its arena origin.
+function Layout.MapPath(arenaKey: string, world: number?): { string }
+	return if world == 2 then { "World2", arenaKey } else { arenaKey }
+end
+
+function Layout.MapShift(arenaKey: string, world: number?): number
+	local origin = if arenaKey == "Duel"
+		then Layout.DUEL_ORIGIN
+		elseif arenaKey == "Coop" then Layout.COOP_ORIGIN
+		else Layout.ORIGIN
+	local authored = if world == 2
+		then Layout.W2_MAP_X[arenaKey]
+		elseif arenaKey == "Duel" then Layout.DUEL_MAP_X
+		elseif arenaKey == "Coop" then Layout.COOP_MAP_X
+		else Layout.SOLO_MAP_X
+	return origin.X - authored
+end
+
 Layout.COOP_SEAT_OFFSET = 14.5 -- each seat's board sits this far either side of the co-op map's centre line
 Layout.DUEL_SEAT_OFFSET = 14.5 -- same for the duel map: seat 1 north (z negative), seat 2 south
 
@@ -83,62 +104,80 @@ local function distances(points)
 	end
 	return cumulative
 end
-local cumulative = distances(Layout.Waypoints)
-Layout.PathLength = VIRTUAL_LENGTH
-local soloScale = VIRTUAL_LENGTH / cumulative[#cumulative] -- balance studs per real stud
 
-local function coopPath(z: number)
+-- One route set per world: paths per mode, cumulative real distances and the balance-studs-per-real-stud scale.
+-- World 2 follows its mockups (portal/exit ends differ by 1.5-3.2 studs; lane lines within 0.5 stud keep World 1 values).
+local function route(paths)
+	local walked = distances(paths[1])
+	return { paths = paths, walked = walked, scale = VIRTUAL_LENGTH / walked[#walked] }
+end
+
+local function coopPath(z: number, branchX: number)
 	return table.freeze({
 		CO + Vector3.new(-18.8, Y, z),
 		CO + Vector3.new(-18.8, Y, 0), -- the lanes meet here
-		CO + Vector3.new(16.95, Y, 0),
+		CO + Vector3.new(branchX, Y, 0),
 	})
 end
-local coop = { coopPath(-19.15), coopPath(19.15) }
-local coopDistances = distances(coop[1])
-local coopScale = VIRTUAL_LENGTH / coopDistances[#coopDistances]
-Layout.CoopJunction = coopDistances[2] * coopScale
-Layout.CoopPathLength = VIRTUAL_LENGTH
 
 -- Duel: one U per seat (west side in, across the bottom next to the divider, up the east side), measured on the
 -- map's route strips. Seat 1 is north (z negative), seat 2 the mirror in z.
 -- Seat 2 walks west to east; seat 1's camera looks the other way, so its route runs east to west and both
 -- players see the spawn portal on the left and the exit on the right of their own lane.
-local function duelPath(sign: number)
+local function duelPath(sign: number, endZ: number)
 	local x = -18.65 * sign
 	return table.freeze({
-		DO + Vector3.new(x, Y, 20.55 * sign),
+		DO + Vector3.new(x, Y, endZ),
 		DO + Vector3.new(x, Y, 2.9 * sign),
 		DO + Vector3.new(-x, Y, 2.9 * sign),
-		DO + Vector3.new(-x, Y, 20.55 * sign),
+		DO + Vector3.new(-x, Y, endZ),
 	})
 end
-local duel = { duelPath(-1), duelPath(1) }
-local duelDistances = distances(duel[1])
-local duelScale = VIRTUAL_LENGTH / duelDistances[#duelDistances]
+
+local function soloPath(endZ: number)
+	return table.freeze({
+		O + Vector3.new(-20.3, Y, endZ),
+		O + Vector3.new(-20.3, Y, -13.1),
+		O + Vector3.new(20.9, Y, -13.1),
+		O + Vector3.new(20.9, Y, endZ),
+	})
+end
+
+local worlds = {
+	{
+		Solo = route({ Layout.Waypoints }),
+		Coop = route({ coopPath(-19.15, 16.95), coopPath(19.15, 16.95) }),
+		Duel = route({ duelPath(-1, -20.55), duelPath(1, 20.55) }),
+	},
+	{
+		Solo = route({ soloPath(9.4) }),
+		Coop = route({ coopPath(-22.35, 19.37), coopPath(22.0, 19.37) }),
+		Duel = route({ duelPath(-1, -22.1), duelPath(1, 21.5) }),
+	},
+}
+Layout.PathLength = VIRTUAL_LENGTH
+Layout.CoopJunction = worlds[1].Coop.walked[2] * worlds[1].Coop.scale -- server balance: World 1 values
+Layout.CoopPathLength = VIRTUAL_LENGTH
+
+-- The world whose routes Path/PositionAt use (client: set by BoardView per run). Default 1; only 2 selects World 2.
+local activeWorld = 1
+function Layout.SetWorld(world: number?)
+	activeWorld = if world == 2 then 2 else 1
+end
+function Layout.World(): number
+	return activeWorld
+end
 
 function Layout.Path(seat: number?, arenaKey: (number | string)?)
-	local arena = arenaOf(arenaKey)
-	if arena == "Coop" then
-		return coop[seat or 1]
-	elseif arena == "Duel" then
-		return duel[if seat == 2 then 2 else 1]
-	end
-	return Layout.Waypoints
+	local r = worlds[activeWorld][arenaOf(arenaKey)]
+	return r.paths[if seat == 2 and r.paths[2] then 2 else 1]
 end
 
 -- World position at `dist` balance studs along the path, clamped to [0, PathLength].
 function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | string)?): Vector3
 	local waypoints = Layout.Path(seat, arenaKey)
-	local walked, scale
-	local arena = arenaOf(arenaKey)
-	if arena == "Coop" then
-		walked, scale = coopDistances, coopScale
-	elseif arena == "Duel" then
-		walked, scale = duelDistances, duelScale
-	else
-		walked, scale = cumulative, soloScale
-	end
+	local r = worlds[activeWorld][arenaOf(arenaKey)]
+	local walked, scale = r.walked, r.scale
 	if dist ~= dist or dist <= 0 then
 		return waypoints[1]
 	end

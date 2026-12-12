@@ -2313,6 +2313,7 @@ function Parts.Detail(parent)
 				Size = UDim2.fromOffset(BTN_W, BTN_H),
 			})
 			btn:SetAttribute("Style", b.Style)
+			btn:SetAttribute("GuideTarget", b.Id) -- the Guidebook walkthrough points at USE / UPGRADE by this
 			local cost = if i == 1 and b.Id == "Upgrade" and lastModel then lastModel.UpgradeCost else nil
 			if cost and type(cost.Amount) == "number" then
 				-- cost tag above UPGRADE: coin and the gold price (red when short), centred; the crit gain shows in the inventory

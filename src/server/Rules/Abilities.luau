@@ -89,12 +89,12 @@ function Abilities.OnHit(env, state, die, ab, target, now: number): boolean
 		local key = "p" .. die.id
 		local dot = target.dots and target.dots[key]
 		local stacks = math.min(ab.poison.maxStacks, (if dot then dot.stacks else 0) + 1)
-		addDot(target, key, ab.poison.dps * stacks, now + ab.poison.duration)
+		addDot(target, key, ab.poison.dps * stacks * (1 + (die.tDot or 0)), now + ab.poison.duration)
 		target.dots[key].stacks = stacks
 		target.dots[key].poison = true
 	end
 	if ab.burn then
-		addDot(target, "burn", ab.burn.dps, now + ab.burn.duration)
+		addDot(target, "burn", ab.burn.dps * (1 + (die.tDot or 0)), now + ab.burn.duration)
 		target.dots.burn.burn = true
 	end
 	return slowed
@@ -201,7 +201,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 		for _, e in lane(state, reach) do
 			for _, at in blasted do
 				if math.abs(e.dist - at) <= ab.detonate.radius then
-					addDot(e, "burn", burn.dps, now + burn.duration)
+					addDot(e, "burn", burn.dps * (1 + (die.tDot or 0)), now + burn.duration)
 					e.dots.burn.burn = true
 					table.insert(ignited, e.id)
 					break

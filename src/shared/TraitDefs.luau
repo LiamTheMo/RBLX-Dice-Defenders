@@ -19,6 +19,8 @@ TraitDefs.RerollOpen = false -- false: the menu shows COMING SOON and the server
 --   Echo             chance an attack fires again at once
 --   Hex              { Pct, Secs }: hits mark the enemy, a marked enemy takes Pct more damage from every die
 --   Jackpot          { Chance, Mul, Spd, Secs }: an attack deals Mul x damage and gives this die Spd attack speed for Secs
+--   Dot              damage-over-time dealt by this die's poison / burn (1.0 = +100%); does nothing on a die without a DoT
+--   MergeTwice       the die's merge ability (Gavel, Harlequin, Marauder) fires twice; does nothing on a die without one
 -- (no crit fields on purpose: crit damage from die levels is account-wide and huge, so per-die crit would dwarf everything else)
 local function t(id: string, name: string, rarity: string, effect: { [string]: any })
 	effect.Id, effect.Name, effect.Rarity = id, name, rarity
@@ -30,26 +32,28 @@ local list = {}
 -- Common to Epic: five families, level I / II / III = Common / Rare / Epic.
 for level, rarity in { "Common", "Rare", "Epic" } do
 	local nth = ROMAN[level]
-	table.insert(list, t("Sharp" .. level, "Sharp " .. nth, rarity, { Dmg = ({ 0.02, 0.04, 0.06 })[level] }))
-	table.insert(list, t("Nimble" .. level, "Nimble " .. nth, rarity, { Spd = ({ 0.02, 0.04, 0.06 })[level] }))
-	table.insert(list, t("Siphon" .. level, "Siphon " .. nth, rarity, { Siphon = ({ 0.05, 0.10, 0.15 })[level] }))
-	table.insert(list, t("Opener" .. level, "Opener " .. nth, rarity, { Opener = ({ 0.05, 0.10, 0.15 })[level] }))
-	table.insert(list, t("Hunter" .. level, "Hunter " .. nth, rarity, { Boss = ({ 0.04, 0.08, 0.12 })[level] }))
+	table.insert(list, t("Sharp" .. level, "Sharp " .. nth, rarity, { Dmg = ({ 0.12, 0.25, 0.45 })[level] }))
+	table.insert(list, t("Nimble" .. level, "Nimble " .. nth, rarity, { Spd = ({ 0.10, 0.22, 0.40 })[level] }))
+	table.insert(list, t("Siphon" .. level, "Siphon " .. nth, rarity, { Siphon = ({ 0.15, 0.30, 0.50 })[level] }))
+	table.insert(list, t("Opener" .. level, "Opener " .. nth, rarity, { Opener = ({ 0.20, 0.40, 0.70 })[level] }))
+	table.insert(list, t("Hunter" .. level, "Hunter " .. nth, rarity, { Boss = ({ 0.20, 0.40, 0.70 })[level] }))
 end
-table.insert(list, t("Executioner", "Executioner", "Legendary", { Exec = 0.30 }))
-table.insert(list, t("Focus", "Focus", "Legendary", { Focus = { Step = 0.04, Max = 5 } }))
-table.insert(list, t("Pyre", "Pyre", "Legendary", { Pyre = 0.25 }))
-table.insert(list, t("Momentum", "Momentum", "Legendary", { Momentum = { Spd = 0.25, Secs = 6 } }))
-table.insert(list, t("Overload", "Overload", "Mythic", { Dmg = 0.08, Spd = 0.10, Overload = { Every = 5, Mul = 3 } }))
-table.insert(list, t("Echo", "Echo", "Mythic", { Dmg = 0.10, Spd = 0.10, Echo = 0.12 }))
-table.insert(list, t("Hex", "Hex", "Mythic", { Dmg = 0.12, Spd = 0.06, Hex = { Pct = 0.10, Secs = 4 } }))
+table.insert(list, t("Executioner", "Executioner", "Legendary", { Exec = 1.6 }))
+table.insert(list, t("Focus", "Focus", "Legendary", { Focus = { Step = 0.10, Max = 5 } }))
+table.insert(list, t("Pyre", "Pyre", "Legendary", { Pyre = 1.5 }))
+table.insert(list, t("Momentum", "Momentum", "Legendary", { Momentum = { Spd = 1.0, Secs = 8 } }))
+table.insert(list, t("Overload", "Overload", "Mythic", { Dmg = 0.30, Spd = 0.25, Overload = { Every = 5, Mul = 7 } }))
+table.insert(list, t("Affliction", "Affliction", "Mythic", { Dmg = 0.10, Dot = 1.0 }))
+table.insert(list, t("Twin", "Twin", "Mythic", { Dmg = 0.10, MergeTwice = true }))
+table.insert(list, t("Echo", "Echo", "Mythic", { Dmg = 0.30, Spd = 0.25, Echo = 0.50 }))
+table.insert(list, t("Hex", "Hex", "Mythic", { Dmg = 0.30, Spd = 0.20, Hex = { Pct = 0.50, Secs = 4 } }))
 table.insert(
 	list,
 	t(
 		"Fortune",
 		"Fortune",
 		"Secret",
-		{ Dmg = 0.10, Spd = 0.10, Jackpot = { Chance = 0.08, Mul = 5, Spd = 0.25, Secs = 4 } }
+		{ Dmg = 0.35, Spd = 0.35, Jackpot = { Chance = 0.15, Mul = 8, Spd = 0.5, Secs = 4 } }
 	)
 )
 TraitDefs.List = table.freeze(list)
@@ -65,7 +69,7 @@ end)()
 -- Roll odds: per rarity, then even among that rarity's traits. Published in the menu's Index; the server rolls with them.
 TraitDefs.Rarities = table.freeze({ "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" })
 -- Percent per rarity (sums to 100); a Legendary trait is 1% each, a Mythic 0.4%, the Secret 0.1%.
-TraitDefs.Weights = table.freeze({ Common = 50, Rare = 30, Epic = 14.7, Legendary = 4, Mythic = 1.2, Secret = 0.1 })
+TraitDefs.Weights = table.freeze({ Common = 48.8, Rare = 30, Epic = 14.7, Legendary = 4, Mythic = 2.4, Secret = 0.1 })
 
 -- Percent chance of one reroll landing on `trait`.
 function TraitDefs.Chance(trait): number
@@ -126,6 +130,12 @@ function TraitDefs.Describe(trait): string
 	end
 	if trait.Hex then
 		add(`Hits mark enemies: +{pct(trait.Hex.Pct)} Damage from every die for {trait.Hex.Secs}s`)
+	end
+	if trait.Dot then
+		add(`+{pct(trait.Dot)} Damage over time`)
+	end
+	if trait.MergeTwice then
+		add("Merge ability triggers twice")
 	end
 	if trait.Jackpot then
 		local j = trait.Jackpot

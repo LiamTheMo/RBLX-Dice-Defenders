@@ -11,6 +11,13 @@ local busy = false
 
 local function edit(action, userId, kind, id, quantity)
 	local player = Players:GetPlayerByUserId(userId)
+	if kind == "World" then
+		if not player then
+			return false, "NoLiveMatch"
+		end
+		MatchService.AdminWorld(player, tonumber(id) or 1)
+		return true
+	end
 	if kind == "MP" then
 		return MatchService.AdminMP(player, if action == "Give" then quantity else -quantity)
 	end

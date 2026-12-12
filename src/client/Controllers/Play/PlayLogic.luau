@@ -8,7 +8,9 @@ local PlayLogic = {}
 -- The one real, playable world is the server's trial.
 PlayLogic.WORLD = { Id = "DiceKingdom", Name = "DICE KINGDOM", Art = "WorldDice" }
 
--- The other worlds: display only, always locked.
+PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
+
+-- The other worlds: no map yet; each opens at UNLOCK_WAVE in the world before it.
 PlayLogic.LOCKED_WORLDS = table.freeze({
 	table.freeze({ Id = "FrostPeaks", Name = "FROST PEAKS", Art = "WorldFrost" }),
 	table.freeze({ Id = "MagmaCitadel", Name = "MAGMA CITADEL", Art = "WorldMagma" }),
@@ -64,11 +66,11 @@ end
 function PlayLogic.bestWaveText(best: string, form: "full" | "short" | "min", shown: string?): string
 	local n = shown or best
 	if form == "full" then
-		return `BEST WAVE {n} / {PlayLogic.DISPLAY_WAVES}`
+		return `BEST WAVE {n}`
 	elseif form == "short" then
-		return `BEST {n}/{PlayLogic.DISPLAY_WAVES}`
+		return `BEST {n}`
 	end
-	return `{n}/{PlayLogic.DISPLAY_WAVES}`
+	return n
 end
 
 function PlayLogic.bestText(best: number?): string
@@ -97,10 +99,18 @@ function PlayLogic.worlds(snap: any)
 			Art = W.Art,
 			Best = PlayLogic.bestText(snap and snap.BestWave),
 			Locked = false,
+			Progress = tonumber(snap and snap.BestWave) or 0, -- toward UNLOCK_WAVE, shown on the card
 		},
 	}
+	-- Each further world meets its requirement once the world before it has reached UNLOCK_WAVE (only Dice Kingdom reports a best wave yet), but they stay
+	-- Locked ("coming soon") until their maps exist: flip Locked to `not Met` then.
+	local prevBest, prevName = tonumber(snap and snap.BestWave) or 0, W.Name
 	for _, w in PlayLogic.LOCKED_WORLDS do
-		table.insert(out, { Id = w.Id, Name = w.Name, Art = w.Art, Best = "--", Locked = true })
+		table.insert(
+			out,
+			{ Id = w.Id, Name = w.Name, Art = w.Art, Best = "--", Locked = true, Met = prevBest >= PlayLogic.UNLOCK_WAVE, After = prevName }
+		)
+		prevBest, prevName = 0, w.Name -- no best wave is tracked for these worlds yet, so the chain stops here
 	end
 	return out
 end

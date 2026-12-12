@@ -259,49 +259,6 @@ end
 
 -- WORLDS: left column ---------------------------------------------------------------------------------------
 
-local function bestPill(card, wd, h: number, z: number, maxW: number)
-	local ph = round(h * 0.27)
-	local size = math.min(round(ph * 0.62), 24)
-	local crownW = round(ph * 0.95)
-	local pad = 10
-	local form
-	for _, f in { "full", "short", "min" } do
-		form = f
-		if measure(PlayLogic.bestWaveText(wd.Best, f), size) + crownW + 2 * pad + 8 <= maxW then
-			break
-		end
-	end
-	local plain = PlayLogic.bestWaveText(wd.Best, form)
-	local num = if wd.Best == "--" then wd.Best else `<font color="{YELLOW_HEX}">{wd.Best}</font>`
-	local rich = PlayLogic.bestWaveText(wd.Best, form, num)
-	size = fitSize(plain, maxW - crownW - 2 * pad - 8, size, 8)
-	local pw = math.min(maxW, round(measure(plain, size) + crownW + 2 * pad + 8))
-	local x, y = 8, h - ph - 8
-	local pill = make("ImageLabel", {
-		Name = "BestPill",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(pw, ph),
-		ZIndex = z,
-	}, card)
-	Parts.skinH(pill, Shared.PillGreen, ph)
-	icon(pill, PlaySprites.Crown, pad + crownW / 2, ph / 2, crownW, ph * 0.8, z + 1)
-	label(pill, {
-		Name = "BestText",
-		Text = rich,
-		Plain = plain,
-		Rich = true,
-		Size = size,
-		Fixed = true,
-		AX = 0,
-		X = pad + crownW + 4,
-		Y = ph / 2 - 1,
-		W = pw - crownW - pad - 8,
-		Stroke = 2,
-		Z = z + 1,
-	})
-end
-
 function View:_buildLeft(pnl)
 	local L = self._L
 	local worlds = self._worlds
@@ -353,9 +310,9 @@ function View:_buildLeft(pnl)
 			Size = namesSize,
 			Fixed = true,
 			AX = 0,
-			X = 12,
-			Y = ch * 0.2,
-			W = cw - 20,
+			X = 8,
+			Y = ch * 0.15,
+			W = cw - 16,
 			Z = zt,
 		})
 		local lockW = 0
@@ -365,7 +322,51 @@ function View:_buildLeft(pnl)
 			lock.Name = "Padlock"
 			lockW += 8
 		end
-		bestPill(card, wd, ch, zt, cw - 16 - lockW)
+		if wd.Progress then -- the playable world: best wave toward the wave that opens the next world (a requirement pill, bottom right)
+			local met = wd.Progress >= PlayLogic.UNLOCK_WAVE
+			local text = `{math.min(wd.Progress, PlayLogic.UNLOCK_WAVE)}/{PlayLogic.UNLOCK_WAVE}`
+			local ph = round(ch * 0.24)
+			local size = math.max(10, round(ph * 0.58))
+			local pw = round(measure(text, size) + 22)
+			local pill = make("Frame", {
+				Name = "UnlockProgress",
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.fromOffset(cw - 8, ch - 8),
+				Size = UDim2.fromOffset(pw, ph),
+				BackgroundColor3 = Color3.fromRGB(20, 20, 26),
+				BackgroundTransparency = 0.12,
+				BorderSizePixel = 0,
+				ZIndex = zt,
+			}, card)
+			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+			make("UIStroke", { Color = Color3.fromRGB(255, 205, 70), Thickness = 2 }, pill)
+			label(pill, {
+				Name = "Text",
+				Text = text,
+				Size = size,
+				Fixed = true,
+				Color = if met then Color3.fromRGB(110, 235, 90) else nil, -- green once the requirement is reached
+				X = pw / 2,
+				Y = ph / 2,
+				W = pw - 12,
+				Stroke = 2,
+				Z = zt + 1,
+			})
+		end
+		if wd.Locked then -- the other worlds say so on the card; the playable one carries no tag
+			label(card, {
+				Name = "ComingSoon",
+				Text = "COMING SOON",
+				Size = math.max(10, round(ch * 0.15)),
+				Fixed = true,
+				AX = 0,
+				X = 12,
+				Y = ch - 8 - round(ch * 0.1),
+				W = cw - 24 - lockW,
+				Stroke = 2,
+				Z = zt,
+			})
+		end
 		Parts.interact(card)
 		card.Activated:Connect(function()
 			if wd.Locked then
@@ -599,12 +600,6 @@ function View:_buildRight(pnl)
 			make("UIAspectRatioConstraint", { AspectRatio = ASP }, art)
 		end
 		y += ah + 6
-		local nameSize = fitSize(wd.Name, aw, 30, floorSize())
-		label(
-			info,
-			{ Name = "WorldName", Text = wd.Name, Size = nameSize, Fixed = true, X = rw / 2, Y = y + 19, W = aw }
-		)
-		y += 40
 		local bs = Chrome.strip(info, {
 			Name = "BestStrip",
 			Position = UDim2.fromOffset(pad, y),

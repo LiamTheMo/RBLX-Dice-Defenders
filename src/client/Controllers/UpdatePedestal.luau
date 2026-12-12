@@ -1,6 +1,7 @@
 -- The lobby's "Update 1" pedestal: a hologram name and a live countdown floating over workspace.UpdatePedestal.Holo
 -- (move that model / part in Studio to move it). Same look as the Trait NPC's hologram text.
 
+local ExperienceNotificationService = game:GetService("ExperienceNotificationService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -9,8 +10,41 @@ local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
 
-local RELEASE_AT = 1797619531 -- epoch seconds: 2026-12-18 12:45 ADT. One fixed moment for everyone.
-local TITLE = "UPDATE 1: JJK"
+local DAY = 86400
+local JJK_AT = 1797619531 -- epoch seconds: 2026-12-18 12:45 ADT. One fixed moment for everyone.
+-- Stacked blocks, top to bottom: title, what it brings (text, left-to-right gradient stops, outline colour) and a live countdown.
+-- Sizes = studs the block's title / each line / timer take.
+local BLOCKS = {
+	{
+		Title = "UPDATE 1: JJK",
+		TitleStops = { Color3.fromRGB(255, 232, 110), Color3.fromRGB(255, 150, 40) },
+		TimerStroke = Color3.fromRGB(120, 60, 220),
+		At = JJK_AT,
+		Sizes = { 2, 0.95, 1.7 },
+		Lines = {
+			{
+				"- JJK Map, Event Banner, NEW Dice!",
+				{ Color3.fromRGB(255, 70, 90), Color3.fromRGB(190, 90, 255), Color3.fromRGB(80, 150, 255) },
+				Color3.fromRGB(40, 10, 70),
+			},
+		},
+	},
+	{
+		Title = "UPDATE 0.5: Frost Peaks",
+		TitleStops = { Color3.fromRGB(235, 252, 255), Color3.fromRGB(110, 190, 255) },
+		TimerStroke = Color3.fromRGB(30, 90, 200),
+		At = JJK_AT - 5 * DAY, -- five days before the JJK update
+		Sizes = { 1.6, 0.95, 1.4 },
+		Lines = {
+			{
+				"- Frost Peaks Map (World), NEW Dice, Trait Rerolls!",
+				{ Color3.fromRGB(235, 252, 255), Color3.fromRGB(120, 215, 255), Color3.fromRGB(90, 150, 255) },
+				Color3.fromRGB(10, 40, 100),
+			},
+		},
+	},
+}
+local BOARD_W, BOARD_H = 15, 8.9 -- studs
 local BOB = 0.3 -- studs
 local ORBIT_R, ORBIT_LOW, ORBIT_HIGH, ORBIT_SPEED = 4.4, 2.6, 9, 1.7 -- studs from the pedestal axis; rad/s; the orbs ride up and down in a spiral
 local ORBS = { { Color3.fromRGB(255, 10, 25), 0 }, { Color3.fromRGB(15, 80, 255), math.pi } } -- red and blue, opposite sides
@@ -97,34 +131,82 @@ function UpdatePedestal.Start()
 			AlwaysOnTop = true,
 			LightInfluence = 0,
 			MaxDistance = 160,
-			Size = UDim2.fromScale(12, 4.4), -- studs: shrinks with distance like the other holograms
+			Size = UDim2.fromScale(BOARD_W, BOARD_H), -- studs: shrinks with distance like the other holograms
+			StudsOffset = Vector3.new(0, 4.4 - BOARD_H / 2, 0), -- the board grows downward: its top edge stays 4.4 studs over the hologram
 			ResetOnSpawn = false,
 		}, Players.LocalPlayer:WaitForChild("PlayerGui"))
-		local title = make("TextLabel", {
-			Text = TITLE,
-			TextColor3 = Color3.new(1, 1, 1),
-			Size = UDim2.fromScale(1, 0.62),
-			BackgroundTransparency = 1,
-			Font = Enum.Font.FredokaOne,
-			TextScaled = true,
-			TextTransparency = 0.12,
-		}, board)
-		make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.12 }, title)
-		make("UIGradient", {
-			Color = ColorSequence.new(Color3.fromRGB(255, 232, 110), Color3.fromRGB(255, 150, 40)),
-			Rotation = 90,
-		}, title)
-		local timer = make("TextLabel", {
-			Text = countdown(RELEASE_AT - serverNow()),
-			TextColor3 = Color3.new(1, 1, 1),
-			Position = UDim2.fromScale(0, 0.64),
-			Size = UDim2.fromScale(1, 0.34),
-			BackgroundTransparency = 1,
-			Font = Enum.Font.FredokaOne,
-			TextScaled = true,
-			TextTransparency = 0.12,
-		}, board)
-		make("UIStroke", { Color = Color3.fromRGB(120, 60, 220), Thickness = 1.5, Transparency = 0.4 }, timer)
+		local timers = {}
+		local y = 0 -- studs from the top of the board
+		for _, block in BLOCKS do
+			local tH, lH, mH = block.Sizes[1], block.Sizes[2], block.Sizes[3]
+			local title = make("TextLabel", {
+				Text = block.Title,
+				TextColor3 = Color3.new(1, 1, 1),
+				Position = UDim2.fromScale(0, y / BOARD_H),
+				Size = UDim2.fromScale(1, tH / BOARD_H),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.FredokaOne,
+				TextScaled = true,
+				TextTransparency = 0.12,
+			}, board)
+			make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.12 }, title)
+			make("UIGradient", { Color = ColorSequence.new(block.TitleStops[1], block.TitleStops[2]), Rotation = 90 }, title)
+			y += tH
+			for _, line in block.Lines do
+				local label = make("TextLabel", {
+					Text = line[1],
+					TextColor3 = Color3.new(1, 1, 1), -- the gradient carries the colour
+					Position = UDim2.fromScale(0, y / BOARD_H),
+					Size = UDim2.fromScale(1, lH / BOARD_H),
+					BackgroundTransparency = 1,
+					Font = Enum.Font.FredokaOne,
+					TextScaled = true,
+				}, board)
+				make("UIStroke", { Color = line[3], Thickness = 2 }, label)
+				local stops = line[2]
+				make("UIGradient", {
+					Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, stops[1]),
+						ColorSequenceKeypoint.new(0.5, stops[2]),
+						ColorSequenceKeypoint.new(1, stops[3]),
+					}),
+				}, label)
+				y += lH
+			end
+			local timer = make("TextLabel", {
+				Text = countdown(block.At - serverNow()),
+				TextColor3 = Color3.new(1, 1, 1),
+				Position = UDim2.fromScale(0, y / BOARD_H),
+				Size = UDim2.fromScale(1, mH / BOARD_H),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.FredokaOne,
+				TextScaled = true,
+				TextTransparency = 0.12,
+			}, board)
+			make("UIStroke", { Color = block.TimerStroke, Thickness = 1.5, Transparency = 0.4 }, timer)
+			timers[#timers + 1] = { Label = timer, At = block.At }
+			y += mH
+		end
+		-- Come close and a "Get notified" prompt offers the platform's opt-in for out-of-game notifications (skipped when it cannot be shown,
+		-- e.g. the player already opted in).
+		task.spawn(function()
+			local okCan, can = pcall(ExperienceNotificationService.CanPromptOptInAsync, ExperienceNotificationService)
+			if not (okCan and can) then
+				return
+			end
+			local prompt = make("ProximityPrompt", {
+				ActionText = "Get notified",
+				ObjectText = "Updates",
+				HoldDuration = 0,
+				MaxActivationDistance = 14,
+				RequiresLineOfSight = false,
+				KeyboardKeyCode = Enum.KeyCode.E,
+			}, model:FindFirstChild("Base") or holo) -- the floor disc: the hologram floats well above where players stand
+			prompt.Triggered:Connect(function()
+				pcall(ExperienceNotificationService.PromptOptIn, ExperienceNotificationService)
+				prompt:Destroy() -- one ask per visit; the platform shows its own dialog
+			end)
+		end)
 		local orbs = {}
 		for _, o in ORBS do
 			orbs[#orbs + 1] = { Part = makeOrb(model, o[1]), Phase = o[2] }
@@ -150,16 +232,18 @@ function UpdatePedestal.Start()
 				orb.Part.Position = base + Vector3.new(math.cos(a) * ORBIT_R, ORBIT_LOW + (ORBIT_HIGH - ORBIT_LOW) * rise, math.sin(a) * ORBIT_R)
 			end
 		end)
-		local phase, shown = math.random() * 6, nil
+		local phase = math.random() * 6
 		LobbyBeacons.OnTick(function(player, now)
 			if player and (player.Position - holo.Position).Magnitude > 170 then
 				return
 			end
 			board.StudsOffsetWorldSpace = Vector3.new(0, math.sin(now * 2 + phase) * BOB, 0)
-			local left = RELEASE_AT - serverNow()
-			if left ~= shown then -- the text only changes once a second
-				shown = left
-				timer.Text = countdown(left)
+			for _, t in timers do
+				local left = t.At - serverNow()
+				if left ~= t.Shown then -- the text only changes once a second
+					t.Shown = left
+					t.Label.Text = countdown(left)
+				end
 			end
 		end, function() end)
 	end)

@@ -73,7 +73,7 @@ local function setStepIcon(icon: ImageLabel, id: string)
 	icon.ImageColor3 = art.Tint or Color3.new(1, 1, 1)
 end
 
-local function build(root, Z)
+local function build(root, Z, onShow)
 	local left = panel(root, 0, 0, LEFT_W, H, Z + 1)
 	local nextUp = panel(left, 12, 12, LEFT_W - 24, 64, Z + 2, Color3.fromRGB(14, 18, 30), BLUE)
 	local nextIcon = make("ImageLabel", { -- the current step's picture
@@ -99,6 +99,7 @@ local function build(root, Z)
 		Size = UDim2.new(1, -80, 0, 24),
 	})
 	local list = make("ScrollingFrame", {
+		Name = "GuideList",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(12, 88),
@@ -164,6 +165,7 @@ local function build(root, Z)
 		Size = UDim2.new(1, -28, 0, 20),
 	})
 	local rewHolder = panel(right, 14, 308, rw - 28, 124, Z + 2, Color3.fromRGB(16, 16, 19))
+	rewHolder:SetAttribute("GuideTarget", "GuideRewards")
 	label(rewHolder, {
 		Text = "Rewards",
 		TextSize = 18,
@@ -308,6 +310,21 @@ local function build(root, Z)
 			rowCache[q.Id] = { Sig = rsig, Row = row }
 			make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
 			make("UIStroke", { Color = if ready then GOLD elseif now then BLUE else RIM, Thickness = 3 }, row)
+			if onShow and not done and not q.Soon then -- tap the card: its on-screen walkthrough plays (CLAIM sits above this)
+				local show = make("TextButton", {
+					Name = "Show",
+					BackgroundTransparency = 1,
+					Text = "",
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = Z + 3,
+				}, row)
+				if now then
+					show:SetAttribute("GuideTarget", "GuideNow") -- the Tour's last stop: the current step's card
+				end
+				show.Activated:Connect(function()
+					onShow(q.Id)
+				end)
+			end
 			local body = make("Frame", { -- the row's contents are laid out at 112 px high and scaled up as one
 				BackgroundTransparency = 1,
 				Size = UDim2.fromOffset(DW, ROW_H),
@@ -548,7 +565,17 @@ end
 local Guide = {}
 
 function Guide.new(parent, deps)
-	return SimpleMenu.new(parent, { hud = deps.hud, name = "Guide", title = "GUIDEBOOK", W = W, H = H, build = build, Up = 14 })
+	return SimpleMenu.new(parent, {
+		hud = deps.hud,
+		name = "Guide",
+		title = "GUIDEBOOK",
+		W = W,
+		H = H,
+		build = function(root, Z)
+			return build(root, Z, deps.onShow)
+		end,
+		Up = 14,
+	})
 end
 
 return Guide

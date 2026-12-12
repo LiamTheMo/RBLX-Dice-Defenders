@@ -102,8 +102,14 @@ function Play.new(parent, deps)
 	view:OnSelect(function(id)
 		view:SetSelected(id)
 	end)
-	view:OnLocked(function()
-		deps.toast("Coming soon!")
+	view:OnLocked(function(id)
+		local msg = "Coming soon!"
+		for _, w in PlayLogic.worlds(NetClient.Last) do
+			if w.Id == id and w.After and not w.Met then
+				msg = `Reach wave {PlayLogic.UNLOCK_WAVE} in {w.After} to unlock!`
+			end
+		end
+		deps.toast(msg)
 	end)
 	view:OnDuelBlocked(function(note)
 		deps.toast(note)

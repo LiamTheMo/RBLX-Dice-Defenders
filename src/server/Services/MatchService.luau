@@ -65,6 +65,7 @@ local plots = Plots.new(Balance.MaxPlots)
 -- room is in the lobby. `duelResults` = the DuelResult per player, `xpFrom` = {XpFrom, LevelFrom, XpNeedFrom} taken before the reward.
 local duelRoom = nil -- the one room of a reserved Duel server
 local readyForCoop: { [Player]: boolean } = {}
+local adminWorld: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- admin test hook: the world of this player's next run
 local pendingResult: { [Player]: any } = {} -- lobby: {Data, Until} validated Duel result carried in TeleportData
 local PENDING_RESULT_SECONDS = 60 -- PendingResult rides every State push this long after join (the client may connect late)
 local returning: { [Player]: boolean } = {} -- a lobby teleport is already in flight
@@ -317,6 +318,7 @@ local function snapshot(player: Player)
 	end
 	out.Scores = scores
 	out.Mode = match.mode
+	out.World = match.world
 	out.CanSurrender = match.phase == "Playing" -- every mode: the HUD flag
 	out.Lives = match.lives
 	if match.mode == "Duel" then
@@ -792,7 +794,8 @@ local function startMatch(player, partner): (boolean, string?)
 		Upgrade.Levels(profile),
 		otherProfile and Upgrade.Levels(otherProfile),
 		Traits.Of(profile),
-		otherProfile and Traits.Of(otherProfile)
+		otherProfile and Traits.Of(otherProfile),
+		adminWorld[player]
 	)
 	room.match = match
 	for _, member in room.participants do
@@ -832,7 +835,8 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 		Random.new(),
 		workspace:GetServerTimeNow(),
 		profiles[1].Deck,
-		if bot then bot.Deck else profiles[2].Deck
+		if bot then bot.Deck else profiles[2].Deck,
+		adminWorld[humans[1]]
 	)
 	-- Both seats are rated against the other's DR from before the match.
 	room.match = match
@@ -1272,7 +1276,13 @@ local function handleAdminRoll(admin: Player, userId: number, rarity: string, co
 end
 
 -- Admin: spawn a Boss (variant "", "GoblinKing", "CursedKing", "CourtJester") or "Brute" in the target's live match; drop = it drops its boss die.
-local function handleAdminBoss(admin: Player, userId: number, kind: string, variant: string, drop: boolean): (boolean, string?)
+local function handleAdminBoss(
+	admin: Player,
+	userId: number,
+	kind: string,
+	variant: string,
+	drop: boolean
+): (boolean, string?)
 	if not Admin.IsAllowed(admin.UserId) then
 		return false, "Forbidden"
 	end
@@ -1516,7 +1526,13 @@ function MatchService.AdminMP(player: Player?, delta: number)
 	return ok, code
 end
 
+-- Admin test hook: the player's next Solo/Co-op/Duel run uses this world (1 or 2; AdminService has validated the caller).
+function MatchService.AdminWorld(player: Player, world: number)
+	adminWorld[player] = Match.ValidWorld(world)
+end
+
 function MatchService.AdminReset(player: Player)
+	adminWorld[player] = nil -- back to World 1 (the override is otherwise sticky across runs, as a test hook)
 	readyForCoop[player] = nil
 	QueueService.Cancel(player)
 	searchSince[player] = nil

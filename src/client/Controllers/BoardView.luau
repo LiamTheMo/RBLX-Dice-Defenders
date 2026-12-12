@@ -47,6 +47,7 @@ local portals = {} -- live PortalFx handles of the current arena
 local dice = {} -- cell -> { model, part, pad, highlight, lifted, key }
 local allyDice = {}
 local seat, arenaKey = 1, "Solo" -- arenaKey: "Solo" | "Coop" | "Duel" (Layout.ArenaOf)
+local worldId = 1 -- 1 | 2: which world's map set the arena clones (snapshot.World)
 local animations = {} -- die -> current transition
 local board = {} -- latest Board from State
 local playing = false
@@ -105,18 +106,20 @@ local function buildWorld()
 
 	-- The World 1 map for this mode (ReplicatedStorage.Maps, built by hand in Studio): island, route, pads.
 	local maps = ReplicatedStorage:WaitForChild("Maps", 10)
-	local source = maps and maps:FindFirstChild(arenaKey)
+	local source = maps
+	for _, name in Layout.MapPath(arenaKey, worldId) do
+		source = source and source:FindFirstChild(name)
+	end
 	if source == nil then
-		warn("BoardView: ReplicatedStorage.Maps is missing the map " .. arenaKey)
+		warn(
+			"BoardView: ReplicatedStorage.Maps is missing the map "
+				.. table.concat(Layout.MapPath(arenaKey, worldId), ".")
+		)
 	end
 	local map = if source then source:Clone() else Instance.new("Model")
 	map.Name = "Map"
 	if source then
-		local shift = if arenaKey == "Duel"
-			then Layout.DUEL_ORIGIN.X - Layout.DUEL_MAP_X
-			elseif arenaKey == "Coop" then Layout.COOP_ORIGIN.X - Layout.COOP_MAP_X
-			else Layout.ORIGIN.X - Layout.SOLO_MAP_X
-		map:PivotTo(map:GetPivot() + Vector3.new(shift, 0, 0))
+		map:PivotTo(map:GetPivot() + Vector3.new(Layout.MapShift(arenaKey, worldId), 0, 0))
 	end
 	map.Parent = arena
 	-- The arena's own sea (a clone of the lobby's, so the match never shows the lobby water): scroll its textures
@@ -403,8 +406,10 @@ local function render(snapshot)
 	local previous = board
 	playing = snapshot.Phase == "Playing"
 	local nextArena = Layout.ArenaOf(snapshot.Mode or snapshot.PlayerCount)
-	if playing and ((snapshot.Seat or 1) ~= seat or nextArena ~= arenaKey) then
-		seat, arenaKey = snapshot.Seat or 1, nextArena
+	local nextWorld = if snapshot.World == 2 then 2 else 1
+	Layout.SetWorld(if playing then nextWorld else 1) -- routes follow the run's world; back to 1 when the run ends
+	if playing and ((snapshot.Seat or 1) ~= seat or nextArena ~= arenaKey or nextWorld ~= worldId) then
+		seat, arenaKey, worldId = snapshot.Seat or 1, nextArena, nextWorld
 		previous, selected, boardKey, dragging = {}, nil, "", nil
 		buildWorld()
 	end

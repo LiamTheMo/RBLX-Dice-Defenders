@@ -1,0 +1,418 @@
+-- Plays a Guidebook step list on screen: a card with the instruction, a bobbing arrow on the thing to press.
+-- Walkthrough.new(deps) -> :Start(id) :Stop() :IsRunning() :Destroy()
+-- deps = { isOpen = (menu) -> boolean, hudButton = (menu) -> GuiObject? }
+-- Targets are found by the GuideTarget attribute or the instance Name, only while truly on screen. Pressing the target
+-- advances (its own action still runs); a step with no target on screen offers NEXT. A match starting ends the walkthrough.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Chrome = require(script.Parent.Parent.Bag.Chrome)
+local NetClient = require(script.Parent.Parent.NetClient)
+local Parts = require(script.Parent.Parent.Bag.Parts)
+local UiKit = require(script.Parent.Parent.UiKit)
+local WalkthroughLogic = require(script.Parent.WalkthroughLogic)
+
+local GOLD = Color3.fromRGB(255, 214, 64)
+local BROWN = Color3.fromRGB(58, 30, 23)
+local RESCAN = 0.25 -- seconds between searches of the PlayerGui for the target
+
+local ARROW_GAP, ARROW_MAX, ARRIVED = 5, 9, 12 -- studs between ground arrows, how many are drawn, and how near counts as there
+
+-- Where each walk-to spot is (the lobby's Roll station / the Trait NPC), or nil while it has not streamed in.
+local function walkSpot(name: string): Vector3?
+	if name == "Roll" then
+		local lobby = workspace:FindFirstChild("Lobby_v3")
+		local pois = lobby and lobby:FindFirstChild("Pois")
+		local station = pois and pois:FindFirstChild("RollingStation")
+		return if station and station:IsA("Model") then station:GetPivot().Position else nil
+	end
+	local npc = workspace:FindFirstChild("TraitNpc")
+	local root = npc and npc:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root.Position else nil
+end
+
+local Walkthrough = {}
+Walkthrough.__index = Walkthrough
+
+-- On screen = drawn: itself, every GuiObject above it and its ScreenGui are visible, and it has size.
+local function shown(obj: GuiObject): boolean
+	if obj.AbsoluteSize.X <= 0 or obj.AbsoluteSize.Y <= 0 then
+		return false
+	end
+	local p: Instance? = obj
+	while p do
+		if p:IsA("GuiObject") and not p.Visible then
+			return false
+		elseif p:IsA("ScreenGui") then
+			return p.Enabled
+		end
+		p = p.Parent
+	end
+	return false
+end
+
+local function find(name: string): GuiObject?
+	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if not pg then
+		return nil
+	end
+	for _, o in pg:GetDescendants() do
+		if o:IsA("GuiObject") and (o.Name == name or o:GetAttribute("GuideTarget") == name) and shown(o) then
+			return o
+		end
+	end
+	return nil
+end
+
+function Walkthrough.new(deps)
+	local self = setmetatable({ _deps = deps }, Walkthrough)
+	local gui = UiKit.make("ScreenGui", {
+		Name = "Walkthrough",
+		ResetOnSpawn = false,
+		DisplayOrder = 9, -- above the Lobby (6) and its menus
+		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
+		Enabled = false,
+	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	-- the dim lives in its own gui spanning the whole screen (the card/ring gui above stops at the safe area, and the emulator clips to it)
+	local dimGui = UiKit.make("ScreenGui", {
+		Name = "WalkthroughDim",
+		ResetOnSpawn = false,
+		DisplayOrder = 9,
+		IgnoreGuiInset = true,
+		ScreenInsets = Enum.ScreenInsets.None,
+		Enabled = false,
+	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local bars = {} -- four bars round the target: the whole screen goes dark except a hole over it (taps pass through the hole only)
+	for i = 1, 4 do
+		bars[i] = UiKit.make("Frame", {
+			Name = "Dim" .. i,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.3,
+			BorderSizePixel = 0,
+			Active = true, -- swallows taps so nothing else opens
+			Visible = false,
+			ZIndex = 1,
+		}, dimGui)
+	end
+	self._bars, self._dimGui = bars, dimGui
+	local card = Chrome.panel(gui, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.8),
+		Size = UDim2.fromOffset(480, 116),
+		Radius = 14,
+		ZIndex = 4,
+	})
+	local head = Parts.text(card, {
+		Position = UDim2.fromOffset(14, 6),
+		Size = UDim2.new(1, -60, 0, 20),
+		TextSize = 15,
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local text = Parts.text(card, {
+		Position = UDim2.fromOffset(14, 28),
+		Size = UDim2.new(1, -28, 0, 48),
+		TextSize = 20,
+		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local nextBtn = Parts.button(card, {
+		Name = "WalkNext",
+		Style = "Green",
+		Label = "NEXT",
+		TextSize = 20,
+		Size = UDim2.fromOffset(96, 36),
+	})
+	nextBtn.AnchorPoint = Vector2.new(1, 1)
+	nextBtn.Position = UDim2.new(1, -10, 1, -8)
+	local skip = UiKit.make("TextButton", {
+		Name = "WalkSkip",
+		BackgroundTransparency = 1,
+		Text = "X",
+		Font = Enum.Font.FredokaOne,
+		TextSize = 22,
+		TextColor3 = Color3.fromRGB(190, 190, 196),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 4),
+		Size = UDim2.fromOffset(32, 28),
+		ZIndex = 6,
+	}, card)
+	local arrow = UiKit.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.FredokaOne,
+		Text = "\u{25BC}",
+		TextSize = 40,
+		TextColor3 = GOLD,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(44, 44),
+		Visible = false,
+		ZIndex = 5,
+	}, gui)
+	UiKit.make("UIStroke", { Color = BROWN, Thickness = 2 }, arrow)
+
+	local ring = UiKit.make("Frame", { -- a gold outline round the target (it never takes taps)
+		Name = "Ring",
+		BackgroundTransparency = 1,
+		Active = false,
+		Visible = false,
+		ZIndex = 3,
+	}, gui)
+	UiKit.make("UICorner", { CornerRadius = UDim.new(0, 14) }, ring)
+	UiKit.make("UIStroke", { Color = GOLD, Thickness = 4 }, ring)
+	self._ring = ring
+	self._gui, self._card, self._head, self._text = gui, card, head, text
+	self._next, self._arrow = nextBtn, arrow
+	self._steps, self._idx, self._id = nil, 1, nil
+	self._target, self._targetConn, self._scanAt = nil, nil, 0
+
+	local function advance(from)
+		if from ~= nil and from ~= self._steps then
+			return -- a press started another walkthrough meanwhile (the Tour's last tap): this one is not ours to move
+		end
+		self._idx += 1
+		self:_untarget()
+	end
+	self._advance = advance
+	nextBtn.Activated:Connect(function()
+		advance()
+	end)
+	skip.Activated:Connect(function()
+		self:Stop()
+	end)
+	self._conns = {
+		NetClient.State:Connect(function(snap)
+			if self._steps and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
+				self:Stop() -- a match started
+			end
+		end),
+		RunService.RenderStepped:Connect(function()
+			if self._steps then
+				self:_frame()
+			end
+		end),
+	}
+	return self
+end
+
+function Walkthrough:_untarget()
+	if self._targetConn then
+		self._targetConn:Disconnect()
+	end
+	self._target, self._targetConn, self._scanAt = nil, nil, 0
+end
+
+function Walkthrough:Start(id: string)
+	local steps = WalkthroughLogic.Steps(id)
+	if not steps then
+		return
+	end
+	self:_untarget()
+	self._steps, self._idx, self._id = steps, 1, id
+	self._gui.Enabled, self._dimGui.Enabled = true, true
+end
+
+-- Gold arrows lying on the ground from the player toward `name`'s spot, drifting along the way. Pass nil to hide them.
+function Walkthrough:_walk(name: string?)
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local spot = if name and root and root:IsA("BasePart") then walkSpot(name) else nil
+	local dir = if spot then Vector3.new(spot.X - root.Position.X, 0, spot.Z - root.Position.Z) else nil
+	local dist = if dir then dir.Magnitude else 0
+	local list = self._ground
+	if not dir or dist < ARRIVED then
+		if list then
+			self._ground = nil
+			list.Folder:Destroy()
+		end
+		return
+	end
+	if not list then
+		local folder = Instance.new("Folder")
+		folder.Name = "WalkthroughArrows"
+		folder.Parent = workspace
+		list = { Folder = folder }
+		for i = 1, ARROW_MAX do
+			local part = Instance.new("Part")
+			part.Size, part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = Vector3.new(4, 0.1, 4), true, false, false, false, false
+			part.Transparency = 1
+			part.Parent = folder
+			local face = Instance.new("SurfaceGui")
+			face.Face, face.AlwaysOnTop, face.LightInfluence, face.SizingMode = Enum.NormalId.Top, true, 0, Enum.SurfaceGuiSizingMode.PixelsPerStud
+			face.PixelsPerStud, face.Parent = 50, part
+			local label = UiKit.make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Font = Enum.Font.FredokaOne,
+				Text = "\u{25B2}",
+				TextScaled = true,
+				TextColor3 = GOLD,
+			}, face)
+			UiKit.make("UIStroke", { Color = BROWN, Thickness = 3 }, label)
+			list[i] = { Part = part, Label = label }
+		end
+		self._ground = list
+	end
+	local unit = dir.Unit
+	local shift = (os.clock() * 4) % ARROW_GAP -- the arrows slide toward the spot and loop
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { character, list.Folder }
+	for i = 1, ARROW_MAX do
+		local along = (i - 1) * ARROW_GAP + shift
+		local a = list[i]
+		if along < dist - ARRIVED + 2 then
+			local at = root.Position + unit * (along + 4)
+			local hit = workspace:Raycast(at + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+			local ground = if hit then hit.Position.Y + 0.15 else root.Position.Y - 2.8
+			-- the Top face's up edge is the part's front (-Z): looking along `unit` points the arrow at the spot
+			a.Part.CFrame = CFrame.lookAt(Vector3.new(at.X, ground, at.Z), Vector3.new(at.X, ground, at.Z) + unit)
+			a.Label.TextTransparency = 0.25 + 0.75 * along / (ARROW_MAX * ARROW_GAP) -- fade with distance ahead
+			a.Part.Parent = list.Folder
+		else
+			a.Part.Parent = nil
+		end
+	end
+end
+
+function Walkthrough:Stop()
+	self:_walk(nil)
+	self:_untarget()
+	self._steps, self._id = nil, nil
+	self._gui.Enabled, self._dimGui.Enabled = false, false
+	self._arrow.Visible = false
+	self._ring.Visible = false
+	self:_undim()
+end
+
+function Walkthrough:IsRunning(): boolean
+	return self._steps ~= nil
+end
+
+-- Desktop or phone sizes for the card (the screen is the EmulateSize when a capture sets one).
+function Walkthrough:_layout(phone: boolean, withNext: boolean)
+	self._card.Size = if phone
+		then UDim2.fromOffset(330, if withNext then 80 else 62)
+		else UDim2.fromOffset(480, if withNext then 116 else 88)
+	self._head.TextSize = if phone then 12 else 15
+	self._head.Size = UDim2.new(1, -60, 0, if phone then 16 else 20)
+	self._text.Position = UDim2.fromOffset(12, if phone then 20 else 28)
+	self._text.Size = UDim2.new(1, -24, 0, if phone then 34 else 48)
+	self._text.TextSize = if phone then 14 else 20
+	self._next.Size = if phone then UDim2.fromOffset(72, 26) else UDim2.fromOffset(96, 34)
+end
+
+function Walkthrough:_dim(x0: number, y0: number, x1: number, y1: number) -- the hole, in this gui's pixels
+	local sz, M = self._dimGui.AbsoluteSize, 4000 -- whole screen; the bars also run past it so notches and rounded corners are dark
+	local at = self._gui.AbsolutePosition -- safe-area origin: move the hole into full-screen pixels
+	x0, y0, x1, y1 = x0 + at.X, y0 + at.Y, x1 + at.X, y1 + at.Y
+	local b = self._bars
+	x0, y0, x1, y1 = math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1) -- whole pixels: the bars meet with no seam
+	b[1].Position, b[1].Size = UDim2.fromOffset(-M, -M), UDim2.fromOffset(sz.X + 2 * M, y0 + M)
+	b[2].Position, b[2].Size = UDim2.fromOffset(-M, y1), UDim2.fromOffset(sz.X + 2 * M, math.max(0, sz.Y - y1) + M)
+	b[3].Position, b[3].Size = UDim2.fromOffset(-M, y0), UDim2.fromOffset(x0 + M, y1 - y0)
+	b[4].Position, b[4].Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(math.max(0, sz.X - x1) + M, y1 - y0)
+	for _, f in b do
+		f.Visible = true
+	end
+end
+
+function Walkthrough:_undim()
+	for _, f in self._bars do
+		f.Visible = false
+	end
+end
+
+function Walkthrough:_frame()
+	local deps = self._deps
+	local screen = UiKit.screenSize(self._gui)
+	local view = WalkthroughLogic.View(self._steps, self._idx, deps.isOpen)
+	if view.Kind == "Done" then
+		self:Stop()
+		return
+	end
+	local step = self._steps[self._idx]
+	self:_walk(if step and step.Walk and (view.Kind == "Open" or not step.Target) then step.Walk else nil)
+	self._head.Text = `GUIDE  {view.Index}/{view.Total}`
+	self._text.Text = view.Text
+	local target: GuiObject?
+	if view.Kind == "Open" then
+		target = if view.Hud then deps.hudButton(view.Hud) else nil
+		if target and not shown(target) then
+			target = nil
+		end
+		self:_untarget()
+	else
+		local now = os.clock()
+		if view.Target and (self._target == nil or not shown(self._target)) and now - self._scanAt >= RESCAN then
+			self._scanAt = now
+			self:_untarget()
+			self._scanAt = now
+			local found = find(view.Target)
+			if found then
+				self._target = found
+				if found:IsA("GuiButton") then
+					local steps = self._steps
+					self._targetConn = found.Activated:Connect(function()
+						task.defer(self._advance, steps)
+					end)
+				end
+			end
+		end
+		target = self._target
+	end
+	local pressable = target ~= nil and target:IsA("GuiButton") and view.Kind == "Step"
+	self._next.Visible = view.Kind == "Step" and not pressable -- nothing to press: the player taps NEXT
+	self:_layout(screen.Y < 500, self._next.Visible)
+	if target and shown(target) then
+		local off = -self._gui.AbsolutePosition
+		local p, s = target.AbsolutePosition + off, target.AbsoluteSize
+		local cx, bob = p.X + s.X / 2, math.sin(os.clock() * 6) * 6
+		self._ring.Visible = true
+		self._ring.Position = UDim2.fromOffset(p.X - 4, p.Y - 4)
+		self._ring.Size = UDim2.fromOffset(s.X + 8, s.Y + 8)
+		-- a small button gets the arrow; a big panel or card is only outlined
+		self._arrow.Visible = s.Y < screen.Y * 0.25 and s.X < screen.X * 0.25
+		self:_dim(p.X - 6, p.Y - 6, p.X + s.X + 6, p.Y + s.Y + 6)
+		if cx < screen.X * 0.2 or cx > screen.X * 0.8 then -- a button on a side edge: point in from the side, not over its neighbours
+			local left = cx < screen.X * 0.5
+			self._arrow.Text = if left then "\u{25C0}" else "\u{25B6}"
+			self._arrow.AnchorPoint = Vector2.new(if left then 0 else 1, 0.5)
+			self._arrow.Position = UDim2.fromOffset(if left then p.X + s.X + 6 + bob else p.X - 6 - bob, p.Y + s.Y / 2)
+		else
+			local above = p.Y > screen.Y * 0.3
+			self._arrow.Text = if above then "\u{25BC}" else "\u{25B2}"
+			self._arrow.AnchorPoint = Vector2.new(0.5, if above then 1 else 0)
+			self._arrow.Position = UDim2.fromOffset(cx, if above then p.Y - 2 + bob else p.Y + s.Y + 2 - bob)
+		end
+	else
+		self._arrow.Visible = false
+		self._ring.Visible = false
+		self:_undim()
+	end
+	-- the card keeps to the bottom edge, clear of a target sitting there
+	local cardTop = screen.Y * 0.8 - self._card.AbsoluteSize.Y
+	local lowTarget = false -- the target overlaps the card's spot (both ways), so the card hops to the top
+	if target then
+		local at = target.AbsolutePosition - self._gui.AbsolutePosition
+		local cardL = (screen.X - self._card.AbsoluteSize.X) / 2
+		lowTarget = at.Y + target.AbsoluteSize.Y > cardTop - 10
+			and at.X < cardL + self._card.AbsoluteSize.X
+			and at.X + target.AbsoluteSize.X > cardL
+	end
+	self._card.AnchorPoint = Vector2.new(0.5, if lowTarget then 0 else 1)
+	self._card.Position = UDim2.fromOffset(screen.X / 2, screen.Y * (if lowTarget then 0.06 else 0.8))
+end
+
+function Walkthrough:Destroy()
+	self:_walk(nil)
+	self:_untarget()
+	for _, c in self._conns do
+		c:Disconnect()
+	end
+	self._gui:Destroy()
+	self._dimGui:Destroy()
+end
+
+return Walkthrough

@@ -89,6 +89,8 @@ def main():
     ap.add_argument("frac", type=float)
     ap.add_argument("--starts", type=int, default=8)
     ap.add_argument("--pool", type=int, default=24)
+    ap.add_argument("--rounds", type=int, default=99, help="hill-climb rounds; 0 = just compare the starting decks")
+    ap.add_argument("--finals", type=int, default=8)
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--verify", type=int, default=10)
     ap.add_argument("--out", required=True)
@@ -116,7 +118,7 @@ def main():
     cur = [statistics.mean(sc[i]) for i in range(len(states))]
     active = list(range(len(states)))
     rnd = 0
-    while active:
+    while active and rnd < args.rounds:
         rnd += 1
         entries, owner = [], []
         for i in active:
@@ -152,7 +154,7 @@ def main():
         if key not in seen:
             seen.add(key)
             finalists.append(states[i])
-        if len(finalists) >= 8:
+        if len(finalists) >= args.finals:
             break
     vseeds = list(range(100, 100 + args.verify))
     vres = ev.waves(finalists, vseeds)

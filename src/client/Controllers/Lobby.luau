@@ -25,6 +25,7 @@ local Codes = require(script.Parent.Codes.Codes)
 local Trait = require(script.Parent.Trait.Trait)
 local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
+local Walkthrough = require(script.Parent.Guide.Walkthrough)
 local Results = require(script.Parent.Results.Results)
 local RatingLogic = require(script.Parent.RatingLogic)
 local PurchaseFlow = require(script.Parent.PurchaseFlow)
@@ -145,6 +146,7 @@ local function outline(lbl)
 	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, lbl)
 end
 
+local tourShown = false -- the first-join Guidebook tour has started this session
 local guideSeen = false -- the Guide menu has been opened this session
 local function showPanel(name: string?, tab: number?)
 	if name == "Guide" and ui.LobbyHud then
@@ -251,7 +253,11 @@ local function renderMeta()
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
 		local first = QuestLogic.guideRows(meta.Quests)[1]
 		local pointAtGuide = not guideSeen and first ~= nil and not first.Claimed -- a new player: point at the Guide
-		ui.LobbyHud:SetGuideArrow(pointAtGuide, pointAtGuide and (meta.Level or 1) <= 1) -- a level-1 account also gets the dimmed screen
+		ui.LobbyHud:SetGuideArrow(pointAtGuide) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
+		if pointAtGuide and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
+			tourShown = true -- a level-1 account gets the Guidebook tour once per join (its X ends it any time)
+			ui.Walkthrough:Start("Tour")
+		end
 	end
 	if NetClient.Last then
 		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
@@ -324,7 +330,26 @@ local function build()
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
-	ui.Guide = Guide.new(ui.Root, { hud = ui.LobbyHud })
+	ui.Walkthrough = Walkthrough.new({
+		isOpen = function(name: string): boolean
+			for _, menu in MENUS do
+				if menu.Name == name then
+					return ui[menu.Key]:IsOpen()
+				end
+			end
+			return false
+		end,
+		hudButton = function(name: string): GuiObject?
+			return ui.LobbyHud.Buttons[name]
+		end,
+	})
+	ui.Guide = Guide.new(ui.Root, {
+		hud = ui.LobbyHud,
+		onShow = function(id: string) -- a Guide card was tapped: close the menu and play its steps
+			ui.Guide:Close()
+			ui.Walkthrough:Start(id)
+		end,
+	})
 	ui.Invites = InviteToast.new(gui, {
 		toast = toast,
 		openCoop = function()
@@ -518,7 +543,7 @@ function Lobby.Destroy()
 	if ui and ui.Codes then
 		ui.Codes:Destroy()
 	end
-	for _, key in { "Profile", "Guide" } do
+	for _, key in { "Profile", "Guide", "Walkthrough" } do
 		if ui and ui[key] then
 			ui[key]:Destroy()
 		end
