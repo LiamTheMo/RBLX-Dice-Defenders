@@ -190,6 +190,8 @@ local function mount(player)
 	header(content, "Danger zone", 9)
 	local resetRow = row(content, 38, 10)
 	local reset = button(resetRow, "Reset profile…", UDim2.fromScale(1, 1), DANGER)
+	local unlock = button(resetRow, "Unlock all", UDim2.new(0.5, -3, 1, 0), ACCENT)
+	reset.Size = UDim2.new(0.5, -3, 1, 0)
 	local confirmRow = row(content, 38, 11)
 	confirmRow.Visible = false
 	local confirmText = field(confirmRow, "Type RESET", UDim2.new(0.58, -6, 1, 0))
@@ -392,6 +394,14 @@ local function mount(player)
 	end)
 	revoke.Activated:Connect(function()
 		adjust("Revoke")
+	end)
+	unlock.Activated:Connect(function()
+		local id = userId()
+		if id then
+			send("Unlock", id, "All", "UNLOCK", 0)
+		else
+			feedback("Enter a valid Roblox user ID.", true)
+		end
 	end)
 	reset.Activated:Connect(function()
 		if pending then

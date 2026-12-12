@@ -385,3 +385,15 @@ test("sortMastery: default, asc, name, stable", function()
 	expectEq(ids(QuestLogic.sortMastery(ties, "LevelAsc")), "a,b,c", "stable asc")
 	expectEq(ids(ties), "a,b,c", "input untouched")
 end)
+
+test("guidePoint: New until the Guide is opened, then Done once when the first step waits to be claimed", function()
+	local open = { Goal = 1, Progress = 0 }
+	local finished = { Goal = 1, Progress = 1 }
+	local claimed = { Goal = 1, Progress = 1, Claimed = true }
+	expectEq(QuestLogic.guidePoint(nil, false, false), nil, "no Guide rows")
+	expectEq(QuestLogic.guidePoint(open, false, false), "New", "a new player")
+	expectEq(QuestLogic.guidePoint(open, true, false), nil, "seen, first step still open")
+	expectEq(QuestLogic.guidePoint(finished, true, false), "Done", "first step finished: point back once")
+	expectEq(QuestLogic.guidePoint(finished, true, true), nil, "the Guide was opened in that state: no more")
+	expectEq(QuestLogic.guidePoint(claimed, true, false), nil, "claimed: nothing to point at")
+end)

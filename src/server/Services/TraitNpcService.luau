@@ -6,6 +6,8 @@ local Players = game:GetService("Players")
 
 local NAME = "TraitNpc"
 local PROMPT = "TraitPrompt" -- the client styles prompts by this name (TraitNpc)
+local REWARDS_NAME = "RewardsNpc" -- the client adds its hologram (TraitNpc)
+local REWARDS_SPOT = Vector3.new(24, 0, 42) -- on the plaza between the two leaderboards, facing the plaza (-Z)
 
 local TraitNpcService = {}
 
@@ -21,7 +23,7 @@ local function ownerDescription(): HumanoidDescription?
 	return if ok then desc else nil
 end
 
-local function buildRig(at: CFrame): Model?
+local function buildRig(at: CFrame, name: string): Model?
 	local desc = ownerDescription()
 	if desc == nil then -- fall back to the violet mannequin
 		desc = Instance.new("HumanoidDescription")
@@ -36,7 +38,7 @@ local function buildRig(at: CFrame): Model?
 		warn("[TraitNpcService] could not build the rig: " .. tostring(rig))
 		return nil
 	end
-	rig.Name = NAME
+	rig.Name = name
 	rig:PivotTo(at)
 	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
@@ -48,15 +50,16 @@ local function buildRig(at: CFrame): Model?
 	return rig
 end
 
-local function addPrompt(rig: Model)
+local function addPrompt(rig: Model, promptName: string?, objectText: string?, actionText: string?)
 	local root = rig:FindFirstChild("HumanoidRootPart")
-	if root == nil or root:FindFirstChild(PROMPT) then
+	promptName = promptName or PROMPT
+	if root == nil or root:FindFirstChild(promptName) then
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = PROMPT
-	prompt.ObjectText = "Trait Reroll"
-	prompt.ActionText = "Reroll Traits"
+	prompt.Name = promptName
+	prompt.ObjectText = objectText or "Trait Reroll"
+	prompt.ActionText = actionText or "Reroll Traits"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0
@@ -78,10 +81,22 @@ function TraitNpcService.Start()
 			local hit = workspace:Raycast(spot + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
 			local ground = if hit then hit.Position.Y else 8.16
 			local at = CFrame.lookAt(Vector3.new(spot.X, ground + 3, spot.Z), Vector3.new(0, ground + 3, spot.Z)) -- faces the Rolling Station
-			rig = buildRig(at)
+			rig = buildRig(at, NAME)
 		end
 		if rig and rig:IsA("Model") then
 			addPrompt(rig)
+		end
+		-- The Rewards NPC between the two leaderboards (placed in the place; built here only when it is missing): its prompt opens
+		-- the group / like reward menu, the client adds the hologram and ring.
+		local rewards = workspace:FindFirstChild(REWARDS_NAME)
+		if rewards == nil and workspace:FindFirstChild("Lobby_v3") then
+			local hit = workspace:Raycast(REWARDS_SPOT + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
+			local ground = if hit then hit.Position.Y else 8.16
+			local at = Vector3.new(REWARDS_SPOT.X, ground + 3, REWARDS_SPOT.Z)
+			rewards = buildRig(CFrame.lookAt(at, at - Vector3.zAxis * 10), REWARDS_NAME)
+		end
+		if rewards and rewards:IsA("Model") then
+			addPrompt(rewards, "CommunityPrompt", "Rewards", "Claim Rewards")
 		end
 	end)
 end

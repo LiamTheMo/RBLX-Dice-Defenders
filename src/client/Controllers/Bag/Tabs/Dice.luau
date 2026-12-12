@@ -114,7 +114,15 @@ function Dice.GetItems(meta, catalog)
 			end
 			local growth = growthAt(die.Level)
 			local spare = if type(die.Copies) == "number" then die.Copies else 0
+			local goldCost = curve(goldCurve, info.Rarity, die.Level)
 			table.insert(items, {
+				-- the Detail's UPGRADE rule (copies and gold enough, below the cap): the Guidebook outlines only these
+				Upgradable = type(cost) == "number"
+					and goldCost ~= nil
+					and rarityCap ~= nil
+					and die.Level < rarityCap
+					and spare >= cost
+					and balance >= goldCost,
 				Id = die.Id,
 				Name = info.Name,
 				Rarity = info.Rarity,

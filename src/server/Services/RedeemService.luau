@@ -19,11 +19,6 @@ local RedeemService = {}
 local sessions = {} -- player -> { limiter, lastLog }
 
 local function handleRedeem(player: Player, text: string): (boolean, string?)
-	-- Codes are for group members; checked before anything is evaluated, so it never counts as a guess.
-	local okGroup, inGroup = pcall(player.IsInGroup, player, Balance.RedeemGroupId)
-	if not (okGroup and inGroup) then
-		return false, "NotInGroup"
-	end
 	local profile = ProfileService.Get(player)
 	if profile == nil or player.Parent == nil then
 		return false, "NotLoaded"
@@ -55,8 +50,32 @@ local function handleRedeem(player: Player, text: string): (boolean, string?)
 	return false, code
 end
 
+-- The Rewards NPC's one-time gift: Gold, Gems and Trait Crystals for joining the group. Roblox exposes no "liked" check,
+-- so the like is on the honour system; the group membership is verified here.
+local function handleClaimCommunity(player: Player): (boolean, string?)
+	local okGroup, inGroup = pcall(player.IsInGroup, player, Balance.CommunityGroupId)
+	if not (okGroup and inGroup) then
+		return false, "NotInGroup"
+	end
+	local profile = ProfileService.Get(player)
+	if profile == nil or player.Parent == nil then
+		return false, "NotLoaded"
+	end
+	local before = Analytics.Snap(profile)
+	local holdings = ShopService.Holdings(profile)
+	local ok, code = Redeem.ClaimId(profile, "community", os.time())
+	if not ok then
+		return false, code
+	end
+	Analytics.Settle(player, profile, before, Analytics.Reason.CodeRedeem, { fields = { "community" } })
+	ShopService.FireGain(player, profile, holdings)
+	ProfileService.MarkChanged(player)
+	return true, nil
+end
+
 function RedeemService.Init()
 	Net.Handle("RedeemCode", handleRedeem)
+	Net.Handle("ClaimCommunity", handleClaimCommunity)
 end
 
 function RedeemService.Start()

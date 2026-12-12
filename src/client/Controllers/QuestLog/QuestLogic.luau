@@ -193,6 +193,19 @@ function QuestLogic.guideClaimable(quests): number
 	return n
 end
 
+-- Why the lobby's Guide arrow shows: "New" until the Guide is first opened with the first step unclaimed; "Done" once, when
+-- that first step is finished and waiting to be claimed (`donePointed`: the Guide was already opened in that state); else nil.
+function QuestLogic.guidePoint(first, guideSeen: boolean, donePointed: boolean): string?
+	if first == nil then
+		return nil
+	elseif not guideSeen and not first.Claimed then
+		return "New"
+	elseif QuestLogic.claimState(first) == "Claim" and not donePointed then
+		return "Done"
+	end
+	return nil
+end
+
 -- How many quests are complete and not yet claimed (the red number on the lobby's Quests button).
 function QuestLogic.claimableCount(quests): number
 	local n = 0

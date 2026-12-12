@@ -47,26 +47,16 @@ local STEPS = {
 		},
 	},
 	G5 = { -- Use a Tablet (the lobby's Items button opens the Bag on its Items tab)
-		{
-			Open = "Bag",
-			Hud = "Roll",
-			Label = "Items",
-			Text = "Tap a Tablet, then press USE and pick a die.",
-			Target = "Use",
-		},
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Tap a Tablet.", Target = "GuideTablet" },
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE, then pick a die.", Target = "Use" },
 	},
 	G6 = { -- Upgrade a Die (the lobby's Dice button opens the Bag on its Dice tab)
-		{
-			Open = "Bag",
-			Hud = "Bag",
-			Label = "Dice",
-			Text = "Tap one of your dice, then press UPGRADE.",
-			Target = "Upgrade",
-		},
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Tap one of your dice.", Target = "GuideDie" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE.", Target = "Upgrade" },
 	},
 	G7 = { -- Play a 1v1 Match
 		{ Open = "Play", Hud = "Play", Text = "Open the 1v1 tab.", Target = "Tab2" },
-		{ Open = "Play", Hud = "Play", Text = "Press the 1V1 RANKED button and play the duel to the end." },
+		{ Open = "Play", Hud = "Play", Text = "Press FIND MATCH and play the duel to the end.", Target = "FindMatch" },
 	},
 	G8 = { -- Reroll a Trait
 		{ Walk = "Trait", Text = "Walk to the Trait NPC in the lobby and press E near them." },
@@ -79,10 +69,17 @@ local STEPS = {
 		},
 	},
 	G9 = { -- Claim a Quest
-		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM on a quest that is finished.", Target = "Claim" },
+		{ Open = "Quests", Hud = "Quests", Text = "Tap a finished quest.", Target = "GuideQuestDone" },
+		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM.", Target = "GuideClaim" },
 	},
 	G10 = { -- Redeem the code
-		{ Open = "Codes", Hud = "Codes", Text = "Tap the box and type the code from the Guide card.", Target = "Box" },
+		{
+			Open = "Codes",
+			Hud = "Codes",
+			Text = "The code RELEASE is typed in for you. Press NEXT.",
+			Target = "Box",
+			Fill = "RELEASE",
+		},
 		{ Open = "Codes", Hud = "Codes", Text = "Press REDEEM.", Target = "Redeem" },
 	},
 }
@@ -119,7 +116,7 @@ function WalkthroughLogic.View(steps, idx: number, isOpen: (string) -> boolean)
 			Total = #steps,
 		}
 	end
-	return { Kind = "Step", Text = step.Text, Target = step.Target, Index = idx, Total = #steps }
+	return { Kind = "Step", Text = step.Text, Target = step.Target, Fill = step.Fill, Index = idx, Total = #steps }
 end
 
 return WalkthroughLogic

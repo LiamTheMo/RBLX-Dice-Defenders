@@ -12,6 +12,7 @@ local UiKit = require(script.Parent.UiKit)
 local make = UiKit.make
 local TRAIT_RADIUS = Lobby.TRAIT_RADIUS
 local PROMPT = "TraitPrompt"
+local REWARDS_POSE = "rbxassetid://" .. 507770677 -- Roblox's R15 cheer emote (an animation, not an image: Preload's sprite-module rule does not apply)
 
 local TraitNpc = {}
 
@@ -42,7 +43,12 @@ local function addHologram()
 		local me = character and character:FindFirstChild("HumanoidRootPart")
 		if me and me:IsA("BasePart") then -- walk-up: stand in front of the NPC, facing it
 			local at = root.Position + root.CFrame.LookVector * 6
-			character:PivotTo(CFrame.lookAt(Vector3.new(at.X, me.Position.Y, at.Z), Vector3.new(root.Position.X, me.Position.Y, root.Position.Z)))
+			character:PivotTo(
+				CFrame.lookAt(
+					Vector3.new(at.X, me.Position.Y, at.Z),
+					Vector3.new(root.Position.X, me.Position.Y, root.Position.Z)
+				)
+			)
 		end
 	end, "Trait Reroll")
 	local board = make("BillboardGui", {
@@ -89,8 +95,75 @@ local function addHologram()
 	end, function() end)
 end
 
+-- The Rewards NPC's floating text between the leaderboards: a gold bobbing line that fades out past the billboard's distance.
+local function addRewardsHologram()
+	local rig = workspace:WaitForChild("RewardsNpc", 90)
+	local root = rig and rig:WaitForChild("HumanoidRootPart", 30)
+	if root == nil then
+		return
+	end
+	local humanoid = rig:FindFirstChildOfClass("Humanoid")
+	if humanoid then -- a looping cheer (Roblox's R15 emote) instead of the stiff T-pose, played locally on every client
+		local animator = humanoid:FindFirstChildOfClass("Animator") or make("Animator", {}, humanoid)
+		local cheer = make("Animation", { AnimationId = REWARDS_POSE }, rig)
+		local track = animator:LoadAnimation(cheer)
+		track.Looped = true
+		track:Play()
+	end
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { rig }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -20, 0), params)
+	LobbyBeacons.AddRing(
+		Vector3.new(root.Position.X, (if hit then hit.Position.Y else root.Position.Y - 3) + 0.1, root.Position.Z),
+		TRAIT_RADIUS,
+		Color3.fromRGB(255, 200, 60)
+	)
+	local board = make("BillboardGui", {
+		Name = "RewardsHologram",
+		Adornee = root,
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		MaxDistance = 120,
+		Size = UDim2.fromScale(14, 4.4), -- studs
+		ResetOnSpawn = false,
+	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local line = make("TextLabel", {
+		Text = "Like the game & Join group for",
+		TextColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromScale(1, 0.4),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.FredokaOne,
+		TextScaled = true,
+		TextTransparency = 0.12,
+	}, board)
+	make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.12 }, line)
+	local big = make("TextLabel", {
+		Text = "REWARDS!",
+		Position = UDim2.fromScale(0, 0.42),
+		Size = UDim2.fromScale(1, 0.58),
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.FredokaOne,
+		TextScaled = true,
+		TextTransparency = 0.05,
+	}, board)
+	make("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 160, 30)),
+		Rotation = 90,
+	}, big)
+	make("UIStroke", { Color = Color3.fromRGB(120, 60, 0), Thickness = 2, Transparency = 0.2 }, big)
+	local phase = math.random() * 6
+	LobbyBeacons.OnTick(function(player, now)
+		if player and (player.Position - root.Position).Magnitude > 130 then
+			return
+		end
+		board.StudsOffsetWorldSpace = Vector3.new(0, HOLO_UP + math.sin(now * 2 + phase) * HOLO_BOB, 0)
+	end, function() end)
+end
+
 function TraitNpc.Start()
 	task.spawn(addHologram)
+	task.spawn(addRewardsHologram)
 	local hide: { [ProximityPrompt]: () -> () } = {}
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Name == PROMPT and hide[prompt] == nil then
@@ -107,6 +180,8 @@ function TraitNpc.Start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		if prompt.Name == PROMPT then
 			Lobby.OpenTrait()
+		elseif prompt.Name == "CommunityPrompt" then
+			Lobby.OpenCommunity()
 		end
 	end)
 end

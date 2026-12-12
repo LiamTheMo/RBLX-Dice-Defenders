@@ -218,6 +218,13 @@ function Catalog.Build(now: number?)
 			Crit = table.clone(dieLevel.Crit),
 			Offset = table.clone(dieLevel.Offset),
 		},
+		World2 = { -- Frost Peaks, display only (Match / Quests apply it): harder and richer, no boss dice, Trait Crystal drops
+			HpMul = Balance.World2.HpMul,
+			RewardMul = Balance.World2.RewardMul,
+			CrystalPct = Balance.World2.CrystalPct,
+			CrystalMin = Balance.World2.CrystalMin,
+			CrystalMax = Balance.World2.CrystalMax,
+		},
 		Repeat = {
 			PerWave = Rewards.Lines({
 				Gold = Balance.WaveGems[1].wave * Balance.GoldPerGem,

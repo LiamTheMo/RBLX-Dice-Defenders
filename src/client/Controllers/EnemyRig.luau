@@ -6,6 +6,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossWalk = require(script.Parent.BossWalk)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Layout = require(Shared:WaitForChild("Layout"))
+local Display = require(Shared:WaitForChild("Display"))
 
 local EnemyRig = {}
 
@@ -70,8 +73,12 @@ for variant in BossWalk.Data do
 end
 
 -- Template name for a record: a boss uses its Variant when that rig exists, else the plain Kind (generic behaviour).
+-- World 2 (Layout.World, set by BoardView for the run): Grunt/Runner/Brute use the Frost Peaks rigs; World 1 is unchanged.
 local function key(kind: string, variant: string?): string
-	return if kind == "Boss" and BossWalk.Has(variant) then variant :: string else kind
+	if kind == "Boss" then
+		return if BossWalk.Has(variant) then variant :: string else kind
+	end
+	return if Layout.World() == 2 and Display.W2Kinds[kind] then Display.W2Kinds[kind] else kind
 end
 
 local store: Instance?
@@ -110,7 +117,7 @@ function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (
 		model = model,
 		motors = motors,
 		clip = CLIPS[name],
-		stride = if BossWalk.Has(name) then BossWalk.Stride(name, arena) else STRIDE[kind],
+		stride = if BossWalk.Has(name) then BossWalk.Stride(name, arena) else STRIDE[kind], -- baked data: bosses and World 2
 		dir = -Vector3.zAxis,
 	}
 end

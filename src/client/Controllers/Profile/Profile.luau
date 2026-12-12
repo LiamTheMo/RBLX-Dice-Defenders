@@ -196,7 +196,10 @@ end
 local Profile = {}
 
 function Profile.new(parent, deps)
-	return SimpleMenu.new(parent, { hud = deps.hud, name = "Profile", title = "PROFILE", W = W, H = H, build = build, Up = 14 })
+	return SimpleMenu.new(
+		parent,
+		{ hud = deps.hud, name = "Profile", title = "PROFILE", W = W, H = H, build = build, Up = 14 }
+	)
 end
 
 return Profile

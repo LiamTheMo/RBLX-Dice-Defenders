@@ -13,16 +13,17 @@ from search import Evaluator
 
 ROOT = Path(__file__).resolve().parents[2]
 SIM = ROOT / "reports" / "sim"
-WEIGHTS = {"Common": 50, "Rare": 30, "Epic": 14.7, "Legendary": 4, "Mythic": 1.2, "Secret": 0.1}
+WEIGHTS = {"Common": 48.5, "Rare": 30, "Epic": 14.7, "Legendary": 4, "Mythic": 2.4, "Secret": 0.4}
 FAMILIES = ["Sharp", "Nimble", "Siphon", "Opener", "Hunter"]
 BY_RARITY = {
     "Common": [f + "1" for f in FAMILIES],
     "Rare": [f + "2" for f in FAMILIES],
     "Epic": [f + "3" for f in FAMILIES],
     "Legendary": ["Executioner", "Focus", "Pyre", "Momentum"],
-    "Mythic": ["Overload", "Echo", "Hex"],
-    "Secret": ["Fortune"],
+    "Mythic": ["Apex", "Twin", "Echo", "Hex", "Affliction"],
+    "Secret": ["Overload", "Fortune"],
 }
+ODDS = {"Mythic": [0.2, 0.4, 0.5, 0.6, 0.7], "Secret": [0.1, 0.3]}  # in BY_RARITY order: Apex Twin Echo Hex Affliction / Overload Fortune
 RARITY_OF = {t: r for r, ts in BY_RARITY.items() for t in ts}
 ALL = [t for ts in BY_RARITY.values() for t in ts]
 CONFIGS = ["solo_none", "solo_mid", "solo_max", "coop_none", "coop_mid", "coop_max"]
@@ -38,7 +39,8 @@ def roll(rng):
         if x < 0:
             rarity = r
             break
-    return rng.choice(BY_RARITY[rarity])
+    odds = ODDS.get(rarity)  # Mythic / Secret: each trait has its own odds
+    return rng.choices(BY_RARITY[rarity], odds)[0] if odds else rng.choice(BY_RARITY[rarity])
 
 
 class Study:

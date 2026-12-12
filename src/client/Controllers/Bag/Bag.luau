@@ -60,7 +60,7 @@ Bag.__index = Bag
 
 function Bag.new(parent, deps)
 	local self = setmetatable({}, Bag)
-	local hud, toast = deps.hud, deps.toast
+	local hud, toast, fly = deps.hud, deps.toast, deps.fly -- fly(groups): the reward icon scatter and collect (RewardFx)
 	local conns = {}
 	local shell = Shell.new(parent, {
 		fit = function()
@@ -261,6 +261,9 @@ function Bag.new(parent, deps)
 					then (if action == "Tablet" and qty > 1 then ("+%d copies"):format(qty) else DONE[action])
 					else REPLIES[code] or tostring(code)
 			)
+			if ok and action == "Tablet" and fly then
+				fly({ { Kind = "Die", Id = id, Scatter = true } }) -- the die that got the copies scatters and flies into the Bag
+			end
 		end)
 	end
 

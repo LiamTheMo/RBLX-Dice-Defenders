@@ -29,7 +29,18 @@ function Traits.Pick(a: number, b: number)
 			table.insert(pool, trait)
 		end
 	end
-	return pool[math.min(#pool, math.floor(b * #pool) + 1)]
+	local sum = 0 -- odds within the rarity (even for Common to Legendary, each trait's own Odds for Mythic / Secret)
+	for _, trait in pool do
+		sum += TraitDefs.Chance(trait)
+	end
+	local left = b * sum
+	for _, trait in pool do
+		left -= TraitDefs.Chance(trait)
+		if left < 0 then
+			return trait
+		end
+	end
+	return pool[#pool]
 end
 
 Traits.Shape = Upgrade.Shape -- the die id: 1..8 bytes

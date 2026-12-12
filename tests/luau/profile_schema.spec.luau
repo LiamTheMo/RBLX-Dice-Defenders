@@ -13,7 +13,7 @@ test("default profile has the v13 fields", function()
 	expectEq(p.Gold, 0, "gold")
 	expectEq(p.Gems, 100, "starter gems")
 	expectEq(p.Xp, 0, "xp")
-	expect(next(p.Items) == nil and next(p.Items) == nil, "no materials or items")
+	expect(p.Items.TabletCommon == 1 and next(p.Items, "TabletCommon") == nil, "only the starter Common tablet")
 	expect(type(p.Cosmetics) == "table" and next(p.Cosmetics.Owned) == nil, "no cosmetics")
 	expectEq(p.BestWave, 0, "best wave")
 	expectEq(p.RunsPlayed, 0, "runs")
@@ -634,6 +634,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "Rating"
 				or key == "Gifts"
 				or key == "GrantedPasses"
+				or key == "AllUnlocked"
 				or key == "PlaySeconds"
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
@@ -756,6 +757,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "Rating"
 				or key == "Gifts"
 				or key == "GrantedPasses"
+				or key == "AllUnlocked"
 				or key == "PlaySeconds"
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
@@ -859,6 +861,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "Rating"
 				or key == "Gifts"
 				or key == "GrantedPasses"
+				or key == "AllUnlocked"
 				or key == "PlaySeconds"
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key

@@ -3,7 +3,20 @@
 
 local Bosses = {}
 
+-- Bosses.List is World 1's (every existing consumer); Bosses.ByWorld[w] is the roll pool of world w, Bosses.All both.
 Bosses.List = table.freeze({ "GoblinKing", "CursedKing", "CourtJester" })
+Bosses.ByWorld = table.freeze({
+	table.freeze({ "GoblinKing", "CursedKing", "CourtJester" }),
+	table.freeze({ "AvalancheKing", "BlizzardShaman", "IceDragon" }),
+})
+Bosses.All = table.freeze({
+	"GoblinKing",
+	"CursedKing",
+	"CourtJester",
+	"AvalancheKing",
+	"BlizzardShaman",
+	"IceDragon",
+})
 
 -- Portrait is the key into Sprites.Boss; Abilities lists the ability ids (tuning is in Bosses.Ability below).
 Bosses.Info = table.freeze({
@@ -24,6 +37,25 @@ Bosses.Info = table.freeze({
 		Color = Color3.fromHex("#E8451E"),
 		Portrait = "CourtJester",
 		Abilities = table.freeze({ "DiceShuffle" }),
+	}),
+	-- World 2 bosses have no abilities yet (no Bosses.Ability entry, no aura, portraits are in BossPortraitSprites).
+	AvalancheKing = table.freeze({
+		Name = "Avalanche King",
+		Color = Color3.fromHex("#4E83C3"),
+		Portrait = "AvalancheKing",
+		Abilities = table.freeze({}),
+	}),
+	BlizzardShaman = table.freeze({
+		Name = "Blizzard Shaman",
+		Color = Color3.fromHex("#67319F"),
+		Portrait = "BlizzardShaman",
+		Abilities = table.freeze({}),
+	}),
+	IceDragon = table.freeze({
+		Name = "Ice Dragon",
+		Color = Color3.fromHex("#2F72BE"),
+		Portrait = "IceDragon",
+		Abilities = table.freeze({}),
 	}),
 })
 
@@ -66,9 +98,10 @@ Bosses.Ability = table.freeze({
 })
 
 -- Variant of the n-th boss of a run: a pure function of (runId, n, previous), never equal to `previous`.
-function Bosses.Roll(runId: number, n: number, previous: string?): string
+-- `world` (default 1, only 2 selects World 2) picks the pool; World 1 results are unchanged.
+function Bosses.Roll(runId: number, n: number, previous: string?, world: number?): string
 	local pool = {}
-	for _, id in Bosses.List do
+	for _, id in Bosses.ByWorld[if world == 2 then 2 else 1] do
 		if id ~= previous then
 			table.insert(pool, id)
 		end

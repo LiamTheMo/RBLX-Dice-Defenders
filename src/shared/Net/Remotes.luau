@@ -8,12 +8,14 @@ local Remotes = {}
 
 Remotes.Kinds = table.freeze({
 	Start = "Function", -- (seq)
+	SetWorld = "Function", -- (seq, world 1|2): the Play menu's world pick for this player's next Solo / Co-op run
 	Summon = "Function", -- (seq)
 	Merge = "Function", -- (seq, from, to)
 	EquipDeck = "Function", -- (seq, ids): up to 5 distinct owned die ids
 	TeamAction = "Function", -- (seq, "Save"|"Load", slot 1..5): team presets (Rules/Teams); the saved ids stay on the server
 	ClaimQuest = "Function", -- (seq, questId)
 	RedeemCode = "Function", -- (seq, code)
+	ClaimCommunity = "Function", -- (seq): the Rewards NPC's one-time group reward
 	SaveSettings = "Function", -- (seq, patch): {[settingId] = value}, cleaned against Shared/SettingsDefs
 	BagAction = "Function", -- (seq, action, id, qty): Sell/Use/Tablet/Equip/Unequip (Rules/Bag)
 	Roll = "Function", -- (seq, pool, count): paid random dice (Rules/Roll); odds, prices and pity stay on the server

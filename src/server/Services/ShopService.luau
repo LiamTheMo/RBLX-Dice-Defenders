@@ -134,7 +134,8 @@ end
 
 -- Plays the reward fly-in for whatever the profile gained since `before` (ShopService.Holdings): quests, the daily gift, codes
 -- and gem / gold shop buys all go through this, so every gain scatters into the HUD the same way.
-function ShopService.FireGain(player: Player, profile, before)
+-- `randomDie`: the rarity of a die drawn at grant time (a quest's RandomDie), so the client plays the roll cutscene for it.
+function ShopService.FireGain(player: Player, profile, before, randomDie: string?)
 	local bundle = { Dice = {}, Items = {} }
 	for _, key in { "Gold", "Gems", "TraitCrystals" } do
 		local gain = (profile[key] or 0) - (before[key] or 0)
@@ -154,7 +155,7 @@ function ShopService.FireGain(player: Player, profile, before)
 		end
 	end
 	if bundle.Gold or bundle.Gems or bundle.TraitCrystals or next(bundle.Items) or next(bundle.Dice) then
-		ShopService.FireClaim(player, { Id = "gain" }, bundle)
+		ShopService.FireClaim(player, { Id = "gain", RandomDie = randomDie }, bundle)
 	end
 end
 

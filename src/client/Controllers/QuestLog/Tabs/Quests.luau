@@ -83,6 +83,12 @@ function Quests.new(parent, tabHost)
 			c:Destroy()
 		end
 		local tabW = math.floor((cw - tabsRight - (#SECTIONS - 1) * TAB_GAP) / #SECTIONS)
+		local done = {} -- sections holding a finished quest: the Guidebook points at one when the open section has none
+		for _, row in rows do
+			if QuestLogic.claimState(row) == "Claim" then
+				done[row.Section] = true
+			end
+		end
 		tabBar.Size = UDim2.fromOffset(cw - tabsRight, TAB_H)
 		for i, sec in SECTIONS do
 			local on = sec.Id == section
@@ -96,6 +102,9 @@ function Quests.new(parent, tabHost)
 				Size = UDim2.fromOffset(tabW, TAB_H),
 				ZIndex = tabBar.ZIndex + 1,
 			}, tabBar)
+			if not done[section] and done[sec.Id] then
+				btn:SetAttribute("GuideTarget", "GuideQuestDone")
+			end
 			-- reference: the chosen tab is a bright gold slab, the others dark slabs with a faint rim
 			local grad = make("UIGradient", { Rotation = 90 }, btn)
 			Chrome.stroke(btn, if on then Color3.fromRGB(255, 232, 150) else Color3.fromRGB(66, 66, 74), 3)
@@ -155,6 +164,9 @@ function Quests.new(parent, tabHost)
 		local z = btn.ZIndex + 1
 		local cy = rowH / 2
 		row = live[row.Id] or row
+		if QuestLogic.claimState(row) == "Claim" then
+			btn:SetAttribute("GuideTarget", "GuideQuestDone") -- the Guidebook walkthrough outlines a finished quest first
+		end
 		local complete = row.Goal > 0 and row.Progress >= row.Goal
 
 		-- left strip: gold when selected, with the quest icon (the right half is squared off so only the card's corners round)
@@ -295,8 +307,10 @@ function Quests.new(parent, tabHost)
 		end
 		pillSize = 17 -- the longest "1.18k / 15k" sets the size every row's pill shares
 		for _, row in list do
-			pillSize =
-				math.min(pillSize, Kit.fitSize(QuestLogic.progressText(row.Progress, row.Goal), pillWidth() - 14, 17, 9))
+			pillSize = math.min(
+				pillSize,
+				Kit.fitSize(QuestLogic.progressText(row.Progress, row.Goal), pillWidth() - 14, 17, 9)
+			)
 		end
 		-- The scrollbar gutter is only kept when the list overflows; otherwise the right gap matches the left.
 		local need = PAD_T + PAD_B + #list * GAP

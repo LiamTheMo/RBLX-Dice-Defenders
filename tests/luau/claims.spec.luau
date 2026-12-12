@@ -478,7 +478,7 @@ test("mastery: NotComplete before the level, once per level, owned dice only", f
 	reject(p, "C02:5", N, "NotComplete", "another die has its own mastery")
 	p.Mastery.C01.Xp = 950 -- max level
 	expect(Claims.Claim(p, "C01:10", N), "Lv10")
-	expectEq(p.Items.TabletCommon, 3, "Lv10 Common Tablets")
+	expectEq(p.Items.TabletCommon, 1 + 3, "starter tablet + Lv10 Common Tablets")
 	expect(Claims.Claim(p, "C01:15", N) and Claims.Claim(p, "C01:20", N), "Lv15 and Lv20")
 	p.Mastery.R01 = { Xp = 950, Claimed = {} } -- a die the profile does not own
 	reject(p, "R01:5", N, "NotComplete", "unowned die")

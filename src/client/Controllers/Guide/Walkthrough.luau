@@ -79,7 +79,7 @@ function Walkthrough.new(deps)
 	local dimGui = UiKit.make("ScreenGui", {
 		Name = "WalkthroughDim",
 		ResetOnSpawn = false,
-		DisplayOrder = 9,
+		DisplayOrder = 8, -- under the card gui (9): at the same order the dim drew over the card and its Active bars ate taps on X and NEXT
 		IgnoreGuiInset = true,
 		ScreenInsets = Enum.ScreenInsets.None,
 		Enabled = false,
@@ -236,11 +236,13 @@ function Walkthrough:_walk(name: string?)
 		list = { Folder = folder }
 		for i = 1, ARROW_MAX do
 			local part = Instance.new("Part")
-			part.Size, part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = Vector3.new(4, 0.1, 4), true, false, false, false, false
+			part.Size, part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow =
+				Vector3.new(4, 0.1, 4), true, false, false, false, false
 			part.Transparency = 1
 			part.Parent = folder
 			local face = Instance.new("SurfaceGui")
-			face.Face, face.AlwaysOnTop, face.LightInfluence, face.SizingMode = Enum.NormalId.Top, true, 0, Enum.SurfaceGuiSizingMode.PixelsPerStud
+			face.Face, face.AlwaysOnTop, face.LightInfluence, face.SizingMode =
+				Enum.NormalId.Top, true, 0, Enum.SurfaceGuiSizingMode.PixelsPerStud
 			face.PixelsPerStud, face.Parent = 50, part
 			local label = UiKit.make("TextLabel", {
 				BackgroundTransparency = 1,
@@ -305,7 +307,9 @@ end
 
 function Walkthrough:_dim(x0: number, y0: number, x1: number, y1: number) -- the hole, in this gui's pixels
 	local sz, M = self._dimGui.AbsoluteSize, 4000 -- whole screen; the bars also run past it so notches and rounded corners are dark
-	local at = self._gui.AbsolutePosition -- safe-area origin: move the hole into full-screen pixels
+	-- the card gui's origin relative to the dim gui's (both report the same -58 top-bar origin, so adding the raw
+	-- AbsolutePosition shifted the hole 58 px up; only the safe-area inset between them is real)
+	local at = self._gui.AbsolutePosition - self._dimGui.AbsolutePosition
 	x0, y0, x1, y1 = x0 + at.X, y0 + at.Y, x1 + at.X, y1 + at.Y
 	local b = self._bars
 	x0, y0, x1, y1 = math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1) -- whole pixels: the bars meet with no seam
@@ -352,6 +356,9 @@ function Walkthrough:_frame()
 			local found = find(view.Target)
 			if found then
 				self._target = found
+				if view.Fill and found:IsA("TextBox") and found.Text == "" then
+					found.Text = view.Fill -- the step types its code in for the player
+				end
 				if found:IsA("GuiButton") then
 					local steps = self._steps
 					self._targetConn = found.Activated:Connect(function()

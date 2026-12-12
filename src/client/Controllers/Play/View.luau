@@ -353,7 +353,7 @@ function View:_buildLeft(pnl)
 				Z = zt + 1,
 			})
 		end
-		if wd.Locked then -- the other worlds say so on the card; the playable one carries no tag
+		if wd.Locked then -- a locked world says so on its card
 			label(card, {
 				Name = "ComingSoon",
 				Text = "COMING SOON",
@@ -907,11 +907,15 @@ function View:_buildRight(pnl)
 			looks[tile] = { Handle = RarityCell.apply(tile, Parts.RarityColor.Common, 10, i * 0.2, 3), Glow = glow }
 			tint(tile, if t.Cycle then t.Cycle[1].Rarity else nil)
 			local cur = CURRENCY[t.Icon]
-			if cur and not t.Cycle then
+			if t.Cycle and t.Cycle[1].Kind == "TraitCrystal" then -- RewardCell's Trait Crystal cell: orange-to-pink fill, rim and glow
+				local _, glow, palette = RewardCell.Look(t.Cycle[1])
+				looks[tile].Handle.P = palette
+				looks[tile].Glow.ImageColor3 = glow
+			elseif cur and not t.Cycle then
 				looks[tile].Handle.P = cur.P
 				looks[tile].Glow.ImageColor3 = cur.Glow
 			end
-			local isz = math.floor(th * 0.64)
+			local isz = math.floor(th * (if t.Cycle and t.Cycle[1].Kind == "TraitCrystal" then 0.74 else 0.64))
 			local longest = t.Text
 			for _, c in t.Cycle or {} do
 				if #c.Text > #longest then
@@ -938,8 +942,15 @@ function View:_buildRight(pnl)
 			amt.Size = UDim2.fromOffset(math.floor(tw2 * 0.6), px(28))
 			amt.TextSize = px(24)
 			amt.TextTruncate = Enum.TextTruncate.None
-			local NAMES =
-				{ GOLD = "Gold", GEMS = "Gems", XP = "XP", TABLETS = "Tablet", ["BOSS DICE"] = "Dice", ITEMS = "Items" }
+			local NAMES = {
+				GOLD = "Gold",
+				GEMS = "Gems",
+				XP = "XP",
+				TABLETS = "Tablet",
+				["BOSS DICE"] = "Dice",
+				ITEMS = "Items",
+				TRAIT = "Trait Crystal",
+			}
 			local nm = Parts.text(tile, {
 				Name = "RewardName",
 				Text = NAMES[t.Label] or t.Label,
@@ -1010,7 +1021,9 @@ function View:_buildRight(pnl)
 	info.CanvasSize = UDim2.fromOffset(0, y + 4)
 	self._scrolls.Info = info
 	local buttonY = L.h - btnH / 2 - 6 -- the buttons sit low in the frame
-	local hit, setOn = bigButton(pnl, "SOLO", sideW, startH, rw / 2 - sideW / 2 - 4, buttonY, pnl.ZIndex + 5)
+	local soon = wd ~= nil and wd.Locked -- a locked world: both buttons read SOON
+	local hit, setOn =
+		bigButton(pnl, if soon then "SOON" else "SOLO", sideW, startH, rw / 2 - sideW / 2 - 4, buttonY, pnl.ZIndex + 5)
 	hit.Activated:Connect(function()
 		if self._startState == "Ready" and self._onStart then
 			self._onStart()
@@ -1019,7 +1032,8 @@ function View:_buildRight(pnl)
 	self._startBtn, self._setStartOn = hit, setOn
 	setOn(self._startState == "Ready")
 	local mode = self._coopState
-	local coop, setCoop = bigButton(pnl, "CO-OP", sideW, startH, rw / 2 + sideW / 2 + 4, buttonY, pnl.ZIndex + 5)
+	local coop, setCoop =
+		bigButton(pnl, if soon then "SOON" else "CO-OP", sideW, startH, rw / 2 + sideW / 2 + 4, buttonY, pnl.ZIndex + 5)
 	setCoop(mode == "Ready")
 	coop.Activated:Connect(function()
 		if self._onCoop and mode == "Ready" then
@@ -1679,6 +1693,7 @@ function View:_buildRanks()
 		RatingLogic.QUEUE_WIDEST
 	)
 	self._duelLabel = btnLabel
+	hit:SetAttribute("GuideTarget", "FindMatch") -- the Guidebook's 1v1 step outlines it
 	setOn(duel.State == "Find" or duel.State == "Searching")
 	hit.Activated:Connect(function()
 		local s = self._duel

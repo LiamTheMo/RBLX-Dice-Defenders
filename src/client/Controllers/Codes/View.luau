@@ -21,7 +21,6 @@ local CX = W / 2
 local Z = 22 -- the shell's Content slot
 local MIN_HIT = 44 -- real px
 local CAPTION = "POSSIBLE REWARDS"
-local REQUIRE = "Like the game and Join Group to redeem"
 local TONE = {
 	Info = UiKit.WHITE,
 	Error = Color3.fromRGB(255, 99, 99),
@@ -39,8 +38,8 @@ local TEXT_PAD = 60 -- field edge to the placeholder / text start (mockup x 535)
 local NOTE_PAD = 8 -- right padding of a result line (it starts where the hint does)
 -- One size for every line in the field (hint, typed code, results): what "You've already claimed this code!" fits to.
 local TEXT_SIZE = Parts.fitSize("You've already claimed this code!", (FIELD_W - 2 * TEXT_PAD) * 0.95, 47, TEXT_MIN)
-local BTN_W, BTN_H = 330, 100 -- the pill ink is 90 of the box height (81 measured at 90)
-local LABEL_W = 218 -- the mockup's REDEEM label width
+local BTN_W, BTN_H = 250, 76 -- the pill ink is 90 % of the box height
+local LABEL_W = 165 -- the REDEEM label width
 
 -- The reward cells: { frames } each { sprite, rarity? (default Common), name, colour? }; cells with several frames cycle through them every
 -- CYCLE_SECONDS. A colour replaces the rarity's (the currencies and the potions have their own, none equal to a rarity's).
@@ -125,7 +124,7 @@ function View.new(slot)
 		local cell = make("Frame", {
 			Name = "Reward" .. i,
 			BackgroundColor3 = Color3.fromRGB(29, 29, 31),
-			Position = UDim2.fromOffset(x0 + (i - 1) * (CELL + CELL_GAP), 58),
+			Position = UDim2.fromOffset(x0 + (i - 1) * (CELL + CELL_GAP), 82),
 			Size = UDim2.fromOffset(CELL, CELL),
 			ZIndex = Z + 1,
 		}, root)
@@ -177,33 +176,6 @@ function View.new(slot)
 			alive = false
 		end,
 	})
-
-	-- Requirement line : thumb and group icons around the text.
-	local caption = make("Frame", {
-		Name = "Caption",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CX, 258),
-		Size = UDim2.fromOffset(W, 60),
-		ZIndex = Z + 3,
-	}, root)
-	local reqSize = Parts.fitSize(REQUIRE, 600, 100, 16)
-	Parts.text(caption, {
-		Name = "Text",
-		Text = REQUIRE,
-		TextSize = reqSize,
-		TextTruncate = Enum.TextTruncate.None,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CX, 30),
-		Size = UDim2.fromOffset(
-			math.min(620, math.ceil(Parts.measure(REQUIRE, reqSize)) + 6),
-			math.ceil(reqSize * 1.05)
-		),
-		ZIndex = Z + 3,
-	}, 3)
-	for i, sprite in { CodesSprites.Like, CodesSprites.Community } do -- like / group
-		art(caption, { Image = sprite.Image, Size = ONE }, "Icon" .. i, if i == 1 then 40 else W - 40, 30, 64, Z + 3)
-	end
 
 	-- Field: code-drawn (Chrome), fill (47,47,50), 4 px lilac rim. The TextBox spans the field (a tap anywhere focuses), padded to the
 	-- text area, and grows to >= 44 real px tall on phones.
@@ -284,14 +256,14 @@ function View.new(slot)
 		Name = "Redeem",
 		Style = "Green",
 		Label = "REDEEM",
-		TextSize = Parts.fitSize("REDEEM", LABEL_W, 90, 20),
+		TextSize = Parts.fitSize("REDEEM", LABEL_W, 68, 20),
 		Size = UDim2.fromOffset(BTN_W, BTN_H),
 	})
-	button.AnchorPoint, button.Position, button.ZIndex = Vector2.new(0.5, 0), UDim2.fromOffset(CX, 424), Z + 1
+	button.AnchorPoint, button.Position, button.ZIndex = Vector2.new(0.5, 0), UDim2.fromOffset(CX, 430), Z + 1
 	local label = button.Label
 	label.TextTruncate = Enum.TextTruncate.None
 	label.ZIndex = Z + 2
-	label:FindFirstChildOfClass("UIStroke").Thickness = 5
+	label:FindFirstChildOfClass("UIStroke").Thickness = 4
 	local hit = make("TextButton", {
 		Name = "Hit",
 		BackgroundTransparency = 1,

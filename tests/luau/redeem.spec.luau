@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 3, "BETA, RELEASE and the stand-in TRAITS code")
+	expectEq(#Codes.List, 4, "BETA, RELEASE, the stand-in TRAITS code and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -201,7 +201,7 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	expect(table.isfrozen(Codes.List) and table.isfrozen(Codes.ByCode), "catalog frozen")
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
-	for _, id in { "beta" } do
+	for _, id in { "beta", "community" } do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
 end)
@@ -214,7 +214,10 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 			expect(not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do
-				expect(not string.find(source, entry.Code, 1, true), path .. " contains " .. entry.Code)
+				-- RELEASE is the public Guidebook code: the walkthrough types it into the Codes box for the player
+				local guideCode = entry.Code == "RELEASE"
+					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
+				expect(guideCode or not string.find(source, entry.Code, 1, true), path .. " contains " .. entry.Code)
 			end
 		end
 	end
@@ -248,4 +251,15 @@ test("Claim pays through Rewards.Apply: Gold and optional Gems land whole or not
 	end
 	local source = __sources["ServerScriptService/Server/Rules/Redeem"]
 	expect(not string.find(source, "TryChange", 1, true), "Redeem pays only through Rewards.Apply")
+end)
+
+test("the Rewards NPC gift is never typeable: only ClaimId pays it, once", function()
+	local profile = ProfileSchema.Default()
+	local ok, code = Redeem.Claim(profile, "COMMUNITY_REWARD", 0)
+	expect(not ok and code == "Invalid", "typing it reads as Invalid")
+	local before = profile.Gold
+	local paid = Redeem.ClaimId(profile, "community", 0)
+	expect(paid and profile.Gold > before and profile.Redeemed.community == true, "ClaimId pays and flags it")
+	local again, why = Redeem.ClaimId(profile, "community", 0)
+	expect(not again and why == "AlreadyRedeemed", "once only")
 end)

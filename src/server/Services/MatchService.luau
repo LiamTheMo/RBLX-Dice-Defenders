@@ -66,6 +66,10 @@ local plots = Plots.new(Balance.MaxPlots)
 local duelRoom = nil -- the one room of a reserved Duel server
 local readyForCoop: { [Player]: boolean } = {}
 local adminWorld: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- admin test hook: the world of this player's next run
+local worldChoice: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- the world a player picked in the Play menu
+local function worldOf(player: Player): number? -- an admin override wins over the menu pick; nil = World 1
+	return adminWorld[player] or worldChoice[player]
+end
 local pendingResult: { [Player]: any } = {} -- lobby: {Data, Until} validated Duel result carried in TeleportData
 local PENDING_RESULT_SECONDS = 60 -- PendingResult rides every State push this long after join (the client may connect late)
 local returning: { [Player]: boolean } = {} -- a lobby teleport is already in flight
@@ -123,7 +127,7 @@ local rollRng = Random.new() -- server-only: every Roll draw
 -- Tablet drops rolled wave by wave for the run in progress (the HUD's loot feed); settle pays exactly these.
 -- room.loot = { runId, wave, totals, dice, log }, totals/log by player: {[tabletId] = n} / { {Wave, Id, Count} }
 local function newLoot()
-	return { runId = -1, wave = 0, totals = {}, dice = {}, log = {} }
+	return { runId = -1, wave = 0, totals = {}, dice = {}, crystals = {}, log = {} }
 end
 local function rollLoot(room, now: number)
 	local match, participants, loot = room.match, room.participants, room.loot
@@ -133,6 +137,7 @@ local function rollLoot(room, now: number)
 			wave = 0,
 			totals = {},
 			dice = {},
+			crystals = {},
 			log = {},
 		}
 		room.loot = loot
@@ -143,10 +148,16 @@ local function rollLoot(room, now: number)
 			local profile = ProfileService.Get(player)
 			local log = loot.log[player] or {}
 			loot.log[player] = log
-			local gems =
+			local worldMul = if match.world == 2 then Balance.World2.RewardMul else 1
+			local gems = math.floor(
 				Formulas.BonusGems(Formulas.WaveGems(loot.wave), math.floor((gemBonusOf(match, player)) * 100 + 0.5))
+					* worldMul
+			)
 			table.insert(log, { Wave = loot.wave, Id = "Gems", Count = gems }) -- display only: settle pays from Formulas
-			table.insert(log, { Wave = loot.wave, Id = "Gold", Count = Formulas.WaveGold(loot.wave) })
+			table.insert(
+				log,
+				{ Wave = loot.wave, Id = "Gold", Count = math.floor(Formulas.WaveGold(loot.wave) * worldMul) }
+			)
 			local seats = match.bossDropByWave[loot.wave]
 			local die = if profile and seats then seats[seat] or nil else nil -- this seat's roll at boss spawn
 			if die then
@@ -158,7 +169,14 @@ local function rollLoot(room, now: number)
 					Match.Pause(match, now, DropCutscene.TOTAL) -- Solo only (Match.Pause ignores the rest): the cutscene costs no match time
 				end
 			end
-			local drops = if profile then Quests.WaveDrops(loot.wave, profile.TabletPotionUntil > os.time()) else nil
+			local drops = if profile
+				then Quests.WaveDrops(loot.wave, profile.TabletPotionUntil > os.time(), match.world)
+				else nil
+			if profile and match.world == 2 and Quests.Rng:NextNumber() * 100 < Balance.World2.CrystalPct then
+				local n = Quests.Rng:NextInteger(Balance.World2.CrystalMin, Balance.World2.CrystalMax)
+				loot.crystals[player] = (loot.crystals[player] or 0) + n
+				table.insert(log, { Wave = loot.wave, Id = "TraitCrystals", Count = n })
+			end
 			if drops then
 				local totals = loot.totals[player] or {}
 				for id, count in drops do
@@ -235,6 +253,7 @@ local function snapshot(player: Player)
 	local out = {
 		Gold = profile.Gold,
 		BestWave = profile.BestWave,
+		AllUnlocked = profile.AllUnlocked == true,
 		RunsPlayed = profile.RunsPlayed,
 		TrialCleared = profile.TrialCleared,
 		MP = 0,
@@ -468,6 +487,7 @@ local function meta(player: Player, profile)
 		Rating = Rating.View(profile.Rating),
 		Gems = profile.Gems,
 		TraitCrystals = profile.TraitCrystals, -- the Trait Reroll NPC spends them
+		CommunityClaimed = profile.Redeemed.community == true, -- the Rewards NPC's gift was taken
 		Gold = profile.Gold, -- die level-ups spend it
 		CritBonus = Upgrade.CritBonus(profile), -- account crit damage percent earned from die levels
 		Xp = profile.Xp,
@@ -625,7 +645,9 @@ local function settle(room, skipPlayer: Player?)
 				seat.deck,
 				(gemBonusOf(match, player)),
 				if loot.runId == match.runId then loot.totals[player] or {} else nil,
-				if loot.runId == match.runId then loot.dice[player] or {} else nil
+				if loot.runId == match.runId then loot.dice[player] or {} else nil,
+				match.world,
+				if loot.runId == match.runId then loot.crystals[player] else nil
 			)
 			if ok then
 				rewards[player] = bundle
@@ -795,7 +817,7 @@ local function startMatch(player, partner): (boolean, string?)
 		otherProfile and Upgrade.Levels(otherProfile),
 		Traits.Of(profile),
 		otherProfile and Traits.Of(otherProfile),
-		adminWorld[player]
+		worldOf(player)
 	)
 	room.match = match
 	for _, member in room.participants do
@@ -863,6 +885,20 @@ local function sendToFreshServer(player: Player): (boolean, string?)
 			end
 		end)
 	end
+	return true, nil
+end
+
+-- The Play menu's world pick (1 = Dice Kingdom, 2 = Frost Peaks): used by this player's next Solo / Co-op run. Frost Peaks opens
+-- is closed unless the profile has AllUnlocked (admin "Unlock all").
+local function handleSetWorld(player: Player, world: number): (boolean, string?)
+	local profile = ProfileService.Get(player)
+	if profile == nil then
+		return false, "NotLoaded"
+	end
+	if world == 2 and not profile.AllUnlocked then
+		return false, "WorldLocked"
+	end
+	worldChoice[player] = if world == 2 then 2 else nil
 	return true, nil
 end
 
@@ -1190,8 +1226,8 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 				then Daily.Days[profile.Login.Streak].Random
 				else (Milestones.ById[id] or RankRewards.ById[id]).Random
 			ShopService.FireClaim(player, { Id = id, Random = random }, paid)
-		else -- quests and the plain daily gift: whatever the profile gained
-			ShopService.FireGain(player, profile, holdings)
+		else -- quests and the plain daily gift: whatever the profile gained (a quest's random die plays the roll cutscene)
+			ShopService.FireGain(player, profile, holdings, quest and quest.Reward and quest.Reward.RandomDie)
 		end
 		ProfileService.MarkChanged(player)
 	end
@@ -1566,6 +1602,7 @@ function MatchService.Init()
 		rollForce[player.UserId] = nil
 	end)
 	Net.Handle("Start", handleStart)
+	Net.Handle("SetWorld", handleSetWorld)
 	Net.Handle("CoopReady", handleCoopReady)
 	Net.Handle("PartyAction", handlePartyAction)
 	Net.Handle("QueueDuel", handleQueueDuel)

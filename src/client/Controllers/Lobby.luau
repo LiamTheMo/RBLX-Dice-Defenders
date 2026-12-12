@@ -22,6 +22,7 @@ local DailyLogic = require(script.Parent.Daily.DailyLogic)
 local Shop = require(script.Parent.Shop.Shop)
 local Settings = require(script.Parent.Settings.Settings)
 local Codes = require(script.Parent.Codes.Codes)
+local Community = require(script.Parent.Community.Community)
 local Trait = require(script.Parent.Trait.Trait)
 local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
@@ -53,6 +54,7 @@ local TOASTS = {
 	EmptyTeam = "That team slot is empty.",
 	BadTeam = "Unknown team slot",
 	WrongPhase = "Not available right now",
+	WorldLocked = "Reach wave 50 in Dice Kingdom to unlock Frost Peaks.",
 	BadDeck = "Equip five dice in your Bag to play.",
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
 	FinishStarterRolls = "Finish your starter rolls first.",
@@ -100,6 +102,7 @@ local MENUS = {
 	{ Name = "Profile", Key = "Profile" },
 	{ Name = "Guide", Key = "Guide" },
 	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
+	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
 }
 
 local function closeMenus()
@@ -148,9 +151,15 @@ end
 
 local tourShown = false -- the first-join Guidebook tour has started this session
 local guideSeen = false -- the Guide menu has been opened this session
+local firstDonePointed = false -- the Guide arrow has pointed back once after the first step was finished
 local function showPanel(name: string?, tab: number?)
 	if name == "Guide" and ui.LobbyHud then
 		guideSeen = true
+		local m = NetClient.LastMeta
+		local first = m and QuestLogic.guideRows(m.Quests)[1]
+		if first and QuestLogic.claimState(first) == "Claim" then
+			firstDonePointed = true -- opened while the first step waits to be claimed: that was the last pointing
+		end
 		ui.LobbyHud:SetGuideArrow(false)
 	end
 	for _, menu in MENUS do -- the menus are their own windows, not placeholder panels: opening one closes the rest
@@ -251,10 +260,9 @@ local function renderMeta()
 			ui.Daily:Open()
 		end
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
-		local first = QuestLogic.guideRows(meta.Quests)[1]
-		local pointAtGuide = not guideSeen and first ~= nil and not first.Claimed -- a new player: point at the Guide
-		ui.LobbyHud:SetGuideArrow(pointAtGuide) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
-		if pointAtGuide and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
+		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
+		ui.LobbyHud:SetGuideArrow(point ~= nil) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
+		if point == "New" and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
 			tourShown = true -- a level-1 account gets the Guidebook tour once per join (its X ends it any time)
 			ui.Walkthrough:Start("Tour")
 		end
@@ -311,7 +319,16 @@ local function build()
 		UiSounds.RewardCue("Collect", "Xp")
 	end
 	-- Sibling of Hud (so Hud.Visible never hides it); Toast lives on the gui and stays above.
-	ui.Bag = Bag.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Bag = Bag.new(ui.Root, {
+		hud = ui.LobbyHud,
+		toast = toast,
+		fly = function(groups)
+			for _, g in groups do
+				g.Target = fxTarget("Bag")
+			end
+			RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+		end,
+	})
 	ui.QuestLog = QuestLog.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Play = Play.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Roll = Roll.new(ui.Root, {
@@ -329,6 +346,7 @@ local function build()
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Community = Community.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
 	ui.Walkthrough = Walkthrough.new({
 		isOpen = function(name: string): boolean
@@ -401,11 +419,11 @@ local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): 
 local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
 local TRAIT_LEAVE = 11 -- studs around the Trait NPC: inside Lobby.TRAIT_RADIUS opens Trait Reroll; it re-arms past this
 Lobby.TRAIT_RADIUS = 8
-local zoneArmed = { Roll = true, Play = true, Trait = true }
+local zoneArmed = { Roll = true, Play = true, Trait = true, Community = true }
 local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
 local zoneAcc = 0
 -- Scene lookups cached; re-resolved when the instance is gone from the workspace.
-local zonePois, zoneStation, zoneNpcRoot, zoneFace
+local zonePois, zoneStation, zoneNpcRoot, zoneFace, zoneRewardsRoot
 local function alive(inst: Instance?): boolean
 	return inst ~= nil and inst:IsDescendantOf(workspace)
 end
@@ -420,7 +438,7 @@ local function watchZones(dt: number)
 	end
 	local phase = NetClient.Last and NetClient.Last.Phase
 	if phase ~= "Lobby" and phase ~= "Ended" then
-		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait = true, true, true -- in a match the player is far from every zone
+		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community = true, true, true, true -- in a match the player is far from every zone
 		return
 	end
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -461,6 +479,22 @@ local function watchZones(dt: number)
 		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Trait and free then
 			zoneArmed.Trait = false
 			Lobby.OpenTrait()
+			return
+		end
+	end
+	if not alive(zoneRewardsRoot) then
+		local npc = workspace:FindFirstChild("RewardsNpc")
+		zoneRewardsRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	end
+	local rewardsRoot = zoneRewardsRoot
+	if rewardsRoot and rewardsRoot:IsA("BasePart") then -- the Rewards NPC's ring: same walk-up rule as the Trait NPC
+		local d = root.Position - rewardsRoot.Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > TRAIT_LEAVE then
+			zoneArmed.Community = true
+		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Community and free then
+			zoneArmed.Community = false
+			Lobby.OpenCommunity()
 			return
 		end
 	end
@@ -511,6 +545,13 @@ end
 function Lobby.OpenTrait()
 	if ui and lobbyActive and not ui.Trait:IsOpen() then
 		showPanel("Trait")
+	end
+end
+
+-- The Rewards NPC's prompt or ring: opens the group / like reward menu (lobby only).
+function Lobby.OpenCommunity()
+	if ui and lobbyActive and not ui.Community:IsOpen() then
+		showPanel("Community")
 	end
 end
 

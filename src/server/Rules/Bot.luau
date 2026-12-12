@@ -57,14 +57,15 @@ local function buildDeck(rankIndex: number, rng): { string }
 end
 
 -- {Name, DR, RankIndex, Deck}: a display name, a DR inside the rank's range and a recipe deck.
-function Bot.Make(rankIndex: number, rng)
+-- `starter` (a player's first Duel): the rank's lowest DR and a deck of five Commons, whatever the recipe says.
+function Bot.Make(rankIndex: number, rng, starter: boolean?)
 	local rank = math.clamp(rankIndex, 1, #Bots.Ranks)
 	local s = settings(rank)
 	return {
 		Name = Bots.Names[rng:NextInteger(1, #Bots.Names)],
-		DR = rng:NextInteger(s.DR.Min, s.DR.Max),
+		DR = if starter then s.DR.Min else rng:NextInteger(s.DR.Min, s.DR.Max),
 		RankIndex = rank,
-		Deck = buildDeck(rank, rng),
+		Deck = if starter then take(rng, idsOf("Common"), Deck.SIZE) else buildDeck(rank, rng),
 	}
 end
 

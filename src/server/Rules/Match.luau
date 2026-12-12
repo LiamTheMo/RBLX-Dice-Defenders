@@ -139,7 +139,7 @@ function Match.New(
 		bossCount = 0, -- bosses spawned so far
 		bossByWave = {}, -- [wave] = the boss variant that spawned on it (Balance.BossDieDrop)
 		bossDropByWave = {}, -- [wave][seat] = the die id that seat's boss drops when its wave is cleared and it was killed, or false (rolled at spawn)
-		nextBossVariant = Bosses.Roll(runId, 1, nil), -- the upcoming boss, fixed until it spawns (shown in advance)
+		nextBossVariant = Bosses.Roll(runId, 1, nil, Match.ValidWorld(world)), -- the upcoming boss, fixed until it spawns (shown in advance)
 		queue = {},
 		carriedHp = CoopWaves.InitialHp,
 		qi = 1,
@@ -185,7 +185,18 @@ end
 
 function Match.ClassMul(seat, typeId: string): number
 	local trait = Match.Trait(seat, typeId)
-	return Progression.DamageMul(Dice.Types[typeId].rarity, seat.levels[typeId] or 1) * (1 + (trait and trait.Dmg or 0))
+	return Progression.DamageMul(Dice.Types[typeId].rarity, seat.levels[typeId] or 1)
+		* (1 + (trait and trait.Dmg or 0) + (Match.MpStats(seat, trait)))
+end
+
+-- Fortune's MP bank (seat.mpBank, see convertMp): the damage and attack speed it gives a die with `trait`.
+function Match.MpStats(seat, trait): (number, number)
+	local c = trait and trait.Convert
+	if not c or not seat.mpBank then
+		return 0, 0
+	end
+	local steps = math.min(c.Max, math.floor(seat.mpBank / c.Per))
+	return steps * c.Dmg, steps * c.Spd
 end
 
 function Match.Seat(state, index: number?)
@@ -472,6 +483,11 @@ local function startWave(state)
 	local base = state.carriedHp
 	state.queue, state.carriedHp = CoopWaves.Next(wave, base, duel)
 	state.pass, state.passHp = 0, 0
+	if state.world == 2 and not duel then -- World 2 enemies are tougher (the carried base stays unscaled: no compounding)
+		for _, entry in state.queue do
+			entry.hp = math.max(1, math.floor(entry.hp * Balance.World2.HpMul + 0.5))
+		end
+	end
 	if duel then
 		local mul = Balance.Duel.DeathHpGrowth ^ math.max(0, wave - Balance.Duel.DeathWave + 1)
 			* Balance.Duel.MobHpMul
@@ -497,7 +513,7 @@ local function takeBossVariant(state): string
 	local variant = state.nextBossVariant
 	state.bossCount += 1
 	state.bossByWave[state.wave] = variant -- the loot roll reads which boss a wave had
-	state.nextBossVariant = Bosses.Roll(state.runId, state.bossCount + 1, variant)
+	state.nextBossVariant = Bosses.Roll(state.runId, state.bossCount + 1, variant, state.world)
 	return variant
 end
 
@@ -509,7 +525,7 @@ local function rollSeatDrop(state, seat: number, variant: string): boolean
 		state.bossDropByWave[state.wave] = seats
 	end
 	if seats[seat] == nil then
-		seats[seat] = Quests.BossDieDrop(state.wave, variant) or false
+		seats[seat] = if state.world == 2 then false else (Quests.BossDieDrop(state.wave, variant) or false) -- World 2: no boss dice
 	end
 	return seats[seat] ~= false
 end
@@ -547,7 +563,7 @@ function Match.BossPlan(state, count: number): { { Wave: number, Variant: string
 		repeat
 			wave += 1
 		until CoopWaves.IsBoss(wave)
-		variant = Bosses.Roll(state.runId, state.bossCount + 1 + i, variant)
+		variant = Bosses.Roll(state.runId, state.bossCount + 1 + i, variant, state.world)
 	end
 	return plan
 end
@@ -1062,10 +1078,32 @@ local abilityEnv = {
 	pathLength = pathLengthOf,
 }
 
+-- Fortune: while the seat's deck holds a die with Convert, MP above Over is drained into seat.mpBank (stats, see Match.MpStats).
+local function convertMp(seat)
+	for _, typeId in seat.deck do
+		local c = Match.Trait(seat, typeId) and Match.Trait(seat, typeId).Convert
+		if c then
+			if seat.mp > c.Over then
+				seat.mpBank = (seat.mpBank or 0) + seat.mp - c.Over
+				seat.mp = c.Over
+			end
+			return
+		end
+	end
+end
+
 -- Per-attack trait rolls (Shared/TraitDefs): Overload's Nth attack, Jackpot, Echo. They draw from their own stream so the
 -- match rng (spawns, targets, merges) is untouched. Returns the attack's damage multiplier and whether it fires again at once.
-local function traitAttack(state, die, tr, now: number): (number, boolean)
+local function traitAttack(state, seat, die, tr, now: number): (number, boolean)
 	local mul, echo = 1, false
+	if tr.Decree and die.hits % tr.Decree.Every == 0 then
+		for cell = 1, Balance.BoardCells do
+			local other = seat.board[cell]
+			if other then
+				other.dSpd, other.dSpdUntil = tr.Decree.Spd, now + tr.Decree.Secs
+			end
+		end
+	end
 	if tr.Overload and die.hits % tr.Overload.Every == 0 then
 		mul *= tr.Overload.Mul
 	end
@@ -1135,6 +1173,7 @@ local function attack(state, seat, index: number, now: number)
 			local cfg = Match.DieCfg(seat, die.type)
 			local classMul = Match.ClassMul(seat, die.type)
 			local tr = Match.Trait(seat, die.type)
+			die.tDot = tr and tr.Dot or nil -- Abilities.addDot reads it for every DoT this die applies
 			local ab = cfg
 			Abilities.Timers(abilityEnv, state, die, ab, now, reachable)
 			local tier = seat.tiers[die.type] or 1 -- a die off the deck (only a spec places one) is tier 1
@@ -1145,6 +1184,8 @@ local function attack(state, seat, index: number, now: number)
 					+ Abilities.Speed(die, now, seat, cell)
 					+ (if tr then tr.Spd or 0 else 0)
 					+ (if die.tSpdUntil and now < die.tSpdUntil then die.tSpd else 0)
+					+ (if die.dSpdUntil and now < die.dSpdUntil then die.dSpd else 0)
+					+ select(2, Match.MpStats(seat, tr))
 			)
 			local twinshot = die.type == "C04"
 			local showProjectile = cfg.rarity == "Common" or FEATURED_VFX[die.type]
@@ -1206,7 +1247,7 @@ local function attack(state, seat, index: number, now: number)
 				die.hits += 1
 				local attackMul, echoed = 1, false
 				if tr then
-					attackMul, echoed = traitAttack(state, die, tr, now)
+					attackMul, echoed = traitAttack(state, seat, die, tr, now)
 				end
 				local flat = if cfg.procEvery and die.hits % cfg.procEvery == 0
 					then math.floor(cfg.procFlat * classMul + 1e-9)
@@ -1246,7 +1287,6 @@ local function attack(state, seat, index: number, now: number)
 					if tr and tr.Hex then
 						target.hexUntil, target.hexPct = now + tr.Hex.Secs, tr.Hex.Pct
 					end
-					die.tDot = tr and tr.Dot or nil
 					local slowed = Abilities.OnHit(abilityEnv, state, die, ab, target, now, amount, extra)
 					table.insert(state.out.F, {
 						Cell = cell,
@@ -1462,6 +1502,12 @@ function Match.Step(state, now: number)
 	end
 	state.enemies = alive
 	releaseLocks(state)
+	if not duel then
+		convertMp(state)
+		if state.partner then
+			convertMp(state.partner)
+		end
+	end
 
 	-- Wave clear.
 	if

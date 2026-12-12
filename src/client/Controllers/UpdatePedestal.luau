@@ -11,7 +11,7 @@ local UiKit = require(script.Parent.UiKit)
 local make = UiKit.make
 
 local DAY = 86400
-local JJK_AT = 1797619531 -- epoch seconds: 2026-12-18 12:45 ADT. One fixed moment for everyone.
+local JJK_AT = 1797637531 -- epoch seconds: 2026-12-18 17:45 ADT (moved 5 hours later). One fixed moment for everyone; Frost Peaks is 5 days before it.
 -- Stacked blocks, top to bottom: title, what it brings (text, left-to-right gradient stops, outline colour) and a live countdown.
 -- Sizes = studs the block's title / each line / timer take.
 local BLOCKS = {
@@ -150,7 +150,11 @@ function UpdatePedestal.Start()
 				TextTransparency = 0.12,
 			}, board)
 			make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.12 }, title)
-			make("UIGradient", { Color = ColorSequence.new(block.TitleStops[1], block.TitleStops[2]), Rotation = 90 }, title)
+			make(
+				"UIGradient",
+				{ Color = ColorSequence.new(block.TitleStops[1], block.TitleStops[2]), Rotation = 90 },
+				title
+			)
 			y += tH
 			for _, line in block.Lines do
 				local label = make("TextLabel", {
@@ -229,7 +233,12 @@ function UpdatePedestal.Start()
 			for _, orb in orbs do
 				local a = t + orb.Phase
 				local rise = (math.sin(t * 0.6 + orb.Phase) + 1) / 2 -- 0..1: down and up the cone
-				orb.Part.Position = base + Vector3.new(math.cos(a) * ORBIT_R, ORBIT_LOW + (ORBIT_HIGH - ORBIT_LOW) * rise, math.sin(a) * ORBIT_R)
+				orb.Part.Position = base
+					+ Vector3.new(
+						math.cos(a) * ORBIT_R,
+						ORBIT_LOW + (ORBIT_HIGH - ORBIT_LOW) * rise,
+						math.sin(a) * ORBIT_R
+					)
 			end
 		end)
 		local phase = math.random() * 6

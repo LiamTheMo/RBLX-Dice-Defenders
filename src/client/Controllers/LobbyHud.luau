@@ -789,7 +789,8 @@ function LobbyHud.build(parent, cb)
 		local sz = gui.AbsoluteSize
 		local M = 4000 -- the gui is the safe area: the bars run far past its edges so the notch / rounded corners are dimmed too
 		bars[1].Position, bars[1].Size = UDim2.fromOffset(-M, -M), UDim2.fromOffset(sz.X + 2 * M, y0 + M)
-		bars[2].Position, bars[2].Size = UDim2.fromOffset(-M, y1), UDim2.fromOffset(sz.X + 2 * M, math.max(0, sz.Y - y1) + M)
+		bars[2].Position, bars[2].Size =
+			UDim2.fromOffset(-M, y1), UDim2.fromOffset(sz.X + 2 * M, math.max(0, sz.Y - y1) + M)
 		bars[3].Position, bars[3].Size = UDim2.fromOffset(-M, y0), UDim2.fromOffset(x0 + M, y1 - y0)
 		bars[4].Position, bars[4].Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(math.max(0, sz.X - x1) + M, y1 - y0)
 		spotText.Position = UDim2.fromOffset(x1 + 70, (y0 + y1) / 2)

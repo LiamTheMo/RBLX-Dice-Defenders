@@ -948,6 +948,13 @@ function Parts.Grid(parent)
 			return math.max(1, math.floor(n * sc + 0.5))
 		end
 		local card = img(scroll, { Name = "Card_" .. item.Id, LayoutOrder = order }, "ImageButton")
+		if kind == "Dice" then -- the Guidebook walkthrough outlines the first upgradable die / the first tablet by these
+			if item.Upgradable then
+				card:SetAttribute("GuideTarget", "GuideDie")
+			end
+		elseif kind == "Items" and string.sub(tostring(item.Id), 1, 6) == "Tablet" then
+			card:SetAttribute("GuideTarget", "GuideTablet")
+		end
 		local glowCol = Parts.RarityColor[item.Rarity or ""]
 		if cellLook(kind) and glowCol and not item.Locked then
 			RarityCell.glow(card, glowCol, cellM / 2 - 6, card.ZIndex - 1) -- the hotbar's glow, reaching 6 px further so it reads on the dark panel
@@ -1367,10 +1374,12 @@ function Parts.Grid(parent)
 					end, {
 						sync = cols * (math.ceil(visibleH / pitch) + 1),
 						placeholder = function(e)
-							return make(
-								"Frame",
-								{ Name = "Slot", BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = e.order }
-							)
+							return make("Frame", {
+								Name = "Slot",
+								BackgroundTransparency = 1,
+								BorderSizePixel = 0,
+								LayoutOrder = e.order,
+							})
 						end,
 						onDone = function()
 							if fill == f then

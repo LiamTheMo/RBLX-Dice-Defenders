@@ -263,8 +263,8 @@ function Quests.BossDieDrop(wave: number, variant: string?): string?
 end
 
 -- {[tabletId] = count} dropped by the one cleared wave `wave` (every tablet rolls once), or nil when nothing dropped.
-function Quests.WaveDrops(wave: number, boosted: boolean?): { [string]: number }?
-	local mul = if boosted then Balance.TabletPotionMul else 1
+function Quests.WaveDrops(wave: number, boosted: boolean?, world: number?): { [string]: number }?
+	local mul = (if boosted then Balance.TabletPotionMul else 1) * (if world == 2 then Balance.World2.RewardMul else 1)
 	local items = nil
 	for _, drop in Balance.TabletDrops do
 		if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
@@ -305,7 +305,9 @@ function Quests.SettleRun(
 	deck: { string }?,
 	gemBonus: number?, -- fraction of extra run gems, e.g. 0.25 for +25% (rounded up)
 	drops: { [string]: number }?, -- the tablets already rolled wave by wave (none = a table, even empty); nil rolls them here
-	dieDrops: { [string]: number }? -- boss Mythics rolled wave by wave
+	dieDrops: { [string]: number }?, -- boss Mythics rolled wave by wave
+	world: number?, -- 2 = Frost Peaks: rewards x World2.RewardMul, no BestWave, the rolled Trait Crystals
+	crystals: number? -- Trait Crystals rolled wave by wave in World 2
 ): (boolean, any)
 	if not Validate.IsInt(kills, 0, MAX_KILLS_PER_RUN) then
 		return false, "BadKills"
@@ -324,7 +326,12 @@ function Quests.SettleRun(
 	end
 	local gold, xp = Formulas.RewardGold(waves), Formulas.RewardXp(waves)
 	local gems = Formulas.BonusGems(Formulas.RewardGems(waves), math.floor((gemBonus or 0) * 100 + 0.5))
+	if world == 2 then
+		local mul = Balance.World2.RewardMul
+		gold, gems, xp = math.floor(gold * mul), math.floor(gems * mul), math.floor(xp * mul)
+	end
 	local bundle = {
+		TraitCrystals = if crystals and crystals > 0 then crystals else nil,
 		Gold = if gold > 0 then gold else nil,
 		Gems = if gems > 0 then gems else nil,
 		Xp = if xp > 0 then xp else nil,
@@ -338,7 +345,9 @@ function Quests.SettleRun(
 		return false, code
 	end
 	profile.LastRewardRunId = runId
-	profile.BestWave = math.max(profile.BestWave, waves)
+	if world ~= 2 then -- Frost Peaks waves are not Dice Kingdom waves: they never open the next world
+		profile.BestWave = math.max(profile.BestWave, waves)
+	end
 	profile.RunsPlayed = math.min(Economy.MAX, profile.RunsPlayed + 1)
 	local won = waves >= Balance.TrialWave
 	profile.TrialCleared = profile.TrialCleared or won

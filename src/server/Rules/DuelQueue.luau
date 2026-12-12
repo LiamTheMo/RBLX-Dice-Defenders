@@ -354,8 +354,14 @@ function DuelQueue:_sendPending(now: number, events)
 	end
 end
 
--- A bot for `entry`: the human's rank, or +-1 (clamped to the existing ranks) with probability 0.3.
+-- A bot for `entry`: the human's rank, or +-1 (clamped to the existing ranks) with probability 0.3; a Fresh entry gets
+-- the starter bot (lowest rank, all Commons).
 function DuelQueue:_makeBot(entry)
+	if entry.Fresh then -- the player's first Duel: the lowest rank, a deck of Commons, never shifted
+		local bot = Bot.Make(1, self._rng, true)
+		bot.IsBot = true
+		return bot
+	end
 	local rank = entry.RankIndex
 	if self._rng:NextNumber() < BOT_RANK_SHIFT_CHANCE then
 		rank += if self._rng:NextInteger(1, 2) == 1 then -1 else 1

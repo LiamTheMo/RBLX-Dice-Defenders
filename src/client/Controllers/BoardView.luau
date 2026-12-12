@@ -402,6 +402,8 @@ local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean, ke
 	end
 end
 
+local seaTextures = {} -- [Texture|Decal] = its own Transparency, kept while the lobby sea is hidden
+local seaHidden = false -- the lobby water is hidden for a map with no sea of its own
 local function render(snapshot)
 	local previous = board
 	playing = snapshot.Phase == "Playing"
@@ -414,6 +416,25 @@ local function render(snapshot)
 		buildWorld()
 	end
 	arena.Parent = if playing then root else nil
+	-- A map with no sea of its own (Frost Peaks) would show the lobby's water, which reaches under the arena: hide it while playing.
+	local hideSea = playing and arena:FindFirstChild("Map") ~= nil and arena.Map:FindFirstChild("Water") == nil
+	if hideSea ~= seaHidden then
+		seaHidden = hideSea
+		local lobby = workspace:FindFirstChild("Lobby_v3")
+		local lobbySea = lobby and lobby:FindFirstChild("Water")
+		for _, part in if lobbySea then lobbySea:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = if hideSea then 1 else 0
+			elseif part:IsA("Texture") or part:IsA("Decal") then -- the sea's ripples and foam draw on their own
+				if hideSea then
+					seaTextures[part] = part.Transparency
+					part.Transparency = 1
+				elseif seaTextures[part] then
+					part.Transparency = seaTextures[part]
+				end
+			end
+		end
+	end
 	setLook(if playing then arena:FindFirstChild("Map") else nil)
 	board = if playing then snapshot.Board or {} else {}
 	local still = SettingsLogic.get("reducedMotion")

@@ -166,3 +166,18 @@ test("mixed-rank Duels all resolve with a winner (no rank-based win rate is asse
 		expect(state.duel.Winner ~= nil, "winner decided, seed " .. seed)
 	end
 end)
+
+test("a starter bot (a player's first Duel) is the lowest Bronze with five distinct Commons", function()
+	for seed = 1, 30 do
+		local bot = Bot.Make(1, Random.new(seed), true)
+		expectEq(bot.RankIndex, 1, "lowest rank")
+		expectEq(bot.DR, Bots.Ranks[1].DR.Min, "lowest DR of the rank")
+		expectEq(#bot.Deck, 5, "full deck")
+		local seen = {}
+		for _, id in bot.Deck do
+			expectEq(Dice.Types[id].rarity, "Common", "every die is Common")
+			expect(not seen[id], "distinct dice")
+			seen[id] = true
+		end
+	end
+end)

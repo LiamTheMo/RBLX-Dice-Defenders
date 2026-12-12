@@ -106,7 +106,8 @@ local function spawn(record)
 		return
 	end
 	local size = SIZES[record.Kind] or 2.4
-	local style = Display.Enemies[record.Variant or record.Kind] or Display.Enemies[record.Kind]
+	local style = Display.Enemies[Display.EnemyKey(record.Kind, record.Variant, Layout.World())]
+		or Display.Enemies[record.Kind]
 	local height = EnemyRig.Height(record.Kind, record.Variant) -- nil: no rigged model, keep the cube
 	if height then
 		size = height

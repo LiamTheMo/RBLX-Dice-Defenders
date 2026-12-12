@@ -4,6 +4,7 @@ local Inventory = require(script.Parent.Parent.Config.Inventory)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local Passes = require(script.Parent.Parent.Config.Passes)
 local Economy = require(script.Parent.Economy)
+local Progression = require(script.Parent.Parent.Config.Progression)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
 local Validate = require(script.Parent.Validate)
@@ -25,7 +26,7 @@ function Admin.RollShape(userId, rarity, count): boolean
 		and Validate.IsInt(count, 0, RollConfig.MaxCount * 10)
 end
 
--- RemoteGuard validator for AdminBoss (userId, kind, variant, drop): kind Boss or Brute; variant "" or one of Bosses.List.
+-- RemoteGuard validator for AdminBoss (userId, kind, variant, drop): kind Boss or Brute; variant "" or one of Bosses.All (either world).
 function Admin.BossShape(userId, kind, variant, drop): boolean
 	return Validate.IsInt(userId, 1, 2 ^ 53 - 1)
 		and (kind == "Boss" or kind == "Brute")
@@ -46,6 +47,9 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	end
 	if action == "Reset" then
 		return kind == "" and id == "RESET" and quantity == 0
+	end
+	if action == "Unlock" then -- every die at its max level, every world open, every pass
+		return kind == "All" and id == "UNLOCK" and quantity == 0
 	end
 	if action == "World" then -- test hook: set the target's next run to World 1 or 2
 		return kind == "World" and (id == "1" or id == "2") and quantity == 0
@@ -69,6 +73,20 @@ function Admin.Shape(action, userId, kind, id, quantity)
 end
 
 function Admin.Apply(profile, action, kind, id, quantity)
+	if action == "Unlock" then
+		for dieId, die in Dice.Types do
+			local entry = profile.Dice[dieId] or { Level = 1, Copies = 0 }
+			entry.Level = Progression.MaxLevel(die.Rarity)
+			entry.Copies = math.max(entry.Copies, 100)
+			profile.Dice[dieId] = entry
+		end
+		profile.AllUnlocked = true
+		profile.TrialCleared = true
+		for passId in Passes do
+			profile.GrantedPasses[passId] = true
+		end
+		return true
+	end
 	if action == "Reset" then
 		local fresh = ProfileSchema.Migrate(nil)
 		-- Store metadata and paid receipt IDs survive a gameplay reset.

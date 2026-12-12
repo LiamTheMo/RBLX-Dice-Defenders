@@ -30,6 +30,7 @@ local TINT = { -- rim colour per tablet rarity
 	TabletSecret = Color3.fromRGB(255, 255, 255),
 	Gems = Color3.fromRGB(190, 110, 255),
 	Gold = Color3.fromRGB(255, 210, 80),
+	TraitCrystals = Color3.fromRGB(255, 120, 60),
 }
 
 local LootFeed = {}
@@ -52,6 +53,7 @@ local function addPill(id: string, count: number)
 	local art = if id == "Gems"
 		then { Image = Sprites.Gem }
 		elseif id == "Gold" then { Image = Sprites.Coin }
+		elseif id == "TraitCrystals" then { Image = Sprites.TraitCrystal }
 		elseif BagSprites["Mat" .. id] then BagSprites["Mat" .. id]
 		else { Image = Sprites.Dice[Sprites.DieArt[id] or ""] or Sprites.Icon.Roll } -- a boss Mythic die
 	local holder = make("Frame", { -- keeps the stack's slot while the pill inside slides

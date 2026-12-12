@@ -271,26 +271,23 @@ local function build(root, Z, onShow)
 			local complete = q.Progress >= q.Goal -- finished, even while locked
 			local state = QuestLogic.claimState(q)
 			local ready = state == "Claim" and not q.Locked and not q.Soon -- complete and unlocked: gold "READY!" look
-			local rsig = table.concat(
-				{
-					i,
-					total,
-					tostring(now),
-					q.Name,
-					q.Desc,
-					q.Progress,
-					q.Goal,
-					tostring(q.Locked),
-					tostring(q.Soon),
-					state,
-					tostring(done),
-					q.Gold,
-					tostring(q.Gems),
-					tostring(q.TraitCrystals),
-					tostring(q.RandomDie),
-				},
-				"/"
-			)
+			local rsig = table.concat({
+				i,
+				total,
+				tostring(now),
+				q.Name,
+				q.Desc,
+				q.Progress,
+				q.Goal,
+				tostring(q.Locked),
+				tostring(q.Soon),
+				state,
+				tostring(done),
+				q.Gold,
+				tostring(q.Gems),
+				tostring(q.TraitCrystals),
+				tostring(q.RandomDie),
+			}, "/")
 			local old = rowCache[q.Id]
 			if old and old.Sig == rsig and old.Row.Parent then
 				continue

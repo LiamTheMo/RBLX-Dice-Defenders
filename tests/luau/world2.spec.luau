@@ -110,3 +110,57 @@ test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 
 	end
 	expect(Layout.CoopJunction > 0 and Layout.CoopJunction < Layout.CoopPathLength, "junction")
 end)
+
+-- World 2 (Frost Peaks) rules: x2 rewards, no BestWave, Trait Crystals, x2 enemy HP, no boss dice.
+local Quests = require(Server.Rules.Quests)
+local Balance = require(Server.Config.Balance)
+local ProfileSchema = require(Server.Rules.ProfileSchema)
+local DAY = 86400
+
+test("a World 2 run pays x2, adds the rolled crystals and never raises BestWave", function()
+	local now = 20000 * DAY
+	local p1, p2 = ProfileSchema.Default(), ProfileSchema.Default()
+	local ok1, b1 = Quests.SettleRun(p1, 1, 20, 100, now, nil, 0, {}, {})
+	local ok2, b2 = Quests.SettleRun(p2, 1, 20, 100, now, nil, 0, {}, {}, 2, 3)
+	expect(ok1 and ok2, "both pay")
+	expectEq(b2.Gold, math.floor(b1.Gold * Balance.World2.RewardMul), "gold x2")
+	expectEq(b2.Gems, math.floor(b1.Gems * Balance.World2.RewardMul), "gems x2")
+	expectEq(b2.Xp, math.floor(b1.Xp * Balance.World2.RewardMul), "xp x2")
+	expectEq(b2.TraitCrystals, 3, "crystals")
+	expectEq(p2.TraitCrystals - p1.TraitCrystals, 3, "crystals landed on the profile")
+	expect(p1.BestWave == 20 and p2.BestWave == 0, "World 2 waves leave BestWave alone")
+end)
+
+test("World 2 tablet drop chances are x2", function()
+	local drop = Balance.TabletDrops[1]
+	local seen = 0
+	local saved = Quests.Rng
+	Quests.Rng = {
+		NextNumber = function()
+			return 0.05 * 0.99
+		end,
+	} -- 4.95%: under World 2's 6%, over World 1's 4%
+	for _ = 1, 3 do
+		if Quests.WaveDrops(drop.From, false, 2) ~= nil then
+			seen += 1
+		end
+	end
+	local base = Quests.WaveDrops(drop.From, false, 1)
+	Quests.Rng = saved
+	expect(seen == 3 and (base == nil or base[drop.Item] == nil), "common tablet rolls through only in World 2")
+end)
+
+test("World 2 enemies have x2 HP", function()
+	local a, b = newSolo(1), newSolo(2)
+	for _, s in { a, b } do
+		s.phase = "Playing"
+		for t = 1, 400 do -- Step clamps dt, so walk the clock up to the first wave
+			Match.Step(s, t * 0.25)
+			if s.wave >= 1 then
+				break
+			end
+		end
+	end
+	expect(#a.queue > 0 and #b.queue > 0, "both waves queued")
+	expectEq(b.queue[1].hp, math.floor(a.queue[1].hp * Balance.World2.HpMul + 0.5), "slot 1 HP x2")
+end)

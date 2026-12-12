@@ -104,7 +104,7 @@ function BossSection.Build(parent, order, ui)
 	end
 
 	local entries = { { "Boss", "", "next boss" } }
-	for _, variant in Bosses.List do
+	for _, variant in Bosses.All do
 		table.insert(entries, { "Boss", variant, Bosses.Info[variant].Name })
 	end
 	table.insert(entries, { "Brute", "", "Mini-boss (Brute)" })

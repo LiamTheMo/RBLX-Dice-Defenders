@@ -43,6 +43,12 @@ RemoteGuard.Specs = table.freeze({
 	Surrender = table.freeze({ argc = 1 }),
 	LeaveDuel = table.freeze({ argc = 1 }),
 	LoadingDone = table.freeze({ argc = 1 }),
+	SetWorld = table.freeze({
+		argc = 2,
+		check = function(world)
+			return world == 1 or world == 2
+		end,
+	}),
 	Summon = table.freeze({ argc = 1 }),
 	EquipDeck = table.freeze({ argc = 2, check = Deck.Shape }),
 	TeamAction = table.freeze({ argc = 3, check = Teams.Shape }),
@@ -59,6 +65,7 @@ RemoteGuard.Specs = table.freeze({
 			return type(code) == "string" and #code <= 32 and string.find(code, "^[A-Za-z0-9_%-]+$") ~= nil
 		end,
 	}),
+	ClaimCommunity = table.freeze({ argc = 1 }),
 	SaveSettings = table.freeze({ argc = 2, check = SettingsDefs.Shape }),
 	BagAction = table.freeze({ argc = 4, check = Bag.Shape }),
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),

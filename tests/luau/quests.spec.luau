@@ -307,7 +307,7 @@ test("SettleRun drops tablets: always-drop Rng gives one Common per wave onto It
 	Quests.Rng = rng
 	expect(ok, "settled")
 	expectEq(snap(bundle.Items), snap({ TabletCommon = 3 }), "3 Common (From = 1), nothing else below wave 5")
-	expectEq(snap(p.Items), snap({ TabletCommon = 3 }), "landed on the profile")
+	expectEq(snap(p.Items), snap({ TabletCommon = 1 + 3 }), "landed on the profile, on top of the starter tablet")
 end)
 
 test("TabletDrops: a seeded Rng is repeatable; Mythic needs wave 50", function()

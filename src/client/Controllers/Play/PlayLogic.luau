@@ -12,7 +12,7 @@ PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
 
 -- The other worlds: no map yet; each opens at UNLOCK_WAVE in the world before it.
 PlayLogic.LOCKED_WORLDS = table.freeze({
-	table.freeze({ Id = "FrostPeaks", Name = "FROST PEAKS", Art = "WorldFrost" }),
+	table.freeze({ Id = "FrostPeaks", Name = "FROST PEAKS", Art = "WorldFrost", World = 2 }),
 	table.freeze({ Id = "MagmaCitadel", Name = "MAGMA CITADEL", Art = "WorldMagma" }),
 	table.freeze({ Id = "ShadowRealm", Name = "SHADOW REALM", Art = "WorldShadow" }),
 })
@@ -106,10 +106,17 @@ function PlayLogic.worlds(snap: any)
 	-- Locked ("coming soon") until their maps exist: flip Locked to `not Met` then.
 	local prevBest, prevName = tonumber(snap and snap.BestWave) or 0, W.Name
 	for _, w in PlayLogic.LOCKED_WORLDS do
-		table.insert(
-			out,
-			{ Id = w.Id, Name = w.Name, Art = w.Art, Best = "--", Locked = true, Met = prevBest >= PlayLogic.UNLOCK_WAVE, After = prevName }
-		)
+		local met = prevBest >= PlayLogic.UNLOCK_WAVE
+		table.insert(out, {
+			Id = w.Id,
+			Name = w.Name,
+			Art = w.Art,
+			Best = "--",
+			Locked = not (w.World ~= nil and snap and snap.AllUnlocked == true), -- Frost Peaks opens only with the admin "Unlock all" for now
+			Met = met,
+			World = w.World,
+			After = prevName,
+		})
 		prevBest, prevName = 0, w.Name -- no best wave is tracked for these worlds yet, so the chain stops here
 	end
 	return out
@@ -364,10 +371,58 @@ local function addDrops(tiles: { any }, rep: any)
 	end
 end
 
-function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, Text: string } }, string?)
+-- The repeat rewards as World 2 pays them (display copy of the server's rules): amounts and drop chances x RewardMul, no boss dice.
+local function world2Rep(rep: any, w2: any): any
+	local mul = w2.RewardMul
+	local function scaled(lines: any): any
+		local out = {}
+		for i, r in (if type(lines) == "table" then lines else {}) :: { any } do
+			out[i] = if type(r) == "table" and type(r.Amount) == "number"
+				then (function()
+					local c = table.clone(r)
+					c.Amount = math.floor(r.Amount * mul)
+					return c
+				end)()
+				else r
+		end
+		return out
+	end
+	local out = table.clone(rep)
+	out.PerWave, out.BossWave = scaled(rep.PerWave), scaled(rep.BossWave)
+	if type(rep.Schedule) == "table" then
+		local sched = table.clone(rep.Schedule)
+		sched.Bands = {}
+		for i, b in (if type(rep.Schedule.Bands) == "table" then rep.Schedule.Bands else {}) :: { any } do
+			local c = table.clone(b)
+			c.Wave, c.Brute, c.Boss = b.Wave * mul, b.Brute * mul, b.Boss * mul
+			sched.Bands[i] = c
+		end
+		out.Schedule = sched
+	end
+	if type(rep.Drops) == "table" then
+		local drops = { Tablets = {} }
+		for i, d in (if type(rep.Drops.Tablets) == "table" then rep.Drops.Tablets else {}) :: { any } do
+			local c = table.clone(d)
+			c.StartPct, c.PerWavePct, c.MaxPct = d.StartPct * mul, d.PerWavePct * mul, d.MaxPct * mul
+			drops.Tablets[i] = c
+		end
+		out.Drops = drops -- no BossDice
+	end
+	return out
+end
+
+-- `world` 2 = Frost Peaks: the same tiles with the World 2 rules (x1.5 rewards, no boss dice) plus the Trait Crystal chance.
+function PlayLogic.repeatTiles(
+	catalog: any,
+	world: number?
+): ({ { Label: string, Icon: string, Text: string } }, string?)
 	local rep = catalog and catalog.Repeat
 	if type(rep) ~= "table" then
 		return {}, nil
+	end
+	local w2 = if world == 2 and catalog and type(catalog.World2) == "table" then catalog.World2 else nil
+	if w2 then
+		rep = world2Rep(rep, w2)
 	end
 	local tiles = {}
 	for _, r in (if type(rep.PerWave) == "table" then rep.PerWave else {}) :: { any } do
@@ -437,6 +492,24 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 	end
 	if type(rep.Drops) == "table" then
 		addDrops(tiles, rep)
+	end
+	if w2 then
+		local text = `{pct(w2.CrystalPct)}%`
+		table.insert(tiles, {
+			Label = "TRAIT",
+			Icon = "IconCrystals",
+			Text = text,
+			Cycle = { { Kind = "TraitCrystal", Text = text } },
+			Tip = {
+				Title = "TRAIT CRYSTALS",
+				Rows = {
+					{
+						Kind = "TraitCrystal",
+						Text = `{text} each wave: {w2.CrystalMin}-{w2.CrystalMax} Trait Crystals`,
+					},
+				},
+			},
+		})
 	end
 	return tiles, if #boss > 0 then "BOSS WAVE: " .. table.concat(boss, " ") else nil
 end

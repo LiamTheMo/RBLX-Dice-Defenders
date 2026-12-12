@@ -13,6 +13,13 @@ BossWalk.Data = {
 	GoblinKing = require(script.Parent.BossWalkData.GoblinKing) :: Data,
 	CursedKing = require(script.Parent.BossWalkData.CursedKing) :: Data,
 	CourtJester = require(script.Parent.BossWalkData.CourtJester) :: Data,
+	-- World 2 (Frost Peaks): the three ordinary kinds (template names SnowSlime/FrostBandit/GlacierGuard) and the bosses.
+	SnowSlime = require(script.Parent.BossWalkData.SnowSlime) :: Data,
+	FrostBandit = require(script.Parent.BossWalkData.FrostBandit) :: Data,
+	GlacierGuard = require(script.Parent.BossWalkData.GlacierGuard) :: Data,
+	AvalancheKing = require(script.Parent.BossWalkData.AvalancheKing) :: Data,
+	BlizzardShaman = require(script.Parent.BossWalkData.BlizzardShaman) :: Data,
+	IceDragon = require(script.Parent.BossWalkData.IceDragon) :: Data,
 }
 
 -- Balance studs per animation-stud on each layout (boss speed x cycle seconds of the path, from each anim spec).

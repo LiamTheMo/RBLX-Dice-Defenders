@@ -9,6 +9,7 @@
 --   Gems      optional Gems granted with it (one Rules/Rewards bundle).
 --   TraitCrystals optional Trait Crystals (the Trait Master's reroll currency) in the same bundle.
 --   Items     optional { [itemId] = count } of Config/Inventory items (tablets ...) in the same bundle.
+--   Community true = not typeable: paid only by RedeemService.ClaimCommunity (the Rewards NPC), for group members.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
 --   ExpiresAt optional os.time() seconds (UTC): from then on it reads as Expired.
 -- To retire a code, set ExpiresAt. Never delete an entry: saved flags for ids not in
@@ -38,6 +39,14 @@ local List = table.freeze({
 		Gold = 1,
 		TraitCrystals = 25,
 	}), -- a stand-in source until crystals have a real one
+	code({
+		Id = "community",
+		Code = "COMMUNITY_REWARD",
+		Gold = 1500,
+		Gems = 1000,
+		TraitCrystals = 10,
+		Community = true,
+	}), -- the Rewards NPC: Join the group, Like the game
 })
 
 local FIELDS = {
@@ -46,6 +55,7 @@ local FIELDS = {
 	Gold = "number",
 	Gems = "number",
 	TraitCrystals = "number",
+	Community = "boolean",
 	Items = "table",
 	StartsAt = "number",
 	ExpiresAt = "number",

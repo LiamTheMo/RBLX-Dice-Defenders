@@ -51,7 +51,10 @@ function Play.new(parent, deps)
 		local mine = settling
 		local touched = false -- the player took over: stop fighting their scroll
 		local conn = UserInputService.InputChanged:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseWheel or input.UserInputType == Enum.UserInputType.Touch then
+			if
+				input.UserInputType == Enum.UserInputType.MouseWheel
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
 				touched = true
 			end
 		end)
@@ -82,17 +85,48 @@ function Play.new(parent, deps)
 	end
 	local pending = {} -- milestone ids with a ClaimQuest in flight, held until the next Meta after a success
 
+	local selected = PlayLogic.WORLD.Id -- a locked world can be selected to preview its rewards; it cannot be started
+	local function selectedWorld(): number -- 2 = Frost Peaks; every other card shows Dice Kingdom's rules
+		for _, w in PlayLogic.LOCKED_WORLDS do
+			if w.Id == selected and w.World then
+				return w.World
+			end
+		end
+		return 1
+	end
+	local function previewOnly(): boolean -- a locked world: its rewards can be read, nothing can be started
+		for _, w in PlayLogic.worlds(NetClient.Last) do
+			if w.Id == selected then
+				return w.Locked
+			end
+		end
+		return false
+	end
+	local function chooseWorld() -- tells the server which world the next Solo / Co-op run uses (it checks the unlock)
+		return NetClient.Request("SetWorld", selectedWorld())
+	end
 	local shown -- the State fields the last render drew
 	local function render()
 		local snap = NetClient.Last
 		shown = viewKey(snap)
 		local catalog = NetClient.LastCatalog
 		view:SetWorlds(PlayLogic.worlds(snap))
-		view:SetSelected(PlayLogic.WORLD.Id)
-		view:SetMilestones(PlayLogic.milestones(catalog, NetClient.LastMeta, pending))
-		view:SetRepeat(PlayLogic.repeatTiles(catalog))
-		view:SetStartState(if snap and snap.CanSolo == false then "Disabled" else PlayLogic.startState(snap, busy))
-		view:SetCoopState(if CoopLogic.canOpen(snap) then "Ready" else "Disabled")
+		view:SetSelected(selected)
+		local rows = PlayLogic.milestones(catalog, NetClient.LastMeta, pending)
+		if selectedWorld() == 2 then -- Dice Kingdom's first-time rewards: Frost Peaks has none of its own to claim yet
+			rows = table.clone(rows)
+			for i, row in rows do
+				local c = table.clone(row)
+				c.State = "Soon"
+				rows[i] = c
+			end
+		end
+		view:SetMilestones(rows)
+		view:SetRepeat(PlayLogic.repeatTiles(catalog, selectedWorld()))
+		view:SetStartState(
+			if previewOnly() or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
+		)
+		view:SetCoopState(if not previewOnly() and CoopLogic.canOpen(snap) then "Ready" else "Disabled")
 		local rating = (snap and snap.Rating) or (NetClient.LastMeta and NetClient.LastMeta.Rating)
 		view:SetDuel(RatingLogic.queueButton(snap, busy, workspace:GetServerTimeNow()), rating)
 		local dr = rating and tonumber(rating.DR) or 0
@@ -100,16 +134,12 @@ function Play.new(parent, deps)
 	end
 
 	view:OnSelect(function(id)
-		view:SetSelected(id)
+		selected = id
+		render()
 	end)
-	view:OnLocked(function(id)
-		local msg = "Coming soon!"
-		for _, w in PlayLogic.worlds(NetClient.Last) do
-			if w.Id == id and w.After and not w.Met then
-				msg = `Reach wave {PlayLogic.UNLOCK_WAVE} in {w.After} to unlock!`
-			end
-		end
-		deps.toast(msg)
+	view:OnLocked(function(id) -- no popup: the card just opens its reward preview, and the gate is told above SOLO
+		selected = id -- the card still opens its reward preview (SOLO and CO-OP stay off)
+		render()
 	end)
 	view:OnDuelBlocked(function(note)
 		deps.toast(note)
@@ -160,13 +190,14 @@ function Play.new(parent, deps)
 	view:OnClaim(claim)
 	view:OnRankClaim(claim) -- the trophy road claims through the same router
 	view:OnStart(function()
-		if busy then
+		if busy or previewOnly() then
 			return
 		end
 		busy = true
 		render()
 		task.spawn(function()
-			local ok = NetClient.Request("Start") -- a rejection toast comes from Lobby
+			local picked = chooseWorld()
+			local ok = picked and NetClient.Request("Start") -- a rejection toast comes from Lobby
 			busy = false
 			if ok then
 				shell:Close() -- the match is starting
@@ -176,6 +207,10 @@ function Play.new(parent, deps)
 		end)
 	end)
 	view:OnCoop(function()
+		if previewOnly() then
+			return
+		end
+		task.spawn(chooseWorld) -- the pair's run uses this pick
 		coop:Open()
 	end)
 	view:OnDuel(function(on)

@@ -61,7 +61,22 @@ Display.Enemies = table.freeze({
 	GoblinKing = table.freeze({ Name = Bosses.Info.GoblinKing.Name, Color = Bosses.Info.GoblinKing.Color }),
 	CursedKing = table.freeze({ Name = Bosses.Info.CursedKing.Name, Color = Bosses.Info.CursedKing.Color }),
 	CourtJester = table.freeze({ Name = Bosses.Info.CourtJester.Name, Color = Bosses.Info.CourtJester.Color }),
+	-- World 2 (Frost Peaks): the three ordinary kinds under their template names, then the bosses.
+	SnowSlime = table.freeze({ Name = "Snow Slime", Color = Color3.fromHex("#45A5EA") }),
+	FrostBandit = table.freeze({ Name = "Frost Bandit", Color = Color3.fromHex("#1C6CEA") }),
+	GlacierGuard = table.freeze({ Name = "Glacier Guard", Color = Color3.fromHex("#679CD5") }),
+	AvalancheKing = table.freeze({ Name = Bosses.Info.AvalancheKing.Name, Color = Bosses.Info.AvalancheKing.Color }),
+	BlizzardShaman = table.freeze({ Name = Bosses.Info.BlizzardShaman.Name, Color = Bosses.Info.BlizzardShaman.Color }),
+	IceDragon = table.freeze({ Name = Bosses.Info.IceDragon.Name, Color = Bosses.Info.IceDragon.Color }),
 })
+
+-- World 2 look of each ordinary kind (also the EnemyModels template name); bosses use their Variant in every world.
+Display.W2Kinds = table.freeze({ Grunt = "SnowSlime", Runner = "FrostBandit", Brute = "GlacierGuard" })
+
+-- Display.Enemies / EnemyModels key for a record: its boss Variant, else the kind's World 2 name in World 2, else the Kind.
+function Display.EnemyKey(kind: string, variant: string?, world: number?): string
+	return variant or (if world == 2 then Display.W2Kinds[kind] else nil) or kind
+end
 
 -- Pip count shown on a die; pip 7 is the star tier.
 function Display.PipLabel(pip: number): string

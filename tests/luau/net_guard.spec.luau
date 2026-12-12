@@ -327,6 +327,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		QueueDuel = { P(1), P(1, "true"), P(1, true, 2), P(1, 1), P(1, nil), P(1, {}) },
 		Surrender = { P(), P(1, true), P(1, 1) },
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
+		ClaimCommunity = { P(), P(1, true), P(1, 1) },
+		SetWorld = { P(), P(1), P(1, 0), P(1, 3), P(1, 1.5), P(1, "2"), P(1, true), P(1, NAN), P(1, 2, 2) },
 		LoadingDone = { P(), P(1, true), P(1, 1) },
 		Merge = {
 			P(),
@@ -376,6 +378,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		QueueDuel = P(1, true),
 		Surrender = P(1),
 		LeaveDuel = P(1),
+		ClaimCommunity = P(1),
+		SetWorld = P(1, 2),
 		LoadingDone = P(1),
 	}
 	for name in RemoteGuard.Specs do

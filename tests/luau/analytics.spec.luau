@@ -111,7 +111,7 @@ test("Settle: caller fields keep their columns on currency and item rows", funct
 	local p = ProfileSchema.Default()
 	local before = Analytics.Snap(p)
 	p.Gems = 5
-	p.Items.TabletCommon = 1
+	p.Items.TabletCommon += 1 -- the default profile already holds the starter one
 	Analytics.Settle(player, p, before, Analytics.Reason.RollBuy, { fields = { "Std", "2" } })
 	for _, c in calls do
 		expectEq(c.args[7].CustomField01, "Std", "field 1 stable")

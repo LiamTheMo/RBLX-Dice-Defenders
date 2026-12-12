@@ -131,6 +131,7 @@ function ProfileSchema.Default()
 		RunsPlayed = 0,
 		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
+		AllUnlocked = false, -- set by the admin "Unlock all": opens Frost Peaks (no normal way yet)
 		LastRewardRunId = 0,
 		profileRevision = 0,
 		Dice = starterDice(),
@@ -142,7 +143,7 @@ function ProfileSchema.Default()
 		Gems = NEW_PLAYER_GEMS,
 		TraitCrystals = 0,
 		Xp = 0,
-		Items = {},
+		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Tablet" step needs one in the Bag from the first join
 		Cosmetics = { Owned = {}, Equipped = {} },
 		Stats = { Kills = 0, Wins = 0, Rolls = 0, Tablets = 0, Rerolls = 0 },
 		Weekly = { Week = 0, Kills = 0, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} },
@@ -620,6 +621,7 @@ function ProfileSchema.Migrate(stored: any)
 		RunsPlayed = count(data.RunsPlayed),
 		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
+		AllUnlocked = data.AllUnlocked == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
 		profileRevision = Validate.IsInt(data.profileRevision, 0, 2 ^ 52) and data.profileRevision or 0,
 		adminEditId = if type(data.adminEditId) == "string" and #data.adminEditId == 36 then data.adminEditId else nil,

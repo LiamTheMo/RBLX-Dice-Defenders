@@ -25,9 +25,7 @@ end
 -- Expired, AlreadyRedeemed, or a Rewards.Apply code (Overflow); a rejection changes
 -- nothing. The bundle {Gold, Gems?, Items?}, then the flag, with no yield between. `codes`
 -- overrides the catalog (specs only).
-function Redeem.Claim(profile: any, text: any, now: number, codes: any?): (boolean, string?)
-	local key = Redeem.Normalize(text)
-	local entry = if key then (codes or Codes).ByCode[key] else nil
+local function grant(profile: any, entry: any, now: number): (boolean, string?)
 	if entry == nil or (entry.StartsAt ~= nil and now < entry.StartsAt) then
 		return false, "Invalid"
 	end
@@ -46,6 +44,20 @@ function Redeem.Claim(profile: any, text: any, now: number, codes: any?): (boole
 	end
 	profile.Redeemed[entry.Id] = true
 	return true, nil
+end
+
+function Redeem.Claim(profile: any, text: any, now: number, codes: any?): (boolean, string?)
+	local key = Redeem.Normalize(text)
+	local entry = if key then (codes or Codes).ByCode[key] else nil
+	if entry ~= nil and entry.Community then
+		entry = nil -- paid only through ClaimId, never by typing
+	end
+	return grant(profile, entry, now)
+end
+
+-- Pays a catalog entry by Id (the server decided it is due, e.g. a group member at the Rewards NPC).
+function Redeem.ClaimId(profile: any, id: string, now: number): (boolean, string?)
+	return grant(profile, Codes.ById[id], now)
 end
 
 -- Guessing limiter for one player. failures = evaluated rejections (they drive the

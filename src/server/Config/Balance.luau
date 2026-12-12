@@ -28,7 +28,7 @@ Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
 -- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
 Balance.SpawnGrace = 0.5
 
-Balance.DuelMinLevel = 3 -- account level that unlocks 1v1 (FIND MATCH)
+Balance.DuelMinLevel = 1 -- account level that unlocks 1v1 (FIND MATCH); 1 = open from the start (was 3: a drop-off at the Guidebook's 1v1 step)
 
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.
@@ -44,6 +44,16 @@ end
 -- chance in percent: StartPct up to wave From, then plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
 Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
 Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
+-- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, tablet drop chances) x RewardMul;
+-- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals. Closed to players for now:
+-- only a profile with AllUnlocked (the admin "Unlock all") can pick it. World 2 waves never raise BestWave. *tune*
+Balance.World2 = table.freeze({
+	HpMul = 2.0,
+	RewardMul = 2.0,
+	CrystalPct = 0.5,
+	CrystalMin = 1,
+	CrystalMax = 2,
+})
 Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
 	drop("TabletCommon", 1, 4, 0.2, 30),
@@ -149,6 +159,8 @@ Balance.Remotes = table.freeze({
 	TeamAction = table.freeze({ rate = 10, burst = 12 }),
 	ClaimQuest = table.freeze({ rate = 10, burst = 12 }),
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
+	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
+	SetWorld = table.freeze({ rate = 2, burst = 4 }),
 	SaveSettings = table.freeze({ rate = 0.5, burst = 3 }), -- *tune*
 	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
@@ -168,7 +180,7 @@ Balance.LogInterval = 5 -- seconds between violation log lines per player
 -- Redeem guessing limiter (Rules/Redeem): failures beyond `freeFailures` lock the
 -- player for lockSeconds, doubling per further failure up to maxLockSeconds; the
 -- kickFailures-th failure of a session kicks.
+Balance.CommunityGroupId = 33284082 -- the experience group: the Rewards NPC pays its members once
 Balance.Redeem = table.freeze({ freeFailures = 5, lockSeconds = 15, maxLockSeconds = 600, kickFailures = 50 })
-Balance.RedeemGroupId = 33284082 -- the experience group; codes need membership
 
 return table.freeze(Balance)

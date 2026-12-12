@@ -258,6 +258,7 @@ function Detail.new(parent)
 		AnchorPoint = V2(0.5, 0.5),
 		ZIndex = actions.ZIndex + 1,
 	}, actions)
+	hit:SetAttribute("GuideTarget", "GuideClaim") -- the Guidebook outlines this tappable button, not the visual under it
 	local visual = Parts.button(hit, {
 		Name = "Claim",
 		Style = "Green",
