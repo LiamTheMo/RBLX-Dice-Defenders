@@ -824,7 +824,7 @@ function Layers.buildTravel(t: any, ctx: any, k: number, reduced: boolean, tier:
 				end
 				table.insert(list, copy)
 			end
-			emitterFx = EmitterLayers.Play(list, carrier.CFrame, reduced, k, carrier)
+			emitterFx = EmitterLayers.Play(list, carrier.CFrame, reduced, k, carrier, ctx.emitterClass)
 			if emitterFx == nil then
 				releaseCarrier(h, carrier)
 				carrier = nil

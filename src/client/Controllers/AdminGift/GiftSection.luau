@@ -1,9 +1,12 @@
--- Admin panel "Global Gift" section. Sends AdminGift; the server re-checks the admin and every limit. Two clicks send.
+-- Admin panel "Gift to everyone" section. Sends AdminGift, to every server or only this one; the server re-checks the admin
+-- and every limit. Two clicks send.
 local NetClient = require(script.Parent.Parent.NetClient)
 
-local KINDS = { "Gems", "Gold", "Items", "Dice" }
+local KINDS = { "Gems", "Gold", "TraitCrystals", "Items", "Dice" }
+local LABELS = { TraitCrystals = "Crystals" }
 local BY_ID = { Items = true, Dice = true }
 local CONFIRM_SECONDS = 6
+local SEND = { [false] = "SEND TO ALL SERVERS", [true] = "SEND TO THIS SERVER" } -- keyed by thisServerOnly
 local MESSAGES = {
 	Forbidden = "This account has no admin access.",
 	Cooldown = "Wait 30 seconds between gifts.",
@@ -17,83 +20,29 @@ local MESSAGES = {
 
 local GiftSection = {}
 
--- ui = { make, button, stack, row, colors } as passed to RollAdminSection; parent = the panel's content list.
+-- ui = AdminKit (the panel's widget kit); parent = the tab's content list.
 function GiftSection.Build(parent, order, ui)
-	local make, button, C = ui.make, ui.button, ui.colors
-	local box = make("Frame", parent, {
-		Size = UDim2.new(1, -6, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = order,
-		BackgroundTransparency = 1,
-	})
-	ui.stack(box)
-	make("TextLabel", box, {
-		Size = UDim2.new(1, -8, 0, 26),
-		LayoutOrder = 1,
-		BackgroundTransparency = 1,
-		Text = "Global Gift (every player, every server)",
-		TextColor3 = C.INK,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 17,
-		Font = Enum.Font.GothamBold,
-	})
+	local button, C = ui.button, ui.C
+	local box = ui.card(parent, order, "Gift to everyone")
 	local kindRow = ui.row(box, 38, 2)
 	local selected = {}
 	local itemRow = ui.row(box, 40, 3)
-	local item = make("TextBox", itemRow, {
-		Size = UDim2.fromScale(1, 1),
-		Text = "",
-		PlaceholderText = "Item or die ID",
-		TextColor3 = C.INK,
-		PlaceholderColor3 = C.MUTED,
-		BackgroundColor3 = C.SURFACE,
-		BorderSizePixel = 0,
-		TextSize = 15,
-		ClearTextOnFocus = false,
-		Font = Enum.Font.Gotham,
-	})
-	make("UICorner", item, { CornerRadius = UDim.new(0, 8) })
+	local item = ui.field(itemRow, "Item or die ID", UDim2.fromScale(1, 1))
 	local numRow = ui.row(box, 40, 4)
-	local function number(hint, text, width)
-		local f = make("TextBox", numRow, {
-			Size = width,
-			Text = text,
-			PlaceholderText = hint,
-			TextColor3 = C.INK,
-			PlaceholderColor3 = C.MUTED,
-			BackgroundColor3 = C.SURFACE,
-			BorderSizePixel = 0,
-			TextSize = 15,
-			ClearTextOnFocus = false,
-			Font = Enum.Font.Gotham,
-		})
-		make("UICorner", f, { CornerRadius = UDim.new(0, 8) })
-		return f
-	end
-	local quantity = number("Quantity", "100", UDim2.fromScale(1, 1))
-	local sendRow = ui.row(box, 42, 5)
-	local send = button(sendRow, "SEND TO ALL PLAYERS", UDim2.fromScale(1, 1), Color3.fromRGB(148, 48, 66))
-	local status = make("TextLabel", box, {
-		Size = UDim2.new(1, -8, 0, 40),
-		LayoutOrder = 6,
-		BackgroundTransparency = 1,
-		Text = "",
-		TextColor3 = C.MUTED,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextSize = 14,
-		Font = Enum.Font.Gotham,
-	})
+	local quantity = ui.field(numRow, "Quantity", UDim2.fromScale(1, 1), "100")
+	local scopeRow = ui.row(box, 38, 5)
+	local scopeBtn = button(scopeRow, "", UDim2.fromScale(1, 1))
+	local sendRow = ui.row(box, 42, 6)
+	local send = button(sendRow, SEND[false], UDim2.fromScale(1, 1), C.DANGER)
+	local status = ui.note(box, "", 7)
 
-	local kind, armed, busy = "Gems", 0, false -- armed = token of the pending confirm
+	local kind, armed, busy, here = "Gems", 0, false, false -- armed = token of the pending confirm
 	local function feedback(text, bad)
-		status.Text = text
-		status.TextColor3 = if bad then Color3.fromRGB(255, 169, 180) else C.MUTED
+		ui.say(status, text, bad)
 	end
 	local function disarm()
 		armed += 1
-		send.Text = "SEND TO ALL PLAYERS"
+		send.Text = SEND[here]
 	end
 	local function pick(k)
 		kind = k
@@ -104,12 +53,22 @@ function GiftSection.Build(parent, order, ui)
 		disarm()
 	end
 	for _, k in KINDS do
-		selected[k] = button(kindRow, k, UDim2.new(0.25, -5, 1, 0))
+		selected[k] = button(kindRow, LABELS[k] or k, UDim2.new(0.2, -5, 1, 0))
 		selected[k].Activated:Connect(function()
 			pick(k)
 		end)
 	end
 	pick(kind)
+	local function paintScope()
+		scopeBtn.Text = if here then "Scope: this server only" else "Scope: every server"
+		scopeBtn.BackgroundColor3 = if here then C.ACCENT else C.SURFACE
+		disarm()
+	end
+	scopeBtn.Activated:Connect(function()
+		here = not here
+		paintScope()
+	end)
+	paintScope()
 	for _, f in { item, quantity } do
 		f:GetPropertyChangedSignal("Text"):Connect(disarm)
 	end
@@ -132,10 +91,14 @@ function GiftSection.Build(parent, order, ui)
 			feedback("Enter a whole quantity" .. (if BY_ID[kind] then " and an ID." else "."), true)
 			return
 		end
-		if armed == 0 or send.Text == "SEND TO ALL PLAYERS" then
+		if send.Text == SEND[here] then
 			armed += 1
 			local token = armed
-			send.Text = ("CONFIRM: send %s %s to everyone?"):format(q, if BY_ID[k] then id else k)
+			send.Text = ("CONFIRM: send %s %s to %s?"):format(
+				q,
+				if BY_ID[k] then id else LABELS[k] or k,
+				if here then "this server" else "every server"
+			)
 			feedback("Press again within " .. CONFIRM_SECONDS .. " seconds to send.")
 			task.delay(CONFIRM_SECONDS, function()
 				if armed == token then
@@ -148,10 +111,16 @@ function GiftSection.Build(parent, order, ui)
 		disarm()
 		busy = true
 		feedback("Sending…")
-		local ok, code = NetClient.Request("AdminGift", k, id, q)
+		local ok, code = NetClient.Request("AdminGift", k, id, q, here)
 		busy = false
 		if ok then
-			feedback(("Sent: %d %s. Claimable for 60 seconds."):format(q, if BY_ID[k] then id else k))
+			feedback(
+				("Sent: %d %s. %s"):format(
+					q,
+					if BY_ID[k] then id else LABELS[k] or k,
+					if here then "Paid to this server's players." else "Claimable for 60 seconds."
+				)
+			)
 		else
 			feedback(MESSAGES[code] or ("Request returned " .. tostring(code) .. "."), true)
 		end

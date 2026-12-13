@@ -869,10 +869,13 @@ end
 -- same, so its summons are x2 in number and rate and x0.5 in HP, in every mode.
 local SUMMON_MUL = 2
 
--- Hit points of a Goblin King summon: the wave's last regular slot (state.carriedHp) / 10, the same for every summon kind
--- (Grunt and the fast one alike), Duel scaling included.
+-- Hit points of a Goblin King summon: the wave's last regular slot (state.carriedHp) / SUMMON_HP_DIV, the same for every
+-- summon kind (Grunt and the fast one alike), Duel scaling included. It was / 10 (too frail to matter); / 4 is half a regular
+-- wave mob. *tune*
+local SUMMON_HP_DIV = 4
+
 local function summonHp(state): number
-	local hp = state.carriedHp / (5 * SUMMON_MUL)
+	local hp = state.carriedHp / SUMMON_HP_DIV
 	if state.mode == "Duel" then
 		hp *= Balance.Duel.DeathHpGrowth ^ math.max(0, state.wave - Balance.Duel.DeathWave + 1) * Balance.Duel.MobHpMul * state.duelPower ^ Balance.Duel.MobExp
 	end

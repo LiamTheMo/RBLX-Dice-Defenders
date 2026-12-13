@@ -37,13 +37,12 @@ local STEPS = {
 		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim" },
 	},
 	S1 = { -- Roll for Dice (the Roll menu is a walk-up station, not a lobby button)
-		{ Walk = "Roll", Text = "Go to the Roll station." },
 		{
 			Open = "Roll",
 			Walk = "Roll",
 			OpenText = "Open the Roll station.",
-			Text = "Press ROLL 1.",
-			Target = "Roll1",
+			Text = "Press ROLL MAX.",
+			Target = "RollMax",
 		},
 	},
 	G11 = { -- Equip five dice
@@ -91,6 +90,13 @@ local STEPS = {
 
 function WalkthroughLogic.Steps(id: string)
 	return STEPS[id]
+end
+
+-- Prefer the largest available roll without directing players to a disabled button.
+function WalkthroughLogic.RollTarget(maxEnabled: boolean, singleEnabled: boolean): (string?, string)
+	if maxEnabled then return "RollMax", "Press ROLL MAX." end
+	if singleEnabled then return "Roll1", "Press ROLL 1." end
+	return nil, "Rolling is unavailable."
 end
 
 function WalkthroughLogic.Ids()

@@ -26,7 +26,8 @@ Remotes.Kinds = table.freeze({
 	TraitReroll = "Function", -- (seq, dieId, expectedTrait): spend Trait Crystals to reroll that die's trait (Rules/Traits); the reply is the new trait id
 	PowerUp = "Function", -- (seq, dieId): in-match Power Up of one die type of the deck (Rules/Match.TryPowerUp); MP, tier and cost stay on the server
 	AdminAction = "Function", -- (seq, action, userId, kind, id, quantity)
-	AdminGift = "Function", -- (seq, kind, id, quantity): admin only; a gift for every player on every server (Rules/Gift); codes Forbidden, Cooldown, TooManyActive, Busy, Unavailable, BadGift
+	AdminGift = "Function", -- (seq, kind, id, quantity, thisServerOnly): admin only; a gift for every player on every server, or only those in this one (Rules/Gift); codes Forbidden, Cooldown, TooManyActive, Busy, Unavailable, BadGift
+	AdminAnnounce = "Function", -- (seq, text): admin only; a banner for every player on every server (Services/AdminService); codes Forbidden, BadText, Unavailable
 	AdminRoll = "Function", -- (seq, userId, rarity, count): admin only; the next `count` Roll results of a player in THIS server are `rarity` (0 clears); memory only, gone when they leave; codes Forbidden, NotInServer
 	AdminBoss = "Function", -- (seq, userId, kind, variant, drop): admin only; spawns a Boss (variant "" = next in the run, or a Bosses.List id; drop = it drops its boss die) or Brute in that player's live match in THIS server; codes Forbidden, NotInServer, NoLiveMatch
 	CoopReady = "Function", -- (seq, ready)
@@ -40,6 +41,8 @@ Remotes.Kinds = table.freeze({
 	Meta = "Event", -- S -> C, that player only: lobby payload (docs/_archive/MVP.md "Meta")
 	Catalog = "Event", -- S -> C, that player only, once on load before Meta: display catalogue
 	Notice = "Event", -- S -> C, that player only: {Text}; display-only line for a toast (a claimed global gift)
+	Broadcast = "Event", -- S -> C, every player: {Text}; an admin announcement, already filtered (the client shows a banner)
+	Gifted = "Event", -- S -> C, that player only: {Text}; an admin or global gift just landed in the profile (banner)
 	Teleporting = "Event", -- S -> C, that player only: {}; a server move is starting (before the reserve + teleport calls), so the client shows its moving screen at once
 	Announce = "Event", -- S -> C, every player: {Id}; a Secret die was rolled on any server (Services/AnnounceService); the client builds the chat line
 	PurchaseFx = "Event", -- S -> C, that player only, after a Robux offer was granted: {Offer, Gold?, Gems?, Dice = {id}, Items = {{Id, Amount}}, Roll? = RollResult shape for a random-die bundle}

@@ -41,6 +41,9 @@ export type Info = {
 	Seat: number,
 	Arena: any,
 	Position: Vector3,
+	Distance: number?,
+	Landing: number?,
+	Lab: any?,
 }
 type Hook = (model: Model, rig: any, info: Info) -> ()
 
@@ -50,7 +53,7 @@ local function quadOut(u: number): number
 	return Fx.Easing.quadOut(u)
 end
 
-local LIMITS = { GoblinKing = 3, CursedKing = 4, CourtJester = 3 }
+local LIMITS = { GoblinKing = 3, CursedKing = 4, CourtJester = 3, AvalancheKing = 12, BlizzardShaman = 12, IceDragon = 6 }
 local PORTAL_LIFT = 1.25 -- as BoardView: the portal centre above the route point
 local limiters: { [string]: any } = {}
 local folder: Folder? = nil
@@ -469,6 +472,42 @@ end
 BossFx.GoblinKing = { Windup = GK.Windup, Cast = GK.Cast, Impact = noop } :: { [string]: Hook }
 BossFx.CursedKing = { Windup = CK.Windup, Cast = CK.Cast, Impact = noop } :: { [string]: Hook }
 BossFx.CourtJester = { Windup = CJ.Windup, Cast = CJ.Cast, Impact = CJ.Impact } :: { [string]: Hook }
+
+-- Delay loading the Studio-dependent effect runner until an actual World 2 event.
+local frost: any = nil
+local function frostHooks(variant: string)
+	local function hook(name: string): Hook
+		return function(model,rig,info)
+			if not frost then frost = require(script.Parent.FrostHosts) end
+			frost.On(variant,name,model,rig,info,limiterFor(variant))
+		end
+	end
+	return { Windup = hook("Windup"), Cast = hook("Cast"), Impact = hook("Impact") }
+end
+
+BossFx.AvalancheKing = frostHooks("AvalancheKing")
+BossFx.BlizzardShaman = frostHooks("BlizzardShaman")
+BossFx.IceDragon = frostHooks("IceDragon")
+
+function BossFx.IsFrost(variant: string): boolean
+	return BossFxData.ParticleBudget ~= nil and (variant == "AvalancheKing" or variant == "BlizzardShaman" or variant == "IceDragon")
+end
+
+function BossFx.Board(seat: number, board: any)
+	if frost then frost.Board(seat,board) end
+end
+
+function BossFx.Update(variant: string,id: any,info: any)
+	if frost then frost.Update(variant,id,info) end
+end
+
+function BossFx.Remove(id: number)
+	if frost then frost.Remove(id) end
+end
+
+function BossFx.Clear()
+	if frost then frost.Clear() end
+end
 
 -- Runs one hook; a failing effect must never break the animation or the enemy loop.
 function BossFx.Call(variant: string, hook: string, model: Model, rig: any, info: Info)

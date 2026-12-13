@@ -12,28 +12,12 @@ local H = 44 -- touch-size rows
 
 local RollAdminSection = {}
 
--- ui = { make, button, stack, row, colors = { INK, MUTED, SURFACE, ACCENT } } from AdminPanel; parent = its content list.
+-- ui = AdminKit (the panel's widget kit); parent = the tab's content list.
 function RollAdminSection.Build(parent, order, ui)
-	local make, button, C = ui.make, ui.button, ui.colors
-	local box = make("Frame", parent, {
-		Size = UDim2.new(1, -6, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = order,
-		BackgroundTransparency = 1,
-	})
-	ui.stack(box)
-	make("TextLabel", box, {
-		Size = UDim2.new(1, -8, 0, 26),
-		LayoutOrder = 1,
-		BackgroundTransparency = 1,
-		Text = "Roll Animation",
-		TextColor3 = C.INK,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 17,
-		Font = Enum.Font.GothamBold,
-	})
+	local make, button, C = ui.make, ui.button, ui.C
+	local box = ui.card(parent, order, "Roll Animation")
 	local grid =
-		make("Frame", box, { Size = UDim2.new(1, -6, 0, H * 2 + 5), LayoutOrder = 2, BackgroundTransparency = 1 })
+		make("Frame", box, { Size = UDim2.new(1, 0, 0, H * 2 + 5), LayoutOrder = 2, BackgroundTransparency = 1 })
 	make("UIGridLayout", grid, {
 		CellSize = UDim2.new(1 / 3, -4, 0, H),
 		CellPadding = UDim2.fromOffset(5, 5),

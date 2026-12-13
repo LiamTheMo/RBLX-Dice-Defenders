@@ -18,6 +18,15 @@ function Admin.IsAllowed(userId: number): boolean
 	return ALLOWED_USERS[userId] == true
 end
 
+-- RemoteGuard validator for AdminAnnounce (text): 1..120 bytes of valid UTF-8, no control characters.
+function Admin.AnnounceShape(text): boolean
+	return type(text) == "string"
+		and #text >= 1
+		and #text <= 120
+		and utf8.len(text) ~= nil
+		and not string.find(text, "%c")
+end
+
 -- RemoteGuard validator for AdminRoll (userId, rarity, count): count 0 clears the target's forced rarity.
 function Admin.RollShape(userId, rarity, count): boolean
 	return Validate.IsInt(userId, 1, 2 ^ 53 - 1)
@@ -39,7 +48,7 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if
 		not Validate.IsInt(userId, 1, 2 ^ 53 - 1)
 		or type(kind) ~= "string"
-		or #kind > 9
+		or #kind > 13
 		or type(id) ~= "string"
 		or #id > 32
 	then

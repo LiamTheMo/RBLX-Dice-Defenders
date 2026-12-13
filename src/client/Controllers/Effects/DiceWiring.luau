@@ -53,7 +53,7 @@ local HOLD_REFRESH_S = 30 -- board holds are re-run before the 35 s hold clamp
 local LINK_REFRESH_S = 1.7 -- 2 s beams / highlights are replayed while their set lives
 local SET_IDLE_S = 3 -- E12 set expiry after the last record; L09 web expiry (LegendaryFxLogic.WEB.expires = 5)
 local WEB_IDLE_S = 5
-local MAX_SETS, MAX_BOARD_DICE = 6, 14 -- link sets and dice carrying holds at once (pool caps sit under these)
+local MAX_SETS = 6 -- link sets; holds are bounded by actual board slots
 local CELLS = 15
 -- record fields whose old drawing (RareFx.HexMark, MythicSecretFx.Boost) the new status replaces
 local OWNED_FIELD = { Hx = "R06", Ecl = "M02" }
@@ -88,6 +88,7 @@ local function defaultHost()
 	return {
 		Get = Dice.Get,
 		Play = Dice.Play,
+		Forget = Dice.Forget,
 		Run = function(phase, ctx)
 			return Dice.Loop.run(phase, ctx, layersHost())
 		end,
@@ -556,12 +557,26 @@ local function flags(id: string, profile, rec, g, ctx)
 	end
 end
 
+local function keyOf(side: number, cell: number): string
+	return side .. ":" .. cell
+end
+
+local function shotKey(rec)
+	local side, cell = rec.Seat or 1, rec.Cell
+	if (side == 1 or side == 2) and type(cell) == "number" and cell >= 1 and cell <= CELLS and cell % 1 == 0 then
+		return keyOf(side, cell)
+	end
+	return nil
+end
+
 local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 	local h = H()
 	if g.onImpact then
 		g.onImpact()
 	end
 	local ctx = {
+		dieKey = shotKey(rec),
+		remote = ownSeat ~= nil and (rec.Seat or 1) ~= ownSeat,
 		cf = g.impactCf,
 		dieSize = g.dieSize,
 		parent = g.parent,
@@ -603,7 +618,13 @@ function Wiring.Shot(rec, g): boolean
 	if profile == nil or rec.Id == 0 or rec.Distance == nil then
 		return false
 	end
-	local base = { dieSize = g.dieSize, parent = g.parent, reducedMotion = g.reduced }
+	local base = {
+		dieKey = shotKey(rec),
+		remote = ownSeat ~= nil and (rec.Seat or 1) ~= ownSeat,
+		dieSize = g.dieSize,
+		parent = g.parent,
+		reducedMotion = g.reduced,
+	}
 	if not (id == "C04" and rec.Lane == -1 and Router.isV2(profile)) then -- twin shot: one bow draw, both orbs leave on it
 		h.Play(id, "launch", merged(base, { cf = g.launchCf }))
 	end
@@ -623,7 +644,7 @@ function Wiring.Shot(rec, g): boolean
 			then 5 -- boost_shot, at the launch (no projectile handle)
 			else nil
 		if id == "L06" and rec.Cell then
-			local gk = (rec.Seat or 1) .. ":" .. rec.Cell -- keyOf is defined below
+			local gk = keyOf(rec.Seat or 1, rec.Cell)
 			gemShots[gk] = (gemShots[gk] or 0) + 1
 			gem = (gemShots[gk] - 1) % 5 + 1
 			extra = 9 + 3 * gem -- gem_fire_n (12, 15, 18, 21, 24)
@@ -845,10 +866,6 @@ local function arenaOf(rec)
 	return rec.Arena or rec.PlayerCount
 end
 
-local function keyOf(side: number, cell: number): string
-	return side .. ":" .. cell
-end
-
 local function topCf(side: number, cell: number, arena, id: string, up: number?)
 	return world.cellCf(side, cell, arena, sizeOf(id) + (up or 0))
 end
@@ -897,15 +914,10 @@ local function holdDrop(k: string)
 	end
 end
 
+-- Auxiliary holds (locks, buffs) do not consume another die's board slot.
 local function mayHold(k: string): boolean
-	if holds[k] then
-		return true
-	end
-	local n = 0
-	for _ in holds do
-		n += 1
-	end
-	return n < MAX_BOARD_DICE
+	local cell = tonumber(k:match("^[12]:(%d+)$"))
+	return cell ~= nil and cell >= 1 and cell <= CELLS
 end
 
 local function setCount(): number
@@ -931,6 +943,9 @@ local function dropSet(k: string, withFade: boolean?)
 end
 
 local function dropKey(k: string)
+	if H().Forget then
+		H().Forget(k)
+	end
 	holdDrop(k)
 	dropSet("r05:" .. k)
 	dropSet("e12:" .. k)
@@ -2109,7 +2124,7 @@ local function boardAdd(
 	end
 	if Router.isV2(profile) then -- schema 2: summon once on spawn (not on the first board sync), idle while it stands
 		if fresh then
-			play(id, "summon", { cf = topCf(side, cell, arena, id), dieSize = size })
+			play(id, "summon", { dieKey = k, cf = topCf(side, cell, arena, id), dieSize = size })
 			if id == "E03" and mayHold(k) then
 				e03Cycle(k, topCf(side, cell, arena, id), size) -- the first fill runs from the summon
 			end
@@ -2117,7 +2132,7 @@ local function boardAdd(
 
 		if mayHold(k) and profile.beats.idle then
 			holdStart(k, "idle", function()
-				return play(id, "idle", { cf = topCf(side, cell, arena, id), dieSize = size, holdS = 35 })
+				return play(id, "idle", { dieKey = k, cf = topCf(side, cell, arena, id), dieSize = size, holdS = 35 })
 			end)
 		end
 		if id == "L11" and mayHold(k) then -- held interest buff: status start, loop while owned
@@ -2566,10 +2581,10 @@ local function stepHolds()
 	for _, list in holds do
 		for _, entry in list do
 			if entry.run and entry.refreshAt <= clock then
-				local old = entry.cancel
+				-- Release our own old handles before competing for the renewal at capacity.
+				stop(entry)
 				entry.cancel = entry.run()
 				entry.refreshAt = clock + (if entry.cancel then HOLD_REFRESH_S else 2)
-				stop({ cancel = old })
 			end
 		end
 	end
@@ -2616,10 +2631,13 @@ function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: strin
 		return false
 	end
 	if key then -- the server reset the die's counters: its ring / buff cues start over
+		if H().Forget then
+			H().Forget(key)
+		end
 		holdStop(key, "reap")
 		holdStop("su:" .. key, "buff")
 	end
-	local ctx = { cf = cf, dieSize = size, reducedMotion = reduced }
+	local ctx = { dieKey = key, cf = cf, dieSize = size, reducedMotion = reduced }
 	local copy = if key then copyFrom[key] else nil
 	if id == "E02" and key and copy and clock - copy.at < 1.5 and world.dieAt then -- beam from the copied-from die
 		local side, cell = key:match("^(%d+):(%d+)$")
@@ -2684,6 +2702,9 @@ function Wiring.CancelEnemy(part)
 end
 
 function Wiring.Clear()
+	if host and host.Forget then
+		host.Forget(nil)
+	end
 	for _, entry in pending do
 		if entry.flying then
 			stop({ cancel = entry.cancel })

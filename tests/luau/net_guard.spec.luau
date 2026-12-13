@@ -286,9 +286,23 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, 123, "Brute", "GoblinKing", false),
 			P(1, 123, "Boss", "", 1),
 		},
+		AdminAnnounce = {
+			P(1),
+			P(1, ""),
+			P(1, "hi", 2),
+			P(1, 5),
+			P(1, nil),
+			P(1, string.rep("a", 121)),
+			P(1, "line\nbreak"),
+			P(1, "\255bad utf8"),
+		},
 		AdminGift = {
 			P(1, "Gems", ""),
+			P(1, "Gems", "", 5),
 			P(1, "Gems", "", 5, 24),
+			P(1, "Gems", "", 5, false, 1),
+			P(1, "TraitCrystals", "", 1001, false),
+			P(1, "TraitCrystals", "x", 5, false),
 			P(1, "Gems", "", 0),
 			P(1, "Gems", "", -5),
 			P(1, "Gems", "", 100001),
@@ -366,7 +380,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		PowerUp = P(1, "C01"),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
 		AdminRoll = P(1, 123, "Legendary", 5),
-		AdminGift = P(1, "Gems", "", 5),
+		AdminAnnounce = P(1, "Double gems this weekend!"),
+		AdminGift = P(1, "Gems", "", 5, false),
 		AdminBoss = P(1, 123, "Boss", "GoblinKing", true),
 		CoopReady = P(1, true),
 		PartyAction = P(1, "Join", "ab2cd"),
@@ -1117,8 +1132,8 @@ test("AdminGift is refused for a non-admin before the handler, allowed for the a
 	local env = make(function(player, remote)
 		return remote ~= "AdminGift" or Admin.IsAllowed(player.UserId), "Forbidden"
 	end)
-	local ok, code = env.call({ UserId = 123 }, "AdminGift", 1, "Gems", "", 5)
+	local ok, code = env.call({ UserId = 123 }, "AdminGift", 1, "Gems", "", 5, false)
 	expect(not ok and code == "Forbidden", "player refused")
 	expectEq(env.calls, 0, "handler not reached")
-	expect(env.call({ UserId = 855002824 }, "AdminGift", 1, "Gems", "", 5), "admin reaches the handler")
+	expect(env.call({ UserId = 855002824 }, "AdminGift", 1, "Gems", "", 5, false), "admin reaches the handler")
 end)

@@ -1603,7 +1603,13 @@ end
 
 function MatchService.Init()
 	Net.SetReadyCheck(function(player, name)
-		if name == "AdminAction" or name == "AdminGift" or name == "AdminRoll" or name == "AdminBoss" then
+		if
+			name == "AdminAction"
+			or name == "AdminGift"
+			or name == "AdminAnnounce"
+			or name == "AdminRoll"
+			or name == "AdminBoss"
+		then
 			return Admin.IsAllowed(player.UserId), "Forbidden"
 		end
 		if name == "LoadingDone" then

@@ -15,6 +15,7 @@ local MemoryStoreGateway = require(script.Parent.Parent.Infrastructure.MemorySto
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Gift = require(script.Parent.Parent.Rules.Gift)
+local Rewards = require(script.Parent.Parent.Rules.Rewards)
 local ProfileService = require(script.Parent.ProfileService)
 
 local GiftService = {}
@@ -35,7 +36,7 @@ local function claimFor(player: Player, id: string, record: any)
 	Analytics.Settle(player, profile, before, Analytics.Reason.GlobalGift, { fields = { id } })
 	ProfileService.MarkChanged(player)
 	task.spawn(ProfileService.SaveNow, player)
-	Net.Fire("Notice", player, { Text = Gift.Describe(record.Bundle) })
+	Net.Fire("Gifted", player, { Text = Gift.Describe(record.Bundle) })
 end
 
 -- Delivers the live gifts to `players` (all current players when nil). Yields once (the store read).
@@ -51,9 +52,36 @@ local function deliver(players: { Player }?)
 	end
 end
 
-local function handleCreate(player: Player, kind, id, quantity): (boolean, string?)
+-- A gift for the players in THIS server right now: paid at once, no store row, no id (it cannot be claimed later).
+local function grantHere(admin: Player, kind, id, quantity): (boolean, string?)
+	local bundle = Gift.Bundle(kind, id, quantity)
+	if bundle == nil then
+		return false, "BadGift"
+	end
+	local paid = 0
+	for _, player in Players:GetPlayers() do
+		local profile = ProfileService.Get(player)
+		if profile ~= nil then
+			local before = Analytics.Snap(profile)
+			if Rewards.Apply(profile, bundle) then -- no yield from here to MarkChanged
+				Analytics.Settle(player, profile, before, Analytics.Reason.GlobalGift, { fields = { "server" } })
+				ProfileService.MarkChanged(player)
+				task.spawn(ProfileService.SaveNow, player)
+				Net.Fire("Gifted", player, { Text = Gift.Describe(bundle) })
+				paid += 1
+			end
+		end
+	end
+	print(("[Admin] %d server gift: %s %s x%d to %d players"):format(admin.UserId, kind, id, quantity, paid))
+	return true, nil
+end
+
+local function handleCreate(player: Player, kind, id, quantity, serverOnly): (boolean, string?)
 	if not Admin.IsAllowed(player.UserId) then
 		return false, "Forbidden"
+	end
+	if serverOnly then
+		return grantHere(player, kind, id, quantity)
 	end
 	local ok, result = Gift.Create(ctx, kind, id, quantity)
 	if not ok then

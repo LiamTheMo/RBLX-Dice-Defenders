@@ -16,6 +16,7 @@ local DiceVisuals = require(script.Parent.Dice.Visuals)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local PortalFx = require(script.Parent.Effects.PortalFx)
 local LockFx = require(script.Parent.Effects.LockFx)
+local BossFx = require(script.Parent.Effects.BossFx)
 local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local CommonsFx = require(script.Parent.Effects.NewDice.CommonsFx)
 local RareFx = require(script.Parent.Effects.NewDice.RareFx)
@@ -484,6 +485,10 @@ local function render(snapshot)
 	end
 	boardKey = key
 	local ally = if playing then snapshot.PartnerBoard else nil
+	if playing and nextWorld == 2 then
+		BossFx.Board(seat,board)
+		BossFx.Board(3-seat,ally)
+	end
 	for i = 1, CELLS do
 		local entry = if ally then ally[i] else nil
 		local die = allyDice[i]

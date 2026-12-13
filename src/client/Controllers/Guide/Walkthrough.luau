@@ -237,6 +237,7 @@ function Walkthrough:Start(id: string)
 	end
 	self:_untarget()
 	self._steps, self._idx, self._id = steps, 1, id
+	self._rollScanAt, self._rollTargetName, self._rollText = nil, nil, nil
 	self._gui.Enabled, self._dimGui.Enabled = true, true
 end
 
@@ -373,6 +374,20 @@ function Walkthrough:_frame()
 		return
 	end
 	local step = self._steps[self._idx]
+	if self._id == "S1" and view.Kind == "Step" then
+		local now = os.clock()
+		if not self._rollScanAt or now - self._rollScanAt >= RESCAN then
+			self._rollScanAt = now
+			local maxButton, oneButton = find("RollMax"), find("Roll1")
+			local targetName, instruction = WalkthroughLogic.RollTarget(
+				maxButton ~= nil and maxButton:GetAttribute("GuideRollEnabled") == true,
+				oneButton ~= nil and oneButton:GetAttribute("GuideRollEnabled") == true
+			)
+			if targetName ~= self._rollTargetName then self:_untarget() end
+			self._rollTargetName, self._rollText = targetName, instruction
+		end
+		view.Target, view.Text = self._rollTargetName, self._rollText or "Rolling is unavailable."
+	end
 	self:_walk(if step and step.Walk and (view.Kind == "Open" or not step.Target) then step.Walk else nil)
 	self._head.Text = `GUIDE  {view.Index}/{view.Total}`
 	self._text.Text = view.Text

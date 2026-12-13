@@ -10,7 +10,7 @@ local Validate = require(script.Parent.Validate)
 
 local Gift = {}
 
-local KEYS = { Gems = "Gems", Gold = "Gold" }
+local KEYS = { Gems = "Gems", Gold = "Gold", TraitCrystals = "TraitCrystals" }
 
 -- The remote's checked arguments (after seq): kind, id, quantity.
 function Gift.Shape(kind, id, quantity): boolean
@@ -25,6 +25,11 @@ function Gift.Shape(kind, id, quantity): boolean
 		return id == ""
 	end
 	return (if kind == "Items" then Inventory.Items[id] else Dice.Types[id]) ~= nil
+end
+
+-- The AdminGift remote's checked arguments: Shape plus whether the gift is for this server's players only.
+function Gift.RemoteShape(kind, id, quantity, serverOnly): boolean
+	return type(serverOnly) == "boolean" and Gift.Shape(kind, id, quantity)
 end
 
 -- The Rewards bundle of a Shape-valid gift (nil when it is not Rewards.Valid).
@@ -53,7 +58,7 @@ local function giftBundle(bundle: any): boolean
 		return false
 	end
 	for key, value in bundle do
-		if key == "Gems" or key == "Gold" then
+		if key == "Gems" or key == "Gold" or key == "TraitCrystals" then
 			if value < 1 then
 				return false
 			end
@@ -82,7 +87,11 @@ end
 function Gift.Describe(bundle: any): string
 	local parts = {}
 	for _, line in Rewards.Lines(bundle) do
-		local name = if line.Kind == "Item" then Inventory.Items[line.Id].Name elseif line.Id then line.Id else line.Kind
+		local name = if line.Kind == "Item"
+			then Inventory.Items[line.Id].Name
+			elseif line.Kind == "TraitCrystals" then "Trait Crystals"
+			elseif line.Id then line.Id
+			else line.Kind
 		table.insert(
 			parts,
 			if line.Id and line.Kind == "Die" then `{line.Amount} {name} die` else `{line.Amount} {name}`

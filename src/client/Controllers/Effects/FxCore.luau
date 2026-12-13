@@ -447,9 +447,13 @@ local function rangeMax(r: any): number
 	return math.max(r[1], r[2])
 end
 
+function FxCore.layerLifetime(layer: Layer): number
+	return rangeMax(layer.lifetime or 1)
+end
+
 -- Seconds a layer keeps emitting plus the longest a particle lives = when its emitter can be released.
 function FxCore.layerEnd(layer: Layer): number
-	local life = rangeMax(layer.lifetime or 1)
+	local life = FxCore.layerLifetime(layer)
 	local last = layer.at or 0
 	if layer.window then
 		last = math.max(last, layer.window[2])
@@ -459,7 +463,7 @@ end
 
 -- Estimated live particles of a layer at its peak (burst + steady rate over the window).
 function FxCore.layerLive(layer: Layer, burst: number, rate: number): number
-	local life = rangeMax(layer.lifetime or 1)
+	local life = FxCore.layerLifetime(layer)
 	local span = if layer.window then layer.window[2] - layer.window[1] else 0
 	return burst + rate * math.min(life, span)
 end

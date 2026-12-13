@@ -1,5 +1,5 @@
 -- Enemy kinds. speed in studs/s (before the per-wave multiplier); lives is the cost of a breach. hpMul is unused now:
--- Goblin King summons take the wave HP / 5 (Match.summonHp); queued Brute and Boss HP comes from CoopWaves.
+-- Goblin King summons take the wave HP / 4 (Match.summonHp); queued Brute and Boss HP comes from CoopWaves.
 local Enemies = {}
 
 Enemies.Kinds = table.freeze({

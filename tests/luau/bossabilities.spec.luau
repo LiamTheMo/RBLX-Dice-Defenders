@@ -73,7 +73,7 @@ local function newSolo()
 end
 
 test("timers: first cast delay, interval, windup lead and resume, per variant", function()
-	for _, id in Bosses.List do
+	for _, id in Bosses.All do
 		local cfg = Bosses.Ability[id]
 		local st = BossAbilities.New(id, 100)
 		expectEq(st.castAt, 100 + cfg.First, "first cast " .. id)
@@ -96,11 +96,11 @@ test("timers: first cast delay, interval, windup lead and resume, per variant", 
 		expectEq(st.castAt, 100 + cfg.First + cfg.Interval, "next cast = cast + interval " .. id)
 		expect(not BossAbilities.Holding(st), "released after the clip " .. id)
 	end
-	expectEq(Bosses.Ability.GoblinKing.First, 8, "PortalSummon first")
+	expectEq(Bosses.Ability.GoblinKing.First, 3, "PortalSummon first")
 	expectEq(Bosses.Ability.GoblinKing.Interval, 14, "PortalSummon interval")
-	expectEq(Bosses.Ability.CursedKing.First, 9, "HammerLock first")
+	expectEq(Bosses.Ability.CursedKing.First, 3, "HammerLock first")
 	expectEq(Bosses.Ability.CursedKing.Interval, 16, "HammerLock interval")
-	expectEq(Bosses.Ability.CourtJester.First, 7, "DiceShuffle first")
+	expectEq(Bosses.Ability.CourtJester.First, 3, "DiceShuffle first")
 	expectEq(Bosses.Ability.CourtJester.Interval, 12, "DiceShuffle interval")
 end)
 

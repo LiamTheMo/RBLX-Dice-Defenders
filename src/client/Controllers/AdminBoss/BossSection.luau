@@ -15,40 +15,12 @@ local MESSAGES = {
 
 local BossSection = {}
 
--- ui = { make, button, stack, row, colors } as passed to RollForceSection; parent = the panel's content list.
+-- ui = AdminKit (the panel's widget kit); parent = the tab's content list.
 function BossSection.Build(parent, order, ui)
-	local make, button, C = ui.make, ui.button, ui.colors
-	local box = make("Frame", parent, {
-		Size = UDim2.new(1, -6, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = order,
-		BackgroundTransparency = 1,
-	})
-	ui.stack(box)
-	make("TextLabel", box, {
-		Size = UDim2.new(1, -8, 0, 26),
-		LayoutOrder = 1,
-		BackgroundTransparency = 1,
-		Text = "Spawn boss (this server only)",
-		TextColor3 = C.INK,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 17,
-		Font = Enum.Font.GothamBold,
-	})
+	local make, button, C = ui.make, ui.button, ui.C
+	local box = ui.card(parent, order, "Spawn boss (this server)")
 	local inputRow = ui.row(box, 40, 2)
-	local target = make("TextBox", inputRow, {
-		Size = UDim2.fromScale(1, 1),
-		Text = "",
-		PlaceholderText = "User ID (blank = you)",
-		TextColor3 = C.INK,
-		PlaceholderColor3 = C.MUTED,
-		BackgroundColor3 = C.SURFACE,
-		BorderSizePixel = 0,
-		TextSize = 15,
-		ClearTextOnFocus = false,
-		Font = Enum.Font.Gotham,
-	})
-	make("UICorner", target, { CornerRadius = UDim.new(0, 8) })
+	local target = ui.field(inputRow, "User ID (blank = you)", UDim2.fromScale(1, 1))
 	local dropRow = ui.row(box, 36, 3)
 	local dropToggle = button(dropRow, "", UDim2.fromScale(1, 1), C.ACCENT)
 	local drops = true
@@ -61,24 +33,13 @@ function BossSection.Build(parent, order, ui)
 		drops = not drops
 		paintDrop()
 	end)
-	local grid = make("Frame", box, { Size = UDim2.new(1, -6, 0, 77), LayoutOrder = 4, BackgroundTransparency = 1 })
+	local grid = make("Frame", box, { Size = UDim2.new(1, 0, 0, 77), LayoutOrder = 4, BackgroundTransparency = 1 })
 	make("UIGridLayout", grid, {
 		CellSize = UDim2.new(0.5, -3, 0, 36),
 		CellPadding = UDim2.fromOffset(5, 5),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
-	local status = make("TextLabel", box, {
-		Size = UDim2.new(1, -8, 0, 36),
-		LayoutOrder = 5,
-		BackgroundTransparency = 1,
-		Text = "Tap a boss to spawn it in the target's match now.",
-		TextColor3 = C.MUTED,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextSize = 14,
-		Font = Enum.Font.Gotham,
-	})
+	local status = ui.note(box, "Tap a boss to spawn it in the target's match now.", 5)
 
 	local busy = false
 	local function spawnBoss(kind: string, variant: string, label: string)
@@ -89,17 +50,16 @@ function BossSection.Build(parent, order, ui)
 			then tonumber(target.Text:match("^%s*(%d+)%s*$") or "")
 			else Players.LocalPlayer.UserId
 		if not id then
-			status.Text, status.TextColor3 = "Enter a whole user ID.", Color3.fromRGB(255, 169, 180)
+			ui.say(status, "Enter a whole user ID.", true)
 			return
 		end
 		busy = true
 		local ok, code = NetClient.Request("AdminBoss", id, kind, variant, drops and kind == "Boss")
 		busy = false
 		if ok then
-			status.Text, status.TextColor3 = ("Spawned %s for user %d."):format(label, id), C.MUTED
+			ui.say(status, ("Spawned %s for user %d."):format(label, id))
 		else
-			status.Text = MESSAGES[code] or ("Request returned " .. tostring(code) .. ".")
-			status.TextColor3 = Color3.fromRGB(255, 169, 180)
+			ui.say(status, MESSAGES[code] or ("Request returned " .. tostring(code) .. "."), true)
 		end
 	end
 

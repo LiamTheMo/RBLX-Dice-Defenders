@@ -235,9 +235,130 @@ end
 -- host = FxLib in the game; specs substitute a fake. Needs Emitter, SetEmitter, Emit, ReleaseEmitter, Tier, Run, Limiter.
 local host: any = nil
 local budget = FxCore.newBudget(FxCore.EMITTER_LIVE_BUDGET)
-local limiter = nil
+local limiter: FxCore.Limiter = FxCore.newLimiter(FxCore.EMITTER_PLAYS)
+
+-- World 2 calls Play(layers, cf, reduced, scale, anchor, "Boss"). Unclassified callers
+-- keep their original first-come admission. They neither displace nor lose leases.
+export type Class = "Ambient" | "Remote" | "Action" | "Boss"
+local weight: { [string]: number } = { Ambient = 1, Remote = 2, Action = 3, Boss = 4 }
+local active: { [any]: boolean } = {}
+local ambient: { children: FxCore.Scheduler, driver: FxCore.Handle }? = nil
+local pressure: { [string]: number } = { displaced = 0, restored = 0, skipped = 0, plays = 0, refusedPlays = 0 }
+
+function EmitterLayers.Pressure()
+	return table.clone(pressure)
+end
+
+-- Board idles share one scheduled play. Each slot still owns its own emitters,
+-- budget, clock and cancellation. The inner scheduler uses the driver's dt and
+-- its usual error isolation, without another RunService connection.
+local function runIdle(fx: any, update: (number) -> boolean, release: () -> ()): FxCore.Handle?
+	local batch = ambient
+	if not batch then
+		local children = FxCore.newScheduler(function()
+			return function() end
+		end, FxCore.EMITTER_POOL_MAX) -- each admitted child needs at least one emitter
+		local driver = fx.Run(function(dt: number)
+			children.step(dt)
+			return children.live() == 0
+		end, function()
+			ambient = nil
+			children.clear()
+		end, limiter)
+		if not driver then
+			return nil
+		end
+		batch = { children = children, driver = driver }
+		ambient = batch
+	end
+	local children, driver = batch.children, batch.driver
+	local lease = children.run(update, release)
+	if not lease then
+		return nil
+	end
+	return {
+		isDone = lease.isDone,
+		cancel = function()
+			lease.cancel()
+			if children.live() == 0 then
+				driver.cancel()
+			end
+		end,
+	}
+end
+
+-- Only reclaim supplemental layers. Keep one readable cue per admitted die.
+-- Among equal classes reduce the busiest play first, then its least important layer.
+local function reclaim(class: Class, count: number): boolean
+	local candidate: any, worst: any = nil, nil
+	for group in active do
+		if group.live <= 1 or group.class == "Boss" or weight[group.class] > weight[class] then
+			continue
+		end
+		if group.class == class and group.live <= count + 1 then
+			continue
+		end
+		if
+			candidate
+			and (
+				weight[group.class] > weight[candidate.class]
+				or (group.class == candidate.class and group.live <= candidate.live)
+			)
+		then
+			continue
+		end
+		for i = #group.states, 1, -1 do
+			local s = group.states[i]
+			if s.h then
+				candidate, worst = group, s
+				break
+			end
+		end
+	end
+	if not candidate then
+		return false
+	end
+	candidate.drop(worst)
+	pressure.displaced += 1
+	return true
+end
+
+local function admit(class: Class?): boolean
+	if (class == "Ambient" and ambient ~= nil) or limiter.count < limiter.max then
+		return true
+	end
+	if not class then
+		return false
+	end
+	local victim: any = nil
+	for group in active do
+		if
+			group.class ~= "Ambient"
+			and weight[group.class] < weight[class]
+			and (victim == nil or weight[group.class] < weight[victim.class])
+		then
+			victim = group
+		end
+	end
+	if not victim then
+		return false
+	end
+	victim.handle.cancel()
+	pressure.plays += 1
+	return true
+end
 
 function EmitterLayers.setHost(h: any)
+	if ambient then
+		ambient.driver.cancel()
+	end
+	for group in active do
+		group.handle.cancel()
+	end
+	table.clear(active)
+	for key in pressure do
+		pressure[key] = 0
+	end
 	host = h
 	limiter = h.Limiter(FxCore.EMITTER_PLAYS)
 	budget.reset()
@@ -294,16 +415,22 @@ end
 -- Play a spec at world `cf` (emission goes along cf's up axis). `anchor` (a BasePart) re-parents every emitter's
 -- attachment onto it at its origin, so lockedToPart layers ride a moving carrier. Returns the Fx handle (cancel()
 -- releases everything at once) or nil when nothing could be played.
-function EmitterLayers.Play(layers: { Layer }, cf: CFrame, reducedMotion: boolean, k: number?, anchor: any?): any
+function EmitterLayers.Play(
+	layers: { Layer },
+	cf: CFrame,
+	reducedMotion: boolean,
+	k: number?,
+	anchor: any?,
+	class: Class?,
+	lab: { Tier: string?, Frozen: boolean? }?
+): any
 	if layers == nil or #layers == 0 then
 		return nil
 	end
 	local fx = getHost()
-	local tier = fx.Tier(reducedMotion)
+	local tier = if lab and lab.Tier then (if lab.Tier == "Full" then "High" else "Low") else fx.Tier(reducedMotion)
 	local scale = k or 1
-	local states = {}
-	local claimed = 0
-	local duration = 0
+	local states: { any } = {}
 	for i, layer in layers do
 		if i > FxCore.EMITTERS_PER_EFFECT then
 			break
@@ -311,93 +438,175 @@ function EmitterLayers.Play(layers: { Layer }, cf: CFrame, reducedMotion: boolea
 		local burst = FxCore.scaleCount(tier, reducedMotion, layer, layer.burst or 0)
 		local rate = FxCore.scaleCount(tier, reducedMotion, layer, layer.rate or 0)
 		if burst + rate > 0 then
-			local est = FxCore.layerLive(layer, burst, rate)
-			if claimed + est <= FxCore.LIVE_PER_EFFECT and budget.claim(est) then
-				local h = fx.Emitter(cf, layerProps(layer, rate, reducedMotion, scale))
-				if h == nil then
-					budget.release(est)
-				else
-					claimed += est
-					local touched = applyExtras(h, layer)
-					local yaw = ((layer :: any).yaw or 0) + ((layer :: any).arcStart or 0)
-					local lc = attLocal(fx, layer, scale)
-					local rot: CFrame? = if lc ~= nil
-						then (if yaw ~= 0 then lc * yawCf(fx, yaw) else lc)
-						else (if yaw ~= 0 then yawCf(fx, yaw) else nil)
-					local radius = (layer :: any).shapeRadius
-					local shapePart: any = nil
-					if anchor ~= nil and h.att ~= nil then
-						h.att.Parent = anchor
-						h.att.CFrame = rot or (fx.CFrameAt or CFrame.new)(Vector3.zero)
-					elseif radius ~= nil and h.att ~= nil then
-						shapePart = borrowShapePart(fx)
-						if shapePart then
-							local d = radius * 2 * scale
-							shapePart.Size = (fx.SizeAt or Vector3.new)(d, 0.2, d)
-							shapePart.CFrame = if rot ~= nil then cf * rot else cf
-							h.att.Parent = shapePart
-							h.att.CFrame = (fx.CFrameAt or CFrame.new)(Vector3.zero)
-						end
-					elseif rot ~= nil and h.att ~= nil then
-						h.att.WorldCFrame = cf * rot
-					end
-					duration = math.max(duration, FxCore.layerEnd(layer))
-					local tweens = {}
-					for name, keys in layer.tween or {} do
-						local sk = {}
-						for j, key in keys do
-							sk[j] = { t = key[1], v = key[2] }
-						end
-						tweens[name] = sk
-					end
-					table.insert(states, {
-						h = h,
-						layer = layer,
-						burst = burst,
-						rate = rate,
-						fired = false,
-						on = false,
-						tweens = tweens,
-						touched = touched,
-						shapePart = shapePart,
-					})
-				end
-			end
+			table.insert(states, {
+				layer = layer,
+				index = i,
+				burst = burst,
+				rate = rate,
+				cost = FxCore.layerLive(layer, burst, rate),
+				finish = FxCore.layerEnd(layer),
+			})
 		end
 	end
 	if #states == 0 then
 		return nil
 	end
-
+	if not admit(class) then
+		pressure.refusedPlays += 1
+		return nil
+	end
+	if class and class ~= "Boss" then
+		table.sort(states, function(a, b)
+			local ar, br = a.layer.priorityRank or 10, b.layer.priorityRank or 10
+			return if ar == br then a.index < b.index else ar < br
+		end)
+	end
+	local group: any = { states = states, class = class, live = 0, claimed = 0 }
 	local t = 0
-	local function release()
-		for _, s in states do
-			resetExtras(s.h, s.touched)
-			fx.ReleaseEmitter(s.h)
-			if s.shapePart then
-				releaseShapePart(fx, s.shapePart)
+	local function drop(s: any)
+		if not s.h then
+			return
+		end
+		resetExtras(s.h, s.touched)
+		fx.ReleaseEmitter(s.h)
+		if s.shapePart then
+			releaseShapePart(fx, s.shapePart)
+			s.shapePart = nil
+		end
+		s.h = nil
+		s.on = false
+		group.live -= 1
+		group.claimed -= s.cost
+		budget.release(s.cost)
+	end
+	group.drop = drop
+
+	local function borrow(s: any, restoring: boolean): boolean
+		if group.claimed + s.cost > FxCore.LIVE_PER_EFFECT then
+			return false
+		end
+		local layer = s.layer
+		local canReclaim = class ~= nil and not restoring and (group.live == 0 or class == "Boss" or class == "Action")
+		local h: any
+		repeat
+			if (not fx.EmitterStats or fx.EmitterStats().live < FxCore.EMITTER_POOL_MAX) and budget.claim(s.cost) then
+				h = fx.Emitter(cf, layerProps(layer, s.rate, reducedMotion, scale))
+				if h then
+					break
+				end
+				budget.release(s.cost)
+			end
+			if not canReclaim or not class or not reclaim(class, group.live) then
+				return false
+			end
+		until false
+		s.h = h
+		s.on = false
+		group.live += 1
+		group.claimed += s.cost
+		s.touched = applyExtras(h, layer)
+		local yaw = (layer.yaw or 0) + (layer.arcStart or 0)
+		local lc = attLocal(fx, layer, scale)
+		local rot: CFrame? = if lc ~= nil
+			then (if yaw ~= 0 then lc * yawCf(fx, yaw) else lc)
+			else (if yaw ~= 0 then yawCf(fx, yaw) else nil)
+		local radius = layer.shapeRadius
+		if anchor ~= nil and h.att ~= nil then
+			h.att.Parent = anchor
+			h.att.CFrame = rot or (fx.CFrameAt or CFrame.new)(Vector3.zero)
+		elseif radius ~= nil and h.att ~= nil then
+			local shapePart = borrowShapePart(fx)
+			s.shapePart = shapePart
+			if shapePart then
+				local d = radius * 2 * scale
+				shapePart.Size = (fx.SizeAt or Vector3.new)(d, 0.2, d)
+				shapePart.CFrame = if rot ~= nil then cf * rot else cf
+				h.att.Parent = shapePart
+				h.att.CFrame = (fx.CFrameAt or CFrame.new)(Vector3.zero)
+			end
+		elseif rot ~= nil and h.att ~= nil then
+			h.att.WorldCFrame = cf * rot
+		end
+		return true
+	end
+
+	for _, s in states do
+		if not borrow(s, false) then
+			pressure.skipped += 1
+		end
+		if s.layer.tween then
+			s.tweens = {}
+			for name, keys in s.layer.tween do
+				local sk = {}
+				for j, key in keys do
+					sk[j] = { t = key[1], v = key[2] }
+				end
+				s.tweens[name] = sk
 			end
 		end
-		table.clear(states)
-		budget.release(claimed)
 	end
-	local handle = fx.Run(function(dt: number): boolean
+	if group.live == 0 then
+		return nil
+	end
+	local function release()
+		active[group] = nil
+		for _, s in states do
+			drop(s)
+		end
+		table.clear(states)
+	end
+	-- Spread recovery over several frames. Never replay the held layer's initial burst.
+	local retryAt = 0
+	local frozen = false
+	local function update(dt: number): boolean
+		-- The local capture lab holds only its own emitters. FxLib resets TimeScale on return.
+		if lab then
+			local freeze = lab.Frozen == true
+			if freeze ~= frozen then
+				for _, s in states do
+					if s.h then s.h.emitter.TimeScale = if freeze then 0 else 1 end
+				end
+				frozen = freeze
+			end
+			if frozen then dt = 0 end
+		end
 		t += dt
 		for _, s in states do
 			local layer = s.layer
+			local w = layer.window
+			if not s.h and class == "Ambient" and s.rate > 0 and w and t < w[2] and t >= retryAt then
+				retryAt = t + 0.1
+				if borrow(s, true) then
+					s.fired = true
+					pressure.restored += 1
+				end
+			end
+			if not s.h then
+				continue
+			end
 			if not s.fired and t >= (layer.at or 0) then
 				s.fired = true
 				if s.burst > 0 then
 					fx.Emit(s.h, s.burst)
+					s.finish = math.max(s.finish, t + FxCore.layerLifetime(layer))
 				end
 			end
-			local w = layer.window
 			if w and s.rate > 0 then
 				local inside = t >= w[1] and t < w[2]
 				if inside ~= s.on then
 					s.on = inside
 					fx.SetEmitter(s.h, "Enabled", inside)
+					if not inside then
+						s.finish = math.max(s.finish, t + FxCore.layerLifetime(layer))
+					end
 				end
+			end
+			if t >= s.finish then
+				drop(s)
+				continue
+			end
+			if not s.tweens then
+				continue
 			end
 			for name, keys in s.tweens do
 				local v = FxCore.sample(keys, t)
@@ -409,11 +618,14 @@ function EmitterLayers.Play(layers: { Layer }, cf: CFrame, reducedMotion: boolea
 				fx.SetEmitter(s.h, name, v)
 			end
 		end
-		return t >= duration
-	end, release, limiter)
+		return group.live == 0
+	end
+	local handle = if class == "Ambient" then runIdle(fx, update, release) else fx.Run(update, release, limiter)
 	if handle == nil then
-		release() -- over the global/effect cap: hand everything straight back
-		return nil
+		release()
+	elseif class then
+		group.handle = handle
+		active[group] = true
 	end
 	return handle
 end

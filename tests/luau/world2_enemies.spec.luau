@@ -68,7 +68,7 @@ test(
 	end
 )
 
-test("Info and Display rows exist for every variant and nothing needs an ability", function()
+test("Info, Display and ability rows exist for every variant", function()
 	for _, id in Bosses.All do
 		local info = Bosses.Info[id]
 		expect(info ~= nil and info.Name ~= "" and info.Portrait ~= nil, "info " .. id)
@@ -78,7 +78,7 @@ test("Info and Display rows exist for every variant and nothing needs an ability
 		expect(BossWalk.Has(id), "walk " .. id)
 	end
 	for _, id in W2 do
-		expect(Bosses.Ability[id] == nil and #Bosses.Info[id].Abilities == 0, "no ability " .. id)
+		expectEq(Bosses.Info[id].Abilities[1], Bosses.Ability[id].Id, "ability " .. id)
 	end
 	for kind, name in Display.W2Kinds do
 		expect(Display.Enemies[name] ~= nil and BossWalk.Has(name), "W2 kind " .. kind)

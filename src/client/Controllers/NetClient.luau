@@ -5,6 +5,7 @@
 --   NetClient.Catalog / .LastCatalog : display catalogue (sent once, before the first Meta)
 --   NetClient.RollResult       : Signal (result) after one of this player's Roll requests succeeded
 --   NetClient.Notice           : Signal (text), a display-only server line
+--   NetClient.Broadcast / .Gifted : Signals (text), the banner lines (Controllers/Banner)
 --   NetClient.Invite           : Signal (payload), a Co-op invite { FromUserId, FromName, Seconds }
 --   NetClient.SecretRoll       : Signal (dieId), a global Secret-roll announcement
 --   NetClient.Last             : latest State snapshot or nil
@@ -25,6 +26,8 @@ NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
 NetClient.PurchaseFx = Signal.new() -- (payload) a Robux offer was granted: the reward animation (Remotes.PurchaseFx)
 NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed global gift)
+NetClient.Broadcast = Signal.new() -- (text): an admin announcement for every player (Remotes.Broadcast)
+NetClient.Gifted = Signal.new() -- (text): an admin or global gift just landed (Remotes.Gifted)
 NetClient.Invite = Signal.new() -- (payload { FromUserId, FromName, Seconds }): a friend invited this player to a Co-op party
 NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
 NetClient.Teleporting = Signal.new() -- (): this player is about to change servers (Remotes.Teleporting)
@@ -54,6 +57,7 @@ local MIN_INTERVAL = {
 	PowerUp = 0.1,
 	AdminAction = 1.0,
 	AdminGift = 1.0,
+	AdminAnnounce = 1.0,
 	AdminRoll = 0.5,
 	AdminBoss = 0.5,
 	CoopReady = 0.1,

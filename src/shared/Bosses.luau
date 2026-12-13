@@ -38,24 +38,24 @@ Bosses.Info = table.freeze({
 		Portrait = "CourtJester",
 		Abilities = table.freeze({ "DiceShuffle" }),
 	}),
-	-- World 2 bosses have no abilities yet (no Bosses.Ability entry, no aura, portraits are in BossPortraitSprites).
+	-- World 2 portraits are in BossPortraitSprites. Ability events drive presentation only.
 	AvalancheKing = table.freeze({
 		Name = "Avalanche King",
 		Color = Color3.fromHex("#4E83C3"),
 		Portrait = "AvalancheKing",
-		Abilities = table.freeze({}),
+		Abilities = table.freeze({ "GlacialArmor" }),
 	}),
 	BlizzardShaman = table.freeze({
 		Name = "Blizzard Shaman",
 		Color = Color3.fromHex("#67319F"),
 		Portrait = "BlizzardShaman",
-		Abilities = table.freeze({}),
+		Abilities = table.freeze({ "WhiteoutPillars" }),
 	}),
 	IceDragon = table.freeze({
 		Name = "Ice Dragon",
 		Color = Color3.fromHex("#2F72BE"),
 		Portrait = "IceDragon",
-		Abilities = table.freeze({}),
+		Abilities = table.freeze({ "WhiteoutDive" }),
 	}),
 })
 
@@ -66,7 +66,7 @@ Bosses.Info = table.freeze({
 Bosses.Ability = table.freeze({
 	GoblinKing = table.freeze({
 		Id = "PortalSummon",
-		First = 8,
+		First = 3,
 		Interval = 14,
 		CastAt = 1.0,
 		ClipSeconds = 1.8,
@@ -78,7 +78,7 @@ Bosses.Ability = table.freeze({
 	}),
 	CursedKing = table.freeze({
 		Id = "HammerLock",
-		First = 9,
+		First = 3,
 		Interval = 16,
 		CastAt = 1.0,
 		ClipSeconds = 1.8,
@@ -88,13 +88,16 @@ Bosses.Ability = table.freeze({
 	}),
 	CourtJester = table.freeze({
 		Id = "DiceShuffle",
-		First = 7,
+		First = 3,
 		Interval = 12,
 		CastAt = 1.0,
 		ClipSeconds = 1.8,
 		Dice = 5, -- dice hit per cast: each goes up or down 1 to Change pips (a die left with none is removed)
 		Change = 2,
 	}),
+	AvalancheKing = table.freeze({ Id = "GlacialArmor", First = 3, Interval = 16, CastAt = 1, ClipSeconds = 1.8 }),
+	BlizzardShaman = table.freeze({ Id = "WhiteoutPillars", First = 3, Interval = 16, CastAt = 1, ClipSeconds = 1.8 }),
+	IceDragon = table.freeze({ Id = "WhiteoutDive", First = 3, Interval = 16, CastAt = 1, ClipSeconds = 1.8 }),
 })
 
 -- Variant of the n-th boss of a run: a pure function of (runId, n, previous), never equal to `previous`.

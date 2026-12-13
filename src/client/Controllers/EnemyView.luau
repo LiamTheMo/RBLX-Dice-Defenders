@@ -63,6 +63,7 @@ end
 local function remove(id: number)
 	local e = enemies[id]
 	if e then
+		BossAbilityPlayer.Remove(e)
 		RareFx.ClearEnemy(e) -- hex marks back to the pool
 		BossAura.Release(e) -- fades out in the world before the part goes
 		Projectiles.CancelTarget(e.part) -- shots still in the air at a gone enemy vanish with it
@@ -391,7 +392,13 @@ local function onBatch(batch)
 	end
 	for _, record in batch.A or {} do
 		local e = enemies[record.Id]
-		if e then
+		if record.Phase == "state" and record.Info then
+			if record.Ability == "WhiteoutPillars" then
+				BossAbilityPlayer.Update("BlizzardShaman",record.Info.PillarId,record.Info)
+			elseif record.Ability == "GlacialArmor" then
+				BossAbilityPlayer.Update("AvalancheKing",record.Id,record.Info)
+			end
+		elseif e then
 			BossAbilityPlayer.On(e, record)
 		end
 	end
@@ -446,10 +453,16 @@ local function onFrame(dt: number)
 			e.part.Position = target
 		end
 		if e.rig then
-			local ahead = Layout.PositionAt(dist + 1, e.seat, e.playerCount)
+			local visualDist, height = BossAbilityPlayer.Root(e,now,dist)
+			local ground = if visualDist == dist then p else Layout.PositionAt(visualDist,e.seat,e.playerCount)
+			if height ~= 0 then ground += Vector3.yAxis * (if still then height * 0.35 else height) end
+			local ahead = Layout.PositionAt(visualDist + 1, e.seat, e.playerCount)
 			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
-			local override = if e.ability and not still then BossAbilityPlayer.Pose(e, now) else nil
-			EnemyRig.Step(e.rig, dist, p, ahead, still, override)
+			local override = if e.ability then BossAbilityPlayer.Pose(e, now) else nil
+			if still and override then
+				if e.bossId then override.weight *= 0.55 else override = nil end
+			end
+			EnemyRig.Step(e.rig, dist, ground, ahead, still, override)
 			if camera then
 				BossAura.Step(e, os.clock(), camera.CFrame.Position)
 			end
@@ -602,6 +615,7 @@ function EnemyView.Start()
 		)
 		if snapshot.Phase ~= "Playing" then
 			clear()
+			BossAbilityPlayer.Clear()
 			clearEffects()
 		end
 	end)

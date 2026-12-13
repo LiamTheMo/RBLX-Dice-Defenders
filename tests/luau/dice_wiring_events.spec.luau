@@ -491,7 +491,9 @@ test("board holds respect the dice cap and effects off / reduced motion reach th
 		entries[cell] = "L10"
 	end
 	Wiring.Board(1, board(entries), { arena = "Solo" })
-	expectEq(count("L10", "accent"), 14, "14 dice at most carry holds")
+	expectEq(count("L10", "accent"), 15, "all cells can request a hold")
+	Wiring.Board(2, board(entries), { arena = "Duel" })
+	expectEq(count("L10", "accent"), 30, "opposite seat has independent slots")
 	expectEq(find("L10", "accent").ctx.reducedMotion, true, "reduced motion passed to the profile")
 end)
 
@@ -1234,11 +1236,11 @@ test("L04 / L05 / L06 schema 2: column, full board, gem count beats", function()
 	Wiring.Board(1, board(cells("C02", { [8] = false })), { arena = 1 })
 	Wiring.Board(1, board(cells("C02", { [3] = "L05" })), { arena = 1 })
 	expectEq(countIdx("L05", "proc", 1), 1, "board_on at the completing cell")
-	expectEq(countIdx("L05", "proc", 3), 14, "board_held on up to MAX_BOARD_DICE dice")
+	expectEq(countIdx("L05", "proc", 3), 15, "board_held covers all 15 dice")
 	Wiring.Step(2)
 	expectEq(countIdx("L05", "proc", 2), 15, "board_cell on all 15 after dist / 12")
 	Wiring.Board(1, board(cells("C02", { [3] = "L05", [8] = false })), { arena = 1 })
-	expectEq(cancelled("L05.proc"), 14, "held cancelled")
+	expectEq(cancelled("L05.proc"), 15, "all held cues cancelled")
 	expectEq(countIdx("L05", "proc", 4), 14, "board_off on the remaining dice")
 	-- L06: gem count up / down by distinct types, set held at 5
 	setup()

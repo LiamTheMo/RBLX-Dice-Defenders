@@ -458,6 +458,7 @@ function View:_drawButtons(L, z: number, y: number)
 			BackgroundTransparency = 1,
 			ZIndex = z + 1,
 		}, self._canvas)
+		btn:SetAttribute("GuideRollEnabled", on == true)
 		local body =
 			Chrome.panel(btn, { Name = "Body", Size = UDim2.fromScale(1, 1), Radius = 13, Rim = 2, ZIndex = z })
 		body.UIGradient.Color = ColorSequence.new(colors[1], colors[2])

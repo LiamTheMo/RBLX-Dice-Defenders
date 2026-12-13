@@ -78,7 +78,8 @@ RemoteGuard.Specs = table.freeze({
 		return Upgrade.Shape(id) and type(active) == "string" and #active <= 32 and type(stored) == "string" and #stored <= 32
 	end }),
 	AdminAction = table.freeze({ argc = 6, check = Admin.Shape }),
-	AdminGift = table.freeze({ argc = 4, check = Gift.Shape }), -- (kind, id, quantity)
+	AdminGift = table.freeze({ argc = 5, check = Gift.RemoteShape }), -- (kind, id, quantity, thisServerOnly)
+	AdminAnnounce = table.freeze({ argc = 2, check = Admin.AnnounceShape }), -- (text)
 	AdminRoll = table.freeze({ argc = 4, check = Admin.RollShape }), -- (userId, rarity, count)
 	AdminBoss = table.freeze({ argc = 5, check = Admin.BossShape }), -- (userId, kind, variant, drop)
 	-- A die type id, 1..8 bytes (whether it is in the match deck is the rule's job).

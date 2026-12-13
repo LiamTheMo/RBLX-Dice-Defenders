@@ -97,6 +97,168 @@ test("pool reuse: a released emitter is handed out again, none created per play"
 	expectEq(EmitterLayers.Budget().live(), 0, "budget returned")
 end)
 
+test("two full boards share one idle driver and leave every other slot for action", function()
+	local host = fakeHost(FxCore.EMITTER_POOL_MAX)
+	local held = { layer({ burst = 1, rate = 1, window = { 0, 35 }, hold = true }) }
+	local idles = {}
+	for i = 1, 30 do
+		idles[i] = EmitterLayers.Play(held, AT, false, 1, nil, "Ambient")
+	end
+	expectEq(host.sched.live(), 1, "one shared idle driver")
+	expectEq(host.pool.live(), 30, "each slot keeps its own emitter")
+	for _ = 1, FxCore.EMITTER_PLAYS - 1 do
+		expect(EmitterLayers.Play({ layer({ burst = 1 }) }, AT, false, 1, nil, "Action") ~= nil, "action admitted")
+	end
+	expectEq(host.sched.live(), FxCore.EMITTER_PLAYS, "no cap raised")
+	expect(EmitterLayers.Play({ layer() }, AT, false) == nil, "legacy admission still capped")
+	idles[15].cancel()
+	idles[15].cancel()
+	expectEq(host.pool.live(), 29 + FxCore.EMITTER_PLAYS - 1, "only one slot returned")
+	local renewed = EmitterLayers.Play(held, AT, false, 1, nil, "Ambient")
+	expect(renewed ~= nil, "renewing a slot uses the live driver")
+	local boss = EmitterLayers.Play({ layer() }, AT, false, 1, nil, "Boss")
+	expect(boss ~= nil, "boss retains priority at capacity")
+	host.advance(0.1, 0.1)
+	expect(not idles[14].isDone() and not idles[16].isDone(), "neighbors unaffected")
+	host.sched.clear()
+	expect(renewed.isDone() and idles[1].isDone() and idles[30].isDone(), "clear drains both boards")
+	expectEq(host.pool.live(), 0, "all emitters returned")
+	expectEq(EmitterLayers.Budget().live(), 0, "all claims released")
+end)
+
+test("idle clocks, last cancellation, host replacement and denied drivers clean up independently", function()
+	local host = fakeHost(8)
+	local function start()
+		return EmitterLayers.Play({ layer({ burst = 1, lifetime = 0.3 }) }, AT, false, 1, nil, "Ambient")
+	end
+	local first = start()
+	host.advance(0.25, 0.05)
+	local second = start()
+	host.advance(0.15, 0.05)
+	expect(first.isDone() and not second.isDone(), "later start has a separate clock")
+	second.cancel()
+	expectEq(host.sched.live(), 0, "last cancel returns the driver immediately")
+	local old = start()
+	local nextHost = fakeHost(8)
+	expect(old.isDone(), "old lease ends at host replacement")
+	expectEq(host.pool.live(), 0, "old host has no leases")
+	local fresh = start()
+	old.cancel()
+	host.sched.clear()
+	expect(not fresh.isDone(), "old cancellation cannot reach the new driver")
+	nextHost.advance(0.5, 0.05)
+	expectEq(nextHost.sched.live(), 0, "driver expires with last lease")
+	nextHost.Run = function()
+		return nil
+	end
+	expect(start() == nil, "refusal rolled back")
+	expectEq(nextHost.pool.live(), 0, "no pool leak")
+	expectEq(EmitterLayers.Budget().live(), 0, "no claim leak")
+end)
+
+test("identical dice keep separate repeat timers and replacements start fresh", function()
+	local Dice = require(Effects.Dice)
+	local Quality = require(Effects.Dice.Quality)
+	local host = fakeHost(FxCore.EMITTER_POOL_MAX)
+	host.CFrameLocal = function()
+		return AT
+	end
+	Dice.Layers.setHost(host)
+	Quality.override = "Full"
+	Dice.Forget(nil)
+	local function launch(side, cell)
+		local _, cancel =
+			Dice.Play("E01", "launch", { cf = AT, seat = side, cell = cell, meshWaited = true, reducedMotion = false })
+		return cancel
+	end
+	for cell = 1, 15 do
+		expect(launch(1, cell) ~= nil, "same profile, unique cell")
+	end
+	expectEq(host.pool.live(), 75, "all 15 launches got five emitters")
+	expect(launch(1, 15) == nil, "repeat on same die suppressed")
+	expect(launch(2, 15) ~= nil, "opposite seat independent")
+	Dice.Forget("1:15")
+	expect(launch(1, 15) ~= nil, "new die does not inherit the old cooldown")
+	host.sched.clear()
+	Dice.Forget(nil)
+	Quality.override = nil
+	expectEq(EmitterLayers.Budget().live(), 0, "cleanup")
+end)
+
+test("short emitter leases end independently and late bursts keep their full tail", function()
+	local host = fakeHost(2)
+	local group = EmitterLayers.Play(
+		{ layer({ burst = 3, lifetime = { 0.05, 0.10 }, at = 0.05 }), layer({ burst = 7, lifetime = 1 }) },
+		AT,
+		false
+	)
+	host.advance(0.25, 0.25)
+	expectEq(host.pool.live(), 2, "late first frame cannot erase a burst")
+	host.advance(0.11, 0.11)
+	expectEq(host.pool.live(), 1, "short layer returned independently")
+	expectEq(EmitterLayers.Budget().live(), 7, "only long particles reserved")
+	local nextFx = EmitterLayers.Play({ layer({ burst = 5 }) }, AT, false)
+	group.cancel()
+	group.cancel()
+	expectEq(host.pool.live(), 1, "old cancel cannot clear a reborrowed emitter")
+	expectEq(EmitterLayers.Budget().live(), 5, "no duplicate refund")
+	nextFx.cancel()
+	expectEq(EmitterLayers.Budget().live(), 0, "budget clear")
+end)
+
+test("a delayed window close keeps particles until the last actual tail expires", function()
+	local host = fakeHost(1)
+	local fx = EmitterLayers.Play({ layer({ burst = 0, rate = 8, window = { 0, 0.25 }, lifetime = 0.1 }) }, AT, false)
+	host.advance(0.1, 0.1)
+	host.advance(0.35, 0.35)
+	expect(not host.refs[1].Enabled and not fx.isDone(), "closed but draining")
+	host.advance(0.11, 0.11)
+	expect(fx.isDone(), "tail finished")
+end)
+
+test("pressure protects idle cores and action cues, restores held detail without a second burst", function()
+	local host = fakeHost(3)
+	local function hold(rank)
+		return layer({ burst = 1, rate = 3, window = { 0, 3 }, hold = true, priorityRank = rank })
+	end
+	local idle = EmitterLayers.Play({ hold(9), hold(1), hold(7) }, AT, false, 1, nil, "Ambient")
+	host.advance(0.05, 0.05)
+	local primary = host.refs[1]
+	local shot = EmitterLayers.Play({ layer({ burst = 2 }) }, AT, false, 1, nil, "Action")
+	local boss = EmitterLayers.Play({ layer({ burst = 3 }) }, AT, false, 1, nil, "Boss")
+	expect(shot ~= nil and boss ~= nil, "key cues admitted")
+	expectEq(host.pool.live(), 3, "pool cap unchanged")
+	expect(primary.Enabled and primary.cleared == 0, "idle core held")
+	host.advance(0.05, 0.05)
+	local emitted = 0
+	for i = 1, 3 do
+		emitted += host.refs[i].emitted
+	end
+	boss.cancel()
+	shot.cancel()
+	host.advance(0.5, 0.05)
+	expectEq(host.pool.live(), 3, "ambient restored")
+	for i = 1, 3 do
+		emitted -= host.refs[i].emitted
+	end
+	expectEq(emitted, 0, "restored idles never re-fire bursts")
+	idle.cancel()
+	expectEq(host.pool.live(), 0, "all returned")
+	expectEq(EmitterLayers.Budget().live(), 0, "budget returned")
+end)
+
+test("boss cues can reclaim action slots when the simultaneous play limit binds", function()
+	local host = fakeHost(FxCore.EMITTER_POOL_MAX)
+	for _ = 1, FxCore.EMITTER_PLAYS do
+		EmitterLayers.Play({ layer({ burst = 1 }) }, AT, false, 1, nil, "Remote")
+	end
+	local boss = EmitterLayers.Play({ layer({ burst = 10 }) }, AT, false, 1, nil, "Boss")
+	expect(boss ~= nil, "boss admitted")
+	expectEq(host.pool.live(), FxCore.EMITTER_PLAYS, "one play displaced")
+	host.sched.clear()
+	expectEq(EmitterLayers.Budget().live(), 0, "budget returned on clear")
+end)
+
 test("release reset: Enabled false, Rate 0, cleared, detached, defaults restored", function()
 	local e = { Enabled = true, Rate = 80, Parent = {}, Lifetime = 9, Size = 7, cleared = 0 }
 	function e:Clear()

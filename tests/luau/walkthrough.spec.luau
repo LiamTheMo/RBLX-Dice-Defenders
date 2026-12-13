@@ -21,7 +21,7 @@ test("every Guidebook quest has at least one step with text", function()
 end)
 
 test("View asks to open the menu first, then shows the step", function()
-	local steps = Logic.Steps("S1")[2] and { Logic.Steps("S1")[2] } or {}
+	local steps = Logic.Steps("S1")
 	local shut = Logic.View(steps, 1, function()
 		return false
 	end)
@@ -29,10 +29,21 @@ test("View asks to open the menu first, then shows the step", function()
 	local open = Logic.View(steps, 1, function(m)
 		return m == "Roll"
 	end)
-	expect(open.Kind == "Step" and open.Target == "Roll1" and open.Total == 1, "open menu")
+	expect(open.Kind == "Step" and open.Target == "RollMax" and open.Total == 1, "open menu")
 	expect(Logic.View(steps, 2, function()
 		return true
 	end).Kind == "Done", "past the end")
+end)
+
+test("roll guide opens with the station and chooses an available roll", function()
+	local steps = Logic.Steps("S1")
+	expectEq(#steps, 1, "opening Roll moves directly to the button")
+	local target, text = Logic.RollTarget(true, true)
+	expect(target == "RollMax" and text == "Press ROLL MAX.", "prefer max")
+	target, text = Logic.RollTarget(false, true)
+	expect(target == "Roll1" and text == "Press ROLL 1.", "fallback when max is unaffordable")
+	target, text = Logic.RollTarget(false, false)
+	expect(target == nil and text == "Rolling is unavailable.", "no disabled button highlighted")
 end)
 
 test("a shut menu names its lobby button and the label shown on it", function()

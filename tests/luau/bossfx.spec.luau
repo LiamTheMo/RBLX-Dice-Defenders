@@ -5,7 +5,7 @@ local Data = require(game:GetService("StarterPlayer").StarterPlayerScripts.Clien
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 
 test("every boss has a palette", function()
-	for _, id in Bosses.List do
+	for _, id in Bosses.All do
 		expect(next(Data.Palette[id]) ~= nil, "palette " .. id)
 	end
 end)
