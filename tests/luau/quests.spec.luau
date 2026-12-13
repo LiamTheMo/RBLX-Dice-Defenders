@@ -33,6 +33,20 @@ local function find(view, id)
 	error("quest missing " .. id)
 end
 
+
+test("guide begins with daily, roll, equip and play", function()
+	local p = fresh()
+	local view = Quests.View(p, N)
+	local ids = {}
+	for _, row in view.Quests do
+		if row.Section == "Guide" then table.insert(ids, row.Id) end
+	end
+	expect(ids[1] == "G2" and ids[2] == "S1" and ids[3] == "G11" and ids[4] == "G3", "guide order")
+	expectEq(find(view, "G11").Progress, 0, "empty deck")
+	p.Deck = table.clone(require(Server.Config.Dice).Deck)
+	expectEq(find(Quests.View(p, N), "G11").Progress, 5, "five equipped dice")
+end)
+
 test("View is pure, ordered like the catalog, with derived and capped progress", function()
 	local p = fresh()
 	p.RunsPlayed, p.BestWave, p.TrialCleared = 4, 9, true

@@ -46,6 +46,7 @@ local Settings = require(script.Parent.Parent.Rules.Settings)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
 local Traits = require(script.Parent.Parent.Rules.Traits)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
+local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 local PlayerPolicy = require(script.Parent.PlayerPolicy)
 local BadgeService = require(script.Parent.BadgeService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
@@ -68,7 +69,9 @@ local readyForCoop: { [Player]: boolean } = {}
 local adminWorld: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- admin test hook: the world of this player's next run
 local worldChoice: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- the world a player picked in the Play menu
 local function worldOf(player: Player): number? -- an admin override wins over the menu pick; nil = World 1
-	return adminWorld[player] or worldChoice[player]
+	local world = adminWorld[player] or worldChoice[player]
+	if world == 2 and not FeatureLocks.CanAccess("World2", Admin.IsAllowed(player.UserId)) then return nil end
+	return world
 end
 local pendingResult: { [Player]: any } = {} -- lobby: {Data, Until} validated Duel result carried in TeleportData
 local PENDING_RESULT_SECONDS = 60 -- PendingResult rides every State push this long after join (the client may connect late)
@@ -253,7 +256,10 @@ local function snapshot(player: Player)
 	local out = {
 		Gold = profile.Gold,
 		BestWave = profile.BestWave,
-		AllUnlocked = profile.AllUnlocked == true,
+		FeatureAccess = {
+			World2 = FeatureLocks.CanAccess("World2", Admin.IsAllowed(player.UserId)),
+			TraitReroll = FeatureLocks.CanAccess("TraitReroll", Admin.IsAllowed(player.UserId)),
+		},
 		RunsPlayed = profile.RunsPlayed,
 		TrialCleared = profile.TrialCleared,
 		MP = 0,
@@ -447,7 +453,7 @@ end
 local function meta(player: Player, profile)
 	local dice = {}
 	for id, die in profile.Dice do
-		table.insert(dice, { Id = id, Level = die.Level, Copies = die.Copies, Trait = die.Trait })
+		table.insert(dice, { Id = id, Level = die.Level, Copies = die.Copies, Trait = die.Trait, StoredTrait = die.StoredTrait })
 	end
 	table.sort(dice, byId)
 	local equipped = {}
@@ -792,6 +798,9 @@ local function startMatch(player, partner): (boolean, string?)
 	if partner and not otherProfile then
 		return false, "NotLoaded"
 	end
+	if worldOf(player) == 2 and partner and not FeatureLocks.CanAccess("World2", Admin.IsAllowed(partner.UserId)) then
+		return false, "WorldLocked"
+	end
 	if not Deck.IsReady(profile) then
 		return false, if partner then "PartnerDeck" else "BadDeck"
 	end
@@ -858,7 +867,7 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 		workspace:GetServerTimeNow(),
 		profiles[1].Deck,
 		if bot then bot.Deck else profiles[2].Deck,
-		adminWorld[humans[1]]
+		if worldOf(humans[1]) == 2 and (bot or FeatureLocks.CanAccess("World2", Admin.IsAllowed(humans[2].UserId))) then 2 else nil
 	)
 	-- Both seats are rated against the other's DR from before the match.
 	room.match = match
@@ -888,14 +897,13 @@ local function sendToFreshServer(player: Player): (boolean, string?)
 	return true, nil
 end
 
--- The Play menu's world pick (1 = Dice Kingdom, 2 = Frost Peaks): used by this player's next Solo / Co-op run. Frost Peaks opens
--- is closed unless the profile has AllUnlocked (admin "Unlock all").
+-- The Play menu's world pick (1 = Dice Kingdom, 2 = Frost Peaks). Feature access is checked against the player's admin identity.
 local function handleSetWorld(player: Player, world: number): (boolean, string?)
 	local profile = ProfileService.Get(player)
 	if profile == nil then
 		return false, "NotLoaded"
 	end
-	if world == 2 and not profile.AllUnlocked then
+	if world == 2 and not FeatureLocks.CanAccess("World2", Admin.IsAllowed(player.UserId)) then
 		return false, "WorldLocked"
 	end
 	worldChoice[player] = if world == 2 then 2 else nil
@@ -1117,6 +1125,7 @@ local function handleEquipDeck(player: Player, ids: any): (boolean, string?)
 	end
 	local ok, code = Deck.Equip(profile, ids)
 	if ok then
+		if Deck.IsReady(profile) then Analytics.Onboarding(player, Analytics.Onboard.DeckReady) end
 		ProfileService.MarkChanged(player) -- Changed pushes Meta
 		if #profile.Deck < Deck.SIZE and (readyForCoop[player] or QueueService.Cancel(player)) then
 			readyForCoop[player] = nil
@@ -1138,6 +1147,7 @@ local function handleTeamAction(player: Player, action: string, slot: number): (
 	end
 	local ok, code = Teams.Run(profile, action, slot)
 	if ok then
+		if action == "Load" and Deck.IsReady(profile) then Analytics.Onboarding(player, Analytics.Onboard.DeckReady) end
 		ProfileService.MarkChanged(player) -- Changed pushes Meta
 		if #profile.Deck < Deck.SIZE and (readyForCoop[player] or QueueService.Cancel(player)) then
 			readyForCoop[player] = nil
@@ -1165,8 +1175,8 @@ local function handleUpgradeDie(player: Player, id: string): (boolean, string?)
 	return ok, code
 end
 
-local function handleTraitReroll(player: Player, id: string): (boolean, string?)
-	if not TraitDefs.RerollOpen then
+local function handleTraitReroll(player: Player, id: string, expectedTrait: string): (boolean, string?)
+	if not FeatureLocks.CanAccess("TraitReroll", Admin.IsAllowed(player.UserId)) then
 		return false, "ComingSoon"
 	end
 	if playing(player) then
@@ -1176,6 +1186,9 @@ local function handleTraitReroll(player: Player, id: string): (boolean, string?)
 	if profile == nil then
 		return false, "NotLoaded"
 	end
+	local entry = if type(profile.Dice) == "table" and type(id) == "string" then profile.Dice[id] else nil
+	if type(entry) ~= "table" then return false, "NotOwned" end
+	if type(expectedTrait) ~= "string" or (entry.Trait or "") ~= expectedTrait then return false, "TraitChanged" end
 	local before = Analytics.Snap(profile)
 	local ok, result = Traits.Reroll(profile, id, Random.new())
 	if ok then
@@ -1185,6 +1198,18 @@ local function handleTraitReroll(player: Player, id: string): (boolean, string?)
 		return true, result
 	end
 	return false, result
+end
+
+local function handleTraitSwap(player: Player, id: string, active: string, stored: string): (boolean, string?)
+	if playing(player) then return false, "WrongPhase" end
+	local profile = ProfileService.Get(player)
+	if not profile then return false, "NotLoaded" end
+	local ok, code = Traits.Swap(profile, id, active, stored)
+	if ok then
+		ProfileService.MarkChanged(player)
+		task.spawn(ProfileService.SaveNow, player)
+	end
+	return ok, code
 end
 
 local function handleClaimQuest(player: Player, id: string): (boolean, string?)
@@ -1199,19 +1224,15 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 		local kind = Claims.Kind(id)
 		local streak = if kind == "Login" and profile.Login then tostring(profile.Login.Streak) else nil
 		local quest = QuestConfig.ById[id]
-		if quest and quest.Guide then -- the Guidebook funnel: its steps are claimed in order
-			local step = 0
-			for _, q in QuestConfig.List do
-				if q.Guide then
-					step += 1
-				end
-				if q == quest then
-					break
-				end
+		if kind == "Login" then
+			Analytics.Onboarding(player, Analytics.Onboard.DailyClaimed)
+		end
+		if quest and (quest.Guide or quest.GuideFinal) then
+			local traitsOpen = FeatureLocks.CanAccess("TraitReroll", false)
+			local funnel, step = Analytics.GuidebookStep(QuestConfig.List, quest.Id, TraitDefs.GuideStep, traitsOpen)
+			if step then
+				Analytics.Funnel(player, funnel, step, if quest.GuideFinal then "Guidebook complete" else quest.Name)
 			end
-			Analytics.Funnel(player, "Guidebook", step, quest.Name)
-		elseif quest and quest.GuideFinal then
-			Analytics.Funnel(player, "Guidebook", 11, "Guidebook complete")
 		end
 		local reason = CLAIM_REASON[kind]
 		if reason then
@@ -1620,6 +1641,7 @@ function MatchService.Init()
 	Net.Handle("Buy", handleBuy)
 	Net.Handle("UpgradeDie", handleUpgradeDie)
 	Net.Handle("TraitReroll", handleTraitReroll)
+	Net.Handle("TraitSwap", handleTraitSwap)
 end
 
 -- The queue found no human opponent in time (or the queue is unavailable): the Duel against a bot runs right here.

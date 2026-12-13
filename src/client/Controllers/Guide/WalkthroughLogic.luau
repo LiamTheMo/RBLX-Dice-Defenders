@@ -14,69 +14,74 @@ local STEPS = {
 		{
 			Open = "Guide",
 			Hud = "Guide",
-			Text = "The Guidebook lists what to do. Finish a step, claim its reward.",
+			Text = "Complete steps for rewards.",
 			Target = "GuideList",
 		},
 		{
 			Open = "Guide",
 			Hud = "Guide",
-			Text = "Here are the rewards you earn for finishing it all.",
+			Text = "Finish the guide for these rewards.",
 			Target = "GuideRewards",
 		},
 		{
 			Open = "Guide",
 			Hud = "Guide",
-			Text = "Tap your first step to be shown how, one step at a time!",
+			Text = "Tap the first step.",
 			Target = "GuideNow",
 		},
 	},
 	G3 = { -- Start a Game
-		{ Open = "Play", Hud = "Play", Text = "Pick a world, then press SOLO.", Target = "Start" },
+		{ Open = "Play", Hud = "Play", Text = "Press SOLO.", Target = "GuideSolo" },
 	},
 	G2 = { -- Daily Reward
-		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM to take today's reward.", Target = "Claim" },
+		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim" },
 	},
 	S1 = { -- Roll for Dice (the Roll menu is a walk-up station, not a lobby button)
-		{ Walk = "Roll", Text = "Walk up to the Roll station in the lobby and press E." },
+		{ Walk = "Roll", Text = "Go to the Roll station." },
 		{
 			Open = "Roll",
 			Walk = "Roll",
-			OpenText = "Walk up to the Roll station and press E to open it.",
-			Text = "Press ROLL to get a new die.",
+			OpenText = "Open the Roll station.",
+			Text = "Press ROLL 1.",
 			Target = "Roll1",
 		},
 	},
+	G11 = { -- Equip five dice
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die.", Target = "GuideEquipDie" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press EQUIP.", Target = "Equip" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Tap an equipped die to replace it.", Target = "GuideSwapGrid" },
+	},
 	G5 = { -- Use a Tablet (the lobby's Items button opens the Bag on its Items tab)
-		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Tap a Tablet.", Target = "GuideTablet" },
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a tablet.", Target = "GuideTablet" },
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE, then pick a die.", Target = "Use" },
 	},
 	G6 = { -- Upgrade a Die (the lobby's Dice button opens the Bag on its Dice tab)
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Tap one of your dice.", Target = "GuideDie" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie" },
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE.", Target = "Upgrade" },
 	},
 	G7 = { -- Play a 1v1 Match
 		{ Open = "Play", Hud = "Play", Text = "Open the 1v1 tab.", Target = "Tab2" },
-		{ Open = "Play", Hud = "Play", Text = "Press FIND MATCH and play the duel to the end.", Target = "FindMatch" },
+		{ Open = "Play", Hud = "Play", Text = "Press FIND MATCH.", Target = "FindMatch" },
 	},
 	G8 = { -- Reroll a Trait
-		{ Walk = "Trait", Text = "Walk to the Trait NPC in the lobby and press E near them." },
+		{ Walk = "Trait", Text = "Go to Trait Reroll." },
 		{
 			Open = "Trait",
 			Walk = "Trait",
-			OpenText = "Walk to the Trait NPC and press E to open it.",
+			OpenText = "Open Trait Reroll.",
 			Text = "Pick a die, then press REROLL.",
 			Target = "Reroll",
 		},
 	},
 	G9 = { -- Claim a Quest
-		{ Open = "Quests", Hud = "Quests", Text = "Tap a finished quest.", Target = "GuideQuestDone" },
+		{ Open = "Quests", Hud = "Quests", Text = "Select a completed quest.", Target = "GuideQuestDone" },
 		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM.", Target = "GuideClaim" },
 	},
 	G10 = { -- Redeem the code
 		{
 			Open = "Codes",
 			Hud = "Codes",
-			Text = "The code RELEASE is typed in for you. Press NEXT.",
+			Text = "Use code RELEASE.",
 			Target = "Box",
 			Fill = "RELEASE",
 		},
@@ -111,7 +116,7 @@ function WalkthroughLogic.View(steps, idx: number, isOpen: (string) -> boolean)
 			Kind = "Open",
 			Menu = step.Open,
 			Hud = step.Hud,
-			Text = step.OpenText or `Open the {step.Label or step.Open} menu.`,
+			Text = step.OpenText or `Open {step.Label or step.Open}.`,
 			Index = idx,
 			Total = #steps,
 		}

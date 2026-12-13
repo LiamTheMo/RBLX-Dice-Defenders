@@ -10,7 +10,7 @@ local calls
 local function fake(throwing)
 	calls = {}
 	local b = {}
-	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogCustomEvent" } do
+	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogFunnelStepEvent", "LogCustomEvent" } do
 		b[method] = function(_, player, ...)
 			if throwing then
 				error("boom")
@@ -24,6 +24,33 @@ local function fake(throwing)
 	end)
 end
 local player = { UserId = 7 }
+
+test("onboarding follows the new guide and emits named milestones once", function()
+	fake()
+	local order = { Analytics.Onboard.Joined, Analytics.Onboard.DailyClaimed, Analytics.Onboard.FirstRoll, Analytics.Onboard.DeckReady, Analytics.Onboard.RunStarted, Analytics.Onboard.FirstSummon, Analytics.Onboard.FirstMerge, Analytics.Onboard.RunFinished }
+	for i, step in order do
+		expectEq(step, i, "step order")
+		expect(Analytics.Onboarding(player, step), "milestone sent")
+		expectEq(calls[i].args[1], i, "reported index")
+	end
+	expect(not Analytics.Onboarding(player, Analytics.Onboard.DeckReady), "duplicate suppressed")
+end)
+
+test("guide funnels use the current order and skip unavailable traits", function()
+	local config = require(Server.Config.Quests)
+	local ids = { "G2", "S1", "G11", "G3", "G5", "G6", "G7", "G9", "G10", "GF" }
+	for i, id in ids do
+		local name, step = Analytics.GuidebookStep(config.List, id, "G8", false)
+		expectEq(name, "GuidebookV2", "closed trait funnel")
+		expectEq(step, i, "step for " .. id)
+	end
+	local _, skipped = Analytics.GuidebookStep(config.List, "G8", "G8", false)
+	expectEq(skipped, nil, "locked trait is omitted")
+	local name, step = Analytics.GuidebookStep(config.List, "G8", "G8", true)
+	expect(name == "GuidebookV2Traits" and step == 8, "open trait has a separate funnel")
+	local _, last = Analytics.GuidebookStep(config.List, "GF", "G8", true)
+	expectEq(last, 11, "completion follows all ten steps")
+end)
 
 test("Source and Sink: enums, positive amount, ending balance, sku and fields", function()
 	fake()
@@ -202,7 +229,7 @@ test("Canonical tables stay within Roblox limits", function()
 	expect(n <= 10, "at most 10 currencies")
 	expect(Analytics.Funnels == nil, "funnels are called by name, there is no registry to outgrow")
 	expect(
-		#Analytics.Onboard == 0 and Analytics.Onboard.RunFinished == 6,
-		"onboarding steps are named constants, append-only"
+		#Analytics.Onboard == 0 and Analytics.Onboard.RunFinished == 8,
+		"onboarding steps are named constants"
 	)
 end)

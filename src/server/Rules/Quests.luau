@@ -16,10 +16,11 @@ local Rewards = require(script.Parent.Rewards)
 local Shop = require(script.Parent.Shop)
 local Validate = require(script.Parent.Validate)
 local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
+local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 
 -- The Guide step that needs a reroll waits while rerolls are closed: unclaimable, and the rest of the Guide goes on without it.
 local function soon(id: string): boolean
-	return id == TraitDefs.GuideStep and not TraitDefs.RerollOpen
+	return id == TraitDefs.GuideStep and not FeatureLocks.CanAccess("TraitReroll", false)
 end
 
 local Quests = {}
@@ -76,6 +77,9 @@ local Derived = {
 			end
 		end
 		return n
+	end,
+	DiceEquipped = function(profile)
+		return #profile.Deck
 	end,
 	DiceOwned = function(profile)
 		return countKeys(profile.Dice)

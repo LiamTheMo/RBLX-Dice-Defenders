@@ -278,6 +278,7 @@ function Bag.new(parent, deps)
 					Id = d.Id,
 					Name = info.Name,
 					Level = d.Level,
+					Trait = d.Trait,
 					Icon = art or DieSprites.Icon.Roll, -- no art: the tinted fallback glyph
 					Tint = if art then nil else info.Color,
 				})
@@ -393,8 +394,9 @@ function Bag.new(parent, deps)
 					pending = st.selected
 					pickSlot(#deck + 1)
 				elseif deck then
-					pending = st.selected -- the equipped dice shake in the grid (and the hotbar ringed): tap one to replace it
-					renderFooter()
+					pending = st.selected -- the equipped dice are sorted first and highlighted for replacement
+					st.query = "" -- a search may otherwise hide every equipped choice
+					render(false) -- reveal the equipped row at the top of the grid
 					toast("Tap an equipped die to replace it")
 				end
 			elseif id == "Unequip" and meta and meta.Deck then

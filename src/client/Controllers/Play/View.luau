@@ -1024,6 +1024,7 @@ function View:_buildRight(pnl)
 	local soon = wd ~= nil and wd.Locked -- a locked world: both buttons read SOON
 	local hit, setOn =
 		bigButton(pnl, if soon then "SOON" else "SOLO", sideW, startH, rw / 2 - sideW / 2 - 4, buttonY, pnl.ZIndex + 5)
+	hit:SetAttribute("GuideTarget", "GuideSolo")
 	hit.Activated:Connect(function()
 		if self._startState == "Ready" and self._onStart then
 			self._onStart()

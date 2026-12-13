@@ -430,19 +430,23 @@ end
 
 -- Funnels --------------------------------------------------------------------------------------------------------------
 
--- The first-time-user funnel (one slot per place, one pass per player): steps are in the order a new player normally meets
--- them and are append-only (never renumber: the dashboard keeps history per number; a later step auto-completes the ones before).
+-- The first-time-user funnel follows the current player journey. Step numbers changed with the revised guide;
+-- dashboard history recorded against the former numbers must be interpreted separately.
 Analytics.Onboard = table.freeze({
 	Joined = 1,
-	FirstRoll = 2,
-	RunStarted = 3,
-	FirstSummon = 4,
-	FirstMerge = 5,
-	RunFinished = 6,
+	DailyClaimed = 2,
+	FirstRoll = 3,
+	DeckReady = 4,
+	RunStarted = 5,
+	FirstSummon = 6,
+	FirstMerge = 7,
+	RunFinished = 8,
 })
 local ONBOARD_NAMES = {
 	"Joined",
+	"Daily Reward Claimed",
 	"First Roll",
+	"Five Dice Equipped",
 	"Run Started",
 	"First Summon",
 	"First Merge",
@@ -456,6 +460,21 @@ function Analytics.Onboarding(player: any, step: number): boolean
 		return false
 	end
 	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name)
+end
+
+-- Step numbers are stable within each version, including when the optional trait quest is unavailable.
+function Analytics.GuidebookStep(quests, id: string, traitId: string, traitsOpen: boolean): (string, number?)
+	local funnel = if traitsOpen then "GuidebookV2Traits" else "GuidebookV2"
+	local step = 0
+	for _, quest in quests do
+		if quest.Guide and (traitsOpen or quest.Id ~= traitId) then
+			step += 1
+			if quest.Id == id then return funnel, step end
+		elseif quest.GuideFinal and quest.Id == id then
+			return funnel, step + 1
+		end
+	end
+	return funnel, nil
 end
 
 -- A step of a named funnel (at most 9 besides onboarding), once per player and step; the session id is the user id, so a

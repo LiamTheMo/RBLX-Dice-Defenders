@@ -5,6 +5,7 @@ local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local Sprites = require(script.Parent.Parent.Sprites)
 local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
+local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 
 local QuestLogic = {}
 
@@ -169,7 +170,7 @@ function QuestLogic.guideRows(quests)
 		for _, q in quests do
 			local row = realRow(q)
 			if row and row.Section == "Guide" then
-				row.Soon = row.Id == TraitDefs.GuideStep and not TraitDefs.RerollOpen
+				row.Soon = row.Id == TraitDefs.GuideStep and not FeatureLocks.CanAccess("TraitReroll", false)
 				row.Locked = gate ~= nil and (gate.Locked or not gate.Claimed) -- steps pay in order
 				if not row.Soon then
 					gate = row

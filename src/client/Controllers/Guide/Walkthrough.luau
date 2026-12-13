@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.Parent.NetClient)
@@ -58,7 +59,7 @@ local function find(name: string): GuiObject?
 		return nil
 	end
 	for _, o in pg:GetDescendants() do
-		if o:IsA("GuiObject") and (o.Name == name or o:GetAttribute("GuideTarget") == name) and shown(o) then
+		if o:IsA("GuiObject") and (o.Name == name or o:GetAttribute("GuideTarget") == name or o:GetAttribute(name) == true) and shown(o) then
 			return o
 		end
 	end
@@ -168,9 +169,29 @@ function Walkthrough.new(deps)
 	self._steps, self._idx, self._id = nil, 1, nil
 	self._target, self._targetConn, self._scanAt = nil, nil, 0
 
-	local function advance(from)
+	local function advance(from, deckBefore)
 		if from ~= nil and from ~= self._steps then
 			return -- a press started another walkthrough meanwhile (the Tour's last tap): this one is not ours to move
+		end
+		if self._id == "G11" and self._idx == 2 then
+			if deckBefore and #deckBefore >= 5 then
+				self._swapDeck = table.concat(deckBefore, "\1")
+				self._idx = 3
+				self:_untarget()
+				return
+			end
+			local steps = self._steps
+			self:_untarget()
+			task.delay(1, function()
+				if self._steps ~= steps then return end
+				local meta = NetClient.LastMeta
+				if meta and meta.Deck and #meta.Deck >= 5 then
+					self:Stop()
+				else
+					self._idx = 1
+				end
+			end)
+			return
 		end
 		self._idx += 1
 		self:_untarget()
@@ -183,6 +204,11 @@ function Walkthrough.new(deps)
 		self:Stop()
 	end)
 	self._conns = {
+		NetClient.Meta:Connect(function(meta)
+			if self._id == "G11" and self._idx == 3 and self._swapDeck and meta.Deck and table.concat(meta.Deck, "\1") ~= self._swapDeck then
+				self:Stop()
+			end
+		end),
 		NetClient.State:Connect(function(snap)
 			if self._steps and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
 				self:Stop() -- a match started
@@ -281,7 +307,7 @@ end
 function Walkthrough:Stop()
 	self:_walk(nil)
 	self:_untarget()
-	self._steps, self._id = nil, nil
+	self._steps, self._id, self._swapDeck = nil, nil, nil
 	self._gui.Enabled, self._dimGui.Enabled = false, false
 	self._arrow.Visible = false
 	self._ring.Visible = false
@@ -294,15 +320,25 @@ end
 
 -- Desktop or phone sizes for the card (the screen is the EmulateSize when a capture sets one).
 function Walkthrough:_layout(phone: boolean, withNext: boolean)
-	self._card.Size = if phone
-		then UDim2.fromOffset(330, if withNext then 80 else 62)
-		else UDim2.fromOffset(480, if withNext then 116 else 88)
-	self._head.TextSize = if phone then 12 else 15
+	local key = self._text.Text .. "\1" .. tostring(phone) .. "\1" .. tostring(withNext)
+	if self._layoutKey == key then return end
+	self._layoutKey = key
+	local textSize = if phone then 13 else 17
+	local maxWidth = if phone then 250 else 350
+	local textWidth = TextService:GetTextSize(self._text.Text, textSize, self._text.Font, Vector2.new(10000, 10000)).X
+	local width = math.clamp(math.ceil(textWidth) + 24, if phone then 140 else 165, maxWidth)
+	local bounds = TextService:GetTextSize(self._text.Text, textSize, self._text.Font, Vector2.new(width - 24, 10000))
+	local textY = if phone then 19 else 23
+	local textHeight = math.ceil(bounds.Y) + 4
+	local buttonHeight = if phone then 24 else 28
+	local height = textY + textHeight + 8 + (if withNext then buttonHeight + 6 else 0)
+	self._card.Size = UDim2.fromOffset(width, height)
+	self._head.TextSize = if phone then 11 else 13
 	self._head.Size = UDim2.new(1, -60, 0, if phone then 16 else 20)
-	self._text.Position = UDim2.fromOffset(12, if phone then 20 else 28)
-	self._text.Size = UDim2.new(1, -24, 0, if phone then 34 else 48)
-	self._text.TextSize = if phone then 14 else 20
-	self._next.Size = if phone then UDim2.fromOffset(72, 26) else UDim2.fromOffset(96, 34)
+	self._text.Position = UDim2.fromOffset(12, textY)
+	self._text.Size = UDim2.new(1, -24, 0, textHeight)
+	self._text.TextSize = textSize
+	self._next.Size = if phone then UDim2.fromOffset(68, 24) else UDim2.fromOffset(84, 28)
 end
 
 function Walkthrough:_dim(x0: number, y0: number, x1: number, y1: number) -- the hole, in this gui's pixels
@@ -362,7 +398,9 @@ function Walkthrough:_frame()
 				if found:IsA("GuiButton") then
 					local steps = self._steps
 					self._targetConn = found.Activated:Connect(function()
-						task.defer(self._advance, steps)
+						local meta = NetClient.LastMeta
+						local deckBefore = if meta and meta.Deck then table.clone(meta.Deck) else nil
+						task.defer(self._advance, steps, deckBefore)
 					end)
 				end
 			end

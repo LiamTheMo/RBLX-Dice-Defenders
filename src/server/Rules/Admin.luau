@@ -48,7 +48,7 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Reset" then
 		return kind == "" and id == "RESET" and quantity == 0
 	end
-	if action == "Unlock" then -- every die at its max level, every world open, every pass
+	if action == "Unlock" then -- every die at its max level and every pass
 		return kind == "All" and id == "UNLOCK" and quantity == 0
 	end
 	if action == "World" then -- test hook: set the target's next run to World 1 or 2
@@ -80,7 +80,6 @@ function Admin.Apply(profile, action, kind, id, quantity)
 			entry.Copies = math.max(entry.Copies, 100)
 			profile.Dice[dieId] = entry
 		end
-		profile.AllUnlocked = true
 		profile.TrialCleared = true
 		for passId in Passes do
 			profile.GrantedPasses[passId] = true

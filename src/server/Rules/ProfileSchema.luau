@@ -25,7 +25,7 @@ local ProfileSchema = {}
 
 ProfileSchema.VERSION = 17
 
-local NEW_PLAYER_GEMS = 100 -- a brand-new profile starts with these
+local NEW_PLAYER_GEMS = 500 -- a brand-new profile starts with these
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
 
 local function deepCopy(value)
@@ -131,11 +131,11 @@ function ProfileSchema.Default()
 		RunsPlayed = 0,
 		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
-		AllUnlocked = false, -- set by the admin "Unlock all": opens Frost Peaks (no normal way yet)
+		AllUnlocked = false, -- legacy profile field, retained for compatibility; it does not grant feature access
 		LastRewardRunId = 0,
 		profileRevision = 0,
 		Dice = starterDice(),
-		Deck = table.clone(Dice.Deck),
+		Deck = {},
 		Teams = {},
 		Claimed = {},
 		Daily = { Day = 0, Kills = 0, Runs = 0, Wave30 = 0, Wave50 = 0, Claimed = {} },
@@ -175,7 +175,7 @@ function ProfileSchema.Default()
 end
 
 local function newProfile()
-	return ProfileSchema.Default() -- the starter dice and deck come with it
+	return ProfileSchema.Default() -- starter dice are available, but the deck starts empty
 end
 
 -- v10 -> v11: retired die -> same-rarity replacement.
@@ -409,6 +409,7 @@ local function cleanDice(stored: any)
 					Level = if Validate.IsInt(entry.Level, 1, Progression.DieLevel.Max) then entry.Level else 1,
 					Copies = count(entry.Copies),
 					Trait = if TraitDefs.ById[entry.Trait] then entry.Trait else nil,
+					StoredTrait = if TraitDefs.ById[entry.StoredTrait] then entry.StoredTrait else nil,
 				}
 			end
 		end

@@ -25,6 +25,26 @@ test("a reroll is refused without crystals, for unknown or unowned dice, and cha
 	expectEq(p.TraitCrystals, 5, "untouched")
 end)
 
+test("stored traits survive profile cleanup and swapping protects against stale requests", function()
+	local p = ProfileSchema.Default()
+	p.Dice.C01.Trait, p.Dice.C01.StoredTrait = "Sharp1", "Echo"
+	p = ProfileSchema.Migrate(p)
+	expectEq(p.Dice.C01.StoredTrait, "Echo", "stored slot survives load")
+	local ok = Traits.Swap(p, "C01", "Sharp1", "Echo")
+	expect(ok, "swap succeeds")
+	expectEq(p.Dice.C01.Trait, "Echo", "stored trait is active")
+	expectEq(p.Dice.C01.StoredTrait, "Sharp1", "old active is stored")
+	expectEq(Traits.Of(p).C01, "Echo", "matches use active trait")
+	local stale, code = Traits.Swap(p, "C01", "Sharp1", "Echo")
+	expect(not stale and code == "TraitChanged", "stale swap rejected")
+	expectEq(p.Dice.C01.Trait, "Echo", "rejection leaves active intact")
+	expect(Traits.Swap(p, "C01", "Echo", "Sharp1"), "swap back")
+	p.Dice.C01.StoredTrait = nil
+	expect(Traits.Swap(p, "C01", "Sharp1", ""), "move active into empty slot")
+	expectEq(p.Dice.C01.StoredTrait, "Sharp1", "trait stored")
+	expectEq(p.Dice.C01.Trait, nil, "active is empty")
+end)
+
 test("odds follow the rarity weights, add up to 100 and every trait can roll", function()
 	local total = 0
 	for _, r in TraitDefs.Rarities do
@@ -50,9 +70,18 @@ test("odds follow the rarity weights, add up to 100 and every trait can roll", f
 	expectNear(by.Legendary / 4, 1, 1e-9, "a Legendary trait is 1%")
 	expectNear(by.Mythic, TraitDefs.Weights.Mythic, 1e-9, "Mythic odds add up to the Mythic weight")
 	expectNear(by.Secret, TraitDefs.Weights.Secret, 1e-9, "Secret odds add up to the Secret weight")
+	for _, trait in TraitDefs.List do
+		if trait.Rarity == "Epic" then
+			expectNear(TraitDefs.Chance(trait), 3, 1e-9, "each Epic is 3%")
+		elseif trait.Rarity == "Rare" then
+			expectNear(TraitDefs.Chance(trait), 6, 1e-9, "each Rare is 6%")
+		end
+	end
 	expectNear(TraitDefs.Chance(TraitDefs.ById.Overload), 0.1, 1e-9, "Overload is 0.1%")
-	expectNear(TraitDefs.Chance(TraitDefs.ById.Apex), 0.2, 1e-9, "Sovereign is 0.2%")
-	expectNear(TraitDefs.Chance(TraitDefs.ById.Fortune), 0.3, 1e-9, "Fortune is 0.3%")
+	expectNear(TraitDefs.Chance(TraitDefs.ById.Apex), 0.3, 1e-9, "Sovereign is 0.3%")
+	expectEq(TraitDefs.ById.Apex.Rarity, "Mythic", "Sovereign is Mythic")
+	expectNear(TraitDefs.Chance(TraitDefs.ById.Fortune), 0.2, 1e-9, "Fortune is 0.2%")
+	expectEq(TraitDefs.ById.Fortune.Rarity, "Secret", "Fortune is Secret")
 	expectNear(TraitDefs.Chance(TraitDefs.ById.Affliction), 0.7, 1e-9, "the commonest Mythic is 0.7%")
 	expectEq(#TraitDefs.List, 26, "26 traits")
 end)
@@ -305,4 +334,15 @@ test("a trait survives a profile clean", function()
 	local back = ProfileSchema.Migrate(p)
 	expectEq(back.Dice.C01.Trait, "Overload", "kept")
 	expectEq(back.Dice.C02.Trait, nil, "unknown dropped")
+end)
+
+
+test("feature locks allow only configured admins while locked", function()
+	local locks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
+	local admin = require(Server.Rules.Admin)
+	for _, feature in { "World2", "TraitReroll" } do
+		expect(locks.CanAccess(feature, admin.IsAllowed(855002824)), "admin can access " .. feature)
+		expect(not locks.CanAccess(feature, admin.IsAllowed(1)), "other users cannot access " .. feature)
+	end
+	expect(not locks.CanAccess("UnknownFeature", true), "unknown features fail closed")
 end)

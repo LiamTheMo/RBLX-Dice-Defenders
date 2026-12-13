@@ -112,7 +112,7 @@ function PlayLogic.worlds(snap: any)
 			Name = w.Name,
 			Art = w.Art,
 			Best = "--",
-			Locked = not (w.World ~= nil and snap and snap.AllUnlocked == true), -- Frost Peaks opens only with the admin "Unlock all" for now
+			Locked = not (w.World == 2 and snap and snap.FeatureAccess and snap.FeatureAccess.World2 == true),
 			Met = met,
 			World = w.World,
 			After = prevName,

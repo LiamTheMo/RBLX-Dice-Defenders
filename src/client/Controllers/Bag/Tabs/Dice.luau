@@ -141,6 +141,7 @@ function Dice.GetItems(meta, catalog)
 				Targeting = s and s.Targeting,
 				Ability = s and s.Description,
 				Level = die.Level,
+				Trait = die.Trait,
 				Equipped = equipped,
 				Icon = art(die.Id),
 				Tint = if art(die.Id) == nil then info.Color else nil, -- elemental art keeps its own colours

@@ -305,3 +305,12 @@ test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", f
 	expectEq(boss ~= nil and string.sub(boss, 1, 11), "BOSS WAVE: ", "boss line")
 	expectEq(#PlayLogic.repeatTiles(nil), 0, "no Catalog")
 end)
+
+
+test("world access uses server feature availability, not a saved unlock flag", function()
+	local old = PlayLogic.worlds({ AllUnlocked = true })
+	expectEq(old[2].Locked, true, "legacy profile flag cannot unlock Frost Peaks")
+	local admin = PlayLogic.worlds({ FeatureAccess = { World2 = true } })
+	expectEq(admin[2].Locked, false, "server can expose Frost Peaks to an authorized player")
+	expectEq(admin[3].Locked, true, "unimplemented worlds stay locked")
+end)

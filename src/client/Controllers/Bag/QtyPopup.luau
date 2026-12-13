@@ -284,7 +284,7 @@ function QtyPopup:Open(opts)
 		local rarity = opts.Rarity or "Common"
 		local items = table.create(n)
 		for i, d in opts.Dice do
-			items[i] = { Id = d.Id, Name = d.Name, Icon = d.Icon, Tint = d.Tint, Rarity = rarity, Level = d.Level }
+			items[i] = { Id = d.Id, Name = d.Name, Icon = d.Icon, Tint = d.Tint, Rarity = rarity, Level = d.Level, Trait = d.Trait }
 		end
 		self._grid:SetEmptyText(opts.Empty or "You own no dice of that rarity")
 		self._grid:SetSelected(nil)

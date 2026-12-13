@@ -10,6 +10,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local Sprites = require(script.Parent.BagSprites)
 local Chrome = require(script.Parent.Chrome)
 local RarityCell = require(script.Parent.Parent.RarityCell)
+local TraitVisual = require(script.Parent.Parent.TraitVisual)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local LazyFill = require(script.Parent.Parent.LazyFill)
 
@@ -864,6 +865,7 @@ function Parts.Grid(parent)
 		ScrollBarImageTransparency = 1, -- thickness 0 still drew a 2 px native thumb in the gutter
 		ZIndex = root.ZIndex + 1,
 	}, fade)
+	scroll:SetAttribute("GuideTarget", "GuideSwapGrid")
 	local gridPad = make("UIPadding", {
 		PaddingLeft = UDim.new(0, 6),
 		PaddingRight = UDim.new(0, 6),
@@ -938,6 +940,7 @@ function Parts.Grid(parent)
 			tostring(it.Count),
 			tostring(it.CornerBadge),
 			tostring(it.Level), -- the "Lvl N" tag
+			tostring(it.Trait), -- active trait may change without changing level
 		}, "\1")
 	end
 
@@ -948,7 +951,10 @@ function Parts.Grid(parent)
 			return math.max(1, math.floor(n * sc + 0.5))
 		end
 		local card = img(scroll, { Name = "Card_" .. item.Id, LayoutOrder = order }, "ImageButton")
-		if kind == "Dice" then -- the Guidebook walkthrough outlines the first upgradable die / the first tablet by these
+		if kind == "Dice" then -- mark eligible dice for the guide walkthroughs
+			if not item.Equipped then
+				card:SetAttribute("GuideEquipDie", true)
+			end
 			if item.Upgradable then
 				card:SetAttribute("GuideTarget", "GuideDie")
 			end
@@ -1020,6 +1026,10 @@ function Parts.Grid(parent)
 				})
 			if lv then
 				lv.ZIndex = card.ZIndex + 3
+			end
+			if lv and item.Trait then
+				local traitIcon = TraitVisual.Create(card, UDim2.fromOffset(cellM / 2 + px(4), cellM / 2 + px(31)), UDim2.fromOffset(px(38), px(38)), card.ZIndex + 4)
+				TraitVisual.Set(traitIcon, item.Trait)
 			end
 			if item.Equipped then
 				local ck = img(card, {
@@ -1452,6 +1462,16 @@ function Parts.Grid(parent)
 			elseif pickShaken[card] then
 				endPick(card)
 			end
+			local veil = card:FindFirstChild("PickVeil")
+			if pickIds and not pickIds[id] then
+				if not veil then
+					veil = make("Frame", { Name = "PickVeil", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.48, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Active = false, ZIndex = card.ZIndex + 8 }, card)
+					make("UICorner", { CornerRadius = UDim.new(0, 12) }, veil)
+				end
+				veil.Visible = true
+			elseif veil then
+				veil.Visible = false
+			end
 		end
 	end
 	function api:SetPickTargets(ids: { [string]: boolean }?)
@@ -1467,6 +1487,10 @@ function Parts.Grid(parent)
 			end
 			for card in table.clone(pickShaken) do
 				endPick(card)
+			end
+			for _, card in cards do
+				local veil = card:FindFirstChild("PickVeil")
+				if veil then veil.Visible = false end
 			end
 		end
 	end

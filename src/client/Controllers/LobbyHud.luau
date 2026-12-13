@@ -15,6 +15,7 @@ local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local RarityCell = require(script.Parent.RarityCell)
+local TraitVisual = require(script.Parent.TraitVisual)
 local Parts = require(script.Parent.Bag.Parts) -- RarityColor: the Bag's rarity palette
 
 local make = UiKit.make
@@ -1041,6 +1042,8 @@ function LobbyHud.build(parent, cb)
 			ZIndex = 9,
 		}, body)
 		self.SlotFx[i].Level = level
+		self.SlotFx[i].TraitIcon = TraitVisual.Create(body, UDim2.fromOffset(5, 31), UDim2.fromOffset(36, 36), 9)
+		TraitVisual.Set(self.SlotFx[i].TraitIcon, nil)
 		local plus = make("ImageLabel", {
 			Name = "Plus",
 			BackgroundTransparency = 1,
@@ -1454,14 +1457,16 @@ function LobbyHud:SetRating(_rating) end
 
 -- ids: array of up to 5 die ids. Dice with art use it; others show Icon.Roll tinted by their Display colour; no id = the "+" slot.
 -- levels = { [dieId] = mastery level } (Meta.Mastery); omitted: the last ones stay.
-function LobbyHud:SetDeck(ids, levels)
+function LobbyHud:SetDeck(ids, levels, traits)
 	self.DieLevels = levels or self.DieLevels or {}
+	self.DieTraits = traits or self.DieTraits or {}
 	for i, icon in self.Slots do
 		local id = ids and ids[i]
 		local slot = self.SlotParts[i]
 		slot:SetAttribute("Loading", nil)
 		slot:SetAttribute("Empty", not id)
 		local fx = self.SlotFx[i]
+		TraitVisual.Set(fx.TraitIcon, id and self.DieTraits[id])
 		if not id then
 			icon.Visible = false
 			local grey, black = Color3.fromRGB(150, 150, 165), Color3.new(0, 0, 0) -- an empty cell: the same new cell, neutral grey, no shine

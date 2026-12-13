@@ -232,13 +232,14 @@ local dailyShown = false -- the Daily menu auto-opens once per join
 
 local function renderMeta()
 	local meta = NetClient.LastMeta
-	local levels = {}
+	local levels, traits = {}, {}
 	for _, d in meta and meta.Dice or {} do -- the die's class level, the one the Bag cards show ("Lv. 3")
 		if type(d) == "table" and type(d.Id) == "string" and type(d.Level) == "number" then
 			levels[d.Id] = d.Level
+			traits[d.Id] = d.Trait
 		end
 	end
-	ui.LobbyHud:SetDeck(meta and meta.Deck, levels)
+	ui.LobbyHud:SetDeck(meta and meta.Deck, levels, traits)
 	if meta then
 		ui.LobbyHud:SetGems(meta.Gems)
 		ui.LobbyHud:SetTraitCrystals(meta.TraitCrystals or 0)

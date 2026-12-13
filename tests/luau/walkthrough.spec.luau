@@ -39,7 +39,7 @@ test("a shut menu names its lobby button and the label shown on it", function()
 	local v = Logic.View(Logic.Steps("G5"), 1, function()
 		return false
 	end)
-	expect(v.Hud == "Roll" and v.Text == "Open the Items menu.", "Items button is the Roll HUD cell")
+	expect(v.Hud == "Roll" and v.Text == "Open Items.", "Items button is the Roll HUD cell")
 end)
 
 test("a step with no menu shows at once", function()

@@ -3,6 +3,7 @@
 -- "RandomDie" | "TraitCrystal", Id?, Text = "250", Label? (overrides the name) }.
 
 local UiKit = require(script.Parent.UiKit)
+local TraitVisual = require(script.Parent.TraitVisual)
 local Parts = require(script.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Bag.Chrome)
 local RarityCell = require(script.Parent.RarityCell)
@@ -145,6 +146,10 @@ function RewardCell.Build(
 		ZIndex = z + 3,
 	}, 2)
 	amt.TextSize = Parts.fitSize(amt.Text, cw * 0.7, px(24), 8)
+	if chip.Kind == "Die" and chip.Trait then
+		local traitIcon = TraitVisual.Create(cell, UDim2.fromOffset(px(4), px(31)), UDim2.fromOffset(px(42), px(42)), z + 4)
+		TraitVisual.Set(traitIcon, chip.Trait)
+	end
 	local nm = Parts.text(cell, {
 		Name = "RewardName",
 		Text = name,

@@ -65,6 +65,19 @@ function Traits.Reroll(profile: any, id: any, rng: any): (boolean, string?)
 	return true, trait.Id
 end
 
+-- Swap the active trait with the stored slot without changing either trait.
+function Traits.Swap(profile: any, id: any, active: string, stored: string): (boolean, string?)
+	if type(id) ~= "string" or Dice.Types[id] == nil then return false, "UnknownDie" end
+	local entry = if type(profile.Dice) == "table" then profile.Dice[id] else nil
+	if type(entry) ~= "table" then return false, "NotOwned" end
+	if type(active) ~= "string" or type(stored) ~= "string" or (entry.Trait or "") ~= active or (entry.StoredTrait or "") ~= stored then
+		return false, "TraitChanged"
+	end
+	if active == "" and stored == "" then return false, "NoTraits" end
+	entry.Trait, entry.StoredTrait = entry.StoredTrait, entry.Trait
+	return true, nil
+end
+
 -- Trait id of every owned die that has one.
 function Traits.Of(profile: any): { [string]: string }
 	local out = {}

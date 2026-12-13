@@ -107,7 +107,7 @@ function Shell.new(parent, deps)
 	end
 
 	local windowSnake
-	self.Chrome, windowSnake = Chrome.window(window, Z + 1, if deps.rainbow then Chrome.Rainbow else nil)
+	self.Chrome, windowSnake = Chrome.window(window, Z + 1, if deps.snakeColors then deps.snakeColors elseif deps.rainbow then Chrome.Rainbow else nil)
 
 	-- Content: left column (toolbar, grid, footer) + detail panel; free mode: the bare content box only.
 	local free = deps.free
@@ -202,7 +202,10 @@ function Shell.new(parent, deps)
 			local u = math.clamp((slabCentre - slabSpan / 2 + t * slabSpan) / ribbon.Size.X.Offset, 0, 1) -- along the ribbon
 			local px = (x0 + u * rwPx / w - 0.5) * w -- the point on the window's top edge, from its centre
 			local c
-			if deps.rainbow then
+			if deps.snakeColors then
+				local palette = deps.snakeColors.Keypoints
+				c = palette[1].Value:Lerp(palette[#palette].Value, u)
+			elseif deps.rainbow then
 				c = Color3.fromRGB(150, 70, 255):Lerp(Color3.fromRGB(255, 80, 200), u) -- the Shop's ribbon: purple to pink
 			else
 				c = snakeAt(math.clamp(0.5 + (px * dx - h / 2 * dy) / span, 0, 1))

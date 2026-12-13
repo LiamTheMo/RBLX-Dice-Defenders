@@ -145,9 +145,9 @@ local function build(root, Z)
 		xpFill.Size = UDim2.fromScale(if need > 0 then math.clamp((meta.XpInto or 0) / need, 0, 1) else 1, 1)
 		xpText.Text = if need > 0 then `{meta.XpInto or 0} / {need} XP` else "MAX"
 		diceHolder:ClearAllChildren()
-		local levels = {}
+		local levels, traits = {}, {}
 		for _, d in meta.Dice or {} do
-			levels[d.Id] = d.Level
+			levels[d.Id], traits[d.Id] = d.Level, d.Trait
 		end
 		for i = 1, 3 do
 			local id = meta.Deck and meta.Deck[i]
@@ -155,7 +155,7 @@ local function build(root, Z)
 			if info then
 				RewardCell.Build(
 					diceHolder,
-					{ Kind = "Die", Id = id, Text = `Lvl {levels[id] or 1}`, Label = info.Name },
+					{ Kind = "Die", Id = id, Text = `Lvl {levels[id] or 1}`, Label = info.Name, Trait = traits[id] },
 					(i - 1) * 108,
 					0,
 					92,

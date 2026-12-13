@@ -30,6 +30,7 @@ end
 local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item / currency picture
 	G2 = menu("Daily", Color3.fromRGB(170, 110, 255)),
 	S1 = menu("Roll", Color3.fromRGB(120, 235, 120)),
+	G11 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G3 = menu("Play", Color3.fromRGB(255, 110, 110)),
 	G5 = { Art = BagSprites.MatTabletEpic },
 	G6 = menu("Bag", Color3.fromRGB(255, 200, 60)),

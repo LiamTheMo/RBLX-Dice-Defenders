@@ -46,7 +46,7 @@ Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.0
 Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
 -- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, tablet drop chances) x RewardMul;
 -- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals. Closed to players for now:
--- only a profile with AllUnlocked (the admin "Unlock all") can pick it. World 2 waves never raise BestWave. *tune*
+-- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
 Balance.World2 = table.freeze({
 	HpMul = 2.0,
 	RewardMul = 2.0,
@@ -167,6 +167,7 @@ Balance.Remotes = table.freeze({
 	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	LoadingDone = table.freeze({ rate = 1, burst = 3 }),
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	TraitSwap = table.freeze({ rate = 10, burst = 12 }),
 	TraitReroll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),

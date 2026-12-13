@@ -50,6 +50,7 @@ function RarityCell.glow(parent: GuiObject, col: Color3, inset: number, z: numbe
 end
 
 local live = {} -- handle -> true; one Heartbeat steps them all
+local gradients = {} -- standalone rarity gradients share the same clock
 local conn
 
 local function step()
@@ -62,9 +63,27 @@ local function step()
 			h.Rim.Color = RarityCell.stripes(h.P.Rim[1], h.P.Rim[2], t + h.Phase)
 		end
 	end
-	if next(live) == nil and conn then
+	for gradient, colors in gradients do
+		if gradient.Parent == nil then
+			gradients[gradient] = nil
+		else
+			gradient.Color = RarityCell.stripes(colors[1], colors[2], t)
+		end
+	end
+	if next(live) == nil and next(gradients) == nil and conn then
 		conn:Disconnect()
 		conn = nil
+	end
+end
+
+-- Animate an existing gradient with the same seamless diagonal stripes as cells.
+-- The gradient unregisters itself when its parent is destroyed.
+function RarityCell.animateGradient(gradient: UIGradient, a: Color3, b: Color3)
+	gradient.Rotation = 45
+	gradient.Color = RarityCell.stripes(a, b, os.clock() / RarityCell.Period)
+	gradients[gradient] = { a, b }
+	if not conn then
+		conn = RunService.Heartbeat:Connect(step)
 	end
 end
 

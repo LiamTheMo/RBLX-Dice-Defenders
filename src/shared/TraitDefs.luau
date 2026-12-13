@@ -6,7 +6,7 @@ local TraitDefs = {}
 
 TraitDefs.Cost = 1 -- Trait Crystals per reroll
 TraitDefs.GuideStep = "G8" -- the Guidebook step that needs a reroll: shown as SOON, skipped by the chain and the final count, while rerolls are closed
-TraitDefs.RerollOpen = false -- false: the menu shows COMING SOON and the server refuses every reroll (set true once the traits are final)
+-- Public availability is controlled by FeatureLocks.TraitReroll.
 
 -- Effect fields (all optional; fractions: 0.10 = +10%):
 --   Odds             percent chance of one reroll landing on this trait (Mythic / Secret only; the others split their rarity evenly)
@@ -59,7 +59,7 @@ table.insert(
 table.insert(
 	list,
 	t("Fortune", "Fortune", "Secret", {
-		Odds = 0.3,
+		Odds = 0.2,
 		Dmg = 0.35,
 		Spd = 0.35,
 		Convert = { Over = 10000, Per = 1000, Dmg = 0.01, Spd = 0.005, Max = 100 },
@@ -69,7 +69,7 @@ table.insert(
 table.insert(
 	list,
 	t("Apex", "Sovereign", "Mythic", {
-		Odds = 0.2,
+		Odds = 0.3,
 		Dmg = 1.0,
 		Spd = 0.70,
 		Boss = 1.0,
@@ -92,7 +92,7 @@ end)()
 TraitDefs.Rarities = table.freeze({ "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" })
 -- Percent per rarity (sums to 100). Common to Legendary split their share evenly (a Legendary trait is 1%); a Mythic or Secret trait
 -- sets its own `Odds` (percent): the better the trait, the rarer (Mythic and Secret odds climb in steps of 0.1%, 0.1% to 0.7%; they sum to the rarity's weight).
-TraitDefs.Weights = table.freeze({ Common = 48.5, Rare = 30, Epic = 14.7, Legendary = 4, Mythic = 2.4, Secret = 0.4 })
+TraitDefs.Weights = table.freeze({ Common = 48.2, Rare = 30, Epic = 15, Legendary = 4, Mythic = 2.5, Secret = 0.3 })
 
 -- Percent chance of one reroll landing on `trait`.
 function TraitDefs.Chance(trait): number
@@ -113,7 +113,7 @@ local function pct(x: number): string
 end
 
 -- One line per effect: "+4% Damage" / "Every 5th attack deals x3 damage".
-function TraitDefs.Describe(trait): string
+function TraitDefs.DescribeLines(trait): { string }
 	local parts = {}
 	local function add(text: string)
 		table.insert(parts, text)
@@ -174,7 +174,11 @@ function TraitDefs.Describe(trait): string
 		local j = trait.Jackpot
 		add(`Jackpot: {pct(j.Chance)} of attacks deal x{j.Mul} Damage and give +{pct(j.Spd)} Atk Speed for {j.Secs}s`)
 	end
-	return table.concat(parts, ", ")
+	return parts
+end
+
+function TraitDefs.Describe(trait): string
+	return table.concat(TraitDefs.DescribeLines(trait), ", ")
 end
 
 return TraitDefs

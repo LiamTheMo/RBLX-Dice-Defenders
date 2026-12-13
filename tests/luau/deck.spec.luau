@@ -96,6 +96,7 @@ test("quest catalog is well formed", function()
 		Rolls = true,
 		DiceUpgraded = true,
 		DiceOwned = true,
+		DiceEquipped = true,
 		DailyClaimed = true,
 		ReleaseRedeemed = true,
 		TabletsUsed = true,
