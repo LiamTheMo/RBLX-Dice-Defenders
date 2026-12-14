@@ -38,8 +38,8 @@ function LeaderboardService.DR(player: Player, dr: number)
 	task.spawn(pcall, store.SetAsync, store, tostring(player.UserId), dr)
 end
 
-function LeaderboardService.Wave(player: Player, wave: number, mode: string?)
-	local store = stores.Wave
+function LeaderboardService.Wave(player: Player, wave: number, mode: string?, world: number?)
+	local store = if world == 2 then stores.Wave2 else stores.Wave -- Frost Peaks has its own board
 	if store == nil then
 		return
 	end
@@ -78,7 +78,7 @@ local function refresh(board: string)
 			end
 			if i <= Rules.Size then
 				local value, mode = entry.value, nil
-				if board == "Wave" then
+				if board == "Wave" or board == "Wave2" then
 					value, mode = Rules.DecodeWave(entry.value)
 				end
 				table.insert(out, { U = userId, N = nameOf(userId), V = value, M = mode })
@@ -96,7 +96,7 @@ end
 function LeaderboardService.Init()
 	values = Instance.new("Folder")
 	values.Name = "Leaderboards"
-	for _, board in { "DR", "Wave" } do
+	for _, board in { "DR", "Wave", "Wave2" } do
 		local value = Instance.new("StringValue")
 		value.Name = board
 		value.Value = "[]"
@@ -115,6 +115,9 @@ function LeaderboardService.Start()
 			LeaderboardService.DR(player, r.DR)
 		end
 		LeaderboardService.Wave(player, profile.BestWave, nil)
+		if (profile.BestWave2 or 0) > 0 then
+			LeaderboardService.Wave(player, profile.BestWave2, nil, 2)
+		end
 	end)
 	task.spawn(function()
 		while true do

@@ -8,7 +8,8 @@ local EnemyStatus = {}
 
 -- Strongest first: when more than the cap are active the control effects survive.
 local ORDER = { "freeze", "root", "vulnerable", "poison", "burn", "bleed", "slow", "pull", "tether", "link" }
-local F_FIELDS = { "SlowUntil", "FrozenUntil", "PoisonUntil", "BurnUntil", "Rt", "PoisonStacks", "Hx", "PullUntil", "Hu" }
+local F_FIELDS =
+	{ "SlowUntil", "FrozenUntil", "PoisonUntil", "BurnUntil", "Rt", "PoisonStacks", "Hx", "PullUntil", "Hu" }
 local H_FIELDS = { "Wd", "Bd", "Ws", "Bu", "Pu", "Ps", "Su", "Pl", "Tu", "Lu" }
 
 -- Returns true when the record carried at least one status field (the caller creates st lazily on that).
@@ -61,7 +62,8 @@ function EnemyStatus.Active(st, now: number, cap: number?)
 			end
 		end
 		if untilT and untilT > now then
-			local n = if id == "poison" and math.max(st.PoisonStacks or 0, st.Ps or 0) > 1 then math.max(st.PoisonStacks or 0, st.Ps or 0) else nil
+			local stacks = math.max(st.PoisonStacks or 0, st.Ps or 0)
+			local n = if id == "poison" and stacks > 1 then stacks else nil
 			table.insert(out, { id = id, left = untilT - now, n = n })
 		end
 	end

@@ -59,7 +59,8 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		TabSecret1 = { "Robux", 24999 },
 		TabPot1 = { "Robux", 49 },
 		TabPot5 = { "Robux", 199 },
-		DrRestore = { "Robux", 9 },
+		DrRestore = { "Robux", 25 },
+		DoubleRewards = { "Robux", 49 },
 		RollPot1 = { "Robux", 49 },
 		RollPot5 = { "Robux", 199 },
 		Crystals10 = { "Robux", 900 },
@@ -93,10 +94,11 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		TabPot1 = 3738134919,
 		TabPot5 = 3738134937,
 		DrRestore = 3738134955,
+		DoubleRewards = 3745363971,
 		RollPot1 = 3738129149,
 		RollPot5 = 3738129169,
 	}
-	expectEq(#ShopConfig.Offers, 26, "offer count")
+	expectEq(#ShopConfig.Offers, 27, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
@@ -321,4 +323,17 @@ test("DrRestore: a newer settled match voids the old loss; the player gets the G
 	Shop.Process(p, ShopConfig.ById.DrRestore, "d3", newIo({ true }))
 	expect(p.Rating.DR == 400 and p.Rating.LostDR == 25, "no DR restored for a stale loss")
 	expectEq(p.Gems, 200, "Gems instead")
+end)
+
+test("DoubleRewards: repeats the last run's reward once; nothing left pays the fallback Gems", function()
+	local p = profile(0, 0)
+	p.DoubleRun = { RunId = 4, Bundle = { Gold = 300, Gems = 40, Xp = 90, Items = { TabletCommon = 2 } } }
+	local io = newIo({ true })
+	local offer = ShopConfig.ById.DoubleRewards
+	expectEq(Shop.Process(p, offer, "x1", io), "PurchaseGranted", "granted")
+	expect(p.Gold == 300 and p.Gems == 40 and p.Xp == 90 and p.Items.TabletCommon == 3, "the run's reward again (the starter tablet + 2)")
+	expectEq(p.DoubleRun.RunId, 0, "used up")
+	Shop.Process(p, offer, "x2", io)
+	expectEq(p.Gold, 300, "a second receipt doubles nothing more")
+	expectEq(p.Gems, 40 + offer.DoubleFallbackGems, "the charge is compensated in Gems")
 end)

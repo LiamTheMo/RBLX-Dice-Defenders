@@ -6,7 +6,11 @@ local ES = require(game:GetService("ReplicatedStorage").Shared.EnemyStatus)
 
 test("a clean enemy adds no field", function()
 	expectEq(next(Stamps.Build({}, 10, 0)), nil)
-	expectEq(next(Stamps.Build({ dots = { burn = { dps = 1, endsAt = 9, burn = true } }, slowUntil = 9 }, 10, 0)), nil, "all expired")
+	expectEq(
+		next(Stamps.Build({ dots = { burn = { dps = 1, endsAt = 9, burn = true } }, slowUntil = 9 }, 10, 0)),
+		nil,
+		"all expired"
+	)
 end)
 
 test("S01 lane burn and E01 burn both become Bu (the latest end)", function()
@@ -24,7 +28,13 @@ test("poison reports its end and the highest stack; non-status dots are ignored"
 end)
 
 test("slow, pull, tether and link stamps carry through and render as icons", function()
-	local e = { slowUntil = 13, pullUntil = 11.5, tetherUntil = 12.5, linkUntil = 15, dots = { w1 = { endsAt = 14, burn = true } } }
+	local e = {
+		slowUntil = 13,
+		pullUntil = 11.5,
+		tetherUntil = 12.5,
+		linkUntil = 15,
+		dots = { w1 = { endsAt = 14, burn = true } },
+	}
 	local out = Stamps.Build(e, 10, 0)
 	expectEq(out.Su, 13)
 	expectEq(out.Pl, 11.5)

@@ -43,7 +43,6 @@ function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = 
 				Stats = w.Stats,
 				Icon = BagLogic.iconFor(w.Id, nil, sprites),
 				TopTag = string.upper(w.Rarity),
-				Footer = if equipped then nil elseif owned then "OWNED" else "LOCKED", -- the check mark already says equipped
 			})
 		end
 		return items

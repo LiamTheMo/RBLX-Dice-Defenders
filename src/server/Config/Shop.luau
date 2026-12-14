@@ -9,6 +9,8 @@
 --   TabletPotion optional seconds: adds that much time to Profile.TabletPotionUntil (Config/Balance.TabletPotionMul drop boost)
 --   DrRestore optional true: gives back the DR lost in the last Duel loss (Profile.Rating.LostDR), once
 --   RestoreFallbackGems  required with DrRestore: Gems paid instead when no loss is left to restore at receipt time
+--   DoubleRun optional true: grants the last Solo/Co-op run's Gold, Gems, Xp, Crystals and tablets a second time (Profile.DoubleRun), once
+--   DoubleFallbackGems   required with DoubleRun: Gems paid instead when no run is left to double at receipt time
 --   RollPotion      optional seconds: adds that much time to Profile.RollPotionUntil (Config/Roll.LuckMul odds boost)
 --   Limit     optional: purchases per account (Profile.Purchases)
 --   ProductId developer product id of a Robux offer (created via Open Cloud). An offer without one is not available
@@ -247,10 +249,21 @@ local list = {
 		Tab = "Results",
 		Name = "DR Restore",
 		Currency = "Robux",
-		Price = 9,
+		Price = 25, -- the product's own price must match (Open Cloud PATCH developer-products)
 		ProductId = 3738134955, -- created via Open Cloud 2026-12-01
 		DrRestore = true,
 		RestoreFallbackGems = 200, -- paid instead when nothing is left to restore at receipt time
+		Grant = {},
+	}),
+	offer({
+		Id = "DoubleRewards",
+		Tab = "Results",
+		Name = "Double Rewards",
+		Currency = "Robux",
+		Price = 49,
+		ProductId = 3745363971, -- created via Open Cloud 2026-12-14
+		DoubleRun = true,
+		DoubleFallbackGems = 490, -- paid instead when nothing is left to double at receipt time (~49 R$ of Gems)
 		Grant = {},
 	}),
 	offer({
@@ -298,6 +311,12 @@ for _, o in list do
 		(o.RestoreFallbackGems ~= nil) == (o.DrRestore == true)
 			and (o.RestoreFallbackGems == nil or Validate.IsInt(o.RestoreFallbackGems, 1, Validate.MAX_INT)),
 		"Shop: DrRestore needs RestoreFallbackGems (and only it) on " .. o.Id
+	)
+	assert(o.DoubleRun == nil or o.Currency == "Robux", "Shop: DoubleRun is a Robux offer " .. o.Id)
+	assert(
+		(o.DoubleFallbackGems ~= nil) == (o.DoubleRun == true)
+			and (o.DoubleFallbackGems == nil or Validate.IsInt(o.DoubleFallbackGems, 1, Validate.MAX_INT)),
+		"Shop: DoubleRun needs DoubleFallbackGems (and only it) on " .. o.Id
 	)
 	assert(o.RollPotion == nil or Validate.IsInt(o.RollPotion, 1, 86400 * 30), "Shop: bad RollPotion on " .. o.Id)
 	if o.RandomDie then

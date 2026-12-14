@@ -10,41 +10,34 @@ local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
 
-local DAY = 86400
-local JJK_AT = 1797637531 -- epoch seconds: 2026-12-18 17:45 ADT (moved 5 hours later). One fixed moment for everyone; Frost Peaks is 5 days before it.
+local JJK_AT = 1797637531 -- epoch seconds: 2026-12-18 17:45 ADT (moved 5 hours later). One fixed moment for everyone.
+local function line(text: string) -- one feature per line, in the event colours
+	return {
+		text,
+		{ Color3.fromRGB(255, 70, 90), Color3.fromRGB(190, 90, 255), Color3.fromRGB(80, 150, 255) },
+		Color3.fromRGB(40, 10, 70),
+	}
+end
 -- Stacked blocks, top to bottom: title, what it brings (text, left-to-right gradient stops, outline colour) and a live countdown.
 -- Sizes = studs the block's title / each line / timer take.
 local BLOCKS = {
 	{
-		Title = "UPDATE 1: JJK",
+		Title = "CURSED EVENT",
 		TitleStops = { Color3.fromRGB(255, 232, 110), Color3.fromRGB(255, 150, 40) },
 		TimerStroke = Color3.fromRGB(120, 60, 220),
 		At = JJK_AT,
 		Sizes = { 2, 0.95, 1.7 },
 		Lines = {
-			{
-				"- JJK Map, Event Banner, NEW Dice!",
-				{ Color3.fromRGB(255, 70, 90), Color3.fromRGB(190, 90, 255), Color3.fromRGB(80, 150, 255) },
-				Color3.fromRGB(40, 10, 70),
-			},
-		},
-	},
-	{
-		Title = "UPDATE 0.5: Frost Peaks",
-		TitleStops = { Color3.fromRGB(235, 252, 255), Color3.fromRGB(110, 190, 255) },
-		TimerStroke = Color3.fromRGB(30, 90, 200),
-		At = JJK_AT - 5 * DAY, -- five days before the JJK update
-		Sizes = { 1.6, 0.95, 1.4 },
-		Lines = {
-			{
-				"- Frost Peaks Map (World), NEW Dice, Trait Rerolls!",
-				{ Color3.fromRGB(235, 252, 255), Color3.fromRGB(120, 215, 255), Color3.fromRGB(90, 150, 255) },
-				Color3.fromRGB(10, 40, 100),
-			},
+			line("- Cursed Event Map!"),
+			line("- Event Banner!"),
+			line("- NEW Dice!"),
+			line("- Worlds rework! (Stages)"),
+			line("- New Weapons!"),
+			line("- Dice Evolution!"),
 		},
 	},
 }
-local BOARD_W, BOARD_H = 15, 8.9 -- studs
+local BOARD_W, BOARD_H = 15, 10 -- studs (title 2 + 6 lines x 0.95 + timer 1.7)
 local BOB = 0.3 -- studs
 local ORBIT_R, ORBIT_LOW, ORBIT_HIGH, ORBIT_SPEED = 4.4, 2.6, 9, 1.7 -- studs from the pedestal axis; rad/s; the orbs ride up and down in a spiral
 local ORBS = { { Color3.fromRGB(255, 10, 25), 0 }, { Color3.fromRGB(15, 80, 255), math.pi } } -- red and blue, opposite sides

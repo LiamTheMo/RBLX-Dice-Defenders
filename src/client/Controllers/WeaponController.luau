@@ -24,6 +24,12 @@ local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 local WeaponController = {}
 
+-- The 2x room speed only applies while a match is running: in the lobby a swing runs at normal speed.
+local function speedMult(): number
+	local snap = NetClient.Last
+	return if snap and snap.Phase == "Playing" then MatchClock.Mult() else 1
+end
+
 local ATTR = "WeaponId"
 local SWING = "WeaponSwing"
 local HELD = "HeldWeapon"
@@ -150,7 +156,7 @@ local function playSound(sound: Sound?, cue: Cue)
 end
 
 local function startSwing(track: Track, now: number)
-	local mult = MatchClock.Mult()
+	local mult = speedMult()
 	track.swingAt = now
 	track.swingMult = mult
 	track.lastStart = now
@@ -166,7 +172,7 @@ local function trySwing()
 		return
 	end
 	local now = os.clock()
-	local mult = MatchClock.Mult()
+	local mult = speedMult()
 	if
 		not WeaponPlayer.CanSwing(
 			now,
@@ -186,18 +192,16 @@ local function onBegan(input: InputObject, processed: boolean)
 	if processed or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then
 		return
 	end
-	local press = { pos = input.Position, at = os.clock(), skip = false }
+	local press = { pos = input.Position, at = os.clock(), skip = false, held = false }
 	pressed[input] = press
 	task.defer(function() -- after BoardView's own handler of this event has run
 		if pressed[input] ~= press then
 			return
 		end
 		press.skip = BoardView.IsDragging() -- the press picked up a die: not a swing
-		if kind == Enum.UserInputType.MouseButton1 then
-			pressed[input] = nil
-			if not press.skip then
-				trySwing()
-			end
+		if kind == Enum.UserInputType.MouseButton1 and not press.skip then
+			trySwing()
+			press.held = true -- holding the button keeps swinging (heldStep)
 		end
 	end)
 end
@@ -206,7 +210,7 @@ end
 local function onEnded(input: InputObject)
 	local press = pressed[input]
 	pressed[input] = nil
-	if press and input.UserInputType == Enum.UserInputType.Touch and not press.skip then
+	if press and input.UserInputType == Enum.UserInputType.Touch and not press.skip and not press.held then
 		local d = input.Position - press.pos
 		if WeaponPlayer.IsTap(d.X, d.Y, os.clock() - press.at) then
 			trySwing()
@@ -214,7 +218,31 @@ local function onEnded(input: InputObject)
 	end
 end
 
+-- Holding the mouse button, or a finger that stays put, swings again each time the cooldown allows.
+local HOLD_DELAY = 0.25 -- seconds before a held touch counts as a hold, not a tap
+local HOLD_SLOP = 12 -- pixels a held finger may drift
+local function heldStep()
+	for input, press in pressed do
+		if press.skip then
+			continue
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if press.held then
+				trySwing()
+			end
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			if (input.Position - press.pos).Magnitude > HOLD_SLOP then
+				press.skip = true -- a drag: the camera, not a swing
+			elseif os.clock() - press.at >= HOLD_DELAY then
+				press.held = true
+				trySwing()
+			end
+		end
+	end
+end
+
 local function connectInput()
+	table.insert(inputConns, RunService.Heartbeat:Connect(heldStep))
 	table.insert(inputConns, UserInputService.InputBegan:Connect(onBegan))
 	table.insert(inputConns, UserInputService.InputEnded:Connect(onEnded))
 end
@@ -336,7 +364,7 @@ local function onRemoteSwing(character: Model)
 			now,
 			track.lastStart,
 			0,
-			WeaponPlayer.ScaledSeconds(track.attackSeconds, MatchClock.Mult())
+			WeaponPlayer.ScaledSeconds(track.attackSeconds, speedMult())
 		)
 	then
 		startSwing(track, now) -- the owner already played its own swing locally

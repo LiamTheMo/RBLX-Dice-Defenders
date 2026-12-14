@@ -86,8 +86,8 @@ local function refresh(player: Player)
 		return
 	end
 	local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
-	local arm = character:FindFirstChild(if r15 then "RightHand" else "Right Arm")
-	if arm == nil or not arm:IsA("BasePart") then
+	local arm = character:WaitForChild(if r15 then "RightHand" else "Right Arm", 5) -- the limbs can arrive a moment after the humanoid on join
+	if arm == nil or not arm:IsA("BasePart") or character.Parent == nil or character:FindFirstChild(HELD) then
 		return
 	end
 

@@ -631,6 +631,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "RollPotionUntil"
 				or key == "TabletPotionUntil"
 				or key == "Rating"
+				or key == "DoubleRun"
 				or key == "Gifts"
 				or key == "Weapons"
 				or key == "GrantedPasses"
@@ -756,6 +757,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "RollPotionUntil"
 				or key == "TabletPotionUntil"
 				or key == "Rating"
+				or key == "DoubleRun"
 				or key == "Gifts"
 				or key == "Weapons"
 				or key == "GrantedPasses"
@@ -862,6 +864,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "RollPotionUntil"
 				or key == "TabletPotionUntil"
 				or key == "Rating"
+				or key == "DoubleRun"
 				or key == "Gifts"
 				or key == "Weapons"
 				or key == "GrantedPasses"
@@ -1208,4 +1211,21 @@ test("v15 -> v16: saved Materials fold into Items, adding onto the same id", fun
 	expectEq(p.Items.TabletRare, 5, "tablet moved over")
 	expectEq(p.Items.TabletEpic, 1, "items kept")
 	expect(p.Materials == nil, "no Materials key left")
+end)
+
+test("DoubleRun: older saves start empty; a stored reward keeps only whole counters and known tablets", function()
+	local fresh = ProfileSchema.Migrate(ProfileSchema.Default())
+	expectEq(fresh.DoubleRun.RunId, 0, "default has nothing to double")
+	local kept = ProfileSchema.Migrate({
+		Version = ProfileSchema.VERSION,
+		DoubleRun = { RunId = 5, Bundle = { Gold = 10, Gems = -3, Xp = 1.5, Items = { TabletCommon = 2, Nope = 4 } } },
+	})
+	expect(
+		kept.DoubleRun.RunId == 5 and kept.DoubleRun.Bundle.Gold == 10 and kept.DoubleRun.Bundle.Gems == nil
+			and kept.DoubleRun.Bundle.Xp == nil and kept.DoubleRun.Bundle.Items.TabletCommon == 2
+			and kept.DoubleRun.Bundle.Items.Nope == nil,
+		"cleaned"
+	)
+	local empty = ProfileSchema.Migrate({ Version = ProfileSchema.VERSION, DoubleRun = { RunId = 9, Bundle = {} } })
+	expectEq(empty.DoubleRun.RunId, 0, "an empty reward is not doubleable")
 end)

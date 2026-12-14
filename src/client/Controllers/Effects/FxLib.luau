@@ -60,10 +60,10 @@ Fx.Easing = FxCore.Easing
 Fx.GLOBAL_CAP = FxCore.GLOBAL_CAP
 Fx.Meshes = FxMeshes
 
-local PART_POOL_MAX = 32
-local TRAIL_POOL_MAX = 30 -- budget: <= 30 trails alive
-local BEAM_POOL_MAX = 12 -- budget: <= 12 beams alive
-local EMITTER_POOL_MAX = FxCore.EMITTER_POOL_MAX -- budget: <= 96 emitters alive in the whole game
+local PART_POOL_MAX = 96
+local TRAIL_POOL_MAX = 90 -- budget: <= 90 trails alive (30 starved flights on a full board)
+local BEAM_POOL_MAX = 24 -- budget: <= 24 beams alive
+local EMITTER_POOL_MAX = FxCore.EMITTER_POOL_MAX -- budget: <= 200 emitters alive in the whole game
 
 -- Scale / curves (pure) --------------------------------------------------------------------------------
 

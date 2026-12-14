@@ -1691,8 +1691,8 @@ function Match.Step(state, now: number)
 	local poisoned, deathRec = {}, {} -- deathRec: the Kill record of a poisoned enemy, for the spread info
 	for _, enemy in survivors do
 		if enemy.hp <= 0 then
-			local gain = Formulas.KillMp(enemy.kind, state.wave)
-			if duel then
+			local gain = if enemy.summoned then 0 else Formulas.KillMp(enemy.kind, state.wave) -- Goblin portal spawns pay no MP
+			if duel and not enemy.summoned then
 				-- Owner spec: regular kill = min(110, 10 x wave) SP, a boss 2x that (max 220).
 				gain = math.min(Balance.Duel.BerserkMp, Balance.Duel.KillMpPerWave * state.wave)
 					* (if enemy.kind == "Boss" then Balance.Duel.BossKillMul else 1)

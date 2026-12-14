@@ -397,10 +397,11 @@ local function buildTile(self, parent, t, x: number, y: number, mode: string)
 	local drop = t.Kind == "Drop"
 	local tile = box(parent, `Tile_{t.Kind}`, x, y, d.w, d.h, { ZIndex = 3 })
 	local _, amount = RewardCell.Build(tile, {
-		Kind = if drop and t.Item then "Item" else CELL_KIND[t.Kind],
+		Kind = if drop and t.Cell then t.Cell elseif drop and t.Item then "Item" else CELL_KIND[t.Kind],
 		Id = t.DieId or t.ArtKey,
+		Rarity = t.Rarity,
 		Text = if drop then tostring(t.Count or 1) else t.Text,
-		Label = if drop and not t.Item then string.upper(t.Name or t.Rarity or "DIE") else nil,
+		Label = if drop and t.Cell == "Weapon" then t.Name elseif drop and not t.Item and not t.Cell then string.upper(t.Name or t.Rarity or "DIE") else nil,
 	}, 0, 0, d.w, 3, 1)
 	rise(self, tile)
 	if not drop then
@@ -905,9 +906,9 @@ function ResultsView:Render(v, animate: boolean)
 		self:_summary(v)
 	else
 		self:_duel(v)
-		if v.Restore then
-			self:_restore(v.Restore)
-		end
+	end
+	if v.Restore then -- the paid pill: Restore DR after a 1v1 loss, Double Rewards after a Solo / Co-op run
+		self:_restore(v.Restore)
 	end
 	for _, name in GROUPS do
 		local g = self.Window:FindFirstChild(name)

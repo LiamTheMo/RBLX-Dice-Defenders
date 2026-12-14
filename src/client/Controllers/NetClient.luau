@@ -65,13 +65,13 @@ local MIN_INTERVAL = {
 	PartyAction = 0.5,
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	SetSpeed = 1.0, -- server bucket 1/s, burst 3
-	WeaponSwing = 0.3, -- server bucket 4/s, burst 6
+	WeaponSwing = 0.12, -- server bucket 8/s, burst 10 (the weapon cooldown is checked per weapon)
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
 }
 -- Requests of an intent allowed in flight at once (default 1). A slow round trip would otherwise cap a spammed button below
 -- its 10 clicks/s: each upgrade / summon / merge / power-up press is its own action, so a few may overlap (server bucket 10/s, burst 12).
-local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, PowerUp = 3 }
+local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, PowerUp = 3, WeaponSwing = 3 } -- swings overlap on a slow round trip: a dropped one plays but never hits
 local pending = {}
 local seq = 0
 local lastSent = {}

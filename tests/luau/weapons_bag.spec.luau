@@ -21,7 +21,7 @@ end)
 
 test("weapons bag: owned weapon equips, equipped one unequips", function()
 	local r = rows({ Weapon = "WoodenBat", WeaponsOwned = { Icicle = true } })
-	expectEq(r.Icicle.Footer, "OWNED", "owned footer")
+	expectEq(r.Icicle.Footer, nil, "no footer: only owned weapons are listed")
 	local d = Items.Detail(r.Icicle)
 	expect(d.Buttons[1].Id == "Equip" and d.Buttons[1].Enabled and d.Buttons[1].Send, "equip enabled")
 	expect(d.Buttons[2].Id == "Unequip" and not d.Buttons[2].Enabled, "unequip disabled")

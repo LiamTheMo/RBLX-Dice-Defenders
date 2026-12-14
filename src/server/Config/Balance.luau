@@ -153,7 +153,7 @@ Balance.Remotes = table.freeze({
 	PartyAction = table.freeze({ rate = 2, burst = 6 }), -- *tune* (Join / Search can cost MemoryStore calls)
 	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune* (each call can cost a MemoryStore write)
 	SetSpeed = table.freeze({ rate = 1, burst = 3 }), -- *tune*
-	WeaponSwing = table.freeze({ rate = 4, burst = 6 }), -- *tune* (the cooldown itself is checked per weapon)
+	WeaponSwing = table.freeze({ rate = 8, burst = 10 }), -- *tune* (the cooldown itself is checked per weapon)
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	Summon = table.freeze({ rate = 10, burst = 12 }),

@@ -541,3 +541,17 @@ test(
 		Quests.Rng = old
 	end
 )
+
+test("SettleRun keeps the run's Gold, Gems, Xp and tablets (not dice) for Double Rewards; an empty run keeps nothing", function()
+	local p = fresh()
+	local ok = Quests.SettleRun(p, 21, 4, 0, N, nil, nil, { TabletCommon = 2 }, { M03 = 1 })
+	expect(ok, "settled")
+	local run = p.DoubleRun
+	expect(
+		run.RunId == 21 and run.Bundle.Gold == Formulas.RewardGold(4) and run.Bundle.Items.TabletCommon == 2
+			and run.Bundle.Dice == nil,
+		"stored without the boss die"
+	)
+	Quests.SettleRun(p, 22, 0, 0, N, nil, nil, {})
+	expectEq(p.DoubleRun.RunId, 0, "a wave-0 run leaves nothing to double")
+end)

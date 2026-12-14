@@ -296,6 +296,19 @@ function Quests.TabletDrops(waves: number, boosted: boolean?): { [string]: numbe
 	return items
 end
 
+-- What the paid "Double Rewards" grants again: the run's Gold, Gems, Xp, Trait Crystals and tablets (never boss dice).
+-- -> Profile.DoubleRun { RunId, Bundle }; RunId 0 = nothing to double.
+function Quests.DoubleRun(runId: number, bundle: any): { RunId: number, Bundle: any }
+	local again = {}
+	for _, key in { "Gold", "Gems", "Xp", "TraitCrystals" } do
+		again[key] = bundle[key]
+	end
+	if type(bundle.Items) == "table" and next(bundle.Items) then
+		again.Items = table.clone(bundle.Items)
+	end
+	return { RunId = if next(again) then runId else 0, Bundle = again }
+end
+
 -- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Items?}
 -- (zero parts left out), then updates the stats, adds the run's kills to today's and
 -- this week's totals and gives each owned die of the match `deck` Mastery Xp = waves.
@@ -351,6 +364,7 @@ function Quests.SettleRun(
 		return false, code
 	end
 	profile.LastRewardRunId = runId
+	profile.DoubleRun = Quests.DoubleRun(runId, bundle)
 	if world ~= 2 then -- Frost Peaks waves are not Dice Kingdom waves: they never open the next world
 		profile.BestWave = math.max(profile.BestWave, waves)
 	else

@@ -453,6 +453,13 @@ local function snapshot(player: Player)
 		for id, count in reward.Dice or {} do
 			table.insert(drops, { Id = id, Count = count })
 		end
+		if (reward.TraitCrystals or 0) > 0 then
+			table.insert(drops, { Id = "TraitCrystals", Count = reward.TraitCrystals, Cell = "TraitCrystal" })
+		end
+		local weaponWon = if loot.runId == match.runId then loot.weapons[player] else nil
+		if weaponWon and weaponWon.Icicle then
+			table.insert(drops, { Id = "Icicle", Name = "Icicle", Count = 1, Cell = "Weapon", Rarity = "Rare" })
+		end
 		table.sort(drops, byDropId)
 		out.Drops = if #drops > 0 then drops else nil
 	end
@@ -542,6 +549,7 @@ local function meta(player: Player, profile)
 		Achievements = claims.Achievements,
 		Mastery = claims.Mastery,
 		Rating = Rating.View(profile.Rating),
+		DoubleRun = profile.DoubleRun ~= nil and profile.DoubleRun.RunId ~= 0, -- the results screen offers Double Rewards
 		Gems = profile.Gems,
 		TraitCrystals = profile.TraitCrystals, -- the Trait Reroll NPC spends them
 		CommunityClaimed = profile.Redeemed.community == true, -- the Rewards NPC's gift was taken
@@ -721,7 +729,7 @@ local function settle(room, skipPlayer: Player?)
 				if won and next(won) then
 					BadgeService.BossDie(player)
 				end
-				LeaderboardService.Wave(player, match.wavesCompleted, match.mode)
+				LeaderboardService.Wave(player, match.wavesCompleted, match.mode, match.world)
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end
@@ -1663,7 +1671,8 @@ end
 -- The room speed (1 or 2) a player's swing runs at; 1 outside a room.
 function MatchService.RoomMult(player: Player): number
 	local room = plots:RoomOf(player)
-	return if room and room.clock then room.clock.mult else 1
+	local playing = room ~= nil and room.match ~= nil and room.match.phase == "Playing" -- the lobby swings at normal speed
+	return if playing and room.clock then room.clock.mult else 1
 end
 
 -- A weapon swing's hit (WeaponService, at the clip's hit frame): only the swinger's own running match (a Duel: own-lane boss objects only).

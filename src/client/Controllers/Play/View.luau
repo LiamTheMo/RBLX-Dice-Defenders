@@ -950,6 +950,7 @@ function View:_buildRight(pnl)
 				["BOSS DICE"] = "Dice",
 				ITEMS = "Items",
 				TRAIT = "Trait Crystal",
+				ICICLE = "Icicle",
 			}
 			local nm = Parts.text(tile, {
 				Name = "RewardName",

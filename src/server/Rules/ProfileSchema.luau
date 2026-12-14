@@ -142,6 +142,7 @@ function ProfileSchema.Default()
 		FastSpeed = false, -- the saved 2x vote: this player votes for 2x speed in every match
 		AllUnlocked = false, -- legacy profile field, retained for compatibility; it does not grant feature access
 		LastRewardRunId = 0,
+		DoubleRun = { RunId = 0, Bundle = {} }, -- the last Solo/Co-op run's reward, kept for the paid Double Rewards
 		profileRevision = 0,
 		Dice = starterDice(),
 		Deck = {},
@@ -485,6 +486,24 @@ local function cleanCounts(stored: any, catalog)
 	return counts
 end
 
+-- The run reward a paid Double Rewards repeats: counters and tablets only (absent in older saves = nothing to double).
+local function cleanDoubleRun(stored: any)
+	local bundle, runId = {}, 0
+	if type(stored) == "table" and type(stored.Bundle) == "table" and Validate.IsInt(stored.RunId, 1, 2 ^ 31 - 1) then
+		for _, key in { "Gold", "Gems", "Xp", "TraitCrystals" } do
+			if Validate.IsInt(stored.Bundle[key], 1, Validate.MAX_INT) then
+				bundle[key] = stored.Bundle[key]
+			end
+		end
+		local items = cleanCounts(stored.Bundle.Items, Inventory.Items)
+		if next(items) then
+			bundle.Items = items
+		end
+		runId = if next(bundle) then stored.RunId else 0
+	end
+	return { RunId = runId, Bundle = bundle }
+end
+
 -- Owned cosmetics, and Equipped = {[slot] = id} kept only for an owned id in its own Slot.
 local function cleanCosmetics(stored: any)
 	local owned, equipped = {}, {}
@@ -664,6 +683,7 @@ function ProfileSchema.Migrate(stored: any)
 		FastSpeed = data.FastSpeed == true,
 		AllUnlocked = data.AllUnlocked == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
+		DoubleRun = cleanDoubleRun(data.DoubleRun),
 		profileRevision = Validate.IsInt(data.profileRevision, 0, 2 ^ 52) and data.profileRevision or 0,
 		adminEditId = if type(data.adminEditId) == "string" and #data.adminEditId == 36 then data.adminEditId else nil,
 		Dice = dice,
