@@ -23,7 +23,14 @@ local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 17
+ProfileSchema.VERSION = 18
+
+local DEFAULT_WEAPON = "" -- the Inventory.Weapons entry marked Default: always owned, equipped on a new or migrated profile
+for id, weapon in Inventory.Weapons do
+	if weapon.Default then
+		DEFAULT_WEAPON = id
+	end
+end
 
 local NEW_PLAYER_GEMS = 500 -- a brand-new profile starts with these
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
@@ -128,9 +135,11 @@ function ProfileSchema.Default()
 		Version = ProfileSchema.VERSION,
 		Gold = 0,
 		BestWave = 0,
+		BestWave2 = 0, -- Frost Peaks
 		RunsPlayed = 0,
 		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
+		FastSpeed = false, -- the saved 2x vote: this player votes for 2x speed in every match
 		AllUnlocked = false, -- legacy profile field, retained for compatibility; it does not grant feature access
 		LastRewardRunId = 0,
 		profileRevision = 0,
@@ -145,6 +154,7 @@ function ProfileSchema.Default()
 		Xp = 0,
 		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Tablet" step needs one in the Bag from the first join
 		Cosmetics = { Owned = {}, Equipped = {} },
+		Weapons = { Owned = {}, Equipped = DEFAULT_WEAPON }, -- Owned = {[id] = true} for non-Default weapons; Equipped "" = bare hands
 		Stats = { Kills = 0, Wins = 0, Rolls = 0, Tablets = 0, Rerolls = 0 },
 		Weekly = { Week = 0, Kills = 0, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} },
 		Login = { Streak = 0, LastDay = 0 },
@@ -393,6 +403,11 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		data.Gifts = nil
 		return data
 	end,
+	-- v17 -> v18: Weapons starts empty with the Default weapon equipped (any stray value is dropped).
+	[17] = function(data)
+		data.Weapons = nil
+		return data
+	end,
 }
 
 local function count(value: any): number
@@ -434,6 +449,9 @@ end
 -- Play milestones and 1v1 rank rewards keep their claimed flags in one table.
 local function cleanMilestones(stored: any)
 	local flags = cleanFlags(stored, Milestones.List)
+	for id in cleanFlags(stored, Milestones.Frost) do
+		flags[id] = true
+	end
 	for id in cleanFlags(stored, RankRewards.List) do
 		flags[id] = true
 	end
@@ -481,6 +499,26 @@ local function cleanCosmetics(stored: any)
 				end
 			end
 		end
+	end
+	return { Owned = owned, Equipped = equipped }
+end
+
+-- Owned = known non-Default weapon ids; Equipped = "" or an id that is Default or owned (a missing table equips the Default).
+local function cleanWeapons(stored: any)
+	if type(stored) ~= "table" then
+		return { Owned = {}, Equipped = DEFAULT_WEAPON }
+	end
+	local owned = {}
+	if type(stored.Owned) == "table" then
+		for id, weapon in Inventory.Weapons do
+			if stored.Owned[id] == true and not weapon.Default then
+				owned[id] = true
+			end
+		end
+	end
+	local equipped = stored.Equipped
+	if equipped ~= "" and not (type(equipped) == "string" and (equipped == DEFAULT_WEAPON or owned[equipped])) then
+		equipped = DEFAULT_WEAPON
 	end
 	return { Owned = owned, Equipped = equipped }
 end
@@ -619,9 +657,11 @@ function ProfileSchema.Migrate(stored: any)
 		Version = ProfileSchema.VERSION,
 		Gold = count(data.Gold),
 		BestWave = count(data.BestWave),
+		BestWave2 = count(data.BestWave2),
 		RunsPlayed = count(data.RunsPlayed),
 		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
+		FastSpeed = data.FastSpeed == true,
 		AllUnlocked = data.AllUnlocked == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
 		profileRevision = Validate.IsInt(data.profileRevision, 0, 2 ^ 52) and data.profileRevision or 0,
@@ -639,6 +679,7 @@ function ProfileSchema.Migrate(stored: any)
 		Xp = count(data.Xp),
 		Items = cleanCounts(data.Items, Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),
+		Weapons = cleanWeapons(data.Weapons),
 		Stats = {
 			Kills = count(stats.Kills),
 			Wins = count(stats.Wins),

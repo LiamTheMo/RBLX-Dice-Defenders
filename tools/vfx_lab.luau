@@ -286,7 +286,8 @@ local function bossInfo(variant, o, seat, id, length, distance)
 	elseif variant == "IceDragon" then
 		info.NoJump = state == "noJump" or distance > 0.9 * length
 		if not info.NoJump then
-			info.LandDistance = math.min(distance + 0.12 * length, 0.9 * length)
+			local cfg = require(game:GetService("ReplicatedStorage").Shared.Bosses).Ability.IceDragon
+			info.LandDistance = math.min(distance + cfg.Advance * length, cfg.MaxRouteFraction * length)
 		end
 	else
 		error("invalid World 2 boss")
@@ -539,6 +540,11 @@ local function bossSession(folder, variant, options)
 	end
 	function s.series(times, hold)
 		assert(#times > 0 and #times <= 25, "1 to 25 snap times")
+		local previous = s.time
+		for _, t in ipairs(times) do
+			assert(t >= previous and t < math.huge, "snap times must be ascending")
+			previous = t
+		end
 		local gui = Instance.new("ScreenGui")
 		s.marker = gui
 		gui.Name, gui.IgnoreGuiInset, gui.DisplayOrder, gui.ResetOnSpawn = "_LabMark", true, 1000, false
@@ -547,7 +553,7 @@ local function bossSession(folder, variant, options)
 			UDim2.fromOffset(8, 8), 0, Color3.fromRGB(0, 255, 0), gui
 		gui.Parent = Players.LocalPlayer.PlayerGui
 		local result = {}
-		for i, t in times do
+		for i, t in ipairs(times) do
 			table.insert(result, s.seek(t, true))
 			mark.BackgroundColor3 = Color3.fromRGB(255, 0, i * 10)
 			folder:SetAttribute("Snap", i)
@@ -571,6 +577,8 @@ local function bossSession(folder, variant, options)
 				id = e.id,
 				seat = e.seat,
 				tier = e.bossLab.Tier,
+				solo = e.bossLab.Solo,
+				hide = e.bossLab.Hide,
 				clip = actor.clip,
 				dead = actor.dead == true,
 				visual = actor.visual,
@@ -630,7 +638,9 @@ local function bossSession(folder, variant, options)
 			s.connection:Disconnect()
 			s.connection = nil
 		end
-		freeze(false)
+		if not hold or s.time < t then
+			freeze(false)
+		end
 		while s.time < t do
 			local dt = RS.PreSimulation:Wait()
 			assert(not s.stopped, "lab cleared")
@@ -640,6 +650,7 @@ local function bossSession(folder, variant, options)
 		if hold then
 			for _ = 1, 3 do
 				RS.RenderStepped:Wait()
+				assert(not s.stopped, "lab cleared")
 			end
 		else
 			s.connection = RS.PreSimulation:Connect(function(dt)
@@ -697,7 +708,7 @@ local function bossSession(folder, variant, options)
 		s.meshPending = {}
 		for name in require(ctrl.Effects.FxMeshes) do
 			if string.sub(name, 1, 3) == "W2_" then
-				while not Fx.Ready(name) and os.clock() < deadline do
+				while folder.Parent and not Fx.Ready(name) and os.clock() < deadline do
 					task.wait(0.05)
 				end
 				if not Fx.Ready(name) then
@@ -705,7 +716,7 @@ local function bossSession(folder, variant, options)
 				end
 			end
 		end
-		assert(liveArena() == live, "run changed while preparing")
+		assert(folder.Parent and liveArena() == live, "run changed while preparing")
 		add(variant, options)
 		for _, o in options.others or {} do
 			add(o.variant, o)
@@ -765,16 +776,35 @@ function Lab.BossAbility(variant, options)
 			end
 			return session.seek(arg, true)
 		elseif op == "Snaps" then
+			if arg[1] and arg[1] < session.time then
+				local o = table.clone(session.options)
+				o.snaps, o.hold = arg, extra
+				return show(session.variant, o)
+			end
 			return session.series(arg, extra)
+		elseif op == "Freeze" then
+			return session.seek(session.time, true)
 		elseif op == "Resume" then
 			return session.seek(session.time, false)
 		elseif op == "Update" then
 			session.actors[extra or 1].update(arg)
 		elseif op == "Remove" then
 			session.actors[arg or 1].remove()
-		elseif op == "Filter" then
+		elseif op == "Filter" or op == "Tier" then
 			local o = table.clone(session.options)
-			o.t0, o.freeze, o.solo, o.hide, o.snaps = session.time, true, arg, extra, nil
+			o.t0, o.freeze, o.snaps = session.time, true, nil
+			if op == "Filter" then
+				o.solo, o.hide = arg, extra
+			else
+				o.tier = arg
+				if o.others then
+					o.others = table.clone(o.others)
+					for i, actor in ipairs(o.others) do
+						o.others[i] = table.clone(actor)
+						o.others[i].tier = arg
+					end
+				end
+			end
 			return show(session.variant, o)
 		elseif op ~= "Status" then
 			error("unknown lab operation " .. tostring(op))
@@ -788,6 +818,9 @@ function Lab.BossAbility(variant, options)
 		folder:Destroy()
 	end
 	control.OnInvoke = function(op, arg, extra)
+		if op == "Status" and session and not session.stopped then
+			return session.status()
+		end
 		if op == "Clear" then
 			if session then
 				session.stop()

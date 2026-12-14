@@ -45,7 +45,7 @@ end
 Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
 Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
 -- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, tablet drop chances) x RewardMul;
--- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals. Closed to players for now:
+-- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals and IcicleDropPct percent for the Icicle weapon. Closed to players for now:
 -- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
 Balance.World2 = table.freeze({
 	HpMul = 2.0,
@@ -53,6 +53,7 @@ Balance.World2 = table.freeze({
 	CrystalPct = 0.5,
 	CrystalMin = 1,
 	CrystalMax = 2,
+	IcicleDropPct = 1, -- each cleared wave: this percent chance to drop the Icicle weapon (once owned, it stops dropping)
 })
 Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
@@ -151,6 +152,8 @@ Balance.Remotes = table.freeze({
 	CoopReady = table.freeze({ rate = 10, burst = 12 }),
 	PartyAction = table.freeze({ rate = 2, burst = 6 }), -- *tune* (Join / Search can cost MemoryStore calls)
 	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune* (each call can cost a MemoryStore write)
+	SetSpeed = table.freeze({ rate = 1, burst = 3 }), -- *tune*
+	WeaponSwing = table.freeze({ rate = 4, burst = 6 }), -- *tune* (the cooldown itself is checked per weapon)
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	Summon = table.freeze({ rate = 10, burst = 12 }),

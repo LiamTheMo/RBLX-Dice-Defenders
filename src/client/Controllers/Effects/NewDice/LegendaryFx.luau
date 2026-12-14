@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local MatchClock = require(script.Parent.Parent.Parent.MatchClock)
 local Fx = require(script.Parent.Parent.FxLib)
 local FxCore = require(script.Parent.Parent.FxCore)
 local EmitterLayers = require(script.Parent.Parent.EmitterLayers)
@@ -62,7 +63,7 @@ local function wired(id: string): boolean
 end
 
 local function nowT(): number
-	return workspace:GetServerTimeNow()
+	return MatchClock.Now()
 end
 
 local function enabled(): boolean

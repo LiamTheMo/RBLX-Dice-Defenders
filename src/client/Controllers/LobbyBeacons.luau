@@ -80,7 +80,7 @@ local function teleport(front: CFrame, distance: number)
 	params.FilterDescendantsInstances = { character }
 	local hit = workspace:Raycast(spot + Vector3.yAxis * 10, Vector3.yAxis * -40, params)
 	local ground = if hit then hit.Position.Y else front.Position.Y
-	local at = Vector3.new(spot.X, ground + humanoid.HipHeight + root.Size.Y / 2, spot.Z)
+	local at = Vector3.new(spot.X, ground + (if humanoid.RigType == Enum.HumanoidRigType.R6 then 3 else humanoid.HipHeight + root.Size.Y / 2), spot.Z)
 	character:PivotTo(CFrame.lookAt(at, Vector3.new(front.Position.X, at.Y, front.Position.Z)))
 	root.AssemblyLinearVelocity = Vector3.zero
 end

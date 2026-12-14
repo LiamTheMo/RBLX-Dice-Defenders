@@ -90,7 +90,7 @@ Funnel count: 1 of 10 (onboarding only).
 ### 2b. Funnels added 2026-12-10 (after the tutorial was removed)
 
 - **Onboarding** (`Analytics.Onboarding`): 1 Joined, 2 Daily Reward Claimed, 3 First Roll, 4 Five Dice Equipped, 5 Run Started, 6 First Summon, 7 First Merge, 8 Run Finished. The Roblox onboarding funnel cannot be versioned: numbers 2–8 changed, so historical dashboard data under those numbers must be interpreted separately from the new journey.
-- **GuidebookV2** (`Analytics.Funnel`): guide reward claims in catalog order, omitting the unavailable trait step; completion is the next number. The historical `Guidebook` funnel is untouched. If trait rerolls become available to everyone, `GuidebookV2Traits` includes the trait step under its own stable numbering. Funnel session ids are user ids.
+- **GuidebookV3** (`Analytics.Funnel`): guide reward claims in catalog order, omitting the unavailable trait step; completion is the next number. The historical `Guidebook` funnel is untouched. If trait rerolls become available to everyone, `GuidebookV3Traits` includes the trait step under its own stable numbering. Funnel session ids are user ids.
 - Roblox analytics events are server-only and do not appear from Studio playtests; dashboard verification requires a published place.
 
 ## 3. Dedupe and ordering

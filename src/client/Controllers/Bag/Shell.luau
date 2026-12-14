@@ -67,6 +67,7 @@ local GAP = 10 -- vertical gap left panel to footer
 local TOOLBAR_H, FOOTER_H = 63, 83 -- mockup: grid top y 288 (content y 63), loadout strip 682x83 at y 651
 local LINE_Y = -2 -- Full: the search / sort / action row sits this far from the content top (was 4)
 local FRAME_TOP, GRID_PAD = 50, 10 -- framed card grid: top below the search row; cards sit GRID_PAD inside the frame's sides
+local ACTIONS_W = 368 -- Full tier, tabs with a top bar: the width of the action buttons (TEAMS, UNEQUIP ALL) that now lead the top row
 local DETAIL_MAX, DETAIL_MIN = 368, 310 -- mockup detail panel 368 wide
 local LEFT_PANEL_BOTTOM_INSET = 41 -- left panel inset on desktop tabs without a footer
 local MIN_SCALE, MAX_SCALE = 0.8, 1.5
@@ -286,12 +287,17 @@ function Shell.new(parent, deps)
 		end
 		local ins = deps.fit()
 		local phone = size.Y < UiKit.PHONE_H
+		-- Phones show the desktop layout shrunk to fit (no Compact tier, no minimum scale), for every menu.
+		local shrink = phone
+		self.Shrunk = shrink
 		local availW = size.X - 2 * (ins.leftReal + if phone then 8 else 6)
 		local vpad = if phone then 0 else 4 -- the window box may reach the bag row: its bottom margin is transparent
 		local availH = (ins.bottomTopReal - 10 + vpad) * (if phone then 0.86 else 1) -- region [4, bottomTop - 6 + vpad]; phone menus stay shorter, centred
 		local full = if deps.window then setmetatable(deps.window, { __index = TIER.Full }) else TIER.Full -- deps.window: { W, H } of a smaller menu
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
-		local bs = if phone
+		local bs = if shrink
+			then math.min(availW / full.W, availH / full.H, MAX_SCALE)
+			elseif phone
 			then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
 			else math.min(size.X / 1672, size.Y / 941, MAX_SCALE)
 		if phone and deps.window then
@@ -304,7 +310,7 @@ function Shell.new(parent, deps)
 		local dw, dh = availW / bs, availH / bs -- design px that remain (phones)
 		Chrome.restroke(window, es)
 
-		local compact = phone
+		local compact = phone and not shrink
 		local t = if compact then TIER.Compact else full
 		local winW = if compact then math.min(if deps.window then full.W else t.W, dw) else t.W -- a small menu (deps.window) keeps its own width on phones
 		local hf = if compact then math.clamp(dh, 250, full.H) else full.H
@@ -339,7 +345,7 @@ function Shell.new(parent, deps)
 		-- Phones: centred in the free region. Full: horizontally centred at design y 86 (the 1672x941 mockup); on a taller-than-16:9
 		-- screen the spare height splits evenly; the window is never lower than the bag row's top nor higher than 4 real px.
 		local top
-		if compact then
+		if phone then
 			top = 4 + ((ins.bottomTopReal - 8 + vpad) - 4 - hf * bs) / 2
 		else
 			top = if deps.window
@@ -347,7 +353,7 @@ function Shell.new(parent, deps)
 				else 86 * es + math.max(0, size.Y - 941 * es) / 2
 			top = math.max(4, math.min(top, ins.bottomTopReal - 8 - hf * es))
 		end
-		local real = if compact then bs else es
+		local real = if phone then bs else es
 		local minD = math.ceil(MIN_HIT / es) -- round design pixels up for the 44 px touch target
 		window.Size = UDim2.fromOffset(winW, hf)
 		window.Position = UDim2.new(0.5, 0, 0, (top + hf * real / 2) / es)
@@ -382,10 +388,17 @@ function Shell.new(parent, deps)
 			topBar.Visible = topOn
 			-- With a top bar the detail panel drops below it and ends where the card grid ends (same height as the inventory).
 			-- Phones: the bar is the thin strip row (TEAMS / UNEQUIP ALL), the panel starts where the grid frame does.
-			local detailY = if topOn then (if compact then TOOLBAR_H else FRAME_TOP) else 0
+			local wideOn = self._wideOn == true and not compact -- Items: category pills left, search over the detail panel
+			local detailY = if topOn then (if compact then TOOLBAR_H else FRAME_TOP) elseif wideOn then FRAME_TOP else 0
 			local detailH = contentH - detailY
-			topBar.Position = UDim2.fromOffset(leftW + gap, if compact then -6 else LINE_Y)
-			topBar.Size = UDim2.fromOffset(detailW, if compact then TOOLBAR_H - 6 else 42)
+			-- Full: the action buttons lead the row on the left and the toolbar (count, search) spans the whole row, search over the detail panel.
+			local wide = topOn and not compact
+			toolbar:SetAttribute("ActionsW", if wide then ACTIONS_W else nil)
+			if wide or wideOn then
+				toolbar.Size = UDim2.fromOffset(leftW + gap + detailW, TOOLBAR_H)
+			end
+			topBar.Position = UDim2.fromOffset(if wide then 0 else leftW + gap, if compact then -6 else LINE_Y)
+			topBar.Size = UDim2.fromOffset(if wide then ACTIONS_W else detailW, if compact then TOOLBAR_H - 6 else 42)
 			detail.Position = UDim2.fromOffset(leftW + gap, detailY)
 			detail.Size = UDim2.fromOffset(detailW, detailH)
 			detailSlot.Size = UDim2.fromOffset(detailW, detailH - 8) -- offsets: Parts read slot widths in design px
@@ -487,6 +500,14 @@ end
 function Shell:SetTopBar(on: boolean)
 	if self._topOn ~= on then
 		self._topOn = on
+		self:Fit()
+	end
+end
+
+-- Tabs with category pills: the toolbar spans the row and the detail panel drops below it (Full tier only).
+function Shell:SetWideBar(on: boolean)
+	if self._wideOn ~= on then
+		self._wideOn = on
 		self:Fit()
 	end
 end

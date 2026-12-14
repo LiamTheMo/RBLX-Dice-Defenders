@@ -11,11 +11,6 @@ Cosmetics.Icon = "IconCrown"
 Cosmetics.Fallback = "IconCrown"
 Cosmetics.Grid = "Cosmetics"
 Cosmetics.Placeholder = "Search"
-Cosmetics.SortOptions = {
-	{ Id = "Rarity", Label = "Rarity (High to Low)" },
-	{ Id = "Name", Label = "Name" },
-	{ Id = "Equipped", Label = "Equipped" },
-}
 Cosmetics.DefaultSort = "Rarity"
 Cosmetics.DetailW = 323 -- mockup detail panel width
 Cosmetics.EmptyText = "No cosmetics yet"

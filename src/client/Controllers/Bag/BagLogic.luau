@@ -140,6 +140,8 @@ local ICON = {
 	ThornDice = "CosLeafyDie",
 	SproutCap = "CosCrown",
 	FireflyTrail = "CosOrbitRing",
+	WoodenBat = "WeaponWoodenBat",
+	Icicle = "WeaponIcicle",
 }
 function BagLogic.iconFor(id: string, fallback: string?, sprites): string?
 	local s = sprites and sprites[ICON[id]]

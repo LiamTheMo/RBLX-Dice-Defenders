@@ -145,20 +145,20 @@ end
 -- Routes one ClaimQuest id. Codes: BadTime, UnknownQuest, AlreadyClaimed,
 -- NotComplete, or a Rewards.Apply code (Overflow).
 -- A paid milestone also returns the bundle it paid (its random dice resolved) as a third value.
-function Claims.Claim(profile: any, id: any, now: any): (boolean, string?, any?)
+function Claims.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (boolean, string?, any?)
 	if not validNow(now) then
 		return false, "BadTime"
 	end
 	local kind = Claims.Kind(id)
 	if kind == "Quest" then
-		return Quests.Claim(profile, id, now)
+		return Quests.Claim(profile, id, now, isAdmin)
 	elseif kind == "Login" then
 		return claimLogin(profile, now)
 	elseif kind == "Milestone" or kind == "RankReward" then
 		-- rank rewards (Config/RankRewards, paid at a DR) share the play milestones' flags; the ids never clash
 		local m = Milestones.ById[id] or RankRewards.ById[id]
 		local reached = if kind == "Milestone"
-			then m.Reachable and profile.BestWave >= m.Wave
+			then m.Reachable and (if m.World == 2 then profile.BestWave2 or 0 else profile.BestWave) >= m.Wave
 			else profile.Rating.DR >= m.DR
 		if profile.Milestones[id] then
 			return false, "AlreadyClaimed"
@@ -219,6 +219,16 @@ function Claims.View(profile: any, now: number)
 		})
 	end
 
+	local frostMilestones = {}
+	for _, m in Milestones.Frost do
+		local claimed = profile.Milestones[m.Id] == true
+		table.insert(frostMilestones, {
+			Id = m.Id,
+			Claimed = claimed,
+			Claimable = not claimed and (profile.BestWave2 or 0) >= m.Wave,
+		})
+	end
+
 	local rankRewards = {}
 	for _, r in RankRewards.List do
 		local claimed = profile.Milestones[r.Id] == true
@@ -263,6 +273,7 @@ function Claims.View(profile: any, now: number)
 			NextDay = if open then streak + 1 else nil,
 		},
 		Milestones = milestones,
+		MilestonesFrost = frostMilestones,
 		RankRewards = rankRewards,
 		Achievements = achievements,
 		Mastery = mastery,

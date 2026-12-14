@@ -111,13 +111,14 @@ function PlayLogic.worlds(snap: any)
 			Id = w.Id,
 			Name = w.Name,
 			Art = w.Art,
-			Best = "--",
-			Locked = not (w.World == 2 and snap and snap.FeatureAccess and snap.FeatureAccess.World2 == true),
+			Best = if w.World == 2 then PlayLogic.bestText(snap and snap.BestWave2) else "--",
+			Progress = if w.World == 2 then tonumber(snap and snap.BestWave2) or 0 else nil, -- Frost Peaks: best wave toward the next world
+			Locked = not (w.World == 2 and met and snap and snap.FeatureAccess and snap.FeatureAccess.World2 == true), -- Frost Peaks opens at wave 50 in Dice Kingdom; a locked card can still be previewed
 			Met = met,
 			World = w.World,
 			After = prevName,
 		})
-		prevBest, prevName = 0, w.Name -- no best wave is tracked for these worlds yet, so the chain stops here
+		prevBest, prevName = tonumber(snap and snap.BestWave2) or 0, w.Name -- no best wave is tracked for these worlds yet, so the chain stops here
 	end
 	return out
 end
@@ -155,12 +156,17 @@ end
 -- (a wave the Trial has, not reached yet) or "Soon" (a wave the game does not have yet). Busy = a claim is in flight.
 -- Chips = one per reward: { Kind = "Coin"|"Gem"|"Xp"|"Die"|"Item"|"RandomDie"|"Other", Id?, Text = "+500" }, drawn as an icon
 -- with its amount, no words. Malformed Catalog rows and rewards are skipped.
-function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: boolean }?)
+function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: boolean }?, frost: boolean?)
 	local status = {}
-	for _, m in (if meta and type(meta.Milestones) == "table" then meta.Milestones else {}) :: { any } do
-		if type(m) == "table" and m.Id ~= nil then
-			status[m.Id] = m
+	for _, list in { meta and meta.Milestones, meta and meta.MilestonesFrost } do
+		for _, m in (if type(list) == "table" then list else {}) :: { any } do
+			if type(m) == "table" and m.Id ~= nil then
+				status[m.Id] = m
+			end
 		end
+	end
+	if frost then
+		catalog = { Milestones = catalog and catalog.MilestonesFrost }
 	end
 	local out = {}
 	for _, m in (if catalog and type(catalog.Milestones) == "table" then catalog.Milestones else {}) :: { any } do
@@ -508,6 +514,19 @@ function PlayLogic.repeatTiles(
 						Text = `{text} each wave: {w2.CrystalMin}-{w2.CrystalMax} Trait Crystals`,
 					},
 				},
+			},
+		})
+	end
+	if w2 and type(w2.IcicleDropPct) == "number" then
+		local text = `{pct(w2.IcicleDropPct)}%`
+		table.insert(tiles, {
+			Label = "ICICLE",
+			Icon = "IconCrystals",
+			Text = text,
+			Cycle = { { Kind = "Weapon", Id = "Icicle", Rarity = "Rare", Label = "Icicle", Text = text } },
+			Tip = {
+				Title = "ICICLE WEAPON",
+				Rows = { { Icon = "IconCrystals", Text = `{text} each wave: the Icicle weapon, once` } },
 			},
 		})
 	end

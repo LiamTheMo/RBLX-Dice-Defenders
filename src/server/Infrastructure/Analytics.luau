@@ -464,7 +464,7 @@ end
 
 -- Step numbers are stable within each version, including when the optional trait quest is unavailable.
 function Analytics.GuidebookStep(quests, id: string, traitId: string, traitsOpen: boolean): (string, number?)
-	local funnel = if traitsOpen then "GuidebookV2Traits" else "GuidebookV2"
+	local funnel = if traitsOpen then "GuidebookV3Traits" else "GuidebookV3"
 	local step = 0
 	for _, quest in quests do
 		if quest.Guide and (traitsOpen or quest.Id ~= traitId) then

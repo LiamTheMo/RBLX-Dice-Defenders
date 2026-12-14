@@ -15,6 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
+local MatchClock = require(script.Parent.MatchClock)
 
 local NetClient = {}
 
@@ -63,6 +64,8 @@ local MIN_INTERVAL = {
 	CoopReady = 0.1,
 	PartyAction = 0.5,
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
+	SetSpeed = 1.0, -- server bucket 1/s, burst 3
+	WeaponSwing = 0.3, -- server bucket 4/s, burst 6
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
 }
@@ -130,11 +133,14 @@ function NetClient.Start()
 				"PowerUp",
 				"AdminAction",
 				"AdminGift",
+				"AdminAnnounce",
 				"AdminRoll",
 				"AdminBoss",
 				"CoopReady",
 				"PartyAction",
 				"QueueDuel",
+				"SetSpeed",
+				"WeaponSwing",
 				"Surrender",
 				"LeaveDuel",
 				"LoadingDone",
@@ -144,6 +150,7 @@ function NetClient.Start()
 		end
 		folder:WaitForChild("State").OnClientEvent:Connect(function(snapshot)
 			NetClient.Last = snapshot
+			MatchClock.Set(snapshot.Clock)
 			NetClient.State:Fire(snapshot)
 		end)
 		folder:WaitForChild("Enemies").OnClientEvent:Connect(function(batch)
@@ -176,6 +183,13 @@ function NetClient.Start()
 				NetClient.Notice:Fire(string.sub(notice.Text, 1, 80))
 			end
 		end)
+		for name, signal in { Broadcast = NetClient.Broadcast, Gifted = NetClient.Gifted } do -- the banner lines (Controllers/Banner)
+			folder:WaitForChild(name).OnClientEvent:Connect(function(payload)
+				if type(payload) == "table" and type(payload.Text) == "string" then
+					signal:Fire(string.sub(payload.Text, 1, 120))
+				end
+			end)
+		end
 		folder:WaitForChild("Teleporting").OnClientEvent:Connect(function()
 			NetClient.Teleporting:Fire()
 		end)

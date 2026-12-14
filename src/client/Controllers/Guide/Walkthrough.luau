@@ -12,13 +12,13 @@ local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.Parent.NetClient)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local UiKit = require(script.Parent.Parent.UiKit)
+local SharedSprites = require(script.Parent.Parent.SharedSprites)
 local WalkthroughLogic = require(script.Parent.WalkthroughLogic)
 
 local GOLD = Color3.fromRGB(255, 214, 64)
-local BROWN = Color3.fromRGB(58, 30, 23)
 local RESCAN = 0.25 -- seconds between searches of the PlayerGui for the target
 
-local ARROW_GAP, ARROW_MAX, ARRIVED = 5, 9, 12 -- studs between ground arrows, how many are drawn, and how near counts as there
+local ARROW_GAP, ARROW_MAX, ARRIVED = 5, 18, 12 -- studs between ground arrows, how many are drawn (90 studs of trail), and how near counts as there
 
 -- Where each walk-to spot is (the lobby's Roll station / the Trait NPC), or nil while it has not streamed in.
 local function walkSpot(name: string): Vector3?
@@ -58,12 +58,18 @@ local function find(name: string): GuiObject?
 	if not pg then
 		return nil
 	end
+	local best, bestRank
 	for _, o in pg:GetDescendants() do
 		if o:IsA("GuiObject") and (o.Name == name or o:GetAttribute("GuideTarget") == name or o:GetAttribute(name) == true) and shown(o) then
-			return o
+			local rank = o:GetAttribute("GuideRank") -- several candidates: the highest rank wins
+			if rank == nil then
+				return o
+			elseif bestRank == nil or rank > bestRank then
+				best, bestRank = o, rank
+			end
 		end
 	end
-	return nil
+	return best
 end
 
 function Walkthrough.new(deps)
@@ -141,18 +147,17 @@ function Walkthrough.new(deps)
 		Size = UDim2.fromOffset(32, 28),
 		ZIndex = 6,
 	}, card)
-	local arrow = UiKit.make("TextLabel", {
+	local arrow = UiKit.make("ImageLabel", { -- the menu arrow art points right; Rotation turns it
 		BackgroundTransparency = 1,
-		Font = Enum.Font.FredokaOne,
-		Text = "\u{25BC}",
-		TextSize = 40,
-		TextColor3 = GOLD,
+		Image = SharedSprites.MenuArrowRight.Image,
+		ImageColor3 = Color3.fromRGB(255, 40, 40),
+		ScaleType = Enum.ScaleType.Fit,
+		Rotation = 90,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(44, 44),
 		Visible = false,
 		ZIndex = 5,
 	}, gui)
-	UiKit.make("UIStroke", { Color = BROWN, Thickness = 2 }, arrow)
 
 	local ring = UiKit.make("Frame", { -- a gold outline round the target (it never takes taps)
 		Name = "Ring",
@@ -180,20 +185,19 @@ function Walkthrough.new(deps)
 				self:_untarget()
 				return
 			end
-			local steps = self._steps
+			-- no waiting: go straight back to "select a die" (the Meta push below ends the guide once the fifth die is in)
+			self._equipPressed, self._seen = true, nil
 			self:_untarget()
-			task.delay(1, function()
-				if self._steps ~= steps then return end
-				local meta = NetClient.LastMeta
-				if meta and meta.Deck and #meta.Deck >= 5 then
-					self:Stop()
-				else
-					self._idx = 1
-				end
-			end)
+			local meta = NetClient.LastMeta
+			if meta and meta.Deck and #meta.Deck >= 5 then
+				self:Stop()
+			else
+				self._idx = 1
+			end
 			return
 		end
 		self._idx += 1
+		self._seen = nil
 		self:_untarget()
 	end
 	self._advance = advance
@@ -205,6 +209,17 @@ function Walkthrough.new(deps)
 	end)
 	self._conns = {
 		NetClient.Meta:Connect(function(meta)
+			if self._id == "G10" and type(meta.Quests) == "table" then -- the code was redeemed (however it got sent): the step is done
+				for _, q in meta.Quests do
+					if type(q) == "table" and q.Id == "G10" and type(q.Progress) == "number" and q.Progress >= (q.Goal or 1) then
+						self:Stop()
+						break
+					end
+				end
+			end
+			if self._id == "G11" and self._equipPressed and meta.Deck and #meta.Deck >= 5 and not self._swapDeck then
+				self:Stop() -- the fifth die is in
+			end
 			if self._id == "G11" and self._idx == 3 and self._swapDeck and meta.Deck and table.concat(meta.Deck, "\1") ~= self._swapDeck then
 				self:Stop()
 			end
@@ -238,6 +253,7 @@ function Walkthrough:Start(id: string)
 	self:_untarget()
 	self._steps, self._idx, self._id = steps, 1, id
 	self._rollScanAt, self._rollTargetName, self._rollText = nil, nil, nil
+	self._tabletAt, self._tabletWant, self._seen, self._equipPressed = nil, nil, nil, nil
 	self._gui.Enabled, self._dimGui.Enabled = true, true
 end
 
@@ -261,6 +277,11 @@ function Walkthrough:_walk(name: string?)
 		folder.Name = "WalkthroughArrows"
 		folder.Parent = workspace
 		list = { Folder = folder }
+			local pillar = Instance.new("Part") -- a gold light column over the spot, visible from afar
+			pillar.Name, pillar.Size, pillar.Anchored, pillar.CanCollide, pillar.CanQuery, pillar.CanTouch, pillar.CastShadow = "Beacon", Vector3.new(5, 140, 5), true, false, false, false, false
+			pillar.Material, pillar.Color, pillar.Transparency = Enum.Material.Neon, GOLD, 0.65
+			pillar.Parent = folder
+			list.Pillar = pillar
 		for i = 1, ARROW_MAX do
 			local part = Instance.new("Part")
 			part.Size, part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow =
@@ -271,20 +292,20 @@ function Walkthrough:_walk(name: string?)
 			face.Face, face.AlwaysOnTop, face.LightInfluence, face.SizingMode =
 				Enum.NormalId.Top, true, 0, Enum.SurfaceGuiSizingMode.PixelsPerStud
 			face.PixelsPerStud, face.Parent = 50, part
-			local label = UiKit.make("TextLabel", {
+			local label = UiKit.make("ImageLabel", {
 				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
-				Font = Enum.Font.FredokaOne,
-				Text = "\u{25B2}",
-				TextScaled = true,
-				TextColor3 = GOLD,
+				Image = SharedSprites.MenuArrowRight.Image,
+				ScaleType = Enum.ScaleType.Fit,
+				ImageColor3 = Color3.fromRGB(255, 40, 40),
+				Rotation = 0, -- the art points right; on the Top face that lands along the route (-90 pointed 90 degrees left of it)
 			}, face)
-			UiKit.make("UIStroke", { Color = BROWN, Thickness = 3 }, label)
 			list[i] = { Part = part, Label = label }
 		end
 		self._ground = list
 	end
 	local unit = dir.Unit
+	list.Pillar.Position = spot + Vector3.new(0, 60, 0)
 	local shift = (os.clock() * 4) % ARROW_GAP -- the arrows slide toward the spot and loop
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { character, list.Folder }
@@ -297,7 +318,7 @@ function Walkthrough:_walk(name: string?)
 			local ground = if hit then hit.Position.Y + 0.15 else root.Position.Y - 2.8
 			-- the Top face's up edge is the part's front (-Z): looking along `unit` points the arrow at the spot
 			a.Part.CFrame = CFrame.lookAt(Vector3.new(at.X, ground, at.Z), Vector3.new(at.X, ground, at.Z) + unit)
-			a.Label.TextTransparency = 0.25 + 0.75 * along / (ARROW_MAX * ARROW_GAP) -- fade with distance ahead
+			a.Label.ImageTransparency = 0.25 + 0.75 * along / (ARROW_MAX * ARROW_GAP) -- fade with distance ahead
 			a.Part.Parent = list.Folder
 		else
 			a.Part.Parent = nil
@@ -374,6 +395,14 @@ function Walkthrough:_frame()
 		return
 	end
 	local step = self._steps[self._idx]
+	if step and step.Until and deps.isOpen(step.Until) then
+		self._advance(self._steps)
+		return
+	end
+	if step and step.Gone and view.Kind == "Step" and self._seen and (self._target == nil or not shown(self._target)) then
+		self._advance(self._steps)
+		return
+	end
 	if self._id == "S1" and view.Kind == "Step" then
 		local now = os.clock()
 		if not self._rollScanAt or now - self._rollScanAt >= RESCAN then
@@ -388,6 +417,21 @@ function Walkthrough:_frame()
 		end
 		view.Target, view.Text = self._rollTargetName, self._rollText or "Rolling is unavailable."
 	end
+	if self._id == "G5" and view.Kind == "Step" and step.Target == "GuideTabletPick" then
+		local now = os.clock()
+		if not self._tabletAt or now - self._tabletAt >= 0.3 then -- find() walks the whole PlayerGui: keep it infrequent
+			self._tabletAt = now
+			local confirm = find("GuideConfirm")
+			local want = if confirm and confirm:GetAttribute("GuideReady") == true then "GuideConfirm" else "GuideTabletPick"
+			if want ~= self._tabletWant then
+				self:_untarget()
+				self._tabletWant = want
+			end
+		end
+		if self._tabletWant == "GuideConfirm" then
+			view.Target, view.Text = "GuideConfirm", "Press CONFIRM."
+		end
+	end
 	self:_walk(if step and step.Walk and (view.Kind == "Open" or not step.Target) then step.Walk else nil)
 	self._head.Text = `GUIDE  {view.Index}/{view.Total}`
 	self._text.Text = view.Text
@@ -400,13 +444,15 @@ function Walkthrough:_frame()
 		self:_untarget()
 	else
 		local now = os.clock()
-		if view.Target and (self._target == nil or not shown(self._target)) and now - self._scanAt >= RESCAN then
+		-- a ranked target (the best die to equip) is re-checked while it shows: cards are still being built in slices
+		local ranked = self._target ~= nil and self._target:GetAttribute("GuideRank") ~= nil
+		if view.Target and (self._target == nil or not shown(self._target) or ranked) and now - self._scanAt >= RESCAN then
 			self._scanAt = now
 			self:_untarget()
 			self._scanAt = now
 			local found = find(view.Target)
 			if found then
-				self._target = found
+				self._target, self._seen = found, true
 				if view.Fill and found:IsA("TextBox") and found.Text == "" then
 					found.Text = view.Fill -- the step types its code in for the player
 				end
@@ -423,7 +469,7 @@ function Walkthrough:_frame()
 		target = self._target
 	end
 	local pressable = target ~= nil and target:IsA("GuiButton") and view.Kind == "Step"
-	self._next.Visible = view.Kind == "Step" and not pressable -- nothing to press: the player taps NEXT
+	self._next.Visible = view.Kind == "Step" and not pressable and not (step and (step.Until or step.Gone)) -- nothing to press: the player taps NEXT
 	self:_layout(screen.Y < 500, self._next.Visible)
 	if target and shown(target) then
 		local off = -self._gui.AbsolutePosition
@@ -437,19 +483,24 @@ function Walkthrough:_frame()
 		self:_dim(p.X - 6, p.Y - 6, p.X + s.X + 6, p.Y + s.Y + 6)
 		if cx < screen.X * 0.2 or cx > screen.X * 0.8 then -- a button on a side edge: point in from the side, not over its neighbours
 			local left = cx < screen.X * 0.5
-			self._arrow.Text = if left then "\u{25C0}" else "\u{25B6}"
+			self._arrow.Rotation = if left then 180 else 0
 			self._arrow.AnchorPoint = Vector2.new(if left then 0 else 1, 0.5)
 			self._arrow.Position = UDim2.fromOffset(if left then p.X + s.X + 6 + bob else p.X - 6 - bob, p.Y + s.Y / 2)
 		else
 			local above = p.Y > screen.Y * 0.3
-			self._arrow.Text = if above then "\u{25BC}" else "\u{25B2}"
+			self._arrow.Rotation = if above then 90 else -90
 			self._arrow.AnchorPoint = Vector2.new(0.5, if above then 1 else 0)
 			self._arrow.Position = UDim2.fromOffset(cx, if above then p.Y - 2 + bob else p.Y + s.Y + 2 - bob)
 		end
 	else
 		self._arrow.Visible = false
 		self._ring.Visible = false
-		self:_undim()
+		-- a step that points at something keeps the screen dark while that thing is still being found (menu opening, scan gap)
+		if (view.Kind == "Open" and view.Hud ~= nil) or (view.Kind == "Step" and view.Target ~= nil) then
+			self:_dim(0, 0, 0, 0)
+		else
+			self:_undim()
+		end
 	end
 	-- the card keeps to the bottom edge, clear of a target sitting there
 	local cardTop = screen.Y * 0.8 - self._card.AbsoluteSize.Y

@@ -11,10 +11,12 @@ local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local NetClient = require(script.Parent.NetClient)
+local MatchClock = require(script.Parent.MatchClock)
 local UiSounds = require(script.Parent.UiSounds)
 local Chrome = require(script.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Bag.Parts)
 local RarityCell = require(script.Parent.RarityCell)
+local TraitVisual = require(script.Parent.TraitVisual)
 local HudLogic = require(script.Parent.HudLogic)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
@@ -209,12 +211,14 @@ local function buildSlot(i: number, id: string)
 		end
 	end
 	icon.ZIndex = 6
+	local traitIcon = TraitVisual.Create(content, UDim2.fromOffset(6, 6), UDim2.fromOffset(40, 40), 7) -- the die's trait, top left
 	local slot = {
 		Hit = hit,
 		Tile = tile,
 		Scale = scale,
 		Content = content,
 		Icon = icon,
+		TraitIcon = traitIcon,
 		IconColor = color,
 		Level = level,
 		Cost = cost,
@@ -253,6 +257,7 @@ local function renderPowerUps(snap, show: boolean)
 		local slot, info = ui.SlotList[row.Id], HudLogic.slotInfo(row, snap.MP)
 		slot.State = info.State
 		slot.Hit.Active = info.State == "idle"
+		TraitVisual.Set(slot.TraitIcon, row.Trait)
 		setText(slot.Level, info.LevelText)
 		setText(slot.Cost, info.CostText)
 		paintSlot(slot)
@@ -611,32 +616,45 @@ local function build()
 	playersBtn.Activated:Connect(function()
 		require(script.Parent.TabList).Toggle()
 	end)
-	local updateBtn = capsule("Update", 3, 138)
-	capsuleIcon(updateBtn, Sprites.TopBar.Megaphone, 32, 0.22)
-	make("TextLabel", {
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		Text = "Update",
-		TextSize = 20,
-		TextColor3 = WHITE,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0.4, 0.5),
-		Size = UDim2.fromOffset(70, 24),
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, updateBtn)
-	updateBtn.Activated:Connect(function()
-		showToast("Update notes are coming soon")
-	end)
 	local gearHit = capsule("Gear", 4, BAR_H)
 	local gearImage = make("ImageLabel", {
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.Surrender,
+		Image = SharedSprites.GameFlag.Image,
 		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(34, 34),
 	}, gearHit)
 	ui.Gear = { Hit = gearHit, Image = gearImage }
+
+	-- Speed vote: "1x" / "2x" in the bar; with a partner the votes so far ("1/2") hang under it. 2x runs only once all agree.
+	local speedHit = capsule("Speed", 1, 88)
+	speedHit.Size = UDim2.fromOffset(88, BAR_H - 10) -- smaller than the other capsules
+	speedHit.Visible = false
+	ui.Speed = {
+		Hit = speedHit,
+		Icon = make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = SharedSprites.GamePlay.Image,
+			ScaleType = Enum.ScaleType.Fit,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -25, 0.5, 0),
+			Size = UDim2.fromOffset(26, 26),
+		}, speedHit),
+		Label = make("TextLabel", {
+			Name = "Rate",
+			BackgroundTransparency = 1,
+			Text = "1x",
+			Font = Enum.Font.GothamBlack,
+			TextSize = 20,
+			TextColor3 = WHITE,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 8, 0.5, 0),
+			Size = UDim2.fromOffset(32, 26),
+		}, speedHit),
+		Votes = text(speedHit, { Position = UDim2.new(0.5, 0, 1, 14), Text = "", Visible = false, TextColor3 = GOLD_TEXT }, 22, 80),
+	}
 
 	-- Gem bonus badge under the flag: a gem with "+N%" at its top right; hover / tap lists where the bonus comes from.
 	local bonus = make("TextButton", {
@@ -1044,9 +1062,10 @@ local function updateCountdowns()
 	if not snap then
 		return
 	end
-	local now = workspace:GetServerTimeNow()
-	local nextIn = snap.NextWaveAt and snap.NextWaveAt - now
-	local bossIn = snap.RoundEndsAt and snap.RoundEndsAt - now -- Duel: the round timer, the boss comes when it runs out
+	local now = MatchClock.Now()
+	local mult = MatchClock.Mult() -- the countdowns show real seconds: sim seconds left / speed
+	local nextIn = snap.NextWaveAt and (snap.NextWaveAt - now) / mult
+	local bossIn = snap.RoundEndsAt and (snap.RoundEndsAt - now) / mult -- Duel: the round timer, the boss comes when it runs out
 	local showNext = nextIn ~= nil and nextIn > 0
 	ui.NextWaveBox.Visible = snap.Phase == "Playing" and (showNext or (bossIn ~= nil and bossIn > 0))
 	if ui.NextWaveBox.Visible then
@@ -1135,6 +1154,17 @@ local function render(snap)
 	local canSurrender = vis.Bar and snap.CanSurrender == true
 	ui.Gear.Hit.Visible = canSurrender
 	ui.WaitBox.Visible = vis.Bar and sur.Waiting
+	local speed = snap.Speed
+	local showSpeed = vis.Bar and snap.Phase == "Playing" and type(speed) == "table"
+	ui.Speed.Hit.Visible = showSpeed
+	if showSpeed then
+		ui.Speed.Icon.Image = if speed.Mine then SharedSprites.GameFastForward.Image else SharedSprites.GamePlay.Image
+		ui.Speed.Label.Text = if speed.Mine then "2x" else "1x"
+		ui.Speed.Label.TextColor3 = if speed.On then GOLD_TEXT else WHITE
+		ui.Speed.Icon.ImageColor3 = if speed.On then GOLD_TEXT else WHITE -- gold = running fast, white = not (yet)
+		ui.Speed.Votes.Visible = speed.Need > 1 and speed.Votes > 0
+		setText(ui.Speed.Votes, `{speed.Votes}/{speed.Need}`)
+	end
 	ui.BotTag.Visible = duel.Show and duel.IsBot
 	if not canSurrender then
 		surrendering = false -- the match ended or changed: re-arm for the next one
@@ -1190,6 +1220,15 @@ function Hud.Start()
 		NetClient.Rejected:Connect(function(_, code)
 			if TOASTS[code] then
 				showToast(TOASTS[code])
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		ui.Speed.Hit.Activated:Connect(function()
+			local speed = NetClient.Last and NetClient.Last.Speed
+			if speed then
+				task.spawn(NetClient.Request, "SetSpeed", not speed.Mine)
 			end
 		end)
 	)

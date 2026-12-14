@@ -1,0 +1,81 @@
+-- Hit-number counters for things players must break with their weapon: the Goblin King portal, a Hammer Lock on a die
+-- (same look as the World 2 pillar counter, FrostKit ctx.label). Set(key, cf, hits, total) shows "Hits hits/total" (hits still needed) or updates one;
+-- hits nil or <= 0 removes it. Fixed on-screen pixel size, like the enemy HP bars (phones smaller).
+local BossFxData = require(script.Parent.BossFxData)
+
+local HitCounter = {}
+local live: { [string]: { part: Part, label: TextLabel } } = {}
+local folder: Folder? = nil
+
+local function root(): Folder
+	local f = folder
+	if f == nil or f.Parent == nil then
+		f = Instance.new("Folder")
+		f.Name = "HitCounters"
+		f.Parent = workspace
+		folder = f
+	end
+	return f :: Folder
+end
+
+function HitCounter.Set(key: string, cf: CFrame?, hits: number?, total: number?)
+	local entry = live[key]
+	if cf == nil or hits == nil or hits <= 0 then
+		if entry then
+			entry.part:Destroy()
+			live[key] = nil
+		end
+		return
+	end
+	if entry == nil or entry.part.Parent == nil then
+		local part = Instance.new("Part")
+		part.Name = "HitCounter"
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Transparency = 1
+		part.Size = Vector3.one * 0.2
+		local gui = Instance.new("BillboardGui")
+		gui.Adornee = part
+		gui.AlwaysOnTop = true
+		gui.LightInfluence = 0
+		local cam = workspace.CurrentCamera
+		local pk = if cam and cam.ViewportSize.Y < 500 then 0.7 else 1 -- phones: smaller, as the pillar counter and enemy bars
+		gui.Size = UDim2.fromOffset(math.round(72 * pk), math.round(26 * pk))
+		-- the World 2 pillar counter: dark rounded plate with a light rim round the numbers
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromScale(1, 1)
+		frame.BackgroundColor3 = BossFxData.Palette.BlizzardShaman.Counter
+		frame.BackgroundTransparency = 0.05
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.25, 0)
+		corner.Parent = frame
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = BossFxData.Palette.BlizzardShaman.Bright
+		stroke.Thickness = 3
+		stroke.Parent = frame
+		frame.Parent = gui
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.TextScaled = true
+		label.TextColor3 = BossFxData.Palette.BlizzardShaman.Numeral
+		label.TextStrokeColor3 = BossFxData.Palette.BlizzardShaman.Counter
+		label.TextStrokeTransparency = 0.1
+		label.Font = Enum.Font.GothamBold
+		label.Parent = frame
+		gui.Parent = part
+		part.Parent = root()
+		entry = { part = part, label = label }
+		live[key] = entry
+	end
+	entry.part.CFrame = cf
+	entry.label.Text = ("Hits %d/%d"):format(hits, total or hits)
+end
+
+function HitCounter.Clear()
+	for key, entry in live do
+		entry.part:Destroy()
+		live[key] = nil
+	end
+end
+
+return HitCounter

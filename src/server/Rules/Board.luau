@@ -100,6 +100,7 @@ function Board.Merge(board: { any }, from: any, to: any, newType: any): (boolean
 	die.hits = 0
 	die.mirror, die.nextAt, die.rifts = nil, nil, nil -- a new type starts with fresh ability state
 	-- merge ends per-die effects of the old type (Tether set, Eclipse window/clock, Doomsday countdown, Surge buff, Mint hold, web)
+	die.pillar = nil -- a merged die leaves its Whiteout Pillar
 	die.tether, die.web, die.mintHold = nil, nil, nil
 	die.eclNext, die.eclOn, die.eclOff, die.eclBonus, die.eclBoss, die.doomAt = nil, nil, nil, nil, nil, nil
 	die.surgeFrom, die.surgeUntil, die.surgeSpeed = nil, nil, nil

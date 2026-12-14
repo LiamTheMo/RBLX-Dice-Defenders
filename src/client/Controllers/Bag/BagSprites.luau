@@ -153,4 +153,7 @@ return {
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png
 	CosCrown = { Image = "rbxassetid://135319981707362", Size = Vector2.new(294, 229) }, -- Bag_CosCrown.png
 	CosOrbitRing = { Image = "rbxassetid://84809217998528", Size = Vector2.new(371, 220) }, -- Bag_CosOrbitRing.png
+	-- Weapon icons: Assets/UI/icons/weapons (ChatGPT, dice-icon style, magenta keyed out)
+	WeaponWoodenBat = { Image = "rbxassetid://100970471355548", Size = Vector2.new(512, 512) },
+	WeaponIcicle = { Image = "rbxassetid://97144883099394", Size = Vector2.new(512, 512) },
 }

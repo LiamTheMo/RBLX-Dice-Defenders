@@ -354,6 +354,22 @@ test("stepQty: 1..owned, MAX picks owned, never above the server's 1e6 cap", fun
 	expectEq(BagLogic.stepQty(1, "max", 5e6), 1e6, "MAX never above 1e6")
 end)
 
+test("items Weapons pill: lists every Catalog weapon, only the default one owned, detail has no buttons", function()
+	local items = Tabs[1]
+	local rows = items.GetItems(nil, Catalog.Build(), nil, "Weapons")
+	expectEq(#rows, 2, "bat and icicle")
+	local byId = {}
+	for _, r in rows do
+		byId[r.Id] = r
+	end
+	expect(not byId.WoodenBat.Locked and byId.Icicle.Locked, "icicle is locked until upgraded")
+	expectEq(byId.Icicle.Rarity, "Rare", "icicle rarity")
+	local d = items.Detail(byId.Icicle)
+	expectEq(#d.Buttons, 0, "nothing to use or sell")
+	expectEq(d.Stats[1].Label, "Bleed", "effect rows shown")
+	expectEq(#items.GetItems(nil, nil, nil, "Weapons"), 0, "no Catalog yet: empty")
+end)
+
 test("items detail: USE / SELL states, the Catalog price and the header by kind", function()
 	local items = Tabs[1]
 	local frag = {

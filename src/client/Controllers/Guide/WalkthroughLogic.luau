@@ -2,7 +2,8 @@
 -- A step: { Text, Open = lobby menu that must be open, Hud = its lobby button (nil: opened another way), Label = the
 -- button's name on screen (default Open), OpenText = what to say while it is shut (default "Open the <Label> menu."),
 -- Walk = "Roll" | "Trait": arrows on the ground lead to that lobby spot while the player has not arrived (shown when the step has no target, or its menu is shut).
--- Target = GuideTarget attribute or Name of the thing to press }.
+-- Target = GuideTarget attribute or Name of the thing to press, Until = menu name (the step ends by itself when that menu opens),
+-- Gone = true (the step ends by itself when its target, once shown, goes away) }.
 -- Open: while that menu is shut the card says how to open it and points at Hud (if it has one).
 -- Target: it is outlined with the rest of the screen dimmed, and pressing it advances; with no target (or none on screen)
 -- the card has a NEXT button instead.
@@ -40,37 +41,31 @@ local STEPS = {
 		{
 			Open = "Roll",
 			Walk = "Roll",
-			OpenText = "Open the Roll station.",
+			OpenText = "Walk to the Roll station: follow the red arrows to the light beam.",
 			Text = "Press ROLL MAX.",
 			Target = "RollMax",
 		},
 	},
 	G11 = { -- Equip five dice
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die.", Target = "GuideEquipDie" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select your best die first.", Target = "GuideEquipDie" },
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press EQUIP.", Target = "Equip" },
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Tap an equipped die to replace it.", Target = "GuideSwapGrid" },
 	},
 	G5 = { -- Use a Tablet (the lobby's Items button opens the Bag on its Items tab)
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a tablet.", Target = "GuideTablet" },
-		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE, then pick a die.", Target = "Use" },
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE.", Target = "Use" },
+		-- the tablet popup: the dice area is outlined, then (once a die is picked) CONFIRM (Walkthrough switches the target)
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Pick a die to copy.", Target = "GuideTabletPick" },
 	},
 	G6 = { -- Upgrade a Die (the lobby's Dice button opens the Bag on its Dice tab)
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie" },
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE.", Target = "Upgrade" },
 	},
-	G7 = { -- Play a 1v1 Match
-		{ Open = "Play", Hud = "Play", Text = "Open the 1v1 tab.", Target = "Tab2" },
-		{ Open = "Play", Hud = "Play", Text = "Press FIND MATCH.", Target = "FindMatch" },
-	},
 	G8 = { -- Reroll a Trait
-		{ Walk = "Trait", Text = "Go to Trait Reroll." },
-		{
-			Open = "Trait",
-			Walk = "Trait",
-			OpenText = "Open Trait Reroll.",
-			Text = "Pick a die, then press REROLL.",
-			Target = "Reroll",
-		},
+		{ Walk = "Trait", Text = "Go to Trait Reroll.", Until = "Trait" }, -- moves on by itself once the menu opens
+		{ Open = "Trait", Walk = "Trait", OpenText = "Open Trait Reroll.", Text = "Tap here to pick a die.", Target = "SelectDice" },
+		{ Open = "Trait", Text = "Choose a die.", Target = "GuideTraitGrid", Gone = true }, -- moves on once the picker closes
+		{ Open = "Trait", Text = "Press REROLL.", Target = "Reroll" },
 	},
 	G9 = { -- Claim a Quest
 		{ Open = "Quests", Hud = "Quests", Text = "Select a completed quest.", Target = "GuideQuestDone" },

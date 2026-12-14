@@ -39,7 +39,7 @@ function Quests.new(parent, tabHost)
 	local api, conns = {}, {}
 	local rows, selected, onSelect, onSection = {}, nil, nil, nil
 	local pillSize = 15
-	local section, tabsRight = "Daily", 0 -- tabsRight: px kept free at the row's right end for CLAIM ALL
+	local section, tabsRight = "Story", 0 -- tabsRight: px kept free at the row's right end for CLAIM ALL
 	local resetText = { Daily = nil, Weekly = nil }
 	local setOns, timers = {}, {} -- setOns[id](bool); timers = { { Section, Timer } } of the rows shown
 	local narrow = false

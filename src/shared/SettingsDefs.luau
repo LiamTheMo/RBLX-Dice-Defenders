@@ -179,6 +179,19 @@ SettingsDefs.DEFS = table.freeze({
 		step = 5,
 		noEffectYet = true,
 	},
+	-- HIDDEN: saved with the settings but never drawn (no Settings tab lists it)
+	{
+		id = "updateSeen",
+		tab = "HIDDEN",
+		kind = "slider",
+		name = "Update seen",
+		desc = "The last Update Log the player has seen (UpdateLog.VERSION).",
+		default = 0,
+		min = 0,
+		max = 9999,
+		step = 1,
+		noEffectYet = false,
+	},
 	-- MISC
 	{
 		id = "highContrast",

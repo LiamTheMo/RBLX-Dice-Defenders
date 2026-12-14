@@ -80,6 +80,7 @@ function Bag.new(parent, deps)
 	})
 	local toolbar, grid = Parts.Toolbar(shell.Slots.Toolbar), Parts.Grid(shell.Slots.Grid)
 	local detail = Parts.Detail(shell.Slots.Detail)
+	local comingSoon = Parts.comingSoon(shell.GridFrame, shell.Slots.Grid.ZIndex + 10) -- Items categories that are not built yet
 	detail:OnPreview(function(gain: string?)
 		toolbar:SetGain(gain)
 	end)
@@ -138,7 +139,7 @@ function Bag.new(parent, deps)
 
 	local function resetState()
 		for i, tab in TABS do
-			state[i] = { query = "", sort = tab.DefaultSort, selected = nil, scroll = 0, qty = 1 }
+			state[i] = { query = "", sort = tab.DefaultSort, cat = tab.Tabs and tab.Tabs[1].Id, selected = nil, scroll = 0, qty = 1 }
 		end
 		pending = nil
 	end
@@ -157,6 +158,7 @@ function Bag.new(parent, deps)
 		local tab = TABS[cur]
 		local has = tab.HasTopBar == true
 		shell:SetTopBar(has)
+		shell:SetWideBar(tab.Tabs ~= nil)
 		if not has then
 			hud:SetPickMode(nil)
 			grid:SetPickTargets(nil)
@@ -198,7 +200,7 @@ function Bag.new(parent, deps)
 	local function render(keepScroll: boolean?)
 		local tab, st = TABS[cur], state[cur]
 		safe("render", function()
-			local items = tab.GetItems(meta, catalog, Sprites)
+			local items = tab.GetItems(meta, catalog, Sprites, st.cat)
 			view = BagLogic.sort(BagLogic.filter(items, st.query), st.sort)
 			local found = false
 			for _, it in view do
@@ -215,11 +217,16 @@ function Bag.new(parent, deps)
 			detail:SetFallback(tab.Fallback)
 			toolbar:SetPlaceholder(tab.Placeholder)
 			toolbar:SetQuery(st.query)
-			toolbar:SetSortOptions(tab.SortOptions, st.sort)
+			toolbar:SetTabs(tab.Tabs, st.cat)
+			local soon = false
+			for _, t in tab.Tabs or {} do
+				soon = soon or (t.Id == st.cat and t.Soon == true)
+			end
+			comingSoon.Visible = soon
 			if toolbar.SetCount then -- Parts.Toolbar shows it once it has the slot (open request in notes)
 				toolbar:SetCount(if tab.Count then tab.Count(meta, catalog) else nil, tab.CountGain == true)
 			end
-			grid:SetEmptyText(if st.query ~= "" then "No results" else tab.EmptyText)
+			grid:SetEmptyText(if st.query ~= "" then "No results" else (tab.EmptyTexts and tab.EmptyTexts[st.cat]) or tab.EmptyText)
 			grid:SetItems(view)
 			grid:SetSelected(st.selected)
 			renderDetail()
@@ -256,11 +263,9 @@ function Bag.new(parent, deps)
 			if code == "Throttled" then
 				return -- the HUD already says "Too fast, try again"
 			end
-			toast(
-				if ok
-					then (if action == "Tablet" and qty > 1 then ("+%d copies"):format(qty) else DONE[action])
-					else REPLIES[code] or tostring(code)
-			)
+			if not (ok and action == "Tablet") then -- a used tablet needs no "+1 copy": the die flying into the Bag says it
+				toast(if ok then DONE[action] else REPLIES[code] or tostring(code))
+			end
 			if ok and action == "Tablet" and fly then
 				fly({ { Kind = "Die", Id = id, Scatter = true } }) -- the die that got the copies scatters and flies into the Bag
 			end
@@ -326,8 +331,9 @@ function Bag.new(parent, deps)
 		state[cur].query = q
 		render(false)
 	end)
-	toolbar:OnSort(function(id)
-		state[cur].sort = id
+	toolbar:OnTab(function(id)
+		state[cur].cat = id
+		state[cur].selected = nil
 		render(false)
 	end)
 	grid:OnSelect(function(item)
@@ -473,6 +479,7 @@ function Bag.new(parent, deps)
 		hud:SetPickMode(nil)
 		grid:SetPickTargets(nil)
 		teamsPopup:Hide()
+		qtyPopup:Hide() -- the tablet's "Select Dice" must not outlive the menu
 		hud:SetBagMode(false)
 	end)
 

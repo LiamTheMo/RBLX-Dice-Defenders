@@ -422,7 +422,8 @@ function EmitterLayers.Play(
 	k: number?,
 	anchor: any?,
 	class: Class?,
-	lab: { Tier: string?, Frozen: boolean? }?
+	lab: { Tier: string?, Frozen: boolean? }?,
+	timeMult: number? -- sim seconds per real second: layer windows/lifetimes are sim seconds, played faster in a 2x room
 ): any
 	if layers == nil or #layers == 0 then
 		return nil
@@ -430,6 +431,7 @@ function EmitterLayers.Play(
 	local fx = getHost()
 	local tier = if lab and lab.Tier then (if lab.Tier == "Full" then "High" else "Low") else fx.Tier(reducedMotion)
 	local scale = k or 1
+	local mult = if lab then 1 else math.max(timeMult or 1, 1)
 	local states: { any } = {}
 	for i, layer in layers do
 		if i > FxCore.EMITTERS_PER_EFFECT then
@@ -502,6 +504,9 @@ function EmitterLayers.Play(
 		until false
 		s.h = h
 		s.on = false
+		if mult ~= 1 then
+			h.emitter.TimeScale = mult -- FxLib resets it to 1 on release
+		end
 		group.live += 1
 		group.claimed += s.cost
 		s.touched = applyExtras(h, layer)
@@ -570,7 +575,7 @@ function EmitterLayers.Play(
 			end
 			if frozen then dt = 0 end
 		end
-		t += dt
+		t += dt * mult
 		for _, s in states do
 			local layer = s.layer
 			local w = layer.window

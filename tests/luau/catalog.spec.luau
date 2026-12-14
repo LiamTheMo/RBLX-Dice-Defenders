@@ -94,6 +94,23 @@ test("every Inventory entry appears once with equal display fields", function()
 	expectEq(use.GoldPouch, "+200 Gold", "GoldPouch use text")
 end)
 
+test("weapons: Wooden Bat (Common, default) and Icicle (Rare, upgrade) with their effect rows", function()
+	local rows = {}
+	for _, row in Catalog.Build().Weapons do
+		rows[row.Id] = row
+	end
+	expectEq(rows.WoodenBat.Rarity, "Common", "bat rarity")
+	expectEq(rows.Icicle.Rarity, "Rare", "icicle rarity")
+	expect(rows.WoodenBat.Default and not rows.Icicle.Default, "only the bat is owned by default")
+	expectEq(rows.WoodenBat.Stats[1].Value, "+10% dmg taken", "wounded text")
+	expectEq(rows.Icicle.Stats[1].Value, "0.5% HP/s", "bleed text")
+	expectEq(rows.Icicle.Stats[2].Value, "-10% speed", "slow text")
+	expectEq(rows.Icicle.Stats[3].Value, "10s", "duration text")
+	local fx = Inventory.Weapons.Icicle.Effects
+	expect(fx.Bleed.Duration == 10 and fx.Slow.Duration == 10 and fx.Slow.Pct == 10, "icicle numbers")
+	expect(Inventory.Weapons.WoodenBat.Effects.Wounded.DamageMul == 1.1, "wounded is multiplicative x1.1")
+end)
+
 test("arrays only, no sparse keys, no functions, nothing shared with config", function()
 	local c = Catalog.Build()
 	local text = dump(c) -- asserts every table is a plain array or a plain record

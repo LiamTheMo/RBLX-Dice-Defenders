@@ -262,8 +262,11 @@ function CoopPopup.new(shell, deps)
 		end
 		clear(box)
 		local all = {}
+		local world = if deps.world then deps.world() else 1
 		for _, p in players:GetPlayers() do
-			table.insert(all, { UserId = p.UserId, Name = p.DisplayName })
+			if world ~= 2 or p == me or p:GetAttribute("World2Access") == true then -- a player who cannot play the chosen world is not listed
+				table.insert(all, { UserId = p.UserId, Name = p.DisplayName })
+			end
 		end
 		local inParty = {}
 		for _, m in CoopLogic.members(NetClient.Last) do

@@ -81,7 +81,6 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 			"G3",
 			"G5",
 			"G6",
-			"G7",
 			"G8",
 			"G9",
 			"G10",
@@ -531,4 +530,24 @@ test("the Meta views are remote-safe: arrays and string-keyed records only", fun
 	remoteSafe(Claims.View(p, N), "View")
 	remoteSafe(Claims.View(fresh(), N), "fresh View")
 	remoteSafe(Quests.View(p, N), "Quests.View")
+end)
+
+test("TraitReroll lock: the Guide reroll step is SOON for players and an ordinary step for an admin", function()
+	local Quests = require(Server.Rules.Quests)
+	local p = fresh()
+	p.Stats.Rerolls = 1
+	local function row(view)
+		for _, q in view.Quests do
+			if q.Id == "G8" then
+				return q
+			end
+		end
+	end
+	local locked = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks).Definitions.TraitReroll.Locked
+	expectEq(row(Quests.View(p, N)).Soon, if locked then true else nil, "player: SOON only while locked")
+	expectEq(row(Quests.View(p, N, true)).Soon, nil, "admin: open")
+	local ok, code = Claims.Claim(p, "G8", N)
+	expect(locked == (not ok and code == "ComingSoon"), "player claim refused only while locked: " .. tostring(code))
+	ok, code = Claims.Claim(p, "G8", N, true)
+	expect(code ~= "ComingSoon", "admin is past the lock (the step order may still apply): " .. tostring(code))
 end)

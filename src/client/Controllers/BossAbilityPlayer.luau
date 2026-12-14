@@ -14,7 +14,14 @@ local BossFx = require(script.Parent.Effects.BossFx)
 
 local BossAbilityPlayer = {}
 
-export type Data = { Fps: number?, Frames: number, Joints: { [string]: { number } }, root_dy: {number}?, root_forward: {number}? }
+export type Data = {
+	Fps: number?,
+	Frames: number,
+	Joints: { [string]: { number } },
+	root_dy: { number }?,
+	root_forward: { number }?,
+	root_pitch: { number }?,
+}
 export type Override = { poses: { [string]: CFrame }, weight: number }
 
 BossAbilityPlayer.BlendIn = 0.12 -- seconds from the walk pose into the clip
@@ -87,29 +94,42 @@ function BossAbilityPlayer.On(e, record)
 		return
 	end
 	if BossFx.IsFrost(variant) then
-		if not Frost.accept(e.lastCastAt,e.hasCast,record.At,record.Phase) then return end
+		if not Frost.accept(e.lastCastAt, e.hasCast, record.At, record.Phase) then
+			return
+		end
 		local incoming = if type(record.Info) == "table" then record.Info else {}
 		local same = record.At == e.lastCastAt
 		local previous = if same then e.ability else nil
 		local startAt = record.At - cfg.CastAt
-		local dist = if previous then previous.distance elseif e.dist then e.dist else math.max(0, e.speed * (startAt - e.spawnAt))
-		e.lastCastAt, e.hasCast, e.bossId = record.At, record.Phase=="cast", record.Id
+		local dist = if previous
+			then previous.distance
+			elseif e.dist then e.dist
+			else math.max(0, e.speed * (startAt - e.spawnAt))
+		e.lastCastAt, e.hasCast, e.bossId = record.At, record.Phase == "cast", record.Id
 		local landing = if previous then previous.landing else dist
 		if variant == "IceDragon" then
-			if not same or incoming.NoJump or incoming.LandDistance ~= nil then
-				landing = Frost.landing(dist,incoming)
+			-- A batched speed update can already place the enemy at its destination.
+			if type(incoming.From) == "number" then
+				dist = incoming.From
+			end
+			if not same or incoming.NoJump or incoming.LandDistance ~= nil or incoming.Distance ~= nil then
+				landing = Frost.landing(dist, incoming)
 			end
 			if not landing or (same and not previous) then
 				BossAbilityPlayer.Remove(e)
 				return
 			end
 		end
-		e.ability = previous or { startAt = startAt, data = BossAbilityPlayer.Data(variant), cfg = cfg, distance=dist }
+		e.ability = previous
+			or { startAt = startAt, data = BossAbilityPlayer.Data(variant), cfg = cfg, distance = dist }
+		e.ability.distance = dist
 		e.ability.landing = landing
-		local info = infoOf(e,record,variant)
+		local info = infoOf(e, record, variant)
 		local hook = if e.hasCast then "Cast" else "Windup"
-		BossFx.Call(variant,hook,e.rig.model,e.rig,info)
-		if e.hasCast then BossFx.Call(variant,"Impact",e.rig.model,e.rig,info) end
+		BossFx.Call(variant, hook, e.rig.model, e.rig, info)
+		if e.hasCast then
+			BossFx.Call(variant, "Impact", e.rig.model, e.rig, info)
+		end
 		return
 	end
 	local info = infoOf(e, record, variant)
@@ -125,14 +145,34 @@ end
 
 function BossAbilityPlayer.Root(e, serverNow: number, dist: number): (number, number)
 	local a = e.ability
-	if e.variant ~= "IceDragon" or not a or not a.landing or not e.hasCast then return dist, 0 end
+	if e.variant ~= "IceDragon" or not a or not a.landing or not e.hasCast then
+		return dist, 0
+	end
 	local t = serverNow - a.startAt
-	if t > a.cfg.ClipSeconds then return dist, 0 end
-	return Frost.root(a.data,t,a.distance,a.landing)
+	if t > a.cfg.ClipSeconds then
+		return dist, 0
+	end
+	return Frost.root(a.data, t, a.distance, a.landing)
+end
+
+-- Nose-up degrees of the baked root_pitch track at `serverNow`, scaled by the clip blend weight; 0 when absent.
+function BossAbilityPlayer.Pitch(e, serverNow: number): number
+	local a = e.ability
+	local track = if a and a.data then a.data.root_pitch else nil
+	local weight = if a and track then BossAbilityPlayer.Weight(a.cfg.ClipSeconds, serverNow - a.startAt) else nil
+	if not track or not weight then
+		return 0
+	end
+	local frame = math.clamp((serverNow - a.startAt) * (a.data.Fps or 30), 0, #track - 1)
+	local i = math.floor(frame)
+	local lo = track[i + 1]
+	return (lo + ((track[i + 2] or lo) - lo) * (frame - i)) * weight
 end
 
 function BossAbilityPlayer.Remove(e)
-	if e.bossId then BossFx.Remove(e.bossId) end
+	if e.bossId then
+		BossFx.Remove(e.bossId)
+	end
 	e.ability = nil
 end
 

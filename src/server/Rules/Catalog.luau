@@ -6,6 +6,7 @@
 --     PowerUp = { Max, Costs, DamagePerTier },
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
+--     Weapons = {{Id, Name, Rarity, Type, Default, Description, Stats = {{Label, Value}}}},
 --     Daily = { Days = {{Day, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
 --     Achievements = {{Id, Name, Desc, Goal, Badge, Rewards}},
 --     Mastery = { Max, Need = { per level 1..Max-1 }, Milestones = {{Lv, Rewards}} },
@@ -32,6 +33,7 @@ local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Weapons = require(game:GetService("ReplicatedStorage").Shared.Weapons)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
 local ShopRules = require(script.Parent.Shop)
@@ -56,6 +58,23 @@ local function useText(use): string?
 	end
 	table.sort(parts)
 	return table.concat(parts, ", ")
+end
+
+-- A weapon's effect rows for the Bag: {{Label, Value}} in fixed order (Wounded, Bleed, Slow), then Duration.
+local function weaponStats(effects)
+	local list = {}
+	local w, b, s = effects.Wounded, effects.Bleed, effects.Slow
+	if w then
+		table.insert(list, { Label = "Wounded", Value = ("+%g%% dmg taken"):format((w.DamageMul - 1) * 100) }) -- %g rounds float noise
+	end
+	if b then
+		table.insert(list, { Label = "Bleed", Value = ("%g%% HP/s"):format(b.HpPctPerSec) })
+	end
+	if s then
+		table.insert(list, { Label = "Slow", Value = ("-%g%% speed"):format(s.Pct) })
+	end
+	table.insert(list, { Label = "Duration", Value = ("%gs"):format((w or b or s).Duration) })
+	return list
 end
 
 -- One row per entry of `map`, sorted by Id; `row(id, entry)` picks the fields.
@@ -161,6 +180,17 @@ function Catalog.Build(now: number?)
 				Description = c.Description,
 			}
 		end),
+		Weapons = rows(Inventory.Weapons, function(id, w)
+			return {
+				Id = id,
+				Name = w.Name,
+				Rarity = w.Rarity,
+				Type = w.Type,
+				Default = w.Default == true,
+				Description = w.Description,
+				Stats = Weapons.AppendStats(id, weaponStats(w.Effects)), -- + Hands and swing / stab time rows
+			}
+		end),
 		Daily = {
 			Days = map(Daily.Days, function(d)
 				local lines = Rewards.Lines(d.Reward)
@@ -178,6 +208,13 @@ function Catalog.Build(now: number?)
 		Milestones = map(Milestones.List, function(m)
 			local lines = Rewards.Lines(m.Reward)
 			for rarity, n in m.Random or {} do -- display only: which die is drawn at claim time
+				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+			end
+			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = lines }
+		end),
+		MilestonesFrost = map(Milestones.Frost, function(m)
+			local lines = Rewards.Lines(m.Reward)
+			for rarity, n in m.Random or {} do
 				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
 			end
 			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = lines }
@@ -224,6 +261,7 @@ function Catalog.Build(now: number?)
 			CrystalPct = Balance.World2.CrystalPct,
 			CrystalMin = Balance.World2.CrystalMin,
 			CrystalMax = Balance.World2.CrystalMax,
+			IcicleDropPct = Balance.World2.IcicleDropPct,
 		},
 		Repeat = {
 			PerWave = Rewards.Lines({

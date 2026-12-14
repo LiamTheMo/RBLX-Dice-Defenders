@@ -25,6 +25,7 @@ local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local BossAbilities = require(script.Parent.BossAbilities)
 local Quests = require(script.Parent.Quests)
 local Abilities = require(script.Parent.Abilities)
+local StatusStamps = require(script.Parent.StatusStamps)
 
 local Match = {}
 
@@ -350,7 +351,7 @@ function Match.TryPowerUp(state, typeId: any, index: number?): (boolean, string?
 	return true, nil
 end
 
--- State snapshot rows {Id, Tier, Cost} in deck order; Cost is nil at the maximum tier.
+-- State snapshot rows {Id, Tier, Cost, Trait?} in deck order; Cost is nil at the maximum tier, Trait is the seat's trait id on that die.
 function Match.TiersView(state): { any }
 	local rows, seen = {}, {}
 	local discount = Abilities.PowerUpDiscount(state) -- Vault
@@ -358,7 +359,7 @@ function Match.TiersView(state): { any }
 		if not seen[id] then
 			seen[id] = true
 			local tier = state.tiers[id]
-			table.insert(rows, { Id = id, Tier = tier, Cost = Formulas.PowerUpCost(tier, discount) })
+			table.insert(rows, { Id = id, Tier = tier, Cost = Formulas.PowerUpCost(tier, discount), Trait = state.traits[id] })
 		end
 	end
 	return rows
@@ -662,7 +663,13 @@ local function spawn(state, now: number)
 			state.qi = 1
 			state.pass += 1
 		end
-		if #state.enemies + state.playerCount > Balance.MaxAlive then
+		local waveEnemies = 0
+		for _, e in state.enemies do
+			if not e.summoned then
+				waveEnemies += 1
+			end
+		end
+		if waveEnemies + state.playerCount > Balance.MaxAlive then
 			state.nextSpawnAt = math.max(state.nextSpawnAt, now) -- wait, never drop
 			return
 		end
@@ -787,7 +794,14 @@ local function updateEnemy(state, enemy, held: boolean?)
 		Over = if enemy.hp < 0 then -enemy.hp else nil,
 		Speed = if held then HOLD_SPEED else enemy.speed,
 		SpawnAt = spawnAt,
+		-- weapon statuses: the clock each ends at (client icon strip; nil when not active)
+		Wd = if enemy.wk then enemy.wk.at + state.paused else nil,
+		Bd = if enemy.bleed then enemy.bleed.at + state.paused else nil,
+		Ws = if enemy.wkSlowAt then enemy.wkSlowAt + state.paused else nil,
 	}
+	for field, t in StatusStamps.Build(enemy, state.lastNow, state.paused) do -- dice statuses: only the active ones
+		record[field] = t
+	end
 	local index = out.Hidx[enemy.id]
 	if index then
 		out.H[index] = record
@@ -798,6 +812,22 @@ local function updateEnemy(state, enemy, held: boolean?)
 end
 
 local function damage(state, enemy, amount: number)
+	local wk = enemy.wk
+	if wk and state.lastNow < wk.at then -- Wounded (weapon): takes more damage from every source
+		amount *= wk.mul -- not rounded: small DoT chunks must still scale (the client ceils hp)
+	end
+	local shield = enemy.shield or 0
+	if shield > 0 then -- Glacial Armor: the shield takes the hit before the health
+		local absorbed = math.min(shield, amount)
+		enemy.shield, amount = shield - absorbed, amount - absorbed
+		table.insert(state.out.A, {
+			Id = enemy.id,
+			Ability = "GlacialArmor",
+			Phase = "state",
+			At = state.lastNow + state.paused,
+			Info = { Shield = enemy.shield / (Bosses.Ability.AvalancheKing.ShieldCap * enemy.maxHp) },
+		})
+	end
 	enemy.hp -= amount
 	updateEnemy(state, enemy)
 end
@@ -830,10 +860,11 @@ end
 -- One speed from every modifier: base x slow, or HOLD_SPEED while a boss ability keeps it still.
 -- baseSpeed exists only while a modifier is active, so a hand-set enemy.speed is never shadowed.
 local function refreshSpeed(state, enemy, now: number)
-	if enemy.slowMul or enemy.held or enemy.frozen then
+	if enemy.slowMul or enemy.wkSlow or enemy.held or enemy.frozen then
 		local base = enemy.baseSpeed or enemy.speed
 		enemy.baseSpeed = base
-		setSpeed(state, enemy, if enemy.held or enemy.frozen then HOLD_SPEED else base * (enemy.slowMul or 1), now)
+		local slow = (enemy.slowMul or 1) * (enemy.wkSlow or 1) -- the weapon slow is its own field: it never fights the dice slow
+		setSpeed(state, enemy, if enemy.held or enemy.frozen then HOLD_SPEED else base * slow, now)
 	else
 		setSpeed(state, enemy, enemy.baseSpeed or enemy.speed, now)
 		enemy.baseSpeed = nil
@@ -882,39 +913,108 @@ local function summonHp(state): number
 	return math.max(1, math.floor(hp + 0.5))
 end
 
--- Portal Summon: queues the 4 spawns at a portal just ahead of the boss, one every regular spawn interval (none when it
--- is dead or too near the end). Returns that distance and the seconds until the last one is out, or nil when nothing
--- was queued.
-local function portalSummon(state, boss, at: number): (number?, number?)
+-- Portal Summon: opens a portal just ahead of the boss (none when it is dead, too near the end, or this boss already has
+-- one open). The portal keeps spawning (feedPortals) until players break it (Match.PortalHit). Returns the portal or nil.
+local function portalSummon(state, boss, at: number)
 	local cfg = boss.ability.cfg
 	local limit = cfg.MaxRouteFraction * pathLengthOf(state)
 	local bossDist = distAt(boss, at)
 	if boss.hp <= 0 or bossDist > limit then
-		return nil, nil
+		return nil
 	end
-	local dist = math.min(bossDist + cfg.PortalAhead, limit) -- in front of the boss, in its walking direction
-	local k = SUMMON_MUL
-	local fast = cfg.SummonFast * k
-	local n = cfg.SummonGrunts * k + fast
-	local gap = Formulas.SpawnInterval(state.wave) / k
-	local runners = {} -- the fast ones are spread evenly along the line (one: the middle)
-	for f = 1, fast do
-		runners[(f * (n + 1)) // (fast + 1)] = true
+	state.portals = state.portals or {}
+	for _, p in state.portals do
+		if p.bossId == boss.id then
+			return nil
+		end
 	end
-	for i = 1, n do
-		table.insert(state.pending, {
-			at = at + gap * (i - 1),
-			dist = dist,
-			kind = if runners[i] then "Runner" else "Grunt",
-			seat = boss.seat,
-		})
+	state.nextPortalId = (state.nextPortalId or 0) + 1
+	local portal = {
+		id = state.nextPortalId,
+		bossId = boss.id,
+		seat = boss.seat,
+		dist = math.min(bossDist + cfg.PortalAhead, limit), -- in front of the boss, in its walking direction
+		hits = cfg.PortalHits,
+		nextAt = at,
+		count = 0,
+		runnerEvery = cfg.RunnerEvery,
+		hpGrowth = cfg.SummonHpGrowth,
+	}
+	table.insert(state.portals, portal)
+	return portal
+end
+
+-- One equipped-weapon hit on a goblin portal (either co-op player's hits count; like PillarHit, the weapon feature that
+-- calls this is not built yet). The last hit breaks it: it stops spawning. Returns false for an unknown portal.
+-- A weapon hit on one enemy: Wounded / Bleed / Slow from Inventory.Weapons.Effects. Re-hits refresh the timer, never stack.
+-- Bosses take Slow at half strength. `seatIndex` credits the bleed damage to that seat. now = sim clock (state.lastNow).
+function Match.ApplyWeaponEffect(state, enemy, effects, now: number, seatIndex: number?)
+	local wounded, bleed, slow = effects.Wounded, effects.Bleed, effects.Slow
+	if wounded then
+		enemy.wk = { at = now + wounded.Duration, mul = wounded.DamageMul }
 	end
-	return dist, gap * (n - 1)
+	if bleed then
+		local carry = if enemy.bleed then enemy.bleed.carry else 0
+		enemy.bleed = { at = now + bleed.Duration, pct = bleed.HpPctPerSec, carry = carry, seat = seatIndex }
+	end
+	if slow then
+		local strength = slow.Pct / 100 * (if enemy.kind == "Boss" then 0.5 else 1)
+		enemy.wkSlow, enemy.wkSlowAt = math.clamp(1 - strength, 0.05, 1), now + slow.Duration
+		refreshSpeed(state, enemy, now)
+	end
+	updateEnemy(state, enemy)
+	state.out.dirty = true
+end
+
+function Match.PortalHit(state, portalId: number): boolean
+	for i, portal in state.portals or {} do
+		if portal.id == portalId then
+			portal.hits -= 1
+			if portal.hits <= 0 then
+				table.remove(state.portals, i)
+			end
+			table.insert(state.out.A, {
+				Id = portal.bossId,
+				Ability = "PortalSummon",
+				Phase = "state",
+				At = state.lastNow + state.paused,
+				Info = { PortalId = portalId, Hits = math.max(0, portal.hits) },
+			})
+			state.out.dirty = true
+			return true
+		end
+	end
+	return false
+end
+
+-- Queues the spawns every open portal owes by `now`: one per half regular spawn interval, every RunnerEvery-th a Runner, each
+-- one hpGrowth stronger than the last (a portal's own ramp; it never feeds the wave's HP). Paused while the field is full.
+local function feedPortals(state, now: number)
+	for _, portal in state.portals or {} do
+		local gap = Formulas.SpawnInterval(state.wave) / SUMMON_MUL
+		portal.nextAt = math.max(portal.nextAt, now - gap) -- never a burst to catch up
+		while portal.nextAt <= now do
+			if #state.enemies >= Balance.MaxAlive then
+				portal.nextAt = now + gap
+				break
+			end
+			portal.count += 1
+			table.insert(state.pending, {
+				at = portal.nextAt,
+				dist = portal.dist,
+				kind = if portal.count % portal.runnerEvery == 0 then "Runner" else "Grunt",
+				seat = portal.seat,
+				hpMul = 1 + portal.hpGrowth * (portal.count - 1),
+			})
+			portal.nextAt += gap
+		end
+	end
 end
 
 -- Creates the portal spawns that are due. SpawnAt is back-dated so dist = speed x (now - spawnAt) is the portal point
 -- at its spawn time. They are ordinary enemies but not part of the wave queue, so they never count toward its quota.
 local function spawnPending(state, now: number)
+	feedPortals(state, now)
 	local pending = state.pending
 	if #pending == 0 then
 		return
@@ -929,7 +1029,7 @@ local function spawnPending(state, now: number)
 		if state.mode == "Duel" then
 			speed *= duelSpeedMul(state.wave)
 		end
-		local hp = summonHp(state)
+		local hp = math.max(1, math.floor(summonHp(state) * (p.hpMul or 1) + 0.5))
 		local enemy = {
 			id = state.nextEnemyId,
 			kind = p.kind,
@@ -938,6 +1038,7 @@ local function spawnPending(state, now: number)
 			speed = speed,
 			spawnAt = p.at - p.dist / speed,
 			bornAt = p.at,
+			summoned = true, -- not part of the wave: the wave ends and the next one starts without it
 			dist = p.dist,
 			seat = p.seat,
 		}
@@ -975,8 +1076,25 @@ local function hammerLock(state, boss, rng): { number }
 	local cells = pickDistinct(rng, free, math.min(cfg.LockCount, cfg.MaxLocked - mine))
 	for _, cell in cells do
 		board[cell].lockedBy = boss.id
+		board[cell].lockHits = cfg.LockHits
 	end
 	return cells
+end
+
+-- One equipped-weapon hit on a boss-locked die (`seatIndex` 1 or 2 is whose board; like PortalHit the weapon feature that
+-- calls this is not built yet). The LockHits-th hit breaks the lock and the die fires again. Returns false for a die that
+-- is absent or not boss-locked.
+function Match.LockHit(state, seatIndex: number?, cell: number): boolean
+	local die = Match.Seat(state, seatIndex).board[cell]
+	if not die or not die.lockedBy or not die.lockHits then
+		return false
+	end
+	die.lockHits -= 1
+	if die.lockHits <= 0 then
+		die.lockedBy, die.lockHits = nil, nil
+	end
+	state.out.dirty = true
+	return true
 end
 
 -- Dice Shuffle: Dice random dice of the boss's board each go up or down 1 to Change pips (type and cell stay, a rise stops
@@ -1024,12 +1142,79 @@ local function releaseLocks(state)
 					end
 				end
 				if not alive[die.lockedBy] then
-					die.lockedBy = nil
+					die.lockedBy, die.lockHits = nil, nil
 					state.out.dirty = true
 				end
 			end
 		end
 	end
+end
+
+-- Whiteout Pillars: puts a pillar in a free socket of the boss's seat and marks up to Dice unmarked dice with it (their shots
+-- then pick a random reachable enemy, see the attack loop). Returns the pillar and the marked cells, or nil when no socket or
+-- no unmarked die is left. Pillars live on the seat, not the boss: they outlast it.
+local function whiteoutPillars(state, boss, rng)
+	local cfg = boss.ability.cfg
+	local seat = Match.Seat(state, boss.seat)
+	seat.pillars = seat.pillars or {}
+	local taken, socket = {}, nil
+	for _, p in seat.pillars do
+		taken[p.socket] = true
+	end
+	for slot = 1, cfg.Sockets do
+		if not taken[slot] then
+			socket = slot
+			break
+		end
+	end
+	local free = {}
+	for cell = 1, Balance.BoardCells do
+		if seat.board[cell] and not seat.board[cell].pillar then
+			table.insert(free, cell)
+		end
+	end
+	if boss.hp <= 0 or not socket or #free == 0 then
+		return nil, nil
+	end
+	local cells = pickDistinct(rng, free, cfg.Dice)
+	state.nextPillarId = (state.nextPillarId or 0) + 1
+	local pillar = { id = state.nextPillarId, socket = socket, hits = cfg.Hits, bossId = boss.id }
+	for _, cell in cells do
+		seat.board[cell].pillar = pillar.id
+	end
+	table.insert(seat.pillars, pillar)
+	return pillar, cells
+end
+
+-- One equipped-weapon hit on a pillar (either co-op player's hits count; the weapon feature that calls this is not built yet).
+-- The tenth hit breaks it and frees its dice. Returns false for an unknown pillar.
+function Match.PillarHit(state, pillarId: number): boolean
+	for _, seat in { state, state.partner } do
+		for i, pillar in seat.pillars or {} do
+			if pillar.id == pillarId then
+				pillar.hits -= 1
+				if pillar.hits <= 0 then
+					table.remove(seat.pillars, i)
+					for cell = 1, Balance.BoardCells do
+						local die = seat.board[cell]
+						if die and die.pillar == pillarId then
+							die.pillar = nil
+						end
+					end
+				end
+				table.insert(state.out.A, {
+					Id = pillar.bossId,
+					Ability = "WhiteoutPillars",
+					Phase = "state",
+					At = state.lastNow + state.paused,
+					Info = { PillarId = pillarId, Hits = math.max(0, pillar.hits), Socket = pillar.socket, Cells = {} },
+				})
+				state.out.dirty = true
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- Applies one boss ability event on the match clock. Replication: windup and cast go out as A records.
@@ -1047,14 +1232,37 @@ local function bossEvent(state, boss, event)
 		local at = event.At
 		local variant = boss.ability.variant
 		if variant == "GoblinKing" then
-			local dist, span = portalSummon(state, boss, at)
-			event.Target = dist
-			event.Info = if dist then { Distance = dist, Lane = boss.seat, Seconds = span } else nil
+			local portal = portalSummon(state, boss, at)
+			event.Target = if portal then portal.dist else nil
+			event.Info = if portal then { Distance = portal.dist, Lane = boss.seat, PortalId = portal.id, Hits = portal.hits } else nil
 		elseif variant == "CursedKing" then
 			local cells = hammerLock(state, boss, castRng(state, boss))
 			event.Target = if #cells > 0 then cells else nil
 			event.Info = { Cells = cells, Seat = boss.seat }
 			state.out.dirty = true
+		elseif variant == "AvalancheKing" then
+			if boss.hp > 0 then
+				local cap = cfg.ShieldCap * boss.maxHp
+				boss.shield = math.min(cap, (boss.shield or 0) + cfg.ShieldAdd * boss.maxHp)
+				event.Info = { Shield = boss.shield / cap }
+			end
+		elseif variant == "BlizzardShaman" then
+			local pillar, cells = whiteoutPillars(state, boss, castRng(state, boss))
+			if pillar then
+				event.Target = cells
+				event.Info = { PillarId = pillar.id, Socket = pillar.socket, Cells = cells, Hits = pillar.hits, Seat = boss.seat }
+				state.out.dirty = true
+			end
+		elseif variant == "IceDragon" then
+			local len = pathLengthOf(state)
+			local from = distAt(boss, at)
+			local to = math.min(from + cfg.Advance * len, cfg.MaxRouteFraction * len)
+			if boss.hp > 0 and to > from then
+				boss.spawnAt = at - to / boss.speed -- the boss is held, so its speed is HOLD_SPEED and this lands it at `to`
+				updateEnemy(state, boss)
+				event.Target = to
+				event.Info = { From = from, Distance = to, Lane = boss.seat }
+			end
 		elseif variant == "CourtJester" then
 			local cells, pips = diceShuffle(state, boss, castRng(state, boss))
 			event.Target = if #cells > 0 then cells else nil
@@ -1211,6 +1419,15 @@ local function attack(state, seat, index: number, now: number)
 					die.cd = now -- idle cooldown does not bank
 					break
 				end
+				if die.pillar then -- Whiteout Pillar: a random valid enemy instead of the normal priority
+					local pool = {}
+					for _, enemy in enemies do
+						if reachable(enemy) then
+							table.insert(pool, enemy)
+						end
+					end
+					first = pool[state.rng:NextInteger(1, #pool)]
+				end
 				-- Every target is chosen before any shot deals damage.
 				local shots = cfg.shots or 1
 				local targets = { first }
@@ -1323,6 +1540,7 @@ local function attack(state, seat, index: number, now: number)
 						Sg = if singularity and die.type == "M01" then true else nil, -- M01: the lone Astral's singularity shot
 						Vo = if cfg.spread and shot == 2 then true else nil, -- R03: the attack is a multi-bolt volley (one beat)
 						PoisonUntil = if ab.poison and target.hp > 0 then now + ab.poison.duration else nil,
+						Hu = if tr and tr.Hex then target.hexUntil else nil, -- Deathmark trait mark: its end
 						SupportCells = supportCells,
 						Lane = if twinshot then (if shot == 1 then 1 else -1) else nil,
 						SharedTarget = if twinshot and first == (targets[2] or first) then true else nil,
@@ -1388,6 +1606,14 @@ function Match.Step(state, now: number)
 			enemy.slowUntil, enemy.slowMul = nil, nil
 			refreshSpeed(state, enemy, at)
 		end
+		if enemy.wkSlowAt and now >= enemy.wkSlowAt then
+			local at = enemy.wkSlowAt
+			enemy.wkSlowAt, enemy.wkSlow = nil, nil
+			refreshSpeed(state, enemy, at)
+		end
+		if enemy.wk and now >= enemy.wk.at then
+			enemy.wk = nil
+		end
 		if enemy.frozenUntil and now >= enemy.frozenUntil then
 			local at = enemy.frozenUntil
 			enemy.frozenUntil, enemy.frozen = nil, nil
@@ -1437,6 +1663,28 @@ function Match.Step(state, now: number)
 	end
 
 	Abilities.Tick(abilityEnv, state, now, dt)
+
+	-- Weapon Bleed: % of CURRENT hp per second through damage() (whole points, the fraction carries); a bleed kill pays like any kill.
+	for _, enemy in survivors do
+		local bleed = enemy.bleed
+		if bleed then
+			if now >= bleed.at then
+				enemy.bleed = nil
+			elseif enemy.hp > 0 then
+				bleed.carry += enemy.hp * bleed.pct / 100 * dt
+				local whole = math.floor(bleed.carry)
+				if whole > 0 then
+					bleed.carry -= whole
+					local before = enemy.hp
+					damage(state, enemy, whole)
+					local seat = if bleed.seat then Match.Seat(state, bleed.seat) else nil
+					if seat then
+						seat.damageDealt = (seat.damageDealt or 0) + math.min(before - enemy.hp, math.max(0, before))
+					end
+				end
+			end
+		end
+	end
 
 	-- Deaths + kill MP.
 	local alive = {}
@@ -1499,6 +1747,7 @@ function Match.Step(state, now: number)
 	for _, dead in poisoned do
 		local to, stacks = Abilities.SpreadPoison(dead, alive, now)
 		if to then -- client info only (R04): where the poison went, its stacks and where the dead enemy stood
+			updateEnemy(state, to) -- the receiver now carries poison: its H record shows the icon
 			local rec = deathRec[dead]
 			rec.SpreadTo, rec.PoisonStacks, rec.Dist = to.id, stacks, dead.dist
 		end
@@ -1513,11 +1762,17 @@ function Match.Step(state, now: number)
 	end
 
 	-- Wave clear.
+	-- Goblin King portal summons (enemy.summoned, and the ones still queued) never hold a wave open; they just keep walking.
+	local waveAlive = 0
+	for _, enemy in alive do
+		if not enemy.summoned then
+			waveAlive += 1
+		end
+	end
 	if
 		state.waveState == "Active"
 		and state.qi > #state.queue
-		and #alive == 0
-		and #state.pending == 0
+		and waveAlive == 0
 		and (state.mode ~= "Duel" or state.bossSpawned)
 	then
 		state.wavesCompleted = state.wave

@@ -40,6 +40,14 @@ local List = table.freeze({
 		TraitCrystals = 25,
 	}), -- a stand-in source until crystals have a real one
 	code({
+		Id = "frost",
+		Code = "FROST",
+		Gold = 5000,
+		Gems = 3000,
+		TraitCrystals = 15,
+		Items = table.freeze({ TabletRare = 5, TabletEpic = 3, TabletLegendary = 1 }),
+	}), -- Frost Peaks launch
+	code({
 		Id = "community",
 		Code = "COMMUNITY_REWARD",
 		Gold = 1500,

@@ -621,6 +621,11 @@ local function onInputEnded(input: InputObject)
 	end
 end
 
+-- True while a die is being dragged (WeaponController: a press that picked up a die is not a weapon swing).
+function BoardView.IsDragging(): boolean
+	return dragging ~= nil
+end
+
 function BoardView.Start()
 	buildWorld()
 	DiceWiring.setWorld({

@@ -9,7 +9,7 @@ local TRAIT_ART = {
 	Sharp = "94107970370214", Nimble = "118644512571217", Siphon = "82286284822482",
 	Opener = "119346638967592", Hunter = "78697301610666", Executioner = "111356866107871",
 	Focus = "98076921364904", Pyre = "71542884865332", Momentum = "74883810064107",
-	Overload = "129941283431216", Affliction = "91522920395887", Twin = "84430459476717",
+	Overload = "86309407171690", Affliction = "91522920395887", Twin = "84430459476717",
 	Echo = "79997163311147", Hex = "117451344987989", Fortune = "123700303848548",
 	Apex = "139385792262579",
 }
@@ -47,6 +47,7 @@ local function traitIcon(parent, position, size, z)
 end
 
 local TraitVisual = {}
+TraitVisual.Colors = TRAIT_COLORS
 TraitVisual.Gradient = traitGradient
 TraitVisual.Create = traitIcon
 
@@ -57,5 +58,14 @@ function TraitVisual.Set(icon, id: string?)
 	icon:SetAttribute("TraitId", key)
 	setTraitIcon(icon, trait)
 end
+
+-- Most players own traits, so fetch every trait icon at startup instead of when a menu first shows one.
+task.spawn(function()
+	local urls = {}
+	for _, id in TRAIT_ART do
+		table.insert(urls, "rbxassetid://" .. id)
+	end
+	game:GetService("ContentProvider"):PreloadAsync(urls)
+end)
 
 return TraitVisual

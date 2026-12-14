@@ -18,6 +18,13 @@ local make = UiKit.make
 local round = UiKit.round
 local WHITE = Color3.new(1, 1, 1)
 
+local ENEMY_TONE = {
+	Normal = Color3.fromRGB(255, 232, 130),
+	Fast = Color3.fromRGB(255, 140, 20),
+	Elite = Color3.fromRGB(235, 60, 60),
+	Boss = Color3.fromRGB(176, 14, 52),
+}
+
 local RewardCell = {}
 
 -- Icon (and tint) of a reward chip: the HUD coin / gem, a die's art, a tablet or item, a rarity-coloured die for a random one.
@@ -34,6 +41,10 @@ function RewardCell.Art(chip)
 		return BagSprites["RandomDie" .. tostring(chip.Id)] or Sprites.Icon.Roll, nil
 	elseif chip.Kind == "TraitCrystal" then
 		return Sprites.TraitCrystal
+	elseif chip.Kind == "Enemy" then
+		return "" -- the caller draws the portrait
+	elseif chip.Kind == "Weapon" then
+		return BagSprites["Weapon" .. tostring(chip.Id)] or Sprites.Gem
 	end
 	return Sprites.Gem
 end
@@ -60,6 +71,11 @@ function RewardCell.Look(chip)
 				Fill = { C(120, 24, 78), C(168, 74, 20) },
 				Rim = { C(255, 64, 160), C(255, 206, 60) },
 			}
+	elseif chip.Kind == "Enemy" then -- cell colour = the enemy class: normal light yellow, fast orange, elite red, boss crimson
+		local d = Display.Enemies[chip.Id or ""]
+		return d and d.Name or "Enemy", ENEMY_TONE[chip.Tone or "Normal"] or ENEMY_TONE.Normal, nil
+	elseif chip.Kind == "Weapon" then -- the cell takes the weapon's rarity colour (chip.Rarity)
+		return chip.Label or "Weapon", Parts.RarityColor[chip.Rarity or "Common"] or Parts.RarityColor.Common, nil
 	elseif chip.Kind == "Die" then
 		local d = Display.Dice[chip.Id or ""]
 		return "Dice", Parts.RarityColor[d and d.Rarity or ""] or Parts.RarityColor.Common, nil

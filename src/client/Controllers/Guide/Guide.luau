@@ -34,7 +34,6 @@ local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item /
 	G3 = menu("Play", Color3.fromRGB(255, 110, 110)),
 	G5 = { Art = BagSprites.MatTabletEpic },
 	G6 = menu("Bag", Color3.fromRGB(255, 200, 60)),
-	G7 = menu("Play", Color3.fromRGB(255, 110, 110)),
 	G8 = { Art = Sprites.TraitCrystal },
 	G9 = menu("Quests", Color3.fromRGB(255, 170, 70)),
 	G10 = menu("Codes", Color3.fromRGB(70, 200, 255)),
@@ -501,8 +500,22 @@ local function build(root, Z, onShow)
 				end
 				pending[q.Id] = true
 				task.spawn(function()
-					NetClient.Request("ClaimQuest", q.Id)
+					local ok = NetClient.Request("ClaimQuest", q.Id)
 					pending[q.Id] = nil
+					if ok and onShow then -- play the next step's walkthrough (skips SOON steps and ones already waiting to be claimed)
+						local meta = NetClient.LastMeta
+						local after = false
+						for _, nxt in QuestLogic.guideRows(meta and meta.Quests) do
+							if after and not nxt.Claimed and not nxt.Soon then
+								if QuestLogic.claimState(nxt) ~= "Claim" then
+									task.wait(0.8) -- let the claim's reward effect play first
+									onShow(nxt.Id)
+								end
+								break
+							end
+							after = after or nxt.Id == q.Id
+						end
+					end
 				end)
 			end)
 			if q.Locked or done then -- greyed out until the steps before it are claimed, and once taken

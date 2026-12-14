@@ -51,12 +51,14 @@ function Abilities.Freeze(env, state, enemy, duration: number, now: number)
 end
 
 -- Pushes an enemy back along the lane by `fraction` of its length (the client re-derives dist from SpawnAt).
+local PULL_ICON = 1.5 -- seconds the Pull status icon shows after a pull / rewind
 local PULL_IMMUNITY = 3 -- seconds an enemy is safe from another Gravity pull (stops a spawn-portal stun lock)
 
 function Abilities.Rewind(env, state, enemy, fraction: number, now: number)
 	local dist = math.max(0, enemy.speed * (now - enemy.spawnAt) - fraction * env.pathLength(state))
 	enemy.spawnAt = now - dist / enemy.speed
 	enemy.dist = dist
+	enemy.pullUntil = now + PULL_ICON -- status icon (H record Pl), sent by the updateEnemy below
 	env.updateEnemy(state, enemy)
 end
 
@@ -204,6 +206,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 				if math.abs(e.dist - at) <= ab.detonate.radius then
 					addDot(e, "burn", burn.dps, now + burn.duration, die)
 					e.dots.burn.burn = true
+					env.updateEnemy(state, e)
 					table.insert(ignited, e.id)
 					break
 				end
@@ -227,6 +230,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 		for _, e in lane(state, reach) do
 			if e.kind == "Boss" then
 				Abilities.Slow(env, state, e, ab.pull.bossSlow, ab.pull.bossSlowFor, now)
+				env.updateEnemy(state, e)
 				table.insert(die.pulled, e.id)
 			elseif (e.pullImmuneUntil or 0) <= now then -- a pulled enemy cannot be pulled again for PULL_IMMUNITY
 				table.insert(normal, e)
@@ -266,6 +270,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 						ab.rift.duration,
 						now
 					)
+					env.updateEnemy(state, e)
 					table.insert(fx.S, e.id)
 					table.insert(fx.S, 1 - e.slowMul)
 					table.insert(fx.S, math.floor((e.slowUntil - now) * 1000 + 0.5))
@@ -288,6 +293,8 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 		for _, e in lane(state, reach) do
 			local pct = if e.kind == "Boss" then ab.wyrmfire.bossPct else ab.wyrmfire.pct
 			addDot(e, "w" .. die.id, pct * e.maxHp, now + ab.wyrmfire.duration, die)
+			e.dots["w" .. die.id].burn = true
+			env.updateEnemy(state, e)
 			if #fx.Ids < 12 then
 				table.insert(fx.Ids, e.id)
 			end

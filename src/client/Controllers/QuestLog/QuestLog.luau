@@ -199,7 +199,7 @@ function QuestLog.new(parent, deps)
 		-- phones: the box sits at the top (a little above it, into the window's top margin) instead of centred
 		body.Position =
 			UDim2.fromOffset(math.floor((cW - W * bs) / 2), if compact then -BODY_UP else math.floor((cH - H * bs) / 2))
-		Kit.minHit = math.ceil(44 / math.max(0.1, (scaleObj and scaleObj.Scale or 1) * bs))
+		Kit.minHit = if shell.Shrunk then 44 else math.ceil(44 / math.max(0.1, (scaleObj and scaleObj.Scale or 1) * bs))
 		local gap = if compact then 8 else 11
 		local detailW = if W < 598
 			then math.clamp(math.floor(W * 0.34), 190, 260)

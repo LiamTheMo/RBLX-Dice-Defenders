@@ -130,7 +130,8 @@ function EnemyRig.Step(
 	ground: Vector3,
 	ahead: Vector3?,
 	still: boolean,
-	override: { poses: { [string]: CFrame }, weight: number }?
+	override: { poses: { [string]: CFrame }, weight: number }?,
+	rootPitch: number?
 )
 	if ahead then
 		local d = Vector3.new(ahead.X - ground.X, 0, ahead.Z - ground.Z)
@@ -141,7 +142,7 @@ function EnemyRig.Step(
 	local p = if still then 0.25 else (distance / rig.stride) % 1
 	local y, pitch, poses = rig.clip(p, if still then 0 else 1)
 	-- front of the model is -Z, so look along the heading
-	rig.model:PivotTo(CFrame.lookAt(ground, ground + rig.dir) * CF(0, y, 0) * ANG(pitch, 0, 0))
+	rig.model:PivotTo(CFrame.lookAt(ground, ground + rig.dir) * CF(0, y, 0) * ANG(pitch + (rootPitch or 0), 0, 0))
 	for name, motor in rig.motors do
 		local pose = poses[name] or CFrame.identity
 		local clip = if override then override.poses[name] else nil

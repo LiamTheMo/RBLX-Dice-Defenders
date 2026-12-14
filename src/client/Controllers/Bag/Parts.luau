@@ -4,7 +4,6 @@
 
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
-local UserInputService = game:GetService("UserInputService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Sprites = require(script.Parent.BagSprites)
@@ -13,6 +12,7 @@ local RarityCell = require(script.Parent.Parent.RarityCell)
 local TraitVisual = require(script.Parent.Parent.TraitVisual)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local LazyFill = require(script.Parent.Parent.LazyFill)
+local BagLogic = require(script.Parent.BagLogic)
 
 local make = UiKit.make
 local FONT = Enum.Font.FredokaOne
@@ -262,6 +262,9 @@ local BTN_LOOK = {
 	Yellow = { Color3.fromRGB(255, 216, 74), Color3.fromRGB(240, 150, 20), Color3.fromRGB(255, 238, 160) },
 	Grey = { Color3.fromRGB(92, 92, 102), Color3.fromRGB(54, 54, 62), Color3.fromRGB(140, 140, 150) },
 }
+-- Category pills: the same colours as the window tabs (Shell TAB_LOOK) and the Quest Log's Story / Daily row.
+BTN_LOOK.TabOn = { Color3.fromRGB(255, 200, 96), Color3.fromRGB(240, 150, 36), Color3.fromRGB(255, 226, 150) }
+BTN_LOOK.TabOff = { Color3.fromRGB(34, 34, 40), Color3.fromRGB(23, 23, 28), Color3.fromRGB(60, 60, 67) }
 BTN_LOOK.Gold = BTN_LOOK.Grey -- legacy name: the shared grey pill
 
 local function paintButton(btn, style: string)
@@ -413,18 +416,21 @@ end
 
 -- Search/sort: visible ink 40 px tall as in the reference, so the box is 40 / ink fraction (54); menu rows stay touch-size.
 local PLACEHOLDER_FONT = Font.fromEnum(FONT) -- the usual game font, same as the typed text
-local CONTROL_H, SORT_ROW = 36, 56 -- Full: search / sort boxes match the ink of the 42 px pill buttons beside them (mockup was 42)
-local SORT_W, SEARCH_W = 226, 413 -- mockup box widths (Sort grows with its label)
+local CONTROL_H = 36 -- Full: the search box matches the ink of the 42 px pill buttons beside it (mockup was 42)
+local SEARCH_W, SEARCH_W_TABS = 413, 520 -- search box widths (narrower beside the category pills)
+local TAB_W, TAB_W_COMPACT, TAB_GAP = 152, 84, 6 -- category pill widths
 local COUNT_W = 84 -- the "24 / 60" counter right of the sort field (Cosmetics)
 local COUNT_NUDGE = 6 -- the count text sits this many px right of its box edge, away from the sort field
 local COUNT_ROW_SIZE, COUNT_ROW_H, COUNT_LINE, COUNT_GAP = 18, 48, 1.05, 18 -- a two-column count: text size, box height, line spacing, label-to-number gap
+local COUNT_ROW_SIZE_FULL, COUNT_ROW_H_FULL = 23, 52 -- desktop: the Dice crit rows have room, so they read larger
 local GAIN_RESERVE = 56 -- room kept beside the Dice total for the green "+N%" an UPGRADE hover previews
 
 function Parts.Toolbar(parent)
 	local api, conns = {}, {}
-	local onSearch, onSort
-	local options, active = {}, nil
+	local onSearch, onTab
 	local muted = false
+	local tabList, activeTab = nil, nil
+	local pills = {}
 
 	local root = make("Frame", {
 		Name = "Toolbar",
@@ -439,7 +445,9 @@ function Parts.Toolbar(parent)
 		PaddingBottom = UDim.new(0, 0),
 	}, root)
 
-	local search = img(root, { Name = "Search" })
+	-- Category pills (the Items tab), left of the row like the Quest Log's Story / Daily tabs; the search field sits top right.
+	local tabRow = make("Frame", { Name = "Tabs", BackgroundTransparency = 1, ZIndex = root.ZIndex + 1, Visible = false }, root)
+	local search = img(root, { Name = "Search", AnchorPoint = Vector2.new(1, 0) })
 	skinField(search)
 	local mag = img(search, {
 		Name = "Magnifier",
@@ -462,41 +470,6 @@ function Parts.Toolbar(parent)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = search.ZIndex + 1,
 	}, search)
-	local sort = img(root, { Name = "Sort", AnchorPoint = Vector2.new(1, 0) }, "ImageButton")
-	skinField(sort)
-	Parts.interact(sort)
-	local arrows = img(sort, {
-		Name = "Arrows",
-		Size = UDim2.fromOffset(28, 28),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 14, 0.5, 0),
-	})
-	Parts.image(arrows, "SortArrows")
-	local sortLabel = Parts.text(sort, {
-		Name = "Label",
-		TextSize = 21,
-		Position = UDim2.fromOffset(52, 0),
-		Size = UDim2.new(1, -(52 + 40), 1, 0),
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-
-	local chevron = img(sort, {
-		Name = "Chevron",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -22, 0.5, 2),
-		Size = UDim2.fromOffset(18, 12),
-	}, "Frame")
-	for i, sx in { 0.27, 0.73 } do -- two bars at +-40 degrees make the down chevron
-		local bar = img(chevron, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(sx, 0.5),
-			Size = UDim2.fromOffset(12, 3.5),
-			Rotation = if i == 1 then 40 else -40,
-		}, "Frame")
-		bar.BackgroundTransparency = 0
-		bar.BackgroundColor3 = WHITE
-		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, bar)
-	end
 	local countText, countGain, gainRoom = "", nil, false
 	local count = Parts.text(root, {
 		Name = "Count",
@@ -520,10 +493,8 @@ function Parts.Toolbar(parent)
 		RichText = true,
 	})
 
-	-- Narrow left panels: the sort button becomes arrows only (a plain button sprite) and the placeholder
-	-- shortens to its first word at 18 px, so the search box stays readable.
+	-- Narrow left panels: the placeholder shortens to its first word at 16 px, so the search box stays readable.
 	input.FontFace = PLACEHOLDER_FONT
-	local sortW = SORT_W
 	local ctrlH = CONTROL_H
 	local placeholder = "Search"
 	local function layout()
@@ -531,12 +502,13 @@ function Parts.Toolbar(parent)
 		-- Full: the search box starts at the inventory frame's left edge (7 px in) and grows by the 7 px it gained
 		local full = parent:GetAttribute("Compact") ~= true
 		local padL = if full then 7 else 14
+		local actionsW = if full then parent:GetAttribute("ActionsW") else nil -- Dice: the action buttons lead the row, the count follows them
 		rootPad.PaddingLeft = UDim.new(0, padL)
 		rootPad.PaddingTop = UDim.new(0, if full then 7 else 4) -- centred on the pill buttons to the right
 		local inner = parent.Size.X.Offset - padL - 18 -- design px (the shell sets slot sizes in offsets)
-		sortW = if inner >= 440 and full then math.max(SORT_W, math.ceil(measure(sortLabel.Text, 21) + 104)) else 56
-		input.TextSize = if sortW > 56 then 24 else 16
-		input.PlaceholderText = if sortW > 56 then placeholder else placeholder:match("%S+") or placeholder
+		local wide = inner >= 440 and full
+		input.TextSize = if wide then 24 else 16
+		input.PlaceholderText = if wide then placeholder else placeholder:match("%S+") or placeholder
 		local cw = 0
 		-- A count is plain ("24 / 60", right-aligned) or rows of "label<TAB>value": labels left, numbers right, the green gain
 		-- trailing the first number.
@@ -547,8 +519,8 @@ function Parts.Toolbar(parent)
 			labels[rows], values[rows] = label, value
 		end
 		local tabular = rows > 0 and values[1] ~= ""
-		local size = if tabular then COUNT_ROW_SIZE else 24
-		local boxH = if tabular then COUNT_ROW_H else ctrlH
+		local size = if tabular then (if full then COUNT_ROW_SIZE_FULL else COUNT_ROW_SIZE) else 24
+		local boxH = if tabular then (if full then COUNT_ROW_H_FULL else COUNT_ROW_H) else ctrlH
 		if tabular and not full then -- the thin phone toolbar: two count rows shrink to fit its height (before measuring)
 			boxH = math.min(COUNT_ROW_H, math.max(parent.Size.Y.Offset - 4, 20))
 			size = math.min(size, math.max(10, math.floor(boxH / (2 * COUNT_LINE)) - 1))
@@ -578,7 +550,13 @@ function Parts.Toolbar(parent)
 		for _, box in { count, countVals } do
 			box.TextTruncate = Enum.TextTruncate.None
 			box.Size = UDim2.fromOffset(math.max(cw - 8, 0), boxH)
-			box.Position = UDim2.new(1, COUNT_NUDGE, 0, (ctrlH - boxH) / 2)
+			if actionsW then
+				box.AnchorPoint = Vector2.new(0, 0)
+				box.Position = UDim2.fromOffset(actionsW + 16 - padL, (ctrlH - boxH) / 2)
+			else
+				box.AnchorPoint = Vector2.new(1, 0)
+				box.Position = UDim2.new(1, COUNT_NUDGE, 0, (ctrlH - boxH) / 2)
+			end
 			box.TextSize = size
 			box.LineHeight = COUNT_LINE
 		end
@@ -598,119 +576,40 @@ function Parts.Toolbar(parent)
 				then ('%s <font color="#7CFF7C">%s</font>'):format(countText, countGain)
 				else countText
 		end
-		-- Search and sort only show when the search box keeps a usable width; on a narrow phone panel the count has the row.
-		local showFind = inner - sortW - cw - 26 >= 90
-		search.Visible, sort.Visible = showFind, showFind
-		sort.Size = UDim2.fromOffset(sortW, ctrlH)
-		sort.Position = UDim2.new(1, -cw, 0, 0)
-		search.Size = UDim2.fromOffset(math.min(SEARCH_W + (14 - padL), inner - sortW - cw - 26), ctrlH) -- 440 as in the reference; spare width sits between the boxes
-		chevron.Visible = sortW > 56
-		sortLabel.Visible = sortW > 56
-		arrows.Position = if sortW > 56 then UDim2.new(0, 14, 0.5, 0) else UDim2.new(0.5, -14, 0.5, 0)
+		-- Category pills on the left; the search field takes what is left, up to its mockup width, against the right edge.
+		local tabsW = 0
+		if tabList then
+			local n = #tabList
+			local pillW = if full then TAB_W else TAB_W_COMPACT
+			tabsW = n * pillW + (n - 1) * TAB_GAP
+			tabRow.Position = UDim2.fromOffset(0, 0)
+			tabRow.Size = UDim2.fromOffset(tabsW, ctrlH)
+			for i, pill in pills do
+				pill.Size = UDim2.fromOffset(pillW, ctrlH)
+				pill.Position = UDim2.fromOffset((i - 1) * (pillW + TAB_GAP), 0)
+				Parts.setButton(pill, { Style = if tabList[i].Id == activeTab then "TabOn" else "TabOff" })
+			end
+		end
+		tabRow.Visible = tabList ~= nil
+		local room = if actionsW
+			then inner - (actionsW + 16 - padL + cw + 10) -- right of the buttons and the count
+			else inner - cw - tabsW - (if tabsW > 0 then 14 else 0) - 8
+		local want = if tabList then SEARCH_W_TABS else SEARCH_W
+		search.Visible = room >= 90
+		search.Size = UDim2.fromOffset(math.min(want, room), ctrlH)
+		search.Position = UDim2.new(1, if actionsW then 0 else -cw, 0, 0)
 		local icon = if full then 28 else math.max(14, ctrlH - 10)
-		for _, glyph in { mag, arrows } do
-			glyph.Size = UDim2.fromOffset(icon, icon)
-		end
+		mag.Size = UDim2.fromOffset(icon, icon)
 		mag.Position = UDim2.new(0, if full then 14 else 8, 0.5, 0)
-		if sortW <= 56 then
-			arrows.Position = UDim2.new(0.5, -icon / 2, 0.5, 0)
-		end
 		local inputX = if full then 60 else icon + 14
 		input.Position = UDim2.fromOffset(inputX, 0)
 		input.Size = UDim2.new(1, -(inputX + 8), 1, 0)
 	end
 	connect(conns, parent:GetPropertyChangedSignal("Size"), layout)
 	connect(conns, parent:GetPropertyChangedSignal("AbsoluteSize"), layout) -- the real scale changed
+	connect(conns, parent:GetAttributeChangedSignal("ActionsW"), layout)
 	layout()
 
-	local menu = img(root, {
-		Name = "SortMenu",
-		Visible = false,
-		AnchorPoint = Vector2.new(1, 0),
-		ZIndex = 45, -- above the compact footer overlay (slot icons reach 40)
-		Active = true,
-	}, "ImageButton")
-	menu.AutoButtonColor = false
-	menu.Image = ""
-	menu.BackgroundTransparency = 0
-	menu.BackgroundColor3 = Chrome.PanelFill.Top
-	make("UICorner", { CornerRadius = UDim.new(0, 14) }, menu)
-	Chrome.stroke(menu, Chrome.PanelRim, 3)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
-		PaddingTop = UDim.new(0, 10),
-		PaddingBottom = UDim.new(0, 10),
-	}, menu)
-	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, menu)
-
-	local function closeMenu()
-		menu.Visible = false
-	end
-	local function setSortText()
-		sortLabel.Text = ""
-		for _, o in options do
-			if o.Id == active then
-				sortLabel.Text = "Sort: " .. o.Label
-			end
-		end
-		sortLabel.TextSize = 21
-		layout() -- the sort box grows with its label: never clipped
-	end
-	local function openMenu()
-		for _, c in menu:GetChildren() do
-			if c:IsA("ImageButton") then
-				c:Destroy()
-			end
-		end
-		local w = math.max(sortW, 200)
-		for i, o in options do
-			local row = Parts.button(menu, {
-				Name = "Option_" .. o.Id,
-				Style = if o.Id == active then "Green" else "Grey",
-				Label = o.Label,
-				TextSize = 22,
-				Size = UDim2.fromOffset(w - 20, SORT_ROW),
-				Order = i,
-			})
-			row.Activated:Connect(function()
-				closeMenu()
-				if o.Id ~= active then
-					active = o.Id
-					setSortText()
-					if onSort then
-						onSort(o.Id)
-					end
-				end
-			end)
-		end
-		menu.Size = UDim2.fromOffset(w, #options * SORT_ROW + (#options - 1) * 8 + 20)
-		menu.Position = UDim2.new(1, 0, 0, ctrlH + 4)
-		menu.Visible = true
-	end
-	connect(conns, sort.Activated, function()
-		if menu.Visible then
-			closeMenu()
-		else
-			openMenu()
-		end
-	end)
-	-- Outside tap closes the menu (the tap still reaches whatever is under it).
-	connect(conns, UserInputService.InputBegan, function(io)
-		if
-			menu.Visible
-			and (io.UserInputType == Enum.UserInputType.MouseButton1 or io.UserInputType == Enum.UserInputType.Touch)
-		then
-			local p = Vector2.new(io.Position.X, io.Position.Y)
-			for _, g in { menu, sort } do
-				local a, s = g.AbsolutePosition, g.AbsoluteSize
-				if p.X >= a.X and p.X <= a.X + s.X and p.Y >= a.Y and p.Y <= a.Y + s.Y then
-					return
-				end
-			end
-			closeMenu()
-		end
-	end)
 	connect(conns, input:GetPropertyChangedSignal("Text"), function()
 		input.FontFace = if input.Text == "" then PLACEHOLDER_FONT else Font.fromEnum(FONT)
 		if not muted and onSearch then
@@ -721,7 +620,7 @@ function Parts.Toolbar(parent)
 	function api:SetKind(_k: string)
 		layout()
 	end
-	function api:SetCount(text: string?, gainRoom_: boolean?) -- "24 / 60" beside the sort field; nil hides it
+	function api:SetCount(text: string?, gainRoom_: boolean?) -- "24 / 60" left of the search field; nil hides it
 		countText, gainRoom = text or "", gainRoom_ == true
 		countGain = nil
 		layout()
@@ -742,13 +641,32 @@ function Parts.Toolbar(parent)
 	function api:OnSearch(cb)
 		onSearch = cb
 	end
-	function api:SetSortOptions(list, activeId: string?)
-		options, active = list, activeId or (list[1] and list[1].Id)
-		setSortText()
-		closeMenu()
+	-- list = { {Id, Label} } or nil (no pills); the pills are rebuilt only when the list changes.
+	function api:SetTabs(list, activeId: string?)
+		if list ~= tabList then
+			for _, pill in pills do
+				pill:Destroy()
+			end
+			pills = {}
+			tabList = list
+			for i, def in list or {} do
+				local pill = Parts.button(tabRow, { Name = "Tab_" .. def.Id, Label = def.Label, TextSize = 22, Order = i })
+				Parts.setButton(pill, { Style = "TabOff", Label = def.Label })
+				connect(conns, pill.Activated, function()
+					if def.Id ~= activeTab and onTab then
+						activeTab = def.Id
+						layout()
+						onTab(def.Id)
+					end
+				end)
+				pills[i] = pill
+			end
+		end
+		activeTab = activeId
+		layout()
 	end
-	function api:OnSort(cb)
-		onSort = cb
+	function api:OnTab(cb)
+		onTab = cb
 	end
 	function api:Destroy()
 		disconnectAll(conns)
@@ -954,6 +872,7 @@ function Parts.Grid(parent)
 		if kind == "Dice" then -- mark eligible dice for the guide walkthroughs
 			if not item.Equipped then
 				card:SetAttribute("GuideEquipDie", true)
+				card:SetAttribute("GuideRank", BagLogic.rarityRank(item.Rarity)) -- the Equip guide points at the highest rarity first
 			end
 			if item.Upgradable then
 				card:SetAttribute("GuideTarget", "GuideDie")

@@ -632,9 +632,11 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "TabletPotionUntil"
 				or key == "Rating"
 				or key == "Gifts"
+				or key == "Weapons"
 				or key == "GrantedPasses"
 				or key == "AllUnlocked"
 				or key == "PlaySeconds"
+				or key == "FastSpeed"
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -755,9 +757,11 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "TabletPotionUntil"
 				or key == "Rating"
 				or key == "Gifts"
+				or key == "Weapons"
 				or key == "GrantedPasses"
 				or key == "AllUnlocked"
 				or key == "PlaySeconds"
+				or key == "FastSpeed"
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -859,9 +863,11 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "TabletPotionUntil"
 				or key == "Rating"
 				or key == "Gifts"
+				or key == "Weapons"
 				or key == "GrantedPasses"
 				or key == "AllUnlocked"
 				or key == "PlaySeconds"
+				or key == "FastSpeed"
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)

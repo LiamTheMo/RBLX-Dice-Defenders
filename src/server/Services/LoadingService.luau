@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 
 local Net = require(script.Parent.Parent.Infrastructure.Net)
+local R6Spawn = require(script.Parent.R6Spawn)
 
 local LoadingService = {}
 
@@ -15,7 +16,7 @@ local function spawn(player: Player)
 		return
 	end
 	spawned[player] = true
-	player:LoadCharacter()
+	R6Spawn.load(player)
 end
 
 local function watch(player: Player)
@@ -31,7 +32,7 @@ local function watch(player: Player)
 			humanoid.Died:Once(function()
 				task.wait(Players.RespawnTime)
 				if player.Parent ~= nil then
-					player:LoadCharacter()
+					R6Spawn.load(player)
 				end
 			end)
 		end

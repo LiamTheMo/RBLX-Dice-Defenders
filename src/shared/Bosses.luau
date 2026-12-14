@@ -73,7 +73,9 @@ Bosses.Ability = table.freeze({
 		SummonGrunts = 3,
 		SummonFast = 1, -- the fast one comes out in the middle; spawns are spaced like a regular wave (Formulas.SpawnInterval)
 		PortalAhead = 4.5, -- studs ahead of the boss along the route where the portal opens, so it is seen and not hidden under him
-		PortalSeconds = 1.5, -- minimum time the portal stays open (VFX); it stays open until the last summon is out
+		PortalHits = 3, -- equipped-weapon hits to break the portal; until then it keeps spawning
+		RunnerEvery = 3, -- every 3rd spawn is the fast one
+		SummonHpGrowth = 0.10, -- each spawn has this much more HP than the one before (of the first); the portal's own ramp *tune*
 		MaxRouteFraction = 0.95, -- a boss past this fraction of its route summons nothing
 	}),
 	CursedKing = table.freeze({
@@ -84,6 +86,7 @@ Bosses.Ability = table.freeze({
 		ClipSeconds = 1.8,
 		LockCount = 3, -- unlocked dice locked per cast
 		MaxLocked = 6, -- most dice one boss keeps locked at once
+		LockHits = 3, -- equipped-weapon hits to break one lock (Match.LockHit)
 		LockOnSeconds = 0.8, -- the lock-on marker on the chosen dice (VFX)
 	}),
 	CourtJester = table.freeze({
@@ -95,9 +98,35 @@ Bosses.Ability = table.freeze({
 		Dice = 5, -- dice hit per cast: each goes up or down 1 to Change pips (a die left with none is removed)
 		Change = 2,
 	}),
-	AvalancheKing = table.freeze({ Id = "GlacialArmor", First = 3, Interval = 16, CastAt = 1, ClipSeconds = 1.8 }),
-	BlizzardShaman = table.freeze({ Id = "WhiteoutPillars", First = 3, Interval = 16, CastAt = 1, ClipSeconds = 1.8 }),
-	IceDragon = table.freeze({ Id = "WhiteoutDive", First = 3, Interval = 16, CastAt = 1, ClipSeconds = 1.8 }),
+	-- World 2 (Enemies/Boss/<boss>/reference/ability.md). Shield and Advance are fractions of max HP / route length.
+	AvalancheKing = table.freeze({
+		Id = "GlacialArmor",
+		First = 3,
+		Interval = 16,
+		CastAt = 1,
+		ClipSeconds = 1.8,
+		ShieldAdd = 0.15, -- shield gained per cast, of max HP
+		ShieldCap = 0.30, -- total shield never exceeds this, of max HP
+	}),
+	BlizzardShaman = table.freeze({
+		Id = "WhiteoutPillars",
+		First = 3,
+		Interval = 16,
+		CastAt = 1,
+		ClipSeconds = 1.8,
+		Dice = 3, -- distinct unmarked dice one pillar marks
+		Sockets = 3, -- arena pillar slots per seat (client PillarSockets); a cast with none free makes no pillar
+		Hits = 10, -- equipped-weapon hits to break one
+	}),
+	IceDragon = table.freeze({
+		Id = "WhiteoutDive",
+		First = 3,
+		Interval = 16,
+		CastAt = 1,
+		ClipSeconds = 1.8,
+		Advance = 0.25, -- forward jump, of the route length (was 0.12; client Frost.landing reads this)
+		MaxRouteFraction = 0.9, -- never lands beyond this; a boss already past it does not jump
+	}),
 })
 
 -- Variant of the n-th boss of a run: a pure function of (runId, n, previous), never equal to `previous`.

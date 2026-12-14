@@ -37,6 +37,8 @@ local Teams = require(script.Parent.Parent.Rules.Teams)
 local Economy = require(script.Parent.Parent.Rules.Economy)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
 local Match = require(script.Parent.Parent.Rules.Match)
+local Speed = require(script.Parent.Parent.Rules.Speed)
+local WeaponHit = require(script.Parent.Parent.Rules.WeaponHit)
 local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
 local Quests = require(script.Parent.Parent.Rules.Quests)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
@@ -68,9 +70,15 @@ local duelRoom = nil -- the one room of a reserved Duel server
 local readyForCoop: { [Player]: boolean } = {}
 local adminWorld: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- admin test hook: the world of this player's next run
 local worldChoice: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- the world a player picked in the Play menu
+-- World 2 needs its feature lock open AND wave 50 in Dice Kingdom (admins skip the wave).
+local function world2Open(player: Player): boolean
+	local admin = Admin.IsAllowed(player.UserId)
+	local profile = ProfileService.Get(player)
+	return FeatureLocks.CanAccess("World2", admin) and (admin or (profile ~= nil and profile.BestWave >= 50))
+end
 local function worldOf(player: Player): number? -- an admin override wins over the menu pick; nil = World 1
 	local world = adminWorld[player] or worldChoice[player]
-	if world == 2 and not FeatureLocks.CanAccess("World2", Admin.IsAllowed(player.UserId)) then return nil end
+	if world == 2 and not world2Open(player) then return nil end
 	return world
 end
 local pendingResult: { [Player]: any } = {} -- lobby: {Data, Until} validated Duel result carried in TeleportData
@@ -130,7 +138,27 @@ local rollRng = Random.new() -- server-only: every Roll draw
 -- Tablet drops rolled wave by wave for the run in progress (the HUD's loot feed); settle pays exactly these.
 -- room.loot = { runId, wave, totals, dice, log }, totals/log by player: {[tabletId] = n} / { {Wave, Id, Count} }
 local function newLoot()
-	return { runId = -1, wave = 0, totals = {}, dice = {}, crystals = {}, log = {} }
+	return { runId = -1, wave = 0, totals = {}, dice = {}, crystals = {}, weapons = {}, log = {} }
+end
+-- The humans still in a room (a vote counts only for those): the 2x speed needs all of them.
+local function seatedHumans(room): { Player }
+	local humans = {}
+	for _, member in room.participants do
+		if member.Parent ~= nil then
+			table.insert(humans, member)
+		end
+	end
+	return humans
+end
+-- Room speed: each human's saved vote (Profile.FastSpeed) starts the match; the clock starts at match time `now`.
+local function initSpeed(room, now: number)
+	room.votes = {}
+	for _, member in room.participants do
+		local profile = ProfileService.Get(member)
+		room.votes[member] = profile ~= nil and profile.FastSpeed == true
+	end
+	room.clock = Speed.NewClock(now)
+	room.clock.mult = Speed.Mult(room.votes, seatedHumans(room))
 end
 local function rollLoot(room, now: number)
 	local match, participants, loot = room.match, room.participants, room.loot
@@ -141,6 +169,7 @@ local function rollLoot(room, now: number)
 			totals = {},
 			dice = {},
 			crystals = {},
+			weapons = {}, -- World 2: weapon ids won this run, granted at settle
 			log = {},
 		}
 		room.loot = loot
@@ -169,7 +198,7 @@ local function rollLoot(room, now: number)
 				loot.dice[player] = won
 				table.insert(log, { Wave = loot.wave, Id = die, Count = 1 })
 				if DropCutscene.IDS[die] then
-					Match.Pause(match, now, DropCutscene.TOTAL) -- Solo only (Match.Pause ignores the rest): the cutscene costs no match time
+					Match.Pause(match, now, DropCutscene.TOTAL * room.clock.mult) -- Solo only (Match.Pause ignores the rest): the cutscene lasts TOTAL real seconds and costs no match time
 				end
 			end
 			local drops = if profile
@@ -179,6 +208,16 @@ local function rollLoot(room, now: number)
 				local n = Quests.Rng:NextInteger(Balance.World2.CrystalMin, Balance.World2.CrystalMax)
 				loot.crystals[player] = (loot.crystals[player] or 0) + n
 				table.insert(log, { Wave = loot.wave, Id = "TraitCrystals", Count = n })
+			end
+			if
+				profile
+				and match.world == 2
+				and profile.Weapons.Owned.Icicle ~= true
+				and not (loot.weapons[player] and loot.weapons[player].Icicle)
+				and Quests.Rng:NextNumber() * 100 < Balance.World2.IcicleDropPct
+			then
+				loot.weapons[player] = { Icicle = true }
+				table.insert(log, { Wave = loot.wave, Id = "Icicle", Count = 1 })
 			end
 			if drops then
 				local totals = loot.totals[player] or {}
@@ -228,6 +267,7 @@ local function boardView(match, seat)
 				P = die.pip,
 				L = if die.lockedBy or (die.lockedUntil and match.lastNow < die.lockedUntil) then true else nil,
 				LB = if die.lockedBy then true else nil, -- locked by a boss (the client draws its padlock; a Gavel lock has its own)
+				LH = if die.lockedBy then die.lockHits else nil, -- weapon hits left to break that lock (the client shows the number)
 			}
 			else false
 	end
@@ -256,8 +296,9 @@ local function snapshot(player: Player)
 	local out = {
 		Gold = profile.Gold,
 		BestWave = profile.BestWave,
+		BestWave2 = profile.BestWave2 or 0,
 		FeatureAccess = {
-			World2 = FeatureLocks.CanAccess("World2", Admin.IsAllowed(player.UserId)),
+			World2 = world2Open(player),
 			TraitReroll = FeatureLocks.CanAccess("TraitReroll", Admin.IsAllowed(player.UserId)),
 		},
 		RunsPlayed = profile.RunsPlayed,
@@ -312,6 +353,15 @@ local function snapshot(player: Player)
 		room.participants, room.loot, room.rewards, room.duelResults, room.xpFrom
 	local index = table.find(participants, player)
 	out.Plot = room.plot
+	local clock = room.clock
+	out.Clock = { Real = clock.real, Sim = clock.sim, Mult = clock.mult }
+	local humans = seatedHumans(room)
+	out.Speed = {
+		On = clock.mult > 1,
+		Mine = room.votes[player] == true,
+		Votes = Speed.Count(room.votes, humans),
+		Need = #humans,
+	}
 	local seat = Match.Seat(match, index)
 	local partner = Match.Seat(match, 3 - index)
 	out.Phase = match.phase
@@ -378,7 +428,7 @@ local function snapshot(player: Player)
 	out.Result = match.result
 	if match.phase == "Ended" then -- read-only result-card extras; the client only displays them
 		out.Kills = if match.mode == "Duel" then seat.kills else match.kills -- Co-op: the shared lane total
-		out.DurationSec = math.max(0, math.floor(match.lastNow - match.startedAt))
+		out.DurationSec = math.max(0, math.floor(match.playedReal or (match.lastNow - match.startedAt))) -- real seconds, not sim
 		local opponent = if match.mode == "Duel" then participants[3 - index] else nil
 		out.OpponentUserId = if opponent and match.bot == nil then opponent.UserId else nil
 	end
@@ -420,6 +470,7 @@ local function push(player: Player)
 		local dr = profile.Rating.DR
 		player:SetAttribute("Rank", Rating.RankOf(dr).Name .. Rating.TierOf(dr))
 		player:SetAttribute("Gems", profile.Gems)
+		player:SetAttribute("World2Access", world2Open(player)) -- the Co-op invite list hides players who cannot enter World 2
 	end
 	local room = plots:RoomOf(player)
 	player:SetAttribute("InMatch", room ~= nil and room.match ~= nil and room.match.phase ~= "Ended") -- a finished match is back to the lobby list
@@ -477,7 +528,7 @@ local function meta(player: Player, profile)
 	end
 	local level, xpInto, xpNeed = Progression.Level(profile.Xp, Progression.Account)
 	local now = os.time()
-	local view, claims = Quests.View(profile, now), Claims.View(profile, now)
+	local view, claims = Quests.View(profile, now, Admin.IsAllowed(player.UserId)), Claims.View(profile, now)
 	return {
 		Dice = dice,
 		Deck = table.clone(profile.Deck),
@@ -503,6 +554,8 @@ local function meta(player: Player, profile)
 		XpNeed = xpNeed,
 		Items = quantities(profile.Items),
 		Cosmetics = cosmetics,
+		Weapon = profile.Weapons.Equipped, -- equipped weapon id ("" = none)
+		WeaponsOwned = table.clone(profile.Weapons.Owned), -- {[id] = true}; the Default weapon is always owned and not listed
 		Settings = table.clone(profile.Settings), -- {[settingId] = value}; a missing id is its default
 		GemBonus = lobbyGemBonus(player), -- { Total, Sources } for the lobby HUD's gem tag (a Co-op friend adds more in a match)
 		RollAllowed = PlayerPolicy.RollAllowed(player), -- false until the policy answer arrives (fail closed)
@@ -656,6 +709,10 @@ local function settle(room, skipPlayer: Player?)
 				if loot.runId == match.runId then loot.crystals[player] else nil
 			)
 			if ok then
+				local weaponWon = if loot.runId == match.runId then loot.weapons[player] else nil
+				if weaponWon and weaponWon.Icicle then
+					profile.Weapons.Owned.Icicle = true -- the weapon drop rolled wave by wave (World 2)
+				end
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
 				Analytics.Onboarding(player, Analytics.Onboard.RunFinished)
@@ -798,7 +855,7 @@ local function startMatch(player, partner): (boolean, string?)
 	if partner and not otherProfile then
 		return false, "NotLoaded"
 	end
-	if worldOf(player) == 2 and partner and not FeatureLocks.CanAccess("World2", Admin.IsAllowed(partner.UserId)) then
+	if worldOf(player) == 2 and partner and not world2Open(partner) then
 		return false, "WorldLocked"
 	end
 	if not Deck.IsReady(profile) then
@@ -829,6 +886,7 @@ local function startMatch(player, partner): (boolean, string?)
 		worldOf(player)
 	)
 	room.match = match
+	initSpeed(room, match.lastNow)
 	for _, member in room.participants do
 		Analytics.Onboarding(member, Analytics.Onboard.RunStarted)
 	end
@@ -867,10 +925,11 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 		workspace:GetServerTimeNow(),
 		profiles[1].Deck,
 		if bot then bot.Deck else profiles[2].Deck,
-		if worldOf(humans[1]) == 2 and (bot or FeatureLocks.CanAccess("World2", Admin.IsAllowed(humans[2].UserId))) then 2 else nil
+		if worldOf(humans[1]) == 2 and (bot or world2Open(humans[2])) then 2 else nil
 	)
 	-- Both seats are rated against the other's DR from before the match.
 	room.match = match
+	initSpeed(room, match.lastNow)
 	match.duelDr = duelDr
 	match.bot = bot
 	room.botState = if bot then Bot.New(bot.RankIndex, Random.new()) else nil
@@ -903,7 +962,7 @@ local function handleSetWorld(player: Player, world: number): (boolean, string?)
 	if profile == nil then
 		return false, "NotLoaded"
 	end
-	if world == 2 and not FeatureLocks.CanAccess("World2", Admin.IsAllowed(player.UserId)) then
+	if world == 2 and not world2Open(player) then
 		return false, "WorldLocked"
 	end
 	worldChoice[player] = if world == 2 then 2 else nil
@@ -1037,6 +1096,27 @@ local function handleQueueDuel(player: Player, on: boolean): (boolean, string?)
 		searchSince[player] = workspace:GetServerTimeNow()
 	end
 	push(player) -- only the searcher's own state changed
+	return true, nil
+end
+
+-- 2x speed: the vote of one player; it is also saved on the profile as their vote for every later match.
+local function handleSetSpeed(player: Player, fast: boolean): (boolean, string?)
+	local profile = ProfileService.Get(player)
+	if profile == nil then
+		return false, "NotLoaded"
+	end
+	profile.FastSpeed = fast
+	ProfileService.MarkChanged(player)
+	local room = plots:RoomOf(player)
+	local match = if room then room.match else nil
+	if match == nil or match.phase ~= "Playing" or not table.find(room.participants, player) then
+		return true, nil -- not in a live match: only the saved vote changes
+	end
+	room.votes[player] = fast
+	local clock = room.clock
+	Speed.Advance(clock, workspace:GetServerTimeNow()) -- re-anchor at the old speed, then switch
+	clock.mult = Speed.Mult(room.votes, seatedHumans(room))
+	pushRoom(room)
 	return true, nil
 end
 
@@ -1219,7 +1299,7 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 	end
 	local holdings = ShopService.Holdings(profile)
 	local before = Analytics.Snap(profile)
-	local ok, code, paid = Claims.Claim(profile, id, os.time())
+	local ok, code, paid = Claims.Claim(profile, id, os.time(), Admin.IsAllowed(player.UserId))
 	if ok then
 		local kind = Claims.Kind(id)
 		local streak = if kind == "Login" and profile.Login then tostring(profile.Login.Streak) else nil
@@ -1228,7 +1308,7 @@ local function handleClaimQuest(player: Player, id: string): (boolean, string?)
 			Analytics.Onboarding(player, Analytics.Onboard.DailyClaimed)
 		end
 		if quest and (quest.Guide or quest.GuideFinal) then
-			local traitsOpen = FeatureLocks.CanAccess("TraitReroll", false)
+			local traitsOpen = FeatureLocks.CanAccess("TraitReroll", Admin.IsAllowed(player.UserId))
 			local funnel, step = Analytics.GuidebookStep(QuestConfig.List, quest.Id, TraitDefs.GuideStep, traitsOpen)
 			if step then
 				Analytics.Funnel(player, funnel, step, if quest.GuideFinal then "Guidebook complete" else quest.Name)
@@ -1516,6 +1596,13 @@ local function tickRoom(room, now: number)
 	if match == nil or match.phase ~= "Playing" then
 		return
 	end
+	-- The match runs on sim time: real time x the room's speed (1, or 2 once every human voted for it).
+	local clock, real = room.clock, now
+	now = Speed.Advance(clock, real)
+	local ran = clock.mult -- the speed this tick's time passed at
+	local mult = Speed.Mult(room.votes, seatedHumans(room))
+	local changed = mult ~= ran
+	clock.mult = mult -- from the next tick on; the anchor above is already at `real`
 	if room.botState and match.bot then
 		local botOk, botErr = pcall(Bot.Step, room.botState, match, 2, now)
 		if not botOk then
@@ -1524,7 +1611,9 @@ local function tickRoom(room, now: number)
 		end
 	end
 	publishStats(match, participants)
+	local playedFrom = match.lastNow
 	local ok, err = pcall(Match.Step, match, now)
+	match.playedReal = (match.playedReal or 0) + (match.lastNow - playedFrom) / ran
 	if not ok then
 		warn("[MatchService] Step failed: " .. tostring(err))
 		Match.Finish(match, "Error")
@@ -1532,8 +1621,8 @@ local function tickRoom(room, now: number)
 	if match.mode ~= "Duel" then
 		rollLoot(room, now)
 	end
-	if match.phase == "Playing" and now - (room.lastScorePush or 0) >= 1 then
-		room.lastScorePush = now
+	if match.phase == "Playing" and (changed or real - (room.lastScorePush or 0) >= 1) then
+		room.lastScorePush = real
 		pushRoom(room)
 	end
 	settle(room)
@@ -1569,6 +1658,28 @@ local function tick()
 	for _, room in plots:Rooms() do
 		tickRoom(room, now)
 	end
+end
+
+-- The room speed (1 or 2) a player's swing runs at; 1 outside a room.
+function MatchService.RoomMult(player: Player): number
+	local room = plots:RoomOf(player)
+	return if room and room.clock then room.clock.mult else 1
+end
+
+-- A weapon swing's hit (WeaponService, at the clip's hit frame): only the swinger's own running match (a Duel: own-lane boss objects only).
+-- Returns what was hit (WeaponHit.Resolve) or nil.
+function MatchService.WeaponHit(player: Player, weapon, effects, root, look)
+	local index = seatFor(player)
+	local room = plots:RoomOf(player)
+	local match = if room then room.match else nil
+	if match == nil or not index then
+		return nil
+	end
+	local hit = WeaponHit.Resolve(match, index, weapon, effects, root, look)
+	if hit then
+		flush(room, true)
+	end
+	return hit
 end
 
 function MatchService.AdminMP(player: Player?, delta: number)
@@ -1633,6 +1744,7 @@ function MatchService.Init()
 	Net.Handle("CoopReady", handleCoopReady)
 	Net.Handle("PartyAction", handlePartyAction)
 	Net.Handle("QueueDuel", handleQueueDuel)
+	Net.Handle("SetSpeed", handleSetSpeed)
 	Net.Handle("Surrender", handleSurrender)
 	Net.Handle("LeaveDuel", handleLeaveDuel)
 	Net.Handle("Summon", handleSummon)

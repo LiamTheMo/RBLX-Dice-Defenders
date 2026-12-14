@@ -3,8 +3,8 @@
 local FeatureLocks = {}
 
 FeatureLocks.Definitions = table.freeze({
-	World2 = table.freeze({ Locked = true }),
-	TraitReroll = table.freeze({ Locked = true }),
+	World2 = table.freeze({ Locked = false }),
+	TraitReroll = table.freeze({ Locked = false }),
 })
 
 function FeatureLocks.CanAccess(name: string, isAdmin: boolean): boolean

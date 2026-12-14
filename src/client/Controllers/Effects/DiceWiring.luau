@@ -12,6 +12,8 @@
 -- FrozenUntil, PoisonStacks/PoisonUntil, Hx, Burning/BurnUntil, Critical, Ecl/Eb); Det and Rf markers.
 
 local Router = require(script.Parent.Dice.DiceRouter)
+local MatchClock = require(script.Parent.Parent.MatchClock)
+local HitCounter = require(script.Parent.HitCounter)
 
 local Wiring = {}
 
@@ -99,7 +101,7 @@ local function defaultHost()
 			return layersHost().Tier(reduced) == "Low"
 		end,
 		Now = function()
-			return workspace:GetServerTimeNow()
+			return MatchClock.Now()
 		end,
 		Clock = os.clock,
 	}
@@ -2525,6 +2527,13 @@ function Wiring.Board(side: number, board, g)
 			end
 		end
 		nextSeen[cell] = id
+		-- The weapon hits left on a boss lock (server LH), as a number above the die like the World 2 pillar counter.
+		HitCounter.Set(
+			"lock" .. k,
+			if id and entry.LH then topCf(side, cell, arena, id, 1.4) else nil,
+			if id then entry.LH else nil,
+			require(game:GetService("ReplicatedStorage").Shared.Bosses).Ability.CursedKing.LockHits
+		)
 		-- A boss's Hammer Lock (server LB flag): the same padlock the Gavel puts on a die, for as long as the lock holds.
 		local bossLocked = id ~= nil and entry.LB == true and H().Get("M03") ~= nil
 		if bossLocked and not bossLock[k] then
@@ -2702,6 +2711,7 @@ function Wiring.CancelEnemy(part)
 end
 
 function Wiring.Clear()
+	HitCounter.Clear()
 	if host and host.Forget then
 		host.Forget(nil)
 	end

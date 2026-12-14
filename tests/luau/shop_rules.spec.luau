@@ -59,7 +59,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		TabSecret1 = { "Robux", 24999 },
 		TabPot1 = { "Robux", 49 },
 		TabPot5 = { "Robux", 199 },
-		DrRestore = { "Robux", 49 },
+		DrRestore = { "Robux", 9 },
 		RollPot1 = { "Robux", 49 },
 		RollPot5 = { "Robux", 199 },
 		Crystals10 = { "Robux", 900 },

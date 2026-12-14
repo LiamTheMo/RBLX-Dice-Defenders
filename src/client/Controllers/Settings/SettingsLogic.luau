@@ -56,7 +56,7 @@ end
 
 local function resetWhere(tab: string?)
 	for _, def in SettingsLogic.DEFS do
-		if tab == nil or def.tab == tab then
+		if (tab == nil and def.tab ~= "HIDDEN") or def.tab == tab then
 			SettingsLogic.set(def.id, def.default)
 		end
 	end

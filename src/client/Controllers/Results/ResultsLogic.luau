@@ -61,7 +61,7 @@ local MODE_TEXT = { Solo = "SOLO", Coop = "COOP", Duel = "1V1" }
 local OUTCOME_LINE = { Aborted = "Run aborted", Error = "Run ended by an error" }
 
 -- The paid "Restore DR" button: any Duel Loss while Meta.Rating.LostDR > 0 and the catalogue lists the DrRestore product.
--- -> { Text = "RESTORE +25 DR", Price = 49, ProductId } or nil (win / draw / solo / co-op / nothing to restore / no product).
+-- -> { Text = "RESTORE +25 DR", Price = 9, ProductId } or nil (win / draw / solo / co-op / nothing to restore / no product).
 function ResultsLogic.restore(snap: any, meta: any?, catalog: any?): { Text: string, Price: number, ProductId: number }?
 	local d = if type(snap) == "table" then snap.DuelResult else nil
 	local lost = if type(meta) == "table" and type(meta.Rating) == "table" then meta.Rating.LostDR else nil

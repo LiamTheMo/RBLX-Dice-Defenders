@@ -19,8 +19,9 @@ local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Sha
 local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 
 -- The Guide step that needs a reroll waits while rerolls are closed: unclaimable, and the rest of the Guide goes on without it.
-local function soon(id: string): boolean
-	return id == TraitDefs.GuideStep and not FeatureLocks.CanAccess("TraitReroll", false)
+-- An admin (isAdmin) has rerolls open, so for them the step is a normal one.
+local function soon(id: string, isAdmin: boolean?): boolean
+	return id == TraitDefs.GuideStep and not FeatureLocks.CanAccess("TraitReroll", isAdmin == true)
 end
 
 local Quests = {}
@@ -90,10 +91,10 @@ local Derived = {
 	ReleaseRedeemed = function(profile)
 		return if profile.Redeemed.release then 1 else 0
 	end,
-	GuideClaimed = function(profile) -- Guide steps claimed (the completion reward waits for all of them)
+	GuideClaimed = function(profile, isAdmin) -- Guide steps claimed (the completion reward waits for all of them)
 		local n = 0
 		for _, q in Config.List do
-			if q.Guide and (profile.Claimed[q.Id] == true or soon(q.Id)) then -- a waiting step counts, or nobody could finish
+			if q.Guide and (profile.Claimed[q.Id] == true or soon(q.Id, isAdmin)) then -- a waiting step counts, or nobody could finish
 				n += 1
 			end
 		end
@@ -120,7 +121,7 @@ local Derived = {
 }
 
 -- (progress, claimed) for one quest on `day` / `week`; progress is capped at Goal.
-local function status(profile, quest, day: number, week: number): (number, boolean)
+local function status(profile, quest, day: number, week: number, isAdmin: boolean?): (number, boolean)
 	if quest.Weekly then
 		if profile.Weekly.Week ~= week then
 			return 0, false -- not rolled yet: a new week starts empty
@@ -134,18 +135,18 @@ local function status(profile, quest, day: number, week: number): (number, boole
 		return math.min(quest.Goal, profile.Daily[quest.Stat or "Kills"]), profile.Daily.Claimed[quest.Id] == true
 	end
 	local derive = Derived[quest.Stat]
-	local stat = if derive then derive(profile) else profile[quest.Stat]
+	local stat = if derive then derive(profile, isAdmin) else profile[quest.Stat]
 	local value = if type(stat) == "boolean" then (if stat then 1 else 0) else stat
 	return math.min(quest.Goal, value), profile.Claimed[quest.Id] == true
 end
 
 -- { Quests = {{Id, Name, Desc, Goal, Progress, Gold, Gems, Tablet = {Id, Amount}?, Claimed, Daily, Section}},
 -- DailyResetAt, WeeklyResetAt } for the Meta push; Section is "Story", "Daily" or "Weekly".
-function Quests.View(profile: any, now: number)
+function Quests.View(profile: any, now: number, isAdmin: boolean?)
 	local day, week = effectiveDay(profile, now), effectiveWeek(profile, now)
 	local list = {}
 	for _, quest in Config.List do
-		local progress, claimed = status(profile, quest, day, week)
+		local progress, claimed = status(profile, quest, day, week, isAdmin)
 		table.insert(list, {
 			Id = quest.Id,
 			Name = quest.Name,
@@ -158,6 +159,7 @@ function Quests.View(profile: any, now: number)
 			RandomDie = quest.Reward.RandomDie,
 			Tablet = tabletOf(quest),
 			Claimed = claimed,
+			Soon = if soon(quest.Id, isAdmin) then true else nil, -- the client shows SOON and skips it
 			Daily = quest.Daily == true,
 			Section = if quest.Daily
 				then "Daily"
@@ -193,7 +195,7 @@ end
 -- Pays the quest's Reward bundle, then writes its flag (Daily, Weekly or Claimed)
 -- with no yield between. Codes: BadTime, UnknownQuest, AlreadyClaimed, NotComplete,
 -- or a Rewards.Apply code (Overflow); a rejection changes nothing. A paid claim returns (true, nil, bonus?), see rollBonus.
-function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
+function Quests.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (boolean, string?)
 	if not validNow(now) then
 		return false, "BadTime"
 	end
@@ -201,21 +203,21 @@ function Quests.Claim(profile: any, id: any, now: any): (boolean, string?)
 	if quest == nil then
 		return false, "UnknownQuest"
 	end
-	local progress, claimed = status(profile, quest, effectiveDay(profile, now), effectiveWeek(profile, now))
+	local progress, claimed = status(profile, quest, effectiveDay(profile, now), effectiveWeek(profile, now), isAdmin)
 	if claimed then
 		return false, "AlreadyClaimed"
 	end
 	if progress < quest.Goal then
 		return false, "NotComplete"
 	end
-	if soon(quest.Id) then
+	if soon(quest.Id, isAdmin) then
 		return false, "ComingSoon"
 	end
 	if quest.Guide then -- Guide steps pay in order: progress counts early, the reward waits for the steps before it
 		for _, other in Config.List do
 			if other == quest then
 				break
-			elseif other.Guide and profile.Claimed[other.Id] ~= true and not soon(other.Id) then
+			elseif other.Guide and profile.Claimed[other.Id] ~= true and not soon(other.Id, isAdmin) then
 				return false, "Locked"
 			end
 		end
@@ -351,6 +353,8 @@ function Quests.SettleRun(
 	profile.LastRewardRunId = runId
 	if world ~= 2 then -- Frost Peaks waves are not Dice Kingdom waves: they never open the next world
 		profile.BestWave = math.max(profile.BestWave, waves)
+	else
+		profile.BestWave2 = math.max(profile.BestWave2 or 0, waves)
 	end
 	profile.RunsPlayed = math.min(Economy.MAX, profile.RunsPlayed + 1)
 	local won = waves >= Balance.TrialWave

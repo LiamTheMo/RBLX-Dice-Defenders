@@ -9,6 +9,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
 local TextService = game:GetService("TextService")
 
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
@@ -18,7 +19,12 @@ local Shell = require(script.Parent.Parent.Bag.Shell)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local RewardCell = require(script.Parent.Parent.RewardCell)
 local TraitVisual = require(script.Parent.Parent.TraitVisual)
+local RarityCell = require(script.Parent.Parent.RarityCell)
+local SharedSprites = require(script.Parent.Parent.SharedSprites)
+local Sprites = require(script.Parent.Parent.Sprites)
+local TraitCutscene = require(script.Parent.TraitCutscene)
 local UiKit = require(script.Parent.Parent.UiKit)
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local make = UiKit.make
 local ACTION = "TraitClose"
@@ -52,6 +58,32 @@ local function highlightBenefits(description)
 end
 local traitGradient = TraitVisual.Gradient
 local traitIcon = TraitVisual.Create
+-- Roll click: three variants in turn so auto-reroll (10 a second) does not repeat one sample.
+local CLICKS = { 74189515006064, 84498490916857, 94178836154609 }
+local clickAt = 0
+-- Preload so the first play does not wait on a download.
+task.spawn(function()
+	local preload = {}
+	for _, id in CLICKS do
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. id
+		table.insert(preload, s)
+	end
+	game:GetService("ContentProvider"):PreloadAsync(preload)
+	for _, s in preload do s:Destroy() end
+end)
+local function playClick()
+	clickAt = clickAt % #CLICKS + 1
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxassetid://" .. CLICKS[clickAt]
+	sound.Volume = 3.5 * SettingsLogic.get("masterVolume") * SettingsLogic.get("interfaceVolume") / 10000
+	sound.Parent = SoundService
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	sound:Play()
+end
+
 local function setTraitIcon(icon, trait)
 	TraitVisual.Set(icon, trait and trait.Id)
 end
@@ -103,16 +135,26 @@ function Trait.new(parent, deps)
 
 	local left = make("Frame", { Name = "CurrencyPanel", BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 55), Size = UDim2.fromOffset(350, 330), ZIndex = Z + 1 }, root)
 	local right = make("Frame", { Name = "DicePanel", BackgroundTransparency = 1, Position = UDim2.fromOffset(430, 55), Size = UDim2.fromOffset(350, 330), ZIndex = Z + 1 }, root)
-	-- Draw a filled arrow with a soft outline, scaled with the rest of the menu.
-	local arrow = make("Frame", { Name = "Arrow", BackgroundTransparency = 1, Position = UDim2.fromOffset(366, 171), Size = UDim2.fromOffset(68, 58), ZIndex = Z + 3 }, root)
-	local function arrowLayer(color, shaftY, shaftH, headSize, z)
-		local shaft = make("Frame", { BackgroundColor3 = color, BorderSizePixel = 0, Position = UDim2.fromOffset(3, shaftY), Size = UDim2.fromOffset(38, shaftH), ZIndex = z }, arrow)
-		make("UICorner", { CornerRadius = UDim.new(0, 4) }, shaft)
-		local clip = make("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromOffset(37, 0), Size = UDim2.fromOffset(31, 58), ZIndex = z }, arrow)
-		make("Frame", { BackgroundColor3 = color, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(0, 29), Size = UDim2.fromOffset(headSize, headSize), Rotation = 45, ZIndex = z }, clip)
-	end
-	arrowLayer(C(12, 12, 18), 17, 24, 42, Z + 3)
-	arrowLayer(C(255, 218, 100), 20, 18, 34, Z + 4)
+	-- The menu's arrow art, between the currency and the die.
+	-- It takes the Trait Crystal cell's pink-to-orange (the same animated stripes) and sways a few px left and right.
+	local arrow = make("ImageLabel", {
+		Name = "Arrow",
+		BackgroundTransparency = 1,
+		Image = SharedSprites.MenuArrowRight.Image,
+		ScaleType = Enum.ScaleType.Fit,
+		Position = UDim2.fromOffset(366, 171),
+		Size = UDim2.fromOffset(68, 58),
+		ZIndex = Z + 3,
+	}, root)
+	RarityCell.animateGradient(make("UIGradient", {}, arrow), C(255, 64, 160), C(255, 206, 60))
+	table.insert(
+		conns,
+		RunService.Heartbeat:Connect(function()
+			if shell:IsOpen() then
+				arrow.Position = UDim2.fromOffset(366 + math.sin(os.clock() * 4) * 5, 171)
+			end
+		end)
+	)
 	local _, cost = RewardCell.Build(left, { Kind = "TraitCrystal", Text = "", Label = "Trait Crystals" }, 100, 80, 150, Z + 2, 1, true)
 	-- The stored slot sits behind the active card, with a dedicated swap control alongside.
 	local storedLabel = Parts.text(right, { Name = "StoredLabel", Text = "STORED: EMPTY", TextSize = 16, Position = UDim2.fromOffset(90, -32), Size = UDim2.fromOffset(190, 22), TextColor3 = C(190, 190, 200), ZIndex = Z + 4 }, 2)
@@ -124,31 +166,95 @@ function Trait.new(parent, deps)
 	local activeLabel = Parts.text(activeCard, { Name = "ActiveTrait", Text = "PICK A DICE", TextSize = 19, Position = UDim2.fromOffset(42, 5), Size = UDim2.fromOffset(140, 34), ZIndex = Z + 7 }, 2)
 	local swap = Parts.button(right, { Name = "SwapTraits", Style = "Purple", Label = "", TextSize = 18, Size = UDim2.fromOffset(48, 48) })
 	swap.Position = UDim2.fromOffset(279, 24)
-	-- Two opposing arrows are drawn on the button rather than relying on a font glyph.
-	local function swapArrow(y, direction)
-		local mark = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, y), Size = UDim2.fromOffset(28, 14), Rotation = if direction < 0 then 180 else 0, ZIndex = swap.ZIndex + 3 }, swap)
-		make("Frame", { BackgroundColor3 = C(255, 255, 255), BorderSizePixel = 0, Position = UDim2.fromOffset(2, 5), Size = UDim2.fromOffset(15, 4), ZIndex = mark.ZIndex }, mark)
-		local clip = make("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromOffset(15, 0), Size = UDim2.fromOffset(12, 14), ZIndex = mark.ZIndex }, mark)
-		make("Frame", { BackgroundColor3 = C(255, 255, 255), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(0, 7), Size = UDim2.fromOffset(10, 10), Rotation = 45, ZIndex = mark.ZIndex }, clip)
-	end
-	swapArrow(7, 1)
-	swapArrow(27, -1)
+	make("ImageLabel", { -- the menu's opposite-arrows art (centred, inside the button)
+		BackgroundTransparency = 1,
+		Image = SharedSprites.MenuArrowsOpposite.Image,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(30, 30),
+		ImageColor3 = C(176, 100, 255), -- the button's own purple
+		ZIndex = swap.ZIndex + 3,
+	}, swap)
 	local pickBox = make("Frame", { Name = "Pick", BackgroundTransparency = 1, Position = UDim2.fromOffset(100, 80), Size = UDim2.fromOffset(150, 150), ZIndex = Z + 2 }, right)
 	local pickHit = make("TextButton", { Name = "SelectDice", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = Z + 10 }, pickBox)
+	-- Crystal scatter: each roll bursts Trait Crystal icons out from behind the die (they sit under its card), spinning and fading fast.
+	-- Lives in `right`, not pickBox, so render() keeps it. A pool, so auto-reroll's 10 rolls a second never allocates.
+	local POOL, PER_BURST, SCATTER_TIME = 28, 8, 0.5
+	local rng = Random.new()
+	local crystalsFx, nextCrystal = {}, 0
+	for i = 1, POOL do
+		local img = make("ImageLabel", { Name = "ScatterCrystal", BackgroundTransparency = 1, Image = Sprites.TraitCrystal, AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = Z + 2, Active = false }, right)
+		crystalsFx[i] = { img = img, t0 = -1, angle = 0, dist = 0, size = 0, spin = 0 }
+	end
+	local function playImbue()
+		local now = os.clock()
+		for k = 1, PER_BURST do
+			nextCrystal = nextCrystal % POOL + 1
+			local c = crystalsFx[nextCrystal]
+			c.t0, c.angle, c.dist = now, (k / PER_BURST) * math.pi * 2 + rng:NextNumber(-0.35, 0.35), rng:NextNumber(85, 150)
+			c.size, c.spin = rng:NextNumber(24, 40), rng:NextNumber(-220, 220)
+		end
+	end
+	table.insert(conns, RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		for _, c in crystalsFx do
+			local t = (now - c.t0) / SCATTER_TIME
+			c.img.Visible = t >= 0 and t < 1
+			if c.img.Visible then
+				local out = 1 - (1 - t) ^ 2 -- fast out, easing to a stop
+				c.img.Position = UDim2.fromOffset(pickBox.Position.X.Offset + 75 + math.cos(c.angle) * c.dist * out, pickBox.Position.Y.Offset + 75 + math.sin(c.angle) * c.dist * out)
+				c.img.Size = UDim2.fromOffset(c.size * (0.5 + 0.5 * out), c.size * (0.5 + 0.5 * out))
+				c.img.Rotation = c.spin * t
+				c.img.ImageTransparency = math.clamp((t - 0.35) / 0.65, 0, 1) -- solid at first, then dissipates
+			end
+		end
+	end))
 	local pickHint = Parts.text(right, { Text = "CLICK TO SELECT DICE", TextSize = 21, Position = UDim2.fromOffset(15, 235), Size = UDim2.fromOffset(320, 30), ZIndex = Z + 3 }, 2)
 	local button = Parts.button(root, { Name = "Reroll", Style = "Green", Label = "REROLL", TextSize = 34, Size = UDim2.fromOffset(270, 64) })
 	button.Position = UDim2.fromOffset(265, 405)
 	button.ZIndex = Z + 2
 	local holdHint = Parts.text(root, { Name = "HoldHint", Text = "HOLD TO AUTO-REROLL", TextSize = 17, TextColor3 = C(175, 175, 185), Position = UDim2.fromOffset(265, 381), Size = UDim2.fromOffset(270, 22), ZIndex = Z + 2 }, 2)
 
-	-- Selection is a separate scrollable dice picker, using the same reward cells as the inventory.
-	local picker = Chrome.panel(root, { Name = "DicePicker", Position = UDim2.fromOffset(50, 10), Size = UDim2.fromOffset(700, 460), ZIndex = Z + 12, Visible = false })
-	Parts.text(picker, { Text = "SELECT DICE", TextSize = 28, Position = UDim2.fromOffset(20, 8), Size = UDim2.fromOffset(660, 40), ZIndex = Z + 14 }, 3)
+	-- Selection is a popup in the Bag's window chrome (the Tablet popup's): dimmed backdrop, glow + snake rim, banner title, red diamond X.
+	local PW, PH = 700, 450
+	local picker = make("TextButton", { Name = "DicePicker", Text = "", AutoButtonColor = false, Active = true, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.fromOffset(W, H), ZIndex = Z + 12, Visible = false }, root)
+	picker.Activated:Connect(function() picker.Visible = false end) -- a tap outside the window closes it
+	local pwin = make("Frame", { Name = "Window", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(PW, PH), ZIndex = Z + 13 }, picker)
+	Chrome.window(pwin, Z + 13, ColorSequence.new({ ColorSequenceKeypoint.new(0, C(255, 64, 160)), ColorSequenceKeypoint.new(0.7, C(255, 165, 30)), ColorSequenceKeypoint.new(1, C(255, 206, 60)) }))
+	local psink = make("TextButton", { Name = "Sink", Text = "", AutoButtonColor = false, Active = true, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = Z + 14 }, pwin) -- a tap on the window must not reach the backdrop
+	psink.Active = true
+	local rw = math.floor(PW * 0.5) -- the shell's proportions: half the window wide
+	local rh = math.floor(rw * 112 / 844)
+	local rx, ry = -math.floor(PW * 0.045), -math.floor(PW * 0.008)
+	local ribbon = make("ImageLabel", { Name = "Ribbon", BackgroundTransparency = 1, Image = SharedSprites.Banner.Image, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(rx, ry), Size = UDim2.fromOffset(rw, rh), ZIndex = Z + 30 }, pwin)
+	make("UIGradient", { Color = ColorSequence.new(C(255, 64, 160), C(255, 206, 60)) }, ribbon) -- the Trait Reroll ribbon: pink to yellow
+	local shine = make("ImageLabel", { Name = "Shine", BackgroundTransparency = 1, Image = SharedSprites.Banner.Image, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0, 0.5), Position = ribbon.Position, Size = ribbon.Size, ZIndex = Z + 30 }, pwin)
+	local sweep = make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 1), NumberSequenceKeypoint.new(0.45, 0.6), NumberSequenceKeypoint.new(0.8, 1), NumberSequenceKeypoint.new(1, 1) }) }, shine) -- the white shine band, 5 s a pass
+	table.insert(conns, RunService.Heartbeat:Connect(function()
+		if picker.Visible then
+			sweep.Offset = Vector2.new(-1 + 2 * ((os.clock() % 5) / 5), 0)
+		end
+	end))
+	local tAvail = math.floor(rw * 0.62)
+	local tSize = Parts.fitSize("Select Dice", tAvail, math.floor(rh * 0.77), 14)
+	local tBox = make("Frame", { Name = "Banner", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(rx + math.floor(rw * 0.11), ry), Size = UDim2.fromOffset(tAvail, math.ceil(tSize * 1.25)), ZIndex = Z + 31 }, pwin)
+	local tText = Parts.text(tBox, { Name = "Text", Text = "Select Dice", TextSize = tSize, TextTruncate = Enum.TextTruncate.None, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(1, 1) }, 4)
+	tText.UIStroke.Color = C(120, 54, 0)
+	tText.UIStroke.Transparency = 0.35
+	local pclose = make("ImageButton", { Name = "Close", BackgroundTransparency = 1, Image = SharedSprites.CloseX.Image, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(PW - 6, 6), Size = UDim2.fromOffset(64, 64), ZIndex = Z + 34 }, pwin)
+	Parts.interact(pclose, function(state)
+		pclose.Image = SharedSprites[if state == "Pressed" then "CloseXPressed" elseif state == "Hover" then "CloseXHover" else "CloseX"].Image
+	end)
+	pclose.Activated:Connect(function() picker.Visible = false end)
+	Parts.text(pwin, { Text = "Tap the die whose trait you want to reroll", TextSize = 18, TextColor3 = C(175, 175, 185), Position = UDim2.fromOffset(20, 40), Size = UDim2.fromOffset(PW - 40, 24), ZIndex = Z + 14 }, 2)
 	local gridW = CELL * COLS + GAP * (COLS - 1) + 30
-	local grid = make("ScrollingFrame", { Name = "Dice", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset((700 - gridW) / 2, 55), Size = UDim2.fromOffset(gridW, 338), CanvasSize = UDim2.fromOffset(0, 0), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 14 }, picker)
+	local gridFrame = Chrome.panel(pwin, { Name = "GridFrame", Position = UDim2.fromOffset(20, 72), Size = UDim2.fromOffset(PW - 40, 306), ZIndex = Z + 14 })
+	local grid = make("ScrollingFrame", { Name = "Dice", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset((PW - 40 - gridW) / 2, 6), Size = UDim2.fromOffset(gridW, 294), CanvasSize = UDim2.fromOffset(0, 0), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 14 }, gridFrame)
 	Chrome.scrollBar(grid)
-	local pickerBack = Parts.button(picker, { Name = "Back", Style = "Red", Label = "BACK", TextSize = 22, Size = UDim2.fromOffset(130, 42), ZIndex = Z + 15 })
-	pickerBack.Position = UDim2.fromOffset(285, 405)
+	grid:SetAttribute("GuideTarget", "GuideTraitGrid") -- the Guidebook outlines the dice list
+	local pickerBack = Parts.button(pwin, { Name = "Back", Style = "Red", Label = "BACK", TextSize = 24, Size = UDim2.fromOffset(150, 48), ZIndex = Z + 15 })
+	pickerBack.Position = UDim2.fromOffset((PW - 150) / 2, 390)
 	pickerBack.Activated:Connect(function() picker.Visible = false end)
 	pickHit.Activated:Connect(function() picker.Visible = true end)
 
@@ -351,6 +457,7 @@ function Trait.new(parent, deps)
 				Kind = "Die",
 				Id = d.Id,
 				Text = `Lv. {d.Level}`,
+				Label = Display.Dice[d.Id].Name, -- the die's name, not the generic "Dice"
 				Trait = d.Trait,
 			}, 0, 0, CELL, Z + 15, i)
 			local hit = make("TextButton", {
@@ -492,13 +599,15 @@ function Trait.new(parent, deps)
 		local crystals = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
 		if crystals < TraitDefs.Cost then return false end
 		busy = true
+		playImbue()
+		playClick() -- only here, once the roll is validated: no click for a confirm dialog or a hold that has not started rolling
 		render()
 		local ok, result = NetClient.Request("TraitReroll", id, expectedTrait)
+		if ok then -- Mythic and Secret traits get the cutscene; the menu stays busy until it ends
+			TraitCutscene.Play(parent, TraitDefs.ById[result or ""])
+		end
 		busy = false
-		if ok then
-			local t = TraitDefs.ById[result or ""]
-			if t and not autoRunning then toast(`{Display.Dice[id].Name}: {t.Name}! {TraitDefs.Describe(t)}`) end
-		else
+		if not ok then
 			toast(REPLY[result or ""] or "Something went wrong")
 		end
 		render()
@@ -556,10 +665,10 @@ function Trait.new(parent, deps)
 					local latest = entryOf(id)
 					local balance = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
 					if latest and latest.Trait == result and balance <= before - TraitDefs.Cost then synced = true; break end
-					task.wait(0.1)
+					task.wait() -- every frame: the next roll goes out as soon as Meta confirms this one
 				end
 				if not synced then break end
-				task.wait(0.15) -- stay below the request throttle even when Meta arrives before the reply
+				task.wait(0.1) -- stay at the request throttle (10 a second) even when Meta arrives before the reply
 			end
 			if token == holdToken then stopAuto() end
 		end)

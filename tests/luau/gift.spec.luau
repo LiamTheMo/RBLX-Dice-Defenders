@@ -186,7 +186,7 @@ test("Admin pass grants: shape, give/take, survive Reset and a save round trip",
 end)
 
 test("schema v17: Gifts cleaned, v16 profile starts empty, stray values dropped", function()
-	expectEq(ProfileSchema.VERSION, 17, "version")
+	expect(ProfileSchema.VERSION >= 17, "version")
 	expectEq(#ProfileSchema.Migrate(ProfileSchema.Default()).Gifts, 0, "default empty")
 	local old = ProfileSchema.Default()
 	old.Version, old.Gifts = 16, { "forged123" }

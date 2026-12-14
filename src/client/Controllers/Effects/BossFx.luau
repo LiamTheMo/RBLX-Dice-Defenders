@@ -14,7 +14,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local MatchClock = require(script.Parent.Parent.MatchClock)
 local BossFxData = require(script.Parent.BossFxData)
+local HitCounter = require(script.Parent.HitCounter)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local BossFx = {}
@@ -53,7 +55,8 @@ local function quadOut(u: number): number
 	return Fx.Easing.quadOut(u)
 end
 
-local LIMITS = { GoblinKing = 3, CursedKing = 4, CourtJester = 3, AvalancheKing = 12, BlizzardShaman = 12, IceDragon = 6 }
+local LIMITS =
+	{ GoblinKing = 3, CursedKing = 4, CourtJester = 3, AvalancheKing = 12, BlizzardShaman = 12, IceDragon = 6 }
 local PORTAL_LIFT = 1.25 -- as BoardView: the portal centre above the route point
 local limiters: { [string]: any } = {}
 local folder: Folder? = nil
@@ -182,10 +185,11 @@ end
 -- GoblinKing: Portal Summon -------------------------------------------------------------------------------------------
 
 local GK = {}
+local goblinPortals = {} -- [PortalId] = { hits } of the portals still open; PortalSummon state records update them
 
 -- A dark blue-gray ring and swirl open at the boss's feet while a few gold coins spiral up.
 function GK.Windup(_model: Model, _rig: any, info: Info)
-	local dur = BossFxData.WindupSeconds(info.CastAt, workspace:GetServerTimeNow())
+	local dur = BossFxData.WindupSeconds(info.CastAt, MatchClock.Now()) / MatchClock.Mult()
 	local center = ground(info.Position)
 	local coinsN = count(4)
 	play("GoblinKing", dur, function(owned)
@@ -216,8 +220,8 @@ function GK.Windup(_model: Model, _rig: any, info: Info)
 	end)
 end
 
--- The map's portal (PortalFx, recoloured) opens at the boss with the die spawn grow-in, stays open while the 4 enemies
--- come out, shrinks closed and is released. info.Target is the distance along the route (nil: nothing was summoned).
+-- The map's portal (PortalFx, recoloured) opens at the boss with the die spawn grow-in and stays open until its hits are
+-- used up (PortalSummon state records), then shrinks closed and is released. info.Target is the distance along the route (nil: nothing was summoned).
 function GK.Cast(_model: Model, _rig: any, info: Info)
 	if type(info.Target) ~= "number" or Fx.Live() >= Fx.GLOBAL_CAP then
 		return
@@ -225,21 +229,58 @@ function GK.Cast(_model: Model, _rig: any, info: Info)
 	local camera = workspace.CurrentCamera
 	local cameraPos = if camera then camera.CFrame.Position else info.Position + Vector3.new(0, 30, 30)
 	local at = Layout.PositionAt(info.Target, info.Seat, info.Arena) + Vector3.yAxis * PORTAL_LIFT
-	local serverSpan = if info.Info and type(info.Info.Seconds) == "number" then info.Info.Seconds else 0
-	local open = math.max(info.Config.PortalSeconds or 1.5, serverSpan + 0.6) -- stays open until the last summon is out
+	local portalId = info.Info and info.Info.PortalId
+	local open = math.max(info.Config.PortalSeconds or 1.5, 0.6)
 	local still = reduced()
 	local total = if still then open else open + 2 * BossFxData.PortalGrow.Seconds
+	local state = if portalId then { hits = info.Info.Hits or 1 } else nil -- a real portal stays until its hits run out
+	if portalId then
+		goblinPortals[portalId] = state
+	end
 	local portal = require(script.Parent.PortalFx).Spawn(root(), at, cameraPos, "summon", reduced)
-	local t = 0
+	local counterAt = CFrame.new(at + Vector3.new(0, 3.2, 0))
+	if state then
+		goblinPortals[portalId] = state
+		state.show = function()
+			HitCounter.Set(
+				"portal" .. portalId,
+				counterAt,
+				state.hits,
+				require(ReplicatedStorage.Shared.Bosses).Ability.GoblinKing.PortalHits
+			)
+		end
+		state.show()
+	end
+	local t, brokenAt = 0, nil
 	local handle = Fx.Run(function(dt: number)
 		t += dt
+		if state and state.kill then
+			return true
+		end -- the match ended: drop it at once
+		if state and state.hits > 0 then -- an unbroken portal stays open
+			portal.setScale(if still then 1 else BossFxData.PortalScale(t, math.huge))
+			return false
+		end
+		if state and not brokenAt then
+			brokenAt = t
+			total = t + (if still then 0 else 2 * BossFxData.PortalGrow.Seconds)
+			open = t
+		end
 		portal.setScale(if still then 1 else BossFxData.PortalScale(t, open))
 		return t >= total
 	end, function()
 		portal.destroy()
+		if portalId then
+			goblinPortals[portalId] = nil
+			HitCounter.Set("portal" .. portalId, nil, nil)
+		end
 	end, limiterFor("GoblinKing"))
 	if handle == nil then
 		portal.destroy()
+		if portalId then
+			goblinPortals[portalId] = nil
+			HitCounter.Set("portal" .. portalId, nil, nil)
+		end
 	end
 end
 
@@ -248,7 +289,7 @@ end
 local CK = {}
 
 function CK.Windup(_model: Model, rig: any, info: Info)
-	local dur = BossFxData.WindupSeconds(info.CastAt, workspace:GetServerTimeNow())
+	local dur = BossFxData.WindupSeconds(info.CastAt, MatchClock.Now()) / MatchClock.Mult()
 	local crackN = count(4)
 	play("CursedKing", dur, function(owned)
 		local core = mesh(owned, "Fx_Orb", P.CursedKing.Violet, Vector3.one * 0.5, CFrame.new(info.Position))
@@ -353,7 +394,7 @@ local CJ = {}
 local CONFETTI = { P.CourtJester.Pink, P.CourtJester.Purple, P.CourtJester.Gold, P.CourtJester.White }
 
 function CJ.Windup(_model: Model, rig: any, info: Info)
-	local dur = BossFxData.WindupSeconds(info.CastAt, workspace:GetServerTimeNow())
+	local dur = BossFxData.WindupSeconds(info.CastAt, MatchClock.Now()) / MatchClock.Mult()
 	local n = count(12)
 	local center = ground(info.Position)
 	play("CourtJester", dur, function(owned)
@@ -477,9 +518,11 @@ BossFx.CourtJester = { Windup = CJ.Windup, Cast = CJ.Cast, Impact = CJ.Impact } 
 local frost: any = nil
 local function frostHooks(variant: string)
 	local function hook(name: string): Hook
-		return function(model,rig,info)
-			if not frost then frost = require(script.Parent.FrostHosts) end
-			frost.On(variant,name,model,rig,info,limiterFor(variant))
+		return function(model, rig, info)
+			if not frost then
+				frost = require(script.Parent.FrostHosts)
+			end
+			frost.On(variant, name, model, rig, info, limiterFor(variant))
 		end
 	end
 	return { Windup = hook("Windup"), Cast = hook("Cast"), Impact = hook("Impact") }
@@ -490,23 +533,44 @@ BossFx.BlizzardShaman = frostHooks("BlizzardShaman")
 BossFx.IceDragon = frostHooks("IceDragon")
 
 function BossFx.IsFrost(variant: string): boolean
-	return BossFxData.ParticleBudget ~= nil and (variant == "AvalancheKing" or variant == "BlizzardShaman" or variant == "IceDragon")
+	return BossFxData.ParticleBudget ~= nil
+		and (variant == "AvalancheKing" or variant == "BlizzardShaman" or variant == "IceDragon")
 end
 
 function BossFx.Board(seat: number, board: any)
-	if frost then frost.Board(seat,board) end
+	if frost then
+		frost.Board(seat, board)
+	end
 end
 
-function BossFx.Update(variant: string,id: any,info: any)
-	if frost then frost.Update(variant,id,info) end
+function BossFx.Update(variant: string, id: any, info: any)
+	if variant == "GoblinKing" then
+		local portal = goblinPortals[id]
+		if portal and info.Hits then
+			portal.hits = info.Hits
+			portal.show() -- 0 removes the number; the portal itself then shrinks closed
+		end
+		return
+	end
+	if frost then
+		frost.Update(variant, id, info)
+	end
 end
 
 function BossFx.Remove(id: number)
-	if frost then frost.Remove(id) end
+	if frost then
+		frost.Remove(id)
+	end
 end
 
 function BossFx.Clear()
-	if frost then frost.Clear() end
+	HitCounter.Clear()
+	for _, portal in goblinPortals do
+		portal.kill = true -- its Fx.Run ends next frame and destroys the portal
+	end
+	if frost then
+		frost.Clear()
+	end
 end
 
 -- Runs one hook; a failing effect must never break the animation or the enemy loop.

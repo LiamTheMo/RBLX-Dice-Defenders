@@ -21,8 +21,10 @@ local Daily = require(script.Parent.Daily.Daily)
 local DailyLogic = require(script.Parent.Daily.DailyLogic)
 local Shop = require(script.Parent.Shop.Shop)
 local Settings = require(script.Parent.Settings.Settings)
+local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Codes = require(script.Parent.Codes.Codes)
 local Community = require(script.Parent.Community.Community)
+local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
 local Trait = require(script.Parent.Trait.Trait)
 local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
@@ -103,6 +105,7 @@ local MENUS = {
 	{ Name = "Guide", Key = "Guide" },
 	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
 	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
+	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
 
 local function closeMenus()
@@ -150,6 +153,7 @@ local function outline(lbl)
 end
 
 local tourShown = false -- the first-join Guidebook tour has started this session
+local tourPending = false -- the tour waits for the auto-opened Daily menu to close
 local guideSeen = false -- the Guide menu has been opened this session
 local firstDonePointed = false -- the Guide arrow has pointed back once after the first step was finished
 local function showPanel(name: string?, tab: number?)
@@ -229,6 +233,8 @@ local function renderState(snap)
 end
 
 local dailyShown = false -- the Daily menu auto-opens once per join
+local updateShown = false -- the Update Log auto-opens once per join, only when it has a release the player has not seen
+local dailyPending = false -- the Daily menu waits for the auto-opened Update Log to close
 
 local function renderMeta()
 	local meta = NetClient.LastMeta
@@ -256,16 +262,27 @@ local function renderMeta()
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests))
 		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
 		ui.LobbyHud:SetDailyBadge(dailyReady)
+		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog then
+			updateShown = true
+			if (meta.Settings.updateSeen or 0) < UpdateLog.VERSION then -- a release this player has not seen: the log comes before the Daily
+				ui.UpdateLog:Open()
+				SettingsLogic.set("updateSeen", UpdateLog.VERSION) -- saved with the settings: not shown again until the next release
+			end
+		end
 		if dailyReady and not dailyShown and ui.Daily then -- a Daily is waiting: open the menu once per join
-			dailyShown = true
-			ui.Daily:Open()
+			if ui.UpdateLog and ui.UpdateLog:IsOpen() then
+				dailyPending = true -- opens when the Update Log is closed (watchZones)
+			else
+				dailyShown = true
+				ui.Daily:Open()
+			end
 		end
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
 		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
 		ui.LobbyHud:SetGuideArrow(point ~= nil) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
 		if point == "New" and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
 			tourShown = true -- a level-1 account gets the Guidebook tour once per join (its X ends it any time)
-			ui.Walkthrough:Start("Tour")
+			tourPending = true -- starts once the Daily menu is closed (watchZones)
 		end
 	end
 	if NetClient.Last then
@@ -349,6 +366,7 @@ local function build()
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Community = Community.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
+	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })
 	ui.Walkthrough = Walkthrough.new({
 		isOpen = function(name: string): boolean
 			for _, menu in MENUS do
@@ -441,6 +459,16 @@ local function watchZones(dt: number)
 	if phase ~= "Lobby" and phase ~= "Ended" then
 		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community = true, true, true, true -- in a match the player is far from every zone
 		return
+	end
+	if dailyPending and not (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
+		dailyPending, dailyShown = false, true
+		if DailyLogic.claimState(NetClient.LastMeta and NetClient.LastMeta.Login) == "Ready" then
+			ui.Daily:Open()
+		end
+	end
+	if tourPending and ui.Walkthrough and not dailyPending and not (ui.Daily and ui.Daily:IsOpen()) then
+		tourPending = false
+		ui.Walkthrough:Start("Tour")
 	end
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 	if not alive(zonePois) then

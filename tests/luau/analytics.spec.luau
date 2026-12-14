@@ -38,18 +38,18 @@ end)
 
 test("guide funnels use the current order and skip unavailable traits", function()
 	local config = require(Server.Config.Quests)
-	local ids = { "G2", "S1", "G11", "G3", "G5", "G6", "G7", "G9", "G10", "GF" }
+	local ids = { "G2", "S1", "G11", "G3", "G5", "G6", "G9", "G10", "GF" }
 	for i, id in ids do
 		local name, step = Analytics.GuidebookStep(config.List, id, "G8", false)
-		expectEq(name, "GuidebookV2", "closed trait funnel")
+		expectEq(name, "GuidebookV3", "closed trait funnel")
 		expectEq(step, i, "step for " .. id)
 	end
 	local _, skipped = Analytics.GuidebookStep(config.List, "G8", "G8", false)
 	expectEq(skipped, nil, "locked trait is omitted")
 	local name, step = Analytics.GuidebookStep(config.List, "G8", "G8", true)
-	expect(name == "GuidebookV2Traits" and step == 8, "open trait has a separate funnel")
+	expect(name == "GuidebookV3Traits" and step == 7, "open trait has a separate funnel")
 	local _, last = Analytics.GuidebookStep(config.List, "GF", "G8", true)
-	expectEq(last, 11, "completion follows all ten steps")
+	expectEq(last, 10, "completion follows all nine steps")
 end)
 
 test("Source and Sink: enums, positive amount, ending balance, sku and fields", function()

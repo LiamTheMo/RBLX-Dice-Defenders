@@ -110,7 +110,7 @@ end
 
 local function countdown(left: number): string
 	if left <= 0 then
-		return "Out now!"
+		return "NOW!"
 	end
 	local d, h, m, s = left // 86400, left % 86400 // 3600, left % 3600 // 60, left % 60
 	return `In {d}d {h}h {m}m {s}s`

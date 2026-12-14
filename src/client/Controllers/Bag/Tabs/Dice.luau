@@ -14,12 +14,6 @@ Dice.Icon = "IconDice"
 Dice.Fallback = Sprites.Icon.Roll -- tinted glyph for dice without art
 Dice.Grid = "Dice"
 Dice.Placeholder = "Search"
-Dice.SortOptions = {
-	{ Id = "Rarity", Label = "Rarity" },
-	{ Id = "Level", Label = "Level" },
-	{ Id = "Name", Label = "Name" },
-	{ Id = "Equipped", Label = "Equipped" },
-}
 Dice.DefaultSort = "Rarity"
 Dice.EmptyText = "No dice found"
 Dice.DetailW = 368 -- mockup detail panel width

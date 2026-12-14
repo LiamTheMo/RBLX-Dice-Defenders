@@ -7,9 +7,12 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local Display = require(ReplicatedStorage.Shared.Display)
+local MatchClock = require(script.Parent.MatchClock)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Parts = require(script.Parent.Bag.Parts)
 local EnemyRig = require(script.Parent.EnemyRig)
+local EnemyStatus = require(ReplicatedStorage.Shared.EnemyStatus)
+local EnemyStatusStrip = require(script.Parent.EnemyStatusStrip)
 local BossAbilityPlayer = require(script.Parent.BossAbilityPlayer)
 local NetClient = require(script.Parent.NetClient)
 local Projectiles = require(script.Parent.Effects.Projectiles)
@@ -123,7 +126,7 @@ local function spawn(record)
 	p.Color = if style then style.Color else Color3.new(1, 0, 1)
 	p.Material = Enum.Material.SmoothPlastic
 	p.Position = Layout.PositionAt(
-		record.Speed * (workspace:GetServerTimeNow() - record.SpawnAt),
+		record.Speed * (MatchClock.Now() - record.SpawnAt),
 		record.Seat,
 		record.Arena or record.PlayerCount
 	) + Vector3.yAxis * (size / 2)
@@ -140,7 +143,8 @@ local function spawn(record)
 		return math.max(1, math.round(n * k))
 	end
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(S(if boss then 180 else 116), S(if boss then 30 else 24))
+	local room = EnemyStatusStrip.HEADROOM -- equal headroom top and bottom keeps the bar where it was; the strip lives in the top one
+	gui.Size = UDim2.fromOffset(S(if boss then 180 else 116), S(if boss then 30 else 24) + 2 * room)
 	gui.StudsOffset = Vector3.new(0, size / 2 + (if rig then 1.3 else 1.8), 0)
 	gui.AlwaysOnTop = true
 	gui.Parent = p
@@ -149,6 +153,7 @@ local function spawn(record)
 		Text = if style then style.Name else tostring(record.Kind),
 		TextSize = S(if boss then 15 else 12),
 		TextTruncate = Enum.TextTruncate.None,
+		Position = UDim2.fromOffset(0, room),
 		Size = UDim2.new(1, 0, 0, S(if boss then 17 else 14)),
 		ZIndex = 2,
 	}, 1.5)
@@ -157,7 +162,7 @@ local function spawn(record)
 	local back = Instance.new("Frame")
 	back.Name = "Back"
 	back.Size = UDim2.new(1, 0, 0, barH)
-	back.Position = UDim2.new(0, 0, 1, -barH)
+	back.Position = UDim2.new(0, 0, 1, -barH - room)
 	back.BackgroundColor3 = Color3.fromRGB(70, 10, 12) -- the XP bar's dark pill track: the only outline is on it, the fill runs right up to it
 	back.BorderSizePixel = 0
 	back.ClipsDescendants = true -- the fill is clipped to the rounded track and always fills it edge to edge
@@ -201,7 +206,7 @@ local function spawn(record)
 		TextSize = S(if boss then 17 else 14), -- bigger than the bar: the text overflows it, outlined, as on the XP bar
 		TextTruncate = Enum.TextTruncate.None,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 1, -barH / 2 - 2), -- the font sits low in its box: lifted to the bar's centre
+		Position = UDim2.new(0.5, 0, 1, -barH / 2 - 2 - room), -- the font sits low in its box: lifted to the bar's centre
 		Size = UDim2.new(1, 0, 0, barH + S(12)),
 		ZIndex = 10,
 	}, 1.5) -- the name's outline thickness
@@ -210,6 +215,7 @@ local function spawn(record)
 	p.Parent = folder
 	enemies[record.Id] = {
 		part = p,
+		gui = gui, -- the status icon strip lives in it
 		fill = fill,
 		hpText = hpText,
 		spawnAt = record.SpawnAt,
@@ -301,16 +307,25 @@ local function playHitSound()
 	end
 end
 
+-- Status stamps ride the F record, weapon statuses the H record; e.st exists only once one was seen.
+local function noteStatus(e, record, authoritative: boolean?)
+	local st = e.st or {}
+	if EnemyStatus.Apply(st, record, authoritative) then
+		e.st = st
+	end
+end
+
 local function fire(record)
 	local e = enemies[record.Id]
 	if e == nil then
 		return
 	end
+	noteStatus(e, record)
 	local effectsEnabled = SettingsLogic.get("projectileEffects")
 	if record.Damage then
 		if effectsEnabled and record.Flight then
 			table.insert(e.flying, {
-				at = workspace:GetServerTimeNow() + record.Flight,
+				at = MatchClock.Now() + record.Flight,
 				amount = record.Damage,
 				critical = record.Critical,
 			})
@@ -346,7 +361,7 @@ local function fire(record)
 		return
 	end
 	-- From the path, not e.part: an enemy spawned in this batch isn't positioned until RenderStepped.
-	local to = Layout.PositionAt(e.speed * (workspace:GetServerTimeNow() - e.spawnAt), e.seat, e.playerCount)
+	local to = Layout.PositionAt(e.speed * (MatchClock.Now() - e.spawnAt), e.seat, e.playerCount)
 		+ Vector3.new(0, e.lift, 0)
 	t.part.Size = Vector3.new(0.35, 0.35, (to - from).Magnitude)
 	t.part.CFrame = CFrame.lookAt((from + to) / 2, to)
@@ -379,11 +394,12 @@ local function onBatch(batch)
 			onMarker(record)
 		end
 	end
-	local now = workspace:GetServerTimeNow()
+	local now = MatchClock.Now()
 	for _, record in batch.H or {} do
 		local e = enemies[record.Id]
 		if e then
 			e.hp, e.over = record.Hp, record.Over or 0
+			noteStatus(e, record, true)
 			if record.Speed and record.SpawnAt then
 				e.speed, e.spawnAt = record.Speed, record.SpawnAt
 			end
@@ -395,6 +411,8 @@ local function onBatch(batch)
 		if record.Phase == "state" and record.Info then
 			if record.Ability == "WhiteoutPillars" then
 				BossAbilityPlayer.Update("BlizzardShaman",record.Info.PillarId,record.Info)
+			elseif record.Ability == "PortalSummon" then
+				BossAbilityPlayer.Update("GoblinKing", record.Info.PortalId, record.Info) -- a portal hit: the counter, then the close when it is broken
 			elseif record.Ability == "GlacialArmor" then
 				BossAbilityPlayer.Update("AvalancheKing",record.Id,record.Info)
 			end
@@ -424,16 +442,25 @@ local function onBatch(batch)
 	end
 end
 
+local crowd, frameNo = 0, 0 -- enemies seen last frame; above CROWD, ordinary rigs pose every other frame
+local CROWD = 30
+
 local function onFrame(dt: number)
-	local now = workspace:GetServerTimeNow()
+	frameNo += 1
+	local seen = 0
+	local now = MatchClock.Now()
 	local still = SettingsLogic.get("reducedMotion")
 	local camera = workspace.CurrentCamera
 	for id, e in enemies do
+		seen += 1
 		if #e.flying > 0 then
 			settle(id, e, now)
 			if not enemies[id] then
 				continue
 			end
+		end
+		if e.st then
+			EnemyStatusStrip.Update(e, now)
 		end
 		local dist = e.speed * (now - e.spawnAt)
 		local p = Layout.PositionAt(dist, e.seat, e.playerCount)
@@ -462,12 +489,15 @@ local function onFrame(dt: number)
 			if still and override then
 				if e.bossId then override.weight *= 0.55 else override = nil end
 			end
-			EnemyRig.Step(e.rig, dist, ground, ahead, still, override)
+			if crowd <= CROWD or e.kind == "Boss" or (frameNo + id) % 2 == 0 then -- the motor writes are the cost of a crowd
+				EnemyRig.Step(e.rig, dist, ground, ahead, still, override, BossAbilityPlayer.Pitch(e, now))
+			end
 			if camera then
 				BossAura.Step(e, os.clock(), camera.CFrame.Position)
 			end
 		end
 	end
+	crowd = seen
 	local clock = os.clock()
 	for _, t in tracers do
 		if t.part.Parent and t.untilTime <= clock then

@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local MatchClock = require(script.Parent.Parent.MatchClock)
 local DiceVisuals = require(script.Parent.Parent.Dice.Visuals)
 local Fx = require(script.Parent.FxLib)
 local EmitterLayers = require(script.Parent.EmitterLayers)
@@ -765,7 +766,7 @@ function RarityEffects.StartStatus(shot)
 		return
 	end
 	local expires = shot.attack[field]
-	if not expires or expires <= workspace:GetServerTimeNow() then
+	if not expires or expires <= MatchClock.Now() then
 		return
 	end
 	local active = statuses[name]
@@ -785,7 +786,7 @@ function RarityEffects.StartStatus(shot)
 		parts = parts,
 		parent = shot.parent,
 		expires = expires,
-		start = workspace:GetServerTimeNow(),
+		start = MatchClock.Now(),
 		tail = if name == "Venom" then shot.style.profile.status.bubbles.cycle else 0,
 		groundY = shot.ground.Y,
 		k = k,

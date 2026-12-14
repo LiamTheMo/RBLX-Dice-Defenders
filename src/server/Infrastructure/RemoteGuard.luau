@@ -40,6 +40,13 @@ RemoteGuard.Specs = table.freeze({
 			return type(on) == "boolean"
 		end,
 	}),
+	SetSpeed = table.freeze({
+		argc = 2,
+		check = function(fast)
+			return type(fast) == "boolean"
+		end,
+	}),
+	WeaponSwing = table.freeze({ argc = 1 }),
 	Surrender = table.freeze({ argc = 1 }),
 	LeaveDuel = table.freeze({ argc = 1 }),
 	LoadingDone = table.freeze({ argc = 1 }),

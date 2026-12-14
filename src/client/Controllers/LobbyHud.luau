@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
 local Sprites = require(script.Parent.Sprites)
+local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
@@ -600,7 +601,7 @@ function LobbyHud.build(parent, cb)
 	barIcon(update, Sprites.TopBar.Megaphone, 32)
 	barLabel(update, { LayoutOrder = 2, Text = "Update", TextSize = 20, TextColor3 = WHITE })
 	update.Activated:Connect(function()
-		cb.toast("Update notes are coming soon")
+		cb.open("UpdateLog")
 	end)
 	-- Settings: the existing gear, moved into the bar.
 	gear.Parent = bar
@@ -721,20 +722,19 @@ function LobbyHud.build(parent, cb)
 	self.QuestBadge = makeBadge(quests)
 	self.GuideBadge = makeBadge(buttons.Guide)
 	-- New players: a bobbing arrow beside the Guide tile, pointing at it, until the Guide menu has been opened once.
-	local arrow = make("TextLabel", {
+	local arrow = make("ImageLabel", {
 		Name = "GuideArrow",
 		BackgroundTransparency = 1,
-		Font = Enum.Font.FredokaOne,
-		Text = "\u{25C0}",
-		TextSize = 44,
-		TextColor3 = Color3.fromRGB(255, 205, 70),
+		Image = SharedSprites.MenuArrowRight.Image,
+		ImageColor3 = Color3.fromRGB(255, 40, 40),
+		ScaleType = Enum.ScaleType.Fit,
+		Rotation = 180, -- the art points right; this one points left at the tile
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(1, 6, 0.5, 0),
 		Size = UDim2.fromOffset(44, 44),
 		Visible = false,
 		ZIndex = 30,
 	}, buttons.Guide)
-	make("UIStroke", { Color = Color3.fromRGB(58, 30, 23), Thickness = 3 }, arrow)
 	register(fast, function(_, now)
 		if arrow.Visible then
 			arrow.Position = UDim2.new(1, 6 + math.abs(math.sin(now * 4)) * 10, 0.5, 0)

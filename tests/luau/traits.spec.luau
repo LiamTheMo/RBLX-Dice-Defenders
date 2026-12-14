@@ -342,7 +342,10 @@ test("feature locks allow only configured admins while locked", function()
 	local admin = require(Server.Rules.Admin)
 	for _, feature in { "World2", "TraitReroll" } do
 		expect(locks.CanAccess(feature, admin.IsAllowed(855002824)), "admin can access " .. feature)
-		expect(not locks.CanAccess(feature, admin.IsAllowed(1)), "other users cannot access " .. feature)
+		expect(
+			locks.CanAccess(feature, admin.IsAllowed(1)) == not locks.Definitions[feature].Locked,
+			"other users reach " .. feature .. " only once it is unlocked"
+		)
 	end
 	expect(not locks.CanAccess("UnknownFeature", true), "unknown features fail closed")
 end)

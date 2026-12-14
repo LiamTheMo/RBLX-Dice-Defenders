@@ -1,5 +1,5 @@
--- Boss portrait sprite asset ids: the one place to swap boss portrait art.
--- Source PNGs: Assets/UI/icons/portraits/small/<Name>.png (64x64, never upscaled).
+-- Boss and ordinary-enemy portrait sprite asset ids: the one place to swap boss portrait art.
+-- Source PNGs: Assets/UI/icons/portraits/small/<Name>.png (bosses, 64x64) and Assets/UI/icons/portraits/<Name>.png (ordinary enemies, 256x256).
 -- Images are owned by the experience's group (33284082); user-owned images fail in-game.
 
 local BossPortraits = {
@@ -9,6 +9,12 @@ local BossPortraits = {
 	AvalancheKing = { Image = "rbxassetid://123257700699102", Size = Vector2.new(64, 64) }, -- AvalancheKing.png (World 2)
 	BlizzardShaman = { Image = "rbxassetid://119740420219385", Size = Vector2.new(64, 64) }, -- BlizzardShaman.png (World 2)
 	IceDragon = { Image = "rbxassetid://97151416766065", Size = Vector2.new(64, 64) }, -- IceDragon.png (World 2)
+	Grunt = { Image = "rbxassetid://93130585066492", Size = Vector2.new(256, 256) }, -- Grunt.png (ordinary enemy, 256 px)
+	Runner = { Image = "rbxassetid://122682599594947", Size = Vector2.new(256, 256) }, -- Runner.png (ordinary enemy, 256 px)
+	Brute = { Image = "rbxassetid://92607807496486", Size = Vector2.new(256, 256) }, -- Brute.png (ordinary enemy, 256 px)
+	SnowSlime = { Image = "rbxassetid://123037163541143", Size = Vector2.new(256, 256) }, -- SnowSlime.png (ordinary enemy, 256 px)
+	FrostBandit = { Image = "rbxassetid://92929455105057", Size = Vector2.new(256, 256) }, -- FrostBandit.png (ordinary enemy, 256 px)
+	GlacierGuard = { Image = "rbxassetid://73321440657803", Size = Vector2.new(256, 256) }, -- GlacierGuard.png (ordinary enemy, 256 px)
 }
 
 return BossPortraits

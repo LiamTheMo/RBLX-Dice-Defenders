@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local MatchClock = require(script.Parent.Parent.Parent.MatchClock)
 local DiceVisuals = require(script.Parent.Parent.Parent.Dice.Visuals)
 local Fx = require(script.Parent.Parent.FxLib)
 local FxCore = require(script.Parent.Parent.FxCore)
@@ -49,7 +50,7 @@ local timing = {} -- "seat:cell" -> { type, ecl, dm }: marker timings survive an
 local folder: Folder? = nil
 
 local function serverNow(): number
-	return workspace:GetServerTimeNow()
+	return MatchClock.Now()
 end
 
 local function getFolder(): Folder

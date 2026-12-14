@@ -39,7 +39,15 @@ function Play.new(parent, deps)
 		tabIconScale = 1.5, -- the WORLDS / 1v1 icons read bigger than the default 30 px
 	})
 	local view = View.new(shell.Slots.Content)
-	local coop = CoopPopup.new(shell, { toast = deps.toast })
+	local selectedWorldOf = function(): number
+		return 1
+	end -- set to the world card's reader below
+	local coop = CoopPopup.new(shell, {
+		toast = deps.toast,
+		world = function()
+			return selectedWorldOf()
+		end,
+	})
 	shell:SetTabs({
 		{ Id = "Worlds", Label = "WORLDS", Icon = Sprites.Icon.Worlds },
 		{ Id = "Ranks", Label = "1v1", Icon = Sprites.Icon.Play },
@@ -79,7 +87,7 @@ function Play.new(parent, deps)
 	local alive = true
 	local function viewKey(snap)
 		return snap
-			and `{snap.Phase}|{snap.BestWave}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
+			and `{snap.Phase}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
 				snap.Rating
 			).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
 	end
@@ -94,6 +102,7 @@ function Play.new(parent, deps)
 		end
 		return 1
 	end
+	selectedWorldOf = selectedWorld
 	local function previewOnly(): boolean -- a locked world: its rewards can be read, nothing can be started
 		for _, w in PlayLogic.worlds(NetClient.Last) do
 			if w.Id == selected then
@@ -112,15 +121,7 @@ function Play.new(parent, deps)
 		local catalog = NetClient.LastCatalog
 		view:SetWorlds(PlayLogic.worlds(snap))
 		view:SetSelected(selected)
-		local rows = PlayLogic.milestones(catalog, NetClient.LastMeta, pending)
-		if selectedWorld() == 2 then -- Dice Kingdom's first-time rewards: Frost Peaks has none of its own to claim yet
-			rows = table.clone(rows)
-			for i, row in rows do
-				local c = table.clone(row)
-				c.State = "Soon"
-				rows[i] = c
-			end
-		end
+		local rows = PlayLogic.milestones(catalog, NetClient.LastMeta, pending, selectedWorld() == 2)
 		view:SetMilestones(rows)
 		view:SetRepeat(PlayLogic.repeatTiles(catalog, selectedWorld()))
 		view:SetStartState(
