@@ -115,8 +115,9 @@ function UpdatePedestal.Start()
 	task.spawn(function()
 		local model = workspace:WaitForChild("UpdatePedestal", 90)
 		local holo = model and model:WaitForChild("Holo", 30)
-		if holo == nil then
-			return
+		local axis = model and model:WaitForChild("Base", 30) -- the floor disc the orbs circle
+		if not (holo and holo:IsA("BasePart") and axis and axis:IsA("BasePart")) then
+			return -- a missing or renamed part used to error every frame (73k reports); no pedestal is better than a broken one
 		end
 		local board = make("BillboardGui", {
 			Name = "UpdateHologram",
@@ -198,7 +199,7 @@ function UpdatePedestal.Start()
 				MaxActivationDistance = 14,
 				RequiresLineOfSight = false,
 				KeyboardKeyCode = Enum.KeyCode.E,
-			}, model:FindFirstChild("Base") or holo) -- the floor disc: the hologram floats well above where players stand
+			}, axis) -- the floor disc: the hologram floats well above where players stand
 			prompt.Triggered:Connect(function()
 				pcall(ExperienceNotificationService.PromptOptIn, ExperienceNotificationService)
 				prompt:Destroy() -- one ask per visit; the platform shows its own dialog
@@ -208,11 +209,10 @@ function UpdatePedestal.Start()
 		for _, o in ORBS do
 			orbs[#orbs + 1] = { Part = makeOrb(model, o[1]), Phase = o[2] }
 		end
-		local axis = model:FindFirstChild("Base") :: BasePart
 		local focus = Players.LocalPlayer
 		local conn
 		conn = RunService.Heartbeat:Connect(function()
-			if not model.Parent then
+			if not (model.Parent and axis.Parent and holo.Parent) then
 				conn:Disconnect()
 				return
 			end

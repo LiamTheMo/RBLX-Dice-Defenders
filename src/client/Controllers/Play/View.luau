@@ -601,7 +601,8 @@ function View:_buildWorlds()
 	nodes.CanvasSize = UDim2.fromOffset(canvasW, 0)
 	nodes.ZIndex = z
 	local function node(row, x: number, w: number)
-		local sel, locked, done = row.State == "Claimed", row.State == "Locked", row.Done == true
+		local sel, done = row.State == "Claimed", row.Done == true
+		local locked = row.Open == false -- the padlock stays on a picked locked stage: it is only a rewards preview
 		local fill = if sel
 			then Color3.fromRGB(255, 150, 28)
 			elseif done then BLUE
@@ -656,8 +657,8 @@ function View:_buildWorlds()
 		end
 		Parts.interact(btn)
 		btn.Activated:Connect(function()
-			if not locked and self._onClaim then
-				self._onClaim(row) -- the controller picks the run (stage or Infinite)
+			if self._onClaim then
+				self._onClaim(row) -- the controller picks the run (stage or Infinite; a locked one only previews)
 			end
 		end)
 	end
@@ -738,7 +739,6 @@ function View:_buildWorlds()
 	)
 	local tagText = if picked then (if picked.Done then "REPEAT" else "FIRST CLEAR") else "EVERY WAVE"
 	local tagH = math.min(24, hb - 4)
-	local tagSize = math.max(floorSize(), 13)
 	pill(
 		drops,
 		"Tag",

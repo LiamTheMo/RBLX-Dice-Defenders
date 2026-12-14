@@ -50,7 +50,7 @@ Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", Gobli
 -- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals and IcicleDropPct percent for the Icicle weapon. Closed to players for now:
 -- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
 Balance.World2 = table.freeze({
-	HpMul = 2.0,
+	HpMul = 10, -- Frost Peaks stage 1 starts at x10 (each stage's own multiplier stacks on it); Frost Infinite = x5 x this
 	RewardMul = 2.0,
 	CrystalPct = 0.5,
 	CrystalMin = 1,

@@ -9,20 +9,23 @@ local Players = game:GetService("Players")
 
 local Bag = require(script.Parent.Parent.Bag.Parts)
 local NetClient = require(script.Parent.Parent.NetClient)
+local RewardCell = require(script.Parent.Parent.RewardCell)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local UiKit = require(script.Parent.Parent.UiKit)
 
 local make = UiKit.make
 local ACTION = "BoardRewardsClose"
 local W, H = 700, 520
-local TIERS = {
-	{ "TOP 1", "20,000 gems, 30,000 gold, 100 crystals, 3 Legendary tablets" },
-	{ "TOP 2", "15,000 gems, 22,000 gold, 50 crystals, 2 Legendary tablets" },
-	{ "TOP 3", "10,000 gems, 15,000 gold, 25 crystals, 1 Legendary tablet" },
-	{ "TOP 4-10", "5,000 gems, 8,000 gold, 10 crystals, 3 Epic tablets" },
-	{ "TOP 11-50", "2,500 gems, 4,000 gold, 5 crystals, 1 Epic tablet" },
-	{ "TOP 51-100", "1,000 gems, 1,500 gold, 3 crystals, 2 Rare tablets" },
-}
+local TIERS =
+	{ -- { pill label, Last rank, gems, gold, crystals, tablet id, tablets }: display copies of Rules/Leaderboard.Tiers
+		{ "TOP 1", 1, 20000, 30000, 100, "TabletLegendary", 3 },
+		{ "TOP 2", 2, 15000, 22000, 50, "TabletLegendary", 2 },
+		{ "TOP 3", 3, 10000, 15000, 25, "TabletLegendary", 1 },
+		{ "4-10", 10, 5000, 8000, 10, "TabletEpic", 3 },
+		{ "11-50", 50, 2500, 4000, 5, "TabletEpic", 1 },
+		{ "51-100", 100, 1000, 1500, 3, "TabletRare", 2 },
+	}
+local PILL_W, PILL_GAP, CELL, CELL_GAP = 100, 10, 118, 26
 local BOARDS = { { "BoardRankWave", "Dice Kingdom" }, { "BoardRankWave2", "Frost Peaks" } }
 local REPLY = {
 	NoPlacement = "You did not place in the top 100 last season.",
@@ -30,6 +33,10 @@ local REPLY = {
 	AlreadyClaimed = "You already claimed these rewards!",
 	NotLoaded = "Still loading, try again in a moment.",
 }
+
+local function fmt(n: number): string
+	return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
 
 local BoardRewards = {}
 BoardRewards.__index = BoardRewards
@@ -58,41 +65,71 @@ function BoardRewards.new(parent, deps)
 		ZIndex = 22,
 	}, slot)
 	make("UIScale", {}, root)
-	Bag.text(root, {
+	local pills = {}
+	for i, tier in TIERS do
+		local pill = Bag.button(
+			root,
+			{
+				Name = "Tier" .. i,
+				Style = "TabOff",
+				Label = tier[1],
+				TextSize = 20,
+				Size = UDim2.fromOffset(PILL_W, 40),
+			}
+		)
+		pill.Position =
+			UDim2.fromOffset((CW - (#TIERS * PILL_W + (#TIERS - 1) * PILL_GAP)) / 2 + (i - 1) * (PILL_W + PILL_GAP), 0)
+		pill.ZIndex = 24
+		pills[i] = pill
+	end
+	local heading = Bag.text(root, {
 		Name = "Heading",
-		Text = "LAST SEASON'S REWARDS",
-		TextSize = 34,
+		Text = "",
+		TextSize = 30,
 		TextColor3 = Color3.fromRGB(255, 214, 80),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset(CW / 2, 4),
-		Size = UDim2.fromOffset(CW - 20, 44),
+		Position = UDim2.fromOffset(CW / 2, 54),
+		Size = UDim2.fromOffset(CW - 20, 40),
 		ZIndex = 24,
-	}, 4)
-	for i, tier in TIERS do
-		local y = 56 + (i - 1) * 40
-		Bag.text(root, {
-			Text = tier[1],
-			TextSize = 20,
-			TextColor3 = Color3.fromRGB(255, 232, 140),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(16, y),
-			Size = UDim2.fromOffset(120, 34),
-			ZIndex = 24,
-		}, 2)
-		Bag.text(root, {
-			Text = tier[2],
-			TextSize = 17,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(140, y),
-			Size = UDim2.fromOffset(CW - 156, 34),
-			ZIndex = 24,
-		}, 2)
+	}, 3)
+	local cells = make("Frame", {
+		Name = "Cells",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(CW, 160),
+		Position = UDim2.fromOffset(0, 108),
+		ZIndex = 23,
+	}, root)
+	local function pick(i: number)
+		local tier = TIERS[i]
+		heading.Text = tier[1] .. " REWARDS"
+		for k, pill in pills do
+			Bag.setButton(pill, { Style = if k == i then "TabOn" else "TabOff" })
+		end
+		cells:ClearAllChildren()
+		local chips = {
+			{ Kind = "Gem", Text = fmt(tier[3]) },
+			{ Kind = "Coin", Text = fmt(tier[4]) },
+			{ Kind = "TraitCrystal", Text = tostring(tier[5]) },
+			{ Kind = "Item", Id = tier[6], Text = tostring(tier[7]) },
+		}
+		local x0 = (CW - (#chips * CELL + (#chips - 1) * CELL_GAP)) / 2
+		for k, chip in chips do
+			RewardCell.Build(cells, chip, x0 + (k - 1) * (CELL + CELL_GAP), 16, CELL, 23, k, true)
+		end
+	end
+	for i, pill in pills do
+		table.insert(
+			conns,
+			pill.Activated:Connect(function()
+				pick(i)
+			end)
+		)
 	end
 	Bag.text(root, {
 		Text = "Players on the same wave share a rank.",
 		TextSize = 16,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset(CW / 2, 298),
+		Position = UDim2.fromOffset(CW / 2, 262),
 		Size = UDim2.fromOffset(CW - 40, 22),
 		ZIndex = 24,
 	}, 1)
@@ -101,7 +138,7 @@ function BoardRewards.new(parent, deps)
 		Text = "",
 		TextSize = 22,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset(CW / 2, 326),
+		Position = UDim2.fromOffset(CW / 2, 290),
 		Size = UDim2.fromOffset(CW - 40, 28),
 		ZIndex = 24,
 	}, 2)
@@ -110,7 +147,7 @@ function BoardRewards.new(parent, deps)
 		Text = "",
 		TextSize = 20,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset(CW / 2, 356),
+		Position = UDim2.fromOffset(CW / 2, 320),
 		Size = UDim2.fromOffset(CW - 40, 26),
 		ZIndex = 24,
 	}, 2)
@@ -122,7 +159,7 @@ function BoardRewards.new(parent, deps)
 		Size = UDim2.fromOffset(260, 56),
 	})
 	button.AnchorPoint = Vector2.new(0.5, 0)
-	button.Position = UDim2.fromOffset(CW / 2, 384)
+	button.Position = UDim2.fromOffset(CW / 2, 352)
 	button.ZIndex = 24
 
 	local player = Players.LocalPlayer
@@ -198,6 +235,20 @@ function BoardRewards.new(parent, deps)
 		end
 		status.Text = ""
 		refresh()
+		local best = math.huge -- start on the tier the player placed in
+		for _, board in BOARDS do
+			local rank = player:GetAttribute(board[1])
+			if rank and rank >= 1 then
+				best = math.min(best, rank)
+			end
+		end
+		pick(1)
+		for k, tier in TIERS do
+			if best <= tier[2] then
+				pick(k)
+				break
+			end
+		end
 		shell:Open()
 		hud:SetBagMode(true, "BoardRewards")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)

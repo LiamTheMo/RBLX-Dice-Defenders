@@ -14,8 +14,6 @@ PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
 -- The other worlds: no map yet; each opens at UNLOCK_WAVE in the world before it.
 PlayLogic.LOCKED_WORLDS = table.freeze({
 	table.freeze({ Id = "FrostPeaks", Name = "FROST PEAKS", Art = "WorldFrost", World = 2 }),
-	table.freeze({ Id = "MagmaCitadel", Name = "MAGMA CITADEL", Art = "WorldMagma" }),
-	table.freeze({ Id = "ShadowRealm", Name = "SHADOW REALM", Art = "WorldShadow" }),
 })
 
 -- 1v1 rank ladder (names; Art = the RankSprites prefix: "<Art><tier>"; the server owns DR ranges). Colours live in RatingLogic.
@@ -247,7 +245,8 @@ function PlayLogic.stageRows(catalog: any, snap: any, world: number, selected: n
 			Stage = s.Stage,
 			Done = done,
 			Chips = chips,
-			State = if not open then "Locked" elseif picked then "Claimed" else "Claimable",
+			Open = open, -- a locked stage can still be picked to read its rewards; only an open one can be started
+			State = if picked then "Claimed" elseif not open then "Locked" else "Claimable",
 			ButtonLabel = if open then (if picked then "SELECTED" else "SELECT") else nil,
 		})
 	end
@@ -257,7 +256,8 @@ function PlayLogic.stageRows(catalog: any, snap: any, world: number, selected: n
 		Wave = 0,
 		Chips = {},
 		Done = false,
-		State = if not allDone then "Locked" elseif selected == 0 then "Claimed" else "Claimable",
+		Open = allDone,
+		State = if selected == 0 then "Claimed" elseif not allDone then "Locked" else "Claimable",
 		ButtonLabel = if not allDone then nil elseif selected == 0 then "SELECTED" else "SELECT",
 	})
 	return rows

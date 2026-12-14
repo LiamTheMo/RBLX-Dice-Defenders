@@ -27,12 +27,14 @@ test("stage rewards: first clear = 3x the repeat plus Trait Crystals; later stag
 	expectEq(first.Gold, again.Gold * 3, "first clear gold is 3x")
 	expect(first.TraitCrystals == 3 and again.TraitCrystals == nil, "crystals only on the first clear")
 	expect(Stages.Reward(1, 6, false).Gold > Stages.Reward(1, 1, false).Gold, "harder stage pays more")
-	expectEq(Stages.Reward(2, 1, false, 2).Gold, again.Gold * 2, "the world multiplier scales the counters")
+	expect(math.abs(Stages.Reward(2, 1, false, 2).Gold - Stages.Reward(2, 1, false).Gold * 2) <= 1, "the multiplier scales the counters")
+	expect(Stages.Reward(2, 1, false).Gold > again.Gold, "Frost Peaks stage 1 (x10 HP) pays more than Dice Kingdom stage 1")
 end)
 
 test("a stage run clears at its wave; Infinite uses the last stage's HP multiplier", function()
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck)
 	state.stage = 6
-	expectEq(Stages.ClearWaves[state.stage], 30, "every stage ends at wave 30")
+	expectEq(Stages.ClearWaves[state.stage], 25, "stage 6 ends at wave 25")
+	expectEq(Stages.ClearWaves[1], 10, "stage 1 ends at wave 10")
 	expectEq(Stages.InfiniteHpMul, Stages.HpMul[Stages.Count], "Infinite = stage 6 difficulty")
 end)

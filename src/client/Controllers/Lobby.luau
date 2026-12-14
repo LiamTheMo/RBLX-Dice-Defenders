@@ -442,11 +442,11 @@ local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): 
 local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
 local TRAIT_LEAVE = 11 -- studs around the Trait NPC: inside Lobby.TRAIT_RADIUS opens Trait Reroll; it re-arms past this
 Lobby.TRAIT_RADIUS = 8
-local zoneArmed = { Roll = true, Play = true, Trait = true, Community = true }
+local zoneArmed = { Roll = true, Play = true, Trait = true, Community = true, Board = true }
 local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
 local zoneAcc = 0
 -- Scene lookups cached; re-resolved when the instance is gone from the workspace.
-local zonePois, zoneStation, zoneNpcRoot, zoneFace, zoneRewardsRoot
+local zonePois, zoneStation, zoneNpcRoot, zoneFace, zoneRewardsRoot, zoneBoardRoot
 local function alive(inst: Instance?): boolean
 	return inst ~= nil and inst:IsDescendantOf(workspace)
 end
@@ -461,7 +461,7 @@ local function watchZones(dt: number)
 	end
 	local phase = NetClient.Last and NetClient.Last.Phase
 	if phase ~= "Lobby" and phase ~= "Ended" then
-		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community = true, true, true, true -- in a match the player is far from every zone
+		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community, zoneArmed.Board = true, true, true, true, true -- in a match the player is far from every zone
 		return
 	end
 	if dailyPending and not (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
@@ -528,6 +528,22 @@ local function watchZones(dt: number)
 		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Community and free then
 			zoneArmed.Community = false
 			Lobby.OpenCommunity()
+			return
+		end
+	end
+	if not alive(zoneBoardRoot) then
+		local npc = workspace:FindFirstChild("LeaderboardNpc")
+		zoneBoardRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	end
+	local boardRoot = zoneBoardRoot
+	if boardRoot and boardRoot:IsA("BasePart") then -- the Leaderboard NPC's ring: same walk-up rule
+		local d = root.Position - boardRoot.Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > TRAIT_LEAVE then
+			zoneArmed.Board = true
+		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Board and free then
+			zoneArmed.Board = false
+			Lobby.OpenBoardRewards()
 			return
 		end
 	end

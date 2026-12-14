@@ -2,15 +2,16 @@
 -- every 5th wave (CoopWaves). Each stage multiplies every enemy's HP (HpMul), so later stages scale harder. The first clear of a
 -- stage pays FirstClear once, every clear pays Repeat (instead of the wave-based run reward) plus that stage's material.
 -- Ids key saved flags ("W<world>S<stage>"): never reuse. All numbers are *tune* placeholders.
+local Balance = require(script.Parent.Balance)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
 
 local Stages = {}
 
 Stages.Count = 6 -- the client mirrors this as PlayLogic.STAGE_COUNT
-Stages.ClearWaves = table.freeze({ 30, 30, 30, 30, 30, 30 }) -- the wave that clears each stage (*tune*)
+Stages.ClearWaves = table.freeze({ 10, 15, 20, 25, 25, 25 }) -- the wave that clears each stage (*tune*)
 Stages.RepeatMul = 0.75 -- *tune*: a repeat clear pays this share of an Infinite run of the same length
 Stages.FirstMul = 3 -- *tune*: first-clear reward = this x the repeat reward
-Stages.HpMul = table.freeze({ 1, 1.6, 2.5, 4, 6.5, 10 }) -- *tune*: starting enemy HP per stage
+Stages.HpMul = table.freeze({ 1, 1.5, 2, 3, 4, 5 }) -- *tune*: starting enemy HP per stage (Frost Peaks multiplies it again by Balance.World2.HpMul)
 Stages.InfiniteHpMul = Stages.HpMul[#Stages.HpMul] -- Infinite mode is as hard as the last stage
 Stages.FirstTraitCrystals = 3 -- every first clear also pays this many Trait Crystals (flat, not scaled by the world)
 
@@ -47,7 +48,8 @@ function Stages.Reward(world: number, stage: number, first: boolean, mul: number
 	local m = mul or 1
 	-- a repeat clear pays RepeatMul of what an Infinite run of the same length pays; the first clear pays FirstMul times that
 	local waves = Stages.ClearWaves[stage]
-	local k = Stages.RepeatMul * math.sqrt(Stages.HpMul[stage]) * (if first then Stages.FirstMul else 1) -- harder stages pay more, gently
+	local hp = Stages.HpMul[stage] * (if world == 2 then Balance.World2.HpMul else 1)
+	local k = Stages.RepeatMul * math.sqrt(hp) * (if first then Stages.FirstMul else 1) -- harder stages pay more, gently
 	local gold, gems, xp = Formulas.RewardGold(waves) * k, Formulas.RewardGems(waves) * k, Formulas.RewardXp(waves) * k
 	return {
 		Gold = math.floor(gold * m),

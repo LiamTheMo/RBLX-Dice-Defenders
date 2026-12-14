@@ -113,10 +113,17 @@ function Play.new(parent, deps)
 		return 1
 	end
 	selectedWorldOf = selectedWorld
-	local function previewOnly(): boolean -- a locked world: its rewards can be read, nothing can be started
+	local function previewOnly(): boolean -- a locked world or a locked stage: its rewards can be read, nothing can be started
 		for _, w in PlayLogic.worlds(NetClient.Last) do
-			if w.Id == selected then
-				return w.Locked
+			if w.Id == selected and w.Locked then
+				return true
+			end
+		end
+		local world = selectedWorld()
+		local want = stageSel[world] or PlayLogic.defaultStage(NetClient.Last, world)
+		for _, row in PlayLogic.stageRows(NetClient.LastCatalog, NetClient.Last, world, want) do
+			if (row.Stage or 0) == want then
+				return row.Open == false
 			end
 		end
 		return false
