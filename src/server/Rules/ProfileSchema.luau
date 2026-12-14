@@ -10,6 +10,7 @@ local PassConfig = require(script.Parent.Parent.Config.Passes)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local Stages = require(script.Parent.Parent.Config.Stages)
 local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local Quests = require(script.Parent.Parent.Config.Quests)
@@ -136,6 +137,8 @@ function ProfileSchema.Default()
 		Gold = 0,
 		BestWave = 0,
 		BestWave2 = 0, -- Frost Peaks
+		StagesCleared = {}, -- Config/Stages flags "W<world>S<stage>" = true once cleared
+		BoardClaims = {}, -- Wave board seasons whose placement rewards were taken: [season] = true
 		RunsPlayed = 0,
 		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
@@ -426,6 +429,7 @@ local function cleanDice(stored: any)
 					Copies = count(entry.Copies),
 					Trait = if TraitDefs.ById[entry.Trait] then entry.Trait else nil,
 					StoredTrait = if TraitDefs.ById[entry.StoredTrait] then entry.StoredTrait else nil,
+					Evolved = if entry.Evolved == true then true else nil, -- set by the evolving system (rules not built yet)
 				}
 			end
 		end
@@ -441,6 +445,31 @@ local function cleanFlags(stored: any, list, accept: ((any) -> boolean)?)
 		for _, entry in list do
 			if stored[entry.Id] == true and (accept == nil or accept(entry)) then
 				flags[entry.Id] = true
+			end
+		end
+	end
+	return flags
+end
+
+local function cleanBoardClaims(stored: any)
+	local claims = {}
+	if type(stored) == "table" then
+		for season = 1, 64 do
+			if stored[season] == true then
+				claims[season] = true
+			end
+		end
+	end
+	return claims
+end
+
+local function cleanStages(stored: any)
+	local flags = {}
+	for world = 1, 2 do
+		for stage = 1, Stages.Count do
+			local id = Stages.Flag(world, stage)
+			if type(stored) == "table" and stored[id] == true then
+				flags[id] = true
 			end
 		end
 	end
@@ -677,6 +706,8 @@ function ProfileSchema.Migrate(stored: any)
 		Gold = count(data.Gold),
 		BestWave = count(data.BestWave),
 		BestWave2 = count(data.BestWave2),
+		StagesCleared = cleanStages(data.StagesCleared),
+		BoardClaims = cleanBoardClaims(data.BoardClaims),
 		RunsPlayed = count(data.RunsPlayed),
 		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,

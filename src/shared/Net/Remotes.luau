@@ -15,6 +15,7 @@ Remotes.Kinds = table.freeze({
 	TeamAction = "Function", -- (seq, "Save"|"Load", slot 1..5): team presets (Rules/Teams); the saved ids stay on the server
 	ClaimQuest = "Function", -- (seq, questId)
 	RedeemCode = "Function", -- (seq, code)
+	ClaimBoardRewards = "Function", -- (seq): the Leaderboard NPC pays the closed season's Wave board placement, once
 	ClaimCommunity = "Function", -- (seq): the Rewards NPC's one-time group reward
 	SaveSettings = "Function", -- (seq, patch): {[settingId] = value}, cleaned against Shared/SettingsDefs
 	BagAction = "Function", -- (seq, action, id, qty): Sell/Use/Tablet/Equip/Unequip (Rules/Bag)

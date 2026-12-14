@@ -7,6 +7,10 @@ local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Economy = require(Server.Rules.Economy)
 local Balance = require(Server.Config.Balance)
 local Formulas = require(Server.Rules.Formulas)
+-- Infinite runs pay the per-wave formula x Balance.InfiniteMul
+local function infGold(w) return math.floor(Formulas.RewardGold(w) * Balance.InfiniteMul.Gold) end
+local function infXp(w) return math.floor(Formulas.RewardXp(w) * Balance.InfiniteMul.Xp) end
+local function infGems(w) return math.floor(Formulas.RewardGems(w) * Balance.InfiniteMul.Gems) end
 
 -- No tablet drops unless a test forces them: keeps every exact payout assertion deterministic.
 Quests.Rng = {
@@ -106,7 +110,7 @@ test("SettleRun pays once per runId and counts kills only when paid", function()
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 7, 3, 40, N)
 	expect(
-		ok and bundle.Gold == Formulas.RewardGold(3) and bundle.Xp == Formulas.RewardXp(3) and bundle.Items == nil,
+		ok and bundle.Gold == infGold(3) and bundle.Xp == infXp(3) and bundle.Items == nil,
 		"paid 3 waves of a loss"
 	)
 	expectEq(p.Daily.Kills, 40, "kills added")
@@ -169,7 +173,7 @@ test("daily quest: rolls to day N+1; yesterday's unclaimed daily is not claimabl
 	local q = fresh()
 	Quests.SettleRun(q, 1, 1, D1.Goal, N)
 	expect(Quests.Claim(q, "D1", N + 100), "claim today")
-	expectEq(q.Gold, Formulas.RewardGold(1) + D1.Reward.Gold, "run reward + quest gold")
+	expectEq(q.Gold, infGold(1) + D1.Reward.Gold, "run reward + quest gold")
 	local _, again = Quests.Claim(q, "D1", N + 200)
 	expectEq(again, "AlreadyClaimed", "once per day")
 end)
@@ -188,7 +192,7 @@ test("a clock going backwards never reopens a claimed day", function()
 	expectEq(p.Daily.Kills, D1.Goal + 30, "kills join the stored day")
 	local _, code2 = Quests.Claim(p, "D1", N)
 	expectEq(code2, "AlreadyClaimed", "still claimed after another run")
-	expectEq(p.Gold, gold + Formulas.RewardGold(1), "only the run reward arrived")
+	expectEq(p.Gold, gold + infGold(1), "only the run reward arrived")
 end)
 
 -- Moved from economy.spec with Economy.GrantRunReward.
@@ -196,10 +200,10 @@ test("SettleRun pays the Formulas gold, xp and gems per wave (no win bonus), onc
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 7, 4, 0, N)
 	expect(
-		ok and bundle.Gold == Formulas.RewardGold(4) and bundle.Xp == Formulas.RewardXp(4) and bundle.Items == nil,
+		ok and bundle.Gold == infGold(4) and bundle.Xp == infXp(4) and bundle.Items == nil,
 		"4-wave loss"
 	)
-	expectEq(bundle.Gems, Formulas.RewardGems(4), "gems for waves 1-4")
+	expectEq(bundle.Gems, infGems(4), "gems for waves 1-4")
 	expect(p.Gold == bundle.Gold and p.Xp == bundle.Xp and next(p.Items) == nil, "paid onto the profile")
 	expectEq(p.Gems, ProfileSchema.Default().Gems + bundle.Gems, "gems paid onto the profile")
 	expect(p.BestWave == 4 and p.RunsPlayed == 1 and p.TrialCleared == false, "stats")
@@ -212,11 +216,11 @@ test("SettleRun pays the Formulas gold, xp and gems per wave (no win bonus), onc
 
 	local ok3, win = Quests.SettleRun(p, 8, 10, 0, N)
 	expect(
-		ok3 and win.Gold == Formulas.RewardGold(10) and win.Xp == Formulas.RewardXp(10) and win.Items == nil,
+		ok3 and win.Gold == infGold(10) and win.Xp == infXp(10) and win.Items == nil,
 		"10-wave trial clear"
 	)
 	expect(
-		p.Gold == Formulas.RewardGold(4) + win.Gold and p.Xp == Formulas.RewardXp(4) + win.Xp and next(p.Items) == nil,
+		p.Gold == infGold(4) + win.Gold and p.Xp == infXp(4) + win.Xp and next(p.Items) == nil,
 		"sums"
 	)
 	expect(p.BestWave == 10 and p.TrialCleared == true, "best wave raised, cleared")
@@ -548,7 +552,7 @@ test("SettleRun keeps the run's Gold, Gems, Xp and tablets (not dice) for Double
 	expect(ok, "settled")
 	local run = p.DoubleRun
 	expect(
-		run.RunId == 21 and run.Bundle.Gold == Formulas.RewardGold(4) and run.Bundle.Items.TabletCommon == 2
+		run.RunId == 21 and run.Bundle.Gold == infGold(4) and run.Bundle.Items.TabletCommon == 2
 			and run.Bundle.Dice == nil,
 		"stored without the boss die"
 	)

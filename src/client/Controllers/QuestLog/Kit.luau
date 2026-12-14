@@ -97,7 +97,7 @@ function Kit.card(parent, props, o)
 			elseif state == "Hover" then base:Lerp(WHITE, 0.08)
 			else base
 		local t = if selected then rimT + 1 else rimT
-		stroke.Color = if selected then Kit.Gold else rim
+		stroke.Color = if selected then (o.SelColor or Kit.Gold) else rim
 		stroke.Thickness = t
 		stroke:SetAttribute("Rim", t)
 	end
@@ -148,6 +148,39 @@ function Kit.bar(parent, props, _color: Color3?, textSize: number)
 			Kit.fitSize(text, math.max(10, track.Size.X.Offset - 8), textSize, 9),
 			math.max(9, track.Size.Y.Offset - 2) -- the line must fit the bar's height too
 		)
+	end
+	return bar
+end
+
+-- Thin segmented progress bar: n equal segments split by dark ticks; amber while open, green when full. bar:Set(pct, full) bar:SetSegments(n)
+function Kit.segBar(parent, props, n: number)
+	local z = props.ZIndex or parent.ZIndex + 1
+	props.ZIndex = z
+	local track, fill = Chrome.track(parent, props, BAR)
+	local bar = { Frame = track }
+	function bar:SetSegments(count: number)
+		for _, c in track:GetChildren() do
+			if c:IsA("Frame") and c.Name ~= "Fill" then
+				c:Destroy()
+			end
+		end
+		for i = 1, count - 1 do
+			make("Frame", {
+				Name = "Tick" .. i,
+				BackgroundColor3 = Chrome.TrackFill,
+				BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(i / count, 0),
+				Size = UDim2.new(0, 2, 1, 0),
+				ZIndex = z + 3,
+			}, track)
+		end
+	end
+	bar:SetSegments(n)
+	function bar:Set(pct: number, full: boolean)
+		fill.Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1)
+		fill.Visible = pct > 0
+		tint(track, fill, if full then Kit.Green else BAR)
 	end
 	return bar
 end

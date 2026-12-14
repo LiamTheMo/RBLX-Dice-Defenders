@@ -29,6 +29,7 @@ local Dice = require(script.Parent.Parent.Config.Dice)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local Stages = require(script.Parent.Parent.Config.Stages)
 local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
@@ -168,6 +169,7 @@ function Catalog.Build(now: number?)
 				Icon = item.Icon,
 				Sell = item.Sell,
 				Use = useText(item.Use),
+				Kind = item.Kind,
 			}
 		end),
 		Cosmetics = rows(Inventory.Cosmetics, function(id, c)
@@ -205,6 +207,22 @@ function Catalog.Build(now: number?)
 				return { Day = d.Day, Rewards = lines }
 			end),
 		},
+		Stages = (function() -- Stage mode display: the first-clear and repeat rewards of every stage, per world
+			local worlds = {}
+			for world = 1, 2 do
+				local mul = if world == 2 then Balance.World2.RewardMul else 1
+				local list = {}
+				for stage = 1, Stages.Count do
+					table.insert(list, {
+						Stage = stage,
+						FirstClear = Rewards.Lines(Stages.Reward(world, stage, true, mul)),
+						Repeat = Rewards.Lines(Stages.Reward(world, stage, false, mul)),
+					})
+				end
+				worlds[world] = list
+			end
+			return { ClearWaves = Stages.ClearWaves, Worlds = worlds }
+		end)(),
 		Milestones = map(Milestones.List, function(m)
 			local lines = Rewards.Lines(m.Reward)
 			for rarity, n in m.Random or {} do -- display only: which die is drawn at claim time

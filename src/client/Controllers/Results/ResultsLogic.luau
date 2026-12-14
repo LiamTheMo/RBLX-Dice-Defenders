@@ -58,7 +58,7 @@ local function plus(n: any): string?
 end
 
 local MODE_TEXT = { Solo = "SOLO", Coop = "COOP", Duel = "1V1" }
-local OUTCOME_LINE = { Aborted = "Run aborted", Error = "Run ended by an error" }
+local OUTCOME_LINE = { Aborted = "Run aborted", Error = "Run ended by an error", Cleared = "Stage cleared!" }
 
 -- The paid "Restore DR" button: any Duel Loss while Meta.Rating.LostDR > 0 and the catalogue lists the DrRestore product.
 -- -> { Text = "RESTORE +25 DR", Price = 9, ProductId } or nil (win / draw / solo / co-op / nothing to restore / no product).

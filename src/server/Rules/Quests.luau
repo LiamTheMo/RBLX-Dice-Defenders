@@ -326,7 +326,8 @@ function Quests.SettleRun(
 	drops: { [string]: number }?, -- the tablets already rolled wave by wave (none = a table, even empty); nil rolls them here
 	dieDrops: { [string]: number }?, -- boss Mythics rolled wave by wave
 	world: number?, -- 2 = Frost Peaks: rewards x World2.RewardMul, no BestWave, the rolled Trait Crystals
-	crystals: number? -- Trait Crystals rolled wave by wave in World 2
+	crystals: number?, -- Trait Crystals rolled wave by wave in World 2
+	stage: { Bundle: any, Flag: string? }? -- Stage mode: this bundle replaces the wave-based reward; Flag = the stage cleared (first-clear flag)
 ): (boolean, any)
 	if not Validate.IsInt(kills, 0, MAX_KILLS_PER_RUN) then
 		return false, "BadKills"
@@ -343,8 +344,12 @@ function Quests.SettleRun(
 	if profile.LastRewardRunId == runId then
 		return false, "AlreadyGranted"
 	end
-	local gold, xp = Formulas.RewardGold(waves), Formulas.RewardXp(waves)
-	local gems = Formulas.BonusGems(Formulas.RewardGems(waves), math.floor((gemBonus or 0) * 100 + 0.5))
+	local gold, xp, baseGems = Formulas.RewardGold(waves), Formulas.RewardXp(waves), Formulas.RewardGems(waves)
+	if not stage then -- Infinite mode pays more per wave: its enemies are as tough as the last stage's
+		local mul = Balance.InfiniteMul
+		gold, xp, baseGems = math.floor(gold * mul.Gold), math.floor(xp * mul.Xp), math.floor(baseGems * mul.Gems)
+	end
+	local gems = Formulas.BonusGems(baseGems, math.floor((gemBonus or 0) * 100 + 0.5))
 	if world == 2 then
 		local mul = Balance.World2.RewardMul
 		gold, gems, xp = math.floor(gold * mul), math.floor(gems * mul), math.floor(xp * mul)
@@ -359,13 +364,20 @@ function Quests.SettleRun(
 			then (if next(drops) then drops else nil)
 			else Quests.TabletDrops(waves, profile.TabletPotionUntil > now),
 	}
+	if stage then
+		bundle = stage.Bundle -- stage runs pay by stage, not by wave (and never drop dice, tablets or crystals: those are Infinite mode)
+	end
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
 		return false, code
 	end
 	profile.LastRewardRunId = runId
 	profile.DoubleRun = Quests.DoubleRun(runId, bundle)
-	if world ~= 2 then -- Frost Peaks waves are not Dice Kingdom waves: they never open the next world
+	if stage then
+		if stage.Flag then
+			profile.StagesCleared[stage.Flag] = true
+		end
+	elseif world ~= 2 then -- Frost Peaks waves are not Dice Kingdom waves: they never open the next world
 		profile.BestWave = math.max(profile.BestWave, waves)
 	else
 		profile.BestWave2 = math.max(profile.BestWave2 or 0, waves)

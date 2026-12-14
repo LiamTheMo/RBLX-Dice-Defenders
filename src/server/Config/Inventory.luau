@@ -58,6 +58,66 @@ Inventory.Items = table.freeze({
 		Rarity = "Secret",
 		Description = "Select an owned Secret die in the Dice tab to turn one tablet into one spare copy.",
 	}),
+	DkMat1 = entry({
+		Name = "Dice Shard",
+		Rarity = "Common",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 1. Used to evolve dice.",
+	}),
+	DkMat2 = entry({
+		Name = "Crystal Pip",
+		Rarity = "Rare",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 2. Used to evolve dice.",
+	}),
+	DkMat3 = entry({
+		Name = "Gilded Pip",
+		Rarity = "Epic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 3. Used to evolve dice.",
+	}),
+	DkMat4 = entry({
+		Name = "Royal Pip",
+		Rarity = "Legendary",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 4. Used to evolve dice.",
+	}),
+	DkMat5 = entry({
+		Name = "Crown Core",
+		Rarity = "Mythic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 5. Used to evolve dice.",
+	}),
+	FpMat1 = entry({
+		Name = "Frost Shard",
+		Rarity = "Common",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 1. Used to evolve dice.",
+	}),
+	FpMat2 = entry({
+		Name = "Ice Pip",
+		Rarity = "Rare",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 2. Used to evolve dice.",
+	}),
+	FpMat3 = entry({
+		Name = "Glacier Pip",
+		Rarity = "Epic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 3. Used to evolve dice.",
+	}),
+	FpMat4 = entry({
+		Name = "Frozen Pip",
+		Rarity = "Legendary",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 4. Used to evolve dice.",
+	}),
+	FpMat5 = entry({
+		Name = "Winter Core",
+		Rarity = "Mythic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 5. Used to evolve dice.",
+	}),
 	GoldPouch = entry({
 		Name = "Gold Pouch",
 		Rarity = "Common",

@@ -96,8 +96,8 @@ local function addHologram()
 end
 
 -- The Rewards NPC's floating text between the leaderboards: a gold bobbing line that fades out past the billboard's distance.
-local function addRewardsHologram()
-	local rig = workspace:WaitForChild("RewardsNpc", 90)
+local function addRewardsHologram(npc: string, small: string, bigText: string, ring: Color3)
+	local rig = workspace:WaitForChild(npc, 90)
 	local root = rig and rig:WaitForChild("HumanoidRootPart", 30)
 	if root == nil then
 		return
@@ -116,10 +116,10 @@ local function addRewardsHologram()
 	LobbyBeacons.AddRing(
 		Vector3.new(root.Position.X, (if hit then hit.Position.Y else root.Position.Y - 3) + 0.1, root.Position.Z),
 		TRAIT_RADIUS,
-		Color3.fromRGB(255, 200, 60)
+		ring
 	)
 	local board = make("BillboardGui", {
-		Name = "RewardsHologram",
+		Name = npc .. "Hologram",
 		Adornee = root,
 		AlwaysOnTop = true,
 		LightInfluence = 0,
@@ -128,7 +128,7 @@ local function addRewardsHologram()
 		ResetOnSpawn = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	local line = make("TextLabel", {
-		Text = "Like the game & Join group for",
+		Text = small,
 		TextColor3 = Color3.new(1, 1, 1),
 		Size = UDim2.fromScale(1, 0.4),
 		BackgroundTransparency = 1,
@@ -138,7 +138,7 @@ local function addRewardsHologram()
 	}, board)
 	make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.5, Transparency = 0.12 }, line)
 	local big = make("TextLabel", {
-		Text = "REWARDS!",
+		Text = bigText,
 		Position = UDim2.fromScale(0, 0.42),
 		Size = UDim2.fromScale(1, 0.58),
 		BackgroundTransparency = 1,
@@ -163,7 +163,20 @@ end
 
 function TraitNpc.Start()
 	task.spawn(addHologram)
-	task.spawn(addRewardsHologram)
+	task.spawn(
+		addRewardsHologram,
+		"RewardsNpc",
+		"Like the game & Join group for",
+		"REWARDS!",
+		Color3.fromRGB(255, 200, 60)
+	)
+	task.spawn(
+		addRewardsHologram,
+		"LeaderboardNpc",
+		"Top Waves placement",
+		"SEASON REWARDS!",
+		Color3.fromRGB(120, 200, 255)
+	)
 	local hide: { [ProximityPrompt]: () -> () } = {}
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Name == PROMPT and hide[prompt] == nil then
@@ -182,6 +195,8 @@ function TraitNpc.Start()
 			Lobby.OpenTrait()
 		elseif prompt.Name == "CommunityPrompt" then
 			Lobby.OpenCommunity()
+		elseif prompt.Name == "BoardPrompt" then
+			Lobby.OpenBoardRewards()
 		end
 	end)
 end

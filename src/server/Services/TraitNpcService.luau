@@ -8,6 +8,8 @@ local NAME = "TraitNpc"
 local PROMPT = "TraitPrompt" -- the client styles prompts by this name (TraitNpc)
 local REWARDS_NAME = "RewardsNpc" -- the client adds its hologram (TraitNpc)
 local REWARDS_SPOT = Vector3.new(24, 0, 42) -- on the plaza between the two leaderboards, facing the plaza (-Z)
+local BOARD_NAME = "LeaderboardNpc" -- pays the closed Top Waves season (client: TraitNpc hologram, BoardRewards menu)
+local BOARD_SPOT = Vector3.new(24, 0, 26) -- 16 studs in front of the Rewards NPC so the two rings do not overlap
 
 local TraitNpcService = {}
 
@@ -97,6 +99,15 @@ function TraitNpcService.Start()
 		end
 		if rewards and rewards:IsA("Model") then
 			addPrompt(rewards, "CommunityPrompt", "Rewards", "Claim Rewards")
+		end
+		local board = workspace:FindFirstChild(BOARD_NAME)
+		if board == nil and workspace:FindFirstChild("Lobby_v3") then
+			local hit = workspace:Raycast(BOARD_SPOT + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
+			local at = Vector3.new(BOARD_SPOT.X, (if hit then hit.Position.Y else 8.16) + 3, BOARD_SPOT.Z)
+			board = buildRig(CFrame.lookAt(at, at - Vector3.zAxis * 10), BOARD_NAME)
+		end
+		if board and board:IsA("Model") then
+			addPrompt(board, "BoardPrompt", "Leaderboard", "Season Rewards")
 		end
 	end)
 end

@@ -1,4 +1,5 @@
--- Quest Log controller: one Shell (title, close, three tabs QUESTS / MASTERY / ACHIEVEMENTS), the shared Toolbar and Detail, and the three lists.
+-- Quest Log controller: one Shell (title, close; Mastery / Achievements are COMING SOON), the shared Toolbar and Detail, and the Quests page: category tabs
+-- (All / Daily / Infinite / Story / Event) over a search field + quest card list (left, ~40%) and the detail panel (right, ~58%).
 -- QuestLog.new(parent, { hud = LobbyHud, toast = (string) -> () (unused) }) -> :Open(tab?) :Close() :Toggle() :IsOpen() :SetTab(n) :Destroy()
 -- Rows come from NetClient.LastMeta (quests, achievement progress, mastery) joined with NetClient.LastCatalog (achievement and
 -- mastery names, goals and rewards); re-rendered on NetClient.Meta.
@@ -24,10 +25,7 @@ local Mastery = require(script.Parent.Tabs.Mastery)
 local ACTION = "QuestLogClose"
 local DAY = 86400
 local SOON_TABS = { [2] = true, [3] = true } -- MASTERY and ACHIEVEMENTS show COMING SOON for now
-local CLAIM_ALL_H = 40 -- design px; an invisible hit box grows to >= 44 real px
-local BODY_UP = 10 -- phones: real px the body starts above the content box
-local BODY_W, BODY_H = 1068, 520 -- phones: the design size of the tabs + list + detail box (the mockup content), scaled uniformly to fit
-local CLAIM_ALL_W = Parts.measure("Claim all", 24) + 40 -- hugs the label
+local GAP_PCT = 0.02 -- list 40% | gap 2% | detail 58% of the content width
 
 local PLACEHOLDERS = { "Search", "Search", "Search" } -- tab order: QUESTS, MASTERY, ACHIEVEMENTS
 local OPTIONS = {
@@ -50,7 +48,7 @@ local MASTERY_OPTIONS = {
 local ACTION_LABEL = { Claim = "Claim", Claimed = "Claimed", Progress = "Incomplete" } -- Progress: a disabled CLAIM
 
 -- Detail models carry ClaimId, the ClaimQuest id their button sends (nil: nothing to claim).
-local function questModel(row, busy)
+local function questModel(row, busy, claimAll)
 	local state = QuestLogic.claimState(row)
 	return {
 		Kind = "Quest",
@@ -61,6 +59,7 @@ local function questModel(row, busy)
 		Body = { Desc = row.Desc, Progress = row.Progress, Goal = row.Goal, Gold = row.Gold, Gems = row.Gems },
 		Action = { Label = ACTION_LABEL[state], State = state, Enabled = state == "Claim" and not busy },
 		Section = row.Section,
+		ClaimAllCount = claimAll,
 	}
 end
 
@@ -101,16 +100,14 @@ function QuestLog.new(parent, deps)
 		end,
 		name = "QuestLog",
 		banner = { text = "QUESTS" },
-		free = true, -- one content box: the toolbar, list panel and detail panel are laid out here (the mockup's split is not the Bag's)
+		free = true, -- one content box: the tabs, search, list panel and detail panel are laid out here
 	})
 	local content = shell.Slots.Content
 	local function slotFrame(name: string, par: Instance, z: number)
 		return UiKit.make("Frame", { Name = name, BackgroundTransparency = 1, ZIndex = z }, par)
 	end
-	-- The body (tabs, list, detail) is one fixed design box. Phones scale it uniformly to fit, like the Guidebook, instead of
-	-- squeezing a reflowed layout; on desktop it is the content box itself at scale 1. The header (search, CLAIM ALL) stays on `content`.
 	local body = slotFrame("Body", content, content.ZIndex)
-	local bodyScale = UiKit.make("UIScale", {}, body)
+	body.Size = UDim2.fromScale(1, 1)
 	local toolbarSlot = slotFrame("Toolbar", body, content.ZIndex + 5)
 	local listPanel = Chrome.panel(
 		body,
@@ -127,49 +124,23 @@ function QuestLog.new(parent, deps)
 	local quests = Quests.new(grid, tabHost)
 	local achievements = Achievements.new(grid)
 	local mastery = Mastery.new(grid)
-	local detail = Detail.new(detailSlot)
+	local detail = Detail.new(detailSlot, detailPanel)
 	local soon = Parts.comingSoon(content, content.ZIndex + 8)
 	local scaleObj = shell.Scaled:FindFirstChildOfClass("UIScale")
-	local claimable = 0 -- unclaimed-but-complete quests in the list; CLAIM ALL shows only when > 0
-	local claimAllBtn = Parts.button(content, {
-		Name = "ClaimAll",
-		Style = "Grey", -- the reference's metal-grey button
-		Label = "Claim all",
-		TextSize = 24,
-		Size = UDim2.fromOffset(CLAIM_ALL_W, CLAIM_ALL_H),
-	})
-	claimAllBtn.AnchorPoint, claimAllBtn.ZIndex, claimAllBtn.Visible = Vector2.new(0.5, 0.5), content.ZIndex + 6, false
-	claimAllBtn.Label.ZIndex = claimAllBtn.ZIndex + 1 -- the label was built under the old ZIndex and would sit behind the art
-	claimAllBtn.Selectable = false
-	local claimAllHit = UiKit.make("TextButton", { -- the slim pill is the look, this is the touch target
-		Name = "Hit",
-		BackgroundTransparency = 1,
-		Text = "",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = claimAllBtn.ZIndex + 3,
-		Selectable = false,
-	}, claimAllBtn)
+	local claimable = 0 -- unclaimed-but-complete quests in the list; Claim All (n) sends them all
 
-	-- Header strip (the window's top band, right of the title ribbon): search field, and CLAIM ALL left of the close X.
-	local searchField = Chrome.field(content, {
-		Name = "Search",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Radius = 20,
-		ZIndex = content.ZIndex + 6,
-	})
-	Kit.magnifier(
+	-- Rounded search field above the card list.
+	local searchField = Chrome.field(body, { Name = "Search", Radius = 14, ZIndex = content.ZIndex + 6 })
+	local magnifier = Kit.magnifier(
 		searchField,
 		{ Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(14, 20), ZIndex = searchField.ZIndex + 1 }
 	)
-	local searchScale = UiKit.make("UIScale", {}, searchField)
 	local searchInput = UiKit.make("TextBox", {
 		Name = "Input",
 		BackgroundTransparency = 1,
 		ClearTextOnFocus = false,
 		Font = Enum.Font.FredokaOne,
-		TextSize = 24,
+		TextSize = 22,
 		TextColor3 = Color3.new(1, 1, 1),
 		PlaceholderColor3 = Color3.fromRGB(160, 160, 168),
 		PlaceholderText = "Search quests...",
@@ -181,78 +152,33 @@ function QuestLog.new(parent, deps)
 		ZIndex = searchField.ZIndex + 2,
 	}, searchField)
 
-	-- Mockup split (1068 x 507 content): toolbar 52, list panel from y 61, detail panel 302 wide. Achievements draw their cards bare.
+	-- Content 836 x 676: tab row on top (full width), then search + list on the left, the detail panel on the right.
 	local function layout()
-		local cW, cH = content.Size.X.Offset, content.Size.Y.Offset
-		if cW <= 0 or cH <= 0 then
+		local W, H = content.Size.X.Offset, content.Size.Y.Offset
+		if W <= 0 or H <= 0 then
 			return
 		end
-		local compact = content:GetAttribute("Compact") == true
-		local W, H, bs = cW, cH, 1 -- the body's design size and its scale
-		if compact then
-			W = BODY_W
-			bs = cW / W -- the width sets the scale; the box takes all the height that is left, down to the window's bottom edge
-			H = math.max(BODY_H, math.ceil((cH + BODY_UP) / bs))
-		end
-		bodyScale.Scale = bs
-		body.Size = UDim2.fromOffset(W, H)
-		-- phones: the box sits at the top (a little above it, into the window's top margin) instead of centred
-		body.Position =
-			UDim2.fromOffset(math.floor((cW - W * bs) / 2), if compact then -BODY_UP else math.floor((cH - H * bs) / 2))
-		Kit.minHit = if shell.Shrunk then 44 else math.ceil(44 / math.max(0.1, (scaleObj and scaleObj.Scale or 1) * bs))
-		local gap = if compact then 8 else 11
-		local detailW = if W < 598
-			then math.clamp(math.floor(W * 0.34), 190, 260)
-			else math.clamp(math.floor(W * 0.38), 280, 430) -- phones: a slim detail pane like the Guidebook
-		local leftW = W - detailW - gap
-		local bare = false
-		local tabH = math.max(46, Kit.minHit) -- the Story / Daily / ... tab row spans the whole content, above both panels
-		local tabY = if compact then 16 else 4 -- phones: the tab row sits a little lower, under the header pills
+		Kit.minHit = if shell.Shrunk then 44 else math.ceil(44 / math.max(0.1, scaleObj and scaleObj.Scale or 1))
+		local tabH, tabY = math.max(46, Kit.minHit), 4
 		tabHost.Position, tabHost.Size = UDim2.fromOffset(0, tabY), UDim2.fromOffset(W, tabH)
-		local top = tabY + tabH + 8
-		local btnH = CLAIM_ALL_H
-		local showAll = true -- the pill is always there; green when something can be claimed, grey otherwise
-		local footer = 0
-		local winW = cW + 2 * content.Position.X.Offset
-		local headH = content.Position.Y.Offset
-		local fieldH = math.clamp(headH - 16, 30, 42)
-		local fieldK = if compact then 0.6 else 1 -- phones: a smaller search field and Claim all pill
-		searchScale.Scale = fieldK
-		-- clear of the title ribbon: it ends ~45% across the desktop window, ~28% on a phone
-		local x0 = math.floor(winW * (if compact then 0.3 else 0.47)) - content.Position.X.Offset
-		local claimR = cW + content.Position.X.Offset - 60 -- clear of the close X
-		local claimK = if compact then 0.62 else 1 -- phones: a smaller pill (sized, not UIScale: the button already owns its one UIScale)
-		local claimW = math.floor(CLAIM_ALL_W * claimK)
-		local x1 = if showAll then claimR - claimW - 12 else claimR
-		searchField.Visible = x1 - x0 >= (if compact then 100 else 140)
-		local fieldW = math.max(0, x1 - x0)
-		if compact then
-			fieldW = math.min(fieldW, 190) -- phones: a short field, kept against the Claim all pill
-			x0 = x1 - fieldW
-		end
-		searchField.Position = UDim2.fromOffset(x0, -headH / 2 + 3)
-		searchField.Size = UDim2.fromOffset(fieldW / fieldK, fieldH / fieldK)
-		searchInput.Size = UDim2.new(1, -58, 1, 0)
+		local top = tabY + tabH + 10
+		local leftW = math.floor(W * 0.4)
+		local gap = math.floor(W * GAP_PCT)
+		local detailW = W - leftW - gap
+		local fieldH = math.max(42, Kit.minHit)
+		searchField.Position, searchField.Size = UDim2.fromOffset(0, top), UDim2.fromOffset(leftW, fieldH)
+		magnifier.Position = UDim2.fromOffset(14, fieldH / 2)
 		toolbarSlot.Visible = false
-		listPanel.Visible = not bare
-		listPanel.Position = UDim2.fromOffset(0, top)
-		listPanel.Size = UDim2.fromOffset(leftW, H - top - 4 - footer)
-		grid.Position = UDim2.fromOffset(if bare then 0 else 3, top + (if bare then 0 else 3))
-		grid.Size = UDim2.fromOffset(if bare then leftW else leftW - 6, H - top - 4 - footer - (if bare then 0 else 6))
-		claimAllBtn.Visible = showAll
-		claimAllBtn.Position = UDim2.fromOffset(claimR - claimW / 2, -headH / 2 + 3)
-		claimAllBtn.Size = UDim2.fromOffset(claimW, math.floor(btnH * claimK))
-		Parts.setButton(claimAllBtn, { Label = "Claim all" }) -- refit the label to the new width
-		-- phones: the pill is small and sits right above the tab row, so its tap area is the pill itself (a 44 px box would cover the tabs)
-		claimAllHit.Size = if compact
-			then UDim2.fromOffset(claimW + 4, math.floor(btnH * claimK) + 4)
-			else UDim2.fromOffset(CLAIM_ALL_W + 8, math.max(btnH, Kit.minHit))
+		local listTop = top + fieldH + 8
+		listPanel.Position = UDim2.fromOffset(0, listTop)
+		listPanel.Size = UDim2.fromOffset(leftW, H - listTop - 4)
+		grid.Position = UDim2.fromOffset(3, listTop + 3)
+		grid.Size = UDim2.fromOffset(leftW - 6, H - listTop - 4 - 6)
 		detailPanel.Position = UDim2.fromOffset(leftW + gap, top)
 		detailPanel.Size = UDim2.fromOffset(detailW, H - top - 4)
 		detailSlot.Size = UDim2.fromOffset(detailW, H - top - 4)
 	end
 	table.insert(conns, content:GetPropertyChangedSignal("Size"):Connect(layout))
-	table.insert(conns, content:GetAttributeChangedSignal("Compact"):Connect(layout))
 	if scaleObj then
 		table.insert(conns, scaleObj:GetPropertyChangedSignal("Scale"):Connect(layout))
 	end
@@ -295,9 +221,8 @@ function QuestLog.new(parent, deps)
 				claimable += 1
 			end
 		end
-		Parts.setButton(claimAllBtn, { Style = if claimable > 0 then "Green" else "Grey", Enabled = claimable > 0 })
 		layout()
-		quests:SetRows(rows)
+		quests:SetRows(rows, open)
 		refreshTimers()
 		local pick
 		for _, row in rows do
@@ -307,7 +232,7 @@ function QuestLog.new(parent, deps)
 		end
 		if not pick then -- the detail panel starts on the first row of the shown tab
 			for _, row in rows do
-				if row.Section == quests:GetSection() then
+				if quests:ShowsRow(row) then
 					pick = row
 					break
 				end
@@ -421,7 +346,7 @@ function QuestLog.new(parent, deps)
 		OnSelect = function(id: string, row) -- default: highlight the row and show it in the detail panel
 			selected = id
 			quests:SetSelected(id)
-			detail:Show(questModel(row, pending[id]))
+			detail:Show(questModel(row, pending[id], claimable))
 		end,
 		OnAchSelect = function(id: string, item) -- Achievements tab: highlight the cell and show it in the detail panel
 			achSelected = id
@@ -471,7 +396,10 @@ function QuestLog.new(parent, deps)
 			hooks.OnSearch(searchInput.Text)
 		end)
 	)
-	claimAllHit.Activated:Connect(claimAll)
+	detail:OnClaimAll(claimAll)
+	quests:OnClaim(function(id)
+		claim(id, true)
+	end)
 	achievements:SetEmptyText("No achievements found")
 	mastery:SetEmptyText("No dice found")
 

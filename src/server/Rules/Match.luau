@@ -11,6 +11,7 @@
 -- a virtual clock that trails `now` after a hitch (never jumps).
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local Stages = require(script.Parent.Parent.Config.Stages)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local Progression = require(script.Parent.Parent.Config.Progression)
@@ -29,7 +30,7 @@ local StatusStamps = require(script.Parent.StatusStamps)
 
 local Match = {}
 
-local RESULTS = { Lost = true, Aborted = true, Error = true, Duel = true }
+local RESULTS = { Lost = true, Aborted = true, Error = true, Duel = true, Cleared = true } -- Cleared: a stage run reached its clear wave
 local FEATURED_VFX = {
 	R01 = true,
 	R02 = true,
@@ -484,6 +485,12 @@ local function startWave(state)
 	local base = state.carriedHp
 	state.queue, state.carriedHp = CoopWaves.Next(wave, base, duel)
 	state.pass, state.passHp = 0, 0
+	if not duel then -- every stage multiplies enemy HP (later stages scale harder); Infinite mode uses the last stage's multiplier
+		local mul = if state.stage then Stages.HpMul[state.stage] or 1 else (state.infiniteHpMul or Stages.InfiniteHpMul) -- tests set infiniteHpMul = 1
+		for _, entry in state.queue do
+			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
+		end
+	end
 	if state.world == 2 and not duel then -- World 2 enemies are tougher (the carried base stays unscaled: no compounding)
 		for _, entry in state.queue do
 			entry.hp = math.max(1, math.floor(entry.hp * Balance.World2.HpMul + 0.5))
@@ -526,7 +533,7 @@ local function rollSeatDrop(state, seat: number, variant: string): boolean
 		state.bossDropByWave[state.wave] = seats
 	end
 	if seats[seat] == nil then
-		seats[seat] = if state.world == 2 then false else (Quests.BossDieDrop(state.wave, variant) or false) -- World 2: no boss dice
+		seats[seat] = if state.world == 2 or state.stage then false else (Quests.BossDieDrop(state.wave, variant) or false) -- World 2: no boss dice
 	end
 	return seats[seat] ~= false
 end
@@ -1777,6 +1784,10 @@ function Match.Step(state, now: number)
 	then
 		state.wavesCompleted = state.wave
 		state.out.dirty = true
+		if state.stage and state.wave >= Stages.ClearWaves[state.stage] then
+			Match.Finish(state, "Cleared")
+			return
+		end
 		state.waveState = "Prep"
 		state.nextWaveAt = now -- nothing left alive: the next wave starts at once
 		state.bossAt = if state.mode ~= "Duel" and CoopWaves.IsBoss(state.wave + 1) then state.nextWaveAt else nil

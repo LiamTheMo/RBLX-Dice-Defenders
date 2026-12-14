@@ -15,7 +15,9 @@ local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 local DT = 0.1
 
 local function newState(now)
-	return Match.New(1, Random.new(11), now or 0, Dice.Deck)
+	local state = Match.New(1, Random.new(11), now or 0, Dice.Deck)
+	state.infiniteHpMul = 1 -- the specs below assume the unscaled enemy HP
+	return state
 end
 
 local function place(state, cell, typeId, pip)

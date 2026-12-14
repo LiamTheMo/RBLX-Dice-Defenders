@@ -33,8 +33,8 @@ function HudLogic.hearts(lives: number?, maxLives: number?): (number, number)
 	return full, m - full
 end
 
-function HudLogic.waveText(wave: number?): string
-	return "WAVE " .. whole(wave)
+function HudLogic.waveText(wave: number?, total: number?): string
+	return "WAVE " .. whole(wave) .. (if total then "/" .. whole(total) else "")
 end
 
 function HudLogic.mpText(mp: number?): string

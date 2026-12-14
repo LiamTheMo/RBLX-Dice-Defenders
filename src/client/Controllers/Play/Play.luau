@@ -85,14 +85,24 @@ function Play.new(parent, deps)
 
 	local busy = false
 	local alive = true
+	local function stageKey(snap): string -- re-render when a stage is cleared
+		local n = 0
+		for w = 1, 2 do
+			for s = 1, PlayLogic.STAGE_COUNT do
+				n = n * 2 + (if snap.StagesCleared and snap.StagesCleared[`W{w}S{s}`] then 1 else 0)
+			end
+		end
+		return tostring(n)
+	end
 	local function viewKey(snap)
 		return snap
-			and `{snap.Phase}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
+			and `{snap.Phase}|{stageKey(snap)}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
 				snap.Rating
 			).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
 	end
 	local pending = {} -- milestone ids with a ClaimQuest in flight, held until the next Meta after a success
 
+	local stageSel: { [number]: number? } = {} -- world -> the stage picked (nil = Infinite mode)
 	local selected = PlayLogic.WORLD.Id -- a locked world can be selected to preview its rewards; it cannot be started
 	local function selectedWorld(): number -- 2 = Frost Peaks; every other card shows Dice Kingdom's rules
 		for _, w in PlayLogic.LOCKED_WORLDS do
@@ -112,7 +122,7 @@ function Play.new(parent, deps)
 		return false
 	end
 	local function chooseWorld() -- tells the server which world the next Solo / Co-op run uses (it checks the unlock)
-		return NetClient.Request("SetWorld", selectedWorld())
+		return NetClient.Request("SetWorld", selectedWorld(), stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld()))
 	end
 	local shown -- the State fields the last render drew
 	local function render()
@@ -122,7 +132,10 @@ function Play.new(parent, deps)
 		view:SetWorlds(PlayLogic.worlds(snap))
 		view:SetSelected(selected)
 		local rows = PlayLogic.milestones(catalog, NetClient.LastMeta, pending, selectedWorld() == 2)
-		view:SetMilestones(rows)
+		local world = selectedWorld()
+		local list = PlayLogic.stageRows(catalog, snap, world, stageSel[world])
+		table.move(rows, 1, #rows, #list + 1, list) -- stages and INFINITE first, then the Infinite mode wave milestones
+		view:SetMilestones(list)
 		view:SetRepeat(PlayLogic.repeatTiles(catalog, selectedWorld()))
 		view:SetStartState(
 			if previewOnly() or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
@@ -146,6 +159,11 @@ function Play.new(parent, deps)
 		deps.toast(note)
 	end)
 	local function claim(row)
+		if row.Id == "INFINITE" or row.Stage then -- a stage row picks the run: no claim to send
+			stageSel[selectedWorld()] = row.Stage or 0
+			render()
+			return
+		end
 		local id = PlayLogic.claimTarget(row, pending)
 		if not id then
 			return

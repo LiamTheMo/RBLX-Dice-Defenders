@@ -450,6 +450,16 @@ local function build()
 		Size = UDim2.fromOffset(190 * BAR_K, 80 * BAR_K), -- 64 clipped the glyph tops/bottoms a hair on phones
 	}, ui.Bar)
 	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
+	for i, x in { 236, 438 } do -- thin dividers between the wave, lives and MP sections
+		Chrome.divider(ui.Bar, {
+			Name = "Divider" .. i,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x * BAR_K, 37 * BAR_K),
+			Size = UDim2.fromOffset(3, 40 * BAR_K),
+			BackgroundTransparency = 0.45,
+			ZIndex = 2,
+		})
+	end
 	ui.MP = text(ui.Bar, {
 		Name = "MpText", -- MpFlight's coin target
 		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),
@@ -1145,7 +1155,7 @@ local function render(snap)
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
 	ui.Inlet.Frame.Visible = vis.Bar -- the lobby has its own bar
-	rollWave(HudLogic.waveText(snap.Wave))
+	rollWave(HudLogic.waveText(snap.Wave, snap.StageWaves))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)

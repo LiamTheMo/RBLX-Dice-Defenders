@@ -8,6 +8,7 @@ local PlayLogic = {}
 -- The one real, playable world is the server's trial.
 PlayLogic.WORLD = { Id = "DiceKingdom", Name = "DICE KINGDOM", Art = "WorldDice" }
 
+PlayLogic.STAGE_COUNT = 6 -- stages per world (mirrors Config/Stages.Count)
 PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
 
 -- The other worlds: no map yet; each opens at UNLOCK_WAVE in the world before it.
@@ -90,6 +91,14 @@ function PlayLogic.startState(snap: any, busy: boolean): "Ready" | "Busy" | "Dis
 	return "Disabled"
 end
 
+local function stagesCleared(snap: any, world: number): number
+	local n, flags = 0, if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
+	for s = 1, PlayLogic.STAGE_COUNT do
+		n += if flags[`W{world}S{s}`] == true then 1 else 0
+	end
+	return n
+end
+
 function PlayLogic.worlds(snap: any)
 	local W = PlayLogic.WORLD
 	local out = {
@@ -100,13 +109,16 @@ function PlayLogic.worlds(snap: any)
 			Best = PlayLogic.bestText(snap and snap.BestWave),
 			Locked = false,
 			Progress = tonumber(snap and snap.BestWave) or 0, -- toward UNLOCK_WAVE, shown on the card
+			Stages = stagesCleared(snap, 1),
 		},
 	}
 	-- Each further world meets its requirement once the world before it has reached UNLOCK_WAVE (only Dice Kingdom reports a best wave yet), but they stay
 	-- Locked ("coming soon") until their maps exist: flip Locked to `not Met` then.
 	local prevBest, prevName = tonumber(snap and snap.BestWave) or 0, W.Name
 	for _, w in PlayLogic.LOCKED_WORLDS do
-		local met = prevBest >= PlayLogic.UNLOCK_WAVE
+		local met = if w.World == 2
+			then snap ~= nil and type(snap.StagesCleared) == "table" and snap.StagesCleared[`W1S{PlayLogic.STAGE_COUNT}`] == true -- Frost Peaks opens with every Dice Kingdom stage cleared
+			else prevBest >= PlayLogic.UNLOCK_WAVE
 		table.insert(out, {
 			Id = w.Id,
 			Name = w.Name,
@@ -116,6 +128,7 @@ function PlayLogic.worlds(snap: any)
 			Locked = not (w.World == 2 and met and snap and snap.FeatureAccess and snap.FeatureAccess.World2 == true), -- Frost Peaks opens at wave 50 in Dice Kingdom; a locked card can still be previewed
 			Met = met,
 			World = w.World,
+			Stages = if w.World then stagesCleared(snap, w.World) else 0,
 			After = prevName,
 		})
 		prevBest, prevName = tonumber(snap and snap.BestWave2) or 0, w.Name -- no best wave is tracked for these worlds yet, so the chain stops here
@@ -195,6 +208,59 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 		})
 	end
 	return out
+end
+
+-- Stage rows for the Play menu's list: one per stage, then an INFINITE row. Chips = the first-clear rewards until the stage is cleared,
+-- then the repeat rewards. State reuses the milestone row look: "Claimable" = a SELECT button, "Claimed" = the selected one, "Locked" = padlock.
+-- The stage a world starts on: the first uncleared one, or 0 (Infinite) once all are cleared.
+function PlayLogic.defaultStage(snap: any, world: number): number
+	local cleared = if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
+	for s = 1, PlayLogic.STAGE_COUNT do
+		if cleared[`W{world}S{s}`] ~= true then
+			return s
+		end
+	end
+	return 0
+end
+
+function PlayLogic.stageRows(catalog: any, snap: any, world: number, selected: number?): { any }
+	local stages = catalog and catalog.Stages and catalog.Stages.Worlds and catalog.Stages.Worlds[world]
+	if type(stages) ~= "table" then
+		return {}
+	end
+	local cleared = if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
+	selected = selected or PlayLogic.defaultStage(snap, world)
+	local allDone = cleared[`W{world}S{PlayLogic.STAGE_COUNT}`] == true
+	local rows = {}
+	for _, s in stages do
+		local done = cleared[`W{world}S{s.Stage}`] == true
+		local open = s.Stage == 1 or cleared[`W{world}S{s.Stage - 1}`] == true
+		local chips = {}
+		for _, r in (if done then s.Repeat else s.FirstClear) :: { any } do
+			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = PlayLogic.short(r.Amount) })
+		end
+		local picked = selected == s.Stage
+		table.insert(rows, {
+			Id = `STAGE{s.Stage}`,
+			Name = `STAGE {s.Stage}`,
+			Wave = s.Stage,
+			Stage = s.Stage,
+			Done = done,
+			Chips = chips,
+			State = if not open then "Locked" elseif picked then "Claimed" else "Claimable",
+			ButtonLabel = if open then (if picked then "SELECTED" else "SELECT") else nil,
+		})
+	end
+	table.insert(rows, {
+		Id = "INFINITE",
+		Name = "INFINITE",
+		Wave = 0,
+		Chips = {},
+		Done = false,
+		State = if not allDone then "Locked" elseif selected == 0 then "Claimed" else "Claimable",
+		ButtonLabel = if not allDone then nil elseif selected == 0 then "SELECTED" else "SELECT",
+	})
+	return rows
 end
 
 -- 1v1 trophy road: one row per Catalog.RankRewards step, preceded by the start of Bronze I. Rank and tier follow the DR rule

@@ -23,6 +23,7 @@ local Shop = require(script.Parent.Shop.Shop)
 local Settings = require(script.Parent.Settings.Settings)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Codes = require(script.Parent.Codes.Codes)
+local BoardRewards = require(script.Parent.BoardRewards.BoardRewards)
 local Community = require(script.Parent.Community.Community)
 local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
 local Trait = require(script.Parent.Trait.Trait)
@@ -56,7 +57,8 @@ local TOASTS = {
 	EmptyTeam = "That team slot is empty.",
 	BadTeam = "Unknown team slot",
 	WrongPhase = "Not available right now",
-	WorldLocked = "Reach wave 50 in Dice Kingdom to unlock Frost Peaks.",
+	WorldLocked = "Clear every Dice Kingdom stage to unlock Frost Peaks.",
+	StageLocked = "Clear the earlier stages first. Infinite mode unlocks after every stage.",
 	BadDeck = "Equip five dice in your Bag to play.",
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
 	FinishStarterRolls = "Finish your starter rolls first.",
@@ -105,6 +107,7 @@ local MENUS = {
 	{ Name = "Guide", Key = "Guide" },
 	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
 	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
+	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
 	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
 
@@ -365,6 +368,7 @@ local function build()
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Community = Community.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
 	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })
 	ui.Walkthrough = Walkthrough.new({
@@ -581,6 +585,13 @@ end
 function Lobby.OpenCommunity()
 	if ui and lobbyActive and not ui.Community:IsOpen() then
 		showPanel("Community")
+	end
+end
+
+-- The Leaderboard NPC's prompt: opens last season's Top Waves reward menu (lobby only).
+function Lobby.OpenBoardRewards()
+	if ui and lobbyActive and not ui.BoardRewards:IsOpen() then
+		showPanel("BoardRewards")
 	end
 end
 

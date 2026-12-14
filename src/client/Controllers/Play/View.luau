@@ -1,5 +1,5 @@
 -- Play menu view, two pages in the shared window's content box (the Shell draws the title, close X and the WORLDS / 1v1 tabs):
---   WORLDS: world banner cards | first-time milestones | selected world, repeat rewards, START
+--   WORLDS: world title + chips, stage nodes, Drops / Enemies cards, START + CO-OP, world carousel (one scrolling panel)
 --   1v1:    DR leaderboard | trophy road (scrolls) | your rank, DR, progress, streak, 1V1 RANKED ready button
 -- Visual only. Design px under the shell's UIScale; one layout path from the slot's Size offset (1068 x 507 at the Full tier,
 -- smaller on phones, where the lists and the right column scroll). Fixed-shape art is drawn whole at its native aspect.
@@ -37,7 +37,6 @@ local function rankTint(rank: string): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 local GLOW_IN = Color3.fromRGB(253, 239, 10)
-local GLOW_OUT = Color3.fromRGB(245, 119, 3)
 
 local function whole(size: Vector2) -- sprite record whose ink is the whole (tight) export
 	return { Size = size, Ink = Rect.new(0, 0, size.X, size.Y) }
@@ -66,7 +65,6 @@ local BANNER = {
 local ASP = 413 / 173 -- world banner aspect (w / h)
 local START_ASP = 458 / 120
 local btnAsp = START_ASP -- phones: a chunkier pill (set per build), the slim art ratio leaves SOLO / CO-OP too small to hit
-local MIN_CARD = 76 -- smallest card height before the list scrolls
 
 local round = UiKit.round
 
@@ -159,7 +157,7 @@ local function bloom(host, x, y, w, h, radius, z)
 	}, host)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, f)
 	make("UIStroke", {
-		Color = GLOW_IN:Lerp(GLOW_OUT, 0.4),
+		Color = Color3.fromRGB(200, 225, 255),
 		Thickness = 3,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}, f)
@@ -257,131 +255,6 @@ local function header(pnl, text: string, w: number)
 	})
 end
 
--- WORLDS: left column ---------------------------------------------------------------------------------------
-
-function View:_buildLeft(pnl)
-	local L = self._L
-	local worlds = self._worlds
-	local pad, cgap = 15, 12
-	if L.h < 440 then -- phones: the cards sit snug in the frame
-		pad, cgap = 7, 6
-	end
-	local n = math.max(1, #worlds)
-	local cw = L.lw - 2 * pad
-	local fit = (L.h - 2 * pad - (n - 1) * cgap) / n
-	local ch = math.min(cw / ASP, math.max(fit, MIN_CARD)) -- D4: the banner scales uniformly to the card width, the card clips its height
-	local list = scroll(pnl, "Cards", 0, 0, L.lw, L.h)
-	local x = (L.lw - cw) / 2
-	local namesSize = round(ch * 0.22)
-	for _, wd in worlds do
-		namesSize = fitSize(wd.Name, cw - 24, namesSize, floorSize())
-	end
-	local sel = self._selected
-	for i, wd in worlds do
-		local y = pad + (i - 1) * (ch + cgap)
-		local card = make("ImageButton", {
-			Name = "Card_" .. wd.Id,
-			BackgroundTransparency = 1,
-			ClipsDescendants = true,
-			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(cw, ch),
-			ZIndex = list.ZIndex + 3,
-		}, list)
-		make("UICorner", { CornerRadius = UDim.new(0, cw * 0.05) }, card)
-		local banner = PlaySprites[BANNER[wd.Id]]
-		local art = make("ImageLabel", {
-			Name = "Art",
-			BackgroundTransparency = 1,
-			Image = banner.Image,
-			-- top crop of the banner (the key art, Frost's die, sits in its top half) so the art itself carries the rounded corners
-			ImageRectOffset = Vector2.zero,
-			ImageRectSize = Vector2.new(banner.Size.X, banner.Size.Y * math.min(1, ch / (cw / ASP))),
-			Size = UDim2.fromOffset(cw, ch),
-			ZIndex = card.ZIndex,
-		}, card)
-		make("UICorner", { CornerRadius = UDim.new(0, cw * 0.05) }, art)
-		if wd.Id == sel then
-			bloom(list, x, y, cw, ch, cw * 0.05, list.ZIndex + 2)
-		end
-		local zt = card.ZIndex + 1
-		label(card, {
-			Name = "Title",
-			Text = wd.Name,
-			Size = namesSize,
-			Fixed = true,
-			AX = 0,
-			X = 8,
-			Y = ch * 0.15,
-			W = cw - 16,
-			Z = zt,
-		})
-		local lockW = 0
-		if wd.Locked then
-			lockW = round(ch * 0.26)
-			local lock = icon(card, Shared.Padlock, cw - 10 - lockW / 2, ch - 8 - lockW / 2, lockW, lockW, zt)
-			lock.Name = "Padlock"
-			lockW += 8
-		end
-		if wd.Progress then -- the playable world: best wave toward the wave that opens the next world (a requirement pill, bottom right)
-			local met = wd.Progress >= PlayLogic.UNLOCK_WAVE
-			local text = `{math.min(wd.Progress, PlayLogic.UNLOCK_WAVE)}/{PlayLogic.UNLOCK_WAVE}`
-			local ph = round(ch * 0.24)
-			local size = math.max(10, round(ph * 0.58))
-			local pw = round(measure(text, size) + 22)
-			local pill = make("Frame", {
-				Name = "UnlockProgress",
-				AnchorPoint = Vector2.new(1, 1),
-				Position = UDim2.fromOffset(cw - 8, ch - 8),
-				Size = UDim2.fromOffset(pw, ph),
-				BackgroundColor3 = Color3.fromRGB(20, 20, 26),
-				BackgroundTransparency = 0.12,
-				BorderSizePixel = 0,
-				ZIndex = zt,
-			}, card)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
-			make("UIStroke", { Color = Color3.fromRGB(255, 205, 70), Thickness = 2 }, pill)
-			label(pill, {
-				Name = "Text",
-				Text = text,
-				Size = size,
-				Fixed = true,
-				Color = if met then Color3.fromRGB(110, 235, 90) else nil, -- green once the requirement is reached
-				X = pw / 2,
-				Y = ph / 2,
-				W = pw - 12,
-				Stroke = 2,
-				Z = zt + 1,
-			})
-		end
-		if wd.Locked then -- a locked world says so on its card
-			label(card, {
-				Name = "ComingSoon",
-				Text = "COMING SOON",
-				Size = math.max(10, round(ch * 0.15)),
-				Fixed = true,
-				AX = 0,
-				X = 12,
-				Y = ch - 8 - round(ch * 0.1),
-				W = cw - 24 - lockW,
-				Stroke = 2,
-				Z = zt,
-			})
-		end
-		Parts.interact(card)
-		card.Activated:Connect(function()
-			if wd.Locked then
-				if self._onLocked then
-					self._onLocked(wd.Id)
-				end
-			elseif self._onSelect then
-				self._onSelect(wd.Id)
-			end
-		end)
-	end
-	list.CanvasSize = UDim2.fromOffset(0, 2 * pad + n * ch + (n - 1) * cgap)
-	self._scrolls.Cards = list
-end
-
 -- WORLDS: milestones ------------------------------------------------------------------------------------------
 
 local chipArt = RewardCell.Art
@@ -404,7 +277,7 @@ end
 
 local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, hitMin: number)
 	local strip = Chrome.strip(list, {
-		Name = "Row" .. row.Wave,
+		Name = "Row" .. (row.Id or row.Wave),
 		Position = UDim2.fromOffset(8, y), -- inset: the strip stroke is half outside the strip, the list would clip it
 		Size = UDim2.fromOffset(w, h),
 		ZIndex = list.ZIndex + 1,
@@ -427,7 +300,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 	if not claimInSlot then
 		label(strip, {
 			Name = "Wave",
-			Text = "WAVE " .. row.Wave,
+			Text = row.Name or ("WAVE " .. row.Wave), -- stage rows carry their own name
 			Size = R.wave,
 			Fixed = true,
 			AX = 0,
@@ -454,7 +327,7 @@ local function buildRow(list, row, y: number, w: number, h: number, R, onClaim, 
 		local visual = Parts.button(hit, {
 			Name = "Visual",
 			Style = if claim then "Green" else "Grey",
-			Label = if claim then "CLAIM" else "CLAIMED",
+			Label = row.ButtonLabel or (if claim then "CLAIM" else "CLAIMED"),
 			TextSize = if claim then (if R.narrow then 16 else 20) else (if R.narrow then 12 else 14),
 			Size = UDim2.fromOffset(if R.narrow then 66 else 76, if R.narrow then 24 else 38),
 			Enabled = claim and not row.Busy,
@@ -492,7 +365,7 @@ local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: bo
 	while a > 10 do
 		ww = 0
 		for _, r in rows do
-			ww = math.max(ww, measure("WAVE " .. r.Wave, a))
+			ww = math.max(ww, measure(r.Name or ("WAVE " .. r.Wave), a))
 		end
 		if ww <= 76 then
 			break
@@ -532,150 +405,578 @@ local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: bo
 	}
 end
 
-function View:_buildMid(pnl)
-	local L = self._L
-	local w = L.mid
-	local rows = self._rows
-	local n = math.max(1, #rows)
-	local hasClaim = false
-	for _, r in rows do
-		hasClaim = hasClaim or r.State == "Claimable" or r.State == "Claimed"
-	end
-	local listH = L.h - 12 -- no header: the list takes the whole panel
-	local rw = w - 28 -- the rows sit 14 px from each panel edge (the list's own 6 + the 8 inset on both sides)
-	local narrow = rw < 250 -- phones: too narrow for WAVE, rewards and CLAIM on one line; the row grows to two lines
-	local rh = if narrow then 108 else 78 -- mockup rows: 58 tall on a 65 pitch (text shrinks to the row, never the reverse)
-	local list = scroll(pnl, "Rows", 6, 6, w - 12, listH)
-	local R =
-		rowRoles(rows, if L.h < 440 and hasClaim and not narrow then rw - 84 else rw, rh, hasClaim, L.h < 440, narrow) -- phones: CLAIM takes the right 84 px
-	local pitch = rh + 7
-	local hitMin = math.ceil(44 / K)
-	for i, row in rows do
-		buildRow(list, row, 3 + (i - 1) * pitch, rw, rh, R, function(r)
-			if self._onClaim then
-				self._onClaim(r)
-			end
-		end, hitMin)
-	end
-	list.CanvasSize = UDim2.fromOffset(0, 8 + (n - 1) * pitch + rh)
-	self._scrolls.Rows = list
+-- WORLDS page ---------------------------------------------------------------------------------------------------------
+-- One panel that scrolls down when the slot is short: world title, chips, stage nodes, Drops / Enemies cards, START + CO-OP and the
+-- world carousel. Wide slots put the world art and the buttons in a right column; narrow ones stack them.
+
+local GOLD = Color3.fromRGB(255, 200, 40)
+local BLUE = Color3.fromRGB(52, 112, 226)
+local NODE_FILL = Color3.fromRGB(30, 32, 52)
+local NODE_LOCK = Color3.fromRGB(44, 46, 62)
+local LINK = Color3.fromRGB(70, 74, 100)
+local DARK = Color3.fromRGB(20, 20, 26)
+
+-- Rounded dark capsule with fitted text; returns its width.
+local function pill(
+	parent,
+	name: string,
+	text: string,
+	x: number,
+	y: number,
+	h: number,
+	z: number,
+	edge: Color3,
+	tint: Color3?
+)
+	local size = math.max(floorSize(), math.round(h * 0.5))
+	local pw = round(measure(text, size) + 24)
+	local f = make("Frame", {
+		Name = name,
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(pw, h),
+		BackgroundColor3 = DARK,
+		BackgroundTransparency = 0.12,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+	make("UIStroke", { Color = edge, Thickness = 2 }, f)
+	label(f, {
+		Name = "Text",
+		Text = text,
+		Size = size,
+		Fixed = true,
+		Color = tint,
+		X = pw / 2,
+		Y = h / 2,
+		W = pw - 8,
+		Stroke = 2,
+		Z = z + 1,
+	})
+	return pw
 end
 
--- WORLDS: right column ----------------------------------------------------------------------------------------
-
-function View:_buildRight(pnl)
+function View:_buildWorlds()
 	local L = self._L
-	local rw = L.rw
-	local pad = 12
-	local aw = rw - 2 * pad
-	btnAsp = if L.h < 440 then 2.4 else START_ASP
-	local startH = math.clamp(math.max(round(L.h * 0.157), math.ceil(46 / K)), 56, 80) -- >= 44 real px tall
-	local wd
-	for _, w in self._worlds do
+	local wd, wi = self._worlds[1], 1
+	for i, w in self._worlds do
 		if w.Id == self._selected then
-			wd = w
+			wd, wi = w, i
 		end
 	end
-	wd = wd or self._worlds[1]
-	local sideW = math.floor((rw - 28) / 2)
-	local btnH = math.min(startH, round(sideW / btnAsp)) -- bigButton caps the pill at its art aspect, shorter than startH
-	local availH = L.h - btnH - 14 -- the rewards run down to just above SOLO / CO-OP
-	local info = scroll(pnl, "Info", 0, 0, rw, availH)
-	local tight = L.h < 440 -- phones: no banner preview, shorter tiles, so the repeat rewards fit above START
-	local y = if tight then 8 else pad
-	if wd then
-		local ah = aw / ASP
-		-- phones keep the banner too, as a shorter cropped strip so the rewards still fit under it
-		ah = if tight then math.min(ah, 62) else ah
+	-- immersive page: no boxed panel, the selected world's art fills the content box under a dark left and bottom fade
+	local pnl = make("Frame", {
+		Name = "WorldsPanel",
+		BackgroundColor3 = Color3.fromRGB(14, 14, 22),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, L.y),
+		Size = UDim2.fromOffset(L.W, L.h),
+		ZIndex = self._root.ZIndex + 1,
+	}, self._root)
+	make("UICorner", { CornerRadius = UDim.new(0, 14) }, pnl)
+	if wd and PlaySprites[BANNER[wd.Id]] then
 		local art = make("ImageLabel", {
-			Name = "Preview",
+			Name = "Backdrop",
 			BackgroundTransparency = 1,
 			Image = PlaySprites[BANNER[wd.Id]].Image,
-			ScaleType = if tight then Enum.ScaleType.Crop else Enum.ScaleType.Stretch,
-			Position = UDim2.fromOffset(pad, y),
-			Size = UDim2.fromOffset(aw, ah),
-			ZIndex = info.ZIndex + 1,
-		}, info)
-		if not tight then
-			make("UIAspectRatioConstraint", { AspectRatio = ASP }, art)
+			ImageTransparency = 0.45, -- dim: the art sits behind the text
+			ScaleType = Enum.ScaleType.Crop,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = pnl.ZIndex,
+		}, pnl)
+		make("UICorner", { CornerRadius = UDim.new(0, 14) }, art)
+		for name, fade in
+			{ FadeLeft = { 0, NumberSequence.new(0.05, 0.9) }, FadeBottom = { 90, NumberSequence.new(1, 0.1) } }
+		do
+			local f = make("Frame", {
+				Name = name,
+				BackgroundColor3 = Color3.fromRGB(8, 8, 16),
+				BorderSizePixel = 0,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = pnl.ZIndex,
+			}, pnl)
+			make("UICorner", { CornerRadius = UDim.new(0, 14) }, f)
+			make("UIGradient", { Rotation = fade[1], Transparency = fade[2] }, f)
 		end
-		y += ah + 6
-		local bs = Chrome.strip(info, {
-			Name = "BestStrip",
-			Position = UDim2.fromOffset(pad, y),
-			Size = UDim2.fromOffset(aw, 34),
-			ZIndex = info.ZIndex + 1,
-		})
-		local plain = PlayLogic.bestWaveText(wd.Best, "full")
-		local rich = PlayLogic.bestWaveText(
-			wd.Best,
-			"full",
-			if wd.Best == "--" then wd.Best else `<font color="{YELLOW_HEX}">{wd.Best}</font>`
-		)
-		local bsz = fitSize(plain, aw - 64, 24, floorSize())
-		local tw = measure(plain, bsz)
-		local bx = math.max(8, (aw - (30 + 6 + tw)) / 2) -- crown + text centred as one group, clear of the strip's edge
-		icon(bs, PlaySprites.Crown, bx + 15, 17, 30, 24)
-		label(bs, {
-			Name = "BestText",
-			Text = rich,
-			Plain = plain,
-			Rich = true,
-			Size = bsz,
-			Fixed = true,
-			X = bx + 36 + tw / 2,
-			Y = 16,
-			W = tw + 14,
-			Stroke = 2,
-		})
-		y += 34 + (if tight then 10 else 10) -- the REWARDS heading sits close under the best-wave strip
 	end
-	local head = "REWARDS \u{2022} " .. (if UserInputService.TouchEnabled then "TAP" else "HOVER") .. " FOR DETAILS"
-	label(info, {
-		Name = "RepeatHeading",
-		Text = head:gsub("\u{2022}", `<font color="{YELLOW_HEX}">\u{2022}</font>`),
-		Plain = head,
-		Rich = true,
-		Size = 18,
-		X = rw / 2,
-		Y = y + 10,
-		W = aw,
-		Stroke = 2,
-	})
-	y += if tight then 16 else 26
-	local tiles = self._tiles
-	local nt = #tiles
+	-- no vertical scrolling on this page: everything is sized to fit the slot (only the strips and the carousel scroll sideways)
+	local body = make("Frame", {
+		Name = "Info",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(L.W, L.h),
+		ZIndex = pnl.ZIndex + 1,
+	}, pnl)
 	self._cycGen = (self._cycGen or 0) + 1 -- stops the icon-cycling loop of the previous build
 	if self._tipConn then
 		self._tipConn:Disconnect()
 		self._tipConn = nil
 	end
-	if nt > 0 then
-		-- Two rows of small tiles, three columns wide; more tiles scroll sideways. No words: the icons say what pays.
-		local tgap = 14 -- room for each cell's glow
-		local inset = if tight then 12 else 13 -- the scroll frame clips the tile rims and glow: keep them inside
-		local pc, pr = if tight then 2 else 3, if tight then 3 else 2 -- a page of 6: 2 wide x 3 tall on phones (bigger squares), else 3 x 2
-		local tw2 = math.floor((aw - 2 * inset - (pc - 1) * tgap) / pc)
-		local th = tw2 -- square cells everywhere
-		local cols = math.ceil(nt / 6) * pc
-		local strip =
-			scroll(info, "Tiles", pad, y, aw, pr * th + (pr - 1) * tgap + 2 * inset + (if cols > pc then 6 else 0))
+	if not wd then
+		return
+	end
+	local z = body.ZIndex + 1
+	local tight = L.h < 440 -- phones
+	local wide = L.W >= 700
+	local pad = if tight then 10 else 18
+	local colW = if wide then math.floor(L.W * 0.62) else L.W - 2 * pad
+	btnAsp = 3.2 -- small pills (about 112 x 35)
+	local hitMin = math.min(math.ceil(44 / K), 60) -- the milestone CLAIM hit box only; nothing else uses a real-px floor this big
+	-- One scale factor fits the page to the slot: the fixed budget (design px, s = 1) is 8 top + 40 title + 22 WORLD + 30 pills +
+	-- 60 nodes + 6 gaps + 106 carousel + 41 buttons; the Drops / Enemies cards (96 min, 140 max) take what is left.
+	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 72 + 6 + 22 + 41 + 106 + 6
+	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
+	local function sc(v: number): number
+		return round(v * s)
+	end
+
+	local stages, inf, miles = {}, nil, {}
+	for _, r in self._rows do
+		if r.Stage then
+			table.insert(stages, r)
+		elseif r.Id == "INFINITE" then
+			inf = r
+		else
+			table.insert(miles, r)
+		end
+	end
+	inf = inf or { Id = "INFINITE", Name = "INFINITE", State = "Claimed" }
+	local picked, cleared = nil, 0
+	for _, r in stages do
+		cleared += if r.Done then 1 else 0
+		picked = if r.State == "Claimed" then r else picked
+	end
+
+	-- title, tagline, chips ---------------------------------------------------------------------------------------
+	local y = sc(8)
+	local tsz = fitSize(wd.Name, colW, sc(40) + 5, floorSize())
+	label(body, {
+		Name = "WorldTitle",
+		Text = wd.Name,
+		Size = tsz,
+		Fixed = true,
+		AX = 0,
+		X = pad,
+		Y = y + tsz * 0.65,
+		W = colW,
+		Stroke = 4,
+		Z = z,
+	})
+	y += sc(46) + 5
+	local tag = if picked then `STAGE {picked.Stage} OF {#stages}` else "INFINITE MODE"
+	label(body, {
+		Name = "WorldTagline",
+		Text = `<font color="#5AA8FF">WORLD {wi}</font>  {tag}`,
+		Plain = `WORLD {wi}  {tag}`,
+		Rich = true,
+		Size = sc(17),
+		AX = 0,
+		X = pad,
+		Y = y + sc(10),
+		W = colW,
+		Stroke = 2,
+		Z = z,
+	})
+	y += sc(22) + 6
+	local ph = sc(24)
+	local px = pad
+	local best = if wd.Progress then wd.Progress else "--"
+	if #stages > 0 then
+		px += pill(body, "StagesCleared", `{cleared} OF {#stages} STAGES`, px, y, ph, z, BLUE) + 8
+	end
+	if not picked then -- the best wave is an Infinite mode number: it only shows there, after the stages pill
+		pill(body, "BestWave", `BEST WAVE {best}`, px, y, ph, z, GOLD)
+	end
+	y += ph + sc(6) + 8
+
+	-- stage nodes: 1..n joined by short bars, then INFINITE (small squares sized from the slot, not from the shell scale) -------
+	local cb, n = sc(24), #stages -- wide gaps between the squares, like the reference
+	local ns = math.min(sc(52), math.floor((colW - 8 - n * cb) / (n + 1)))
+	ns = math.max(ns, math.min(math.ceil(24 / K), 30)) -- a small touch floor, never above 30 design px
+	local iw = ns -- INFINITE is the same small square
+	local canvasW = n * (ns + cb) + iw + 8
+	local nodesH = ns + 16
+	local nodes = scroll(body, "Nodes", pad - 4, y, colW + 4, nodesH) -- the first node lines up with the title
+	nodes.ScrollingDirection = Enum.ScrollingDirection.X
+	nodes.ScrollBarThickness = 0
+	nodes.CanvasSize = UDim2.fromOffset(canvasW, 0)
+	nodes.ZIndex = z
+	local function node(row, x: number, w: number)
+		local sel, locked, done = row.State == "Claimed", row.State == "Locked", row.Done == true
+		local fill = if sel
+			then Color3.fromRGB(255, 150, 28)
+			elseif done then BLUE
+			elseif locked then NODE_LOCK
+			else NODE_FILL
+		local btn = make("ImageButton", {
+			Name = "Node_" .. row.Id,
+			BackgroundColor3 = fill,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(x, 4),
+			Size = UDim2.fromOffset(w, ns),
+			ZIndex = nodes.ZIndex + 2,
+		}, nodes)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, btn)
+		make("UIStroke", {
+			Color = if sel then GOLD elseif done then Color3.fromRGB(130, 180, 255) else LINK,
+			Thickness = if sel then 3 else 2,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}, btn)
+		local bz = btn.ZIndex + 1
+		local text = if row.Stage then tostring(row.Stage) else "\u{221E}"
+		if locked then
+			icon(btn, Shared.Padlock, w / 2, ns / 2, ns * 0.5, ns * 0.5, bz).Name = "Padlock"
+		else
+			local size = round(ns * (if row.Stage then 0.5 else 0.7))
+			label(btn, {
+				Name = "Number",
+				Text = text,
+				Size = size,
+				Fixed = true,
+				X = w / 2,
+				Y = ns / 2 - (if done then 5 else 0),
+				W = w - 6,
+				Stroke = 3,
+				Z = bz,
+			})
+		end
+		if done then
+			icon(btn, Shared.Check, w / 2, ns - 12, ns * 0.3, ns * 0.3, bz).Name = "Cleared"
+		end
+		if sel then
+			make("Frame", { -- the caret under the picked node
+				Name = "Caret",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = GOLD,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(x + w / 2, ns + 11),
+				Rotation = 45,
+				Size = UDim2.fromOffset(9, 9),
+				ZIndex = nodes.ZIndex + 2,
+			}, nodes)
+		end
+		Parts.interact(btn)
+		btn.Activated:Connect(function()
+			if not locked and self._onClaim then
+				self._onClaim(row) -- the controller picks the run (stage or Infinite)
+			end
+		end)
+	end
+	local nx = 4
+	for i, r in stages do
+		node(r, nx, ns)
+		make("Frame", {
+			Name = "Link" .. i,
+			BackgroundColor3 = if r.Done then GOLD else LINK,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(nx + ns, 4 + ns / 2 - 3),
+			Size = UDim2.fromOffset(cb, 6),
+			ZIndex = nodes.ZIndex + 1,
+		}, nodes)
+		nx += ns + cb
+	end
+	node(inf, nx, iw)
+	y += nodesH + sc(4) + 8
+
+	-- layout of what is left: cards, buttons, carousel (one path for every size) ------------------------------------------
+	local carH = math.max(64, sc(106)) -- pinned to the panel's bottom
+	local carY = L.h - carH - 6
+	local sh = math.max(sc(35), math.min(math.ceil(26 / K), 28)) -- START / CO-OP: small pills under the Drops card
+	local btnW = math.ceil(sh * btnAsp)
+	local hb = sc(30) -- the heading band of the Drops / Enemies row
+	local wantCols = hb + 76 + 14 -- heading + the largest reward cell (76) + its 12 px glow inset
+	local free = carY - y - sh - 14 - 6
+	local lift = math.min(math.max(0, free - wantCols) / 2, 16) -- spare height becomes air above the row, never a taller frame
+	local colsY = y + lift
+	local colsH = math.min(wantCols, free - lift)
+	local carHost = pnl
+
+	-- START + CO-OP: side by side directly under the Drops card, at its left edge ----------------------------------------------
+	local soon = wd.Locked
+	local sy = colsY + colsH + 14 + sh / 2
+	local sx = pad + btnW / 2
+	local cx2, cy2 = sx + btnW + 10, sy
+	local hit, setOn = bigButton(body, if soon then "LOCKED" else "SOLO", btnW, sh, sx, sy, z + 5)
+	hit:SetAttribute("GuideTarget", "GuideSolo")
+	hit.Activated:Connect(function()
+		if self._startState == "Ready" and self._onStart then
+			self._onStart()
+		end
+	end)
+	self._startBtn, self._setStartOn = hit, setOn
+	setOn(self._startState == "Ready")
+	local mode = self._coopState
+	local coop, setCoop = bigButton(body, if soon then "LOCKED" else "CO-OP", btnW, sh, cx2, cy2, z + 5)
+	setCoop(mode == "Ready")
+	coop.Activated:Connect(function()
+		if self._onCoop and mode == "Ready" then
+			self._onCoop() -- opens the Co-op popup
+		end
+	end)
+
+	-- Drops (left) and Enemies & Effects / milestones (right) -----------------------------------------------------------
+	local compact = picked ~= nil or #miles == 0
+	local cell = math.clamp(colsH - hb - 14, 34, 76)
+	local dw = math.floor(colW * 0.6)
+	if picked then -- Drops is as wide as its cells: the Enemies card sits right after them, like the reference
+		dw = math.max(#picked.Chips * (cell + 12) - 12, 170)
+	end
+	local ex = pad + dw + (if compact then 20 else 10)
+	local ew = if compact then math.min(colW - dw - 20, 230) else colW - dw - 10
+	local drops = Chrome.panel(body, {
+		Name = "Drops",
+		Position = UDim2.fromOffset(pad, colsY),
+		Size = UDim2.fromOffset(dw, colsH),
+		ZIndex = z,
+		Radius = 12,
+		Rim = 2,
+		BackgroundTransparency = 1, -- no frame: the heading and cells sit on the art
+	})
+	drops:FindFirstChildOfClass("UIStroke"):Destroy()
+	label(
+		drops,
+		{ Name = "Heading", Text = "DROPS", Size = sc(19), AX = 0, X = 0, Y = hb / 2, W = dw * 0.4, Stroke = 2 }
+	)
+	local tagText = if picked then (if picked.Done then "REPEAT" else "FIRST CLEAR") else "EVERY WAVE"
+	local tagH = math.min(24, hb - 4)
+	local tagSize = math.max(floorSize(), 13)
+	pill(
+		drops,
+		"Tag",
+		tagText,
+		round(measure("DROPS", sc(19)) * 1.2) + 12, -- right after the heading
+		round((hb - tagH) / 2), -- centred on the DROPS heading
+		tagH,
+		drops.ZIndex + 1,
+		if picked and picked.Done then BLUE else GOLD
+	)
+	if picked then
+		local chips = picked.Chips
+		local strip = scroll(drops, "Chips", -12, hb, dw + 28, colsH - hb + 12) -- room for the cells' 12 px glow on every side -- -12: the cells (12 px glow inset) start at the page margin
 		strip.ScrollingDirection = Enum.ScrollingDirection.X
-		strip.ScrollBarThickness = if cols > pc then 4 else 0
-		strip.CanvasSize = UDim2.fromOffset(cols * (tw2 + tgap) - tgap + 2 * inset, 0)
-		strip.ZIndex = info.ZIndex + 1
+		strip.ScrollBarThickness = 0
+		strip.CanvasSize = UDim2.fromOffset(#chips * (cell + 12) - 12 + 24, 0)
+		for i, chip in chips do
+			RewardCell.Build(strip, chip, 12 + (i - 1) * (cell + 12), 12, cell, strip.ZIndex + 1, i)
+		end
+	else
+		self:_repeatTiles(drops, body, self._tiles, -12, hb, dw + 28, cell, pad, colsY + colsH, tight)
+	end
+
+	local card = Chrome.panel(body, {
+		Name = "Enemies",
+		Position = if compact then UDim2.fromOffset(ex, colsY + hb + 12) else UDim2.fromOffset(ex, colsY),
+		Size = UDim2.fromOffset(ew, if compact then cell else colsH), -- compact: level with the reward cells
+		ZIndex = z,
+		Radius = 12,
+		Rim = 2,
+		BackgroundTransparency = 0.3,
+	})
+	if picked or #miles == 0 then
+		label(body, { -- the heading sits above the card, like Drops
+			Name = "EnemiesHeading",
+			Text = "ENEMIES & EFFECTS",
+			Size = sc(19),
+			AX = 0,
+			X = ex,
+			Y = colsY + hb / 2,
+			W = ew,
+			Stroke = 2,
+			Z = z,
+		})
+		local ic = math.clamp(cell - 16, 24, 40)
+		make("ImageLabel", { -- Sprites.Wave.Boss is a bare asset id, not an icon record
+			Name = "BossIcon",
+			BackgroundTransparency = 1,
+			Image = Sprites.Wave.Boss,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(14 + ic / 2, cell / 2),
+			Size = UDim2.fromOffset(ic, ic),
+			ZIndex = card.ZIndex + 1,
+		}, card)
+		label(card, {
+			Name = "Boss",
+			Text = "BOSS EVERY 5 WAVES",
+			Size = sc(15),
+			AX = 0,
+			X = 22 + ic,
+			Y = cell / 2,
+			W = ew - ic - 36,
+			Stroke = 2,
+		})
+	else
+		label(card, {
+			Name = "Heading",
+			Text = "MILESTONES",
+			Size = sc(17),
+			AX = 0,
+			X = 12,
+			Y = hb / 2,
+			W = ew - 24,
+			Stroke = 2,
+		})
+		local list = scroll(card, "Rows", 6, hb, ew - 12, colsH - hb - 6) -- the only vertical scroll: inside this card
+		local rw = ew - 28
+		local narrow = rw < 250
+		local rh = if narrow then 108 else 78
+		local hasClaim = false
+		for _, r in miles do
+			hasClaim = hasClaim or r.State == "Claimable" or r.State == "Claimed"
+		end
+		local R =
+			rowRoles(miles, if tight and hasClaim and not narrow then rw - 84 else rw, rh, hasClaim, tight, narrow)
+		local pitch = rh + 7
+		for i, row in miles do
+			buildRow(list, row, 3 + (i - 1) * pitch, rw, rh, R, function(r)
+				if self._onClaim then
+					self._onClaim(r)
+				end
+			end, hitMin)
+		end
+		list.CanvasSize = UDim2.fromOffset(0, 8 + (#miles - 1) * pitch + rh)
+		self._scrolls.Rows = list
+	end
+
+	-- world carousel ---------------------------------------------------------------------------------------------------
+	local chh = carH - 12 -- the selected outline needs 6 px around the cards
+	local cwid = round(chh * ASP) -- the banner at its own aspect: never stretched
+	local gap = 10
+	local total = #self._worlds * (cwid + gap) - gap + 12
+	local car = scroll(carHost, "Cards", pad - 6, carY, L.W - 2 * pad + 6, carH) -- -6: the first card (x = 6) lines up with the title
+	car.ScrollingDirection = Enum.ScrollingDirection.X
+	car.CanvasSize = UDim2.fromOffset(total, 0)
+	car.ZIndex = z
+	for i, w in self._worlds do
+		local x = 6 + (i - 1) * (cwid + gap)
+		local isSel = w.Id == self._selected
+		local ch = if isSel then chh else chh - 8 -- the picked card stands taller; the rest sit lower
+		local cy = 6 + chh - ch
+		local c = make("ImageButton", {
+			Name = "Card_" .. w.Id,
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			Position = UDim2.fromOffset(x, cy),
+			Size = UDim2.fromOffset(cwid, ch),
+			ZIndex = car.ZIndex + 3,
+		}, car)
+		local radius = UDim.new(0, round(cwid * 0.06))
+		make("UICorner", { CornerRadius = radius }, c)
+		-- the outline is a border stroke on the card itself, so it hugs the rounded art
+		make("UIStroke", {
+			Color = if isSel then Color3.fromRGB(200, 225, 255) else Color3.fromRGB(20, 22, 34),
+			Thickness = if isSel then 3 else 2,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}, c)
+		local art = make("ImageLabel", {
+			Name = "Art",
+			BackgroundTransparency = 1,
+			Image = PlaySprites[BANNER[w.Id]].Image,
+			ScaleType = Enum.ScaleType.Crop,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = c.ZIndex,
+		}, c)
+		make("UICorner", { CornerRadius = radius }, art)
+		local shade = make("Frame", {
+			Name = "Shade",
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BorderSizePixel = 0,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = c.ZIndex + 1,
+		}, c)
+		make("UICorner", { CornerRadius = radius }, shade)
+		make("UIGradient", { Transparency = NumberSequence.new(0.3, 0.85) }, shade)
+		local cz = c.ZIndex + 2
+		label(c, {
+			Name = "Number",
+			Text = string.format("%02d", i),
+			Size = round(chh * 0.36),
+			Fixed = true,
+			AX = 1,
+			X = cwid - 6,
+			Y = round(chh * 0.36) * 0.5 + 6, -- top-right corner: the box hugs the digits (centred text in a wide box floated inward)
+			W = round(chh * 0.36 * 1.3),
+			Stroke = 3,
+			Z = cz,
+		})
+		label(c, {
+			Name = "Title",
+			Text = w.Name,
+			Size = math.max(11, round(chh * 0.16)),
+			AX = 0,
+			X = 10,
+			Y = ch - round(chh * 0.3),
+			W = cwid - 20,
+			Stroke = 2,
+			Z = cz,
+		})
+		local prog = if w.Locked
+			then (if w.World then "CLEAR DICE KINGDOM STAGES" else "COMING SOON")
+			else `{w.Stages or 0}/{PlayLogic.STAGE_COUNT} STAGES`
+		label(c, {
+			Name = "Progress",
+			Text = prog,
+			Size = math.max(9, round(chh * 0.12)),
+			AX = 0,
+			X = 10,
+			Y = ch - round(chh * 0.13),
+			W = cwid - 20,
+			Stroke = 2,
+			Z = cz,
+		})
+		if w.Locked then
+			local lk = round(chh * 0.28)
+			icon(c, Shared.Padlock, cwid / 2, ch * 0.45, lk, lk, cz).Name = "Padlock"
+		end
+		Parts.interact(c)
+		c.Activated:Connect(function()
+			if w.Locked then
+				if self._onLocked then
+					self._onLocked(w.Id)
+				end
+			elseif self._onSelect then
+				self._onSelect(w.Id)
+			end
+		end)
+	end
+	self._scrolls.Cards = car
+end
+
+-- Infinite mode's repeat rewards: one row of square cells in a sideways strip at (hx, hy) inside `host`; hover (mouse) or tap shows the
+-- pay-out popup, drawn in `body` above y = tipBottom from x = tipX. tiles = PlayLogic.repeatTiles.
+function View:_repeatTiles(
+	host,
+	body,
+	tiles,
+	hx: number,
+	hy: number,
+	stripW: number,
+	th: number,
+	tipX: number,
+	tipBottom: number,
+	tight: boolean
+)
+	local L = self._L
+	local nt = #tiles
+	if nt == 0 then
+		return
+	end
+	do
+		local tgap, inset = 12, 12 -- the strip clips the cell glow: keep it inside
+		local tw2 = th
+		local strip = scroll(host, "Tiles", hx, hy, stripW, th + 2 * inset + 6)
+		strip.ScrollingDirection = Enum.ScrollingDirection.X
+		strip.ScrollBarThickness = 0
+		strip.CanvasSize = UDim2.fromOffset(nt * (tw2 + tgap) - tgap + 2 * inset, 0)
+		strip.ZIndex = host.ZIndex + 1
 		-- Details popup (hover with a mouse, tap on a phone): lives on the panel so it floats over everything.
 		-- phones: the popup also covers the milestones column beside it, so its rows have room to stay at one size
-		local wide = true -- everywhere: the popup spreads over the milestones column too, so a Pay row fits on one line
-		local tipX = if wide then L.midX - L.rightX + pad + 50 else pad
-		local tipOuter = if wide then L.rightX + rw - L.midX - 2 * pad - 50 else aw
-		local tip = Chrome.panel(pnl, {
+		local tipOuter = math.min(L.W - tipX - 12, 520)
+		local tip = Chrome.panel(body, {
 			Name = "RewardTip",
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromOffset(tipX, L.h - btnH - 12), -- bottom-anchored above SOLO / CO-OP: grows upward inside the panel
+			Position = UDim2.fromOffset(tipX, tipBottom - 8), -- bottom-anchored on the Drops card: grows upward
 			Size = UDim2.fromOffset(tipOuter, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			ZIndex = pnl.ZIndex + 30,
+			ZIndex = body.ZIndex + 30,
 			Visible = false,
 			Radius = 10,
 			Rim = 2,
@@ -890,9 +1191,7 @@ function View:_buildRight(pnl)
 			look.Glow.ImageColor3 = col
 		end
 		for i, t in tiles do
-			-- row-major in pages of 3 x 2: gold / gems / xp share the first row; further pages scroll in sideways
-			local slotIn = (i - 1) % 6
-			local col, row = math.floor((i - 1) / 6) * pc + slotIn % pc, math.floor(slotIn / pc)
+			local col, row = i - 1, 0
 			local tile = Chrome.panel(strip, {
 				Name = "Tile" .. i,
 				Position = UDim2.fromOffset(inset + col * (tw2 + tgap), inset + row * (th + tgap)),
@@ -1017,31 +1316,7 @@ function View:_buildRight(pnl)
 				end
 			end)
 		end
-		y += pr * th + (pr - 1) * tgap + 2 * inset + 8 + (if cols > pc then 6 else 0)
 	end
-	info.CanvasSize = UDim2.fromOffset(0, y + 4)
-	self._scrolls.Info = info
-	local buttonY = L.h - btnH / 2 - 6 -- the buttons sit low in the frame
-	local soon = wd ~= nil and wd.Locked -- a locked world: both buttons read SOON
-	local hit, setOn =
-		bigButton(pnl, if soon then "SOON" else "SOLO", sideW, startH, rw / 2 - sideW / 2 - 4, buttonY, pnl.ZIndex + 5)
-	hit:SetAttribute("GuideTarget", "GuideSolo")
-	hit.Activated:Connect(function()
-		if self._startState == "Ready" and self._onStart then
-			self._onStart()
-		end
-	end)
-	self._startBtn, self._setStartOn = hit, setOn
-	setOn(self._startState == "Ready")
-	local mode = self._coopState
-	local coop, setCoop =
-		bigButton(pnl, if soon then "SOON" else "CO-OP", sideW, startH, rw / 2 + sideW / 2 + 4, buttonY, pnl.ZIndex + 5)
-	setCoop(mode == "Ready")
-	coop.Activated:Connect(function()
-		if self._onCoop and mode == "Ready" then
-			self._onCoop() -- opens the Co-op popup
-		end
-	end)
 end
 
 -- 1v1 ---------------------------------------------------------------------------------------------------------
@@ -1731,9 +2006,7 @@ function View:_build()
 	if self._page == 2 then
 		self:_buildRanks()
 	else
-		self:_buildLeft(panel(self, "WorldsPanel", 0, L.lw))
-		self:_buildMid(panel(self, "MilestonesPanel", L.midX, L.mid))
-		self:_buildRight(panel(self, "WorldPanel", L.rightX, L.rw))
+		self:_buildWorlds()
 	end
 	for name, s in self._scrolls do
 		if keep[name] and not (name == "Road" and self._recenter) then

@@ -41,6 +41,7 @@ local Speed = require(script.Parent.Parent.Rules.Speed)
 local WeaponHit = require(script.Parent.Parent.Rules.WeaponHit)
 local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
 local Quests = require(script.Parent.Parent.Rules.Quests)
+local Stages = require(script.Parent.Parent.Config.Stages)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
@@ -69,12 +70,14 @@ local plots = Plots.new(Balance.MaxPlots)
 local duelRoom = nil -- the one room of a reserved Duel server
 local readyForCoop: { [Player]: boolean } = {}
 local adminWorld: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- admin test hook: the world of this player's next run
+local stageChoice: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- the stage a player picked (nil = Infinite mode)
 local worldChoice: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any -- the world a player picked in the Play menu
--- World 2 needs its feature lock open AND wave 50 in Dice Kingdom (admins skip the wave).
+-- World 2 needs its feature lock open AND Dice Kingdom stage 5 cleared (admins skip the stages).
 local function world2Open(player: Player): boolean
 	local admin = Admin.IsAllowed(player.UserId)
 	local profile = ProfileService.Get(player)
-	return FeatureLocks.CanAccess("World2", admin) and (admin or (profile ~= nil and profile.BestWave >= 50))
+	local through = profile ~= nil and profile.StagesCleared[Stages.Flag(1, Stages.Count)] == true
+	return FeatureLocks.CanAccess("World2", admin) and (admin or through)
 end
 local function worldOf(player: Player): number? -- an admin override wins over the menu pick; nil = World 1
 	local world = adminWorld[player] or worldChoice[player]
@@ -162,6 +165,9 @@ local function initSpeed(room, now: number)
 end
 local function rollLoot(room, now: number)
 	local match, participants, loot = room.match, room.participants, room.loot
+	if match.stage then
+		return -- stage runs have no wave drops: dice, tablets, crystals and weapons come from Infinite mode
+	end
 	if loot.runId ~= match.runId then
 		loot = {
 			runId = match.runId,
@@ -297,6 +303,8 @@ local function snapshot(player: Player)
 		Gold = profile.Gold,
 		BestWave = profile.BestWave,
 		BestWave2 = profile.BestWave2 or 0,
+		StagesCleared = profile.StagesCleared,
+		Stage = if match then match.stage else nil,
 		FeatureAccess = {
 			World2 = world2Open(player),
 			TraitReroll = FeatureLocks.CanAccess("TraitReroll", Admin.IsAllowed(player.UserId)),
@@ -424,6 +432,7 @@ local function snapshot(player: Player)
 		else nil -- Duel: when this wave's round timer runs out and the boss comes
 	out.BossVariant = match.nextBossVariant -- the boss that comes next, fixed until it spawns
 	out.BossWave = Match.NextBossWave(match)
+	out.StageWaves = if match.stage then Stages.ClearWaves[match.stage] else nil -- Story stages show WAVE n/total
 	out.BossPlan = Match.BossPlan(match, 4) -- read-only: upcoming boss waves, all fixed by runId
 	out.Result = match.result
 	if match.phase == "Ended" then -- read-only result-card extras; the client only displays them
@@ -511,7 +520,7 @@ end
 local function meta(player: Player, profile)
 	local dice = {}
 	for id, die in profile.Dice do
-		table.insert(dice, { Id = id, Level = die.Level, Copies = die.Copies, Trait = die.Trait, StoredTrait = die.StoredTrait })
+		table.insert(dice, { Id = id, Level = die.Level, Copies = die.Copies, Trait = die.Trait, StoredTrait = die.StoredTrait, Evolved = die.Evolved })
 	end
 	table.sort(dice, byId)
 	local equipped = {}
@@ -553,6 +562,7 @@ local function meta(player: Player, profile)
 		Gems = profile.Gems,
 		TraitCrystals = profile.TraitCrystals, -- the Trait Reroll NPC spends them
 		CommunityClaimed = profile.Redeemed.community == true, -- the Rewards NPC's gift was taken
+		BoardClaimed = LeaderboardService.Claimed(profile), -- the Leaderboard NPC's season reward was taken
 		Gold = profile.Gold, -- die level-ups spend it
 		CritBonus = Upgrade.CritBonus(profile), -- account crit damage percent earned from die levels
 		Xp = profile.Xp,
@@ -625,6 +635,16 @@ local function flush(room, intent: boolean?)
 end
 
 -- Pays the reward once per match end; an Aborted run pays like a Lost one, Error grants nothing.
+-- Stage mode: what a finished stage run pays (nothing on a loss) and the first-clear flag it sets.
+local function stageSpec(match, profile)
+	if match.result ~= "Cleared" then
+		return { Bundle = {} }
+	end
+	local flag = Stages.Flag(match.world, match.stage)
+	local mul = if match.world == 2 then Balance.World2.RewardMul else 1
+	return { Bundle = Stages.Reward(match.world, match.stage, profile.StagesCleared[flag] ~= true, mul), Flag = flag }
+end
+
 local function settle(room, skipPlayer: Player?)
 	local match, participants = room.match, room.participants
 	if match == nil or match.phase ~= "Ended" or match.rewardGranted then
@@ -695,7 +715,7 @@ local function settle(room, skipPlayer: Player?)
 	if match.mode == "Duel" then
 		return -- an Aborted or Error Duel: no DR, no quest rewards, no reward panel
 	end
-	if match.result ~= "Lost" and match.result ~= "Aborted" then
+	if match.result ~= "Lost" and match.result ~= "Aborted" and match.result ~= "Cleared" then
 		return
 	end
 	for index, player in participants do
@@ -714,7 +734,8 @@ local function settle(room, skipPlayer: Player?)
 				if loot.runId == match.runId then loot.totals[player] or {} else nil,
 				if loot.runId == match.runId then loot.dice[player] or {} else nil,
 				match.world,
-				if loot.runId == match.runId then loot.crystals[player] else nil
+				if loot.runId == match.runId then loot.crystals[player] else nil,
+				if match.stage then stageSpec(match, profile) else nil
 			)
 			if ok then
 				local weaponWon = if loot.runId == match.runId then loot.weapons[player] else nil
@@ -729,7 +750,9 @@ local function settle(room, skipPlayer: Player?)
 				if won and next(won) then
 					BadgeService.BossDie(player)
 				end
-				LeaderboardService.Wave(player, match.wavesCompleted, match.mode, match.world)
+				if not match.stage then -- stage runs end at a fixed wave: they do not rank on the Infinite boards
+					LeaderboardService.Wave(player, match.wavesCompleted, match.mode, match.world)
+				end
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end
@@ -866,6 +889,14 @@ local function startMatch(player, partner): (boolean, string?)
 	if worldOf(player) == 2 and partner and not world2Open(partner) then
 		return false, "WorldLocked"
 	end
+	local stage = stageChoice[player]
+	local w = worldOf(player) or 1
+	if not stage and not (Stages.InfiniteOpen(profile.StagesCleared, w) and (not otherProfile or Stages.InfiniteOpen(otherProfile.StagesCleared, w))) then
+		return false, "StageLocked" -- Infinite mode needs every stage cleared
+	end
+	if stage and not (Stages.Open(profile.StagesCleared, worldOf(player) or 1, stage) and (not otherProfile or Stages.Open(otherProfile.StagesCleared, worldOf(player) or 1, stage))) then
+		return false, "StageLocked"
+	end
 	if not Deck.IsReady(profile) then
 		return false, if partner then "PartnerDeck" else "BadDeck"
 	end
@@ -893,6 +924,7 @@ local function startMatch(player, partner): (boolean, string?)
 		otherProfile and Traits.Of(otherProfile),
 		worldOf(player)
 	)
+	match.stage = stage
 	room.match = match
 	initSpeed(room, match.lastNow)
 	for _, member in room.participants do
@@ -965,7 +997,7 @@ local function sendToFreshServer(player: Player): (boolean, string?)
 end
 
 -- The Play menu's world pick (1 = Dice Kingdom, 2 = Frost Peaks). Feature access is checked against the player's admin identity.
-local function handleSetWorld(player: Player, world: number): (boolean, string?)
+local function handleSetWorld(player: Player, world: number, stage: number?): (boolean, string?)
 	local profile = ProfileService.Get(player)
 	if profile == nil then
 		return false, "NotLoaded"
@@ -973,7 +1005,17 @@ local function handleSetWorld(player: Player, world: number): (boolean, string?)
 	if world == 2 and not world2Open(player) then
 		return false, "WorldLocked"
 	end
+	if stage == 0 then
+		stage = nil -- Infinite mode
+		if not Stages.InfiniteOpen(profile.StagesCleared, world) then
+			return false, "StageLocked"
+		end
+	end
+	if stage ~= nil and not Stages.Open(profile.StagesCleared, world, stage) then
+		return false, "StageLocked"
+	end
 	worldChoice[player] = if world == 2 then 2 else nil
+	stageChoice[player] = stage
 	return true, nil
 end
 

@@ -34,6 +34,8 @@ Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step *
 -- Run reward (*tune*): per wave cleared.
 -- Gold per wave follows the gem schedule (Formulas.WaveGold = WaveGems x GoldPerGem, so mini-boss and boss waves pay more).
 Balance.Reward = table.freeze({ goldPerWave = 15, xpPerWave = 10 })
+-- Infinite runs pay the per-wave formula x this (*tune*): Infinite enemies have Stages.InfiniteHpMul x HP, so a run reaches fewer waves.
+Balance.InfiniteMul = table.freeze({ Gold = 2.2, Gems = 2.2, Xp = 1.7 })
 Balance.GoldPerGem = 1.5 -- gold per gem of a wave: slightly more than the gems
 -- Tablet drops (*tune*): every cleared wave rolls each tablet once. Chance in percent = StartPct at wave From, plus PerWavePct
 -- for each wave after it, capped at MaxPct; 0 before From. Mythic is ~0.1% a wave at wave 100.
@@ -162,6 +164,7 @@ Balance.Remotes = table.freeze({
 	TeamAction = table.freeze({ rate = 10, burst = 12 }),
 	ClaimQuest = table.freeze({ rate = 10, burst = 12 }),
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
+	ClaimBoardRewards = table.freeze({ rate = 1, burst = 3 }),
 	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
 	SetWorld = table.freeze({ rate = 2, burst = 4 }),
 	SaveSettings = table.freeze({ rate = 0.5, burst = 3 }), -- *tune*

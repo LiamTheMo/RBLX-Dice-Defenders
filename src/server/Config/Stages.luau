@@ -1,0 +1,61 @@
+-- Stage mode (per world; Infinite mode is the normal run and is untouched). A stage is cleared at ClearWave; bosses come
+-- every 5th wave (CoopWaves). Each stage multiplies every enemy's HP (HpMul), so later stages scale harder. The first clear of a
+-- stage pays FirstClear once, every clear pays Repeat (instead of the wave-based run reward) plus that stage's material.
+-- Ids key saved flags ("W<world>S<stage>"): never reuse. All numbers are *tune* placeholders.
+local Formulas = require(script.Parent.Parent.Rules.Formulas)
+
+local Stages = {}
+
+Stages.Count = 6 -- the client mirrors this as PlayLogic.STAGE_COUNT
+Stages.ClearWaves = table.freeze({ 30, 30, 30, 30, 30, 30 }) -- the wave that clears each stage (*tune*)
+Stages.RepeatMul = 0.75 -- *tune*: a repeat clear pays this share of an Infinite run of the same length
+Stages.FirstMul = 3 -- *tune*: first-clear reward = this x the repeat reward
+Stages.HpMul = table.freeze({ 1, 1.6, 2.5, 4, 6.5, 10 }) -- *tune*: starting enemy HP per stage
+Stages.InfiniteHpMul = Stages.HpMul[#Stages.HpMul] -- Infinite mode is as hard as the last stage
+Stages.FirstTraitCrystals = 3 -- every first clear also pays this many Trait Crystals (flat, not scaled by the world)
+
+-- One material per stage per world (Inventory.Items, Kind "Material"): the evolving system spends them.
+Stages.Material = table.freeze({
+	table.freeze({ "DkMat1", "DkMat2", "DkMat3", "DkMat4", "DkMat5" }), -- World 1: Dice Kingdom
+	table.freeze({ "FpMat1", "FpMat2", "FpMat3", "FpMat4", "FpMat5" }), -- World 2: Frost Peaks
+})
+
+function Stages.Valid(world: any, stage: any): boolean
+	return (world == 1 or world == 2)
+		and type(stage) == "number"
+		and stage % 1 == 0
+		and stage >= 1
+		and stage <= Stages.Count
+end
+
+function Stages.Flag(world: number, stage: number): string
+	return `W{world}S{stage}`
+end
+
+-- A stage opens once the one before it is cleared (stage 1 is always open). `cleared` = profile.StagesCleared.
+function Stages.Open(cleared: any, world: number, stage: number): boolean
+	return stage == 1 or (type(cleared) == "table" and cleared[Stages.Flag(world, stage - 1)] == true)
+end
+
+-- Infinite mode unlocks once every stage of the world is cleared.
+function Stages.InfiniteOpen(cleared: any, world: number): boolean
+	return Stages.Open(cleared, world, Stages.Count) and cleared[Stages.Flag(world, Stages.Count)] == true
+end
+
+-- The bundle a clear pays: Rewards bundle { Gold, Gems, Xp, Items }. `first` adds the one-time bonus. `mul` scales the counters.
+function Stages.Reward(world: number, stage: number, first: boolean, mul: number?)
+	local m = mul or 1
+	-- a repeat clear pays RepeatMul of what an Infinite run of the same length pays; the first clear pays FirstMul times that
+	local waves = Stages.ClearWaves[stage]
+	local k = Stages.RepeatMul * math.sqrt(Stages.HpMul[stage]) * (if first then Stages.FirstMul else 1) -- harder stages pay more, gently
+	local gold, gems, xp = Formulas.RewardGold(waves) * k, Formulas.RewardGems(waves) * k, Formulas.RewardXp(waves) * k
+	return {
+		Gold = math.floor(gold * m),
+		Gems = math.floor(gems * m),
+		Xp = math.floor(xp * m),
+		TraitCrystals = if first then Stages.FirstTraitCrystals else nil,
+		-- stage materials (Stages.Material) are not paid for now: the owner will revisit them
+	}
+end
+
+return table.freeze(Stages)

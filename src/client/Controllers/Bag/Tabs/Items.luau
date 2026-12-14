@@ -16,13 +16,14 @@ Items.DefaultSort = "Rarity" -- the fixed order: there is no sort control
 -- Category pills above the grid. Soon categories show COMING SOON over the grid; Weapons lists the Catalog.Weapons the player owns.
 Items.Tabs = {
 	{ Id = "Consumables", Label = "Consumables" },
+	{ Id = "Materials", Label = "Materials" },
 	{ Id = "Weapons", Label = "Weapons" },
 	{ Id = "Board", Label = "Board", Soon = true },
 	{ Id = "Cosmetics", Label = "Cosmetics", Soon = true },
 }
 Items.DetailW = 366 -- mockup detail panel width
 Items.EmptyText = "No items yet"
-Items.EmptyTexts = { Weapons = "No weapons yet" } -- only shown before the Catalog arrives
+Items.EmptyTexts = { Weapons = "No weapons yet", Materials = "No materials yet" } -- only shown before the Catalog arrives
 
 function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = BagSprites (nil in headless specs)
 	local items = {}
@@ -47,10 +48,13 @@ function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = 
 		end
 		return items
 	end
-	if category ~= nil and category ~= "Consumables" then
+	if category ~= nil and category ~= "Consumables" and category ~= "Materials" then
 		return items -- the rest is Soon
 	end
 	for _, it in BagLogic.inventory(meta, catalog, "Items") do
+		if (it.Kind == "Material") ~= (category == "Materials") then
+			continue -- stage materials live in their own tab
+		end
 		table.insert(items, {
 			Id = it.Id,
 			Name = if string.match(it.Id, "^Tablet%a+$") then "Tablet" else it.Name, -- the cell colour already shows the rarity,
