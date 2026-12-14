@@ -34,6 +34,12 @@ function RatingLogic.rankName(rank: any): string
 	return string.upper(rankRow(rank).Name)
 end
 
+-- Whole-number win percentage of the rating record (0 before the first match).
+function RatingLogic.winPercent(rating: any): number
+	local wins, games = rating and rating.Wins or 0, rating and (rating.Wins + rating.Losses) or 0
+	return if games > 0 then math.floor(wins / games * 100 + 0.5) else 0
+end
+
 function RatingLogic.rankColor(rank: any): { number }
 	return rankRow(rank).Color
 end
@@ -106,11 +112,13 @@ RatingLogic.QUEUE_WIDEST = "SEARCHING 0:00 - CANCEL"
 function RatingLogic.queueButton(
 	snap: any,
 	busy: boolean,
-	tutorialBlocked: boolean,
 	now: number?
 ): { State: string, Label: string, Note: string?, On: boolean? }
-	if type(snap) ~= "table" or tutorialBlocked then
+	if type(snap) ~= "table" then
 		return { State = "Disabled", Label = "FIND MATCH" }
+	end
+	if snap.DuelLocked == true then
+		return { State = "Disabled", Label = "FIND MATCH", Note = `1v1 unlocks at level {snap.DuelLevel or 3}.` }
 	end
 	if snap.QueueState == "Matched" then
 		return { State = "Matched", Label = "MATCH FOUND..." }
@@ -124,7 +132,7 @@ function RatingLogic.queueButton(
 		}
 	end
 	if snap.CanQueue ~= true then
-		return { State = "Disabled", Label = "FIND MATCH", Note = "Finish your starter rolls to play 1v1" }
+		return { State = "Disabled", Label = "FIND MATCH" }
 	end
 	return { State = if busy then "Disabled" else "Find", Label = "FIND MATCH", On = true }
 end
@@ -132,6 +140,7 @@ end
 -- Toast wording for a QueueDuel / Surrender / LeaveDuel refusal code; nil = fall back to the generic table.
 local DUEL_CODES = {
 	FinishStarterRolls = "Finish your starter rolls to play 1v1.",
+	DuelLocked = "1v1 unlocks at level 3.",
 	BadDeck = "Your deck is not ready for 1v1.",
 	Unavailable = "1v1 is unavailable right now. Try again soon.",
 	WrongPhase = "You can't do that right now.",
@@ -153,9 +162,11 @@ RatingLogic.SURRENDER_PROMPT = "Surrender? You will lose DR."
 RatingLogic.WAITING_TEXT = "Waiting for opponent..."
 
 -- In-match HUD. Show = true only for a Duel snapshot; Solo / Co-op (or Mode nil) show nothing extra.
-function RatingLogic.hud(snap: any): { Show: boolean, Text: string, Rank: string?, Lives: number, IsBot: boolean }
+function RatingLogic.hud(
+	snap: any
+): { Show: boolean, Text: string, Name: string, Rank: string?, Lives: number, IsBot: boolean }
 	if type(snap) ~= "table" or snap.Mode ~= "Duel" then
-		return { Show = false, Text = "", Lives = 0, IsBot = false }
+		return { Show = false, Text = "", Name = "", Lives = 0, IsBot = false }
 	end
 	local opp = if type(snap.Opponent) == "table" then snap.Opponent else {}
 	local name = if type(opp.Name) == "string" and opp.Name ~= "" then opp.Name else "Opponent"
@@ -163,6 +174,7 @@ function RatingLogic.hud(snap: any): { Show: boolean, Text: string, Rank: string
 	local rank = if opp.Rank ~= nil then RatingLogic.rankName(opp.Rank) else nil
 	return {
 		Show = true,
+		Name = name,
 		Text = `VS {name}{if rank then "  " .. rank else ""}  LIVES {lives}`,
 		Rank = rank,
 		Lives = lives,
@@ -233,7 +245,7 @@ function RatingLogic.result(snap: any)
 			else nil,
 		DRText = `{math.max(0, whole(d.DRAfter))} DR`,
 		StreakText = if streak > 0 then `{streak} win streak` else "No win streak",
-		GoldText = if gold > 0 then `+{gold} Gold` else nil,
+		GoldText = if gold > 0 then `{gold} Gold` else nil,
 		Subtitle = RatingLogic.resultSubtitle(d),
 		NoDR = d.Why == "EarlyForfeit",
 		VsBot = d.VsBot == true,

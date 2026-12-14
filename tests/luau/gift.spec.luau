@@ -157,6 +157,8 @@ end)
 
 test("Describe and CleanId", function()
 	expectEq(Gift.Describe({ Gems = 500 }), "Gift: 500 Gems", "gems")
+	expectEq(Gift.Describe({ TraitCrystals = 5 }), "Gift: 5 Trait Crystals", "crystals")
+	expect(Gift.Bundle("TraitCrystals", "", 5) ~= nil and Admin.Shape("Give", 123, "TraitCrystals", "", 5), "bundle and per-player")
 	expectEq(Gift.CleanId("{ABCDEF12-3456-7890-ABCD-EF1234567890}"), "ABCDEF1234567890", "stripped to 16")
 	expect(Gift.CleanId("--") == nil and Gift.CleanId(5) == nil, "unusable ids")
 end)
@@ -184,7 +186,7 @@ test("Admin pass grants: shape, give/take, survive Reset and a save round trip",
 end)
 
 test("schema v17: Gifts cleaned, v16 profile starts empty, stray values dropped", function()
-	expectEq(ProfileSchema.VERSION, 17, "version")
+	expect(ProfileSchema.VERSION >= 17, "version")
 	expectEq(#ProfileSchema.Migrate(ProfileSchema.Default()).Gifts, 0, "default empty")
 	local old = ProfileSchema.Default()
 	old.Version, old.Gifts = 16, { "forged123" }
@@ -202,8 +204,11 @@ end)
 
 test("RemoteGuard spec for AdminGift", function()
 	local spec = RemoteGuard.Specs.AdminGift
-	expect(spec ~= nil and spec.argc == 4, "declared with seq + 3 args")
-	expect(spec.check("Gems", "", 5) == true, "valid")
-	expect(spec.check("Gems", "", NAN) ~= true, "NaN")
+	expect(spec ~= nil and spec.argc == 5, "declared with seq + 4 args")
+	expect(spec.check("Gems", "", 5, false) == true, "valid")
+	expect(spec.check("TraitCrystals", "", 5, true) == true, "crystals, this server")
+	expect(spec.check("TraitCrystals", "", Config.Caps.TraitCrystals + 1, false) ~= true, "crystals over cap")
+	expect(spec.check("Gems", "", 5, nil) ~= true, "scope must be a boolean")
+	expect(spec.check("Gems", "", NAN, false) ~= true, "NaN")
 	expect(require(Server.Config.Balance).Remotes.AdminGift ~= nil, "rate limited")
 end)

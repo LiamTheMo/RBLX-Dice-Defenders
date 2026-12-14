@@ -5,6 +5,7 @@
 -- world / mode cards, die icons (colour squares now), rarity badges, results banner, toast frame.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local NetClient = require(script.Parent.NetClient)
 local UiKit = require(script.Parent.UiKit)
@@ -12,32 +13,34 @@ local LobbyHud = require(script.Parent.LobbyHud)
 local Chrome = require(script.Parent.Bag.Chrome)
 local Bag = require(script.Parent.Bag.Bag)
 local QuestLog = require(script.Parent.QuestLog.QuestLog)
+local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
 local Play = require(script.Parent.Play.Play)
 local InviteToast = require(script.Parent.Play.InviteToast)
 local Roll = require(script.Parent.Roll.Roll)
 local Daily = require(script.Parent.Daily.Daily)
+local DailyLogic = require(script.Parent.Daily.DailyLogic)
 local Shop = require(script.Parent.Shop.Shop)
 local Settings = require(script.Parent.Settings.Settings)
+local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Codes = require(script.Parent.Codes.Codes)
+local BoardRewards = require(script.Parent.BoardRewards.BoardRewards)
+local Community = require(script.Parent.Community.Community)
+local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
+local Trait = require(script.Parent.Trait.Trait)
+local Profile = require(script.Parent.Profile.Profile)
+local Guide = require(script.Parent.Guide.Guide)
+local Walkthrough = require(script.Parent.Guide.Walkthrough)
 local Results = require(script.Parent.Results.Results)
-local TutorialView = require(script.Parent.TutorialView)
 local RatingLogic = require(script.Parent.RatingLogic)
-local BoardView = require(script.Parent.BoardView)
 local PurchaseFlow = require(script.Parent.PurchaseFlow)
+local LevelUpFx = require(script.Parent.LevelUpFx)
 local RewardFx = require(script.Parent.RewardFx)
 local UiSounds = require(script.Parent.UiSounds)
 
-local make, panel, label, button = UiKit.make, UiKit.panel, UiKit.label, UiKit.button
-local WHITE = UiKit.WHITE
+local make, label = UiKit.make, UiKit.label
 -- Panel / toast skin matching the HUD: dark-brown fill, copper outline, white text with a dark outline.
-local BROWN = Color3.fromRGB(58, 30, 23)
-local COPPER = Color3.fromRGB(224, 135, 90)
-local ROW_BROWN = Color3.fromRGB(86, 46, 34)
-local ROW_EDGE = Color3.fromRGB(128, 70, 46) -- dark copper row outline
-local CREAM = Color3.fromRGB(242, 226, 205)
 local TEXT_STROKE = Color3.fromRGB(9, 14, 24)
 
-local ROW = 48 -- touch row / button height in px (>= 44)
 local TOAST_NAMES = {
 	Start = true,
 	EquipDeck = true,
@@ -54,6 +57,8 @@ local TOASTS = {
 	EmptyTeam = "That team slot is empty.",
 	BadTeam = "Unknown team slot",
 	WrongPhase = "Not available right now",
+	WorldLocked = "Clear every Dice Kingdom stage to unlock Frost Peaks.",
+	StageLocked = "Clear the earlier stages first. Infinite mode unlocks after every stage.",
 	BadDeck = "Equip five dice in your Bag to play.",
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
 	FinishStarterRolls = "Finish your starter rolls first.",
@@ -98,6 +103,12 @@ local MENUS = {
 	{ Name = "Daily", Key = "Daily" },
 	{ Name = "Settings", Key = "Settings" },
 	{ Name = "Codes", Key = "Codes" },
+	{ Name = "Profile", Key = "Profile" },
+	{ Name = "Guide", Key = "Guide" },
+	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
+	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
+	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
+	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
 
 local function closeMenus()
@@ -140,45 +151,24 @@ local function toast(text: string)
 	end)
 end
 
-local function clear(body)
-	for _, child in body:GetChildren() do
-		if not child:IsA("UIListLayout") then
-			child:Destroy()
-		end
-	end
-end
-
-local function row(body, order: number, height: number?)
-	local r = panel({
-		Size = UDim2.new(1, -8, 0, height or ROW),
-		LayoutOrder = order,
-		BackgroundColor3 = ROW_BROWN,
-	}, body)
-	r:FindFirstChildOfClass("UIStroke").Color = ROW_EDGE
-	return r
-end
-
-local function text(parent, str: string, size: UDim2, pos: UDim2?, maxSize: number, color: Color3?)
-	return label({
-		Text = str,
-		Size = size,
-		Position = pos or UDim2.new(),
-		TextColor3 = color or WHITE,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, parent, maxSize)
-end
-
-local function skin(frame)
-	frame.BackgroundColor3 = BROWN
-	frame:FindFirstChildOfClass("UIStroke").Color = COPPER
-	return frame
-end
-
 local function outline(lbl)
 	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, lbl)
 end
 
+local tourShown = false -- the first-join Guidebook tour has started this session
+local tourPending = false -- the tour waits for the auto-opened Daily menu to close
+local guideSeen = false -- the Guide menu has been opened this session
+local firstDonePointed = false -- the Guide arrow has pointed back once after the first step was finished
 local function showPanel(name: string?, tab: number?)
+	if name == "Guide" and ui.LobbyHud then
+		guideSeen = true
+		local m = NetClient.LastMeta
+		local first = m and QuestLogic.guideRows(m.Quests)[1]
+		if first and QuestLogic.claimState(first) == "Claim" then
+			firstDonePointed = true -- opened while the first step waits to be claimed: that was the last pointing
+		end
+		ui.LobbyHud:SetGuideArrow(false)
+	end
 	for _, menu in MENUS do -- the menus are their own windows, not placeholder panels: opening one closes the rest
 		if menu.Name == name then
 			for _, other in MENUS do
@@ -187,9 +177,6 @@ local function showPanel(name: string?, tab: number?)
 				end
 			end
 			ui[menu.Key]:Toggle(tab)
-			if ui.RenderTutorial then
-				ui.RenderTutorial(anyMenuOpen())
-			end
 			return
 		end
 	end
@@ -199,113 +186,6 @@ local function showPanel(name: string?, tab: number?)
 		p.Frame.Visible = key == name
 	end
 	ui.Hud.Visible = name == nil
-	if ui.RenderTutorial then
-		ui.RenderTutorial(anyMenuOpen())
-	end
-end
-
--- A panel with a header (title + Close) and a scrolling body.
-local function newPanel(name: string)
-	local frame = skin(panel({
-		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -24, 1, -24),
-		Visible = false,
-	}, ui.Root))
-	make("UISizeConstraint", { MaxSize = Vector2.new(720, 600) }, frame)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 8),
-		PaddingRight = UDim.new(0, 8),
-		PaddingTop = UDim.new(0, 8),
-		PaddingBottom = UDim.new(0, 8),
-	}, frame)
-	outline(
-		label({ Text = name, Size = UDim2.new(1, -110, 0, ROW), TextXAlignment = Enum.TextXAlignment.Left }, frame, 32)
-	)
-	local close = button(
-		{
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.fromOffset(100, ROW),
-			Text = "Close",
-		},
-		frame,
-		CREAM,
-		function()
-			showPanel(nil)
-		end
-	)
-	close.Name = "Close"
-	close.BackgroundColor3 = COPPER
-	close.TextColor3 = WHITE
-	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, close)
-	local body = make("ScrollingFrame", {
-		Name = "Body",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, ROW + 8),
-		Size = UDim2.new(1, 0, 1, -(ROW + 8)),
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = COPPER,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-	}, frame)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, body)
-	ui.Panels[name] = { Frame = frame, Body = body }
-	return body
-end
-
-local function renderProfile(snap)
-	local body = ui.Panels.Profile.Body
-	clear(body)
-	snap = snap or {}
-	local meta = NetClient.LastMeta or {}
-	local lines = {
-		"Gold: " .. tostring(snap.Gold or 0),
-		"XP: " .. tostring(meta.Xp or 0),
-		"Best wave: " .. tostring(snap.BestWave or 0),
-		"Runs played: " .. tostring(snap.RunsPlayed or 0),
-		"Trial cleared: " .. (snap.TrialCleared and "Yes" or "No"),
-	}
-	for i, line in lines do
-		text(row(body, i), line, UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), 26)
-	end
-end
-
-local function renderState(snap)
-	local phase = snap.Phase
-	local active = phase == "Lobby" or phase == "Ended"
-	ui.Root.Visible = active
-	if not active then
-		if lobbyActive then
-			showPanel(nil) -- closes every menu; only on the transition, not every State tick
-		end
-		lobbyActive = false
-		ui.Results:Render(snap)
-		return
-	end
-	lobbyActive = true
-	renderProfile(snap)
-	ui.LobbyHud:SetGold(snap.Gold)
-	ui.Results:Render(snap)
-end
-
-local function renderMeta()
-	local meta = NetClient.LastMeta
-	ui.LobbyHud:SetDeck(meta and meta.Deck)
-	if meta then
-		ui.LobbyHud:SetGems(
-			meta.Gems + (if meta.Tutorial and meta.Tutorial.Stage == "Roll" then meta.Tutorial.Gems else 0)
-		)
-		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
-		ui.LobbyHud:SetRating(meta.Rating)
-	end
-	renderProfile(NetClient.Last)
-	if NetClient.Last then
-		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
-	end
 end
 
 -- The HUD piece reward icons fly into (RewardFx / PurchaseFlow).
@@ -317,63 +197,100 @@ local function fxTarget(kind: string): GuiObject?
 		return hud.GoldLabel.Parent
 	elseif kind == "Gem" then
 		return hud.GemLabel.Parent
+	elseif kind == "Crystal" then
+		return hud.CrystalLabel.Parent
 	elseif kind == "Xp" then
 		return hud.XpBar
 	end
 	return hud.Buttons.Bag
 end
 
-local tutorialCache = {}
--- The real button a tutorial step spotlights (nil when it is not built or must stay unblocked).
-local function tutorialTarget(name: string): any
-	local cached = tutorialCache[name]
-	if cached and cached:IsDescendantOf(game) then
-		return cached
+-- Numbers wait for the reward icons only in a match or while the results window is up; after CONTINUE the phase stays "Ended",
+-- so the hold must follow the window, or a gift given there never shows.
+local holdOn = nil
+local function syncHold()
+	local phase = NetClient.Last and NetClient.Last.Phase
+	local hold = phase ~= nil and phase ~= "Lobby" and (phase ~= "Ended" or ui.Results:IsOpen())
+	if hold ~= holdOn then
+		holdOn = hold
+		ui.LobbyHud:SetHold(hold)
 	end
-	tutorialCache[name] = nil
-	local found
-	if name == "SummonButton" then
-		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
-		found = hud and hud:FindFirstChild("Summon", true)
-	elseif name == "MergePair" then
-		local a, b = BoardView.MergePair()
-		local pa, sa = BoardView.DieRect(a or 0)
-		local pb, sb = BoardView.DieRect(b or 0)
-		if not (pa and sa and pb and sb) then
-			return nil
+end
+
+local function renderState(snap)
+	local phase = snap.Phase
+	local active = phase == "Lobby" or phase == "Ended"
+	ui.Root.Visible = active
+	syncHold()
+	if not active then
+		if lobbyActive then
+			showPanel(nil) -- closes every menu; only on the transition, not every State tick
 		end
-		BoardView.HighlightPair(a, b) -- the dice get an outline; Rects only place the instruction card
-		return { Models = true, Rects = { { Position = pa, Size = sa }, { Position = pb, Size = sb } } }
-	elseif name == "RollReveal" then
-		return ui.Roll.Shell.Bag:FindFirstChild("RollReveal")
-	elseif name == "ResultsContinue" then
-		return if ui.Results:IsOpen() then ui.Results._view._hit else nil
-	elseif name == "SurrenderFlag" or name == "SurrenderOk" then -- the in-match HUD flag, then its confirm button
-		local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
-		found = hud and hud:FindFirstChild(if name == "SurrenderFlag" then "Gear" else "Surrender", true)
-	elseif ui.Results:IsOpen() or ui.Roll.Shell.Bag:FindFirstChild("RollReveal") then
-		return nil -- never dim a summary or the roll reveal
-	elseif name == "RollTile" or name == "PlayTile" then
-		found = ui.LobbyHud.Buttons[string.sub(name, 1, 4)]
-	elseif name == "QuestsTile" then
-		found = ui.LobbyHud.Quests
-	elseif name == "QuestClaim" then -- the CLAIM in the open Quests menu's detail panel (First Steps is the row it starts on)
-		local steps = ui.QuestLog._shell.Bag:FindFirstChild("Row_S1", true)
-		found = steps and ui.QuestLog._shell.Bag:FindFirstChild("Action", true)
-	elseif name == "RollMax" then
-		found = ui.Roll.Shell.Bag:FindFirstChild("RollMax", true)
-	else
-		local bag = ui.Play.Shell.Bag
-		for _, d in bag:GetDescendants() do -- SoloButton: the "Start" buttons are SOLO, CO-OP and the Duel queue
-			local tag = d.Name == "Start" and d:FindFirstChild("Label")
-			if tag and tag.Text == "SOLO" then
-				found = d
-				break
+		lobbyActive = false
+		ui.Results:Render(snap)
+		return
+	end
+	lobbyActive = true
+	ui.LobbyHud:SetGold(snap.Gold)
+	ui.Results:Render(snap)
+end
+
+local dailyShown = false -- the Daily menu auto-opens once per join
+local updateShown = false -- the Update Log auto-opens once per join, only when it has a release the player has not seen
+local dailyPending = false -- the Daily menu waits for the auto-opened Update Log to close
+
+local function renderMeta()
+	local meta = NetClient.LastMeta
+	local levels, traits = {}, {}
+	for _, d in meta and meta.Dice or {} do -- the die's class level, the one the Bag cards show ("Lv. 3")
+		if type(d) == "table" and type(d.Id) == "string" and type(d.Level) == "number" then
+			levels[d.Id] = d.Level
+			traits[d.Id] = d.Trait
+		end
+	end
+	ui.LobbyHud:SetDeck(meta and meta.Deck, levels, traits)
+	if meta then
+		ui.LobbyHud:SetGems(meta.Gems)
+		ui.LobbyHud:SetTraitCrystals(meta.TraitCrystals or 0)
+		ui.LobbyHud:SetGemBonus(meta.GemBonus)
+		local unbought = true
+		for _, p in meta.Purchases or {} do
+			if p.Id == "Starter" and p.Count > 0 then
+				unbought = false
 			end
 		end
+		ui.LobbyHud:SetStarterOffer(unbought)
+		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
+		ui.LobbyHud:SetRating(meta.Rating)
+		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests))
+		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
+		ui.LobbyHud:SetDailyBadge(dailyReady)
+		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog then
+			updateShown = true
+			if (meta.Settings.updateSeen or 0) < UpdateLog.VERSION then -- a release this player has not seen: the log comes before the Daily
+				ui.UpdateLog:Open()
+				SettingsLogic.set("updateSeen", UpdateLog.VERSION) -- saved with the settings: not shown again until the next release
+			end
+		end
+		if dailyReady and not dailyShown and ui.Daily then -- a Daily is waiting: open the menu once per join
+			if ui.UpdateLog and ui.UpdateLog:IsOpen() then
+				dailyPending = true -- opens when the Update Log is closed (watchZones)
+			else
+				dailyShown = true
+				ui.Daily:Open()
+			end
+		end
+		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
+		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
+		ui.LobbyHud:SetGuideArrow(point ~= nil) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
+		if point == "New" and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
+			tourShown = true -- a level-1 account gets the Guidebook tour once per join (its X ends it any time)
+			tourPending = true -- starts once the Daily menu is closed (watchZones)
+		end
 	end
-	tutorialCache[name] = found
-	return found
+	if NetClient.Last then
+		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
+	end
 end
 
 local function build()
@@ -389,7 +306,17 @@ local function build()
 	ui = { Panels = {} }
 	ui.Root =
 		make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, gui)
-	ui.LobbyHud = LobbyHud.build(ui.Root, { open = showPanel, toast = toast })
+	ui.LobbyHud = LobbyHud.build(ui.Root, {
+		open = function(name: string, tab: number?)
+			-- HUD "Items" opens the Bag's Items tab; the Roll menu itself is the station walk-up.
+			if name == "Roll" then
+				showPanel("Bag", 2)
+			else
+				showPanel(name, if name == "Bag" then tab or 1 else tab)
+			end
+		end,
+		toast = toast,
+	})
 	-- Dragging a hotbar die onto another slot swaps them (the server stays the authority; a refusal puts the hotbar back).
 	ui.LobbyHud:OnSwap(function(from: number, to: number)
 		local meta = NetClient.LastMeta
@@ -408,15 +335,62 @@ local function build()
 		end)
 	end)
 	ui.Hud = ui.LobbyHud.Hud
+	RewardFx.Sink = ui.LobbyHud -- gold / gems / XP numbers scroll as the reward icons land
+	LevelUpFx.Cue = function()
+		UiSounds.RewardCue("Collect", "Xp")
+	end
 	-- Sibling of Hud (so Hud.Visible never hides it); Toast lives on the gui and stays above.
-	ui.Bag = Bag.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Bag = Bag.new(ui.Root, {
+		hud = ui.LobbyHud,
+		toast = toast,
+		fly = function(groups)
+			for _, g in groups do
+				g.Target = fxTarget("Bag")
+			end
+			RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+		end,
+	})
 	ui.QuestLog = QuestLog.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Play = Play.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
-	ui.Roll = Roll.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Roll = Roll.new(ui.Root, {
+		hud = ui.LobbyHud,
+		toast = toast,
+		fly = function(groups)
+			for _, g in groups do
+				g.Target = fxTarget("Bag")
+			end
+			RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+		end,
+	})
 	ui.Shop = Shop.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Daily = Daily.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Community = Community.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
+	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })
+	ui.Walkthrough = Walkthrough.new({
+		isOpen = function(name: string): boolean
+			for _, menu in MENUS do
+				if menu.Name == name then
+					return ui[menu.Key]:IsOpen()
+				end
+			end
+			return false
+		end,
+		hudButton = function(name: string): GuiObject?
+			return ui.LobbyHud.Buttons[name]
+		end,
+	})
+	ui.Guide = Guide.new(ui.Root, {
+		hud = ui.LobbyHud,
+		onShow = function(id: string) -- a Guide card was tapped: close the menu and play its steps
+			ui.Guide:Close()
+			ui.Walkthrough:Start(id)
+		end,
+	})
 	ui.Invites = InviteToast.new(gui, {
 		toast = toast,
 		openCoop = function()
@@ -426,10 +400,6 @@ local function build()
 			ui.Play:OpenCoop()
 		end,
 	})
-	ui.RenderTutorial, ui.TutorialGui = TutorialView.new(tutorialTarget, toast)
-
-	newPanel("Profile")
-
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
 	ui.Results = Results.new(ui.Root, {
 		fly = function(groups, origin)
@@ -466,6 +436,133 @@ local function build()
 	outline(ui.Toast)
 end
 
+-- Walk-up triggers: the Roll station's radius opens Roll, stepping into the castle arch (PlayPortal) opens Play.
+-- A trigger re-arms only after the player leaves it (menus never pop open again while standing still).
+local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): the top landing of its stairs (it ends ~18 studs out); the Roll hologram teleports inside it (LobbyBeacons STAND_ROLL)
+local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
+local TRAIT_LEAVE = 11 -- studs around the Trait NPC: inside Lobby.TRAIT_RADIUS opens Trait Reroll; it re-arms past this
+Lobby.TRAIT_RADIUS = 8
+local zoneArmed = { Roll = true, Play = true, Trait = true, Community = true, Board = true }
+local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
+local zoneAcc = 0
+-- Scene lookups cached; re-resolved when the instance is gone from the workspace.
+local zonePois, zoneStation, zoneNpcRoot, zoneFace, zoneRewardsRoot, zoneBoardRoot
+local function alive(inst: Instance?): boolean
+	return inst ~= nil and inst:IsDescendantOf(workspace)
+end
+local function watchZones(dt: number)
+	zoneAcc += dt
+	if zoneAcc < ZONE_STEP then
+		return
+	end
+	zoneAcc %= ZONE_STEP
+	if ui and ui.Results then
+		syncHold()
+	end
+	local phase = NetClient.Last and NetClient.Last.Phase
+	if phase ~= "Lobby" and phase ~= "Ended" then
+		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community, zoneArmed.Board = true, true, true, true, true -- in a match the player is far from every zone
+		return
+	end
+	if dailyPending and not (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
+		dailyPending, dailyShown = false, true
+		if DailyLogic.claimState(NetClient.LastMeta and NetClient.LastMeta.Login) == "Ready" then
+			ui.Daily:Open()
+		end
+	end
+	if tourPending and ui.Walkthrough and not dailyPending and not (ui.Daily and ui.Daily:IsOpen()) then
+		tourPending = false
+		ui.Walkthrough:Start("Tour")
+	end
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if not alive(zonePois) then
+		local lobby = workspace:FindFirstChild("Lobby_v3")
+		zonePois, zoneStation, zoneFace = lobby and lobby:FindFirstChild("Pois"), nil, nil
+	end
+	local pois = zonePois
+	if not (pois and root and ui and ui.Roll) then
+		return
+	end
+	local free = not anyMenuOpen() and not ui.Results:IsOpen()
+	if not alive(zoneStation) then
+		zoneStation = pois:FindFirstChild("RollingStation")
+	end
+	local station = zoneStation
+	if station and station:IsA("Model") then
+		local d = root.Position - station:GetPivot().Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > ROLL_LEAVE then
+			zoneArmed.Roll = true
+		elseif dist <= ROLL_RADIUS and zoneArmed.Roll and free then
+			zoneArmed.Roll = false
+			showPanel("Roll")
+			return
+		end
+	end
+	if not alive(zoneNpcRoot) then
+		local npc = workspace:FindFirstChild("TraitNpc")
+		zoneNpcRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	end
+	local npcRoot = zoneNpcRoot
+	if npcRoot and npcRoot:IsA("BasePart") then
+		local d = root.Position - npcRoot.Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > TRAIT_LEAVE then
+			zoneArmed.Trait = true
+		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Trait and free then
+			zoneArmed.Trait = false
+			Lobby.OpenTrait()
+			return
+		end
+	end
+	if not alive(zoneRewardsRoot) then
+		local npc = workspace:FindFirstChild("RewardsNpc")
+		zoneRewardsRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	end
+	local rewardsRoot = zoneRewardsRoot
+	if rewardsRoot and rewardsRoot:IsA("BasePart") then -- the Rewards NPC's ring: same walk-up rule as the Trait NPC
+		local d = root.Position - rewardsRoot.Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > TRAIT_LEAVE then
+			zoneArmed.Community = true
+		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Community and free then
+			zoneArmed.Community = false
+			Lobby.OpenCommunity()
+			return
+		end
+	end
+	if not alive(zoneBoardRoot) then
+		local npc = workspace:FindFirstChild("LeaderboardNpc")
+		zoneBoardRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	end
+	local boardRoot = zoneBoardRoot
+	if boardRoot and boardRoot:IsA("BasePart") then -- the Leaderboard NPC's ring: same walk-up rule
+		local d = root.Position - boardRoot.Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > TRAIT_LEAVE then
+			zoneArmed.Board = true
+		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Board and free then
+			zoneArmed.Board = false
+			Lobby.OpenBoardRewards()
+			return
+		end
+	end
+	if not alive(zoneFace) then
+		zoneFace = pois:FindFirstChild("PlayPortal_PortalBack", true)
+	end
+	local face = zoneFace
+	if face and face:IsA("BasePart") then
+		local l = face.CFrame:PointToObjectSpace(root.Position)
+		local inside = math.abs(l.X) <= PORTAL_BOX.X and math.abs(l.Y) <= PORTAL_BOX.Y and math.abs(l.Z) <= PORTAL_BOX.Z
+		if not inside then
+			zoneArmed.Play = true
+		elseif zoneArmed.Play and free then
+			zoneArmed.Play = false
+			showPanel("Play")
+		end
+	end
+end
+
 function Lobby.Start()
 	build()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -473,18 +570,8 @@ function Lobby.Start()
 
 	table.insert(connections, NetClient.State:Connect(renderState))
 	table.insert(connections, NetClient.Meta:Connect(renderMeta))
-	local function renderTutorial()
-		ui.RenderTutorial(anyMenuOpen())
-	end
-	table.insert(connections, NetClient.State:Connect(renderTutorial))
-	table.insert(connections, NetClient.Meta:Connect(renderTutorial))
-	for _, menu in MENUS do
-		local shell = ui[menu.Key].Shell
-		if shell and shell.Bag then
-			table.insert(connections, shell.Bag:GetPropertyChangedSignal("Visible"):Connect(renderTutorial))
-		end
-	end
 	table.insert(connections, NetClient.Notice:Connect(toast))
+	table.insert(connections, RunService.Heartbeat:Connect(watchZones))
 	table.insert(
 		connections,
 		NetClient.Rejected:Connect(function(name, code)
@@ -496,7 +583,32 @@ function Lobby.Start()
 
 	renderMeta()
 	renderState(NetClient.Last or { Phase = "Loading" })
-	renderTutorial()
+end
+
+-- True while any lobby menu (or the results screen) is on screen.
+function Lobby.MenuOpen(): boolean
+	return ui ~= nil and (anyMenuOpen() or ui.Results:IsOpen())
+end
+
+-- The Trait NPC's prompt: opens the Trait Reroll menu (lobby only).
+function Lobby.OpenTrait()
+	if ui and lobbyActive and not ui.Trait:IsOpen() then
+		showPanel("Trait")
+	end
+end
+
+-- The Rewards NPC's prompt or ring: opens the group / like reward menu (lobby only).
+function Lobby.OpenCommunity()
+	if ui and lobbyActive and not ui.Community:IsOpen() then
+		showPanel("Community")
+	end
+end
+
+-- The Leaderboard NPC's prompt: opens last season's Top Waves reward menu (lobby only).
+function Lobby.OpenBoardRewards()
+	if ui and lobbyActive and not ui.BoardRewards:IsOpen() then
+		showPanel("BoardRewards")
+	end
 end
 
 function Lobby.Destroy()
@@ -504,10 +616,6 @@ function Lobby.Destroy()
 		connection:Disconnect()
 	end
 	table.clear(connections)
-	table.clear(tutorialCache)
-	if ui and ui.TutorialGui then
-		ui.TutorialGui:Destroy()
-	end
 	if ui and ui.Bag then
 		ui.Bag:Destroy()
 	end
@@ -531,6 +639,14 @@ function Lobby.Destroy()
 	end
 	if ui and ui.Codes then
 		ui.Codes:Destroy()
+	end
+	for _, key in { "Profile", "Guide", "Walkthrough" } do
+		if ui and ui[key] then
+			ui[key]:Destroy()
+		end
+	end
+	if ui and ui.Trait then
+		ui.Trait:Destroy()
 	end
 	if ui and ui.Invites then
 		ui.Invites:Destroy()

@@ -8,6 +8,7 @@
 -- text never drops under 14 real px; under the f floor the stack scrolls. Panels / rows / chip / bar are Chrome (code), art is whole.
 
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
@@ -20,13 +21,12 @@ local RollSprites = require(script.Parent.RollSprites)
 
 local make = UiKit.make
 
-local YELLOW = "#FFF200"
+local HOLD_SECONDS = 1 -- holding a roll button this long starts Auto Roll
 local ROLLING = "ROLLING..."
 local NOTICE =
 	{ -- chip text of a disabled button, longest first: the first that fits the chip at the 14 real px floor is used
 		gems = { "Not enough Gems", "Need Gems", "Gems" },
 		region = { "Not in your region", "Region locked", "N/A" },
-		starter = { "Use ROLL MAX", "ROLL MAX", "N/A" },
 	} -- chip text of a disabled button; the toast carries the full sentence
 -- Row colours sampled from the mockup: { top, bottom, rim }.
 local function rgb(r, g, b)
@@ -72,28 +72,50 @@ local function clear(parent)
 	end
 end
 
+-- Stable string of a plain value (tables by sorted key): the build's redraw gate.
+local function sig(v: any): string
+	if type(v) ~= "table" then
+		return tostring(v)
+	end
+	local keys = {}
+	for k in v do
+		table.insert(keys, k)
+	end
+	table.sort(keys, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
+	local out = {}
+	for _, k in keys do
+		table.insert(out, tostring(k) .. "=" .. sig(v[k]))
+	end
+	return "{" .. table.concat(out, ",") .. "}"
+end
+
 local View = {}
 View.__index = View
 
 -- Layout ----------------------------------------------------------------------------------------------------
 
-local function compute(W: number, H: number, vip: boolean)
+local function compute(W: number, H: number, rows: number) -- rows: offer bars under the buttons (VIP, AUTO)
 	W -= 14 -- inset panel rims and reserve the scrollbar lane
 	local f = math.clamp(H / 507, 0.5, 1)
 	local w = math.clamp(W / 1068, 0.4, 1.3)
 	local L = { W = W, H = H, f = f, w = w }
-	L.tmin = math.max(8, math.ceil(14 / K)) -- design px of the 14 real px text floor
+	local phone = W * K < 700 -- a phone window: the whole menu must show at once, so the floors are a little lower
+	L.tmin = math.max(8, math.ceil((if phone then 11 else 14) / K)) -- design px of the 14 real px text floor (11 on phones)
 	L.gap = round(10 * w)
-	L.pityH = math.max(round(80 * f), math.ceil(44 / K) + 8, 3 * L.tmin + 18)
-	L.btnH = math.max(round(87 * f), math.ceil(44 / K)) -- hit area >= 44 real px
+	L.pityH = math.max(round(80 * f), math.ceil((if phone then 34 else 44) / K) + 8, 3 * L.tmin + 18)
+	L.btnH = math.max(round(87 * f), math.ceil((if phone then 40 else 44) / K)) -- hit area >= 44 real px (40 on phones)
 	L.btnW = math.min(math.max(L.btnH * 3.48, 235 * w), (W - 2 * L.gap) / 3)
 	L.btnGap = round(11 * f)
 	-- the panel never gets shorter than six rows of the 14 real px text under the heading: below that the stack scrolls
 	local panelMin = round(61 * f) + 6 * (L.tmin + 4) + 5 * round(2 * f) + round(12 * f)
-	local stacked = W * K < 530
-	L.vipH = if vip then math.max(round(40 * f), math.ceil(44 / K)) + L.btnGap else 0 -- the VIP offer row under the buttons
+	local stacked = W * K < 380 -- only a very narrow window stacks the two panels; phones keep them side by side
+	local split = if W * K < 700 then 0.52 else 0.64 -- featured panel's share of the width
+	L.rowH = math.max(round(40 * f), math.ceil(44 / K)) + L.btnGap
+	L.vipH = rows * L.rowH -- the VIP / AUTO bars under the buttons
 	L.panelH = math.max(panelMin, H - L.pityH - L.btnH - 2 * L.btnGap - 8 - L.vipH)
-	L.fw = if stacked then W else round(W * 0.64)
+	L.fw = if stacked then W else round(W * split)
 	L.featureH = if stacked then math.max(round(198 * f), 4 * L.tmin + 70) else L.panelH
 	L.rx = if stacked then 0 else L.fw + L.gap
 	L.ry = if stacked then L.featureH + L.btnGap else 0
@@ -141,11 +163,22 @@ local function whole(parent, rec, name: string, cx: number, cy: number, h: numbe
 end
 
 -- Heading: the diamond plate (native aspect) with live text between the diamonds.
+-- Both panel titles share one size: the one the tighter of the two plates allows.
+local function headingSize(L): number
+	local best = math.huge
+	for _, e in { { "FEATURED DICE", L.fw }, { "RARITY CHANCES", L.rw } } do
+		local h = math.min(38.5 * L.f, (e[2] - 18) / aspect(RollSprites.HeaderPlate))
+		best = math.min(best, textSize(L, 36, e[1], h * aspect(RollSprites.HeaderPlate) * 0.7))
+	end
+	return best
+end
+
 local function heading(parent, L, text: string, cx: number, top: number, h: number, z: number)
 	h = math.min(h, (2 * cx - 18) / aspect(RollSprites.HeaderPlate))
 	local pw = h * aspect(RollSprites.HeaderPlate)
 	whole(parent, RollSprites.HeaderPlate, "Plate", cx, top + h / 2, h, z)
-	label(parent, L, { Name = "Title", Text = text, Base = 36, X = cx, Y = top + h / 2, W = pw * 0.7, Z = z + 1 })
+	local size = math.min(headingSize(L), textSize(L, 36, text, pw * 0.7))
+	label(parent, L, { Name = "Title", Text = text, Size = size, X = cx, Y = top + h / 2, W = pw * 0.7, Z = z + 1 })
 end
 
 -- Build -----------------------------------------------------------------------------------------------------
@@ -157,18 +190,20 @@ function View:_drawFeatured(L, z: number)
 		Size = UDim2.fromOffset(Pw, Ph),
 		ZIndex = z,
 	})
-	local plateH = round(42 * f)
+	local plateH = 38.5 * f -- the same plate as RARITY CHANCES
 	local plateTop = round(12 * f)
 	heading(panel, L, if self._rolling then ROLLING else self._featuredTitle, Pw / 2, plateTop, plateH, z + 1)
 	self._timer = nil
 	if self._period and self._featuredTitle == "FEATURED DICE" and not self._rolling then
 		local edge = round(14 * f)
 		local plateW = math.min(plateH, (Pw - 18) / aspect(RollSprites.HeaderPlate)) * aspect(RollSprites.HeaderPlate)
+		local room = (Pw - plateW) / 2 - edge - 6
+		self._timerShort = room < 110 -- a narrow panel (phones) shows just "29:59": "Changes in" would be cut off
 		self._timer = label(panel, L, { -- countdown to the next banner, top left corner, clear of the title plate
 			Name = "BannerTimer",
 			Text = "",
 			Base = 22,
-			Plain = "Changes in 29:59",
+			Plain = if self._timerShort then "29:59" else "Changes in 29:59",
 			AX = 0,
 			X = edge,
 			Y = plateTop + plateH / 2,
@@ -345,35 +380,38 @@ function View:_drawPity(L, z: number, y: number)
 	local barH = math.max(round(17 * f), 8)
 	local barY = H * 0.72
 	local pity = self._pity
-	local _, fill = Chrome.track(panel, {
+	local track, fill = Chrome.track(panel, {
 		Name = "PityBar",
 		Position = UDim2.fromOffset(round(barL), round(barY - barH / 2)),
 		Size = UDim2.fromOffset(round(barW), round(barH)),
 		ZIndex = z + 1,
-	}, GEM_YELLOW)
+	}, if pity then Parts.Tone[pity.Rarity] or GEM_YELLOW else GEM_YELLOW)
 	local frac = if pity then RollLogic.pityFraction(pity.Count, pity.Max) else 0
 	fill.Size = UDim2.fromScale(frac, 1)
 	fill.Visible = frac > 0
-	make("Frame", { -- the mockup's gloss line along the top of the fill
-		Name = "Gloss",
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.55,
-		BorderSizePixel = 0,
-		Position = UDim2.fromScale(0.03, 0.18),
-		Size = UDim2.fromScale(0.94, 0.22),
-		ZIndex = z + 3,
-	}, fill)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, fill.Gloss)
+	if pity and Parts.Tone[pity.Rarity] then -- the fill and rim are the rarity tag's: lighter-to-solid gradient, light rim
+		local tone = Parts.Tone[pity.Rarity]
+		fill.UIGradient.Color = ColorSequence.new(tone:Lerp(Color3.new(1, 1, 1), 0.25), tone)
+		track:FindFirstChildOfClass("UIStroke").Color = tone:Lerp(Color3.new(1, 1, 1), 0.15) -- the Bag card's rim
+		local base = tone:Lerp(Color3.new(0, 0, 0), 0.7) -- and its tinted dark face
+		track.BackgroundColor3 = Color3.new(1, 1, 1)
+		make("UIGradient", {
+			Color = ColorSequence.new(base:Lerp(Color3.new(1, 1, 1), 0.06), base:Lerp(Color3.new(0, 0, 0), 0.25)),
+			Rotation = 90,
+		}, track)
+	end
 	if pity then
-		local color = Parts.RarityColor[pity.Rarity] or Color3.new(1, 1, 1)
-		local plain = `{pity.Rarity} pity`
+		local color = if Parts.Tone[pity.Rarity]
+			then Parts.Tone[pity.Rarity]:Lerp(Color3.new(1, 1, 1), 0.45)
+			else Color3.new(1, 1, 1) -- the tag rim shade: readable on the dark panel
+		local plain = `{pity.Rarity} Pity`
 		local textY = H * 0.33
 		local count = RollLogic.pityText(pity.Count, pity.Max)
 		local countW = math.ceil(Parts.measure(count, math.max(round(28 * f), L.tmin))) + 6
 		label(panel, L, {
 			Name = "PityText",
 			Text = plain,
-			Rich = `<font color="#{color:ToHex()}">{pity.Rarity}</font> pity`,
+			Rich = `<font color="#{color:ToHex()}">{pity.Rarity}</font> Pity`, -- the rarity takes its colour, Pity stays white
 			Plain = plain,
 			Base = 28,
 			AX = 0,
@@ -385,7 +423,7 @@ function View:_drawPity(L, z: number, y: number)
 		label(panel, L, {
 			Name = "Count",
 			Text = count,
-			Rich = `<font color="{YELLOW}">{pity.Count} /</font> {pity.Max}`, -- the count and the slash are yellow
+			Rich = `<font color="#{color:ToHex()}">{pity.Count} /</font> {pity.Max}`, -- the count and the slash take the rarity colour
 			Plain = count,
 			Base = 28,
 			AX = 1,
@@ -420,6 +458,7 @@ function View:_drawButtons(L, z: number, y: number)
 			BackgroundTransparency = 1,
 			ZIndex = z + 1,
 		}, self._canvas)
+		btn:SetAttribute("GuideRollEnabled", on == true)
 		local body =
 			Chrome.panel(btn, { Name = "Body", Size = UDim2.fromScale(1, 1), Radius = 13, Rim = 2, ZIndex = z })
 		body.UIGradient.Color = ColorSequence.new(colors[1], colors[2])
@@ -498,10 +537,92 @@ function View:_drawButtons(L, z: number, y: number)
 			})
 		end
 		btn:SetAttribute("Enabled", on)
+		-- Hold 1 s: the price chip becomes a progress bar and Auto Roll starts with this button; a quick tap rolls once.
+		local held, token = false, 0
+		local function resetChip()
+			token += 1
+			local bar = chip:FindFirstChild("Hold")
+			if bar then
+				bar:Destroy()
+			end
+			for _, c in chip:GetChildren() do
+				if c.Name == "Gem" or c.Name == "Price" then
+					c.Visible = true
+				end
+			end
+		end
+		table.insert(
+			self._connsBuild,
+			btn.InputBegan:Connect(function(input)
+				local t = input.UserInputType
+				if not on or reason or (t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch) then
+					return
+				end
+				held = false
+				resetChip()
+				local mine = token
+				for _, c in chip:GetChildren() do
+					if c.Name == "Gem" or c.Name == "Price" then
+						c.Visible = false
+					end
+				end
+				-- a rarity-tag pill in the button's colours; the full-size fill sits in a growing clip, so it is cut, never squished
+				local track = Chrome.panel(chip, {
+					Name = "Hold",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = colors[4],
+					NoGradient = true,
+					Radius = 999,
+					Rim = 1,
+					ZIndex = z + 2,
+				})
+				local clip = make("Frame", {
+					Size = UDim2.fromOffset(0, round(chipH)),
+					BackgroundTransparency = 1,
+					ClipsDescendants = true,
+					ZIndex = z + 3,
+				}, track)
+				local fill = Chrome.panel(clip, {
+					Size = UDim2.fromOffset(round(chipW), round(chipH)),
+					Radius = 999,
+					Rim = 1,
+					ZIndex = z + 3,
+				})
+				fill.UIGradient.Color = ColorSequence.new(colors[1], colors[2])
+				fill.UIStroke.Enabled = false -- the cut edge would show a stroke; the track keeps the one outline
+				track.UIStroke.Color = colors[3]
+				track.UIStroke.Transparency = 0.2
+				TweenService:Create(
+					clip,
+					TweenInfo.new(HOLD_SECONDS, Enum.EasingStyle.Linear),
+					{ Size = UDim2.fromOffset(round(chipW), round(chipH)) }
+				):Play()
+				task.delay(HOLD_SECONDS, function()
+					if token == mine and btn.Parent then
+						held = true
+						resetChip()
+						if self._onHold then
+							self._onHold(st.Count, isMax)
+						end
+					end
+				end)
+			end)
+		)
+		table.insert(
+			self._connsBuild,
+			btn.InputEnded:Connect(function(input)
+				local t = input.UserInputType
+				if not held and (t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch) then
+					resetChip()
+				end
+			end)
+		)
 		table.insert(
 			self._connsBuild,
 			btn.Activated:Connect(function()
-				if self._onRoll then
+				if held then -- the release that ends a hold is not a tap
+					held = false
+				elseif self._onRoll then
 					self._onRoll(st.Count, isMax)
 				end
 			end)
@@ -552,6 +673,26 @@ function View:_build()
 	if not L or not self._canvas.Parent then
 		return
 	end
+	-- Same inputs as the last draw: keep the built chips (SetX calls with unchanged data are common).
+	local key = sig({
+		K,
+		L.W,
+		L.H,
+		self._pool,
+		self._featuredIds,
+		self._featuredTitle,
+		self._rows,
+		self._pity,
+		self._buttonState,
+		self._vip,
+		self._notice,
+		self._rolling,
+		self._period,
+	})
+	if key == self._builtKey and #self._canvas:GetChildren() > 0 then
+		return
+	end
+	self._builtKey = key
 	for _, c in self._connsBuild do
 		c:Disconnect()
 	end
@@ -580,8 +721,10 @@ function View:_build()
 	local y = L.ry + L.panelH + L.btnGap
 	self:_drawPity(L, z, y)
 	self:_drawButtons(L, z, y + L.pityH + L.btnGap)
+	local by = y + L.pityH + L.btnGap + L.btnH + L.btnGap
 	if self._vip then
-		self:_drawVip(L, z, y + L.pityH + L.btnGap + L.btnH + L.btnGap)
+		self:_drawVip(L, z, by)
+		by += L.rowH
 	end
 	self._scroll.CanvasSize = UDim2.fromOffset(0, math.max(L.H, L.total))
 end
@@ -606,6 +749,7 @@ function View.new(slot)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = slot.ZIndex + 1,
 	}, slot)
+	Chrome.scrollBar(scroll)
 	local canvas = make("Frame", {
 		Name = "Canvas",
 		BackgroundTransparency = 1,
@@ -645,7 +789,7 @@ function View.new(slot)
 				a = a.Parent
 			end
 			K = k
-			local L = compute(w, h, self._vip ~= nil and self._pool == "Standard")
+			local L = compute(w, h, if self._pool == "Standard" and self._vip then 1 else 0)
 			canvas.Size = UDim2.fromOffset(w, math.max(h, L.total))
 			self._L = L
 			self:_build()
@@ -653,19 +797,29 @@ function View.new(slot)
 	end
 	self._rebuild = rebuild
 	table.insert(self._conns, slot:GetPropertyChangedSignal("Size"):Connect(rebuild))
-	local acc = 0
-	table.insert(
-		self._conns,
-		RunService.Heartbeat:Connect(function(dt) -- the banner countdown ticks about once a second
+	rebuild()
+	return self
+end
+
+-- The banner countdown only ticks while the Roll menu is open.
+function View:SetActive(on: boolean)
+	if on then
+		if self._beat then
+			return
+		end
+		local acc = 0
+		self._beat = RunService.Heartbeat:Connect(function(dt) -- about once a second
 			acc += dt
 			if acc >= 0.5 then
 				acc = 0
 				self:_updateTimer()
 			end
 		end)
-	)
-	rebuild()
-	return self
+		self:_updateTimer()
+	elseif self._beat then
+		self._beat:Disconnect()
+		self._beat = nil
+	end
 end
 
 function View:SetPool(pool: string)
@@ -682,7 +836,7 @@ function View:_updateTimer()
 	local timer, period = self._timer, self._period
 	if timer and timer.Parent and period then
 		local left = math.ceil(period - workspace:GetServerTimeNow() % period)
-		timer.Text = string.format("Changes in %d:%02d", left // 60, left % 60)
+		timer.Text = string.format(if self._timerShort then "%d:%02d" else "Changes in %d:%02d", left // 60, left % 60)
 	end
 end
 
@@ -712,6 +866,10 @@ end
 function View:SetVip(offer)
 	self._vip = offer
 	self._rebuild()
+end
+
+function View:OnHold(cb)
+	self._onHold = cb
 end
 
 function View:OnVip(cb)
@@ -745,6 +903,7 @@ function View:OnInfo(cb)
 end
 
 function View:Destroy()
+	self:SetActive(false)
 	for _, c in self._conns do
 		c:Disconnect()
 	end

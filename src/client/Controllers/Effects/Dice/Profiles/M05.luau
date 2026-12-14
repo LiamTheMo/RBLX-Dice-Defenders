@@ -13,6 +13,7 @@ local M05 = {}
 local MOSS, MOSS2, DEEP = "#2F5D2A", "#3F7A36", "#1C3A19"
 local LIME, PALE = "#9BFF2E", "#D2FF93"
 local BRASS, GOLD, DBRASS = "#B8742A", "#E3A64B", "#7B4A1B"
+local TIE = "#8A3A1E" -- the sack's red-brown tie (sheet)
 local GLOWR = { LIME, LIME, MOSS } -- soft glow: ends moss so it reads on bright ground
 local FLASHR = { "#C4FF6E", LIME, MOSS2 }
 local PORTAL = { LIME, MOSS2, MOSS }
@@ -25,6 +26,24 @@ M05.schema = 2
 M05.id = "M05"
 M05.name = "Marauder"
 M05.palette = { hot = LIME, mid = BRASS, cool = MOSS }
+
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when it is set.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
 
 local function em(
 	id: string,
@@ -144,6 +163,9 @@ local function flat(id: string, tex: string, tier: string, at: number, dur: numb
 	for k, v in o or {} do
 		t[k] = v
 	end
+	if t.facing then -- camera-facing ring (flat reads edge-on from the board camera)
+		t.upright, t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil, nil
+	end
 	return em(id, "RING", tex, tier, at, dur, s, RINGR, "outCubic", "linearOut", t)
 end
 
@@ -214,7 +236,19 @@ local function portal(id: string, role: string, tier: string, at: number, dur: n
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, role, "Spiral", tier, at, dur, s, PORTAL, "outCubic", "linearOut", t)
+	return em(
+		id,
+		role,
+		if role == "GLOW" then "Spiral" else "M05_Portal2",
+		tier,
+		at,
+		dur,
+		s,
+		PORTAL,
+		"outCubic",
+		"linearOut",
+		t
+	)
 end
 
 -- Vertical streak (the lane slit): orient VelocityParallel + emit Top stands the sprite up.
@@ -269,7 +303,7 @@ local function hit(sfx: string, p: { [string]: any }): { [string]: any }
 					neon = true,
 				}
 			),
-			coins("hit_coins" .. sfx, "low", 0, p.cl, p.nc, 0.55, p.cs),
+			coins("hit_coins" .. sfx, "low", 0, p.cl, p.nc, 0.8, p.cs),
 			glow("hit_glow" .. sfx, "full", 20, p.gl, p.glow, GLOWR, { att_offset = { 0, 0.8, 0 } }),
 			flat(
 				"hit_ring" .. sfx,
@@ -278,20 +312,39 @@ local function hit(sfx: string, p: { [string]: any }): { [string]: any }
 				40,
 				p.rg,
 				p.ring,
-				{ lifetime = p.rg / 1000, size_start = 0.5 }
+				{ lifetime = p.rg / 1000, size_start = 0.5, facing = true }
 			),
-			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 280, 1.0, SMOKE, "outCubic", "linearOut", {
+			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 280, 3.5, SMOKE, "outCubic", "linearOut", {
 				count = p.ns,
 				lifetime = 0.28,
-				size_start = 0.5,
+				size_start = 1.4,
 				speed_range = { 0.5, 1.5 },
 				spread = 120,
 				att_offset = { 0, 0.8, 0 },
-				alpha_keys = { { 0, 0.5 }, { 0.6, 0.65 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.25 }, { 1, 1 } },
 				neon = false,
 			}),
 		},
 	}
+end
+
+-- discrete painted gold coins (FxTex_M05_Coin), never the round blobs the hit coins use
+local function flightCoins(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	n: number,
+	sz: number,
+	speed: { number },
+	o: { [string]: any }
+)
+	local l = coins(id, tier, at, dur, n, sz, speed, o)
+	l.texture = "FxTex_M05_Coin"
+	l.colors = { "#F8F4EE", "#F8F4EE", "#F8F4EE" }
+	l.rot = { 0, 360 }
+	l.rot_speed = { -300, 300 }
+	return l
 end
 
 M05.beats = {
@@ -303,10 +356,10 @@ M05.beats = {
 			light("idle_light", 0, 4000, 5.0, 0.4, LIME, "pulse"),
 			portal("idle_portal_swirl", "CORE", "low", 0, 4000, 1.2, {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2.0,
 				size_keys = { { 0, 1.0 }, { 0.5, 1.2 }, { 1, 1.0 } },
-				rot_speed = { 100, 140 },
+				rot_speed = { 40, 60 },
 				alpha_keys = SOFT(0.5, 0.35, 0.6),
 			}),
 			em(
@@ -322,8 +375,8 @@ M05.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 4,
-					lifetime = 0.8,
+					rate = 2,
+					lifetime = 1.5,
 					speed_range = { 1.5, 3 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -345,8 +398,8 @@ M05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 1.5,
-					lifetime = 0.6,
+					rate = 1,
+					lifetime = 1.2,
 					speed_range = { 0.3, 1 },
 					spread = 180,
 					rot = { 8, 52 },
@@ -373,7 +426,7 @@ M05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
+					count = 4,
 					lifetime = 0.12,
 					speed_range = { 4, 8 },
 					shape = "Disc",
@@ -400,30 +453,40 @@ M05.beats = {
 		layers = {
 			-- R17: round HardGlow blob with a squash wobble reads as a lumpy sack, not a crisp crate; count 1 at t=0 (R19)
 			-- sack: bright gold body (contrast vs the dark board), opaque almost to the end of its life
-			em("flight_sack", "CORE", "HardGlow", "low", 0, 300, 1.7, { GOLD, GOLD, BRASS }, "snap", "linearOut", {
+			em(
+				"flight_sack",
+				"SPARKS",
+				"M05_Sack",
+				"low",
+				0,
+				300,
+				1.6,
+				{ "#F8F4EE", "#F8F4EE", "#F8F4EE" },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 4, -- r13b: one sack for the whole flight (rate 25 x 0.2 s stacked rotated copies = the doubled outline)
+					lifetime = 0.3,
+					locked_to_part = true,
+					size_start = 1.6,
+					rot = { 0, 0 },
+					rot_speed = { 0, 0 },
+					squash = 0,
+					alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 0.6 } },
+					neon = false,
+				}
+			),
+			-- travelScale anchor: the only non-SPARKS layer, near-invisible, sets the projectile scale (1.3 key -> ~1x)
+			em("flight_anchor", "CORE", "HardGlow", "full", 0, 300, 1.3, { TIE, TIE, DBRASS }, "snap", "linearOut", {
 				count = 1,
-				rate = 40,
-				lifetime = 0.2,
+				rate = 10,
+				lifetime = 0.3,
 				locked_to_part = true,
-				size_start = 1.6,
-				rot = { 0, 360 },
-				rot_speed = { 300, 600 },
-				squash_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 0.05 } },
-				alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 0.6 } },
+				size_start = 1.3,
+				squash = 0,
+				alpha_keys = { { 0, 0.97 }, { 1, 0.97 } },
 				neon = false,
-			}),
-			-- lime outline one step bigger than the sack: gold vs lime separates the sack from the board
-			em("flight_rim", "CORE", "HardGlow", "full", 0, 300, 2.3, { LIME, LIME, MOSS2 }, "snap", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.2,
-				locked_to_part = true,
-				size_start = 2.2,
-				rot = { 0, 360 },
-				rot_speed = { -400, -200 },
-				squash_keys = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.35 }, { 0.8, 0.45 }, { 1, 1 } },
-				neon = true,
 			}),
 			em(
 				"flight_stitch",
@@ -432,13 +495,14 @@ M05.beats = {
 				"full",
 				0,
 				300,
-				0.7,
-				{ PALE, LIME, MOSS2 },
+				1.0,
+				{ LIME, LIME, MOSS2 },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 16,
-					lifetime = 0.15,
+					count = 2,
+					rate = 20,
+					lifetime = 0.3,
 					locked_to_part = true,
 					spread = 180,
 					speed_range = { 1, 2 },
@@ -447,47 +511,53 @@ M05.beats = {
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
 				}
 			),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.4, GLOWR, "easeOut", "linear", {
-				rate = 24,
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 4.6, GLOWR, "easeOut", "linear", {
+				count = 1,
+				rate = 10,
 				lifetime = 0.3,
-				size_start = 2.0,
+				size_start = 3.2,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.3, 0.45, 1),
-				neon = true,
+				alpha_keys = SOFT(0.15, 0.3, 1),
+				neon = false,
 			}),
-			coins("flight_coins", "low", 0, 300, 4, 1.2, { 2, 6 }, {
-				rate = 90,
-				lifetime = 0.4,
+			-- locked: the coin cluster rides the part and fans out behind it; world-space coins over the 0.3 s window left 2-3 dots.
+			-- burst 10 + rate 40 x 0.5 s: live est ~30
+			flightCoins("flight_coins", "low", 0, 300, 6, 0.35, { 8, 14 }, {
+				rate = 10,
+				lifetime = 0.9, -- r13f
 				colors = { GOLD, GOLD, BRASS },
 				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.8 } },
-				spread = 50,
+				spread = 90,
 				emit_dir = "Back",
-				accel = { 0, -10, 0 },
-				drag = 1,
-				att_offset = { 0, 0, 0 },
+				locked_to_part = true,
+				accel = { 0, -40, 0 },
+				drag = 0,
+				att_offset = { 0, 0, 1.4 },
 			}),
 			em(
 				"flight_trail",
-				"TRAIL",
-				"Streak",
+				"SPARKS",
+				"StreakRev",
 				"full",
 				0,
 				300,
-				2.4,
-				{ LIME, MOSS2, MOSS },
+				2.2,
+				{ LIME, LIME, MOSS2 },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 40,
-					lifetime = 0.3,
+					count = 1,
+					rate = 25,
+					lifetime = 0.4,
 					speed_range = { 1, 3 },
 					spread = 4,
-					squash = -0.5,
+					squash = -0.3,
 					orient = "VelocityParallel",
 					aim = true,
-					emit_dir = "Back",
-					alpha_keys = { { 0, 0.5 }, { 1, 1 } }, -- dimmer: the coins win
-					neon = true,
+					att_offset = { 0, 0, 2.3 },
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+					neon = false,
 				}
 			),
 		},
@@ -496,47 +566,47 @@ M05.beats = {
 		normal = hit("", {
 			dur = 400,
 			fl = 90,
-			flash = 1.2,
-			nb = 5,
-			core = 1.45,
+			flash = 3.8,
+			nb = 3,
+			core = 4.6,
 			gl = 300,
-			glow = 2.6,
+			glow = 3.0,
 			nc = 8,
 			cl = 320,
 			cs = { 8, 15 },
 			rg = 220,
-			ring = 1.6,
-			ns = 2,
+			ring = 3.2,
+			ns = 1,
 		}),
 		heavy = hit("_heavy", {
 			dur = 450,
 			fl = 100,
-			flash = 1.8,
-			nb = 7,
-			core = 2.05,
+			flash = 2.4,
+			nb = 4,
+			core = 3.4,
 			gl = 320,
 			glow = 3.2,
-			nc = 12,
+			nc = 7,
 			cl = 340,
 			cs = { 7, 13 },
 			rg = 340,
-			ring = 2.6,
-			ns = 3,
+			ring = 4.0,
+			ns = 2,
 		}),
 		boss = hit("_boss", {
 			dur = 650,
 			fl = 110,
-			flash = 2.4,
-			nb = 9,
-			core = 2.75,
+			flash = 3.0,
+			nb = 5,
+			core = 4.4,
 			gl = 400,
 			glow = 4.0,
-			nc = 16,
+			nc = 9,
 			cl = 420,
 			cs = { 6, 11 },
 			rg = 420,
-			ring = 3.6,
-			ns = 3,
+			ring = 5.0,
+			ns = 2,
 		}),
 	},
 	-- Abilities (merge of two Marauders; wired from the Mr marker, see emitter_build.md). Duel = [1]-[4], Co-op = [5].
@@ -548,8 +618,8 @@ M05.beats = {
 			dur_ms = 400,
 			layers = {
 				em("send", "SPARKS", "HardGlow", "low", 0, 400, 0.5, { LIME, GOLD, BRASS }, "linearOut", "linearOut", {
-					rate = 60,
-					lifetime = 0.25,
+					rate = 30,
+					lifetime = 0.3,
 					speed_range = { 16, 22 },
 					emit_dir = "Front",
 					spread = 6,
@@ -571,8 +641,8 @@ M05.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 30,
-						lifetime = 0.2,
+						rate = 12,
+						lifetime = 0.3,
 						speed_range = { 1, 3 },
 						spread = 180,
 						rot = { 8, 52 },
@@ -590,29 +660,19 @@ M05.beats = {
 			name = "raid_portal",
 			dur_ms = 1450,
 			layers = {
-				em("rim", "RING", "RingThick", "low", 0, 1450, 3.0, RINGR, "backOut", "linearOut", {
-					rate = 4,
-					lifetime = 1.0,
-					size_keys = { { 0, 0.6 }, { 0.2, 3.0 }, { 0.4, 2.8 }, { 1, 2.6 } },
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.3 }, { 1, 0.7 } },
-					att_offset = { 0, 2.3, 0 },
-					rot = { 12, 80 },
-					rot_speed = { -30, 30 },
-					neon = true,
-				}),
 				portal("swirl", "CORE", "low", 0, 1450, 3.0, {
 					count = 1,
-					rate = 4,
-					lifetime = 1.0,
+					rate = 1,
+					lifetime = 1.45,
 					size_keys = { { 0, 2.2 }, { 0.3, 3.0 }, { 1, 2.8 } },
-					rot_speed = { 220, 260 },
+					rot_speed = { 60, 80 },
 					alpha_keys = SOFT(0.35, 0.4, 0.7),
 					att_offset = { 0, 2.3, 0 },
 				}),
 				flash("flash", "full", 0, 120, 5.0, { att_offset = { 0, 2.3, 0 } }),
-				claws("hands", "full", 50, 1350, 1, 1.5, {
-					rate = 6,
-					lifetime = 0.5,
+				claws("hands", "full", 50, 1350, 3, 2.2, {
+					rate = 3,
+					lifetime = 0.8,
 					att_offset = { 0, 2.3, 0 },
 				}),
 				em(
@@ -627,8 +687,8 @@ M05.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 20,
-						lifetime = 0.5,
+						rate = 8,
+						lifetime = 0.7,
 						speed_range = { 1, 3 },
 						spread = 40,
 						emit_dir = "Bottom",
@@ -639,8 +699,8 @@ M05.beats = {
 					}
 				),
 				em("smoke", "SMOKE-DUST", "Smoke2", "full", 0, 1450, 1.0, SMOKE, "outCubic", "linearOut", {
-					rate = 10,
-					lifetime = 0.3,
+					rate = 4,
+					lifetime = 0.75,
 					size_start = 0.5,
 					speed_range = { 0.5, 1.5 },
 					spread = 120,
@@ -673,7 +733,7 @@ M05.beats = {
 			dur_ms = 250,
 			layers = {
 				glow("pour_burst", "low", 0, 250, 3.2, { LIME, GOLD, MOSS2 }, { att_offset = { 0, 1.4, 0 } }),
-				coins("pour_dots", "low", 0, 250, 8, 0.45, { 6, 12 }, { lifetime = 0.25, att_offset = { 0, 1.4, 0 } }),
+				coins("pour_dots", "low", 0, 250, 4, 0.45, { 6, 12 }, { lifetime = 0.25, att_offset = { 0, 1.4, 0 } }),
 				em(
 					"pour_comet",
 					"TRAIL",
@@ -686,7 +746,7 @@ M05.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 2,
+						count = 1,
 						lifetime = 0.25,
 						speed_range = { 6, 12 },
 						spread = 50,
@@ -704,14 +764,6 @@ M05.beats = {
 			name = "raid_close",
 			dur_ms = 550,
 			layers = {
-				em("rim_close", "RING", "RingThick", "low", 0, 350, 3.0, RINGR, "easeIn", "linearOut", {
-					count = 1,
-					lifetime = 0.35,
-					size_keys = { { 0, 3.0 }, { 0.6, 1.6 }, { 1, 0.4 } },
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
-					att_offset = { 0, 2.3, 0 },
-					neon = true,
-				}),
 				portal("close_swirl", "CORE", "low", 0, 350, 3.0, {
 					lifetime = 0.35,
 					size_keys = { { 0, 3.0 }, { 0.6, 1.5 }, { 1, 0.3 } },
@@ -725,10 +777,10 @@ M05.beats = {
 					size_keys = { { 0, 2.4 }, { 0.6, 1.2 }, { 1, 0.3 } },
 					att_offset = { 0, 1.7, 0 },
 				}),
-				em("puff", "SMOKE-DUST", "Smoke2", "full", 150, 400, 1.0, SMOKE, "outCubic", "linearOut", {
-					count = 4,
-					lifetime = 0.3,
-					size_start = 0.5,
+				em("puff", "SMOKE-DUST", "Smoke2", "full", 0, 550, 4.0, SMOKE, "outCubic", "linearOut", {
+					count = 3,
+					lifetime = 0.5,
+					size_keys = { { 0, 4.0 }, { 1, 0.4 } },
 					speed_range = { 0.5, 1.5 },
 					spread = 120,
 					att_offset = { 0, 1.8, 0 },
@@ -749,7 +801,7 @@ M05.beats = {
 					alpha_keys = SOFT(0.3, 0.4, 1),
 					lifetime = 0.3,
 				}),
-				coins("lift", "low", 0, 300, 12, 0.5, { 2, 3 }, {
+				coins("lift", "low", 0, 300, 7, 0.5, { 2, 3 }, {
 					shape = "Disc",
 					shape_style = "Surface",
 					emit_dir = "Top",
@@ -757,9 +809,9 @@ M05.beats = {
 					accel = { 0, 2, 0 },
 					att_offset = { 0, 1.2, 0 },
 				}),
-				coins("coin_stream", "low", 300, 800, 4, 0.9, { 14, 20 }, {
-					rate = 90,
-					lifetime = 0.45,
+				coins("coin_stream", "low", 300, 800, 2, 0.9, { 14, 20 }, {
+					rate = 40,
+					lifetime = 0.6,
 					colors = { GOLD, GOLD, BRASS },
 					alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
 					neon = true,
@@ -782,8 +834,8 @@ M05.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 20,
-						lifetime = 0.3,
+						rate = 10,
+						lifetime = 0.45,
 						speed_range = { 10, 16 },
 						emit_dir = "Top",
 						spread = 14,
@@ -805,8 +857,8 @@ M05.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 40,
-						lifetime = 0.2,
+						rate = 16,
+						lifetime = 0.35,
 						speed_range = { 8, 14 },
 						emit_dir = "Top",
 						spread = 16,
@@ -814,6 +866,7 @@ M05.beats = {
 						alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
 					}
 				),
+				tx("mp_label", 500, 1000, "+MP", GOLD, "die", 1.4),
 				light("loot_light", 0, 500, 5, 1.6, GOLD, "linearOut"),
 			},
 		},
@@ -848,9 +901,9 @@ M05.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 6,
-						rate = 20,
-						lifetime = 0.4,
+						count = 3,
+						rate = 8,
+						lifetime = 0.5,
 						speed_range = { 4, 9 },
 						spread = 70,
 						emit_dir = "Top",
@@ -861,8 +914,8 @@ M05.beats = {
 					}
 				),
 				em("recv_puff", "SMOKE-DUST", "Smoke2", "full", 400, 400, 1.2, SMOKE, "outCubic", "linearOut", {
-					count = 3,
-					rate = 8,
+					count = 2,
+					rate = 4,
 					lifetime = 0.4,
 					size_start = 0.6,
 					speed_range = { 0.5, 1.5 },
@@ -885,7 +938,7 @@ M05.beats = {
 			portal("md_portal_open", "CORE", "low", 0, 1400, 2.6, {
 				lifetime = 1.4,
 				size_keys = { { 0, 0.4 }, { 0.25, 2.6 }, { 0.35, 2.5 }, { 0.7, 2.5 }, { 1, 0.3 } },
-				rot_speed = { 280, 320 },
+				rot_speed = { 80, 100 },
 				alpha_keys = { { 0, 0.45 }, { 0.25, 0.25 }, { 0.8, 0.3 }, { 1, 0.85 } },
 				att_offset = { 0, 2.0, 0 },
 			}),
@@ -901,7 +954,7 @@ M05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 8,
+					count = 4,
 					lifetime = 0.7,
 					speed_range = { 10, 20 },
 					spread = 180,
@@ -915,13 +968,13 @@ M05.beats = {
 					neon = false,
 				}
 			),
-			coins("md_coins", "full", 350, 900, 10, 0.55, { 10, 20 }, {
+			coins("md_coins", "full", 350, 900, 5, 0.55, { 10, 20 }, {
 				lifetime = 0.7,
 				accel = { 0, -16, 0 },
 				drag = 1,
 				att_offset = { 0, 2.0, 0 },
 			}),
-			claws("md_hand_reach", "full", 350, 350, 4, 1.6, { att_offset = { 0, 2.0, 0 } }),
+			claws("md_hand_reach", "full", 350, 350, 3, 1.6, { att_offset = { 0, 2.0, 0 } }),
 			light("mb_light", 0, 650, 6, 3.0, LIME, "pulse"),
 			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.1, 0.25 }, { LIME }, "pulse", "pulse"),
 		},
@@ -936,8 +989,8 @@ M05.beats = {
 				alpha_keys = SOFT(0.2, 0.35, 1),
 				att_offset = { 0, 1.4, 0 },
 			}),
-			coins("coins", "low", 80, 370, 8, 0.5, { 4, 8 }, { lifetime = 0.37, att_offset = { 0, 1.4, 0 } }),
-			claws("summon_hands", "full", 100, 300, 3, 1.5, { att_offset = { 0, 1.4, 0 } }),
+			coins("coins", "low", 80, 370, 4, 0.5, { 4, 8 }, { lifetime = 0.37, att_offset = { 0, 1.4, 0 } }),
+			claws("summon_hands", "full", 100, 300, 2, 1.5, { att_offset = { 0, 1.4, 0 } }),
 			em(
 				"sparkle",
 				"SPARKS",
@@ -950,7 +1003,7 @@ M05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 8,
+					count = 4,
 					lifetime = 0.3,
 					speed_range = { 6, 12 },
 					spread = 180,

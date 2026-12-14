@@ -1,13 +1,12 @@
 local Players = game:GetService("Players")
 local NetClient = require(script.Parent.NetClient)
+local Chrome = require(script.Parent.Bag.Chrome)
+local Kit = require(script.Parent.AdminKit)
+local UiKit = require(script.Parent.UiKit)
 
 local AdminPanel = {}
-local INK = Color3.fromRGB(231, 237, 249)
-local MUTED = Color3.fromRGB(166, 182, 208)
-local SURFACE = Color3.fromRGB(32, 44, 66)
-local ACCENT = Color3.fromRGB(50, 101, 166)
-local DANGER = Color3.fromRGB(148, 48, 66)
-local KINDS = { "Gold", "Gems", "Xp", "MP", "Dice", "Items", "Cosmetics", "Passes" }
+local KINDS = { "Gold", "Gems", "TraitCrystals", "Xp", "MP", "Dice", "Items", "Cosmetics", "Passes" }
+local LABELS = { Xp = "XP", TraitCrystals = "Crystals" }
 local BY_ID = { Dice = true, Items = true, Cosmetics = true, Passes = true }
 local ONE_ONLY = { Cosmetics = true, Passes = true } -- no amount: a single grant or removal
 local MESSAGES = {
@@ -27,80 +26,8 @@ local MESSAGES = {
 	UnknownItem = "No catalog entry matches that ID.",
 }
 
-local function make(className, parent, props)
-	local instance = Instance.new(className)
-	for key, value in props do
-		instance[key] = value
-	end
-	instance.Parent = parent
-	return instance
-end
-
-local function round(instance, radius)
-	make("UICorner", instance, { CornerRadius = UDim.new(0, radius) })
-end
-
-local function button(parent, text, size, color)
-	local control = make("TextButton", parent, {
-		Size = size,
-		Text = text,
-		TextColor3 = INK,
-		TextSize = 15,
-		Font = Enum.Font.GothamMedium,
-		BackgroundColor3 = color or SURFACE,
-		BorderSizePixel = 0,
-	})
-	round(control, 8)
-	return control
-end
-
-local function field(parent, hint, size)
-	local box = make("TextBox", parent, {
-		Size = size,
-		Text = "",
-		PlaceholderText = hint,
-		TextColor3 = INK,
-		PlaceholderColor3 = MUTED,
-		BackgroundColor3 = SURFACE,
-		BorderSizePixel = 0,
-		TextSize = 15,
-		ClearTextOnFocus = false,
-		Font = Enum.Font.Gotham,
-	})
-	round(box, 8)
-	return box
-end
-
-local function stack(parent, direction)
-	return make("UIListLayout", parent, {
-		FillDirection = direction or Enum.FillDirection.Vertical,
-		Padding = UDim.new(0, 6),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	})
-end
-
-local function row(parent, height, order)
-	local frame = make("Frame", parent, {
-		Size = UDim2.new(1, -2, 0, height),
-		LayoutOrder = order,
-		BackgroundTransparency = 1,
-	})
-	stack(frame, Enum.FillDirection.Horizontal)
-	return frame
-end
-
-local function header(parent, text, order)
-	make("TextLabel", parent, {
-		Size = UDim2.new(1, -8, 0, 24),
-		LayoutOrder = order,
-		BackgroundTransparency = 1,
-		Text = text,
-		TextColor3 = INK,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 17,
-		Font = Enum.Font.GothamBold,
-	})
-end
+local make, button, field, row, stack, C = Kit.make, Kit.button, Kit.field, Kit.row, Kit.stack, Kit.C
+local TABS = { "Player", "Everyone", "Testing" }
 
 local function mount(player)
 	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
@@ -108,56 +35,102 @@ local function mount(player)
 		ResetOnSpawn = false,
 		DisplayOrder = 60,
 	})
-	local launch = button(gui, "Admin", UDim2.fromOffset(94, 40), ACCENT)
+	local launch = button(gui, "ADMIN", UDim2.fromOffset(100, 42), Color3.fromRGB(240, 170, 30))
 	launch.AnchorPoint = Vector2.one
 	launch.Position = UDim2.new(1, -16, 1, -16)
-	local panel = make("Frame", gui, {
+	local window = make("Frame", gui, {
 		AnchorPoint = Vector2.one,
-		Position = UDim2.new(1, -16, 1, -64),
-		Size = UDim2.new(1, -32, 1, -78),
-		BackgroundColor3 = Color3.fromRGB(18, 26, 43),
-		BorderSizePixel = 0,
+		Position = UDim2.new(1, -16, 1, -66),
+		Size = UDim2.new(1, -32, 1, -82),
+		BackgroundTransparency = 1,
 		Visible = false,
 	})
-	round(panel, 14)
-	make("UISizeConstraint", panel, { MaxSize = Vector2.new(426, 570) })
-	make("UIStroke", panel, { Color = Color3.fromRGB(64, 85, 123), Transparency = 0.25 })
-	make("TextLabel", panel, {
-		Text = "Player admin",
-		Position = UDim2.fromOffset(16, 8),
-		Size = UDim2.new(1, -68, 0, 38),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Font = Enum.Font.GothamBold,
-		TextSize = 21,
-		TextColor3 = INK,
+	make("UISizeConstraint", window, { MaxSize = Vector2.new(470, 640) })
+	local fill = Chrome.window(window, 1)
+	local title = make("TextLabel", fill, {
+		Text = "ADMIN",
+		Position = UDim2.fromOffset(0, 6),
+		Size = UDim2.new(1, 0, 0, 40),
+		Font = Enum.Font.FredokaOne,
+		TextSize = 30,
+		TextColor3 = UiKit.WHITE,
 		BackgroundTransparency = 1,
 	})
-	local close = button(panel, "×", UDim2.fromOffset(34, 32))
+	make(
+		"UIStroke",
+		title,
+		{ Color = Color3.fromRGB(9, 14, 24), Thickness = 3, LineJoinMode = Enum.LineJoinMode.Round }
+	)
+	local close = button(fill, "X", UDim2.fromOffset(38, 34), C.DANGER)
 	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -12, 0, 11)
-	local content = make("ScrollingFrame", panel, {
-		Position = UDim2.fromOffset(14, 52),
-		Size = UDim2.new(1, -28, 1, -65),
+	close.Position = UDim2.new(1, -10, 0, 9)
+	local tabBar = row(fill, 38, 0)
+	tabBar.Position = UDim2.fromOffset(10, 52)
+	tabBar.Size = UDim2.new(1, -20, 0, 38)
+	local status = Kit.note(fill, "", 0)
+	status.Position = UDim2.fromOffset(12, 96)
+	status.Size = UDim2.new(1, -24, 0, 34)
+	status.AutomaticSize = Enum.AutomaticSize.None
+	status.ClipsDescendants = true
+	local scroll = make("ScrollingFrame", fill, {
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = 4,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 	})
-	stack(content)
-	header(content, "Player", 0)
-	local targetRow = row(content, 40, 1)
-	local target = field(targetRow, "Roblox user ID", UDim2.new(0.63, -6, 1, 0))
-	local online = button(targetRow, "In this server", UDim2.fromScale(0.37, 1))
-	local onlineList = row(content, 0, 2)
-	onlineList:FindFirstChildOfClass("UIListLayout"):Destroy()
-	onlineList.Visible = false
+	make("UIPadding", scroll, { PaddingRight = UDim.new(0, 16) })
+	Chrome.scrollBar(scroll)
+	local pages, tabButtons = {}, {}
+	for _, name in TABS do
+		local page = make("Frame", scroll, {
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Visible = false,
+		})
+		stack(page)
+		pages[name] = page
+	end
+	-- Only the Player tab shows the status line (its edits report there); the others use their card's own note.
+	local function showTab(name)
+		for tab, page in pages do
+			page.Visible = tab == name
+			tabButtons[tab].BackgroundColor3 = if tab == name then C.ACCENT else C.SURFACE
+		end
+		status.Visible = name == "Player"
+		local top = if status.Visible then 134 else 98
+		scroll.Position = UDim2.fromOffset(10, top)
+		scroll.Size = UDim2.new(1, -20, 1, -top - 10)
+		scroll.CanvasPosition = Vector2.zero
+	end
+	for i, name in TABS do
+		tabButtons[name] = button(tabBar, name:upper(), UDim2.new(1 / 3, -4, 1, 0))
+		tabButtons[name].LayoutOrder = i
+		tabButtons[name].Activated:Connect(function()
+			showTab(name)
+		end)
+	end
+
+	-- Player tab: who, what to edit, and the destructive actions.
+	local playerPage = pages.Player
+	local who = Kit.card(playerPage, 1, "Player")
+	local targetRow = row(who, 40, 1)
+	local target = field(targetRow, "Roblox user ID", UDim2.new(0.6, -3, 1, 0))
+	local online = button(targetRow, "In this server", UDim2.new(0.4, -3, 1, 0))
+	local onlineList = make("Frame", who, {
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 2,
+		BackgroundTransparency = 1,
+		Visible = false,
+	})
 	stack(onlineList)
 
-	local kindFrame = make("Frame", content, {
-		Size = UDim2.new(1, -6, 0, 72),
-		LayoutOrder = 5,
+	local edit = Kit.card(playerPage, 2, "Edit inventory")
+	local kindFrame = make("Frame", edit, {
+		Size = UDim2.new(1, 0, 0, 106),
+		LayoutOrder = 1,
 		BackgroundTransparency = 1,
 	})
 	make("UIGridLayout", kindFrame, {
@@ -165,15 +138,13 @@ local function mount(player)
 		CellPadding = UDim2.fromOffset(5, 5),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
-	header(content, "Edit inventory", 4)
-	local editRow = row(content, 40, 6)
+	local editRow = row(edit, 40, 2)
 	local item = field(editRow, "Catalog ID", UDim2.new(0.47, -6, 1, 0))
 	local browse = button(editRow, "Browse", UDim2.new(0.29, -6, 1, 0))
-	local amount = field(editRow, "Amount", UDim2.fromScale(1, 1))
-	amount.Text = "1"
-	local items = make("ScrollingFrame", content, {
-		Size = UDim2.new(1, -6, 0, 138),
-		LayoutOrder = 7,
+	local amount = field(editRow, "Amount", UDim2.fromScale(1, 1), "1")
+	local items = make("ScrollingFrame", edit, {
+		Size = UDim2.new(1, 0, 0, 138),
+		LayoutOrder = 3,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -183,59 +154,35 @@ local function mount(player)
 		Visible = false,
 	})
 	stack(items)
-	local controls = row(content, 38, 8)
-	local give = button(controls, "Give", UDim2.new(0.5, -3, 1, 0), ACCENT)
+	local controls = row(edit, 38, 4)
+	local give = button(controls, "Give", UDim2.new(0.5, -3, 1, 0), C.ACCENT)
 	local take = button(controls, "Take", UDim2.new(0.5, -3, 1, 0))
-	local revoke = button(controls, "Revoke die", UDim2.new(1 / 3, -4, 1, 0), DANGER)
-	header(content, "Danger zone", 9)
-	local resetRow = row(content, 38, 10)
-	local reset = button(resetRow, "Reset profile…", UDim2.new(0.5, -3, 1, 0), DANGER)
-	local forceTutorial = button(resetRow, "Force tutorial", UDim2.new(0.5, -3, 1, 0), ACCENT)
-	local confirmRow = row(content, 38, 11)
+	local revoke = button(controls, "Revoke die", UDim2.new(1 / 3, -4, 1, 0), C.DANGER)
+
+	local danger = Kit.card(playerPage, 3, "Danger zone")
+	local resetRow = row(danger, 38, 1)
+	local reset = button(resetRow, "Reset profile…", UDim2.new(0.5, -3, 1, 0), C.DANGER)
+	local unlock = button(resetRow, "Grant all", UDim2.new(0.5, -3, 1, 0), C.ACCENT)
+	local confirmRow = row(danger, 38, 2)
 	confirmRow.Visible = false
-	local confirmText = field(confirmRow, "Type RESET", UDim2.new(0.58, -6, 1, 0))
-	local confirm = button(confirmRow, "Confirm reset", UDim2.fromScale(0.42, 1), DANGER)
-	local status = make("TextLabel", content, {
-		Size = UDim2.new(1, -8, 0, 36),
-		LayoutOrder = 3,
-		BackgroundTransparency = 1,
-		Text = "Enter a user ID or choose a player in this server.",
-		TextColor3 = MUTED,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextSize = 14,
-		Font = Enum.Font.Gotham,
-	})
-	require(script.Parent.Roll.Cutscene.RollAdminSection).Build(content, 12, {
-		make = make,
-		button = button,
-		stack = stack,
-		row = row,
-		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
-	})
-	require(script.Parent.AdminGift.GiftSection).Build(content, 13, {
-		make = make,
-		button = button,
-		stack = stack,
-		row = row,
-		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
-	})
-	require(script.Parent.AdminRoll.RollForceSection).Build(content, 14, {
-		make = make,
-		button = button,
-		stack = stack,
-		row = row,
-		colors = { INK = INK, MUTED = MUTED, SURFACE = SURFACE, ACCENT = ACCENT },
-	})
+	local confirmText = field(confirmRow, "Type RESET", UDim2.new(0.58, -3, 1, 0))
+	local confirm = button(confirmRow, "Confirm reset", UDim2.new(0.42, -3, 1, 0), C.DANGER)
+
+	-- Everyone tab (every server) and Testing tab (this server only / local).
+	require(script.Parent.AdminGift.GiftSection).Build(pages.Everyone, 1, Kit)
+	require(script.Parent.AdminAnnounce.AnnounceSection).Build(pages.Everyone, 2, Kit)
+	require(script.Parent.Roll.Cutscene.RollAdminSection).Build(pages.Testing, 1, Kit)
+	require(script.Parent.AdminRoll.RollForceSection).Build(pages.Testing, 2, Kit)
+	require(script.Parent.AdminBoss.BossSection).Build(pages.Testing, 3, Kit)
+	showTab("Player")
+
 	local kind = "Gold"
 	local selected = {}
 	local pending = false
 	local resetTarget
 
 	local function feedback(message, errorState)
-		status.Text = message
-		status.TextColor3 = if errorState then Color3.fromRGB(255, 169, 180) else MUTED
+		Kit.say(status, message, errorState)
 	end
 
 	local function disarm()
@@ -262,7 +209,7 @@ local function mount(player)
 		amount.Size = if item.Visible then UDim2.fromScale(0.24, 1) else UDim2.fromScale(1, 1)
 		disarm()
 		for key, control in selected do
-			control.BackgroundColor3 = if key == kind then ACCENT else SURFACE
+			control.BackgroundColor3 = if key == kind then C.ACCENT else C.SURFACE
 		end
 		if kind == "Dice" then
 			feedback("The first copy unlocks a die. Revoke die takes ownership and all copies.")
@@ -276,7 +223,7 @@ local function mount(player)
 	end
 
 	for i, key in KINDS do
-		local control = button(kindFrame, if key == "Xp" then "XP" else key, UDim2.new())
+		local control = button(kindFrame, LABELS[key] or key, UDim2.new())
 		selected[key] = control
 		control.LayoutOrder = i
 		control.Activated:Connect(function()
@@ -304,7 +251,6 @@ local function mount(player)
 		table.sort(connected, function(a, b)
 			return a.Name < b.Name
 		end)
-		onlineList.Size = UDim2.new(1, -6, 0, #connected * 33 - 6)
 		for i, candidate in connected do
 			local choice =
 				button(onlineList, ("%s · %d"):format(candidate.Name, candidate.UserId), UDim2.new(1, 0, 0, 27))
@@ -387,13 +333,13 @@ local function mount(player)
 	revoke.Activated:Connect(function()
 		adjust("Revoke")
 	end)
-	forceTutorial.Activated:Connect(function()
+	unlock.Activated:Connect(function()
 		local id = userId()
-		if not id then
+		if id then
+			send("Unlock", id, "All", "UNLOCK", 0)
+		else
 			feedback("Enter a valid Roblox user ID.", true)
-			return
 		end
-		send("Tutorial", id, "", "TUTORIAL", 0)
 	end)
 	reset.Activated:Connect(function()
 		if pending then
@@ -422,8 +368,8 @@ local function mount(player)
 	end)
 	target:GetPropertyChangedSignal("Text"):Connect(disarm)
 	local function toggle()
-		panel.Visible = not panel.Visible
-		if not panel.Visible then
+		window.Visible = not window.Visible
+		if not window.Visible then
 			disarm()
 		end
 	end

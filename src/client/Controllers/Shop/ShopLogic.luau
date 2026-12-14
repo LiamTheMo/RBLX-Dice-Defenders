@@ -5,20 +5,28 @@
 local ShopLogic = {}
 
 ShopLogic.VIP_ID = "VipPass" -- View item id of the VIP game pass card (not a Catalog.Shop offer)
+ShopLogic.AUTO_ID = "AutoRollPass" -- same for the Auto Roll pass
+local PASS_KEYS = { [ShopLogic.VIP_ID] = "Vip", [ShopLogic.AUTO_ID] = "AutoRoll" } -- pass card id -> data key
 
 export type Section = { Kind: string, Heading: string, Items: { any }? }
 
 -- Product art per offer (View ART keys); an offer not listed shows the gem bag.
 local ART = {
 	Starter = "HeroArt",
-	Gems400 = "Gems3",
-	Gems1200 = "GemBag",
-	Gems3500 = "ChestOpenGems",
-	Gems8000 = "ChestOpenGems",
-	MythBundle = "Chest",
+	MythBundle = "MythArt",
+	Gems400 = "Gem",
+	Gems1200 = "BundleGemGroup",
+	Gems3500 = "BundleGemPouch",
+	Gems8000 = "BundleGemBarrel",
+	Gems16000 = "BundleGemChest",
 	Gold5k = "Coin",
-	Gold20k = "Coin",
-	Gold60k = "Coin",
+	Gold20k = "BundleGoldGroup",
+	Gold60k = "BundleGoldPouch",
+	Crystals10 = "TraitCrystal",
+	Crystals50 = "BundleTraitGroup",
+	Crystals100 = "BundleTraitPouch",
+	Crystals200 = "BundleTraitBarrel",
+	Crystals500 = "BundleTraitChest",
 	TabRare10 = "Chest",
 	TabEpic5 = "Chest",
 	TabLeg1 = "Chest",
@@ -34,13 +42,15 @@ local HEROES = { Starter = "STARTER PACK", MythBundle = "MYTHIC BUNDLE" } -- off
 -- Card sections in shop order after the Starter hero: Tab -> heading.
 local TABS = {
 	{ "Featured", "OFFERS" },
+	{ "Crystals", "TRAIT CRYSTALS" },
 	{ "Gems", "GEMS" },
 	{ "Gold", "GOLD" },
 	{ "Tablets", "DICE TABLETS" },
 	{ "Boosts", "BOOSTS" },
 }
 -- Hero bullet icon per Rewards.Lines Kind (View BULLET keys).
-local BULLET_ICON = { Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest" }
+local BULLET_ICON =
+	{ Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest", TraitCrystals = "Crystal" }
 -- A bought one-time offer reads "Purchased"; "Owned" is only for a game pass (the VIP card).
 local LABEL = { Owned = "Purchased", Unavailable = "Not available yet" }
 
@@ -54,6 +64,22 @@ function ShopLogic.priceText(n: number): string
 			return s
 		end
 	end
+end
+
+-- Amount with a k / M / B suffix and at most 2 decimals: 1200 -> "1.2k", 20000 -> "20k", 1234567 -> "1.23M". Floors; never negative.
+local UNITS = { { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }
+function ShopLogic.short(n: number): string
+	n = math.max(0, math.floor(n))
+	for i, unit in UNITS do
+		if n >= unit[1] then
+			local v = math.floor(n / unit[1] * 100 + 0.5) / 100
+			if v >= 1000 and i > 1 then
+				return ShopLogic.short(UNITS[i - 1][1]) -- 999,999 rounds up into the next unit
+			end
+			return (string.gsub(string.gsub(string.format("%.2f", v), "0+$", ""), "%.$", "")) .. unit[2]
+		end
+	end
+	return tostring(n)
 end
 
 -- The live inputs of one render, or nil until the Catalog (with its Shop) has arrived. `meta` and `snap` may be nil.
@@ -70,6 +96,10 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 	local owned = type(meta) == "table" and type(meta.RollDiscountPct) == "number" and meta.RollDiscountPct > 0
 	return {
 		Vip = { Owned = owned, Offer = if type(meta) == "table" then meta.VipOffer else nil }, -- the VIP game pass (Meta)
+		AutoRoll = {
+			Owned = type(meta) == "table" and meta.AutoRollOwned == true,
+			Offer = if type(meta) == "table" then meta.AutoRollOffer else nil,
+		},
 		Catalog = catalog,
 		Offers = catalog.Shop.Offers,
 		Bought = bought,
@@ -146,15 +176,37 @@ local function randomPool(catalog: any, offer: any): { any }
 	return out
 end
 
+-- The rarity a bundle cell is tinted with: a die's own, a tablet's (TabletLegendary), else a fixed one per currency.
+local function rarityOf(catalog: any, line: any): string
+	if line.Kind == "Die" then
+		for _, entry in catalog.Dice or {} do
+			if entry.Id == line.Id then
+				return entry.Rarity or "Common"
+			end
+		end
+	elseif line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
+		return string.sub(tostring(line.Id), 7)
+	elseif line.Kind == "Gems" then
+		return "Epic"
+	elseif line.Kind == "Gold" then
+		return "Legendary"
+	elseif line.Kind == "TraitCrystals" then
+		return "Epic"
+	end
+	return "Rare"
+end
+
 local function bullets(catalog: any, offer: any): { any }
 	local out = {}
 	for _, line in offer.Rewards do
-		local amount = ShopLogic.priceText(line.Amount)
+		local amount = ShopLogic.short(line.Amount)
 		local text
 		if line.Kind == "Gold" or line.Kind == "Gems" then
 			text = `{amount} {line.Kind}`
 		elseif line.Kind == "Xp" then
 			text = `{amount} XP`
+		elseif line.Kind == "TraitCrystals" then
+			text = `{amount} Trait Crystals`
 		elseif line.Kind == "Die" then
 			text = `{amount} {nameOf(catalog, line)} Die`
 		else
@@ -164,18 +216,54 @@ local function bullets(catalog: any, offer: any): { any }
 			end
 			text = `{amount} {name}`
 		end
+		local cellName = if line.Kind == "Gold" or line.Kind == "Gems"
+			then line.Kind
+			elseif line.Kind == "Xp" then "XP"
+			elseif line.Kind == "TraitCrystals" then "Trait Crystals"
+			else nameOf(catalog, line)
+		if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
+			cellName = `{string.sub(tostring(line.Id), 7)} Tablet`
+		end
 		table.insert(out, {
 			Icon = BULLET_ICON[line.Kind] or "Chest",
 			Text = text,
+			Qty = if line.Kind == "Gold"
+					or line.Kind == "Gems"
+					or line.Kind == "Xp"
+					or line.Kind == "TraitCrystals"
+				then amount
+				else `{amount}x`,
+			Name = cellName,
+			Rarity = rarityOf(catalog, line),
 			DieId = if line.Kind == "Die" then line.Id else nil,
 			ArtKey = if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then line.Id else nil,
 		})
 	end
 	if offer.RollPotion then
-		table.insert(out, { Icon = "RollPotion", Text = `{offer.RollPotion // 60} min Roll Potion` })
+		local at = #out + 1 -- the potion sits before the tablets
+		for k, bullet in out do
+			if bullet.ArtKey then
+				at = k
+				break
+			end
+		end
+		table.insert(out, at, {
+			Icon = "RollPotion",
+			Text = `{offer.RollPotion // 60} min Roll Potion`,
+			Qty = `{offer.RollPotion // 60}m`,
+			Name = "Potion", -- as the Codes menu cell
+			Rarity = "Rare",
+		})
 	end
 	if offer.RandomDie then
-		table.insert(out, { Icon = "Dice3", Text = `1 Random {offer.RandomDie} Die`, RandomRarity = offer.RandomDie })
+		table.insert(out, {
+			Icon = "Dice3",
+			Text = `1 Random {offer.RandomDie} Die`,
+			RandomRarity = offer.RandomDie,
+			Qty = "1x",
+			Name = "Random Die",
+			Rarity = offer.RandomDie,
+		})
 	end
 	return out
 end
@@ -188,7 +276,7 @@ local function descOf(offer: any, data: any): string?
 		seconds, untilAt, what = offer.TabletPotion, data.TabletPotionUntil, "tablet drops"
 	end
 	if seconds == nil then
-		return if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then "FIRST BUY:\nDOUBLE GEMS" else nil
+		return if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then "FIRST TIME" else nil
 	end
 	local left = untilAt - os.time()
 	if left > 0 then
@@ -197,19 +285,133 @@ local function descOf(offer: any, data: any): string?
 	return `x1.5 {what}\nfor {seconds // 60} min`
 end
 
+-- "+300% VALUE": the currency per Robux of a Robux offer against the cheapest pack of that currency (the base
+-- rate). Only that currency counts, so a bundle reads as its Gems alone are worth; nil for the base pack, an offer with none of
+-- it or less than +5%.
+local VALUE_TABS = { Gems = "Gems", TraitCrystals = "Crystals", Gold = "Gold" } -- currency -> the shop tab of its packs
+local function amountOf(offer: any, kind: string): number
+	local n = 0
+	for _, line in offer.Rewards do
+		if line.Kind == kind then
+			n += line.Amount
+		end
+	end
+	return n
+end
+
+-- Robux per unit of a currency at its best (largest-pack) rate, or of one tablet at its shop price.
+local function unitRobux(data: any, kind: string): number
+	local best = 0
+	for _, o in data.Offers do
+		local n = amountOf(o, kind)
+		if o.Tab == VALUE_TABS[kind] and o.Currency == "Robux" and o.Price > 0 and n > 0 then
+			best = math.max(best, n / o.Price)
+		end
+	end
+	return if best > 0 then 1 / best else 0
+end
+local function tabletRobux(data: any, rarity: string): number
+	for _, o in data.Offers do
+		for _, line in o.Rewards do
+			if
+				o.Tab == "Tablets"
+				and line.Kind == "Item"
+				and line.Id == "Tablet" .. rarity
+				and o.Currency == "Robux"
+			then
+				return o.Price / line.Amount
+			end
+		end
+	end
+	return 0
+end
+
+-- A bundle (several reward lines): everything in it priced at the shop's own rates (currencies at the best pack rate,
+-- tablets and the random die at the tablet price) against the bundle's price.
+local function bundleTag(offer: any, data: any): string?
+	local worth = 0
+	for _, line in offer.Rewards do
+		if VALUE_TABS[line.Kind] then
+			worth += line.Amount * unitRobux(data, line.Kind)
+		elseif line.Kind == "Item" and type(line.Id) == "string" and string.sub(line.Id, 1, 6) == "Tablet" then
+			worth += line.Amount * tabletRobux(data, string.sub(line.Id, 7))
+		end
+	end
+	if offer.RandomDie then
+		worth += tabletRobux(data, offer.RandomDie)
+	end
+	local pct = math.floor(worth / offer.Price * 100 - 100 + 0.5)
+	return if pct >= 5 then `+{pct}% VALUE` else nil
+end
+
+function ShopLogic.valueTag(offer: any, data: any): string?
+	if offer.Currency ~= "Robux" or offer.Price <= 0 then
+		return nil
+	end
+	if #offer.Rewards > 1 then
+		return bundleTag(offer, data)
+	end
+	local kind
+	for _, k in { "Gems", "TraitCrystals", "Gold" } do -- a bundle with Gems is rated by its Gems
+		if amountOf(offer, k) > 0 then
+			kind = k
+			break
+		end
+	end
+	if kind == nil then
+		return nil
+	end
+	local amount = amountOf(offer, kind)
+	local base
+	for _, o in data.Offers do
+		if
+			o.Tab == VALUE_TABS[kind]
+			and o.Currency == "Robux"
+			and o.Price > 0
+			and (base == nil or o.Price < base.Price)
+		then
+			base = o
+		end
+	end
+	if base == nil or base.Id == offer.Id or amountOf(base, kind) == 0 then
+		return nil
+	end
+	local ratio = (amount / offer.Price) / (amountOf(base, kind) / base.Price)
+	local pct = math.floor(ratio * 100 - 100 + 0.5) -- the bonus over the base pack
+	return if pct >= 5 then `+{pct}% VALUE` else nil
+end
+
 -- One View item for an offer: price + currency, art, and the button state (Label replaces the price when set).
 local function item(offer: any, data: any, withBullets: boolean?): any
 	local status = ShopLogic.status(offer, data)
 	local art, pile = ART[offer.Id] or "GemBag", nil
 	for _, line in offer.Rewards do -- a tablet offer shows its tablet; a pack of several is a pile
-		if line.Kind == "Item" and type(line.Id) == "string" and string.sub(line.Id, 1, 6) == "Tablet" then
+		if
+			ART[offer.Id] ~= "HeroArt"
+			and ART[offer.Id] ~= "MythArt"
+			and line.Kind == "Item"
+			and type(line.Id) == "string"
+			and string.sub(line.Id, 1, 6) == "Tablet"
+		then
 			art, pile = line.Id, if line.Amount > 1 then line.Amount else nil
 			break
 		end
 	end
+	local name, struck = offer.Name, nil
+	local only = if #offer.Rewards == 1 then offer.Rewards[1] else nil
+	if only and only.Kind == "TraitCrystals" then
+		name = `{ShopLogic.short(only.Amount)} Trait Crystals`
+	end
+	if only and (only.Kind == "Gems" or only.Kind == "Gold") then -- a currency pack: "1.2k Gems"
+		name = `{ShopLogic.short(only.Amount)} {only.Kind}`
+		if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then -- the first buy pays double: the real amount over the crossed-out normal one
+			name, struck = ShopLogic.short(only.Amount * 2), `{ShopLogic.short(only.Amount)} {only.Kind}`
+		end
+	end
 	return {
 		Id = offer.Id,
-		Name = offer.Name,
+		Name = name,
+		Struck = struck,
 		Price = offer.Price,
 		Currency = offer.Currency,
 		Art = art,
@@ -217,26 +419,35 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 		Extra = if offer.RandomDie then "RandomDie" .. offer.RandomDie else nil, -- a bundle's second hero sprite (View ART key)
 		RandomPool = if offer.RandomDie then randomPool(data.Catalog, offer) else nil, -- { {Id, Name} } for the odds popup
 		Desc = descOf(offer, data),
+		Value = ShopLogic.valueTag(offer, data),
 		Label = LABEL[status],
 		Enabled = status == "Ready",
 		Bullets = if withBullets then bullets(data.Catalog, offer) else nil,
 	}
 end
 
--- The VIP game pass card (Id "VipPass"): Robux price, or "Owned" once the pass is held.
-function ShopLogic.vipItem(data: any): any
-	local vip = data.Vip
-	local offer = vip.Offer
+-- A game pass card (Id "VipPass" / "AutoRollPass"): Robux price, or "Owned" once the pass is held.
+function ShopLogic.passItem(data: any, id: string): any
+	local pass = data[PASS_KEYS[id]]
+	local offer = pass.Offer
+	local vip = id == ShopLogic.VIP_ID
 	return {
-		Id = ShopLogic.VIP_ID,
-		Name = "VIP",
+		Id = id,
+		Name = if vip then "VIP" else "Auto Roll",
 		Price = if offer then offer.Robux else 0,
 		Currency = "Robux",
-		Art = "VipPass",
-		Desc = `{if offer then offer.Pct else 10}% off every\nroll, forever`,
-		Label = if vip.Owned then "Owned" else nil,
-		Enabled = not vip.Owned,
+		Art = if vip then "VipPass" else "AutoRollPass",
+		Desc = if vip
+			then `{if offer then offer.Pct else 10}% off rolls\nGain +10% more gems`
+			else "Rolls for you,\nhands-free",
+		Label = if pass.Owned then "Owned" else nil,
+		Enabled = not pass.Owned,
 	}
+end
+
+-- The data key of a pass card id ("Vip" / "AutoRoll"), or nil for an offer id.
+function ShopLogic.passKey(id: any): string?
+	return PASS_KEYS[id]
 end
 
 function ShopLogic.sections(data: any): { Section }
@@ -246,9 +457,26 @@ function ShopLogic.sections(data: any): { Section }
 	local sections: { Section } = {}
 	for _, offer in data.Offers do
 		local heading = HEROES[offer.Id]
-		if heading then
-			table.insert(sections, { Kind = "Hero", Heading = heading, Items = { item(offer, data, true) } })
+		if heading then -- the first hero card carries the "BUNDLES" section title
+			table.insert(sections, {
+				Kind = "Hero",
+				Heading = heading,
+				Title = if #sections == 0 then "BUNDLES" else nil,
+				Items = { item(offer, data, true) },
+			})
 		end
+	end
+	local passes = {}
+	for _, id in { ShopLogic.VIP_ID, ShopLogic.AUTO_ID } do
+		local pass = data[PASS_KEYS[id]]
+		if pass.Owned or pass.Offer then
+			table.insert(passes, ShopLogic.passItem(data, id))
+		end
+	end
+	if #passes > 0 then
+		table.insert(sections, { Kind = "Cards", Heading = "GAMEPASSES", Items = passes })
+	else
+		table.insert(sections, { Kind = "Soon", Heading = "GAMEPASSES" })
 	end
 	for _, tab in TABS do
 		local cards = {}
@@ -261,17 +489,11 @@ function ShopLogic.sections(data: any): { Section }
 			table.insert(sections, { Kind = "Cards", Heading = tab[2], Items = cards })
 		end
 	end
-	local vip = data.Vip
-	if vip.Owned or vip.Offer then
-		table.insert(sections, { Kind = "Cards", Heading = "GAMEPASSES", Items = { ShopLogic.vipItem(data) } })
-	else
-		table.insert(sections, { Kind = "Soon", Heading = "GAMEPASSES" })
-	end
 	return sections
 end
 
 local function data_vip(data: any): string
-	return `{data.Vip.Owned}:{data.Vip.Offer ~= nil}`
+	return `{data.Vip.Owned}:{data.Vip.Offer ~= nil}:{data.AutoRoll.Owned}:{data.AutoRoll.Offer ~= nil}`
 end
 
 -- Changes whenever a render would look different (offers' states and their prices): the controller redraws only then.

@@ -10,7 +10,7 @@ local calls
 local function fake(throwing)
 	calls = {}
 	local b = {}
-	for _, method in { "LogEconomyEvent", "LogFunnelStepEvent", "LogOnboardingFunnelStepEvent", "LogCustomEvent" } do
+	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogFunnelStepEvent", "LogCustomEvent" } do
 		b[method] = function(_, player, ...)
 			if throwing then
 				error("boom")
@@ -24,6 +24,33 @@ local function fake(throwing)
 	end)
 end
 local player = { UserId = 7 }
+
+test("onboarding follows the new guide and emits named milestones once", function()
+	fake()
+	local order = { Analytics.Onboard.Joined, Analytics.Onboard.DailyClaimed, Analytics.Onboard.FirstRoll, Analytics.Onboard.DeckReady, Analytics.Onboard.RunStarted, Analytics.Onboard.FirstSummon, Analytics.Onboard.FirstMerge, Analytics.Onboard.RunFinished }
+	for i, step in order do
+		expectEq(step, i, "step order")
+		expect(Analytics.Onboarding(player, step), "milestone sent")
+		expectEq(calls[i].args[1], i, "reported index")
+	end
+	expect(not Analytics.Onboarding(player, Analytics.Onboard.DeckReady), "duplicate suppressed")
+end)
+
+test("guide funnels use the current order and skip unavailable traits", function()
+	local config = require(Server.Config.Quests)
+	local ids = { "G2", "S1", "G11", "G3", "G5", "G6", "G9", "G10", "GF" }
+	for i, id in ids do
+		local name, step = Analytics.GuidebookStep(config.List, id, "G8", false)
+		expectEq(name, "GuidebookV3", "closed trait funnel")
+		expectEq(step, i, "step for " .. id)
+	end
+	local _, skipped = Analytics.GuidebookStep(config.List, "G8", "G8", false)
+	expectEq(skipped, nil, "locked trait is omitted")
+	local name, step = Analytics.GuidebookStep(config.List, "G8", "G8", true)
+	expect(name == "GuidebookV3Traits" and step == 7, "open trait has a separate funnel")
+	local _, last = Analytics.GuidebookStep(config.List, "GF", "G8", true)
+	expectEq(last, 10, "completion follows all nine steps")
+end)
 
 test("Source and Sink: enums, positive amount, ending balance, sku and fields", function()
 	fake()
@@ -111,7 +138,7 @@ test("Settle: caller fields keep their columns on currency and item rows", funct
 	local p = ProfileSchema.Default()
 	local before = Analytics.Snap(p)
 	p.Gems = 5
-	p.Items.TabletCommon = 1
+	p.Items.TabletCommon += 1 -- the default profile already holds the starter one
 	Analytics.Settle(player, p, before, Analytics.Reason.RollBuy, { fields = { "Std", "2" } })
 	for _, c in calls do
 		expectEq(c.args[7].CustomField01, "Std", "field 1 stable")
@@ -125,71 +152,9 @@ test("Settle: caller fields keep their columns on currency and item rows", funct
 	end
 end)
 
-test("Onboarding: in range, once, forward only", function()
-	fake()
-	expect(Analytics.Onboarding(player, Analytics.Onboard.Joined), "step 1")
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.Joined), "repeat")
-	expect(not Analytics.Onboarding(player, 0), "zero")
-	expect(not Analytics.Onboarding(player, 99), "past the last")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.Wave5), "skipping ahead is fine")
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.FirstRoll), "going back is refused")
-	expectEq(#calls, 2, "two sent")
-	expectEq(calls[1].method, "LogOnboardingFunnelStepEvent", "method")
-	expectEq(calls[1].args[1], 1, "step")
-	expectEq(calls[1].args[2], "Joined", "name")
-end)
-test("Onboarding: the tutorial ends at the reward claim, not at the end of its gameplay", function()
-	fake()
-	Analytics.TutorialRewardReady(player, { Tutorial = { Stage = "Gift" } })
-	expectEq(#calls, 1, "only RewardReady while the reward is unclaimed")
-	expectEq(calls[1].args[1], Analytics.Onboard.RewardReady, "step 7")
-	expectEq(calls[1].args[2], "RewardReady", "named for what happened")
-	expectEq(Analytics.Onboard.QuestClaimed, Analytics.Onboard.RewardReady + 1, "finished comes after")
-	expect(Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed), "the claim sends the last step")
-	expectEq(calls[2].args[2], "QuestClaimed", "step 8 name")
-	fake()
-	Analytics.TutorialRewardReady(player, { Tutorial = { Stage = "Done" } })
-	expectEq(#calls, 2, "reward already claimed: both steps go out together")
-end)
-
-test("Funnel: step 1 opens a session, steps fire once, the last step closes it", function()
-	fake()
-	local F, S = Analytics.Funnels.Waves, Analytics.Steps.Waves
-	expect(Analytics.Funnel(player, F, S.Wave10), "start")
-	expect(Analytics.Funnel(player, F, S.Wave30), "wave 30")
-	expect(not Analytics.Funnel(player, F, S.Wave30), "wave 30 once")
-	expect(Analytics.Funnel(player, F, S.Wave70), "end")
-	expectEq(calls[1].args[1], "Waves", "funnel name")
-	expectEq(calls[1].args[2], calls[2].args[2], "same session id")
-	expectEq(calls[3].args[3], 4, "step number")
-	expectEq(calls[3].args[4], "Wave70", "step name")
-	expect(Analytics.Funnel(player, F, S.Wave10), "the next traversal")
-	expect(calls[4].args[2] ~= calls[1].args[2], "a new session id")
-	expect(not Analytics.Funnel(player, "Nope", 1), "unknown funnel")
-	expect(not Analytics.Funnel(player, F, 99), "step out of range")
-end)
-
-test("Client keys: only the allowlist opens a step", function()
-	fake()
-	expect(Analytics.IsClientKey("ShopOpened") and not Analytics.IsClientKey("Purchased"), "allowlist")
-	expect(not Analytics.IsClientKey(5), "not a string")
-	expect(Analytics.Client(player, "ShopOpened"), "known key")
-	expect(not Analytics.Client(player, "Gems"), "unknown key")
-	expectEq(calls[1].args[1], "Shop", "funnel")
-end)
-
-test("Funnel: a client cannot restart a funnel opened less than 10 s ago", function()
-	fake()
-	expect(Analytics.Client(player, "ShopOpened"), "first")
-	expect(not Analytics.Client(player, "ShopOpened"), "repeat inside 10 s")
-	now = 11
-	expect(Analytics.Client(player, "ShopOpened"), "after 10 s")
-	expect(Analytics.Funnel(player, "Shop", 1), "the server may always restart")
-end)
-
 test("Global bucket: server-wide budget of 120 + 20 per player, drops counted", function()
 	local b = {}
-	for _, method in { "LogEconomyEvent", "LogFunnelStepEvent", "LogOnboardingFunnelStepEvent", "LogCustomEvent" } do
+	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogCustomEvent" } do
 		b[method] = function() end
 	end
 	now = 0
@@ -243,8 +208,6 @@ test("A throwing backend never propagates and pauses after repeated failures", f
 	for _ = 1, 8 do
 		local ok = pcall(function()
 			Analytics.Source(player, "Gems", 1, 1, Analytics.Reason.RunPayout)
-			Analytics.Funnel(player, "Shop", 1)
-			Analytics.Onboarding(player, 1)
 			Analytics.Custom(player, "A")
 			Analytics.Settle(player, ProfileSchema.Default(), Analytics.Snap({ Gems = 5 }), Analytics.Reason.RollBuy)
 		end)
@@ -264,9 +227,9 @@ test("Canonical tables stay within Roblox limits", function()
 		n += 1
 	end
 	expect(n <= 10, "at most 10 currencies")
-	n = 0
-	for _ in Analytics.Funnels do
-		n += 1
-	end
-	expect(n <= 9, "at most 9 recurring funnels")
+	expect(Analytics.Funnels == nil, "funnels are called by name, there is no registry to outgrow")
+	expect(
+		#Analytics.Onboard == 0 and Analytics.Onboard.RunFinished == 8,
+		"onboarding steps are named constants"
+	)
 end)

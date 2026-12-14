@@ -7,6 +7,9 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local CoopLogic = require(script.Parent.CoopLogic)
@@ -14,7 +17,7 @@ local CoopPopup = require(script.Parent.CoopPopup)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
-local Parts = require(script.Parent.Parent.Bag.Parts)
+local Sprites = require(script.Parent.Parent.Sprites)
 local View = require(script.Parent.View)
 
 local ACTION = "PlayClose"
@@ -33,59 +36,141 @@ function Play.new(parent, deps)
 		name = "Play",
 		free = true,
 		banner = { text = "PLAY" },
+		tabIconScale = 1.5, -- the WORLDS / 1v1 icons read bigger than the default 30 px
 	})
 	local view = View.new(shell.Slots.Content)
-	local coop = CoopPopup.new(shell, { toast = deps.toast })
-	shell:SetTabs({ { Id = "Worlds", Label = "WORLDS" }, { Id = "Ranks", Label = "1v1" } })
-	local soon = Parts.comingSoon(shell.Slots.Content, shell.Slots.Content.ZIndex + 20)
+	local selectedWorldOf = function(): number
+		return 1
+	end -- set to the world card's reader below
+	local coop = CoopPopup.new(shell, {
+		toast = deps.toast,
+		world = function()
+			return selectedWorldOf()
+		end,
+	})
+	shell:SetTabs({
+		{ Id = "Worlds", Label = "WORLDS", Icon = Sprites.Icon.Worlds },
+		{ Id = "Ranks", Label = "1v1", Icon = Sprites.Icon.Play },
+	})
+	shell.TabBar.Tab1.Row.Icon.ImageColor3 = Color3.fromRGB(110, 175, 255) -- the castle art is grey: tint it blue
+	local settling = 0
+	local function settleRoad() -- the window scales and lays out while it opens or changes page: keep centring until it settles
+		settling += 1
+		local mine = settling
+		local touched = false -- the player took over: stop fighting their scroll
+		local conn = UserInputService.InputChanged:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseWheel
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				touched = true
+			end
+		end)
+		task.spawn(function()
+			for _ = 1, 45 do
+				if mine ~= settling or touched then
+					break
+				end
+				view:CenterRoad()
+				task.wait()
+			end
+			conn:Disconnect()
+		end)
+	end
 	shell:OnTab(function(i)
-		-- shortcut: 1v1 shows COMING SOON and its page is never built; call view:SetPage(i) for every tab to bring it back.
-		soon.Visible = i == 2
-		if i == 1 then
-			view:SetPage(i)
-		end
+		view:SetPage(i)
+		settleRoad()
 	end)
 	shell:SetTab(1)
 
 	local busy = false
 	local alive = true
+	local function stageKey(snap): string -- re-render when a stage is cleared
+		local n = 0
+		for w = 1, 2 do
+			for s = 1, PlayLogic.STAGE_COUNT do
+				n = n * 2 + (if snap.StagesCleared and snap.StagesCleared[`W{w}S{s}`] then 1 else 0)
+			end
+		end
+		return tostring(n)
+	end
 	local function viewKey(snap)
 		return snap
-			and `{snap.Phase}|{snap.BestWave}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
+			and `{snap.Phase}|{stageKey(snap)}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
 				snap.Rating
 			).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
 	end
 	local pending = {} -- milestone ids with a ClaimQuest in flight, held until the next Meta after a success
 
+	local stageSel: { [number]: number? } = {} -- world -> the stage picked (nil = Infinite mode)
+	local selected = PlayLogic.WORLD.Id -- a locked world can be selected to preview its rewards; it cannot be started
+	local function selectedWorld(): number -- 2 = Frost Peaks; every other card shows Dice Kingdom's rules
+		for _, w in PlayLogic.LOCKED_WORLDS do
+			if w.Id == selected and w.World then
+				return w.World
+			end
+		end
+		return 1
+	end
+	selectedWorldOf = selectedWorld
+	local function previewOnly(): boolean -- a locked world or a locked stage: its rewards can be read, nothing can be started
+		for _, w in PlayLogic.worlds(NetClient.Last) do
+			if w.Id == selected and w.Locked then
+				return true
+			end
+		end
+		local world = selectedWorld()
+		local want = stageSel[world] or PlayLogic.defaultStage(NetClient.Last, world)
+		for _, row in PlayLogic.stageRows(NetClient.LastCatalog, NetClient.Last, world, want) do
+			if (row.Stage or 0) == want then
+				return row.Open == false
+			end
+		end
+		return false
+	end
+	local function chooseWorld() -- tells the server which world the next Solo / Co-op run uses (it checks the unlock)
+		return NetClient.Request("SetWorld", selectedWorld(), stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld()))
+	end
 	local shown -- the State fields the last render drew
 	local function render()
 		local snap = NetClient.Last
 		shown = viewKey(snap)
 		local catalog = NetClient.LastCatalog
 		view:SetWorlds(PlayLogic.worlds(snap))
-		view:SetSelected(PlayLogic.WORLD.Id)
-		view:SetMilestones(PlayLogic.milestones(catalog, NetClient.LastMeta, pending))
-		view:SetRepeat(PlayLogic.repeatTiles(catalog))
-		local tutorial = NetClient.LastMeta and NetClient.LastMeta.Tutorial
-		local blocked = tutorial and tutorial.Stage == "Roll"
+		view:SetSelected(selected)
+		local rows = PlayLogic.milestones(catalog, NetClient.LastMeta, pending, selectedWorld() == 2)
+		local world = selectedWorld()
+		local list = PlayLogic.stageRows(catalog, snap, world, stageSel[world])
+		table.move(rows, 1, #rows, #list + 1, list) -- stages and INFINITE first, then the Infinite mode wave milestones
+		view:SetMilestones(list)
+		view:SetRepeat(PlayLogic.repeatTiles(catalog, selectedWorld()))
 		view:SetStartState(
-			if blocked or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
+			if previewOnly() or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
 		)
-		view:SetCoopState(if CoopLogic.canOpen(snap, blocked == true) then "Ready" else "Disabled")
+		view:SetCoopState(if not previewOnly() and CoopLogic.canOpen(snap) then "Ready" else "Disabled")
 		local rating = (snap and snap.Rating) or (NetClient.LastMeta and NetClient.LastMeta.Rating)
-		view:SetDuel(RatingLogic.queueButton(snap, busy, blocked == true, workspace:GetServerTimeNow()), rating)
+		view:SetDuel(RatingLogic.queueButton(snap, busy, workspace:GetServerTimeNow()), rating)
+		local dr = rating and tonumber(rating.DR) or 0
+		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
 	end
 
 	view:OnSelect(function(id)
-		view:SetSelected(id)
+		selected = id
+		render()
 	end)
-	view:OnLocked(function()
-		deps.toast("Coming soon!")
+	view:OnLocked(function(id) -- no popup: the card just opens its reward preview, and the gate is told above SOLO
+		selected = id -- the card still opens its reward preview (SOLO and CO-OP stay off)
+		render()
 	end)
 	view:OnDuelBlocked(function(note)
 		deps.toast(note)
 	end)
-	view:OnClaim(function(row)
+	local function claim(row)
+		if row.Id == "INFINITE" or row.Stage then -- a stage row picks the run: no claim to send
+			stageSel[selectedWorld()] = row.Stage or 0
+			render()
+			return
+		end
 		local id = PlayLogic.claimTarget(row, pending)
 		if not id then
 			return
@@ -101,15 +186,44 @@ function Play.new(parent, deps)
 				render()
 			end
 		end)
+	end
+	-- The DR leaderboard: the server publishes the top 100 as JSON and sets this player's own DRRank attribute.
+	local LocalPlayer = game:GetService("Players").LocalPlayer
+	local function pushBoard(value: StringValue)
+		local ok, rows = pcall(HttpService.JSONDecode, HttpService, value.Value)
+		view:SetBoard(if ok and type(rows) == "table" then rows else {}, LocalPlayer:GetAttribute("DRRank"))
+	end
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild("Leaderboards", 30)
+		local value = folder and folder:WaitForChild("DR", 30)
+		if not value or not alive then
+			return
+		end
+		pushBoard(value)
+		table.insert(
+			conns,
+			value.Changed:Connect(function()
+				pushBoard(value)
+			end)
+		)
+		table.insert(
+			conns,
+			LocalPlayer:GetAttributeChangedSignal("DRRank"):Connect(function()
+				pushBoard(value)
+			end)
+		)
 	end)
+	view:OnClaim(claim)
+	view:OnRankClaim(claim) -- the trophy road claims through the same router
 	view:OnStart(function()
-		if busy then
+		if busy or previewOnly() then
 			return
 		end
 		busy = true
 		render()
 		task.spawn(function()
-			local ok = NetClient.Request("Start") -- a rejection toast comes from Lobby
+			local picked = chooseWorld()
+			local ok = picked and NetClient.Request("Start") -- a rejection toast comes from Lobby
 			busy = false
 			if ok then
 				shell:Close() -- the match is starting
@@ -119,6 +233,10 @@ function Play.new(parent, deps)
 		end)
 	end)
 	view:OnCoop(function()
+		if previewOnly() then
+			return
+		end
+		task.spawn(chooseWorld) -- the pair's run uses this pick
 		coop:Open()
 	end)
 	view:OnDuel(function(on)
@@ -141,7 +259,7 @@ function Play.new(parent, deps)
 			task.wait(1)
 			local snap = NetClient.Last
 			if alive and shell:IsOpen() and snap and snap.QueueState == "Searching" then
-				view:SetDuelLabel(RatingLogic.queueButton(snap, false, false, workspace:GetServerTimeNow()).Label)
+				view:SetDuelLabel(RatingLogic.queueButton(snap, false, workspace:GetServerTimeNow()).Label)
 			end
 		end
 	end)
@@ -203,6 +321,7 @@ function Play.new(parent, deps)
 		end
 		render()
 		shell:Open()
+		settleRoad()
 		hud:SetBagMode(true, "Play")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

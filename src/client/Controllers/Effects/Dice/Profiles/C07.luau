@@ -89,14 +89,14 @@ local function hit(sfx: string, k: number, sparks: number)
 				"HardGlow",
 				"low",
 				0,
-				120,
+				60,
 				1.8 * k,
-				{ CORE, ARC, AMBER }, -- no white: a round warm flash, no star
+				{ FLASH, CORE, ARC }, -- bright near-white tint, round, no star (sheet: 0-60 ms)
 				"snap",
 				"linearOut",
 				{
 					count = 1,
-					lifetime = 0.12,
+					lifetime = 0.06,
 					size_keys = { { 0, 0.9 * k }, { 0.4, 1.8 * k }, { 1, 0.6 * k } },
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
 					neon = true,
@@ -105,34 +105,44 @@ local function hit(sfx: string, k: number, sparks: number)
 			em(
 				"hit_glow" .. sfx,
 				"GLOW",
-				"SoftGlow",
+				"C07_EmberBloom2",
 				"low",
 				0,
-				400,
-				4 * k,
-				{ CORE, ARC, AMBER },
+				300,
+				2 * k,
+				{ ARC, ARC, AMBER }, -- gpt2: sprite carries its own bright centre and ember dots
 				"outCubic",
 				"linearOut",
 				{
-					count = 2,
-					lifetime = 0.4,
-					size_keys = { { 0, 1.6 * k }, { 0.3, 4 * k }, { 1, 4.6 * k } }, -- peak at ~+120 ms, still lit at 280 ms
-					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					count = 1,
+					lifetime = 0.3,
+					size_keys = { { 0, 0.9 * k }, { 0.75, 3.2 * k }, { 1, 2.6 * k } }, -- sheet: round bloom to 3.2
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.25 }, { 1, 0.6 } },
+					neon = false,
+				}
+			),
+			em(
+				"hit_sparks" .. sfx,
+				"SPARKS",
+				"Ember",
+				"full",
+				30,
+				300,
+				1.4,
+				{ AMBER, EDGE, EDGE },
+				"linearOut",
+				"linearOut",
+				{
+					count = sparks,
+					lifetime = 0.5,
+					speed_range = { 4, 8 }, -- sheet: a few small embers, not long spokes
+					spread = 180,
+					drag = 4,
+					size_keys = { { 0, 2.4 }, { 1, 0.9 } },
+					alpha_keys = { { 0, 0.05 }, { 0.7, 0.35 }, { 1, 1 } },
 					neon = true,
 				}
 			),
-			em("hit_sparks" .. sfx, "SPARKS", "CometHead", "full", 30, 300, 2.4, SPARK, "linearOut", "linearOut", {
-				count = sparks,
-				lifetime = 0.3,
-				speed_range = { 16, 28 },
-				spread = 180,
-				drag = 4,
-				squash = -0.2, -- short fat stalk: a round head, not a spoke
-				orient = "VelocityParallel", -- round head on a straight stalk along its travel
-				size_keys = { { 0, 2.4 }, { 1, 0.6 } },
-				alpha_keys = { { 0, 0.05 }, { 0.7, 0.35 }, { 1, 1 } },
-				neon = true,
-			}),
 		},
 	}
 end
@@ -148,8 +158,8 @@ C07.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.2, { CORE, ARC, AMBER }, "easeOut", "snap", {
-				rate = 2.5,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_keys = { { 0, 1.8 }, { 0.5, 2.4 }, { 1, 1.8 } },
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.35 }, { 0.5, 0.2 }, { 1, 1 } },
@@ -162,15 +172,15 @@ C07.beats = {
 		dur_ms = 240,
 		layers = {
 			em("fire_gather", "GLOW", "SoftGlow", "low", 0, 80, 1.8, HALO, "snap", "linearOut", {
-				count = 2,
-				lifetime = 0.08,
+				count = 1,
+				lifetime = 0.1,
 				size_keys = { { 0, 1.8 }, { 1, 0.4 } },
 				alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("fire_muzzle", "CORE", "HardGlow", "low", 150, 80, 2.4, { FLASH, CORE, ARC }, "snap", "linearOut", {
-				count = 2,
-				lifetime = 0.08,
+				count = 1,
+				lifetime = 0.1,
 				size_keys = { { 0, 1.2 }, { 0.4, 2.4 }, { 1, 0.5 } },
 				alpha_keys = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
 				neon = true,
@@ -181,40 +191,61 @@ C07.beats = {
 		-- orb head + halo ride the part (locked); the smear streams back along the flight
 		dur_ms = 150,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.0, BODY, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 150, 2.0, HALO, "snap", "linearOut", {
-				rate = 25,
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			-- the smear was a kind=trail ribbon (flat hard bar): now a soft Streak emitter
+			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.3, { CORE, CORE, CORE }, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+				squash = 0,
+				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 0.15 } },
+				neon = true, -- r13b: neon core keeps #FFF066 bright (non-neon read olive); glow/smear alpha lowered to avoid white sum
+			}),
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 150, 3.4, HALO, "snap", "linearOut", {
+				size_keys = { { 0, 3.2 }, { 1, 3.2 } },
+				count = 1,
+				rate = 0,
+				lifetime = 0.15,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.6 }, { 0.6, 0.65 }, { 1, 0.7 } },
 				neon = true,
 			}),
-			em("flight_smear", "TRAIL", "CometHead", "low", 0, 150, 1.2, { CORE, ARC, EDGE }, "snap", "linearOut", {
-				rate = 36, -- x lifetime 0.14 = ~5 short strands alive, all behind the orb
-				lifetime = 0.14, -- world space (not locked): nothing stays at the launch point
-				emit_dir = "Back",
-				speed_range = { 8, 12 },
-				spread = 6,
-				squash = -0.5,
-				size_keys = { { 0, 0.2 }, { 0.3, 1.2 }, { 1, 0.1 } }, -- no head lump at the orb
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"flight_smear",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				0,
+				150,
+				2.4,
+				{ ARC, AMBER, EDGE },
+				"snap",
+				"linearOut",
+				{
+					size_keys = { { 0, 2.6 }, { 1, 2.6 } }, -- r13b: constant width
+					count = 1,
+					rate = 0,
+					lifetime = 0.2,
+					locked_to_part = true,
+					att_offset = { 0, 0, 2.69 },
+					speed_range = { 0.2, 0.5 },
+					spread = 5,
+					squash = -0.15,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.4 }, { 0.8, 0.45 }, { 1, 0.5 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {
-		normal = hit("", 1, 6),
-		heavy = hit("_heavy", 1.3, 6),
-		boss = hit("_boss", 1.6, 8),
+		normal = hit("", 1, 2),
+		heavy = hit("_heavy", 1.3, 3),
+		boss = hit("_boss", 1.6, 4),
 	},
 	ability = {
 		{
@@ -270,8 +301,8 @@ C07.beats = {
 			dur_ms = 240,
 			layers = {
 				em("fs_gather", "GLOW", "SoftGlow", "low", 0, 120, 2.4, { ARC, ARC, AMBER }, "snap", "linearOut", {
-					count = 3,
-					lifetime = 0.1,
+					count = 1,
+					lifetime = 0.12,
 					size_keys = { { 0, 2.4 }, { 1, 0.5 } },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
 					neon = true,
@@ -284,8 +315,8 @@ C07.beats = {
 					neon = true,
 				}),
 				em("fs_motes", "SPARKS", "CometHead", "full", 0, 200, 1.4, SPARK, "linearOut", "linearOut", {
-					count = 5,
-					lifetime = 0.2,
+					count = 3,
+					lifetime = 0.35,
 					speed_range = { 4, 9 },
 					spread = 180,
 					drag = 3,
@@ -321,8 +352,8 @@ C07.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 6, 10 },
 					spread = 180,
 					att_offset = { 0, 1.4, 0 },
@@ -330,21 +361,14 @@ C07.beats = {
 					neon = true,
 				}
 			),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.0, HALO, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
 		},
 	},
 	summon = {
 		dur_ms = 400,
 		layers = {
 			em("summon_core", "FLASH", "SoftGlow", "low", 0, 100, 3.0, { FLASH, CORE, ARC }, "snap", "linearOut", {
-				count = 2,
-				lifetime = 0.1,
+				count = 1,
+				lifetime = 0.12,
 				size_keys = { { 0, 2.4 }, { 1, 1.0 } },
 				alpha_keys = { { 0, 0.05 }, { 0.5, 0.2 }, { 1, 1 } },
 				neon = true,
@@ -361,8 +385,8 @@ C07.beats = {
 				"outCubic",
 				"linearOut",
 				{
-					count = 3,
-					lifetime = 0.3,
+					count = 2,
+					lifetime = 0.5,
 					speed_range = { 1, 3 },
 					spread = 180,
 					att_offset = { 0, 0.5, 0 },
@@ -372,8 +396,8 @@ C07.beats = {
 				}
 			),
 			em("summon_sparks", "SPARKS", "Ember", "low", 0, 400, 1.5, SPARK, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.6,
 				speed_range = { 4, 8 },
 				spread = 40,
 				emit_dir = "Top",

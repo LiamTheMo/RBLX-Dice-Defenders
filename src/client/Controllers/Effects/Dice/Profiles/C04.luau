@@ -8,7 +8,7 @@
 local C04 = {}
 
 local WHITE, IVORY, LILAC, VIOLET, DEEP, GRAY, PALE =
-	"#FFFFFF", "#F9F3E6", "#C9A8FF", "#8B4DFF", "#3A1580", "#A3A7AD", "#D5D8DC"
+	"#F7F0FF", "#F9F3E6", "#C9A8FF", "#8B4DFF", "#3A1580", "#A3A7AD", "#D5D8DC"
 local MID2, UNDER = "#5A2FB0", "#2A1458"
 local BODY = { IVORY, LILAC, VIOLET } -- orb: ivory core -> lilac -> violet
 local HALO = { LILAC, VIOLET, DEEP }
@@ -61,6 +61,9 @@ local function chevrons(
 	k: number?
 ): { { [string]: any } }
 	local m = k or 1
+	o = table.clone(o)
+	o.spread = o.spread or 0 -- default spread scatters the diamonds; the sheet draws two fixed arrows
+
 	local a = em(idA, role, "C02_Dart", tier, at, dur, 1.2 * m, VIO, "easeOut", "pulse", o)
 	local b = table.clone(a)
 	b.id = idB
@@ -85,12 +88,12 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 2.4 * k, { WHITE, LILAC }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 80, 4.6 * k, { IVORY, IVORY }, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.14,
 				neon = true,
 			}),
-			-- clean diagonal dart (draft frame 0 ms): a thin Spike, not a bolt
+			-- three-prong flash (corrected sheet): three Spike prongs 120 degrees apart
 			em(
 				"hit_dart" .. sfx,
 				"FLASH",
@@ -98,11 +101,55 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 				"full",
 				0,
 				60,
-				2.7 * k,
-				{ WHITE, VIOLET, VIOLET }, -- white only the first ~40 ms
+				1.3 * k,
+				{ WHITE, VIOLET, VIOLET },
 				"easeOut",
 				"linearOut",
-				{ count = 1, lifetime = 0.12, squash = -0.75, rot = { 30, 40 }, neon = true }
+				{
+					count = 1,
+					lifetime = 0.12,
+					squash = -0.75,
+					rot = { 30, 40 },
+					neon = true,
+				}
+			),
+			em(
+				"hit_dart2" .. sfx,
+				"FLASH",
+				"Spike",
+				"full",
+				0,
+				60,
+				1.3 * k,
+				{ WHITE, VIOLET, VIOLET },
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.12,
+					squash = -0.75,
+					rot = { 150, 160 },
+					neon = true,
+				}
+			),
+			em(
+				"hit_dart3" .. sfx,
+				"FLASH",
+				"Spike",
+				"full",
+				0,
+				60,
+				1.3 * k,
+				{ WHITE, VIOLET, VIOLET },
+				"easeOut",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.12,
+					squash = -0.75,
+					rot = { 270, 280 },
+					neon = true,
+				}
 			),
 			em(
 				"hit_core" .. sfx,
@@ -110,37 +157,43 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, _speed
 				"HardGlow",
 				"low",
 				0,
-				120,
-				2.4 * k,
+				100,
+				1.6 * k,
 				{ IVORY, IVORY, VIOLET },
 				"outCubic",
 				"linearOut",
 				{
 					count = 2,
-					lifetime = 0.35,
+					lifetime = 0.12,
 					speed_range = { 0.2, 1.0 },
 					spread = 180,
 					squash = 0,
-					size_keys = { { 0, 1.0 * k }, { 0.5, 1.9 * k }, { 1, 2.4 * k } },
+					size_keys = { { 0, 0.6 * k }, { 0.5, 1.0 * k }, { 1, 1.6 * k } }, -- sheet: ivory orb 0.4 to 0.9 studs
 					alpha_keys = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
 					neon = false,
 				}
 			),
-			em("hit_halo" .. sfx, "CORE", "SoftGlow", "full", 0, 160, 3.0 * k, HITHALO, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("hit_sparks" .. sfx, "SPARKS", "Sparkle4", "low", 0, 260, 2.2 * k, VBLADE, "linearOut", "linearOut", {
-				count = sparks,
-				lifetime = 0.2 + 0.06 * k,
-				speed_range = { 5, 8 },
-				spread = 180,
-				rot = { 0, 70 },
-				rot_speed = { -200, 200 },
-				neon = true,
-			}),
+			em(
+				"hit_sparks" .. sfx,
+				"SPARKS",
+				"Sparkle4",
+				"low",
+				0,
+				200,
+				1.8 * k,
+				{ "#D9B8FF", "#B895FF", "#8B4DFF" },
+				"linearOut",
+				"linearOut",
+				{
+					count = sparks,
+					lifetime = 0.3, -- sheet: 0-200 ms
+					speed_range = { 9, 14 },
+					spread = 180,
+					rot = { 0, 70 },
+					rot_speed = { -200, 200 },
+					neon = true,
+				}
+			),
 		},
 	}
 end
@@ -170,8 +223,8 @@ C04.beats = {
 		layers = cat(
 			chevrons("idle_chev_glow", "idle_chev2", "GLOW", "full", 0, 1053, {
 				count = 1,
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1,
 				speed = 0.01,
 				orient = "FacingCameraWorldUp",
@@ -180,8 +233,8 @@ C04.beats = {
 			}),
 			{
 				em("idle_glow", "GLOW", "SoftGlow", "full", 0, 1053, 2.4, { VIOLET, DEEP, DEEP }, "easeOut", "snap", {
-					rate = 4,
-					lifetime = 1.6,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.6,
 					att_offset = { 0, 1, 0 },
 					alpha_keys = { { 0, 0.85 }, { 0.4, 0.7 }, { 1, 1 } },
@@ -235,38 +288,81 @@ C04.beats = {
 		-- one orb per shot record; every emitter rides the orb (locked_to_part), window ~ flight (90-130 ms)
 		dur_ms = 150,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 1.0, BODY, "snap", "linearOut", {
-				rate = 60,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_halo", "CORE", "SoftGlow", "full", 0, 150, 1.8, HALO, "snap", "linearOut", {
-				rate = 40,
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			em(
+				"flight_core",
+				"CORE",
+				"HardGlow",
+				"low",
+				0,
+				150,
+				1.3,
+				{ IVORY, IVORY, LILAC },
+				"snap",
+				"linearOut",
+				{ -- r13b: ivory core (was pink)
+					count = 1,
+					rate = 0,
+					lifetime = 0.15,
+					locked_to_part = true,
+					squash = 0,
+					alpha_keys = { { 0, 0.15 }, { 0.9, 0.2 }, { 1, 0.2 } },
+					neon = false, -- gpt2: additive ivory core + halo summed to a white ball at 93-137 ms
+				}
+			),
+			em(
+				"flight_halo",
+				"SPARKS",
+				"SoftGlow",
+				"full",
+				0,
+				150,
+				2.8,
+				{ LILAC, VIOLET, VIOLET },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 0,
+					lifetime = 0.15,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.5 }, { 0.8, 0.6 }, { 1, 0.7 } },
+					neon = true,
+				}
+			),
+			-- violet tail behind only (unlocked, aimed), width ~0.2
+			em(
+				"flight_tail",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				0,
+				150,
+				3.0,
+				{ LILAC, VIOLET, DEEP },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 0,
+					lifetime = 0.18,
+					speed_range = { 0.2, 0.5 },
+					spread = 3,
+					squash = -0.75,
+					locked_to_part = true,
+					att_offset = { 0, 0, 4.24 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("flight_motes", "SPARKS", "Sparkle4", "full", 0, 150, 1.2, GLINT, "linearOut", "linearOut", {
+				count = 1, -- r13b: steady sparkle from frame 1 (was intermittent)
+				rate = 12,
 				lifetime = 0.15,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
-				neon = true,
-			}),
-			-- violet comet tail: aimed streak trailing the orb
-			em("flight_tail", "TRAIL", "Streak", "low", 0, 150, 2.6, { LILAC, VIOLET, DEEP }, "snap", "linearOut", {
-				rate = 50,
-				lifetime = 0.18,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 6 },
-				spread = 4,
-				squash = -0.7,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_motes", "SPARKS", "Sparkle4", "full", 0, 150, 0.9, GLINT, "linearOut", "linearOut", {
-				rate = 24,
-				lifetime = 0.2,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 1, 3 },
@@ -277,9 +373,9 @@ C04.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 4, 8.5),
-		heavy = hit("_heavy", 450, 1.45, 6, 9),
-		boss = hit("_boss", 500, 2.0, 8, 8),
+		normal = hit("", 400, 1, 2, 8.5),
+		heavy = hit("_heavy", 450, 1.45, 3, 9),
+		boss = hit("_boss", 500, 2.0, 4, 8),
 	},
 	ability = {
 		{
@@ -296,7 +392,7 @@ C04.beats = {
 					dur_ms = 580,
 					curves = { size = "snap", alpha = "snap" }, -- mark holds, fades at the end
 					colors = { VIOLET },
-					size_studs = { 2.4, 1, 2.4 },
+					size_studs = { 2.0, 1, 2.0 }, -- sheet: ring 2.0 studs
 					count = 0,
 					anchor = "ground",
 				},
@@ -307,30 +403,9 @@ C04.beats = {
 					neon = true,
 				}),
 				-- fork fan: three thin Spike blades from one point (centre + two at +-40 deg), unequal sizes
-				blade("proc_fork_flash", 3.6, 0, 0),
-				blade("proc_fork_flash_l", 3.6, -40, -1),
-				blade("proc_fork_flash_r", 3.6, 40, 1),
-				em(
-					"proc_fork_flash_sparks",
-					"SPARKS",
-					"Sparkle4",
-					"full",
-					279,
-					300,
-					0.9,
-					{ LILAC, VIOLET, MID2 },
-					"linearOut",
-					"linearOut",
-					{
-						count = 6,
-						lifetime = 0.3,
-						speed_range = { 4, 6 },
-						spread = 180,
-						rot = { 0, 70 },
-						rot_speed = { -200, 200 },
-						neon = true,
-					}
-				),
+				blade("proc_fork_flash", 2.6, 0, 0),
+				blade("proc_fork_flash_l", 2.6, -40, -1),
+				blade("proc_fork_flash_r", 2.6, 40, 1),
 			},
 		},
 	},
@@ -346,15 +421,15 @@ C04.beats = {
 					"full",
 					0,
 					300,
-					2.4,
+					1.4,
 					{ LILAC, VIOLET, UNDER },
 					"outCubic",
 					"linearOut",
 					{
-						count = 3,
-						rate = 8,
-						lifetime = 0.3,
-						size_start = 1.2,
+						count = 1,
+						rate = 3,
+						lifetime = 0.5,
+						size_start = 0.8,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
 						neon = true,
@@ -384,8 +459,8 @@ C04.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed_range = { 3, 7 },
 					spread = 180,
 					rot = { 0, 70 },
@@ -393,13 +468,6 @@ C04.beats = {
 					neon = true,
 				}
 			),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.4, HALO, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
-				neon = true,
-			}),
 		},
 	},
 	summon = {
@@ -427,8 +495,8 @@ C04.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 3,
-						lifetime = 0.3,
+						count = 2,
+						lifetime = 0.4,
 						size_start = 0.3,
 						speed = 0.8,
 						spread = 80,
@@ -436,12 +504,6 @@ C04.beats = {
 						neon = false,
 					}
 				),
-				em("summon_ripple", "RING", "SoftGlow", "low", 150, 150, 2.2, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.25,
-					att_offset = { 0, 1.1, 0 },
-					neon = true,
-				}),
 			}
 		),
 	},

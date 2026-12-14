@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EmitterLayers = require(script.Parent.Parent.EmitterLayers)
+local MatchClock = require(script.Parent.Parent.Parent.MatchClock)
 local FxCore = require(script.Parent.Parent.FxCore)
 local NewDiceStyles = require(script.Parent.Parent.NewDiceStyles)
 local Layout = require(ReplicatedStorage.Shared.Layout)
@@ -296,7 +297,7 @@ local function stepRoot(target, e, now)
 end
 
 local function step(dt)
-	local now = workspace:GetServerTimeNow()
+	local now = MatchClock.Now()
 	for target, item in badges do
 		if target.Parent == nil then
 			dropBadge(target)
@@ -388,7 +389,7 @@ end
 
 local function startRoot(shot, cfg, ending)
 	local target = shot.target
-	local now = workspace:GetServerTimeNow()
+	local now = MatchClock.Now()
 	if not target or not target.Parent or roots[target] or ending <= now then
 		return -- once per enemy ever (the server enforces it too); a stale record draws nothing
 	end

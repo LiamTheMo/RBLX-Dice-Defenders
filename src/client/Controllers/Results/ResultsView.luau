@@ -11,11 +11,12 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
+local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
-local HudSprites = require(script.Parent.Parent.Sprites)
 local ShopSprites = require(script.Parent.Parent.Shop.ShopSprites)
 local Sprites = require(script.Parent.ResultsSprites)
 local ResultsLogic = require(script.Parent.ResultsLogic)
+local RewardCell = require(script.Parent.Parent.RewardCell)
 
 local make = UiKit.make
 
@@ -35,9 +36,9 @@ local floorSize = 11
 
 local WHITE = Color3.new(1, 1, 1)
 local SOFT = Color3.fromRGB(205, 210, 235)
-local DARK = Color3.fromRGB(28, 28, 30)
-local RIM = Color3.fromRGB(190, 190, 196)
+local DARK = Color3.fromRGB(17, 17, 19)
 local ORANGE = Color3.fromRGB(253, 161, 11)
+local RIM = Color3.fromRGB(95, 95, 98)
 
 local THEME = {
 	Summary = {
@@ -171,27 +172,13 @@ local function panel(parent, name, x, y, w, h, radius, rim, z, fill: Color3?)
 		Size = UDim2.fromOffset(w, h),
 		Radius = radius,
 		Rim = rim,
-		BackgroundColor3 = fill or Color3.fromRGB(34, 34, 36),
+		BackgroundColor3 = fill or Color3.fromRGB(21, 21, 22),
 		ZIndex = z or 1,
 	})
 end
 
 local function setRim(panelFrame, color: Color3)
 	panelFrame:FindFirstChildOfClass("UIStroke").Color = color
-end
-
-local function glow(parent, x, y, w, h, radius, color, z)
-	local frames = {}
-	for i, a in { { 3, 0.55 }, { 8, 0.72 }, { 14, 0.85 }, { 22, 0.93 } } do
-		local f = box(parent, `Glow{i}`, x - a[1], y - a[1], w + 2 * a[1], h + 2 * a[1], {
-			BackgroundColor3 = color,
-			BackgroundTransparency = a[2],
-			ZIndex = z,
-		})
-		corner(f, radius + a[1])
-		table.insert(frames, f)
-	end
-	return frames
 end
 
 -- Neutral grey silhouette (no avatar yet / bot / unknown opponent).
@@ -274,29 +261,8 @@ function ResultsView.new(parent: GuiObject, handlers: { onContinue: () -> (), on
 		ImageTransparency = 0.62,
 		ZIndex = 1,
 	}, window)
-	-- The 5 px rim stroke draws outside the body, so the body sits 5 px in and the rim's outer edge is the window box.
-	local outline = box(
-		window,
-		"Outline",
-		-1,
-		-1,
-		WIN_W + 2,
-		WIN_H + 2,
-		{ BackgroundColor3 = Color3.fromRGB(11, 10, 12), ZIndex = 2 }
-	)
-	corner(outline, 33)
-	local body = box(window, "Body", 5, 5, WIN_W - 10, WIN_H - 10, { BackgroundColor3 = WHITE, ZIndex = 3 })
-	corner(body, 27)
-	make(
-		"UIGradient",
-		{ Color = ColorSequence.new(Color3.fromRGB(44, 44, 46), Color3.fromRGB(28, 28, 30)), Rotation = 90 },
-		body
-	)
-	local rim = Chrome.stroke(body, RIM, 5)
-	make("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(215, 216, 222), Color3.fromRGB(120, 118, 124)),
-		Rotation = 90,
-	}, rim)
+	-- The same window body, rim and glow as every menu (Chrome.window: dark line, snake rim, gradient fill, soft glow).
+	Chrome.window(window, 2)
 
 	local skipHit = make("TextButton", {
 		Name = "SkipHit",
@@ -419,114 +385,49 @@ local function count(self, label, final: string)
 	end
 end
 
--- Reward tile (one component per layout): mode "card" = Summary 152x176 (icon, value, chip); "cell" = duel bar 158x62.
-local TILE_CARD = { w = 152, h = 176, gap = 14 }
-local TILE_CELL = { w = 158, h = 62, gap = 8 }
-local CHIP = {
-	Coins = { "COINS", Color3.fromRGB(253, 209, 1), Color3.fromRGB(254, 138, 1) },
-	Gems = { "GEMS", Color3.fromRGB(237, 78, 253), Color3.fromRGB(139, 6, 252) },
-	Xp = { "XP", Color3.fromRGB(4, 221, 254), Color3.fromRGB(1, 116, 251) },
-}
-
-local function tileIcon(parent, t, h: number, x: number, y: number, maxW: number)
-	local key = if t.Kind == "Coins"
-		then "Coin"
-		elseif t.Kind == "Gems" then "Gem"
-		elseif t.Kind == "Xp" then "XpStar"
-		else nil
-	if key then
-		local w = artW(key, h)
-		local sc = math.min(1, maxW / w)
-		return art(parent, "Icon", key, h * sc, x + (maxW - w * sc) / 2, y, { ZIndex = 4 })
-	end
-	local img = t.ArtKey and HudSprites.DieArt[t.ArtKey]
-	img = (img and HudSprites.Dice[img]) or (t.DieId and HudSprites.Dice[HudSprites.DieArt[t.DieId] or ""]) or nil
-	if img then
-		return make("ImageLabel", {
-			Name = "Icon",
-			Image = img,
-			BackgroundTransparency = 1,
-			ScaleType = Enum.ScaleType.Fit,
-			Position = UDim2.fromOffset(x + (maxW - h) / 2, y),
-			Size = UDim2.fromOffset(h, h),
-			ZIndex = 4,
-		}, parent)
-	end
-	return art(parent, "Icon", "DieWhite", h, x + (maxW - artW("DieWhite", h)) / 2, y, { ZIndex = 4 }) -- unknown die art
-end
-
-local function chip(parent, name: string, str: string, c0: Color3, c1: Color3, x, y, w, h, size)
-	local pill = box(parent, name, x, y, w, h, { BackgroundColor3 = WHITE, ZIndex = 4 })
-	corner(pill, 999)
-	pillColors(pill, c0, c1)
-	Chrome.stroke(pill, Color3.fromRGB(8, 6, 8), 2)
-	text(pill, "Label", str, size, 0, 0, w, h, { ZIndex = 5 }, 3)
-end
+-- Reward tile (one component per layout): the shared reward cell (RewardCell, as the Play menu's), a square; mode "card" = Summary
+-- 140, "big" = duel 104. A cell is drawn with its glow, so the tile is a transparent holder the pop / rise tweens move.
+local TILE_CARD = { w = 140, h = 140, gap = 22 }
+local TILE_BIG = { w = 104, h = 104, gap = 18 }
+local CELL_KIND = { Coins = "Coin", Gems = "Gem", Xp = "Xp", Drop = "Die" }
+local DROP_GAP = 8 -- tighter spacing once drops join the three currencies
 
 local function buildTile(self, parent, t, x: number, y: number, mode: string)
-	local d = if mode == "card" then TILE_CARD else TILE_CELL
-	local tile = panel(
-		parent,
-		`Tile_{t.Kind}`,
-		x,
-		y,
-		d.w,
-		d.h,
-		if mode == "card" then 18 else 14,
-		if mode == "card" then 3 else 2,
-		3,
-		Color3.fromRGB(40, 40, 40)
-	)
-	rise(self, tile)
+	local d = if mode == "card" then TILE_CARD else TILE_BIG
 	local drop = t.Kind == "Drop"
-	local c0, c1
-	local chipText
-	if drop then
-		local base = Parts.RarityColor[t.Rarity or ""] or Color3.fromRGB(150, 150, 165)
-		c0, c1 = base, base:Lerp(Color3.new(0, 0, 0), 0.35)
-		chipText = string.upper(t.Rarity or "DIE")
-	else
-		chipText, c0, c1 = CHIP[t.Kind][1], CHIP[t.Kind][2], CHIP[t.Kind][3]
-	end
-	if mode == "card" then
-		tileIcon(tile, t, 80, 0, 12, d.w)
-		local num = text(tile, "Value", t.Text, if drop then 26 else 42, 6, 90, d.w - 12, 42, nil, 3)
-		if not drop then
-			count(self, num, t.Text)
-		end
-		chip(tile, "Chip", chipText, c0, c1, 10, 136, d.w - 20, 32, 22)
-	else
-		tileIcon(tile, t, 46, 6, 8, 46)
-		if drop then
-			text(tile, "Value", t.Text, 19, 56, 6, d.w - 62, 24, nil, 2)
-			chip(tile, "Chip", chipText, c0, c1, 58, 33, d.w - 66, 22, 15)
-		else
-			local num = text(tile, "Value", t.Text, 34, 56, 8, d.w - 62, 46, nil, 3)
-			count(self, num, t.Text)
-		end
+	local tile = box(parent, `Tile_{t.Kind}`, x, y, d.w, d.h, { ZIndex = 3 })
+	local _, amount = RewardCell.Build(tile, {
+		Kind = if drop and t.Cell then t.Cell elseif drop and t.Item then "Item" else CELL_KIND[t.Kind],
+		Id = t.DieId or t.ArtKey,
+		Rarity = t.Rarity,
+		Text = if drop then tostring(t.Count or 1) else t.Text,
+		Label = if drop and t.Cell == "Weapon" then t.Name elseif drop and not t.Item and not t.Cell then string.upper(t.Name or t.Rarity or "DIE") else nil,
+	}, 0, 0, d.w, 3, 1)
+	rise(self, tile)
+	if not drop then
+		count(self, amount, t.Text)
 	end
 	return tile
 end
 
 -- Tiles in one row of constant tile size: up to 4 centred in `w`, more -> an X-only ScrollingFrame (thin bar, touch drag).
 local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mode: string)
-	local d = if mode == "card" then TILE_CARD else TILE_CELL
+	local d = if mode == "card" then TILE_CARD else TILE_BIG
 	local n = #tiles
-	local total = n * d.w + (n - 1) * d.gap
+	local total = n * d.w + (n - 1) * DROP_GAP
 	local out = {}
 	if total <= w then
 		local gap, x0 = d.gap, x + (w - total) / 2
-		if mode == "card" then -- equal space between tiles and to the frame rim (the frame is 16 px wider each side than `w`)
-			gap = (w + 32 - n * d.w) / (n + 1)
-			x0 = x - 16 + gap
-		end
+		-- equal space between tiles and to the frame rim (the frame is 16 px wider each side than `w`)
+		gap = (w + 32 - n * d.w) / (n + 1)
+		x0 = x - 16 + gap
 		for i, t in tiles do
 			table.insert(out, { tile = buildTile(self, parent, t, x0 + (i - 1) * (d.w + gap), y, mode) })
 		end
 		return out
 	end
 	-- inner padding keeps the tile rims unclipped; the thin bar sits in its own gutter below the tiles, inside the panel
-	local pad, lift = if mode == "card" then 4 else 3, if mode == "card" then 0 else 3
+	local pad, lift = 4, 0
 	local sf = make("ScrollingFrame", {
 		Name = "TileScroll",
 		BackgroundTransparency = 1,
@@ -543,7 +444,7 @@ local function tilesRow(self, parent, tiles, x: number, y: number, w: number, mo
 		ZIndex = 3,
 	}, parent)
 	for i, t in tiles do
-		local left = pad + (i - 1) * (d.w + d.gap)
+		local left = pad + (i - 1) * (d.w + DROP_GAP)
 		-- the scroller moves to the tile just popped, so each new reward is in view
 		table.insert(
 			out,
@@ -555,6 +456,59 @@ end
 
 local function trophy(parent, h: number, x: number, y: number)
 	return art(parent, "Trophy", "Trophy", h, x, y)
+end
+
+-- The orange-rimmed rewards frame with its glints and title (Summary RUN REWARDS, Duel MATCH REWARDS).
+local function rewardsFrame(self, g, fy: number, fh: number, title: string)
+	-- One soft glow image (the menus' MenuGlow) round the frame, tinted by an orange-to-gold gradient, instead of stacked frames.
+	local halo = make("ImageLabel", {
+		Name = "Glow",
+		BackgroundTransparency = 1,
+		Image = BagSprites.MenuGlow.Image,
+		ImageColor3 = WHITE,
+		ImageTransparency = 0.25,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(68, 68, 76, 76),
+		Position = UDim2.fromOffset(GUT - 28, fy - 28),
+		Size = UDim2.fromOffset(CW + 56, fh + 56),
+		ZIndex = 1,
+	}, g)
+	make("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 120, 0), Color3.fromRGB(255, 205, 40)),
+		Rotation = 90,
+	}, halo)
+	local frame = panel(g, "Frame", GUT, fy, CW, fh, 28, 5, 2, Color3.fromRGB(22, 22, 22))
+	setRim(frame, ORANGE)
+	for _, side in { -1, 1 } do
+		local gl =
+			box(g, "Glint", WIN_W / 2 + side * 160 - 55, fy + 28, 110, 3, { BackgroundColor3 = ORANGE, ZIndex = 3 })
+		make("UIGradient", {
+			Transparency = NumberSequence.new(
+				if side < 0
+					then { NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }
+					else { NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }
+			),
+		}, gl)
+	end
+	text(g, "Title", title, 38, GUT, fy + 8, CW, 46, nil, 4)
+end
+
+-- Rewards pop in one at a time: each tile is centre-anchored so the pop grows from its middle, not its top-left corner.
+local function popRow(self, items, d)
+	for _, item in items do
+		item.tile.AnchorPoint = Vector2.new(0.5, 0.5)
+		item.tile.Position += UDim2.fromOffset(d.w / 2, d.h / 2)
+		for _, r in self._rise do -- the slide-in tweens back to the recorded rest position: keep it the centred one
+			if r.inst == item.tile then
+				r.pos = item.tile.Position
+			end
+		end
+		local scale = make("UIScale", { Scale = 1 }, item.tile)
+		table.insert(
+			self._pops,
+			item.scroller and { scale = scale, scroller = item.scroller, reveal = item.reveal } or { scale = scale }
+		)
+	end
 end
 
 -- Summary: stats strip (3 -> 2 -> 1 cells) + RUN REWARDS (4 -> 3 tiles).
@@ -605,39 +559,10 @@ function ResultsView:_summary(v)
 	if #v.Tiles > 0 then
 		local g = group(self, "rewards", 4)
 		local fy, fh = 232, 262
-		glow(g, GUT, fy, CW, fh, 28, ORANGE, 1)
-		local frame = panel(g, "Frame", GUT, fy, CW, fh, 28, 5, 2, Color3.fromRGB(36, 36, 36))
-		setRim(frame, ORANGE)
-		for _, side in { -1, 1 } do
-			local gl =
-				box(g, "Glint", WIN_W / 2 + side * 160 - 55, fy + 28, 110, 3, { BackgroundColor3 = ORANGE, ZIndex = 3 })
-			make("UIGradient", {
-				Transparency = NumberSequence.new(
-					if side < 0
-						then { NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }
-						else { NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }
-				),
-			}, gl)
-		end
-		text(g, "Title", "RUN REWARDS", 38, GUT, fy + 8, CW, 46, nil, 4)
-		for _, item in tilesRow(self, g, v.Tiles, GUT + 16, fy + 62, CW - 32, "card") do
-			-- centre-anchored so the pop grows from the middle of the tile, not its top-left corner
-			item.tile.AnchorPoint = Vector2.new(0.5, 0.5)
-			item.tile.Position += UDim2.fromOffset(TILE_CARD.w / 2, TILE_CARD.h / 2)
-			for _, r in self._rise do -- the slide-in tweens back to the recorded rest position: keep it the centred one
-				if r.inst == item.tile then
-					r.pos = item.tile.Position
-				end
-			end
-			local scale = make("UIScale", { Scale = 1 }, item.tile)
-			table.insert(
-				self._pops,
-				item.scroller and { scale = scale, scroller = item.scroller, reveal = item.reveal } or { scale = scale }
-			)
-		end
+		rewardsFrame(self, g, fy, fh, "RUN REWARDS")
+		popRow(self, tilesRow(self, g, v.Tiles, GUT + 16, fy + 84, CW - 32, "card"), TILE_CARD)
 	end
 end
-
 local function playerCard(
 	self,
 	g,
@@ -650,11 +575,25 @@ local function playerCard(
 	winner: boolean,
 	badgeLeft: boolean
 )
-	local card = panel(g, name, x, y, w, h, 22, 3, 3, Color3.fromRGB(32, 32, 34))
+	local card = panel(g, name, x, y, w, h, 22, 3, 3, Color3.fromRGB(20, 20, 21))
 	if winner then
-		for _, gf in glow(g, x, y, w, h, 22, Color3.fromRGB(255, 160, 0), 2) do
-			rise(self, gf)
-		end
+		local halo = make("ImageLabel", { -- the menus' soft glow (gradient tinted), not stacked frames
+			Name = "WinnerGlow",
+			BackgroundTransparency = 1,
+			Image = BagSprites.MenuGlow.Image,
+			ImageColor3 = WHITE,
+			ImageTransparency = 0.2,
+			ScaleType = Enum.ScaleType.Slice,
+			SliceCenter = Rect.new(68, 68, 76, 76),
+			Position = UDim2.fromOffset(x - 24, y - 24),
+			Size = UDim2.fromOffset(w + 48, h + 48),
+			ZIndex = 2,
+		}, g)
+		make("UIGradient", {
+			Color = ColorSequence.new(Color3.fromRGB(255, 190, 20), Color3.fromRGB(255, 120, 0)),
+			Rotation = 90,
+		}, halo)
+		rise(self, halo)
 		setRim(card, Color3.fromRGB(248, 216, 40))
 		card:FindFirstChildOfClass("UIStroke"):SetAttribute("Rim", 4)
 		card:FindFirstChildOfClass("UIStroke").Thickness = 4
@@ -722,17 +661,11 @@ local function playerCard(
 	end
 end
 
--- Duel (Victory / Defeat): cards, delta + total, MATCH REWARDS (coin cell), level bar.
+-- Duel (Victory / Defeat): cards, delta + total, MATCH REWARDS (the Summary frame, bigger tiles, same pop-in). No level bar.
 function ResultsView:_duel(v)
 	local d = v.Duel
-	local hasLevel = v.Level ~= nil
-	local s1, s2, s3 = 0, 0, 0
-	if not hasLevel then -- no level bar: spread the freed 59 px
-		s1, s2, s3 = 12, 30, 50
-	end
-
 	local pg = group(self, "players", 4)
-	local cy = 115 + s1
+	local cy = 112
 	local win = v.Self.Winner
 	playerCard(
 		self,
@@ -741,18 +674,18 @@ function ResultsView:_duel(v)
 		GUT,
 		cy,
 		308,
-		105,
+		96,
 		{ Name = v.Self.Name or "You", UserId = v.Self.UserId, DRText = d.DRText },
 		win,
 		true
 	)
 	local opp = v.Opponent or { Name = "Opponent" }
-	playerCard(self, pg, "Card_Opponent", WIN_W - GUT - 308, cy, 308, 105, opp, opp.Winner == true, false)
-	text(pg, "VS", "VS", 46, WIN_W / 2 - 30, cy + 26, 60, 52, { Rotation = -6 }, 4)
+	playerCard(self, pg, "Card_Opponent", WIN_W - GUT - 308, cy, 308, 96, opp, opp.Winner == true, false)
+	text(pg, "VS", "VS", 46, WIN_W / 2 - 30, cy + 22, 60, 52, { Rotation = -6 }, 4)
 
 	-- Delta + total.
 	local tg = group(self, "trophies", 4)
-	local ty = 238 + s2
+	local ty = 220
 	local bar = panel(tg, "Bar", GUT, ty, CW, 90, 24, 3, 1)
 	rise(self, bar)
 	local kind = d.DeltaKind
@@ -825,48 +758,12 @@ function ResultsView:_duel(v)
 		end)
 	end
 
-	-- MATCH REWARDS: the same tiles as the Summary, in a compact cell.
+	-- MATCH REWARDS: the Summary's frame and pop-in, with bigger tiles than the old compact cell.
 	if #v.Tiles > 0 then
 		local rg = group(self, "rewards", 4)
-		local ry = 362 + s3
-		local rbar = panel(rg, "Bar", GUT, ry, CW, 78, 22, 3, 1)
-		rise(self, rbar)
-		local label = "MATCH REWARDS"
-		local lw = Parts.measure(label, 24) + 56
-		local lp = box(rg, "TitlePill", WIN_W / 2 - lw / 2, ry - 26, lw, 36, { BackgroundColor3 = DARK, ZIndex = 3 })
-		corner(lp, 18)
-		Chrome.stroke(lp, RIM, 2)
-		text(lp, "Label", label, 24, 0, 0, lw, 36, nil, 3)
-		tilesRow(self, rg, v.Tiles, GUT + 8, ry + 10, CW - 16, "cell")
-	end
-
-	-- Level bar.
-	if hasLevel then
-		local lg = group(self, "level", 4)
-		local ly = 456
-		local lbar = panel(lg, "Bar", GUT, ly, CW, 43, 21, 3, 1)
-		rise(self, lbar)
-		self._lvLabel = text(
-			lg,
-			"LvLabel",
-			v.Level.LevelText,
-			27,
-			GUT + 14,
-			ly + 4,
-			96,
-			32,
-			{ TextXAlignment = Enum.TextXAlignment.Left },
-			3
-		)
-		local track, f = Chrome.track(lg, {
-			Name = "Track",
-			Position = UDim2.fromOffset(GUT + 116, ly + 3),
-			Size = UDim2.fromOffset(CW - 116 - 10, 37),
-			ZIndex = 2,
-		}, Color3.fromRGB(190, 40, 248))
-		f.Size = UDim2.fromScale(v.Level.Frac, 1)
-		self._level = { fill = f, v = v.Level }
-		self._xpText = text(track, "XpText", v.Level.Text, 26, 0, 0, CW - 126, 37, { ZIndex = 5 }, 3)
+		local fy, fh = 322, 168
+		rewardsFrame(self, rg, fy, fh, "MATCH REWARDS")
+		popRow(self, tilesRow(self, rg, v.Tiles, GUT + 16, fy + 54, CW - 32, "big"), TILE_BIG)
 	end
 end
 
@@ -906,6 +803,7 @@ function ResultsView:_restore(r)
 	}, btn)
 	text(btn, "Price", price, 30, bw - 18 - pw, 0, pw, bh, { TextXAlignment = Enum.TextXAlignment.Right }, 3)
 	local feel = make("UIScale", { Name = "Feel", Scale = 1 }, btn)
+	UiKit.growFromCentre(feel)
 	local hit = make("TextButton", {
 		Name = "Hit",
 		BackgroundTransparency = 1,
@@ -1008,9 +906,9 @@ function ResultsView:Render(v, animate: boolean)
 		self:_summary(v)
 	else
 		self:_duel(v)
-		if v.Restore then
-			self:_restore(v.Restore)
-		end
+	end
+	if v.Restore then -- the paid pill: Restore DR after a 1v1 loss, Double Rewards after a Solo / Co-op run
+		self:_restore(v.Restore)
 	end
 	for _, name in GROUPS do
 		local g = self.Window:FindFirstChild(name)

@@ -12,10 +12,37 @@ return {
 		Play = "rbxassetid://128965276160933",
 		Codes = "rbxassetid://74109008812258",
 		Daily = "rbxassetid://109962548987845",
+		Worlds = "rbxassetid://87758081918918", -- Play_WorldsIcon.png (Play menu WORLDS tab)
+	},
+	-- Lobby menu cell icons (LobbyHud cell): paste your own ids; "" shows a lettered placeholder.
+	HudIcon = {
+		Shop = "rbxassetid://125289299659936",
+		Bag = "rbxassetid://75591026231119",
+		Play = "rbxassetid://100183238680091",
+		Roll = "rbxassetid://105066497016412",
+		Quests = "rbxassetid://107064000719974",
+		Profile = "rbxassetid://128256374862464",
+		Guide = "rbxassetid://127901610537534",
+		Codes = "rbxassetid://84522259260042",
+		Daily = "rbxassetid://138272009659877",
+	},
+	-- The lobby's top-right bar (LobbyHud): event timer, player list, update notes, settings.
+	TopBar = {
+		Timer = "rbxassetid://92866825110217",
+		Players = "rbxassetid://85506819751407",
+		Megaphone = "rbxassetid://101953804328070",
+		Settings = "rbxassetid://129646172601705",
+	},
+	-- World holograms over the Play portal and the Roll station (LobbyBeacons): Assets/UI/new/lobby hud/{lobby,roll} hologram.png, uploaded 2026-12-08.
+	Beacon = {
+		Play = "rbxassetid://82384461859693",
+		Roll = "rbxassetid://86416212219395",
+		Trait = "rbxassetid://113811641609386",
 	},
 	Loading = "rbxassetid://112565623237415", -- loading screen picture: Assets/UI/new/loading menu/loading screen.png
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
+	TraitCrystal = "rbxassetid://100050969314234", -- Assets/UI/new/icons/currency/Trait Crystal.png
 	-- Wave-kind skulls (same skull size in all three): Assets/UI/new/game hud/export/Wave_*.png, uploaded by tools/upload_wave_icons.py.
 	Wave = {
 		Regular = "rbxassetid://126379185361082",
@@ -44,7 +71,7 @@ return {
 		SlotGrey = "rbxassetid://86679428947492", -- HUD_SlotGrey.png (lighter grey: loading)
 		Plus = "rbxassetid://107677699351348", -- HUD_Plus.png (empty slot)
 		Gear = "rbxassetid://121271384774331", -- HUD_Gear.png
-		Surrender = "rbxassetid://71435271035743", -- HUD_Surrender.png: the Gear button with a white flag (in-match surrender)
+		Surrender = "rbxassetid://90304780976944", -- Assets/UI/icons/hud/SurrenderFlag.png (in-match surrender flag), uploaded 2026-12-11
 		-- In-match HUD (text-free sheet, native px, whole art, no slicing; keep aspect when scaling).
 		GameBar = "rbxassetid://72468083657559", -- Game_StatusBar.png 660x74
 		GameDivider = "rbxassetid://105844333790925", -- Game_StatusDivider.png 8x40
@@ -69,10 +96,10 @@ return {
 		Venom = "rbxassetid://128060362837884",
 		Beacon = "rbxassetid://102100012993419",
 		Mirror = "rbxassetid://109485211892314",
-		Gravity = "rbxassetid://116155124108405",
+		Gravity = "rbxassetid://102524671156082",
 		Chrono = "rbxassetid://79993192825711",
 		Forge = "rbxassetid://107137343829400",
-		Sunder = "rbxassetid://99148533058410",
+		Sunder = "rbxassetid://102737465642805",
 		Astral = "rbxassetid://72421605523441",
 		Dragon = "rbxassetid://79424302978046", -- Wyvern (S01); replaced 2026-11-28 (was 111461360208634)
 		-- New die icons (Assets/Models/Dice/reference/v1.00 Release/dice top icon), group-owned Images uploaded 2026-11-28.
@@ -107,7 +134,7 @@ return {
 		CourtJester = "rbxthumb://type=Asset&id=140208999198089&w=256&h=256",
 	},
 	-- Per-art size nudge for the lobby deck tiles: the art is drawn smaller inside its export than the others (1 = default).
-	DiceScale = { Sunder = 1.15 },
+	DiceScale = {}, -- (Sunder's nudge went into its enlarged export)
 	DieArt = {
 		C01 = "Pebble",
 		C02 = "Needle",

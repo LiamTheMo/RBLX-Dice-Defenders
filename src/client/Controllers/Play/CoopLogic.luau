@@ -72,9 +72,9 @@ function CoopLogic.key(snap: any): string
 	return table.concat(parts, ";")
 end
 
--- The CO-OP button opens the popup unless the server says no party is possible, or the Roll tutorial stage blocks play.
-function CoopLogic.canOpen(snap: any, blocked: boolean): boolean
-	return snap ~= nil and snap.CanParty ~= false and not blocked
+-- The CO-OP button opens the popup unless the server says no party is possible.
+function CoopLogic.canOpen(snap: any): boolean
+	return snap ~= nil and snap.CanParty ~= false
 end
 
 -- A party of two where nobody was two a moment ago: a random match just formed.
@@ -126,10 +126,10 @@ function CoopLogic.cleanInvite(p: any): { FromUserId: number, FromName: string, 
 	return { FromUserId = p.FromUserId, FromName = p.FromName, Seconds = math.clamp(p.Seconds, 1, 60) }
 end
 
--- Invites are ignored while a match plays or a tutorial step blocks play.
-function CoopLogic.inviteBlocked(snap: any, tutorialStage: any): boolean
+-- Invites are ignored while a match plays.
+function CoopLogic.inviteBlocked(snap: any): boolean
 	local phase = snap and snap.Phase
-	return tutorialStage == "Roll" or (phase ~= nil and phase ~= "Lobby" and phase ~= "Ended")
+	return phase ~= nil and phase ~= "Lobby" and phase ~= "Ended"
 end
 
 -- Pending invites, shown one at a time. One entry per inviter (a newer one replaces the queued older one).

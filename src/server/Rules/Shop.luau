@@ -57,6 +57,14 @@ local function pay(profile, offer, price: number?): (boolean, string?, any?)
 	if offer.DrRestore and Rating.Restorable(profile.Rating) <= 0 then
 		bundle.Gems = offer.RestoreFallbackGems -- nothing to restore (a newer match settled): the charge is compensated
 	end
+	if offer.DoubleRun then
+		local run = profile.DoubleRun
+		if type(run) == "table" and run.RunId ~= 0 and next(run.Bundle) ~= nil then
+			bundle = table.clone(run.Bundle) -- the run's reward a second time
+		else
+			bundle.Gems = offer.DoubleFallbackGems -- nothing left to double (a replay, a refused settle): the charge is compensated
+		end
+	end
 	if price then
 		bundle[offer.Currency] = -price
 	end
@@ -75,6 +83,9 @@ local function pay(profile, offer, price: number?): (boolean, string?, any?)
 	end
 	if ok and offer.DrRestore then
 		Rating.Restore(profile.Rating) -- a no-op when the compensation above replaced it
+	end
+	if ok and offer.DoubleRun then
+		profile.DoubleRun = { RunId = 0, Bundle = {} } -- once: a second receipt pays the fallback Gems
 	end
 	if ok and (offer.Limit or offer.FirstBonus) then
 		-- capped: a paid receipt past the limit still grants (below), and the save must stay within 0..Limit

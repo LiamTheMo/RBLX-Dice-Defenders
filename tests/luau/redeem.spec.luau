@@ -35,8 +35,8 @@ local function failFree(limiter, n, now)
 end
 
 test("Normalize trims whitespace and upper-cases; non-strings are nil", function()
-	expectEq(Redeem.Normalize(" welcome "), "WELCOME", "spaces")
-	expectEq(Redeem.Normalize("\t\r\nWeLcOmE\n "), "WELCOME", "mixed whitespace and case")
+	expectEq(Redeem.Normalize(" beta "), "BETA", "spaces")
+	expectEq(Redeem.Normalize("\t\r\nBeTa\n "), "BETA", "mixed whitespace and case")
 	expectEq(Redeem.Normalize("ab-c_9"), "AB-C_9", "symbols and digits kept")
 	expectEq(Redeem.Normalize("a b"), "A B", "inner space kept")
 	expectEq(Redeem.Normalize("   "), "", "blank")
@@ -49,14 +49,14 @@ end)
 test("Claim: a valid code in any case pays its Gold once and records the Id", function()
 	local p = fresh()
 	p.Gold = 7
-	local ok, code = Redeem.Claim(p, " welcome ", T)
+	local ok, code = Redeem.Claim(p, " beta ", T)
 	expect(ok and code == nil, "redeemed")
-	expectEq(p.Gold, 7 + Codes.ByCode.WELCOME.Gold, "gold paid")
-	expectEq(p.Redeemed.welcome, true, "id recorded")
+	expectEq(p.Gold, 7 + Codes.ByCode.BETA.Gold, "gold paid")
+	expectEq(p.Redeemed.beta, true, "id recorded")
 end)
 
 test("Claim: unknown text is Invalid and changes nothing", function()
-	for _, text in { "NOPE", "WELCOMEX", "", "WEL COME", "welcome!", 5, true, {} } do
+	for _, text in { "NOPE", "BETAX", "", "BE TA", "beta!", 5, true, {} } do
 		local p = fresh()
 		local before = snap(p)
 		local ok, code = Redeem.Claim(p, text, T)
@@ -80,9 +80,9 @@ end)
 
 test("Claim: a double call grants once; the second is AlreadyRedeemed in any case", function()
 	local p = fresh()
-	expect(Redeem.Claim(p, "WELCOME", T), "first")
+	expect(Redeem.Claim(p, "BETA", T), "first")
 	local gold = p.Gold
-	local ok, code = Redeem.Claim(p, "welcome", T)
+	local ok, code = Redeem.Claim(p, "beta", T)
 	expect(not ok and code == "AlreadyRedeemed", "second")
 	expectEq(p.Gold, gold, "paid once")
 end)
@@ -91,24 +91,24 @@ test("Claim: Overflow leaves the profile unchanged and the code unredeemed", fun
 	local p = fresh()
 	p.Gold = Economy.MAX - 1
 	local before = snap(p)
-	local ok, code = Redeem.Claim(p, "WELCOME", T)
+	local ok, code = Redeem.Claim(p, "BETA", T)
 	expect(not ok and code == "Overflow", "overflow")
 	expectEq(snap(p), before, "unchanged")
 	p.Gold = 0
-	expect(Redeem.Claim(p, "WELCOME", T), "still redeemable once there is room")
+	expect(Redeem.Claim(p, "BETA", T), "still redeemable once there is room")
 end)
 
 test("Attempt replies only Invalid, Expired, AlreadyRedeemed or RateLimited; each is a failure", function()
 	local limiter = Redeem.NewLimiter()
 	local p = fresh()
 	p.Gold = Economy.MAX
-	local _, overflow = Redeem.Attempt(limiter, p, "WELCOME", T)
+	local _, overflow = Redeem.Attempt(limiter, p, "BETA", T)
 	expectEq(overflow, "Invalid", "Overflow is not revealed")
 	expectEq(limiter.failures, 1, "overflow counted")
 	local q = fresh()
-	expect(Redeem.Attempt(limiter, q, "welcome", T), "valid code ok")
+	expect(Redeem.Attempt(limiter, q, "beta", T), "valid code ok")
 	expectEq(limiter.failures, 1, "success not counted")
-	local _, again = Redeem.Attempt(limiter, q, "WELCOME", T)
+	local _, again = Redeem.Attempt(limiter, q, "BETA", T)
 	expectEq(again, "AlreadyRedeemed", "already")
 	expectEq(limiter.failures, 2, "AlreadyRedeemed counted")
 	local _, expired = Redeem.Attempt(limiter, fresh(), "OLD", T, TIMED)
@@ -124,7 +124,7 @@ test("limiter: free failures never lock; a success neither counts nor resets", f
 		expect(not ok and code == "Invalid" and abuse == false, "free failure " .. i)
 	end
 	expectEq(limiter.lockedUntil, -math.huge, "not locked")
-	expect(Redeem.Attempt(limiter, p, "WELCOME", T), "a valid code still works")
+	expect(Redeem.Attempt(limiter, p, "BETA", T), "a valid code still works")
 	expectEq(limiter.failures, L.freeFailures, "success not counted, not reset")
 	local _, code = Redeem.Attempt(limiter, p, "NOPE", T)
 	expectEq(code, "Invalid", "the next failure is still evaluated")
@@ -136,13 +136,13 @@ test("limiter: while locked, RateLimited without evaluating the code; evaluated 
 	failFree(limiter, L.freeFailures + 1, T) -- locked until T + 15
 	local p = fresh()
 	local before = snap(p)
-	local ok, code = Redeem.Attempt(limiter, p, "WELCOME", T + 14)
+	local ok, code = Redeem.Attempt(limiter, p, "BETA", T + 14)
 	expect(not ok and code == "RateLimited", "locked")
 	expectEq(snap(p), before, "a valid code was not evaluated")
-	local _, code2 = Redeem.Attempt(limiter, nil, "WELCOME", T + 14) -- evaluating would throw on nil
+	local _, code2 = Redeem.Attempt(limiter, nil, "BETA", T + 14) -- evaluating would throw on nil
 	expectEq(code2, "RateLimited", "not evaluated (nil profile)")
-	expect(Redeem.Attempt(limiter, p, "WELCOME", limiter.lockedUntil), "evaluated once the lock ends")
-	expectEq(p.Redeemed.welcome, true, "and redeemed")
+	expect(Redeem.Attempt(limiter, p, "BETA", limiter.lockedUntil), "evaluated once the lock ends")
+	expectEq(p.Redeemed.beta, true, "and redeemed")
 end)
 
 test("limiter: each further failure doubles the lock up to 600 s; locked replies never extend it", function()
@@ -182,12 +182,12 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 	expectEq(separate.failures, 3, "limiters are independent")
 end)
 
-test("shipped catalog: one launch code paying the daily quest's Gold; every code is well formed", function()
-	expectEq(#Codes.List, 1, "one code")
-	local welcome = Codes.ByCode.WELCOME
-	expect(welcome ~= nil and welcome.Id == "welcome", "WELCOME -> welcome")
-	expectEq(welcome.Gold, QuestConfig.ById.D1.Reward.Gold, "= the D1 daily reward")
-	expectEq(welcome.Gold, 100, "100 Gold")
+test("shipped catalog: the launch code BETA first; every code is well formed", function()
+	expectEq(#Codes.List, 4, "BETA, RELEASE, the stand-in TRAITS code and the Rewards NPC gift")
+	local beta = Codes.ByCode.BETA
+	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
+	expectEq(beta.Gold, 1500, "1500 Gold")
+	expectEq(beta.Gems, 1000, "1000 Gems")
 	local ids = {}
 	for _, entry in Codes.List do
 		expect(type(entry.Id) == "string" and #entry.Id > 0 and ids[entry.Id] == nil, "unique id " .. entry.Id)
@@ -201,7 +201,7 @@ test("shipped catalog: one launch code paying the daily quest's Gold; every code
 	expect(table.isfrozen(Codes.List) and table.isfrozen(Codes.ByCode), "catalog frozen")
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
-	for _, id in { "welcome" } do
+	for _, id in { "beta", "community" } do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
 end)
@@ -211,17 +211,20 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 	for path, source in __sources do
 		if string.sub(path, 1, 18) == "ReplicatedStorage/" or string.sub(path, 1, 14) == "StarterPlayer/" then
 			scanned += 1
-			expect(not string.find(source, "WELCOME", 1, true), path .. " contains WELCOME")
+			expect(not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do
-				expect(not string.find(source, entry.Code, 1, true), path .. " contains " .. entry.Code)
+				-- RELEASE is the public Guidebook code: the walkthrough types it into the Codes box for the player
+				local guideCode = entry.Code == "RELEASE"
+					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
+				expect(guideCode or not string.find(source, entry.Code, 1, true), path .. " contains " .. entry.Code)
 			end
 		end
 	end
 	expect(scanned > 10, "scanned the shared and client modules (" .. scanned .. ")")
 	expect(__sources["StarterPlayer/StarterPlayerScripts/Client/init.client"] ~= nil, "entry scripts scanned too")
 	local server = __sources["ServerScriptService/Server/Config/Codes"]
-	expect(server ~= nil and string.find(server, "WELCOME", 1, true) ~= nil, "the scan sees the server table")
+	expect(server ~= nil and string.find(server, "BETA", 1, true) ~= nil, "the scan sees the server table")
 end)
 
 test("Claim pays through Rewards.Apply: Gold and optional Gems land whole or not at all, once per code", function()
@@ -229,7 +232,10 @@ test("Claim pays through Rewards.Apply: Gold and optional Gems land whole or not
 	local GEMS = { ByCode = { GEM = { Id = "gem", Code = "GEM", Gold = 10, Gems = 5 } } }
 	local p = fresh()
 	expect(Redeem.Claim(p, " gem ", T, GEMS), "redeemed")
-	expect(p.Gold == 10 and p.Gems == 55 and p.Redeemed.gem == true, "Gold and Gems paid, id recorded")
+	expect(
+		p.Gold == 10 and p.Gems == ProfileSchema.Default().Gems + 5 and p.Redeemed.gem == true,
+		"Gold and Gems paid, id recorded"
+	)
 	local before = snap(p)
 	local _, again = Redeem.Claim(p, "GEM", T, GEMS)
 	expectEq(again, "AlreadyRedeemed", "once")
@@ -245,4 +251,15 @@ test("Claim pays through Rewards.Apply: Gold and optional Gems land whole or not
 	end
 	local source = __sources["ServerScriptService/Server/Rules/Redeem"]
 	expect(not string.find(source, "TryChange", 1, true), "Redeem pays only through Rewards.Apply")
+end)
+
+test("the Rewards NPC gift is never typeable: only ClaimId pays it, once", function()
+	local profile = ProfileSchema.Default()
+	local ok, code = Redeem.Claim(profile, "COMMUNITY_REWARD", 0)
+	expect(not ok and code == "Invalid", "typing it reads as Invalid")
+	local before = profile.Gold
+	local paid = Redeem.ClaimId(profile, "community", 0)
+	expect(paid and profile.Gold > before and profile.Redeemed.community == true, "ClaimId pays and flags it")
+	local again, why = Redeem.ClaimId(profile, "community", 0)
+	expect(not again and why == "AlreadyRedeemed", "once only")
 end)

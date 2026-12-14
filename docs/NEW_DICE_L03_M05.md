@@ -30,11 +30,11 @@ Class ramps (Legendary class 7..15) are in `Config/DiceClasses`.
 | M04 | Harlequin | Court Jester | Knocks the opponent's 2 highest-pip dice down to a lower pip | Lifts your 2 lowest-pip dice by 2 pips |
 | M05 | Marauder | Goblin King | Sends 6 Grunts into the opponent's lane | Pays MP worth 2 Summons |
 
-Drop: clearing a boss wave past wave 50 drops that boss's Mythic, 0.1% on wave 51, +0.01% per wave, capped at 1%
+Drop: a boss killed on a cleared wave can drop its Mythic at any boss wave, a flat 0.1% up to wave 51, then +0.01% per wave, capped at 1%
 (`Balance.BossDieDrop`, `Balance.BossDice`, `Quests.BossDieDrop`). They are never in the Roll pool, never featured and never
 a shop / milestone random die. The drop shows in the loot feed; the die is paid with the run reward.
 
-## Wave 500 (`tools/balance_sim.luau` through the `tests/luau/run.py` bundle with the seven dice released, all dice top level, 12 seeds, "full" bot)
+## Wave 500 (retired balance simulator, with the seven dice released, all dice top level, 12 seeds, "full" bot)
 
 | Deck | Lost wave min / median / max (cap 800) |
 |------|------------------------------------------|

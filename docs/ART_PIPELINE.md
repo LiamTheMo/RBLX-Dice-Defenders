@@ -1,7 +1,7 @@
 # UI, Dice Art, 3D Modeling and Asset Production Contract
 **Status:** mandatory visual-pipeline requirement. This is an asset-production specification, not a claim that images are already created.
 
-Source art, models, audio and references live in `Assets/`, which is gitignored and local to the owner's machine (it is not in the repository). Per-die model data used in game is in `src/client/Controllers/Dice/*ModelData.luau`; asset build scripts are in `tools/`.
+Source art, models, audio and references live in `Assets/`, which is gitignored and local to the owner's machine (it is not in the repository). Per-die model data used in game is in `src/client/Controllers/Dice/*ModelData.luau`.
 
 ## Non-negotiable generation rule
 - **All new UI art** must be generated through ChatGPT image generation: full panels, buttons, frames, rarity borders, symbols, icons, bars, backgrounds, prompts, overlays, currency art, shop/chest imagery, HUD elements and gameplay cards.
@@ -24,7 +24,7 @@ Per each stable ID C01–C07, R01–R05, E01, E02, E03, L01, L02, M01, S01:
 ## UI generated asset checklist
 - Lobby home, world selection, stage card, Play menu (Solo, Co-op, Duel queue). Proposed, not built: Infinite access and a season leaderboard.
 - HUD wave/boss/progress, 15-cell board, spawn button and MP meter, dice detail tooltip, in-match upgrade strip, shared lives/team portraits, pause/reconnect.
-- Match HUD art (status bar, divider, hearts, blank upgrade tile) is cut from `Assets/UI/new/game hud/game-hud-without-text.png` by `tools/slice_game_hud.py`; the summon pill and gear reuse `SharedSprites.PillPurple` and `Sprites.Hud.Gear`; dice and text are drawn in code.
+- Match HUD art (status bar, divider, hearts, blank upgrade tile) is cut from `Assets/UI/new/game hud/game-hud-without-text.png`; the summon pill and gear reuse `SharedSprites.PillPurple` and `Sprites.Hud.Gear`; dice and text are drawn in code.
 - Collection rarity filters, dice cards, locked state, detail/compare, level/copies, crafting.
 - Gold/Gem wallets, rotating store cards, purchase confirmation, chests, exact pre-open odds, duplicate conversion, pity tracker, Robux offer disclosures and receipt failure state.
 - Daily/weekly quest, profile upgrades, achievements, world clear, rewards, loss, tutorial and settings.

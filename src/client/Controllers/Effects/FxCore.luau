@@ -9,7 +9,7 @@ local FxCore = {}
 export type Easing = (number) -> number
 export type Key = { t: number, v: number, ease: Easing? } -- ease shapes the segment that ENDS at this key
 
-FxCore.GLOBAL_CAP = 60 -- live effects across every style; over it callers drop flourishes, never gameplay
+FxCore.GLOBAL_CAP = 400 -- live effects across every style; over it callers drop flourishes, never gameplay
 FxCore.POOL_WARM = 8
 
 -- Easing -----------------------------------------------------------------------------------------
@@ -334,11 +334,11 @@ end
 -- Emitter layers (pure) -----------------------------------------------------------------------------------
 -- Caps and rules behind FxLib's emitter pool and EmitterLayers. All numbers are untested starting points.
 
-FxCore.EMITTER_POOL_MAX = 24 -- hard cap on pooled ParticleEmitters alive in the whole game
+FxCore.EMITTER_POOL_MAX = 200 -- hard cap on pooled ParticleEmitters alive in the whole game (was 24: a full board of 15 dice ran dry)
 FxCore.EMITTERS_PER_EFFECT = 6
 FxCore.LIVE_PER_EFFECT = 150 -- estimated live particles one effect may claim
-FxCore.EMITTER_LIVE_BUDGET = 300 -- estimated live particles across every playing effect
-FxCore.EMITTER_PLAYS = 16 -- simultaneous emitter effects
+FxCore.EMITTER_LIVE_BUDGET = 2000 -- estimated live particles across every playing effect
+FxCore.EMITTER_PLAYS = 96 -- simultaneous emitter effects
 FxCore.MAX_RATE = 100 -- Roblox's mobile Rate cap
 FxCore.MAX_LIFETIME = 2
 FxCore.MAX_BURST = 40
@@ -447,9 +447,13 @@ local function rangeMax(r: any): number
 	return math.max(r[1], r[2])
 end
 
+function FxCore.layerLifetime(layer: Layer): number
+	return rangeMax(layer.lifetime or 1)
+end
+
 -- Seconds a layer keeps emitting plus the longest a particle lives = when its emitter can be released.
 function FxCore.layerEnd(layer: Layer): number
-	local life = rangeMax(layer.lifetime or 1)
+	local life = FxCore.layerLifetime(layer)
 	local last = layer.at or 0
 	if layer.window then
 		last = math.max(last, layer.window[2])
@@ -459,7 +463,7 @@ end
 
 -- Estimated live particles of a layer at its peak (burst + steady rate over the window).
 function FxCore.layerLive(layer: Layer, burst: number, rate: number): number
-	local life = rangeMax(layer.lifetime or 1)
+	local life = FxCore.layerLifetime(layer)
 	local span = if layer.window then layer.window[2] - layer.window[1] else 0
 	return burst + rate * math.min(life, span)
 end

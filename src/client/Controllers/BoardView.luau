@@ -16,6 +16,7 @@ local DiceVisuals = require(script.Parent.Dice.Visuals)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local PortalFx = require(script.Parent.Effects.PortalFx)
 local LockFx = require(script.Parent.Effects.LockFx)
+local BossFx = require(script.Parent.Effects.BossFx)
 local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local CommonsFx = require(script.Parent.Effects.NewDice.CommonsFx)
 local RareFx = require(script.Parent.Effects.NewDice.RareFx)
@@ -24,6 +25,7 @@ local DiceWiring = require(script.Parent.Effects.DiceWiring)
 
 local BoardView = {}
 
+local WARM_BATCH = 4 -- dice whose models are warmed per frame at start
 local CELLS = Layout.COLS * Layout.ROWS
 local SELECT_COLOR = Color3.fromRGB(255, 220, 60)
 local PARTNER_COLOR = Color3.fromRGB(80, 220, 230)
@@ -46,6 +48,7 @@ local portals = {} -- live PortalFx handles of the current arena
 local dice = {} -- cell -> { model, part, pad, highlight, lifted, key }
 local allyDice = {}
 local seat, arenaKey = 1, "Solo" -- arenaKey: "Solo" | "Coop" | "Duel" (Layout.ArenaOf)
+local worldId = 1 -- 1 | 2: which world's map set the arena clones (snapshot.World)
 local animations = {} -- die -> current transition
 local board = {} -- latest Board from State
 local playing = false
@@ -104,18 +107,20 @@ local function buildWorld()
 
 	-- The World 1 map for this mode (ReplicatedStorage.Maps, built by hand in Studio): island, route, pads.
 	local maps = ReplicatedStorage:WaitForChild("Maps", 10)
-	local source = maps and maps:FindFirstChild(arenaKey)
+	local source = maps
+	for _, name in Layout.MapPath(arenaKey, worldId) do
+		source = source and source:FindFirstChild(name)
+	end
 	if source == nil then
-		warn("BoardView: ReplicatedStorage.Maps is missing the map " .. arenaKey)
+		warn(
+			"BoardView: ReplicatedStorage.Maps is missing the map "
+				.. table.concat(Layout.MapPath(arenaKey, worldId), ".")
+		)
 	end
 	local map = if source then source:Clone() else Instance.new("Model")
 	map.Name = "Map"
 	if source then
-		local shift = if arenaKey == "Duel"
-			then Layout.DUEL_ORIGIN.X - Layout.DUEL_MAP_X
-			elseif arenaKey == "Coop" then Layout.COOP_ORIGIN.X - Layout.COOP_MAP_X
-			else Layout.ORIGIN.X - Layout.SOLO_MAP_X
-		map:PivotTo(map:GetPivot() + Vector3.new(shift, 0, 0))
+		map:PivotTo(map:GetPivot() + Vector3.new(Layout.MapShift(arenaKey, worldId), 0, 0))
 	end
 	map.Parent = arena
 	-- The arena's own sea (a clone of the lobby's, so the match never shows the lobby water): scroll its textures
@@ -313,6 +318,14 @@ local lookMap: Instance?
 local lookSaved: { [string]: any } = {}
 local lookSwapped: { Instance } = {} -- the lobby's Sky/Atmosphere, parked while the map's own are in use
 local lookAdded: { Instance } = {}
+local lookEffects: { [Instance]: { [string]: any } } = {} -- effect -> its lobby property values, put back after the match
+-- The arena's own grade over the lobby look (*tune*): the lobby's warm sun reads peach on the pale arena stone, so the match
+-- cools the sun, the haze and the tint a little. A map's own attributes / Sky / Atmosphere still win.
+local ARENA_LOOK = {
+	{ class = "Lighting", props = { ColorShift_Top = Color3.fromRGB(242, 240, 238) } },
+	{ class = "Atmosphere", props = { Decay = Color3.fromRGB(165, 155, 150), Color = Color3.fromRGB(208, 206, 208) } },
+	{ class = "ColorCorrectionEffect", props = { TintColor = Color3.fromRGB(250, 246, 242) } },
+}
 
 local function restoreLook()
 	for _, inst in lookAdded do
@@ -324,6 +337,13 @@ local function restoreLook()
 	for prop, value in lookSaved do
 		Lighting[prop] = value
 	end
+	-- last: a map attribute saved the already-graded value
+	for inst, saved in lookEffects do
+		for prop, value in saved do
+			inst[prop] = value
+		end
+	end
+	lookEffects = {}
 	lookMap, lookSaved, lookSwapped, lookAdded = nil, {}, {}, {}
 end
 
@@ -336,6 +356,16 @@ local function setLook(map: Instance?)
 		return
 	end
 	lookMap = map
+	for _, grade in ARENA_LOOK do
+		local inst = if grade.class == "Lighting" then Lighting else Lighting:FindFirstChildOfClass(grade.class)
+		if inst then
+			lookEffects[inst] = {}
+			for prop, value in grade.props do
+				lookEffects[inst][prop] = inst[prop]
+				inst[prop] = value
+			end
+		end
+	end
 	for prop, value in map:GetAttributes() do
 		local ok, current = pcall(function()
 			return Lighting[prop]
@@ -373,16 +403,39 @@ local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean, ke
 	end
 end
 
+local seaTextures = {} -- [Texture|Decal] = its own Transparency, kept while the lobby sea is hidden
+local seaHidden = false -- the lobby water is hidden for a map with no sea of its own
 local function render(snapshot)
 	local previous = board
 	playing = snapshot.Phase == "Playing"
 	local nextArena = Layout.ArenaOf(snapshot.Mode or snapshot.PlayerCount)
-	if playing and ((snapshot.Seat or 1) ~= seat or nextArena ~= arenaKey) then
-		seat, arenaKey = snapshot.Seat or 1, nextArena
+	local nextWorld = if snapshot.World == 2 then 2 else 1
+	Layout.SetWorld(if playing then nextWorld else 1) -- routes follow the run's world; back to 1 when the run ends
+	if playing and ((snapshot.Seat or 1) ~= seat or nextArena ~= arenaKey or nextWorld ~= worldId) then
+		seat, arenaKey, worldId = snapshot.Seat or 1, nextArena, nextWorld
 		previous, selected, boardKey, dragging = {}, nil, "", nil
 		buildWorld()
 	end
 	arena.Parent = if playing then root else nil
+	-- A map with no sea of its own (Frost Peaks) would show the lobby's water, which reaches under the arena: hide it while playing.
+	local hideSea = playing and arena:FindFirstChild("Map") ~= nil and arena.Map:FindFirstChild("Water") == nil
+	if hideSea ~= seaHidden then
+		seaHidden = hideSea
+		local lobby = workspace:FindFirstChild("Lobby_v3")
+		local lobbySea = lobby and lobby:FindFirstChild("Water")
+		for _, part in if lobbySea then lobbySea:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = if hideSea then 1 else 0
+			elseif part:IsA("Texture") or part:IsA("Decal") then -- the sea's ripples and foam draw on their own
+				if hideSea then
+					seaTextures[part] = part.Transparency
+					part.Transparency = 1
+				elseif seaTextures[part] then
+					part.Transparency = seaTextures[part]
+				end
+			end
+		end
+	end
 	setLook(if playing then arena:FindFirstChild("Map") else nil)
 	board = if playing then snapshot.Board or {} else {}
 	local still = SettingsLogic.get("reducedMotion")
@@ -432,6 +485,10 @@ local function render(snapshot)
 	end
 	boardKey = key
 	local ally = if playing then snapshot.PartnerBoard else nil
+	if playing and nextWorld == 2 then
+		BossFx.Board(seat,board)
+		BossFx.Board(3-seat,ally)
+	end
 	for i = 1, CELLS do
 		local entry = if ally then ally[i] else nil
 		local die = allyDice[i]
@@ -564,70 +621,9 @@ local function onInputEnded(input: InputObject)
 	end
 end
 
--- Tutorial: the first two cells that can merge, and a die's on-screen square (viewport px) to spotlight.
-function BoardView.MergePair(): (number?, number?)
-	for a = 1, CELLS do
-		for b = a + 1, CELLS do
-			if canMerge(a, b) then
-				return a, b
-			end
-		end
-	end
-	return nil, nil
-end
-
--- Tutorial: outlines the two dice themselves (call every frame while the step shows; it clears itself a moment after the last call).
-local tutHighlights: { [number]: Highlight } = {}
-local tutToken = 0
-local function clearTutorial()
-	for cell, h in tutHighlights do
-		h:Destroy()
-		tutHighlights[cell] = nil
-	end
-end
-function BoardView.HighlightPair(a: number, b: number)
-	tutToken += 1
-	local token = tutToken
-	for cell, h in tutHighlights do
-		if cell ~= a and cell ~= b or not h.Parent then
-			h:Destroy()
-			tutHighlights[cell] = nil
-		end
-	end
-	for _, cell in { a, b } do
-		local die = dice[cell]
-		if die and die.model.Parent and not tutHighlights[cell] then
-			local h = Instance.new("Highlight")
-			h.Adornee = die.model
-			h.FillColor = Color3.fromRGB(255, 205, 60)
-			h.FillTransparency = 0.65
-			h.OutlineColor = Color3.fromRGB(255, 205, 60)
-			h.OutlineTransparency = 0
-			h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-			h.Parent = die.model
-			tutHighlights[cell] = h
-		end
-	end
-	task.delay(0.25, function()
-		if token == tutToken then
-			clearTutorial()
-		end
-	end)
-end
-
-function BoardView.DieRect(cell: number): (Vector2?, Vector2?)
-	local die, camera = dice[cell], workspace.CurrentCamera
-	if not (die and camera and die.model.Parent) then
-		return nil, nil
-	end
-	local at = die.part.Position
-	local screen, visible = camera:WorldToViewportPoint(at)
-	if not visible then
-		return nil, nil
-	end
-	local edge = camera:WorldToViewportPoint(at + camera.CFrame.RightVector * (die.part.Size.X * 0.7))
-	local r = math.max(math.abs(edge.X - screen.X), 22)
-	return Vector2.new(screen.X - r, screen.Y - r), Vector2.new(2 * r, 2 * r)
+-- True while a die is being dragged (WeaponController: a press that picked up a die is not a weapon swing).
+function BoardView.IsDragging(): boolean
+	return dragging ~= nil
 end
 
 function BoardView.Start()
@@ -638,9 +634,22 @@ function BoardView.Start()
 			return if die and die.model.Parent then die.part else nil
 		end,
 	})
-	for typeId in Display.Dice do
-		DiceVisuals.Warm(typeId) -- fetch every die model and top texture now, so a die never pops in half-drawn
+	-- fetch every die model and top texture, so a die never pops in half-drawn: the owner's deck first, the rest a few
+	-- per frame (Visuals.Apply also warms on demand)
+	local meta = NetClient.LastMeta
+	for _, typeId in if meta and type(meta.Deck) == "table" then meta.Deck else {} do
+		DiceVisuals.Warm(typeId)
 	end
+	task.spawn(function()
+		local n = 0
+		for typeId in Display.Dice do
+			DiceVisuals.Warm(typeId) -- no-op when already warmed
+			n += 1
+			if n % WARM_BATCH == 0 then
+				task.wait()
+			end
+		end
+	end)
 	RunService.RenderStepped:Connect(stepAnimations)
 	UserInputService.InputBegan:Connect(onInput)
 	UserInputService.InputChanged:Connect(onInputChanged)

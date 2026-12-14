@@ -7,7 +7,9 @@
 --             most 32 characters. Players may type it in any case.
 --   Gold      Gold granted once per player.
 --   Gems      optional Gems granted with it (one Rules/Rewards bundle).
+--   TraitCrystals optional Trait Crystals (the Trait Master's reroll currency) in the same bundle.
 --   Items     optional { [itemId] = count } of Config/Inventory items (tablets ...) in the same bundle.
+--   Community true = not typeable: paid only by RedeemService.ClaimCommunity (the Rewards NPC), for group members.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
 --   ExpiresAt optional os.time() seconds (UTC): from then on it reads as Expired.
 -- To retire a code, set ExpiresAt. Never delete an entry: saved flags for ids not in
@@ -24,6 +26,35 @@ local List = table.freeze({
 		Gems = 1000,
 		Items = table.freeze({ TabletCommon = 10, TabletRare = 5, TabletEpic = 2, TabletLegendary = 1 }),
 	}),
+	code({
+		Id = "release",
+		Code = "RELEASE",
+		Gold = 2000,
+		Gems = 1500,
+		TraitCrystals = 5,
+	}), -- the Guidebook's last step
+	code({
+		Id = "traits",
+		Code = "TRAITS",
+		Gold = 1,
+		TraitCrystals = 25,
+	}), -- a stand-in source until crystals have a real one
+	code({
+		Id = "frost",
+		Code = "FROST",
+		Gold = 5000,
+		Gems = 3000,
+		TraitCrystals = 15,
+		Items = table.freeze({ TabletRare = 5, TabletEpic = 3, TabletLegendary = 1 }),
+	}), -- Frost Peaks launch
+	code({
+		Id = "community",
+		Code = "COMMUNITY_REWARD",
+		Gold = 1500,
+		Gems = 1000,
+		TraitCrystals = 10,
+		Community = true,
+	}), -- the Rewards NPC: Join the group, Like the game
 })
 
 local FIELDS = {
@@ -31,6 +62,8 @@ local FIELDS = {
 	Code = "string",
 	Gold = "number",
 	Gems = "number",
+	TraitCrystals = "number",
+	Community = "boolean",
 	Items = "table",
 	StartsAt = "number",
 	ExpiresAt = "number",

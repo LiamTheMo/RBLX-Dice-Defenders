@@ -304,6 +304,7 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 		local life = l.lifetime or DiceVfxLogic.DEFAULT_LIFETIME
 		old = {
 			kind = "emitter",
+			priorityRank = (if l.tier == "full" then 10 else 0) + (Quality.ROLE_ORDER[l.role] or 10),
 			texture = l.texture,
 			burst = if l.count > 0 then l.count else nil,
 			rate = l.rate,
@@ -330,6 +331,7 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 			attOffset = l.att_offset,
 			aim = l.aim,
 			upright = l.upright,
+			flipbook = l.flipbook,
 			lightEmission = l.light_emission or if l.neon == false then 0 else 1,
 			size = keysFromCurve(l.curves.size, l.size_start or 0, s[1], KEYS),
 			transparency = keysFromCurve(l.curves.alpha, 1, 0, KEYS, nil, 0, 1),
@@ -556,12 +558,21 @@ end
 DiceVfxLogic.SCENE_FACTOR = 1.5
 DiceVfxLogic.MAX_SCENE_LIGHTS = 8 -- lights live across ALL dice effects (W-121)
 function DiceVfxLogic.newBudget(): {
+	forget: (key: string) -> (),
+	reset: () -> (),
 	claim: (key: string, letter: string, q: Quality.Tier, live: number, now: number, untilT: number) -> boolean,
 	claimLights: (want: number, now: number, untilT: number) -> number,
 }
 	local held: { [string]: { { live: number, untilT: number } } } = {}
 	local lightEnds: { { n: number, untilT: number } } = {}
 	return {
+		forget = function(key)
+			held[key] = nil
+		end,
+		reset = function()
+			table.clear(held)
+			table.clear(lightEnds)
+		end,
 		-- Lights granted (0..want) of a beat that wants `want`; the rest are skipped. Each grant frees itself at untilT.
 		claimLights = function(want, now, untilT)
 			local kept, total = {}, 0

@@ -17,9 +17,8 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local View = require(script.Parent.View)
 
 local ACTION = "CodesClose"
-local HINT = "Letters, numbers, - and _ only"
 local EMPTY = "Enter a code first!"
-local FIELD_TONE = { Success = "Success", Error = "Error" } -- anything else = "Default"
+local FIELD_TONE = { Success = "Success", Error = "Error", Warn = "Warn" } -- anything else = "Default"
 
 local Codes = {}
 Codes.__index = Codes
@@ -33,7 +32,7 @@ function Codes.new(parent, deps)
 		end,
 		name = "Codes",
 		free = true,
-		window = { W = 540, H = 395 }, -- the Codes content (800 x 500) at 62% plus the 44 / 84 px frame: a small menu
+		window = { W = 904, H = 604 }, -- the Codes content (860 x 520) at 100% plus the 44 / 84 px frame; the banner scales with the window width
 		banner = { text = "CODES" },
 	})
 	local view = View.new(shell.Slots.Content)
@@ -49,12 +48,12 @@ function Codes.new(parent, deps)
 	local function show(text: string?, tone: string?, seconds: number?)
 		msgToken += 1
 		local token = msgToken
-		view:SetMessage(text, tone)
+		view:SetFieldText(text, tone)
 		view:SetField(FIELD_TONE[tone or ""] or "Default")
 		if seconds then
 			task.delay(seconds, function()
 				if alive and token == msgToken then
-					view:SetMessage(nil)
+					view:SetFieldText(nil)
 					view:SetField("Default")
 					showLock() -- a hint or result timer ending mid-lock hands the line back to the lock message
 				end
@@ -96,7 +95,15 @@ function Codes.new(parent, deps)
 			end
 			return
 		end
-		local code = CodesLogic.sanitize(box.Text) -- the field is always clean; never send anything the server's guard rejects
+		local code = box.Text
+		if CodesLogic.sanitize(code) ~= code then -- never send what the server's guard rejects
+			local r = CodesLogic.result(false, "Invalid") :: CodesLogic.Result
+			cooldownUntil = os.clock() + r.cooldown
+			show(r.text, r.tone, r.seconds)
+			task.delay(r.cooldown + 0.05, refresh)
+			refresh()
+			return
+		end
 		waiting = true
 		show(nil) -- a new try drops the previous answer (and its timer) so "REDEEMING..." never sits beside an old error
 		refresh()
@@ -127,24 +134,11 @@ function Codes.new(parent, deps)
 		)
 	end
 
-	-- Sanitise every change (typing and paste; a full field refuses inserts). Writing the kept text back re-fires this,
-	-- which then finds nothing to do.
-	local lastText = box.Text
+	-- Anything can be typed; a code with other characters is answered "invalid" without asking the server.
 	table.insert(
 		conns,
 		box:GetPropertyChangedSignal("Text"):Connect(function()
-			local text = box.Text
-			local kept, cursor, changed = CodesLogic.edit(lastText, text, box.CursorPosition)
-			lastText = kept
-			if kept ~= text then
-				box.Text = kept
-				if box:IsFocused() then
-					box.CursorPosition = cursor
-				end
-			end
-			if changed then
-				show(HINT, "Info", CodesLogic.MESSAGE_SECONDS)
-			end
+			view:SetFieldText(nil) -- typing again brings the entered code back
 			refresh()
 		end)
 	)

@@ -94,6 +94,23 @@ test("every Inventory entry appears once with equal display fields", function()
 	expectEq(use.GoldPouch, "+200 Gold", "GoldPouch use text")
 end)
 
+test("weapons: Wooden Bat (Common, default) and Icicle (Rare, upgrade) with their effect rows", function()
+	local rows = {}
+	for _, row in Catalog.Build().Weapons do
+		rows[row.Id] = row
+	end
+	expectEq(rows.WoodenBat.Rarity, "Common", "bat rarity")
+	expectEq(rows.Icicle.Rarity, "Rare", "icicle rarity")
+	expect(rows.WoodenBat.Default and not rows.Icicle.Default, "only the bat is owned by default")
+	expectEq(rows.WoodenBat.Stats[1].Value, "+10% dmg taken", "wounded text")
+	expectEq(rows.Icicle.Stats[1].Value, "0.5% HP/s", "bleed text")
+	expectEq(rows.Icicle.Stats[2].Value, "-10% speed", "slow text")
+	expectEq(rows.Icicle.Stats[3].Value, "10s", "duration text")
+	local fx = Inventory.Weapons.Icicle.Effects
+	expect(fx.Bleed.Duration == 10 and fx.Slow.Duration == 10 and fx.Slow.Pct == 10, "icicle numbers")
+	expect(Inventory.Weapons.WoodenBat.Effects.Wounded.DamageMul == 1.1, "wounded is multiplicative x1.1")
+end)
+
 test("arrays only, no sparse keys, no functions, nothing shared with config", function()
 	local c = Catalog.Build()
 	local text = dump(c) -- asserts every table is a plain array or a plain record
@@ -162,7 +179,11 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 		local cfg = MilestoneConfig.List[i]
 		expect(m.Id == cfg.Id and m.Wave == cfg.Wave and m.Reachable == cfg.Reachable, "milestone " .. cfg.Id)
 		expectEq(m.Reachable, true, cfg.Id .. " reachable")
-		expectEq(dump(m.Rewards), dump(Rewards.Lines(cfg.Reward)), cfg.Id .. " rewards")
+		local want = Rewards.Lines(cfg.Reward)
+		for rarity, n in cfg.Random or {} do -- display lines for the random dice, after the fixed rewards
+			table.insert(want, { Kind = "RandomDie", Id = rarity, Amount = n })
+		end
+		expectEq(dump(m.Rewards), dump(want), cfg.Id .. " rewards")
 	end
 	expectEq(#c.Achievements, #AchievementConfig.List, "achievements")
 	for i, a in c.Achievements do

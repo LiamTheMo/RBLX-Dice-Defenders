@@ -17,7 +17,6 @@ end
 
 local Inventory = {}
 
-
 -- Tablet material id per die rarity: BagAction "Tablet" spends the die's own rarity tablet for one spare copy of it.
 Inventory.TabletOf = table.freeze({
 	Common = "TabletCommon",
@@ -59,6 +58,66 @@ Inventory.Items = table.freeze({
 		Rarity = "Secret",
 		Description = "Select an owned Secret die in the Dice tab to turn one tablet into one spare copy.",
 	}),
+	DkMat1 = entry({
+		Name = "Dice Shard",
+		Rarity = "Common",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 1. Used to evolve dice.",
+	}),
+	DkMat2 = entry({
+		Name = "Crystal Pip",
+		Rarity = "Rare",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 2. Used to evolve dice.",
+	}),
+	DkMat3 = entry({
+		Name = "Gilded Pip",
+		Rarity = "Epic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 3. Used to evolve dice.",
+	}),
+	DkMat4 = entry({
+		Name = "Royal Pip",
+		Rarity = "Legendary",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 4. Used to evolve dice.",
+	}),
+	DkMat5 = entry({
+		Name = "Crown Core",
+		Rarity = "Mythic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Dice Kingdom stage 5. Used to evolve dice.",
+	}),
+	FpMat1 = entry({
+		Name = "Frost Shard",
+		Rarity = "Common",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 1. Used to evolve dice.",
+	}),
+	FpMat2 = entry({
+		Name = "Ice Pip",
+		Rarity = "Rare",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 2. Used to evolve dice.",
+	}),
+	FpMat3 = entry({
+		Name = "Glacier Pip",
+		Rarity = "Epic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 3. Used to evolve dice.",
+	}),
+	FpMat4 = entry({
+		Name = "Frozen Pip",
+		Rarity = "Legendary",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 4. Used to evolve dice.",
+	}),
+	FpMat5 = entry({
+		Name = "Winter Core",
+		Rarity = "Mythic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Frost Peaks stage 5. Used to evolve dice.",
+	}),
 	GoldPouch = entry({
 		Name = "Gold Pouch",
 		Rarity = "Common",
@@ -92,9 +151,36 @@ Inventory.Cosmetics = table.freeze({
 	}),
 })
 
+-- Weapons the player swings at enemies (the Bag's ITEMS > Weapons pills). Default = everyone owns it; the rest is
+-- an upgrade unlock (no way to earn one yet). Attack is the verb; Effects are what a hit applies to the enemy, and
+-- an effect from the same weapon never stacks (a re-hit only refreshes its timer). *tune*: Wounded's Duration.
+--   Wounded = { Duration s, DamageMul }          enemy takes DamageMul x damage (multiplicative)
+--   Bleed   = { Duration s, HpPctPerSec }        loses this % of its CURRENT hp each second
+--   Slow    = { Duration s, Pct }                move speed reduced by Pct %
+Inventory.Weapons = table.freeze({
+	WoodenBat = table.freeze({
+		Name = "Wooden Bat",
+		Rarity = "Common",
+		Type = "Weapon (Swing)",
+		Default = true,
+		Description = "Swing it at enemies to leave them wounded, so they take more damage.",
+		Effects = table.freeze({ Wounded = table.freeze({ Duration = 10, DamageMul = 1.1 }) }),
+	}),
+	Icicle = table.freeze({
+		Name = "Icicle",
+		Rarity = "Rare",
+		Type = "Weapon (Stab)",
+		Description = "Stab enemies to make them bleed and slow them down. Obtained as an upgrade.",
+		Effects = table.freeze({
+			Bleed = table.freeze({ Duration = 10, HpPctPerSec = 0.5 }),
+			Slow = table.freeze({ Duration = 10, Pct = 10 }),
+		}),
+	}),
+})
+
 -- Ids share one namespace with each other and with dice (letter + two digits).
 local seen = {}
-for _, map in { Inventory.Items, Inventory.Cosmetics } do
+for _, map in { Inventory.Items, Inventory.Cosmetics, Inventory.Weapons } do
 	for id, item in map do
 		assert(string.match(id, "^[A-Za-z0-9]+$") and #id <= 16, "Inventory: bad id " .. id)
 		assert(

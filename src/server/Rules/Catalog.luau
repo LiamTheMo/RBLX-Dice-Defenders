@@ -6,6 +6,7 @@
 --     PowerUp = { Max, Costs, DamagePerTier },
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
+--     Weapons = {{Id, Name, Rarity, Type, Default, Description, Stats = {{Label, Value}}}},
 --     Daily = { Days = {{Day, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
 --     Achievements = {{Id, Name, Desc, Goal, Badge, Rewards}},
 --     Mastery = { Max, Need = { per level 1..Max-1 }, Milestones = {{Lv, Rewards}} },
@@ -28,9 +29,12 @@ local Dice = require(script.Parent.Parent.Config.Dice)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local Stages = require(script.Parent.Parent.Config.Stages)
+local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Weapons = require(game:GetService("ReplicatedStorage").Shared.Weapons)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
 local ShopRules = require(script.Parent.Shop)
@@ -55,6 +59,23 @@ local function useText(use): string?
 	end
 	table.sort(parts)
 	return table.concat(parts, ", ")
+end
+
+-- A weapon's effect rows for the Bag: {{Label, Value}} in fixed order (Wounded, Bleed, Slow), then Duration.
+local function weaponStats(effects)
+	local list = {}
+	local w, b, s = effects.Wounded, effects.Bleed, effects.Slow
+	if w then
+		table.insert(list, { Label = "Wounded", Value = ("+%g%% dmg taken"):format((w.DamageMul - 1) * 100) }) -- %g rounds float noise
+	end
+	if b then
+		table.insert(list, { Label = "Bleed", Value = ("%g%% HP/s"):format(b.HpPctPerSec) })
+	end
+	if s then
+		table.insert(list, { Label = "Slow", Value = ("-%g%% speed"):format(s.Pct) })
+	end
+	table.insert(list, { Label = "Duration", Value = ("%gs"):format((w or b or s).Duration) })
+	return list
 end
 
 -- One row per entry of `map`, sorted by Id; `row(id, entry)` picks the fields.
@@ -148,6 +169,7 @@ function Catalog.Build(now: number?)
 				Icon = item.Icon,
 				Sell = item.Sell,
 				Use = useText(item.Use),
+				Kind = item.Kind,
 			}
 		end),
 		Cosmetics = rows(Inventory.Cosmetics, function(id, c)
@@ -158,6 +180,17 @@ function Catalog.Build(now: number?)
 				Type = c.Type,
 				Slot = c.Slot,
 				Description = c.Description,
+			}
+		end),
+		Weapons = rows(Inventory.Weapons, function(id, w)
+			return {
+				Id = id,
+				Name = w.Name,
+				Rarity = w.Rarity,
+				Type = w.Type,
+				Default = w.Default == true,
+				Description = w.Description,
+				Stats = Weapons.AppendStats(id, weaponStats(w.Effects)), -- + Hands and swing / stab time rows
 			}
 		end),
 		Daily = {
@@ -174,12 +207,42 @@ function Catalog.Build(now: number?)
 				return { Day = d.Day, Rewards = lines }
 			end),
 		},
+		Stages = (function() -- Stage mode display: the first-clear and repeat rewards of every stage, per world
+			local worlds = {}
+			for world = 1, 2 do
+				local mul = if world == 2 then Balance.World2.RewardMul else 1
+				local list = {}
+				for stage = 1, Stages.Count do
+					table.insert(list, {
+						Stage = stage,
+						FirstClear = Rewards.Lines(Stages.Reward(world, stage, true, mul)),
+						Repeat = Rewards.Lines(Stages.Reward(world, stage, false, mul)),
+					})
+				end
+				worlds[world] = list
+			end
+			return { ClearWaves = Stages.ClearWaves, Worlds = worlds }
+		end)(),
 		Milestones = map(Milestones.List, function(m)
 			local lines = Rewards.Lines(m.Reward)
 			for rarity, n in m.Random or {} do -- display only: which die is drawn at claim time
 				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
 			end
 			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = lines }
+		end),
+		MilestonesFrost = map(Milestones.Frost, function(m)
+			local lines = Rewards.Lines(m.Reward)
+			for rarity, n in m.Random or {} do
+				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+			end
+			return { Id = m.Id, Wave = m.Wave, Reachable = m.Reachable, Rewards = lines }
+		end),
+		RankRewards = map(RankRewards.List, function(r)
+			local lines = Rewards.Lines(r.Reward)
+			for rarity, n in r.Random or {} do
+				table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
+			end
+			return { Id = r.Id, DR = r.DR, Rewards = lines }
 		end),
 		Achievements = map(Achievements.List, function(a)
 			return {
@@ -209,6 +272,14 @@ function Catalog.Build(now: number?)
 			Gold = table.clone(dieLevel.Gold),
 			Crit = table.clone(dieLevel.Crit),
 			Offset = table.clone(dieLevel.Offset),
+		},
+		World2 = { -- Frost Peaks, display only (Match / Quests apply it): harder and richer, no boss dice, Trait Crystal drops
+			HpMul = Balance.World2.HpMul,
+			RewardMul = Balance.World2.RewardMul,
+			CrystalPct = Balance.World2.CrystalPct,
+			CrystalMin = Balance.World2.CrystalMin,
+			CrystalMax = Balance.World2.CrystalMax,
+			IcicleDropPct = Balance.World2.IcicleDropPct,
 		},
 		Repeat = {
 			PerWave = Rewards.Lines({
@@ -242,7 +313,7 @@ function Catalog.Build(now: number?)
 				end)(),
 			},
 			-- Chance drops, display only (Quests rolls them): every cleared wave rolls each tablet once (1 each);
-			-- a cleared boss wave rolls its boss's Mythic, only for released dice.
+			-- each boss rolls its Mythic at spawn (a flat StartPct, rising from wave From), only for released dice.
 			Drops = {
 				Tablets = map(Balance.TabletDrops, table.clone),
 				BossDice = {

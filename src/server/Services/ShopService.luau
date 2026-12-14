@@ -21,7 +21,7 @@ local function fxPayload(player: Player, offer, bundle)
 	local profile = ProfileService.Get(player)
 	local payload = { Offer = offer.Id, Dice = {}, Items = {} }
 	for key, amount in bundle do
-		if key == "Gold" or key == "Gems" then
+		if key == "Gold" or key == "Gems" or key == "TraitCrystals" then
 			if amount > 0 then
 				payload[key] = amount
 			end
@@ -101,7 +101,6 @@ local function processReceipt(receipt): Enum.ProductPurchaseDecision
 		io(player, function()
 			if offer then
 				Analytics.Purchase(player, profile, before, offer.Id, receipt.PurchaseId, offer.Price)
-				Analytics.Funnel(player, Analytics.Funnels.Shop, Analytics.Steps.Shop.Purchased, { offer.Id, "Robux" })
 			end
 		end)
 	)
@@ -116,6 +115,48 @@ function ShopService.FireClaim(player: Player, milestone, bundle)
 	pcall(function()
 		Net.Fire("PurchaseFx", player, fxPayload(player, milestone, bundle))
 	end)
+end
+
+-- What a profile holds that a grant can raise: Gold, Gems, item counts and each die's copies (an unowned die = 0, a new one = 1+).
+function ShopService.Holdings(profile)
+	local dice = {}
+	for id, die in profile.Dice do
+		dice[id] = die.Copies + 1
+	end
+	return {
+		Gold = profile.Gold,
+		Gems = profile.Gems,
+		TraitCrystals = profile.TraitCrystals or 0,
+		Items = table.clone(profile.Items),
+		Dice = dice,
+	}
+end
+
+-- Plays the reward fly-in for whatever the profile gained since `before` (ShopService.Holdings): quests, the daily gift, codes
+-- and gem / gold shop buys all go through this, so every gain scatters into the HUD the same way.
+-- `randomDie`: the rarity of a die drawn at grant time (a quest's RandomDie), so the client plays the roll cutscene for it.
+function ShopService.FireGain(player: Player, profile, before, randomDie: string?)
+	local bundle = { Dice = {}, Items = {} }
+	for _, key in { "Gold", "Gems", "TraitCrystals" } do
+		local gain = (profile[key] or 0) - (before[key] or 0)
+		if gain > 0 then
+			bundle[key] = gain
+		end
+	end
+	for id, count in profile.Items do
+		local gain = count - (before.Items[id] or 0)
+		if gain > 0 then
+			bundle.Items[id] = gain
+		end
+	end
+	for id, die in profile.Dice do
+		if die.Copies + 1 > (before.Dice[id] or 0) then
+			bundle.Dice[id] = true
+		end
+	end
+	if bundle.Gold or bundle.Gems or bundle.TraitCrystals or next(bundle.Items) or next(bundle.Dice) then
+		ShopService.FireClaim(player, { Id = "gain", RandomDie = randomDie }, bundle)
+	end
 end
 
 function ShopService.StudioGrant(player: Player, offerId: string): string

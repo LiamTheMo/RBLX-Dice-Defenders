@@ -120,6 +120,7 @@ function BagLogic.inventory(meta, catalog, kind: string)
 				Type = c.Type,
 				Sell = c.Sell,
 				Use = c.Use,
+				Kind = c.Kind,
 				Equipped = if kind == "Cosmetics" then owned.Equipped == true else nil,
 			})
 		end
@@ -140,6 +141,8 @@ local ICON = {
 	ThornDice = "CosLeafyDie",
 	SproutCap = "CosCrown",
 	FireflyTrail = "CosOrbitRing",
+	WoodenBat = "WeaponWoodenBat",
+	Icicle = "WeaponIcicle",
 }
 function BagLogic.iconFor(id: string, fallback: string?, sprites): string?
 	local s = sprites and sprites[ICON[id]]

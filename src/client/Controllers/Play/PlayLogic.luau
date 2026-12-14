@@ -8,11 +8,12 @@ local PlayLogic = {}
 -- The one real, playable world is the server's trial.
 PlayLogic.WORLD = { Id = "DiceKingdom", Name = "DICE KINGDOM", Art = "WorldDice" }
 
--- The other worlds: display only, always locked.
+PlayLogic.STAGE_COUNT = 6 -- stages per world (mirrors Config/Stages.Count)
+PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
+
+-- The other worlds: no map yet; each opens at UNLOCK_WAVE in the world before it.
 PlayLogic.LOCKED_WORLDS = table.freeze({
-	table.freeze({ Id = "FrostPeaks", Name = "FROST PEAKS", Art = "WorldFrost" }),
-	table.freeze({ Id = "MagmaCitadel", Name = "MAGMA CITADEL", Art = "WorldMagma" }),
-	table.freeze({ Id = "ShadowRealm", Name = "SHADOW REALM", Art = "WorldShadow" }),
+	table.freeze({ Id = "FrostPeaks", Name = "FROST PEAKS", Art = "WorldFrost", World = 2 }),
 })
 
 -- 1v1 rank ladder (names; Art = the RankSprites prefix: "<Art><tier>"; the server owns DR ranges). Colours live in RatingLogic.
@@ -36,8 +37,16 @@ PlayLogic.DISPLAY_WAVES = 100
 local COUNTER = { Gold = "GOLD", Gems = "GEMS", Xp = "XP" }
 local CATALOG_LIST = { Material = "Items", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
 -- Reward line kind -> chip kind (the View draws the icon): the HUD coin / gem, a die, an item or tablet, a random die of a rarity.
-local CHIP =
-	{ Gold = "Coin", Gems = "Gem", Xp = "Xp", Die = "Die", Item = "Item", Material = "Item", RandomDie = "RandomDie" }
+local CHIP = {
+	Gold = "Coin",
+	Gems = "Gem",
+	Xp = "Xp",
+	Die = "Die",
+	Item = "Item",
+	Material = "Item",
+	RandomDie = "RandomDie",
+	TraitCrystals = "TraitCrystal",
+}
 
 -- 950 -> "950", 1000 -> "1k", 1250 -> "1.25k", 2000000 -> "2m": up to two decimals, trailing zeros dropped, never rounded up
 -- to the next unit (999999 -> "999.99k").
@@ -56,11 +65,11 @@ end
 function PlayLogic.bestWaveText(best: string, form: "full" | "short" | "min", shown: string?): string
 	local n = shown or best
 	if form == "full" then
-		return `BEST WAVE {n} / {PlayLogic.DISPLAY_WAVES}`
+		return `BEST WAVE {n}`
 	elseif form == "short" then
-		return `BEST {n}/{PlayLogic.DISPLAY_WAVES}`
+		return `BEST {n}`
 	end
-	return `{n}/{PlayLogic.DISPLAY_WAVES}`
+	return n
 end
 
 function PlayLogic.bestText(best: number?): string
@@ -80,6 +89,14 @@ function PlayLogic.startState(snap: any, busy: boolean): "Ready" | "Busy" | "Dis
 	return "Disabled"
 end
 
+local function stagesCleared(snap: any, world: number): number
+	local n, flags = 0, if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
+	for s = 1, PlayLogic.STAGE_COUNT do
+		n += if flags[`W{world}S{s}`] == true then 1 else 0
+	end
+	return n
+end
+
 function PlayLogic.worlds(snap: any)
 	local W = PlayLogic.WORLD
 	local out = {
@@ -89,10 +106,30 @@ function PlayLogic.worlds(snap: any)
 			Art = W.Art,
 			Best = PlayLogic.bestText(snap and snap.BestWave),
 			Locked = false,
+			Progress = tonumber(snap and snap.BestWave) or 0, -- toward UNLOCK_WAVE, shown on the card
+			Stages = stagesCleared(snap, 1),
 		},
 	}
+	-- Each further world meets its requirement once the world before it has reached UNLOCK_WAVE (only Dice Kingdom reports a best wave yet), but they stay
+	-- Locked ("coming soon") until their maps exist: flip Locked to `not Met` then.
+	local prevBest, prevName = tonumber(snap and snap.BestWave) or 0, W.Name
 	for _, w in PlayLogic.LOCKED_WORLDS do
-		table.insert(out, { Id = w.Id, Name = w.Name, Art = w.Art, Best = "--", Locked = true })
+		local met = if w.World == 2
+			then snap ~= nil and type(snap.StagesCleared) == "table" and snap.StagesCleared[`W1S{PlayLogic.STAGE_COUNT}`] == true -- Frost Peaks opens with every Dice Kingdom stage cleared
+			else prevBest >= PlayLogic.UNLOCK_WAVE
+		table.insert(out, {
+			Id = w.Id,
+			Name = w.Name,
+			Art = w.Art,
+			Best = if w.World == 2 then PlayLogic.bestText(snap and snap.BestWave2) else "--",
+			Progress = if w.World == 2 then tonumber(snap and snap.BestWave2) or 0 else nil, -- Frost Peaks: best wave toward the next world
+			Locked = not (w.World == 2 and met and snap and snap.FeatureAccess and snap.FeatureAccess.World2 == true), -- Frost Peaks opens at wave 50 in Dice Kingdom; a locked card can still be previewed
+			Met = met,
+			World = w.World,
+			Stages = if w.World then stagesCleared(snap, w.World) else 0,
+			After = prevName,
+		})
+		prevBest, prevName = tonumber(snap and snap.BestWave2) or 0, w.Name -- no best wave is tracked for these worlds yet, so the chain stops here
 	end
 	return out
 end
@@ -123,19 +160,24 @@ function PlayLogic.rewardText(line: any, catalog: any, form: ("Icon" | "Short")?
 			label ..= "S"
 		end
 	end
-	return `+{tostring(line.Amount)} {label}`
+	return `{tostring(line.Amount)} {label}`
 end
 
 -- One row per Catalog milestone, in its order. State (the server decides via Meta): "Claimed", "Claimable", "Locked"
 -- (a wave the Trial has, not reached yet) or "Soon" (a wave the game does not have yet). Busy = a claim is in flight.
 -- Chips = one per reward: { Kind = "Coin"|"Gem"|"Xp"|"Die"|"Item"|"RandomDie"|"Other", Id?, Text = "+500" }, drawn as an icon
 -- with its amount, no words. Malformed Catalog rows and rewards are skipped.
-function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: boolean }?)
+function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: boolean }?, frost: boolean?)
 	local status = {}
-	for _, m in (if meta and type(meta.Milestones) == "table" then meta.Milestones else {}) :: { any } do
-		if type(m) == "table" and m.Id ~= nil then
-			status[m.Id] = m
+	for _, list in { meta and meta.Milestones, meta and meta.MilestonesFrost } do
+		for _, m in (if type(list) == "table" then list else {}) :: { any } do
+			if type(m) == "table" and m.Id ~= nil then
+				status[m.Id] = m
+			end
 		end
+	end
+	if frost then
+		catalog = { Milestones = catalog and catalog.MilestonesFrost }
 	end
 	local out = {}
 	for _, m in (if catalog and type(catalog.Milestones) == "table" then catalog.Milestones else {}) :: { any } do
@@ -153,7 +195,7 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 			if type(r) ~= "table" then
 				continue
 			end
-			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = "+" .. PlayLogic.short(r.Amount) })
+			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = PlayLogic.short(r.Amount) })
 		end
 		table.insert(out, {
 			Id = m.Id,
@@ -164,6 +206,135 @@ function PlayLogic.milestones(catalog: any, meta: any, pending: { [string]: bool
 		})
 	end
 	return out
+end
+
+-- Stage rows for the Play menu's list: one per stage, then an INFINITE row. Chips = the first-clear rewards until the stage is cleared,
+-- then the repeat rewards. State reuses the milestone row look: "Claimable" = a SELECT button, "Claimed" = the selected one, "Locked" = padlock.
+-- The stage a world starts on: the first uncleared one, or 0 (Infinite) once all are cleared.
+function PlayLogic.defaultStage(snap: any, world: number): number
+	local cleared = if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
+	for s = 1, PlayLogic.STAGE_COUNT do
+		if cleared[`W{world}S{s}`] ~= true then
+			return s
+		end
+	end
+	return 0
+end
+
+function PlayLogic.stageRows(catalog: any, snap: any, world: number, selected: number?): { any }
+	local stages = catalog and catalog.Stages and catalog.Stages.Worlds and catalog.Stages.Worlds[world]
+	if type(stages) ~= "table" then
+		return {}
+	end
+	local cleared = if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
+	selected = selected or PlayLogic.defaultStage(snap, world)
+	local allDone = cleared[`W{world}S{PlayLogic.STAGE_COUNT}`] == true
+	local rows = {}
+	for _, s in stages do
+		local done = cleared[`W{world}S{s.Stage}`] == true
+		local open = s.Stage == 1 or cleared[`W{world}S{s.Stage - 1}`] == true
+		local chips = {}
+		for _, r in (if done then s.Repeat else s.FirstClear) :: { any } do
+			table.insert(chips, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = PlayLogic.short(r.Amount) })
+		end
+		local picked = selected == s.Stage
+		table.insert(rows, {
+			Id = `STAGE{s.Stage}`,
+			Name = `STAGE {s.Stage}`,
+			Wave = s.Stage,
+			Stage = s.Stage,
+			Done = done,
+			Chips = chips,
+			Open = open, -- a locked stage can still be picked to read its rewards; only an open one can be started
+			State = if picked then "Claimed" elseif not open then "Locked" else "Claimable",
+			ButtonLabel = if open then (if picked then "SELECTED" else "SELECT") else nil,
+		})
+	end
+	table.insert(rows, {
+		Id = "INFINITE",
+		Name = "INFINITE",
+		Wave = 0,
+		Chips = {},
+		Done = false,
+		Open = allDone,
+		State = if selected == 0 then "Claimed" elseif not allDone then "Locked" else "Claimable",
+		ButtonLabel = if not allDone then nil elseif selected == 0 then "SELECTED" else "SELECT",
+	})
+	return rows
+end
+
+-- 1v1 trophy road: one row per Catalog.RankRewards step, preceded by the start of Bronze I. Rank and tier follow the DR rule
+-- (1000 DR a tier, three tiers a rank, Gold keeps counting at tier III). State: "Start", "Claimed", "Claimable", "Locked".
+-- Current = the last step the player's DR has reached. Art = the RankSprites key, RankUp = the step opens a new rank.
+local RANK_NAMES = { "Bronze", "Silver", "Gold" }
+local ROMAN = { "I", "II", "III" }
+function PlayLogic.rankAt(dr: number)
+	local step = math.max(0, math.floor(dr / 1000))
+	local rank = math.min(3, step // 3 + 1)
+	local tier = math.min(3, step - (rank - 1) * 3 + 1)
+	return RANK_NAMES[rank], tier
+end
+
+function PlayLogic.rankRoad(catalog: any, meta: any, dr: number, pending: { [string]: boolean }?)
+	local status = {}
+	for _, m in (if meta and type(meta.RankRewards) == "table" then meta.RankRewards else {}) :: { any } do
+		if type(m) == "table" and m.Id ~= nil then
+			status[m.Id] = m
+		end
+	end
+	local function row(id: string, at: number, state: string, chips)
+		local rank, tier = PlayLogic.rankAt(at)
+		local prev = if at > 0 then PlayLogic.rankAt(at - 1) else nil
+		return {
+			Id = id,
+			DR = at,
+			Rank = rank,
+			Name = `{string.upper(rank)} {ROMAN[tier]}`,
+			Art = rank .. tier,
+			RankUp = prev ~= nil and prev ~= rank,
+			Milestone = at % 1000 == 0, -- a tier starts here: the road draws its shield and name
+			State = state,
+			Chips = chips,
+			Busy = pending ~= nil and pending[id] == true,
+			Current = false,
+		}
+	end
+	local out = { row("Start", 0, "Start", {}) }
+	for _, r in (if catalog and type(catalog.RankRewards) == "table" then catalog.RankRewards else {}) :: { any } do
+		if type(r) ~= "table" or r.Id == nil or type(r.DR) ~= "number" then
+			continue
+		end
+		local s = status[r.Id]
+		local state = if s and s.Claimed == true
+			then "Claimed"
+			elseif s and s.Claimable == true then "Claimable"
+			else "Locked"
+		local chips = {}
+		for _, c in (if type(r.Rewards) == "table" then r.Rewards else {}) :: { any } do
+			if type(c) == "table" then
+				table.insert(chips, { Kind = CHIP[c.Kind] or "Other", Id = c.Id, Text = PlayLogic.short(c.Amount) })
+			end
+		end
+		table.insert(out, row(r.Id, r.DR, state, chips))
+	end
+	for _, r in out do
+		if r.DR <= dr then
+			for _, o in out do
+				o.Current = false
+			end
+			r.Current = true
+		end
+	end
+	return out
+end
+
+-- The player's line under the DR leaderboard. Ranks are exact up to PlayLogic.RANKED_TO (the server reads that many entries).
+PlayLogic.RANKED_TO = 300
+function PlayLogic.standing(rank: number?, played: boolean): string
+	if type(rank) == "number" then
+		return `YOU - TOP #{math.floor(rank)}`
+	end
+	return if played then `YOU - OUTSIDE TOP {PlayLogic.RANKED_TO}` else "YOU - UNRANKED"
 end
 
 -- The milestone id a CLAIM press should send, or nil (not claimable, or a claim for it is already in flight).
@@ -220,12 +391,18 @@ local function pct(n: number): string
 end
 
 -- "Wave 20+ · 0.15% +0.005%/wave · max 3%": the start chance, its growth per wave and the cap.
-local function chanceText(d: any, boss: string?): string
-	local when = if boss then `On {boss} wave clear` else `Wave {d.From}+`
-	return `{when}: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
+local function chanceText(d: any): string
+	return `Wave {d.From}+: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
 end
 
--- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per cleared
+-- A boss die's row: possible from the first boss at the flat start chance, rising only after wave From.
+local function bossChanceText(d: any, boss: string?): string
+	return `{boss or "Boss"}: {pct(d.StartPct)}% any wave, +{pct(d.PerWavePct)}%/wave after wave {d.From} ({pct(
+		d.MaxPct
+	)}% CAP)`
+end
+
+-- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per boss spawn, per seat
 -- boss wave), whose icon and chance cycle through the possible drops (Cycle = { { Kind, Id, Text } }; the view rotates it).
 -- Tip = { Title, Rows = { { Kind?, Id?, Icon?, Text } } } is the hover / tap popup: an icon per row, little text.
 local function addDrops(tiles: { any }, rep: any)
@@ -249,8 +426,13 @@ local function addDrops(tiles: { any }, rep: any)
 		local bc, brows = {}, {}
 		for _, id in boss.Dice do
 			table.insert(bc, { Kind = "Die", Id = id, Rarity = "Mythic", Text = `{pct(boss.StartPct)}%` })
-			table.insert(brows, { Kind = "Die", Id = id, Text = chanceText(boss, (boss.Bosses or {})[id]) })
+			table.insert(brows, { Kind = "Die", Id = id, Text = bossChanceText(boss, (boss.Bosses or {})[id]) })
 		end
+		-- Co-op: every player's own boss rolls on its own.
+		table.insert(brows, {
+			Icon = "IconGalaxyDie",
+			Text = "Co-op: each player's boss rolls alone; only the special boss's owner gets the die, once it is killed",
+		})
 		table.insert(tiles, {
 			Label = "BOSS DICE",
 			Icon = "IconGalaxyDie",
@@ -261,16 +443,64 @@ local function addDrops(tiles: { any }, rep: any)
 	end
 end
 
-function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, Text: string } }, string?)
+-- The repeat rewards as World 2 pays them (display copy of the server's rules): amounts and drop chances x RewardMul, no boss dice.
+local function world2Rep(rep: any, w2: any): any
+	local mul = w2.RewardMul
+	local function scaled(lines: any): any
+		local out = {}
+		for i, r in (if type(lines) == "table" then lines else {}) :: { any } do
+			out[i] = if type(r) == "table" and type(r.Amount) == "number"
+				then (function()
+					local c = table.clone(r)
+					c.Amount = math.floor(r.Amount * mul)
+					return c
+				end)()
+				else r
+		end
+		return out
+	end
+	local out = table.clone(rep)
+	out.PerWave, out.BossWave = scaled(rep.PerWave), scaled(rep.BossWave)
+	if type(rep.Schedule) == "table" then
+		local sched = table.clone(rep.Schedule)
+		sched.Bands = {}
+		for i, b in (if type(rep.Schedule.Bands) == "table" then rep.Schedule.Bands else {}) :: { any } do
+			local c = table.clone(b)
+			c.Wave, c.Brute, c.Boss = b.Wave * mul, b.Brute * mul, b.Boss * mul
+			sched.Bands[i] = c
+		end
+		out.Schedule = sched
+	end
+	if type(rep.Drops) == "table" then
+		local drops = { Tablets = {} }
+		for i, d in (if type(rep.Drops.Tablets) == "table" then rep.Drops.Tablets else {}) :: { any } do
+			local c = table.clone(d)
+			c.StartPct, c.PerWavePct, c.MaxPct = d.StartPct * mul, d.PerWavePct * mul, d.MaxPct * mul
+			drops.Tablets[i] = c
+		end
+		out.Drops = drops -- no BossDice
+	end
+	return out
+end
+
+-- `world` 2 = Frost Peaks: the same tiles with the World 2 rules (x1.5 rewards, no boss dice) plus the Trait Crystal chance.
+function PlayLogic.repeatTiles(
+	catalog: any,
+	world: number?
+): ({ { Label: string, Icon: string, Text: string } }, string?)
 	local rep = catalog and catalog.Repeat
 	if type(rep) ~= "table" then
 		return {}, nil
+	end
+	local w2 = if world == 2 and catalog and type(catalog.World2) == "table" then catalog.World2 else nil
+	if w2 then
+		rep = world2Rep(rep, w2)
 	end
 	local tiles = {}
 	for _, r in (if type(rep.PerWave) == "table" then rep.PerWave else {}) :: { any } do
 		local t = type(r) == "table" and TILE[r.Kind]
 		if t then
-			table.insert(tiles, { Label = t[1], Icon = t[2], Text = `+{tostring(r.Amount)}`, Kind = r.Kind })
+			table.insert(tiles, { Label = t[1], Icon = t[2], Text = tostring(r.Amount), Kind = r.Kind })
 		end
 	end
 	local boss = {}
@@ -303,10 +533,10 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 				local parts = {}
 				-- bands past wave 36 have no normal waves, so no regular entry
 				if b.Wave > 0 then
-					table.insert(parts, { Icon = "WaveRegular", Text = `+{math.floor(b.Wave * mul * scale)}` })
+					table.insert(parts, { Icon = "WaveRegular", Text = `{math.floor(b.Wave * mul * scale)}` })
 				end
-				table.insert(parts, { Icon = "WaveElite", Text = `+{math.floor(b.Brute * mul * scale)}` })
-				table.insert(parts, { Icon = "WaveBoss", Text = `+{math.floor(b.Boss * mul * scale)}` })
+				table.insert(parts, { Icon = "WaveElite", Text = `{math.floor(b.Brute * mul * scale)}` })
+				table.insert(parts, { Icon = "WaveBoss", Text = `{math.floor(b.Boss * mul * scale)}` })
 				return parts
 			end
 			local from = 1
@@ -328,12 +558,43 @@ function PlayLogic.repeatTiles(catalog: any): ({ { Label: string, Icon: string, 
 				table.insert(rows, { Icon = t.Icon, Text = `Wave {tier.From}+:`, Pay = payParts(band, tier.Mul) })
 			end
 		elseif bossPay[t.Kind] then
-			table.insert(rows, { Icon = "Crown", Text = `+{bossPay[t.Kind]} on boss waves` })
+			table.insert(rows, { Icon = "Crown", Text = `{bossPay[t.Kind]} on boss waves` })
 		end
 		t.Tip = { Title = t.Label, Rows = rows }
 	end
 	if type(rep.Drops) == "table" then
 		addDrops(tiles, rep)
+	end
+	if w2 then
+		local text = `{pct(w2.CrystalPct)}%`
+		table.insert(tiles, {
+			Label = "TRAIT",
+			Icon = "IconCrystals",
+			Text = text,
+			Cycle = { { Kind = "TraitCrystal", Text = text } },
+			Tip = {
+				Title = "TRAIT CRYSTALS",
+				Rows = {
+					{
+						Kind = "TraitCrystal",
+						Text = `{text} each wave: {w2.CrystalMin}-{w2.CrystalMax} Trait Crystals`,
+					},
+				},
+			},
+		})
+	end
+	if w2 and type(w2.IcicleDropPct) == "number" then
+		local text = `{pct(w2.IcicleDropPct)}%`
+		table.insert(tiles, {
+			Label = "ICICLE",
+			Icon = "IconCrystals",
+			Text = text,
+			Cycle = { { Kind = "Weapon", Id = "Icicle", Rarity = "Rare", Label = "Icicle", Text = text } },
+			Tip = {
+				Title = "ICICLE WEAPON",
+				Rows = { { Icon = "IconCrystals", Text = `{text} each wave: the Icicle weapon, once` } },
+			},
+		})
 	end
 	return tiles, if #boss > 0 then "BOSS WAVE: " .. table.concat(boss, " ") else nil
 end

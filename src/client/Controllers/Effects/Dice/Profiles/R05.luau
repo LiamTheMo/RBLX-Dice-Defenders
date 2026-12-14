@@ -100,17 +100,18 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 			em(
 				"hit_flash" .. sfx,
 				"FLASH",
-				"SoftGlow",
+				"R07_Glint2",
 				"low",
 				0,
-				80,
-				3.6 * k,
-				{ PALE, HI, GOLD },
+				100,
+				3.2 * k,
+				{ GOLD, GOLD, AMBER }, -- fix6: saturated gold, no cream flash
 				"easeOut",
 				"decay",
 				{
 					count = 1,
 					lifetime = 0.14,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
 					neon = true,
 				}
 			),
@@ -121,55 +122,61 @@ local function hit(sfx: string, durMs: number, k: number, sparks: number, speed:
 				"low",
 				0,
 				300,
-				1.4 * k,
-				{ HI, GOLD, AMBER },
+				3.2 * k, -- fix13f: stay a core
+				{ PALE, AMBER, AMBER }, -- fix8: no pale first stop
 				"outCubic",
 				"linearOut",
 				{
 					count = 2,
-					lifetime = 0.3,
+					lifetime = 0.24,
 					spread = 180,
 					speed_range = { 0.3, 1.2 },
 					squash = 0,
-					alpha_keys = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
-					neon = false,
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 1 } }, -- fix8: bright expanding core
+					neon = true,
 				}
 			),
-			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 250, 1.6 * k, RAMP, "linearOut", "linearOut", {
-				count = sparks,
-				lifetime = 0.25,
-				speed_range = { speed * 0.6, speed },
-				spread = 180,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				drag = 4,
-				rot = { 0, 90 },
-				neon = true,
-			}),
+			em(
+				"hit_sparks" .. sfx,
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				250,
+				2.8 * k,
+				{ GOLD, GOLD, AMBER },
+				"linearOut",
+				"linearOut",
+				{
+					count = sparks,
+					lifetime = 0.25,
+					speed_range = { speed * 0.6, speed },
+					spread = 180,
+					squash = 0.35,
+					orient = "VelocityParallel",
+					drag = 4,
+					rot = { 0, 90 },
+					neon = true,
+				}
+			),
 			em(
 				"hit_ring" .. sfx,
 				"RING",
-				"RingThin",
+				"RingThick",
 				"full",
-				100,
-				ringDur,
-				3.8 * k,
-				{ HI, GOLD, AMBER },
+				0,
+				ringDur + 40,
+				5.2 * k,
+				{ GOLD, GOLD, AMBER },
 				"outCubic",
 				"linearOut",
 				{
 					count = 1,
-					lifetime = 0.2 + 0.05 * (k - 1) * 2,
-					att_offset = { 0, 1, 0 },
+					lifetime = 0.2 + 0.05 * (k - 1) * 2, -- r12: no y offset, centred on the burst
+					alpha_keys = { { 0, 0 }, { 0.5, 0.1 }, { 1, 1 } },
 					neon = true,
 				}
 			),
-			em("hit_ring2" .. sfx, "RING", "Ripple", "full", 100, ringDur, 2.6 * k, GLINT, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.2,
-				att_offset = { 0, 1, 0 },
-				neon = true,
-			}),
 		},
 	}
 end
@@ -184,36 +191,27 @@ R05.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 3.0, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				count = 1,
+				rate = 0.5,
+				lifetime = 2,
 				size_start = 2,
 				alpha_keys = { { 0, 0.9 }, { 0.4, 0.5 }, { 1, 1 } },
 				neon = false,
 			}),
 			em("idle_halo", "GLOW", "SoftGlow", "full", 0, 2000, 4.6, { HI, GOLD, AMBER }, "easeOut", "snap", {
-				rate = 3,
+				count = 1,
+				rate = 0.5,
 				lifetime = 2,
 				size_start = 3,
 				alpha_keys = { { 0, 1 }, { 0.5, 0.75 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("idle_motes", "SPARKS", "Ember", "low", 0, 2000, 0.5, { HI, GOLD, AMBER }, "linearOut", "linearOut", {
-				rate = 4,
-				lifetime = 0.9,
+				rate = 2,
+				lifetime = 1.5,
 				speed_range = { 0.8, 1.8 },
 				spread = 40,
 				emit_dir = "Top",
-				neon = true,
-			}),
-			em("idle_ring", "RING", "RingThin", "full", 0, 2000, 3.6, { GOLD, AMBER, DEEP }, "outCubic", "linearOut", {
-				rate = 3,
-				lifetime = 1.6,
-				orient = "VelocityPerpendicular",
-				upright = true,
-				speed = 0.01,
-				spread = 0,
-				att_offset = { 0, 0.4, 0 },
-				alpha_keys = { { 0, 0.65 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
@@ -233,7 +231,7 @@ R05.beats = {
 				neon = true,
 			}),
 			em("fire_sparks", "SPARKS", "Streak", "low", 0, 120, 1.4, RAMP, "linearOut", "linearOut", {
-				count = 4,
+				count = 3,
 				lifetime = 0.18,
 				speed_range = { 4, 8 },
 				emit_dir = "Top",
@@ -243,72 +241,102 @@ R05.beats = {
 				rot = { 0, 90 },
 				neon = true,
 			}),
-			em("fire_ring", "RING", "RingThin", "full", 0, 120, 2.0, GLINT, "inQuad", "linearOut", {
-				count = 1,
-				lifetime = 0.16,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 2.0 }, { 1, 0.6 } }, -- gathers inward onto the tower tip
-				neon = true,
-			}),
 		},
 	},
 	flight = {
 		dur_ms = 400,
 		layers = {
-			-- gold ball head + halo ride the projectile; three Streak strands trail behind (no hard ribbon)
-			em("fl_core", "CORE", "SoftGlow", "low", 0, 400, 2.0, { HI, GOLD, AMBER }, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.2,
+			-- small gold ball CORE (<= 1.44 so Layers.travelScale does not shrink the shot); halo + three Streak strands ride role SPARKS
+			em("fl_core", "CORE", "R05_GoldOrb2", "low", 0, 400, 1.44, { GOLD, GOLD, GOLD }, "easeOut", "linearOut", {
+				count = 1,
+				size_start = 0.4, -- grows launch -> hit (fix8: stronger growth)
+				rate = 15,
+				lifetime = 0.4,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				neon = true, -- r12: multiply could not lift the orange sprite to gold; additive does
+			}),
+			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.0, { GOLD, GOLD, AMBER }, "snap", "linearOut", {
+				count = 1,
+				rate = 10,
+				lifetime = 0.5,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.9 }, { 0.5, 0.93 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_glow", "GLOW", "SoftGlow", "full", 0, 400, 3.6, { GOLD, GOLD, AMBER }, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.25,
+			em("fl_trail", "SPARKS", "Streak", "low", 0, 400, 2.6, { GOLD, GOLD, AMBER }, "linearOut", "linearOut", {
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.65 }, { 1, 1 } },
+				count = 1,
+				aim = true,
+				rate = 16,
+				lifetime = 0.7,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.75 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("fl_trail", "TRAIL", "Streak", "low", 0, 400, 2.8, RAMP, "linearOut", "linearOut", {
-				rate = 36,
-				lifetime = 0.3,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 5 },
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
 				spread = 6,
-				squash = 0.5,
+				squash = -0.15, -- fix6: wider comet, not strands
 				orient = "VelocityParallel",
+				att_offset = { 0, 0, 2.5 }, -- clear of the head: no forward tip
 				neon = true,
 			}),
-			em("fl_trail2", "TRAIL", "Streak", "full", 0, 400, 2.0, DARKER, "linearOut", "linearOut", {
-				rate = 30,
-				lifetime = 0.3,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 5 },
-				spread = 6,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				att_offset = { 0, 0.3, 0 },
-				neon = true,
-			}),
-			em("fl_trail3", "TRAIL", "Streak", "full", 0, 400, 2.0, DARKER, "linearOut", "linearOut", {
-				rate = 30,
-				lifetime = 0.3,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 5 },
-				spread = 6,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				att_offset = { 0, -0.3, 0 },
-				neon = true,
-			}),
+			em(
+				"fl_trail2",
+				"SPARKS",
+				"Streak",
+				"full",
+				0,
+				400,
+				1.8,
+				{ AMBER, AMBER, DEEP },
+				"linearOut",
+				"linearOut",
+				{
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.65 }, { 1, 1 } },
+					count = 1,
+					aim = true,
+					rate = 13,
+					lifetime = 0.7,
+					locked_to_part = true,
+					emit_dir = "Front",
+					speed_range = { 0.2, 0.5 },
+					spread = 6,
+					squash = -0.15, -- fix6: wider comet, not strands
+					orient = "VelocityParallel",
+					att_offset = { 0, 0.2, 1.73 },
+					neon = true,
+				}
+			),
+			em(
+				"fl_trail3",
+				"SPARKS",
+				"Streak",
+				"full",
+				0,
+				400,
+				1.8,
+				{ AMBER, AMBER, DEEP },
+				"linearOut",
+				"linearOut",
+				{
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.65 }, { 1, 1 } },
+					count = 1,
+					aim = true,
+					rate = 13,
+					lifetime = 0.7,
+					locked_to_part = true,
+					emit_dir = "Front",
+					speed_range = { 0.2, 0.5 },
+					spread = 6,
+					squash = -0.15, -- fix6: wider comet, not strands
+					orient = "VelocityParallel",
+					att_offset = { 0, -0.2, 1.73 },
+					neon = true,
+				}
+			),
 			em("fl_sparks", "SPARKS", "Ember", "full", 0, 400, 0.5, GLINT, "linearOut", "linearOut", {
-				rate = 25,
-				lifetime = 0.25,
+				rate = 8,
+				lifetime = 0.6,
 				locked_to_part = true,
 				emit_dir = "Back",
 				speed_range = { 1, 3 },
@@ -318,16 +346,16 @@ R05.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 300, 1, 4, 14),
-		heavy = hit("_heavy", 350, 1.4, 6, 12),
-		boss = hit("_boss", 400, 1.8, 8, 10),
+		normal = hit("", 300, 1, 2, 14),
+		heavy = hit("_heavy", 350, 1.4, 3, 12),
+		boss = hit("_boss", 400, 1.8, 4, 10),
 	},
 	ability = {
 		{
 			name = "links_activate", -- once per neighbour: the bar grows in over 400 ms, the neighbour pulses
 			dur_ms = 1100,
 			layers = {
-				plain("link_beam", "TRAIL", "beam", "low", 450, { 0.15, 0.1, 0.1 }, { GOLD }, "linearOut", "snap"),
+				plain("link_beam", "TRAIL", "beam", "low", 450, { 0.3, 0.3, 0.3 }, { GOLD }, "linearOut", "snap"),
 				em("link_pulse", "GLOW", "SoftGlow", "full", 0, 400, 3.4, { HI, GOLD, AMBER }, "easeOut", "snap", {
 					count = 1,
 					lifetime = 0.4,
@@ -341,8 +369,8 @@ R05.beats = {
 					neon = true,
 				}),
 				em("link_motes", "SPARKS", "Ember", "full", 0, 400, 0.6, GLINT, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.45,
+					count = 3,
+					lifetime = 0.6,
 					speed_range = { 1.5, 4 },
 					spread = 60,
 					emit_dir = "Top",
@@ -354,7 +382,7 @@ R05.beats = {
 			name = "aura_pre", -- hold on the Beacon while the aura applies (the caller cancels the handle)
 			dur_ms = 300,
 			layers = {
-				em("pre", "RING", "RingThick", "low", 0, 300, 5.6, { HI, GOLD, AMBER }, "outCubic", "linearOut", {
+				em("pre", "RING", "RingThick", "low", 0, 300, 3.0, { HI, GOLD, AMBER }, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.3,
 					orient = "VelocityPerpendicular",
@@ -362,12 +390,13 @@ R05.beats = {
 					speed = 0.01,
 					spread = 0,
 					att_offset = { 0, 0.4, 0 },
-					size_keys = { { 0, 4.4 }, { 1, 5.6 } },
+					size_keys = { { 0, 2.4 }, { 1, 3.0 } },
 					neon = true,
 				}),
 				em("aura_glow", "GLOW", "SoftGlow", "low", 0, 300, 3.4, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
-					rate = 3,
-					lifetime = 1.6,
+					count = 1,
+					rate = 0.5,
+					lifetime = 2,
 					hold = true,
 					size_start = 2,
 					alpha_keys = { { 0, 0.85 }, { 0.4, 0.55 }, { 1, 1 } },
@@ -385,8 +414,8 @@ R05.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 4,
-						lifetime = 0.9,
+						rate = 2,
+						lifetime = 1.5,
 						hold = true,
 						speed_range = { 0.6, 1.4 },
 						spread = 50,
@@ -400,10 +429,10 @@ R05.beats = {
 			name = "links_sustain", -- replayed every LINK_REPLAY_MS (100 ms overlap) while the neighbour is linked
 			dur_ms = 1100,
 			layers = {
-				plain("link_beam_sustain", "TRAIL", "beam", "low", 1100, { 0.12, 0.1, 0.1 }, { GOLD }, "snap", "snap"),
+				plain("link_beam_sustain", "TRAIL", "beam", "low", 1100, { 0.3, 0.3, 0.3 }, { GOLD }, "snap", "snap"),
 				em("link_flow", "SPARKS", "Ember", "low", 0, 1000, 0.5, GLINT, "linearOut", "linearOut", {
-					rate = 10,
-					lifetime = 0.5,
+					rate = 4,
+					lifetime = 1,
 					speed_range = { 0.5, 1.5 },
 					spread = 70,
 					emit_dir = "Top",
@@ -433,7 +462,7 @@ R05.beats = {
 					"outCubic",
 					"linearOut",
 					{
-						count = 2,
+						count = 1,
 						lifetime = 0.3,
 						orient = "VelocityPerpendicular",
 						upright = true,
@@ -446,7 +475,7 @@ R05.beats = {
 					}
 				),
 				em("halo_motes", "GLOW", "SoftGlow", "full", 0, 200, 2.6, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
-					count = 3,
+					count = 1,
 					lifetime = 0.3,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
@@ -463,8 +492,9 @@ R05.beats = {
 					anchor = "ground",
 				}),
 				em("halo_ring_loop", "RING", "RingThin", "low", 0, 1000, 2.4, { HI, GOLD, AMBER }, "easeOut", "snap", {
-					rate = 3,
-					lifetime = 1.6,
+					count = 1,
+					rate = 0.5,
+					lifetime = 2,
 					orient = "VelocityPerpendicular",
 					upright = true,
 					speed = 0.01,
@@ -486,8 +516,9 @@ R05.beats = {
 					"easeOut",
 					"snap",
 					{
-						rate = 3,
-						lifetime = 1.6,
+						count = 1,
+						rate = 0.5,
+						lifetime = 2,
 						orient = "VelocityPerpendicular",
 						upright = true,
 						speed = 0.01,
@@ -510,8 +541,9 @@ R05.beats = {
 					"easeOut",
 					"snap",
 					{
-						rate = 3,
-						lifetime = 1.2,
+						count = 1,
+						rate = 0.5,
+						lifetime = 2,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.6 }, { 0.5, 0.5 }, { 1, 1 } },
 						neon = true,
@@ -538,7 +570,7 @@ R05.beats = {
 					"easeOut",
 					"snap",
 					{
-						count = 2,
+						count = 1,
 						lifetime = 0.25,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.4 }, { 1, 1 } },
@@ -551,19 +583,9 @@ R05.beats = {
 	merge = {
 		dur_ms = 500,
 		layers = {
-			em("mg_ring", "RING", "RingThin", "low", 0, 350, 6.0, { HI, GOLD, AMBER }, "outCubic", "linearOut", {
+			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.0, { HI, GOLD, AMBER }, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.35,
-				orient = "VelocityPerpendicular",
-				upright = true,
-				speed = 0.01,
-				spread = 0,
-				att_offset = { 0, 1.4, 0 },
-				neon = true,
-			}),
-			em("mg_ring2", "RING", "Ripple", "full", 0, 350, 4.2, { GOLD, AMBER, DEEP }, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
 				orient = "VelocityPerpendicular",
 				upright = true,
 				speed = 0.01,
@@ -578,16 +600,16 @@ R05.beats = {
 				neon = true,
 			}),
 			em("mg_stars", "SPARKS", "Sparkle4", "low", 0, 350, 0.9, GLINT, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.45,
 				speed_range = { 3, 6 },
 				spread = 180,
 				rot = { 5, 80 },
 				neon = true,
 			}),
 			em("mg_motes", "SPARKS", "Ember", "full", 0, 500, 0.7, { HI, GOLD, AMBER }, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.5,
+				count = 4,
+				lifetime = 0.7,
 				speed_range = { 1.5, 4 },
 				emit_dir = "Top",
 				spread = 50,
@@ -595,7 +617,7 @@ R05.beats = {
 				neon = true,
 			}),
 			em("mg_glow", "GLOW", "SoftGlow", "full", 0, 350, 3.6, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
-				count = 2,
+				count = 1,
 				lifetime = 0.35,
 				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
@@ -607,7 +629,7 @@ R05.beats = {
 		layers = {
 			-- the mast: a rising gold lance of light (Spike, aimed up) between two soft pillars
 			em("sm_mast", "CORE", "Spike", "low", 0, 250, 4.0, { HI, GOLD, AMBER }, "easeOut", "linearOut", {
-				count = 3,
+				count = 2,
 				lifetime = 0.3,
 				speed_range = { 4, 8 },
 				spread = 8,
@@ -628,8 +650,8 @@ R05.beats = {
 				neon = true,
 			}),
 			em("sm_glints", "SPARKS", "Sparkle4", "full", 200, 250, 0.8, GLINT, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.25,
+				count = 2,
+				lifetime = 0.35,
 				speed_range = { 1.5, 4 },
 				spread = 120,
 				emit_dir = "Top",
@@ -637,7 +659,7 @@ R05.beats = {
 				neon = true,
 			}),
 			em("sm_glow", "GLOW", "SoftGlow", "full", 0, 250, 3.2, { HI, GOLD, AMBER }, "easeOut", "snap", {
-				count = 2,
+				count = 1,
 				lifetime = 0.3,
 				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,

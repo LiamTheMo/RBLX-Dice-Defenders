@@ -117,7 +117,10 @@ local LAYER_KEYS = {
 	att_offset = true,
 	aim = true,
 	upright = true,
+	flipbook = true,
 }
+local FLIPBOOK_LAYOUTS = { Grid2x2 = true, Grid4x4 = true, Grid8x8 = true }
+local FLIPBOOK_MODES = { Loop = true, OneShot = true, PingPong = true }
 local EMIT_DIRS = { Top = true, Bottom = true, Left = true, Right = true, Front = true, Back = true }
 local SHAPES = { Box = true, Sphere = true, Cylinder = true, Disc = true }
 local SHAPE_STYLES = { Volume = true, Surface = true }
@@ -365,6 +368,20 @@ local function validLayer(layer: any, beat: any, seen: { [string]: boolean }): s
 	end
 	if layer.color_keys ~= nil and not validKeys(layer.color_keys, 8) then
 		return bad("color_keys must be 2..8 {t, hex} keys (t 0..1 rising)")
+	end
+	local fb = layer.flipbook
+	if
+		fb ~= nil
+		and not (
+			type(fb) == "table"
+			and FLIPBOOK_LAYOUTS[fb.layout]
+			and FLIPBOOK_MODES[fb.mode]
+			and type(fb.fps) == "number"
+			and fb.fps >= 1
+			and fb.fps <= 60
+		)
+	then
+		return bad("flipbook must be { layout = Grid2x2|Grid4x4|Grid8x8, mode = Loop|OneShot|PingPong, fps = 1..60 }")
 	end
 	for _, flag in { "neon", "flat", "hold", "locked_to_part", "aim", "upright" } do
 		if layer[flag] ~= nil and type(layer[flag]) ~= "boolean" then

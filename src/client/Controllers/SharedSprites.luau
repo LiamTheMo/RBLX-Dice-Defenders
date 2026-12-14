@@ -5,6 +5,19 @@
 -- Images must be owned by the experience's group (33284082). An empty id renders blank; never guess an id.
 
 return {
+	-- Menu arrows (Assets/UI/icons/menus/ArrowRight.png, ArrowsOpposite.png, cropped to their ink): white fill, dark outline. Point right; rotate for other directions.
+	-- In-match top bar (Assets/UI/icons/menus/Game_*.png): white glyphs, tinted in code.
+	GameFlag = { Image = "rbxassetid://134564302942718", Size = Vector2.new(256, 256) },
+	GamePlay = { Image = "rbxassetid://71076631497958", Size = Vector2.new(256, 256) },
+	GameFastForward = { Image = "rbxassetid://79186035450801", Size = Vector2.new(256, 256) },
+	MenuArrowRight = { Image = "rbxassetid://133651148565133", Size = Vector2.new(650, 513) },
+	MenuArrowsOpposite = { Image = "rbxassetid://75106215774710", Size = Vector2.new(685, 757) },
+	CellGlow = "rbxassetid://118012007372076", -- soft rarity glow round a cell (Assets/UI/CellGlow.png), sliced 32/40
+	AsanohaFade = "rbxassetid://126356527785059", -- hotbar / Bag cell star pattern: one 3-star crop, clean alpha, faded toward the corners
+	Banner = { Image = "rbxassetid://139340684541019" }, -- menu title ribbon (white art 844x112): Shell tints and animates it
+	CloseX = { Image = "rbxassetid://104064236048866", Size = Vector2.new(180, 180) }, -- the menus' red diamond X (Shell)
+	CloseXHover = { Image = "rbxassetid://100939960130250", Size = Vector2.new(180, 180) },
+	CloseXPressed = { Image = "rbxassetid://99098951387061", Size = Vector2.new(180, 180) },
 	Close = { Image = "rbxassetid://121869598091640", Size = Vector2.new(157, 146) }, -- Shared_Close.png
 	CloseHover = { Image = "rbxassetid://100721920652098", Size = Vector2.new(157, 146) }, -- Shared_CloseHover.png
 	ClosePressed = { Image = "rbxassetid://107474764520695", Size = Vector2.new(157, 147) }, -- Shared_ClosePressed.png

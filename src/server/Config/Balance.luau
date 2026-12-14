@@ -2,6 +2,7 @@
 local Balance = {}
 
 Balance.BoardCells = 15 -- 5 x 3, row-major
+Balance.MaxPlots = 10 -- matches one server runs at once (20 players: a Solo takes 1, a Co-op or Duel 2); more go to a fresh server
 Balance.StartMP = 100 -- exactly four summons: 10 + 20 + 30 + 40
 Balance.StartLives = 3
 Balance.TrialWave = 10 -- clearing this wave counts as a Trial clear (the run itself is endless)
@@ -27,20 +28,35 @@ Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
 -- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
 Balance.SpawnGrace = 0.5
 
+Balance.DuelMinLevel = 1 -- account level that unlocks 1v1 (FIND MATCH); 1 = open from the start (was 3: a drop-off at the Guidebook's 1v1 step)
+
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.
 -- Gold per wave follows the gem schedule (Formulas.WaveGold = WaveGems x GoldPerGem, so mini-boss and boss waves pay more).
 Balance.Reward = table.freeze({ goldPerWave = 15, xpPerWave = 10 })
+-- Infinite runs pay the per-wave formula x this (*tune*): Infinite enemies have Stages.InfiniteHpMul x HP, so a run reaches fewer waves.
+Balance.InfiniteMul = table.freeze({ Gold = 2.2, Gems = 2.2, Xp = 1.7 })
 Balance.GoldPerGem = 1.5 -- gold per gem of a wave: slightly more than the gems
 -- Tablet drops (*tune*): every cleared wave rolls each tablet once. Chance in percent = StartPct at wave From, plus PerWavePct
 -- for each wave after it, capped at MaxPct; 0 before From. Mythic is ~0.1% a wave at wave 100.
 local function drop(item, from, startPct, perWavePct, maxPct)
 	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
 end
--- Boss dice (Config/Dice M03-M05): clearing a boss wave past wave 50 drops that boss's Mythic with this chance in percent,
--- StartPct on wave From, plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
+-- Boss dice (Config/Dice M03-M05): killing a boss on a cleared wave can drop that boss's Mythic (rolled per seat), from the first boss on, with this
+-- chance in percent: StartPct up to wave From, then plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
 Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
 Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
+-- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, tablet drop chances) x RewardMul;
+-- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals and IcicleDropPct percent for the Icicle weapon. Closed to players for now:
+-- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
+Balance.World2 = table.freeze({
+	HpMul = 10, -- Frost Peaks stage 1 starts at x10 (each stage's own multiplier stacks on it); Frost Infinite = x5 x this
+	RewardMul = 2.0,
+	CrystalPct = 0.5,
+	CrystalMin = 1,
+	CrystalMax = 2,
+	IcicleDropPct = 1, -- each cleared wave: this percent chance to drop the Icicle weapon (once owned, it stops dropping)
+})
 Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
 	drop("TabletCommon", 1, 4, 0.2, 30),
@@ -70,6 +86,8 @@ Balance.ChallengeTiers = table.freeze({
 	table.freeze({ from = 1501, GemMul = 5, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Max tier (1501+)
 })
 Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
+Balance.VipGemBonus = 0.10 -- extra run gems for a VIP pass holder; additive with the friend bonus (together +25%)
+Balance.PremiumGemBonus = 0.10 -- extra run gems for a Roblox Premium member (player.MembershipType); additive with the others
 Balance.MaxRunWaves = 5000 -- anti-abuse cap on the waves a run may report (Quests.SettleRun)
 
 -- Kill MP (*tune*): the first band whose maxWave >= w; Brute pays x5, Boss x10.
@@ -89,17 +107,27 @@ Balance.BossMpMul = 10
 -- fixed BerserkMp and the boss is faster. (25000 x round was the owner's Random Dice spec; 40000 since docs/DICE_REBALANCE_PROPOSAL.md; the 40 s floor is the spec).
 Balance.Duel = table.freeze({
 	MinWavesForRewards = 3,
-	BossPerRound = 40000,
+	BossPerRound = 20000,
 	AbsorbShare = 0.5,
+	-- A new player's first dice cannot hurt a full-size boss: waves 1 to 8 scale the boss HP by this (wave 1 = 1600 HP, wave 2 = 6400,
+	-- wave 3 = 18000 ...); from wave 9 it is the full BossPerRound curve. (*tune*)
+	BossEarlyMul = table.freeze({ 0.04, 0.08, 0.15, 0.25, 0.4, 0.55, 0.7, 0.85 }),
+	-- Deck power scaling (Formulas.DuelPower): a duel's HP is multiplied by (mean deck power of both seats / PowerRef) ^ PowerExp,
+	-- held to PowerCap, so a Legendary mirror lasts about as long as a Common one. Power = base x shots x rate per pip (Dice.luau).
+	PowerRef = 150, -- the starter Commons and below read as x1 (*tune*)
+	PowerExp = 0.75, -- boss HP exponent (*tune*)
+	MobExp = 1.0, -- regular mob HP exponent (*tune*)
+	MobHpMul = 2.5, -- flat extra on every regular mob at Common power; mobs then scale linearly with deck power (*tune*)
+	PowerCap = 200, -- *tune*
 	BossRampWave = 4, -- past this wave each wave adds BossRampPerWave to the boss HP multiplier (*tune*: keeps early bosses fair, ends long games)
-	BossRampPerWave = 0.4,
-	-- Round timer (randomdice.gg): 90 s, 10 s shorter each wave, floor 40 s. The boss comes once the mobs have spawned and
-	-- the timer has run out, or earlier when both lanes are clear.
+	BossGrowth = 1.12, -- past BossRampWave the boss HP is multiplied by this each wave (exponential, so strong decks cannot stall forever)
+	-- Round timer: 90 s, 10 s shorter each wave, floor 40 s (*tune*). The boss comes when the timer runs out, once the mobs have
+	-- spawned; mobs still alive then are absorbed into it.
 	RoundStart = 90,
 	RoundStep = 10,
 	RoundMin = 40,
 	DeathWave = 7,
-	DeathHpPerWave = 0.08,
+	DeathHpGrowth = 1.08, -- from DeathWave mob HP is multiplied by this each wave (exponential)
 	DeathSpeedPerWave = 0.03,
 	BerserkWave = 11,
 	KillMpPerWave = 10, -- kill SP = min(BerserkMp, this x wave) (owner spec)
@@ -108,10 +136,17 @@ Balance.Duel = table.freeze({
 	BerserkBossSpeed = 1.25,
 }) -- a forfeit or surrender before this many cleared waves pays the winner nothing (win-trading guard, *tune*)
 
--- Duel XP and Gems (same Rewards path as Solo/Co-op; Gold stays Rating's streak Gold). Per wave cleared the winner earns
--- Formulas.RewardXp / RewardGems (the Solo payout), counting at most MaxWaves waves (long stalls cannot farm). The loser gets
--- LossXpFactor of the XP and LossGemFactor of the Gems; a bot match multiplies both by BotFactor. An early forfeit pays none. *tune*
-Balance.DuelReward = table.freeze({ MaxWaves = 20, LossXpFactor = 0.4, LossGemFactor = 0, BotFactor = 0.5 })
+-- Duel rewards (same Rewards path as Solo/Co-op): each player rolls Xp, Gems and Gold in the winner's or loser's range {min, max}
+-- (seeded by the match, so a run always pays the same). The Gold is added to Rating's streak Gold. A bot match multiplies Xp and
+-- Gems by BotFactor (Gold by the goldFactor of DuelSettle.Run). An early forfeit pays none of the three. *tune*
+local function range(lo: number, hi: number)
+	return table.freeze({ lo, hi })
+end
+Balance.DuelReward = table.freeze({
+	Win = table.freeze({ Xp = range(25, 45), Gems = range(100, 250), Gold = range(300, 600) }),
+	Loss = table.freeze({ Xp = range(8, 18), Gems = range(20, 50), Gold = range(50, 150) }),
+	BotFactor = 0.5,
+})
 
 -- Net: token buckets per player and remote, and the hard-violation kick.
 Balance.Remotes = table.freeze({
@@ -119,25 +154,32 @@ Balance.Remotes = table.freeze({
 	CoopReady = table.freeze({ rate = 10, burst = 12 }),
 	PartyAction = table.freeze({ rate = 2, burst = 6 }), -- *tune* (Join / Search can cost MemoryStore calls)
 	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune* (each call can cost a MemoryStore write)
+	SetSpeed = table.freeze({ rate = 1, burst = 3 }), -- *tune*
+	WeaponSwing = table.freeze({ rate = 8, burst = 10 }), -- *tune* (the cooldown itself is checked per weapon)
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
-	TutorialAction = table.freeze({ rate = 10, burst = 12 }),
 	Summon = table.freeze({ rate = 10, burst = 12 }),
 	Merge = table.freeze({ rate = 10, burst = 12 }),
 	EquipDeck = table.freeze({ rate = 10, burst = 12 }),
 	TeamAction = table.freeze({ rate = 10, burst = 12 }),
 	ClaimQuest = table.freeze({ rate = 10, burst = 12 }),
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
+	ClaimBoardRewards = table.freeze({ rate = 1, burst = 3 }),
+	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
+	SetWorld = table.freeze({ rate = 2, burst = 4 }),
 	SaveSettings = table.freeze({ rate = 0.5, burst = 3 }), -- *tune*
 	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Buy = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	LoadingDone = table.freeze({ rate = 1, burst = 3 }),
-	Telemetry = table.freeze({ rate = 10, burst = 12 }), -- *tune*; client funnel steps (Shop / Roll opened)
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	TraitSwap = table.freeze({ rate = 10, burst = 12 }),
+	TraitReroll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
 	AdminRoll = table.freeze({ rate = 1, burst = 3 }),
+	AdminBoss = table.freeze({ rate = 1, burst = 3 }),
+	AdminAnnounce = table.freeze({ rate = 0.2, burst = 2 }),
 	AdminGift = table.freeze({ rate = 0.2, burst = 2 }), -- *tune*; the real gate is Config/Gifts.CooldownSeconds
 })
 Balance.KickThreshold = 20
@@ -146,6 +188,7 @@ Balance.LogInterval = 5 -- seconds between violation log lines per player
 -- Redeem guessing limiter (Rules/Redeem): failures beyond `freeFailures` lock the
 -- player for lockSeconds, doubling per further failure up to maxLockSeconds; the
 -- kickFailures-th failure of a session kicks.
+Balance.CommunityGroupId = 33284082 -- the experience group: the Rewards NPC pays its members once
 Balance.Redeem = table.freeze({ freeFailures = 5, lockSeconds = 15, maxLockSeconds = 600, kickFailures = 50 })
 
 return table.freeze(Balance)

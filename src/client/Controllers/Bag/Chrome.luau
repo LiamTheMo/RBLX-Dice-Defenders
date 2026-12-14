@@ -3,19 +3,38 @@
 -- UIStroke thickness follows the UIScale above it (the shell's title stroke relies on it), so a design rim of 1 px would be
 -- 0.5 real px on a phone: strokes carry the Rim attribute and Chrome.restroke(root, realPerDesign) keeps them >= 1 real px.
 
+local TweenService = game:GetService("TweenService")
 local UiKit = require(script.Parent.Parent.UiKit)
+local BagSprites = require(script.Parent.BagSprites)
 
 local make = UiKit.make
 
 local Chrome = {}
 
-Chrome.Fill = { Top = Color3.fromRGB(44, 44, 52), Bottom = Color3.fromRGB(35, 35, 41) } -- window body gradient
-Chrome.Dark = Color3.fromRGB(22, 21, 28) -- inner and outer line of the window rim
-Chrome.Light = Color3.fromRGB(172, 172, 184) -- the window's light rim
-Chrome.PanelFill = { Top = Color3.fromRGB(39, 38, 42), Bottom = Color3.fromRGB(35, 34, 38) }
-Chrome.PanelRim = Color3.fromRGB(135, 133, 139)
-Chrome.FieldFill = Color3.fromRGB(30, 30, 34)
-Chrome.TrackFill = Color3.fromRGB(33, 32, 37)
+Chrome.Fill = { Top = Color3.fromRGB(27, 27, 32), Bottom = Color3.fromRGB(20, 20, 24) } -- window body gradient
+Chrome.Dark = Color3.fromRGB(8, 8, 11) -- inner and outer line of the window rim
+Chrome.Light = Color3.fromRGB(104, 104, 114) -- the window's light rim
+Chrome.Frame = Color3.fromRGB(255, 200, 40) -- the window frame colour (rim and glow): golden yellow
+-- The gradient's last ~30% ramps from the frame colour to an orange-shifted red, peaking right at its end: as it rotates that end
+-- sweeps the rim's edges one at a time, so there is one soft arc going round (a peak mid-gradient would show up twice).
+local DIM = Chrome.Frame:Lerp(Color3.fromRGB(255, 110, 15), 0.85)
+Chrome.Snake = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Chrome.Frame),
+	ColorSequenceKeypoint.new(0.7, Chrome.Frame),
+	ColorSequenceKeypoint.new(1, DIM),
+})
+-- The Shop's frame: the same rim and glow in a seamless rainbow (as the Shop tile on the lobby HUD) that goes round.
+Chrome.Rainbow = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 230, 40)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 190, 40)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 60, 150)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(70, 120, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 230, 40)),
+})
+Chrome.PanelFill = { Top = Color3.fromRGB(23, 23, 27), Bottom = Color3.fromRGB(19, 19, 23) }
+Chrome.PanelRim = Color3.fromRGB(78, 77, 85)
+Chrome.FieldFill = Color3.fromRGB(15, 15, 18)
+Chrome.TrackFill = Color3.fromRGB(17, 17, 21)
 
 local function corner(inst, radius: number)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, inst)
@@ -48,7 +67,7 @@ end
 
 -- The window body inside `window` (the container, 1112x666 at the Full tier): outer dark line, 3 px light rim, inner dark line, gradient fill.
 -- Measured on the mockups: dark 1 / light 3 / dark 2 px, outer corner radius 28.
-function Chrome.window(window: GuiObject, z: number)
+function Chrome.window(window: GuiObject, z: number, snakeColors: ColorSequence?)
 	local function layer(name: string, inset: number, radius: number, color: Color3)
 		local f = make("Frame", {
 			Name = name,
@@ -61,12 +80,32 @@ function Chrome.window(window: GuiObject, z: number)
 		corner(f, radius)
 		return f
 	end
+	-- One soft-edged glow image (alpha already fades outward) sliced round the frame; the snake gradient tints it and goes round.
+	local glow = make("ImageLabel", {
+		Name = "Glow",
+		BackgroundTransparency = 1,
+		Image = BagSprites.MenuGlow.Image,
+		ImageColor3 = Color3.new(1, 1, 1),
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(68, 68, 76, 76),
+		Position = UDim2.fromOffset(-40, -40),
+		Size = UDim2.new(1, 80, 1, 80),
+		ZIndex = z,
+	}, window)
+	local seq = snakeColors or Chrome.Snake
+	local gg = make("UIGradient", { Color = seq }, glow)
+	TweenService:Create(gg, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 })
+		:Play()
 	layer("Outline", 0, 28, Chrome.Dark)
-	layer("Rim", 1, 27, Chrome.Light)
+	local rim = layer("Rim", 1, 27, Color3.new(1, 1, 1)) -- the frame colour with an orange snake that goes round it, all menus
+	local snake = make("UIGradient", { Color = seq }, rim)
+	TweenService
+		:Create(snake, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 })
+		:Play()
 	layer("Inner", 4, 24, Chrome.Dark)
 	local fill = layer("Fill", 6, 22, Color3.new(1, 1, 1)) -- a UIGradient multiplies BackgroundColor3: base white
 	gradient(fill, Chrome.Fill.Top, Chrome.Fill.Bottom)
-	return fill
+	return fill, snake -- the rim's rotating gradient: the Shell title ribbon reads its colours
 end
 
 -- Inner dark panel with a thin light rim (Roll Featured / Rarity / Pity, Bag detail ...).
@@ -141,6 +180,62 @@ function Chrome.track(parent: Instance, props: { [string]: any }?, fillColor: Co
 		Rotation = 90,
 	}, fill)
 	return track, fill
+end
+
+-- The Dice menu's scrollbar look for any ScrollingFrame: a dark rounded track with a light thumb, drawn beside the frame (a sibling, so
+-- it never scrolls with the content) and hidden while nothing overflows. The native bar is switched off; wheel, touch and drag still
+-- scroll. The track follows the frame's Position / Size / AnchorPoint, so the frame must sit directly in a plain GuiObject.
+function Chrome.scrollBar(scroll: ScrollingFrame, width: number?)
+	local w = width or 6 -- the Dice menu's bar: 6 px wide, a 40 px minimum thumb, inset 7 px from the right and 8 px top and bottom
+	scroll.ScrollBarThickness = 0
+	scroll.ScrollBarImageTransparency = 1
+	local track = make("Frame", {
+		Name = "ScrollTrack",
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundColor3 = Chrome.TrackFill,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = scroll.ZIndex + 3,
+	}, scroll.Parent)
+	corner(track, 999)
+	local thumb = make("Frame", {
+		Name = "Thumb",
+		BackgroundColor3 = Chrome.Light,
+		BorderSizePixel = 0,
+		ZIndex = track.ZIndex + 1,
+	}, track)
+	corner(thumb, 999)
+	local function place()
+		local p, s, a = scroll.Position, scroll.Size, scroll.AnchorPoint
+		track.Position = UDim2.new(
+			p.X.Scale + s.X.Scale * (1 - a.X),
+			p.X.Offset + s.X.Offset * (1 - a.X) - 7,
+			p.Y.Scale - a.Y * s.Y.Scale,
+			p.Y.Offset - a.Y * s.Y.Offset + 8
+		)
+		track.Size = UDim2.new(0, w, s.Y.Scale, s.Y.Offset - 16)
+	end
+	local function update()
+		local win, canvas = scroll.AbsoluteWindowSize.Y, math.max(1, scroll.AbsoluteCanvasSize.Y)
+		local maxY = canvas - win
+		track.Visible = scroll.Visible and maxY > 1
+		local trackH = math.max(1, track.AbsoluteSize.Y)
+		-- proportions, not pixels: the menu is UIScale-d, so pixel offsets measured from AbsoluteSize would land short of the end
+		local frac = math.clamp(win / canvas, math.min(1, 40 / trackH), 1) -- 40 px minimum thumb
+		thumb.Size = UDim2.new(0, w, frac, 0)
+		thumb.Position =
+			UDim2.fromScale(0, (1 - frac) * (if maxY > 0 then math.clamp(scroll.CanvasPosition.Y / maxY, 0, 1) else 0))
+	end
+	place()
+	update()
+	for _, prop in { "Position", "Size", "AnchorPoint" } do
+		scroll:GetPropertyChangedSignal(prop):Connect(place)
+	end
+	track:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	for _, prop in { "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize", "Visible" } do
+		scroll:GetPropertyChangedSignal(prop):Connect(update)
+	end
+	return track
 end
 
 return Chrome

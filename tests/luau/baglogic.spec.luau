@@ -325,7 +325,11 @@ test("iconFor: the new icon only once uploaded, else the Catalog's own", functio
 		"MatTabletCommon",
 		"uploaded"
 	)
-	expectEq(BagLogic.iconFor("Nope", "Coins", { MatTabletCommon = { Image = "rbxassetid://1" } }), "Coins", "unmapped id")
+	expectEq(
+		BagLogic.iconFor("Nope", "Coins", { MatTabletCommon = { Image = "rbxassetid://1" } }),
+		"Coins",
+		"unmapped id"
+	)
 end)
 
 local function button(model, id)
@@ -350,6 +354,22 @@ test("stepQty: 1..owned, MAX picks owned, never above the server's 1e6 cap", fun
 	expectEq(BagLogic.stepQty(1, "max", 5e6), 1e6, "MAX never above 1e6")
 end)
 
+test("items Weapons pill: lists every Catalog weapon, only the default one owned, detail has no buttons", function()
+	local items = Tabs[1]
+	local rows = items.GetItems(nil, Catalog.Build(), nil, "Weapons")
+	expectEq(#rows, 2, "bat and icicle")
+	local byId = {}
+	for _, r in rows do
+		byId[r.Id] = r
+	end
+	expect(not byId.WoodenBat.Locked and byId.Icicle.Locked, "icicle is locked until upgraded")
+	expectEq(byId.Icicle.Rarity, "Rare", "icicle rarity")
+	local d = items.Detail(byId.Icicle)
+	expectEq(#d.Buttons, 0, "nothing to use or sell")
+	expectEq(d.Stats[1].Label, "Bleed", "effect rows shown")
+	expectEq(#items.GetItems(nil, nil, nil, "Weapons"), 0, "no Catalog yet: empty")
+end)
+
 test("items detail: USE / SELL states, the Catalog price and the header by kind", function()
 	local items = Tabs[1]
 	local frag = {
@@ -370,15 +390,29 @@ test("items detail: USE / SELL states, the Catalog price and the header by kind"
 		items.Detail({ Kind = "Items", Id = "Ore", Name = "O", Rarity = "Rare", Quantity = 1, Description = "Rock." })
 	expect(not button(ore, "Sell").Enabled and button(ore, "Sell").Hint == "Can't be sold", "no price: SELL off")
 
-	local pouch =
-		{ Kind = "Items", Id = "GoldPouch", Name = "G", Rarity = "Common", Quantity = 2, Description = "Gold.", Use = "+200 Gold" }
+	local pouch = {
+		Kind = "Items",
+		Id = "GoldPouch",
+		Name = "G",
+		Rarity = "Common",
+		Quantity = 2,
+		Description = "Gold.",
+		Use = "+200 Gold",
+	}
 	local p = items.Detail(pouch, 2)
 	expectEq(p.Header, "COMMON", "item header is the rarity")
 	expect(button(p, "Use").Enabled and button(p, "Use").Send, "USE live")
 	expect(not button(p, "Sell").Enabled, "no Sell: SELL off")
 	local frag2 = items.Detail({ Id = "X", Name = "X", Rarity = "Common", Quantity = 1, Description = "X.", Sell = 5 })
 	expect(not button(frag2, "Use").Enabled and button(frag2, "Use").Hint == "Can't be used", "no Use: USE off")
-	local tab = items.Detail({ Kind = "Items", Id = "TabletRare", Name = "T", Rarity = "Rare", Quantity = 2, Description = "T." })
+	local tab = items.Detail({
+		Kind = "Items",
+		Id = "TabletRare",
+		Name = "T",
+		Rarity = "Rare",
+		Quantity = 2,
+		Description = "T.",
+	})
 	expectEq(tab.TabletRarity, "Rare", "tablet carries its rarity")
 	expect(button(tab, "Use").Enabled and button(tab, "Use").Send, "tablet: USE live (picks a die)")
 end)

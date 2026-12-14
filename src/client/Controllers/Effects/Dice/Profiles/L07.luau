@@ -179,14 +179,27 @@ local function blade(
 end
 
 -- Soft glow flash (FLASH role; the hit glow shares the role so one layer carries both).
-local function flash(id: string, tier: string, at: number, dur: number, size: number, colors: { string }, life: number)
-	return em(id, "FLASH", "SoftGlow", tier, at, dur, size, colors, "easeOut", "decay", {
+local function flash(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	life: number,
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
 		count = 1,
 		lifetime = life,
 		size_keys = { { 0, size * 0.6 }, { 1, size } },
 		alpha_keys = { { 0, 0.5 }, { 0.4, 0.5 }, { 1, 1 } },
 		neon = true,
-	})
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "FLASH", "SoftGlow", tier, at, dur, size, colors, "easeOut", "decay", t)
 end
 
 local function glow(
@@ -245,29 +258,43 @@ local function hit(sfx: string, durMs: number, k: number, ring: string?)
 	local slashDur = durMs - 10
 	local boss = k > 1.5
 	local layers = {
-		flash("hit_flash" .. sfx, "low", 0, 60, 1.5 * s, { CREAM, ORANGE }, 0.1),
-		glow("hit_glow" .. sfx, 0, 200, 2.8 * k, 2, 0.2),
-		blade("hit_slash" .. sfx, "Spike", "low", 0, slashDur, 3.4 * k, 0, life, BODY),
+		flash("hit_flash" .. sfx, "low", 0, 60, 2.8 * s, { "#FFF2D0", CREAM }, 0.1, { att_offset = { 0, 1, 0 } }),
+		glow("hit_glow" .. sfx, 0, 200, 2.8 * k, 1, 0.3, { att_offset = { 0, 1, 0 } }),
+		blade(
+			"hit_slash" .. sfx,
+			"L07_Blade4",
+			"low",
+			0,
+			slashDur,
+			3.0 * k,
+			0,
+			life,
+			HOT,
+			{ orient = "FacingCamera", squash = -0.5, rot = { -35, -35 } }
+		), -- r14: crimson slash sprite on a rising diagonal; hit_slash2 crosses it
+		-- r13d: second slash crosses the first at +35 (the X)
 		blade(
 			"hit_slash2" .. sfx,
-			"Streak",
+			"L07_Blade4",
 			"full",
 			15,
 			slashDur - 15,
 			2.6 * k,
-			if boss then 0.9 else 0.3,
+			0,
 			life,
 			HOT,
-			{
-				squash = 0.3,
-				att_angles = { 0, 0, if boss then SLANT - 35 else SLANT },
-				alpha_keys = { { 0, 0.05 }, { 0.6, 0.1 }, { 1, 1 } },
-			}
+			{ orient = "FacingCamera", squash = -0.5, rot = { 35, 35 } }
 		),
-		embers("hit_sparks" .. sfx, "low", 0, 200, 0.6, math.floor(10 * k), 0.25 + 0.05 * (k - 1), { 4, 9 * s }),
+		embers("hit_sparks" .. sfx, "low", 0, 200, 0.6, math.floor(3 * k), 0.4 + 0.05 * (k - 1), { 4, 9 * s }, {
+			colors = BODY,
+			att_offset = { 0, 1, 0 },
+			accel = { 0, 0, 0 },
+			drag = 4,
+			alpha_keys = { { 0, 0.7 }, { 1, 1 } },
+		}),
 		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 0, 250, 1.0 * s, DUSTY, "outExpo", "linearOut", {
-			count = math.floor(2 * k),
-			lifetime = 0.25,
+			count = math.floor(1.2 * k),
+			lifetime = 0.4,
 			speed = 0.8,
 			spread = 80,
 			att_offset = { 0, 0.9, 0 },
@@ -288,8 +315,8 @@ end
 local function crack(sfx: string, k: number)
 	local layers = {
 		flash("ab_flash" .. sfx, "low", 0, 60, 2.4 * k, { CREAM, ORANGE }, 0.12),
-		tx("ab_chunk" .. sfx, 0, 500, "HP CHUNK", ORANGE, "enemy", 1.0),
-		glow("ab_glow" .. sfx, 0, 300, 3.8 * k, 3, 0.3),
+		tx("ab_chunk" .. sfx, 0, 500, if sfx == "" then "2%" else "0.5%", ORANGE, "enemy", 1.0), -- sheet HP badge; ctx.badgeText wins
+		glow("ab_glow" .. sfx, 0, 300, 3.8 * k, 1, 0.4),
 		em("ab_crack" .. sfx, "CORE", "Spike", "low", 0, 300, 4.8 * k, HOT, "outCubic", "linearOut", {
 			count = 1,
 			lifetime = 0.35,
@@ -381,80 +408,130 @@ L07.beats = {
 		dur_ms = 140,
 		layers = {
 			lt("fire_light", 0, 100, 3.0, 0.6, "decay"),
-			dc("fire_crack", "DECAL", "Crack", "low", "die", 0, 100, 5, CREAM, "snap", "snap"),
-			embers("fire_specks", "full", 0, 100, 0.6, 6, 0.1, { 5, 8 }, {
+			dc("fire_crack", "DECAL", "Crack", "low", "die", 0, 100, 5, ORANGE, "snap", "snap"),
+			embers("fire_specks", "full", 0, 100, 0.6, 3, 0.15, { 5, 8 }, {
 				shape = "Sphere",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
 				accel = { 0, 0, 0 },
 			}),
 			flash("fire_flash", "low", 100, 40, 1.8, { CREAM, ORANGE }, 0.1),
-			glow("fire_glow", 0, 100, 2.6, 2, 0.15, { att_offset = { 0, 0.9, 0 } }),
+			glow("fire_glow", 0, 100, 2.6, 1, 0.2, { att_offset = { 0, 0.9, 0 } }),
 		},
 	},
-	-- Flight (80 ms on 12 studs): faceted bolt (aimed red-cream Spike), two split-light Streak tails, embers, halo.
+	-- Flight (server stamp ~333 ms; the beat now spans 450 ms so every rate layer covers the whole shot, it was 80 ms and the
+	-- bolt vanished): tilted cream blade (Chip, 25 deg, neon) + two world-space Streak tails (cream -> red 1.5, orange -> red
+	-- 1.0) + orange embers + orange halo. Non-spark sizes <= 1.5 (head-size rule, Layers.travelScale: the old 4.5-stud tail
+	-- shrank the blade to a third).
 	flight = {
-		dur_ms = 80,
+		dur_ms = 450,
 		layers = {
-			em("flight_core", "CORE", "Ember", "low", 0, 80, 1.2, { ORANGE, ORANGE, RED }, "snap", "linearOut", {
-				rate = 60,
-				lifetime = 0.15,
+			em("flight_core", "CORE", "L07_Blade4", "low", 0, 450, 1.8, { CREAM, ORANGE, RED }, "snap", "linearOut", {
+				rate = 26,
+				count = 1,
+				lifetime = 0.4,
+				size_start = 4.6,
+				rot = { -20, -20 },
 				locked_to_part = true,
-				speed = { 0.5, 1.5 },
-				spread = 0,
-				squash = 0.4,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.2 }, { 1, 1 } },
+				squash = 0.5, -- r13f: FacingCamera shows the blade face
+				speed_range = { 0.3, 0.8 },
+				spread = 2,
+				emit_dir = "Front",
+				orient = "FacingCamera",
+				alpha_keys = { { 0, 0.05 }, { 1, 0.05 } },
 				neon = true,
 			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 80, 4.5, { CREAM, ORANGE, RED }, "snap", "linearOut", {
-				rate = 60,
+			em(
+				"flight_trail",
+				"SPARKS",
+				"StreakRev",
+				"low",
+				0,
+				450,
+				2.0,
+				{ ORANGE, ORANGE, RED },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 40,
+					count = 1,
+					lifetime = 0.2,
+					size_keys = { { 0, 5.5 }, { 1, 0.5 } },
+					emit_dir = "Front",
+					att_offset = { 0, 0, 3.8 },
+					speed_range = { 1, 3 },
+					spread = 3,
+					squash = 0.5,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.15 }, { 0.5, 0.45 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em(
+				"flight_trail2",
+				"SPARKS",
+				"Streak",
+				"full",
+				0,
+				450,
+				1.8,
+				{ ORANGE, ORANGE, RED },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 26,
+					count = 1,
+					lifetime = 0.4,
+					size_start = 2.8,
+					emit_dir = "Front",
+					speed_range = { 1, 3 },
+					spread = 3,
+					squash = 0,
+					orient = "VelocityParallel",
+					aim = true,
+					att_offset = { 0, -0.1, 0.8 },
+					alpha_keys = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em(
+				"flight_sparks",
+				"SPARKS",
+				"Ember",
+				"full",
+				0,
+				450,
+				0.5,
+				{ ORANGE, ORANGE, RED },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 14,
+					count = 2,
+					lifetime = 0.45,
+					size_start = 0.5,
+					emit_dir = "Back",
+					speed_range = { 2, 4 },
+					spread = 25,
+					rot = { 0, 360 },
+					neon = true,
+				}
+			),
+			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 450, 1.5, { ORANGE, RED, DEEP }, "snap", "linearOut", {
+				rate = 14,
+				count = 1,
 				lifetime = 0.3,
+				size_start = 1.4,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 6, 10 },
-				spread = 3,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_trail2", "TRAIL", "Streak", "full", 0, 80, 2.6, BODY, "snap", "linearOut", {
-				rate = 60,
-				lifetime = 0.2,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 5, 8 },
-				spread = 3,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				att_angles = { 14, 0, 0 },
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_sparks", "SPARKS", "Ember", "full", 0, 80, 0.5, { ORANGE, RED, DEEP }, "snap", "linearOut", {
-				rate = 60,
-				lifetime = 0.2,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 2, 4 },
-				spread = 25,
-				rot = { 0, 360 },
-				neon = true,
-			}),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 80, 2.0, { ORANGE, RED, RED }, "snap", "linearOut", {
-				rate = 60,
-				lifetime = 0.15,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
-				neon = true,
-			}),
-			lt("flight_glow", 0, 80, 3.0, 0.6, "snap", "projectile"),
+			lt("flight_glow", 0, 450, 3.0, 0.6, "snap", "projectile"),
 		},
 	},
 	hit = {
-		normal = hit("", 250, 1, nil),
+		normal = hit("", 250, 1, "hit_ring_normal"),
 		heavy = hit("_heavy", 250, 1.4, "hit_ring"),
 		boss = hit("_boss", 300, 1.9, "hit_ring_boss"),
 	},
@@ -469,14 +546,14 @@ L07.beats = {
 			layers = {
 				lt("fire5_light", 0, 300, 4.0, 1.2, "decay"),
 				dc("fire5_crack", "DECAL", "Crack", "low", "die", 0, 300, 6, ORANGE, "outCubic", "snap"),
-				embers("fire5_specks", "full", 0, 300, 0.6, 12, 0.14, { 5, 8 }, {
-					rate = 40,
+				embers("fire5_specks", "full", 0, 300, 0.6, 6, 0.2, { 5, 8 }, {
+					rate = 20,
 					shape = "Sphere",
 					shape_style = "Surface",
 					shape_in_out = "Inward",
 					accel = { 0, 0, 0 },
 				}),
-				glow("fire5_glow", 0, 300, 3.4, 3, 0.3, { att_offset = { 0, 0.9, 0 }, tier = "full" }),
+				glow("fire5_glow", 0, 300, 3.4, 1, 0.4, { att_offset = { 0, 0.9, 0 }, tier = "full" }),
 				flash("fire5_flash", "low", 300, 40, 2.6, { CREAM, ORANGE }, 0.1),
 			},
 		},
@@ -487,18 +564,18 @@ L07.beats = {
 			dur_ms = 80,
 			layers = {
 				em("pip_core", "CORE", "Ember", "low", 0, 80, 0.5, { ORANGE, ORANGE, RED }, "easeOut", "linearOut", {
-					count = 5,
+					count = 3,
 					spread = 180,
 					speed = 0.8,
-					lifetime = 0.3,
+					lifetime = 0.45,
 					size_keys = { { 0, 0.3 }, { 1, 0.15 } },
 					alpha_keys = { { 0, 0.2 }, { 0.6, 0.3 }, { 1, 1 } },
 					att_offset = { 0, 0.9, 0 },
 					neon = true,
 				}),
 				em("pip_glow", "GLOW", "SoftGlow", "full", 0, 80, 1.8, { ORANGE, RED, RED }, "outCubic", "linearOut", {
-					count = 3,
-					lifetime = 0.35,
+					count = 2,
+					lifetime = 0.5,
 					size_start = 1,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
@@ -511,8 +588,8 @@ L07.beats = {
 			loop = true,
 			layers = {
 				em("pip_core_loop", "CORE", "Ember", "low", 0, 4000, 0.5, { ORANGE, ORANGE, RED }, "easeOut", "snap", {
-					rate = 5,
-					lifetime = 1.0,
+					rate = 2,
+					lifetime = 1.6,
 					size_keys = { { 0, 0.3 }, { 1, 0.15 } },
 					att_offset = { 0, 2, 0 },
 					spread = 180,
@@ -532,9 +609,9 @@ L07.beats = {
 					"easeOut",
 					"snap",
 					{
-						count = 3,
-						rate = 4,
-						lifetime = 1.0,
+						count = 2,
+						rate = 2,
+						lifetime = 1.6,
 						size_start = 1,
 						att_offset = { 0, 2, 0 },
 						alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
@@ -547,10 +624,10 @@ L07.beats = {
 			dur_ms = 150,
 			layers = {
 				em("pip_reset", "CORE", "Ember", "low", 0, 150, 1.0, { ORANGE, ORANGE, RED }, "easeOut", "linearOut", {
-					count = 5,
+					count = 3,
 					spread = 180,
 					speed = 1.2,
-					lifetime = 0.25,
+					lifetime = 0.4,
 					size_keys = { { 0, 0.35 }, { 1, 0.15 } },
 					alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
 					att_offset = { 0, 0.9, 0 },
@@ -568,8 +645,8 @@ L07.beats = {
 					"easeOut",
 					"linearOut",
 					{
-						count = 3,
-						lifetime = 0.25,
+						count = 2,
+						lifetime = 0.4,
 						size_start = 1,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
@@ -596,18 +673,18 @@ L07.beats = {
 				"easeOut",
 				"linearOut",
 				{
-					count = 2,
-					lifetime = 0.25,
+					count = 1,
+					lifetime = 0.35,
 					size_keys = { { 0, 1.6 }, { 1, 3.4 } },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
 				}
 			),
 			flash("merge_flash", "low", 200, 60, 4.2, { CREAM, ORANGE }, 0.12),
-			embers("merge_sparks", "full", 0, 500, 0.7, 14, 0.5, { 3, 9 }, { accel = { 0, 4, 0 } }),
+			embers("merge_sparks", "full", 0, 500, 0.7, 7, 0.9, { 3, 9 }, { accel = { 0, 4, 0 } }),
 			em("merge_godrays", "GLOW", "Streak", "full", 0, 700, 4.2, HOT, "outCubic", "linearOut", {
-				count = 3,
-				lifetime = 0.7,
+				count = 2,
+				lifetime = 0.8,
 				emit_dir = "Top",
 				speed_range = { 0.5, 1.5 },
 				spread = 22,
@@ -628,8 +705,8 @@ L07.beats = {
 		layers = {
 			flash("sum_flash", "low", 0, 60, 2.4, { CREAM, ORANGE }, 0.12),
 			em("sum_shards", "CORE", "Spike", "low", 0, 200, 1.4, HOT, "snap", "linearOut", {
-				count = 6,
-				lifetime = 0.25,
+				count = 3,
+				lifetime = 0.4,
 				speed_range = { 3, 6 },
 				spread = 180,
 				squash = -0.3,
@@ -638,9 +715,9 @@ L07.beats = {
 				att_offset = { 0, 0.9, 0 },
 				neon = true,
 			}),
-			embers("sum_sparks", "full", 0, 200, 0.6, 8, 0.3, { 2, 6 }),
+			embers("sum_sparks", "full", 0, 200, 0.6, 4, 0.5, { 2, 6 }),
 			dc("sum_ring", "RING", "Shockwave", "full", "ground", 0, 200, 5, ORANGE, "outCubic", "linearOut"),
-			glow("sum_glow", 0, 300, 2.6, 3, 0.3, { att_offset = { 0, 0.9, 0 }, role = "GLOW", tier = "full" }),
+			glow("sum_glow", 0, 300, 2.6, 1, 0.4, { att_offset = { 0, 0.9, 0 }, role = "GLOW", tier = "full" }),
 		},
 	},
 }

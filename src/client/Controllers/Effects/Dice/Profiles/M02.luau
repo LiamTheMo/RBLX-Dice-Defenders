@@ -16,10 +16,10 @@ local RAMP = { PALE, GOLD, ORANGE } -- embers, rays, rims
 local GLOWC = { GOLD, ORANGE, EMBER } -- glows: bright soft start, orange-ember tail
 local HALO = { GOLD, ORANGE, BROWN } -- big halos: end dark gold so they fade without a hard edge
 local DARK = { NAVY, NAVY, NAVY } -- sun disc / lane dim
-local SMOKE = { GREY, GREY, GREY }
+local SMOKE = { ORANGE, EMBER, BROWN } -- warm neon puff: the old non-neon grey read as a black blob at the hit
 local RIM = { PALE, GOLD, ORANGE } -- rings keep one bright SOFT stop
 local FLASHC = { PALE, GOLD }
-local BOOSTC = { GOLD, ORANGE, ORANGE } -- boost streaks / rim: no PALE stop, additive overlap blew it out to white
+local BOOSTC = { GOLD, GOLD, ORANGE } -- boost streaks / rim: no PALE stop, additive overlap blew it out to white
 
 M02.schema = 2
 M02.id = "M02"
@@ -184,11 +184,14 @@ local function ring(
 		speed = FLAT.speed,
 		spread = FLAT.spread,
 		size_keys = { { 0, s0 }, { 1, s1 } },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
 		att_offset = { 0, 0.6, 0 },
 	}
 	for k, v in o or {} do
 		t[k] = v
+	end
+	if t.facing then -- camera-facing ring (a flat one reads edge-on from the board camera)
+		t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil
 	end
 	return em(id, "RING", tex, tier, at, dur, s1, colors, "outCubic", "linearOut", t)
 end
@@ -227,18 +230,18 @@ local function embers(id: string, tier: string, at: number, dur: number, s: numb
 end
 
 -- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Six layers: flash, sunburst rays, glow, flecks, flat ring, short smoke.
--- The dark disc remnant, point light and nudge are dropped for the cap (study layers hit_disc / hit_light / hit_nudge).
+-- Point light and nudge are dropped for the cap; the normal hit swaps the rays for the disc remnant.
 local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 	local ringMs = math.floor(300 + 100 * (k - 1) + 0.5)
 	local glowMs = math.floor(280 + 80 * (k - 1) + 0.5)
-	return {
+	local out = {
 		dur_ms = durMs,
 		layers = {
-			flash("hit_flash" .. sfx, 0, 90, 1.6 * k),
+			flash("hit_flash" .. sfx, 0, 90, 4.2 * k),
 			-- sunburst: 4-5 short unequal soft rays out of the core, short (the draft shows 14; fewer reads cleaner on a phone)
 			em("hit_core" .. sfx, "CORE", "Streak", "low", 0, 200, 1.5 * k, RAMP, "linearOut", "linearOut", {
-				count = if k >= 1.7 then 4 else 5,
-				lifetime = 0.2,
+				count = if k >= 1.7 then 2 else 3,
+				lifetime = 0.3,
 				speed_range = { 2.5 * k, 7 * k },
 				spread = 180,
 				drag = 4,
@@ -253,7 +256,12 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 				speed_range = { 5 * k * (if k >= 1.7 then 0.8 else 1), 12 * k * (if k >= 1.7 then 0.8 else 1) },
 				accel = { 0, -8, 0 },
 			}),
-			ring("hit_ring" .. sfx, "RingThin", "full", 40, ringMs, 0.6, 3.4 * k, RIM, { lifetime = ringMs / 1000 }),
+			ring("hit_ring" .. sfx, "RingThick", "full", 40, ringMs, 0.4, 6.0 * k, { GOLD, GOLD, ORANGE }, {
+				lifetime = ringMs / 1000,
+				facing = true,
+				att_offset = { 0, 0, 0 },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } },
+			}),
 			em(
 				"hit_smoke" .. sfx,
 				"SMOKE-DUST",
@@ -266,70 +274,71 @@ local function hit(sfx: string, durMs: number, k: number, nFleck: number)
 				"outCubic",
 				"linearOut",
 				{
-					count = 2,
-					lifetime = 0.3,
+					count = 1,
+					lifetime = 0.45,
 					speed_range = { 0.3, 1.2 },
 					spread = 180,
 					rot = { 0, 360 },
 					size_keys = { { 0, 0.8 * k }, { 0.5, 1.6 * k }, { 1, 1.0 } },
 					alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
-					neon = false,
+					neon = true,
 				}
 			),
 		},
 	}
+	return out
 end
 
 local UP = { 0, 0.9, 0 }
 
 M02.beats = {
-	-- Idle (4000 loop): two counter-rotating flat gold orbit rings (3.6 / 3.0 studs, inside the ~5 stud capture frame), a soft core glow, sparse embers, a light.
+	-- Idle (4000 loop): two counter-rotating flat gold orbit rings (6.0 / 5.2 studs, the sheet sizes), a soft core glow, sparse embers, a light.
 	idle = {
 		dur_ms = 4000,
 		loop = true,
 		layers = {
 			light("idle_light", "full", 0, 4000, 5.0, 0.45, "pulse"),
-			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 3.6, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
+			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 6.0, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
 				count = 1,
-				rate = 2,
+				rate = 0.5, -- ~1 long-lived ring, replaced as it ends
 				lifetime = 2,
-				size_start = 3.6,
+				size_start = 6.0,
 				flat = true,
 				orient = FLAT.orient,
 				speed = FLAT.speed,
 				spread = FLAT.spread,
 				rot = { 11, 37 },
-				rot_speed = { 70, 100 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 1, 0 },
 				alpha_keys = SOFT(0.5, 0.5, 0.6),
 			}),
-			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 3.0, { ORANGE, ORANGE, GOLD }, "linearOut", "snap", {
+			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 5.2, { ORANGE, ORANGE, GOLD }, "linearOut", "snap", {
 				count = 1,
-				rate = 2,
+				rate = 0.5,
 				lifetime = 2,
-				size_start = 3.0,
+				size_start = 5.2,
 				flat = true,
 				orient = FLAT.orient,
 				speed = FLAT.speed,
 				spread = FLAT.spread,
 				rot = { 23, 59 },
-				rot_speed = { -85, -60 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 1.1, 0 },
 				alpha_keys = SOFT(0.55, 0.55, 0.65),
 			}),
 			em("idle_core_glow", "GLOW", "SoftGlow", "full", 0, 4000, 2.4, GLOWC, "linearOut", "snap", {
-				count = 2,
-				rate = 2,
-				lifetime = 1.6,
+				count = 1,
+				rate = 0.5,
+				lifetime = 2,
 				size_start = 2.4,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = SOFT(0.8, 0.7, 0.8),
 			}),
 			em("idle_embers", "SPARKS", "Ember", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 4,
-				rate = 3,
-				lifetime = 1.0,
+				count = 1,
+				rate = 1.5,
+				lifetime = 1.8,
 				speed_range = { 0.3, 0.9 },
 				spread = 180,
 				squash = 0,
@@ -344,7 +353,7 @@ M02.beats = {
 		dur_ms = 180,
 		layers = {
 			em("fire_gather", "SPARKS", "Ember", "low", 0, 120, 0.7, RAMP, "linearOut", "linearOut", {
-				count = 6,
+				count = 3,
 				lifetime = 0.12,
 				speed_range = { 4, 8 },
 				shape = "Disc",
@@ -360,7 +369,7 @@ M02.beats = {
 				att_offset = { 0, 1, 0 },
 				size_start = 1.0,
 				lifetime = 0.15,
-				count = 2,
+				count = 1,
 			}),
 			light("fire_light", "full", 0, 180, 5.0, 1.0, "easeOut"),
 		},
@@ -369,71 +378,90 @@ M02.beats = {
 	flight = {
 		dur_ms = 300,
 		layers = {
-			em("flight_disc", "CORE", "HardGlow", "low", 0, 300, 1.5, DARK, "snap", "linearOut", {
-				count = 2,
-				rate = 60,
-				lifetime = 0.2,
+			em("flight_disc", "CORE", "M02_Disc", "low", 0, 270, 1.4, DARK, "snap", "linearOut", {
+				count = 1,
+				rate = 50,
+				lifetime = 0.08,
 				size_start = 1.4,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0 }, { 0.7, 0 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("flight_rim", "RING", "RingThick", "full", 0, 300, 1.4, { GOLD, ORANGE, ORANGE }, "snap", "linearOut", {
-				count = 2,
-				rate = 30,
-				lifetime = 0.12,
-				size_start = 1.3,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
-			}),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 300, 1.8, GLOWC, "snap", "linearOut", {
-				count = 2,
-				rate = 24,
+			em("flight_rim", "SPARKS", "RingThick", "full", 0, 300, 1.9, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
+				count = 1,
+				rate = 6,
 				lifetime = 0.2,
+				neon = false,
+				size_start = 2.0,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
+				alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } },
 			}),
 			em(
+				"flight_halo",
+				"SPARKS",
+				"SoftGlow",
+				"full",
+				0,
+				300,
+				3.6,
+				{ ORANGE, ORANGE, ORANGE },
+				"snap",
+				"linearOut",
+				{
+					neon = true,
+					count = 1,
+					rate = 20,
+					lifetime = 0.25,
+					size_keys = { { 0, 5.2 }, { 1, 4.8 } },
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.4 }, { 1, 0.6 } },
+				}
+			),
+			em(
 				"flight_comet",
-				"TRAIL",
-				"Streak",
+				"SPARKS",
+				"StreakRev",
 				"low",
 				0,
 				300,
-				3,
+				2.6,
 				{ GOLD, ORANGE, BROWN },
 				"linearOut",
 				"linearOut",
 				{
-					count = 2,
-					rate = 40,
-					lifetime = 0.25,
-					speed_range = { 0.2, 0.8 },
+					count = 1,
+					rate = 36,
+					lifetime = 0.4,
+					speed_range = { 0.2, 0.5 },
 					spread = 0,
-					squash = -0.5,
+					squash = 0,
+					size_keys = { { 0, 6 }, { 1, 0.6 } }, -- live-tuned: fat at the head, tapers to nothing
 					orient = "VelocityParallel",
 					aim = true,
-					emit_dir = "Back",
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
+					att_offset = { 0, 0, 2.6 },
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.65 }, { 1, 1 } },
 				}
 			),
-			em("flight_embers", "SPARKS", "Ember", "full", 0, 300, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 20,
-				lifetime = 0.3,
+			em("flight_embers", "SPARKS", "Ember", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
+				count = 1,
+				rate = 16,
+				lifetime = 0.5,
 				speed_range = { 0.5, 2 },
 				spread = 25,
 				emit_dir = "Back",
+				att_offset = { 0, 0, 1.0 }, -- live-tuned: no spawn dot in the disc centre
 				squash = 0,
-				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
+				size_keys = { { 0, 0.3 }, { 1, 0.15 } },
+				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 340, 1, 8),
-		heavy = hit("_heavy", 400, 1.35, 10),
-		boss = hit("_boss", 550, 1.7, 12),
+		normal = hit("", 340, 1, 4),
+		heavy = hit("_heavy", 400, 1.35, 5),
+		boss = hit("_boss", 550, 1.7, 6),
 	},
 	ability = {
 		-- [1] telegraph (400): the lane dims and one gold ring runs out from the die to the corona radius.
@@ -442,7 +470,7 @@ M02.beats = {
 			dur_ms = 400,
 			layers = {
 				em("tele_dim", "SMOKE-DUST", "SoftGlow", "low", 0, 400, 12, DARK, "outCubic", "linearOut", {
-					count = 3,
+					count = 1,
 					lifetime = 0.4,
 					size_start = 6,
 					flat = true,
@@ -450,8 +478,8 @@ M02.beats = {
 					alpha_keys = { { 0, 0.9 }, { 0.5, 0.85 }, { 1, 1 } },
 					neon = false,
 				}),
-				ring("tele_expand", "Shockwave", "low", 0, 400, 1.0, 11, RIM, { lifetime = 0.4 }),
-				glow("tele_glow", "full", 0, 400, 4.0, GLOWC, { att_offset = UP, count = 2 }),
+				ring("tele_expand", "Shockwave", "low", 0, 400, 1.0, 18, RIM, { lifetime = 0.4 }),
+				glow("tele_glow", "full", 0, 400, 4.0, GLOWC, { att_offset = UP, count = 1 }),
 			},
 		},
 		-- [2] active (5000): held corona rim + halo over the lane, a ring pulse every second, drifting embers, the lane dim, an
@@ -460,26 +488,26 @@ M02.beats = {
 			name = "active",
 			dur_ms = 5000,
 			layers = {
-				em("act_rim", "RING", "RingThin", "low", 0, 5000, 6, BOOSTC, "linearOut", "snap", {
+				em("act_rim", "RING", "M02_CoronaRing2", "low", 0, 5000, 18, BOOSTC, "linearOut", "snap", {
 					count = 1,
-					rate = 2, -- 6 additive rings clamped to cream; ~2.4 overlap stays gold
+					rate = 1, -- ~2 overlap stays gold (was 6 additive rings clamped to cream)
 					light_emission = 0.5,
-					lifetime = 1.2,
-					size_start = 5.5,
+					lifetime = 2,
+					size_start = 17,
 					flat = true,
 					orient = FLAT.orient,
 					speed = FLAT.speed,
 					spread = FLAT.spread,
 					rot = { 11, 37 },
-					rot_speed = { 8, 20 },
+					rot_speed = { 0, 0 },
 					att_offset = { 0, 0.6, 0 },
 					alpha_keys = SOFT(0.55, 0.6, 0.8),
 				}),
-				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 5, HALO, "linearOut", "snap", {
+				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 21.2, HALO, "linearOut", "snap", {
 					count = 1,
-					rate = 6,
-					lifetime = 1.0,
-					size_start = 4.6,
+					rate = 1,
+					lifetime = 2,
+					size_start = 20.2,
 					flat = true,
 					att_offset = { 0, 0.5, 0 },
 					alpha_keys = SOFT(0.6, 0.7, 0.9),
@@ -487,19 +515,19 @@ M02.beats = {
 				em(
 					"act_pulse",
 					"RING",
-					"RingThin",
+					"M02_CoronaRing2",
 					"full",
 					0,
 					5000,
-					8,
+					19.2,
 					{ GOLD, GOLD, ORANGE },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.5,
-						size_start = 3,
+						rate = 0.5,
+						lifetime = 2,
+						size_start = 18,
 						flat = true,
 						orient = FLAT.orient,
 						speed = FLAT.speed,
@@ -509,9 +537,9 @@ M02.beats = {
 					}
 				),
 				em("act_drift", "SPARKS", "Ember", "full", 0, 5000, 0.6, RAMP, "linearOut", "linearOut", {
-					count = 3,
-					rate = 8,
-					lifetime = 0.8,
+					count = 2,
+					rate = 4,
+					lifetime = 1.5,
 					speed_range = { 1.5, 4 },
 					spread = 180,
 					accel = { 0, 2, 0 },
@@ -520,11 +548,11 @@ M02.beats = {
 					size_keys = { { 0, 0.4 }, { 0.5, 0.7 }, { 1, 0.15 } },
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
 				}),
-				em("act_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 5000, 12, DARK, "linearOut", "snap", {
+				em("act_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 5000, 17.1, DARK, "linearOut", "snap", {
 					count = 1,
-					rate = 3,
-					lifetime = 1.8,
-					size_start = 12,
+					rate = 1,
+					lifetime = 2,
+					size_start = 14.4,
 					flat = true,
 					att_offset = { 0, 0.7, 0 },
 					alpha_keys = SOFT(0.88, 0.85, 0.9),
@@ -559,7 +587,7 @@ M02.beats = {
 					alpha_keys = SOFT(0.88, 0.92, 1),
 					neon = false,
 				}),
-				embers("fade_drift", "full", 0, 500, 0.6, 6, {
+				embers("fade_drift", "full", 0, 500, 0.6, 3, {
 					lifetime = 0.5,
 					speed_range = { 1, 3 },
 					accel = { 0, 2, 0 },
@@ -577,8 +605,8 @@ M02.beats = {
 				tx("boost_label", 0, 700, "+50%", GOLD, "enemy", 0.9),
 				em("boost_rise", "CORE", "Streak", "low", 0, 500, 3.2, BOOSTC, "linearOut", "linearOut", {
 					light_emission = 0.6,
-					count = 5,
-					lifetime = 0.5,
+					count = 3,
+					lifetime = 0.7,
 					speed_range = { 4, 7 },
 					spread = 14,
 					emit_dir = "Top",
@@ -598,8 +626,8 @@ M02.beats = {
 				tx("boost_label_boss", 0, 700, "+25%", GOLD, "enemy", 0.9),
 				em("boost_rise_boss", "CORE", "Streak", "low", 0, 500, 3.4, BOOSTC, "linearOut", "linearOut", {
 					light_emission = 0.6,
-					count = 3,
-					lifetime = 0.5,
+					count = 2,
+					lifetime = 0.7,
 					speed_range = { 3.5, 5 },
 					spread = 8,
 					emit_dir = "Top",
@@ -619,6 +647,7 @@ M02.beats = {
 		start = {
 			dur_ms = 600,
 			layers = {
+				tx("st_label", 60, 540, nil, GOLD, "enemy", 0.9),
 				flash("st_flash", 0, 220, 1.8, { att_offset = UP }),
 				glow(
 					"st_glow",
@@ -627,13 +656,13 @@ M02.beats = {
 					500,
 					2.4,
 					GLOWC,
-					{ att_offset = UP, count = 3, size_start = 1.0, lifetime = 0.5 }
+					{ att_offset = UP, count = 1, size_start = 1.0, lifetime = 0.5 }
 				),
 				plain("st_ring", "RING", "decal", "low", 0, 500, { 3.0, 1, 3.0 }, { GOLD }, "outCubic", "snap", {
 					anchor = "ground",
 					texture = "FxTex_RingThin",
 				}),
-				embers("st_motes", "full", 40, 560, 0.5, 4, {
+				embers("st_motes", "full", 40, 560, 0.5, 2, {
 					lifetime = 0.5,
 					speed_range = { 1, 3 },
 					accel = { 0, 1.5, 0 },
@@ -642,13 +671,12 @@ M02.beats = {
 			},
 		},
 		loop = {
-			dur_ms = 1000,
+			dur_ms = 2000,
 			loop = true,
 			layers = {
-				em("st_glow_loop", "GLOW", "SoftGlow", "low", 0, 1000, 1.8, GLOWC, "outCubic", "linearOut", {
-					count = 1,
-					rate = 3,
-					lifetime = 0.8,
+				em("st_glow_loop", "GLOW", "SoftGlow", "low", 0, 2000, 1.8, GLOWC, "outCubic", "linearOut", {
+					count = 1, -- one marker glow per 2 s loop
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = UP,
 					alpha_keys = SOFT(0.7, 0.75, 1),
@@ -660,15 +688,14 @@ M02.beats = {
 					"RingThin",
 					"low",
 					0,
-					1000,
+					2000,
 					3.0,
 					{ GOLD, GOLD, ORANGE },
 					"outCubic",
 					"linearOut",
 					{
 						count = 1,
-						rate = 1.5,
-						lifetime = 1.2,
+						lifetime = 2,
 						size_start = 1.2,
 						orient = FLAT.orient,
 						speed = FLAT.speed,
@@ -677,9 +704,9 @@ M02.beats = {
 						alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
 					}
 				),
-				embers("st_motes_loop", "full", 0, 1000, 0.5, 2, {
-					rate = 4,
-					lifetime = 0.5,
+				embers("st_motes_loop", "full", 0, 2000, 0.5, 1, {
+					rate = 2,
+					lifetime = 1.0,
 					speed_range = { 0.5, 1.5 },
 					accel = { 0, 1.5, 0 },
 					att_offset = UP,
@@ -712,7 +739,7 @@ M02.beats = {
 					250,
 					1.8,
 					GLOWC,
-					{ att_offset = UP, count = 3, size_start = 1.0, lifetime = 0.25 }
+					{ att_offset = UP, count = 1, size_start = 1.0, lifetime = 0.25 }
 				),
 			},
 		},
@@ -730,10 +757,20 @@ M02.beats = {
 				size_keys = { { 0, 3 }, { 0.6, 9 }, { 1, 10 } },
 				alpha_keys = SOFT(0.25, 0.35, 1),
 			}),
-			ring("merge_ring", "RingThin", "full", 0, 500, 0.8, 4.6, RIM, { lifetime = 0.5 }),
-			ring("merge_ring2", "RingThick", "full", 900, 500, 1.0, 7.0, { GOLD, ORANGE, BROWN }, { lifetime = 0.5 }),
-			embers("merge_embers", "full", 0, 900, 0.6, 14, {
-				lifetime = 0.7,
+			ring("merge_ring", "M02_CoronaRing2", "full", 0, 500, 0.8, 4.6, RIM, { lifetime = 0.5 }),
+			ring(
+				"merge_ring2",
+				"M02_CoronaRing2",
+				"full",
+				900,
+				500,
+				1.0,
+				7.0,
+				{ GOLD, ORANGE, BROWN },
+				{ lifetime = 0.5 }
+			),
+			embers("merge_embers", "full", 0, 900, 0.6, 6, {
+				lifetime = 1.0,
 				speed_range = { 3, 9 },
 				att_offset = { 0, 1.2, 0 },
 			}),
@@ -744,16 +781,16 @@ M02.beats = {
 	summon = {
 		dur_ms = 550,
 		layers = {
-			disc("sum_disc_pop", "low", 0, 400, 0.5, 2.0, {
+			disc("sum_disc_pop", "low", 0, 400, 0.5, 1.2, {
 				alpha_keys = { { 0, 0.15 }, { 0.35, 0.3 }, { 1, 1 } },
 				att_offset = { 0, 1.4, 0 },
 			}),
-			ring("sum_corona", "RingThick", "low", 0, 400, 0.8, 3.6, BOOSTC, {
+			ring("sum_corona", "M02_CoronaRing2", "low", 0, 400, 0.5, 5.0, BOOSTC, {
 				alpha_keys = { { 0, 0.3 }, { 0.35, 0.55 }, { 1, 1 } },
 				lifetime = 0.4,
 			}),
-			embers("sum_sparks", "full", 0, 350, 0.6, 8, {
-				lifetime = 0.35,
+			embers("sum_sparks", "full", 0, 350, 0.6, 4, {
+				lifetime = 0.5,
 				speed_range = { 3, 8 },
 				att_offset = { 0, 1.2, 0 },
 			}),

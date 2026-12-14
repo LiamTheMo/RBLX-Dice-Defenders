@@ -12,6 +12,7 @@ local Layout = require(Shared.Layout)
 local Bosses = require(Shared.Bosses)
 
 local DT = 0.05
+local FIRST = Bosses.Ability.GoblinKing.First -- every boss casts first this long after it spawns (asserted below)
 local AHEAD = 30 + Bosses.Ability.GoblinKing.PortalAhead -- boss parked at 30 in the summon tests
 
 local function phases(events)
@@ -73,7 +74,7 @@ local function newSolo()
 end
 
 test("timers: first cast delay, interval, windup lead and resume, per variant", function()
-	for _, id in Bosses.List do
+	for _, id in Bosses.All do
 		local cfg = Bosses.Ability[id]
 		local st = BossAbilities.New(id, 100)
 		expectEq(st.castAt, 100 + cfg.First, "first cast " .. id)
@@ -96,11 +97,11 @@ test("timers: first cast delay, interval, windup lead and resume, per variant", 
 		expectEq(st.castAt, 100 + cfg.First + cfg.Interval, "next cast = cast + interval " .. id)
 		expect(not BossAbilities.Holding(st), "released after the clip " .. id)
 	end
-	expectEq(Bosses.Ability.GoblinKing.First, 8, "PortalSummon first")
+	expectEq(Bosses.Ability.GoblinKing.First, 3, "PortalSummon first")
 	expectEq(Bosses.Ability.GoblinKing.Interval, 14, "PortalSummon interval")
-	expectEq(Bosses.Ability.CursedKing.First, 9, "HammerLock first")
+	expectEq(Bosses.Ability.CursedKing.First, 3, "HammerLock first")
 	expectEq(Bosses.Ability.CursedKing.Interval, 16, "HammerLock interval")
-	expectEq(Bosses.Ability.CourtJester.First, 7, "DiceShuffle first")
+	expectEq(Bosses.Ability.CourtJester.First, 3, "DiceShuffle first")
 	expectEq(Bosses.Ability.CourtJester.Interval, 12, "DiceShuffle interval")
 end)
 
@@ -129,7 +130,7 @@ end)
 test("Match: replication events carry Id, Ability, Phase and At (the cast time)", function()
 	local state = newSolo()
 	local boss = add(state, "Boss", "GoblinKing", 0)
-	run(state, 9)
+	run(state, FIRST + DT)
 	local batch = Match.TakeOut(state)
 	expectEq(#batch.A, 2, "windup + cast")
 	expectEq(batch.A[1].Phase, "windup", "windup first")
@@ -137,7 +138,7 @@ test("Match: replication events carry Id, Ability, Phase and At (the cast time)"
 	for _, record in batch.A do
 		expectEq(record.Id, boss.id, "Id")
 		expectEq(record.Ability, "PortalSummon", "Ability")
-		expectEq(record.At, 8, "At = cast time, spawn at 0")
+		expectEq(record.At, FIRST, "At = cast time, spawn at 0")
 	end
 	expectEq(#Match.TakeOut(state).A, 0, "drained")
 end)
@@ -149,7 +150,7 @@ test("hold composes with a slow and restores base x slow exactly", function()
 	boss.baseSpeed = 3
 	boss.speed = 1.5
 	boss.spawnAt = state.lastNow
-	run(state, 8.0 + DT)
+	run(state, FIRST + DT)
 	expect(boss.speed < 0.01, "held while slowed")
 	run(state, 2.0)
 	expect(math.abs(boss.speed - 1.5) < 1e-9, "back to base x slow, not the full speed")
@@ -215,18 +216,19 @@ local function summoned(state, boss)
 	return list
 end
 
-test("PortalSummon: 3 Grunts and 1 Runner spawn one per regular interval, ahead of the boss", function()
+test("PortalSummon: the portal spawns continuously, one per half regular interval (Solo), every 3rd a Runner, ahead of the boss", function()
 	local state = newSolo()
 	local boss = add(state, "Boss", "GoblinKing", 0)
 	park(state, boss, 30)
-	run(state, 8.0 - DT / 2)
+	run(state, FIRST - DT / 2)
 	expectEq(#summoned(state, boss), 0, "nothing before the cast")
 	Match.TakeOut(state)
-	local records = {}
+	local records, times = {}, {}
 	local lastAt = 0
 	run(state, 9, function()
 		for _, r in Match.TakeOut(state).S do
 			table.insert(records, r)
+			table.insert(times, state.lastNow)
 			lastAt = state.lastNow
 			local dist = r.Speed * (state.lastNow - r.SpawnAt)
 			expect(
@@ -244,55 +246,80 @@ test("PortalSummon: 3 Grunts and 1 Runner spawn one per regular interval, ahead 
 			expectEq(r.Arena, "Solo", "arena")
 		end
 	end)
-	expectEq(#records, 4, "4 spawned")
+	expect(#records >= 8, "it keeps spawning: " .. #records)
 	local kinds = { Grunt = 0, Runner = 0 }
-	for _, r in records do
-		kinds[r.Kind] += 1
+	for i = 1, 8 do
+		kinds[records[i].Kind] += 1
 	end
-	expectEq(kinds.Grunt, 3, "3 grunts")
-	expectEq(kinds.Runner, 1, "1 runner")
-	expectEq(records[2].Kind, "Runner", "the fast one is in the middle")
-	local gap = Formulas.SpawnInterval(state.wave)
-	expect(math.abs(lastAt - 8 - 3 * gap) <= DT + 1e-6, "spaced by the regular spawn interval: " .. (lastAt - 8))
-	expectEq(#summoned(state, boss), 4, "all alive on the route")
+	expectEq(kinds.Grunt, 6, "6 grunts in the first 8")
+	expectEq(kinds.Runner, 2, "2 runners in the first 8")
+	expect(records[3].Kind == "Runner" and records[6].Kind == "Runner", "every 3rd is the fast one")
+	local gap = Formulas.SpawnInterval(state.wave) / 2
+	expect(
+		math.abs(times[8] - FIRST - 7 * gap) <= DT + 1e-6,
+		"spaced by the regular spawn interval: " .. (times[8] - FIRST)
+	)
+	expect(records[8].MaxHp > records[1].MaxHp, "each spawn has more HP than the one before")
 end)
 
 test("PortalSummon: the cast record carries Info (distance, lane); the summons keep walking from there", function()
 	local state = newSolo()
 	local boss = add(state, "Boss", "GoblinKing", 0)
 	park(state, boss, 30)
-	run(state, 8.0 + DT)
+	run(state, FIRST + DT)
 	local cast = castRecord(Match.TakeOut(state))
 	expectEq(cast.Ability, "PortalSummon", "ability")
 	expect(math.abs(cast.Info.Distance - AHEAD) < 0.01 and cast.Info.Lane == 1, "Info distance and lane")
 	expect(math.abs(cast.Target - AHEAD) < 0.01, "Target = the portal distance, ahead of the boss")
+	expectEq(cast.Info.Hits, 3, "3 hits to break")
+	expect(cast.Info.PortalId ~= nil, "portal id")
 	run(state, 10)
 	local mine = summoned(state, boss)
-	expectEq(#mine, 4, "alive")
+	expect(#mine >= 8, "alive")
 	for _, e in mine do
 		expect(e.dist > AHEAD and e.dist < Layout.PathLength, "walked on from the boss: " .. e.dist)
 	end
 end)
 
-test("PortalSummon: not counted toward the wave quota; the wave waits for them, then clears", function()
+test("PortalSummon: summons never hold a wave open: it clears and the next starts while the portal keeps spawning", function()
 	local state = newSolo()
 	state.queue, state.qi = { { kind = "Grunt", hp = 20 } }, 2 -- the quota is fully spawned
 	local boss = add(state, "Boss", "GoblinKing", 0, 1, 50)
 	park(state, boss, 30)
-	run(state, 8.0 + DT)
+	run(state, FIRST + DT)
 	boss.hp = 0 -- the boss dies right at the cast
+	local clearing = state.wave
 	run(state, 0.3)
 	expectEq(state.qi, 2, "queue index untouched")
-	expectEq(state.waveState, "Active", "the wave waits for the pending and living summons")
-	run(state, 9)
-	expectEq(#summoned(state, boss), 4, "all 4 were created although the boss died")
-	expectEq(state.waveState, "Active", "still active while they live")
-	for _, e in state.enemies do
-		e.hp = 0
+	expectEq(state.wavesCompleted, clearing, "the wave clears without waiting for the summons")
+	run(state, 5)
+	expect(#summoned(state, boss) >= 4, "the portal keeps spawning although the boss died")
+end)
+
+test("PortalSummon: 3 hits break the portal and it stops; a second portal needs a new cast; HP climbs per spawn", function()
+	local state = newSolo()
+	local boss = add(state, "Boss", "GoblinKing", 0)
+	park(state, boss, 30)
+	run(state, FIRST + DT)
+	local cast = castRecord(Match.TakeOut(state))
+	local id = cast.Info.PortalId
+	run(state, 2)
+	expect(Match.PortalHit(state, id), "hit 1")
+	expect(Match.PortalHit(state, id), "hit 2")
+	run(state, 0.5)
+	local before = #summoned(state, boss)
+	expect(before >= 2, "still spawning with 1 hit left")
+	expect(Match.PortalHit(state, id), "hit 3 breaks it")
+	run(state, 1) -- spawns already queued may land, then nothing new
+	local afterBreak = #summoned(state, boss)
+	run(state, 3)
+	expectEq(#summoned(state, boss), afterBreak, "no spawns once broken")
+	expectEq(Match.PortalHit(state, id), false, "an unknown (broken) portal")
+	local hp = {}
+	for _, e in summoned(state, boss) do
+		table.insert(hp, e.maxHp)
 	end
-	run(state, 0.2)
-	expectEq(state.waveState, "Prep", "cleared once they are dead")
-	expect(state.kills >= 4, "kills count like any enemy")
+	expect(hp[#hp] > hp[1], "later spawns have more HP")
 end)
 
 test("PortalSummon: breaching summons cost lives like normal enemies", function()
@@ -300,7 +327,7 @@ test("PortalSummon: breaching summons cost lives like normal enemies", function(
 	state.lives = 20
 	local boss = add(state, "Boss", "GoblinKing", 0)
 	park(state, boss, Layout.PathLength * 0.7)
-	run(state, 8.0 + DT)
+	run(state, FIRST + DT)
 	run(state, 3)
 	expectEq(state.lives, 20, "not yet at the end")
 	run(state, 20)
@@ -317,7 +344,7 @@ test("PortalSummon: no summon when the boss is dead or past 95% of its route", f
 	local dead = newSolo()
 	local b2 = add(dead, "Boss", "GoblinKing", 0)
 	park(dead, b2, 30)
-	run(dead, 7.95)
+	run(dead, FIRST - 0.05)
 	b2.hp = 0
 	run(dead, 1.5)
 	expectEq(#summoned(dead, b2), 0, "a dead boss summons nothing")
@@ -332,7 +359,7 @@ test("PortalSummon: deterministic; each Duel lane summons on its own lane", func
 		park(state, a, 20)
 		park(state, b, 40)
 		local trace = {}
-		run(state, 18, function()
+		run(state, FIRST + 9, function() -- one cast each, 9 s of spawns (the next cast is Interval later)
 			for _, r in Match.TakeOut(state).S do
 				table.insert(
 					trace,
@@ -352,8 +379,8 @@ test("PortalSummon: deterministic; each Duel lane summons on its own lane", func
 			expect(e.dist > (if e.seat == 1 then 19 else 39), "starts at its own boss: " .. e.seat .. " " .. e.dist)
 		end
 	end
-	expectEq(perLane[1], 4, "lane 1")
-	expectEq(perLane[2], 4, "lane 2")
+	expect(perLane[1] >= 8, "lane 1")
+	expect(perLane[2] >= 8, "lane 2")
 end)
 
 -- DiceShuffle ----------------------------------------------------------------------------------------------------------
@@ -365,33 +392,41 @@ local function shuffleRun(dice: number)
 	end
 	local boss = add(state, "Boss", "CourtJester", 0)
 	park(state, boss, 30)
-	run(state, 7.0 + DT)
+	run(state, FIRST + DT)
 	return state, castRecord(Match.TakeOut(state))
 end
 
-test("DiceShuffle: 5 distinct dice get a random pip 1 to 7, types and cells stay, deterministic", function()
-	local state, cast = shuffleRun(12)
-	expectEq(cast.Ability, "DiceShuffle", "ability")
-	expectEq(#cast.Target, 5, "5 dice")
-	expect(distinct(cast.Target), "distinct")
-	expectEq(#cast.Info.Pips, 5, "5 pips")
-	local picked = {}
-	for i, cell in cast.Target do
-		picked[cell] = true
-		local pip = cast.Info.Pips[i]
-		expect(pip >= 1 and pip <= 7 and pip == math.floor(pip), "pip in range: " .. pip)
-		expectEq(state.board[cell].pip, pip, "board updated")
-	end
-	for cell = 1, 12 do
-		expectEq(state.board[cell].type, if cell % 2 == 0 then "C01" else "C02", "type stays")
-		if not picked[cell] then
-			expectEq(state.board[cell].pip, 1 + cell % 3, "others untouched")
+test(
+	"DiceShuffle: 5 distinct dice go up or down 1-2 pips, empty ones are removed, types stay, deterministic",
+	function()
+		local state, cast = shuffleRun(12)
+		expectEq(cast.Ability, "DiceShuffle", "ability")
+		expectEq(#cast.Target, 5, "5 dice")
+		expect(distinct(cast.Target), "distinct")
+		expectEq(#cast.Info.Pips, 5, "5 pips")
+		local picked = {}
+		for i, cell in cast.Target do
+			picked[cell] = true
+			local was, pip = 1 + cell % 3, cast.Info.Pips[i]
+			if pip == 0 then
+				expect(was - 2 < 1, "only a die with too few pips is removed")
+				expect(state.board[cell] == false, "removed from the board")
+			else
+				expect(pip >= 1 and pip <= 7 and pip ~= was and math.abs(pip - was) <= 2, "moved by 1-2: " .. pip)
+				expectEq(state.board[cell].pip, pip, "board updated")
+				expectEq(state.board[cell].type, if cell % 2 == 0 then "C01" else "C02", "type stays")
+			end
 		end
+		for cell = 1, 12 do
+			if not picked[cell] then
+				expectEq(state.board[cell].pip, 1 + cell % 3, "others untouched")
+			end
+		end
+		local _, cast2 = shuffleRun(12)
+		expectEq(table.concat(cast2.Target, ","), table.concat(cast.Target, ","), "same dice")
+		expectEq(table.concat(cast2.Info.Pips, ","), table.concat(cast.Info.Pips, ","), "same pips")
 	end
-	local _, cast2 = shuffleRun(12)
-	expectEq(table.concat(cast2.Target, ","), table.concat(cast.Target, ","), "same dice")
-	expectEq(table.concat(cast2.Info.Pips, ","), table.concat(cast.Info.Pips, ","), "same pips")
-end)
+)
 
 test("DiceShuffle: fewer dice than 5 shuffle them all; an empty board is a no-op", function()
 	local _, three = shuffleRun(3)
@@ -410,13 +445,14 @@ test("DiceShuffle: only the own seat of the boss is touched (Duel)", function()
 	end
 	local boss = add(state, "Boss", "CourtJester", 0, 2)
 	park(state, boss, 30)
-	run(state, 7.0 + DT)
+	run(state, FIRST + DT)
 	for cell = 1, 8 do
 		expectEq(state.board[cell].pip, 1, "seat 1 untouched")
 	end
 	local changed = 0
 	for cell = 1, 8 do
-		changed += if state.partner.board[cell].pip ~= 1 then 1 else 0
+		local die = state.partner.board[cell]
+		changed += if die == false or die.pip ~= 1 then 1 else 0
 	end
 	expect(changed >= 1, "seat 2 shuffled")
 end)
@@ -437,9 +473,9 @@ end
 
 test("HammerLock: locks 3 distinct unlocked dice recording the boss; they neither fire nor bank shots", function()
 	local state, boss = lockMatch(10)
-	run(state, 8.0)
+	run(state, FIRST - 1.0)
 	Match.TakeOut(state)
-	run(state, 1.0 + DT) -- the cast lands at 9 s
+	run(state, 1.0 + DT) -- the cast lands at FIRST
 	local cast = castRecord(Match.TakeOut(state))
 	expectEq(cast.Ability, "HammerLock", "ability")
 	expectEq(#cast.Target, 3, "3 cells")
@@ -463,6 +499,24 @@ test("HammerLock: locks 3 distinct unlocked dice recording the boss; they neithe
 	expect(others > 0, "unlocked dice still fire")
 end)
 
+test("HammerLock: 3 weapon hits break one lock; the die fires again and the others stay locked", function()
+	local state, boss = lockMatch(10)
+	run(state, FIRST + DT)
+	local locked = lockedCells(state)
+	local cell, other = locked[1], locked[2]
+	expectEq(state.board[cell].lockHits, 3, "3 hits to break")
+	expect(Match.LockHit(state, 1, cell), "hit 1")
+	expect(Match.LockHit(state, 1, cell), "hit 2")
+	expectEq(state.board[cell].lockedBy, boss.id, "still locked after 2")
+	expect(Match.LockHit(state, 1, cell), "hit 3")
+	expectEq(state.board[cell].lockedBy, nil, "broken after 3")
+	expectEq(state.board[other].lockedBy, boss.id, "the other locks hold")
+	expectEq(Match.LockHit(state, 1, cell), false, "an unlocked die takes no hit")
+	expectEq(Match.LockHit(state, 1, 15), false, "an empty cell takes no hit")
+	run(state, 4)
+	expect((shotsByCell(state)[cell] or 0) > 0, "the freed die fires")
+end)
+
 test("HammerLock: a locked die cannot be merged", function()
 	local state = lockMatch(0)
 	place(state, 1, 2)
@@ -480,7 +534,7 @@ end)
 
 test("HammerLock: a lock ends the moment its boss dies, and the dice attack again", function()
 	local state, boss = lockMatch(6)
-	run(state, 9.0 + DT)
+	run(state, FIRST + DT)
 	expectEq(#lockedCells(state), 3, "locked")
 	run(state, 2)
 	Match.TakeOut(state)
@@ -496,7 +550,7 @@ end)
 
 test("HammerLock: a boss that leaves by breaching also releases its locks", function()
 	local state, boss = lockMatch(6)
-	run(state, 9.0 + DT)
+	run(state, FIRST + DT)
 	expectEq(#lockedCells(state), 3, "locked")
 	run(state, 2)
 	boss.speed = 50
@@ -507,7 +561,7 @@ end)
 
 test("HammerLock: later casts lock 3 more, never more than 6 by one boss; nothing left, nothing happens", function()
 	local state = lockMatch(15)
-	run(state, 9.0 + DT)
+	run(state, FIRST + DT)
 	expectEq(#lockedCells(state), 3, "first cast")
 	run(state, 16)
 	expectEq(#lockedCells(state), 6, "second cast: 6")
@@ -515,7 +569,7 @@ test("HammerLock: later casts lock 3 more, never more than 6 by one boss; nothin
 	expectEq(#lockedCells(state), 6, "capped at MaxLocked")
 
 	local small = lockMatch(2)
-	run(small, 9.0 + DT)
+	run(small, FIRST + DT)
 	expectEq(#lockedCells(small), 2, "only 2 dice exist")
 	run(small, 16)
 	expectEq(#lockedCells(small), 2, "no unlocked dice remain: no change")
@@ -534,7 +588,7 @@ test("HammerLock: each Duel lane locks only its own board, deterministic", funct
 		park(state, a, 30)
 		park(state, b, 30)
 		b.ability.castAt += 4
-		run(state, 9.0 + DT)
+		run(state, FIRST + DT)
 		local first = { #lockedCells(state), #lockedCells(state.partner) }
 		run(state, 4)
 		return state, a, b, first
@@ -574,7 +628,7 @@ test("determinism and Duel: two lanes run on the same clock independently", func
 	local x = add(s2, "Boss", "GoblinKing", 0, 1)
 	local y = add(s2, "Boss", "GoblinKing", 0, 2)
 	y.ability.castAt += 4
-	run(s2, 7.2)
+	run(s2, FIRST - 0.8)
 	expect(x.speed < 0.01, "lane 1 is in its windup")
 	expect(y.speed > 2.9, "lane 2 still walking")
 end)
@@ -584,7 +638,7 @@ test("a dead boss simply stops; non-boss enemies have no ability state", functio
 	local boss = add(state, "Boss", "GoblinKing", 0)
 	local grunt = add(state, "Grunt", nil, 3)
 	expect(grunt.ability == nil, "grunt has none")
-	run(state, 7.5)
+	run(state, FIRST - 0.5)
 	boss.hp = 0
 	run(state, 3)
 	expectEq(#state.enemies, 1, "boss removed, grunt remains")
@@ -602,4 +656,81 @@ test("client: a missing clip module is skipped; the blend weight ramps in, holds
 	expectEq(Player.Weight(1.8, 1.0), 1, "full while playing")
 	expect(math.abs(Player.Weight(1.8, 1.8 + Player.BlendOut / 2) - 0.5) < 1e-9, "half blended out")
 	expect(Player.Weight(1.8, 1.8 + Player.BlendOut + 0.01) == nil, "finished")
+end)
+
+test("World 2: Glacial Armor shield, Whiteout Dive jump, Whiteout Pillars marks and breaking", function()
+	local W2 = Bosses.Ability
+	local state = newSolo()
+	local king = add(state, "Boss", "AvalancheKing", 0, 1, 1000)
+	run(state, W2.AvalancheKing.First + DT)
+	expectEq(king.shield, 150, "15% of max HP")
+	run(state, 1) -- clip over
+	king.ability.castAt = state.lastNow + 1.0
+	run(state, 3)
+	expectEq(king.shield, 300, "second cast reaches the 30% cap")
+	run(state, 1) -- clip over
+	king.ability.castAt = state.lastNow + 1.0
+	run(state, 3)
+	expectEq(king.shield, 300, "capped")
+
+	local dive = newSolo()
+	local dragon = add(dive, "Boss", "IceDragon", 10)
+	run(dive, W2.IceDragon.First + DT)
+
+	expect(
+		dragon.dist >= 10 + W2.IceDragon.Advance * Layout.PathLength - 1,
+		"jumped Advance of the route: " .. dragon.dist
+	)
+
+	local pil = newSolo()
+	local shaman = add(pil, "Boss", "BlizzardShaman", 0)
+	for cell = 1, 4 do
+		place(pil, cell)
+	end
+	run(pil, W2.BlizzardShaman.First + DT)
+	local marked, id = 0, nil
+	for cell = 1, 4 do
+		if pil.board[cell].pillar then
+			marked += 1
+			id = pil.board[cell].pillar
+		end
+	end
+	expectEq(marked, 3, "three dice marked")
+	for _ = 1, 9 do
+		Match.PillarHit(pil, id)
+	end
+	expectEq(#pil.pillars, 1, "still standing after nine hits")
+	Match.PillarHit(pil, id)
+	expectEq(#pil.pillars, 0, "tenth hit breaks it")
+	for cell = 1, 4 do
+		expect(pil.board[cell].pillar == nil, "dice released")
+	end
+end)
+
+test("World 2 baked ability clips: 55 frames, 385 numbers per joint, root_pitch for the Dragon only, no NaN", function()
+	local folder = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.BossAbilityData
+	local expected = { AvalancheKing = 20, BlizzardShaman = 17, IceDragon = 20 }
+	for variant, count in expected do
+		local data = require(folder[variant])
+		expectEq(data.Frames, 55, variant .. " frames")
+		local joints = 0
+		for name, track in data.Joints do
+			joints += 1
+			expectEq(#track, 385, variant .. " " .. name)
+			for _, v in track do
+				expect(v == v and math.abs(v) < 1e4, variant .. " " .. name .. " finite")
+			end
+		end
+		expect(joints >= count - 1 and joints <= count, variant .. " joint count " .. joints)
+		for _, key in { "root_dy", "root_forward", "root_pitch" } do
+			local track = data[key]
+			expect((track ~= nil) == (variant == "IceDragon"), variant .. " " .. key .. " presence")
+			if track then
+				expectEq(#track, 55, key)
+				for _, v in track do
+					expect(v == v, key .. " finite")
+				end
+			end
+		end
+	end
 end)

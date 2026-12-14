@@ -11,13 +11,18 @@ local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local NetClient = require(script.Parent.NetClient)
+local MatchClock = require(script.Parent.MatchClock)
 local UiSounds = require(script.Parent.UiSounds)
 local Chrome = require(script.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Bag.Parts)
+local RarityCell = require(script.Parent.RarityCell)
+local TraitVisual = require(script.Parent.TraitVisual)
 local HudLogic = require(script.Parent.HudLogic)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
+local RankSprites = require(script.Parent.RankSprites)
 local RatingLogic = require(script.Parent.RatingLogic)
+local PlayLogic = require(script.Parent.Play.PlayLogic)
 local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Sprites = require(script.Parent.Sprites)
@@ -41,7 +46,6 @@ local TOASTS = {
 	Throttled = "Too fast, try again", -- client throttle is per remote, so a 2nd power-up tap within 0.5 s is dropped
 }
 local MESSAGES = {
-	Loading = "Loading profile\u{2026}",
 	Failed = "Couldn't load your save. Rejoin to try again.",
 	NotOwner = "This server is in use. Join another server.",
 }
@@ -52,11 +56,10 @@ local PHONE_FLOOR = 0.5 -- same floor as the lobby HUD
 local MAX_SCALE = 1.5
 local BAR_K = 717 / 660 -- status bar art (660x74) scaled uniformly
 local SLOT_K = 158 / 140 -- upgrade tile art (128x140) scaled uniformly
-local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 158, 12
+local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 140, 18
 local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = 347, 122
 local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
-local GEAR_ART, GEAR_HIT, GEAR_RIGHT, GEAR_Y = 52, 88, 64.5, 51 -- the lobby gear exactly
 local CONFIRM_W, CONFIRM_H, CONFIRM_BTN_W, CONFIRM_BTN_H = 600, 300, 250, 92
 local PRESS_NUDGE = 3 -- sheet scale: the pressed row's text sits 3 px lower
 
@@ -71,7 +74,9 @@ local Hud = {}
 
 local connections = {}
 local gui, ui
-local trackKey -- last wave-track state drawn (nil forces a rebuild, e.g. after a rescale)
+local trackKey: boolean? -- wave track drawn (nil forces a rebuild, e.g. after a rescale); the fields below say for what
+local trackWave, trackBossWave, trackVariant, trackMode
+local shownSecs: number?, shownNext: boolean? -- NextWave text last written
 local toastToken = 0
 
 local function request(name: string)
@@ -153,7 +158,7 @@ local function paintSlot(slot)
 	slot.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * SLOT_K else 0)
 	slot.Icon.ImageColor3 = if state == "insufficient" then shade(slot.IconColor, 0.55) else slot.IconColor
 	slot.Level.Visible = state ~= "maxed"
-	slot.Cost.Position = UDim2.fromOffset(SLOT_W / 2, (if state == "maxed" then 102 else 110) * SLOT_K)
+	slot.Cost.Position = UDim2.fromOffset(SLOT_W / 2, if state == "maxed" then 108 else 124)
 	slot.Cost.TextColor3 = if state == "maxed" then GOLD_TEXT elseif state == "insufficient" then SALMON else CYAN
 	slot.Bar.Visible = state ~= "idle"
 	slot.Bar.BackgroundColor3 = if state == "maxed" then GOLD_BAR else SALMON_BAR
@@ -169,33 +174,51 @@ local function buildSlot(i: number, id: string)
 		AutoButtonColor = false,
 	}, ui.Slots)
 	local art, scale = body(hit, "Frame", { Name = "Art" })
+	local rarityCol = Parts.RarityColor[Display.Dice[id] and Display.Dice[id].Rarity or ""]
+	if rarityCol then -- the new rarity cell (moving gradient, pattern, rim, soft glow) replaces the sprite tile
+		local glow = RarityCell.glow(art, rarityCol, 0, 1)
+		glow.Name = "Glow"
+		local face = make("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), ZIndex = 2 }, art)
+		make("UICorner", { CornerRadius = UDim.new(0, 16) }, face)
+		RarityCell.apply(face, rarityCol, 16, i * 0.2, 4)
+	end
 	local tile = make("ImageLabel", {
 		Name = "Tile",
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.UpgradeBlank,
+		Image = if rarityCol then "" else Sprites.Hud.UpgradeBlank,
 		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
 	}, art)
-	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, art)
+	local content =
+		make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
 	local image, color = dieIcon(id)
 	local icon = make("ImageLabel", {
 		Name = "Icon",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(SLOT_W / 2, 46),
-		Size = UDim2.fromOffset(86, 86),
+		Position = UDim2.fromOffset(SLOT_W / 2, 42),
+		Size = UDim2.fromOffset(96, 96),
 		Image = image,
 		ImageColor3 = color,
 		ScaleType = Enum.ScaleType.Fit,
 	}, content)
-	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 87 * SLOT_K) }, 34, SLOT_W - 16)
-	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 110 * SLOT_K) }, 31, SLOT_W - 30)
-	local underline = bar(content, 53, 5, SLOT_W / 2, 124 * SLOT_K)
+	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 99) }, 34, SLOT_W - 16)
+	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 124) }, 31, SLOT_W - 30)
+	local underline = bar(content, 53, 5, SLOT_W / 2, 137)
+	for _, d in content:GetDescendants() do -- Global ZIndex: everything in the content sits above the rarity cell
+		if d:IsA("GuiObject") then
+			d.ZIndex = 6
+		end
+	end
+	icon.ZIndex = 6
+	local traitIcon = TraitVisual.Create(content, UDim2.fromOffset(6, 6), UDim2.fromOffset(40, 40), 7) -- the die's trait, top left
 	local slot = {
 		Hit = hit,
 		Tile = tile,
 		Scale = scale,
 		Content = content,
 		Icon = icon,
+		TraitIcon = traitIcon,
 		IconColor = color,
 		Level = level,
 		Cost = cost,
@@ -234,23 +257,33 @@ local function renderPowerUps(snap, show: boolean)
 		local slot, info = ui.SlotList[row.Id], HudLogic.slotInfo(row, snap.MP)
 		slot.State = info.State
 		slot.Hit.Active = info.State == "idle"
+		TraitVisual.Set(slot.TraitIcon, row.Trait)
 		setText(slot.Level, info.LevelText)
 		setText(slot.Cost, info.CostText)
 		paintSlot(slot)
 	end
 end
 
+local SUMMON_RIM = Color3.fromRGB(255, 226, 150)
+local SUMMON_LOOK = { -- the selected-tab orange, as the menus
+	Idle = ColorSequence.new(Color3.fromRGB(255, 200, 96), Color3.fromRGB(240, 150, 36)),
+	Press = ColorSequence.new(Color3.fromRGB(226, 172, 78), Color3.fromRGB(208, 126, 28)),
+	Dim = ColorSequence.new(Color3.fromRGB(112, 104, 112), Color3.fromRGB(78, 72, 78)),
+}
+
 local function paintSummon()
 	local s = ui.Summon
 	local insufficient = s.State == "insufficient"
 	local mode = s.Mode
 	UiKit.feel(s.Art, s.Scale, mode, true)
-	if insufficient then -- greyed purple, still pressable (the server answers with a toast)
-		s.Art.ImageColor3 = if mode == "Pressed" then Color3.fromRGB(110, 95, 110) else Color3.fromRGB(150, 125, 150)
-	end
+	-- greyed when it can't be afforded, still pressable (the server answers with a toast)
+	s.Gradient.Color = if insufficient
+		then SUMMON_LOOK.Dim
+		elseif mode == "Pressed" then SUMMON_LOOK.Press
+		else SUMMON_LOOK.Idle
 	s.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * 1.15 else 0)
 	s.Icon.ImageColor3 = if insufficient then Color3.fromRGB(200, 195, 205) else WHITE
-	s.Cost.TextColor3 = if insufficient then SALMON else CYAN
+	s.Cost.TextColor3 = if insufficient then SALMON else WHITE
 	s.Bar.Visible = insufficient
 	s.Bar.BackgroundColor3 = Color3.fromRGB(225, 120, 120)
 end
@@ -278,6 +311,30 @@ local function setHearts(full: number, empty: number)
 			Image = if i <= full then Sprites.Hud.HeartFull else Sprites.Hud.HeartEmpty,
 			Size = UDim2.fromOffset(size, size),
 		}, ui.Hearts)
+	end
+end
+
+-- The opponent's lives as hearts, like the player's own row.
+local function setOppHearts(full: number, empty: number)
+	local key = full .. ":" .. empty
+	if ui.OppHeartKey == key then
+		return
+	end
+	ui.OppHeartKey = key
+	for _, child in ui.OppHearts:GetChildren() do
+		if child:IsA("ImageLabel") then
+			child:Destroy()
+		end
+	end
+	for i = 1, full + empty do
+		make("ImageLabel", {
+			Name = "Heart" .. i,
+			LayoutOrder = i,
+			BackgroundTransparency = 1,
+			Image = if i <= full then Sprites.Hud.HeartFull else Sprites.Hud.HeartEmpty,
+			Size = UDim2.fromOffset(30, 30),
+			ZIndex = 3,
+		}, ui.OppHearts)
 	end
 end
 
@@ -374,22 +431,35 @@ local function build()
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, top)
 
-	ui.Bar = make("ImageLabel", {
+	ui.Bar = make("Frame", { -- the menus' dark window with the red outline, code-drawn
 		Name = "StatusBar",
-		BackgroundTransparency = 1,
-		Image = Sprites.Hud.GameBar,
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(660 * BAR_K, 74 * BAR_K),
 		LayoutOrder = 1,
 	}, top)
+	make("UICorner", { CornerRadius = UDim.new(0, 24) }, ui.Bar)
+	make("UIGradient", { Color = ColorSequence.new(Chrome.Fill.Top, Chrome.Fill.Bottom), Rotation = 90 }, ui.Bar)
+	Chrome.stroke(ui.Bar, Chrome.Frame, 4)
 	ui.WaveClip = make("Frame", { -- clips the old and new wave number while one rolls up into the other
 		Name = "WaveClip",
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K),
-		Size = UDim2.fromOffset(190 * BAR_K, 64 * BAR_K),
+		Size = UDim2.fromOffset(190 * BAR_K, 80 * BAR_K), -- 64 clipped the glyph tops/bottoms a hair on phones
 	}, ui.Bar)
 	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
+	for i, x in { 236, 438 } do -- thin dividers between the wave, lives and MP sections
+		Chrome.divider(ui.Bar, {
+			Name = "Divider" .. i,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x * BAR_K, 37 * BAR_K),
+			Size = UDim2.fromOffset(3, 40 * BAR_K),
+			BackgroundTransparency = 0.45,
+			ZIndex = 2,
+		})
+	end
 	ui.MP = text(ui.Bar, {
 		Name = "MpText", -- MpFlight's coin target
 		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),
@@ -410,8 +480,30 @@ local function build()
 	}, ui.Hearts)
 
 	-- Duel only: the opponent's name, rank and lives under the status bar (hidden in Solo / Co-op).
-	ui.OpponentBox, ui.Opponent = line(top, { Name = "Opponent", LayoutOrder = 2, Visible = false }, "", 22)
+	ui.OpponentBox, ui.Opponent = line(top, { Name = "Opponent", LayoutOrder = 2, Visible = false }, "", 24)
 	ui.Opponent.LayoutOrder = 1
+	-- the opponent's rank shield before the name, then their lives as hearts
+	ui.OppRank = make("ImageLabel", {
+		Name = "OppRank",
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		LayoutOrder = 0,
+		Size = UDim2.fromOffset(34, 34),
+		ZIndex = 3,
+	}, ui.OpponentBox)
+	ui.OppHearts = make("Frame", {
+		Name = "OppHearts",
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		LayoutOrder = 2,
+		ZIndex = 3,
+	}, ui.OpponentBox)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 2),
+	}, ui.OppHearts)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -424,7 +516,7 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(70, 110, 190),
 		BorderSizePixel = 0,
 		AutomaticSize = Enum.AutomaticSize.XY,
-		LayoutOrder = 2,
+		LayoutOrder = 4,
 		Visible = false,
 		ZIndex = 3,
 	}, ui.OpponentBox)
@@ -485,31 +577,139 @@ local function build()
 	}, ui.TrackBox)
 	unframe(ui.TrackBox)
 
-	-- Top right: a white flag (Solo, Co-op and Duel): opens the surrender confirm. Settings only exists in the lobby.
-	-- The hit box grows to 44 real px on phones (see rescale).
-	local gearHit = make("TextButton", {
-		Name = "Gear",
+	-- Top right: the lobby's inlet bar (player list, update notes) with the flag in the gear's place: it opens the surrender
+	-- confirm (Solo, Co-op and Duel). Same dark capsules and the same sizing rule as LobbyHud (Roblox's own top bar scale).
+	local BAR_H, BAR_INK = 54, Color3.fromRGB(12, 12, 14)
+	local topBar = make("Frame", {
+		Name = "TopBar",
 		BackgroundTransparency = 1,
-		Text = "",
-		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -GEAR_RIGHT, 0, GEAR_Y),
-		Size = UDim2.fromOffset(GEAR_HIT, GEAR_HIT),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(0, BAR_H),
+		AutomaticSize = Enum.AutomaticSize.X,
 	}, ui.Root)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+	}, topBar)
+	ui.Inlet = { Frame = topBar, Scale = make("UIScale", {}, topBar), H = BAR_H }
+	local function capsule(name: string, order: number, width: number)
+		local c = make("TextButton", {
+			Name = name,
+			BackgroundColor3 = BAR_INK,
+			BackgroundTransparency = 0.12,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(width, BAR_H),
+		}, topBar)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
+		UiKit.wire(c, function(mode)
+			c.BackgroundColor3 =
+				BAR_INK:Lerp(WHITE, if mode == "Hover" then 0.14 elseif mode == "Pressed" then 0.22 else 0)
+		end)
+		return c
+	end
+	local function capsuleIcon(host: Instance, image: string, px: number, x: number): ImageLabel
+		return make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = image,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x, 0.5),
+			Size = UDim2.fromOffset(px, px),
+			ScaleType = Enum.ScaleType.Fit,
+		}, host)
+	end
+	local playersBtn = capsule("Players", 2, BAR_H)
+	capsuleIcon(playersBtn, Sprites.TopBar.Players, 32, 0.5)
+	playersBtn.Activated:Connect(function()
+		require(script.Parent.TabList).Toggle()
+	end)
+	local gearHit = capsule("Gear", 4, BAR_H)
 	local gearImage = make("ImageLabel", {
 		BackgroundTransparency = 1,
-		Image = Sprites.Hud.Surrender, -- the lobby Gear button's art with a white flag
-		ImageColor3 = Color3.fromRGB(255, 105, 105), -- shortcut: a tint, so the flag goes salmon too; re-export the art with a red base to fix
+		Image = SharedSprites.GameFlag.Image,
 		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(GEAR_ART, GEAR_ART),
+		Size = UDim2.fromOffset(34, 34),
 	}, gearHit)
-	make("UIAspectRatioConstraint", { AspectRatio = 166 / 162 }, gearImage)
-	local gearScale = make("UIScale", {}, gearImage)
 	ui.Gear = { Hit = gearHit, Image = gearImage }
-	UiKit.wire(gearHit, function(mode)
-		UiKit.feel(gearImage, gearScale, mode, true)
+
+	-- Speed vote: "1x" / "2x" in the bar; with a partner the votes so far ("1/2") hang under it. 2x runs only once all agree.
+	local speedHit = capsule("Speed", 1, 88)
+	speedHit.Size = UDim2.fromOffset(88, BAR_H - 10) -- smaller than the other capsules
+	speedHit.Visible = false
+	ui.Speed = {
+		Hit = speedHit,
+		Icon = make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = SharedSprites.GamePlay.Image,
+			ScaleType = Enum.ScaleType.Fit,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -25, 0.5, 0),
+			Size = UDim2.fromOffset(26, 26),
+		}, speedHit),
+		Label = make("TextLabel", {
+			Name = "Rate",
+			BackgroundTransparency = 1,
+			Text = "1x",
+			Font = Enum.Font.GothamBlack,
+			TextSize = 20,
+			TextColor3 = WHITE,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 8, 0.5, 0),
+			Size = UDim2.fromOffset(32, 26),
+		}, speedHit),
+		Votes = text(speedHit, { Position = UDim2.new(0.5, 0, 1, 14), Text = "", Visible = false, TextColor3 = GOLD_TEXT }, 22, 80),
+	}
+
+	-- Gem bonus badge under the flag: a gem with "+N%" at its top right; hover / tap lists where the bonus comes from.
+	local bonus = make("TextButton", {
+		Name = "GemBonus",
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		Visible = false,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -12),
+		Size = UDim2.fromOffset(64, 64),
+	}, ui.Root)
+	make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = Sprites.Gem,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromOffset(44, 44),
+	}, bonus)
+	local bonusPct =
+		text(bonus, { Position = UDim2.new(1, -2, 0, 8), TextColor3 = Color3.fromRGB(120, 255, 130) }, 24, 60)
+	bonusPct.AnchorPoint = Vector2.new(1, 0.5)
+	bonusPct.TextXAlignment = Enum.TextXAlignment.Right
+	local bonusTip = text(ui.Root, {
+		Visible = false,
+		ZIndex = 50,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		TextWrapped = true,
+	}, 22, 300)
+	bonusTip.AnchorPoint = Vector2.new(0, 1)
+	bonusTip.Position = UDim2.new(0, 84, 1, -12) -- right of the badge
+	ui.GemBonus = { Hit = bonus, Pct = bonusPct, Tip = bonusTip }
+	local function showTip(on: boolean)
+		bonusTip.Visible = on
+	end
+	bonus.MouseEnter:Connect(function()
+		showTip(true)
+	end)
+	bonus.MouseLeave:Connect(function()
+		showTip(false)
+	end)
+	bonus.Activated:Connect(function() -- touch has no hover
+		showTip(not bonusTip.Visible)
 	end)
 
 	-- Confirm dialog: backdrop (tap = cancel) over the whole HUD; Cancel holds the default focus.
@@ -593,13 +793,19 @@ local function build()
 	}, ui.Bottom)
 	ui.SummonButton = summon
 	local art, scale = body(summon, "ImageLabel", {
-		Name = "Art",
-		Image = PILL.Image,
-		ScaleType = Enum.ScaleType.Slice,
-		SliceCenter = PILL.Slice,
-		SliceScale = SUMMON_H / PILL.Size.Y,
+		Name = "Art", -- no sprite any more: the code-drawn face below carries the look, this keeps the hover tint and scale hooks
+		Image = "",
 	})
-	local content = make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, art)
+	local face = make(
+		"Frame",
+		{ Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 },
+		art
+	)
+	make("UICorner", { CornerRadius = UDim.new(0, 28) }, face)
+	local faceGradient = make("UIGradient", { Color = SUMMON_LOOK.Idle, Rotation = 90 }, face)
+	Chrome.stroke(face, SUMMON_RIM, 4)
+	local content =
+		make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
 	local icon = make("ImageLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -619,7 +825,13 @@ local function build()
 	}, content)
 	make("UICorner", { CornerRadius = UDim.new(0, 18) }, recess)
 	local cost = text(content, { Position = UDim2.fromOffset(214, 77), TextColor3 = CYAN }, 42, 190)
+	for _, d in content:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 6
+		end
+	end
 	ui.Summon = {
+		Gradient = faceGradient,
 		State = "idle",
 		Mode = "Normal",
 		Art = art,
@@ -682,8 +894,10 @@ local function rescale()
 	end
 	ui.Scale.Scale = s
 	ui.Root.Size = UDim2.fromOffset(screen.X / s, screen.Y / s) -- the emulated screen when EmulateSize is set
-	local hit = math.max(GEAR_HIT, math.ceil(44 / s)) -- touch target >= 44 real px
-	ui.Gear.Hit.Size = UDim2.fromOffset(hit, hit)
+	local inset = GuiService.TopbarInset.Height -- the bar copies Roblox's own top bar: buttons 44 px tall, 12 px in from the edge
+	local k = (if inset > 0 then inset else 58) / 58
+	ui.Inlet.Scale.Scale = math.clamp(44 * k / (ui.Inlet.H * s), 0.3, 2)
+	ui.Inlet.Frame.Position = UDim2.new(1, -12 * k / s, 0, 34 * k / s)
 	local choiceH = math.max(CONFIRM_BTN_H, math.ceil(46 / s))
 	for _, choiceHit in { ui.ConfirmCancel, ui.ConfirmOk } do
 		choiceHit.Size = UDim2.fromOffset(CONFIRM_BTN_W, choiceH)
@@ -754,13 +968,13 @@ local function buildTrack(snap)
 	local dotSize = math.max(28, math.ceil(17 / k))
 	local eliteSize = math.ceil(dotSize * 1.35)
 	local portraitSize = math.max(46, math.ceil(27 / k))
-	local bossSkull = math.ceil(portraitSize * 0.95)
-	local bossW = portraitSize + math.ceil(bossSkull * 0.65)
+	local bossSkull = math.ceil(portraitSize * 0.9)
+	local bossH = portraitSize + math.ceil(bossSkull * 0.6) -- the boss skull sits above the portrait, overlapping its top edge
 	local items = WaveTrackLogic.window(snap.Wave, snap.BossPlan)
 	local function width(list)
 		local w = 32 + TRACK_GAP * (#list - 1)
 		for _, it in list do
-			w += if it.Boss then bossW elseif it.Brute then eliteSize else dotSize
+			w += if it.Boss then portraitSize elseif it.Brute then eliteSize else dotSize
 		end
 		return w
 	end
@@ -782,16 +996,13 @@ local function buildTrack(snap)
 		if it.Boss then
 			cell = make("Frame", {
 				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(bossW, portraitSize),
+				Size = UDim2.fromOffset(portraitSize, bossH),
 			}, ui.TrackBox)
-			local sk = skull(cell, Sprites.Wave.Boss, bossSkull, it) -- peeks out behind the portrait's left side
-			sk.Position = UDim2.fromOffset(0, math.floor((portraitSize - bossSkull) / 2))
-			sk.ZIndex = 1
 			local frame = make("Frame", {
 				BackgroundColor3 = Chrome.FieldFill,
 				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
 				Size = UDim2.fromOffset(portraitSize, portraitSize),
 				ZIndex = 2,
 			}, cell)
@@ -801,6 +1012,10 @@ local function buildTrack(snap)
 				Thickness = 4,
 			}, frame)
 			rim:SetAttribute("Rim", rim.Thickness)
+			local sk = skull(cell, Sprites.Wave.Boss, bossSkull, it)
+			sk.AnchorPoint = Vector2.new(0.5, 0)
+			sk.Position = UDim2.fromScale(0.5, 0)
+			sk.ZIndex = 4
 			local info = Bosses.Info[it.Variant or bossSeen[it.Wave] or snap.BossVariant]
 			local portrait = info and BossPortraits[info.Portrait]
 			local art = portrait and portrait.Image or ""
@@ -829,18 +1044,21 @@ local function buildTrack(snap)
 		else
 			local base = if it.Brute then eliteSize else dotSize
 			local size = if it.Current then math.ceil(base * 1.2) else base
-			cell = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size) }, ui.TrackBox)
-			if it.Current then -- cyan ring marks the wave being played
-				local ring = make("Frame", {
-					BackgroundColor3 = Chrome.FieldFill,
-					BackgroundTransparency = 0.3,
-					BorderSizePixel = 0,
-					Size = UDim2.fromScale(1, 1),
-				}, cell)
-				make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
-				make("UIStroke", { Color = CYAN, Thickness = 3 }, ring):SetAttribute("Rim", 3)
-			end
+			cell = make("Frame", {
+				BackgroundColor3 = Chrome.FieldFill,
+				BackgroundTransparency = if it.Past then 0 else 0.3,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(size, size),
+			}, ui.TrackBox)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, cell)
+			local rim = make("UIStroke", {
+				Color = if it.Current then CYAN elseif it.Past then TRACK_DIM else Chrome.PanelRim,
+				Thickness = if it.Current then 3 else 2,
+			}, cell)
+			rim:SetAttribute("Rim", rim.Thickness)
 			local sk = skull(cell, if it.Brute then Sprites.Wave.Elite else Sprites.Wave.Regular, size, it)
+			sk.AnchorPoint, sk.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) -- centred in the circle, not hung from its corner
+			sk.Size = UDim2.fromScale(0.86, 0.86)
 			sk.ZIndex = 2
 		end
 		cell.Name = "W" .. it.Wave
@@ -854,22 +1072,34 @@ local function updateCountdowns()
 	if not snap then
 		return
 	end
-	local now = workspace:GetServerTimeNow()
-	local nextIn = snap.NextWaveAt and snap.NextWaveAt - now
-	ui.NextWaveBox.Visible = snap.Phase == "Playing" and nextIn ~= nil and nextIn > 0
+	local now = MatchClock.Now()
+	local mult = MatchClock.Mult() -- the countdowns show real seconds: sim seconds left / speed
+	local nextIn = snap.NextWaveAt and (snap.NextWaveAt - now) / mult
+	local bossIn = snap.RoundEndsAt and (snap.RoundEndsAt - now) / mult -- Duel: the round timer, the boss comes when it runs out
+	local showNext = nextIn ~= nil and nextIn > 0
+	ui.NextWaveBox.Visible = snap.Phase == "Playing" and (showNext or (bossIn ~= nil and bossIn > 0))
 	if ui.NextWaveBox.Visible then
-		ui.NextWave.Text = ("Next wave in %ds"):format(math.ceil(nextIn))
+		-- only format/write when the displayed second (or kind) changes
+		local secs = math.ceil(if showNext then nextIn else bossIn)
+		if secs ~= shownSecs or showNext ~= shownNext then
+			shownSecs, shownNext = secs, showNext
+			ui.NextWave.Text = (if showNext then "Next wave in %ds" else "Boss in %ds"):format(secs)
+		end
+	else
+		shownSecs = nil
 	end
 	local mode = snap.Mode
-	local key = ("%s:%s:%s:%s"):format(
-		tostring(snap.Wave),
-		tostring(snap.BossWave),
-		tostring(snap.BossVariant),
-		tostring(mode)
-	)
 	rememberBosses(snap)
-	if key ~= trackKey then
-		trackKey = key
+	-- compare the fields directly: no per-frame string key
+	if
+		trackKey == nil
+		or snap.Wave ~= trackWave
+		or snap.BossWave ~= trackBossWave
+		or snap.BossVariant ~= trackVariant
+		or mode ~= trackMode
+	then
+		trackKey, trackWave, trackBossWave, trackVariant, trackMode =
+			true, snap.Wave, snap.BossWave, snap.BossVariant, mode
 		buildTrack(snap)
 	end
 	ui.TrackBox.Visible = snap.Phase == "Playing" and mode ~= "Duel" -- a Duel has a boss every round: nothing to track
@@ -917,14 +1147,15 @@ local function render(snap)
 	end
 	lastLives = lives
 	local phase = snap.Phase
-	local message = MESSAGES[phase] -- the start-up screen (art preload) is LoadingScreen
+	local message = MESSAGES[phase] -- start-up (profile + art) is the LoadingScreen, not a message
 	ui.Message.Visible = message ~= nil
 	ui.MessageText.Text = message or ""
 
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
-	rollWave(HudLogic.waveText(snap.Wave))
+	ui.Inlet.Frame.Visible = vis.Bar -- the lobby has its own bar
+	rollWave(HudLogic.waveText(snap.Wave, snap.StageWaves))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)
@@ -933,16 +1164,42 @@ local function render(snap)
 	local canSurrender = vis.Bar and snap.CanSurrender == true
 	ui.Gear.Hit.Visible = canSurrender
 	ui.WaitBox.Visible = vis.Bar and sur.Waiting
+	local speed = snap.Speed
+	local showSpeed = vis.Bar and snap.Phase == "Playing" and type(speed) == "table"
+	ui.Speed.Hit.Visible = showSpeed
+	if showSpeed then
+		ui.Speed.Icon.Image = if speed.Mine then SharedSprites.GameFastForward.Image else SharedSprites.GamePlay.Image
+		ui.Speed.Label.Text = if speed.Mine then "2x" else "1x"
+		ui.Speed.Label.TextColor3 = if speed.On then GOLD_TEXT else WHITE
+		ui.Speed.Icon.ImageColor3 = if speed.On then GOLD_TEXT else WHITE -- gold = running fast, white = not (yet)
+		ui.Speed.Votes.Visible = speed.Need > 1 and speed.Votes > 0
+		setText(ui.Speed.Votes, `{speed.Votes}/{speed.Need}`)
+	end
 	ui.BotTag.Visible = duel.Show and duel.IsBot
 	if not canSurrender then
 		surrendering = false -- the match ended or changed: re-arm for the next one
 		closeConfirm()
 	end
 	paintSurrender()
+	local gb = snap.GemBonus
+	local gbShow = vis.Bar and type(gb) == "table" and type(gb.Total) == "number" and gb.Total > 0
+	ui.GemBonus.Hit.Visible = gbShow
+	if gbShow then
+		ui.GemBonus.Pct.Text = `+{gb.Total}%`
+		local lines = {}
+		for _, src in gb.Sources do
+			table.insert(lines, `{src.Name}: +{src.Pct}%`)
+		end
+		ui.GemBonus.Tip.Text = table.concat(lines, "\n")
+		ui.GemBonus.Tip.Size = UDim2.fromOffset(300, 30 * #lines)
+	else
+		ui.GemBonus.Tip.Visible = false
+	end
 	if duel.Show then
-		ui.Opponent.Text = duel.Text
-		local c = RatingLogic.rankColor(snap.Opponent and snap.Opponent.Rank)
-		ui.Opponent.TextColor3 = Color3.fromRGB(c[1], c[2], c[3])
+		ui.Opponent.Text = duel.Name
+		setOppHearts(HudLogic.hearts(duel.Lives, snap.MaxLives))
+		local name, tier = PlayLogic.rankAt(tonumber(snap.Opponent and snap.Opponent.DR) or 0)
+		ui.OppRank.Image = RankSprites[name .. tier].Image
 	end
 
 	ui.SummonButton.Visible = vis.Summon
@@ -973,6 +1230,15 @@ function Hud.Start()
 		NetClient.Rejected:Connect(function(_, code)
 			if TOASTS[code] then
 				showToast(TOASTS[code])
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		ui.Speed.Hit.Activated:Connect(function()
+			local speed = NetClient.Last and NetClient.Last.Speed
+			if speed then
+				task.spawn(NetClient.Request, "SetSpeed", not speed.Mine)
 			end
 		end)
 	)

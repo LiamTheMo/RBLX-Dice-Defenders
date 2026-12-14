@@ -6,6 +6,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossWalk = require(script.Parent.BossWalk)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Layout = require(Shared:WaitForChild("Layout"))
+local Display = require(Shared:WaitForChild("Display"))
 
 local EnemyRig = {}
 
@@ -70,8 +73,12 @@ for variant in BossWalk.Data do
 end
 
 -- Template name for a record: a boss uses its Variant when that rig exists, else the plain Kind (generic behaviour).
+-- World 2 (Layout.World, set by BoardView for the run): Grunt/Runner/Brute use the Frost Peaks rigs; World 1 is unchanged.
 local function key(kind: string, variant: string?): string
-	return if kind == "Boss" and BossWalk.Has(variant) then variant :: string else kind
+	if kind == "Boss" then
+		return if BossWalk.Has(variant) then variant :: string else kind
+	end
+	return if Layout.World() == 2 and Display.W2Kinds[kind] then Display.W2Kinds[kind] else kind
 end
 
 local store: Instance?
@@ -110,7 +117,7 @@ function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (
 		model = model,
 		motors = motors,
 		clip = CLIPS[name],
-		stride = if BossWalk.Has(name) then BossWalk.Stride(name, arena) else STRIDE[kind],
+		stride = if BossWalk.Has(name) then BossWalk.Stride(name, arena) else STRIDE[kind], -- baked data: bosses and World 2
 		dir = -Vector3.zAxis,
 	}
 end
@@ -123,7 +130,8 @@ function EnemyRig.Step(
 	ground: Vector3,
 	ahead: Vector3?,
 	still: boolean,
-	override: { poses: { [string]: CFrame }, weight: number }?
+	override: { poses: { [string]: CFrame }, weight: number }?,
+	rootPitch: number?
 )
 	if ahead then
 		local d = Vector3.new(ahead.X - ground.X, 0, ahead.Z - ground.Z)
@@ -134,7 +142,7 @@ function EnemyRig.Step(
 	local p = if still then 0.25 else (distance / rig.stride) % 1
 	local y, pitch, poses = rig.clip(p, if still then 0 else 1)
 	-- front of the model is -Z, so look along the heading
-	rig.model:PivotTo(CFrame.lookAt(ground, ground + rig.dir) * CF(0, y, 0) * ANG(pitch, 0, 0))
+	rig.model:PivotTo(CFrame.lookAt(ground, ground + rig.dir) * CF(0, y, 0) * ANG(pitch + (rootPitch or 0), 0, 0))
 	for name, motor in rig.motors do
 		local pose = poses[name] or CFrame.identity
 		local clip = if override then override.poses[name] else nil

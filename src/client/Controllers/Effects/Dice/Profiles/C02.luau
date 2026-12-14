@@ -2,7 +2,7 @@
 -- C02 Needle, schema 2 (look only; the server owns every number). Source: _work_vfx\dice\C02\study.json (W-029/W-078/W-125).
 -- EMITTER-FIRST rebuild (W-155): zero meshes, no clip. The die's three slanted scratch blades (draft, ~40 degrees) are three
 -- Spike emitters (one layer, W-078) on separate att_offset lanes, spaced wider than blade width so they stay 3 blades;
--- darts = small Spike bursts, orb = HardGlow + SoftGlow riding the projectile, trail = three fanned Streak strands.
+-- darts = small Spike bursts, orb = HardGlow + SoftGlow riding the projectile, trail = one Streak ribbon.
 -- Common cap: 3 roles per beat, <= 6 emitters, live <= 30. Not expressible: "+N" proc text on the badge (static text only).
 local C02 = {}
 
@@ -14,7 +14,7 @@ function C02.procText(flat: number?): string?
 	return ("+%d"):format(math.floor(flat + 0.5))
 end
 
-local HI, BASE, SHADOW, SMOKE, DARK, WHITE = "#F7F8FC", "#C9CED6", "#58779E", "#A3A7AD", "#3C5473", "#FFFFFF"
+local HI, BASE, SHADOW, SMOKE, DARK, WHITE = "#F7F8FC", "#C9CED6", "#58779E", "#A3A7AD", "#3C5473", "#F3F8FF"
 
 local function curves(size: string, alpha: string)
 	return { size = size, alpha = alpha }
@@ -121,11 +121,11 @@ end
 -- Impact: starburst flash + steel glow, three scratch blades, outward dart burst. One call per size class.
 local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpeed: { number }, life: number)
 	local flash = {
-		em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 100, 1.4 * k, { HI, HI }, "outCubic", "decay", {
+		em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 100, 2.4 * k, { HI, HI }, "outCubic", "decay", {
 			count = 1,
-			lifetime = 0.07,
+			lifetime = 0.1,
 			rot = { 11, 37 },
-			size_keys = { { 0, 0.7 * k }, { 1, 1.4 * k } },
+			size_keys = { { 0, 1.2 * k }, { 1, 3.2 * k } },
 			alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
 			neon = true,
 		}),
@@ -135,12 +135,17 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 			"SoftGlow",
 			"full",
 			0,
-			220,
-			3.4 * k,
-			{ BASE, SHADOW, SHADOW },
+			80,
+			2.4 * k,
+			{ BASE, SHADOW, SHADOW }, -- r13b: lighter, smaller under-glow (read as a dim blue disc)
 			"easeOut",
 			"linearOut",
-			{ count = 1, lifetime = 0.2, alpha_keys = { { 0, 0.75 }, { 0.5, 0.85 }, { 1, 1 } }, neon = true }
+			{
+				count = 1,
+				lifetime = 0.08,
+				alpha_keys = { { 0, 0.8 }, { 0.5, 0.9 }, { 1, 1 } },
+				neon = true,
+			}
 		),
 	}
 	local sparks = em(
@@ -149,14 +154,14 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 		"C02_Dart",
 		"low",
 		0,
-		300,
-		0.8 * math.sqrt(k),
-		{ LB, LB, SHADOW },
+		200,
+		2.6 * math.sqrt(k),
+		{ HI, LB, LB },
 		"snap",
 		"linearOut",
 		{
 			count = darts,
-			lifetime = 0.3 + (k - 1) * 0.1,
+			lifetime = 0.2, -- sheet: 6 shards, 0-200 ms, same for all enemy types
 			speed_range = dartSpeed,
 			spread = 180,
 			squash = 0,
@@ -167,11 +172,31 @@ local function hit(sfx: string, durMs: number, k: number, darts: number, dartSpe
 	)
 	return {
 		dur_ms = durMs,
-		layers = cat(
-			flash,
-			blades("hit_scratch", sfx, 0, 220 + (k - 1) * 120, k * 1.45, life, { squash = 0 }),
-			{ sparks }
-		),
+		layers = cat(flash, {
+			-- gpt2: FxTex_C02_Scratches2 is the three slanted blades in one sprite (replaces hit_scratch2/3)
+			em(
+				"hit_scratch" .. sfx,
+				"CORE",
+				"C02_Scratches2",
+				"low",
+				0,
+				180,
+				1.6 * k,
+				BLADE,
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = life,
+					speed = 0.01,
+					spread = 0,
+					rot = { 0, 0 },
+					size_keys = { { 0, 2.0 * k }, { 0.4, 3.2 * k }, { 1, 2.6 * k } },
+					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+		}, { sparks }),
 	}
 end
 
@@ -186,7 +211,7 @@ C02.beats = {
 		layers = {
 			-- breathing rim: a flat steel ring on the top face (R4), soft glow behind, rare glints
 			em("idle_rim", "GLOW", "RingThin", "low", 0, 1800, 2.4, { HI, SHADOW, SHADOW }, "easeOut", "snap", {
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				rot = { 11, 37 },
 				size_start = 1.8,
@@ -197,15 +222,15 @@ C02.beats = {
 				neon = true,
 			}),
 			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 1800, 3.0, { BASE, SHADOW, SHADOW }, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2,
 				alpha_keys = { { 0, 1 }, { 0.4, 0.5 }, { 1, 1 } },
 				neon = false,
 			}),
 			em("idle_glints", "SPARKS", "Sparkle4", "low", 0, 1800, 0.35, { HI, BASE, SHADOW }, "pulse", "pulse", {
-				rate = 3,
-				lifetime = 0.5,
+				rate = 1.5,
+				lifetime = 1,
 				speed = 0.4,
 				spread = 90,
 				rot = { 12, 70 },
@@ -239,8 +264,8 @@ C02.beats = {
 			blades("fire_scratch", "", 0, 160, 1.3, 0.17, { alpha_keys = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } } }),
 			{
 				em("fire_sparks", "SPARKS", "Star4", "low", 0, 140, 0.8, { WHITE, HI, LB }, "linearOut", "linearOut", {
-					count = 3,
-					lifetime = 0.12,
+					count = 2,
+					lifetime = 0.2,
 					speed = 4,
 					spread = 90,
 					rot = { 11, 37 },
@@ -252,72 +277,65 @@ C02.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			-- white neon orb riding the projectile (HardGlow core + soft halo), three fanned steel strands behind it
-			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 0.12, { HI, LB, SHADOW }, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.1,
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 1.3, { HI, LB, SHADOW }, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.4,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.1 }, { 0.7, 0.25 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(
 				"flight_halo",
-				"CORE",
+				"SPARKS",
 				"SoftGlow",
 				"full",
 				0,
 				400,
-				0.7,
+				3.0,
 				{ SHADOW, SHADOW, SHADOW },
 				"snap",
 				"linearOut",
 				{
-					rate = 20,
-					lifetime = 0.12,
+					count = 1,
+					rate = 0,
+					lifetime = 0.4,
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.9 }, { 0.5, 0.92 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 					neon = true,
 				}
 			),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 400, 3.4, { MB, SHADOW, SHADOW }, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.25,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 6, 10 },
-				spread = 3,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_trail2", "TRAIL", "Streak", "full", 0, 400, 3.4, { MB, SHADOW, SHADOW }, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.25,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 5, 9 },
-				spread = 3,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				att_angles = { 22, 0, 0 },
-				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_trail3", "TRAIL", "Streak", "full", 0, 400, 3.4, { MB, SHADOW, SHADOW }, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.25,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 5, 8 },
-				spread = 3,
-				squash = 0.5,
-				orient = "VelocityParallel",
-				att_angles = { -22, 0, 0 },
-				alpha_keys = { { 0, 0.15 }, { 1, 1 } },
-				neon = true,
-			}),
+			-- thin ribbon behind the head, starts at 25% of the flight (start_ms 100)
+			em(
+				"flight_trail",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				100,
+				300,
+				3.0,
+				{ MB, SHADOW, SHADOW },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 0,
+					lifetime = 0.3,
+					speed_range = { 0.2, 0.5 },
+					spread = 3,
+					squash = -0.5,
+					locked_to_part = true,
+					att_offset = { 0, 0, 3.68 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 			em(
 				"flight_sparks",
 				"SPARKS",
@@ -325,13 +343,14 @@ C02.beats = {
 				"full",
 				0,
 				400,
-				0.35,
+				0.5,
 				{ HI, BASE, SHADOW },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 12,
-					lifetime = 0.2,
+					count = 1,
+					rate = 5,
+					lifetime = 0.4,
 					locked_to_part = true,
 					emit_dir = "Back",
 					speed_range = { 1, 3 },
@@ -343,9 +362,9 @@ C02.beats = {
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 6, { 5, 8 }, 0.18),
-		heavy = hit("_heavy", 450, 1.4, 8, { 3, 5 }, 0.22),
-		boss = hit("_boss", 500, 1.9, 10, { 3, 5 }, 0.26),
+		normal = hit("", 400, 1, 4, { 5, 8 }, 0.18),
+		heavy = hit("_heavy", 450, 1.4, 4, { 3, 5 }, 0.18),
+		boss = hit("_boss", 500, 1.9, 4, { 3, 5 }, 0.18),
 	},
 	ability = {
 		{
@@ -438,7 +457,7 @@ C02.beats = {
 					curves = curves("backOut", "snap"),
 					colors = { HI, SHADOW },
 					size_studs = { 2.4, 1.0, 2.4 },
-					text = "+75", -- static; the server proc value is not wired
+					text = "+75", -- fallback only; the text layer reads ctx.badgeText first
 					count = 0,
 					anchor = "enemy",
 				},
@@ -474,13 +493,13 @@ C02.beats = {
 					role = "DECAL",
 					kind = "decal",
 					tier = "low",
-					texture = "FxTex_Crack",
+					texture = "FxTex_C02_Scratches2",
 					start_ms = 0,
 					dur_ms = 550,
 					curves = curves("outCubic", "snap"),
 					alpha_keys = { { 0, 0.4 }, { 0.4, 0 }, { 1, 0.3 } },
 					colors = { SHADOW },
-					size_studs = { 9, 1, 9 }, -- Crack fills ~40% of its square: ~3.6 studs of scratches
+					size_studs = { 4, 1, 4 }, -- gpt2: Scratches2 sprite fills its square
 					count = 0,
 					anchor = "ground",
 				},
@@ -496,8 +515,8 @@ C02.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 4,
-						lifetime = 0.45,
+						count = 2,
+						lifetime = 0.8,
 						speed = 1.2,
 						spread = 90,
 						rot = { 12, 70 },
@@ -549,8 +568,8 @@ C02.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed = 6,
 					spread = 180,
 					rot = { 11, 70 },

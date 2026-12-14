@@ -6,7 +6,7 @@ Dice Defenders is a Roblox dice-merging lane defense written in Luau. Enemies wa
 
 - **Solo:** one player, one lane. Clearing wave 10 counts as a Trial clear; the run goes on.
 - **Co-op:** two players share wave progress and lives. Each has their own board, deck, MP and Power Up tiers. Two mirrored lanes join before the exit.
-- **Duel (1v1, ranked):** each player has their own lane and lives. Each wave ends with a boss per lane, and the match ends at 0 lives or a surrender. Players are matched by rank, or get a bot after 12 s, and earn Dice Rating (DR).
+- **Duel (1v1, ranked):** each player has their own lane and lives. Each wave ends with a boss per lane, and the match ends at 0 lives or a surrender. Players are matched by rank, or get a bot after 6 s, and earn Dice Rating (DR).
 
 ## How a match works
 
@@ -31,7 +31,6 @@ Dice Defenders is a Roblox dice-merging lane defense written in Luau. Enemies wa
 - `src/shared/` (`ReplicatedStorage.Shared`): code used by client and server: `Bosses`, `Display`, `Layout`, `SettingsDefs`, `Core/` (loader, signal) and `Net/Remotes`.
 - `src/client/` (`StarterPlayerScripts.Client`): `Controllers/` for the HUD, lobby menus, board and enemy views, effects and dice visuals, plus the client entry point.
 - `tests/luau/`: headless specs for the game logic. Run `python tests/luau/run.py`; it needs the `luau` CLI on your PATH.
-- `tools/`: the balance simulator (`python tools/balance_sim.py [seeds]`, needs the `luau` CLI) and Python scripts that slice UI sheets, build asset data and generate boss animation data.
 - `docs/`: design documents (below). `docs/_archive/` holds superseded ones.
 - `default.project.json`: the Rojo project that maps `src` into Roblox Studio.
 - `Assets/`: art, models, audio and references. It is gitignored and exists only on the owner's machine, so a fresh clone does not have it.

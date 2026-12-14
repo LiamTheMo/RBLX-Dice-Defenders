@@ -45,6 +45,7 @@ function Shop.new(parent, deps)
 		name = "Shop",
 		free = true,
 		banner = { text = "SHOP" },
+		rainbow = true,
 	})
 	local view = View.new(shell.Slots.Content)
 
@@ -69,18 +70,17 @@ function Shop.new(parent, deps)
 			return
 		end
 		local d = data()
-		if offerId == ShopLogic.VIP_ID then -- the VIP game pass: the server learns of the purchase from PromptGamePassPurchaseFinished
+		local passKey = ShopLogic.passKey(offerId)
+		if passKey then -- a game pass (VIP / Auto Roll): the server learns of the purchase from PromptGamePassPurchaseFinished
 			task.delay(PRESS_COOLDOWN, flight.finish)
-			local vip = d and d.Vip
-			if vip and vip.Offer then
+			local pass = d and d[passKey]
+			if pass and pass.Offer then
 				pcall(
 					MarketplaceService.PromptGamePassPurchase,
 					MarketplaceService,
 					Players.LocalPlayer,
-					vip.Offer.PassId
+					pass.Offer.PassId
 				)
-			else
-				deps.toast("Already owned")
 			end
 			return
 		end
@@ -89,7 +89,9 @@ function Shop.new(parent, deps)
 		if action == "Buy" then
 			task.spawn(function()
 				local ok, code = NetClient.Request("Buy", offerId)
-				deps.toast(if ok then `Bought {(offer :: any).Name}` else REPLIES[code] or tostring(code))
+				if not ok then -- a success shows in the balance and the flying icons: no "Bought" toast
+					deps.toast(REPLIES[code] or tostring(code))
+				end
 				task.delay(PRESS_COOLDOWN, flight.finish)
 			end)
 			return
@@ -101,7 +103,6 @@ function Shop.new(parent, deps)
 				deps.toast("Not available in your region")
 				return
 			end
-			NetClient.Report("ShopPrompted")
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt
 		else
 			deps.toast(arg)
@@ -138,7 +139,6 @@ function Shop.new(parent, deps)
 		end
 		render(false) -- the balances and offers as of now
 		shell:Open()
-		NetClient.Report("ShopOpened")
 		hud:SetBagMode(true, "Shop")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then

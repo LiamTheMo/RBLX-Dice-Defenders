@@ -33,8 +33,8 @@ test("summary: solo full data", function()
 	expectEq(v.ModeText, "SOLO", "pill")
 	expectEq(v.RunTime, "24:18", "run time")
 	expectEq(v.Kills, "1,285", "kills")
-	expectEq(v.Tiles[1].Text, "+1,450", "coins")
-	expectEq(v.Tiles[2].Text, "+75", "gems")
+	expectEq(v.Tiles[1].Text, "1,450", "coins")
+	expectEq(v.Tiles[2].Text, "75", "gems")
 	expectEq(v.Tiles[3].Kind, "Xp", "xp last")
 	expectEq(v.Level.Text, "5,070 / 6,000 XP", "xp text")
 	expectEq(v.OutcomeLine, nil, "lost has no line")
@@ -82,7 +82,7 @@ test("duel victory", function()
 	expectEq(v.Opponent.Winner, false, "opp not winner")
 	expectEq(v.Opponent.Silhouette, false, "has avatar")
 	expectEq(v.Opponent.DRText, "1,220 DR", "opp DR")
-	expectEq(v.Tiles[1].Text, "+850", "coins")
+	expectEq(v.Tiles[1].Text, "850", "coins")
 	expectEq(#v.Tiles, 1, "coins only when no gems or xp")
 	expectEq(v.Duel.DeltaText, "+28 DR", "delta")
 	expectEq(v.Duel.DeltaKind, "Gain", "gain")
@@ -143,12 +143,12 @@ test("tiles: order, duel gems and xp, drops, zero hidden", function()
 		table.insert(kinds, x.Kind)
 	end
 	expectEq(table.concat(kinds, ","), "Coins,Gems,Xp,Drop,Drop", "order, bad drops skipped")
-	expectEq(t[2].Text, "+35", "gems")
-	expectEq(t[3].Text, "+420", "xp")
+	expectEq(t[2].Text, "35", "gems")
+	expectEq(t[3].Text, "420", "xp")
 	expectEq(t[4].Name, "Ice Dice", "drop name")
 	expectEq(t[4].Rarity, "Rare", "rarity")
 	expectEq(t[4].ArtKey, "L05", "art key falls back to id")
-	expectEq(t[5].Text, "L09", "id as name")
+	expectEq(t[5].Text, "Nexus", "a known die id shows its display name")
 	snap.RewardGems, snap.Drops = 0, {}
 	expectEq(#ResultsLogic.view(snap).Tiles, 3, "a real zero gems shows, empty drops none")
 	snap.RewardGems = nil
@@ -205,7 +205,7 @@ test("summary: zero kills, zero rewards, a 0-second run still show", function()
 	expectEq(v.Kills, "0", "zero kills")
 	expectEq(v.RunTime, "0:05", "run time")
 	expectEq(#v.Tiles, 3, "coins, gems, xp at 0")
-	expectEq(v.Tiles[1].Text, "+0", "zero coins")
+	expectEq(v.Tiles[1].Text, "0", "zero coins")
 	expectEq(ResultsLogic.view({ Phase = "Ended", Result = "Lost", Wave = 1, DurationSec = 0 }).RunTime, "0:00", "0 s")
 end)
 
@@ -257,4 +257,26 @@ test("restore: Restore DR button decision", function()
 	expectEq(ResultsLogic.restore(solo, meta, cat), nil, "solo")
 	expectEq(ResultsLogic.restore({ Phase = "Ended", Mode = "Coop" }, meta, cat), nil, "coop")
 	expectEq(ResultsLogic.view(solo, meta, nil, cat).Restore, nil, "summary view")
+end)
+
+test("double: Double Rewards button decision (Solo / Co-op only, needs Meta.DoubleRun and the product)", function()
+	local cat = { Shop = { Offers = { { Id = "DoubleRewards", Price = 49, ProductId = 123, Available = true } } } }
+	local solo = { Phase = "Ended", Mode = "Solo", Result = "Lost" }
+	local d = ResultsLogic.double(solo, { DoubleRun = true }, cat)
+	expect(d ~= nil and d.Text == "DOUBLE REWARDS" and d.Price == 49 and d.ProductId == 123, "solo")
+	expect(ResultsLogic.double({ Phase = "Ended", Mode = "Coop" }, { DoubleRun = true }, cat) ~= nil, "coop")
+	expectEq(ResultsLogic.view(solo, { DoubleRun = true }, nil, cat).Restore.Text, "DOUBLE REWARDS", "the view carries it")
+	expectEq(ResultsLogic.double(solo, { DoubleRun = false }, cat), nil, "nothing to double")
+	expectEq(ResultsLogic.double(solo, nil, cat), nil, "no meta")
+	expectEq(ResultsLogic.double(solo, { DoubleRun = true }, nil), nil, "no catalog")
+	expectEq(
+		ResultsLogic.double({ Phase = "Ended", DuelResult = { Outcome = "Loss" } }, { DoubleRun = true }, cat),
+		nil,
+		"never in a 1v1"
+	)
+	expectEq(
+		ResultsLogic.double(solo, { DoubleRun = true }, { Shop = { Offers = { { Id = "DoubleRewards", Price = 49 } } } }),
+		nil,
+		"no ProductId"
+	)
 end)

@@ -87,20 +87,49 @@ function Formulas.RewardGems(waves: number): number
 	return sum
 end
 
--- Duel XP and Gems for `waves` cleared (Balance.DuelReward): winner full, loser reduced, bot match scaled; floored.
-function Formulas.DuelReward(waves: number, won: boolean, vsBot: boolean): (number, number)
+-- Gems with a gem bonus (whole percent, e.g. 25 for +25%) added on, rounded UP. Integer maths: 100 gems at +10% is exactly 110.
+function Formulas.BonusGems(gems: number, bonusPct: number): number
+	return math.ceil(gems * (100 + bonusPct) / 100)
+end
+
+-- Duel Xp, Gems and Gold: one roll in the winner's or loser's range per player (Balance.DuelReward), from the caller's seeded
+-- `rng`. A bot match scales Xp and Gems by BotFactor (floored); the Gold is returned whole (the caller scales it).
+function Formulas.DuelReward(won: boolean, vsBot: boolean, rng): (number, number, number)
 	local cfg = Balance.DuelReward
-	local w = math.min(waves, cfg.MaxWaves)
+	local r = if won then cfg.Win else cfg.Loss
 	local scale = if vsBot then cfg.BotFactor else 1
-	local xp = math.floor(Formulas.RewardXp(w) * (if won then 1 else cfg.LossXpFactor) * scale)
-	local gems = math.floor(Formulas.RewardGems(w) * (if won then 1 else cfg.LossGemFactor) * scale)
-	return xp, gems
+	local xp = math.floor(rng:NextInteger(r.Xp[1], r.Xp[2]) * scale)
+	local gems = math.floor(rng:NextInteger(r.Gems[1], r.Gems[2]) * scale)
+	return xp, gems, rng:NextInteger(r.Gold[1], r.Gold[2])
 end
 
 -- Seconds between attacks: each pip is its own shooter (rate x PipRate[pip]); `aura` is the attack-speed
 -- bonus (a fraction) the die receives from adjacent aura dice.
 function Formulas.Period(typeId: string, pip: number, aura: number?): number
 	return 1 / (Dice.Types[typeId].rate * Balance.PipRate[pip] * (1 + (aura or 0)))
+end
+
+-- Level-1 damage per second of one pip of `typeId` (base x shots x rate): the figure Config/Dice quotes per rarity.
+function Formulas.DiePower(typeId: string): number
+	local die = Dice.Types[typeId]
+	return die.base * (die.shots or 1) * die.rate
+end
+
+-- Mean DiePower of a deck.
+function Formulas.DeckPower(deck: { string }): number
+	local sum = 0
+	for _, id in deck do
+		sum += Formulas.DiePower(id)
+	end
+	return sum / math.max(1, #deck)
+end
+
+-- Duel strength ratio shared by both lanes (docs/DICE_RATING.md): both decks' mean power over Balance.Duel.PowerRef, at least 1 and
+-- at most PowerCap. The boss and the regular mobs raise it to their own exponent.
+function Formulas.DuelPower(deckA: { string }, deckB: { string }): number
+	local cfg = Balance.Duel
+	local mean = (Formulas.DeckPower(deckA) + Formulas.DeckPower(deckB)) / 2
+	return math.clamp(mean / cfg.PowerRef, 1, cfg.PowerCap)
 end
 
 -- Damage multiplier of Power Up tier 1..Balance.PowerUp.Max.

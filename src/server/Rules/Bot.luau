@@ -39,21 +39,14 @@ end
 local function buildDeck(rankIndex: number, rng): { string }
 	local s = settings(rankIndex)
 	local deck = {}
-	local commons, rares, epics = idsOf("Common"), idsOf("Rare"), idsOf("Epic")
-	if s.Commons then
-		deck = take(rng, commons, s.Commons)
-	elseif s.RareMin then
-		local nRare = rng:NextInteger(s.RareMin, s.RareMax)
-		deck = take(rng, rares, nRare)
-		for _, id in take(rng, commons, Deck.SIZE - nRare) do
+	for _, part in s.Mix do
+		local n = math.min(rng:NextInteger(part.Min, part.Max), Deck.SIZE - #deck)
+		for _, id in take(rng, idsOf(part.Rarity), n) do
 			table.insert(deck, id)
 		end
-	else
-		local nEpic = rng:NextInteger(s.EpicMin, s.EpicMax)
-		deck = take(rng, rares, Deck.SIZE - nEpic)
-		for _, id in take(rng, epics, nEpic) do
-			table.insert(deck, id)
-		end
+	end
+	for _, id in take(rng, idsOf(s.Fill), Deck.SIZE - #deck) do
+		table.insert(deck, id)
 	end
 	-- Shuffle the order (Fisher-Yates).
 	for i = #deck, 2, -1 do
@@ -64,14 +57,15 @@ local function buildDeck(rankIndex: number, rng): { string }
 end
 
 -- {Name, DR, RankIndex, Deck}: a display name, a DR inside the rank's range and a recipe deck.
-function Bot.Make(rankIndex: number, rng)
+-- `starter` (a player's first Duel): the rank's lowest DR and a deck of five Commons, whatever the recipe says.
+function Bot.Make(rankIndex: number, rng, starter: boolean?)
 	local rank = math.clamp(rankIndex, 1, #Bots.Ranks)
 	local s = settings(rank)
 	return {
 		Name = Bots.Names[rng:NextInteger(1, #Bots.Names)],
-		DR = rng:NextInteger(s.DR.Min, s.DR.Max),
+		DR = if starter then s.DR.Min else rng:NextInteger(s.DR.Min, s.DR.Max),
 		RankIndex = rank,
-		Deck = buildDeck(rank, rng),
+		Deck = if starter then take(rng, idsOf("Common"), Deck.SIZE) else buildDeck(rank, rng),
 	}
 end
 
@@ -156,6 +150,18 @@ function Bot.Step(bot, state, seatIndex: number, now: number, match: any?)
 		return performed
 	end
 	local M = match or Match
+	-- Summons are spammed at their own pace (Bots.SummonsPerSecond), apart from the reaction delay that paces merges and Power Ups.
+	local first = M.Seat(state, seatIndex)
+	if
+		now >= (bot.summonAt or 0)
+		and #Board.EmptyCells(first.board) > 0
+		and first.mp >= Formulas.SummonCost(first.summons)
+		and M.TrySummon(state, seatIndex)
+	then
+		bot.summonAt = now + 1 / Bots.SummonsPerSecond
+		table.insert(performed, { Kind = "Summon" })
+		return performed
+	end
 	if bot.nextAt == nil then
 		bot.nextAt = now + delay(bot)
 	end

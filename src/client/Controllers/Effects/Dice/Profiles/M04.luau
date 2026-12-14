@@ -105,6 +105,17 @@ local function ring(id: string, tier: string, at: number, dur: number, s: number
 	})
 end
 
+-- Hit ring: opaque-start camera-facing Shockwave emitter (the ground decal never showed on the board camera).
+local function hring(id: string, tier: string, at: number, dur: number, s: number, col: string)
+	return em(id, "RING", "Shockwave", tier, at, dur, s, { col, col, col }, "outCubic", "linearOut", {
+		count = 1,
+		lifetime = dur / 1000,
+		size_keys = { { 0, 0.4 }, { 1, s } },
+		alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } },
+		att_offset = { 0, 0.6, 0 },
+	})
+end
+
 local function light(
 	id: string,
 	tier: string,
@@ -156,7 +167,7 @@ end
 local function flash(id: string, at: number, dur: number, s: number, colors: { string }?)
 	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, colors or { MP, M }, "easeOut", "decay", {
 		count = 1,
-		lifetime = 0.12,
+		lifetime = math.max(0.12, dur / 1000),
 		size_start = 0.5 * s,
 		alpha_keys = SOFT(0.35, 0.5, 1),
 		neon = true,
@@ -213,6 +224,16 @@ local function card(
 	return em(id, "CORE", "square", tier, at, dur, s, colors, "snap", "linearOut", t)
 end
 
+-- Batch-7 sprite on a card()/em() layer: a painted luma burst/fan, upright and untilted (no square-at-45 rotation or squash), additive.
+local function sprite(l: { [string]: any }, tex: string): { [string]: any }
+	l.texture = "FxTex_" .. tex
+	l.squash = 0
+	l.squash_keys = nil
+	l.rot = { 0, 0 }
+	l.neon = true
+	return l
+end
+
 local function glints(
 	id: string,
 	tier: string,
@@ -247,18 +268,20 @@ local function hit(variant: string): { [string]: any }
 	local sfx = if variant == "normal" then "" else "_" .. variant
 	local k = if variant == "normal" then 1 elseif variant == "heavy" then 1.4 else 1.9
 	local dur = if variant == "normal" then 450 elseif variant == "heavy" then 500 else 650
-	local n = if variant == "normal" then 4 elseif variant == "heavy" then 3 else 8 -- diamonds per colour
+	local n = if variant == "normal" then 2 elseif variant == "heavy" then 2 else 4 -- diamonds per colour
 	local speed = if variant == "normal" then { 10, 18 } elseif variant == "heavy" then { 8, 13 } else { 6, 10 }
 	local cs = if variant == "normal" then 1.2 elseif variant == "heavy" then 1.5 else 2.2 -- core diamond size
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 90, 2.4 * k ^ 0.75),
-		card("hit_core" .. sfx, "low", 0, 160, cs, { TP, T, TD }, { { 0, 0 }, { 1, 0 } }, {
-			count = 1,
-			lifetime = 0.16,
-			rot = { 42, 48 },
-			size_keys = { { 0, 0.5 * cs }, { 0.45, cs }, { 1, 0.7 * cs } },
-			alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
-		}),
+		flash("hit_flash" .. sfx, 0, 140, 2.4 * k ^ 0.75),
+		sprite(
+			card("hit_core" .. sfx, "low", 0, 160, cs, { TP, T, TD }, { { 0, 0 }, { 1, 0 } }, {
+				count = 1,
+				lifetime = 0.16,
+				size_keys = { { 0, 1.2 * cs }, { 0.45, 2.2 * cs }, { 1, 2.6 * cs } },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+			}),
+			"M04_DiamondBurst2"
+		),
 		glow(
 			"hit_glow" .. sfx,
 			"full",
@@ -282,29 +305,12 @@ local function hit(variant: string): { [string]: any }
 		}),
 	}
 	if variant == "normal" then
-		table.insert(
-			layers,
-			em("hit_smoke", "SMOKE-DUST", "Smoke2", "full", 40, 300, 1.0, SMOKE, "outCubic", "linearOut", {
-				count = 2,
-				lifetime = 0.3,
-				speed_range = { 0.3, 1.2 },
-				spread = 180,
-				size_keys = { { 0, 0.7 }, { 1, 1.0 } },
-				alpha_keys = { { 0, 0.5 }, { 0.6, 0.65 }, { 1, 1 } },
-				neon = false,
-			})
-		)
-		table.insert(layers, ring("hit_ring_m", "full", 40, 300, 3.4, M))
+		table.insert(layers, hring("hit_ring_m", "full", 40, 300, 3.4, M))
 	elseif variant == "heavy" then
-		table.insert(
-			layers,
-			glints("hit_glints_heavy", "full", 20, 350, 5, 1.0, { 4, 10 }, 0.35, GOLD, { neon = true })
-		)
-		table.insert(layers, ring("hit_ring_m_heavy", "full", 40, 330, 5.0, M))
+		table.insert(layers, hring("hit_ring_m_heavy", "full", 40, 330, 5.0, M))
 		table.insert(layers, ring("hit_ring_t_heavy", "full", 80, 330, 3.8, T))
 	else
-		table.insert(layers, glints("hit_glints_boss", "full", 20, 450, 8, 1.2, { 3, 9 }, 0.45, GOLD, { neon = true }))
-		table.insert(layers, ring("hit_ring_m_boss", "full", 40, 350, 3.6, M))
+		table.insert(layers, hring("hit_ring_m_boss", "full", 40, 350, 3.6, M))
 		table.insert(layers, ring("hit_ring_t_boss", "full", 100, 450, 4.8, T)) -- second step +60 ms
 	end
 	return { dur_ms = dur, layers = layers }
@@ -316,13 +322,13 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 	local fall = { 0, -50, 0 }
 	local src = { 0, 5, 0 }
 	local flip = {
-		{ { 0, 0 }, { 0.25, 0.9 }, { 0.5, 0 }, { 0.75, 0.9 }, { 1, 0 } },
-		{ { 0, 0.9 }, { 0.25, 0 }, { 0.5, 0.9 }, { 0.75, 0 }, { 1, 0.9 } },
+		{ { 0, 0 }, { 0.25, 0.65 }, { 0.5, 0 }, { 0.75, 0.65 }, { 1, 0 } },
+		{ { 0, 0.65 }, { 0.25, 0 }, { 0.5, 0.65 }, { 0.75, 0 }, { 1, 0.65 } },
 	}
 	return {
 		-- one constant card size from drop to landing (no pop); rate 10 so the first card is out by 100 ms
 		card(pre .. "_card_m", "low", 0, 500, 1.2, RAMP_M, flip[1], {
-			rate = 10,
+			rate = 6,
 			lifetime = 0.45,
 			att_offset = src,
 			speed = 0.01,
@@ -331,7 +337,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			size_keys = { { 0, 1.2 }, { 1, 1.2 } },
 		}),
 		card(pre .. "_card_t", "full", 0, 500, 1.2, RAMP_T, flip[2], {
-			rate = 10,
+			rate = 6,
 			lifetime = 0.45,
 			att_offset = src,
 			speed = 0.01,
@@ -340,7 +346,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			size_keys = { { 0, 1.2 }, { 1, 1.2 } },
 		}),
 		em(pre .. "_trail", "GLOW", "SoftGlow", "low", 0, 500, 1.4, trailC, "linearOut", "linearOut", {
-			rate = 30,
+			rate = 14,
 			lifetime = 0.35,
 			att_offset = src,
 			speed = 0.01,
@@ -363,7 +369,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 			"linearOut",
 			if up
 				then {
-					rate = 6,
+					rate = 3,
 					lifetime = 0.25,
 					att_offset = { 0, 2.0, 0 },
 					emit_dir = "Top",
@@ -374,7 +380,7 @@ local function cardRun(pre: string, up: boolean, trailC: { string }, arrowC: { s
 					alpha_keys = { { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } },
 				}
 				else {
-					rate = 6,
+					rate = 3,
 					lifetime = 0.25,
 					att_offset = src,
 					emit_dir = "Bottom",
@@ -414,8 +420,8 @@ local function flip(pre: string, up: boolean)
 			}
 		),
 		em(pre .. "_scramble", "SPARKS", "SoftGlow", "low", 50, 250, 0.9, scrC, "snap", "linearOut", {
-			rate = 16,
-			lifetime = 0.07,
+			rate = 8,
+			lifetime = 0.14,
 			att_offset = { 0, 2.2, 0 },
 			speed = 0.01,
 			spread = 0,
@@ -429,35 +435,46 @@ local function flip(pre: string, up: boolean)
 	if up then
 		table.insert(
 			layers,
-			glints(pre .. "_sparkle", "full", 100, 600, 11, 0.9, { 5, 11 }, 0.65, { TP, T, M }, {
-				emit_dir = "Top",
-				spread = 70,
-				accel = { 0, 4, 0 },
-			})
+			sprite(
+				glints(pre .. "_sparkle", "full", 100, 600, 3, 1.8, { 3, 7 }, 0.65, { TP, T, M }, {
+					emit_dir = "Top",
+					spread = 70,
+					accel = { 0, 4, 0 },
+					rot_speed = { -60, 60 },
+				}),
+				"M04_DiamondBurst2"
+			)
 		)
 		table.insert(
 			layers,
 			dia(pre .. "_dia", "SPARKS", "full", 100, 500, 0.6, { T, M, MD }, {
-				count = 6,
-				lifetime = 0.55,
+				count = 3,
+				lifetime = 0.7,
 				speed_range = { 4, 9 },
 				emit_dir = "Top",
 				spread = 60,
 				accel = { 0, 4, 0 },
 			})
 		)
+		-- sheet bell glyph at 300 ms: a flared gold cone (square, taller than wide) over a clapper dot
 		table.insert(
 			layers,
-			glints(pre .. "_bell", "full", 300, 300, 1, 1.8, { 0.01, 0.01 }, 0.3, GOLD, {
-				att_offset = { 0, 2.6, 0 },
+			em(pre .. "_bell", "CORE", "square", "full", 300, 300, 1.1, GOLD, "backOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 2.7, 0 },
+				speed = 0.01,
 				spread = 0,
-				size_keys = { { 0, 0.5 }, { 0.4, 1.8 }, { 1, 0.2 } },
-				neon = true,
+				rot = { -3, 3 },
+				squash = -0.3,
+				size_keys = { { 0, 0.5 }, { 0.4, 1.1 }, { 1, 0.9 } },
+				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+				neon = false,
 			})
 		)
 		table.insert(layers, light(pre .. "_light", "full", 0, 700, 5, 2, "pulse", T))
 	else
-		for _, c in { { "_down_m", RAMP_M, 8 }, { "_down_t", RAMP_T, 8 } } do
+		for _, c in { { "_down_m", RAMP_M, 4 }, { "_down_t", RAMP_T, 4 } } do
 			table.insert(
 				layers,
 				dia(pre .. (c[1] :: string), "SPARKS", "full", 100, 500, 0.8, c[2] :: { string }, {
@@ -488,7 +505,7 @@ end
 
 -- Wind-up on the merged die: diamonds sucked inward, a growing glow, a light ramp.
 local function tele(pre: string, up: boolean)
-	local a = if up then { 16, 10 } else { 12, 12 }
+	local a = if up then { 8, 5 } else { 6, 6 }
 	return {
 		name = pre,
 		dur_ms = 300,
@@ -555,6 +572,19 @@ local function tele(pre: string, up: boolean)
 				{ att_offset = { 0, 0.8, 0 } }
 			),
 			light(pre .. "_light", "full", 0, 300, 7, 3, "easeIn", if up then T else M),
+			-- card fan opens upward from a pivot at the die (sprite pivot is its bottom edge)
+			sprite(
+				em(pre .. "_fan", "CORE", "square", "full", 0, 300, 3.2, { TP, TP, T }, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.3,
+					att_offset = { 0, 1.9, 0 },
+					speed = 0.01,
+					spread = 0,
+					size_keys = { { 0, 1.2 }, { 0.6, 3.2 }, { 1, 3.4 } },
+					alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
+				}),
+				"M04_CardFan2"
+			),
 		},
 	}
 end
@@ -567,21 +597,21 @@ local function mark(pre: string, up: boolean)
 		dur_ms = 300,
 		layers = {
 			em(pre .. "_shiver", "GLOW", "SoftGlow", "low", 0, 300, 2.6, { TP, T, TD }, "outCubic", "linearOut", {
-				rate = 60,
-				lifetime = 0.2,
+				rate = 10,
+				lifetime = 0.3,
 				size_start = 1.4,
 				att_offset = { 0, 0.8, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = true,
 			}),
 			dia(pre .. "_jitter", "SPARKS", "full", 0, 300, 0.8, RAMP_T, {
-				rate = if up then 30 else 50,
-				lifetime = 0.2,
+				rate = if up then 10 else 15,
+				lifetime = 0.3,
 				speed_range = { 0.3, 0.8 },
 				att_offset = { 0, 1.0, 0 },
 			}),
 			dia(pre .. "_burst", "SPARKS", "full", 100, 200, 0.7, DEAL, {
-				count = 3,
+				count = 2,
 				lifetime = 0.2,
 				speed_range = { 1, 3 },
 				att_offset = { 0, 1.0, 0 },
@@ -599,8 +629,8 @@ local function afterglow(pre: string, name: string, up: boolean)
 		loop = true,
 		layers = {
 			em(pre .. "_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.8, body, "easeOut", "snap", {
-				rate = 12, -- rate*lifetime >= 3 (R19) and overlapping, so the wrap never shows an empty frame
-				lifetime = 1.0,
+				rate = 1.5, -- rate*lifetime >= 3 (R19) and overlapping, so the wrap never shows an empty frame
+				lifetime = 2.0,
 				size_start = 1.6,
 				att_offset = { 0, 1.0, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -618,8 +648,8 @@ local function afterglow(pre: string, name: string, up: boolean)
 				"snap",
 				"linearOut",
 				{
-					rate = 20,
-					lifetime = 0.3,
+					rate = 3,
+					lifetime = 1.0,
 					att_offset = { 0.4, 2.1, 0.3 },
 					speed_range = { 0.2, 0.6 },
 					spread = 180,
@@ -639,11 +669,11 @@ local function afterglow(pre: string, name: string, up: boolean)
 				"linearOut",
 				"linearOut",
 				{
-					rate = 6,
+					rate = 3,
 					lifetime = 1.0,
 					att_offset = { 0, if up then 1.8 else 3.0, 0 },
 					emit_dir = if up then "Top" else "Bottom",
-					speed_range = { 1.2, 2.0 },
+					speed_range = { 0.6, 1.0 },
 					spread = 0,
 					squash = -0.8,
 					orient = "VelocityParallel",
@@ -715,49 +745,51 @@ M04.beats = {
 		layers = {
 			light("idle_light", "full", 0, 3000, 5, 0.4, "pulse", M),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 3000, 2.2, BREATH, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2.0,
 				size_start = 1.6,
 				alpha_keys = { { 0, 0.8 }, { 0.4, 0.6 }, { 1, 1 } },
 				neon = false,
 			}),
 			dia("idle_dia_m", "SPARKS", "low", 0, 3000, 0.45, { M, M, MD }, {
-				rate = 2,
+				rate = 1.5,
 				lifetime = 2.0,
 				speed_range = { 0.5, 1.0 },
 				att_offset = { 0, 0.4, 0 },
-				rot_speed = { -40, 40 },
+				rot_speed = { -15, 15 },
 				size_keys = { { 0, 0.38 }, { 0.5, 0.45 }, { 1, 0.3 } },
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
 			dia("idle_dia_t", "SPARKS", "full", 0, 3000, 0.38, { T, T, TD }, {
-				rate = 2,
+				rate = 1.5,
 				lifetime = 2.0,
 				speed_range = { 0.4, 0.9 },
 				att_offset = { 0, 0.4, 0 },
-				rot_speed = { -30, 50 },
+				rot_speed = { -15, 20 },
 				size_keys = { { 0, 0.3 }, { 0.5, 0.38 }, { 1, 0.26 } },
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
 			em("idle_flicker", "SPARKS", "square", "full", 0, 3000, 0.5, { MP, M, M }, "snap", "linearOut", {
-				rate = 4,
-				lifetime = 0.2,
+				rate = 2,
+				lifetime = 1.5,
 				att_offset = { 0.5, 2.1, 0.4 },
 				speed_range = { 0.2, 0.6 },
 				spread = 180,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
-			glints("idle_bell_a", "full", 0, 3000, 0, 0.9, { 0.01, 0.01 }, 0.5, GOLD, {
-				rate = 3,
+			glints("idle_bell_a", "full", 0, 3000, 0, 0.9, { 0.01, 0.01 }, 2.0, GOLD, {
+				rate = 1.5,
 				spread = 0,
+				rot_speed = { 0, 0 },
 				att_offset = { -1.8, 2.0, -1.8 },
 				size_keys = { { 0, 0.3 }, { 0.5, 0.9 }, { 1, 0.3 } },
 				neon = true,
 			}),
-			glints("idle_bell_b", "full", 0, 3000, 0, 0.8, { 0.01, 0.01 }, 0.5, GOLD, {
-				rate = 3,
+			glints("idle_bell_b", "full", 0, 3000, 0, 0.8, { 0.01, 0.01 }, 2.0, GOLD, {
+				rate = 1.5,
 				spread = 0,
+				rot_speed = { 0, 0 },
 				att_offset = { 1.8, 2.0, 1.8 },
 				rot = { 14, 46 },
 				size_keys = { { 0, 0.3 }, { 0.5, 0.8 }, { 1, 0.3 } },
@@ -807,49 +839,72 @@ M04.beats = {
 	flight = {
 		dur_ms = 420,
 		layers = {
-			-- ONE card: edge-on at 75 / 225 ms and the colour swaps exactly there (magenta -> teal -> magenta), so the flip reads
-			card("flight_card_m", "low", 120, 300, 1.5, RAMP_M, {
-				{ 0, 0 },
-				{ 0.25, 0.95 },
-				{ 0.5, 0 },
-				{ 0.75, 0.95 },
-				{ 1, 0 },
+			-- ONE playing card (~2:3, squash 0.33 at rest), the dominant layer: the old card used the default emit dir (Top = world up), so
+			-- VelocityParallel stood it upright, and an additive glow (rate 20 x 2.2 studs) piled to near-white over it. Now it emits Front at
+			-- speed 1 (locked to the carrier): VelocityParallel lays its long side along the flight, tip first; colour swaps pink <-> teal at
+			-- the edge-on points (squash 0.95); glow and trail sit behind it, faint and short.
+			-- v3: the squash sweep made the card spin about the flight axis (tall <-> wide frames), so it is now a CONSTANT squash -0.2
+			-- (long side along the flight, ~3:2 along x across) and only the colour alternates pink / teal / pink.
+			card("flight_card_m", "low", 120, 300, 1.0, RAMP_M, {
+				{ 0, -0.2 },
+				{ 1, -0.2 },
 			}, {
 				count = 1,
-				lifetime = 0.3,
+				lifetime = 0.3, -- the colour keys span the life: pink -> teal -> pink inside the 0.3 s flight
+				rot = { 0, 0 },
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Front",
+				speed = 1,
+				spread = 0,
 				locked_to_part = true,
-				size_keys = { { 0, 1.5 }, { 1, 1.5 } },
-				alpha_keys = { { 0, 0.05 }, { 0.85, 0.1 }, { 1, 1 } },
-				color_keys = { { 0, M }, { 0.24, M }, { 0.26, T }, { 0.74, T }, { 0.76, M }, { 1, MD } },
+				z_offset = 1,
+				size_keys = { { 0, 1.0 }, { 1, 1.0 } },
+				alpha_keys = { { 0, 0 }, { 0.85, 0 }, { 1, 1 } },
+				color_keys = { { 0, M }, { 0.32, M }, { 0.34, T }, { 0.66, T }, { 0.68, M }, { 1, M } },
 			}),
-			-- gold glint rim (Sparkle4, not additive, so it stays gold instead of olive over teal)
-			em("flight_edge", "CORE", "Sparkle4", "full", 120, 300, 1.9, { G, G, GD }, "linearOut", "linearOut", {
+			-- faint saturated halo behind the card (never white: pink / teal, high transparency, pushed back)
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 120, 300, 1.6, { M, T, M }, "linearOut", "linear", {
 				count = 1,
-				lifetime = 0.3,
-				locked_to_part = true,
-				rot = { 8, 52 },
-				rot_speed = { 90, 180 },
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 120, 300, 2.8, MIX, "linearOut", "linear", {
-				rate = 14,
+				rate = 10,
 				lifetime = 0.25,
 				size_start = 1.2,
 				locked_to_part = true,
-				alpha_keys = SOFT(0.5, 0.65, 1),
+				z_offset = -1,
+				alpha_keys = SOFT(0.7, 0.8, 1),
+				color_keys = { { 0, M }, { 0.24, M }, { 0.26, T }, { 0.74, T }, { 0.76, M }, { 1, MD } },
 				neon = true,
 			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 120, 300, 2.6, MIX, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.35,
-				speed = { 1, 3 },
-				spread = 4,
-				squash = -0.8,
+			-- short faint streak tail (not a long bar: 0.9 studs behind, 0.2 s)
+			em("flight_trail", "SPARKS", "Streak", "low", 120, 300, 4.0, { M, T, TD }, "linearOut", "linearOut", {
+				rate = 20,
+				lifetime = 0.3,
+				speed_range = { 1, 2 },
+				spread = 3,
+				squash = -0.5,
 				orient = "VelocityParallel",
 				aim = true,
+				z_offset = 0,
+				-- trail rule: Front + z = size * (0.85 - 0.75 * squash), so the thick tail ends on the card rear
+				att_offset = { 0, 0, 4.9 },
+				emit_dir = "Front",
+				-- r13b: wider (x1.3 size) and more opaque so the trail reads attached to the card
+				alpha_keys = { { 0, 0 }, { 1, 1 } },
+				color_keys = { { 0, M }, { 0.35, T }, { 0.8, M }, { 1, MD } },
+			}),
+			-- dealt diamonds shed behind the card (sheet: dealt sparkles), gold like the deal layer
+			em("flight_deal", "SPARKS", "Sparkle4", "full", 120, 300, 0.5, GOLD, "linearOut", "linearOut", {
+				count = 6,
+				rate = 18,
+				lifetime = 0.12, -- r13b: short and slow, so the gold sparkle stays on the card instead of floating behind
+				speed_range = { 0.05, 0.2 },
+				spread = 4,
 				emit_dir = "Back",
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				att_offset = { 0, 0, 0.5 },
+				rot = { 8, 52 },
+				rot_speed = { -200, 200 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = false,
 			}),
 			light("flight_light", "full", 120, 300, 5, 1.0, "easeInOut", M),
 		},
@@ -903,27 +958,20 @@ M04.beats = {
 		dur_ms = 1500,
 		layers = {
 			flash("merge_snap", 300, 120, 3.4, FLASHC),
-			card("merge_fan_m", "low", 0, 350, 1.2, RAMP_M, { { 0, 0.3 }, { 1, 0.3 } }, {
-				count = 3,
-				lifetime = 0.35,
-				att_offset = { 0, 2.6, 0 },
-				speed = 0.01,
-				spread = 0,
-				rot = { -45, -8 },
-				size_keys = { { 0, 0.25 }, { 0.4, 1.2 }, { 1, 1.1 } },
-			}),
-			card("merge_fan_t", "full", 0, 350, 1.2, RAMP_T, { { 0, 0.3 }, { 1, 0.3 } }, {
-				count = 2,
-				lifetime = 0.35,
-				att_offset = { 0, 2.6, 0 },
-				speed = 0.01,
-				spread = 0,
-				rot = { 10, 46 },
-				size_keys = { { 0, 0.25 }, { 0.4, 1.2 }, { 1, 1.1 } },
-			}),
+			sprite(
+				card("merge_fan_m", "low", 0, 350, 1.2, { TP, TP, T }, { { 0, 0 }, { 1, 0 } }, {
+					count = 1,
+					lifetime = 0.35,
+					att_offset = { 0, 2.2, 0 },
+					speed = 0.01,
+					spread = 0,
+					size_keys = { { 0, 1.2 }, { 0.4, 3.4 }, { 1, 3.2 } },
+				}),
+				"M04_CardFan2"
+			),
 			dia("merge_conf_m", "SPARKS", "low", 300, 900, 0.5, RAMP_M, {
-				rate = 10,
-				lifetime = 0.7,
+				rate = 5,
+				lifetime = 0.9,
 				speed_range = { 6, 14 },
 				emit_dir = "Top",
 				spread = 70,
@@ -931,8 +979,8 @@ M04.beats = {
 				att_offset = { 0, 1.0, 0 },
 			}),
 			dia("merge_conf_t", "SPARKS", "full", 300, 900, 0.45, RAMP_T, {
-				rate = 10,
-				lifetime = 0.7,
+				rate = 5,
+				lifetime = 0.9,
 				speed_range = { 5, 12 },
 				emit_dir = "Top",
 				spread = 70,
@@ -953,14 +1001,17 @@ M04.beats = {
 	summon = {
 		dur_ms = 550,
 		layers = {
-			card("sum_card", "low", 0, 350, 1.2, { M, T, TD }, { { 0, 0.9 }, { 0.5, 0 }, { 1, 0.1 } }, {
-				count = 1,
-				lifetime = 0.35,
-				att_offset = { 0, 1.5, 0 },
-				size_keys = { { 0, 0.2 }, { 0.5, 1.2 }, { 1, 0.9 } },
-			}),
+			sprite(
+				card("sum_card", "low", 0, 350, 1.2, { TP, TP, T }, { { 0, 0 }, { 1, 0 } }, {
+					count = 1,
+					lifetime = 0.35,
+					att_offset = { 0, 1.5, 0 },
+					size_keys = { { 0, 0.8 }, { 0.5, 2.8 }, { 1, 2.4 } },
+				}),
+				"M04_CardFan2"
+			),
 			dia("sum_dia", "SPARKS", "low", 0, 400, 0.56, DEAL, {
-				count = 8,
+				count = 4,
 				lifetime = 0.4,
 				speed_range = { 4, 8 },
 				emit_dir = "Top",

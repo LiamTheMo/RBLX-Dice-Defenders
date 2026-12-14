@@ -216,7 +216,7 @@ local function setup(withWorld)
 				return "die" .. side .. ":" .. cell
 			end,
 			cellCf = function(side, cell, _, up)
-				return { side = side, cell = cell, up = up }
+				return { side = side, cell = cell, up = up, Position = { cell = cell, up = up } }
 			end,
 			atPart = function(part)
 				return { at = part.name }
@@ -491,7 +491,9 @@ test("board holds respect the dice cap and effects off / reduced motion reach th
 		entries[cell] = "L10"
 	end
 	Wiring.Board(1, board(entries), { arena = "Solo" })
-	expectEq(count("L10", "accent"), 14, "14 dice at most carry holds")
+	expectEq(count("L10", "accent"), 15, "all cells can request a hold")
+	Wiring.Board(2, board(entries), { arena = "Duel" })
+	expectEq(count("L10", "accent"), 30, "opposite seat has independent slots")
 	expectEq(find("L10", "accent").ctx.reducedMotion, true, "reduced motion passed to the profile")
 end)
 
@@ -682,6 +684,10 @@ test(
 		expectEq(count("S02", "telegraph"), 1, "telegraph one second before the strike")
 		Wiring.Record({ Type = "S02", Id = 0, Cell = 3, Seat = 1, Dm = 160, Ds = 2, Dp = 0.1 })
 		expectEq(find("S02", "proc").ctx.pct, 0.1, "server chunk fraction")
+		local tele, strike = find("S02", "telegraph").ctx.cf, find("S02", "proc").ctx.cf
+		expectEq(tele.cell, 3, "telegraph is centred on the activating die's cell, not the lane centre")
+		expectEq(tele.up, 0, "telegraph on the die's ground point")
+		expectEq(strike.cell, 3, "strike is centred on the activating die's cell")
 		expectEq(count("S02", "drain"), 2, "drain flash per victim")
 	end
 )
@@ -1113,7 +1119,14 @@ test("E01/E12/E13/L03 schema 2: detonation + fill + telegraph, tether beats, min
 	local saved = { E01 = profiles.E01, E12 = profiles.E12, E13 = profiles.E13, L03 = profiles.L03 }
 	profiles.E01 = profile({ schema = 2, beats = {} })
 	profiles.E12 = profile({ schema = 2, beats = {}, edges = edges, shouldPulse = profiles.E12.shouldPulse })
-	profiles.E13 = profile({ schema = 2, beats = {}, TELEGRAPH_MS = 500 })
+	profiles.E13 = profile({
+		schema = 2,
+		beats = {},
+		TELEGRAPH_MS = 500,
+		mpText = function(mp)
+			return ("+%d MP"):format(mp)
+		end,
+	})
 	profiles.L03 = profile({ schema = 2, beats = {} })
 	-- E01: Marker draws ability[1] scaled by the event radius; the Det record starts the fill, the next Det cancels it
 	local det = { Type = "E01", Id = 0, Cell = 3, Seat = 1, Det = { t = now, radius = 5 } }
@@ -1155,7 +1168,7 @@ test("E01/E12/E13/L03 schema 2: detonation + fill + telegraph, tether beats, min
 	setup()
 	Wiring.Record({ Type = "E13", Id = 0, Cell = 3, Seat = 1, Mp = 40, MintAt = now + 10 })
 	expectEq(countIdx("E13", "proc", 1), 1, "payout = ability[1]")
-	expectEq(find("E13", "proc").ctx.badgeText, "+40", "payout label from the server Mp")
+	expectEq(find("E13", "proc").ctx.badgeText, "+40 MP", "payout label from the server Mp")
 	expectEq(count("E13", "status"), 3, "stop, then start + held loop")
 	Wiring.Step(9.4)
 	expectEq(countIdx("E13", "proc", 2), 0, "no telegraph yet")
@@ -1207,7 +1220,11 @@ test("L04 / L05 / L06 schema 2: column, full board, gem count beats", function()
 	Wiring.Board(1, board(cells(false, { [1] = "L04", [6] = "C02", [11] = "C02" })), { arena = 1 })
 	expectEq(countIdx("L04", "proc", 1), 1, "column_activate")
 	local act = find("L04", "proc")
-	expect(act.ctx.from == "die1:11" and act.ctx.to == "die1:1" and act.ctx.cf.cell == 11, "beam = column ends")
+	expect(
+		act.ctx.from.cell == 11 and act.ctx.to.cell == 1 and act.ctx.cf.cell == 11,
+		"beam = column ends as points, not die parts"
+	)
+	expect(act.ctx.from.up == 4 + 1.8 and act.ctx.to.up == 4 + 1.8, "beam ends at cap height (1.8 above the top)")
 	expectEq(countIdx("L04", "proc", 3), 3, "column_held on each die")
 	Wiring.Step(0.5)
 	expectEq(countIdx("L04", "proc", 2), 3, "column_cell on each die, staggered")
@@ -1219,11 +1236,11 @@ test("L04 / L05 / L06 schema 2: column, full board, gem count beats", function()
 	Wiring.Board(1, board(cells("C02", { [8] = false })), { arena = 1 })
 	Wiring.Board(1, board(cells("C02", { [3] = "L05" })), { arena = 1 })
 	expectEq(countIdx("L05", "proc", 1), 1, "board_on at the completing cell")
-	expectEq(countIdx("L05", "proc", 3), 14, "board_held on up to MAX_BOARD_DICE dice")
+	expectEq(countIdx("L05", "proc", 3), 15, "board_held covers all 15 dice")
 	Wiring.Step(2)
 	expectEq(countIdx("L05", "proc", 2), 15, "board_cell on all 15 after dist / 12")
 	Wiring.Board(1, board(cells("C02", { [3] = "L05", [8] = false })), { arena = 1 })
-	expectEq(cancelled("L05.proc"), 14, "held cancelled")
+	expectEq(cancelled("L05.proc"), 15, "all held cues cancelled")
 	expectEq(countIdx("L05", "proc", 4), 14, "board_off on the remaining dice")
 	-- L06: gem count up / down by distinct types, set held at 5
 	setup()
@@ -1464,6 +1481,67 @@ test(
 		profiles.L11, profiles.S01, profiles.S02 = saved.L11, saved.S01, saved.S02
 	end
 )
+
+test("S01 lane burn: a segment whose Play returns nil (pool/budget full) is retried and still ignites", function()
+	setup()
+	local saved = profiles.S01
+	profiles.S01 = profile({ schema = 2, beats = {}, laneSegments = saved.laneSegments })
+	local refused = 0
+	Wiring.setHost({
+		Get = function(id)
+			return profiles[id]
+		end,
+		Play = function(id, phase, ctx)
+			table.insert(calls, { id = id, phase = phase, ctx = ctx })
+			if ctx.abilityIndex == 4 and refused < 62 then -- 60 more than the old 40-try (2 s) cap
+				refused += 1
+				return false, nil
+			end
+			return true, handle(id .. "." .. phase)
+		end,
+		Run = function()
+			return handle("run")
+		end,
+		Travel = function()
+			return handle("travel")
+		end,
+		Low = function()
+			return false
+		end,
+		Now = function()
+			return now
+		end,
+		Clock = function()
+			return clockNow
+		end,
+	})
+	Wiring.Board(1, board({ [3] = "S01" }), { arena = "Solo" })
+	Wiring.Record({ Type = "S01", Id = 0, Cell = 3, Seat = 1, Wf = { T = 101, Dur = 4, Pct = 0.05, Every = 12 } })
+	now = 101
+	Wiring.Step(1)
+	for _ = 1, 120 do
+		Wiring.Step(0.05)
+	end
+	expectEq(refused, 62, "62 plays were refused")
+	local lit = 0
+	for _, c in calls do
+		if c.id == "S01" and c.ctx.abilityIndex == 4 and c.ctx.cf ~= nil then
+			lit += 1
+		end
+	end
+	expectEq(lit, 3 + 62, "3 segments + 62 retries (never dropped, even past 2 s)")
+	local keys, distinct = {}, 0
+	for _, c in calls do
+		local dk = c.ctx.abilityIndex == 4 and c.ctx.dieKey
+		if dk and not keys[dk] then
+			keys[dk] = true
+			distinct += 1
+		end
+	end
+	expectEq(distinct, 3, "each lane segment has its own dieKey (own Dice scene-budget slot)")
+	profiles.S01 = saved
+	Wiring.Clear()
+end)
 
 test("batch 12: crit heavy hit, C11 splash victims, C10 / C02 badge values, C04 single fire, status on hit", function()
 	local function land(id, rec, kind)
@@ -1805,9 +1883,44 @@ test(
 			end
 		end
 		expect(settle ~= nil and settle.ctx.cf == "L", "settle at the die's top face")
+		fire("C09", { Wg = 6 })
+		expectEq(countIdx("C09", "ability", 3), 1, "bucket 6 settles with the Pips5 variant")
 		restore()
 	end
 )
+
+test("wiring 2: E02 merge beam, L02 telegraph + counter, L11 tag, L09 Brute share", function()
+	setup()
+	local restore = v2Stubs({ "E02", "L02", "L11", "L09" })
+	Wiring.Record({ Type = "E02", Id = 0, Cell = 3, Seat = 1, CopiedCell = 9 })
+	Wiring.Merge("E02", "cf", false, 4, "1:3")
+	local merge = find("E02", "merge")
+	expect(merge.ctx.from == "die1:9" and merge.ctx.to == "die1:3", "merge beam: copied-from die to the merged die")
+	Wiring.Merge("E02", "cf", false, 4, "1:5")
+	expectEq(calls[#calls].ctx.from, nil, "no copy source for another die: no beam")
+	Wiring.Record({ Type = "L02", Id = 0, Cell = 3, Seat = 1, TransformedCell = 4, Fp = 2, Fe = 4 })
+	expectEq(countIdx("L02", "ability", 2), 0, "no free die: no telegraph")
+	expectEq(find("L02", "ability").ctx.badgeText, "2/4", "pip counter")
+	Wiring.Record({ Type = "L02", Id = 0, Cell = 3, Seat = 1, TransformedCell = 4, FreeCell = 7, Fp = 0, Fe = 4 })
+	expectEq(countIdx("L02", "ability", 2), 1, "telegraph on the server's free cell")
+	expectEq(calls[#calls].ctx.cf.cell, 7, "at FreeCell")
+	Wiring.Record({ Type = "L11", Id = 0, Cell = 3, Seat = 1, Pt = 0.15 })
+	local tag = find("L11", "proc")
+	expect(tag.ctx.abilityIndex == 3 and tag.ctx.badgeText == "-15%", "powerup_tag with the discount")
+	enemy(1)
+	enemy(2, "Brute")
+	Wiring.Record(shotRec("L09", { Nx = { 1, 2 } }))
+	Wiring.Step(1)
+	local texts = {}
+	for _, c in calls do
+		if c.id == "L09" and c.phase == "status" and c.ctx.statusStage == "start" then
+			table.insert(texts, c.ctx.badgeText or "-")
+		end
+	end
+	table.sort(texts)
+	expectEq(table.concat(texts, ","), "-,7.5%", "Brute status carries the half share")
+	restore()
+end)
 
 test("batch 13: L08 heavy / boss impact and summon, M02 boost_up, L09 thin strands, L01 boss slow", function()
 	setup()

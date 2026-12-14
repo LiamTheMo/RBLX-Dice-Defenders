@@ -10,7 +10,6 @@
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
-local HudSprites = require(script.Parent.Parent.Sprites)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local QuestLogic = require(script.Parent.QuestLogic)
 local Kit = require(script.Parent.Kit)
@@ -18,6 +17,7 @@ local Q = require(script.Parent.QuestSprites)
 local Achievements = require(script.Parent.Tabs.Achievements)
 local Mastery = require(script.Parent.Tabs.Mastery)
 
+local RewardCell = require(script.Parent.Parent.RewardCell)
 local make = UiKit.make
 local V2 = Vector2.new
 
@@ -26,8 +26,9 @@ local ACTION_H = 70 -- pinned CLAIM strip (quests only)
 local HERO_H = 84 -- the hero art's height; dropped when the panel is short
 local HERO_MIN = 430 -- panel height that still shows the hero
 local INS = 12 -- body side inset
-local BODY_H = { Quest = 376, Achievement = 444, Mastery = 448 }
+local BODY_H = { Quest = 440, Achievement = 444, Mastery = 448 }
 local ORANGE = Color3.fromRGB(255, 165, 40)
+local GREEN_RIM = Color3.fromRGB(62, 200, 70)
 
 local function put(inst, cx: number, cy: number)
 	inst.AnchorPoint = V2(0.5, 0.5)
@@ -36,9 +37,10 @@ end
 
 local Detail = {}
 
-function Detail.new(parent)
+function Detail.new(parent, panel)
 	local api, conns = {}, {}
-	local onAction
+	local onAction, onClaimAll
+	local panelRim = panel and panel:FindFirstChildOfClass("UIStroke") -- green while the shown quest can be claimed
 	local current
 
 	local root = make("Frame", {
@@ -47,6 +49,11 @@ function Detail.new(parent)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = parent.ZIndex,
 	}, parent)
+	-- A narrow panel (phones) lays out on a bigger virtual panel and shrinks it: every text and box scales together.
+	local fit = make("UIScale", {}, root)
+	local function panelW(): number
+		return parent.Size.X.Offset / fit.Scale
+	end
 	local z0 = root.ZIndex
 	local title = Kit.text(root, {
 		Name = "Title",
@@ -116,7 +123,7 @@ function Detail.new(parent)
 			BackgroundColor3 = Kit.DetailFill,
 			NoGradient = true,
 			Radius = 10,
-			Rim = 2,
+			Rim = 3,
 			AnchorPoint = V2(0.5, 0.5),
 			ZIndex = f.ZIndex + 1,
 		})
@@ -128,21 +135,51 @@ function Detail.new(parent)
 
 	-- Quest kind ------------------------------------------------------------------------------------------------
 	local quest = kind("Quest")
-	local qGlow, qIcon = glow(quest), heroImage(quest, "Icon")
 	local qName = label(quest, "Name", 30, { TextTruncate = Enum.TextTruncate.None, Stroke = 3 })
-	local qObjBox, qRewBox = box(quest, "ObjectiveBox"), box(quest, "RewardsBox")
-	local qObjChip, qRewChip =
-		chip(quest, "ObjectiveChip", "OBJECTIVE", 135), chip(quest, "RewardsChip", "REWARDS", 135)
-	local qObj = label(quest, "ObjectiveText", 16, { TextWrapped = true, TextTruncate = Enum.TextTruncate.None })
-	local function rewardPair(f, prefix: string, ref, color: Color3)
-		local ic = make("ImageLabel", { Name = prefix .. "Icon", BackgroundTransparency = 1, ZIndex = f.ZIndex + 4 }, f)
-		Kit.setIcon(ic, ref)
-		local t =
-			label(f, prefix .. "Text", 28, { TextColor3 = color, TextTruncate = Enum.TextTruncate.None, Stroke = 3 })
-		return ic, t
-	end
-	local coinIcon, coinText = rewardPair(quest, "Gold", HudSprites.Coin, Kit.CoinText)
-	local gemIcon, gemText = rewardPair(quest, "Gems", HudSprites.Gem, Color3.new(1, 1, 1))
+	local qObjBox = box(quest, "ProgressBox")
+	local qDesc = label(quest, "Desc", 16, {
+		TextColor3 = Kit.Soft,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.None,
+		RichText = true,
+	})
+
+	-- Quest header: category text + "Resets in" pill, big title, description, a boxed progress area, the Rewards cells.
+	local qKind = label(
+		quest,
+		"Kind",
+		14,
+		{ TextColor3 = Kit.Gold, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.None }
+	)
+	local qTimer = Kit.timer(
+		quest,
+		{ Name = "Reset", AnchorPoint = V2(0, 0.5), Size = UDim2.fromOffset(150, 26), ZIndex = quest.ZIndex + 5 }
+	)
+	qTimer.Frame.BackgroundTransparency, qTimer.Frame.BackgroundColor3 = 0, Kit.PanelFill
+	make("UICorner", { CornerRadius = UDim.new(0, 999) }, qTimer.Frame)
+	local qPct = label(
+		quest,
+		"Percent",
+		17,
+		{ TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.None }
+	)
+	local qState =
+		label(quest, "State", 17, { TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.None })
+	local qBar = Kit.segBar(quest, { Name = "ProgressBar", AnchorPoint = V2(0.5, 0.5), ZIndex = quest.ZIndex + 5 }, 1)
+	local qHelp = label(quest, "Helper", 14, {
+		TextColor3 = Kit.Soft,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.None,
+	})
+	local qRewLabel = label(quest, "RewardsLabel", 18, {
+		Text = "Rewards",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.None,
+	})
+	local resetText = { Daily = nil, Weekly = nil }
 
 	-- Achievement kind --------------------------------------------------------------------------------------------
 	local ach = kind("Achievement")
@@ -197,7 +234,7 @@ function Detail.new(parent)
 	local mNext = chip(mas, "NextChip", "NEXT REWARDS", 190)
 	local mCards = {} -- rebuilt per Show
 
-	-- Action: transparent touch-size hit button over a non-interactive Parts.button (reparented per kind).
+	-- Actions: a transparent touch-size hit button over a non-interactive Parts.button (the Action one is reparented per kind).
 	local actions = make("Frame", {
 		Name = "ActionRow",
 		BackgroundTransparency = 1,
@@ -206,32 +243,47 @@ function Detail.new(parent)
 		Size = UDim2.new(1, 0, 0, ACTION_H),
 		ZIndex = z0 + 3,
 	}, root)
-	local hit = make("TextButton", {
-		Name = "Action",
-		BackgroundTransparency = 1,
-		Text = "",
-		AnchorPoint = V2(0.5, 0.5),
-		ZIndex = actions.ZIndex + 1,
-	}, actions)
-	local visual = Parts.button(hit, {
-		Name = "Claim",
-		Style = "Green",
-		Label = "CLAIM",
-		TextSize = 34,
-		Size = UDim2.fromOffset(226, 52),
-	})
-	visual.AnchorPoint = V2(0.5, 0.5)
-	visual.Position = UDim2.fromScale(0.5, 0.5)
-	visual.Interactable = false -- the hit button above takes the tap
-	visual.Selectable = false
-	UiKit.wire(hit, function(state)
-		visual:SetAttribute("DebugState", if state == "Normal" then nil else state)
-	end)
+	local function makeAction(name: string, text: string, textSize: number, size: Vector2)
+		local h = make("TextButton", {
+			Name = name,
+			BackgroundTransparency = 1,
+			Text = "",
+			AnchorPoint = V2(0.5, 0.5),
+			ZIndex = actions.ZIndex + 1,
+		}, actions)
+		local v = Parts.button(h, {
+			Name = "Claim",
+			Style = "Green",
+			Label = text,
+			TextSize = textSize,
+			Size = UDim2.fromOffset(size.X, size.Y),
+		})
+		v.AnchorPoint = V2(0.5, 0.5)
+		v.Position = UDim2.fromScale(0.5, 0.5)
+		v.Interactable = false -- the hit button above takes the tap
+		v.Selectable = false
+		UiKit.wire(h, function(state)
+			v:SetAttribute("DebugState", if state == "Normal" then nil else state)
+		end)
+		return h, v
+	end
+	local hit, visual = makeAction("Action", "CLAIM", 34, V2(226, 52))
+	hit:SetAttribute("GuideTarget", "GuideClaim") -- the Guidebook outlines this tappable button, not the visual under it
+	local hitAll, visualAll = makeAction("ClaimAll", "Claim All", 30, V2(160, 52))
+	hitAll.Visible = false
 	table.insert(
 		conns,
 		hit.Activated:Connect(function()
 			if onAction and current and current.Action then
 				onAction(current.Action.State, current)
+			end
+		end)
+	)
+	table.insert(
+		conns,
+		hitAll.Activated:Connect(function()
+			if onClaimAll and current and (current.ClaimAllCount or 0) > 0 then
+				onClaimAll()
 			end
 		end)
 	)
@@ -246,30 +298,34 @@ function Detail.new(parent)
 
 	-- Layout ------------------------------------------------------------------------------------------------------
 	local hero = true
+	local actionH = ACTION_H -- a short panel (phones) gets a slimmer CLAIM strip
 	local function stripH(k: string?): number
-		return if k == "Quest" then ACTION_H else 0
+		return if k == "Quest" then actionH else 0
 	end
 	local function fitScroll()
-		local W, H = parent.Size.X.Offset, parent.Size.Y.Offset
-		if W <= 0 then
+		if parent.Size.X.Offset <= 0 then
 			return
 		end
+		fit.Scale = if parent.Size.X.Offset < 260 then 0.7 else 1
+		root.Size = UDim2.fromScale(1 / fit.Scale, 1 / fit.Scale)
+		local W, H = parent.Size.X.Offset / fit.Scale, parent.Size.Y.Offset / fit.Scale
 		hero = H >= HERO_MIN
+		actionH = if hero then ACTION_H else 52
 		local k = current and current.Kind
 		title.Size = UDim2.fromOffset(W - 24, 36)
 		put(title, W / 2, TITLE_H / 2 - 1)
 		titleRule.Position = UDim2.fromOffset(INS, TITLE_H)
 		titleRule.Size = UDim2.fromOffset(W - 2 * INS, 2)
-		local top = TITLE_H + 3
+		local top = if k == "Quest" then 4 else TITLE_H + 3
 		local viewH = H - top - stripH(k)
 		scroll.Position = UDim2.fromOffset(0, top)
 		scroll.Size = UDim2.fromOffset(W, math.max(10, viewH))
-		local bodyH = BODY_H[k or "Quest"] - (if hero then 0 else HERO_H)
+		local bodyH = BODY_H[k or "Quest"] - (if hero or k == "Quest" then 0 else HERO_H)
 		body.Position = UDim2.fromOffset(INS, 0)
 		body.Size = UDim2.fromOffset(W - 2 * INS, bodyH)
 		scroll.CanvasSize = UDim2.fromOffset(0, bodyH)
 		sbar.Layout(math.max(10, viewH - 8), 8, 3, top + 4)
-		actions.Size = UDim2.new(1, 0, 0, ACTION_H)
+		actions.Size = UDim2.new(1, 0, 0, actionH)
 	end
 
 	local function toggleHero(on: boolean, ...)
@@ -278,58 +334,109 @@ function Detail.new(parent)
 		end
 	end
 
+	local qCells = {}
 	local function showQuest(m)
 		local b = m.Body
 		local BW = body.Size.X.Offset
-		local cx = BW / 2
-		local dy = if hero then 0 else -HERO_H
-		put(qGlow, cx, 52)
-		put(qIcon, cx, 52)
-		qIcon.Size = UDim2.fromOffset(84, 84)
-		Kit.setIcon(qIcon, m.Icon)
-		toggleHero(hero, qGlow, qIcon)
+		local pw = panelW()
+		local done = m.Action ~= nil and m.Action.State == "Claim"
+		-- category label + "Resets in" pill
+		qKind.Text = (m.Section or "Story") .. " Quest"
+		qKind.TextColor3 = if m.Section == "Daily"
+			then Color3.fromRGB(90, 200, 255)
+			elseif m.Section == "Weekly" then Color3.fromRGB(255, 170, 60)
+			else Color3.fromRGB(190, 135, 255)
+		local kw = Kit.measure(qKind.Text, 14) + 6
+		qKind.Size = UDim2.fromOffset(kw, 26)
+		qKind.AnchorPoint, qKind.Position = V2(0, 0.5), UDim2.fromOffset(4, 20)
+		local resets = if m.Section then resetText[m.Section] else nil
+		qTimer.Frame.Visible = resets ~= nil and resets ~= ""
+		if resets then
+			qTimer:Set("Resets in", resets)
+		end
+		qTimer.Frame.Position = UDim2.fromOffset(4 + kw + 8, 20)
+		-- title, description
 		qName.Text = m.Name or ""
-		qName.Size = UDim2.fromOffset(BW, 40)
-		put(qName, cx, 108 + dy)
-		qName.TextSize = Kit.fitSize(qName.Text, BW - 4, 30, 16)
-		local function section(boxInst, chipInst, y0: number, y1: number)
-			boxInst.Size = UDim2.fromOffset(BW, y1 - y0)
-			put(boxInst, cx, (y0 + y1) / 2 + dy)
-			put(chipInst, cx, y0 + dy)
+		qName.TextColor3 = Color3.new(1, 1, 1)
+		qName.TextXAlignment = Enum.TextXAlignment.Left
+		qName.Size = UDim2.fromOffset(BW - 8, 44)
+		qName.AnchorPoint, qName.Position = V2(0, 0.5), UDim2.fromOffset(4, 64)
+		qName.TextSize = Kit.fitSize(qName.Text, BW - 12, 30, 16)
+		qDesc.Text = Kit.goldNums(b.Desc or "")
+		qDesc.Size = UDim2.fromOffset(BW - 8, 46)
+		qDesc.AnchorPoint, qDesc.Position = V2(0, 0), UDim2.fromOffset(4, 94)
+		qDesc.TextSize = Kit.fitSize(b.Desc or "", (BW - 8) * 1.8, 16, 11)
+		-- boxed progress area
+		local pct = QuestLogic.percent(b.Progress, b.Goal)
+		local boxTop, boxH = 150, 118
+		qObjBox.Size = UDim2.fromOffset(BW, boxH)
+		put(qObjBox, BW / 2, boxTop + boxH / 2)
+		local rim = qObjBox:FindFirstChildOfClass("UIStroke")
+		if rim then
+			rim.Color = if done then GREEN_RIM else Chrome.PanelRim
 		end
-		section(qObjBox, qObjChip, 147, 200)
-		section(qRewBox, qRewChip, 221, 293) -- the progress box is gone: the list row already shows the bar
-		qObj.Text = b.Desc or ""
-		qObj.Size = UDim2.fromOffset(BW - 20, 36)
-		put(qObj, cx, 181 + dy) -- starts under the OBJECTIVE chip
-		qObj.TextSize = Kit.fitSize(qObj.Text, (BW - 20) * 1.8, 16, 10)
-		while qObj.TextBounds.Y > qObj.AbsoluteSize.Y and qObj.TextSize > 11 do -- wrapped value must stay inside its box, clear of the chip
-			qObj.TextSize -= 1
+		qPct.Text = 'Progress  <font color="#FFC72E">' .. math.floor(pct * 100 + 0.5) .. "%</font>"
+		qPct.RichText = true
+		qPct.Size = UDim2.fromOffset((BW - 28) * 0.5, 26)
+		qPct.AnchorPoint, qPct.Position = V2(0, 0.5), UDim2.fromOffset(14, boxTop + 24)
+		qState.Text = if done or m.Action.State == "Claimed"
+			then "Complete!"
+			else QuestLogic.progressText(b.Progress, b.Goal)
+		qState.TextColor3 = if done then Kit.Green else Color3.new(1, 1, 1)
+		qState.Size = UDim2.fromOffset((BW - 28) * 0.5, 26)
+		qState.AnchorPoint, qState.Position = V2(1, 0.5), UDim2.fromOffset(BW - 14, boxTop + 24)
+		qBar.Frame.Size = UDim2.fromOffset(BW - 28, 16)
+		put(qBar.Frame, BW / 2, boxTop + 58)
+		qBar:Set(pct, pct >= 1)
+		qBar:SetSegments(if b.Goal <= 12 then math.max(1, b.Goal) else 10)
+		qHelp.Text = if done
+			then "Quest complete. Claim your rewards below."
+			elseif m.Action.State == "Claimed" then "Rewards claimed."
+			else (b.Goal - b.Progress) .. " more to go."
+		qHelp.Size = UDim2.fromOffset(BW - 28, 24)
+		qHelp.AnchorPoint, qHelp.Position = V2(0, 0.5), UDim2.fromOffset(14, boxTop + 92)
+		-- rewards: heading + the shared square cells
+		local side, gap = 92, 14
+		local rewTop = boxTop + boxH + 20
+		qRewLabel.Size = UDim2.fromOffset(BW - 8, 26)
+		qRewLabel.AnchorPoint, qRewLabel.Position = V2(0, 0.5), UDim2.fromOffset(4, rewTop + 12)
+		for _, c in qCells do
+			c:Destroy()
 		end
-		local hasGems = b.Gems ~= nil
-		local half = BW / 2 - 10
-		local function pair(ic, text, str: string, cxp: number, maxW: number)
-			text.Text = str
-			text.TextSize = Kit.fitSize(str, maxW - 42, 28, 14)
-			local tw = math.ceil(Kit.measure(str, text.TextSize)) + 2
-			local left = cxp - (36 + 6 + tw) / 2
-			ic.Size = UDim2.fromOffset(36, 36)
-			put(ic, left + 18, 259 + dy)
-			text.Size = UDim2.fromOffset(tw, 36)
-			put(text, left + 42 + tw / 2, 259 + dy)
+		table.clear(qCells)
+		local chips = {}
+		if (b.Gold or 0) > 0 then
+			table.insert(chips, { Kind = "Coin", Text = QuestLogic.short(b.Gold) })
 		end
-		pair(
-			coinIcon,
-			coinText,
-			"+" .. QuestLogic.format(b.Gold or 0),
-			if hasGems then BW * 0.28 else cx,
-			if hasGems then half else BW - 20
+		if b.Gems ~= nil then
+			table.insert(chips, { Kind = "Gem", Text = QuestLogic.short(b.Gems) })
+		end
+		local holder = make(
+			"Frame",
+			{ Name = "RewardCells", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z0 + 4 },
+			body
 		)
-		toggleHero(hasGems, gemIcon, gemText)
-		if hasGems then
-			pair(gemIcon, gemText, "+" .. QuestLogic.format(b.Gems), BW * 0.74, half)
+		table.insert(qCells, holder)
+		for i, c in chips do
+			RewardCell.Build(holder, c, 18 + (i - 1) * (side + gap), rewTop + 38, side, z0 + 4, i, true)
 		end
-		placeAction(actions, parent.Size.X.Offset / 2, ACTION_H / 2 - 8, 226, 52, 34)
+		-- bottom strip: Claim Rewards (wide) and Claim All (n)
+		local bh = if hero then 52 else 44
+		local totalW = pw - 2 * INS
+		local gapB = 12
+		local allW = math.floor((totalW - gapB) * 0.42)
+		local mainW = totalW - gapB - allW
+		placeAction(actions, INS + mainW / 2, actionH / 2, mainW, bh, 30)
+		local n = m.ClaimAllCount or 0
+		put(hitAll, INS + mainW + gapB + allW / 2, actionH / 2)
+		hitAll.Size = UDim2.fromOffset(math.max(allW, Kit.minHit), math.max(bh, Kit.minHit))
+		visualAll.Size = UDim2.fromOffset(allW, bh)
+		visualAll:SetAttribute("TextMax", 26)
+		Parts.setButton(visualAll, {
+			Label = "Claim All (" .. n .. ")",
+			Enabled = n > 0,
+			Style = if n > 0 then "Green" else "Grey",
+		})
 	end
 
 	local function showAchievement(m)
@@ -375,7 +482,7 @@ function Detail.new(parent)
 				Kit.setIcon(r.icon, QuestLogic.rewardIcon(entry))
 				r.icon.Size = UDim2.fromOffset(76, 72)
 				put(r.icon, x, 376 + dy)
-				r.text.Text = "x" .. QuestLogic.format(entry.Amount)
+				r.text.Text = "x" .. QuestLogic.short(entry.Amount)
 				r.text.Size = UDim2.fromOffset(80, 28)
 				put(r.text, x, 428 + dy)
 				r.text.TextSize = Kit.fitSize(r.text.Text, 78, 24, 13)
@@ -499,15 +606,24 @@ function Detail.new(parent)
 		current = model
 		local k = model and model.Kind
 		placeholder.Visible = model == nil
-		scroll.Visible, title.Visible, titleRule.Visible = model ~= nil, model ~= nil, model ~= nil
+		scroll.Visible, title.Visible, titleRule.Visible =
+			model ~= nil, k ~= "Quest" and model ~= nil, k ~= "Quest" and model ~= nil
 		quest.Visible, ach.Visible, mas.Visible = k == "Quest", k == "Achievement", k == "Mastery"
+		hitAll.Visible = k == "Quest"
+		if panelRim then
+			panelRim.Color = if k == "Quest"
+					and model.Action
+					and model.Action.State == "Claim"
+				then GREEN_RIM
+				else Chrome.PanelRim
+		end
 		fitScroll()
 		if not model then
 			actions.Visible = false
 			return
 		end
 		title.Text = model.Title or ""
-		title.TextSize = Kit.fitSize(title.Text, parent.Size.X.Offset - 24, if hero then 28 else 22, 14)
+		title.TextSize = Kit.fitSize(title.Text, panelW() - 24, if hero then 28 else 22, 14)
 		scroll.CanvasPosition = Vector2.zero
 		local a = model.Action
 		actions.Visible = k == "Quest"
@@ -521,11 +637,26 @@ function Detail.new(parent)
 		local shown = a ~= nil and (k ~= "Mastery" or a.State == "Claim")
 		hit.Visible = shown
 		if shown then
-			Parts.setButton(visual, { Label = a.Label, Enabled = a.Enabled ~= false })
+			Parts.setButton(visual, {
+				Label = a.Label,
+				Enabled = a.Enabled ~= false,
+				Style = if a.State == "Claim" then "Green" else "Grey",
+			})
+		end
+	end
+	function api:SetResetText(daily: string?, weekly: string?)
+		resetText.Daily, resetText.Weekly = daily, weekly
+		local v = if current and current.Kind == "Quest" and current.Section then resetText[current.Section] else nil
+		if v and v ~= "" then
+			qTimer.Frame.Visible = true
+			qTimer:Set("", v)
 		end
 	end
 	function api:OnAction(cb)
 		onAction = cb
+	end
+	function api:OnClaimAll(cb)
+		onClaimAll = cb
 	end
 	function api:Destroy()
 		for _, c in conns do

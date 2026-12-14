@@ -44,7 +44,7 @@ test("percent and progressText", function()
 	expectEq(QuestLogic.percent(5, 0), 0, "goal 0")
 	expectEq(QuestLogic.percent(5, -1), 0, "goal negative")
 	expectEq(QuestLogic.progressText(50, 50), "50 / 50", "plain")
-	expectEq(QuestLogic.progressText(1500, 2500), "1,500 / 2,500", "grouped")
+	expectEq(QuestLogic.progressText(1500, 2500), "1.5k / 2.5k", "short")
 end)
 
 test("resetText boundaries", function()
@@ -151,6 +151,16 @@ test("questRows: sections from Meta, order, icons, gems", function()
 	end
 end)
 
+test("claimableCount: only finished, unclaimed quests count", function()
+	local function q(id, progress, claimed)
+		return { Id = id, Name = id, Goal = 5, Progress = progress, Section = "Daily", Claimed = claimed }
+	end
+	local list = { q("a", 5), q("b", 9), q("c", 2), q("d", 5, true) }
+	expectEq(QuestLogic.claimableCount(list), 2, "a and b are finished, c is not, d is already claimed")
+	expectEq(QuestLogic.claimableCount(nil), 0, "nil")
+	expectEq(QuestLogic.claimableCount("bad"), 0, "wrong type")
+end)
+
 test("questRows: nil and malformed meta", function()
 	expectEq(#QuestLogic.questRows(nil), 0, "nil")
 	expectEq(#QuestLogic.questRows("bad"), 0, "wrong type")
@@ -186,7 +196,7 @@ test("rewardIcon: HUD currencies and existing sprites only", function()
 	expectEq(QuestLogic.rewardIcon({ Kind = "Gems", Amount = 1 }), Sprites.Gem, "gems = HUD gem")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Xp", Amount = 1 }), "BadgeXp", "xp")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Material", Id = "Fragment", Amount = 1 }), "Crystals", "material")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Item", Id = "XpTome", Amount = 1 }), "Potion", "item")
+	expectEq(QuestLogic.rewardIcon({ Kind = "Item", Id = "GoldPouch", Amount = 1 }), "Potion", "item")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Die", Id = "C01", Amount = 1 }), "IconDie", "die")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Cosmetic", Id = "SproutCap", Amount = 1 }), "CrownPlain", "cosmetic")
 	expectEq(QuestLogic.rewardIcon({ Kind = "Bogus", Amount = 1 }), "Crystals", "unknown kind")
@@ -203,10 +213,10 @@ test("rewardsText: counters, catalogue names, amounts", function()
 	expectEq(QuestLogic.rewardsText({ { Kind = "Xp", Amount = 100 } }, CATALOG), "100 XP", "xp")
 	expectEq(
 		QuestLogic.rewardsText(
-			{ { Kind = "Gems", Amount = 30 }, { Kind = "Item", Id = "XpTome", Amount = 1 } },
+			{ { Kind = "Gems", Amount = 30 }, { Kind = "Item", Id = "TabletRare", Amount = 1 } },
 			CATALOG
 		),
-		"30 Gems + XP Tome",
+		"30 Gems + Rare Tablet",
 		"joined, item named from the catalogue"
 	)
 	expectEq(
@@ -374,4 +384,16 @@ test("sortMastery: default, asc, name, stable", function()
 	expectEq(ids(QuestLogic.sortMastery(ties, "LevelDesc")), "a,b,c", "stable desc")
 	expectEq(ids(QuestLogic.sortMastery(ties, "LevelAsc")), "a,b,c", "stable asc")
 	expectEq(ids(ties), "a,b,c", "input untouched")
+end)
+
+test("guidePoint: New until the Guide is opened, then Done once when the first step waits to be claimed", function()
+	local open = { Goal = 1, Progress = 0 }
+	local finished = { Goal = 1, Progress = 1 }
+	local claimed = { Goal = 1, Progress = 1, Claimed = true }
+	expectEq(QuestLogic.guidePoint(nil, false, false), nil, "no Guide rows")
+	expectEq(QuestLogic.guidePoint(open, false, false), "New", "a new player")
+	expectEq(QuestLogic.guidePoint(open, true, false), nil, "seen, first step still open")
+	expectEq(QuestLogic.guidePoint(finished, true, false), "Done", "first step finished: point back once")
+	expectEq(QuestLogic.guidePoint(finished, true, true), nil, "the Guide was opened in that state: no more")
+	expectEq(QuestLogic.guidePoint(claimed, true, false), nil, "claimed: nothing to point at")
 end)

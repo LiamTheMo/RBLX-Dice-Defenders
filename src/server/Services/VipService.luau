@@ -1,6 +1,6 @@
--- VIP game pass ownership per player: looked up once per join in its own thread (pcall, up to 3 tries) and cached,
--- then kept current by PromptGamePassPurchaseFinished. Readers only read the cache and never yield. A failed lookup
--- reads as "not VIP" (the player pays full price until they rejoin). Changed(player) fires when the answer changes.
+-- Game pass ownership per player (VIP and Auto Roll): looked up once per join in its own thread (pcall, up to 3 tries) and
+-- cached, then kept current by PromptGamePassPurchaseFinished. Readers only read the cache and never yield. A failed lookup
+-- reads as "not owned" (the player waits until they rejoin). Changed(player) fires when an answer changes.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -17,32 +17,33 @@ VipService.Changed = Signal.new()
 
 local VERIFY_ATTEMPTS = 5
 local VERIFY_DELAY_SECONDS = 2
-local owned: { [Player]: boolean } = {} -- absent = not VIP
+local KEYS = { "Vip", "AutoRoll" } -- Config/Passes keys
+local owned: { [string]: { [Player]: boolean } } = { Vip = {}, AutoRoll = {} } -- absent = not owned
 
-local function set(player: Player, value: boolean)
-	if (owned[player] == true) ~= value then
-		owned[player] = if value then true else nil
+local function set(key: string, player: Player, value: boolean)
+	if (owned[key][player] == true) ~= value then
+		owned[key][player] = if value then true else nil
 		VipService.Changed:Fire(player)
 	end
 end
 
 -- Yields: run it in its own thread.
-function VipService.Fetch(player: Player)
-	if Passes.Vip.Id == 0 then
+local function fetch(key: string, player: Player)
+	local id = Passes[key].Id
+	if id == 0 then
 		return
 	end
 	local delay = 1
 	for attempt = 1, VipService.ATTEMPTS do
-		local ok, has =
-			pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, Passes.Vip.Id)
+		local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
 		if player.Parent == nil then
 			return
 		end
 		if ok and type(has) == "boolean" then
-			set(player, has)
+			set(key, player, has)
 			return
 		end
-		warn(("[VipService] %s: pass lookup %d failed: %s"):format(tostring(player), attempt, tostring(has)))
+		warn(("[VipService] %s: %s pass lookup %d failed: %s"):format(tostring(player), key, attempt, tostring(has)))
 		if attempt < VipService.ATTEMPTS then
 			task.wait(delay)
 			delay *= 2
@@ -50,53 +51,69 @@ function VipService.Fetch(player: Player)
 	end
 end
 
+function VipService.Fetch(player: Player)
+	for _, key in KEYS do
+		task.spawn(fetch, key, player)
+	end
+end
+
 -- PromptGamePassPurchaseFinished is not proof of purchase (its `purchased` flag can be spoofed), so only ownership
 -- asked of the platform counts. The ownership cache lags a fresh purchase, hence the retries. Yields.
-local verifying: { [Player]: boolean } = {}
-function VipService.Verify(player: Player)
-	if Passes.Vip.Id == 0 or verifying[player] then
+local verifying: { [string]: { [Player]: boolean } } = { Vip = {}, AutoRoll = {} }
+local function verify(key: string, player: Player)
+	local id = Passes[key].Id
+	if id == 0 or verifying[key][player] then
 		return
 	end
-	verifying[player] = true
+	verifying[key][player] = true
 	for attempt = 1, VERIFY_ATTEMPTS do
-		local ok, has =
-			pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, Passes.Vip.Id)
+		local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
 		if player.Parent == nil then
 			break
 		end
 		if ok and has == true then
-			set(player, true)
+			set(key, player, true)
 			break
 		end
 		if attempt < VERIFY_ATTEMPTS then
 			task.wait(VERIFY_DELAY_SECONDS)
 		end
 	end
-	verifying[player] = nil
+	verifying[key][player] = nil
 end
 
-function VipService.IsVip(player: Player): boolean
-	if owned[player] == true then
+-- Bought or admin-granted (Profile.GrantedPasses[key]).
+function VipService.Owns(player: Player, key: string): boolean
+	if owned[key][player] == true then
 		return true
 	end
 	local profile = ProfileService.Get(player)
-	return profile ~= nil and profile.GrantedPasses ~= nil and profile.GrantedPasses.Vip == true -- admin grant
+	return profile ~= nil and profile.GrantedPasses ~= nil and profile.GrantedPasses[key] == true
+end
+
+function VipService.IsVip(player: Player): boolean
+	return VipService.Owns(player, "Vip")
 end
 
 function VipService.Start()
-	Players.PlayerAdded:Connect(function(player)
-		task.spawn(VipService.Fetch, player)
-	end)
+	Players.PlayerAdded:Connect(VipService.Fetch)
 	for _, player in Players:GetPlayers() do
-		task.spawn(VipService.Fetch, player)
+		VipService.Fetch(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		owned[player] = nil
-		verifying[player] = nil
+		for _, key in KEYS do
+			owned[key][player] = nil
+			verifying[key][player] = nil
+		end
 	end)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
-		if purchased and passId == Passes.Vip.Id and Passes.Vip.Id ~= 0 then
-			task.spawn(VipService.Verify, player)
+		if not purchased then
+			return
+		end
+		for _, key in KEYS do
+			if passId == Passes[key].Id and passId ~= 0 then
+				task.spawn(verify, key, player)
+			end
 		end
 	end)
 end

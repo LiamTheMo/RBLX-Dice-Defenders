@@ -427,7 +427,13 @@ local function onArrived(player: Player)
 		if party and not party.Searching then
 			party = nil
 		end
-	elseif data.CoopServer == true and type(data.Members) == "table" and table.find(data.Members, player.UserId) then
+	elseif
+		data.CoopServer == true
+		and game.PrivateServerId ~= ""
+		and game.PrivateServerOwnerId == 0 -- only a reserved server we sent the pair to; TeleportData is client-forgeable
+		and type(data.Members) == "table"
+		and table.find(data.Members, player.UserId)
+	then
 		local leaderId, otherId = data.Members[1], data.Members[2]
 		if type(leaderId) ~= "number" or type(otherId) ~= "number" then
 			return

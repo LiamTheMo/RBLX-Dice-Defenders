@@ -7,10 +7,10 @@
 local C06 = {}
 
 local WHITE, PALE, ICE, CYAN, DEEP, UNDER, GRAY =
-	"#FFFFFF", "#D4F6FF", "#BEEFFF", "#6CE0FF", "#2FB4FF", "#14578F", "#A3A7AD"
+	"#F0FCFF", "#D4F6FF", "#BEEFFF", "#6CE0FF", "#2FB4FF", "#14578F", "#A3A7AD"
 local BODY = { PALE, ICE, CYAN } -- core: pale -> ice -> cyan
 local HALO = { ICE, CYAN, UNDER }
-local ARM = { PALE, ICE, CYAN }
+local ARM = { ICE, CYAN, CYAN } -- gpt2: saturated, the sprite carries its own white centre
 local SHARD = { PALE, ICE, DEEP }
 local GLINT = { WHITE, ICE, CYAN }
 
@@ -48,11 +48,13 @@ end
 
 -- One snowflake arm: a Spike (double-ended) at a fixed rot; three arms 60 degrees apart = six arms. Unequal sizes.
 local function arm(id: string, tier: string, at: number, dur: number, size: number, rot: number, o: { [string]: any })
-	local t: { [string]: any } = { speed = 0.01, spread = 0, squash = -0.75, rot = { rot, rot + 2 }, neon = true }
+	local t: { [string]: any } = { speed = 0.01, spread = 0, squash = -0.15, rot = { rot, rot + 2 }, neon = true } -- thick crystal arms (sheet), not hair needles
 	for k, v in o do
 		t[k] = v
 	end
-	return em(id, "CORE", "Spike", tier, at, dur, size, ARM, "outCubic", "linearOut", t)
+	local tex = t.tex or "Spike"
+	t.tex = nil
+	return em(id, "CORE", tex, tier, at, dur, size, ARM, "outCubic", "linearOut", t)
 end
 
 -- Hit beat; k grows flash / snowflake / shards with the enemy (normal 1, heavy 1.4, boss 1.9).
@@ -60,6 +62,8 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 	local function snow(id: string, tier: string, f: number, rot: number)
 		local size = snowEnd * f -- arm end size in studs: 1.4 / 1.8 / 2.4 for normal / heavy / boss
 		return arm(id .. sfx, tier, 0, 160 + 60 * (k - 1), size, rot, {
+			tex = "C06_Snowflake2",
+			squash = 0,
 			count = 1,
 			lifetime = 0.2 + 0.05 * (k - 1),
 			rot_speed = { 260, 300 }, -- rigid ~60 degree turn over the life (draft @60-160)
@@ -70,15 +74,25 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "HardGlow", "low", 0, 60, k ^ 0.75, { WHITE, ICE }, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.1 + 0.02 * k,
-				alpha_keys = { { 0, 0.6 }, { 0.4, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
-			snow("hit_snowflake", "low", 1, 0),
-			snow("hit_snow2", "full", 0.9, 60),
-			snow("hit_snow3", "full", 0.8, 120),
+			em(
+				"hit_flash" .. sfx,
+				"FLASH",
+				"HardGlow",
+				"low",
+				0,
+				40,
+				1.8 * k ^ 0.75,
+				{ WHITE, ICE },
+				"easeOut",
+				"decay",
+				{
+					count = 1,
+					lifetime = 0.05 + 0.01 * k,
+					alpha_keys = { { 0, 0.15 }, { 0.4, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			snow("hit_snowflake", "low", 2.2, 0), -- gpt2: Snowflake2 sprite is the whole flake (replaces hit_snow2/3)
 			em("hit_halo" .. sfx, "CORE", "SoftGlow", "low", 0, 200, 3.2 * k, HALO, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
@@ -88,20 +102,21 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 			em(
 				"hit_shards" .. sfx,
 				"SPARKS",
-				"Chip",
+				"R01_IceShard2", -- r13b: ice-diamond shards (Chip read as grey flecks)
 				"full",
 				0,
 				250 + 50 * (k - 1),
-				0.5 * k,
+				1.1 * k,
 				SHARD,
 				"linearOut",
 				"linearOut",
 				{
 					count = shards,
 					lifetime = lifeS,
-					speed_range = { 3.5, 6.5 },
+					speed_range = { 4, 8 },
 					spread = 180,
-					squash = 0.35,
+					squash = 0,
+					orient = "VelocityParallel",
 					rot = { 0, 70 },
 					rot_speed = { -220, 220 },
 					neon = false,
@@ -128,8 +143,8 @@ C06.beats = {
 		loop = true,
 		layers = {
 			em("idle_snowflake_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.6, HALO, "linearOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.6, -- flat: no growth, no streak texture
 				flat = true,
 				att_offset = { 0, 1, 0 },
@@ -137,32 +152,32 @@ C06.beats = {
 				neon = true,
 			}),
 			arm("idle_arm_a", "low", 0, 2000, 1.2, 0, {
-				rate = 2,
-				lifetime = 1.8,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.2,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
 			}),
 			arm("idle_arm_b", "full", 0, 2000, 1.1, 60, {
-				rate = 2,
-				lifetime = 1.8,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.1,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
 			}),
 			arm("idle_arm_c", "full", 0, 2000, 1.0, 120, {
-				rate = 2,
-				lifetime = 1.8,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.0,
 				flat = true,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
 			}),
 			em("idle_glints", "SPARKS", "Sparkle4", "full", 0, 2000, 1.0, GLINT, "linearOut", "linearOut", {
-				rate = 3,
-				lifetime = 1.2,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
@@ -186,7 +201,7 @@ C06.beats = {
 				neon = false,
 			}),
 			em("fire_shards_in", "SPARKS", "Chip", "full", 0, 200, 0.45, SHARD, "linearOut", "linearOut", {
-				count = 4,
+				count = 2,
 				lifetime = 0.2,
 				speed_range = { 5, 8 },
 				shape = "Disc",
@@ -209,64 +224,58 @@ C06.beats = {
 		-- every emitter rides the orb (locked_to_part); window ~ flight. Roles: CORE x2, TRAIL, SPARKS (3 roles). Live ~26.
 		dur_ms = 150,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.2, BODY, "snap", "linearOut", {
-				rate = 50,
-				lifetime = 0.12,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_halo", "CORE", "SoftGlow", "low", 0, 150, 2.4, HALO, "snap", "linearOut", {
-				rate = 40,
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.3, { WHITE, PALE, PALE }, "snap", "linearOut", {
+				count = 1, -- r13b: pale orb on every frame, never teal
+				rate = 0,
 				lifetime = 0.15,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
-				neon = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 1 } },
+				neon = false, -- gpt2: additive core + halo + trail summed to white at 91-159 ms
 			}),
-			-- cyan comet tail: aimed streak trailing the orb (study 3 strands -> one Streak, 2.2 stud draft x 1.6)
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 150, 3.5, { ICE, CYAN, DEEP }, "snap", "linearOut", {
-				rate = 50,
-				lifetime = 0.18,
+			em("flight_halo", "SPARKS", "SoftGlow", "low", 0, 150, 2.8, { ICE, CYAN, CYAN }, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.15,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 3, 6 },
-				spread = 4,
-				squash = -0.75,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(
-				"flight_flakes",
+				"flight_trail",
 				"SPARKS",
-				"Sparkle4",
-				"full",
+				"StreakClean",
+				"low",
 				0,
 				150,
-				0.9,
-				{ ICE, CYAN, DEEP },
-				"linearOut",
+				3.2,
+				{ CYAN, CYAN, CYAN },
+				"snap",
 				"linearOut",
 				{
-					alpha_keys = { { 0, 0.5 }, { 1, 1 } }, -- no white cross spikes on the core
-					rate = 24,
-					lifetime = 0.2,
+					count = 1,
+					rate = 0,
 					locked_to_part = true,
-					emit_dir = "Back",
-					speed_range = { 1, 3 },
-					spread = 40,
-					rot = { 0, 70 },
+					att_offset = { 0, 0, 4.64 },
+					lifetime = 0.2,
+					speed_range = { 0.2, 0.5 },
+					spread = 3,
+					squash = -0.8,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.5 }, { 1, 1 } },
 					neon = true,
 				}
 			),
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 4, 0.25, 1.4),
-		heavy = hit("_heavy", 450, 1.4, 6, 0.3, 1.8),
-		boss = hit("_boss", 500, 1.9, 8, 0.4, 2.4),
+		normal = hit("", 400, 1, 2, 0.4, 1.4),
+		heavy = hit("_heavy", 450, 1.4, 3, 0.5, 1.8),
+		boss = hit("_boss", 500, 1.9, 4, 0.6, 2.4),
 	},
 	ability = {
 		{
@@ -279,28 +288,28 @@ C06.beats = {
 					role = "DECAL",
 					kind = "decal",
 					tier = "low",
-					texture = "FxTex_RingThick",
+					texture = "FxTex_C06_Snowflake2",
 					start_ms = 0,
 					dur_ms = 1500,
 					curves = { size = "outCubic", alpha = "snap" },
 					alpha_keys = { { 0, 0.35 }, { 0.1, 0.3 }, { 0.9, 0.45 }, { 1, 1 } },
 					colors = { CYAN },
-					size_studs = { 5, 1, 5 },
+					size_studs = { 2.4, 1, 2.4 }, -- sheet: ring 0 to 2.4 studs
 					count = 0,
 					anchor = "ground",
 				},
 				em("proc_glow", "GLOW", "SoftGlow", "full", 0, 250, 1.2, HALO, "easeOut", "linearOut", {
-					count = 3,
-					rate = 6,
-					lifetime = 0.25,
+					count = 1,
+					rate = 2,
+					lifetime = 0.4,
 					size_start = 0.8,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("proc_mist", "GLOW", "Mist", "full", 0, 250, 1.2, { ICE, CYAN, UNDER }, "outCubic", "linearOut", {
-					count = 3,
-					lifetime = 0.25,
+					count = 2,
+					lifetime = 0.4,
 					speed = 0.8,
 					spread = 180,
 					att_offset = { 0, 0.6, 0 },
@@ -341,14 +350,14 @@ C06.beats = {
 					curves = { size = "outCubic", alpha = "snap" },
 					alpha_keys = { { 0, 0.8 }, { 0.08, 0.8 }, { 0.9, 0.85 }, { 1, 1 } }, -- faint: proc_slow_mark owns the ring, this one only tints
 					colors = { CYAN },
-					size_studs = { 5, 1, 5 },
+					size_studs = { 2.4, 1, 2.4 }, -- sheet: ring 0 to 2.4 studs
 					count = 0,
 					anchor = "ground",
 				},
 				em("status_glow", "GLOW", "SoftGlow", "full", 0, 1750, 1.6, HALO, "outCubic", "linearOut", {
-					count = 3,
-					rate = 3,
-					lifetime = 0.6,
+					count = 1,
+					rate = 0,
+					lifetime = 1.75,
 					size_start = 1.0,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
@@ -362,14 +371,14 @@ C06.beats = {
 					"full",
 					150,
 					1600,
-					4.6,
+					2.8, -- radius 1.4 (sheet)
 					{ PALE, ICE, CYAN },
 					"snap",
 					"linearOut",
 					{
 						count = 1,
-						rate = 1.5,
-						lifetime = 1.4,
+						rate = 0,
+						lifetime = 1.6,
 						flat = true,
 						rot = { 0, 90 },
 						rot_speed = { 220, 250 },
@@ -378,8 +387,8 @@ C06.beats = {
 					}
 				),
 				em("status_chips", "SPARKS", "Chip", "full", 150, 1600, 0.25, SHARD, "linearOut", "linearOut", {
-					rate = 4,
-					lifetime = 0.8,
+					rate = 2,
+					lifetime = 1.5,
 					speed_range = { 0.4, 1.2 },
 					spread = 180,
 					att_offset = { 0, 0.6, 0 },
@@ -397,8 +406,8 @@ C06.beats = {
 			layers = {
 				em("status_loop_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.6, HALO, "outCubic", "linearOut", {
 					count = 1,
-					rate = 3,
-					lifetime = 1.2,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.2,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
@@ -411,14 +420,14 @@ C06.beats = {
 					"full",
 					0,
 					2000,
-					4.6,
+					2.8,
 					{ PALE, ICE, CYAN },
 					"snap",
 					"linearOut",
 					{
 						count = 1,
-						rate = 2,
-						lifetime = 1.5,
+						rate = 1,
+						lifetime = 2,
 						flat = true,
 						rot = { 0, 90 },
 						rot_speed = { 220, 250 },
@@ -428,8 +437,8 @@ C06.beats = {
 				),
 				em("status_loop_flakes", "SPARKS", "Chip", "full", 0, 2000, 0.25, SHARD, "linearOut", "linearOut", {
 					count = 1,
-					rate = 4,
-					lifetime = 0.8,
+					rate = 2,
+					lifetime = 1.5,
 					speed_range = { 0.4, 1.2 },
 					spread = 180,
 					att_offset = { 0, 0.6, 0 },
@@ -445,15 +454,15 @@ C06.beats = {
 			dur_ms = 450,
 			layers = {
 				em("status_thaw_glow", "GLOW", "SoftGlow", "low", 0, 300, 2.2, HALO, "easeOut", "linearOut", {
-					count = 2,
-					lifetime = 0.3,
+					count = 1,
+					lifetime = 0.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("status_thaw_shards", "SPARKS", "Chip", "full", 0, 450, 0.4, SHARD, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.4,
+					count = 3,
+					lifetime = 0.6,
 					speed_range = { 1.5, 3.5 },
 					spread = 180,
 					accel = { 0, -10, 0 },
@@ -494,19 +503,12 @@ C06.beats = {
 				neon = true,
 			}),
 			em("merge_sparks", "SPARKS", "Star4", "low", 0, 350, 1.2, { PALE, ICE, CYAN }, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.5,
 				speed_range = { 3, 7 },
 				spread = 180,
 				rot = { 0, 70 },
 				rot_speed = { -250, 250 },
-				neon = true,
-			}),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.6, HALO, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
@@ -524,17 +526,11 @@ C06.beats = {
 				neon = false,
 			}),
 			em("summon_flakes", "SPARKS", "Ember", "low", 0, 300, 0.9, { ICE, CYAN, DEEP }, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.5,
 				speed_range = { 1, 3 },
 				spread = 180,
 				att_offset = { 0, 1, 0 },
-				neon = true,
-			}),
-			em("summon_ripple", "RING", "RingThin", "full", 0, 250, 2.4, HALO, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.25,
-				att_offset = { 0, 1.1, 0 },
 				neon = true,
 			}),
 		},

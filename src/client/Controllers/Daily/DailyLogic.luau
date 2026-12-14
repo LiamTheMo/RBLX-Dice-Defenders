@@ -12,6 +12,7 @@ DailyLogic.DAYS = 7
 DailyLogic.KIND = {
 	Gold = "Coins",
 	Gems = "Gems",
+	TraitCrystals = "TraitCrystals",
 	Item = "Potion", -- tablets, Gold Pouch
 	RollPotion = "RollPotion", -- Amount = seconds of potion time
 	TabletPotion = "TabletPotion",
@@ -45,9 +46,9 @@ function DailyLogic.amountText(reward: { Kind: string, Amount: number }): string
 		return math.floor(reward.Amount / 60) .. " min"
 	end
 	if reward.Kind == "Die" or reward.Kind == "RandomDie" then
-		return "\u{00D7}" .. QuestLogic.format(reward.Amount)
+		return "\u{00D7}" .. QuestLogic.short(reward.Amount)
 	end
-	return "+" .. QuestLogic.format(reward.Amount)
+	return QuestLogic.short(reward.Amount)
 end
 
 -- Catalog days -> view days: {Day, Rewards = {{Kind (view), Id?, Amount}}}.
@@ -82,6 +83,28 @@ function DailyLogic.timerTarget(login: { NextDay: number?, NextClaimAt: number? 
 		return nil
 	end
 	return login.NextClaimAt
+end
+
+-- Seconds until each unclaimed day opens (now = server time): the next day opens at NextClaimAt, each later one a day after.
+-- Days that are open now or already claimed are absent. While a day is open NextClaimAt is the start of today, so the next
+-- reset is the following midnight.
+function DailyLogic.times(
+	login: { Streak: number, NextDay: number?, NextClaimAt: number? }?,
+	now: number
+): { [number]: number }
+	local out = {}
+	if login == nil or type(login.NextClaimAt) ~= "number" then
+		return out
+	end
+	local first = clampStreak(login.Streak) + 1
+	local base = if login.NextDay ~= nil then math.floor(now / 86400) * 86400 else login.NextClaimAt
+	for day = first, DailyLogic.DAYS do
+		local left = base + (day - first) * 86400 - now
+		if left > 0 then
+			out[day] = left
+		end
+	end
+	return out
 end
 
 -- Bigger amounts draw a bigger coin.

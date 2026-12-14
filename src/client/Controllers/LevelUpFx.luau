@@ -1,0 +1,168 @@
+-- Level-up celebration: a LEVEL UP banner pops in the middle of the screen with the new level, rings and XP stars burst out
+-- of it, then it fades. Purely cosmetic (the level is the server's). Called again while it is up it just updates the number
+-- and pops again, so a multi-level gain reads as one banner counting up.
+--   LevelUpFx.Play(level: number)
+--   LevelUpFx.Cue = ((name: string) -> ())?             sound hook, called with "LevelUp"
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local Chrome = require(script.Parent.Bag.Chrome)
+local Parts = require(script.Parent.Bag.Parts)
+local ResultsSprites = require(script.Parent.Results.ResultsSprites)
+local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
+local UiKit = require(script.Parent.UiKit)
+
+local LevelUpFx = { Cue = nil }
+
+local GOLD = Color3.fromRGB(255, 214, 92)
+local VIOLET = Color3.fromRGB(190, 120, 255)
+local HOLD = 1.7
+local SPARKS = 16
+
+local current -- { gui, number, pop, gen }
+
+local function tween(obj: Instance, seconds: number, style: Enum.EasingStyle, dir: Enum.EasingDirection, goal)
+	local t = TweenService:Create(obj, TweenInfo.new(seconds, style, dir), goal)
+	t:Play()
+	return t
+end
+
+local function popScale(scale: UIScale, big: number)
+	scale.Scale = 0.6
+	tween(scale, 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = big }).Completed:Once(function()
+		tween(scale, 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Scale = 1 })
+	end)
+end
+
+local function burst(layer: Frame, reduced: boolean)
+	local rng = Random.new()
+	if not reduced then
+		for i = 1, 2 do -- two rings spreading out of the banner
+			local ring = UiKit.make("Frame", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(60, 60),
+				ZIndex = 1,
+			}, layer)
+			UiKit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ring)
+			local stroke = UiKit.make("UIStroke", { Color = if i == 1 then GOLD else VIOLET, Thickness = 6 }, ring)
+			task.delay((i - 1) * 0.12, function()
+				tween(ring, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Size = UDim2.fromOffset(520, 520) })
+				tween(stroke, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Transparency = 1, Thickness = 1 }).Completed:Once(
+					function()
+						ring:Destroy()
+					end
+				)
+			end)
+		end
+	end
+	for _ = 1, if reduced then 6 else SPARKS do
+		local star = UiKit.make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Image = ResultsSprites.XpStar.Image,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(0, 0),
+			ZIndex = 4,
+		}, layer)
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local dist = rng:NextNumber(150, 330)
+		local size = rng:NextNumber(22, 40)
+		tween(star, 0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, {
+			Size = UDim2.fromOffset(size, size),
+			Position = UDim2.new(0.5, math.cos(angle) * dist, 0.5, math.sin(angle) * dist * 0.7),
+			Rotation = rng:NextNumber(-180, 180),
+		})
+		task.delay(0.55, function()
+			tween(star, 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { ImageTransparency = 1 }).Completed:Once(
+				function()
+					star:Destroy()
+				end
+			)
+		end)
+	end
+end
+
+local function build()
+	local gui = UiKit.make("ScreenGui", {
+		Name = "LevelUpFx",
+		ResetOnSpawn = false,
+		DisplayOrder = 12,
+		IgnoreGuiInset = true,
+	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local layer = UiKit.make("Frame", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromOffset(0, 0),
+	}, gui)
+	local banner = UiKit.make("CanvasGroup", {
+		Name = "Banner",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(360, 150),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, layer)
+	Chrome.window(banner, 1) -- the same window body as every menu: dark line, light rim, gradient fill
+	local pop = UiKit.make("UIScale", { Scale = 0.6 }, banner)
+	Parts.text(banner, {
+		Text = "LEVEL UP!",
+		TextSize = 46,
+		TextTruncate = Enum.TextTruncate.None,
+		Position = UDim2.fromOffset(0, 16),
+		Size = UDim2.new(1, 0, 0, 56),
+		ZIndex = 3,
+	}, 4)
+	local strip = Chrome.strip(banner, {
+		Position = UDim2.fromOffset(28, 84),
+		Size = UDim2.new(1, -56, 0, 46),
+		ZIndex = 3,
+	})
+	local number = Parts.text(strip, {
+		Text = "",
+		TextSize = 30,
+		TextColor3 = GOLD,
+		TextTruncate = Enum.TextTruncate.None,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 4,
+	}, 3)
+	return { gui = gui, layer = layer, banner = banner, number = number, pop = pop, gen = 0 }
+end
+
+function LevelUpFx.Play(level: number)
+	local reduced = SettingsLogic.get("reducedMotion") == true
+	if current == nil or current.gui.Parent == nil then
+		current = build()
+	end
+	local fx = current
+	fx.gen += 1
+	local mine = fx.gen
+	fx.number.Text = "You reached Lv. " .. tostring(level)
+	fx.banner.GroupTransparency, fx.banner.Position = 0, UDim2.fromScale(0.5, 0.5)
+	popScale(fx.pop, if reduced then 1 else 1.15)
+	burst(fx.layer, reduced)
+	if LevelUpFx.Cue then
+		LevelUpFx.Cue("LevelUp")
+	end
+	task.delay(HOLD, function()
+		if fx.gen ~= mine or fx.gui.Parent == nil then
+			return -- another level-up took over the banner
+		end
+		tween(fx.banner, 0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In, {
+			GroupTransparency = 1,
+			Position = UDim2.fromScale(0.5, 0.35),
+		}).Completed:Once(function()
+			if fx.gen == mine then
+				fx.gui:Destroy()
+				if current == fx then
+					current = nil
+				end
+			end
+		end)
+	end)
+end
+
+return LevelUpFx

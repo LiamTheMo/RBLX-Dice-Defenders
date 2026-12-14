@@ -7,8 +7,12 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
 local Display = require(ReplicatedStorage.Shared.Display)
+local MatchClock = require(script.Parent.MatchClock)
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local Parts = require(script.Parent.Bag.Parts)
 local EnemyRig = require(script.Parent.EnemyRig)
+local EnemyStatus = require(ReplicatedStorage.Shared.EnemyStatus)
+local EnemyStatusStrip = require(script.Parent.EnemyStatusStrip)
 local BossAbilityPlayer = require(script.Parent.BossAbilityPlayer)
 local NetClient = require(script.Parent.NetClient)
 local Projectiles = require(script.Parent.Effects.Projectiles)
@@ -20,6 +24,7 @@ local RareFx = require(script.Parent.Effects.NewDice.RareFx)
 local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local EpicCues = require(script.Parent.Effects.NewDice.EpicCues)
 local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
+local BossAura = require(script.Parent.Effects.BossAura.BossAura)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 local EnemyView = {}
@@ -61,7 +66,9 @@ end
 local function remove(id: number)
 	local e = enemies[id]
 	if e then
+		BossAbilityPlayer.Remove(e)
 		RareFx.ClearEnemy(e) -- hex marks back to the pool
+		BossAura.Release(e) -- fades out in the world before the part goes
 		Projectiles.CancelTarget(e.part) -- shots still in the air at a gone enemy vanish with it
 		e.part:Destroy()
 		enemies[id] = nil
@@ -91,8 +98,8 @@ local function settle(id: number, e, now: number)
 		airborne += shot.amount
 	end
 	local hp = math.max(0, e.hp - e.over + airborne)
-	e.fill.Size = UDim2.fromScale(math.clamp(hp / e.maxHp, 0, 1), 1)
-	e.hpText.Text = DamageText.Format(math.ceil(hp))
+	e.fill.Size = UDim2.new(math.clamp(hp / e.maxHp, 0, 1), 0, 1, 2)
+	e.hpText.Text = DamageText.Format(math.ceil(hp)) .. "/" .. DamageText.Format(math.ceil(e.maxHp))
 	if e.dead and (hp <= 0 or #flying == 0) then
 		remove(id)
 	end
@@ -103,7 +110,8 @@ local function spawn(record)
 		return
 	end
 	local size = SIZES[record.Kind] or 2.4
-	local style = Display.Enemies[record.Variant or record.Kind] or Display.Enemies[record.Kind]
+	local style = Display.Enemies[Display.EnemyKey(record.Kind, record.Variant, Layout.World())]
+		or Display.Enemies[record.Kind]
 	local height = EnemyRig.Height(record.Kind, record.Variant) -- nil: no rigged model, keep the cube
 	if height then
 		size = height
@@ -118,7 +126,7 @@ local function spawn(record)
 	p.Color = if style then style.Color else Color3.new(1, 0, 1)
 	p.Material = Enum.Material.SmoothPlastic
 	p.Position = Layout.PositionAt(
-		record.Speed * (workspace:GetServerTimeNow() - record.SpawnAt),
+		record.Speed * (MatchClock.Now() - record.SpawnAt),
 		record.Seat,
 		record.Arena or record.PlayerCount
 	) + Vector3.yAxis * (size / 2)
@@ -127,36 +135,87 @@ local function spawn(record)
 		p.Transparency = 1 -- the invisible box only carries the health bar and the hit position
 	end
 
+	-- Health bar: the enemy's name above a red rounded bar with a dark outline and "current/max" over it.
+	local boss = record.Kind == "Boss"
+	local cam = workspace.CurrentCamera
+	local k = if cam and cam.ViewportSize.Y < 500 then 0.7 else 1 -- phones: a smaller bar (UiKit.PHONE_H)
+	local function S(n: number): number
+		return math.max(1, math.round(n * k))
+	end
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(if record.Kind == "Boss" then 120 else 64, 22)
-	gui.StudsOffset = Vector3.new(0, size / 2 + (if rig then 1.0 else 1.5), 0)
+	local room = EnemyStatusStrip.HEADROOM -- equal headroom top and bottom keeps the bar where it was; the strip lives in the top one
+	gui.Size = UDim2.fromOffset(S(if boss then 180 else 116), S(if boss then 30 else 24) + 2 * room)
+	gui.StudsOffset = Vector3.new(0, size / 2 + (if rig then 1.3 else 1.8), 0)
 	gui.AlwaysOnTop = true
 	gui.Parent = p
+	local nameText = Parts.text(gui, {
+		Name = "EnemyName",
+		Text = if style then style.Name else tostring(record.Kind),
+		TextSize = S(if boss then 15 else 12),
+		TextTruncate = Enum.TextTruncate.None,
+		Position = UDim2.fromOffset(0, room),
+		Size = UDim2.new(1, 0, 0, S(if boss then 17 else 14)),
+		ZIndex = 2,
+	}, 1.5)
+	nameText.TextXAlignment = Enum.TextXAlignment.Center
+	local barH = S(if boss then 9 else 7) -- thin, like the player XP bar
 	local back = Instance.new("Frame")
-	back.Size = UDim2.new(1, 0, 0, 7)
-	back.Position = UDim2.new(0, 0, 1, -7)
-	back.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	back.Name = "Back"
+	back.Size = UDim2.new(1, 0, 0, barH)
+	back.Position = UDim2.new(0, 0, 1, -barH - room)
+	back.BackgroundColor3 = Color3.fromRGB(70, 10, 12) -- the XP bar's dark pill track: the only outline is on it, the fill runs right up to it
 	back.BorderSizePixel = 0
+	back.ClipsDescendants = true -- the fill is clipped to the rounded track and always fills it edge to edge
 	back.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = back
+	local outline = Instance.new("UIStroke")
+	outline.Color = Color3.fromRGB(8, 8, 10)
+	outline.Thickness = 2
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Parent = back
 	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(record.Hp / record.MaxHp, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(90, 220, 90)
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(record.Hp / record.MaxHp, 0, 1, 2) -- 1 px over at the top and bottom: nothing of the track shows above the fill
+	fill.Position = UDim2.fromOffset(0, -1)
+	fill.BackgroundColor3 = Color3.new(1, 1, 1)
 	fill.BorderSizePixel = 0
 	fill.Parent = back
-	local hpText = Instance.new("TextLabel") -- current total HP only, no max
-	hpText.Size = UDim2.new(1, 0, 0, 15)
-	hpText.BackgroundTransparency = 1
-	hpText.Font = Enum.Font.GothamBold
-	hpText.TextSize = 14
-	hpText.TextColor3 = Color3.new(1, 1, 1)
-	hpText.TextStrokeColor3 = Color3.new(0, 0, 0)
-	hpText.TextStrokeTransparency = 0
-	hpText.Text = DamageText.Format(math.ceil(record.Hp))
-	hpText.Parent = gui
+	local fillGradient = Instance.new("UIGradient")
+	fillGradient.Color = ColorSequence.new(Color3.fromRGB(255, 70, 60), Color3.fromRGB(196, 20, 24))
+	fillGradient.Rotation = 90
+	fillGradient.Parent = fill
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0.5, 0)
+	fillCorner.Parent = fill
+	for i = 1, 3 do -- the segment notches, as on the XP bar
+		local tick = Instance.new("Frame")
+		tick.Name = "Notch"
+		tick.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
+		tick.BorderSizePixel = 0
+		tick.AnchorPoint = Vector2.new(0.5, 0)
+		tick.Position = UDim2.fromScale(i / 4, 0)
+		tick.Size = UDim2.new(0, 2, 1, 0)
+		tick.ZIndex = 2
+		tick.Parent = back
+	end
+	local hpText = Parts.text(gui, { -- on the top layer and taller than the bar (not clipped by it), as the XP label
+		Name = "HpText",
+		Text = DamageText.Format(math.ceil(record.Hp)) .. "/" .. DamageText.Format(math.ceil(record.MaxHp)),
+		TextSize = S(if boss then 17 else 14), -- bigger than the bar: the text overflows it, outlined, as on the XP bar
+		TextTruncate = Enum.TextTruncate.None,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 1, -barH / 2 - 2 - room), -- the font sits low in its box: lifted to the bar's centre
+		Size = UDim2.new(1, 0, 0, barH + S(12)),
+		ZIndex = 10,
+	}, 1.5) -- the name's outline thickness
+	hpText.TextXAlignment = Enum.TextXAlignment.Center
 
 	p.Parent = folder
 	enemies[record.Id] = {
 		part = p,
+		gui = gui, -- the status icon strip lives in it
 		fill = fill,
 		hpText = hpText,
 		spawnAt = record.SpawnAt,
@@ -169,6 +228,7 @@ local function spawn(record)
 		lift = size / 2,
 		rig = rig,
 		variant = record.Variant,
+		special = record.Special == true, -- this boss drops a Mythic die when its wave is cleared
 		kind = record.Kind,
 		seat = record.Seat,
 		playerCount = record.Arena or record.PlayerCount, -- the layout arena key
@@ -179,6 +239,10 @@ local function spawn(record)
 	local e = enemies[record.Id]
 	if e.born then
 		setScale(e, MIN_SCALE)
+	end
+	-- ScaleTo rescales every ParticleEmitter under the model: attach after the pop-in or the aura grows x1000
+	if rig and record.Kind == "Boss" and e.special and not e.born then -- only the special boss (drops the die) has an aura
+		BossAura.Attach(e, record.Variant)
 	end
 end
 
@@ -243,16 +307,25 @@ local function playHitSound()
 	end
 end
 
+-- Status stamps ride the F record, weapon statuses the H record; e.st exists only once one was seen.
+local function noteStatus(e, record, authoritative: boolean?)
+	local st = e.st or {}
+	if EnemyStatus.Apply(st, record, authoritative) then
+		e.st = st
+	end
+end
+
 local function fire(record)
 	local e = enemies[record.Id]
 	if e == nil then
 		return
 	end
+	noteStatus(e, record)
 	local effectsEnabled = SettingsLogic.get("projectileEffects")
 	if record.Damage then
 		if effectsEnabled and record.Flight then
 			table.insert(e.flying, {
-				at = workspace:GetServerTimeNow() + record.Flight,
+				at = MatchClock.Now() + record.Flight,
 				amount = record.Damage,
 				critical = record.Critical,
 			})
@@ -288,7 +361,7 @@ local function fire(record)
 		return
 	end
 	-- From the path, not e.part: an enemy spawned in this batch isn't positioned until RenderStepped.
-	local to = Layout.PositionAt(e.speed * (workspace:GetServerTimeNow() - e.spawnAt), e.seat, e.playerCount)
+	local to = Layout.PositionAt(e.speed * (MatchClock.Now() - e.spawnAt), e.seat, e.playerCount)
 		+ Vector3.new(0, e.lift, 0)
 	t.part.Size = Vector3.new(0.35, 0.35, (to - from).Magnitude)
 	t.part.CFrame = CFrame.lookAt((from + to) / 2, to)
@@ -321,11 +394,12 @@ local function onBatch(batch)
 			onMarker(record)
 		end
 	end
-	local now = workspace:GetServerTimeNow()
+	local now = MatchClock.Now()
 	for _, record in batch.H or {} do
 		local e = enemies[record.Id]
 		if e then
 			e.hp, e.over = record.Hp, record.Over or 0
+			noteStatus(e, record, true)
 			if record.Speed and record.SpawnAt then
 				e.speed, e.spawnAt = record.Speed, record.SpawnAt
 			end
@@ -334,7 +408,15 @@ local function onBatch(batch)
 	end
 	for _, record in batch.A or {} do
 		local e = enemies[record.Id]
-		if e then
+		if record.Phase == "state" and record.Info then
+			if record.Ability == "WhiteoutPillars" then
+				BossAbilityPlayer.Update("BlizzardShaman",record.Info.PillarId,record.Info)
+			elseif record.Ability == "PortalSummon" then
+				BossAbilityPlayer.Update("GoblinKing", record.Info.PortalId, record.Info) -- a portal hit: the counter, then the close when it is broken
+			elseif record.Ability == "GlacialArmor" then
+				BossAbilityPlayer.Update("AvalancheKing",record.Id,record.Info)
+			end
+		elseif e then
 			BossAbilityPlayer.On(e, record)
 		end
 	end
@@ -360,15 +442,25 @@ local function onBatch(batch)
 	end
 end
 
+local crowd, frameNo = 0, 0 -- enemies seen last frame; above CROWD, ordinary rigs pose every other frame
+local CROWD = 30
+
 local function onFrame(dt: number)
-	local now = workspace:GetServerTimeNow()
+	frameNo += 1
+	local seen = 0
+	local now = MatchClock.Now()
 	local still = SettingsLogic.get("reducedMotion")
+	local camera = workspace.CurrentCamera
 	for id, e in enemies do
+		seen += 1
 		if #e.flying > 0 then
 			settle(id, e, now)
 			if not enemies[id] then
 				continue
 			end
+		end
+		if e.st then
+			EnemyStatusStrip.Update(e, now)
 		end
 		local dist = e.speed * (now - e.spawnAt)
 		local p = Layout.PositionAt(dist, e.seat, e.playerCount)
@@ -377,34 +469,52 @@ local function onFrame(dt: number)
 			setScale(e, 1 - (1 - MIN_SCALE) * (1 - t) ^ 2)
 			if t == 1 then
 				e.born = nil
+				if e.rig and e.kind == "Boss" and e.special then
+					BossAura.Attach(e, e.variant)
+				end
 			end
 		end
 		-- a rig's invisible box keeps its full size (health bar, hit point); only a cube grows from the ground
-		e.part.Position = p + Vector3.new(0, e.lift * (if e.rig then 1 else e.scale), 0)
+		local target = Vector3.new(p.X, p.Y + e.lift * (if e.rig then 1 else e.scale), p.Z)
+		if e.part.Position ~= target then
+			e.part.Position = target
+		end
 		if e.rig then
-			local ahead = Layout.PositionAt(dist + 1, e.seat, e.playerCount)
+			local visualDist, height = BossAbilityPlayer.Root(e,now,dist)
+			local ground = if visualDist == dist then p else Layout.PositionAt(visualDist,e.seat,e.playerCount)
+			if height ~= 0 then ground += Vector3.yAxis * (if still then height * 0.35 else height) end
+			local ahead = Layout.PositionAt(visualDist + 1, e.seat, e.playerCount)
 			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
-			local override = if e.ability and not still then BossAbilityPlayer.Pose(e, now) else nil
-			EnemyRig.Step(e.rig, dist, p, ahead, still, override)
+			local override = if e.ability then BossAbilityPlayer.Pose(e, now) else nil
+			if still and override then
+				if e.bossId then override.weight *= 0.55 else override = nil end
+			end
+			if crowd <= CROWD or e.kind == "Boss" or (frameNo + id) % 2 == 0 then -- the motor writes are the cost of a crowd
+				EnemyRig.Step(e.rig, dist, ground, ahead, still, override, BossAbilityPlayer.Pitch(e, now))
+			end
+			if camera then
+				BossAura.Step(e, os.clock(), camera.CFrame.Position)
+			end
 		end
 	end
+	crowd = seen
 	local clock = os.clock()
 	for _, t in tracers do
 		if t.part.Parent and t.untilTime <= clock then
 			t.part.Parent = nil
 		end
 	end
-	local reducedMotion = SettingsLogic.get("reducedMotion")
-	Projectiles.Step(dt, reducedMotion)
-	LegendaryFx.Step(dt, reducedMotion)
-	RarityEffects.StepStatus(now, reducedMotion)
-	DamageText.Step(dt, reducedMotion)
+	Projectiles.Step(dt, still)
+	LegendaryFx.Step(dt, still)
+	RarityEffects.StepStatus(now, still)
+	DamageText.Step(dt, still)
 	if chronoCells then
-		RarityEffects.StepChrono(reducedMotion)
+		RarityEffects.StepChrono(still)
 	end
 end
 
 local function clearEffects()
+	BossAura.ClearAll()
 	Projectiles.Clear()
 	LegendaryFx.Clear()
 	MythicSecretFx.Clear()
@@ -535,6 +645,7 @@ function EnemyView.Start()
 		)
 		if snapshot.Phase ~= "Playing" then
 			clear()
+			BossAbilityPlayer.Clear()
 			clearEffects()
 		end
 	end)

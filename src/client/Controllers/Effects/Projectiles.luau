@@ -1,6 +1,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Display = require(ReplicatedStorage.Shared.Display)
+local MatchClock = require(script.Parent.Parent.MatchClock)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local DiceVisuals = require(script.Parent.Parent.Dice.Visuals)
 local ProjectileStyles = require(script.Parent.ProjectileStyles)
@@ -11,7 +12,7 @@ local DiceWiring = require(script.Parent.DiceWiring)
 
 local Projectiles = {}
 
-local MAX_SHOTS = 40
+local MAX_SHOTS = 80
 local SIZE_SCALE = ProjectileScale.Flight
 local IMPACT_SCALE = ProjectileScale.Impact
 local IMPACT_BASE = ProjectileScale.FlightLegacy
@@ -187,7 +188,7 @@ end
 -- C06's hit ring doubles as the slow marker: expands, settles to a steady ring and lasts the real slow
 -- (SlowUntil from the hit record). A refresh extends the end time; it does not replay the expansion.
 local function startSlowMarker(target: BasePart, expiresAt: number?, parent: Instance, scale: number)
-	local now = workspace:GetServerTimeNow()
+	local now = MatchClock.Now()
 	local expires = expiresAt or now + SLOW_FALLBACK
 	if expires <= now then
 		return
@@ -231,7 +232,7 @@ local function fire(parent, enemy, attack, reducedMotion, style, visualLane, onI
 	if not shot then
 		return not style.impactOnly, false
 	end
-	local distance = attack.Distance or enemy.speed * (workspace:GetServerTimeNow() - enemy.spawnAt)
+	local distance = attack.Distance or enemy.speed * (MatchClock.Now() - enemy.spawnAt)
 	local center = Layout.PositionAt(distance, enemy.seat, enemy.playerCount) + Vector3.yAxis * enemy.lift
 	-- The die stands on a 0.4-stud pad, with a quarter stud between its top and the launch.
 	local from = if style.impactOnly
@@ -253,7 +254,7 @@ local function fire(parent, enemy, attack, reducedMotion, style, visualLane, onI
 	shot.elapsed = 0
 	shot.impact = nil
 	shot.onImpact = onImpact
-	local arrival = workspace:GetServerTimeNow() + shot.flight
+	local arrival = MatchClock.Now() + shot.flight
 	if shot.visuals then
 		shot.enemySeat, shot.playerCount = enemy.seat, enemy.playerCount
 		shot.attack = attack
@@ -349,7 +350,7 @@ local function fireCommon(
 	-- Reduced Motion softens flashes; the shot itself still flies (a phone with the OS setting on must still see it).
 	local flight = attack.Flight or (center - from).Magnitude / style.speed -- the server's clock
 	if enemy.hp > 0 then
-		local arrival = workspace:GetServerTimeNow() + flight
+		local arrival = MatchClock.Now() + flight
 		center = Layout.PositionAt(enemy.speed * (arrival - enemy.spawnAt), enemy.seat, enemy.playerCount)
 			+ Vector3.yAxis * enemy.lift
 	end
@@ -398,7 +399,7 @@ local function fireCommon(
 	end
 
 	local function update(dt: number): boolean
-		elapsed += dt
+		elapsed += dt * MatchClock.Mult() -- flights are sim seconds
 		if not impacted then
 			if elapsed < flight then
 				local progress = elapsed / flight
@@ -543,7 +544,7 @@ local function routeShot(
 	local flight = attack.Flight or (center - from).Magnitude / 150
 	if enemy.hp > 0 then -- aim ahead of a living enemy by the flight time
 		center = Layout.PositionAt(
-			enemy.speed * (workspace:GetServerTimeNow() + flight - enemy.spawnAt),
+			enemy.speed * (MatchClock.Now() + flight - enemy.spawnAt),
 			enemy.seat,
 			enemy.playerCount
 		) + Vector3.yAxis * enemy.lift
@@ -678,7 +679,7 @@ function Projectiles.Marker(parent: Folder, record, reducedMotion: boolean, enem
 end
 
 local function advance(shot, dt: number, camera: Camera)
-	shot.elapsed += dt
+	shot.elapsed += dt * MatchClock.Mult()
 	if not shot.impact then
 		local surface = shot.surface
 		if shot.elapsed < shot.flight then
@@ -747,7 +748,7 @@ function Projectiles.Step(dt: number, reducedMotion: boolean?)
 			end
 		end
 	end
-	local now = workspace:GetServerTimeNow()
+	local now = MatchClock.Now()
 	local steady = Fx.Tier(reducedMotion == true) == "Low"
 	for target, marker in slowMarkers do
 		if not target.Parent or marker.expires <= now then

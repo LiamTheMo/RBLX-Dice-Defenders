@@ -2,11 +2,32 @@
 -- Pure (Roblox-light) tables and maths behind BossFx: boss palettes, per-hook live-part budgets, particle counts per
 -- quality tier, spiral / confetti motion. Kept apart so tests/luau can check palettes, budgets and curves headless.
 
+local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 local BossFxData = {}
+
+BossFxData.Sockets = require(script.Parent.PillarSockets)
+
+function BossFxData.Socket(arena: any, seat: number, slot: number?): Vector3?
+	local seats = BossFxData.Sockets[Layout.ArenaOf(arena)]
+	local slots = seats[seat]
+	return if slots and slot then slots[slot] else nil
+end
 
 local hex = Color3.fromHex
 
 BossFxData.Palette = table.freeze({
+	AvalancheKing = table.freeze({
+		Core = hex("#31D3FC"), Light = hex("#A3E2FC"), Glacier = hex("#E9F7FD"), Shell = hex("#B1DAFC"),
+		Frost = hex("#7EADEC"), Deep = hex("#38629C"), Highlight = hex("#FEFEFE"), Glow = hex("#84F2FD"),
+	}),
+	BlizzardShaman = table.freeze({
+		Ice = hex("#7ADCFC"), Bright = hex("#BBE1FD"), Blue = hex("#5EB0FC"), Rim = hex("#E4F6FE"),
+		Counter = hex("#525A8A"), Scarf = hex("#653193"), Violet = hex("#783EB3"), Numeral = hex("#E2F8FA"),
+	}),
+	IceDragon = table.freeze({
+		Scale = hex("#144996"), Blue = hex("#317BD6"), Wing = hex("#59CCFD"), Cyan = hex("#69C0EF"),
+		Shadow = hex("#444B7E"), Ice = hex("#95E9FE"), Bright = hex("#B4EEFD"), Marker = hex("#F6FEFE"),
+	}),
 	GoblinKing = table.freeze({
 		Gold = hex("#FFC933"),
 		Slate = hex("#3d4a5c"), -- the summon portal: base, glow and dark core of the map portal structure
@@ -29,11 +50,19 @@ BossFxData.Palette = table.freeze({
 
 -- Most mesh/plain parts one hook keeps alive at full quality. Boss total (hooks that overlap) must stay <= 40.
 BossFxData.Budget = table.freeze({
+	AvalancheKing = table.freeze({ Cast = 12, Shell = 12 }),
+	BlizzardShaman = table.freeze({ Cast = 12, Pillar = 12 }),
+	IceDragon = table.freeze({ Cast = 24 }),
 	GoblinKing = table.freeze({ Windup = 7, Cast = 7 }), -- Cast: the 7-layer PortalFx portal
 	CursedKing = table.freeze({ Windup = 5, Cast = 11, Locks = 30 }), -- Locks: 6 dice x (ring + shell + 2 chains + plate)
 	CourtJester = table.freeze({ Windup = 13, Cast = 15, Impact = 10 }),
 })
 BossFxData.MaxLive = 40
+BossFxData.ParticleBudget = table.freeze({
+	Cast = table.freeze({ Full = 250, Low = 125, Handles = 6 }),
+	Shell = table.freeze({ Full = 60, Low = 30, Handles = 1 }),
+	Pillar = table.freeze({ Full = 40, Low = 20, Handles = 1 }),
+})
 
 -- The portal grows in exactly like a die appearing on the board (BoardView: MIN_DIE_SCALE 0.001, EXPAND_TIME 0.25 s,
 -- 1 - (1 - min) * (1 - t)^2) and shrinks closed with the same curve reversed.

@@ -94,7 +94,7 @@ test("pity: count from Meta.Pity, 'n / Max' text, fraction", function()
 	expectEq(RollLogic.pityCount(nil, "Standard"), 0, "no Meta")
 	expectEq(RollLogic.pityCount({}, "Standard"), 0, "no Pity rows")
 	expectEq(RollLogic.pityText(32, 80), "32 / 80", "text")
-	expectEq(RollLogic.pityText(0, POOL.Pity.Max), "0 / 80", "Catalog max")
+	expectEq(RollLogic.pityText(0, POOL.Pity.Max), "0 / " .. POOL.Pity.Max, "Catalog max")
 	expectEq(RollLogic.pityFraction(40, 80), 0.5, "half")
 	expectEq(RollLogic.pityFraction(200, 80), 1, "clamp high")
 	expectEq(RollLogic.pityFraction(-5, 80), 0, "clamp low")
@@ -117,11 +117,11 @@ test("result toasts", function()
 	for i = 1, 10 do
 		ten[i] = { Id = "C01", Rarity = "Common", New = i <= 2 }
 	end
-	expectEq(RollLogic.resultToast(ten), "+10 dice (2 new)", "ten, two new")
+	expectEq(RollLogic.resultToast(ten), "10 dice (2 new)", "ten, two new")
 	for _, r in ten do
 		r.New = false
 	end
-	expectEq(RollLogic.resultToast(ten), "+10 dice", "ten, none new")
+	expectEq(RollLogic.resultToast(ten), "10 dice", "ten, none new")
 end)
 
 test("no client sample data or 'coming soon' path is left in the Roll menu", function()

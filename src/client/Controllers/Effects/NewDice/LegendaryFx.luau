@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local MatchClock = require(script.Parent.Parent.Parent.MatchClock)
 local Fx = require(script.Parent.Parent.FxLib)
 local FxCore = require(script.Parent.Parent.FxCore)
 local EmitterLayers = require(script.Parent.Parent.EmitterLayers)
@@ -62,7 +63,7 @@ local function wired(id: string): boolean
 end
 
 local function nowT(): number
-	return workspace:GetServerTimeNow()
+	return MatchClock.Now()
 end
 
 local function enabled(): boolean
@@ -112,20 +113,6 @@ local function animate(dur: number, update: (number, number) -> (), onEnd: (() -
 	if h == nil and onEnd then
 		onEnd()
 	end
-end
-
--- Runs at server time `startAt` (or now when that is past), dur seconds.
-local function animateAt(startAt: number, dur: number, update: (number, number) -> (), onEnd: (() -> ())?)
-	after(startAt, function()
-		local late = nowT() - startAt
-		if late >= dur then
-			if onEnd then
-				onEnd()
-			end
-			return
-		end
-		animate(dur, update, onEnd, late)
-	end)
 end
 
 local function play(layers: any, pos: Vector3)

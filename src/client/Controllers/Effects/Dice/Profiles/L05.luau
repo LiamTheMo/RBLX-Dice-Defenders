@@ -11,7 +11,7 @@ local L05 = {}
 
 local PT, PG = "#9FE8DF", "#F7D98A" -- teal-tinted / gold-tinted flash starts (never near-white)
 local TEAL, MAG, GOLD, BASE, SMK = "#2EC4B6", "#D63A9A", "#F2C14E", "#3B3FA8", "#9AA0A8"
-local TILE = { TEAL, MAG, GOLD, BASE } -- solid (non-neon) tile bodies: all four tile colours over one life
+local TILE = { TEAL, BASE, MAG, GOLD } -- solid (non-neon) tile bodies: all four tile colours over one life
 local GOLD_C = "#CCC14E" -- gold with channels clamped to #CC (no near-white add-up)
 local TILE_F = { TEAL, MAG, GOLD_C, BASE } -- flight head: no pale stop (white blowout)
 local GLINT = { TEAL, MAG, GOLD } -- additive glints: no indigo (it would vanish)
@@ -25,7 +25,16 @@ L05.name = "Mosaic"
 L05.palette = { hot = GOLD, mid = TEAL, cool = BASE }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+local function tx(
+	id: string,
+	at: number,
+	dur: number,
+	text: string?,
+	color: string,
+	anchor: string,
+	rise: number,
+	w: number?
+)
 	return {
 		id = id,
 		role = "BADGE",
@@ -35,7 +44,7 @@ local function tx(id: string, at: number, dur: number, text: string?, color: str
 		dur_ms = dur,
 		curves = { size = "backOut", alpha = "snap" },
 		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
+		size_studs = { w or 2.4, rise, w or 2.4 },
 		count = 0,
 		anchor = anchor,
 		text = text,
@@ -207,11 +216,11 @@ local function tiles(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
+		count = math.max(1, math.ceil(n * 0.55)),
+		lifetime = life * 1.3,
 		speed_range = speed,
 		spread = 180,
-		squash_keys = { { 0, 0.6 }, { 0.5, 0.3 }, { 1, 0.55 } },
+		squash_keys = { { 0, 0.9 }, { 0.5, 0.9 }, { 1, 0.9 } },
 		size_keys = { { 0, s }, { 0.6, 0.8 * s }, { 1, 0.3 * s } },
 		alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
 		rot = { 0, 360 },
@@ -223,7 +232,7 @@ local function tiles(
 	for k, v in o or {} do
 		t[k] = v
 	end
-	return em(id, "CORE", "HardGlow", tier, at, dur, s, TILE, "snap", "linearOut", t)
+	return em(id, "CORE", "L04_Chip4", tier, at, dur, s, TILE, "snap", "linearOut", t) -- r13c: plain Chip squares take the four tile colours (Tile2 art is all blue)
 end
 
 local function glints(
@@ -237,8 +246,8 @@ local function glints(
 	o: { [string]: any }?
 )
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
+		count = math.max(1, math.ceil(n * 0.55)),
+		lifetime = life * 1.4,
 		speed_range = speed,
 		spread = 180,
 		rot = { 8, 52 },
@@ -251,41 +260,66 @@ local function glints(
 	return em(id, "SPARKS", "Sparkle4", tier, at, dur, 0.5, { GOLD, GOLD, TEAL }, "linearOut", "linearOut", t)
 end
 
+-- One fixed mosaic tile slot: count 1, speed 0.01 (no drift), own att_offset, short stagger (deterministic, no random disc).
+local function slot(id: string, tier: string, at: number, x: number, z: number, s: number, life: number)
+	return em(id, "CORE", "HardGlow", tier, at, 300, s, TILE, "backOut", "linearOut", {
+		count = 1,
+		lifetime = life,
+		size_start = 0.7 * s,
+		speed = 0.01,
+		spread = 0,
+		emit_dir = "Top",
+		squash = 0,
+		rot = { 11, 37 },
+		att_offset = { x, 1.6, z },
+		alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
+		neon = false,
+	})
+end
+
+-- Merge row (shortcut: 9 fixed slots would be 9 emitters, cap is 6): ONE layer per row at its own z, three tiles fanned along X
+-- by speed (Right, 1.5-6 studs/s, no drag) from x = -2: a 3 wide line per row, the three rows stack into the 3x3 block.
+local function mrow(id: string, tier: string, at: number, z: number)
+	return em(id, "CORE", "HardGlow", tier, at, 500, 1.5, TILE, "backOut", "linearOut", {
+		count = 3,
+		lifetime = 0.5,
+		size_start = 1.0,
+		speed_range = { 1.5, 6 },
+		spread = 0,
+		emit_dir = "Right",
+		squash = 0,
+		rot = { 11, 37 },
+		att_offset = { -2, 1.6, z },
+		alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
+		neon = false,
+	})
+end
+
 -- Hit beat: normal / heavy / boss grow by layers (smoke on heavy, ring B on boss) and size, never size alone.
 local function hit(kind: string): { [string]: any }
 	if kind == "normal" then
 		return {
 			dur_ms = 500,
 			layers = {
-				flash("hit_flash", 0, 50, 2.0),
-				tiles("hit_core", "low", 0, 500, 1.0, 10, { 6, 11 }, 0.5),
-				glints("hit_sparks", "full", 0, 400, 8, { 3, 8 }, 0.4),
+				flash("hit_flash", 0, 50, 4.2, { "#FFF0F8", MAG }),
+				-- r13d: one colour per emitter (a ramp blends one hue per life); hit_sparks / left_tiles traded for the cap
+				tiles("hit_core", "low", 0, 500, 0.5, 5, { 6, 11 }, 0.5, { colors = { TEAL, TEAL, TEAL } }),
+				tiles("hit_core_b", "full", 0, 500, 0.5, 5, { 6, 11 }, 0.5, { colors = { GOLD, GOLD, GOLD } }),
+				tiles("hit_core_c", "full", 0, 500, 0.5, 5, { 6, 11 }, 0.5, { colors = { MAG, MAG, MAG } }),
 				glow("hit_glow", "low", 0, 300, 3.2, { MAG, MAG, BASE }),
-				ring(
-					"hit_ring",
-					"Shockwave",
-					"full",
-					0,
-					220,
-					3.4,
-					{ TEAL, TEAL, TEAL },
-					{ alpha_keys = { { 0, 0.1 }, { 1, 0.9 } } }
-				),
+				-- ground decal (the edge-on emitter ring drew a horizontal needle)
 				plain(
-					"left_tiles",
-					"DECAL",
+					"hit_ring",
+					"RING",
 					"decal",
 					"full",
 					0,
-					500,
-					{ 2.4, 1, 2.4 },
-					{ TEAL, MAG, GOLD },
+					220,
+					{ 4.1, 1, 4.1 },
+					{ TEAL, TEAL, TEAL },
 					"outCubic",
 					"linearOut",
-					{
-						texture = "FxTex_HardGlow",
-						anchor = "ground",
-					}
+					{ texture = "FxTex_Shockwave", anchor = "ground", alpha_keys = { { 0, 0.1 }, { 1, 0.9 } } }
 				),
 			},
 		}
@@ -294,7 +328,7 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 450,
 			layers = {
 				flash("hit_flash_heavy", 0, 60, 3.0, { PT, TEAL }),
-				tiles("hit_core_heavy", "low", 0, 450, 1.3, 18, { 4, 9 }, 0.5),
+				tiles("hit_core_heavy", "low", 0, 450, 0.7, 20, { 4, 9 }, 0.5),
 				glints("hit_sparks_heavy", "full", 0, 450, 14, { 4, 9 }, 0.4),
 				glow("hit_glow_heavy", "low", 0, 350, 4.2, HOT),
 				ring("hit_ring_heavy", "Shockwave", "full", 0, 260, 3.4, { TEAL, TEAL, TEAL }),
@@ -310,8 +344,8 @@ local function hit(kind: string): { [string]: any }
 					"outExpo",
 					"linearOut",
 					{
-						count = 4,
-						lifetime = 0.3,
+						count = 2,
+						lifetime = 0.5,
 						speed = { 0.6, 1.6 },
 						spread = 180,
 						size_start = 0.5,
@@ -326,7 +360,7 @@ local function hit(kind: string): { [string]: any }
 		dur_ms = 650,
 		layers = {
 			flash("hit_flash_boss", 0, 80, 4.0, { PT, TEAL }),
-			tiles("hit_core_boss", "low", 0, 600, 1.6, 24, { 4, 10 }, 0.6),
+			tiles("hit_core_boss", "low", 0, 600, 0.9, 26, { 4, 10 }, 0.6),
 			glints("hit_sparks_boss", "full", 0, 500, 30, { 4, 10 }, 0.5),
 			glow("hit_glow_boss", "low", 0, 450, 5.2, HOT),
 			ring("hit_rings", "Shockwave", "full", 0, 300, 6.4, { TEAL, TEAL, TEAL }),
@@ -360,7 +394,7 @@ L05.beats = {
 			light("idle_light", "full", 0, 2800, 3.5, 0.45, "pulse", "die"),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2800, 3.0, HEAT, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 2,
 				att_offset = { 0, 0.6, 0 },
@@ -368,8 +402,8 @@ L05.beats = {
 			}),
 			em("idle_glint", "CORE", "HardGlow", "low", 0, 2800, 0.9, GLINT, "easeInOut", "pulse", {
 				count = 1,
-				rate = 5,
-				lifetime = 0.7,
+				rate = 2,
+				lifetime = 1.5,
 				size_start = 0.6,
 				squash = 0.2,
 				rot = { 11, 37 },
@@ -377,12 +411,12 @@ L05.beats = {
 				alpha_keys = SOFT(0.6, 0.35, 0.8),
 			}),
 			ring("idle_snake", "RingDash", "full", 0, 2800, 1.8, SNAKE, {
-				rate = 3,
+				rate = 1.5,
 				count = 1,
-				lifetime = 1.4,
+				lifetime = 2,
 				size_start = 1.5,
 				rot = { 11, 37 },
-				rot_speed = { -60, -30 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 1.6, 0 },
 				alpha_keys = SOFT(0.6, 0.35, 0.8),
 			}),
@@ -399,8 +433,8 @@ L05.beats = {
 				"linearOut",
 				{
 					count = 1,
-					rate = 4,
-					lifetime = 1.2,
+					rate = 1.5,
+					lifetime = 2,
 					speed = { 0.6, 1.2 },
 					spread = 40,
 					emit_dir = "Top",
@@ -417,8 +451,8 @@ L05.beats = {
 		layers = {
 			light("fire_light", "full", 0, 200, 3.0, 1.0, "easeIn", "die", GOLD),
 			em("fire_core", "CORE", "HardGlow", "low", 0, 200, 2.2, { MAG, MAG, GOLD }, "backOut", "linearOut", {
-				rate = 14,
-				lifetime = 0.18,
+				rate = 8,
+				lifetime = 0.25,
 				size_start = 0.7,
 				squash = 0.5,
 				speed = { 1.5, 2.5 },
@@ -440,8 +474,8 @@ L05.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 40,
-					lifetime = 0.2,
+					rate = 16,
+					lifetime = 0.3,
 					speed = { 3, 5 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -463,86 +497,100 @@ L05.beats = {
 			flash("fire_flash", 200, 50, 1.8, { PG, GOLD }),
 		},
 	},
-	-- Flight (200 -> 533): the tile flips edge over edge (squash_keys) with a four-colour face, gold halo behind it locked,
-	-- ribbon + tile scatter left behind (unlocked, Back only), gold glints.
+	-- Flight (200 -> 533): spinning four-colour Chip tile + gold rim, ribbon + tile chips left behind (unlocked, Back only),
+	-- teal halo, gold glints. Windows 0 -> beat; non-spark sizes <= 1.6 (head-size rule, Layers.travelScale).
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 200, 333, 1.0, TILE_F, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.14,
+			-- spinning tile (720 deg/s = 360 per 0.5 s) cycling teal -> magenta -> gold -> indigo
+			-- Tile3 chevron is drawn tilted ~20 deg: rot -20 counter-rotates it so it points along the flight (VelocityParallel + aim)
+			em("flight_core", "CORE", "L05_Tile4", "low", 0, 533, 1.0, { "#FFE3F2", "#FFE3F2" }, "snap", "linearOut", {
+				count = 1,
+				lifetime = 0.533,
 				size_start = 1.0,
-				locked_to_part = true,
-				squash_keys = { { 0, 0.9 }, { 0.5, 0.18 }, { 1, 0.9 } },
-				rot = { 11, 37 },
-				rot_speed = { 200, 400 },
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
-				neon = false,
-			}),
-			em(
-				"flight_glow",
-				"GLOW",
-				"SoftGlow",
-				"full",
-				200,
-				333,
-				2.0,
-				{ MAG, GOLD_C, BASE },
-				"linearOut",
-				"linear",
-				{
-					rate = 20,
-					lifetime = 0.2,
-					size_start = 1.0,
-					locked_to_part = true,
-					alpha_keys = SOFT(0.75, 0.8, 1),
-				}
-			),
-			em("flight_ribbon", "TRAIL", "Streak", "low", 200, 333, 1.3, GLINT, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.3,
-				speed = { 1, 3 },
-				spread = 4,
-				squash = -0.8,
+				squash = 0,
+				speed_range = { 0.3, 0.8 },
+				spread = 2,
+				emit_dir = "Front",
 				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
+				locked_to_part = true,
+				rot = { -25, -25 }, -- r13f: tilt ~25 deg like the sheet
+				rot_speed = { 0, 0 },
+				alpha_keys = { { 0, 0 }, { 0.7, 0 }, { 1, 0 } },
+				neon = true, -- r13d: sprite carries its own colour; the old pink/gold ramp tinted the rim red
 			}),
-			em("flight_scatter", "TRAIL", "HardGlow", "full", 200, 333, 0.55, TILE, "snap", "linearOut", {
-				rate = 28,
-				lifetime = 0.4,
+			em("flight_ribbon", "SPARKS", "StreakRev", "full", 0, 533, 2.6, GLINT, "linearOut", "linearOut", {
+				rate = 40,
+				count = 1,
+				lifetime = 0.2,
+				size_keys = { { 0, 3.4 }, { 1, 0.2 } },
 				speed = { 1, 3 },
+				spread = 4,
+				squash = -0.45,
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Front",
+				att_offset = { 0, 0, 2.9 },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
+			}),
+			em("flight_scatter", "TRAIL", "Chip", "full", 0, 533, 0.45, { TEAL, TEAL, TEAL }, "snap", "linearOut", {
+				rate = 16,
+				count = 1,
+				lifetime = 0.35,
+				speed = { 0.4, 1.2 },
 				spread = 30,
 				emit_dir = "Back",
-				squash = 0.55,
+				squash = 0.1,
 				rot = { 0, 360 },
 				rot_speed = { -200, 200 },
-				size_keys = { { 0, 0.55 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.2 }, { 0.6, 0.45 }, { 1, 1 } },
+				size_keys = { { 0, 0.45 }, { 1, 0.2 } },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
 				neon = false,
+			}),
+			em("flight_scatter_b", "TRAIL", "Chip", "full", 0, 533, 0.45, { MAG, GOLD, GOLD }, "snap", "linearOut", {
+				rate = 16,
+				count = 1,
+				lifetime = 0.35,
+				speed = { 0.4, 1.2 },
+				spread = 30,
+				emit_dir = "Back",
+				squash = 0.1,
+				rot = { 0, 360 },
+				rot_speed = { -200, 200 },
+				size_keys = { { 0, 0.6 }, { 1, 0.2 } },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.3, { MAG, GOLD_C, BASE }, "linearOut", "linear", {
+				rate = 10,
+				count = 1,
+				lifetime = 0.3,
+				size_start = 1.0,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.9, 0.9, 1),
 			}),
 			em(
 				"flight_sparks",
 				"SPARKS",
 				"Sparkle4",
 				"full",
-				200,
-				333,
+				0,
+				533,
 				0.4,
 				{ GOLD, GOLD, TEAL },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 12,
-					lifetime = 0.3,
+					rate = 10,
+					count = 1,
+					lifetime = 0.4,
 					speed = { 1.5, 3.5 },
 					spread = 40,
 					emit_dir = "Back",
 					rot = { 8, 52 },
 				}
 			),
-			light("flight_light", "full", 200, 333, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
 	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },
@@ -553,9 +601,10 @@ L05.beats = {
 			name = "board_on",
 			dur_ms = 900,
 			layers = {
-				tx("on_tag", 0, 900, "BOARD", PG, "die", 0.8),
+				tx("on_tag", 0, 900, "+60% DMG", PG, "die", 0.8, 3.6),
+				tx("on_tag2", 0, 900, "+25% SPD", PG, "die", 1.6, 3.6),
 				flash("on_flash", 0, 150, 2.6),
-				ring("on_ring", "Shockwave", "low", 0, 550, 5.0, { TEAL, MAG, GOLD }, {
+				ring("on_ring", "Shockwave", "low", 0, 700, 9.0, { TEAL, TEAL, TEAL }, {
 					size_start = 0.5,
 					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 				}),
@@ -567,7 +616,6 @@ L05.beats = {
 					alpha_keys = { { 0, 0.15 }, { 1, 0.8 } },
 				}),
 				glow("on_glow", "low", 0, 600, 3.6, HEAT, { att_offset = { 0, 0.9, 0 } }),
-				glints("on_sparks", "full", 0, 500, 14, { 3, 8 }, 0.45, { att_offset = { 0, 0.6, 0 } }),
 				plain("on_tint", "SCREEN", "screen", "full", 0, 250, { 0.25, 0.1, 0.25 }, { TEAL }, "pulse", "pulse"),
 			},
 		},
@@ -609,7 +657,7 @@ L05.beats = {
 				light("held_light", "full", 0, 2000, 3.5, 0.9, "pulse", "die"),
 				em("held_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.6, HEAT, "easeInOut", "pulse", {
 					count = 1,
-					rate = 3,
+					rate = 1.5,
 					lifetime = 2,
 					size_start = 2.2,
 					att_offset = { 0, 0.6, 0 },
@@ -617,7 +665,7 @@ L05.beats = {
 				}),
 				ring("held_edge", "RingThin", "low", 0, 2000, 3.6, { TEAL, MAG, TEAL }, {
 					count = 1, -- burst at t=0 so the loop reads from frame 0 (rate alone starts ~330 ms late)
-					rate = 3,
+					rate = 1.5,
 					lifetime = 2,
 					size_start = 3.4,
 					rot = { 11, 37 },
@@ -626,11 +674,11 @@ L05.beats = {
 				}),
 				ring("held_snake", "RingDash", "full", 0, 2000, 2.4, SNAKE, {
 					count = 1,
-					rate = 5,
-					lifetime = 0.7,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.8,
 					rot = { 14, 44 },
-					rot_speed = { 40, 90 },
+					rot_speed = { 0, 0 },
 					att_offset = { 0, 1.6, 0 },
 					alpha_keys = SOFT(0.1, 0.2, 0.9),
 				}),
@@ -647,8 +695,8 @@ L05.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 4,
-						lifetime = 1.2,
+						rate = 1.5,
+						lifetime = 2,
 						speed = { 0.6, 1.2 },
 						spread = 30,
 						emit_dir = "Top",
@@ -698,33 +746,9 @@ L05.beats = {
 			glints("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5),
 			flash("merge_flare", 0, 200, 3.4, { PG, GOLD }),
 			ring("merge_ring", "Shockwave", "low", 0, 400, 4.0, { TEAL, TEAL, GOLD }),
-			em("merge_tiles", "CORE", "HardGlow", "low", 0, 600, 1.5, TILE, "backOut", "linearOut", {
-				count = 9,
-				lifetime = 0.6,
-				size_start = 1.0,
-				speed = { 2.5, 3.5 }, -- outward from the centre: a 3x3 spread, not one inward point
-				drag = 3,
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Outward",
-				emit_dir = "Top",
-				spread = 0,
-				squash = 0,
-				rot = { 0, 90 },
-				rot_speed = { -30, 30 },
-				att_offset = { 0, 1.6, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, { TEAL, TEAL, BASE }, "easeOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
-				speed = { 2, 5 },
-				spread = 14,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				emit_dir = "Top",
-			}),
+			mrow("merge_tiles", "low", 0, -1.7),
+			mrow("merge_tiles_b", "full", 40, 0),
+			mrow("merge_tiles_c", "full", 80, 1.7),
 			plain("merge_tint", "SCREEN", "screen", "full", 0, 250, { 0.25, 0.05, 0.25 }, { TEAL }, "pulse", "pulse"),
 		},
 	},
@@ -732,27 +756,12 @@ L05.beats = {
 	summon = {
 		dur_ms = 400,
 		layers = {
-			em("sum_tiles", "CORE", "HardGlow", "low", 0, 350, 1.4, TILE, "backOut", "linearOut", {
-				count = 4,
-				lifetime = 0.4,
-				size_start = 0.9,
-				speed = { 3, 4 }, -- outward to the corners (inward collapsed all 4 onto one point)
-				drag = 2,
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Outward",
-				emit_dir = "Top",
-				spread = 0,
-				squash = 0,
-				rot = { 0, 90 },
-				att_offset = { 0, 1.6, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
-				neon = false,
-			}),
+			slot("sum_tiles", "low", 0, -1.1, -1.1, 1.4, 0.4),
+			slot("sum_tiles_b", "full", 30, 1.1, -1.1, 1.4, 0.4),
+			slot("sum_tiles_c", "full", 60, -1.1, 1.1, 1.4, 0.4),
+			slot("sum_tiles_d", "full", 90, 1.1, 1.1, 1.4, 0.4),
 			ring("sum_ring", "Shockwave", "full", 0, 400, 3.2, { TEAL, TEAL, GOLD }),
-			glints("sum_sparks", "full", 0, 400, 8, { 2, 5 }, 0.4),
 			glow("sum_glow", "low", 0, 400, 3.0, HEAT, { att_offset = { 0, 0.9, 0 } }),
-			light("sum_light", "full", 0, 400, 3.0, 1.2, "linearOut", "die"),
 		},
 	},
 }

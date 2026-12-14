@@ -10,12 +10,12 @@
 -- Abilities: [1] proc (neighbour re-fire), [2] charge (Pq), [3] fan (beam per Pr.cells entry), [4] trigger (Pr.t accents).
 local L10 = {}
 
-local LAV, PINK, VIOLET, DEEP, CYAN = "#C9A8FF", "#FF8AF4", "#7C4DFF", "#2A1766", "#7FD8FF"
+local LAV, PINK, VIOLET, DEEP = "#C9A8FF", "#FF8AF4", "#7C4DFF", "#2A1766"
 local RAMP = { LAV, PINK, VIOLET } -- diamond / core / rays: pale lavender -> pink -> violet
 local HEAT = { PINK, VIOLET, DEEP } -- glow: ends deep violet so it reads on bright ground
 local RIM = { PINK, VIOLET, VIOLET } -- rings keep one bright SOFT stop
-local SPEC = { CYAN, PINK, VIOLET } -- spectrum glints
-local SMOKE = { "#6A5C94", "#4A4A6E", DEEP } -- grey-violet cloud
+local SPEC = { LAV, PINK, VIOLET } -- spectrum glints
+local SMOKE = { "#6A5C94", "#4A4A52", DEEP } -- grey-violet cloud
 
 L10.schema = 2
 L10.id = "L10"
@@ -178,7 +178,7 @@ end
 local function flecks(id: string, tier: string, at: number, dur: number, n: number, s: number, o: { [string]: any }?)
 	local t: { [string]: any } = {
 		count = n,
-		lifetime = 0.3,
+		lifetime = 0.45,
 		speed_range = { 5, 11 },
 		spread = 180,
 		drag = 3,
@@ -196,7 +196,7 @@ end
 local function puff(id: string, at: number, dur: number, n: number, o: { [string]: any }?)
 	local t: { [string]: any } = {
 		count = n,
-		lifetime = 0.28,
+		lifetime = 0.4,
 		size_start = 0.5,
 		speed_range = { 0.5, 2 },
 		spread = 90,
@@ -239,7 +239,7 @@ local function hit(
 	ringSize: number
 )
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 90 + 10 * (k - 1), 2.4 * k ^ 0.75),
+		flash("hit_flash" .. sfx, 0, 90 + 10 * (k - 1), 3.0 * k ^ 0.75),
 		diamond("hit_core" .. sfx, "low", 0, 90 + 20 * (k - 1), 2.0 * k ^ 0.8, { lifetime = 0.14 }),
 		rays(
 			"hit_rays" .. sfx,
@@ -249,17 +249,20 @@ local function hit(
 			nRays,
 			0.9 * k ^ 0.8,
 			{ 7 * k ^ 0.4, 14 * k ^ 0.4 },
-			{ lifetime = 0.22 + 0.04 * (k - 1) }
+			{ lifetime = 0.34 + 0.05 * (k - 1) }
 		),
 		glow("hit_glow" .. sfx, "full", 40, 210 + 90 * (k - 1), 3.0 * k, { lifetime = 0.25 + 0.1 * (k - 1) }),
 	}
 	if ringSize > 0 then
 		local rid = if sfx == "_heavy" then "" else sfx -- heavy keeps the study id hit_ring
-		table.insert(layers, ring("hit_ring" .. rid, "full", 0, 250 + 100 * (k - 1), ringSize, 2))
-	else
+		table.insert(layers, ring("hit_ring" .. rid, "full", 0, 250 + 100 * (k - 1), ringSize, 1))
+	end
+	if nFlecks > 0 then
 		table.insert(layers, flecks("hit_flecks" .. sfx, "full", 0, 300, nFlecks, 0.4))
 	end
-	table.insert(layers, puff("hit_smoke" .. sfx, 50, 250 + 50 * (k - 1), nSmoke))
+	if nSmoke > 0 then
+		table.insert(layers, puff("hit_smoke" .. sfx, 50, 250 + 50 * (k - 1), nSmoke))
+	end
 	return { dur_ms = durMs, layers = layers }
 end
 
@@ -272,7 +275,7 @@ L10.beats = {
 		layers = {
 			em("idle_rim", "RING", "RingThin", "low", 0, 2400, 2.0, RIM, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 1.3,
 				att_offset = { 0, 0.5, 0 },
@@ -283,7 +286,7 @@ L10.beats = {
 			}),
 			em("acc_crystal", "CORE", "Star4", "low", 0, 2400, 2.6, RAMP, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 2.0,
 				rot = { 10, 40 },
@@ -293,7 +296,7 @@ L10.beats = {
 			}),
 			em("acc_glow", "GLOW", "SoftGlow", "full", 0, 2400, 1.9, HEAT, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 1.5,
 				att_offset = { 0, 1.2, 0 },
@@ -301,7 +304,7 @@ L10.beats = {
 			}),
 			em("acc_gem_b", "CORE", "Star4", "full", 0, 2400, 1.2, { PINK, PINK, VIOLET }, "easeInOut", "pulse", {
 				count = 1,
-				rate = 2,
+				rate = 1.9,
 				lifetime = 1.6,
 				size_start = 1.0,
 				rot = { 20, 52 },
@@ -311,7 +314,7 @@ L10.beats = {
 			}),
 			em("acc_gem_c", "CORE", "Star4", "full", 0, 2400, 1.0, { LAV, LAV, PINK }, "easeInOut", "pulse", {
 				count = 1,
-				rate = 2,
+				rate = 1.9,
 				lifetime = 1.6,
 				size_start = 0.8,
 				rot = { 14, 64 },
@@ -320,8 +323,8 @@ L10.beats = {
 				alpha_keys = SOFT(0.5, 0.3, 0.5),
 			}),
 			flecks("idle_glint", "full", 0, 2400, 1, 0.35, {
-				rate = 6,
-				lifetime = 1.2,
+				rate = 3,
+				lifetime = 2,
 				speed_range = { 0.3, 0.8 },
 				att_offset = { 0, 1.2, 0 },
 				alpha_keys = SOFT(0.2, 0.4, 1),
@@ -333,8 +336,8 @@ L10.beats = {
 		dur_ms = 260,
 		layers = {
 			em("fire_gather", "SPARKS", "HardGlow", "full", 0, 150, 0.45, SPEC, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.12,
+				count = 4,
+				lifetime = 0.15,
 				speed_range = { 4, 8 },
 				shape = "Disc",
 				shape_style = "Surface",
@@ -354,54 +357,109 @@ L10.beats = {
 			}),
 		},
 	},
-	-- Flight (340): faceted diamond head + violet bloom ride the orb (locked), a soft streak stays behind (unlocked, Back,
-	-- offset one half-length), spectrum motes trail off. Live ~25.
+	-- Flight: horizontal faceted diamond (Chip, long axis along travel) + white-hot pink centre + bright pink bloom ride the orb
+	-- (locked), a fat soft streak stays behind (unlocked, Back, joined to the body), pink sparkles shed behind. Windows 0 -> 500.
+	-- Non-spark sizes <= 1.5 (head-size rule, Layers.travelScale).
 	flight = {
-		dur_ms = 340,
+		dur_ms = 500,
 		layers = {
-			em("flight_core", "CORE", "Star4", "low", 0, 340, 1.35, RAMP, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.15,
+			em("flight_core", "CORE", "L10_Diamond3", "low", 0, 500, 1.2, { LAV, LAV, VIOLET }, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.3,
 				size_start = 1.2,
-				rot = { 8, 38 },
-				rot_speed = { -140, -70 },
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 340, 2.6, HEAT, "snap", "linearOut", {
-				rate = 24,
-				lifetime = 0.25,
-				size_start = 1.4,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.45, 0.6, 1),
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 340, 2.2, { LAV, PINK, VIOLET }, "snap", "linearOut", {
-				count = 3,
-				rate = 60,
-				lifetime = 0.2,
-				att_offset = { 0, 0, 1.0 },
-				emit_dir = "Back",
-				speed_range = { 1, 3 },
-				spread = 5,
-				squash = -0.5,
+				squash = 0,
+				speed_range = { 0.3, 0.8 },
+				spread = 2,
+				emit_dir = "Front",
 				orient = "VelocityParallel",
 				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.1 }, { 0.7, 0.15 }, { 1, 1 } },
 			}),
-			rays("flight_sparks", "full", 0, 340, 0, 0.5, { 1, 3 }, {
-				rate = 16,
-				lifetime = 0.25,
+			em("flight_orb", "GLOW", "L10_Orb3", "full", 0, 500, 1.2, { LAV, PINK, VIOLET }, "snap", "linearOut", {
+				count = 1,
+				rate = 12,
+				lifetime = 0.3,
+				size_start = 1.2,
+				squash = 0,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.7, 0.75, 1), -- faint secondary glow behind the gem head
+			}),
+			-- white-hot centre: a small bright-tint bead (no white stop)
+			em(
+				"flight_hot",
+				"CORE",
+				"HardGlow",
+				"full",
+				0,
+				500,
+				0.6,
+				{ "#E8B8FF", "#FF8AF4", VIOLET },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 14,
+					lifetime = 0.3,
+					size_start = 0.6,
+					squash = 0,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.95 }, { 0.7, 0.95 }, { 1, 1 } }, -- faint: the white-pink centre was the only blown part
+				}
+			),
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 500, 1.2, { PINK, PINK, VIOLET }, "snap", "linearOut", {
+				count = 1,
+				rate = 12,
+				lifetime = 0.4,
+				size_start = 1.2,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.65, 0.75, 1),
+			}),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				500,
+				3.3,
+				{ "#E8B8FF", PINK, VIOLET },
+				"linearOut",
+				"linearOut",
+				{
+					count = 1,
+					rate = 26,
+					lifetime = 0.4,
+					size_start = 3.3,
+					att_offset = { 0, 0, 3.55 },
+					emit_dir = "Front",
+					speed_range = { 1, 3 },
+					spread = 3,
+					squash = -0.3,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
+				}
+			),
+			-- pink sparkles shed behind (the Spike rays were hair-thin and read as rays, not shimmer)
+			em("flight_sparks", "SPARKS", "Sparkle4", "full", 0, 500, 0.7, SPEC, "linearOut", "linearOut", {
+				count = 1,
+				rate = 10,
+				lifetime = 0.5,
+				size_start = 0.7,
+				speed_range = { 1, 3 },
 				spread = 35,
 				emit_dir = "Back",
-				locked_to_part = true,
-				spectrum = true,
+				rot = { 8, 52 },
+				rot_speed = { -90, 90 },
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 350, 1, 10, 8, 2, 0),
-		heavy = hit("_heavy", 500, 1.4, 14, 0, 2, 2.9),
-		boss = hit("_boss", 600, 1.9, 18, 0, 3, 3.8),
+		normal = hit("", 350, 1, 6, 4, 1, 0),
+		heavy = hit("_heavy", 500, 1.4, 8, 0, 1, 2.9),
+		boss = hit("_boss", 600, 1.9, 10, 0, 2, 3.8),
 	},
 	-- Abilities (relay): [1] proc = a neighbour re-fires (Pr.t, per Pr.cells entry, at that die), [2] charge = Pq marker 550 ms
 	-- before Pr.t at the source die, [3] fan = beam from the source to each neighbour (Pr.t - 150), [4] trigger = accents once
@@ -414,8 +472,8 @@ L10.beats = {
 				flash("proc_flash", 0, 100, 3.0),
 				glow("proc_glow", "low", 40, 260, 3.4, { lifetime = 0.26 }),
 				diamond("proc_diamond", "low", 0, 200, 2.0, { lifetime = 0.2 }),
-				ring("proc_ring", "full", 50, 250, 3.5, 2),
-				rays("proc_sparks", "full", 0, 300, 8, 0.8, { 6, 12 }, { lifetime = 0.28, spectrum = true }),
+				ring("proc_ring", "full", 50, 250, 3.5, 1),
+				rays("proc_sparks", "full", 0, 300, 5, 0.8, { 6, 12 }, { lifetime = 0.4, spectrum = true }),
 			},
 		},
 		{
@@ -423,8 +481,8 @@ L10.beats = {
 			dur_ms = 400,
 			layers = {
 				em("charge_gather", "SPARKS", "HardGlow", "full", 0, 200, 0.45, SPEC, "linearOut", "linearOut", {
-					rate = 20,
-					lifetime = 0.2,
+					rate = 10,
+					lifetime = 0.25,
 					speed_range = { 5, 9 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -541,23 +599,23 @@ L10.beats = {
 			loop = true,
 			layers = {
 				ring("cycle_fill", "low", 0, 1200, 2.4, 1, {
-					rate = 3,
-					lifetime = 1.2,
+					rate = 2,
+					lifetime = 1.6,
 					size_start = 1.4,
 					att_offset = { 0, 0.3, 0 },
 					rot_speed = { 30, 120 },
 					alpha_keys = SOFT(0.85, 0.8, 0.9),
 				}),
 				glow("cycle_fill_glow", "full", 0, 1200, 1.8, {
-					rate = 3,
-					lifetime = 1.2,
+					rate = 2,
+					lifetime = 1.6,
 					size_start = 1.2,
 					att_offset = { 0, 0.4, 0 },
 					alpha_keys = SOFT(0.85, 0.75, 0.9),
 				}),
 				flecks("cycle_fill_motes", "full", 0, 1200, 1, 0.3, {
-					rate = 4,
-					lifetime = 1.0,
+					rate = 2,
+					lifetime = 1.6,
 					speed_range = { 0.4, 1.2 },
 					spread = 30,
 					accel = { 0, 1, 0 },
@@ -571,19 +629,19 @@ L10.beats = {
 		start = {
 			dur_ms = 800,
 			layers = {
-				tx("lock_time", 0, 800, nil, CYAN, "die", 0.8), -- "N s": the server lock window (ctx.badgeText)
-				ring("lock_plate", "low", 0, 250, 1.45, 2),
+				tx("lock_time", 0, 800, nil, PINK, "die", 0.8), -- "N s": the server lock window (ctx.badgeText)
+				ring("lock_plate", "low", 0, 250, 1.45, 1),
 				rays(
 					"lock_motes",
 					"low",
 					0,
 					250,
-					4,
+					2,
 					0.3,
 					{ 0.5, 1.5 },
-					{ lifetime = 0.25, spectrum = true, spread = 180 }
+					{ lifetime = 0.4, spectrum = true, spread = 180 }
 				),
-				glow("lock_glow", "full", 0, 250, 1.4, { count = 3, att_offset = { 0, 0.9, 0 } }),
+				glow("lock_glow", "full", 0, 250, 1.4, { count = 1, att_offset = { 0, 0.9, 0 } }),
 			},
 		},
 		loop = {
@@ -597,11 +655,11 @@ L10.beats = {
 					1200,
 					1.6,
 					1,
-					{ rate = 4, lifetime = 1.2, size_start = 1.2, alpha_keys = SOFT(0.6, 0.45, 0.6) }
+					{ rate = 2.5, lifetime = 1.6, size_start = 1.2, alpha_keys = SOFT(0.6, 0.45, 0.6) }
 				),
 				flecks("lock_motes_loop", "low", 0, 1200, 1, 0.35, {
-					rate = 4,
-					lifetime = 1.2,
+					rate = 2.5,
+					lifetime = 1.6,
 					speed_range = { 0.5, 1.5 },
 					spread = 30,
 					accel = { 0, 1, 0 },
@@ -609,8 +667,8 @@ L10.beats = {
 				}),
 				glow("lock_glow_loop", "full", 0, 1200, 2.0, {
 					count = 1,
-					rate = 4,
-					lifetime = 1.2,
+					rate = 2.5,
+					lifetime = 1.6,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = SOFT(0.6, 0.65, 1),
@@ -626,7 +684,7 @@ L10.beats = {
 					"full",
 					0,
 					300,
-					6,
+					3,
 					0.35,
 					{ speed_range = { 2, 5 }, spread = 90, att_offset = { 0, 0.9, 0 } }
 				),
@@ -638,7 +696,7 @@ L10.beats = {
 		dur_ms = 800,
 		layers = {
 			flash("ma_flare", 0, 120, 3.4),
-			rays("md_spectrum", "full", 0, 400, 12, 0.7, { 4, 9 }, { lifetime = 0.4, spectrum = true }),
+			rays("md_spectrum", "full", 0, 400, 6, 0.7, { 4, 9 }, { lifetime = 0.6, spectrum = true }),
 			em(
 				"mb_motes",
 				"SPARKS",
@@ -651,8 +709,8 @@ L10.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 8,
-					lifetime = 0.5,
+					count = 5,
+					lifetime = 0.7,
 					speed_range = { 1.5, 4 },
 					shape = "Disc",
 					shape_style = "Surface",
@@ -663,8 +721,8 @@ L10.beats = {
 				}
 			),
 			em("mc_godrays", "GLOW", "Streak", "full", 200, 600, 2.1, { LAV, PINK, VIOLET }, "easeOut", "linearOut", {
-				count = 3,
-				lifetime = 0.6,
+				count = 2,
+				lifetime = 0.8,
 				speed_range = { 3, 7 },
 				spread = 16,
 				squash = -0.5,
@@ -705,12 +763,12 @@ L10.beats = {
 				emit_dir = "Top",
 				att_offset = { 0, 0.8, 0 },
 			}),
-			rays("sm_sparks", "full", 0, 400, 10, 0.7, { 3, 8 }, { lifetime = 0.4, spectrum = true }),
-			ring("sm_ring", "low", 80, 320, 3.0, 2),
+			rays("sm_sparks", "full", 0, 400, 5, 0.7, { 3, 8 }, { lifetime = 0.6, spectrum = true }),
+			ring("sm_ring", "low", 80, 320, 3.0, 1),
 			glow("sm_glow", "full", 0, 400, 3.2, { att_offset = { 0, 1, 0 } }),
 			em("sm_pillar", "GLOW", "Streak", "full", 0, 400, 1.8, { LAV, PINK, VIOLET }, "easeOut", "linearOut", {
-				count = 3,
-				lifetime = 0.4,
+				count = 2,
+				lifetime = 0.6,
 				speed_range = { 3, 6 },
 				spread = 8,
 				squash = -0.6,

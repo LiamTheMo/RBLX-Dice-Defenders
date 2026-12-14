@@ -33,8 +33,8 @@ function HudLogic.hearts(lives: number?, maxLives: number?): (number, number)
 	return full, m - full
 end
 
-function HudLogic.waveText(wave: number?): string
-	return "WAVE " .. whole(wave)
+function HudLogic.waveText(wave: number?, total: number?): string
+	return "WAVE " .. whole(wave) .. (if total then "/" .. whole(total) else "")
 end
 
 function HudLogic.mpText(mp: number?): string
@@ -47,7 +47,7 @@ function HudLogic.gemsText(gems: number?): string
 end
 
 function HudLogic.waveGemsText(gems: number?): string
-	return if gems and gems > 0 then "+" .. thousands(whole(gems)) else ""
+	return if gems and gems > 0 then thousands(whole(gems)) else ""
 end
 
 function HudLogic.levelText(tier: number?): string

@@ -27,16 +27,15 @@ function Daily.new(parent, deps)
 		end,
 		name = "Daily",
 		free = true,
+		tight = true, -- content starts higher (Shell hiddenTop)
 		banner = { text = "DAILY" }, -- mockup title
 	})
 	local view = View.new(shell.Slots.Content)
 	local conns = {}
 
-	local deadline: number? -- Login.NextClaimAt while today is claimed
 	local function refreshTimer()
-		if deadline then
-			view:SetTimer("Next claim in:", DailyLogic.timerText(deadline - workspace:GetServerTimeNow()))
-		end
+		local meta = NetClient.LastMeta
+		view:SetTimes(DailyLogic.times(meta and meta.Login, workspace:GetServerTimeNow()))
 	end
 	local function render()
 		local catalog, meta = NetClient.LastCatalog, NetClient.LastMeta
@@ -50,12 +49,7 @@ function Daily.new(parent, deps)
 		view:SetDays(DailyLogic.days(days))
 		view:SetLogin(login)
 		view:SetClaimState(DailyLogic.claimState(login))
-		deadline = DailyLogic.timerTarget(login)
-		if deadline then
-			refreshTimer()
-		else
-			view:SetTimer("Daily reward:", "Ready!") -- claimable: no countdown
-		end
+		refreshTimer()
 	end
 
 	local flight = ShopLogic.guard()

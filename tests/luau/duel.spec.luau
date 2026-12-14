@@ -255,27 +255,57 @@ local function toBoss(wave: number)
 	return state, bosses
 end
 
+test("Duel mobs keep spawning until the round timer runs out, then the boss comes and the list stops", function()
+	local state = newDuel()
+	state.wave, state.waveState, state.waveStartAt, state.nextSpawnAt = 1, "Active", 0, 0
+	state.queue = { { kind = "Grunt", hp = 10 }, { kind = "Grunt", hp = 10 } }
+	state.qi, state.bossSpawned = 1, false
+	state.lives, state.partner.lives = 99, 99
+	for now = 0.25, 12, 0.25 do
+		Match.Step(state, now)
+	end
+	expect(state.nextEnemyId > 5, "more than one pass of the two-mob list spawned")
+	expect(not state.bossSpawned, "the boss waits for the timer")
+	for now = 12.25, Match.RoundTime(1) + 1, 0.25 do
+		state.lives, state.partner.lives = 99, 99
+		Match.Step(state, now)
+	end
+	expect(state.bossSpawned, "boss once the timer is up")
+	local after = state.nextEnemyId
+	Match.Step(state, Match.RoundTime(1) + 2)
+	expectEq(state.nextEnemyId, after, "no mob spawns once the boss is out")
+end)
+
 test("every Duel wave ends in one boss per lane, HP = BossPerRound x wave + half the absorbed mobs", function()
 	local state, bosses = toBoss(1)
 	expect(state.bossSpawned, "boss spawned")
 	expect(bosses[1] and bosses[2], "a boss on each lane")
-	local base = Balance.Duel.BossPerRound * 1
+	local base = Balance.Duel.BossPerRound * Balance.Duel.BossEarlyMul[1]
 	for seat = 1, 2 do
 		expect(bosses[seat].maxHp >= base, "boss HP is at least the per-round base")
-		expect(bosses[seat].maxHp <= base + Balance.Duel.AbsorbShare * 2000, "absorbed share stays modest in wave 1")
+		-- mobs keep coming all round, twice as fast: a lane holds ~40 unkilled ones at the end (60 is the loose bound)
+		expect(
+			bosses[seat].maxHp
+				<= base + Balance.Duel.AbsorbShare * 60 * (state.queue[#state.queue].hp + state.pass * state.passHp),
+			"absorbed share stays bounded in wave 1"
+		)
 	end
 	for _, enemy in state.enemies do
 		expect(enemy.kind == "Boss", "all remaining mobs were absorbed")
 	end
 end)
 
-test("the boss comes early when both lanes are clear, otherwise after the round timer", function()
+test("the boss waits for the round timer even when both lanes are clear", function()
 	local state = newDuel()
 	state.wave, state.waveState, state.qi, state.queue = 3, "Active", 1, {}
 	state.waveStartAt = 0
 	state.bossSpawned = false
 	Match.Step(state, DT)
-	expect(state.bossSpawned, "clear lanes: boss at once")
+	expect(not state.bossSpawned, "clear lanes: still waiting for the timer")
+	for now = 0.25, Match.RoundTime(3) + 1, 0.25 do
+		Match.Step(state, now)
+	end
+	expect(state.bossSpawned, "boss once the timer is up")
 	local slow = newDuel()
 	slow.wave, slow.waveState, slow.qi, slow.queue = 3, "Active", 1, {}
 	slow.waveStartAt = 0
@@ -302,7 +332,11 @@ test("the boss comes early when both lanes are clear, otherwise after the round 
 			seat1 = enemy
 		end
 	end
-	expectEq(seat1.maxHp, math.floor(Balance.Duel.BossPerRound * 3 + 0.5 * 50 + 0.5), "absorbs the mob's HP")
+	expectEq(
+		seat1.maxHp,
+		math.floor(Balance.Duel.BossPerRound * 3 * Balance.Duel.BossEarlyMul[3] + 0.5 * 50 + 0.5),
+		"absorbs the mob's HP"
+	)
 end)
 
 test("Duel kill MP is 10 x wave (+10 per boss killed), fixed at 110 from berserk, boss x2", function()
@@ -401,5 +435,52 @@ test("round timer: 90 s, 10 s shorter each wave, floor 40 s", function()
 	local want = { 90, 80, 70, 60, 50, 40, 40 }
 	for wave, seconds in want do
 		expectEq(Match.RoundTime(wave), seconds, "wave " .. wave)
+	end
+end)
+
+test("Duel HP scales with the decks' mean power, shared by both lanes", function()
+	local commons = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, Dice.Deck)
+	expectEq(commons.duelPower, 1, "starter Commons read as x1")
+	local legend = { "L01", "L02", "L03", "L04", "L05" }
+	local strong = Match.NewDuel(1, Random.new(5), 0, legend, legend)
+	expect(strong.duelPower > 50, "a Legendary mirror is far above the Commons")
+	local mixed = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, legend)
+	expectEq(mixed.duelPower, Formulas.DuelPower(Dice.Deck, legend), "mean of both decks")
+	expect(mixed.duelPower < strong.duelPower and mixed.duelPower > 1, "a mixed pair sits in between")
+	for t = 1, math.ceil((Balance.FirstWaveDelay + 1) / Balance.MaxStep) do
+		Match.Step(strong, t * Balance.MaxStep)
+		Match.Step(commons, t * Balance.MaxStep)
+	end
+	expect(strong.queue[1].hp > commons.queue[1].hp * 50, "mobs are tougher against stronger decks")
+	expectEq(
+		Formulas.DuelPower({ "L01" }, { "L01" }),
+		math.min(Balance.Duel.PowerCap, Formulas.DiePower("L01") / Balance.Duel.PowerRef),
+		"cap"
+	)
+end)
+
+test("Duel repeat passes keep stepping the HP up: a later pass never restarts at the first slot's HP", function()
+	local state = newDuel()
+	state.wave, state.waveState = 0, "Prep"
+	state.nextWaveAt, state.carriedHp = 0, 1000
+	Match.Step(state, 0.25) -- starts wave 1
+	local grunts = {}
+	for now = 0.5, 30, 0.25 do
+		state.lives, state.partner.lives = 99, 99
+		Match.Step(state, now)
+		for _, e in state.enemies do
+			if e.kind == "Grunt" and e.seat == 1 and not grunts[e.id] then
+				grunts[e.id] = e.maxHp
+			end
+		end
+	end
+	local ids = {}
+	for id in grunts do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	expect(#ids > 25, "more than one pass of Grunts spawned")
+	for i = 3, #ids do
+		expect(grunts[ids[i]] >= grunts[ids[i - 2]], "grunt HP never drops across passes: " .. i)
 	end
 end)

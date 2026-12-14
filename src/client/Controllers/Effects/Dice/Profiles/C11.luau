@@ -72,28 +72,45 @@ end
 -- study's (12/4, 18/6, 20/8 trimmed so flash 2 + sparks + embers stays <= 30).
 local function hit(sfx: string, k: number, sparks: number, embers: number, speed: number)
 	return {
-		dur_ms = 700,
+		dur_ms = 800, -- sheet: marker held to 680 ms, gone by 800
 		layers = {
-			em("hit_star" .. sfx, "FLASH", "SoftGlow", "low", 0, 250, 4.2 * k, FLASHC, "outCubic", "linearOut", {
+			-- Fireball: a big soft burst that blooms fast (the explosion body).
+			em("hit_star" .. sfx, "FLASH", "SoftGlow", "low", 0, 300, 5 * k, FLASHC, "outExpo", "linearOut", {
 				count = 1,
-				lifetime = 0.3,
-				size_start = 1.4 * k,
+				lifetime = 0.35,
+				size_start = 1.5 * k,
 				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("hit_star_in" .. sfx, "FLASH", "Star4", "full", 0, 160, 2.6 * k, STAR, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.2,
-				size_start = 0.8 * k,
-				rot = { 11, 37 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("hit_sparks" .. sfx, "SPARKS", "Spike", "low", 0, 350, 1.3, SPARK, "linearOut", "linearOut", {
+			-- Shockwave: a flat ring that races out to the dashed marker's edge (16 studs) so the splash reach reads as a blast.
+			em(
+				"hit_shock" .. sfx,
+				"FLASH",
+				"RingThick",
+				"full",
+				0,
+				350,
+				13,
+				{ YELLOW, ORANGE, DEEP },
+				"outExpo",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.35,
+					size_start = 2,
+					orient = FLAT.orient,
+					speed = FLAT.speed,
+					spread = FLAT.spread,
+					att_offset = { 0, 0.3, 0 },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("hit_sparks" .. sfx, "SPARKS", "Spike", "low", 0, 400, 1.3, SPARK, "linearOut", "linearOut", {
 				count = sparks,
-				lifetime = 0.3,
-				speed_range = { speed * 0.55, speed },
-				drag = 4,
+				lifetime = 0.5,
+				speed_range = { speed * 0.4, speed * 0.8 },
+				drag = 2,
 				size_keys = { { 0, 1.3 }, { 1, 0.2 } },
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
 				neon = true,
@@ -101,15 +118,7 @@ local function hit(sfx: string, k: number, sparks: number, embers: number, speed
 				orient = DROP.orient,
 				spread = DROP.spread,
 			}),
-			em("hit_embers" .. sfx, "SPARKS", "Ember", "full", 60, 600, 0.7, SPARK, "linearOut", "linearOut", {
-				count = embers,
-				lifetime = 0.6,
-				speed_range = { 2, 6 },
-				spread = 180,
-				accel = { 0, 3, 0 },
-				neon = true,
-			}),
-			marker("hit_decal" .. sfx, "low", 0, 350, { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 1 } }),
+			marker("hit_decal" .. sfx, "low", 0, 800, { { 0, 0.1 }, { 0.85, 0.15 }, { 1, 1 } }),
 		},
 	}
 end
@@ -124,16 +133,16 @@ C11.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.2, ORB, "easeOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.4,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.8 }, { 0.4, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("idle_motes", "SPARKS", "Ember", "full", 0, 2400, 0.6, SPARK, "linearOut", "linearOut", {
-				rate = 2,
-				lifetime = 1.4,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.4, 1 },
 				spread = 40,
 				emit_dir = "Top",
@@ -155,8 +164,8 @@ C11.beats = {
 				neon = true,
 			}),
 			em("fire_motes", "SPARKS", "Ember", "low", 0, 200, 0.9, STAR, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.2,
+				count = 3,
+				lifetime = 0.35,
 				speed_range = { 4, 6 },
 				rot = { 13, 71 },
 				rot_speed = { -200, 260 },
@@ -181,47 +190,68 @@ C11.beats = {
 		-- Orb: orange ball + hot core + halo + a short orange comet tail; everything rides the part (locked).
 		dur_ms = 300,
 		layers = {
-			em("flight_orb", "CORE", "HardGlow", "low", 0, 300, 1.5, ORB, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.2,
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			-- hot centre = anchor; orange ball ~1.1 studs + halo + fat ember comet on SPARKS
+			em("flight_hot", "CORE", "HardGlow", "low", 0, 300, 1.44, { HOT, YELLOW, ORANGE }, "snap", "linearOut", {
+				count = 1, -- r13b: orb present on the first frames
+				rate = 0,
+				lifetime = 0.3,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_hot", "CORE", "HardGlow", "full", 0, 300, 0.9, { HOT, YELLOW, ORANGE }, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.1,
-				locked_to_part = true,
-				att_offset = { 0.1, 0.15, 0 },
 				alpha_keys = { { 0, 0.1 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_streak", "TRAIL", "Streak", "low", 83, 217, 3.4, { ORANGE, BODY, DEEP }, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.16,
-				emit_dir = "Back", -- not locked: a locked streak has no velocity, so VelocityParallel drew it centred on the orb
-				speed_range = { 2, 4 },
-				spread = 0,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 300, 2.4, GLOW, "snap", "linearOut", {
-				rate = 18,
-				lifetime = 0.2,
+			em("flight_orb", "SPARKS", "HardGlow", "full", 0, 300, 3.8, ORB, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.3,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 1 } },
+				neon = false,
+			}),
+			em(
+				"flight_streak",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				83,
+				217,
+				4.4,
+				{ ORANGE, BODY, DEEP },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 0,
+					lifetime = 0.3,
+					locked_to_part = true,
+					att_offset = { 0, 0, 4.57 },
+					speed_range = { 0.2, 0.5 },
+					spread = 6,
+					squash = -0.25,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 300, 4.2, GLOW, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.3,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 1, 12, 4, 14),
-		heavy = hit("_heavy", 1.45, 16, 6, 16),
-		boss = hit("_boss", 2.0, 18, 8, 15),
+		normal = hit("", 1, 6, 4, 14),
+		heavy = hit("_heavy", 1.45, 9, 6, 16),
+		boss = hit("_boss", 2.0, 10, 8, 15),
 	},
 	-- Splash (server radius 8): 1 telegraph marker on the shot's target, 2 spark fan on each nearby victim.
 	ability = {
@@ -241,8 +271,8 @@ C11.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 3,
-						lifetime = 0.2,
+						count = 2,
+						lifetime = 0.35,
 						speed_range = { 5, 9 },
 						emit_dir = "Top",
 						spread = 30,
@@ -267,7 +297,14 @@ C11.beats = {
 			name = "splash_telegraph",
 			dur_ms = 300,
 			layers = {
-				marker("proc_telegraph", "low", 0, 300, { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 0.5 } }),
+				-- the dashed ring now appears WITH the explosion (hit beat); the launch-time telegraph is only a small glow at the aim point
+				em("proc_telegraph", "FLASH", "SoftGlow", "low", 0, 250, 1.6, FLASHC, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.25,
+					size_start = 0.6,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
 			},
 		},
 	},
@@ -286,21 +323,13 @@ C11.beats = {
 				neon = true,
 			}),
 			em("merge_stars", "SPARKS", "Star4", "low", 0, 300, 1.6, STAR, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.3,
+				count = 3,
+				lifetime = 0.5,
 				speed_range = { 6, 10 },
 				spread = 180,
 				rot = { 11, 70 },
 				rot_speed = { -250, 250 },
 				size_keys = { { 0, 1.6 }, { 0.5, 1 }, { 1, 0.2 } },
-				neon = true,
-			}),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, FLASHC, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				size_start = 1.2,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
@@ -324,7 +353,7 @@ C11.beats = {
 				150,
 				150,
 				2.2,
-				{ HOT, YELLOW, ORANGE },
+				STAR, -- not HOT: stacked additively it read white
 				"outCubic",
 				"linearOut",
 				{
@@ -338,8 +367,8 @@ C11.beats = {
 				}
 			),
 			em("summon_sparks", "SPARKS", "Star4", "low", 150, 250, 0.9, SPARK, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.25,
+				count = 3,
+				lifetime = 0.4,
 				speed_range = { 3, 6 },
 				spread = 60,
 				emit_dir = "Top",

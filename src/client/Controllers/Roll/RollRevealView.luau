@@ -278,9 +278,10 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		end
 		c.scale.Scale = 0.2
 		TweenService
-			:Create(c.scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Create(c.scale, TweenInfo.new(0.187, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 			:Play()
 	end
+	local wiped = false -- a kept (Auto Roll + Skip) popup after its cells were cleared: it waits for the next result
 	local function close()
 		if alive then
 			local cb = opts.onClose
@@ -296,7 +297,14 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 			skipped = true
 			UiSounds.Pop() -- one pop for the whole remainder
 		elseif a == "close" then
-			close()
+			if opts.keep and opts.onStop then
+				opts.onStop() -- a tap ends Auto Roll
+			end
+			if wiped then
+				handle:Destroy()
+			else
+				close()
+			end
 		end
 	end
 	-- A press anywhere is a tap only if it ends within DRAG px of where it began (a scroll drag must not skip or close).
@@ -348,7 +356,26 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 					UiSounds.Pop() -- per card while staggering
 				end
 				if n == #results then
-					hint.Text = "Tap to continue"
+					hint.Text = if opts.keep then "Auto Roll - tap to stop" else "Tap to continue"
+					if opts.auto then -- Auto Roll: the last cell finishes popping (0.28 s), 0.5 s later the screen continues by itself
+						task.delay(0.687, function() -- the last cell pops in 0.187 s; 0.5 s later the cells go
+							if not alive then
+								return
+							end
+							if opts.keep then
+								wiped = true
+								for _, cd in cards do
+									cd.card.Visible = false
+								end
+								hint.Text = ""
+								if opts.onClose then
+									opts.onClose(true)
+								end
+							else
+								close()
+							end
+						end)
+					end
 				end
 			end
 		end)

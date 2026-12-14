@@ -44,7 +44,11 @@ test("text for each Secret die", function()
 	for _, id in secrets do
 		local name = Dice.Types[id].name
 		expectEq(Text.Text(name), "Someone rolled a SECRET " .. name .. " DICE!", id)
-		expectEq(Text.Rich(name), '<font color="#DC143C">Someone rolled a SECRET ' .. name .. " DICE!</font>", id .. " rich")
+		expectEq(
+			Text.Rich(name),
+			'<font color="#DC143C">Someone rolled a SECRET ' .. name .. " DICE!</font>",
+			id .. " rich"
+		)
 	end
 	expectEq(Text.Rich("<b>&"), '<font color="#DC143C">Someone rolled a SECRET &lt;b&gt;&amp; DICE!</font>', "escaped")
 end)

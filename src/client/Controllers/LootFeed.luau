@@ -15,7 +15,7 @@ local make = UiKit.make
 
 local DESIGN = Vector2.new(1672, 941) -- the match HUD's design size, so the feed scales with it
 local PHONE_FLOOR, MAX_SCALE = 0.5, 1.5
-local ORIGIN = Vector2.new(24, 320) -- top-left of the stack, left of the board and under the top bar
+local ORIGIN = Vector2.new(24, 372) -- top-left of the stack, left of the board and under the top bar
 local PILL_W, PILL_H, GAP = 205, 46, 10
 local STAGGER = 0.25 -- seconds between pills of one wave
 local SLIDE_IN, HOLD, FADE_OUT = 0.45, 3.5, 0.4
@@ -30,6 +30,8 @@ local TINT = { -- rim colour per tablet rarity
 	TabletSecret = Color3.fromRGB(255, 255, 255),
 	Gems = Color3.fromRGB(190, 110, 255),
 	Gold = Color3.fromRGB(255, 210, 80),
+	TraitCrystals = Color3.fromRGB(255, 120, 60),
+	Icicle = Color3.fromRGB(90, 175, 255), -- the Rare weapon
 }
 
 local LootFeed = {}
@@ -52,7 +54,9 @@ local function addPill(id: string, count: number)
 	local art = if id == "Gems"
 		then { Image = Sprites.Gem }
 		elseif id == "Gold" then { Image = Sprites.Coin }
+		elseif id == "TraitCrystals" then { Image = Sprites.TraitCrystal }
 		elseif BagSprites["Mat" .. id] then BagSprites["Mat" .. id]
+		elseif BagSprites["Weapon" .. id] then BagSprites["Weapon" .. id]
 		else { Image = Sprites.Dice[Sprites.DieArt[id] or ""] or Sprites.Icon.Roll } -- a boss Mythic die
 	local holder = make("Frame", { -- keeps the stack's slot while the pill inside slides
 		Name = id,
@@ -134,6 +138,21 @@ local function clear()
 	end
 end
 
+-- A boss Mythic in the log starts its drop cutscene (client presentation only; lazy require so a broken cutscene never
+-- takes the loot feed down).
+local function startDropCutscenes(loot, from: number)
+	local ok, err = pcall(function()
+		local folder = script.Parent.Play.DropCutscene
+		local DropCutscene = require(folder.DropCutscene)
+		for _, id in require(folder.DropCutsceneLogic).DropIds(loot, from, DropCutscene.IDS) do
+			DropCutscene.Start(id)
+		end
+	end)
+	if not ok then
+		warn("[LootFeed] drop cutscene: " .. tostring(err))
+	end
+end
+
 local function onState(snap)
 	local loot = snap.Loot
 	if type(loot) ~= "table" or #loot < shown then -- a new run (or none): start over
@@ -156,6 +175,7 @@ local function onState(snap)
 		end)
 		queued += 1
 	end
+	startDropCutscenes(loot, shown)
 	shown = #loot
 end
 

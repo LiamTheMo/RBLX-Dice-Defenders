@@ -11,6 +11,7 @@ local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 local QuestConfig = require(Server.Config.Quests)
 local Daily = require(Server.Config.Daily)
 local Milestones = require(Server.Config.Milestones)
+local RankRewards = require(Server.Config.RankRewards)
 local Achievements = require(Server.Config.Achievements)
 local Progression = require(Server.Config.Progression)
 local Dice = require(Server.Config.Dice)
@@ -73,7 +74,34 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 			add(id .. ":" .. level, "Mastery")
 		end
 	end
-	for _, id in { "S1", "S2", "S4", "S5", "S6", "S7", "D1", "D2", "D3", "D4", "D5", "W1", "W2", "W3", "W4", "W5" } do
+	for _, id in
+		{
+			"S1",
+			"G2",
+			"G3",
+			"G5",
+			"G6",
+			"G8",
+			"G9",
+			"G10",
+			"GF",
+			"S2",
+			"S4",
+			"S5",
+			"S6",
+			"S7",
+			"D1",
+			"D2",
+			"D3",
+			"D4",
+			"D5",
+			"W1",
+			"W2",
+			"W3",
+			"W4",
+			"W5",
+		}
+	do
 		expectEq(seen[id], "Quest", "quest " .. id)
 	end
 	for _, id in { "P10", "P20", "P30", "P40", "P50", "P60", "P70", "P80", "P90", "P100" } do
@@ -93,8 +121,11 @@ end)
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
 	local p = fresh()
 	p.RunsPlayed = 1
-	p.Weekly = { Week = math.floor((D + 3) / 7), Kills = 1000, Runs = 0, Claimed = {} }
-	for _, id in { "S1", "W1" } do
+	p.Stats.Rolls = 1
+	p.Login.Streak = 1
+	p.Weekly =
+		{ Week = math.floor((D + 3) / 7), Kills = 5000, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
+	for _, id in { "G2", "S1", "W1" } do
 		local reward = QuestConfig.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems
 		expect(Claims.Claim(p, id, N), id .. " claimed")
@@ -151,10 +182,16 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	for _, q in QuestConfig.List do
-		check(q.Reward, "quest " .. q.Id)
+		local reward = table.clone(q.Reward)
+		reward.RandomDie = nil -- drawn at claim time
+		check(reward, "quest " .. q.Id)
 	end
 	for _, m in Milestones.List do
-		check(m.Reward, "milestone " .. m.Id)
+		if next(m.Reward) == nil then -- paid only by Random dice (P80)
+			expect(m.Random ~= nil and next(m.Random) ~= nil, "milestone " .. m.Id .. " pays something")
+		else
+			check(m.Reward, "milestone " .. m.Id)
+		end
 	end
 	for _, a in Achievements.List do
 		check(a.Reward, "achievement " .. a.Id)
@@ -172,7 +209,12 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		check(day.Reward, "day " .. i)
 		for key, value in day.Reward do
 			expect(
-				key == "Gold" or key == "Gems" or key == "Items" or key == "Items" or key == "Dice",
+				key == "Gold"
+					or key == "Gems"
+					or key == "TraitCrystals"
+					or key == "Items"
+					or key == "Items"
+					or key == "Dice",
 				"kind " .. key
 			)
 			if key == "Dice" then
@@ -183,7 +225,10 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	local seven = Daily.Days[7].Reward
-	expect(seven.Gems == 2000 and Daily.Days[7].Random.Mythic == 1, "day 7 bundle: 2,000 Gems and one random Mythic die")
+	expect(
+		seven.Gems == 2000 and Daily.Days[7].Random.Mythic == 1,
+		"day 7 bundle: 2,000 Gems and one random Mythic die"
+	)
 	expect(Daily.Days[7].Potions.RollPotion > 0 and Daily.Days[7].Potions.TabletPotion > 0, "day 7 potions")
 end)
 
@@ -192,7 +237,7 @@ test("LOGIN: first claim pays Day 1, the next UTC day Day 2; the same day twice 
 	expect(Claims.Claim(p, "LOGIN", N), "first claim")
 	expect(p.Login.Streak == 1 and p.Login.LastDay == D, "day 1 recorded")
 	expectEq(p.Gold, Daily.Days[1].Reward.Gold, "day 1 Gold")
-	expectEq(p.Gems, 50 + Daily.Days[1].Reward.Gems, "day 1 Gems")
+	expectEq(p.Gems, ProfileSchema.Default().Gems + Daily.Days[1].Reward.Gems, "day 1 Gems")
 	reject(p, "LOGIN", N + 3000, "AlreadyClaimed", "same day")
 	reject(p, "LOGIN", (D + 1) * DAY - 1, "AlreadyClaimed", "last second of the day")
 	local gold = p.Gold
@@ -286,6 +331,42 @@ test("View.Login: Streak, ClaimedToday, NextClaimAt and NextDay; View is pure", 
 	expect(v.ClaimedToday == true and v.NextDay == nil and v.NextClaimAt == (D + 51) * DAY, "far future: locked")
 end)
 
+test("rank rewards: claimable once DR reaches the step, paid once, flag survives a schema clean", function()
+	for _, r in RankRewards.List do
+		local p = fresh()
+		p.Rating.DR = r.DR - 1
+		reject(p, r.Id, N, "NotComplete", r.Id .. " below its DR")
+		p.Rating.DR = r.DR
+		expect(Claims.Claim(p, r.Id, N), r.Id .. " claimable at its DR")
+		expectEq(p.Milestones[r.Id], true, "flag written")
+		reject(p, r.Id, N, "AlreadyClaimed", r.Id .. " twice")
+		expectEq(ProfileSchema.Migrate(ProfileSchema.DeepCopy(p)).Milestones[r.Id], true, "flag kept")
+	end
+	local p = fresh()
+	p.Rating.DR = 1000
+	local row = row(Claims.View(p, N).RankRewards, "DR1000")
+	expectEq(row.Claimable, true, "view: claimable")
+	expectEq(Claims.Kind("DR1000"), "RankReward", "kind")
+end)
+
+test("rank rewards: 1000 DR pays a random Legendary, 2000 DR a random Mythic, every step a tablet", function()
+	expectEq(RankRewards.ById.DR1000.Random.Legendary, 1, "1000 DR Legendary")
+	expectEq(RankRewards.ById.DR2000.Random.Mythic, 1, "2000 DR Mythic")
+	for _, r in RankRewards.List do
+		local tablets = 0
+		for id in r.Reward.Items or {} do
+			tablets += if string.sub(id, 1, 6) == "Tablet" then 1 else 0
+		end
+		expect(tablets >= 1, r.Id .. " pays a tablet")
+		if r.DR < 1000 then
+			expect(
+				r.Random == nil or r.Random.Legendary == nil and r.Random.Mythic == nil,
+				r.Id .. " stays below the Legendary"
+			)
+		end
+	end
+end)
+
 test("milestones: P10 pays once after BestWave >= 10; every milestone is claimable at its wave", function()
 	local p = fresh()
 	p.BestWave = 9
@@ -325,7 +406,7 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	expect(row(view, "P10").Claimed == true and row(view, "P10").Claimable == false, "P10 claimed")
 	expect(row(view, "P20").Claimed == false and row(view, "P20").Claimable == false, "P20 locked")
 	local q = fresh()
-	q.BestWave = 5
+	q.BestWave = Milestones.ById.P10.Wave
 	expect(row(Claims.View(q, N).Milestones, "P10").Claimable == true, "P10 claimable")
 end)
 
@@ -396,7 +477,7 @@ test("mastery: NotComplete before the level, once per level, owned dice only", f
 	reject(p, "C02:5", N, "NotComplete", "another die has its own mastery")
 	p.Mastery.C01.Xp = 950 -- max level
 	expect(Claims.Claim(p, "C01:10", N), "Lv10")
-	expectEq(p.Items.TabletCommon, 3, "Lv10 Common Tablets")
+	expectEq(p.Items.TabletCommon, 1 + 3, "starter tablet + Lv10 Common Tablets")
 	expect(Claims.Claim(p, "C01:15", N) and Claims.Claim(p, "C01:20", N), "Lv15 and Lv20")
 	p.Mastery.R01 = { Xp = 950, Claimed = {} } -- a die the profile does not own
 	reject(p, "R01:5", N, "NotComplete", "unowned die")
@@ -449,4 +530,24 @@ test("the Meta views are remote-safe: arrays and string-keyed records only", fun
 	remoteSafe(Claims.View(p, N), "View")
 	remoteSafe(Claims.View(fresh(), N), "fresh View")
 	remoteSafe(Quests.View(p, N), "Quests.View")
+end)
+
+test("TraitReroll lock: the Guide reroll step is SOON for players and an ordinary step for an admin", function()
+	local Quests = require(Server.Rules.Quests)
+	local p = fresh()
+	p.Stats.Rerolls = 1
+	local function row(view)
+		for _, q in view.Quests do
+			if q.Id == "G8" then
+				return q
+			end
+		end
+	end
+	local locked = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks).Definitions.TraitReroll.Locked
+	expectEq(row(Quests.View(p, N)).Soon, if locked then true else nil, "player: SOON only while locked")
+	expectEq(row(Quests.View(p, N, true)).Soon, nil, "admin: open")
+	local ok, code = Claims.Claim(p, "G8", N)
+	expect(locked == (not ok and code == "ComingSoon"), "player claim refused only while locked: " .. tostring(code))
+	ok, code = Claims.Claim(p, "G8", N, true)
+	expect(code ~= "ComingSoon", "admin is past the lock (the step order may still apply): " .. tostring(code))
 end)

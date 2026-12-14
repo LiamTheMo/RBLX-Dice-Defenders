@@ -31,15 +31,18 @@ test("deck recipes and validity over many seeds", function()
 			expect(Deck.Check(owned, bot.Deck), "valid deck")
 			local c = counts(bot.Deck)
 			if rank == 1 then
-				expectEq(c.Common, 5, "bronze commons")
-			elseif rank == 2 then
-				expect(c.Rare == 3 or c.Rare == 4, "silver rares " .. c.Rare)
-				expectEq(c.Common, 5 - c.Rare, "silver commons")
+				expectEq(c.Epic, 3, "bronze epics")
+				expect((c.Rare or 0) >= 1 and (c.Rare or 0) <= 2, "bronze rares")
+				expectEq((c.Common or 0), 2 - c.Rare, "bronze commons fill the rest")
 				seenRare[c.Rare] = true
+			elseif rank == 2 then
+				expect(c.Legendary == 3 or c.Legendary == 4, "silver legendaries " .. c.Legendary)
+				expectEq(c.Epic, 5 - c.Legendary, "silver epics")
+				seenRare[c.Legendary] = true
 			else
-				expect(c.Epic == 1 or c.Epic == 2, "gold epics " .. c.Epic)
-				expectEq(c.Rare, 5 - c.Epic, "gold rares")
-				seenEpic[c.Epic] = true
+				expect(c.Mythic == 2 or c.Mythic == 3, "gold mythics " .. c.Mythic)
+				expectEq(c.Legendary, 5 - c.Mythic, "gold legendaries")
+				seenEpic[c.Mythic] = true
 			end
 			expect(table.find(Bots.Names, bot.Name) ~= nil, "name from pool")
 			local range = Bots.Ranks[rank].DR
@@ -47,7 +50,7 @@ test("deck recipes and validity over many seeds", function()
 		end
 	end
 	expect(seenRare[3] and seenRare[4], "silver varies 3 and 4 rares")
-	expect(seenEpic[1] and seenEpic[2], "gold varies 1 and 2 epics")
+	expect(seenEpic[2] and seenEpic[3], "gold varies 2 and 3 mythics")
 	expectEq(#Bots.Names >= 20, true, "name pool")
 end)
 
@@ -82,35 +85,50 @@ test("Make and a play-through are deterministic for a fixed seed", function()
 	expectEq(one, two, "same log")
 end)
 
-test("the bot never exceeds its tap-rate cap and the first action waits for a reaction delay", function()
-	for rank = 1, 3 do
-		local s = Bots.Ranks[rank]
-		local state = Match.NewDuel(1, Random.new(3), 0, Dice.Deck, Dice.Deck)
-		state.partner.mp = 100000
-		local bot = Bot.New(rank, Random.new(rank))
-		local times, first = {}, nil
-		for i = 1, 400 do
-			local now = i * 0.05
-			local done = Bot.Step(bot, state, 2, now)
-			if #done > 0 and first == nil then
-				first = now
-			end
-			for _ = 1, #done do
-				table.insert(times, now)
-			end
-		end
-		expect(first ~= nil and first >= s.ReactionMin - 1e-9, "first action after the delay, rank " .. rank)
-		for i = 1, #times do
-			local n = 0
-			for j = 1, #times do
-				if times[j] >= times[i] and times[j] < times[i] + 1 then
-					n += 1
+test(
+	"the bot never exceeds its tap-rate cap (summons aside) and its first merge or Power Up waits for a reaction delay",
+	function()
+		for rank = 1, 3 do
+			local s = Bots.Ranks[rank]
+			local state = Match.NewDuel(1, Random.new(3), 0, Dice.Deck, Dice.Deck)
+			state.partner.mp = 100000
+			local bot = Bot.New(rank, Random.new(rank))
+			local times, summons, first = {}, {}, nil
+			for i = 1, 400 do
+				local now = i * 0.05
+				local done = Bot.Step(bot, state, 2, now)
+				for _, intent in done do
+					if intent.Kind == "Summon" then
+						table.insert(summons, now) -- summons are spammed at Bots.SummonsPerSecond, outside the tap-rate cap
+					else
+						table.insert(times, now)
+						first = first or now
+					end
 				end
 			end
-			expect(n <= s.MaxPerSecond, "rate cap rank " .. rank .. " got " .. n)
+			expect(#summons >= 10, "summons are spammed, rank " .. rank)
+			for i = 1, #summons do
+				local n = 0
+				for j = 1, #summons do
+					if summons[j] >= summons[i] and summons[j] < summons[i] + 1 then
+						n += 1
+					end
+				end
+				expect(n <= Bots.SummonsPerSecond + 1, "summon rate cap, rank " .. rank .. " got " .. n)
+			end
+			expect(first ~= nil and first >= s.ReactionMin - 1e-9, "first action after the delay, rank " .. rank)
+			for i = 1, #times do
+				local n = 0
+				for j = 1, #times do
+					if times[j] >= times[i] and times[j] < times[i] + 1 then
+						n += 1
+					end
+				end
+				expect(n <= s.MaxPerSecond, "rate cap rank " .. rank .. " got " .. n)
+			end
 		end
 	end
-end)
+)
 
 local function duel(botA, botB, seed)
 	local state = Match.NewDuel(seed, Random.new(seed), 0, botA.Deck, botB.Deck)
@@ -146,5 +164,20 @@ test("mixed-rank Duels all resolve with a winner (no rank-based win rate is asse
 		end
 		expectEq(state.phase, "Ended", "ended, seed " .. seed)
 		expect(state.duel.Winner ~= nil, "winner decided, seed " .. seed)
+	end
+end)
+
+test("a starter bot (a player's first Duel) is the lowest Bronze with five distinct Commons", function()
+	for seed = 1, 30 do
+		local bot = Bot.Make(1, Random.new(seed), true)
+		expectEq(bot.RankIndex, 1, "lowest rank")
+		expectEq(bot.DR, Bots.Ranks[1].DR.Min, "lowest DR of the rank")
+		expectEq(#bot.Deck, 5, "full deck")
+		local seen = {}
+		for _, id in bot.Deck do
+			expectEq(Dice.Types[id].rarity, "Common", "every die is Common")
+			expect(not seen[id], "distinct dice")
+			seen[id] = true
+		end
 	end
 end)

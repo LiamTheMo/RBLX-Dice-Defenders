@@ -11,6 +11,14 @@ function StationService.Start()
 		if station and station:IsA("Model") then
 			station.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		end
+		local portal = pois and pois:WaitForChild("PlayPortal", 30) -- the walk-in Play trigger needs the arch loaded too
+		if portal and portal:IsA("Model") then
+			portal.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			local face = portal:FindFirstChild("PlayPortal_PortalBack", true) -- the portal itself is solid: walking into it opens Play (Lobby.watchZones)
+			if face and face:IsA("BasePart") then
+				face.CanCollide = true
+			end
+		end
 	end)
 end
 

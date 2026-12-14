@@ -6,7 +6,8 @@
 -- Rare cap: 4 layers per beat. Screen nudge (spread_nudge) is refused for Rare by LayerFxLogic, so it is omitted.
 local R03 = {}
 
-local WHITE, SOFT, RED, DEEP, EMBER = "#FFFFFF", "#FF7A7A", "#FF3B3B", "#D61F1F", "#B7192A"
+-- Sheet is red only: WHITE is a bright red tint (no white stops), SOFT = base red so mids never read salmon/pink.
+local WHITE, SOFT, RED, DEEP, EMBER = "#FF5A5A", "#FF3B3B", "#FF3B3B", "#D61F1F", "#B7192A"
 local HOT = { WHITE, SOFT, RED } -- white core -> soft red -> red
 local COOL = { RED, DEEP, EMBER }
 
@@ -51,12 +52,14 @@ local function hit(
 				kind = "emitter",
 				texture = "FxTex_SoftGlow",
 				start_ms = 0,
-				dur_ms = 80,
+				dur_ms = 160,
 				size = "easeOut",
-				colors = HOT,
-				s = flash,
+				colors = { SOFT, RED, DEEP },
+				s = flash * 1.15,
+				size_start = flash * 0.9, -- fix13b: big from t0 (no tiny-dot gap)
+				alpha_keys = { { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } }, -- fix13c: holds into the ring (no empty frame)
 				count = 1,
-				lifetime = 0.08,
+				lifetime = 0.16,
 				tier = "low",
 			}),
 			layer({
@@ -67,8 +70,10 @@ local function hit(
 				start_ms = 0,
 				dur_ms = 200,
 				size = "easeOut",
-				colors = HOT,
-				s = star * 0.55,
+				colors = { SOFT, RED, DEEP }, -- fix13c: deeper red, less cream/pink-white
+				s = star * 0.8,
+				size_start = star * 0.5,
+				alpha_keys = { { 0, 0.05 }, { 1, 1 } },
 				count = rays,
 				lifetime = 0.2,
 				speed = if boss then 9 else 5,
@@ -88,6 +93,7 @@ local function hit(
 				size = "easeOut",
 				colors = { WHITE, RED, DEEP },
 				s = star,
+				size_start = star * 0.6,
 				count = 1,
 				lifetime = 0.25,
 				rot = { -8, 8 },
@@ -102,7 +108,8 @@ local function hit(
 				dur_ms = durMs - 10,
 				size = "easeOut",
 				colors = if boss then { RED, RED, DEEP } else COOL, -- no white stops
-				alpha_keys = if boss then { { 0, 0.3 }, { 1, 1 } } else nil, -- boss ring opacity <= 0.7
+				alpha_keys = if boss then { { 0, 0.3 }, { 1, 1 } } else { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } }, -- boss ring opacity <= 0.7; fix13c: ring visible from frame 1
+				size_start = (if boss then 4.5 else halo) * 0.55,
 				s = if boss then 4.5 else halo,
 				count = 1,
 				lifetime = (durMs - 10) / 1000,
@@ -166,8 +173,8 @@ local idleSpike = arrow("idle_spike", {
 	s = 0.7,
 	size_start = 0.6, -- burst at t=0 (count 1) so the first frames are not empty
 	count = 1,
-	rate = 5,
-	lifetime = 0.5,
+	rate = 1.5,
+	lifetime = 1.5,
 	speed = 0.3,
 	att_angles = { 0, 0, -90 }, -- emission +X: three aligned horizontal arrows
 	att_offset = { 0, 1.2, 0 },
@@ -188,20 +195,6 @@ local fireArrow = arrow("fire_core", {
 local FIRE_ANG = { { 0, 0, -90 }, { 0, 0, -90 }, { 0, 0, -90 } } -- parallel: no collapse into a cross
 local FIRE_OFF = { { 0.3, 0.35, 0 }, { 0, 0, 0 }, { -0.3, -0.35, 0 } }
 
-local flArrow = arrow("fl_core", {
-	dur_ms = 300,
-	s = 0.5,
-	size_start = 0.4,
-	rate = 24,
-	lifetime = 0.15,
-	speed = 8,
-	locked_to_part = true,
-	aim = true,
-	emit_dir = "Front",
-})
-local FL_ANG = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } } -- parallel along the shot
-local FL_OFF = { { 0, 0.35, 0.3 }, { 0, 0, 0 }, { 0, -0.35, -0.3 } }
-
 local spreadArrow = arrow("spread_core", {
 	dur_ms = 120,
 	s = 0.5,
@@ -215,7 +208,6 @@ local SPR_OFF = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
 
 local idleShafts = lanes(idleSpike, { "idle_spike", "idle_spike2", "idle_spike3" }, FLAT, IDLE_OFF)
 local fireShafts = lanes(fireArrow, { "fire_core", "fire_arrow2", "fire_arrow3" }, FIRE_ANG, FIRE_OFF)
-local flShafts = lanes(flArrow, { "fl_core", "fl_arrow2", "fl_arrow3" }, FL_ANG, FL_OFF)
 local spreadShafts = lanes(spreadArrow, { "spread_core", "spread_core2", "spread_core3" }, SPR_ANG, SPR_OFF)
 
 -- Round 9 (W-167): the centre arrow of each beat is ONE small accent mesh layer (Fx_R03_Arrow, camera-facing, snap = held
@@ -292,7 +284,7 @@ local function sparks(id: string, durMs: number, over: { [string]: any }): { [st
 		colors = { WHITE, SOFT, RED },
 		s = 0.5,
 		size_start = 0.4,
-		count = 3,
+		count = 2,
 		lifetime = 0.3,
 		speed = 3,
 		spread = 180,
@@ -314,8 +306,8 @@ R03.beats = {
 			},
 			flanks(idleShafts, { "idle_head1", "idle_head3" }),
 			{
-				glow("idle_glow", 2000, { rate = 4, lifetime = 0.9, s = 1.1, size_start = 0.8 }),
-				sparks("idle_motes", 2000, { count = 1, rate = 5, lifetime = 0.8, speed = 0.8, s = 0.5 }),
+				glow("idle_glow", 2000, { rate = 1.5, lifetime = 2, s = 1.1, size_start = 0.8 }),
+				sparks("idle_motes", 2000, { count = 1, rate = 2, lifetime = 1.5, speed = 0.8, s = 0.5 }),
 			}
 		),
 	},
@@ -332,54 +324,89 @@ R03.beats = {
 			}
 		),
 	},
-	flight = { -- one per bolt; every emitter rides the bolt (locked_to_part): soft comet halo, trail, flank arrows
+	flight = { -- one per bolt; every emitter rides the bolt (locked_to_part). Fix 5: one red lance head, soft streak tail behind, no flank shards
 		dur_ms = 300,
-		layers = cat(
-			{
-				meshArrow("fl_arrow", 300, 0.4),
-			},
-			flanks(flShafts, { "fl_head1", "fl_head3" }, { rate = 12 }),
-			{
-				layer({
-					id = "fl_trail",
-					role = "TRAIL",
-					kind = "trail",
-					texture = "FxTex_SoftGlow",
-					start_ms = 0,
-					dur_ms = 300,
-					colors = { RED, DEEP },
-					s = 0.05,
-					lifetime = 0.3,
-					alpha = "linearOut",
-					tier = "low",
-				}),
-				glow("fl_glow", 300, {
-					rate = 20,
-					count = 1,
-					lifetime = 0.2,
-					s = 1.1,
-					size_start = 0.8,
-					locked_to_part = true,
-					tier = "full",
-				}),
-				-- sparks ride the GLOW role: the Rare cap (4 layers) has no slot for a separate SPARKS layer here
-				sparks("fl_sparks", 300, {
-					role = "GLOW",
-					count = 0,
-					rate = 24,
-					lifetime = 0.25,
-					speed = 2,
-					spread = 40,
-					locked_to_part = true,
-					tier = "full",
-				}),
-			}
-		),
+		layers = {
+			-- pointed 1.4 x 0.45 stud lance (FxTex_R03_Lance), red-led, Front-aimed so it points along the shot
+			layer({
+				id = "fl_core",
+				role = "CORE",
+				kind = "emitter",
+				texture = "FxTex_R03_Lance2",
+				start_ms = 0,
+				dur_ms = 300,
+				colors = { RED, RED, DEEP }, -- fix6: pure red centre, no pink-white
+				alpha_keys = { { 0, 0.3 }, { 0.8, 0.3 }, { 1, 1 } }, -- fix8: opacity cap 0.7 so additive stacking stays red
+				s = 1.6,
+				size_start = 1.4,
+				count = 1,
+				rate = 20,
+				lifetime = 0.25,
+				speed = 1.5,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				locked_to_part = true,
+				aim = true,
+				neon = true,
+				tier = "low",
+			}),
+			-- tapered soft streak shed BEHIND the head (soft ramp, deep red), replaces the flat trail bar
+			layer({
+				id = "fl_trail",
+				role = "SPARKS",
+				kind = "emitter",
+				texture = "FxTex_StreakClean",
+				start_ms = 0,
+				dur_ms = 300,
+				colors = { RED, DEEP, DEEP },
+				alpha_keys = { { 0, 0.15 }, { 0.5, 0.5 }, { 1, 1 } },
+				s = 2.4,
+				size_start = 1.8,
+				count = 1,
+				rate = 20,
+				lifetime = 0.5,
+				speed = 0.4,
+				spread = 4,
+				squash = -0.7,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 3.3 },
+				locked_to_part = true,
+				aim = true,
+				neon = true,
+				tier = "low",
+			}),
+			glow("fl_glow", 300, {
+				role = "SPARKS",
+				alpha_keys = { { 0, 0.85 }, { 1, 1 } },
+				rate = 10,
+				count = 1,
+				lifetime = 0.35,
+				s = 1.0,
+				size_start = 0.6,
+				locked_to_part = true,
+				tier = "full",
+			}),
+			-- shed behind only, back axis, narrow cone, small
+			sparks("fl_sparks", 300, {
+				count = 1,
+				rate = 5,
+				lifetime = 0.4,
+				speed = 3,
+				s = 0.3,
+				size_start = 0.25,
+				emit_dir = "Back",
+				att_offset = { 0, 0, 0.6 },
+				spread = 15,
+				locked_to_part = true,
+				tier = "full",
+			}),
+		},
 	},
 	hit = {
-		normal = hit("", 560, "FxTex_Star12", 8, 2.0, 3.0, 3.4),
-		heavy = hit("_heavy", 640, "FxTex_StarFine", 14, 3.4, 5.0, 5.8),
-		boss = hit("_boss", 760, "FxTex_StarBurst", 18, 5.0, 8.5, 9.5, true),
+		normal = hit("", 560, "FxTex_Star12", 4, 2.0, 3.0, 3.4),
+		heavy = hit("_heavy", 640, "FxTex_StarFine", 7, 3.4, 5.0, 5.8),
+		boss = hit("_boss", 760, "FxTex_StarBurst", 9, 5.0, 8.5, 9.5, true),
 	},
 	ability = {
 		{
@@ -391,7 +418,7 @@ R03.beats = {
 				},
 				flanks(spreadShafts, { "spread_head1", "spread_head3" }, { size_studs = { 0.8, 0.8, 0.8 } }),
 				{
-					glow("spread_glow", 120, { s = 1.3, size_start = 0.9, lifetime = 0.16 }),
+					glow("spread_glow", 120, { s = 1.9, size_start = 0.9, lifetime = 0.16 }),
 					sparks("spread_sparks", 120, { lifetime = 0.16, speed = 8, spread = 60 }),
 				}
 			),
@@ -412,8 +439,8 @@ R03.beats = {
 					alpha_keys = { { 0, 0.2 }, { 1, 1 } }, -- visible from t=0
 					s = 0.7,
 					size_start = 0.6,
-					count = 6,
-					lifetime = 0.6,
+					count = 3,
+					lifetime = 0.9,
 					speed = 2.5,
 					spread = 40,
 					tier = "low",
@@ -461,8 +488,8 @@ R03.beats = {
 				dur_ms = 350,
 				colors = HOT,
 				s = 0.6,
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.5,
 				speed = 5,
 				spread = 180,
 				rot = { 0, 45 },
@@ -491,10 +518,10 @@ R03.beats = {
 				colors = { SOFT, RED, DEEP },
 				s = 0.9,
 				size_start = 0.5,
-				rate = 28,
+				rate = 12,
 				rot = { 0, 360 },
 				rot_speed = { 180, 360 },
-				lifetime = 0.4,
+				lifetime = 0.6,
 				speed = 3,
 				spread = 180,
 			}),
@@ -514,7 +541,7 @@ R03.beats = {
 				colors = HOT,
 				s = 3,
 				size_start = 1.4,
-				count = 3,
+				count = 2,
 				lifetime = 0.3,
 				speed = 7,
 				spread = 30,

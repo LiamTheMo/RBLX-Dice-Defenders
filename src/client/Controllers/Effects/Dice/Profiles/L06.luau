@@ -14,10 +14,10 @@ local RED, BLUE, GREEN, YELLOW, PURPLE = "#E5484D", "#3E7BFA", "#3FCB6B", "#F5D5
 local DEEPRED = "#8A2230"
 local GEMS = { RED, BLUE, GREEN, YELLOW, PURPLE }
 local RAMP = { GLOW, GOLD, DEEP } -- gold body, ends deep gold so it reads on bright ground
-local HOT = { GOLD, GOLD, SMOKE } -- heavy / boss glow ends neutral grey (stands in for the dropped smoke)
+local HOT = { GLOW, GOLD, DEEP } -- heavy / boss glow ends neutral grey (stands in for the dropped smoke)
 local RED_GLOW = { GLOW, RED, DEEPRED }
-local ARM_A = { RED, YELLOW, GOLD } -- shard clusters: together they show all five gem hues
-local ARM_B = { BLUE, GREEN, PURPLE } -- green here so normal / heavy hits show all five hues
+local ARM_A = { RED, YELLOW, GREEN } -- shard clusters: together they show all five gem hues
+local ARM_B = { BLUE, PURPLE, RED } -- green here so normal / heavy hits show all five hues
 local ARM_C = { GREEN, GREEN, GOLD }
 
 L06.schema = 2
@@ -116,7 +116,7 @@ local HALO_Y = 1.8 -- gem arc height above the die (study)
 
 -- Gold backdrop star (idle + set_held). alpha_keys are TRANSPARENCY: the old 0.9 read as a grey ghost; neon keeps it gold.
 local function starLayer(id: string, dur: number)
-	return em(id, "GLOW", "C09_Star5", "full", 0, dur, 1.6, { GLOW, GOLD, GLOW }, "easeInOut", "pulse", {
+	return em(id, "GLOW", "C09_Star5", "full", 0, dur, 1.6, { GOLD, GOLD, DEEP }, "easeInOut", "pulse", {
 		count = 1,
 		rate = 2,
 		lifetime = 1.6,
@@ -127,7 +127,7 @@ local function starLayer(id: string, dur: number)
 		speed = FLAT.speed,
 		spread = FLAT.spread,
 		att_offset = { 0, -1.8, 0 },
-		alpha_keys = SOFT(0.3, 0.15, 0.3),
+		alpha_keys = SOFT(0.45, 0.3, 0.45),
 		neon = true,
 	})
 end
@@ -222,13 +222,12 @@ local function glow(
 end
 
 -- Flash: SoftGlow (never a Star), tinted to the die colour, alpha capped ~0.65.
-local function flash(id: string, at: number, dur: number, s: number)
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { GOLD, GOLD }, "easeOut", "decay", {
-		count = 1,
-		lifetime = 0.08,
-		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.5, 0.65, 1),
-	})
+local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = { count = 1, lifetime = 0.08, size_start = 0.5 * s, alpha_keys = SOFT(0.5, 0.65, 1) }
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, { "#FFF4D8", GOLD }, "easeOut", "decay", t)
 end
 
 -- Vertical streak (light shaft).
@@ -269,9 +268,10 @@ local function shards(
 	s: number,
 	colors: { string },
 	speed: { number },
-	life: number
+	life: number,
+	o: { [string]: any }?
 )
-	return em(id, "CORE", "HardGlow", tier, at, dur, s, colors, "snap", "linearOut", {
+	local t: { [string]: any } = {
 		count = n,
 		lifetime = life,
 		speed_range = speed,
@@ -282,7 +282,11 @@ local function shards(
 		rot_speed = { -120, 160 },
 		alpha_keys = { { 0, 0.05 }, { 0.6, 0.3 }, { 1, 1 } },
 		neon = true,
-	})
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "CORE", "HardGlow", tier, at, dur, s, colors, "snap", "linearOut", t)
 end
 
 local function glints(
@@ -327,14 +331,59 @@ local function hit(kind: string): { [string]: any }
 		return {
 			dur_ms = 500,
 			layers = {
-				flash("hit_flash", 0, 50, 1.5),
-				shards("hit_core", "low", 0, 500, 6, 1.0, ARM_A, { 6, 11 }, 0.5),
-				shards("hit_core_b", "full", 0, 450, 5, 0.8, ARM_B, { 4, 9 }, 0.45),
-				glints("hit_sparks", "full", 0, 400, 8, { 3, 8 }, 0.4),
+				flash("hit_flash", 0, 50, 1.8),
+				-- r13d: one layer per gem; a 3-stop ramp over the life blended red -> yellow into orange
+				shards(
+					"hit_core",
+					"low",
+					0,
+					500,
+					1,
+					0.7,
+					{ RED, RED, RED },
+					{ 6, 11 },
+					0.75,
+					{ texture = "FxTex_Chip", neon = false }
+				),
+				shards(
+					"hit_core_b",
+					"full",
+					0,
+					450,
+					1,
+					0.7,
+					{ BLUE, BLUE, BLUE },
+					{ 4, 9 },
+					0.7,
+					{ texture = "FxTex_Chip", neon = false }
+				),
+				shards(
+					"hit_core_c",
+					"full",
+					0,
+					450,
+					1,
+					0.7,
+					{ GREEN, GREEN, GREEN },
+					{ 4, 9 },
+					0.7,
+					{ texture = "FxTex_Chip", neon = false }
+				),
+				shards(
+					"hit_core_e",
+					"full",
+					0,
+					450,
+					1,
+					0.7,
+					{ PURPLE, PURPLE, PURPLE },
+					{ 4, 9 },
+					0.7,
+					{ texture = "FxTex_Chip", neon = false }
+				),
 				glow("hit_glow", "low", 0, 300, 3.4, RED_GLOW),
-				column("hit_shaft", "GLOW", "full", 0, 80, 3.0, { GOLD, GOLD, GOLD }, { speed = { 1, 2 }, spread = 4 }),
-				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 3.4, { GLOW, GOLD, GOLD }, "linearOut", {
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 4.2, { GOLD, GOLD, GOLD }, "linearOut", {
+					alpha_keys = { { 0, 0.0 }, { 0.7, 0.1 }, { 1, 1 } },
 				}),
 				dc("mark_decal", "DECAL", "Star4", "full", 0, 500, 1.8, { RED, RED, DEEPRED }, "linearOut"),
 			},
@@ -344,10 +393,10 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 500,
 			layers = {
 				flash("heavy_flash", 0, 60, 3.0),
-				shards("heavy_core", "low", 0, 500, 12, 1.3, ARM_A, { 4, 9 }, 0.5),
-				shards("heavy_core_b", "full", 0, 450, 10, 1.1, ARM_B, { 4, 9 }, 0.5),
-				glints("heavy_sparks", "full", 0, 450, 14, { 4, 9 }, 0.4),
-				smoke("heavy_smoke", 0, 450, 6, 1.8),
+				shards("heavy_core", "low", 0, 500, 6, 1.3, ARM_A, { 4, 9 }, 0.8, { neon = false }),
+				shards("heavy_core_b", "full", 0, 450, 5, 1.1, ARM_B, { 4, 9 }, 0.8, { neon = false }),
+				glints("heavy_sparks", "full", 0, 450, 7, { 4, 9 }, 0.7),
+				smoke("heavy_smoke", 0, 450, 3, 1.8),
 				glow("heavy_glow", "low", 0, 350, 4.6, HOT),
 				dc("heavy_ring", "RING", "Shockwave", "full", 0, 260, 5.0, { GLOW, GOLD, GOLD }, "linearOut", {
 					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
@@ -358,12 +407,12 @@ local function hit(kind: string): { [string]: any }
 	return {
 		dur_ms = 650,
 		layers = {
-			flash("boss_flash", 0, 80, 3.2),
-			shards("boss_core", "low", 0, 550, 10, 1.6, ARM_A, { 4, 10 }, 0.6),
-			shards("boss_core_b", "full", 0, 550, 8, 1.5, ARM_B, { 4, 10 }, 0.6),
-			shards("boss_core_c", "full", 0, 500, 7, 1.4, ARM_C, { 4, 10 }, 0.55),
-			glints("boss_sparks", "full", 0, 500, 30, { 4, 10 }, 0.5),
-			glow("boss_glow", "low", 0, 450, 5.6, HOT),
+			flash("boss_flash", 0, 70, 2.4, { lifetime = 0.06, alpha_keys = SOFT(0.65, 0.8, 1) }),
+			shards("boss_core", "low", 0, 550, 5, 1.6, ARM_A, { 4, 10 }, 0.9, { neon = false }),
+			shards("boss_core_b", "full", 0, 550, 4, 1.5, ARM_B, { 4, 10 }, 0.9, { neon = false }),
+			shards("boss_core_c", "full", 0, 500, 4, 1.4, ARM_C, { 4, 10 }, 0.9, { neon = false }),
+			glints("boss_sparks", "full", 0, 500, 14, { 4, 10 }, 0.9),
+			glow("boss_glow", "low", 0, 450, 4.8, { GOLD, GOLD, SMOKE }, { alpha_keys = SOFT(0.65, 0.75, 1) }),
 			dc("boss_rings", "RING", "Shockwave", "full", 0, 300, 6.5, { GLOW, GOLD, GOLD }, "linearOut", {
 				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
 			}),
@@ -378,7 +427,7 @@ end
 local function countUp(n: number): { [string]: any }
 	local c = GEMS[n]
 	local layers: { { [string]: any } } = {
-		glints("up_spark_" .. n, "full", 0, 250, 12, { 6, 9 }, 0.25, {
+		glints("up_spark_" .. n, "full", 0, 250, 6, { 6, 9 }, 0.45, {
 			emit_dir = "Top",
 			spread = 25,
 			att_offset = { 0, 0.4, 0 },
@@ -401,7 +450,7 @@ local function countUp(n: number): { [string]: any }
 			att_offset = { 0, HALO_Y, 0 },
 			alpha_keys = SOFT(0.35, 0.5, 1),
 		}),
-		em("up_ring_" .. n, "RING", "RingThin", "full", 250, 350, 7.0, { c, c, c }, "outCubic", "linearOut", {
+		em("up_ring_" .. n, "RING", "RingThin", "full", 250, 350, 2.2, { c, c, c }, "outCubic", "linearOut", {
 			count = 1,
 			lifetime = 0.35,
 			orient = FLAT.orient,
@@ -454,7 +503,7 @@ local function countDown(n: number): { [string]: any }
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			glints("down_sparks_" .. n, "full", 0, 400, 6, { 0.5, 1.5 }, 0.4, {
+			glints("down_sparks_" .. n, "full", 0, 400, 3, { 0.5, 1.5 }, 0.6, {
 				accel = { 0, -8, 0 },
 				spread = 90,
 				att_offset = { 0, HALO_Y, 0 },
@@ -480,55 +529,32 @@ end
 for n = 1, 5 do
 	table.insert(ability, countDown(n))
 end
-local haloGemsHeld = haloGems("loop_gem_", 2400)
--- Full set held (loop 2400): the backdrop star breathes, a gold highlight sweeps the gem arc, gem-coloured motes rise.
-table.insert(ability, {
-	name = "set_held",
-	dur_ms = 2400,
-	loop = true,
-	layers = {
-		-- R19: every layer has a count >= 1 burst at 0 and rate*lifetime >= 3, so the loop never shows an empty frame
-		starLayer("loop_star", 2400),
-		em("loop_sweep", "CORE", "Star4", "low", 0, 2400, 0.9, { GLOW, GOLD, DEEP }, "linearOut", "linearOut", {
+-- Full set held (loop 2400): the backdrop star breathes behind a fan of five clearly readable gems, one per hue.
+local heldGems = {
+	{ "loop_gem_l2", BLUE, -2.1, -0.7, "full" },
+	{ "loop_gem_l", RED, -1.05, -0.25, "low" },
+	{ "loop_gem_c", GREEN, 0, 0.05, "low" },
+	{ "loop_gem_r", PURPLE, 1.05, -0.25, "full" },
+	{ "loop_gem_r2", YELLOW, 2.1, -0.7, "full" },
+}
+local heldLayers = { starLayer("loop_star", 2400) }
+for _, g in heldGems do
+	-- R19: burst at 0 + rate*lifetime = 4 keeps every gem lit; single hue, no GLOW stop, so nothing washes to cream
+	table.insert(
+		heldLayers,
+		em(g[1], "CORE", "HardGlow", g[5], 0, 2400, 1.7, { g[2], g[2], g[2] }, "easeInOut", "pulse", {
 			count = 1,
-			rate = 4,
-			lifetime = 0.8,
-			size_start = 0.6,
-			speed = 1.8,
-			spread = 0,
-			emit_dir = "Right",
-			rot = { 14, 44 },
-			att_offset = { -1.2, HALO_Y, 0 },
-			alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
-		}),
-		haloGemsHeld[1],
-		haloGemsHeld[2],
-		haloGemsHeld[3],
-		em(
-			"loop_motes",
-			"SPARKS",
-			"Sparkle4",
-			"full",
-			0,
-			2400,
-			0.3,
-			{ RED, GREEN, PURPLE },
-			"linearOut",
-			"linearOut",
-			{
-				count = 6,
-				rate = 8,
-				lifetime = 0.8,
-				speed = 0.8,
-				spread = 25,
-				emit_dir = "Top",
-				rot = { 6, 40 },
-				att_offset = { 0, HALO_Y, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			}
-		),
-	},
-})
+			rate = 2.5,
+			lifetime = 1.6,
+			size_start = 1.4,
+			squash = 0,
+			att_offset = { g[3], HALO_Y + g[4], 0 },
+			alpha_keys = SOFT(0.2, 0.05, 0.2),
+			neon = true,
+		})
+	)
+end
+table.insert(ability, { name = "set_held", dur_ms = 2400, loop = true, layers = heldLayers })
 
 -- Per-gem shot beats (Beat 2-4): the shot cycles red / blue / green / yellow / purple. Appended after set_held, so indices 12-26:
 -- gem_fire_n (muzzle accent at the die), gem_flight_n (on the projectile part for the flight window, like boost_shot),
@@ -536,7 +562,7 @@ table.insert(ability, {
 for n = 1, 5 do
 	local c = GEMS[n]
 	local tint = { GLOW, c, c }
-	local sparks = glints("gf_sparks_" .. n, "full", 0, 220, 10, { 4, 7 }, 0.25, {
+	local sparks = glints("gf_sparks_" .. n, "full", 0, 220, 5, { 4, 7 }, 0.45, {
 		size_start = 0.9,
 		spread = 14,
 		emit_dir = "Bottom",
@@ -588,16 +614,16 @@ for n = 1, 5 do
 		dur_ms = 333,
 		layers = {
 			em("gl_head_" .. n, "CORE", "HardGlow", "low", 0, 333, 1.1, { c, c, DEEPRED }, "snap", "linearOut", {
-				rate = 30,
-				lifetime = 0.14,
+				rate = 16,
+				lifetime = 0.2,
 				locked_to_part = true,
 				squash = 0,
 				alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
 				neon = true,
 			}),
 			em("gl_trail_" .. n, "TRAIL", "Streak", "full", 0, 333, 1.7, { c, c, DEEP }, "linearOut", "linearOut", {
-				rate = 26,
-				lifetime = 0.35,
+				rate = 14,
+				lifetime = 0.5,
 				speed = { 0.5, 1.5 },
 				spread = 4,
 				squash = -0.5,
@@ -618,7 +644,7 @@ for n = 1, 5 do
 				size_start = 0.8,
 				alpha_keys = SOFT(0.35, 0.5, 1),
 			}),
-			shards("gh_shards_" .. n, "full", 0, 350, 5, 0.9, { c, c, DEEP }, { 4, 8 }, 0.35),
+			shards("gh_shards_" .. n, "full", 0, 350, 3, 0.9, { c, c, DEEP }, { 4, 8 }, 0.5),
 			em("gh_ring_" .. n, "RING", "RingThin", "full", 0, 300, 3.0, { c, c, c }, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
@@ -678,14 +704,14 @@ L06.beats = {
 				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
 			em("fire_glow", "GLOW", "SoftGlow", "low", 0, 200, 2.0, RED_GLOW, "easeIn", "linear", {
-				count = 2,
-				lifetime = 0.2,
+				count = 1,
+				lifetime = 0.25,
 				size_start = 0.8,
 				att_offset = { 0, HALO_Y, 0 },
 				alpha_keys = SOFT(0.5, 0.6, 1),
 			}),
 			glints("fire_sparks", "full", 0, 200, 0, { 5, 8 }, 0.2, {
-				rate = 100,
+				rate = 45,
 				spread = 12,
 				emit_dir = "Bottom",
 				att_offset = { 0, HALO_Y, 0 },
@@ -693,76 +719,74 @@ L06.beats = {
 			flash("fire_flash", 200, 50, 1.8),
 		},
 	},
-	-- Flight (200 -> 533): a red gem head inside a tilting gold ring, red glow, a gem-to-gold dust streak left behind, gold sparks.
+	-- Flight (200 -> 533): faceted red gem (Chip diamond) inside a tumbling gold ring, red glow, a red -> gold streak left
+	-- behind, gold glints. Windows 0 -> beat; non-spark sizes <= 1.8 (head-size rule, Layers.travelScale).
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 200, 333, 0.8, { RED, RED, DEEPRED }, "snap", "linearOut", {
+			em("flight_core", "CORE", "L06_Gem3", "low", 0, 533, 1.4, { RED, RED, DEEPRED }, "snap", "linearOut", {
 				count = 1,
 				rate = 14,
-				lifetime = 0.2,
+				lifetime = 0.3,
+				size_start = 1.4,
 				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
-				neon = true,
+				squash = 0, -- r14: upright symmetric kite sprite (long axis vertical), no tilt
+				rot = { 0, 0 },
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				neon = false,
 			}),
-			em("flight_ring", "CORE", "RingThick", "full", 200, 333, 1.25, { GLOW, GOLD, DEEP }, "snap", "linearOut", {
-				rate = 6,
-				lifetime = 0.18, -- one ring at a time
+			em("flight_ring", "CORE", "RingThick", "full", 0, 533, 0.7, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
+				count = 1,
+				rate = 10,
+				lifetime = 0.3,
 				locked_to_part = true,
-				squash_keys = { { 0, 0.15 }, { 0.5, 0.7 }, { 1, 0.15 } },
-				rot_speed = { 200, 360 },
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.5 }, { 1, 1 } },
+				squash = 0, -- r13c: full round ring around the gem, not a tilted spinning ellipse
+				rot = { 0, 0 },
+				alpha_keys = { { 0, 0.15 }, { 0.7, 0.25 }, { 1, 1 } },
+				neon = false,
 			}),
-			em(
-				"flight_trail",
-				"TRAIL",
-				"Streak",
-				"low",
-				200,
-				333,
-				1.7,
-				{ RED, GOLD, DEEP },
-				"linearOut",
-				"linearOut",
-				{
-					count = 2,
-					rate = 40,
-					lifetime = 0.4,
-					speed = { 0.5, 1.5 },
-					spread = 4,
-					squash = -0.5,
-					orient = "VelocityParallel",
-					aim = true,
-					emit_dir = "Back",
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
-				}
-			),
+			em("flight_trail", "SPARKS", "Streak", "low", 0, 533, 2.4, { RED, GOLD, GLOW }, "linearOut", "linearOut", {
+				count = 2,
+				rate = 26,
+				lifetime = 0.5,
+				size_start = 2.4,
+				speed = { 0.5, 1.5 },
+				spread = 4,
+				squash = -0.6,
+				att_offset = { 0, 0, 3.1 },
+				orient = "VelocityParallel",
+				aim = true,
+				emit_dir = "Front",
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
+			}),
 			em(
 				"flight_glow",
 				"GLOW",
 				"SoftGlow",
 				"full",
-				200,
-				333,
-				2.2,
-				{ GOLD, RED, DEEPRED },
+				0,
+				533,
+				1.4,
+				{ RED, RED, DEEPRED },
 				"linearOut",
-				"linear",
+				"linearOut",
 				{
-					rate = 16,
-					lifetime = 0.2,
-					size_start = 1.2,
+					count = 1,
+					rate = 10,
+					lifetime = 0.3,
+					size_start = 1.1,
 					locked_to_part = true,
-					alpha_keys = SOFT(0.6, 0.75, 1),
+					alpha_keys = SOFT(0.25, 0.4, 1),
+					neon = true,
 				}
 			),
-			glints("flight_sparks", "full", 200, 333, 0, { 1, 3 }, 0.3, {
-				rate = 10,
+			glints("flight_sparks", "full", 0, 533, 2, { 1, 3 }, 0.5, {
+				rate = 8,
+				size_start = 0.5,
 				spread = 25,
 				emit_dir = "Back",
 			}),
-			light("flight_light", "full", 200, 333, 3.0, 0.6, "easeInOut", "projectile"),
+			light("flight_light", "full", 0, 533, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
 	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },
@@ -771,10 +795,10 @@ L06.beats = {
 	merge = {
 		dur_ms = 800,
 		layers = {
-			glints("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5),
+			glints("merge_sparks", "full", 0, 500, 7, { 3, 7 }, 0.9),
 			flash("merge_flare", 0, 200, 3.4),
-			shards("merge_core", "low", 0, 600, 3, 1.1, ARM_A, { 5, 8 }, 0.5),
-			shards("merge_gems_b", "full", 0, 600, 3, 1.0, ARM_B, { 4, 7 }, 0.5),
+			shards("merge_core", "low", 0, 600, 2, 1.1, ARM_A, { 5, 8 }, 0.8),
+			shards("merge_gems_b", "full", 0, 600, 2, 1.0, ARM_B, { 4, 7 }, 0.8),
 			column("merge_pillar", "GLOW", "low", 0, 800, 4.4, { GLOW, GOLD, GOLD }, {
 				lifetime = 0.6,
 				speed = { 3, 6 },
@@ -801,7 +825,7 @@ L06.beats = {
 				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
 			dc("summon_ring", "RING", "Shockwave", "full", 0, 400, 3.6, { GLOW, GOLD, GOLD }, "linearOut"),
-			glints("summon_sparks", "full", 0, 400, 8, { 2, 5 }, 0.4),
+			glints("summon_sparks", "full", 0, 400, 4, { 2, 5 }, 0.7),
 			light("summon_light", "full", 0, 400, 3.0, 1.2, "linearOut", "die"),
 		},
 	},

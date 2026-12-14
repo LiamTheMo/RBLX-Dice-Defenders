@@ -198,6 +198,7 @@ function CoopPopup.new(shell, deps)
 			Size = size,
 			ZIndex = parent.ZIndex + 1,
 		}, parent)
+		Chrome.scrollBar(c)
 		make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, c)
 		make("UIPadding", {
 			PaddingTop = UDim.new(0, 3),
@@ -261,8 +262,11 @@ function CoopPopup.new(shell, deps)
 		end
 		clear(box)
 		local all = {}
+		local world = if deps.world then deps.world() else 1
 		for _, p in players:GetPlayers() do
-			table.insert(all, { UserId = p.UserId, Name = p.DisplayName })
+			if world ~= 2 or p == me or p:GetAttribute("World2Access") == true then -- a player who cannot play the chosen world is not listed
+				table.insert(all, { UserId = p.UserId, Name = p.DisplayName })
+			end
 		end
 		local inParty = {}
 		for _, m in CoopLogic.members(NetClient.Last) do
@@ -444,7 +448,6 @@ function CoopPopup.new(shell, deps)
 			end
 			act("Join", c, function()
 				typed = ""
-				deps.toast("Joining...")
 				hide() -- a code on another server teleports the player
 			end)
 		end

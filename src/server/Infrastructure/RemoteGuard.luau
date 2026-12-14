@@ -6,11 +6,10 @@
 -- reaching the threshold calls `kick` exactly once. Soft rejections (anything the
 -- ready check or a handler returns) are never counted.
 local Balance = require(script.Parent.Parent.Config.Balance)
-local Analytics = require(script.Parent.Analytics)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Party = require(script.Parent.Parent.Rules.Party)
+local Stages = require(script.Parent.Parent.Config.Stages)
 local Gift = require(script.Parent.Parent.Rules.Gift)
-local Tutorial = require(script.Parent.Parent.Rules.Tutorial)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local Roll = require(script.Parent.Parent.Rules.Roll)
@@ -42,10 +41,22 @@ RemoteGuard.Specs = table.freeze({
 			return type(on) == "boolean"
 		end,
 	}),
+	SetSpeed = table.freeze({
+		argc = 2,
+		check = function(fast)
+			return type(fast) == "boolean"
+		end,
+	}),
+	WeaponSwing = table.freeze({ argc = 1 }),
 	Surrender = table.freeze({ argc = 1 }),
 	LeaveDuel = table.freeze({ argc = 1 }),
 	LoadingDone = table.freeze({ argc = 1 }),
-	TutorialAction = table.freeze({ argc = 3, check = Tutorial.Shape }),
+	SetWorld = table.freeze({
+		argc = 3,
+		check = function(world, stage)
+			return (world == 1 or world == 2) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
+		end,
+	}),
 	Summon = table.freeze({ argc = 1 }),
 	EquipDeck = table.freeze({ argc = 2, check = Deck.Shape }),
 	TeamAction = table.freeze({ argc = 3, check = Teams.Shape }),
@@ -62,15 +73,34 @@ RemoteGuard.Specs = table.freeze({
 			return type(code) == "string" and #code <= 32 and string.find(code, "^[A-Za-z0-9_%-]+$") ~= nil
 		end,
 	}),
+	ClaimBoardRewards = table.freeze({ argc = 1 }),
+	ClaimCommunity = table.freeze({ argc = 1 }),
 	SaveSettings = table.freeze({ argc = 2, check = SettingsDefs.Shape }),
 	BagAction = table.freeze({ argc = 4, check = Bag.Shape }),
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),
 	Buy = table.freeze({ argc = 2, check = Shop.Shape }),
-	Telemetry = table.freeze({ argc = 2, check = Analytics.IsClientKey }),
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
+	TraitReroll = table.freeze({
+		argc = 3,
+		check = function(id, active)
+			return Upgrade.Shape(id) and type(active) == "string" and #active <= 32
+		end,
+	}),
+	TraitSwap = table.freeze({
+		argc = 4,
+		check = function(id, active, stored)
+			return Upgrade.Shape(id)
+				and type(active) == "string"
+				and #active <= 32
+				and type(stored) == "string"
+				and #stored <= 32
+		end,
+	}),
 	AdminAction = table.freeze({ argc = 6, check = Admin.Shape }),
-	AdminGift = table.freeze({ argc = 4, check = Gift.Shape }), -- (kind, id, quantity)
+	AdminGift = table.freeze({ argc = 5, check = Gift.RemoteShape }), -- (kind, id, quantity, thisServerOnly)
+	AdminAnnounce = table.freeze({ argc = 2, check = Admin.AnnounceShape }), -- (text)
 	AdminRoll = table.freeze({ argc = 4, check = Admin.RollShape }), -- (userId, rarity, count)
+	AdminBoss = table.freeze({ argc = 5, check = Admin.BossShape }), -- (userId, kind, variant, drop)
 	-- A die type id, 1..8 bytes (whether it is in the match deck is the rule's job).
 	PowerUp = table.freeze({
 		argc = 2,

@@ -177,6 +177,10 @@ local function nexus(env, state, die, link, target, now: number, amount: number,
 		return
 	end
 	die.web = web
+	for _, m in web.list do
+		m.linkUntil = web.at -- status icon: the web's expiry; the member's H record is resent
+		env.updateEnemy(state, m)
+	end
 	if changed then
 		local members = {}
 		for i, m in web.list do

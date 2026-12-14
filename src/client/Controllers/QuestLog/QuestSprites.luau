@@ -21,7 +21,7 @@ return {
 		Size = Vector2.new(414, 103),
 		Ink = Rect.new(12, 12, 403, 91),
 	},
-	Stopwatch = { Image = "rbxassetid://125124093222791", Size = Vector2.new(101, 106), Ink = Rect.new(11, 11, 89, 94) },
+	Stopwatch = { Image = "rbxassetid://92866825110217", Size = Vector2.new(256, 256), Ink = Rect.new(0, 0, 256, 256) },
 	IconQuestScroll = {
 		Image = "rbxassetid://137802432389859",
 		Size = Vector2.new(310, 268),
@@ -103,7 +103,11 @@ return {
 		Size = Vector2.new(328, 226),
 		Ink = Rect.new(13, 12, 317, 215),
 	},
-	BadgeXp = { Image = "rbxassetid://98302680014688", Size = Vector2.new(322, 233), Ink = Rect.new(12, 12, 310, 222) },
+	BadgeXp = {
+		Image = "rbxassetid://76135727236433",
+		Size = Vector2.new(1254, 1254),
+		Ink = Rect.new(46, 156, 1204, 1062),
+	}, -- Assets/UI/new/icons/currency/XP.png
 	BadgeTreasure = {
 		Image = "rbxassetid://128663407322037",
 		Size = Vector2.new(329, 213),
@@ -238,8 +242,8 @@ return {
 		Ink = Rect.new(0, 0, 156, 172),
 	}, -- Quests_CalendarWeek.png
 	QuestStopwatch = {
-		Image = "rbxassetid://112981991478099",
-		Size = Vector2.new(146, 172),
-		Ink = Rect.new(0, 0, 146, 172),
+		Image = "rbxassetid://92866825110217",
+		Size = Vector2.new(256, 256),
+		Ink = Rect.new(0, 0, 256, 256),
 	}, -- Quests_Stopwatch.png
 }

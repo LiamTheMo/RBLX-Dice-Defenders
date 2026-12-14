@@ -2,6 +2,7 @@
 -- Display only: claim states and targets just enable buttons; the server re-checks every ClaimQuest.
 
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local Sprites = require(script.Parent.Parent.Sprites)
 
 local QuestLogic = {}
@@ -60,8 +61,11 @@ function QuestLogic.percent(progress: number, goal: number): number
 	return math.clamp(progress / goal, 0, 1)
 end
 
+-- 4000 -> "4k", 1250 -> "1.25k" (Play's rule: up to two decimals, none when not needed); used wherever a menu shows an amount.
+QuestLogic.short = PlayLogic.short
+
 function QuestLogic.progressText(progress: number, goal: number): string
-	return QuestLogic.format(progress) .. " / " .. QuestLogic.format(goal)
+	return QuestLogic.short(progress) .. " / " .. QuestLogic.short(goal)
 end
 
 function QuestLogic.resetText(secondsLeft: number): string
@@ -111,8 +115,16 @@ local function realRow(q)
 		Progress = q.Progress,
 		Gold = if type(q.Gold) == "number" then q.Gold else 0,
 		Gems = if type(q.Gems) == "number" and q.Gems > 0 then q.Gems else nil, -- nil hides the gems box
+		TraitCrystals = if type(q.TraitCrystals) == "number" and q.TraitCrystals > 0 then q.TraitCrystals else nil,
+		RandomDie = if type(q.RandomDie) == "string" then q.RandomDie else nil,
+		Tablet = if type(q.Tablet) == "table"
+				and type(q.Tablet.Id) == "string"
+				and type(q.Tablet.Amount) == "number"
+			then { Id = q.Tablet.Id, Amount = q.Tablet.Amount }
+			else nil,
 		Section = q.Section,
 		Claimed = q.Claimed == true,
+		Soon = q.Soon == true, -- the server says this step is not open yet (a locked feature; never for an admin)
 	}
 end
 
@@ -134,6 +146,74 @@ function QuestLogic.questRows(quests)
 		end
 	end
 	return out
+end
+
+-- The Guidebook's completion reward row (Section "GuideFinal"), or nil.
+function QuestLogic.guideFinal(quests)
+	if type(quests) == "table" then
+		for _, q in quests do
+			local row = realRow(q)
+			if row and row.Section == "GuideFinal" then
+				return row
+			end
+		end
+	end
+	return nil
+end
+
+-- The Guidebook steps (Section "Guide"), in catalog order: they never appear in the quest log's sections.
+function QuestLogic.guideRows(quests)
+	local out = {}
+	local gate -- the last step that gates the next one (a SOON step does not)
+	if type(quests) == "table" then
+		for _, q in quests do
+			local row = realRow(q)
+			if row and row.Section == "Guide" then
+				row.Locked = gate ~= nil and (gate.Locked or not gate.Claimed) -- steps pay in order
+				if not row.Soon then
+					gate = row
+				end
+				table.insert(out, row)
+			end
+		end
+	end
+	return out
+end
+
+-- How many Guidebook steps are complete and not yet claimed (the red mark on the lobby's Guide button).
+function QuestLogic.guideClaimable(quests): number
+	local final = QuestLogic.guideFinal(quests)
+	local n = if final and QuestLogic.claimState(final) == "Claim" then 1 else 0
+	for _, row in QuestLogic.guideRows(quests) do
+		if QuestLogic.claimState(row) == "Claim" and not row.Locked and not row.Soon then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Why the lobby's Guide arrow shows: "New" until the Guide is first opened with the first step unclaimed; "Done" once, when
+-- that first step is finished and waiting to be claimed (`donePointed`: the Guide was already opened in that state); else nil.
+function QuestLogic.guidePoint(first, guideSeen: boolean, donePointed: boolean): string?
+	if first == nil then
+		return nil
+	elseif not guideSeen and not first.Claimed then
+		return "New"
+	elseif QuestLogic.claimState(first) == "Claim" and not donePointed then
+		return "Done"
+	end
+	return nil
+end
+
+-- How many quests are complete and not yet claimed (the red number on the lobby's Quests button).
+function QuestLogic.claimableCount(quests): number
+	local n = 0
+	for _, row in QuestLogic.questRows(quests) do
+		if QuestLogic.claimState(row) == "Claim" then
+			n += 1
+		end
+	end
+	return n
 end
 
 local function trimLower(query: string?): string

@@ -9,6 +9,7 @@
 local L09 = {}
 
 local PALE, GLOW, BODY = "#D9E6FF", "#5CC8FF", "#1B4FA0"
+local RED = "#E5484D" -- only the boss-bounce X marker (the sheet draws it red)
 local RAMP = { PALE, GLOW, GLOW } -- cores, stars, sparks
 local HEAT = { GLOW, GLOW, BODY } -- glows end deep blue so they read on bright ground
 local LINE = { PALE, GLOW, GLOW } -- streaks
@@ -99,6 +100,24 @@ local function em(
 end
 
 -- Non-emitter layer (decal, beam, light, screen): size = size_studs.
+-- Floating text label (schema-2 text layer): ctx.badgeText (server value) wins, else the static sheet string.
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
 local function plain(
 	id: string,
 	role: string,
@@ -225,9 +244,26 @@ local function nodes(id: string, tier: string, at: number, dur: number, s: numbe
 	return em(id, "CORE", "HardGlow", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
 end
 
+-- Summon nodes: a fixed pair (leader + follower, speeds differ) starts at a fixed offset and flies at the die along one axis;
+-- three of these (+x, -x, +y) = six nodes, deterministic (no random disc positions). Deep-blue end, no pale stops.
+local function sumNodes(id: string, tier: string, off: { number }, dir: string)
+	return em(id, "CORE", "HardGlow", tier, 0, 300, 1.4, { GLOW, GLOW, BODY }, "linearOut", "linearOut", {
+		count = 2,
+		lifetime = 0.3,
+		speed_range = { 6.5, 9 },
+		spread = 0,
+		emit_dir = dir,
+		squash = 0,
+		att_offset = off,
+		size_keys = { { 0, 1.4 }, { 0.7, 1.0 }, { 1, 0.5 } },
+		alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 0.8 } },
+		neon = true,
+	})
+end
+
 -- Star core of the hit: Star4 with unequal spin (never an equal-armed plus).
-local function star(id: string, tier: string, at: number, dur: number, s: number)
-	return em(id, "CORE", "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", {
+local function star(id: string, tier: string, at: number, dur: number, s: number, colors: { string }?)
+	return em(id, "CORE", "Star4", tier, at, dur, s, colors or RAMP, "outCubic", "linearOut", {
 		count = 1,
 		lifetime = dur / 1000,
 		size_start = 0.4 * s,
@@ -276,7 +312,7 @@ local function hex(id: string, tier: string, at: number, dur: number, s: number,
 	for k, v in o do
 		t[k] = v
 	end
-	return em(id, "RING", "HexMark", tier, at, dur, s, { GLOW, GLOW, BODY }, "outCubic", "linearOut", t)
+	return em(id, "RING", "L09_Web2", tier, at, dur, s, { GLOW, GLOW, BODY }, "outCubic", "linearOut", t)
 end
 
 -- Hit beat. normal / heavy / boss grow clearly (core 2.0 / 3.0 / 4.0, glow 3.0 / 4.2 / 5.6). Study smoke, flare + god-rays,
@@ -287,9 +323,10 @@ local function hit(kind: string): { [string]: any }
 			dur_ms = 300,
 			layers = {
 				flash("hit_flash", 0, 50, 2.0),
-				star("hit_core", "low", 0, 160, 2.0),
-				dc("hit_ring", "RING", "HexMark", "full", 0, 300, 2.6, "linearOut"),
+				star("hit_core", "low", 0, 160, 2.8, { "#5CC8FF", "#5CC8FF", BODY }),
+				dc("hit_ring", "RING", "HexMark", "full", 0, 300, 3.4, "linearOut"),
 				glow("hit_glow", "low", 0, 300, 3.0, HEAT),
+				sparks("hit_sparks", "full", 0, 300, 5, { 3, 8 }, 0.45),
 			},
 		}
 	elseif kind == "heavy" then
@@ -300,7 +337,7 @@ local function hit(kind: string): { [string]: any }
 				star("hit_core_heavy", "low", 0, 200, 3.0),
 				dc("hit_ring_heavy", "RING", "HexMark", "full", 0, 350, 3.6, "linearOut"),
 				dc("hit_shock_heavy", "RING", "Shockwave", "full", 0, 350, 5.0, "linearOut"),
-				sparks("hit_sparks_heavy", "full", 0, 420, 10, { 4, 9 }, 0.4),
+				sparks("hit_sparks_heavy", "full", 0, 420, 6, { 4, 9 }, 0.6),
 				glow("hit_glow_heavy", "low", 0, 350, 4.2, HEAT),
 			},
 		}
@@ -312,7 +349,7 @@ local function hit(kind: string): { [string]: any }
 			star("hit_core_boss", "low", 0, 260, 4.0),
 			dc("hit_ring_boss", "RING", "HexMark", "full", 0, 450, 4.6, "linearOut"),
 			dc("hit_shock_boss", "RING", "Shockwave", "full", 0, 450, 7.0, "linearOut"),
-			sparks("hit_sparks_boss", "full", 0, 500, 20, { 4, 10 }, 0.5),
+			sparks("hit_sparks_boss", "full", 0, 500, 10, { 4, 10 }, 0.8),
 			glow("hit_glow_boss", "low", 0, 450, 5.6, HEAT),
 		},
 	}
@@ -327,7 +364,7 @@ L09.beats = {
 			light("idle_light", "full", 0, 3000, 4.0, 0.4, "pulse", "die"),
 			em("idle_orb", "CORE", "SoftGlow", "low", 0, 3000, 1.3, HEAT, "easeInOut", "pulse", {
 				count = 1, -- burst at t=0: no empty first frames
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 1.0,
 				att_offset = { 0, 1.8, 0 },
@@ -335,7 +372,7 @@ L09.beats = {
 			}),
 			em("idle_ring", "RING", "RingThin", "low", 0, 3000, 2.2, { GLOW, GLOW, BODY }, "easeInOut", "pulse", {
 				count = 1,
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 2.0,
 				orient = FLAT.orient,
@@ -349,21 +386,21 @@ L09.beats = {
 			}),
 			nodes("idle_nodes", "full", 0, 3000, 0.5, {
 				count = 6, -- the six linked nodes, visible from t=0
-				rate = 6,
-				lifetime = 1.2,
+				rate = 3.5,
+				lifetime = 1.8,
 				speed_range = { 0.3, 0.8 },
 				spread = 180,
 				att_offset = { 0, 1.8, 0 },
 			}),
-			sparks("idle_motes", "full", 0, 3000, 1, { 0.6, 1.2 }, 0.8, {
-				rate = 4,
+			sparks("idle_motes", "full", 0, 3000, 1, { 0.6, 1.2 }, 1.5, {
+				rate = 2,
 				spread = 20,
 				emit_dir = "Top",
 				att_offset = { 0, 1.8, 0 },
 				size_start = 0.3,
 			}),
 			glow("idle_glow", "full", 0, 3000, 3.0, HEAT, {
-				rate = 3,
+				rate = 2,
 				count = 1,
 				lifetime = 1.6,
 				size_start = 2.0,
@@ -377,16 +414,16 @@ L09.beats = {
 	fire = {
 		dur_ms = 230,
 		layers = {
-			dc("fire_hex", "RING", "HexMark", "full", 0, 180, 2.4, "snap", "die"),
+			dc("fire_hex", "RING", "L09_Web2", "full", 0, 180, 2.4, "snap", "die"),
 			nodes("fire_nodes", "low", 0, 180, 1.5, {
-				count = 2,
-				lifetime = 0.18,
+				count = 1,
+				lifetime = 0.2,
 				att_offset = { 0, 1, 0 },
 				size_keys = { { 0, 0.6 }, { 0.6, 1.5 }, { 1, 1.1 } },
 			}),
 			em("fire_inflow", "SPARKS", "HardGlow", "full", 0, 180, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.18,
+				count = 4,
+				lifetime = 0.2,
 				speed_range = { 4, 7 },
 				shape = "Disc",
 				shape_style = "Surface",
@@ -402,53 +439,80 @@ L09.beats = {
 	},
 	-- Flight (200): aimed core streak + steady bead ride the head (locked), halo locked; trail and glints stay behind (Back).
 	flight = {
-		dur_ms = 200,
+		dur_ms = 500,
 		layers = {
-			em("flight_core", "CORE", "Streak", "low", 0, 200, 2.4, { PALE, GLOW, GLOW }, "easeOut", "linearOut", {
-				rate = 45,
-				lifetime = 0.14,
-				size_start = 1.4,
-				speed = { 0.3, 0.8 },
-				spread = 4,
-				squash = -0.4,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Front",
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_head", "CORE", "HardGlow", "full", 0, 200, 0.9, RAMP, "snap", "linearOut", {
-				rate = 40,
-				lifetime = 0.2,
+			em(
+				"flight_core",
+				"CORE",
+				"Streak",
+				"low",
+				0,
+				500,
+				1.8,
+				{ "#5CC8FF", "#5CC8FF", "#D9E6FF" },
+				"easeOut",
+				"linearOut",
+				{
+					rate = 36,
+					lifetime = 0.35,
+					size_start = 1.2,
+					speed = { 0.3, 0.8 },
+					spread = 4,
+					squash = -0.3,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					att_offset = { 0, 0, 1.25 },
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
+				}
+			),
+			em("flight_head", "CORE", "HardGlow", "full", 0, 500, 1.5, { GLOW, GLOW, GLOW }, "snap", "linearOut", {
+				rate = 18,
+				count = 1,
+				lifetime = 0.3,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 0, 200, 2.6, { GLOW, GLOW, BODY }, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.35,
-				speed = { 1, 3 },
-				spread = 4,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 200, 2.2, HEAT, "linearOut", "linear", {
-				rate = 20,
-				lifetime = 0.2,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+			}), -- emissive (neon) so the bead reads #D9E6FF, not matte grey
+			em(
+				"flight_trail",
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				500,
+				1.8,
+				{ GLOW, GLOW, BODY },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 40,
+					lifetime = 0.6,
+					speed = { 1, 3 },
+					spread = 4,
+					squash = -0.2,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					att_offset = { 0, 0, 1.75 },
+					size_start = 1.8,
+					alpha_keys = { { 0, 0.3 }, { 0.8, 0.6 }, { 1, 1 } },
+				}
+			),
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 500, 2.2, HEAT, "linearOut", "linear", {
+				rate = 10,
+				lifetime = 0.3,
 				size_start = 1.2,
 				locked_to_part = true,
 				alpha_keys = SOFT(0.5, 0.65, 1),
 			}),
-			sparks("flight_glint", "full", 0, 200, 0, { 1.5, 3.5 }, 0.25, {
-				rate = 14,
+			sparks("flight_glint", "full", 0, 500, 2, { 1.5, 3.5 }, 0.6, {
+				rate = 12,
 				spread = 40,
 				emit_dir = "Back",
 			}),
-			light("flight_light", "full", 0, 200, 3.0, 0.6, "easeInOut", "projectile"),
+			light("flight_light", "full", 0, 500, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
 	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },
@@ -460,14 +524,14 @@ L09.beats = {
 			dur_ms = 2000,
 			layers = {
 				nodes("form_nodes", "low", 0, 150, 1.0, {
-					count = 2,
-					lifetime = 0.2,
+					count = 1,
+					lifetime = 0.25,
 					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("form_strands", "low", 0, 2000, 0.25, "outCubic"),
-				dc("form_hex", "RING", "HexMark", "full", 0, 300, 3.4, "linearOut"),
-				sparks("form_sparks", "full", 0, 150, 4, { 2, 6 }, 0.3, { att_offset = { 0, 1, 0 } }),
+				dc("form_hex", "RING", "L09_Web2", "full", 0, 300, 3.4, "linearOut"),
+				sparks("form_sparks", "full", 0, 150, 2, { 2, 6 }, 0.45, { att_offset = { 0, 1, 0 } }),
 				light("form_light", "full", 0, 300, 4.0, 0.8, "easeInOut", "die"),
 			},
 		},
@@ -478,7 +542,7 @@ L09.beats = {
 			layers = {
 				beam("rip_strand", "low", 0, 300, 0.4, "pulse"),
 				em("rip_bead", "CORE", "HardGlow", "low", 0, 200, 0.8, RAMP, "snap", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.15,
 					emit_dir = "Front",
 					speed_range = { 30, 45 },
@@ -490,6 +554,7 @@ L09.beats = {
 				}),
 				flash("rip_arrive", 150, 80, 1.6, { att_offset = { 0, 1, 0 } }),
 				hex("rip_ring", "full", 150, 350, 2.4, { count = 1, lifetime = 0.35, size_start = 1.0 }),
+				tx("rip_share", 150, 450, "15%", PALE, "enemy", 0.8), -- sheet badge; ctx.badgeText wins
 			},
 		},
 		-- 3 boss_bounce: a Boss is never linked: a bead goes out, flashes with a ring, and comes back (cf = hit point).
@@ -498,14 +563,46 @@ L09.beats = {
 			dur_ms = 300,
 			layers = {
 				nodes("bnc_bead", "low", 0, 150, 1.2, {
-					count = 3,
-					lifetime = 0.25,
+					count = 2,
+					lifetime = 0.3,
 					emit_dir = "Front",
 					speed_range = { 10, 16 },
 					spread = 0,
 					att_offset = { 0, 1, 0 },
 				}),
 				flash("bnc_flash", 150, 90, 2.4, { att_offset = { 0, 1, 0 } }),
+				em(
+					"bnc_x_a",
+					"CORE",
+					"Streak",
+					"full",
+					0,
+					300,
+					1.4,
+					{ RED, RED, RED },
+					"outCubic",
+					"linearOut",
+					{ -- sheet: red X at the boss edge
+						count = 1,
+						lifetime = 0.3,
+						squash = -0.8,
+						rot = { 40, 50 },
+						speed = 0.01,
+						spread = 0,
+						att_offset = { 0, 1, 0 },
+						alpha_keys = SOFT(0.2, 0.3, 1),
+					}
+				),
+				em("bnc_x_b", "CORE", "Streak", "full", 0, 300, 1.4, { RED, RED, RED }, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.3,
+					squash = -0.8,
+					rot = { 130, 140 },
+					speed = 0.01,
+					spread = 0,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = SOFT(0.2, 0.3, 1),
+				}),
 				em(
 					"bnc_ring",
 					"RING",
@@ -538,15 +635,15 @@ L09.beats = {
 			dur_ms = 250,
 			layers = {
 				nodes("rl_dead", "low", 0, 150, 1.2, {
-					count = 2,
-					lifetime = 0.22,
+					count = 1,
+					lifetime = 0.3,
 					size_keys = { { 0, 1.2 }, { 1, 0.6 } }, -- never ~0: no gap mid-travel
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("rl_lost", "low", 0, 200, 0.25, "linearOut"),
 				nodes("rl_node", "full", 100, 150, 1.6, {
-					count = 2,
-					lifetime = 0.15,
+					count = 1,
+					lifetime = 0.2,
 					size_keys = { { 0, 0.8 }, { 0.5, 1.6 }, { 1, 1.1 } }, -- pop at the new node
 					att_offset = { 0, 1, 0 },
 				}),
@@ -560,8 +657,8 @@ L09.beats = {
 			layers = {
 				beam("ex_strands", "low", 0, 350, 0.25, "linearOut"),
 				nodes("ex_nodes", "low", 0, 350, 0.9, {
-					count = 2,
-					lifetime = 0.35,
+					count = 1,
+					lifetime = 0.4,
 					size_keys = { { 0, 0.9 }, { 1, 0.15 } },
 					att_offset = { 0, 1, 0 },
 				}),
@@ -576,14 +673,14 @@ L09.beats = {
 			dur_ms = 2000,
 			layers = {
 				nodes("thin_nodes", "low", 0, 150, 0.7, {
-					count = 2,
-					lifetime = 0.2,
+					count = 1,
+					lifetime = 0.25,
 					size_keys = { { 0, 0.2 }, { 0.5, 0.7 }, { 1, 0.5 } },
 					att_offset = { 0, 1, 0 },
 				}),
 				beam("thin_strands", "low", 0, 2000, 0.12, "outCubic"),
-				dc("thin_hex", "RING", "HexMark", "full", 0, 300, 2.4, "linearOut"),
-				sparks("thin_sparks", "full", 0, 150, 2, { 1.5, 4 }, 0.25, { att_offset = { 0, 1, 0 } }),
+				dc("thin_hex", "RING", "L09_Web2", "full", 0, 300, 2.4, "linearOut"),
+				sparks("thin_sparks", "full", 0, 150, 1, { 1.5, 4 }, 0.4, { att_offset = { 0, 1, 0 } }),
 			},
 		},
 		{
@@ -592,7 +689,7 @@ L09.beats = {
 			layers = {
 				beam("thin_strand", "low", 0, 300, 0.2, "pulse"),
 				em("thin_bead", "CORE", "HardGlow", "low", 0, 200, 0.5, RAMP, "snap", "linearOut", {
-					count = 2,
+					count = 1,
 					lifetime = 0.15,
 					emit_dir = "Front",
 					speed_range = { 30, 45 },
@@ -603,6 +700,7 @@ L09.beats = {
 					neon = true,
 				}),
 				flash("thin_arrive", 150, 80, 1.0, { att_offset = { 0, 1, 0 } }),
+				tx("thin_share", 150, 450, "7.5%", PALE, "enemy", 0.8), -- Brute half share
 			},
 		},
 	},
@@ -611,14 +709,15 @@ L09.beats = {
 		start = {
 			dur_ms = 300,
 			layers = {
-				dc("st_ring", "RING", "HexMark", "full", 0, 300, 2.2, "snap"),
+				dc("st_ring", "RING", "L09_Web2", "full", 0, 300, 2.2, "snap"),
 				nodes("st_node", "low", 0, 150, 1.0, {
-					count = 2,
-					lifetime = 0.15,
+					count = 1,
+					lifetime = 0.25,
 					size_keys = { { 0, 0.3 }, { 0.5, 1.0 }, { 1, 0.8 } },
 					att_offset = { 0, 1.6, 0 },
 				}),
-				glow("st_outline", "low", 0, 250, 2.4, HEAT, { count = 3, att_offset = { 0, 0.9, 0 } }),
+				glow("st_outline", "low", 0, 250, 2.4, HEAT, { count = 1, att_offset = { 0, 0.9, 0 } }),
+				tx("st_share", 0, 300, nil, PALE, "enemy", 0.8), -- Brute "7.5%" (ctx.badgeText; wiring sets it on Brutes only)
 			},
 		},
 		loop = {
@@ -627,7 +726,7 @@ L09.beats = {
 			layers = {
 				hex("st_loop_ring", "full", 0, 2500, 1.5, {
 					count = 1,
-					rate = 4,
+					rate = 2,
 					lifetime = 2,
 					size_keys = { { 0, 1.5 }, { 1, 1.5 } }, -- constant, small: stays inside the frame
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.4 }, { 1, 0.5 } }, -- holds, never fades out
@@ -635,7 +734,7 @@ L09.beats = {
 				}),
 				nodes("st_loop_node", "low", 0, 2500, 0.9, {
 					count = 1,
-					rate = 4,
+					rate = 2,
 					lifetime = 2,
 					size_keys = { { 0, 0.8 }, { 0.5, 0.9 }, { 1, 0.8 } },
 					alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 0.25 } },
@@ -654,8 +753,8 @@ L09.beats = {
 					"linearOut",
 					{
 						count = 1,
-						rate = 4,
-						lifetime = 1.5,
+						rate = 2,
+						lifetime = 2,
 						size_start = 1.6,
 						att_offset = { 0, 0.9, 0 },
 						alpha_keys = SOFT(0.7, 0.7, 0.8),
@@ -667,8 +766,8 @@ L09.beats = {
 			dur_ms = 400,
 			layers = {
 				nodes("st_end_node", "low", 0, 200, 0.9, {
-					count = 2,
-					lifetime = 0.2,
+					count = 1,
+					lifetime = 0.3,
 					size_keys = { { 0, 0.9 }, { 1, 0.1 } },
 					att_offset = { 0, 1.6, 0 },
 				}),
@@ -681,13 +780,13 @@ L09.beats = {
 	merge = {
 		dur_ms = 800,
 		layers = {
-			sparks("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5, { att_offset = { 0, 1, 0 } }),
+			sparks("merge_sparks", "full", 0, 500, 7, { 3, 7 }, 0.9, { att_offset = { 0, 1, 0 } }),
 			flash("merge_flare", 0, 200, 3.0, { att_offset = { 0, 1, 0 } }),
 			dc("merge_ring", "RING", "Shockwave", "low", 0, 400, 5.0, "linearOut"),
-			dc("merge_web", "RING", "HexMark", "low", 0, 300, 3.0, "linearOut"),
+			dc("merge_web", "RING", "L09_Web2", "low", 0, 300, 3.0, "linearOut"),
 			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, LINE, "easeOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
+				count = 2,
+				lifetime = 0.8,
 				speed = { 2, 5 },
 				spread = 14,
 				squash = -0.5,
@@ -702,23 +801,12 @@ L09.beats = {
 	summon = {
 		dur_ms = 450,
 		layers = {
-			em("sum_nodes", "CORE", "HardGlow", "low", 0, 300, 1.2, RAMP, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
-				speed_range = { 9, 13 }, -- fast spread so the six read as separate nodes
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 0.8 } },
-				neon = true,
-			}),
-			glow("sum_glow", "low", 0, 350, 2.6, HEAT, { att_offset = { 0, 0.6, 0 } }), -- keeps 150-300 ms alive
+			sumNodes("sum_nodes", "low", { 2.4, 1, 0 }, "Left"),
+			sumNodes("sum_nodes_b", "low", { -2.4, 1, 0 }, "Right"),
+			sumNodes("sum_nodes_c", "full", { 0, 3.4, 0 }, "Bottom"),
 			dc("sum_strands", "RING", "HexMark", "full", 250, 200, 2.6, "linearOut"), -- ground decal: lands on the ring
-			flash("sum_flash", 400, 50, 3.0, { att_offset = { 0, 1, 0 } }),
+			flash("sum_flash", 400, 50, 3.0, { att_offset = { 0, 1, 0 }, colors = { GLOW, GLOW, GLOW }, neon = true }),
 			dc("sum_shock", "RING", "Shockwave", "full", 300, 150, 4.0, "linearOut"),
-			light("sum_light", "full", 0, 450, 3.0, 1.2, "linearOut", "die"),
 		},
 	},
 }

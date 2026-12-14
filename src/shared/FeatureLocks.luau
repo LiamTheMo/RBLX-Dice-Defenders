@@ -1,0 +1,15 @@
+-- Feature availability: set Locked = true while a feature is restricted to admins.
+-- The server must check CanAccess at every entry point; client snapshots are display hints only.
+local FeatureLocks = {}
+
+FeatureLocks.Definitions = table.freeze({
+	World2 = table.freeze({ Locked = false }),
+	TraitReroll = table.freeze({ Locked = false }),
+})
+
+function FeatureLocks.CanAccess(name: string, isAdmin: boolean): boolean
+	local feature = FeatureLocks.Definitions[name]
+	return feature ~= nil and (feature.Locked ~= true or isAdmin == true)
+end
+
+return table.freeze(FeatureLocks)

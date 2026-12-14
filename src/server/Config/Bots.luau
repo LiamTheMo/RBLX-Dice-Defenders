@@ -2,8 +2,10 @@
 -- Rank index matches Config/Rating.Ranks: 1 Bronze, 2 Silver, 3 Gold.
 --
 -- Deck recipes (all dice distinct, ids drawn from Config/Dice by rarity):
---   Bronze: five Commons. Silver: Rare count in RareMin..RareMax, the rest Common.
---   Gold: five Rares where EpicMin..EpicMax of them are replaced by Epics.
+--   Bronze: Epics (3), Rares (1-2), the rest Common (0-1). Silver: Legendaries (3-4), the rest Epic.
+--   Gold: Mythics (2-3), the rest Legendary: half and half.
+--   Mix = { { Rarity, Min, Max } ... } takes that many of each rarity in order; Fill is the rarity of the remaining slots.
+-- SummonsPerSecond: how fast every bot spams Summon whenever it has MP and a free cell (merges and Power Ups keep the pace below).
 -- Skill knobs:
 --   ReactionMin/Max   seconds between two actions (the bot acts at most once per delay)
 --   MaxPerSecond      hard cap on performed intents per rolling second (a human cannot tap faster)
@@ -17,6 +19,8 @@ local function rank(settings)
 end
 
 return table.freeze({
+	SummonsPerSecond = 8,
+
 	-- Display names (Roblox-style).
 	Names = table.freeze({
 		"xX_Dicer_Xx",
@@ -49,7 +53,11 @@ return table.freeze({
 		rank({
 			Name = "Bronze",
 			DR = table.freeze({ Min = 0, Max = 2999 }),
-			Commons = 5,
+			Mix = table.freeze({
+				table.freeze({ Rarity = "Epic", Min = 3, Max = 3 }),
+				table.freeze({ Rarity = "Rare", Min = 1, Max = 2 }),
+			}),
+			Fill = "Common",
 			ReactionMin = 1.8,
 			ReactionMax = 3.6,
 			MaxPerSecond = 1,
@@ -62,8 +70,8 @@ return table.freeze({
 		rank({
 			Name = "Silver",
 			DR = table.freeze({ Min = 3000, Max = 5999 }),
-			RareMin = 3,
-			RareMax = 4,
+			Mix = table.freeze({ table.freeze({ Rarity = "Legendary", Min = 3, Max = 4 }) }),
+			Fill = "Epic",
 			ReactionMin = 1.0,
 			ReactionMax = 2.0,
 			MaxPerSecond = 2,
@@ -76,8 +84,8 @@ return table.freeze({
 		rank({
 			Name = "Gold",
 			DR = table.freeze({ Min = 6000, Max = 7000 }),
-			EpicMin = 1,
-			EpicMax = 2,
+			Mix = table.freeze({ table.freeze({ Rarity = "Mythic", Min = 2, Max = 3 }) }),
+			Fill = "Legendary",
 			ReactionMin = 0.5,
 			ReactionMax = 1.1,
 			MaxPerSecond = 3,

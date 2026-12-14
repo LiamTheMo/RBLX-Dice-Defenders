@@ -60,14 +60,14 @@ Bag.__index = Bag
 
 function Bag.new(parent, deps)
 	local self = setmetatable({}, Bag)
-	local hud, toast = deps.hud, deps.toast
+	local hud, toast, fly = deps.hud, deps.toast, deps.fly -- fly(groups): the reward icon scatter and collect (RewardFx)
 	local conns = {}
 	local shell = Shell.new(parent, {
 		fit = function()
 			return hud:GetBagInsets()
 		end,
 		banner = {
-			text = "BAG",
+			text = "DICE",
 			textW = 0.525,
 			emblems = {
 				{
@@ -80,6 +80,7 @@ function Bag.new(parent, deps)
 	})
 	local toolbar, grid = Parts.Toolbar(shell.Slots.Toolbar), Parts.Grid(shell.Slots.Grid)
 	local detail = Parts.Detail(shell.Slots.Detail)
+	local comingSoon = Parts.comingSoon(shell.GridFrame, shell.Slots.Grid.ZIndex + 10) -- Items categories that are not built yet
 	detail:OnPreview(function(gain: string?)
 		toolbar:SetGain(gain)
 	end)
@@ -105,6 +106,23 @@ function Bag.new(parent, deps)
 	teamsButton:SetAttribute("TextFixed", TOP_TEXT)
 	Parts.setButton(unequipAll, { Label = "UNEQUIP ALL" })
 	Parts.setButton(teamsButton, { Label = "TEAMS" })
+	-- The bar's size follows the shell (desktop 368 x 42, phones a thin strip): two equal buttons filling it.
+	local topSlot = shell.Slots.TopBar
+	local function fitTop()
+		local w, h = topSlot.Size.X.Offset, topSlot.Size.Y.Offset
+		if w <= 0 or h <= 0 then
+			return
+		end
+		local bw = math.floor((w - 8) / 2)
+		unequipAll.Size, teamsButton.Size = UDim2.fromOffset(bw, h), UDim2.fromOffset(bw, h)
+		unequipAll.Position = UDim2.fromOffset(bw + 8, 0)
+		local fixed = Parts.fitSize("UNEQUIP ALL", bw - 22, 34, 10)
+		unequipAll:SetAttribute("TextFixed", fixed)
+		teamsButton:SetAttribute("TextFixed", fixed)
+		Parts.setButton(unequipAll, {})
+		Parts.setButton(teamsButton, {})
+	end
+	topSlot:GetPropertyChangedSignal("Size"):Connect(fitTop)
 	local teamsPopup = TeamsPopup.new(shell.Window, 60)
 	local qtyPopup = QtyPopup.new(shell.Window, 70)
 
@@ -121,7 +139,7 @@ function Bag.new(parent, deps)
 
 	local function resetState()
 		for i, tab in TABS do
-			state[i] = { query = "", sort = tab.DefaultSort, selected = nil, scroll = 0, qty = 1 }
+			state[i] = { query = "", sort = tab.DefaultSort, cat = tab.Tabs and tab.Tabs[1].Id, selected = nil, scroll = 0, qty = 1 }
 		end
 		pending = nil
 	end
@@ -140,8 +158,10 @@ function Bag.new(parent, deps)
 		local tab = TABS[cur]
 		local has = tab.HasTopBar == true
 		shell:SetTopBar(has)
+		shell:SetWideBar(tab.Tabs ~= nil)
 		if not has then
 			hud:SetPickMode(nil)
+			grid:SetPickTargets(nil)
 			teamsPopup:Hide()
 			return
 		end
@@ -150,6 +170,14 @@ function Bag.new(parent, deps)
 		topButton = t.UnequipAll
 		Parts.setButton(unequipAll, { Label = t.UnequipAll.Label, Enabled = t.UnequipAll.Enabled })
 		hud:SetPickMode(if pending then pickSlot else nil)
+		local equipped
+		if pending and meta and meta.Deck then
+			equipped = {}
+			for _, id in meta.Deck do
+				equipped[id] = true
+			end
+		end
+		grid:SetPickTargets(equipped) -- the equipped dice shake: tap one to swap the waiting die in
 	end
 
 	local function renderDetail()
@@ -172,7 +200,7 @@ function Bag.new(parent, deps)
 	local function render(keepScroll: boolean?)
 		local tab, st = TABS[cur], state[cur]
 		safe("render", function()
-			local items = tab.GetItems(meta, catalog, Sprites)
+			local items = tab.GetItems(meta, catalog, Sprites, st.cat)
 			view = BagLogic.sort(BagLogic.filter(items, st.query), st.sort)
 			local found = false
 			for _, it in view do
@@ -189,11 +217,16 @@ function Bag.new(parent, deps)
 			detail:SetFallback(tab.Fallback)
 			toolbar:SetPlaceholder(tab.Placeholder)
 			toolbar:SetQuery(st.query)
-			toolbar:SetSortOptions(tab.SortOptions, st.sort)
+			toolbar:SetTabs(tab.Tabs, st.cat)
+			local soon = false
+			for _, t in tab.Tabs or {} do
+				soon = soon or (t.Id == st.cat and t.Soon == true)
+			end
+			comingSoon.Visible = soon
 			if toolbar.SetCount then -- Parts.Toolbar shows it once it has the slot (open request in notes)
 				toolbar:SetCount(if tab.Count then tab.Count(meta, catalog) else nil, tab.CountGain == true)
 			end
-			grid:SetEmptyText(if st.query ~= "" then "No results" else tab.EmptyText)
+			grid:SetEmptyText(if st.query ~= "" then "No results" else (tab.EmptyTexts and tab.EmptyTexts[st.cat]) or tab.EmptyText)
 			grid:SetItems(view)
 			grid:SetSelected(st.selected)
 			renderDetail()
@@ -213,8 +246,7 @@ function Bag.new(parent, deps)
 
 	local function sendDeck(ids)
 		if inFlight or os.clock() - lastSend < SEND_GAP then
-			toast("Please wait")
-			return
+			return -- a send is still in flight: nothing to say
 		end
 		inFlight, lastSend = true, os.clock()
 		task.spawn(function()
@@ -231,11 +263,12 @@ function Bag.new(parent, deps)
 			if code == "Throttled" then
 				return -- the HUD already says "Too fast, try again"
 			end
-			toast(
-				if ok
-					then (if action == "Tablet" and qty > 1 then ("+%d copies"):format(qty) else DONE[action])
-					else REPLIES[code] or tostring(code)
-			)
+			if not (ok and action == "Tablet") then -- a used tablet needs no "+1 copy": the die flying into the Bag says it
+				toast(if ok then DONE[action] else REPLIES[code] or tostring(code))
+			end
+			if ok and action == "Tablet" and fly then
+				fly({ { Kind = "Die", Id = id, Scatter = true } }) -- the die that got the copies scatters and flies into the Bag
+			end
 		end)
 	end
 
@@ -249,6 +282,8 @@ function Bag.new(parent, deps)
 				table.insert(list, {
 					Id = d.Id,
 					Name = info.Name,
+					Level = d.Level,
+					Trait = d.Trait,
 					Icon = art or DieSprites.Icon.Roll, -- no art: the tinted fallback glyph
 					Tint = if art then nil else info.Color,
 				})
@@ -258,32 +293,15 @@ function Bag.new(parent, deps)
 	end
 
 	-- One UpgradeDie intent (the server decides level, copies and cost); the new level comes back through Meta.
-	local upgrading = false
-	local function sendUpgrade(id: string)
-		if upgrading then
-			return
-		end
-		upgrading = true
-		local function levelOf()
-			for _, d in if meta then meta.Dice else {} do
-				if d.Id == id and type(d.Level) == "number" then
-					return d.Level
-				end
-			end
-			return nil
-		end
-		local before = levelOf()
+	local function sendUpgrade(id: string) -- NetClient throttles to 10 per second with a few in flight, so a held-down press keeps pace
 		task.spawn(function()
 			local ok, code = NetClient.Request("UpgradeDie", id)
-			upgrading = false
 			if not ok then
 				if code ~= "Throttled" then -- the HUD already says "Too fast, try again"
 					toast(UPGRADE_REPLIES[code] or "Something went wrong")
 				end
 				return
 			end
-			local level = levelOf() -- the refreshed Meta may land after the reply: only a risen level is trusted
-			toast(if level and before and level > before then ("Upgraded to Lv. %d"):format(level) else "Upgraded")
 		end)
 	end
 
@@ -313,12 +331,20 @@ function Bag.new(parent, deps)
 		state[cur].query = q
 		render(false)
 	end)
-	toolbar:OnSort(function(id)
-		state[cur].sort = id
+	toolbar:OnTab(function(id)
+		state[cur].cat = id
+		state[cur].selected = nil
 		render(false)
 	end)
 	grid:OnSelect(function(item)
 		safe("select", function()
+			if pending and item.Equipped == true and meta and meta.Deck then
+				local slot = table.find(meta.Deck, item.Id)
+				if slot then
+					pickSlot(slot) -- replace mode: tapping an equipped die swaps the waiting one into its slot
+					return
+				end
+			end
 			if state[cur].selected ~= item.Id then
 				state[cur].qty = 1
 			end
@@ -374,13 +400,10 @@ function Bag.new(parent, deps)
 					pending = st.selected
 					pickSlot(#deck + 1)
 				elseif deck then
-					if hud.DeckBar.Visible then
-						pending = st.selected
-						renderFooter()
-						toast("Pick a hotbar slot to replace")
-					else
-						toast("Unequip a die first") -- phones hide the hotbar while a menu is open
-					end
+					pending = st.selected -- the equipped dice are sorted first and highlighted for replacement
+					st.query = "" -- a search may otherwise hide every equipped choice
+					render(false) -- reveal the equipped row at the top of the grid
+					toast("Tap an equipped die to replace it")
 				end
 			elseif id == "Unequip" and meta and meta.Deck then
 				local slot = table.find(meta.Deck, st.selected)
@@ -415,10 +438,7 @@ function Bag.new(parent, deps)
 	teamsPopup:OnAction(function(action: string, slot: number)
 		task.spawn(function()
 			-- A refusal is toasted by Lobby's NetClient.Rejected handler; the rows redraw from the next Meta.
-			local ok = NetClient.Request("TeamAction", action, slot)
-			if ok then
-				toast(if action == "Save" then ("Saved to Team %d"):format(slot) else ("Equipped Team %d"):format(slot))
-			end
+			NetClient.Request("TeamAction", action, slot)
 		end)
 	end)
 	unequipAll.Activated:Connect(function()
@@ -437,6 +457,7 @@ function Bag.new(parent, deps)
 		cur = shell:GetTab()
 		pending = nil
 		shell:SetDetailWidth(TABS[cur].DetailW)
+		shell:SetTitle(TABS[cur].Label)
 		render(true)
 	end
 	shell:SetTabs((function()
@@ -446,6 +467,7 @@ function Bag.new(parent, deps)
 		end
 		return list
 	end)())
+	shell:HideTabs()
 	shell:OnTab(function()
 		state[cur].scroll = grid:GetScroll() -- leaving: remember the offset
 		showTab()
@@ -455,7 +477,9 @@ function Bag.new(parent, deps)
 		resetState()
 		grid:ResetScroll()
 		hud:SetPickMode(nil)
+		grid:SetPickTargets(nil)
 		teamsPopup:Hide()
+		qtyPopup:Hide() -- the tablet's "Select Dice" must not outlive the menu
 		hud:SetBagMode(false)
 	end)
 

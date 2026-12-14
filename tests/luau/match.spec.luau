@@ -15,7 +15,9 @@ local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 local DT = 0.1
 
 local function newState(now)
-	return Match.New(1, Random.new(11), now or 0, Dice.Deck)
+	local state = Match.New(1, Random.new(11), now or 0, Dice.Deck)
+	state.infiniteHpMul = 1 -- the specs below assume the unscaled enemy HP
+	return state
 end
 
 local function place(state, cell, typeId, pip)
@@ -222,11 +224,11 @@ test("first wave starts 4 s after Start and spawns on schedule", function()
 	runFor(state, 1)
 	expectEq(state.wave, 1, "wave 1 started")
 	expectEq(state.waveState, "Active", "active")
-	expectEq(#state.queue, 10, "10 spawns queued")
+	expectEq(#state.queue, 20, "20 spawns queued")
 	expectEq(#state.enemies >= 1, true, "first enemy out")
 	local batch = Match.TakeOut(state)
 	expectEq(batch.S[1].Kind, "Grunt", "spawn record kind")
-	expectEq(batch.S[1].Hp, 110, "spawn record hp: 100 + 10 x slot 1")
+	expectEq(batch.S[1].Hp, 105, "spawn record hp: 100 + 5 x slot 1")
 	expectEq(batch.S[1].Speed, 6, "wave 1 speed")
 	local again = Match.TakeOut(state)
 	expectEq(#again.S, 0, "outbox drained")
@@ -528,7 +530,8 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 	for id in state.tiers do
 		state.tiers[id] = Balance.PowerUp.Max -- the spec is about boss warnings, not survival
 	end
-	local warned = {} -- wave -> lead seconds
+	-- wave -> lead seconds; waves now follow a clear at once (nextWaveAt = now, WaveGap unused), so the lead is 0
+	local warned = {}
 	local lastWarn
 	local bossAtWave, bossSpawn = {}, {}
 	local queues = {}
@@ -562,8 +565,8 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 	expectEq(state.wave, 11, "wave 11 started")
 	expectEq(state.lives, 3, "no breaches")
 	expectEq(warned[3], nil, "miniboss is not a boss wave")
-	expect(warned[5] ~= nil and warned[5] >= 3, "warning before wave 5: " .. tostring(warned[5]))
-	expect(warned[10] ~= nil and warned[10] >= 3, "warning before wave 10: " .. tostring(warned[10]))
+	expect(warned[5] ~= nil and warned[5] >= 0, "warning before wave 5: " .. tostring(warned[5]))
+	expect(warned[10] ~= nil and warned[10] >= 0, "warning before wave 10: " .. tostring(warned[10]))
 	expectEq(warned[6], nil, "no warning before wave 6")
 	expectEq(warned[8], nil, "wave 8 is a miniboss wave")
 	for _, w in { 5, 10 } do
@@ -577,9 +580,9 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 				.. tostring(bossSpawn[w])
 		)
 	end
-	expectEq(#queues[2], 10, "ordinary wave size")
+	expectEq(#queues[2], 20, "ordinary wave size")
 	expectEq(queues[4][1].kind, "Brute", "wave 4 first-slot miniboss")
-	expectEq(queues[4][10].kind, "Runner", "wave 4 last-slot runner")
+	expectEq(queues[4][20].kind, "Runner", "wave 4 last-slot runner")
 	expectEq(queues[9][1].kind, "Brute", "wave 9 first-slot miniboss")
 	expectEq(#queues[5], 1, "wave 5 is a single boss")
 	expectEq(#queues[10], 1, "boss replaces the wave")
@@ -731,4 +734,37 @@ test("gems per wave follow the card table x10 and the Challenge Tier multiplier 
 	expectEq(Formulas.WaveGems(1500), 80, "1500 mini x4")
 	expectEq(Formulas.WaveGems(1501), 300, "1501 boss x5")
 	expectEq(Formulas.RewardGems(1500) - Formulas.RewardGems(1499), 80, "sum steps by the wave gems")
+end)
+
+test("solo drop pause freezes the sim clock for exactly the pause, coop does not pause", function()
+	local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
+	local T = DropCutscene.TOTAL
+	local solo = newState(0)
+	openWave(solo)
+	local enemy = addEnemy(solo, "Grunt", 50, 10)
+	Match.Step(solo, 0.2)
+	local distBefore = enemy.dist
+	Match.Pause(solo, 0.2, T)
+	Match.TakeOut(solo)
+	Match.Step(solo, 0.2 + T - 0.1)
+	expectEq(solo.lastNow, 0.2, "clock frozen while paused")
+	expectEq(enemy.dist, distBefore, "enemy frozen")
+	Match.Step(solo, 0.2 + T)
+	expectEq(solo.paused, T, "paused total is exactly TOTAL")
+	expect(math.abs(solo.lastNow - 0.2) < 1e-9, "resumes from the same sim time")
+	Match.Step(solo, 0.4 + T)
+	expect(math.abs(solo.lastNow - 0.4) < 1e-9, "0.2 s after resume = 0.2 sim seconds")
+	local coop = Match.New(1, Random.new(11), 0, Dice.Deck, Dice.Deck)
+	Match.Pause(coop, 0, T)
+	expectEq(coop.pauseUntil, nil, "coop never pauses")
+end)
+
+test("a second drop extends the pause, finishing while paused ends it", function()
+	local s = newState(0)
+	Match.Pause(s, 0, 6)
+	Match.Pause(s, 1, 6)
+	expectEq(s.pauseUntil, 12, "extended")
+	Match.Finish(s, "Lost")
+	Match.Step(s, 20)
+	expectEq(s.phase, "Ended", "ended while paused")
 end)

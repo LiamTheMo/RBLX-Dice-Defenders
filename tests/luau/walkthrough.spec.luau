@@ -1,0 +1,61 @@
+-- Guidebook walkthroughs: every Guide quest has steps, and View picks "open the menu" vs the step itself.
+
+local Guide = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Guide
+local Logic = require(Guide.WalkthroughLogic)
+local Quests = require(game:GetService("ServerScriptService").Server.Config.Quests)
+
+test("every Guidebook quest has at least one step with text", function()
+	local n = 0
+	for _, q in Quests.List do
+		if q.Guide then
+			n += 1
+			local steps = Logic.Steps(q.Id)
+			expect(steps ~= nil and #steps > 0, "no steps for " .. q.Id)
+			for i, s in steps or {} do
+				expect(type(s.Text) == "string" and s.Text ~= "", `{q.Id} step {i} has no text`)
+			end
+		end
+	end
+	expect(n > 0, "no guide quests found")
+	expect(#Logic.Ids() == n, "a walkthrough exists for a quest that is not a guide step")
+end)
+
+test("View asks to open the menu first, then shows the step", function()
+	local steps = Logic.Steps("S1")
+	local shut = Logic.View(steps, 1, function()
+		return false
+	end)
+	expect(shut.Kind == "Open" and shut.Menu == "Roll" and shut.Hud == nil, "shut menu")
+	local open = Logic.View(steps, 1, function(m)
+		return m == "Roll"
+	end)
+	expect(open.Kind == "Step" and open.Target == "RollMax" and open.Total == 1, "open menu")
+	expect(Logic.View(steps, 2, function()
+		return true
+	end).Kind == "Done", "past the end")
+end)
+
+test("roll guide opens with the station and chooses an available roll", function()
+	local steps = Logic.Steps("S1")
+	expectEq(#steps, 1, "opening Roll moves directly to the button")
+	local target, text = Logic.RollTarget(true, true)
+	expect(target == "RollMax" and text == "Press ROLL MAX.", "prefer max")
+	target, text = Logic.RollTarget(false, true)
+	expect(target == "Roll1" and text == "Press ROLL 1.", "fallback when max is unaffordable")
+	target, text = Logic.RollTarget(false, false)
+	expect(target == nil and text == "Rolling is unavailable.", "no disabled button highlighted")
+end)
+
+test("a shut menu names its lobby button and the label shown on it", function()
+	local v = Logic.View(Logic.Steps("G5"), 1, function()
+		return false
+	end)
+	expect(v.Hud == "Roll" and v.Text == "Open Items.", "Items button is the Roll HUD cell")
+end)
+
+test("a step with no menu shows at once", function()
+	local v = Logic.View(Logic.Steps("G8"), 1, function()
+		return false
+	end)
+	expect(v.Kind == "Step" and v.Target == nil, "NPC step")
+end)

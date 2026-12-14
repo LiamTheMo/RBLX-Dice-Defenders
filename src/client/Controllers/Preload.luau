@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
 
 local CAP = 45 -- seconds (tune): download + warm-up; stop waiting even if either has not finished
+local LABEL_BATCH = 75 -- throwaway ImageLabels created per frame
 local CHUNK = { UI = 25, Models = 3 } -- items per PreloadAsync call: small, so the counter moves steadily
 
 local Preload = { Done = false, Finished = Signal.new(), Progress = Signal.new() }
@@ -66,6 +67,9 @@ function Preload.Start()
 			local l = Instance.new("ImageLabel")
 			l.Image = id
 			table.insert(labels, l)
+			if #labels % LABEL_BATCH == 0 then
+				task.wait() -- spread the creation spike over a few frames
+			end
 		end
 		local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 		-- Downloaded is not decoded: a texture is only decoded on its first draw, so each chunk is also drawn once, in a

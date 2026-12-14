@@ -11,7 +11,7 @@ local Validate = require(script.Parent.Validate)
 local Rewards = {}
 
 -- Lowest amount per counter key.
-local COUNTERS = { Gold = -Economy.MAX, Gems = -Economy.MAX, Xp = 1 }
+local COUNTERS = { Gold = -Economy.MAX, Gems = -Economy.MAX, TraitCrystals = -Economy.MAX, Xp = 1 }
 -- Catalogue and lowest amount per map key (Cosmetics values are exactly true).
 local MAPS = {
 	Items = { Inventory.Items, -Economy.MAX },
@@ -109,7 +109,7 @@ end
 
 -- Display form of a bundle for the Catalog: {{Kind, Id?, Amount}} with counters
 -- first (Gold, Gems, Xp), then each map's ids sorted; a cosmetic's Amount is 1.
-local COUNTER_ORDER = { "Gold", "Gems", "Xp" }
+local COUNTER_ORDER = { "Gold", "Gems", "Xp", "TraitCrystals" }
 local MAP_ORDER = { { "Items", "Item" }, { "Dice", "Die" }, { "Cosmetics", "Cosmetic" } }
 
 function Rewards.Lines(bundle): { any }

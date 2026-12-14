@@ -163,6 +163,30 @@ test("a die with no new profile returns false and plays nothing (old path keeps 
 	expectEq(#calls, 0, "nothing played")
 end)
 
+test("shot identity follows seat and cell through launch, flight and impact", function()
+	setup()
+	for side = 1, 2 do
+		for cell = 1, 15 do
+			local rec, g = shot("R03", { Seat = side, Cell = cell })
+			Wiring.Shot(rec, g)
+		end
+	end
+	Wiring.Step(0.5)
+	local counts = {}
+	for _, call in calls do
+		if type(call) == "table" then
+			local key = call.ctx.dieKey
+			expect(key ~= nil, "shot phase carries key")
+			counts[key] = (counts[key] or 0) + 1
+		end
+	end
+	for side = 1, 2 do
+		for cell = 1, 15 do
+			expectEq(counts[side .. ":" .. cell], 3, "three distinct cues per slot")
+		end
+	end
+end)
+
 test("launch and travel play at fire, impact only when the server Flight elapses, with ageMs catch-up", function()
 	setup()
 	local rec, g = shot("R03")
@@ -340,14 +364,14 @@ test("R06 hex and M02 boost glow are owned by the new status; other types are no
 	expectEq(calls[4].run.boss, true, "boss tint")
 end)
 
-test("a shot at a vanished enemy is dropped: travel cancelled, no impact, no hit sound", function()
+test("a shot at a vanished enemy is dropped: travel cancelled, no impact visuals, the hit sound still plays", function()
 	setup()
 	local rec, g, part = shot("R03")
 	Wiring.Shot(rec, g)
 	Wiring.CancelEnemy(part)
 	Wiring.Step(2)
 	expectEq(phases(), "R03.launch,R03.travel", "no impact")
-	expectEq(calls.hit, nil, "no hit sound")
+	expectEq(calls.hit, 1, "hit sound plays once (the enemy died while the shot flew)")
 	expectEq(cancels, 1, "travel cancelled")
 	expectEq(Wiring.counts().pending, 0, "nothing left")
 end)

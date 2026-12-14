@@ -36,9 +36,7 @@ local scale = {
 	C04 = function(c)
 		return { diffChance = ramp(c, 1, 0.5, 0.5 / 14) } -- 50% at class 1 to 100% at class 15
 	end,
-	C05 = function(c)
-		return { slow = 0.01 * (c - 1), slowDuration = 1.5, slowKinds = { Brute = true, Boss = true } }
-	end,
+	-- C05 (Longshot) has no class scaling: its spec says "no bonus and no status" (the ability is the Strongest target choice).
 	C06 = function(c)
 		return { slow = ramp(c, 1, 0.15, 0.01), slowDuration = ramp(c, 1, 1.5, 0.05) }
 	end,
@@ -193,15 +191,10 @@ local scale = {
 		return { variety = v }
 	end,
 	M03 = function(c)
-		return {
-			gavel = {
-				locks = pick(c, 2, { { 12, 3 } }),
-				lockFor = pick(c, 5, { { 12, 6 }, { 15, 7 } }),
-				coopBonus = ramp(c, 9, 1.00, 0.04),
-				coopSpeed = ramp(c, 9, 0.60, 0.02),
-				coopFor = pick(c, 8, { { 12, 9 }, { 15, 10 } }),
-			},
-		}
+		local g = table.clone(Dice.Types.M03.gavel) -- the co-op stacks (5% / 2.5% per merge, cap 100) do not grow with class
+		g.locks = pick(c, 2, { { 12, 3 } })
+		g.lockFor = pick(c, 5, { { 12, 6 }, { 15, 7 } })
+		return { gavel = g }
 	end,
 	M04 = function(c)
 		return { harlequin = { dice = pick(c, 2, { { 12, 3 } }), coopPips = pick(c, 2, { { 12, 3 } }) } }
@@ -211,9 +204,9 @@ local scale = {
 	end,
 	S01 = function(c)
 		local fire = table.clone(Dice.Types.S01.wyrmfire)
-		fire.every = pick(c, 12, { { 15, 9 } })
-		fire.pct = ramp(c, 11, 0.004, 0.0005)
-		return { pierce = pick(c, 3, { { 13, 4 }, { 15, 5 } }), wyrmfire = fire }
+		fire.every = pick(c, 10, { { 15, 9 } })
+		fire.pct = ramp(c, 11, 0.02, 0.0005)
+		return { pierce = 5, wyrmfire = fire }
 	end,
 	-- M02/S02 ramps are *tune* guesses (no owner class table yet): +1% Eclipse bonus, +0.5% Doomsday chunk per class.
 	M02 = function(c)
@@ -387,26 +380,37 @@ local shown = {
 		return {
 			{ "Duel Locks", v.gavel.locks },
 			{ "Lock Time", v.gavel.lockFor, "s" },
-			{ "Co-op Damage", pct(v.gavel.coopBonus), "%" },
-				{ "Co-op Speed", pct(v.gavel.coopSpeed), "%" },
-				{ "Co-op Time", v.gavel.coopFor, "s" },
+			{ "Merge Damage", pct(v.gavel.coopBonus), "%" },
+			{ "Merge Speed", pct(v.gavel.coopSpeed), "%" },
+			{ "Merge Cap", v.gavel.cap },
 		}
 	end,
 	M04 = function(v)
-		return { { "Duel Targets", v.harlequin.dice }, { "Co-op Pips", v.harlequin.coopPips } }
+		return { { "Duel Targets", v.harlequin.dice }, { "Co-op Pips", "1-" .. v.harlequin.coopPips } }
 	end,
 	M05 = function(v)
 		return { { "Duel Grunts", v.marauder.grunts }, { "Co-op MP", v.marauder.coopMp, " Summons" } }
+	end,
+	M01 = function(v)
+		return {
+			{ "Solo Damage", v.singularity.damage, "x" },
+			{ "Solo Speed", 1 + v.singularity.speed, "x" },
+			{ "Solo Crit", v.singularity.critDamage * v.singularity.damage, "x" },
+		}
 	end,
 	S01 = function(v)
 		return {
 			{ "Pierce", v.pierce },
 			{ "Wyrmfire Every", v.wyrmfire.every, "s" },
 			{ "Wyrmfire Burn", math.floor(v.wyrmfire.pct * 10000 + 0.5) / 100, "%/s" },
+			{ "Burn Duration", v.wyrmfire.duration, "s" },
 		}
 	end,
 	M02 = function(v)
-		return { { "Damage Bonus", pct(v.eclipse.bonus), "%" }, { "Boss Bonus", pct(v.eclipse.bossBonus), "%" } }
+		return {
+			{ "Damage", hundredth(1 + v.eclipse.bonus), "x" },
+			{ "Boss Damage", hundredth(1 + v.eclipse.bossBonus), "x" },
+		}
 	end,
 	S02 = function(v)
 		return { { "Chunk", pct(v.doom.pct), "%" }, { "Boss Chunk", pct(v.doom.bossPct), "%" } }

@@ -1,6 +1,7 @@
 -- Shop offers (docs/_archive/MVP.md "Shop"; *tune*). Server-only: clients see the Catalog projection (ProductId included, it is no secret).
---   Id        1..16 ASCII bytes, never reused (keys Purchases)
---   Tab       "Featured" | "Gems" | "Gold" | "Tablets" | "Boosts" (the Shop section that lists it)
+--   Id        1..16 ASCII bytes, never reused (keys Purchases). GemsNNN ids keep their original NNN though the packs were
+--             rebalanced 2026-12-08 (99 R$ = 1,000 Gems; ids key the first-buy bonus, so they must not change).
+--   Tab       "Featured" | "Gems" | "Gold" | "Tablets" | "Boosts" | "Crystals" (the Shop section that lists it)
 --   Currency  "Gold" | "Gems" (Remote Buy pays it) | "Robux" (only Marketplace receipts grant it; Price is display only)
 --   Grant     Rules/Rewards bundle given on purchase
 --   RandomDie optional rarity: the buyer also gets one random die of it (picked on the server at grant time)
@@ -8,6 +9,8 @@
 --   TabletPotion optional seconds: adds that much time to Profile.TabletPotionUntil (Config/Balance.TabletPotionMul drop boost)
 --   DrRestore optional true: gives back the DR lost in the last Duel loss (Profile.Rating.LostDR), once
 --   RestoreFallbackGems  required with DrRestore: Gems paid instead when no loss is left to restore at receipt time
+--   DoubleRun optional true: grants the last Solo/Co-op run's Gold, Gems, Xp, Crystals and tablets a second time (Profile.DoubleRun), once
+--   DoubleFallbackGems   required with DoubleRun: Gems paid instead when no run is left to double at receipt time
 --   RollPotion      optional seconds: adds that much time to Profile.RollPotionUntil (Config/Roll.LuckMul odds boost)
 --   Limit     optional: purchases per account (Profile.Purchases)
 --   ProductId developer product id of a Robux offer (created via Open Cloud). An offer without one is not available
@@ -19,7 +22,7 @@ local Validate = require(script.Parent.Parent.Rules.Validate)
 local Shop = {}
 
 Shop.MaxReceipts = 100 -- newest Marketplace PurchaseIds kept per profile (Profile.Receipts)
-Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts", "Results" }) -- Results: sold from the match results, not listed in the Shop menu
+Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts", "Crystals", "Results" }) -- Results: sold from the match results, not listed in the Shop menu
 
 local function offer(fields)
 	table.freeze(fields.Grant)
@@ -35,7 +38,8 @@ local list = {
 		Price = 99,
 		Limit = 1,
 		ProductId = 3738128753, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 1200, Gold = 2000, Dice = table.freeze({ E03 = 1 }) },
+		RandomDie = "Legendary", -- the odds popup lists every Legendary die (Catalog RandomPool)
+		Grant = { Gems = 10000, Gold = 15000, TraitCrystals = 25, Items = table.freeze({ TabletLegendary = 3 }) },
 		RollPotion = 1800, -- a 30 min Roll Potion (Legendary+ luck)
 	}),
 	offer({
@@ -47,47 +51,52 @@ local list = {
 		Limit = 1, -- one-time: the shop card then reads "Purchased"
 		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
 		RandomDie = "Mythic",
-		Grant = { Items = table.freeze({ TabletMythic = 3 }) },
+		Grant = { Gems = 25000, Gold = 40000, TraitCrystals = 25, Items = table.freeze({ TabletMythic = 3 }) },
 	}),
 	offer({
 		Id = "Gems400",
 		Tab = "Gems",
-		Name = "400 Gems",
-		FirstBonus = true,
+		Name = "500 Gems",
 		Currency = "Robux",
-		Price = 99,
+		Price = 200,
 		ProductId = 3738121902, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 400 },
+		Grant = { Gems = 500 },
 	}),
 	offer({
 		Id = "Gems1200",
 		Tab = "Gems",
-		Name = "1,200 Gems",
-		FirstBonus = true,
+		Name = "1k Gems",
 		Currency = "Robux",
-		Price = 249,
+		Price = 267, -- value tag +50%,
 		ProductId = 3738121987, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 1200 },
+		Grant = { Gems = 1000 },
 	}),
 	offer({
 		Id = "Gems3500",
 		Tab = "Gems",
-		Name = "3,500 Gems",
-		FirstBonus = true,
+		Name = "2.5k Gems",
 		Currency = "Robux",
-		Price = 699,
+		Price = 500, -- value tag +100%,
 		ProductId = 3738122006, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 3500 },
+		Grant = { Gems = 2500 },
 	}),
 	offer({
 		Id = "Gems8000",
 		Tab = "Gems",
-		Name = "8,000 Gems",
-		FirstBonus = true,
+		Name = "5k Gems",
 		Currency = "Robux",
-		Price = 1499,
+		Price = 800, -- value tag +150%,
 		ProductId = 3738122026, -- created via Open Cloud 2026-12-01
-		Grant = { Gems = 8000 },
+		Grant = { Gems = 5000 },
+	}),
+	offer({
+		Id = "Gems16000",
+		Tab = "Gems",
+		Name = "25k Gems",
+		Currency = "Robux",
+		Price = 2500, -- value tag +300%,
+		ProductId = 3741862804, -- created via Open Cloud 2026-12-09
+		Grant = { Gems = 25000 },
 	}),
 	offer({
 		Id = "Gold5k",
@@ -121,7 +130,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "10 Common Tablets",
 		Currency = "Robux",
-		Price = 19, -- *tune*; Gems/Gold purchases are planned for a later merchant
+		Price = 49, -- *tune*; Gems/Gold purchases are planned for a later merchant
 		ProductId = 3740224431, -- created via Open Cloud 2026-12-05
 		Grant = { Items = table.freeze({ TabletCommon = 10 }) },
 	}),
@@ -130,7 +139,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "10 Rare Tablets",
 		Currency = "Robux",
-		Price = 49, -- *tune*
+		Price = 99, -- *tune*
 		ProductId = 3738128967, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletRare = 10 }) },
 	}),
@@ -148,7 +157,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Legendary Tablet",
 		Currency = "Robux",
-		Price = 149, -- *tune*
+		Price = 299, -- *tune*
 		ProductId = 3738129094, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
 	}),
@@ -157,7 +166,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Mythic Tablet",
 		Currency = "Robux",
-		Price = 349, -- *tune*
+		Price = 2999, -- *tune*
 		ProductId = 3738129112, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletMythic = 1 }) },
 	}),
@@ -166,7 +175,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Secret Tablet",
 		Currency = "Robux",
-		Price = 699, -- *tune*
+		Price = 24999, -- *tune*
 		ProductId = 3738129136, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletSecret = 1 }) },
 	}),
@@ -191,14 +200,70 @@ local list = {
 		Grant = {},
 	}),
 	offer({
+		Id = "Crystals10",
+		Tab = "Crystals",
+		Name = "10 Trait Crystals",
+		Currency = "Robux",
+		Price = 900, -- the owner's pricing guide
+		ProductId = 3742876229, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 10 },
+	}),
+	offer({
+		Id = "Crystals50",
+		Tab = "Crystals",
+		Name = "50 Trait Crystals",
+		Currency = "Robux",
+		Price = 3000, -- value tag +50%
+		ProductId = 3742876462, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 50 },
+	}),
+	offer({
+		Id = "Crystals100",
+		Tab = "Crystals",
+		Name = "100 Trait Crystals",
+		Currency = "Robux",
+		Price = 4500, -- value tag +100%
+		ProductId = 3742876487, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 100 },
+	}),
+	offer({
+		Id = "Crystals200",
+		Tab = "Crystals",
+		Name = "200 Trait Crystals",
+		Currency = "Robux",
+		Price = 7200, -- value tag +150%
+		ProductId = 3742876514, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 200 },
+	}),
+	offer({
+		Id = "Crystals500",
+		Tab = "Crystals",
+		Name = "500 Trait Crystals",
+		Currency = "Robux",
+		Price = 11250, -- value tag +300%
+		ProductId = 3742876533, -- created via Open Cloud 2026-12-11
+		Grant = { TraitCrystals = 500 },
+	}),
+	offer({
 		Id = "DrRestore",
 		Tab = "Results",
 		Name = "DR Restore",
 		Currency = "Robux",
-		Price = 49,
+		Price = 25, -- the product's own price must match (Open Cloud PATCH developer-products)
 		ProductId = 3738134955, -- created via Open Cloud 2026-12-01
 		DrRestore = true,
 		RestoreFallbackGems = 200, -- paid instead when nothing is left to restore at receipt time
+		Grant = {},
+	}),
+	offer({
+		Id = "DoubleRewards",
+		Tab = "Results",
+		Name = "Double Rewards",
+		Currency = "Robux",
+		Price = 49,
+		ProductId = 3745363971, -- created via Open Cloud 2026-12-14
+		DoubleRun = true,
+		DoubleFallbackGems = 490, -- paid instead when nothing is left to double at receipt time (~49 R$ of Gems)
 		Grant = {},
 	}),
 	offer({
@@ -246,6 +311,12 @@ for _, o in list do
 		(o.RestoreFallbackGems ~= nil) == (o.DrRestore == true)
 			and (o.RestoreFallbackGems == nil or Validate.IsInt(o.RestoreFallbackGems, 1, Validate.MAX_INT)),
 		"Shop: DrRestore needs RestoreFallbackGems (and only it) on " .. o.Id
+	)
+	assert(o.DoubleRun == nil or o.Currency == "Robux", "Shop: DoubleRun is a Robux offer " .. o.Id)
+	assert(
+		(o.DoubleFallbackGems ~= nil) == (o.DoubleRun == true)
+			and (o.DoubleFallbackGems == nil or Validate.IsInt(o.DoubleFallbackGems, 1, Validate.MAX_INT)),
+		"Shop: DoubleRun needs DoubleFallbackGems (and only it) on " .. o.Id
 	)
 	assert(o.RollPotion == nil or Validate.IsInt(o.RollPotion, 1, 86400 * 30), "Shop: bad RollPotion on " .. o.Id)
 	if o.RandomDie then

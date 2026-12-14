@@ -80,12 +80,12 @@ function Toolbar.new(parent)
 		ZIndex = z + 3,
 	}, root)
 	local pill = Chrome.field(hit, { Name = "Pill", AnchorPoint = Vector2.new(0.5, 0.5), Radius = 20, ZIndex = z + 3 })
-	pill.BackgroundColor3 = Color3.fromRGB(70, 69, 72)
+	pill.BackgroundColor3 = Color3.fromRGB(43, 43, 45)
 	UiKit.wire(hit, function(state)
 		pill.BackgroundColor3 = if state == "Pressed"
-			then Color3.fromRGB(52, 51, 55)
-			elseif state == "Hover" then Color3.fromRGB(84, 83, 88)
-			else Color3.fromRGB(70, 69, 72)
+			then Color3.fromRGB(32, 32, 34)
+			elseif state == "Hover" then Color3.fromRGB(52, 51, 55)
+			else Color3.fromRGB(43, 43, 45)
 	end)
 	local ddText = Kit.text(pill, {
 		Name = "Text",

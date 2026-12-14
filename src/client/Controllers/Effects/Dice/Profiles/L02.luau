@@ -19,8 +19,8 @@ L02.name = "Forge"
 L02.palette = { hot = GOLD, mid = MOLTEN, cool = BASE }
 
 -- Emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, orient, att_offset, ...).
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+-- Floating text label (schema-2 text layer): the text is ctx.badgeText (server pip count), none without it.
+local function tx(id: string, at: number, dur: number, color: string, rise: number)
 	return {
 		id = id,
 		role = "BADGE",
@@ -30,10 +30,9 @@ local function tx(id: string, at: number, dur: number, text: string?, color: str
 		dur_ms = dur,
 		curves = { size = "backOut", alpha = "snap" },
 		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
+		size_studs = { 2.0, rise, 2.0 },
 		count = 0,
-		anchor = anchor,
-		text = text,
+		anchor = "die",
 	}
 end
 
@@ -148,7 +147,8 @@ local function diamond(id: string, tier: string, at: number, dur: number, s: num
 end
 
 local function drops(id: string, at: number, dur: number, n: number, speed: { number }, o: { [string]: any }?)
-	local t: { [string]: any } = { count = n, lifetime = 0.3, speed_range = speed, size_start = 0.3 }
+	local t: { [string]: any } =
+		{ count = math.max(1, math.ceil(n * 0.5)), lifetime = 0.4, speed_range = speed, size_start = 0.3 }
 	for k, v in DROP do
 		t[k] = v
 	end
@@ -160,8 +160,8 @@ end
 
 local function embers(id: string, at: number, dur: number, n: number, o: { [string]: any }?)
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.5,
+		count = math.max(1, math.ceil(n * 0.5)),
+		lifetime = 0.7,
 		speed_range = { 2, 5 },
 		spread = 180,
 		accel = { 0, -10, 0 },
@@ -175,8 +175,8 @@ end
 
 local function puff(id: string, at: number, dur: number, n: number, o: { [string]: any }?)
 	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.3,
+		count = math.max(1, math.ceil(n * 0.5)),
+		lifetime = 0.5,
 		speed = { 0.5, 2 },
 		spread = 90,
 		neon = false,
@@ -193,15 +193,31 @@ end
 local function hit(sfx: string, p: { number })
 	local layers = {
 		flash("hit_flash" .. sfx, 0, p[3], p[2]),
-		diamond("hit_core" .. sfx, "low", 0, p[5], p[4]),
-		glow("hit_glow" .. sfx, "low", 0, p[7], p[6]),
+		diamond(
+			"hit_core" .. sfx,
+			"low",
+			0,
+			if p[8] == 0 then 140 else p[5],
+			p[4],
+			if p[8] == 0 then { rot = { 40, 50 } } else nil
+		),
+		glow("hit_glow" .. sfx, "low", 0, if p[8] == 0 then 220 else p[7], if p[8] == 0 then 6.5 else p[6], {
+			alpha_keys = if p[8] == 0 then SOFT(0.0, 0.2, 0.7) else SOFT(0.4, 0.6, 1),
+			neon = true,
+		}),
 	}
 	if p[8] == 0 then
-		table.insert(layers, drops("hit_drops", 200, 100, 12, { 4, 9 }, { lifetime = 0.22 }))
+		table.insert(
+			layers,
+			dc("hit_ring_normal", "RING", "RingThin", "full", 0, 280, 7, { MOLTEN, MOLTEN, BASE }, "linearOut", {
+				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
+			})
+		)
+		table.insert(layers, drops("hit_drops", 40, 220, 16, { 6, 12 }, { lifetime = 0.3, size_start = 0.5 }))
 		return { dur_ms = 300, layers = layers }
 	end
 	local id = if sfx == "_heavy" then "" else sfx -- heavy keeps the study ids hit_ring / hit_sparks / hit_smoke
-	local ringColors = { GOLD, GOLD, GOLD }
+	local ringColors = { MOLTEN, MOLTEN, BASE }
 	table.insert(
 		layers,
 		dc(
@@ -230,23 +246,23 @@ L02.beats = {
 		loop = true,
 		layers = {
 			em("idle_halo", "GLOW", "SoftGlow", "low", 0, 2000, 1.8, { MOLTEN, MOLTEN, BASE }, "easeInOut", "pulse", {
-				rate = 3,
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 1.5,
 				alpha_keys = SOFT(0.8, 0.55, 0.8),
 			}),
-			em("idle_diamond", "CORE", "Star4", "low", 0, 2000, 1.2, RAMP, "easeInOut", "pulse", {
-				rate = 3,
+			em("idle_diamond", "CORE", "Star4", "low", 0, 2000, 1.2, { GOLD, MOLTEN, BASE }, "easeInOut", "pulse", {
+				rate = 1.5,
 				lifetime = 2,
 				size_start = 0.9,
 				rot = { 8, 38 },
-				rot_speed = { -14, -8 },
+				rot_speed = { 0, 0 },
 				att_offset = { 0, 0.9, 0 },
 				alpha_keys = SOFT(0.4, 0.25, 0.4),
 			}),
 			em("idle_embers", "SPARKS", "Ember", "full", 0, 2000, 0.24, BODY, "linearOut", "linearOut", {
-				rate = 5,
-				lifetime = 1.5,
+				rate = 2,
+				lifetime = 2,
 				speed = { 0.8, 1.6 },
 				spread = 25,
 				emit_dir = "Top",
@@ -284,71 +300,143 @@ L02.beats = {
 			flash("fire_flash", 200, 50, 1.8),
 		},
 	},
-	-- Flight (200 -> 533): diamond head + glow + tapered streak + drops, every layer rides the projectile.
+	-- Flight (200 -> 533): solid gold diamond + orange halo + two fat world-space streaks + molten drops. Windows 0 -> beat.
+	-- Non-spark sizes stay <= 1.5 (head-size rule, Layers.travelScale) so the diamond is not shrunk.
 	flight = {
 		dur_ms = 533,
 		layers = {
-			em("flight_core", "CORE", "Star4", "low", 200, 333, 2.2, { GOLD, GOLD, MOLTEN }, "easeOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.2,
-				size_start = 1.0,
-				rot = { 6, 34 },
-				rot_speed = { -80, -30 },
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
-			}),
-			em("flight_trail", "TRAIL", "Streak", "low", 200, 333, 2.4, BODY, "linearOut", "linearOut", {
-				rate = 40,
-				lifetime = 0.3,
+			em(
+				"flight_core",
+				"CORE",
+				"L02_Diamond2",
+				"low",
+				0,
+				533,
+				1.8,
+				{ GOLD, GOLD, GOLD },
+				"easeOut",
+				"linearOut",
+				{
+					rate = 18,
+					count = 1,
+					lifetime = 0.2,
+					size_start = 1.6,
+					squash = 0,
+					rot = { 0, 0 },
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					speed = 1.5,
+					spread = 0,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
+				}
+			),
+			em(
+				"flight_trail",
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				533,
+				3.6,
+				{ GOLD, GOLD, MOLTEN },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 28,
+					count = 1,
+					lifetime = 0.35,
+					size_start = 3.6,
+					speed = { 1, 3 },
+					spread = 5,
+					squash = -0.6,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					att_offset = { 0, 0.1, 4.68 },
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.45 }, { 1, 1 } },
+				}
+			),
+			em(
+				"flight_trail2",
+				"SPARKS",
+				"Streak",
+				"full",
+				0,
+				533,
+				3.2,
+				{ MOLTEN, MOLTEN, BASE },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 28,
+					count = 1,
+					lifetime = 0.35,
+					size_start = 3.2,
+					speed = { 1, 3 },
+					spread = 5,
+					squash = -0.6,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					att_offset = { 0, -0.1, 4.16 },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.5 }, { 1, 1 } },
+				}
+			),
+			em(
+				"flight_glow",
+				"GLOW",
+				"SoftGlow",
+				"full",
+				0,
+				533,
+				1.5,
+				{ MOLTEN, MOLTEN, BASE },
+				"linearOut",
+				"linear",
+				{
+					rate = 12,
+					count = 1,
+					lifetime = 0.25,
+					size_start = 1.2,
+					locked_to_part = true,
+					alpha_keys = SOFT(0.55, 0.7, 1),
+				}
+			),
+			em("flight_sparks", "SPARKS", "Ember", "full", 0, 533, 0.8, BODY, "linearOut", "linearOut", {
+				rate = 12,
+				count = 1,
+				lifetime = 0.5,
+				size_start = 0.8,
 				speed = { 1, 3 },
-				spread = 5,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				aim = true,
+				spread = 30,
 				emit_dir = "Back",
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.25 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 200, 333, 2.6, HEAT, "linearOut", "linear", {
-				rate = 24,
-				lifetime = 0.25,
-				size_start = 1.4,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.45, 0.6, 1),
-			}),
-			em("flight_sparks", "SPARKS", "Spike", "full", 200, 333, 0.5, BODY, "linearOut", "linearOut", {
-				rate = 14,
-				lifetime = 0.25,
-				speed = { 1, 3 },
-				spread = 35,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				emit_dir = "Back",
-				locked_to_part = true,
+				accel = { 0, -8, 0 },
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", { 300, 1.8, 50, 2.4, 100, 3.4, 300, 0, 0, 0, 0, 0, 0 }),
+		normal = hit("", { 300, 2.6, 50, 2.4, 110, 4.4, 300, 0, 0, 0, 0, 0, 0 }),
 		heavy = hit("_heavy", { 400, 2.6, 60, 3.4, 150, 4.4, 350, 7, 240, 14, 8, 6, 300 }),
-		boss = hit("_boss", { 650, 3.4, 80, 4.4, 200, 5.4, 450, 8, 360, 30, 12, 8, 550 }),
+		boss = hit("_boss", { 650, 4.5, 80, 5.4, 200, 6.5, 450, 8, 360, 30, 12, 8, 550 }),
 	},
 	-- Abilities: 1 pip fill, 2 telegraph on the empty cell, 3 the free die rises (gap bar dropped: it was a badge).
 	ability = {
 		{
 			name = "pip_fill",
-			dur_ms = 150,
+			dur_ms = 400,
 			layers = {
 				flash("pip_flash", 0, 60, 3.5),
 				glow("pip_halo", "low", 0, 120, 5),
 				drops("pip_drops", 0, 120, 10, { 6, 12 }, { emit_dir = "Top", spread = 30, lifetime = 0.25 }),
+				tx("pip_count", 0, 400, HOT, 0.9), -- "n/4": the server's merge count toward the next free die
 			},
 		},
 		{
 			name = "telegraph",
 			dur_ms = 250,
 			layers = {
-				tx("gap_tag", 0, 250, "GAP BAR", GOLD, "ground", 1.2),
 				dc("tele_puddle", "DECAL", "SoftGlow", "low", 0, 250, 3.2, HEAT, "linearOut"),
 				dc("tele_ring", "RING", "RingThin", "low", 0, 250, 3.4, { GOLD, MOLTEN, MOLTEN }, "linearOut"),
 				drops("tele_drops", 0, 250, 10, { 3, 7 }, { emit_dir = "Top", spread = 25, lifetime = 0.4 }),
@@ -364,8 +452,8 @@ L02.beats = {
 					"easeIn",
 					"linearOut",
 					{
-						count = 3,
-						lifetime = 0.25,
+						count = 2,
+						lifetime = 0.35,
 						speed = { 3, 6 },
 						spread = 14,
 						squash = -0.5,
@@ -387,7 +475,7 @@ L02.beats = {
 					"low",
 					250,
 					350,
-					1.8,
+					2.6,
 					{ BASE, MOLTEN, DARK },
 					"backOut",
 					"linearOut",
@@ -414,8 +502,8 @@ L02.beats = {
 					"easeOut",
 					"linearOut",
 					{
-						count = 5,
-						lifetime = 0.35,
+						count = 3,
+						lifetime = 0.5,
 						speed = { 3, 7 },
 						spread = 16,
 						squash = -0.5,
@@ -455,7 +543,7 @@ L02.beats = {
 					0,
 					400,
 					2.0,
-					{ count = 3, att_offset = { 0, 0.9, 0 }, alpha_keys = SOFT(0.4, 0.5, 1) }
+					{ count = 1, att_offset = { 0, 0.9, 0 }, alpha_keys = SOFT(0.4, 0.5, 1) }
 				),
 				embers("status_start_embers", 0, 400, 6, { speed_range = { 1, 3 }, spread = 40, lifetime = 0.5 }),
 			},
@@ -465,15 +553,15 @@ L02.beats = {
 			loop = true,
 			layers = {
 				em("loop_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.8, HEAT, "easeInOut", "pulse", {
-					rate = 4,
-					lifetime = 1,
+					rate = 2,
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = SOFT(0.7, 0.45, 0.7),
 				}),
 				em("loop_embers", "SPARKS", "Ember", "full", 0, 2000, 0.24, BODY, "linearOut", "linearOut", {
-					rate = 4,
-					lifetime = 1,
+					rate = 2,
+					lifetime = 1.5,
 					speed = { 0.8, 1.6 },
 					spread = 25,
 					emit_dir = "Top",
@@ -485,7 +573,7 @@ L02.beats = {
 			dur_ms = 650,
 			layers = {
 				flash("end_ready_glint", 500, 100, 1.0),
-				glow("status_end_glow", "low", 0, 650, 2.0, { count = 3, att_offset = { 0, 0.9, 0 } }),
+				glow("status_end_glow", "low", 0, 650, 2.0, { count = 1, att_offset = { 0, 0.9, 0 } }),
 				embers("status_end_embers", 0, 650, 6, { speed_range = { 1, 3 }, spread = 40 }),
 			},
 		},
@@ -505,8 +593,8 @@ L02.beats = {
 				alpha_keys = SOFT(0.5, 0.35, 1),
 			}),
 			em("merge_diamonds", "CORE", "Star4", "full", 100, 500, 0.9, RAMP, "outCubic", "linearOut", {
-				count = 4,
-				lifetime = 0.5,
+				count = 2,
+				lifetime = 0.7,
 				size_start = 0.5,
 				speed = { 3, 5 },
 				spread = 25,
@@ -527,8 +615,8 @@ L02.beats = {
 				"easeOut",
 				"linearOut",
 				{
-					count = 6,
-					lifetime = 0.6,
+					count = 3,
+					lifetime = 0.8,
 					speed = { 2, 5 },
 					spread = 18,
 					squash = -0.5,
@@ -557,8 +645,8 @@ L02.beats = {
 			drops("sm_sparks", 200, 200, 10, { 4, 8 }, { lifetime = 0.3 }),
 			dc("sm_ring", "RING", "Shockwave", "full", 0, 400, 4.4, { GOLD, MOLTEN, MOLTEN }, "linearOut"),
 			em("sm_pillar", "GLOW", "Streak", "full", 0, 400, 2.6, { GOLD, MOLTEN, BASE }, "easeOut", "linearOut", {
-				count = 3,
-				lifetime = 0.4,
+				count = 2,
+				lifetime = 0.55,
 				speed = { 3, 6 },
 				spread = 8,
 				squash = -0.6,

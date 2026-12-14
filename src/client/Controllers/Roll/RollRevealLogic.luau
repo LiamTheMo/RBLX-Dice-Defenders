@@ -1,6 +1,6 @@
 -- Roll reveal popup, pure logic: grid layout, per-cell stagger and the click state machine. No Roblox calls.
 -- Layout(count, maxW, maxH, gap?) -> { Cols = 8, Rows, Cell, GridW, GridH, FullH, Scroll }: 8 columns, cell from the width; extra rows scroll. Stagger: Delay(count) seconds per cell (50 dice finish in about 2.5 s).
--- State = RollRevealLogic.new(count, now, reduced?): :Revealed(now) cells shown, :Click(now) -> "ignore" | "skip" | "close".
+-- State = RollRevealLogic.new(count, now, reduced?): :Revealed(now) cells shown, :Click(now) -> "ignore" | "close" (never "skip": a roll cannot be sped up).
 
 local RollRevealLogic = {}
 
@@ -9,8 +9,8 @@ RollRevealLogic.COLS = 8 -- cells per row at every viewport and dice count
 RollRevealLogic.MIN_CELL = 24 -- guard only: 8 columns never get smaller than this
 RollRevealLogic.MAX_CELL = 132
 RollRevealLogic.IGNORE = 0.15 -- clicks this soon after opening are the ROLL press, not a skip
-RollRevealLogic.STEP = 0.09
-RollRevealLogic.TOTAL = 2.5
+RollRevealLogic.STEP = 0.06
+RollRevealLogic.TOTAL = 1.667
 
 function RollRevealLogic.Delay(count: number): number
 	return math.min(RollRevealLogic.STEP, RollRevealLogic.TOTAL / math.max(count, 1))
@@ -128,8 +128,7 @@ function State:Click(now: number): string
 	if now - self.t0 < RollRevealLogic.IGNORE then
 		return "ignore"
 	elseif self:Revealed(now) < self.count then
-		self.skipped = true
-		return "skip"
+		return "ignore" -- the reveal cannot be skipped
 	end
 	return "close"
 end

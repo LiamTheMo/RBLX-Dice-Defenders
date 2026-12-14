@@ -10,20 +10,30 @@ local PassConfig = require(script.Parent.Parent.Config.Passes)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local Stages = require(script.Parent.Parent.Config.Stages)
+local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local Quests = require(script.Parent.Parent.Config.Quests)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
+local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local Deck = require(script.Parent.Deck)
 local Teams = require(script.Parent.Teams)
-local Tutorial = require(script.Parent.Tutorial)
 local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 17
+ProfileSchema.VERSION = 18
 
+local DEFAULT_WEAPON = "" -- the Inventory.Weapons entry marked Default: always owned, equipped on a new or migrated profile
+for id, weapon in Inventory.Weapons do
+	if weapon.Default then
+		DEFAULT_WEAPON = id
+	end
+end
+
+local NEW_PLAYER_GEMS = 500 -- a brand-new profile starts with these
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
 
 local function deepCopy(value)
@@ -126,22 +136,31 @@ function ProfileSchema.Default()
 		Version = ProfileSchema.VERSION,
 		Gold = 0,
 		BestWave = 0,
+		BestWave2 = 0, -- Frost Peaks
+		StagesCleared = {}, -- Config/Stages flags "W<world>S<stage>" = true once cleared
+		BoardClaims = {}, -- Wave board seasons whose placement rewards were taken: [season] = true
 		RunsPlayed = 0,
+		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
+		FastSpeed = false, -- the saved 2x vote: this player votes for 2x speed in every match
+		AllUnlocked = false, -- legacy profile field, retained for compatibility; it does not grant feature access
 		LastRewardRunId = 0,
+		DoubleRun = { RunId = 0, Bundle = {} }, -- the last Solo/Co-op run's reward, kept for the paid Double Rewards
 		profileRevision = 0,
 		Dice = starterDice(),
-		Deck = table.clone(Dice.Deck),
+		Deck = {},
 		Teams = {},
 		Claimed = {},
-		Daily = { Day = 0, Kills = 0, Runs = 0, Claimed = {} },
+		Daily = { Day = 0, Kills = 0, Runs = 0, Wave30 = 0, Wave50 = 0, Claimed = {} },
 		Redeemed = {},
-		Gems = LEGACY_STARTER_GEMS,
+		Gems = NEW_PLAYER_GEMS,
+		TraitCrystals = 0,
 		Xp = 0,
-		Items = {},
+		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Tablet" step needs one in the Bag from the first join
 		Cosmetics = { Owned = {}, Equipped = {} },
-		Stats = { Kills = 0, Wins = 0, Rolls = 0 },
-		Weekly = { Week = 0, Kills = 0, Runs = 0, Claimed = {} },
+		Weapons = { Owned = {}, Equipped = DEFAULT_WEAPON }, -- Owned = {[id] = true} for non-Default weapons; Equipped "" = bare hands
+		Stats = { Kills = 0, Wins = 0, Rolls = 0, Tablets = 0, Rerolls = 0 },
+		Weekly = { Week = 0, Kills = 0, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} },
 		Login = { Streak = 0, LastDay = 0 },
 		Milestones = {},
 		Achievements = {},
@@ -170,12 +189,7 @@ function ProfileSchema.Default()
 end
 
 local function newProfile()
-	local profile = ProfileSchema.Default()
-	profile.Gems = 0
-	profile.Dice = {}
-	profile.Deck = {}
-	profile.Tutorial = { Stage = "Roll", Rolls = {} }
-	return profile
+	return ProfileSchema.Default() -- starter dice are available, but the deck starts empty
 end
 
 -- v10 -> v11: retired die -> same-rarity replacement.
@@ -393,6 +407,11 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		data.Gifts = nil
 		return data
 	end,
+	-- v17 -> v18: Weapons starts empty with the Default weapon equipped (any stray value is dropped).
+	[17] = function(data)
+		data.Weapons = nil
+		return data
+	end,
 }
 
 local function count(value: any): number
@@ -400,14 +419,17 @@ local function count(value: any): number
 end
 
 -- Owned dice: known catalog ids only, Level 1..DieLevel.Max (anything else resets to 1), Copies a count; starters always present.
-local function cleanDice(stored: any, rolling: boolean)
-	local owned = if rolling then {} else starterDice()
+local function cleanDice(stored: any)
+	local owned = starterDice()
 	if type(stored) == "table" then
 		for id, entry in stored do
 			if type(id) == "string" and Dice.Types[id] ~= nil and type(entry) == "table" then
 				owned[id] = {
 					Level = if Validate.IsInt(entry.Level, 1, Progression.DieLevel.Max) then entry.Level else 1,
 					Copies = count(entry.Copies),
+					Trait = if TraitDefs.ById[entry.Trait] then entry.Trait else nil,
+					StoredTrait = if TraitDefs.ById[entry.StoredTrait] then entry.StoredTrait else nil,
+					Evolved = if entry.Evolved == true then true else nil, -- set by the evolving system (rules not built yet)
 				}
 			end
 		end
@@ -425,6 +447,43 @@ local function cleanFlags(stored: any, list, accept: ((any) -> boolean)?)
 				flags[entry.Id] = true
 			end
 		end
+	end
+	return flags
+end
+
+local function cleanBoardClaims(stored: any)
+	local claims = {}
+	if type(stored) == "table" then
+		for season = 1, 64 do
+			if stored[season] == true then
+				claims[season] = true
+			end
+		end
+	end
+	return claims
+end
+
+local function cleanStages(stored: any)
+	local flags = {}
+	for world = 1, 2 do
+		for stage = 1, Stages.Count do
+			local id = Stages.Flag(world, stage)
+			if type(stored) == "table" and stored[id] == true then
+				flags[id] = true
+			end
+		end
+	end
+	return flags
+end
+
+-- Play milestones and 1v1 rank rewards keep their claimed flags in one table.
+local function cleanMilestones(stored: any)
+	local flags = cleanFlags(stored, Milestones.List)
+	for id in cleanFlags(stored, Milestones.Frost) do
+		flags[id] = true
+	end
+	for id in cleanFlags(stored, RankRewards.List) do
+		flags[id] = true
 	end
 	return flags
 end
@@ -456,6 +515,24 @@ local function cleanCounts(stored: any, catalog)
 	return counts
 end
 
+-- The run reward a paid Double Rewards repeats: counters and tablets only (absent in older saves = nothing to double).
+local function cleanDoubleRun(stored: any)
+	local bundle, runId = {}, 0
+	if type(stored) == "table" and type(stored.Bundle) == "table" and Validate.IsInt(stored.RunId, 1, 2 ^ 31 - 1) then
+		for _, key in { "Gold", "Gems", "Xp", "TraitCrystals" } do
+			if Validate.IsInt(stored.Bundle[key], 1, Validate.MAX_INT) then
+				bundle[key] = stored.Bundle[key]
+			end
+		end
+		local items = cleanCounts(stored.Bundle.Items, Inventory.Items)
+		if next(items) then
+			bundle.Items = items
+		end
+		runId = if next(bundle) then stored.RunId else 0
+	end
+	return { RunId = runId, Bundle = bundle }
+end
+
 -- Owned cosmetics, and Equipped = {[slot] = id} kept only for an owned id in its own Slot.
 local function cleanCosmetics(stored: any)
 	local owned, equipped = {}, {}
@@ -474,12 +551,34 @@ local function cleanCosmetics(stored: any)
 	return { Owned = owned, Equipped = equipped }
 end
 
+-- Owned = known non-Default weapon ids; Equipped = "" or an id that is Default or owned (a missing table equips the Default).
+local function cleanWeapons(stored: any)
+	if type(stored) ~= "table" then
+		return { Owned = {}, Equipped = DEFAULT_WEAPON }
+	end
+	local owned = {}
+	if type(stored.Owned) == "table" then
+		for id, weapon in Inventory.Weapons do
+			if stored.Owned[id] == true and not weapon.Default then
+				owned[id] = true
+			end
+		end
+	end
+	local equipped = stored.Equipped
+	if equipped ~= "" and not (type(equipped) == "string" and (equipped == DEFAULT_WEAPON or owned[equipped])) then
+		equipped = DEFAULT_WEAPON
+	end
+	return { Owned = owned, Equipped = equipped }
+end
+
 local function cleanDaily(stored: any)
 	local daily = if type(stored) == "table" then stored else {}
 	return {
 		Day = count(daily.Day),
 		Kills = count(daily.Kills),
 		Runs = count(daily.Runs),
+		Wave30 = count(daily.Wave30),
+		Wave50 = count(daily.Wave50),
 		Claimed = cleanFlags(daily.Claimed, Quests.List, function(quest)
 			return quest.Daily == true
 		end),
@@ -492,6 +591,9 @@ local function cleanWeekly(stored: any)
 		Week = count(weekly.Week),
 		Kills = count(weekly.Kills),
 		Runs = count(weekly.Runs),
+		Wave50 = count(weekly.Wave50),
+		Wave80 = count(weekly.Wave80),
+		Wave100 = count(weekly.Wave100),
 		Claimed = cleanFlags(weekly.Claimed, Quests.List, function(quest)
 			return quest.Weekly ~= nil
 		end),
@@ -594,45 +696,54 @@ function ProfileSchema.Migrate(stored: any)
 			data.Version += 1
 		end
 	end
-	local rolling = type(data.Tutorial) == "table" and data.Tutorial.Stage == "Roll"
-	local dice = cleanDice(data.Dice, rolling)
-	local tutorial = Tutorial.Restore(data.Tutorial, dice)
+	local dice = cleanDice(data.Dice)
 	local stats = if type(data.Stats) == "table" then data.Stats else {}
 	local login = if type(data.Login) == "table" then data.Login else {}
-	local deck = if rolling
-		then {}
-		elseif Deck.Check(dice, data.Deck) then table.clone(data.Deck)
-		else table.clone(Dice.Deck)
+	local deck = if Deck.Check(dice, data.Deck) then table.clone(data.Deck) else table.clone(Dice.Deck)
 
 	local profile = {
 		Version = ProfileSchema.VERSION,
 		Gold = count(data.Gold),
 		BestWave = count(data.BestWave),
+		BestWave2 = count(data.BestWave2),
+		StagesCleared = cleanStages(data.StagesCleared),
+		BoardClaims = cleanBoardClaims(data.BoardClaims),
 		RunsPlayed = count(data.RunsPlayed),
+		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
+		FastSpeed = data.FastSpeed == true,
+		AllUnlocked = data.AllUnlocked == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
+		DoubleRun = cleanDoubleRun(data.DoubleRun),
 		profileRevision = Validate.IsInt(data.profileRevision, 0, 2 ^ 52) and data.profileRevision or 0,
 		adminEditId = if type(data.adminEditId) == "string" and #data.adminEditId == 36 then data.adminEditId else nil,
 		Dice = dice,
 		Deck = deck,
 		Teams = Teams.Clean(data.Teams, dice),
-		Tutorial = tutorial,
 		Claimed = cleanFlags(data.Claimed, Quests.List, function(quest)
 			return quest.Daily ~= true and quest.Weekly == nil
 		end),
 		Daily = cleanDaily(data.Daily),
 		Redeemed = cleanRedeemed(data.Redeemed),
 		Gems = count(data.Gems),
+		TraitCrystals = count(data.TraitCrystals),
 		Xp = count(data.Xp),
 		Items = cleanCounts(data.Items, Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),
-		Stats = { Kills = count(stats.Kills), Wins = count(stats.Wins), Rolls = count(stats.Rolls) },
+		Weapons = cleanWeapons(data.Weapons),
+		Stats = {
+			Kills = count(stats.Kills),
+			Wins = count(stats.Wins),
+			Rolls = count(stats.Rolls),
+			Tablets = count(stats.Tablets),
+			Rerolls = count(stats.Rerolls),
+		},
 		Weekly = cleanWeekly(data.Weekly),
 		Login = {
 			Streak = if Validate.IsInt(login.Streak, 0, 7) then login.Streak else 0,
 			LastDay = count(login.LastDay),
 		},
-		Milestones = cleanFlags(data.Milestones, Milestones.List),
+		Milestones = cleanMilestones(data.Milestones),
 		Achievements = cleanFlags(data.Achievements, Achievements.List),
 		Mastery = cleanMastery(data.Mastery),
 		Settings = cleanSettings(data.Settings),

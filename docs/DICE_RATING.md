@@ -8,7 +8,8 @@ Source for the Random Dice shape: NamuWiki "Random Dice: PvP Defense". It publis
 
 - Two seats, each with its own lane, lives (3), MP, board and deck. Both lanes get the same waves. A die only targets its own lane. The opponent's board stays visible.
 - Mobs: 10 per wave from the Co-op HP model ([WAVE_SCALING.md](WAVE_SCALING.md)), no boss or mini-boss in the queue. Runners (half HP, speed 9) grow with the wave, `min(5, wave // 3)`.
-- Boss: each wave ends with one boss per lane once the 10 mobs have spawned and the round timer has run out, or earlier when both lanes are clear. Boss HP = 40000 x wave + 0.5 x the lane's remaining mob HP (the boss absorbs those mobs). Boss counts as a Boss (2 lives).
+- Boss: each wave ends with one boss per lane once the 10 mobs have spawned and the round timer has run out, or earlier when both lanes are clear. Boss HP = 40000 x wave x early/growth multipliers x deck-power factor + 0.5 x the lane's remaining mob HP (the boss absorbs those mobs). Boss counts as a Boss (2 lives).
+- Deck power scaling: both lanes' HP (mobs and boss) is multiplied by a shared factor from the two decks' mean power (base x shots x rate per pip, `Formulas.DuelPower`, x1 at the starter Commons, capped at 200). Boss HP gets `power^0.75`; regular mobs get `5 x power^1.0` (`Balance.Duel` PowerRef, PowerExp, MobExp, MobHpMul, PowerCap). The boss's early-wave multiplier runs to wave 8 and its growth past wave 4 is 1.12 per wave. Simulated bot mirrors (Gold-skill bots, Studio): Common decks end around wave 6-7, Rare 6-8, Epic 10-12, Legendary 8-9. The stronger deck still wins an uneven match because the factor is the average of both.
 - Round timer: 90 s, 10 s shorter each wave, floor 40 s.
 - Death wave (from wave 7): mobs get +8% HP and +3% speed per wave from then on. This is the game's own tuning, not the spec's.
 - Berserk (from wave 11): kills pay a fixed 110 SP and the boss moves x1.25.
@@ -41,13 +42,15 @@ Per finished Duel, with `gap = opponent rank index - my rank index`:
 - An aborted or errored match changes nothing. Rewards and DR apply once per match (`Rating.LastDuelRunId`).
 - XP and Gems (`Balance.DuelReward`): per cleared wave, counting at most 20, the winner gets the Solo XP and Gems; the loser gets 40% of the XP and no Gems; a bot match halves both. Gold stays the streak Gold; bot matches multiply it by 0.5 (`Matchmaking.BotGoldFactor`).
 
+Trophy road (`Config/RankRewards.luau`): a step every 100 DR up to 15000, each paid once when the DR is reached (claimed with `ClaimQuest("DR100")` and so on; flags live in `profile.Milestones`). Every step pays Gold, Gems and account XP; every 500 DR upgrade tablets; every 1000 DR a random Rare / Epic / Legendary die; every 3000 DR doubled Gold and tripled Gems; 5000 DR steps add a Mythic tablet. It all feeds Co-op (rolls, upgrades, deck dice). The 1v1 page shows it as a vertical timeline in the middle panel, future at the top, opening on the player's own step. Claims check current DR, not peak DR, so after a DR drop a waiting claim is blocked until the player climbs back. Amounts are tuned values, not from Random Dice (its per-class rewards are not published in a source found).
+
 Profile data: `profile.Rating = { DR, Streak, BestStreak, Wins, Losses, Draws (legacy, never incremented), LastDuelRunId, Recent }`.
 
 ## 3. Matchmaking (`Rules/Matchmaker`, `DuelQueue`, `DuelRoom`, `Services/QueueService`)
 
 - "Find match" calls `QueueDuel(seq, on)`. A player may face an opponent at most 1 rank away. The same two humans are not paired again within 600 s (`Recent`, last 10); admins ignore this.
 - Cross-server: waiting tickets sit in a MemoryStore sorted map (60 s lifetime); the server that finds a pair reserves a private server and teleports both players. The Duel server waits up to 45 s for the second player, then aborts with no DR change.
-- Bots: with no human after 12 s the player gets a bot in the same server. Bronze bots use five Commons, Silver 3-4 Rares plus Commons, Gold five Rares with 1-2 replaced by Epics. Bot skill (reaction delay, merge eagerness, Power Up use, mistakes) scales by rank (`Config/Bots`). The UI shows a BOT tag; DR applies normally.
+- Bots: with no human after 6 s the player gets a bot in the same server; a player's very first Duel gets a bot at once and is never paired with a human (the level-3 first-1v1 guide leads into it). Bronze bots use five Commons, Silver 3-4 Rares plus Commons, Gold five Rares with 1-2 replaced by Epics. Bot skill (reaction delay, merge eagerness, Power Up use, mistakes) scales by rank (`Config/Bots`). The UI shows a BOT tag; DR applies normally.
 - Teleport and MemoryStore sit behind gateways with in-memory fakes, so the matchmaker is tested headless. Studio cannot test teleports.
 - Remotes: `QueueDuel(seq, on)`, `Surrender(seq)`, `LeaveDuel(seq)`. Snapshot fields: `CanQueue`, `QueueState` (nil, "Searching", "Matched"), `QueueSince`, `QueueBotAfter`, `CanSurrender`, `InDuelServer`, `DuelWaiting`, `Opponent = { Name, DR, Rank, IsBot }`, and `DuelResult` at the end.
 

@@ -178,7 +178,7 @@ test("failure lock mirrors the server's guessing lock", function()
 		expectEq(r.seconds, math.max(3, cooldown), "failure " .. i .. " message stays the whole cooldown")
 		expectEq(
 			r.text,
-			if cooldown > 1 then "Too many tries! Wait a moment." else "That code isn't valid.",
+			if cooldown > 1 then "Too many tries! Wait a moment." else "The code is invalid!",
 			"text " .. i
 		)
 		expectEq(r.clear, false, "keeps the field " .. i)
@@ -221,7 +221,7 @@ test("buttonMode", function()
 	local m = CodesLogic.buttonMode
 	expectEq(m("CODE", false, 10, 0), "Ready", "ready")
 	expectEq(m("", false, 10, 0), "Disabled", "empty")
-	expectEq(m("  !! ", false, 10, 0), "Disabled", "only invalid")
+	expectEq(m("  !! ", false, 10, 0), "Ready", "any text can be tried; the answer is invalid")
 	expectEq(m("CODE", false, 10, 11), "Cooldown", "cooldown")
 	expectEq(m("CODE", true, 10, 0), "Waiting", "waiting")
 	-- Precedence: Waiting > Cooldown > Disabled > Ready.
@@ -235,7 +235,7 @@ end)
 
 test("result success", function()
 	local r = CodesLogic.result(true, nil) :: CodesLogic.Result
-	expectEq(r.text, "Code redeemed!", "text")
+	expectEq(r.text, "Code claimed!", "text")
 	expectEq(r.tone, "Success", "tone")
 	expectEq(r.cooldown, 1, "cooldown")
 	expectEq(r.clear, true, "clear")
@@ -243,9 +243,9 @@ end)
 
 test("result failures", function()
 	local want = {
-		Invalid = { "That code isn't valid.", "Error", 1 },
+		Invalid = { "The code is invalid!", "Error", 1 },
 		Expired = { "That code has expired.", "Error", 1 },
-		AlreadyRedeemed = { "You already used that code.", "Info", 1 },
+		AlreadyRedeemed = { "You've already claimed this code!", "Warn", 1 },
 		RateLimited = { "Too many tries! Wait a moment.", "Error", 15 },
 	}
 	for _, code in { "Network", "Error", "NotLoaded", "BadArgs", "BadSeq", "NotOwner", "Bogus", "" } do
@@ -269,7 +269,7 @@ test("result messages fit one line", function()
 	end
 	for _, r in all do
 		local res = r :: CodesLogic.Result
-		expect(#res.text <= 32, "too long: " .. res.text)
+		expect(#res.text <= (if res.inField then 40 else 32), "too long: " .. res.text) -- the field line shrinks to fit
 		expect(table.isfrozen(res), "frozen: " .. res.text)
 	end
 end)

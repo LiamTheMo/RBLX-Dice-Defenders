@@ -8,7 +8,8 @@
 -- Not expressible: a per-emitter speed range on aimed lanes; the spike fan is two emitters (att_angles pitch +-20).
 local C03 = {}
 
-local HI, MID, BASE, DEEP, WHITE = "#FFC34D", "#F57C00", "#B8734A", "#7A4A2A", "#FFFFFF"
+local HI, MID, BASE, DEEP, WHITE = "#FFC34D", "#F57C00", "#B8734A", "#7A4A2A", "#FFF3D9"
+local SPIKE = { HI, HI, HI } -- flight spikes stay gold (RAMP ends copper = salmon)
 local RAMP = { HI, MID, BASE } -- gold -> orange -> copper body
 local EMBER = { MID, BASE, DEEP } -- chunks / dark under-layer
 local GLINT = { WHITE, HI, MID }
@@ -73,7 +74,16 @@ local function em(
 end
 
 -- The one accent mesh: the hammer head (longest side = size studs).
-local function hammer(id: string, tier: string, at: number, dur: number, size: number, color: string, alphaC: string)
+local function hammer(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	color: string,
+	alphaC: string,
+	over: { [string]: any }?
+)
 	return layer(
 		"mesh",
 		id,
@@ -86,8 +96,19 @@ local function hammer(id: string, tier: string, at: number, dur: number, size: n
 		{ color },
 		"backOut",
 		alphaC,
-		{ mesh = "Fx_C03_Hammer", roll = -30 }
+		{ mesh = "Fx_C03_Hammer", roll = -30, neon = if over then over.neon else nil }
 	)
+end
+
+-- Hammer-head sprite accent (FxTex_C03_HammerHead2, handle lower-left): one emitter particle, no mesh.
+local function hhead(id: string, tier: string, at: number, dur: number, size: number, color: string, alphaC: string)
+	return em(id, "CORE", "C03_HammerHead2", tier, at, dur, size, { color, color, color }, "backOut", alphaC, {
+		count = 1,
+		lifetime = dur / 1000,
+		speed = 0.01,
+		spread = 0,
+		neon = false,
+	})
 end
 
 local CHUNK_SQUASH = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 0.15 } }
@@ -106,35 +127,28 @@ local function hit(
 	return {
 		dur_ms = durMs,
 		layers = {
-			em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 60, 2 * k, { HI, WHITE, HI }, "easeOut", "decay", {
+			em("hit_flash" .. sfx, "FLASH", "Star8", "low", 0, 40, 3 * k, { HI, WHITE, HI }, "easeOut", "decay", {
 				count = 1,
-				lifetime = 0.1,
+				lifetime = 0.05,
 				size_start = 1.2 * k,
 				rot = { 0, 22 }, -- never axis-aligned
 				neon = true,
 			}),
-			em("hit_glow" .. sfx, "FLASH", "SoftGlow", "full", 0, 240, 5 * k, RAMP, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.22,
-				size_start = 2.6 * k,
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
-			hammer("hit_core" .. sfx, "low", 0, coreMs, 2.4 * k, HI, "linearOut"),
-			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 280, 3.6 * k, { HI, HI, HI }, "snap", "linearOut", {
+			hhead("hit_core" .. sfx, "low", 0, coreMs, 1.2 * k, MID, "linearOut"), -- sheet: amber hammer 1.2 studs, 0-120 ms
+			em("hit_sparks" .. sfx, "SPARKS", "Streak", "low", 0, 280, 2.6 * k, { HI, HI, HI }, "snap", "linearOut", {
 				count = shards,
-				lifetime = 0.3,
+				lifetime = 0.5,
 				speed_range = { speed * 0.8, speed * 1.3 },
 				spread = 180,
 				squash = 0.4,
 				rot = { 0, 360 },
 				orient = "VelocityParallel",
-				size_keys = { { 0, 3.6 * k }, { 1, 1 * k } },
+				size_keys = { { 0, 2.6 * k }, { 1, 0.8 * k } },
 				neon = false,
 			}),
 			em("hit_chunk" .. sfx, "SPARKS", "HardGlow", "full", 0, 300, 1.2 * k, EMBER, "snap", "linearOut", {
 				count = chunks,
-				lifetime = 0.28,
+				lifetime = 0.45,
 				speed_range = { speed * 0.3, speed * 0.7 },
 				spread = 180,
 				squash_keys = CHUNK_SQUASH,
@@ -146,7 +160,7 @@ local function hit(
 			}),
 			em("hit_embers" .. sfx, "SPARKS", "Ember", "full", 40, 360, 1.2, RAMP, "linearOut", "linearOut", {
 				count = embers,
-				lifetime = 0.4,
+				lifetime = 0.7,
 				speed_range = { 1, 3.5 },
 				spread = 180,
 				accel = { 0, 3, 0 },
@@ -168,8 +182,8 @@ C03.beats = {
 		loop = true,
 		layers = {
 			em("idle_emblem_glow", "GLOW", "SoftGlow", "low", 0, 1818, 2.8, { HI, MID, BASE }, "easeOut", "snap", {
-				rate = 4,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 1.8,
 				squash = 0.6,
 				orient = "VelocityPerpendicular", -- flat on the die top (R4), not a vertical oval
@@ -181,15 +195,15 @@ C03.beats = {
 			}),
 			hammer("idle_hammer", "low", 0, 1818, 1.2, HI, "snap"),
 			em("idle_halo", "GLOW", "HardGlow", "full", 0, 1818, 3, { BASE, DEEP, DEEP }, "easeOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2,
 				alpha_keys = { { 0, 1 }, { 0.4, 0.7 }, { 1, 1 } },
 				neon = false,
 			}),
 			em("idle_motes", "SPARKS", "Ember", "full", 0, 1818, 1.1, RAMP, "pulse", "pulse", {
-				rate = 3,
-				lifetime = 1.2,
+				rate = 1.5,
+				lifetime = 2,
 				speed_range = { 0.6, 1.6 },
 				spread = 60,
 				accel = { 0, 1, 0 },
@@ -203,8 +217,8 @@ C03.beats = {
 		layers = {
 			hammer("fire_emblem_lift", "low", 0, 400, 1.0, HI, "linearOut"),
 			em("fire_dust", "SMOKE-DUST", "Dust", "full", 0, 450, 1.0, DUSTY, "outExpo", "linearOut", {
-				count = 3,
-				lifetime = 0.6,
+				count = 2,
+				lifetime = 0.8,
 				size_start = 0.4,
 				speed = 0.8,
 				spread = 50,
@@ -212,8 +226,8 @@ C03.beats = {
 				neon = false,
 			}),
 			em("fire_sparks", "SPARKS", "Ember", "low", 0, 350, 1.3, RAMP, "linearOut", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.6,
 				speed_range = { 1.5, 4 },
 				spread = 40,
 				emit_dir = "Top",
@@ -222,81 +236,71 @@ C03.beats = {
 		},
 	},
 	flight = {
-		-- Round head + halo + two short forward spikes riding the projectile (locked), copper embers behind, aimed trail.
+		-- Hammer-head sprite + halo riding the projectile (locked), copper embers behind, aimed trail.
 		dur_ms = 400,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 400, 7, { MID, MID, BASE }, "snap", "linearOut", {
-				size_start = 5,
-				rate = 30,
-				lifetime = 0.2,
+			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
+
+			-- r16: C03_Orb3 (amber orb, 3 spikes right, streak trails left) is the one head layer; nose-first along travel
+			em("flight_core", "CORE", "C03_Orb3", "low", 0, 400, 1.44, SPIKE, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.4,
 				locked_to_part = true,
 				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.45 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("flight_halo", "CORE", "SoftGlow", "full", 0, 400, 4.6, { HI, MID, BASE }, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.25,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_spike", "CORE", "Spike", "full", 0, 400, 3.6, RAMP, "snap", "linearOut", {
-				rate = 14,
-				lifetime = 0.15,
-				locked_to_part = true,
+				rot = { 0, 0 },
+				rot_speed = { 0, 0 },
+				orient = "VelocityParallel",
 				aim = true,
 				emit_dir = "Front",
-				speed = 8,
+				speed = 1.5,
 				spread = 0,
-				squash = -0.1,
-				orient = "VelocityParallel",
-				att_angles = { -20, 0, 0 }, -- fan up
-				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
-				neon = true,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.3 } },
+				neon = true, -- luma sprite (additive)
 			}),
-			em("flight_spike2", "CORE", "Spike", "full", 0, 400, 3, RAMP, "snap", "linearOut", {
-				rate = 14,
-				lifetime = 0.15,
+			-- amber glossy body (~1.2 studs visible) + bright halo
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 400, 3.6, { HI, MID, MID }, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.4,
 				locked_to_part = true,
-				aim = true,
-				emit_dir = "Front",
-				speed = 8,
-				spread = 0,
-				squash = -0.1,
-				orient = "VelocityParallel",
-				att_angles = { 20, 0, 0 }, -- fan down (shorter: unequal)
-				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_streak", "TRAIL", "Streak", "low", 0, 400, 7.8, { HI, HI, MID }, "linearOut", "linearOut", {
-				rate = 28,
-				lifetime = 0.3,
-				speed_range = { 0.5, 1.5 },
-				spread = 5,
-				squash = -0.15,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back", -- world-space trail, not locked (a locked layer has no trail)
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_embers", "SPARKS", "Ember", "full", 0, 400, 1.0, EMBER, "snap", "linearOut", {
-				rate = 12,
-				lifetime = 0.2,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 2, 4 },
-				spread = 25,
-				rot = { 0, 360 },
-				neon = true,
-			}),
+			em(
+				"flight_streak",
+				"SPARKS",
+				"StreakClean",
+				"low",
+				0,
+				400,
+				3.8,
+				{ HI, HI, MID },
+				"linearOut",
+				"linearOut",
+				{
+					size_keys = { { 0, 3.8 }, { 1, 2.0 } },
+					count = 1,
+					rate = 0,
+					lifetime = 0.35,
+					locked_to_part = true,
+					att_offset = { 0, 0, 4.1 },
+					speed_range = { 0.2, 0.5 },
+					spread = 5,
+					squash = -0.3,
+					orient = "VelocityParallel",
+					aim = true,
+					emit_dir = "Front",
+					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {
-		normal = hit("", 400, 1, 280, 8, 3, 4, 9),
-		heavy = hit("_heavy", 450, 1.25, 320, 10, 4, 5, 6),
-		boss = hit("_boss", 500, 1.7, 400, 12, 5, 6, 5),
+		normal = hit("", 400, 1, 120, 4, 2, 2, 9),
+		heavy = hit("_heavy", 450, 1.25, 140, 5, 2, 3, 6),
+		boss = hit("_boss", 500, 1.7, 160, 6, 3, 3, 5),
 	},
 	ability = {
 		{
@@ -304,10 +308,10 @@ C03.beats = {
 			name = "armoured",
 			dur_ms = 500,
 			layers = {
-				hammer("proc_slam_2", "low", 60, 200, 2, HI, "linearOut"),
+				hhead("proc_slam_2", "low", 60, 200, 2, HI, "linearOut"),
 				em("proc_chunk", "SPARKS", "HardGlow", "full", 60, 300, 0.7, EMBER, "snap", "linearOut", {
-					count = 3,
-					lifetime = 0.3,
+					count = 2,
+					lifetime = 0.45,
 					speed_range = { 2, 5 },
 					spread = 180,
 					squash_keys = CHUNK_SQUASH,
@@ -318,8 +322,8 @@ C03.beats = {
 					neon = false,
 				}),
 				em("proc_sparks", "SPARKS", "Streak", "full", 60, 300, 1.8, { HI, HI, HI }, "snap", "linearOut", {
-					count = 10,
-					lifetime = 0.3,
+					count = 5,
+					lifetime = 0.5,
 					speed_range = { 5, 10 },
 					spread = 180,
 					squash = 0.4,
@@ -329,8 +333,8 @@ C03.beats = {
 					neon = false,
 				}),
 				em("proc_glints", "SPARKS", "Sparkle4", "full", 60, 300, 1.6, GLINT, "linearOut", "linearOut", {
-					count = 5,
-					lifetime = 0.3,
+					count = 3,
+					lifetime = 0.5,
 					speed = 3,
 					spread = 180,
 					rot = { 0, 90 },
@@ -369,8 +373,8 @@ C03.beats = {
 					neon = true,
 				}),
 				em("fs_sparks", "SPARKS", "Ember", "low", 0, 400, 1.3, { HI, MID, BASE }, "linearOut", "linearOut", {
-					count = 8,
-					lifetime = 0.4,
+					count = 4,
+					lifetime = 0.6,
 					speed_range = { 2, 5 },
 					spread = 40,
 					emit_dir = "Top",
@@ -392,7 +396,7 @@ C03.beats = {
 					"Crack",
 					0,
 					900,
-					30,
+					8,
 					{ HI, MID },
 					"outCubic",
 					"linearOut",
@@ -402,8 +406,8 @@ C03.beats = {
 					}
 				),
 				em("status_dust", "SMOKE-DUST", "Dust", "full", 0, 500, 2.4, DUSTY, "outExpo", "linearOut", {
-					count = 12,
-					lifetime = 0.5,
+					count = 5,
+					lifetime = 0.8,
 					size_start = 1,
 					speed = 0.6,
 					spread = 80,
@@ -433,8 +437,8 @@ C03.beats = {
 				neon = true,
 			}),
 			em("merge_sparks", "SPARKS", "Streak", "low", 0, 350, 0.8, RAMP, "snap", "linearOut", {
-				count = 6,
-				lifetime = 0.35,
+				count = 3,
+				lifetime = 0.5,
 				speed_range = { 3, 7 },
 				spread = 180,
 				squash = 0.4,
@@ -444,8 +448,8 @@ C03.beats = {
 				neon = true,
 			}),
 			em("merge_dust", "SMOKE-DUST", "Dust", "full", 0, 350, 0.9, DUSTY, "outExpo", "linearOut", {
-				count = 3,
-				lifetime = 0.35,
+				count = 2,
+				lifetime = 0.5,
 				size_start = 0.4,
 				speed = 1,
 				spread = 80,
@@ -457,9 +461,9 @@ C03.beats = {
 	summon = {
 		dur_ms = 300,
 		layers = {
-			hammer("summon_hammer_drop", "low", 0, 150, 2.2, HI, "linearOut"),
+			hhead("summon_hammer_drop", "low", 0, 150, 2.2, HI, "linearOut"),
 			em("summon_smoke_dust", "SMOKE-DUST", "Dust", "low", 150, 150, 1.6, DUSTY, "outExpo", "linearOut", {
-				count = 3,
+				count = 2,
 				lifetime = 0.15,
 				size_start = 0.5,
 				speed = 0.8,

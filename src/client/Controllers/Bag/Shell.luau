@@ -8,6 +8,7 @@
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parts)
@@ -28,43 +29,45 @@ local TIER = {
 		side = 22, -- window edge to panels (panel rim at x 302)
 		gap = 7,
 		tabX = 52, -- tab row left (first tab outline x 332)
-		tabTop = 67, -- visible tab top (y 153)
+		tabTop = 37, -- visible tab top (y 153)
 		tabH = 54, -- visible tab 54 tall (y 153..207)
 		tabGap = 8,
 		tabText = 29, -- round-2 capture: 32 rendered ~10% wider than the mockup labels (MATERIALS 115 vs 106)
 		icon = 30,
 		iconGap = 8,
-		contentTop = 139, -- panels start y 225
+		contentTop = 109, -- panels start y 225
 		freeTop = 64,
+		hiddenTop = 34, -- content top when the tab row is hidden (Bag)
 		bottomPad = 20,
 		pitch = 142,
 		title = { size = 60, stroke = 5, cy = 33 }, -- ROLL: white cap height 33, centre y 119 (size 46 measured 27 px tall, 92 wide vs 124 in engine)
-		close = { w = 52, h = 48, dx = 44.5, cy = 34 }, -- visible 52x48, centre (1347.5, 120)
+		close = { w = 92, h = 92, dx = 8, cy = 8 }, -- red diamond straddling the top-right corner
 	},
 	Compact = {
 		W = 1160,
 		side = 16,
 		gap = 8,
 		tabX = 24,
-		tabTop = 52,
+		tabTop = 28,
 		tabH = 40,
 		tabGap = 6,
 		tabText = 23,
 		icon = 24,
 		iconGap = 6,
-		contentTop = 102,
+		contentTop = 78,
 		freeTop = 52,
+		hiddenTop = 28,
 		bottomPad = 12,
-		pitch = 120,
+		pitch = 96, -- three dice per row on phones
 		title = { size = 38, stroke = 3, cy = 24 },
-		close = { w = 44, h = 41, dx = 32, cy = 26 },
+		close = { w = 75, h = 75, dx = 6, cy = 7 },
 	},
 }
 local GAP = 10 -- vertical gap left panel to footer
 local TOOLBAR_H, FOOTER_H = 63, 83 -- mockup: grid top y 288 (content y 63), loadout strip 682x83 at y 651
-local GRID_INSET = 13
 local LINE_Y = -2 -- Full: the search / sort / action row sits this far from the content top (was 4)
 local FRAME_TOP, GRID_PAD = 50, 10 -- framed card grid: top below the search row; cards sit GRID_PAD inside the frame's sides
+local ACTIONS_W = 368 -- Full tier, tabs with a top bar: the width of the action buttons (TEAMS, UNEQUIP ALL) that now lead the top row
 local DETAIL_MAX, DETAIL_MIN = 368, 310 -- mockup detail panel 368 wide
 local LEFT_PANEL_BOTTOM_INSET = 41 -- left panel inset on desktop tabs without a footer
 local MIN_SCALE, MAX_SCALE = 0.8, 1.5
@@ -104,7 +107,8 @@ function Shell.new(parent, deps)
 		return make("Frame", { Name = name, BackgroundTransparency = 1, ZIndex = z }, par)
 	end
 
-	self.Chrome = Chrome.window(window, Z + 1)
+	local windowSnake
+	self.Chrome, windowSnake = Chrome.window(window, Z + 1, if deps.snakeColors then deps.snakeColors elseif deps.rainbow then Chrome.Rainbow else nil)
 
 	-- Content: left column (toolbar, grid, footer) + detail panel; free mode: the bare content box only.
 	local free = deps.free
@@ -140,13 +144,93 @@ function Shell.new(parent, deps)
 	self.TabBar = tabBar
 
 	-- Title: white text, dark outline, centred at the top; Banner is the invisible box that holds it.
+	-- Title ribbon (the white banner art, Assets/UI/new icons/menus/banner.png) on the window's top left corner, overhanging it. Its
+	-- gradient is re-fed every frame with the window outline's colours sampled along the top edge (same rotation, fading out slowly),
+	-- orange toward yellow; the art's grey stripes multiply into it as the highlights. A white shine band sweeps along it.
+	local function ribbonLayer(name: string)
+		return make("ImageLabel", {
+			Name = name,
+			BackgroundTransparency = 1,
+			Image = Shared.Banner.Image,
+			ScaleType = Enum.ScaleType.Stretch,
+			AnchorPoint = Vector2.new(0, 0.5),
+			ZIndex = Z + 9,
+		}, window)
+	end
+	local ribbon = ribbonLayer("Ribbon")
+	local colors = make("UIGradient", { Color = Chrome.Snake }, ribbon)
+	local shine = ribbonLayer("Shine")
+	local sweep = make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 1),
+			NumberSequenceKeypoint.new(0.45, 0.6),
+			NumberSequenceKeypoint.new(0.8, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, shine)
+	local slabSpan, slabCentre = 0, 0 -- the colour gradient's length and middle across the ribbon, in ribbon px
+	local function layoutRibbon(w: number, h: number)
+		slabSpan, slabCentre = w, w / 2
+		for _, layer in { ribbon, shine } do
+			layer.Position = ribbon.Position
+			layer.Size = UDim2.fromOffset(w, h)
+		end
+	end
+	local function snakeAt(t: number): Color3
+		-- the outline's arc fades from t 0.7 to 1; the ribbon lets it die out over 0.25 to 1 instead (a slower dissipation), eased
+		local k = math.clamp((t - 0.25) / 0.75, 0, 1)
+		k = k * k * (3 - 2 * k)
+		local keys = Chrome.Snake.Keypoints
+		return keys[1].Value:Lerp(keys[#keys].Value, k)
+	end
+	local YELLOW = Color3.fromRGB(255, 214, 40)
+	local KEYS = 20 -- ColorSequence's maximum
+	local sweepConn = RunService.Heartbeat:Connect(function()
+		if not (self.Bag.Visible and ribbon.AbsoluteSize.X > 0 and window.AbsoluteSize.X > 0) then
+			return
+		end
+		local w, h = window.AbsoluteSize.X, window.AbsoluteSize.Y
+		local rad = math.rad(windowSnake.Rotation)
+		local dx, dy = math.cos(rad), math.sin(rad)
+		local span = math.abs(w * dx) + math.abs(h * dy) -- length of the gradient line across the window
+		local rwPx = ribbon.AbsoluteSize.X
+		local x0 = math.clamp((ribbon.AbsolutePosition.X - window.AbsolutePosition.X) / w, 0, 1)
+		local shineAt = (os.clock() % 5) / 5 * 1.6 - 0.3 -- the bright band's centre along the ribbon, 5 s per pass
+		local keys = table.create(KEYS)
+		for k = 1, KEYS do
+			local t = (k - 1) / (KEYS - 1)
+			local u = math.clamp((slabCentre - slabSpan / 2 + t * slabSpan) / ribbon.Size.X.Offset, 0, 1) -- along the ribbon
+			local px = (x0 + u * rwPx / w - 0.5) * w -- the point on the window's top edge, from its centre
+			local c
+			if deps.snakeColors then
+				local palette = deps.snakeColors.Keypoints
+				c = palette[1].Value:Lerp(palette[#palette].Value, u)
+			elseif deps.rainbow then
+				c = Color3.fromRGB(150, 70, 255):Lerp(Color3.fromRGB(255, 80, 200), u) -- the Shop's ribbon: purple to pink
+			else
+				c = snakeAt(math.clamp(0.5 + (px * dx - h / 2 * dy) / span, 0, 1))
+				c = c:Lerp(YELLOW, 0.75 * u) -- straight colour: orange toward yellow, never darkened
+			end
+			keys[k] = ColorSequenceKeypoint.new(
+				t,
+				c:Lerp(Color3.new(1, 1, 1), 0.5 * math.max(0, 1 - math.abs(u - shineAt) / 0.18))
+			)
+		end
+		colors.Color = ColorSequence.new(keys)
+		sweep.Offset = Vector2.new(-1 + 2 * ((os.clock() % 5) / 5), 0)
+	end)
+	ribbon.Destroying:Connect(function()
+		sweepConn:Disconnect()
+	end)
 	local banner = frame("Banner", window, Z + 10)
-	banner.AnchorPoint = Vector2.new(0.5, 0.5)
+	banner.AnchorPoint = Vector2.new(0, 0.5)
 	self.Banner = banner
 	local titleText = Parts.text(banner, {
 		Name = "Text",
-		Text = (deps.banner and deps.banner.text) or "BAG",
+		Text = string.gsub(string.lower((deps.banner and deps.banner.text) or "Bag"), "%f[%a]%a", string.upper), -- Title Case, as the reference
 		TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
@@ -160,12 +244,12 @@ function Shell.new(parent, deps)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		ZIndex = Z + 11,
 	}, window)
-	close.Image, close.ScaleType = Shared.Close.Image, Enum.ScaleType.Fit
+	close.Image, close.ScaleType = Shared.CloseX.Image, Enum.ScaleType.Fit
 	Parts.interact(close, function(state)
 		close.Image = Shared[if state == "Pressed"
-			then "ClosePressed"
-			elseif state == "Hover" then "CloseHover"
-			else "Close"].Image
+			then "CloseXPressed"
+			elseif state == "Hover" then "CloseXHover"
+			else "CloseX"].Image
 	end)
 	self.CloseButton = close
 	local closeHit = make("TextButton", {
@@ -203,14 +287,22 @@ function Shell.new(parent, deps)
 		end
 		local ins = deps.fit()
 		local phone = size.Y < UiKit.PHONE_H
+		-- Phones show the desktop layout shrunk to fit (no Compact tier, no minimum scale), for every menu.
+		local shrink = phone
+		self.Shrunk = shrink
 		local availW = size.X - 2 * (ins.leftReal + if phone then 8 else 6)
 		local vpad = if phone then 0 else 4 -- the window box may reach the bag row: its bottom margin is transparent
-		local availH = ins.bottomTopReal - 10 + vpad -- region [4, bottomTop - 6 + vpad]
+		local availH = (ins.bottomTopReal - 10 + vpad) * (if phone then 0.86 else 1) -- region [4, bottomTop - 6 + vpad]; phone menus stay shorter, centred
 		local full = if deps.window then setmetatable(deps.window, { __index = TIER.Full }) else TIER.Full -- deps.window: { W, H } of a smaller menu
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
-		local bs = if phone
+		local bs = if shrink
+			then math.min(availW / full.W, availH / full.H, MAX_SCALE)
+			elseif phone
 			then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
 			else math.min(size.X / 1672, size.Y / 941, MAX_SCALE)
+		if phone and deps.window then
+			bs = math.min(bs, 0.7) -- a small menu (Codes) stays small on phones instead of filling the free region
+		end
 		-- Settings UI Scale: Full tier only, es = bs at 100% (design layout below still uses bs)
 		local es = if phone then bs else bs * (SettingsLogic.get("uiScale") / 100)
 		uiScale.Scale = es
@@ -218,13 +310,18 @@ function Shell.new(parent, deps)
 		local dw, dh = availW / bs, availH / bs -- design px that remain (phones)
 		Chrome.restroke(window, es)
 
-		local compact = phone
+		local compact = phone and not shrink
 		local t = if compact then TIER.Compact else full
-		local winW = if compact then math.min(t.W, dw) else t.W
+		local winW = if compact then math.min(if deps.window then full.W else t.W, dw) else t.W -- a small menu (deps.window) keeps its own width on phones
 		local hf = if compact then math.clamp(dh, 250, full.H) else full.H
 		local side, gap = t.side, t.gap
 		local inner = winW - 2 * side
-		local cols = math.clamp(math.floor((inner - gap - DETAIL_MIN - 10) / t.pitch), 2, 5)
+		-- phones squeeze the info panel (220 design px) so the grid gets a third column
+		local cols = math.clamp(
+			math.floor((inner - gap - (if compact then 220 else DETAIL_MIN) - 10) / t.pitch),
+			if compact then 3 else 2,
+			5
+		)
 		local leftW = cols * t.pitch + 10
 		local detailW = math.min(DETAIL_MAX, inner - gap - leftW)
 		if not compact then -- mockup: the detail panel's right edge is fixed, its width differs per tab (SetDetailWidth)
@@ -235,7 +332,10 @@ function Shell.new(parent, deps)
 		else
 			winW = 2 * side + gap + leftW + detailW
 		end
-		local contentTop = if free and #self._tabs == 0 then t.freeTop else t.contentTop
+		local contentTop = if self._hideTabs or deps.tight
+			then t.hiddenTop
+			elseif free and #self._tabs == 0 then t.freeTop
+			else t.contentTop
 		local contentH = hf - contentTop - t.bottomPad
 		local leftH = if compact
 			then contentH
@@ -245,7 +345,7 @@ function Shell.new(parent, deps)
 		-- Phones: centred in the free region. Full: horizontally centred at design y 86 (the 1672x941 mockup); on a taller-than-16:9
 		-- screen the spare height splits evenly; the window is never lower than the bag row's top nor higher than 4 real px.
 		local top
-		if compact then
+		if phone then
 			top = 4 + ((ins.bottomTopReal - 8 + vpad) - 4 - hf * bs) / 2
 		else
 			top = if deps.window
@@ -253,7 +353,7 @@ function Shell.new(parent, deps)
 				else 86 * es + math.max(0, size.Y - 941 * es) / 2
 			top = math.max(4, math.min(top, ins.bottomTopReal - 8 - hf * es))
 		end
-		local real = if compact then bs else es
+		local real = if phone then bs else es
 		local minD = math.ceil(MIN_HIT / es) -- round design pixels up for the 44 px touch target
 		window.Size = UDim2.fromOffset(winW, hf)
 		window.Position = UDim2.new(0.5, 0, 0, (top + hf * real / 2) / es)
@@ -268,33 +368,37 @@ function Shell.new(parent, deps)
 			left.Size = UDim2.fromOffset(leftW, contentH)
 			leftPanel.Size = UDim2.fromOffset(leftW, leftH)
 			toolbar.Size = UDim2.fromOffset(leftW, TOOLBAR_H)
-			toolbar.Position = UDim2.fromOffset(0, if compact then 0 else LINE_Y - 4) -- the toolbar pads 4 px above its controls
+			toolbar.Position = UDim2.fromOffset(0, if compact then -8 else LINE_Y - 4) -- phones: up into the window top margin -- the toolbar pads 4 px above its controls
 			grid:SetAttribute("FooterInset", FOOTER_H + GAP - LEFT_PANEL_BOTTOM_INSET) -- Cosmetics sizes its cards as if the Dice footer were shown
 			local fx = if compact then 0 else 7 -- mockup: grid x 313, strip x 309 (panel x 302)
 			local footerY = contentH - FOOTER_H + (if compact then 0 else 2)
 			-- Full: the card grid sits inside a framed panel under the search row (same top and bottom as the detail panel).
-			local frameY = FRAME_TOP
-			local frameH = contentH - frameY
+			local frameY = if compact then TOOLBAR_H else FRAME_TOP -- phones: the frame sits right under the thin search strip
+			local frameH = contentH - frameY - (if compact and self._footerOn then minD + 12 else 0)
 			local gridFrame = self.GridFrame
-			gridFrame.Visible = not compact
+			gridFrame.Visible = true
 			gridFrame.Position = UDim2.fromOffset(fx, frameY)
 			gridFrame.Size = UDim2.fromOffset(leftW - 15, frameH)
-			grid.Position = if compact
-				then UDim2.fromOffset(3, TOOLBAR_H)
-				else UDim2.fromOffset(fx + GRID_PAD, frameY + 2)
-			grid.Size = if compact
-				then UDim2.fromOffset(leftW - 6, leftH - TOOLBAR_H - (if self._footerOn then minD + 12 else GRID_INSET))
-				else UDim2.fromOffset(leftW - 15 - 2 * GRID_PAD, frameH - 6)
+			grid.Position = UDim2.fromOffset(fx + GRID_PAD, frameY + 2)
+			grid.Size = UDim2.fromOffset(leftW - 15 - 2 * GRID_PAD, frameH - 6)
 			footer.Position = UDim2.fromOffset(fx, footerY) -- compact: an overlay on the panel bottom
 			footer.Size = UDim2.fromOffset(if compact then leftW else leftW - 15, FOOTER_H)
-			local topOn = self._topOn == true and not compact
+			local topOn = self._topOn == true
 			local topBar = self.Slots.TopBar
 			topBar.Visible = topOn
 			-- With a top bar the detail panel drops below it and ends where the card grid ends (same height as the inventory).
-			local detailY = if topOn then FRAME_TOP else 0
+			-- Phones: the bar is the thin strip row (TEAMS / UNEQUIP ALL), the panel starts where the grid frame does.
+			local wideOn = self._wideOn == true and not compact -- Items: category pills left, search over the detail panel
+			local detailY = if topOn then (if compact then TOOLBAR_H else FRAME_TOP) elseif wideOn then FRAME_TOP else 0
 			local detailH = contentH - detailY
-			topBar.Position = UDim2.fromOffset(leftW + gap, LINE_Y)
-			topBar.Size = UDim2.fromOffset(detailW, 42)
+			-- Full: the action buttons lead the row on the left and the toolbar (count, search) spans the whole row, search over the detail panel.
+			local wide = topOn and not compact
+			toolbar:SetAttribute("ActionsW", if wide then ACTIONS_W else nil)
+			if wide or wideOn then
+				toolbar.Size = UDim2.fromOffset(leftW + gap + detailW, TOOLBAR_H)
+			end
+			topBar.Position = UDim2.fromOffset(if wide then 0 else leftW + gap, if compact then -6 else LINE_Y)
+			topBar.Size = UDim2.fromOffset(if wide then ACTIONS_W else detailW, if compact then TOOLBAR_H - 6 else 42)
 			detail.Position = UDim2.fromOffset(leftW + gap, detailY)
 			detail.Size = UDim2.fromOffset(detailW, detailH)
 			detailSlot.Size = UDim2.fromOffset(detailW, detailH - 8) -- offsets: Parts read slot widths in design px
@@ -305,14 +409,24 @@ function Shell.new(parent, deps)
 		self.Compact = compact
 
 		-- Title: shrinks (>= 14) to stay clear of the close X on both sides.
-		local tt = t.title
 		local closeBox = t.close
-		local avail = winW - 2 * (closeBox.dx + closeBox.w / 2 + 8)
-		local ts = Parts.fitSize(titleText.Text, avail, tt.size, 14)
-		banner.Position = UDim2.fromOffset(winW / 2, tt.cy)
+		-- Proportions measured on the reference screenshot (window 1740 wide): ribbon 38% of the window width and 6% tall, its left
+		-- edge 3.2% outside the window, centred 0.75% above the window's top edge; the title starts 11% in, white, cap height
+		-- 0.45 of the ribbon (TextSize 0.62 x its height), with a thin soft shadow stroke instead of a heavy outline.
+		local rw = math.floor(winW * 0.5)
+		local rh = math.floor(rw * 112 / 844) -- the art's own proportions
+		local rx = -math.floor(winW * 0.045)
+		local ry = -math.floor(winW * 0.008)
+		ribbon.Position = UDim2.fromOffset(rx, ry)
+		layoutRibbon(rw, rh)
+		local avail = math.floor(rw * 0.62) -- the text runs left to right across the ribbon body, clear of the tip
+		local ts = Parts.fitSize(titleText.Text, avail, math.floor(rh * 0.77), 14)
+		banner.Position = UDim2.fromOffset(rx + math.floor(rw * 0.11), ry)
 		banner.Size = UDim2.fromOffset(avail, math.ceil(ts * 1.25))
 		titleText.TextSize = ts
-		titleText.UIStroke.Thickness = tt.stroke
+		titleText.UIStroke.Thickness = math.max(2, math.floor(ts * 0.07))
+		titleText.UIStroke.Color = Color3.fromRGB(120, 54, 0)
+		titleText.UIStroke.Transparency = 0.35
 
 		-- Close X: visible art at its measured size, hit box >= 44 real px.
 		close.Size = UDim2.fromOffset(closeBox.w, closeBox.h)
@@ -334,7 +448,7 @@ function Shell.new(parent, deps)
 				else math.min(deps.tabW, equal)
 		end
 		tabW = math.floor(tabW)
-		local icon = t.icon * (if compact then 1 else deps.tabIconScale or 1)
+		local icon = t.icon * (deps.tabIconScale or 1)
 		local labelSize = math.huge -- one text size for the whole bar: the largest every label fits at
 		for i, tab in self._tabButtons do
 			local hasIcon = self._tabs[i].Icon ~= nil
@@ -363,6 +477,7 @@ function Shell.new(parent, deps)
 			end
 		end),
 	})
+	self._titleText = titleText
 	table.insert(conns, parent:GetAttributeChangedSignal("EmulateSize"):Connect(fit))
 	table.insert(
 		conns,
@@ -389,21 +504,39 @@ function Shell:SetTopBar(on: boolean)
 	end
 end
 
+-- Tabs with category pills: the toolbar spans the row and the detail panel drops below it (Full tier only).
+function Shell:SetWideBar(on: boolean)
+	if self._wideOn ~= on then
+		self._wideOn = on
+		self:Fit()
+	end
+end
+
 function Shell:Fit()
 	self._fit()
 end
 
+-- Code-drawn tabs (reference): the selected one is an orange gradient pill, the rest are dark pills with a thin grey outline.
+local TAB_LOOK = {
+	Selected = { Color3.fromRGB(255, 200, 96), Color3.fromRGB(240, 150, 36), Color3.fromRGB(255, 226, 150) },
+	Idle = { Color3.fromRGB(34, 34, 40), Color3.fromRGB(23, 23, 28), Color3.fromRGB(60, 60, 67) },
+	Hover = { Color3.fromRGB(46, 46, 54), Color3.fromRGB(31, 31, 37), Color3.fromRGB(86, 86, 95) },
+	Pressed = { Color3.fromRGB(24, 24, 29), Color3.fromRGB(17, 17, 21), Color3.fromRGB(60, 60, 67) },
+	Disabled = { Color3.fromRGB(26, 26, 30), Color3.fromRGB(20, 20, 24), Color3.fromRGB(44, 44, 49) },
+}
+
 -- One tab's art: selected (underline) wins; else pressed / hover / normal. tab.Disabled uses the disabled art.
 function Shell:_skinTab(i: number)
 	local btn, def = self._tabButtons[i], self._tabs[i]
-	local key = if def.Disabled
-		then "TabDisabled"
-		elseif i == self._tab then "TabSelected"
-		elseif self._tabState[i] == "Pressed" then "TabPressed"
-		elseif self._tabState[i] == "Hover" then "TabHover"
-		else "Tab"
-	local h = self._tabH or TIER.Full.tabH
-	Parts.skinH(btn.Art, Shared[key], h) -- height = shown height: SliceScale = h / native h, nothing stretches vertically
+	local look = if def.Disabled
+		then TAB_LOOK.Disabled
+		elseif i == self._tab then TAB_LOOK.Selected
+		elseif self._tabState[i] == "Pressed" then TAB_LOOK.Pressed
+		elseif self._tabState[i] == "Hover" then TAB_LOOK.Hover
+		else TAB_LOOK.Idle
+	local art = btn.Art
+	art.UIGradient.Color = ColorSequence.new(look[1], look[2])
+	art.UIStroke.Color = look[3]
 end
 
 function Shell:_skinTabs()
@@ -427,14 +560,19 @@ function Shell:SetTabs(tabs)
 			Size = UDim2.fromOffset(254, 54),
 			ZIndex = Z + 4,
 		}, self.TabBar)
-		make("ImageLabel", {
+		local art = make("Frame", {
 			Name = "Art",
-			BackgroundTransparency = 1,
+			BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient carries the colour
+			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(254, 54),
 			ZIndex = Z + 4,
 		}, btn)
+		make("UICorner", { CornerRadius = UDim.new(0, 14) }, art)
+		make("UIGradient", { Rotation = 90 }, art)
+		local rim = make("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, art)
+		rim:SetAttribute("Rim", 2)
 		self._tabButtons[i] = btn
 		Parts.interact(btn, function(state)
 			self._tabState[i] = state
@@ -497,6 +635,18 @@ function Shell:SetTab(i: number)
 	for _, cb in self._onTab do
 		cb(i)
 	end
+end
+
+-- Keeps the tab logic (SetTab/GetTab) but drops the visible tab row; the content moves up into its place.
+function Shell:HideTabs()
+	self._hideTabs = true
+	self.TabBar.Visible = false
+	self:Fit()
+end
+
+function Shell:SetTitle(text: string)
+	self._titleText.Text = string.gsub(string.lower(text), "%f[%a]%a", string.upper)
+	self:Fit()
 end
 
 function Shell:GetTab(): number

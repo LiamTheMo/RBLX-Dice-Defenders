@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local MatchClock = require(script.Parent.Parent.Parent.MatchClock)
 local Effects = script.Parent.Parent
 local Controllers = Effects.Parent
 local FxCore = require(Effects.FxCore)
@@ -314,7 +315,7 @@ local function addGhost(e, chunk: number, land: number, t0: number)
 				g.gui.Adornee = e.part
 				g.gui.Parent = folder
 			end
-			g.frame.Position = UDim2.new(x0, 0, 1, -7)
+			g.frame.Position = UDim2.new(x0, 0, 1, e.fill.Parent.Position.Y.Offset) -- the bar's own y: it sits above the gui's bottom headroom
 			g.frame.Size = UDim2.new(w * left, 0, 0, 7)
 			g.frame.BackgroundTransparency = 0.1 + 0.5 * (1 - left)
 			return false
@@ -576,7 +577,7 @@ local function onMint(r, clock: number, reduced: boolean)
 	m.seen = clock
 	if r.Mp then -- payout marker: the server already credited the MP
 		if r.MintAt then
-			m.period = r.MintAt - workspace:GetServerTimeNow()
+			m.period = r.MintAt - MatchClock.Now()
 			m.nextAt = r.MintAt
 		end
 		m.paused = false
@@ -736,7 +737,7 @@ end
 
 local function step(): boolean
 	local clock = os.clock()
-	local server = workspace:GetServerTimeNow()
+	local server = MatchClock.Now()
 	local reduced = isReduced()
 	local low = Fx.Tier(reduced) == "Low"
 	for _, ring in rings do

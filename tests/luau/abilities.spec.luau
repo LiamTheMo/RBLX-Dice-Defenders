@@ -61,6 +61,18 @@ test("Sniper (Longshot) aims at the highest-HP enemy, not the front one", functi
 	expect(big.hp < big.maxHp and front.hp == front.maxHp, "the big one is hit")
 end)
 
+test("Longshot applies no slow to a Brute or a Boss (spec: no bonus, no status)", function()
+	for _, kind in { "Brute", "Boss" } do
+		local state = newState()
+		openWave(state)
+		place(state, 5, "C05")
+		local target = addEnemy(state, kind, 1e9, 20)
+		runFor(state, 0.1)
+		expect(target.hp < target.maxHp, kind .. " was hit")
+		expect(target.slowMul == nil or target.slowMul == 1, kind .. " not slowed")
+	end
+end)
+
 test("Volley sends its three bolts at three different enemies", function()
 	local state = newState()
 	openWave(state)
@@ -132,7 +144,7 @@ test("Spark chains to one other enemy for 60% on every 4th attack", function()
 	expectEq(b.maxHp - b.hp, math.floor(Dice.Types.C07.base * 0.6), "chain 60%")
 end)
 
-test("Wyvern pierces the next three enemies behind the target", function()
+test("Wyvern pierces the next five enemies behind the target", function()
 	local state = newState()
 	openWave(state)
 	place(state, 5, "S01")
@@ -145,7 +157,7 @@ test("Wyvern pierces the next three enemies behind the target", function()
 	for _, e in list do
 		hit += if e.hp < e.maxHp then 1 else 0
 	end
-	expectEq(hit, 4, "target plus three behind it")
+	expectEq(hit, 5, "target plus five behind it (only five stand there)")
 end)
 
 test("Venom stacks poison to a cap and passes it to the nearest enemy on death", function()

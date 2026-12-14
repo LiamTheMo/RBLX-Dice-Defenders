@@ -14,14 +14,15 @@
 local E13 = {}
 
 local HI, MID, BASE, DEEP = "#CFF5C0", "#A8F0B8", "#2E8B57", "#1F6A40"
-local COIN, COINHI, COINDEEP = "#E8B040", "#FFD166", "#C98A1B" -- gold face #FFD166 -> #C98A1B, no near-white stop
-local FLASHC = { COINHI, MID }
+local COIN, COINHI, COINDEEP = "#F4D35E", "#F4D35E", "#F4D35E" -- sheet yellow glint #F4D35E only (glints / chips / payout coins)
+local FLASHC = { "#FFF6B0", COINHI }
 local RAMP = { HI, MID, BASE }
 local GLOWC = { MID, BASE, BASE }
-local COINC = { COINHI, COIN, COINDEEP } -- coin face
-local RIMC = { COINDEEP, "#8A5A12", "#8A5A12" } -- darker gold rim (RingThick) around the face
+local COINC = { MID, MID, BASE } -- coin face: sheet mint #A8F0B8, edge #2E8B57
+local RIMC = { BASE, BASE, BASE } -- sheet edge green #2E8B57
+local GOLDC = { COINHI, COIN, COINDEEP } -- payout coins / chips (yellow)
 local SPIKEC = { COINHI, COIN, BASE }
-local DARKC = { MID, BASE, DEEP } -- dark smoke under the bright glow
+local DARKC = { "#14402A", "#14402A", "#14402A" } -- dark smoke under the bright glow
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
 local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
@@ -87,7 +88,7 @@ local function coin(id: string, tier: string, at: number, dur: number, size: num
 	for k, v in o do
 		t[k] = v
 	end
-	local tex = if rim then "RingThick" else "HardGlow"
+	local tex = if rim then "RingThick" else "E13_Coin3" -- r13c: gold coin sprite
 	return em(id, "CORE", tex, tier, at, dur, size, if rim then RIMC else COINC, "snap", "linearOut", t)
 end
 
@@ -110,33 +111,61 @@ end
 local function hit(sfx: string, k: number, spikes: number, smoke: number, chips: number)
 	local s = k ^ 0.85
 	local layers = {
-		em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 110, 1.0 * s, FLASHC, "easeOut", "decay", {
-			count = if k > 1.5 then 2 else 1,
-			lifetime = 0.12,
-			alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
-			neon = true,
-		}),
-		em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 330, 1.5 * s, SPIKEC, "linearOut", "linearOut", {
+		em(
+			"hit_flash" .. sfx,
+			"FLASH",
+			"Sparkle4",
+			"low",
+			0,
+			180,
+			4.0 * s,
+			{ "#FFD020", "#FFE060" },
+			"easeOut",
+			"decay",
+			{
+				count = if k > 1.5 then 2 else 1,
+				lifetime = 0.18,
+				rot = { 10, 70 },
+				size_start = 4.0 * s, -- fix13g 3->4; fix13c: big and opaque from t0 (hit_00/01 were blank)
+				alpha_keys = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
+				neon = true,
+			}
+		),
+		em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 330, 3.0 * s, SPIKEC, "linearOut", "linearOut", {
 			count = spikes,
-			lifetime = 0.25,
+			lifetime = 0.35,
 			alpha_keys = { { 0, 0.25 }, { 0.5, 0.45 }, { 1, 1 } },
 			speed_range = { 6, 13 },
 			spread = 180,
-			squash = -0.8,
+			squash = -0.3, -- fix13b: fatter spikes (-0.8 read as hairlines)
 			orient = "VelocityParallel",
 			neon = true,
 		}),
-		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "full", 30, 280, 3.5 * s, GLOWC, "easeOut", "linearOut", {
-			count = 1,
-			lifetime = 0.28,
-			alpha_keys = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 1 } },
-			neon = true,
-		}),
+		em(
+			"hit_glow" .. sfx,
+			"GLOW",
+			"SoftGlow",
+			"full",
+			0,
+			310,
+			5.5 * s,
+			{ "#A8F0B8", "#2EB857", "#2EB857" },
+			"easeOut",
+			"linearOut",
+			{
+				count = 1,
+				lifetime = 0.31,
+				size_start = 4.5 * s,
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 0.9 } }, -- fix13d: bloom survives to hit_03 -- fix13b: visible green glow core
+				neon = true,
+			}
+		),
 		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 40, 330, 0.8, DARKC, "outCubic", "linearOut", {
 			count = smoke,
-			lifetime = 0.3,
+			lifetime = 0.45,
 			speed_range = { 1, 3 },
 			spread = 180,
+			alpha_keys = { { 0, 0.05 }, { 0.5, 0.2 }, { 1, 1 } },
 			neon = false,
 		}),
 	}
@@ -150,6 +179,7 @@ local function hit(sfx: string, k: number, spikes: number, smoke: number, chips:
 				spread = 180,
 				accel = { 0, -12, 0 },
 				drag = 2,
+				colors = GOLDC,
 				size_keys = { { 0, 1.75 * s }, { 1, 0.6 } },
 			})
 		)
@@ -236,8 +266,8 @@ E13.beats = {
 		loop = true,
 		layers = {
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 3000, 3.0, GLOWC, "easeOut", "snap", {
-				rate = 3,
-				lifetime = 1.6,
+				rate = 1.5,
+				lifetime = 2,
 				size_start = 2,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } },
@@ -245,7 +275,7 @@ E13.beats = {
 			}),
 			ring("idle_ring", "RingThick", "low", 0, 3000, 3.4, {
 				rate = 1.5,
-				lifetime = 1.8,
+				lifetime = 2,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
 			}),
 			em(
@@ -260,8 +290,8 @@ E13.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					rate = 1.2,
-					lifetime = 0.6,
+					rate = 1,
+					lifetime = 1,
 					att_offset = { 0.9, 1.1, 0.9 },
 					speed_range = { 0.1, 0.4 },
 					spread = 180,
@@ -270,29 +300,13 @@ E13.beats = {
 					neon = true,
 				}
 			),
-			coin("idle_rim", "full", 0, 3000, 1.9, true, {
-				rate = 2,
-				lifetime = 1.2,
-				att_offset = { 0, 1, 0 },
-				speed_range = { 0.3, 0.8 },
-				emit_dir = "Top",
-				spread = 25,
-			}),
-			coin("idle_coin", "full", 0, 3000, 1.1, false, {
-				rate = 2,
-				lifetime = 1.2,
-				att_offset = { 0, 1, 0 },
-				speed_range = { 0.3, 0.8 },
-				emit_dir = "Top",
-				spread = 25,
-			}),
 		},
 	},
 	fire = {
 		dur_ms = 250,
 		layers = {
 			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.7, { MID, MID, BASE }, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.09,
 				speed_range = { 4, 8 },
 				att_offset = { 0, 1, 0 },
@@ -306,7 +320,7 @@ E13.beats = {
 				count = 1,
 				lifetime = 0.1,
 				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.65 }, { 0.5, 0.75 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(
@@ -321,7 +335,7 @@ E13.beats = {
 				"linearOut",
 				"linearOut",
 				{
-					count = 3,
+					count = 2,
 					lifetime = 0.1,
 					att_offset = { 0, 1.2, 0 },
 					speed_range = { 1, 3 },
@@ -331,80 +345,108 @@ E13.beats = {
 					neon = true,
 				}
 			),
-			ring("fire_ring", "RingThin", "full", 0, 240, 3.0, {
-				count = 1,
-				lifetime = 0.24,
-				size_keys = { { 0, 3.0 }, { 1, 0.9 } },
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-			}),
 		},
 	},
 	flight = {
 		-- coin head + rim ride the part (locked); streaks stay behind it (unlocked, Back). live ~19
 		dur_ms = 400,
 		layers = {
-			coin("flight_coin", "low", 0, 400, 2.5, false, {
-				rate = 20,
-				lifetime = 0.2,
+			coin("flight_coin", "low", 0, 400, 2.9, false, {
+				colors = { "#FFF0A0", "#FFE070", COIN }, -- fix13c: lighter yellow (sprite read orange)
+				neon = false,
+				count = 1,
+				squash_keys = { { 0, 0.5 }, { 0.5, 0.15 }, { 1, 0.5 } }, -- sheet: pill-shaped tumbling coin; fix8: deeper edge-on flip
+				rot = { 0, 360 },
+				rot_speed = { 540, 720 },
+				rate = 10,
+				lifetime = 0.3,
 				locked_to_part = true,
 			}),
-			coin("flight_rim", "full", 0, 400, 3.0, true, {
-				rate = 20,
-				lifetime = 0.2,
+			coin(
+				"flight_rim",
+				"full",
+				0,
+				400,
+				1.2,
+				true,
+				{ -- yellow rim ring round the green body (sheet: green body, yellow glint)
+					colors = { COINHI, COIN, COIN },
+					neon = true,
+					count = 1,
+					rot = { 0, 360 },
+					rot_speed = { -540, 540 },
+					rate = 10,
+					lifetime = 0.3,
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.5 }, { 0.7, 0.7 }, { 1, 1 } },
+				}
+			),
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.4, { COIN, MID, MID }, "snap", "linearOut", {
+				count = 1,
+				rate = 8,
+				lifetime = 0.45,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.4 }, { 0.7, 0.55 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 400, 3.6, GLOWC, "snap", "linearOut", {
-				rate = 16,
-				lifetime = 0.22,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } }, -- fix13f: mint halo
 				neon = true,
 			}),
 			em(
 				"flight_streak_gold",
-				"TRAIL",
-				"Streak",
+				"SPARKS",
+				"CometTail",
 				"low",
 				0,
 				400,
-				2.4,
-				{ COINHI, COIN, COINDEEP },
+				2.2,
+				{ "#C9A010", "#C9A010", BASE }, -- yellow-green streak
 				"snap",
 				"linearOut",
 				{
+					count = 1,
 					rate = 20,
-					lifetime = 0.2,
-					att_offset = { 0, 0, 1.4 }, -- Back = +Z of the aimed attachment; a +X-travel capture shows it LEFT = behind. Keep.
-					emit_dir = "Back",
-					speed_range = { 3, 6 },
-					spread = 15,
-					squash = -0.3,
+					lifetime = 0.6, -- fix13c: longer + slower so copies overlap (no dashes)
+					att_offset = { 0, 0, 2.86 }, -- Back = +Z of the aimed attachment; one-sided tail, head end on the coin
+					emit_dir = "Front",
+					speed_range = { 0.1, 0.3 },
+					spread = 2,
+					squash = -0.6,
 					orient = "VelocityParallel",
 					aim = true,
-					alpha_keys = { { 0, 0.1 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.15 }, { 1, 1 } },
 					neon = true,
 				}
 			),
-			em("flight_streak_mint", "TRAIL", "Streak", "full", 0, 400, 2.0, RAMP, "snap", "linearOut", {
-				rate = 16,
-				lifetime = 0.2,
-				att_offset = { 0, 0, 1.4 },
-				emit_dir = "Back",
-				speed_range = { 2, 5 },
-				spread = 20,
-				squash = -0.3,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
-				neon = true,
-			}),
+			em(
+				"flight_streak_mint",
+				"SPARKS",
+				"CometTail",
+				"full",
+				0,
+				400,
+				2.0,
+				{ "#5FD08A", MID, BASE },
+				"snap",
+				"linearOut",
+				{
+					count = 1,
+					rate = 9, -- fix13g
+					lifetime = 0.7,
+					att_offset = { 0, 0, 2.75 },
+					emit_dir = "Front",
+					speed_range = { 0.1, 0.3 }, -- r13: overlap copies, no dashes
+					spread = 2,
+					squash = -0.7,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
 		},
 	},
 	hit = {
-		normal = hit("", 1, 7, 1, 3),
-		heavy = hit("_heavy", 1.4, 12, 2, 4),
-		boss = hit("_boss", 1.9, 16, 3, 6),
+		normal = hit("", 1, 4, 1, 0),
+		heavy = hit("_heavy", 1.4, 7, 1, 3),
+		boss = hit("_boss", 1.9, 9, 2, 4),
 	},
 	-- ability[1] = the payout (wiring plays "proc" with ctx.mp); ability[2] = the last-500-ms timer telegraph.
 	ability = {
@@ -413,22 +455,23 @@ E13.beats = {
 			dur_ms = 900,
 			layers = {
 				tx("pay_mp", 0, 900, nil, COINHI, "die", 1.2), -- "+MP": the server's payout (ctx.badgeText)
-				em("pay_pop", "FLASH", "SoftGlow", "low", 0, 150, 4.0, { COIN, COIN, COINDEEP }, "easeOut", "decay", {
+				em("pay_pop", "FLASH", "SoftGlow", "low", 0, 150, 4.0, { MID, COIN, COINDEEP }, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.15,
 					att_offset = { 0, 1, 0 },
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 					neon = true,
 				}),
-				coin("pay_coins", "low", 0, 450, 5.0, false, {
-					count = 8,
+				coin("pay_coins", "low", 0, 450, 3.0, false, {
+					colors = GOLDC,
+					count = 4,
 					lifetime = 0.45,
 					speed_range = { 6, 10 },
 					emit_dir = "Top",
 					spread = 45,
 					att_offset = { 0, 1, 0 },
 					accel = { 0, 8, 0 },
-					size_keys = { { 0, 5.0 }, { 1, 2.0 } },
+					size_keys = { { 0, 3.0 }, { 1, 1.2 } },
 				}),
 				em(
 					"pay_glints",
@@ -442,7 +485,7 @@ E13.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						count = 5,
+						count = 3,
 						lifetime = 0.3,
 						att_offset = { 0, 1, 0 },
 						speed_range = { 3, 7 },
@@ -465,8 +508,8 @@ E13.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 70,
-						lifetime = 0.5,
+						rate = 30,
+						lifetime = 0.6,
 						att_offset = { 0, 1.5, 0 },
 						speed_range = { 3, 7 },
 						emit_dir = "Top",
@@ -487,23 +530,23 @@ E13.beats = {
 			name = "telegraph",
 			dur_ms = 500,
 			layers = {
-				ring("tele_ring", "RingThick", "low", 0, 500, 5.0, {
-					rate = 10,
-					lifetime = 0.3,
-					size_keys = { { 0, 4.2 }, { 1, 5.2 } },
+				ring("tele_ring", "RingThick", "low", 0, 500, 3.4, {
+					rate = 5,
+					lifetime = 0.45,
+					size_keys = { { 0, 3.0 }, { 1, 3.4 } },
 					alpha_keys = { { 0, 0.15 }, { 0.5, 0.2 }, { 1, 1 } },
 				}),
 				em("tele_glow", "GLOW", "SoftGlow", "low", 0, 500, 5.0, GLOWC, "outCubic", "linearOut", {
-					rate = 20,
-					lifetime = 0.25,
+					rate = 8,
+					lifetime = 0.4,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
 				}),
 				em("tele_motes", "SPARKS", "HardGlow", "full", 0, 500, 0.6, RAMP, "linearOut", "linearOut", {
-					rate = 30,
-					lifetime = 0.3,
+					rate = 12,
+					lifetime = 0.45,
 					speed_range = { 3, 6 },
 					att_offset = { 0, 1, 0 },
 					shape = "Disc",
@@ -520,7 +563,7 @@ E13.beats = {
 			dur_ms = 300,
 			layers = {
 				em("st_start_glow", "FLASH", "SoftGlow", "full", 0, 250, 2.2, GLOWC, "backOut", "decay", {
-					count = 3,
+					count = 2,
 					lifetime = 0.25,
 					att_offset = { 0, 1.2, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
@@ -545,8 +588,8 @@ E13.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 20,
-						lifetime = 0.2,
+						rate = 10,
+						lifetime = 0.3,
 						speed_range = { 2, 4 },
 						att_offset = { 0, 0.9, 0 },
 						shape = "Disc",
@@ -563,13 +606,13 @@ E13.beats = {
 			loop = true,
 			layers = {
 				ring("st_ring", "RingThick", "low", 0, 2000, 2.6, {
-					rate = 2,
-					lifetime = 1.6,
+					rate = 1.5,
+					lifetime = 2,
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.4 }, { 1, 1 } },
 				}),
 				em("st_fill", "SPARKS", "HardGlow", "low", 0, 2000, 2.4, GLOWC, "linearOut", "linearOut", {
-					rate = 8,
-					lifetime = 0.35,
+					rate = 4,
+					lifetime = 0.7,
 					speed_range = { 2, 4 },
 					att_offset = { 0, 0.9, 0 },
 					shape = "Disc",
@@ -580,8 +623,8 @@ E13.beats = {
 					neon = true,
 				}),
 				em("st_glow", "GLOW", "SoftGlow", "full", 0, 2000, 2.6, GLOWC, "outCubic", "linearOut", {
-					rate = 3,
-					lifetime = 1.6,
+					rate = 1.5,
+					lifetime = 2,
 					size_start = 1.4,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.65 }, { 0.5, 0.6 }, { 1, 1 } },
@@ -600,7 +643,7 @@ E13.beats = {
 					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
 				}),
 				em("st_end_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.8, GLOWC, "easeOut", "linearOut", {
-					count = 3,
+					count = 2,
 					lifetime = 0.3,
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
@@ -625,8 +668,8 @@ E13.beats = {
 				neon = true,
 			}),
 			em("merge_rays", "SPARKS", "Streak", "low", 0, 450, 2.2, RAMP, "linearOut", "linearOut", {
-				count = 14,
-				lifetime = 0.4,
+				count = 8,
+				lifetime = 0.5,
 				att_offset = { 0, 1.4, 0 },
 				speed_range = { 8, 14 },
 				spread = 180,
@@ -643,8 +686,8 @@ E13.beats = {
 				neon = true,
 			}),
 			em("merge_motes", "SPARKS", "HardGlow", "full", 80, 570, 0.6, GLOWC, "linearOut", "linearOut", {
-				count = 8,
-				lifetime = 0.55,
+				count = 5,
+				lifetime = 0.8,
 				speed_range = { 1.5, 3.5 },
 				spread = 60,
 				emit_dir = "Top",
@@ -672,7 +715,8 @@ E13.beats = {
 				neon = true,
 			}),
 			coin("sm_coins", "low", 100, 300, 1.8, false, {
-				count = 2,
+				colors = GOLDC,
+				count = 1,
 				lifetime = 0.3,
 				speed_range = { 6, 10 },
 				emit_dir = "Top",
@@ -688,7 +732,7 @@ E13.beats = {
 				rot = { 0, 0 },
 			}),
 			em("sm_rays", "SPARKS", "Streak", "full", 100, 250, 1.8, RAMP, "linearOut", "linearOut", {
-				count = 6,
+				count = 4,
 				lifetime = 0.25,
 				att_offset = { 0, 1, 0 },
 				speed_range = { 5, 9 },
@@ -709,7 +753,7 @@ local function capBadge(n: number)
 	local layers = {}
 	for i = 1, 3 do
 		local filled = i <= n
-		local at = { (i - 2) * 1.0, 0.9, 0 }
+		local at = { (i - 2) * 1.0, -0.8, 0 }
 		local alpha = { { 0, 0.6 }, { 0.25, 0.15 }, { 0.75, 0.15 }, { 1, 0.6 } }
 		local tier = if i == 1 then "low" else "full"
 		table.insert(
@@ -722,13 +766,13 @@ local function capBadge(n: number)
 				0,
 				2000,
 				0.7,
-				if filled then COINC else { BASE, BASE, DEEP },
+				if filled then GOLDC else { BASE, BASE, DEEP },
 				"snap",
 				"snap",
 				{
 					count = 1,
-					rate = 4,
-					lifetime = 1.0,
+					rate = 2,
+					lifetime = 1.5,
 					squash = 0,
 					att_offset = at,
 					alpha_keys = alpha,
@@ -746,13 +790,13 @@ local function capBadge(n: number)
 				0,
 				2000,
 				1.05,
-				if filled then RIMC else { COIN, COIN, COINDEEP },
+				if filled then { BASE, BASE, DEEP } else GOLDC,
 				"snap",
 				"snap",
 				{
 					count = 1,
-					rate = 4,
-					lifetime = 1.0,
+					rate = 2,
+					lifetime = 1.5,
 					squash = 0,
 					att_offset = at,
 					alpha_keys = alpha,

@@ -93,7 +93,7 @@ function Loop.run(phase: Phase, ctx: any, host: any): (() -> ())?
 		end
 	end
 	-- same cap as Loop.validate: entries beyond MAX_EMITTERS never play (EmitterLayers.Play keeps the first six)
-	local emitterFx = if #emitters > 0 then Layers.Play(emitters, ctx.cf, reduced, k) else nil
+	local emitterFx = if #emitters > 0 then Layers.Play(emitters, ctx.cf, reduced, k, nil, ctx.emitterClass) else nil
 	local handle: any = nil
 	if #simple > 0 then
 		local function release()

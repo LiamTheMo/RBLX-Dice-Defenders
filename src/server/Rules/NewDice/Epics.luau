@@ -17,6 +17,7 @@ local Epics = {}
 
 local SURGE_DELAY = 0.4 -- telegraph 0.3 s + strike 0.1 s before the buff starts
 local PULL_FX = 1.2 -- seconds the Gravity vortex shows at a pulled enemy (client info only)
+local TETHER_LEASE = 2.5 -- seconds the Tether status icon outlives an attack (refreshed by each attack; a sold die lets it lapse)
 
 -- Same contract as the local due() in Rules/Abilities (shares die.nextAt).
 local function due(die, key: string, every: number, now: number): boolean
@@ -56,8 +57,8 @@ function Epics.Amount(_env, _state, die, ab, target, amount: number, extra)
 	if p and die and die.hits % p.every == 0 then
 		local frac = if target.kind == "Boss" then p.bossPct or p.pct * (p.bossMul or 1) else p.pct
 		local chunk = math.max(1, math.floor(target.hp * frac + 1e-9))
-		if p.bruteCap and target.kind == "Brute" then
-			chunk = math.min(chunk, math.floor(p.bruteCap * amount))
+		if p.cap then
+			chunk = math.min(chunk, math.max(1, math.floor(p.cap * amount)))
 		end
 		extra.Chunk = chunk
 		amount += chunk
@@ -122,7 +123,17 @@ end
 
 -- A set lasts until a member dies or leaves reach; the next attack then picks again: the target and the nearest others
 -- on the lane, never a Boss.
-function Epics.OnAttack(_env, state, die, ab, first, _amount, reach, rec)
+-- Status icon: every member carries tetherUntil (a lease each attack renews) and its H record is resent.
+local function leaseTether(env, state, set, on: boolean)
+	for _, m in set.m do
+		if m.hp > 0 then
+			m.tetherUntil = if on then state.lastNow + TETHER_LEASE else nil
+			env.updateEnemy(state, m)
+		end
+	end
+end
+
+function Epics.OnAttack(env, state, die, ab, first, _amount, reach, rec)
 	local t = ab.tether
 	if not t then
 		return
@@ -132,11 +143,13 @@ function Epics.OnAttack(_env, state, die, ab, first, _amount, reach, rec)
 	if set then
 		for _, m in set.m do
 			if not (live[m] and reach(m)) then
+				leaseTether(env, state, set, false) -- the broken set's icons end now
 				set = nil
 				break
 			end
 		end
 		if set then
+			leaseTether(env, state, set, true)
 			return
 		end
 	end
@@ -165,6 +178,7 @@ function Epics.OnAttack(_env, state, die, ab, first, _amount, reach, rec)
 		return
 	end
 	die.tether = { m = members, share = t.share }
+	leaseTether(env, state, die.tether, true)
 	if rec then
 		local ids = {}
 		for i, m in members do

@@ -1,8 +1,10 @@
+local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local Passes = require(script.Parent.Parent.Config.Passes)
 local Economy = require(script.Parent.Economy)
+local Progression = require(script.Parent.Parent.Config.Progression)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
 local Validate = require(script.Parent.Validate)
@@ -10,10 +12,19 @@ local Validate = require(script.Parent.Validate)
 local Admin = {}
 local ALLOWED_USERS = table.freeze({ [855002824] = true })
 local CATALOGS = { Dice = Dice.Types, Items = Inventory.Items, Cosmetics = Inventory.Cosmetics }
-local COUNTERS = { Gold = true, Gems = true, Xp = true, MP = true }
+local COUNTERS = { Gold = true, Gems = true, TraitCrystals = true, Xp = true, MP = true }
 
 function Admin.IsAllowed(userId: number): boolean
 	return ALLOWED_USERS[userId] == true
+end
+
+-- RemoteGuard validator for AdminAnnounce (text): 1..120 bytes of valid UTF-8, no control characters.
+function Admin.AnnounceShape(text): boolean
+	return type(text) == "string"
+		and #text >= 1
+		and #text <= 120
+		and utf8.len(text) ~= nil
+		and not string.find(text, "%c")
 end
 
 -- RemoteGuard validator for AdminRoll (userId, rarity, count): count 0 clears the target's forced rarity.
@@ -24,11 +35,20 @@ function Admin.RollShape(userId, rarity, count): boolean
 		and Validate.IsInt(count, 0, RollConfig.MaxCount * 10)
 end
 
+-- RemoteGuard validator for AdminBoss (userId, kind, variant, drop): kind Boss or Brute; variant "" or one of Bosses.All (either world).
+function Admin.BossShape(userId, kind, variant, drop): boolean
+	return Validate.IsInt(userId, 1, 2 ^ 53 - 1)
+		and (kind == "Boss" or kind == "Brute")
+		and type(drop) == "boolean"
+		and type(variant) == "string"
+		and (variant == "" or (kind == "Boss" and Bosses.IsVariant(variant)))
+end
+
 function Admin.Shape(action, userId, kind, id, quantity)
 	if
 		not Validate.IsInt(userId, 1, 2 ^ 53 - 1)
 		or type(kind) ~= "string"
-		or #kind > 9
+		or #kind > 13
 		or type(id) ~= "string"
 		or #id > 32
 	then
@@ -37,8 +57,11 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Reset" then
 		return kind == "" and id == "RESET" and quantity == 0
 	end
-	if action == "Tutorial" then
-		return kind == "" and id == "TUTORIAL" and quantity == 0
+	if action == "Unlock" then -- every die at its max level and every pass
+		return kind == "All" and id == "UNLOCK" and quantity == 0
+	end
+	if action == "World" then -- test hook: set the target's next run to World 1 or 2
+		return kind == "World" and (id == "1" or id == "2") and quantity == 0
 	end
 	if action == "Revoke" then
 		return kind == "Dice" and #id > 0 and quantity == 1
@@ -59,9 +82,17 @@ function Admin.Shape(action, userId, kind, id, quantity)
 end
 
 function Admin.Apply(profile, action, kind, id, quantity)
-	if action == "Tutorial" then -- back to the first tutorial step; the First Steps quest can be claimed again
-		profile.Tutorial = { Stage = "Roll", Rolls = {} }
-		profile.Claimed.S1 = nil
+	if action == "Unlock" then
+		for dieId, die in Dice.Types do
+			local entry = profile.Dice[dieId] or { Level = 1, Copies = 0 }
+			entry.Level = Progression.MaxLevel(die.Rarity)
+			entry.Copies = math.max(entry.Copies, 100)
+			profile.Dice[dieId] = entry
+		end
+		profile.TrialCleared = true
+		for passId in Passes do
+			profile.GrantedPasses[passId] = true
+		end
 		return true
 	end
 	if action == "Reset" then

@@ -82,14 +82,14 @@ return {
 	-- New-art sprites (Assets/UI/new/play menu/export/Play_<Name>.png, tools/slice_play.py). Whole assets, no slicing; Ink = the whole export.
 	-- Ids are "" until the uploader fills them (the PNG name is in each comment).
 	BannerDice = {
-		Image = "rbxassetid://118584282211931",
-		Size = Vector2.new(413, 173),
-		Ink = Rect.new(0, 0, 413, 173),
+		Image = "rbxassetid://72655148035053", -- DiceKingdom.png (2026-12-11, v3)
+		Size = Vector2.new(1946, 808), -- the PNG's own pixels: the card crops it with ImageRectSize
+		Ink = Rect.new(0, 0, 1946, 808),
 	}, -- Play_BannerDice.png
 	BannerFrost = {
-		Image = "rbxassetid://105798212328219",
-		Size = Vector2.new(412, 173),
-		Ink = Rect.new(0, 0, 412, 173),
+		Image = "rbxassetid://100567153508650", -- FrostPeaks.png (2026-12-11)
+		Size = Vector2.new(1944, 809),
+		Ink = Rect.new(0, 0, 1944, 809),
 	}, -- Play_BannerFrost.png
 	BannerMagma = {
 		Image = "rbxassetid://111828937545581",
@@ -103,6 +103,11 @@ return {
 	}, -- Play_BannerShadow.png
 	Start = { Image = "rbxassetid://137516428251478", Size = Vector2.new(458, 120), Ink = Rect.new(0, 0, 458, 120) }, -- Play_Start.png (green button, play arrow, no text)
 	Crown = { Image = "rbxassetid://136843704207563", Size = Vector2.new(125, 90), Ink = Rect.new(0, 0, 125, 90) }, -- Play_Crown.png
+	StreakFire = {
+		Image = "rbxassetid://135127056714655",
+		Size = Vector2.new(379, 512),
+		Ink = Rect.new(0, 0, 379, 512),
+	}, -- Play_StreakFire.png
 	Trophy = { Image = "rbxassetid://113168285493063", Size = Vector2.new(109, 97), Ink = Rect.new(0, 0, 109, 97) }, -- Play_Trophy.png
 	Crystals = { Image = "rbxassetid://131377800166120", Size = Vector2.new(126, 105), Ink = Rect.new(0, 0, 126, 105) }, -- Play_Crystals.png
 	CrownGems = { Image = "rbxassetid://90119331133176", Size = Vector2.new(141, 103), Ink = Rect.new(0, 0, 141, 103) }, -- Play_CrownGems.png

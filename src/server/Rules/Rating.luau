@@ -2,6 +2,7 @@
 -- per duel run id and returns the DuelResult numbers; the caller credits the returned Gold.
 
 local Config = require(script.Parent.Parent.Config.Rating)
+local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 
 local Rating = {}
 
@@ -112,8 +113,8 @@ function Rating.Apply(profile, outcome: string, opponentDr: number, runId: numbe
 	if outcome == "Win" then
 		local n = math.min(record.Streak + 1, Config.StreakCap)
 		local step = if rankBefore.Index >= #Config.Ranks then Config.TopRankStreakStep else Config.StreakStep
-		bonus = step * (n - 1)
-		delta = math.clamp(Config.WinBase + Config.GapStep * gap, Config.WinMin, Config.WinMax) + bonus
+		bonus = math.min(step * record.Streak, Config.StreakBonusCap)
+		delta = Random.new(runId):NextInteger(Config.WinMin, Config.WinMax) + bonus -- the same run id always rolls the same
 		gold = Config.WinGold * n
 		record.Streak = math.min(record.Streak + 1, MAX_INT)
 		record.BestStreak = math.max(record.BestStreak, record.Streak)
@@ -126,6 +127,13 @@ function Rating.Apply(profile, outcome: string, opponentDr: number, runId: numbe
 
 	local after = math.clamp(before + delta, 0, MAX_INT)
 	record.DR = after
+	if profile.Milestones then -- trophy road steps above the new DR can be claimed again on the way back up
+		for _, step in RankRewards.List do
+			if step.DR > after then
+				profile.Milestones[step.Id] = nil
+			end
+		end
+	end
 	record.LostDR = math.max(0, before - after) -- the last Loss's cost, for the DR Restore offer; any later match replaces it
 	record.LostDRRunId = runId -- the loss Restore may undo: valid only while it is still LastDuelRunId
 	record.LastDuelRunId = runId

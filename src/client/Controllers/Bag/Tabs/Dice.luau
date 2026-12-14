@@ -14,12 +14,6 @@ Dice.Icon = "IconDice"
 Dice.Fallback = Sprites.Icon.Roll -- tinted glyph for dice without art
 Dice.Grid = "Dice"
 Dice.Placeholder = "Search"
-Dice.SortOptions = {
-	{ Id = "Rarity", Label = "Rarity" },
-	{ Id = "Level", Label = "Level" },
-	{ Id = "Name", Label = "Name" },
-	{ Id = "Equipped", Label = "Equipped" },
-}
 Dice.DefaultSort = "Rarity"
 Dice.EmptyText = "No dice found"
 Dice.DetailW = 368 -- mockup detail panel width
@@ -114,7 +108,15 @@ function Dice.GetItems(meta, catalog)
 			end
 			local growth = growthAt(die.Level)
 			local spare = if type(die.Copies) == "number" then die.Copies else 0
+			local goldCost = curve(goldCurve, info.Rarity, die.Level)
 			table.insert(items, {
+				-- the Detail's UPGRADE rule (copies and gold enough, below the cap): the Guidebook outlines only these
+				Upgradable = type(cost) == "number"
+					and goldCost ~= nil
+					and rarityCap ~= nil
+					and die.Level < rarityCap
+					and spare >= cost
+					and balance >= goldCost,
 				Id = die.Id,
 				Name = info.Name,
 				Rarity = info.Rarity,
@@ -133,13 +135,12 @@ function Dice.GetItems(meta, catalog)
 				Targeting = s and s.Targeting,
 				Ability = s and s.Description,
 				Level = die.Level,
+				Trait = die.Trait,
 				Equipped = equipped,
 				Icon = art(die.Id),
 				Tint = if art(die.Id) == nil then info.Color else nil, -- elemental art keeps its own colours
 				TopTag = if equipped then "EQUIPPED" else nil,
 				TopTagStyle = "Equipped",
-				SubTag = string.upper(info.Rarity),
-				Footer = "Lv. " .. tostring(die.Level),
 				Count = "x" .. BagLogic.formatCount(spare), -- spare copies (the first copy unlocks the die)
 				Copies = spare,
 				LevelMax = rarityCap,

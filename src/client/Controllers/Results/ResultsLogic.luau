@@ -38,6 +38,7 @@
 -- DR wording is kept (R4). No rule, price or reward is computed here.
 
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
 local ResultsLogic = {}
 
@@ -53,14 +54,14 @@ function ResultsLogic.commas(n: any): string
 end
 
 local function plus(n: any): string?
-	return if type(n) == "number" then "+" .. ResultsLogic.commas(math.max(0, n)) else nil
+	return if type(n) == "number" then ResultsLogic.commas(math.max(0, n)) else nil
 end
 
 local MODE_TEXT = { Solo = "SOLO", Coop = "COOP", Duel = "1V1" }
-local OUTCOME_LINE = { Aborted = "Run aborted", Error = "Run ended by an error" }
+local OUTCOME_LINE = { Aborted = "Run aborted", Error = "Run ended by an error", Cleared = "Stage cleared!" }
 
 -- The paid "Restore DR" button: any Duel Loss while Meta.Rating.LostDR > 0 and the catalogue lists the DrRestore product.
--- -> { Text = "RESTORE +25 DR", Price = 49, ProductId } or nil (win / draw / solo / co-op / nothing to restore / no product).
+-- -> { Text = "RESTORE +25 DR", Price = 9, ProductId } or nil (win / draw / solo / co-op / nothing to restore / no product).
 function ResultsLogic.restore(snap: any, meta: any?, catalog: any?): { Text: string, Price: number, ProductId: number }?
 	local d = if type(snap) == "table" then snap.DuelResult else nil
 	local lost = if type(meta) == "table" and type(meta.Rating) == "table" then meta.Rating.LostDR else nil
@@ -76,6 +77,30 @@ function ResultsLogic.restore(snap: any, meta: any?, catalog: any?): { Text: str
 					Price = whole(o.Price),
 					ProductId = o.ProductId,
 				}
+			end
+			return nil
+		end
+	end
+	return nil
+end
+
+-- The paid "Double Rewards" button: a Solo / Co-op summary while Meta.DoubleRun says the run's reward can be repeated and the
+-- catalogue lists the DoubleRewards product. -> { Text = "DOUBLE REWARDS", Price, ProductId } or nil.
+function ResultsLogic.double(snap: any, meta: any?, catalog: any?): { Text: string, Price: number, ProductId: number }?
+	local offers = if type(catalog) == "table" and type(catalog.Shop) == "table" then catalog.Shop.Offers else nil
+	if
+		type(snap) ~= "table"
+		or snap.DuelResult ~= nil
+		or type(meta) ~= "table"
+		or meta.DoubleRun ~= true
+		or type(offers) ~= "table"
+	then
+		return nil
+	end
+	for _, o in offers do
+		if type(o) == "table" and o.Id == "DoubleRewards" then
+			if type(o.ProductId) == "number" and o.Available ~= false then
+				return { Text = "DOUBLE REWARDS", Price = whole(o.Price), ProductId = o.ProductId }
 			end
 			return nil
 		end
@@ -115,13 +140,17 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 	if type(snap.Drops) == "table" then
 		for _, drop in snap.Drops do
 			if type(drop) == "table" and (type(drop.Name) == "string" or type(drop.Id) == "string") then
-				local name = if type(drop.Name) == "string" then drop.Name else drop.Id
+				local known = Display.Dice[drop.Id or ""]
+				local name = if type(drop.Name) == "string" then drop.Name elseif known then known.Name else drop.Id
 				table.insert(tiles, {
 					Kind = "Drop",
 					Text = name,
 					Name = name,
 					Rarity = if type(drop.Rarity) == "string" then drop.Rarity else nil,
-					DieId = if type(drop.Id) == "string" then drop.Id else nil,
+					Item = drop.Item == true or nil, -- a tablet / item (not a die)
+					Cell = if type(drop.Cell) == "string" then drop.Cell else nil, -- "TraitCrystal" / "Weapon": its own RewardCell kind
+					Count = if type(drop.Count) == "number" then drop.Count else 1,
+					DieId = if type(drop.Id) == "string" and drop.Item ~= true and not drop.Cell then drop.Id else nil,
 					ArtKey = if type(drop.ArtKey) == "string"
 						then drop.ArtKey
 						elseif type(drop.Id) == "string" then drop.Id
@@ -131,7 +160,7 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 		end
 	end
 	view.Tiles = tiles
-	view.Restore = ResultsLogic.restore(snap, meta, catalog)
+	view.Restore = ResultsLogic.restore(snap, meta, catalog) or ResultsLogic.double(snap, meta, catalog) -- one paid pill under the card
 	local m = if type(meta) == "table" then meta else nil
 	if
 		m

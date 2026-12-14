@@ -7,8 +7,6 @@
 --     local before = Analytics.Snap(profile)            -- BEFORE the rule runs
 --     local ok, code = Rule(profile, ...)
 --     if ok then Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { "Standard" } }) end
---   Funnels:   Analytics.Funnel(player, Analytics.Funnels.Shop, Analytics.Steps.Shop.Opened)
---   Onboarding: Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
 
 local Analytics = {}
 
@@ -52,7 +50,6 @@ local REASONS = {
 	ShopBuy = "Shop", -- Rules/Shop.Buy with Gold or Gems (itemSku = offerId)
 	ShopIAP = "IAP", -- Robux receipt (itemSku = offerId)
 	GlobalGift = "TimedReward", -- Rules/Gift: an admin gift for every player (itemSku = GlobalGift, field = gift id)
-	TutorialGift = "Onboarding", -- the first-milestone (P10) gift claimed while the tutorial is in its Gift stage
 }
 Analytics.Reason = table.freeze((function()
 	local names = {}
@@ -62,59 +59,7 @@ Analytics.Reason = table.freeze((function()
 	return names
 end)())
 
--- Funnel definitions: ordered step names; the step number is the index. At most 9 recurring funnels (one slot is
--- Roblox's onboarding funnel), 100 steps each.
-local FUNNELS = {
-	Shop = { "Opened", "Prompted", "Purchased" },
-	Duel = { "Searching", "Started", "Ended" },
-	Roll = { "Opened", "Bought", "EpicPlus", "LegendaryPlus" },
-	Login = { "Offered", "Claimed" },
-	Waves = { "Wave10", "Wave30", "Wave50", "Wave70" }, -- post-tutorial wave milestones (the one world); see MatchService.tick
-}
-local ONBOARDING = {
-	"Joined",
-	"FirstRoll",
-	"StarterDiceDone",
-	"FirstMatchStarted",
-	"Wave5",
-	"TargetWave", -- the tutorial wave (was Wave10 while it was 10; same step number)
-	"RewardReady", -- the tutorial's gameplay is done (Tutorial.Finish): the First Steps reward waits to be claimed
-	"QuestClaimed", -- the reward was claimed: this is where the tutorial really ends
-}
-
-local function indexOf(list)
-	local map = {}
-	for i, name in list do
-		map[name] = i
-	end
-	return table.freeze(map)
-end
-
-local funnelNames, steps = {}, {}
-for name, list in FUNNELS do
-	funnelNames[name] = name
-	steps[name] = indexOf(list)
-end
-Analytics.Funnels = table.freeze(funnelNames) -- Analytics.Funnels.Shop
-Analytics.Steps = table.freeze(steps) -- Analytics.Steps.Shop.Opened == 1
-Analytics.Onboard = indexOf(ONBOARDING) -- Analytics.Onboard.FirstRoll == 2
-
--- Client-reported moments (the Telemetry gateway remote): key -> { funnel, step }. Only these may be sent by a client.
-local CLIENT = {
-	ShopOpened = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Opened },
-	ShopPrompted = { Analytics.Funnels.Shop, Analytics.Steps.Shop.Prompted }, -- a Robux product prompt was shown
-	RollOpened = { Analytics.Funnels.Roll, Analytics.Steps.Roll.Opened },
-}
-Analytics.ClientKeys = indexOf((function()
-	local keys = {}
-	for key in CLIENT do
-		table.insert(keys, key)
-	end
-	table.sort(keys)
-	return keys
-end)())
-
--- Custom event names (at most 100 per place; prefer fields). The only one: the wave a run ended on.
+-- Custom event names (at most 100 per place; prefer fields). RunWaves: the wave a run ended on.
 Analytics.Event = table.freeze({ RunWaves = "RunWaves" })
 
 -- Limits --------------------------------------------------------------------------------------------------------------
@@ -122,11 +67,10 @@ Analytics.Event = table.freeze({ RunWaves = "RunWaves" })
 -- Token buckets per player: burst, refill per second. Place cap is 120 + 20 * CCU requests per minute (all events).
 local BUCKETS = {
 	economy = { burst = 30, perSecond = 0.5 },
-	funnel = { burst = 20, perSecond = 0.25 }, -- funnel steps, onboarding and custom events
+	funnel = { burst = 20, perSecond = 0.25 }, -- custom events
 }
 -- One server-wide bucket too: Roblox budgets about 120 + 20 * players events per minute for the whole server.
 local GLOBAL_BASE, GLOBAL_PER_PLAYER = 120, 20
-local CLIENT_REOPEN_SECONDS = 10 -- a client may not restart a funnel it opened less than this long ago
 local DEDUPE_KEEP = 64 -- remembered dedupe keys per player
 local MAX_FIELD_CHARS = 50
 local FAIL_LIMIT, FAIL_PAUSE = 5, 60 -- consecutive backend errors before a pause (seconds)
@@ -138,8 +82,6 @@ local backend: any = nil
 local clock: () -> number = os.clock
 local buckets = setmetatable({}, WEAK) -- [player] = { [category] = { tokens, at } }
 local dedupe = setmetatable({}, WEAK) -- [player] = { set, list }
-local sessions = setmetatable({}, WEAK) -- [player] = { [funnel] = { id, fired } }
-local onboarding = setmetatable({}, WEAK) -- [player] = highest step fired this session
 local playerCount: () -> number = function()
 	local ok, n = pcall(function()
 		return #game:GetService("Players"):GetPlayers()
@@ -147,7 +89,6 @@ local playerCount: () -> number = function()
 	return if ok and type(n) == "number" then n else 0
 end
 local globalBucket = nil :: { tokens: number, at: number }?
-local counter = 0
 local failures, pausedUntil = 0, 0
 local stats = { sent = 0, dropped = 0, errors = 0 }
 local customNames, customCount = {}, 0
@@ -173,11 +114,10 @@ function Analytics.SetBackend(fake: any, fakeClock: (() -> number)?, fakeCount: 
 	Analytics.Reset()
 end
 
--- Clears buckets, dedupe, funnel sessions, onboarding progress, counters and the error pause (keeps the backend).
+-- Clears buckets, dedupe, counters and the error pause (keeps the backend).
 function Analytics.Reset()
-	buckets, dedupe, sessions, onboarding =
-		setmetatable({}, WEAK), setmetatable({}, WEAK), setmetatable({}, WEAK), setmetatable({}, WEAK)
-	failures, pausedUntil, counter = 0, 0, 0
+	buckets, dedupe = setmetatable({}, WEAK), setmetatable({}, WEAK)
+	failures, pausedUntil = 0, 0
 	globalBucket = nil
 	stats = { sent = 0, dropped = 0, errors = 0 }
 	customNames, customCount = {}, 0
@@ -185,7 +125,7 @@ end
 
 -- Frees a player's state (call from PlayerRemoving; optional, tables are weak).
 function Analytics.Forget(player: any)
-	buckets[player], dedupe[player], sessions[player], onboarding[player] = nil, nil, nil, nil
+	buckets[player], dedupe[player] = nil, nil
 end
 
 -- { sent, dropped, errors } since the last Reset: dropped = rate limited, invalid, duplicate or paused.
@@ -469,88 +409,6 @@ function Analytics.Purchase(
 	})
 end
 
--- Funnels -------------------------------------------------------------------------------------------------------------
-
-local function newSessionId(player): string
-	counter += 1
-	return string.format("%d-%d-%d", os.time(), player.UserId or 0, counter)
-end
-
--- Logs `step` (Analytics.Steps.<Funnel>.<Name>) of a recurring funnel. Step 1 always opens a NEW traversal (a new
--- funnelSessionId); a later step joins the open one (or opens one if none) and is sent once per traversal. The last step
--- closes the traversal. fields = {a, b, c}? Returns true if sent.
-function Analytics.Funnel(player: any, funnel: string, step: number, fields: any?, fromClient: boolean?): boolean
-	local list = FUNNELS[funnel]
-	local name = list and list[step]
-	if name == nil then
-		stats.dropped += 1
-		return false
-	end
-	local perPlayer = sessions[player]
-	if perPlayer == nil then
-		perPlayer = {}
-		sessions[player] = perPlayer
-	end
-	local session = perPlayer[funnel]
-	if session ~= nil and step == 1 and fromClient and clock() - session.openedAt < CLIENT_REOPEN_SECONDS then
-		stats.dropped += 1 -- a client repeating step 1 must not burn the funnel bucket
-		return false
-	end
-	if session == nil or step == 1 then
-		session = { id = newSessionId(player), fired = {}, openedAt = clock() }
-		perPlayer[funnel] = session
-	end
-	if session.fired[step] then
-		stats.dropped += 1
-		return false
-	end
-	session.fired[step] = true
-	if step == #list then
-		perPlayer[funnel] = nil
-	end
-	return send(player, "funnel", "LogFunnelStepEvent", funnel, session.id, step, name, fieldsOf(fields))
-end
-
--- Drops an open traversal without a last step (the match ended another way, the player closed the menu).
-function Analytics.FunnelAbandon(player: any, funnel: string)
-	local perPlayer = sessions[player]
-	if perPlayer then
-		perPlayer[funnel] = nil
-	end
-end
-
--- One-time new-player funnel step (Analytics.Onboard.<Name>). Once per step per player per server session, and only
--- forward: a step at or below the highest one already sent is ignored. Roblox itself ignores repeats across sessions.
-function Analytics.Onboarding(player: any, step: number): boolean
-	local name = ONBOARDING[step]
-	if name == nil or step <= (onboarding[player] or 0) then
-		stats.dropped += 1
-		return false
-	end
-	onboarding[player] = step
-	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name, nil)
-end
-
--- The tutorial's gameplay just finished (Tutorial.Finish returned true). It only ends when the First Steps reward is claimed
--- (handleClaimQuest sends QuestClaimed); a player who had claimed it already is Done now, so both steps go out together.
-function Analytics.TutorialRewardReady(player: any, profile: any)
-	Analytics.Onboarding(player, Analytics.Onboard.RewardReady)
-	if profile.Tutorial and profile.Tutorial.Stage == "Done" then
-		Analytics.Onboarding(player, Analytics.Onboard.QuestClaimed)
-	end
-end
-
--- A client moment reported through the Telemetry remote: `key` must be in Analytics.ClientKeys (validate with
--- Analytics.IsClientKey in the RemoteGuard spec). Anything else is ignored, so a client can only open funnel steps.
-function Analytics.IsClientKey(key: any): boolean
-	return type(key) == "string" and CLIENT[key] ~= nil
-end
-
-function Analytics.Client(player: any, key: any): boolean
-	local entry = if type(key) == "string" then CLIENT[key] else nil
-	return entry ~= nil and Analytics.Funnel(player, entry[1], entry[2], nil, true)
-end
-
 -- Custom ---------------------------------------------------------------------------------------------------------------
 
 -- A custom event (Analytics.Event.<Name>), value defaults to 1. Names are capped at 100 per server session; fields
@@ -568,6 +426,64 @@ function Analytics.Custom(player: any, eventName: string, value: number?, fields
 		customNames[eventName], customCount = true, customCount + 1
 	end
 	return send(player, "funnel", "LogCustomEvent", eventName, value or 1, fieldsOf(fields))
+end
+
+-- Funnels --------------------------------------------------------------------------------------------------------------
+
+-- The first-time-user funnel follows the current player journey. Step numbers changed with the revised guide;
+-- dashboard history recorded against the former numbers must be interpreted separately.
+Analytics.Onboard = table.freeze({
+	Joined = 1,
+	DailyClaimed = 2,
+	FirstRoll = 3,
+	DeckReady = 4,
+	RunStarted = 5,
+	FirstSummon = 6,
+	FirstMerge = 7,
+	RunFinished = 8,
+})
+local ONBOARD_NAMES = {
+	"Joined",
+	"Daily Reward Claimed",
+	"First Roll",
+	"Five Dice Equipped",
+	"Run Started",
+	"First Summon",
+	"First Merge",
+	"Run Finished",
+}
+
+-- One onboarding step (Analytics.Onboard.X); only the first call per player and step goes out.
+function Analytics.Onboarding(player: any, step: number): boolean
+	local name = ONBOARD_NAMES[step]
+	if name == nil or not firstTime(player, "onboard" .. step) then
+		return false
+	end
+	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name)
+end
+
+-- Step numbers are stable within each version, including when the optional trait quest is unavailable.
+function Analytics.GuidebookStep(quests, id: string, traitId: string, traitsOpen: boolean): (string, number?)
+	local funnel = if traitsOpen then "GuidebookV3Traits" else "GuidebookV3"
+	local step = 0
+	for _, quest in quests do
+		if quest.Guide and (traitsOpen or quest.Id ~= traitId) then
+			step += 1
+			if quest.Id == id then return funnel, step end
+		elseif quest.GuideFinal and quest.Id == id then
+			return funnel, step + 1
+		end
+	end
+	return funnel, nil
+end
+
+-- A step of a named funnel (at most 9 besides onboarding), once per player and step; the session id is the user id, so a
+-- player is one pass through it. Used for the Guidebook: step = the guide step's index, in claim order.
+function Analytics.Funnel(player: any, funnel: string, step: number, stepName: string): boolean
+	if type(funnel) ~= "string" or type(step) ~= "number" or not firstTime(player, funnel .. step) then
+		return false
+	end
+	return send(player, "funnel", "LogFunnelStepEvent", funnel, tostring(player.UserId), step, stepName)
 end
 
 return Analytics

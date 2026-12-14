@@ -1,5 +1,5 @@
 -- The BagAction rule (docs/_archive/MVP.md "Remotes"): sell, use, lock and unlock Items (tablets included); equip and
--- unequip Cosmetics. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
+-- unequip Cosmetics and Weapons. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
 -- one Rewards.Apply bundle), so a rejection leaves the profile untouched. Prices and Use bundles come
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
 local Dice = require(script.Parent.Parent.Config.Dice)
@@ -22,7 +22,8 @@ function Bag.Shape(action: any, id: any, qty: any): boolean
 	elseif type(id) ~= "string" or #id > 16 or (id == "" and action ~= "Unequip") then
 		return false
 	end
-	return Validate.IsInt(qty, 1, Bag.MAX_QTY) and (qty == 1 or action == "Sell" or action == "Use" or action == "Tablet")
+	return Validate.IsInt(qty, 1, Bag.MAX_QTY)
+		and (qty == 1 or action == "Sell" or action == "Use" or action == "Tablet")
 end
 
 -- ("Items", config entry) for a stackable id, else nil.
@@ -100,10 +101,22 @@ local function tablet(profile, dieId: string, qty: number): (boolean, string?)
 	if refused then
 		return false, refused
 	end
-	return Rewards.Apply(profile, { Dice = { [dieId] = qty }, Items = { [tabletId] = -qty } })
+	local ok, code = Rewards.Apply(profile, { Dice = { [dieId] = qty }, Items = { [tabletId] = -qty } })
+	if ok then
+		profile.Stats.Tablets = math.min(Economy.MAX, profile.Stats.Tablets + qty)
+	end
+	return ok, code
 end
 
 local function equip(profile, id: string): (boolean, string?)
+	local weapon = Inventory.Weapons[id] -- weapons share Equip/Unequip; the Default one is always owned
+	if weapon then
+		if weapon.Default ~= true and profile.Weapons.Owned[id] ~= true then
+			return false, "NotOwned"
+		end
+		profile.Weapons.Equipped = id
+		return true, nil
+	end
 	local cosmetic = Inventory.Cosmetics[id]
 	if cosmetic == nil then
 		return false, "UnknownItem"
@@ -118,6 +131,12 @@ local function unequip(profile, id: string): (boolean, string?)
 	local equipped = profile.Cosmetics.Equipped
 	if id == "" then
 		table.clear(equipped)
+		return true, nil
+	end
+	if Inventory.Weapons[id] then
+		if profile.Weapons.Equipped == id then
+			profile.Weapons.Equipped = "" -- bare hands
+		end
 		return true, nil
 	end
 	local cosmetic = Inventory.Cosmetics[id]

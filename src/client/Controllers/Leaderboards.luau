@@ -2,10 +2,13 @@
 -- The server publishes the top 100 as JSON in ReplicatedStorage.Leaderboards.<DR|Wave> (Services/LeaderboardService).
 -- Each panel's BoardGui is moved to PlayerGui with the panel as Adornee so its list can be scrolled with the mouse/touch.
 
+local Chrome = require(script.Parent.Bag.Chrome)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PlayLogic = require(script.Parent.Play.PlayLogic)
+local RankSprites = require(script.Parent.RankSprites)
 local UiKit = require(script.Parent.UiKit)
 local make = UiKit.make
 
@@ -22,7 +25,7 @@ local FONT = Enum.Font.GothamBlack
 
 local BOARDS = {
 	DR = { Model = "Leaderboard_DR", Title = "TOP DICE RATING", Unit = "DR" },
-	Wave = { Model = "Leaderboard_Wave", Title = "TOP WAVES", Unit = "Wave" },
+	Wave = { Model = "Leaderboard_Wave", Title = "TOP WAVES", Unit = "Wave", Tabs = { { "Wave", "DICE KINGDOM" }, { "Wave2", "FROST PEAKS" } } },
 }
 
 local function text(props, parent)
@@ -61,7 +64,7 @@ local function draw(list: ScrollingFrame, config, rows)
 			Text = row.N,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.fromOffset(160, 14),
-			Size = UDim2.fromOffset(330, 56),
+			Size = UDim2.fromOffset(270, 56),
 		}, frame)
 		local score = `{row.V} {config.Unit}`
 		if row.M then
@@ -74,6 +77,16 @@ local function draw(list: ScrollingFrame, config, rows)
 			Position = UDim2.fromOffset(496, 14),
 			Size = UDim2.fromOffset(280, 56),
 		}, frame)
+		if config.Unit == "DR" then -- the rank shield sits right of the name
+			local name, tier = PlayLogic.rankAt(row.V)
+			make("ImageLabel", {
+				BackgroundTransparency = 1,
+				Image = RankSprites[name .. tier].Image,
+				ScaleType = Enum.ScaleType.Fit,
+				Position = UDim2.fromOffset(436, 10),
+				Size = UDim2.fromOffset(64, 64),
+			}, frame)
+		end
 	end
 	list.CanvasSize = UDim2.fromOffset(0, #rows * 84)
 end
@@ -91,28 +104,69 @@ local function setup(board: string, config)
 	gui.Active = true
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	make("Frame", { BackgroundColor3 = NAVY, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, gui)
+	local tabsH = if config.Tabs then 56 else 0 -- world tabs along the very top
 	text({
 		Text = config.Title,
 		TextColor3 = GOLD,
-		Position = UDim2.fromOffset(20, 14),
+		Position = UDim2.fromOffset(20, 14 + tabsH),
 		Size = UDim2.new(1, -40, 0, 70),
 	}, gui)
 	local list = make("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(12, 96),
-		Size = UDim2.new(1, -24, 1, -112),
+		Position = UDim2.fromOffset(12, 96 + tabsH),
+		Size = UDim2.new(1, -24, 1, -112 - tabsH),
 		ScrollBarThickness = 8,
 		ScrollBarImageColor3 = GOLD,
 	}, gui)
-	local value = ReplicatedStorage:WaitForChild("Leaderboards"):WaitForChild(board)
+	Chrome.scrollBar(list)
+	local folder = ReplicatedStorage:WaitForChild("Leaderboards")
+	local current = board -- the value shown; a tab switches it
 	local function show()
-		local ok, rows = pcall(HttpService.JSONDecode, HttpService, value.Value)
+		local value = folder:FindFirstChild(current)
+		local ok, rows = pcall(HttpService.JSONDecode, HttpService, if value then value.Value else "[]")
 		if ok then
 			draw(list, config, rows)
 		end
 	end
-	value.Changed:Connect(show)
+	local buttons = {}
+	local function paintTabs()
+		for id, b in buttons do
+			b.BackgroundColor3 = if id == current then GOLD else ROW
+			b.TextColor3 = if id == current then NAVY else WHITE
+		end
+	end
+	for i, tab in config.Tabs or {} do
+		local n = #config.Tabs
+		local b = make("TextButton", {
+			Text = tab[2],
+			Font = FONT,
+			TextScaled = true,
+			AutoButtonColor = false,
+			BorderSizePixel = 0,
+			Position = UDim2.new((i - 1) / n, if i == 1 then 12 else 6, 0, 10),
+			Size = UDim2.new(1 / n, if i == 1 or i == n then -18 else -12, 0, 44),
+		}, gui)
+		make("UICorner", { CornerRadius = UDim.new(0, 8) }, b)
+		make("UITextSizeConstraint", { MaxTextSize = 34 }, b)
+		b.Activated:Connect(function()
+			current = tab[1]
+			paintTabs()
+			show()
+		end)
+		buttons[tab[1]] = b
+	end
+	paintTabs()
+	for _, id in if config.Tabs then { "Wave", "Wave2" } else { board } do
+		task.spawn(function()
+			local value = folder:WaitForChild(id)
+			value.Changed:Connect(function()
+				if id == current then
+					show()
+				end
+			end)
+		end)
+	end
 	show()
 end
 

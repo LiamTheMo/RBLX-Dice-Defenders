@@ -34,7 +34,6 @@ function Results.new(parent: GuiObject, deps: { fly: ((groups: { any }, origin: 
 				return
 			end
 			task.delay(1, self._flight.finish) -- short single-flight; the server grants on the receipt and pushes Meta
-			NetClient.Report("ShopPrompted")
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, r.ProductId)
 		end,
 	})
@@ -101,7 +100,7 @@ function Results:Render(snap)
 		snap = self._pending -- later Lobby / Idle snapshots do not remove it
 	end
 	if type(snap) ~= "table" or snap.Phase ~= "Ended" then
-		self._dismissed, self._sig, self._v, self._hadLevel = false, nil, nil, false
+		self._dismissed, self._sig, self._v, self._hadLevel, self._hadTiles = false, nil, nil, false, false
 		if self._open then
 			self:_hide()
 		end
@@ -129,7 +128,9 @@ function Results:Render(snap)
 	local first = not self._open
 	local levelAppeared = v.Level ~= nil and not self._hadLevel -- Meta can land after the snapshot: animate the bar then
 	self._hadLevel = v.Level ~= nil
-	self._view:Render(v, first or levelAppeared)
+	local tilesAppeared = #v.Tiles > 0 and not self._hadTiles -- the reward cells can land after the first Ended snapshot: pop them in then
+	self._hadTiles = #v.Tiles > 0
+	self._view:Render(v, first or levelAppeared or tilesAppeared)
 	if first then
 		self._open = true
 		self._view:Show()

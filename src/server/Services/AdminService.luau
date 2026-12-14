@@ -1,16 +1,28 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Admin = require(script.Parent.Parent.Rules.Admin)
+local Gift = require(script.Parent.Parent.Rules.Gift)
 local MatchService = require(script.Parent.MatchService)
 local ProfileService = require(script.Parent.ProfileService)
 local VipService = require(script.Parent.VipService)
 
 local AdminService = {}
 local busy = false
+local TOPIC = "AdminBroadcast"
+local subscribed = false
 
 local function edit(action, userId, kind, id, quantity)
 	local player = Players:GetPlayerByUserId(userId)
+	if kind == "World" then
+		if not player then
+			return false, "NoLiveMatch"
+		end
+		MatchService.AdminWorld(player, tonumber(id) or 1)
+		return true
+	end
 	if kind == "MP" then
 		return MatchService.AdminMP(player, if action == "Give" then quantity else -quantity)
 	end
@@ -26,6 +38,13 @@ local function edit(action, userId, kind, id, quantity)
 	local ok, code = Admin.Apply(profile, action, kind, id, quantity)
 	if not ok then
 		return false, code
+	end
+	if action == "Give" then
+		local bundle = Gift.Shape(kind, id, quantity) and Gift.Bundle(kind, id, quantity)
+		local text = if bundle
+			then Gift.Describe(bundle)
+			else ("Gift: %d %s"):format(quantity, if id ~= "" then id else kind)
+		Net.Fire("Gifted", player, { Text = text })
 	end
 	if kind == "Passes" then
 		VipService.Changed:Fire(player) -- re-push the VIP discount and shop state
@@ -80,6 +99,48 @@ local function handle(player, action, userId, kind, id, quantity)
 	return ok, code
 end
 
+local function deliver(text: any)
+	if not Admin.AnnounceShape(text) then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		pcall(Net.Fire, "Broadcast", player, { Text = text })
+	end
+end
+
+-- Filtered once here (the sender's context), then every server shows the same line. Studio skips the filter.
+local function handleAnnounce(player, text)
+	if not Admin.IsAllowed(player.UserId) then
+		return false, "Forbidden"
+	end
+	text = string.match(text, "^%s*(.-)%s*$")
+	if #text == 0 then
+		return false, "BadText"
+	end
+	if not RunService:IsStudio() then
+		local ok, filtered = pcall(function()
+			return TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat)
+				:GetNonChatStringForBroadcastAsync()
+		end)
+		if not ok then
+			return false, "Unavailable"
+		end
+		text = filtered
+	end
+	if not Admin.AnnounceShape(text) then
+		return false, "BadText"
+	end
+	print(("[Admin] %d announce: %s"):format(player.UserId, text))
+	local published = subscribed
+		and pcall(function()
+			game:GetService("MessagingService"):PublishAsync(TOPIC, { Text = text })
+		end)
+	if not published then
+		deliver(text) -- Studio, or no subscription: this server only
+	end
+	return true
+end
+
 local function showButton(player)
 	if Admin.IsAllowed(player.UserId) then
 		player:SetAttribute("AdminPanelAllowed", true)
@@ -88,9 +149,27 @@ end
 
 function AdminService.Init()
 	Net.Handle("AdminAction", handle)
+	Net.Handle("AdminAnnounce", handleAnnounce)
 end
 
 function AdminService.Start()
+	if not RunService:IsStudio() then
+		task.spawn(function()
+			local delay = 2
+			while not subscribed do
+				subscribed = pcall(function()
+					game:GetService("MessagingService"):SubscribeAsync(TOPIC, function(message)
+						local data = message.Data
+						deliver(if type(data) == "table" then data.Text else nil)
+					end)
+				end)
+				if not subscribed then
+					task.wait(delay)
+					delay = math.min(delay * 2, 60)
+				end
+			end
+		end)
+	end
 	Players.PlayerAdded:Connect(showButton)
 	for _, player in Players:GetPlayers() do
 		showButton(player)
