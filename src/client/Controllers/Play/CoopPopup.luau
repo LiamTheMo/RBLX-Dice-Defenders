@@ -264,7 +264,7 @@ function CoopPopup.new(shell, deps)
 		local all = {}
 		local world = if deps.world then deps.world() else 1
 		for _, p in players:GetPlayers() do
-			if world ~= 2 or p == me or p:GetAttribute("World2Access") == true then -- a player who cannot play the chosen world is not listed
+			if world == nil or world < 2 or p == me or p:GetAttribute("World" .. world .. "Access") == true then -- a player who cannot play the chosen world is not listed
 				table.insert(all, { UserId = p.UserId, Name = p.DisplayName })
 			end
 		end

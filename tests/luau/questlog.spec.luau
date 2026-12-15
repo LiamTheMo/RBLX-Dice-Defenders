@@ -216,12 +216,12 @@ test("rewardsText: counters, catalogue names, amounts", function()
 			{ { Kind = "Gems", Amount = 30 }, { Kind = "Item", Id = "TabletRare", Amount = 1 } },
 			CATALOG
 		),
-		"30 Gems + Rare Tablet",
+		"30 Gems + Rare Shard",
 		"joined, item named from the catalogue"
 	)
 	expectEq(
 		QuestLogic.rewardsText({ { Kind = "Material", Id = "TabletCommon", Amount = 5 } }, CATALOG),
-		"Common Tablet x5",
+		"Common Shard x5",
 		"amount > 1"
 	)
 	expectEq(
@@ -318,7 +318,7 @@ local META_MASTERY = {
 test("masteryRows: names, die art by the Bag rule, milestones", function()
 	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
 	expectEq(ids(rows), "C01,M01,E01,C02", "meta order")
-	expectEq(rows[1].Name, "Pebble", "catalog name")
+	expectEq(rows[1].Name, "Mana Shard", "catalog name")
 	expectEq(rows[1].Level .. ":" .. rows[1].Xp .. "/" .. rows[1].XpGoal, "12:20/60", "level and xp")
 	expectEq(rows[1].Art, Sprites.Dice[Sprites.DieArt.C01], "DieArt die: its icon")
 	expectEq(rows[1].Tint, nil, "icon untinted")
@@ -331,7 +331,7 @@ test("masteryRows: names, die art by the Bag rule, milestones", function()
 	expectEq(states(rows[4]), "Claimable,Done,Claimable,Locked", "lv 15, only 10 claimed")
 	local m = rows[1].Milestones
 	expectEq(m[1].Lv .. "," .. m[2].Lv .. "," .. m[3].Lv .. "," .. m[4].Lv, "5,10,15,20", "levels from catalog")
-	expectEq(m[2].Name, "30 Gems + Common Tablet x3", "Lv10 label from its catalog lines")
+	expectEq(m[2].Name, "30 Gems + Common Shard x3", "Lv10 label from its catalog lines")
 	expectEq(m[3].Name, "50 Gems", "Lv15 label from its catalog line (no dice skin special case)")
 	expectEq(m[3].Icon, Sprites.Gem, "Lv15 icon: its first line, the HUD gem")
 end)
@@ -339,7 +339,7 @@ end)
 test("masteryRows: missing sides and malformed meta", function()
 	expectEq(#QuestLogic.masteryRows(CATALOG, nil), 0, "no meta")
 	local rows = QuestLogic.masteryRows(nil, { Mastery = { { Id = "C03", Level = 6 } } })
-	expectEq(rows[1].Name, "Hammer", "no catalog: Display name")
+	expectEq(rows[1].Name, "Gate Maul", "no catalog: Display name")
 	expectEq(#rows[1].Milestones, 0, "no catalog: no milestones")
 	expectEq(rows[1].Xp .. "/" .. rows[1].XpGoal, "0/0", "missing xp")
 	expectEq(
@@ -379,7 +379,7 @@ test("sortMastery: default, asc, name, stable", function()
 	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
 	expectEq(ids(QuestLogic.sortMastery(rows, nil)), "E01,C02,C01,M01", "level desc")
 	expectEq(ids(QuestLogic.sortMastery(rows, "LevelAsc")), "M01,C01,C02,E01", "asc")
-	expectEq(QuestLogic.sortMastery(rows, "Name")[1].Name, "Astral", "name")
+	expectEq(QuestLogic.sortMastery(rows, "Name")[1].Name, "Blaze Form", "name")
 	local ties = { { Id = "a", Level = 3 }, { Id = "b", Level = 3 }, { Id = "c", Level = 3 } }
 	expectEq(ids(QuestLogic.sortMastery(ties, "LevelDesc")), "a,b,c", "stable desc")
 	expectEq(ids(QuestLogic.sortMastery(ties, "LevelAsc")), "a,b,c", "stable asc")

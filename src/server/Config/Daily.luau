@@ -1,6 +1,6 @@
 -- Daily login calendar (docs/_archive/MVP.md, claim id "LOGIN"). Days[n] is paid on the
 -- n-th consecutive UTC day; a missed day or the day after Day 7 pays Day 1 again.
--- Rewards are Rules/Rewards bundles *tune*; `potions` adds seconds of Roll / Tablet Potion time (Rules/Claims).
+-- Rewards are Rules/Rewards bundles *tune*; `potions` adds seconds of Roll / Shard Potion time (Rules/Claims).
 -- `random` = { [rarity] = n }: dice of that rarity drawn at claim time (Rules/Claims), shown as a "random die" line.
 local function day(n: number, reward, potions, random)
 	return table.freeze({

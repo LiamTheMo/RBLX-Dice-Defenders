@@ -17,7 +17,7 @@ local DUST = { SMOKE, "#3D6A68", DARK }
 
 L01.schema = 2
 L01.id = "L01"
-L01.name = "Chrono"
+L01.name = "Time Seal"
 L01.palette = { hot = CYAN, mid = TEAL, cool = DEEP }
 
 -- One layer. o = extra fields (rate, lifetime, speed, spread, squash, rot, rot_speed, orient, anchor, text, neon).

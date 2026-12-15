@@ -183,7 +183,7 @@ end
 
 R05.schema = 2
 R05.id = "R05"
-R05.name = "Beacon"
+R05.name = "Lantern"
 R05.palette = { hot = HI, mid = GOLD, cool = AMBER }
 R05.beats = {
 	idle = {

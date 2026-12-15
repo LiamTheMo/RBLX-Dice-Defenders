@@ -177,7 +177,7 @@ end
 
 R07.schema = 2
 R07.id = "R07"
-R07.name = "Tithe"
+R07.name = "Loot Pouch"
 R07.palette = { hot = CREAM, mid = GOLD, cool = DEEP }
 
 -- Server kill record: Tt = extra MP paid, Ts = paying seat. nil = nothing to show (no payout, cheap kill, other seat).

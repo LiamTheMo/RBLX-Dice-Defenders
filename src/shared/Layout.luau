@@ -5,6 +5,8 @@
 -- client share this, so an enemy's position is a pure function of its path distance.
 -- Y is constant everywhere: the height a die centre and an enemy walk at above the map's pads and route.
 
+local Worlds = require(script.Parent.Worlds)
+
 local Layout = {}
 
 Layout.COLS = 5
@@ -159,10 +161,11 @@ Layout.PathLength = VIRTUAL_LENGTH
 Layout.CoopJunction = worlds[1].Coop.walked[2] * worlds[1].Coop.scale -- server balance: World 1 values
 Layout.CoopPathLength = VIRTUAL_LENGTH
 
--- The world whose routes Path/PositionAt use (client: set by BoardView per run). Default 1; only 2 selects World 2.
+-- The Layout world (1 or 2) whose routes Path/PositionAt use (client: set by BoardView per run). Worlds 3 and 4 play on the
+-- routes Worlds.Info[w].Map names (placeholders until their maps exist). Default 1.
 local activeWorld = 1
 function Layout.SetWorld(world: number?)
-	activeWorld = if world == 2 then 2 else 1
+	activeWorld = Worlds.LayoutOf(world)
 end
 function Layout.World(): number
 	return activeWorld

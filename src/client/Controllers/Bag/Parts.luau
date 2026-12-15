@@ -1714,13 +1714,26 @@ function Parts.Detail(parent)
 			divider.Size = UDim2.fromOffset(if lay.line then math.min(340, w) else math.floor(w * 0.9), divH)
 			y += divH + gap
 		end
+		local extraEff = extraH
 		if extraH > 0 then
-			at(extra, if ys then math.max(ys.Extra, ys.Desc + descH + MIN_GAP) else y, extraH)
+			-- Dice (fixed mockup rows): the stats block shrinks (>= 0.72) to end inside the window, below the description, and
+			-- sits at its mockup row or lifted to fit; other tabs flow at y at full size.
+			local fit = extra:FindFirstChild("FitScale") or make("UIScale", { Name = "FitScale" }, extra)
+			fit.Scale = 1
+			local top = y
+			if ys then
+				local topMin = ys.Desc + descH + MIN_GAP
+				local winH = parent.Size.Y.Offset - actionTop() - MIN_GAP
+				fit.Scale = math.clamp((winH - topMin) / extraH, 0.85, 1) -- 0.85: the stat rows keep their gaps; the rest scrolls
+				top = math.max(math.min(ys.Extra, winH - extraH * fit.Scale), topMin)
+				extraEff = extraH * fit.Scale
+			end
+			at(extra, top, extraH)
 			y += extraH
 		end
 		bottom = math.max(y, bottom)
 		if ys then
-			bottom = extra.Position.Y.Offset + extraH
+			bottom = extra.Position.Y.Offset + extraEff
 			scroll.Size = UDim2.new(1, 0, 1, -(actionTop() + MIN_GAP))
 			-- thin gray track in the gutter beside the content (inset 8 px top and bottom), clear of the rows and the action row
 			local winH = parent.Size.Y.Offset - actionTop() - MIN_GAP
@@ -1984,6 +1997,101 @@ function Parts.Detail(parent)
 		extraH = 21 + (math.ceil(n / 2) - 1) * pitch + ch
 	end
 
+	-- Pip-tier rows (PipAbilities.rows): chip (dice pips + "1-2") on the left in the COMBAT STATS card style, the tier text on
+	-- the right. A tier with no text is a dimmed row with a lock and the chip only. Returns the block height.
+	local function renderTiers(rows, w: number, c: boolean): number
+		local holder = descBox:FindFirstChild("Tiers")
+			or img(descBox, { Name = "Tiers", Size = UDim2.fromScale(1, 1) }, "Frame")
+		holder:ClearAllChildren()
+		local rw = if c then w else math.min(w, 356)
+		local chipW, pad, gap = if c then 56 else 64, 8, 6
+		local size = if c then 16 else 19
+		local textW = rw - chipW - 2 * pad - 4
+		local y = 0
+		for i, row in rows do
+			local lines = 1
+			if not row.Locked then
+				local wrapped = TextService:GetTextSize(row.Text, size, Enum.Font.Nunito, Vector2.new(textW, 1e5))
+				lines = math.max(1, math.ceil(wrapped.Y / (size * 1.2)))
+			end
+			local h = math.max(44, lines * math.floor(size * 1.2) + 14) -- >= 44 design px, as the other touch rows
+			local r = img(holder, {
+				Name = "Tier" .. i,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, y),
+				Size = UDim2.fromOffset(rw, h),
+			})
+			skinField(r, 10)
+			local dim = if row.Locked then 0.55 else 0
+			local chip = img(r, {
+				Name = "Chip",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, pad, 0.5, 0),
+				Size = UDim2.fromOffset(chipW, 38),
+			}, "Frame")
+			if row.Pips >= 7 then -- pip 7 is drawn as a gold star (GDD)
+				local star = Parts.text(chip, {
+					Name = "Star",
+					Text = "\u{2605}",
+					TextSize = 22,
+					TextColor3 = GOLD,
+					Position = UDim2.fromOffset(0, 0),
+					Size = UDim2.new(1, 0, 0, 22),
+				}, 2)
+				star.TextTransparency = dim
+			else
+				local dots = img(chip, {
+					Name = "Pips",
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.new(0.5, 0, 0, 6),
+					Size = UDim2.fromOffset(row.Pips * 8 + (row.Pips - 1) * 3, 8),
+				}, "Frame")
+				for d = 1, row.Pips do
+					local dot = img(dots, {
+						Name = "Pip" .. d,
+						Position = UDim2.fromOffset((d - 1) * 11, 0),
+						Size = UDim2.fromOffset(8, 8),
+					}, "Frame")
+					dot.BackgroundTransparency, dot.BackgroundColor3 = dim, WHITE
+					make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, dot)
+				end
+			end
+			local lbl = Parts.text(chip, {
+				Name = "Range",
+				Text = row.Label,
+				TextSize = 17,
+				TextColor3 = if row.Locked then SOFT else STAT_GREEN,
+				Position = UDim2.fromOffset(0, 20),
+				Size = UDim2.new(1, 0, 0, 18),
+			}, 2)
+			lbl.TextTransparency = dim
+			if row.Locked then
+				local lock = img(r, {
+					Name = "Lock",
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, chipW + 2 * pad, 0.5, 0),
+					Size = UDim2.fromOffset(20, 23),
+				})
+				Parts.image(lock, Shared.Padlock)
+				lock.ImageTransparency = 0.35
+			else
+				local t = Parts.text(r, {
+					Name = "Text",
+					Text = row.Text,
+					TextSize = size,
+					TextWrapped = true,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Position = UDim2.fromOffset(chipW + 2 * pad, 0),
+					Size = UDim2.fromOffset(textW, h),
+				}, 1)
+				t.FontFace = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Medium)
+				t.TextTruncate = Enum.TextTruncate.None
+			end
+			y += h + gap
+		end
+		return y - gap
+	end
+
 	-- Materials: [-] [x1] [+] [MAX] (ink 61x53 / 141x45 / 60x53 / 99x53); Items: inline "Use Quantity:" row
 	-- (43x42 buttons, borderless value, MAX 68x42). Both centred on the panel.
 	local function renderStepperFull(model)
@@ -2218,7 +2326,8 @@ function Parts.Detail(parent)
 		local text = math.min(
 			Parts.fitSize("UNEQUIP", narrow - 22, 34, 12),
 			Parts.fitSize("LOCK", narrow - 22 - inset, 34, 12),
-			Parts.fitSize("UPGRADE", narrow - 22, 34, 12)
+			Parts.fitSize("UPGRADE", narrow - 22, 34, 12),
+			if n >= 3 then Parts.fitSize("\u{2605} EVOLVE", narrow - 22, 34, 12) else 34
 		)
 		for _, btn in actions:GetChildren() do
 			if btn:IsA("ImageButton") then
@@ -2437,13 +2546,24 @@ function Parts.Detail(parent)
 		end
 		renderSubline(model.Subline)
 		-- description: boxed (QtyField) on materials, bare text elsewhere; as many lines as it needs
-		local text = model.Description or ""
+		local tiers = model.Tiers
+		local text = if tiers then "" else model.Description or ""
 		local dsize = if c then 17 else (model.DescSize or 21)
 		local lineH = if c then 20 else math.floor(dsize * 1.15)
 		desc.TextSize = dsize
 		desc.Text = text
-		descBox.Visible = text ~= ""
+		descBox.Visible = text ~= "" or tiers ~= nil
+		desc.Visible = tiers == nil
+		local holder = descBox:FindFirstChild("Tiers")
+		if holder then
+			holder:ClearAllChildren()
+		end
 		descH = 0
+		if tiers then -- pip tiers: transparent box, the rows carry their own cards
+			descBox.BackgroundTransparency = 1
+			descStroke.Enabled = false
+			descH = renderTiers(tiers, w, c)
+		end
 		if text ~= "" then
 			-- as many lines as the wrapped text needs (the panel scrolls, so a long description just extends down)
 			local wrapped =

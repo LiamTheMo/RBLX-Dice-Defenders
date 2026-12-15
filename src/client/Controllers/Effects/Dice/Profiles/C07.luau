@@ -149,7 +149,7 @@ end
 
 C07.schema = 2
 C07.id = "C07"
-C07.name = "Spark"
+C07.name = "Bolt Form"
 C07.palette = { hot = FLASH, mid = ARC, cool = EDGE }
 C07.beats = {
 	idle = {

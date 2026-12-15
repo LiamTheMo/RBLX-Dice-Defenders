@@ -187,8 +187,11 @@ local STUDY = {
 	},
 	M01 = { -- emitter-first (W-155/W-195): star = Star4, glows = SoftGlow, rings = flat RingThin emitters, rays / sweep = Streak; crit = ability[1], sweep = [2], singularity start / loop / end = [3..5]; hit variants carry _heavy / _boss
 		ids = "idle_orbit idle_motes idle_glint idle_light fire_gather fire_flare fire_light flight_star flight_glow flight_streak flight_streak_head flight_motes flight_light hit_flash hit_star hit_ghost hit_glow hit_motes hit_smoke hit_ring hit_light hit_nudge crit_star crit_glow crit_rays crit_flash crit_label crit_light crit_tint crit_nudge sweep_star sweep_trail sweep_light sing_aura sing_crown sing_badge ma_dust ma_sparks ma_flare mb_motes mb_ground_ring mb_light mc_pillar mc_tint md_stars_in md_flash md_echo_ring md_fade_motes star_pop motes pillar sparkle summon_base_ring",
-		extra = "idle_glow fire_glow fire_star sweep_glow sing_rim sing_aura_loop sing_crown_loop sing_aura_end sing_crown_end sum_glow hit_flash_heavy hit_star_heavy hit_ghost_heavy hit_glow_heavy hit_ring_heavy hit_smoke_heavy hit_flash_boss hit_star_boss hit_ghost_boss hit_glow_boss hit_ring_boss hit_smoke_boss sing_pulse_star sing_pulse_ring sing_pulse_flash sing_5x sing_5x_start",
+		extra = "orb_red orb_blue trail_red trail_blue idle_glow fire_glow fire_star sweep_glow sing_rim sing_aura_loop sing_crown_loop sing_aura_end sing_crown_end sum_glow hit_flash_heavy hit_star_heavy hit_ghost_heavy hit_glow_heavy hit_ring_heavy hit_smoke_heavy hit_flash_boss hit_star_boss hit_ghost_boss hit_glow_boss hit_ring_boss hit_smoke_boss sing_pulse_star sing_pulse_ring sing_pulse_flash sing_5x sing_5x_start",
 		dropped = {
+			idle_orbit = "revamp pilot: the red / blue orbs (orb_red, orb_blue) replace the idle ring",
+			idle_motes = "revamp pilot: orbs + trails replace the idle motes",
+			idle_glint = "revamp pilot: orbs replace the top-face glint",
 			crit_light = "point light dropped: 6-layer Mythic cap, crit_label takes the slot",
 			hit_light = "heavy / boss point light dropped: 6-layer Mythic cap",
 			hit_nudge = "heavy / boss screen nudge dropped: 6-layer Mythic cap",
@@ -939,3 +942,51 @@ test(
 		end
 	end
 )
+
+-- M01 revamp pilot: red + blue energy orbs orbit the die (baked clip, FxAnimPlayer), trails on Full only, static on reduced motion.
+local Quality = require(Effects.Dice.Quality)
+local FxAnimLogic = require(Effects.Dice.FxAnimLogic)
+
+test("M01 idle: looping orbit clip, two orbs half a turn apart, validates", function()
+	local clip = require(Effects.Dice.ClipData.M01)["M01_idle"]
+	expectEq(FxAnimLogic.validate(clip), nil)
+	expectEq(clip.Loop, true)
+	local red, blue = FxAnimLogic.sample(clip, "orb_red", 0), FxAnimLogic.sample(clip, "orb_blue", 0)
+	expect(math.abs(red.px - blue.px) > 6, "orbs start on opposite sides")
+	local first, wrap =
+		FxAnimLogic.sample(clip, "orb_red", 0), FxAnimLogic.sample(clip, "orb_red", FxAnimLogic.duration(clip))
+	expectNear(first.px, wrap.px, 1e-6, "loop closes on itself")
+	expectNear(first.pz, wrap.pz, 1e-6, "loop closes on itself (z)")
+end)
+
+test("M01 idle: Full = orbs + trails + halos, Low = orbs only (lite halo), reduced = orbs only, no trail", function()
+	local idle = require(Effects.Dice.Profiles.M01).beats.idle
+	local full = Logic.clipTracks(idle, "Full", false)
+	expectEq(full.orb_red.mesh, "Fx_Orb")
+	expect(full.orb_red.trail ~= nil and full.orb_blue.trail ~= nil, "trails on Full")
+	expect(full.orb_red.halo ~= nil and full.orb_red.halo.lite == false, "full halo")
+	local low = Logic.clipTracks(idle, "Low", false)
+	expect(low.orb_red ~= nil and low.orb_blue ~= nil, "Low keeps both orbs")
+	expect(low.orb_red.trail == nil and low.orb_red.halo.lite == true, "Low: no trail, lite halo")
+	local reduced = Logic.clipTracks(idle, "Reduced", true)
+	expect(reduced.orb_red.trail == nil and reduced.orb_blue.trail == nil, "reduced motion: no trails")
+	expect(reduced.orb_red.halo.lite == true, "reduced motion: lite halo")
+	local phase = Logic.toPhase(idle, "Full", false)
+	for id, l in phase.layers do
+		expect(l.kind ~= "mesh" and l.kind ~= "trail", id .. " clip layers stay out of the Loop phase")
+	end
+end)
+
+test("M01 idle: beat caps (layers, live particles) hold on every tier", function()
+	local idle = require(Effects.Dice.Profiles.M01).beats.idle
+	for _, q in Quality.TIERS do
+		local e = Logic.estimate(idle, q :: any)
+		expect(e.layers <= 6 and e.live <= 150, q .. " layers " .. e.layers .. " live " .. e.live)
+	end
+end)
+
+test("pointOf: lookAt accepts parts and bare Vector3 points (crit sweep passed Vector3)", function()
+	local v = Vector3.new(1, 2, 3)
+	expect(Logic.pointOf(v) == v, "Vector3 passes through")
+	expect(Logic.pointOf({ Position = v }) == v, "part reads Position")
+end)

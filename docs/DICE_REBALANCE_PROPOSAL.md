@@ -1,8 +1,12 @@
 # Dice rebalance proposal (wave 20 / 30 / 40 and beyond)
 
-Status: **applied** to the 19 existing dice (stats, abilities, `Rules/Abilities.luau`, specs, `BossPerRound` 40000). The final numbers are in `docs/DICE_CATALOG.md`; where they differ from the tables below, the catalog wins (Rare and Legendary-and-up were retuned after the abilities went in, for the wave 80 Legendary target). The five new dice (Tether, Mint, Nexus, Prism, Vault) are **not built**: they need art and fresh ids. Numbers marked **sim** were run through `tools/balance_sim.py` on a scratch copy with the proposed `Dice.luau`; numbers marked **est** are estimates because the simulator does not model status effects or abilities.
+Status key used below: **Implemented** (matches code), **Partly** (built, but ids, numbers or rules differ), **Not implemented**, **Historical** (analysis or estimate, no code claim). Evidence is the file named in each line. Verified against the code on branch v0.06.
+
+Overall status: **Partly implemented, numbers superseded.** The abilities and the status system were built (`src/server/Rules/Abilities.luau`, `src/server/Rules/NewDice/`, `Config/Dice.luau`), but the stats in the tables below were later retuned (Common bases are half of the section 2 values, Rare to Mythic differ by other amounts; for example Pebble 150 not 300, Frost 620 not 750, Chrono 22500 not 27500) and the new dice were released under different ids with different numbers. `docs/DICE_CATALOG.md` and `Config/Dice.luau` are the authority; read this file as design history. Numbers marked **sim** were run through the old balance simulator (no longer in the repo as `tools/balance_sim.py`; `tools/sim/` holds its successors); numbers marked **est** are estimates.
 
 ## 1. What the numbers say
+
+Status: **Historical** (analysis of the old HP curve, no code claim; the HP model itself is `Config/CoopWaves.luau`, see WAVE_SCALING.md).
 
 **The current dice cannot survive the current HP curve.** Running `tools/balance_sim.py` on the unchanged repo, the starter Commons lose at wave 3 (target in the docs: about wave 15). `CoopWaves` follows the Random Dice HP model (wave 20 = 347k total HP, wave 40 = 1.5M, wave 80 = 22M), while dice sit at about 15 damage per pip-second. Dice damage must rise about 20x just to reach the old targets.
 
@@ -25,6 +29,8 @@ How the DPS requirement was derived (solo, same HP and path model as Co-op):
 Per-pip DPS rises about 3x per 10 waves. That is why one rarity step has to be a 3x to 3.5x jump in per-pip DPS, and why no stat-only deck can reach wave 80.
 
 ## 2. New dice stats (rarity targets, sim-verified)
+
+Status: **Partly implemented, superseded.** The 19 original dice were restated (`Config/Dice.luau`), but with different bases, e.g. C01 150 (here 300), C02 85 (170), R01 620 (1000), R03 185 x 3 (310 x 3), E01 3950 (4200), L01 22500 (7650), M01 20000 (10000), S01 37500 (11250). The "new" dice of this table exist under other ids: Tether E04 as **E12** (2900), Mint E05 as **E13** (2900), Nexus L03 as **L09** (17000), Prism L04 as **L10** (16000), Vault L05 as **L11** (16000); the ids L03-L05 now belong to Meridian, Pillar and Mosaic. Dragon is named **Wyvern** (S01). Power Up (+10% per tier) is unchanged (`Balance.PowerUp`). Evidence: `Config/Dice.luau`.
 
 Rule used for abilities: **no crit chance, no damage increase, no attack-speed buff** on any new ability. Two existing exceptions are kept as they are: Astral's Singularity (the owner likes it) and Beacon's attack-speed aura. Power Up (+10% per tier) is unchanged.
 
@@ -77,6 +83,14 @@ Early waves become very easy: at wave 1 a Common board does about 1500 DPS again
 
 ## 3. Abilities
 
+Status per die (evidence `Config/Dice.luau`, `Config/DiceClasses.luau`, `Rules/Abilities.luau`, `Rules/NewDice/*`):
+
+- Pebble, Hammer, Chill: **Implemented**. Needle: **Partly** (every 6th hit, flat 75, not 150). Twinshot: **Implemented** (second shot at another enemy with a class-based chance, 50% at class 1). Longshot Sniper: **Implemented** (`targeting = "Strongest"`). Spark: **Partly** (every 4th attack chains to 1 more enemy for 60%; the +95 flat version was not built).
+- Frost, Volley, Beacon: **Implemented**. Arc: **Partly** (built as a 90% / 40% / 20% cascade on every hit, not the every-4th chain; it grows with class). Venom: **Partly** (75/s, not 90/s).
+- Emberstorm: **Partly** (375/s burn, otherwise as written). Gravity: **Implemented**. Mirror: **Not implemented** as written (code copies the highest pip count on the board, `Abilities.Copy`, not an adjacent die's ability). Tether (E12): **Partly** (marks 3 enemies on its attack, shares 30%; no 6 s timer or 5 s duration in config; direct hits only). Mint (E13): **Partly** (10 MP every 10 s, max 3 Mints; not 20 s / one kill's MP).
+- Chrono, Forge: **Implemented**. Nexus (L09): **Partly** (15% share, a web lapses 5 s after the last shot, no 9 s timer, enemies in at most 2 webs; not full-value sharing). Prism (L10): **Implemented** (every 12 s; it skips neighbours that are Prism or Doomsday). Vault (L11): **Partly** (5% dividend on MP earned in 2 s windows plus 15% cheaper Power Ups; no wave-start interest or +250 cap).
+- Astral: **Partly** (the Singularity is 10x damage and 2x attack speed with a 10% 20x crit, not 5x / 10x). Wyvern: **Partly** (pierce 5, Wyrmfire every 10 s for 5 s at 2% max HP per second, bosses 1%; not 3 / 12 s / 6 s / 0.4%).
+
 Trigger types are in brackets. Every proc has an internal cooldown, and a proc cannot trigger another proc.
 
 ### Common (keep the existing perks; scaled only)
@@ -125,6 +139,8 @@ Trigger types are in brackets. Every proc has an internal cooldown, and a proc c
 
 ## 4. Strategies and how far they reach
 
+Status: **Historical estimates** (**est**), not verified against current code. Reach numbers predate the later stat retunes and the Legendary and Mythic additions; no test pins them. The guardrails list below is partly built: slow caps 60% / 50% bosses, bosses never freeze or rewind, at most `maxRewinds` rewinds per enemy, procs never trigger procs are **Implemented** (`Rules/Abilities.luau`); percent-of-HP hits on bosses are reduced per die (Reaper a quarter, Sunder and Doomsday bossPct 0.5% / 2.5%) rather than by one global rule; the freeze "third of duration then 10 s immunity" rule is **Not implemented** (bosses are simply immune); a generic "every proc has an internal cooldown" is **Not implemented** as a rule.
+
 The stat-only wall for Legendary decks is wave 48 to 58 (sim). Past that, the binding waves are bosses, which take no AoE help, so every strategy must do one of three things: stretch time on the boss, raise pip-units on the board, or sustain damage that does not scale with attack speed (burn, poison, %HP).
 
 | Strategy | Core dice | What it multiplies | Est. reach |
@@ -148,6 +164,8 @@ Reading the estimates: wave 70 needs about 3x the DPS of the stat-only wall (wav
 
 ## 5. PvP (Duel) and Co-op
 
+Status: **Not implemented as proposed.** `Balance.Duel.BossPerRound` is **20000** in code (not 40000), and Duel HP is instead multiplied by the two decks' mean power (`Formulas.DuelPower`, `PowerRef` 150, boss `power^0.75`, mobs `2.5 x power`). The analytic table below is **Historical**. Current Duel rules: [DICE_RATING.md](DICE_RATING.md) section 1. The Co-op paragraph is an **est** with no code claim.
+
 **Co-op.** Same HP model and curve, so the Solo table applies. Both lanes receive the wave, but dice DPS and MP income are shared in both directions (every kill pays both players), so two players should land close to the Solo result, a few waves higher from the doubled MP income. The simulator only runs one player, so this is **est**.
 
 **Duel.** Mobs use the same HP model with the death-wave multiplier (+8% HP and +3% speed per wave from wave 7). The boss is `25000 x wave` HP, a linear term the mobs soon overtake. Analytic model (not simulated: the sim has no Duel mode):
@@ -161,6 +179,8 @@ With 25000 a Common mirror match would run to about wave 18, roughly 12 minutes,
 
 ## 6. What was applied, and the final sim (6 seeds, abilities live)
 
+Status: **Historical, superseded.** The "final bases" below no longer match `Config/Dice.luau` (Frost 620, Arc 620, Volley 185 x 3, Venom 560, Beacon 710, Chrono 22500, Forge 25500, Astral 20000, Wyvern 37500). The sim results were not re-run against the current config in this pass.
+
 | Deck | Eager (new player) | Full (careful) |
 |---|---:|---:|
 | Starter Commons | 19 | 24 |
@@ -172,6 +192,8 @@ With 25000 a Common mirror match would run to about wave 18, roughly 12 minutes,
 Final bases: Frost 750, Arc 750, Volley 225 x 3, Venom 675, Beacon 855; Chrono 27500, Forge 31200, Astral 34900, Dragon 40500 (Rarity lines are about 800 / 23000 / 28000 / 32400 per pip). Rare stat had to drop about 25% from the table above because Frost, Arc and Venom abilities are worth about a third of the deck in the sim.
 
 ## 7. Original apply checklist
+
+Status: 1 **Partly** (stats replaced, new dice added as E12, E13, L09, L10, L11 with display, models and roll pool; E04, E05, L03-L05 ids not used). 2 **Implemented** (slow, freeze, burn, poison, mark, link, timers and merge hooks in `Rules/Abilities.luau` and `Rules/NewDice/`). 3 **Not implemented as proposed** (`BossPerRound` is 20000). 4 **Partly** (the catalog is current; many specs exist in `tests/luau`, e.g. `epicdice.spec.luau`, `legendarydice.spec.luau`, `raredice.spec.luau`). 5 Open (the script `tools/balance_sim.py` is gone).
 
 1. Replace `Dice.Types` stats in `src/server/Config/Dice.luau` (the table in section 2). Add `E04`, `E05`, `L03`, `L04`, `L05` and the matching display, model and roll-pool entries.
 2. Implement abilities (status system: slow, freeze, burn, poison, mark, link; timers; on-merge hooks). Only the existing perks are built today.

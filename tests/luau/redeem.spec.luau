@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 4, "BETA, RELEASE, the stand-in TRAITS code and the Rewards NPC gift")
+	expectEq(#Codes.List, 5, "BETA, RELEASE, the stand-in TRAITS code, FROST and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -201,7 +201,7 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	expect(table.isfrozen(Codes.List) and table.isfrozen(Codes.ByCode), "catalog frozen")
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
-	for _, id in { "beta", "community" } do
+	for _, id in { "beta", "release", "traits", "frost", "community" } do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
 end)
@@ -211,13 +211,21 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 	for path, source in __sources do
 		if string.sub(path, 1, 18) == "ReplicatedStorage/" or string.sub(path, 1, 14) == "StarterPlayer/" then
 			scanned += 1
-			expect(not string.find(source, "BETA", 1, true), path .. " contains BETA")
+			-- UpdateLogData holds public display copies of the codes (its header says so); FROST and BETA also appear
+			-- there and in PlayLogic / Leaderboards as the world and version names, which are not codes.
+			local display = string.find(path, "UpdateLog/UpdateLogData", 1, true) ~= nil
+			expect(display or not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do
 				-- RELEASE is the public Guidebook code: the walkthrough types it into the Codes box for the player
 				local guideCode = entry.Code == "RELEASE"
 					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
-				expect(guideCode or not string.find(source, entry.Code, 1, true), path .. " contains " .. entry.Code)
+				local worldName = entry.Code == "FROST"
+					and (string.find(path, "Play/PlayLogic", 1, true) ~= nil or string.find(path, "Controllers/Leaderboards", 1, true) ~= nil)
+				expect(
+					display or guideCode or worldName or not string.find(source, entry.Code, 1, true),
+					path .. " contains " .. entry.Code
+				)
 			end
 		end
 	end

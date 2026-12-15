@@ -45,7 +45,10 @@ function LeaderboardService.DR(player: Player, dr: number)
 end
 
 function LeaderboardService.Wave(player: Player, wave: number, mode: string?, world: number?)
-	local store = if world == 2 then stores.Wave2 else stores.Wave -- Frost Peaks has its own board
+	if world ~= nil and world >= 3 then
+		return -- worlds 3 and 4 have no board yet
+	end
+	local store = if world == 2 then stores.Wave2 else stores.Wave -- Moonlit Mountain has its own board
 	if store == nil then
 		return
 	end

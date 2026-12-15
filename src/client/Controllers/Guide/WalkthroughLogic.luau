@@ -51,10 +51,10 @@ local STEPS = {
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press EQUIP.", Target = "Equip" },
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Tap an equipped die to replace it.", Target = "GuideSwapGrid" },
 	},
-	G5 = { -- Use a Tablet (the lobby's Items button opens the Bag on its Items tab)
-		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a tablet.", Target = "GuideTablet" },
+	G5 = { -- Use a Shard (the lobby's Items button opens the Bag on its Items tab)
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a shard.", Target = "GuideTablet" },
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE.", Target = "Use" },
-		-- the tablet popup: the dice area is outlined, then (once a die is picked) CONFIRM (Walkthrough switches the target)
+		-- the shard popup: the dice area is outlined, then (once a die is picked) CONFIRM (Walkthrough switches the target)
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Pick a die to copy.", Target = "GuideTabletPick" },
 	},
 	G6 = { -- Upgrade a Die (the lobby's Dice button opens the Bag on its Dice tab)

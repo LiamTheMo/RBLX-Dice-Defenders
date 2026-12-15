@@ -230,8 +230,14 @@ local function playClip(beat: DiceVfxLogic.Beat, q: Quality.Tier, reduced: boole
 	end
 	local specs, anchor = {}, "die"
 	for name, t in tracks do
-		specs[name] =
-			{ mesh = t.mesh, size = Vector3.new(t.size[1], t.size[2], t.size[3]), color = t.color, neon = t.neon }
+		specs[name] = {
+			mesh = t.mesh,
+			size = Vector3.new(t.size[1], t.size[2], t.size[3]),
+			color = t.color,
+			neon = t.neon,
+			trail = t.trail, -- clipTracks already drops trails under reduced motion and thins halos on Low
+			halo = t.halo,
+		}
 		anchor = t.anchor
 	end
 	local speed = if flightS then LayerFxLogic.clipSpeed(clip, flightS) else 1
@@ -251,6 +257,7 @@ local function playClip(beat: DiceVfxLogic.Beat, q: Quality.Tier, reduced: boole
 		speed = speed,
 		dieScale = (ctx.dieSize or Layers.EDGE) / Layers.EDGE,
 		parent = ctx.parent,
+		paused = reduced and beat.loop == true, -- reduced motion: an ambient loop (orbiting orbs) holds its first pose
 	})
 	if handle and (ctx.ageMs or 0) > 0 then
 		handle.Seek(ctx.ageMs / 1000 * speed) -- a late start catches up (server-stamped hit time)

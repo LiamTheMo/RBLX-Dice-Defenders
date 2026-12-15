@@ -4,6 +4,7 @@
 -- Ids key saved flags ("W<world>S<stage>"): never reuse. All numbers are *tune* placeholders.
 local Balance = require(script.Parent.Balance)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
+local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 
 local Stages = {}
 
@@ -11,18 +12,20 @@ Stages.Count = 6 -- the client mirrors this as PlayLogic.STAGE_COUNT
 Stages.ClearWaves = table.freeze({ 10, 15, 20, 25, 25, 25 }) -- the wave that clears each stage (*tune*)
 Stages.RepeatMul = 0.75 -- *tune*: a repeat clear pays this share of an Infinite run of the same length
 Stages.FirstMul = 3 -- *tune*: first-clear reward = this x the repeat reward
-Stages.HpMul = table.freeze({ 1, 1.5, 2, 3, 4, 5 }) -- *tune*: starting enemy HP per stage (Frost Peaks multiplies it again by Balance.World2.HpMul)
+Stages.HpMul = table.freeze({ 1, 1.5, 2, 3, 4, 5 }) -- *tune*: starting enemy HP per stage (worlds 2-4 multiply it again by Balance.World2.HpMul)
 Stages.InfiniteHpMul = Stages.HpMul[#Stages.HpMul] -- Infinite mode is as hard as the last stage
 Stages.FirstTraitCrystals = 3 -- every first clear also pays this many Trait Crystals (flat, not scaled by the world)
 
 -- One material per stage per world (Inventory.Items, Kind "Material"): the evolving system spends them.
 Stages.Material = table.freeze({
-	table.freeze({ "DkMat1", "DkMat2", "DkMat3", "DkMat4", "DkMat5" }), -- World 1: Dice Kingdom
-	table.freeze({ "FpMat1", "FpMat2", "FpMat3", "FpMat4", "FpMat5" }), -- World 2: Frost Peaks
+	table.freeze({ "DkMat1", "DkMat2", "DkMat3", "DkMat4", "DkMat5" }), -- World 1: Rift Dungeon (ids kept from Dice Kingdom)
+	table.freeze({ "FpMat1", "FpMat2", "FpMat3", "FpMat4", "FpMat5" }), -- World 2: Moonlit Mountain (ids kept from Frost Peaks)
+	table.freeze({ "W3Mat1", "W3Mat2", "W3Mat3", "W3Mat4", "W3Mat5" }), -- World 3: Spiral Town
+	table.freeze({ "W4Mat1", "W4Mat2", "W4Mat3", "W4Mat4", "W4Mat5" }), -- World 4: Cursed City (event)
 })
 
 function Stages.Valid(world: any, stage: any): boolean
-	return (world == 1 or world == 2)
+	return Worlds.Valid(world)
 		and type(stage) == "number"
 		and stage % 1 == 0
 		and stage >= 1
@@ -48,7 +51,7 @@ function Stages.Reward(world: number, stage: number, first: boolean, mul: number
 	local m = mul or 1
 	-- a repeat clear pays RepeatMul of what an Infinite run of the same length pays; the first clear pays FirstMul times that
 	local waves = Stages.ClearWaves[stage]
-	local hp = Stages.HpMul[stage] * (if world == 2 then Balance.World2.HpMul else 1)
+	local hp = Stages.HpMul[stage] * (if Worlds.Hard(world) then Balance.World2.HpMul else 1)
 	local k = Stages.RepeatMul * math.sqrt(hp) * (if first then Stages.FirstMul else 1) -- harder stages pay more, gently
 	local gold, gems, xp = Formulas.RewardGold(waves) * k, Formulas.RewardGems(waves) * k, Formulas.RewardXp(waves) * k
 	return {

@@ -170,7 +170,7 @@ end
 
 C08.schema = 2
 C08.id = "C08"
-C08.name = "Anvil"
+C08.name = "Lucky Shoe"
 C08.palette = { hot = FLASH, mid = ORANGE, cool = STONE }
 C08.beats = {
 	idle = {

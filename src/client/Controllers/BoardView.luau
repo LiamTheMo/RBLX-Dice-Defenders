@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Display = require(ReplicatedStorage.Shared.Display)
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local NetClient = require(script.Parent.NetClient)
 local DiceVisuals = require(script.Parent.Dice.Visuals)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
@@ -409,7 +410,7 @@ local function render(snapshot)
 	local previous = board
 	playing = snapshot.Phase == "Playing"
 	local nextArena = Layout.ArenaOf(snapshot.Mode or snapshot.PlayerCount)
-	local nextWorld = if snapshot.World == 2 then 2 else 1
+	local nextWorld = Worlds.LayoutOf(snapshot.World) -- the map / routes world (1 or 2); worlds 3-4 borrow one until their maps exist
 	Layout.SetWorld(if playing then nextWorld else 1) -- routes follow the run's world; back to 1 when the run ends
 	if playing and ((snapshot.Seat or 1) ~= seat or nextArena ~= arenaKey or nextWorld ~= worldId) then
 		seat, arenaKey, worldId = snapshot.Seat or 1, nextArena, nextWorld

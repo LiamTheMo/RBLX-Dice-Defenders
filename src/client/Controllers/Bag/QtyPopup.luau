@@ -1,4 +1,4 @@
--- Quantity popup for Items: opened by SELL or USE, and by USE on a tablet (then with a die of the tablet's rarity to
+-- Quantity popup for Items: opened by SELL or USE, and by USE on a shard (then with a die of the shard's rarity to
 -- copy; shown with the Bag's own Dice-tab cells). Pure view: it reports the pick through OnConfirm; the Bag sends BagAction.
 -- QtyPopup.new(parent, z) -> popup :Open({ Title, Max, Confirm, Rarity?, Dice?, Empty? }) :OnConfirm(cb(qty, dieId?)) :Hide() :IsOpen()
 -- Dice = { {Id, Name, Icon?, Tint?, Level?} }. parent is the Bag window (design px); the popup dims everything under it and a
@@ -16,7 +16,7 @@ local make = UiKit.make
 local PANEL_W, SIDE, GAP, GRID_PAD = 480, 22, 10, 10
 local STEP_W = 272 -- [-] 56, x n 64, [+] 56, MAX 72, 8 px gaps
 local YELLOW = Color3.fromRGB(255, 214, 40)
--- The tablet's "Select Dice" uses the Trait Reroll picker's square die cells and shine, in the Items menu's colours.
+-- The shard's "Select Dice" uses the Trait Reroll picker's square die cells and shine, in the Items menu's colours.
 local DICE_PANEL_W = 700
 local CELL, CGAP = 92, 14
 
@@ -162,7 +162,7 @@ function QtyPopup.new(parent: GuiObject, z: number)
 	end)
 	self._close, self._hit = close, hit
 
-	-- Dice (tablets only): hint, then the Bag's own framed grid of cells (same cards, glow, selection rim, styled scrollbar).
+	-- Dice (shards only): hint, then the Bag's own framed grid of cells (same cards, glow, selection rim, styled scrollbar).
 	self._hint = Parts.text(body, { Name = "Hint", Text = "Pick the die to copy", TextSize = 18, TextColor3 = Color3.fromRGB(175, 175, 185) }, 2)
 	self._frame = Chrome.panel(body, { Name = "GridFrame", ZIndex = z + 4, Visible = false })
 	self._frame:SetAttribute("GuideTarget", "GuideTabletPick") -- the Guidebook outlines the dice area
@@ -374,7 +374,7 @@ function QtyPopup:_layout(nDice: number)
 	self._scaleObj.Scale = math.min(s0, (parent.Size.Y.Offset - 24) / (y + bot)) -- never taller than the Bag window
 end
 
--- opts: { Title, Max, Confirm, Rarity? (rarity of the die cells), Dice = { {Id, Name, Icon?, Tint?, Level?} }? (tablets: pick one), Empty? }
+-- opts: { Title, Max, Confirm, Rarity? (rarity of the die cells), Dice = { {Id, Name, Icon?, Tint?, Level?} }? (shards: pick one), Empty? }
 function QtyPopup:Open(opts)
 	self._open = true
 	self._cap = math.max(1, opts.Max or 1)

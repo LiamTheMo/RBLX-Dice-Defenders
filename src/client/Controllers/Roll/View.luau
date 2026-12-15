@@ -109,7 +109,7 @@ local function compute(W: number, H: number, rows: number) -- rows: offer bars u
 	L.btnW = math.min(math.max(L.btnH * 3.48, 235 * w), (W - 2 * L.gap) / 3)
 	L.btnGap = round(11 * f)
 	-- the panel never gets shorter than six rows of the 14 real px text under the heading: below that the stack scrolls
-	local panelMin = round(61 * f) + 6 * (L.tmin + 4) + 5 * round(2 * f) + round(12 * f)
+	local panelMin = round(61 * f) + 6 * (L.tmin + 2) + 5 * round(2 * f) + round(12 * f)
 	local stacked = W * K < 380 -- only a very narrow window stacks the two panels; phones keep them side by side
 	local split = if W * K < 700 then 0.52 else 0.64 -- featured panel's share of the width
 	L.rowH = math.max(round(40 * f), math.ceil(44 / K)) + L.btnGap
@@ -166,7 +166,7 @@ end
 -- Both panel titles share one size: the one the tighter of the two plates allows.
 local function headingSize(L): number
 	local best = math.huge
-	for _, e in { { "FEATURED DICE", L.fw }, { "RARITY CHANCES", L.rw } } do
+	for _, e in { { "FEATURED DICE", L.fw }, { "ODDS", L.rw } } do
 		local h = math.min(38.5 * L.f, (e[2] - 18) / aspect(RollSprites.HeaderPlate))
 		best = math.min(best, textSize(L, 36, e[1], h * aspect(RollSprites.HeaderPlate) * 0.7))
 	end
@@ -190,7 +190,7 @@ function View:_drawFeatured(L, z: number)
 		Size = UDim2.fromOffset(Pw, Ph),
 		ZIndex = z,
 	})
-	local plateH = 38.5 * f -- the same plate as RARITY CHANCES
+	local plateH = 38.5 * f -- the same plate as ODDS
 	local plateTop = round(12 * f)
 	heading(panel, L, if self._rolling then ROLLING else self._featuredTitle, Pw / 2, plateTop, plateH, z + 1)
 	self._timer = nil
@@ -286,7 +286,7 @@ function View:_drawRarity(L, z: number)
 	})
 	local plateH = 38.5 * f -- the mockup plate is 288 wide: 288 / native aspect 7.49
 	local plateTop = round(12 * f)
-	heading(panel, L, "RARITY CHANCES", Pw / 2, plateTop, plateH, z + 1)
+	heading(panel, L, "ODDS", Pw / 2, plateTop, plateH, z + 1)
 	local top = plateTop + plateH + round(11 * f)
 	local avail = Ph - top - round(12 * f)
 	-- each 2 design px rim spills outside its row (and scales with K): rim + rim + 1 real px of clear gap

@@ -4,6 +4,8 @@ local FeatureLocks = {}
 
 FeatureLocks.Definitions = table.freeze({
 	World2 = table.freeze({ Locked = false }),
+	World3 = table.freeze({ Locked = false }),
+	World4 = table.freeze({ Locked = true }), -- Cursed City, the EVENT world: admins only until the event opens (set Locked = false)
 	TraitReroll = table.freeze({ Locked = false }),
 })
 

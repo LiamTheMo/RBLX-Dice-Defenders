@@ -1,4 +1,4 @@
--- Loot feed: display only. Each tablet the server drops after a cleared wave (State.Loot, the run's whole drop log)
+-- Loot feed: display only. Each shard the server drops after a cleared wave (State.Loot, the run's whole drop log)
 -- slides in from the left edge of the screen as a round-ended pill (icon + quantity), stacking under the earlier ones,
 -- then fades out. All state comes from NetClient snapshots; the server rolls the drops.
 
@@ -21,7 +21,7 @@ local STAGGER = 0.25 -- seconds between pills of one wave
 local SLIDE_IN, HOLD, FADE_OUT = 0.45, 3.5, 0.4
 local BG_ALPHA = 0.35 -- semi-transparent
 local INK = Color3.fromRGB(14, 16, 30)
-local TINT = { -- rim colour per tablet rarity
+local TINT = { -- rim colour per shard rarity
 	TabletCommon = Color3.fromRGB(200, 210, 225),
 	TabletRare = Color3.fromRGB(90, 175, 255),
 	TabletEpic = Color3.fromRGB(190, 110, 255),

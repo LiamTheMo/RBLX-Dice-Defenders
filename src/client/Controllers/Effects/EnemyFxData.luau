@@ -1,0 +1,65 @@
+--!strict
+-- Per enemy variant look of EnemyFx (ambient motes, ground shadow). Keyed by Worlds variant id: another world adds its own rows here
+-- and needs no code. Colours are Color3; Rate = motes per second, Life = seconds, Rise = studs/s upwards, Size = studs at model scale 1
+-- (the model's ScaleTo scales it), Shadow = { Diameter studs at scale 1, Transparency }. A variant without a row gets no extras.
+-- Glow on eyes/cracks is painted in each model's texture (no separate mesh): nothing to switch on here.
+
+export type Fx = {
+	Motes: {
+		Color: Color3,
+		Color2: Color3?,
+		Rate: number,
+		Life: number,
+		Rise: number,
+		Size: number,
+		Spread: number?, -- studs/s sideways speed
+	}?,
+	Shadow: { Diameter: number, Transparency: number, Color: Color3? }?,
+}
+
+local VIOLET = Color3.fromRGB(150, 90, 255)
+local CYAN = Color3.fromRGB(70, 220, 255)
+local EMBER = Color3.fromRGB(255, 150, 60)
+
+return table.freeze({
+	W1N1 = { -- Rift Scarab: low violet motes
+		Motes = { Color = VIOLET, Color2 = CYAN, Rate = 3, Life = 1.1, Rise = 2, Size = 0.35 },
+		Shadow = { Diameter = 3.4, Transparency = 0.7 },
+	},
+	W1N2 = { -- Gate Wraith: drifting cyan wisps; hovers, so a lighter shadow
+		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 5, Life = 1.6, Rise = 1.2, Size = 0.5, Spread = 0.8 },
+		Shadow = { Diameter = 3.1, Transparency = 0.85 },
+	},
+	W1N3 = { -- Stone Imp: rising embers
+		Motes = { Color = EMBER, Color2 = VIOLET, Rate = 4, Life = 1.2, Rise = 3, Size = 0.3 },
+		Shadow = { Diameter = 3.4, Transparency = 0.7 },
+	},
+	W1F1 = { -- Rift Hound: cyan motes shed along the run
+		Motes = { Color = CYAN, Rate = 4, Life = 0.8, Rise = 0.5, Size = 0.3, Spread = 1 },
+		Shadow = { Diameter = 3.7, Transparency = 0.7 },
+	},
+	W1F2 = { -- Shard Bat: small shard sparks
+		Motes = {
+			Color = Color3.fromRGB(200, 170, 255),
+			Color2 = CYAN,
+			Rate = 6,
+			Life = 0.7,
+			Rise = -0.5,
+			Size = 0.25,
+			Spread = 2,
+		},
+		Shadow = { Diameter = 3.1, Transparency = 0.85 },
+	},
+	W1E1 = { -- Rift Ogre: heavy embers
+		Motes = { Color = EMBER, Color2 = VIOLET, Rate = 5, Life = 1.3, Rise = 2.5, Size = 0.45 },
+		Shadow = { Diameter = 5.0, Transparency = 0.65 },
+	},
+	W1E2 = { -- Gate Knight: cyan motes from the cracks
+		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 5, Life = 1.2, Rise = 1.8, Size = 0.4 },
+		Shadow = { Diameter = 4.3, Transparency = 0.65 },
+	},
+	W1B1 = { -- Rift Warden
+		Motes = { Color = VIOLET, Color2 = CYAN, Rate = 10, Life = 1.6, Rise = 2.5, Size = 0.6, Spread = 0.8 },
+		Shadow = { Diameter = 6.8, Transparency = 0.6 },
+	},
+}) :: { [string]: Fx }

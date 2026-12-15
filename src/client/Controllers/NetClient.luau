@@ -54,6 +54,11 @@ local MIN_INTERVAL = {
 	Roll = 0.1,
 	Buy = 0.1,
 	UpgradeDie = 0.1,
+	EvolveDie = 0.5, -- server bucket 2/s, burst 4
+	RaiseMastery = 0.3, -- server bucket 4/s, burst 6
+	ClaimRefund = 1.0, -- server bucket 1/s, burst 3
+	FinishOnboarding = 1.0, -- server bucket 1/s, burst 3
+	Cast = 0.5, -- server bucket 2/s, burst 4 (Config/Movesets.CastGap is the real gap)
 	TraitReroll = 0.1,
 	TraitSwap = 0.1,
 	PowerUp = 0.1,
@@ -130,6 +135,11 @@ function NetClient.Start()
 				"Roll",
 				"Buy",
 				"UpgradeDie",
+				"EvolveDie",
+				"RaiseMastery",
+				"ClaimRefund",
+				"FinishOnboarding",
+				"Cast",
 				"TraitReroll",
 				"TraitSwap",
 				"PowerUp",

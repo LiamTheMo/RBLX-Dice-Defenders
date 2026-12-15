@@ -57,10 +57,10 @@ local ICON = { -- PlayLogic icon keys
 	WaveBoss = Sprites.Wave.Boss,
 }
 local BANNER = {
-	DiceKingdom = "BannerDice",
-	FrostPeaks = "BannerFrost",
-	MagmaCitadel = "BannerMagma",
-	ShadowRealm = "BannerShadow",
+	RiftDungeon = "BannerDice", -- TODO art: the four world banners reuse the old Play banners
+	MoonlitMountain = "BannerFrost",
+	SpiralTown = "BannerMagma",
+	CursedCity = "BannerShadow",
 }
 local ASP = 413 / 173 -- world banner aspect (w / h)
 local START_ASP = 458 / 120
@@ -909,7 +909,7 @@ function View:_buildWorlds()
 			Z = cz,
 		})
 		local prog = if w.Locked
-			then (if w.World then "CLEAR DICE KINGDOM STAGES" else "COMING SOON")
+			then (if w.Event then "EVENT" elseif tight then "" else `CLEAR {w.After} STAGES`) -- phones: the padlock says it (the line was 6 px)
 			else `{w.Stages or 0}/{PlayLogic.STAGE_COUNT} STAGES`
 		label(c, {
 			Name = "Progress",
@@ -1245,7 +1245,7 @@ function View:_repeatTiles(
 				GOLD = "Gold",
 				GEMS = "Gems",
 				XP = "XP",
-				TABLETS = "Tablet",
+				SHARDS = "Shard",
 				["BOSS DICE"] = "Dice",
 				ITEMS = "Items",
 				TRAIT = "Trait Crystal",

@@ -214,7 +214,7 @@ end
 
 C04.schema = 2
 C04.id = "C04"
-C04.name = "Twinshot"
+C04.name = "Twin Fang"
 C04.palette = { hot = IVORY, mid = VIOLET, cool = DEEP }
 C04.beats = {
 	idle = {

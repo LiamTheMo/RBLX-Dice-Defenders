@@ -26,7 +26,7 @@ local STARC = { CREAM, GOLD, RED } -- star / core flashes: cream hot centre
 
 S01.schema = 2
 S01.id = "S01"
-S01.name = "Wyvern"
+S01.name = "Dawn Form"
 S01.palette = { hot = CREAM, mid = RED, cool = DARK }
 S01.FLIGHT_S = 0.30 -- chosen default flight; the server Flight stamp wins
 S01.PIERCE_STEP_MS = 80

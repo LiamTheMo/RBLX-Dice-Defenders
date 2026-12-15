@@ -354,18 +354,23 @@ test("stepQty: 1..owned, MAX picks owned, never above the server's 1e6 cap", fun
 	expectEq(BagLogic.stepQty(1, "max", 5e6), 1e6, "MAX never above 1e6")
 end)
 
-test("items Weapons pill: lists every Catalog weapon, only the default one owned, detail has no buttons", function()
+test("items Weapons pill: lists only the owned Catalog weapons; EQUIP / UNEQUIP follow Meta.Weapon", function()
 	local items = Tabs[1]
 	local rows = items.GetItems(nil, Catalog.Build(), nil, "Weapons")
-	expectEq(#rows, 2, "bat and icicle")
+	expectEq(#rows, 1, "only the default bat is owned")
+	expectEq(rows[1].Id, "WoodenBat", "the default weapon")
+	local owned = items.GetItems({ WeaponsOwned = { Icicle = true }, Weapon = "Icicle" }, Catalog.Build(), nil, "Weapons")
+	expectEq(#owned, 2, "bat and an owned icicle")
 	local byId = {}
-	for _, r in rows do
+	for _, r in owned do
 		byId[r.Id] = r
 	end
-	expect(not byId.WoodenBat.Locked and byId.Icicle.Locked, "icicle is locked until upgraded")
+	expect(byId.Icicle.Equipped and not byId.WoodenBat.Equipped, "Meta.Weapon marks the equipped one")
 	expectEq(byId.Icicle.Rarity, "Rare", "icicle rarity")
 	local d = items.Detail(byId.Icicle)
-	expectEq(#d.Buttons, 0, "nothing to use or sell")
+	expectEq(#d.Buttons, 2, "EQUIP and UNEQUIP")
+	expect(d.Buttons[1].Id == "Equip" and not d.Buttons[1].Enabled, "already equipped")
+	expect(d.Buttons[2].Id == "Unequip" and d.Buttons[2].Enabled, "unequip live")
 	expectEq(d.Stats[1].Label, "Bleed", "effect rows shown")
 	expectEq(#items.GetItems(nil, nil, nil, "Weapons"), 0, "no Catalog yet: empty")
 end)
@@ -413,8 +418,8 @@ test("items detail: USE / SELL states, the Catalog price and the header by kind"
 		Quantity = 2,
 		Description = "T.",
 	})
-	expectEq(tab.TabletRarity, "Rare", "tablet carries its rarity")
-	expect(button(tab, "Use").Enabled and button(tab, "Use").Send, "tablet: USE live (picks a die)")
+	expectEq(tab.TabletRarity, "Rare", "shard carries its rarity")
+	expect(button(tab, "Use").Enabled and button(tab, "Use").Send, "shard: USE live (picks a die)")
 end)
 
 test("cosmetics detail: EQUIP / UNEQUIP live, no LOCK, no-visual note", function()
@@ -537,10 +542,10 @@ test("dice detail: ability stats by level, with the green +N an UPGRADE adds", f
 		error("no die " .. id)
 	end
 	local chill = rows("C06")
-	expectEq(chill["Chill Chance"].Value, "16%", "Chill's slow at level 2")
-	expectEq(chill["Chill Chance"].Gain, "+1%", "next level adds 1%")
-	expectEq(chill["Chill Time"].Value, "1.55s", "Chill's duration at level 2")
-	expectEq(chill["Chill Time"].Gain, "+0.05s", "next level adds 0.05 s")
+	expectEq(chill["Slow Chance"].Value, "16%", "Chill's slow at level 2")
+	expectEq(chill["Slow Chance"].Gain, "+1%", "next level adds 1%")
+	expectEq(chill["Slow Time"].Value, "1.55s", "Chill's duration at level 2")
+	expectEq(chill["Slow Time"].Gain, "+0.05s", "next level adds 0.05 s")
 	expect(chill.Damage.Gain ~= nil and string.sub(chill.Damage.Gain, 1, 1) == "+", "damage grows each level")
 	expect(chill.DPS.Gain ~= nil, "so does DPS")
 	expect(rows("E02")["Pull Every"] == nil, "Mirror has no ability numbers to show")
@@ -564,7 +569,7 @@ test("only owned Config dice are listed; removed ids are not", function()
 	expect(find({ Dice = {} }, "E05") == nil, "retired Gravity ID never listed")
 	local chill = find({ Dice = { { Id = "C06", Level = 1 } } }, "C06")
 	expect(
-		chill ~= nil and DiceTab.Detail(chill).Description == "Hits slow enemies for a short time.",
+		chill ~= nil and DiceTab.Detail(chill).Description == "Hits slow enemies by 15% for 1.5s.",
 		"Chill ability visible"
 	)
 end)

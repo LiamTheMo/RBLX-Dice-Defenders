@@ -15,7 +15,7 @@ local DUST = { "#9FD8A0", "#5FA86A", "#3A6E48" } -- green-grey ring, no white/gr
 
 C05.schema = 2
 C05.id = "C05"
-C05.name = "Longshot"
+C05.name = "Hunter Bow"
 C05.palette = { hot = PALE, mid = LIME, cool = BASE }
 
 local function SOFT(a: number, b: number, c: number)

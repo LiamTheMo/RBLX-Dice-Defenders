@@ -21,7 +21,7 @@ local FLASHC = { CYAN, MIDB }
 
 S02.schema = 2
 S02.id = "S02"
-S02.name = "Doomsday"
+S02.name = "Doom Crown"
 S02.palette = { hot = SILVER, mid = CYAN, cool = NAVY }
 S02.EVERY = 30 -- Config\Dice S02 doom.every; the live value is passed in
 

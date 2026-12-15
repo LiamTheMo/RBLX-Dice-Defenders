@@ -162,7 +162,7 @@ end
 
 E03.schema = 2
 E03.id = "E03"
-E03.name = "Gravity"
+E03.name = "Psi Orbit"
 E03.palette = { hot = PALE, mid = ACC, cool = DEEP }
 E03.pullFxMs = 1200 -- Timers PULL_FX (client info)
 E03.bossSlowMs = 1500 -- Config\Dice bossSlowFor; DiceWiring passes it as ctx.statusMs

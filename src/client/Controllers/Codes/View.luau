@@ -67,7 +67,7 @@ local REWARDS = {
 	{ { { Image = HudSprites.Coin, Size = ONE }, nil, "Gold", GOLD_COL } },
 	{ { { Image = HudSprites.TraitCrystal, Size = ONE }, nil, "Trait", CRYSTAL_COL, CRYSTAL_PALETTE, 1.2 } }, -- the Trait Crystal cell of the other menus (RewardCell)
 	byRarity("RandomDie", "Dice"),
-	byRarity("MatTablet", "Tablet"),
+	byRarity("MatTablet", "Shard"),
 	{ { BagSprites.PotionRoll, nil, "Potion", POTION_COL }, { BagSprites.PotionTablet, nil, "Potion", POTION_COL } },
 }
 local CELL, CELL_GAP, CELL_ICON = 128, 14, 84

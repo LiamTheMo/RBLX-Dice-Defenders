@@ -1,7 +1,7 @@
 -- Shop offers (docs/_archive/MVP.md "Shop"; *tune*). Server-only: clients see the Catalog projection (ProductId included, it is no secret).
 --   Id        1..16 ASCII bytes, never reused (keys Purchases). GemsNNN ids keep their original NNN though the packs were
 --             rebalanced 2026-12-08 (99 R$ = 1,000 Gems; ids key the first-buy bonus, so they must not change).
---   Tab       "Featured" | "Gems" | "Gold" | "Tablets" | "Boosts" | "Crystals" (the Shop section that lists it)
+--   Tab       "Featured" | "Gems" | "Gold" | "Shards" | "Boosts" | "Crystals" (the Shop section that lists it)
 --   Currency  "Gold" | "Gems" (Remote Buy pays it) | "Robux" (only Marketplace receipts grant it; Price is display only)
 --   Grant     Rules/Rewards bundle given on purchase
 --   RandomDie optional rarity: the buyer also gets one random die of it (picked on the server at grant time)
@@ -9,7 +9,7 @@
 --   TabletPotion optional seconds: adds that much time to Profile.TabletPotionUntil (Config/Balance.TabletPotionMul drop boost)
 --   DrRestore optional true: gives back the DR lost in the last Duel loss (Profile.Rating.LostDR), once
 --   RestoreFallbackGems  required with DrRestore: Gems paid instead when no loss is left to restore at receipt time
---   DoubleRun optional true: grants the last Solo/Co-op run's Gold, Gems, Xp, Crystals and tablets a second time (Profile.DoubleRun), once
+--   DoubleRun optional true: grants the last Solo/Co-op run's Gold, Gems, Xp, Crystals and shards a second time (Profile.DoubleRun), once
 --   DoubleFallbackGems   required with DoubleRun: Gems paid instead when no run is left to double at receipt time
 --   RollPotion      optional seconds: adds that much time to Profile.RollPotionUntil (Config/Roll.LuckMul odds boost)
 --   Limit     optional: purchases per account (Profile.Purchases)
@@ -128,7 +128,7 @@ local list = {
 	offer({
 		Id = "TabCommon10",
 		Tab = "Tablets",
-		Name = "10 Common Tablets",
+		Name = "10 Common Shards",
 		Currency = "Robux",
 		Price = 49, -- *tune*; Gems/Gold purchases are planned for a later merchant
 		ProductId = 3740224431, -- created via Open Cloud 2026-12-05
@@ -137,7 +137,7 @@ local list = {
 	offer({
 		Id = "TabRare10",
 		Tab = "Tablets",
-		Name = "10 Rare Tablets",
+		Name = "10 Rare Shards",
 		Currency = "Robux",
 		Price = 99, -- *tune*
 		ProductId = 3738128967, -- created via Open Cloud 2026-12-01
@@ -146,7 +146,7 @@ local list = {
 	offer({
 		Id = "TabEpic5",
 		Tab = "Tablets",
-		Name = "5 Epic Tablets",
+		Name = "5 Epic Shards",
 		Currency = "Robux",
 		Price = 149, -- *tune*
 		ProductId = 3738128995, -- created via Open Cloud 2026-12-01
@@ -155,7 +155,7 @@ local list = {
 	offer({
 		Id = "TabLeg1",
 		Tab = "Tablets",
-		Name = "Legendary Tablet",
+		Name = "Legendary Shard",
 		Currency = "Robux",
 		Price = 299, -- *tune*
 		ProductId = 3738129094, -- created via Open Cloud 2026-12-01
@@ -164,7 +164,7 @@ local list = {
 	offer({
 		Id = "TabMyth1",
 		Tab = "Tablets",
-		Name = "Mythic Tablet",
+		Name = "Mythic Shard",
 		Currency = "Robux",
 		Price = 2999, -- *tune*
 		ProductId = 3738129112, -- created via Open Cloud 2026-12-01
@@ -173,7 +173,7 @@ local list = {
 	offer({
 		Id = "TabSecret1",
 		Tab = "Tablets",
-		Name = "Secret Tablet",
+		Name = "Secret Shard",
 		Currency = "Robux",
 		Price = 24999, -- *tune*
 		ProductId = 3738129136, -- created via Open Cloud 2026-12-01
@@ -182,7 +182,7 @@ local list = {
 	offer({
 		Id = "TabPot1",
 		Tab = "Boosts",
-		Name = "Tablet Potion",
+		Name = "Shard Potion",
 		Currency = "Robux",
 		Price = 49, -- *tune*
 		ProductId = 3738134919, -- created via Open Cloud 2026-12-01
@@ -192,7 +192,7 @@ local list = {
 	offer({
 		Id = "TabPot5",
 		Tab = "Boosts",
-		Name = "5 Tablet Potions",
+		Name = "5 Shard Potions",
 		Currency = "Robux",
 		Price = 199, -- *tune*
 		ProductId = 3738134937, -- created via Open Cloud 2026-12-01

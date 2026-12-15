@@ -282,7 +282,7 @@ test("LOGIN: Day 7 pays the whole chest bundle", function()
 	end
 	expectEq(mythics, 1, "one random Mythic die")
 	expectEq(p.RollPotionUntil, N + Daily.Days[7].Potions.RollPotion, "Roll Potion time")
-	expectEq(p.TabletPotionUntil, N + Daily.Days[7].Potions.TabletPotion, "Tablet Potion time")
+	expectEq(p.TabletPotionUntil, N + Daily.Days[7].Potions.TabletPotion, "Shard Potion time")
 end)
 
 test("LOGIN: a clock going backwards or a far-future LastDay never pays; bad time is BadTime", function()
@@ -349,7 +349,7 @@ test("rank rewards: claimable once DR reaches the step, paid once, flag survives
 	expectEq(Claims.Kind("DR1000"), "RankReward", "kind")
 end)
 
-test("rank rewards: 1000 DR pays a random Legendary, 2000 DR a random Mythic, every step a tablet", function()
+test("rank rewards: 1000 DR pays a random Legendary, 2000 DR a random Mythic, every step a shard", function()
 	expectEq(RankRewards.ById.DR1000.Random.Legendary, 1, "1000 DR Legendary")
 	expectEq(RankRewards.ById.DR2000.Random.Mythic, 1, "2000 DR Mythic")
 	for _, r in RankRewards.List do
@@ -357,7 +357,7 @@ test("rank rewards: 1000 DR pays a random Legendary, 2000 DR a random Mythic, ev
 		for id in r.Reward.Items or {} do
 			tablets += if string.sub(id, 1, 6) == "Tablet" then 1 else 0
 		end
-		expect(tablets >= 1, r.Id .. " pays a tablet")
+		expect(tablets >= 1, r.Id .. " pays a shard")
 		if r.DR < 1000 then
 			expect(
 				r.Random == nil or r.Random.Legendary == nil and r.Random.Mythic == nil,
@@ -477,7 +477,7 @@ test("mastery: NotComplete before the level, once per level, owned dice only", f
 	reject(p, "C02:5", N, "NotComplete", "another die has its own mastery")
 	p.Mastery.C01.Xp = 950 -- max level
 	expect(Claims.Claim(p, "C01:10", N), "Lv10")
-	expectEq(p.Items.TabletCommon, 1 + 3, "starter tablet + Lv10 Common Tablets")
+	expectEq(p.Items.TabletCommon, 1 + 3, "starter shard + Lv10 Common Shards")
 	expect(Claims.Claim(p, "C01:15", N) and Claims.Claim(p, "C01:20", N), "Lv15 and Lv20")
 	p.Mastery.R01 = { Xp = 950, Claimed = {} } -- a die the profile does not own
 	reject(p, "R01:5", N, "NotComplete", "unowned die")

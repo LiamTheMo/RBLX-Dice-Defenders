@@ -1,6 +1,6 @@
 -- Shell: the one window every menu shares (code-drawn chrome, title, close X, tab row, panel slots) plus Fit(). Visual only.
 -- Design px under one UIScale (1672x941 reference, scaled uniformly; phones below UiKit.PHONE_H use the Compact tier).
--- Shell.new(parent, deps) -> shell. deps: fit = () -> { leftReal, bottomTopReal, placeRow? } (required), name (root name, default "Bag"),
+-- Shell.new(parent, deps) -> shell. deps: fit = () -> { leftReal, bottomTopReal, topReal?, placeRow? } (required), name (root name, default "Bag"),
 -- banner = { text } (the title; other banner fields are ignored), free (no left/detail panels: one Slots.Content box),
 -- tabW (tabs keep this design-px width, shrunk to leave deps.tabReserve free on phones), tabIconScale. size / popupScale / detail /
 -- fullDetail are accepted and ignored: every menu, Codes included, gets the same window.
@@ -12,6 +12,8 @@ local RunService = game:GetService("RunService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parts)
+local PhoneBox = require(script.Parent.PhoneBox)
+local TextFloor = require(script.Parent.TextFloor)
 local Chrome = require(script.Parent.Chrome)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local Shared = require(script.Parent.Parent.SharedSprites)
@@ -294,15 +296,25 @@ function Shell.new(parent, deps)
 		local vpad = if phone then 0 else 4 -- the window box may reach the bag row: its bottom margin is transparent
 		local availH = (ins.bottomTopReal - 10 + vpad) * (if phone then 0.86 else 1) -- region [4, bottomTop - 6 + vpad]; phone menus stay shorter, centred
 		local full = if deps.window then setmetatable(deps.window, { __index = TIER.Full }) else TIER.Full -- deps.window: { W, H } of a smaller menu
+		-- Phones: the window (and its close X / ribbon overhang) sits below Roblox's top band, scaled to the rest; a small menu (Codes) stays <= 0.7
+		local pbs, ptop
+		if phone then
+			pbs, ptop = PhoneBox.fit(
+				availW,
+				(ins.topReal or 0) + PhoneBox.TOP_PAD,
+				ins.bottomTopReal - 8,
+				full.W,
+				full.H,
+				PhoneBox.OVER,
+				if deps.window then 0.7 else MAX_SCALE
+			)
+		end
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
 		local bs = if shrink
-			then math.min(availW / full.W, availH / full.H, MAX_SCALE)
+			then pbs
 			elseif phone
 			then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
 			else math.min(size.X / 1672, size.Y / 941, MAX_SCALE)
-		if phone and deps.window then
-			bs = math.min(bs, 0.7) -- a small menu (Codes) stays small on phones instead of filling the free region
-		end
 		-- Settings UI Scale: Full tier only, es = bs at 100% (design layout below still uses bs)
 		local es = if phone then bs else bs * (SettingsLogic.get("uiScale") / 100)
 		uiScale.Scale = es
@@ -346,7 +358,7 @@ function Shell.new(parent, deps)
 		-- screen the spare height splits evenly; the window is never lower than the bag row's top nor higher than 4 real px.
 		local top
 		if phone then
-			top = 4 + ((ins.bottomTopReal - 8 + vpad) - 4 - hf * bs) / 2
+			top = ptop
 		else
 			top = if deps.window
 				then (size.Y - hf * es) / 2 -- a small menu sits in the middle of the screen
@@ -468,8 +480,15 @@ function Shell.new(parent, deps)
 		end
 		self._tabH = t.tabH
 		self:_skinTabs()
+		self._floorPhone, self._floorK = phone, es
+		self:_scheduleFloor()
 	end
 	self._fit = fit
+	table.insert(conns, window.DescendantAdded:Connect(function(d)
+		if d:IsA("TextLabel") or d:IsA("TextButton") then
+			self:_scheduleFloor()
+		end
+	end))
 	table.insert(conns, {
 		Disconnect = SettingsLogic.onChanged(function(id)
 			if id == "uiScale" and bag.Visible then
@@ -510,6 +529,24 @@ function Shell:SetWideBar(on: boolean)
 		self._wideOn = on
 		self:Fit()
 	end
+end
+
+-- Phone text floor (TextFloor): after layout, one frame later, once per burst of changes.
+function Shell:_scheduleFloor()
+	if self._floorQueued or not (self._floorPhone or self._floored) then
+		return
+	end
+	self._floorQueued = true
+	task.spawn(function()
+		RunService.RenderStepped:Wait() -- AbsoluteSize is only current after the frame that changed the layout
+		RunService.RenderStepped:Wait()
+		self._floorQueued = false
+		if self.Window.Parent == nil then
+			return
+		end
+		self._floored = self._floorPhone
+		TextFloor.apply(self.Window, self._floorK, if self._floorPhone then TextFloor.PHONE_PX else 0)
+	end)
 end
 
 function Shell:Fit()

@@ -147,7 +147,7 @@ end
 
 R06.schema = 2
 R06.id = "R06"
-R06.name = "Hex"
+R06.name = "Rank Mark"
 R06.palette = { hot = LIGHT, mid = GLOW, cool = BODY }
 
 R06.beats = {

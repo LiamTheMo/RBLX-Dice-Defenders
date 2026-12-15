@@ -16,18 +16,19 @@ test("a run defaults to World 1 in every mode", function()
 	expect(Match.NewDuel(1, Random.new(1), 0, Dice.Deck, Dice.Deck).world == 1, "duel")
 end)
 
-test("World 2 is carried through, bad values fall back to 1", function()
-	expect(newSolo(2).world == 2, "solo 2")
+test("Worlds 2-4 are carried through, bad values fall back to 1", function()
+	expect(newSolo(2).world == 2 and newSolo(3).world == 3 and newSolo(4).world == 4, "solo 2-4")
 	expect(Match.NewDuel(1, Random.new(1), 0, Dice.Deck, Dice.Deck, 2).world == 2, "duel 2")
-	for _, bad in { 0, 3, -1, 1.5, "2", true, math.huge, 0 / 0 } do
+	for _, bad in { 0, 5, -1, 1.5, "2", true, math.huge, 0 / 0 } do
 		expect(Match.ValidWorld(bad) == 1, "invalid " .. tostring(bad))
 	end
 end)
 
-test("the admin World action only accepts 1 or 2", function()
+test("the admin World action only accepts 1-4", function()
 	expect(Admin.Shape("World", 5, "World", "2", 0), "2")
 	expect(Admin.Shape("World", 5, "World", "1", 0), "1")
-	expect(not Admin.Shape("World", 5, "World", "3", 0), "3")
+	expect(Admin.Shape("World", 5, "World", "4", 0), "4")
+	expect(not Admin.Shape("World", 5, "World", "5", 0), "5")
 	expect(not Admin.Shape("World", 5, "Gold", "2", 0), "wrong kind")
 	expect(not Admin.Shape("World", 5, "World", "2", 1), "quantity")
 	expect(not Admin.Shape("World", 5, "World", "02", 0), "non-canonical id")
@@ -70,7 +71,7 @@ end
 test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 1 untouched", function()
 	expect(Layout.World() == 1, "default")
 	local w1 = snapshotRoutes()
-	for _, bad in { 0, 3, -1, 1.5, 0 / 0 } do
+	for _, bad in { 0, 5, -1, 1.5, 0 / 0 } do
 		Layout.SetWorld(bad)
 		expect(Layout.World() == 1, "clamp " .. tostring(bad))
 	end
@@ -131,7 +132,7 @@ test("a World 2 run pays x2, adds the rolled crystals and never raises BestWave"
 	expect(p1.BestWave == 20 and p2.BestWave == 0, "World 2 waves leave BestWave alone")
 end)
 
-test("World 2 tablet drop chances are x2", function()
+test("World 2 shard drop chances are x2", function()
 	local drop = Balance.TabletDrops[1]
 	local seen = 0
 	local saved = Quests.Rng
@@ -147,7 +148,7 @@ test("World 2 tablet drop chances are x2", function()
 	end
 	local base = Quests.WaveDrops(drop.From, false, 1)
 	Quests.Rng = saved
-	expect(seen == 3 and (base == nil or base[drop.Item] == nil), "common tablet rolls through only in World 2")
+	expect(seen == 3 and (base == nil or base[drop.Item] == nil), "common shard rolls through only in World 2")
 end)
 
 test("World 2 enemies have x2 HP", function()

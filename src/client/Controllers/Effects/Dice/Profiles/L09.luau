@@ -16,7 +16,7 @@ local LINE = { PALE, GLOW, GLOW } -- streaks
 
 L09.schema = 2
 L09.id = "L09"
-L09.name = "Nexus"
+L09.name = "Orb Web"
 L09.palette = { hot = PALE, mid = GLOW, cool = BODY }
 
 L09.LINK_MS = 300

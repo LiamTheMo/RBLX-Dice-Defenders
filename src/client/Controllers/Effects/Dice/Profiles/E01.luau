@@ -19,7 +19,7 @@ local FLIGHTC = { ORANGE, ORANGE, RED } -- flight draft is orange-red, not yello
 
 E01.schema = 2
 E01.id = "E01"
-E01.name = "Emberstorm"
+E01.name = "Blaze Form"
 E01.palette = { hot = GOLD, mid = ORANGE, cool = RED }
 E01.detonationRadius = 10 -- Config\Dice E01 detonate radius; the live value comes from the event (see wiring notes)
 

@@ -17,6 +17,10 @@ function Vector3.new(x, y, z)
 	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3Meta)
 end
 Vector3.zero = Vector3.new(0, 0, 0)
+local realTypeof = typeof
+typeof = function(x) -- the CLI has no Roblox datatypes: name the Vector3 stub
+	return if getmetatable(x) == Vector3Meta then "Vector3" else realTypeof(x)
+end
 Vector2 = Vector2
 	or { -- plain {X, Y}: the E11 profile builds Vector2 spreads at load
 		new = function(x, y)

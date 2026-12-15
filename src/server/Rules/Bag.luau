@@ -1,4 +1,4 @@
--- The BagAction rule (docs/_archive/MVP.md "Remotes"): sell, use, lock and unlock Items (tablets included); equip and
+-- The BagAction rule (docs/_archive/MVP.md "Remotes"): sell, use, lock and unlock Items (shards included); equip and
 -- unequip Cosmetics and Weapons. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
 -- one Rewards.Apply bundle), so a rejection leaves the profile untouched. Prices and Use bundles come
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
@@ -85,7 +85,7 @@ local function use(profile, id: string, qty: number): (boolean, string?)
 	return Rewards.Apply(profile, bundle)
 end
 
--- Tablet: `id` is an owned die; `qty` tablets of that die's rarity each become one spare copy of it.
+-- Tablet (action; the shard item): `id` is an owned die; `qty` shards of that die's rarity each become one spare copy of it.
 local function tablet(profile, dieId: string, qty: number): (boolean, string?)
 	local die = Dice.Types[dieId]
 	if die == nil then

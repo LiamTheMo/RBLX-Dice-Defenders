@@ -150,7 +150,7 @@ function RollLogic.featured(pool: any): { any }
 	return list
 end
 
--- Short toast for a RollResult: "+1 Frost (new)", "+1 Pebble", "+10 dice (2 new)".
+-- Short toast for a RollResult: "+1 Mist Veil (new)", "+1 Mana Shard", "+10 dice (2 new)".
 function RollLogic.resultToast(results: { any }): string
 	if #results == 1 then
 		local r = results[1]

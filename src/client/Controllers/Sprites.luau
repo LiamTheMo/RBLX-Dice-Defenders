@@ -80,7 +80,54 @@ return {
 		UpgradeBlank = "rbxassetid://118016473787372", -- Game_UpgradeBlank.png 128x140
 	},
 	-- Dice without a thumbnail use the Roll icon tinted with their Display colour.
+	-- Dice icons v2 (Assets/UI/icons/dice/_v2, anime reskin), group-owned Images uploaded 2026-12-15, all Approved.
+	-- Keys stay the old art names that DieArt maps to; DicePrevious below holds the former icons (revert: swap the two tables).
 	Dice = {
+		Pebble = "rbxassetid://89906646138037", -- C01 Mana Shard
+		Needle = "rbxassetid://107876251419052", -- C02 Rift Dagger
+		Hammer = "rbxassetid://96764801273812", -- C03 Gate Maul
+		Twinshot = "rbxassetid://108600692017065", -- C04 Twin Fang
+		Longshot = "rbxassetid://113234961245441", -- C05 Hunter Bow
+		Chill = "rbxassetid://107159889005716", -- C06 Tide Form
+		Spark = "rbxassetid://79985055255814", -- C07 Bolt Form
+		Anvil = "rbxassetid://112641786064189", -- C08 Lucky Shoe
+		Wager = "rbxassetid://78753939523500", -- C09 Fate Charm
+		Shackle = "rbxassetid://119565746932570", -- C10 Spirit Rope
+		Blast = "rbxassetid://91755261137025", -- C11 Ember Burst
+		Emberstorm = "rbxassetid://127219906838691", -- E01 Blaze Form
+		Mirror = "rbxassetid://75241670675178", -- E02 Shade Twin
+		Gravity = "rbxassetid://136189404600323", -- E03 Psi Orbit
+		Reaper = "rbxassetid://126932854801998", -- E11 Soul Scythe
+		Tether = "rbxassetid://103218356598880", -- E12 Spirit Knot
+		Mint = "rbxassetid://108241477213958", -- E13 Curse Coin
+		Surge = "rbxassetid://87054272424711", -- E14 Psi Zap
+		Chrono = "rbxassetid://73182209252798", -- L01 Time Seal
+		Forge = "rbxassetid://123866163238616", -- L02 Spiral Gear
+		Meridian = "rbxassetid://89627503101080", -- L03 Beam Line
+		Pillar = "rbxassetid://114330905135815", -- L04 Sky Spire
+		Mosaic = "rbxassetid://118162586395232", -- L05 Rune Grid
+		Pantheon = "rbxassetid://136492087840954", -- L06 Shrine Gate
+		Sunder = "rbxassetid://113443453022109", -- L07 Rank Break
+		Overgrowth = "rbxassetid://101254445189838", -- L08 Bamboo
+		Nexus = "rbxassetid://103508434820839", -- L09 Orb Web
+		Prism = "rbxassetid://79291127719954", -- L10 Dusk Prism
+		Vault = "rbxassetid://110528156901314", -- L11 Gate Vault
+		Astral = "rbxassetid://96819771598637", -- M01 Twin Void
+		Eclipse = "rbxassetid://128487641625466", -- M02 Dome Veil
+		Gavel = "rbxassetid://71197231392414", -- M03 Oath Chain
+		Harlequin = "rbxassetid://130451947961055", -- M04 Trick Mask
+		Marauder = "rbxassetid://122508301803110", -- M05 Hex Cleaver
+		Frost = "rbxassetid://124787020148500", -- R01 Mist Veil
+		Arc = "rbxassetid://127027137356240", -- R02 Moon Slash
+		Volley = "rbxassetid://87025579436781", -- R03 Gale Cut
+		Venom = "rbxassetid://136118124407394", -- R04 Wisteria
+		Beacon = "rbxassetid://117083741846598", -- R05 Lantern
+		Hex = "rbxassetid://133355846186794", -- R06 Rank Mark
+		Tithe = "rbxassetid://106138280351258", -- R07 Loot Pouch
+		Dragon = "rbxassetid://97458591856036", -- S01 Dawn Form
+		Doomsday = "rbxassetid://105748637714047", -- S02 Doom Crown
+	},
+	DicePrevious = {
 		-- Die icons (Assets/UI/new/real items/dice), group-owned Image assets uploaded 2026-11-27 after an imagery review.
 		Pebble = "rbxassetid://121655489456322",
 		Needle = "rbxassetid://99630575561018",

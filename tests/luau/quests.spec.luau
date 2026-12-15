@@ -12,7 +12,7 @@ local function infGold(w) return math.floor(Formulas.RewardGold(w) * Balance.Inf
 local function infXp(w) return math.floor(Formulas.RewardXp(w) * Balance.InfiniteMul.Xp) end
 local function infGems(w) return math.floor(Formulas.RewardGems(w) * Balance.InfiniteMul.Gems) end
 
--- No tablet drops unless a test forces them: keeps every exact payout assertion deterministic.
+-- No shard drops unless a test forces them: keeps every exact payout assertion deterministic.
 Quests.Rng = {
 	NextNumber = function()
 		return 0.9999
@@ -26,6 +26,21 @@ local D1 = Config.ById.D1 -- the daily kill quest; its Goal and Reward.Gold driv
 
 local function fresh()
 	return ProfileSchema.Default()
+end
+
+-- A new profile starts with the Guidebook's one Common Shard; "no drops" means Items is still exactly that.
+local function startItemsOnly(p)
+	local want, n = ProfileSchema.Default().Items, 0
+	for id, count in p.Items do
+		n += 1
+		if want[id] ~= count then
+			return false
+		end
+	end
+	for _ in want do
+		n -= 1
+	end
+	return n == 0
 end
 
 local function find(view, id)
@@ -204,7 +219,7 @@ test("SettleRun pays the Formulas gold, xp and gems per wave (no win bonus), onc
 		"4-wave loss"
 	)
 	expectEq(bundle.Gems, infGems(4), "gems for waves 1-4")
-	expect(p.Gold == bundle.Gold and p.Xp == bundle.Xp and next(p.Items) == nil, "paid onto the profile")
+	expect(p.Gold == bundle.Gold and p.Xp == bundle.Xp and startItemsOnly(p), "paid onto the profile")
 	expectEq(p.Gems, ProfileSchema.Default().Gems + bundle.Gems, "gems paid onto the profile")
 	expect(p.BestWave == 4 and p.RunsPlayed == 1 and p.TrialCleared == false, "stats")
 	expectEq(p.LastRewardRunId, 7, "run id recorded")
@@ -220,7 +235,7 @@ test("SettleRun pays the Formulas gold, xp and gems per wave (no win bonus), onc
 		"10-wave trial clear"
 	)
 	expect(
-		p.Gold == infGold(4) + win.Gold and p.Xp == infXp(4) + win.Xp and next(p.Items) == nil,
+		p.Gold == infGold(4) + win.Gold and p.Xp == infXp(4) + win.Xp and startItemsOnly(p),
 		"sums"
 	)
 	expect(p.BestWave == 10 and p.TrialCleared == true, "best wave raised, cleared")
@@ -234,7 +249,7 @@ test("a wave-0 loss pays nothing but still counts the run and its kills", functi
 	local ok, bundle = Quests.SettleRun(p, 3, 0, 12, N)
 	expect(ok and next(bundle) == nil, "empty bundle")
 	expect(
-		p.Gold == 0 and p.Xp == 0 and p.Gems == ProfileSchema.Default().Gems and next(p.Items) == nil,
+		p.Gold == 0 and p.Xp == 0 and p.Gems == ProfileSchema.Default().Gems and startItemsOnly(p),
 		"nothing paid"
 	)
 	expect(p.RunsPlayed == 1 and p.LastRewardRunId == 3 and p.Daily.Kills == 12, "run counted once")
@@ -295,8 +310,8 @@ test("a full counter refuses the whole run: Overflow, nothing changes, run id no
 	} -- force the Common drop
 	local _, code = Quests.SettleRun(q, 1, 5, 40, N)
 	Quests.Rng = rng
-	expectEq(code, "Overflow", "tablets at MAX")
-	expectEq(snap(q), before, "tablets: unchanged")
+	expectEq(code, "Overflow", "shards at MAX")
+	expectEq(snap(q), before, "shards: unchanged")
 end)
 
 test("DropPct: 0 before From, StartPct at From, +PerWavePct a wave, capped at MaxPct", function()
@@ -313,7 +328,7 @@ test("DropPct: 0 before From, StartPct at From, +PerWavePct a wave, capped at Ma
 	end
 end)
 
-test("SettleRun drops tablets: always-drop Rng gives one Common per wave onto Items", function()
+test("SettleRun drops shards: always-drop Rng gives one Common per wave onto Items", function()
 	local rng = Quests.Rng
 	Quests.Rng = {
 		NextNumber = function()
@@ -325,7 +340,7 @@ test("SettleRun drops tablets: always-drop Rng gives one Common per wave onto It
 	Quests.Rng = rng
 	expect(ok, "settled")
 	expectEq(snap(bundle.Items), snap({ TabletCommon = 3 }), "3 Common (From = 1), nothing else below wave 5")
-	expectEq(snap(p.Items), snap({ TabletCommon = 1 + 3 }), "landed on the profile, on top of the starter tablet")
+	expectEq(snap(p.Items), snap({ TabletCommon = 1 + 3 }), "landed on the profile, on top of the starter shard")
 end)
 
 test("TabletDrops: a seeded Rng is repeatable; Mythic needs wave 50", function()
@@ -435,7 +450,7 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 	expect(next(p.Weekly.Claimed) == nil, "claims reset")
 end)
 
-test("daily claim bonus: a low roll adds a random die, a mid roll a potion; the tablet always pays", function()
+test("daily claim bonus: a low roll adds a random die, a mid roll a potion; the shard always pays", function()
 	local real = Quests.Rng
 	local function claimWith(...)
 		local p = fresh()
@@ -450,13 +465,13 @@ test("daily claim bonus: a low roll adds a random die, a mid roll a potion; the 
 		}
 		local ok, _, bonus = Quests.Claim(p, "D1", N + 100)
 		Quests.Rng = real
-		expect(ok and (p.Items.TabletCommon or 0) == tablets + 1, "reward and tablet paid")
+		expect(ok and (p.Items.TabletCommon or 0) == tablets + 1, "reward and shard paid")
 		return p, bonus
 	end
 	local p, bonus = claimWith(0)
 	expect(bonus and bonus.Die and p.Dice[bonus.Die] ~= nil, "random die")
 	local q, potion = claimWith(0.02, 0.9)
-	expect(potion and potion.Potion == "TabletPotion" and q.TabletPotionUntil == N + 100 + 1800, "tablet potion time")
+	expect(potion and potion.Potion == "TabletPotion" and q.TabletPotionUntil == N + 100 + 1800, "shard potion time")
 	local _, none = claimWith(0.5)
 	expect(none == nil, "most claims have no bonus")
 end)
@@ -527,7 +542,7 @@ test("SettleRun pays deep runs past wave 1500 and refuses only above the anti-ab
 end)
 
 test(
-	"Tablet Potion: every drop chance is x1.5 while it lasts (SettleRun checks TabletPotionUntil against now)",
+	"Shard Potion: every drop chance is x1.5 while it lasts (SettleRun checks TabletPotionUntil against now)",
 	function()
 		local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
 		local old = Quests.Rng
@@ -546,7 +561,7 @@ test(
 	end
 )
 
-test("SettleRun keeps the run's Gold, Gems, Xp and tablets (not dice) for Double Rewards; an empty run keeps nothing", function()
+test("SettleRun keeps the run's Gold, Gems, Xp and shards (not dice) for Double Rewards; an empty run keeps nothing", function()
 	local p = fresh()
 	local ok = Quests.SettleRun(p, 21, 4, 0, N, nil, nil, { TabletCommon = 2 }, { M03 = 1 })
 	expect(ok, "settled")

@@ -57,7 +57,7 @@ function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = 
 		end
 		table.insert(items, {
 			Id = it.Id,
-			Name = if string.match(it.Id, "^Tablet%a+$") then "Tablet" else it.Name, -- the cell colour already shows the rarity,
+			Name = if string.match(it.Id, "^Tablet%a+$") then "Shard" else it.Name, -- the cell colour already shows the rarity,
 			Rarity = it.Rarity,
 			Quantity = it.Quantity,
 			Description = it.Description,
@@ -71,7 +71,7 @@ function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = 
 	return items
 end
 
--- No stepper: SELL and USE open the quantity popup (Bag/QtyPopup); tablets pick a die there too.
+-- No stepper: SELL and USE open the quantity popup (Bag/QtyPopup); shards pick a die there too.
 function Items.Detail(item)
 	if item.Weapon then -- no buttons: nothing to use, sell or equip yet; the effect numbers are the Stats rows
 		local stats = {}

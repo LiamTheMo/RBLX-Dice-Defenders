@@ -19,8 +19,9 @@ Analytics.Currency = table.freeze({
 	Xp = "Xp",
 	DR = "DR", -- Dice Rating (Profile.Rating.DR)
 	Tablets = "Tablets", -- every TabletX item; CustomField01 = item id
-	Consumables = "Consumables", -- GoldPouch and any other non-tablet item; CustomField01 = item id
+	Consumables = "Consumables", -- GoldPouch and any other non-shard item; CustomField01 = item id
 	DiceCopies = "DiceCopies", -- sum of (1 + Copies) over owned dice: rolls gain it, level-ups spend it
+	TraitCrystals = "TraitCrystals", -- Profile.TraitCrystals: run drops and shop gain it, the Trait Reroll spends it
 })
 
 -- transactionType values (the names of Enum.AnalyticsEconomyTransactionType).
@@ -36,7 +37,7 @@ Analytics.Tx = table.freeze({
 -- Why a balance moved. The reason is the itemSku of Settle events (stable, few values); detail goes in custom fields.
 -- Value = default transactionType.
 local REASONS = {
-	RunPayout = "Gameplay", -- Quests.SettleRun: Gold, Gems, Xp and random tablet drops
+	RunPayout = "Gameplay", -- Quests.SettleRun: Gold, Gems, Xp and random shard drops
 	DuelPayout = "Gameplay", -- DuelSettle.Run: DR delta, Gold, Xp, Gems
 	QuestClaim = "Gameplay", -- Claims: daily/weekly quest, achievement, mastery
 	MilestoneClaim = "Gameplay", -- Claims: play milestones
@@ -46,9 +47,10 @@ local REASONS = {
 	DieUpgrade = "Gameplay", -- Rules/Upgrade.Die: Gold + copies -> level
 	BagSell = "Shop", -- Bag Sell: items -> Gold
 	BagUse = "Gameplay", -- Bag Use: item -> bundle (pouch, tome)
-	BagTablet = "Gameplay", -- Bag Tablet: tablet -> die copies
+	BagTablet = "Gameplay", -- BagAction "Tablet": shard -> die copies
 	ShopBuy = "Shop", -- Rules/Shop.Buy with Gold or Gems (itemSku = offerId)
 	ShopIAP = "IAP", -- Robux receipt (itemSku = offerId)
+	RevampRefund = "Gameplay", -- Rules/Refund: the one-time revamp refund (Gems + Gold, dice reset to the starters)
 	GlobalGift = "TimedReward", -- Rules/Gift: an admin gift for every player (itemSku = GlobalGift, field = gift id)
 }
 Analytics.Reason = table.freeze((function()
@@ -299,14 +301,14 @@ function Analytics.Sink(
 	return economy(player, "Sink", currency, amount, endingBalance, reason, opts)
 end
 
--- The tracked balances of a profile, taken BEFORE a rule runs: { Gold, Gems, Xp, DR, DiceCopies, Items = {[id]=n} }.
+-- The tracked balances of a profile, taken BEFORE a rule runs: { Gold, Gems, Xp, DR, DiceCopies, TraitCrystals, Items = {[id]=n} }.
 -- Cheap (one pass over Items and Dice); safe on a malformed profile (missing parts count as 0).
 function Analytics.Snap(profile: any)
-	local snap = { Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, Items = {} }
+	local snap = { Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, TraitCrystals = 0, Items = {} }
 	if type(profile) ~= "table" then
 		return snap
 	end
-	for _, key in { "Gold", "Gems", "Xp" } do
+	for _, key in { "Gold", "Gems", "Xp", "TraitCrystals" } do
 		if type(profile[key]) == "number" then
 			snap[key] = profile[key]
 		end
@@ -349,7 +351,7 @@ end
 -- Call it ONLY after the rule succeeded. opts = { sku = string? (default the reason), tx = Analytics.Tx value?
 -- (default from the reason), fields = {a, b, c}? (detail: offer id, quest id, pool ...), dedupeKey = string? (log
 -- the same action once, e.g. a receipt PurchaseId) }. At most 2 caller fields: CustomField03 is the item id of
--- Tablets/Consumables rows, so columns mean the same on every row. Returns the number of events sent.
+-- Shards/Consumables rows, so columns mean the same on every row. Returns the number of events sent.
 function Analytics.Settle(player: any, profile: any, before: any, reason: string, opts: any?): number
 	if REASONS[reason] == nil or type(before) ~= "table" then
 		stats.dropped += 1
@@ -367,7 +369,7 @@ function Analytics.Settle(player: any, profile: any, before: any, reason: string
 	local base = opts or {}
 	local currencyOpts = table.clone(base) -- caller fields are CustomField01/02 only; 03 is the item id on item rows
 	currencyOpts.fields = if base.fields then { base.fields[1], base.fields[2] } else nil
-	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies" } do
+	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies", "TraitCrystals" } do
 		flow(currency, now[currency] - before[currency], now[currency], currencyOpts)
 	end
 	local totals = { Tablets = 0, Consumables = 0 }

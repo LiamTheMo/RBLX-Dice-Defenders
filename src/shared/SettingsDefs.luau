@@ -56,16 +56,26 @@ SettingsDefs.DEFS = table.freeze({
 		default = false,
 		noEffectYet = true,
 	},
+	{
+		id = "autoUltimate",
+		tab = "GAMEPLAY", -- drawn like any select; the server reads it (Match.SetAutoUlt)
+		kind = "select",
+		name = "Auto Ultimate",
+		desc = "Cast your pip-7 ultimates for you. Default: on in Solo and Co-op, off in Duels.",
+		default = "Default",
+		options = { "Default", "On", "Off" },
+		noEffectYet = false,
+	},
 	-- GRAPHICS
 	{
 		id = "effectsQuality",
 		tab = "GRAPHICS",
 		kind = "select",
 		name = "Effects Quality",
-		desc = "Overall quality of visual effects.",
+		desc = "Overall quality of visual effects. Low also calms motion: no drifting, popping or pulsing effects.",
 		default = "High",
 		options = { "Low", "Medium", "High" },
-		noEffectYet = true,
+		noEffectYet = false,
 	},
 	{
 		id = "projectileEffects",

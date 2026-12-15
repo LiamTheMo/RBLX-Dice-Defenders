@@ -45,7 +45,7 @@ local TABS = {
 	{ "Crystals", "TRAIT CRYSTALS" },
 	{ "Gems", "GEMS" },
 	{ "Gold", "GOLD" },
-	{ "Tablets", "DICE TABLETS" },
+	{ "Tablets", "DICE SHARDS" },
 	{ "Boosts", "BOOSTS" },
 }
 -- Hero bullet icon per Rewards.Lines Kind (View BULLET keys).
@@ -55,6 +55,19 @@ local BULLET_ICON =
 local LABEL = { Owned = "Purchased", Unavailable = "Not available yet" }
 
 -- Whole number with thousands commas: 1200 -> "1,200". Floors; never negative.
+-- Hero (bundle) card geometry, design px: reward cells are squares (cw) at heroCellY; the price row (price button + ODDS) sits under them.
+-- heroHeight = the card height that keeps the price row clear of the cells (the button grows on phones to stay >= 44 real px), never below `base`.
+ShopLogic.HERO_CELL_Y, ShopLogic.HERO_SLOTS, ShopLogic.HERO_GAP = 54, 6, 16
+function ShopLogic.heroCell(rowW: number, fx: number): number
+	local textW = rowW - 50 * fx
+	return math.min(112, math.floor((textW - (ShopLogic.HERO_SLOTS - 1) * ShopLogic.HERO_GAP) / ShopLogic.HERO_SLOTS))
+end
+
+function ShopLogic.heroHeight(base: number, rowW: number, fx: number, btnH: number): number
+	local ch = math.min(108, ShopLogic.heroCell(rowW, fx))
+	return math.max(base, ShopLogic.HERO_CELL_Y + ch + 10 + btnH + 14)
+end
+
 function ShopLogic.priceText(n: number): string
 	local s = tostring(math.max(0, math.floor(n)))
 	while true do
@@ -176,7 +189,7 @@ local function randomPool(catalog: any, offer: any): { any }
 	return out
 end
 
--- The rarity a bundle cell is tinted with: a die's own, a tablet's (TabletLegendary), else a fixed one per currency.
+-- The rarity a bundle cell is tinted with: a die's own, a shard's (TabletLegendary), else a fixed one per currency.
 local function rarityOf(catalog: any, line: any): string
 	if line.Kind == "Die" then
 		for _, entry in catalog.Dice or {} do
@@ -212,7 +225,7 @@ local function bullets(catalog: any, offer: any): { any }
 		else
 			local name = nameOf(catalog, line)
 			if line.Amount ~= 1 and string.sub(name, -1) ~= "s" then
-				name ..= "s" -- 3 Mythic Tablets
+				name ..= "s" -- 3 Mythic Shards
 			end
 			text = `{amount} {name}`
 		end
@@ -222,7 +235,7 @@ local function bullets(catalog: any, offer: any): { any }
 			elseif line.Kind == "TraitCrystals" then "Trait Crystals"
 			else nameOf(catalog, line)
 		if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
-			cellName = `{string.sub(tostring(line.Id), 7)} Tablet`
+			cellName = `{string.sub(tostring(line.Id), 7)} Shard`
 		end
 		table.insert(out, {
 			Icon = BULLET_ICON[line.Kind] or "Chest",
@@ -240,7 +253,7 @@ local function bullets(catalog: any, offer: any): { any }
 		})
 	end
 	if offer.RollPotion then
-		local at = #out + 1 -- the potion sits before the tablets
+		local at = #out + 1 -- the potion sits before the shards
 		for k, bullet in out do
 			if bullet.ArtKey then
 				at = k
@@ -273,7 +286,7 @@ end
 local function descOf(offer: any, data: any): string?
 	local seconds, untilAt, what = offer.RollPotion, data.RollPotionUntil, "Legendary+ luck"
 	if offer.TabletPotion then
-		seconds, untilAt, what = offer.TabletPotion, data.TabletPotionUntil, "tablet drops"
+		seconds, untilAt, what = offer.TabletPotion, data.TabletPotionUntil, "shard drops"
 	end
 	if seconds == nil then
 		return if offer.FirstBonus and (data.Bought[offer.Id] or 0) == 0 then "FIRST TIME" else nil
@@ -299,7 +312,7 @@ local function amountOf(offer: any, kind: string): number
 	return n
 end
 
--- Robux per unit of a currency at its best (largest-pack) rate, or of one tablet at its shop price.
+-- Robux per unit of a currency at its best (largest-pack) rate, or of one shard at its shop price.
 local function unitRobux(data: any, kind: string): number
 	local best = 0
 	for _, o in data.Offers do
@@ -327,7 +340,7 @@ local function tabletRobux(data: any, rarity: string): number
 end
 
 -- A bundle (several reward lines): everything in it priced at the shop's own rates (currencies at the best pack rate,
--- tablets and the random die at the tablet price) against the bundle's price.
+-- shards and the random die at the shard price) against the bundle's price.
 local function bundleTag(offer: any, data: any): string?
 	local worth = 0
 	for _, line in offer.Rewards do
@@ -385,7 +398,7 @@ end
 local function item(offer: any, data: any, withBullets: boolean?): any
 	local status = ShopLogic.status(offer, data)
 	local art, pile = ART[offer.Id] or "GemBag", nil
-	for _, line in offer.Rewards do -- a tablet offer shows its tablet; a pack of several is a pile
+	for _, line in offer.Rewards do -- a shard offer shows its shard; a pack of several is a pile
 		if
 			ART[offer.Id] ~= "HeroArt"
 			and ART[offer.Id] ~= "MythArt"

@@ -150,6 +150,10 @@ function Bot.Step(bot, state, seatIndex: number, now: number, match: any?)
 		return performed
 	end
 	local M = match or Match
+	if not bot.ult then -- Duel tap policy: a bot seat lets Auto Ultimate cast its ready ultimates (enemies / boss / full meter rules of the data)
+		bot.ult = true
+		M.SetAutoUlt(state, seatIndex, "On")
+	end
 	-- Summons are spammed at their own pace (Bots.SummonsPerSecond), apart from the reaction delay that paces merges and Power Ups.
 	local first = M.Seat(state, seatIndex)
 	if

@@ -177,7 +177,7 @@ end
 
 C09.schema = 2
 C09.id = "C09"
-C09.name = "Wager"
+C09.name = "Fate Charm"
 C09.palette = { hot = FLASH, mid = GOLD, cool = VIOLET }
 C09.beats = {
 	idle = {

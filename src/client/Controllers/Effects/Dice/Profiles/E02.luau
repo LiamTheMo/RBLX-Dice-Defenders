@@ -14,7 +14,7 @@ local FLATC = { TEAL, TEAL, DEEP }
 
 E02.schema = 2
 E02.id = "E02"
-E02.name = "Mirror"
+E02.name = "Shade Twin"
 E02.palette = { hot = HI, mid = TEAL, cool = DEEP }
 
 local function em(

@@ -118,6 +118,7 @@ local LAYER_KEYS = {
 	aim = true,
 	upright = true,
 	flipbook = true,
+	halo = true,
 }
 local FLIPBOOK_LAYOUTS = { Grid2x2 = true, Grid4x4 = true, Grid8x8 = true }
 local FLIPBOOK_MODES = { Loop = true, OneShot = true, PingPong = true }
@@ -316,7 +317,7 @@ local function validLayer(layer: any, beat: any, seen: { [string]: boolean }): s
 			return bad(f[1] .. " is not a ParticleEmitter shape name")
 		end
 	end
-	for _, f in { { "size_start", 0, 40 }, { "light_emission", 0, 1 }, { "shape_partial", 0, 1 } } do
+	for _, f in { { "size_start", 0, 40 }, { "halo", 0, 40 }, { "light_emission", 0, 1 }, { "shape_partial", 0, 1 } } do
 		local v = layer[f[1]]
 		if v ~= nil and not (type(v) == "number" and v >= f[2] and v <= f[3]) then
 			return bad(("%s must be a number within %d..%d"):format(f[1], f[2], f[3]))

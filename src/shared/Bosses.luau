@@ -8,6 +8,8 @@ Bosses.List = table.freeze({ "GoblinKing", "CursedKing", "CourtJester" })
 Bosses.ByWorld = table.freeze({
 	table.freeze({ "GoblinKing", "CursedKing", "CourtJester" }),
 	table.freeze({ "AvalancheKing", "BlizzardShaman", "IceDragon" }),
+	table.freeze({ "GoblinKing", "CursedKing", "CourtJester" }), -- World 3 reuses World 1's abilities (docs/WORLD_REPLACEMENT.md)
+	table.freeze({ "AvalancheKing", "BlizzardShaman", "IceDragon" }), -- World 4 (event) reuses World 2's
 })
 Bosses.All = table.freeze({
 	"GoblinKing",
@@ -130,10 +132,10 @@ Bosses.Ability = table.freeze({
 })
 
 -- Variant of the n-th boss of a run: a pure function of (runId, n, previous), never equal to `previous`.
--- `world` (default 1, only 2 selects World 2) picks the pool; World 1 results are unchanged.
+-- `world` (1-4, default 1) picks the pool; World 1 and 2 results are unchanged.
 function Bosses.Roll(runId: number, n: number, previous: string?, world: number?): string
 	local pool = {}
-	for _, id in Bosses.ByWorld[if world == 2 then 2 else 1] do
+	for _, id in Bosses.ByWorld[world or 1] or Bosses.ByWorld[1] do
 		if id ~= previous then
 			table.insert(pool, id)
 		end

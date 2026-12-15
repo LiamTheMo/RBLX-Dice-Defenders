@@ -6,9 +6,9 @@ local Match = require(Server.Rules.Match)
 local Dice = require(Server.Config.Dice)
 
 test("stages: six per world, validated, each opens after the one before", function()
-	expect(Stages.Valid(1, 6) and Stages.Valid(2, 1), "ids in range")
+	expect(Stages.Valid(1, 6) and Stages.Valid(2, 1) and Stages.Valid(3, 1) and Stages.Valid(4, 6), "ids in range (4 worlds)")
 	expect(
-		not Stages.Valid(1, 7) and not Stages.Valid(3, 1) and not Stages.Valid(1, 0) and not Stages.Valid(1, 1.5),
+		not Stages.Valid(1, 7) and not Stages.Valid(5, 1) and not Stages.Valid(1, 0) and not Stages.Valid(1, 1.5),
 		"ids out of range"
 	)
 	expect(Stages.Open({}, 1, 1) and not Stages.Open({}, 1, 2), "stage 1 is always open")
@@ -28,7 +28,7 @@ test("stage rewards: first clear = 3x the repeat plus Trait Crystals; later stag
 	expect(first.TraitCrystals == 3 and again.TraitCrystals == nil, "crystals only on the first clear")
 	expect(Stages.Reward(1, 6, false).Gold > Stages.Reward(1, 1, false).Gold, "harder stage pays more")
 	expect(math.abs(Stages.Reward(2, 1, false, 2).Gold - Stages.Reward(2, 1, false).Gold * 2) <= 1, "the multiplier scales the counters")
-	expect(Stages.Reward(2, 1, false).Gold > again.Gold, "Frost Peaks stage 1 (x10 HP) pays more than Dice Kingdom stage 1")
+	expect(Stages.Reward(2, 1, false).Gold > again.Gold, "Moonlit Mountain stage 1 (x10 HP) pays more than Rift Dungeon stage 1")
 end)
 
 test("a stage run clears at its wave; Infinite uses the last stage's HP multiplier", function()

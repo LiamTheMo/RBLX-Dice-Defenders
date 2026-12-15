@@ -1,13 +1,10 @@
 # New dice L03-L06 and M03-M05, boss drops, wave-500 decks
 
-Rules are written and tested (`src/server/Rules/NewDice/Ascended.luau`, `tests/luau/ascended.spec.luau`). The dice are in
-`Config/Dice.Pending`, so nothing can roll, drop or be granted yet. They have no art, Display / DiceAssets rows, icons or VFX.
-To release one: build its art (brief below), then add its id to `RELEASED` in `Config/Dice`. The `-- @release` header in
-`ascended.spec.luau` releases them for that spec only.
+Status: **Implemented** (verified against code on branch v0.06). The seven dice are released: their ids are in `RELEASED` in `Config/Dice.luau` (`Dice.Pending` is empty), the rules are in `src/server/Rules/NewDice/Ascended.luau` (tests: `tests/luau/ascended.spec.luau`), and Display, DiceAssets, model data and VFX profile rows exist (`Shared/Display.luau`, `Shared/DiceAssets.luau`, `Client/Controllers/Dice/*ModelData.luau`, `Client/Controllers/Effects/Dice/Profiles/L03.luau` to `M05.luau`). The earlier text that said they were pending, unrollable and without art was stale. Status per section is marked below. Roll: L03-L06 are in the Roll pool like any Legendary (a Legendary is 1 in 11); M03-M05 are never in the pool (`Config/Roll.luau` excludes `Balance.BossDice`).
 
 ## Legendaries (board fill)
 
-The board is 5 columns x 3 rows. Bonuses are read at shot time; one source never stacks with itself, different sources multiply.
+Status: **Implemented** (`Config/Dice.luau`, `Rules/NewDice/Ascended.boardMul`). The board is 5 columns x 3 rows. Bonuses are read off the board at shot time; one source never stacks with itself (the best copy counts), and the damage bonuses of different sources **add** to each other (code: "every Ascended bonus adds to the others; none multiplies"); attack-speed bonuses also add.
 
 | Id | Name | Base | Ability |
 |----|------|------|---------|
@@ -18,23 +15,28 @@ The board is 5 columns x 3 rows. Bonuses are read at shot time; one source never
 
 Fill bonuses also add attack speed: Meridian +15% (row full), Pillar +15% (column full), Mosaic +25% (board full), Pantheon +4% per type.
 
-Past wave 70 each of those bonuses also grows every wave cleared, uncapped (`from` / `perWave` in `Config/Dice`): Meridian
-+1.8%, Pillar +3.1%, Mosaic +3.1%, Pantheon +0.07% per type. They multiply, so together they grow about as w^3 like the enemy HP.
-Class ramps (Legendary class 7..15) are in `Config/DiceClasses`.
+Past wave 70 (`from = 70`) each of those bonuses also grows every wave cleared, uncapped (`perWave` in `Config/Dice`): Meridian
++1.8%, Pillar +3.1%, Mosaic +3.1%, Pantheon +0.07% per type (`grown()` in `Ascended.luau`). The original note that they multiply and grow about as w^3 like the enemy HP is **not what the code does**: the bonuses add, so growth is linear in the wave per source. Class ramps (Legendary class 7..15: Meridian +2%, Pillar +5%, Mosaic +3%, Pantheon +0.5% per type per class) are in `Config/DiceClasses` and are marked tune guesses there.
 
 ## Boss Mythics (effect fires when two of that die are merged together)
 
+Status: **Implemented** (`Ascended.Merge`, `Config/Dice.luau`). Rows that differed from the original proposal are corrected below.
+
 | Id | Name | Boss | Duel (hits the opponent) | Solo / Co-op (boon) |
 |----|------|------|--------------------------|---------------------|
-| M03 | Gavel | Cursed King | Locks 2 random opponent dice for 5 s | All your dice deal double damage and attack 60% faster for 8 s |
-| M04 | Harlequin | Court Jester | Knocks the opponent's 2 highest-pip dice down to a lower pip | Lifts your 2 lowest-pip dice by 2 pips |
-| M05 | Marauder | Goblin King | Sends 6 Grunts into the opponent's lane | Pays MP worth 2 Summons |
+| M03 | Gavel | Cursed King | Locks 2 random opponent dice for 5 s | Every Gavel merge gives ALL dice, the teammate's too, +15% damage and +7.5% attack speed for the rest of the match, up to 100 merges (`gavel.coopBonus`, `coopSpeed`, `cap`) |
+| M04 | Harlequin | Court Jester | Knocks the opponent's 2 highest-pip dice down to a random lower pip | Co-op: 2 random dice on the teammate's board gain 1-2 pips; Solo: on your own board (not the die just made) |
+| M05 | Marauder | Goblin King | Sends 6 Grunts into the opponent's lane | Pays MP worth 2 Summons (at your current Summon cost) |
 
-Drop: a boss killed on a cleared wave can drop its Mythic at any boss wave, a flat 0.1% up to wave 51, then +0.01% per wave, capped at 1%
+Class steps (class 12 and 15: more locks, longer locks, more dice, more Grunts, more MP) are in `Config/DiceClasses`.
+
+Drop (**Implemented**): a boss killed on a cleared wave can drop its Mythic at any boss wave, a flat 0.1% up to wave 51, then +0.01% per wave, capped at 1%
 (`Balance.BossDieDrop`, `Balance.BossDice`, `Quests.BossDieDrop`). They are never in the Roll pool, never featured and never
 a shop / milestone random die. The drop shows in the loot feed; the die is paid with the run reward.
 
 ## Wave 500 (retired balance simulator, with the seven dice released, all dice top level, 12 seeds, "full" bot)
+
+Status: **Historical**, not re-run and not verifiable here (the simulator that produced it is gone; `tools/sim/` holds later tools). It assumed the bonuses multiply, which the code does not do (they add), so treat the figures as unreliable for the current build. The deck claims below are **not verified**.
 
 | Deck | Lost wave min / median / max (cap 800) |
 |------|------------------------------------------|
@@ -48,6 +50,8 @@ So the wave-500 deck is the four fill dice with Overgrowth; Harlequin or Eclipse
 Other decks are unchanged. Past wave ~400 one boss wave is the usual cliff, hence the spread.
 
 ## Icon descriptions (one per die)
+
+Status: **Art brief** (not code). DiceAssets and model rows exist for all seven; whether the icons match these descriptions was not checked.
 
 Common to all: the die seen from the front at a 3/4 angle (top face + front face + right face), the rarity creature sitting on
 the top face (Legendary = snake base, Mythic = wolf base, recoloured only), 7 pips showing at pip 1 on the top face, rarity
@@ -77,6 +81,8 @@ glow behind it (Legendary gold, Mythic red-pink), square 1:1, transparent backgr
   lime. Background glow: toxic green.
 
 ## Art brief for the art session
+
+Status: **Art brief** (not code); VFX profiles exist for all seven under `Controllers/Effects/Dice/Profiles`. Match against them was not checked.
 
 Follow `UNIFIED_SPEC.md` and the owner's dice rules: build from the rarity base model (Legendary snake, Mythic wolf), copy the
 creature, recolour only, 4-stud die, 7 tiers, ParticleEmitter VFX. Suggested looks:

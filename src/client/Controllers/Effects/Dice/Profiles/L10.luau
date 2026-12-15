@@ -19,7 +19,7 @@ local SMOKE = { "#6A5C94", "#4A4A52", DEEP } -- grey-violet cloud
 
 L10.schema = 2
 L10.id = "L10"
-L10.name = "Prism"
+L10.name = "Dusk Prism"
 L10.palette = { hot = PINK, mid = VIOLET, cool = DEEP }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.

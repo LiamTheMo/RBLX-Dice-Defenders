@@ -24,7 +24,7 @@ local CLAW = { MOSS2, MOSS, DEEP }
 
 M05.schema = 2
 M05.id = "M05"
-M05.name = "Marauder"
+M05.name = "Hex Cleaver"
 M05.palette = { hot = LIME, mid = BRASS, cool = MOSS }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when it is set.

@@ -27,7 +27,7 @@ test("wired L/M dice carry complete model data", function()
 		for _, typeId in ids do
 			local style = data.Styles[typeId]
 			expect(
-				style ~= nil and style.Name == (ASSET_NAME[typeId] or Display.Dice[typeId].Name),
+				style ~= nil and type(style.Name) == "string" and style.Name ~= "", -- asset-side name (the Display name is the anime v2 name)
 				typeId .. " style matches Display"
 			)
 			local ids = Assets.Models[typeId]
@@ -59,15 +59,26 @@ test("wired L/M dice carry complete model data", function()
 	end
 end)
 
-test("creature dice carry per-part colours for the grey Roblox import", function()
-	for typeId, creature in { L01 = "Snake", M01 = "Wolf", S01 = "Dragon" } do
-		for tier = 1, 7 do
-			local colours = Assets.Colors[typeId][tier]
-			expect(
-				string.match(colours[creature] or "", "^#%x%x%x%x%x%x$") ~= nil and colours.Trim ~= nil,
-				typeId .. " tier " .. tier .. " colours " .. creature
-			)
+test("L01 is the v2 Legendary base (no creature): Trim and Gem colours, no Snake part, every tier", function()
+	for tier = 1, 7 do
+		local colours = Assets.Colors.L01[tier]
+		expect(
+			string.match(colours.Trim or "", "^#%x%x%x%x%x%x$") ~= nil
+				and string.match(colours.Gem or "", "^#%x%x%x%x%x%x$") ~= nil
+				and colours.Snake == nil,
+			"L01 tier " .. tier
+		)
+	end
+end)
+
+test("M01 uses the v2 Mythic base (no creature): pip, trim and jewel colours (the body is the textured top), own tier ids", function()
+	for tier = 1, 7 do
+		local colours = Assets.Colors.M01[tier]
+		for _, part in { "Pips", "Trim", "Gem", "GemFrame" } do
+			expect(string.match(colours[part] or "", "^#%x%x%x%x%x%x$") ~= nil, "M01 tier " .. tier .. " " .. part)
 		end
+		expect(colours.Wolf == nil, "M01 tier " .. tier .. " carries no wolf")
+		expect(Assets.Models.M01[tier] ~= Assets.Previous.Models.M01[tier], "M01 tier " .. tier .. " id is the new one")
 	end
 end)
 

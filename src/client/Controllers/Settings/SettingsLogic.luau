@@ -32,7 +32,22 @@ function SettingsLogic.fromFraction(id: string, f: number): any
 	return SettingsLogic.clean(def, min + ((def.max :: number) - min) * math.clamp(f, 0, 1))
 end
 
+-- Phone description plan: one line, shrunk to fit the column (never under 70% of `size`); hidden when it cannot fit, so no row ever shows a
+-- clipped sentence or grows past the list. widthAtSize = the text's measured width at `size`. Returns textSize, show.
+function SettingsLogic.phoneDesc(widthAtSize: number, colW: number, size: number): (number, boolean)
+	local room = colW * 0.98
+	if widthAtSize <= room then
+		return size, true
+	end
+	local fitted = math.floor(size * room / widthAtSize)
+	return fitted, fitted >= math.ceil(size * 0.7)
+end
+
+-- "reducedMotion" is not a stored setting: Effects Quality "Low" is the reduced-motion tier (no Settings row, so no icon art).
 function SettingsLogic.get(id: string): any
+	if id == "reducedMotion" then
+		return values.effectsQuality == "Low"
+	end
 	return values[id]
 end
 

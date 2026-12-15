@@ -21,7 +21,7 @@ local SNAKE = { GOLD, GOLD, MAG }
 
 L05.schema = 2
 L05.id = "L05"
-L05.name = "Mosaic"
+L05.name = "Rune Grid"
 L05.palette = { hot = GOLD, mid = TEAL, cool = BASE }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.

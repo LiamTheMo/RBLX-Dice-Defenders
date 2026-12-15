@@ -20,6 +20,15 @@ BossWalk.Data = {
 	AvalancheKing = require(script.Parent.BossWalkData.AvalancheKing) :: Data,
 	BlizzardShaman = require(script.Parent.BossWalkData.BlizzardShaman) :: Data,
 	IceDragon = require(script.Parent.BossWalkData.IceDragon) :: Data,
+	-- World 1 (Rift Dungeon) skinned models (Shared.EnemyAssets): Joints are Bone names, Transform in the bone's own frame.
+	RiftScarab = require(script.Parent.BossWalkData.RiftScarab) :: Data,
+	GateWraith = require(script.Parent.BossWalkData.GateWraith) :: Data,
+	StoneImp = require(script.Parent.BossWalkData.StoneImp) :: Data,
+	RiftHound = require(script.Parent.BossWalkData.RiftHound) :: Data,
+	ShardBat = require(script.Parent.BossWalkData.ShardBat) :: Data,
+	RiftOgre = require(script.Parent.BossWalkData.RiftOgre) :: Data,
+	GateKnight = require(script.Parent.BossWalkData.GateKnight) :: Data,
+	RiftWarden = require(script.Parent.BossWalkData.RiftWarden) :: Data,
 }
 
 -- Balance studs per animation-stud on each layout (boss speed x cycle seconds of the path, from each anim spec).

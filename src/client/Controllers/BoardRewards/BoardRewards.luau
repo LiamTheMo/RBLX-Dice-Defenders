@@ -17,7 +17,7 @@ local make = UiKit.make
 local ACTION = "BoardRewardsClose"
 local W, H = 700, 520
 local TIERS =
-	{ -- { pill label, Last rank, gems, gold, crystals, tablet id, tablets }: display copies of Rules/Leaderboard.Tiers
+	{ -- { pill label, Last rank, gems, gold, crystals, shard id, shards }: display copies of Rules/Leaderboard.Tiers
 		{ "TOP 1", 1, 20000, 30000, 100, "TabletLegendary", 3 },
 		{ "TOP 2", 2, 15000, 22000, 50, "TabletLegendary", 2 },
 		{ "TOP 3", 3, 10000, 15000, 25, "TabletLegendary", 1 },

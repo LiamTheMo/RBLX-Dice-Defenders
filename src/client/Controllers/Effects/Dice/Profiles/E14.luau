@@ -217,7 +217,7 @@ end
 
 E14.schema = 2
 E14.id = "E14"
-E14.name = "Surge"
+E14.name = "Psi Zap"
 E14.palette = { hot = HI, mid = MID, cool = BASE }
 
 -- Server cycle (Dice.luau every 8, duration 6; Epics.luau SURGE_DELAY 0.4); DiceWiring reads these.

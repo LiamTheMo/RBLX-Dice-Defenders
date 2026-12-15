@@ -26,7 +26,7 @@ local DEAL = { M, T, P }
 
 M04.schema = 2
 M04.id = "M04"
-M04.name = "Harlequin"
+M04.name = "Trick Mask"
 M04.palette = { hot = MP, mid = M, cool = T }
 
 local function em(

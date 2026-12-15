@@ -22,7 +22,7 @@ local ARM_C = { GREEN, GREEN, GOLD }
 
 L06.schema = 2
 L06.id = "L06"
-L06.name = "Pantheon"
+L06.name = "Shrine Gate"
 L06.palette = { hot = GLOW, mid = GOLD, cool = "#14204F" }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.

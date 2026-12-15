@@ -94,7 +94,7 @@ local ART = { -- product art per ShopLogic ART key
 	Coin = ICON.Gold, -- Gold packs: the HUD coin
 	Chest = Q.IconChest,
 	TraitCrystal = Sprites.TraitCrystal,
-	TabletCommon = BagSprites.MatTabletCommon, -- the real tablet icons (the Bag's)
+	TabletCommon = BagSprites.MatTabletCommon, -- the real shard icons (the Bag's)
 	TabletRare = BagSprites.MatTabletRare,
 	TabletEpic = BagSprites.MatTabletEpic,
 	TabletLegendary = BagSprites.MatTabletLegendary,
@@ -199,7 +199,7 @@ local HEAD_ICON = { -- a picture before each section title
 	["TRAIT CRYSTALS"] = Sprites.TraitCrystal,
 	GEMS = ICON.Gems,
 	GOLD = ICON.Gold,
-	["DICE TABLETS"] = BagSprites.MatTabletEpic,
+	["DICE SHARDS"] = BagSprites.MatTabletEpic,
 	BOOSTS = BagSprites.PotionRoll,
 }
 
@@ -322,7 +322,7 @@ local function bulletIcon(parent, b, cx: number, cy: number, z: number, bw: numb
 		bw, bh = bw * 1.15, bh * 1.15
 	end
 	if b.ArtKey and ART[b.ArtKey] then
-		return pic(parent, ART[b.ArtKey], cx, cy, bw, bh, z, "BulletIcon") -- the tablet's own icon
+		return pic(parent, ART[b.ArtKey], cx, cy, bw, bh, z, "BulletIcon") -- the shard's own icon
 	elseif b.RandomRarity and BagSprites["RandomDie" .. b.RandomRarity] then
 		return pic(parent, BagSprites["RandomDie" .. b.RandomRarity], cx, cy, bw, bh, z, "BulletIcon")
 	elseif b.Icon == "Dice3" then
@@ -383,7 +383,7 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	end
 	if item.Art == "HeroArt" or item.Art == "MythArt" then
 		pic(self._canvas, ART[item.Art], ox, oy, iconW - 8, iconW - 8, 26, "Art")
-	elseif ART[item.Extra] then -- a bundle: the random die centred, its tablets tucked close around it
+	elseif ART[item.Extra] then -- a bundle: the random die centred, its shards tucked close around it
 		for _, o in { { -88, -26 }, { -78, 46 }, { 88, 20 } } do
 			pic(self._canvas, ART[item.Art], ox + o[1] * k, oy + o[2] * k, 74 * k, 74 * k, 26, "Art")
 		end
@@ -399,11 +399,10 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		valuePill(panel, item.Value, textX0 + textW, 30)
 	end
 	local bullets = item.Bullets or {}
-	local gap = 16
-	local SLOTS = 6 -- the widest bundle (Starter Pack): every bundle's cells are this one square size
-	local cw = math.min(112, math.floor((textW - (SLOTS - 1) * gap) / SLOTS))
+	local gap = ShopLogic.HERO_GAP -- the widest bundle (Starter Pack) has HERO_SLOTS cells: every bundle's cells are this one square size
+	local cw = ShopLogic.heroCell(rowW, fx)
 	local phone = L.fx < 0.85
-	local ch, cellY = math.min(108, cw), 54 -- square cells
+	local ch, cellY = math.min(108, cw), ShopLogic.HERO_CELL_Y -- square cells
 	for i, b in bullets do
 		-- the Play menu's reward cell (= the Bag cell): rarity cell + glow, quantity top left (the Bag level's spot), name bottom right
 		local cur = CURRENCY[b.Name or ""]
@@ -434,7 +433,7 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		qty.AnchorPoint, qty.TextXAlignment = Vector2.zero, Enum.TextXAlignment.Left
 		qty.Position, qty.Size = UDim2.fromOffset(px(9), px(4) - 1), UDim2.fromOffset(math.floor(cw * 0.6), px(28))
 		qty.TextSize = px(24)
-		local name = string.gsub(b.Name or "", "^%a+ Tablet$", "Tablet") -- the cell colour already shows the rarity
+		local name = string.gsub(b.Name or "", "^%a+ Shard$", "Shard") -- the cell colour already shows the rarity
 		local nm = label(cell, "Name", name, ROLE.bullet, px(24), 0, 0, cw - px(12), 30)
 		nm.AnchorPoint, nm.TextXAlignment = Vector2.one, Enum.TextXAlignment.Right
 		nm.Position, nm.Size = UDim2.new(1, -px(6), 1, -px(3)), UDim2.fromOffset(cw - px(12), px(26))
@@ -754,7 +753,7 @@ function View:_drawCard(L, item, x: number, y: number, pack: boolean, w: number,
 	end
 	if pack then
 		label(panel, "Name", nameText, role, nameSize, nameCx, nameY, nameW, 29)
-	else -- Gold / tablet cards: the name starts at the left of the text column (the value pill may overlap its right end)
+	else -- Gold / shard cards: the name starts at the left of the text column (the value pill may overlap its right end)
 		label(panel, "Name", nameText, role, nameSize, artZone + 4 * fx, nameY, nameW, 29, 0)
 	end
 	if item.Struck then -- first time: the real (doubled) amount above, the normal amount crossed out in red under it
@@ -870,7 +869,9 @@ function View:_build()
 	L.btnH = math.max(BTN_H, math.ceil(44 / k)) -- >= 44 real px
 	L.heroBtnH = math.max(54, L.btnH)
 	L.heroBw = math.floor(211 * L.fx)
-	L.heroH = if L.fx < 0.85 then 200 else HERO_H -- phones: a shorter bundle card (the cells are squares, there is nothing to fill 252 px)
+	-- phones: a shorter bundle card (the cells are squares), but never so short that the price row overlaps the cells
+	local heroBase = if L.fx < 0.85 then 200 else HERO_H
+	L.heroH = ShopLogic.heroHeight(heroBase, L.rowW - math.floor(heroBase * 0.9), L.fx, L.heroBtnH) -- cells measured at the base picture width: the real one is wider, so its cells are never taller
 	L.cols = 3
 	L.colW = (L.rowW - 2 * ROW_GAP) / 3
 	-- text sizes: one per role across everything it labels

@@ -33,11 +33,11 @@ Balance.DuelMinLevel = 1 -- account level that unlocks 1v1 (FIND MATCH); 1 = ope
 Balance.SummonCost = table.freeze({ base = 10, step = 10 }) -- MP: base + step * summons so far
 -- Run reward (*tune*): per wave cleared.
 -- Gold per wave follows the gem schedule (Formulas.WaveGold = WaveGems x GoldPerGem, so mini-boss and boss waves pay more).
-Balance.Reward = table.freeze({ goldPerWave = 15, xpPerWave = 10 })
+Balance.Reward = table.freeze({ xpPerWave = 10 })
 -- Infinite runs pay the per-wave formula x this (*tune*): Infinite enemies have Stages.InfiniteHpMul x HP, so a run reaches fewer waves.
 Balance.InfiniteMul = table.freeze({ Gold = 2.2, Gems = 2.2, Xp = 1.7 })
 Balance.GoldPerGem = 1.5 -- gold per gem of a wave: slightly more than the gems
--- Tablet drops (*tune*): every cleared wave rolls each tablet once. Chance in percent = StartPct at wave From, plus PerWavePct
+-- Shard drops (*tune*): every cleared wave rolls each shard once. Chance in percent = StartPct at wave From, plus PerWavePct
 -- for each wave after it, capped at MaxPct; 0 before From. Mythic is ~0.1% a wave at wave 100.
 local function drop(item, from, startPct, perWavePct, maxPct)
 	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
@@ -46,7 +46,7 @@ end
 -- chance in percent: StartPct up to wave From, then plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
 Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
 Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
--- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, tablet drop chances) x RewardMul;
+-- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, shard drop chances) x RewardMul;
 -- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals and IcicleDropPct percent for the Icicle weapon. Closed to players for now:
 -- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
 Balance.World2 = table.freeze({
@@ -57,7 +57,7 @@ Balance.World2 = table.freeze({
 	CrystalMax = 2,
 	IcicleDropPct = 1, -- each cleared wave: this percent chance to drop the Icicle weapon (once owned, it stops dropping)
 })
-Balance.TabletPotionMul = 1.5 -- Tablet Potion: every tablet drop chance (after its cap) is multiplied while it lasts
+Balance.TabletPotionMul = 1.5 -- Shard Potion: every shard drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
 	drop("TabletCommon", 1, 4, 0.2, 30),
 	drop("TabletRare", 5, 1, 0.1, 12),
@@ -102,9 +102,9 @@ Balance.BruteMpMul = 5
 Balance.BossMpMul = 10
 
 -- 1v1 Duel (docs/DICE_RATING.md sections 4 and 9): no wave cap and no draws; it ends at 0 lives or a surrender/forfeit.
--- Scaling from Random Dice PvP (docs/_archive/DUEL_SCALING.md): a boss ends every wave with HP BossPerRound x wave + AbsorbShare x the
+-- Scaling from Random Dice PvP (docs/DICE_RATING.md): a boss ends every wave with HP BossPerRound x wave + AbsorbShare x the
 -- lane's remaining mob HP (the boss absorbs them); from DeathWave mobs get tougher and faster; from BerserkWave a kill pays a
--- fixed BerserkMp and the boss is faster. (25000 x round was the owner's Random Dice spec; 40000 since docs/DICE_REBALANCE_PROPOSAL.md; the 40 s floor is the spec).
+-- fixed BerserkMp and the boss is faster. (25000 x round was the owner's Random Dice spec; 40000 in docs/DICE_REBALANCE_PROPOSAL.md; now 20000; the 40 s floor is the spec).
 Balance.Duel = table.freeze({
 	MinWavesForRewards = 3,
 	BossPerRound = 20000,
@@ -176,6 +176,11 @@ Balance.Remotes = table.freeze({
 	TraitSwap = table.freeze({ rate = 10, burst = 12 }),
 	TraitReroll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
+	Cast = table.freeze({ rate = 2, burst = 4 }), -- *tune* (Config/Movesets.CastGap is the real gap between two taps)
+	EvolveDie = table.freeze({ rate = 2, burst = 4 }), -- *tune*
+	RaiseMastery = table.freeze({ rate = 4, burst = 6 }), -- *tune*
+	ClaimRefund = table.freeze({ rate = 1, burst = 3 }),
+	FinishOnboarding = table.freeze({ rate = 1, burst = 3 }),
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
 	AdminRoll = table.freeze({ rate = 1, burst = 3 }),
 	AdminBoss = table.freeze({ rate = 1, burst = 3 }),
@@ -190,5 +195,33 @@ Balance.LogInterval = 5 -- seconds between violation log lines per player
 -- kickFailures-th failure of a session kicks.
 Balance.CommunityGroupId = 33284082 -- the experience group: the Rewards NPC pays its members once
 Balance.Redeem = table.freeze({ freeFailures = 5, lockSeconds = 15, maxLockSeconds = 600, kickFailures = 50 })
+
+-- Dice evolution (Rules/Evolution, docs/MOVESET_FRAMEWORK.md "Evolution implementation"). Enabled = false: the EvolveDie remote
+-- answers "ComingSoon" and spends nothing (an already evolved die keeps its rows). It spends World materials, so it changes the
+-- progression economy: flip it on at publish. A die must be at its rarity's top level. Cost[rarity][stage] = Amount of the
+-- stage's material Tier (Stages.Material, paid from either world: Dice Kingdom first). *tune*
+Balance.Evolution = table.freeze({
+	Enabled = false,
+	Cost = table.freeze({
+		Legendary = table.freeze({ table.freeze({ Tier = 3, Amount = 10 }), table.freeze({ Tier = 4, Amount = 20 }) }),
+		Mythic = table.freeze({ table.freeze({ Tier = 4, Amount = 15 }), table.freeze({ Tier = 5, Amount = 25 }) }),
+		Secret = table.freeze({ table.freeze({ Tier = 5, Amount = 20 }), table.freeze({ Tier = 5, Amount = 40 }) }),
+	}),
+})
+
+-- Die masteries (Rules/Mastery, Shared/DieMastery): copies past a die's top level buy small permanent perks. Enabled = false: the
+-- RaiseMastery remote answers "ComingSoon" and no perk applies in a match. It turns spare copies into power, so flip it on at publish.
+Balance.Masteries = table.freeze({ Enabled = false })
+
+-- Revamp refund (Rules/Refund, docs/REVAMP_REFUND.md): on a profile's first join the expected cost of re-obtaining its dice is
+-- paid as Gems and Gold. Enabled = false changes nothing at all. ResetInventory = true (only acts while Enabled) also resets the dice
+-- to the starter set at the same moment the refund is computed, so the two can never get out of step. Flip both together at publish.
+Balance.RevampRefund = table.freeze({
+	Enabled = false,
+	ResetInventory = false,
+	Pool = "Standard", -- the Config/Roll pool whose odds, price and pity price the dice
+	MaxGems = 10_000_000, -- per-profile caps, 10x the first draft so one Secret (1M Gems) no longer eats the whole cap *tune*
+	MaxCoins = 100_000_000,
+})
 
 return table.freeze(Balance)

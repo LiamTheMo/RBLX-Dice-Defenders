@@ -3,6 +3,7 @@
 -- clock (`paused` shifts it like Wd/Bd/Ws):
 --   Bu burn (E01 / S01 DoT)   Pu poison, Ps its stacks   Su slow (any dice slow, rift, boss gravity)
 --   Pl pull (E03 / rift rewind)   Tu tether (E12 lease)   Lu link (L09 web expiry)
+--   Wk weak (a Moveset move: takes more from every die)   Sn stun (a Moveset move: held still)
 local StatusStamps = {}
 
 function StatusStamps.Build(enemy, now: number, paused: number): { [string]: number }
@@ -22,6 +23,7 @@ function StatusStamps.Build(enemy, now: number, paused: number): { [string]: num
 	end
 	out.Bu, out.Pu, out.Ps = burn, poison, stacks
 	out.Su, out.Pl, out.Tu, out.Lu = enemy.slowUntil, enemy.pullUntil, enemy.tetherUntil, enemy.linkUntil
+	out.Wk, out.Sn = if enemy.weak then enemy.weak.at else nil, enemy.stunUntil
 	for key, t in out do
 		if t > now or key == "Ps" then
 			out[key] = if key == "Ps" then t else t + paused

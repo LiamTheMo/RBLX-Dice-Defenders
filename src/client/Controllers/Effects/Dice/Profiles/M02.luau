@@ -23,7 +23,7 @@ local BOOSTC = { GOLD, GOLD, ORANGE } -- boost streaks / rim: no PALE stop, addi
 
 M02.schema = 2
 M02.id = "M02"
-M02.name = "Eclipse"
+M02.name = "Dome Veil"
 M02.palette = { hot = PALE, mid = GOLD, cool = NAVY }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.

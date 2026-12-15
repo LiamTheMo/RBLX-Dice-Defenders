@@ -202,7 +202,7 @@ end
 
 C02.schema = 2
 C02.id = "C02"
-C02.name = "Needle"
+C02.name = "Rift Dagger"
 C02.palette = { hot = HI, mid = BASE, cool = SHADOW }
 C02.beats = {
 	idle = {

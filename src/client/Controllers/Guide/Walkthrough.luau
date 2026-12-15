@@ -12,6 +12,7 @@ local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.Parent.NetClient)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local UiKit = require(script.Parent.Parent.UiKit)
+local Spotlight = require(script.Parent.Parent.Spotlight)
 local SharedSprites = require(script.Parent.Parent.SharedSprites)
 local WalkthroughLogic = require(script.Parent.WalkthroughLogic)
 
@@ -91,19 +92,9 @@ function Walkthrough.new(deps)
 		ScreenInsets = Enum.ScreenInsets.None,
 		Enabled = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
-	local bars = {} -- four bars round the target: the whole screen goes dark except a hole over it (taps pass through the hole only)
-	for i = 1, 4 do
-		bars[i] = UiKit.make("Frame", {
-			Name = "Dim" .. i,
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BackgroundTransparency = 0.3,
-			BorderSizePixel = 0,
-			Active = true, -- swallows taps so nothing else opens
-			Visible = false,
-			ZIndex = 1,
-		}, dimGui)
-	end
-	self._bars, self._dimGui = bars, dimGui
+	-- four bars round the target: the whole screen goes dark except a hole over it (taps pass through the hole only)
+	local sp = Spotlight.new({ DimParent = dimGui, ArrowParent = gui, Transparency = 0.3, DimZ = 1, Name = "Dim" })
+	self._sp, self._dimGui = sp, dimGui
 	local card = Chrome.panel(gui, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 0.8),
@@ -147,17 +138,6 @@ function Walkthrough.new(deps)
 		Size = UDim2.fromOffset(32, 28),
 		ZIndex = 6,
 	}, card)
-	local arrow = UiKit.make("ImageLabel", { -- the menu arrow art points right; Rotation turns it
-		BackgroundTransparency = 1,
-		Image = SharedSprites.MenuArrowRight.Image,
-		ImageColor3 = Color3.fromRGB(255, 40, 40),
-		ScaleType = Enum.ScaleType.Fit,
-		Rotation = 90,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(44, 44),
-		Visible = false,
-		ZIndex = 5,
-	}, gui)
 
 	local ring = UiKit.make("Frame", { -- a gold outline round the target (it never takes taps)
 		Name = "Ring",
@@ -170,7 +150,7 @@ function Walkthrough.new(deps)
 	UiKit.make("UIStroke", { Color = GOLD, Thickness = 4 }, ring)
 	self._ring = ring
 	self._gui, self._card, self._head, self._text = gui, card, head, text
-	self._next, self._arrow = nextBtn, arrow
+	self._next = nextBtn
 	self._steps, self._idx, self._id = nil, 1, nil
 	self._target, self._targetConn, self._scanAt = nil, nil, 0
 
@@ -331,9 +311,8 @@ function Walkthrough:Stop()
 	self:_untarget()
 	self._steps, self._id, self._swapDeck = nil, nil, nil
 	self._gui.Enabled, self._dimGui.Enabled = false, false
-	self._arrow.Visible = false
 	self._ring.Visible = false
-	self:_undim()
+	self._sp:Hide()
 end
 
 function Walkthrough:IsRunning(): boolean
@@ -361,29 +340,6 @@ function Walkthrough:_layout(phone: boolean, withNext: boolean)
 	self._text.Size = UDim2.new(1, -24, 0, textHeight)
 	self._text.TextSize = textSize
 	self._next.Size = if phone then UDim2.fromOffset(68, 24) else UDim2.fromOffset(84, 28)
-end
-
-function Walkthrough:_dim(x0: number, y0: number, x1: number, y1: number) -- the hole, in this gui's pixels
-	local sz, M = self._dimGui.AbsoluteSize, 4000 -- whole screen; the bars also run past it so notches and rounded corners are dark
-	-- the card gui's origin relative to the dim gui's (both report the same -58 top-bar origin, so adding the raw
-	-- AbsolutePosition shifted the hole 58 px up; only the safe-area inset between them is real)
-	local at = self._gui.AbsolutePosition - self._dimGui.AbsolutePosition
-	x0, y0, x1, y1 = x0 + at.X, y0 + at.Y, x1 + at.X, y1 + at.Y
-	local b = self._bars
-	x0, y0, x1, y1 = math.floor(x0), math.floor(y0), math.ceil(x1), math.ceil(y1) -- whole pixels: the bars meet with no seam
-	b[1].Position, b[1].Size = UDim2.fromOffset(-M, -M), UDim2.fromOffset(sz.X + 2 * M, y0 + M)
-	b[2].Position, b[2].Size = UDim2.fromOffset(-M, y1), UDim2.fromOffset(sz.X + 2 * M, math.max(0, sz.Y - y1) + M)
-	b[3].Position, b[3].Size = UDim2.fromOffset(-M, y0), UDim2.fromOffset(x0 + M, y1 - y0)
-	b[4].Position, b[4].Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(math.max(0, sz.X - x1) + M, y1 - y0)
-	for _, f in b do
-		f.Visible = true
-	end
-end
-
-function Walkthrough:_undim()
-	for _, f in self._bars do
-		f.Visible = false
-	end
 end
 
 function Walkthrough:_frame()
@@ -474,32 +430,26 @@ function Walkthrough:_frame()
 	if target and shown(target) then
 		local off = -self._gui.AbsolutePosition
 		local p, s = target.AbsolutePosition + off, target.AbsoluteSize
-		local cx, bob = p.X + s.X / 2, math.sin(os.clock() * 6) * 6
+		local cx = p.X + s.X / 2
 		self._ring.Visible = true
 		self._ring.Position = UDim2.fromOffset(p.X - 4, p.Y - 4)
 		self._ring.Size = UDim2.fromOffset(s.X + 8, s.Y + 8)
 		-- a small button gets the arrow; a big panel or card is only outlined
-		self._arrow.Visible = s.Y < screen.Y * 0.25 and s.X < screen.X * 0.25
-		self:_dim(p.X - 6, p.Y - 6, p.X + s.X + 6, p.Y + s.Y + 6)
+		local small = s.Y < screen.Y * 0.25 and s.X < screen.X * 0.25
+		local dir, gap = nil, 2
 		if cx < screen.X * 0.2 or cx > screen.X * 0.8 then -- a button on a side edge: point in from the side, not over its neighbours
-			local left = cx < screen.X * 0.5
-			self._arrow.Rotation = if left then 180 else 0
-			self._arrow.AnchorPoint = Vector2.new(if left then 0 else 1, 0.5)
-			self._arrow.Position = UDim2.fromOffset(if left then p.X + s.X + 6 + bob else p.X - 6 - bob, p.Y + s.Y / 2)
+			dir, gap = if cx < screen.X * 0.5 then "left" else "right", 6
 		else
-			local above = p.Y > screen.Y * 0.3
-			self._arrow.Rotation = if above then 90 else -90
-			self._arrow.AnchorPoint = Vector2.new(0.5, if above then 1 else 0)
-			self._arrow.Position = UDim2.fromOffset(cx, if above then p.Y - 2 + bob else p.Y + s.Y + 2 - bob)
+			dir = if p.Y > screen.Y * 0.3 then "down" else "up"
 		end
+		self._sp:Show(target, { Arrow = if small then dir else nil, Gap = gap, Pad = 6 })
 	else
-		self._arrow.Visible = false
 		self._ring.Visible = false
 		-- a step that points at something keeps the screen dark while that thing is still being found (menu opening, scan gap)
 		if (view.Kind == "Open" and view.Hud ~= nil) or (view.Kind == "Step" and view.Target ~= nil) then
-			self:_dim(0, 0, 0, 0)
+			self._sp:Show({ Position = self._gui.AbsolutePosition, Size = Vector2.zero }, { Pad = 0 })
 		else
-			self:_undim()
+			self._sp:Hide()
 		end
 	end
 	-- the card keeps to the bottom edge, clear of a target sitting there

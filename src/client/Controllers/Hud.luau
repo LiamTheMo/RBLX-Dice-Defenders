@@ -18,6 +18,7 @@ local Parts = require(script.Parent.Bag.Parts)
 local RarityCell = require(script.Parent.RarityCell)
 local TraitVisual = require(script.Parent.TraitVisual)
 local HudLogic = require(script.Parent.HudLogic)
+local CastButton = require(script.Parent.CastButton)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
 local RankSprites = require(script.Parent.RankSprites)
@@ -43,6 +44,10 @@ local TOASTS = {
 	MaxTier = "Already at max level",
 	WrongPhase = "Not available now",
 	NotInDeck = "That die isn't in your deck",
+	NotReady = "Not charged yet", -- tap-to-cast (Cast) codes
+	Cooldown = "Still recharging",
+	NoTarget = "No enemy in range",
+	NotCastable = "Needs a pip 7 copy on the board",
 	Throttled = "Too fast, try again", -- client throttle is per remote, so a 2nd power-up tap within 0.5 s is dropped
 }
 local MESSAGES = {
@@ -59,6 +64,7 @@ local SLOT_K = 158 / 140 -- upgrade tile art (128x140) scaled uniformly
 local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 140, 18
 local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = 347, 122
+local BOTTOM_W = 1152 -- design px: the bottom group (tiles + Summon) box
 local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
 local CONFIRM_W, CONFIRM_H, CONFIRM_BTN_W, CONFIRM_BTN_H = 600, 300, 250, 92
 local PRESS_NUDGE = 3 -- sheet scale: the pressed row's text sits 3 px lower
@@ -212,6 +218,39 @@ local function buildSlot(i: number, id: string)
 	end
 	icon.ZIndex = 6
 	local traitIcon = TraitVisual.Create(content, UDim2.fromOffset(6, 6), UDim2.fromOffset(40, 40), 7) -- the die's trait, top left
+	-- Info panel (icons only): the Pip 3+ / 5+ / 7 rows lit for the highest copy on the board (left edge) and a gold star once evolved.
+	local dots = {}
+	for d = 1, 3 do
+		local dot = make("Frame", {
+			Name = "Tier" .. d,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(12, 66 + (d - 1) * 14),
+			Size = UDim2.fromOffset(10, 10),
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, content)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, dot)
+		make("UIStroke", { Color = INK, Thickness = 1.5 }, dot)
+		dots[d] = dot
+	end
+	local evoStar = make("TextLabel", {
+		Name = "Evo",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(12, 52),
+		Size = UDim2.fromOffset(18, 18),
+		Font = FONT,
+		Text = "\u{2605}",
+		TextSize = 18,
+		TextColor3 = GOLD_TEXT,
+		Visible = false,
+		ZIndex = 7,
+	}, content)
+	local cast = CastButton.Create(content, function()
+		task.spawn(NetClient.Request, "Cast", id)
+	end)
+	cast.Hit.Position = UDim2.fromOffset(SLOT_W - 34, 34)
+	cast.Update(HudLogic.castInfo(nil, 0))
 	local slot = {
 		Hit = hit,
 		Tile = tile,
@@ -219,6 +258,9 @@ local function buildSlot(i: number, id: string)
 		Content = content,
 		Icon = icon,
 		TraitIcon = traitIcon,
+		Dots = dots,
+		EvoStar = evoStar,
+		Cast = cast,
 		IconColor = color,
 		Level = level,
 		Cost = cost,
@@ -234,6 +276,24 @@ local function buildSlot(i: number, id: string)
 		task.spawn(NetClient.Request, "PowerUp", id)
 	end)
 	return slot
+end
+
+-- Tap buttons (ring + ready glow) and the pip tier dots, from the last snapshot's Moves row of each slot; runs every frame so a
+-- cooldown ring fills smoothly on the match clock.
+local TIER_ON, TIER_OFF = Color3.fromRGB(255, 226, 150), Color3.fromRGB(52, 56, 78)
+local function paintMoves()
+	if not (ui and ui.SlotList) then
+		return
+	end
+	local now = MatchClock.Now()
+	for _, slot in ui.SlotList do
+		local dots = HudLogic.tierDots(slot.Move)
+		for d, dot in slot.Dots do
+			dot.BackgroundColor3 = if dots.On[d] then TIER_ON else TIER_OFF
+		end
+		slot.EvoStar.Visible = dots.Evo > 0
+		slot.Cast.Update(HudLogic.castInfo(slot.Move, now))
+	end
 end
 
 local function renderPowerUps(snap, show: boolean)
@@ -253,7 +313,12 @@ local function renderPowerUps(snap, show: boolean)
 			ui.SlotList[row.Id] = buildSlot(i, row.Id)
 		end
 	end
+	local moves = {}
+	for _, move in snap.Moves or {} do
+		moves[move.Id] = move
+	end
 	for _, row in rows do
+		ui.SlotList[row.Id].Move = moves[row.Id]
 		local slot, info = ui.SlotList[row.Id], HudLogic.slotInfo(row, snap.MP)
 		slot.State = info.State
 		slot.Hit.Active = info.State == "idle"
@@ -262,6 +327,7 @@ local function renderPowerUps(snap, show: boolean)
 		setText(slot.Cost, info.CostText)
 		paintSlot(slot)
 	end
+	paintMoves()
 end
 
 local SUMMON_RIM = Color3.fromRGB(255, 226, 150)
@@ -765,8 +831,8 @@ local function build()
 		Name = "Bottom",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 12, 1, -28), -- mockup centre sits 12 px right of the screen centre
-		Size = UDim2.fromOffset(1152, SLOT_H),
+		Position = UDim2.new(0.5, 12, 1, -28), -- mockup centre sits 12 px right of the screen centre (phones: rescale() re-places it)
+		Size = UDim2.fromOffset(BOTTOM_W, SLOT_H),
 	}, ui.Root)
 	make("UIScale", { Scale = GROUP_K }, ui.Bottom)
 	ui.Slots = make("Frame", {
@@ -894,6 +960,9 @@ local function rescale()
 	end
 	ui.Scale.Scale = s
 	ui.Root.Size = UDim2.fromOffset(screen.X / s, screen.Y / s) -- the emulated screen when EmulateSize is set
+	local bw, bx, bgap = HudLogic.bottomBox(screen.X, s, screen.Y < UiKit.PHONE_H, GROUP_K, BOTTOM_W)
+	ui.Bottom.Size = UDim2.fromOffset(bw, SLOT_H)
+	ui.Bottom.Position = UDim2.new(0.5, bx, 1, -bgap)
 	local inset = GuiService.TopbarInset.Height -- the bar copies Roblox's own top bar: buttons 44 px tall, 12 px in from the edge
 	local k = (if inset > 0 then inset else 58) / 58
 	ui.Inlet.Scale.Scale = math.clamp(44 * k / (ui.Inlet.H * s), 0.3, 2)
@@ -1273,6 +1342,7 @@ function Hud.Start()
 		end)
 	)
 	table.insert(connections, RunService.Heartbeat:Connect(updateCountdowns))
+	table.insert(connections, RunService.Heartbeat:Connect(paintMoves))
 
 	render(NetClient.Last or { Phase = "Loading" })
 end

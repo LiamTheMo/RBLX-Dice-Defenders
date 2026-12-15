@@ -149,8 +149,8 @@ View.__index = View
 
 -- Every number is design px. Full (slot 1068 x 507): panel 1065 x 500 at (2, 2); rows 70 tall at pitch 80.25 (Audio, 5 rows), x 14..1051;
 -- RESET DEFAULTS pill 340 x 52 centred 45 px above the panel bottom, flank lines either side.
-local function compute(W: number, H: number, compact: boolean)
-	local L = { W = W, H = H, compact = compact, touch = math.ceil(44 / K) }
+local function compute(W: number, H: number, compact: boolean, phone: boolean)
+	local L = { W = W, H = H, compact = compact, touch = math.ceil(44 / K), phone = phone }
 	if compact then
 		L.panelW, L.panelH = W - 4, H - 4
 		L.nameSize, L.descSize, L.pillSize, L.toggleSize, L.resetSize = 22, 16, 22, 20, 18
@@ -360,7 +360,10 @@ function View:_drawRow(L, list, def, y: number, rowH: number, lines: number, tra
 	art(row, rec, L.iconCx, rowH / 2, iw, ih, "Icon", z + 1)
 	local colW = controlLeft(L, def, trackLeft) - L.tgap - L.textLeft
 	local nameSize = fitted(def.name, L.nameSize, colW)
-	local descSize = fitted(def.desc, L.descSize, colW, DESC_K)
+	local descSize, showDesc = fitted(def.desc, L.descSize, colW, DESC_K), true
+	if L.phone then -- phones: the 12 real px floor is out of reach, so shrink to fit on one line or drop the sentence
+		descSize, showDesc = SettingsLogic.phoneDesc(Parts.measure(def.desc, L.descSize) * DESC_K, colW, L.descSize)
+	end
 	local nameH, lineH = round(nameSize * 1.2), round(descSize * 1.2)
 	local nameCy, descCy
 	if lines == 1 then -- the mockups set the block high in the row: name 18 above the centre, description 12.5 below (70 tall)
@@ -390,6 +393,7 @@ function View:_drawRow(L, list, def, y: number, rowH: number, lines: number, tra
 		stroke = 0.75,
 	})
 	desc.FontFace, desc.TextWrapped, desc.TextYAlignment = DESC_FONT, true, Enum.TextYAlignment.Center
+	desc.Visible = showDesc
 	local handles = DRAW[def.kind](L, row, def, rowH, z, self._update, trackLeft)
 	handles.Row = row
 	self.Rows[def.id] = handles
@@ -523,7 +527,8 @@ function View:_build()
 	end
 	for i, def in defs do
 		local colW = controlLeft(L, def, trackOf(def)) - L.tgap - L.textLeft
-		lines[i] = if Parts.measure(def.desc, math.max(minSize, L.descSize)) * DESC_K > colW * 0.98
+		lines[i] = if not L.phone
+				and Parts.measure(def.desc, math.max(minSize, L.descSize)) * DESC_K > colW * 0.98
 				and fitted(def.desc, L.descSize, colW, DESC_K) <= minSize
 			then 2
 			else 1
@@ -593,7 +598,8 @@ function View.new(slot, _deps)
 				a = a.Parent
 			end
 			K = k
-			self._L = compute(w, h, slot:GetAttribute("Compact") == true)
+			self._L =
+				compute(w, h, slot:GetAttribute("Compact") == true, a ~= nil and UiKit.screenSize(a).Y < UiKit.PHONE_H)
 			self._L.K = k
 			self:_build()
 		end)

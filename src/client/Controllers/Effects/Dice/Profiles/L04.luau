@@ -16,7 +16,7 @@ local HOT = { GLOW, HI, SMOKE } -- heavy / boss glow: ends neutral grey (stands 
 
 L04.schema = 2
 L04.id = "L04"
-L04.name = "Pillar"
+L04.name = "Sky Spire"
 L04.palette = { hot = GLOW, mid = HI, cool = SHADOW }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.

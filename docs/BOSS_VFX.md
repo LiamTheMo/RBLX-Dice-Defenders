@@ -1,4 +1,4 @@
-# Boss VFX: the 9 s drop cutscene and the boss auras
+# Boss VFX: the 9 s drop cutscene, the boss auras and the ability presentation
 
 Look only: nothing here decides a drop, a damage number or a reward. The job record (studies, captures, reviews) lives in
 `Assets/Models/Dice/reference/v1.00 Release/cutscene/` (`_job/` is the work folder).
@@ -24,6 +24,7 @@ The server's Solo pause (`Match.Pause`) takes its length from `TOTAL`, so Solo p
 - `DropCutsceneData.luau`: `Data.Cutscenes` (requires the three Boss modules), `Data.Tune` (per-boss director levers),
   `Data.Stage` (geometry, camera defaults, ghost alphas), `Data.UNIT 3.2`, `Data.ANCHORS`, `CUT_LIFT`, `END_BLACK`,
   `REDUCED_HOLD 2.0`, `BUILD_WAIT`.
+- `DropCutsceneAudio.luau` + `DropCutsceneAudioIds.luau`: the cutscene sound is wired. The Ids file is generated (header: `_job/gen_audio_ids.py` from `audio_v2/manifest.json`, do not edit) with per-boss cue lists (`id`, `name`, `asset`, `start`, `dur`, `volume`, `bus` `CutsceneSfx`/`CutsceneScore`, `loop`, `reduced`); 91 cues carry an asset id, none is nil, 6 are flagged `reduced`. The director calls `Audio.Start(id, reduced)` (returns a handle kept as `r.audio`) and drives it each frame and at the end (the file header lists `Update(clock)` and `Stop()`; their exact placement was not checked); it plays through the per-player `UiAudio` device and ducks the roll music (`RollMusicDuck`).
 - `BossM03/M04/M05.luau`: content only. Palette, `events` / `reducedEvents` (EmitterLayers specs: <= 6 layers and <= 150 live per
   event, no white colour stop, rate layers steady, burst at window start), `camera` keys, `ghostKeys`, `dieSil`, `bossPose`,
   light/rim options. `anchor` is `home`, `floor`, `apex` or `boss`.
@@ -49,7 +50,7 @@ Current intent: M03 big, fairly solid King; M04 no boss ghost; M05 visible boss 
 
 ### Special-drop roll (spawn time)
 `Match.spawn` rolls the boss die drop per seat at spawn (`Quests.BossDieDrop`: flat 0.1% up to wave 51, rising after), stores it in
-`state.bossDropByWave[wave][seat]`, and `rollLoot` pays that stored result to that seat's player only. The seat's spawn record
+`state.bossDropByWave[wave][seat]`, and `rollLoot` pays that stored result to that seat's player only. `Quests.BossDieDrop(wave, variant)` uses `Balance.BossDieDrop` (`StartPct` 0.1, rising `PerWavePct` 0.01 per wave after `From` 51, capped at `MaxPct` 1) and `Balance.BossDice` (CursedKing M03, CourtJester M04, GoblinKing M05). World 2 and stage runs never roll a boss die (`Match.luau:536`). The seat's spawn record
 carries `Special = true` when its drop will come, so that boss spawns with its special aura. A boss that breaches clears its seat's
 drop. Duel never rolls.
 
@@ -60,7 +61,7 @@ Use the Test Place, Studio window in front.
 
 ## 2. Boss auras (special Cursed King, Court Jester, Goblin King)
 
-- Only the SPECIAL boss (the one that drops the die) has an aura; `EnemyView` attaches only when `e.special`, after the pop-in. Normal bosses get none.
+- Only the SPECIAL boss (the one that drops the die) has an aura, so only the three World 1 bosses ever get one (`BossAuraData` has exactly GoblinKing, CursedKing, CourtJester; World 2 bosses drop no dice); `EnemyView` attaches only when `e.special`, after the pop-in. Normal bosses get none.
 - Data: `src/client/Controllers/Effects/BossAura/BossAuraData.luau`, key = `Bosses.List` id. Per boss: `layers` (feet haze rings, smoke streams, coins, sparkles/motes,
   velocity-aligned streaks; `role`, `tex`, `rate`, `lifetime`, `size`, `colors` {c0,c1,c2}, `speed`, `transparency`, optional `feet`, `lock`, `near`, `host`), and
   ribbon settings (5 ribbons; each = a thin bright CORE Trail + a wider GLOW Trail). CK/CJ ribbons use `crescent` paths, GK the plain arc path.
@@ -71,8 +72,22 @@ Use the Test Place, Studio window in front.
   Special bosses are rare, so the raised budget is deliberate (measured 16.8 ms frame, about 59.5 fps with a special on screen).
 - Cull: emitters disabled beyond 80 studs (8 stud hysteresis); `Step` must run after the camera is positioned.
 - Death: `Release` clears and destroys everything by about 0.8-1.0 s (aura residue is nil by +2.3 s).
-- Tiers: Low (phone or `effectsQuality = Low`) halves rate and uses 3 ribbons; Reduced (`reducedMotion`) halves rate and speed. `reducedMotion` is not defined in SettingsDefs today, so Reduced is never reached in the shipped game.
+- Tiers: Low (phone or `effectsQuality = Low`) halves rate and uses 3 ribbons; Reduced (`reducedMotion`) halves rate and speed. `SettingsLogic.get("reducedMotion")` is read here and in other controllers. It is not a stored setting: it is true when Effects Quality is Low (`SettingsLogic.get`), so the Reduced tier and the cutscene's reduced tier are reached by choosing Low.
 - Look status at hand-off (independent reviewers, still frames only): Goblin King passes 3.5 on every still score; Court Jester and Cursed King are at about 3.0-3.5 (CK weakest: ribbons read banded, haze brownish on the tan floor). Motion was never verified (no strips: the lab renders blank in Studio).
+
+### Boss ability presentation (not part of the cutscene or auras)
+Server rules are in `Rules/BossAbilities` with tuning in `Bosses.Ability`; the client plays them with `BossAbilityPlayer.luau` (baked clips in `BossAbilityData/<Variant>.luau`, blended over `BossWalk` data in `BossWalkData/`) and `Effects/BossFx.luau` (+ `BossFxData`, `PortalFx`, `LockFx`). Bosses and abilities in code:
+
+| World | Boss (Bosses id) | Ability id | Interval |
+|---|---|---|---|
+| 1 | Goblin King (GoblinKing) | PortalSummon | 14 s |
+| 1 | Cursed King (CursedKing) | HammerLock | 16 s |
+| 1 | Court Jester (CourtJester) | DiceShuffle | 12 s |
+| 2 | Avalanche King (AvalancheKing) | GlacialArmor | 16 s |
+| 2 | Blizzard Shaman (BlizzardShaman) | WhiteoutPillars | 16 s |
+| 2 | Ice Dragon (IceDragon) | WhiteoutDive | 16 s |
+
+All have `First = 3`, `CastAt` 1 s, `ClipSeconds` 1.8. World 2 effects live in `Effects/GlacialArmor`, `WhiteoutPillars`, `WhiteoutDive`, `Frost*` and `PillarSockets`. `BossWalkData` also has FrostBandit, GlacierGuard and SnowSlime. The generator scripts named in those data headers (`tools/gen_boss_ability.py`, `_tools/gen_boss_ability.py`) are not in the repo's `tools/` folder. Cutscene and aura content exist only for the three World 1 bosses.
 
 ## 3. Texture keys (`src/client/Controllers/Effects/FxTextures.luau`)
 Reused shared keys: `FxTex_SoftGlow`, `FxTex_Smoke2`, `FxTex_Mist`, `FxTex_Spiral`, `FxTex_Sparkle4`, plus rays and dots.
@@ -94,5 +109,5 @@ SHOW 7.8, no white colour stop, 3-colour ramps ending invisible, a dark non-addi
 - Retime: edit EVENTS in `Shared/DropCutscene.luau` only (the Solo pause follows) and keep `_job/timeline.json` in step.
 - New aura or look: edit `BossAuraData`, run `bossaura.spec`, then check budget and cull in Studio.
 - New texture: generate, pass the two-reviewer moderation gate, upload to group 33284082 via Open Cloud, add a `FxTex_` key.
-- Audio: briefs, cue sheets (`M0x_cue_sheet.csv`), `audio_cues.json` and `_job/verify_audio_pack.py` are in the cutscene folder;
-  they are targets only, no audio is generated or wired.
+- Audio: briefs, cue sheets (`M0x_cue_sheet.csv`), `audio_cues.json`, `audio_v2/` and `_job/verify_audio_pack.py` are in the cutscene folder;
+  the cues are generated into `DropCutsceneAudioIds.luau` and played by `DropCutsceneAudio` (see the code map). `tools/make_cutscene_sfx.py` is in the repo.

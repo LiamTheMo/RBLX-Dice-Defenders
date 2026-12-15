@@ -154,7 +154,7 @@ end
 
 R01.schema = 2
 R01.id = "R01"
-R01.name = "Frost"
+R01.name = "Mist Veil"
 R01.palette = { hot = PALE, mid = CYAN, cool = UNDER }
 
 -- Slow mark lifetime: the server's SlowUntil remainder in seconds when the caller knows it, else the sheet's 2.5 s.

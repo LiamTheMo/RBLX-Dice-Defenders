@@ -18,13 +18,16 @@ local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
+local DieMastery = require(game:GetService("ReplicatedStorage").Shared.DieMastery)
+local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Deck = require(script.Parent.Deck)
+local Evolution = require(script.Parent.Evolution)
 local Teams = require(script.Parent.Teams)
 local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 18
+ProfileSchema.VERSION = 21
 
 local DEFAULT_WEAPON = "" -- the Inventory.Weapons entry marked Default: always owned, equipped on a new or migrated profile
 for id, weapon in Inventory.Weapons do
@@ -140,6 +143,7 @@ function ProfileSchema.Default()
 		StagesCleared = {}, -- Config/Stages flags "W<world>S<stage>" = true once cleared
 		BoardClaims = {}, -- Wave board seasons whose placement rewards were taken: [season] = true
 		RunsPlayed = 0,
+		Onboarded = false, -- the first-match Spotlight steps (client OnboardingSteps) finished or skipped once
 		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
 		FastSpeed = false, -- the saved 2x vote: this player votes for 2x speed in every match
@@ -148,6 +152,7 @@ function ProfileSchema.Default()
 		DoubleRun = { RunId = 0, Bundle = {} }, -- the last Solo/Co-op run's reward, kept for the paid Double Rewards
 		profileRevision = 0,
 		Dice = starterDice(),
+		Refund = { Claimed = true, Gems = 0, Coins = 0, Version = ProfileSchema.VERSION, Breakdown = {} }, -- a new profile owes nothing
 		Deck = {},
 		Teams = {},
 		Claimed = {},
@@ -156,7 +161,7 @@ function ProfileSchema.Default()
 		Gems = NEW_PLAYER_GEMS,
 		TraitCrystals = 0,
 		Xp = 0,
-		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Tablet" step needs one in the Bag from the first join
+		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Shard" step needs one in the Bag from the first join
 		Cosmetics = { Owned = {}, Equipped = {} },
 		Weapons = { Owned = {}, Equipped = DEFAULT_WEAPON }, -- Owned = {[id] = true} for non-Default weapons; Equipped "" = bare hands
 		Stats = { Kills = 0, Wins = 0, Rolls = 0, Tablets = 0, Rerolls = 0 },
@@ -412,6 +417,29 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		data.Weapons = nil
 		return data
 	end,
+	-- v18 -> v19: Refund (Rules/Refund) starts absent = "not decided": the first join with Balance.RevampRefund on decides it.
+	[18] = function(data)
+		data.Refund = nil
+		return data
+	end,
+	-- v19 -> v20: Dice[id].Evolved (a flag nothing set yet) becomes Dice[id].Evo, the evolution stage 0..2 (Rules/Evolution).
+	[19] = function(data)
+		if type(data.Dice) == "table" then
+			for _, entry in data.Dice do
+				if type(entry) == "table" then
+					entry.Evo = if entry.Evolved == true then 1 else nil
+					entry.Evolved = nil
+				end
+			end
+		end
+		return data
+	end,
+	-- v20 -> v21: Onboarded (the first-match Spotlight steps shown once); anyone who already finished a run has seen enough.
+	-- Dice[id].Mas (die mastery level, Rules/Mastery) needs no step: absent = 0.
+	[20] = function(data)
+		data.Onboarded = type(data.RunsPlayed) == "number" and data.RunsPlayed > 0
+		return data
+	end,
 }
 
 local function count(value: any): number
@@ -429,12 +457,36 @@ local function cleanDice(stored: any)
 					Copies = count(entry.Copies),
 					Trait = if TraitDefs.ById[entry.Trait] then entry.Trait else nil,
 					StoredTrait = if TraitDefs.ById[entry.StoredTrait] then entry.StoredTrait else nil,
-					Evolved = if entry.Evolved == true then true else nil, -- set by the evolving system (rules not built yet)
+					Evo = if Validate.IsInt(entry.Evo, 1, Evolution.MaxStage(id)) then entry.Evo else nil, -- stage set by Rules/Evolution
+					Mas = if Validate.IsInt(entry.Mas, 1, DieMastery.Max(Dice.Types[id].rarity)) then entry.Mas else nil, -- mastery set by Rules/Mastery
 				}
 			end
 		end
 	end
 	return owned
+end
+
+-- The revamp refund record (Rules/Refund): nil unless stored well-formed; counts are integers, Breakdown rows per known rarity.
+local function cleanRefund(stored: any)
+	if type(stored) ~= "table" or type(stored.Claimed) ~= "boolean" then
+		return nil
+	end
+	local breakdown = {}
+	if type(stored.Breakdown) == "table" then
+		for rarity in Progression.DieLevel.Offset do
+			local row = stored.Breakdown[rarity]
+			if type(row) == "table" then
+				breakdown[rarity] = { Copies = count(row.Copies), Gems = count(row.Gems), Coins = count(row.Coins) }
+			end
+		end
+	end
+	return {
+		Claimed = stored.Claimed,
+		Gems = count(stored.Gems),
+		Coins = count(stored.Coins),
+		Version = count(stored.Version),
+		Breakdown = breakdown,
+	}
 end
 
 -- Keeps only `true` flags for the `list` entries that pass `accept` (default: all).
@@ -465,7 +517,7 @@ end
 
 local function cleanStages(stored: any)
 	local flags = {}
-	for world = 1, 2 do
+	for world = 1, Worlds.Count do
 		for stage = 1, Stages.Count do
 			local id = Stages.Flag(world, stage)
 			if type(stored) == "table" and stored[id] == true then
@@ -515,7 +567,7 @@ local function cleanCounts(stored: any, catalog)
 	return counts
 end
 
--- The run reward a paid Double Rewards repeats: counters and tablets only (absent in older saves = nothing to double).
+-- The run reward a paid Double Rewards repeats: counters and shards only (absent in older saves = nothing to double).
 local function cleanDoubleRun(stored: any)
 	local bundle, runId = {}, 0
 	if type(stored) == "table" and type(stored.Bundle) == "table" and Validate.IsInt(stored.RunId, 1, 2 ^ 31 - 1) then
@@ -709,6 +761,7 @@ function ProfileSchema.Migrate(stored: any)
 		StagesCleared = cleanStages(data.StagesCleared),
 		BoardClaims = cleanBoardClaims(data.BoardClaims),
 		RunsPlayed = count(data.RunsPlayed),
+		Onboarded = data.Onboarded == true,
 		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
 		FastSpeed = data.FastSpeed == true,
@@ -718,6 +771,7 @@ function ProfileSchema.Migrate(stored: any)
 		profileRevision = Validate.IsInt(data.profileRevision, 0, 2 ^ 52) and data.profileRevision or 0,
 		adminEditId = if type(data.adminEditId) == "string" and #data.adminEditId == 36 then data.adminEditId else nil,
 		Dice = dice,
+		Refund = cleanRefund(data.Refund),
 		Deck = deck,
 		Teams = Teams.Clean(data.Teams, dice),
 		Claimed = cleanFlags(data.Claimed, Quests.List, function(quest)
@@ -753,7 +807,7 @@ function ProfileSchema.Migrate(stored: any)
 		Gifts = cleanGifts(data.Gifts),
 		GrantedPasses = cleanGrantedPasses(data.GrantedPasses),
 		RollPotionUntil = if Validate.IsInt(data.RollPotionUntil, 0, 2 ^ 40) then data.RollPotionUntil else 0, -- os.time the Roll Potion lasts to
-		TabletPotionUntil = if Validate.IsInt(data.TabletPotionUntil, 0, 2 ^ 40) then data.TabletPotionUntil else 0, -- same for the Tablet Potion
+		TabletPotionUntil = if Validate.IsInt(data.TabletPotionUntil, 0, 2 ^ 40) then data.TabletPotionUntil else 0, -- same for the Shard Potion
 		Rating = cleanRating(data.Rating),
 	}
 

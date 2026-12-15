@@ -2,7 +2,7 @@
 
 Paste **Part A** once as the style lock, then paste **Part B** once per die (fill the die's row from Part C). Generate each die as **4 images**: (1) top face + icon sheet, (2) colour scheme sheet, (3) VFX concept sheet, (4) animation timing sheet. ART_PIPELINE.md also requires the beauty render and the 3D breakdown sheet; ask for those afterwards with the same style lock.
 
-Stats and rules for each die live in `src/server/Config/Dice.luau` (`Dice.Pending`). Timings below come from those numbers.
+Stats and rules for each die live in `src/server/Config/Dice.luau`. **Status (checked 2026-12-14):** every die in Part C is now released: their ids are in the `RELEASED` list at the bottom of that file, which moves them from `Dice.Pending` to `Dice.Types` (`Dice.Pending` ends up empty), and each has a `DiceAssets` model row (7 tiers). This pack is therefore historical art direction, not a to-do list. Timings below come from the Config numbers; where the code differs from a row it is noted in that row (S02 Doomsday is hit-based, not a 30 s timer).
 
 ---
 
@@ -88,12 +88,12 @@ Timings use the game's real numbers: attack period = 1 / (rate x pip rate), so q
 | Die | Palette | Motif | VFX | Timing |
 |---|---|---|---|---|
 | **M02 Eclipse** | #0B0B1E / #F5C542 / #FF9F1C | Sun behind a dark disc with corona | Projectile: dark disc with gold rim. Trigger every 15 s: the whole lane dims and a golden corona ring expands from the die; enemies show a "+50%" red glow (bosses "+25%", dimmer). Status: eclipse timer arc over the die. Celestial rings orbit the die. Merge: eclipse flash. | Every 15 s: telegraph 0.4 s (lane starts to dim), eclipse active 5.0 s (corona pulses at 1 s steps), fade-out 0.5 s, then 9.1 s cooldown with a filling arc. |
-| **S02 Doomsday** | #3B0A12 / #FF2D2D / #FFB703 | Masked skull in a meteor ring | Projectile: dark meteor. Trigger every 30 s: red sky tint, a huge sigil appears over the lane, and a red shockwave sweeps every enemy; a "10%" chunk drains each health bar (bosses 2.5%). Status: 30 s countdown skull. Secret mask "?" overlay on the die's top face when not owned. Merge: sigil flash. | Every 30 s: countdown skull fills linear over 30 s, telegraph 1.0 s (sigil draws in), shockwave 0.25 s across the lane, health chunks drain 0.5 s, sky tint fades 0.6 s. |
+| **S02 Doomsday** | #3B0A12 / #FF2D2D / #FFB703 | Masked skull in a meteor ring | Projectile: dark meteor. Trigger every 15th attack of the die (code: `doom.every = 15`, hit counter, not a timer; the original brief said every 30 s): red sky tint, a huge sigil appears over the lane, and a red shockwave sweeps every enemy in reach; a "10%" chunk drains each health bar (bosses 2.5%, capped at 50x the hit, never the last hp). Status: a 15-hit counter skull. Secret mask "?" overlay on the die's top face when not owned. Merge: sigil flash. | Counter fills one notch per attack (attack period 1.00 s, so a trigger about every 15 s at 1 pip); telegraph 1.0 s (sigil draws in), shockwave 0.25 s across the lane, health chunks drain 0.5 s, sky tint fades 0.6 s. |
 
 ---
 
 ## Part D: after the images
 
-1. Save each approved image under `Assets/Models/Dice/<Rarity>/<ID>/` as `top_icon.png`, `colour.png`, `vfx.png`, `timing.png`, and record prompt, date and rights in the manifest (ART_PIPELINE.md).
+1. Save each approved image under `Assets/Models/Dice/<Rarity>/<ID>_<Name>/` (for example `Common/C08_Anvil/`) as `top_icon.png`, `colour.png`, `vfx.png`, `timing.png`, and record prompt, date and rights in the manifest (ART_PIPELINE.md).
 2. Ask for the 3D breakdown sheet and the beauty render with the same style lock, then model in Blender.
-3. Once art and the ability code exist, move the die from `Dice.Pending` into `Dice.Types` and add its Display and DiceAssets rows.
+3. Once art and the ability code exist, add the die's id to the `RELEASED` list in `Config/Dice.luau` (it moves from `Dice.Pending` into `Dice.Types`; a `Rules/NewDice` rule and a `DiceClasses` scale are also required) and add its Display and DiceAssets rows. All dice in Part C already went through this.

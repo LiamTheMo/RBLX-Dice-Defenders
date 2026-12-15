@@ -94,3 +94,57 @@ test("visibility: Playing only; hint by wave; slots need rows", function()
 	end
 	expectEq(HudLogic.visibility(nil, nil, nil).Bar, false, "nil phase")
 end)
+
+test("bottomBox: desktop keeps the mockup box, phones spread tiles and Summon to the corners", function()
+	local w, x, g = HudLogic.bottomBox(1672, 0.8, false, 0.8, 1152)
+	expect(w == 1152 and x == 12 and g == 28, "desktop box unchanged")
+	for _, size in { { 844, 390 }, { 667, 375 } } do
+		local s = 0.5 -- PHONE_FLOOR
+		local pw, px, pg = HudLogic.bottomBox(size[1], s, true, 0.8, 1152)
+		expect(pw >= 1152 and px == 0 and pg < 28, "phone box " .. size[1])
+		expect(math.abs(pw * 0.8 * s - (size[1] - 24 * s)) < 1 or pw == 1152, "spans the screen minus 12 px margins")
+		expect(pw * 0.8 <= size[1] / s, "never wider than the screen")
+		expect(pw >= 5 * 144.5 + 72 + 347, "tiles and Summon never overlap")
+	end
+end)
+
+test("castInfo: none, locked, cooling, charging, ready; Fill follows the ring", function()
+	local function info(row, now)
+		return HudLogic.castInfo(row, now)
+	end
+	expectEq(info(nil, 0).State, "none", "no row")
+	expectEq(info({ Tap = false, Pip = 7 }, 0).State, "none", "a die without a tap move")
+	local base = { Tap = true, TapPip = 7, Pip = 5, ReadyAt = 0, CdTotal = 10, Charge = 0, Need = 5 }
+	expectEq(info(base, 0).State, "locked", "below the tap pip")
+	expect(not info(base, 0).CanTap, "locked is not tappable")
+	base.Pip = 7
+	expectEq(info(base, 0).State, "charging", "meter below Need")
+	expectEq(info(base, 0).Fill, 0, "empty ring")
+	base.Charge = 2.5
+	expectEq(info(base, 0).Fill, 0.5, "half charged")
+	base.Charge = 5
+	local ready = info(base, 0)
+	expect(ready.State == "ready" and ready.CanTap and ready.Fill == 1, "ready")
+	base.ReadyAt = 20
+	local cooling = info(base, 15)
+	expect(cooling.State == "cooling" and not cooling.CanTap and cooling.Fill == 0.5, "cooling is half done")
+	expectEq(info(base, 20).State, "ready", "the cooldown ends exactly at ReadyAt")
+	expectEq(info(base, 25).State, "ready", "past ReadyAt")
+	local noMeter = { Tap = true, TapPip = 7, Pip = 7, ReadyAt = 0, CdTotal = 45 }
+	expectEq(info(noMeter, 0).State, "ready", "a tap move with no meter is ready off cooldown")
+	expectEq(info({ Tap = true, Pip = "x", ReadyAt = 0 / 0, CdTotal = -5 }, 0 / 0).State, "locked", "junk never throws")
+	local junk = info({ Tap = true, Pip = 7, ReadyAt = 1e9, CdTotal = 0 }, 0)
+	expect(junk.Fill >= 0 and junk.Fill <= 1, "the ring stays in range")
+end)
+
+test("tierDots: Pip 3+ / 5+ / 7 rows lit by the highest copy, evolution stage clamped", function()
+	local function on(pip)
+		local d = HudLogic.tierDots({ Pip = pip })
+		return (if d.On[1] then "1" else "0") .. (if d.On[2] then "1" else "0") .. (if d.On[3] then "1" else "0")
+	end
+	expectEq(on(0) .. on(2) .. on(3) .. on(4) .. on(5) .. on(6) .. on(7), "000" .. "000" .. "100" .. "100" .. "110" .. "110" .. "111", "rows")
+	expectEq(HudLogic.tierDots({ Pip = 7, Evo = 2 }).Evo, 2, "evo 2")
+	expectEq(HudLogic.tierDots({ Pip = 7, Evo = 9 }).Evo, 2, "clamped")
+	expectEq(HudLogic.tierDots(nil).Evo, 0, "nil row")
+end)
+

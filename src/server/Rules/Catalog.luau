@@ -13,6 +13,7 @@
 --     DieLevel = { Max, MaxClass, DamageBonus, MaxBy = { [rarity] = cap }, Copies = Common's list, CopiesBy = { [rarity] = { per level } },
 --       Gold = { per class }, Crit = { per class percent }, Offset = { [rarity] = class offset } },
 --     CritChance = account-wide crit chance percent (every die),
+--     Evolution = { Enabled, Cost = { [rarity] = {{Tier, Amount}, per stage} }, Materials = { world 1 ids by tier, world 2 ids by tier } },
 --     Repeat = { PerWave = Rewards, BossWave = Rewards },  -- a boss wave pays BossWave gems instead of PerWave's
 --     Roll = { MaxCount, Pools = {{Id, Name, Prices = {{Count, Gems}}, Odds = {{Rarity, Bp}}, Dice = {{Id, Rarity}},
 --              Pity = {Rarity, Max}, Featured = { ids }}} },
@@ -35,6 +36,7 @@ local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local Weapons = require(game:GetService("ReplicatedStorage").Shared.Weapons)
+local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
 local ShopRules = require(script.Parent.Shop)
@@ -209,8 +211,8 @@ function Catalog.Build(now: number?)
 		},
 		Stages = (function() -- Stage mode display: the first-clear and repeat rewards of every stage, per world
 			local worlds = {}
-			for world = 1, 2 do
-				local mul = if world == 2 then Balance.World2.RewardMul else 1
+			for world = 1, Worlds.Count do
+				local mul = if Worlds.Hard(world) then Balance.World2.RewardMul else 1
 				local list = {}
 				for stage = 1, Stages.Count do
 					table.insert(list, {
@@ -262,6 +264,11 @@ function Catalog.Build(now: number?)
 			end),
 		},
 		CritChance = Balance.Crit.Chance,
+		Evolution = { -- the Evolve menu's cost and switch (Rules/Evolution spends it; a tier's material comes from either world)
+			Enabled = Balance.Evolution.Enabled,
+			Cost = Balance.Evolution.Cost,
+			Materials = Stages.Material,
+		},
 		DieLevel = {
 			Max = dieLevel.Max,
 			MaxClass = dieLevel.MaxClass,
@@ -312,7 +319,7 @@ function Catalog.Build(now: number?)
 					return list
 				end)(),
 			},
-			-- Chance drops, display only (Quests rolls them): every cleared wave rolls each tablet once (1 each);
+			-- Chance drops, display only (Quests rolls them): every cleared wave rolls each shard once (1 each);
 			-- each boss rolls its Mythic at spawn (a flat StartPct, rising from wave From), only for released dice.
 			Drops = {
 				Tablets = map(Balance.TabletDrops, table.clone),
@@ -354,7 +361,7 @@ function Catalog.Build(now: number?)
 					RandomDie = o.RandomDie, -- rarity of the extra random die, shown as a bullet
 					RandomPool = if o.RandomDie then ShopRules.RandomPool(o.RandomDie) else nil, -- its possible dice, equal odds (odds disclosure)
 					RollPotion = o.RollPotion, -- seconds of Roll Potion time
-					TabletPotion = o.TabletPotion, -- seconds of Tablet Potion time
+					TabletPotion = o.TabletPotion, -- seconds of Shard Potion time
 					FirstBonus = o.FirstBonus, -- the first purchase grants double Gems
 					DrRestore = o.DrRestore,
 					ProductId = o.ProductId,

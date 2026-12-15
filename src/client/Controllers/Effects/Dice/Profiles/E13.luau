@@ -189,7 +189,7 @@ end
 
 E13.schema = 2
 E13.id = "E13"
-E13.name = "Mint"
+E13.name = "Curse Coin"
 E13.palette = { hot = HI, mid = MID, cool = BASE }
 E13.POP_MS = 150
 E13.TELEGRAPH_MS = 500

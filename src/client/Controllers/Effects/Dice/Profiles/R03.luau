@@ -120,7 +120,7 @@ end
 
 R03.id = "R03"
 R03.schema = 2
-R03.name = "Volley"
+R03.name = "Gale Cut"
 R03.palette = { hot = WHITE, mid = RED, cool = DEEP }
 -- Thin shaft: squash -0.85 + small size so three lanes never merge into a slab; pink-red, never white, opacity <= 0.8.
 local SHAFT = { SOFT, RED, DEEP }

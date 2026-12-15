@@ -21,7 +21,7 @@ local SMOKE = { IRON2, IRON, IRON }
 
 M03.schema = 2
 M03.id = "M03"
-M03.name = "Gavel"
+M03.name = "Oath Chain"
 M03.palette = { hot = LILAC, mid = PURPLE, cool = IRON }
 
 -- Emitter layer. tex is an FxTex_ key, or a built-in key (lower case: square, dot).

@@ -1,8 +1,10 @@
 # Analytics plan (Roblox AnalyticsService)
 
-Status: phase 1 done (this plan and `src/server/Infrastructure/Analytics.luau`, spec `tests/luau/analytics.spec.luau`).
-Phase 2: two agents wire call sites, split by file (section 5). Events send only from a published place on the
-server; Studio playtests and LocalScripts are silent no-ops, so nothing here can be checked in Studio.
+Status (verified against the code 2026-12-14): the module `src/server/Infrastructure/Analytics.luau` (spec
+`tests/luau/analytics.spec.luau`) and its call sites are implemented; each row below says Implemented or Not implemented
+with the file and line. The old forced tutorial, `TutorialService` and the client `Telemetry` gateway no longer exist.
+Events send only from a published place on the server; Studio playtests and LocalScripts are silent no-ops, so nothing
+here can be checked in Studio.
 
 ## 0. Design in one paragraph
 
@@ -16,33 +18,38 @@ review, not a new dashboard row.
 
 Not instrumented (already on Roblox dashboards): joins, sessions, retention, Robux revenue per product, crashes. The
 IAP economy event is kept because it says what was granted (sku, ending balance), which Monetization does not.
-Admin grants (AdminService, MatchService.AdminMP/AdminReset) are NOT logged (not player economy).
+Admin test grants (AdminService, MatchService.AdminMP/AdminReset) are NOT logged (not player economy). Exception: the admin
+GlobalGift (E11) is logged because it reaches every player's profile.
 
 ## 1. Economy event inventory
 
-Currencies (max 10, uses 7): `Gold`, `Gems`, `Xp`, `DR`, `Tablets` (all TabletX, field 1 = item id), `Consumables`
-(GoldPouch, XpTome, field 1 = item id), `DiceCopies` (sum of 1 + Copies over owned dice). `amount` is always positive;
+Currencies (max 10, uses 7): `Gold`, `Gems`, `Xp`, `DR`, `Tablets` (every item id starting `Tablet`; CustomField03 = item id), `Consumables`
+(every other item, e.g. GoldPouch, XpTome; CustomField03 = item id), `DiceCopies` (sum of 1 + Copies over owned dice). `amount` is always positive;
 flow is Source for a rise, Sink for a fall. itemSku = the Reason (or offerId for Shop/IAP). Field 1/2/3 are
 CustomField01..03 (detail, only what is listed). Columns are stable on every row of an event: callers supply at most
 2 fields (CustomField01/02); CustomField03 is reserved for the item id of Tablets/Consumables rows (empty on currency
 rows). Admin grants and Studio grants are excluded by design.
 
-| # | Where it fires (service layer) | Rule it follows | Reason (sku) | Tx type | Currencies moved | Fields |
+| # | Status and where it fires (service layer) | Rule it follows | Reason (sku) | Tx type | Currencies moved | Fields |
 |---|---|---|---|---|---|---|
-| E1 | MatchService.settle, coop/solo branch, after `Quests.SettleRun` ok, per player | Quests.SettleRun | RunPayout | Gameplay | Gold, Gems, Xp Source; Tablets Source (random drops) | f1 tablet id (auto), f2 `"Coop"` or `"Solo"` |
-| E2 | MatchService.settle, Duel branch, after `DuelSettle.Run`, per human profile (Snap before the Run call) | DuelSettle.Run | DuelPayout | Gameplay | DR Source or Sink (delta), Gold, Xp, Gems Source | f1 Outcome (Win/Loss/Draw), f2 `"Bot"` or `"Human"` |
-| E3 | MatchService.handleClaimQuest, after `Claims.Claim` ok | Claims.Claim | by `Claims.Kind(id)`: Quest/Achievement/Mastery -> QuestClaim, Milestone -> MilestoneClaim, Login -> LoginClaim | Gameplay; LoginClaim = TimedReward; if `Tutorial.Claimed` returned true use reason TutorialGift, tx Onboarding | any bundle part | f1 claim id (quest id, `P10`, `LOGIN`...), f2 login streak day for LOGIN |
-| E4 | RedeemService.handleRedeem, after `Redeem.Attempt` ok | Redeem.Attempt | CodeRedeem | Gameplay | Gold, Gems Source | f1 normalised code (`Redeem.Normalize(text)`, a short public id) |
-| E5 | MatchService.handleRoll, after `Roll.Buy` ok | Roll.Buy | RollBuy | Shop | Gems Sink, DiceCopies Source | f1 pool id (`poolId`), f2 count |
-| E6 | MatchService.handleUpgradeDie, after `Upgrade.Die` ok | Upgrade.Die | DieUpgrade | Gameplay | Gold Sink, DiceCopies Sink | f1 die id |
-| E7 | MatchService.handleBagAction, after `Bag.Act` ok, by `action` | Bag.Act | Sell -> BagSell (Gold Source, item Sink); Use -> BagUse; Tablet -> BagTablet (tablet Sink, DiceCopies Source); Equip/Unequip log nothing (Snap shows no change, Settle sends 0) | Shop / Gameplay | per action | f1 item id (auto), f2 qty |
-| E8 | MatchService.handleBuy, after `Shop.Buy` ok | Shop.Buy (pay) | ShopBuy, sku = `offerId` | Shop | Gems or Gold Sink, grant Source (Tablets, Gold...) | f1 offer id is the sku; f2 nothing |
-| E9 | ShopService.processReceipt, after `Shop.ProcessProduct` (see dedupe, section 3) | Shop.pay via Shop.Process | ShopIAP, sku = offerId | IAP | Gems / Gold / Tablets / DiceCopies / DR (DrRestore) Source | f2 Robux price (`ShopConfig.ById[id].Price`) via `Analytics.Purchase` |
-| E10 | ShopService.StudioGrant | same as E9 | do not instrument | - | Studio only, never publishes | - |
+| E1 | Implemented: `MatchService.luau:746` (settle, Coop/Solo branch, after `Quests.SettleRun` ok, per player; Snap at 725) | Quests.SettleRun | RunPayout | Gameplay | Gold, Gems, Xp Source; Tablets Source (random drops) | f1 `match.mode` (`Coop`/`Solo`), f3 shard id (auto) |
+| E2 | Implemented: `MatchService.luau:701` (Duel branch, after `DuelSettle.Run`, per human profile; Snap at 672) | DuelSettle.Run | DuelPayout | Gameplay | DR Source or Sink (delta), Gold, Xp, Gems Source | f1 Outcome (Win/Loss/Draw), f2 `"Bot"` or `"Human"` |
+| E3 | Implemented: `MatchService.luau:1369` (handleClaimQuest, after `Claims.Claim` ok; Snap at 1351) | Claims.Claim | `CLAIM_REASON` (line 242) by `Claims.Kind(id)`: Quest/Achievement/Mastery -> QuestClaim, Milestone/RankReward -> MilestoneClaim, Login -> LoginClaim; other kinds log nothing | Gameplay; LoginClaim = TimedReward | any bundle part | f1 claim id, f2 login streak day for Login |
+| E4 | Implemented: `RedeemService.luau:37` (code redeem, after `Redeem.Attempt` ok) | Redeem.Attempt | CodeRedeem | Gameplay | Gold, Gems Source | f1 the code's stable `Codes` Id (never the typed text) |
+| E4b | Implemented: `RedeemService.luau:70` (community reward, `Redeem.ClaimId`) | Redeem.ClaimId | CodeRedeem | Gameplay | per bundle | f1 `"community"` |
+| E5 | Implemented: `MatchService.luau:1440` (handleRoll, after `Roll.Buy` ok) | Roll.Buy | RollBuy | Shop | Gems Sink, DiceCopies Source | f1 pool id, f2 count |
+| E6 | Implemented: `MatchService.luau:1302` (handleUpgradeDie, after `Upgrade.Die` ok) | Upgrade.Die | DieUpgrade | Gameplay | Gold Sink, DiceCopies Sink | f1 die id |
+| E6b | Implemented: `MatchService.luau` handleTraitReroll (reason DieUpgrade, f1 die id, f2 new trait). The reroll spends `TraitCrystals`, now a tracked currency, so one Sink event goes out | Traits.Reroll | DieUpgrade | Gameplay | TraitCrystals | - |
+| E7 | Implemented: `MatchService.luau:1412` (handleBagAction, after `Bag.Act` ok, by `action`) | Bag.Act | Sell -> BagSell (Gold Source, item Sink); Use -> BagUse; Tablet -> BagTablet (shard Sink, DiceCopies Source); Equip/Unequip log nothing | Shop / Gameplay | per action | f1 qty, f3 item id (auto) |
+| E8 | Implemented: `MatchService.luau:1502` (handleBuy, after `Shop.Buy` ok) | Shop.Buy (pay) | ShopBuy, sku = `offerId` | Shop | Gems or Gold Sink, grant Source (Tablets, Gold...) | none |
+| E9 | Implemented: `ShopService.luau:103` (processReceipt, `Analytics.Purchase` inside the `Shop.ProcessProduct` io.changed callback; Snap at 93; see dedupe, section 3) | Shop.pay via Shop.Process | ShopIAP, sku = offerId | IAP | Gems / Gold / Tablets / DiceCopies / DR (DrRestore) Source | f2 Robux price (`offer.Price`) |
+| E10 | Not instrumented on purpose: `ShopService.StudioGrant` (Studio only, never publishes) | same as E9 | - | - | - | - |
+| E11 | Implemented: `GiftService.luau:36` (a per-player gift claim) and `:67` (server-wide gift to everyone online) | Gift.Claim / Rewards.Apply | GlobalGift | TimedReward | any bundle part | f1 gift id, or `"server"` |
+| E12 | Implemented: `LeaderboardService.luau:117` (season board reward claim) | Rewards.Apply | CodeRedeem | Gameplay | any bundle part | f1 `board_s<season>` |
 
-Not events (no currency moves, so nothing to log): Tutorial.Roll (starter dice are tutorial credit, see open
-question Q2), Roll/Tablet potion timers and Starter bundle flags (their grant parts are in E9), Teams, EquipDeck,
-SaveSettings, Daily quest progress, Rating.Restore without a DR change.
+Not events (no currency moves, so nothing to log): Roll/Shard potion timers and Starter bundle flags (their grant
+parts are in E9), Teams, EquipDeck, SaveSettings, Daily quest progress, Rating.Restore without a DR change.
+`TraitCrystals` is the 8th tracked currency (`Analytics.Currency`, `Snap`, `Settle`). Any action that already calls `Settle` now logs crystal income and spending too; an income path that does not call `Settle` is still not logged.
 
 Notes:
 - `Snap` must be taken in the same handler, before the rule. Handlers do not yield between Snap and Settle (the rules
@@ -52,45 +59,33 @@ Notes:
 
 ## 2. Funnels
 
-There is exactly one funnel: Roblox's onboarding funnel (`Analytics.Onboard`, step number = list position; forward only,
-once per step per server session; Roblox ignores repeats across sessions). All recurring funnels (Shop, Duel, Roll,
-Login, Waves) and the client `Telemetry` gateway were removed on 2026-12-08. Every step is derived from server state;
-none comes from the client, and none is an engine lifecycle moment (no spawn, countdown or teleport steps).
+All funnel and custom events are server-side and derived from server state. The forced tutorial and its 15-step funnel
+were removed on 2026-12-10 (`TutorialService`, `Rules/Tutorial` and `Analytics.Event.TutorialSkipped` no longer exist);
+the recurring funnels (Shop, Duel, Roll, Login, Waves) and the client `Telemetry` gateway were removed on 2026-12-08.
+What exists now: the Roblox onboarding funnel (`Analytics.Onboard`, step number = list position, forward only, once per
+step per player per server session via `firstTime`; Roblox ignores repeats across sessions), the Guidebook funnels
+(2b) and one custom event.
 
-One step per beat of the guide (Rules/Tutorial stages Roll > Run > Quest > Spend > Bag > Upgrade > Again):
+Custom events (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
+(`MatchService.luau:759`, once per player, even when the reward was refused), f1 `Solo`/`Coop`, f2 `match.result` (`Lost`, `Aborted`, `Error`,
+`Cleared`; `Duel` runs do not reach it).
 
-| Step | Name | Stage | Fires in | Condition |
-|---|---|---|---|---|
-| 1 | Joined | - | ProfileService.trackJoin | profile attached, `Tutorial ~= nil and Stage ~= "Done"` |
-| 2 | RolledDice | Roll | TutorialService.handle | ROLL MAX drew the last starter die (stage left Roll) |
-| 3 | RunStarted | Run | MatchService.startMatch | scripted first run began (Solo pressed) |
-| 4 | FirstSummon | Run | MatchService.handleSummon | first die summoned |
-| 5 | SummonGoal | Run | MatchService.handleSummon | `Balance.Tutorial.Summons` dice summoned |
-| 6 | FirstMerge | Run | MatchService.handleMerge | first merge, which starts the held first wave |
-| 7 | FirstWaveCleared | Run | MatchService.tickRoom | tutorial match `wavesCompleted >= 1` |
-| 8 | RunEnded | Run | MatchService.settle | guided run over (`Balance.Tutorial.EndWave` waves), stage moves to Quest |
-| 9 | QuestClaimed | Quest | MatchService.handleClaimQuest | First Steps claimed |
-| 10 | Spent | Spend | MatchService.handleRoll | the quest Gems went into a real roll |
-| 11 | BagOpened | Bag | TutorialService.handle `Looked` | a die was looked at in the Bag (the upgrade kit is handed over) |
-| 12 | Upgraded | Upgrade | MatchService.handleUpgradeDie | a die was levelled up |
-| 13 | AgainStarted | Again | MatchService.startMatch | second run (normal Solo, goal wave) began |
-| 14 | AgainHalfway | Again | MatchService.tickRoom | `wavesCompleted >= TutorialAgain.Wave // 2` |
-| 15 | Finished | Again | MatchService.tickRoom | goal wave reached: bonus chest paid, tutorial over |
+### 2b. Funnels as they exist now
 
-Numbers are stable history on the dashboard: append new steps, never reorder or reuse a number. The 2026-12-08 rebuild
-renumbered the old 13-step list and the 2026-12-09 reorder (quest and roll before the Bag, plus the Upgrade step) moved
-steps 9-14 again; dashboard data from before those days does not line up.
+- **Onboarding** (`Analytics.Onboard`, `Analytics.Onboarding`, names in `ONBOARD_NAMES`). Numbers 2-8 changed when the tutorial was removed, so dashboard history under the old numbers must be read separately.
 
-Custom events (2 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
-(settle, once per player), f1 `Solo`/`Coop`, f2 `Lost`/`Aborted`. `Analytics.Event.TutorialSkipped`, value 1, f1 = the
-stage the player left (TutorialService, SKIP): it explains the onboarding drop-off that is not a quit.
+| Step | Name | Fires in | Condition |
+|---|---|---|---|
+| 1 | Joined | `MatchService.luau:817` (join handler) | player attached to the lobby |
+| 2 | Daily Reward Claimed | `MatchService.luau:1358` | a `Login` claim succeeded |
+| 3 | First Roll | `MatchService.luau:1441` | any Roll purchase succeeded |
+| 4 | Five Dice Equipped | `MatchService.luau:1258` and `:1280` | `Deck.IsReady(profile)` after an equip or a deck Load |
+| 5 | Run Started | `MatchService.luau:931` | each member of a starting match (Coop/Solo/Duel) |
+| 6 | First Summon | `MatchService.luau:1215` | first die summoned |
+| 7 | First Merge | `MatchService.luau:1230` | first merge |
+| 8 | Run Finished | `MatchService.luau:747` | Coop/Solo run settled and `Quests.SettleRun` accepted; Duel does not send it |
 
-Funnel count: 1 of 10 (onboarding only).
-
-### 2b. Funnels added 2026-12-10 (after the tutorial was removed)
-
-- **Onboarding** (`Analytics.Onboarding`): 1 Joined, 2 Daily Reward Claimed, 3 First Roll, 4 Five Dice Equipped, 5 Run Started, 6 First Summon, 7 First Merge, 8 Run Finished. The Roblox onboarding funnel cannot be versioned: numbers 2–8 changed, so historical dashboard data under those numbers must be interpreted separately from the new journey.
-- **GuidebookV3** (`Analytics.Funnel`): guide reward claims in catalog order, omitting the unavailable trait step; completion is the next number. The historical `Guidebook` funnel is untouched. If trait rerolls become available to everyone, `GuidebookV3Traits` includes the trait step under its own stable numbering. Funnel session ids are user ids.
+- **GuidebookV3** (`Analytics.Funnel`, `Analytics.GuidebookStep`; fired at `MatchService.luau:1364`): guide reward claims in `QuestConfig.List` order, omitting the trait step while Trait Reroll is locked; completion (`GuideFinal`, name "Guidebook complete") is the next number. The historical `Guidebook` funnel is untouched. When `FeatureLocks.CanAccess("TraitReroll", ...)` is true for the player, the funnel is named `GuidebookV3Traits` and includes the trait step under its own numbering. Session id = user id; once per player and step per server session.
 - Roblox analytics events are server-only and do not appear from Studio playtests; dashboard verification requires a published place.
 
 ## 3. Dedupe and ordering
@@ -105,12 +100,12 @@ Funnel count: 1 of 10 (onboarding only).
   Log at apply time even when the save failed (the grant happened); `Purchase` also dedupes on PurchaseId, so a later retry
   cannot log twice. A receipt whose grant failed with Overflow (id absent) logs nothing.
 - Ordering inside MatchService.settle: take Snap before `Quests.SettleRun` / `DuelSettle.Run`, Settle after the call.
-  The tutorial stage moves in Rules/Tutorial do not move currencies themselves (the quest claim and the goal-wave chest settle through Analytics.Settle). A duel `skipPlayer` or missing profile logs nothing.
+  A duel `skipPlayer` or missing profile logs nothing.
 - Same trigger, one primary event: purchases are Economy only (no custom "BundlePurchased"); matches are Funnel only plus
-  the one RunWaves value event; tutorial milestones are Onboarding steps (the P10 gift currency is E3, a different fact).
+  the one RunWaves value event.
 - Onboarding steps go forward only and once per server session. Do not backfill steps for returning players; Roblox
   ignores repeats across sessions.
-- Funnel steps once per traversal (module-enforced); step 1 restarts a traversal.
+- Funnel steps once per player and step per server session (module-enforced by `firstTime`); there is no restart.
 
 ## 4. Limit budget
 
@@ -120,12 +115,12 @@ types top 20 shown, excess dropped silently.
 
 | Resource | Used | Cap | Source of the number |
 |---|---|---|---|
-| Currencies | 7 (Gold, Gems, Xp, DR, Tablets, Consumables, DiceCopies) | 10 | `Analytics.Currency`, spec asserts <= 10 |
-| Transaction types | 5 (IAP, TimedReward, Onboarding, Shop, Gameplay) | 20 | `Analytics.Tx` |
-| Economy itemSku | 14 reasons + ~20 offer ids | 100 | Config/Shop ids; item ids go in a field |
-| Funnels | 1 (onboarding only) | 10 | none recurring; spec asserts `Analytics.Funnels == nil` |
-| Onboarding steps | 14 | 100 | `ONBOARDING` |
-| Custom event names | 2 | 100 | name registry caps at 100 |
+| Currencies | 8 (Gold, Gems, Xp, DR, Tablets, Consumables, DiceCopies, TraitCrystals) | 10 | `Analytics.Currency`, spec asserts <= 10 |
+| Transaction types | 4 in use (IAP, TimedReward, Shop, Gameplay); `Analytics.Tx` also defines Onboarding and ContextualPurchase, unused | 20 | `Analytics.Tx` |
+| Economy itemSku | 14 reasons + ~20 offer ids | 100 | `REASONS`, Config/Shop ids; item ids go in a field |
+| Funnels | 1 onboarding + 2 named Guidebook funnels (`GuidebookV3`, `GuidebookV3Traits`; a player only ever sees one) + the legacy `Guidebook` history | 10 | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
+| Onboarding steps | 8 | 100 | `Analytics.Onboard` / `ONBOARD_NAMES` |
+| Custom event names | 1 (RunWaves) | 100 | name registry caps at 100 |
 | Custom fields per event | max 3 (strings, cut to 50 chars) | 3 | `fieldsOf` |
 | Field combos | Tablets id (6) x reason (~10) + small enums (<50 each) | 8,000 | far under |
 
@@ -140,7 +135,7 @@ consecutive backend errors pause sending for 60 s (never throws).
 
 ## 5. Work split for phase 2 (disjoint files)
 
-(Historical: the recurring-funnel hooks, the Telemetry gateway and its client calls named below were removed on 2026-12-08.)
+(Historical, phase 2 is finished. `TutorialService`, `TelemetryService`, the `Telemetry` remote and the client calls named below no longer exist; the recurring-funnel hooks were removed on 2026-12-08. Do not use this section as a map of today's call sites: section 1 and 2b are.)
 
 GROUP ECONOMY owns every file that mutates a currency, PLUS MatchService in full (see rationale). Edit only:
 - `src/server/Services/MatchService.luau`: E1, E2, E3, E5, E6, E7, E8 AND all of its funnel/onboarding/custom hooks:
@@ -172,14 +167,13 @@ SettleRun/DuelSettle.Run) is the riskiest part; the funnel hooks beside them are
 
 1. Is `DR` a currency for the Economy dashboard? It is a rating, not a spendable; it is included because the brief asked
    for it. Dropping it is one line (`Currency.DR`).
-2. Starter tutorial Rolls (Tutorial.Roll) grant dice for tutorial credit: log them as `DiceCopies` Source with
-   `Onboarding`, or leave to the onboarding funnel (current plan: leave)?
-3. Admin grants: confirmed excluded; should Admin test accounts also be excluded from all analytics (e.g. by UserId)?
+2. (Obsolete: the tutorial and its starter Rolls were removed 2026-12-10.)
+3. Admin test grants: confirmed excluded (the admin GlobalGift, E11, is logged); should Admin test accounts also be excluded from all analytics (e.g. by UserId)?
 4. Per-die roll results (which die was pulled) are not logged (only totals) to keep cardinality low. Want a `RollPull`
    custom event with f1 rarity?
 5. The Starter / Mythic Bundle: one IAP event per granted currency with sku = offer id. OK, or one event with a fixed
    bundle currency?
-6. Does the client `PromptProductPurchase` also raise `MarketplaceService.PromptProductPurchaseFinished` on the server?
-   Unverified. If yes, a server hook would replace the Prompted gateway key for Robux offers; the plan uses the gateway.
+6. (Obsolete: it concerned the removed `Telemetry` gateway and its Prompted key.)
 7. Place cap sharing: the limit is per place across all servers. The buckets are per player per server; is 45 per minute
    per player an acceptable ceiling, or should economy events be allowed to drop first?
+8. Trait Crystals: added as the 8th currency (resolved).

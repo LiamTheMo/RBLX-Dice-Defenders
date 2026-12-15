@@ -125,7 +125,7 @@ end
 
 C11.schema = 2
 C11.id = "C11"
-C11.name = "Blast"
+C11.name = "Ember Burst"
 C11.palette = { hot = HOT, mid = ORANGE, cool = BODY }
 C11.beats = {
 	idle = {

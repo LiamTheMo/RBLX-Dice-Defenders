@@ -61,9 +61,6 @@ local function runFor(state, seconds)
 end
 
 test("wave formulas", function()
-	expectEq(Formulas.WaveCount(1), 8, "wave 1 count")
-	expectEq(Formulas.WaveCount(10), 11, "wave 10 count")
-	expectEq(Formulas.WaveCount(200), 45, "count cap")
 	expectNear(Formulas.SpawnInterval(1), 1.593, 1e-9, "interval 1")
 	expectNear(Formulas.SpawnInterval(10), 1.53, 1e-9, "interval 10")
 	expectEq(Formulas.SpawnInterval(1000), 0.35, "interval floor")
@@ -294,6 +291,7 @@ test("kill MP bands and kind multipliers", function()
 	for kind, expected in { Grunt = 10, Runner = 10, Brute = 50, Boss = 100 } do
 		local state = newState()
 		state.mp = 0
+		state.autoUlt = "Off" -- Gate Maul pip 7 would auto-cast Gate Slam (Rules/Moveset) before its shot
 		openWave(state)
 		place(state, 5, "C03", 7) -- Hammer pip 7: one-shots any 1 hp target
 		local enemy = addEnemy(state, kind, 1, 55)

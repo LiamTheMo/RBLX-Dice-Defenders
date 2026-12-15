@@ -3,24 +3,29 @@
 -- crit, damage); nothing here gates a reward or damage. Source: spec M01-astral.md + _work_vfx\dice\M01\study.json,
 -- emitter_build.md. Zero meshes: the 4-point star is the Star4 texture, every glow is SoftGlow, rings are flat RingThin /
 -- RingThick emitters, the crit rays and the lane sweep are Streaks (VelocityParallel), the summon pillar is an upward Streak.
--- Palette (note hex, no white): #F7B6FF pink, #C58CF0 lilac (the blend), #7A3CF3 violet, #4B0082 indigo (dark smoke / glow
--- tails only, never a body colour). Mythic: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
+-- Identity (2026-12 revamp pilot, ref M01_reference_sheet.png): a glowing RED and a glowing BLUE energy orb orbit the die with
+-- thin light trails. The idle beat is the baked clip M01_idle (ClipData\M01: two looping orbit tracks driven by FxAnimPlayer);
+-- the trails and orb halos ride the orb parts (full tier only; reduced motion = static orbs, no trails). Every other beat keeps
+-- its trigger and layer shape, recoloured red / blue. Palette: #FF8A92 hot red, #FF3B4A red, #2F7DFF blue, #0A1F7A navy
+-- (dark smoke / glow tails only, never a body colour). Mythic: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
 -- Staging: the crit is ability[1] "crit" (on the struck enemy), the lane sweep ability[2] "sweep" (needs a cf looking down the
 -- lane), singularity start / loop / end are ability[3..5]; see emitter_build.md for what the wiring must send.
 local M01 = {}
 
-local PINK, LILAC, VIO, IND = "#F7B6FF", "#C58CF0", "#7A3CF3", "#4B0082"
-local RAMP = { PINK, LILAC, VIO } -- stars, motes, streaks
-local GLOWC = { PINK, VIO, VIO } -- glows: bright soft start, violet tail
-local DEEP = { LILAC, VIO, IND } -- crit / boss glow: ends indigo
-local SMOKE = { VIO, IND, IND } -- dark under the additive layers (bright-ground read)
-local RIM = { PINK, VIO, VIO } -- rings keep one bright SOFT stop
-local FLASHC = { PINK, LILAC }
+local HOT, RED, BLU, NAVY = "#FF8A92", "#FF3B4A", "#2F7DFF", "#0A1F7A"
+local ICE = "#8CC4FF"
+local LIGHTC = "#9B4DFF" -- the point light blends the two orbs
+local RAMP = { HOT, RED, BLU } -- stars, motes, streaks
+local GLOWC = { HOT, BLU, BLU } -- glows: bright soft start, violet tail
+local DEEP = { RED, BLU, NAVY } -- crit / boss glow: ends indigo
+local SMOKE = { BLU, NAVY, NAVY } -- dark under the additive layers (bright-ground read)
+local RIM = { HOT, BLU, BLU } -- rings keep one bright SOFT stop
+local FLASHC = { HOT, RED }
 
 M01.schema = 2
 M01.id = "M01"
-M01.name = "Astral"
-M01.palette = { hot = PINK, mid = VIO, cool = IND }
+M01.name = "Twin Void"
+M01.palette = { hot = HOT, mid = BLU, cool = NAVY }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
 local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
@@ -119,11 +124,28 @@ local function light(id: string, tier: string, at: number, dur: number, range: n
 		at,
 		dur,
 		{ range, peak, 1 },
-		{ PINK },
+		{ LIGHTC },
 		"easeInOut",
 		alphaC,
 		{ anchor = "die" }
 	)
+end
+
+-- Orbiting orb: a neon Fx_Orb on a clip track (motion baked in ClipData\M01); `halo` = glow size around it (FxAnimPlayer).
+local function orb(id: string, color: string)
+	return plain(id, "CORE", "mesh", "low", 0, 2000, { 1.7, 1.7, 1.7 }, { color }, "snap", "snap", {
+		mesh = "Fx_Orb",
+		clip_track = id,
+		halo = 4.2,
+	})
+end
+
+-- Thin light trail that follows an orb part (kind trail + clip_track: FxAnimPlayer attaches it; Full tier, never on reduced).
+local function orbTrail(id: string, track: string, colors: { string })
+	return plain(id, "TRAIL", "trail", "full", 0, 2000, { 0.4, 0.4, 0.4 }, colors, "snap", "snap", {
+		lifetime = 1.3,
+		clip_track = track,
+	})
 end
 
 -- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.3.
@@ -269,11 +291,11 @@ local function sing(phase: string)
 					0,
 					400,
 					3.0,
-					{ VIO, VIO, IND },
+					{ BLU, BLU, NAVY },
 					{ att_offset = at, alpha_keys = SOFT(0.65, 0.55, 1) }
 				),
 				star("sing_crown", "CORE", "low", 0, 400, 1.4, { att_offset = { 0, 1.2, 0 } }),
-				tx("sing_5x_start", 0, 400, "10x", PINK, "die", 0.8),
+				tx("sing_5x_start", 0, 400, "10x", HOT, "die", 0.8),
 				ring("sing_rim", "full", 0, 400, 1.6, 4.4, RIM, { att_offset = at }),
 			},
 		}
@@ -291,7 +313,7 @@ local function sing(phase: string)
 					0,
 					2000,
 					3.6,
-					{ VIO, VIO, IND },
+					{ BLU, BLU, NAVY },
 					"easeInOut",
 					"pulse",
 					{
@@ -318,7 +340,7 @@ local function sing(phase: string)
 		name = "sing_end",
 		dur_ms = 300,
 		layers = {
-			glow("sing_aura_end", "low", 0, 300, 3.6, { VIO, VIO, IND }, {
+			glow("sing_aura_end", "low", 0, 300, 3.6, { BLU, BLU, NAVY }, {
 				att_offset = at,
 				size_keys = { { 0, 3.6 }, { 1, 1.0 } },
 				alpha_keys = SOFT(0.55, 0.7, 1),
@@ -332,53 +354,29 @@ local function sing(phase: string)
 end
 
 M01.beats = {
-	-- Idle (2000 loop): the tilted orbit swoosh turns at 60 deg/s over the die, motes drift, a glint on the top-face star.
+	-- Idle (2000 loop): red + blue orb orbit the die (clip M01_idle, 3 s turn), trails + halos on Full, a faint blue ground glow,
+	-- a violet light. Low keeps the two orbs only; reduced motion freezes them (FxAnimPlayer paused, no trails).
 	idle = {
 		dur_ms = 2000,
 		loop = true,
+		clip = "M01_idle",
 		layers = {
-			light("idle_light", "full", 0, 2000, 5.0, 0.45, "pulse"),
-			em("idle_orbit", "RING", "RingThin", "low", 0, 2000, 4.5, { VIO, LILAC, PINK }, "linearOut", "snap", {
-				count = 1, -- one long-lived ring per loop (was a rate-6 spinning stream)
+			orb("orb_red", RED),
+			orb("orb_blue", BLU),
+			orbTrail("trail_red", "orb_red", { HOT, RED }),
+			orbTrail("trail_blue", "orb_blue", { ICE, BLU }),
+			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 9, { BLU, BLU, NAVY }, "linearOut", "snap", {
+				count = 1,
 				lifetime = 2,
-				size_start = 4.5,
+				size_start = 9,
 				flat = true,
 				orient = FLAT.orient,
 				speed = FLAT.speed,
 				spread = FLAT.spread,
-				rot = { 11, 37 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.35, 0.3, 0.45),
+				att_offset = { 0, -3.7, 0 }, -- the floor under the die (cf = die top)
+				alpha_keys = SOFT(0.7, 0.55, 0.7),
 			}),
-			em("idle_motes", "SPARKS", "HardGlow", "full", 0, 2000, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 1.5,
-				lifetime = 1.8,
-				speed_range = { 0.3, 0.8 },
-				spread = 180,
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.4 }, { 1, 0.12 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			}),
-			em("idle_glint", "SPARKS", "Star4", "low", 0, 2000, 0.8, RAMP, "easeInOut", "pulse", {
-				count = 1,
-				lifetime = 2,
-				size_start = 0.6,
-				rot = { 8, 38 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 1.1, 0 },
-				alpha_keys = SOFT(0.45, 0.2, 0.45),
-			}),
-			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 2.4, { VIO, VIO, IND }, "linearOut", "snap", {
-				count = 1,
-				lifetime = 2,
-				size_start = 2.4,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.75, 0.6, 0.75),
-			}),
+			light("idle_light", "full", 0, 2000, 5.0, 0.45, "pulse"),
 		},
 	},
 	-- Fire (180): small stars gather into the die top (0-150), the flare peaks at 60, the bolt leaves.
@@ -415,7 +413,7 @@ M01.beats = {
 	flight = {
 		dur_ms = 300,
 		layers = {
-			em("flight_star", "CORE", "Star4", "low", 0, 300, 5.5, { PINK, PINK, LILAC }, "snap", "linearOut", {
+			em("flight_star", "CORE", "Star4", "low", 0, 300, 5.5, { HOT, HOT, RED }, "snap", "linearOut", {
 				count = 1,
 				rate = 24,
 				lifetime = 0.15,
@@ -505,8 +503,8 @@ M01.beats = {
 				}),
 				flash("crit_flash", 0, 160, 4.5),
 				-- sheet "123,456" damage label (60-900 ms): text comes from ctx.badgeText, none is sent yet (wiring list); replaces crit_light for the 6-layer cap
-				tx("crit_label", 60, 390, nil, PINK, "enemy", 1.2),
-				plain("crit_tint", "SCREEN", "screen", "full", 0, 300, { 0.25, 0.1, 0.25 }, { VIO }, "pulse", "pulse"),
+				tx("crit_label", 60, 390, nil, HOT, "enemy", 1.2),
+				plain("crit_tint", "SCREEN", "screen", "full", 0, 300, { 0.25, 0.1, 0.25 }, { BLU }, "pulse", "pulse"),
 			},
 		},
 		-- [2] sweep (lane): a star + halo + 8 streaks leave the struck enemy at 25 studs/s down the lane (emit_dir Front of a
@@ -534,7 +532,7 @@ M01.beats = {
 					750,
 					800,
 					2.7,
-					{ LILAC, VIO, VIO },
+					{ RED, BLU, BLU },
 					"linearOut",
 					"linearOut",
 					{
@@ -567,7 +565,7 @@ M01.beats = {
 			name = "sing_pulse",
 			dur_ms = 500,
 			layers = {
-				tx("sing_5x", 0, 500, "10x", PINK, "die", 0.8), -- the lone Astral's x10 (Config.Dice singularity.damage)
+				tx("sing_5x", 0, 500, "10x", HOT, "die", 0.8), -- the lone Astral's x10 (Config.Dice singularity.damage)
 				star("sing_pulse_star", "CORE", "low", 0, 300, 1.8, { att_offset = { 0, 1.4, 0 } }),
 				ring("sing_pulse_ring", "full", 0, 300, 2.0, 4.8, RIM, { att_offset = { 0, 0.9, 0 } }),
 				flash("sing_pulse_flash", 0, 120, 2.4),
@@ -593,7 +591,7 @@ M01.beats = {
 			}),
 			flash("md_flash", 500, 120, 5.0),
 			ring("mb_ground_ring", "full", 0, 500, 0.8, 5.5, RIM, { lifetime = 0.5 }),
-			ring("md_echo_ring", "low", 620, 780, 1.0, 4.0, { LILAC, VIO, IND }, { lifetime = 0.78 }),
+			ring("md_echo_ring", "low", 620, 780, 1.0, 4.0, { RED, BLU, NAVY }, { lifetime = 0.78 }),
 			em("md_fade_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
 				rate = 4,
 				lifetime = 1.5,
@@ -605,7 +603,7 @@ M01.beats = {
 				size_keys = { { 0, 0.5 }, { 1, 0.12 } },
 				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
 			}),
-			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.05, 0.25 }, { VIO }, "pulse", "pulse"),
+			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.05, 0.25 }, { BLU }, "pulse", "pulse"),
 		},
 	},
 	-- Summon (500): the star pops in (0-350), a light column rises, motes, sparkle, flat base ring, glow.

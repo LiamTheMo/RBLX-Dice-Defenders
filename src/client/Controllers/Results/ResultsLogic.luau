@@ -147,7 +147,7 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 					Text = name,
 					Name = name,
 					Rarity = if type(drop.Rarity) == "string" then drop.Rarity else nil,
-					Item = drop.Item == true or nil, -- a tablet / item (not a die)
+					Item = drop.Item == true or nil, -- a shard / item (not a die)
 					Cell = if type(drop.Cell) == "string" then drop.Cell else nil, -- "TraitCrystal" / "Weapon": its own RewardCell kind
 					Count = if type(drop.Count) == "number" then drop.Count else 1,
 					DieId = if type(drop.Id) == "string" and drop.Item ~= true and not drop.Cell then drop.Id else nil,

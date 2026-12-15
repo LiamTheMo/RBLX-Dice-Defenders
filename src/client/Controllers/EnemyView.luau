@@ -9,6 +9,7 @@ local SoundService = game:GetService("SoundService")
 local Display = require(ReplicatedStorage.Shared.Display)
 local MatchClock = require(script.Parent.MatchClock)
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local Parts = require(script.Parent.Bag.Parts)
 local EnemyRig = require(script.Parent.EnemyRig)
 local EnemyStatus = require(ReplicatedStorage.Shared.EnemyStatus)
@@ -18,6 +19,7 @@ local NetClient = require(script.Parent.NetClient)
 local Projectiles = require(script.Parent.Effects.Projectiles)
 local RarityEffects = require(script.Parent.Effects.RarityEffects)
 local DiceWiring = require(script.Parent.Effects.DiceWiring)
+local DiceVfxLogic = require(script.Parent.Effects.Dice.DiceVfxLogic)
 local DiceVisuals = require(script.Parent.Dice.Visuals)
 local DamageText = require(script.Parent.Effects.DamageText)
 local RareFx = require(script.Parent.Effects.NewDice.RareFx)
@@ -25,6 +27,7 @@ local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local EpicCues = require(script.Parent.Effects.NewDice.EpicCues)
 local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
 local BossAura = require(script.Parent.Effects.BossAura.BossAura)
+local EnemyFx = require(script.Parent.Effects.EnemyFx)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 local EnemyView = {}
@@ -56,7 +59,7 @@ local EXPAND_TIME = 0.25
 
 local function setScale(e, s: number)
 	if e.rig then
-		e.rig.model:ScaleTo(s)
+		e.rig.model:ScaleTo(s * e.base)
 	else
 		e.part.Size = Vector3.one * e.size * s
 	end
@@ -70,7 +73,9 @@ local function remove(id: number)
 		RareFx.ClearEnemy(e) -- hex marks back to the pool
 		BossAura.Release(e) -- fades out in the world before the part goes
 		Projectiles.CancelTarget(e.part) -- shots still in the air at a gone enemy vanish with it
-		e.part:Destroy()
+		if not EnemyFx.Remove(e) then -- a model with extras fades out and frees the part itself
+			e.part:Destroy()
+		end
 		enemies[id] = nil
 	end
 end
@@ -91,6 +96,7 @@ local function settle(id: number, e, now: number)
 		if shot.at <= now then
 			table.remove(flying, i)
 			DamageText.Add(id, e.part.Position, shot.amount, shot.critical)
+			EnemyFx.Hit(e, os.clock())
 		end
 	end
 	local airborne = 0
@@ -110,12 +116,20 @@ local function spawn(record)
 		return
 	end
 	local size = SIZES[record.Kind] or 2.4
-	local style = Display.Enemies[Display.EnemyKey(record.Kind, record.Variant, Layout.World())]
+	local look = if record.Look then Worlds.Looks[record.Look] else nil -- the world's enemy variant (name, colour, model, scale)
+	local style = look
+		or Display.Enemies[Display.EnemyKey(record.Kind, record.Variant, Layout.World())]
 		or Display.Enemies[record.Kind]
-	local height = EnemyRig.Height(record.Kind, record.Variant) -- nil: no rigged model, keep the cube
+	local height = EnemyRig.Height(record.Kind, record.Variant, record.Look) -- nil: no rigged model, keep the cube
+	-- own model: scaled to the role's target height (Worlds.TargetHeight); the old fallback model keeps height x the variant's Scale
+	local base = if look then look.Scale else 1
+	if look and height and EnemyRig.IsOwn(record.Kind, record.Variant, record.Look) then
+		base = Worlds.ScaleFor(look, height)
+	end
 	if height then
 		size = height
 	end
+	size *= base
 	local p = Instance.new("Part")
 	p.Name = "Enemy" .. record.Id
 	p.Anchored = true
@@ -130,7 +144,12 @@ local function spawn(record)
 		record.Seat,
 		record.Arena or record.PlayerCount
 	) + Vector3.yAxis * (size / 2)
-	local rig = if height then EnemyRig.New(record.Kind, p, record.Variant, record.Arena or record.PlayerCount) else nil
+	local rig = if height
+		then EnemyRig.New(record.Kind, p, record.Variant, record.Arena or record.PlayerCount, record.Look)
+		else nil
+	if rig and base ~= 1 then
+		rig.model:ScaleTo(base)
+	end
 	if rig then
 		p.Transparency = 1 -- the invisible box only carries the health bar and the hit position
 	end
@@ -227,7 +246,9 @@ local function spawn(record)
 		dead = false, -- the server removed it; it leaves once the shots that kill it have landed
 		lift = size / 2,
 		rig = rig,
+		base = base, -- the variant's own scale (Worlds); setScale multiplies the pop-in by it
 		variant = record.Variant,
+		look = record.Look, -- the Worlds variant id (EnemyFxData key)
 		special = record.Special == true, -- this boss drops a Mythic die when its wave is cleared
 		kind = record.Kind,
 		seat = record.Seat,
@@ -239,6 +260,9 @@ local function spawn(record)
 	local e = enemies[record.Id]
 	if e.born then
 		setScale(e, MIN_SCALE)
+	end
+	if rig and record.Look and not e.born then
+		EnemyFx.Attach(e, record.Look, SettingsLogic.get("reducedMotion"))
 	end
 	-- ScaleTo rescales every ParticleEmitter under the model: attach after the pop-in or the aura grows x1000
 	if rig and record.Kind == "Boss" and e.special and not e.born then -- only the special boss (drops the die) has an aura
@@ -462,6 +486,9 @@ local function onFrame(dt: number)
 		if e.st then
 			EnemyStatusStrip.Update(e, now)
 		end
+		if e.fx then
+			EnemyFx.Step(e, os.clock())
+		end
 		local dist = e.speed * (now - e.spawnAt)
 		local p = Layout.PositionAt(dist, e.seat, e.playerCount)
 		if e.born then
@@ -469,6 +496,9 @@ local function onFrame(dt: number)
 			setScale(e, 1 - (1 - MIN_SCALE) * (1 - t) ^ 2)
 			if t == 1 then
 				e.born = nil
+				if e.rig and e.look then
+					EnemyFx.Attach(e, e.look, still)
+				end
 				if e.rig and e.kind == "Boss" and e.special then
 					BossAura.Attach(e, e.variant)
 				end
@@ -581,8 +611,8 @@ function EnemyView.Start()
 		mid = function(a: BasePart, b: BasePart)
 			return CFrame.new((a.Position + b.Position) / 2)
 		end,
-		lookAt = function(a: BasePart, b: BasePart)
-			return CFrame.lookAt(a.Position, b.Position)
+		lookAt = function(a: BasePart | Vector3, b: BasePart | Vector3)
+			return CFrame.lookAt(DiceVfxLogic.pointOf(a), DiceVfxLogic.pointOf(b))
 		end,
 		centroid = function(parts)
 			local sum = Vector3.zero

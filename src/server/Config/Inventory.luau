@@ -1,4 +1,4 @@
--- Server-only catalogue of Items (every stackable: tablets, tomes, pouches) and Cosmetics by id. Ids key saved
+-- Server-only catalogue of Items (every stackable: shards, tomes, pouches) and Cosmetics by id. Ids key saved
 -- counts, so they are never reused. Display fields match the Bag tabs. *tune* marks
 -- placeholder numbers.
 --   Sell = Gold paid per unit sold (absent: not sellable)
@@ -17,7 +17,7 @@ end
 
 local Inventory = {}
 
--- Tablet material id per die rarity: BagAction "Tablet" spends the die's own rarity tablet for one spare copy of it.
+-- Shard material id per die rarity: BagAction "Tablet" spends the die's own rarity shard for one spare copy of it.
 Inventory.TabletOf = table.freeze({
 	Common = "TabletCommon",
 	Rare = "TabletRare",
@@ -29,94 +29,154 @@ Inventory.TabletOf = table.freeze({
 
 Inventory.Items = table.freeze({
 	TabletCommon = entry({
-		Name = "Common Tablet",
+		Name = "Common Shard",
 		Rarity = "Common",
-		Description = "Select an owned Common die in the Dice tab to turn one tablet into one spare copy.",
+		Description = "Select an owned Common die in the Dice tab to turn one shard into one spare copy.",
 	}),
 	TabletRare = entry({
-		Name = "Rare Tablet",
+		Name = "Rare Shard",
 		Rarity = "Rare",
-		Description = "Select an owned Rare die in the Dice tab to turn one tablet into one spare copy.",
+		Description = "Select an owned Rare die in the Dice tab to turn one shard into one spare copy.",
 	}),
 	TabletEpic = entry({
-		Name = "Epic Tablet",
+		Name = "Epic Shard",
 		Rarity = "Epic",
-		Description = "Select an owned Epic die in the Dice tab to turn one tablet into one spare copy.",
+		Description = "Select an owned Epic die in the Dice tab to turn one shard into one spare copy.",
 	}),
 	TabletLegendary = entry({
-		Name = "Legendary Tablet",
+		Name = "Legendary Shard",
 		Rarity = "Legendary",
-		Description = "Select an owned Legendary die in the Dice tab to turn one tablet into one spare copy.",
+		Description = "Select an owned Legendary die in the Dice tab to turn one shard into one spare copy.",
 	}),
 	TabletMythic = entry({
-		Name = "Mythic Tablet",
+		Name = "Mythic Shard",
 		Rarity = "Mythic",
-		Description = "Select an owned Mythic die in the Dice tab to turn one tablet into one spare copy.",
+		Description = "Select an owned Mythic die in the Dice tab to turn one shard into one spare copy.",
 	}),
 	TabletSecret = entry({
-		Name = "Secret Tablet",
+		Name = "Secret Shard",
 		Rarity = "Secret",
-		Description = "Select an owned Secret die in the Dice tab to turn one tablet into one spare copy.",
+		Description = "Select an owned Secret die in the Dice tab to turn one shard into one spare copy.",
 	}),
 	DkMat1 = entry({
-		Name = "Dice Shard",
+		Name = "Rift Shard",
 		Rarity = "Common",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Dice Kingdom stage 1. Used to evolve dice.",
+		Description = "Earned by clearing Rift Dungeon stage 1. Used to evolve dice.",
 	}),
 	DkMat2 = entry({
-		Name = "Crystal Pip",
+		Name = "Gate Fragment",
 		Rarity = "Rare",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Dice Kingdom stage 2. Used to evolve dice.",
+		Description = "Earned by clearing Rift Dungeon stage 2. Used to evolve dice.",
 	}),
 	DkMat3 = entry({
-		Name = "Gilded Pip",
+		Name = "Rank Core",
 		Rarity = "Epic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Dice Kingdom stage 3. Used to evolve dice.",
+		Description = "Earned by clearing Rift Dungeon stage 3. Used to evolve dice.",
 	}),
 	DkMat4 = entry({
-		Name = "Royal Pip",
+		Name = "Shadow Essence",
 		Rarity = "Legendary",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Dice Kingdom stage 4. Used to evolve dice.",
+		Description = "Earned by clearing Rift Dungeon stage 4. Used to evolve dice.",
 	}),
 	DkMat5 = entry({
-		Name = "Crown Core",
+		Name = "Sovereign Crest",
 		Rarity = "Mythic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Dice Kingdom stage 5. Used to evolve dice.",
+		Description = "Earned by clearing Rift Dungeon stage 5. Used to evolve dice.",
 	}),
 	FpMat1 = entry({
-		Name = "Frost Shard",
+		Name = "Lantern Ash",
 		Rarity = "Common",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Frost Peaks stage 1. Used to evolve dice.",
+		Description = "Earned by clearing Moonlit Mountain stage 1. Used to evolve dice.",
 	}),
 	FpMat2 = entry({
-		Name = "Ice Pip",
+		Name = "Bamboo Talisman",
 		Rarity = "Rare",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Frost Peaks stage 2. Used to evolve dice.",
+		Description = "Earned by clearing Moonlit Mountain stage 2. Used to evolve dice.",
 	}),
 	FpMat3 = entry({
-		Name = "Glacier Pip",
+		Name = "Moon Fang",
 		Rarity = "Epic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Frost Peaks stage 3. Used to evolve dice.",
+		Description = "Earned by clearing Moonlit Mountain stage 3. Used to evolve dice.",
 	}),
 	FpMat4 = entry({
-		Name = "Frozen Pip",
+		Name = "Wisteria Bloom",
 		Rarity = "Legendary",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Frost Peaks stage 4. Used to evolve dice.",
+		Description = "Earned by clearing Moonlit Mountain stage 4. Used to evolve dice.",
 	}),
 	FpMat5 = entry({
-		Name = "Winter Core",
+		Name = "Crescent Core",
 		Rarity = "Mythic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Frost Peaks stage 5. Used to evolve dice.",
+		Description = "Earned by clearing Moonlit Mountain stage 5. Used to evolve dice.",
+	}),
+	W3Mat1 = entry({
+		Name = "Lucky Charm",
+		Rarity = "Common",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Spiral Town stage 1. Used to evolve dice.",
+	}),
+	W3Mat2 = entry({
+		Name = "Jar Slime",
+		Rarity = "Rare",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Spiral Town stage 2. Used to evolve dice.",
+	}),
+	W3Mat3 = entry({
+		Name = "Ghost Orb",
+		Rarity = "Epic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Spiral Town stage 3. Used to evolve dice.",
+	}),
+	W3Mat4 = entry({
+		Name = "Alien Cell",
+		Rarity = "Legendary",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Spiral Town stage 4. Used to evolve dice.",
+	}),
+	W3Mat5 = entry({
+		Name = "Psychic Core",
+		Rarity = "Mythic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Spiral Town stage 5. Used to evolve dice.",
+	}),
+	W4Mat1 = entry({
+		Name = "Curse Shard",
+		Rarity = "Common",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Cursed City stage 1. Used to evolve dice.",
+	}),
+	W4Mat2 = entry({
+		Name = "Talisman Scrap",
+		Rarity = "Rare",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Cursed City stage 2. Used to evolve dice.",
+	}),
+	W4Mat3 = entry({
+		Name = "Cursed Knot",
+		Rarity = "Epic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Cursed City stage 3. Used to evolve dice.",
+	}),
+	W4Mat4 = entry({
+		Name = "Barrier Seal",
+		Rarity = "Legendary",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Cursed City stage 4. Used to evolve dice.",
+	}),
+	W4Mat5 = entry({
+		Name = "Void Crest",
+		Rarity = "Mythic",
+		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
+		Description = "Earned by clearing Cursed City stage 5. Used to evolve dice.",
 	}),
 	GoldPouch = entry({
 		Name = "Gold Pouch",

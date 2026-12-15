@@ -61,7 +61,7 @@ local DIE = Vector2.new(202, 213) -- the 10 elemental die icons are 200-205 x 21
 
 local round = UiKit.round
 
--- Currency cells keep their own colours (as in the Play menu); tablets and dice take their rarity colour.
+-- Currency cells keep their own colours (as in the Play menu); shards and dice take their rarity colour.
 local TILE_COL = {
 	Coins = Color3.fromRGB(255, 150, 20),
 	Gems = Color3.fromRGB(150, 70, 255),
@@ -85,7 +85,7 @@ local NAME = {
 
 local function rewardName(r): string
 	if r.Kind == "Potion" then
-		return if type(r.Id) == "string" and string.sub(r.Id, 1, 6) == "Tablet" then "Tablet" else "Item"
+		return if type(r.Id) == "string" and string.sub(r.Id, 1, 6) == "Tablet" then "Shard" else "Item"
 	end
 	return NAME[r.Kind] or r.Kind
 end
@@ -404,6 +404,7 @@ function View:_tile(card, r, x: number, y: number, tw: number, th: number, phase
 		ZIndex = 29,
 	}, 2)
 	Parts.fit(nm, tw - 12 * sc, math.max(floor, round(22 * sc)), floor)
+	nm.Visible = Parts.measure(nm.Text, nm.TextSize) <= tw - 12 * sc -- the icon says it; a name that cannot fit is dropped, not cut
 	-- the Codes menu's cell: the icon fits a 0.66 x cell box (84 of 128) centred in the cell, drawn at that size (no native cap)
 	local box = math.floor(math.min(tw, th) * 0.66)
 	local k = math.min(box / rec.Size.X, box / rec.Size.Y)

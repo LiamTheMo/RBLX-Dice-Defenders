@@ -13,7 +13,7 @@ test("default profile has the v13 fields", function()
 	expectEq(p.Gold, 0, "gold")
 	expectEq(p.Gems, 500, "starter gems")
 	expectEq(p.Xp, 0, "xp")
-	expect(p.Items.TabletCommon == 1 and next(p.Items, "TabletCommon") == nil, "only the starter Common tablet")
+	expect(p.Items.TabletCommon == 1 and next(p.Items, "TabletCommon") == nil, "only the starter Common shard")
 	expect(type(p.Cosmetics) == "table" and next(p.Cosmetics.Owned) == nil, "no cosmetics")
 	expectEq(p.BestWave, 0, "best wave")
 	expectEq(p.RunsPlayed, 0, "runs")
@@ -641,6 +641,8 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "BestWave2"
 				or key == "StagesCleared"
 				or key == "BoardClaims"
+				or key == "Refund"
+				or key == "Onboarded"
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -770,6 +772,8 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "BestWave2"
 				or key == "StagesCleared"
 				or key == "BoardClaims"
+				or key == "Refund"
+				or key == "Onboarded"
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -880,6 +884,8 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "BestWave2"
 				or key == "StagesCleared"
 				or key == "BoardClaims"
+				or key == "Refund"
+				or key == "Onboarded"
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)
@@ -1217,12 +1223,12 @@ test("v15 -> v16: saved Materials fold into Items, adding onto the same id", fun
 	})
 	expectEq(p.Version, ProfileSchema.VERSION, "version")
 	expectEq(p.Items.TabletCommon, 5, "same id summed")
-	expectEq(p.Items.TabletRare, 5, "tablet moved over")
+	expectEq(p.Items.TabletRare, 5, "shard moved over")
 	expectEq(p.Items.TabletEpic, 1, "items kept")
 	expect(p.Materials == nil, "no Materials key left")
 end)
 
-test("DoubleRun: older saves start empty; a stored reward keeps only whole counters and known tablets", function()
+test("DoubleRun: older saves start empty; a stored reward keeps only whole counters and known shards", function()
 	local fresh = ProfileSchema.Migrate(ProfileSchema.Default())
 	expectEq(fresh.DoubleRun.RunId, 0, "default has nothing to double")
 	local kept = ProfileSchema.Migrate({

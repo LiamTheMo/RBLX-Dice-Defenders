@@ -197,7 +197,7 @@ end
 
 E12.schema = 2
 E12.id = "E12"
-E12.name = "Tether"
+E12.name = "Spirit Knot"
 E12.palette = { hot = HI, mid = MID, cool = BASE }
 
 E12.FORM_MS = 200

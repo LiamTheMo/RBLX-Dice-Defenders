@@ -10,6 +10,8 @@ local Shell = require(script.Parent.Shell)
 local Parts = require(script.Parent.Parts)
 local TeamsPopup = require(script.Parent.TeamsPopup)
 local QtyPopup = require(script.Parent.QtyPopup)
+local EvolvePopup = require(script.Parent.EvolvePopup)
+local EvolveLogic = require(script.Parent.EvolveLogic)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Sprites = require(script.Parent.BagSprites)
 local DieSprites = require(script.Parent.Parent.Sprites)
@@ -43,6 +45,19 @@ local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Somet
 	RateLimited = "Too fast, try again",
 	Insufficient = "Not enough copies",
 	NoGold = "Not enough gold",
+	NotLoaded = "Still loading",
+	NotOwner = "This server is in use",
+	Network = "Connection problem",
+}
+local MASTERY_REPLIES = { -- RaiseMastery refusals
+	ComingSoon = "Coming soon",
+	LevelTooLow = "Reach the top level first",
+	MaxMastery = "Already max mastery",
+	UnknownDie = "Unknown die",
+	NotOwned = "You don't own that",
+	WrongPhase = "Not during a match",
+	RateLimited = "Too fast, try again",
+	Insufficient = "Not enough copies",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
 	Network = "Connection problem",
@@ -125,6 +140,8 @@ function Bag.new(parent, deps)
 	topSlot:GetPropertyChangedSignal("Size"):Connect(fitTop)
 	local teamsPopup = TeamsPopup.new(shell.Window, 60)
 	local qtyPopup = QtyPopup.new(shell.Window, 70)
+	local evolvePopup = EvolvePopup.new(shell.Window, 75)
+	local evolveSoon = false -- the server answered ComingSoon: the panel says so even if the catalogue said otherwise
 
 	local meta -- latest Meta payload (NetClient.LastMeta)
 	local catalog -- display catalogue (NetClient.LastCatalog)
@@ -180,6 +197,25 @@ function Bag.new(parent, deps)
 		grid:SetPickTargets(equipped) -- the equipped dice shake: tap one to swap the waiting die in
 	end
 
+	-- Evolve panel data: the die's EvolveLogic state (ComingSoon once the server has said so) and its display context.
+	local function evolveView(item)
+		local ev = item.Evolve
+		if evolveSoon and (ev.State == "Ready" or ev.State == "NeedMaterials") then
+			ev = table.clone(ev)
+			ev.State = "ComingSoon"
+		end
+		return ev
+	end
+	local function evolveCtx(item)
+		local mats = {}
+		for _, c in catalog and catalog.Items or {} do
+			if c.Kind == "Material" then
+				mats[c.Id] = c
+			end
+		end
+		return { Id = item.Id, Name = item.Name, Materials = mats }
+	end
+
 	local function renderDetail()
 		local tab, st = TABS[cur], state[cur]
 		model = nil
@@ -194,6 +230,13 @@ function Bag.new(parent, deps)
 			model = tab.Detail(item, st.qty)
 		end
 		detail:Show(model)
+		if evolvePopup:IsOpen() then -- a Meta refresh: the stars, counts and button follow (closes if the die can no longer evolve)
+			if item and item.Evolve and (item.Evolve.Show or item.Evolve.State == "Maxed") then
+				evolvePopup:Set(evolveView(item), evolveCtx(item))
+			else
+				evolvePopup:Hide()
+			end
+		end
 	end
 
 	-- Rebuilds the visible tab from state + meta. keepScroll: data refresh keeps the offset, filters reset it.
@@ -263,7 +306,7 @@ function Bag.new(parent, deps)
 			if code == "Throttled" then
 				return -- the HUD already says "Too fast, try again"
 			end
-			if not (ok and action == "Tablet") then -- a used tablet needs no "+1 copy": the die flying into the Bag says it
+			if not (ok and action == "Tablet") then -- a used shard needs no "+1 copy": the die flying into the Bag says it
 				toast(if ok then DONE[action] else REPLIES[code] or tostring(code))
 			end
 			if ok and action == "Tablet" and fly then
@@ -272,7 +315,7 @@ function Bag.new(parent, deps)
 		end)
 	end
 
-	-- Owned dice of one rarity (Meta order) for the tablet picker.
+	-- Owned dice of one rarity (Meta order) for the shard picker.
 	local function ownedDice(rarity: string)
 		local list = {}
 		for _, d in meta and meta.Dice or {} do
@@ -301,6 +344,39 @@ function Bag.new(parent, deps)
 					toast(UPGRADE_REPLIES[code] or "Something went wrong")
 				end
 				return
+			end
+		end)
+	end
+
+	-- One RaiseMastery intent (the server decides the cost and the level); the new level comes back through Meta.
+	local function sendMastery(id: string)
+		task.spawn(function()
+			local ok, code = NetClient.Request("RaiseMastery", id)
+			if not ok and code ~= "Throttled" then
+				toast(MASTERY_REPLIES[code] or "Something went wrong")
+			end
+		end)
+	end
+
+	-- One EvolveDie intent (the server decides everything); the new stage and the materials left come back through Meta.
+	local function sendEvolve(id: string)
+		task.spawn(function()
+			local ok, code = NetClient.Request("EvolveDie", id)
+			if ok then
+				evolvePopup:Celebrate()
+				if fly then
+					fly({ { Kind = "Die", Id = id, Scatter = true } })
+				end
+			elseif code ~= "Throttled" then -- the HUD already says "Too fast, try again"
+				if code == "ComingSoon" then
+					evolveSoon = true
+					for _, it in view do
+						if it.Id == id and it.Evolve and evolvePopup:IsOpen() then
+							evolvePopup:Set(evolveView(it), evolveCtx(it))
+						end
+					end
+				end
+				toast(EvolveLogic.REPLIES[code] or "Something went wrong")
 			end
 		end)
 	end
@@ -368,7 +444,7 @@ function Bag.new(parent, deps)
 				return
 			end
 			local st = state[cur]
-			if cur == 2 and (id == "Sell" or id == "Use") then -- Items: ask how many (and which die, for a tablet)
+			if cur == 2 and (id == "Sell" or id == "Use") then -- Items: ask how many (and which die, for a shard)
 				local item = st.selected
 				if id == "Use" and model.TabletRarity then
 					qtyPopup:OnConfirm(function(qty, die)
@@ -394,6 +470,14 @@ function Bag.new(parent, deps)
 				sendBag(id, st.selected, 1)
 			elseif id == "Upgrade" then
 				sendUpgrade(st.selected)
+			elseif id == "Mastery" then
+				sendMastery(st.selected)
+			elseif id == "Evolve" then
+				for _, it in view do
+					if it.Id == st.selected and it.Evolve then
+						evolvePopup:Open(evolveView(it), evolveCtx(it))
+					end
+				end
 			elseif id == "Equip" then
 				local deck = meta and meta.Deck
 				if deck and #deck < 5 then
@@ -430,6 +514,25 @@ function Bag.new(parent, deps)
 			state[cur].qty = BagLogic.stepQty(state[cur].qty, delta, st.Max)
 			renderDetail()
 		end)
+	end)
+	evolvePopup:OnConfirm(function()
+		safe("evolve", function()
+			if state[cur].selected then
+				sendEvolve(state[cur].selected)
+			end
+		end)
+	end)
+	evolvePopup:OnHint(toast)
+	evolvePopup:OnMaterial(function(ids) -- where the material drops: both worlds pay, so name both
+		local names = {}
+		for _, mid in ids do
+			for _, c in catalog and catalog.Items or {} do
+				if c.Id == mid then
+					table.insert(names, c.Name)
+				end
+			end
+		end
+		toast(if #names > 0 then table.concat(names, " or ") .. ": Story stages" else "Dropped by Story stages")
 	end)
 	teamsButton.Activated:Connect(function()
 		teamsPopup:Set(meta)
@@ -479,7 +582,8 @@ function Bag.new(parent, deps)
 		hud:SetPickMode(nil)
 		grid:SetPickTargets(nil)
 		teamsPopup:Hide()
-		qtyPopup:Hide() -- the tablet's "Select Dice" must not outlive the menu
+		qtyPopup:Hide() -- the shard's "Select Dice" must not outlive the menu
+		evolvePopup:Hide()
 		hud:SetBagMode(false)
 	end)
 

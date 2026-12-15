@@ -157,15 +157,15 @@ function Trait.new(parent, deps)
 	)
 	local _, cost = RewardCell.Build(left, { Kind = "TraitCrystal", Text = "", Label = "Trait Crystals" }, 100, 80, 150, Z + 2, 1, true)
 	-- The stored slot sits behind the active card, with a dedicated swap control alongside.
-	local storedLabel = Parts.text(right, { Name = "StoredLabel", Text = "STORED: EMPTY", TextSize = 16, Position = UDim2.fromOffset(90, -32), Size = UDim2.fromOffset(190, 22), TextColor3 = C(190, 190, 200), ZIndex = Z + 4 }, 2)
-	local storedCard = Chrome.panel(right, { Name = "StoredCard", Position = UDim2.fromOffset(90, -8), Size = UDim2.fromOffset(190, 44), BackgroundColor3 = C(16, 16, 20), ZIndex = Z + 3, Radius = 10, Rim = 2 })
+	local storedLabel = Parts.text(right, { Name = "StoredLabel", Text = "STORED: EMPTY", TextSize = 16, Position = UDim2.fromOffset(85, -48), Size = UDim2.fromOffset(190, 22), TextColor3 = C(190, 190, 200), ZIndex = Z + 4 }, 2)
+	local storedCard = Chrome.panel(right, { Name = "StoredCard", Position = UDim2.fromOffset(85, -24), Size = UDim2.fromOffset(190, 44), BackgroundColor3 = C(16, 16, 20), ZIndex = Z + 3, Radius = 10, Rim = 2 })
 	local storedIcon = traitIcon(storedCard, UDim2.fromOffset(7, 2), UDim2.fromOffset(28, 28), Z + 5)
 	local storedName = Parts.text(storedCard, { Name = "StoredTrait", Text = "", TextSize = 17, Position = UDim2.fromOffset(40, 1), Size = UDim2.fromOffset(142, 30), ZIndex = Z + 5 }, 2)
-	local activeCard = Chrome.panel(right, { Name = "ActiveCard", Position = UDim2.fromOffset(80, 26), Size = UDim2.fromOffset(190, 44), BackgroundColor3 = C(12, 12, 16), ZIndex = Z + 5, Radius = 10, Rim = 2 })
+	local activeCard = Chrome.panel(right, { Name = "ActiveCard", Position = UDim2.fromOffset(85, 26), Size = UDim2.fromOffset(190, 44), BackgroundColor3 = C(12, 12, 16), ZIndex = Z + 5, Radius = 10, Rim = 2 })
 	local activeIcon = traitIcon(activeCard, UDim2.fromOffset(8, 6), UDim2.fromOffset(32, 32), Z + 7)
 	local activeLabel = Parts.text(activeCard, { Name = "ActiveTrait", Text = "PICK A DICE", TextSize = 19, Position = UDim2.fromOffset(42, 5), Size = UDim2.fromOffset(140, 34), ZIndex = Z + 7 }, 2)
 	local swap = Parts.button(right, { Name = "SwapTraits", Style = "Purple", Label = "", TextSize = 18, Size = UDim2.fromOffset(48, 48) })
-	swap.Position = UDim2.fromOffset(279, 24)
+	swap.Position = UDim2.fromOffset(283, 24)
 	make("ImageLabel", { -- the menu's opposite-arrows art (centred, inside the button)
 		BackgroundTransparency = 1,
 		Image = SharedSprites.MenuArrowsOpposite.Image,
@@ -216,7 +216,7 @@ function Trait.new(parent, deps)
 	button.ZIndex = Z + 2
 	local holdHint = Parts.text(root, { Name = "HoldHint", Text = "HOLD TO AUTO-REROLL", TextSize = 17, TextColor3 = C(175, 175, 185), Position = UDim2.fromOffset(265, 381), Size = UDim2.fromOffset(270, 22), ZIndex = Z + 2 }, 2)
 
-	-- Selection is a popup in the Bag's window chrome (the Tablet popup's): dimmed backdrop, glow + snake rim, banner title, red diamond X.
+	-- Selection is a popup in the Bag's window chrome (the Shard popup's): dimmed backdrop, glow + snake rim, banner title, red diamond X.
 	local PW, PH = 700, 450
 	local picker = make("TextButton", { Name = "DicePicker", Text = "", AutoButtonColor = false, Active = true, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.fromOffset(W, H), ZIndex = Z + 12, Visible = false }, root)
 	picker.Activated:Connect(function() picker.Visible = false end) -- a tap outside the window closes it

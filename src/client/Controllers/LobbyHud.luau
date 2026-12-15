@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
+local Spotlight = require(script.Parent.Spotlight)
 local Sprites = require(script.Parent.Sprites)
 local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
@@ -599,7 +600,6 @@ function LobbyHud.build(parent, cb)
 	-- Update notes.
 	local update = capsule("TextButton", "Update", 3)
 	barIcon(update, Sprites.TopBar.Megaphone, 32)
-	barLabel(update, { LayoutOrder = 2, Text = "Update", TextSize = 20, TextColor3 = WHITE })
 	update.Activated:Connect(function()
 		cb.open("UpdateLog")
 	end)
@@ -742,11 +742,11 @@ function LobbyHud.build(parent, cb)
 	end)
 	self.GuideArrow = arrow
 	-- Brand-new players: the whole screen dims except a hole over the Guide tile (four blocking bars around it; the tile stays tappable).
-	local bars, spotText = {}, nil
+	local spot, spotText = nil, nil
 	register(fast, function()
 		if not arrow.Visible or not self.GuideSpot then
-			for _, f in bars do
-				f.Visible = false
+			if spot then
+				spot:Hide()
 			end
 			if spotText then
 				spotText.Visible = false
@@ -757,17 +757,9 @@ function LobbyHud.build(parent, cb)
 		if not gui then
 			return
 		end
-		if #bars == 0 then
-			for i = 1, 4 do
-				bars[i] = make("Frame", {
-					Name = "GuideDim" .. i,
-					BackgroundColor3 = Color3.new(0, 0, 0),
-					BackgroundTransparency = 0.35,
-					BorderSizePixel = 0,
-					Active = true, -- swallows taps so nothing else opens
-					ZIndex = 20,
-				}, gui)
-			end
+		if not spot then
+			-- Active bars swallow taps so nothing else opens
+			spot = Spotlight.new({ DimParent = gui, Transparency = 0.35, DimZ = 20, Name = "GuideDim" })
 			spotText = make("TextLabel", {
 				Name = "GuideDimText",
 				BackgroundTransparency = 1,
@@ -784,20 +776,11 @@ function LobbyHud.build(parent, cb)
 		end
 		local g = buttons.Guide
 		local pad = 8
-		local o = gui.AbsolutePosition
-		local x0, y0 = g.AbsolutePosition.X - o.X - pad, g.AbsolutePosition.Y - o.Y - pad
-		local x1, y1 = x0 + g.AbsoluteSize.X + 2 * pad, y0 + g.AbsoluteSize.Y + 2 * pad
-		local sz = gui.AbsoluteSize
-		local M = 4000 -- the gui is the safe area: the bars run far past its edges so the notch / rounded corners are dimmed too
-		bars[1].Position, bars[1].Size = UDim2.fromOffset(-M, -M), UDim2.fromOffset(sz.X + 2 * M, y0 + M)
-		bars[2].Position, bars[2].Size =
-			UDim2.fromOffset(-M, y1), UDim2.fromOffset(sz.X + 2 * M, math.max(0, sz.Y - y1) + M)
-		bars[3].Position, bars[3].Size = UDim2.fromOffset(-M, y0), UDim2.fromOffset(x0 + M, y1 - y0)
-		bars[4].Position, bars[4].Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(math.max(0, sz.X - x1) + M, y1 - y0)
-		spotText.Position = UDim2.fromOffset(x1 + 70, (y0 + y1) / 2)
-		for _, f in bars do
-			f.Visible = true
-		end
+		spot:Show(g, { Pad = pad })
+		spotText.Position = UDim2.fromOffset(
+			g.AbsolutePosition.X - gui.AbsolutePosition.X + g.AbsoluteSize.X + pad + 70,
+			g.AbsolutePosition.Y - gui.AbsolutePosition.Y + g.AbsoluteSize.Y / 2
+		)
 		spotText.Visible = true
 	end)
 	self.DailyBadge = makeBadge(buttons.Daily, true)
@@ -1303,6 +1286,7 @@ function LobbyHud:GetBagInsets()
 	return {
 		leftReal = if screen.Y < UiKit.PHONE_H then left else WINDOW_LEFT * s,
 		bottomTopReal = if screen.Y < UiKit.PHONE_H then screen.Y else screen.Y - WINDOW_BOTTOM_GAP * s,
+		topReal = if screen.Y < UiKit.PHONE_H then math.max(GuiService.TopbarInset.Height, 58) else 0, -- phones: menu windows start below Roblox's 58 px top band (the Update pill and gear live there)
 	}
 end
 

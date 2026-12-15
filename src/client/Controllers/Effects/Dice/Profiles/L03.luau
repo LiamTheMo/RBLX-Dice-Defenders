@@ -15,7 +15,7 @@ local HOT = { GLOW, GOLD, ASH } -- heavy / boss glow: ends warm grey (stands in 
 
 L03.schema = 2
 L03.id = "L03"
-L03.name = "Meridian"
+L03.name = "Beam Line"
 L03.palette = { hot = GLOW, mid = GOLD, cool = DEEP }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.

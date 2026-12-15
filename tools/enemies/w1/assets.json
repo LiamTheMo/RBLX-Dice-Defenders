@@ -1,0 +1,42 @@
+{
+ "W1N1": {
+  "model": "RiftScarab",
+  "asset_id": 78792832322008,
+  "tris": 3028
+ },
+ "W1N2": {
+  "model": "GateWraith",
+  "asset_id": 126406508612218,
+  "tris": 3500
+ },
+ "W1N3": {
+  "model": "StoneImp",
+  "asset_id": 122882167082135,
+  "tris": 3500
+ },
+ "W1F1": {
+  "model": "RiftHound",
+  "asset_id": 118163151534848,
+  "tris": 3200
+ },
+ "W1F2": {
+  "model": "ShardBat",
+  "asset_id": 103180391627707,
+  "tris": 3000
+ },
+ "W1E1": {
+  "model": "RiftOgre",
+  "asset_id": 122796000317028,
+  "tris": 5500
+ },
+ "W1E2": {
+  "model": "GateKnight",
+  "asset_id": 90534970469910,
+  "tris": 5500
+ },
+ "W1B1": {
+  "model": "RiftWarden",
+  "asset_id": 110889369721434,
+  "tris": 9244
+ }
+}

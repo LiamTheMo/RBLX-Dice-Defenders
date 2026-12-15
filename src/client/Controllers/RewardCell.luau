@@ -27,7 +27,7 @@ local ENEMY_TONE = {
 
 local RewardCell = {}
 
--- Icon (and tint) of a reward chip: the HUD coin / gem, a die's art, a tablet or item, a rarity-coloured die for a random one.
+-- Icon (and tint) of a reward chip: the HUD coin / gem, a die's art, a shard or item, a rarity-coloured die for a random one.
 function RewardCell.Art(chip)
 	if chip.Kind == "Coin" then
 		return Sprites.Coin
@@ -50,7 +50,7 @@ function RewardCell.Art(chip)
 end
 
 -- Reward cells (the Bag cell look, as the repeat-reward tiles): the amount top left, the icon centred, the name bottom right.
--- Gold, Gems and XP have their own colours; dice, tablets and random dice take their rarity's.
+-- Gold, Gems and XP have their own colours; dice, shards and random dice take their rarity's.
 function RewardCell.Look(chip)
 	local C = Color3.fromRGB
 	if chip.Kind == "Coin" then
@@ -84,7 +84,7 @@ function RewardCell.Look(chip)
 	end
 	local tablet = string.match(tostring(chip.Id), "^Tablet(%a+)$")
 	if tablet then
-		return "Tablet", Parts.RarityColor[tablet] or Parts.RarityColor.Common, nil
+		return "Shard", Parts.RarityColor[tablet] or Parts.RarityColor.Common, nil
 	end
 	return "Item", Parts.RarityColor.Common, nil
 end

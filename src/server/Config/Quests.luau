@@ -52,8 +52,8 @@ local List = table.freeze({
 	}),
 	quest({
 		Id = "G5",
-		Name = "Use a Tablet",
-		Desc = "Use a tablet in Items",
+		Name = "Use a Shard",
+		Desc = "Use a shard in Items",
 		Goal = 1,
 		Stat = "TabletsUsed",
 		Guide = true,
@@ -229,7 +229,7 @@ local List = table.freeze({
 })
 
 -- Claim-time surprise on top of the Reward: one roll per claim, never shown in the UI. DiePct / PotionPct are percents
--- (die checked first); DieRarity picks the random die, PotionSecs adds Roll or Tablet Potion time. Story quests have none.
+-- (die checked first); DieRarity picks the random die, PotionSecs adds Roll or Shard Potion time. Story quests have none.
 local Bonus = table.freeze({
 	Daily = table.freeze({ DiePct = 0.3, DieRarity = "Rare", PotionPct = 4, PotionSecs = 1800 }),
 	Weekly = table.freeze({ DiePct = 1.5, DieRarity = "Epic", PotionPct = 12, PotionSecs = 3600 }),

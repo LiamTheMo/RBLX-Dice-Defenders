@@ -152,9 +152,11 @@ function QuestLog.new(parent, deps)
 		ZIndex = searchField.ZIndex + 2,
 	}, searchField)
 
+	local LIFT = 14 -- the body starts this far above the content slot: the window's top padding was empty space
+	body.Position, body.Size = UDim2.fromOffset(0, -LIFT), UDim2.new(1, 0, 1, LIFT)
 	-- Content 836 x 676: tab row on top (full width), then search + list on the left, the detail panel on the right.
 	local function layout()
-		local W, H = content.Size.X.Offset, content.Size.Y.Offset
+		local W, H = content.Size.X.Offset, content.Size.Y.Offset + LIFT
 		if W <= 0 or H <= 0 then
 			return
 		end

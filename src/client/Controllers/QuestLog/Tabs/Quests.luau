@@ -19,7 +19,7 @@ local make = UiKit.make
 local PAD_L, PAD_T, PAD_B = 8, 6, 6
 local GAP, TAB_GAP = 8, 8
 local ROW_H = 130 -- quest card height
-local CLAIM_W, TIMER_W = 96, 96
+local CLAIM_W, CLAIM_H, TIMER_W = 88, 30, 96
 local GREEN_RIM = Color3.fromRGB(62, 200, 70)
 local GREEN_FILL = Color3.fromRGB(25, 38, 28)
 local CAT_COL = {
@@ -337,10 +337,10 @@ function Quests.new(parent, tabHost)
 
 		-- line 4: segmented bar, then the small Claim button (finished) or the "n / goal" count
 		local ref = {}
-		local barY = ROW_H - 24
+		local barY = ROW_H - 27 -- the Claim button is centred here: 12 px clear of the card's bottom rim, 18 of its right rim
 		local rightW
 		if ready then
-			local h = math.max(34, Kit.minHit)
+			local h = CLAIM_H
 			rightW = CLAIM_W
 			local claim = Parts.button(btn, {
 				Name = "Claim",
@@ -349,7 +349,7 @@ function Quests.new(parent, tabHost)
 				TextSize = 20,
 				Size = UDim2.fromOffset(CLAIM_W, h),
 			})
-			claim.AnchorPoint, claim.Position = Vector2.new(1, 0.5), UDim2.fromOffset(cw - textR, barY)
+			claim.AnchorPoint, claim.Position = Vector2.new(1, 0.5), UDim2.fromOffset(cw - textR - 4, barY)
 			claim.ZIndex = z + 2
 			claim.Label.ZIndex = claim.ZIndex + 1
 			claim.Activated:Connect(function()

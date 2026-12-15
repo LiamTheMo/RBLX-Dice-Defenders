@@ -17,7 +17,7 @@ local DUSTY = { SMOKE, DUSK, DEEP }
 
 L07.schema = 2
 L07.id = "L07"
-L07.name = "Sunder"
+L07.name = "Rank Break"
 L07.palette = { hot = CREAM, mid = ORANGE, cool = RED }
 L07.every = 5 -- Config\Dice L07 pctHit.every; the live value comes from the record
 

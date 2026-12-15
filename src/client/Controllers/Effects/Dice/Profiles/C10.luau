@@ -100,7 +100,7 @@ end
 
 C10.schema = 2
 C10.id = "C10"
-C10.name = "Shackle"
+C10.name = "Spirit Rope"
 C10.palette = { hot = PALE, mid = LIME, cool = DEEP }
 C10.beats = {
 	idle = {

@@ -111,7 +111,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	expect(starter.Limit == 1 and starter.Grant.Gems == 10000 and starter.Grant.Gold == 15000, "Starter bundle")
 	expect(
 		starter.RandomDie == "Legendary" and starter.Grant.Items.TabletLegendary == 3,
-		"Starter: a random Legendary die and 3 Legendary Tablets"
+		"Starter: a random Legendary die and 3 Legendary Shards"
 	)
 	expect(ShopConfig.ById.Gems3500.Grant.Gems == 2500, "gem pack grants its Gems")
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
@@ -148,7 +148,7 @@ test("economy: a currency offer never turns into more of a currency; only Robux 
 	end
 end)
 
-test("RandomDie: the Mythic bundle grants its tablet and one Mythic die, chosen by the server Rng", function()
+test("RandomDie: the Mythic bundle grants its shard and one Mythic die, chosen by the server Rng", function()
 	local bundle = ShopConfig.ById.MythBundle
 	local seen = {}
 	for seed = 1, 40 do
@@ -156,7 +156,7 @@ test("RandomDie: the Mythic bundle grants its tablet and one Mythic die, chosen 
 		local p = profile(0, 0)
 		local io = newIo({ true })
 		expectEq(Shop.Process(p, bundle, "r" .. seed, io), "PurchaseGranted", "granted")
-		expectEq(p.Items.TabletMythic, 3, "three Mythic Tablets")
+		expectEq(p.Items.TabletMythic, 3, "three Mythic Shards")
 		local got, count = nil, 0
 		for id, entry in p.Dice do
 			if Dice.Types[id].rarity == "Mythic" then
@@ -331,7 +331,7 @@ test("DoubleRewards: repeats the last run's reward once; nothing left pays the f
 	local io = newIo({ true })
 	local offer = ShopConfig.ById.DoubleRewards
 	expectEq(Shop.Process(p, offer, "x1", io), "PurchaseGranted", "granted")
-	expect(p.Gold == 300 and p.Gems == 40 and p.Xp == 90 and p.Items.TabletCommon == 3, "the run's reward again (the starter tablet + 2)")
+	expect(p.Gold == 300 and p.Gems == 40 and p.Xp == 90 and p.Items.TabletCommon == 3, "the run's reward again (the starter shard + 2)")
 	expectEq(p.DoubleRun.RunId, 0, "used up")
 	Shop.Process(p, offer, "x2", io)
 	expectEq(p.Gold, 300, "a second receipt doubles nothing more")

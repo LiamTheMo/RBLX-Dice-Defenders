@@ -41,11 +41,15 @@ def run_chunk(jobs, _retry=2):
         r = subprocess.run(["luau", "-O2", str(f)], capture_output=True, text=True, creationflags=0x4000)  # BELOW_NORMAL priority: keep the PC responsive
     finally:
         f.unlink(missing_ok=True)
-    out = {}
+    out, moves_by_job = {}, {}
     for line in r.stdout.splitlines():
         p = line.split("\t")
-        if p[0] == "R":
-            out[p[1]] = dict(wave=int(p[2]), cleared=int(p[3]), status=p[4], time=float(p[5]), dmg=float(p[6]))
+        if p[0] == "M":  # moveset counter of the next R line: job id, "C01.fill", times fired, damage dealt (both seats summed)
+            moves = moves_by_job.setdefault(p[1], {})
+            n, d = moves.get(p[2], (0, 0.0))
+            moves[p[2]] = (n + int(p[3]), d + float(p[4]))
+        elif p[0] == "R":
+            out[p[1]] = dict(wave=int(p[2]), cleared=int(p[3]), status=p[4], time=float(p[5]), dmg=float(p[6]), moves=moves_by_job.get(p[1], {}))
     if len(out) != len(jobs):
         print("WARN: chunk lost jobs", len(out), len(jobs), r.returncode, r.stderr[-400:], file=sys.stderr, flush=True)
         if _retry:  # a crashed process (memory, sleep) loses its whole chunk: run the missing ones again, one by one

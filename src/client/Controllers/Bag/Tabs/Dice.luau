@@ -3,8 +3,11 @@
 
 local Sprites = require(script.Parent.Parent.Parent.Sprites)
 local BagLogic = require(script.Parent.Parent.BagLogic)
+local EvolveLogic = require(script.Parent.Parent.EvolveLogic)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local PipAbilities = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PipAbilities"))
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
+local DieMastery = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DieMastery"))
 
 local Dice = {}
 
@@ -47,6 +50,9 @@ function Dice.Count(meta, catalog): string?
 			local v = DL.Crit[l + off]
 			total += if type(v) == "number" then v else 0
 		end
+		if meta.MasteryOn == true and info and type(die.Mas) == "number" then -- the same perk the server adds (Rules/Mastery.CritBonus)
+			total += DieMastery.Perk(info.Rarity, die.Mas).Crit
+		end
 	end
 	-- two rows of "label<TAB>number" (the toolbar left-aligns the labels, right-aligns the numbers): the total in deep
 	-- tangerine, the account-wide crit chance (the same for every die) under it
@@ -85,6 +91,10 @@ function Dice.GetItems(meta, catalog)
 		return if type(v) == "number" then v else nil
 	end
 	local items = {}
+	local held = {} -- owned material counts for the Evolve cost
+	for _, it in meta and meta.Items or {} do
+		held[it.Id] = it.Quantity
+	end
 	for _, die in meta and meta.Dice or {} do
 		local info = Display.Dice[die.Id]
 		if info then
@@ -120,6 +130,17 @@ function Dice.GetItems(meta, catalog)
 				Id = die.Id,
 				Name = info.Name,
 				Rarity = info.Rarity,
+				Evo = die.Evo,
+				-- the EVOLVE button and panel (Bag/EvolveLogic); the die must be at its top level
+				Evolve = EvolveLogic.state({
+					Id = die.Id,
+					Rarity = info.Rarity,
+					Level = die.Level,
+					LevelMax = rarityCap,
+					Evo = die.Evo,
+					Items = held,
+					Evolution = catalog and catalog.Evolution,
+				}),
 				Damage = if s and type(s.Damage) == "number" then math.floor(s.Damage * growth + 1e-9) else nil,
 				AttackSpeed = s and s.AttackSpeed,
 				Rate = s and s.Rate,
@@ -135,6 +156,8 @@ function Dice.GetItems(meta, catalog)
 				Targeting = s and s.Targeting,
 				Ability = s and s.Description,
 				Level = die.Level,
+				Mas = if type(die.Mas) == "number" then die.Mas else 0, -- mastery level (Rules/Mastery)
+				MasteryOn = meta ~= nil and meta.MasteryOn == true,
 				Trait = die.Trait,
 				Equipped = equipped,
 				Icon = art(die.Id),
@@ -222,6 +245,18 @@ local function stats(item, preview: boolean?)
 			})
 		end
 	end
+	if item.MasteryOn and item.Rarity then -- the mastery level and what it gives (Shared/DieMastery), once the switch is on
+		local masMax = DieMastery.Max(item.Rarity)
+		if masMax > 0 and item.Level >= (item.LevelMax or math.huge) then
+			local perk = DieMastery.Perk(item.Rarity, item.Mas or 0)
+			table.insert(list, { Icon = "IconDice", Label = "Mastery", Value = ("%d/%d"):format(item.Mas or 0, masMax) })
+			table.insert(list, {
+				Icon = "IconSword",
+				Label = "Mastery perk",
+				Value = ("+%g%% dmg +%g%% crit"):format(perk.Dmg * 100, perk.Crit),
+			})
+		end
+	end
 	for _, st in if type(item.ExtraStats) == "table" then item.ExtraStats else {} do
 		if type(st) == "table" and type(st.Label) == "string" and st.Value ~= nil then
 			table.insert(list, {
@@ -251,16 +286,26 @@ function Dice.Detail(item)
 		elseif upOk then "Upgrade"
 		elseif item.Copies < cost then ("Need %d copies"):format(cost)
 		else ("Need %s gold"):format(BagLogic.formatCount(goldCost))
+	-- At the top level, with masteries on, the UPGRADE slot becomes MASTER: spare copies buy the next mastery level.
+	local masMax = if item.Rarity then DieMastery.Max(item.Rarity) else 0
+	local masMode = atMax and not locked and item.MasteryOn == true and masMax > 0
+	local masCost = if masMode then DieMastery.Cost(item.Rarity, (item.Mas or 0) + 1) else nil
+	local masOk = masCost ~= nil and item.Copies >= masCost
 	local copies = if loaded and not locked
-		then (if atMax then ("Copies %d"):format(item.Copies) else ("Copies %d / %d"):format(item.Copies, cost))
+		then (
+			if masMode and masCost then ("Copies %d / %d"):format(item.Copies, masCost)
+			elseif atMax then ("Copies %d"):format(item.Copies)
+			else ("Copies %d / %d"):format(item.Copies, cost)
+		)
 		else nil
-	return {
+	local showEvolve = item.Evolve ~= nil and item.Evolve.Show and not locked
+	local model = {
 		Name = item.Name,
 		Rarity = item.Rarity,
 		StatusTag = if equipped then "EQUIPPED" else nil,
 		Icon = item.Icon,
 		Tint = item.Tint,
-		BtnW = { 125, 125 },
+		BtnW = if showEvolve then { 100, 100, 100 } else { 125, 125 },
 		TopY = 14,
 		ArtY = 20,
 		ArtH = 94,
@@ -273,9 +318,10 @@ function Dice.Detail(item)
 				Max = max,
 				Copies = copies,
 				FillColor = UPGRADE_YELLOW, -- the same amber as the UPGRADE button
-				Progress = if atMax then 1 else math.min(1, item.Copies / cost), -- the bar: spare copies toward the next level
+				Progress = if masCost then math.min(1, item.Copies / masCost) elseif atMax then 1 else math.min(1, item.Copies / cost), -- the bar: spare copies toward the next level (or mastery)
 			}
 			else nil,
+		Tiers = if locked or type(item.Id) ~= "string" then nil else PipAbilities.rows(item.Id), -- replaces the paragraph; nil keeps it
 		Description = if type(item.Ability) == "string" and item.Ability ~= ""
 			then item.Ability
 			elseif locked then item.Note
@@ -293,13 +339,21 @@ function Dice.Detail(item)
 		-- the gold price of the next level, shown on a tag above UPGRADE
 		UpgradeCost = if loaded and not locked and not atMax then { Amount = goldCost, Afford = haveGold } else nil,
 		Buttons = {
-			{
-				Id = "Upgrade",
-				Label = "UPGRADE",
-				Style = "Yellow",
-				Enabled = upOk,
-				Hint = upHint,
-			},
+			if masMode
+				then {
+					Id = "Mastery",
+					Label = "MASTER",
+					Style = "Yellow",
+					Enabled = masOk,
+					Hint = if masCost == nil then "Max mastery" elseif masOk then "Master" else ("Need %d copies"):format(masCost),
+				}
+				else {
+					Id = "Upgrade",
+					Label = "UPGRADE",
+					Style = "Yellow",
+					Enabled = upOk,
+					Hint = upHint,
+				},
 			{
 				Id = if equipped then "Unequip" else "Equip",
 				Label = if equipped then "UNEQUIP" else "EQUIP",
@@ -309,6 +363,10 @@ function Dice.Detail(item)
 			},
 		},
 	}
+	if showEvolve then -- the gold-star EVOLVE button between UPGRADE and EQUIP opens the Evolve panel
+		table.insert(model.Buttons, 2, { Id = "Evolve", Label = "\u{2605} EVOLVE", Style = "Yellow", Enabled = true })
+	end
+	return model
 end
 
 -- The action row above the detail panel: UNEQUIP ALL (red), enabled while the loadout holds a die.

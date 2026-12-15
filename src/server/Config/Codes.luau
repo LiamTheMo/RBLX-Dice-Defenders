@@ -8,7 +8,7 @@
 --   Gold      Gold granted once per player.
 --   Gems      optional Gems granted with it (one Rules/Rewards bundle).
 --   TraitCrystals optional Trait Crystals (the Trait Master's reroll currency) in the same bundle.
---   Items     optional { [itemId] = count } of Config/Inventory items (tablets ...) in the same bundle.
+--   Items     optional { [itemId] = count } of Config/Inventory items (shards ...) in the same bundle.
 --   Community true = not typeable: paid only by RedeemService.ClaimCommunity (the Rewards NPC), for group members.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
 --   ExpiresAt optional os.time() seconds (UTC): from then on it reads as Expired.

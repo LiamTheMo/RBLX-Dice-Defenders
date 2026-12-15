@@ -164,7 +164,7 @@ end
 
 R04.schema = 2
 R04.id = "R04"
-R04.name = "Venom"
+R04.name = "Wisteria"
 R04.palette = { hot = HI, mid = BODY, cool = DARK }
 
 R04.beats = {

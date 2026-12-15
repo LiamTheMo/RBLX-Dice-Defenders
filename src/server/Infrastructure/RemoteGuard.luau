@@ -9,6 +9,7 @@ local Balance = require(script.Parent.Parent.Config.Balance)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Party = require(script.Parent.Parent.Rules.Party)
 local Stages = require(script.Parent.Parent.Config.Stages)
+local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Gift = require(script.Parent.Parent.Rules.Gift)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Deck = require(script.Parent.Parent.Rules.Deck)
@@ -16,6 +17,8 @@ local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local Teams = require(script.Parent.Parent.Rules.Teams)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
+local Evolution = require(script.Parent.Parent.Rules.Evolution)
+local Mastery = require(script.Parent.Parent.Rules.Mastery)
 local Validate = require(script.Parent.Parent.Rules.Validate)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
 
@@ -54,7 +57,7 @@ RemoteGuard.Specs = table.freeze({
 	SetWorld = table.freeze({
 		argc = 3,
 		check = function(world, stage)
-			return (world == 1 or world == 2) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
+			return Worlds.Valid(world) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
 		end,
 	}),
 	Summon = table.freeze({ argc = 1 }),
@@ -80,6 +83,10 @@ RemoteGuard.Specs = table.freeze({
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),
 	Buy = table.freeze({ argc = 2, check = Shop.Shape }),
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
+	EvolveDie = table.freeze({ argc = 2, check = Evolution.Shape }),
+	RaiseMastery = table.freeze({ argc = 2, check = Mastery.Shape }),
+	ClaimRefund = table.freeze({ argc = 1 }),
+	FinishOnboarding = table.freeze({ argc = 1 }),
 	TraitReroll = table.freeze({
 		argc = 3,
 		check = function(id, active)
@@ -103,6 +110,12 @@ RemoteGuard.Specs = table.freeze({
 	AdminBoss = table.freeze({ argc = 5, check = Admin.BossShape }), -- (userId, kind, variant, drop)
 	-- A die type id, 1..8 bytes (whether it is in the match deck is the rule's job).
 	PowerUp = table.freeze({
+		argc = 2,
+		check = function(id)
+			return type(id) == "string" and #id >= 1 and #id <= 8
+		end,
+	}),
+	Cast = table.freeze({ -- same shape as PowerUp: a die type id; whether it has a tap move is the rule's job
 		argc = 2,
 		check = function(id)
 			return type(id) == "string" and #id >= 1 and #id <= 8

@@ -15,7 +15,7 @@ local SMOKE = { "#7A5A48", "#4A3A32", "#2A2420" }
 
 L02.schema = 2
 L02.id = "L02"
-L02.name = "Forge"
+L02.name = "Spiral Gear"
 L02.palette = { hot = GOLD, mid = MOLTEN, cool = BASE }
 
 -- Emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, orient, att_offset, ...).

@@ -4,7 +4,7 @@ local SettingsLogic =
 	require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Settings.SettingsLogic)
 
 test("registry", function()
-	expectEq(#SettingsLogic.DEFS, 20, "count")
+	expectEq(#SettingsLogic.DEFS, 21, "count")
 	local seen, perTab, real = {}, {}, {}
 	for _, def in SettingsLogic.DEFS do
 		expect(not seen[def.id], "duplicate " .. def.id)
@@ -16,11 +16,14 @@ test("registry", function()
 			real[def.id] = true
 		end
 	end
-	for tab, n in { GAMEPLAY = 4, GRAPHICS = 6, AUDIO = 5, MISC = 4, HIDDEN = 1 } do
+	for tab, n in { GAMEPLAY = 5, GRAPHICS = 6, AUDIO = 5, MISC = 4, HIDDEN = 1 } do
 		expectEq(perTab[tab], n, tab)
 	end
 	expectEq(table.concat(SettingsLogic.TABS, ","), "GAMEPLAY,GRAPHICS,AUDIO,MISC", "tab order")
 	local want = {
+		effectsQuality = true,
+		updateSeen = true,
+		autoUltimate = true,
 		shadows = true,
 		uiScale = true,
 		showFps = true,
@@ -151,4 +154,22 @@ test("fromFraction", function()
 	expectEq(SettingsLogic.fromFraction("uiScale", 0 / 0), nil, "NaN")
 	expectEq(SettingsLogic.fromFraction("shadows", 0.5), nil, "not a slider")
 	expectEq(SettingsLogic.fromFraction("nope", 0.5), nil, "unknown id")
+end)
+
+test("reducedMotion follows Effects Quality Low", function()
+	SettingsLogic.resetAll()
+	expectEq(SettingsLogic.get("reducedMotion"), false, "High is full motion")
+	expect(SettingsLogic.set("effectsQuality", "Low"), "accepted Low")
+	expectEq(SettingsLogic.get("reducedMotion"), true, "Low is reduced")
+	SettingsLogic.resetAll()
+end)
+
+test("phoneDesc: one line, shrunk to fit, hidden when it cannot", function()
+	local size, show = SettingsLogic.phoneDesc(100, 200, 21)
+	expect(size == 21 and show, "fits as is")
+	size, show = SettingsLogic.phoneDesc(250, 200, 21)
+	expect(show and size < 21 and size >= 15, "shrinks")
+	expect(250 * size / 21 <= 200 * 0.98 + 0.01, "shrunk text fits")
+	size, show = SettingsLogic.phoneDesc(600, 200, 21)
+	expect(not show, "too long: hidden, never clipped")
 end)

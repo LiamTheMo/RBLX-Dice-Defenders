@@ -74,7 +74,7 @@ function Board.CheckMerge(board: { any }, from: any, to: any): (boolean, string?
 		from == to
 		or not a
 		or not b
-		or a.type ~= b.type
+		or (a.type ~= b.type and not a.wild and not b.wild) -- a wildcard (Moveset Wild) merges with any die
 		or a.pip ~= b.pip
 		or a.pip >= Board.MAX_PIP
 		or a.lockedBy
@@ -99,6 +99,8 @@ function Board.Merge(board: { any }, from: any, to: any, newType: any): (boolean
 	die.type = newType
 	die.hits = 0
 	die.mirror, die.nextAt, die.rifts = nil, nil, nil -- a new type starts with fresh ability state
+	die.wild, die.morphFrom, die.morphUntil = nil, nil, nil -- a used wildcard / a morph ends with the merge
+	die.mv = nil -- Moveset counters, haste and forced crit (meters live on the seat and survive)
 	-- merge ends per-die effects of the old type (Tether set, Eclipse window/clock, Doomsday countdown, Surge buff, Mint hold, web)
 	die.pillar = nil -- a merged die leaves its Whiteout Pillar
 	die.tether, die.web, die.mintHold = nil, nil, nil

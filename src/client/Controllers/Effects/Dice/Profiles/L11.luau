@@ -15,7 +15,7 @@ local HEAT = { GOLD, GOLD, DEEP } -- glows end dark gold
 
 L11.schema = 2
 L11.id = "L11"
-L11.name = "Vault"
+L11.name = "Gate Vault"
 L11.palette = { hot = PALE, mid = GOLD, cool = DEEP }
 
 -- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.

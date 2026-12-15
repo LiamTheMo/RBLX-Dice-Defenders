@@ -51,7 +51,7 @@ end)
 test("worlds: real first, the others locked", function()
 	local list = PlayLogic.worlds({ BestWave = 4 })
 	expectEq(#list, #PlayLogic.LOCKED_WORLDS + 1, "count")
-	expectEq(list[1].Id, "DiceKingdom", "first")
+	expectEq(list[1].Id, "RiftDungeon", "first")
 	expectEq(list[1].Locked, false, "real unlocked")
 	expectEq(list[1].Best, "4", "best")
 	for i = 2, #list do
@@ -64,19 +64,19 @@ test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function
 	expectEq(PlayLogic.rewardText({ Kind = "Gold", Amount = 100 }, CATALOG), "100 GOLD", "gold")
 	expectEq(PlayLogic.rewardText({ Kind = "Gems", Amount = 50 }, CATALOG), "50 GEMS", "gems")
 	expectEq(PlayLogic.rewardText({ Kind = "Xp", Amount = 10 }, CATALOG), "10 XP", "xp")
-	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 1 }, CATALOG), "1 RARE TABLET", "item")
+	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 1 }, CATALOG), "1 RARE SHARD", "item")
 	expectEq(
 		PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 2 }, CATALOG),
-		"2 RARE TABLETS",
+		"2 RARE SHARDS",
 		"plural"
 	)
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "1 FROST DIE", "die")
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "1 FROST", "die icon")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "1 MIST VEIL DIE", "die")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "1 MIST VEIL", "die icon")
 	local frag = { Kind = "Material", Id = "TabletCommon", Amount = 5 }
-	expectEq(PlayLogic.rewardText(frag, CATALOG), "5 COMMON TABLETS", "material")
-	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "5 TABLET", "short")
+	expectEq(PlayLogic.rewardText(frag, CATALOG), "5 COMMON SHARDS", "material")
+	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "5 SHARD", "short")
 	frag.Amount = 1
-	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "1 TABLET", "short one")
+	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "1 SHARD", "short one")
 	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "Nope", Amount = 1 }, nil), "1 NOPE", "no catalog: the id")
 end)
 
@@ -164,7 +164,7 @@ test("milestones: one row per Catalog milestone, states from Meta", function()
 	expectEq(
 		chipText(rows[1]),
 		"Gem" .. gemsOf(CATALOG.Milestones[1]) .. "|Item:TabletCommon5|Die:R011",
-		"P10: gems, tablets, the tutorial's die"
+		"P10: gems, shards, the tutorial's die"
 	)
 	expectEq(chipText(rows[2]), "Coin500|Item:TabletRare1", "P20")
 	expectEq(chipText(rows[5]), "Gem500|RandomDie:Legendary1", "P50: a random legendary die")
@@ -250,7 +250,7 @@ test("worldClear", function()
 	expectEq(PlayLogic.worldClear(nil), false, "nil")
 end)
 
-test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and the boss-wave tile", function()
+test("repeatTiles: Drops add cycling shard and boss-die tiles with a tip, and the boss-wave tile", function()
 	local cat = table.clone(CATALOG)
 	cat.Repeat = table.clone(CATALOG.Repeat)
 	cat.Repeat.Drops = {
@@ -261,16 +261,16 @@ test("repeatTiles: Drops add cycling tablet and boss-die tiles with a tip, and t
 		BossDice = { From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1, Dice = { "M04" } },
 	}
 	local tiles = PlayLogic.repeatTiles(cat)
-	expectEq(#tiles, 5, "gold, gems, xp, tablets, boss dice")
-	expectEq(#tiles[4].Cycle, 2, "one entry per tablet")
-	expectEq(tiles[4].Cycle[1].Text, "4%", "tablet tile shows the chance only")
+	expectEq(#tiles, 5, "gold, gems, xp, shards, boss dice")
+	expectEq(#tiles[4].Cycle, 2, "one entry per shard")
+	expectEq(tiles[4].Cycle[1].Text, "4%", "shard tile shows the chance only")
 	expectEq(tiles[5].Cycle[1].Kind, "Die", "boss die")
 	expectEq(tiles[5].Cycle[1].Text, "0.1%", "boss die chance")
 	local brow = tiles[5].Tip.Rows
 	expectEq(brow[1].Text, "Boss: 0.1% any wave, +0.01%/wave after wave 51 (1% CAP)", "boss row: any wave, then rising")
 	expect(string.find(brow[#brow].Text, "Co-op", 1, true) ~= nil, "co-op per-player note")
 	expect(string.find(brow[1].Text, "past wave", 1, true) == nil, "no stale gate text")
-	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per tablet")
+	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per shard")
 	expect(string.find(tiles[4].Tip.Rows[1].Text, "Wave 1+", 1, true) ~= nil, "tip row text")
 	expect(string.find(tiles[4].Tip.Rows[1].Text, "30% CAP", 1, true) ~= nil, "tip row cap")
 	expectEq(tiles[1].Tip.Title, "GOLD", "gold is first")
@@ -298,7 +298,7 @@ end)
 
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()
 	local tiles, boss = PlayLogic.repeatTiles(CATALOG)
-	expectEq(#tiles, 5, "gold, gems, xp, tablets, boss dice")
+	expectEq(#tiles, 5, "gold, gems, xp, shards, boss dice")
 	expectEq(tiles[1].Label, "GOLD", "first")
 	expectEq(tiles[1].Text, tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
 	expectEq(boss ~= nil and string.sub(boss, 1, 11), "BOSS WAVE: ", "boss line")
@@ -308,8 +308,8 @@ end)
 
 test("world access uses server feature availability, not a saved unlock flag", function()
 	local old = PlayLogic.worlds({ AllUnlocked = true })
-	expectEq(old[2].Locked, true, "legacy profile flag cannot unlock Frost Peaks")
+	expectEq(old[2].Locked, true, "legacy profile flag cannot unlock Moonlit Mountain")
 	local admin = PlayLogic.worlds({ FeatureAccess = { World2 = true }, StagesCleared = { W1S6 = true } })
-	expectEq(admin[2].Locked, false, "Frost Peaks opens with every Dice Kingdom stage cleared and the server's go-ahead")
+	expectEq(admin[2].Locked, false, "Moonlit Mountain opens with every Rift Dungeon stage cleared and the server's go-ahead")
 	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = true } })[2].Locked, true, "stages still gate it")
 end)

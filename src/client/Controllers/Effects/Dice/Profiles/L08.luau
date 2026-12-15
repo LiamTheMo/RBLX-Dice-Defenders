@@ -41,7 +41,7 @@ end
 local L08 = {}
 
 L08.id = "L08"
-L08.name = "Overgrowth"
+L08.name = "Bamboo"
 L08.growthMax = 2 -- Config\Dice L08 growth.max; the live value is passed in where it matters
 
 -- Server growth per wave (fraction, e.g. 0.02) -> pulse label "+2%", "+2.1%"; capped (Gw at 1 + max) -> "MAX".

@@ -95,6 +95,16 @@ local scale = {
 		local aura = Dice.Types.R05.aura
 		return { aura = { base = ramp(c, 3, aura.base, 0.005), perPip = aura.perPip, perTier = aura.perTier } }
 	end,
+	-- R06 / R07 had no owner class table (new dice): tune guesses, Rare class 3..15. Hex perStack is read from Dice.Types by Rules/NewDice/Rares, so
+	-- only the stack cap grows; Tithe's killMp comes through the class view.
+	R06 = function(c)
+		local mark = table.clone(Dice.Types.R06.mark)
+		mark.maxStacks = pick(c, 3, { { 11, 4 } })
+		return { mark = mark }
+	end,
+	R07 = function(c)
+		return { killMp = ramp(c, 3, 0.25, 0.01) }
+	end,
 	E01 = function(c)
 		return {
 			burn = { dps = 375, duration = ramp(c, 5, 3, 0.1) },
@@ -169,7 +179,7 @@ local scale = {
 		vault.interest = ramp(c, 7, vault.interest, 0.003)
 		return { vault = vault }
 	end,
-	-- L03..L06 / M03..M05 (not released yet; *tune* guesses): the fill bonuses rise with class, the Mythic effects by step.
+	-- L03..L06 / M03..M05 (*tune* guesses): the fill bonuses rise with class, the Mythic effects by step.
 	L03 = function(c)
 		local fill = table.clone(Dice.Types.L03.rowFill)
 		fill.bonus = ramp(c, 7, fill.bonus, 0.02)
@@ -191,7 +201,7 @@ local scale = {
 		return { variety = v }
 	end,
 	M03 = function(c)
-		local g = table.clone(Dice.Types.M03.gavel) -- the co-op stacks (5% / 2.5% per merge, cap 100) do not grow with class
+		local g = table.clone(Dice.Types.M03.gavel) -- the co-op stacks (15% / 7.5% per merge, cap 100) do not grow with class
 		g.locks = pick(c, 2, { { 12, 3 } })
 		g.lockFor = pick(c, 5, { { 12, 6 }, { 15, 7 } })
 		return { gavel = g }
@@ -274,7 +284,7 @@ local shown = {
 		return { { "Armor Bonus", pct(v.vsArmored - 1), "%" } }
 	end,
 	C06 = function(v)
-		return { { "Chill Chance", pct(v.slow), "%" }, { "Chill Time", hundredth(v.slowDuration), "s" } }
+		return { { "Slow Chance", pct(v.slow), "%" }, { "Slow Time", hundredth(v.slowDuration), "s" } }
 	end,
 	C07 = function(v)
 		return { { "Chain Every", v.chainEvery, " hits" } }
@@ -315,21 +325,21 @@ local shown = {
 	E01 = function(v)
 		return {
 			{ "Burn Time", tenth(v.burn.duration), "s" },
-			{ "Blast Every", v.detonate.every, "s" },
-			{ "Blast Radius", tenth(v.detonate.radius) },
+			{ "Burst Every", v.detonate.every, "s" },
+			{ "Burst Radius", tenth(v.detonate.radius) },
 		}
 	end,
 	E11 = function(v)
 		return { { "Chunk", pct(v.pctHit.pct), "%" }, { "Chunk Every", v.pctHit.every, " hits" } }
 	end,
 	E12 = function(v)
-		return { { "Shared", pct(v.tether.share), "%" }, { "Tethered", v.tether.count } }
+		return { { "Shared", pct(v.tether.share), "%" }, { "Linked", v.tether.count } }
 	end,
 	E13 = function(v)
 		return { { "MP Every", v.mint.every, "s" }, { "MP", v.mint.mp } }
 	end,
 	E14 = function(v)
-		return { { "Surge Every", v.surge.every, "s" }, { "Attack Speed", pct(v.surge.speed), "%" } }
+		return { { "Zap Every", v.surge.every, "s" }, { "Attack Speed", pct(v.surge.speed), "%" } }
 	end,
 	E03 = function(v)
 		return {

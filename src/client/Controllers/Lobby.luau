@@ -25,6 +25,7 @@ local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Codes = require(script.Parent.Codes.Codes)
 local BoardRewards = require(script.Parent.BoardRewards.BoardRewards)
 local Community = require(script.Parent.Community.Community)
+local Refund = require(script.Parent.Refund.Refund)
 local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
 local Trait = require(script.Parent.Trait.Trait)
 local Profile = require(script.Parent.Profile.Profile)
@@ -57,7 +58,7 @@ local TOASTS = {
 	EmptyTeam = "That team slot is empty.",
 	BadTeam = "Unknown team slot",
 	WrongPhase = "Not available right now",
-	WorldLocked = "Clear every Dice Kingdom stage to unlock Frost Peaks.",
+	WorldLocked = "Clear every stage of the world before it to unlock this one.",
 	StageLocked = "Clear the earlier stages first. Infinite mode unlocks after every stage.",
 	BadDeck = "Equip five dice in your Bag to play.",
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
@@ -107,6 +108,7 @@ local MENUS = {
 	{ Name = "Guide", Key = "Guide" },
 	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
 	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
+	{ Name = "Refund", Key = "Refund" }, -- the revamp refund claim popup (auto-opens on join while Meta.Refund is pending)
 	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
 	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
@@ -217,6 +219,15 @@ local function syncHold()
 	end
 end
 
+local refundShown = false -- the refund claim popup auto-opens once per join, in the lobby, while Meta.Refund is pending
+local function maybeShowRefund()
+	local meta = NetClient.LastMeta
+	if meta and meta.Refund ~= nil and not refundShown and lobbyActive and ui.Refund then
+		refundShown = true
+		showPanel("Refund")
+	end
+end
+
 local function renderState(snap)
 	local phase = snap.Phase
 	local active = phase == "Lobby" or phase == "Ended"
@@ -231,6 +242,7 @@ local function renderState(snap)
 		return
 	end
 	lobbyActive = true
+	maybeShowRefund()
 	ui.LobbyHud:SetGold(snap.Gold)
 	ui.Results:Render(snap)
 end
@@ -280,6 +292,7 @@ local function renderMeta()
 				ui.Daily:Open()
 			end
 		end
+		maybeShowRefund() -- closes the Update Log / Daily opened above: the refund comes first
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
 		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
 		ui.LobbyHud:SetGuideArrow(point ~= nil) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
@@ -368,6 +381,7 @@ local function build()
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Community = Community.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Refund = Refund.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
 	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })

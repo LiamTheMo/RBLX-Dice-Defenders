@@ -17,6 +17,7 @@ local Shop = require(script.Parent.Shop)
 local Validate = require(script.Parent.Validate)
 local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
 local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
+local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 
 -- The Guide step that needs a reroll waits while rerolls are closed: unclaimable, and the rest of the Guide goes on without it.
 -- An admin (isAdmin) has rerolls open, so for them the step is a normal one.
@@ -26,7 +27,7 @@ end
 
 local Quests = {}
 
-Quests.Rng = Random.new() -- the tablet drop rolls; tests swap it
+Quests.Rng = Random.new() -- the shard drop rolls; tests swap it
 
 local DAY = 86400
 local MAX_KILLS_PER_RUN = 1_000_000
@@ -52,7 +53,7 @@ local function effectiveWeek(profile, now: number): number
 	return math.max(Quests.Week(now), profile.Weekly.Week)
 end
 
--- The quest's guaranteed tablet {Id, Amount} for the row, or nil.
+-- The quest's guaranteed shard {Id, Amount} for the row, or nil.
 local function tabletOf(quest)
 	local id, amount = next(quest.Reward.Items or {})
 	return if id then { Id = id, Amount = amount } else nil
@@ -268,9 +269,10 @@ function Quests.BossDieDrop(wave: number, variant: string?): string?
 	return if Quests.Rng:NextNumber() * 100 < pct then id else nil
 end
 
--- {[tabletId] = count} dropped by the one cleared wave `wave` (every tablet rolls once), or nil when nothing dropped.
+-- {[tabletId] = count} dropped by the one cleared wave `wave` (every shard rolls once), or nil when nothing dropped.
 function Quests.WaveDrops(wave: number, boosted: boolean?, world: number?): { [string]: number }?
-	local mul = (if boosted then Balance.TabletPotionMul else 1) * (if world == 2 then Balance.World2.RewardMul else 1)
+	local mul = (if boosted then Balance.TabletPotionMul else 1)
+		* (if Worlds.Hard(world) then Balance.World2.RewardMul else 1)
 	local items = nil
 	for _, drop in Balance.TabletDrops do
 		if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
@@ -281,7 +283,7 @@ function Quests.WaveDrops(wave: number, boosted: boolean?, world: number?): { [s
 	return items
 end
 
--- {[tabletId] = count} for the waves 1..`waves` of a run (each wave rolls every tablet once), or nil when nothing dropped.
+-- {[tabletId] = count} for the waves 1..`waves` of a run (each wave rolls every shard once), or nil when nothing dropped.
 function Quests.TabletDrops(waves: number, boosted: boolean?): { [string]: number }?
 	local mul = if boosted then Balance.TabletPotionMul else 1
 	local items = nil
@@ -296,7 +298,7 @@ function Quests.TabletDrops(waves: number, boosted: boolean?): { [string]: numbe
 	return items
 end
 
--- What the paid "Double Rewards" grants again: the run's Gold, Gems, Xp, Trait Crystals and tablets (never boss dice).
+-- What the paid "Double Rewards" grants again: the run's Gold, Gems, Xp, Trait Crystals and shards (never boss dice).
 -- -> Profile.DoubleRun { RunId, Bundle }; RunId 0 = nothing to double.
 function Quests.DoubleRun(runId: number, bundle: any): { RunId: number, Bundle: any }
 	local again = {}
@@ -323,7 +325,7 @@ function Quests.SettleRun(
 	now: any,
 	deck: { string }?,
 	gemBonus: number?, -- fraction of extra run gems, e.g. 0.25 for +25% (rounded up)
-	drops: { [string]: number }?, -- the tablets already rolled wave by wave (none = a table, even empty); nil rolls them here
+	drops: { [string]: number }?, -- the shards already rolled wave by wave (none = a table, even empty); nil rolls them here
 	dieDrops: { [string]: number }?, -- boss Mythics rolled wave by wave
 	world: number?, -- 2 = Frost Peaks: rewards x World2.RewardMul, no BestWave, the rolled Trait Crystals
 	crystals: number?, -- Trait Crystals rolled wave by wave in World 2
@@ -350,7 +352,7 @@ function Quests.SettleRun(
 		gold, xp, baseGems = math.floor(gold * mul.Gold), math.floor(xp * mul.Xp), math.floor(baseGems * mul.Gems)
 	end
 	local gems = Formulas.BonusGems(baseGems, math.floor((gemBonus or 0) * 100 + 0.5))
-	if world == 2 then
+	if Worlds.Hard(world) then
 		local mul = Balance.World2.RewardMul
 		gold, gems, xp = math.floor(gold * mul), math.floor(gems * mul), math.floor(xp * mul)
 	end
@@ -365,7 +367,7 @@ function Quests.SettleRun(
 			else Quests.TabletDrops(waves, profile.TabletPotionUntil > now),
 	}
 	if stage then
-		bundle = stage.Bundle -- stage runs pay by stage, not by wave (and never drop dice, tablets or crystals: those are Infinite mode)
+		bundle = stage.Bundle -- stage runs pay by stage, not by wave (and never drop dice, shards or crystals: those are Infinite mode)
 	end
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
@@ -377,11 +379,11 @@ function Quests.SettleRun(
 		if stage.Flag then
 			profile.StagesCleared[stage.Flag] = true
 		end
-	elseif world ~= 2 then -- Frost Peaks waves are not Dice Kingdom waves: they never open the next world
-		profile.BestWave = math.max(profile.BestWave, waves)
-	else
+	elseif world == 2 then -- Moonlit Mountain waves are not Rift Dungeon waves: they never open the next world
 		profile.BestWave2 = math.max(profile.BestWave2 or 0, waves)
-	end
+	elseif not Worlds.Valid(world) or world == 1 then
+		profile.BestWave = math.max(profile.BestWave, waves)
+	end -- worlds 3 and 4 keep no best wave yet (no profile field: docs/WORLD_REPLACEMENT.md)
 	profile.RunsPlayed = math.min(Economy.MAX, profile.RunsPlayed + 1)
 	local won = waves >= Balance.TrialWave
 	profile.TrialCleared = profile.TrialCleared or won

@@ -89,7 +89,7 @@ test("Settle: a mixed change is one event per moved balance with the profile's b
 	p.Items.TabletCommon = 3
 	p.Items.GoldPouch = 1
 	local sent = Analytics.Settle(player, p, before, Analytics.Reason.ShopBuy, { sku = "TabCommon10" })
-	expectEq(sent, 3, "gems sink, tablets source, consumables source")
+	expectEq(sent, 3, "gems sink, shards source, consumables source")
 	local byCurrency = {}
 	for _, c in calls do
 		byCurrency[c.args[2]] = c.args
@@ -98,7 +98,7 @@ test("Settle: a mixed change is one event per moved balance with the profile's b
 	expectEq(byCurrency.Gems[3], 100, "amount positive")
 	expectEq(byCurrency.Gems[4], 900, "balance after")
 	expectEq(byCurrency.Gems[6], "TabCommon10", "sku override")
-	expectEq(byCurrency.Tablets[4], 3, "tablet group balance")
+	expectEq(byCurrency.Tablets[4], 3, "shard group balance")
 	expectEq(byCurrency.Tablets[7].CustomField03, "TabletCommon", "item id in field 3")
 	expectEq(byCurrency.Consumables[7].CustomField03, "GoldPouch", "consumable id")
 	expectEq(byCurrency.Gems[7], nil, "currency rows have no field 3")
@@ -219,6 +219,20 @@ test("A throwing backend never propagates and pauses after repeated failures", f
 	expectEq(Analytics.Stats().errors, errors, "paused: the backend is not called again")
 	Analytics.SetBackend(nil)
 	expect(pcall(Analytics.Source, player, "Gems", 1, 1, Analytics.Reason.RunPayout), "missing service: no throw")
+end)
+
+test("Settle: Trait Crystals gained and spent are logged", function()
+	fake()
+	local p = ProfileSchema.Default()
+	p.TraitCrystals = 5
+	local before = Analytics.Snap(p)
+	p.TraitCrystals = 2
+	Analytics.Settle(player, p, before, Analytics.Reason.DieUpgrade)
+	local last = calls[#calls].args
+	expectEq(last[1], Enum.AnalyticsEconomyFlowType.Sink, "reroll is a sink")
+	expectEq(last[2], "TraitCrystals", "currency")
+	expectEq(last[3], 3, "amount")
+	expectEq(last[4], 2, "balance after")
 end)
 
 test("Canonical tables stay within Roblox limits", function()

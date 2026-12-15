@@ -1,13 +1,13 @@
 -- 1v1 trophy road (Random Dice: PvP Defense pays boxes / dice at trophy milestones, bigger as the class rises): a step every
 -- STEP DR, each claimable once when the player's DR is at least its `DR`. Everything it pays feeds Co-op too: Gold and Gems
--- (rolls, upgrades), account XP, upgrade tablets and random dice for the deck: 1000 DR is a random Legendary, 2000 DR a random
--- Mythic (boss dice never come from a bundle), and the steps between pay tablets and smaller dice. Gold keeps counting past Gold III, so the road
+-- (rolls, upgrades), account XP, upgrade shards and random dice for the deck: 1000 DR is a random Legendary, 2000 DR a random
+-- Mythic (boss dice never come from a bundle), and the steps between pay shards and smaller dice. Gold keeps counting past Gold III, so the road
 -- runs on to MAX_DR. Ids key saved flags (stored beside the play milestones in profile.Milestones): never reuse a DR id for a
 -- different step. A claimed step is re-armed when a Duel loss drops DR below it (Rating.Apply), so it pays again on the climb
 -- back. All amounts are *tune*; Random = { [rarity] = n } is drawn at claim time.
 local STEP, STEPS = 100, 150 -- 100 DR .. 15000 DR
 
--- One rarity per DR band for the tablets and the small dice: Rare for the first two steps, Epic up to 2000 DR, Legendary after.
+-- One rarity per DR band for the shards and the small dice: Rare for the first two steps, Epic up to 2000 DR, Legendary after.
 local function tier(dr: number): string
 	return if dr <= 200 then "Rare" elseif dr <= 2000 then "Epic" else "Legendary"
 end
@@ -34,7 +34,7 @@ local function entry(n: number)
 		random = random or {}
 		random.Legendary = (random.Legendary or 0) + 1
 	end
-	if n % 50 == 0 then -- every 5000 DR: a Mythic tablet
+	if n % 50 == 0 then -- every 5000 DR: a Mythic shard
 		reward.Items.TabletMythic = 1
 	end
 	table.freeze(reward.Items)

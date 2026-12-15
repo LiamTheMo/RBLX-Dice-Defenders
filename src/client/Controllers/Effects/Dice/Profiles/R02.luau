@@ -224,7 +224,7 @@ end
 
 R02.schema = 2
 R02.id = "R02"
-R02.name = "Arc"
+R02.name = "Moon Slash"
 R02.palette = { hot = PALE, mid = VIOLET, cool = BASE }
 
 R02.beats = {

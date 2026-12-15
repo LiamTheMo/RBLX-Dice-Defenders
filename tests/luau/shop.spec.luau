@@ -21,7 +21,7 @@ local function noProducts(offers)
 	end
 end
 
--- The Common tablet pack is a Robux offer now; the Gems / Gold button logic is still covered by turning it back into a Gems one.
+-- The Common shard pack is a Robux offer now; the Gems / Gold button logic is still covered by turning it back into a Gems one.
 local function asGems(offers)
 	for _, o in offers do
 		if o.Id == "TabCommon10" then
@@ -86,7 +86,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(order, "|"),
-		"STARTER PACK|MYTHIC BUNDLE|GAMEPASSES|TRAIT CRYSTALS|GEMS|GOLD|DICE TABLETS|BOOSTS",
+		"STARTER PACK|MYTHIC BUNDLE|GAMEPASSES|TRAIT CRYSTALS|GEMS|GOLD|DICE SHARDS|BOOSTS",
 		"one page, in order"
 	)
 	local hero = (section(s, "STARTER PACK").Items :: { any })[1]
@@ -97,7 +97,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(text, "|"),
-		"Coin:15k Gold|Gem:10k Gems|Crystal:25 Trait Crystals|RollPotion:30 min Roll Potion|Chest:3 Legendary Tablets|Dice3:1 Random Legendary Die",
+		"Coin:15k Gold|Gem:10k Gems|Crystal:25 Trait Crystals|RollPotion:30 min Roll Potion|Chest:3 Legendary Shards|Dice3:1 Random Legendary Die",
 		"bullets from the Catalog"
 	)
 	local leg = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
@@ -108,8 +108,8 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(text, "|"),
-		"Coin:40k Gold|Gem:25k Gems|Crystal:25 Trait Crystals|Chest:3 Mythic Tablets|Dice3:1 Random Mythic Die",
-		"tablet and random die"
+		"Coin:40k Gold|Gem:25k Gems|Crystal:25 Trait Crystals|Chest:3 Mythic Shards|Dice3:1 Random Mythic Die",
+		"shard and random die"
 	)
 end)
 
@@ -136,14 +136,14 @@ test("one page contains every pack, the Roll Potion text and upcoming features",
 	)
 	expectEq(ids(section(s, "GOLD")), "Gold5k:49,Gold20k:179,Gold60k:499", "gold packs")
 	expectEq(
-		ids(section(s, "DICE TABLETS")),
+		ids(section(s, "DICE SHARDS")),
 		"TabCommon10:49,TabRare10:99,TabEpic5:149,TabLeg1:299,TabMyth1:2999,TabSecret1:24999",
-		"tablet packs"
+		"shard packs"
 	)
 	local boosts = section(s, "BOOSTS").Items :: { any }
 	expectEq(ids(section(s, "BOOSTS")), "TabPot1:49,TabPot5:199,RollPot1:49,RollPot5:199", "potions")
 	expectEq(find(boosts, "RollPot1").Desc, "x1.5 Legendary+ luck\nfor 30 min", "roll potion text")
-	expectEq(find(boosts, "TabPot1").Desc, "x1.5 tablet drops\nfor 30 min", "tablet potion text")
+	expectEq(find(boosts, "TabPot1").Desc, "x1.5 shard drops\nfor 30 min", "shard potion text")
 	expect(section(s, "GAMEPASSES").Kind == "Soon", "upcoming sections")
 	for _, sec in s do
 		expect(sec.Heading ~= "SHARDS", "no Shards section")
@@ -199,7 +199,7 @@ end)
 
 test("button state: a Gems offer is on only when the balance covers the price", function()
 	local function cards(gold, gems)
-		return section(ShopLogic.sections(data(gold, gems, nil, asGems)), "DICE TABLETS").Items :: { any }
+		return section(ShopLogic.sections(data(gold, gems, nil, asGems)), "DICE SHARDS").Items :: { any }
 	end
 	expect(find(cards(0, 100), "TabCommon10").Enabled, "exact balance")
 	local c = cards(0, 99)
@@ -208,7 +208,7 @@ test("button state: a Gems offer is on only when the balance covers the price", 
 	local unknownCatalog = Catalog.Build()
 	asGems(unknownCatalog.Shop.Offers)
 	local unknown = ShopLogic.sections(ShopLogic.data(unknownCatalog, nil, nil))
-	expect(not find(section(unknown, "DICE TABLETS").Items :: { any }, "TabCommon10").Enabled, "no balance known: off")
+	expect(not find(section(unknown, "DICE SHARDS").Items :: { any }, "TabCommon10").Enabled, "no balance known: off")
 end)
 
 test("press: toast, Buy or Prompt", function()
@@ -281,20 +281,34 @@ test("GAMEPASSES: the VIP card shows its Robux price, then Owned; no offer and n
 	)
 end)
 
-test("tablet offers show their real tablet; a pack of several is a pile; gem packs show no first-buy tag", function()
+test("shard offers show their real shard; a pack of several is a pile; gem packs show no first-buy tag", function()
 	local s = ShopLogic.sections(data(0, 0, { { Id = "Starter", Count = 0 }, { Id = "Gems400", Count = 1 } }))
-	local tablets = section(s, "DICE TABLETS").Items :: { any }
+	local tablets = section(s, "DICE SHARDS").Items :: { any }
 	local rare, epic, leg = find(tablets, "TabRare10"), find(tablets, "TabEpic5"), find(tablets, "TabLeg1")
-	expect(rare.Art == "TabletRare" and rare.Pile == 10, "10 Rare Tablets: Rare art, a pile")
-	expect(epic.Art == "TabletEpic" and epic.Pile == 5, "5 Epic Tablets: a pile")
-	expect(leg.Art == "TabletLegendary" and leg.Pile == nil, "one tablet: a single image")
+	expect(rare.Art == "TabletRare" and rare.Pile == 10, "10 Rare Shards: Rare art, a pile")
+	expect(epic.Art == "TabletEpic" and epic.Pile == 5, "5 Epic Shards: a pile")
+	expect(leg.Art == "TabletLegendary" and leg.Pile == nil, "one shard: a single image")
 	expect(
 		find(tablets, "TabMyth1").Art == "TabletMythic" and find(tablets, "TabSecret1").Art == "TabletSecret",
 		"Mythic and Secret"
 	)
 	local bundle = (section(s, "MYTHIC BUNDLE").Items :: { any })[1]
-	expect(bundle.Art == "TabletMythic", "the Mythic Bundle shows a Mythic Tablet")
+	expect(bundle.Art == "MythArt", "the Mythic Bundle keeps its own hero art, not a shard")
 	local gems = section(s, "GEMS").Items :: { any }
 	expectEq(find(gems, "Gems1200").Desc, nil, "no first-time bonus")
 	expectEq(find(gems, "Gems1200").Struck, nil, "no crossed-out amount")
+end)
+
+test("heroHeight: the price row stays below the reward cells at every button height", function()
+	for _, fx in { 1, 0.7, 0.5 } do
+		for _, btnH in { 54, 60, 110, 140 } do
+			local base = if fx < 0.85 then 200 else 252
+			local rowW = 1058 * fx - math.floor(base * 0.9)
+			local h = ShopLogic.heroHeight(base, rowW, fx, btnH)
+			local ch = math.min(108, ShopLogic.heroCell(rowW, fx))
+			expect(h >= base, "never shorter than the base")
+			expect(h - btnH - 14 >= ShopLogic.HERO_CELL_Y + ch + 10, "no overlap fx " .. fx .. " btn " .. btnH)
+		end
+	end
+	expectEq(ShopLogic.heroHeight(252, 900, 1, 60), 252, "desktop unchanged")
 end)

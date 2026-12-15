@@ -138,7 +138,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "shadows"),
 			P(1, 5),
 			P(1, true),
-			P(1, entries(21)), -- more entries than the registry has
+			P(1, entries(22)), -- more entries than the registry has
 			P(1, { true }), -- array: a number key
 			P(1, { [1] = true, shadows = true }),
 			P(1, { [true] = true }),
@@ -261,6 +261,31 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, NAN),
 			P(1, INF),
 		},
+		EvolveDie = {
+			P(), P(1), P(1, "L01", "L02"), P(1, "L01", nil), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ""),
+			P(1, ("x"):rep(9)), P(1, ("x"):rep(4096)), P(1, NAN), P(1, INF),
+		},
+		RaiseMastery = {
+			P(), P(1), P(1, "L01", "L02"), P(1, "L01", nil), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ""),
+			P(1, ("x"):rep(9)), P(1, ("x"):rep(4096)), P(1, NAN), P(1, INF),
+		},
+		ClaimRefund = { P(), P(1, true), P(1, 1) },
+		FinishOnboarding = { P(), P(1, true), P(1, 1) },
+		Cast = {
+			P(),
+			P(1),
+			P(1, "C01", "C02"), -- extra arg
+			P(1, "C01", nil),
+			P(1, nil),
+			P(1, 5),
+			P(1, true),
+			P(1, {}),
+			P(1, ""),
+			P(1, ("x"):rep(9)), -- 9-byte id
+			P(1, ("x"):rep(4096)),
+			P(1, NAN),
+			P(1, INF),
+		},
 		AdminAction = {
 			P(1, "Give", 123, "Gold", ""),
 			P(1, "Give", {}, "Gold", "", 1),
@@ -339,7 +364,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
 		ClaimCommunity = { P(), P(1, true), P(1, 1) },
 		ClaimBoardRewards = { P(), P(1, true), P(1, 1) },
-		SetWorld = { P(), P(1), P(1, 2), P(1, 0, 0), P(1, 3, 0), P(1, 1.5, 0), P(1, "2", 0), P(1, true, 0), P(1, NAN, 0), P(1, 1, 7), P(1, 1, 1.5), P(1, 1, 2, 2) },
+		SetWorld = { P(), P(1), P(1, 2), P(1, 0, 0), P(1, 5, 0), P(1, 1.5, 0), P(1, "2", 0), P(1, true, 0), P(1, NAN, 0), P(1, 1, 7), P(1, 1, 1.5), P(1, 1, 2, 2) },
 		LoadingDone = { P(), P(1, true), P(1, 1) },
 		Merge = {
 			P(),
@@ -381,6 +406,11 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		TraitReroll = P(1, "C01", ""),
 		TraitSwap = P(1, "C01", "", ""),
 		PowerUp = P(1, "C01"),
+		Cast = P(1, "C01"),
+		EvolveDie = P(1, "L01"),
+		RaiseMastery = P(1, "L01"),
+		ClaimRefund = P(1),
+		FinishOnboarding = P(1),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
 		AdminRoll = P(1, 123, "Legendary", 5),
 		AdminAnnounce = P(1, "Double gems this weekend!"),

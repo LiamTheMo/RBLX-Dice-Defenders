@@ -434,21 +434,37 @@ end
 
 -- A mesh layer whose motion is baked in the beat's clip (FxAnimPlayer draws it, not Loop).
 local function isClipLayer(beat: Beat, l: { [string]: any }): boolean
-	return beat.clip ~= nil and l.clip_track ~= nil and l.kind == "mesh"
+	return beat.clip ~= nil and l.clip_track ~= nil and (l.kind == "mesh" or l.kind == "trail")
 end
 
--- Clip-driven mesh layers of a beat on tier q -> { [track] = { mesh, size = {x, y, z}, color, neon, anchor } }.
--- A track shared by two layers keeps the first (a clip track moves one part).
+-- Clip-driven mesh layers of a beat on tier q -> { [track] = { mesh, size = {x, y, z}, color, neon, anchor, halo?, trail? } }.
+-- A track shared by two layers keeps the first (a clip track moves one part). A `halo` field (studs) asks for a soft glow on
+-- the part (lite on Low / reduced); a trail layer naming the same clip_track rides the part (never on reduced motion).
 function DiceVfxLogic.clipTracks(beat: Beat, q: Quality.Tier, reduced: boolean?): { [string]: { [string]: any } }
 	local out: { [string]: { [string]: any } } = {}
-	for _, l in Quality.select(beat.layers, q, reduced) do
-		if isClipLayer(beat, l) and out[l.clip_track] == nil then
+	local selected = Quality.select(beat.layers, q, reduced)
+	for _, l in selected do
+		if isClipLayer(beat, l) and l.kind == "mesh" and out[l.clip_track] == nil then
 			out[l.clip_track] = {
 				mesh = l.mesh,
 				size = l.size_studs,
 				color = color3(l.colors[1]),
 				neon = l.neon ~= false,
 				anchor = l.anchor or "die",
+				halo = if l.halo
+					then { size = l.halo, color = color3(l.colors[1]), lite = q == "Low" or reduced == true }
+					else nil,
+			}
+		end
+	end
+	for _, l in selected do
+		local track = if isClipLayer(beat, l) and l.kind == "trail" then out[l.clip_track] else nil
+		if track and track.trail == nil and not reduced then
+			track.trail = {
+				color0 = color3(l.colors[1]),
+				color1 = color3(l.colors[2] or l.colors[1]),
+				width = l.size_studs[1],
+				lifetime = l.lifetime or 0.3,
 			}
 		end
 	end
@@ -474,7 +490,7 @@ function DiceVfxLogic.toTravel(beat: Beat, q: Quality.Tier, reduced: boolean?, m
 				size = math.max(s[1], s[2], s[3]) / base,
 				neon = l.neon ~= false,
 			}
-		elseif (l.kind == "trail" or l.kind == "beam") and t.trail == nil then
+		elseif (l.kind == "trail" or l.kind == "beam") and t.trail == nil and not l.clip_track then
 			t.trail = { color = color3(l.colors[1]), width = s[1], lifetime = l.lifetime or 0.3 }
 		elseif l.kind == "emitter" then
 			local old = oldLayer(l, lookup)
@@ -608,6 +624,11 @@ function DiceVfxLogic.newBudget(): {
 			return true
 		end,
 	}
+end
+
+-- World point of a BasePart-like ({Position}) or a bare Vector3: wiring passes both to world.lookAt.
+function DiceVfxLogic.pointOf(x: any): Vector3
+	return if typeof(x) == "Vector3" then x else x.Position
 end
 
 return DiceVfxLogic

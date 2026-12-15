@@ -6,14 +6,18 @@
 local PlayLogic = {}
 
 -- The one real, playable world is the server's trial.
-PlayLogic.WORLD = { Id = "DiceKingdom", Name = "DICE KINGDOM", Art = "WorldDice" }
+PlayLogic.WORLD = { Id = "RiftDungeon", Name = "RIFT DUNGEON", Art = "WorldDice" } -- TODO art: Rift Dungeon card (Dice Kingdom's as a placeholder)
 
 PlayLogic.STAGE_COUNT = 6 -- stages per world (mirrors Config/Stages.Count)
 PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
 
--- The other worlds: no map yet; each opens at UNLOCK_WAVE in the world before it.
+-- The other worlds (docs/WORLD_REPLACEMENT.md; Worlds.Info is the full config). Art = placeholder card sprites (TODO art).
+-- Each opens once every stage of the world before it is cleared; World 4 is the event world (Event = true): the server's
+-- FeatureAccess.World4 alone opens it.
 PlayLogic.LOCKED_WORLDS = table.freeze({
-	table.freeze({ Id = "FrostPeaks", Name = "FROST PEAKS", Art = "WorldFrost", World = 2 }),
+	table.freeze({ Id = "MoonlitMountain", Name = "MOONLIT MOUNTAIN", Art = "WorldFrost", World = 2 }),
+	table.freeze({ Id = "SpiralTown", Name = "SPIRAL TOWN", Art = "WorldMagma", World = 3 }),
+	table.freeze({ Id = "CursedCity", Name = "CURSED CITY", Art = "WorldShadow", World = 4, Event = true }),
 })
 
 -- 1v1 rank ladder (names; Art = the RankSprites prefix: "<Art><tier>"; the server owns DR ranges). Colours live in RatingLogic.
@@ -36,7 +40,7 @@ PlayLogic.DISPLAY_WAVES = 100
 -- Reward kinds (Rewards.Lines): counters read as a word, the rest by their Catalog name.
 local COUNTER = { Gold = "GOLD", Gems = "GEMS", Xp = "XP" }
 local CATALOG_LIST = { Material = "Items", Item = "Items", Die = "Dice", Cosmetic = "Cosmetics" }
--- Reward line kind -> chip kind (the View draws the icon): the HUD coin / gem, a die, an item or tablet, a random die of a rarity.
+-- Reward line kind -> chip kind (the View draws the icon): the HUD coin / gem, a die, an item or shard, a random die of a rarity.
 local CHIP = {
 	Gold = "Coin",
 	Gems = "Gem",
@@ -110,26 +114,26 @@ function PlayLogic.worlds(snap: any)
 			Stages = stagesCleared(snap, 1),
 		},
 	}
-	-- Each further world meets its requirement once the world before it has reached UNLOCK_WAVE (only Dice Kingdom reports a best wave yet), but they stay
-	-- Locked ("coming soon") until their maps exist: flip Locked to `not Met` then.
-	local prevBest, prevName = tonumber(snap and snap.BestWave) or 0, W.Name
+	-- World N meets its requirement once every stage of world N-1 is cleared (the event world has none); the server's
+	-- FeatureAccess.World<N> is the real gate. A locked card can still be previewed.
+	local prevName = W.Name
 	for _, w in PlayLogic.LOCKED_WORLDS do
-		local met = if w.World == 2
-			then snap ~= nil and type(snap.StagesCleared) == "table" and snap.StagesCleared[`W1S{PlayLogic.STAGE_COUNT}`] == true -- Frost Peaks opens with every Dice Kingdom stage cleared
-			else prevBest >= PlayLogic.UNLOCK_WAVE
+		local met = w.Event == true
+			or (snap ~= nil and type(snap.StagesCleared) == "table" and snap.StagesCleared[`W{w.World - 1}S{PlayLogic.STAGE_COUNT}`] == true)
 		table.insert(out, {
 			Id = w.Id,
 			Name = w.Name,
 			Art = w.Art,
-			Best = if w.World == 2 then PlayLogic.bestText(snap and snap.BestWave2) else "--",
-			Progress = if w.World == 2 then tonumber(snap and snap.BestWave2) or 0 else nil, -- Frost Peaks: best wave toward the next world
-			Locked = not (w.World == 2 and met and snap and snap.FeatureAccess and snap.FeatureAccess.World2 == true), -- Frost Peaks opens at wave 50 in Dice Kingdom; a locked card can still be previewed
+			Best = if w.World == 2 then PlayLogic.bestText(snap and snap.BestWave2) else "--", -- only worlds 1 and 2 track a best wave
+			Progress = if w.World == 2 then tonumber(snap and snap.BestWave2) or 0 else nil,
+			Locked = not (met and snap and snap.FeatureAccess and snap.FeatureAccess[`World{w.World}`] == true),
 			Met = met,
 			World = w.World,
-			Stages = if w.World then stagesCleared(snap, w.World) else 0,
+			Event = w.Event,
+			Stages = stagesCleared(snap, w.World),
 			After = prevName,
 		})
-		prevBest, prevName = tonumber(snap and snap.BestWave2) or 0, w.Name -- no best wave is tracked for these worlds yet, so the chain stops here
+		prevName = w.Name
 	end
 	return out
 end
@@ -402,7 +406,7 @@ local function bossChanceText(d: any, boss: string?): string
 	)}% CAP)`
 end
 
--- Chance-drop tiles from Catalog.Repeat.Drops: tablets (one roll each per cleared wave) and boss dice (one roll per boss spawn, per seat
+-- Chance-drop tiles from Catalog.Repeat.Drops: shards (one roll each per cleared wave) and boss dice (one roll per boss spawn, per seat
 -- boss wave), whose icon and chance cycle through the possible drops (Cycle = { { Kind, Id, Text } }; the view rotates it).
 -- Tip = { Title, Rows = { { Kind?, Id?, Icon?, Text } } } is the hover / tap popup: an icon per row, little text.
 local function addDrops(tiles: { any }, rep: any)
@@ -414,11 +418,11 @@ local function addDrops(tiles: { any }, rep: any)
 	end
 	if #cycle > 0 then
 		table.insert(tiles, {
-			Label = "TABLETS",
+			Label = "SHARDS",
 			Icon = "IconCrystals",
 			Text = cycle[1].Text,
 			Cycle = cycle,
-			Tip = { Title = "TABLETS", Rows = rows },
+			Tip = { Title = "SHARDS", Rows = rows },
 		})
 	end
 	local boss = rep.Drops.BossDice
@@ -483,7 +487,7 @@ local function world2Rep(rep: any, w2: any): any
 	return out
 end
 
--- `world` 2 = Frost Peaks: the same tiles with the World 2 rules (x1.5 rewards, no boss dice) plus the Trait Crystal chance.
+-- `world` 2-4 (Moonlit Mountain, Spiral Town, Cursed City): the same tiles with the hard-world rules (x1.5 rewards, no boss dice) plus the Trait Crystal chance.
 function PlayLogic.repeatTiles(
 	catalog: any,
 	world: number?
@@ -492,7 +496,7 @@ function PlayLogic.repeatTiles(
 	if type(rep) ~= "table" then
 		return {}, nil
 	end
-	local w2 = if world == 2 and catalog and type(catalog.World2) == "table" then catalog.World2 else nil
+	local w2 = if world ~= nil and world >= 2 and catalog and type(catalog.World2) == "table" then catalog.World2 else nil
 	if w2 then
 		rep = world2Rep(rep, w2)
 	end

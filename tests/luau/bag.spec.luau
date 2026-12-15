@@ -1,4 +1,4 @@
--- Rules/Bag (BagAction): sell, use and tablet Items; equip and unequip Cosmetics.
+-- Rules/Bag (BagAction): sell, use and shard Items; equip and unequip Cosmetics.
 -- The client never sends a price or an amount; every rejection leaves the profile deep-equal.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -66,7 +66,7 @@ end)
 
 test("use refusals: NotUsable, Insufficient, NotOwned", function()
 	local p = profile()
-	rejected(p, "NotUsable", "Use", "TabletCommon", 1, "a tablet has no Use")
+	rejected(p, "NotUsable", "Use", "TabletCommon", 1, "a shard has no Use")
 	rejected(p, "Insufficient", "Use", "GoldPouch", 4, "qty > owned")
 	p.Items.GoldPouch = nil
 	rejected(p, "NotOwned", "Use", "GoldPouch", 1, "none owned")
@@ -154,15 +154,15 @@ test("Shape: the BagAction validator", function()
 	expectEq(Bag.MAX_QTY, 1e6, "qty cap")
 end)
 
-test("tablet: one tablet of the die's rarity becomes one spare copy of an owned die", function()
+test("shard: one shard of the die's rarity becomes one spare copy of an owned die", function()
 	local p = profile()
 	p.Dice.C01 = { Level = 1, Copies = 0 }
 	p.Dice.R01 = { Level = 1, Copies = 0 }
 	p.Items.TabletCommon = 2
-	expect(Bag.Act(p, "Tablet", "C01", 1), "tablet used on a Common die")
-	expectEq(p.Items.TabletCommon, 1, "one Common tablet spent")
+	expect(Bag.Act(p, "Tablet", "C01", 1), "shard used on a Common die")
+	expectEq(p.Items.TabletCommon, 1, "one Common shard spent")
 	expectEq(p.Dice.C01.Copies, 1, "one spare copy gained")
-	rejected(p, "NotOwned", "Tablet", "R01", 1, "no Rare tablets owned")
+	rejected(p, "NotOwned", "Tablet", "R01", 1, "no Rare shards owned")
 	rejected(p, "NotOwned", "Tablet", "C06", 1, "die not owned")
 	rejected(p, "UnknownItem", "Tablet", "Nope", 1, "unknown die")
 end)

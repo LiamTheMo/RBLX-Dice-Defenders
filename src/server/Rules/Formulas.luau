@@ -11,10 +11,6 @@ function Formulas.SummonCost(summons: number): number
 	return c.base + c.step * summons
 end
 
-function Formulas.WaveCount(w: number): number
-	return math.min(45, 8 + math.floor(0.35 * (w - 1)))
-end
-
 function Formulas.SpawnInterval(w: number): number
 	return math.clamp(1.6 - 0.007 * w, 0.35, 1.6)
 end

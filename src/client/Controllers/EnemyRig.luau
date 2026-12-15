@@ -9,6 +9,7 @@ local BossWalk = require(script.Parent.BossWalk)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Layout"))
 local Display = require(Shared:WaitForChild("Display"))
+local Worlds = require(Shared:WaitForChild("Worlds"))
 
 local EnemyRig = {}
 
@@ -83,32 +84,56 @@ end
 
 local store: Instance?
 
-local function template(kind: string): Model?
+local function template(name: string, clip: string): Model?
 	if store == nil then
 		store = ReplicatedStorage:FindFirstChild("EnemyModels")
 	end
-	local m = store and store:FindFirstChild(kind)
-	return if m and m:IsA("Model") and CLIPS[kind] then m else nil
+	local m = store and store:FindFirstChild(name)
+	return if m and m:IsA("Model") and CLIPS[clip] then m else nil
+end
+
+-- Template and clip for a record. `look` (the server's Worlds variant id) names its own model (Worlds.Looks[look].Model); while
+-- that template is not built yet (or has no Height) the current model of the kind / boss is used, so rendering never breaks.
+local function resolve(kind: string, variant: string?, look: string?): (string, string)
+	local clip = key(kind, variant)
+	local info = if look then Worlds.Looks[look] else nil
+	if info and info.Model ~= clip then
+		local own = if BossWalk.Has(info.Model) then info.Model else clip -- a model with its own baked walk plays it
+		local m = template(info.Model, own)
+		if m and m:GetAttribute("Height") then
+			return info.Model, own
+		end
+	end
+	return clip, clip
+end
+
+-- True when the record's own variant model (not the role's old fallback) is the one used.
+function EnemyRig.IsOwn(kind: string, variant: string?, look: string?): boolean
+	local name, clip = resolve(kind, variant, look)
+	return name ~= clip
 end
 
 -- Height of the model in studs, or nil when this kind has no rig (the caller keeps its cube).
-function EnemyRig.Height(kind: string, variant: string?): number?
-	local t = template(key(kind, variant))
+function EnemyRig.Height(kind: string, variant: string?, look: string?): number?
+	local name, clip = resolve(kind, variant, look)
+	local t = template(name, clip)
 	return t and t:GetAttribute("Height")
 end
 
 -- Clones the rig under `parent`. Returns the handle EnemyRig.Step takes, or nil.
 -- `arena` (record.Arena or PlayerCount) picks the boss stride.
-function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (number | string)?)
-	local name = key(kind, variant)
-	local t = template(name)
+function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (number | string)?, look: string?)
+	local name, clip = resolve(kind, variant, look)
+	local t = template(name, clip)
 	if t == nil then
 		return nil
 	end
 	local model = t:Clone()
 	local motors = {}
+	local baked = BossWalk.Data[clip]
 	for _, d in model:GetDescendants() do
-		if d:IsA("Motor6D") then
+		-- a skinned model has Bones: only the ones the walk moves
+		if d:IsA("Motor6D") or (d:IsA("Bone") and baked and baked.Joints[d.Name]) then
 			motors[d.Name] = d
 		end
 	end
@@ -116,8 +141,8 @@ function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (
 	return {
 		model = model,
 		motors = motors,
-		clip = CLIPS[name],
-		stride = if BossWalk.Has(name) then BossWalk.Stride(name, arena) else STRIDE[kind], -- baked data: bosses and World 2
+		clip = CLIPS[clip],
+		stride = if BossWalk.Has(clip) then BossWalk.Stride(clip, arena) else STRIDE[kind], -- baked data: bosses and World 2
 		dir = -Vector3.zAxis,
 	}
 end

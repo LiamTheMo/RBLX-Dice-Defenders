@@ -60,8 +60,8 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Unlock" then -- every die at its max level and every pass
 		return kind == "All" and id == "UNLOCK" and quantity == 0
 	end
-	if action == "World" then -- test hook: set the target's next run to World 1 or 2
-		return kind == "World" and (id == "1" or id == "2") and quantity == 0
+	if action == "World" then -- test hook: set the target's next run to World 1-4
+		return kind == "World" and (id == "1" or id == "2" or id == "3" or id == "4") and quantity == 0
 	end
 	if action == "Revoke" then
 		return kind == "Dice" and #id > 0 and quantity == 1

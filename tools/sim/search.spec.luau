@@ -108,6 +108,11 @@ local function run(job)
 	local crit = accountCrit(job.frac)
 	local state = Match.New(job.seed, Random.new(job.seed), 0, deckA, deckB, crit, deckB and crit, la, lb, job.ta, job.tb)
 	state.critChance = Balance.Crit.Chance
+	if job.evo then -- optional: evolution stage by die id for seat one (and two), e.g. { L01 = 2 }
+		Match.SetEvo(state, 1, job.evo)
+		if state.partner then Match.SetEvo(state, 2, job.evo) end
+	end
+	state.infiniteHpMul = job.hpMul or state.infiniteHpMul -- optional: scale enemy HP (e.g. 0.1 lets the starter deck reach pip 3+ and fire its movesets)
 	local t, acc, started = 0, 0, os.clock()
 	local wall = false
 	while state.phase == "Playing" and state.wave < WAVE_CAP do
@@ -127,6 +132,11 @@ local function run(job)
 		end
 	end
 	local status = if wall then "WALL" elseif state.phase == "Playing" then "CAP" else "LOST"
+	for _, seat in { state, state.partner } do -- Rules/Moveset counters: one M line per move that fired
+		for key, s in seat.mvStats or {} do
+			print(string.format("M\t%s\t%s\t%d\t%.0f", job.id, key, s.n, s.dmg))
+		end
+	end
 	print(string.format("R\t%s\t%d\t%d\t%s\t%.0f\t%.0f", job.id, state.wave, state.wavesCompleted, status, t, state.damageDealt or 0))
 end
 
