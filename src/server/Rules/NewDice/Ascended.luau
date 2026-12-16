@@ -7,8 +7,8 @@ local Economy = require(script.Parent.Parent.Economy)
 local Formulas = require(script.Parent.Parent.Formulas)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 
--- L03 Meridian, L04 Pillar, L05 Mosaic, L06 Pantheon (board-fill / variety bonuses, Amount hook) and M03 Gavel, M04 Harlequin,
--- M05 Marauder (a merge made one, Merge hook: a hit on the opponent in Duel, a boon for the owner in Solo / Co-op). Hooks are
+-- L04 Meridian, XL04 Pillar, XL05 Mosaic, XL06 Pantheon (board-fill / variety bonuses, Amount hook) and XM03 Gavel, XM04 Harlequin,
+-- XM05 Marauder (a merge made one, Merge hook: a hit on the opponent in Duel, a boon for the owner in Solo / Co-op). Hooks are
 -- documented in Rules/NewDice. Bonuses are read off the board at shot time, so selling or merging a die ends them; the only
 -- state kept is on the seat (seat.gavelMerges) and on a die (die.lockedUntil, read by Match).
 -- Marker records (Id = 0, Damage = 0, Type = die id, Cell/Seat of the die) for the client:
@@ -20,6 +20,7 @@ local Ascended = {}
 
 local COLS = Layout.COLS
 local ROWS = Balance.BoardCells // COLS
+local GAVEL_COOP = { speed = 0.075, bonus = 0.15 } -- the retired Oath Chain's per-merge boon (no die has `gavel` now: gavelSteps stays 0)
 local LANE_GAP = 0.35 -- seconds between raiders entering the lane
 
 local function viewOfType(seat, typeId: string)
@@ -165,7 +166,7 @@ function Ascended.Speed(die, now: number, seat, cell: number): number
 		return 0
 	end
 	local _, speed = boardMul(seat, cell, nil, 0)
-	return speed + gavelSteps(seat) * Dice.Types.M03.gavel.coopSpeed
+	return speed + gavelSteps(seat) * GAVEL_COOP.speed
 end
 
 function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
@@ -174,7 +175,7 @@ function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
 	end
 	local seat, cell = owner(state, die)
 	local mul = boardMul(seat, cell, target, state.wavesCompleted or 0)
-	mul += gavelSteps(seat) * Dice.Types.M03.gavel.coopBonus
+	mul += gavelSteps(seat) * GAVEL_COOP.bonus
 	if mul == 1 then
 		return amount
 	end

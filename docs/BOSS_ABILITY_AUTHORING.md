@@ -31,7 +31,7 @@ A("SoulDrain", "Curse", "Soul Drain", {
 Then name it in a kit phase. Rules:
 - `CastAt` = windup seconds before the effect (boss stops walking), `ClipSeconds` >= `CastAt` = whole hold. A `Cancel` object needs `CastAt >= 2` (validated) so a player can reach it.
 - `Ops` run in order at the cast. The first op's result is what legacy hooks read; the others appear in `Info.Also`.
-- `Seal = true` on a `Silence` tags its dice with the object so breaking the object frees them; a `Cell` anchor needs a sealing Silence.
+- `Seal = true` on a `Silence` / `Slow` tags its dice with the object so breaking the object frees them; a `Cell` anchor needs a sealing Silence / Slow or a `Mark`. `Regen`, `Ward Bind` and `Mark` also end when their Persist object is broken. Armoured summons: `Kinds = { "Brute" }`.
 - `Persist` objects need `Seconds`; both modes take `OnBreak` (default: free the seal) and `OnExpire` op lists.
 - Marks (`B.<id>.windup|cast|cancel|object|break|expire`) are generated; the client gets the current one in `Info.Mk` of the A record. Hang real VFX on them.
 - Every library entry must be used by some kit (the spec enforces it) so dead data cannot pile up.
@@ -46,6 +46,12 @@ Then name it in a kit phase. Rules:
 | ShieldAura | `Pct`, `Radius` | non-boss lane enemies get a shield of Pct of their max HP |
 | Silence | `Dice`, `Seconds`, `Pick` ("Top" / "Random"), `Seal` | dice cannot fire; at most 6 boss-silenced dice per seat; Duel seconds x0.7 |
 | Swap | `Pairs` | pairs of dice trade cells (boss-locked dice stay) |
+| Regen | `Pct` (per second), `Seconds` | the boss heals while the cast's Persist object stands (break it to stop) |
+| Ward | `Mul`, `Seconds`, `Radius`, `Self`, `Boss`, `Bind`, `Rush`, `Burst`, `Reflect` | lane enemies take Mul x damage (0 = airborne); Reflect silences dice per damage absorbed; see BOSS_ABILITIES_V2 3.7 |
+| Consume | `Pct`, `Radius`, `Max` | the boss eats summoned ants, heals Pct max HP per ant |
+| Slow | `Dice`, `Mul`, `Seconds`, `Pick`, `Seal` | dice attack slower (`die.bSlow`) |
+| Mark | `Dice`, `Delay`, `Pips`, `Pick` | dice lose Pips after Delay unless the cast's object is broken (Cleanse) |
+| Slash | `Line` ("Row" / "Col"), `Seconds` | silences one whole board row / column |
 | Stun / BossHit / Sp / Cleanse | `Seconds` / `Pct` / `Amount` / none | rewards (boss stun, non-lethal HP bite, MP, free sealed dice) |
 
 ## Add a new op
@@ -55,5 +61,6 @@ Then name it in a kit phase. Rules:
 
 ## Replication and client
 - `A` records (the enemies batch): `windup` (`Info = { Lead, Clip, Mk, Phase, ObjectId? }`), `cast` (`Target`, `Info` with `Mk`, `Cancelled`, `ObjectId`, `Also`), `state` (legacy portal / pillar / shield counters) and `object` (`Info = { Op = spawn|hit|break|expire, ObjectId, Kind, Hits, MaxHits, Anchor, Dist / Cell / Socket, Seat, Arena, ExpireAt, Mk }`).
-- The State snapshot has `BossObjects` (same view, `Op = "state"`) while objects stand.
+- The State snapshot has `BossObjects` (same view, `Op = "state"`) while objects stand, and `BossEffects` (marks, regeneration, wards, slowed dice) while any run; per-ability data for VFX: `docs/BOSS_VFX_BRIEF_W1.md`.
+- New `Phase = "state"` records (`Info.Op` = `strike` / `clear` mark, `reflect`, `ward_end`) are ignored by EnemyView until a hook reads them.
 - The client picks the hook set from the ability's `Fx` (a legacy boss key for the hand-made VFX, which only plays on its own boss, else `Generic`).

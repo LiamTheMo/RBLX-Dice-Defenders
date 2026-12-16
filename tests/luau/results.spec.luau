@@ -136,7 +136,7 @@ end)
 test("tiles: order, duel gems and xp, drops, zero hidden", function()
 	local snap = duel("Win")
 	snap.RewardXp, snap.RewardGems = 420, 35
-	snap.Drops = { { Id = "L05", Name = "Ice Dice", Rarity = "Rare" }, "junk", { Rarity = "Epic" }, { Id = "L09" } }
+	snap.Drops = { { Id = "L02", Name = "Ice Dice", Rarity = "Rare" }, "junk", { Rarity = "Epic" }, { Id = "L06" } }
 	local t = ResultsLogic.view(snap).Tiles
 	local kinds = {}
 	for _, x in t do
@@ -147,8 +147,8 @@ test("tiles: order, duel gems and xp, drops, zero hidden", function()
 	expectEq(t[3].Text, "420", "xp")
 	expectEq(t[4].Name, "Ice Dice", "drop name")
 	expectEq(t[4].Rarity, "Rare", "rarity")
-	expectEq(t[4].ArtKey, "L05", "art key falls back to id")
-	expectEq(t[5].Text, "Orb Web", "a known die id shows its display name")
+	expectEq(t[4].ArtKey, "L02", "art key falls back to id")
+	expectEq(t[5].Text, "Phantom", "a known die id shows its display name")
 	snap.RewardGems, snap.Drops = 0, {}
 	expectEq(#ResultsLogic.view(snap).Tiles, 3, "a real zero gems shows, empty drops none")
 	snap.RewardGems = nil

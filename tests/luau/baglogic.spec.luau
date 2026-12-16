@@ -16,10 +16,10 @@ end
 
 local ITEMS = {
 	{ Id = "C01", Name = "Pebble", Rarity = "Common", Level = 3 },
-	{ Id = "R01", Name = "Frost", Rarity = "Rare", Level = 3 },
-	{ Id = "E01", Name = "Emberstorm", Rarity = "Epic", Level = 10, Equipped = true },
-	{ Id = "M01", Name = "Astral", Rarity = "Mythic", Level = 1 },
-	{ Id = "L01", Name = "Chrono", Rarity = "Legendary", Level = 3, Equipped = true },
+	{ Id = "R05", Name = "Frost", Rarity = "Rare", Level = 3 },
+	{ Id = "E04", Name = "Emberstorm", Rarity = "Epic", Level = 10, Equipped = true },
+	{ Id = "M04", Name = "Astral", Rarity = "Mythic", Level = 1 },
+	{ Id = "L07", Name = "Chrono", Rarity = "Legendary", Level = 3, Equipped = true },
 	{ Id = "U01", Name = "Fern", Rarity = "Uncommon", Level = 2 },
 }
 
@@ -33,9 +33,9 @@ end)
 
 test("filter: case-insensitive substring on Name and Rarity", function()
 	expectEq(ids(BagLogic.filter(ITEMS, "FI")), "", "fi matches nothing here")
-	expectEq(ids(BagLogic.filter(ITEMS, "fr")), "R01", "name")
-	expectEq(ids(BagLogic.filter(ITEMS, "EPIC")), "E01", "rarity")
-	expectEq(ids(BagLogic.filter(ITEMS, "on")), "C01,L01,U01", "mixed fields, input order kept")
+	expectEq(ids(BagLogic.filter(ITEMS, "fr")), "R05", "name")
+	expectEq(ids(BagLogic.filter(ITEMS, "EPIC")), "E04", "rarity")
+	expectEq(ids(BagLogic.filter(ITEMS, "on")), "C01,L07,U01", "mixed fields, input order kept")
 end)
 
 test("filter: no results and pattern characters are literal", function()
@@ -46,14 +46,14 @@ test("filter: no results and pattern characters are literal", function()
 end)
 
 test("sort: Rarity high to low, ties by Name", function()
-	expectEq(ids(BagLogic.sort(ITEMS, "Rarity")), "L01,E01,M01,R01,U01,C01", "rarity, equipped (L01, E01) first")
+	expectEq(ids(BagLogic.sort(ITEMS, "Rarity")), "L07,E04,M04,R05,U01,C01", "rarity, equipped (L07, E04) first")
 end)
 
 test("sort: Level desc with Name then Id tie-break; input untouched", function()
 	local before = ids(ITEMS)
 	expectEq(
 		ids(BagLogic.sort(ITEMS, "Level")),
-		"E01,L01,R01,C01,U01,M01",
+		"E04,L07,R05,C01,U01,M04",
 		"level (equipped first, then 3s: Chrono, Frost, Pebble)"
 	)
 	expectEq(ids(ITEMS), before, "no mutation")
@@ -62,8 +62,8 @@ test("sort: Level desc with Name then Id tie-break; input untouched", function()
 end)
 
 test("sort: Name ascending, Equipped first, Quantity desc", function()
-	expectEq(ids(BagLogic.sort(ITEMS, "Name")), "L01,E01,M01,U01,R01,C01", "name, equipped first")
-	expectEq(ids(BagLogic.sort(ITEMS, "Equipped")):sub(1, 7), "L01,E01", "equipped first, by name")
+	expectEq(ids(BagLogic.sort(ITEMS, "Name")), "L07,E04,M04,U01,R05,C01", "name, equipped first")
+	expectEq(ids(BagLogic.sort(ITEMS, "Equipped")):sub(1, 7), "L07,E04", "equipped first, by name")
 	local q =
 		{ { Id = "a", Name = "A", Quantity = 5 }, { Id = "b", Name = "B", Quantity = 1248 }, { Id = "c", Name = "C" } }
 	expectEq(ids(BagLogic.sort(q, "Quantity")), "b,a,c", "quantity")
@@ -113,7 +113,7 @@ test("replaceSlot: rejects duplicate, unowned, bad size, bad slot, nil input", f
 	local deck = { "C01", "C02", "C03", "C04", "C05" }
 	local owned = { "C01", "C02", "C03", "C04", "C05", "C06" }
 	expect(BagLogic.replaceSlot(deck, owned, "C02", 1) == nil, "duplicate id")
-	expect(BagLogic.replaceSlot(deck, owned, "R01", 1) == nil, "not owned")
+	expect(BagLogic.replaceSlot(deck, owned, "R05", 1) == nil, "not owned")
 	expect(BagLogic.replaceSlot({ "C01" }, owned, "C06", 3) == nil, "no gaps")
 	expect(BagLogic.replaceSlot({ "C01", "C02", "C03", "C04", "C05", "C06" }, owned, "C06", 1) == nil, "6 ids")
 	expect(BagLogic.replaceSlot(deck, owned, "C06", 0) == nil, "slot 0")
@@ -252,10 +252,10 @@ test(
 		local catalog = {
 			Dice = {
 				{ Id = "C02", Damage = 9, Rate = 1.75, AttackSpeed = 0.57 },
-				{ Id = "R01", Damage = 19, Rate = 1.0, AttackSpeed = 1 },
+				{ Id = "R05", Damage = 19, Rate = 1.0, AttackSpeed = 1 },
 				{ Id = "R02", Damage = 21, Rate = 0.55, AttackSpeed = 1.82 },
 				{
-					Id = "R05",
+					Id = "R03",
 					Damage = 5,
 					Rate = 0.8,
 					AttackSpeed = 1.25,
@@ -268,7 +268,7 @@ test(
 				},
 			},
 		}
-		local meta = { Dice = { { Id = "C02", Level = 1 }, { Id = "R01", Level = 2 } }, Deck = {} }
+		local meta = { Dice = { { Id = "C02", Level = 1 }, { Id = "R05", Level = 2 } }, Deck = {} }
 		local function detail(c, id)
 			for _, it in DiceTab.GetItems(meta, c) do
 				if it.Id == id then
@@ -287,14 +287,14 @@ test(
 		local needle = detail(catalog, "C02")
 		expectEq(values(needle), "9,0.57s,Front,15.75", "Damage, Attack Speed (s), Targeting (Front by default), DPS")
 		expectEq(needle.Description, "placeholder desc", "owned Common: the default description")
-		local frost = detail(catalog, "R01")
+		local frost = detail(catalog, "R05")
 		expectEq(values(frost), "19,1s,Front,19", "1.0 shows as 1")
 		expectEq(frost.Description, "placeholder desc", "owned Rare: the default description")
 		expectEq(detail(nil, "C02").Stats[1].Value, D, "no Catalog yet: dash")
-		meta = { Dice = { { Id = "R05", Level = 1 } }, Deck = {} }
-		local rows = detail(catalog, "R05").Stats
+		meta = { Dice = { { Id = "R03", Level = 1 } }, Deck = {} }
+		local rows = detail(catalog, "R03").Stats
 		expectEq(
-			values(detail(catalog, "R05")),
+			values(detail(catalog, "R03")),
 			"5,1.25s,Front,4,12.5%,3 / s",
 			"extra stats follow in order; Aura is not a row; a row without a label is skipped"
 		)
@@ -482,7 +482,7 @@ test("dice upgrade: UPGRADE gates on copies, cap and Catalog; copies show on car
 	expectEq(dg.UpgradeCost.Amount, 50, "gold price on the tag")
 	expectEq(dg.Preview, "+3%", "crit the level adds, shown on the toolbar preview")
 	expect(not dg.UpgradeCost.Afford, "unaffordable price flagged")
-	local _, dr = die(2, 9, catalog, "R01") -- a Rare starts at class 3
+	local _, dr = die(2, 9, catalog, "R05") -- a Rare starts at class 3
 	expectEq(dr.UpgradeCost.Amount, 50, "Rare level 2 is class 4: its gold")
 	local item, d1 = die(4, 1, catalog)
 	expect(not button(d1, "Upgrade").Enabled, "cost - 1 off")
@@ -523,8 +523,8 @@ test("dice detail: ability stats by level, with the green +N an UPGRADE adds", f
 	local meta = {
 		Dice = {
 			{ Id = "C06", Level = 2, Copies = 50 },
-			{ Id = "E02", Level = 1, Copies = 5 },
-			{ Id = "S01", Level = 5, Copies = 3 },
+			{ Id = "E01", Level = 1, Copies = 5 },
+			{ Id = "M04", Level = 5, Copies = 3 },
 		},
 		Deck = {},
 		Gold = 1e9,
@@ -548,11 +548,9 @@ test("dice detail: ability stats by level, with the green +N an UPGRADE adds", f
 	expectEq(chill["Slow Time"].Gain, "+0.05s", "next level adds 0.05 s")
 	expect(chill.Damage.Gain ~= nil and string.sub(chill.Damage.Gain, 1, 1) == "+", "damage grows each level")
 	expect(chill.DPS.Gain ~= nil, "so does DPS")
-	expect(rows("E02")["Pull Every"] == nil, "Mirror has no ability numbers to show")
-	local wyvern = rows("S01") -- level 5 is its cap
-	expectEq(wyvern.Pierce.Value, "5", "Wyvern at class 15 pierces 5")
-	expectEq(wyvern.Pierce.Gain, nil, "no gain past the cap")
-	expectEq(wyvern.Damage.Gain, nil, "no damage gain past the cap")
+	expect(rows("E01")["Pull Every"] == nil, "Mirror has no ability numbers to show")
+	local void = rows("M04") -- level 5 is its cap
+	expectEq(void["Solo Damage"].Value, "10x", "Twin Void's singularity at the cap")
 end)
 
 test("only owned Config dice are listed; removed ids are not", function()
@@ -564,8 +562,8 @@ test("only owned Config dice are listed; removed ids are not", function()
 			end
 		end
 	end
-	expect(find({ Dice = {} }, "E03") == nil, "unowned die not listed")
-	expect(find({ Dice = { { Id = "E03", Level = 3 } } }, "E03") ~= nil, "owned die listed")
+	expect(find({ Dice = {} }, "E07") == nil, "unowned die not listed")
+	expect(find({ Dice = { { Id = "E07", Level = 3 } } }, "E07") ~= nil, "owned die listed")
 	expect(find({ Dice = {} }, "E05") == nil, "retired Gravity ID never listed")
 	local chill = find({ Dice = { { Id = "C06", Level = 1 } } }, "C06")
 	expect(

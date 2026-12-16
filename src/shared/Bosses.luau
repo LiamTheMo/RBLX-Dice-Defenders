@@ -26,22 +26,22 @@ Bosses.All = table.freeze({
 -- Shared/BossKits (per world), the numbers in Shared/BossAbilityLib; Bosses.Ability below is a flat legacy view of the signature.
 Bosses.Info = table.freeze({
 	GoblinKing = table.freeze({
-		Name = "Goblin King",
-		Color = Color3.fromHex("#4E6B2A"),
-		Portrait = "GoblinKing",
-		Abilities = table.freeze({ "PortalSummon" }),
+		Name = "King Ant", -- World 1's first boss look (W1B1, the King Ant model); World 3's W3B1 shares this variant id
+		Color = Color3.fromHex("#8A2A3A"),
+		Portrait = "KingAnt",
+		Abilities = table.freeze({ "WingGale" }),
 	}),
 	CursedKing = table.freeze({
-		Name = "Cursed King",
+		Name = "Mage Orc", -- World 1's second boss look (W1B2, the Mage Orc model); World 3's W3B2 shares this variant id
 		Color = Color3.fromHex("#6B1E5A"),
-		Portrait = "CursedKing",
-		Abilities = table.freeze({ "HammerLock" }),
+		Portrait = "MageOrc",
+		Abilities = table.freeze({ "GravityHymn" }),
 	}),
 	CourtJester = table.freeze({
-		Name = "Court Jester",
-		Color = Color3.fromHex("#E8451E"),
-		Portrait = "CourtJester",
-		Abilities = table.freeze({ "DiceShuffle" }),
+		Name = "Crimson Knight", -- World 1's third boss look (W1B3); World 3's W3B3 shares this variant id
+		Color = Color3.fromHex("#B3122B"),
+		Portrait = "CrimsonKnight",
+		Abilities = table.freeze({ "BladeRush" }),
 	}),
 	-- World 2 portraits are in BossPortraitSprites. Ability events drive presentation only.
 	AvalancheKing = table.freeze({

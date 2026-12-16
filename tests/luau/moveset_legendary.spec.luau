@@ -1,6 +1,6 @@
--- Legendary movesets L01-L11 (Shared/Movesets/Legendary): every entry validates, every pip row shows numbers within the word limits,
+-- Legendary movesets L07, L04 (Shared/Movesets/Legendary): every entry validates, every pip row shows numbers within the word limits,
 -- the pip 7 row has a capstone, every move fires at its pip (and nothing below it) in a deterministic smoke run, and the die
--- specific rules that matter (boss handling, Lane / Cd / Tap, the L11 bank, L06 zone, L02 board moves).
+-- specific rules that matter (boss handling, Lane / Cd / Tap, ).
 
 local Server = game:GetService("ServerScriptService").Server
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -12,7 +12,7 @@ local Dice = require(Server.Config.Dice)
 local PipAbilities = require(Shared.PipAbilities)
 local PipText = require(Shared.PipText)
 
-local IDS = { "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11" }
+local IDS = { "L07", "L04" }
 local DT = 0.1
 local STILL = 0.001
 local HUGE = 1e12
@@ -143,7 +143,7 @@ function fireOnce(state, move, boss, any)
 	end
 end
 
-test("every Legendary entry validates and covers each tier (evo 1 for all, evo 2 only for L01)", function()
+test("every Legendary entry validates and covers each tier (evo 1 for all, evo 2 only for L07)", function()
 	for _, id in IDS do
 		local def = Data.Dice[id]
 		expect(def ~= nil, id .. " has an entry")
@@ -165,7 +165,7 @@ test("every Legendary entry validates and covers each tier (evo 1 for all, evo 2
 		end
 		expect(pips[3] and pips[5] and pips[7], id .. " has rows at pip 3, 5 and 7")
 		expect(evo[1], id .. " has an Evo 1 row")
-		expectEq(evo[2] == true, id == "L01", id .. " Evo 2 only for L01")
+		expectEq(evo[2] == true, id == "L07", id .. " carries Evo 2 data only for L07 (dormant: Legendary has one stage)")
 		expect(def.capstone ~= nil and def.capstone.scale ~= nil and #def.capstone.moves >= 1, id .. " has a capstone")
 		expect(taps <= 1, id .. " has at most one Tap")
 	end
@@ -184,7 +184,7 @@ test("every pip row shows numbers, stays within the word limits, and the pip 7 r
 			end
 		end
 		expect(e.evo1 ~= nil, id .. " has the evo1 row")
-		expectEq(e.evo2 ~= nil, id == "L01", id .. " evo2 row only for L01")
+		expectEq(e.evo2, nil, id .. " shows no evo2 row: Legendary has one evolution")
 		expect(e.pip7:find("^All earlier effects") ~= nil, id .. " pip7 starts with the capstone scale: " .. e.pip7)
 		for _, move in Data.Dice[id].moves do
 			local line = PipText.line(move, Data.Tags)
@@ -237,24 +237,17 @@ test("smoke: below pip 3 nothing fires; at pip 7 every non-passive row fires (ev
 	end
 end)
 
-test("an Evo row needs its stage: evo 1 rows are off at stage 0, L01's evo 2 effects off at stage 1", function()
-	-- L08 ancient (Clear, evo 1) and L01 stop (Tap with evo 1 / 2 effects)
-	local state = play("L08", 7, 0, 1)
-	Match.Fire(state, "Clear", 1, nil)
-	expectEq(fired(state, "L08").ancient, nil, "no evolution: ancient is silent")
-	Match.SetEvo(state, 1, { L08 = 1 })
-	Match.Fire(state, "Clear", 1, nil)
-	expectEq(fired(state, "L08").ancient, 1, "evolution 1: ancient fires")
-
-	local s = play("L01", 7, 0, 1)
+test("L07 Time Stop casts and freezes a Grunt", function()
+	-- L07 stop (Tap)
+	local s = play("L07", 7, 0, 1)
 	local grunt = addEnemy(s, "Grunt", HUGE, 100)
 	Match.Seat(s, 1).castAt, Match.Seat(s, 1).castGap = {}, 0
-	expect(Match.TryCast(s, "L01", 1), "Time Stop casts")
+	expect(Match.TryCast(s, "L07", 1), "Time Stop casts")
 	expect(grunt.frozen == true, "Time Stop freezes a Grunt")
 end)
 
-test("L01: Time Stop and the boss rift never freeze a boss, they slow it; a boss spawn is sealed", function()
-	local state = play("L01", 7, 0, 1)
+test("L07: Time Stop and the boss rift never freeze a boss, they slow it; a boss spawn is sealed", function()
+	local state = play("L07", 7, 0, 1)
 	local boss
 	for _, e in state.enemies do
 		if e.kind == "Boss" then
@@ -263,76 +256,11 @@ test("L01: Time Stop and the boss rift never freeze a boss, they slow it; a boss
 	end
 	local seat = Match.Seat(state, 1)
 	seat.castAt, seat.castGap = {}, 0
-	expect(Match.TryCast(state, "L01", 1), "cast")
+	expect(Match.TryCast(state, "L07", 1), "cast")
 	expect(not boss.frozen, "a boss is never frozen")
 	expect(boss.slowMul ~= nil and boss.slowMul < 1, "the boss is slowed instead")
 	Match.Fire(state, "Spawn", 1, { enemy = boss })
-	expect(not boss.frozen and fired(state, "L01").seal == 1, "the boss rift fires and the boss stays unfrozen")
-end)
-
-test("L04: the 50% pillar and the 90% pillar fire once per enemy, each on its own cooldown", function()
-	local state = newState()
-	Match.Seat(state, 1).autoUlt = "Off"
-	place(state, 5, "L04", 3)
-	local a, b = addEnemy(state, "Grunt", HUGE, 70), addEnemy(state, "Grunt", HUGE, 115)
-	runFor(state, 0.5)
-	expect(b.stunned == true, "the pillar stunned the front crosser")
-	runFor(state, 20)
-	local got = fired(state, "L04")
-	expectEq(got.pillar, 2, "both enemies are past the halfway mark: one pillar each")
-	expectEq(got.last, 1, "only the enemy past 90% gets the last-chance pillar, once")
-	expect(a.hp < HUGE and b.hp < HUGE, "damage landed")
-end)
-
-test("L06: the Open Shrine zone covers the whole lane and ticks every enemy inside", function()
-	local state = newState()
-	Match.Seat(state, 1).autoUlt = "Off"
-	local die = place(state, 5, "L06", 7)
-	die.cd = 0
-	local near, far = addEnemy(state, "Grunt", HUGE, 30), addEnemy(state, "Grunt", HUGE, 100)
-	runFor(state, 30)
-	expect(fired(state, "L06").shrine ~= nil, "the domain opens")
-	expect(near.hp < HUGE and far.hp < HUGE, "both ends of the lane are hit")
-end)
-
-test("L11: Power Ups fill the bank, Open the Vault spends it and needs a full enough bank", function()
-	local state = newState()
-	Match.Seat(state, 1).autoUlt = "Off"
-	place(state, 5, "L11", 7)
-	addEnemy(state, "Grunt", HUGE, 50)
-	local seat = Match.Seat(state, 1)
-	seat.castAt, seat.castGap = {}, 0
-	local ok, code = Match.TryCast(state, "L11", 1)
-	expect(not ok and code == "NotReady", "an empty bank cannot cast: " .. tostring(code))
-	for _ = 1, 3 do
-		Match.Fire(state, "PU", 1, nil)
-	end
-	expectEq(seat.meters.L11.bank, 6, "three Power Ups bank 6")
-	expect(Match.TryCast(state, "L11", 1), "the vault opens")
-	expectEq(seat.meters.L11.bank, 0, "the bank is spent")
-end)
-
-test("L02: wild summon, pip lift and spiral turn act on the board", function()
-	local state = newState()
-	Match.Seat(state, 1).autoUlt = "Off"
-	local die = place(state, 5, "L02", 7)
-	for c = 1, 3 do
-		place(state, c, "C01", c)
-	end
-	local seat = Match.Seat(state, 1)
-	for _ = 1, 6 do
-		Match.Fire(state, "Summon", 1, { cell = 1 })
-	end
-	expect(seat.board[1].wild == true, "the 6th summon is a wildcard")
-	local row = {}
-	for c = 1, 5 do
-		row[c] = seat.board[c]
-	end
-	seat.castAt, seat.castGap = {}, 0
-	addEnemy(state, "Grunt", HUGE, 50)
-	expect(Match.TryCast(state, "L02", 1), "spiral turn")
-	expect(seat.board[2] == row[1] and seat.board[1] == row[5], "the row rotated one cell")
-	expect(die.pip == 7 or seat.board[5] ~= nil, "no die lost")
+	expect(not boss.frozen and fired(state, "L07").seal == 1, "the boss rift fires and the boss stays unfrozen")
 end)
 
 test("determinism: two identical smoke runs of every die end with the same marker counts", function()

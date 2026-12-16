@@ -6,8 +6,8 @@ local function entry(base: string)
 end
 
 return {
-	S01 = entry(
-		"Shots pierce 5 enemies. Every 10s Wyrmfire burns the whole lane for 2% of max health per second for 5s (bosses 1%)."
-	),
-	S02 = entry("Every 15 hits deals 10% of current health to every enemy (2.5% on bosses)."),
+	S01 = entry("Beam 120%, pulls target back 5% (Boss 1%). Every 12th hit: lift, pull 30% (never Boss), 300%."),
+	S02 = entry("A slash volley hits 3 enemies for 80% and bleeds them 25%/s 3 s."),
+	S03 = entry("Shadow bolt 300%. Every 15th hit: 10% current health to all, boss 2.5%."),
+	S04 = entry("Slash hits the front for 130% and pierces 2 more for 60%."),
 }

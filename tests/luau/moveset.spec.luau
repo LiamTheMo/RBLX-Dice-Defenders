@@ -1,3 +1,4 @@
+-- @release XL02 XR02 XS01
 -- Moveset engine (Rules/Moveset, Config/Movesets): every trigger, stacking pip rows, meters that survive a merge, tap-to-cast,
 -- Auto Ultimate, the pilot data (C01-C05), determinism and a full-match smoke with the pilot dice.
 
@@ -524,12 +525,12 @@ local function withoutEntry(typeId: string, fn: () -> ())
 end
 
 test("old behaviour of the other dice is untouched: a die with no entry never reaches the engine", function()
-	withoutEntry("R02", function()
+	withoutEntry("XR02", function()
 		local state = newState()
-		place(state, 5, "R02", 7)
+		place(state, 5, "XR02", 7)
 		addEnemy(state, "Grunt", HUGE, 20)
 		runFor(state, 3)
-		expectEq(#markers(state, "R02.anything"), 0, "no markers")
+		expectEq(#markers(state, "XR02.anything"), 0, "no markers")
 		expectEq(state.mvStats, nil, "no counters")
 		expectEq(state.board[5].mv, nil, "no per-die state")
 	end)
@@ -555,16 +556,16 @@ end
 
 test("placeholder pip tiers: a die with no entry gains the PipTiers damage at pips 3, 5 and 7 (and none from 1 to 2)", function()
 	local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
-	withoutEntry("C08", function()
-		local base = firstHit("C08", 2)
+	withoutEntry("C14", function()
+		local base = firstHit("C14", 2)
 		expect(base >= 20, "a base hit big enough to see 6%: " .. base)
-		expectEq(firstHit("C08", 1), base, "pips 1 and 2 do the same damage")
+		expectEq(firstHit("C14", 1), base, "pips 1 and 2 do the same damage")
 		for _, pip in { 3, 5, 7 } do
 			local dmg = PipTiers.Bonus(pip, 0)
-			local got = firstHit("C08", pip)
+			local got = firstHit("C14", pip)
 			expect(math.abs(got - base * (1 + dmg)) <= 1 + base * 0.02, ("pip %d: %d vs %.1f"):format(pip, got, base * (1 + dmg)))
 		end
-		expect(firstHit("C08", 7) > firstHit("C08", 5) and firstHit("C08", 5) > firstHit("C08", 3), "monotone")
+		expect(firstHit("C14", 7) > firstHit("C14", 5) and firstHit("C14", 5) > firstHit("C14", 3), "monotone")
 	end)
 	local state = newState()
 	place(state, 1, "C01", 7)
@@ -575,13 +576,13 @@ end)
 test("placeholder pip tiers also speed the die up (attack speed rows)", function()
 	local function count(pip: number): number
 		local state = newState()
-		place(state, 5, "C08", pip)
+		place(state, 5, "C14", pip)
 		addEnemy(state, "Grunt", HUGE, 20)
 		runFor(state, 30)
-		return shots(state, "C08")
+		return shots(state, "C14")
 	end
 	local slow, fast
-	withoutEntry("C08", function()
+	withoutEntry("C14", function()
 		slow, fast = count(2), count(7)
 	end)
 	expect(fast > slow, ("pip 7 fires more often: %d vs %d"):format(fast, slow))
@@ -589,37 +590,37 @@ end)
 
 test("evolution: a placeholder Evo row adds damage only to an evolved die; Evo moves need the stage", function()
 	local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
-	withoutEntry("L02", function()
-		local plain, evo1, evo2 = firstHit("L02", 7), firstHit("L02", 7, 1), firstHit("L02", 7, 2)
+	withoutEntry("XL02", function()
+		local plain, evo1, evo2 = firstHit("XL02", 7), firstHit("XL02", 7, 1), firstHit("XL02", 7, 2)
 		expect(evo1 > plain, "stage 1 hits harder")
-		local base = firstHit("L02", 2)
+		local base = firstHit("XL02", 2)
 		for stage, got in { evo1, evo2 } do
 			local want = base * (1 + PipTiers.Bonus(7, stage))
 			expect(math.abs(got - want) <= 1 + base * 0.02, ("stage %d matches the data: %d vs %.1f"):format(stage, got, want))
 		end
 		expect(evo2 > evo1, "stage 2 hits harder than stage 1")
-		expectEq(firstHit("L02", 5, 1), firstHit("L02", 5), "the Evo row sits on top of pip 7")
+		expectEq(firstHit("XL02", 5, 1), firstHit("XL02", 5), "the Evo row sits on top of pip 7")
 	end)
 	-- an Evo move of a die with its own entry: off until that stage
-	local savedL01 = Data.Dice.L01
-	Data.Dice.L01 = {
+	local savedL01 = Data.Dice.L07
+	Data.Dice.L07 = {
 		moves = { { id = "evoHit", pip = 7, evo = 1, on = "Hit", effects = { { fx = "Dmg", shape = "Front", mul = "low" } } } },
 	}
 	local function fired(stage: number?): number
 		local state = newState()
 		if stage then
-			Match.SetEvo(state, 1, { L01 = stage })
+			Match.SetEvo(state, 1, { L07 = stage })
 		end
-		place(state, 5, "L01", 7)
+		place(state, 5, "L07", 7)
 		addEnemy(state, "Grunt", HUGE, 20)
 		runFor(state, 2)
-		return #markers(state, "L01.evoHit")
+		return #markers(state, "L07.evoHit")
 	end
 	local before, after, lowStage = fired(nil), fired(1), fired(0)
 	local errors = Moveset.Validate()
-	Data.Dice.L01.moves[1].evo = 3
+	Data.Dice.L07.moves[1].evo = 3
 	local bad = Moveset.Validate()
-	Data.Dice.L01 = savedL01
+	Data.Dice.L07 = savedL01
 	expectEq(before, 0, "not evolved: the Evo move is off")
 	expectEq(lowStage, 0, "stage 0: off")
 	expect(after > 0, "evolved: the Evo move fires")
@@ -630,12 +631,12 @@ end)
 test("Match.SetEvo keeps only known dice at stage 1 or 2", function()
 	local state = newState()
 	expect(not Match.SetEvo(state, 1, "x"), "not a table")
-	Match.SetEvo(state, 1, { L01 = 2, M01 = 1, C01 = 3, ZZZ = 1, [5] = 1, S01 = "x" })
-	expectEq(state.evo.L01, 2, "L01")
-	expectEq(state.evo.M01, 1, "M01")
+	Match.SetEvo(state, 1, { L07 = 2, M04 = 1, C01 = 3, ZZZ = 1, [5] = 1, XS01 = "x" })
+	expectEq(state.evo.L07, 2, "L07")
+	expectEq(state.evo.M04, 1, "M04")
 	expectEq(state.evo.C01, nil, "stage 3")
 	expectEq(state.evo.ZZZ, nil, "unknown die")
-	expectEq(state.evo.S01, nil, "not a number")
+	expectEq(state.evo.XS01, nil, "not a number")
 end)
 
 test("snapshot rows: every deck die has Pip, Tier and Evo; tap dice carry the ring fields; meters are listed", function()

@@ -1,4 +1,4 @@
--- Shared registry of re-firable die timers (used by L10 Prism). A group that adds a timer ability registers it here:
+-- Shared registry of re-firable die timers (used by XL10 Prism). A group that adds a timer ability registers it here:
 --   TimerRegistry.<key> = function(die, ab, now): boolean
 -- The function restarts that die's own timer so it fires on its next check and then waits a full period again (exactly
 -- what a normal expiry does), and returns false to refuse (a lock such as Eclipse's 10 s gap, a cap, nothing to fire).

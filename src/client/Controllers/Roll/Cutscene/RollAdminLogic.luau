@@ -1,7 +1,7 @@
 -- Pure helpers for the admin panel's Roll Animation section.
 local Logic = {}
 
--- "S01_1" -> "S01"; unique, sorted.
+-- "S01_1" -> "XS01"; unique, sorted.
 function Logic.DieIds(names)
 	local seen, ids = {}, {}
 	for _, name in names do

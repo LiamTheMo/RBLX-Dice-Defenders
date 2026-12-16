@@ -1,4 +1,4 @@
--- M05 Goblin King drop cutscene, rebuilt from the storyboard (Assets/Models/Dice/reference/v1.00 Release/cutscene/M05.png).
+-- XM05 Goblin King drop cutscene, rebuilt from the storyboard (Assets/Models/Dice/reference/v1.00 Release/cutscene/XM05.png).
 -- Same shape as the other Data.Cutscenes entries plus the optional stage fields the director reads (camera, bossPose, ghostKeys,
 -- silhouette, reducedPoseT). Look only: nothing here decides a drop or any number. Times: `at` / windows in SHOW seconds
 -- (= cutscene clock - 0.6); camera / ghost / silhouette keys on the cutscene clock.

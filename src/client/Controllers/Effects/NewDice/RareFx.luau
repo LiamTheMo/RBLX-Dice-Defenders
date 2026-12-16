@@ -1,10 +1,10 @@
 --!strict
 -- Runtime for the new Rare dice effects that are not an impact profile (ND\reports\V2.md). Client-only garnish: damage, the
 -- mark's +8%/stack and the Tithe MP are all server numbers (F.Hx, R.Tt/Ts); nothing here feeds back into the game.
---   R06 Hex   RareFx.HexMark(e, stacks, delay, reduced)  1-3 floating hexagon outlines over the enemy (boss: half-bright),
+--   R01 Hex   RareFx.HexMark(e, stacks, delay, reduced)  1-3 floating hexagon outlines over the enemy (boss: half-bright),
 --             the n-th pops in 0.1 s with a +8% flash when the shot lands; removed with the enemy (ClearEnemy).
 --             Low tier / over the 24-mark cap: ONE hexagon with the stack digit. Reduced motion: marks appear instantly.
---   R07 Tithe RareFx.Kill(e, record, localSeat, reduced) -> coins arc to the HUD MP meter (NewDice\MpFlight, shared) for the
+--   R02 Tithe RareFx.Kill(e, record, localSeat, reduced) -> coins arc to the HUD MP meter (NewDice\MpFlight, shared) for the
 --             paying seat only; the label shows the server amount Tt.
 --   Merge     RareFx.Merge(id, cf, reduced, k)  emitter cue from StylesRares.Merge (no client merge signal exists yet).
 -- `e` is EnemyView's entry: { part, size, rig, kind, dead }. Hexagons are UI bars on one pooled BillboardGui per enemy

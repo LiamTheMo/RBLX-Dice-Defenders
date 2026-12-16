@@ -1,6 +1,7 @@
 --!strict
--- E14 Surge (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns the cycle, target choice and speed.
--- Source: _work_vfx\dice\E14\study.json + emitter_build.md. Zero meshes, zero beams: the lightning is the jagged FxTex_Bolt
+-- TEMPORARY profile for S04 Sanguine (Secret): a copy of the old E14 profile until this die gets its own VFX pass.
+-- S04 Surge (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns the cycle, target choice and speed.
+-- Source: _work_vfx\dice\S04\study.json + emitter_build.md. Zero meshes, zero beams: the lightning is the jagged FxTex_Bolt
 -- sprite (upright, flickered / tilted, two sizes = main bolt + fork) over a soft gold glow, streak sparks, flat RingDash /
 -- Shockwave rings and Ember motes. Overgrowth recipe: pale cream head over gold glow over amber body, unequal sizes /
 -- rot / speed, never a white stop (flash ramps start cream), no Star8 / Flare flashes (SoftGlow), no long fog.
@@ -8,7 +9,7 @@
 -- Epic cap: 5 layers, 6 emitters per beat. Dropped study layers (no schema-2 equivalent or cap pressure): every LIGHT,
 -- the strike SCREEN nudge, the Highlight outline, the cooldown BADGE fill (R15), the die-drop mesh, the beam chains (a
 -- beam needs from / to parts the wiring does not pass; the Bolt column carries the strike instead).
-local E14 = {}
+local S04 = {}
 
 local HI, MID, BASE, DEEP, SMOKE, DUST = "#FFF3B0", "#FFE066", "#F2A900", "#B8730A", "#9AA0A8", "#9AA0A8" -- sheet neutral grey smoke #9AA0A8
 local BOLTC = { HI, MID, BASE } -- bolt / head: cream -> gold -> amber
@@ -215,28 +216,28 @@ local function hit(sfx: string, k: number, streaks: number, smoke: number, boss:
 	return { dur_ms = 520, layers = layers }
 end
 
-E14.schema = 2
-E14.id = "E14"
-E14.name = "Psi Zap"
-E14.palette = { hot = HI, mid = MID, cool = BASE }
+S04.schema = 2
+S04.id = "S04"
+S04.name = "Sanguine"
+S04.palette = { hot = HI, mid = MID, cool = BASE }
 
 -- Server cycle (Dice.luau every 8, duration 6; Epics.luau SURGE_DELAY 0.4); DiceWiring reads these.
-E14.CYCLE_MS = 8000
-E14.TELEGRAPH_MS = 300
-E14.STRIKE_MS = 100
-E14.BUFF_MS = 6000
-E14.WARN_MS = 500
-E14.IDLE_MS = 1600 -- CYCLE - TELEGRAPH - STRIKE - BUFF (server wins over the sheet's 2000)
+S04.CYCLE_MS = 8000
+S04.TELEGRAPH_MS = 300
+S04.STRIKE_MS = 100
+S04.BUFF_MS = 6000
+S04.WARN_MS = 500
+S04.IDLE_MS = 1600 -- CYCLE - TELEGRAPH - STRIKE - BUFF (server wins over the sheet's 2000)
 
 -- Buff label from the server value (0.5 + 0.01 per class step from class 5).
-function E14.buffText(speed: number?): string?
+function S04.buffText(speed: number?): string?
 	if type(speed) ~= "number" or speed <= 0 then
 		return nil
 	end
 	return ("+%d%%"):format(math.floor(speed * 100 + 0.5))
 end
 
-E14.beats = {
+S04.beats = {
 	idle = {
 		dur_ms = 2400,
 		loop = true,
@@ -792,4 +793,4 @@ E14.beats = {
 	},
 }
 
-return E14
+return S04

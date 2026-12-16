@@ -10,10 +10,33 @@ local Formulas = require(Server.Rules.Formulas)
 local Dice = require(Server.Config.Dice)
 local Layout = require(Shared.Layout)
 local Bosses = require(Shared.Bosses)
+local Kits = require(Shared.BossKits)
+
+-- The mechanics below drive the Rift Warden (Portal) and Frost Matriarch (Hammer Lock) kits, retired from World 1's first two bosses (now the
+-- King Ant and Mage Orc kits): assign them back for this file and read their flat first-ability view from them.
+Kits.Assign[1].GoblinKing, Kits.Assign[1].CursedKing = "RiftWarden", "FrostMatriarch"
+local function flat(kitName)
+	local kit = Kits.Kits[kitName]
+	local _, abilityId = Kits.Pick(kitName, 0, 0)
+	local ability = Kits.Ability(kitName, abilityId)
+	local view = {
+		Id = abilityId,
+		First = kit.First,
+		Interval = kit.Interval,
+		CastAt = ability.CastAt,
+		ClipSeconds = ability.ClipSeconds,
+	}
+	for key, value in ability.Ops[1] do
+		view[key] = value
+	end
+	return view
+end
+local Ability = table.clone(Bosses.Ability)
+Ability.GoblinKing, Ability.CursedKing = flat("RiftWarden"), flat("FrostMatriarch")
 
 local DT = 0.05
-local FIRST = Bosses.Ability.GoblinKing.First -- every boss casts first this long after it spawns (asserted below)
-local AHEAD = 30 + Bosses.Ability.GoblinKing.PortalAhead -- boss parked at 30 in the summon tests
+local FIRST = Ability.GoblinKing.First -- every boss casts first this long after it spawns (asserted below)
+local AHEAD = 30 + Ability.GoblinKing.PortalAhead -- boss parked at 30 in the summon tests
 
 local function phases(events)
 	local list = {}
@@ -75,7 +98,7 @@ end
 
 test("timers: first cast delay, interval, windup lead and resume, per variant", function()
 	for _, id in Bosses.All do
-		local cfg = Bosses.Ability[id]
+		local cfg = Ability[id]
 		local st = BossAbilities.New(id, 100)
 		expectEq(st.castAt, 100 + cfg.First, "first cast " .. id)
 		expectEq(
@@ -97,18 +120,18 @@ test("timers: first cast delay, interval, windup lead and resume, per variant", 
 		expectEq(st.castAt, 100 + cfg.First + cfg.Interval, "next cast = cast + interval " .. id)
 		expect(not BossAbilities.Holding(st), "released after the clip " .. id)
 	end
-	expectEq(Bosses.Ability.GoblinKing.First, 3, "PortalSummon first")
-	expectEq(Bosses.Ability.GoblinKing.Interval, 14, "PortalSummon interval")
-	expectEq(Bosses.Ability.CursedKing.First, 3, "HammerLock first")
-	expectEq(Bosses.Ability.CursedKing.Interval, 16, "HammerLock interval")
-	expectEq(Bosses.Ability.CourtJester.First, 3, "DiceShuffle first")
-	expectEq(Bosses.Ability.CourtJester.Interval, 12, "DiceShuffle interval")
+	expectEq(Ability.GoblinKing.First, 3, "PortalSummon first")
+	expectEq(Ability.GoblinKing.Interval, 14, "PortalSummon interval")
+	expectEq(Ability.CursedKing.First, 3, "HammerLock first")
+	expectEq(Ability.CursedKing.Interval, 16, "HammerLock interval")
+	expectEq(Ability.CourtJester.First, 3, "BladeRush first")
+	expectEq(Ability.CourtJester.Interval, 12, "BladeRush interval")
 end)
 
 test("Match: the boss stands still from windup start to clip end, then walks on", function()
 	local state = newSolo()
 	local boss = add(state, "Boss", "GoblinKing", 0)
-	local cfg = Bosses.Ability.GoblinKing
+	local cfg = Ability.GoblinKing
 	local spawn = state.lastNow
 	run(state, cfg.First - cfg.CastAt - 0.2)
 	expect(boss.dist > 1, "walking before the windup")
@@ -216,7 +239,7 @@ local function summoned(state, boss)
 	return list
 end
 
-test("PortalSummon: the portal spawns continuously, one per half regular interval (Solo), every 3rd a Runner, ahead of the boss", function()
+test("PortalSummon: the portal spawns continuously, one per regular interval (Solo), every 3rd a Runner, ahead of the boss", function()
 	local state = newSolo()
 	local boss = add(state, "Boss", "GoblinKing", 0)
 	park(state, boss, 30)
@@ -225,7 +248,7 @@ test("PortalSummon: the portal spawns continuously, one per half regular interva
 	Match.TakeOut(state)
 	local records, times = {}, {}
 	local lastAt = 0
-	run(state, 9, function()
+	run(state, 14, function()
 		for _, r in Match.TakeOut(state).S do
 			table.insert(records, r)
 			table.insert(times, state.lastNow)
@@ -254,7 +277,7 @@ test("PortalSummon: the portal spawns continuously, one per half regular interva
 	expectEq(kinds.Grunt, 6, "6 grunts in the first 8")
 	expectEq(kinds.Runner, 2, "2 runners in the first 8")
 	expect(records[3].Kind == "Runner" and records[6].Kind == "Runner", "every 3rd is the fast one")
-	local gap = Formulas.SpawnInterval(state.wave) / 2
+	local gap = Formulas.SpawnInterval(state.wave)
 	expect(
 		math.abs(times[8] - FIRST - 7 * gap) <= DT + 1e-6,
 		"spaced by the regular spawn interval: " .. (times[8] - FIRST)
@@ -273,7 +296,7 @@ test("PortalSummon: the cast record carries Info (distance, lane); the summons k
 	expect(math.abs(cast.Target - AHEAD) < 0.01, "Target = the portal distance, ahead of the boss")
 	expectEq(cast.Info.Hits, 3, "3 hits to break")
 	expect(cast.Info.PortalId ~= nil, "portal id")
-	run(state, 10)
+	run(state, 14)
 	local mine = summoned(state, boss)
 	expect(#mine >= 8, "alive")
 	for _, e in mine do
@@ -379,18 +402,27 @@ test("PortalSummon: deterministic; each Duel lane summons on its own lane", func
 			expect(e.dist > (if e.seat == 1 then 19 else 39), "starts at its own boss: " .. e.seat .. " " .. e.dist)
 		end
 	end
-	expect(perLane[1] >= 8, "lane 1")
-	expect(perLane[2] >= 8, "lane 2")
+	expect(perLane[1] >= 4, "lane 1")
+	expect(perLane[2] >= 4, "lane 2")
 end)
 
 -- DiceShuffle ----------------------------------------------------------------------------------------------------------
+
+-- The DiceShuffle tests run on the retired OrcWarlord kit (World 1's third boss now runs CrimsonKnight, which has no shuffle).
+local function addOrcJester(state, ...)
+	local keep = Kits.Assign[1].CourtJester
+	Kits.Assign[1].CourtJester = "OrcWarlord"
+	local boss = add(state, "Boss", "CourtJester", ...)
+	Kits.Assign[1].CourtJester = keep
+	return boss
+end
 
 local function shuffleRun(dice: number)
 	local state = newSolo()
 	for cell = 1, dice do
 		place(state, cell, 1 + cell % 3, if cell % 2 == 0 then "C01" else "C02")
 	end
-	local boss = add(state, "Boss", "CourtJester", 0)
+	local boss = addOrcJester(state, 0)
 	park(state, boss, 30)
 	run(state, FIRST + DT)
 	return state, castRecord(Match.TakeOut(state))
@@ -443,7 +475,7 @@ test("DiceShuffle: only the own seat of the boss is touched (Duel)", function()
 		place(state, cell, 1)
 		place(state.partner, cell, 1)
 	end
-	local boss = add(state, "Boss", "CourtJester", 0, 2)
+	local boss = addOrcJester(state, 0, 2)
 	park(state, boss, 30)
 	run(state, FIRST + DT)
 	for cell = 1, 8 do
@@ -659,7 +691,7 @@ test("client: a missing clip module is skipped; the blend weight ramps in, holds
 end)
 
 test("World 2: Glacial Armor shield, Whiteout Dive jump, Whiteout Pillars marks and breaking", function()
-	local W2 = Bosses.Ability
+	local W2 = Ability
 	local state = newSolo()
 	local king = add(state, "Boss", "AvalancheKing", 0, 1, 1000)
 	run(state, W2.AvalancheKing.First + DT)

@@ -1,4 +1,4 @@
--- M02 Eclipse / S02 Doomsday ability effects (ND\reports\V5.md). Client-only garnish driven by the server's marker records
+-- XM02 Eclipse / XS02 Doomsday ability effects (ND\reports\V5.md). Client-only garnish driven by the server's marker records
 -- (F records with Id = 0, Damage = 0: Ec0/EcOn/EcOff, Dm/Ds), the Ecl flag on boosted shots and the State snapshot's
 -- boards. Damage, the +50%/+25% bonus and the Doomsday chunks are server-stamped; nothing here is read by gameplay.
 -- Data + pure curves: StylesMythicSecret. Everything is pooled (Fx parts/beams/emitters, own plate/gui/glow pools) and drawn
@@ -373,11 +373,11 @@ local function drawStatus(d, now: number, mayRing: boolean): boolean
 		if d.radial then
 			d.radial.att.Parent = workspace.Terrain
 			d.radial.att.WorldPosition = d.center + UP * (d.size / 2 + 1.6)
-			d.radial.skull.Visible = d.type == "S02"
+			d.radial.skull.Visible = d.type == "XS02"
 		end
 	end
 	local h = d.radial
-	if d.type == "M02" then
+	if d.type == "XM02" then
 		local t = if d.ecl then now - d.ecl.t0 else math.huge
 		local active = t >= 0 and t < ECL.telegraph + ECL.active + ECL.fade
 		if h then
@@ -386,7 +386,7 @@ local function drawStatus(d, now: number, mayRing: boolean): boolean
 		end
 		-- celestial rings: always on (capped), counter-orbiting tilted ellipses
 		local gave = false
-		if #d.rings == 0 and mayRing and not DiceWiring.Handles("M02", "pre") then -- the new pre draws the orbit
+		if #d.rings == 0 and mayRing and not DiceWiring.Handles("XM02", "pre") then -- the new pre draws the orbit
 			for i, diameter in ECL.rings do
 				local p = part("Fx_Ring", if i == 1 then C.eclGold else C.eclOrange)
 				if p == nil then
@@ -423,7 +423,7 @@ end
 
 local function drawEclipse(d, now: number, low: boolean, laneAlpha, laneInfo)
 	local ecl = d.ecl
-	if ecl == nil or DiceWiring.Handles("M02", "proc") then -- the new proc draws the dim, corona and pulses
+	if ecl == nil or DiceWiring.Handles("XM02", "proc") then -- the new proc draws the dim, corona and pulses
 		return
 	end
 	local t = now - ecl.t0
@@ -479,7 +479,7 @@ local function buildSigil(d, dm: number)
 		centre = centre,
 	}
 	s.radius = radius
-	local own = not DiceWiring.Handles("S02", "telegraph") -- the new telegraph draws the sigil; tint + countdown stay here
+	local own = not DiceWiring.Handles("XS02", "telegraph") -- the new telegraph draws the sigil; tint + countdown stay here
 	s.circle = if own then part("Fx_Ring", C.doomRed) else nil
 	local pieces = if own then S.sigilSpiral(radius * 0.94, radius * 0.56, SIGIL_TURN, d.cell * 0.7, 1.1, 0.12) else {}
 	for _, arc in pieces do
@@ -658,7 +658,7 @@ local function step(_dt: number): boolean
 		if d.onBoard and drawStatus(d, now, ringBudget > 0) then
 			ringBudget -= 1
 		end
-		if d.type == "M02" then
+		if d.type == "XM02" then
 			drawEclipse(d, now, low, laneAlpha, laneInfo)
 		else
 			tint = math.max(tint, drawDoom(d, now, reduced or low))
@@ -688,7 +688,7 @@ local function strike(d, record, now: number, enemies)
 	local _, _, reach = laneCentre(d.seat, d.arena) -- reach stays lane-wide; the ring is centred on the die
 	local centre = d.base + UP * 0.2
 	local s = { t0 = now, centre = centre, reach = reach, parts = {} }
-	local own = not DiceWiring.Handles("S02", "proc") -- the new strike draws the shock ring; the bar chunks stay here
+	local own = not DiceWiring.Handles("XS02", "proc") -- the new strike draws the shock ring; the bar chunks stay here
 	for j, color in if own then { C.doomRed, C.doomGold } else {} do
 		local p = part("Fx_Ring", color)
 		if p == nil or (j == 2 and Fx.Tier(reduced) == "Low") then
@@ -731,7 +731,7 @@ end
 -- A marker record (Id = 0, Damage = 0; no enemy). enemies = EnemyView's id -> entry table (bars for the chunk drain).
 function MythicSecretFx.Marker(record, reducedMotion: boolean, enemies)
 	local typ = record.Type
-	if (typ ~= "M02" and typ ~= "S02") or (record.Cell or 0) < 1 then
+	if (typ ~= "XM02" and typ ~= "XS02") or (record.Cell or 0) < 1 then
 		return
 	end
 	reduced = reducedMotion == true
@@ -811,7 +811,7 @@ function MythicSecretFx.Sync(snapshot, reducedMotion: boolean)
 		described[s] = true
 		for cell = 1, Layout.COLS * Layout.ROWS do
 			local entry = board and board[cell]
-			if entry and (entry.T == "M02" or entry.T == "S02") then
+			if entry and (entry.T == "XM02" or entry.T == "XS02") then
 				local k = s .. ":" .. cell
 				present[k] = true
 				local d = getDie(entry.T, cell, s, arena)

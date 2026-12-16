@@ -429,7 +429,10 @@ local function addDrops(tiles: { any }, rep: any)
 	if type(boss) == "table" and type(boss.Dice) == "table" and #boss.Dice > 0 then
 		local bc, brows = {}, {}
 		for _, id in boss.Dice do
-			table.insert(bc, { Kind = "Die", Id = id, Rarity = "Mythic", Text = `{pct(boss.StartPct)}%` })
+			table.insert(
+				bc,
+				{ Kind = "Die", Id = id, Rarity = (boss.Rarities or {})[id] or "Mythic", Text = `{pct(boss.StartPct)}%` }
+			)
 			table.insert(brows, { Kind = "Die", Id = id, Text = bossChanceText(boss, (boss.Bosses or {})[id]) })
 		end
 		-- Co-op: every player's own boss rolls on its own.

@@ -1,4 +1,5 @@
 --!strict
+-- TEMPORARY profile for S01 Abductor: a copy of the old S01 profile until this die gets its own VFX pass.
 -- S01 Wyvern (Secret), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (wyrmfire every 12 s,
 -- burn 6 s at 0.4 %/s, pierce count, damage); nothing here gates a reward or damage. Source: spec S01-wyvern.md +
 -- _work_vfx\dice\S01\study.json, emitter_build.md, fix_2.md. Zero meshes. Flames use the die's own uploaded textures
@@ -26,7 +27,7 @@ local STARC = { CREAM, GOLD, RED } -- star / core flashes: cream hot centre
 
 S01.schema = 2
 S01.id = "S01"
-S01.name = "Dawn Form"
+S01.name = "Abductor"
 S01.palette = { hot = CREAM, mid = RED, cool = DARK }
 S01.FLIGHT_S = 0.30 -- chosen default flight; the server Flight stamp wins
 S01.PIERCE_STEP_MS = 80

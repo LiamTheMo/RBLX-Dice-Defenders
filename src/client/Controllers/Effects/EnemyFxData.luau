@@ -58,8 +58,32 @@ return table.freeze({
 		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 5, Life = 1.2, Rise = 1.8, Size = 0.4 },
 		Shadow = { Diameter = 4.3, Transparency = 0.65 },
 	},
-	W1B1 = { -- Rift Warden
-		Motes = { Color = VIOLET, Color2 = CYAN, Rate = 10, Life = 1.6, Rise = 2.5, Size = 0.6, Spread = 0.8 },
-		Shadow = { Diameter = 6.8, Transparency = 0.6 },
+	W1B1 = { -- King Ant: blood-red motes (the eyes are painted into the texture)
+		Motes = {
+			Color = Color3.fromRGB(220, 40, 50),
+			Color2 = VIOLET,
+			Rate = 8,
+			Life = 1.4,
+			Rise = 2.2,
+			Size = 0.5,
+			Spread = 0.9,
+		},
+		Shadow = { Diameter = 6.4, Transparency = 0.6 },
+	},
+	W1B2 = { -- Mage Orc: cyan rune sparks and violet motes (the runes and eyes are painted into the texture)
+		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 9, Life = 1.5, Rise = 2.3, Size = 0.5, Spread = 0.9 },
+		Shadow = { Diameter = 6.6, Transparency = 0.6 },
+	},
+	W1B3 = { -- Crimson Knight: blood-red motes (the eyes are painted into the texture)
+		Motes = {
+			Color = Color3.fromRGB(190, 30, 50),
+			Color2 = CYAN,
+			Rate = 8,
+			Life = 1.4,
+			Rise = 2.2,
+			Size = 0.55,
+			Spread = 0.8,
+		},
+		Shadow = { Diameter = 6.2, Transparency = 0.6 },
 	},
 }) :: { [string]: Fx }

@@ -526,7 +526,7 @@ local function render(snapshot)
 	LockFx.Sync("ally", theirs, function(cell)
 		return Layout.CellPosition(cell, 3 - seat, arenaKey)
 	end)
-	LegendaryFx.Sync(board, seat, arenaKey, if playing then snapshot.Wave else nil, true) -- L07..L11 floating accents + merge cues
+	LegendaryFx.Sync(board, seat, arenaKey, if playing then snapshot.Wave else nil, true) -- XL07..XL11 floating accents + merge cues
 	LegendaryFx.Sync(ally, 3 - seat, arenaKey, nil, false)
 	local fx = playing and SettingsLogic.get("projectileEffects") -- unified dice holds: accents, auras, links, timers
 	DiceWiring.Board(seat, if fx then board else nil, { arena = arenaKey, wave = snapshot.Wave, own = true })

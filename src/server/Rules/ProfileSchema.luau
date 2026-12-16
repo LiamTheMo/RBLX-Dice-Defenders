@@ -8,6 +8,7 @@ local Dice = require(script.Parent.Parent.Config.Dice)
 local GiftConfig = require(script.Parent.Parent.Config.Gifts)
 local PassConfig = require(script.Parent.Parent.Config.Passes)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
+local LegacyDice = require(script.Parent.Parent.Config.LegacyDice)
 local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
 local Stages = require(script.Parent.Parent.Config.Stages)
@@ -22,12 +23,13 @@ local DieMastery = require(game:GetService("ReplicatedStorage").Shared.DieMaster
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Deck = require(script.Parent.Deck)
 local Evolution = require(script.Parent.Evolution)
+local Refund = require(script.Parent.Refund)
 local Teams = require(script.Parent.Teams)
 local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 21
+ProfileSchema.VERSION = 22
 
 local DEFAULT_WEAPON = "" -- the Inventory.Weapons entry marked Default: always owned, equipped on a new or migrated profile
 for id, weapon in Inventory.Weapons do
@@ -489,6 +491,80 @@ local function cleanRefund(stored: any)
 	}
 end
 
+-- v21 -> v22 (docs/DICE_ROSTER_V3.md): the 43-die roster becomes the 63-die one. Old ids overlap the new ones (old R06 is now R01),
+-- so this reads a snapshot of the old tables and rebuilds them: the 28 carried dice (LegacyDice.Carried) keep their whole entry
+-- (Level, Copies, Trait, StoredTrait, Evo clamped to the new MaxStage, Mas), mastery, deck and team slots under the new id; the 15
+-- retired ones are paid back through Refund.AddRetired and dropped. Runs once (version gated); ids unknown to the old roster vanish.
+MIGRATIONS[21] = function(data)
+	local carried = LegacyDice.Carried
+	local oldDice = if type(data.Dice) == "table" then data.Dice else {}
+	local oldMastery = if type(data.Mastery) == "table" then data.Mastery else {}
+	local retired, dice, mastery = {}, {}, {}
+	for oldId, entry in oldDice do
+		if type(oldId) == "string" and type(entry) == "table" then
+			local newId = carried[oldId]
+			if newId then
+				local moved = table.clone(entry)
+				if Validate.IsInt(moved.Evo, 1, 2) then
+					moved.Evo = math.min(moved.Evo, Evolution.MaxStage(newId))
+					if moved.Evo < 1 then
+						moved.Evo = nil
+					end
+				end
+				dice[newId] = moved
+			elseif LegacyDice.Rarity[oldId] then
+				retired[oldId] = entry
+			end
+		end
+	end
+	for oldId, entry in oldMastery do
+		local newId = if type(oldId) == "string" then carried[oldId] else nil
+		if newId and type(entry) == "table" then
+			mastery[newId] = entry
+		end
+	end
+	-- A well-formed array of strings: old ids map (retired ones drop out); anything else stays for Deck.Check to reject.
+	local function remap(list: any): any
+		if type(list) ~= "table" then
+			return list
+		end
+		local n = 0
+		for _ in list do
+			n += 1
+		end
+		if n ~= #list then
+			return list
+		end
+		local out = {}
+		for _, id in list do
+			if type(id) ~= "string" then
+				return list
+			end
+			local newId = carried[id]
+			if newId then
+				table.insert(out, newId)
+			elseif not LegacyDice.Rarity[id] then
+				table.insert(out, id)
+			end
+		end
+		return out
+	end
+	data.Deck = remap(data.Deck)
+	if type(data.Teams) == "table" then
+		local teams = {}
+		for slot, ids in data.Teams do
+			local mapped = remap(ids)
+			if type(mapped) == "table" and #mapped > 0 then
+				teams[slot] = mapped
+			end
+		end
+		data.Teams = teams
+	end
+	data.Dice, data.Mastery = dice, mastery
+	data.Refund = Refund.AddRetired(cleanRefund(data.Refund), retired)
+	return data
+end
+
 -- Keeps only `true` flags for the `list` entries that pass `accept` (default: all).
 -- Walks the config list, not the stored table, so an oversized stored table costs nothing.
 local function cleanFlags(stored: any, list, accept: ((any) -> boolean)?)
@@ -725,6 +801,24 @@ end
 
 -- Returns (profile) or (nil, problem). Problems: "Corrupt", "NewerVersion". A nil
 -- A nil `stored` starts onboarding. Never mutates `stored`.
+-- The raw migration chain up to (not past) `version`, unsanitised: lets specs read the old-roster id space of the steps before
+-- v22. nil for a bad shape or a version that is not older than the target.
+function ProfileSchema.MigrateTo(stored: any, version: number)
+	if type(stored) ~= "table" or not Validate.IsInt(stored.Version, 1, version) then
+		return nil
+	end
+	local data = deepCopy(stored)
+	while data.Version < version do
+		local step = MIGRATIONS[data.Version]
+		if step == nil then
+			return nil
+		end
+		data = step(data)
+		data.Version += 1
+	end
+	return data
+end
+
 function ProfileSchema.Migrate(stored: any)
 	if stored == nil then
 		return newProfile()

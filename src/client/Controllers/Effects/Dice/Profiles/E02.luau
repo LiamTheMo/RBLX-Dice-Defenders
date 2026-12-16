@@ -1,21 +1,24 @@
 --!strict
--- E02 Mirror (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns every number (the copied pips, the merge
--- and the damage are the server's; nothing here gates a reward). Source: _work_vfx\dice\E02\study.json + emitter_build.md.
--- Zero meshes: glass glints are Sparkle4 emitters, the mirror pane on a merge is one flat Chip emitter, rings are Shockwave /
--- RingThin / RingThick emitters or ground decals, glows are SoftGlow over a dark teal under-layer (bright-ground read).
--- Palette: pale teal #7FFFF0 (never white) -> #00FFE6 -> #008C7A. Epic: <= 5 layers and <= 6 emitters per beat, Low keeps
--- <= 2 non-flash layers, flight emitters locked_to_part. Copy beam needs ctx.from / ctx.to (the marker already passes them).
+-- TEMPORARY profile for E02 Effigy: a copy of the old E14 profile until this die gets its own VFX pass.
+-- E02 Surge (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns the cycle, target choice and speed.
+-- Source: _work_vfx\dice\E02\study.json + emitter_build.md. Zero meshes, zero beams: the lightning is the jagged FxTex_Bolt
+-- sprite (upright, flickered / tilted, two sizes = main bolt + fork) over a soft gold glow, streak sparks, flat RingDash /
+-- Shockwave rings and Ember motes. Overgrowth recipe: pale cream head over gold glow over amber body, unequal sizes /
+-- rot / speed, never a white stop (flash ramps start cream), no Star8 / Flare flashes (SoftGlow), no long fog.
+-- Palette (study): bolt #FFE066, ring / flash #FFF3B0, body / strike ring #F2A900, DEEP is a shade of the amber.
+-- Epic cap: 5 layers, 6 emitters per beat. Dropped study layers (no schema-2 equivalent or cap pressure): every LIGHT,
+-- the strike SCREEN nudge, the Highlight outline, the cooldown BADGE fill (R15), the die-drop mesh, the beam chains (a
+-- beam needs from / to parts the wiring does not pass; the Bolt column carries the strike instead).
 local E02 = {}
 
-local HI, TEAL, DEEP = "#EFFFFF", "#00FFE6", "#008C7A" -- sheet palette only
-local RAMP = { HI, TEAL, DEEP }
-local GLOWC = { TEAL, TEAL, DEEP }
-local FLATC = { TEAL, TEAL, DEEP }
-
-E02.schema = 2
-E02.id = "E02"
-E02.name = "Shade Twin"
-E02.palette = { hot = HI, mid = TEAL, cool = DEEP }
+local HI, MID, BASE, DEEP, SMOKE, DUST = "#FFF3B0", "#FFE066", "#F2A900", "#B8730A", "#9AA0A8", "#9AA0A8" -- sheet neutral grey smoke #9AA0A8
+local BOLTC = { HI, MID, BASE } -- bolt / head: cream -> gold -> amber
+local GLOWC = { MID, BASE, BASE }
+local RINGC = { HI, MID, BASE }
+local EMB = { MID, MID, BASE } -- sparks, motes
+local WARNC = { BASE, DEEP, DEEP }
+local DUSTY = { SMOKE, DUST, DUST }
+local FLASHC = { HI, MID }
 
 local function em(
 	id: string,
@@ -49,351 +52,742 @@ local function em(
 	return l
 end
 
--- Flat decal on the ground (merge / summon shockwave).
-local function dc(
+-- One jagged lightning sprite, upright (turns with the camera only about the world up axis), tilted by `rot`.
+local function bolt(
 	id: string,
 	tier: string,
 	at: number,
 	dur: number,
 	size: number,
-	colors: { string }
-): { [string]: any }
-	return {
-		id = id,
-		role = "RING",
-		kind = "decal",
-		tier = tier,
-		texture = "FxTex_Shockwave",
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "outCubic", alpha = "linearOut" },
-		colors = colors,
-		size_studs = { size, 1, size },
-		count = 0,
-		anchor = "ground",
-	}
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
--- Soft bloom, starts small so it grows (alpha never starts at 0).
-local function glow(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	count: number,
+	o: { [string]: any }
+)
 	local t: { [string]: any } = {
-		count = 1,
+		count = count,
 		lifetime = dur / 1000,
-		size_start = 0.4 * s,
-		alpha_keys = SOFT(0.4, 0.6, 1),
+		speed = 0.01,
+		spread = 0,
+		orient = "FacingCameraWorldUp",
+		rot = { -14, 14 },
+		size_keys = { { 0, 0.7 * size }, { 0.3, size }, { 1, 0.9 * size } },
+		alpha_keys = { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } },
+		neon = true,
 	}
-	for k, v in o or {} do
+	for k, v in o do
 		t[k] = v
 	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, GLOWC, "outCubic", "linearOut", t)
+	local tex = t.tex or "Bolt"
+	t.tex = nil
+	return em(id, "CORE", tex, tier, at, dur, size, BOLTC, "outCubic", "linearOut", t)
 end
 
--- Flash: SoftGlow tinted to the die colour, alpha capped near 0.7 (no white blob).
-local function flash(id: string, at: number, dur: number, s: number, tex: string?)
-	return em(id, "FLASH", tex or "SoftGlow", "low", at, dur, s, { HI, TEAL }, "easeOut", "decay", {
-		count = 1,
-		lifetime = 0.1,
-		size_start = 0.6 * s,
-		att_offset = { 0, 1, 0 }, -- fix13c: same centre as the ring
-		alpha_keys = SOFT(0.0, 0.4, 1),
-	})
-end
-
--- Camera-facing ring that lies around the die / enemy (lifted off the floor plate).
-local function ring(id: string, tex: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
+-- A flat spinning RingDash lying just above the top face (E11 recipe: flat carrier, rot not 0 / 90).
+local function ring(id: string, tier: string, at: number, dur: number, size: number, o: { [string]: any })
 	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.4 * s,
-		att_offset = { 0, 1, 0 },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+		flat = true,
+		att_offset = { 0, 0.4, 0 },
+		rot = { 20, 22 },
+		alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+		neon = true,
 	}
-	for k, v in o or {} do
+	for k, v in o do
 		t[k] = v
 	end
-	local sc = t.sizeC or "outCubic"
-	t.sizeC = nil
-	return em(id, "RING", tex, tier, at, dur, s, RAMP, sc, "linearOut", t)
+	return em(id, "RING", "RingDash", tier, at, dur, size, RINGC, "snap", "linearOut", t)
 end
 
--- Glass glints: round HardGlow dots (the sheet forbids star sparks and shards anywhere).
-local function glints(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		lifetime = 0.4,
-		size_start = 0.25 * s,
-		squash = 0,
-		alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "HardGlow", tier, at, dur, 0.5 * s, RAMP, "outCubic", "linearOut", t)
-end
-
--- Hit beat. p = { dur, flash, ring, ringMs, faint, faintMs, shards }; normal has flecks, heavy / boss a second RingThick.
--- Sizes are peaks in studs: boss > heavy > normal clearly. Rings end well inside the frame (<= 50%).
-local function hit(sfx: string, p: { number }, ring2: number): { [string]: any }
+-- Hit beat; k grows bolt / glow / ring with the enemy (normal 1, heavy 1.4, boss 1.9). Boss swaps the glow for a
+-- tall bolt column (6-emitter cap): the flash carries two puffs instead.
+local function hit(sfx: string, k: number, streaks: number, smoke: number, boss: boolean)
+	local s = k ^ 0.85
 	local layers = {
-		flash("hit_flash" .. sfx, 0, 150, p[2] * 3.4), -- fix13c: round bright flash (the held opaque diamond read as a bare gem)
-		dc("hit_ring" .. sfx, "low", 80, p[4] + 120, p[3] * 2.2, { TEAL, TEAL, DEEP }), -- fix13d: ground decal (the camera-facing emitter ring never showed)
-		glow("hit_faint" .. sfx, "full", 200, p[6], p[5], { alpha_keys = SOFT(0.7, 0.8, 1) }),
-	}
-	table.insert(
-		layers,
-		glints(
-			"hit_flecks" .. sfx,
+		em(
+			"hit_flash" .. sfx,
+			"FLASH",
+			"SoftGlow",
+			"low",
+			0,
+			110,
+			1.9 * s * (if boss then 0.56 elseif k > 1 then 0.6 else 0.55),
+			FLASHC,
+			"easeOut",
+			"decay",
+			{
+				count = 1,
+				lifetime = if boss then 0.2 else 0.12,
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}
+		),
+		bolt("hit_bolt" .. sfx, "low", 0, 220, 2.0 * s, 1, {
+			tex = "Star8", -- sheet: 8-point starburst core (not the jagged bolt)
+			orient = "FacingCamera",
+			squash = 0, -- r13: round starburst, not an hourglass
+			rot = { 10, 70 },
+			size_keys = { { 0, 1.4 * s }, { 0.4, 2.4 * s }, { 1, 1.9 * s } }, -- fix13c: round and big at t0
+			colors = { MID, MID, BASE }, -- fix13c: #FFE066 star (was cream)
+		}),
+		em(
+			"hit_streaks" .. sfx,
+			"SPARKS",
+			"Streak",
+			"low",
+			25, -- fix13c: not at t0 (the pile of parallel streaks read as a squashed hourglass)
+			305,
+			3 * s * (if k > 1 then 0.7 else 0.65),
+			EMB,
+			"linearOut",
+			"linearOut",
+			{
+				count = streaks,
+				lifetime = 0.3,
+				alpha_keys = { { 0, 0.25 }, { 0.5, 0.45 }, { 1, 1 } },
+				speed_range = { 6, 15 },
+				spread = 180,
+				squash = -0.5, -- fix13b: fatter streaks
+				orient = "VelocityParallel",
+				neon = true,
+			}
+		),
+		em(
+			"hit_ring" .. sfx,
+			"RING",
+			"Shockwave",
 			"full",
 			0,
-			300,
-			0.7,
-			{ count = 4, lifetime = 0.5, speed_range = { 2, 5 }, spread = 180, drag = 4, att_offset = { 0, 1, 0 } }
-		)
-	)
-	if ring2 ~= 0 then
+			260,
+			if boss then 4.5 else 3.0 * s, -- fix13b: 2.0 -> 3.0 ring reads around the burst
+			RINGC,
+			"outCubic",
+			"linearOut",
+			{
+				count = 1,
+				lifetime = 0.25,
+				flat = true,
+				att_offset = { 0, 0.6, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } },
+				neon = true,
+			}
+		),
+	}
+	if boss then
 		table.insert(
 			layers,
-			ring("hit_ring2" .. sfx, "Shockwave", "full", 180, p[4] + 40, ring2, { att_offset = { 0, 1.2, 0 } })
+			bolt("hit_column" .. sfx, "full", 0, 200, 4.8, 1, {
+				att_offset = { 0, 2.2, 0 },
+				rot = { -6, 6 },
+			})
+		)
+		-- boss: a second, later ring (sheet ring B 1.0 -> 3.6 at +120 ms); the grey dust is dropped for the 6-emitter cap
+		table.insert(
+			layers,
+			em("hit_ring_b" .. sfx, "RING", "Shockwave", "full", 120, 260, 3.6, RINGC, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				flat = true,
+				att_offset = { 0, 0.5, 0 },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
+				neon = true,
+			})
+		)
+	else
+		table.insert(
+			layers,
+			em("hit_glow" .. sfx, "FLASH", "SoftGlow", "full", 40, 280, 4.6 * s, GLOWC, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
+			})
 		)
 	end
-	if sfx == "_boss" then -- boss: a 60 ms pale flare (sheet: camera flare)
-		table.insert(layers, flash("hit_flare_boss", 0, 60, 1.5))
+	if smoke > 0 then -- short puffs only: lifetime <= 0.3, end size <= 1.0
+		table.insert(
+			layers,
+			em("hit_dust" .. sfx, "SMOKE-DUST", "Smoke2", "full", 20, 320, 1.0, DUSTY, "outCubic", "linearOut", {
+				count = smoke,
+				lifetime = 0.3,
+				speed_range = { 1, 3 },
+				spread = 180,
+				neon = false,
+			})
+		)
 	end
-	return { dur_ms = p[1], layers = layers }
+	return { dur_ms = 520, layers = layers }
+end
+
+E02.schema = 2
+E02.id = "E02"
+E02.name = "Effigy"
+E02.palette = { hot = HI, mid = MID, cool = BASE }
+
+-- Server cycle (Dice.luau every 8, duration 6; Epics.luau SURGE_DELAY 0.4); DiceWiring reads these.
+E02.CYCLE_MS = 8000
+E02.TELEGRAPH_MS = 300
+E02.STRIKE_MS = 100
+E02.BUFF_MS = 6000
+E02.WARN_MS = 500
+E02.IDLE_MS = 1600 -- CYCLE - TELEGRAPH - STRIKE - BUFF (server wins over the sheet's 2000)
+
+-- Buff label from the server value (0.5 + 0.01 per class step from class 5).
+function E02.buffText(speed: number?): string?
+	if type(speed) ~= "number" or speed <= 0 then
+		return nil
+	end
+	return ("+%d%%"):format(math.floor(speed * 100 + 0.5))
 end
 
 E02.beats = {
-	-- Idle: soft rim glow over the die, a slow glass glint, a few teal motes (point light dropped).
 	idle = {
-		dur_ms = 4000,
+		dur_ms = 2400,
 		loop = true,
 		layers = {
-			em("rim_glow", "GLOW", "SoftGlow", "low", 0, 4000, 2.6, GLOWC, "easeInOut", "pulse", {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 3.2, GLOWC, "easeOut", "snap", {
+				count = 1,
 				rate = 1.5,
 				lifetime = 2,
-				size_start = 1.6,
-				alpha_keys = SOFT(0.75, 0.55, 0.75),
+				size_start = 2,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.7 }, { 0.4, 0.45 }, { 1, 1 } },
+				neon = true,
 			}),
-			glints("glint_sweep", "low", 0, 4000, 1.4, {
-				rate = 1,
-				lifetime = 1.2,
-				att_offset = { 0.8, 1.1, 0.8 },
-			}),
-			em("motes", "SPARKS", "HardGlow", "full", 0, 4000, 0.3, RAMP, "linearOut", "linearOut", {
+			em(
+				"idle_sparkles",
+				"SPARKS",
+				"Sparkle4",
+				"full",
+				0,
+				2400,
+				0.9,
+				{ HI, MID, BASE },
+				"linearOut",
+				"linearOut",
+				{
+					count = 1,
+					rate = 2,
+					lifetime = 1.5,
+					att_offset = { 0, 1, 0 },
+					speed_range = { 0.3, 1 },
+					spread = 180,
+					rot = { 10, 70 },
+					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			-- three orbiter balls at 120 degree spacing (sheet), radius 1.6
+			em("idle_orbit", "CORE", "HardGlow", "full", 0, 2400, 0.9, EMB, "linearOut", "linearOut", {
+				count = 1,
 				rate = 1.5,
 				lifetime = 2,
-				speed = { 0.4, 1 },
+				speed_range = { 0.2, 0.5 },
 				spread = 30,
-				emit_dir = "Top",
+				att_offset = { 0, 1, 1.6 },
+				squash = 0,
+				alpha_keys = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_orbit2", "CORE", "HardGlow", "full", 0, 2400, 0.9, EMB, "linearOut", "linearOut", {
+				count = 1,
+				rate = 1.5,
+				lifetime = 2,
+				speed_range = { 0.2, 0.5 },
+				spread = 30,
+				att_offset = { 1.4, 1, -0.8 },
+				squash = 0,
+				alpha_keys = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_orbit3", "CORE", "HardGlow", "full", 0, 2400, 0.9, EMB, "linearOut", "linearOut", {
+				count = 1,
+				rate = 1.5,
+				lifetime = 2,
+				speed_range = { 0.2, 0.5 },
+				spread = 30,
+				att_offset = { -1.4, 1, -0.8 },
+				squash = 0,
+				alpha_keys = { { 0, 0.25 }, { 0.6, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("idle_orbit_tail", "TRAIL", "Streak", "full", 0, 2400, 1.1, BOLTC, "linearOut", "linearOut", {
+				count = 1,
+				rate = 2,
+				lifetime = 1.5,
+				att_offset = { 0, 1, 0 },
+				speed_range = { 1, 2.5 },
+				spread = 180,
+				squash = -0.8,
+				orient = "VelocityParallel",
+				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
-	-- Fire (100): teal motes close in on the die, then a small flash and halo at the launch.
 	fire = {
-		dur_ms = 100,
+		dur_ms = 300,
 		layers = {
-			em("gather", "SPARKS", "HardGlow", "full", 0, 100, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.1,
-				speed = 6,
+			em("fire_halo", "GLOW", "SoftGlow", "low", 0, 200, 1.8, GLOWC, "outCubic", "linearOut", {
+				count = 2,
+				lifetime = 0.2,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fire_converge", "RING", "RingThin", "full", 0, 250, 2.6, RINGC, "linearOut", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				att_offset = { 0, 1, 0 },
+				orient = "VelocityPerpendicular",
+				speed = 0.01,
+				spread = 0,
+				size_keys = { { 0, 2.6 }, { 1, 0.7 } },
+				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fire_inflow", "SPARKS", "HardGlow", "low", 0, 220, 0.7, EMB, "linearOut", "linearOut", {
+				count = 5,
+				lifetime = 0.2,
+				speed_range = { 5, 9 },
+				att_offset = { 0, 1, 0 },
 				shape = "Disc",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
+				squash = 0,
+				neon = true,
 			}),
-			flash("fire_flash", 30, 70, 1.8),
-			glow("halo", "low", 30, 70, 2.6, { lifetime = 0.1 }),
+			bolt("fire_arc", "full", 140, 130, 1.45, 1, { att_offset = { 0, 1.8, 0 } }),
+			em("fire_flash", "FLASH", "SoftGlow", "full", 150, 50, 1.5, FLASHC, "backOut", "decay", {
+				count = 1,
+				lifetime = 0.08,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
-	-- Flight (100 -> 500): bright orb head, soft halo, tapered streak and trail, all riding the projectile.
 	flight = {
-		dur_ms = 500,
+		-- every rate emitter rides the head (locked_to_part); live ~31
+		dur_ms = 300,
 		layers = {
-			em(
-				"orb",
-				"CORE",
-				"E02_MirrorDiamond2",
-				"low",
-				0,
-				500,
-				0.9, -- fix13e: gem reads as the orb core inside the cyan halo
-				{ "#E8FFFF", TEAL, TEAL },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 12,
-					lifetime = 0.24,
-					locked_to_part = true,
-					squash = 0,
-					alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
-					neon = false,
-				}
-			),
-			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 3.0, GLOWC, "linearOut", "linear", {
-				neon = true, -- fix13c: orb halo behind the gem
-				count = 1,
-				rate = 8,
-				lifetime = 0.44,
-				size_start = 3.0,
+			bolt("flight_bolt", "low", 0, 300, 4.2, 1, {
+				tex = "E14_Bolt3", -- gpt2: straightened sprite, tip right, rot 0
+				role = "SPARKS",
+				colors = { MID, BASE, BASE }, -- orange edge so the bolt reads bold
+				alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 0.5 } }, -- big bolt rides SPARKS: Layers.travelScale pins non-spark sizes to ~1.2
+				rate = 14,
+				lifetime = 0.26,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.35 }, { 0.6, 0.5 }, { 1, 1 } }, -- fix13e: halo now shows -- fix13b: bolder cyan halo -- fix12: stronger cyan halo behind the gem
+				rot = { 90, 90 }, -- fix12: UNVERIFIED lay the zigzag along the flight line, tip forward
+				orient = "VelocityParallel",
+				aim = true,
 			}),
-			-- Core of the tail: hot thin Back-only line right behind the orb (id kept for the study id list).
-			em("streak", "SPARKS", "HardGlow", "full", 0, 500, 0.45, RAMP, "linearOut", "linearOut", {
+			em("flight_core", "CORE", "HardGlow", "full", 0, 300, 1.2, { HI, MID, BASE }, "snap", "linearOut", {
+				count = 1,
+				rate = 16,
+				lifetime = 0.3,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_trail", "SPARKS", "CometTail", "low", 0, 300, 1.9, { BASE, DEEP, DEEP }, "snap", "linearOut", {
 				count = 1,
 				rate = 40,
 				lifetime = 0.5,
-				speed = { 0.5, 1.5 },
-				spread = 2,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				emit_dir = "Back",
-				aim = true,
-				locked_to_part = false,
-			}),
-			-- One continuous comet tail: Back-only, unlocked, dense and short-lived so it touches the orb (no forward lobe).
-			em("trail", "SPARKS", "CometTail", "low", 0, 500, 1.8, { TEAL, TEAL, DEEP }, "linearOut", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.75,
-				att_offset = { 0, 0, 2.34 }, -- one-sided tail texture: head end sits on the orb
-				speed = { 0.1, 0.5 },
-				spread = 1,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				aim = true,
+				att_offset = { 0, 0, 2.11 }, -- fix8: +z is behind the head; 0.95 left a gap to the bolt
 				emit_dir = "Front",
-				locked_to_part = false,
-				alpha_keys = { { 0, 0.3 }, { 1, 0.8 } },
-			}),
-			glints("flight_glints", "full", 0, 500, 0.8, {
-				count = 1,
-				rate = 4,
-				lifetime = 1.0,
-				speed = { 0, 0.3 },
-				spread = 30,
-				emit_dir = "Back",
-				squash = -0.95,
+				speed_range = { 0.3, 1 },
+				spread = 3,
+				squash = -0.35,
 				orient = "VelocityParallel",
 				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_shed", "SPARKS", "Ember", "full", 0, 300, 0.7, EMB, "linearOut", "linearOut", {
+				count = 1,
+				rate = 16,
+				lifetime = 0.8,
 				locked_to_part = true,
+				emit_dir = "Back",
+				speed_range = { 2, 5 },
+				spread = 40,
+				neon = true,
+			}),
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
+				count = 1,
+				rate = 8,
+				lifetime = 0.5,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
 			}),
 		},
 	},
-	-- Hit: three soft stages (flash 0, ring +100, faint glow +300) plus glass flecks / shards. Highlight and light dropped.
 	hit = {
-		normal = hit("", { 600, 1.6, 2.8, 200, 3.0, 300 }, 2.8), -- fix13f: lifted hit-point ring
-		heavy = hit("_heavy", { 600, 2.4, 3.9, 200, 3.3, 300 }, 3.3),
-		boss = hit("_boss", { 700, 3.2, 4.8, 200, 4.5, 400 }, 4.5),
+		normal = hit("", 1, 6, 0, false),
+		heavy = hit("_heavy", 1.4, 8, 2, false),
+		boss = hit("_boss", 1.9, 11, 0, true),
 	},
-	-- Ability 1 = the server CopiedCell copy: shell on the die, rim ring, link beam source -> die, rising glints.
+	-- ability[1] = the strike on the target die (DiceWiring plays "proc"); ability[2] = its telegraph (wiring "pre", needs
+	-- abilityIndex = 2); ability[3] = the last-500-ms warn pulse (wiring "warn", abilityIndex = 3).
 	ability = {
 		{
-			name = "copy",
-			dur_ms = 800,
+			name = "strike",
+			dur_ms = 400,
 			layers = {
-				glow("shell", "low", 40, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-				ring("rim", "RingThin", "full", 80, 350, 5.4, {
-					att_offset = { 0, 0.9, 0 },
-					size_start = 5.4,
-					size_keys = { { 0, 5.4 }, { 1, 3.6 } }, -- sheet: the rim ring CLOSES IN 5.4 -> 3.6
-					sizeC = "easeIn",
+				bolt("strike_bolt", "low", 0, 160, 8.5, 1, { att_offset = { 0, 4.4, 0 }, rot = { -6, 6 } }),
+				em("strike_flash", "FLASH", "SoftGlow", "full", 0, 70, 2.0, FLASHC, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.1,
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+					neon = true,
 				}),
-				{
-					id = "beam",
-					role = "TRAIL",
-					kind = "beam",
-					tier = "low",
-					start_ms = 0,
-					dur_ms = 300,
-					curves = { size = "linearOut", alpha = "snap" },
-					colors = { TEAL },
-					size_studs = { 0.4, 0.05, 0.05 }, -- glow beam 0.4 -> 0.05
-					count = 0,
-				},
-				{
-					id = "beam_core",
-					role = "TRAIL",
-					kind = "beam",
-					tier = "full",
-					start_ms = 0,
-					dur_ms = 300,
-					curves = { size = "linearOut", alpha = "snap" },
-					colors = { HI },
-					size_studs = { 0.14, 0.02, 0.02 }, -- white-ish core beam 0.14 -> 0.02
-					count = 0,
-				},
-				glints("copy_motes", "full", 150, 650, 0.9, {
-					count = 3,
-					lifetime = 0.8,
-					speed = { 1, 3 },
-					spread = 40,
-					accel = { 0, 1.5, 0 },
+				em("strike_glow", "FLASH", "SoftGlow", "full", 30, 300, 5, GLOWC, "easeOut", "linearOut", {
+					count = 1,
+					lifetime = 0.3,
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
+				em(
+					"strike_ring",
+					"RING",
+					"Shockwave",
+					"full",
+					60,
+					260,
+					3.1,
+					{ MID, BASE, BASE },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.25,
+						att_offset = { 0, 0.6, 0 },
+						alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("strike_sparks", "SPARKS", "Ember", "low", 0, 330, 0.8, EMB, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.5,
+					speed_range = { 5, 13 },
+					spread = 180,
+					att_offset = { 0, 0.8, 0 },
+					neon = true,
+				}),
+			},
+		},
+		{
+			name = "telegraph",
+			dur_ms = 300,
+			layers = {
+				em("tele_glow", "GLOW", "SoftGlow", "low", 0, 300, 3.4, { HI, MID, BASE }, "outCubic", "linearOut", {
+					rate = 5,
+					lifetime = 0.4,
+					size_start = 1.2,
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("tele_ring", "RING", "RingThin", "full", 0, 300, 4.6, RINGC, "outCubic", "linearOut", {
+					rate = 5,
+					lifetime = 0.45,
+					att_offset = { 0, 1, 0 },
+					orient = "VelocityPerpendicular",
+					speed = 0.01,
+					spread = 0,
+					size_keys = { { 0, 1 }, { 1, 4.6 } },
+					alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+					neon = true,
+				}),
+				em(
+					"tele_sparks",
+					"SPARKS",
+					"Sparkle4",
+					"low",
+					0,
+					300,
+					0.9,
+					{ HI, MID, BASE },
+					"linearOut",
+					"linearOut",
+					{
+						rate = 8,
+						lifetime = 0.5,
+						att_offset = { 0, 1, 0 },
+						speed_range = { 1, 3 },
+						spread = 180,
+						rot = { 10, 70 },
+						alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("tele_mote", "CORE", "HardGlow", "full", 0, 300, 0.8, EMB, "linearOut", "linearOut", {
+					rate = 6,
+					lifetime = 0.45,
+					emit_dir = "Top",
+					speed_range = { 2, 4 },
+					spread = 15,
+					att_offset = { 0, 1.2, 0 },
+					squash = 0,
+					neon = true,
+				}),
+				bolt("tele_bolt", "full", 60, 220, 2.6, 0, {
+					rate = 4,
+					lifetime = 0.3,
+					att_offset = { 0, 3, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.6, 0.6 }, { 1, 1 } },
+				}),
+			},
+		},
+		{
+			name = "warn",
+			dur_ms = 500,
+			layers = {
+				ring("warn_ring", "low", 0, 500, 3.1, {
+					rate = 6,
+					lifetime = 0.2,
+					alpha_keys = { { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } },
+				}),
+				em("warn_glow", "GLOW", "SoftGlow", "low", 0, 500, 2.8, WARNC, "outCubic", "linearOut", {
+					rate = 6,
+					lifetime = 0.2,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("warn_sparks", "SPARKS", "Ember", "full", 0, 500, 0.6, WARNC, "linearOut", "linearOut", {
+					rate = 6,
+					lifetime = 0.5,
+					att_offset = { 0, 0.8, 0 },
+					speed_range = { 0.5, 2 },
+					spread = 180,
+					neon = true,
 				}),
 			},
 		},
 	},
-	-- Merge (650): glow shell, the flat mirror pane on the top face, flare, ground shockwave, source -> die link beam.
+	status = {
+		-- Ring pop, held speed ring + lines, fade. The 450 deg/s spin is rot_speed on the RingDash carrier.
+		start = {
+			dur_ms = 300,
+			layers = {
+				em("status_flash", "FLASH", "SoftGlow", "full", 0, 250, 1.8, { HI, MID, BASE }, "backOut", "decay", {
+					count = 2,
+					lifetime = 0.25,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				ring("status_ring_pop", "low", 0, 250, 2.2, {
+					count = 1,
+					lifetime = 0.25,
+					size_keys = { { 0, 0.7 }, { 0.6, 2.5 }, { 1, 2.2 } },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					rot_speed = { 300, 450 },
+				}),
+				em("status_burst", "SPARKS", "Streak", "low", 0, 220, 2.2, BOLTC, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.3,
+					speed_range = { 4, 9 },
+					spread = 180,
+					att_offset = { 0, 0.9, 0 },
+					squash = -0.8,
+					orient = "VelocityParallel",
+					neon = true,
+				}),
+				bolt("status_crackle", "full", 20, 200, 2.4, 1, { att_offset = { 0, 1.5, 0 }, rot = { -30, 30 } }),
+			},
+		},
+		loop = {
+			dur_ms = 950,
+			loop = true,
+			layers = {
+				ring("status_speed_ring", "low", 0, 950, 3.1, {
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
+					rot_speed = { 330, 450 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
+				}),
+				-- four speed-line emitters on a radius-2.0 square (sheet: 4 orbiting trails), tangent emission
+				em("status_lines", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
+					count = 1,
+					rate = 3,
+					lifetime = 1.0,
+					speed_range = { 3, 6 },
+					spread = 8,
+					emit_dir = "Front",
+					att_offset = { 2.0, 0.6, 0 },
+					squash = -0.8,
+					orient = "VelocityParallel",
+					alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("status_lines2", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
+					count = 1,
+					rate = 3,
+					lifetime = 1.0,
+					speed_range = { 3, 6 },
+					spread = 8,
+					emit_dir = "Right",
+					att_offset = { 0, 0.6, 2.0 },
+					squash = -0.8,
+					orient = "VelocityParallel",
+					alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("status_lines3", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
+					count = 1,
+					rate = 3,
+					lifetime = 1.0,
+					speed_range = { 3, 6 },
+					spread = 8,
+					emit_dir = "Back",
+					att_offset = { -2.0, 0.6, 0 },
+					squash = -0.8,
+					orient = "VelocityParallel",
+					alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("status_lines4", "TRAIL", "Streak", "full", 0, 950, 2, BOLTC, "linearOut", "linearOut", {
+					count = 1,
+					rate = 3,
+					lifetime = 1.0,
+					speed_range = { 3, 6 },
+					spread = 8,
+					emit_dir = "Left",
+					att_offset = { 0, 0.6, -2.0 },
+					squash = -0.8,
+					orient = "VelocityParallel",
+					alpha_keys = { { 0, 0.35 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("status_glow", "GLOW", "SoftGlow", "low", 0, 950, 2.6, GLOWC, "outCubic", "linearOut", {
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+		stop = {
+			dur_ms = 350,
+			layers = {
+				ring("status_end_ring", "low", 0, 250, 3.1, {
+					count = 1,
+					lifetime = 0.2,
+					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
+				}),
+				em("status_end_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, GLOWC, "easeOut", "linearOut", {
+					count = 2,
+					lifetime = 0.3,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				{
+					id = "status_scorch",
+					role = "DECAL",
+					kind = "decal",
+					tier = "full",
+					texture = "FxTex_SoftGlow",
+					start_ms = 0,
+					dur_ms = 300,
+					curves = { size = "outCubic", alpha = "linearOut" },
+					alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+					colors = { BASE },
+					size_studs = { 2, 1, 2 },
+					count = 0,
+					anchor = "ground",
+				},
+			},
+		},
+	},
 	merge = {
 		dur_ms = 650,
 		layers = {
-			glow("merge_shell", "full", 0, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-			em(
-				"diamond",
-				"CORE",
-				"E02_MirrorDiamond2",
-				"low",
-				0,
-				300,
-				1.8,
-				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
-				"backOut",
-				"linearOut",
-				{
-					flat = true,
-					count = 1,
-					lifetime = 0.3,
-					size_start = 0.6,
-					rot = { 0, 0 }, -- gpt4: sprite is already a diamond, point up
-					squash = 0,
-					att_offset = { 0, 1.3, 0 },
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
-				}
-			),
-			flash("merge_flare", 0, 120, 1.6),
-			dc("ground_shockwave", "low", 0, 350, 8, FLATC),
-			{
-				id = "merge_beam", -- source die -> merged die (needs ctx.from / ctx.to; skipped without them)
-				role = "TRAIL",
-				kind = "beam",
-				tier = "full",
-				start_ms = 0,
-				dur_ms = 300,
-				curves = { size = "linearOut", alpha = "snap" },
-				colors = { TEAL },
-				size_studs = { 0.4, 0.05, 0.05 },
-				count = 0,
-			},
+			em("merge_dust", "SMOKE-DUST", "Smoke2", "full", 0, 320, 1.0, DUSTY, "outCubic", "linearOut", {
+				count = 2,
+				lifetime = 0.3,
+				speed_range = { 1, 3 },
+				spread = 180,
+				att_offset = { 0, 1.4, 0 },
+				neon = false,
+			}),
+			em("merge_sparks", "SPARKS", "Ember", "low", 0, 500, 0.7, EMB, "linearOut", "linearOut", {
+				count = 12,
+				lifetime = 0.6,
+				speed_range = { 4, 10 },
+				spread = 180,
+				att_offset = { 0, 1.4, 0 },
+				neon = true,
+			}),
+			em("merge_flare", "FLASH", "SoftGlow", "full", 0, 220, 2.3, FLASHC, "backOut", "decay", {
+				count = 1,
+				lifetime = 0.2,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("merge_motes", "CORE", "HardGlow", "low", 80, 570, 0.8, EMB, "linearOut", "linearOut", {
+				count = 5,
+				lifetime = 0.8,
+				speed_range = { 1.5, 3.5 },
+				spread = 60,
+				emit_dir = "Top",
+				accel = { 0, 2, 0 },
+				att_offset = { 0, 1.4, 0 },
+				squash = 0,
+				neon = true,
+			}),
+			em("merge_ring", "RING", "Shockwave", "full", 0, 400, 3.5, { MID, BASE, BASE }, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.4,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
-	-- Summon (450): glow shell, rim ring, ground shockwave, flare, rising glints (die scale is the board's).
 	summon = {
-		dur_ms = 450,
+		dur_ms = 500,
 		layers = {
-			glow("sm_shell", "low", 0, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-			ring("sm_rim", "RingThin", "full", 60, 340, 3.2, { att_offset = { 0, 0.9, 0 } }),
-			dc("ground", "low", 0, 250, 6, FLATC),
-			flash("sm_flare", 0, 100, 2.2),
-			glints("sm_glints", "full", 50, 350, 0.8, {
-				count = 3,
-				lifetime = 0.4,
-				speed = { 2, 5 },
-				spread = 50,
-				emit_dir = "Top",
+			em("summon_flash", "FLASH", "SoftGlow", "low", 300, 100, 1.8, FLASHC, "backOut", "decay", {
+				count = 1,
+				lifetime = 0.1,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("summon_ring", "RING", "Shockwave", "low", 300, 200, 3, RINGC, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.2,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("summon_sparks", "SPARKS", "Ember", "full", 300, 200, 0.7, EMB, "linearOut", "linearOut", {
+				count = 7,
+				lifetime = 0.3,
+				speed_range = { 3, 9 },
+				spread = 180,
+				att_offset = { 0, 1, 0 },
+				neon = true,
+			}),
+			bolt("summon_bolt", "full", 300, 180, 2.1, 1, { att_offset = { 0, 1, 0 }, rot = { -8, 8 } }),
+			em("summon_glow", "GLOW", "SoftGlow", "full", 300, 200, 3.5, GLOWC, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.2,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.35 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
 			}),
 		},
 	},

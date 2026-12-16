@@ -50,7 +50,7 @@ local function dotOf(enemy, kind: string, now: number): boolean
 end
 
 -- A standing condition (`when`) of the die at `cell`: Row / Col / Board full, Types = n different dice, Alone = no other die of its type.
--- Enemy-state conditions read the trigger's `target` (false when there is none): Slowed, Burning, Poisoned = true; Marked = n stacks (R06 hex).
+-- Enemy-state conditions read the trigger's `target` (false when there is none): Slowed, Burning, Poisoned = true; Marked = n stacks (R01 hex).
 function More.Cond(seat, cell: number, when: any, target: any?, now: number?): boolean
 	if when.Slowed or when.Burning or when.Poisoned or when.Marked then
 		if
@@ -614,7 +614,7 @@ function FX.Reset(ctx, e, H)
 end
 
 -- Mimic: runs again the most recent move of an adjacent die (the strongest recent one), as that die, on its own trigger target.
--- A mimicked move that itself mimics does nothing (found by the roster sim: two adjacent L10 dice overflowed the stack).
+-- A mimicked move that itself mimics does nothing (found by the roster sim: two adjacent XL10 dice overflowed the stack).
 function FX.Mimic(ctx, _e, H)
 	if ctx.mimic then
 		return -- a copied move never mimics again: two adjacent Mimic dice would recurse until the stack overflows

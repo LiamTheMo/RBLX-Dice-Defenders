@@ -1,4 +1,5 @@
--- New Common dice (Rules/NewDice/Commons): C08 Anvil, C09 Wager, C10 Shackle, C11 Blast; effects, numbers, Brute/Boss rules,
+-- @release XC10 XC11
+-- New Common dice (Rules/NewDice/Commons): C14 Anvil, C15 Wager, XC10 Shackle, XC11 Blast; effects, numbers, Brute/Boss rules,
 -- the root timer and a die removed mid-effect. Server only: no remote or client input is involved.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -71,7 +72,7 @@ local function lastF(state)
 end
 
 test("released ids moved from Pending to Types and are drawable data (Display, class rows)", function()
-	for _, id in { "C08", "C09", "C10", "C11" } do
+	for _, id in { "C14", "C15", "XC10", "XC11" } do
 		expect(Dice.Types[id] ~= nil and Dice.Pending[id] == nil, id .. " released")
 		expectEq(DiceClasses.View(id, 1).base, Dice.Types[id].base, id .. " class 1 is the plain entry")
 		expect(#DiceClasses.Stats(id, 8) > 0, id .. " bag stats")
@@ -81,7 +82,7 @@ end)
 test("Anvil deals x1.6 to Brutes and Bosses, plain damage to Grunts, and flags Hv", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "C08")
+	place(state, 5, "C14")
 	local grunt = addEnemy(state, "Grunt", 1e6, 40)
 	runFor(state, 0.1)
 	expectEq(grunt.maxHp - grunt.hp, 273, "grunt takes the base")
@@ -89,7 +90,7 @@ test("Anvil deals x1.6 to Brutes and Bosses, plain damage to Grunts, and flags H
 	for _, kind in { "Brute", "Boss" } do
 		local s = newState()
 		openWave(s)
-		place(s, 5, "C08")
+		place(s, 5, "C14")
 		local e = addEnemy(s, kind, 1e6, 40)
 		runFor(s, 0.1)
 		expectEq(e.maxHp - e.hp, math.floor(273 * 1.6), kind .. " takes x1.6")
@@ -99,7 +100,7 @@ end)
 
 test("Wager rolls 40%..260% of the damage, mean 100%, Wg bucket 1..6, deterministic per seed", function()
 	local state = newState()
-	local ab = Dice.Types.C09
+	local ab = Dice.Types.C15
 	local sum, lo, hi, n, buckets = 0, math.huge, 0, 20000, {}
 	for _ = 1, n do
 		local extra = {}
@@ -122,7 +123,7 @@ test("Wager rolls 40%..260% of the damage, mean 100%, Wg bucket 1..6, determinis
 	-- in a match: every shot lands inside the range and carries Wg; Brutes and Bosses roll the same
 	local s = newState()
 	openWave(s)
-	place(s, 5, "C09")
+	place(s, 5, "C15")
 	local boss = addEnemy(s, "Boss", 1e9, 40)
 	runFor(s, 0.1)
 	local dmg = boss.maxHp - boss.hp
@@ -133,7 +134,7 @@ end)
 test("Shackle roots a Grunt or Runner for 1.5 s once per enemy; Brutes and Bosses are immune", function()
 	local state = newState(always())
 	openWave(state)
-	place(state, 5, "C10")
+	place(state, 5, "XC10")
 	local grunt = addEnemy(state, "Grunt", 1e9, 40)
 	runFor(state, 0.1)
 	expect(grunt.rooted and grunt.frozen, "rooted")
@@ -148,7 +149,7 @@ test("Shackle roots a Grunt or Runner for 1.5 s once per enemy; Brutes and Bosse
 	for _, kind in { "Brute", "Boss" } do
 		local s = newState(always())
 		openWave(s)
-		place(s, 5, "C10")
+		place(s, 5, "XC10")
 		local e = addEnemy(s, kind, 1e9, 40)
 		runFor(s, 0.5)
 		expect(not e.rooted and e.frozen == nil, kind .. " immune")
@@ -158,7 +159,7 @@ end)
 test("Shackle: a die sold mid-root does not strand the root, and chance 0 never roots", function()
 	local state = newState(always())
 	openWave(state)
-	place(state, 5, "C10")
+	place(state, 5, "XC10")
 	local grunt = addEnemy(state, "Runner", 1e9, 40)
 	runFor(state, 0.1)
 	expect(grunt.frozen, "rooted")
@@ -175,7 +176,7 @@ test("Shackle: a die sold mid-root does not strand the root, and chance 0 never 
 	}
 	local s = newState(never)
 	openWave(s)
-	place(s, 5, "C10")
+	place(s, 5, "XC10")
 	local e = addEnemy(s, "Grunt", 1e9, 40)
 	runFor(s, 2)
 	expect(not e.rooted, "8% chance not met")
@@ -184,7 +185,7 @@ end)
 test("Blast splashes 50% to others within 8 studs of the target (max 8), full damage to the target", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "C11")
+	place(state, 5, "XC11")
 	local front = addEnemy(state, "Brute", 1e6, 60)
 	local near1 = addEnemy(state, "Brute", 1e6, 55)
 	local edge = addEnemy(state, "Brute", 1e6, 52)
@@ -198,7 +199,7 @@ test("Blast splashes 50% to others within 8 studs of the target (max 8), full da
 	expect(f.Sp == 2 and #f.SpIds == 2, "Sp and SpIds")
 	local s = newState()
 	openWave(s)
-	place(s, 5, "C11")
+	place(s, 5, "XC11")
 	local list = { addEnemy(s, "Brute", 1e6, 60) }
 	for i = 1, 10 do
 		list[#list + 1] = addEnemy(s, "Brute", 1e6, 60 - i * 0.5)
@@ -217,7 +218,7 @@ end)
 test("Blast splash does not trigger on-hit effects and a dead target still splashes", function()
 	local state = newState(always())
 	openWave(state)
-	place(state, 5, "C11")
+	place(state, 5, "XC11")
 	local front = addEnemy(state, "Grunt", 10, 60)
 	local other = addEnemy(state, "Grunt", 1e6, 58)
 	runFor(state, 0.1)
@@ -226,12 +227,12 @@ test("Blast splash does not trigger on-hit effects and a dead target still splas
 	expect(not other.rooted, "no Shackle effect from the splash")
 end)
 
-test("Anvil Hv is set only by C08, not by another die with vsKind", function()
+test("Anvil Hv is set only by C14, not by another die with vsKind", function()
 	local state = newState()
-	local ab = Dice.Types.C08
+	local ab = Dice.Types.C14
 	local extra = {}
 	Commons.Amount(nil, state, { type = "C01" }, ab, { kind = "Brute" }, 100, extra)
 	expectEq(extra.Hv, nil, "other die")
-	Commons.Amount(nil, state, { type = "C08" }, ab, { kind = "Brute" }, 100, extra)
-	expectEq(extra.Hv, true, "C08")
+	Commons.Amount(nil, state, { type = "C14" }, ab, { kind = "Brute" }, 100, extra)
+	expectEq(extra.Hv, true, "C14")
 end)

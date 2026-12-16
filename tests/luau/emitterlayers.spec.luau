@@ -168,7 +168,7 @@ test("identical dice keep separate repeat timers and replacements start fresh", 
 	Dice.Forget(nil)
 	local function launch(side, cell)
 		local _, cancel =
-			Dice.Play("E01", "launch", { cf = AT, seat = side, cell = cell, meshWaited = true, reducedMotion = false })
+			Dice.Play("E04", "launch", { cf = AT, seat = side, cell = cell, meshWaited = true, reducedMotion = false })
 		return cancel
 	end
 	for cell = 1, 15 do

@@ -51,7 +51,7 @@ test("sell refusals: NotSellable beats NotOwned and Insufficient; UnknownItem", 
 	p.Items.TabletCommon = nil
 	rejected(p, "NotSellable", "Sell", "TabletCommon", 1, "none owned, still not sellable")
 	rejected(p, "NotSellable", "Sell", "GoldPouch", 1, "Gold Pouch has no Sell")
-	for _, id in { "Nope", "C01", "R01", "ThornDice", "", "LOGIN" } do
+	for _, id in { "Nope", "C01", "R05", "ThornDice", "", "LOGIN" } do
 		rejected(p, "UnknownItem", "Sell", id, 1, "sell " .. id)
 		rejected(p, "UnknownItem", "Use", id, 1, "use " .. id)
 	end
@@ -157,12 +157,12 @@ end)
 test("shard: one shard of the die's rarity becomes one spare copy of an owned die", function()
 	local p = profile()
 	p.Dice.C01 = { Level = 1, Copies = 0 }
-	p.Dice.R01 = { Level = 1, Copies = 0 }
+	p.Dice.R05 = { Level = 1, Copies = 0 }
 	p.Items.TabletCommon = 2
 	expect(Bag.Act(p, "Tablet", "C01", 1), "shard used on a Common die")
 	expectEq(p.Items.TabletCommon, 1, "one Common shard spent")
 	expectEq(p.Dice.C01.Copies, 1, "one spare copy gained")
-	rejected(p, "NotOwned", "Tablet", "R01", 1, "no Rare shards owned")
+	rejected(p, "NotOwned", "Tablet", "R05", 1, "no Rare shards owned")
 	rejected(p, "NotOwned", "Tablet", "C06", 1, "die not owned")
 	rejected(p, "UnknownItem", "Tablet", "Nope", 1, "unknown die")
 end)

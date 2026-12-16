@@ -357,10 +357,10 @@ local function fire(record)
 			DamageText.Add(record.Id, e.part.Position, record.Damage, record.Critical)
 		end
 	end
-	if record.Hx and not (effectsEnabled and Projectiles.Owns(record, "Hx")) then -- R06 Hex: stacks after this hit, shown when the shot lands (the new status replaces it)
+	if record.Hx and not (effectsEnabled and Projectiles.Owns(record, "Hx")) then -- R01 Hex: stacks after this hit, shown when the shot lands (the new status replaces it)
 		RareFx.HexMark(e, record.Hx, if effectsEnabled then record.Flight else nil, SettingsLogic.get("reducedMotion"))
 	end
-	if record.Ecl and effectsEnabled and not Projectiles.Owns(record, "Ecl") then -- M02 Eclipse boosted this shot: red "+50%" glow ("+25%" bosses) once it lands
+	if record.Ecl and effectsEnabled and not Projectiles.Owns(record, "Ecl") then -- XM02 Eclipse boosted this shot: red "+50%" glow ("+25%" bosses) once it lands
 		MythicSecretFx.Boost(e, SettingsLogic.get("reducedMotion"), record.Flight)
 	end
 	local handled, hasImpact
@@ -374,7 +374,7 @@ local function fire(record)
 	if effectsEnabled then
 		DiceWiring.Record(record) -- per-die cue fields of the new profiles (Reap, Sk, Gw, Tt, Nx, Sh ...)
 	end
-	LegendaryFx.OnRecord(record, e) -- L07..L11 trigger / status cues from the F-record fields (and Id = 0 markers via onBatch)
+	LegendaryFx.OnRecord(record, e) -- XL07..XL11 trigger / status cues from the F-record fields (and Id = 0 markers via onBatch)
 	if handled or not effectsEnabled then
 		return
 	end
@@ -394,13 +394,13 @@ local function fire(record)
 end
 
 -- The single dispatch for Id = 0 marker records (they have no enemy: fire() ignores them). Each handler is gated by
--- record.Type, so a marker reaches exactly one: L10/L11 Pq Pr Va (LegendaryFx), M02/S02 Ec0 Dm (MythicSecretFx). E13 Mp and
--- E14 Su markers are drawn by EpicCues' own Enemies listener, which also ignores every other type.
+-- record.Type, so a marker reaches exactly one: XL10/XL11 Pq Pr Va (LegendaryFx), XM02/XS02 Ec0 Dm (MythicSecretFx). XE13 Mp and
+-- XE14 Su markers are drawn by EpicCues' own Enemies listener, which also ignores every other type.
 local function onMarker(record)
 	LegendaryFx.OnRecord(record, nil)
 	if SettingsLogic.get("projectileEffects") then
 		MythicSecretFx.Marker(record, SettingsLogic.get("reducedMotion"), enemies)
-		if not DiceWiring.Record(record) then -- E02 / E03 / L02 and the Id = 0 cues of the new profiles
+		if not DiceWiring.Record(record) then -- E01 / E07 / XL02 and the Id = 0 cues of the new profiles
 			Projectiles.Marker(tracerFolder, record, SettingsLogic.get("reducedMotion"), enemies)
 		end
 	end
@@ -449,7 +449,7 @@ local function onBatch(batch)
 	for _, record in batch.R or {} do
 		local e = enemies[record.Id]
 		if e and record.Why == "Kill" then
-			RareFx.Kill(e, record, NetClient.Last and NetClient.Last.Seat or 1, SettingsLogic.get("reducedMotion")) -- R07 Tithe
+			RareFx.Kill(e, record, NetClient.Last and NetClient.Last.Seat or 1, SettingsLogic.get("reducedMotion")) -- R02 Tithe
 			if SettingsLogic.get("projectileEffects") then
 				Projectiles.Kill(
 					record,
@@ -458,7 +458,7 @@ local function onBatch(batch)
 					SettingsLogic.get("reducedMotion"),
 					tracerFolder,
 					NetClient.Last and NetClient.Last.Seat or 1
-				) -- R04 poison spread
+				) -- R06 poison spread
 			end
 			e.dead = true
 			settle(record.Id, e, now)
@@ -671,7 +671,7 @@ function EnemyView.Start()
 		if SettingsLogic.get("projectileEffects") then
 			RarityEffects.SetChronoAllies(tracerFolder, chronoCells, chronoSeat, chronoPlayerCount)
 		end
-		MythicSecretFx.Sync( -- M02/S02 board accents (rings, timer arc, countdown skull); nil clears
+		MythicSecretFx.Sync( -- XM02/XS02 board accents (rings, timer arc, countdown skull); nil clears
 			if SettingsLogic.get("projectileEffects") then snapshot else nil,
 			SettingsLogic.get("reducedMotion")
 		)
@@ -697,7 +697,7 @@ function EnemyView.Start()
 		end
 	end)
 	RunService.RenderStepped:Connect(onFrame)
-	EpicCues.Start(enemies) -- E11..E14 trigger / status / merge cues (own Enemies + State listeners)
+	EpicCues.Start(enemies) -- E11..XE14 trigger / status / merge cues (own Enemies + State listeners)
 end
 
 return EnemyView

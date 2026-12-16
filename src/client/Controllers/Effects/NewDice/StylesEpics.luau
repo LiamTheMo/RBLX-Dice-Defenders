@@ -1,4 +1,4 @@
--- E11 Reaper, E12 Tether, E13 Mint, E14 Surge: effect data (pure, loads headless).
+-- E11 Reaper, XE12 Tether, XE13 Mint, XE14 Surge: effect data (pure, loads headless).
 -- Projectile + hit = normal RarityStyles profiles (core / trails / impact / emitters, sizes at D = 5), registered
 -- into NewDiceStyles by register(). Trigger / status / merge cues = StylesEpics.Cues, played by EpicCues.luau from
 -- the server's F-record fields (Reap, Chunk, Tt, Sh, MintAt, Mp, Su, SuAt). Cue sizes are studs for the 4-stud die.
@@ -83,9 +83,9 @@ local P = {
 		trim = hex("5E5A78"),
 		pale = hex("E8FFF8"),
 	},
-	E12 = { body = hex("1E6F8F"), soft = hex("BFE9FF"), bright = hex("4DD2FF") },
-	E13 = { body = hex("2E8B57"), coin = hex("F4D35E"), mint = hex("A8F0B8") },
-	E14 = { body = hex("F2A900"), ring = hex("FFF3B0"), bolt = hex("FFE066"), dark = hex("7A3B00") },
+	XE12 = { body = hex("1E6F8F"), soft = hex("BFE9FF"), bright = hex("4DD2FF") },
+	XE13 = { body = hex("2E8B57"), coin = hex("F4D35E"), mint = hex("A8F0B8") },
+	XE14 = { body = hex("F2A900"), ring = hex("FFF3B0"), bolt = hex("FFE066"), dark = hex("7A3B00") },
 }
 StylesEpics.Palette = P
 local WHITE = Color3.new(1, 1, 1)
@@ -118,37 +118,37 @@ profiles.E11 = {
 	emitters = { sparks("sparkles", P.E11.glow, 6, { 10, 16 }, 0.5) },
 }
 
-profiles.E12 = {
-	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.35, 1.4, 0.3), color = P.E12.soft },
-	trails = { { c0 = P.E12.bright, c1 = P.E12.body, width = 0.4, length = 2.2, life = 0.18, light = 1 } },
+profiles.XE12 = {
+	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.35, 1.4, 0.3), color = P.XE12.soft },
+	trails = { { c0 = P.XE12.bright, c1 = P.XE12.body, width = 0.4, length = 2.2, life = 0.18, light = 1 } },
 	impact = {
-		flash("Fx_Star6", 1.6, { WHITE, P.E12.bright }, 0.04, 0.15),
-		groundRing(2.6, P.E12.bright, 0.3),
+		flash("Fx_Star6", 1.6, { WHITE, P.XE12.bright }, 0.04, 0.15),
+		groundRing(2.6, P.XE12.bright, 0.3),
 	},
-	emitters = { sparks("sparkles", P.E12.bright, 6, { 8, 14 }, 0.45) },
+	emitters = { sparks("sparkles", P.XE12.bright, 6, { 8, 14 }, 0.45) },
 }
 
 -- Mint: a flat coin tumbling about its travel axis (aim "z", spin), pale mint face with a deep-green trail as its rim.
-profiles.E13 = {
-	core = { mesh = "Fx_Orb", aim = "z", size = Vector3.new(0.6, 0.14, 0.6), color = P.E13.mint, spin = 18 },
-	trails = { { c0 = P.E13.body, c1 = P.E13.mint, width = 0.35, length = 1.6, life = 0.15, light = 0.6 } },
+profiles.XE13 = {
+	core = { mesh = "Fx_Orb", aim = "z", size = Vector3.new(0.6, 0.14, 0.6), color = P.XE13.mint, spin = 18 },
+	trails = { { c0 = P.XE13.body, c1 = P.XE13.mint, width = 0.35, length = 1.6, life = 0.15, light = 0.6 } },
 	impact = {
-		flash("Fx_Star5", 1.2, { WHITE, P.E13.mint }, 0.04, 0.12),
-		groundRing(2.2, P.E13.body, 0.3),
+		flash("Fx_Star5", 1.2, { WHITE, P.XE13.mint }, 0.04, 0.12),
+		groundRing(2.2, P.XE13.body, 0.3),
 	},
-	emitters = { sparks("sparkles", P.E13.mint, 5, { 7, 12 }, 0.45) },
+	emitters = { sparks("sparkles", P.XE13.mint, 5, { 7, 12 }, 0.45) },
 }
 
--- Surge: a straight charged streak, NOT a zigzag: the strike bolt is the only bolt on screen (rulings E14:
+-- Surge: a straight charged streak, NOT a zigzag: the strike bolt is the only bolt on screen (rulings XE14:
 -- never two bolts in one frame; two Surge shots or a shot during a strike would make a pair).
-profiles.E14 = {
-	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.3, 1.5, 0.25), color = P.E14.ring },
-	trails = { { c0 = P.E14.bolt, c1 = P.E14.body, width = 0.45, length = 2.6, life = 0.2, light = 1 } },
+profiles.XE14 = {
+	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.3, 1.5, 0.25), color = P.XE14.ring },
+	trails = { { c0 = P.XE14.bolt, c1 = P.XE14.body, width = 0.45, length = 2.6, life = 0.2, light = 1 } },
 	impact = {
-		flash("Fx_Star8", 1.8, { WHITE, P.E14.bolt }, 0.03, 0.12),
-		groundRing(2.4, P.E14.body, 0.25),
+		flash("Fx_Star8", 1.8, { WHITE, P.XE14.bolt }, 0.03, 0.12),
+		groundRing(2.4, P.XE14.body, 0.25),
 	},
-	emitters = { sparks("fireSparks", P.E14.bolt, 8, { 10, 18 }, 0.6) },
+	emitters = { sparks("fireSparks", P.XE14.bolt, 8, { 10, 18 }, 0.6) },
 }
 
 StylesEpics.profiles = profiles
@@ -156,9 +156,9 @@ StylesEpics.profiles = profiles
 -- name / shape / main / streak / ring / accent / flash, as RarityStyles.Styles rows.
 local ROWS = {
 	E11 = { "Reaper", "Slash", "7CF5D0", "A0A8C0", "7CF5D0", "1F1B2E", "E8FFF8" },
-	E12 = { "Tether", "Bolt", "4DD2FF", "BFE9FF", "4DD2FF", "1E6F8F", "FFFFFF" },
-	E13 = { "Mint", "Coin", "A8F0B8", "2E8B57", "2E8B57", "F4D35E", "FFFFFF" },
-	E14 = { "Surge", "Bolt", "FFE066", "F2A900", "F2A900", "7A3B00", "FFF3B0" },
+	XE12 = { "Tether", "Bolt", "4DD2FF", "BFE9FF", "4DD2FF", "1E6F8F", "FFFFFF" },
+	XE13 = { "Mint", "Coin", "A8F0B8", "2E8B57", "2E8B57", "F4D35E", "FFFFFF" },
+	XE14 = { "Surge", "Bolt", "FFE066", "F2A900", "F2A900", "7A3B00", "FFF3B0" },
 }
 
 function StylesEpics.register(registry)
@@ -227,7 +227,7 @@ Cues.E11 = {
 
 -- Tether: threads between the marked enemies (triangle for 3), a ground node ring under each, pulses (one dart per
 -- share in Sh) along the thread from the hit enemy to the paid one. Brief timings.
-Cues.E12 = {
+Cues.XE12 = {
 	form = 0.2,
 	pulse = 0.12,
 	fade = 0.2,
@@ -236,14 +236,14 @@ Cues.E12 = {
 	width = 0.16,
 	flashWidth = 1.7, -- beam width multiplier while a pulse runs
 	chest = 0.25, -- thread height as a share of the enemy height above its centre
-	thread = P.E12.bright,
-	node = P.E12.soft,
+	thread = P.XE12.bright,
+	node = P.XE12.soft,
 	nodeScale = 1.25, -- node ring diameter / enemy width
 	dart = Vector3.new(0.22, 0.7, 0.2),
 	merge = {
 		{
 			texture = "vortex",
-			color = P.E12.bright,
+			color = P.XE12.bright,
 			burst = 3,
 			lifetime = 0.7,
 			rotSpeed = { -300, 300 },
@@ -252,7 +252,7 @@ Cues.E12 = {
 		},
 		{
 			texture = "sparkles",
-			color = P.E12.soft,
+			color = P.XE12.soft,
 			burst = 16,
 			lifetime = { 0.5, 0.8 },
 			speed = { 4, 8 },
@@ -267,7 +267,7 @@ Cues.E12 = {
 
 -- Mint: circular timer fill on the die top, coin pop 0.15 ease-out, flight 0.5 to the HUD MP meter, "+MP" label 0.6
 -- starting at arrival (0.65 s after the server credit, which the HUD number also waits for). Three cap slots.
-Cues.E13 = {
+Cues.XE13 = {
 	every = 10, -- display-only fallback until two payouts give the server's real period
 	pop = 0.15,
 	flight = 0.5,
@@ -275,18 +275,18 @@ Cues.E13 = {
 	ticks = 20,
 	ringOuter = 2.4,
 	ringInner = 2.1,
-	fillOn = P.E13.mint,
-	fillOff = P.E13.body,
+	fillOn = P.XE13.mint,
+	fillOff = P.XE13.body,
 	paused = Color3.fromRGB(120, 120, 120),
-	coin = P.E13.coin,
-	rim = P.E13.body,
+	coin = P.XE13.coin,
+	rim = P.XE13.body,
 	coinSize = 0.8,
 	slots = 3,
 	idleExpire = 4,
 	popEmit = {
 		{
 			texture = "square",
-			color = P.E13.coin,
+			color = P.XE13.coin,
 			burst = 6,
 			lifetime = { 0.5, 0.7 },
 			speed = { 8, 12 },
@@ -303,7 +303,7 @@ Cues.E13 = {
 	merge = {
 		{
 			texture = "shockwave",
-			color = P.E13.coin,
+			color = P.XE13.coin,
 			burst = 1,
 			at = 0.2,
 			lifetime = 0.35,
@@ -313,7 +313,7 @@ Cues.E13 = {
 		},
 		{
 			texture = "square",
-			color = P.E13.mint,
+			color = P.XE13.mint,
 			burst = 10,
 			at = 0.2,
 			lifetime = { 0.4, 0.6 },
@@ -332,7 +332,7 @@ Cues.E13 = {
 -- Surge (rulings): 8.0 s start to start = telegraph 0.3 + strike 0.1 + buff 6.0 (warning = its last 0.5) + idle 1.6.
 -- ONE strike bolt (Arc_Bolt, upright, 8 studs); a strike that would overlap another waits for it (strikeGap).
 -- Buff ring = 3 open chevrons (unequal size, angle and gap), tilted 20 deg, 1 turn per 1.2 s. Buff end comes from the server (SuAt).
-Cues.E14 = {
+Cues.XE14 = {
 	interval = 8.0,
 	telegraph = 0.3,
 	strike = 0.1,
@@ -356,12 +356,12 @@ Cues.E14 = {
 	padRing = 5.2,
 	shell = 4.3,
 	shellOpacity = 0.22,
-	colors = { outline = P.E14.ring, bolt = P.E14.bolt, chevron = P.E14.ring, shell = P.E14.body },
+	colors = { outline = P.XE14.ring, bolt = P.XE14.bolt, chevron = P.XE14.ring, shell = P.XE14.body },
 	strikeEmit = {
-		glow(P.E14.bolt, 4, 0.25),
+		glow(P.XE14.bolt, 4, 0.25),
 		{
 			texture = "fireSparks",
-			color = P.E14.bolt,
+			color = P.XE14.bolt,
 			burst = 12,
 			lifetime = { 0.3, 0.5 },
 			speed = { 12, 20 },
@@ -375,7 +375,7 @@ Cues.E14 = {
 	speedLines = {
 		{
 			texture = "sparkles",
-			color = P.E14.bolt,
+			color = P.XE14.bolt,
 			rate = 20,
 			window = { 0, 5.5 },
 			lifetime = 0.4,
@@ -389,7 +389,7 @@ Cues.E14 = {
 	merge = {
 		{
 			texture = "fireSparks",
-			color = P.E14.bolt,
+			color = P.XE14.bolt,
 			burst = 14,
 			lifetime = { 0.3, 0.5 },
 			speed = { 10, 16 },
@@ -398,7 +398,7 @@ Cues.E14 = {
 			size = { { 0, 0.6 }, { 1, 0 } },
 			spark = true,
 		},
-		glow(P.E14.ring, 4, 0.3),
+		glow(P.XE14.ring, 4, 0.3),
 	},
 }
 
@@ -498,13 +498,13 @@ function StylesEpics.mintFill(now: number, nextAt: number?, period: number?): nu
 	if nextAt == nil then
 		return 0
 	end
-	local p = if period and period > 0.5 then period else Cues.E13.every
+	local p = if period and period > 0.5 then period else Cues.XE13.every
 	return math.clamp(1 - (nextAt - now) / p, 0, 1)
 end
 
 -- Payout timeline after the marker: "pop" | "flight" | "label" | "done", and progress 0..1 inside that phase.
 function StylesEpics.mintPhase(t: number): (string, number)
-	local c = Cues.E13
+	local c = Cues.XE13
 	if t < c.pop then
 		return "pop", t / c.pop
 	elseif t < c.pop + c.flight then
@@ -516,12 +516,12 @@ function StylesEpics.mintPhase(t: number): (string, number)
 end
 
 function StylesEpics.mintLag(): number
-	return Cues.E13.pop + Cues.E13.flight
+	return Cues.XE13.pop + Cues.XE13.flight
 end
 
 -- Surge phase at `age` seconds since the marker, `remaining` = SuAt - server now, strikeAt = local strike start age.
 function StylesEpics.surgePhase(age: number, remaining: number, strikeAt: number): string
-	local c = Cues.E14
+	local c = Cues.XE14
 	if remaining <= 0 then
 		return "done"
 	elseif age < strikeAt then
@@ -537,7 +537,7 @@ end
 -- Buff opacity multiplier in the warning window (remaining 0..warn). High: square flicker at warnHz between 1 and
 -- 0.35; Low / reduced motion: one linear dim (no flashes).
 function StylesEpics.warnOpacity(remaining: number, low: boolean): number
-	local c = Cues.E14
+	local c = Cues.XE14
 	local u = math.clamp(remaining / c.warn, 0, 1)
 	if low then
 		return u
@@ -549,7 +549,7 @@ end
 -- One bolt at a time: a strike requested at `now` (local clock) starts after the telegraph, but never before the
 -- previous bolt is gone. Returns (start, newBusyUntil).
 function StylesEpics.strikeSlot(now: number, busyUntil: number): (number, number)
-	local c = Cues.E14
+	local c = Cues.XE14
 	local start = math.max(now + c.telegraph, busyUntil)
 	return start, start + c.strike + c.strikeGap
 end
@@ -562,9 +562,9 @@ end
 -- Parts each cue may hold at once (budget <= 12 per effect).
 StylesEpics.PARTS = {
 	E11 = Cues.E11.segments * Cues.E11.chords, -- ring chords (the sweep is a beam, the ghost is UI)
-	E12 = 6, -- 3 node rings + 3 darts (+ 3 pooled beams)
-	E13 = 2, -- timer plate + pop coin (+ stamp ring at merge)
-	E14 = 2 + Cues.E14.chevrons * 2 + 1, -- pad ring, bolt, 3 chevrons x 2 arms, glow shell
+	XE12 = 6, -- 3 node rings + 3 darts (+ 3 pooled beams)
+	XE13 = 2, -- timer plate + pop coin (+ stamp ring at merge)
+	XE14 = 2 + Cues.XE14.chevrons * 2 + 1, -- pad ring, bolt, 3 chevrons x 2 arms, glow shell
 }
 
 return StylesEpics

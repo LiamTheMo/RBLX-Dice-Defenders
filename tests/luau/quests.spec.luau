@@ -1,3 +1,4 @@
+-- @release XM03
 -- Quests rules: derived progress, claims, settle, daily rollover and clock safety.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -516,11 +517,11 @@ end)
 
 test("SettleRun adds Mastery Xp = waves to owned deck dice only, once per run id", function()
 	local p = fresh()
-	local deck = { "C01", "C02", "R01", "C01", "Z99" } -- R01 unowned, C01 twice, Z99 unknown
+	local deck = { "C01", "C02", "R05", "C01", "Z99" } -- R05 unowned, C01 twice, Z99 unknown
 	expect(Quests.SettleRun(p, 1, 6, 0, N, deck), "settled")
 	expectEq(p.Mastery.C01.Xp, 6, "owned deck die: once, even if listed twice")
 	expectEq(p.Mastery.C02.Xp, 6, "second deck die")
-	expect(p.Mastery.R01 == nil and p.Mastery.Z99 == nil, "unowned and unknown dice gain nothing")
+	expect(p.Mastery.R05 == nil and p.Mastery.Z99 == nil, "unowned and unknown dice gain nothing")
 	expectEq(p.Mastery.C03, nil, "dice outside the deck gain nothing")
 	local before = snap(p)
 	local ok, code = Quests.SettleRun(p, 1, 6, 0, N, deck)
@@ -563,7 +564,7 @@ test(
 
 test("SettleRun keeps the run's Gold, Gems, Xp and shards (not dice) for Double Rewards; an empty run keeps nothing", function()
 	local p = fresh()
-	local ok = Quests.SettleRun(p, 21, 4, 0, N, nil, nil, { TabletCommon = 2 }, { M03 = 1 })
+	local ok = Quests.SettleRun(p, 21, 4, 0, N, nil, nil, { TabletCommon = 2 }, { XM03 = 1 })
 	expect(ok, "settled")
 	local run = p.DoubleRun
 	expect(

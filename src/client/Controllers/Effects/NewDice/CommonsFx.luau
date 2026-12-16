@@ -1,5 +1,5 @@
 --!nonstrict
--- Runtime for the Commons C08-C11 effects that the shared RarityEffects pipeline does not draw itself: emitter extras
+-- Runtime for the Commons C14-XC11 effects that the shared RarityEffects pipeline does not draw itself: emitter extras
 -- (heavy hit, Wager roll, ground dust), the Wager number burst, the Anvil x1.6 badge, the Shackle chain ring and its
 -- cracked-link mark, the merge cue and the charge flash. Data comes from NewDiceStyles.profiles[id].fx (StylesCommons);
 -- the rules are pure and tested in CommonsLogic. Client-only garnish: damage and gameplay never read any of this.

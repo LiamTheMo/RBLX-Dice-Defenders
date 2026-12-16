@@ -166,7 +166,7 @@ end
 
 E11.schema = 2
 E11.id = "E11"
-E11.name = "Soul Scythe"
+E11.name = "Soulmold"
 E11.palette = { hot = FLASHC, mid = TEAL, cool = DEEP }
 
 -- Server-fed helpers kept from the first profile (DiceWiring ~1132): the ring has 4 steps (Config\Dice pctHit.every).

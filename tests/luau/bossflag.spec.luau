@@ -1,4 +1,4 @@
--- The boss-die drop is rolled per seat at boss spawn (Match bossDropByWave[wave][seat]) and flagged on that seat's enemy record (Special).
+-- The boss-die drop (Match bossDropByWave, flag Special on the enemy record): only World 1's Crimson Knight (ability variant CourtJester) drops the Secret S04.
 
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
@@ -6,109 +6,78 @@ local Quests = require(Server.Rules.Quests)
 local Dice = require(Server.Config.Dice)
 
 -- spawn the boss of `wave` on `state`; returns the S record of the boss, or nil
-local function spawnBoss(state, wave)
+local function spawnBoss(state, wave, variant)
 	state.phase, state.waveState = "Playing", "Active"
 	state.wave, state.queue, state.qi, state.nextSpawnAt = wave, { { kind = "Boss", hp = 100 } }, 1, state.lastNow
-	state.nextBossVariant, state.enemies, state.out.S = "CursedKing", {}, {}
+	state.nextBossVariant, state.enemies, state.out.S = variant or "CursedKing", {}, {}
 	Match.Step(state, state.lastNow + 0.1)
 	return state.out.S[1]
 end
 
-test("a boss spawn rolls the drop once and flags the record; never in a Duel", function()
+test("only the Crimson Knight rolls a boss die: the other bosses never flag a drop, even on a winning roll", function()
 	local rng = Quests.Rng
-	local function withRoll(roll, run)
-		Quests.Rng = {
-			NextNumber = function()
-				return roll
-			end,
-		}
-		local result = run()
-		Quests.Rng = rng
-		return result
-	end
+	Quests.Rng = {
+		NextNumber = function()
+			return 0 -- every roll would win
+		end,
+	}
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck)
-	local rec = withRoll(0, function()
-		return spawnBoss(state, 60)
-	end)
-	expectEq(rec and rec.Special, true, "a winning roll flags the boss")
-	expectEq(state.bossDropByWave[60][1], "M03", "and stores the die")
-	rec = withRoll(0.5, function()
-		return spawnBoss(state, 61)
-	end)
-	expectEq(rec and rec.Special, false, "a losing roll does not")
-	expectEq(state.bossDropByWave[61][1], false, "nothing stored to pay")
-	rec = withRoll(0, function()
-		return spawnBoss(state, 50)
-	end)
-	expectEq(rec and rec.Special, true, "wave 50: possible too (flat 0.1%)")
-	rec = withRoll(0.5, function()
-		return spawnBoss(state, 14)
-	end)
-	expectEq(rec and rec.Special, false, "an early boss that loses the roll")
-	local duel = Match.NewDuel(1, Random.new(11), 0, Dice.Deck, Dice.Deck)
-	withRoll(0, function()
-		duel.phase, duel.waveState, duel.wave, duel.queue, duel.qi, duel.waveStartAt =
-			"Playing", "Active", 60, {}, 1, -1000
-		duel.bossSpawned = false
-		Match.Step(duel, 0.1)
-	end)
-	expectEq(duel.bossSpawned, true, "the Duel boss did spawn")
-	expectEq(next(duel.bossDropByWave), nil, "Duel never rolls")
+	local rec = spawnBoss(state, 60)
+	Quests.Rng = rng
+	expectEq(rec and rec.Special, false, "the boss is not flagged")
+	expectEq(state.bossDropByWave[60][1], false, "nothing stored to pay")
+	expectEq(Quests.BossDieDrop(60, "CursedKing"), nil, "no die for the Cursed King")
 end)
 
-test("boss spawns drop at the configured odds and the flag equals the stored drop", function()
+local function winning()
+	local keep = Quests.Rng
+	Quests.Rng = {
+		NextNumber = function()
+			return 0
+		end,
+	}
+	return keep
+end
+
+test("S04 Sanguine: the Crimson Knight (variant CourtJester) flags and stores the drop on a winning roll", function()
+	local keep = winning()
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck)
-	local flagged, draws = 0, 20000
-	for _ = 1, draws do
-		state.bossDropByWave = {}
-		local rec = spawnBoss(state, 200) -- capped at 1%
-		expectEq(rec.Special, state.bossDropByWave[200][1] ~= false, "flag equals the stored result")
-		if rec.Special then
-			flagged += 1
-		end
-	end
-	expect(flagged > 120 and flagged < 280, "about 1% of 20000 draws, got " .. flagged)
+	local rec = spawnBoss(state, 60, "CourtJester")
+	Quests.Rng = keep
+	expectEq(rec and rec.Special, true, "flagged")
+	expectEq(state.bossDropByWave[60][1], "S04", "S04 is the seat's drop") -- the drop id comes from Balance.BossDice
 end)
 
-test(
-	"co-op: each seat's boss rolls on its own; only the winning seat's record is flagged; a breach voids the drop",
-	function()
-		local rng = Quests.Rng
-		local function coop(rolls)
-			local i = 0
-			Quests.Rng = {
-				NextNumber = function()
-					i += 1
-					return rolls[i]
-				end,
-			}
-			local state = Match.New(1, Random.new(11), 0, Dice.Deck, Dice.Deck)
-			state.phase, state.waveState = "Playing", "Active"
-			state.wave, state.queue, state.qi, state.nextSpawnAt = 60, { { kind = "Boss", hp = 100 } }, 1, 0
-			state.nextBossVariant, state.enemies, state.out.S = "CursedKing", {}, {}
-			Match.Step(state, state.lastNow + 0.1)
-			Quests.Rng = rng
-			return state
+test("S04 Sanguine: never from Hard worlds, never from a stage run, and a losing roll drops nothing", function()
+	local keep = winning()
+	local hard = Match.New(1, Random.new(11), 0, Dice.Deck, nil, nil, nil, nil, nil, nil, nil, 2)
+	expectEq((spawnBoss(hard, 60, "CourtJester") or {}).Special, false, "World 2 rolls no boss dice")
+	local stage = Match.New(1, Random.new(11), 0, Dice.Deck)
+	stage.stage = true
+	expectEq((spawnBoss(stage, 60, "CourtJester") or {}).Special, false, "stages roll no boss dice")
+	Quests.Rng = {
+		NextNumber = function()
+			return 0.999
+		end,
+	}
+	expectEq(Quests.BossDieDrop(100, "CourtJester"), nil, "a roll above the 1% cap loses")
+	Quests.Rng = keep
+end)
+
+test("S04 Sanguine is boss-only: in no roll pool, never featured, never in a Shop random pool", function()
+	local Roll = require(Server.Config.Roll)
+	local Shop = require(Server.Rules.Shop)
+	for _, pool in Roll.Pools do
+		for _, row in pool.Dice do
+			expect(row.Id ~= "S04", "roll pool " .. pool.Id)
 		end
-		local state = coop({ 0, 0.5 }) -- seat 1 wins, seat 2 loses
-		expectEq(#state.out.S, 2, "one boss per seat")
-		expectEq(state.out.S[1].Seat, 1, "seat 1 record")
-		expectEq(state.out.S[1].Special, true, "seat 1 flagged")
-		expectEq(state.out.S[2].Special, false, "seat 2 not flagged")
-		expectEq(state.bossDropByWave[60][1], "M03", "seat 1 stored")
-		expectEq(state.bossDropByWave[60][2], false, "seat 2 nothing")
-		state = coop({ 0.5, 0 }) -- the other way round
-		expectEq(state.out.S[1].Special, false, "seat 1 not flagged")
-		expectEq(state.out.S[2].Special, true, "seat 2 flagged")
-		expectEq(state.bossDropByWave[60][2], "M03", "seat 2 stored")
-		state = coop({ 0, 0 })
-		for _, enemy in state.enemies do
-			if enemy.seat == 1 then
-				enemy.spawnAt = -1e6 -- breaches on the next step
-			end
+		for slot = 0, 60 do
+			expect(not table.find(Roll.FeaturedAt(pool, slot * Roll.FeaturedPeriod), "S04"), "featured")
 		end
-		Match.Step(state, state.lastNow + 0.1)
-		expectEq(state.bossDropByWave[60][1], false, "a breaching boss drops nothing")
-		expectEq(state.bossDropByWave[60][2], "M03", "the other seat is untouched")
 	end
-)
+	expect(not table.find(Shop.RandomPool("Secret"), "S04"), "shop random Secret pool")
+	expect(
+		Dice.Types.S04 ~= nil and Dice.Types.S04.rarity == "Secret",
+		"S04 is still a released Secret die (admin can grant it)"
+	)
+end)

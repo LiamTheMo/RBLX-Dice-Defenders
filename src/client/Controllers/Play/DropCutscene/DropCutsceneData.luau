@@ -9,16 +9,16 @@ Data.ANCHORS = table.freeze({ home = true, floor = true, apex = true, boss = tru
 
 -- Per cutscene: heroYaw / heroPitch = the die's pose from the reveal on (matches its icon / owner reference), boss = EnemyModels template (nil: no ghost), ghost = tint at first / last, void = the near-black stage colour, column = the rise beam colour.
 Data.Cutscenes = table.freeze({
-	M03 = require(script.Parent.BossM03), -- rebuilt from the storyboard in its own module (shape as above, plus camera / ghostKeys / dieSil / bossPose)
-	M04 = require(script.Parent.BossM04), -- rebuilt from the storyboard in its own module (shape as above, plus camera / ghostKeys / dieSil)
-	M05 = require(script.Parent.BossM05), -- rebuilt from the storyboard in its own module (shape as above, plus camera / ghostKeys / dieSil / bossPose)
+	XM03 = require(script.Parent.BossM03), -- rebuilt from the storyboard in its own module (shape as above, plus camera / ghostKeys / dieSil / bossPose)
+	XM04 = require(script.Parent.BossM04), -- rebuilt from the storyboard in its own module (shape as above, plus camera / ghostKeys / dieSil)
+	XM05 = require(script.Parent.BossM05), -- rebuilt from the storyboard in its own module (shape as above, plus camera / ghostKeys / dieSil / bossPose)
 })
 
 -- Per-cutscene director levers over the Data.Stage defaults (ghostSeen, ghostHold, ghostGrow, ghostUp, frameLift, keyMul, rimMul),
--- kept here so the Boss modules stay content-only. Storyboard panels 4 / 6: M03 the King stays large and fairly solid behind the die,
--- M04 no boss at all (the dragon's eyes are the only pink), M05 a visible boss in the suspense and a dim 28% one in the hold.
+-- kept here so the Boss modules stay content-only. Storyboard panels 4 / 6: XM03 the King stays large and fairly solid behind the die,
+-- XM04 no boss at all (the dragon's eyes are the only pink), XM05 a visible boss in the suspense and a dim 28% one in the hold.
 Data.Tune = table.freeze({
-	M03 = table.freeze({
+	XM03 = table.freeze({
 		hideParts = { { "UpperArm", "Pauldron" }, 3.8, 5.4 }, -- r37: the lower arm ghosted through smoke and ring glow
 		silRimMul = 0.9, -- a wider, softer violet rim shell
 		rimOutline = 0.5, -- violet outline on the fists, thin
@@ -221,7 +221,7 @@ Data.Tune = table.freeze({
 			Body = Color3.fromHex("#3E2F6E"),
 		}, -- Neon brightens: authored #9B4DFF reads magenta, so aim bluer
 	}),
-	M04 = table.freeze({
+	XM04 = table.freeze({
 		ghostSeen = 0,
 		ghostHold = 0,
 		frameLift = 0.04,
@@ -290,7 +290,7 @@ Data.Tune = table.freeze({
 		openHand = true,
 		armAim = { [1] = Vector3.new(0.1, -0.1, -1), [-1] = Vector3.new(-0.9, 0.7, -0.4) }, -- right hand at the camera, left raised open
 	}),
-	M05 = table.freeze({
+	XM05 = table.freeze({
 		ghostSeen = 0.4,
 		ghostHold = 0.32, -- clearer green ghost behind the die, keeps its colour
 		bossOpaque = 1, -- dim by tint only, never by Transparency
@@ -373,7 +373,7 @@ Data.Tune = table.freeze({
 		silHide = { "Tail" }, -- r38: the detached tail crescent under the silhouette
 		ghostHoldScale = 0.9, -- r38: the hold boss 10% smaller from 6.4
 		silWolfScale = 1.1, -- r34: bolder horns / mane on the silhouette and rim
-		silNoWolf = true, -- M05 die parts Wolf / WolfHi / Eye / Nose are dropped; Body, Pips, Trim, Gem, GemFrame stay
+		silNoWolf = true, -- XM05 die parts Wolf / WolfHi / Eye / Nose are dropped; Body, Pips, Trim, Gem, GemFrame stay
 		silDrop = 0.17, -- lower, under the boss face
 		dieBase = 1.2, -- measured at FOV 35: 0.5 = 17% of the frame width, 1.25 = 49% and 93% of its height; 0.9 ~35% x ~67%; S.dieScale untouched
 		dieMul = 1.0, -- die ~45-50% of the frame width, as the storyboard panels 4-6

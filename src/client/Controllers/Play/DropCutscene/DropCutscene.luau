@@ -1,7 +1,7 @@
 -- Boss-die drop cutscene director. Client-only presentation: the drop is already in State.Loot (the server rolled it and,
 -- in Solo, paused its own clock for DropCutscene.TOTAL); nothing here reads or changes a reward, damage or any server state.
 --
---   DropCutscene.Start(id)     id in DropCutscene.IDS (M03 / M04 / M05). One run at a time; a second call while one runs is
+--   DropCutscene.Start(id)     id in DropCutscene.IDS (XM03 / XM04 / XM05). One run at a time; a second call while one runs is
 --                              queued (max MAX_QUEUE) and plays after it. Unknown ids are ignored.
 --   DropCutscene.Abort()       restore everything now, drop the queue; idempotent.
 --   DropCutscene.IsActive()    true while a run (or its black overlay) is alive.
@@ -591,7 +591,7 @@ local function addDie(r)
 	die.Name = "Die"
 	die.Parent = r.stage
 	die:ScaleTo(S.dieScale)
-	for _, p in parts(die) do -- Tune recolor { [name suffix] = Color3 }: the stage copy only (M03 violet pips and gems, not magenta)
+	for _, p in parts(die) do -- Tune recolor { [name suffix] = Color3 }: the stage copy only (XM03 violet pips and gems, not magenta)
 		for suffix, col in (Data.Tune[r.id] or {}).recolor or {} do
 			if p.Name:find(suffix .. "$") then
 				p.Color = col
@@ -647,13 +647,13 @@ local function addDie(r)
 					or (d.Name:find("Wolf") and not (Data.Tune[r.id] or {}).silBare) -- silBare: a bare cube, no coil
 				)
 			then
-				d:Destroy() -- Tune silNoWolf (M03): the silhouette is the cube and its black coil; no nose / eyes (they read as a face)
+				d:Destroy() -- Tune silNoWolf (XM03): the silhouette is the cube and its black coil; no nose / eyes (they read as a face)
 			elseif d:IsA("BasePart") then
 				-- Neon = unlit: a flat black shape; only the eyes and pips glow in the palette colour (storyboard panel 4)
 				local tn = Data.Tune[r.id]
-				local pipsLit = not (tn and tn.silPips == 0) -- M04: pips stay black, one dragon eye glows (clean outline)
+				local pipsLit = not (tn and tn.silPips == 0) -- XM04: pips stay black, one dragon eye glows (clean outline)
 				local lit = (pipsLit and d.Name:find("Pip")) or (d.Name:find("Eye") and tune(r, "silEyes") > 0) -- panel 4: two pips, no dragon eyes
-				local trimCol = if tn then tn.silTrim else nil -- M03: the cube's edge frame in dark violet, so the top plane and corners read
+				local trimCol = if tn then tn.silTrim else nil -- XM03: the cube's edge frame in dark violet, so the top plane and corners read
 				d.Color = if lit
 					then ((Data.Tune[r.id] or {}).silPipColor or r.cfg.glow):Lerp(
 						Color3.new(),
@@ -857,7 +857,7 @@ local function buildStage(r)
 				r.ghostColor[p] = Color3.fromHSV(h, math.clamp(sat * gs, 0, 1), math.clamp(val * gv, 0, 1))
 			end
 		end
-		local look = (Data.Tune[r.id] or {}).bossLook -- Tune bossLook (M05): cutscene-only look of the stage clone
+		local look = (Data.Tune[r.id] or {}).bossLook -- Tune bossLook (XM05): cutscene-only look of the stage clone
 		if look then
 			for _, pat in look.drop do
 				for p in r.ghostBase do

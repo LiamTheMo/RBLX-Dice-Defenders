@@ -36,7 +36,7 @@ export type Layer = FxCore.Layer
 local EmitterLayers = {}
 
 EmitterLayers.HOLD_S = 10 -- a `hold` layer's safety stop when nobody cancels (seconds)
-EmitterLayers.HOLD_MAX_S = 35 -- longest hold window a layer / profile may ask for (S02 / M02 countdowns)
+EmitterLayers.HOLD_MAX_S = 35 -- longest hold window a layer / profile may ask for (XS02 / XM02 countdowns)
 
 -- Extra ParticleEmitter levers FxLib's whitelist lacks: layer field -> property, enum type (or "number"/"boolean"),
 -- allowed names / range, and the pooled-emitter default restored on release.

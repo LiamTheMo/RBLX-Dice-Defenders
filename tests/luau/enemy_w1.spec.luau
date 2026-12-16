@@ -7,7 +7,7 @@ local EnemyAssets = require(Shared.EnemyAssets)
 local BossWalk = require(Controllers.BossWalk)
 local EnemyFxData = require(Controllers.Effects.EnemyFxData)
 
-test("each World 1 look (bar the second boss) has an uploaded model, walk data and extras", function()
+test("each World 1 look has an uploaded model, walk data and extras", function()
 	local seen = 0
 	for _, look in Worlds.Info[1].ById do
 		local entry = EnemyAssets.Models[look.Model]
@@ -20,7 +20,18 @@ test("each World 1 look (bar the second boss) has an uploaded model, walk data a
 			expect(EnemyFxData[look.Id] ~= nil, "extras row " .. look.Id)
 		end
 	end
-	expectEq(seen, 8, "eight uploaded World 1 models")
+	expectEq(seen, 10, "ten uploaded World 1 models")
+end)
+
+test("King Ant wings are a separate translucent part", function()
+	local w = EnemyAssets.Models.KingAnt.Wings
+	expect(w ~= nil and w.AssetId > 0 and w.Texture > 0, "wings ids")
+	expect(w.Transparency > 0.2 and w.Transparency < 0.6, "translucent")
+	expect(w.Texture ~= EnemyAssets.Models.KingAnt.Texture, "own texture")
+end)
+
+test("bosses are much bigger than elites", function()
+	expect(Worlds.TargetHeight.Boss >= Worlds.TargetHeight.Brute * 2.5, "boss at least 2.5x elite")
 end)
 
 test("extras rows only name real looks", function()

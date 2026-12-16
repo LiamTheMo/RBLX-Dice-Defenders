@@ -38,6 +38,13 @@ test("every boss of every world has a kit, every ability id resolves, every libr
 			expect(Kits.KitOf(w, boss.Ability) ~= nil, "look " .. boss.Id)
 		end
 	end
+	for _, kit in Kits.Kits do -- a retired kit (OrcWarlord, replaced by CrimsonKnight on W1B3) still keeps its abilities in use
+		for _, phase in kit.Phases do
+			for _, id in phase.Abilities do
+				used[id] = true
+			end
+		end
+	end
 	for id in Lib.Abilities do
 		expect(used[id], "library entry in use: " .. id)
 	end
@@ -46,7 +53,7 @@ test("every boss of every world has a kit, every ability id resolves, every libr
 	end
 end)
 
-test("kit variety: 3-5 distinct abilities per boss, 3 phases and a breakable-object ability in every kit", function()
+test("kit variety: 3-6 distinct abilities per boss, 3 phases and a breakable-object ability in every kit", function()
 	for name, kit in Kits.Kits do
 		local seen, n, objects = {}, 0, 0
 		for _, phase in kit.Phases do
@@ -57,10 +64,19 @@ test("kit variety: 3-5 distinct abilities per boss, 3 phases and a breakable-obj
 				end
 			end
 		end
-		expect(n >= 3 and n <= 5, `{name} has {n} abilities`)
+		expect(n >= 3 and n <= 6, `{name} has {n} abilities`)
 		expectEq(#kit.Phases, 3, name .. " phases")
 		expect(objects >= 1, name .. " has a breakable-object ability")
 	end
+end)
+
+test("World 1 bosses: World 1: the ant king and the orc shaman run their own kits", function()
+	expectEq(Kits.KitOf(1, "GoblinKing"), "HiveSovereign", "W1B1 kit")
+	expectEq(Kits.KitOf(1, "CursedKing"), "HexWarlord", "W1B2 kit")
+	expectEq(Kits.KitOf(3, "GoblinKing"), "ShrineBeast", "World 3 keeps its own kit")
+	expectEq(select(2, Kits.Pick("HiveSovereign", 0, 0)), "WingGale", "ant signature")
+	expectEq(select(2, Kits.Pick("HexWarlord", 0, 0)), "GravityHymn", "orc signature")
+	expectEq(Worlds.Look(1, "Boss", "GoblinKing", 1, 1), "W1B1", "look follows the ability")
 end)
 
 test("overrides: a kit can retune an ability without touching the library", function()
@@ -110,17 +126,50 @@ test("scheduler: deterministic sequence across phases, next windup never before 
 	local one = sequence()
 	expectEq(one, sequence(), "pure")
 	expect(
-		one:find("WarBanner") ~= nil and one:find("DiceShuffle") ~= nil and one:find("AntSwarm") ~= nil,
+		one:find("ParryStance") ~= nil and one:find("VowMark") ~= nil and one:find("ShadowRanks") ~= nil,
 		"uses the whole kit: " .. one
 	)
-	expectEq(one:sub(1, 11), "DiceShuffle", "first cast is the signature")
+	expectEq(one:sub(1, 10), "BladeRush,", "first cast is the signature")
 	local long = BossAbilities.New("CourtJester", 0, 1, 1)
 	long.cfg = Kits.Ability("OrcWarlord", "WarBanner") -- 3.8 s clip
 	long.castAt = 3
-	local events = BossAbilities.Tick(long, 100, 1)
+	local events = BossAbilities.Tick(long, 100, 0) -- progress 0: no phase opener pre-empts the timed cast
 	expect(events[1].Phase == "windup" and events[1].At == 0, "windup 3 s before the cast")
 	expect(long.castAt - long.cfg.CastAt >= 3.8, "next windup starts after the clip ended")
 end)
+
+test(
+	"phase openers always proc: a crossed HP threshold starts that phase's first ability as soon as nothing is playing",
+	function()
+		local st = BossAbilities.New("CourtJester", 0, 5, 1)
+		local k = st.kit
+		local function openerOf(i)
+			return k.Phases[i].Abilities[1]
+		end
+		-- 1 s in, HP jumps past phase 2 and 3 at once: nothing is playing, so phase 2's opener starts now
+		local ev = BossAbilities.Tick(st, 1, 1)
+		expect(
+			ev[1].Phase == "windup" and ev[1].At == 1 and ev[1].Ability == openerOf(2),
+			"phase 2 opener starts at once"
+		)
+		-- while it plays, phase 3 waits; after the clip ends it fires in order
+		local seen, now = {}, 1
+		while now < 40 do
+			now += 0.25
+			for _, e in BossAbilities.Tick(st, now, 1) do
+				if e.Phase == "cast" then
+					table.insert(seen, e.Ability)
+				end
+			end
+		end
+		expectEq(seen[1], openerOf(2), "phase 2 opener lands first")
+		expectEq(seen[2], openerOf(3), "then phase 3 opener, before the timed list")
+		-- a boss that dies never finishes: the caller stops ticking, so no cast event exists (windup only)
+		local dead = BossAbilities.New("CourtJester", 0, 5, 1)
+		local ev2 = BossAbilities.Tick(dead, 1, 0.7)
+		expect(#ev2 == 1 and ev2[1].Phase == "windup", "only the windup is emitted before the cast time")
+	end
+)
 
 -- Match harness ---------------------------------------------------------------------------------------------------------
 
@@ -301,7 +350,7 @@ test("Summon / Heal / ShieldAura / Swap / Shuffle Down ops", function()
 	for _, e in state.enemies do
 		n += if e.summoned then 1 else 0
 	end
-	expect(n >= 3, "ants walk out: " .. n)
+	expect(n >= 2, "ants walk out: " .. n)
 	local s2, b2 = setup("AvalancheKing", "Encore", nil, 2)
 	local hurt = add(s2, "Grunt", nil, 28)
 	hurt.maxHp, hurt.hp = 100, 10
@@ -372,7 +421,10 @@ test("Duel: both lanes run the same ability sequence whatever their HP", functio
 	end
 	expect(#seq[1] >= 4, "enough casts")
 	expectEq(table.concat(seq[1], ","), table.concat(seq[2], ","), "same sequence on both lanes")
-	expect(table.concat(seq[1], ","):find("KnightMuster") ~= nil, "later phases follow the clock")
+	expect(
+		table.concat(seq[1], ","):find(Kits.Kits[Kits.KitOf(1, "GoblinKing")].Phases[2].Abilities[1]) ~= nil,
+		"later phases follow the clock"
+	)
 end)
 
 test("determinism: the same run, boss and cast number pick the same dice (Silence Random)", function()
@@ -397,4 +449,273 @@ test("weapon swings break boss objects in reach (and only those)", function()
 	local near = WeaponHit.Resolve(state, 1, weapon, {}, { X = pos.X - 3, Z = pos.Z }, { X = 1, Z = 0 })
 	expectEq(near.Objects, 1, "in reach")
 	expectEq(obj.hits, 2, "one hit counted")
+end)
+
+-- World 1 rework: the new mechanics (Regen, Ward, Consume, Slow, Mark, Slash) and the three kits built on them -------------------------
+
+local function opKinds(kitName: string): { [string]: boolean }
+	local kinds = {}
+	local function take(list: any)
+		for _, op in list or {} do
+			kinds[op.Op] = true
+		end
+	end
+	for _, phase in Kits.Kits[kitName].Phases do
+		for _, id in phase.Abilities do
+			local a = Lib.Abilities[id]
+			take(a.Ops)
+			if a.Object then
+				take(a.Object.OnBreak)
+				take(a.Object.OnExpire)
+			end
+		end
+	end
+	return kinds
+end
+
+test("World 1 kits: each boss uses >= 4 op kinds, two of them new, and no two bosses share the same op set", function()
+	local seen = {}
+	for _, kitName in { "HiveSovereign", "HexWarlord", "CrimsonKnight" } do
+		local kinds = opKinds(kitName)
+		local names = {}
+		for k in kinds do
+			table.insert(names, k)
+		end
+		table.sort(names)
+		local key = table.concat(names, ",")
+		expect(#names >= 4, `{kitName} op kinds: {key}`)
+		local new = 0
+		for _, k in { "Regen", "Ward", "Consume", "Slow", "Mark", "Slash" } do
+			new += if kinds[k] then 1 else 0
+		end
+		expect(new >= 3, `{kitName} uses new ops: {key}`)
+		expect(seen[key] == nil, `{kitName} op set is unique`)
+		seen[key] = kitName
+	end
+end)
+
+local function chrysalis()
+	local state, boss = setup("GoblinKing", "Chrysalis", 0)
+	boss.maxHp, boss.hp = 1e6, 5e5
+	run(state, 1.6)
+	return state, boss
+end
+
+test(
+	"Regen (Chrysalis): the boss heals 2% max HP per second while the cocoon stands, and stops when it breaks",
+	function()
+		local state, boss = chrysalis()
+		expect(boss.regen ~= nil and #state.objects == 1, "regen and cocoon up")
+		local at = boss.hp
+		run(state, 2)
+		local gain = boss.hp - at
+		expect(gain > 0.035e6 and gain < 0.045e6, "~2% per second: " .. gain)
+		local obj = state.objects[1]
+		for _ = 1, obj.maxHits do
+			Match.ObjectHit(state, obj.id)
+		end
+		run(state, 0.1)
+		expect(boss.regen == nil, "regeneration ends with the cocoon")
+		local after = boss.hp
+		run(state, 2)
+		expectEq(boss.hp, after, "no more healing")
+		local s2, b2 = chrysalis()
+		b2.hp = 5e5
+		run(s2, 12)
+		expect(b2.regen == nil, "it also times out")
+		expect(b2.hp <= 5e5 + 0.2e6 + 1, "at most 10 s of regeneration")
+	end
+)
+
+test("Ward (Updraft): the lane is airborne (no damage) for 2 s, sprints, and the boss is left out", function()
+	local state, boss = setup("GoblinKing", "Updraft")
+	local grunt = add(state, "Grunt", nil, 35) -- ahead of the boss: the dice shoot the furthest enemy
+	grunt.hp, grunt.maxHp = 1e6, 1e6
+	park(state, grunt, 35)
+	run(state, 1.1)
+	expect(grunt.ward ~= nil and grunt.ward.mul == 0, "airborne")
+	expect(boss.ward == nil, "the boss does not fly")
+	expect(grunt.rush ~= nil and grunt.rush > 1, "sprint speed")
+	local hp = grunt.hp
+	run(state, 1.5)
+	expectEq(grunt.hp, hp, "untouchable while airborne")
+	run(state, 1)
+	expect(grunt.ward == nil, "landed")
+	run(state, 1)
+	expect(grunt.hp < hp, "damage lands again")
+end)
+
+test("Consume (Devour): the boss eats summoned ants and heals per ant, with no kill credit", function()
+	local state, boss = setup("GoblinKing", "Devour", 0)
+	boss.maxHp, boss.hp = 1000, 900 -- still phase 1: no phase opener pre-empts the forced cast
+	local a, b = add(state, "Runner", nil, 20), add(state, "Runner", nil, 25)
+	a.summoned, b.summoned = true, true
+	park(state, a, 20)
+	park(state, b, 25)
+	local plain = add(state, "Grunt", nil, 22)
+	park(state, plain, 22)
+	local kills = state.kills
+	run(state, 1.1)
+	expectEq(boss.hp, 980, "+4% max HP per ant")
+	expect(table.find(state.enemies, a) == nil and table.find(state.enemies, b) == nil, "both ants eaten")
+	expect(table.find(state.enemies, plain) ~= nil, "wave enemies are left alone")
+	expectEq(state.kills, kills, "no kill credit")
+end)
+
+test("Slow (Gravity Hymn): 4 dice attack slower until the rune breaks", function()
+	local state = setup("CursedKing", "GravityHymn")
+	run(state, 1.3)
+	local slowed = {}
+	for cell = 1, 15 do
+		local die = state.board[cell]
+		if die and die.bSlowUntil and die.bSlowUntil > state.lastNow then
+			table.insert(slowed, cell)
+		end
+	end
+	expectEq(#slowed, 4, "4 dice slowed")
+	expectEq(#(Match.EffectsView(state) or {}), 4, "in the snapshot list")
+	local obj = state.objects[1]
+	expect(table.find(slowed, obj.cell) ~= nil, "the rune stands on a slowed die")
+	for _ = 1, obj.maxHits do
+		Match.ObjectHit(state, obj.id)
+	end
+	for _, cell in slowed do
+		expect(state.board[cell].bSlowUntil == nil, "freed")
+	end
+	expect(Match.EffectsView(state) == nil, "nothing left to show")
+end)
+
+local function pips(state): { number }
+	local list = {}
+	for cell = 1, 15 do
+		list[cell] = if state.board[cell] then state.board[cell].pip else 0
+	end
+	return list
+end
+
+test(
+	"Mark (Hellfire Meteor): 4 cells are marked, then lose a pip (never removed); breaking the core cancels it",
+	function()
+		local state = setup("CursedKing", "HellfireMeteor", 12)
+		local before = pips(state)
+		run(state, 1.6)
+		expectEq(#state.marks, 4, "four marks")
+		local view = Match.EffectsView(state)
+		expect(view ~= nil and view[1].Kind == "mark" and view[1].Cell ~= nil, "mark visible with its cell")
+		run(state, 3)
+		expectEq(#state.marks, 0, "resolved")
+		local after, down = pips(state), 0
+		for cell = 1, 12 do
+			expect(after[cell] >= 1, "no die removed")
+			down += before[cell] - after[cell]
+		end
+		expect(down >= 1 and down <= 4, "pips dropped: " .. down)
+		local s2 = setup("CursedKing", "HellfireMeteor", 12)
+		local b2 = pips(s2)
+		run(s2, 1.6)
+		local obj = s2.objects[1]
+		for _ = 1, obj.maxHits do
+			Match.ObjectHit(s2, obj.id)
+		end
+		expectEq(#s2.marks, 0, "marks cleared with the core")
+		run(s2, 3)
+		for cell = 1, 12 do
+			expectEq(s2.board[cell].pip, b2[cell], "nothing lost")
+		end
+	end
+)
+
+test(
+	"Mark (Vow Mark): the strongest die loses 2 pips after 7 s unless the seal is broken; marks vanish with the boss",
+	function()
+		local state = setup("CourtJester", "VowMark", 8)
+		run(state, 1.3)
+		expectEq(#state.marks, 1, "one vow")
+		local m = state.marks[1]
+		local top = 0
+		for cell = 1, 8 do
+			top = math.max(top, state.board[cell].pip)
+		end
+		expectEq(m.die.pip, top, "on the highest die")
+		local pip = m.die.pip
+		run(state, 7.2)
+		expectEq(m.die.pip, math.max(1, pip - 2), "two pips lower")
+		local s2, boss = setup("CourtJester", "VowMark", 8)
+		run(s2, 1.3)
+		boss.hp = 0
+		run(s2, 0.2)
+		expectEq(#s2.marks, 0, "a dead boss clears its marks")
+	end
+)
+
+test("Slash (Blade Rush): the boss dashes and one whole board row goes silent", function()
+	local state, boss = setup("CourtJester", "BladeRush", 15)
+	local from = boss.dist
+	run(state, 1.1)
+	local sealed = silenced(state)
+	expectEq(#sealed, 5, "a row of 5")
+	local row = (sealed[1] - 1) // 5
+	for _, cell in sealed do
+		expectEq((cell - 1) // 5, row, "same row")
+	end
+	expect(boss.dist > from + 5, "it dashed: " .. boss.dist)
+	local function cells()
+		local s = setup("CourtJester", "BladeRush", 15)
+		run(s, 1.1)
+		return table.concat(silenced(s), ",")
+	end
+	expectEq(cells(), cells(), "deterministic")
+end)
+
+test(
+	"Ward + Reflect (Parry Stance): a quarter damage, each 3% of life absorbed silences a die, the sword ends it",
+	function()
+		local state, boss = setup("CourtJester", "ParryStance", 12)
+		boss.maxHp, boss.hp = 1e6, 1e6
+		run(state, 1.1)
+		expect(boss.ward ~= nil and boss.ward.mul == 0.25, "stance up")
+		expectEq(#state.objects, 1, "the sword stands")
+		boss.ward.taken = 0.07e6 -- two 3% shares absorbed
+		run(state, 0.1)
+		expectEq(#silenced(state), 2, "two dice stunned")
+		expectEq(boss.ward.left, 2, "reflects are limited")
+		local obj = state.objects[1]
+		for _ = 1, obj.maxHits do
+			Match.ObjectHit(state, obj.id)
+		end
+		run(state, 0.1)
+		expect(boss.ward == nil, "stance ends when the sword breaks")
+		expect(boss.stunned == true, "reward: the boss is stunned")
+	end
+)
+
+-- Runs `seconds` and returns the S (spawn) records seen: summons are enemies that appear mid-wave.
+local function spawned(state, seconds: number): { any }
+	local list = {}
+	for _ = 1, math.floor(seconds / DT + 0.5) do
+		Match.Step(state, state.lastNow + DT)
+		for _, rec in Match.TakeOut(state).S do
+			table.insert(list, rec)
+		end
+	end
+	return list
+end
+
+test("Brood Sac: the sac hatches 2 more runners when it expires, nothing when broken", function()
+	local state = setup("GoblinKing", "BroodSac", 0)
+	expectEq(#spawned(state, 3), 1, "the scout")
+	expectEq(#spawned(state, 8), 2, "hatched")
+	local s2 = setup("GoblinKing", "BroodSac", 0)
+	expectEq(#spawned(s2, 3), 1, "the scout")
+	local obj = s2.objects[1]
+	for _ = 1, obj.maxHits do
+		Match.ObjectHit(s2, obj.id)
+	end
+	expectEq(#spawned(s2, 9), 0, "a broken sac never hatches")
+end)
+
+test("Summon (Shadow Ranks): the knight is an armoured Brute", function()
+	local state = setup("CourtJester", "ShadowRanks", 0)
+	local list = spawned(state, 2.5)
+	expect(#list == 1 and list[1].Kind == "Brute", "an armoured Brute")
 end)

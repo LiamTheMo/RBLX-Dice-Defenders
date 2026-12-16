@@ -1,9 +1,9 @@
 -- Boss-die drop cutscene: shared timing so the client director and the server's Solo pause agree.
--- The cutscene plays when a boss wave's drop is a Mythic (Config/Dice M03-M05); see Assets/Models/Dice/reference/v1.00 Release/cutscene.
+-- The cutscene plays when a boss wave's drop is a Mythic (Config/Dice XM03-XM05); see Assets/Models/Dice/reference/v1.00 Release/cutscene.
 -- EVENTS is the single source of the 9 s timeline (ms, copy of _job/timeline.json); everything else derives from it.
 local DropCutscene = {}
 
-DropCutscene.IDS = table.freeze({ M03 = true, M04 = true, M05 = true }) -- Cursed King (Gavel), Court Jester (Harlequin), Goblin King (Marauder)
+DropCutscene.IDS = table.freeze({ XM03 = true, XM04 = true, XM05 = true }) -- Cursed King (Gavel), Court Jester (Harlequin), Goblin King (Marauder)
 
 -- start/end in ms on the cutscene clock (0 = Start); `only` limits an event to one drop id.
 DropCutscene.EVENTS = table.freeze({
@@ -14,7 +14,7 @@ DropCutscene.EVENTS = table.freeze({
 	table.freeze({ id = "die_rise_turn120", start = 3500, ["end"] = 4800 }),
 	table.freeze({ id = "thin_near_silence", start = 4800, ["end"] = 5300 }),
 	table.freeze({ id = "reveal", start = 5300, ["end"] = 5300 }),
-	table.freeze({ id = "m04_second_burst", start = 5550, ["end"] = 5550, only = "M04" }),
+	table.freeze({ id = "m04_second_burst", start = 5550, ["end"] = 5550, only = "XM04" }),
 	table.freeze({ id = "boss_dissolve", start = 5900, ["end"] = 6400 }),
 	table.freeze({ id = "hold_die_turn20", start = 6400, ["end"] = 8200 }),
 	table.freeze({ id = "stop_emitting", start = 8200, ["end"] = 8200 }),

@@ -1,3 +1,4 @@
+-- @release XM04
 -- Play tab logic: best text, start gating, world rows, milestone rows from Catalog + Meta, claim target, repeat payout.
 
 local Play = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Play
@@ -70,8 +71,8 @@ test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function
 		"2 RARE SHARDS",
 		"plural"
 	)
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG), "1 MIST VEIL DIE", "die")
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R01", Amount = 1 }, CATALOG, "Icon"), "1 MIST VEIL", "die icon")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R05", Amount = 1 }, CATALOG), "1 HAZE DIE", "die")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R05", Amount = 1 }, CATALOG, "Icon"), "1 HAZE", "die icon")
 	local frag = { Kind = "Material", Id = "TabletCommon", Amount = 5 }
 	expectEq(PlayLogic.rewardText(frag, CATALOG), "5 COMMON SHARDS", "material")
 	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "5 SHARD", "short")
@@ -299,6 +300,13 @@ end)
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()
 	local tiles, boss = PlayLogic.repeatTiles(CATALOG)
 	expectEq(#tiles, 5, "gold, gems, xp, shards, boss dice")
+	local bossTile = tiles[5]
+	expectEq(bossTile.Cycle[1].Id, "S04", "the Secret Sanguine is the boss die")
+	expectEq(bossTile.Cycle[1].Rarity, "Secret", "tinted as a Secret")
+	expect(
+		string.find(bossTile.Tip.Rows[1].Text, "Crimson Knight", 1, true) ~= nil,
+		"the odds name the boss that drops it"
+	)
 	expectEq(tiles[1].Label, "GOLD", "first")
 	expectEq(tiles[1].Text, tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
 	expectEq(boss ~= nil and string.sub(boss, 1, 11), "BOSS WAVE: ", "boss line")

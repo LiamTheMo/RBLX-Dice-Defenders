@@ -1,4 +1,4 @@
--- Moveset Phase 2 (Rules/Moveset event triggers, MovesetDuel pressure, shadows; Config/Movesets M01 and S02): every new trigger
+-- Moveset Phase 2 (Rules/Moveset event triggers, MovesetDuel pressure, shadows; Config/Movesets M04): every new trigger
 -- and effect, the Duel griefing budget, teammate boons, status stamps, determinism and a full-match smoke.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -105,9 +105,9 @@ local function probe(event: string, extra: any?)
 	return move
 end
 
-test("the move data is sound; M01 and S02 have the three pip rows, the Evo effects and written texts", function()
+test("the move data is sound; M04 has the three pip rows, the Evo effects and written texts", function()
 	expectEq(#Moveset.Validate(), 0, table.concat(Moveset.Validate(), "; "))
-	for _, id in { "M01", "S02" } do
+	for _, id in { "M04" } do
 		local pips, evos = {}, {}
 		for _, move in Data.Dice[id].moves do
 			pips[move.pip] = true
@@ -130,8 +130,7 @@ test("the move data is sound; M01 and S02 have the three pip rows, the Evo effec
 			end
 		end
 	end
-	expectEq(PipAbilities.rows("M01")[1].Text, Dice.Types.M01.description)
-	expectEq(PipAbilities.rows("S02")[1].Text, Dice.Types.S02.description)
+	expectEq(PipAbilities.rows("M04")[1].Text, Dice.Types.M04.description)
 	for name in Duel.FX do
 		expect(not string.find(name, "Life"), "no Duel move touches lives: " .. name)
 	end
@@ -285,50 +284,21 @@ end)
 -- Effects ----------------------------------------------------------------------------------------
 
 test(
-	"S02 Doom Crown pip 3: a leak drains % of CURRENT hp from every enemy (a boss a quarter), once per 30 s",
+	"M04 Twin Void pip 7: the Void Collapse beam takes % of MAX hp from all (boss tiny), and needs the tap pip",
 	function()
 		local state = newState()
-		place(state, 5, "S02", 3)
-		local grunt = addEnemy(state, "Grunt", 100000, 20)
-		local boss = addEnemy(state, "Boss", 100000, 25)
-		state.board[5].cd = HUGE -- the crown's own shots stay out of the numbers
-		addEnemy(state, "Grunt", HUGE, Layout.PathLength - 0.05, 50)
-		runFor(state, 0.3)
-		local pct = Data.Tags.pct.med
-		expect(math.abs(grunt.hp - 100000 * (1 - pct)) < 2, "grunt lost 4%: " .. grunt.hp)
-		expect(math.abs(boss.hp - 100000 * (1 - pct * 0.25)) < 2, "boss lost 1%: " .. boss.hp)
-		expectEq(#markers(state, "S02.doom"), 1)
-		addEnemy(state, "Grunt", HUGE, Layout.PathLength - 0.05, 50)
-		runFor(state, 0.3)
-		expectEq(#markers(state, "S02.doom"), 1, "30 s cooldown holds")
-		runFor(state, 31)
-		addEnemy(state, "Grunt", HUGE, Layout.PathLength - 0.05, 50)
-		runFor(state, 0.3)
-		expectEq(#markers(state, "S02.doom"), 2, "and opens again")
-		local below = newState()
-		place(below, 5, "S02", 2)
-		addEnemy(below, "Grunt", HUGE, Layout.PathLength - 0.05, 50)
-		runFor(below, 0.3)
-		expectEq(#markers(below, "S02.doom"), 0, "no row below pip 3")
-	end
-)
-
-test(
-	"M01 Twin Void pip 7: the Void Collapse beam takes % of MAX hp from all (boss tiny), and needs the tap pip",
-	function()
-		local state = newState()
-		place(state, 5, "M01", 7)
+		place(state, 5, "M04", 7)
 		local grunt = addEnemy(state, "Grunt", 100000, 20)
 		local boss = addEnemy(state, "Boss", 100000, 30)
-		expect(Match.TryCast(state, "M01", 1), "cast")
+		expect(Match.TryCast(state, "M04", 1), "cast")
 		expect(math.abs(grunt.hp - 100000 * (1 - Data.Tags.pct.med)) < 2, "grunt " .. grunt.hp)
 		expect(math.abs(boss.hp - 100000 * (1 - Data.Tags.pct.med * 0.1)) < 2, "boss " .. boss.hp)
-		expectEq(#markers(state, "M01.collapse"), 1)
-		expectEq(select(2, Match.TryCast(state, "M01", 1)), "Cooldown")
+		expectEq(#markers(state, "M04.collapse"), 1)
+		expectEq(select(2, Match.TryCast(state, "M04", 1)), "Cooldown")
 		local low = newState()
-		place(low, 5, "M01", 5)
+		place(low, 5, "M04", 5)
 		addEnemy(low, "Grunt", 1000, 20)
-		expectEq(select(2, Match.TryCast(low, "M01", 1)), "NotCastable", "pip 5 has no tap row")
+		expectEq(select(2, Match.TryCast(low, "M04", 1)), "NotCastable", "pip 5 has no tap row")
 	end
 )
 
@@ -336,17 +306,17 @@ test(
 	"Gather: blue shots pull the zone toward the target; the Evo 1 collapse gathers the whole lane, never a boss",
 	function()
 		local state = newState()
-		place(state, 5, "M01", 3)
+		place(state, 5, "M04", 3)
 		local front = addEnemy(state, "Grunt", HUGE, 50)
 		local near = addEnemy(state, "Grunt", HUGE, 44)
 		local far = addEnemy(state, "Grunt", HUGE, 10)
 		for _ = 1, 20 do
 			runFor(state, DT)
-			if #markers(state, "M01.gather") > 0 then
+			if #markers(state, "M04.gather") > 0 then
 				break
 			end
 		end
-		local rec = markers(state, "M01.gather")[1]
+		local rec = markers(state, "M04.gather")[1]
 		expect(rec ~= nil, "blue fired")
 		expect(
 			math.abs(near.dist - (44 + (50 - 44) * Data.Tags.frac.small)) < 0.01,
@@ -358,13 +328,13 @@ test(
 		expect(rec.Gt and math.abs(rec.Gt.At - 50) < 0.01, "the marker carries the gather center")
 		local function collapse(evo)
 			local s = newState()
-			place(s, 5, "M01", 7)
+			place(s, 5, "M04", 7)
 			if evo then
-				Match.SetEvo(s, 1, { M01 = evo })
+				Match.SetEvo(s, 1, { M04 = evo })
 			end
 			local a, b = addEnemy(s, "Grunt", HUGE, 40), addEnemy(s, "Grunt", HUGE, 80)
 			local boss = addEnemy(s, "Boss", HUGE, 70)
-			Match.TryCast(s, "M01", 1)
+			Match.TryCast(s, "M04", 1)
 			return a, b, boss
 		end
 		local a, b, boss = collapse(nil)
@@ -376,20 +346,20 @@ test(
 	end
 )
 
-test("M01 5+: a red shot within 2 s of a blue one detonates purple; the purple row needs pip 5", function()
+test("M04 5+: a red shot within 2 s of a blue one detonates purple; the purple row needs pip 5", function()
 	local function run(pip)
 		local state = newState()
-		place(state, 5, "M01", pip)
+		place(state, 5, "M04", pip)
 		addEnemy(state, "Grunt", HUGE, 30)
 		addEnemy(state, "Grunt", HUGE, 28)
 		runFor(state, 8)
 		return state
 	end
 	local s5, s3 = run(5), run(3)
-	expect(#markers(s5, "M01.purple") >= 2, "purple fired " .. #markers(s5, "M01.purple"))
-	expect(#markers(s5, "M01.purple") <= #markers(s5, "M01.red"), "never more than the red shots")
-	expectEq(#markers(s3, "M01.purple"), 0, "pip 3 has none")
-	expect(#markers(s3, "M01.red") >= 2 and #markers(s3, "M01.gather") >= 2, "pip 3 has blue and red")
+	expect(#markers(s5, "M04.purple") >= 2, "purple fired " .. #markers(s5, "M04.purple"))
+	expect(#markers(s5, "M04.purple") <= #markers(s5, "M04.red"), "never more than the red shots")
+	expectEq(#markers(s3, "M04.purple"), 0, "pip 3 has none")
+	expect(#markers(s3, "M04.red") >= 2 and #markers(s3, "M04.gather") >= 2, "pip 3 has blue and red")
 end)
 
 test("Shadow: a board-free ally that fights, is capped, never takes a cell, and fades with its wave", function()
@@ -429,76 +399,13 @@ test("Shadow: a board-free ally that fights, is capped, never takes a cell, and 
 	)
 end)
 
-test("Shadow at Evo 1 lasts 3 waves and the cap rises", function()
-	local state = newState()
-	place(state, 5, "S02", 5)
-	Match.SetEvo(state, 1, { S02 = 1 })
-	place(state, 6, "C01", 1)
-	addEnemy(state, "Grunt", HUGE, 30)
-	for i = 1, 40 do
-		addEnemy(state, "Grunt", 1, 30 + i * 0.01)
-	end
-	runFor(state, 60)
-	expectEq(#state.shadows, 6, "cap 6 at Evo 1: " .. #state.shadows)
-	state.wave = state.wave + 1
-	Match.Fire(state, "Clear", 1, nil)
-	expectEq(#state.shadows, 6, "still there next wave")
-	state.wave = state.wave + 3
-	Match.Fire(state, "Clear", 1, nil)
-	expectEq(#state.shadows, 0, "gone after 3 waves")
-end)
-
-test(
-	"S02 pip 7: Arise opens a window; every kill then lets a shadow hit the front for a share of the dead one, no chains",
-	function()
-		local state = newState()
-		place(state, 5, "S02", 7)
-		expect(Match.TryCast(state, "S02", 1) == false, "no enemy: nothing to cast at")
-		local dead = addEnemy(state, "Grunt", 1, 40)
-		dead.maxHp = 2000
-		local survivor = addEnemy(state, "Grunt", HUGE, 20)
-		local weak = addEnemy(state, "Grunt", 5, 10) -- would die to a shadow hit: the army never chains
-		weak.maxHp = 5
-		expect(Match.TryCast(state, "S02", 1), "Arise cast")
-		expect(state.meters.S02.arise > state.lastNow + 8, "a long window")
-		runFor(state, DT)
-		expect(dead.hp <= 0, "the crown killed the front one")
-		local share = 2000 * Data.Tags.share.med
-		expectEq(#markers(state, "S02.army"), 1, "exactly one shadow strike, its kill does not chain")
-		expect(weak.hp <= 0 or survivor.hp < HUGE, "the shadow hit the new front enemy")
-		expect(share == 100, "share of MAX hp: " .. share)
-		local closed = newState()
-		place(closed, 5, "S02", 7)
-		closed.meters = nil
-		addEnemy(closed, "Grunt", 1, 40)
-		addEnemy(closed, "Grunt", HUGE, 20)
-		runFor(closed, DT)
-		expectEq(#markers(closed, "S02.army"), 0, "no window, no army")
-	end
-)
-
-test("S02 pip 5: every 5th kill raises a shadow (a row of pip 5, not 3)", function()
-	local function run(pip)
-		local state = newState()
-		place(state, 5, "S02", pip)
-		for i = 1, 5 do
-			addEnemy(state, "Grunt", 1, 20 + i)
-		end
-		addEnemy(state, "Grunt", HUGE, 10)
-		runFor(state, 12)
-		return state
-	end
-	expectEq(#markers(run(5), "S02.raise"), 1, "one raise per 5 kills")
-	expectEq(#markers(run(3), "S02.raise"), 0, "pip 3 has none")
-end)
-
 test("percent damage: whole points, at least 1, scaled by Weak like any damage", function()
 	local state = newState()
-	place(state, 5, "M01", 7)
+	place(state, 5, "M04", 7)
 	local tiny = addEnemy(state, "Grunt", 10, 20)
 	local weak = addEnemy(state, "Grunt", 100000, 30)
 	weak.weak = { mul = 2, at = HUGE }
-	Match.TryCast(state, "M01", 1)
+	Match.TryCast(state, "M04", 1)
 	expect(tiny.hp <= 9 and tiny.hp == math.floor(tiny.hp), "min 1 whole point " .. tiny.hp)
 	expect(math.abs(100000 - weak.hp - 100000 * Data.Tags.pct.med * 2) < 3, "Weak doubles it " .. weak.hp)
 end)
@@ -717,32 +624,19 @@ test("Duel swap exchanges two opponent dice (ids kept); no effect outside a Duel
 end)
 
 test(
-	"Evo 2 effects need the stage: a Duel Collapse speeds the opponent lane only with Evo 2 (S02 Grunts likewise)",
+	"Evo 2 effects need the stage: a Duel Collapse speeds the opponent lane only with Evo 2",
 	function()
 		local function collapse(evo)
 			local state = newDuel()
-			place(state, 5, "M01", 7)
-			state.evo = { M01 = evo, S02 = evo }
+			place(state, 5, "M04", 7)
+			state.evo = { M04 = evo }
 			local theirs = addEnemy(state, "Grunt", HUGE, 30, 5, 2)
 			addEnemy(state, "Grunt", HUGE, 20, nil, 1)
-			Match.TryCast(state, "M01", 1)
+			Match.TryCast(state, "M04", 1)
 			return theirs
 		end
 		expect(collapse(2).rush ~= nil, "Evo 2 pressure")
 		expect(collapse(1).rush == nil and collapse(0).rush == nil, "none below Evo 2")
-		local function army(evo)
-			local state = newDuel()
-			place(state, 5, "S02", 7)
-			state.evo = { S02 = evo }
-			state.meters = { S02 = { arise = HUGE } }
-			addEnemy(state, "Grunt", 1, 40, nil, 1)
-			addEnemy(state, "Grunt", HUGE, 20, nil, 1)
-			runFor(state, DT)
-			return #state.pending
-		end
-		expectEq(army(2), 1, "a weaker copy walks into their lane")
-		expectEq(army(1), 0)
-		expectEq(army(0), 0)
 	end
 )
 
@@ -777,7 +671,7 @@ end)
 
 test("marker contract: every Mv record has Id 0, Seat, Type, Ids and (when set) the Pr / Sh / Gt extras", function()
 	local state = newState()
-	place(state, 5, "M01", 3)
+	place(state, 5, "M04", 3)
 	addEnemy(state, "Grunt", HUGE, 50)
 	addEnemy(state, "Grunt", HUGE, 44)
 	runFor(state, 3)
@@ -785,7 +679,7 @@ test("marker contract: every Mv record has Id 0, Seat, Type, Ids and (when set) 
 	for _, rec in state.out.F do
 		if rec.Mv then
 			seen += 1
-			expect(rec.Id == 0 and rec.Seat == 1 and rec.Type == "M01" and type(rec.Ids) == "table", rec.Mv)
+			expect(rec.Id == 0 and rec.Seat == 1 and rec.Type == "M04" and type(rec.Ids) == "table", rec.Mv)
 		end
 	end
 	expect(seen >= 2, "markers were emitted")
@@ -831,21 +725,20 @@ local function digest(state)
 	return table.concat(parts, "|")
 end
 
-test("full-match smoke with M01 and S02: their moves fire, state stays sane, and two runs match exactly", function()
-	local deck = { "M01", "S02", "C01", "C02", "C03" }
+test("full-match smoke with M04: their moves fire, state stays sane, and two runs match exactly", function()
+	local deck = { "M04", "C01", "C02", "C03", "C04" }
 	local a, b = smoke(deck, 240), smoke(deck, 240)
 	expectEq(digest(a), digest(b), "deterministic")
 	expect(a.wave >= 3, "the match advanced: wave " .. a.wave)
-	for _, id in { "M01.gather", "M01.red", "S02.raise" } do
+	for _, id in { "M04.gather", "M04.red" } do
 		expect(a.mvStats and a.mvStats[id] and a.mvStats[id].n > 0, id .. " fired")
 	end
 	for _, rec in a.out.F do
 		expect(rec.Mv == nil or type(rec.Mv) == "string", "marker names are strings")
 	end
-	expect(#(a.shadows or {}) <= 3, "the shadow cap holds")
 end)
 
-test("old behaviour holds: a deck without M01 / S02 emits no Phase 2 markers and creates no shadows", function()
+test("old behaviour holds: a deck without M04 emits no Phase 2 markers and creates no shadows", function()
 	local state = smoke(Dice.Deck, 60)
 	expect(state.shadows == nil, "no shadows")
 	for _, rec in state.out.F do

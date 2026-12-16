@@ -5,6 +5,9 @@
 local BossPortraits = {
 	GoblinKing = { Image = "rbxassetid://98413462146998", Size = Vector2.new(64, 64) }, -- GoblinKing.png
 	CursedKing = { Image = "rbxassetid://71164671005746", Size = Vector2.new(64, 64) }, -- CursedKing.png
+	KingAnt = { Image = "rbxassetid://109786858433887", Size = Vector2.new(64, 64) }, -- KingAnt.png (W1B1, uploaded 2026-12-16)
+	MageOrc = { Image = "rbxassetid://120237694916450", Size = Vector2.new(64, 64) }, -- MageOrc.png (W1B2, uploaded 2026-12-16)
+	CrimsonKnight = { Image = "rbxassetid://94628078387814", Size = Vector2.new(64, 64) }, -- CrimsonKnight.png (W1B3, uploaded 2026-12-16)
 	CourtJester = { Image = "rbxassetid://107425248234616", Size = Vector2.new(64, 64) }, -- CourtJester.png
 	AvalancheKing = { Image = "rbxassetid://123257700699102", Size = Vector2.new(64, 64) }, -- AvalancheKing.png (World 2)
 	BlizzardShaman = { Image = "rbxassetid://119740420219385", Size = Vector2.new(64, 64) }, -- BlizzardShaman.png (World 2)

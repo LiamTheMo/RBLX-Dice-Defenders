@@ -1,5 +1,5 @@
 --!strict
--- Uploaded enemy models (group 33284082, Model assets, Approved): one skinned MeshPart with Bones and a SurfaceAppearance
+-- Uploaded enemy models (group 33284082, Model assets, Approved): one skinned MeshPart with Bones and a SurfaceAppearance (King Ant: plus a wings MeshPart)
 -- colour map each (Blender -> FBX, tools/enemies/w1). EnemyModelService loads them into ReplicatedStorage.EnemyModels under
 -- the template name below; the walk is baked in Controllers/BossWalkData/<name> and played on the Bones by EnemyRig.
 -- Texture = the owner's colour-map PNG (Assets/Models/Enemies/_v2/<ID>/<ID>_Color.png) uploaded directly as an Image asset (group 33284082,
@@ -11,7 +11,9 @@
 
 local EnemyAssets = {}
 
-export type Entry = { AssetId: number, Texture: number, Variant: string, Tris: number, Cycle: number }
+export type Wings = { AssetId: number, Texture: number, Transparency: number }
+-- Wings (optional): a second skinned MeshPart on the same bones (own mesh + own texture with its alpha), translucent via Transparency.
+export type Entry = { AssetId: number, Texture: number, Variant: string, Tris: number, Cycle: number, Wings: Wings? }
 
 EnemyAssets.Models = table.freeze({
 	RiftScarab = table.freeze({
@@ -63,11 +65,28 @@ EnemyAssets.Models = table.freeze({
 		Tris = 5500,
 		Cycle = 1.3,
 	}),
-	RiftWarden = table.freeze({
-		AssetId = 110889369721434,
-		Texture = 112128343542085,
+	-- KingAnt: body mesh + a separate translucent wings MeshPart (the wings joined into one opaque atlas rendered black in game);
+	-- tools/enemies/w1/split_kingant.py. Tris = body 3786 + wings 368.
+	KingAnt = table.freeze({
+		AssetId = 137643890858936,
+		Texture = 91064606827465,
 		Variant = "W1B1",
-		Tris = 9244,
+		Tris = 4154,
+		Cycle = 1.5,
+		Wings = table.freeze({ AssetId = 86180237132791, Texture = 110737495709968, Transparency = 0.3 }),
+	}),
+	MageOrc = table.freeze({
+		AssetId = 86622263742624,
+		Texture = 128130703184593,
+		Variant = "W1B2",
+		Tris = 5552,
+		Cycle = 1.5,
+	}),
+	CrimsonKnight = table.freeze({
+		AssetId = 80286772210025,
+		Texture = 74853703776076,
+		Variant = "W1B3",
+		Tris = 4318,
 		Cycle = 1.5,
 	}),
 }) :: { [string]: Entry }

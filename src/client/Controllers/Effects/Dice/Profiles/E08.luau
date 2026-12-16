@@ -1,6 +1,7 @@
 --!strict
--- E13 Mint (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns the payout period and the Mp amount.
--- Source: _work_vfx\dice\E13\study.json + emitter_build.md. Zero meshes, zero beams: the coin is a flat HardGlow oval
+-- TEMPORARY profile for E08 Dissonance: a copy of the old E13 profile until this die gets its own VFX pass.
+-- E08 Mint (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns the payout period and the Mp amount.
+-- Source: _work_vfx\dice\E08\study.json + emitter_build.md. Zero meshes, zero beams: the coin is a flat HardGlow oval
 -- (squash 0.5 -> 1.0, a tumble) over a bigger darker rim oval, glows are SoftGlow, spikes are VelocityParallel Streaks, the
 -- timer is a flat RingThick on the die top plus motes drawn inward. Overgrowth recipe: three-key ramps, no white stop
 -- (flash ramps start in a tint of the die colours, alpha capped ~0.7), unequal size / rot / speed, short dark smoke only.
@@ -8,10 +9,10 @@
 -- Epic cap: 5 layers, 6 emitters per beat, 100 live. Dropped study layers (not schema-2 layers or cap pressure): every LIGHT,
 -- boss_nudge (screen), the +MP label and cap_badge BADGEs (R15), die_scale (the board's), the 4-gap decal ring (one flat
 -- RingThick instead, a gapped texture is a framework gap).
--- Server truth: the payout period comes from E13.periodSeconds (10 s, 9 at class 11, 8 at class 15); the +MP amount is
--- ctx.mp via E13.mpText, never a literal. The timer fill rate cannot tween over the period in schema 2 (wiring: play the
+-- Server truth: the payout period comes from E08.periodSeconds (10 s, 9 at class 11, 8 at class 15); the +MP amount is
+-- ctx.mp via E08.mpText, never a literal. The timer fill rate cannot tween over the period in schema 2 (wiring: play the
 -- telegraph beat at MintAt - 500 ms).
-local E13 = {}
+local E08 = {}
 
 local HI, MID, BASE, DEEP = "#CFF5C0", "#A8F0B8", "#2E8B57", "#1F6A40"
 local COIN, COINHI, COINDEEP = "#F4D35E", "#F4D35E", "#F4D35E" -- sheet yellow glint #F4D35E only (glints / chips / payout coins)
@@ -187,15 +188,15 @@ local function hit(sfx: string, k: number, spikes: number, smoke: number, chips:
 	return { dur_ms = 450, layers = layers }
 end
 
-E13.schema = 2
-E13.id = "E13"
-E13.name = "Curse Coin"
-E13.palette = { hot = HI, mid = MID, cool = BASE }
-E13.POP_MS = 150
-E13.TELEGRAPH_MS = 500
+E08.schema = 2
+E08.id = "E08"
+E08.name = "Dissonance"
+E08.palette = { hot = HI, mid = MID, cool = BASE }
+E08.POP_MS = 150
+E08.TELEGRAPH_MS = 500
 
--- Server period (DiceClasses E13: every 10, 9 at class 11, 8 at class 15).
-function E13.periodSeconds(class: number): number
+-- Server period (DiceClasses E08: every 10, 9 at class 11, 8 at class 15).
+function E08.periodSeconds(class: number): number
 	if class >= 15 then
 		return 8
 	elseif class >= 11 then
@@ -204,16 +205,16 @@ function E13.periodSeconds(class: number): number
 	return 10
 end
 
-function E13.mpText(mp: any): string?
+function E08.mpText(mp: any): string?
 	if type(mp) ~= "number" or mp <= 0 then
 		return nil
 	end
 	return ("+%d MP"):format(math.floor(mp + 0.5))
 end
 
--- shortcut: legacy Loop phase kept only because DiceWiring still calls profile.statusPhase for E13 (the wiring is not
+-- shortcut: legacy Loop phase kept only because DiceWiring still calls profile.statusPhase for E08 (the wiring is not
 -- schema-2 yet); delete with that call once the wiring plays beats.status. Nothing else reads it.
-function E13.statusPhase(periodS: number)
+function E08.statusPhase(periodS: number)
 	local p = math.clamp(periodS, 1, 10)
 	local function fade(a: string, b: string, d: string)
 		return { { 0, Color3.fromHex(a) }, { 0.35, Color3.fromHex(b) }, { 1, Color3.fromHex(d) } }
@@ -260,7 +261,7 @@ function E13.statusPhase(periodS: number)
 	}
 end
 
-E13.beats = {
+E08.beats = {
 	idle = {
 		dur_ms = 3000,
 		loop = true,
@@ -809,7 +810,7 @@ local function capBadge(n: number)
 end
 
 for n = 1, 3 do
-	table.insert(E13.beats.ability, capBadge(n))
+	table.insert(E08.beats.ability, capBadge(n))
 end
 
-return E13
+return E08

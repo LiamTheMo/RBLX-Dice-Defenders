@@ -38,6 +38,30 @@ Kits.Kits = {
 		{ From = 0.34, Abilities = { "DiceShuffle", "WarBanner", "AxeCleave" } },
 		{ From = 0.67, Abilities = { "AntSwarm", "WarBanner", "DiceShuffle", "AxeCleave" }, Interval = 10 },
 	}),
+	-- Crimson Knight (World 1's third boss, ability variant CourtJester): a duellist. Blade rush strikes a whole row and armoured knights
+	-- (ops Dive / Slash / Summon), then a parry stance that answers blows with board stuns (Ward + Reflect), then a vow mark on the
+	-- strongest die (Mark) and a fury (Haste / Shield).
+	CrimsonKnight = kit(3, 12, {
+		{ From = 0, Abilities = { "BladeRush", "ShadowRanks" } },
+		{ From = 0.34, Abilities = { "ParryStance", "BladeRush", "ShadowRanks" } },
+		{ From = 0.67, Abilities = { "VowMark", "ParryStance", "BladeRush", "CrimsonFury" }, Interval = 10 },
+	}),
+	-- King Ant (World 1's first boss, ability variant GoblinKing; the ant king): an attrition swarm. Gales and a hatching brood sac (Swap /
+	-- Silence / Summon), then a regrowth chrysalis (Regen) and an updraft that makes the lane untouchable (Ward), then it devours its own
+	-- brood (Consume) and frenzies (the Rift Warden kit above stays defined but unassigned).
+	HiveSovereign = kit(3, 12, {
+		{ From = 0, Abilities = { "WingGale", "BroodSac" } },
+		{ From = 0.34, Abilities = { "Chrysalis", "Updraft", "BroodSac" } },
+		{ From = 0.67, Abilities = { "HiveFrenzy", "BroodSac", "Devour", "Updraft", "Chrysalis" }, Interval = 10 },
+	}),
+	-- Mage Orc (World 1's second boss, ability variant CursedKing; the high-orc shaman): a spellcaster that bends the board. A gravity hymn
+	-- slows dice (Slow) with raiders, then falling meteors that mark cells (Mark) and a war chant that armours the lane (Ward), then both
+	-- together with a barrier (the Frost Matriarch kit above stays defined but unassigned).
+	HexWarlord = kit(3, 12, {
+		{ From = 0, Abilities = { "GravityHymn", "RaiderCall" } },
+		{ From = 0.34, Abilities = { "HellfireMeteor", "WarChant", "RaiderCall" } },
+		{ From = 0.67, Abilities = { "WarChant", "HellfireMeteor", "HexBarrier", "GravityHymn" }, Interval = 10 },
+	}),
 	-- World 2
 	RibbonQueen = kit(3, 16, {
 		{ From = 0, Abilities = { "GlacialArmor" } },
@@ -91,7 +115,7 @@ Kits.Kits = {
 -- [world][boss variant id (Bosses.ByWorld)] = kit name. W3 / W4 reuse the six variant ids (and so their walk, portrait and model keys)
 -- but run their own kits; the look of a variant is Worlds.luau's `Ability` field, so pairing a look with another set is a one-line edit here.
 Kits.Assign = {
-	[1] = { GoblinKing = "RiftWarden", CursedKing = "FrostMatriarch", CourtJester = "OrcWarlord" },
+	[1] = { GoblinKing = "HiveSovereign", CursedKing = "HexWarlord", CourtJester = "CrimsonKnight" }, -- RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
 	[2] = { AvalancheKing = "RibbonQueen", BlizzardShaman = "DrumDemon", IceDragon = "SilkMatriarch" },
 	[3] = { GoblinKing = "ShrineBeast", CursedKing = "CoreMothership", CourtJester = "BlackMound" },
 	[4] = { AvalancheKing = "PatchworkCalamity", BlizzardShaman = "EmberColossus", IceDragon = "GroveTitan" },
@@ -201,10 +225,10 @@ function Kits.Validate(): { string }
 			if o.Mode == "Persist" and o.Anchor == "Cell" then
 				local seals = false
 				for _, op in a.Ops do
-					seals = seals or (op.Op == "Silence" and op.Seal == true)
+					seals = seals or ((op.Op == "Silence" or op.Op == "Slow") and op.Seal == true) or op.Op == "Mark"
 				end
 				if not seals then
-					bad(id .. ": a Cell object needs a sealing Silence op")
+					bad(id .. ": a Cell object needs a sealing Silence / Slow or a Mark op")
 				end
 			end
 			checkOps(id .. ".OnBreak", o.OnBreak or { { Op = "Cleanse" } })

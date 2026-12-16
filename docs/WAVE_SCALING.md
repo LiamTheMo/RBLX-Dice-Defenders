@@ -7,11 +7,11 @@ Waves are endless in Infinite Solo, Co-op and Duel; a Stage run (below) ends at 
 This follows the Random Dice Defense scaling model as community data-mining describes it (the owner's summary). The rules are implemented in `src/server/Config/CoopWaves.luau`; all HP is in Roblox HP.
 
 - **Start:** wave 1 has b = 100.
-- **Regular monsters:** Base HP = b + d × n. n is the spawn slot, 1 to 10 in the model. The game sends twice as many Grunts and Runners per wave (20 slots, n = 1 to 20) at half the per-slot step (b + d × n / 2), so the wave-to-wave chain is unchanged.
+- **Regular monsters:** Base HP = b + d × n. n is the spawn slot, 1 to 10 in the model. The game sends exactly these 10 slots per wave at the full per-slot step.
 - **Step d (the owner's exact Random Dice formula):** d(1) = 10 and d(w) = d(w-1) + Delta(w), Delta(w) = 10 x ceil(w/10) for waves 2-50 and 50 x ceil(w/10) from wave 51, unbounded. d(10) = 100, d(11) = 120, d(20) = 300, d(21) = 330, d(30) = 600, d(31) = 640, d(40) = 1000, d(41) = 1050, d(50) = 1500, d(51) = 1800, d(60) = 4500, d(61) = 4850, d(70) = 8000, d(80) = 12000, d(111) = 27600. Checkpoints: b(20) = 23600, b(50) = 267600 (10th monster 282600), wave 51 runs 284400 to 300600, b(112) = 8361100, b(1000) = 8.39e9, b(1500) = 2.83e10 (exact in a double). **Owner note:** the worked example "b(50) = 213500" does not follow from the formula; the code implements the formula.
 - **Carry:** the next wave's b is b + d × 10 (the model's 10th regular slot); it is not multiplied by the growth factor below.
 - **Regular growth:** Grunts and Runners (not Brutes or Bosses) are also multiplied by 1 + 0.1 × (boss waves so far − 1), at least 1 (`CoopWaves.RegularGrowth`). Duel waves skip it.
-- **Fast (Runner):** Base HP × 0.5. On mini-boss waves the last slots are Runners: ceil(wave / 10) × 2 of them up to wave 60 (2 at wave 4, 4 at wave 14 ...), then 12 (61–66), 14 (67–74), 16 (75–84) and 18 (85 on), out of the 20 slots. Duel waves have up to 10 Runners instead (see below).
+- **Fast (Runner):** Base HP × 0.5. On mini-boss waves the last slots are Runners: ceil(wave / 10) of them up to wave 60 (2 at wave 4, 4 at wave 14 ...), then 6 (61–66), 7 (67–74), 8 (75–84) and 9 (85 on), out of the 10 slots. Duel waves have up to 5 Runners instead (see below).
 - **Mini-Boss (Brute):** Base HP × (5 + 1.5 × (k − 1)), where k counts the mini-bosses up to and including this wave. It takes slot 1 of its wave at HP b + d (full step, not halved).
 - **Boss:** Base HP × (10 + 1.5 × (k − 1)), where k counts the bosses up to and including this wave. A boss wave is a single boss in slot 1 at HP (b + d) × the boss factor.
 
@@ -31,7 +31,7 @@ Waves 112-499 are Challenge Tier 1, 500-1000 Tier 2, 1001-1500 Tier 3 and 1501+ 
 
 ## Duel (1v1)
 
-Duel mobs use the same HP model (20 slots, no growth factor) with no boss or mini-boss in the wave queue; Runners grow with the wave instead (`min(5, wave // 3)` x 2 of the 20 slots). Each wave also ends in a Duel boss. See [DICE_RATING.md](DICE_RATING.md).
+Duel mobs use the same HP model (10 slots, no growth factor) with no boss or mini-boss in the wave queue; Runners grow with the wave instead (`min(5, wave // 3)` of the 10 slots). Each wave also ends in a Duel boss. See [DICE_RATING.md](DICE_RATING.md).
 
 ## Stages and worlds
 

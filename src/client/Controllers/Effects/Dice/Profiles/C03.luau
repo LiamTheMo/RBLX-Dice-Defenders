@@ -173,7 +173,7 @@ end
 
 C03.schema = 2
 C03.id = "C03"
-C03.name = "Gate Maul"
+C03.name = "Mauler"
 C03.palette = { hot = HI, mid = MID, cool = BASE }
 C03.beats = {
 	idle = {

@@ -6,6 +6,7 @@
 -- Profile.Refund = { Claimed, Gems, Coins, Version, Breakdown = { [rarity] = { Copies, Gems, Coins } } }: absent = not decided yet.
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local LegacyDice = require(script.Parent.Parent.Config.LegacyDice)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local Rewards = require(script.Parent.Rewards)
@@ -47,8 +48,7 @@ local function cap(n: number, max: number): number
 end
 
 -- Copies of the die ever obtained and the Gold its levels cost; entry = a stored { Level, Copies } (bad parts count as 0 / 1).
-local function dieTotals(id: string, entry: any): (number, number)
-	local rarity = Dice.Types[id].rarity
+local function dieTotals(id: string, entry: any, rarity: string): (number, number)
 	local level = if Validate.IsInt(entry.Level, 1, Progression.DieLevel.Max)
 		then Progression.Clamp(rarity, entry.Level)
 		else 1
@@ -68,7 +68,8 @@ local function dieTotals(id: string, entry: any): (number, number)
 end
 
 -- { Gems, Coins, Capped, Breakdown } for a profile's Dice (any shape: unknown ids and corrupt entries are skipped).
-function Refund.Compute(profile: any, cfg: any?)
+-- `legacy` = true reads the ids as the retired v21 roster (Config/LegacyDice), for the v21 -> v22 migration.
+function Refund.Compute(profile: any, cfg: any?, legacy: boolean?)
 	cfg = cfg or Balance.RevampRefund
 	local pool = RollConfig.ById[cfg.Pool]
 	local price = if pool then Roll.Price(pool, 1, 0) else nil
@@ -79,9 +80,12 @@ function Refund.Compute(profile: any, cfg: any?)
 	end
 	local perRarity = {}
 	for id, entry in owned do
-		if type(id) == "string" and Dice.Types[id] ~= nil and type(entry) == "table" then
-			local rarity = Dice.Types[id].rarity
-			local copies, gold = dieTotals(id, entry)
+		local rarity = if type(id) ~= "string"
+			then nil
+			elseif legacy then LegacyDice.Rarity[id]
+			else (Dice.Types[id] or {}).rarity
+		if rarity ~= nil and type(entry) == "table" then
+			local copies, gold = dieTotals(id, entry, rarity)
 			local row = perRarity[rarity] or { Copies = 0, Gems = 0, Coins = 0 }
 			row.Copies += copies
 			row.Coins += gold
@@ -104,6 +108,36 @@ function Refund.Compute(profile: any, cfg: any?)
 	out.Gems, out.Coins = cap(gems, cfg.MaxGems), cap(coins, cfg.MaxCoins)
 	out.Capped = out.Gems < gems or out.Coins < coins
 	return out
+end
+
+-- v21 -> v22: the retired dice (`retired` = { [oldId] = stored entry }) are paid back into profile-shaped `record` (a cleaned
+-- Refund record or nil) and the new record is returned: a pending one grows, a claimed or absent one becomes a new pending one.
+-- Nothing to pay (no entries, or no copies and no Gold) returns `record` unchanged.
+function Refund.AddRetired(record: any, retired: any, cfg: any?): any
+	cfg = cfg or Balance.RevampRefund
+	local result = Refund.Compute({ Dice = retired }, cfg, true)
+	if result.Gems == 0 and result.Coins == 0 then
+		return record
+	end
+	local pending = type(record) == "table" and record.Claimed == false
+	local gems = result.Gems + (if pending then record.Gems else 0)
+	local coins = result.Coins + (if pending then record.Coins else 0)
+	local breakdown = {}
+	for rarity, row in (if pending then record.Breakdown else {}) do
+		breakdown[rarity] = table.clone(row)
+	end
+	for rarity, row in result.Breakdown do
+		local have = breakdown[rarity] or { Copies = 0, Gems = 0, Coins = 0 }
+		breakdown[rarity] =
+			{ Copies = have.Copies + row.Copies, Gems = have.Gems + row.Gems, Coins = have.Coins + row.Coins }
+	end
+	return {
+		Claimed = false,
+		Gems = math.min(gems, cfg.MaxGems),
+		Coins = math.min(coins, cfg.MaxCoins),
+		Version = 22,
+		Breakdown = breakdown,
+	}
 end
 
 -- Resets the dice to the starter set (the only thing the refund takes): no traits, no levels, no spare copies.

@@ -1,5 +1,5 @@
 --!strict
--- Pure rules behind the Commons C08-C11 effects (no Instances, tested headless in tests/luau/commonsfx.spec.luau).
+-- Pure rules behind the Commons C14-XC11 effects (no Instances, tested headless in tests/luau/commonsfx.spec.luau).
 -- Every number here is a timing from new\timing-and-design-brief.txt; the client never decides gameplay numbers,
 -- it only reads the server's record fields (Hv, Wg, Rt) through plan().
 
@@ -11,7 +11,7 @@ local function clamp01(x: number): number
 	return math.clamp(x, 0, 1)
 end
 
--- C08 Anvil: lift 0.5 s, hold 0.1 s, slam 0.12 s = 0.72 s before the hit (brief: damage at 0.72 s). The real flight is
+-- C14 Anvil: lift 0.5 s, hold 0.1 s, slam 0.12 s = 0.72 s before the hit (brief: damage at 0.72 s). The real flight is
 -- the server's (distance based): shorter flights compress all three phases by the same factor, longer ones idle first.
 Logic.ANVIL = table.freeze({ lift = 0.5, hold = 0.1, slam = 0.12 })
 Logic.ANVIL_RISE = 1.5 -- studs the slab climbs above the launch point
@@ -30,13 +30,13 @@ function Logic.anvilPhase(t: number, flight: number): (number, number)
 	return lift, slam
 end
 
--- C09 Wager: the coin's face flickers through three tints at 20 Hz (brief: 0.12 s re-roll flicker, step 20 Hz).
+-- C15 Wager: the coin's face flickers through three tints at 20 Hz (brief: 0.12 s re-roll flicker, step 20 Hz).
 Logic.FLICKER_HZ = 20
 function Logic.faceIndex(t: number, count: number): number
 	return math.floor(t * Logic.FLICKER_HZ) % count + 1
 end
 
--- C09 number burst: studs 2.0 (bucket 1) to 5.0 (bucket 6); pop 0.25 s out-back, fade over the last 0.1 s of 0.4 s.
+-- C15 number burst: studs 2.0 (bucket 1) to 5.0 (bucket 6); pop 0.25 s out-back, fade over the last 0.1 s of 0.4 s.
 Logic.DIGIT = table.freeze({ life = 0.4, pop = 0.25, fade = 0.1, min = 2.0, max = 5.0 })
 function Logic.digitStuds(wg: number): number
 	local d = Logic.DIGIT
@@ -53,7 +53,7 @@ function Logic.digitFade(age: number): number -- 0 = opaque, 1 = gone
 	return clamp01((age - (d.life - d.fade)) / d.fade)
 end
 
--- C10 Shackle root: wrap 0.15 s, hold until `ending - 0.2`, snap 0.2 s. `ending` is the server's Rt (hit + 1.5 s).
+-- XC10 Shackle root: wrap 0.15 s, hold until `ending - 0.2`, snap 0.2 s. `ending` is the server's Rt (hit + 1.5 s).
 Logic.ROOT = table.freeze({ wrap = 0.15, snap = 0.2, links = 8 })
 -- wrap 0..1 (ease at the caller), arc 1..0 = fraction of the hold still left (the shrinking arc timer), snap 0..1.
 function Logic.rootState(now: number, start: number, ending: number): (number, number, number)

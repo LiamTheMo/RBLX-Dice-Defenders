@@ -35,7 +35,7 @@ test("the switch is off by default; every rarity has 3 to 5 levels, rising cost,
 end)
 
 test("Raise: needs the top level, spends the copies, one level at a time, stops at the max", function()
-	local id = "L01"
+	local id = "L07"
 	local low = ProfileSchema.Default()
 	low.Dice[id] = { Level = 1, Copies = 99 }
 	local ok, code = Mastery.Raise(low, id)
@@ -57,23 +57,23 @@ test("Raise: unknown, unowned and corrupt entries are refused without a write", 
 	expectEq(select(2, Mastery.Raise(ProfileSchema.Default(), "ZZZ")), "UnknownDie", "unknown")
 	expectEq(select(2, Mastery.Raise(ProfileSchema.Default(), 5)), "UnknownDie", "non-string")
 	local none = ProfileSchema.Default()
-	none.Dice.L01 = nil
-	expectEq(select(2, Mastery.Raise(none, "L01")), "NotOwned", "unowned")
+	none.Dice.L07 = nil
+	expectEq(select(2, Mastery.Raise(none, "L07")), "NotOwned", "unowned")
 	for _, bad in
 		{ "x", { Level = 0 / 0, Copies = 1 }, { Level = 9, Copies = -1 }, { Level = 9, Copies = 5, Mas = 99 } }
 	do
 		local p = ProfileSchema.Default()
-		p.Dice.L01 = bad
-		expectEq(select(2, Mastery.Raise(p, "L01")), "BadAmount", "corrupt entry")
+		p.Dice.L07 = bad
+		expectEq(select(2, Mastery.Raise(p, "L07")), "BadAmount", "corrupt entry")
 	end
 end)
 
 test("perks: damage and crit follow the levels, and are zero while the switch is off", function()
-	local p = maxed("L01", 0, 2)
-	p.Dice.M01 = { Level = Progression.MaxLevel("Mythic"), Copies = 0, Mas = 1 }
+	local p = maxed("L07", 0, 2)
+	p.Dice.M04 = { Level = Progression.MaxLevel("Mythic"), Copies = 0, Mas = 1 }
 	local dmg = Mastery.DamageBy(p, ON)
-	expectEq(dmg.L01, DieMastery.Perk("Legendary", 2).Dmg, "legendary damage")
-	expectEq(dmg.M01, DieMastery.Perk("Mythic", 1).Dmg, "mythic damage")
+	expectEq(dmg.L07, DieMastery.Perk("Legendary", 2).Dmg, "legendary damage")
+	expectEq(dmg.M04, DieMastery.Perk("Mythic", 1).Dmg, "mythic damage")
 	expectEq(
 		Mastery.CritBonus(p, ON),
 		DieMastery.Perk("Legendary", 2).Crit + DieMastery.Perk("Mythic", 1).Crit,
@@ -81,7 +81,7 @@ test("perks: damage and crit follow the levels, and are zero while the switch is
 	)
 	expectEq(next(Mastery.DamageBy(p)), nil, "off by default: no damage perk")
 	expectEq(Mastery.CritBonus(p), 0, "off by default: no crit perk")
-	expectEq(Mastery.Levels(p).L01, 2, "display levels ignore the switch")
+	expectEq(Mastery.Levels(p).L07, 2, "display levels ignore the switch")
 end)
 
 test("Match.SetMastery multiplies one die's class damage and ignores bad input", function()
@@ -94,14 +94,14 @@ test("Match.SetMastery multiplies one die's class damage and ignores bad input",
 end)
 
 test("schema: Mas survives a save, a bad Mas is dropped, a v20 save migrates", function()
-	local p = maxed("L01", 3, 2)
-	expectEq(ProfileSchema.Migrate(p).Dice.L01.Mas, 2, "kept")
-	p.Dice.L01.Mas = 99
-	expectEq(ProfileSchema.Migrate(p).Dice.L01.Mas, nil, "beyond the rarity max")
+	local p = maxed("L07", 3, 2)
+	expectEq(ProfileSchema.Migrate(p).Dice.L07.Mas, 2, "kept")
+	p.Dice.L07.Mas = 99
+	expectEq(ProfileSchema.Migrate(p).Dice.L07.Mas, nil, "beyond the rarity max")
 	local old =
-		ProfileSchema.Migrate({ Version = 20, Gems = 5, RunsPlayed = 3, Dice = { L01 = { Level = 2, Copies = 1 } } })
+		ProfileSchema.Migrate({ Version = 20, Gems = 5, RunsPlayed = 3, Dice = { L01 = { Level = 2, Copies = 1 } } }) -- old L01 is the new L07
 	expectEq(old.Version, ProfileSchema.VERSION, "version")
-	expectEq(old.Dice.L01.Mas, nil, "no mastery yet")
+	expectEq(old.Dice.L07.Mas, nil, "no mastery yet")
 	expectEq(old.Onboarded, true, "a player who finished a run has seen the steps")
 	expectEq(
 		ProfileSchema.Migrate({ Version = 20, RunsPlayed = 0 }).Onboarded,
@@ -116,7 +116,7 @@ test(
 	function()
 		local shape = RemoteGuard.Specs.RaiseMastery
 		expectEq(shape.argc, 2, "seq and id")
-		expect(shape.check("L01") and shape.check(("x"):rep(8)), "valid")
+		expect(shape.check("L07") and shape.check(("x"):rep(8)), "valid")
 		for _, bad in { "", ("x"):rep(9), 5, true, {}, 0 / 0 } do
 			expect(not shape.check(bad), "rejects " .. tostring(bad))
 		end

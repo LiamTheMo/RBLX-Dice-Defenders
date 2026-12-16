@@ -35,6 +35,7 @@ local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Weapons = require(game:GetService("ReplicatedStorage").Shared.Weapons)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Formulas = require(script.Parent.Formulas)
@@ -108,6 +109,26 @@ local function bossDice(): { string }
 		end
 	end
 	return list
+end
+
+local function bossNames(): { [string]: string }
+	local out = {}
+	for variant, id in Balance.BossDice do
+		if Dice.Types[id] then
+			out[id] = Bosses.Info[variant].Name
+		end
+	end
+	return out
+end
+
+local function bossRarities(): { [string]: string }
+	local out = {}
+	for _, id in Balance.BossDice do
+		if Dice.Types[id] then
+			out[id] = Dice.Types[id].rarity
+		end
+	end
+	return out
 end
 
 -- A die's ability numbers for every level (Config/DiceClasses.Stats): { Labels, Suffixes, Values = { [level] = { n, ... } } },
@@ -328,7 +349,8 @@ function Catalog.Build(now: number?)
 					StartPct = Balance.BossDieDrop.StartPct,
 					PerWavePct = Balance.BossDieDrop.PerWavePct,
 					MaxPct = Balance.BossDieDrop.MaxPct,
-					Bosses = { M03 = "Cursed King", M04 = "Court Jester", M05 = "Goblin King" }, -- whose wave clear drops each die
+					Bosses = bossNames(), -- [dieId] = the boss that drops it
+					Rarities = bossRarities(), -- [dieId] = its rarity (the Play tab tints the tile)
 					Dice = bossDice(),
 				},
 			},

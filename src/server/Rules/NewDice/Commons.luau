@@ -1,9 +1,9 @@
--- New Common dice rules: C08 Anvil (Brute/Boss bonus, data only), C09 Wager (random damage roll), C10 Shackle (rare root),
--- C11 Blast (splash). Hooks are documented in Rules/NewDice. Everything is server-side and per enemy or per shot, so
+-- New Common dice rules: C14 Anvil (Brute/Boss bonus, data only), C15 Wager (random damage roll), XC10 Shackle (rare root),
+-- XC11 Blast (splash). Hooks are documented in Rules/NewDice. Everything is server-side and per enemy or per shot, so
 -- removing, merging or selling a die mid-effect cannot strand state (a root ends on the enemy's own clock).
--- Per-shot F record fields (client info only): Hv = true (C08 hit a Brute/Boss), Wg = 1..6 (C09 roll bucket, never the
--- percent), Rt = root end time (C10 just rooted the target) and Rc = its chance, Vs = the damage multiplier a die's vsKind /
--- vsArmored gave against the target (C01/C03/C08, only when > 1), Ar = true when the armoured-kind part of it applied (C03), Sp = victim count and SpIds = their ids, at most 8 (C11).
+-- Per-shot F record fields (client info only): Hv = true (C14 hit a Brute/Boss), Wg = 1..6 (C15 roll bucket, never the
+-- percent), Rt = root end time (XC10 just rooted the target) and Rc = its chance, Vs = the damage multiplier a die's vsKind /
+-- vsArmored gave against the target (C01/C03/C14, only when > 1), Ar = true when the armoured-kind part of it applied (C03), Sp = victim count and SpIds = their ids, at most 8 (XC11).
 local Enemies = require(script.Parent.Parent.Parent.Config.Enemies)
 
 local Commons = {}
@@ -20,7 +20,7 @@ function Commons.Amount(_env, state, die, ab, target, amount: number, extra)
 			extra.Ar = true -- C03: the armoured-kind bonus applied
 		end
 	end
-	if ab.vsKind and ab.vsKind[target.kind] and die and die.type == "C08" then
+	if ab.vsKind and ab.vsKind[target.kind] and die and die.type == "C14" then
 		extra.Hv = true
 	end
 	local wager = ab.wager

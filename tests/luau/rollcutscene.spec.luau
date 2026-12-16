@@ -115,14 +115,14 @@ end)
 test("top rarity follows Common < Rare < Epic < Legendary < Mythic < Secret", function()
 	local r, id = Logic.TopRarity({
 		{ Id = "C01", Rarity = "Common" },
-		{ Id = "L02", Rarity = "Legendary" },
-		{ Id = "E01", Rarity = "Epic" },
-		{ Id = "L07", Rarity = "Legendary" },
+		{ Id = "XL02", Rarity = "Legendary" },
+		{ Id = "E04", Rarity = "Epic" },
+		{ Id = "XL07", Rarity = "Legendary" },
 	})
 	expectEq(r, "Legendary", "rarity")
-	expectEq(id, "L02", "first die at the top rarity")
+	expectEq(id, "XL02", "first die at the top rarity")
 	expectEq(
-		(Logic.TopRarity({ { Id = "S01", Rarity = "Secret" }, { Id = "M01", Rarity = "Mythic" } })),
+		(Logic.TopRarity({ { Id = "XS01", Rarity = "Secret" }, { Id = "M04", Rarity = "Mythic" } })),
 		"Secret",
 		"secret"
 	)

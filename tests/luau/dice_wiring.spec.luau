@@ -1,3 +1,4 @@
+-- @release XC10 XC11 XM02
 -- Effects/DiceWiring routing with a fake host: which phase plays when, fallback to the old path, status replace / cancel,
 -- ring caps, leaks after Clear. NOT covered (Studio): real emitters/meshes, Projectiles/EnemyView/BoardView glue, geometry.
 
@@ -30,29 +31,29 @@ local profiles = {
 			return { cf = cf, extra = true, ageMs = ctx.ageMs }
 		end,
 	}),
-	C08 = profile(),
-	C09 = profile({
+	C14 = profile(),
+	C15 = profile({
 		impactFor = function(b)
 			return { bucket = b }
 		end,
 	}),
-	C10 = profile(),
-	C11 = profile({
+	XC10 = profile(),
+	XC11 = profile({
 		impactPhase = function(_, isLow)
 			return if isLow then "impactLite" else "impact"
 		end,
 	}),
-	R01 = profile({
+	R05 = profile({
 		freezeMs = function(s)
 			return math.floor(s * 1000 + 0.5)
 		end,
 	}),
-	R04 = profile({
+	R06 = profile({
 		statusFor = function(n)
 			return { stacks = n }
 		end,
 	}),
-	R06 = profile({
+	R01 = profile({
 		statusFor = function(n, boss)
 			return { hex = n, boss = boss }
 		end,
@@ -60,22 +61,22 @@ local profiles = {
 			return n
 		end,
 	}),
-	E01 = profile({
+	E04 = profile({
 		detonationPhase = function(r)
 			return { ring = r }
 		end,
 	}),
-	L01 = profile({
+	L07 = profile({
 		riftPhase = function(r)
 			return { rift = r }
 		end,
 	}),
-	M02 = profile({
+	XM02 = profile({
 		statusFor = function(boss)
 			return { ecl = boss }
 		end,
 	}),
-	R03 = profile(),
+	R04 = profile(),
 }
 
 local function setup()
@@ -167,7 +168,7 @@ test("shot identity follows seat and cell through launch, flight and impact", fu
 	setup()
 	for side = 1, 2 do
 		for cell = 1, 15 do
-			local rec, g = shot("R03", { Seat = side, Cell = cell })
+			local rec, g = shot("R04", { Seat = side, Cell = cell })
 			Wiring.Shot(rec, g)
 		end
 	end
@@ -189,15 +190,15 @@ end)
 
 test("launch and travel play at fire, impact only when the server Flight elapses, with ageMs catch-up", function()
 	setup()
-	local rec, g = shot("R03")
+	local rec, g = shot("R04")
 	expectEq(Wiring.Shot(rec, g), true, "routed")
-	expectEq(phases(), "R03.launch,R03.travel", "fire phases")
+	expectEq(phases(), "R04.launch,R04.travel", "fire phases")
 	expectEq(calls[2].ctx.flight, 0.5, "travel carries the server flight")
 	Wiring.Step(0.4)
 	expectEq(#calls, 2, "still in the air")
 	expectEq(calls.hit, nil, "no hit sound yet")
 	Wiring.Step(0.2) -- 0.1 s late
-	expectEq(phases(), "R03.launch,R03.travel,R03.impact", "impact on landing")
+	expectEq(phases(), "R04.launch,R04.travel,R04.impact", "impact on landing")
 	expect(math.abs(calls[3].ctx.ageMs - 100) < 1, "ageMs catch-up")
 	expectEq(calls.hit, 1, "hit sound once")
 	Wiring.Step(1)
@@ -222,24 +223,24 @@ test("proc routing follows the server flags", function()
 	Wiring.Step(1)
 	expectEq(phases(), "C02.launch,C02.travel,C02.impact,C02.proc", "boosted needle")
 	setup()
-	rec, g = shot("C08", { Hv = true, Vs = 1.6 })
+	rec, g = shot("C14", { Hv = true, Vs = 1.6 })
 	Wiring.Shot(rec, g)
 	Wiring.Step(1)
-	expectEq(phases(), "C08.launch,C08.travel,C08.proc,C08.status", "heavy hit replaces impact, badge follows")
+	expectEq(phases(), "C14.launch,C14.travel,C14.proc,C14.status", "heavy hit replaces impact, badge follows")
 	expectEq(calls[4].ctx.vsMult, 1.6, "badge text source")
 	setup()
-	rec, g = shot("C09", { Wg = 5 })
+	rec, g = shot("C15", { Wg = 5 })
 	Wiring.Shot(rec, g)
 	Wiring.Step(1)
 	expectEq(calls[3].run.bucket, 5, "wager burst by bucket")
 	setup()
-	rec, g = shot("C11")
+	rec, g = shot("XC11")
 	Wiring.Shot(rec, g)
 	Wiring.Step(1)
 	expectEq(calls[3].phase, "impact", "ring phase")
 	setup()
 	low = true
-	rec, g = shot("C11")
+	rec, g = shot("XC11")
 	Wiring.Shot(rec, g)
 	Wiring.Step(1)
 	expectEq(calls[3].phase, "impactLite", "Low tier / ring cap falls back to impactLite")
@@ -265,12 +266,12 @@ test("C07 chain: proc beam to the chained enemy plus a reduced impact there; no 
 	expectEq(phases(), "C07.launch,C07.travel,C07.impact", "boosted without ChainTo")
 end)
 
-test("C10 root: proc + status for the server window, cancelled when the enemy leaves", function()
+test("XC10 root: proc + status for the server window, cancelled when the enemy leaves", function()
 	setup()
-	local rec, g, part = shot("C10", { Rt = 101.5, Rc = 0.2 })
+	local rec, g, part = shot("XC10", { Rt = 101.5, Rc = 0.2 })
 	Wiring.Shot(rec, g)
 	Wiring.Step(1)
-	expectEq(phases(), "C10.launch,C10.travel,C10.impact,C10.proc,C10.status", "root cue")
+	expectEq(phases(), "XC10.launch,XC10.travel,XC10.impact,XC10.proc,XC10.status", "root cue")
 	expectEq(calls[4].ctx.statusMs, 1500, "fitted to the server root time")
 	expectEq(calls[4].ctx.rootChance, 0.2, "server chance")
 	expectEq(calls[4].ctx.cf, "G", "at the ground point")
@@ -280,13 +281,13 @@ test("C10 root: proc + status for the server window, cancelled when the enemy le
 	expectEq(Wiring.counts().statuses, 0, "bookkeeping empty")
 end)
 
-test("R04 poison: replaced on a stack change, kept on the same count, ended by PoisonUntil and enemy death", function()
+test("R06 poison: replaced on a stack change, kept on the same count, ended by PoisonUntil and enemy death", function()
 	setup()
-	local rec, g, part = shot("R04", { PoisonStacks = 1, PoisonUntil = 103 })
+	local rec, g, part = shot("R06", { PoisonStacks = 1, PoisonUntil = 103 })
 	Wiring.Shot(rec, g)
 	Wiring.Step(1)
 	expectEq(calls[4].run.stacks, 1, "bubbles for 1 stack")
-	local rec2, g2 = shot("R04", { PoisonStacks = 1, PoisonUntil = 103 })
+	local rec2, g2 = shot("R06", { PoisonStacks = 1, PoisonUntil = 103 })
 	g2.enemy.part = part
 	Wiring.Shot(rec2, g2)
 	Wiring.Step(1)
@@ -297,7 +298,7 @@ test("R04 poison: replaced on a stack change, kept on the same count, ended by P
 		end
 	end
 	expectEq(runs, 1, "same count: no re-play")
-	local rec3, g3 = shot("R04", { PoisonStacks = 2, PoisonUntil = 103 })
+	local rec3, g3 = shot("R06", { PoisonStacks = 2, PoisonUntil = 103 })
 	g3.enemy.part = part
 	local before = cancels
 	Wiring.Shot(rec3, g3)
@@ -310,7 +311,7 @@ test("R04 poison: replaced on a stack change, kept on the same count, ended by P
 	expectEq(Wiring.counts().statuses, 0, "no leftover status")
 end)
 
-test("R04 spread on death: proc beam to the receiver then its bubbles", function()
+test("R06 spread on death: proc beam to the receiver then its bubbles", function()
 	setup()
 	local ok = Wiring.Kill({ SpreadTo = 4, PoisonStacks = 2 }, {
 		dead = "D",
@@ -327,36 +328,36 @@ test("R04 spread on death: proc beam to the receiver then its bubbles", function
 	expectEq(Wiring.Kill({}, { receiver = {} }), false, "no SpreadTo: nothing")
 end)
 
-test("slow marks follow SlowUntil, are not re-played every hit, and R01 freezes on FrozenUntil", function()
+test("slow marks follow SlowUntil, are not re-played every hit, and R05 freezes on FrozenUntil", function()
 	setup()
-	local rec, g, part = shot("R01", { SlowUntil = 102, FrozenUntil = 100.6 })
+	local rec, g, part = shot("R05", { SlowUntil = 102, FrozenUntil = 100.6 })
 	Wiring.Shot(rec, g)
 	Wiring.Step(1)
-	expectEq(phases(), "R01.launch,R01.travel,R01.impact,R01.status,R01.proc", "slow then freeze")
+	expectEq(phases(), "R05.launch,R05.travel,R05.impact,R05.status,R05.proc", "slow then freeze")
 	expectEq(calls[4].ctx.statusMs, 2000, "server slow seconds")
 	expectEq(calls[5].ctx.freezeMs, 600, "server freeze seconds")
 	local n = #calls
-	local rec2, g2 = shot("R01", { SlowUntil = 103 })
+	local rec2, g2 = shot("R05", { SlowUntil = 103 })
 	g2.enemy.part = part
 	Wiring.Shot(rec2, g2)
 	Wiring.Step(1)
 	expectEq(#calls - n, 3, "launch + travel + impact only: slow still running")
 	now = 101.8 -- 0.2 s left on the old mark
-	local rec3, g3 = shot("R01", { SlowUntil = 103.3 })
+	local rec3, g3 = shot("R05", { SlowUntil = 103.3 })
 	g3.enemy.part = part
 	Wiring.Shot(rec3, g3)
 	Wiring.Step(1)
 	expectEq(lastCall().phase, "status", "refreshed when nearly over")
 end)
 
-test("R06 hex and M02 boost glow are owned by the new status; other types are not", function()
+test("R01 hex and XM02 boost glow are owned by the new status; other types are not", function()
 	setup()
-	local rec = { Type = "R06", Hx = 2, Distance = 5, Flight = 0.4 }
+	local rec = { Type = "R01", Hx = 2, Distance = 5, Flight = 0.4 }
 	expectEq(Wiring.Owns(rec, "Hx"), true, "hex owned")
-	expectEq(Wiring.Owns({ Type = "R06", Hx = 2 }, "Hx"), false, "no drawn shot: old mark stays")
-	expectEq(Wiring.Owns({ Type = "R07", Hx = 2, Distance = 5, Flight = 1 }, "Hx"), false, "wrong die")
-	expectEq(Wiring.Owns({ Type = "M02", Ecl = true, Distance = 5, Flight = 1 }, "Ecl"), true, "boost owned")
-	local r, g = shot("R06", { Hx = 3 })
+	expectEq(Wiring.Owns({ Type = "R01", Hx = 2 }, "Hx"), false, "no drawn shot: old mark stays")
+	expectEq(Wiring.Owns({ Type = "R02", Hx = 2, Distance = 5, Flight = 1 }, "Hx"), false, "wrong die")
+	expectEq(Wiring.Owns({ Type = "XM02", Ecl = true, Distance = 5, Flight = 1 }, "Ecl"), true, "boost owned")
+	local r, g = shot("R01", { Hx = 3 })
 	g.enemy.kind = "Boss"
 	Wiring.Shot(r, g)
 	Wiring.Step(1)
@@ -366,11 +367,11 @@ end)
 
 test("a shot at a vanished enemy is dropped: travel cancelled, no impact visuals, the hit sound still plays", function()
 	setup()
-	local rec, g, part = shot("R03")
+	local rec, g, part = shot("R04")
 	Wiring.Shot(rec, g)
 	Wiring.CancelEnemy(part)
 	Wiring.Step(2)
-	expectEq(phases(), "R03.launch,R03.travel", "no impact")
+	expectEq(phases(), "R04.launch,R04.travel", "no impact")
 	expectEq(calls.hit, 1, "hit sound plays once (the enemy died while the shot flew)")
 	expectEq(cancels, 1, "travel cancelled")
 	expectEq(Wiring.counts().pending, 0, "nothing left")
@@ -380,7 +381,7 @@ test("Det / Rf event rings: ageMs catch-up, 3 per second (2 on Low), stale event
 	setup()
 	local g = { cf = "R", dieSize = 4, parent = {}, reduced = false }
 	local function det(t)
-		return { Type = "E01", Det = { t = t, radius = 10 } }
+		return { Type = "E04", Det = { t = t, radius = 10 } }
 	end
 	expectEq(Wiring.Marker(det(99.9), g), true, "handled")
 	expect(math.abs(calls[1].ctx.ageMs - 100) < 1, "late event catches up")
@@ -389,7 +390,7 @@ test("Det / Rf event rings: ageMs catch-up, 3 per second (2 on Low), stale event
 	Wiring.Marker(det(100), g)
 	expectEq(#calls, 3, "4th ring in the same second dropped")
 	clockNow = 2
-	Wiring.Marker({ Type = "L01", Rf = { t = 100, radius = 18 } }, g)
+	Wiring.Marker({ Type = "L07", Rf = { t = 100, radius = 18 } }, g)
 	expectEq(calls[4].run.rift, 18, "rift ring")
 	low = true
 	clockNow = 5
@@ -405,8 +406,8 @@ end)
 
 test("merge plays only for ids whose old merge cue is in the groups BoardView gates", function()
 	setup()
-	profiles.C08.merge = {}
-	expectEq(Wiring.Merge("C08", "cf", false, 4), true, "C08 owned")
+	profiles.C14.merge = {}
+	expectEq(Wiring.Merge("C14", "cf", false, 4), true, "C14 owned")
 	expectEq(calls[1].phase, "merge", "merge phase")
 	expectEq(Wiring.Merge("E11", "cf", false, 4), false, "E11 has no profile in this fake host")
 	expectEq(Wiring.Merge("C01", "cf", false, 4), false, "no owned old merge")
@@ -415,7 +416,7 @@ end)
 test("Clear leaves no pending landings or marks; the pending cap skips visuals but keeps the hit sound", function()
 	setup()
 	for i = 1, 5 do
-		local rec, g = shot("R04", { PoisonStacks = i, Id = i })
+		local rec, g = shot("R06", { PoisonStacks = i, Id = i })
 		Wiring.Shot(rec, g)
 	end
 	Wiring.Step(1)
@@ -425,7 +426,7 @@ test("Clear leaves no pending landings or marks; the pending cap skips visuals b
 	setup()
 	local hits = 0
 	for i = 1, 250 do
-		local rec, g = shot("R03", { Id = i })
+		local rec, g = shot("R04", { Id = i })
 		g.onImpact = function()
 			hits += 1
 		end

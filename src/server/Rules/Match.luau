@@ -37,40 +37,10 @@ local Match = {}
 local moveEnv: any -- Rules/Moveset's view of Match; assigned above attack() once damage and updateEnemy exist
 
 local RESULTS = { Lost = true, Aborted = true, Error = true, Duel = true, Cleared = true } -- Cleared: a stage run reached its clear wave
-local FEATURED_VFX = {
-	R01 = true,
-	R02 = true,
-	R03 = true,
-	R04 = true,
-	R05 = true,
-	E01 = true,
-	E02 = true,
-	E03 = true,
-	L01 = true,
-	L02 = true,
-	M01 = true,
-	R06 = true,
-	R07 = true,
-	E11 = true,
-	E12 = true,
-	E13 = true,
-	E14 = true,
-	L07 = true,
-	L08 = true,
-	L09 = true,
-	L10 = true,
-	L11 = true,
-	L03 = true,
-	L04 = true,
-	L05 = true,
-	L06 = true,
-	M02 = true,
-	M03 = true,
-	M04 = true,
-	M05 = true,
-	S01 = true,
-	S02 = true,
-}
+-- Every die of the 62-die roster draws a projectile on its shots (Commons always did; the old per-id list covered every other rarity).
+local FEATURED_VFX = setmetatable({}, { __index = function(_, id)
+	return Dice.Types[id] ~= nil
+end })
 
 local function newOut()
 	return { S = {}, H = {}, R = {}, F = {}, A = {}, Hidx = {}, dirty = false }
@@ -365,7 +335,7 @@ function Match.TryPowerUp(state, typeId: any, index: number?): (boolean, string?
 	local discount = math.max(Abilities.PowerUpDiscount(seat), Moveset.Discount(seat))
 	if discount > 0 then -- Vault: the tag beat on each Vault die (Pt = the discount fraction, client look only)
 		for cell, die in seat.board do
-			if die and die.type == "L11" then
+			if die and die.type == "XL11" then
 				eventMarker(state, index, cell, die.type, { Pt = discount })
 			end
 		end
@@ -742,7 +712,7 @@ local function spawnDuelBosses(state, now: number)
 end
 
 local function spawn(state, now: number)
-	local interval = Formulas.SpawnInterval(state.wave) * 0.5 -- every mode spawns twice as fast (twice the mobs per wave)
+	local interval = Formulas.SpawnInterval(state.wave)
 	local speedMul = Formulas.SpeedMul(state.wave)
 	if state.mode == "Duel" then
 		speedMul *= duelSpeedMul(state.wave)
@@ -938,6 +908,11 @@ local function damage(state, enemy, amount: number)
 		end
 		state.linking = nil
 	end
+	local ward = enemy.ward
+	if ward and state.lastNow < ward.at then -- Ward (boss ability): takes Mul x damage; the absorbed total feeds the parry reflect (BossPrims.Tick)
+		amount *= ward.mul
+		ward.taken += amount
+	end
 	local shield = enemy.shield or 0
 	if shield > 0 then -- a shield (Glacial Armor, ShieldAura ...) takes the hit before the health
 		local absorbed = math.min(shield, amount)
@@ -1020,14 +995,13 @@ local function pickDistinct(rng, list: { number }, n: number): { number }
 	return picked
 end
 
--- Waves send twice the mobs, spawned twice as fast, at half the HP (Match.spawn, CoopWaves): the Goblin King's portal does the
--- same, so its summons are x2 in number and rate and x0.5 in HP, in every mode.
-local SUMMON_MUL = 2
+-- Waves send SLOTS mobs at the normal rate (Match.spawn, CoopWaves): the Goblin King's portal spawns at the same normal rate.
+local SUMMON_MUL = 1
 
 -- Hit points of a Goblin King summon: the wave's last regular slot (state.carriedHp) / SUMMON_HP_DIV, the same for every
 -- summon kind (Grunt and the fast one alike), Duel scaling included. It was / 10 (too frail to matter); / 4 is half a regular
 -- wave mob. *tune*
-local SUMMON_HP_DIV = 4
+local SUMMON_HP_DIV = 2 -- doubled with the halved summon count
 
 local function summonHp(state): number
 	local hp = state.carriedHp / SUMMON_HP_DIV
@@ -1469,7 +1443,7 @@ local function bossEvent(state, boss, event)
 		refreshSpeed(state, boss, event.At)
 	elseif phase == "cast" then
 		local spec = ability.Object
-		local ctx = { rng = castRng(state, boss), at = event.At, cells = {} }
+		local ctx = { rng = castRng(state, boss), at = event.At, ability = ability.Id, cells = {} }
 		if spec and spec.Mode == "Cancel" and BossPrims.TakeChannel(state, boss.id, ability.Id) == nil then
 			event.Info = { Cancelled = true, Mk = ability.Marks.Cancel } -- the object was broken in time: nothing lands
 		else
@@ -1505,6 +1479,11 @@ end
 -- World position of a boss object (WeaponHit; Layout's world must be set).
 function Match.ObjectPosition(state, obj): Vector3?
 	return BossPrims.Position(primEnv, state, obj)
+end
+
+-- Running boss effects (marks, regeneration, wards, slowed dice) for the State snapshot.
+function Match.EffectsView(state): { any }?
+	return BossPrims.EffectsView(primEnv, state)
 end
 
 -- Boss objects for the State snapshot.
@@ -1646,6 +1625,7 @@ local function attack(state, seat, index: number, now: number)
 					+ (if tr then tr.Spd or 0 else 0)
 					+ (if die.tSpdUntil and now < die.tSpdUntil then die.tSpd else 0)
 					+ (if die.dSpdUntil and now < die.dSpdUntil then die.dSpd else 0)
+					- (if die.bSlowUntil and now < die.bSlowUntil then die.bSlow else 0) -- boss Slow (Gravity Hymn)
 					+ Moveset.Speed(die, now)
 					+ bonusSpd
 					+ select(2, Match.MpStats(seat, tr))
@@ -1724,7 +1704,7 @@ local function attack(state, seat, index: number, now: number)
 				local flat = if cfg.procEvery and die.hits % cfg.procEvery == 0
 					then math.floor(cfg.procFlat * classMul + 1e-9)
 					else 0
-				local supportCells = if die.type == "R05" then Match.SupportCells(seat, die.type, cell) else nil
+				local supportCells = if die.type == "XR05" then Match.SupportCells(seat, die.type, cell) else nil
 				local lastAmount = 0
 				local lastRec -- the last shot's F record (moves add marker records after it)
 				for shot = 1, shots do
@@ -1794,8 +1774,8 @@ local function attack(state, seat, index: number, now: number)
 						Slowed = if showProjectile and slowed then true else nil,
 						SlowUntil = if slowed then target.slowUntil else nil,
 						Sl = if showProjectile and slowed and ab.slow then math.floor(ab.slow * 100 + 0.5) else nil, -- C06 "-N%": the slow percent
-						Sg = if singularity and die.type == "M01" then true else nil, -- M01: the lone Astral's singularity shot
-						Vo = if cfg.spread and shot == 2 then true else nil, -- R03: the attack is a multi-bolt volley (one beat)
+						Sg = if singularity and die.type == "M04" then true else nil, -- M04: the lone Astral's singularity shot
+						Vo = if cfg.spread and shot == 2 then true else nil, -- R04: the attack is a multi-bolt volley (one beat)
 						PoisonUntil = if ab.poison and target.hp > 0 then now + ab.poison.duration else nil,
 						Hu = if tr and tr.Hex then target.hexUntil else nil, -- Deathmark trait mark: its end
 						SupportCells = supportCells,
@@ -1995,7 +1975,10 @@ function Match.Step(state, now: number)
 	local alive = {}
 	local poisoned, deathRec = {}, {} -- deathRec: the Kill record of a poisoned enemy, for the spread info
 	for _, enemy in survivors do
-		if enemy.hp <= 0 then
+		if enemy.hp <= 0 and enemy.consumed then -- eaten by its boss (Devour): gone, no MP, kill credit or on-kill procs
+			table.insert(state.out.R, { Id = enemy.id, Why = "Kill", Arena = state.mode, Seat = enemy.seat })
+			state.out.dirty = true
+		elseif enemy.hp <= 0 then
 			local gain = if enemy.summoned then 0 else Formulas.KillMp(enemy.kind, state.wave) -- Goblin portal spawns pay no MP
 			if duel and not enemy.summoned then
 				-- Owner spec: regular kill = min(110, 10 x wave) SP, a boss 2x that (max 220).
@@ -2052,7 +2035,7 @@ function Match.Step(state, now: number)
 	end
 	for _, dead in poisoned do
 		local to, stacks = Abilities.SpreadPoison(dead, alive, now)
-		if to then -- client info only (R04): where the poison went, its stacks and where the dead enemy stood
+		if to then -- client info only (R06): where the poison went, its stacks and where the dead enemy stood
 			updateEnemy(state, to) -- the receiver now carries poison: its H record shows the icon
 			local rec = deathRec[dead]
 			rec.SpreadTo, rec.PoisonStacks, rec.Dist = to.id, stacks, dead.dist

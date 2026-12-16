@@ -1,4 +1,4 @@
--- Data for the Rare/Epic/Legendary/Mythic dice effects (R01-R05, E01-E03, L01-L02, M01). Every size is
+-- Data for the Rare/Epic/Legendary/Mythic dice effects (R05-XR05, E04-E07, L07-XL02, M04). Every size is
 -- authored for a 5-stud die (rulings R1): RarityEffects multiplies by k = dieSize / 5. Numbers come from the
 -- layer tables in Assets/Models/Dice/<Rarity>/vfx/<ID>_layers.json (the sheet wins over the README).
 -- Mesh keys are the FxMeshes names. Colour hexes are the layer tables' colours; secondary tints the importer
@@ -113,7 +113,7 @@ end
 
 local Profiles = {}
 
-Profiles.R01 = {
+Profiles.R05 = {
 	core = {
 		mesh = "Fx_Diamond",
 		aim = "y",
@@ -159,7 +159,7 @@ Profiles.R01 = {
 	},
 }
 
-Profiles.R02 = {
+Profiles.XR02 = {
 	core = { mesh = "Fx_Orb", aim = "orb", size = 0.6, color = hex("F8E6FF"), shrink = 0.08 },
 	trails = {
 		{
@@ -201,7 +201,7 @@ Profiles.R02 = {
 	chain = { color = hex("D77BFF"), core = hex("F8E6FF"), width = 0.25, coreWidth = 0.1, dur = 0.2, max = 3 },
 }
 
-Profiles.R03 = {
+Profiles.R04 = {
 	core = {
 		mesh = "Volley_Bolt",
 		aim = "flat",
@@ -229,7 +229,7 @@ Profiles.R03 = {
 	supportLoad = 0.75, -- support layers only borrow while Fx.Live() is under this share of the global cap
 }
 
-Profiles.R04 = {
+Profiles.R06 = {
 	core = {
 		mesh = "Venom_Droplet",
 		aim = "z",
@@ -288,7 +288,7 @@ Profiles.R04 = {
 	},
 }
 
-Profiles.R05 = {
+Profiles.XR05 = {
 	core = { mesh = "Fx_Orb", aim = "orb", size = 0.6, color = hex("FFF08A"), shrink = 0.075 },
 	trails = {
 		{ c0 = hex("FFC400"), c1 = hex("FF9A00"), width = 0.4, length = 1.8, life = 0.15, light = 0.9 },
@@ -319,7 +319,7 @@ Profiles.R05 = {
 	},
 }
 
-Profiles.E01 = {
+Profiles.E04 = {
 	core = {
 		mesh = "Emberstorm_Core",
 		aim = "z",
@@ -371,7 +371,7 @@ Profiles.E01 = {
 	},
 }
 
-Profiles.E02 = {
+Profiles.E01 = {
 	core = { mesh = "Fx_Orb", aim = "orb", size = 0.5, color = hex("AFFFFF"), hold = 0.05 },
 	trails = {
 		{ c0 = hex("00FFE6"), c1 = hex("AFFFFF"), width = 0.5, length = 1.5, life = 0.15, light = 1 },
@@ -422,7 +422,7 @@ Profiles.E02 = {
 	link = { color = hex("00BDAA"), width = 0.5, curve = 0.7, draw = 0.06, dur = 0.3 },
 }
 
-Profiles.E03 = {
+Profiles.E07 = {
 	core = { mesh = "Fx_Orb", aim = "orb", size = 0.7, color = hex("7A3BFF") },
 	trails = {
 		{ c0 = hex("C67AFF"), c1 = hex("3A0C7A"), width = 0.7, length = 3.0, life = 0.25, light = 0.8 },
@@ -468,10 +468,10 @@ Profiles.E03 = {
 	},
 }
 
--- L01 Chrono: layers from Legendary/vfx/L01_layers.json, timings from the tested preview (_LM/vfx_preview/L01.luau).
+-- L07 Chrono: layers from Legendary/vfx/L01_layers.json, timings from the tested preview (_LM/vfx_preview/L07.luau).
 -- No windup phase exists in the game, so the preview's windup Hands + 4 sparks are not built (Hands play at impact).
 -- High tier: core + heart + 3 ribbons in flight; Low: core only. Hit: 12 parts (flash, rays, ring, ticks, glow, hands, 6 sparks).
-Profiles.L01 = {
+Profiles.L07 = {
 	core = {
 		mesh = "Chrono_Core",
 		aim = "nz", -- tip along -Z (travel), no FLIP
@@ -569,9 +569,9 @@ Profiles.L01 = {
 	},
 }
 
--- L02 Forge: Legendary/vfx/L02_layers.json + _LM/vfx_preview/L02.luau. The anvil and sparks stay gated on a confirmed
+-- XL02 Forge: Legendary/vfx/L02_layers.json + _LM/vfx_preview/XL02.luau. The anvil and sparks stay gated on a confirmed
 -- forge event (owner rule: effects only from server-confirmed events) although layers.json lists them unconditionally.
-Profiles.L02 = {
+Profiles.XL02 = {
 	core = {
 		mesh = "Forge_Core",
 		aim = "nz",
@@ -654,9 +654,9 @@ Profiles.L02 = {
 	},
 }
 
--- M01 Astral: Mythic/vfx/M01_layers.json + _LM/vfx_preview/M01.luau. Differences: the windup DieSparkle has no hook
+-- M04 Astral: Mythic/vfx/M01_layers.json + _LM/vfx_preview/M04.luau. Differences: the windup DieSparkle has no hook
 -- (dropped); 6 orbit sparks instead of 7 to keep the hit at 12 parts; Low tier keeps the comet (no per-tier core mesh).
-Profiles.M01 = {
+Profiles.M04 = {
 	core = {
 		mesh = "Astral_Comet",
 		aim = "z", -- head at mesh +Z: the FLIP branch
@@ -780,17 +780,17 @@ local function style(
 end
 
 RarityStyles.Styles = {
-	R01 = style("R01", "Frost", "Crystal", "7FEFFF", "00D9FF", "00D9FF", "0A6FBF", "EFFFFF"),
-	R02 = style("R02", "Arc", "Orb", "D77BFF", "D77BFF", "9A40FF", "4A0FB9", "F8E6FF"),
-	R03 = style("R03", "Volley", "Bolt", "FF7A7A", "FF3B3B", "FF3B3B", "B7192A", "FFF6F6"),
-	R04 = style("R04", "Venom", "Orb", "55D20A", "B7FF3A", "55D20A", "2B6E00", "E8FFB4"),
-	R05 = style("R05", "Beacon", "Orb", "FFC400", "FF9A00", "FFC400", "6B4A00", "FFF08A"),
-	E01 = style("E01", "Emberstorm", "Ember", "FFD33A", "FF8A00", "FF8A00", "FF4A00", "FFF7A3"),
-	E02 = style("E02", "Mirror", "Orb", "00FFE6", "E6FFFF", "00BDAA", "007D75", "AFFFFF"),
-	E03 = style("E03", "Gravity", "Orb", "7A3BFF", "C67AFF", "C67AFF", "3A0C7A", "F5E8FF"),
-	L01 = style("L01", "Chrono", "Diamond", "00FFF6", "00C4BD", "00C4BD", "007F7A", "E6FFFF"),
-	L02 = style("L02", "Forge", "Diamond", "FFD34D", "FF8A00", "FF8A00", "C24B00", "FFF7B2"),
-	M01 = style("M01", "Astral", "Star", "F7B6FF", "5E6BFF", "B967FF", "1B0D4A", "FFFFFF"),
+	R05 = style("R05", "Frost", "Crystal", "7FEFFF", "00D9FF", "00D9FF", "0A6FBF", "EFFFFF"),
+	XR02 = style("XR02", "Arc", "Orb", "D77BFF", "D77BFF", "9A40FF", "4A0FB9", "F8E6FF"),
+	R04 = style("R04", "Volley", "Bolt", "FF7A7A", "FF3B3B", "FF3B3B", "B7192A", "FFF6F6"),
+	R06 = style("R06", "Venom", "Orb", "55D20A", "B7FF3A", "55D20A", "2B6E00", "E8FFB4"),
+	XR05 = style("XR05", "Beacon", "Orb", "FFC400", "FF9A00", "FFC400", "6B4A00", "FFF08A"),
+	E04 = style("E04", "Emberstorm", "Ember", "FFD33A", "FF8A00", "FF8A00", "FF4A00", "FFF7A3"),
+	E01 = style("E01", "Mirror", "Orb", "00FFE6", "E6FFFF", "00BDAA", "007D75", "AFFFFF"),
+	E07 = style("E07", "Gravity", "Orb", "7A3BFF", "C67AFF", "C67AFF", "3A0C7A", "F5E8FF"),
+	L07 = style("L07", "Chrono", "Diamond", "00FFF6", "00C4BD", "00C4BD", "007F7A", "E6FFFF"),
+	XL02 = style("XL02", "Forge", "Diamond", "FFD34D", "FF8A00", "FF8A00", "C24B00", "FFF7B2"),
+	M04 = style("M04", "Astral", "Star", "F7B6FF", "5E6BFF", "B967FF", "1B0D4A", "FFFFFF"),
 }
 
 require(script.Parent.NewDiceStyles).merge(RarityStyles.Styles, Profiles, style, curve) -- new dice registry

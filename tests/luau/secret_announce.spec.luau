@@ -33,7 +33,7 @@ test("Secrets picks only Secret rows, one per row", function()
 		{ Id = "C01", Rarity = "Common" },
 		{ Id = secrets[1], Rarity = "Secret" },
 		{ Id = secrets[1], Rarity = "Secret" },
-		{ Id = "E01", Rarity = "Epic" },
+		{ Id = "E04", Rarity = "Epic" },
 	})
 	expectEq(#ids, 2, "two")
 	expectEq(ids[1], secrets[1], "id")

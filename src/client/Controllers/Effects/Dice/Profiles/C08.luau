@@ -1,62 +1,22 @@
 --!strict
--- C08 Anvil (Common), schema 2, EMITTER-FIRST (W-155/W-176; Overgrowth recipe). Look only: the server owns every number.
--- Source: _work_vfx\dice\C08\study.json + emitter_build.md. Zero meshes: the slab is a stone HardGlow bar (squash) with a
--- lighter top bar, the lifted/dropped anvil is the solid C08_AnvilMark silhouette over a dark bar, sparks are HardGlow chunks
--- (SparkLens almonds, sheet), flash is a small SoftGlow over a SoftGlow halo, dust is Smoke1. Common cap: 3 roles per beat (same-role
--- emitters = one layer, W-078), <= 6 emitters, live <= 30. White only on flashes; bodies ride stone -> orange -> dark.
--- Not expressible: the slab telegraph tint (the shot record carries no target kind) and the 360 deg tumble is a particle spin.
+-- TEMPORARY profile for C08 Feral: a copy of the old C10 profile until this die gets its own VFX pass.
+-- C08 Shackle, schema 2 (look only; the server owns every number, incl. the root chance and window). Source:
+-- _work_vfx\dice\C08\study.json (W-030..W-054) rebuilt EMITTER-FIRST (W-155/W-176): zero meshes, no clip. The bolt head
+-- and chain are HardGlow + ChainLink emitters, the root cuff is an upright RingDash + inward ChainLink flow, the timer is
+-- a shrinking ArcCircle emitter, the disc / cracked-link mark are decals. Common cap: 3 roles per beat (same-role
+-- emitters = one layer, W-078), <= 6 emitters, live <= 30. Not expressible: a per-emitter speed range; the exact
+-- "8%" chance (badge text is static: DiceWiring would need to pass Rc), a mark that lasts to death (decal <= beat dur).
 local C08 = {}
 
-local FLASH, ORANGE, EMBER, DEEP = "#FFF1D6", "#FFB347", "#E8861A", "#5A3A30"
-local STONE = "#6B7380"
-local SMOKE, SMOKE2, SMOKE3 = "#C9C9C4", "#9A9A98", "#5A5C62"
-local SPARK = { "#FFE3B0", ORANGE, DEEP } -- hot lens -> orange -> dark burnt end
-local LENS = { ORANGE, ORANGE, EMBER } -- chunky orange almonds: no pale start (they read as beige dots)
-local HALO = { "#FFD9A0", ORANGE, EMBER }
-local DUSTY = { SMOKE, SMOKE2, SMOKE3 }
+local PALE, LIME, GREEN, DEEP = "#C4F08C", "#9BE564", "#4F8F3C", "#3F6B4F"
+local SHI, STEEL, SDARK = "#CFD1CF", "#B8B8B8", "#5E625E"
+local SMOKE, SMID, SDK = "#C9C9C4", "#8E908C", "#4A4D4A"
 
--- Badge label from the server-reported multiplier; nil when it is not a bonus.
-function C08.badgeText(mult: number?): string?
-	if mult == nil or mult <= 1 then
-		return nil
-	end
-	local s = ("%.2f"):format(mult):gsub("0+$", ""):gsub("%.$", "")
-	return "x" .. s
+local function curves(size: string, alpha: string)
+	return { size = size, alpha = alpha }
 end
 
-local function layer(
-	kind: string,
-	id: string,
-	role: string,
-	tier: string,
-	tex: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
+-- One emitter layer. o = extra fields (count, rate, lifetime, speed_range, spread, squash, rot, orient, neon ...).
 local function em(
 	id: string,
 	role: string,
@@ -70,97 +30,68 @@ local function em(
 	alphaC: string,
 	o: { [string]: any }
 )
-	return layer("emitter", id, role, tier, tex, at, dur, size, colors, sizeC, alphaC, o)
-end
-
--- A stone bar: HardGlow squashed wide (CORE role); id/size/offset per use.
-local function bar(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	o: { [string]: any }
-)
-	local l = em(id, "CORE", "HardGlow", tier, at, dur, size, colors, "snap", "linearOut", {
-		squash = 0.5,
-		neon = false,
-		alpha_keys = { { 0, 0.15 }, { 0.8, 0.25 }, { 1, 1 } },
-	})
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = curves(sizeC, alphaC),
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
 	for k, v in o do
 		l[k] = v
 	end
 	return l
 end
 
--- One hit beat; k grows flash / halo / dust with the enemy (normal 1, heavy 1.45, boss 2.0). Counts are the study's:
--- boss sparks 20 exactly fills the Common live cap with flash 1 + halo 1 + dust 8.
-local function hit(sfx: string, durMs: number, k: number, sparks: number, dust: number, speed: number)
+local LIMER = { PALE, LIME, GREEN } -- lime body: pale, mid, dark (never white)
+local STEELR = { SHI, STEEL, SDARK } -- steel body
+local DARKSTEEL = { STEEL, SDARK, SDARK } -- chain bits trailing behind: no pale colour
+local DUSTY = { SMOKE, SMID, SDK } -- smoke: light over a dark underlayer
+local FLASH = { SHI, STEEL } -- hit flash (steel, not white)
+local LIMEGLOW = { LIME, LIME, GREEN }
+
+-- Impact (sheet): steel-white spiky burst + short dust only; no green and no ring on a normal hit. k grows the whole hit.
+local function hit(sfx: string, durMs: number, k: number, spikes: number, dust: number, speed: number)
 	return {
 		dur_ms = durMs,
 		layers = {
-			em(
-				"hit_flash" .. sfx,
-				"FLASH",
-				"Star4", -- r13b: a star, not a bare cream disc
-				"low",
-				0,
-				140,
-				3.4 * k,
-				{ "#FFF1D6", ORANGE, EMBER },
-				"snap",
-				"linearOut",
-				{
-					count = 1, -- sheet: burst 2, 0.1 s, 1.2 to 3.0 to 2.0 studs
-					lifetime = 0.14,
-					size_keys = { { 0, 1.0 * k }, { 0.3, 3.4 * k }, { 1, 1.6 * k } },
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
-					neon = true,
-				}
-			),
-			em(
-				"hit_sparks" .. sfx,
-				"SPARKS",
-				"C08_Leaf3",
-				"low",
-				0,
-				400,
-				1.6,
-				{ "#FFD27A", ORANGE, EMBER },
-				"linearOut",
-				"linearOut",
-				{ -- r16: gold leaf sparks
-					count = sparks,
-					lifetime = 0.6 + 0.02 * (k - 1),
-					speed_range = { speed * 0.55, speed },
-					spread = 180,
-					accel = { 0, -20, 0 },
-					orient = "VelocityParallel",
-					squash = 0, -- r16: Leaf3 is already an almond, long axis along velocity
-					size_keys = { { 0, 1.0 }, { 1, 0.3 } },
-					neon = true,
-				}
-			),
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 90, 2.2 * k, FLASH, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.14,
+				neon = true,
+			}),
+			em("hit_spikes" .. sfx, "SPARKS", "Streak", "low", 0, 300, 1.6 * k, STEELR, "linearOut", "linearOut", {
+				count = spikes,
+				lifetime = 0.35,
+				speed_range = { speed * 0.55, speed }, -- lengths vary across the burst
+				spread = 180,
+				squash = -0.6,
+				orient = "VelocityParallel",
+				neon = true,
+			}),
 			em(
 				"hit_smoke_dust" .. sfx,
 				"SMOKE-DUST",
 				"Smoke1",
-				"full",
-				60,
-				440,
-				3.2 * k,
+				"low",
+				80,
+				300,
+				1.0 * k,
 				DUSTY,
-				"outCubic",
+				"outExpo",
 				"linearOut",
 				{
 					count = dust,
-					lifetime = 0.8, -- sheet: grey skirt 2.4 / 3.6 / 4.8 studs wide, 0.6 s
-					speed_range = { 1, 4 },
+					lifetime = 0.5,
+					speed_range = { 0.3, 1.2 },
 					spread = 180,
-					squash = -0.55, -- r13c: low flat skirt, not a round puff
-					size_keys = { { 0, 1.2 * k }, { 0.5, 2.8 * k }, { 1, 3.8 * k } },
-					alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
+					size_keys = { { 0, 0.6 * k }, { 1, 1.0 * k } },
 					neon = false,
 				}
 			),
@@ -170,98 +101,98 @@ end
 
 C08.schema = 2
 C08.id = "C08"
-C08.name = "Lucky Shoe"
-C08.palette = { hot = FLASH, mid = ORANGE, cool = STONE }
+C08.name = "Feral"
+C08.palette = { hot = PALE, mid = LIME, cool = DEEP }
 C08.beats = {
 	idle = {
-		dur_ms = 2400,
+		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 0.7, HALO, "easeOut", "snap", {
+			-- lime glow breathing on the top face, a slow dashed chain ring, rare steel link motes
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 3.0, LIMEGLOW, "easeOut", "snap", {
 				rate = 1.5,
 				lifetime = 2,
-				size_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 0.5 } },
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.7 }, { 1, 1 } },
-				neon = true,
+				size_start = 2,
+				alpha_keys = { { 0, 1 }, { 0.4, 0.45 }, { 1, 1 } },
+				neon = false,
 			}),
-			em("idle_embers", "SPARKS", "Ember", "full", 0, 2400, 0.9, SPARK, "linearOut", "linearOut", {
+			em("idle_ring", "RING", "RingDash", "low", 0, 2000, 1.7, { LIME, GREEN, DEEP }, "outCubic", "linearOut", {
 				rate = 1.5,
 				lifetime = 2,
-				speed_range = { 0.4, 1 },
-				spread = 40,
-				emit_dir = "Top",
-				att_offset = { 0, 1, 0 },
+				size_start = 1.2,
+				rot = { 11, 37 },
+				rot_speed = { 40, 70 },
+				orient = "VelocityPerpendicular",
+				upright = true,
+				speed = 0.01,
+				spread = 0,
+				att_offset = { 0, 0.8, 0 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	fire = {
-		-- Wind-up: the anvil rises 1.6 studs over 500 ms and holds; embers rise with it; a dust kick at 500 ms.
-		dur_ms = 720,
+		dur_ms = 260,
 		layers = {
-			bar(
-				"fire_slab",
-				"low",
-				0,
-				600,
-				2.2,
-				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
-				{ -- gpt3: Slab2 sprite (dark rim, no neon)
-					texture = "FxTex_C08_Slab2",
-					squash = 0,
-					count = 1,
-					lifetime = 0.6,
-					speed = 2.6,
-					spread = 0,
-					emit_dir = "Top",
-					att_offset = { 0, 1.2, 0 },
-				}
-			),
-			em("fire_rise", "SPARKS", "HardGlow", "low", 0, 500, 0.5, SPARK, "linearOut", "linearOut", {
-				rate = 8,
-				lifetime = 0.4,
-				speed_range = { 5, 8 },
-				spread = 14,
-				emit_dir = "Top",
-				att_offset = { 0, 0.8, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0 } },
+			-- lime cuff ring tightens on the face, then steel slivers + links leave the muzzle
+			em("fire_glow_charge", "GLOW", "RingThick", "low", 0, 100, 4.5, LIMER, "easeOut", "linearOut", {
+				count = 1,
+				size_studs = { 0.4, 1.3, 2.2 },
+				lifetime = 0.1,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = { { 0, 0.35 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fire_smoke_dust", "SMOKE-DUST", "Smoke1", "full", 500, 200, 0.8, DUSTY, "outExpo", "linearOut", {
+			em("fire_glow", "GLOW", "SoftGlow", "full", 0, 130, 3.6, LIMEGLOW, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.15,
+				alpha_keys = { { 0, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fire_sparks_muzzle", "SPARKS", "Streak", "low", 120, 130, 1.2, STEELR, "linearOut", "linearOut", {
 				count = 2,
-				lifetime = 0.5,
-				size_start = 0.4,
-				speed_range = { 0.8, 2.5 },
-				spread = 180,
-				att_offset = { 0, 0.4, 0 },
-				alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
+				lifetime = 0.25,
+				speed_range = { 9, 15 },
+				spread = 25,
+				emit_dir = "Front",
+				squash = -0.6,
+				orient = "VelocityParallel",
+				neon = true,
+			}),
+			em("fire_links", "SPARKS", "ChainLink", "full", 120, 130, 0.8, DARKSTEEL, "snap", "linearOut", {
+				count = 2,
+				lifetime = 0.25,
+				speed_range = { 4, 8 },
+				spread = 40,
+				emit_dir = "Front",
+				rot = { 0, 360 },
+				rot_speed = { -250, 250 },
 				neon = false,
 			}),
 		},
 	},
 	flight = {
-		-- The slam bar: stone bar with a lit top, tumbling, orange comet tail and glow; all ride the part (locked).
-		dur_ms = 150,
+		dur_ms = 400,
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			-- gpt3: C08_Slab2 sprite (mask, dark rim: neon off, normal blend), long axis along travel, no tumble; the lit-top bar is gone
+			-- gpt3: ChainRun2 sprite (mask, link holes opaque black: neon off), runs along travel, no spin
 			em(
-				"flight_slab",
+				"flight_head_chain",
 				"SPARKS",
-				"C08_Slab2",
+				"C10_ChainRun2",
 				"low",
 				0,
-				150,
-				3.6,
+				400,
+				2.4,
 				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
 				"snap",
 				"linearOut",
 				{
 					count = 1,
 					rate = 0,
-					lifetime = 0.15,
+					lifetime = 0.4,
 					locked_to_part = true,
 					rot = { 0, 0 },
 					rot_speed = { 0, 0 },
@@ -271,239 +202,377 @@ C08.beats = {
 					speed = 1.5,
 					spread = 0,
 					squash = 0,
+					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.3 } },
 					neon = false,
-					alpha_keys = { { 0, 0 }, { 0.8, 0 }, { 1, 0.1 } },
 				}
 			),
-			-- CORE anchor for the head-size rule (the slab sprite rides SPARKS): small orange glow at the slab's front edge
+			-- pointed steel spear tip: short fat Streak aimed along the flight
+			em("flight_tip", "CORE", "Streak", "full", 0, 400, 1.44, { STEEL, STEEL, SDARK }, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.4,
+				att_offset = { 0, 0, -0.3 },
+				locked_to_part = true,
+				aim = true,
+				emit_dir = "Front",
+				speed = 8,
+				spread = 0,
+				squash = 0.1,
+				orient = "VelocityParallel",
+				alpha_keys = { { 0, 0.05 }, { 0.5, 0.1 }, { 1, 0.3 } },
+				neon = false,
+			}),
+			em("flight_halo", "SPARKS", "SoftGlow", "full", 0, 400, 3.4, LIMEGLOW, "snap", "linearOut", {
+				count = 1,
+				rate = 0,
+				lifetime = 0.4,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.15 }, { 1, 0.5 } },
+				neon = false,
+			}),
 			em(
-				"flight_slab_glow",
-				"CORE",
-				"SoftGlow",
-				"full",
-				0,
-				150,
-				1.2,
-				{ ORANGE, ORANGE, EMBER },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 0,
-					lifetime = 0.15,
-					locked_to_part = true,
-					alpha_keys = { { 0, 0.4 }, { 0.8, 0.5 }, { 1, 0.7 } },
-					neon = true,
-				}
-			),
-			-- wide orange ribbon (sheet width 0.9), behind only
-			em(
-				"flight_trail",
+				"flight_streak",
 				"SPARKS",
-				"CometTail",
+				"StreakClean",
 				"low",
 				0,
-				150,
-				2.4,
-				{ ORANGE, EMBER, DEEP },
-				"snap",
+				400,
+				4.2,
+				{ LIME, GREEN, DEEP },
+				"linearOut",
 				"linearOut",
 				{
-					count = 1,
+					count = 1, -- r13b: trail already present on the first frame (burst + rate; was rate only)
 					rate = 0,
-					lifetime = 0.2,
+					lifetime = 0.4,
+					size_keys = { { 0, 4.2 }, { 1, 3.4 } },
 					locked_to_part = true,
-					att_offset = { 0, 0, 5.2 }, -- r13b: one-sided tapered tail (was a symmetric Streak lens); head end on the slab
+					att_offset = { 0, 0, 4.83 },
 					speed_range = { 0.2, 0.5 },
-					spread = 3,
-					squash = -0.8,
+					spread = 5,
+					squash = -0.4,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Front",
-					alpha_keys = { { 0, 0.45 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.1 }, { 0.7, 0.25 }, { 1, 0.4 } },
 					neon = true,
 				}
 			),
-			em(
-				"flight_glow",
-				"SPARKS",
-				"SoftGlow",
-				"full",
-				0,
-				150,
-				1.2, -- r13c: SoftGlow (the ring texture read as an artifact on the slab)
-				{ ORANGE, ORANGE, EMBER },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 0,
-					lifetime = 0.15,
-					locked_to_part = true,
-					alpha_keys = { { 0, 0.85 }, { 0.5, 0.85 }, { 1, 0.9 } },
-					neon = true,
-				}
-			),
+			em("flight_shed", "SPARKS", "ChainLink", "full", 0, 400, 1.0, DARKSTEEL, "snap", "linearOut", {
+				count = 1,
+				rate = 6,
+				lifetime = 0.3,
+				emit_dir = "Back",
+				speed_range = { 0.5, 1.5 },
+				spread = 40,
+				rot = { 0, 360 },
+				rot_speed = { -300, 300 },
+				neon = false,
+			}),
 		},
 	},
 	hit = {
-		normal = hit("", 640, 1, 5, 2, 14),
-		heavy = hit("_heavy", 640, 1.45, 8, 3, 16),
-		boss = hit("_boss", 640, 2.0, 10, 4, 15),
+		normal = hit("", 400, 1, 5, 1, 15),
+		heavy = hit("_heavy", 450, 1.4, 7, 2, 12),
+		boss = hit("_boss", 500, 2.6, 9, 2, 11),
 	},
 	ability = {
 		{
-			-- fire telegraph for a Brute/Boss target (client knows the kind at launch): played IN ADDITION to beats.fire; the slab tints orange
-			name = "fire_special",
-			dur_ms = 720,
+			-- root: a lime cuff contracts on the enemy (dashed ring + links flowing inward), holds, then the links snap.
+			name = "root",
+			dur_ms = 1800,
 			layers = {
-				bar("fs_slab_tint", "low", 0, 720, 3.3, { ORANGE, ORANGE, EMBER }, {
+				em("proc_wrap", "RING", "RingDash", "low", 0, 450, 3.4, LIMER, "easeIn", "linearOut", {
 					count = 1,
-					lifetime = 0.72,
-					speed = 2.6,
+					lifetime = 0.45,
+					rot = { 11, 37 },
+					rot_speed = { 90, 180 },
+					orient = "VelocityPerpendicular",
+					upright = true,
+					speed = 0.01,
 					spread = 0,
-					emit_dir = "Top",
-					att_offset = { 0, 1.2, 0 },
+					att_offset = { 0, 0.8, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.35 }, { 1, 1 } },
+					neon = true,
 				}),
-				em("fs_halo", "GLOW", "SoftGlow", "full", 400, 320, 4.5, HALO, "outCubic", "linearOut", {
+				em("proc_wrap_links", "RING", "ChainLink", "full", 0, 400, 0.9, DARKSTEEL, "snap", "linearOut", {
+					count = 2,
+					lifetime = 0.6,
+					speed_range = { 5, 8 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					att_offset = { 0, 0.8, 0 },
+					rot = { 0, 360 },
+					rot_speed = { -200, 200 },
+					neon = false,
+				}),
+				em("proc_wrap_glow", "RING", "SoftGlow", "full", 0, 500, 3.4, LIMEGLOW, "easeOut", "snap", {
 					count = 1,
-					lifetime = 0.3,
-					att_offset = { 0, 1.2, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+					lifetime = 0.5,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("fs_embers", "SPARKS", "Ember", "full", 0, 600, 0.9, SPARK, "linearOut", "linearOut", {
+				em("proc_snap", "SPARKS", "ChainLink", "low", 1550, 220, 1.0, LIMER, "snap", "linearOut", {
+					count = 2,
+					lifetime = 0.35,
+					speed_range = { 5, 10 },
+					spread = 180,
+					rot = { 0, 360 },
+					rot_speed = { -400, 400 },
+					neon = true,
+				}),
+				em("proc_snap_glints", "SPARKS", "Sparkle4", "full", 1550, 220, 0.9, LIMER, "linearOut", "linearOut", {
 					count = 3,
-					lifetime = 0.8,
-					speed_range = { 1, 3 },
-					spread = 30,
-					emit_dir = "Top",
-					att_offset = { 0, 1, 0 },
+					lifetime = 0.35,
+					speed_range = { 3, 8 },
+					spread = 180,
+					rot = { 0, 70 },
 					neon = true,
 				}),
+				{
+					id = "proc_badge",
+					role = "BADGE",
+					kind = "text",
+					tier = "full",
+					start_ms = 0,
+					dur_ms = 600,
+					curves = curves("backOut", "snap"),
+					alpha_keys = { { 0, 0.1 }, { 0.85, 0.1 }, { 1, 1 } },
+					colors = { SHI, DEEP },
+					size_studs = { 2.4, 1.0, 2.4 },
+					text = "8%", -- static; the server chance is not wired
+					count = 0,
+					anchor = "enemy",
+				},
 			},
 		},
 	},
 	status = {
-		-- Brute/Boss mark: the "xN" badge (text from ctx.badgeText) + a full-tier orange glow and a rising anvil glyph at the hit.
+		-- Held root (DiceWiring plays status.start on Rt): dark disc under a spinning dashed chain ring and a shrinking arc timer.
 		start = {
-			dur_ms = 2520,
+			dur_ms = 1550,
 			layers = {
-				layer(
-					"badge",
-					"status_badge",
-					"BADGE",
+				{
+					id = "status_disc",
+					role = "DECAL",
+					kind = "decal",
+					tier = "low",
+					texture = "FxTex_HardGlow",
+					start_ms = 0,
+					dur_ms = 1550,
+					curves = curves("outCubic", "snap"),
+					alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+					colors = { DEEP },
+					size_studs = { 2.2, 1, 2.2 },
+					count = 0,
+					anchor = "ground",
+				},
+				em(
+					"status_ring",
+					"RING",
+					"RingDash",
 					"low",
-					"BadgePlate",
 					0,
-					2520, -- sheet: pop 720, bob, fade 2220-2520
-					1.1,
-					{ ORANGE, EMBER },
-					"backOut",
-					"snap",
+					1550,
+					2.0,
+					{ LIME, GREEN, DEEP },
+					"outCubic",
+					"linearOut",
 					{
-						anchor = "enemy", -- the "xN" text comes from ctx.badgeText (C08.badgeText(rec.Vs))
+						rate = 1.5,
+						lifetime = 2,
+						size_start = 1.6,
+						rot = { 11, 37 },
+						rot_speed = { -70, -40 },
+						orient = "VelocityPerpendicular",
+						upright = true,
+						speed = 0.01,
+						spread = 0,
+						att_offset = { 0, 0.8, 0 },
+						alpha_keys = { { 0, 0.4 }, { 0.5, 0.35 }, { 1, 1 } },
+						neon = true,
 					}
 				),
-				em("status_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.4, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.6,
-					size_start = 1.2,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
-					neon = true,
+				em("status_links", "RING", "ChainLink", "full", 0, 1550, 0.7, DARKSTEEL, "pulse", "pulse", {
+					rate = 2,
+					lifetime = 1.5,
+					speed_range = { 0.4, 1 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					att_offset = { 0, 0.8, 0 },
+					rot = { 0, 360 },
+					rot_speed = { -120, 120 },
+					neon = false,
 				}),
 				em(
-					"status_mark",
-					"CORE",
-					"C08_AnvilMark",
+					"status_timer",
+					"GLOW",
+					"ArcCircle",
 					"full",
 					0,
-					1400,
-					0.9,
-					{ ORANGE, ORANGE, EMBER },
-					"snap",
+					1550,
+					2.0,
+					{ LIME, LIME, GREEN },
+					"linearOut",
 					"linearOut",
 					{
 						count = 1,
-						lifetime = 1.3,
-						speed = 0.3,
+						lifetime = 1.5, -- the arc shrinks over the 1.5 s root
+						rot = { 11, 37 },
+						rot_speed = { 30, 50 },
+						orient = "VelocityPerpendicular",
+						upright = true,
+						speed = 0.01,
 						spread = 0,
-						emit_dir = "Top",
-						att_offset = { 0, 2.0, 0 },
-						alpha_keys = { { 0, 0.5 }, { 0.8, 0.55 }, { 1, 1 } },
-						neon = false, -- additive neon blew the tint out to cream-white
+						att_offset = { 0, 1.1, 0 },
+						alpha_keys = { { 0, 0.3 }, { 0.8, 0.4 }, { 1, 1 } },
+						neon = true,
 					}
 				),
+				em("status_glow", "GLOW", "SoftGlow", "full", 0, 1550, 3.0, LIMEGLOW, "easeOut", "snap", {
+					rate = 1.5,
+					lifetime = 2,
+					size_start = 2,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 1 }, { 0.4, 0.5 }, { 1, 1 } },
+					neon = false,
+				}),
+			},
+		},
+		-- Root ends: the cracked link stays on the ground (a short decal; the study mark lasts to death), lime ticks pop.
+		stop = {
+			dur_ms = 2500,
+			layers = {
+				{
+					id = "status_mark",
+					role = "DECAL",
+					kind = "decal",
+					tier = "low",
+					texture = "FxTex_ChainLink",
+					start_ms = 0,
+					dur_ms = 2500,
+					curves = curves("outCubic", "snap"),
+					colors = { GREEN },
+					size_studs = { 2.4, 1, 2.4 },
+					count = 0,
+					anchor = "ground",
+				},
+				em("status_ticks", "SPARKS", "Sparkle4", "full", 0, 300, 0.8, LIMER, "linearOut", "linearOut", {
+					count = 2,
+					lifetime = 0.45,
+					speed_range = { 1.5, 4 },
+					spread = 70,
+					emit_dir = "Top",
+					att_offset = { 0, 0.9, 0 },
+					rot = { 0, 70 },
+					neon = true,
+				}),
+			},
+		},
+		-- Mark that lasts until the enemy dies (design sec. 7): a cracked link floats beside the enemy. DiceWiring plays this after the root ends (status.stop), loops it on the enemy, cancels at death.
+		loop = {
+			dur_ms = 2000,
+			loop = true,
+			layers = {
+				em("status_mark_link", "SPARKS", "ChainLink", "low", 0, 2000, 0.9, LIMER, "pulse", "pulse", {
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
+					speed = 0.01,
+					spread = 0,
+					att_offset = { 0.9, 1.4, 0 },
+					rot = { 20, 50 },
+					rot_speed = { -20, 20 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.2 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("status_mark_glints", "SPARKS", "Sparkle4", "full", 0, 2000, 0.6, LIMER, "linearOut", "linearOut", {
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
+					speed_range = { 1, 2 },
+					spread = 60,
+					emit_dir = "Top",
+					att_offset = { 0.9, 1.4, 0 },
+					rot = { 10, 70 },
+					neon = true,
+				}),
+				em("status_mark_glow", "GLOW", "SoftGlow", "full", 0, 2000, 1.4, LIMEGLOW, "easeOut", "snap", {
+					count = 1,
+					rate = 1.5,
+					lifetime = 2,
+					size_start = 1.0,
+					att_offset = { 0.9, 1.4, 0 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
 			},
 		},
 	},
 	merge = {
-		dur_ms = 350,
+		dur_ms = 400,
 		layers = {
-			em("merge_ring", "RING", "RingThick", "low", 0, 300, 4.5, DUSTY, "outCubic", "linearOut", {
+			em("merge_ring", "RING", "RingThin", "low", 0, 350, 5.0, STEELR, "outCubic", "linearOut", {
 				count = 1,
-				lifetime = 0.3,
-				size_start = 0.6,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
+				lifetime = 0.35,
+				att_offset = { 0, 1.6, 0 },
+				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
-			em(
-				"merge_stars",
-				"SPARKS",
-				"Star4",
-				"low",
-				0,
-				300,
-				1.8,
-				{ FLASH, ORANGE, EMBER },
-				"linearOut",
-				"linearOut",
-				{
-					count = 3,
-					lifetime = 0.5,
-					speed_range = { 6, 10 },
-					spread = 180,
-					rot = { 0, 70 },
-					rot_speed = { -250, 250 },
-					size_keys = { { 0, 1.8 }, { 0.5, 1.1 }, { 1, 0.3 } }, -- unequal: the draft stars vary 2-3x
-					neon = true,
-				}
-			),
+			em("merge_stars", "SPARKS", "Star4", "low", 0, 300, 0.7, LIMER, "linearOut", "linearOut", {
+				count = 3,
+				lifetime = 0.5,
+				speed_range = { 3, 7 },
+				spread = 180,
+				rot = { 0, 70 },
+				neon = true,
+			}),
 		},
 	},
 	summon = {
-		-- The anvil drops 3 studs in 250 ms and lands: dust and a spark fan at 250 ms.
-		dur_ms = 400,
+		dur_ms = 450,
 		layers = {
-			bar("summon_slab", "low", 0, 250, 3.2, { "#FFFFFF", "#FFFFFF", "#FFFFFF" }, {
-				texture = "FxTex_C08_Slab2",
-				squash = 0,
+			-- two pairs of steel links drop and settle, then lime glints; a lime ring settles flat on the cell
+			em("summon_links", "CORE", "ChainLink", "low", 0, 250, 1.4, STEELR, "snap", "linearOut", {
 				count = 1,
-				lifetime = 0.25,
-				speed = 12,
-				spread = 0,
+				lifetime = 0.4,
+				speed_range = { 0.5, 2 },
+				spread = 20,
 				emit_dir = "Bottom",
-				att_offset = { 0, 4.2, 0 },
-			}),
-			em("summon_smoke_dust", "SMOKE-DUST", "Smoke1", "full", 250, 150, 1, DUSTY, "outCubic", "linearOut", {
-				count = 2,
-				lifetime = 0.5,
-				size_start = 0.5,
-				speed_range = { 1, 3 },
-				spread = 180,
-				att_offset = { 0, 0.5, 0 },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+				att_offset = { 0, 2.5, 0 },
+				accel = { 0, -18, 0 },
+				rot = { -25, 25 },
+				rot_speed = { -80, 80 },
 				neon = false,
 			}),
-			em("summon_sparks", "SPARKS", "HardGlow", "low", 250, 150, 0.55, SPARK, "linearOut", "linearOut", {
+			em("summon_links2", "CORE", "ChainLink", "full", 40, 250, 1.1, DARKSTEEL, "snap", "linearOut", {
+				count = 1,
+				lifetime = 0.4,
+				speed_range = { 0.5, 2 },
+				spread = 20,
+				emit_dir = "Bottom",
+				att_offset = { 0, 2.1, 0 },
+				accel = { 0, -18, 0 },
+				rot = { 20, 60 },
+				rot_speed = { -80, 80 },
+				neon = false,
+			}),
+			em("summon_glint", "SPARKS", "Sparkle4", "low", 300, 150, 0.9, LIMER, "linearOut", "linearOut", {
 				count = 3,
 				lifetime = 0.4,
-				speed_range = { 5, 9 },
+				speed_range = { 2, 6 },
 				spread = 180,
-				att_offset = { 0, 0.6, 0 },
-				size_keys = { { 0, 0.55 }, { 1, 0.15 } },
+				rot = { 0, 70 },
+				neon = true,
+			}),
+			em("summon_glow", "GLOW", "RingThick", "full", 0, 300, 3.2, LIMER, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 1.1, 0 },
+				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 				neon = true,
 			}),
 		},

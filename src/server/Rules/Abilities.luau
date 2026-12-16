@@ -155,7 +155,7 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, r
 		end)
 		for i = 1, math.min(ab.pierce, #behind) do
 			env.damage(state, behind[i], amount)
-			if rec then -- client info only: the pierced victims, front to back (S01 pierce bursts)
+			if rec then -- client info only: the pierced victims, front to back (XS01 pierce bursts)
 				rec.PierceIds = rec.PierceIds or {}
 				table.insert(rec.PierceIds, behind[i].id)
 			end
@@ -200,7 +200,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 				table.insert(blasted, e.dist)
 			end
 		end
-		local burn = ab.burn or Dice.Types.E01.burn
+		local burn = ab.burn or Dice.Types.E04.burn
 		for _, e in lane(state, reach) do
 			for _, at in blasted do
 				if math.abs(e.dist - at) <= ab.detonate.radius then

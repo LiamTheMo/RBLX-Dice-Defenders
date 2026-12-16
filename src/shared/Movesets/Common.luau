@@ -265,8 +265,8 @@ return {
 		},
 	},
 
-	-- C08 Lucky Shoe (Spiral Town, luck and underdog): refunds summons, punts giants back, pays out on big kills, boss luck at pip 7
-	C08 = {
+	-- C14 Lucky Shoe (Spiral Town, luck and underdog): refunds summons, punts giants back, pays out on big kills, boss luck at pip 7
+	C14 = {
 		moves = {
 			-- pip 3: lucky summons, and the shoe punts a giant back
 			{
@@ -320,8 +320,8 @@ return {
 		},
 	},
 
-	-- C09 Fate Charm (Spiral Town, gambler): lucky rerolls, hot streaks, a variety bonus and a teammate gift, Triple Seven at pip 7
-	C09 = {
+	-- C15 Fate Charm (Spiral Town, gambler): lucky rerolls, hot streaks, a variety bonus and a teammate gift, Triple Seven at pip 7
+	C15 = {
 		moves = {
 			-- pip 3: sometimes the dice roll twice; a kill can start a hot streak
 			{
@@ -364,93 +364,5 @@ return {
 		},
 	},
 
-	-- C10 Spirit Rope (Spiral Town, sealing rope): links enemies, roots on crits, seals bosses, a Binding Circle at pip 7
-	C10 = {
-		moves = {
-			-- pip 3: the rope links a pair, a crit always roots
-			{
-				id = "tether",
-				pip = 3,
-				on = "Nth",
-				every = 3,
-				effects = { { fx = "Link", count = 2, share = 0.4, secs = 4 } },
-			},
-			{ id = "knot", pip = 3, on = "Crit", effects = { { fx = "Root", secs = 2 } } },
-			-- pip 5: a boss is sealed on arrival; the rope hits Bosses harder
-			{
-				id = "seal",
-				pip = 5,
-				on = "Spawn",
-				kinds = { Boss = true },
-				effects = { { fx = "Seal", secs = 4 } },
-			},
-			{ id = "talisman", pip = 5, on = "Passive", vs = { Boss = 0.25 } },
-		},
-		capstone = {
-			scale = { dur = 1.5, share = 1.25 },
-			moves = {
-				{
-					id = "circle",
-					on = "Cd",
-					every = 20,
-					txt = "Every {every:secs}: root all enemies {fx1.secs:secs}, slow {fx2.amount:pct}; Duel: lock a die {fx3.secs:secs}",
-					effects = {
-						{ fx = "Root", to = "all", secs = 2.5 },
-						{ fx = "Slow", to = "all", amount = 0.3, secs = 4 },
-						{ fx = "DLock", n = 1, secs = 2.5 },
-					},
-				},
-			},
-		},
-	},
 
-	-- C11 Ember Burst (Moonlit Mountain, flame): burns, ground fire, bigger blasts, a fire wall on the road and a Tap inferno
-	C11 = {
-		moves = {
-			-- pip 3: every hit burns; every 4th leaves fire on the ground
-			{
-				id = "kindle",
-				pip = 3,
-				on = "Hit",
-				effects = { { fx = "Burn", dps = 0.3, secs = 3 } },
-			},
-			{
-				id = "trail",
-				pip = 3,
-				on = "Nth",
-				every = 4,
-				effects = { { fx = "Zone", at = "Target", radius = 6, secs = 4, dps = 0.35 } },
-			},
-			-- pip 5: every 5th hit is a big blast, and the warmth reaches the neighbours
-			{
-				id = "bloom",
-				pip = 5,
-				on = "Nth",
-				every = 5,
-				effects = { { fx = "Dmg", shape = "Zone", mul = 0.8, radius = 16, self = true } },
-			},
-			{ id = "warmth", pip = 5, on = "Passive", dmg = 0.1, who = "Nei" },
-		},
-		capstone = {
-			scale = { dmg = 1.5 },
-			moves = {
-				{
-					id = "wall",
-					on = "Lane",
-					at = 0.6,
-					cooldown = 4,
-					txt = "At {at:pct} of the lane: fire wall, {fx1.radius:studs}, {fx1.secs:secs}, {fx1.dps:pct}/s",
-					effects = { { fx = "Zone", radius = 10, secs = 6, dps = 0.8 } },
-				},
-				{
-					id = "inferno",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 8, boss = true },
-					txt = "Tap ({cooldown:cd}): burn every enemy {fx1.dps:pct}/s for {fx1.secs:secs}",
-					effects = { { fx = "Burn", to = "all", dps = 0.5, secs = 6 } },
-				},
-			},
-		},
-	},
 }

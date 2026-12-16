@@ -1,3 +1,4 @@
+-- @release XL06 XM03 XM05
 -- Projectile origin and size rule for all 36 new dice: one shared muzzle (top-face centre + MUZZLE_UP, no per-die or
 -- creature-extent term) and one shared size band (Layers.travelScale pulls every travel head into 0.8-1.2 x TRAVEL_HEAD).
 -- NOT covered (Studio): the real carrier / emitter look on the board.
@@ -22,7 +23,7 @@ local function travelOf(id: string): any
 	return if p.travelFor then p.travelFor(0.3) else p.travel
 end
 
-test("every dice profile (the 36 launch dice plus the pending L03-L06 / M03-M05) has a travel", function()
+test("every dice profile (the 36 launch dice plus the pending L04-XL06 / XM03-XM05) has a travel", function()
 	expect(#IDS >= 36, #IDS .. " profiles, at least the 36 launch dice")
 	for _, id in IDS do
 		expect(travelOf(id) ~= nil, id .. " has a travel")

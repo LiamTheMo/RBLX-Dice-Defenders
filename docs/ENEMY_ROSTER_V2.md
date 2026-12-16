@@ -1,6 +1,6 @@
 # Enemy roster V2 (internal): factions per world
 
-Replaces nothing yet; `ENEMY_ROSTER.md` stays as the old version. Research notes: `ENEMY_VARIETY_RESEARCH.md`. Nods are internal; in-game names are original. Size classes follow `Worlds.TargetHeight` (Runner 3.2, Grunt 4.0, Brute 6.0, Boss 10.4 studs). Slot ids stay W#N1..B3 so the code mapping (role + ability) is unchanged.
+Replaces nothing yet; `ENEMY_ROSTER.md` stays as the old version. Research notes: `ENEMY_VARIETY_RESEARCH.md`. Nods are internal; in-game names are original. Size classes follow `Worlds.TargetHeight` (Runner 3.2, Grunt 4.0, Brute 6.0, Boss 17 studs). Slot ids stay W#N1..B3 so the code mapping (role + ability) is unchanged.
 
 Rules checked: 10 per world (3N, 2F, 2E, 3B); 3-4 factions; at most 3 enemies per dominant hue; no repeated silhouette in a world. Colours: Dom / Accent / Glow.
 
@@ -22,8 +22,8 @@ Rules checked: 10 per world (3N, 2F, 2E, 3B); 3-4 factions; at most 3 enemies pe
 | W1F2 | Fast | D Hive | Wing Drone | Small winged ant, red-black with membrane wings; wide span, tiny body | #1A1210 / #5A1520 / #FF3B3B | chitin, dark membrane | wings spread | Runner | winged Jeju ants | RECOLOUR of Shard Bat (crystal wings to smoky red-black membrane) |
 | W1E1 | Elite | C Orc Horde | Orc Brute | Hulking tusked orc with iron pauldrons and a club arm; wide shoulders, huge fist | #5E7A3A / #8C3A2A (rust iron) / #FF4B2B | green hide, riveted iron, bone | wide stance, club raised | Brute | high orcs | RECOLOUR of Rift Ogre (green hide, rust iron; add tusks only if owner wants) |
 | W1E2 | Elite | A Double Dungeon | Gate Knight | Armoured knight with tower shield and upright sword; shield + blade silhouette | #17102A / #3A2A66 / #22E5F2 | black plate, cyan visor | guard stance | Brute | shadow knights | KEEP (existing) |
-| W1B1 | Boss | A Double Dungeon | Rift Warden | Giant gate-shaped guardian with rectangular shield; massive rectangle | #1B1030 / #4B2C8F / #22E5F2 | obsidian slab, runes | idle, shield planted | Boss | gate guardians | KEEP (existing) |
-| W1B2 | Boss | B Frost Elves | Frost Matriarch | Tall robed elf queen with an antler-like crown of floating ice shards and a long spear; tall vertical, crown spread | #D8EEF8 / #9AA8C8 (silver-lilac) / #A8E6FF | crystal, silk, silver | arms out, shards orbiting | Boss | ice elf leader | NEW (replaces Umbral Sovereign texture slot; texture parked) |
+| W1B1 | Boss | A Double Dungeon | King Ant (owner model 2026-12-16; replaced the Rift Warden) | tall dark armoured ant-humanoid, antennae, spiked pauldrons, folded translucent wings, red eyes | #14110F / #3A2A33 / #FF2E3A | obsidian chitin | idle, wings folded | Boss | ant king | DONE (owner model, kit HiveSovereign) |
+| W1B2 | Boss | B Frost Elves | Frost Matriarch (superseded 2026-12-16 by the Mage Orc, owner Mage Orc model: hooded high-orc shaman, horned skull shoulder, rune-lit forearms, kit HexWarlord) | Tall robed elf queen with an antler-like crown of floating ice shards and a long spear; tall vertical, crown spread | #D8EEF8 / #9AA8C8 (silver-lilac) / #A8E6FF | crystal, silk, silver | arms out, shards orbiting | Boss | ice elf leader | NEW (replaces Umbral Sovereign texture slot; texture parked) |
 | W1B3 | Boss | C Orc Horde | Orc Warlord | Huge scarred orc with a greataxe, back banner and spiked shoulder plates; wide with tall axe and banner | #4C6B2E / #2B2B2E (black iron) + #B3222B (red cloth) / #FF5A2A | hide, black iron, red cloth, bone | axe overhead | Boss | high orc chief | NEW (replaces Rift Hydra) |
 
 Hue count W1: violet 3 (N2, E2, B1), ice blue-white 3 (N3, F1, B2), green 2 (E1, B3), black-red 2 (N1, F2). Silhouettes all distinct (dome, cloak, bow-slender, hound, wings, club-brute, shield knight, slab, crowned queen, axe+banner).
@@ -188,7 +188,7 @@ World 1 is built only from ICE ELVES, GIANT ANTS and HIGH ORCS; the Double Dunge
 | W1F2 | Fast | Ants | Wing Drone | small winged ant, membrane wings | #1A1210 / #5A1520 / #FF3B3B | NOT generated |
 | W1E1 | Elite | Orcs | High Orc Brute | huge, iron pauldrons, skull trophy, club/axe | #5E7A3A / #8C3A2A / #FF4B2B | NOT generated |
 | W1E2 | Elite | Ants | Hive Knight | big spiked pauldrons, thick armour plates, helm head | #14110F / #7A1620 / #FF2E3A | NOT generated |
-| W1B1 | Boss | Ants | Hive Sovereign (ant-king look) | tall dark armoured ant-humanoid, antennae, spiked pauldrons, 4 long translucent wings, red glow | #14110F / #3A2A33 / #FF2E3A | NOT generated |
+| W1B1 | Boss | Ants | King Ant (ant-king look) | tall dark armoured ant-humanoid, antennae, spiked pauldrons, 4 long translucent wings, red glow | #14110F / #3A2A33 / #FF2E3A | NOT generated |
 | W1B2 | Boss | Elves | Frost Regent (ice-elf-lord look) | wild white hair, long ears, grin, fur parka ruff, diamond-panel tunic, ochre cuff, curved ice dagger | #9FC8F0 / #F4F8FF / #A8E6FF | NOT generated (Frost Matriarch exists as an extra) |
 | W1B3 | Boss | Orcs | Skull Warlord (orc-lord look) | huge hooded orc, horned skull shoulder, skull-and-rib necklace, red plate armour, rune-lit forearms, tusks, glowing red eyes | #3A2A2A / #B3222B / #FF4B2B | NOT generated (old Orc Warlord was weak) |
 

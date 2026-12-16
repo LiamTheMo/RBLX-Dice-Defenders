@@ -1,67 +1,31 @@
 --!strict
--- L01 Chrono, schema 2, EMITTER-FIRST (W-155/W-156; liked L08 recipe). Look only: the server owns every number.
--- Source: _work_vfx\dice\L01\study.json + EMITTER_FIRST.md. No mesh layers: the clock hand, hourglass, diamond, orb and
--- ring meshes are replaced by camera-facing particles (Chip diamond, Spike hand, TickRing face, RingDash arrow ring),
--- decals on the ground (shockwaves, rift disc, clock dial) and a screen tint. Every ramp is 3-colour (white -> cyan ->
--- teal), sizes/rotations/speeds are unequal ranges, chips and ticks never sit at 90 deg spacing (W-036/W-154).
--- Shortcuts (schema 2 cannot say these yet): emitters cannot be flat or shaped, so rings/clock faces that must lie on
--- the ground are decals (static) and the spinning ones are camera-facing rotating particles; a particle lives <= 2 s, so
--- the 10 s clock hand sweeps in 2 s pieces that fade in and out; lights, Highlights and the rewind enemy ghost
--- are dropped (SoftGlow emitters carry the glow). Needs Studio for the look.
+-- TEMPORARY profile for L01 Carapax: a copy of the old L11 profile until this die gets its own VFX pass.
+-- L01 Vault (Legendary), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (5% interest, the
+-- 2 s window, the Power Up discount, all damage); nothing here gates a reward. Source: _work_vfx\dice\L01\study.json +
+-- emitter_build.md. Zero meshes: the gold wedge bolt is an aimed Spike streak, coins are round HardGlow dots (blank, no glyph),
+-- sparks are Spike / Ember, glints are Star4 with unequal spin, blooms are SoftGlow, rings are flat RingThin / DashRing.
+-- Palette: pale gold #FFE9A0 -> gold #FFD34D -> dark gold #8A6414 (glow under-layer so it reads on bright ground), smoke grey
+-- from #4A4A52; slate #3A4A5C is the die body only. No white stops. The "+N" / "-N%" labels were badges (never render): dropped.
+-- Legendary: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers, flight head locked_to_part.
 local L01 = {}
 
-local WHITE, CYAN, TEAL, DEEP, SMOKE, DARK = "#FFFFFF", "#00FFF6", "#00C4BD", "#007F7A", "#9AA0A8", "#0B3B3A"
-local RAMP = { WHITE, CYAN, DEEP }
-local WARM = { CYAN, TEAL, DEEP }
-local DUST = { SMOKE, "#3D6A68", DARK }
+local PALE, GOLD, DEEP = "#FFE9A0", "#FFD34D", "#8A6414"
+local AMB = "#F5BF28" -- saturated head tint (no cream add-up)
+local RAMP = { PALE, GOLD, GOLD } -- cores, sparks, coins
+local HEAT = { GOLD, GOLD, DEEP } -- glows end dark gold
 
 L01.schema = 2
 L01.id = "L01"
-L01.name = "Time Seal"
-L01.palette = { hot = CYAN, mid = TEAL, cool = DEEP }
+L01.name = "Carapax"
+L01.palette = { hot = PALE, mid = GOLD, cool = DEEP }
 
--- One layer. o = extra fields (rate, lifetime, speed, spread, squash, rot, rot_speed, orient, anchor, text, neon).
-local function layer(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	tex: string?,
-	t0: number,
-	dur: number,
-	size: string,
-	alpha: string,
-	colors: { string },
-	peak: number,
-	count: number,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		texture = tex,
-		start_ms = t0,
-		dur_ms = dur,
-		curves = { size = size, alpha = alpha },
-		colors = colors,
-		size_studs = { peak, peak, peak },
-		count = count,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
--- Floating text label (schema-2 text layer): ctx.badgeText (server value) wins, else the static sheet string.
+-- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
 local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
 	return {
 		id = id,
 		role = "BADGE",
 		kind = "text",
-		tier = "full",
+		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
 		start_ms = at,
 		dur_ms = dur,
 		curves = { size = "backOut", alpha = "snap" },
@@ -73,1488 +37,587 @@ local function tx(id: string, at: number, dur: number, text: string?, color: str
 	}
 end
 
+local function em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }
+)
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o do
+		l[k] = v
+	end
+	return l
+end
+
+local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies on the floor
+local function SOFT(a: number, b: number, c: number)
+	return { { 0, a }, { 0.5, b }, { 1, c } }
+end
+
+-- Soft bloom, peak size s, starts small so it grows.
+local function glow(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = 1,
+		lifetime = dur / 1000,
+		size_start = 0.35 * s,
+		alpha_keys = SOFT(0.25, 0.5, 1),
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, HEAT, "outCubic", "linearOut", t)
+end
+
+-- Flash: SoftGlow tinted gold, alpha floor 0.35 (never a Star flare).
+local function flash(id: string, at: number, dur: number, s: number)
+	return em(
+		id,
+		"FLASH",
+		"SoftGlow",
+		"low",
+		at,
+		dur,
+		s,
+		{ GOLD, GOLD, GOLD },
+		"easeOut",
+		"decay",
+		{ count = 1, lifetime = 0.1, size_start = 0.5 * s, alpha_keys = SOFT(0.2, 0.45, 1) }
+	)
+end
+
+-- Glint: Star4 with unequal spin (never an equal-armed plus).
+local function glint(id: string, tier: string, at: number, dur: number, n: number, s: number, o: { [string]: any }?)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.3,
+		size_start = 0.4 * s,
+		speed_range = { 2, 6 },
+		spread = 90,
+		drag = 2,
+		rot = { 6, 40 },
+		rot_speed = { -90, 90 },
+		alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "Star4", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
+end
+
+-- Spike sparks thrown outward (unequal speeds = unequal lengths).
+local function sparks(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	n: number,
+	s: number,
+	speed: { number },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.22,
+		size_start = 0.4 * s,
+		speed_range = speed,
+		spread = 180,
+		drag = 4,
+		squash = -0.6,
+		orient = "VelocityParallel",
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "Spike", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
+end
+
+-- Blank round gold coins (HardGlow dots, squash 0: round, never thin).
+local function coins(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	n: number,
+	s: number,
+	speed: { number },
+	o: { [string]: any }?
+)
+	local t: { [string]: any } = {
+		count = n,
+		lifetime = 0.35,
+		size_start = 0.45 * s,
+		speed_range = speed,
+		spread = 140,
+		drag = 1.5,
+		accel = { 0, -8, 0 },
+		squash = 0,
+		neon = false,
+		alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+	}
+	for k, v in o or {} do
+		t[k] = v
+	end
+	return em(id, "SPARKS", "Chip", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
+end
+
+-- Short grey cloud under the glow (<= 0.3 s, end size about 1).
+local function puff(id: string, at: number, dur: number, n: number, s: number)
+	return em(id, "SMOKE-DUST", "Smoke1", "full", at, dur, s, { "#9AA0A8", "#4A4A52" }, "outExpo", "linearOut", {
+		count = n + 1,
+		lifetime = 0.6,
+		size_start = 2.2,
+		speed_range = { 0.5, 2 },
+		spread = 90,
+		rot = { 0, 360 },
+		neon = false,
+		alpha_keys = { { 0, 0.05 }, { 0.5, 0.5 }, { 1, 1 } },
+	})
+end
+
+-- Flat gold ring decal on the ground (r13d: the edge-on emitter ring drew a horizontal line).
+local function ring(id: string, tier: string, at: number, dur: number, size: number)
+	return {
+		id = id,
+		role = "RING",
+		kind = "decal",
+		tier = tier,
+		texture = "FxTex_RingThin",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "outCubic", alpha = "linearOut" },
+		colors = { GOLD, GOLD, GOLD },
+		size_studs = { size, 1, size },
+		count = 0,
+		anchor = "ground",
+		alpha_keys = { { 0, 0.0 }, { 1, 1 } },
+	}
+end
+
+-- Upward god-ray Streaks.
+local function rays(id: string, tier: string, at: number, dur: number, n: number, s: number)
+	return em(id, "GLOW", "Streak", tier, at, dur, s, { PALE, GOLD, DEEP }, "easeOut", "linearOut", {
+		count = n,
+		lifetime = dur / 1000,
+		speed_range = { 3, 7 },
+		spread = 16,
+		squash = -0.5,
+		orient = "VelocityParallel",
+		emit_dir = "Top",
+	})
+end
+
+-- Hit beat; k = 1 normal, 1.4 heavy, 1.9 boss. Normal draws no ring and no coins (sheet); heavy / boss add coins + a flat ring.
+local function hit(sfx: string, durMs: number, k: number, nSpark: number, nSmoke: number)
+	local function ms(v: number): number
+		return math.floor(v + 0.5)
+	end
+	local layers = {
+		flash("hit_flash" .. sfx, 0, ms(60 + 15 * (k - 1)), 3.6 * k ^ 0.75),
+		sparks(
+			"hit_burst" .. sfx,
+			"low",
+			0,
+			ms(220 + 60 * (k - 1)),
+			nSpark,
+			1.2 * k ^ 0.8,
+			{ 6 * k ^ 0.4, 12 * k ^ 0.4 },
+			{
+				lifetime = 0.34 + 0.05 * (k - 1),
+			}
+		),
+		glow("hit_glow" .. sfx, "low", 30, ms(220 + 100 * (k - 1)), 2.2 * k, { lifetime = 0.10 + 0.1 * (k - 1) }),
+		puff("hit_smoke" .. sfx, 40, ms(260 + 150 * (k - 1)), nSmoke, 1.6 + 0.1 * (k - 1)),
+	}
+	table.insert(
+		layers,
+		coins("hit_coins" .. sfx, "full", 40, ms(260 + 60 * (k - 1)), 5, 1.3, { 7, 13 }, { lifetime = 0.5 })
+	)
+	table.insert(layers, ring("hit_ring" .. sfx, "full", 0, ms(280 + 100 * (k - 1)), 4.0 * k))
+	return { dur_ms = durMs, layers = layers }
+end
+
 L01.beats = {
-	-- Idle: soft pulse, spinning clock face (TickRing), arrow ring (RingDash, 6 s/turn), sweeping hand, sand motes.
+	-- Idle (+ the floating vault wheel): soft rim glow at the die, a dotted flat rim turning slowly above it with a hub glow
+	-- and exactly 3 unequal spokes (Front / Left / Right, never a 4-fold cross). Wheel sits ~4 studs over the die.
 	idle = {
-		dur_ms = 2400,
+		dur_ms = 4000,
 		loop = true,
 		layers = {
-			layer(
-				"idle_face",
-				"RING",
-				"emitter",
-				"full",
-				"FxTex_TickRing",
-				0,
-				2400,
-				"outCubic",
-				"linearOut",
-				WARM,
-				1.0,
-				1,
-				{
-					rate = 1.5,
-					lifetime = 2,
-					rot = { 11, 37 },
-					rot_speed = { 0, 0 },
-					size_start = 0.8,
-					orient = "VelocityPerpendicular",
-					upright = true,
-					speed = 0.01,
-					spread = 0,
-				}
-			),
-			layer(
-				"idle_ticks",
-				"RING",
-				"emitter",
-				"full",
-				"FxTex_RingDash",
-				0,
-				2400,
-				"outCubic",
-				"linearOut",
-				RAMP,
-				1.1,
-				1,
-				{
-					rate = 1.5,
-					lifetime = 2,
-					size_start = 0.8,
-					rot = { 0, 0 },
-					rot_speed = { 0, 0 },
-					orient = "VelocityPerpendicular",
-					upright = true,
-					speed = 0.01,
-					spread = 0,
-				}
-			),
-			layer(
-				"idle_hand",
-				"CORE",
-				"emitter",
-				"full",
-				"FxTex_Spike",
-				0,
-				2400,
-				"outCubic",
-				"linear",
-				RAMP,
-				1.1,
-				1,
-				{ rate = 1.5, lifetime = 2, rot = { 0, 360 }, rot_speed = { 0, 0 }, squash = -0.55, size_start = 0.8 }
-			),
-			layer(
-				"idle_glow",
-				"GLOW",
-				"emitter",
-				"full",
-				"FxTex_SoftGlow",
-				0,
-				2400,
-				"easeInOut",
-				"pulse",
-				WARM,
-				1.7,
-				1,
-				{ rate = 1.5, lifetime = 2, size_start = 1.6, alpha_keys = { { 0, 1 }, { 0.5, 0.7 }, { 1, 1 } } }
-			),
-			layer(
-				"idle_motes",
-				"SPARKS",
-				"emitter",
-				"full",
-				"FxTex_Sparkle4",
-				0,
-				2400,
-				"outCubic",
-				"linear",
-				RAMP,
-				0.16,
-				1,
-				{
-					rate = 1.5,
-					lifetime = 2,
-					speed = { 0.3, 0.9 },
-					spread = 30,
-					rot = { 0, 90 },
-					rot_speed = { -40, 60 },
-				}
-			),
-			layer(
-				"idle_hourglass",
-				"SPARKS",
-				"emitter",
-				"full",
-				"FxTex_Flare",
-				0,
-				2400,
-				"easeInOut",
-				"linear",
-				RAMP,
-				0.7,
-				1,
-				{ rate = 1.5, lifetime = 2, speed = { 0.2, 0.5 }, spread = 10 }
-			),
+			em("idle_rim_glow", "GLOW", "SoftGlow", "low", 0, 4000, 2.8, HEAT, "easeInOut", "pulse", {
+				count = 1,
+				rate = 1.6,
+				lifetime = 2,
+				size_start = 2.2,
+				att_offset = { 0, 0.5, 0 },
+				alpha_keys = SOFT(0.65, 0.4, 0.65),
+			}),
+			em("accent_rim", "RING", "C11_DashRing", "low", 0, 4000, 2.4, { PALE, GOLD, GOLD }, "easeInOut", "pulse", {
+				count = 1,
+				rate = 1.6,
+				lifetime = 2,
+				size_start = 2.0,
+				rot = { 11, 37 },
+				rot_speed = { 40, 50 },
+				att_offset = { 0, 4.0, 0 },
+				orient = FLAT.orient,
+				speed = FLAT.speed,
+				spread = FLAT.spread,
+				alpha_keys = SOFT(0.6, 0.35, 0.6),
+			}),
+			em("accent_hub", "GLOW", "SoftGlow", "full", 0, 4000, 1.0, RAMP, "easeInOut", "pulse", {
+				count = 1,
+				rate = 1.6,
+				lifetime = 2,
+				size_start = 0.6,
+				att_offset = { 0, 4.0, 0 },
+				alpha_keys = SOFT(0.6, 0.3, 0.6),
+			}),
+			em("accent_spoke_a", "SPARKS", "Spike", "full", 0, 4000, 0.5, RAMP, "linearOut", "linearOut", {
+				rate = 10,
+				lifetime = 0.3,
+				size_start = 0.4,
+				speed = 3.6,
+				spread = 0,
+				emit_dir = "Front",
+				squash = -0.6,
+				orient = "VelocityParallel",
+				att_offset = { 0, 4.0, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.2 }, { 1, 1 } },
+			}),
+			em("accent_spoke_b", "SPARKS", "Spike", "full", 0, 4000, 0.45, RAMP, "linearOut", "linearOut", {
+				rate = 10,
+				lifetime = 0.3,
+				size_start = 0.35,
+				speed = 3.0,
+				spread = 0,
+				emit_dir = "Left",
+				squash = -0.6,
+				orient = "VelocityParallel",
+				att_offset = { 0, 4.0, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.2 }, { 1, 1 } },
+			}),
+			em("accent_spoke_c", "SPARKS", "Spike", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
+				rate = 10,
+				lifetime = 0.3,
+				size_start = 0.3,
+				speed = 2.4,
+				spread = 0,
+				emit_dir = "Right",
+				squash = -0.6,
+				orient = "VelocityParallel",
+				att_offset = { 0, 4.0, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.2 }, { 1, 1 } },
+			}),
 		},
 	},
-	-- Fire: diamond gathers, arrow ring spins up, sparks, flash at the launch (200 ms).
+	-- Fire (170): gold motes gather in, a glow swells, a flare at the launch (70-170).
 	fire = {
-		dur_ms = 250,
+		dur_ms = 170,
 		layers = {
-			layer(
-				"fire_core",
-				"CORE",
-				"emitter",
-				"low",
-				"FxTex_Chip",
-				0,
-				200,
-				"easeIn",
-				"linear",
-				RAMP,
-				0.8,
-				1,
-				{ lifetime = 0.2, squash = 0.3, rot = { 40, 50 } }
-			),
-			layer(
-				"fire_ring",
-				"RING",
-				"emitter",
-				"low",
-				"FxTex_RingDash",
-				0,
-				200,
-				"easeIn",
-				"linear",
-				{ WHITE, WHITE, TEAL },
-				1.8,
-				1,
-				{ lifetime = 0.2, rot_speed = { -420, -300 } }
-			),
-			layer(
-				"fire_glow",
-				"GLOW",
-				"emitter",
-				"full",
-				"FxTex_SoftGlow",
-				0,
-				200,
-				"easeIn",
-				"linear",
-				WARM,
-				1.8,
-				1,
-				{ lifetime = 0.22 }
-			),
-			layer(
-				"fire_sparks",
-				"SPARKS",
-				"emitter",
-				"full",
-				"FxTex_HardGlow",
-				0,
-				200,
-				"linearOut",
-				"linearOut",
-				WARM,
-				0.12,
-				1,
-				{ rate = 25, lifetime = 0.3, speed = { 0.5, 3 }, spread = 180 }
-			),
-			layer(
-				"fire_flash",
-				"FLASH",
-				"emitter",
-				"low",
-				"FxTex_Star8",
-				200,
-				50,
-				"outCubic",
-				"decay",
-				{ WHITE, WHITE, CYAN },
-				1.2,
-				1,
-				{ lifetime = 0.08 }
-			),
+			em("fire_gather", "SPARKS", "HardGlow", "full", 0, 120, 0.55, RAMP, "linearOut", "linearOut", {
+				count = 5,
+				lifetime = 0.12,
+				speed_range = { 4, 8 },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				att_offset = { 0, 1, 0 },
+				squash = 0,
+				neon = false,
+				alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+			}),
+			glow("fire_glow", "low", 0, 150, 2.2, { att_offset = { 0, 1, 0 } }),
+			em("fire_flare", "FLASH", "SoftGlow", "low", 70, 100, 1.6, RAMP, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.1,
+				size_start = 1.0,
+				att_offset = { 0, 1, 0 },
+				alpha_keys = SOFT(0.5, 0.6, 1),
+			}),
 		},
 	},
-	-- Flight: steady 0.9-stud diamond head (no spin, sheet) + wide tapered streak + glow + shed sparks. Every layer runs 0 ->
-	-- beat (rate window = the flight); locked layers ride the projectile, the streak is world-space so it trails.
-	-- Sizes stay <= 1.5 so the head-size rule (Layers.travelScale) does not shrink the diamond.
+	-- Flight: solid gold arrow-head (Chip wedge, bigger) + glow ride the bolt (locked), a fat gold Streak tail stays behind
+	-- (unlocked, Back), world-space specks leave a dotted gold line. Windows 0 -> 450. Non-spark sizes <= 1.5 (head-size
+	-- rule, Layers.travelScale) so the wedge is not shrunk; the 2.8-stud tail is a long streak, not a bigger sprite.
 	flight = {
-		dur_ms = 600,
+		dur_ms = 450,
 		layers = {
-			layer(
-				"flight_core",
+			em(
+				"flight_wedge",
 				"CORE",
-				"emitter",
+				"L11_Arrow3",
 				"low",
-				"FxTex_Chip",
 				0,
-				600,
-				"easeOut",
+				450,
+				2.2,
+				{ "#FFD34D", "#FFD34D", "#FFD34D" },
+				"snap",
 				"linearOut",
-				{ CYAN, CYAN, TEAL },
-				1.8,
-				1,
 				{
+					count = 1,
 					rate = 18,
-					lifetime = 0.2,
-					squash = 0, -- r13c: Chip turned 45 deg = steady diamond
-					rot = { 45, 45 },
-					size_start = 1.6,
-					locked_to_part = true,
-					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
-				}
-			),
-			layer(
-				"flight_streak",
-				"SPARKS", -- not the head: a TRAIL-role 4-stud streak shrank the whole projectile via travelScale
-				"emitter",
-				"low",
-				"FxTex_L01_SpeedBundle2",
-				0,
-				600,
-				"linearOut",
-				"linearOut",
-				{ CYAN, TEAL, DEEP },
-				4.0,
-				1,
-				{
-					rate = 30,
-					lifetime = 0.7,
-					size_start = 4.0,
-					speed = { 0.5, 1.5 },
-					spread = 5,
-					squash = 0,
+					lifetime = 0.3,
+					size_start = 2.2,
+					squash = 0, -- r14: gold wedge sprite, nose right
+					speed_range = { 0.3, 0.8 },
+					spread = 2,
+					emit_dir = "Front",
 					orient = "VelocityParallel",
 					aim = true,
-					emit_dir = "Front",
-					att_offset = { 0, 0, 3.4 },
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.45 }, { 1, 1 } },
-				}
-			),
-			layer(
-				"flight_glow",
-				"GLOW",
-				"emitter",
-				"full",
-				"FxTex_SoftGlow",
-				0,
-				600,
-				"linearOut",
-				"linear",
-				WARM,
-				1.5,
-				1,
-				{
-					rate = 10,
-					lifetime = 0.4,
-					size_start = 1.1,
 					locked_to_part = true,
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
+					alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 				}
 			),
-			layer(
-				"flight_sparks",
+			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 450, 1.4, { AMB, AMB, DEEP }, "snap", "linearOut", {
+				count = 1,
+				rate = 11,
+				lifetime = 0.4,
+				size_start = 0.9,
+				locked_to_part = true,
+				alpha_keys = SOFT(0.5, 0.6, 1),
+			}),
+			em(
+				"flight_trail",
 				"SPARKS",
-				"emitter",
-				"full",
-				"FxTex_HardGlow",
+				"StreakClean",
+				"low",
 				0,
-				600,
+				450,
+				3.0,
+				{ GOLD, DEEP, DEEP },
 				"linearOut",
 				"linearOut",
-				{ "#B8FFFC", CYAN, TEAL },
-				0.45,
-				1,
 				{
-					locked_to_part = true,
-					rate = 26,
-					lifetime = 0.4,
-					speed = { 0.5, 2.5 },
+					count = 1,
+					rate = 36,
+					lifetime = 0.5,
+					size_start = 3.0,
+					att_offset = { 0, 0, 2.4 },
+					emit_dir = "Front",
+					speed_range = { 3, 6 },
+					spread = 4,
+					squash = -0.65,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.35 }, { 0.7, 0.6 }, { 1, 1 } },
+				}
+			),
+			em(
+				"flight_specks",
+				"SPARKS",
+				"Ember",
+				"full",
+				0,
+				450,
+				2.4,
+				{ GOLD, GOLD, DEEP },
+				"linearOut",
+				"linearOut",
+				{
+					count = 2,
+					rate = 18,
+					lifetime = 0.8,
+					size_start = 2.4,
+					alpha_keys = { { 0, 0.1 }, { 1, 1 } },
+					speed_range = { 0.2, 0.8 },
 					spread = 35,
-					rot = { 0, 90 },
-					rot_speed = { 60, 170 },
+					emit_dir = "Back",
+					locked_to_part = false,
+					rot = { 0, 360 },
 				}
 			),
 		},
 	},
-	-- Hit: diamond expands + soft ring + glints + ground shockwave (study angles never 90 deg apart: random chips).
 	hit = {
-		normal = {
-			dur_ms = 300,
-			layers = {
-				layer(
-					"hit_flash",
-					"FLASH",
-					"emitter",
-					"low",
-					"FxTex_Star8",
-					0,
-					50,
-					"outCubic",
-					"decay",
-					{ WHITE, WHITE, CYAN },
-					1.4,
-					1,
-					{ lifetime = 0.07 }
-				),
-				layer(
-					"hit_core",
-					"CORE",
-					"emitter",
-					"low",
-					"FxTex_Chip",
-					0,
-					300,
-					"outCubic",
-					"linearOut",
-					RAMP,
-					1.5,
-					1,
-					{ lifetime = 0.25, squash = 0.25, rot = { 40, 50 }, size_start = 0.4 }
-				),
-				layer(
-					"hit_ring",
-					"RING",
-					"emitter",
-					"full",
-					"FxTex_Ripple",
-					0,
-					300,
-					"outCubic",
-					"linearOut",
-					WARM,
-					3.6,
-					1,
-					{ lifetime = 0.3 }
-				),
-				layer(
-					"hit_shock",
-					"RING",
-					"decal",
-					"low",
-					"FxTex_Shockwave",
-					0,
-					300,
-					"outCubic",
-					"linearOut",
-					{ CYAN, TEAL },
-					3.6,
-					0,
-					{ anchor = "ground" }
-				),
-				layer(
-					"hit_sparks",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					300,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.28,
-					6,
-					{ lifetime = 0.45, speed = { 2, 7 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 240 } }
-				),
-				layer(
-					"hit_flare",
-					"GLOW",
-					"emitter",
-					"full",
-					"FxTex_Flare",
-					0,
-					160,
-					"outCubic",
-					"linearOut",
-					{ WHITE, CYAN, TEAL },
-					1.8,
-					1,
-					{ lifetime = 0.16 }
-				),
-			},
-		},
-		heavy = {
-			dur_ms = 420,
-			layers = {
-				layer(
-					"hit_flash_heavy",
-					"FLASH",
-					"emitter",
-					"low",
-					"FxTex_Flare",
-					0,
-					60,
-					"outCubic",
-					"decay",
-					{ WHITE, WHITE, CYAN },
-					2.4,
-					1,
-					{ lifetime = 0.1 }
-				),
-				layer(
-					"hit_core_heavy",
-					"CORE",
-					"emitter",
-					"low",
-					"FxTex_Chip",
-					0,
-					160,
-					"outCubic",
-					"linearOut",
-					{ CYAN, CYAN, DEEP },
-					4,
-					1,
-					{ lifetime = 0.2, squash = 0.25, rot = { 40, 50 } }
-				),
-				layer(
-					"hit_sparks_heavy",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					420,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.32,
-					10,
-					{ lifetime = 0.6, speed = { 2.5, 9 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 260 } }
-				),
-				layer(
-					"hit_smoke_heavy",
-					"SMOKE-DUST",
-					"emitter",
-					"full",
-					"FxTex_Smoke2",
-					0,
-					400,
-					"outCubic",
-					"linearOut",
-					DUST,
-					2,
-					2,
-					{ lifetime = 0.8, speed = { 0.5, 2 }, spread = 90 }
-				),
-				layer(
-					"hit_shock_heavy",
-					"RING",
-					"decal",
-					"low",
-					"FxTex_Shockwave",
-					0,
-					350,
-					"outCubic",
-					"linearOut",
-					{ CYAN, TEAL },
-					7,
-					0,
-					{ anchor = "ground" }
-				),
-				layer("hit_nudge_heavy", "SCREEN", "screen", "full", nil, 0, 60, "pulse", "pulse", { CYAN }, 0.12, 0),
-			},
-		},
-		boss = {
-			dur_ms = 600,
-			layers = {
-				layer(
-					"hit_flash_boss",
-					"FLASH",
-					"emitter",
-					"low",
-					"FxTex_Flare",
-					0,
-					80,
-					"outCubic",
-					"decay",
-					{ WHITE, WHITE, CYAN },
-					2,
-					1,
-					{ lifetime = 0.12 }
-				),
-				layer(
-					"hit_shatter",
-					"CORE",
-					"emitter",
-					"low",
-					"FxTex_Chip",
-					0,
-					300,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					2.6,
-					2,
-					{
-						lifetime = 0.7,
-						size_start = 1.6,
-						speed = { 8, 14 },
-						spread = 180,
-						squash = 0.3,
-						rot = { 0, 360 },
-						rot_speed = { -200, 260 },
-					}
-				),
-				layer(
-					"hit_sparks_boss",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					500,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.3,
-					14,
-					{ lifetime = 0.7, speed = { 3, 11 }, spread = 180, rot = { 0, 90 }, rot_speed = { 90, 280 } }
-				),
-				layer(
-					"hit_smoke_boss",
-					"SMOKE-DUST",
-					"emitter",
-					"full",
-					"FxTex_Smoke2",
-					0,
-					600,
-					"outCubic",
-					"linearOut",
-					DUST,
-					2.6,
-					3,
-					{ lifetime = 0.8, speed = { 0.5, 2.5 }, spread = 90 }
-				),
-				layer(
-					"hit_shock_boss",
-					"RING",
-					"decal",
-					"low",
-					"FxTex_Shockwave",
-					0,
-					450,
-					"outCubic",
-					"linearOut",
-					{ CYAN, TEAL },
-					9,
-					0,
-					{ anchor = "ground" }
-				),
-				layer("hit_nudge_boss", "SCREEN", "screen", "full", nil, 0, 100, "pulse", "pulse", { CYAN }, 0.25, 0),
-			},
-		},
+		normal = hit("_normal", 380, 1, 5, 1),
+		heavy = hit("_heavy", 450, 1.4, 7, 2),
+		boss = hit("_boss", 560, 1.9, 7, 3),
 	},
-	-- Abilities (one beat each; DiceWiring picks the index): 1 rift trigger + field, 2 rewind, 3 rift cycle, 4 scorch mark.
+	-- Abilities: [1] interest payout at the die (server marker Va), [2] the 2 s cycle glow swell, [3] Power Up tag pulse (UI anchor).
 	ability = {
 		{
-			name = "rift",
-			dur_ms = 4500,
+			name = "interest",
+			dur_ms = 700,
 			layers = {
-				layer(
-					"rift_expand",
-					"RING",
-					"decal",
-					"low",
-					"FxTex_Shockwave",
-					0,
-					300,
-					"outCubic",
-					"linearOut",
-					{ CYAN, CYAN, TEAL },
-					22,
-					0,
-					{ anchor = "ground" }
-				),
-				layer(
-					"rift_disc",
-					"DECAL",
-					"decal",
-					"low",
-					"FxTex_SoftGlow",
-					300,
-					4200,
-					"outCubic",
-					"snap",
-					{ TEAL, TEAL, DEEP },
-					22,
-					0,
-					{ anchor = "ground" }
-				),
-				layer(
-					"rift_dial",
-					"RING",
-					"emitter",
-					"full",
-					"FxTex_TickRing",
-					300,
-					3700,
-					"outCubic",
-					"linearOut",
-					WARM,
-					8,
-					1,
-					{
-						rate = 1.5,
-						lifetime = 2,
-						rot = { 11, 37 },
-						rot_speed = { 0, 0 },
-						size_start = 4,
-						orient = "VelocityPerpendicular",
-						upright = true,
-						speed = 0.01,
-						spread = 0,
-					}
-				),
-				layer(
-					"rift_godrays",
+				tx("interest_paid", 0, 700, nil, GOLD, "die", 1.0), -- "+N": the server's paid interest (ctx.badgeText)
+				flash("pop", 0, 120, 2.4),
+				coins("coins", "low", 0, 300, 3, 1.1, { 5, 9 }, { emit_dir = "Top", spread = 50, lifetime = 0.45 }),
+				glow("proc_glow", "low", 0, 300, 3.0, { lifetime = 0.3 }),
+				glint("glint", "full", 40, 360, 3, 0.9, { lifetime = 0.5 }),
+				em("spark_fly", "SPARKS", "Ember", "full", 0, 500, 0.4, RAMP, "linearOut", "linearOut", {
+					count = 2,
+					lifetime = 0.6,
+					speed_range = { 5, 9 },
+					spread = 30,
+					emit_dir = "Top",
+					rot = { 0, 360 },
+				}),
+			},
+		},
+		{
+			name = "cycle",
+			dur_ms = 2000,
+			layers = {
+				em(
+					"cycle_fill",
 					"GLOW",
-					"emitter",
-					"full",
-					"FxTex_Streak",
-					0,
-					600,
-					"easeOut",
-					"linearOut",
-					{ WHITE, CYAN, TEAL },
-					6,
-					3,
-					{
-						lifetime = 0.8,
-						speed = { 3, 8 },
-						spread = 14,
-						squash = -0.45,
-						rot = { -15, 15 },
-						orient = "VelocityParallel",
-					}
-				),
-				layer(
-					"rift_sparks",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					300,
-					3700,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.2,
-					0,
-					{
-						rate = 3,
-						lifetime = 1.5,
-						speed = { 1, 5 },
-						spread = 180,
-						rot = { 0, 90 },
-						rot_speed = { -80, 120 },
-					}
-				),
-				layer(
-					"rift_flash",
-					"FLASH",
-					"emitter",
+					"SoftGlow",
 					"low",
-					"FxTex_SoftGlow",
 					0,
-					80,
-					"outCubic",
-					"decay",
-					{ CYAN, CYAN, TEAL },
-					3.2,
-					1,
-					{ lifetime = 0.1 }
-				),
-			},
-		},
-		{
-			name = "rewind",
-			dur_ms = 400,
-			layers = {
-				layer(
-					"rw_ghost",
-					"CORE",
-					"emitter",
-					"low",
-					"FxTex_Chip",
-					0,
-					400,
-					"outCubic",
-					"linearOut",
-					{ CYAN, CYAN, DEEP },
-					1.5,
-					1,
-					{
-						lifetime = 0.25,
-						speed = { 1, 2 },
-						spread = 8,
-						squash = 0.3,
-						rot = { 38, 52 },
-						size_start = 0.7,
-						att_offset = { 0, 0.6, 0 },
-					}
-				),
-				layer(
-					"rw_ghost2",
-					"CORE",
-					"emitter",
-					"low",
-					"FxTex_Chip",
-					110,
-					290,
-					"outCubic",
-					"linearOut",
-					{ CYAN, CYAN, DEEP },
-					1.5,
-					1,
-					{
-						lifetime = 0.25,
-						speed = { 1, 2 },
-						spread = 8,
-						squash = 0.3,
-						rot = { 38, 52 },
-						size_start = 0.7,
-						att_offset = { -1.6, 0.6, 0 },
-					}
-				),
-				layer(
-					"rw_ghost3",
-					"CORE",
-					"emitter",
-					"full",
-					"FxTex_Chip",
-					220,
-					180,
-					"outCubic",
-					"linearOut",
-					{ CYAN, CYAN, DEEP },
-					1.5,
-					1,
-					{
-						lifetime = 0.25,
-						speed = { 1, 2 },
-						spread = 8,
-						squash = 0.3,
-						rot = { 38, 52 },
-						size_start = 0.7,
-						att_offset = { -3.2, 0.6, 0 },
-					}
-				),
-				layer(
-					"rw_trail",
-					"TRAIL",
-					"emitter",
-					"full",
-					"FxTex_Streak",
-					0,
-					400,
-					"linearOut",
-					"linearOut",
-					{ CYAN, TEAL, DEEP },
-					2.2,
-					4,
-					{ lifetime = 0.35, speed = { 2, 5 }, spread = 12, squash = -0.6, orient = "VelocityParallel" }
-				),
-				layer(
-					"rw_ring",
-					"RING",
-					"decal",
-					"full",
-					"FxTex_RingThin",
-					0,
-					300,
-					"outCubic",
-					"linearOut",
-					WARM,
-					2.6,
-					0,
-					{ anchor = "ground" }
-				),
-				layer(
-					"rw_flash",
-					"FLASH",
-					"emitter",
-					"low",
-					"FxTex_Star8",
-					0,
-					80,
-					"outCubic",
-					"decay",
-					{ WHITE, WHITE, CYAN },
-					1.6,
-					1,
-					{ lifetime = 0.08 }
-				),
-			},
-		},
-		{
-			name = "rift_cycle",
-			dur_ms = 10000,
-			layers = {
-				layer(
-					"cycle_arc",
-					"RING",
-					"emitter",
-					"low",
-					"FxTex_TickRing",
-					0,
-					9400,
-					"easeOut",
-					"linear",
-					WARM,
-					5.5,
-					1,
-					{
-						rate = 1.5,
-						lifetime = 2,
-						size_start = 5,
-						alpha_keys = { { 0, 0.4 }, { 0.3, 0.15 }, { 1, 0.15 } },
-						rot = { 11, 37 },
-						rot_speed = { 0, 0 },
-						speed = 0.01,
-						spread = 0,
-						orient = "VelocityPerpendicular",
-					}
-				),
-				layer(
-					"cycle_hand",
-					"CORE",
-					"emitter",
-					"low",
-					"FxTex_Spike",
-					0,
-					10000,
-					"outCubic",
-					"linear",
-					RAMP,
-					3.5,
-					1,
-					{
-						rate = 1.5,
-						lifetime = 2,
-						rot = { 0, 360 },
-						rot_speed = { 0, 0 },
-						squash = -0.55,
-						speed = 0.01,
-						spread = 0,
-						orient = "VelocityPerpendicular",
-					}
-				),
-				layer(
-					"cycle_dashes",
-					"DECAL",
-					"decal",
-					"full",
-					"FxTex_RingDash",
-					0,
-					700,
-					"outCubic",
-					"linear",
-					{ CYAN, TEAL, DEEP },
-					22,
-					0,
-					{ anchor = "ground" }
-				),
-				layer(
-					"cycle_tele_sparks",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					700,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.2,
-					0,
-					{
-						rate = 16,
-						lifetime = 0.4,
-						speed = { 1, 4 },
-						spread = 180,
-						rot = { 0, 90 },
-						rot_speed = { 60, 220 },
-					}
-				),
-				layer(
-					"cycle_rim",
-					"RING",
-					"emitter",
-					"full",
-					"FxTex_RingThick",
-					0,
-					10000,
-					"easeOut",
-					"linear",
-					WARM,
-					5.5,
-					1,
-					{
-						rate = 1.5,
-						lifetime = 2,
-						size_start = 4.5,
-						speed = 0.01,
-						spread = 0,
-						orient = "VelocityPerpendicular",
-						alpha_keys = { { 0, 0.2 }, { 1, 0.35 } },
-					}
-				),
-				layer(
-					"cycle_dial_glow",
-					"GLOW",
-					"emitter",
-					"full",
-					"FxTex_SoftGlow",
-					0,
-					10000,
-					"easeOut",
-					"pulse",
-					WARM,
-					5.5,
-					1,
-					{
-						rate = 1.5,
-						lifetime = 2,
-						size_start = 5,
-						alpha_keys = { { 0, 1 }, { 0.3, 0.7 }, { 1, 0.8 } },
-						speed = 0.01,
-						spread = 0,
-						orient = "VelocityPerpendicular",
-					}
-				),
-			},
-		},
-		{
-			name = "leftover",
-			dur_ms = 400,
-			layers = {
-				layer(
-					"scorch",
-					"DECAL",
-					"decal",
-					"full",
-					"FxTex_SoftGlow",
-					0,
-					400,
-					"outCubic",
-					"linearOut",
-					{ CYAN, TEAL, DEEP },
-					3.2,
-					0,
-					{ anchor = "ground" }
-				),
-				layer(
-					"scorch_ring",
-					"RING",
-					"decal",
-					"full",
-					"FxTex_RingThin",
-					0,
-					400,
-					"outCubic",
-					"linearOut",
-					{ TEAL, TEAL, DEEP },
+					1700,
 					2.4,
-					0,
-					{ anchor = "ground" }
-				),
-			},
-		},
-		-- 5 slow_boss (start, 400 ms) / 6 slow_boss_loop (held 4 s): the slow on a BOSS (30%, never rewound): the same ring in
-		-- the deeper teal 00C4BD, no white and no cyan flash, so it reads weaker than the normal-enemy slow. The "70%" badge
-		-- is not built (badges never render, R15). Wiring: play ability[5] then hold ability[6] on a boss in Rf.Sl, cancel at statusMs.
-		{
-			name = "slow_boss",
-			dur_ms = 400,
-			layers = {
-				layer(
-					"sb_ring",
-					"RING",
-					"decal",
-					"low",
-					"FxTex_RingThin",
-					0,
-					400,
-					"outCubic",
-					"decay",
-					{ TEAL, TEAL, DEEP },
-					5,
-					0,
-					{ anchor = "ground" }
-				),
-				layer(
-					"sb_glow",
-					"GLOW",
-					"emitter",
-					"full",
-					"FxTex_SoftGlow",
-					0,
-					400,
-					"outCubic",
-					"linearOut",
-					{ TEAL, TEAL, DEEP },
-					4,
-					1,
-					{ rate = 3, lifetime = 0.7, size_start = 2, att_offset = { 0, 0.9, 0 } }
-				),
-				layer(
-					"sb_dots",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					400,
-					"linearOut",
-					"linearOut",
-					{ TEAL, TEAL, DEEP },
-					0.35,
-					2,
-					{ lifetime = 1.2, speed = { 0.4, 1.6 }, spread = 40, rot = { 0, 90 } }
-				),
-			},
-		},
-		{
-			name = "slow_boss_loop",
-			dur_ms = 4000,
-			loop = true,
-			layers = {
-				layer(
-					"sb_ring_loop",
-					"RING",
-					"emitter",
-					"low",
-					"FxTex_TickRing",
-					0,
-					4000,
+					{ PALE, GOLD, DEEP },
 					"easeOut",
-					"snap",
-					{ TEAL, TEAL, DEEP },
-					5,
-					1,
+					"linearOut",
 					{
-						rate = 1.5,
-						lifetime = 2,
-						rot = { 13, 41 },
-						rot_speed = { 0, 0 },
-						size_start = 4.5,
-						speed = 0.01,
-						spread = 0,
-						orient = "VelocityPerpendicular",
-						upright = true,
-						locked_to_part = true,
+						count = 1,
+						rate = 2,
+						lifetime = 1.6,
+						size_start = 2.0,
+						att_offset = { 0, 1.4, 0 },
+						alpha_keys = SOFT(0.45, 0.3, 1),
 					}
 				),
-				layer(
-					"sb_dots_loop",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
+				glint("cycle_tele_glint", "full", 1700, 300, 2, 0.8, { att_offset = { 0, 0.9, 0 }, lifetime = 0.45 }),
+			},
+		},
+		{
+			name = "powerup_tag",
+			dur_ms = 500,
+			layers = {
+				em(
+					"pulse",
+					"FLASH",
+					"SoftGlow",
+					"low",
 					0,
-					4000,
-					"linearOut",
-					"linearOut",
-					{ TEAL, TEAL, DEEP },
-					0.4,
-					1,
-					{
-						rate = 3,
-						lifetime = 1.5,
-						speed = { 0.3, 1.2 },
-						spread = 40,
-						rot = { 0, 90 },
-						locked_to_part = true,
-					}
+					300,
+					3.2,
+					{ GOLD, GOLD, GOLD },
+					"backOut",
+					"decay",
+					{ count = 1, lifetime = 0.3, size_start = 1.2, alpha_keys = SOFT(0.3, 0.5, 1) }
 				),
+				sparks("ticks", "low", 0, 250, 3, 0.9, { 4, 7 }, { lifetime = 0.3, spread = 35 }),
+				tx("pt_label", 0, 500, nil, PALE, "die", 1.0), -- "-N%": the server's Power Up discount (ctx.badgeText)
 			},
 		},
 	},
-	-- Status on a slowed enemy: ring grows (start), spins (loop), fades (stop). The badge carries no number: the plate
-	-- only, because the slowed % differs for bosses and the server owns it.
+	-- Status (interest buff): soft under-glow breathing + a few Star4 glints around the die; all lifted off the floor (R12).
 	status = {
 		start = {
-			dur_ms = 300,
+			dur_ms = 500,
 			layers = {
-				layer(
-					"st_ring",
-					"RING",
-					"decal",
+				glow(
+					"under_start",
 					"low",
-					"FxTex_RingThin",
 					0,
-					300,
-					"outCubic",
-					"decay",
-					{ CYAN, TEAL, TEAL },
-					1.8,
-					0,
-					{ anchor = "ground" }
+					500,
+					1.5,
+					{ alpha_keys = SOFT(0.55, 0.7, 1), count = 1, att_offset = { 0, 0.9, 0 } }
 				),
-				layer(
-					"st_glow",
-					"GLOW",
-					"emitter",
-					"full",
-					"FxTex_SoftGlow",
-					0,
-					300,
-					"outCubic",
-					"linearOut",
-					WARM,
-					2.2,
-					1,
-					{ rate = 3, lifetime = 0.7, size_start = 1 }
-				),
-				layer(
-					"st_dots",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					300,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.2,
-					2,
-					{ lifetime = 1.2, speed = { 0.4, 1.4 }, spread = 40, rot = { 0, 90 } }
-				),
-				tx("st_badge", 0, 300, "40%", CYAN, "enemy", 1.0), -- slow %; boss shows 70% only if wiring passes ctx.badgeText
+				glint("stars_start", "low", 300, 200, 2, 0.5, { att_offset = { 0, 0.9, 0 }, lifetime = 0.4 }),
 			},
 		},
 		loop = {
-			dur_ms = 4000,
+			dur_ms = 2000,
 			loop = true,
 			layers = {
-				layer(
-					"st_ring_loop",
-					"RING",
-					"emitter",
-					"low",
-					"FxTex_TickRing",
-					0,
-					4000,
-					"easeOut",
-					"snap",
-					{ CYAN, TEAL, DEEP },
-					2.6,
-					0,
-					{
-						rate = 1.5,
-						lifetime = 2,
-						rot = { 13, 41 },
-						rot_speed = { 0, 0 },
-						size_start = 2.1,
-						speed = 0.01,
-						spread = 0,
-						orient = "VelocityPerpendicular",
-						upright = true,
-						locked_to_part = true,
-					}
-				),
-				layer(
-					"st_dots_loop",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					4000,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.3,
-					0,
-					{
-						rate = 3,
-						lifetime = 1.5,
-						speed = { 0.3, 1.2 },
-						spread = 40,
-						rot = { 0, 90 },
-						locked_to_part = true,
-					}
-				),
-				layer(
-					"st_badge_loop",
-					"BADGE",
-					"badge",
-					"low",
-					"FxTex_BadgePlate",
-					0,
-					4000,
-					"outCubic",
-					"snap",
-					{ CYAN, TEAL },
-					1,
-					0,
-					{ anchor = "enemy" }
-				),
+				em("under_loop", "GLOW", "SoftGlow", "low", 0, 2000, 2.4, HEAT, "easeInOut", "pulse", {
+					rate = 2,
+					lifetime = 1.8,
+					size_start = 1.8,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = SOFT(0.75, 0.5, 0.75),
+				}),
+				glint("stars_loop", "full", 0, 2000, 0, 0.45, {
+					count = 1,
+					rate = 2,
+					lifetime = 1.6,
+					speed_range = { 1.2, 2.2 },
+					spread = 60,
+					accel = { 0, 0.4, 0 },
+					att_offset = { 0, 0.9, 0 },
+				}),
 			},
 		},
 		stop = {
-			dur_ms = 650,
+			dur_ms = 300,
 			layers = {
-				layer(
-					"st_ring_end",
-					"RING",
-					"emitter",
-					"low",
-					"FxTex_TickRing",
-					0,
-					650,
-					"outCubic",
-					"linearOut",
-					{ WHITE, CYAN, TEAL },
-					2.8,
-					1,
-					{
-						rate = 4,
-						lifetime = 0.8,
-						size_start = 2.4,
-						speed = 0.01,
-						spread = 0,
-						orient = "VelocityPerpendicular",
-						upright = true,
-						rot = { 13, 41 },
-						rot_speed = { 0, 0 },
-					}
-				),
-				layer(
-					"st_glow_end",
-					"GLOW",
-					"emitter",
-					"full",
-					"FxTex_SoftGlow",
-					0,
-					650,
-					"outCubic",
-					"linearOut",
-					WARM,
-					3,
-					1,
-					{ rate = 3, lifetime = 0.8, size_start = 1.5, att_offset = { 0, 0.8, 0 } }
-				),
-				layer(
-					"st_dots_end",
-					"SPARKS",
-					"emitter",
-					"full",
-					"FxTex_Sparkle4",
-					0,
-					650,
-					"linearOut",
-					"linearOut",
-					RAMP,
-					0.3,
-					4,
-					{ lifetime = 0.9, speed = { 0.8, 2.5 }, spread = 60, rot = { 0, 90 } }
-				),
-				layer(
-					"st_badge_end",
-					"BADGE",
-					"badge",
-					"low",
-					"FxTex_BadgePlate",
-					0,
-					650,
-					"linearOut",
-					"linearOut",
-					{ CYAN, TEAL },
-					1,
-					0,
-					{ anchor = "enemy" }
-				),
+				glow("under_end", "low", 0, 300, 1.5, { count = 1, att_offset = { 0, 0.9, 0 } }),
+				glint("stars_end", "full", 0, 300, 1, 0.45, { att_offset = { 0, 0.9, 0 }, lifetime = 0.4 }),
 			},
 		},
 	},
-	-- Merge: dust under a bright flare, rising motes, ground ring, light pillar, clock hand sweeping 360 deg in 0.8 s.
+	-- Merge (800): dust, flash, flat gold ring, 8 coins out, Spike sparks, rising god-ray Streaks.
 	merge = {
 		dur_ms = 800,
 		layers = {
-			layer(
-				"merge_dust",
-				"SMOKE-DUST",
-				"emitter",
-				"full",
-				"FxTex_Smoke2",
-				0,
-				350,
-				"outCubic",
-				"linearOut",
-				DUST,
-				3,
-				3,
-				{ lifetime = 0.6, speed = { 0.5, 2.5 }, spread = 90 }
-			),
-			layer(
-				"merge_motes",
-				"SPARKS",
-				"emitter",
-				"full",
-				"FxTex_Sparkle4",
-				0,
-				500,
-				"linearOut",
-				"linearOut",
-				RAMP,
-				0.26,
-				4,
-				{ lifetime = 0.8, speed = { 1.5, 4 }, spread = 30, rot = { 0, 90 }, rot_speed = { -90, 150 } }
-			),
-			layer(
-				"merge_flare",
-				"GLOW",
-				"emitter",
-				"full",
-				"FxTex_Flare",
-				0,
-				200,
-				"outCubic",
-				"linearOut",
-				{ WHITE, CYAN, TEAL },
-				2,
-				1,
-				{ lifetime = 0.2 }
-			),
-			layer(
-				"merge_ring",
-				"RING",
-				"decal",
-				"low",
-				"FxTex_Shockwave",
-				0,
-				400,
-				"outCubic",
-				"linearOut",
-				{ TEAL, TEAL, DEEP },
-				6,
-				0,
-				{ anchor = "ground" }
-			),
-			layer(
-				"merge_godray_pillar",
-				"CORE",
-				"emitter",
-				"low",
-				"FxTex_Spike",
-				0,
-				800,
-				"easeOut",
-				"linearOut",
-				{ WHITE, CYAN, TEAL },
-				2.4,
-				2,
-				{ lifetime = 0.8, speed = { 3, 6 }, spread = 8, squash = -0.7, orient = "VelocityParallel" }
-			),
-			layer(
-				"merge_hand",
-				"CORE",
-				"emitter",
-				"full",
-				"FxTex_Spike",
-				0,
-				800,
-				"outCubic",
-				"linearOut",
-				{ WHITE, WHITE, CYAN },
-				1.6,
-				1,
-				{ lifetime = 0.8, rot = { 0, 0 }, rot_speed = { 440, 460 }, squash = -0.55 }
-			),
+			puff("merge_dust", 0, 350, 5, 1.0),
+			flash("merge_flash", 0, 120, 3.2),
+			ring("merge_ring", "low", 0, 600, 4.2),
+			coins("merge_coins", "low", 0, 600, 5, 0.6, { 3, 7 }, {
+				lifetime = 0.8,
+				spread = 180,
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Outward",
+				att_offset = { 0, 0.8, 0 },
+			}),
+			sparks("merge_sparks", "full", 0, 650, 5, 0.7, { 4, 9 }, { lifetime = 0.8, drag = 3 }),
+			rays("merge_pillar", "full", 200, 600, 2, 2.6),
 		},
 	},
-	-- Summon: three unwinding arrow rings, flash at 300 ms, sparks, ground shock.
+	-- Summon (550): a small rising coin pile in a light pillar, flare, sparks, glow.
 	summon = {
-		dur_ms = 450,
+		dur_ms = 550,
 		layers = {
-			layer(
-				"sum_rings",
-				"RING",
-				"emitter",
-				"low",
-				"FxTex_RingDash",
+			coins("summon_stack", "low", 0, 400, 4, 0.6, { 1, 3 }, {
+				lifetime = 0.6,
+				spread = 25,
+				emit_dir = "Top",
+				accel = { 0, 0, 0 },
+				att_offset = { 0, 0.8, 0 },
+			}),
+			rays("summon_pillar", "full", 0, 350, 2, 2.2),
+			em("summon_flare", "FLASH", "SoftGlow", "low", 0, 200, 2.2, RAMP, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.15,
+				size_start = 1.0,
+				att_offset = { 0, 0.8, 0 },
+				alpha_keys = SOFT(0.5, 0.6, 1),
+			}),
+			sparks(
+				"summon_sparks",
+				"full",
 				0,
-				450,
-				"linearOut",
-				"linearOut",
-				{ CYAN, TEAL, DEEP },
-				2.6,
-				2,
-				{
-					lifetime = 0.6,
-					rot = { 0, 60 },
-					rot_speed = { -330, -240 },
-					size_keys = { { 0, 2.6 }, { 1, 0.8 } },
-					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				}
-			),
-			layer(
-				"sum_flash",
-				"FLASH",
-				"emitter",
-				"low",
-				"FxTex_Star8",
 				300,
-				60,
-				"outCubic",
-				"decay",
-				{ WHITE, WHITE, CYAN },
-				1.6,
-				1,
-				{ lifetime = 0.1 }
-			),
-			layer(
-				"sum_glow",
-				"GLOW",
-				"emitter",
-				"full",
-				"FxTex_SoftGlow",
-				300,
-				150,
-				"outCubic",
-				"linearOut",
-				WARM,
-				2.4,
-				1,
-				{ lifetime = 0.15 }
-			),
-			layer(
-				"sum_sparks",
-				"SPARKS",
-				"emitter",
-				"full",
-				"FxTex_Sparkle4",
-				300,
-				150,
-				"linearOut",
-				"linearOut",
-				RAMP,
-				0.26,
 				5,
-				{ lifetime = 0.5, speed = { 1.5, 5 }, spread = 180, rot = { 0, 90 }, rot_speed = { 60, 200 } }
+				0.7,
+				{ 4, 8 },
+				{ lifetime = 0.45, emit_dir = "Top", spread = 60 }
 			),
-			layer(
-				"sum_shock",
-				"RING",
-				"decal",
-				"low",
-				"FxTex_Shockwave",
-				300,
-				150,
-				"outCubic",
-				"linearOut",
-				{ CYAN, TEAL, DEEP },
-				4,
-				0,
-				{ anchor = "ground" }
-			),
+			glow("summon_glow", "low", 0, 350, 2.6, { att_offset = { 0, 0.8, 0 } }),
 		},
 	},
 }

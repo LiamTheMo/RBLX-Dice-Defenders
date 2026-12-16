@@ -28,7 +28,9 @@ BossWalk.Data = {
 	ShardBat = require(script.Parent.BossWalkData.ShardBat) :: Data,
 	RiftOgre = require(script.Parent.BossWalkData.RiftOgre) :: Data,
 	GateKnight = require(script.Parent.BossWalkData.GateKnight) :: Data,
-	RiftWarden = require(script.Parent.BossWalkData.RiftWarden) :: Data,
+	KingAnt = require(script.Parent.BossWalkData.KingAnt) :: Data,
+	MageOrc = require(script.Parent.BossWalkData.MageOrc) :: Data,
+	CrimsonKnight = require(script.Parent.BossWalkData.CrimsonKnight) :: Data,
 }
 
 -- Balance studs per animation-stud on each layout (boss speed x cycle seconds of the path, from each anim spec).

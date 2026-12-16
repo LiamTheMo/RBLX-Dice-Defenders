@@ -133,7 +133,7 @@ function Formulas.TierMul(tier: number): number
 	return 1 + Balance.PowerUp.DamagePerTier * (tier - 1)
 end
 
--- MP to buy tier + 1 from `tier`; nil at the maximum tier. `discount` (a fraction, L11 Vault) rounds to whole MP.
+-- MP to buy tier + 1 from `tier`; nil at the maximum tier. `discount` (a fraction, XL11 Vault) rounds to whole MP.
 function Formulas.PowerUpCost(tier: number, discount: number?): number?
 	local cost = Balance.PowerUp.Costs[tier]
 	if cost and discount and discount > 0 then
@@ -154,7 +154,7 @@ end
 function Formulas.HasSingularity(board): boolean
 	local found = false
 	for _, die in board do
-		if die and die.type == "M01" then
+		if die and die.type == "M04" then
 			if found then
 				return false
 			end

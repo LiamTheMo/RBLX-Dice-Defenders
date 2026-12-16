@@ -85,7 +85,7 @@ function Admin.Apply(profile, action, kind, id, quantity)
 	if action == "Unlock" then
 		for dieId, die in Dice.Types do
 			local entry = profile.Dice[dieId] or { Level = 1, Copies = 0 }
-			entry.Level = Progression.MaxLevel(die.Rarity)
+			entry.Level = Progression.MaxLevel(die.rarity)
 			entry.Copies = math.max(entry.Copies, 100)
 			profile.Dice[dieId] = entry
 		end

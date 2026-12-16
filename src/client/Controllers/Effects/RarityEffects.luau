@@ -26,8 +26,8 @@ local UP = Vector3.yAxis
 
 -- Hook fields on the server's attack record. Missing fields simply mean the event did not happen, so the
 -- matching layer stays off (rulings: effects only play from confirmed events):
---   SlowUntil (R01), PoisonUntil (R04), PullUntil (E03), ChainDistances (R02), CopiedCell (E02),
---   TransformedCell (L02), Detonated + BlastRadius (E01), Critical (M01), SupportCells (R05).
+--   SlowUntil (R05), PoisonUntil (R06), PullUntil (E07), ChainDistances (XR02), CopiedCell (E01),
+--   TransformedCell (XL02), Detonated + BlastRadius (E04), Critical (M04), SupportCells (XR05).
 local STATUS_FIELD = { Frost = "SlowUntil", Venom = "PoisonUntil", Gravity = "PullUntil" }
 local conditions = {
 	laneZero = function(shot)
@@ -42,7 +42,7 @@ local conditions = {
 	copied = function(shot)
 		return shot.copiedCell ~= nil
 	end,
-	heavy = function(shot) -- C08: the server marked the hit Hv (Brute / Boss under a vsKind die)
+	heavy = function(shot) -- C14: the server marked the hit Hv (Brute / Boss under a vsKind die)
 		return shot.attack.Hv == true
 	end,
 	normal = function(shot)
@@ -296,7 +296,7 @@ local function addFlightExtras(v, shot)
 	end
 	local core = profile.core
 	if core.heart then
-		v.heart = borrow(core.heart.mesh or core.mesh, shot.parent, core.heart.color) -- heart.mesh: M02 rim, S02 ember
+		v.heart = borrow(core.heart.mesh or core.mesh, shot.parent, core.heart.color) -- heart.mesh: XM02 rim, XS02 ember
 	end
 	for _, def in profile.ribbons or {} do
 		local part = borrow(def.mesh, shot.parent, def.color)
@@ -556,7 +556,7 @@ local function startImpact(v, shot, facing: CFrame)
 	v.ctx = ctx
 	addItems(v, shot)
 	EmitterLayers.Impact(v.profile.emitters, hit, shot.reducedMotion, v.k) -- new dice only (NewDiceStyles)
-	CommonsFx.OnImpact(v.profile, shot, hit, v.k) -- Commons C08-C11 extras (no-op without profile.fx)
+	CommonsFx.OnImpact(v.profile, shot, hit, v.k) -- Commons C14-XC11 extras (no-op without profile.fx)
 end
 
 -- Draws one impact layer; returns false once it has finished (the caller releases the part).
@@ -683,7 +683,7 @@ function RarityEffects.Impact(shot, age: number, facing: CFrame)
 	local reduced = shot.reducedMotion
 	local ctx = v.ctx
 	local cfg = v.profile.core
-	if v.core then -- E02: the core shrinks away over the first 50 ms
+	if v.core then -- E01: the core shrinks away over the first 50 ms
 		local f = 1 - age / cfg.hold
 		if f > 0.02 then
 			v.core.CFrame = CFrame.new(shot.surface)
@@ -694,7 +694,7 @@ function RarityEffects.Impact(shot, age: number, facing: CFrame)
 			v.core = nil
 		end
 	end
-	if v.coreBeam then -- M01: the core beam fades over 80 ms after the hit
+	if v.coreBeam then -- M04: the core beam fades over 80 ms after the hit
 		local tail = v.profile.coreBeam.tail
 		if age >= tail then
 			Fx.ReleaseBeam(v.coreBeam)
@@ -921,7 +921,7 @@ local function removeAura(cell: number, aura)
 end
 
 local function newAura(cell: number, parent: Instance, center: Vector3)
-	local cfg = RarityStyles.Profiles.L01.aura
+	local cfg = RarityStyles.Profiles.L07.aura
 	local ring = borrow(cfg.mesh, parent, cfg.color, CFrame.new(center))
 	if ring == nil then
 		return nil

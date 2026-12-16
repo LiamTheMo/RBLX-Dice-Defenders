@@ -15,7 +15,7 @@ export type Cue = {
 }
 
 local Cues: { [string]: { Cue } } = {
-	M03 = {
+	XM03 = {
 		{
 			id = "M03_c01",
 			name = "CS_M03_01_DarkSting",
@@ -336,7 +336,7 @@ local Cues: { [string]: { Cue } } = {
 			reduced = false,
 		},
 	},
-	M04 = {
+	XM04 = {
 		{
 			id = "M04_c01",
 			name = "CS_M04_01_TadaSting",
@@ -690,7 +690,7 @@ local Cues: { [string]: { Cue } } = {
 			reduced = false,
 		},
 	},
-	M05 = {
+	XM05 = {
 		{
 			id = "M05_c01",
 			name = "CS_M05_01_SneakySting",

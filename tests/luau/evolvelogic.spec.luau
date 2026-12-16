@@ -21,7 +21,7 @@ end
 
 test("Catalog.Evolution mirrors the server's costs, switch and material ids", function()
 	expectEq(cat.Evolution.Enabled, Balance.Evolution.Enabled, "switch")
-	expectEq(cat.Evolution.Cost.Legendary[2].Amount, Evolution.Cost("L01", 2).Amount, "cost")
+	expectEq(cat.Evolution.Cost.Mythic[2].Amount, Evolution.Cost("M01", 2).Amount, "cost")
 	expectEq(cat.Evolution.Materials[1][3], Stages.Material[1][3], "world 1 ids")
 end)
 
@@ -61,20 +61,20 @@ end)
 test("both worlds' materials add up; a second stage needs its own cost", function()
 	local on = table.clone(cat.Evolution)
 	on.Enabled = true
-	local c1 = Evolution.Cost("L01", 1)
+	local c1 = Evolution.Cost("M01", 1)
 	local half = math.floor(c1.Amount / 2)
 	local items = { [Stages.Material[1][c1.Tier]] = half, [Stages.Material[2][c1.Tier]] = c1.Amount - half }
-	expectEq(EvolveLogic.state(input("L01", "Legendary", { Evolution = on, Items = items })).State, "Ready", "dk + fp")
-	local c2 = Evolution.Cost("L01", 2)
-	local st = EvolveLogic.state(input("L01", "Legendary", { Evolution = on, Evo = 1, Items = {} }))
+	expectEq(EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Items = items })).State, "Ready", "dk + fp")
+	local c2 = Evolution.Cost("M01", 2)
+	local st = EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Evo = 1, Items = {} }))
 	expectEq(st.State, "NeedMaterials", "stage 2 short")
 	expect(st.Next == 2 and st.Cost.Amount == c2.Amount and st.Max == 2, "stage 2 cost")
-	expectEq(EvolveLogic.state(input("L01", "Legendary", { Evolution = on, Evo = 2 })).State, "Maxed", "L01 tops at 2")
+	expectEq(EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Evo = 2 })).State, "Maxed", "M01 tops at 2")
 end)
 
 test("missing catalogue or level data never offers a button", function()
-	expectEq(EvolveLogic.state(input("L01", "Legendary", { Evolution = false })).Show, false, "no catalogue")
-	expectEq(EvolveLogic.state(input("L01", "Legendary", { LevelMax = false })).Show, false, "no level cap")
+	expectEq(EvolveLogic.state(input("L07", "Legendary", { Evolution = false })).Show, false, "no catalogue")
+	expectEq(EvolveLogic.state(input("L07", "Legendary", { LevelMax = false })).Show, false, "no level cap")
 end)
 
 local function flags(list)
@@ -117,7 +117,7 @@ test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", f
 	local mat = Stages.Material[1][cost.Tier]
 	local entries = {
 		{ Id = "C01", Rarity = "Common", Level = 15, Evo = 0 },
-		{ Id = "L01", Rarity = "Legendary", Level = 3, Evo = 0 },
+		{ Id = "L05", Rarity = "Legendary", Level = 3, Evo = 0 },
 		{ Id = "L02", Rarity = "Legendary", Level = 15, Evo = 0 },
 	}
 	local common = { LevelMax = 15, Items = { [mat] = cost.Amount }, Evolution = on }

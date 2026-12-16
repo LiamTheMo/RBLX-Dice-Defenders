@@ -36,12 +36,12 @@ test("Shape accepts every kind within its cap and rejects the rest", function()
 	expect(Gift.Shape("Gems", "", Config.Caps.Gems), "gems at cap")
 	expect(Gift.Shape("Gold", "", Config.Caps.Gold), "gold at cap")
 	expect(Gift.Shape("Items", "TabletCommon", Config.Caps.Items), "item")
-	expect(Gift.Shape("Dice", "R01", Config.Caps.Dice), "die")
+	expect(Gift.Shape("Dice", "R05", Config.Caps.Dice), "die")
 	local bad = {
 		{ "Gems", "", Config.Caps.Gems + 1 },
 		{ "Gold", "", Config.Caps.Gold + 1 },
 		{ "Items", "TabletCommon", Config.Caps.Items + 1 },
-		{ "Dice", "R01", Config.Caps.Dice + 1 },
+		{ "Dice", "R05", Config.Caps.Dice + 1 },
 		{ "Gems", "", 0 },
 		{ "Gems", "", -5 },
 		{ "Gems", "", 1.5 },
@@ -68,11 +68,11 @@ end)
 
 test("Create stores a server-made gift with the validated bundle and TTL", function()
 	local e = env()
-	local ok, id = Gift.Create(e.ctx, "Dice", "R01", 2)
+	local ok, id = Gift.Create(e.ctx, "Dice", "R05", 2)
 	expect(ok and Gift.IsId(id), "created")
 	local got, record = e.board:Get(id)
 	expect(got and Gift.IsRecord(record), "stored record valid")
-	expectEq(record.Bundle.Dice.R01, 2, "bundle")
+	expectEq(record.Bundle.Dice.R05, 2, "bundle")
 	expectEq(record.ExpiresAt, T + Config.GiftWindowSeconds, "expiry")
 	e.t += Config.StoreTtlSeconds + 1
 	local _, gone = e.board:Get(id)

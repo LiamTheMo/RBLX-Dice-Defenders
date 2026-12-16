@@ -1,5 +1,5 @@
 --!strict
--- M01_idle: a red and a blue orb orbit the die, one 3 s turn (FxAnimLogic dense clip, looping). Computed once at require
+-- M04_idle: a red and a blue orb orbit the die, one 3 s turn (FxAnimLogic dense clip, looping). Computed once at require
 -- (circles need no Blender export). Pos is relative to the idle anchor = the die TOP (4-stud die; FxAnimPlayer scales by dieSize / 4).
 -- Red rides a high orbit tilted +24 deg, blue a low one tilted -14 deg, half a turn apart (never in the same place).
 local FRAMES, FPS = 90, 30
@@ -18,7 +18,7 @@ local function orbit(radius: number, centerY: number, tiltDeg: number, phase: nu
 end
 
 return {
-	["M01_idle"] = {
+	["M04_idle"] = {
 		Fps = FPS,
 		Frames = FRAMES,
 		Duration = FRAMES / FPS,

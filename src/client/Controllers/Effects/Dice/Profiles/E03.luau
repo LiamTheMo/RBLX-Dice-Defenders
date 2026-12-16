@@ -1,16 +1,22 @@
 --!strict
--- E03 Gravity (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns every number (pull, boss slow).
--- Source: _work_vfx\dice\E03\study.json + emitter_build.md. Zero meshes: the idle planet is a lilac HardGlow ball inside an
--- orbiting RingDash with two SoftGlow moons; the Spiral disc is ONLY the pull vortex (sheet, ref-fix round); the stopwatch
--- is a camera-facing RingThick + one short sweeping Spike hand.
--- Epic cap: 5 layers per beat (same-role emitters are one layer), 6 emitters per effect, live <= 100.
--- Palette: pale lilac #E5C8FF, violet #7A3BFF, deep #4B0EA8; no white stops.
+-- TEMPORARY profile for E03 Rimelord: a copy of the old E11 profile until this die gets its own VFX pass.
+-- E03 Reaper (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns every number (chunk, ring count, HP).
+-- Source: _work_vfx\dice\E03\study.json + emitter_build.md. Zero meshes: the scythe slash is a thin diagonal Streak
+-- (squash -0.85, rot 35) with a fanned aimed Streak for the open arc, souls are Wisp1 emitters, the counter ring is a flat
+-- RingDash (broken ring) plus a RingThick ground decal, the swirl is a flat Spiral. Overgrowth recipe: pale head over
+-- teal glow over desaturated smoke, unequal sizes / rot / speed, white only on flashes. Epic cap: 5 layers, 6 emitters.
+-- Palette (study): base #1F1B2E (fade only), steel #A0A8C0, teal #7CF5D0, flash #E8FFF8; DEEP and PALE are shades of
+-- the teal so a neon ramp never ends in the near-black base.
+-- Dropped study layers (no schema-2 equivalent or cap pressure): lights, screen nudges, the chunk badge (badges do
+-- not show in captures, R15), the chunk Highlight, the summon die_scale, the ring segment counter n/4 (see notes).
 local E03 = {}
 
-local PALE, ACC, DEEP = "#E5C8FF", "#7A3BFF", "#4B0EA8"
-local BODY = { PALE, ACC, DEEP }
-local HALO = { ACC, DEEP, DEEP }
-local FLASH = { PALE, PALE, ACC }
+local FLASHC, PALE, TEAL, DEEP, STEEL, BASE = "#E8FFF8", "#E8FFF8", "#7CF5D0", "#A0A8C0", "#A0A8C0", "#1F1B2E" -- sheet palette only
+local HEAD = { PALE, TEAL, DEEP } -- slash / head: pale -> teal -> deep teal
+local GLOWC = { TEAL, TEAL, DEEP }
+local SOUL = { STEEL, TEAL, BASE } -- wisps: desaturated steel -> teal -> the sheet base #1F1B2E
+local SHARD = { PALE, TEAL, STEEL }
+local RINGC = { STEEL, TEAL, DEEP }
 
 local function em(
 	id: string,
@@ -44,675 +50,698 @@ local function em(
 	return l
 end
 
--- A flat disc lying on the floor plane (R4): upright carrier + VelocityPerpendicular + speed 0.01, squashed for 3/4 view.
-local function disc(
+-- Floating label (schema-2 text layer): ctx.badgeText when the wiring passes it, else the static text (nil = nothing).
+local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
+	return {
+		id = id,
+		role = "BADGE",
+		kind = "text",
+		tier = "full",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "backOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { 2.4, rise, 2.4 },
+		count = 0,
+		anchor = anchor,
+		text = text,
+	}
+end
+
+-- A thin diagonal slash: a Streak squashed flat and turned `rot` degrees (never a star or cross).
+local function slash(
 	id: string,
 	role: string,
-	tex: string,
 	tier: string,
 	at: number,
 	dur: number,
 	size: number,
-	colors: { string },
-	sizeC: string,
-	o: { [string]: any }
+	rot: number,
+	o: { [string]: any },
+	tex: string?
 )
 	local t: { [string]: any } = {
-		upright = true,
-		orient = "VelocityPerpendicular",
+		count = 1,
+		lifetime = dur / 1000 + 0.04,
 		speed = 0.01,
 		spread = 0,
-		squash = 0.3,
+		squash = -0.85,
+		rot = { rot, rot + 2 },
+		size_keys = { { 0, 0.5 * size }, { 0.35, size }, { 1, 0.85 * size } },
+		alpha_keys = { { 0, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
 		neon = true,
 	}
 	for k, v in o do
 		t[k] = v
 	end
-	return em(id, role, tex, tier, at, dur, size, colors, sizeC, "linearOut", t)
+	return em(id, role, tex or "Streak", tier, at, dur, size, HEAD, "outCubic", "linearOut", t)
 end
 
--- Inward-flowing motes (the "sphere" read): a Disc shape emitting toward the centre.
-local function motes(id: string, tier: string, at: number, dur: number, size: number, o: { [string]: any })
-	local t: { [string]: any } = {
-		lifetime = 0.3,
-		speed_range = { 4, 8 },
-		shape = "Disc",
-		shape_style = "Surface",
-		shape_in_out = "Inward",
-		att_offset = { 0, 1, 0 },
-		neon = true,
-	}
-	for k, v in o do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "SoftGlow", tier, at, dur, size, { PALE, ACC, DEEP }, "linearOut", "linearOut", t)
-end
-
--- Hit beat; k grows glow / spiral / rings with the enemy (normal 1, heavy 1.35, boss 1.8). Ring sizes grow slower.
-local function hit(sfx: string, durMs: number, k: number, n: number)
-	local r = k ^ 0.8
+-- Hit beat; k grows slash / glow / shards with the enemy (normal 1, heavy 1.4, boss 1.9).
+local function hit(sfx: string, k: number, shards: number, arcs: number)
 	local layers = {
 		em(
-			"hit_core" .. sfx,
+			"hit_flash" .. sfx,
 			"FLASH",
 			"SoftGlow",
 			"low",
 			0,
-			200,
-			4.5 * k ^ 0.75,
-			{ PALE, PALE, ACC }, -- fix13b: no white stop
+			90,
+			3.6 * k ^ 0.6,
+			{ FLASHC, TEAL },
 			"easeOut",
 			"decay",
 			{
 				count = 1,
-				lifetime = 0.2,
-				att_offset = { 0, 1, 0 },
-				size_start = 3.3 * k ^ 0.75, -- fix13d: big, visible at t0
-				alpha_keys = { { 0, 0 }, { 0.5, 0.1 }, { 1, 1 } },
+				lifetime = 0.12,
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}
 		),
-		-- flat violet residual glow
-		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "low", 0, 300, 2.4 * r, HALO, "outCubic", "linearOut", {
-			count = 1,
-			flat = true,
+		slash("hit_streak" .. sfx, "FLASH", "low", 0, 160, 7 * k ^ 0.9, 0, { squash = 0 }, "E11_HitShards2"),
+		em("hit_shards" .. sfx, "SPARKS", "Chip", "low", 30, 300, 1.1 * k, SHARD, "linearOut", "linearOut", {
+			count = shards,
 			lifetime = 0.3,
-			att_offset = { 0, 0.8, 0 },
-			alpha_keys = { { 0, 0.15 }, { 0.5, 0.25 }, { 1, 1 } },
+			speed_range = { 5, 10 },
+			spread = 180,
+			squash = 0.35,
+			rot = { 0, 70 },
+			rot_speed = { -240, 240 },
+			neon = false,
+		}),
+		em("hit_glow" .. sfx, "GLOW", "SoftGlow", "full", 60, 250, 5 * k, GLOWC, "easeOut", "linearOut", {
+			count = 1,
+			lifetime = 0.3,
+			alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
 			neon = true,
 		}),
-		-- two flat rings of different size: inner pale Ripple, outer violet Shockwave (the small ground shockwave)
-		disc("ripple_1" .. sfx, "SPARKS", "Ripple", "full", 0, 260, 3.0 * r, { PALE, "#A56BFF", ACC }, "outCubic", {
-			count = 1,
-			lifetime = 0.26,
-			att_offset = { 0, 0.8, 0 },
-			upright = false, -- fix13b: camera-facing ring; the edge-on flat disc rendered as a 1 px hairline
-			orient = "FacingCamera",
-			squash = 0,
-			size_start = 0.8,
-			alpha_keys = { { 0, 0.0 }, { 0.6, 0.15 }, { 1, 1 } },
+		em("hit_wisps" .. sfx, "SMOKE-DUST", "Wisp1", "full", 120, 500, 2.4 * k, SOUL, "outCubic", "linearOut", {
+			count = 2,
+			lifetime = 0.5,
+			speed_range = { 0.6, 1.6 },
+			spread = 70,
+			accel = { 0, 2, 0 },
+			rot = { 0, 360 },
+			alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+			neon = true,
 		}),
-		disc(
-			"ripple_2" .. sfx,
-			"SPARKS",
-			"Shockwave",
-			"low",
-			0,
-			300,
-			5.0 * k ^ 0.57,
-			{ "#A56BFF", "#A56BFF", ACC },
-			"outCubic",
-			{
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 0.8, 0 },
-				upright = false, -- fix13b: camera-facing ring (no hairline)
-				orient = "FacingCamera",
-				squash = 0,
-				size_start = 1.0,
-				alpha_keys = { { 0, 0.05 }, { 0.6, 0.25 }, { 1, 1 } },
-			}
-		),
 	}
-	if n > 0 then -- sheet: inward motes on heavy / boss only
-		table.insert(layers, motes("hit_motes" .. sfx, "full", 20, 300, 0.9, { count = n, speed_range = { 5, 10 } }))
+	if arcs > 0 then -- heavy / boss: fast streaks fanned outward (study inner_arc)
+		table.insert(
+			layers,
+			em("hit_inner_arc" .. sfx, "SPARKS", "Streak", "full", 40, 180, 3, HEAD, "linearOut", "linearOut", {
+				count = arcs,
+				lifetime = 0.14,
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				speed_range = { 14, 26 },
+				spread = 48,
+				emit_dir = "Right", -- one-direction fan along the slash (sheet: inner arc, not a radial burst)
+				squash = -0.8,
+				orient = "VelocityParallel",
+				neon = true,
+			})
+		)
 	end
-	return { dur_ms = durMs, layers = layers }
+	return { dur_ms = 620, layers = layers }
 end
 
 E03.schema = 2
 E03.id = "E03"
-E03.name = "Psi Orbit"
-E03.palette = { hot = PALE, mid = ACC, cool = DEEP }
-E03.pullFxMs = 1200 -- Timers PULL_FX (client info)
-E03.bossSlowMs = 1500 -- Config\Dice bossSlowFor; DiceWiring passes it as ctx.statusMs
+E03.name = "Rimelord"
+E03.palette = { hot = FLASHC, mid = TEAL, cool = DEEP }
+
+-- Server-fed helpers kept from the first profile (DiceWiring ~1132): the ring has 4 steps (Config\Dice pctHit.every).
+E03.CHUNK_EVERY = 4
+E03.WINDUP_MS = 250
+E03.DRAIN_MS = 400
+E03.RESET_MS = 150
+
+-- Fraction of the enemy's max HP the server tore off (chunk / maxHp), clamped; 0 when either is missing.
+function E03.chunkFraction(chunk: number?, maxHp: number?): number
+	if chunk == nil or maxHp == nil or chunk <= 0 or maxHp <= 0 then
+		return 0
+	end
+	return math.clamp(chunk / maxHp, 0, 1)
+end
+
+-- "-N%" for floating text: one decimal at most, nil for no chunk.
+function E03.chunkText(frac: number?): string?
+	if frac == nil or frac <= 0 then
+		return nil
+	end
+	return ("-%s%%"):format(tostring(math.floor(frac * 1000 + 0.5) / 10))
+end
+
+-- Data for the caller's HP-bar ghost (own gui, never parented to the enemy); reduced motion flashes it 150 ms.
+function E03.ghostFor(chunk: number?, maxHp: number?, reduced: boolean?): { [string]: any }?
+	local frac = E03.chunkFraction(chunk, maxHp)
+	if frac <= 0 then
+		return nil
+	end
+	return {
+		fraction = frac,
+		color = FLASHC,
+		drainMs = if reduced then 150 else E03.DRAIN_MS,
+		easing = if reduced then "linear" else "quadOut",
+		sparks = not reduced,
+	}
+end
 
 E03.beats = {
 	idle = {
 		dur_ms = 3000,
 		loop = true,
 		layers = {
-			em("rim_glow", "GLOW", "SoftGlow", "low", 0, 3000, 2.6, HALO, "linearOut", "snap", {
+			em("idle_rim_glow", "GLOW", "SoftGlow", "low", 0, 3000, 2.4, GLOWC, "easeOut", "snap", {
 				rate = 1.5,
 				lifetime = 2,
-				size_start = 2.4,
-				flat = true,
+				size_start = 1.6,
 				att_offset = { 0, 1, 0 },
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			-- tilted orbit ring, one turn per ~13 s (25 deg/s, one sign)
-			disc("orbit_ring", "RING", "RingDash", "low", 0, 3000, 5.6, BODY, "snap", {
+			em("idle_soul_wisps", "SMOKE-DUST", "Wisp1", "low", 0, 3000, 1.1, SOUL, "outCubic", "linearOut", {
 				rate = 1.5,
 				lifetime = 2,
-				size_start = 5.6,
-				att_offset = { 0, 0.6, 0 },
-				rot = { 11, 37 },
-				rot_speed = { 22, 28 },
-				squash = 0.35,
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
-			}),
-			-- the planet: a lilac sphere inside the ring (sheet), not a spiral disc
-			em("idle_planet", "CORE", "HardGlow", "full", 0, 3000, 1.4, { PALE, PALE, ACC }, "snap", "linearOut", {
-				count = 1,
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.4,
+				speed_range = { 0.3, 0.8 },
+				spread = 40,
+				accel = { 0, 0.8, 0 },
 				att_offset = { 0, 1, 0 },
-				squash = 0,
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 0.6 } },
-				neon = false,
-			}),
-			-- two unequal moons, not opposite each other (two emitters, different size and speed)
-			em("moons", "SPARKS", "SoftGlow", "full", 0, 3000, 0.55, { PALE, ACC, DEEP }, "linearOut", "linearOut", {
-				rate = 1.5,
-				lifetime = 2,
-				speed_range = { 0.2, 0.6 },
-				spread = 180,
-				att_offset = { 1.4, 1, 0.6 },
+				rot = { 0, 360 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.65 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(
-				"idle_moon2",
-				"SPARKS",
-				"SoftGlow",
+				"idle_edge_glint",
+				"FLASH",
+				"HardGlow",
 				"full",
 				0,
 				3000,
-				0.35,
-				{ PALE, ACC, DEEP },
+				0.9,
+				{ FLASHC, TEAL, DEEP },
 				"linearOut",
 				"linearOut",
 				{
-					rate = 1.5,
-					lifetime = 2,
-					speed_range = { 0.3, 0.8 },
+					rate = 1,
+					lifetime = 1.2,
+					att_offset = { 0, 1, 0 },
+					speed_range = { 0.2, 0.6 },
 					spread = 180,
-					att_offset = { -1.8, 1.1, -0.2 },
+					squash = 0,
+					alpha_keys = { { 0, 0.4 }, { 1, 1 } },
 					neon = true,
 				}
 			),
+			em("idle_ring", "RING", "RingDash", "full", 0, 3000, 5.6, RINGC, "snap", "linearOut", {
+				rate = 1.5,
+				lifetime = 2,
+				flat = true,
+				att_offset = { 0, 0.4, 0 },
+				rot = { 20, 22 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
 	fire = {
-		dur_ms = 200,
+		dur_ms = 190,
 		layers = {
-			-- violet glow collapses onto the die, lilac flecks close in, a spiral spins up, a flare at the front
-			em("fire_glow", "GLOW", "SoftGlow", "low", 0, 120, 3.0, HALO, "easeIn", "linearOut", {
-				count = 1,
-				lifetime = 0.12,
-				size_start = 3.0,
+			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.7, GLOWC, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.1,
+				speed_range = { 4, 8 },
 				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+				shape = "Disc",
+				shape_style = "Surface",
+				shape_in_out = "Inward",
+				squash = 0,
 				neon = true,
 			}),
-			motes("gather", "low", 0, 110, 0.9, { count = 4, lifetime = 0.1 }),
-			em("flare", "FLASH", "SoftGlow", "full", 60, 120, 2.0, FLASH, "easeOut", "linearOut", {
+			em("fire_flare", "FLASH", "SoftGlow", "full", 70, 120, 2.2, { FLASHC, TEAL }, "backOut", "decay", {
 				count = 1,
 				lifetime = 0.12,
 				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	flight = {
-		-- every emitter rides the shot (locked_to_part); roles CORE x3, GLOW, TRAIL, SPARKS = 4 layers. Live ~35.
-		dur_ms = 330,
+		-- every rate emitter rides the head (locked_to_part) except the wisp tail left in the world; live ~34
+		dur_ms = 400,
 		layers = {
-			em("shell", "CORE", "E03_Shell", "low", 0, 330, 1.2, { ACC, ACC, ACC }, "snap", "linearOut", {
-				count = 1,
-				rate = 15,
-				lifetime = 0.4,
-				locked_to_part = true,
-				squash = 0,
-				size_keys = { { 0, 1.2 }, { 1, 0.7 } }, -- sheet: shell 1.0 -> 0.5
-				alpha_keys = { { 0, 0.35 }, { 0.7, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
 			em(
-				"core",
+				"flight_core",
 				"CORE",
-				"SoftGlow",
-				"full",
-				0,
-				330,
-				1.0,
-				{ PALE, ACC, DEEP },
-				"snap",
-				"linearOut",
-				{ -- fix13h: lilac first stop, not pink-white
-					count = 1,
-					rate = 10,
-					lifetime = 0.3,
-					locked_to_part = true,
-					alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } }, -- fix13f: lilac centre, not white
-					neon = true,
-				}
-			),
-			-- a small spinning spiral disc riding the orb: the gravity well
-			em("glow", "SPARKS", "SoftGlow", "full", 0, 330, 2.4, HALO, "snap", "linearOut", {
-				count = 1,
-				rate = 15,
-				lifetime = 0.4,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.35 }, { 0.5, 0.6 }, { 1, 1 } },
-				neon = true,
-			}),
-			em(
-				"speed_lines",
-				"SPARKS",
-				"StreakRev",
+				"HardGlow",
 				"low",
 				0,
-				300,
-				2.6,
-				{ ACC, DEEP, DEEP },
+				400,
+				1.0,
+				{ "#E8FFF8", "#7CF5D0", TEAL },
 				"snap",
 				"linearOut",
-				{ -- fix13e: fewer stacked neon discs, lilac not white
-					count = 1,
-					rate = 36, -- live: chained copies, size taper makes the comet
-					lifetime = 0.75,
-					size_keys = { { 0, 3.0 }, { 1, 0.2 } },
-					att_offset = { 0, 0, 2.4 }, -- 2.6*0.85 at squash 0; one-sided tail texture, behind the orb only
-					emit_dir = "Front",
-					speed_range = { 0.2, 1 },
-					spread = 6,
-					squash = -0.6,
-					orient = "VelocityParallel",
-					aim = true,
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.55 }, { 1, 1 } },
+				{ -- fix13c: bright cream point head
+					rate = 16,
+					lifetime = 0.3,
+					locked_to_part = true,
+					squash = 0,
+					alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } }, -- fix13c; fix13b: smaller + dimmer so the head is jade not near-white; fix12: less over-exposed, reads teal not white
 					neon = true,
 				}
 			),
-			em("fl_sparks", "SPARKS", "SoftGlow", "full", 0, 300, 0.5, { PALE, ACC, DEEP }, "linearOut", "linearOut", {
+			em(
+				"flight_trail",
+				"SPARKS",
+				"CometTail",
+				"low",
+				0,
+				400,
+				1.4, -- fix13c: wider, wide end on the head
+				{ TEAL, TEAL, "#1F6B58" },
+				"snap",
+				"linearOut",
+				{
+					rate = 32,
+					lifetime = 0.7,
+					att_offset = { 0, 0, 1.72 }, -- 1.4*(0.85+0.375), fix13e squash -0.5
+					emit_dir = "Front",
+					speed_range = { 0.1, 0.4 },
+					spread = 2,
+					squash = -0.5,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.85 }, { 0.5, 0.9 }, { 1, 1 } }, -- fix13d: fainter wedge so the arc leads from t=0
+					neon = true,
+				}
+			),
+			-- open tapered arc: the main smear behind the head
+			em(
+				"flight_arc_fan",
+				"SPARKS",
+				"E11_ScytheArc2",
+				"full",
+				0,
+				400,
+				3.2, -- fix13e: hooks overlap into one smear; fix13c: bolder open arc (fix12: one arc, not a fan of copies)
+				{ TEAL, TEAL, STEEL },
+				"linearOut",
+				"linearOut",
+				{
+					rate = 12, -- fix13g: overlapping short copies make one continuous smear
+					lifetime = 0.3,
+					att_offset = { 0, 0, 0.2 }, -- crescent smear, curls one way, head on the core
+					emit_dir = "Back",
+					speed_range = { 0.1, 0.8 },
+					spread = 14,
+					squash = 0,
+					orient = "VelocityParallel",
+					aim = true,
+					alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } }, -- fix13h: arc visible at slow_02
+					neon = true,
+				}
+			),
+			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.2, GLOWC, "snap", "linearOut", {
 				count = 1,
-				rate = 7,
-				lifetime = 0.5,
+				rate = 8,
+				lifetime = 0.45,
 				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 1, 3 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("flight_wisp_tail", "SPARKS", "Wisp1", "full", 0, 400, 0.9, SOUL, "outCubic", "linearOut", {
+				count = 1,
+				rate = 16,
+				lifetime = 0.5,
+				speed_range = { 0.2, 0.8 },
 				spread = 40,
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				accel = { 0, 1.5, 0 },
+				rot = { 0, 360 },
+				alpha_keys = { { 0, 0.45 }, { 0.5, 0.65 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 340, 1, 0),
-		heavy = hit("_heavy", 400, 1.35, 5),
-		boss = hit("_boss", 450, 1.8, 8),
+		normal = hit("", 1, 3, 0),
+		heavy = hit("_heavy", 1.4, 5, 4),
+		boss = hit("_boss", 2.7, 7, 4),
 	},
+	-- ability[1] = the 4th-hit chunk (DiceWiring plays "proc"); ability[2] = its windup (needs abilityIndex = 2, see notes)
 	ability = {
-		-- [1] pull: DiceWiring plays this once per pulled enemy at its ground point (the server stamps PullIds only)
 		{
-			name = "pull",
-			dur_ms = 1200,
+			name = "chunk",
+			dur_ms = 800,
 			layers = {
-				-- the vortex: one big flat spiral disc, one sign, pops open then settles
-				disc("vortex", "CORE", "Spiral", "full", 0, 1100, 5.6, BODY, "backOut", {
-					rate = 2.5,
-					lifetime = 1.2,
-					size_start = 1.6,
-					att_offset = { 0, 0.6, 0 },
-					rot = { 11, 37 },
-					rot_speed = { 260, 320 },
-					squash = 0.32,
-					size_keys = { { 0, 1.6 }, { 0.15, 5.6 }, { 0.85, 5.2 }, { 1, 2.0 } },
-					alpha_keys = { { 0, 0.35 }, { 0.2, 0.4 }, { 0.8, 0.5 }, { 1, 1 } },
-				}),
-				-- dashed turning ring over it (300 deg/s, same sign)
-				disc("turn", "RING", "RingDash", "low", 0, 1100, 6.4, { PALE, ACC, DEEP }, "outCubic", {
-					rate = 1.5,
-					lifetime = 1.2,
-					size_start = 3.2,
-					att_offset = { 0, 0.8, 0 },
-					rot = { 11, 37 },
-					rot_speed = { 280, 320 },
-					size_keys = { { 0, 3.2 }, { 0.5, 5.8 }, { 1, 6.4 } },
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
-				}),
-				disc("ground_ring", "RING", "Shockwave", "full", 0, 300, 4.6, { ACC, ACC, DEEP }, "outCubic", {
-					count = 1,
-					lifetime = 0.3,
-					att_offset = { 0, 0.4, 0 },
-					alpha_keys = { { 0, 0.4 }, { 0.6, 0.55 }, { 1, 1 } },
-				}),
-				motes("motes", "full", 100, 800, 0.9, {
-					rate = 10,
-					lifetime = 0.5,
-					speed_range = { 5, 9 },
-					att_offset = { 0, 0.8, 0 },
-				}),
+				tx("chunk_text", 150, 600, nil, TEAL, "enemy", 1.6), -- "-N%": needs ctx.badgeText = E03.chunkText(chunkFrac)
+				slash("chunk_sweep_arc", "CORE", "low", 0, 250, 9, 28, { squash = 0 }, "E11_ScytheArc2"),
+				slash("chunk_sweep_arc2", "CORE", "full", 20, 230, 7, 52, { squash = 0 }, "E11_ScytheArc2"),
 				em(
-					"pull_flash",
-					"FLASH",
+					"chunk_wash",
+					"GLOW",
 					"SoftGlow",
-					"full",
-					0,
-					200,
-					1.4,
-					{ ACC, ACC, DEEP },
+					"low",
+					60,
+					300,
+					4.4,
+					{ PALE, TEAL, DEEP },
 					"easeOut",
 					"linearOut",
 					{
 						count = 1,
-						lifetime = 0.2,
-						att_offset = { 0, 1, 0 },
-						alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
+						lifetime = 0.3,
+						alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 						neon = true,
 					}
 				),
-				em("pull_glow", "GLOW", "SoftGlow", "full", 0, 1100, 2.0, HALO, "outCubic", "linearOut", {
-					rate = 2,
-					lifetime = 1.2,
-					size_start = 1.4,
-					att_offset = { 0, 0.7, 0 },
-					flat = true,
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+				em("chunk_flash", "FLASH", "SoftGlow", "full", 150, 60, 1.4, { "#7CF5D0", TEAL }, "backOut", "decay", {
+					count = 1,
+					lifetime = 0.1,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("chunk_inner", "SPARKS", "Streak", "full", 40, 180, 1.8, HEAD, "linearOut", "linearOut", {
+					count = 4,
+					lifetime = 0.16,
+					speed_range = { 14, 28 },
+					spread = 48,
+					emit_dir = "Right",
+					squash = -0.8,
+					orient = "VelocityParallel",
+					neon = true,
+				}),
+				em("chunk_tear", "SPARKS", "Streak", "full", 180, 400, 1.6, SHARD, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.4,
+					speed_range = { 5, 12 },
+					spread = 70,
+					emit_dir = "Right",
+					squash = -0.8,
+					orient = "VelocityParallel",
 					neon = true,
 				}),
 			},
 		},
-		-- [2] fill (0-6.6 s on the die, one pull cycle): the orbit ring charges up in three steps (rate 2 -> 7 -> 19) while a
-		-- moon drifts up and the glow keeps burning. Not a loop: play once per cycle at the die.
 		{
-			name = "fill",
-			dur_ms = 6600,
+			name = "windup",
+			dur_ms = 250,
 			layers = {
-				disc("fill_ring_a", "RING", "RingDash", "low", 0, 6600, 5.6, BODY, "snap", {
-					count = 1,
-					rate = 1.5,
-					lifetime = 2,
-					size_start = 5.6,
-					att_offset = { 0, 0.6, 0 },
-					rot = { 11, 37 },
-					rot_speed = { 22, 28 },
-					squash = 0.35,
-					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
-				}),
-				disc("fill_ring_b", "RING", "RingDash", "full", 2200, 4400, 5.2, BODY, "snap", {
-					count = 1,
-					rate = 2.5,
-					lifetime = 1.6,
-					size_start = 5.2,
-					att_offset = { 0, 0.6, 0 },
-					rot = { 13, 41 },
-					rot_speed = { 24, 32 },
-					squash = 0.35,
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
-				}),
-				disc("fill_ring_c", "RING", "RingDash", "full", 4400, 2200, 4.8, BODY, "snap", {
-					count = 1,
-					rate = 4,
-					lifetime = 1.2,
-					size_start = 4.8,
-					att_offset = { 0, 0.6, 0 },
-					rot = { 17, 43 },
-					rot_speed = { 26, 36 },
-					squash = 0.35,
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.35 }, { 1, 1 } },
-				}),
 				em(
-					"fill_moon",
+					"windup_gather",
 					"SPARKS",
-					"SoftGlow",
+					"HardGlow",
 					"full",
 					0,
-					6600,
-					0.55,
-					{ PALE, ACC, DEEP },
+					250,
+					0.7,
+					{ TEAL, STEEL, DEEP },
 					"linearOut",
 					"linearOut",
 					{
-						count = 1,
-						rate = 1.5,
-						lifetime = 2,
-						speed_range = { 0.4, 0.8 },
-						spread = 20,
-						accel = { 0, 1.2, 0 },
-						att_offset = { 1.4, 1, 0.6 },
+						count = 6,
+						lifetime = 0.25,
+						speed_range = { 5, 9 },
+						att_offset = { 0, 1, 0 },
+						shape = "Disc",
+						shape_style = "Surface",
+						shape_in_out = "Inward",
+						squash = 0,
 						neon = true,
 					}
 				),
-				em("fill_glow", "GLOW", "SoftGlow", "low", 0, 6600, 2.6, HALO, "linearOut", "snap", {
-					count = 1,
-					rate = 1.5,
-					lifetime = 2,
-					size_start = 2.2,
-					flat = true,
-					att_offset = { 0, 1, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
-					neon = true,
-				}),
-			},
-		},
-		-- [3] telegraph (6.6-7.0 s on the die): a small flat spiral fades in (0.3 -> 0.6 of the pull vortex), motes close in.
-		{
-			name = "telegraph",
-			dur_ms = 400,
-			layers = {
-				disc("tele_vortex", "CORE", "Spiral", "low", 0, 400, 3.4, BODY, "outCubic", {
-					count = 1,
-					lifetime = 0.4,
-					att_offset = { 0, 0.6, 0 },
-					rot = { 11, 37 },
-					rot_speed = { 240, 300 },
-					size_keys = { { 0, 1.7 }, { 1, 3.4 } },
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.55 }, { 1, 0.4 } },
-				}),
-				em("tele_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.4, HALO, "outCubic", "linearOut", {
-					count = 1,
+				em("windup_pulse", "GLOW", "SoftGlow", "low", 0, 250, 3.6, GLOWC, "outCubic", "linearOut", {
+					rate = 6,
 					lifetime = 0.4,
 					size_start = 1.2,
-					flat = true,
-					att_offset = { 0, 0.8, 0 },
-					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
 					neon = true,
 				}),
-				motes("tele_motes", "full", 0, 400, 0.7, { count = 4, lifetime = 0.4, speed_range = { 3, 6 } }),
-			},
-		},
-		-- [4] boss_rim (0.4 s at each boss in range, at its ground point): a faint violet rim tying the telegraph to the target.
-		{
-			name = "boss_rim",
-			dur_ms = 400,
-			layers = {
-				disc("rim_ring", "RING", "RingThick", "low", 0, 400, 5.0, { PALE, ACC, DEEP }, "outCubic", {
-					count = 1,
-					lifetime = 0.4,
-					att_offset = { 0, 0.5, 0 },
-					rot = { 11, 37 },
-					size_keys = { { 0, 3.6 }, { 1, 5.0 } },
-					alpha_keys = { { 0, 0.55 }, { 0.5, 0.6 }, { 1, 1 } },
-				}),
-				em("bossrim_glow", "GLOW", "SoftGlow", "low", 0, 400, 3.0, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.4,
-					size_start = 1.4,
-					flat = true,
-					att_offset = { 0, 0.7, 0 },
-					alpha_keys = { { 0, 0.65 }, { 0.5, 0.7 }, { 1, 1 } },
-					neon = true,
-				}),
+				-- the arc cocks back (mirrored diagonal) before the sweep
+				em(
+					"windup_ring",
+					"RING",
+					"RingDash",
+					"full",
+					0,
+					250,
+					5.6,
+					{ TEAL, STEEL, DEEP },
+					"snap",
+					"linearOut",
+					{
+						rate = 6,
+						lifetime = 0.4,
+						flat = true,
+						att_offset = { 0, 0.4, 0 },
+						rot = { 20, 22 },
+						rot_speed = { 90, 140 },
+						alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+						neon = true,
+					}
+				),
 			},
 		},
 	},
 	status = {
-		-- Boss slow, ~1.5 s: a stopwatch floating over the boss (ring + sweeping hand + glow + streaks) and a ground arc.
+		-- Ring step pop, held lit ring, fade. The study's 1..4 lit segments (n/4) are not expressible: see notes.
 		start = {
-			dur_ms = 1650,
+			dur_ms = 250,
 			layers = {
-				em("face", "RING", "RingThick", "low", 0, 1650, 2.2, { PALE, ACC, DEEP }, "backOut", "snap", {
-					count = 1,
-					lifetime = 1.65,
-					size_start = 1.8,
-					att_offset = { 0, 2.6, 0 },
-					size_keys = { { 0, 1.6 }, { 0.2, 2.2 }, { 1, 2.0 } },
-					alpha_keys = { { 0, 0.45 }, { 0.6, 0.5 }, { 1, 1 } },
-					neon = true,
-				}),
-				-- one short sweeping hand (360 deg per 1.5 s = 240 deg/s, one sign); lifetime keeps a single hand live
-				em("hands", "CORE", "Spike", "low", 0, 1650, 1.2, { ACC, ACC, DEEP }, "snap", "linearOut", {
-					count = 1,
-					lifetime = 1.65,
-					size_start = 1.2,
-					att_offset = { 0, 2.6, 0 },
-					speed = 0.01,
-					spread = 0,
-					squash = -0.75,
-					rot = { 10, 14 },
-					rot_speed = { 240, 250 },
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.45 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("status_glow", "GLOW", "SoftGlow", "full", 0, 1650, 1.4, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 1.65,
-					size_start = 1.0,
-					att_offset = { 0, 2.6, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
-					neon = true,
-				}),
 				em(
-					"streaks",
-					"SPARKS",
-					"Streak",
+					"status_pop",
+					"FLASH",
+					"SoftGlow",
 					"full",
 					0,
-					1650,
-					1.2,
-					{ PALE, ACC, DEEP },
-					"linearOut",
-					"linearOut",
+					250,
+					2.6,
+					{ FLASHC, TEAL, DEEP },
+					"backOut",
+					"decay",
 					{
-						rate = 8,
-						lifetime = 0.4,
-						speed_range = { 2, 4 },
-						spread = 180,
-						squash = -0.6,
-						orient = "VelocityParallel",
-						att_offset = { 0, 2.6, 0 },
+						count = 2,
+						lifetime = 0.25,
+						att_offset = { 0, 0.9, 0 },
+						alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
 						neon = true,
 					}
 				),
+				em("status_pop_rays", "SPARKS", "Streak", "full", 0, 200, 2.2, HEAD, "linearOut", "linearOut", {
+					count = 5,
+					lifetime = 0.2,
+					speed_range = { 4, 8 },
+					spread = 55,
+					emit_dir = "Top",
+					att_offset = { 0, 0.9, 0 },
+					squash = -0.8,
+					orient = "VelocityParallel",
+					neon = true,
+				}),
+				em("status_segment_pop", "CORE", "RingDash", "low", 0, 200, 5.6, RINGC, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.25,
+					flat = true,
+					att_offset = { 0, 0.4, 0 },
+					rot = { 20, 22 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+		loop = {
+			dur_ms = 950,
+			loop = true,
+			layers = {
+				em(
+					"status_segments_lit",
+					"CORE",
+					"RingDash",
+					"low",
+					0,
+					950,
+					5.6,
+					{ TEAL, TEAL, DEEP },
+					"snap",
+					"linearOut",
+					{
+						rate = 1.5,
+						lifetime = 2,
+						flat = true,
+						att_offset = { 0, 0.4, 0 },
+						rot = { 20, 22 },
+						alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("status_lit_motes", "SPARKS", "HardGlow", "full", 0, 950, 0.8, SHARD, "linearOut", "linearOut", {
+					rate = 6,
+					lifetime = 0.8,
+					speed_range = { 0.5, 1.6 },
+					spread = 180,
+					att_offset = { 0, 0.6, 0 },
+					squash = 0,
+					neon = true,
+				}),
+				em("status_glow", "GLOW", "SoftGlow", "full", 0, 950, 2.2, GLOWC, "outCubic", "linearOut", {
+					rate = 1.5,
+					lifetime = 2,
+					size_start = 1.4,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
 				{
-					id = "status_mark",
+					id = "status_ring_mark",
 					role = "DECAL",
 					kind = "decal",
 					tier = "full",
-					texture = "FxTex_RingThin",
+					texture = "FxTex_RingThick",
 					start_ms = 0,
-					dur_ms = 1600,
+					dur_ms = 950,
 					curves = { size = "outCubic", alpha = "snap" },
-					alpha_keys = { { 0, 0.5 }, { 0.08, 0.5 }, { 0.9, 0.6 }, { 1, 1 } },
-					colors = { ACC },
-					size_studs = { 5, 1, 5 },
+					alpha_keys = { { 0, 0.4 }, { 0.1, 0.35 }, { 0.9, 0.45 }, { 1, 1 } },
+					colors = { TEAL },
+					size_studs = { 5.6, 1, 5.6 },
 					count = 0,
 					anchor = "ground",
 				},
 			},
 		},
-		-- End of the slow (clock-based, not played by DiceWiring yet): the face shrinks out in a puff.
 		stop = {
-			dur_ms = 250,
+			dur_ms = 300,
 			layers = {
-				em("status_end", "GLOW", "SoftGlow", "low", 0, 240, 1.4, HALO, "linearOut", "linearOut", {
-					count = 2,
-					lifetime = 0.24,
-					size_start = 1.2,
-					att_offset = { 0, 2.6, 0 },
-					alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
-					neon = false,
+				em("status_end_ring", "CORE", "RingDash", "low", 0, 250, 5.6, RINGC, "snap", "linearOut", {
+					count = 1,
+					lifetime = 0.2,
+					flat = true,
+					att_offset = { 0, 0.4, 0 },
+					rot = { 20, 22 },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
 				}),
-				em(
-					"status_end_ring",
-					"RING",
-					"RingThick",
-					"full",
-					0,
-					240,
-					2.0,
-					{ PALE, ACC, DEEP },
-					"linear",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 0.24,
-						att_offset = { 0, 2.6, 0 },
-						size_keys = { { 0, 2.0 }, { 1, 0.8 } },
-						alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
-						neon = true,
-					}
-				),
+				em("status_end_glow", "GLOW", "SoftGlow", "full", 0, 300, 3, GLOWC, "easeOut", "linearOut", {
+					count = 2,
+					lifetime = 0.3,
+					att_offset = { 0, 0.9, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
 			},
 		},
 	},
 	merge = {
 		dur_ms = 650,
 		layers = {
-			-- collapse ring closes in, then the ground shockwave goes out
-			disc("gravity_collapse", "RING", "Shockwave", "low", 0, 300, 2.4, { ACC, ACC, DEEP }, "easeIn", {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.2, 0 },
-				size_keys = { { 0, 2.4 }, { 1, 0.8 } },
-				alpha_keys = { { 0, 0.4 }, { 0.6, 0.45 }, { 1, 1 } },
-			}),
-			disc("ground_shockwave", "RING", "Shockwave", "full", 150, 350, 5.0, BODY, "outCubic", {
-				count = 1,
-				lifetime = 0.35,
-				att_offset = { 0, 0.5, 0 },
-				alpha_keys = { { 0, 0.4 }, { 0.6, 0.55 }, { 1, 1 } },
-			}),
-			em("stars", "SPARKS", "Star4", "low", 0, 300, 1.4, { ACC, ACC, DEEP }, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.3,
-				speed_range = { 5, 10 },
-				spread = 180,
-				att_offset = { 0, 1.2, 0 },
-				rot = { 5, 80 },
-				rot_speed = { -250, 250 },
+			-- soul swirl: a flat spinning Spiral, wisps rising out of it
+			em("merge_swirl", "RING", "Spiral", "low", 30, 620, 6, RINGC, "outCubic", "linearOut", {
+				rate = 3,
+				lifetime = 0.8,
+				flat = true,
+				att_offset = { 0, 1.4, 0 },
+				rot = { 20, 200 },
+				rot_speed = { -320, -240 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("mg_motes", "SPARKS", "HardGlow", "full", 80, 570, 0.6, { PALE, ACC, DEEP }, "linearOut", "linearOut", {
-				count = 5,
-				lifetime = 0.8,
-				speed_range = { 1.5, 3.5 },
-				spread = 60,
-				emit_dir = "Top",
-				accel = { 0, 2, 0 },
-				att_offset = { 0, 1.2, 0 },
+			em("merge_shock", "RING", "Shockwave", "full", 0, 250, 3, GLOWC, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.25,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("merge_stars", "SPARKS", "HardGlow", "low", 0, 300, 0.8, SHARD, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.3,
+				speed_range = { 3, 7 },
+				spread = 180,
+				att_offset = { 0, 1.4, 0 },
 				squash = 0,
 				neon = true,
 			}),
-			em("mg_flare", "FLASH", "SoftGlow", "full", 0, 120, 1.6, { ACC, ACC, DEEP }, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.12,
-				att_offset = { 0, 1.2, 0 },
-				alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
+			em("merge_motes", "SPARKS", "Wisp1", "full", 80, 570, 1.0, SOUL, "outCubic", "linearOut", {
+				count = 5,
+				lifetime = 0.9,
+				speed_range = { 1, 3 },
+				spread = 180,
+				accel = { 0, 2, 0 },
+				att_offset = { 0, 1.4, 0 },
+				rot = { 0, 360 },
 				neon = true,
 			}),
-			-- spiral that winds in and blooms out: the merged die's gravity well
+			em("merge_flare", "FLASH", "SoftGlow", "full", 0, 120, 2.6, { FLASHC, TEAL, DEEP }, "backOut", "decay", {
+				count = 1,
+				lifetime = 0.12,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 400, 4, GLOWC, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.4,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.7 }, { 1, 1 } },
+				neon = true,
+			}),
 		},
 	},
 	summon = {
 		dur_ms = 450,
 		layers = {
-			em("sm_flare", "FLASH", "SoftGlow", "low", 0, 100, 1.8, FLASH, "easeOut", "linearOut", {
+			-- ground arc: one flat broken ring, unequal ends via RingDash
+			em(
+				"summon_ground_arc",
+				"RING",
+				"ArcCircle", -- open arc, not a closed circle
+				"low",
+				0,
+				200,
+				3.5,
+				{ PALE, TEAL, STEEL },
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.25,
+					flat = true,
+					att_offset = { 0, 0.6, 0 },
+					rot = { 20, 22 },
+					rot_speed = { -40, -30 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("summon_ground_sparks", "SPARKS", "Streak", "low", 0, 200, 1.6, SHARD, "linearOut", "linearOut", {
+				count = 7,
+				lifetime = 0.3,
+				speed_range = { 3, 8 },
+				spread = 75,
+				emit_dir = "Top",
+				att_offset = { 0, 0.6, 0 },
+				squash = -0.8,
+				orient = "VelocityParallel",
+				neon = true,
+			}),
+			em("summon_flare", "FLASH", "SoftGlow", "full", 0, 100, 1, { FLASHC, TEAL, DEEP }, "backOut", "decay", {
 				count = 1,
 				lifetime = 0.1,
 				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			disc("sm_ring", "RING", "Ripple", "low", 0, 250, 4.0, { PALE, ACC, DEEP }, "outCubic", {
-				count = 1,
-				lifetime = 0.25,
-				att_offset = { 0, 0.6, 0 },
+			em("summon_wisps", "SMOKE-DUST", "Wisp1", "full", 60, 340, 1.4, SOUL, "outCubic", "linearOut", {
+				count = 3,
+				lifetime = 0.6,
+				speed_range = { 0.6, 1.6 },
+				spread = 80,
+				accel = { 0, 1.5, 0 },
+				att_offset = { 0, 1, 0 },
+				rot = { 0, 360 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
+				neon = true,
 			}),
-			motes("sm_motes", "full", 100, 300, 0.9, { count = 4 }),
 		},
 	},
 }

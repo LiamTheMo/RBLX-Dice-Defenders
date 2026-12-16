@@ -32,6 +32,12 @@ Lib.OpNames = table.freeze({
 	"BossHit",
 	"Sp",
 	"Cleanse",
+	"Regen", -- boss heals Pct max HP per second while its object stands / Seconds last
+	"Ward", -- lane enemies take Mul damage (0 = airborne), optional Rush speed, optional Reflect (damage absorbed silences dice)
+	"Consume", -- the boss eats summoned lane ants and heals per ant
+	"Slow", -- dice attack speed -Mul for Seconds (a gravity field on the board)
+	"Mark", -- dice marked now lose Pips after Delay seconds unless the object that placed the mark is broken
+	"Slash", -- silences every die of one board Row / Col
 })
 Lib.ObjectModes = table.freeze({ "Cancel", "Persist" })
 Lib.ObjectAnchors = table.freeze({ "Route", "Cell", "Socket" })
@@ -135,7 +141,7 @@ A("GateBulwark", "Gate", "Gate Bulwark", {
 A("KnightMuster", "Gate", "Knight Muster", {
 	Hits = "Lane",
 	Color = "#1B1633",
-	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt", "Runner" }, HpMul = 1.5, Gap = 0.5 } },
+	Ops = { { Op = "Summon", Kinds = { "Grunt", "Runner" }, HpMul = 3.0, Gap = 0.5 } },
 })
 A("RiftSlam", "Gate", "Rift Slam", {
 	Hits = "Board",
@@ -190,7 +196,186 @@ A("AxeCleave", "Orc", "Axe Cleave", {
 A("AntSwarm", "Hive", "Ant Swarm", {
 	Hits = "Lane",
 	Color = "#4C6B2E",
-	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner", "Runner", "Runner" }, HpMul = 0.7, Gap = 0.3 } },
+	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner" }, HpMul = 1.4, Gap = 0.3 } },
+})
+
+-- ===== World 1 third boss: Crimson Knight (loyal blood-red swordsman: a blade rush down a row, armoured ranks, a parry stance that answers
+-- every blow with a board stun, a marked vow, a final fury) =====
+A("BladeRush", "Crimson", "Blade Rush", {
+	Hits = "Lane",
+	Color = "#B3122B",
+	Ops = {
+		{ Op = "Dive", Advance = 0.12, MaxRouteFraction = 0.9 },
+		{ Op = "Slash", Line = "Row", Seconds = 4 }, -- every die of one row of the board is struck silent
+	},
+})
+A("ShadowRanks", "Crimson", "Shadow Ranks", {
+	Hits = "Lane",
+	Color = "#3A0E1C",
+	Ops = { { Op = "Summon", Kinds = { "Brute" }, HpMul = 2.0, Gap = 0.5 } }, -- one armoured knight with doubled HP (halved count convention)
+})
+A("ParryStance", "Crimson", "Parry Stance", {
+	Hits = "Boss",
+	Color = "#FFD23A",
+	Ops = {
+		-- while the sword stands the boss takes a quarter damage and every 3% of its life absorbed silences a die (up to 4 times)
+		{
+			Op = "Ward",
+			Self = true,
+			Mul = 0.25,
+			Seconds = 6,
+			Bind = true,
+			Reflect = { Per = 0.03, Dice = 1, Seconds = 4, Max = 4 },
+		},
+	},
+	Object = {
+		Kind = "ParrySword",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 4,
+		Seconds = 6,
+		OnBreak = { { Op = "Stun", Seconds = 2 }, { Op = "Sp", Amount = 15 } },
+	},
+})
+A("VowMark", "Crimson", "Vow Mark", {
+	Hits = "Board",
+	Color = "#8A1C2B",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 1, Delay = 7, Pips = 2, Pick = "Top" } }, -- the strongest die loses 2 pips in 7 s unless the seal is broken
+	Object = {
+		Kind = "OathSeal",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 4,
+		Seconds = 7,
+		OnBreak = { { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("CrimsonFury", "Crimson", "Crimson Fury", {
+	Hits = "Lane",
+	Color = "#FF1F3D",
+	Ops = {
+		{ Op = "Haste", Mul = 1.4, Seconds = 6, Radius = 60 },
+		{ Op = "Shield", ShieldAdd = 0.08, ShieldCap = 0.30 },
+	},
+})
+
+-- ===== World 1 first boss: King Ant (the ant king: wing-beat gales, a hatching brood sac, a regrowth chrysalis, an updraft, devouring its brood, a frenzy) =====
+A("WingGale", "Hive", "Wing Gale", {
+	Hits = "Board",
+	Color = "#8FA8C8",
+	Ops = { { Op = "Swap", Pairs = 2 }, { Op = "Silence", Dice = 2, Seconds = 4, Pick = "Random" } },
+})
+A("BroodSac", "Hive", "Brood Sac", {
+	Hits = "Lane",
+	Color = "#C8B070",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Summon", Kinds = { "Runner" }, HpMul = 2.4, Gap = 0.3 } }, -- one scout now; the sac hatches more unless it is broken
+	Object = {
+		Kind = "EggSac",
+		Mode = "Persist",
+		Anchor = "Route",
+		Hits = 4,
+		Seconds = 9,
+		OnBreak = { { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 15 } },
+		OnExpire = { { Op = "Summon", Kinds = { "Runner", "Runner" }, HpMul = 2.6, Gap = 0.3 } },
+	},
+})
+A("Chrysalis", "Hive", "Chrysalis", {
+	Hits = "Boss",
+	Color = "#C8B8A0",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Regen", Pct = 0.02, Seconds = 10 } }, -- 2% max HP per second while the cocoon stands
+	Object = {
+		Kind = "Chrysalis",
+		Mode = "Persist",
+		Anchor = "Route",
+		Hits = 6,
+		Seconds = 10,
+		OnBreak = { { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 15 } },
+	},
+})
+A("Updraft", "Hive", "Updraft", {
+	Hits = "Lane",
+	Color = "#B8D0E8",
+	Ops = { { Op = "Ward", Mul = 0, Seconds = 2, Radius = 60, Boss = false, Burst = { Mul = 1.5, Seconds = 3 } } }, -- airborne = no damage taken, then a landing sprint
+})
+A("Devour", "Hive", "Devour", {
+	Hits = "Boss",
+	Color = "#6B1E2A",
+	Ops = {
+		{ Op = "Consume", Pct = 0.04, Radius = 60, Max = 6 }, -- eats the summoned ants of its lane, 4% max HP back per ant
+		{ Op = "Shield", ShieldAdd = 0.06, ShieldCap = 0.30 },
+	},
+})
+A("HiveFrenzy", "Hive", "Hive Frenzy", {
+	Hits = "Lane",
+	Color = "#FF3040",
+	Ops = {
+		{ Op = "Dive", Advance = 0.15, MaxRouteFraction = 0.9 },
+		{ Op = "Haste", Mul = 1.4, Seconds = 6, Radius = 60 },
+	},
+})
+
+-- ===== World 1 second boss: Mage Orc (the high-orc shaman: a gravity hymn that slows the dice, raiders, falling meteors, a war chant, a barrier) =====
+A("GravityHymn", "Hex", "Gravity Hymn", {
+	Hits = "Board",
+	Color = "#7A4AD6",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Slow", Dice = 4, Mul = 0.5, Seconds = 8, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "GravityRune",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 3,
+		Seconds = 8,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 } },
+		OnExpire = { { Op = "Haste", Mul = 1.25, Seconds = 3, Radius = 60 } },
+	},
+})
+A("RaiderCall", "Hex", "Raider Call", {
+	Hits = "Lane",
+	Color = "#4B6B3A",
+	Ops = { { Op = "Summon", Kinds = { "Grunt", "Runner" }, HpMul = 2.6, Gap = 0.4 } },
+})
+A("WarChant", "Hex", "War Chant", {
+	Hits = "Lane",
+	Color = "#27D6FF",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Ward", Mul = 0.6, Rush = 1.3, Seconds = 8, Radius = 60, Bind = true } }, -- allies take 40% less and run faster while the totem stands
+	Object = {
+		Kind = "RitualTotem",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 4,
+		Seconds = 8,
+		OnBreak = { { Op = "Stun", Seconds = 2 }, { Op = "Sp", Amount = 15 } },
+	},
+})
+A("HellfireMeteor", "Hex", "Hellfire Meteor", {
+	Hits = "Board",
+	Color = "#FF5A2A",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Mark", Dice = 4, Delay = 2.5, Pips = 1, Pick = "Random" } }, -- 4 cells are marked; their dice lose a pip when the meteor lands
+	Object = {
+		Kind = "MeteorCore",
+		Mode = "Persist",
+		Anchor = "Route",
+		Hits = 5,
+		Seconds = 2.5,
+		OnBreak = { { Op = "BossHit", Pct = 0.04 }, { Op = "Sp", Amount = 20 } }, -- breaking the core cancels the strike
+	},
+})
+A("HexBarrier", "Hex", "Hex Barrier", {
+	Hits = "Boss",
+	Color = "#9B30FF",
+	Ops = { { Op = "Shield", ShieldAdd = 0.14, ShieldCap = 0.30 }, { Op = "ShieldAura", Pct = 0.4, Radius = 14 } },
 })
 
 -- ===== World 2, Moonlit Mountain: Ribbon Queen (silk ribbons), Drum Demon (drum rooms), Silk Matriarch (threads) =====
@@ -257,13 +442,13 @@ A("WebTrap", "Silk", "Web Trap", {
 		Hits = 3,
 		Seconds = 8,
 		OnBreak = { { Op = "Cleanse" }, { Op = "Sp", Amount = 10 } },
-		OnExpire = { { Op = "Summon", Kinds = { "Runner", "Runner" }, HpMul = 0.8, Gap = 0.4 } },
+		OnExpire = { { Op = "Summon", Kinds = { "Runner" }, HpMul = 1.6, Gap = 0.4 } },
 	},
 })
 A("Spiderlings", "Silk", "Spiderlings", {
 	Hits = "Lane",
 	Color = "#8A1C24",
-	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner", "Runner", "Runner" }, HpMul = 0.6, Gap = 0.3 } },
+	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner" }, HpMul = 1.2, Gap = 0.3 } },
 })
 A("CocoonWeave", "Silk", "Cocoon Weave", {
 	Hits = "Boss",
@@ -300,7 +485,7 @@ A("CurseTalisman", "Yokai", "Curse Talisman", {
 A("SpiritCall", "Yokai", "Spirit Call", {
 	Hits = "Lane",
 	Color = "#CFD6E6",
-	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt", "Grunt" }, HpMul = 1.0, Gap = 0.5 } },
+	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt" }, HpMul = 2.0, Gap = 0.5 } },
 })
 A("Stampede", "Yokai", "Stampede", {
 	Hits = "Lane",
@@ -326,7 +511,7 @@ A("AbductionBeam", "Alien", "Abduction Beam", {
 A("DroneDeploy", "Alien", "Drone Deploy", {
 	Hits = "Lane",
 	Color = "#39E0C8",
-	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner", "Runner", "Runner" }, HpMul = 0.7, Gap = 0.3 } },
+	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner" }, HpMul = 1.4, Gap = 0.3 } },
 })
 A("ShieldGrid", "Alien", "Shield Grid", {
 	Hits = "Boss",
@@ -359,7 +544,7 @@ A("SpiralCharge", "Alien", "Spiral Charge", {
 A("EyeBloom", "Mass", "Eye Bloom", {
 	Hits = "Lane",
 	Color = "#E87FA8",
-	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt", "Grunt" }, HpMul = 0.9, Gap = 0.4 } },
+	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt" }, HpMul = 1.8, Gap = 0.4 } },
 })
 A("Engulf", "Mass", "Engulf", {
 	Hits = "Lane",
@@ -491,7 +676,7 @@ A("Bloom", "Forest", "Bloom", {
 A("Saplings", "Forest", "Saplings", {
 	Hits = "Lane",
 	Color = "#4C5E2E",
-	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt", "Grunt", "Grunt", "Grunt" }, HpMul = 0.8, Gap = 0.35 } },
+	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt", "Grunt" }, HpMul = 1.6, Gap = 0.35 } },
 })
 A("BarkArmor", "Forest", "Bark Armor", {
 	Hits = "Boss",

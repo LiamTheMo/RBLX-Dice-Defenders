@@ -42,12 +42,21 @@ Anchors: `Route` (on the lane, 4.5 studs ahead of the boss; players reach it fro
 | CoolingRune | Eruption (W4) | 5 | Cancel, Socket | 20 MP, 3% boss HP | 4 dice lose 1 to 2 pips |
 | Root | Root Bind (W4) | 3 | Persist 9 s, Cell | frees dice, 10 MP | lane heals 5% |
 | FlowerBud | Bloom (W4) | 3 | Cancel, Route | 5% boss HP, 15 MP | lane heals 30% |
+| EggSac | Brood Sac (W1) | 4 | Persist 9 s, Route | 3% boss HP, 15 MP | 2 Runners hatch |
+| Chrysalis | Chrysalis (W1) | 6 | Persist 10 s, Route | stops the boss regeneration, 3% boss HP, 15 MP | the boss heals 2% max HP per second |
+| GravityRune | Gravity Hymn (W1) | 3 | Persist 8 s, Cell | frees 4 slowed dice, 3% boss HP | lane speed x1.25 for 3 s |
+| RitualTotem | War Chant (W1) | 4 | Persist 8 s, Socket | ends the chant, boss stunned 2 s, 15 MP | lane takes 40% less damage and runs x1.3 |
+| MeteorCore | Hellfire Meteor (W1) | 5 | Persist 2.5 s, Route | cancels the strike, 4% boss HP, 20 MP | 4 marked dice lose a pip |
+| ParrySword | Parry Stance (W1) | 4 | Persist 6 s, Socket | ends the stance, boss stunned 2 s, 15 MP | boss takes 25% damage and reflects stuns |
+| OathSeal | Vow Mark (W1) | 4 | Persist 7 s, Cell | clears the mark, 3% boss HP, 10 MP | the top die loses 2 pips |
 
 Counterplay in every case: the telegraph (ring at the boss's feet for the whole windup, the object's counter "Hits n/m") tells the player what to break and how long they have; rewards are small and never decide a run alone; a missed object costs time, not lives.
 
 ## 3. World 1, Rift Dungeon (Solo Leveling homage; looks W1B1 to W1B3)
 
-Look slots are unchanged (variant GoblinKing / CursedKing / CourtJester); names follow ENEMY_ROSTER_V2: **Rift Warden** (kit RiftWarden), **Frost Matriarch** (FrostMatriarch, replaces the Umbral Sovereign slot), **Orc Warlord** (OrcWarlord, replaces Rift Hydra). `Worlds.luau` and `Bosses.Info` still carry the old display names and model keys; renaming is an art/owner step (section 8).
+**Current (2026-12-16):** World 1 runs the **King Ant** (W1B1, ant king, kit HiveSovereign, section 3.5), the **Mage Orc** (W1B2, high-orc shaman, kit HexWarlord, section 3.6) and the **Crimson Knight** (W1B3, section 3.4). Sections 3.1 to 3.3 describe the retired Rift Warden, Frost Matriarch and Orc Warlord kits: they stay defined in `BossKits` (unassigned) so their abilities (PortalSummon, HammerLock, the Frost and Orc sets) stay in the library for the retired-kit specs and for later reuse.
+
+Look slots are unchanged (variant GoblinKing / CursedKing / CourtJester); names follow ENEMY_ROSTER_V2: **Rift Warden** (kit RiftWarden), **Frost Matriarch** (FrostMatriarch, replaces the Umbral Sovereign slot), **Orc Warlord** (OrcWarlord, replaces Rift Hydra; superseded 2026-12-16 by the **Crimson Knight** kit, section 3.4). `Worlds.luau` and `Bosses.Info` still carry the old display names and model keys; renaming is an art/owner step (section 8).
 
 ### 3.1 Rift Warden (double-dungeon gate guardian) - gates, wards, knights
 Kit: first cast 3 s, interval 14 s (11 s in phase 3).
@@ -78,6 +87,58 @@ Kit: 3 s, 12 s (10 s in phase 3).
 | AxeCleave | 2, 3 | 1.0 / 1.8 s | silences the 2 highest-pip dice for 6 s | board |
 | AntSwarm | 3 | 1.0 / 1.8 s | 4 Runners at 70% HP | lane |
 VFX beats: `B.WarBanner.windup` red war cry ring, `.object` banner plants on a paver, `.break` banner tears and the boss staggers, `.cancel` cry dies, `.cast` red wave runs down the lane; `B.AxeCleave.cast` axe arc across the board; `B.AntSwarm.cast` ants pour from under the boss.
+
+### 3.4 Crimson Knight (W1B3, rebuilt 2026-12-16) - a duellist: blade rush, armoured ranks, parry, vow
+Variant CourtJester (`BossKits.Assign[1].CourtJester = "CrimsonKnight"`). Kit: 3 s, 12 s (10 s in phase 3). Ops used: Dive, Slash, Summon, Ward (+ Reflect), Mark, Haste, Shield. Fights as a duel: it strikes lines, answers your damage and singles out your best die.
+
+| Ability | Phase | Telegraph | Does | Hits |
+|---|---|---|---|---|
+| BladeRush | 1 (opener), 2, 3 | 1.0 / 1.8 s | the boss dashes 12% of the route and every die of ONE board row (5 cells) is silenced 4 s | lane, board |
+| ShadowRanks | 1, 2 | 1.0 / 1.8 s | one armoured Brute knight at 200% HP walks out of the boss (a leak costs 2 lives like any Brute) | lane |
+| ParryStance | 2 (opener), 3 | 1.0 / 1.8 s | for 6 s the boss takes 25% damage; every 3% of its life absorbed silences 1 die 4 s (max 4). Object ParrySword (Persist, Socket, 4 hits): breaking it ends the stance, stuns the boss 2 s, 15 MP | boss, board |
+| VowMark | 3 (opener) | 1.2 / 2.0 s | marks the HIGHEST-pip die; in 7 s it loses 2 pips (never removed). Object OathSeal (Persist, Cell, 4 hits): break it to clear the mark, bite 3% boss HP, 10 MP | board |
+| CrimsonFury | 3 | 1.0 / 1.8 s | enrage: lane x1.4 speed for 6 s and boss shield +8% (cap 30%) | lane, boss |
+
+Phases: 1 = BladeRush, ShadowRanks; 2 = ParryStance, BladeRush, ShadowRanks; 3 = VowMark, ParryStance, BladeRush, CrimsonFury. Counterplay: tap-break the sword (a stance you ignore is a damage wall plus stuns), break the seal on your top die, thin the armoured knight. Per-ability VFX data: docs/BOSS_VFX_BRIEF_W1.md.
+
+### 3.5 King Ant (W1B1, rebuilt 2026-12-16) - an attrition swarm: gales, brood sac, regrowth, updraft, devouring
+Variant GoblinKing (`BossKits.Assign[1].GoblinKing = "HiveSovereign"`; World 3 keeps its own kit). Summons follow the halved-count / doubled-HP convention. Kit: 3 s, 12 s (10 s in phase 3). Ops used: Swap, Silence, Summon, Regen, Ward, Consume, Shield, Dive, Haste. The fight is a DPS race against healing, dodging and eaten ants.
+
+| Ability | Phase | Telegraph | Does | Hits |
+|---|---|---|---|---|
+| WingGale | 1 (opener) | 1.0 / 1.8 s | wing-beat gale: 2 pairs of dice swap cells and 2 random dice are silenced 4 s | board |
+| BroodSac | 1, 2, 3 | 1.2 / 2.0 s | one Runner scout (240% HP) now, plus an EggSac (Persist, Route, 4 hits, 9 s): unbroken it hatches 2 Runners at 260% HP; broken = 3% boss HP, 15 MP and no hatch | lane |
+| Chrysalis | 2 (opener), 3 | 1.5 / 2.3 s | regeneration: the boss heals 2% max HP per second for up to 10 s. Object Chrysalis (Persist, Route, 6 hits): breaking it stops the healing, bites 3% boss HP, 15 MP | boss |
+| Updraft | 2, 3 | 1.0 / 1.8 s | every enemy of the lane except the boss is airborne for 2 s (takes no damage) and sprints x1.5 until 3 s after landing | lane |
+| Devour | 3 | 1.0 / 1.8 s | eats up to 6 summoned ants of the lane (no MP / kill credit for you) and heals 4% max HP per ant, +6% shield (cap 30%) | boss, lane |
+| HiveFrenzy | 3 (opener) | 1.0 / 1.8 s | the final rush: the boss lunges 15% of the route ahead and the lane moves x1.4 for 6 s | lane |
+
+Phases: 1 = WingGale, BroodSac; 2 = Chrysalis, Updraft, BroodSac; 3 = HiveFrenzy, BroodSac, Devour, Updraft, Chrysalis. Counterplay: kill summons fast (Devour feeds on them), break the sac before it hatches, burst the boss or break the cocoon so regeneration stops, hold your burst during the updraft. Per-ability VFX data: docs/BOSS_VFX_BRIEF_W1.md.
+
+### 3.6 Mage Orc (W1B2, rebuilt 2026-12-16) - a spellcaster that bends the board: gravity hymn, meteors, war chant
+Variant CursedKing (`BossKits.Assign[1].CursedKing = "HexWarlord"`). Kit: 3 s, 12 s (10 s in phase 3). Ops used: Slow, Mark, Ward, Summon, Shield, ShieldAura, Haste (OnExpire). Never silences by itself: the pressure is slowed dice, falling pips and an armoured lane.
+
+| Ability | Phase | Telegraph | Does | Hits |
+|---|---|---|---|---|
+| GravityHymn | 1 (opener), 3 | 1.2 / 2.0 s | 4 random dice attack 50% slower for 8 s. Object GravityRune (Persist, Cell, 3 hits): breaking it frees them and bites 3% boss HP; unbroken = lane x1.25 speed for 3 s | board |
+| RaiderCall | 1, 2 | 1.0 / 1.8 s | orc raiders: 1 Grunt + 1 Runner at 260% HP walk out of the boss | lane |
+| HellfireMeteor | 2 (opener), 3 | 1.5 / 2.3 s | 4 random cells are marked; after 2.5 s their dice lose 1 pip (never removed). Object MeteorCore (Persist, Route, 5 hits, 2.5 s): breaking it cancels the strike, bites 4% boss HP, 20 MP | board |
+| WarChant | 2, 3 (opener) | 1.5 / 2.3 s | for 8 s the lane (boss included) takes 40% less damage and its allies run x1.3. Object RitualTotem (Persist, Socket, 4 hits): breaking it ends the chant at once, stuns the boss 2 s, 15 MP | lane |
+| HexBarrier | 3 | 1.0 / 1.8 s | barrier: boss shield +14% (cap 30%) and a 40% shield for the lane within 14 studs | boss, lane |
+
+Phases: 1 = GravityHymn, RaiderCall; 2 = HellfireMeteor, WarChant, RaiderCall; 3 = WarChant, HellfireMeteor, HexBarrier, GravityHymn. Counterplay: break the rune / core / totem, kill raiders. Per-ability VFX data: docs/BOSS_VFX_BRIEF_W1.md.
+
+### 3.7 New engine mechanics (2026-12-16, Rules/BossPrims.luau, specs in bossabilitylib.spec.luau)
+| Op | Params | Effect |
+|---|---|---|
+| Regen | Pct (per second), Seconds | `boss.regen`: heals Pct x max HP per second until Seconds or until the cast's Persist object is gone (Duel Seconds x0.7) |
+| Ward | Mul, Seconds, Radius, Self, Boss=false, Bind, Rush, Burst{Mul,Seconds}, Reflect{Per,Dice,Seconds,Max} | `enemy.ward`: damage taken x Mul (0 = airborne) read inside Match.damage; Bind = ends with the object; Rush = speed while it lasts; Burst = sprint ending 3 s after; Reflect = absorbed damage silences dice |
+| Consume | Pct, Radius, Max | the boss eats summoned lane enemies (`consumed`: they die without MP, kills, or on-kill procs) and heals Pct per ant |
+| Slow | Dice, Mul (max 0.75), Seconds, Pick, Seal | `die.bSlow / bSlowUntil`: the die's attack speed is lowered in Match.attack; a sealed slow ends when the object breaks |
+| Mark | Dice, Delay, Pips, Pick | `state.marks`: dice marked now lose Pips (min 1) after Delay; Cleanse (breaking the object) clears them; a dead boss clears them |
+| Slash | Line = "Row" / "Col", Seconds | silences every die of one board row (5) / column (3) within the per-seat cap of 6 |
+
+Armoured summons need no new op: `Summon` with `Kinds = { "Brute" }` (Enemies.Kinds.Brute is armored).
 
 ## 4. World 2, Moonlit Mountain (Demon Slayer homage; looks W2B1 to W2B3)
 Variants AvalancheKing / BlizzardShaman / IceDragon. Names per roster: **Ribbon Queen** (RibbonQueen), **Drum Demon** (DrumDemon), **Silk Matriarch** (SilkMatriarch). Their legacy first-phase abilities keep their hand-made frost VFX until re-done.
@@ -168,11 +229,11 @@ Beats: `B.RootBind.cast` roots burst through 4 cells, `.break` roots wither; `B.
 
 ## 7. Implementation status and what is NOT verified
 
-Built and covered by specs (`tests/luau/bossabilitylib.spec.luau`, plus the existing `bossabilities`, `bosses`, `worlds`, `world2_enemies`): all 45 library abilities (the 6 migrated + 39 new) run on the server; all 12 bosses have a kit; objects spawn, take weapon hits, break, expire and clean up; Duel lanes cast the same sequence.
+Built and covered by specs (`tests/luau/bossabilitylib.spec.luau`, plus the existing `bossabilities`, `bosses`, `worlds`, `world2_enemies`): all 63 library abilities (the 6 migrated + 57 new) run on the server; all 12 bosses have a kit; objects spawn, take weapon hits, break, expire and clean up; Duel lanes cast the same sequence.
 
 - **Client:** placeholder only. New abilities use `BossFx.Generic` (two rings) and `BossObjectFx` (a neon shape plus the shared hit counter); no per-ability art, no board overlay for the Silence beyond the existing padlock flag, `Mk` marker keys are sent but nothing hangs effects on them yet. Not run in Studio (no Studio execution was done).
 - **Missing primitives** (needed by some briefs, not built): a die **blind / accuracy** status, burning a cell **permanently**, pulling a die **off the board** (abduction is a swap here), a **board-wide dome** visual, a Duel **cross-lane** op (deliberately absent: see the budget), a timed **lane-wide slow** on the enemies, and boss **phase-change** presentation (no cutscene beat when a phase starts; the windup record carries `Info.Phase`).
-- **Boss names, models and portraits:** `Bosses.Info` / `Display` still show the old names (Goblin King ...) and `Worlds.luau` names the model templates W1B1 Rift Warden, W1B2 Umbral Sovereign, W1B3 Gate Hydra; the roster V2 bosses (Frost Matriarch, Orc Warlord, W2 to W4 names) need renamed templates and portraits. The ability data does not depend on any of that.
+- **Boss names, models and portraits:** World 1 is done (King Ant, Mage Orc, Crimson Knight: `Bosses.Info`, `Display`, `Worlds.luau`, templates, portraits). `Bosses.Info` is shared with World 3 (variants reused), so the W3 bosses show the same HUD name and portrait as their variant until World 3 gets its own look data; Worlds 2 to 4 still need renamed templates and portraits for the roster V2 names. The ability data does not depend on any of that.
 - **Dive abilities** (Stampede, MoltenStride) move the boss through the server position only; the baked Thread Lunge clip is not played for them.
 
 ## 8. Open design questions

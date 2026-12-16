@@ -1,3 +1,4 @@
+-- @release XM03
 local Server = game:GetService("ServerScriptService").Server
 local Traits = require(Server.Rules.Traits)
 local Match = require(Server.Rules.Match)
@@ -21,7 +22,7 @@ test("a reroll is refused without crystals, for unknown or unowned dice, and cha
 	expect(not ok and code == "NoCrystals", "no crystals")
 	p.TraitCrystals = 5
 	expectEq(select(2, Traits.Reroll(p, "ZZ", Random.new(1))), "UnknownDie", "unknown")
-	expectEq(select(2, Traits.Reroll(p, "M01", Random.new(1))), "NotOwned", "not owned")
+	expectEq(select(2, Traits.Reroll(p, "M04", Random.new(1))), "NotOwned", "not owned")
 	expectEq(p.TraitCrystals, 5, "untouched")
 end)
 
@@ -256,7 +257,7 @@ test("Affliction doubles every damage over time; Twin fires a merge ability twic
 		end
 		return 0
 	end
-	for _, dieId in { "R04", "E01" } do -- poison and burn: every DoT goes through the same multiplier
+	for _, dieId in { "R06", "E04" } do -- poison and burn: every DoT goes through the same multiplier
 		local plain = dotDps(dieId, nil)
 		expect(plain > 0, dieId .. " applies a DoT")
 		expectNear(
@@ -271,17 +272,17 @@ test("Affliction doubles every damage over time; Twin fires a merge ability twic
 			1,
 			Random.new(3),
 			0,
-			{ "M03" },
+			{ "XM03" },
 			nil,
 			nil,
 			nil,
 			nil,
 			nil,
-			if traitId then { M03 = traitId } else nil
+			if traitId then { XM03 = traitId } else nil
 		)
 		state.lastNow = 0
-		Board.Summon(state.board, 1, "M03", 1)
-		Board.Summon(state.board, 2, "M03", 1)
+		Board.Summon(state.board, 1, "XM03", 1)
+		Board.Summon(state.board, 2, "XM03", 1)
 		expect(Match.TryMerge(state, 1, 2), "merged")
 		return state.gavelMerges or 0
 	end

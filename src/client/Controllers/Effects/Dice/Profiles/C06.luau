@@ -128,7 +128,7 @@ end
 
 C06.schema = 2
 C06.id = "C06"
-C06.name = "Tide Form"
+C06.name = "Ripple"
 C06.palette = { hot = PALE, mid = CYAN, cool = UNDER }
 
 -- Slow lifetime: the server's slow duration when the wiring knows it, else the sheet's 1.5 s (kept for DiceWiring ~316).

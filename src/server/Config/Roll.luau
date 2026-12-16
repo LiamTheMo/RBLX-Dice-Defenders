@@ -67,7 +67,7 @@ Roll.Pools = freeze({
 			{ Rarity = "Secret", Bp = 1 },
 		},
 		Pity = { Rarity = "Mythic", Max = 1500 },
-		Featured = { "L01", "M01", "L02" },
+		Featured = { "L07", "M04", "L01" }, -- Sealcube, Twin Void, Carapax (docs/DICE_ROSTER_V3.md D9)
 	}),
 })
 

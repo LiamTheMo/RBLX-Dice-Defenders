@@ -1,4 +1,4 @@
--- New Rare dice (Rules/NewDice/Rares): R06 Hex (stacking damage mark) and R07 Tithe (extra kill MP). Server only.
+-- New Rare dice (Rules/NewDice/Rares): R01 Hex (stacking damage mark) and R02 Tithe (extra kill MP). Server only.
 
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
@@ -68,8 +68,8 @@ local function hit(state, enemy) -- run until one more shot lands; returns its d
 	return before - enemy.hp
 end
 
-test("R06/R07 are released: Types, class view, bag stats", function()
-	for _, id in { "R06", "R07" } do
+test("R01/R02 are released: Types, class view, bag stats", function()
+	for _, id in { "R01", "R02" } do
 		expect(Dice.Types[id] ~= nil and Dice.Pending[id] == nil, id .. " released")
 		expectEq(DiceClasses.View(id, 3).base, 500, id .. " base")
 		expect(#DiceClasses.Stats(id, 3) > 0, id .. " bag stats")
@@ -81,7 +81,7 @@ test(
 	function()
 		local state = newState()
 		openWave(state)
-		place(state, 5, "R06")
+		place(state, 5, "R01")
 		local e = addEnemy(state, "Brute", 1e9, 40)
 		local d1 = hit(state, e)
 		expectEq(lastF(state).Hx, 1, "first hit stacks 1")
@@ -112,7 +112,7 @@ test("a marked enemy takes +8% per stack from any die; a Boss half that; poison-
 	expectEq(hit(s, boss), math.floor(plain * 1.12 + 1e-9), "Boss +12% at 3 stacks")
 	local m = newState()
 	openWave(m)
-	place(m, 5, "R06")
+	place(m, 5, "R01")
 	local dead = addEnemy(m, "Grunt", 1, 40)
 	runFor(m, 0.1)
 	expectEq(dead.hexStacks, nil, "a killing hit leaves no mark")
@@ -121,7 +121,7 @@ end)
 test("Tithe pays 25% extra MP to the killer's owner only when its hit lands the kill", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "R07")
+	place(state, 5, "R02")
 	local mp = state.mp
 	local e = addEnemy(state, "Grunt", 1, 40)
 	runFor(state, 0.2)
@@ -146,7 +146,7 @@ end)
 
 test("Tithe caps the bonus at 25 and a bounty under 4 MP pays nothing", function()
 	local Rares = require(Server.Rules.NewDice).Rares
-	local ab = Dice.Types.R07
+	local ab = Dice.Types.R02
 	local enemy = { lastHit = { ab = ab, seat = 1, cell = 2 } }
 	expectEq((Rares.Kill(nil, enemy, 400)), 25, "capped")
 	expectEq((Rares.Kill(nil, enemy, 10)), 3, "10 -> 3")
@@ -157,7 +157,7 @@ end)
 test("Tithe stamps Tt on the Kill record only when the MP was paid", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "R07")
+	place(state, 5, "R02")
 	state.mp = require(Server.Rules.Economy).MAX - 1 -- any payout overflows
 	local e = addEnemy(state, "Grunt", 1, 40)
 	runFor(state, 0.2)

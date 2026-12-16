@@ -6,8 +6,8 @@ local Board = require(script.Parent.Parent.Board)
 local Economy = require(script.Parent.Parent.Economy)
 
 local Registry = require(script.Parent.TimerRegistry)
--- New Legendary dice rules: L07 Sunder (every 5th hit adds % of current health), L08 Overgrowth (damage grows per cleared
--- wave), L09 Nexus (damage shared along a web of enemies), L10 Prism (re-fires adjacent dice's timers), L11 Vault (MP
+-- New Legendary dice rules: XL07 Sunder (every 5th hit adds % of current health), XL08 Overgrowth (damage grows per cleared
+-- wave), XL09 Nexus (damage shared along a web of enemies), XL10 Prism (re-fires adjacent dice's timers), XL11 Vault (MP
 -- dividend + cheaper Power Ups). Hooks are documented in Rules/NewDice. State lives on the die (die.web, die.nextAt, reset
 -- by a merge), on the enemy or on the seat, so a die sold mid-effect strands nothing.
 -- Per-shot F record fields (client info only):
@@ -21,7 +21,7 @@ local Registry = require(script.Parent.TimerRegistry)
 --   Pq       Prism: server time its re-fire lands (the charge starts now)
 --   Pr       Prism: { t = re-fire time, cells = cells re-fired, lk = { cell, until }? } lk = a neighbour that is locked
 --   Va       Vault: MP paid out at this tick
---   Rf       L01 Chrono: { t, radius, pos (path distance), S = {id, slow, statusMs, ...}, Sl = { {id, slowFraction, statusMs} }, Rw = rewound ids }
+--   Rf       L07 Chrono: { t, radius, pos (path distance), S = {id, slow, statusMs, ...}, Sl = { {id, slowFraction, statusMs} }, Rw = rewound ids }
 
 local Legendaries = {}
 
@@ -69,7 +69,7 @@ end
 
 function Legendaries.Amount(_env, state, die, ab, _target, amount: number, extra)
 	local chunk = extra.Chunk
-	if chunk and die and die.type == "L07" then
+	if chunk and die and die.type == "XL07" then
 		-- Sunder: Epics' pctHit already added the chunk to `amount`; keep it under SUNDER_CAP x the hit that carried it
 		local cap = SUNDER_CAP * (amount - chunk)
 		if chunk > cap then
@@ -192,7 +192,7 @@ end
 
 function Legendaries.OnHit(env, state, die, ab, target, now: number, amount: number, extra)
 	local sunder = ab.pctHit
-	if sunder and die.type == "L07" then -- pctHit is shared with E11 Reaper
+	if sunder and die.type == "XL07" then -- pctHit is shared with E11 Reaper
 		local k = die.hits % sunder.every
 		extra.Sk = if k == 0 then sunder.every else k
 		extra.Se = sunder.every -- client info: the proc period
@@ -242,7 +242,7 @@ local function refire(state, die, relay, now: number)
 end
 
 function Legendaries.Timers(_env, state, die, ab, now: number, _reach)
-	local rift = die.riftFx -- L01: Abilities.Timers fired the rift this step
+	local rift = die.riftFx -- L07: Abilities.Timers fired the rift this step
 	if rift then
 		die.riftFx = nil
 		local cell, index = locate(state, die)
@@ -274,7 +274,7 @@ end
 local function bestVault(seat)
 	local best, bestCell
 	for cell, die in seat.board do
-		if die and die.type == "L11" then
+		if die and die.type == "XL11" then
 			local v = viewOf(seat, die).vault
 			if best == nil or v.interest > best.interest then
 				best, bestCell = v, cell

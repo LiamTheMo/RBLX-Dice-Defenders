@@ -14,7 +14,7 @@ test("every die id has an entry, and no entry is orphaned", function()
 	for id in PipAbilities.Dice do
 		expect(Dice.Types[id] ~= nil, "orphan " .. id)
 	end
-	expectEq(n, 43, "dice count")
+	expectEq(n, 64, "dice count")
 end)
 
 test("base text equals the Config description", function()
@@ -30,11 +30,11 @@ test("rows: four pip tiers at pips 1, 3, 5, 7, then one EVO row per evolution (L
 	expectEq(rows[1].Pips + rows[2].Pips + rows[3].Pips + rows[4].Pips, 16, "pips 1,3,5,7")
 	expect(not rows[1].Locked and rows[1].Text == Dice.Types.L02.description, "base row")
 	expect(rows[5].Pips == 7 and rows[5].Label == "EVO" and not rows[5].Locked, "evo row sits on the pip 7 star")
-	local two = PipAbilities.rows("M01")
+	local two = PipAbilities.rows("M04")
 	expectEq(#two, 6, "second evolution")
 	expectEq(two[5].Label .. "|" .. two[6].Label, "EVO 1|EVO 2", "evo labels")
 	expectEq(#PipAbilities.rows("C06"), 4, "Common: no evo row")
-	expectEq(#PipAbilities.rows("E01"), 4, "Epic: no evo row")
+	expectEq(#PipAbilities.rows("E04"), 4, "Epic: no evo row")
 	expectEq(PipAbilities.rows("ZZZ"), nil, "unknown id")
 end)
 

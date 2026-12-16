@@ -10,11 +10,57 @@ ROOT = r"C:\Users\asus\Projects\Roblox\RBLX-Dice-Defenders\Assets\Models\Enemies
 def clean_scene():
     """Remove studio props (Backdrop, lights, cameras) from the working copy; keep mesh + armature."""
     for o in list(bpy.data.objects):
-        if o.type in ("LIGHT", "CAMERA") or o.name.startswith("Backdrop"):
+        if o.type in ("LIGHT", "CAMERA") or o.name.startswith(("Backdrop", "Sweep", "Cyclorama")):
             bpy.data.objects.remove(o, do_unlink=True)
-    mesh = next(o for o in bpy.data.objects if o.type == "MESH")
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    meshes.sort(key=lambda o: -len(o.data.vertices))
+    mesh = meshes[0]
+    if len(meshes) > 1:
+        merge_extra_meshes(mesh, meshes[1:])
     rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     return mesh, rig
+
+
+def merge_extra_meshes(body, extras):
+    """Join extra meshes (King Ant wings) into the body: the template loader takes ONE MeshPart with one TextureID, so the extra mesh's
+    texture goes into a strip under the body map (body UV v -> 0.2 + 0.8 v, extra v -> 0.2 v; the strip is 512 of 2560 rows) and every
+    face uses the body material. The wing alpha is baked over a dark lilac (TextureID has no alpha): see docs/ENEMY_W1_CHECK.md.
+    Writes <dir of the body image>/<body name>_Atlas.png (the texture to upload)."""
+    import numpy as np
+    opt = os.path.dirname(bpy.data.filepath)
+
+    def load(img):  # the work copy sits in optimized/, the PNGs in its parent: float RGBA rows top-down
+        im = bpy.data.images.load(os.path.join(os.path.dirname(opt), img.name + ".png"), check_existing=False)
+        im.colorspace_settings.name = "Non-Color"  # raw bytes / 255: no sRGB round trip
+        a = np.array(im.pixels[:], dtype=np.float32).reshape(im.size[1], im.size[0], 4)[::-1]
+        return a
+    bimg = next(n.image for m in body.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+    body_uv = body.data.uv_layers[0]
+    for l in body_uv.data:
+        l.uv = (l.uv[0], 0.2 + 0.8 * l.uv[1])
+    for ex in extras:
+        ex_uv = ex.data.uv_layers[0]
+        eimg = next(n.image for m in ex.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE")
+        for l in ex_uv.data:
+            l.uv = (l.uv[0], 0.2 * l.uv[1])
+        ex_uv.name = body_uv.name
+        ex.data.materials.clear()
+        ex.data.materials.append(body.data.materials[0])
+        base, wing = load(bimg), load(eimg)
+        h, w = base.shape[0], base.shape[1]
+        ys = np.minimum((np.arange(h // 4) * wing.shape[0] / (h // 4)).astype(int), wing.shape[0] - 1)  # nearest resize to w x h/4
+        xs = np.minimum((np.arange(w) * wing.shape[1] / w).astype(int), wing.shape[1] - 1)
+        wing = wing[ys][:, xs]
+        flat = wing[..., :3] * wing[..., 3:] + np.array([60, 52, 78], dtype=np.float32) / 255 * (1 - wing[..., 3:])  # bg in raw bytes
+        atlas = np.concatenate([base[..., :3], flat], axis=0)
+        out = bpy.data.images.new("atlas", w, h + h // 4, alpha=False)
+        out.colorspace_settings.name = "Non-Color"
+        out.pixels = np.concatenate([atlas, np.ones(atlas.shape[:2] + (1,), np.float32)], axis=2)[::-1].ravel().tolist()
+        out.filepath_raw = os.path.join(opt, body.name + "_Atlas.png"); out.file_format = "PNG"; out.save()
+        out.colorspace_settings.name = "sRGB"
+        next(n for m in body.data.materials for n in m.node_tree.nodes if n.type == "TEX_IMAGE").image = out  # the working render shows the atlas
+    with bpy.context.temp_override(object=body, active_object=body, selected_editable_objects=[body] + list(extras)):
+        bpy.ops.object.join()
 
 
 def tri_count(ob):

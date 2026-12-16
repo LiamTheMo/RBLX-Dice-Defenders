@@ -491,8 +491,9 @@ local function snapshot(player: Player)
 	end
 	out.Tiers = Match.TiersView(seat)
 	out.Moves = if match.phase == "Playing" then Match.MovesView(match, index) else nil -- tap buttons, pip tier rows, evolution, meters
-	out.ChronoCells = if match.phase == "Playing" then Match.SupportCells(seat, "L01") else nil
+	out.ChronoCells = if match.phase == "Playing" then Match.SupportCells(seat, "L07") else nil
 	out.BossObjects = if match.phase == "Playing" and match.objects and #match.objects > 0 then Match.ObjectsView(match) else nil -- breakable boss objects (client BossObjectFx)
+	out.BossEffects = if match.phase == "Playing" then Match.EffectsView(match) else nil -- marks / regen / wards / slowed dice (client boss VFX)
 	out.Board = boardView(match, seat)
 	out.PartnerBoard = if partner then boardView(match, partner) else nil
 	return out

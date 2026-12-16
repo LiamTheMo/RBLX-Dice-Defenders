@@ -309,20 +309,20 @@ end)
 local META_MASTERY = {
 	Mastery = {
 		{ Id = "C01", Level = 12, Xp = 20, XpGoal = 60, Claimed = { 5 } },
-		{ Id = "M01", Level = 3, Xp = 4, XpGoal = 15, Claimed = {} },
-		{ Id = "E01", Level = 20, Xp = 0, XpGoal = 0, Claimed = { 5, 10, 15, 20 } },
+		{ Id = "M04", Level = 3, Xp = 4, XpGoal = 15, Claimed = {} },
+		{ Id = "E04", Level = 20, Xp = 0, XpGoal = 0, Claimed = { 5, 10, 15, 20 } },
 		{ Id = "C02", Level = 15, Xp = 0, XpGoal = 75, Claimed = { 10 } },
 	},
 }
 
 test("masteryRows: names, die art by the Bag rule, milestones", function()
 	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
-	expectEq(ids(rows), "C01,M01,E01,C02", "meta order")
-	expectEq(rows[1].Name, "Mana Shard", "catalog name")
+	expectEq(ids(rows), "C01,M04,E04,C02", "meta order")
+	expectEq(rows[1].Name, "Manacite", "catalog name")
 	expectEq(rows[1].Level .. ":" .. rows[1].Xp .. "/" .. rows[1].XpGoal, "12:20/60", "level and xp")
 	expectEq(rows[1].Art, Sprites.Dice[Sprites.DieArt.C01], "DieArt die: its icon")
 	expectEq(rows[1].Tint, nil, "icon untinted")
-	expectEq(rows[2].Art, Sprites.Dice[Sprites.DieArt.M01], "DieArt die: its model thumbnail")
+	expectEq(rows[2].Art, Sprites.Dice[Sprites.DieArt.M04], "DieArt die: its model thumbnail")
 	expectEq(rows[2].Tint, nil, "thumbnail untinted")
 	expectEq(#rows[1].Milestones, 4, "Lv 5/10/15/20")
 	expectEq(states(rows[1]), "Done,Claimable,Locked,Locked", "lv 12, 5 claimed")
@@ -339,7 +339,7 @@ end)
 test("masteryRows: missing sides and malformed meta", function()
 	expectEq(#QuestLogic.masteryRows(CATALOG, nil), 0, "no meta")
 	local rows = QuestLogic.masteryRows(nil, { Mastery = { { Id = "C03", Level = 6 } } })
-	expectEq(rows[1].Name, "Gate Maul", "no catalog: Display name")
+	expectEq(rows[1].Name, "Mauler", "no catalog: Display name")
 	expectEq(#rows[1].Milestones, 0, "no catalog: no milestones")
 	expectEq(rows[1].Xp .. "/" .. rows[1].XpGoal, "0/0", "missing xp")
 	expectEq(
@@ -377,9 +377,9 @@ end)
 
 test("sortMastery: default, asc, name, stable", function()
 	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
-	expectEq(ids(QuestLogic.sortMastery(rows, nil)), "E01,C02,C01,M01", "level desc")
-	expectEq(ids(QuestLogic.sortMastery(rows, "LevelAsc")), "M01,C01,C02,E01", "asc")
-	expectEq(QuestLogic.sortMastery(rows, "Name")[1].Name, "Blaze Form", "name")
+	expectEq(ids(QuestLogic.sortMastery(rows, nil)), "E04,C02,C01,M04", "level desc")
+	expectEq(ids(QuestLogic.sortMastery(rows, "LevelAsc")), "M04,C01,C02,E04", "asc")
+	expectEq(QuestLogic.sortMastery(rows, "Name")[1].Name, "Ardent", "name")
 	local ties = { { Id = "a", Level = 3 }, { Id = "b", Level = 3 }, { Id = "c", Level = 3 } }
 	expectEq(ids(QuestLogic.sortMastery(ties, "LevelDesc")), "a,b,c", "stable desc")
 	expectEq(ids(QuestLogic.sortMastery(ties, "LevelAsc")), "a,b,c", "stable asc")

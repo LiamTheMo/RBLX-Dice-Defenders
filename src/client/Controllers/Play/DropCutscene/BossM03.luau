@@ -1,4 +1,4 @@
--- M03 Cursed King drop cutscene, rebuilt from the storyboard M03.png (black -> violet smoke gathers with converging arrows ->
+-- XM03 Cursed King drop cutscene, rebuilt from the storyboard XM03.png (black -> violet smoke gathers with converging arrows ->
 -- the King close up among crystal shards -> he dims to a faint ghost while the die shows as a rim-lit black silhouette with
 -- orbit arrows -> flash + radial rays + crystal burst -> hold with an orbit ribbon and sparse motes).
 -- Same shape as the other Data.Cutscenes entries plus the per-boss director levers: camera, ghostKeys, ghostPeak, dieSil,

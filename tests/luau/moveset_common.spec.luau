@@ -1,4 +1,4 @@
--- Common dice movesets C01-C11 (Shared/Movesets/Common, Shared/PipAbilities/Common): every entry validates, no die is on the placeholder,
+-- Common dice movesets C01-C15 (Shared/Movesets/Common, Shared/PipAbilities/Common): every entry validates, no die is on the placeholder,
 -- every pip row shows numbers within the word limits, pip 7 carries a capstone, and a deterministic smoke run fires every move of every
 -- die at least once (triggers are driven by hand: crits, kills, spawns, summons, a cleared wave, a lane crossing, a tap, a teammate merge).
 
@@ -13,7 +13,7 @@ local PipAbilities = require(Shared.PipAbilities)
 local PipText = require(Shared.PipText)
 local Layout = require(Shared.Layout)
 
-local IDS = { "C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08", "C09", "C10", "C11" }
+local IDS = { "C01", "C02", "C03", "C04", "C05", "C06", "C07", "C14", "C15" }
 local FILLER = { "C01", "C02", "C03", "C04", "C05" }
 local DT = 0.1
 local STILL = 0.001
@@ -296,7 +296,7 @@ test("smoke: a die below its pip runs no move of that tier (pip 2 fires nothing,
 end)
 
 test("smoke: deterministic, two identical runs end with the same counters", function()
-	for _, id in { "C06", "C09", "C11" } do
+	for _, id in { "C06", "C15" } do
 		local function digest()
 			local _, seat = smoke(id)
 			local keys = {}
@@ -312,9 +312,9 @@ end)
 
 -- Specific behaviour -----------------------------------------------------------------------------------------------------------
 
-test("C09 gift: a teammate's merge (Co-op) lifts the teammate's dice for a while", function()
-	local state = newState(deckFor("C09"), true)
-	place(state, 5, "C09", 5, 1)
+test("C15 gift: a teammate's merge (Co-op) lifts the teammate's dice for a while", function()
+	local state = newState(deckFor("C15"), true)
+	place(state, 5, "C15", 5, 1)
 	local mate = Match.Seat(state, 2)
 	place(state, 1, "C01", 1, 2)
 	local gifted = false
@@ -331,8 +331,8 @@ test("C09 gift: a teammate's merge (Co-op) lifts the teammate's dice for a while
 		gifted = gifted or (d and d.emp ~= nil and d.empUntil ~= nil)
 	end
 	expect(gifted, "a teammate die carries the Emp")
-	local solo = newState(deckFor("C09"))
-	place(solo, 5, "C09", 5)
+	local solo = newState(deckFor("C15"))
+	place(solo, 5, "C15", 5)
 	expectEq(Match.Seat(solo, 1).mvStats, nil, "nothing fires on its own board from a teammate event")
 end)
 
@@ -358,34 +358,7 @@ test("C06 capstone: the ribbon reaches twice as many enemies at pip 7 as at pip 
 	expectEq(high, 6, "pip 7: the capstone doubles the count")
 end)
 
-test(
-	"C10: Boss rules hold (no root, no link, no freeze); a Boss spawn is sealed; the Duel lock goes through the budget",
-	function()
-		local state = newState(deckFor("C10"))
-		place(state, 5, "C10", 7)
-		local boss = addEnemy(state, "Boss", HUGE * 4, 30)
-		runFor(state, 25)
-		expect(not boss.rooted and boss.mvLink == nil, "the Boss is never rooted or linked")
-		expect(not boss.stunned, "the Boss is never stunned")
-		local duel = newState(deckFor("C10"), false, true)
-		duel.autoUlt = "Off"
-		place(duel, 5, "C10", 7, 1)
-		place(duel, 5, "C01", 3, 2)
-		place(duel, 6, "C01", 3, 2)
-		addEnemy(duel, "Grunt", HUGE, 30, 1)
-		runFor(duel, 22)
-		expect(fired(Match.Seat(duel, 1), "C10", "circle") >= 1, "the circle fired in a Duel")
-		local locked = 0
-		for _, d in Match.Seat(duel, 2).board do
-			if d and (d.lockedUntil ~= nil or d.lockedBy ~= nil) then
-				locked += 1
-			end
-		end
-		expect(locked <= 1, "at most one die locked (the budget)")
-	end
-)
-
-test("C01 and C11 taps cast, spend their cost and respect the cooldown", function()
+test("C01 tap casts with mana, spends it and waits for mana again", function()
 	local state = newState(deckFor("C01"))
 	state.autoUlt = "Off"
 	place(state, 5, "C01", 7)
@@ -395,12 +368,4 @@ test("C01 and C11 taps cast, spend their cost and respect the cooldown", functio
 	seat.meters = { C01 = { mana = 10 } }
 	expect(Match.TryCast(state, "C01", 1), "cast with mana")
 	expectEq(seat.meters.C01.mana, 0, "mana spent")
-	local s2 = newState(deckFor("C11"))
-	s2.autoUlt = "Off"
-	place(s2, 5, "C11", 7)
-	local grunt = addEnemy(s2, "Grunt", HUGE, 20)
-	local ok = Match.TryCast(s2, "C11", 1)
-	expect(ok, "inferno cast")
-	expect(grunt.dots ~= nil, "the enemy burns")
-	expectEq(select(2, Match.TryCast(s2, "C11", 1)), "Cooldown", "cooldown holds")
 end)

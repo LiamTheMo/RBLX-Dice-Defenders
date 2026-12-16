@@ -2,13 +2,13 @@ local Balance = require(script.Parent.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Parent.Config.Dice)
 local Economy = require(script.Parent.Parent.Economy)
 
--- New Epic dice rules: E11 Reaper (every Nth hit adds a share of the target's current HP), E12 Tether (3 enemies share
--- damage), E13 Mint (pays MP on a timer), E14 Surge (random die gets +attack speed). Hooks are documented in Rules/NewDice.
+-- New Epic dice rules: E11 Reaper (every Nth hit adds a share of the target's current HP), XE12 Tether (3 enemies share
+-- damage), XE13 Mint (pays MP on a timer), XE14 Surge (random die gets +attack speed). Hooks are documented in Rules/NewDice.
 -- Server only. State lives on the die (tether, nextAt, surge*) or on the enemy objects, so selling a die or an enemy's
 -- death leaves nothing behind. Client fields (never read back by the server):
---   Det = {t, radius, pos, ids, burnUntil} marker: E01 detonated (pos = path distance, ids = re-ignited enemies).
---   F record of a shot: Burning + BurnUntil = E01's own hit left the target burning; Ss = tether share fraction (E12); Reap = 1..N (N = the chunk hit), Chunk = extra damage (E11); Sh = {id, amt, id, amt..} shares
---     this hit paid (E12); Tt = {id..} when this attack formed a tether set; MintAt = the Mint's next payout time (E13).
+--   Det = {t, radius, pos, ids, burnUntil} marker: E04 detonated (pos = path distance, ids = re-ignited enemies).
+--   F record of a shot: Burning + BurnUntil = E04's own hit left the target burning; Ss = tether share fraction (XE12); Reap = 1..N (N = the chunk hit), Chunk = extra damage (E11); Sh = {id, amt, id, amt..} shares
+--     this hit paid (XE12); Tt = {id..} when this attack formed a tether set; MintAt = the Mint's next payout time (XE13).
 --   Marker F records (no Id, no Damage, the client skips them): Mint payout { Cell, Seat, Type, Mp, MintAt }; Surge
 --     { Cell = source, Seat, Type, Su = target cell, SuAt = buff end (the buff starts SURGE_DELAY after the record) }.
 -- Merging a die ends its Tether/Surge/Mint state (Board.Merge clears it). Known limit: Tether shares only direct shot hits (OnHit), not splash, chain or DoT damage.
@@ -69,7 +69,7 @@ function Epics.Amount(_env, _state, die, ab, target, amount: number, extra)
 	if ab.mint and die and die.nextAt and die.nextAt.mint and not die.mintHold then
 		extra.MintAt = die.nextAt.mint
 	end
-	if die and die.detonated then -- E01: the first shot after a detonation carries it (once)
+	if die and die.detonated then -- E04: the first shot after a detonation carries it (once)
 		extra.Detonated, extra.BlastRadius, die.detonated = true, die.detonated, nil
 	end
 	return amount
@@ -189,7 +189,7 @@ function Epics.OnAttack(env, state, die, ab, first, _amount, reach, rec)
 end
 
 function Epics.Timers(_env, state, die, ab, now: number)
-	local blast = die.blast -- E01: Abilities.Timers detonated this step
+	local blast = die.blast -- E04: Abilities.Timers detonated this step
 	if blast then
 		die.blast = nil
 		local seat, index, cell = find(state, die)
@@ -197,7 +197,7 @@ function Epics.Timers(_env, state, die, ab, now: number)
 			marker(state, index, cell, die, { Id = 0, Damage = 0, Det = blast })
 		end
 	end
-	local pulled = die.pulled -- E03: Abilities.Timers pulled these enemies this step; one marker names them
+	local pulled = die.pulled -- E07: Abilities.Timers pulled these enemies this step; one marker names them
 	if pulled then
 		die.pulled = nil
 		local seat, index, cell = find(state, die)

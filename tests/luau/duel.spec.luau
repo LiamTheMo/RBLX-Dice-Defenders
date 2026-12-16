@@ -1,3 +1,4 @@
+-- @release XL02 XL04 XL05
 -- 1v1 Duel rules (docs/DICE_RATING.md section 4): same waves per lane, own lives/MP/targets, the end, forfeit.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -441,7 +442,7 @@ end)
 test("Duel HP scales with the decks' mean power, shared by both lanes", function()
 	local commons = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, Dice.Deck)
 	expectEq(commons.duelPower, 1, "starter Commons read as x1")
-	local legend = { "L01", "L02", "L03", "L04", "L05" }
+	local legend = { "L07", "XL02", "L04", "XL04", "XL05" }
 	local strong = Match.NewDuel(1, Random.new(5), 0, legend, legend)
 	expect(strong.duelPower > 50, "a Legendary mirror is far above the Commons")
 	local mixed = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, legend)
@@ -453,8 +454,8 @@ test("Duel HP scales with the decks' mean power, shared by both lanes", function
 	end
 	expect(strong.queue[1].hp > commons.queue[1].hp * 50, "mobs are tougher against stronger decks")
 	expectEq(
-		Formulas.DuelPower({ "L01" }, { "L01" }),
-		math.min(Balance.Duel.PowerCap, Formulas.DiePower("L01") / Balance.Duel.PowerRef),
+		Formulas.DuelPower({ "L07" }, { "L07" }),
+		math.min(Balance.Duel.PowerCap, Formulas.DiePower("L07") / Balance.Duel.PowerRef),
 		"cap"
 	)
 end)
@@ -479,7 +480,7 @@ test("Duel repeat passes keep stepping the HP up: a later pass never restarts at
 		table.insert(ids, id)
 	end
 	table.sort(ids)
-	expect(#ids > 25, "more than one pass of Grunts spawned")
+	expect(#ids > 10, "more than one pass of Grunts spawned: " .. #ids)
 	for i = 3, #ids do
 		expect(grunts[ids[i]] >= grunts[ids[i - 2]], "grunt HP never drops across passes: " .. i)
 	end

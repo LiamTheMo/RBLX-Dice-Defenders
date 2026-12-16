@@ -101,7 +101,7 @@ end
 
 C01.schema = 2
 C01.id = "C01"
-C01.name = "Mana Shard"
+C01.name = "Manacite"
 C01.palette = { hot = HI, mid = MID, cool = BASE }
 C01.beats = {
 	idle = {

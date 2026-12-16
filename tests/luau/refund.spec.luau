@@ -77,13 +77,6 @@ test("Mythic is capped by pity: (1 - (1 - p)^1500) / p rolls, below the uncapped
 	expectEq(Refund.ExpectedRolls(POOL, "Secret"), 10_000, "Secret has no pity")
 end)
 
-test("a boss-only Mythic is priced like a rolled Mythic", function()
-	local boss = idOf("Mythic", true)
-	local rolled = Refund.Compute(profileWith({ [idOf("Mythic")] = { Level = 1, Copies = 0 } }), ON)
-	local r = Refund.Compute(profileWith({ [boss] = { Level = 1, Copies = 0 } }), ON)
-	expectEq(r.Gems, rolled.Gems, "same price")
-end)
-
 test(
 	"levels: the copies a level-up spent are refunded as rolls, its Gold exactly; a starter's first copy is free",
 	function()
@@ -201,7 +194,12 @@ test("OnJoin: a new profile and an already-refunded profile get nothing", functi
 	expect(not Refund.OnJoin(fresh, ProfileSchema.VERSION, ON) and fresh.Gems == 500 and fresh.Gold == 0, "new profile")
 	local done = profileWith({ [idOf("Legendary")] = { Level = 5, Copies = 9 } })
 	done.Refund = { Claimed = true, Gems = 1, Coins = 1, Version = 19, Breakdown = {} }
-	expect(not Refund.OnJoin(done, ProfileSchema.VERSION, ON) and done.Gems == 500 and done.Dice[idOf("Legendary")].Level == 5, "already refunded")
+	expect(
+		not Refund.OnJoin(done, ProfileSchema.VERSION, ON)
+			and done.Gems == 500
+			and done.Dice[idOf("Legendary")].Level == 5,
+		"already refunded"
+	)
 end)
 
 test("OnJoin: flag off (the shipped default) changes nothing and records nothing", function()
@@ -239,7 +237,11 @@ test("masteries: copies spent on masteries are refunded like level-up copies", f
 	local id = idOf("Legendary")
 	local plain = Refund.Compute(profileWith({ [id] = { Level = 1, Copies = 0 } }), ON)
 	local mastered = Refund.Compute(profileWith({ [id] = { Level = 1, Copies = 0, Mas = 2 } }), ON)
-	expectEq(mastered.Breakdown.Legendary.Copies - plain.Breakdown.Legendary.Copies, DieMastery.Spent("Legendary", 2), "copies")
+	expectEq(
+		mastered.Breakdown.Legendary.Copies - plain.Breakdown.Legendary.Copies,
+		DieMastery.Spent("Legendary", 2),
+		"copies"
+	)
 end)
 
 test("schema: a v18 save migrates with no record, a bad record is dropped", function()
@@ -248,4 +250,38 @@ test("schema: a v18 save migrates with no record, a bad record is dropped", func
 	expectEq(old.Refund, nil, "undecided")
 	local junk = ProfileSchema.Migrate({ Version = ProfileSchema.VERSION, Refund = { Claimed = "yes", Gems = 9 } })
 	expectEq(junk.Refund, nil, "malformed dropped")
+end)
+
+test(
+	"legacy ids: the v21 roster is priced by its own rarities, and a die the live roster lacks counts only as legacy",
+	function()
+		local retired = { E13 = { Level = 1, Copies = 3 }, L10 = { Level = 1, Copies = 0 } }
+		local live = Refund.Compute(profileWith(retired), ON)
+		expectEq(live.Gems + live.Coins, 0, "E13 and L10 are not in the live roster")
+		local legacy = Refund.Compute(profileWith(retired), ON, true)
+		expectEq(legacy.Breakdown.Epic.Copies, 1 + 3, "Epic: unlock copy + spare")
+		expectEq(legacy.Breakdown.Legendary.Copies, 1, "Legendary: unlock copy")
+		expectEq(
+			legacy.Gems,
+			math.ceil(4 * Refund.ExpectedRolls(POOL, "Epic") * PRICE)
+				+ math.ceil(1 * Refund.ExpectedRolls(POOL, "Legendary") * PRICE),
+			"gems"
+		)
+	end
+)
+
+test("AddRetired: nothing owed leaves the record alone; a pending record grows and stays pending", function()
+	local record = {
+		Claimed = false,
+		Gems = 10,
+		Coins = 5,
+		Version = 19,
+		Breakdown = { Epic = { Copies = 1, Gems = 10, Coins = 5 } },
+	}
+	expect(Refund.AddRetired(record, {}, ON) == record, "empty")
+	local grown = Refund.AddRetired(record, { E12 = { Level = 1, Copies = 0 } }, ON)
+	expectEq(grown.Claimed, false, "pending")
+	expectEq(grown.Breakdown.Epic.Copies, 2, "rows merge")
+	expect(grown.Gems > 10 and record.Gems == 10, "grown without touching the input")
+	expectEq(grown.Version, 22, "stamped")
 end)

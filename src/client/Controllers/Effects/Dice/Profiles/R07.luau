@@ -1,20 +1,34 @@
 --!strict
--- R07 Tithe (Rare), schema 2, EMITTER-FIRST (W-155/W-193): look only, the server owns every number (the extra kill MP
--- and the paying seat come from the kill record; nothing here gates a reward). Source: _work_vfx\dice\R07\study.json.
--- Zero meshes: the coin is a flat HardGlow oval (squash) in gold fading to deep gold, flashes are SoftGlow, the 8-ray
--- starburst is a tilted Star4 over radial Streak rays, rings are RingThin, glints are Star4. Gold only, no white stops.
--- Rare cap: 4 layers per beat (same-role emitters are one layer), 6 emitters per effect, live <= 60.
+-- TEMPORARY profile for R07 Taiko: a copy of the old R05 profile until this die gets its own VFX pass.
+-- R07 Beacon (Rare), schema 2, EMITTER-FIRST (W-155/W-180): look only, the server owns every number. Source:
+-- _work_vfx\dice\R07\study.json + emitter_build.md. Zero meshes, no clip: the boost orb is a HardGlow head + SoftGlow halo,
+-- strands are Streak lanes, hit/merge/summon rings are RingThin/Ripple, the mast is a rising Spike lance, link bars are
+-- beams, the neighbour halo is a flat HaloRing decal under an upright ring emitter. Gold ramps never contain white.
+-- Rare cap: 4 layers per beat (emitters of one role are one layer), <= 6 emitters, live <= 60. Screen layers are refused for
+-- Rare, so the study's `nudge` is dropped (dicevfxprofiles.spec). Link beats are client-only (DiceWiring.beaconLinks):
+--   ability[1] links_activate (once per neighbour, ctx.cf = neighbour, from/to = the two dice parts)
+--   ability[2] aura_pre (hold on the Beacon while the aura applies)   ability[3] links_sustain (replayed each LINK_REPLAY_MS)
+--   status.start / loop / stop = the halo on a linked neighbour.
 local R07 = {}
 
--- Sheet gold set: coin #FFD700, body #B8860B, accent glints #F7E7A1 (the #FFF6D0 flash is kept at #F7E7A1: no near-white stops).
-local CREAM, PALE, GOLD, DEEP = "#F7E7A1", "#F7E7A1", "#FFD700", "#B8860B"
-local COIN = { GOLD, GOLD, DEEP } -- coin / spill: bright face, deep rim by the end of life
-local HALO = { GOLD, GOLD, DEEP }
-local FLASH = { "#F2B900", "#F2B900", "#F2B900" } -- fix 5: saturated gold (the cream first stop read as a white starburst)
-local GLINT = { GOLD, GOLD, GOLD } -- fix6: no cream stop
-local SOFTGLINT = { PALE, PALE, GOLD }
-local RING = { GOLD, GOLD, GOLD } -- fix6: stays gold, no olive fade
+local PALE, HI, GOLD, AMBER, DEEP = "#FFF1A8", "#FFE066", "#FFC400", "#D17A00", "#8A5100"
+local RAMP = { HI, GOLD, AMBER } -- body: pale gold, gold, amber (no white)
+local GLINT = { PALE, HI, GOLD }
+local DARKER = { GOLD, AMBER, DEEP }
 
+R07.MAX_LINKS = 4 -- orthogonal neighbours
+R07.LINK_BEAM_MS = 1100
+R07.LINK_REPLAY_MS = 1000 -- 100 ms overlap hides the seam between sustain beams
+
+-- How many link sets to draw: only occupied neighbour cells the server aura applies to, never more than 4.
+function R07.linkCount(n: number?): number
+	if type(n) ~= "number" or n < 1 then
+		return 0
+	end
+	return math.min(math.floor(n), R07.MAX_LINKS)
+end
+
+-- One emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, *_keys, orient, neon, ...).
 local function em(
 	id: string,
 	role: string,
@@ -27,7 +41,7 @@ local function em(
 	sizeC: string,
 	alphaC: string,
 	o: { [string]: any }
-)
+): { [string]: any }
 	local l: { [string]: any } = {
 		id = id,
 		role = role,
@@ -47,127 +61,120 @@ local function em(
 	return l
 end
 
--- Darker gold rim behind a coin (same role CORE = one layer): copies the coin, 15% bigger, deep gold.
-local function rim(id: string, coin: { [string]: any })
-	local l: { [string]: any } = table.clone(coin)
-	l.id = id
-	l.tier = "full" -- dropped on Low, keeps the Low coin legible
-	l.colors = { DEEP, DEEP, DEEP }
-	l.alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } }
-	local z = coin.size_studs
-	l.size_studs = { z[1] * 1.3, z[2] * 1.3, z[3] * 1.3 }
-	if coin.size_start then
-		l.size_start = coin.size_start * 1.3
+-- A beam / decal layer (kind other than emitter).
+local function plain(
+	id: string,
+	role: string,
+	kind: string,
+	tier: string,
+	dur: number,
+	size: { number },
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: { [string]: any }?
+): { [string]: any }
+	local l: { [string]: any } = {
+		id = id,
+		role = role,
+		kind = kind,
+		tier = tier,
+		start_ms = 0,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = size,
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
 	end
 	return l
 end
 
--- Hit beat; k grows flash / star / rays / ring with the enemy (normal 1, heavy 1.5, boss 2.2).
-local function hit(sfx: string, durMs: number, k: number, rays: number, glints: number, lifeS: number)
-	local ray = 1.8 * k ^ 0.8 * (k > 2 and 1.1 or 1)
+-- Impact: soft flash, gold core ball, unequal streak burst, camera-facing ring pair. k grows the whole hit.
+local function hit(sfx: string, durMs: number, k: number, sparks: number, speed: number)
+	local ringDur = durMs - 100
 	return {
 		dur_ms = durMs,
 		layers = {
 			em(
 				"hit_flash" .. sfx,
 				"FLASH",
-				"SoftGlow",
+				"R07_Glint2",
 				"low",
 				0,
-				70,
-				1.2 * math.min(k, 1.6) * (k > 2 and 0.8 or 1),
-				FLASH,
+				100,
+				3.2 * k,
+				{ GOLD, GOLD, AMBER }, -- fix6: saturated gold, no cream flash
 				"easeOut",
 				"decay",
 				{
 					count = 1,
-					lifetime = 0.1,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.4, 0.8 }, { 1, 1 } },
+					lifetime = 0.14,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
 					neon = true,
 				}
 			),
-			-- the 8-point read: one big tilted 4-point star under the radial rays
-			em("hit_star" .. sfx, "FLASH", "R07_Glint2", "full", 0, 220, 4.0 * k, FLASH, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.22,
-				att_offset = { 0, 0.9, 0 },
-				rot = { 12, 33 },
-				alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
-				neon = true,
-			}),
 			em(
 				"hit_core" .. sfx,
 				"CORE",
-				"HardGlow",
+				"SoftGlow",
 				"low",
 				0,
-				150,
-				0.6 * k,
-				{ GOLD, GOLD, DEEP },
-				"easeOut",
+				300,
+				3.2 * k, -- fix13f: stay a core
+				{ PALE, AMBER, AMBER }, -- fix8: no pale first stop
+				"outCubic",
 				"linearOut",
 				{
-					count = 1,
-					lifetime = 0.15,
-					att_offset = { 0, 0.9, 0 },
-					size_start = 0.35 * k,
-					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
-					neon = true,
-				}
-			),
-			-- radial rays, unequal lengths and speeds (no equal-armed star)
-			em("hit_rays" .. sfx, "SPARKS", "Streak", "low", 0, 260, ray, { GOLD, GOLD, DEEP }, "snap", "linearOut", {
-				count = rays,
-				lifetime = lifeS,
-				speed_range = { 7 * k ^ 0.5, 14 * k ^ 0.5 },
-				spread = 180,
-				squash = -0.7,
-				orient = "VelocityParallel",
-				att_offset = { 0, 0.9, 0 },
-				size_keys = { { 0, ray }, { 1, 0.35 * ray } },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
-				neon = true,
-			}),
-			em(
-				"hit_glints" .. sfx,
-				"SPARKS",
-				"R07_Glint2",
-				"full",
-				40,
-				220,
-				1.4 * k ^ 0.5,
-				GLINT,
-				"linearOut",
-				"linearOut",
-				{
-					count = glints,
-					lifetime = 0.22,
-					speed_range = { 3, 8 },
+					count = 2,
+					lifetime = 0.24,
 					spread = 180,
-					rot = { 5, 80 },
-					rot_speed = { -200, 200 },
-					att_offset = { 0, 0.9, 0 },
+					speed_range = { 0.3, 1.2 },
+					squash = 0,
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 1 } }, -- fix8: bright expanding core
 					neon = true,
 				}
 			),
-			-- thin ring, camera-facing, starts as the star fades (note 100 ms)
+			em(
+				"hit_sparks" .. sfx,
+				"SPARKS",
+				"Streak",
+				"low",
+				0,
+				250,
+				2.8 * k,
+				{ GOLD, GOLD, AMBER },
+				"linearOut",
+				"linearOut",
+				{
+					count = sparks,
+					lifetime = 0.25,
+					speed_range = { speed * 0.6, speed },
+					spread = 180,
+					squash = 0.35,
+					orient = "VelocityParallel",
+					drag = 4,
+					rot = { 0, 90 },
+					neon = true,
+				}
+			),
 			em(
 				"hit_ring" .. sfx,
 				"RING",
-				"RingThin",
+				"RingThick",
 				"full",
-				80,
-				durMs - 80,
-				3.0 * k ^ 0.75,
-				RING,
+				0,
+				ringDur + 40,
+				5.2 * k,
+				{ GOLD, GOLD, AMBER },
 				"outCubic",
 				"linearOut",
 				{
 					count = 1,
-					lifetime = (durMs - 80) / 1000,
-					att_offset = { 0, 1.2, 0 },
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.25 }, { 1, 1 } },
+					lifetime = 0.2 + 0.05 * (k - 1) * 2, -- r12: no y offset, centred on the burst
+					alpha_keys = { { 0, 0 }, { 0.5, 0.1 }, { 1, 1 } },
 					neon = true,
 				}
 			),
@@ -177,326 +184,443 @@ end
 
 R07.schema = 2
 R07.id = "R07"
-R07.name = "Loot Pouch"
-R07.palette = { hot = CREAM, mid = GOLD, cool = DEEP }
-
--- Server kill record: Tt = extra MP paid, Ts = paying seat. nil = nothing to show (no payout, cheap kill, other seat).
-function R07.payoutAmount(tt: any, ts: any, localSeat: any): number?
-	if type(tt) ~= "number" or tt <= 0 or ts ~= localSeat then
-		return nil
-	end
-	return math.floor(tt)
-end
-
-function R07.shouldPlay(record: { [string]: any }?, localSeat: any): boolean
-	return record ~= nil and R07.payoutAmount(record.Tt, record.Ts, localSeat) ~= nil
-end
-
-function R07.payoutText(tt: number?): string?
-	if type(tt) ~= "number" or tt <= 0 then
-		return nil
-	end
-	return ("+%d MP"):format(math.floor(tt))
-end
-
+R07.name = "Taiko"
+R07.palette = { hot = HI, mid = GOLD, cool = AMBER }
 R07.beats = {
 	idle = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.6, HALO, "linearOut", "snap", {
+			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 3.0, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
 				count = 1,
 				rate = 0.5,
 				lifetime = 2,
-				size_start = 1.6,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.8 }, { 0.5, 0.65 }, { 1, 1 } },
+				size_start = 2,
+				alpha_keys = { { 0, 0.9 }, { 0.4, 0.5 }, { 1, 1 } },
+				neon = false,
+			}),
+			em("idle_halo", "GLOW", "SoftGlow", "full", 0, 2000, 4.6, { HI, GOLD, AMBER }, "easeOut", "snap", {
+				count = 1,
+				rate = 0.5,
+				lifetime = 2,
+				size_start = 3,
+				alpha_keys = { { 0, 1 }, { 0.5, 0.75 }, { 1, 1 } },
 				neon = true,
 			}),
-			-- glints drifting round the die
-			em("idle_motes", "SPARKS", "Star4", "low", 0, 2000, 0.55, SOFTGLINT, "linearOut", "linearOut", {
-				rate = 1.5,
-				lifetime = 2,
-				speed_range = { 0.3, 0.9 },
-				spread = 180,
-				att_offset = { 0, 1, 0 },
-				rot = { 5, 80 },
-				rot_speed = { -40, 40 },
+			em("idle_motes", "SPARKS", "Ember", "low", 0, 2000, 0.5, { HI, GOLD, AMBER }, "linearOut", "linearOut", {
+				rate = 2,
+				lifetime = 1.5,
+				speed_range = { 0.8, 1.8 },
+				spread = 40,
+				emit_dir = "Top",
 				neon = true,
 			}),
 		},
 	},
 	fire = {
-		dur_ms = 100,
+		dur_ms = 120,
 		layers = {
-			-- the coin pops up from the bowl: flat gold oval, flips edge-on and back
-			em("fire_coin", "CORE", "HardGlow", "low", 0, 100, 1.8, COIN, "outCubic", "linearOut", {
+			em("fire_core", "CORE", "SoftGlow", "low", 0, 120, 2.0, { PALE, HI, GOLD }, "easeOut", "decay", {
 				count = 1,
-				lifetime = 0.1,
-				size_start = 1.0,
-				att_offset = { 0, 1.2, 0 },
-				squash_keys = { { 0, 0 }, { 0.5, 0.3 }, { 1, 0 } },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("fire_gather", "SPARKS", "Star4", "low", 0, 100, 0.6, SOFTGLINT, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.1,
-				speed_range = { 5, 9 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
-				rot = { 5, 80 },
+				lifetime = 0.16,
 				neon = true,
 			}),
-			em("fire_glow", "GLOW", "SoftGlow", "full", 0, 100, 3.2, HALO, "easeOut", "linearOut", {
+			em("fire_glow", "GLOW", "SoftGlow", "full", 0, 120, 3.6, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
 				count = 1,
-				lifetime = 0.1,
-				size_start = 1.6,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
+				lifetime = 0.16,
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fire_sparks", "SPARKS", "Streak", "low", 0, 120, 1.4, RAMP, "linearOut", "linearOut", {
+				count = 3,
+				lifetime = 0.18,
+				speed_range = { 4, 8 },
+				emit_dir = "Top",
+				spread = 50,
+				squash = 0.5,
+				orient = "VelocityParallel",
+				rot = { 0, 90 },
 				neon = true,
 			}),
 		},
 	},
 	flight = {
-		-- every emitter rides the shot (locked_to_part); the tail is aimed streaks emitted Back. Live ~27.
-		dur_ms = 300,
+		dur_ms = 400,
 		layers = {
-			-- coin flip: ONE coin for the whole flight, face / three-quarter / edge-on / three-quarter-mirrored flipbook at 16 fps (~4.8 frames = 2.4 half flips in 0.3 s)
+			-- small gold ball CORE (<= 1.44 so Layers.travelScale does not shrink the shot); halo + three Streak strands ride role SPARKS
+			em("fl_core", "CORE", "R05_GoldOrb2", "low", 0, 400, 1.44, { GOLD, GOLD, GOLD }, "easeOut", "linearOut", {
+				count = 1,
+				size_start = 0.4, -- grows launch -> hit (fix8: stronger growth)
+				rate = 15,
+				lifetime = 0.4,
+				locked_to_part = true,
+				squash = 0,
+				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
+				neon = true, -- r12: multiply could not lift the orange sprite to gold; additive does
+			}),
+			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 400, 2.0, { GOLD, GOLD, AMBER }, "snap", "linearOut", {
+				count = 1,
+				rate = 10,
+				lifetime = 0.5,
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.9 }, { 0.5, 0.93 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_trail", "SPARKS", "Streak", "low", 0, 400, 2.6, { GOLD, GOLD, AMBER }, "linearOut", "linearOut", {
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.65 }, { 1, 1 } },
+				count = 1,
+				aim = true,
+				rate = 16,
+				lifetime = 0.7,
+				locked_to_part = true,
+				emit_dir = "Front",
+				speed_range = { 0.2, 0.5 },
+				spread = 6,
+				squash = -0.15, -- fix6: wider comet, not strands
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 2.5 }, -- clear of the head: no forward tip
+				neon = true,
+			}),
 			em(
-				"fl_coin",
-				"CORE",
-				"R07_CoinGrid",
-				"low",
-				0,
-				300,
-				1.44,
-				{ "#FFE866", "#FFE04D", "#FFD700" },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					lifetime = 0.3,
-					locked_to_part = true,
-					flipbook = { layout = "Grid2x2", mode = "Loop", fps = 16 },
-					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
-					neon = true, -- fix8: additive lifts the amber sprite to gold
-				}
-			),
-			em(
-				"fl_trail",
+				"fl_trail2",
 				"SPARKS",
 				"Streak",
-				"low",
+				"full",
 				0,
-				300,
-				2.7,
-				{ "#FFD84A", "#FFD84A", DEEP },
-				"snap",
+				400,
+				1.8,
+				{ AMBER, AMBER, DEEP },
+				"linearOut",
 				"linearOut",
 				{
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.65 }, { 1, 1 } },
 					count = 1,
-					rate = 20,
-					lifetime = 0.5,
+					aim = true,
+					rate = 13,
+					lifetime = 0.7,
 					locked_to_part = true,
 					emit_dir = "Front",
 					speed_range = { 0.2, 0.5 },
-					spread = 4,
-					squash = -0.75,
+					spread = 6,
+					squash = -0.15, -- fix6: wider comet, not strands
 					orient = "VelocityParallel",
-					aim = true,
-					att_offset = { 0, 0, 3.81 }, -- clear of the coin: no forward spike
-					alpha_keys = { { 0, 0.55 }, { 0.5, 0.75 }, { 1, 1 } }, -- r12: dimmer so the coin face reads
+					att_offset = { 0, 0.2, 1.73 },
 					neon = true,
 				}
 			),
 			em(
-				"fl_sparks",
+				"fl_trail3",
 				"SPARKS",
-				"R07_Glint2",
+				"Streak",
 				"full",
 				0,
-				300,
-				0.5,
-				{ GOLD, GOLD, DEEP },
+				400,
+				1.8,
+				{ AMBER, AMBER, DEEP },
 				"linearOut",
 				"linearOut",
 				{
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.65 }, { 1, 1 } },
 					count = 1,
-					rate = 8,
-					lifetime = 0.5,
+					aim = true,
+					rate = 13,
+					lifetime = 0.7,
 					locked_to_part = true,
-					emit_dir = "Back",
-					speed_range = { 1, 3 },
-					spread = 40,
-					rot = { 5, 80 },
-					alpha_keys = { { 0, 0.6 }, { 1, 1 } },
+					emit_dir = "Front",
+					speed_range = { 0.2, 0.5 },
+					spread = 6,
+					squash = -0.15, -- fix6: wider comet, not strands
+					orient = "VelocityParallel",
+					att_offset = { 0, -0.2, 1.73 },
 					neon = true,
 				}
 			),
-			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 0.9, HALO, "snap", "linearOut", {
-				count = 1,
-				rate = 15,
-				lifetime = 0.3,
+			em("fl_sparks", "SPARKS", "Ember", "full", 0, 400, 0.5, GLINT, "linearOut", "linearOut", {
+				rate = 8,
+				lifetime = 0.6,
 				locked_to_part = true,
-				alpha_keys = { { 0, 0.96 }, { 0.5, 0.97 }, { 1, 1 } },
+				emit_dir = "Back",
+				speed_range = { 1, 3 },
+				spread = 40,
 				neon = true,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 300, 1, 4, 2, 0.3),
-		heavy = hit("_heavy", 350, 1.5, 5, 3, 0.35),
-		boss = hit("_boss", 400, 2.2, 6, 4, 0.4),
+		normal = hit("", 300, 1, 2, 14),
+		heavy = hit("_heavy", 350, 1.4, 3, 12),
+		boss = hit("_boss", 400, 1.8, 4, 10),
 	},
 	ability = {
-		-- [1] payout: the paying kill (R07.shouldPlay). Coins spill up from the enemy; the "+N MP" label is a badge
-		-- (R15: does not render) so it is dropped here and left to the HUD flight.
 		{
-			name = "payout",
-			dur_ms = 1050,
+			name = "links_activate", -- once per neighbour: the bar grows in over 400 ms, the neighbour pulses
+			dur_ms = 1100,
 			layers = {
-				em("pay_tele", "GLOW", "RingThin", "low", 0, 60, 1.6, { PALE, PALE, GOLD }, "easeOut", "linearOut", {
+				plain("link_beam", "TRAIL", "beam", "low", 450, { 0.3, 0.3, 0.3 }, { GOLD }, "linearOut", "snap"),
+				em("link_pulse", "GLOW", "SoftGlow", "full", 0, 400, 3.4, { HI, GOLD, AMBER }, "easeOut", "snap", {
 					count = 1,
-					lifetime = 0.06,
-					size_start = 0.8,
-					att_offset = { 0, 1, 0 },
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
+					lifetime = 0.4,
+					alpha_keys = { { 0, 0.55 }, { 0.5, 0.65 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("pay_coins", "CORE", "HardGlow", "low", 60, 390, 1.1, COIN, "snap", "linearOut", {
-					count = 3,
-					lifetime = 0.4,
-					speed_range = { 7, 12 },
-					spread = 75,
-					emit_dir = "Top",
-					accel = { 0, -22, 0 },
-					att_offset = { 0, 1, 0 },
-					squash_keys = { { 0, 0 }, { 0.5, 0.3 }, { 1, 0 } },
-					alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-					neon = false,
-				}),
-				-- the larger bonus coin
-				em("pay_bonus", "CORE", "HardGlow", "full", 60, 390, 1.9, COIN, "snap", "linearOut", {
+				em("link_ring", "RING", "RingThin", "low", 0, 400, 4.4, { HI, GOLD, AMBER }, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.4,
-					speed_range = { 8, 11 },
-					spread = 20,
-					emit_dir = "Top",
-					accel = { 0, -22, 0 },
-					att_offset = { 0, 1, 0 },
-					squash_keys = { { 0, 0 }, { 0.5, 0.3 }, { 1, 0 } },
-					alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
-					neon = false,
-				}),
-				em("pay_glints", "SPARKS", "Star4", "full", 80, 300, 0.9, GLINT, "linearOut", "linearOut", {
-					count = 3,
-					lifetime = 0.4,
-					speed_range = { 3, 8 },
-					spread = 180,
-					rot = { 5, 80 },
-					rot_speed = { -200, 200 },
 					att_offset = { 0, 1, 0 },
 					neon = true,
 				}),
-				em("pay_glow", "GLOW", "SoftGlow", "full", 60, 300, 3.0, HALO, "outCubic", "linearOut", {
+				em("link_motes", "SPARKS", "Ember", "full", 0, 400, 0.6, GLINT, "linearOut", "linearOut", {
+					count = 3,
+					lifetime = 0.6,
+					speed_range = { 1.5, 4 },
+					spread = 60,
+					emit_dir = "Top",
+					neon = true,
+				}),
+			},
+		},
+		{
+			name = "aura_pre", -- hold on the Beacon while the aura applies (the caller cancels the handle)
+			dur_ms = 300,
+			layers = {
+				em("pre", "RING", "RingThick", "low", 0, 300, 3.0, { HI, GOLD, AMBER }, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.3,
-					size_start = 1.4,
-					att_offset = { 0, 1, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
+					orient = "VelocityPerpendicular",
+					upright = true,
+					speed = 0.01,
+					spread = 0,
+					att_offset = { 0, 0.4, 0 },
+					size_keys = { { 0, 2.4 }, { 1, 3.0 } },
 					neon = true,
 				}),
-				{
-					id = "pay_label",
-					role = "BADGE",
-					kind = "text",
-					tier = "full",
-					start_ms = 450,
-					dur_ms = 600,
-					curves = { size = "backOut", alpha = "linearOut" },
-					colors = { CREAM, GOLD },
-					size_studs = { 2.4, 1.0, 2.4 },
-					text = "+25%", -- sheet string, static (server payout value is not wired)
-					count = 0,
-					anchor = "enemy",
-				},
+				em("aura_glow", "GLOW", "SoftGlow", "low", 0, 300, 3.4, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
+					count = 1,
+					rate = 0.5,
+					lifetime = 2,
+					hold = true,
+					size_start = 2,
+					alpha_keys = { { 0, 0.85 }, { 0.4, 0.55 }, { 1, 1 } },
+					neon = true,
+				}),
+				em(
+					"aura_motes",
+					"SPARKS",
+					"Ember",
+					"full",
+					0,
+					300,
+					0.45,
+					{ HI, GOLD, AMBER },
+					"linearOut",
+					"linearOut",
+					{
+						rate = 2,
+						lifetime = 1.5,
+						hold = true,
+						speed_range = { 0.6, 1.4 },
+						spread = 50,
+						emit_dir = "Top",
+						neon = true,
+					}
+				),
+			},
+		},
+		{
+			name = "links_sustain", -- replayed every LINK_REPLAY_MS (100 ms overlap) while the neighbour is linked
+			dur_ms = 1100,
+			layers = {
+				plain("link_beam_sustain", "TRAIL", "beam", "low", 1100, { 0.3, 0.3, 0.3 }, { GOLD }, "snap", "snap"),
+				em("link_flow", "SPARKS", "Ember", "low", 0, 1000, 0.5, GLINT, "linearOut", "linearOut", {
+					rate = 4,
+					lifetime = 1,
+					speed_range = { 0.5, 1.5 },
+					spread = 70,
+					emit_dir = "Top",
+					neon = true,
+				}),
 			},
 		},
 	},
 	status = {
-		-- Draft p10 is the hit tail: three glints falling for 0.4 s, over a small lifted glow (R12).
+		-- Halo on a buffed neighbour: a flat HaloRing decal (3D read) + an upright ring emitter, never a fill over the top.
 		start = {
-			dur_ms = 400,
+			dur_ms = 200,
 			layers = {
-				em("tail_glints", "SPARKS", "Star4", "low", 0, 400, 0.9, GLINT, "linearOut", "linearOut", {
-					count = 2,
-					lifetime = 0.5,
-					speed_range = { 0.5, 2 },
-					spread = 60,
-					emit_dir = "Top",
-					accel = { 0, -9, 0 },
-					att_offset = { 0, 1.2, 0 },
-					rot = { 5, 80 },
-					rot_speed = { -120, 120 },
-					neon = true,
+				plain("halo_start", "DECAL", "decal", "low", 200, { 5.6, 1, 5.6 }, { GOLD }, "outCubic", "snap", {
+					texture = "FxTex_RingThin",
+					anchor = "ground",
 				}),
-				em("status_glow", "GLOW", "SoftGlow", "full", 0, 400, 1.7, HALO, "outCubic", "linearOut", {
+				em(
+					"halo_ring",
+					"RING",
+					"RingThin",
+					"full",
+					0,
+					200,
+					4.0,
+					{ HI, GOLD, AMBER },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.3,
+						orient = "VelocityPerpendicular",
+						upright = true,
+						speed = 0.01,
+						spread = 0,
+						att_offset = { 0, 0.3, 0 },
+						size_keys = { { 0, 1.0 }, { 1, 4.0 } },
+						alpha_keys = { { 0, 0.5 }, { 0.6, 0.55 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("halo_motes", "GLOW", "SoftGlow", "full", 0, 200, 2.6, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
 					count = 1,
-					lifetime = 0.4,
-					size_start = 1.2,
+					lifetime = 0.3,
 					att_offset = { 0, 0.9, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 					neon = true,
 				}),
+			},
+		},
+		loop = {
+			dur_ms = 1000,
+			loop = true,
+			layers = {
+				plain("halo_loop", "DECAL", "decal", "low", 1000, { 5.6, 1, 5.6 }, { GOLD }, "outCubic", "snap", {
+					texture = "FxTex_RingThin",
+					anchor = "ground",
+				}),
+				em("halo_ring_loop", "RING", "RingThin", "low", 0, 1000, 2.4, { HI, GOLD, AMBER }, "easeOut", "snap", {
+					count = 1,
+					rate = 0.5,
+					lifetime = 2,
+					orient = "VelocityPerpendicular",
+					upright = true,
+					speed = 0.01,
+					spread = 0,
+					att_offset = { 0, 0.3, 0 },
+					size_keys = { { 0, 2.0 }, { 0.5, 2.4 }, { 1, 2.0 } },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.45 }, { 1, 0.85 } },
+					neon = true,
+				}),
+				em(
+					"halo_ring_inner",
+					"RING",
+					"RingThin",
+					"full",
+					0,
+					1000,
+					1.8,
+					{ GOLD, AMBER, DEEP },
+					"easeOut",
+					"snap",
+					{
+						count = 1,
+						rate = 0.5,
+						lifetime = 2,
+						orient = "VelocityPerpendicular",
+						upright = true,
+						speed = 0.01,
+						spread = 0,
+						att_offset = { 0, 0.3, 0 },
+						size_keys = { { 0, 1.6 }, { 0.5, 1.8 }, { 1, 1.6 } },
+						alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 0.9 } },
+						neon = true,
+					}
+				),
+				em(
+					"halo_motes_loop",
+					"GLOW",
+					"SoftGlow",
+					"full",
+					0,
+					1000,
+					2.0,
+					{ GOLD, GOLD, AMBER },
+					"easeOut",
+					"snap",
+					{
+						count = 1,
+						rate = 0.5,
+						lifetime = 2,
+						att_offset = { 0, 0.9, 0 },
+						alpha_keys = { { 0, 0.6 }, { 0.5, 0.5 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+			},
+		},
+		stop = {
+			dur_ms = 300,
+			layers = {
+				plain("halo_end", "DECAL", "decal", "low", 300, { 6.4, 1, 6.4 }, { AMBER }, "outCubic", "linearOut", {
+					texture = "FxTex_RingThin",
+					anchor = "ground",
+				}),
+				em(
+					"halo_ring_end",
+					"GLOW",
+					"SoftGlow",
+					"full",
+					0,
+					250,
+					1.5,
+					{ GOLD, GOLD, AMBER },
+					"easeOut",
+					"snap",
+					{
+						count = 1,
+						lifetime = 0.25,
+						att_offset = { 0, 0.9, 0 },
+						alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+						neon = true,
+					}
+				),
 			},
 		},
 	},
 	merge = {
 		dur_ms = 500,
 		layers = {
-			-- flat gold ring on the floor plane
-			em("mg_ring", "RING", "RingThin", "low", 0, 350, 4.0, RING, "outCubic", "linearOut", {
+			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.0, { HI, GOLD, AMBER }, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.35,
-				upright = true,
 				orient = "VelocityPerpendicular",
+				upright = true,
 				speed = 0.01,
 				spread = 0,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
+				att_offset = { 0, 1.4, 0 },
 				neon = true,
 			}),
-			em("mg_stars", "SPARKS", "Star4", "low", 0, 350, 1.2, { CREAM, GOLD, GOLD }, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.45,
-				speed_range = { 5, 10 },
-				spread = 180,
-				att_offset = { 0, 1.2, 0 },
-				rot = { 5, 80 },
-				rot_speed = { -250, 250 },
-				neon = true,
-			}),
-			em("mg_flash", "FLASH", "SoftGlow", "full", 0, 200, 3.2, FLASH, "easeOut", "linearOut", {
+			em("mg_flash", "FLASH", "Star4", "low", 0, 200, 4.2, { PALE, HI, GOLD }, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.2,
-				att_offset = { 0, 1.2, 0 },
-				alpha_keys = { { 0, 0.55 }, { 0.4, 0.65 }, { 1, 1 } },
+				rot = { 10, 35 },
 				neon = true,
 			}),
-			-- motes spiralling in to the die, then gone (study radius 2 -> 0.5)
-			em("mg_motes", "SPARKS", "Star4", "full", 0, 500, 0.8, GLINT, "linearOut", "linearOut", {
-				rate = 8,
-				lifetime = 0.7,
-				speed_range = { 2, 4 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
+			em("mg_stars", "SPARKS", "Sparkle4", "low", 0, 350, 0.9, GLINT, "linearOut", "linearOut", {
+				count = 3,
+				lifetime = 0.45,
+				speed_range = { 3, 6 },
+				spread = 180,
 				rot = { 5, 80 },
-				rot_speed = { 100, 160 },
+				neon = true,
+			}),
+			em("mg_motes", "SPARKS", "Ember", "full", 0, 500, 0.7, { HI, GOLD, AMBER }, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.7,
+				speed_range = { 1.5, 4 },
+				emit_dir = "Top",
+				spread = 50,
+				accel = { 0, 3, 0 },
+				neon = true,
+			}),
+			em("mg_glow", "GLOW", "SoftGlow", "full", 0, 350, 3.6, { GOLD, GOLD, AMBER }, "easeOut", "snap", {
+				count = 1,
+				lifetime = 0.35,
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
@@ -504,56 +628,45 @@ R07.beats = {
 	summon = {
 		dur_ms = 450,
 		layers = {
-			-- the coin drops onto the die top (falls ~4 studs in 0.25 s), flips as it falls
-			em("sm_coin", "CORE", "HardGlow", "low", 0, 250, 1.7, COIN, "snap", "linearOut", {
-				count = 1,
-				lifetime = 0.25,
-				speed_range = { 14, 16 },
-				spread = 0,
-				emit_dir = "Bottom",
-				att_offset = { 0, 5, 0 },
-				squash_keys = { { 0, 0 }, { 0.5, 0.3 }, { 1, 0 } },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = false,
-			}),
-			em("sm_ring", "RING", "RingThin", "low", 200, 250, 3.0, RING, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.25,
-				att_offset = { 0, 1.1, 0 },
-				neon = true,
-			}),
-			em("sm_glints", "SPARKS", "Star4", "full", 230, 220, 0.8, GLINT, "linearOut", "linearOut", {
+			-- the mast: a rising gold lance of light (Spike, aimed up) between two soft pillars
+			em("sm_mast", "CORE", "Spike", "low", 0, 250, 4.0, { HI, GOLD, AMBER }, "easeOut", "linearOut", {
 				count = 2,
 				lifetime = 0.3,
-				speed_range = { 2, 6 },
-				spread = 180,
-				att_offset = { 0, 1, 0 },
+				speed_range = { 4, 8 },
+				spread = 8,
+				emit_dir = "Top",
+				orient = "VelocityParallel",
+				squash = -0.2,
+				neon = true,
+			}),
+			em("sm_ring", "RING", "RingThin", "low", 150, 300, 5.0, { GOLD, AMBER, DEEP }, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				orient = "VelocityPerpendicular",
+				upright = true,
+				speed = 0.01,
+				spread = 0,
+				att_offset = { 0, 0.5, 0 },
+				size_keys = { { 0, 1.2 }, { 1, 5.0 } },
+				neon = true,
+			}),
+			em("sm_glints", "SPARKS", "Sparkle4", "full", 200, 250, 0.8, GLINT, "linearOut", "linearOut", {
+				count = 2,
+				lifetime = 0.35,
+				speed_range = { 1.5, 4 },
+				spread = 120,
+				emit_dir = "Top",
 				rot = { 5, 80 },
 				neon = true,
 			}),
-			em("sm_glow", "GLOW", "SoftGlow", "full", 200, 200, 2.6, HALO, "easeOut", "linearOut", {
+			em("sm_glow", "GLOW", "SoftGlow", "full", 0, 250, 3.2, { HI, GOLD, AMBER }, "easeOut", "snap", {
 				count = 1,
-				lifetime = 0.2,
-				size_start = 1.2,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.8 }, { 1, 1 } },
+				lifetime = 0.3,
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 				neon = true,
 			}),
 		},
 	},
 }
-
--- Each coin gets a deeper gold rim layer right behind it (role CORE, so it shares the coin's layer slot).
-local function addRim(layers: { any }, coinId: string, rimId: string)
-	for i, l in layers do
-		if l.id == coinId then
-			table.insert(layers, i + 1, rim(rimId, l))
-			return
-		end
-	end
-end
-addRim(R07.beats.fire.layers, "fire_coin", "fire_rim")
-addRim(R07.beats.ability[1].layers, "pay_coins", "pay_rim")
-addRim(R07.beats.summon.layers, "sm_coin", "sm_rim")
 
 return R07

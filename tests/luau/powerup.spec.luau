@@ -1,3 +1,4 @@
+-- @release XR05
 -- Pip rate, tier damage, in-match Power Up legality, aura adjacency/cap, Catalog fields, Astral Singularity.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -118,7 +119,7 @@ test("TryPowerUp rejections change nothing; MP never goes negative", function()
 	expectEq(state.mp, PU.Costs[1] - 1, "mp untouched")
 	expectEq(state.tiers.C01, 1, "tier untouched")
 	state.mp = 1e6
-	for _, bad in { "R01", "", "c01", 5, true, {}, 0 / 0 } do
+	for _, bad in { "R05", "", "c01", 5, true, {}, 0 / 0 } do
 		local okB, codeB = Match.TryPowerUp(state, bad)
 		expect(not okB and codeB == "NotInDeck", "NotInDeck " .. tostring(bad))
 	end
@@ -174,12 +175,12 @@ test("Board.Neighbours: orthogonal only, no wrap across rows", function()
 end)
 
 test("aura: formula, adjacency, cap, recomputed (no accumulation)", function()
-	expectNear(Formulas.Aura("R05", 1, 1), 0.06, 1e-9, "beacon base")
-	expectNear(Formulas.Aura("R05", 4, 3), 0.06 + 0.01 * 3 + 0.01 * 2, 1e-9, "beacon pip 4 tier 3")
+	expectNear(Formulas.Aura("XR05", 1, 1), 0.06, 1e-9, "beacon base")
+	expectNear(Formulas.Aura("XR05", 4, 3), 0.06 + 0.01 * 3 + 0.01 * 2, 1e-9, "beacon pip 4 tier 3")
 	expectEq(Formulas.Aura("C01", 7, 5), 0, "no aura, no bonus")
 
-	local state = newState({ "R05", "C01" })
-	place(state, 8, "R05", 1)
+	local state = newState({ "XR05", "C01" })
+	place(state, 8, "XR05", 1)
 	local a = Match.Auras(state)
 	expectNear(a[7], 0.06, 1e-9, "left neighbour")
 	expectNear(a[9], 0.06, 1e-9, "right neighbour")
@@ -189,10 +190,10 @@ test("aura: formula, adjacency, cap, recomputed (no accumulation)", function()
 	expectEq(a[2], nil, "diagonal gets nothing")
 	expectEq(a[4], nil, "two away gets nothing")
 	-- Many sources add, then the total caps at AuraCap.
-	place(state, 6, "R05", 7)
-	place(state, 12, "R05", 7)
-	place(state, 2, "R05", 7)
-	state.tiers.R05 = PU.Max
+	place(state, 6, "XR05", 7)
+	place(state, 12, "XR05", 7)
+	place(state, 2, "XR05", 7)
+	state.tiers.XR05 = PU.Max
 	local b = Match.Auras(state)
 	for cell, v in b do
 		expect(v <= Balance.AuraCap + 1e-12, "cap at cell " .. cell)
@@ -206,9 +207,9 @@ test("aura: formula, adjacency, cap, recomputed (no accumulation)", function()
 end)
 
 test("aura follows the board: removing a source removes its bonus at once", function()
-	local state = newState({ "R05" })
-	place(state, 1, "R05", 1)
-	place(state, 2, "R05", 1)
+	local state = newState({ "XR05" })
+	place(state, 1, "XR05", 1)
+	place(state, 2, "XR05", 1)
 	expectNear(Match.Auras(state)[1], 0.06, 1e-9, "neighbour gives its aura")
 	state.board[2] = false
 	expectEq(Match.Auras(state)[1], nil, "gone with the source")
@@ -227,7 +228,7 @@ test("Catalog dice rows: AttackSpeed (2 dp, 1 pip) for all, Aura (base %) for au
 			expectEq(row.Aura, nil, row.Id .. " no Aura")
 		end
 	end
-	expectEq(byId.R05.Aura, 6, "Beacon 6%")
+	expectEq(byId.XR05.Aura, 6, "Beacon 6%")
 	expectEq(byId.C01.AttackSpeed, 1, "Pebble 1.00 s")
 	expectEq(byId.C02.AttackSpeed, 0.57, "Needle 0.57 s")
 	expectEq(c.PowerUp.Max, PU.Max, "PowerUp.Max")
@@ -249,24 +250,24 @@ test("no die deals a zero-damage hit to any enemy kind", function()
 end)
 
 test("Singularity applies only to the sole Astral on a board", function()
-	local astral = { type = "M01", pip = 3 }
+	local astral = { type = "M04", pip = 3 }
 	expect(not Formulas.HasSingularity({ false, { type = "C01" } }), "zero Astral")
 	expect(Formulas.HasSingularity({ false, astral, { type = "C01" } }), "one Astral at any pip count")
-	expect(not Formulas.HasSingularity({ astral, false, { type = "M01" } }), "two Astrals disable it")
-	expectEq(Formulas.HitDamage("M01", "Grunt"), Dice.Types.M01.base, "unbuffed")
+	expect(not Formulas.HasSingularity({ astral, false, { type = "M04" } }), "two Astrals disable it")
+	expectEq(Formulas.HitDamage("M04", "Grunt"), Dice.Types.M04.base, "unbuffed")
 	expectEq(
-		Formulas.HitDamage("M01", "Grunt", nil, 1, true, false),
-		Dice.Types.M01.base * 10,
+		Formulas.HitDamage("M04", "Grunt", nil, 1, true, false),
+		Dice.Types.M04.base * 10,
 		"exactly ten times base"
 	)
 	expectEq(
-		Formulas.HitDamage("M01", "Grunt", nil, 1, true, true),
-		Dice.Types.M01.base * 20,
+		Formulas.HitDamage("M04", "Grunt", nil, 1, true, true),
+		Dice.Types.M04.base * 20,
 		"crit doubles the buffed hit"
 	)
 	expectEq(
-		Formulas.HitDamage("M01", "Grunt", nil, 2, true, true),
-		math.floor(Dice.Types.M01.base * 20 * 1.1),
+		Formulas.HitDamage("M04", "Grunt", nil, 2, true, true),
+		math.floor(Dice.Types.M04.base * 20 * 1.1),
 		"crit stacks with Power Up"
 	)
 	expectEq(
@@ -286,13 +287,13 @@ test("every die crits on 3 of 100 tickets; a lone Astral on 10", function()
 			return ticket
 		end,
 	}
-	expect(Formulas.SingularityCrit("M01", true, rng), "ticket ten crits a lone Astral")
+	expect(Formulas.SingularityCrit("M04", true, rng), "ticket ten crits a lone Astral")
 	ticket = 11
-	expect(not Formulas.SingularityCrit("M01", true, rng), "ticket eleven misses")
-	expect(not Formulas.SingularityCrit("M01", false, rng), "Astral off Singularity uses the account chance")
+	expect(not Formulas.SingularityCrit("M04", true, rng), "ticket eleven misses")
+	expect(not Formulas.SingularityCrit("M04", false, rng), "Astral off Singularity uses the account chance")
 	ticket = 3
 	expect(Formulas.SingularityCrit("C01", false, rng), "ticket three crits any die")
-	expect(Formulas.SingularityCrit("M01", false, rng), "and an Astral that is not alone")
+	expect(Formulas.SingularityCrit("M04", false, rng), "and an Astral that is not alone")
 	ticket = 4
 	expect(not Formulas.SingularityCrit("C01", true, rng), "ticket four misses")
 	expectEq(draws, 6, "one draw per shot")

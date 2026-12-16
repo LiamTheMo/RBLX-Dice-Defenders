@@ -1,5 +1,5 @@
--- Rare movesets R01-R07 (Shared/Movesets/Rare): data is sound, every pip row has numbers within the word caps, pip 7 has a capstone, each
--- row fires at its pip and not below, a boss is handled, R06 / R07 class scaling, and a deterministic full-match smoke.
+-- Rare movesets R05-R02 (Shared/Movesets/Rare): data is sound, every pip row has numbers within the word caps, pip 7 has a capstone, each
+-- row fires at its pip and not below, a boss is handled, R01 / R02 class scaling, and a deterministic full-match smoke.
 
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
@@ -15,7 +15,7 @@ local PipText = require(Shared.PipText)
 local DT = 0.1
 local STILL = 0.001
 local HUGE = 1e12
-local IDS = { "R01", "R02", "R03", "R04", "R05", "R06", "R07" }
+local IDS = { "R05", "R04", "R06", "R01", "R02" }
 
 local function digits(s: string): boolean
 	return string.find(s, "%d") ~= nil
@@ -165,41 +165,41 @@ test("moves unlock by tier: pip 3 fires only pip 3 rows, pip 5 adds the second t
 	end
 end)
 
-test("bosses: R01 fog never freezes a boss but slows it; R06 judgement takes only a share of a boss's hp", function()
-	local state = Match.New(1, Random.new(11), 0, { "R01", "C01", "C02", "C03", "C04" }, Dice.Deck)
+test("bosses: R05 fog never freezes a boss but slows it; R01 judgement takes only a share of a boss's hp", function()
+	local state = Match.New(1, Random.new(11), 0, { "R05", "C01", "C02", "C03", "C04" }, Dice.Deck)
 	state.infiniteHpMul, state.critChance = 1, 0
 	state.wave, state.waveState, state.queue, state.qi, state.nextSpawnAt =
 		1, "Active", { { kind = "Grunt", hp = 20 } }, 1, math.huge
 	Match.Seat(state, 1).autoUlt = "Off"
-	local die = put(state, 1, "R01", 7)
+	local die = put(state, 1, "R05", 7)
 	die.cd = HUGE
 	local boss, grunt = enemy(state, "Boss", HUGE, 30), enemy(state, "Grunt", HUGE, 25)
 	run(state, 41) -- a cast starts on its cooldown
-	local ok, code = Match.TryCast(state, "R01", 1)
+	local ok, code = Match.TryCast(state, "R05", 1)
 	expect(ok, "fog casts: " .. tostring(code))
 	expect(grunt.frozenUntil ~= nil and grunt.frozenUntil > state.lastNow, "the grunt is frozen")
 	expect(boss.frozenUntil == nil or boss.frozenUntil <= state.lastNow, "the boss is not frozen")
 	expect(boss.slowUntil ~= nil and boss.slowUntil > state.lastNow, "the boss is slowed")
 
-	local s2 = Match.New(1, Random.new(11), 0, { "R06", "C01", "C02", "C03", "C04" }, Dice.Deck)
+	local s2 = Match.New(1, Random.new(11), 0, { "R01", "C01", "C02", "C03", "C04" }, Dice.Deck)
 	s2.infiniteHpMul, s2.critChance = 1, 0
 	s2.wave, s2.waveState, s2.queue, s2.qi, s2.nextSpawnAt = 1, "Active", { { kind = "Grunt", hp = 20 } }, 1, math.huge
 	Match.Seat(s2, 1).autoUlt = "Off"
-	put(s2, 1, "R06", 7).cd = HUGE
+	put(s2, 1, "R01", 7).cd = HUGE
 	local b2, low, high = enemy(s2, "Boss", HUGE, 30), enemy(s2, "Grunt", 100, 25), enemy(s2, "Grunt", HUGE, 20)
 	low.hp = 10 -- under 15% of its max hp
 	run(s2, 31)
-	local ok2, code2 = Match.TryCast(s2, "R06", 1)
+	local ok2, code2 = Match.TryCast(s2, "R01", 1)
 	expect(ok2, "judgement casts: " .. tostring(code2))
 	expect(low.hp <= 0, "the weak grunt is executed")
 	expect(high.hp > 0, "the healthy grunt lives")
 	expect(b2.hp < HUGE and b2.hp > HUGE * 0.9, "the boss loses a small share only: " .. tostring(b2.hp / HUGE))
 end)
 
-test("passives: R07 haggle cheapens Power Ups only from pip 5; R05 glow speeds the row", function()
-	local state = Match.New(1, Random.new(11), 0, { "R07", "R05", "C01", "C02", "C03" }, Dice.Deck)
+test("passives: R02 haggle cheapens Power Ups only from pip 5", function()
+	local state = Match.New(1, Random.new(11), 0, { "R02", "C01", "C02", "C03", "C04" }, Dice.Deck)
 	local seat = Match.Seat(state, 1)
-	local d = put(state, 1, "R07", 3)
+	local d = put(state, 1, "R02", 3)
 	expectEq(Moveset.Discount(seat), 0, "no discount at pip 3")
 	d.pip = 5
 	expect(Moveset.Discount(seat) > 0, "a discount at pip 5")
@@ -208,11 +208,11 @@ test("passives: R07 haggle cheapens Power Ups only from pip 5; R05 glow speeds t
 	expect(Moveset.Discount(seat) >= before, "pip 7 buff scale does not shrink it")
 end)
 
-test("class scaling: R06 and R07 now have entries that equal the base at the start class and grow", function()
-	expect(DiceClasses.View("R07", 3).killMp == Dice.Types.R07.killMp, "R07 start class is the base")
-	expect(DiceClasses.View("R07", 15).killMp > Dice.Types.R07.killMp, "R07 grows with class")
-	expect(DiceClasses.View("R06", 3).mark.maxStacks == Dice.Types.R06.mark.maxStacks, "R06 start class is the base")
-	expect(DiceClasses.View("R06", 15).mark.maxStacks > Dice.Types.R06.mark.maxStacks, "R06 cap grows with class")
+test("class scaling: R01 and R02 now have entries that equal the base at the start class and grow", function()
+	expect(DiceClasses.View("R02", 3).killMp == Dice.Types.R02.killMp, "R02 start class is the base")
+	expect(DiceClasses.View("R02", 15).killMp > Dice.Types.R02.killMp, "R02 grows with class")
+	expect(DiceClasses.View("R01", 3).mark.maxStacks == Dice.Types.R01.mark.maxStacks, "R01 start class is the base")
+	expect(DiceClasses.View("R01", 15).mark.maxStacks > Dice.Types.R01.mark.maxStacks, "R01 cap grows with class")
 end)
 
 local function smoke(deck, seconds)
@@ -251,7 +251,7 @@ local function digest(state)
 end
 
 test("full-match smoke: a deck of every Rare runs deterministically and its rows fire", function()
-	local deck = { "R01", "R02", "R03", "R04", "R05" }
+	local deck = { "R05", "R01", "R04", "R06", "R02" }
 	local a, b = smoke(deck, 200), smoke(deck, 200)
 	expectEq(digest(a), digest(b), "deterministic")
 	expect(a.wave >= 2, "the match advanced: wave " .. a.wave)
@@ -262,6 +262,6 @@ test("full-match smoke: a deck of every Rare runs deterministically and its rows
 		end
 	end
 	expect(fired >= 6, "rows fired: " .. fired)
-	local deck2 = { "R06", "R07", "C01", "C02", "C03" }
-	expectEq(digest(smoke(deck2, 120)), digest(smoke(deck2, 120)), "deterministic with R06 and R07")
+	local deck2 = { "R01", "R02", "C01", "C02", "C03" }
+	expectEq(digest(smoke(deck2, 120)), digest(smoke(deck2, 120)), "deterministic with R01 and R02")
 end)

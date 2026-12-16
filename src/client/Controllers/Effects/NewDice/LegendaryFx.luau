@@ -1,5 +1,5 @@
 --!strict
--- Runtime for the Legendary dice effects L07 Sunder, L08 Overgrowth, L09 Nexus, L10 Prism, L11 Vault: floating accents
+-- Runtime for the Legendary dice effects XL07 Sunder, XL08 Overgrowth, XL09 Nexus, XL10 Prism, XL11 Vault: floating accents
 -- over the die (separate animated parts, not in the model), merge cues, and the trigger / status / passive cues driven by
 -- the server's compact F-record fields (Sk, Chunk, Gw, Nx, Nr; markers Id = 0: Pq, Pr, Va). Data: StylesLegendaries;
 -- pure rules: LegendaryFxLogic (tested). Client-only garnish: nothing here feeds back to damage, MP or rewards.
@@ -320,7 +320,7 @@ local function setVines(a: any, density: number, animateIn: boolean)
 		a.density = density
 		return
 	end
-	local vines = Styles.Accents.L08.vines
+	local vines = Styles.Accents.XL08.vines
 	local n = Logic.vineLeaves(density, isLow())
 	a.density = density
 	a.leaves = a.leaves or {}
@@ -352,12 +352,12 @@ end
 
 local function leafPose(a: any, clock: number)
 	local pulse = a.pulseAt and (clock - a.pulseAt) or nil
-	local settle = Styles.Cues.L08.settle
-	local pulseDur = Styles.Cues.L08.pulse.dur
+	local settle = Styles.Cues.XL08.settle
+	local pulseDur = Styles.Cues.XL08.pulse.dur
 	if pulse and pulse > pulseDur + settle then
 		a.pulseAt, pulse = nil, nil
 	end
-	local vines = Styles.Accents.L08.vines
+	local vines = Styles.Accents.XL08.vines
 	for i, piece in a.leaves do
 		local s = 1
 		if piece.born then
@@ -412,7 +412,7 @@ local function makeAccent(key: string, id: string, cell: number, side: number, a
 	for _, gdef in if wired(id) then {} else def.groups do
 		table.insert(a.groups, buildGroup(gdef, lowTier))
 	end
-	if id == "L08" then
+	if id == "XL08" then
 		a.gw = 1 + math.max(0, (wave or 1) - 1) * Logic.GROWTH_PER_WAVE
 		setVines(a, Logic.vineDensity(Logic.growthFraction(a.gw)), false)
 		a.driftAt = os.clock() + 1
@@ -427,7 +427,7 @@ local function poseGroup(a: any, g: any, clock: number, reduced: boolean, cam: V
 	local anchor = centre(a) + Vector3.new(0, def.height, 0)
 	local scale = 1
 	local spinMul = 1
-	if a.id == "L10" and a.charge then -- charge: accent grows x1.3 and spins up over the 0.4 s
+	if a.id == "XL10" and a.charge then -- charge: accent grows x1.3 and spins up over the 0.4 s
 		local u = math.clamp((nowT() - a.charge.t0) / Logic.PRISM.charge, 0, 1)
 		if u < 1 and nowT() >= a.charge.t0 then
 			scale = 1 + 0.3 * Ease.quadOut(u)
@@ -550,7 +550,7 @@ end
 
 -- One vertical jagged crack line (3 Neon segments) drawn in 0.10 s, held and faded to Ti + 0.50.
 local function crack(e: any, ti: number)
-	local def = Styles.Cues.L07.crack
+	local def = Styles.Cues.XL07.crack
 	local height = math.clamp(e.size * 0.95, 2.4, 6)
 	local segLen = height / def.segments
 	local pieces = {}
@@ -598,7 +598,7 @@ local function chunkGhost(e: any, fraction: number)
 	ghost.BorderSizePixel = 0
 	ghost.ZIndex = 5
 	local start = e.fill.Size.X.Scale
-	ghost.BackgroundColor3 = Styles.Cues.L07.chunkColor
+	ghost.BackgroundColor3 = Styles.Cues.XL07.chunkColor
 	ghost.AnchorPoint = Vector2.zero
 	ghost.Position = UDim2.fromScale(start, 0)
 	ghost.Size = UDim2.fromScale(math.min(fraction, 1 - start), 1)
@@ -621,9 +621,9 @@ local function sunderProc(e: any, record: any, ti: number)
 	if cues == nil then
 		return
 	end
-	local c = Styles.Cues.L07
+	local c = Styles.Cues.XL07
 	local at = impactPoint(e, ti)
-	local own = not wired("L07") -- the new proc draws the gather, crack and debris; the HP-bar ghost stays here
+	local own = not wired("XL07") -- the new proc draws the gather, crack and debris; the HP-bar ghost stays here
 	after(cues.windup, function()
 		if own then
 			play(c.windup, at)
@@ -703,7 +703,7 @@ local function setMembers(w: any, ids: { number }, born: number)
 			end
 		end
 		if not exists and strandCount() < STRAND_MAX then
-			local cue = Styles.Cues.L09.strand
+			local cue = Styles.Cues.XL09.strand
 			local h = Fx.Beam(
 				workspace.Terrain,
 				workspace.Terrain,
@@ -730,7 +730,7 @@ local function setMembers(w: any, ids: { number }, born: number)
 	if not lowTier then -- one node per member (Low tier: none)
 		releaseAll(w.nodes)
 		for _, id in ids do
-			local piece = acquire({ kind = "Ball", size = { 0.3, 0.3, 0.3 }, color = Styles.Cues.L09.strand.node })
+			local piece = acquire({ kind = "Ball", size = { 0.3, 0.3, 0.3 }, color = Styles.Cues.XL09.strand.node })
 			if piece == nil then
 				break
 			end
@@ -776,7 +776,7 @@ local function stepWeb(key: string, w: any, nowTime: number, reduced: boolean)
 			return
 		end
 	end
-	local cue = Styles.Cues.L09.strand
+	local cue = Styles.Cues.XL09.strand
 	local lowTier = isLow()
 	local rippleOn = reduced or not lowTier
 	for i = #w.ripples, 1, -1 do
@@ -823,17 +823,17 @@ local function stepWeb(key: string, w: any, nowTime: number, reduced: boolean)
 end
 
 local function bossBounce(e: any, ti: number)
-	if wired("L09") then
+	if wired("XL09") then
 		return -- DiceWiring plays the bounce at the landing
 	end
 	impactPoint(e, ti) -- remembers where it will be if the enemy is gone by then
 	after(ti, function()
 		local pos = enemyPoint(e, ti)
-		play(Styles.Cues.L09.bounce, pos)
+		play(Styles.Cues.XL09.bounce, pos)
 		local cam = workspace.CurrentCamera
 		local side = if cam then cam.CFrame.RightVector else Vector3.xAxis
 		local h = Fx.Beam(workspace.Terrain, workspace.Terrain, {
-			Color = Styles.Cues.L09.strand.color,
+			Color = Styles.Cues.XL09.strand.color,
 			Width0 = 0.12,
 			Width1 = 0.02,
 			Segments = 4,
@@ -922,7 +922,7 @@ local function showLock(side: number, cell: number, untilT: number, arena: any)
 	if h == nil then
 		return
 	end
-	local cue = Styles.Cues.L10.lock
+	local cue = Styles.Cues.XL10.lock
 	h.shackle.Color, h.body.BackgroundColor3, h.fill.BackgroundColor3 = cue.grey, cue.grey, cue.bar
 	local c = Layout.CellPosition(cell, side, arena)
 	h.part.Position = Vector3.new(c.X, Layout.PadTop + DIE_HALF + 3.2, c.Z)
@@ -951,7 +951,7 @@ local function beamTo(from: Vector3, to: Vector3, startAt: number)
 		if h == nil then
 			return
 		end
-		local spectrum = Styles.Cues.L10.spectrum
+		local spectrum = Styles.Cues.XL10.spectrum
 		h.beam.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, spectrum[1]),
 			ColorSequenceKeypoint.new(0.5, spectrum[2]),
@@ -970,7 +970,7 @@ end
 local function prismCharge(a: any, refireAt: number)
 	local t0 = Logic.prismStart(refireAt)
 	a.charge = { t0 = t0, at = refireAt }
-	local cue = Styles.Cues.L10.charge
+	local cue = Styles.Cues.XL10.charge
 	local c = centre(a) + Vector3.new(0, 2.2, 0)
 	after(t0, function()
 		local part = Fx.Part("Fx_Ring", {
@@ -1001,7 +1001,7 @@ local function prismCharge(a: any, refireAt: number)
 			local e = seen[keyOf(a.side, cell)]
 			return if e then e.T else nil
 		end
-		local targets = Logic.fanTargets(a.cell, COLS, CELLS, typeAt, Styles.Cues.L10.refire)
+		local targets = Logic.fanTargets(a.cell, COLS, CELLS, typeAt, Styles.Cues.XL10.refire)
 		for i, cell in targets do
 			if i > (if isLow() then 2 else 4) then
 				break
@@ -1018,10 +1018,10 @@ local function neighbourFlash(a: any, cell: number, at: number)
 	local top = Vector3.new(c.X, Layout.PadTop + DIE_HALF * 2 + 0.4, c.Z)
 	after(at, function()
 		local late = math.max(0, nowT() - at)
-		ring(ground, 2.6, Logic.PRISM.flash, Styles.Cues.L10.spectrum[3], late)
-		flash(top, "Fx_Star8", 3.2, Logic.PRISM.flash, Styles.Cues.L10.spectrum[2], late)
+		ring(ground, 2.6, Logic.PRISM.flash, Styles.Cues.XL10.spectrum[3], late)
+		flash(top, "Fx_Star8", 3.2, Logic.PRISM.flash, Styles.Cues.XL10.spectrum[2], late)
 		if not isLow() then
-			play(Styles.Cues.L10.flash, top)
+			play(Styles.Cues.XL10.flash, top)
 		end
 	end)
 end
@@ -1029,10 +1029,10 @@ end
 -- Vault ----------------------------------------------------------------------------------------------------------------------------
 
 local function vaultTick(a: any)
-	local cue = Styles.Cues.L11
+	local cue = Styles.Cues.XL11
 	local c = centre(a)
 	local top = c + Vector3.new(0, DIE_HALF + 0.4, 0)
-	if not wired("L11") then -- the new proc draws the payout pop; the coin flight to the meter stays here
+	if not wired("XL11") then -- the new proc draws the payout pop; the coin flight to the meter stays here
 		play(cue.emit, top)
 		ring(Vector3.new(c.X, Layout.PadTop + 0.05, c.Z), 2.2, 0.4, cue.sparkle.colors[2]) -- interest status glow
 	end
@@ -1058,7 +1058,7 @@ end
 
 local function sweepBadge(own: boolean)
 	if own and badge == nil then
-		badge = MpFlight.Badge(Styles.Cues.L11.badge.text, Styles.Cues.L11.badge.color, still)
+		badge = MpFlight.Badge(Styles.Cues.XL11.badge.text, Styles.Cues.XL11.badge.color, still)
 	end
 	if badge then
 		badge.Show(own)
@@ -1090,7 +1090,7 @@ function LegendaryFx.Sync(board: any, side: number, arena: any, wave: number?, o
 					end
 				end)
 			end
-			vault = vault or (entry.T == "L11")
+			vault = vault or (entry.T == "XL11")
 		else
 			removeAccent(key)
 			dropLock(key)
@@ -1102,18 +1102,18 @@ function LegendaryFx.Sync(board: any, side: number, arena: any, wave: number?, o
 		if wave ~= nil and on then
 			if lastWave ~= nil and wave > lastWave then
 				for _, a in accents do
-					if a.id == "L08" then
+					if a.id == "XL08" then
 						a.gw = math.min(1 + Logic.GROWTH_MAX, a.gw + Logic.GROWTH_PER_WAVE)
 						local tagText = Logic.growthTag(a.gw)
 						local c = centre(a)
-						if not wired("L08") then -- the new proc draws the pulse and the "+N%" text
+						if not wired("XL08") then -- the new proc draws the pulse and the "+N%" text
 							ring(
 								Vector3.new(c.X, Layout.PadTop + 0.05, c.Z),
-								Styles.Cues.L08.pulse.radius,
-								Styles.Cues.L08.pulse.dur,
-								Styles.Cues.L08.pulse.ring
+								Styles.Cues.XL08.pulse.radius,
+								Styles.Cues.XL08.pulse.dur,
+								Styles.Cues.XL08.pulse.ring
 							)
-							tag(c + Vector3.new(0, 5.2, 0), tagText, Styles.Cues.L08.tag, 1.2, 0.8)
+							tag(c + Vector3.new(0, 5.2, 0), tagText, Styles.Cues.XL08.tag, 1.2, 0.8)
 						end
 						setVines(a, Logic.vineDensity(Logic.growthFraction(a.gw)), not still())
 						a.pulseAt = if still() then nil else os.clock()
@@ -1137,8 +1137,8 @@ function LegendaryFx.OnRecord(record: any, enemy: any)
 	local a = accents[key]
 	local nowTime = nowT()
 	if record.Id == 0 then -- marker records
-		if id == "L10" then
-			local own = not wired("L10") -- the new charge / fan / proc / lock status draw these
+		if id == "XL10" then
+			local own = not wired("XL10") -- the new charge / fan / proc / lock status draw these
 			if record.Pq and a and own then
 				prismCharge(a, record.Pq)
 			end
@@ -1152,24 +1152,24 @@ function LegendaryFx.OnRecord(record: any, enemy: any)
 					after(pr.t, function()
 						showLock(a.side, lk[1], lk[2], a.arena)
 						local n = Layout.CellPosition(lk[1], a.side, a.arena)
-						play(Styles.Cues.L10.bounce, Vector3.new(n.X, Layout.PadTop + DIE_HALF * 2, n.Z)) -- grey puff where the beam bounced
+						play(Styles.Cues.XL10.bounce, Vector3.new(n.X, Layout.PadTop + DIE_HALF * 2, n.Z)) -- grey puff where the beam bounced
 					end)
 				end
 			end
-		elseif id == "L11" and record.Va and a then
+		elseif id == "XL11" and record.Va and a then
 			vaultTick(a)
 		end
 		return
 	end
 	local ti = Logic.impactTime(nowTime, record.Flight)
-	if id == "L07" then
+	if id == "XL07" then
 		if record.Sk and a then
 			table.insert(a.events, { k = record.Sk, ti = ti })
 		end
 		if record.Sk == Logic.SUNDER.every and enemy then
 			sunderProc(enemy, record, ti)
 		end
-	elseif id == "L08" then
+	elseif id == "XL08" then
 		if record.Gw and a then
 			a.gw = record.Gw
 			local d = Logic.vineDensity(Logic.growthFraction(record.Gw))
@@ -1177,20 +1177,20 @@ function LegendaryFx.OnRecord(record: any, enemy: any)
 				setVines(a, d, false) -- the shot's own number wins; the pulse already showed the climb
 			end
 		end
-	elseif id == "L09" then
+	elseif id == "XL09" then
 		local w = webs[key]
 		if enemy and enemy.kind == "Boss" then
 			bossBounce(enemy, ti)
 		end
 		if record.Nx and #record.Nx >= 2 then
-			if w == nil and a and not wired("L09") then
+			if w == nil and a and not wired("XL09") then
 				w = newWeb(key, a)
 			end
 			if w then
 				setMembers(w, record.Nx, nowTime)
 				w.nodeAt = nowTime
 				if a then
-					play(Styles.Cues.L09.form, centre(a) + Vector3.new(0, 2.2, 0))
+					play(Styles.Cues.XL09.form, centre(a) + Vector3.new(0, 2.2, 0))
 				end
 			end
 		end
@@ -1212,7 +1212,7 @@ local function stepAccents(clock: number, reduced: boolean)
 		return -- Low tier: accents refresh every other frame
 	end
 	for _, a in accents do
-		if a.id == "L07" and not wired("L07") then
+		if a.id == "XL07" and not wired("XL07") then
 			updateCounter(a, nowTime)
 		end
 		if a.charge and nowTime > a.charge.at + 0.1 then
@@ -1223,7 +1223,7 @@ local function stepAccents(clock: number, reduced: boolean)
 		end
 		if a.leaves then
 			leafPose(a, clock)
-			local drift = Styles.Accents.L08.vines.drift
+			local drift = Styles.Accents.XL08.vines.drift
 			if a.driftAt and clock >= a.driftAt then
 				a.driftAt = clock + drift.every
 				if (a.density or 0) > 0.2 and not reduced and not isLow() then

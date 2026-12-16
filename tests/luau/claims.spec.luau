@@ -1,3 +1,4 @@
+-- @release XR02
 -- Claims: one ClaimQuest remote over disjoint id spaces (quests, LOGIN, play
 -- milestones, achievements, die mastery). The login calendar, milestones,
 -- achievements and mastery claims; every rejection leaves the profile deep-equal.
@@ -375,7 +376,7 @@ test("milestones: P10 pays once after BestWave >= 10; every milestone is claimab
 	local gems = p.Gems
 	expect(Claims.Claim(p, "P10", N), "P10 claimed")
 	expectEq(p.Gems, gems + 250, "250 Gems")
-	expectEq(p.Dice.R01 and p.Dice.R01.Level, 1, "the Frost die unlocked")
+	expectEq(p.Dice.R01 and p.Dice.R01.Level, 1, "the Verdict die unlocked")
 	expectEq(p.Milestones.P10, true, "flag written")
 	reject(p, "P10", N, "AlreadyClaimed", "P10 twice")
 	for _, m in Milestones.List do
@@ -436,10 +437,10 @@ test("achievements: each derived condition pays once, cosmetics included", funct
 	p.Xp += 1
 	claim("A4", "A4 at level 5")
 	expectEq(p.Cosmetics.Owned.ThornDice, true, "Thornbark Dice granted")
-	p.Dice.R01 = { Level = 1, Copies = 0 }
-	p.Dice.R02 = { Level = 1, Copies = 0 }
+	p.Dice.R05 = { Level = 1, Copies = 0 }
+	p.Dice.XR02 = { Level = 1, Copies = 0 }
 	reject(p, "A5", N, "NotComplete", "7 dice")
-	p.Dice.E01 = { Level = 1, Copies = 0 }
+	p.Dice.E04 = { Level = 1, Copies = 0 }
 	claim("A5", "A5 at 8 dice")
 	expectEq(p.Cosmetics.Owned.FireflyTrail, true, "Firefly Trail granted")
 
@@ -479,8 +480,8 @@ test("mastery: NotComplete before the level, once per level, owned dice only", f
 	expect(Claims.Claim(p, "C01:10", N), "Lv10")
 	expectEq(p.Items.TabletCommon, 1 + 3, "starter shard + Lv10 Common Shards")
 	expect(Claims.Claim(p, "C01:15", N) and Claims.Claim(p, "C01:20", N), "Lv15 and Lv20")
-	p.Mastery.R01 = { Xp = 950, Claimed = {} } -- a die the profile does not own
-	reject(p, "R01:5", N, "NotComplete", "unowned die")
+	p.Mastery.R05 = { Xp = 950, Claimed = {} } -- a die the profile does not own
+	reject(p, "R05:5", N, "NotComplete", "unowned die")
 	p.Mastery.C02 = { Xp = 950, Claimed = {} }
 	p.Gems = Economy.MAX
 	reject(p, "C02:20", N, "Overflow", "Gems at the cap")

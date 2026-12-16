@@ -1,5 +1,6 @@
--- Informational F-record fields the client waits for (shipped dice whose effects never played): R02 ChainDistances,
--- E01 Detonated/BlastRadius, E02 CopiedCell, E03 PullUntil/PullIds, L02 TransformedCell, C07 Boosted on the 4th hit.
+-- @release XL02 XR02
+-- Informational F-record fields the client waits for (shipped dice whose effects never played): XR02 ChainDistances,
+-- E04 Detonated/BlastRadius, E01 CopiedCell, E07 PullUntil/PullIds, XL02 TransformedCell, C07 Boosted on the 4th hit.
 -- Server only; no gameplay number is touched here (the damage specs in abilities.spec cover those).
 
 local Server = game:GetService("ServerScriptService").Server
@@ -66,10 +67,10 @@ local function records(state, field)
 	return list
 end
 
-test("R02 Arc stamps the path distance of each cascade target, nearest-behind first", function()
+test("XR02 Arc stamps the path distance of each cascade target, nearest-behind first", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "R02")
+	place(state, 5, "XR02")
 	addEnemy(state, "Brute", 1e6, 60)
 	local b = addEnemy(state, "Brute", 1e6, 40)
 	local c = addEnemy(state, "Brute", 1e6, 30)
@@ -88,10 +89,10 @@ test("R02 Arc stamps the path distance of each cascade target, nearest-behind fi
 	expectEq(#records(plain, "ChainDistances"), 0, "dice without a cascade never carry it")
 end)
 
-test("E01 Emberstorm flags exactly the first shot after a detonation that hit a burn", function()
+test("E04 Emberstorm flags exactly the first shot after a detonation that hit a burn", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "E01")
+	place(state, 5, "E04")
 	local e = addEnemy(state, "Brute", 1e9, 60)
 	e.dots = { burn = { dps = 400, endsAt = state.lastNow + 3, burn = true } }
 	state.board[5].nextAt = { detonate = 0 }
@@ -101,18 +102,18 @@ test("E01 Emberstorm flags exactly the first shot after a detonation that hit a 
 	expectEq(flagged[1].BlastRadius, 10, "the real blast radius")
 	local quiet = newState()
 	openWave(quiet)
-	place(quiet, 5, "E01")
+	place(quiet, 5, "E04")
 	addEnemy(quiet, "Brute", 1e9, 60)
 	quiet.board[5].nextAt = { detonate = 0 }
 	runFor(quiet, 1)
 	expectEq(#records(quiet, "Detonated"), 0, "a detonation with no burning enemy is not announced")
 end)
 
-test("E02 Mirror: a marker names the die it copied, only when pips actually changed", function()
+test("E01 Mirror: a marker names the die it copied, only when pips actually changed", function()
 	local state = newState()
-	state.deck = { "E02" }
+	state.deck = { "E01" }
 	state.mp = 1e6
-	place(state, 6, "R04", 5)
+	place(state, 6, "R06", 5)
 	local ok = Match.TrySummon(state)
 	expect(ok, "summoned")
 	local marker = records(state, "CopiedCell")[1]
@@ -120,18 +121,18 @@ test("E02 Mirror: a marker names the die it copied, only when pips actually chan
 	expectEq(marker.Id, 0, "Id = 0 marker")
 	expectEq(marker.Damage, 0, "no damage")
 	expectEq(marker.CopiedCell, 6, "source cell")
-	expectEq(state.board[marker.Cell].type, "E02", "at the Mirror")
+	expectEq(state.board[marker.Cell].type, "E01", "at the Mirror")
 	local flat = newState()
-	flat.deck = { "E02" }
+	flat.deck = { "E01" }
 	flat.mp = 1e6
 	Match.TrySummon(flat)
 	expectEq(#records(flat, "CopiedCell"), 0, "no higher pip: no marker")
 end)
 
-test("E03 Gravity: one marker lists every pulled or slowed enemy with PullUntil", function()
+test("E07 Gravity: one marker lists every pulled or slowed enemy with PullUntil", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "E03")
+	place(state, 5, "E07")
 	local grunt = addEnemy(state, "Grunt", 1e9, 60)
 	local boss = addEnemy(state, "Boss", 1e9, 40)
 	state.board[5].nextAt = { pull = 0 }
@@ -147,10 +148,10 @@ test("E03 Gravity: one marker lists every pulled or slowed enemy with PullUntil"
 	expectEq(#records(state, "PullUntil"), 1, "not again before the next pull")
 end)
 
-test("L02 Forge: a merge next to it emits a marker pointing at the merged die", function()
+test("XL02 Forge: a merge next to it emits a marker pointing at the merged die", function()
 	local state = newState()
 	state.deck = { "C01", "C02", "C03" }
-	place(state, 3, "L02") -- above the landing cell 8
+	place(state, 3, "XL02") -- above the landing cell 8
 	place(state, 7, "C03")
 	place(state, 8, "C03")
 	state.lastNow += 10
@@ -158,7 +159,7 @@ test("L02 Forge: a merge next to it emits a marker pointing at the merged die", 
 	local marker = records(state, "TransformedCell")[1]
 	expect(marker ~= nil, "marker emitted")
 	expectEq(marker.Id, 0, "Id = 0 marker")
-	expectEq(marker.Type, "L02", "from the Forge")
+	expectEq(marker.Type, "XL02", "from the Forge")
 	expectEq(marker.Cell, 3, "forge cell")
 	expectEq(marker.TransformedCell, 8, "merged die cell")
 	local far = newState()
@@ -169,7 +170,7 @@ test("L02 Forge: a merge next to it emits a marker pointing at the merged die", 
 	expectEq(#records(far, "TransformedCell"), 0, "no Forge near: no marker")
 	local left = newState() -- the Forge touches only the cell the dragged die left (7), not where it lands (8)
 	left.deck = { "C01", "C02", "C03" }
-	place(left, 2, "L02")
+	place(left, 2, "XL02")
 	place(left, 7, "C03")
 	place(left, 8, "C03")
 	expect(Match.TryMerge(left, 7, 8), "merged")

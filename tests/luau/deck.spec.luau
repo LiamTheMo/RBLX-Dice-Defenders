@@ -58,13 +58,13 @@ test("Check: UnknownDie before NotOwned, permutation ok", function()
 end)
 
 test("a Rare die equips once owned and is NotOwned (not UnknownDie) otherwise; Mythic is known but unowned", function()
-	local deck = { "C01", "C02", "C03", "C04", "R01" }
-	local profile = { Dice = { C01 = {}, C02 = {}, C03 = {}, C04 = {}, R01 = {} }, Deck = table.clone(GOOD) }
+	local deck = { "C01", "C02", "C03", "C04", "R05" }
+	local profile = { Dice = { C01 = {}, C02 = {}, C03 = {}, C04 = {}, R05 = {} }, Deck = table.clone(GOOD) }
 	expect(Deck.Equip(profile, deck), "owned Rare equips")
-	expectEq(profile.Deck[5], "R01", "deck holds the Rare")
+	expectEq(profile.Deck[5], "R05", "deck holds the Rare")
 	local _, code = Deck.Check(OWNED, deck)
 	expectEq(code, "NotOwned", "unowned Rare")
-	local _, mythic = Deck.Check(OWNED, { "C01", "C02", "C03", "C04", "M01" })
+	local _, mythic = Deck.Check(OWNED, { "C01", "C02", "C03", "C04", "M04" })
 	expectEq(mythic, "NotOwned", "Mythic is known but unowned")
 end)
 

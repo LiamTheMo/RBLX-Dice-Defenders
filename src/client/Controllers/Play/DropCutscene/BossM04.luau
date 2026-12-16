@@ -1,4 +1,4 @@
--- M04 Court Jester drop cutscene, rebuilt from the storyboard M04.png (void -> clouds, swirls and card motes -> the Jester close
+-- XM04 Court Jester drop cutscene, rebuilt from the storyboard XM04.png (void -> clouds, swirls and card motes -> the Jester close
 -- up -> the Jester fades to a faint ghost while the die shows as a rim-lit silhouette -> flash + rays + themed burst -> hold).
 -- Same shape as the other Data.Cutscenes entries plus the per-boss director levers: camera, ghostKeys, ghostPeak, dieSil,
 -- rimLights, columnAlpha (all optional in the director). Look only: nothing here decides a drop. `at` / windows are SHOW seconds
@@ -13,7 +13,7 @@ end
 
 -- Textures. SWITCH ON after upload: arrow = "FxTex_SwirlArrow", crystal = "FxTex_CrystalShard" (both built, not yet in FxTextures).
 local TEX = {
-	arrow = "FxTex_SwirlArrow", -- stand-in for FxTex_SwirlArrow (curved arrow); the sheet shows no L11 gold, only tinted streaks
+	arrow = "FxTex_SwirlArrow", -- stand-in for FxTex_SwirlArrow (curved arrow); the sheet shows no XL11 gold, only tinted streaks
 	crystal = "FxTex_CrystalShard",
 	diamond = "FxTex_M04_SuitDiamond", -- white glow card suits, tinted pink / teal by the layer colour
 	spade = "FxTex_M04_SuitSpade",

@@ -2,7 +2,7 @@
 """Bake <ID>/optimized/<Name>_walk.json (Bone.Transform per frame, written by w1lib.process) into
 src/client/Controllers/BossWalkData/<Name>.luau (BossWalkData format: Stride, Frames, Joints[name] = px py pz qx qy qz qw per frame).
 Stride = role speed (balance units/s) x Cycle seconds (Shared/EnemyAssets) / 1.4994 (Solo factor), see docs/ENEMY_W1_CHECK.md."""
-import json, re, math
+import json, re, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -11,7 +11,7 @@ OUT = ROOT / "src" / "client" / "Controllers" / "BossWalkData"
 SPEED = {"N": 6, "F": 9, "E": 16 / 3, "B": 3}  # Config/Enemies.luau, per role letter of the variant id
 SOLO = 1.4994  # BossWalk.Factor.Solo
 DIRS = {"W1N1": "W1N1_RiftCrawler", "W1N2": "W1N2_GateWraith", "W1N3": "W1N3_StoneImp", "W1F1": "W1F1_RiftHound",
-        "W1F2": "W1F2_ShardBat", "W1E1": "W1E1_RiftOgre", "W1E2": "W1E2_GateKnight", "W1B1": "W1B1_RiftWarden"}
+        "W1F2": "W1F2_ShardBat", "W1E1": "W1E1_RiftOgre", "W1E2": "W1E2_GateKnight", "W1B1": "W1B1_KingAnt", "W1B2": "W1B2_MageOrc", "W1B3": "W1B3_CrimsonKnight"}
 
 
 def num(v: float) -> str:
@@ -21,8 +21,11 @@ def num(v: float) -> str:
 
 def main():
     reg = (ROOT / "src" / "shared" / "EnemyAssets.luau").read_text(encoding="utf-8")
-    for m in re.finditer(r"(\w+) = table\.freeze\(\{ AssetId = \d+, Texture = \d+, Variant = \"(\w+)\", Tris = \d+, Cycle = ([\d.]+) \}\)", reg):
+    pat = r"(\w+) = table\.freeze\(\{\s*AssetId = \d+,\s*Texture = \d+,\s*Variant = \"(\w+)\",\s*Tris = \d+,\s*Cycle = ([\d.]+),?(?:\s*Wings = table\.freeze\(\{[^}]*\}\),?)?\s*\}\)"
+    for m in re.finditer(pat, reg):
         name, var, cycle = m.group(1), m.group(2), float(m.group(3))
+        if sys.argv[1:] and name not in sys.argv[1:]:
+            continue
         src = json.loads((V2 / DIRS[var] / "optimized" / f"{name}_walk.json").read_text(encoding="utf-8"))
         stride = round(SPEED[var[2]] * cycle / SOLO, 3)
         lines = []

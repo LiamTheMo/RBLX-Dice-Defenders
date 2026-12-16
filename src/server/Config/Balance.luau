@@ -42,10 +42,12 @@ Balance.GoldPerGem = 1.5 -- gold per gem of a wave: slightly more than the gems
 local function drop(item, from, startPct, perWavePct, maxPct)
 	return table.freeze({ Item = item, From = from, StartPct = startPct, PerWavePct = perWavePct, MaxPct = maxPct })
 end
--- Boss dice (Config/Dice M03-M05): killing a boss on a cleared wave can drop that boss's Mythic (rolled per seat), from the first boss on, with this
--- chance in percent: StartPct up to wave From, then plus PerWavePct per wave after it, capped at MaxPct. Only released dice drop (Quests.BossDieDrop).
+-- Boss dice (docs/DICE_ROSTER_V3.md S04): the Secret Sanguine drops from World 1's Crimson Knight boss only (its ability variant is "CourtJester";
+-- World 1 normal runs only: Hard worlds and stages roll no boss dice, Match.rollSeatDrop). Killing that boss on a cleared wave can drop its die (rolled per
+-- seat at spawn), from the first boss on, with this chance in percent: StartPct up to wave From, then plus PerWavePct per wave after it, capped at
+-- MaxPct (a secret rate: at most 1%). Only released dice drop (Quests.BossDieDrop). Never in a roll pool or banner (Config/Roll, Rules/Shop).
 Balance.BossDieDrop = table.freeze({ From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1 })
-Balance.BossDice = table.freeze({ CursedKing = "M03", CourtJester = "M04", GoblinKing = "M05" })
+Balance.BossDice = table.freeze({ CourtJester = "S04" }) -- { [bossVariant] = dieId }; every consumer also accepts an empty table
 -- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, shard drop chances) x RewardMul;
 -- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals and IcicleDropPct percent for the Icicle weapon. Closed to players for now:
 -- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*

@@ -1,4 +1,4 @@
--- Die icons (Sprites.Dice) cover all 43 dice with distinct group-image ids: a die can't silently keep a shared or blank old icon.
+-- Die icons (Sprites.Dice) with art have distinct group-image ids: a die can't silently keep a shared or blank old icon. Every die has art; the tinted Roll glyph is only the fallback for a die with no DieArt row.
 local Sprites = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Sprites)
 
 test("every die has its own icon id", function()
@@ -10,5 +10,5 @@ test("every die has its own icon id", function()
 		seen[img] = true
 		n += 1
 	end
-	expectEq(n, 43, "43 dice have art")
+	expectEq(n, 64, "all 64 dice have art")
 end)

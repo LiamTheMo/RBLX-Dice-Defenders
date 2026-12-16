@@ -130,17 +130,23 @@ function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (
 	end
 	local model = t:Clone()
 	local motors = {}
+	local twins = {} -- a second skinned MeshPart (King Ant wings) repeats bone names: driven with the first one of that name
 	local baked = BossWalk.Data[clip]
 	for _, d in model:GetDescendants() do
 		-- a skinned model has Bones: only the ones the walk moves
 		if d:IsA("Motor6D") or (d:IsA("Bone") and baked and baked.Joints[d.Name]) then
-			motors[d.Name] = d
+			if motors[d.Name] then
+				table.insert(twins, d)
+			else
+				motors[d.Name] = d
+			end
 		end
 	end
 	model.Parent = parent
 	return {
 		model = model,
 		motors = motors,
+		twins = twins,
 		clip = CLIPS[clip],
 		stride = if BossWalk.Has(clip) then BossWalk.Stride(clip, arena) else STRIDE[kind], -- baked data: bosses and World 2
 		dir = -Vector3.zAxis,
@@ -172,6 +178,11 @@ function EnemyRig.Step(
 		local pose = poses[name] or CFrame.identity
 		local clip = if override then override.poses[name] else nil
 		motor.Transform = if clip then pose:Lerp(clip, override.weight) else pose
+	end
+	for _, bone in rig.twins do
+		local pose = poses[bone.Name] or CFrame.identity
+		local clip = if override then override.poses[bone.Name] else nil
+		bone.Transform = if clip then pose:Lerp(clip, override.weight) else pose
 	end
 end
 

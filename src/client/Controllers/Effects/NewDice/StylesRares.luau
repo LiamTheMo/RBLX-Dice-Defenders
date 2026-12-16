@@ -1,5 +1,5 @@
 --!strict
--- Effect data for the new Rare dice R06 Hex and R07 Tithe (ND\reports\V2.md). Registered by ONE require line at the end of
+-- Effect data for the new Rare dice R01 Hex and R02 Tithe (ND\reports\V2.md). Registered by ONE require line at the end of
 -- NewDiceStyles.luau: require(script.Parent.NewDice.StylesRares).register(NewDiceStyles). Pure data, no Instances, no uploads.
 --   in flight / on hit : RarityStyles profile (core mesh + Trails + impact layers) + `emitters` (EmitterLayers, impact point)
 --   status / trigger   : RareFx.luau (Hex marks over the enemy from F.Hx, Tithe coins to the MP meter from R.Tt/Ts)
@@ -25,7 +25,7 @@ end
 
 local StylesRares = {}
 
--- R06 Hex: palette #5B2A86 body, #C77DFF accent, #E0AAFF glow ----------------------------------------------------------
+-- R01 Hex: palette #5B2A86 body, #C77DFF accent, #E0AAFF glow ----------------------------------------------------------
 local HEX_BODY, HEX_ACCENT, HEX_GLOW = hex("5B2A86"), hex("C77DFF"), hex("E0AAFF")
 local STAMP, FADE = 0.12, 0.45 -- rune stamp (ease-out) then linear fade
 local STAMP_END = STAMP + FADE
@@ -50,7 +50,7 @@ local function stampLayer(mesh: string, role: string, size: number, color: Color
 	}
 end
 
-local R06 = {
+local R01 = {
 	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.8, 0.9, 0.7), color = HEX_GLOW, spin = 7 },
 	trails = { -- three streak lines behind the bolt; Low tier drops all trails
 		{ c0 = HEX_ACCENT, c1 = HEX_BODY, width = 0.14, length = 1.8, life = 0.25, light = 1, transparency = 0.2 },
@@ -132,10 +132,10 @@ local R06 = {
 	},
 }
 
--- R07 Tithe: palette #B8860B body, #F7E7A1 accent, #FFD700 glow --------------------------------------------------------
+-- R02 Tithe: palette #B8860B body, #F7E7A1 accent, #FFD700 glow --------------------------------------------------------
 local GOLD_BODY, GOLD_ACCENT, GOLD = hex("B8860B"), hex("F7E7A1"), hex("FFD700")
 
-local R07 = {
+local R02 = {
 	-- thin Neon disc (0.7 x 0.12), faces the camera, glints with the core's own pulse
 	core = { mesh = "Forge_GroundGlow", aim = "flat", size = Vector3.new(0.7, 0.12, 0.7), color = GOLD, twinkle = 0.18 },
 	trails = {
@@ -180,7 +180,7 @@ local R07 = {
 
 -- Merge cues (EmitterLayers specs, played at the merged die's top by RareFx.Merge) ----------------------------------------
 StylesRares.Merge = {
-	R06 = { -- rune flash: flare burst + a ring that opens on the ground
+	R01 = { -- rune flash: flare burst + a ring that opens on the ground
 		{
 			texture = "sparkles",
 			burst = 10,
@@ -215,7 +215,7 @@ StylesRares.Merge = {
 			flash = true,
 		},
 	},
-	R07 = { -- coin shower: gold squares up and down, a ring on the ground, glints (<= 30 + 11 + 1 live)
+	R02 = { -- coin shower: gold squares up and down, a ring on the ground, glints (<= 30 + 11 + 1 live)
 		{
 			texture = "square",
 			burst = 30,
@@ -263,7 +263,7 @@ StylesRares.Merge = {
 -- Registration (called once by NewDiceStyles) --------------------------------------------------------------------------
 -- reg = NewDiceStyles: reg.profiles[id] = RarityStyles profile, reg.Registry[id](style, curve) = style table.
 -- Specs are checked here too (NewDiceStyles.merge validates `emitters` later; Merge specs only here).
-StylesRares.Profiles = { R06 = R06, R07 = R07 }
+StylesRares.Profiles = { R01 = R01, R02 = R02 }
 
 local function register(reg: { profiles: { [string]: any }, Registry: { [string]: any } })
 	for id, spec in StylesRares.Merge do
@@ -275,11 +275,11 @@ local function register(reg: { profiles: { [string]: any }, Registry: { [string]
 	for id, profile in StylesRares.Profiles do
 		reg.profiles[id] = profile
 	end
-	reg.Registry.R06 = function(style, _curve)
-		return style("R06", "Hex", "Orb", "E0AAFF", "C77DFF", "C77DFF", "5B2A86", "E0AAFF")
+	reg.Registry.R01 = function(style, _curve)
+		return style("R01", "Hex", "Orb", "E0AAFF", "C77DFF", "C77DFF", "5B2A86", "E0AAFF")
 	end
-	reg.Registry.R07 = function(style, _curve)
-		return style("R07", "Tithe", "Orb", "FFD700", "F7E7A1", "FFD700", "B8860B", "F7E7A1")
+	reg.Registry.R02 = function(style, _curve)
+		return style("R02", "Tithe", "Orb", "FFD700", "F7E7A1", "FFD700", "B8860B", "F7E7A1")
 	end
 end
 

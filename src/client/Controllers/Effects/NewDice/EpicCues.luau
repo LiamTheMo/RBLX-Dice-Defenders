@@ -1,4 +1,4 @@
--- Trigger / status / merge cues of E11 Reaper, E12 Tether, E13 Mint, E14 Surge (data: StylesEpics.Cues).
+-- Trigger / status / merge cues of E11 Reaper, XE12 Tether, XE13 Mint, XE14 Surge (data: StylesEpics.Cues).
 -- Reads the server's F records (shots and the Id-less markers EnemyView skips) and the State snapshot; never
 -- decides a number: rings, threads, timers and buffs only redraw the server's Reap / Chunk / Tt / Sh / MintAt / Mp /
 -- Su / SuAt. Everything is pooled (FxLib meshes / beams / emitters, plus a small Neon block pool created once and
@@ -20,7 +20,7 @@ local MintHud = require(script.Parent.MintHud)
 local DiceWiring = require(script.Parent.Parent.DiceWiring)
 
 local Cues = Styles.Cues
-local R, T, M, S = Cues.E11, Cues.E12, Cues.E13, Cues.E14
+local R, T, M, S = Cues.E11, Cues.XE12, Cues.XE13, Cues.XE14
 local UP = Vector3.yAxis
 local NEON = Enum.Material.Neon
 local WHITE = Color3.new(1, 1, 1)
@@ -449,10 +449,10 @@ local function drawSet(set, clock: number, low: boolean, reduced: boolean): bool
 end
 
 local function onTether(r, clock: number, low: boolean)
-	if wired("E12") then
+	if wired("XE12") then
 		return
 	end
-	if r.Type == "E12" then
+	if r.Type == "XE12" then
 		local key = r.Seat .. ":" .. r.Cell
 		local set = tethers[key]
 		if r.Tt then
@@ -562,7 +562,7 @@ local function addPop(m, amount: number, mine: boolean, reduced: boolean)
 end
 
 local function onMint(r, clock: number, reduced: boolean)
-	if wired("E13") then -- the new timer ring and pop replace the plate; MintHud still flies the coin to the meter
+	if wired("XE13") then -- the new timer ring and pop replace the plate; MintHud still flies the coin to the meter
 		if r.Mp and snap ~= nil and r.Seat == snap.Seat then
 			MintHud.Payout(pad(r.Cell, r.Seat, arenaOf(r)) + UP * (DIE + 0.9), r.Mp, reduced)
 		end
@@ -695,7 +695,7 @@ local function drawSurge(s, clock: number, server: number, low: boolean, reduced
 end
 
 local function onSurge(r, clock: number)
-	if wired("E14") then
+	if wired("XE14") then
 		return
 	end
 	local key = r.Seat .. ":" .. r.Su
@@ -791,14 +791,14 @@ local function onBatch(batch)
 		if id == "E11" and r.Reap and r.Cell then
 			onReaper(r, clock)
 			any = true
-		elseif id == "E13" and r.Cell then
+		elseif id == "XE13" and r.Cell then
 			onMint(r, clock, reduced)
 			any = true
-		elseif id == "E14" and r.Su and r.SuAt then
+		elseif id == "XE14" and r.Su and r.SuAt then
 			onSurge(r, clock)
 			any = true
 		end
-		if (id == "E12" and r.Cell) or r.Sh then
+		if (id == "XE12" and r.Cell) or r.Sh then
 			onTether(r, clock, low)
 			any = true
 		end
@@ -819,7 +819,7 @@ local function mergeCue(typeId: string, seat: number, cell: number, arena)
 	if rings[key] then
 		rings[key].reap, rings[key].chunk, rings[key].shown = 0, false, -1 -- the server reset die.hits
 	end
-	if typeId ~= "E13" or isReduced() or not own then
+	if typeId ~= "XE13" or isReduced() or not own then
 		return
 	end
 	local stamp
@@ -872,7 +872,7 @@ local function onState(snapshot)
 			end
 			if seat == snapshot.Seat then
 				for _, entry in board do
-					mine += if entry and entry.T == "E13" then 1 else 0
+					mine += if entry and entry.T == "XE13" then 1 else 0
 				end
 			end
 		end
@@ -886,7 +886,7 @@ local function onState(snapshot)
 		end
 	end
 	for key, m in mints do
-		if not holds(m.seat, m.cell, "E13") then
+		if not holds(m.seat, m.cell, "XE13") then
 			freeMint(m)
 			mints[key] = nil
 		end

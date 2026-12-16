@@ -1,4 +1,5 @@
 --!strict
+-- TEMPORARY profile for S02 Ruinshrine: a copy of the old S02 profile until this die gets its own VFX pass.
 -- S02 Doomsday (Secret), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (the 30 s period, the
 -- 10% / 2.5% chunk, the drain); nothing here gates a reward or damage. Source: spec S02-doomsday.md + _work_vfx\dice\S02\study.json,
 -- emitter_build.md. Zero meshes: the navy cracked rock is a dark non-neon HardGlow with cyan SoftGlow / Sparkle4 veins, spikes and
@@ -21,7 +22,7 @@ local FLASHC = { CYAN, MIDB }
 
 S02.schema = 2
 S02.id = "S02"
-S02.name = "Doom Crown"
+S02.name = "Ruinshrine"
 S02.palette = { hot = SILVER, mid = CYAN, cool = NAVY }
 S02.EVERY = 30 -- Config\Dice S02 doom.every; the live value is passed in
 

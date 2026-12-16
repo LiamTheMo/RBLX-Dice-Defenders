@@ -1,7 +1,7 @@
 -- Pip abilities per die (docs/REVAMP_PLAN.md section 5): rows Pips 1-2 (base = the die's Dice.luau description), 3-4 (pip3), 5-6 (pip5), 7
 -- (pip7), then one EVO row per evolution (Legendary, Mythic, Secret). Pure data: client and server may require it.
 -- Where a row's text comes from, per die and tier (PipAbilities.Source[id][tier]):
---   "legacy"       hand-written in PipAbilities/<Rarity> (the entry carries `legacy = true`; the pilot dice C01-C05, M01, S02)
+--   "legacy"       hand-written in PipAbilities/<Rarity> (the entry carries `legacy = true`; the pilot dice C01-C05, M04, XS02)
 --   "data"         GENERATED from the die's entry in Shared/Movesets/<Rarity> by Shared/PipText: numbers come from the engine's data
 --   "placeholder"  the die has no entry: the generic PipTiers row (the same numbers the server applies)
 --   "missing"      the die has an entry but nothing for this tier yet: a locked row (a spec fails until an author fills it)

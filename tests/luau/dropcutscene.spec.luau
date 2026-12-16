@@ -10,7 +10,7 @@ local FxCore = require(Effects.FxCore)
 local EmitterLayers = require(Effects.EmitterLayers)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 
-local IDS = { "M03", "M04", "M05" }
+local IDS = { "XM03", "XM04", "XM05" }
 local LOOT = "StarterPlayer/StarterPlayerScripts/Client/Controllers/LootFeed"
 
 local function lifeMin(l)
@@ -69,9 +69,9 @@ test("data: one cutscene per drop id, each cutscene names its boss", function()
 		expect(Data.Cutscenes[id] ~= nil, id .. " has a cutscene")
 		expect(Timing.IDS[id], id .. " is in the shared ids")
 	end
-	expectEq(Data.Cutscenes.M03.boss, "CursedKing", "M03 boss")
-	expectEq(Data.Cutscenes.M04.boss, "CourtJester", "M04 boss")
-	expectEq(Data.Cutscenes.M05.boss, "GoblinKing", "M05 boss")
+	expectEq(Data.Cutscenes.XM03.boss, "CursedKing", "XM03 boss")
+	expectEq(Data.Cutscenes.XM04.boss, "CourtJester", "XM04 boss")
+	expectEq(Data.Cutscenes.XM05.boss, "GoblinKing", "XM05 boss")
 	for _, id in IDS do
 		local boss = Data.Cutscenes[id].boss
 		expect(boss == nil or table.find(Bosses.List, boss) ~= nil, id .. " boss is a real variant")
@@ -133,10 +133,10 @@ end)
 test("the full timeline is empty of particles by the end of SHOW and follows the phases", function()
 	for _, id in IDS do
 		local cfg = Data.Cutscenes[id]
-		-- M04 / M05: emission stops at stop_emitting (checked in their own tests below); drifting particles may live on inside the fade
+		-- XM04 / XM05: emission stops at stop_emitting (checked in their own tests below); drifting particles may live on inside the fade
 		-- to black, the stage is destroyed at SHOW
 		expect(
-			id == "M04" or id == "M05" or Logic.LastParticleTime(cfg.events) <= Timing.SHOW - Data.END_BLACK + 0.2,
+			id == "XM04" or id == "XM05" or Logic.LastParticleTime(cfg.events) <= Timing.SHOW - Data.END_BLACK + 0.2,
 			id .. " last particle"
 		)
 		local starts = {}
@@ -210,7 +210,7 @@ test(
 		expectNear(Logic.GhostCap(3.4, 0.17), 1, 1e-9, "no cap before the silhouette")
 		expectNear(Logic.GhostCap(4.4, 0.17), 0.17, 1e-9, "faint cap from the silhouette on")
 		expect(S.tint <= 0.25, "tint cap")
-		for _, id in { "M03", "M04", "M05" } do -- one faint-but-visible boss ghost level to the end of the hold
+		for _, id in { "XM03", "XM04", "XM05" } do -- one faint-but-visible boss ghost level to the end of the hold
 			local k = Data.Cutscenes[id].ghostKeys
 			for _, t in { 4.4, 5.4, 6.4, 7.5, 8.1 } do
 				expectNear(
@@ -229,7 +229,7 @@ test("texture keys: no colour-baked sprite whose tint turns the cutscene's palet
 	eachLayer(function(id, e, layer)
 		expect(layer.texture ~= "FxTex_S02_Starburst2", id .. " " .. e.name .. " cyan burst")
 		expect(layer.texture ~= "FxTex_L02_Diamond2", id .. " " .. e.name .. " gold diamond")
-		expect(layer.texture ~= "FxTex_Ember" or id == "M05", id .. " " .. e.name .. " ember")
+		expect(layer.texture ~= "FxTex_Ember" or id == "XM05", id .. " " .. e.name .. " ember")
 	end)
 end)
 
@@ -308,7 +308,7 @@ test("die, ghost and camera curves follow the timeline, are continuous and end s
 	)
 	expectNear(Logic.DieYaw(8.2), 0, 1e-9, "back on the hero pose at 8.2")
 	expectNear(Logic.DieYaw(8.6), 0, 1e-9, "stays there")
-	for _, id in { "M03", "M04", "M05" } do
+	for _, id in { "XM03", "XM04", "XM05" } do
 		expect(
 			type(Data.Cutscenes[id].heroYaw) == "number" and type(Data.Cutscenes[id].heroPitch) == "number",
 			id .. " hero pose"
@@ -352,14 +352,14 @@ end)
 test("DropIds picks only new boss Mythic entries", function()
 	local loot = {
 		{ Id = "TabletCommon", Count = 1 },
-		{ Id = "M03", Count = 1 },
+		{ Id = "XM03", Count = 1 },
 		{ Id = "Gems", Count = 30 },
-		{ Id = "M05", Count = 1 },
-		{ Id = "M01", Count = 1 }, -- a Mythic that is not a boss die
+		{ Id = "XM05", Count = 1 },
+		{ Id = "M04", Count = 1 }, -- a Mythic that is not a boss die
 	}
 	expectEq(#Logic.DropIds(loot, 0, Timing.IDS), 2, "both boss dice")
 	expectEq(#Logic.DropIds(loot, 2, Timing.IDS), 1, "only entries after `from`")
-	expectEq(Logic.DropIds(loot, 2, Timing.IDS)[1], "M05", "the id")
+	expectEq(Logic.DropIds(loot, 2, Timing.IDS)[1], "XM05", "the id")
 	expectEq(#Logic.DropIds(loot, 5, Timing.IDS), 0, "nothing new")
 	expectEq(#Logic.DropIds(nil, 0, Timing.IDS), 0, "no loot table")
 	expectEq(#Logic.DropIds({ "junk", { Id = 5 } }, 0, Timing.IDS), 0, "junk entries")
@@ -392,12 +392,12 @@ test("registration: LootFeed starts the cutscene from new Loot entries and the d
 	)
 end)
 
-test("boss stage clone drops the throne / legs / base pieces; M03 reveal rays and wash sit behind the die", function()
+test("boss stage clone drops the throne / legs / base pieces; XM03 reveal rays and wash sit behind the die", function()
 	local director = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/Play/DropCutscene/DropCutscene"]
 	for _, needle in { "HIDE_BELOW", '"Throne"', '"Boot"', '"_Leg"', "p:Destroy()" } do
 		expect(director:find(needle, 1, true) ~= nil, "director has " .. needle)
 	end
-	for _, e in Data.Cutscenes.M03.events do
+	for _, e in Data.Cutscenes.XM03.events do
 		if e.name == "Burst" or e.name == "BurstFront" then
 			for _, layer in e.layers do
 				local z = if layer.attOffset then layer.attOffset[3] else 0
@@ -414,9 +414,9 @@ test("boss stage clone drops the throne / legs / base pieces; M03 reveal rays an
 end)
 
 test(
-	"M04 rebuild: <= 8 emitters emitting at once, <= 150 live (Full), stop at 8.2, silhouette / ghost / camera data",
+	"XM04 rebuild: <= 8 emitters emitting at once, <= 150 live (Full), stop at 8.2, silhouette / ghost / camera data",
 	function()
-		local cfg = Data.Cutscenes.M04
+		local cfg = Data.Cutscenes.XM04
 		local function span(e, layer): (number, number)
 			local a = e.at + (layer.window and layer.window[1] or layer.at or 0)
 			local b = e.at
@@ -465,9 +465,9 @@ test(
 )
 
 test(
-	"M05 rebuild: <= 8 emitters emitting at once, <= 150 live (Full), stop at 8.2, silhouette / ghost / camera data",
+	"XM05 rebuild: <= 8 emitters emitting at once, <= 150 live (Full), stop at 8.2, silhouette / ghost / camera data",
 	function()
-		local cfg = Data.Cutscenes.M05
+		local cfg = Data.Cutscenes.XM05
 		local peakEmitting, peakLive = 0, 0
 		for t = 0, Timing.SHOW, 0.05 do
 			local emitting, live = 0, 0
@@ -510,9 +510,9 @@ test(
 )
 
 test(
-	"M03 rebuild: <= 8 emitters emitting at once, <= 150 live (Full), stop at 8.2, silhouette / ghost / camera / boss data",
+	"XM03 rebuild: <= 8 emitters emitting at once, <= 150 live (Full), stop at 8.2, silhouette / ghost / camera / boss data",
 	function()
-		local cfg = Data.Cutscenes.M03
+		local cfg = Data.Cutscenes.XM03
 		local peakEmitting, peakLive = 0, 0
 		for t = 0, Timing.SHOW, 0.05 do
 			local emitting, live = 0, 0
@@ -582,7 +582,7 @@ test("audio: every boss has its full cue set and the reduced pair, ordered on th
 	expectEq(#Audio.Plan("nope", false), 0, "unknown boss is silent")
 end)
 
-test("audio: the reveal hit is on the reveal beat and the M04 second hit on its own beat", function()
+test("audio: the reveal hit is on the reveal beat and the XM04 second hit on its own beat", function()
 	local function startsAt(id, t)
 		for _, cue in Audio.Plan(id, false) do
 			if math.abs(cue.start - t) < 1e-6 then
@@ -595,7 +595,7 @@ test("audio: the reveal hit is on the reveal beat and the M04 second hit on its 
 		expect(startsAt(id, (Timing.Window("reveal"))), id .. " cue on the reveal")
 		expect(startsAt(id, (Timing.Window("fade_out"))), id .. " cue on fade_out")
 	end
-	expect(startsAt("M04", (Timing.Window("m04_second_burst"))), "M04 second burst cue")
+	expect(startsAt("XM04", (Timing.Window("m04_second_burst"))), "XM04 second burst cue")
 end)
 
 test("audio: gain follows master x SoundEffects (sfx bus) or master x Music (score bus)", function()
@@ -606,7 +606,7 @@ end)
 
 test("audio: Update fires each cue once in order; Stop silences the rest and clears the players", function()
 	local fired = {}
-	local h = Audio.Start("M03", false, function(_, cue)
+	local h = Audio.Start("XM03", false, function(_, cue)
 		table.insert(fired, cue.id)
 	end)
 	h:Update(0)
@@ -624,7 +624,7 @@ test("audio: Update fires each cue once in order; Stop silences the rest and cle
 	local after = #fired
 	h:Update(9.0)
 	expectEq(#fired, after, "nothing fires after Stop")
-	local r = Audio.Start("M03", true, function(_, cue)
+	local r = Audio.Start("XM03", true, function(_, cue)
 		table.insert(fired, cue.id)
 	end)
 	r:Update(9.0)

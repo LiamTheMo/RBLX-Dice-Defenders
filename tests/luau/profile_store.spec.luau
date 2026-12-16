@@ -14,10 +14,10 @@ test("admin revoke removes a die and its spare copies and repairs the deck", fun
 	local profile = ProfileSchema.Default()
 	local starter = require(Server.Config.Dice).Deck[1]
 	profile.Deck[1] = starter
-	expect(Admin.Apply(profile, "Give", "Dice", "R01", 5), "give a die and copies")
-	profile.Deck[1] = "R01"
-	expect(Admin.Apply(profile, "Revoke", "Dice", "R01", 1), "revoke the whole stack")
-	expectEq(profile.Dice.R01, nil, "copies and ownership removed")
+	expect(Admin.Apply(profile, "Give", "Dice", "R05", 5), "give a die and copies")
+	profile.Deck[1] = "R05"
+	expect(Admin.Apply(profile, "Revoke", "Dice", "R05", 1), "revoke the whole stack")
+	expectEq(profile.Dice.R05, nil, "copies and ownership removed")
 	expectEq(profile.Deck[1], starter, "equipped slot repaired")
 	local ok, code = Admin.Apply(profile, "Revoke", "Dice", starter, 1)
 	expect(not ok and code == "StarterDie", "core starter ownership retained")

@@ -1,4 +1,4 @@
--- Mint (E13) HUD garnish, kept out of the owner's Hud.luau: after the 0.15 s pop the coin flies to the MP meter
+-- Mint (XE13) HUD garnish, kept out of the owner's Hud.luau: after the 0.15 s pop the coin flies to the MP meter
 -- (shared MpFlight, 0.5 s), the "+N MP" tag shows on arrival, the meter number lags the server credit by pop + flight
 -- (0.65 s), and three cap slots sit under the meter. Every number shown is the server's (marker Mp, snapshot MP).
 -- The MP label is found by name (PlayerGui.Hud.StatusBar, the TextLabel ending in " MP") and skipped when absent.
@@ -13,7 +13,7 @@ local MpFlight = require(script.Parent.MpFlight)
 local BadgeAnchor = require(script.Parent.BadgeAnchor)
 local Styles = require(script.Parent.StylesEpics)
 
-local C = Styles.Cues.E13
+local C = Styles.Cues.XE13
 
 local MintHud = {}
 

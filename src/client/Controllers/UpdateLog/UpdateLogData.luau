@@ -25,10 +25,14 @@ table.sort(betaDice, function(a, b)
 	return a.Id < b.Id
 end)
 
+local Worlds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Worlds"))
 local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
 local allTraits = {}
 for i, def in TraitDefs.List do
-	table.insert(allTraits, { Id = def.Id, Tag = "NEW", Rank = table.find(TraitDefs.Rarities, def.Rarity) or 9, Order = i })
+	table.insert(
+		allTraits,
+		{ Id = def.Id, Tag = "NEW", Rank = table.find(TraitDefs.Rarities, def.Rarity) or 9, Order = i }
+	)
 end
 table.sort(allTraits, function(x, y) -- rarity order (Secret last), the config order within a rarity
 	if x.Rank ~= y.Rank then
@@ -37,101 +41,157 @@ table.sort(allTraits, function(x, y) -- rarity order (Secret last), the config o
 	return x.Order < y.Order
 end)
 
-local function enemies(list: { { string } }, tag: string?)
-	local out = {}
-	for _, e in list do
-		table.insert(out, { Id = e[1], Tone = e[2], Tag = tag })
+-- One line per world: its name and intro, and one line per enemy role listing that world's looks (read from Shared/Worlds, so the
+-- list never drifts from the game).
+local ROLE_LABEL = { Grunt = "Normal", Runner = "Fast", Brute = "Elite", Boss = "Bosses" }
+local worldLines, worldSections = {}, {}
+for _, w in Worlds.Info do
+	table.insert(worldLines, `{w.Name}: {w.Intro}`)
+	local lines = {}
+	for _, role in Worlds.Roles do
+		local names = {}
+		for _, v in w.ByRole[role] or {} do
+			table.insert(names, v.Name)
+		end
+		table.insert(lines, `{ROLE_LABEL[role]}: {table.concat(names, ", ")}`)
 	end
-	return out
+	table.insert(worldSections, {
+		Kind = "Notes",
+		Title = `{w.Name} enemies`,
+		Desc = "Enemies appear in a random order by type. Every boss comes with its own abilities and things to break.",
+		Items = lines,
+	})
 end
 
 return table.freeze({
 	{
-		Name = "BETA v0.05",
-		Date = "Dec 13, 2026",
-		Title = "Traits & Frost Peaks",
-		Banner = "BannerFrost",
-		Sections = {
-			{ Kind = "Traits", Title = "NEW Trait Rerolls", Desc = "Pick any die you own and reroll its trait with Trait Crystals.", Items = allTraits },
-			{ Kind = "Enemies", Title = "Frost Peaks", Desc = "A new snowy world with its own enemies and three new bosses.", Items = enemies({
-				{ "SnowSlime", "Normal" },
-				{ "FrostBandit", "Fast" },
-				{ "GlacierGuard", "Elite" },
-				{ "AvalancheKing", "Boss" },
-				{ "BlizzardShaman", "Boss" },
-				{ "IceDragon", "Boss" },
-			}, "NEW") },
-			{ Kind = "Weapons", Title = "NEW Weapons", Desc = "Equip a weapon in the Bag (Items > Weapons) and swing it at enemies yourself during a match.", Items = {
-				{ Kind = "Weapon", Id = "WoodenBat", Label = "Wooden Bat", Rarity = "Common", Text = "NEW" },
-				{ Kind = "Weapon", Id = "Icicle", Label = "Icicle", Rarity = "Rare", Text = "NEW" },
-			} },
-			{
-				Kind = "Text",
-				Title = "NEW 2x Speed",
-				Desc = "Tap the speed button at the top of a match to vote for 2x speed. It runs once everyone in the match agrees, and your first game hints at it.",
-			},
-			{
-				Kind = "Text",
-				Title = "NEW Guidebook",
-				Desc = "A step-by-step tour for new players, with a reward for every step.",
-			},
-			{ Kind = "Codes", Title = "Codes", Items = {
-				{ Code = "FROST", Rewards = {
-					{ Kind = "Coin", Text = "5000" },
-					{ Kind = "Gem", Text = "3000" },
-					{ Kind = "TraitCrystal", Text = "15" },
-					{ Kind = "Item", Id = "TabletRare", Text = "x5" },
-					{ Kind = "Item", Id = "TabletEpic", Text = "x3" },
-					{ Kind = "Item", Id = "TabletLegendary", Text = "x1" },
-				} },
-			} },
-		},
-	},
-	{
 		Name = "BETA RELEASE",
-		Date = "Dec 6, 2026",
-		Title = "The first release",
+		Date = "Dec 15, 2026",
+		Title = "The full beta",
 		Banner = "BannerDice",
 		Sections = {
-			{ Kind = "Dice", Title = "Dice", Desc = "Every die at launch, from Common to Secret. Roll for them, merge them in matches and upgrade them with copies.", Items = betaDice },
-			{ Kind = "Enemies", Title = "Dice Kingdom", Desc = "The first world, with its own enemies and three bosses.", Items = enemies({
-				{ "Grunt", "Normal" },
-				{ "Runner", "Fast" },
-				{ "Brute", "Elite" },
-				{ "GoblinKing", "Boss" },
-				{ "CursedKing", "Boss" },
-				{ "CourtJester", "Boss" },
-			}, "NEW") },
+			{
+				Kind = "Notes",
+				Title = "Worlds",
+				Desc = "Four anime-inspired worlds, each with six stages and a never-ending Infinite mode once you clear them.",
+				Items = worldLines,
+			},
+			{
+				Kind = "Dice",
+				Title = "Dice",
+				Desc = "Every die, from Common to Secret. Roll for them, merge them in matches and upgrade them with copies. Each die has new abilities at pips 3, 5 and 7.",
+				Items = betaDice,
+			},
+			{
+				Kind = "Text",
+				Title = "Pip abilities",
+				Desc = "Merge dice up to pip 7. Pips 1-2 are the base attack, pips 3-4 unlock a new ability, pips 5-6 add a passive or a second ability, and pip 7 powers up everything the die has.",
+			},
+			{
+				Kind = "Text",
+				Title = "Evolution",
+				Desc = "Take a Legendary, Mythic or Secret die at its top level to the Evolver in the lobby. An evolved die changes its whole moveset, its attack, abilities and look.",
+			},
+			{
+				Kind = "Text",
+				Title = "Masteries",
+				Desc = "Spend spare copies of a maxed die on masteries for permanent bonuses.",
+			},
+			{
+				Kind = "Text",
+				Title = "Tap to cast",
+				Desc = "Dice with an ultimate get a button on your deck. Tap it to cast, or switch on Auto Ultimate in Settings.",
+			},
+			worldSections[1],
+			worldSections[2],
+			worldSections[3],
+			worldSections[4],
+			{
+				Kind = "Text",
+				Title = "Boss fights",
+				Desc = "Bosses change abilities as their health drops, and some summon objects. Run over and swing at them to break them in time and cancel the attack.",
+			},
+			{
+				Kind = "Traits",
+				Title = "Trait Rerolls",
+				Desc = "Pick any die you own and reroll its trait with Trait Crystals.",
+				Items = allTraits,
+			},
+			{
+				Kind = "Weapons",
+				Title = "Weapons",
+				Desc = "Equip a weapon in the Bag (Items > Weapons) and swing it at enemies yourself during a match.",
+				Items = {
+					{ Kind = "Weapon", Id = "WoodenBat", Label = "Wooden Bat", Rarity = "Common", Text = "NEW" },
+					{ Kind = "Weapon", Id = "Icicle", Label = "Icicle", Rarity = "Rare", Text = "NEW" },
+				},
+			},
+			{
+				Kind = "Text",
+				Title = "Stages",
+				Desc = "Every world has six stages with growing waves and rewards. Clear them all to unlock Infinite mode.",
+			},
 			{
 				Kind = "Text",
 				Title = "Co-op",
-				Desc = "Play solo or team up with a friend in two-player co-op matches.",
+				Desc = "Team up with a friend in two-player co-op. Your lanes join before the exit, wave progress and lives are shared, and you can invite a friend or find a random partner.",
 			},
 			{
 				Kind = "Text",
-				Title = "Ranked Duels",
-				Desc = "Take on another player 1v1 and climb the ranks with your Dice Rating.",
+				Title = "Ranked 1v1 Duels",
+				Desc = "Take on another player in a 1v1 duel with identical enemies on matching lanes. Climb the ranks with your Dice Rating.",
 			},
 			{
 				Kind = "Text",
 				Title = "Quests & Rewards",
-				Desc = "Daily rewards, quests, milestones and the Shop to keep you collecting.",
+				Desc = "Daily rewards, quests, milestones, leaderboard rewards and the Shop to keep you collecting.",
 			},
-			{ Kind = "Codes", Title = "Codes", Items = {
-				{ Code = "BETA", Rewards = {
-					{ Kind = "Coin", Text = "1500" },
-					{ Kind = "Gem", Text = "1000" },
-					{ Kind = "Item", Id = "TabletCommon", Text = "x10" },
-					{ Kind = "Item", Id = "TabletRare", Text = "x5" },
-					{ Kind = "Item", Id = "TabletEpic", Text = "x2" },
-					{ Kind = "Item", Id = "TabletLegendary", Text = "x1" },
-				} },
-				{ Code = "RELEASE", Rewards = {
-					{ Kind = "Coin", Text = "2000" },
-					{ Kind = "Gem", Text = "1500" },
-					{ Kind = "TraitCrystal", Text = "5" },
-				} },
-			} },
+			{
+				Kind = "Text",
+				Title = "Shards & Rolling",
+				Desc = "Roll for dice, and use Shards to pick the die you want from a rarity.",
+			},
+			{
+				Kind = "Text",
+				Title = "2x Speed & Guidebook",
+				Desc = "Vote for 2x speed in a match. The Guidebook walks new players through the game with a reward for every step.",
+			},
+			{
+				Kind = "Codes",
+				Title = "Codes",
+				Items = {
+					{
+						Code = "BETA",
+						Rewards = {
+							{ Kind = "Coin", Text = "1500" },
+							{ Kind = "Gem", Text = "1000" },
+							{ Kind = "Item", Id = "TabletCommon", Text = "x10" },
+							{ Kind = "Item", Id = "TabletRare", Text = "x5" },
+							{ Kind = "Item", Id = "TabletEpic", Text = "x2" },
+							{ Kind = "Item", Id = "TabletLegendary", Text = "x1" },
+						},
+					},
+					{
+						Code = "RELEASE",
+						Rewards = {
+							{ Kind = "Coin", Text = "2000" },
+							{ Kind = "Gem", Text = "1500" },
+							{ Kind = "TraitCrystal", Text = "5" },
+						},
+					},
+					{
+						Code = "FROST",
+						Rewards = {
+							{ Kind = "Coin", Text = "5000" },
+							{ Kind = "Gem", Text = "3000" },
+							{ Kind = "TraitCrystal", Text = "15" },
+							{ Kind = "Item", Id = "TabletRare", Text = "x5" },
+							{ Kind = "Item", Id = "TabletEpic", Text = "x3" },
+							{ Kind = "Item", Id = "TabletLegendary", Text = "x1" },
+						},
+					},
+				},
+			},
 		},
 	},
 })

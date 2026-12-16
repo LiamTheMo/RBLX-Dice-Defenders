@@ -51,12 +51,56 @@ function EnemyModelService.Build(container: Instance, name: string, texture: num
 	return model
 end
 
-local function loadOne(folder: Folder, name: string, assetId: number, texture: number)
+-- A second skinned MeshPart (own mesh + texture alpha) on the same bones, translucent: EnemyRig drives the bones of both by name.
+-- It keeps the CFrame it loaded with (same Blender origin and armature as the body, so the two import in the same frame).
+function EnemyModelService.AddWings(model: Model, container: Instance, texture: number, transparency: number): boolean
+	local wings: MeshPart? = nil
+	for _, d in container:GetDescendants() do
+		if d:IsA("MeshPart") then
+			wings = d
+			break
+		end
+	end
+	if wings == nil then
+		return false
+	end
+	for _, d in wings:GetChildren() do
+		if d:IsA("AnimationController") or d:IsA("SurfaceAppearance") then
+			d:Destroy()
+		end
+	end
+	wings.TextureID = "rbxassetid://" .. texture
+	wings.Name = "Wings"
+	wings.Anchored = true
+	wings.CanCollide = false
+	wings.CanTouch = false
+	wings.CanQuery = false
+	wings.CastShadow = false
+	wings.Massless = true
+	wings.Color = Color3.fromRGB(235, 225, 255)
+	wings.Material = Enum.Material.SmoothPlastic
+	wings.Transparency = transparency
+	wings.Parent = model
+	model.PrimaryPart = nil
+	return true
+end
+
+local function loadOne(folder: Folder, name: string, entry: Assets.Entry)
 	for attempt = 1, TRIES do
-		local ok, container = pcall(InsertService.LoadAsset, InsertService, assetId)
+		local ok, container = pcall(InsertService.LoadAsset, InsertService, entry.AssetId)
 		if ok then
-			local model = EnemyModelService.Build(container, name, texture)
+			local model = EnemyModelService.Build(container, name, entry.Texture)
 			container:Destroy()
+			local w = entry.Wings
+			if model and w then
+				local wok, wc = pcall(InsertService.LoadAsset, InsertService, w.AssetId)
+				if wok then
+					EnemyModelService.AddWings(model, wc, w.Texture, w.Transparency)
+					wc:Destroy()
+				else
+					model = nil -- retry: a boss without its wings is not a finished template
+				end
+			end
 			if model then
 				model.Parent = folder
 				return
@@ -64,7 +108,7 @@ local function loadOne(folder: Folder, name: string, assetId: number, texture: n
 		end
 		task.wait(attempt * 2)
 	end
-	warn(("[EnemyModelService] cannot load %s (asset %d): the old model stays in use"):format(name, assetId))
+	warn(("[EnemyModelService] cannot load %s (asset %d): the old model stays in use"):format(name, entry.AssetId))
 end
 
 function EnemyModelService.Init()
@@ -76,7 +120,7 @@ function EnemyModelService.Init()
 	end
 	for name, entry in Assets.Models do
 		if folder:FindFirstChild(name) == nil then -- a template built by hand in the place wins
-			task.spawn(loadOne, folder, name, entry.AssetId, entry.Texture)
+			task.spawn(loadOne, folder, name, entry)
 		end
 	end
 end

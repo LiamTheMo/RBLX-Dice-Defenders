@@ -59,7 +59,11 @@ test(
 			expectEq(bp[rarity], want, rarity .. " weight")
 		end
 		expect(STANDARD.Pity.Rarity == "Mythic" and STANDARD.Pity.Max == 1500, "pity: Mythic on the 1500th roll")
-		expectEq(snap(STANDARD.Featured), snap({ "L01", "M01", "L02" }), "Astral is the center feature")
+		expectEq(
+			snap(STANDARD.Featured),
+			snap({ "L07", "M04", "L01" }),
+			"Sealcube, Twin Void and Carapax are the features"
+		)
 		-- the pool's dice are exactly the Config/Dice entries of a weighted rarity, each listed under its own rarity
 		local n = 0
 		for id, t in Dice.Types do
@@ -78,8 +82,8 @@ test(
 			expect(i == 1 or STANDARD.Dice[i - 1].Id < d.Id, "sorted by Id")
 		end
 		expect(
-			table.find(STANDARD.ByRarity.Mythic, "M01") ~= nil and table.find(STANDARD.ByRarity.Secret, "S01") ~= nil,
-			"Astral and Wyvern are drawable"
+			table.find(STANDARD.ByRarity.Mythic, "M04") ~= nil and table.find(STANDARD.ByRarity.Secret, "S01") ~= nil,
+			"Twin Void and Abductor are drawable"
 		)
 		for _, id in STANDARD.Featured do
 			expect(
@@ -118,7 +122,12 @@ test("a seeded 100,000-draw run follows the base distribution and awards valid d
 	for rarity, list in STANDARD.ByRarity do -- uniform within a rarity
 		local each = (byRarity[rarity] or 0) / #list
 		for _, id in list do
-			expectNear(byId[id] or 0, each, each * 0.25, id .. " share of " .. rarity)
+			expectNear(
+				byId[id] or 0,
+				each,
+				math.max(each * 0.25, 4 * math.sqrt(each)), -- 4 sigma for the small Mythic and Secret pools
+				id .. " share of " .. rarity
+			)
 		end
 	end
 end)
@@ -353,18 +362,18 @@ test("active roster has the requested counts; every drawable die can roll; remov
 	end
 	for rarity, count in
 		{
-			Common = 11,
-			Rare = 7,
-			Epic = 7, -- E01..E03 + E11..E14
-			Legendary = 11, -- L01..L11
-			Mythic = 5, -- M01..M05
-			Secret = if Dice.Types.S02 then 2 else 1,
+			Common = 20,
+			Rare = 16,
+			Epic = 12,
+			Legendary = 8,
+			Mythic = 4,
+			Secret = 4, -- docs/DICE_ROSTER_V3.md
 		}
 	do
 		expectEq(counts[rarity], count, rarity .. " roster")
 	end
-	for _, id in { "E04", "E05", "E06", "E07", "E08", "E09", "E10" } do
-		expect(Dice.Types[id] == nil, id .. " removed from Config")
+	for _, id in { "C21", "R17", "E13", "L09", "M05", "S05" } do -- ids past the roster are unknown
+		expect(Dice.Types[id] == nil, id .. " not in Config")
 		for _, die in STANDARD.Dice do
 			expect(die.Id ~= id, id .. " excluded from rolls")
 		end

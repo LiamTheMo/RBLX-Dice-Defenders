@@ -1,4 +1,5 @@
--- New Legendary dice (Rules/NewDice/Legendaries): L07 Sunder, L08 Overgrowth, L09 Nexus, L10 Prism, L11 Vault; numbers,
+-- @release XL07 XL08 XL09 XL10 XL11 XM02 XS02
+-- New Legendary dice (Rules/NewDice/Legendaries): XL07 Sunder, XL08 Overgrowth, XL09 Nexus, XL10 Prism, XL11 Vault; numbers,
 -- Brute/Boss rules, caps, the shared timer registry, Eclipse's re-fire lock and the MP dividend / Power Up discount.
 -- Server only: no remote or client input is involved.
 
@@ -13,7 +14,7 @@ local Enemies = require(Server.Config.Enemies)
 local Registry = require(Server.Rules.NewDice).TimerRegistry
 
 local DT = 0.1
-local IDS = { "L07", "L08", "L09", "L10", "L11" }
+local IDS = { "XL07", "XL08", "XL09", "XL10", "XL11" }
 
 local function newState()
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck)
@@ -82,18 +83,18 @@ test("released ids moved from Pending to Types with class rows, bag stats and a 
 		expectEq(DiceClasses.View(id, 7).base, Dice.Types[id].base, id .. " class 7 is the plain entry")
 		expect(#DiceClasses.Stats(id, 10) > 0, id .. " bag stats")
 	end
-	expect(DiceClasses.View("L07", 15).pctHit.pct > Dice.Types.L07.pctHit.pct, "Sunder grows")
-	expect(DiceClasses.View("L11", 15).vault.interest > Dice.Types.L11.vault.interest, "Vault grows")
-	expectEq(DiceClasses.View("L10", 15).relay.eclipseGap, 10, "the Eclipse gap never shrinks")
+	expect(DiceClasses.View("XL07", 15).pctHit.pct > Dice.Types.XL07.pctHit.pct, "Sunder grows")
+	expect(DiceClasses.View("XL11", 15).vault.interest > Dice.Types.XL11.vault.interest, "Vault grows")
+	expectEq(DiceClasses.View("XL10", 15).relay.eclipseGap, 10, "the Eclipse gap never shrinks")
 end)
 
 test("Sunder: every 5th hit adds 2% of current health (Brute too), counter Sk, chunk capped at 30x the hit", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "L07")
+	place(state, 5, "XL07")
 	local e = addEnemy(state, "Brute", 1e7, 40)
 	runFor(state, 5.2)
-	local recs = records(state, "L07")
+	local recs = records(state, "XL07")
 	expect(#recs >= 5, "five attacks")
 	for i = 1, 5 do
 		expectEq(recs[i].Sk, i, "counter " .. i)
@@ -104,19 +105,19 @@ test("Sunder: every 5th hit adds 2% of current health (Brute too), counter Sk, c
 	expectEq(recs[5].Damage, 16000 + recs[5].Chunk, "base plus chunk")
 	local huge = newState()
 	openWave(huge)
-	place(huge, 5, "L07")
+	place(huge, 5, "XL07")
 	addEnemy(huge, "Grunt", 1e12, 40)
 	runFor(huge, 5.2)
-	expectEq(records(huge, "L07")[5].Chunk, 30 * 16000, "late giants lose at most 30x the hit")
+	expectEq(records(huge, "XL07")[5].Chunk, 30 * 16000, "late giants lose at most 30x the hit")
 end)
 
 test("Sunder: a Boss takes 0.5%, and Reaper's counter is untouched by a Sunder", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "L07")
+	place(state, 5, "XL07")
 	local boss = addEnemy(state, "Boss", 1e6, 40)
 	runFor(state, 5.2)
-	expectEq(records(state, "L07")[5].Chunk, math.floor((boss.maxHp - 4 * 16000) * 0.005 + 1e-9), "boss chunk")
+	expectEq(records(state, "XL07")[5].Chunk, math.floor((boss.maxHp - 4 * 16000) * 0.005 + 1e-9), "boss chunk")
 	local s = newState()
 	openWave(s)
 	place(s, 5, "E11")
@@ -128,24 +129,24 @@ end)
 test("Overgrowth: +2% per cleared wave this match, capped at +200%, Gw on the record", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "L08")
+	place(state, 5, "XL08")
 	local e = addEnemy(state, "Brute", 1e9, 40)
 	runFor(state, 0.1)
 	expectEq(lost(e), 13000, "wave 0: base")
 	state.wavesCompleted = 10
 	runFor(state, 1.0)
-	expectEq(records(state, "L08")[2].Damage, 15600, "+20% after 10 waves")
-	expectEq(records(state, "L08")[2].Gw, 1.2, "Gw")
+	expectEq(records(state, "XL08")[2].Damage, 15600, "+20% after 10 waves")
+	expectEq(records(state, "XL08")[2].Gw, 1.2, "Gw")
 	state.wavesCompleted = 400
 	runFor(state, 1.0)
-	expectEq(records(state, "L08")[3].Damage, 39000, "capped at x3")
-	expectEq(records(state, "L08")[3].Gw, 3, "Gw at the cap")
+	expectEq(records(state, "XL08")[3].Damage, 39000, "capped at x3")
+	expectEq(records(state, "XL08")[3].Gw, 3, "Gw at the cap")
 end)
 
 local function nexusField()
 	local state = newState()
 	openWave(state)
-	local die = place(state, 5, "L09")
+	local die = place(state, 5, "XL09")
 	local target = addEnemy(state, "Grunt", 1e9, 40)
 	local boss = addEnemy(state, "Boss", 1e9, 39.9) -- right behind the target, never linked
 	local others = {}
@@ -167,14 +168,14 @@ test(
 		end
 		expectEq(lost(others[6]), 0, "the 6th other is out of reach of the web")
 		expectEq(lost(boss), 0, "a boss is never linked")
-		local rec = records(state, "L09")[1]
+		local rec = records(state, "XL09")[1]
 		expectEq(#rec.Nx, 6, "web ids")
 		expectEq(rec.Nx[1], target.id, "target first")
 		expectEq(#rec.Nr, 5, "relayed ids")
 		expectEq(#die.web.list, 6, "web held on the die")
 		runFor(state, 1.0)
-		expectEq(records(state, "L09")[2].Nx, nil, "an unchanged web is not re-sent")
-		expectEq(#records(state, "L09")[2].Nr, 5, "but it relays every hit")
+		expectEq(records(state, "XL09")[2].Nx, nil, "an unchanged web is not re-sent")
+		expectEq(#records(state, "XL09")[2].Nr, 5, "but it relays every hit")
 	end
 )
 
@@ -183,7 +184,7 @@ test(
 	function()
 		local state = newState()
 		openWave(state)
-		local die = place(state, 5, "L09")
+		local die = place(state, 5, "XL09")
 		local boss = addEnemy(state, "Boss", 1e9, 40)
 		local grunt = addEnemy(state, "Grunt", 1e9, 30)
 		runFor(state, 0.1)
@@ -194,7 +195,7 @@ test(
 		runFor(s, 0.1)
 		d.web.at = s.lastNow - 0.1 -- expired
 		runFor(s, 1.0)
-		expect(records(s, "L09")[2].Nx ~= nil, "an expired web re-forms")
+		expect(records(s, "XL09")[2].Nx ~= nil, "an expired web re-forms")
 		local hp = others[1].hp
 		s.board[5] = false -- sold
 		runFor(s, 6)
@@ -213,7 +214,7 @@ test("Nexus: a dead member is replaced; an enemy belongs to at most 2 webs", fun
 	local s = newState()
 	openWave(s)
 	for cell = 5, 7 do
-		place(s, cell, "L09")
+		place(s, cell, "XL09")
 	end
 	addEnemy(s, "Grunt", 1e9, 40)
 	for i = 1, 5 do
@@ -227,11 +228,11 @@ end)
 local function prismBoard()
 	local state = newState()
 	openWave(state)
-	place(state, 7, "L10")
-	place(state, 8, "E03") -- Gravity: pull every 7 s
-	place(state, 6, "L10") -- a Prism neighbour is never re-fired
-	place(state, 2, "S02") -- Doomsday is never re-fired
-	place(state, 12, "E01") -- Emberstorm: detonate every 6 s
+	place(state, 7, "XL10")
+	place(state, 8, "E07") -- Gravity: pull every 7 s
+	place(state, 6, "XL10") -- a Prism neighbour is never re-fired
+	place(state, 2, "XS02") -- Doomsday is never re-fired
+	place(state, 12, "E04") -- Emberstorm: detonate every 6 s
 	return state
 end
 
@@ -246,7 +247,7 @@ test("Prism: every 12 s re-fires adjacent timer dice 0.55 s later, not Prism or 
 	expectEq(state.board[2].nextAt, nil, "Doomsday untouched")
 	expectEq(state.board[6].nextAt.relayAt, nil, "a Prism neighbour untouched")
 	local marks = {}
-	for _, rec in records(state, "L10") do
+	for _, rec in records(state, "XL10") do
 		if rec.Cell == 7 then
 			table.insert(marks, rec)
 		end
@@ -264,12 +265,12 @@ test(
 	function()
 		local state = newState()
 		openWave(state)
-		place(state, 7, "L10")
-		place(state, 11, "L10")
-		local eclipse = place(state, 12, "M02")
+		place(state, 7, "XL10")
+		place(state, 11, "XL10")
+		local eclipse = place(state, 12, "XM02")
 		runFor(state, 13.3)
 		local started = {}
-		for _, rec in records(state, "M02") do
+		for _, rec in records(state, "XM02") do
 			if rec.Ec0 then
 				table.insert(started, rec.Ec0)
 			end
@@ -278,13 +279,13 @@ test(
 		expectNear(started[1], 12.7, 0.25, "it began at the Prism re-fire, not at its own 15 s")
 		expect(eclipse.eclNext > 27, "and waited a full period again")
 		local locked
-		for _, rec in records(state, "L10") do
+		for _, rec in records(state, "XL10") do
 			if rec.Pr and rec.Pr.lk then
 				locked = rec.Pr.lk
 			end
 		end
 		expect(locked ~= nil and locked[1] == 12 and locked[2] > state.lastNow, "the second Prism reports the lock")
-		local ab = DiceClasses.View("M02", 1)
+		local ab = DiceClasses.View("XM02", 1)
 		expect(Registry.eclipse({}, ab, 1) == false, "an Eclipse whose first cycle is not armed is refused")
 		expect(Registry.eclipse({ eclNext = 9 }, {}, 1) == false, "a non-Eclipse is refused")
 		expect(Registry.doom == nil and Registry.prism == nil, "Prism and Doomsday are never registered")
@@ -294,7 +295,7 @@ test(
 test("Vault: pays 5% of the MP earned per 2 s window (at least 1), none for zero income, never on the bank", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "L11")
+	place(state, 5, "XL11")
 	runFor(state, 0.1) -- starts the window
 	state.mp = 1_000_000 -- a big bank earns nothing
 	local base = state.mp
@@ -305,7 +306,7 @@ test("Vault: pays 5% of the MP earned per 2 s window (at least 1), none for zero
 	local at = state.mp
 	runFor(state, 2.1)
 	expectEq(state.mp, at + 5, "5% of 100")
-	local marks = records(state, "L11")
+	local marks = records(state, "XL11")
 	expectEq(marks[#marks].Va, 5, "Va marker")
 	runFor(state, 4.2)
 	expectEq(state.mp, at + 5, "the dividend is not income: nothing compounds")
@@ -325,8 +326,8 @@ test(
 		expectEq(Formulas.PowerUpCost(5, 0.15), nil, "none at the maximum tier")
 		expectEq(Formulas.PowerUpCost(1), 100, "no discount by default")
 		local state = newState()
-		place(state, 5, "L11")
-		place(state, 6, "L11")
+		place(state, 5, "XL11")
+		place(state, 6, "XL11")
 		expectEq(Match.TiersView(state)[1].Cost, 85, "snapshot shows the discounted price")
 		local ok = Match.TryPowerUp(state, "C01")
 		expect(ok and state.mp == 15, "charged 85")

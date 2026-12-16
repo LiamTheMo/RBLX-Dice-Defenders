@@ -331,10 +331,10 @@ test("progress: dice still on the placeholder rows are listed; the placeholder a
 	end
 	table.sort(onPlaceholder)
 	table.sort(real)
-	print(("  PLACEHOLDER pips (%d of 43): %s"):format(#onPlaceholder, table.concat(onPlaceholder, " ")))
+	print(("  PLACEHOLDER pips (%d of 64): %s"):format(#onPlaceholder, table.concat(onPlaceholder, " ")))
 	print(("  real entries (%d): %s"):format(#real, table.concat(real, " ")))
-	expectEq(#onPlaceholder + #real, 43, "every die is one or the other")
-	expect(#real >= 7, "C01-C05, M01 and S02 are real")
+	expectEq(#onPlaceholder + #real, 64, "every die is one or the other")
+	expect(#real >= 7, "C01-C05 and M04 are real")
 	for _, row in PipTiers.Rows do
 		expect(row.placeholder == true, "the mechanism stays flagged")
 	end
@@ -345,20 +345,20 @@ test(
 	function()
 		local Match = require(Server.Rules.Match)
 		local Board = require(Server.Rules.Board)
-		Movesets.Dice.L03 =
+		Movesets.Dice.L04 =
 			{ moves = { { id = "x", pip = 3, on = "Hit", effects = { { fx = "MP", cost = "tiny" } } } } }
 		local state = Match.New(1, Random.new(3), 0, Dice.Deck)
-		Board.Summon(state.board, 1, "L03", 1)
+		Board.Summon(state.board, 1, "L04", 1)
 		state.board[1].pip = 7
-		state.evo = { L03 = 1 }
+		state.evo = { L04 = 1 }
 		local dmg = Moveset.Bonus(state, state.board[1], 0, 1)
 		expect(math.abs(dmg - PipTiers.Evo[1].dmg) < 1e-9, "placeholder Evo only: " .. dmg)
-		Movesets.Dice.L03.moves[1].evo = 1
-		Movesets.Dice.L03.moves[1].pip = 7
-		Movesets.Dice.L03.ready = nil
-		Movesets.Normalize(Movesets.Dice.L03)
+		Movesets.Dice.L04.moves[1].evo = 1
+		Movesets.Dice.L04.moves[1].pip = 7
+		Movesets.Dice.L04.ready = nil
+		Movesets.Normalize(Movesets.Dice.L04)
 		expectEq(Moveset.Bonus(state, state.board[1], 0, 1), 0, "an entry with Evo data owns its evolution")
-		Movesets.Dice.L03 = nil
+		Movesets.Dice.L04 = nil
 	end
 )
 
@@ -482,12 +482,12 @@ end)
 test(
 	"PipAbilities.Build takes each tier from legacy text, the die's data, or the placeholder, and marks missing tiers locked",
 	function()
-		local built = PipAbilities.Build("L01", { base = "b" }, EXAMPLE)
+		local built = PipAbilities.Build("M04", { base = "b" }, EXAMPLE)
 		for _, key in TIERS do
 			expectEq(built.Source[key], "data", key)
 			expect(built[key] ~= "" and digits(built[key]), key .. ": " .. built[key])
 		end
-		local legacy = PipAbilities.Build("L01", { base = "b", pip3 = "hand written", legacy = true }, EXAMPLE)
+		local legacy = PipAbilities.Build("M04", { base = "b", pip3 = "hand written", legacy = true }, EXAMPLE)
 		expectEq(legacy.Source.pip3, "legacy", "hand-written text wins")
 		expectEq(legacy.Source.pip5, "data", "the rest is generated")
 		local partial = PipAbilities.Build("C06", { base = "b" }, { moves = { EXAMPLE.moves[1] } })

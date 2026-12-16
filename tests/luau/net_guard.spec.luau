@@ -1,3 +1,4 @@
+-- @release XL02
 -- RemoteGuard: rate limits, exact argument matrix, seq rules, kick threshold,
 -- soft rejects, throwing handlers, cleanup.
 
@@ -262,11 +263,11 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, INF),
 		},
 		EvolveDie = {
-			P(), P(1), P(1, "L01", "L02"), P(1, "L01", nil), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ""),
+			P(), P(1), P(1, "L07", "XL02"), P(1, "L07", nil), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ""),
 			P(1, ("x"):rep(9)), P(1, ("x"):rep(4096)), P(1, NAN), P(1, INF),
 		},
 		RaiseMastery = {
-			P(), P(1), P(1, "L01", "L02"), P(1, "L01", nil), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ""),
+			P(), P(1), P(1, "L07", "XL02"), P(1, "L07", nil), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ""),
 			P(1, ("x"):rep(9)), P(1, ("x"):rep(4096)), P(1, NAN), P(1, INF),
 		},
 		ClaimRefund = { P(), P(1, true), P(1, 1) },
@@ -338,7 +339,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Gold", "", 5000001),
 			P(1, "Items", "", 5),
 			P(1, "Items", "NoSuchItem", 5),
-			P(1, "Dice", "R01", 11),
+			P(1, "Dice", "R05", 11),
 			P(1, "Dice", "ZZZ", 1),
 			P(1, "Xp", "", 5),
 			P(1, nil, "", 5),
@@ -407,8 +408,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		TraitSwap = P(1, "C01", "", ""),
 		PowerUp = P(1, "C01"),
 		Cast = P(1, "C01"),
-		EvolveDie = P(1, "L01"),
-		RaiseMastery = P(1, "L01"),
+		EvolveDie = P(1, "L07"),
+		RaiseMastery = P(1, "L07"),
 		ClaimRefund = P(1),
 		FinishOnboarding = P(1),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
@@ -454,7 +455,7 @@ test("AdminAction authorizes the requester independently of the target user ID",
 	local ok, code = env.call({ UserId = 123 }, "AdminAction", 1, "Reset", 855002824, "", "RESET", 0)
 	expect(not ok and code == "Forbidden", "an allowlisted target grants no permission to the requester")
 	expectEq(env.calls, 0, "rejected before the handler")
-	expect(env.call({ UserId = 855002824 }, "AdminAction", 1, "Revoke", 123, "Dice", "R01", 1), "allowlisted requester")
+	expect(env.call({ UserId = 855002824 }, "AdminAction", 1, "Revoke", 123, "Dice", "R05", 1), "allowlisted requester")
 	expectEq(env.calls, 1, "authorized action reaches the handler")
 end)
 

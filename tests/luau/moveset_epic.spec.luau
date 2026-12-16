@@ -1,4 +1,4 @@
--- Epic movesets E01-E03, E11-E14: data sound, texts generated with numbers, every tier's main row fires, the capstone exists.
+-- Epic movesets E04, E01, E07, E11: data sound, texts generated with numbers, every tier's main row fires, the capstone exists.
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
 local Board = require(Server.Rules.Board)
@@ -8,7 +8,7 @@ local Dice = require(Server.Config.Dice)
 local PipText = require(game:GetService("ReplicatedStorage").Shared.PipText)
 
 local DT = 0.1
-local DICE = { "E01", "E02", "E03", "E11", "E12", "E13", "E14" }
+local DICE = { "E04", "E01", "E07", "E11" }
 
 local function newState()
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck)
@@ -123,13 +123,10 @@ test(
 	function()
 		-- Cd / Nth / Hit / Atk / Crit-free rows fire on their own; Kill, Clear, Summon, Merge, PU, Lane, Tap are driven below.
 		local selfFiring = {
-			E01 = { "spiral", "beast" },
-			E03 = { "well" },
-			E12 = { "pull", "bind", "soullink" },
-			E13 = { "heads", "tails" },
-			E14 = { "spark", "twin", "overclock" },
+			E04 = { "spiral", "beast" },
+			E07 = { "well" },
 			E11 = { "sweep", "feast" },
-			E02 = { "echo" },
+			E01 = { "echo" },
 		}
 		for id, ids in selfFiring do
 			local state = smoke(id)
@@ -141,7 +138,7 @@ test(
 )
 
 test("event rows fire: Kill, Summon, Merge, PU, Lane", function()
-	for id, mid in { E01 = "pool", E11 = "reap", E12 = "jump" } do
+	for id, mid in { E04 = "pool", E11 = "reap" } do
 		local state = newState()
 		place(state, 5, id, 7)
 		addEnemy(state, "Grunt", 1, 20)
@@ -149,38 +146,28 @@ test("event rows fire: Kill, Summon, Merge, PU, Lane", function()
 		expect(fired(state, id .. "." .. mid) > 0, id .. "." .. mid .. " fired on a kill")
 	end
 	local state = newState()
-	place(state, 5, "E02", 7)
+	place(state, 5, "E01", 7)
 	Match.Seat(state, 1).mp = 1e6
 	addEnemy(state, "Grunt", 1e9, 20)
 	expect(Match.TrySummon(state, 1), "summon")
-	expect(fired(state, "E02.rise") > 0, "E02.rise on summon")
+	expect(fired(state, "E01.rise") > 0, "E01.rise on summon")
 	local state2 = newState()
-	place(state2, 5, "E02", 7)
+	place(state2, 5, "E01", 7)
 	place(state2, 1, "C06", 1)
 	place(state2, 2, "C06", 1)
 	expect(Match.TryMerge(state2, 1, 2, 1), "merge")
-	expect(fired(state2, "E02.surge") > 0, "E02.surge on a merge")
-	local state3 = newState()
-	place(state3, 1, "E14", 3)
-	place(state3, 2, "E14", 3)
-	expect(Match.TryMerge(state3, 1, 2, 1), "merge")
-	expect(fired(state3, "E14.merge") > 0, "E14.merge on a merge")
-	local state4 = newState()
-	place(state4, 5, "E13", 7)
-	Match.Seat(state4, 1).mp = 1e6
-	expect(Match.TryPowerUp(state4, "C01", 1), "power up")
-	expect(fired(state4, "E13.refund") > 0, "E13.refund on a power up")
+	expect(fired(state2, "E01.surge") > 0, "E01.surge on a merge")
 	local state5 = newState()
-	place(state5, 5, "E03", 7)
+	place(state5, 5, "E07", 7)
 	local e = addEnemy(state5, "Grunt", 1e9, 5)
 	e.speed = 20
 	e.spawnAt = state5.lastNow - 5 / 20
 	runFor(state5, 12)
-	expect(fired(state5, "E03.rescue") > 0, "E03.rescue when the lead enemy nears the end")
+	expect(fired(state5, "E07.rescue") > 0, "E07.rescue when the lead enemy nears the end")
 end)
 
 test("the Tap capstones cast at pip 7, not below", function()
-	for id, mid in { E01 = "sky", E03 = "throw", E13 = "vow", E11 = "harvest" } do
+	for id, mid in { E04 = "sky", E07 = "throw", E11 = "harvest" } do
 		for _, pip in { 5, 7 } do
 			local state = newState()
 			place(state, 5, id, pip)
@@ -190,7 +177,7 @@ test("the Tap capstones cast at pip 7, not below", function()
 			seat.meters = { [id] = { souls = 5 } }
 			seat.mp = 1e6
 			state.lastNow += 3
-			local ok = Match.TryCast(state, id, 1, if id == "E03" then { enemy = foe.id } else nil)
+			local ok = Match.TryCast(state, id, 1, if id == "E07" then { enemy = foe.id } else nil)
 			expectEq(ok, pip == 7, id .. "." .. mid .. " cast at pip " .. pip)
 			if ok then
 				expect(fired(state, id .. "." .. mid) > 0, id .. "." .. mid .. " marked")

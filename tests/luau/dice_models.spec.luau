@@ -4,18 +4,18 @@ local Dice = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Contro
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 local Assets = require(game:GetService("ReplicatedStorage").Shared.DiceAssets)
 
--- L03-L06 and M03-M05 are Styles stubs (no Texture or Parts yet): exempt from the texture and parts checks only
-local STUBS = { L03 = true, L04 = true, L05 = true, L06 = true, M03 = true, M04 = true, M05 = true }
-local ASSET_NAME = { C09 = "Dicecoin" } -- asset-side name differs from the Display name (Wager)
+-- L02, L04 and M03 (the old Rune Grid, Beam Line and Hex Cleaver models) are Styles stubs (no Texture or Parts yet): exempt from the texture and parts checks only
+local STUBS = { L02 = true, L04 = true, M03 = true }
+local ASSET_NAME = { C15 = "Dicecoin" } -- asset-side name differs from the Display name (Wager)
 
 test("wired L/M dice carry complete model data", function()
 	local rarities = {
-		LegendaryModelData = { "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11" },
-		MythicModelData = { "M01", "M02", "M03", "M04", "M05" },
+		LegendaryModelData = { "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08" }, -- the 8 reused models (no TEMP builds: no style)
+		MythicModelData = { "M03", "M04" },
 		SecretModelData = { "S01", "S02" },
-		NewCommonModelData = { "C08", "C09", "C10", "C11" },
-		NewRareModelData = { "R06", "R07" },
-		NewEpicModelData = { "E11", "E12", "E13", "E14" },
+		NewCommonModelData = { "C13", "C14", "C15", "C17" },
+		NewRareModelData = { "R01", "R02" },
+		NewEpicModelData = { "E11", "E12" },
 	}
 	for module, ids in rarities do
 		local data = require(Dice[module])
@@ -59,26 +59,26 @@ test("wired L/M dice carry complete model data", function()
 	end
 end)
 
-test("L01 is the v2 Legendary base (no creature): Trim and Gem colours, no Snake part, every tier", function()
+test("L07 (Sealcube) is the v2 Legendary base (no creature): Trim and Gem colours, no Snake part, every tier", function()
 	for tier = 1, 7 do
-		local colours = Assets.Colors.L01[tier]
+		local colours = Assets.Colors.L07[tier]
 		expect(
 			string.match(colours.Trim or "", "^#%x%x%x%x%x%x$") ~= nil
 				and string.match(colours.Gem or "", "^#%x%x%x%x%x%x$") ~= nil
 				and colours.Snake == nil,
-			"L01 tier " .. tier
+			"L07 tier " .. tier
 		)
 	end
 end)
 
-test("M01 uses the v2 Mythic base (no creature): pip, trim and jewel colours (the body is the textured top), own tier ids", function()
+test("M04 (Twin Void) uses the v2 Mythic base (no creature): pip, trim and jewel colours (the body is the textured top), own tier ids", function()
 	for tier = 1, 7 do
-		local colours = Assets.Colors.M01[tier]
+		local colours = Assets.Colors.M04[tier]
 		for _, part in { "Pips", "Trim", "Gem", "GemFrame" } do
-			expect(string.match(colours[part] or "", "^#%x%x%x%x%x%x$") ~= nil, "M01 tier " .. tier .. " " .. part)
+			expect(string.match(colours[part] or "", "^#%x%x%x%x%x%x$") ~= nil, "M04 tier " .. tier .. " " .. part)
 		end
-		expect(colours.Wolf == nil, "M01 tier " .. tier .. " carries no wolf")
-		expect(Assets.Models.M01[tier] ~= Assets.Previous.Models.M01[tier], "M01 tier " .. tier .. " id is the new one")
+		expect(colours.Wolf == nil, "M04 tier " .. tier .. " carries no wolf")
+		expect(Assets.Models.M04[tier] ~= Assets.Previous.Models.M04[tier], "M04 tier " .. tier .. " id is the new one")
 	end
 end)
 

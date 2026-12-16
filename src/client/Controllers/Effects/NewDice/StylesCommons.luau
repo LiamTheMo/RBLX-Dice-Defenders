@@ -1,5 +1,5 @@
 --!strict
--- Styles for the new Common dice C08 Anvil, C09 Wager, C10 Shackle, C11 Blast. Registered into NewDiceStyles by one
+-- Styles for the new Common dice C14 Anvil, C15 Wager, XC10 Shackle, XC11 Blast. Registered into NewDiceStyles by one
 -- require line there (`require(script.Parent.NewDice.StylesCommons).register(NewDiceStyles)`).
 --
 -- Colours and timings are the brief's (new\timing-and-design-brief.txt). Sizes are authored for a 5-stud die (RarityEffects
@@ -12,7 +12,7 @@
 --     roll[1..6] = emitter layers by the Wager bucket (attack.Wg)  digit / badge = billboard styles
 --     root    = Shackle chain ring (attack.Rt)                     charge = at the die when the shot leaves
 --     merge   = emitter layers at the die when it merges
--- Server fields consumed: Hv (C08), Wg (C09), Rt (C10); Sp/SpIds (C11) are not needed to draw the fixed 8-stud ring.
+-- Server fields consumed: Hv (C14), Wg (C15), Rt (XC10); Sp/SpIds (XC11) are not needed to draw the fixed 8-stud ring.
 
 local FxCore = require(script.Parent.Parent.FxCore)
 local Logic = require(script.Parent.CommonsLogic)
@@ -42,10 +42,10 @@ local UP = Vector3.new(0, 1, 0)
 local function palette(surface: string, motif: string, effect: string)
 	return { surface = hex(surface), motif = hex(motif), effect = hex(effect), hex = { surface, motif, effect } }
 end
-local C08 = palette("6B7380", "2B2F38", "FFB347")
-local C09 = palette("7A3FB5", "F4D03F", "FF5CA8")
-local C10 = palette("3F6B4F", "B8B8B8", "9BE564")
-local C11 = palette("D9622B", "FFD166", "FF8C42")
+local C14 = palette("6B7380", "2B2F38", "FFB347")
+local C15 = palette("7A3FB5", "F4D03F", "FF5CA8")
+local XC10 = palette("3F6B4F", "B8B8B8", "9BE564")
+local XC11 = palette("D9622B", "FFD166", "FF8C42")
 
 -- Emitter layer builders -------------------------------------------------------------------------------------
 
@@ -155,7 +155,7 @@ local function star(mesh: string, size: number, colors: { Color3 }, dur: number,
 	}
 end
 
--- C08 Anvil -------------------------------------------------------------------------------------------------
+-- C14 Anvil -------------------------------------------------------------------------------------------------
 
 local SLAB_HOT = hex("FFB347")
 
@@ -169,7 +169,7 @@ local function anvilPose(shot: any, t: number, _progress: number, _position: Vec
 	else
 		pos = shot.from:Lerp(top, Ease.quadOut(lift))
 	end
-	return pos, rot, C08.surface:Lerp(SLAB_HOT, 0.7 * Ease.quadOut(lift)) -- heats up as it climbs
+	return pos, rot, C14.surface:Lerp(SLAB_HOT, 0.7 * Ease.quadOut(lift)) -- heats up as it climbs
 end
 
 local function anvilRing(diameter: number, when: string)
@@ -177,7 +177,7 @@ local function anvilRing(diameter: number, when: string)
 		"flash", -- survives the Low tier: the ring is the whole hit there
 		"Fx_Ring",
 		diameter,
-		{ C08.effect },
+		{ C14.effect },
 		curve({ 0, 0.05 }, { 0.25, 1, "quadOut" }, { 0.4, 1 }),
 		curve({ 0, 0.9 }, { 0.25, 0.8 }, { 0.4, 0, "quadOut" }),
 		0.4,
@@ -190,7 +190,7 @@ local function anvilDarken(diameter: number, when: string)
 		"support",
 		"Chrono_GroundGlow",
 		diameter,
-		{ C08.motif },
+		{ C14.motif },
 		curve({ 0, 1 }, { 0.4, 1 }),
 		curve({ 0, 0.5 }, { 0.4, 0, "quadOut" }),
 		0.4,
@@ -203,35 +203,35 @@ local profileC08 = {
 		mesh = "Forge_Anvil", -- the existing Neon anvil, scaled down to a 1.0 x 0.5 x 0.3 slab
 		aim = "orb",
 		size = Vector3.new(1.26, 0.74, 0.56),
-		color = C08.surface,
+		color = C14.surface,
 		pose = anvilPose,
 	},
 	trails = {
-		{ c0 = C08.effect, c1 = C08.surface, width = 0.45, length = 1.8, life = 0.2, light = 1, transparency = 0.3 },
+		{ c0 = C14.effect, c1 = C14.surface, width = 0.45, length = 1.8, life = 0.2, light = 1, transparency = 0.3 },
 	},
 	impact = {
 		anvilRing(10, "normal"), -- radius 5 studs, 0 -> 5 in 0.25 s
 		anvilRing(15, "heavy"), -- Brute / Boss (Hv): x1.5
 		anvilDarken(4, "normal"),
 		anvilDarken(6, "heavy"),
-		star("Fx_Star8", 1.6, { WHITE, C08.effect }, 0.14, "ring"),
+		star("Fx_Star8", 1.6, { WHITE, C14.effect }, 0.14, "ring"),
 	},
-	emitters = { sparks(C08.effect, 10) },
+	emitters = { sparks(C14.effect, 10) },
 	fx = {
 		ground = { dust(5) },
-		heavy = { emitters = { sparks(C08.effect, 10) }, ground = { dust(5) } }, -- 20 sparks / 10 dust in all
-		badge = { text = "x1.6", plate = C08.motif, stroke = C08.effect, ink = C08.effect },
-		merge = { dust(12), chips(C08.surface, 4, 0.35, { 6, 12 }, 70, { 0.5, 0.8 }) },
+		heavy = { emitters = { sparks(C14.effect, 10) }, ground = { dust(5) } }, -- 20 sparks / 10 dust in all
+		badge = { text = "x1.6", plate = C14.motif, stroke = C14.effect, ink = C14.effect },
+		merge = { dust(12), chips(C14.surface, 4, 0.35, { 6, 12 }, 70, { 0.5, 0.8 }) },
 	},
 }
 
--- C09 Wager -------------------------------------------------------------------------------------------------
+-- C15 Wager -------------------------------------------------------------------------------------------------
 
-local FACES = { C09.motif, C09.effect, WHITE } -- the coin flashes gold / pink / white (pip value flicker)
+local FACES = { C15.motif, C15.effect, WHITE } -- the coin flashes gold / pink / white (pip value flicker)
 
 local function wagerPose(shot: any, t: number, _progress: number, position: Vector3): (Vector3, CFrame?, Color3?)
 	if shot.reducedMotion then
-		return position, nil, C09.motif
+		return position, nil, C15.motif
 	end
 	return position, CFrame.Angles(t * TAU * 3, 0, 0), FACES[Logic.faceIndex(t, #FACES)]
 end
@@ -241,7 +241,7 @@ local function wagerRoll(bucket: number)
 	local layers = {
 		{
 			texture = "sparkles",
-			color = { { 0, C09.motif }, { 1, C09.effect } },
+			color = { { 0, C15.motif }, { 1, C15.effect } },
 			size = { { 0, 0.9 }, { 1, 0 } },
 			transparency = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
 			lifetime = { 0.3, 0.5 },
@@ -255,7 +255,7 @@ local function wagerRoll(bucket: number)
 	if bucket >= 5 then
 		table.insert(layers, {
 			texture = "sparkles",
-			color = C09.motif,
+			color = C15.motif,
 			size = { { 0, 1.1 }, { 1, 0 } },
 			transparency = { { 0, 0 }, { 0.8, 0 }, { 1, 1 } },
 			lifetime = 0.6,
@@ -284,14 +284,14 @@ local profileC09 = {
 		mesh = "Fx_Ring", -- a thin disc that tumbles like a flipped coin
 		aim = "camera",
 		size = Vector3.new(0.9, 0.05, 0.9),
-		color = C09.motif,
+		color = C15.motif,
 		pose = wagerPose,
 	},
 	trails = {
-		{ c0 = C09.effect, c1 = C09.surface, width = 0.5, length = 2.4, life = 0.25, light = 1, transparency = 0.2 },
+		{ c0 = C15.effect, c1 = C15.surface, width = 0.5, length = 2.4, life = 0.25, light = 1, transparency = 0.2 },
 		{
-			c0 = C09.motif,
-			c1 = C09.effect,
+			c0 = C15.motif,
+			c1 = C15.effect,
 			width = 0.2,
 			length = 2.0,
 			life = 0.25,
@@ -300,45 +300,45 @@ local profileC09 = {
 			offset = 0.3,
 		},
 	},
-	impact = { star("Fx_Star8", 1.8, { C09.motif, C09.effect }, 0.12, "flash") },
-	emitters = { flash("implosion", WHITE, C09.effect, 0.5, 3.5, 0.18) },
+	impact = { star("Fx_Star8", 1.8, { C15.motif, C15.effect }, 0.12, "flash") },
+	emitters = { flash("implosion", WHITE, C15.effect, 0.5, 3.5, 0.18) },
 	fx = {
 		roll = roll,
-		digit = { fill = C09.motif, stroke = C09.surface },
-		charge = { flash("implosion", WHITE, C09.effect, 0.3, 2, 0.15) },
-		merge = { confetti(C09.effect), confetti(C09.motif), confetti(hex("B27CFF")) },
+		digit = { fill = C15.motif, stroke = C15.surface },
+		charge = { flash("implosion", WHITE, C15.effect, 0.3, 2, 0.15) },
+		merge = { confetti(C15.effect), confetti(C15.motif), confetti(hex("B27CFF")) },
 	},
 }
 
--- C10 Shackle -----------------------------------------------------------------------------------------------
+-- XC10 Shackle -----------------------------------------------------------------------------------------------
 
 local profileC10 = {
 	core = {
 		mesh = "Fx_Diamond", -- thin steel bolt
 		aim = "y",
 		size = Vector3.new(0.16, 1.5, 0.14),
-		color = C10.motif,
+		color = XC10.motif,
 	},
 	trails = {
-		{ c0 = C10.motif, c1 = C10.surface, width = 0.28, length = 1.6, life = 0.2, light = 0.8, transparency = 0.3 },
+		{ c0 = XC10.motif, c1 = XC10.surface, width = 0.28, length = 1.6, life = 0.2, light = 0.8, transparency = 0.3 },
 	},
-	followers = { mesh = "Fx_Diamond", count = 4, color = C10.motif, scale = 0.45, cycle = 0.2 }, -- the chain tail
-	impact = { star("Fx_Star4", 1.0, { WHITE, C10.motif }, 0.1, "flash") },
-	emitters = { sparks(C10.motif, 8) }, -- grey spark
+	followers = { mesh = "Fx_Diamond", count = 4, color = XC10.motif, scale = 0.45, cycle = 0.2 }, -- the chain tail
+	impact = { star("Fx_Star4", 1.0, { WHITE, XC10.motif }, 0.1, "flash") },
+	emitters = { sparks(XC10.motif, 8) }, -- grey spark
 	fx = {
 		root = {
 			links = Logic.ROOT.links,
 			linkMesh = "Fx_Diamond",
 			ringMesh = "Fx_Ring",
 			linkSize = Vector3.new(0.24, 0.62, 0.2), -- studs, laid tangent to the ring
-			colors = { C10.effect, C10.motif }, -- alternating links
-			ringColor = C10.surface,
+			colors = { XC10.effect, XC10.motif }, -- alternating links
+			ringColor = XC10.surface,
 			radius = 1.3, -- studs; grows with the enemy's base
 			ringTransparency = 0.45,
 			wrapGlow = {
 				{
 					texture = "glow",
-					color = { { 0, WHITE }, { 1, C10.effect } },
+					color = { { 0, WHITE }, { 1, XC10.effect } },
 					size = { { 0, 0.8 }, { 1, 2.4 } },
 					transparency = { { 0, 0.1 }, { 1, 1 } },
 					lifetime = 0.3,
@@ -350,15 +350,15 @@ local profileC10 = {
 				},
 			},
 			shatter = { -- the 4-link shatter at the snap
-				chips(C10.motif, 4, 0.4, { 6, 12 }, 360, { 0.4, 0.6 }),
-				flash("sparkles", WHITE, C10.effect, 0.8, 0.2, 0.2),
+				chips(XC10.motif, 4, 0.4, { 6, 12 }, 360, { 0.4, 0.6 }),
+				flash("sparkles", WHITE, XC10.effect, 0.8, 0.2, 0.2),
 			},
-			icon = { link = C10.motif, crack = C10.effect },
+			icon = { link = XC10.motif, crack = XC10.effect },
 		},
 		merge = { -- chain rattle shimmer
 			{
 				texture = "sparkles",
-				color = { { 0, WHITE }, { 1, C10.effect } },
+				color = { { 0, WHITE }, { 1, XC10.effect } },
 				size = { { 0, 0.8 }, { 1, 0 } },
 				transparency = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
 				lifetime = { 0.4, 0.7 },
@@ -368,12 +368,12 @@ local profileC10 = {
 				burst = 12,
 				spark = true,
 			},
-			chips(C10.motif, 4, 0.35, { 5, 10 }, 80, { 0.5, 0.8 }),
+			chips(XC10.motif, 4, 0.35, { 5, 10 }, 80, { 0.5, 0.8 }),
 		},
 	},
 }
 
--- C11 Blast -------------------------------------------------------------------------------------------------
+-- XC11 Blast -------------------------------------------------------------------------------------------------
 
 local RADIUS = 8 -- studs: the server's splash radius (path distance), drawn exactly
 local DASHES = 8
@@ -389,23 +389,23 @@ local profileC11 = {
 		mesh = "Fx_Orb",
 		aim = "orb",
 		size = 1.0,
-		color = C11.effect,
+		color = XC11.effect,
 		scale = curve({ 0, 0.3 }, { 0.2, 1, "quadOut" }), -- the orb forms over the 0.2 s charge
 	},
 	trails = {
-		{ c0 = C11.effect, c1 = C11.surface, width = 0.5, length = 2.0, life = 0.2, light = 1, transparency = 0.2 },
+		{ c0 = XC11.effect, c1 = XC11.surface, width = 0.5, length = 2.0, life = 0.2, light = 1, transparency = 0.2 },
 	},
 	impact = {
 		groundRing(
 			"flash", -- 0 -> 8 studs in 0.18 s ease-out, then fades 0.12 s; survives the Low tier
 			"Fx_Ring",
 			RADIUS * 2,
-			{ C11.motif, C11.effect },
+			{ XC11.motif, XC11.effect },
 			curve({ 0, 0 }, { 0.18, 1, "quadOut" }, { 0.3, 1 }),
 			curve({ 0, 0.95 }, { 0.18, 0.9 }, { 0.3, 0 }),
 			0.3
 		),
-		star("Fx_Star8", 2.0, { WHITE, C11.motif }, 0.12, "flash"),
+		star("Fx_Star8", 2.0, { WHITE, XC11.motif }, 0.12, "flash"),
 		{
 			role = "ring", -- dropped on Low: the ring alone carries the hit there
 			mesh = "Fx_Diamond",
@@ -415,39 +415,39 @@ local profileC11 = {
 			full = Vector3.new(0.4, 3, 0.46),
 			scale = curve({ 0, 1 }, { 0.3, 1 }),
 			opacity = curve({ 0, 0 }, { 0.03, 0.85 }, { 0.2, 0.85 }, { 0.3, 0 }),
-			colors = { C11.motif },
+			colors = { XC11.motif },
 			dur = 0.3,
 			motion = marker,
 			align = "y",
 		},
 	},
 	emitters = {
-		flash("core", WHITE, C11.effect, 0.5, 3, 0.15),
-		sparks(C11.motif, 12, { 10, 18 }),
+		flash("core", WHITE, XC11.effect, 0.5, 3, 0.15),
+		sparks(XC11.motif, 12, { 10, 18 }),
 	},
 	fx = {
 		charge = {
-			flash("implosion", C11.effect, C11.motif, 0.5, 3, 0.2),
-			flash("shockwave", C11.motif, C11.effect, 3, 0.8, 0.2),
+			flash("implosion", XC11.effect, XC11.motif, 0.5, 3, 0.2),
+			flash("shockwave", XC11.motif, XC11.effect, 3, 0.8, 0.2),
 		},
 		merge = { -- small ring pulse
 			{
 				texture = "shockwave",
-				color = { { 0, C11.motif }, { 1, C11.effect } },
+				color = { { 0, XC11.motif }, { 1, XC11.effect } },
 				size = { { 0, 0.5 }, { 1, 4 } },
 				transparency = { { 0, 0.1 }, { 1, 1 } },
 				lifetime = 0.25,
 				burst = 1,
 				flash = true,
 			},
-			sparks(C11.motif, 6, { 5, 10 }),
+			sparks(XC11.motif, 6, { 5, 10 }),
 		},
 	},
 }
 
 -- Registration ----------------------------------------------------------------------------------------------
 
-StylesCommons.palettes = table.freeze({ C08 = C08, C09 = C09, C10 = C10, C11 = C11 })
+StylesCommons.palettes = table.freeze({ C14 = C14, C15 = C15, XC10 = XC10, XC11 = XC11 })
 
 -- Every emitter list a profile can play (profile.emitters is validated by NewDiceStyles.merge itself).
 function StylesCommons.specs(profile: any): { { any } }
@@ -484,7 +484,7 @@ local function builder(id: string, name: string, shape: string, p: { hex: { stri
 end
 
 function StylesCommons.register(registry: { profiles: { [string]: any }, Registry: { [string]: any } })
-	local profiles = { C08 = profileC08, C09 = profileC09, C10 = profileC10, C11 = profileC11 }
+	local profiles = { C14 = profileC08, C15 = profileC09, XC10 = profileC10, XC11 = profileC11 }
 	for id, profile in profiles do
 		for i, list in StylesCommons.specs(profile) do
 			local err = FxCore.validateSpec(list)
@@ -494,10 +494,10 @@ function StylesCommons.register(registry: { profiles: { [string]: any }, Registr
 		end
 		registry.profiles[id] = profile
 	end
-	registry.Registry.C08 = builder("C08", "Anvil", "Slab", C08)
-	registry.Registry.C09 = builder("C09", "Wager", "Coin", C09)
-	registry.Registry.C10 = builder("C10", "Shackle", "Chain", C10)
-	registry.Registry.C11 = builder("C11", "Blast", "Orb", C11)
+	registry.Registry.C14 = builder("C14", "Anvil", "Slab", C14)
+	registry.Registry.C15 = builder("C15", "Wager", "Coin", C15)
+	registry.Registry.XC10 = builder("XC10", "Shackle", "Chain", XC10)
+	registry.Registry.XC11 = builder("XC11", "Blast", "Orb", XC11)
 end
 
 return StylesCommons

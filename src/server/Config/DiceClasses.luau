@@ -43,33 +43,33 @@ local scale = {
 	C07 = function(c)
 		return { chainEvery = pick(c, 4, { { 8, 3 }, { 15, 2 } }) }
 	end,
-	-- C08..C11 ramps are *tune* guesses (no owner class table yet): about +20-45% on the perk by class 15.
-	C08 = function(c)
+	-- C14..XC11 ramps are *tune* guesses (no owner class table yet): about +20-45% on the perk by class 15.
+	C14 = function(c)
 		local bonus = ramp(c, 1, 1.6, 0.02)
 		return { vsKind = { Brute = bonus, Boss = bonus } }
 	end,
-	C09 = function(c)
-		local wager = table.clone(Dice.Types.C09.wager)
+	C15 = function(c)
+		local wager = table.clone(Dice.Types.C15.wager)
 		wager.min = ramp(c, 1, 0.4, 0.02)
 		return { wager = wager }
 	end,
-	C10 = function(c)
-		local root = table.clone(Dice.Types.C10.root)
+	XC10 = function(c)
+		local root = table.clone(Dice.Types.XC10.root)
 		root.chance = ramp(c, 1, 0.08, 0.005)
 		return { root = root }
 	end,
-	C11 = function(c)
-		local splash = table.clone(Dice.Types.C11.splash)
+	XC11 = function(c)
+		local splash = table.clone(Dice.Types.XC11.splash)
 		splash.mul = ramp(c, 1, 0.5, 0.02)
 		return { splash = splash }
 	end,
-	R01 = function(c)
+	R05 = function(c)
 		return {
 			slowChance = ramp(c, 3, 0.20, 0.015),
 			freezeEvery = pick(c, 8, { { 7, 7 }, { 11, 6 }, { 15, 5 } }),
 		}
 	end,
-	R02 = function(c)
+	XR02 = function(c)
 		local cascade = { 0.9, 0.4, 0.2 } -- front, then the enemies behind it: 2 chained, 3 from class 9, 4 from class 15
 		if c >= 9 then
 			table.insert(cascade, 0.1)
@@ -79,10 +79,10 @@ local scale = {
 		end
 		return { cascade = cascade }
 	end,
-	R03 = function(c)
+	R04 = function(c)
 		return { shots = pick(c, 3, { { 10, 4 }, { 15, 5 } }) }
 	end,
-	R04 = function(c)
+	R06 = function(c)
 		return {
 			poison = {
 				dps = 75,
@@ -91,47 +91,47 @@ local scale = {
 			},
 		}
 	end,
-	R05 = function(c)
-		local aura = Dice.Types.R05.aura
+	XR05 = function(c)
+		local aura = Dice.Types.XR05.aura
 		return { aura = { base = ramp(c, 3, aura.base, 0.005), perPip = aura.perPip, perTier = aura.perTier } }
 	end,
-	-- R06 / R07 had no owner class table (new dice): tune guesses, Rare class 3..15. Hex perStack is read from Dice.Types by Rules/NewDice/Rares, so
+	-- R01 / R02 had no owner class table (new dice): tune guesses, Rare class 3..15. Hex perStack is read from Dice.Types by Rules/NewDice/Rares, so
 	-- only the stack cap grows; Tithe's killMp comes through the class view.
-	R06 = function(c)
-		local mark = table.clone(Dice.Types.R06.mark)
+	R01 = function(c)
+		local mark = table.clone(Dice.Types.R01.mark)
 		mark.maxStacks = pick(c, 3, { { 11, 4 } })
 		return { mark = mark }
 	end,
-	R07 = function(c)
+	R02 = function(c)
 		return { killMp = ramp(c, 3, 0.25, 0.01) }
 	end,
-	E01 = function(c)
+	E04 = function(c)
 		return {
 			burn = { dps = 375, duration = ramp(c, 5, 3, 0.1) },
 			detonate = { every = pick(c, 6, { { 11, 5 }, { 15, 4 } }), radius = ramp(c, 5, 10, 0.5) },
 		}
 	end,
-	-- E11..E14 ramps are *tune* guesses (no owner class table yet), Epic class 5..15.
+	-- E11..XE14 ramps are *tune* guesses (no owner class table yet), Epic class 5..15.
 	E11 = function(c)
 		local p = table.clone(Dice.Types.E11.pctHit)
 		p.pct = ramp(c, 5, 0.03, 0.002)
 		return { pctHit = p }
 	end,
-	E12 = function(c)
+	XE12 = function(c)
 		return { tether = { count = 3, share = ramp(c, 5, 0.3, 0.01) } }
 	end,
-	E13 = function(c)
-		local mint = table.clone(Dice.Types.E13.mint)
+	XE13 = function(c)
+		local mint = table.clone(Dice.Types.XE13.mint)
 		mint.every = pick(c, 10, { { 11, 9 }, { 15, 8 } })
 		return { mint = mint }
 	end,
-	E14 = function(c)
-		local surge = table.clone(Dice.Types.E14.surge)
+	XE14 = function(c)
+		local surge = table.clone(Dice.Types.XE14.surge)
 		surge.speed = ramp(c, 5, 0.5, 0.01)
 		return { surge = surge }
 	end,
-	E03 = function(c)
-		local pull = Dice.Types.E03.pull
+	E07 = function(c)
+		local pull = Dice.Types.E07.pull
 		return {
 			pull = {
 				every = pick(c, 7, { { 15, 5.5 } }),
@@ -142,90 +142,90 @@ local scale = {
 			},
 		}
 	end,
-	L01 = function(c)
-		local rift = table.clone(Dice.Types.L01.rift)
+	L07 = function(c)
+		local rift = table.clone(Dice.Types.L07.rift)
 		rift.every = pick(c, 10, { { 15, 7 } })
 		rift.radius = ramp(c, 7, 18, 1)
 		rift.rewindEvery = pick(c, 3, { { 12, 2 } })
 		rift.maxRewinds = pick(c, 3, { { 15, 4 } })
 		return { rift = rift }
 	end,
-	L02 = function(c)
+	XL02 = function(c)
 		return { forge = { every = pick(c, 4, { { 11, 3 }, { 15, 2 } }), gap = pick(c, 5, { { 15, 3 } }) } }
 	end,
-	-- L07..L11 ramps are *tune* guesses (no owner class table yet), Legendary class 7..15.
-	L07 = function(c)
-		local p = table.clone(Dice.Types.L07.pctHit)
+	-- XL07..XL11 ramps are *tune* guesses (no owner class table yet), Legendary class 7..15.
+	XL07 = function(c)
+		local p = table.clone(Dice.Types.XL07.pctHit)
 		p.pct = ramp(c, 7, p.pct, 0.001)
 		return { pctHit = p }
 	end,
-	L08 = function(c)
-		local g = table.clone(Dice.Types.L08.growth)
+	XL08 = function(c)
+		local g = table.clone(Dice.Types.XL08.growth)
 		g.perWave = ramp(c, 7, g.perWave, 0.001)
 		return { growth = g }
 	end,
-	L09 = function(c)
-		local link = table.clone(Dice.Types.L09.link)
+	XL09 = function(c)
+		local link = table.clone(Dice.Types.XL09.link)
 		link.share = ramp(c, 7, link.share, 0.01)
 		return { link = link }
 	end,
-	L10 = function(c)
-		local relay = table.clone(Dice.Types.L10.relay)
+	XL10 = function(c)
+		local relay = table.clone(Dice.Types.XL10.relay)
 		relay.every = pick(c, relay.every, { { 11, 11 }, { 15, 10 } })
 		return { relay = relay }
 	end,
-	L11 = function(c)
-		local vault = table.clone(Dice.Types.L11.vault)
+	XL11 = function(c)
+		local vault = table.clone(Dice.Types.XL11.vault)
 		vault.interest = ramp(c, 7, vault.interest, 0.003)
 		return { vault = vault }
 	end,
-	-- L03..L06 / M03..M05 (*tune* guesses): the fill bonuses rise with class, the Mythic effects by step.
-	L03 = function(c)
-		local fill = table.clone(Dice.Types.L03.rowFill)
+	-- L04..XL06 / XM03..XM05 (*tune* guesses): the fill bonuses rise with class, the Mythic effects by step.
+	L04 = function(c)
+		local fill = table.clone(Dice.Types.L04.rowFill)
 		fill.bonus = ramp(c, 7, fill.bonus, 0.02)
 		return { rowFill = fill }
 	end,
-	L04 = function(c)
-		local fill = table.clone(Dice.Types.L04.colFill)
+	XL04 = function(c)
+		local fill = table.clone(Dice.Types.XL04.colFill)
 		fill.bonus = ramp(c, 7, fill.bonus, 0.05)
 		return { colFill = fill }
 	end,
-	L05 = function(c)
-		local fill = table.clone(Dice.Types.L05.boardFill)
+	XL05 = function(c)
+		local fill = table.clone(Dice.Types.XL05.boardFill)
 		fill.bonus = ramp(c, 7, fill.bonus, 0.03)
 		return { boardFill = fill }
 	end,
-	L06 = function(c)
-		local v = table.clone(Dice.Types.L06.variety)
+	XL06 = function(c)
+		local v = table.clone(Dice.Types.XL06.variety)
 		v.perType = ramp(c, 7, v.perType, 0.005)
 		return { variety = v }
 	end,
-	M03 = function(c)
-		local g = table.clone(Dice.Types.M03.gavel) -- the co-op stacks (15% / 7.5% per merge, cap 100) do not grow with class
+	XM03 = function(c)
+		local g = table.clone(Dice.Types.XM03.gavel) -- the co-op stacks (15% / 7.5% per merge, cap 100) do not grow with class
 		g.locks = pick(c, 2, { { 12, 3 } })
 		g.lockFor = pick(c, 5, { { 12, 6 }, { 15, 7 } })
 		return { gavel = g }
 	end,
-	M04 = function(c)
+	XM04 = function(c)
 		return { harlequin = { dice = pick(c, 2, { { 12, 3 } }), coopPips = pick(c, 2, { { 12, 3 } }) } }
 	end,
-	M05 = function(c)
+	XM05 = function(c)
 		return { marauder = { grunts = pick(c, 6, { { 12, 8 }, { 15, 10 } }), coopMp = pick(c, 2, { { 12, 3 } }) } }
 	end,
-	S01 = function(c)
-		local fire = table.clone(Dice.Types.S01.wyrmfire)
+	XS01 = function(c)
+		local fire = table.clone(Dice.Types.XS01.wyrmfire)
 		fire.every = pick(c, 10, { { 15, 9 } })
 		fire.pct = ramp(c, 11, 0.02, 0.0005)
 		return { pierce = 5, wyrmfire = fire }
 	end,
-	-- M02/S02 ramps are *tune* guesses (no owner class table yet): +1% Eclipse bonus, +0.5% Doomsday chunk per class.
-	M02 = function(c)
-		local eclipse = table.clone(Dice.Types.M02.eclipse)
+	-- XM02/XS02 ramps are *tune* guesses (no owner class table yet): +1% Eclipse bonus, +0.5% Doomsday chunk per class.
+	XM02 = function(c)
+		local eclipse = table.clone(Dice.Types.XM02.eclipse)
 		eclipse.bonus = ramp(c, 9, 0.5, 0.01)
 		return { eclipse = eclipse }
 	end,
-	S02 = function(c)
-		local doom = table.clone(Dice.Types.S02.doom)
+	XS02 = function(c)
+		local doom = table.clone(Dice.Types.XS02.doom)
 		doom.pct = ramp(c, 11, 0.10, 0.005)
 		return { doom = doom }
 	end,
@@ -289,40 +289,40 @@ local shown = {
 	C07 = function(v)
 		return { { "Chain Every", v.chainEvery, " hits" } }
 	end,
-	C08 = function(v)
+	C14 = function(v)
 		return { { "Brute/Boss Bonus", pct(v.vsKind.Brute - 1), "%" } }
 	end,
-	C09 = function(v)
+	C15 = function(v)
 		return { { "Min Roll", pct(v.wager.min), "%" }, { "Max Roll", pct(v.wager.max), "%" } }
 	end,
-	C10 = function(v)
+	XC10 = function(v)
 		return { { "Root Chance", pct(v.root.chance), "%" }, { "Root Time", tenth(v.root.duration), "s" } }
 	end,
-	C11 = function(v)
+	XC11 = function(v)
 		return { { "Splash", pct(v.splash.mul), "%" }, { "Splash Radius", v.splash.radius } }
 	end,
-	R01 = function(v)
+	R05 = function(v)
 		return { { "Slow Chance", pct(v.slowChance), "%" }, { "Freeze Every", v.freezeEvery, " hits" } }
 	end,
-	R02 = function(v)
+	XR02 = function(v)
 		return { { "Chained Enemies", #v.cascade - 1 } }
 	end,
-	R03 = function(v)
+	R04 = function(v)
 		return { { "Bolts", v.shots } }
 	end,
-	R04 = function(v)
+	R06 = function(v)
 		return { { "Max Stacks", v.poison.maxStacks }, { "Poison Time", tenth(v.poison.duration), "s" } }
 	end,
-	R05 = function(v)
+	XR05 = function(v)
 		return { { "Aura", pct(v.aura.base), "%" } }
 	end,
-	R06 = function(v)
+	R01 = function(v)
 		return { { "Max Stacks", v.mark.maxStacks }, { "Per Stack", pct(v.mark.perStack), "%" } }
 	end,
-	R07 = function(v)
+	R02 = function(v)
 		return { { "Kill MP Bonus", pct(v.killMp), "%" } }
 	end,
-	E01 = function(v)
+	E04 = function(v)
 		return {
 			{ "Burn Time", tenth(v.burn.duration), "s" },
 			{ "Burst Every", v.detonate.every, "s" },
@@ -332,23 +332,23 @@ local shown = {
 	E11 = function(v)
 		return { { "Chunk", pct(v.pctHit.pct), "%" }, { "Chunk Every", v.pctHit.every, " hits" } }
 	end,
-	E12 = function(v)
+	XE12 = function(v)
 		return { { "Shared", pct(v.tether.share), "%" }, { "Linked", v.tether.count } }
 	end,
-	E13 = function(v)
+	XE13 = function(v)
 		return { { "MP Every", v.mint.every, "s" }, { "MP", v.mint.mp } }
 	end,
-	E14 = function(v)
+	XE14 = function(v)
 		return { { "Zap Every", v.surge.every, "s" }, { "Attack Speed", pct(v.surge.speed), "%" } }
 	end,
-	E03 = function(v)
+	E07 = function(v)
 		return {
 			{ "Pull Every", v.pull.every, "s" },
 			{ "Pulled", v.pull.count },
 			{ "Pull Back", pct(v.pull.back), "%" },
 		}
 	end,
-	L01 = function(v)
+	L07 = function(v)
 		return {
 			{ "Rift Every", v.rift.every, "s" },
 			{ "Rift Radius", v.rift.radius },
@@ -356,37 +356,37 @@ local shown = {
 			{ "Max Rewinds", v.rift.maxRewinds },
 		}
 	end,
-	L02 = function(v)
+	XL02 = function(v)
 		return { { "Free Die Every", v.forge.every, " merges" }, { "Free Die Gap", v.forge.gap, "s" } }
 	end,
-	L07 = function(v)
+	XL07 = function(v)
 		return { { "Hit Chunk", pct(v.pctHit.pct), "% HP" }, { "Chunk Every", v.pctHit.every, " hits" } }
 	end,
-	L08 = function(v)
+	XL08 = function(v)
 		return { { "Growth", pct(v.growth.perWave), "%/wave" } }
 	end,
-	L09 = function(v)
+	XL09 = function(v)
 		return { { "Linked", v.link.count }, { "Shared", pct(v.link.share), "%" } }
 	end,
-	L10 = function(v)
+	XL10 = function(v)
 		return { { "Relay Every", v.relay.every, "s" } }
 	end,
-	L11 = function(v)
+	XL11 = function(v)
 		return { { "MP Bonus", pct(v.vault.interest), "%" }, { "Power Up Discount", pct(v.vault.powerUpDiscount), "%" } }
 	end,
-	L03 = function(v)
+	L04 = function(v)
 		return { { "Row Bonus", pct(v.rowFill.bonus), "%" } }
 	end,
-	L04 = function(v)
+	XL04 = function(v)
 		return { { "Column Bonus vs Bosses", pct(v.colFill.bonus), "%" } }
 	end,
-	L05 = function(v)
+	XL05 = function(v)
 		return { { "Full Board Bonus", pct(v.boardFill.bonus), "%" } }
 	end,
-	L06 = function(v)
+	XL06 = function(v)
 		return { { "Per Die Type", pct(v.variety.perType), "%" }, { "Max Types", v.variety.max } }
 	end,
-	M03 = function(v)
+	XM03 = function(v)
 		return {
 			{ "Duel Locks", v.gavel.locks },
 			{ "Lock Time", v.gavel.lockFor, "s" },
@@ -395,20 +395,20 @@ local shown = {
 			{ "Merge Cap", v.gavel.cap },
 		}
 	end,
-	M04 = function(v)
+	XM04 = function(v)
 		return { { "Duel Targets", v.harlequin.dice }, { "Co-op Pips", "1-" .. v.harlequin.coopPips } }
 	end,
-	M05 = function(v)
+	XM05 = function(v)
 		return { { "Duel Grunts", v.marauder.grunts }, { "Co-op MP", v.marauder.coopMp, " Summons" } }
 	end,
-	M01 = function(v)
+	M04 = function(v)
 		return {
 			{ "Solo Damage", v.singularity.damage, "x" },
 			{ "Solo Speed", 1 + v.singularity.speed, "x" },
 			{ "Solo Crit", v.singularity.critDamage * v.singularity.damage, "x" },
 		}
 	end,
-	S01 = function(v)
+	XS01 = function(v)
 		return {
 			{ "Pierce", v.pierce },
 			{ "Wyrmfire Every", v.wyrmfire.every, "s" },
@@ -416,13 +416,13 @@ local shown = {
 			{ "Burn Duration", v.wyrmfire.duration, "s" },
 		}
 	end,
-	M02 = function(v)
+	XM02 = function(v)
 		return {
 			{ "Damage", hundredth(1 + v.eclipse.bonus), "x" },
 			{ "Boss Damage", hundredth(1 + v.eclipse.bossBonus), "x" },
 		}
 	end,
-	S02 = function(v)
+	XS02 = function(v)
 		return { { "Chunk", pct(v.doom.pct), "%" }, { "Boss Chunk", pct(v.doom.bossPct), "%" } }
 	end,
 }

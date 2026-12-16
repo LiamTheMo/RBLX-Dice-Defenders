@@ -79,8 +79,8 @@ test("retired Chrono/Forge/Astral meshes are gone and the new layers are present
 	end
 end)
 
-test("L01/L02/M01 hits stay within 12 parts and flight within the ribbon budget", function()
-	for _, id in { "L01", "L02", "M01" } do
+test("L07/XL02/M04 hits stay within 12 parts and flight within the ribbon budget", function()
+	for _, id in { "L07", "XL02", "M04" } do
 		local profile = RarityStyles.Profiles[id]
 		local parts = 0
 		for _, layer in profile.impact do

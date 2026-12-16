@@ -20,6 +20,7 @@ local Prims = {}
 
 local MAX_SILENCED = 6 -- most dice one seat has silenced by bosses at once (like HammerLock's MaxLocked)
 local DUEL_SECONDS = 0.7 -- Duel: silence and object lifetimes shrink (the lane has no teammate to help)
+local BOARD_COLS = 5 -- the board is 5 x 3, row-major
 local ROUTE_AHEAD = 4.5 -- studs ahead of the boss where a Route object stands
 local MAX_ROUTE_FRACTION = 0.95
 
@@ -110,18 +111,39 @@ function Ops.ShieldAura(env, state, boss, p, ctx)
 	return nil, { Count = hit }
 end
 
--- Silence: Dice dice of the boss's seat cannot fire for Seconds (die.lockedUntil, the timed lock the board already shows). Pick "Top" =
--- highest pips first, "Random" = the cast's stream. Seal = tag them with ctx.objId so breaking the object frees them early.
--- Never more than MAX_SILENCED boss-silenced dice per seat; dice already locked (boss lock or a timed lock) are skipped.
-function Ops.Silence(env, state, boss, p, ctx)
-	local board = env.Seat(state, boss.seat).board
+-- Locks the given dice (die.lockedUntil, the timed lock the board already shows) for secs; Seal tags them with ctx.objId.
+local function lockDice(state, board, cells, secs: number, seal: boolean?, ctx)
+	for _, cell in cells do
+		local die = board[cell]
+		die.lockedUntil, die.bossSilence = ctx.at + secs, true
+		if seal and ctx.objId then
+			die.sealId = ctx.objId
+		end
+		table.insert(ctx.cells, cell)
+	end
+	if #cells > 0 then
+		state.out.dirty = true
+	end
+end
+
+-- Cells of `board` a boss may still silence: a die that is neither boss-locked nor already on a timed lock.
+local function silenceable(board, at: number)
 	local eligible = {}
 	for cell = 1, Balance.BoardCells do
 		local die = board[cell]
-		if die and not die.lockedBy and not (die.lockedUntil and die.lockedUntil > ctx.at) then
+		if die and not die.lockedBy and not (die.lockedUntil and die.lockedUntil > at) then
 			table.insert(eligible, cell)
 		end
 	end
+	return eligible
+end
+
+-- Silence: Dice dice of the boss's seat cannot fire for Seconds. Pick "Top" = highest pips first, "Random" = the cast's stream.
+-- Seal = tag them with ctx.objId so breaking the object frees them early.
+-- Never more than MAX_SILENCED boss-silenced dice per seat; dice already locked (boss lock or a timed lock) are skipped.
+function Ops.Silence(env, state, boss, p, ctx)
+	local board = env.Seat(state, boss.seat).board
+	local eligible = silenceable(board, ctx.at)
 	local room = math.min(p.Dice, MAX_SILENCED - silencedCount(board, ctx.at))
 	local cells
 	if p.Pick == "Top" then
@@ -136,9 +158,56 @@ function Ops.Silence(env, state, boss, p, ctx)
 		cells = env.pickDistinct(ctx.rng, eligible, math.max(0, room))
 	end
 	local secs = p.Seconds * secondsScale(state)
+	lockDice(state, board, cells, secs, p.Seal, ctx)
+	return cells, { Cells = cells, Seconds = secs, Seat = boss.seat }
+end
+
+-- Slash: silences every die of one board row (Line "Row", 5 cells) or column (Line "Col", 3 cells) picked by the stream, within the
+-- same per-seat cap as Silence. The board is 5 x 3, row-major (Balance.BoardCells).
+function Ops.Slash(env, state, boss, p, ctx)
+	local board = env.Seat(state, boss.seat).board
+	local line = {}
+	local index
+	if p.Line == "Col" then
+		index = ctx.rng:NextInteger(1, BOARD_COLS)
+		for row = 0, Balance.BoardCells // BOARD_COLS - 1 do
+			table.insert(line, row * BOARD_COLS + index)
+		end
+	else
+		index = ctx.rng:NextInteger(1, Balance.BoardCells // BOARD_COLS)
+		for col = 1, BOARD_COLS do
+			table.insert(line, (index - 1) * BOARD_COLS + col)
+		end
+	end
+	local free = {}
+	for _, cell in silenceable(board, ctx.at) do
+		if table.find(line, cell) then
+			table.insert(free, cell)
+		end
+	end
+	local room = math.max(0, MAX_SILENCED - silencedCount(board, ctx.at))
+	local cells = table.move(free, 1, math.min(room, #free), 1, {})
+	local secs = p.Seconds * secondsScale(state)
+	lockDice(state, board, cells, secs, p.Seal, ctx)
+	return cells, { Cells = cells, Seconds = secs, Seat = boss.seat, Line = p.Line or "Row", Index = index }
+end
+
+-- Slow: Dice dice of the boss's seat attack Mul (max 0.75) slower for Seconds (die.bSlow / bSlowUntil, read by Match.attack). Seal = freed
+-- when the object that cast it breaks (Cleanse). Dice already slowed are skipped.
+function Ops.Slow(env, state, boss, p, ctx)
+	local board = env.Seat(state, boss.seat).board
+	local eligible = {}
+	for cell = 1, Balance.BoardCells do
+		local die = board[cell]
+		if die and not (die.bSlowUntil and die.bSlowUntil > ctx.at) then
+			table.insert(eligible, cell)
+		end
+	end
+	local cells = env.pickDistinct(ctx.rng, eligible, p.Dice)
+	local secs = p.Seconds * secondsScale(state)
 	for _, cell in cells do
 		local die = board[cell]
-		die.lockedUntil, die.bossSilence = ctx.at + secs, true
+		die.bSlow, die.bSlowUntil = math.min(p.Mul, 0.75), ctx.at + secs
 		if p.Seal and ctx.objId then
 			die.sealId = ctx.objId
 		end
@@ -147,7 +216,117 @@ function Ops.Silence(env, state, boss, p, ctx)
 	if #cells > 0 then
 		state.out.dirty = true
 	end
-	return cells, { Cells = cells, Seconds = secs, Seat = boss.seat }
+	return cells, { Cells = cells, Seconds = secs, Mul = p.Mul, Seat = boss.seat }
+end
+
+-- Mark: Dice dice are marked now and lose Pips (never below 1: no die is removed) after Delay seconds. The marks are tied to the object
+-- of the cast (ctx.objId): breaking it clears them. Pick "Top" = highest pips, else the stream. Resolved in Prims.Tick.
+function Ops.Mark(env, state, boss, p, ctx)
+	local board = env.Seat(state, boss.seat).board
+	local eligible = {}
+	for cell = 1, Balance.BoardCells do
+		local die = board[cell]
+		if die and not die.markAt then
+			table.insert(eligible, cell)
+		end
+	end
+	local cells
+	if p.Pick == "Top" then
+		table.sort(eligible, function(a, b)
+			if board[a].pip ~= board[b].pip then
+				return board[a].pip > board[b].pip
+			end
+			return a < b
+		end)
+		cells = table.move(eligible, 1, math.min(p.Dice, #eligible), 1, {})
+	else
+		cells = env.pickDistinct(ctx.rng, eligible, p.Dice)
+	end
+	local at = ctx.at + p.Delay * secondsScale(state)
+	state.marks = state.marks or {}
+	for _, cell in cells do
+		local die = board[cell]
+		die.markAt = at
+		table.insert(
+			state.marks,
+			{
+				die = die,
+				boss = boss,
+				seat = boss.seat,
+				at = at,
+				pips = p.Pips,
+				objId = ctx.objId,
+				ability = ctx.ability,
+			}
+		)
+		table.insert(ctx.cells, cell)
+	end
+	if #cells > 0 then
+		state.out.dirty = true
+	end
+	return cells, { Cells = cells, Delay = at - ctx.at, Pips = p.Pips, Seat = boss.seat, StrikeAt = at + state.paused }
+end
+
+-- Regen: the boss heals Pct of its max HP per second for Seconds, or until the object of the cast is gone (Persist object: break = stop).
+function Ops.Regen(_env, state, boss, p, ctx)
+	local secs = p.Seconds * secondsScale(state)
+	boss.regen = { pct = p.Pct, at = ctx.at + secs, last = ctx.at, objId = ctx.objId, ability = ctx.ability }
+	return nil, { Pct = p.Pct, Seconds = secs }
+end
+
+-- Ward: enemies of the lane within Radius (the boss only with Self; Boss = false leaves the boss out) take Mul x damage (0 = airborne,
+-- untouchable) for Seconds. Bind = it ends early when the object of the cast is gone. Rush = Mul x speed for the same time (ends with it);
+-- Burst = { Mul, Seconds } a speed sprint from now to Seconds after the ward ends. Reflect = { Per, Dice, Seconds, Max }: every Per x max HP of
+-- damage the warded enemy absorbs silences Dice dice for Seconds (Max times), resolved in Prims.Tick.
+function Ops.Ward(env, state, boss, p, ctx)
+	local ids = {}
+	local at = ctx.at + p.Seconds
+	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, p.Boss ~= false) do
+		if not p.Self or e == boss then
+			local ward = {
+				mul = p.Mul,
+				at = at,
+				objId = if p.Bind then ctx.objId else nil,
+				boss = boss,
+				ability = ctx.ability,
+				taken = 0,
+			}
+			if p.Reflect then
+				ward.reflect, ward.left = p.Reflect, p.Reflect.Max or 4
+				ward.rng = Random.new(
+					(boss.ability and boss.ability.seed or 0) + 977 + (boss.ability and boss.ability.casts or 0)
+				)
+			end
+			e.ward = ward
+			local rush = p.Rush or (p.Burst and p.Burst.Mul)
+			if rush and e ~= boss then
+				e.rush = math.max(e.rush or 1, math.min(1.5, rush))
+				e.rushUntil = math.max(e.rushUntil or 0, at + (if p.Burst then p.Burst.Seconds else 0))
+				ward.rushUntil = if p.Rush then e.rushUntil else nil
+				env.refreshSpeed(state, e, ctx.at)
+			end
+			table.insert(ids, e.id)
+		end
+	end
+	return nil, { Count = #ids, Ids = ids, Mul = p.Mul, Seconds = p.Seconds }
+end
+
+-- Consume: the boss eats up to Max summoned enemies of its lane within Radius (they die without MP, kill credit or on-kill procs) and heals
+-- Pct of its max HP per ant.
+function Ops.Consume(env, state, boss, p, ctx)
+	local eaten = {}
+	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, false) do
+		if e.summoned and e.kind ~= "Boss" and #eaten < (p.Max or 6) then
+			e.hp, e.consumed = 0, true
+			table.insert(eaten, e.id)
+		end
+	end
+	if #eaten > 0 and boss.hp > 0 then
+		boss.hp = math.min(boss.maxHp, boss.hp + #eaten * p.Pct * boss.maxHp)
+		env.updateEnemy(state, boss)
+		state.out.dirty = true
+	end
+	return nil, { Count = #eaten, Ids = eaten, Pct = p.Pct }
 end
 
 -- Swap: Pairs pairs of dice trade cells (boss-locked dice stay). A merge-in-waiting breaks up; nothing is lost.
@@ -199,14 +378,20 @@ function Ops.Sp(env, state, boss, p, _ctx)
 	return nil, { Amount = p.Amount }
 end
 
--- Cleanse: frees the dice sealed by ctx.objId (every sealed die of the seat when there is none).
+-- Cleanse: frees the dice sealed by ctx.objId (every sealed die of the seat when there is none): silences and slows end, marks are cleared.
 function Ops.Cleanse(env, state, boss, _p, ctx)
 	local board = env.Seat(state, boss.seat).board
 	local freed = 0
 	for cell = 1, Balance.BoardCells do
 		local die = board[cell]
 		if die and die.sealId and (ctx.objId == nil or die.sealId == ctx.objId) then
-			die.lockedUntil, die.sealId, die.bossSilence = nil, nil, nil
+			die.lockedUntil, die.sealId, die.bossSilence, die.bSlow, die.bSlowUntil = nil, nil, nil, nil, nil
+			freed += 1
+		end
+	end
+	for _, m in table.clone(state.marks or {}) do
+		if m.seat == boss.seat and (ctx.objId == nil or m.objId == ctx.objId) then
+			Prims.ClearMark(state, m, "clear")
 			freed += 1
 		end
 	end
@@ -362,6 +547,7 @@ local function runList(env, state, obj, list)
 		rng = Random.new(boss.ability.seed + obj.id * 31 + boss.ability.casts),
 		at = state.lastNow,
 		objId = obj.id,
+		ability = obj.ability,
 		cells = {},
 	}
 	for _, op in list do
@@ -389,8 +575,115 @@ function Prims.Hit(env, state, id: number): boolean
 	return false
 end
 
--- Per step: Persist objects whose time is up run OnExpire; the objects of a dead or gone boss vanish quietly (their dice are freed).
+-- A state record the client can read (Phase "state": unknown abilities are ignored by EnemyView, so a new kind costs nothing there).
+local function emitState(state, id: number, ability: string?, info)
+	table.insert(
+		state.out.A,
+		{ Id = id, Ability = ability, Phase = "state", At = state.lastNow + state.paused, Info = info }
+	)
+	state.out.dirty = true
+end
+
+local function objectAlive(state, id: number): boolean
+	for _, obj in state.objects or {} do
+		if obj.id == id then
+			return true
+		end
+	end
+	return false
+end
+
+local function bossAlive(state, boss): boolean
+	return boss.hp > 0 and table.find(state.enemies, boss) ~= nil
+end
+
+-- Drops one pending mark (op "clear" = broken / the boss left, "strike" is emitted by the resolver).
+function Prims.ClearMark(state, m, op: string)
+	local i = table.find(state.marks, m)
+	if i then
+		table.remove(state.marks, i)
+	end
+	m.die.markAt = nil
+	emitState(state, m.boss.id, m.ability, { Op = op, MarkSeat = m.seat })
+end
+
+local function tickRegen(env, state, now: number)
+	for _, e in state.enemies do
+		local r = e.regen
+		if r then
+			if (r.objId and not objectAlive(state, r.objId)) or e.hp <= 0 then
+				e.regen = nil
+			else
+				local to = math.min(now, r.at)
+				if to > r.last and e.hp > 0 then
+					e.hp = math.min(e.maxHp, e.hp + r.pct * e.maxHp * (to - r.last))
+					r.last = to
+					env.updateEnemy(state, e)
+				end
+				if now >= r.at then
+					e.regen = nil
+				end
+			end
+		end
+	end
+end
+
+local function tickWards(env, state, now: number)
+	for _, e in state.enemies do
+		local w = e.ward
+		if w then
+			local gone = w.objId ~= nil and not objectAlive(state, w.objId)
+			if w.reflect and w.left > 0 and e.hp > 0 then
+				local per = w.reflect.Per * e.maxHp
+				local n = math.min(w.left, math.floor(w.taken / per))
+				for _ = 1, n do
+					local ctx = { rng = w.rng, at = now, ability = w.ability, cells = {} }
+					local cells = Ops.Silence(env, state, w.boss, w.reflect, ctx)
+					emitState(state, w.boss.id, w.ability, { Op = "reflect", Cells = cells, Seat = w.boss.seat })
+				end
+				w.left -= n
+				w.taken -= n * per
+			end
+			if gone or now >= w.at then
+				e.ward = nil
+				if gone and w.rushUntil and e.rushUntil == w.rushUntil then -- the chant ended early: its speed goes with it
+					e.rush, e.rushUntil = nil, nil
+					env.refreshSpeed(state, e, now)
+				end
+				emitState(state, e.id, w.ability, { Op = "ward_end" })
+			end
+		end
+	end
+end
+
+local function tickMarks(env, state, now: number)
+	for _, m in table.clone(state.marks or {}) do
+		if not bossAlive(state, m.boss) then
+			Prims.ClearMark(state, m, "clear")
+		elseif now >= m.at then
+			local board = env.Seat(state, m.seat).board
+			local cell = table.find(board, m.die)
+			if cell then
+				m.die.pip = math.max(1, m.die.pip - m.pips)
+			end
+			table.remove(state.marks, table.find(state.marks, m))
+			m.die.markAt = nil
+			state.out.dirty = true
+			emitState(
+				state,
+				m.boss.id,
+				m.ability,
+				{ Op = "strike", Cells = if cell then { cell } else {}, Pips = m.pips, Seat = m.seat }
+			)
+		end
+	end
+end
+
+-- Per step: boss regeneration, wards and marks run, Persist objects whose time is up run OnExpire; the objects of a dead or gone boss vanish quietly (their dice are freed).
 function Prims.Tick(env, state, now: number)
+	tickRegen(env, state, now)
+	tickWards(env, state, now)
+	tickMarks(env, state, now)
 	local objects = state.objects
 	if objects == nil or #objects == 0 then
 		return
@@ -433,6 +726,67 @@ function Prims.View(state): { any }
 		table.insert(list, view(state, obj, "state", nil))
 	end
 	return list
+end
+
+-- Read-only list of the running boss effects for the State snapshot (BossEffects): marks (Cell, strike time), regenerating bosses,
+-- warded enemies, slowed dice. nil when none (reconnect and VFX: BOSS_VFX_BRIEF_W1.md).
+function Prims.EffectsView(env, state): { any }?
+	local list = {}
+	for _, m in state.marks or {} do
+		local cell = table.find(env.Seat(state, m.seat).board, m.die)
+		table.insert(
+			list,
+			{
+				Kind = "mark",
+				Seat = m.seat,
+				Cell = cell,
+				StrikeAt = m.at + state.paused,
+				Pips = m.pips,
+				ObjectId = m.objId,
+				Boss = m.boss.id,
+			}
+		)
+	end
+	for _, e in state.enemies do
+		if e.regen then
+			table.insert(
+				list,
+				{
+					Kind = "regen",
+					Id = e.id,
+					Pct = e.regen.pct,
+					Until = e.regen.at + state.paused,
+					ObjectId = e.regen.objId,
+				}
+			)
+		end
+		if e.ward then
+			table.insert(
+				list,
+				{
+					Kind = "ward",
+					Id = e.id,
+					Mul = e.ward.mul,
+					Until = e.ward.at + state.paused,
+					ObjectId = e.ward.objId,
+					Reflect = e.ward.reflect ~= nil,
+				}
+			)
+		end
+	end
+	for index = 1, if state.partner then 2 else 1 do
+		local board = env.Seat(state, index).board
+		for cell = 1, Balance.BoardCells do
+			local die = board[cell]
+			if die and die.bSlowUntil and die.bSlowUntil > state.lastNow then
+				table.insert(
+					list,
+					{ Kind = "slow", Seat = index, Cell = cell, Mul = die.bSlow, Until = die.bSlowUntil + state.paused }
+				)
+			end
+		end
+	end
+	return if #list > 0 then list else nil
 end
 
 return Prims

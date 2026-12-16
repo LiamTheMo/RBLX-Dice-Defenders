@@ -83,9 +83,9 @@ Worlds.Info = table.freeze({
 			variant("W1F2", "Runner", "Shard Bat", "ShardBat", "#8F6BFF"),
 			variant("W1E1", "Brute", "Rift Ogre", "RiftOgre", "#4B2F8C"),
 			variant("W1E2", "Brute", "Gate Knight", "GateKnight", "#1B1633"),
-			variant("W1B1", "Boss", "Rift Warden", "RiftWarden", "#3B2A7A", 1, "GoblinKing"),
-			variant("W1B2", "Boss", "Umbral Sovereign", "UmbralSovereign", "#150F2B", 1, "CursedKing"),
-			variant("W1B3", "Boss", "Gate Hydra", "GateHydra", "#5C3FB5", 1, "CourtJester"),
+			variant("W1B1", "Boss", "King Ant", "KingAnt", "#3A2A33", 1, "GoblinKing"),
+			variant("W1B2", "Boss", "Mage Orc", "MageOrc", "#6A2A6B", 1, "CursedKing"),
+			variant("W1B3", "Boss", "Crimson Knight", "CrimsonKnight", "#8A1C2B", 1, "CourtJester"),
 		},
 	}),
 	world({
@@ -168,9 +168,9 @@ Worlds.Looks = (function()
 	return table.freeze(all)
 end)()
 
--- Target on-screen height in studs per role (a board cell is 6 studs). A variant whose own model is loaded is scaled to exactly this
+-- Target on-screen height in studs per role (a board cell is 6 studs; bosses are 26: much bigger than elites, they may overlap neighbouring lanes). A variant whose own model is loaded is scaled to exactly this
 -- (times its optional fine-tune Scale), whatever the model's native size, so fast < normal < elite < boss in every world.
-Worlds.TargetHeight = table.freeze({ Grunt = 4.0, Runner = 3.2, Brute = 6.0, Boss = 10.4 })
+Worlds.TargetHeight = table.freeze({ Grunt = 4.0, Runner = 3.2, Brute = 6.0, Boss = 26 })
 
 -- Scale for a variant's own model of measured `modelHeight` studs.
 function Worlds.ScaleFor(look: { Role: string, Scale: number }, modelHeight: number): number

@@ -29,6 +29,7 @@ function BossAbilities.New(variant: string, spawnAt: number, seed: number?, worl
 		phase = "idle",
 		phaseIndex = phase,
 		cycle = 1, -- casts picked in the current phase (the first is picked above)
+		procced = phase, -- highest phase whose opener has been scheduled: a crossed threshold forces the next one (see Tick)
 		interval = interval,
 		castAt = spawnAt + kit.First,
 		bornAt = spawnAt,
@@ -61,6 +62,17 @@ function BossAbilities.Tick(state, now: number, progress: number?): { Event }
 		local castAt = state.castAt
 		local startAt = castAt - cfg.CastAt
 		if state.phase == "idle" then
+			-- Phase openers always proc: the moment the HP threshold of a phase is met and nothing is playing, that phase's first
+			-- ability starts now (it pre-empts the waiting timed cast; missed phases fire one after another, in order).
+			if Kits.Pick(state.kitName, progress or 0, 0) > state.procced then
+				state.procced += 1
+				local _, id, interval = Kits.Pick(state.kitName, state.kit.Phases[state.procced].From, 0)
+				state.phaseIndex, state.cycle, state.interval = state.procced, 1, interval
+				cfg = Kits.Ability(state.kitName, id)
+				state.cfg = cfg
+				castAt = now + cfg.CastAt
+				state.castAt, startAt = castAt, now
+			end
 			if now >= startAt then
 				state.phase = "windup"
 				table.insert(events, { Phase = "windup", At = startAt, CastAt = castAt, Ability = cfg.Id, Cfg = cfg })

@@ -1,4 +1,4 @@
--- Mythic movesets M01-M05 (Shared/Movesets/Mythic, Shared/PipAbilities/Mythic): data is valid, every pip row shows numbers, pip 7 has a
+-- Mythic movesets M04 (Shared/Movesets/Mythic, Shared/PipAbilities/Mythic): data is valid, every pip row shows numbers, pip 7 has a
 -- capstone, and a deterministic smoke run fires every move row of every die at least once (tap rows through Match.TryCast).
 
 local Server = game:GetService("ServerScriptService").Server
@@ -12,7 +12,7 @@ local PipAbilities = require(Shared.PipAbilities)
 
 local DT = 0.1
 local STILL = 0.001
-local IDS = { "M01", "M02", "M03", "M04", "M05" }
+local IDS = { "M04" }
 
 local function newState(coop: boolean?)
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck, if coop then Dice.Deck else nil)
@@ -43,7 +43,7 @@ local function addEnemy(state, kind, hp, dist)
 	state.nextEnemyId += 1
 end
 
--- Steps the match and remembers every move marker that fired ("M01.red" -> times).
+-- Steps the match and remembers every move marker that fired ("M04.red" -> times).
 local function runFor(state, seconds, fired)
 	local t = state.lastNow
 	for _ = 1, math.floor(seconds / DT + 0.5) do
@@ -107,8 +107,7 @@ test("every Mythic pip row is generated, shows numbers, stays in the word limits
 		)
 		expect(not Moveset.IsPlaceholder or not Moveset.IsPlaceholder(id), id .. " is not on the placeholder")
 	end
-	expectEq(#PipAbilities.rows("M01"), 6, "M01 has Evo 1 and Evo 2 rows")
-	expectEq(#PipAbilities.rows("M02"), 6, "M02 has Evo 1 and Evo 2 rows")
+	expectEq(#PipAbilities.rows("M04"), 6, "M04 has Evo 1 and Evo 2 rows")
 end)
 
 -- Which markers every die must fire in the smoke run: all its non-passive moves (evo rows with the evolution set).
@@ -145,7 +144,7 @@ local function smoke(id, evo, coop)
 		if m.on == "Tap" then
 			local pick = if m.pick == "Cells" then { cell = 8, cell2 = 5 } else nil
 			local ok, code = Match.TryCast(state, id, 1, pick)
-			for _ = 1, 10 do -- a Morph disguise (M04) hides the die for a few seconds
+			for _ = 1, 10 do -- a Morph disguise (XM04) hides the die for a few seconds
 				if ok or code ~= "NotCastable" then
 					break
 				end
@@ -171,7 +170,7 @@ end
 
 test("smoke: every Mythic move row (Passive rows aside) fires at least once in a deterministic run", function()
 	for _, id in IDS do
-		local fired = smoke(id, if id == "M01" or id == "M02" then 2 else 1, true)
+		local fired = smoke(id, 2, true)
 		for _, m in Data.Dice[id].moves do
 			if m.on ~= "Passive" then
 				expect(
@@ -198,17 +197,17 @@ test("smoke: a Mythic die below pip 3 fires no moves, and a pip 3 die has no pip
 	end
 end)
 
-test("M01 collapse takes a share of max hp from every enemy and a tiny one from a boss; the cooldown holds", function()
+test("M04 collapse takes a share of max hp from every enemy and a tiny one from a boss; the cooldown holds", function()
 	local state = newState()
 	local fired = {}
-	place(state, 5, "M01", 7)
+	place(state, 5, "M04", 7)
 	addEnemy(state, "Grunt", 1e6, 40)
 	addEnemy(state, "Boss", 1e6, 60)
 	local before = {}
 	for _, e in state.enemies do
 		before[e.id] = e.hp
 	end
-	expect(Match.TryCast(state, "M01", 1), "cast")
+	expect(Match.TryCast(state, "M04", 1), "cast")
 	for _, e in state.enemies do
 		local lost = (before[e.id] - e.hp) / e.maxHp
 		expect(lost > 0.003, e.kind .. " lost health: " .. lost)
@@ -218,13 +217,6 @@ test("M01 collapse takes a share of max hp from every enemy and a tiny one from 
 			expect(lost < 0.01, "a boss loses only a sliver: " .. lost)
 		end
 	end
-	expectEq(select(2, Match.TryCast(state, "M01", 1)), "Cooldown")
+	expectEq(select(2, Match.TryCast(state, "M04", 1)), "Cooldown")
 	runFor(state, 0.2, fired)
-end)
-
-test("M05 smoke is deterministic: two identical runs give the same marker counts", function()
-	local a, b = smoke("M05", 1, false), smoke("M05", 1, false)
-	for k, v in a do
-		expectEq(b[k], v, k)
-	end
 end)
