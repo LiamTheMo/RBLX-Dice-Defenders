@@ -1,8 +1,8 @@
--- Evolve menu logic (Bag/EvolveLogic), the Catalog's Evolution block and the Dice detail's EVOLVE button.
+-- Evolve menu logic (Evolve/EvolveLogic), the Catalog's Evolution block, the Evolver picker list and the Bag (no EVOLVE button).
 
-local Bag = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Bag
-local EvolveLogic = require(Bag.EvolveLogic)
-local DiceTab = require(Bag.Tabs.Dice)
+local Controllers = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers
+local EvolveLogic = require(Controllers.Evolve.EvolveLogic)
+local DiceTab = require(Controllers.Bag.Tabs.Dice)
 local Server = game:GetService("ServerScriptService").Server
 local Catalog = require(Server.Rules.Catalog)
 local Evolution = require(Server.Rules.Evolution)
@@ -110,29 +110,51 @@ test("every EvolveDie reply code has a toast", function()
 	end
 end)
 
-test("Dice detail: EVOLVE appears between UPGRADE and EQUIP only at the top level of an evolvable die", function()
-	local meta = {
-		Gold = 0,
-		Deck = {},
-		Items = {},
-		Dice = {
-			{ Id = "L02", Level = 15, Copies = 0 },
-			{ Id = "L01", Level = 3, Copies = 0 },
-			{ Id = "C01", Level = 15, Copies = 0 },
-		},
+test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", function()
+	local on = table.clone(cat.Evolution)
+	on.Enabled = true
+	local cost = Evolution.Cost("L02", 1)
+	local mat = Stages.Material[1][cost.Tier]
+	local entries = {
+		{ Id = "C01", Rarity = "Common", Level = 15, Evo = 0 },
+		{ Id = "L01", Rarity = "Legendary", Level = 3, Evo = 0 },
+		{ Id = "L02", Rarity = "Legendary", Level = 15, Evo = 0 },
 	}
-	local byId = {}
-	for _, it in DiceTab.GetItems(meta, cat) do
-		byId[it.Id] = it
+	local common = { LevelMax = 15, Items = { [mat] = cost.Amount }, Evolution = on }
+	local out = EvolveLogic.list(entries, common)
+	expectEq(#out.Rows, 2, "commons are not listed")
+	expectEq(out.Rows[1].Id, "L02", "ready first")
+	expectEq(out.Rows[1].Chip, "Ready", "chip")
+	expectEq(out.Rows[2].Chip, "NeedLevel", "below the top level")
+	expect(out.Counts.Ready == 1 and out.Counts.NeedLevel == 1 and out.Counts.Maxed == 0, "counts")
+	common.Items = {}
+	expectEq(EvolveLogic.list(entries, common).Rows[1].Chip, "NeedMaterials", "short on materials")
+	local soon =
+		EvolveLogic.list(entries, { LevelMax = 15, Items = { [mat] = cost.Amount }, Evolution = cat.Evolution })
+	expectEq(soon.Rows[1].Chip, "Ready", "the coming-soon switch does not change the chip")
+	entries[3].Evo = 1
+	expectEq(EvolveLogic.list(entries, common).Rows[2].Chip, "Maxed", "maxed sorts last")
+	local none = EvolveLogic.list({ entries[1] }, common)
+	expect(none.Empty and #none.Rows == 0, "empty state")
+end)
+
+test("Bag Dice detail has no EVOLVE button any more", function()
+	local meta = { Gold = 0, Deck = {}, Items = {}, Dice = { { Id = "L02", Level = 15, Copies = 0 } } }
+	local item = DiceTab.GetItems(meta, cat)[1]
+	for _, b in DiceTab.Detail(item).Buttons do
+		expect(b.Id ~= "Evolve", "no Evolve button")
 	end
-	local function ids(item)
-		local out = {}
-		for _, b in DiceTab.Detail(item).Buttons do
-			table.insert(out, b.Id)
-		end
-		return table.concat(out, ",")
+end)
+
+test("Evolver NPC definition: named, prompt, spot clear of the other lobby NPCs", function()
+	local Defs = require(game:GetService("ReplicatedStorage").Shared.EvolverDefs)
+	expect(Defs.Name == "EvolverNpc" and Defs.Prompt == "EvolvePrompt", "names the server and client agree on")
+	local function flat(a: Vector3, b: Vector3)
+		return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 	end
-	expectEq(ids(byId.L02), "Upgrade,Evolve,Equip", "legendary at top level")
-	expectEq(ids(byId.L01), "Upgrade,Equip", "below the top level")
-	expectEq(ids(byId.C01), "Upgrade,Equip", "common")
+	-- the other NPCs' positions in the game place (2026-12-15); each ring is 8 studs, re-arm 11
+	expect(flat(Defs.Spot, Vector3.new(-56.5, 0, -34)) >= 22, "Trait NPC")
+	expect(flat(Defs.Spot, Vector3.new(24, 0, 46.5)) >= 22, "Rewards NPC")
+	expect(flat(Defs.Spot, Vector3.new(-11, 0, 54)) >= 22, "Leaderboard NPC")
+	expect(flat(Defs.Spot, Vector3.new(0, 0, -0.7)) > 25 + 11, "Roll station radius")
 end)

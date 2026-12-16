@@ -4,7 +4,7 @@
 -- EvolveLogic.state({ Id, Rarity, Level, LevelMax, Evo, Items = { [id] = qty }, Evolution = Catalog.Evolution?, Soon = bool? }) ->
 --   { State, Stage (now), Max, Next (stage the button buys, nil when Maxed or not eligible), Cost?, Show }
 -- State: NotEligible | Maxed | NeedLevel | ComingSoon | NeedMaterials | Ready. Cost = { Tier, Amount, Have, Ids = { world 1, world 2 } }.
--- Show = the Dice detail draws an EVOLVE button (eligible, at the top level, not maxed).
+-- Show = the confirm panel offers the evolve (eligible, at the top level, not maxed).
 -- Soon = the server answered ComingSoon this session (Catalog.Evolution.Enabled == false says the same up front).
 
 local PipTiers = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PipTiers"))
@@ -90,6 +90,59 @@ function EvolveLogic.state(input)
 		out.State = "Ready"
 	end
 	return out
+end
+
+-- The picker's chip for one die: what stops it (independent of the coming-soon switch, which the panel reports).
+local CHIP_RANK = { Ready = 1, NeedMaterials = 2, NeedLevel = 3, Maxed = 4 }
+local RARITY_RANK = { Secret = 3, Mythic = 2, Legendary = 1 }
+
+-- The Evolver's first screen: the owned dice that can evolve, ready first, then short on materials, short on level, maxed last
+-- (rarer, then Id, within a group). entries = { { Id, Name?, Rarity, Level, LevelMax? (per rarity), Evo } }, common = { LevelMax, Items, Evolution, Soon }.
+-- -> { Rows = { { Id, Name, Rarity, Chip, State, Stage, Max, MatId? } }, Counts = { Ready, NeedMaterials, NeedLevel, Maxed }, Empty = bool }
+function EvolveLogic.list(entries, common)
+	local rows = {}
+	local counts = { Ready = 0, NeedMaterials = 0, NeedLevel = 0, Maxed = 0 }
+	for _, e in entries do
+		local st = EvolveLogic.state({
+			Id = e.Id,
+			Rarity = e.Rarity,
+			Level = e.Level,
+			LevelMax = e.LevelMax or common.LevelMax,
+			Evo = e.Evo,
+			Items = common.Items,
+			Evolution = common.Evolution,
+			Soon = common.Soon,
+		})
+		if st.State ~= "NotEligible" then
+			local chip = if st.State == "Maxed"
+				then "Maxed"
+				elseif st.State == "NeedLevel" then "NeedLevel"
+				elseif st.Cost and st.Cost.Have < st.Cost.Amount then "NeedMaterials"
+				else "Ready"
+			counts[chip] += 1
+			table.insert(rows, {
+				Id = e.Id,
+				Name = e.Name or e.Id,
+				Rarity = e.Rarity,
+				Chip = chip,
+				State = st.State,
+				Stage = st.Stage,
+				Max = st.Max,
+				MatId = st.Cost and st.Cost.Ids[1],
+			})
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.Chip ~= b.Chip then
+			return CHIP_RANK[a.Chip] < CHIP_RANK[b.Chip]
+		end
+		local ra, rb = RARITY_RANK[a.Rarity] or 0, RARITY_RANK[b.Rarity] or 0
+		if ra ~= rb then
+			return ra > rb
+		end
+		return a.Id < b.Id
+	end)
+	return { Rows = rows, Counts = counts, Empty = #rows == 0 }
 end
 
 -- The toast for a disabled confirm (nil when Ready).

@@ -55,8 +55,15 @@ local function quadOut(u: number): number
 	return Fx.Easing.quadOut(u)
 end
 
-local LIMITS =
-	{ GoblinKing = 3, CursedKing = 4, CourtJester = 3, AvalancheKing = 12, BlizzardShaman = 12, IceDragon = 6 }
+local LIMITS = {
+	GoblinKing = 3,
+	CursedKing = 4,
+	CourtJester = 3,
+	AvalancheKing = 12,
+	BlizzardShaman = 12,
+	IceDragon = 6,
+	Generic = 4,
+}
 local PORTAL_LIFT = 1.25 -- as BoardView: the portal centre above the route point
 local limiters: { [string]: any } = {}
 local folder: Folder? = nil
@@ -510,6 +517,44 @@ function CJ.Impact(_model: Model, _rig: any, info: Info)
 	end)
 end
 
+-- Generic: the placeholder for every ability without hand-made VFX (BossAbilityLib Fx = "Generic"): a ring in the ability's colour
+-- closes in at the boss's feet during the windup, a second one bursts out at the cast (a Cancelled cast shows none). The VFX pass
+-- should replace this per ability, hung on info.Info.Mk (the Marks keys).
+local GEN = {}
+
+function GEN.Windup(_model: Model, _rig: any, info: Info)
+	local dur = BossFxData.WindupSeconds(info.CastAt, MatchClock.Now()) / MatchClock.Mult()
+	local center = ground(info.Position)
+	local color = Color3.fromHex(info.Config.Color or "#FFFFFF")
+	play("Generic", dur, function(owned)
+		local ring = mesh(owned, "Fx_Ring", color, flat(9), CFrame.new(center))
+		return function(_t, u)
+			if ring then
+				ring.Size = flat(9 - 6 * quadOut(u))
+				fade(ring, 0.3 + 0.7 * u, 0.3)
+			end
+		end
+	end)
+end
+
+function GEN.Cast(_model: Model, _rig: any, info: Info)
+	if type(info.Info) == "table" and info.Info.Cancelled then
+		return
+	end
+	local center = ground(info.Position)
+	local color = Color3.fromHex(info.Config.Color or "#FFFFFF")
+	play("Generic", 0.5, function(owned)
+		local ring = mesh(owned, "Fx_Ring", color, flat(3), CFrame.new(center))
+		return function(_t, u)
+			if ring then
+				ring.Size = flat(3 + 12 * quadOut(u))
+				fade(ring, 1 - u, 0.1)
+			end
+		end
+	end)
+end
+
+BossFx.Generic = { Windup = GEN.Windup, Cast = GEN.Cast, Impact = noop } :: { [string]: Hook }
 BossFx.GoblinKing = { Windup = GK.Windup, Cast = GK.Cast, Impact = noop } :: { [string]: Hook }
 BossFx.CursedKing = { Windup = CK.Windup, Cast = CK.Cast, Impact = noop } :: { [string]: Hook }
 BossFx.CourtJester = { Windup = CJ.Windup, Cast = CJ.Cast, Impact = CJ.Impact } :: { [string]: Hook }

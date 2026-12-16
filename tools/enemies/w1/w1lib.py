@@ -173,11 +173,11 @@ def process(cfg):
     info["tris_before"] = tri_count(mesh)
     info["flipped_fixed"] = fix_flipped(mesh)
     render_pair(mesh, rig, os.path.join(opt, "before.png"))
-    if cfg.get("cull"):  # hidden-face removal first (tools/enemies/cull_hidden.py), only then any decimation
+    if cfg.get("cull"):  # conservative hidden-face removal + hole-checked decimation (tools/enemies/cull_hidden.py)
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
         import cull_hidden
-        info["cull"] = cull_hidden.cull(mesh, rig, act, **cfg["cull"])
-        info["tris_before"] = info["tris_before"]  # kept: the original count
+        info["cull"] = cull_hidden.optimise(mesh, rig, act, cfg.get("target"), **cfg["cull"])
+        cfg = dict(cfg, target=None)
     if cfg.get("target") and info["tris_before"] > cfg["target"]:
         _, _, after = decimate(mesh, cfg["target"])
     else:

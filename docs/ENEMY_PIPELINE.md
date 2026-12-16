@@ -34,3 +34,15 @@ Other enemies: change only the `BONES`/`WEIGHT_SEGS` block (find feet by cluster
 - Skinned FBX import in Studio and the Luau anim player are NOT tested (no Studio use allowed in this job). Meshy API / `generate_3d` (disabled, needs a key) was not used.
 - Reference: `reference_sheet.png` + `hero.png` made earlier in ChatGPT (about 1.5 min); the old 1.83M-face generation remains in Meshy assets and is unused.
 - Batching ~30 enemies: loop the browser steps (about 6 min each, 20 credits) then the finishing script; AO bake can be lowered to 2048 (4x faster) if time matters.
+
+## Hidden-face removal (all later enemy models) and texture upload rule
+- `tools/enemies/cull_hidden.py` deletes every triangle that can never be seen: a triangle stays only if, in at least one sampled pose, a ray from one of
+  its sample points (centroid + 3 near the corners, lifted off the surface) escapes in some direction of its front hemisphere (a camera at any distance, any
+  direction, from above and below too). Poses = the evaluated armature-deformed mesh at `frames` evenly spaced action frames plus the rest pose, so a face that
+  only shows during the walk is kept. Arguments: `rays` (Fibonacci sphere directions, default 600) and `frames` (default 8). UVs and weights are untouched.
+  Standalone: `blender -b file.blend --python tools/enemies/cull_hidden.py -- --rays 600 --frames 8 --action <Action> --save out.blend`.
+  In the W1 chain it runs inside `w1lib.process(cfg)` when `cfg["cull"]` is set: `blender -b --python tools/enemies/w1/run_cull.py -- all 600 8 budget`
+  (cull first, then planar dissolve + collapse decimation only if still above the role budget). Always compare multi-angle renders before keeping a result.
+- **Texture**: never use the Image the FBX importer extracts (it is stored about 1.6-1.8x brighter than the PNG, which made the enemies look washed-out). Upload the
+  owner's colour PNG directly (Open Cloud, assetType Image, group 33284082, `EnemyTex_<Name>`), put that id in `EnemyAssets.Models[...].Texture`, and read it back
+  with an EditableImage in Studio to check the pixels equal the PNG.

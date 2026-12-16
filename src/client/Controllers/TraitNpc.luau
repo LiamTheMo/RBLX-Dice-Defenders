@@ -6,6 +6,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Lobby = require(script.Parent.Lobby)
 local LobbyBeacons = require(script.Parent.LobbyBeacons)
+local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EvolverDefs"))
 local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
 
@@ -177,6 +178,13 @@ function TraitNpc.Start()
 		"SEASON REWARDS!",
 		Color3.fromRGB(120, 200, 255)
 	)
+	task.spawn(
+		addRewardsHologram,
+		EvolverDefs.Name,
+		EvolverDefs.Subtitle,
+		EvolverDefs.Title,
+		Color3.fromRGB(255, 190, 40)
+	)
 	local hide: { [ProximityPrompt]: () -> () } = {}
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Name == PROMPT and hide[prompt] == nil then
@@ -195,6 +203,8 @@ function TraitNpc.Start()
 			Lobby.OpenTrait()
 		elseif prompt.Name == "CommunityPrompt" then
 			Lobby.OpenCommunity()
+		elseif prompt.Name == EvolverDefs.Prompt then
+			Lobby.OpenEvolve()
 		elseif prompt.Name == "BoardPrompt" then
 			Lobby.OpenBoardRewards()
 		end

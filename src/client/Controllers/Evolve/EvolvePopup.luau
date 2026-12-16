@@ -1,16 +1,16 @@
--- Evolve panel: opened by the Dice detail's EVOLVE button. Left the die at its current stage with its star track, an arrow, the
+-- Evolve panel: opened by a tap on a die in the Evolver NPC's picker (Evolve/Evolve). Left the die at its current stage with its star track, an arrow, the
 -- evolved preview (gold glow, gold star), the new EVO row text, the material cost cell (have / need, red when short) and a confirm
 -- button (grey with a padlock until every requirement is met). Pure view: state comes from Bag/EvolveLogic, a confirm is reported
--- through OnConfirm, a tap on a cost cell through OnMaterial; the Bag sends EvolveDie. The same design-px layout on phone and desktop
--- (a UIScale fits it inside the Bag window). Chrome and dismiss rules copy Bag/QtyPopup (backdrop tap and the X close it).
+-- through OnConfirm, a tap on a cost cell through OnMaterial; the Evolve menu sends EvolveDie. The same design-px layout on phone and desktop
+-- (a UIScale fits it inside the menu window). Chrome and dismiss rules copy Bag/QtyPopup (backdrop tap and the X close it).
 -- EvolvePopup.new(parent, z) -> popup :Open(state, ctx) :Set(state, ctx) :Celebrate() :OnConfirm(cb()) :OnMaterial(cb(ids)) :Hide() :IsOpen()
 -- ctx = { Id, Name, Materials = { [itemId] = { Name } } }; state = EvolveLogic.state(...).
 
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
-local Chrome = require(script.Parent.Chrome)
-local Parts = require(script.Parent.Parts)
+local Chrome = require(script.Parent.Parent.Bag.Chrome)
+local Parts = require(script.Parent.Parent.Bag.Parts)
 local EvolveLogic = require(script.Parent.EvolveLogic)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Shared = require(script.Parent.Parent.SharedSprites)

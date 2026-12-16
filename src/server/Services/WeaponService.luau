@@ -141,7 +141,7 @@ local function hitAt(player: Player, character: Model, id: string)
 	local effects = Inventory.Weapons[id] and Inventory.Weapons[id].Effects
 	if effects and equippedId(player) == id then
 		local hit = MatchService.WeaponHit(player, Weapons.ById[id], effects, root.Position, root.CFrame.LookVector)
-		if hit and hit.Enemies + hit.Portals + hit.Pillars + hit.Locks > 0 then
+		if hit and hit.Enemies + hit.Portals + hit.Pillars + hit.Locks + hit.Objects > 0 then
 			character:SetAttribute("WeaponHit", ((character:GetAttribute("WeaponHit") :: number?) or 0) + 1) -- clients play the hit sound
 		end
 	end

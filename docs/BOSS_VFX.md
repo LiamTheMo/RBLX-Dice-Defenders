@@ -76,6 +76,8 @@ Use the Test Place, Studio window in front.
 - Look status at hand-off (independent reviewers, still frames only): Goblin King passes 3.5 on every still score; Court Jester and Cursed King are at about 3.0-3.5 (CK weakest: ribbons read banded, haze brownish on the tan floor). Motion was never verified (no strips: the lab renders blank in Studio).
 
 ### Boss ability presentation (not part of the cutscene or auras)
+
+**2026-12-15: abilities are now data** (`Shared/BossAbilityLib` + `Shared/BossKits`, see `BOSS_ABILITIES_V2.md` and `BOSS_ABILITY_AUTHORING.md`). A boss casts several abilities by phase; the table below lists each variant's signature (phase 1) ability. The client picks the hook set by the ability's `Fx` (legacy hand-made sets, else `BossFx.Generic`), and breakable objects draw through `Effects/BossObjectFx`.
 Server rules are in `Rules/BossAbilities` with tuning in `Bosses.Ability`; the client plays them with `BossAbilityPlayer.luau` (baked clips in `BossAbilityData/<Variant>.luau`, blended over `BossWalk` data in `BossWalkData/`) and `Effects/BossFx.luau` (+ `BossFxData`, `PortalFx`, `LockFx`). Bosses and abilities in code:
 
 | World | Boss (Bosses id) | Ability id | Interval |

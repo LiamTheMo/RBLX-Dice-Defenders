@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local Lib = require(ReplicatedStorage.Shared.BossAbilityLib)
 local Frost = require(script.Parent.Effects.FrostState)
 local BossWalk = require(script.Parent.BossWalk)
 local BossFx = require(script.Parent.Effects.BossFx)
@@ -68,7 +69,28 @@ function BossAbilityPlayer.Sample(data: Data?, clipSeconds: number, t: number): 
 	return { poses = BossWalk.PoseClip(data, t * (data.Fps or 30)), weight = weight }
 end
 
-local function infoOf(e, record, variant: string): BossFx.Info
+-- The hook set (BossFx key) that plays an ability: the library's Fx (a legacy boss key = its hand-made VFX, or "Generic"). A legacy
+-- set only fits the boss it was made for, so on another boss it falls back to the generic placeholder.
+local function fxKeyOf(record, variant: string): string
+	local lib = Lib.Abilities[record.Ability]
+	local fx = if lib then lib.Fx else variant
+	return if fx ~= "Generic" and fx ~= variant then "Generic" else fx
+end
+
+-- Config handed to the hooks: the legacy flat numbers for a legacy set, else the ability's first op; timing from the windup record.
+local function configFor(record, fx: string): { [string]: any }
+	local lib = Lib.Abilities[record.Ability]
+	local cfg: { [string]: any } = table.clone(Bosses.Ability[fx] or (if lib then lib.Ops[1] else {}))
+	local info = if type(record.Info) == "table" then record.Info else {}
+	cfg.CastAt = info.Lead or (lib and lib.CastAt) or cfg.CastAt or 1
+	cfg.ClipSeconds = info.Clip or (lib and lib.ClipSeconds) or cfg.ClipSeconds or 1.8
+	if lib then
+		cfg.Id, cfg.Name, cfg.Color, cfg.Marks = lib.Id, lib.Name, lib.Color, lib.Marks
+	end
+	return cfg
+end
+
+local function infoOf(e, record, cfg): BossFx.Info
 	return {
 		Id = record.Id,
 		Ability = record.Ability,
@@ -76,7 +98,7 @@ local function infoOf(e, record, variant: string): BossFx.Info
 		CastAt = record.At,
 		Target = record.Target,
 		Info = record.Info,
-		Config = Bosses.Ability[variant],
+		Config = cfg,
 		Seat = e.seat,
 		Arena = e.playerCount,
 		Position = e.part.Position,
@@ -89,11 +111,18 @@ end
 -- One A record for the enemy entry `e` (EnemyView's table: part, rig, variant, seat, playerCount).
 function BossAbilityPlayer.On(e, record)
 	local variant = e.variant
-	local cfg = if variant then Bosses.Ability[variant] else nil
-	if cfg == nil or e.rig == nil or type(record.At) ~= "number" then
+	if variant == nil or e.rig == nil or type(record.At) ~= "number" then
 		return
 	end
-	if BossFx.IsFrost(variant) then
+	local fx = fxKeyOf(record, variant)
+	-- a "cast" record carries no timing: reuse the windup's config
+	local cfg = if record.Phase == "cast"
+			and e.ability
+			and e.ability.cfg
+			and e.ability.cfg.Id == record.Ability
+		then e.ability.cfg
+		else configFor(record, fx)
+	if BossFx.IsFrost(fx) then
 		if not Frost.accept(e.lastCastAt, e.hasCast, record.At, record.Phase) then
 			return
 		end
@@ -107,7 +136,7 @@ function BossAbilityPlayer.On(e, record)
 			else math.max(0, e.speed * (startAt - e.spawnAt))
 		e.lastCastAt, e.hasCast, e.bossId = record.At, record.Phase == "cast", record.Id
 		local landing = if previous then previous.landing else dist
-		if variant == "IceDragon" then
+		if fx == "IceDragon" then
 			-- A batched speed update can already place the enemy at its destination.
 			if type(incoming.From) == "number" then
 				dist = incoming.From
@@ -124,22 +153,29 @@ function BossAbilityPlayer.On(e, record)
 			or { startAt = startAt, data = BossAbilityPlayer.Data(variant), cfg = cfg, distance = dist }
 		e.ability.distance = dist
 		e.ability.landing = landing
-		local info = infoOf(e, record, variant)
+		local info = infoOf(e, record, cfg)
 		local hook = if e.hasCast then "Cast" else "Windup"
-		BossFx.Call(variant, hook, e.rig.model, e.rig, info)
+		BossFx.Call(fx, hook, e.rig.model, e.rig, info)
 		if e.hasCast then
-			BossFx.Call(variant, "Impact", e.rig.model, e.rig, info)
+			BossFx.Call(fx, "Impact", e.rig.model, e.rig, info)
 		end
 		return
 	end
-	local info = infoOf(e, record, variant)
+	local info = infoOf(e, record, cfg)
 	local model = e.rig.model
 	if record.Phase == "windup" then
 		e.ability = { startAt = record.At - cfg.CastAt, data = BossAbilityPlayer.Data(variant), cfg = cfg }
-		BossFx.Call(variant, "Windup", model, e.rig, info)
+		BossFx.Call(fx, "Windup", model, e.rig, info)
 	elseif record.Phase == "cast" then
-		BossFx.Call(variant, "Cast", model, e.rig, info)
-		BossFx.Call(variant, "Impact", model, e.rig, info)
+		BossFx.Call(fx, "Cast", model, e.rig, info)
+		BossFx.Call(fx, "Impact", model, e.rig, info)
+	end
+end
+
+-- A breakable-object record (A, Phase "object"): placeholder visuals in Effects/BossObjectFx. Never needs the boss entry.
+function BossAbilityPlayer.Object(record)
+	if type(record.Info) == "table" then
+		require(script.Parent.Effects.BossObjectFx).On(record)
 	end
 end
 
@@ -177,7 +213,10 @@ function BossAbilityPlayer.Remove(e)
 end
 
 BossAbilityPlayer.Update = BossFx.Update
-BossAbilityPlayer.Clear = BossFx.Clear
+function BossAbilityPlayer.Clear()
+	BossFx.Clear()
+	require(script.Parent.Effects.BossObjectFx).Clear()
+end
 
 -- Per frame: the pose override of the running ability on `e` (clears it when done), or nil.
 function BossAbilityPlayer.Pose(e, serverNow: number): Override?

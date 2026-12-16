@@ -35,7 +35,7 @@ local function variant(
 		Color = hex(color), -- health bar / cube fallback colour
 		Scale = scale or 1, -- optional fine-tune multiplier on the role's target height (Worlds.ScaleFor); 1 = exactly the role size
 		Tint = nil :: Color3?, -- optional model tint (none yet)
-		Ability = ability, -- bosses: the existing Bosses.Info variant that drives abilities, HUD and walk
+		Ability = ability, -- bosses: the Bosses.Info variant id (HUD, walk, roll); its ability set is BossKits.Assign[world][variant]
 	})
 end
 
@@ -58,8 +58,9 @@ local function world(fields)
 	return table.freeze(fields)
 end
 
--- Boss abilities per world (Bosses.ByWorld mirrors this; the sim has no new ability code, the owner of the dice/ability code
--- may replace these later). World 3 reuses World 1's set, World 4 World 2's.
+-- Boss variants per world (Bosses.ByWorld mirrors this). WHICH ABILITIES a boss runs is data in Shared/BossKits.Assign[world][variant]
+-- (kit = phases of Shared/BossAbilityLib ids): a look's `Ability` field below is the rolled variant id, so re-pairing a look with another
+-- ability set is one line there. World 3 / 4 reuse the variant ids (walk, portrait) of World 1 / 2 with their own kits.
 local W1_BOSS = table.freeze({ "GoblinKing", "CursedKing", "CourtJester" })
 local W2_BOSS = table.freeze({ "AvalancheKing", "BlizzardShaman", "IceDragon" })
 Worlds.BossPool = table.freeze({ W1_BOSS, W2_BOSS, W1_BOSS, W2_BOSS })

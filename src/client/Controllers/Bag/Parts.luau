@@ -1999,6 +1999,15 @@ function Parts.Detail(parent)
 
 	-- Pip-tier rows (PipAbilities.rows): chip (dice pips + "1-2") on the left in the COMBAT STATS card style, the tier text on
 	-- the right. A tier with no text is a dimmed row with a lock and the chip only. Returns the block height.
+	-- Pip positions on a die face (0-1 of the box), for the tier chips
+	local DIE_FACES = {
+		{ { 0.5, 0.5 } },
+		{ { 0.22, 0.22 }, { 0.78, 0.78 } },
+		{ { 0.22, 0.22 }, { 0.5, 0.5 }, { 0.78, 0.78 } },
+		{ { 0.22, 0.22 }, { 0.78, 0.22 }, { 0.22, 0.78 }, { 0.78, 0.78 } },
+		{ { 0.22, 0.22 }, { 0.78, 0.22 }, { 0.5, 0.5 }, { 0.22, 0.78 }, { 0.78, 0.78 } },
+		{ { 0.22, 0.22 }, { 0.78, 0.22 }, { 0.22, 0.5 }, { 0.78, 0.5 }, { 0.22, 0.78 }, { 0.78, 0.78 } },
+	}
 	local function renderTiers(rows, w: number, c: boolean): number
 		local holder = descBox:FindFirstChild("Tiers")
 			or img(descBox, { Name = "Tiers", Size = UDim2.fromScale(1, 1) }, "Frame")
@@ -2040,17 +2049,19 @@ function Parts.Detail(parent)
 				}, 2)
 				star.TextTransparency = dim
 			else
+				-- Dots sit where the pips sit on a die face (1 centre, 3 diagonal, 5 four corners + centre), no frame
 				local dots = img(chip, {
 					Name = "Pips",
 					AnchorPoint = Vector2.new(0.5, 0),
-					Position = UDim2.new(0.5, 0, 0, 6),
-					Size = UDim2.fromOffset(row.Pips * 8 + (row.Pips - 1) * 3, 8),
+					Position = UDim2.new(0.5, 0, 0, 0),
+					Size = UDim2.fromOffset(22, 22),
 				}, "Frame")
-				for d = 1, row.Pips do
+				for d, at in DIE_FACES[math.clamp(row.Pips, 1, 6)] do
 					local dot = img(dots, {
 						Name = "Pip" .. d,
-						Position = UDim2.fromOffset((d - 1) * 11, 0),
-						Size = UDim2.fromOffset(8, 8),
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(at[1], at[2]),
+						Size = UDim2.fromOffset(6, 6),
 					}, "Frame")
 					dot.BackgroundTransparency, dot.BackgroundColor3 = dim, WHITE
 					make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, dot)
@@ -2061,8 +2072,8 @@ function Parts.Detail(parent)
 				Text = row.Label,
 				TextSize = 17,
 				TextColor3 = if row.Locked then SOFT else STAT_GREEN,
-				Position = UDim2.fromOffset(0, 20),
-				Size = UDim2.new(1, 0, 0, 18),
+				Position = UDim2.fromOffset(0, 22),
+				Size = UDim2.new(1, 0, 0, 16),
 			}, 2)
 			lbl.TextTransparency = dim
 			if row.Locked then
@@ -2326,8 +2337,7 @@ function Parts.Detail(parent)
 		local text = math.min(
 			Parts.fitSize("UNEQUIP", narrow - 22, 34, 12),
 			Parts.fitSize("LOCK", narrow - 22 - inset, 34, 12),
-			Parts.fitSize("UPGRADE", narrow - 22, 34, 12),
-			if n >= 3 then Parts.fitSize("\u{2605} EVOLVE", narrow - 22, 34, 12) else 34
+			Parts.fitSize("UPGRADE", narrow - 22, 34, 12)
 		)
 		for _, btn in actions:GetChildren() do
 			if btn:IsA("ImageButton") then

@@ -440,6 +440,8 @@ local function onBatch(batch)
 			elseif record.Ability == "GlacialArmor" then
 				BossAbilityPlayer.Update("AvalancheKing",record.Id,record.Info)
 			end
+		elseif record.Phase == "object" then
+			BossAbilityPlayer.Object(record) -- a breakable boss object (spawn / hit / break / expire)
 		elseif e then
 			BossAbilityPlayer.On(e, record)
 		end

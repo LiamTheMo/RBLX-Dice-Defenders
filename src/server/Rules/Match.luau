@@ -25,6 +25,7 @@ local ProjectileFlight = require(game:GetService("ReplicatedStorage").Shared.Pro
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local BossAbilities = require(script.Parent.BossAbilities)
+local BossPrims = require(script.Parent.BossPrims)
 local Quests = require(script.Parent.Quests)
 local Abilities = require(script.Parent.Abilities)
 local StatusStamps = require(script.Parent.StatusStamps)
@@ -597,6 +598,11 @@ local function startWave(state)
 	state.out.dirty = true
 end
 
+-- Seed of a boss's ability stream: the run and the boss number only, so both lanes of a Duel (same boss) cast alike.
+local function abilitySeed(state): number
+	return state.runId * 131071 + state.bossCount * 8191
+end
+
 -- Takes the upcoming boss variant for a spawn and rolls the next one (never the same twice in a row).
 local function takeBossVariant(state): string
 	local variant = state.nextBossVariant
@@ -712,7 +718,7 @@ local function spawnDuelBosses(state, now: number)
 			bornAt = now,
 			dist = 0,
 			seat = index,
-			ability = BossAbilities.New(variant, now),
+			ability = BossAbilities.New(variant, now, abilitySeed(state), state.world),
 		}
 		state.nextEnemyId += 1
 		table.insert(state.enemies, enemy)
@@ -787,7 +793,9 @@ local function spawn(state, now: number)
 				bornAt = state.nextSpawnAt,
 				dist = 0,
 				seat = index,
-				ability = if variant then BossAbilities.New(variant, state.nextSpawnAt) else nil,
+				ability = if variant
+					then BossAbilities.New(variant, state.nextSpawnAt, abilitySeed(state), state.world)
+					else nil,
 			}
 			state.nextEnemyId += 1
 			table.insert(state.enemies, enemy)
@@ -850,7 +858,7 @@ function Match.AdminSpawn(state, kind: string, variant: string?, drop: boolean?)
 			bornAt = at,
 			dist = 0,
 			seat = index,
-			ability = if picked then BossAbilities.New(picked, at) else nil,
+			ability = if picked then BossAbilities.New(picked, at, abilitySeed(state), state.world) else nil,
 		}
 		state.nextEnemyId += 1
 		table.insert(state.enemies, enemy)
@@ -931,16 +939,18 @@ local function damage(state, enemy, amount: number)
 		state.linking = nil
 	end
 	local shield = enemy.shield or 0
-	if shield > 0 then -- Glacial Armor: the shield takes the hit before the health
+	if shield > 0 then -- a shield (Glacial Armor, ShieldAura ...) takes the hit before the health
 		local absorbed = math.min(shield, amount)
 		enemy.shield, amount = shield - absorbed, amount - absorbed
-		table.insert(state.out.A, {
-			Id = enemy.id,
-			Ability = "GlacialArmor",
-			Phase = "state",
-			At = state.lastNow + state.paused,
-			Info = { Shield = enemy.shield / (Bosses.Ability.AvalancheKing.ShieldCap * enemy.maxHp) },
-		})
+		if enemy.shieldCap then -- a boss shield: the client draws the shell and its fill
+			table.insert(state.out.A, {
+				Id = enemy.id,
+				Ability = "GlacialArmor",
+				Phase = "state",
+				At = state.lastNow + state.paused,
+				Info = { Shield = enemy.shield / enemy.shieldCap },
+			})
+		end
 	end
 	enemy.hp -= amount
 	updateEnemy(state, enemy)
@@ -995,7 +1005,7 @@ end
 
 -- Own random stream of one cast (never the gameplay rng): a pure function of the run, the boss and the cast number.
 local function castRng(state, boss)
-	return Random.new(state.runId * 131071 + boss.id * 8191 + boss.ability.casts)
+	return Random.new(boss.ability.seed + boss.ability.casts)
 end
 
 -- Up to `n` distinct entries of `list`, in the stream's order (partial Fisher-Yates on a copy).
@@ -1029,8 +1039,7 @@ end
 
 -- Portal Summon: opens a portal just ahead of the boss (none when it is dead, too near the end, or this boss already has
 -- one open). The portal keeps spawning (feedPortals) until players break it (Match.PortalHit). Returns the portal or nil.
-local function portalSummon(state, boss, at: number)
-	local cfg = boss.ability.cfg
+local function portalSummon(state, boss, at: number, cfg)
 	local limit = cfg.MaxRouteFraction * pathLengthOf(state)
 	local bossDist = distAt(boss, at)
 	if boss.hp <= 0 or bossDist > limit then
@@ -1177,8 +1186,7 @@ local function spawnPending(state, now: number)
 end
 
 -- Hammer Lock: locks up to LockCount unlocked dice of the boss's board, never more than MaxLocked held by this boss.
-local function hammerLock(state, boss, rng): { number }
-	local cfg = boss.ability.cfg
+local function hammerLock(state, boss, rng, cfg): { number }
 	local board = Match.Seat(state, boss.seat).board
 	local free, mine = {}, 0
 	for cell = 1, Balance.BoardCells do
@@ -1215,7 +1223,7 @@ end
 
 -- Dice Shuffle: Dice random dice of the boss's board each go up or down 1 to Change pips (type and cell stay, a rise stops
 -- at MAX_PIP). A die that would drop to 0 or below is removed from the board; its entry in the returned pips is 0.
-local function diceShuffle(state, boss, rng): ({ number }, { number })
+local function diceShuffle(state, boss, rng, cfg): ({ number }, { number })
 	local board = Match.Seat(state, boss.seat).board
 	local occupied = {}
 	for cell = 1, Balance.BoardCells do
@@ -1223,11 +1231,15 @@ local function diceShuffle(state, boss, rng): ({ number }, { number })
 			table.insert(occupied, cell)
 		end
 	end
-	local cells, pips = pickDistinct(rng, occupied, boss.ability.cfg.Dice), {}
+	local cells, pips = pickDistinct(rng, occupied, cfg.Dice), {}
 	for i, cell in cells do
-		local step = rng:NextInteger(1, boss.ability.cfg.Change) * (if rng:NextInteger(0, 1) == 1 then 1 else -1)
+		local step = rng:NextInteger(1, cfg.Change)
+			* (if rng:NextInteger(0, 1) == 1 and cfg.Mode ~= "Down" then 1 else -1)
 		local pip = math.min(Board.MAX_PIP, board[cell].pip + step)
-		if pip < 1 then
+		if pip < 1 and cfg.Mode == "Down" then
+			pip = 1 -- a pure knock-down never removes a die
+			board[cell].pip = 1
+		elseif pip < 1 then
 			board[cell] = false
 			pip = 0
 		else
@@ -1269,13 +1281,17 @@ end
 -- Whiteout Pillars: puts a pillar in a free socket of the boss's seat and marks up to Dice unmarked dice with it (their shots
 -- then pick a random reachable enemy, see the attack loop). Returns the pillar and the marked cells, or nil when no socket or
 -- no unmarked die is left. Pillars live on the seat, not the boss: they outlast it.
-local function whiteoutPillars(state, boss, rng)
-	local cfg = boss.ability.cfg
+local function whiteoutPillars(state, boss, rng, cfg)
 	local seat = Match.Seat(state, boss.seat)
 	seat.pillars = seat.pillars or {}
 	local taken, socket = {}, nil
 	for _, p in seat.pillars do
 		taken[p.socket] = true
+	end
+	for _, o in state.objects or {} do -- a boss object may stand on a socket too
+		if o.seat == boss.seat and o.socket then
+			taken[o.socket] = true
+		end
 	end
 	for slot = 1, cfg.Sockets do
 		if not taken[slot] then
@@ -1333,69 +1349,167 @@ function Match.PillarHit(state, pillarId: number): boolean
 	return false
 end
 
--- Applies one boss ability event on the match clock. Replication: windup and cast go out as A records.
+-- Match internals the BossPrims ops need (Rules/BossPrims requires nothing from here).
+local primEnv = {
+	Seat = Match.Seat,
+	refreshSpeed = refreshSpeed,
+	updateEnemy = updateEnemy,
+	damage = damage,
+	distAt = distAt,
+	pathLength = pathLengthOf,
+	pickDistinct = pickDistinct,
+}
+
+-- The legacy ops (the six migrated abilities): (state, boss, p = the op table, ctx) -> Target, Info. Their results keep the exact
+-- shapes the hand-made BossFx hooks read.
+local LEGACY = {}
+
+function LEGACY.Portal(state, boss, p, ctx)
+	local portal = portalSummon(state, boss, ctx.at, p)
+	if portal == nil then
+		return nil, nil
+	end
+	return portal.dist, { Distance = portal.dist, Lane = boss.seat, PortalId = portal.id, Hits = portal.hits }
+end
+
+function LEGACY.Lock(state, boss, p, ctx)
+	local cells = hammerLock(state, boss, ctx.rng, p)
+	state.out.dirty = true
+	return if #cells > 0 then cells else nil, { Cells = cells, Seat = boss.seat }
+end
+
+function LEGACY.Shuffle(state, boss, p, ctx)
+	local cells, pips = diceShuffle(state, boss, ctx.rng, p)
+	state.out.dirty = true
+	return if #cells > 0 then cells else nil, { Cells = cells, Pips = pips, Seat = boss.seat }
+end
+
+function LEGACY.Shield(state, boss, p, ctx)
+	if boss.hp <= 0 then
+		return nil, nil
+	end
+	local cap = p.ShieldCap * boss.maxHp
+	boss.shieldCap = cap
+	boss.shield = math.min(cap, (boss.shield or 0) + p.ShieldAdd * boss.maxHp)
+	return nil, { Shield = boss.shield / cap }
+end
+
+function LEGACY.Pillar(state, boss, p, ctx)
+	local pillar, cells = whiteoutPillars(state, boss, ctx.rng, p)
+	if pillar == nil then
+		return nil, nil
+	end
+	state.out.dirty = true
+	return cells, { PillarId = pillar.id, Socket = pillar.socket, Cells = cells, Hits = pillar.hits, Seat = boss.seat }
+end
+
+function LEGACY.Dive(state, boss, p, ctx)
+	local len = pathLengthOf(state)
+	local from = distAt(boss, ctx.at)
+	local to = math.min(from + p.Advance * len, p.MaxRouteFraction * len)
+	if boss.hp > 0 and to > from then
+		boss.spawnAt = ctx.at - to / boss.speed -- the boss is held, so its speed is HOLD_SPEED and this lands it at `to`
+		updateEnemy(state, boss)
+		return to, { From = from, Distance = to, Lane = boss.seat }
+	end
+	return nil, nil
+end
+
+-- Runs an ops list in order; returns the first op's (Target, Info) and, when there are more ops, Info.Also = { { Op, Info } ... }.
+local function runOps(state, boss, ops, ctx)
+	local target, info, also
+	for i, op in ops do
+		local t, r
+		local fn = LEGACY[op.Op]
+		if fn then
+			t, r = fn(state, boss, op, ctx)
+		else
+			t, r = BossPrims.Run(primEnv, state, boss, op, ctx)
+		end
+		if i == 1 then
+			target, info = t, r
+		elseif r then
+			also = also or {}
+			table.insert(also, { Op = op.Op, Cells = r.Cells, Count = r.Count, Seconds = r.Seconds })
+		end
+	end
+	if also then
+		info = info or {}
+		info.Also = also
+	end
+	return target, info
+end
+
+-- How much of the boss's life is "used" (0 = full HP .. 1): picks its phase. HP in Solo / Co-op; the clock in a Duel, so both lanes
+-- (whose bosses have different HP) are in the same phase at the same time.
+local function bossProgress(state, boss, now: number): number
+	if state.mode == "Duel" then
+		return math.min(1, (now - boss.ability.bornAt) / boss.ability.kit.DuelSpan)
+	end
+	return 1 - math.clamp(boss.hp / boss.maxHp, 0, 1)
+end
+
+-- Applies one boss ability event on the match clock. Replication: windup and cast go out as A records; objects as Phase "object" records.
 local function bossEvent(state, boss, event)
 	local out = state.out
-	local cfg = boss.ability.cfg
+	local ability = event.Cfg
 	local phase = event.Phase
 	if phase == "windup" then
 		boss.held = true
 		refreshSpeed(state, boss, event.At)
+		event.Info = { Lead = ability.CastAt, Clip = ability.ClipSeconds, Mk = ability.Marks.Windup, Phase = boss.ability.phaseIndex }
+		local spec = ability.Object
+		if spec and spec.Mode == "Cancel" then
+			local rng = Random.new(boss.ability.seed + boss.ability.casts * 7 + 1)
+			local obj = BossPrims.Spawn(primEnv, state, boss, ability, { rng = rng, at = event.At, castAt = event.CastAt, cells = {} })
+			event.Info.ObjectId = if obj then obj.id else nil
+		end
 	elseif phase == "resume" then
 		boss.held = nil
 		refreshSpeed(state, boss, event.At)
 	elseif phase == "cast" then
-		local at = event.At
-		local variant = boss.ability.variant
-		if variant == "GoblinKing" then
-			local portal = portalSummon(state, boss, at)
-			event.Target = if portal then portal.dist else nil
-			event.Info = if portal then { Distance = portal.dist, Lane = boss.seat, PortalId = portal.id, Hits = portal.hits } else nil
-		elseif variant == "CursedKing" then
-			local cells = hammerLock(state, boss, castRng(state, boss))
-			event.Target = if #cells > 0 then cells else nil
-			event.Info = { Cells = cells, Seat = boss.seat }
-			state.out.dirty = true
-		elseif variant == "AvalancheKing" then
-			if boss.hp > 0 then
-				local cap = cfg.ShieldCap * boss.maxHp
-				boss.shield = math.min(cap, (boss.shield or 0) + cfg.ShieldAdd * boss.maxHp)
-				event.Info = { Shield = boss.shield / cap }
+		local spec = ability.Object
+		local ctx = { rng = castRng(state, boss), at = event.At, cells = {} }
+		if spec and spec.Mode == "Cancel" and BossPrims.TakeChannel(state, boss.id, ability.Id) == nil then
+			event.Info = { Cancelled = true, Mk = ability.Marks.Cancel } -- the object was broken in time: nothing lands
+		else
+			if spec and spec.Mode == "Persist" then
+				ctx.objId = BossPrims.NewId(state)
 			end
-		elseif variant == "BlizzardShaman" then
-			local pillar, cells = whiteoutPillars(state, boss, castRng(state, boss))
-			if pillar then
-				event.Target = cells
-				event.Info = { PillarId = pillar.id, Socket = pillar.socket, Cells = cells, Hits = pillar.hits, Seat = boss.seat }
-				state.out.dirty = true
+			event.Target, event.Info = runOps(state, boss, ability.Ops, ctx)
+			event.Info = event.Info or {}
+			event.Info.Mk = ability.Marks.Cast
+			if spec and spec.Mode == "Persist" then
+				local obj = BossPrims.Spawn(primEnv, state, boss, ability, ctx)
+				event.Info.ObjectId = if obj then obj.id else nil
 			end
-		elseif variant == "IceDragon" then
-			local len = pathLengthOf(state)
-			local from = distAt(boss, at)
-			local to = math.min(from + cfg.Advance * len, cfg.MaxRouteFraction * len)
-			if boss.hp > 0 and to > from then
-				boss.spawnAt = at - to / boss.speed -- the boss is held, so its speed is HOLD_SPEED and this lands it at `to`
-				updateEnemy(state, boss)
-				event.Target = to
-				event.Info = { From = from, Distance = to, Lane = boss.seat }
-			end
-		elseif variant == "CourtJester" then
-			local cells, pips = diceShuffle(state, boss, castRng(state, boss))
-			event.Target = if #cells > 0 then cells else nil
-			event.Info = { Cells = cells, Pips = pips, Seat = boss.seat }
-			state.out.dirty = true
 		end
 	end
 	if phase ~= "resume" then
 		table.insert(out.A, {
 			Id = boss.id,
-			Ability = cfg.Id,
+			Ability = ability.Id,
 			Phase = phase,
 			At = event.CastAt + state.paused,
 			Target = event.Target,
 			Info = event.Info,
 		})
 	end
+end
+
+-- One equipped-weapon hit on a boss object (Rules/WeaponHit); false for an unknown id.
+function Match.ObjectHit(state, objectId: number): boolean
+	return BossPrims.Hit(primEnv, state, objectId)
+end
+
+-- World position of a boss object (WeaponHit; Layout's world must be set).
+function Match.ObjectPosition(state, obj): Vector3?
+	return BossPrims.Position(primEnv, state, obj)
+end
+
+-- Boss objects for the State snapshot.
+function Match.ObjectsView(state): { any }
+	return BossPrims.View(state)
 end
 
 local abilityEnv = {
@@ -1759,7 +1873,7 @@ function Match.Step(state, now: number)
 	local duel = state.mode == "Duel"
 	for _, enemy in state.enemies do
 		if enemy.ability then
-			for _, event in BossAbilities.Tick(enemy.ability, now) do
+			for _, event in BossAbilities.Tick(enemy.ability, now, bossProgress(state, enemy, now)) do
 				bossEvent(state, enemy, event)
 			end
 		end
@@ -1823,6 +1937,7 @@ function Match.Step(state, now: number)
 	end
 	state.enemies = survivors
 	releaseLocks(state)
+	BossPrims.Tick(primEnv, state, now)
 	for _, enemy in leaks do -- a life was lost on that lane (Moveset Leak moves)
 		Moveset.Fire(moveEnv, state, "Leak", enemy.seat, { enemy = enemy })
 	end

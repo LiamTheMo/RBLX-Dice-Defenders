@@ -1,0 +1,251 @@
+-- Boss KITS: which abilities a boss uses, as DATA (docs/BOSS_ABILITY_AUTHORING.md). A kit lists ability ids from Shared/BossAbilityLib in
+-- phases; Assign says which kit each boss variant of each world runs, so a boss LOOK (Worlds.luau) can be paired with any ability set
+-- by editing one line here. Pure data and pure resolution, shared by the server scheduler (Rules/BossAbilities), the specs and the client.
+--
+-- Kit:  First / Interval  seconds to the first cast, then cast to cast (a phase may override Interval)
+--       DuelSpan          Duel only: seconds of boss life that span the phases (phases follow the clock there, not HP, so both
+--                         lanes always get the same abilities at the same time; Solo / Co-op follow HP lost)
+--       Phases            { From = progress 0..1 (0 = full HP), Abilities = {ids cast in this order, then again}, Interval = n? }
+--       Overrides         [abilityId] = partial table deep-merged over the library entry, e.g. { Ops = { [1] = { Hits = 5 } } }
+local Lib = require(script.Parent.BossAbilityLib)
+
+local Kits = {}
+
+local function kit(first: number, interval: number, phases: { any }, overrides: any?, duelSpan: number?)
+	return {
+		First = first,
+		Interval = interval,
+		DuelSpan = duelSpan or 50,
+		Phases = phases,
+		Overrides = overrides or {},
+	}
+end
+
+Kits.Kits = {
+	-- World 1. Phase 1 is the boss's signature (the migrated legacy ability), later phases add the rest.
+	RiftWarden = kit(3, 14, {
+		{ From = 0, Abilities = { "PortalSummon" } },
+		{ From = 0.34, Abilities = { "PortalSummon", "KnightMuster", "GateBulwark" } },
+		{ From = 0.67, Abilities = { "PortalSummon", "RiftSlam", "KnightMuster", "GateBulwark" }, Interval = 11 },
+	}),
+	FrostMatriarch = kit(3, 16, {
+		{ From = 0, Abilities = { "HammerLock" } },
+		{ From = 0.34, Abilities = { "HammerLock", "FrostSeal", "IceShards" } },
+		{ From = 0.67, Abilities = { "FrostSeal", "WinterGuard", "HammerLock", "IceShards" }, Interval = 13 },
+	}),
+	OrcWarlord = kit(3, 12, {
+		{ From = 0, Abilities = { "DiceShuffle" } },
+		{ From = 0.34, Abilities = { "DiceShuffle", "WarBanner", "AxeCleave" } },
+		{ From = 0.67, Abilities = { "AntSwarm", "WarBanner", "DiceShuffle", "AxeCleave" }, Interval = 10 },
+	}),
+	-- World 2
+	RibbonQueen = kit(3, 16, {
+		{ From = 0, Abilities = { "GlacialArmor" } },
+		{ From = 0.34, Abilities = { "GlacialArmor", "RibbonBind", "SashWhirl" } },
+		{ From = 0.67, Abilities = { "RibbonBind", "Encore", "SashWhirl", "GlacialArmor" }, Interval = 13 },
+	}),
+	DrumDemon = kit(3, 16, {
+		{ From = 0, Abilities = { "WhiteoutPillars" } },
+		{ From = 0.34, Abilities = { "WhiteoutPillars", "DrumRoll", "OffBeat" } },
+		{ From = 0.67, Abilities = { "ThunderBeat", "DrumRoll", "WhiteoutPillars", "OffBeat" }, Interval = 13 },
+	}),
+	SilkMatriarch = kit(3, 16, {
+		{ From = 0, Abilities = { "WhiteoutDive" } },
+		{ From = 0.34, Abilities = { "WhiteoutDive", "WebTrap", "Spiderlings" } },
+		{ From = 0.67, Abilities = { "WebTrap", "CocoonWeave", "Spiderlings", "WhiteoutDive" }, Interval = 13 },
+	}),
+	-- World 3
+	ShrineBeast = kit(3, 15, {
+		{ From = 0, Abilities = { "CurseTalisman" } },
+		{ From = 0.34, Abilities = { "CurseTalisman", "SpiritCall", "Stampede" } },
+		{ From = 0.67, Abilities = { "SpiritCall", "CurseTalisman", "Stampede" }, Interval = 12 },
+	}),
+	CoreMothership = kit(3, 15, {
+		{ From = 0, Abilities = { "AbductionBeam" } },
+		{ From = 0.34, Abilities = { "AbductionBeam", "DroneDeploy", "ShieldGrid" } },
+		{ From = 0.67, Abilities = { "SpiralCharge", "DroneDeploy", "AbductionBeam", "ShieldGrid" }, Interval = 12 },
+	}),
+	BlackMound = kit(3, 15, {
+		{ From = 0, Abilities = { "EyeBloom" } },
+		{ From = 0.34, Abilities = { "GazeLock", "EyeBloom", "SpiralWail" } },
+		{ From = 0.67, Abilities = { "Engulf", "GazeLock", "SpiralWail", "EyeBloom" }, Interval = 12 },
+	}),
+	-- World 4
+	PatchworkCalamity = kit(3, 16, {
+		{ From = 0, Abilities = { "CursedMend" } },
+		{ From = 0.34, Abilities = { "DomainBarrier", "CursedMend", "StitchSwap" } },
+		{ From = 0.67, Abilities = { "DomainBarrier", "StitchSwap", "CursedMend" }, Interval = 13 },
+	}),
+	EmberColossus = kit(3, 16, {
+		{ From = 0, Abilities = { "MagmaVent" } },
+		{ From = 0.34, Abilities = { "MagmaVent", "MoltenStride", "Eruption" } },
+		{ From = 0.67, Abilities = { "Eruption", "MagmaVent", "MoltenStride" }, Interval = 13 },
+	}),
+	GroveTitan = kit(3, 16, {
+		{ From = 0, Abilities = { "RootBind" } },
+		{ From = 0.34, Abilities = { "RootBind", "Saplings", "BarkArmor" } },
+		{ From = 0.67, Abilities = { "Bloom", "RootBind", "Saplings", "BarkArmor" }, Interval = 13 },
+	}),
+}
+
+-- [world][boss variant id (Bosses.ByWorld)] = kit name. W3 / W4 reuse the six variant ids (and so their walk, portrait and model keys)
+-- but run their own kits; the look of a variant is Worlds.luau's `Ability` field, so pairing a look with another set is a one-line edit here.
+Kits.Assign = {
+	[1] = { GoblinKing = "RiftWarden", CursedKing = "FrostMatriarch", CourtJester = "OrcWarlord" },
+	[2] = { AvalancheKing = "RibbonQueen", BlizzardShaman = "DrumDemon", IceDragon = "SilkMatriarch" },
+	[3] = { GoblinKing = "ShrineBeast", CursedKing = "CoreMothership", CourtJester = "BlackMound" },
+	[4] = { AvalancheKing = "PatchworkCalamity", BlizzardShaman = "EmberColossus", IceDragon = "GroveTitan" },
+}
+
+local function deepMerge(base: any, over: any): any
+	local out = table.clone(base)
+	for k, v in over do
+		local b = out[k]
+		out[k] = if type(v) == "table" and type(b) == "table" then deepMerge(b, v) else v
+	end
+	return out
+end
+
+local resolved: { [string]: { [string]: any } } = {}
+
+-- The kit name of a boss variant in a world, or nil.
+function Kits.KitOf(world: number?, variant: string): string?
+	local byWorld = Kits.Assign[world or 1]
+	return if byWorld then byWorld[variant] else nil
+end
+
+-- One ability of a kit with the kit's overrides applied (cached, never mutated). nil for an unknown kit or ability.
+function Kits.Ability(kitName: string, abilityId: string): any?
+	local cache = resolved[kitName]
+	if cache == nil then
+		cache = {}
+		resolved[kitName] = cache
+	end
+	local hit = cache[abilityId]
+	if hit == nil then
+		local base = Lib.Abilities[abilityId]
+		local k = Kits.Kits[kitName]
+		if base == nil or k == nil then
+			return nil
+		end
+		local over = k.Overrides[abilityId]
+		hit = if over then deepMerge(base, over) else base
+		hit = if over then table.freeze(hit) else hit
+		cache[abilityId] = hit
+	end
+	return hit
+end
+
+-- Drops the resolved-ability cache (after editing Overrides at runtime; the specs do).
+function Kits.Flush()
+	table.clear(resolved)
+end
+
+-- The ability a kit's phase list runs at `progress` (0 = full HP .. 1) as its n-th cast in that phase (n counts from 0).
+-- Returns the phase index, the ability id and the phase's interval.
+function Kits.Pick(kitName: string, progress: number, cast: number): (number, string, number)
+	local k = Kits.Kits[kitName]
+	local index = 1
+	for i, phase in k.Phases do
+		if progress >= phase.From then
+			index = i
+		end
+	end
+	local phase = k.Phases[index]
+	return index, phase.Abilities[cast % #phase.Abilities + 1], phase.Interval or k.Interval
+end
+
+-- Every problem of the data as a list of strings (empty = valid). The spec asserts it is empty.
+function Kits.Validate(): { string }
+	local errors: { string } = {}
+	local function bad(msg: string)
+		table.insert(errors, msg)
+	end
+	local ops = {}
+	for _, name in Lib.OpNames do
+		ops[name] = true
+	end
+	local function checkOps(where: string, list: any)
+		if type(list) ~= "table" or #list == 0 then
+			return bad(where .. ": no ops")
+		end
+		for i, op in list do
+			if type(op) ~= "table" or not ops[op.Op] then
+				bad(`{where}: op {i} unknown`)
+			end
+		end
+	end
+	for id, a in Lib.Abilities do
+		checkOps(id, a.Ops)
+		if a.Marks == nil or a.Marks.Windup == nil or a.Marks.Cast == nil then
+			bad(id .. ": missing marks")
+		end
+		if not (a.CastAt > 0 and a.ClipSeconds >= a.CastAt) then
+			bad(id .. ": bad telegraph")
+		end
+		local o = a.Object
+		if o then
+			if
+				not table.find(Lib.ObjectModes, o.Mode)
+				or not table.find(Lib.ObjectAnchors, o.Anchor)
+				or not (o.Hits >= 1)
+			then
+				bad(id .. ": bad object")
+			end
+			if o.Mode == "Persist" and not (o.Seconds and o.Seconds > 0) then
+				bad(id .. ": Persist object needs Seconds")
+			end
+			if o.Mode == "Cancel" and not (a.CastAt >= 2) then
+				bad(id .. ": a Cancel object needs CastAt >= 2 s to be breakable")
+			end
+			if o.Mode == "Persist" and o.Anchor == "Cell" then
+				local seals = false
+				for _, op in a.Ops do
+					seals = seals or (op.Op == "Silence" and op.Seal == true)
+				end
+				if not seals then
+					bad(id .. ": a Cell object needs a sealing Silence op")
+				end
+			end
+			checkOps(id .. ".OnBreak", o.OnBreak or { { Op = "Cleanse" } })
+			if o.OnExpire then
+				checkOps(id .. ".OnExpire", o.OnExpire)
+			end
+		end
+	end
+	for name, k in Kits.Kits do
+		if #k.Phases == 0 or k.Phases[1].From ~= 0 then
+			bad(name .. ": phase 1 must start at 0")
+		end
+		local last = -1
+		for i, phase in k.Phases do
+			if phase.From <= last and i > 1 then
+				bad(`{name}: phases must ascend`)
+			end
+			last = phase.From
+			if #phase.Abilities == 0 then
+				bad(`{name}: phase {i} empty`)
+			end
+			for _, id in phase.Abilities do
+				if Lib.Abilities[id] == nil then
+					bad(`{name}: unknown ability {id}`)
+				end
+			end
+		end
+		for id in k.Overrides do
+			if Lib.Abilities[id] == nil then
+				bad(`{name}: override of unknown ability {id}`)
+			end
+		end
+	end
+	for world, byVariant in Kits.Assign do
+		for variant, name in byVariant do
+			if Kits.Kits[name] == nil then
+				bad(`world {world} {variant}: unknown kit {name}`)
+			end
+		end
+	end
+	return errors
+end
+
+return Kits

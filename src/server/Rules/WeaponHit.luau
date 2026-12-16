@@ -36,7 +36,7 @@ function WeaponHit.InReach(root: Vec, look: Vec, target: Vec, reach: number, arc
 end
 
 -- Applies a swing of `weapon` (Weapons.ById row) with `effects` (Inventory.Weapons.Effects) from `seatIndex` at root/look.
--- Returns how many enemies, portals, pillars, locks were hit, or nil when the match cannot be hit (not Playing, Duel).
+-- Returns how many enemies, portals, pillars, locks, objects were hit, or nil when the match cannot be hit (not Playing, Duel).
 function WeaponHit.Resolve(state, seatIndex: number, weapon, effects, root: Vec, look: Vec)
 	if state.phase ~= "Playing" then
 		return nil
@@ -45,7 +45,7 @@ function WeaponHit.Resolve(state, seatIndex: number, weapon, effects, root: Vec,
 	local keepWorld = Layout.World()
 	Layout.SetWorld(state.world) -- the server default is world 1: a World 2 route would be wrong
 	local reach, arc, now, arena = weapon.Reach, weapon.ArcDeg, state.lastNow, state.mode
-	local hit = { Enemies = 0, Portals = 0, Pillars = 0, Locks = 0 }
+	local hit = { Enemies = 0, Portals = 0, Pillars = 0, Locks = 0, Objects = 0 }
 	local function inReach(pos: Vector3, radius: number): boolean
 		return WeaponHit.InReach(root, look, pos, reach, arc, radius + ENEMY_SLACK)
 	end
@@ -68,6 +68,12 @@ function WeaponHit.Resolve(state, seatIndex: number, weapon, effects, root: Vec,
 			and bossInReach(Layout.PositionAt(portal.dist, portal.seat, arena), PORTAL_RADIUS)
 		then
 			hit.Portals += if Match.PortalHit(state, portal.id) then 1 else 0
+		end
+	end
+	for _, obj in table.clone(state.objects or {}) do -- boss objects (seals, banners, crystals ...): Duel only the swinger's own lane
+		local pos = if not duel or obj.seat == seatIndex then Match.ObjectPosition(state, obj) else nil
+		if pos and bossInReach(pos, PILLAR_RADIUS) then
+			hit.Objects += if Match.ObjectHit(state, obj.id) then 1 else 0
 		end
 	end
 	for index = if duel then seatIndex else 1, if duel then seatIndex elseif state.partner then 2 else 1 do

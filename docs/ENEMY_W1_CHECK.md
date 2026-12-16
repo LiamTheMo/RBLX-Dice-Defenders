@@ -25,21 +25,30 @@ a separate mesh or material slot: it cannot be a separate Neon part without alte
 
 ## Optimisation (copies; texture and rig kept)
 
-Inverted shells fixed, then planar dissolve + collapse decimation (UVs preserved), weights cleaned/limited to 4 and normalised.
+Pass 1 (earlier): inverted shells fixed, planar dissolve + collapse decimation. Pass 2 (2026-12-15, owner rule: remove what can never be seen, in any
+direction and any pose, only then decimate gently): from the owner's source copy, inverted shells fixed, then hidden-face removal with
+`tools/enemies/cull_hidden.py` (600 ray directions x 8 sampled walk poses + rest pose; a triangle stays if a ray from any of its 4 sample points escapes
+in its front hemisphere, so faces that only show during the walk, from below or from above stay), then planar dissolve + collapse decimation only where
+still above the role budget (normal/fast 2500, elite 4000, boss 7000). Run: `blender -b --python tools/enemies/w1/run_cull.py -- all 600 8 budget`.
 
-| model | tris before | tris after | budget | asset id (group 33284082, Approved) | colour map Image id |
-|---|---|---|---|---|---|
-| RiftScarab | 3028 | 3028 | normal | 78792832322008 | 113378505145098 |
-| GateWraith | 6932 | 3500 | normal | 126406508612218 | 97527748899747 |
-| StoneImp | 5664 | 3500 | normal | 122882167082135 | 102548069646734 |
-| RiftHound | 6680 | 3200 | fast | 118163151534848 | 128301425414327 |
-| ShardBat | 6204 | 3000 | fast | 103180391627707 | 128549830082179 |
-| RiftOgre | 7026 | 5500 | elite | 122796000317028 | 89345143235310 |
-| GateKnight | 7592 | 5500 | elite | 90534970469910 | 114746737800573 |
-| RiftWarden | 9244 | 9244 | boss | 110889369721434 | 92824748826444 |
+| model | tris original | hidden removed | after cull | decimation removed | final tris | asset id (group 33284082, Approved) |
+|---|---|---|---|---|---|---|
+| RiftScarab | 3028 | 826 | 2202 | 12 | 2190 | 75245339398065 |
+| GateWraith | 6932 | 2350 | 4582 | 2082 | 2500 | 99324369842657 |
+| StoneImp | 5664 | 2265 | 3399 | 900 | 2499 | 96148809130905 |
+| RiftHound | 6680 | 2681 | 3999 | 1500 | 2499 | 102776590127790 |
+| ShardBat | 6204 | 1998 | 4206 | 1707 | 2499 | 128106144406516 |
+| RiftOgre | 7026 | 2788 | 4238 | 238 | 4000 | 116648033233046 |
+| GateKnight | 7592 | 3427 | 4165 | 165 | 4000 | 109446873726396 |
+| RiftWarden | 9244 | 3967 | 5277 | 68 | 5209 | 131505191257791 |
 
-Before/after renders look identical: `snapshots/revamp/w1_enemies_before_after.png`. Uploaded as `Enemy_<Name>`; two test probes remain in
-the group (`Enemy_RiftScarab_probe` 104384157998368, `Enemy_RiftScarab_probe2` 91720107902425). Import sizes in Studio match Blender exactly.
+Before the cull the shipped counts were 3028 / 3500 / 3500 / 3200 / 3000 / 5500 / 5500 / 9244 (old ids in git history of `EnemyAssets`). Total 52,370 -> 25,396 tris (-52%): hidden-face removal 20,302, decimation 6,672.
+Verification: `tools/enemies/w1/compare_angles.py` renders original vs result from 8 angles (front, right, back, left, 3/4, top, bottom, low rear) at the first and the
+middle walk frame; `diff_angles.py` counts differing object pixels (>24/255): mean 0.6-4.2 %, worst single view 5.7 % (Wraith, side; shading of the decimated facets),
+contact sheets `snapshots/revamp/w1_enemies_cull_compare_<ID>.png` (top row original, bottom result) show no holes or missing parts. Closeup in Studio:
+`snapshots/revamp/w1_enemies_all8_final_models_closeup.jpg`. The Blender "flipped components" counter reads > 0 after the cull only because cut-open shells have no
+signed volume: normals were fixed before the cull.
+Old pass-1 ids (still in the group, unused): 78792832322008, 126406508612218, 122882167082135, 118163151534848, 103180391627707, 122796000317028, 90534970469910, 110889369721434.
 
 Export rules (verified): FBX, `apply_unit_scale=True`, `FBX_SCALE_UNITS`, `global_scale=1`, `-Z` forward, `Y` up, rest pose, no animation,
 selected mesh + armature (`temp_override`). Blender (x,y,z) becomes Roblox (-x,z,y). The importer gives one skinned MeshPart + Bones.
@@ -54,13 +63,25 @@ Stride = server speed x cycle seconds (Cycle in `EnemyAssets`): Scarab 1.0 s, Wr
 
 - `src/shared/EnemyAssets.luau`: registry (asset id, colour map id, variant, cycle).
 - `src/server/Services/EnemyModelService.luau`: loads each asset at start into `ReplicatedStorage.EnemyModels` (InsertService, 4 retries). The
-  SurfaceAppearance is dropped and the colour map set as `MeshPart.TextureID` instead: Studio's PBR TexturePack upload for it fails and the map did not render.
+  SurfaceAppearance is dropped and the colour map set as `MeshPart.TextureID` instead (Studio's PBR TexturePack upload for it fails). `Texture` is the owner's PNG uploaded directly (see Brightness).
   A look whose model has not loaded keeps the role's old model.
 - `EnemyRig.resolve/New`: uses the variant's own walk clip and its Bones. `BossWalk.Data` has the 8 new tables.
-- `src/shared/Worlds.luau` scales: Scarab 0.85, Wraith 0.65, Imp 0.7, Hound 0.6, Bat 0.5, Ogre 0.85, Knight 0.8, Warden 1.2.
+- Sizes: `Worlds.TargetHeight` per role (Grunt 4.0, Runner 3.2, Brute 6.0, Boss 10.4 studs, board cell = 6): a look with its own model is scaled to `TargetHeight[role] / measured Height` times its optional fine-tune `Scale` (default 1, spec keeps own-model fine-tunes within 0.9-1.1), so every world's fast < normal < elite < boss. Models that fall back to the old role model keep height x `Scale`. Lineup: `snapshots/revamp/w1_enemies_size_lineup.png`; spec in `tests/luau/enemy_w1.spec.luau`.
 - Extras: `Effects/EnemyFx.luau` + data table `Effects/EnemyFxData.luau` (per variant id: ambient motes, ground shadow). EnemyView calls Attach (after the
   pop-in), Hit (landed shot: 0.09 s Neon flash, at most every 0.3 s), Step, Remove (0.35 s fade instead of a cut). Reduced motion keeps only the shadow.
 - Spec: `tests/luau/enemy_w1.spec.luau`.
+
+## Brightness: root cause (2026-12-15)
+
+The enemies looked bright saturated purple in Studio but deep dark in Blender. Tested one variable at a time on clones in the game: `MeshPart.Color` has no effect on
+a MeshPart with a TextureID (1, 0.5, 0.25, 0.1 identical), Material/Reflectance were default SmoothPlastic/0, Lighting.Brightness 3 -> 1 and ColorCorrection+Bloom off
+changed the look only slightly, untextured grey rendered at its own value (lighting is neutral). The cause is the **texture asset itself**: reading the Image the
+FBX importer made (`EnemyAssets.Texture`, e.g. 102548069646734) with an EditableImage gives pixels about 1.6-1.8x brighter than the owner's PNG (pixel (100,100):
+99,52,132 in the PNG vs 162,85,216 in the asset; mean 121,107,162 vs 77,73,107). The same PNG uploaded directly as an Image asset reads back identical (99,52,132) and renders
+dark. Fix: upload each `<ID>_Color.png` directly (group 33284082, `EnemyTex_<Name>`) and point `Texture` at it (no texture file changed, no code compensation).
+New Texture ids: Scarab 87054786788184, Wraith 78044592457936, Imp 95127923805706, Hound 94085570262687, Bat 99240906540077, Ogre 95554129789977,
+Knight 105227353902053, Warden 112128343542085. Captures: before `snapshots/revamp/w1_enemies_before_bright_fixed_ref.jpg` (and the old `row_a_staged`), old vs new on
+all 8 `w1_enemies_before_vs_after_fixed.jpg` (top old, bottom new), after `w1_enemies_all8_fixed.jpg`, cracks still read bright cyan against the dark body.
 
 ## Verified in Studio (game instance)
 

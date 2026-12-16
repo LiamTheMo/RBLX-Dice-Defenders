@@ -10,8 +10,6 @@ local Shell = require(script.Parent.Shell)
 local Parts = require(script.Parent.Parts)
 local TeamsPopup = require(script.Parent.TeamsPopup)
 local QtyPopup = require(script.Parent.QtyPopup)
-local EvolvePopup = require(script.Parent.EvolvePopup)
-local EvolveLogic = require(script.Parent.EvolveLogic)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Sprites = require(script.Parent.BagSprites)
 local DieSprites = require(script.Parent.Parent.Sprites)
@@ -140,8 +138,6 @@ function Bag.new(parent, deps)
 	topSlot:GetPropertyChangedSignal("Size"):Connect(fitTop)
 	local teamsPopup = TeamsPopup.new(shell.Window, 60)
 	local qtyPopup = QtyPopup.new(shell.Window, 70)
-	local evolvePopup = EvolvePopup.new(shell.Window, 75)
-	local evolveSoon = false -- the server answered ComingSoon: the panel says so even if the catalogue said otherwise
 
 	local meta -- latest Meta payload (NetClient.LastMeta)
 	local catalog -- display catalogue (NetClient.LastCatalog)
@@ -197,25 +193,6 @@ function Bag.new(parent, deps)
 		grid:SetPickTargets(equipped) -- the equipped dice shake: tap one to swap the waiting die in
 	end
 
-	-- Evolve panel data: the die's EvolveLogic state (ComingSoon once the server has said so) and its display context.
-	local function evolveView(item)
-		local ev = item.Evolve
-		if evolveSoon and (ev.State == "Ready" or ev.State == "NeedMaterials") then
-			ev = table.clone(ev)
-			ev.State = "ComingSoon"
-		end
-		return ev
-	end
-	local function evolveCtx(item)
-		local mats = {}
-		for _, c in catalog and catalog.Items or {} do
-			if c.Kind == "Material" then
-				mats[c.Id] = c
-			end
-		end
-		return { Id = item.Id, Name = item.Name, Materials = mats }
-	end
-
 	local function renderDetail()
 		local tab, st = TABS[cur], state[cur]
 		model = nil
@@ -230,13 +207,6 @@ function Bag.new(parent, deps)
 			model = tab.Detail(item, st.qty)
 		end
 		detail:Show(model)
-		if evolvePopup:IsOpen() then -- a Meta refresh: the stars, counts and button follow (closes if the die can no longer evolve)
-			if item and item.Evolve and (item.Evolve.Show or item.Evolve.State == "Maxed") then
-				evolvePopup:Set(evolveView(item), evolveCtx(item))
-			else
-				evolvePopup:Hide()
-			end
-		end
 	end
 
 	-- Rebuilds the visible tab from state + meta. keepScroll: data refresh keeps the offset, filters reset it.
@@ -358,29 +328,6 @@ function Bag.new(parent, deps)
 		end)
 	end
 
-	-- One EvolveDie intent (the server decides everything); the new stage and the materials left come back through Meta.
-	local function sendEvolve(id: string)
-		task.spawn(function()
-			local ok, code = NetClient.Request("EvolveDie", id)
-			if ok then
-				evolvePopup:Celebrate()
-				if fly then
-					fly({ { Kind = "Die", Id = id, Scatter = true } })
-				end
-			elseif code ~= "Throttled" then -- the HUD already says "Too fast, try again"
-				if code == "ComingSoon" then
-					evolveSoon = true
-					for _, it in view do
-						if it.Id == id and it.Evolve and evolvePopup:IsOpen() then
-							evolvePopup:Set(evolveView(it), evolveCtx(it))
-						end
-					end
-				end
-				toast(EvolveLogic.REPLIES[code] or "Something went wrong")
-			end
-		end)
-	end
-
 	function pickSlot(i: number)
 		if not pending then
 			return
@@ -472,12 +419,6 @@ function Bag.new(parent, deps)
 				sendUpgrade(st.selected)
 			elseif id == "Mastery" then
 				sendMastery(st.selected)
-			elseif id == "Evolve" then
-				for _, it in view do
-					if it.Id == st.selected and it.Evolve then
-						evolvePopup:Open(evolveView(it), evolveCtx(it))
-					end
-				end
 			elseif id == "Equip" then
 				local deck = meta and meta.Deck
 				if deck and #deck < 5 then
@@ -514,25 +455,6 @@ function Bag.new(parent, deps)
 			state[cur].qty = BagLogic.stepQty(state[cur].qty, delta, st.Max)
 			renderDetail()
 		end)
-	end)
-	evolvePopup:OnConfirm(function()
-		safe("evolve", function()
-			if state[cur].selected then
-				sendEvolve(state[cur].selected)
-			end
-		end)
-	end)
-	evolvePopup:OnHint(toast)
-	evolvePopup:OnMaterial(function(ids) -- where the material drops: both worlds pay, so name both
-		local names = {}
-		for _, mid in ids do
-			for _, c in catalog and catalog.Items or {} do
-				if c.Id == mid then
-					table.insert(names, c.Name)
-				end
-			end
-		end
-		toast(if #names > 0 then table.concat(names, " or ") .. ": Story stages" else "Dropped by Story stages")
 	end)
 	teamsButton.Activated:Connect(function()
 		teamsPopup:Set(meta)
@@ -583,7 +505,6 @@ function Bag.new(parent, deps)
 		grid:SetPickTargets(nil)
 		teamsPopup:Hide()
 		qtyPopup:Hide() -- the shard's "Select Dice" must not outlive the menu
-		evolvePopup:Hide()
 		hud:SetBagMode(false)
 	end)
 

@@ -25,6 +25,8 @@ local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Codes = require(script.Parent.Codes.Codes)
 local BoardRewards = require(script.Parent.BoardRewards.BoardRewards)
 local Community = require(script.Parent.Community.Community)
+local Evolve = require(script.Parent.Evolve.Evolve)
+local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EvolverDefs"))
 local Refund = require(script.Parent.Refund.Refund)
 local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
 local Trait = require(script.Parent.Trait.Trait)
@@ -108,6 +110,7 @@ local MENUS = {
 	{ Name = "Guide", Key = "Guide" },
 	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
 	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
+	{ Name = "Evolve", Key = "Evolve" }, -- the Evolver NPC: evolve Legendary+ dice (opened like Trait)
 	{ Name = "Refund", Key = "Refund" }, -- the revamp refund claim popup (auto-opens on join while Meta.Refund is pending)
 	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
 	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
@@ -381,6 +384,16 @@ local function build()
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Community = Community.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Evolve = Evolve.new(ui.Root, {
+		hud = ui.LobbyHud,
+		toast = toast,
+		fly = function(groups)
+			for _, g in groups do
+				g.Target = fxTarget("Bag")
+			end
+			RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+		end,
+	})
 	ui.Refund = Refund.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
@@ -456,11 +469,11 @@ local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): 
 local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
 local TRAIT_LEAVE = 11 -- studs around the Trait NPC: inside Lobby.TRAIT_RADIUS opens Trait Reroll; it re-arms past this
 Lobby.TRAIT_RADIUS = 8
-local zoneArmed = { Roll = true, Play = true, Trait = true, Community = true, Board = true }
+local zoneArmed = { Roll = true, Play = true, Trait = true, Community = true, Board = true, Evolve = true }
 local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
 local zoneAcc = 0
 -- Scene lookups cached; re-resolved when the instance is gone from the workspace.
-local zonePois, zoneStation, zoneNpcRoot, zoneFace, zoneRewardsRoot, zoneBoardRoot
+local zonePois, zoneStation, zoneNpcRoot, zoneFace, zoneRewardsRoot, zoneBoardRoot, zoneEvolveRoot
 local function alive(inst: Instance?): boolean
 	return inst ~= nil and inst:IsDescendantOf(workspace)
 end
@@ -475,7 +488,8 @@ local function watchZones(dt: number)
 	end
 	local phase = NetClient.Last and NetClient.Last.Phase
 	if phase ~= "Lobby" and phase ~= "Ended" then
-		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community, zoneArmed.Board = true, true, true, true, true -- in a match the player is far from every zone
+		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community, zoneArmed.Board, zoneArmed.Evolve =
+			true, true, true, true, true, true -- in a match the player is far from every zone
 		return
 	end
 	if dailyPending and not (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
@@ -542,6 +556,22 @@ local function watchZones(dt: number)
 		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Community and free then
 			zoneArmed.Community = false
 			Lobby.OpenCommunity()
+			return
+		end
+	end
+	if not alive(zoneEvolveRoot) then
+		local npc = workspace:FindFirstChild(EvolverDefs.Name)
+		zoneEvolveRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	end
+	local evolveRoot = zoneEvolveRoot
+	if evolveRoot and evolveRoot:IsA("BasePart") then -- the Evolver's ring: same walk-up rule
+		local d = root.Position - evolveRoot.Position
+		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+		if dist > TRAIT_LEAVE then
+			zoneArmed.Evolve = true
+		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Evolve and free then
+			zoneArmed.Evolve = false
+			Lobby.OpenEvolve()
 			return
 		end
 	end
@@ -618,6 +648,13 @@ function Lobby.OpenCommunity()
 	end
 end
 
+-- The Evolver NPC's prompt or ring: opens the Evolve menu (lobby only).
+function Lobby.OpenEvolve()
+	if ui and lobbyActive and not ui.Evolve:IsOpen() then
+		showPanel("Evolve")
+	end
+end
+
 -- The Leaderboard NPC's prompt: opens last season's Top Waves reward menu (lobby only).
 function Lobby.OpenBoardRewards()
 	if ui and lobbyActive and not ui.BoardRewards:IsOpen() then
@@ -661,6 +698,9 @@ function Lobby.Destroy()
 	end
 	if ui and ui.Trait then
 		ui.Trait:Destroy()
+	end
+	if ui and ui.Evolve then
+		ui.Evolve:Destroy()
 	end
 	if ui and ui.Invites then
 		ui.Invites:Destroy()

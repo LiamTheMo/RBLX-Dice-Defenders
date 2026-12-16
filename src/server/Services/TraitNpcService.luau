@@ -4,6 +4,8 @@
 
 local Players = game:GetService("Players")
 
+local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EvolverDefs"))
+
 local NAME = "TraitNpc"
 local PROMPT = "TraitPrompt" -- the client styles prompts by this name (TraitNpc)
 local REWARDS_NAME = "RewardsNpc" -- the client adds its hologram (TraitNpc)
@@ -99,6 +101,21 @@ function TraitNpcService.Start()
 		end
 		if rewards and rewards:IsA("Model") then
 			addPrompt(rewards, "CommunityPrompt", "Rewards", "Claim Rewards")
+		end
+		-- The Evolver: opens the Evolve menu. A placeholder rig (attribute Placeholder = true) until the owner models the character;
+		-- a Model named EvolverDefs.Name placed in the place wins.
+		local evolver = workspace:FindFirstChild(EvolverDefs.Name)
+		if evolver == nil and workspace:FindFirstChild("Lobby_v3") then
+			local spot = EvolverDefs.Spot
+			local hit = workspace:Raycast(spot + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
+			local at = Vector3.new(spot.X, (if hit then hit.Position.Y else 8.16) + 3, spot.Z)
+			evolver = buildRig(CFrame.lookAt(at, at + Vector3.xAxis * 10), EvolverDefs.Name) -- faces the plaza (+X)
+			if evolver then
+				evolver:SetAttribute("Placeholder", true)
+			end
+		end
+		if evolver and evolver:IsA("Model") then
+			addPrompt(evolver, EvolverDefs.Prompt, "Evolver", "Evolve Dice")
 		end
 		local board = workspace:FindFirstChild(BOARD_NAME)
 		if board == nil and workspace:FindFirstChild("Lobby_v3") then

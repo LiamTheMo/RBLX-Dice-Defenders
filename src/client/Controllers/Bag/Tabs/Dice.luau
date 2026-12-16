@@ -3,7 +3,6 @@
 
 local Sprites = require(script.Parent.Parent.Parent.Sprites)
 local BagLogic = require(script.Parent.Parent.BagLogic)
-local EvolveLogic = require(script.Parent.Parent.EvolveLogic)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local PipAbilities = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PipAbilities"))
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
@@ -91,10 +90,6 @@ function Dice.GetItems(meta, catalog)
 		return if type(v) == "number" then v else nil
 	end
 	local items = {}
-	local held = {} -- owned material counts for the Evolve cost
-	for _, it in meta and meta.Items or {} do
-		held[it.Id] = it.Quantity
-	end
 	for _, die in meta and meta.Dice or {} do
 		local info = Display.Dice[die.Id]
 		if info then
@@ -131,16 +126,6 @@ function Dice.GetItems(meta, catalog)
 				Name = info.Name,
 				Rarity = info.Rarity,
 				Evo = die.Evo,
-				-- the EVOLVE button and panel (Bag/EvolveLogic); the die must be at its top level
-				Evolve = EvolveLogic.state({
-					Id = die.Id,
-					Rarity = info.Rarity,
-					Level = die.Level,
-					LevelMax = rarityCap,
-					Evo = die.Evo,
-					Items = held,
-					Evolution = catalog and catalog.Evolution,
-				}),
 				Damage = if s and type(s.Damage) == "number" then math.floor(s.Damage * growth + 1e-9) else nil,
 				AttackSpeed = s and s.AttackSpeed,
 				Rate = s and s.Rate,
@@ -298,14 +283,13 @@ function Dice.Detail(item)
 			else ("Copies %d / %d"):format(item.Copies, cost)
 		)
 		else nil
-	local showEvolve = item.Evolve ~= nil and item.Evolve.Show and not locked
 	local model = {
 		Name = item.Name,
 		Rarity = item.Rarity,
 		StatusTag = if equipped then "EQUIPPED" else nil,
 		Icon = item.Icon,
 		Tint = item.Tint,
-		BtnW = if showEvolve then { 100, 100, 100 } else { 125, 125 },
+		BtnW = { 125, 125 },
 		TopY = 14,
 		ArtY = 20,
 		ArtH = 94,
@@ -363,9 +347,6 @@ function Dice.Detail(item)
 			},
 		},
 	}
-	if showEvolve then -- the gold-star EVOLVE button between UPGRADE and EQUIP opens the Evolve panel
-		table.insert(model.Buttons, 2, { Id = "Evolve", Label = "\u{2605} EVOLVE", Style = "Yellow", Enabled = true })
-	end
 	return model
 end
 
