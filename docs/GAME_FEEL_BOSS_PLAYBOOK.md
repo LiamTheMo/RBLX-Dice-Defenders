@@ -8,7 +8,7 @@ Status 2026-12-16: research doc, no code changed. Goal: make every boss ability 
 - `Effects/EmitterLayers.luau`: data-driven pooled ParticleEmitter layers (burst <= 40, rate <= 100, lifetime <= 2, `spark` dropped and `flash` softened under reduced motion). Use it for every burst below.
 - `Effects/BossObjectFx.luau`: breakable object visuals; hang break beats on `info.Mk` keys (e.g. `B.FrostSeal.break`).
 - `BossAbilityPlayer` + `BossAbilityData`: baked boss clips; `CastAt` / `ClipSeconds` per ability in `BossAbilityLib` define the telegraph and hold. The anatomy in section 2 maps onto these two numbers.
-- **Missing: there is no camera shake, hit stop, FOV punch, screen flash or world-debris module.** `SettingsDefs` has a `screenShake` toggle (default false, `noEffectYet = true`) and `reducedMotion`. Recommended new shared client module `Effects/Feel.luau` with: `Feel.Shake(trauma)`, `Feel.Punch(fov, secs)`, `Feel.Freeze(ms)`, `Feel.Flash(color, alpha, ms)`, `Feel.Dust/Debris` helpers. Everything routes through the two settings (section 5), so abilities never check settings themselves.
+- **Implemented since (section 8): Effects/Feel.luau. Originally missing: there was no camera shake, hit stop, FOV punch, screen flash or world-debris module.** `SettingsDefs` has a `screenShake` toggle (default false, `noEffectYet = true`) and `reducedMotion`. Recommended new shared client module `Effects/Feel.luau` with: `Feel.Shake(trauma)`, `Feel.Punch(fov, secs)`, `Feel.Freeze(ms)`, `Feel.Flash(color, alpha, ms)`, `Feel.Dust/Debris` helpers. Everything routes through the two settings (section 5), so abilities never check settings themselves.
 - Server stays authoritative; all of this is client-side and cosmetic, keyed off the existing ability beats.
 
 ## 1. The 12 core feel principles (with numbers)
@@ -215,3 +215,29 @@ Verified fetched or surfaced in search this session:
 - Squeezing more juice out of your game design: https://gamedeveloper.com/design/squeezing-more-juice-out-of-your-game-design-
 
 Not fetched (listed for the owner; known to exist, not verified this session): Steve Swink, *Game Feel* (book); Disney's *The Illusion of Life* (12 principles); GDC talks on Hades and Dead Cells combat feel; the Hollow Knight, Dark Souls and Genshin boss analyses; Path of Exile ground-slam visuals.
+
+## 8. Implemented API (2026-12-16, headless-specced, not run in Studio)
+
+`src/client/Controllers/Effects/Feel.luau` (client only) with pure rules in `FeelLogic.luau` (`tests/luau/feel.spec.luau`). `require(Effects.Feel)`; nothing to register. One RenderStepped binding (priority Camera + 1) is created on first use, kept while anything runs and unbound when idle; `Feel.Clear()` resets everything (call it at match end).
+
+```lua
+Feel.Shake(trauma: number, opts: { Decay: number?, Freq: number?, Dir: Vector3?, Roll: boolean? }?)  -- adds 0..1 (cap 1), magnitude trauma^2, 0.9 stud, 18 Hz, decay 1.2/s
+Feel.HitStop(frames: number)             -- 60 fps frames, visual freeze of Feel.Clock, never stacks, cap 300 ms
+Feel.Punch(fovDelta: number, ms: number) -- degrees, negative = zoom in, Back Out return
+Feel.Flash(color: Color3, alpha: number, ms: number)
+Feel.Vignette(color: Color3, alpha: number, inMs: number, holdMs: number, outMs: number)
+Feel.Slowmo(scale: number, ms: number)   -- presentation only, scale >= 0.1, <= 1.5 s
+Feel.Debris(worldCFrame: CFrame, opts: { Count, Radius, Rings?, Height?, Color: Color3, Size?, Material?, Pop? })
+Feel.Crack(worldCFrame: CFrame, size: number, ms: number)
+Feel.DustRing(worldCFrame: CFrame, radius: number, ms: number)       -- EmitterLayers smoke burst
+Feel.Play(name: string, worldCFrame: CFrame?, scale: number?, color: Color3?)
+Feel.Preset   -- recipe data: SlamLight, SlamHeavy, PhaseChange, ParryFreeze, RushImpact, MeteorImpact, BossDeath, Roar
+Feel.Now(): number   -- the effect clock (frozen by hit stop, scaled by slow-mo); Feel.Rate(): 0 | slow-mo scale | 1; Feel.Clock = its state (read only)
+Feel.Clear()
+```
+
+Settings (read live, effects never check them): `screenShake` off -> no Shake, no Punch; `reducedMotion` -> no HitStop / Slowmo / Debris / Punch, shake halved, flash alpha capped at 0.2. Flash and Vignette share one cap of 3 per second for the whole game. `screenShake` is now live in `SettingsDefs` (default true, `noEffectYet = false`). Debris: pooled tween-only Parts under `workspace.FeelFx`, 12 on desktop / 6 on phones (`TouchEnabled` without keyboard or mouse), Back Out pop 180 ms, ring delay 40 ms, hold 0.8 s, sink 0.3 s; Crack: 5 / 3 flat dark wedges (kept in reduced motion). Camera: base re-read whenever the camera differs from what Feel wrote last frame, so offsets never accumulate and the game camera (CameraController writes only on change) is handed back exactly when the shake ends. The flash overlay is `PlayerGui.FeelFx` (DisplayOrder 10, no image assets: a full frame plus four gradient edge strips).
+
+Unverified: Studio behaviour of the camera hand-back, the Disc-shaped DustRing orientation (the emitter is placed with up = world up), flash look on phones, and phone detection.
+
+Boss clip system: see `docs/BOSS_CLIPS.md`.

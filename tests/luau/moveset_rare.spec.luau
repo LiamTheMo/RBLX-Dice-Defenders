@@ -109,6 +109,7 @@ local function scenario(id: string, pip: number): any
 	put(state, 7, "C02", 1)
 	local seat = Match.Seat(state, 1)
 	seat.mp = 1e6
+	seat.autoUlt = "Off" -- the Tap is cast by hand below: an auto cast would kill the front enemy before the die's own shot (Kill rows)
 	local brute = enemy(state, "Brute", 5, 60) -- the front enemy dies to the first hit: Kill rows
 	for i = 1, 5 do
 		enemy(state, "Grunt", HUGE, 50 - i * 3)

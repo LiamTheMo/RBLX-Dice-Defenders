@@ -104,6 +104,13 @@ test("quest catalog is well formed", function()
 		TraitRerolls = true,
 		DuelsPlayed = true,
 		QuestsClaimed = true,
+		Summons = true,
+		Merges = true,
+		PeakPip = true,
+		FirstStage = true,
+		TopDieLevel = true,
+		DiceQuestClaims = true,
+		GuideClaimed2 = true,
 	}
 	expect(#Quests.List >= 1, "has quests")
 	for _, q in Quests.List do
@@ -112,10 +119,13 @@ test("quest catalog is well formed", function()
 		seen[q.Id] = true
 		expect(Quests.ById[q.Id] == q, "ById " .. q.Id)
 		expect(type(q.Name) == "string" and type(q.Desc) == "string", "text " .. q.Id)
-		expect(q.Goal % 1 == 0 and q.Goal >= 1 and q.Reward.Gold % 1 == 0 and q.Reward.Gold >= 1, "numbers " .. q.Id)
-		local sources = (if q.Daily == true then 1 else 0)
-			+ (if q.Weekly ~= nil then 1 else 0)
-			+ (if q.Stat ~= nil and stats[q.Stat] == true then 1 else 0)
-		expectEq(sources, 1, "exactly one source " .. q.Id)
+		local sources = (if q.Period ~= nil then 1 else 0) + (if q.Stat ~= nil and stats[q.Stat] == true then 1 else 0)
+		if q.Retired and q.Reward.Gold == nil and q.Reward.Gems == nil then
+			expectEq(sources, 0, "a retired Daily / Weekly has no source " .. q.Id)
+		else
+			expect(q.Goal % 1 == 0 and q.Goal >= 1, "goal " .. q.Id)
+			expect(((q.Reward.Gold or 0) + (q.Reward.Gems or 0)) >= 1, "pays something " .. q.Id)
+			expectEq(sources, 1, "exactly one source " .. q.Id)
+		end
 	end
 end)

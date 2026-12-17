@@ -216,7 +216,7 @@ local function ref(ctx, enemy): number
 		return ctx.amount
 	end
 	local id = ctx.die.type
-	return Formulas.HitDamage(id, enemy.kind, 0, ctx.seat.tiers[id] or 1, false, false, 0, ctx.cfg, ctx.classMul)
+	return Formulas.HitDamage(id, enemy.kind, 0, false, false, 0, ctx.cfg, ctx.classMul)
 end
 
 -- The one place a move hurts an enemy. Never fires a trigger. Records the enemy as a victim of the move.
@@ -226,7 +226,8 @@ local function deal(ctx, enemy, amount: number)
 	ctx.env.damage(ctx.state, enemy, amount)
 	ctx.seat.damageDealt = (ctx.seat.damageDealt or 0) + math.min(amount, math.max(0, before))
 	if enemy.hp <= 0 and not enemy.lastHit then
-		enemy.lastHit = { seat = ctx.index, cell = ctx.cell, ab = ctx.cfg, tr = ctx.tr, amount = amount } -- kill attribution
+		enemy.lastHit =
+			{ seat = ctx.index, cell = ctx.cell, ab = ctx.cfg, tr = ctx.tr, amount = amount, die = ctx.die.type } -- kill attribution
 	end
 	bump(ctx.seat, ctx.die.type .. "." .. ctx.move.id, 0, amount)
 	table.insert(ctx.victims, enemy)
@@ -280,15 +281,18 @@ local function recipients(ctx, e): { any }
 		list = { pickOne(ctx, e.to:gsub("^%l", string.upper), lane(ctx)) }
 	elseif e.to == "pick" then
 		list = { ctx.pick and ctx.pick.enemy }
+	elseif e.to == "crosser" then
+		list = { ctx.enemy } -- a Lane move's enemy (its target is nil)
 	else
-		list = { ctx.target }
+		list = { ctx.target or ctx.enemy } -- a Lane move has no target: its default recipient is the enemy that crossed (E07 rescue)
 	end
-	if e.kinds == nil then
+	if e.kinds == nil and not e.weakened then
 		return list
 	end
 	local kept = {}
 	for _, enemy in list do
-		if e.kinds[enemy.kind] then
+		local dread = not e.weakened or (enemy.weak ~= nil and enemy.weak.at > ctx.now) -- weakened = true keeps only enemies under a Weak
+		if (e.kinds == nil or e.kinds[enemy.kind]) and dread then
 			table.insert(kept, enemy)
 		end
 	end
@@ -426,18 +430,29 @@ function FX.Haste(ctx, e)
 		return
 	end
 	local m = mvOf(ctx.die)
-	local h = m.haste
+	local h
+	if e.slot then -- a named slot keeps its own stacks and timer (Self hastes of two moves no longer overwrite each other)
+		m.hasteSlots = m.hasteSlots or {}
+		h = m.hasteSlots[e.slot]
+	else
+		h = m.haste
+	end
 	if h == nil or ctx.now >= h.at then
 		h = { n = 0, at = 0, add = 0 }
-		m.haste = h
+		if e.slot then
+			m.hasteSlots[e.slot] = h
+		else
+			m.haste = h
+		end
 	end
 	h.n = math.min(e.stacks, h.n + 1)
 	h.add, h.at = T(ctx, "buff", e.add), ctx.now + T(ctx, "dur", e.secs)
 end
 
 function FX.Weak(ctx, e)
-	local mul, at = 1 + T(ctx, "buff", e.amount), ctx.now + T(ctx, "dur", e.secs)
+	local amount, at = T(ctx, "buff", e.amount), ctx.now + T(ctx, "dur", e.secs)
 	for _, enemy in recipients(ctx, e) do
+		local mul = 1 + amount * (if enemy.kind == "Boss" then e.bossMul or 1 else 1)
 		local w = enemy.weak
 		if w == nil or ctx.now >= w.at or mul > w.mul then
 			enemy.weak = { mul = mul, at = at } -- the strongest source wins, never stacks with itself
@@ -608,7 +623,11 @@ end
 function FX.MP(ctx, e)
 	local seat = if e.mate then mateOf(ctx) else ctx.seat
 	if seat then
-		Economy.TryChange(seat, "mp", T(ctx, "mp", e.cost) * Formulas.SummonCost(seat.summons))
+		-- Economy only takes whole numbers, so a fraction of a summon is rounded (0.15 of 10 is 2, never silently dropped)
+		local ok = Economy.TryChange(seat, "mp", math.round(T(ctx, "mp", e.cost) * Formulas.SummonCost(seat.summons)))
+		if not ok and e.cost < 0 then
+			ctx.aborted = true -- a payment that fails stops the move: nothing after it runs (run, Cast)
+		end
 		ctx.state.out.dirty = true
 	end
 end
@@ -683,9 +702,13 @@ local function run(ctx, move)
 	end
 	mvOf(ctx.die).fd[move.id] = ctx.now
 	local evo = evoOf(ctx)
+	ctx.aborted = nil
 	for _, e in move.effects do
 		if e.evo == nil or evo >= e.evo then
 			FX[e.fx](ctx, e)
+			if ctx.aborted then
+				return -- an unpaid MP cost: the rest of the move and its marker are skipped
+			end
 		end
 	end
 	local ids = {}
@@ -704,6 +727,7 @@ local function run(ctx, move)
 		Type = ctx.die.type,
 		Damage = 0,
 		Mv = ctx.die.type .. "." .. move.id,
+		Pp = ctx.die.pip, -- the caster's pip count (presentation only: the client picks the VFX pip tier from it)
 		Ids = ids,
 		Tg = if ctx.target then ctx.target.id elseif ctx.enemy then ctx.enemy.id else nil,
 		Mt = if ctx.seat.meters and ctx.seat.meters[ctx.die.type]
@@ -932,10 +956,16 @@ function Moveset.Speed(die, now: number): number
 	local h = die.mv and die.mv.haste
 	local boon = if die.boonUntil and now < die.boonUntil then die.boon else 0 -- a teammate's Boon (survives a merge: it is the mate's gift)
 	local recoil = if die.recoilUntil and now < die.recoilUntil then die.recoil else 0 -- a Recoil move: a self-cost
+	local sum = boon - recoil
 	if h and now < h.at then
-		return h.n * h.add + boon - recoil
+		sum += h.n * h.add
 	end
-	return boon - recoil
+	for _, slot in if die.mv then die.mv.hasteSlots or {} else {} do
+		if now < slot.at then
+			sum += slot.n * slot.add
+		end
+	end
+	return sum
 end
 
 local function tapMove(def)
@@ -1053,6 +1083,9 @@ function Moveset.Cast(env, state, index: any, typeId: any, now: number, rawPick:
 	end
 	ctx.pick = pick
 	run(ctx, move)
+	if ctx.aborted then
+		return false, "NotReady" -- the MP price could not be paid: no cooldown is spent
+	end
 	seat.castGap = now + Data.CastGap
 	seat.castAt[typeId] = now + T(ctx, "cd", move.cooldown or 0)
 	fanOut(env, state, "Cast", index, nil)
@@ -1145,7 +1178,6 @@ local function tickShadows(env, state, index: number, seat, now: number)
 				s.type,
 				front.kind,
 				0,
-				seat.tiers[s.type] or 1,
 				false,
 				false,
 				0,

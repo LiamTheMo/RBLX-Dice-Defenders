@@ -56,12 +56,12 @@ local MIN_INTERVAL = {
 	UpgradeDie = 0.1,
 	EvolveDie = 0.5, -- server bucket 2/s, burst 4
 	RaiseMastery = 0.3, -- server bucket 4/s, burst 6
+	EquipTitle = 0.3, -- server bucket 4/s, burst 6
 	ClaimRefund = 1.0, -- server bucket 1/s, burst 3
 	FinishOnboarding = 1.0, -- server bucket 1/s, burst 3
 	Cast = 0.5, -- server bucket 2/s, burst 4 (Config/Movesets.CastGap is the real gap)
 	TraitReroll = 0.1,
 	TraitSwap = 0.1,
-	PowerUp = 0.1,
 	AdminAction = 1.0,
 	AdminGift = 1.0,
 	AdminAnnounce = 1.0,
@@ -77,7 +77,7 @@ local MIN_INTERVAL = {
 }
 -- Requests of an intent allowed in flight at once (default 1). A slow round trip would otherwise cap a spammed button below
 -- its 10 clicks/s: each upgrade / summon / merge / power-up press is its own action, so a few may overlap (server bucket 10/s, burst 12).
-local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, PowerUp = 3, WeaponSwing = 3 } -- swings overlap on a slow round trip: a dropped one plays but never hits
+local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, WeaponSwing = 3 } -- swings overlap on a slow round trip: a dropped one plays but never hits
 local pending = {}
 local seq = 0
 local lastSent = {}
@@ -137,12 +137,12 @@ function NetClient.Start()
 				"UpgradeDie",
 				"EvolveDie",
 				"RaiseMastery",
+				"EquipTitle",
 				"ClaimRefund",
 				"FinishOnboarding",
 				"Cast",
 				"TraitReroll",
 				"TraitSwap",
-				"PowerUp",
 				"AdminAction",
 				"AdminGift",
 				"AdminAnnounce",

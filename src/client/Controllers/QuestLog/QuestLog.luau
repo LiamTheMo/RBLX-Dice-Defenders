@@ -1,5 +1,5 @@
 -- Quest Log controller: one Shell (title, close; Mastery / Achievements are COMING SOON), the shared Toolbar and Detail, and the Quests page: category tabs
--- (All / Daily / Infinite / Story / Event) over a search field + quest card list (left, ~40%) and the detail panel (right, ~58%).
+-- (All / Daily / Weekly / Dice / Event) over a search field + quest card list (left, ~40%) and the detail panel (right, ~58%).
 -- QuestLog.new(parent, { hud = LobbyHud, toast = (string) -> () (unused) }) -> :Open(tab?) :Close() :Toggle() :IsOpen() :SetTab(n) :Destroy()
 -- Rows come from NetClient.LastMeta (quests, achievement progress, mastery) joined with NetClient.LastCatalog (achievement and
 -- mastery names, goals and rewards); re-rendered on NetClient.Meta.
@@ -32,7 +32,8 @@ local OPTIONS = {
 	{ Id = "All", Label = "All Quests" },
 	{ Id = "Daily", Label = "Daily" },
 	{ Id = "Weekly", Label = "Weekly" },
-	{ Id = "Story", Label = "Story" },
+	{ Id = "Dice", Label = "Dice" },
+	{ Id = "Event", Label = "Event" },
 	{ Id = "Claimable", Label = "Claimable" },
 }
 local ACH_OPTIONS = {
@@ -55,7 +56,7 @@ local function questModel(row, busy, claimAll)
 		Title = "QUEST DETAILS",
 		Name = row.Name,
 		Icon = row.Icon,
-		ClaimId = row.Id,
+		ClaimId = row.Id, -- a Dice row's id maps to its ClaimIds in claim()
 		Body = { Desc = row.Desc, Progress = row.Progress, Goal = row.Goal, Gold = row.Gold, Gems = row.Gems },
 		Action = { Label = ACTION_LABEL[state], State = state, Enabled = state == "Claim" and not busy },
 		Section = row.Section,
@@ -191,6 +192,7 @@ function QuestLog.new(parent, deps)
 	local masterySelected = nil
 	local query, mode = "", "All"
 	local pending = {} -- ids with a ClaimQuest in flight, held until the next Meta after a success
+	local claimIds = {} -- Dice row id -> the ClaimQuest ids of its finished quests
 	local timerToken = 0
 
 	local hooks
@@ -210,9 +212,14 @@ function QuestLog.new(parent, deps)
 	local function render()
 		local meta = NetClient.LastMeta
 		local all = QuestLogic.questRows(meta and meta.Quests)
+		for _, row in QuestLogic.diceRows(meta and meta.DiceQuests) do
+			table.insert(all, row)
+		end
+		claimIds = {}
 		local open = {}
 		for _, row in all do
-			if not row.Claimed then -- a claimed quest leaves the list
+			claimIds[row.Id] = row.ClaimIds
+			if not row.Claimed or row.Section == "Dice" then -- a claimed quest leaves the list; a die keeps its card
 				table.insert(open, row)
 			end
 		end
@@ -297,6 +304,19 @@ function QuestLog.new(parent, deps)
 		render()
 	end
 
+	-- One ClaimQuest per finished quest of the row (a quest row is its own id; a Dice row sends each finished quest, throttled).
+	local function sendClaims(id: string): boolean
+		for k, qid in claimIds[id] or { id } do
+			if k > 1 then
+				task.wait(0.15)
+			end
+			if not NetClient.Request("ClaimQuest", qid) then
+				return false
+			end
+		end
+		return true
+	end
+
 	-- Sends ClaimQuest(id) once (`ok` = the button is live); the busy button shows until the reply, or the next Meta after a success.
 	local function claim(id: string?, ok: boolean)
 		if not id or not ok or pending[id] then
@@ -305,7 +325,7 @@ function QuestLog.new(parent, deps)
 		pending[id] = true
 		renderTab() -- re-show the detail with the busy button
 		task.spawn(function()
-			local sent = NetClient.Request("ClaimQuest", id) -- rejection toast comes from Lobby; Meta shows the result
+			local sent = sendClaims(id) -- rejection toast comes from Lobby; Meta shows the result
 			if not sent then
 				pending[id] = nil
 			end
@@ -331,7 +351,7 @@ function QuestLog.new(parent, deps)
 		task.spawn(function()
 			for _, id in ids do
 				pending[id] = true
-				if not NetClient.Request("ClaimQuest", id) then
+				if not sendClaims(id) then
 					pending[id] = nil
 				end
 				task.wait(0.15) -- NetClient throttles ClaimQuest to one per 0.1 s; back-to-back calls were dropped

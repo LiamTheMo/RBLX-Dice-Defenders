@@ -37,6 +37,12 @@ local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item /
 	G8 = { Art = Sprites.TraitCrystal },
 	G9 = menu("Quests", Color3.fromRGB(255, 170, 70)),
 	G10 = menu("Codes", Color3.fromRGB(70, 200, 255)),
+	G12 = menu("Play", Color3.fromRGB(255, 110, 110)), -- Guidebook II
+	G13 = menu("Bag", Color3.fromRGB(255, 200, 60)),
+	G14 = menu("Bag", Color3.fromRGB(255, 200, 60)),
+	G15 = menu("Play", Color3.fromRGB(255, 110, 110)),
+	G16 = { Art = Sprites.TraitCrystal },
+	G17 = menu("Quests", Color3.fromRGB(255, 170, 70)),
 	Guide = menu("Guide", Color3.fromRGB(255, 205, 70)), -- the right panel's crest
 }
 
@@ -131,7 +137,7 @@ local function build(root, Z, onShow)
 		ZIndex = right.ZIndex + 1,
 	}, right)
 	setStepIcon(crest, "Guide")
-	label(right, {
+	local bookTitle = label(right, {
 		Text = "Guidebook",
 		TextSize = 34,
 		Position = UDim2.fromOffset(0, 148),
@@ -212,6 +218,13 @@ local function build(root, Z, onShow)
 	local function render()
 		local meta = NetClient.LastMeta
 		local rows = QuestLogic.guideRows(meta and meta.Quests)
+		local chapter = QuestLogic.guideChapter(meta and meta.Quests) -- the chapter the progress panel and the final reward follow
+		local indexIn, countIn = {}, {} -- a step's number inside its own chapter, and the chapter's step count
+		for i, q in rows do
+			countIn[q.Chapter] = (countIn[q.Chapter] or 0) + 1
+			indexIn[i] = countIn[q.Chapter]
+		end
+		bookTitle.Text = if chapter >= 2 then "Guidebook II" else "Guidebook"
 		local total = #rows
 		local cur = total + 1 -- the first step not yet claimed (a claimable one counts)
 		for i, q in rows do
@@ -272,8 +285,8 @@ local function build(root, Z, onShow)
 			local state = QuestLogic.claimState(q)
 			local ready = state == "Claim" and not q.Locked and not q.Soon -- complete and unlocked: gold "READY!" look
 			local rsig = table.concat({
-				i,
-				total,
+				indexIn[i],
+				countIn[q.Chapter],
 				tostring(now),
 				q.Name,
 				q.Desc,
@@ -373,7 +386,7 @@ local function build(root, Z, onShow)
 					else RIM,
 				Thickness = 2,
 			}, num)
-			label(num, { Text = tostring(i), TextSize = 21, Size = UDim2.fromScale(1, 1) })
+			label(num, { Text = tostring(indexIn[i]), TextSize = 21, Size = UDim2.fromScale(1, 1) })
 
 			if ready or (now and not done) then
 				local tag = make("Frame", {
@@ -398,7 +411,7 @@ local function build(root, Z, onShow)
 				return label(body, o)
 			end
 			txt({
-				Text = `STEP {i} OF {total}`,
+				Text = `STEP {indexIn[i]} OF {countIn[q.Chapter]}`,
 				TextSize = 16,
 				TextColor3 = GOLD,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -530,18 +543,18 @@ local function build(root, Z, onShow)
 			end
 		end
 		-- progress
-		local nDone = 0
+		local nDone, chapterTotal = 0, countIn[chapter] or 0
 		for _, q in rows do
-			if q.Claimed or q.Soon then -- the final reward counts a waiting step, as the server does
+			if q.Chapter == chapter and (q.Claimed or q.Soon) then -- the final reward counts a waiting step, as the server does
 				nDone += 1
 			end
 		end
-		local pct = if total > 0 then nDone / total else 0
+		local pct = if chapterTotal > 0 then nDone / chapterTotal else 0
 		progLabel.Text = `Progress <font color="#FFBF33">{math.floor(pct * 100 + 0.5)}%</font>`
-		progCount.Text = `{nDone} / {total}`
+		progCount.Text = `{nDone} / {chapterTotal}`
 		fill.Size = UDim2.fromScale(pct, 1)
 		fill.Visible = nDone > 0
-		progNote.Text = if nDone >= total then "Every step complete" else `{total - nDone} more steps to go`
+		progNote.Text = if nDone >= chapterTotal then "Every step complete" else `{chapterTotal - nDone} more steps to go`
 		finalRow = QuestLogic.guideFinal(meta and meta.Quests) -- the reward for finishing the whole Guidebook
 		local chips = if finalRow then rewardsFor(finalRow) else {}
 		local csig = ""

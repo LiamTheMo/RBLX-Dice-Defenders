@@ -19,27 +19,7 @@ local S = SettingsSprites
 local make = UiKit.make
 
 local GOLD = Color3.fromRGB(255, 200, 60)
-local ICON = {
-	autoSkipWaves = "AutoSkip",
-	damageNumbers = "DamageNumbers",
-	waveAnnouncements = "Announce",
-	autoCloseMenus = "AutoClose",
-	effectsQuality = "EffectsQuality",
-	projectileEffects = "Projectile",
-	shadows = "Shadows",
-	screenShake = "ScreenShake",
-	uiScale = "UiScale",
-	effectScale = "EffectScale",
-	masterVolume = "MasterVolume",
-	musicVolume = "Music",
-	sfxVolume = "SoundEffects",
-	interfaceVolume = "InterfaceSounds",
-	ambienceVolume = "Ambience",
-	highContrast = "HighContrast",
-	showFps = "ShowFps",
-	hideOthersEffects = "HideOthers",
-	notifications = "Notifications",
-}
+local ICON = SettingsLogic.ICON
 -- Descriptions use Nunito ExtraBold (the mockups' face): DESC_K x as wide as Fredoka One at equal size.
 local DESC_FONT = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.ExtraBold)
 local DESC_K = 0.87

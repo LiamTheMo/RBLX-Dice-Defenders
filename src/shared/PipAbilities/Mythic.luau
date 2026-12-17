@@ -7,10 +7,10 @@ end
 
 return {
 	M01 = entry(
-		"Dragonfire breath hits the 3 front enemies for 100% and marks them with Dread 4s: +15% damage from all dice."
+		"Breath hits the front enemy and 2 behind for 50%. Hit enemies get Dread: +15% damage taken 4s (bosses +7.5%)."
 	),
-	M02 = entry("Sun slash 200%, pierces 3 enemies, burn 2% max health/s 5s (Bosses 1%)"),
-	M03 = entry("Slash 100%. Each hit +5% attack speed, max 12 stacks. At max: next shot crits."),
+	M02 = entry("Sun slash pierces 2 more enemies for 15% and burns all it hits 5s."),
+	M03 = entry("Slash 100%. Each hit +5% attack speed, max 12 stacks. Every 12th hit: next shot crits."),
 	M04 = entry(
 		"Singularity: With exactly one Twin Void on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage."
 	),

@@ -73,7 +73,7 @@ Stride = server speed x cycle seconds (Cycle in `EnemyAssets`): Scarab 1.0 s, Wr
   SurfaceAppearance is dropped and the colour map set as `MeshPart.TextureID` instead (Studio's PBR TexturePack upload for it fails). `Texture` is the owner's PNG uploaded directly (see Brightness).
   A look whose model has not loaded keeps the role's old model.
 - `EnemyRig.resolve/New`: uses the variant's own walk clip and its Bones. `BossWalk.Data` has the 8 new tables.
-- Sizes: `Worlds.TargetHeight` per role (Grunt 4.0, Runner 3.2, Brute 6.0, Boss 17 studs (was 10.4 until 2026-12-16: the owner wanted much bigger bosses), board cell = 6): a look with its own model is scaled to `TargetHeight[role] / measured Height` times its optional fine-tune `Scale` (default 1, spec keeps own-model fine-tunes within 0.9-1.1), so every world's fast < normal < elite < boss. Models that fall back to the old role model keep height x `Scale`. Lineup: `snapshots/revamp/w1_enemies_size_lineup.png`; spec in `tests/luau/enemy_w1.spec.luau`.
+- Sizes: `Worlds.TargetHeight` per role (Grunt 4.0, Runner 3.2, Brute 6.0, Boss 52 studs (was 10.4 until 2026-12-16: the owner wanted much bigger bosses), board cell = 6): a look with its own model is scaled to `TargetHeight[role] / measured Height` times its optional fine-tune `Scale` (default 1, spec keeps own-model fine-tunes within 0.9-1.1), so every world's fast < normal < elite < boss. Models that fall back to the old role model keep height x `Scale`. Lineup: `snapshots/revamp/w1_enemies_size_lineup.png`; spec in `tests/luau/enemy_w1.spec.luau`.
 - Extras: `Effects/EnemyFx.luau` + data table `Effects/EnemyFxData.luau` (per variant id: ambient motes, ground shadow). EnemyView calls Attach (after the
   pop-in), Hit (landed shot: 0.09 s Neon flash, at most every 0.3 s), Step, Remove (0.35 s fade instead of a cut). Reduced motion keeps only the shadow.
 - Spec: `tests/luau/enemy_w1.spec.luau`.
@@ -102,3 +102,8 @@ Stage and live Solo match, World 1 stage 1: textures show, models upright and fa
 - Glow Neon on eyes/cracks not done (texture-painted); sizes are first guesses from one camera, tune `Scale` in Worlds.
 - Death fade and hit flash were tested on a cloned live enemy, not on a real kill.
 - Not tested: phone framerate with a full wave, Co-op/Duel layouts, Bone.Transform translations under ScaleTo (rotations dominate).
+
+## Boss darkness (2026-12-16)
+
+Cause: the **textures**, not lighting or code. Colour-map mean luma (0-255): King Ant 26.6, Mage Orc 55.8, Crimson Knight 49.1 (King Ant p99 only 76), against a neutral lit scene (see Brightness above: MeshPart.Color ignored, lighting neutral; no boss tint/material code found). The owner PNGs are simply very dark and bosses fill 52 studs of screen, so it shows.
+Fix: `<Name>_ColorBright.png` (originals kept), linear-light gain fading out for bright pixels (eyes/cracks kept), hue-preserving clamp, to mean luma 72 / 90 / 90 (gains 6.1 / 2.9 / 4.9; tool: scratch script). Uploaded directly to group 33284082 (Approved): King Ant 72741194641709 (was 91064606827465), Mage Orc 105803514657745 (was 128130703184593), Crimson Knight 97362348506657 (was 74853703776076). Not verified in Studio.

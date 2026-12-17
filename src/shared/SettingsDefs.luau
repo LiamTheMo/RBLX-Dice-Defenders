@@ -100,9 +100,9 @@ SettingsDefs.DEFS = table.freeze({
 		tab = "GRAPHICS",
 		kind = "toggle",
 		name = "Screen Shake",
-		desc = "Shake the screen during intense events.",
-		default = false,
-		noEffectYet = true,
+		desc = "Shake the screen and punch the camera during boss hits. Off removes both.",
+		default = true,
+		noEffectYet = false,
 	},
 	{
 		id = "uiScale",

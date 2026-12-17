@@ -168,9 +168,9 @@ Worlds.Looks = (function()
 	return table.freeze(all)
 end)()
 
--- Target on-screen height in studs per role (a board cell is 6 studs; bosses are 26: much bigger than elites, they may overlap neighbouring lanes). A variant whose own model is loaded is scaled to exactly this
+-- Target on-screen height in studs per role (a board cell is 6 studs; bosses are 52: much bigger than elites, they may overlap neighbouring lanes). A variant whose own model is loaded is scaled to exactly this
 -- (times its optional fine-tune Scale), whatever the model's native size, so fast < normal < elite < boss in every world.
-Worlds.TargetHeight = table.freeze({ Grunt = 4.0, Runner = 3.2, Brute = 6.0, Boss = 26 })
+Worlds.TargetHeight = table.freeze({ Grunt = 4.0, Runner = 3.2, Brute = 6.0, Boss = 15 })
 
 -- Scale for a variant's own model of measured `modelHeight` studs.
 function Worlds.ScaleFor(look: { Role: string, Scale: number }, modelHeight: number): number

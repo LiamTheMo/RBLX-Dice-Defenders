@@ -125,7 +125,7 @@ test(
 		local selfFiring = {
 			E04 = { "spiral", "beast" },
 			E07 = { "well" },
-			E11 = { "sweep", "feast" },
+			E11 = { "touch", "unmake" },
 			E01 = { "echo" },
 		}
 		for id, ids in selfFiring do
@@ -138,7 +138,7 @@ test(
 )
 
 test("event rows fire: Kill, Summon, Merge, PU, Lane", function()
-	for id, mid in { E04 = "pool", E11 = "reap" } do
+	for id, mid in { E04 = "pool", E11 = "stitch" } do
 		local state = newState()
 		place(state, 5, id, 7)
 		addEnemy(state, "Grunt", 1, 20)
@@ -167,7 +167,7 @@ test("event rows fire: Kill, Summon, Merge, PU, Lane", function()
 end)
 
 test("the Tap capstones cast at pip 7, not below", function()
-	for id, mid in { E04 = "sky", E07 = "throw", E11 = "harvest" } do
+	for id, mid in { E04 = "sky", E07 = "throw", E11 = "remold" } do
 		for _, pip in { 5, 7 } do
 			local state = newState()
 			place(state, 5, id, pip)
@@ -177,7 +177,7 @@ test("the Tap capstones cast at pip 7, not below", function()
 			seat.meters = { [id] = { souls = 5 } }
 			seat.mp = 1e6
 			state.lastNow += 3
-			local ok = Match.TryCast(state, id, 1, if id == "E07" then { enemy = foe.id } else nil)
+			local ok = Match.TryCast(state, id, 1, if id == "E07" or id == "E11" then { enemy = foe.id } else nil)
 			expectEq(ok, pip == 7, id .. "." .. mid .. " cast at pip " .. pip)
 			if ok then
 				expect(fired(state, id .. "." .. mid) > 0, id .. "." .. mid .. " marked")

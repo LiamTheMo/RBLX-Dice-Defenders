@@ -72,6 +72,18 @@ return table.freeze({
 		Sections = {
 			{
 				Kind = "Notes",
+				Title = "Quests reworked",
+				Desc = "Quests now follow your dice.",
+				Items = {
+					"Story quests are gone. The Quests menu has Daily, Weekly, Dice and Event tabs.",
+					"Daily: 4 new quests every day plus a Daily Chest. Weekly: 3 a week plus a Weekly Chest.",
+					"Dice tab: every die you own has its own quests (kills, pips, level, evolve) with gem, crystal and copy rewards.",
+					"A run counts for quests from wave 5 with 8 summons and a merge.",
+					"Guidebook II follows the first Guidebook.",
+				},
+			},
+			{
+				Kind = "Notes",
 				Title = "Worlds",
 				Desc = "Four anime-inspired worlds, each with six stages and a never-ending Infinite mode once you clear them.",
 				Items = worldLines,

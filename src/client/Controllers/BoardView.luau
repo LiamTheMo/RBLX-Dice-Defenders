@@ -142,10 +142,7 @@ local function buildWorld()
 	local portalsFolder = Instance.new("Folder")
 	portalsFolder.Name = "Portals"
 	portalsFolder.Parent = arena
-	local cameraPos = (if arenaKey == "Duel"
-		then Layout.DuelCamera(seat)
-		elseif arenaKey == "Coop" then Layout.CoopCameraFor(seat)
-		else Layout.Camera).Position
+	local cameraPos = Layout.CameraFor(arenaKey, seat, Worlds.LayoutOf(worldId)).Position
 	local function addPortal(point: Vector3, role)
 		table.insert(
 			portals,
@@ -368,12 +365,24 @@ local function setLook(map: Instance?)
 		end
 	end
 	for prop, value in map:GetAttributes() do
+		-- "Class.Property" sets a post effect / atmosphere property (restored after the match); a bare name is a Lighting property
+		local class, effectProp = string.match(prop, "^(%w+)%.(%w+)$")
+		local inst = if class then Lighting:FindFirstChildOfClass(class) else Lighting
+		local name = effectProp or prop
+		local target: any = inst
 		local ok, current = pcall(function()
-			return Lighting[prop]
+			return target[name]
 		end)
-		if ok and typeof(current) == typeof(value) then
-			lookSaved[prop] = current
-			Lighting[prop] = value
+		if inst and ok and typeof(current) == typeof(value) then
+			if class then
+				lookEffects[inst] = lookEffects[inst] or {}
+				if lookEffects[inst][name] == nil then
+					lookEffects[inst][name] = current
+				end
+			else
+				lookSaved[name] = current
+			end
+			target[name] = value
 		end
 	end
 	for _, class in LOOK_CLASSES do

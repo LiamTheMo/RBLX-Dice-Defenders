@@ -69,7 +69,7 @@ EnemyAssets.Models = table.freeze({
 	-- tools/enemies/w1/split_kingant.py. Tris = body 3786 + wings 368.
 	KingAnt = table.freeze({
 		AssetId = 137643890858936,
-		Texture = 91064606827465,
+		Texture = 72741194641709, -- brightened map (hue-kept gain, eyes/cracks untouched); owner PNG upload was 91064606827465,
 		Variant = "W1B1",
 		Tris = 4154,
 		Cycle = 1.5,
@@ -77,14 +77,14 @@ EnemyAssets.Models = table.freeze({
 	}),
 	MageOrc = table.freeze({
 		AssetId = 86622263742624,
-		Texture = 128130703184593,
+		Texture = 105803514657745, -- brightened map (hue-kept gain, eyes/cracks untouched); owner PNG upload was 128130703184593,
 		Variant = "W1B2",
 		Tris = 5552,
 		Cycle = 1.5,
 	}),
 	CrimsonKnight = table.freeze({
 		AssetId = 80286772210025,
-		Texture = 74853703776076,
+		Texture = 128784662897994, -- gamma-lifted map (luma ~75, no red clipping); prior hue-gain map 97362348506657 clipped red to flat; owner PNG 74853703776076,
 		Variant = "W1B3",
 		Tris = 4318,
 		Cycle = 1.5,

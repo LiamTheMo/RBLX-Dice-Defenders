@@ -1,0 +1,123 @@
+--!strict
+-- Layer builders shared by the World 1 Common profiles C01-C03 (pure data, no Instances). Colours, beats and the kit
+-- effects each beat copies live in the profile; this module only fills the schema-2 boilerplate.
+local W1CommonsBuild = {}
+
+export type Layer = { [string]: any }
+
+-- Emitter layer. o = extra fields (count, rate, lifetime, speed, spread, squash, rot, orient, alpha_keys, att_offset ...).
+function W1CommonsBuild.em(
+	id: string,
+	role: string,
+	tex: string,
+	tier: string,
+	at: number,
+	dur: number,
+	size: number,
+	colors: { string },
+	sizeC: string,
+	alphaC: string,
+	o: Layer?
+): Layer
+	local l: Layer = {
+		id = id,
+		role = role,
+		kind = "emitter",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = sizeC, alpha = alphaC },
+		colors = colors,
+		size_studs = { size, size, size },
+		count = 0,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return l
+end
+
+-- Flat ground decal (aspect = depth / width) at the effect's ground point.
+function W1CommonsBuild.decal(id: string, tex: string, tier: string, dur: number, w: number, d: number, color: string): Layer
+	return {
+		id = id,
+		role = "DECAL",
+		kind = "decal",
+		tier = tier,
+		texture = "FxTex_" .. tex,
+		start_ms = 0,
+		dur_ms = dur,
+		curves = { size = "outCubic", alpha = "snap" },
+		colors = { color },
+		size_studs = { w, 1, d },
+		count = 0,
+		anchor = "ground",
+	}
+end
+
+-- One short light flash (range, brightness <= 10).
+function W1CommonsBuild.light(id: string, tier: string, at: number, dur: number, range: number, bright: number, color: string): Layer
+	return {
+		id = id,
+		role = "LIGHT",
+		kind = "light",
+		tier = tier,
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "linearOut", alpha = "decay" },
+		colors = { color },
+		size_studs = { range, bright, 1 },
+		count = 0,
+		anchor = "die",
+	}
+end
+
+-- Merge / summon flourishes (not in the briefs): one ring + glints, one glow + motes, in the die palette.
+function W1CommonsBuild.merge(p: string, ramp: { string }, glint: string, mote: string): { [string]: any }
+	local em = W1CommonsBuild.em
+	return {
+		dur_ms = 350,
+		layers = {
+			em(p .. "_merge_ring", "RING", "RingThin", "low", 0, 300, 4, ramp, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				att_offset = { 0, 1.8, 0 },
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
+				neon = true,
+			}),
+			em(p .. "_merge_sparks", "SPARKS", mote, "low", 0, 350, 0.4, { glint, ramp[1], ramp[3] }, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.4,
+				speed = 6,
+				spread = 180,
+				neon = true,
+			}),
+		},
+	}
+end
+
+function W1CommonsBuild.summon(p: string, ramp: { string }, mote: string): { [string]: any }
+	local em = W1CommonsBuild.em
+	return {
+		dur_ms = 300,
+		layers = {
+			em(p .. "_sum_glow", "GLOW", "SoftGlow", "low", 0, 300, 2.4, ramp, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(p .. "_sum_sparks", "SPARKS", mote, "low", 0, 300, 0.4, ramp, "linearOut", "linearOut", {
+				count = 3,
+				lifetime = 0.4,
+				speed = 2.5,
+				spread = 60,
+				neon = true,
+			}),
+		},
+	}
+end
+
+return W1CommonsBuild

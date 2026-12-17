@@ -1,737 +1,556 @@
 --!strict
--- L04 Meridian (Legendary), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (the +40% damage,
--- +15% speed and the row-full test are server-side; nothing here gates a reward or damage). Source: spec L04-meridian.md +
--- _work_vfx\dice\L04\study.json, emitter_build.md. Zero meshes: the horizon blade is an aimed Streak, the diamond is a Star4,
--- horizon lines are camera-facing Streaks (horizontal), rings/bars/leftover are ground decals, the row line is a beam.
--- Palette: champagne body #F4E9C8, gold #E8B93C, glow #FFD76A, pale spark #FFF6D8 (never #FFFFFF), deep gold under-layer.
--- Legendary: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers, flight head locked_to_part only.
+-- L04 Dream Rail (Legendary, World 2, violet #7A58D6): the lullaby train (docs/DICE_IDENTITY_VFX.md, LEG_A build in
+-- docs/DICE_IDENTITY_VFX_BUILD_LEG_A.md). Schema 2, authored on the die CENTRE (DiceOverhaul.MoveRouted). Look only: the server owns
+-- every number. Legendary caps: <= 3 roles per beat, <= 6 layers, idle live <= 20, Low keeps 2 non-flash layers. Front is -Z.
+-- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): Portal-01 swirl (dream tunnel), Heal aoe mist (drowse), Summoning hub (rails).
+-- Beat table: [1] line_open 900 (row-complete beam, DiceWiring.l03Rows: at the die that completed the row, from/to = row ends),
+-- [2] line_cell 700 (each die of the full row, staggered 100 ms), [3] line_held loop 1800 (each die while the row stays full),
+-- [4] line_break 600 (a gap in the row), [5] train 1100 (lane), [6] train_hit 450 (each enemy), [7] doze 1500 (target),
+-- [8] sync 800 (die), [9] fullbeam 650 (lane: the pip-7 ULTIMATE, 4 roles), [10] fullbeam_hit 400 (each enemy, 350 ms later; 2 beats, 0.75 s).
+-- `line` (passive) is board-derived [1]-[4]; there is no Tap on this die, the pip-7 fullbeam is its peak.
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local em = B.em
+
 local L04 = {}
 
-local PALE, GLOW, GOLD, DEEP, ASH = "#FFF6D8", "#FFD76A", "#E8B93C", "#A8741A", "#9AA0A8"
-local RAMP = { PALE, GLOW, GOLD } -- core / diamond / sparks
-local LINE = { GLOW, GOLD, GOLD } -- horizon streaks
-local HEAT = { GLOW, GOLD, DEEP } -- glow: ends deep gold so it reads on bright ground
-local HOT = { GLOW, GOLD, ASH } -- heavy / boss glow: ends warm grey (stands in for the dropped smoke)
+local VIO, PALE, DEEP, NIGHT, GOLD = "#7A58D6", "#D9CCFF", "#35206E", "#150B33", "#FFD98A"
+local RAMP = { PALE, VIO, DEEP }
+local SOFT = { PALE, VIO, VIO }
+local WIN = { GOLD, PALE, VIO } -- lit windows
+
+local function beam(id: string, at: number, dur: number, color: string, w: number): { [string]: any }
+	return {
+		id = id,
+		role = "TRAIL",
+		kind = "beam",
+		tier = "low",
+		start_ms = at,
+		dur_ms = dur,
+		curves = { size = "linearOut", alpha = "snap" },
+		colors = { color },
+		size_studs = { w, w, w },
+		count = 0,
+	}
+end
+
+local function hit(sfx: string, k: number, chips: number, tier: number)
+	local b = H.hit("l04", sfx, k, chips, {
+		flash = "Star4",
+		chip = "Bubble",
+		chipNeon = true,
+		hot = SOFT,
+		ramp = RAMP,
+	})
+	if tier >= 2 then -- heavy: a z glyph drifts up off the target
+		table.insert(
+			b.layers,
+			em("l04_hit_zz" .. sfx, "CORE", "DreamZz", "full", 0, 400, 2.6 * k, SOFT, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.4,
+				size_start = 1 * k,
+				speed = 2,
+				emit_dir = "Top",
+				neon = true,
+			})
+		)
+	end
+	return b
+end
 
 L04.schema = 2
 L04.id = "L04"
 L04.name = "Dream Rail"
-L04.palette = { hot = GLOW, mid = GOLD, cool = DEEP }
-
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(
-	id: string,
-	at: number,
-	dur: number,
-	text: string?,
-	color: string,
-	anchor: string,
-	rise: number,
-	w: number?
-)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { w or 2.4, rise, w or 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- Non-emitter layer (decal, beam, light, screen): size = size_studs, anchor optional.
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
-local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
-
--- Flat ground decal (ring, bar, leftover line).
-local function dc(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	colors: { string },
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = { texture = "FxTex_" .. tex, anchor = "ground" }
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return plain(id, role, "decal", tier, at, dur, { s, 1, s }, colors, "outCubic", alphaC, t)
-end
-
--- Light on the die or the projectile: range, peak brightness.
-local function light(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	range: number,
-	peak: number,
-	alphaC: string,
-	anchor: string
-)
-	return plain(
-		id,
-		"LIGHT",
-		"light",
-		tier,
-		at,
-		dur,
-		{ range, peak, 1 },
-		{ GLOW },
-		"easeInOut",
-		alphaC,
-		{ anchor = anchor }
-	)
-end
-
-local function glow(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } =
-		{ count = 1, lifetime = dur / 1000, size_start = 0.35 * s, alpha_keys = SOFT(0.4, 0.6, 1) }
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
-end
-
--- Flash: SoftGlow (never a Star), tinted to the die colour, alpha capped ~0.65.
-local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = { count = 1, lifetime = 0.1, size_start = 0.5 * s, alpha_keys = SOFT(0.35, 0.5, 1) }
-	if id:sub(1, 4) == "hit_" then -- impact flash is the ray starburst (radial, symmetric: no orientation)
-		t.texture, t.lifetime, t.size_start = "FxTex_L03_Rays2", 0.18, 0.8 * s
-	end
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(
-		id,
-		"FLASH",
-		"SoftGlow",
-		"low",
-		at,
-		dur,
-		s,
-		(t.colors or { PALE, GLOW }) :: { string },
-		"easeOut",
-		"decay",
-		t
-	)
-end
-
--- The gold diamond: Star4 with unequal spin so it never reads as an equal-armed plus.
-local function diamond(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000 + 0.05,
-		size_start = 0.4 * s,
-		rot = { 8, 38 },
-		rot_speed = { -40, -15 },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "CORE", "Star4", tier, at, dur, s, { GOLD, GOLD, DEEP }, "outCubic", "linearOut", t)
-end
-
--- Horizon line burst: camera-facing Streaks are horizontal lines; they fly outward (dir = emit_dir or all around).
-local function lines(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	n: number,
-	size: number,
-	speed: { number },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = math.max(1, math.ceil(n * 0.55)),
-		lifetime = dur / 1000,
-		speed_range = speed,
-		spread = 180,
-		squash = 0.35,
-		size_start = 0.5 * size,
-		alpha_keys = { { 0, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "CORE", "Streak", tier, at, dur, size, LINE, "outCubic", "linearOut", t)
-end
-
-local function glints(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	n: number,
-	speed: { number },
-	life: number,
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = math.max(1, math.ceil(n * 0.55)),
-		lifetime = life * 1.4,
-		speed_range = speed,
-		spread = 180,
-		rot = { 8, 52 },
-		rot_speed = { -90, 90 },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "Sparkle4", tier, at, dur, 0.5, RAMP, "linearOut", "linearOut", t)
-end
-
--- Hit lines: thin (squash 0.5, R17) and X-only (emit_dir Left/Right, narrow spread): horizon lines, not confetti.
-local HL = { squash = 0.5, spread = 8, emit_dir = "Left" }
-local HR = { squash = 0.5, spread = 8, emit_dir = "Right" }
-
--- Hit beat. p = { dur, flash, flashMs, core, glow, glowMs, ring, sparks, sparksLife }: normal / heavy / boss grow clearly.
-local function hit(kind: string): { [string]: any }
-	if kind == "normal" then
-		return {
-			dur_ms = 500,
-			layers = {
-				flash("hit_flash", 0, 50, 2.0),
-				lines("hit_core", "low", 0, 200, 3, 1.3, { 8, 12 }, HL),
-				lines("hit_core_r", "full", 0, 200, 3, 1.3, { 8, 12 }, HR),
-				glints("hit_sparks", "full", 0, 350, 5, { 3, 8 }, 0.35),
-				glow("hit_glow", "low", 0, 300, 3.4, HEAT),
-				dc("hit_ring", "RING", "Shockwave", "full", 0, 220, 3.4, { GLOW, GLOW, GLOW }, "linearOut", {
-					alpha_keys = { { 0, 0.1 }, { 1, 1 } },
-				}),
-			},
-		}
-	elseif kind == "heavy" then
-		return {
-			dur_ms = 450,
-			layers = {
-				flash("hit_flash_heavy", 0, 60, 2.2),
-				lines("hit_core_heavy", "low", 0, 220, 5, 1.8, { 6, 10 }, HL),
-				lines("hit_core_heavy_r", "full", 0, 220, 5, 1.8, { 6, 10 }, HR),
-				glints("hit_sparks_heavy", "full", 0, 450, 9, { 4, 9 }, 0.4),
-				glow("hit_glow_heavy", "low", 0, 350, 4.6, HOT),
-				dc("hit_ring_heavy", "RING", "Shockwave", "full", 0, 260, 5.0, { GLOW, GLOW, GLOW }, "linearOut", {
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-				}),
-			},
-		}
-	end
-	return {
-		dur_ms = 650,
-		layers = {
-			flash("hit_flash_boss", 0, 80, 2.8),
-			lines("hit_sweep", "low", 0, 300, 7, 2.0, { 5, 10 }, { emit_dir = "Left", spread = 22, squash = 0.2 }),
-			lines("hit_sweep_r", "low", 0, 300, 7, 2.0, { 5, 10 }, { emit_dir = "Right", spread = 22, squash = 0.2 }),
-			glints("hit_sparks_boss", "full", 0, 500, 20, { 4, 10 }, 0.5),
-			glow("hit_glow_boss", "full", 0, 450, 5.6, HOT),
-			dc("hit_rings", "RING", "Shockwave", "full", 0, 480, 7.0, { GLOW, GLOW, GLOW }, "linearOut", {
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-			}),
-			dc("hit_line_boss", "DECAL", "Streak", "full", 0, 300, 8.0, { GOLD, GOLD, GOLD }, "linearOut"),
-		},
-	}
-end
-
+L04.palette = { hot = PALE, mid = VIO, cool = DEEP }
+L04.moveBeats = {
+	line = { 1, 2, 3, 4 },
+	train = { 5, 6 },
+	doze = { 7 },
+	sync = { 8 },
+	fullbeam = { 9, 10 },
+}
 L04.beats = {
-	-- Idle (2600 loop): the band breathes (light + glow), the diamond floats 1.8 above the top, streaks drift, motes rise.
+	-- IDLE "ghost rails": two thin rails lie on the floor running 10 studs forward (one steady strip, not a ring), a ghost train (lit
+	-- windows) slides along them every ~6 s, sleepy bubbles and z glyphs rise from the die, a violet glow under it. Live ~10 (cap 20).
 	idle = {
-		dur_ms = 2600,
+		dur_ms = 2000,
 		loop = true,
 		layers = {
-			light("idle_light", "full", 0, 2600, 4.0, 0.55, "pulse", "die"),
-			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2600, 3.0, { GOLD, GOLD, DEEP }, "easeInOut", "pulse", {
-				count = 1,
-				rate = 1.5,
+			em("idle_rails", "RING", "RailTrack", "low", 0, 2000, 10, { PALE, VIO, VIO }, "linearOut", "linearOut", {
+				rate = 1,
 				lifetime = 2,
-				size_start = 2,
-				att_offset = { 0, -1.4, 0 },
-				alpha_keys = SOFT(0.8, 0.55, 0.8),
-			}),
-			em("idle_diamond", "CORE", "Star4", "low", 0, 2600, 0.6, { GOLD, GOLD, DEEP }, "easeInOut", "pulse", {
-				count = 1,
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 0.5,
-				rot = { 8, 38 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 1.8, 0 },
-				alpha_keys = SOFT(0.4, 0.25, 0.4),
-			}),
-			em("idle_streak", "SPARKS", "Streak", "full", 0, 2600, 1.6, LINE, "linearOut", "linearOut", {
-				count = 1,
-				rate = 1.5,
-				lifetime = 2,
-				speed = 2,
-				spread = 4,
-				squash = 0.35,
-				emit_dir = "Right",
-				att_offset = { -1.5, -1.4, 0 },
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-			}),
-			em("idle_motes", "SPARKS", "Sparkle4", "full", 0, 2600, 0.3, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 1.5,
-				lifetime = 2,
-				speed = { 0.6, 1.2 },
-				spread = 20,
+				orient = "VelocityPerpendicular",
 				emit_dir = "Top",
-				att_offset = { 0, 0.3, 0 },
-				rot = { 6, 40 },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+				rot = { 0, 0 },
+				att_offset = { 0, -1.9, -5.5 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_train", "SPARKS", "GhostTrain", "low", 0, 2000, 7, WIN, "linearOut", "linearOut", {
+				rate = 0.17,
+				lifetime = 2,
+				speed = 4.5,
+				emit_dir = "Front",
+				att_offset = { 0, -0.6, -1 },
+				alpha_keys = { { 0, 1 }, { 0.2, 0.45 }, { 0.8, 0.45 }, { 1, 1 } },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_bubbles", "SPARKS", "Bubble", "full", 0, 2000, 0.8, SOFT, "outCubic", "linearOut", {
+				rate = 2.5,
+				lifetime = 2,
+				speed = 1,
+				spread = 25,
+				emit_dir = "Top",
+				att_offset = { 0, 1.6, 0 },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_zz", "SPARKS", "DreamZz", "full", 0, 2000, 1.1, SOFT, "outCubic", "linearOut", {
+				rate = 1,
+				lifetime = 2,
+				speed = 0.8,
+				spread = 15,
+				emit_dir = "Top",
+				att_offset = { 0.6, 2, 0 },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 4.5, { VIO, DEEP, DEEP }, "easeInOut", "pulse", {
+				rate = 0.5,
+				lifetime = 2,
+				att_offset = { 0, -0.8, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+				hold = true,
 			}),
 		},
 	},
-	-- Fire (250): band flares, the diamond stretches, a line of light gathers toward the front, flash at launch (200-250).
+	-- Windup: a violet bell flare over the die and a few bubbles lift off.
 	fire = {
 		dur_ms = 250,
 		layers = {
-			light("fire_light", "full", 0, 200, 3.0, 1.2, "easeIn", "die"),
-			diamond("fire_diamond", "low", 0, 200, 0.9, { lifetime = 0.18, att_offset = { 0, 1.8, 0 } }),
-			em("fire_gather", "SPARKS", "Streak", "full", 0, 200, 1.2, LINE, "linearOut", "linearOut", {
-				rate = 20,
-				lifetime = 0.3,
-				speed = { 3, 5 },
-				squash = 0.35,
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, -1.0, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.2 }, { 1, 0.7 } },
+			em("fire_flare", "FLASH", "SoftGlow", "low", 0, 150, 2.6, SOFT, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.15,
+				size_start = 1,
+				att_offset = { 0, 0.8, -1.6 },
+				neon = true,
 			}),
-			glow("fire_glow", "low", 0, 200, 3.0, HEAT, { size_start = 1.0, att_offset = { 0, -1.0, 0 } }),
-			flash("fire_flash", 200, 50, 1.2, { colors = { GLOW, GOLD } }),
+			em("fire_bubbles", "SPARKS", "Bubble", "full", 0, 250, 0.4, SOFT, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.25,
+				speed = 4,
+				spread = 120,
+				att_offset = { 0, 0.8, -1.6 },
+				neon = true,
+			}),
 		},
 	},
-	-- Flight (200 -> 533): solid horizon-blade lozenge (aimed, stretched HardGlow) + continuous tapered gold trail (world space)
-	-- + halo + glints at both sides. Windows 0 -> beat; non-spark sizes <= 1.5 (head-size rule, Layers.travelScale).
+	-- A bubble bolt with a soft violet tail (aimed Front, tail behind: memory vfx-trail-orientation-rule).
 	flight = {
-		dur_ms = 533,
+		dur_ms = 400,
 		layers = {
-			em("flight_core", "CORE", "L03_Blade2", "low", 0, 533, 1.5, { PALE, GLOW, GOLD }, "easeOut", "linearOut", {
+			em("fl_head", "CORE", "Bubble", "low", 0, 400, 1.4, { PALE, VIO, DEEP }, "snap", "linearOut", {
+				count = 1,
 				rate = 20,
-				count = 1,
-				lifetime = 0.14,
-				size_start = 1.5, -- sprite is the lozenge (4.5:1, nose +X): no squash; head-size cap 1.5
-				speed = { 0.3, 0.8 },
-				spread = 2,
-				squash = 0,
-				orient = "VelocityParallel",
-				aim = true,
+				lifetime = 0.25,
+				speed = 1.5,
 				emit_dir = "Front",
-				locked_to_part = true,
-				alpha_keys = { { 0, 0 }, { 0.7, 0.1 }, { 1, 1 } },
-			}),
-			em("flight_trail", "SPARKS", "Streak", "low", 0, 533, 2.0, HEAT, "linearOut", "linearOut", {
-				rate = 30,
-				count = 1,
-				lifetime = 0.5,
-				size_start = 2.0,
-				speed = { 1, 3 },
-				spread = 3,
-				squash = -0.1,
-				att_offset = { 0, 0, 1.8 },
 				orient = "VelocityParallel",
+				locked_to_part = true,
 				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.6, RAMP, "linearOut", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.35,
+				speed = 0.4,
+				size_start = 1.6,
+				squash = -0.6,
 				emit_dir = "Front",
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 533, 1.5, HEAT, "linearOut", "linear", {
-				rate = 14,
-				count = 1,
-				lifetime = 0.3,
-				size_start = 1.5,
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 3.2 },
 				locked_to_part = true,
-				alpha_keys = SOFT(0.45, 0.6, 1),
-			}),
-			em("flight_sparks", "SPARKS", "Streak", "full", 0, 533, 1.4, LINE, "linearOut", "linearOut", {
-				rate = 18, -- side streaks above/below the lozenge (sheet)
-				count = 1,
-				lifetime = 0.4,
-				size_start = 1.4,
-				speed = { 0.8, 1.8 },
-				spread = 6,
-				squash = -0.9,
-				att_offset = { 0, 0.25, 0 },
-				orient = "VelocityParallel",
 				aim = true,
-				emit_dir = "Left",
-				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
 			}),
-			em("flight_sparks_r", "SPARKS", "Streak", "full", 0, 533, 1.4, LINE, "linearOut", "linearOut", {
-				rate = 18, -- side streaks above/below the lozenge (sheet)
+			em("fl_zz", "SPARKS", "DreamZz", "full", 0, 400, 0.7, SOFT, "linearOut", "linearOut", {
 				count = 1,
-				lifetime = 0.4,
-				size_start = 1.4,
-				speed = { 0.8, 1.8 },
-				spread = 6,
-				squash = -0.9,
-				att_offset = { 0, -0.25, 0 },
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Right",
-				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
+				rate = 6,
+				lifetime = 0.35,
+				speed = 1,
+				spread = 20,
+				emit_dir = "Back",
+				att_offset = { 0, 0, 0.6 },
+				locked_to_part = true,
+				neon = true,
 			}),
-			light("flight_light", "full", 0, 533, 3.0, 0.6, "easeInOut", "projectile"),
 		},
 	},
-	hit = { normal = hit("normal"), heavy = hit("heavy"), boss = hit("boss") },
-	-- Abilities (row fill). All are wired from the board (no server event): see emitter_build.md.
+	hit = {
+		normal = hit("", 1, 8, 1),
+		heavy = hit("_heavy", 1.25, 10, 2),
+		boss = hit("_boss", 1.7, 12, 3),
+	},
 	ability = {
-		-- 1 row_activate: played once at the die that completed the row (ctx.from/to = the row ends for the beam).
-		{
-			name = "row_activate",
+		{ -- [1] line_open (TRAIL + RING + GLOW, 0.9 s): the row's rails light end to end, a chevron-less pulse runs along the beam
+			name = "line_open",
 			dur_ms = 900,
 			layers = {
-				tx("act_tag", 0, 900, "+40% DMG", GLOW, "die", 0.8, 3.6),
-				flash("act_flash", 0, 100, 3.6, { lifetime = 0.15 }),
-				plain("act_run", "TRAIL", "beam", "low", 0, 800, { 1.0, 1.0, 1.0 }, { GLOW }, "linearOut", "snap"),
-				em(
-					"act_edge",
-					"RING",
-					"RingThin",
-					"full",
-					0,
-					800,
-					6.5,
-					{ GLOW, GOLD, GOLD },
-					"outCubic",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 0.8,
-						orient = FLAT.orient,
-						speed = FLAT.speed,
-						spread = FLAT.spread,
-						att_offset = { 0, 0.2, 0 },
-					}
-				),
-				glow("act_glow", "low", 0, 700, 4.2, HEAT, { att_offset = { 0, 0.9, 0 } }),
-				plain(
-					"act_tint",
-					"SCREEN",
-					"screen",
-					"full",
-					300,
-					250,
-					{ 0.25, 0.1, 0.25 },
-					{ GLOW },
-					"pulse",
-					"pulse"
-				),
-			},
-		},
-		-- 2 row_cell: played on EACH of the 5 dice, staggered 100 ms by the wiring (the head reaching it): glow pop, bar, glints.
-		{
-			name = "row_cell",
-			dur_ms = 700,
-			layers = {
-				glow("act_peak_glow", "low", 0, 500, 5.8, HEAT, { count = 1, att_offset = { 0, 0.9, 0 } }),
-				dc("act_peak", "DECAL", "SoftGlow", "low", 0, 500, 6.0, HEAT, "linearOut"),
-				dc("act_bar", "RING", "Streak", "full", 200, 500, 5.0, { GOLD, GOLD, GOLD }, "linearOut"),
-				glints("act_sparks", "full", 0, 450, 6, { 2, 5 }, 0.45, {
-					size_start = 1.0,
-					size_studs = { 1.2, 1.2, 1.2 },
-					alpha_keys = { { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } },
-					att_offset = { 0, 0.6, 0 },
+				beam("lo_beam", 0, 800, PALE, 1.0),
+				em("lo_pulse", "RING", "RailTrack", "full", 0, 800, 9, SOFT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.8,
+					size_start = 5,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					att_offset = { 0, -1.9, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("lo_glow", "GLOW", "SoftGlow", "low", 0, 600, 5, SOFT, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.6,
+					size_start = 1.5,
+					neon = true,
 				}),
 			},
 		},
-		-- 3 row_held (loop 1800): each buffed die: run line along the row, light, two band studs pulse, rising motes.
-		{
-			name = "row_held",
+		{ -- [2] line_cell (GLOW + SPARKS + CORE, 0.7 s): each die of the row lights as the head reaches it
+			name = "line_cell",
+			dur_ms = 700,
+			layers = {
+				em("lc_glow", "GLOW", "SoftGlow", "low", 0, 500, 5.6, SOFT, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.5,
+					size_start = 2,
+					neon = true,
+				}),
+				em("lc_bubbles", "SPARKS", "Bubble", "full", 0, 450, 0.6, SOFT, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.45,
+					speed_range = { 2, 5 },
+					spread = 60,
+					emit_dir = "Top",
+					neon = true,
+				}),
+				em("lc_zz", "CORE", "DreamZz", "low", 100, 500, 2.4, SOFT, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.5,
+					size_start = 1,
+					speed = 2,
+					emit_dir = "Top",
+					att_offset = { 0, 1.8, 0 },
+					neon = true,
+				}),
+			},
+		},
+		{ -- [3] line_held (loop, GLOW + TRAIL, 1.8 s): while the row stays full, the die's rails glow and a faint run line stays lit
+			name = "line_held",
 			dur_ms = 1800,
 			loop = true,
 			layers = {
-				plain("held_run", "TRAIL", "beam", "low", 0, 1800, { 1.2, 1.2, 1.2 }, { GLOW }, "pulse", "snap"),
-				light("held_light", "full", 0, 1800, 3.5, 0.8, "pulse", "die"),
-				em("held_studs", "CORE", "Star4", "low", 0, 1800, 2.4, { GLOW, GOLD, GOLD }, "outCubic", "linearOut", {
+				beam("lh_beam", 0, 1800, VIO, 0.8),
+				em("lh_rail", "GLOW", "RailTrack", "low", 0, 1800, 9, { VIO, VIO, DEEP }, "linearOut", "pulse", {
 					count = 1,
-					rate = 1.5,
-					lifetime = 2,
-					size_start = 2.0,
-					neon = false,
-					rot = { 8, 38 },
-					rot_speed = { 0, 0 },
-					att_offset = { -1.6, 0.9, 0 },
-					alpha_keys = SOFT(0.15, 0.1, 0.6),
-				}),
-				em(
-					"held_glow",
-					"GLOW",
-					"SoftGlow",
-					"full",
-					0,
-					1800,
-					1.8,
-					{ GLOW, GOLD, DEEP },
-					"outCubic",
-					"snap",
-					{ count = 1, rate = 1.5, lifetime = 2, size_start = 1.8, alpha_keys = SOFT(0.4, 0.5, 0.7) }
-				),
-				em(
-					"held_studs_r",
-					"CORE",
-					"Star4",
-					"full",
-					0,
-					1800,
-					2.4,
-					{ GLOW, GOLD, GOLD },
-					"outCubic",
-					"linearOut",
-					{
-						count = 1,
-						rate = 1.5,
-						lifetime = 2,
-						size_start = 2.0,
-						neon = false,
-						rot = { 14, 44 },
-						rot_speed = { 0, 0 },
-						att_offset = { 1.6, 0.9, 0 },
-						alpha_keys = SOFT(0.15, 0.1, 0.6),
-					}
-				),
-				em("held_motes", "SPARKS", "Sparkle4", "full", 0, 1800, 0.3, RAMP, "linearOut", "linearOut", {
-					rate = 2,
-					lifetime = 1.5,
-					speed = { 0.6, 1.2 },
-					spread = 20,
+					lifetime = 1.8,
+					orient = "VelocityPerpendicular",
 					emit_dir = "Top",
-					rot = { 6, 40 },
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+					att_offset = { 0, -1.9, -4 },
+					alpha_keys = { { 0, 0.7 }, { 0.5, 0.55 }, { 1, 1 } },
+					neon = true,
 				}),
 			},
 		},
-		-- 4 row_break: a die in the row was sold or merged (ctx.from/to = the two halves' ends); the line snaps, light dims.
-		{
-			name = "row_break",
+		{ -- [4] line_break (SPARKS + GLOW, 0.6 s): the lit rails snap off, motes drop where the row broke
+			name = "line_break",
+			dur_ms = 600,
+			layers = {
+				beam("lb_beam", 0, 300, DEEP, 0.8),
+				em("lb_motes", "SPARKS", "ManaMote", "low", 0, 500, 0.4, RAMP, "linearOut", "linearOut", {
+					count = 8,
+					lifetime = 0.5,
+					speed_range = { 2, 6 },
+					spread = 180,
+					accel = { 0, -10, 0 },
+					neon = true,
+				}),
+				em("lb_dim", "GLOW", "SoftGlow", "full", 0, 400, 4, { DEEP, NIGHT, NIGHT }, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.4,
+					size_start = 1.5,
+					neon = false,
+				}),
+			},
+		},
+		{ -- [5] train (CORE + SPARKS + GLOW, 1.1 s): a whole ghost train crosses the lane, windows spilling violet, a whistle puff at the nose
+			name = "train",
+			dur_ms = 1100,
+			layers = {
+				em("tr_train", "CORE", "GhostTrain", "low", 0, 1000, 12, WIN, "linearOut", "linearOut", {
+					count = 1,
+					lifetime = 1,
+					speed = 14,
+					emit_dir = "Front",
+					att_offset = { 0, 0.4, -1 },
+					alpha_keys = { { 0, 1 }, { 0.15, 0.3 }, { 0.8, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("tr_spill", "SPARKS", "Bubble", "low", 0, 900, 0.6, SOFT, "linearOut", "linearOut", {
+					rate = 18,
+					lifetime = 0.5,
+					speed_range = { 1, 3 },
+					spread = 30,
+					emit_dir = "Front",
+					att_offset = { 0, 0.4, -1 },
+					neon = true,
+				}),
+				em("tr_glow", "GLOW", "SoftGlow", "full", 0, 700, 6, SOFT, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.7,
+					size_start = 2,
+					att_offset = { 0, 0.4, -1 },
+					neon = true,
+				}),
+			},
+		},
+		{ -- [6] train_hit (FLASH + SPARKS, 0.45 s): the train passes through each enemy, a violet smear and a puff
+			name = "train_hit",
 			dur_ms = 450,
 			layers = {
-				plain("deact_run", "TRAIL", "beam", "low", 0, 300, { 0.5, 0.5, 0.5 }, { GOLD }, "linearOut", "snap"),
-				light("deact_light", "full", 0, 300, 3.5, 0.8, "linearOut", "die"),
-				flash("deact_flash", 0, 200, 2.2, { lifetime = 0.2, colors = { GLOW, GOLD } }),
-				tx("deact_tag", 0, 450, "ROW", ASH, "die", 0.4),
-				glints(
-					"deact_sparks",
-					"low",
-					0,
-					300,
-					12,
-					{ 1, 3 },
-					0.35,
-					{ accel = { 0, -8, 0 }, spread = 90, size_studs = { 2.5, 2.5, 2.5 } }
-				),
-			},
-		},
-		-- 5 boost_shot: a shot whose record carries Bm > 1 (wiring plays it on the projectile part for the flight window).
-		{
-			name = "boost_shot",
-			dur_ms = 333,
-			layers = {
+				em("th_flash", "FLASH", "GhostTrain", "low", 0, 300, 6, WIN, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.3,
+					size_start = 3,
+					neon = true,
+				}),
 				em(
-					"boost_glow",
-					"GLOW",
-					"SoftGlow",
-					"low",
-					0,
-					333,
-					5.5,
-					{ GLOW, GOLD, DEEP },
-					"linearOut",
-					"linearOut",
-					{
-						count = 1,
-						rate = 14,
-						lifetime = 0.35,
-						size_start = 3.0,
-						locked_to_part = true,
-						neon = false,
-						alpha_keys = SOFT(0.55, 0.65, 1),
-					}
-				),
-				em(
-					"flight_motes",
+					"th_puff",
 					"SPARKS",
-					"Streak",
-					"low",
-					0,
-					333,
-					2.6,
-					{ GLOW, GOLD, GOLD },
-					"linearOut",
-					"linearOut",
-					{
-						count = 1,
-						rate = 14,
-						lifetime = 0.4,
-						size_start = 1.8,
-						speed = { 3, 6 },
-						spread = 8,
-						squash = -0.8,
-						orient = "VelocityParallel",
-						emit_dir = "Left",
-						neon = false,
-						alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-					}
-				),
-				em(
-					"flight_motes_r",
-					"SPARKS",
-					"Streak",
+					"Smoke2",
 					"full",
 					0,
-					333,
-					2.6,
-					{ GLOW, GOLD, GOLD },
+					400,
+					1.4,
+					{ PALE, VIO, NIGHT },
 					"linearOut",
 					"linearOut",
 					{
-						count = 1,
-						rate = 14,
+						count = 5,
 						lifetime = 0.4,
-						size_start = 1.8,
-						speed = { 3, 6 },
-						spread = 8,
-						squash = -0.8,
-						orient = "VelocityParallel",
-						emit_dir = "Right",
+						speed_range = { 3, 8 },
+						spread = 180,
 						neon = false,
-						alpha_keys = { { 0, 0.2 }, { 1, 1 } },
+						alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 					}
 				),
 			},
 		},
-	},
-	-- Merge (800): sparks, flare, ground ring, horizon band sweeping out both sides, rising pillar rays, tint (dust dropped: cap).
-	merge = {
-		dur_ms = 800,
-		layers = {
-			glints("merge_sparks", "full", 0, 500, 14, { 3, 7 }, 0.5),
-			flash("merge_flare", 0, 200, 3.4),
-			dc("merge_ring", "RING", "Shockwave", "low", 0, 400, 6.0, { GLOW, GLOW, GOLD }, "linearOut"),
-			lines("merge_band", "low", 0, 500, 2, 5.5, { 0.01, 0.02 }, {
-				spread = 0,
-				size_start = 0.8,
-				att_offset = { 0, 0.8, 0 },
-				size_keys = { { 0, 0.8 }, { 0.5, 5.5 }, { 1, 5.5 } },
-			}),
-			em("merge_pillar", "GLOW", "Streak", "full", 0, 800, 2.4, LINE, "easeOut", "linearOut", {
-				count = 2,
-				lifetime = 0.8,
-				speed = { 2, 5 },
-				spread = 14,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				emit_dir = "Top",
-			}),
-			plain("merge_tint", "SCREEN", "screen", "full", 0, 250, { 0.25, 0.05, 0.25 }, { GLOW }, "pulse", "pulse"),
+		{ -- [7] doze (CORE + SPARKS + RING, 1.5 s): a bubble closes around the target, z glyphs drift up, it droops
+			name = "doze",
+			dur_ms = 1500,
+			layers = {
+				em("dz_bubble", "CORE", "Bubble", "low", 0, 1400, 4.2, SOFT, "outCubic", "decay", {
+					count = 1,
+					lifetime = 1.4,
+					size_start = 7,
+					att_offset = { 0, 1.8, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("dz_zz", "SPARKS", "DreamZz", "low", 150, 1300, 1.2, SOFT, "outCubic", "linearOut", {
+					rate = 3,
+					lifetime = 1,
+					speed_range = { 1, 2 },
+					spread = 20,
+					emit_dir = "Top",
+					att_offset = { 0, 2.4, 0 },
+					neon = true,
+				}),
+				em("dz_ring", "RING", "RingThin", "full", 0, 700, 3.6, RAMP, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.7,
+					size_start = 1.2,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					neon = true,
+				}),
+			},
+		},
+		{ -- [8] sync (RING + SPARKS + GLOW, 0.8 s): the rails light in sequence, speed chevron-free sparks ride them
+			name = "sync",
+			dur_ms = 800,
+			layers = {
+				em("sy_rails", "RING", "RailTrack", "low", 0, 750, 10, SOFT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.75,
+					size_start = 4,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					att_offset = { 0, -1.9, -4.5 },
+					alpha_keys = { { 0, 0.2 }, { 0.4, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("sy_riders", "SPARKS", "ManaMote", "low", 0, 700, 0.5, RAMP, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.6,
+					speed_range = { 8, 14 },
+					spread = 4,
+					emit_dir = "Front",
+					att_offset = { 0, -1.4, 0 },
+					neon = true,
+				}),
+				em("sy_glow", "GLOW", "SoftGlow", "full", 0, 500, 5, SOFT, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.5,
+					size_start = 1.5,
+					neon = true,
+				}),
+			},
+		},
+		{ -- [9] fullbeam (TRAIL + CORE + SPARKS + FLASH, 0.65 s, ULTIMATE): a double beam down the full row behind a charging ghost train
+			name = "fullbeam",
+			dur_ms = 650,
+			layers = {
+				em("fb_beam_a", "TRAIL", "ThinStreak", "low", 0, 600, 3, SOFT, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.45,
+					speed_range = { 36, 52 },
+					spread = 2,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.7,
+					att_offset = { -0.8, 0, -1 },
+					neon = true,
+				}),
+				em("fb_beam_b", "TRAIL", "ThinStreak", "low", 0, 600, 3, SOFT, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.45,
+					speed_range = { 36, 52 },
+					spread = 2,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.7,
+					att_offset = { 0.8, 0, -1 },
+					neon = true,
+				}),
+				em("fb_train", "CORE", "GhostTrain", "full", 0, 600, 14, WIN, "linearOut", "linearOut", {
+					count = 1,
+					lifetime = 0.6,
+					speed = 22,
+					emit_dir = "Front",
+					att_offset = { 0, 0.4, -1 },
+					alpha_keys = { { 0, 1 }, { 0.15, 0.3 }, { 0.8, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("fb_zz", "SPARKS", "DreamZz", "full", 0, 600, 1.2, SOFT, "outCubic", "linearOut", {
+					rate = 10,
+					lifetime = 0.6,
+					speed_range = { 3, 8 },
+					spread = 40,
+					emit_dir = "Front",
+					neon = true,
+				}),
+				em("fb_flash", "FLASH", "SoftGlow", "low", 0, 220, 7, { PALE, VIO, VIO }, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.22,
+					size_start = 2,
+					att_offset = { 0, 0.6, -1.5 },
+					neon = true,
+				}),
+			},
+		},
+		{ -- [10] fullbeam_hit (FLASH + RING + SPARKS, 0.4 s, ULTIMATE): every enemy takes the beam, a mark flash (+20 percent) rings out
+			name = "fullbeam_hit",
+			dur_ms = 400,
+			layers = {
+				em("fh_flash", "FLASH", "Star4", "low", 0, 250, 5, { PALE, VIO, VIO }, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.25,
+					size_start = 1.6,
+					att_offset = { 0, 2, 0 },
+					neon = true,
+				}),
+				em("fh_ring", "RING", "RingThin", "full", 0, 380, 5, SOFT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.38,
+					size_start = 1.2,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					neon = true,
+				}),
+				em("fh_motes", "SPARKS", "Bubble", "full", 0, 400, 0.5, SOFT, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.4,
+					speed_range = { 4, 9 },
+					spread = 180,
+					neon = true,
+				}),
+			},
 		},
 	},
-	-- Summon (450): a line of gold draws across, the diamond drops into place (backOut), ring, glints, glow, light.
-	summon = {
+	-- Merge: the rails flash end to end and a bell of bubbles pops. Summon: a short train whistle puff, rails fade in.
+	merge = {
 		dur_ms = 450,
 		layers = {
-			lines("sum_band", "low", 0, 280, 2, 4.0, { 0.01, 0.02 }, {
-				spread = 0,
-				lifetime = 0.28,
-				att_offset = { 0, 0.8, 0 },
-				size_keys = { { 0, 0.6 }, { 0.5, 4.0 }, { 1, 1.5 } },
+			em("l04_merge_rails", "RING", "RailTrack", "low", 0, 450, 8, SOFT, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 4,
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
+				att_offset = { 0, -1.9, -3 },
+				neon = true,
 			}),
-			diamond("sum_diamond", "full", 100, 250, 1.6, { lifetime = 0.28, att_offset = { 0, 1.8, 0 } }),
-			dc("sum_ring", "RING", "Shockwave", "full", 0, 320, 3.6, { GLOW, GLOW, GOLD }, "linearOut", {
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
+			em("l04_merge_bubbles", "SPARKS", "Bubble", "full", 100, 350, 0.5, SOFT, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.4,
+				speed = 6,
+				spread = 180,
+				neon = true,
 			}),
-			glints("sum_sparks", "full", 0, 320, 8, { 2, 5 }, 0.32),
-			glow("sum_glow", "low", 0, 350, 3.0, HEAT, { att_offset = { 0, 0.9, 0 } }),
-			light("sum_light", "full", 0, 400, 3.0, 1.2, "linearOut", "die"),
+		},
+	},
+	summon = {
+		dur_ms = 500,
+		layers = {
+			em("l04_sum_rails", "RING", "RailTrack", "low", 0, 500, 10, SOFT, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.5,
+				size_start = 6,
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
+				att_offset = { 0, -1.9, -4.5 },
+				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			em(
+				"l04_sum_puff",
+				"SPARKS",
+				"Smoke2",
+				"full",
+				0,
+				450,
+				1.2,
+				{ PALE, VIO, NIGHT },
+				"linearOut",
+				"linearOut",
+				{
+					count = 4,
+					lifetime = 0.45,
+					speed = 3,
+					spread = 40,
+					emit_dir = "Top",
+					att_offset = { 0, 1, -1.5 },
+					neon = false,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				}
+			),
 		},
 	},
 }

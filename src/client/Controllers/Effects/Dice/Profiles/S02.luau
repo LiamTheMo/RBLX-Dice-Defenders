@@ -1,834 +1,825 @@
 --!strict
--- TEMPORARY profile for S02 Ruinshrine: a copy of the old S02 profile until this die gets its own VFX pass.
--- S02 Doomsday (Secret), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (the 30 s period, the
--- 10% / 2.5% chunk, the drain); nothing here gates a reward or damage. Source: spec S02-doomsday.md + _work_vfx\dice\S02\study.json,
--- emitter_build.md. Zero meshes: the navy cracked rock is a dark non-neon HardGlow with cyan SoftGlow / Sparkle4 veins, spikes and
--- ticks are Streaks (VelocityParallel), every ring is a flat RingThin emitter, flashes are SoftGlow (never a Star), smoke is short.
--- Palette (note hex, no white stop): #101628 navy (body / dark tails), #C8DBE6 silver (hot stop), #32D9E6 cyan (the colour),
--- #6A86BC blue-violet (tail mid, W-114), #4A4A52 smoke. No red, no violet accent, no skull or glyph (W-113).
--- Secret: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
--- Staging: ability[1] telegraph (1000 ms, on the activating die's ground point, played Dm - 1 s), ability[2] strike (at Dm),
--- ability[3] drain (per victim); status start / loop / stop is the die countdown (see emitter_build.md for the wiring needs).
+-- S02 Ruinshrine (Secret, World 4), schema 2, identity VFX (docs/DICE_IDENTITY_VFX.md section 3b, build: docs/DICE_IDENTITY_VFX_BUILD_SECRET.md).
+-- Look only: the server owns every number. Blood red #B01E1E, a domain of unseen cuts: a half-broken shrine gate stands behind the die, thin white
+-- cut lines strobe in the air, pale fingers hang from the lintel, a red crack web glows on the floor, black ash rises. Not a ring, not a chevron.
+-- Kit looks copied structurally (docs/VFX_KIT_ATLAS.md): DarknessBallPart (black needles: ash), Cero (red energy mood), Big-Crack-01 (floor web),
+-- Dark Hole (angular shards: the shrine rise).
+-- REAL moveset (src/shared/Movesets/Secret.luau S02): volley (every hit), cleave (4th hit), sweep (3rd hit), scar (kill), arrow (15 s), finger (wave
+-- clear), feast (each hit), wide / ten (evo 1), king / twin / rule (evo 2), capstone shrine (Tap).
+-- Beat table: [1] volley [2] cleave [3] sweep [4] scar [5] arrow (lane) [6] arrow_blast (target) [7] twin (lane) [8] finger [9] feast [10] wide
+-- [11] ten [12] king [13] rule (boss), TAP shrine in four beats: [14] shrine_rise [15] shrine_domain [16] shrine_cross (Feel accent) [17] shrine_ash.
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local M = require(script.Parent.Parent.LmsSecretBuild)
+local em, steady, stream, burst, flash = B.em, M.steady, M.stream, M.burst, M.flash
+
 local S02 = {}
 
-local NAVY, SILVER, CYAN, MIDB, SMK = "#101628", "#C8DBE6", "#32D9E6", "#6A86BC", "#4A4A52"
-local ROCK = "#22305A" -- navy body lifted just enough to read on the dark board
-local RAMP = { SILVER, CYAN, MIDB } -- streaks, motes, sparkles
-local GLOWC = { CYAN, MIDB, NAVY } -- glows: bright soft start, navy tail
-local RIM = { SILVER, CYAN, CYAN } -- rings keep one bright SOFT stop
-local DEEP = { CYAN, MIDB, NAVY } -- strike glow ends navy
-local SMOKE = { SMK, NAVY, NAVY } -- dark under the additive layers (bright-ground read)
-local FLASHC = { CYAN, MIDB }
+local RED, BRIGHT, PALE, BLOOD, ASH, FIRE = "#B01E1E", "#E83A3A", "#FFEDEA", "#6E0F10", "#1A0A0A", "#FF7A2A"
+local HOT = { PALE, PALE, BRIGHT }
+local RAMP = { PALE, BRIGHT, RED }
+local DARK = { BRIGHT, RED, BLOOD }
+local FLAME = { "#FFD08A", FIRE, RED }
+local GATE = { 0, 3.2, 2.5 } -- the shrine gate behind the die (rear is +z), die-local
+local LINTEL = { 0, 4.6, 2.4 } -- where the fingers hang
 
 S02.schema = 2
 S02.id = "S02"
 S02.name = "Ruinshrine"
-S02.palette = { hot = SILVER, mid = CYAN, cool = NAVY }
-S02.EVERY = 30 -- Config\Dice S02 doom.every; the live value is passed in
+S02.palette = { hot = PALE, mid = BRIGHT, cool = BLOOD }
+S02.moveBeats = {
+	volley = { 1 },
+	cleave = { 2 },
+	sweep = { 3 },
+	scar = { 4 },
+	arrow = { 5, 6 },
+	twin = { 7, 6 },
+	finger = { 8 },
+	feast = { 9 },
+	wide = { 10 },
+	ten = { 11 },
+	king = { 12 },
+	rule = { 13 },
+	shrine = { 14, 15, 16, 17 },
+}
 
--- Server period in seconds (the server `every` wins over the sheet's 31.85 s).
-function S02.periodSeconds(every: number?): number
-	if type(every) == "number" and every > 0 then
-		return every
-	end
-	return S02.EVERY
-end
-
--- Countdown quarter 0..4 (sheet fills at 0/25/50/75/100%).
-function S02.quarter(elapsedS: number, periodS: number): number
-	if periodS <= 0 then
-		return 0
-	end
-	return math.clamp(math.floor(elapsedS / periodS * 4), 0, 4)
-end
-
--- Floating text label (schema-2 text layer): the server value from ctx.badgeText when set, else `text`.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- Non-emitter layer (light, screen): size = size_studs, anchor optional.
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
-local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
-
-local function light(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	range: number,
-	peak: number,
-	alphaC: string,
-	anchor: string?
-)
-	return plain(id, "LIGHT", "light", tier, at, dur, { range, peak, 1 }, { CYAN }, "easeInOut", alphaC, {
-		anchor = anchor or "die",
+local function hit(sfx: string, k: number, chips: number)
+	return H.hit("s02", sfx, k, chips, {
+		flash = "CK_Burst8",
+		chip = "Ember",
+		chipNeon = true,
+		hot = HOT,
+		ramp = DARK,
+		third = function(s, kk)
+			return burst("s02_hit_cut" .. s, "CORE", "CutLines", "low", 0, 250, 3 * kk, HOT, {
+				size_start = 1.2 * kk,
+				rot = { 0, 180 },
+			})
+		end,
 	})
 end
 
--- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.35.
-local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.5, 0.6, 1),
-	}
-	local tex = "SoftGlow"
-	for k, v in o or {} do
-		t[k] = v
-	end
-	if t.tex then -- o.tex swaps the sprite (burst flashes use the batch-7 starburst)
-		tex = t.tex
-		t.tex = nil
-		t.neon, t.rot, t.rot_speed = true, { 0, 360 }, { -30, 30 }
-	end
-	return em(id, "FLASH", tex, "low", at, dur, s, FLASHC, "easeOut", "decay", t)
-end
-
-local function glow(
+local function line(
 	id: string,
-	tier: string,
 	at: number,
 	dur: number,
-	s: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
-		alpha_keys = SOFT(0.45, 0.6, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
-end
-
--- Flat ring lying on the ground plane (flat RingThin emitter, lifted so it does not sink into the floor plate).
-local function ring(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s0: number,
-	s1: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		orient = FLAT.orient,
-		speed = FLAT.speed,
-		spread = FLAT.spread,
-		size_keys = { { 0, s0 }, { 1, s1 } },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-		att_offset = { 0, 0.6, 0 },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	if t.facing then -- camera-facing ring (a flat one reads edge-on from the board camera)
-		t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil
-	end
-	return em(id, "RING", "RingThin", tier, at, dur, math.max(s0, s1), colors, "outCubic", "linearOut", t)
-end
-
--- A burst of thin streaks (VelocityParallel = the pointed spike, squash -0.85 = long and thin).
-local function spikes(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	n: number,
 	size: number,
-	speed: { number },
-	life: number,
+	ang: number,
 	colors: { string },
 	o: { [string]: any }?
 )
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = life,
-		speed_range = speed,
-		spread = 180,
-		drag = 4,
-		squash = -0.85,
-		orient = "VelocityParallel",
-		size_keys = { { 0, size }, { 0.5, 0.7 * size }, { 1, 0.15 * size } },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-		att_offset = { 0, 0.6, 0 },
-	}
+	local opt: { [string]: any } = { size_start = size * 0.6, rot = { ang, ang } }
 	for k, v in o or {} do
-		t[k] = v
+		opt[k] = v
 	end
-	return em(id, "SPARKS", "Streak", tier, at, dur, size, colors, "linearOut", "linearOut", t)
-end
-
--- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss (boss > heavy > normal). Normal keeps the second spike group; heavy / boss swap it
--- for the flat ring's bigger sweep + dark smoke and drop the light / flare / nudge (6-layer cap).
-local function hit(
-	sfx: string,
-	durMs: number,
-	k: number,
-	flashS: number,
-	spikeS: number,
-	speed: { number },
-	a: number,
-	ticks: number,
-	tickS: number,
-	ringS: number,
-	withSmoke: boolean
-)
-	local layers = {
-		flash(
-			"hit_flash" .. sfx,
-			0,
-			80 + 10 * math.floor((k - 1) * 3),
-			flashS,
-			{ tex = "S02_Starburst2", att_offset = { 0, 0.6, 0 } }
-		),
-		spikes("hit_spikes_a" .. sfx, "low", 0, 260 + math.floor(50 * (k - 1) + 0.5), a, spikeS, speed, 0.4, RAMP),
-		spikes(
-			"hit_ticks" .. sfx,
-			"full",
-			40,
-			360 + math.floor(100 * (k - 1) + 0.5),
-			ticks,
-			tickS,
-			{ 14 * k, 22 * k },
-			0.5,
-			RAMP
-		),
-		glow("hit_glow" .. sfx, "low", 30, 220 + math.floor(150 * (k - 1) + 0.5), 3.6 * k, GLOWC, {
-			size_start = 2.8,
-			alpha_keys = SOFT(0.1, 0.25, 1),
-		}),
-		ring("hit_ring" .. sfx, "full", 0, 300 + math.floor(100 * (k - 1) + 0.5), 0.4, ringS, RIM, {
-			facing = true,
-			alpha_keys = { { 0, 0 }, { 0.6, 0.15 }, { 1, 1 } }, -- r13d opaque start, camera-facing
-		}),
-	}
-	if withSmoke then
-		table.insert(
-			layers,
-			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 40, 300, 1.8 * k, SMOKE, "outCubic", "linearOut", {
-				count = if k > 1.5 then 2 else 1,
-				lifetime = 0.45,
-				speed_range = { 0.3, 1.2 },
-				spread = 180,
-				rot = { 0, 360 },
-				size_keys = { { 0, 0.8 * k }, { 0.5, 1.8 * k }, { 1, 1.0 } },
-				alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
-				neon = false,
-			})
-		)
-	else
-		table.insert(
-			layers,
-			spikes("hit_spikes_b" .. sfx, "full", 20, 180, 3, 1.0, { 6, 12 }, 0.3, { SILVER, CYAN, MIDB })
-		)
-	end
-	return { dur_ms = durMs, layers = layers }
+	return burst(id, "CORE", "CK_Line", "low", at, dur, size, colors, opt)
 end
 
 S02.beats = {
-	-- Idle (4000 loop): the navy wisp base ring turns at ~10 deg/s, cyan vein flecks twinkle, dust drifts, a soft cyan pulse.
+	-- Idle (6 emitters, 4 motion systems): gate (sway) + strobing cuts + hanging fingers + a crack web and a red domain pool on the floor + black
+	-- ash rising. Live: gate 1 + cuts 8 + fingers 1 + cracks 1 + ash 12 + pool 1 = 24 (Secret idle cap 36). Low keeps gate + cuts.
 	idle = {
-		dur_ms = 4000,
+		dur_ms = 2000,
 		loop = true,
+		flare = {
+			every = 8, -- "cut burst": six slashes radiate from the gate in one beat with a red flash
+			beat = {
+				burst("fl_cuts", "SPARKS", "CutLines", "full", 0, 500, 3, HOT, {
+					count = 6,
+					lifetime = 0.5,
+					speed_range = { 10, 16 },
+					spread = 180,
+					rot = { 0, 180 },
+					att_offset = GATE,
+				}),
+				flash("fl_flash", "CK_Burst12", 0, 200, 10, RAMP, { att_offset = GATE }),
+				flash("fl_glow", "SoftGlow", 0, 400, 14, DARK, { att_offset = GATE }),
+			},
+		},
 		layers = {
-			em(
-				"idle_basering",
-				"RING",
-				"RingThin",
+			steady(
+				"idle_gate",
+				"CORE",
+				"ShrineGate",
 				"low",
-				0,
-				4000,
-				3.0,
-				{ "#5A74B8", "#3A4E86", ROCK },
-				"linearOut",
-				"snap",
-				{
-					count = 1,
-					rate = 0.5, -- ~1 long-lived ring, replaced as it ends
-					lifetime = 2,
-					size_start = 3.0,
-					flat = true,
-					orient = FLAT.orient,
-					speed = FLAT.speed,
-					spread = FLAT.spread,
-					rot = { 11, 37 },
-					rot_speed = { 0, 0 },
-					att_offset = { 0, 0.8, 0 },
-					neon = false,
-					alpha_keys = SOFT(0.1, 0.1, 0.1), -- transparency: opaque thin RingThin rim in lifted navy-blue so it reads as a ring, not a wash
-				}
+				8,
+				{ PALE, BRIGHT, RED },
+				{ att_offset = GATE, vis = 0.15 }
 			),
-			em("idle_veins", "SPARKS", "Sparkle4", "low", 0, 4000, 0.7, RAMP, "easeInOut", "pulse", {
-				rate = 2,
-				lifetime = 1.5,
-				size_start = 0.5,
-				rot = { 8, 52 },
-				rot_speed = { -40, 40 },
-				speed_range = { 0.2, 0.6 },
+			stream("idle_cuts", "SPARKS", "CutLines", "low", 4.5, HOT, {
+				rate = 20,
+				lifetime = 0.4,
 				spread = 180,
+				speed = 0.2,
+				rot = { 0, 180 },
+				shape = "Sphere",
 				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.4, 0.25, 0.4),
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.2 }, { 1, 1 } },
 			}),
-			em("idle_dust", "SMOKE-DUST", "HardGlow", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
-				rate = 2.5,
-				lifetime = 1.5,
-				speed_range = { 0.3, 0.8 },
-				spread = 180,
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.4 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			}),
-			-- small dim cyan core: rate 2 x 2 s = 4 live, non-neon so overlaps never stack to white
-			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 4000, 0.9, { CYAN, MIDB, NAVY }, "linearOut", "snap", {
-				count = 1,
-				rate = 0.5,
-				lifetime = 2.0,
-				size_start = 0.9,
-				att_offset = { 0, 1, 0 },
+			steady(
+				"idle_fingers",
+				"CORE",
+				"FingerTalisman",
+				"full",
+				3.4,
+				{ PALE, PALE, BRIGHT },
+				{ att_offset = LINTEL, vis = 0.35 }
+			),
+			steady("idle_cracks", "RING", "KA_CrackNet", "full", 16, DARK, { ground = true, pool = true, vis = 0.45 }),
+			stream("idle_ash", "SMOKE-DUST", "Smoke2", "full", 2.2, { ASH, ASH, BLOOD }, {
+				rate = 6,
+				lifetime = 2,
+				speed = 2.2,
+				spread = 40,
+				emit_dir = "Top",
+				att_offset = { 0, -1.5, 0 },
+				size_start = 1.2,
 				neon = false,
-				alpha_keys = SOFT(0.82, 0.8, 0.82),
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.6 }, { 1, 1 } },
 			}),
-			-- cyan veins in the cracked rock: flat Crack on the base ring
-			em("idle_cracks", "SPARKS", "Crack", "full", 0, 4000, 1.5, { CYAN, CYAN, MIDB }, "linearOut", "snap", {
-				count = 1,
-				rate = 0.5,
-				lifetime = 2.0,
-				size_start = 1.5,
-				orient = FLAT.orient,
-				speed = FLAT.speed,
-				spread = FLAT.spread,
-				rot = { 11, 37 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 0.9, 0 },
-				alpha_keys = SOFT(0.55, 0.5, 0.55),
-			}),
-			light("idle_light", "full", 0, 4000, 5.0, 0.4, "pulse"),
-		},
-	},
-	-- Fire (200): cyan motes gather inward (0-100), the rim glow swells, the flare peaks 70-170, the rock leaves.
-	fire = {
-		dur_ms = 200,
-		layers = {
-			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 100, 0.45, RAMP, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.1,
-				speed_range = { 3, 6 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
-				squash = 0,
-				size_keys = { { 0, 0.45 }, { 1, 0.12 } },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
-			}),
-			glow(
-				"fire_rim",
-				"low",
-				0,
-				120,
-				3.0,
-				GLOWC,
-				{ att_offset = { 0, 1, 0 }, size_start = 1.2, lifetime = 0.12, count = 1 }
+			steady(
+				"idle_pool",
+				"GLOW",
+				"SoftGlow",
+				"full",
+				18,
+				{ RED, BLOOD, BLOOD },
+				{ ground = true, pool = true, vis = 0.7 }
 			),
-			flash("fire_flare", 70, 100, 2.4, { att_offset = { 0, 1, 0 } }),
-			light("fire_light", "full", 0, 150, 6.0, 1.0, "easeOut"),
 		},
 	},
-	-- Flight (300): dark rock head + cyan halo + vein flecks on the part (locked), core streak + long blue tail left behind in
-	-- the world (unlocked, aimed, Back, lifted behind the head).
-	flight = {
-		dur_ms = 300,
+	-- Windup 0.15 s: the gate flickers white, two cuts snap.
+	fire = {
+		dur_ms = 250,
 		layers = {
-			em(
-				"flight_rock",
+			flash("fire_gate", "Star4", 0, 150, 1.8, HOT, { att_offset = GATE }),
+			burst(
+				"fire_cuts",
 				"SPARKS",
-				"S02_Rock",
+				"CutLines",
+				"full",
+				0,
+				250,
+				1.8,
+				HOT,
+				{ count = 2, lifetime = 0.2, spread = 60, rot = { 0, 180 }, att_offset = { 0, 1.5, -1 } }
+			),
+		},
+	},
+	-- A thin white-red cut flying down the lane.
+	flight = {
+		dur_ms = 400,
+		layers = {
+			em("fl_head", "CORE", "CK_Line", "low", 0, 400, 1.6, { PALE, BRIGHT, RED }, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.25,
+				speed = 1.5,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				locked_to_part = true,
+				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.8, DARK, "linearOut", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.35,
+				speed = 0.4,
+				size_start = 1.2,
+				squash = -0.7,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 3 },
+				locked_to_part = true,
+				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("fl_specks", "SPARKS", "Ember", "full", 0, 400, 0.4, DARK, "linearOut", "linearOut", {
+				count = 1,
+				rate = 10,
+				lifetime = 0.35,
+				speed = 1,
+				spread = 20,
+				emit_dir = "Back",
+				locked_to_part = true,
+				neon = true,
+			}),
+		},
+	},
+	hit = { normal = hit("", 1, 6), heavy = hit("_heavy", 1.25, 8), boss = hit("_boss", 1.7, 10) },
+	ability = {
+		M.beat("volley", 400, { -- [1] three thin white cuts through the target, red bleed specks
+			burst(
+				"vl_cuts",
+				"SPARKS",
+				"CutLines",
 				"low",
 				0,
 				300,
-				1.5,
-				{ "#F4F8FF", "#F4F8FF", "#F4F8FF" },
-				"snap",
-				"linearOut",
+				3.4,
+				HOT,
+				{ count = 3, lifetime = 0.3, rot = { 0, 180 }, spread = 0 }
+			),
+			burst(
+				"vl_bleed",
+				"SMOKE-DUST",
+				"Ember",
+				"full",
+				50,
+				350,
+				0.4,
+				DARK,
+				{ count = 6, lifetime = 0.35, speed = 5, spread = 90, drag = 4 }
+			),
+			flash("vl_flash", "Star4", 0, 150, 1.4, HOT, {}),
+		}),
+		M.beat("cleave", 500, { -- [2] one big diagonal cut, a red afterglow, a chunk falls away
+			line("cl_cut", 0, 400, 10, 35, { PALE, PALE, BRIGHT }),
+			burst("cl_glow", "GLOW", "SoftGlow", "full", 100, 400, 4, DARK, { size_start = 1.5 }),
+			burst(
+				"cl_chunks",
+				"SPARKS",
+				"Chip",
+				"full",
+				100,
+				400,
+				0.5,
+				DARK,
+				{ count = 6, lifetime = 0.4, speed = 5, spread = 60, emit_dir = "Bottom", accel = { 0, -10, 0 } }
+			),
+		}),
+		M.beat("sweep", 500, { -- [3] a horizontal cut sweeps across the lane
+			burst("sw_cut", "TRAIL", "StreakClean", "low", 0, 350, 12, { PALE, PALE, BRIGHT }, {
+				speed = 22,
+				emit_dir = "Right",
+				orient = "VelocityParallel",
+				squash = -0.8,
+				size_start = 6,
+			}),
+			burst(
+				"sw_lines",
+				"SPARKS",
+				"CutLines",
+				"full",
+				50,
+				350,
+				2.6,
+				HOT,
+				{ count = 5, lifetime = 0.3, speed = 4, spread = 30, rot = { 80, 100 } }
+			),
+			flash("sw_flash", "Star4", 0, 150, 2, HOT, {}),
+		}),
+		M.beat("scar", 500, { -- [4] the corpse tears into small cuts: an 8-stud cut burst over a crack mark
+			burst(
+				"sc_cuts",
+				"SPARKS",
+				"CutLines",
+				"low",
+				0,
+				450,
+				2.2,
+				HOT,
+				{ count = 14, lifetime = 0.45, speed_range = { 12, 18 }, drag = 5, spread = 180, rot = { 0, 180 } }
+			),
+			burst(
+				"sc_crack",
+				"RING",
+				"KA_CrackNet",
+				"full",
+				0,
+				500,
+				8,
+				DARK,
+				{ size_start = 3, ground = true, alpha_keys = { { 0, 0.3 }, { 0.6, 0.3 }, { 1, 1 } } }
+			),
+			flash("sc_flash", "CK_Burst12", 0, 200, 5, RAMP, {}),
+		}),
+		M.beat("arrow", 700, { -- [5] a long thin flame arrow with an orange-red tail
+			burst(
+				"ar_head",
+				"TRAIL",
+				"ArrowStreak",
+				"low",
+				0,
+				600,
+				5,
+				FLAME,
 				{
-					count = 1,
-					rate = 4,
-					lifetime = 0.3,
-					locked_to_part = true,
-					rot = { 20, 20 },
-					rot_speed = { 720, 720 }, -- one turn per flight; ~1 live copy, old one is transparent when the next spawns
-					squash = 0,
-					neon = false,
-					size_start = 1.5,
-					alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
+					speed = 36,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.4,
+					size_start = 3,
+					att_offset = { 0, 1.5, -1 },
 				}
 			),
-			em("flight_veins", "CORE", "Sparkle4", "full", 0, 300, 1.0, { CYAN, CYAN, CYAN }, "snap", "linearOut", {
-				count = 1,
-				rate = 18,
-				lifetime = 0.25,
-				size_start = 0.5,
-				locked_to_part = true,
-				rot = { 8, 52 },
-				rot_speed = { 90, 220 },
-				alpha_keys = { { 0, 0.4 }, { 0.7, 0.5 }, { 1, 1 } },
-			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.0, { CYAN, CYAN, MIDB }, "snap", "linearOut", {
-				count = 1,
-				rate = 20,
-				lifetime = 0.3,
-				size_keys = { { 0, 2.8 }, { 1, 0.8 } },
-				locked_to_part = true,
-				alpha_keys = SOFT(0.4, 0.5, 1),
-			}),
-			em(
-				"flight_core",
+			burst(
+				"ar_embers",
 				"SPARKS",
-				"Streak",
+				"Ember",
+				"full",
+				0,
+				600,
+				0.5,
+				FLAME,
+				{ count = 12, lifetime = 0.5, speed = 6, spread = 20, emit_dir = "Back", att_offset = { 0, 1.5, -1 } }
+			),
+			burst(
+				"ar_glow",
+				"GLOW",
+				"SoftGlow",
+				"full",
+				0,
+				400,
+				3.5,
+				FLAME,
+				{ size_start = 1, att_offset = { 0, 1.5, -1 } }
+			),
+		}),
+		M.beat("arrow_blast", 600, { -- [6] the arrow lands: a burning blast
+			flash("ab_flash", "CK_Burst12", 0, 220, 9, FLAME, {}),
+			burst("ab_ring", "RING", "Shockwave", "low", 0, 500, 10, FLAME, { size_start = 2, ground = true }),
+			burst(
+				"ab_embers",
+				"SPARKS",
+				"Ember",
+				"full",
+				0,
+				500,
+				0.6,
+				FLAME,
+				{ count = 16, lifetime = 0.5, speed_range = { 8, 16 }, drag = 4, spread = 180 }
+			),
+			burst(
+				"ab_smoke",
+				"SMOKE-DUST",
+				"CurlSmoke1",
+				"full",
+				100,
+				500,
+				3,
+				{ ASH, ASH, BLOOD },
+				{ count = 4, lifetime = 0.6, speed = 3, spread = 60, emit_dir = "Top", neon = false }
+			),
+		}),
+		M.beat("twin", 700, { -- [7] evo 2: a second arrow, two parallel flame lines
+			burst(
+				"tw_a",
+				"TRAIL",
+				"ArrowStreak",
+				"low",
+				0,
+				600,
+				4.5,
+				FLAME,
+				{
+					speed = 36,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.4,
+					size_start = 3,
+					att_offset = { -0.8, 1.5, -1 },
+				}
+			),
+			burst(
+				"tw_b",
+				"TRAIL",
+				"ArrowStreak",
+				"low",
+				120,
+				580,
+				4.5,
+				FLAME,
+				{
+					speed = 36,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.4,
+					size_start = 3,
+					att_offset = { 0.8, 1.9, -1 },
+				}
+			),
+			burst(
+				"tw_embers",
+				"SPARKS",
+				"Ember",
+				"full",
+				0,
+				600,
+				0.5,
+				FLAME,
+				{ count = 12, lifetime = 0.5, speed = 6, spread = 25, emit_dir = "Back", att_offset = { 0, 1.7, -1 } }
+			),
+		}),
+		M.beat("finger", 600, { -- [8] a pale finger drops onto the lintel with a dull clack and a red pulse
+			burst(
+				"fg_drop",
+				"CORE",
+				"FingerTalisman",
+				"low",
+				0,
+				450,
+				2.4,
+				{ PALE, PALE, BRIGHT },
+				{
+					speed = 7,
+					emit_dir = "Bottom",
+					att_offset = { 0, 6, 2.4 },
+					alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+				}
+			),
+			burst("fg_pulse", "GLOW", "SoftGlow", "low", 250, 350, 6, RAMP, { size_start = 1.5, att_offset = LINTEL }),
+			burst(
+				"fg_dust",
+				"SMOKE-DUST",
+				"Dust",
+				"full",
+				300,
+				300,
+				1.4,
+				{ ASH, ASH, BLOOD },
+				{ count = 4, lifetime = 0.3, speed = 2, spread = 120, att_offset = LINTEL, neon = false }
+			),
+		}),
+		M.beat("feast", 300, { -- [9] the gate glows brighter with the finger count
+			burst("fe_glow", "GLOW", "SoftGlow", "low", 0, 280, 7, RAMP, { size_start = 3, att_offset = GATE }),
+			burst(
+				"fe_embers",
+				"SPARKS",
+				"Ember",
 				"full",
 				0,
 				300,
-				1.6,
-				{ CYAN, CYAN, "#1B2A5C" },
-				"linearOut",
-				"linearOut",
-				{
-					rate = 40,
-					lifetime = 0.2,
-					speed_range = { 1, 3 },
-					spread = 0,
-					squash = -0.8,
-					orient = "VelocityParallel",
-					aim = true,
-					emit_dir = "Front",
-					att_offset = { 0, 0, 0.8 },
-					alpha_keys = { { 0, 0.05 }, { 1, 1 } },
-				}
+				0.4,
+				FLAME,
+				{ count = 4, lifetime = 0.3, speed = 4, spread = 40, emit_dir = "Top", att_offset = GATE }
 			),
-			em(
-				"flight_tail",
-				"SPARKS",
-				"StreakRev",
+		}),
+		M.beat("wide", 400, { -- [10] wider volley lines fan out behind the target
+			burst(
+				"wd_lines",
+				"TRAIL",
+				"ThinStreak",
 				"low",
 				0,
-				300,
+				350,
 				3.2,
-				{ CYAN, SILVER, "#1B2A5C" }, -- r13e cyan near the rock -> silver -> navy
-				"linearOut",
-				"linearOut",
+				HOT,
 				{
-					count = 1,
-					rate = 36,
-					lifetime = 0.4,
-					speed_range = { 0.2, 0.5 },
-					spread = 0,
-					squash = 0,
-					size_keys = { { 0, 5.2 }, { 1, 0.5 } }, -- live-tuned: fat at the rock, tapers to nothing
-					orient = "VelocityParallel",
-					aim = true,
+					count = 4,
+					lifetime = 0.35,
+					speed = 25,
+					spread = 25,
 					emit_dir = "Front",
-					att_offset = { 0, 0, 4.5 },
-					alpha_keys = { { 0, 0.45 }, { 1, 0.9 } },
+					orient = "VelocityParallel",
+					squash = -0.7,
 				}
 			),
-		},
-	},
-	hit = {
-		normal = hit("", 400, 1, 1.4, 1.0, { 8, 16 }, 4, 6, 0.9, 6.0, false),
-		heavy = hit("_heavy", 450, 1.35, 1.9, 1.4, { 9, 18 }, 5, 7, 0.8, 6.5, true),
-		boss = hit("_boss", 550, 1.7, 2.4, 1.7, { 10, 20 }, 5, 6, 1.0, 7.0, true),
-	},
-	ability = {
-		-- [1] telegraph (1000, on the activating die): double flat ring draws in, long + short ticks, motes converge, core flash.
-		{
-			name = "telegraph",
-			dur_ms = 1000,
-			layers = {
-				ring("tele_ring", "low", 0, 900, 3.0, 7.0, { SILVER, CYAN, MIDB }, {
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
-				}),
-				ring("tele_inner", "low", 0, 850, 1.5, 4.0, { CYAN, SILVER, NAVY }, {
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.4 }, { 1, 1 } },
-				}),
-				-- ticks sit on the ring edge: flat TickRing emitters (not Front-emitting spikes), uneven rot / spin
-				em(
-					"tele_ticks_long",
-					"RING",
-					"TickRing",
-					"full",
-					100,
-					700,
-					7.0,
-					{ CYAN, MIDB, NAVY },
-					"outCubic",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 0.7,
-						orient = FLAT.orient,
-						speed = FLAT.speed,
-						spread = FLAT.spread,
-						rot = { 11, 37 },
-						rot_speed = { 20, 40 },
-						size_keys = { { 0, 4.0 }, { 1, 7.0 } },
-						alpha_keys = { { 0, 0.35 }, { 0.5, 0.45 }, { 1, 1 } },
-						att_offset = { 0, 0.6, 0 },
-					}
-				),
-				em(
-					"tele_ticks_short",
-					"RING",
-					"TickRing",
-					"full",
-					100,
-					700,
-					4.0,
-					{ SILVER, CYAN, NAVY },
-					"outCubic",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 0.7,
-						orient = FLAT.orient,
-						speed = FLAT.speed,
-						spread = FLAT.spread,
-						rot = { 52, 71 },
-						rot_speed = { -30, -15 },
-						size_keys = { { 0, 2.0 }, { 1, 4.0 } },
-						alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
-						att_offset = { 0, 0.6, 0 },
-					}
-				),
-				em("tele_converge", "SPARKS", "HardGlow", "full", 200, 450, 0.8, RAMP, "linearOut", "linearOut", {
-					rate = 10,
-					lifetime = 0.45,
-					speed_range = { 4, 9 },
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = { 0, 0.6, 0 },
-					squash = 0,
-					size_keys = { { 0, 0.8 }, { 1, 0.2 } },
-					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-				}),
-				flash("tele_core", 800, 200, 4.0, { att_offset = { 0, 0.8, 0 } }),
-			},
-		},
-		-- [2] strike (720, at Dm): flash, ground shock ring, 18 streaks, cyan glow, point light, one cyan tint (carries the nudge).
-		-- The "-N%" label is a static badge (R15): the HP-bar chunk drain carries the number.
-		{
-			name = "strike",
-			dur_ms = 720,
-			layers = {
-				flash("strike_flash", 0, 120, 5.0, { tex = "S02_Starburst2", att_offset = { 0, 0.8, 0 } }),
-				ring("strike_ring", "low", 0, 450, 2.0, 16, RIM, { att_offset = { 0, 0.6, 0 } }),
-				spikes("strike_sparks", "low", 0, 450, 10, 1.3, { 14, 30 }, 0.6, RAMP, { att_offset = { 0, 0.8, 0 } }),
-				glow(
-					"strike_glow",
-					"full",
-					0,
-					600,
-					9.0,
-					DEEP,
-					{ att_offset = { 0, 0.8, 0 }, alpha_keys = SOFT(0.3, 0.5, 1) }
-				),
-				light("strike_light", "full", 0, 350, 8.0, 1.4, "easeOut"),
-				plain(
-					"strike_tint",
-					"SCREEN",
-					"screen",
-					"full",
-					0,
-					600,
-					{ 0.25, 0.1, 0.25 },
-					{ CYAN },
-					"pulse",
-					"pulse"
-				),
-			},
-		},
-		-- [3] drain (per victim, on the enemy part): cyan flash + point light, 160 ms.
-		{
-			name = "drain",
-			dur_ms = 300,
-			layers = {
-				flash("drain_flash", 0, 250, 4.0, { att_offset = { 0, 0.8, 0 }, count = 1 }),
-				ring("drain_ring", "full", 0, 250, 1.0, 3.5, RIM, { att_offset = { 0, 0.6, 0 } }),
-				spikes("drain_spikes", "full", 0, 250, 3, 1.0, { 6, 12 }, 0.25, RAMP, { att_offset = { 0, 0.8, 0 } }),
-				tx("drain_label", 120, 180, nil, CYAN, "enemy", 1.2),
-				light("drain_hit", "low", 0, 120, 4.0, 1.0, "easeOut", "enemy"),
-			},
-		},
-	},
-	-- Status (die countdown): navy wisp under-ring + cyan flat ring + inward cyan fill motes + a soft core. The carrier plays at the
-	-- die top (+1.6), so rings are upright flat and lifted; fill density is one steady rate (quarter steps: see emitter_build.md).
-	status = {
-		start = {
-			dur_ms = 400,
-			layers = {
-				em("cd_under", "RING", "Wisp1", "low", 0, 400, 2.4, { ROCK, NAVY, NAVY }, "outCubic", "snap", {
-					count = 1,
+			burst(
+				"wd_cuts",
+				"SPARKS",
+				"CutLines",
+				"full",
+				0,
+				350,
+				3,
+				HOT,
+				{ count = 7, lifetime = 0.3, speed = 3, spread = 100, rot = { 0, 180 } }
+			),
+		}),
+		M.beat("ten", 500, { -- [11] ten fingers lit: a white flash on the rail and a ringless shiver
+			burst(
+				"tn_fingers",
+				"CORE",
+				"FingerTalisman",
+				"low",
+				0,
+				450,
+				3.6,
+				HOT,
+				{ att_offset = LINTEL, size_start = 2.4, alpha_keys = { { 0, 0.1 }, { 0.5, 0.2 }, { 1, 1 } } }
+			),
+			burst(
+				"tn_shiver",
+				"SPARKS",
+				"StreakRev",
+				"full",
+				0,
+				400,
+				2,
+				DARK,
+				{
+					count = 8,
+					lifetime = 0.35,
+					speed_range = { 10, 16 },
+					spread = 180,
+					orient = "VelocityParallel",
+					squash = -0.6,
+				}
+			),
+			burst("tn_glow", "GLOW", "SoftGlow", "full", 0, 400, 5, RAMP, { size_start = 1.5, att_offset = LINTEL }),
+		}),
+		M.beat("king", 500, { -- [12] a crown of cut lines: two crossing cuts and a ring of slashes
+			line("kg_a", 0, 400, 5, 45, HOT),
+			line("kg_b", 0, 400, 5, -45, HOT),
+			burst(
+				"kg_crown",
+				"SPARKS",
+				"CutLines",
+				"full",
+				50,
+				400,
+				2.2,
+				HOT,
+				{
+					count = 8,
 					lifetime = 0.4,
-					orient = FLAT.orient,
-					speed = FLAT.speed,
-					spread = FLAT.spread,
-					upright = true,
-					rot = { 11, 37 },
-					rot_speed = { 8, 12 },
-					att_offset = { 0, 0.2, 0 },
-					neon = false,
-					size_keys = { { 0, 1.2 }, { 1, 2.4 } },
-					alpha_keys = SOFT(0.5, 0.45, 1),
-				}),
-				ring(
-					"cd_ring",
-					"low",
-					0,
-					400,
-					1.2,
-					2.0,
-					{ CYAN, CYAN, MIDB },
-					{ count = 1, upright = true, att_offset = { 0, 0.3, 0 } }
-				),
-				em("cd_fill", "SPARKS", "HardGlow", "full", 0, 400, 0.4, RAMP, "linearOut", "linearOut", {
-					count = 3,
-					lifetime = 0.5,
-					speed_range = { 2, 4 },
+					speed = 2.5,
 					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = { 0, 0.4, 0 },
-					squash = 0,
-					size_keys = { { 0, 0.4 }, { 1, 0.1 } },
-					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-				}),
-				glow(
-					"cd_core",
-					"full",
-					0,
-					400,
-					1.1,
-					GLOWC,
-					{ count = 1, size_start = 0.5, lifetime = 0.4, att_offset = { 0, 0.9, 0 } }
-				),
-			},
-		},
-		loop = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				em("cd_under_loop", "RING", "Wisp1", "low", 0, 2000, 3.2, { ROCK, NAVY, NAVY }, "linearOut", "snap", {
-					count = 1, -- one long-lived layer for the whole 2 s loop
-					lifetime = 2.0,
-					size_start = 2.4,
-					orient = FLAT.orient,
-					speed = FLAT.speed,
-					spread = FLAT.spread,
-					upright = true,
-					rot = { 11, 37 },
-					rot_speed = { 0, 0 },
-					att_offset = { 0, 0.2, 0 },
-					neon = false,
-					alpha_keys = SOFT(0.5, 0.4, 0.5),
-				}),
-				em(
-					"cd_ring_loop",
-					"RING",
-					"RingThin",
+					emit_dir = "Top",
+					rot = { 0, 180 },
+					att_offset = { 0, 1.2, 0 },
+				}
+			),
+			flash("kg_flash", "Star4", 0, 200, 2.4, HOT, {}),
+		}),
+		M.beat("rule", 900, { -- [13] a huge cut across the boss, a percent chunk falls away
+			line("ru_cut", 0, 700, 16, 20, { PALE, PALE, BRIGHT }),
+			line("ru_after", 150, 700, 14, 20, DARK, { alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } } }),
+			burst(
+				"ru_crack",
+				"RING",
+				"KA_CrackNet",
+				"full",
+				0,
+				800,
+				12,
+				DARK,
+				{ size_start = 4, ground = true, alpha_keys = { { 0, 0.3 }, { 0.6, 0.3 }, { 1, 1 } } }
+			),
+			burst(
+				"ru_chunks",
+				"SPARKS",
+				"Chip",
+				"full",
+				200,
+				650,
+				0.9,
+				DARK,
+				{ count = 10, lifetime = 0.6, speed = 4, spread = 40, emit_dir = "Bottom", accel = { 0, -12, 0 } }
+			),
+		}),
+		M.beat(
+			"shrine_rise",
+			800,
+			{ -- [14] TAP 1/4: the gate rises to 14 studs, the cell goes dark red, black shards fall
+				burst(
+					"sr_gate",
+					"CORE",
+					"ShrineGate",
 					"low",
 					0,
-					2000,
-					2.0,
-					{ CYAN, CYAN, MIDB },
-					"linearOut",
-					"snap",
+					800,
+					14,
+					{ PALE, BRIGHT, RED },
 					{
-						count = 1,
-						lifetime = 2.0,
-						size_start = 2.0,
-						orient = FLAT.orient,
-						speed = FLAT.speed,
-						spread = FLAT.spread,
-						upright = true,
-						rot = { 11, 37 },
-						att_offset = { 0, 0.3, 0 },
-						alpha_keys = SOFT(0.45, 0.4, 0.45),
+						size_start = 8,
+						att_offset = { 0, 4.5, 2.5 },
+						alpha_keys = { { 0, 0.8 }, { 0.4, 0.1 }, { 1, 0.3 } },
 					}
 				),
-				em("cd_fill_loop", "SPARKS", "HardGlow", "full", 0, 2000, 0.4, RAMP, "linearOut", "linearOut", {
-					rate = 6,
-					lifetime = 0.5,
-					speed_range = { 2, 4 },
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = { 0, 0.4, 0 },
-					squash = 0,
-					size_keys = { { 0, 0.4 }, { 1, 0.1 } },
-					alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-				}),
-				em("cd_core_loop", "GLOW", "SoftGlow", "full", 0, 2000, 1.8, GLOWC, "easeInOut", "pulse", {
-					count = 1,
-					lifetime = 2.0,
-					size_start = 1.2,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = SOFT(0.7, 0.55, 0.7),
-				}),
-			},
-		},
-		stop = {
-			dur_ms = 300,
-			layers = {
-				ring(
-					"cd_reset",
+				burst(
+					"sr_floor",
+					"RING",
+					"KA_CrackNet",
 					"low",
-					0,
-					300,
-					1.2,
-					2.4,
-					RIM,
-					{ count = 1, upright = true, att_offset = { 0, 0.3, 0 } }
+					100,
+					700,
+					20,
+					DARK,
+					{ size_start = 6, ground = true, alpha_keys = { { 0, 0.5 }, { 0.5, 0.3 }, { 1, 0.6 } } }
 				),
-				glow("cd_reset_glow", "full", 0, 300, 1.4, GLOWC, {
-					count = 1,
-					size_start = 0.7,
+				burst(
+					"sr_ash",
+					"SMOKE-DUST",
+					"Smoke2",
+					"full",
+					0,
+					800,
+					3,
+					{ ASH, ASH, BLOOD },
+					{ count = 8, lifetime = 0.8, speed = 3, spread = 60, emit_dir = "Top", neon = false }
+				),
+				burst(
+					"sr_pool",
+					"GLOW",
+					"SoftGlow",
+					"full",
+					0,
+					700,
+					20,
+					{ RED, BLOOD, BLOOD },
+					{ size_start = 6, ground = true }
+				),
+				M.screen("sr_wash", 0, 300, 0.2, BLOOD),
+				M.light("sr_light", 0, 800, 18, 4, RED),
+			}
+		),
+		M.beat("shrine_domain", 1100, { -- [15] TAP 2/4: forty-plus cuts flicker across the lane under a red wash
+			burst(
+				"sd_cuts_a",
+				"SPARKS",
+				"CutLines",
+				"low",
+				0,
+				1100,
+				3.4,
+				HOT,
+				{
+					rate = 60,
+					count = 0,
 					lifetime = 0.3,
-					att_offset = { 0, 0.9, 0 },
-				}),
-			},
-		},
+					speed_range = { 12, 24 },
+					spread = 40,
+					emit_dir = "Front",
+					rot = { 0, 180 },
+					hold = false,
+				}
+			),
+			burst(
+				"sd_cuts_b",
+				"SPARKS",
+				"CutLines",
+				"full",
+				0,
+				1100,
+				3.4,
+				HOT,
+				{
+					rate = 50,
+					count = 0,
+					lifetime = 0.3,
+					speed_range = { 12, 24 },
+					spread = 40,
+					emit_dir = "Back",
+					rot = { 0, 180 },
+				}
+			),
+			burst(
+				"sd_floor",
+				"RING",
+				"KA_CrackNet",
+				"full",
+				0,
+				1100,
+				22,
+				DARK,
+				{ size_start = 20, ground = true, alpha_keys = { { 0, 0.5 }, { 0.5, 0.35 }, { 1, 0.7 } } }
+			),
+			burst(
+				"sd_wash",
+				"GLOW",
+				"SoftGlow",
+				"full",
+				0,
+				1100,
+				24,
+				{ RED, BLOOD, BLOOD },
+				{ size_start = 12, ground = true, alpha_keys = { { 0, 0.6 }, { 0.5, 0.45 }, { 1, 1 } } }
+			),
+		}),
+		M.beat("shrine_cross", 400, { -- [16] TAP 3/4: the final cross cut
+			line("sx_a", 0, 350, 18, 45, { PALE, PALE, BRIGHT }, { size_start = 4 }),
+			line("sx_b", 0, 350, 18, -45, { PALE, PALE, BRIGHT }, { size_start = 4 }),
+			flash("sx_flash", "Star12", 0, 250, 14, HOT, {}),
+			burst("sx_ring", "RING", "Shockwave", "full", 0, 400, 22, RAMP, { size_start = 4, ground = true }),
+			burst(
+				"sx_cuts",
+				"SPARKS",
+				"CutLines",
+				"full",
+				0,
+				350,
+				3,
+				HOT,
+				{ count = 12, lifetime = 0.35, speed_range = { 14, 22 }, spread = 180, rot = { 0, 180 } }
+			),
+		}),
+		M.beat("shrine_ash", 1000, { -- [17] TAP 4/4: ash falls, the fingers cool, the floor light fades
+			burst(
+				"sa_ash",
+				"SMOKE-DUST",
+				"Smoke2",
+				"full",
+				0,
+				1000,
+				3,
+				{ ASH, ASH, BLOOD },
+				{
+					count = 18,
+					lifetime = 1,
+					speed = 3,
+					spread = 70,
+					shape = "Disc",
+					emit_dir = "Bottom",
+					att_offset = { 0, 5.5, 0 },
+					neon = false,
+				}
+			),
+			burst(
+				"sa_fingers",
+				"CORE",
+				"FingerTalisman",
+				"low",
+				0,
+				900,
+				3.4,
+				RAMP,
+				{ att_offset = LINTEL, alpha_keys = { { 0, 0.1 }, { 0.5, 0.4 }, { 1, 1 } } }
+			),
+			burst(
+				"sa_glow",
+				"GLOW",
+				"SoftGlow",
+				"low",
+				0,
+				900,
+				16,
+				DARK,
+				{ size_start = 16, ground = true, alpha_keys = { { 0, 0.4 }, { 1, 1 } } }
+			),
+		}),
 	},
-	-- Merge (1400): a flat ring draws inward (0-500) while ticks fly out (150-500), flash at 500, motes rise 500-1400, glow 600-900,
-	-- the echo ring (600-1400) sweeps out. MA / MB / MC stages are folded into the one 6-layer beat (dust, sparks, flare, light,
-	-- pillar mesh, tint dropped).
-	merge = {
-		dur_ms = 1400,
-		layers = {
-			ring("md_ring_in", "low", 0, 500, 3.5, 1.0, RIM, { att_offset = { 0, 1.0, 0 } }),
-			spikes("md_ticks", "full", 150, 350, 4, 0.9, { 6, 12 }, 0.6, RAMP, { att_offset = { 0, 1.0, 0 } }),
-			flash("md_flash", 500, 120, 4.5, { tex = "S02_Starburst2", att_offset = { 0, 1.0, 0 } }),
-			em("md_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 4,
-				lifetime = 1.4,
-				speed_range = { 0.5, 1.5 },
-				spread = 40,
-				emit_dir = "Top",
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0.12 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			}),
-			glow("md_glow", "low", 600, 300, 4.5, GLOWC, { att_offset = { 0, 1.0, 0 } }),
-			ring("mb_ring", "full", 600, 800, 1.0, 6.5, { CYAN, MIDB, NAVY }, { att_offset = { 0, 0.6, 0 } }),
-		},
-	},
-	-- Summon (550): flat stamp ring (0-400), ticks fly out (150-450), motes, flash at 350.
+	-- Summon: the gate stamps down in a puff of ash. Merge: every finger flashes, a cut burst leaves the gate.
 	summon = {
-		dur_ms = 550,
+		dur_ms = 500,
 		layers = {
-			ring("summon_stamp", "low", 0, 400, 0.8, 3.8, RIM, { att_offset = { 0, 0.8, 0 } }),
-			spikes("summon_ticks", "full", 150, 300, 4, 0.9, { 4, 8 }, 0.45, RAMP, { att_offset = { 0, 1.0, 0 } }),
-			flash("summon_flash", 350, 150, 3.4, { tex = "S02_Starburst2", att_offset = { 0, 1.0, 0 } }),
-			em("summon_motes", "SPARKS", "HardGlow", "full", 0, 500, 0.5, RAMP, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.7,
-				speed_range = { 2, 6 },
-				spread = 180,
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-			}),
+			burst(
+				"s02_sum_gate",
+				"CORE",
+				"ShrineGate",
+				"low",
+				0,
+				450,
+				8,
+				{ PALE, BRIGHT, RED },
+				{
+					speed = 8,
+					emit_dir = "Bottom",
+					att_offset = { 0, 6, 2.5 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.15 }, { 1, 0.4 } },
+				}
+			),
+			burst(
+				"s02_sum_ash",
+				"SMOKE-DUST",
+				"Dust",
+				"full",
+				250,
+				250,
+				2.2,
+				{ ASH, ASH, BLOOD },
+				{ count = 8, lifetime = 0.4, speed = 5, spread = 120, att_offset = { 0, -1.5, 2.5 }, neon = false }
+			),
+			flash("s02_sum_flash", "CK_Burst8", 250, 200, 4, RAMP, { att_offset = { 0, -1.5, 2.5 } }),
+		},
+	},
+	merge = {
+		dur_ms = 450,
+		layers = {
+			burst(
+				"s02_mg_fingers",
+				"CORE",
+				"FingerTalisman",
+				"low",
+				0,
+				350,
+				3.6,
+				HOT,
+				{ att_offset = LINTEL, size_start = 2.4, alpha_keys = { { 0, 0.1 }, { 0.5, 0.2 }, { 1, 1 } } }
+			),
+			burst(
+				"s02_mg_cuts",
+				"SPARKS",
+				"CutLines",
+				"low",
+				100,
+				350,
+				2.6,
+				HOT,
+				{
+					count = 8,
+					lifetime = 0.35,
+					speed_range = { 10, 15 },
+					spread = 180,
+					rot = { 0, 180 },
+					att_offset = GATE,
+				}
+			),
+			flash("s02_mg_flash", "CK_Burst8", 100, 200, 4, RAMP, { att_offset = GATE }),
 		},
 	},
 }

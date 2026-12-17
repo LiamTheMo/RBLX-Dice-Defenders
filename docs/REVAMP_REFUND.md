@@ -74,7 +74,7 @@ Schema: `ProfileSchema.VERSION` 18 to 19. Old saves migrate with `Refund` absent
 2. Rounding: always up, per rarity. (Default: keep.)
 3. Caps (resolved 2026-12-15): raised to 10,000,000 Gems and 100,000,000 Gold per profile, 10x the first draft, so one Secret (1,000,000 Gems) no longer hits the cap alone (the whale example is now paid in full) while a corrupt or absurd profile still cannot mint billions (`Validate.MAX_INT` is 1,000,000,000). Not removed: a cap is the only guard against a corrupt record. (Default: keep.)
 4. Copies that did not come from rolls (shards, drops, boss Mythics) are all priced as roll copies. (Default: keep; it is the generous direction.)
-5. Trait Crystals (resolved): spent crystals are not tracked, so traits are lost with the dice and not refunded. No separate refund; owned crystals are kept.
+5. Trait Crystals (resolved 2026-12-16): spent crystals are not tracked, but the traits the dice carry are refunded as the expected crystals to roll them again, see `docs/REFUND_TRAIT_CRYSTALS.md`. Owned crystals are kept.
 6. Robux purchases (resolved): passes, cosmetics, weapons and bought Gems or Gold are kept, so nothing is refunded for them (R$ purchases kept).
 7. Claim UI (resolved): built as described under Delivery; untested in Studio (layout, phone, the lobby auto-open order against the Update Log and Daily, which it closes).
 8. VIP roll discount and the Roll Potion are ignored in the price (base 100 Gems per roll).

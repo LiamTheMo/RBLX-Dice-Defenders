@@ -10,7 +10,7 @@ The source of truth is `src/server/Config/Dice.luau` (`Dice.Types`). Class scali
 
 - A loadout holds up to five distinct dice (`Deck.SIZE`); a match needs five equipped dice per player and summons from them with equal probability.
 - Attacks per second = `rate x pip` (pips 1 to 7, `Balance.PipRate`). Damage per hit has no pip term. Each pip is its own shooter; `Balance.MaxAttacksPerTick` (8) bounds attacks per die per simulation step.
-- Hit damage = `max(1, floor(base x perks x Power Up multiplier x class multiplier))` plus any flat proc (`Formulas.HitDamage`, `Match.ClassMul`). The class multiplier is the die level's `Progression.DamageMul` (x1 at level 1, x6 at the top level) times `1 + the die's trait Dmg` (see Traits). Power Up: tier 1 to 5, +10% of base per tier, costs 100 / 200 / 400 / 700 MP, match only (`Balance.PowerUp`).
+- Hit damage = `max(1, floor(base x perks x class multiplier))` plus any flat proc (`Formulas.HitDamage`, `Match.ClassMul`). The class multiplier is the die level's `Progression.DamageMul` (x1 at level 1, x6 at the top level) times `1 + the die's trait Dmg` (see Traits). The in-match Power Up was removed; dice whose rows discount or bank Power Ups (Vault family) have no effect from that part of their text.
 - Crit: every shot crits on 3% (`Balance.Crit`) for 2x plus the account crit damage earned from die levels. A lone Astral uses its own chance and multiplier.
 - Perk fields in `Dice.luau` (documented at its top): `vsKind`, `vsArmored` (Brutes only are armored), `shots`, `spread`, `targeting` ("Strongest"), `procEvery` / `procFlat`, `slow` / `slowDuration` / `slowChance`, `freezeEvery` / `freezeFor`, `chainEvery` / `chainCount` / `chainMul`, `cascade`, `poison`, `burn` / `detonate`, `mirror`, `pull`, `rift`, `forge`, `pierce`, `wyrmfire`, `aura`, `singularity`, plus the released-die rule tables `wager`, `root`, `splash`, `mark`, `killMp`, `pctHit`, `tether`, `mint`, `surge`, `growth`, `link`, `relay`, `vault`, `eclipse`, `doom`, `rowFill`, `colFill`, `boardFill`, `variety`, `gavel`, `harlequin`, `marauder`.
 - Merge: same type, same pip 1 to 6, the result's type is re-rolled from the deck (Forge keeps the dragged die's type next to it); a merge that makes Gavel, Harlequin or Marauder fires its merge effect (M03-M05).
@@ -118,3 +118,47 @@ Each owned die can hold one trait (`Dice[id].Trait`, plus a `StoredTrait` slot f
 ## Asset deliverables
 
 Each die needs UI art, a 3D breakdown sheet and a model; see [ART_PIPELINE.md](ART_PIPELINE.md). In code, per-rarity model data is in `src/client/Controllers/Dice/*ModelData.luau` (plus `New*ModelData`), models in `Shared/DiceAssets.luau`.
+
+## World 1 movesets (2026-12-16, current roster ids)
+
+The tables above are the retired 43-die roster (ids and names changed with the v3 roster, `DICE_ROSTER_V3.md`). The seven World 1 dice below have real movesets now (`src/shared/Movesets`, spec `tests/luau/moveset_w1_new.spec.luau`); design, numbers and deviations: [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md). Core = pip 1-2 (`Config/Dice.luau`).
+
+| Id | Die | Base x rate | Core (pip 1-2) | Pip 3 | Pip 5 | Pip 7 |
+|---|---|---|---|---|---|---|
+| R03 | Swarmer | 500 x 1.00 | every 3rd attack a second ant bites another enemy for 60% | kill: 2 ants 70%; every 5th hit bites 2 behind 90% | summon: +25% speed 4s; +12% speed | colony every 10s: 8 ants 120% |
+| E02 | Effigy | 3700 x 0.75 | +25% vs armored | every 6s smash front 150%, freeze 1.5s, +25% taken; lane 80%: freeze 1s | held kill pays 0.1 summon MP; every 9s smash 2 front; +15% dmg | every 5th kill: root all 1.5s, +20% taken 4s |
+| E03 | Rimelord | 2800 x 1.00 | arrow slows 20% 1.5s | every 4th hit ice spikes; crit freeze 1.2s | +60% hit on slowed; boss spawn seal 5s +15%; +10% speed | every 6th hit chain 4; Tap: freeze all 2s, 150%, +20% taken |
+| L01 | Carapax | 16000 x 1.00 | hits the strongest; every 5th attack dive +200%, stun 1s (not bosses) | kill +1 devour (Brute +2); molt: a life back (max 2) | wave: free die; +5% per devour; wing slash; +15% dmg +5% speed | second free die; Tap (3 devour): 600% +80% per devour, +40% dmg 8s |
+| L02 | Warchant | 15000 x 1.00 | target 100%, enemies within 8 studs 30% | every 6th hit pull together + 120% blast; wave: all dice +15% 10s | every 12s fire column + burn; +15% dmg | Tap: pull the lane, 250% all, slow 40% |
+| M01 | Dreadwing | 21000 x 1.00 | breath: front 100%, 2 behind 50%, all get Dread +15% taken 4s (bosses +7.5%) | Dread kill chains 2 at 60% and spreads Dread | Dread enemies 15% slower; +15% dmg | every 8th hit: all +30% taken 5s and 100%; Evo 1 / 2: Dread 20% / 25% |
+| S03 | Revenant | 30000 x 1.00 | every 15th hit: 10% current health from all (bosses 2.5%) | every 5th kill a shadow ally (max 3); life lost: 4% current from all | all dice +10% dmg +6% speed; boss spawn +20% taken 8s, sealed 4s | Tap: 11s surge, each kill sends a shadow 11% of the fallen's max health |
+
+## World 1 leftovers and World 2 movesets (2026-12-16, current roster ids)
+
+R04 Gate Hound (rewritten, the old wind kit is gone), S04 Sanguine and nine World 2 dice have real movesets now (`src/shared/Movesets`, specs `tests/luau/moveset_w1_extra.spec.luau` and `tests/luau/moveset_w2_new.spec.luau`); design, numbers and deviations: [DICE_MOVESETS_W1_EXTRA.md](DICE_MOVESETS_W1_EXTRA.md) and [DICE_MOVESETS_W2_NEW.md](DICE_MOVESETS_W2_NEW.md) (section "Implementation notes" of each). L04 Dream Rail also swaps its old Beam Line rows (`beam`, `bore`) for a train and a doze. Core = pip 1-2 (`Config/Dice.luau`).
+
+| Id | Die | Base x shots x rate | Core (pip 1-2) | Pip 3 | Pip 5 | Pip 7 |
+|---|---|---|---|---|---|---|
+| R04 | Gate Hound | 185 x 3 x 1.15 | three bites on three different enemies | every 3rd attack: front, strongest, weakest bitten 110% and bleed; crit roots 1.5s | boss spawn: +15% taken 8s; kill: +15% speed (2 stacks); +12% dmg | every 8th attack 6 fangs 90%; Tap: three bites 400%, bleed |
+| S04 | Sanguine | 30000 x 1.00 | slash pierces 2 more for 40% | kill: +1 oath (max 8); every 6th hit chain 3 | +4% dmg per oath; boss spawn: +20% taken, 20% slower; life lost: all 300%; +10% dmg +5% speed | every 9s 6 blades 75% +6% per oath; Tap: all oath 900% +40% each, weak foes fall |
+| C08 | Feral | 75 x 2 x 1.00 | two slashes at two enemies | every 5th hit toughest + weakest 80%; ambush at 25% of the lane 200% (6s cd) | crit bleed; +12% dmg, +40% vs Runners | every 6th attack rush front 250%, bleed, knock back |
+| C09 | Corvid | 150 x 1.00 | crow dives at the front enemy | every 6s mark the toughest +12% taken; every 3rd hit peck the weakest | wave: all dice +10% dmg (teammates +15%); boss spawn: all +20% speed | Tap: 4 crows, all enemies +20% taken, dice +20% speed |
+| C10 | Ribbonlash | 110 x 1.00 | front 100%, the enemy behind 40% | every 3rd hit lash 4 behind 60%; crit chain 3 | kill: 3 behind take half the overkill; +10% dmg +5% speed | life lost: all 150% and a life back (once a match) |
+| R07 | Taiko | 710 x 0.85 | drum splash 35% within 6 studs | every 4th hit 12-stud blast 150%, stun 0.5s; kill: +1 beat (max 4) | splash +10% per beat; merge: row +20% speed 6s; +12% dmg | Tap (4 beats): three blasts 200% on all, stun 1.5s |
+| R08 | Bamboo | 500 x 1.00 | claw slows 10% for 1.5s | lane 50%: bite 80% + root (5s cd); every 4th hit burning blast | burning kill bursts 60% in 8 studs; wave clear: +20% dmg 40s | Tap: this die +50% 10s, all enemies burn |
+| E05 | Penance | 2800 x 1.00 | front 100%, behind 30% | 3rd hit in a row on one enemy: curse (stacks 3, stores 30%); every 4th hit drag back | every 9s boulder strip; Brute/Boss spawn: curse; +15% dmg | Tap: front 1000%, long slowing strip |
+| E06 | Scargale | 1000 x 3 x 1.00 | three blades at three enemies | crit: +20% taken, slow 20%; every 3rd attack toughest 500% | hits on weakened enemies repeat 80%; +10% dmg +15% speed | Tap: all 400%, +25% taken, own dice -15% speed 3s |
+| L03 | Lunaris | 16000 x 1.00 | splits to 2 more for 20% | every 4th attack 4 crescents 40%; crit pierces 4 for 60% | every 12s toughest +25% taken (boss half); +20% dmg +10% speed | Tap: 9 crescents 200%, marks; Evo 1: bleed all, Tap finishes the weak |
+| L04 | Dream Rail | 16000 x 1.00 | row fill (unchanged) | every 8s a train hits all 60% and pulls back; every 5th hit doze: stun 1.5s | row sync, line (unchanged) | full-row double beam (unchanged) |
+| M02 | Solstice | 20000 x 1.00 | slash pierces 2 for 15%, burns what it hits | every 3rd attack 4 front slashes 20% + burn; kill: +8% speed | every 12th attack all 120%; +15% dmg +5% speed | Tap: stun all, -8% max health, burn; Evo 1 eightfold dance + a life; Evo 2 clear sight, execute |
+
+## World 3 and World 4 movesets (2026-12-16, current roster ids)
+
+Twenty-eight dice have real movesets now, plus the rewritten E11 Soulmold and L07 Sealcube (`src/shared/Movesets`, specs `tests/luau/moveset_w3_new.spec.luau` and `tests/luau/moveset_w4_new.spec.luau`); design, numbers and deviations: [DICE_MOVESETS_W3_NEW.md](DICE_MOVESETS_W3_NEW.md) section 8 and [DICE_MOVESETS_W4_NEW.md](DICE_MOVESETS_W4_NEW.md) sections 1a and 9. Per-die rows are generated in game from the data; the Config description is the core.
+
+| World | Dice |
+|---|---|
+| 3 | C11 Hustle, C12 Telekin, C13 Paper Tag, R09 Silkflip, R10 Maleye, R11 Bassline, R12 Brolly, E08 Dissonance, E09 Snapfist (7280 x 0.40), L05 Gigabot, L06 Phantom, M03 Hellrush, S01 Abductor |
+| 4 | C16 Echo Fist, C17 Hushword, C18 Glaive, C19 Mender, C20 Poppet, R13 Hemobow, R14 Duskveil, R15 Clapswap, R16 Vowcoin, E10 Shadowpack, E11 Soulmold (new palm-touch kit), E12 Black Spark, L07 Sealcube (new sealing-cube kit), L08 Arbiter, S02 Ruinshrine |
+
+Open: R15 Clapswap scores low in the solo sim (-8 waves; the bot cannot use a board-shuffling die); C12, E10 and E11 are the highest in the sim (+5).

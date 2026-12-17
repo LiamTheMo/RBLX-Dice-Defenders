@@ -1,402 +1,334 @@
 --!strict
--- E01 Mirror (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns every number (the copied pips, the merge
--- and the damage are the server's; nothing here gates a reward). Source: _work_vfx\dice\E01\study.json + emitter_build.md.
--- Zero meshes: glass glints are Sparkle4 emitters, the mirror pane on a merge is one flat Chip emitter, rings are Shockwave /
--- RingThin / RingThick emitters or ground decals, glows are SoftGlow over a dark teal under-layer (bright-ground read).
--- Palette: pale teal #7FFFF0 (never white) -> #00FFE6 -> #008C7A. Epic: <= 5 layers and <= 6 emitters per beat, Low keeps
--- <= 2 non-flash layers, flight emitters locked_to_part. Copy beam needs ctx.from / ctx.to (the marker already passes them).
+-- E01 Umbra (Epic, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/E01_Umbra/BRIEF.md).
+-- Look only: the server owns every number. Violet shadow die; floating ornament = two diamond cards at the rear (OrnamentData E01,
+-- hover die-local (0, 3.05, 1.6)); the swap (yaw turn) and the blink are the clip, the layers below are sprites.
+-- Epic caps: <= 3 roles per beat, <= 5 layers, live <= 30 (Low 15), idle live <= 8. Colours from palette.json.
+-- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): CrimsonKnight_AstralCopy (translucent copy of a thing flickering over
+-- it: surge_echo, echo_ghost), CrimsonKnight_Shadow (smoke pack pouring along the ground: rise_smoke, extract_pour).
+-- REAL moveset (src/shared/Movesets/Epic.luau): echo (Hit proc), rise (Summon), surge (MergeA), extract (capstone Tap, pick Cell);
+-- the brief's pip 3 swap / pip 5 repeat / pip 7 copy are mapped onto them. Beat table (ability index = order below):
+-- [1] echo 350 ms (at the target), [2] rise 600 ms (on the summoned die), [3] surge 400 ms (on the die), [4] extract 600 ms
+-- (on the die; the integrator may play it again at the picked die: mirrored sigil), [5] extract_ring loop 1500 ms (over the
+-- copying die, play it for the copy duration and cancel it).
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local G = require(script.Parent.Parent.W1EpicRareFx)
+local em = B.em
+
 local E01 = {}
 
-local HI, TEAL, DEEP = "#EFFFFF", "#00FFE6", "#008C7A" -- sheet palette only
-local RAMP = { HI, TEAL, DEEP }
-local GLOWC = { TEAL, TEAL, DEEP }
-local FLATC = { TEAL, TEAL, DEEP }
+local ACC, BODY, DEEP, GLINT = "#C091F5", "#7D30D5", "#331451", "#DABBF7"
+local RAMP = { ACC, BODY, DEEP }
+local HOT = { GLINT, ACC, BODY }
+local DARK = { BODY, DEEP, DEEP }
+local CARD = { 0, 2.2, 1.6 } -- die-top anchor (charm removed, O-030), die-local
+
+-- Impact: star flash, mirror-shard chips and a dark violet wipe sheet along the target. k grows with the enemy.
+local function hit(sfx: string, k: number, chips: number)
+	return H.hit("e01", sfx, k, chips, {
+		flash = "Star4",
+		chip = "E02_MirrorDiamond2",
+		hot = HOT,
+		ramp = RAMP,
+		third = function(s, kk)
+			return em(
+				"hit_wipe" .. s,
+				"TRAIL",
+				"StreakClean",
+				"low",
+				0,
+				300,
+				3.2 * kk,
+				DARK,
+				"linearOut",
+				"linearOut",
+				{
+					rate = 14,
+					lifetime = 0.25,
+					speed = 14,
+					spread = 2,
+					squash = -0.8,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
+					neon = false,
+				}
+			)
+		end,
+	})
+end
 
 E01.schema = 2
 E01.id = "E01"
 E01.name = "Umbra"
-E01.palette = { hot = HI, mid = TEAL, cool = DEEP }
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- Flat decal on the ground (merge / summon shockwave).
-local function dc(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string }
-): { [string]: any }
-	return {
-		id = id,
-		role = "RING",
-		kind = "decal",
-		tier = tier,
-		texture = "FxTex_Shockwave",
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "outCubic", alpha = "linearOut" },
-		colors = colors,
-		size_studs = { size, 1, size },
-		count = 0,
-		anchor = "ground",
-	}
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
--- Soft bloom, starts small so it grows (alpha never starts at 0).
-local function glow(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.4 * s,
-		alpha_keys = SOFT(0.4, 0.6, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, GLOWC, "outCubic", "linearOut", t)
-end
-
--- Flash: SoftGlow tinted to the die colour, alpha capped near 0.7 (no white blob).
-local function flash(id: string, at: number, dur: number, s: number, tex: string?)
-	return em(id, "FLASH", tex or "SoftGlow", "low", at, dur, s, { HI, TEAL }, "easeOut", "decay", {
-		count = 1,
-		lifetime = 0.1,
-		size_start = 0.6 * s,
-		att_offset = { 0, 1, 0 }, -- fix13c: same centre as the ring
-		alpha_keys = SOFT(0.0, 0.4, 1),
-	})
-end
-
--- Camera-facing ring that lies around the die / enemy (lifted off the floor plate).
-local function ring(id: string, tex: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.4 * s,
-		att_offset = { 0, 1, 0 },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	local sc = t.sizeC or "outCubic"
-	t.sizeC = nil
-	return em(id, "RING", tex, tier, at, dur, s, RAMP, sc, "linearOut", t)
-end
-
--- Glass glints: round HardGlow dots (the sheet forbids star sparks and shards anywhere).
-local function glints(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		lifetime = 0.4,
-		size_start = 0.25 * s,
-		squash = 0,
-		alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "HardGlow", tier, at, dur, 0.5 * s, RAMP, "outCubic", "linearOut", t)
-end
-
--- Hit beat. p = { dur, flash, ring, ringMs, faint, faintMs, shards }; normal has flecks, heavy / boss a second RingThick.
--- Sizes are peaks in studs: boss > heavy > normal clearly. Rings end well inside the frame (<= 50%).
-local function hit(sfx: string, p: { number }, ring2: number): { [string]: any }
-	local layers = {
-		flash("hit_flash" .. sfx, 0, 150, p[2] * 3.4), -- fix13c: round bright flash (the held opaque diamond read as a bare gem)
-		dc("hit_ring" .. sfx, "low", 80, p[4] + 120, p[3] * 2.2, { TEAL, TEAL, DEEP }), -- fix13d: ground decal (the camera-facing emitter ring never showed)
-		glow("hit_faint" .. sfx, "full", 200, p[6], p[5], { alpha_keys = SOFT(0.7, 0.8, 1) }),
-	}
-	table.insert(
-		layers,
-		glints(
-			"hit_flecks" .. sfx,
-			"full",
-			0,
-			300,
-			0.7,
-			{ count = 4, lifetime = 0.5, speed_range = { 2, 5 }, spread = 180, drag = 4, att_offset = { 0, 1, 0 } }
-		)
-	)
-	if ring2 ~= 0 then
-		table.insert(
-			layers,
-			ring("hit_ring2" .. sfx, "Shockwave", "full", 180, p[4] + 40, ring2, { att_offset = { 0, 1.2, 0 } })
-		)
-	end
-	if sfx == "_boss" then -- boss: a 60 ms pale flare (sheet: camera flare)
-		table.insert(layers, flash("hit_flare_boss", 0, 60, 1.5))
-	end
-	return { dur_ms = p[1], layers = layers }
-end
-
+E01.palette = { hot = GLINT, mid = ACC, cool = DEEP }
+E01.moveBeats = { echo = { 1 }, rise = { 2 }, surge = { 3 }, extract = { 4, 5 } }
 E01.beats = {
-	-- Idle: soft rim glow over the die, a slow glass glint, a few teal motes (point light dropped).
+	-- Grand idle (O-031, Epic cap 12 live, 11 here): a ring of six shadow diamonds orbits above the die (turning plate), a counter-turning
+	-- diamond sigil under it, dark smoke peels off the front edge, shadow cards drift up and the top pips pulse (kit RNG-Aura-01 ring +
+	-- SasukeCurseAura smoke, recoloured violet).
 	idle = {
-		dur_ms = 4000,
+		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("rim_glow", "GLOW", "SoftGlow", "low", 0, 4000, 2.6, GLOWC, "easeInOut", "pulse", {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.6,
-				alpha_keys = SOFT(0.75, 0.55, 0.75),
-			}),
-			glints("glint_sweep", "low", 0, 4000, 1.4, {
+			G.plate("idle_orbit", "OrbitDiamonds", "low", 0, 2000, 6.2, { GLINT, ACC, BODY }, 55, {
 				rate = 1,
-				lifetime = 1.2,
-				att_offset = { 0.8, 1.1, 0.8 },
+				count = 0,
+				att_offset = { 0, 1.4, 0 },
+				alpha_keys = { { 0, 1 }, { 0.25, 0.25 }, { 0.75, 0.25 }, { 1, 1 } },
+				hold = true,
 			}),
-			em("motes", "SPARKS", "HardGlow", "full", 0, 4000, 0.3, RAMP, "linearOut", "linearOut", {
+			G.plate("idle_seal", "DiamondSigil", "full", 0, 2000, 5.4, { ACC, BODY, DEEP }, -25, {
+				rate = 1,
+				count = 0,
+				att_offset = { 0, -1.9, 0 },
+				hold = true,
+			}),
+			em("idle_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 0, 2000, 1.4, DARK, "easeOut", "linearOut", {
+				rate = 2,
+				lifetime = 2,
+				speed = 0.4,
+				spread = 30,
+				size_start = 0.8,
+				emit_dir = "Top",
+				att_offset = { 0, 1.9, -1.9 },
+				alpha_keys = { { 0, 0.8 }, { 0.4, 0.6 }, { 1, 1 } },
+				neon = false,
+				hold = true,
+			}),
+			em("idle_cards", "SPARKS", "UmbraCard", "full", 0, 2000, 0.8, HOT, "linearOut", "linearOut", {
 				rate = 1.5,
 				lifetime = 2,
-				speed = { 0.4, 1 },
-				spread = 30,
+				speed = 0.7,
+				spread = 25,
 				emit_dir = "Top",
+				att_offset = { 0, 1.2, 0 },
+				rot = { -20, 20 },
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_pips", "SPARKS", "SoftGlow", "full", 0, 2000, 2.4, RAMP, "easeOut", "snap", {
+				rate = 0.5,
+				lifetime = 2,
+				size_start = 1.2,
+				att_offset = { 0, 2.0, 0 },
+				alpha_keys = { { 0, 1 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
+				hold = true,
+			}),
+		},
+	},
+	-- Windup 0.1 s: a violet card flashes and a ghost copy slips forward of it.
+	fire = {
+		dur_ms = 250,
+		layers = {
+			G.flash("fire_card", "UmbraCard", "low", 0, 1.8, HOT, { lifetime = 0.14, att_offset = CARD }),
+			G.glow("fire_bloom", "SoftGlow", "low", 0, 160, 2.0, RAMP, { att_offset = CARD }),
+			G.burst("fire_ghost", "E02_MirrorDiamond2", "full", 0, 0.25, 2, 3, 0.5, HOT, { emit_dir = "Front", spread = 25, att_offset = CARD }),
+		},
+	},
+	-- Diamond shadow bolt with a shadow-wipe tail and trailing ghost cards; every layer rides the bolt, aimed Front with the
+	-- trail offset behind the head (memory vfx-trail-orientation-rule).
+	flight = {
+		dur_ms = 400,
+		layers = {
+			em("fl_head", "CORE", "E02_MirrorDiamond2", "low", 0, 400, 1.2, { GLINT, ACC, BODY }, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.25,
+				speed = 1.5,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				locked_to_part = true,
+				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-		},
-	},
-	-- Fire (100): teal motes close in on the die, then a small flash and halo at the launch.
-	fire = {
-		dur_ms = 100,
-		layers = {
-			em("gather", "SPARKS", "HardGlow", "full", 0, 100, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.1,
-				speed = 6,
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-			}),
-			flash("fire_flash", 30, 70, 1.8),
-			glow("halo", "low", 30, 70, 2.6, { lifetime = 0.1 }),
-		},
-	},
-	-- Flight (100 -> 500): bright orb head, soft halo, tapered streak and trail, all riding the projectile.
-	flight = {
-		dur_ms = 500,
-		layers = {
-			em(
-				"orb",
-				"CORE",
-				"E02_MirrorDiamond2",
-				"low",
-				0,
-				500,
-				0.9, -- fix13e: gem reads as the orb core inside the cyan halo
-				{ "#E8FFFF", TEAL, TEAL },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 12,
-					lifetime = 0.24,
-					locked_to_part = true,
-					squash = 0,
-					alpha_keys = { { 0, 0.15 }, { 0.7, 0.3 }, { 1, 1 } },
-					neon = false,
-				}
-			),
-			em("glow", "SPARKS", "SoftGlow", "full", 0, 500, 3.0, GLOWC, "linearOut", "linear", {
-				neon = true, -- fix13c: orb halo behind the gem
+			em("fl_tail", "TRAIL", "StreakClean", "low", 0, 400, 2.6, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 8,
-				lifetime = 0.44,
-				size_start = 3.0,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.35 }, { 0.6, 0.5 }, { 1, 1 } }, -- fix13e: halo now shows -- fix13b: bolder cyan halo -- fix12: stronger cyan halo behind the gem
-			}),
-			-- Core of the tail: hot thin Back-only line right behind the orb (id kept for the study id list).
-			em("streak", "SPARKS", "HardGlow", "full", 0, 500, 0.45, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.5,
-				speed = { 0.5, 1.5 },
-				spread = 2,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				emit_dir = "Back",
-				aim = true,
-				locked_to_part = false,
-			}),
-			-- One continuous comet tail: Back-only, unlocked, dense and short-lived so it touches the orb (no forward lobe).
-			em("trail", "SPARKS", "CometTail", "low", 0, 500, 1.8, { TEAL, TEAL, DEEP }, "linearOut", "linearOut", {
-				count = 1,
-				rate = 40,
-				lifetime = 0.75,
-				att_offset = { 0, 0, 2.34 }, -- one-sided tail texture: head end sits on the orb
-				speed = { 0.1, 0.5 },
-				spread = 1,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				aim = true,
+				rate = 20,
+				lifetime = 0.35,
+				speed = 0.4,
+				size_start = 1.6,
+				squash = -0.7,
 				emit_dir = "Front",
-				locked_to_part = false,
-				alpha_keys = { { 0, 0.3 }, { 1, 0.8 } },
-			}),
-			glints("flight_glints", "full", 0, 500, 0.8, {
-				count = 1,
-				rate = 4,
-				lifetime = 1.0,
-				speed = { 0, 0.3 },
-				spread = 30,
-				emit_dir = "Back",
-				squash = -0.95,
 				orient = "VelocityParallel",
-				aim = true,
+				att_offset = { 0, 0, 3.3 },
 				locked_to_part = true,
+				aim = true,
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
 			}),
-		},
-	},
-	-- Hit: three soft stages (flash 0, ring +100, faint glow +300) plus glass flecks / shards. Highlight and light dropped.
-	hit = {
-		normal = hit("", { 600, 1.6, 2.8, 200, 3.0, 300 }, 2.8), -- fix13f: lifted hit-point ring
-		heavy = hit("_heavy", { 600, 2.4, 3.9, 200, 3.3, 300 }, 3.3),
-		boss = hit("_boss", { 700, 3.2, 4.8, 200, 4.5, 400 }, 4.5),
-	},
-	-- Ability 1 = the server CopiedCell copy: shell on the die, rim ring, link beam source -> die, rising glints.
-	ability = {
-		{
-			name = "copy",
-			dur_ms = 800,
-			layers = {
-				glow("shell", "low", 40, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-				ring("rim", "RingThin", "full", 80, 350, 5.4, {
-					att_offset = { 0, 0.9, 0 },
-					size_start = 5.4,
-					size_keys = { { 0, 5.4 }, { 1, 3.6 } }, -- sheet: the rim ring CLOSES IN 5.4 -> 3.6
-					sizeC = "easeIn",
-				}),
-				{
-					id = "beam",
-					role = "TRAIL",
-					kind = "beam",
-					tier = "low",
-					start_ms = 0,
-					dur_ms = 300,
-					curves = { size = "linearOut", alpha = "snap" },
-					colors = { TEAL },
-					size_studs = { 0.4, 0.05, 0.05 }, -- glow beam 0.4 -> 0.05
-					count = 0,
-				},
-				{
-					id = "beam_core",
-					role = "TRAIL",
-					kind = "beam",
-					tier = "full",
-					start_ms = 0,
-					dur_ms = 300,
-					curves = { size = "linearOut", alpha = "snap" },
-					colors = { HI },
-					size_studs = { 0.14, 0.02, 0.02 }, -- white-ish core beam 0.14 -> 0.02
-					count = 0,
-				},
-				glints("copy_motes", "full", 150, 650, 0.9, {
-					count = 3,
-					lifetime = 0.8,
-					speed = { 1, 3 },
-					spread = 40,
-					accel = { 0, 1.5, 0 },
-				}),
-			},
-		},
-	},
-	-- Merge (650): glow shell, the flat mirror pane on the top face, flare, ground shockwave, source -> die link beam.
-	merge = {
-		dur_ms = 650,
-		layers = {
-			glow("merge_shell", "full", 0, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-			em(
-				"diamond",
-				"CORE",
-				"E02_MirrorDiamond2",
-				"low",
-				0,
-				300,
-				1.8,
-				{ "#FFFFFF", "#FFFFFF", "#FFFFFF" },
-				"backOut",
-				"linearOut",
-				{
-					flat = true,
-					count = 1,
-					lifetime = 0.3,
-					size_start = 0.6,
-					rot = { 0, 0 }, -- gpt4: sprite is already a diamond, point up
-					squash = 0,
-					att_offset = { 0, 1.3, 0 },
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
-				}
-			),
-			flash("merge_flare", 0, 120, 1.6),
-			dc("ground_shockwave", "low", 0, 350, 8, FLATC),
-			{
-				id = "merge_beam", -- source die -> merged die (needs ctx.from / ctx.to; skipped without them)
-				role = "TRAIL",
-				kind = "beam",
-				tier = "full",
-				start_ms = 0,
-				dur_ms = 300,
-				curves = { size = "linearOut", alpha = "snap" },
-				colors = { TEAL },
-				size_studs = { 0.4, 0.05, 0.05 },
-				count = 0,
-			},
-		},
-	},
-	-- Summon (450): glow shell, rim ring, ground shockwave, flare, rising glints (die scale is the board's).
-	summon = {
-		dur_ms = 450,
-		layers = {
-			glow("sm_shell", "low", 0, 450, 4.6, { alpha_keys = SOFT(0.5, 0.55, 1), size_start = 2 }),
-			ring("sm_rim", "RingThin", "full", 60, 340, 3.2, { att_offset = { 0, 0.9, 0 } }),
-			dc("ground", "low", 0, 250, 6, FLATC),
-			flash("sm_flare", 0, 100, 2.2),
-			glints("sm_glints", "full", 50, 350, 0.8, {
-				count = 3,
+			em("fl_ghosts", "SPARKS", "UmbraCard", "full", 0, 400, 0.9, DARK, "outExpo", "linearOut", {
+				rate = 10,
 				lifetime = 0.4,
-				speed = { 2, 5 },
-				spread = 50,
-				emit_dir = "Top",
+				speed = 1,
+				spread = 20,
+				emit_dir = "Back",
+				att_offset = { 0, 0, 0.6 },
+				locked_to_part = true,
+				alpha_keys = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
+				neon = false,
 			}),
 		},
 	},
+	hit = {
+		normal = hit("", 1, 5),
+		heavy = hit("_heavy", 1.25, 7),
+		boss = hit("_boss", 1.7, 9),
+	},
+	ability = {
+		{ -- [1] echo (the repeated hit, FLASH + TRAIL + SPARKS, 0.35 s; kit Astral Copy): two shadow-card ghosts flicker over the target one after the other, a wipe sheet, shards
+			name = "echo",
+			dur_ms = 350,
+			layers = {
+				G.flash("echo_ghost", "UmbraCard", "low", 0, 3.2, HOT, {
+					lifetime = 0.25,
+					size_start = 1.8,
+					alpha_keys = { { 0, 0.8 }, { 0.2, 0.3 }, { 0.4, 0.7 }, { 0.6, 0.3 }, { 1, 1 } },
+				}),
+				G.flash("echo_ghost2", "UmbraCard", "full", 110, 3.8, { ACC, BODY, DEEP }, {
+					lifetime = 0.25,
+					size_start = 2.2,
+					alpha_keys = { { 0, 0.9 }, { 0.3, 0.4 }, { 0.6, 0.8 }, { 1, 1 } },
+				}),
+				em("echo_wipe", "TRAIL", "StreakClean", "low", 0, 300, 2.6, DARK, "linearOut", "linearOut", {
+					rate = 16,
+					lifetime = 0.25,
+					speed = 12,
+					spread = 2,
+					squash = -0.8,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
+					neon = false,
+				}),
+				G.burst("echo_chips", "E02_MirrorDiamond2", "full", 0, 0.3, 5, 14, 0.4, RAMP, { neon = false }),
+			},
+		},
+		{ -- [2] rise (the shadow summoned, SMOKE-DUST + RING + SPARKS, 0.6 s; kit shadow pack + Summoning Free): smoke pours up over a turning sigil, an orbit of diamonds widens, two shadow cards peel off
+			name = "rise",
+			dur_ms = 600,
+			layers = {
+				em("rise_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 0, 500, 1.8, DARK, "outCubic", "linearOut", {
+					rate = 24,
+					lifetime = 0.5,
+					speed = 5,
+					spread = 30,
+					size_start = 0.9,
+					emit_dir = "Top",
+					att_offset = { 0, 1.0, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = false,
+				}),
+				G.plate("rise_sigil", "DiamondSigil", "low", 0, 600, 4.2, { HOT[1], ACC, ACC }, 60, { anchor = "ground" }),
+				G.ring("rise_orbit", "OrbitDiamonds", "full", 60, 540, 7, HOT, { rot_speed = { 120, 120 }, att_offset = { 0, 0.4, 0 } }),
+				em("rise_cards", "SPARKS", "UmbraCard", "full", 0, 600, 1.0, HOT, "linearOut", "linearOut", {
+					count = 2,
+					lifetime = 0.55,
+					speed = 3.5,
+					spread = 35,
+					emit_dir = "Top",
+					neon = true,
+				}),
+			},
+		},
+		{ -- [3] surge (the merge surge, FLASH + SPARKS + RING, 0.4 s; kit Astral Copy ring + Gravity inward pull): motes are pulled into the die, then an echo outline flares and a ring pulses
+			name = "surge",
+			dur_ms = 400,
+			layers = {
+				G.burst("surge_in", "Sparkle4", "low", 0, 0.25, 10, 5, 0.45, HOT, {
+					shape = "Sphere",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					drag = 0,
+				}),
+				G.flash("surge_echo", "DiamondSigil", "low", 180, 4.4, HOT, {
+					lifetime = 0.22,
+					size_start = 3.4,
+					alpha_keys = { { 0, 0.8 }, { 0.2, 0.3 }, { 0.4, 0.7 }, { 0.6, 0.3 }, { 1, 1 } },
+				}),
+				G.ring("surge_ring", "RingThin", "full", 180, 220, 5, RAMP, { att_offset = { 0, 1.9, 0 } }),
+			},
+		},
+		{ -- [4] extract 7a (Tap spectacle, SMOKE-DUST + TRAIL + RING, 0.6 s; kit shadow pack pour + Summoning Free + RNG-Aura ring): a violet smoke wave pours along the lane floor over a turning sigil, an orbit of diamonds expands, shadow cards fire ahead
+			name = "extract",
+			dur_ms = 600,
+			layers = {
+				em("ex_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 0, 500, 1.8, DARK, "outCubic", "linearOut", {
+					rate = 22,
+					lifetime = 0.5,
+					speed = 12,
+					spread = 15,
+					size_start = 1.0,
+					emit_dir = "Front",
+					att_offset = { 0, -1.5, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = false,
+				}),
+				em("ex_wipe", "TRAIL", "StreakClean", "full", 0, 450, 2.4, RAMP, "linearOut", "linearOut", {
+					rate = 16,
+					lifetime = 0.3,
+					speed = 28,
+					spread = 2,
+					squash = -0.8,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					att_offset = { 0, -1.5, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("ex_cards", "TRAIL", "UmbraCard", "full", 100, 400, 1.2, HOT, "linearOut", "linearOut", {
+					rate = 12,
+					lifetime = 0.3,
+					speed = 22,
+					spread = 10,
+					emit_dir = "Front",
+					att_offset = { 0, -0.5, 0 },
+					neon = true,
+				}),
+				G.plate("ex_sigil", "DiamondSigil", "low", 0, 600, 4.6, { HOT[1], ACC, BODY }, 80, { anchor = "ground" }),
+				G.ring("ex_orbit", "OrbitDiamonds", "full", 0, 600, 8, RAMP, { rot_speed = { -160, -160 }, att_offset = { 0, -1.5, 0 } }),
+			},
+		},
+		{ -- [5] extract 7b loop (RING + SPARKS, 1.5 s per cycle): a diamond ring over the copying die shrinks as the copy runs down, a small orbit turns inside it; the caller cancels it with the status
+			name = "extract_ring",
+			dur_ms = 1500,
+			loop = true,
+			layers = {
+				em("exr_ring", "RING", "DiamondSigil", "low", 0, 1500, 1.6, RAMP, "linearOut", "linearOut", {
+					rate = 0.7,
+					lifetime = 1.5,
+					size_start = 3.4,
+					att_offset = { 0, 2.6, 0 },
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					alpha_keys = { { 0, 1 }, { 0.2, 0.4 }, { 0.8, 0.5 }, { 1, 1 } },
+					neon = true,
+					hold = true,
+				}),
+				G.plate("exr_orbit", "OrbitDiamonds", "full", 0, 1500, 3.2, HOT, 140, {
+					rate = 0.7,
+					count = 0,
+					att_offset = { 0, 2.6, 0 },
+					hold = true,
+				}),
+				em("exr_motes", "SPARKS", "Sparkle4", "full", 0, 1500, 0.35, HOT, "linearOut", "linearOut", {
+					rate = 3,
+					lifetime = 1,
+					speed = 0.8,
+					spread = 60,
+					emit_dir = "Top",
+					att_offset = { 0, 2.4, 0 },
+					neon = true,
+					hold = true,
+				}),
+			},
+		},
+	},
+	merge = G.merge("e01", "E", { ramp = RAMP, glint = GLINT, ring = "DiamondSigil", mote = "UmbraCard" }),
+	summon = G.summon("e01", "E", { ramp = RAMP, ring = "DiamondSigil", mote = "UmbraCard" }),
 }
 
 return E01

@@ -1,6 +1,6 @@
 -- Duel bot (docs/DICE_RATING.md section 9 item 2). Pure and rng-seeded: no Roblox services, no clock of its own.
 -- Bot.Make builds the identity and deck; Bot.New/Bot.Step play a seat through the normal Match intents
--- (TrySummon / TryMerge / TryPowerUp) at a human-like pace set by Config/Bots.
+-- (TrySummon / TryMerge) at a human-like pace set by Config/Bots.
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Bots = require(script.Parent.Parent.Config.Bots)
 local Dice = require(script.Parent.Parent.Config.Dice)
@@ -98,37 +98,6 @@ local function findPair(board, high: boolean): (number?, number?)
 	return bestFrom, bestTo
 end
 
--- The deck type with the most dice on the board (lowest tier on ties) that can still be powered up.
-local function powerUpTarget(seat): string?
-	local count = {}
-	for _, die in seat.board do
-		if die then
-			count[die.type] = (count[die.type] or 0) + 1
-		end
-	end
-	local best, bestCount, bestTier
-	for _, id in seat.deck do
-		local tier = seat.tiers[id]
-		if tier and Formulas.PowerUpCost(tier) ~= nil then
-			local n = count[id] or 0
-			if best == nil or n > bestCount or (n == bestCount and tier < bestTier) then
-				best, bestCount, bestTier = id, n, tier
-			end
-		end
-	end
-	return best
-end
-
-local function diceOnBoard(board): number
-	local n = 0
-	for _, die in board do
-		if die then
-			n += 1
-		end
-	end
-	return n
-end
-
 -- Performed intents so far this rolling second (the human tap-rate cap).
 local function underCap(bot, now: number): boolean
 	local keep = {}
@@ -142,7 +111,7 @@ local function underCap(bot, now: number): boolean
 end
 
 -- Lets the bot act for `seatIndex` at time `now`. At most one intent per reaction delay. Returns the intents it
--- performed this call: { { Kind = "Summon" } | { Kind = "Merge", From, To } | { Kind = "PowerUp", TypeId } }.
+-- performed this call: { { Kind = "Summon" } | { Kind = "Merge", From, To } }.
 -- `match` can be swapped for a stub in tests.
 function Bot.Step(bot, state, seatIndex: number, now: number, match: any?)
 	local performed = {}
@@ -200,18 +169,6 @@ function Bot.Step(bot, state, seatIndex: number, now: number, match: any?)
 	if canSummon then
 		if M.TrySummon(state, seatIndex) then
 			record({ Kind = "Summon" })
-			return performed
-		end
-	end
-	-- Nothing else to do: spend spare MP on a Power Up once the board is busy enough.
-	if
-		s.PowerUpEagerness > 0
-		and diceOnBoard(seat.board) >= s.PowerUpMinDice
-		and rng:NextNumber() < s.PowerUpEagerness
-	then
-		local typeId = powerUpTarget(seat)
-		if typeId and M.TryPowerUp(state, typeId, seatIndex) then
-			record({ Kind = "PowerUp", TypeId = typeId })
 			return performed
 		end
 	end

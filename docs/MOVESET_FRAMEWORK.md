@@ -18,8 +18,8 @@ How the engine works, in short:
 - Damage goes through `Formulas.HitDamage` (base x perks x Power Up x class x trait), then `Abilities.Amount` (board multipliers), `damage()`, then hooks `OnHit` and `OnAttack`. `NewDice/init.luau` defines the hook set: `Copy, Amount, OnHit, OnAttack, Timers, Tick, Speed, Discount, Merge, Kill`. Rule groups are added by listing a module in `GROUPS`.
 - Guardrails: slow cap 60% (boss 50%), bosses never freeze or rewind, a proc never triggers a proc, one rewind cap per enemy, aura cap.
 - Modes: Solo (1 lane), Co-op (two seats, two boards, two lanes joined past `Layout.CoopJunction`, shared lives, kills pay both), Duel (two seats, own lane, own lives, level-1 dice, no traits, no crit bonus). `seatsOf(state)` and `Match.Seat(state, i)` already let a rule touch the other seat.
-- Player input today: `Summon`, `Merge`, `PowerUp`, `WeaponSwing` (plus menu remotes). The client board only selects and drags dice (`BoardView`). **There is no per-die input.**
-- The simulator runs the real `Match` with a fixed bot (`TrySummon`, `TryMerge`, `TryPowerUp` only, `search.spec.luau`; Duel bots in `Rules/Bot.luau`). Anything inside `Match` and `Rules/` is simulable for free; input that the bot does not issue (taps) needs a bot policy.
+- Player input today: `Summon`, `Merge`, `Cast`, `WeaponSwing` (plus menu remotes). The client board only selects and drags dice (`BoardView`). **There is no per-die input.**
+- The simulator runs the real `Match` with a fixed bot (`TrySummon`, `TryMerge` only; Power Up was removed, `search.spec.luau`; Duel bots in `Rules/Bot.luau`). Anything inside `Match` and `Rules/` is simulable for free; input that the bot does not issue (taps) needs a bot policy.
 
 ### 1.1 Existing versus needed (capability table)
 
@@ -1006,3 +1006,41 @@ Built headless and in specs (`tests/luau/moveset3.spec.luau`, `piptext.spec.luau
 
 **Markers added** (section 12): `Cl` cells, `Sw`, `Zn` (+ `zoneEnd`), `Mo`.
 
+## 14. World 1 movesets R03 / E02 / E03 / L01 / L02 / M01 / S03 (2026-12-16): engine additions
+
+Data in `Shared/Movesets/{Rare,Epic,Legendary,Mythic,Secret}.luau`, design and balance in [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md), spec `tests/luau/moveset_w1_new.spec.luau` (headless only, nothing run in Studio). Five small additions, none changes an existing die (every default is the old behaviour):
+
+| Addition | Where | Use |
+|---|---|---|
+| `Weak.bossMul` (default 1) | `FX.Weak` | the Weak amount on a Boss is multiplied by it (Dread: +15%, boss +7.5%) |
+| `when = { Weakened = true }` | `More.Cond` | the trigger's target has a running Weak (Dread contagion) |
+| `when = { Held = true }` | `More.Cond` | the trigger's target is frozen / stunned / held (Effigy tribute) |
+| `to = "crosser"` | `recipients` | an effect on the enemy that crossed a `Lane` move's `at` (a Lane move has no `target`; the default recipient is nil there, which is why `E07.rescue`'s default-target Pull does nothing, see the design note) |
+| `weakened = true` on an effect | `recipients` | keeps only the enemies that currently carry a Weak (`to = "all"` + `weakened`: Dread terror, Dread raise at Evo) |
+
+Engine facts verified while writing them: `Pierce` and every `Dmg` shape fill `victims`, but a move only sees the victims of its OWN effects (a separate row's `to = "victims"` is empty); `Dmg shape = "Behind"` is `Pierce` that the capstone scale reaches (`Pierce.mul` is not a tagged number, `count` is); the capstone scale applies only to rows below pip 7 (signature rows carry their final numbers); `scale.cd` is read by Tap casts of rows below pip 7 only, so it never shortens a `Cd` period; `Emp who = "Mate"` is the OWN board in Solo (no-op in a Duel); a `Hit` row runs after the die's own slow is applied.
+
+## 15. World 1 leftovers R04 / S04 and World 2 dice (2026-12-16): engine facts
+
+Data in `Shared/Movesets/{Common,Rare,Epic,Legendary,Mythic,Secret}.luau`, design and deviations in [DICE_MOVESETS_W1_EXTRA.md](DICE_MOVESETS_W1_EXTRA.md) and [DICE_MOVESETS_W2_NEW.md](DICE_MOVESETS_W2_NEW.md), specs `tests/luau/moveset_w1_extra.spec.luau` and `tests/luau/moveset_w2_new.spec.luau` (headless only, nothing run in Studio). **No new primitive.** One engine fix:
+
+| Fix | Where | Effect |
+|---|---|---|
+| default recipient is `ctx.target or ctx.enemy` | `recipients` in `Rules/Moveset` | a `Lane` move has no `target` but has `enemy` (the crosser), so an effect with no `to` now acts on the crosser. Only `E07.rescue` (Pull) used that path; it never landed before. Event moves (`Spawn`, `Leak`, `KillA`, ...) set both fields to the same enemy, so nothing else moves. |
+
+Engine facts verified while writing them (add to those of section 14): `KillA` + `when = { Burning = true }` reads the DEAD target and works (the burn dot is not cleared on death); `Pierce` fills `victims` but never contains the shot's own target (a move that burns "everything it hits" needs one `Burn` on the target and one `to = "victims"`); a hit's `ctx.amount` already carries the die's passive damage (so a move's `mul` of it is of the boosted hit at pip 5+, while Tap `ref` rows use the plain base); `cascade` with only two entries is valid (a third entry of 0 would still chip 1 hp); capstone `scale.count` on a `count = 1` row doubles it (1.5 rounds to 2), so a design that wants three heads must not scale `count`; `scale.cd` is inert for `Cd` and `Atk` periods; `Atk` / `Nth` `every` counts attacks / shots (a multi-shot die counts every shot for `Nth`); `Lane` moves keep a crosser pending while their `cooldown` runs (it fires when the cooldown ends); Auto Ultimate casts before the dice shoot in a `Match.Step` (a spec that needs a die's own killing blow turns it off); an auto cast of a `need` Tap is tried every tick and ignored while `NotReady`; `Curse` pays its stored share at the end through `Match.Step`; `Emp` is strongest-wins per die (a Tap `Emp` replaces a weaker running one and does not restore it).
+
+## 16. World 3 and World 4 dice, E11 / L07 rewrites (2026-12-16): engine changes
+
+Data and specs: [DICE_MOVESETS_W3_NEW.md](DICE_MOVESETS_W3_NEW.md) section 8, [DICE_MOVESETS_W4_NEW.md](DICE_MOVESETS_W4_NEW.md) sections 1a and 9, `tests/luau/moveset_w3_new.spec.luau`, `tests/luau/moveset_w4_new.spec.luau`. Headless only.
+
+| Change | Where | Effect |
+|---|---|---|
+| `Haste who = "Self"` optional `slot = "<name>"` | `FX.Haste`, `Moveset.Speed` | a named slot keeps its own stacks and timer; `Speed` sums the default slot and every named slot. Without `slot` nothing changes (one shared slot per die, last write wins). Used by C11, E12, L06, M03 |
+| MP payment that can fail (W4-N1) | `FX.MP`, `run`, `Moveset.Cast` | a negative `MP cost` that cannot be paid sets `ctx.aborted`: the rest of the move and its marker are skipped and `Cast` returns `false, "NotReady"` with no cooldown spent. A gain never aborts. R16 |
+| `FX.MP` rounds to whole MP | `FX.MP` | `Economy.TryChange` rejects non-integers, so a 0.15-summon gain was silently dropped (S01 `tithe`) |
+| `Curse` keeps the larger `store` | `FX.Curse` | a second curse on a cursed enemy raises `store` (was ignored). R10 `grudge` / `omen`, C20 |
+| `Emp who = "Trig"` for a Tap pick | `More.Dice` | with no trigger cell it uses the picked cells (R15 `encore`) |
+| `Swap` updates `ctx.cell` | `FX.Swap` | later effects of the move (neighbours, row) read the die's NEW cell |
+
+Engine facts verified: a `Cd` move has no shot target (`Dmg Zone` / `Behind` / `Chain` do nothing; use `Zone`, `All`, `Strong`, `Rand`, `Front`, `to = ...`); a `Wave` effect cannot reach enemies (none have spawned); a Tap with `pick = "Enemy"` has no `ctx.target`, so a blast is a `Zone at = "Pick"`; `Dmg` with `count > 1` on `Front` / `Strong` hits the same enemy each time; signature (capstone) rows are never scaled; `Reset` re-arms `Cd` moves only; `Pierce` never contains the target.

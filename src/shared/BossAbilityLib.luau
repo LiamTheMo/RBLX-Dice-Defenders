@@ -8,7 +8,8 @@
 --   Ops             effect primitives run IN ORDER at the cast (Rules/BossPrims.Ops + the legacy ops in Match): { Op = "Silence", ... }
 --   Object          optional breakable object (docs 3.2): Kind, Mode ("Cancel" = spawns at the windup, breaking it before the cast
 --                   cancels the whole ability; "Persist" = spawns at the cast, the Ops' seal lasts until it is broken or expires),
---                   Anchor (Route / Cell / Socket), Hits (equipped-weapon hits), Seconds (Persist life), OnBreak / OnExpire (op lists)
+--                   Anchor (Route / Cell / Socket), Hits (equipped-weapon hits), Seconds (Persist life), OnBreak / OnExpire (op lists),
+--                   KeepAfterBossDeath (optional bool; default = Persist and not boss-only: see A() and docs/BOSS_ABILITY_AUTHORING.md)
 --   Fx              client BossFx hook set: a legacy boss key (the hand-made VFX) or "Generic" (placeholder ring + Marks)
 --   Marks           VFX beat keys ("B.<id>.<beat>"): Windup, Cast, Cancel; objects add Object (spawn), Break, Expire
 --   Color           placeholder VFX colour; Hits = what it touches (doc only): Lane (enemies), Board (dice), Boss (self)
@@ -66,6 +67,17 @@ local function A(id: string, theme: string, name: string, def: any)
 		marks.Object, marks.Break, marks.Expire = `B.{id}.object`, `B.{id}.break`, `B.{id}.expire`
 		if def.Object.Mode == "Cancel" then
 			marks.Cancel = `B.{id}.cancel`
+		end
+		-- KeepAfterBossDeath: the object stands on after its boss dies. Default: Persist objects whose ability is not boss-only
+		-- (a Regen, or a Ward on the boss itself); a Cancel object never stays (its cast never comes).
+		if def.Object.KeepAfterBossDeath == nil then
+			local bossOnly = false
+			for _, op in def.Ops or {} do
+				if op.Op == "Regen" or (op.Op == "Ward" and op.Self) then
+					bossOnly = true
+				end
+			end
+			def.Object.KeepAfterBossDeath = def.Object.Mode == "Persist" and not bossOnly
 		end
 	end
 	def.Marks = marks
@@ -234,6 +246,7 @@ A("ParryStance", "Crimson", "Parry Stance", {
 		Anchor = "Socket",
 		Hits = 4,
 		Seconds = 6,
+		KeepAfterBossDeath = false, -- the sword is the boss's own guard (quarter damage + reflect)
 		OnBreak = { { Op = "Stun", Seconds = 2 }, { Op = "Sp", Amount = 15 } },
 	},
 })
@@ -295,6 +308,7 @@ A("Chrysalis", "Hive", "Chrysalis", {
 		Anchor = "Route",
 		Hits = 6,
 		Seconds = 10,
+		KeepAfterBossDeath = false, -- the cocoon only heals the boss: nothing to heal once it is dead
 		OnBreak = { { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 15 } },
 	},
 })

@@ -277,7 +277,7 @@ local function renderMeta()
 		ui.LobbyHud:SetStarterOffer(unbought)
 		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
 		ui.LobbyHud:SetRating(meta.Rating)
-		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests))
+		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests, meta.DiceQuests))
 		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
 		ui.LobbyHud:SetDailyBadge(dailyReady)
 		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog then

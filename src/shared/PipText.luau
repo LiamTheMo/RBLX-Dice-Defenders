@@ -472,6 +472,8 @@ local function trigger(move, tags): string
 			elseif w.Burning then " on a burning enemy"
 			elseif w.Poisoned then " on a poisoned enemy"
 			elseif w.Marked then (" on an enemy with %s+ marks"):format(PipText.num(w.Marked))
+			elseif w.Weakened then " on an enemy taking extra damage"
+			elseif w.Held then " on a held enemy"
 			else " while alone"
 	end
 	if move.window then

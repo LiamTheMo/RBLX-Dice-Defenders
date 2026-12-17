@@ -1,1021 +1,516 @@
 --!strict
--- TEMPORARY profile for M02 Solstice: a copy of the old M05 profile until this die gets its own VFX pass.
--- M02 Marauder (Mythic, Goblin King boss die), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number
--- (6 Grunts, the 0.35 s gap, the lane Seat, the MP payout, the Mr marker). Nothing here gates a reward or damage.
--- Source: spec M02-marauder.md + _work_vfx\dice\M02\study.json, emitter_build.md. Zero meshes, textures or badges of its own:
--- the sack is a lumpy tumbling brass `square` (spin + squash) with a deeper-brass rim and a lime stitch glow, coins are small
--- round HardGlow dots with gravity (R17: never a thin billboard), the portal is the Spiral texture on a RingThick rim with a
--- dark moss backing, claws are dark Spike fingers, smoke is short moss Smoke2, rings are flat Shockwave / RingThin.
--- Palette: #2F5D2A moss / #9BFF2E lime / #B8742A brass, plus intermediate shades so no ramp ends invisible. No white stop
--- anywhere (flashes start on a pale lime #D2FF93), every flash is SoftGlow with alpha <= ~0.7.
--- Mythic: <= 6 layers (roles incl. light / screen / decal) and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
+-- M02 Solstice (Mythic, World 2), schema 2, identity build (docs/DICE_IDENTITY_VFX.md M02, docs/DICE_IDENTITY_VFX_BUILD_MYTHIC.md).
+-- Look only: the server owns every number. Amber die; the sun that never sets, danced in twelve steps. No creature, no figure.
+-- IDLE "rising half-sun": a half-sun rising behind the die (HalfSun) with a slowly wheeling RayFan, twelve tick lights on the sun arc
+-- (TwelveTicks, the hot one is the current step), a flame ribbon dancing around the die (S01_FlameStreak stream), rising embers and a
+-- 9 stud amber ground light pool. Roles CORE / SPARKS / GLOW (3). Live: sun 1 + rays 1 + ticks 1 + ribbon 11 + embers 10 + pool 1 = 25
+-- (Mythic cap 28). Low keeps sun + ribbon. Flare every 14 s: a corona flash (M02_CoronaRing2, 0.8 s).
+-- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md), amber recolour: Fire-Aura-01 (half-sun + embers), Slashes ribbon (the dance
+-- ribbon, step), Slash Example crescents (slash, twelve), Fireball jutsu burst (dawn).
+-- REAL moveset (src/shared/Movesets/Mythic.luau M02): slash (hit: pierce 2 + burn), step (every 3rd attack: four front slashes), kindle
+-- (kill: haste), twelve (every 12th attack: all enemies), radiance (passive: no beat), eight / clear (Evo 1 / 2), capstone dawn (Tap).
+-- Beat table (ability index = order below): [1] slash 400 ms (at each enemy hit), [2] step 700 ms (down the lane), [3] kindle 500 ms (on
+-- the die), [4] twelve 900 ms (on the die: the twelve ticks light), [5] twelve_cut 700 ms (at each enemy), [6] eight 600 ms (on the die:
+-- a second shorter ribbon lap), [7] clear 500 ms (at the target: the thin white weak-point cross), [8] dawn 800 ms (ULTIMATE a, on the
+-- die: the sun climbs), [9] dawn_corona 800 ms (ULTIMATE b, down the lane: corona + ray flash), [10] dawn_burn 700 ms (ULTIMATE c, at
+-- each enemy: ember rain + burn pulse).
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local G = require(script.Parent.Parent.W1GrandBuild)
+local M = require(script.Parent.Parent.MythicBuild)
+local em = B.em
+
 local M02 = {}
 
-local MOSS, MOSS2, DEEP = "#2F5D2A", "#3F7A36", "#1C3A19"
-local LIME, PALE = "#9BFF2E", "#D2FF93"
-local BRASS, GOLD, DBRASS = "#B8742A", "#E3A64B", "#7B4A1B"
-local TIE = "#8A3A1E" -- the sack's red-brown tie (sheet)
-local GLOWR = { LIME, LIME, MOSS } -- soft glow: ends moss so it reads on bright ground
-local FLASHR = { "#C4FF6E", LIME, MOSS2 }
-local PORTAL = { LIME, MOSS2, MOSS }
-local RINGR = { LIME, MOSS2, MOSS } -- rings keep one bright SOFT stop
-local COIN = { GOLD, BRASS, DBRASS }
-local SMOKE = { MOSS2, MOSS, DEEP }
-local CLAW = { MOSS2, MOSS, DEEP }
+local AMBER, GOLD, CREAM, DEEP, EMBER, RUST = "#FFB300", "#FFD866", "#FFF3CF", "#E8590C", "#8A3A06", "#B84A0A"
+local FIRE = { GOLD, AMBER, EMBER }
+local SUN = { CREAM, GOLD, AMBER }
+local HOTS = { CREAM, GOLD, AMBER }
+local DARK = { AMBER, DEEP, EMBER }
+
+local function hit(sfx: string, k: number, chips: number)
+	return H.hit("m02", sfx, k, chips, {
+		flash = "Star12",
+		chip = "Ember",
+		chipNeon = true,
+		hot = HOTS,
+		ramp = FIRE,
+		third = function(s, kk)
+			return em("m02_hit_cres" .. s, "CORE", "CK_Crescent", "low", 0, 300, 3.4 * kk, HOTS, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 1.4 * kk,
+				rot = { -30, 30 },
+				neon = true,
+			})
+		end,
+	})
+end
+
+-- A crescent slash pop (rotated), delayed by `at` ms.
+local function cres(id: string, at: number, size: number, rot: number, o: { [string]: any }?)
+	local l: { [string]: any } = {
+		count = 1,
+		lifetime = 0.28,
+		size_start = size * 0.4,
+		rot = { rot, rot },
+		neon = true,
+	}
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return em(id, "CORE", "CK_Crescent", "full", at, 300, size, HOTS, "outCubic", "decay", l)
+end
 
 M02.schema = 2
 M02.id = "M02"
 M02.name = "Solstice"
-M02.palette = { hot = LIME, mid = BRASS, cool = MOSS }
-
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when it is set.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = if tex:sub(1, 1):match("%l") then tex else "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
-local function light(id: string, at: number, dur: number, range: number, peak: number, color: string, alphaC: string)
-	return plain(id, "LIGHT", "light", "full", at, dur, { range, peak, 1 }, { color }, "easeInOut", alphaC, {
-		anchor = "die",
-	})
-end
-
--- Soft glow pop / halo.
-local function glow(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } =
-		{ count = 1, lifetime = dur / 1000, size_start = 0.35 * s, alpha_keys = SOFT(0.4, 0.6, 1), neon = true }
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
-end
-
--- Flash: SoftGlow tinted to the die colour, alpha capped ~0.7.
-local function flash(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } =
-		{ count = 1, lifetime = 0.12, size_start = 0.5 * s, alpha_keys = SOFT(0.4, 0.55, 1), neon = true }
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "FLASH", "SoftGlow", tier, at, dur, s, FLASHR, "easeOut", "decay", t)
-end
-
--- Flat ring lying on the floor (upright + VelocityPerpendicular + speed 0.01, R4).
-local function flat(id: string, tex: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.2 * s,
-		upright = true,
-		orient = "VelocityPerpendicular",
-		speed = 0.01,
-		spread = 0,
-		att_offset = { 0, 0.6, 0 },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-		neon = true,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	if t.facing then -- camera-facing ring (flat reads edge-on from the board camera)
-		t.upright, t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil, nil
-	end
-	return em(id, "RING", tex, tier, at, dur, s, RINGR, "outCubic", "linearOut", t)
-end
-
--- Brass coins: small round dots (squash 0), thrown out and falling. s = peak size.
-local function coins(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	n: number,
-	s: number,
-	speed: { number },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.3,
-		speed_range = speed,
-		spread = 180,
-		accel = { 0, -16, 0 },
-		drag = 3,
-		squash = 0,
-		size_keys = { { 0, s }, { 0.6, 0.8 * s }, { 1, 0.4 * s } },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-		att_offset = { 0, 0.8, 0 },
-		neon = false,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "HardGlow", tier, at, dur, s, COIN, "linearOut", "linearOut", t)
-end
-
--- Goblin claws: dark moss Spike fingers reaching out, unequal and tilted (never an equal cross).
-local function claws(id: string, tier: string, at: number, dur: number, n: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = dur / 1000,
-		speed_range = { 2, 5 },
-		spread = 40,
-		shape = "Disc",
-		shape_style = "Surface",
-		shape_in_out = "Outward",
-		orient = "VelocityParallel",
-		squash = -0.3,
-		size_keys = { { 0, 0.3 * s }, { 0.3, s }, { 1, 0.2 * s } },
-		alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
-		att_offset = { 0, 1.2, 0 },
-		neon = false,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "Spike", tier, at, dur, s, CLAW, "outCubic", "linearOut", t)
-end
-
--- The portal: a spinning Spiral, camera-facing, lime fading to moss. size_keys carry open / hold / close.
-local function portal(id: string, role: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		rot = { 12, 80 },
-		rot_speed = { 200, 260 },
-		alpha_keys = { { 0, 0.4 }, { 0.5, 0.3 }, { 1, 0.75 } },
-		att_offset = { 0, 1.2, 0 },
-		neon = true,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(
-		id,
-		role,
-		if role == "GLOW" then "Spiral" else "M05_Portal2",
-		tier,
-		at,
-		dur,
-		s,
-		PORTAL,
-		"outCubic",
-		"linearOut",
-		t
-	)
-end
-
--- Vertical streak (the lane slit): orient VelocityParallel + emit Top stands the sprite up.
-local function slit(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		speed = 0.01,
-		spread = 0,
-		squash = -0.6,
-		orient = "VelocityParallel",
-		emit_dir = "Top",
-		size_keys = { { 0, 0.4 * s }, { 0.5, s }, { 1, 0.8 * s } },
-		alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
-		att_offset = { 0, 1.0, 0 },
-		neon = true,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "CORE", "Streak", "low", at, dur, s, { PALE, LIME, MOSS2 }, "outCubic", "linearOut", t)
-end
-
--- Hit beat. p = { dur, fl, bl, nb, core, gl, glow, nc, cs, rg, ring, ns }: normal / heavy / boss grow clearly.
-local function hit(sfx: string, p: { [string]: any }): { [string]: any }
-	return {
-		dur_ms = p.dur,
-		layers = {
-			flash("hit_flash" .. sfx, "low", 0, p.fl, p.flash, { att_offset = { 0, 0.8, 0 } }),
-			-- lime leaf blades (the draft's curved blades): unequal Spikes thrown out of the strike
-			em(
-				"hit_core" .. sfx,
-				"CORE",
-				"Spike",
-				"low",
-				0,
-				160,
-				p.core,
-				{ PALE, LIME, MOSS2 },
-				"easeOut",
-				"linearOut",
-				{
-					count = p.nb,
-					lifetime = 0.16,
-					size_start = 0.4 * p.core,
-					speed_range = { 5, 11 },
-					spread = 180,
-					orient = "VelocityParallel",
-					squash = -0.3,
-					att_offset = { 0, 0.8, 0 },
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-					neon = true,
-				}
-			),
-			coins("hit_coins" .. sfx, "low", 0, p.cl, p.nc, 0.8, p.cs),
-			glow("hit_glow" .. sfx, "full", 20, p.gl, p.glow, GLOWR, { att_offset = { 0, 0.8, 0 } }),
-			flat(
-				"hit_ring" .. sfx,
-				"Shockwave",
-				"full",
-				40,
-				p.rg,
-				p.ring,
-				{ lifetime = p.rg / 1000, size_start = 0.5, facing = true }
-			),
-			em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 280, 3.5, SMOKE, "outCubic", "linearOut", {
-				count = p.ns,
-				lifetime = 0.28,
-				size_start = 1.4,
-				speed_range = { 0.5, 1.5 },
-				spread = 120,
-				att_offset = { 0, 0.8, 0 },
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.25 }, { 1, 1 } },
-				neon = false,
-			}),
-		},
-	}
-end
-
--- discrete painted gold coins (FxTex_M05_Coin), never the round blobs the hit coins use
-local function flightCoins(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	n: number,
-	sz: number,
-	speed: { number },
-	o: { [string]: any }
-)
-	local l = coins(id, tier, at, dur, n, sz, speed, o)
-	l.texture = "FxTex_M05_Coin"
-	l.colors = { "#F8F4EE", "#F8F4EE", "#F8F4EE" }
-	l.rot = { 0, 360 }
-	l.rot_speed = { -300, 300 }
-	return l
-end
-
+M02.palette = { hot = CREAM, mid = AMBER, cool = DEEP }
+M02.moveBeats = {
+	slash = { 1 },
+	step = { 2 },
+	kindle = { 3 },
+	twelve = { 4, 5 },
+	eight = { 6 },
+	clear = { 7 },
+	dawn = { 8, 9, 10 },
+}
 M02.beats = {
-	-- Idle (4000 loop): a small portal swirl breathes on the die, lime motes drawn in, brass glints, light pulses.
 	idle = {
-		dur_ms = 4000,
+		dur_ms = 2000,
 		loop = true,
-		layers = {
-			light("idle_light", 0, 4000, 5.0, 0.4, LIME, "pulse"),
-			portal("idle_portal_swirl", "CORE", "low", 0, 4000, 1.2, {
-				count = 1,
-				rate = 1.5,
-				lifetime = 2.0,
-				size_keys = { { 0, 1.0 }, { 0.5, 1.2 }, { 1, 1.0 } },
-				rot_speed = { 40, 60 },
-				alpha_keys = SOFT(0.5, 0.35, 0.6),
-			}),
-			em(
-				"idle_motes",
-				"SPARKS",
-				"HardGlow",
-				"low",
-				0,
-				4000,
-				0.4,
-				{ LIME, LIME, MOSS2 },
-				"linearOut",
-				"linearOut",
-				{
+		flare = {
+			every = 14,
+			beat = {
+				em("idle_flare_corona", "FLASH", "M02_CoronaRing2", "low", 0, 800, 11, HOTS, "outCubic", "decay", {
 					count = 1,
-					rate = 2,
-					lifetime = 1.5,
-					speed_range = { 1.5, 3 },
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = { 0, 1.2, 0 },
-					squash = 0,
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-				}
-			),
-			em(
-				"idle_glint",
-				"SPARKS",
-				"Sparkle4",
-				"full",
-				0,
-				4000,
-				0.6,
-				{ GOLD, GOLD, BRASS },
-				"linearOut",
-				"linearOut",
-				{
-					rate = 1,
-					lifetime = 1.2,
-					speed_range = { 0.3, 1 },
-					spread = 180,
-					rot = { 8, 52 },
-					rot_speed = { -90, 90 },
-					att_offset = { 0, 1.4, 0 },
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-				}
-			),
+					lifetime = 0.8,
+					size_start = 3,
+					att_offset = { 0, 1.2, 1.5 },
+					locked_to_part = true,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
 		},
-	},
-	-- Fire (180): loot gathers in, the portal flares on the face, light; the sack leaves at 120.
-	fire = {
-		dur_ms = 180,
 		layers = {
-			em(
-				"fire_gather",
-				"SPARKS",
-				"HardGlow",
-				"low",
-				0,
-				120,
+			M.steady("idle_sun", "CORE", "HalfSun", "low", 9, SUN, { 0, -0.2, 1.9 }, 0.35, false, 0),
+			M.steady(
+				"idle_rays",
+				"CORE",
+				"RayFan",
+				"full",
+				11,
+				{ GOLD, AMBER, AMBER },
+				{ 0, -0.2, 1.8 },
 				0.55,
-				{ GOLD, BRASS, LIME },
-				"linearOut",
-				"linearOut",
-				{
-					count = 4,
-					lifetime = 0.12,
-					speed_range = { 4, 8 },
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = { 0, 1.2, 0 },
-					squash = 0,
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
-				}
+				false,
+				6
 			),
-			portal("fire_portal_flare", "CORE", "low", 40, 140, 1.4, {
-				lifetime = 0.14,
-				size_keys = { { 0, 0.5 }, { 0.5, 1.4 }, { 1, 0.3 } },
-				alpha_keys = SOFT(0.2, 0.35, 1),
+			M.steady(
+				"idle_ticks",
+				"CORE",
+				"TwelveTicks",
+				"full",
+				7.5,
+				{ CREAM, GOLD, GOLD },
+				{ 0, 0.1, 1.7 },
+				0.3,
+				false,
+				0
+			),
+			M.stream("idle_ribbon", "SPARKS", "S01_FlameStreak", "low", 1.8, FIRE, 6, 1.8, 3.6, {
+				spread = 180,
+				orient = "VelocityParallel",
+				squash = -0.4,
+				att_offset = { 0, 0.4, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
 			}),
-			flash("fire_flash", "full", 40, 120, 1.3, { att_offset = { 0, 1.2, 0 } }),
-			light("fire_light", 0, 150, 5.0, 1.6, LIME, "linearOut"),
+			M.stream("idle_embers", "SPARKS", "Ember", "full", 0.6, FIRE, 5, 2, 1.8, {
+				spread = 35,
+				att_offset = { 0, 1.2, 0 },
+			}),
+			M.pool("idle_pool", 9, { AMBER, DEEP, EMBER }),
 		},
 	},
-	-- Flight (300, timing follows the server flight stamp): a tumbling lumpy brass sack with a deeper-brass rim and a lime
-	-- stitch glow, coins fall behind and a lime streak trails (unlocked, Back only). sack / rim / stitch / glow ride the part.
-	flight = {
-		dur_ms = 300,
-		layers = {
-			-- R17: round HardGlow blob with a squash wobble reads as a lumpy sack, not a crisp crate; count 1 at t=0 (R19)
-			-- sack: bright gold body (contrast vs the dark board), opaque almost to the end of its life
-			em(
-				"flight_sack",
-				"SPARKS",
-				"M05_Sack",
-				"low",
-				0,
-				300,
-				1.6,
-				{ "#F8F4EE", "#F8F4EE", "#F8F4EE" },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 4, -- r13b: one sack for the whole flight (rate 25 x 0.2 s stacked rotated copies = the doubled outline)
-					lifetime = 0.3,
-					locked_to_part = true,
-					size_start = 1.6,
-					rot = { 0, 0 },
-					rot_speed = { 0, 0 },
-					squash = 0,
-					alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 0.6 } },
-					neon = false,
-				}
-			),
-			-- travelScale anchor: the only non-SPARKS layer, near-invisible, sets the projectile scale (1.3 key -> ~1x)
-			em("flight_anchor", "CORE", "HardGlow", "full", 0, 300, 1.3, { TIE, TIE, DBRASS }, "snap", "linearOut", {
-				count = 1,
-				rate = 10,
-				lifetime = 0.3,
-				locked_to_part = true,
-				size_start = 1.3,
-				squash = 0,
-				alpha_keys = { { 0, 0.97 }, { 1, 0.97 } },
-				neon = false,
-			}),
-			em(
-				"flight_stitch",
-				"SPARKS",
-				"Sparkle4",
-				"full",
-				0,
-				300,
-				1.0,
-				{ LIME, LIME, MOSS2 },
-				"linearOut",
-				"linearOut",
-				{
-					count = 2,
-					rate = 20,
-					lifetime = 0.3,
-					locked_to_part = true,
-					spread = 180,
-					speed_range = { 1, 2 },
-					rot = { 8, 52 },
-					rot_speed = { -200, 200 },
-					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-				}
-			),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 4.6, GLOWR, "easeOut", "linear", {
-				count = 1,
-				rate = 10,
-				lifetime = 0.3,
-				size_start = 3.2,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.15, 0.3, 1),
-				neon = false,
-			}),
-			-- locked: the coin cluster rides the part and fans out behind it; world-space coins over the 0.3 s window left 2-3 dots.
-			-- burst 10 + rate 40 x 0.5 s: live est ~30
-			flightCoins("flight_coins", "low", 0, 300, 6, 0.35, { 8, 14 }, {
-				rate = 10,
-				lifetime = 0.9, -- r13f
-				colors = { GOLD, GOLD, BRASS },
-				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 0.8 } },
-				spread = 90,
-				emit_dir = "Back",
-				locked_to_part = true,
-				accel = { 0, -40, 0 },
-				drag = 0,
-				att_offset = { 0, 0, 1.4 },
-			}),
-			em(
-				"flight_trail",
-				"SPARKS",
-				"StreakRev",
-				"full",
-				0,
-				300,
-				2.2,
-				{ LIME, LIME, MOSS2 },
-				"linearOut",
-				"linearOut",
-				{
-					count = 1,
-					rate = 25,
-					lifetime = 0.4,
-					speed_range = { 1, 3 },
-					spread = 4,
-					squash = -0.3,
-					orient = "VelocityParallel",
-					aim = true,
-					att_offset = { 0, 0, 2.3 },
-					emit_dir = "Front",
-					alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-					neon = false,
-				}
-			),
-		},
-	},
+	fire = M.fire("m02", HOTS, "Ember", { 0, 1.2, 0 }),
+	flight = M.flight("m02", "CometHead", "FlameStream", "Ember", { AMBER, GOLD, CREAM }, { CREAM, GOLD, AMBER }),
 	hit = {
-		normal = hit("", {
-			dur = 400,
-			fl = 90,
-			flash = 3.8,
-			nb = 3,
-			core = 4.6,
-			gl = 300,
-			glow = 3.0,
-			nc = 8,
-			cl = 320,
-			cs = { 8, 15 },
-			rg = 220,
-			ring = 3.2,
-			ns = 1,
-		}),
-		heavy = hit("_heavy", {
-			dur = 450,
-			fl = 100,
-			flash = 2.4,
-			nb = 4,
-			core = 3.4,
-			gl = 320,
-			glow = 3.2,
-			nc = 7,
-			cl = 340,
-			cs = { 7, 13 },
-			rg = 340,
-			ring = 4.0,
-			ns = 2,
-		}),
-		boss = hit("_boss", {
-			dur = 650,
-			fl = 110,
-			flash = 3.0,
-			nb = 5,
-			core = 4.4,
-			gl = 400,
-			glow = 4.0,
-			nc = 9,
-			cl = 420,
-			cs = { 6, 11 },
-			rg = 420,
-			ring = 5.0,
-			ns = 2,
-		}),
+		normal = hit("", 1, 8),
+		heavy = hit("_heavy", 1.25, 10),
+		boss = hit("_boss", 1.7, 12),
 	},
-	-- Abilities (merge of two Marauders; wired from the Mr marker, see emitter_build.md). Duel = [1]-[4], Co-op = [5].
 	ability = {
-		-- [1] raid_telegraph (C1, 0-400, on the merged die, cf aimed at the lane mouth): lime motes arc out, a tear slit
-		-- opens and crackles, light.
-		{
-			name = "raid_telegraph",
+		{ -- [1] slash (CORE + SPARKS + FLASH, 0.4 s): a gold crescent pierces through, an ember burn mark is left (pip 1: smallest)
+			name = "slash",
 			dur_ms = 400,
 			layers = {
-				em("send", "SPARKS", "HardGlow", "low", 0, 400, 0.5, { LIME, GOLD, BRASS }, "linearOut", "linearOut", {
-					rate = 30,
-					lifetime = 0.3,
-					speed_range = { 16, 22 },
-					emit_dir = "Front",
-					spread = 6,
-					accel = { 0, 6, 0 },
-					att_offset = { 0, 1.4, 0 },
-					squash = 0,
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-				}),
-				slit("slit", 100, 300, 2.4, { att_offset = { 0, 1.7, 0 } }),
-				em(
-					"crackle",
-					"SPARKS",
-					"Sparkle4",
-					"full",
-					100,
-					300,
-					0.6,
-					{ PALE, LIME, MOSS2 },
-					"linearOut",
-					"linearOut",
-					{
-						rate = 12,
-						lifetime = 0.3,
-						speed_range = { 1, 3 },
-						spread = 180,
-						rot = { 8, 52 },
-						rot_speed = { -150, 150 },
-						att_offset = { 0, 1.7, 0 },
-						alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-					}
-				),
-				light("c1_light", 100, 300, 8, 2.0, LIME, "easeIn"),
+				cres("sl_cres", 0, 5, 0, { size_start = 2, speed = 12, emit_dir = "Front", lifetime = 0.35 }),
+				G.burst("sl_burn", "Ember", "full", 0, 400, 7, 4, 9, FIRE, { drag = 3, att_offset = { 0, 0.6, 0 } }),
+				G.pop("sl_flash", "FLASH", "SoftGlow", "low", 0, 200, 2.6, HOTS, 1, { att_offset = { 0, 0.8, 0 } }),
 			},
 		},
-		-- [2] raid_portal (C2 + the lane ground crack, 1450 = 400-1850 of the raid, on the lane spot): the portal rips open
-		-- (backOut) and holds swirling inside a lime rim, claws reach out, lime drips fall, moss smoke drifts.
-		{
-			name = "raid_portal",
-			dur_ms = 1450,
+		{ -- [2] step (CORE + SPARKS + RING, 0.7 s): four quick front slashes in an X-quad pattern, the ribbon loops once (pip 3)
+			name = "step",
+			dur_ms = 700,
 			layers = {
-				portal("swirl", "CORE", "low", 0, 1450, 3.0, {
+				cres("st_a", 0, 5.5, 35),
+				cres("st_b", 90, 5.5, -35),
+				cres("st_c", 180, 5.5, 145),
+				cres("st_d", 270, 5.5, -145),
+				G.burst("st_loop", "S01_FlameStreak", "full", 0, 600, 8, 6, 12, FIRE, {
+					spread = 180,
+					orient = "VelocityParallel",
+					squash = -0.4,
+					size_start = 1.4,
+					att_offset = { 0, 0.8, 0 },
+				}),
+				G.flat("st_ring", "RingThin", "low", 280, 400, 6, FIRE, 1.4, 0, { att_offset = { 0, -1.9, 0 } }),
+			},
+		},
+		{ -- [3] kindle (SPARKS + FLASH, 0.5 s): an ember flies to the die, the tick advances, a brief speed shimmer
+			name = "kindle",
+			dur_ms = 500,
+			layers = {
+				G.pull(
+					"kd_pull",
+					"SPARKS",
+					"Ember",
+					"full",
+					0,
+					450,
+					0.4,
+					HOTS,
+					8,
+					8,
+					14,
+					{ att_offset = { 0, 0.6, 0 } }
+				),
+				G.pop("kd_flash", "FLASH", "SoftGlow", "low", 250, 250, 3.4, HOTS, 1, { att_offset = { 0, 0.6, 0 } }),
+				em("kd_tick", "CORE", "TwelveTicks", "low", 250, 300, 3.4, HOTS, "easeOut", "decay", {
 					count = 1,
-					rate = 1,
-					lifetime = 1.45,
-					size_keys = { { 0, 2.2 }, { 0.3, 3.0 }, { 1, 2.8 } },
-					rot_speed = { 60, 80 },
-					alpha_keys = SOFT(0.35, 0.4, 0.7),
-					att_offset = { 0, 2.3, 0 },
+					lifetime = 0.3,
+					size_start = 1.6,
+					att_offset = { 0, 2.8, 0 },
+					neon = true,
 				}),
-				flash("flash", "full", 0, 120, 5.0, { att_offset = { 0, 2.3, 0 } }),
-				claws("hands", "full", 50, 1350, 3, 2.2, {
-					rate = 3,
+			},
+		},
+		{ -- [4] twelve (RING + CORE + SPARKS, 0.9 s): all twelve ticks light, a full corona ring rolls out under the dance
+			name = "twelve",
+			dur_ms = 900,
+			layers = {
+				em("tw_ticks", "CORE", "TwelveTicks", "low", 0, 800, 8, { CREAM, CREAM, GOLD }, "outCubic", "decay", {
+					count = 1,
 					lifetime = 0.8,
-					att_offset = { 0, 2.3, 0 },
+					size_start = 5,
+					att_offset = { 0, 2.2, 0 },
+					alpha_keys = { { 0, 0.1 }, { 0.6, 0.1 }, { 1, 1 } },
+					neon = true,
 				}),
-				em(
-					"spittle",
-					"SPARKS",
-					"HardGlow",
-					"full",
-					0,
-					1450,
-					0.35,
-					{ LIME, LIME, MOSS2 },
-					"linearOut",
-					"linearOut",
-					{
-						rate = 8,
-						lifetime = 0.7,
-						speed_range = { 1, 3 },
-						spread = 40,
-						emit_dir = "Bottom",
-						accel = { 0, -10, 0 },
-						att_offset = { 0, 2.3, 0 },
-						squash = 0,
-						alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
-					}
+				G.flat(
+					"tw_corona",
+					"M02_CoronaRing2",
+					"low",
+					100,
+					750,
+					16,
+					HOTS,
+					3,
+					120,
+					{ att_offset = { 0, -1.9, 0 } }
 				),
-				em("smoke", "SMOKE-DUST", "Smoke2", "full", 0, 1450, 1.0, SMOKE, "outCubic", "linearOut", {
-					rate = 4,
-					lifetime = 0.75,
-					size_start = 0.5,
-					speed_range = { 0.5, 1.5 },
-					spread = 120,
-					att_offset = { 0, 1.0, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.6, 0.65 }, { 1, 1 } },
-					neon = false,
-				}),
-				plain(
-					"ground_crack",
-					"DECAL",
-					"decal",
+				G.burst(
+					"tw_embers",
+					"Ember",
 					"full",
 					0,
-					1450,
-					{ 6, 1, 6 },
-					{ MOSS, LIME },
-					"outCubic",
-					"snap",
-					{
-						texture = "FxTex_Crack",
-						anchor = "ground",
-					}
+					800,
+					14,
+					4,
+					12,
+					FIRE,
+					{ accel = { 0, 8, 0 }, att_offset = { 0, 1.2, 0 } }
 				),
 			},
 		},
-		-- [3] raid_pour (C3, 250, once per Grunt on its spawn frame): a lime glow pops out of the portal with a spray of
-		-- lime / brass dots and one comet streak. Never more than one live at a time.
-		{
-			name = "raid_pour",
-			dur_ms = 250,
+		{ -- [5] twelve_cut (CORE + SPARKS, 0.7 s): at every enemy, twelve crescents sweep in a circle sequence (here the circle of four, rotating)
+			name = "twelve_cut",
+			dur_ms = 700,
 			layers = {
-				glow("pour_burst", "low", 0, 250, 3.2, { LIME, GOLD, MOSS2 }, { att_offset = { 0, 1.4, 0 } }),
-				coins("pour_dots", "low", 0, 250, 4, 0.45, { 6, 12 }, { lifetime = 0.25, att_offset = { 0, 1.4, 0 } }),
+				cres("tc_a", 0, 4.5, 0),
+				cres("tc_b", 120, 4.5, 90),
+				cres("tc_c", 240, 4.5, 180),
+				cres("tc_d", 360, 4.5, 270),
+				G.burst("tc_sparks", "Ember", "full", 0, 600, 10, 8, 16, HOTS, { drag = 4, att_offset = { 0, 1, 0 } }),
+			},
+		},
+		{ -- [6] eight (SPARKS + RING + CORE, 0.6 s): a second, shorter ribbon lap (a ribbon of flame loops round the die), tick resets (Evo 1)
+			name = "eight",
+			dur_ms = 600,
+			layers = {
+				G.burst("ei_lap", "S01_FlameStreak", "full", 0, 550, 10, 8, 14, { GOLD, AMBER, DEEP }, {
+					spread = 180,
+					orient = "VelocityParallel",
+					squash = -0.4,
+					size_start = 1.6,
+					rot_speed = { 200, 320 },
+					att_offset = { 0, 0.6, 0 },
+				}),
+				G.flat("ei_ring", "Spiral", "low", 0, 500, 5.5, FIRE, 1.2, 420, { att_offset = { 0, -1.9, 0 } }),
+				em("ei_tick", "CORE", "TwelveTicks", "low", 0, 450, 3.6, HOTS, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.45,
+					size_start = 1.2,
+					att_offset = { 0, 2.6, 0 },
+					neon = true,
+				}),
+			},
+		},
+		{ -- [7] clear (CORE + FLASH, 0.5 s): the weak point seen, a thin white cross on the target (Evo 2)
+			name = "clear",
+			dur_ms = 500,
+			layers = {
 				em(
-					"pour_comet",
-					"TRAIL",
-					"Streak",
+					"cl_cross_a",
+					"CORE",
+					"ThinStreak",
+					"low",
+					0,
+					450,
+					3.4,
+					{ CREAM, CREAM, GOLD },
+					"outCubic",
+					"decay",
+					{
+						count = 1,
+						lifetime = 0.45,
+						size_start = 1.4,
+						rot = { 45, 45 },
+						att_offset = { 0, 1.4, 0 },
+						neon = true,
+					}
+				),
+				em(
+					"cl_cross_b",
+					"CORE",
+					"ThinStreak",
+					"low",
+					0,
+					450,
+					3.4,
+					{ CREAM, CREAM, GOLD },
+					"outCubic",
+					"decay",
+					{
+						count = 1,
+						lifetime = 0.45,
+						size_start = 1.4,
+						rot = { -45, -45 },
+						att_offset = { 0, 1.4, 0 },
+						neon = true,
+					}
+				),
+				G.pop(
+					"cl_flash",
+					"FLASH",
+					"Star4",
 					"full",
 					0,
 					250,
-					2.0,
-					{ GOLD, LIME, MOSS2 },
-					"linearOut",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 0.25,
-						speed_range = { 6, 12 },
-						spread = 50,
-						emit_dir = "Front",
-						orient = "VelocityParallel",
-						squash = -0.5,
-						att_offset = { 0, 1.4, 0 },
-						alpha_keys = { { 0, 0.25 }, { 1, 1 } },
-					}
+					2.2,
+					{ CREAM, CREAM, GOLD },
+					0.8,
+					{ att_offset = { 0, 1.4, 0 } }
 				),
 			},
 		},
-		-- [4] raid_close (C4, 550 = 1850-2400): the swirl and rim shrink away, the slit seals, a short moss puff.
-		{
-			name = "raid_close",
-			dur_ms = 550,
-			layers = {
-				portal("close_swirl", "CORE", "low", 0, 350, 3.0, {
-					lifetime = 0.35,
-					size_keys = { { 0, 3.0 }, { 0.6, 1.5 }, { 1, 0.3 } },
-					rot_speed = { 120, 160 },
-					alpha_keys = SOFT(0.4, 0.5, 1),
-					att_offset = { 0, 2.3, 0 },
-				}),
-				slit("slit_seal", 150, 250, 2.4, {
-					lifetime = 0.25,
-					tier = "full",
-					size_keys = { { 0, 2.4 }, { 0.6, 1.2 }, { 1, 0.3 } },
-					att_offset = { 0, 1.7, 0 },
-				}),
-				em("puff", "SMOKE-DUST", "Smoke2", "full", 0, 550, 4.0, SMOKE, "outCubic", "linearOut", {
-					count = 3,
-					lifetime = 0.5,
-					size_keys = { { 0, 4.0 }, { 1, 0.4 } },
-					speed_range = { 0.5, 1.5 },
-					spread = 120,
-					att_offset = { 0, 1.8, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.6, 0.65 }, { 1, 1 } },
-					neon = false,
-				}),
-			},
-		},
-		-- [5] loot_coop (Co-op / Solo, 1500, on the merged die): the sack-portal swells, a ring of coins lifts, a coin
-		-- stream pours up and out toward the MP counter with a lime / brass glow trail. The +MP count-up and counter pulse
-		-- are UI tweens in the wiring (not particles).
-		{
-			name = "loot_coop",
-			dur_ms = 1500,
-			layers = {
-				portal("telegraph_swell", "GLOW", "full", 0, 300, 2.8, {
-					size_keys = { { 0, 1.6 }, { 0.5, 2.6 }, { 1, 2.0 } },
-					alpha_keys = SOFT(0.3, 0.4, 1),
-					lifetime = 0.3,
-				}),
-				coins("lift", "low", 0, 300, 7, 0.5, { 2, 3 }, {
-					shape = "Disc",
-					shape_style = "Surface",
-					emit_dir = "Top",
-					spread = 20,
-					accel = { 0, 2, 0 },
-					att_offset = { 0, 1.2, 0 },
-				}),
-				coins("coin_stream", "low", 300, 800, 2, 0.9, { 14, 20 }, {
-					rate = 40,
-					lifetime = 0.6,
-					colors = { GOLD, GOLD, BRASS },
-					alpha_keys = { { 0, 0 }, { 0.6, 0.1 }, { 1, 1 } },
-					neon = true,
-					spread = 20,
-					emit_dir = "Top",
-					accel = { 0, 4, 0 },
-					drag = 0.5,
-					att_offset = { 0, 1.6, 0 },
-					size_keys = { { 0, 0.9 }, { 0.7, 0.75 }, { 1, 0.4 } },
-				}),
-				em(
-					"coin_glints",
-					"SPARKS",
-					"Sparkle4",
-					"full",
-					300,
-					800,
-					0.6,
-					{ GOLD, GOLD, BRASS },
-					"linearOut",
-					"linearOut",
-					{
-						rate = 10,
-						lifetime = 0.45,
-						speed_range = { 10, 16 },
-						emit_dir = "Top",
-						spread = 14,
-						rot = { 8, 52 },
-						rot_speed = { -150, 150 },
-						att_offset = { 0, 1.6, 0 },
-						alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-					}
-				),
-				em(
-					"trail",
-					"TRAIL",
-					"Wisp1",
-					"full",
-					300,
-					1100,
-					1.2,
-					{ GOLD, LIME, MOSS2 },
-					"linearOut",
-					"linearOut",
-					{
-						rate = 16,
-						lifetime = 0.35,
-						speed_range = { 8, 14 },
-						emit_dir = "Top",
-						spread = 16,
-						att_offset = { 0, 1.6, 0 },
-						alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
-					}
-				),
-				tx("mp_label", 500, 1000, "+MP", GOLD, "die", 1.4),
-				light("loot_light", 0, 500, 5, 1.6, GOLD, "linearOut"),
-			},
-		},
-		-- [6] raid_receiver (Duel, 800, RECEIVER only, play at the raid T+0 on the opponent's own screen): moss tint 0.12
-		-- for 300 ms plus a 0.08-stud camera nudge, both at +400 when the portal opens. Look only.
-		{
-			name = "raid_receiver",
+		{ -- [8] dawn a (CORE + GLOW + SPARKS + RING, 0.8 s): ULTIMATE, the sun climbs: a half-sun rises over the die with its ray fan, a swelling glow
+			name = "dawn",
 			dur_ms = 800,
 			layers = {
-				plain(
-					"recv_tint",
-					"SCREEN",
-					"screen",
-					"full",
-					400,
-					300,
-					{ 0.12, 0.08, 0.12 },
-					{ MOSS },
-					"pulse",
-					"pulse"
-				),
-				-- lane-side lime spittle + moss puff when the portal opens (visible, not screen-only)
-				em(
-					"recv_spit",
+				em("dw_sun", "CORE", "HalfSun", "low", 0, 750, 13, SUN, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.75,
+					size_start = 5,
+					speed = 3,
+					emit_dir = "Top",
+					att_offset = { 0, 0.4, 1.4 },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.25 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("dw_rays", "CORE", "RayFan", "full", 0, 750, 16, HOTS, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.75,
+					size_start = 6,
+					speed = 3,
+					emit_dir = "Top",
+					att_offset = { 0, 0.2, 1.3 },
+					rot_speed = { 18, 18 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.4 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("dw_glow", "GLOW", "SoftGlow", "low", 0, 700, 9, HOTS, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.7,
+					size_start = 3,
+					att_offset = { 0, 2, 0 },
+					alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+				G.rise(
+					"dw_embers",
 					"SPARKS",
-					"HardGlow",
-					"low",
-					400,
-					400,
+					"Ember",
+					"full",
+					0,
+					600,
 					0.5,
-					{ LIME, LIME, MOSS2 },
-					"linearOut",
-					"linearOut",
-					{
-						count = 3,
-						rate = 8,
-						lifetime = 0.5,
-						speed_range = { 4, 9 },
-						spread = 70,
-						emit_dir = "Top",
-						accel = { 0, -12, 0 },
-						att_offset = { 0, 1.2, 0 },
-						squash = 0,
-						alpha_keys = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
-					}
+					FIRE,
+					40,
+					6,
+					12,
+					0.5,
+					{ spread = 30, att_offset = { 0, 1, 0 } }
 				),
-				em("recv_puff", "SMOKE-DUST", "Smoke2", "full", 400, 400, 1.2, SMOKE, "outCubic", "linearOut", {
-					count = 2,
-					rate = 4,
-					lifetime = 0.4,
-					size_start = 0.6,
-					speed_range = { 0.5, 1.5 },
-					spread = 120,
-					att_offset = { 0, 1.0, 0 },
-					alpha_keys = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
-					neon = false,
+				G.flat(
+					"dw_ring",
+					"M02_CoronaRing2",
+					"full",
+					150,
+					600,
+					14,
+					FIRE,
+					3,
+					90,
+					{ att_offset = { 0, -1.9, 0 } }
+				),
+			},
+		},
+		{ -- [9] dawn b (CORE + FLASH + RING + SPARKS, 0.8 s): ULTIMATE, the corona flash down the lane: a 14 stud corona, rays across all enemies, stun hold
+			name = "dawn_corona",
+			dur_ms = 800,
+			layers = {
+				em("dc_corona", "CORE", "M02_CoronaRing2", "low", 0, 750, 14, HOTS, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.75,
+					size_start = 5,
+					att_offset = { 0, 1.5, 0 },
+					rot_speed = { 40, 40 },
+					alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("dc_rays", "CORE", "RayFan", "full", 0, 700, 18, HOTS, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.7,
+					size_start = 8,
+					emit_dir = "Front",
+					att_offset = { 0, 0.6, 2 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
+					neon = true,
+				}),
+				G.pop(
+					"dc_flash",
+					"FLASH",
+					"Star12",
+					"low",
+					0,
+					250,
+					9,
+					{ CREAM, CREAM, GOLD },
+					2,
+					{ att_offset = { 0, 1.5, 0 } }
+				),
+				G.flat("dc_ring", "Shockwave", "full", 100, 600, 22, HOTS, 3, 0, { att_offset = { 0, -1.9, 0 } }),
+				G.burst(
+					"dc_sparks",
+					"Ember",
+					"full",
+					0,
+					500,
+					12,
+					10,
+					22,
+					HOTS,
+					{ drag = 4, att_offset = { 0, 1.5, 0 } }
+				),
+			},
+		},
+		{ -- [10] dawn c (SPARKS + RING + CORE, 0.7 s): ULTIMATE, ember rain and a burn pulse on every enemy
+			name = "dawn_burn",
+			dur_ms = 700,
+			layers = {
+				G.rise("db_rain", "SPARKS", "Ember", "full", 0, 650, 0.6, FIRE, 40, 10, 14, 0.6, {
+					spread = 30,
+					emit_dir = "Bottom",
+					shape = "Cylinder",
+					shape_style = "Surface",
+					att_offset = { 0, 6, 0 },
+				}),
+				G.flat("db_pulse", "RingThick", "low", 0, 600, 7, DARK, 1.5, 0, {}),
+				em("db_burn", "CORE", "S01_FlameTongue", "low", 100, 500, 2.2, FIRE, "outCubic", "decay", {
+					count = 3,
+					lifetime = 0.5,
+					speed_range = { 4, 8 },
+					spread = 20,
+					emit_dir = "Top",
+					att_offset = { 0, 0.4, 0 },
+					neon = true,
 				}),
 			},
 		},
 	},
-	-- Merge (1400, the signature, both modes): flare + ground ring at 0, the die's own portal opens (backOut), holds, closes
-	-- (one Spiral particle whose size keys carry open / hold / close); the sack bursts into lumps and coins at 350 and four
-	-- claws reach out 350-700; lime light, one lime screen tint at 200-800. The mode fork (SEND / loot stream) is ability [1] / [5].
+	-- Merge sting: the ribbon spins a full lap round the die and the ticks reset (twelve ticks pop).
 	merge = {
-		dur_ms = 1400,
+		dur_ms = 550,
 		layers = {
-			flash("ma_flare", "full", 0, 120, 3.6, { att_offset = { 0, 1.4, 0 } }),
-			flat("mb_ground_ring", "RingThin", "full", 0, 500, 3.6, { lifetime = 0.5, size_start = 1.0 }),
-			portal("md_portal_open", "CORE", "low", 0, 1400, 2.6, {
-				lifetime = 1.4,
-				size_keys = { { 0, 0.4 }, { 0.25, 2.6 }, { 0.35, 2.5 }, { 0.7, 2.5 }, { 1, 0.3 } },
-				rot_speed = { 80, 100 },
-				alpha_keys = { { 0, 0.45 }, { 0.25, 0.25 }, { 0.8, 0.3 }, { 1, 0.85 } },
-				att_offset = { 0, 2.0, 0 },
+			em("mg_lap", "SPARKS", "S01_FlameStreak", "full", 0, 500, 1.8, FIRE, "linearOut", "linearOut", {
+				count = 12,
+				lifetime = 0.5,
+				speed_range = { 6, 10 },
+				spread = 180,
+				drag = 2,
+				orient = "VelocityParallel",
+				squash = -0.4,
+				att_offset = { 0, 0.4, 0 },
+				neon = true,
 			}),
-			em(
-				"md_sack_burst",
-				"SPARKS",
-				"square",
-				"low",
-				350,
-				900,
-				0.5,
-				{ BRASS, BRASS, DBRASS },
-				"linearOut",
-				"linearOut",
-				{
-					count = 4,
-					lifetime = 0.7,
-					speed_range = { 10, 20 },
-					spread = 180,
-					accel = { 0, -16, 0 },
-					drag = 1,
-					squash = 0.15,
-					rot = { 0, 360 },
-					rot_speed = { -400, 400 },
-					att_offset = { 0, 2.0, 0 },
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-					neon = false,
-				}
-			),
-			coins("md_coins", "full", 350, 900, 5, 0.55, { 10, 20 }, {
-				lifetime = 0.7,
-				accel = { 0, -16, 0 },
-				drag = 1,
-				att_offset = { 0, 2.0, 0 },
+			em("mg_ticks", "CORE", "TwelveTicks", "low", 0, 450, 6, HOTS, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 3,
+				att_offset = { 0, 2.2, 0 },
+				neon = true,
 			}),
-			claws("md_hand_reach", "full", 350, 350, 3, 1.6, { att_offset = { 0, 2.0, 0 } }),
-			light("mb_light", 0, 650, 6, 3.0, LIME, "pulse"),
-			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.1, 0.25 }, { LIME }, "pulse", "pulse"),
+			G.flat("mg_ring", "RingThick", "low", 0, 450, 7, FIRE, 1.5, 0, { att_offset = { 0, -1.9, 0 } }),
 		},
 	},
-	-- Summon (500): the portal pops on the die (backOut), coins spill, claws grab and let go, lime glints.
+	-- Summon sting: sunrise, the half-sun pops up behind the die with its ray fan.
 	summon = {
 		dur_ms = 500,
 		layers = {
-			portal("portal_pop", "CORE", "low", 0, 350, 1.95, {
-				lifetime = 0.35,
-				size_keys = { { 0, 0.3 }, { 0.5, 1.95 }, { 1, 1.4 } },
-				alpha_keys = SOFT(0.2, 0.35, 1),
-				att_offset = { 0, 1.4, 0 },
+			em("sm_sun", "CORE", "HalfSun", "low", 0, 450, 7, SUN, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 2,
+				speed = 2,
+				emit_dir = "Top",
+				att_offset = { 0, -0.4, 1.4 },
+				neon = true,
 			}),
-			coins("coins", "low", 80, 370, 4, 0.5, { 4, 8 }, { lifetime = 0.37, att_offset = { 0, 1.4, 0 } }),
-			claws("summon_hands", "full", 100, 300, 2, 1.5, { att_offset = { 0, 1.4, 0 } }),
-			em(
-				"sparkle",
-				"SPARKS",
-				"Sparkle4",
-				"full",
-				200,
-				300,
-				0.7,
-				{ PALE, LIME, MOSS2 },
-				"linearOut",
-				"linearOut",
-				{
-					count = 4,
-					lifetime = 0.3,
-					speed_range = { 6, 12 },
-					spread = 180,
-					rot = { 8, 52 },
-					rot_speed = { -120, 120 },
-					att_offset = { 0, 1.4, 0 },
-					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-				}
-			),
+			em("sm_rays", "CORE", "RayFan", "low", 0, 450, 9, HOTS, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 3,
+				att_offset = { 0, -0.4, 1.3 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.4 }, { 1, 1 } },
+				neon = true,
+			}),
+			G.pop("sm_glow", "GLOW", "SoftGlow", "full", 150, 350, 5, HOTS, 1.5, { att_offset = { 0, 1, 0 } }),
 		},
 	},
 }
+
+M.fit(M02)
 
 return M02

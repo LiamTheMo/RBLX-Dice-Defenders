@@ -21,6 +21,7 @@ local Evolution = require(script.Parent.Parent.Rules.Evolution)
 local Mastery = require(script.Parent.Parent.Rules.Mastery)
 local Validate = require(script.Parent.Parent.Rules.Validate)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
+local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
 
 local RemoteGuard = {}
 RemoteGuard.__index = RemoteGuard
@@ -85,6 +86,7 @@ RemoteGuard.Specs = table.freeze({
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
 	EvolveDie = table.freeze({ argc = 2, check = Evolution.Shape }),
 	RaiseMastery = table.freeze({ argc = 2, check = Mastery.Shape }),
+	EquipTitle = table.freeze({ argc = 2, check = TitleDefs.Shape }),
 	ClaimRefund = table.freeze({ argc = 1 }),
 	FinishOnboarding = table.freeze({ argc = 1 }),
 	TraitReroll = table.freeze({
@@ -108,14 +110,7 @@ RemoteGuard.Specs = table.freeze({
 	AdminAnnounce = table.freeze({ argc = 2, check = Admin.AnnounceShape }), -- (text)
 	AdminRoll = table.freeze({ argc = 4, check = Admin.RollShape }), -- (userId, rarity, count)
 	AdminBoss = table.freeze({ argc = 5, check = Admin.BossShape }), -- (userId, kind, variant, drop)
-	-- A die type id, 1..8 bytes (whether it is in the match deck is the rule's job).
-	PowerUp = table.freeze({
-		argc = 2,
-		check = function(id)
-			return type(id) == "string" and #id >= 1 and #id <= 8
-		end,
-	}),
-	Cast = table.freeze({ -- same shape as PowerUp: a die type id; whether it has a tap move is the rule's job
+	Cast = table.freeze({ -- a die type id, 1..8 bytes; whether it has a tap move is the rule's job
 		argc = 2,
 		check = function(id)
 			return type(id) == "string" and #id >= 1 and #id <= 8

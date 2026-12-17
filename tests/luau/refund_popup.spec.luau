@@ -30,6 +30,11 @@ test("chips: nothing owed, or junk, shows no popup", function()
 	expect(#c.Totals == 1 and c.Totals[1].Kind == "Gem" and #c.Rarities == 0, "only gems, bad breakdown ignored")
 end)
 
+test("chips: crystals alone still show a popup with a Trait Crystal cell", function()
+	local c = RefundLogic.chips({ Gems = 0, Coins = 0, Crystals = 1200, Breakdown = {} })
+	expect(#c.Totals == 1 and c.Totals[1].Kind == "TraitCrystal" and c.Totals[1].Text == "1.2k", "crystal chip")
+end)
+
 test("rowStart centres a row", function()
 	expectEq(RefundLogic.rowStart(2, 96, 12, 656), (656 - 204) / 2, "two cells")
 	expectEq(RefundLogic.rowStart(0, 96, 12, 656), 328, "empty row")

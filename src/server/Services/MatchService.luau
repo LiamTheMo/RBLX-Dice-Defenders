@@ -47,7 +47,9 @@ local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local Settings = require(script.Parent.Parent.Rules.Settings)
+local Titles = require(script.Parent.Parent.Rules.Titles)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
+local DiceStats = require(script.Parent.Parent.Rules.DiceStats)
 local Evolution = require(script.Parent.Parent.Rules.Evolution)
 local Mastery = require(script.Parent.Parent.Rules.Mastery)
 local Refund = require(script.Parent.Parent.Rules.Refund)
@@ -491,6 +493,7 @@ local function snapshot(player: Player)
 	end
 	out.Tiers = Match.TiersView(seat)
 	out.Moves = if match.phase == "Playing" then Match.MovesView(match, index) else nil -- tap buttons, pip tier rows, evolution, meters
+	out.DiceStats = if match.phase == "Playing" then DiceStats.View(match, index) else nil -- live per-die stats + modifiers for the stats popup
 	out.ChronoCells = if match.phase == "Playing" then Match.SupportCells(seat, "L07") else nil
 	out.BossObjects = if match.phase == "Playing" and match.objects and #match.objects > 0 then Match.ObjectsView(match) else nil -- breakable boss objects (client BossObjectFx)
 	out.BossEffects = if match.phase == "Playing" then Match.EffectsView(match) else nil -- marks / regen / wards / slowed dice (client boss VFX)
@@ -573,6 +576,7 @@ local function meta(player: Player, profile)
 		Deck = table.clone(profile.Deck),
 		Teams = teamsView(profile), -- {[slot 1..5] = {dieIds}} for the saved presets only
 		Quests = view.Quests,
+		DiceQuests = view.DiceQuests, -- owned dice: {Id, Kills, Boss, Pip, Level, Evo, Claimed bitmask} (Shared/DiceQuestDefs names and goals them)
 		DailyResetAt = view.DailyResetAt,
 		WeeklyResetAt = view.WeeklyResetAt,
 		Login = claims.Login,
@@ -600,6 +604,7 @@ local function meta(player: Player, profile)
 		Weapon = profile.Weapons.Equipped, -- equipped weapon id ("" = none)
 		WeaponsOwned = table.clone(profile.Weapons.Owned), -- {[id] = true}; the Default weapon is always owned and not listed
 		Settings = table.clone(profile.Settings), -- {[settingId] = value}; a missing id is its default
+		Titles = Titles.View(profile, level), -- { Equipped = id or "", Earned = {[id] = true} } (Shared/TitleDefs)
 		GemBonus = lobbyGemBonus(player), -- { Total, Sources } for the lobby HUD's gem tag (a Co-op friend adds more in a match)
 		RollAllowed = PlayerPolicy.RollAllowed(player), -- false until the policy answer arrives (fail closed)
 		RollDiscountPct = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0, -- VIP pass perk
@@ -720,6 +725,9 @@ local function settle(room, skipPlayer: Player?)
 			end
 			duelResults[player] = results[index]
 			local result = results[index]
+			if result and not vsBot and result.Outcome == "Win" and result.Why ~= "EarlyForfeit" then
+				Quests.Bump(profile, "DuelWins", 1, now) -- a duel against a player only (a bot never counts)
+			end
 			if result then
 				rewards[player] = { Gold = result.Gold, Xp = result.Xp, Gems = result.Gems }
 				local who = if vsBot then "Bot" else "Human"
@@ -760,7 +768,18 @@ local function settle(room, skipPlayer: Player?)
 				if loot.runId == match.runId then loot.dice[player] or {} else nil,
 				match.world,
 				if loot.runId == match.runId then loot.crystals[player] else nil,
-				if match.stage then stageSpec(match, profile) else nil
+				if match.stage then stageSpec(match, profile) else nil,
+				{ -- this seat's quest record (Rules/Quests.RunCounts applies the Active rule and the caps)
+					Summons = seat.summons,
+					Merges = seat.merges or 0,
+					BossKills = seat.bossKills,
+					Pip5 = seat.pip5,
+					Pip7 = seat.pip7,
+					Peak = seat.peak,
+					KillsBy = seat.killsBy,
+					BossBy = seat.bossBy,
+					Coop = match.mode == "Coop",
+				}
 			)
 			if ok then
 				local weaponWon = if loot.runId == match.runId then loot.weapons[player] else nil
@@ -1274,18 +1293,6 @@ local function handleMerge(player: Player, from: number, to: number): (boolean, 
 	return ok, code
 end
 
-local function handlePowerUp(player: Player, typeId: string): (boolean, string?)
-	local index = seatFor(player)
-	local room = plots:RoomOf(player)
-	local match = if room then room.match else nil
-	if match == nil or not index then
-		return false, "WrongPhase"
-	end
-	local ok, code = Match.TryPowerUp(match, typeId, index)
-	flush(room, ok) -- a refused intent pushes nothing: no spam lever
-	return ok, code
-end
-
 local function handleCast(player: Player, typeId: string, pick: any?): (boolean, string?)
 	local index = seatFor(player)
 	local room = plots:RoomOf(player)
@@ -1352,6 +1359,7 @@ local function handleUpgradeDie(player: Player, id: string): (boolean, string?)
 	local before = Analytics.Snap(profile)
 	local ok, code = Upgrade.Die(profile, id)
 	if ok then
+		Quests.Bump(profile, "Upgrades", 1, os.time())
 		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id } })
 		ProfileService.MarkChanged(player) -- Changed pushes State and Meta
 	end
@@ -1372,6 +1380,7 @@ local function handleEvolveDie(player: Player, id: string): (boolean, string?)
 	local before = Analytics.Snap(profile)
 	local ok, code = Evolution.Evolve(profile, id)
 	if ok then
+		Quests.Bump(profile, "Evolves", 1, os.time())
 		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id, "Evo" } })
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (the new stage and the materials left)
 		task.spawn(ProfileService.SaveNow, player) -- saved at once: a crash or rejoin cannot refund the materials
@@ -1430,6 +1439,7 @@ local function handleTraitReroll(player: Player, id: string, expectedTrait: stri
 	local before = Analytics.Snap(profile)
 	local ok, result = Traits.Reroll(profile, id, Random.new())
 	if ok then
+		Quests.Bump(profile, "Rerolls", 1, os.time())
 		Analytics.Settle(player, profile, before, Analytics.Reason.DieUpgrade, { fields = { id, result } })
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (the new trait and the crystals left)
 		task.spawn(ProfileService.SaveNow, player) -- saved at once: a crash or rejoin cannot undo the spend to re-roll for free
@@ -1503,6 +1513,18 @@ local function handleSaveSettings(player: Player, patch: any): (boolean, string?
 	return true
 end
 
+local function handleEquipTitle(player: Player, id: string): (boolean, string?)
+	local profile = ProfileService.Get(player)
+	if profile == nil then
+		return false, "NotLoaded"
+	end
+	local ok, code = Titles.Equip(profile, id, (Progression.Level(profile.Xp, Progression.Account)))
+	if ok then
+		ProfileService.MarkChanged(player) -- pushes Meta; PlayerLevelService copies the title to the Player attribute
+	end
+	return ok, code
+end
+
 local function handleBagAction(player: Player, action: string, id: string, qty: number): (boolean, string?)
 	local profile = ProfileService.Get(player)
 	if profile == nil then
@@ -1511,6 +1533,9 @@ local function handleBagAction(player: Player, action: string, id: string, qty: 
 	local before = Analytics.Snap(profile)
 	local ok, code = Bag.Act(profile, action, id, qty)
 	if ok then
+		if action == "Tablet" then
+			Quests.Bump(profile, "Shards", qty, os.time())
+		end
 		local reason = if action == "Sell"
 			then Analytics.Reason.BagSell
 			elseif action == "Use" then Analytics.Reason.BagUse
@@ -1545,6 +1570,7 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 		rollForce[player.UserId]
 	)
 	if ok then
+		Quests.Bump(profile, "Rolls", count, os.time())
 		Analytics.Settle(player, profile, before, Analytics.Reason.RollBuy, { fields = { poolId, tostring(count) } })
 		Analytics.Onboarding(player, Analytics.Onboard.FirstRoll)
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (Gems, dice, pity)
@@ -1908,12 +1934,12 @@ function MatchService.Init()
 	Net.Handle("LeaveDuel", handleLeaveDuel)
 	Net.Handle("Summon", handleSummon)
 	Net.Handle("Merge", handleMerge)
-	Net.Handle("PowerUp", handlePowerUp)
 	Net.Handle("Cast", handleCast)
 	Net.Handle("EquipDeck", handleEquipDeck)
 	Net.Handle("TeamAction", handleTeamAction)
 	Net.Handle("ClaimQuest", handleClaimQuest)
 	Net.Handle("SaveSettings", handleSaveSettings)
+	Net.Handle("EquipTitle", handleEquipTitle)
 	Net.Handle("BagAction", handleBagAction)
 	Net.Handle("Roll", handleRoll)
 	Net.Handle("Buy", handleBuy)

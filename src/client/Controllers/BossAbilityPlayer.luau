@@ -12,6 +12,7 @@ local Lib = require(ReplicatedStorage.Shared.BossAbilityLib)
 local Frost = require(script.Parent.Effects.FrostState)
 local BossWalk = require(script.Parent.BossWalk)
 local BossFx = require(script.Parent.Effects.BossFx)
+local BossClips = require(script.Parent.BossClips)
 
 local BossAbilityPlayer = {}
 
@@ -163,6 +164,7 @@ function BossAbilityPlayer.On(e, record)
 	end
 	local info = infoOf(e, record, cfg)
 	local model = e.rig.model
+	BossClips.OnPhase(model, record.Ability, record.Phase, cfg.CastAt) -- a BossClipData clip for this ability starts / syncs here
 	if record.Phase == "windup" then
 		e.ability = { startAt = record.At - cfg.CastAt, data = BossAbilityPlayer.Data(variant), cfg = cfg }
 		BossFx.Call(fx, "Windup", model, e.rig, info)

@@ -7,15 +7,15 @@ end
 
 return {
 	E01 = entry("On summon or merge, copies the highest pip count on the board, up to pip 7."),
-	E02 = entry("Slow, heavy stone bolt that hits the front enemy hard."),
+	E02 = entry("Slow stone bolt. +25% damage to armored enemies."),
 	E03 = entry("Ice arrow hits for 100%, slows 20% for 1.5s."),
 	E04 = entry("Hits burn enemies for 3s. Every 6s all burns cash in at once and spread within 10 studs."),
-	E05 = entry("Flail 200% to the front enemy, 100% to the one behind"),
-	E06 = entry("Three wind blades at random enemies, 50% damage each"),
+	E05 = entry("Flail hits the front enemy, and the enemy behind it for 30%."),
+	E06 = entry("Three wind blades per attack, each at a different enemy, 100% each."),
 	E07 = entry("Every 7s pulls 5 enemies back 12% of the lane. Bosses are slowed 35% instead."),
-	E08 = entry("Hit 100%, +1 note (max 6). At 6 notes: six ghosts strike random enemies for 90%, notes reset."),
-	E09 = entry("Punch 260% single target, then bubble 5 studs 40%."),
-	E10 = entry("Two hounds bite alternately for 100%; each bite gives 4% speed (stacks 3)."),
+	E08 = entry("Hit 100%, +1 note (max 6). At 6 notes: six ghosts strike random enemies for 50%, notes reset."),
+	E09 = entry("Slow heavy punch, then a bubble hits enemies within 5 studs for 20%."),
+	E10 = entry("Two hounds bite alternately; each bite gives 4% speed for 4s, up to 3."),
 	E11 = entry("Every 4th hit deals 3% of the enemy's current health (a quarter of that on bosses)."),
-	E12 = entry("Slash 100%, 15% crit chance, crits deal 2.5x."),
+	E12 = entry("Hits have a 20% chance of a flash for +200% damage."),
 }

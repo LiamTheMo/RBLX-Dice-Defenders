@@ -7,20 +7,7 @@ local FxMeshes = require(Effects.FxMeshes)
 
 -- die -> { study layer ids (study.json), extra ids, dropped = { id = reason } (W-163, cap pressure only) }
 local STUDY = {
-	C01 = {
-		ids = "idle_glow idle_halo fire_crack fire_chips fire_dust flight_ball flight_head flight_smoke flight_chips proc_chip proc_streaks proc_glow merge_ring merge_glints summon_smoke summon_chips status_crack_mark hit_core hit_flash hit_glints hit_core_heavy hit_flash_heavy hit_glints_heavy hit_core_boss hit_flash_boss hit_glints_boss",
-		extra = "flight_core proc_chip2", -- emitter-first rebuild (W-155): hit variants carry _heavy / _boss
-		dropped = {
-			hit_streaks = "replaced by chunks",
-			hit_streaks_heavy = "replaced by chunks",
-			hit_streaks_boss = "replaced by chunks",
-		},
-	},
-	C04 = { -- emitter-first (W-155/W-170): chevrons, orbs, dart and fork fan are emitters; hit variants carry _heavy / _boss
-		ids = "idle_chev_glow fire_chev_slide fire_orb_spawn flight_core flight_tail hit_flash hit_core hit_sparks proc_fork_mark proc_fork_flash status_glow merge_ring merge_sparks summon_chev_drop summon_puff",
-		extra = "idle_chev2 idle_glow fire_chev2 fire_orb2 fire_glow flight_halo flight_motes hit_dart hit_flash_heavy hit_dart_heavy hit_core_heavy hit_sparks_heavy hit_flash_boss hit_dart_boss hit_core_boss hit_sparks_boss proc_fork_glow proc_fork_flash_l proc_fork_flash_r summon_chev2 hit_dart2 hit_dart2_boss hit_dart2_heavy hit_dart3 hit_dart3_boss hit_dart3_heavy",
-	},
-	R04 = {
+	XR04 = { -- old R04 study ids: now only the source of the R09 / R16 temp copies (R04 has its own profile, tests/luau/dicevfx_w1_rares.spec.luau)
 		ids = "idle_glow idle_motes fire_core fire_sparks fire_glow fl_core fl_trail fl_sparks fl_glow hit_flash hit_core hit_sparks hit_ring spread_sparks spread_core st_embers mg_ring mg_stars mg_flash mg_motes sm_sparks sm_ring sm_glow", -- spread_nudge omitted: screen layers are refused for Rare
 		extra = "idle_head1 idle_head3 fire_head3 spread_head1 spread_head3 fire_heads idle_spike idle_spike3 fire_arrow3 spread_core3 st_glow idle_arrow fire_arrow spread_arrow spread_glow hit_flash_heavy hit_core_heavy hit_sparks_heavy hit_ring_heavy hit_flash_boss hit_core_boss hit_sparks_boss hit_ring_boss",
 		dropped = {
@@ -60,22 +47,9 @@ local STUDY = {
 			sum_pillar = "pillar was a mesh; sum_glow replaces it",
 		},
 	},
-	C02 = { -- emitter-first (W-155): the scratch mesh / rim frame mesh became Spike lanes and rings; every study id is present
-		ids = "idle_rim fire_scratch fire_sparks flight_core flight_trail hit_flash hit_scratch hit_sparks proc_slash proc_badge status_scratch_mark merge_ring merge_sparks summon_scratch summon_smoke_dust",
-		extra = "idle_glow idle_glints fire_glow fire_scratch2 fire_scratch3 flight_halo flight_sparks hit_glow proc_slash2 proc_slash3 proc_slash4 proc_glow status_glints merge_ripple merge_glow summon_ripple summon_scratch2 summon_scratch3 hit_flash_heavy hit_glow_heavy hit_scratch_heavy hit_sparks_heavy hit_flash_boss hit_glow_boss hit_scratch_boss hit_sparks_boss fs_scratch fs_scratch2 fs_scratch3 fs2_scratch fs_flash",
-		dropped = { summon_ripple = "ring removed in round 3: the draft shows ground scratches and dust, not rings" },
-	},
-	C03 = { -- emitter-first (W-155/W-170): every study id is present; hammer mesh kept as one small accent per hit/proc/summon beat
-		ids = "idle_emblem_glow fire_emblem_lift fire_dust flight_core flight_streak hit_flash hit_core hit_sparks proc_slam_2 proc_badge status_disc merge_ring merge_sparks summon_hammer_drop summon_smoke_dust",
-		extra = "idle_halo idle_motes fire_sparks flight_halo proc_chunk proc_sparks proc_glints merge_dash merge_dust status_dust idle_hammer summon_ripple hit_chunk hit_chunk_heavy hit_chunk_boss hit_embers hit_embers_heavy hit_embers_boss hit_flash_heavy hit_flash_boss hit_core_heavy hit_core_boss hit_sparks_heavy hit_sparks_boss fs_emblem_gold fs_glow fs_sparks",
-	},
 	C15 = { -- emitter-first (W-155): the coin and mini-dice meshes became emitters; hit variants carry _heavy / _boss
 		ids = "idle_glow fire_glow_gather fire_core_flick fire_sparks_flick flight_coin flight_glow flight_trail hit_burst hit_rays hit_stars hit_numeral_badge merge_ring merge_stars summon_mini_dice summon_sparks summon_glow",
 		extra = "roll_flicker idle_glints hit_glow hit_ring hit_burst_heavy hit_rays_heavy hit_stars_heavy hit_glow_heavy hit_ring_heavy hit_burst_boss hit_rays_boss hit_stars_boss hit_glow_boss hit_ring_boss status_glow summon_mini_dice2 summon_pips4 summon_pips5 settle_face settle_pips settle_glow settle_face_hi settle_pips_hi settle_glow_hi status_numeral",
-	},
-	C05 = { -- emitter-first (W-155): brackets / lock reticle = C05_Reticle emitter, orb = HardGlow + SoftGlow, tail = Streak; hit variants carry _heavy / _boss
-		ids = "idle_brackets fire_brackets_in fire_centre_dot flight_core flight_glow flight_trail hit_flash hit_core hit_sparks proc_reticle proc_lock_flash status_ground_mark merge_ring merge_sparks summon_reticle_stamp summon_glint",
-		extra = "idle_glow status_glow merge_glow hit_flash_heavy hit_core_heavy hit_sparks_heavy hit_flash_boss hit_core_boss hit_sparks_boss",
 	},
 	C07 = { -- emitter-first (W-155): orb, halo, smear, bloom and chain glows are emitters, the arc is the one Beam; hit variants carry _heavy / _boss
 		ids = "idle_glow fire_gather fire_muzzle flight_core flight_glow flight_smear hit_core hit_glow hit_sparks proc_arc proc_extra_core proc_extra_glow merge_ring merge_sparks summon_core summon_smoke_dust summon_sparks",
@@ -127,7 +101,7 @@ local STUDY = {
 			freeze_nudge = "screen layers are refused for Rare",
 		},
 	},
-	R01 = { -- emitter-first (W-155/W-193): the hexagon is the FxTex_HexMark texture (core + flat ring), glows SoftGlow, ticks HardGlow dots; hit variants carry _heavy / _boss
+	XR01 = { -- old R01 study ids: source of the R11 temp copy only (R01 has its own profile, tests/luau/dicevfx_w1_rares.spec.luau); emitter-first (W-155/W-193): the hexagon is the FxTex_HexMark texture (core + flat ring), glows SoftGlow, ticks HardGlow dots; hit variants carry _heavy / _boss
 		ids = "idle_glow idle_motes fire_core fire_sparks fire_glow fl_core fl_trail fl_glow fl_sparks hit_flash hit_core hit_ring hit_ticks mk_telegraph mk_pop mk_pop_flash st_start_marks st_start_ring st_loop_marks st_loop_ring st_marks_dissolve st_ring_fade mg_ring mg_stars mg_flash mg_motes sm_core sm_ring sm_glow",
 		extra = "idle_hex st_start_glow st_loop_glow hit_flash_heavy hit_core_heavy hit_ring_heavy hit_ticks_heavy hit_flash_boss hit_core_boss hit_ring_boss hit_ticks_boss hx1_mark1 hx1_ring hx1_glow hx2_mark1 hx2_mark2 hx2_ring hx2_glow hx3_mark1 hx3_mark2 hx3_mark3 hx3_ring hx3_glow hx1_mark1_boss hx1_ring_boss hx1_glow_boss hx2_mark1_boss hx2_mark2_boss hx2_ring_boss hx2_glow_boss hx3_mark1_boss hx3_mark2_boss hx3_mark3_boss hx3_ring_boss hx3_glow_boss",
 		dropped = { mk_nudge = "screen layers are refused for Rare" },
@@ -183,43 +157,6 @@ local STUDY = {
 			merge_light = "point light dropped: layer cap 6",
 			merge_tint = "merge screen tint dropped: layer cap 6 (spawn_tint keeps the ability tint)",
 			sm_godrays = "god-ray shafts dropped: layer cap 6, sm_pillar Streak carries it",
-		},
-	},
-	M04 = { -- emitter-first (W-155/W-195): star = Star4, glows = SoftGlow, rings = flat RingThin emitters, rays / sweep = Streak; crit = ability[1], sweep = [2], singularity start / loop / end = [3..5]; hit variants carry _heavy / _boss
-		ids = "idle_orbit idle_motes idle_glint idle_light fire_gather fire_flare fire_light flight_star flight_glow flight_streak flight_streak_head flight_motes flight_light hit_flash hit_star hit_ghost hit_glow hit_motes hit_smoke hit_ring hit_light hit_nudge crit_star crit_glow crit_rays crit_flash crit_label crit_light crit_tint crit_nudge sweep_star sweep_trail sweep_light sing_aura sing_crown sing_badge ma_dust ma_sparks ma_flare mb_motes mb_ground_ring mb_light mc_pillar mc_tint md_stars_in md_flash md_echo_ring md_fade_motes star_pop motes pillar sparkle summon_base_ring",
-		extra = "orb_red orb_blue trail_red trail_blue idle_glow fire_glow fire_star sweep_glow sing_rim sing_aura_loop sing_crown_loop sing_aura_end sing_crown_end sum_glow hit_flash_heavy hit_star_heavy hit_ghost_heavy hit_glow_heavy hit_ring_heavy hit_smoke_heavy hit_flash_boss hit_star_boss hit_ghost_boss hit_glow_boss hit_ring_boss hit_smoke_boss sing_pulse_star sing_pulse_ring sing_pulse_flash sing_5x sing_5x_start",
-		dropped = {
-			idle_orbit = "revamp pilot: the red / blue orbs (orb_red, orb_blue) replace the idle ring",
-			idle_motes = "revamp pilot: orbs + trails replace the idle motes",
-			idle_glint = "revamp pilot: orbs replace the top-face glint",
-			crit_light = "point light dropped: 6-layer Mythic cap, crit_label takes the slot",
-			hit_light = "heavy / boss point light dropped: 6-layer Mythic cap",
-			hit_nudge = "heavy / boss screen nudge dropped: 6-layer Mythic cap",
-			hit_ring = "heavy / boss only (hit_ring_heavy, hit_ring_boss)",
-			crit_nudge = "folded into crit_tint (one screen layer carries tint + nudge)",
-			sweep_light = "a static point light cannot follow the sweep; sweep_glow carries it",
-			sing_badge = "5x badge plate never renders (R15); owner list",
-			ma_dust = "merge dust ring dropped: 6-layer cap, mb_ground_ring is the ground ring",
-			ma_sparks = "merge sparks dropped: 6-layer cap, md_stars_in / md_fade_motes carry them",
-			ma_flare = "merge flare dropped: 6-layer cap, md_flash carries it",
-			mb_motes = "merge motes dropped: 6-layer cap, md_fade_motes carries them",
-			mb_light = "merge light dropped: 6-layer cap",
-			mc_pillar = "pillar was a mesh; dropped for the 6-layer cap (summon pillar is a Streak)",
-		},
-	},
-	L04 = { -- emitter-first (W-155/W-195): horizon blade = aimed Streak, diamond = Star4, horizon lines = Streak, row line = beam; hit variants carry _heavy / _boss
-		ids = "idle_light idle_diamond idle_streak idle_motes fire_light fire_diamond fire_gather fire_flash flight_core flight_trail flight_light flight_sparks flight_motes hit_flash hit_core hit_sparks hit_ring hit_glow hit_smoke hit_line hit_light hit_nudge hit_sweep hit_rings act_flash act_run act_sparks act_peak act_bar act_tag act_tint act_nudge held_run held_light held_studs held_motes deact_run deact_light deact_sparks deact_tag left_line merge_dust merge_sparks merge_flare merge_ring merge_band merge_pillar merge_tint sum_band sum_diamond sum_ring sum_sparks sum_light",
-		extra = "idle_glow fire_glow hit_flash_heavy hit_core_heavy hit_sparks_heavy hit_glow_heavy hit_ring_heavy hit_flash_boss hit_sweep_r hit_sparks_boss hit_glow_boss hit_line_boss act_edge act_glow act_peak_glow flight_glow flight_sparks_r flight_motes_r boost_glow held_studs_r held_glow deact_flash sum_glow hit_core_r hit_core_heavy_r",
-		dropped = {
-			left_line = "leftover decal dropped: 6-layer cap, replaced by the right-going hit_core_r line (X-only spread)",
-			hit_line = "leftover decal dropped: 6-layer cap, replaced by hit_core_heavy_r (X-only spread)",
-			hit_smoke = "neutral smoke dropped: heavy / boss are at the 6-layer Legendary cap; the glow ramp ends warm grey",
-			hit_light = "point light dropped: 6-layer cap on heavy / boss, the SoftGlow carries it",
-			hit_nudge = "screen nudge dropped: 6-layer cap on heavy / boss",
-			act_tag = "BADGE plate does not render (R15); the activation reads from the beam, glow pops and tint",
-			act_nudge = "folded into act_tint (one screen layer carries tint + nudge)",
-			deact_tag = "BADGE plate does not render (R15)",
-			merge_dust = "merge dust dropped: 6-layer cap (merge tint kept, W-087)",
 		},
 	},
 	XL04 = { -- emitter-first (W-155/W-195): column bolt = upright Streak, cap / chips = squashed HardGlow, rays = vertical Streak, rings = RingThin / decals, column line = beam; hit variants carry _heavy / _boss
@@ -296,27 +233,12 @@ local STUDY = {
 			down_light = "per-die point light dropped: scene light cap; down_glow_n carries it",
 		},
 	},
-	R02 = { -- emitter-first (W-155/W-193): the coin is a flat HardGlow oval, the 8-ray burst is a tilted Star4 + Streak rays, rings are RingThin, glints are Star4; hit variants carry _heavy / _boss
+	XR02a = { -- old R02 study ids: source of the R12 temp copy only (R02 has its own profile); emitter-first (W-155/W-193): the coin is a flat HardGlow oval, the 8-ray burst is a tilted Star4 + Streak rays, rings are RingThin, glints are Star4; hit variants carry _heavy / _boss
 		ids = "idle_glow idle_motes fire_coin fire_gather fire_glow fl_coin fl_trail fl_sparks fl_glow hit_flash hit_core hit_rays hit_ring pay_tele pay_coins tail_glints mg_ring mg_stars mg_flash mg_motes sm_coin sm_ring sm_glints",
 		extra = "pay_label fire_rim pay_rim sm_rim hit_star hit_glints pay_bonus pay_glints pay_glow status_glow sm_glow hit_flash_heavy hit_star_heavy hit_core_heavy hit_rays_heavy hit_glints_heavy hit_ring_heavy hit_flash_boss hit_star_boss hit_core_boss hit_rays_boss hit_glints_boss hit_ring_boss",
 		dropped = {
 			pay_nudge = "screen layers are refused for Rare",
 			fl_rim = "flight coin sprite carries its own rim (flight fix 5)",
-		},
-	},
-	E01 = { -- emitter-first (W-155): glints = Sparkle4, flat pane = Chip, rings = Shockwave / RingThin / RingThick or ground decals; hit variants carry _heavy / _boss
-		ids = "rim_glow glint_sweep motes light gather flash halo orb glow streak trail lift ring faint flecks ring2 shell rim beam diamond flare ground_shockwave ground die_scale",
-		extra = "merge_beam fire_flash flight_glints hit_flash hit_ring hit_ring2 hit_faint hit_flecks hit_flecks_heavy hit_flecks_boss hit_flash_heavy hit_ring_heavy hit_faint_heavy hit_ring2_heavy hit_flash_boss hit_ring_boss hit_faint_boss hit_ring2_boss hit_flare_boss beam_core copy_motes merge_shell merge_flare sm_shell sm_rim sm_flare sm_glints",
-		dropped = {
-			flash = "renamed with a beat prefix: ids are unique per profile (hit_flash / fire_flash)",
-			flare = "renamed with a beat prefix: ids are unique per profile (merge_flare / sm_flare)",
-			ring = "renamed with a beat prefix: ids are unique per profile (hit_ring)",
-			ring2 = "renamed with a beat prefix: ids are unique per profile (hit_ring2_*)",
-			faint = "renamed with a beat prefix: ids are unique per profile (hit_faint)",
-			flecks = "renamed with a beat prefix: ids are unique per profile (hit_flecks)",
-			light = "point lights are not a schema-2 emitter layer: the SoftGlow shells carry the read",
-			lift = "Highlight on the enemy is not a schema-2 layer and the hit beats are at the 5-layer Epic cap",
-			die_scale = "the die scale pop is the board's, not an effect layer",
 		},
 	},
 	XE13 = { -- emitter-first (W-155): the coin is a flat HardGlow oval over a darker rim, spikes are VelocityParallel Streaks, the timer is a flat RingThick; ids are this profile's own; hit variants carry _heavy / _boss
@@ -596,6 +518,7 @@ local function each(profile, f)
 	end
 end
 
+-- C04 Venomfang and C05 Deadeye (overhaul profiles): tests/luau/dicevfx_w1_commons2.spec.luau; R01-R04: tests/luau/dicevfx_w1_rares.spec.luau; L02, M01: tests/luau/dicevfx_w1_legmyth.spec.luau
 local TEMP_FROM = { -- TEMP profiles (copies of an old die's profile) -> the STUDY entry of that old die
 	C08 = "XC10",
 	C09 = "XC11",
@@ -608,41 +531,33 @@ local TEMP_FROM = { -- TEMP profiles (copies of an old die's profile) -> the STU
 	C18 = "C14",
 	C19 = "C15",
 	C20 = "C06",
-	E02 = "XE14",
-	E03 = "E11",
 	E05 = "E04",
 	E06 = "E01",
 	E08 = "XE13",
 	E09 = "XE14",
 	E10 = "E11",
 	E12 = "XE14",
-	L01 = "XL11",
-	L02 = "XL05",
-	L03 = "XL10",
 	L05 = "XL07",
 	L06 = "XL09",
 	L08 = "XL02",
-	M01 = "XM05", -- Dreadwing (Mythic, TEMP Marauder copy)
-	M02 = "XM05",
-	M03 = "XM05",
-	R03 = "R06",
 	R07 = "XR05",
 	R08 = "XR05",
-	R09 = "R04",
+	R09 = "XR04",
 	R10 = "R06",
-	R11 = "R01",
-	R12 = "R02",
+	R11 = "XR01",
+	R12 = "XR02a",
 	R13 = "R05",
 	R14 = "XR02",
 	R15 = "XR05",
-	R16 = "R04",
+	R16 = "XR04",
 	S01 = "XS01",
 	S02 = "XS02",
-	S03 = "XM02", -- Revenant (Secret, TEMP Eclipse copy)
-	S04 = "XE14", -- Sanguine (Secret, TEMP Surge copy)
 }
 for id, from in TEMP_FROM do
 	STUDY[id] = STUDY[from]
+end
+for _, id in { "L05", "L06", "L07", "L08", "S01", "S02" } do -- SECRET identity profiles (tests/luau/dicevfx_lms_secret.spec.luau) / LEG_B identity profiles: new layer ids, no study set (tests/luau/dicevfx_lms_legb.spec.luau)
+	STUDY[id] = nil
 end
 for key in STUDY do
 	if key:sub(1, 1) == "X" then
@@ -713,16 +628,6 @@ test("L07: emitter-first layer mix", function()
 	end)
 	expectEq(meshes, 0)
 	expect(first / total >= 0.75, ("emitter-first share %d/%d"):format(first, total))
-end)
-
-test("S01: lane layers hold (loop alone ends at dur) and 7 segments fit the 24-emitter pool", function()
-	local profile = require(Effects.Dice.Profiles.S01)
-	local lane = profile.beats.ability[4]
-	expectEq(lane.name, "lane")
-	for _, l in lane.layers do
-		expectEq(l.hold, true, l.id .. " hold")
-	end
-	expect(#lane.layers * profile.MAX_SEGMENTS <= 16, "lane emitters leave pool headroom")
 end)
 
 test("L07: chips and ticks never span exactly 90 degrees (W-154)", function()
@@ -927,40 +832,7 @@ test("passthrough3: omitted stay nil, invalid rejected", function()
 	end
 end)
 
-test("S03: boost labels reach the Full phase as label layers with the server text slot, Low drops them", function()
-	local ab = require(Effects.Dice.Profiles.S03).beats.ability
-	for i, want in { [4] = "+50%", [5] = "+25%" } do
-		local full = Logic.toPhase(ab[i], "Full", false, {})
-		local n = 0
-		for _, l in full.layers do
-			if l.kind == "label" then
-				n += 1
-				expectEq(l.text, want)
-				expect(l.dur == ab[i].dur_ms, "label spans the beat")
-			end
-		end
-		expectEq(n, 1)
-		for _, l in Logic.toPhase(ab[i], "Low", false, {}).layers do
-			expect(l.kind ~= "label", "label dropped on Low")
-		end
-	end
-end)
-
-test("S03: no PALE (near-white) stop on the boost streaks or the active rim", function()
-	local B = require(Effects.Dice.Profiles.S03).beats.ability
-	local function check(beat, ids)
-		for _, l in beat.layers do
-			if ids[l.id] then
-				for _, c in l.colors do
-					expect(c ~= "#FFE56A" and c ~= "#FFFFFF", l.id .. " has a near-white stop")
-				end
-			end
-		end
-	end
-	check(B[2], { act_rim = true, act_pulse = true })
-	check(B[4], { boost_rise = true })
-	check(B[5], { boost_rise_boss = true })
-end)
+-- S03 Revenant and S04 Sanguine (overhaul profiles): tests/luau/dicevfx_w1_secrets.spec.luau
 
 -- r11 needle rule: a VelocityParallel sprite points its bright head along the particle velocity and spans +-size about its
 -- attachment. Aimed trails therefore emit Front (head toward the shot) with att_offset z (= behind) of about size x (0.85 - 0.75 x squash) (measured: half-length grows as squash goes negative), capped at the schema's 6.
@@ -968,7 +840,7 @@ test(
 	"flight trails: aimed Streak sprites emit Front and sit a half-length behind the head (no forward needle)",
 	function()
 		local skip = { S01 = true, S02 = true } -- owner-approved flights
-		for _, id in { "C02", "C03", "C04", "C05", "C06", "C07", "C09", "L04", "L06", "R02", "M01", "M02" } do
+		for _, id in { "C02", "C03", "C05", "C06", "C07", "C09", "L04", "L06", "R02", "M01", "M02" } do
 			if skip[id] then
 				continue
 			end
@@ -997,47 +869,9 @@ test(
 	end
 )
 
--- M04 revamp pilot: red + blue energy orbs orbit the die (baked clip, FxAnimPlayer), trails on Full only, static on reduced motion.
+-- M04 idle (orbs on a figure-8 clip, Low / reduced rules): tests/luau/dicevfx_lms_mythic.spec.luau
 local Quality = require(Effects.Dice.Quality)
 local FxAnimLogic = require(Effects.Dice.FxAnimLogic)
-
-test("M04 idle: looping orbit clip, two orbs half a turn apart, validates", function()
-	local clip = require(Effects.Dice.ClipData.M04)["M04_idle"]
-	expectEq(FxAnimLogic.validate(clip), nil)
-	expectEq(clip.Loop, true)
-	local red, blue = FxAnimLogic.sample(clip, "orb_red", 0), FxAnimLogic.sample(clip, "orb_blue", 0)
-	expect(math.abs(red.px - blue.px) > 6, "orbs start on opposite sides")
-	local first, wrap =
-		FxAnimLogic.sample(clip, "orb_red", 0), FxAnimLogic.sample(clip, "orb_red", FxAnimLogic.duration(clip))
-	expectNear(first.px, wrap.px, 1e-6, "loop closes on itself")
-	expectNear(first.pz, wrap.pz, 1e-6, "loop closes on itself (z)")
-end)
-
-test("M04 idle: Full = orbs + trails + halos, Low = orbs only (lite halo), reduced = orbs only, no trail", function()
-	local idle = require(Effects.Dice.Profiles.M04).beats.idle
-	local full = Logic.clipTracks(idle, "Full", false)
-	expectEq(full.orb_red.mesh, "Fx_Orb")
-	expect(full.orb_red.trail ~= nil and full.orb_blue.trail ~= nil, "trails on Full")
-	expect(full.orb_red.halo ~= nil and full.orb_red.halo.lite == false, "full halo")
-	local low = Logic.clipTracks(idle, "Low", false)
-	expect(low.orb_red ~= nil and low.orb_blue ~= nil, "Low keeps both orbs")
-	expect(low.orb_red.trail == nil and low.orb_red.halo.lite == true, "Low: no trail, lite halo")
-	local reduced = Logic.clipTracks(idle, "Reduced", true)
-	expect(reduced.orb_red.trail == nil and reduced.orb_blue.trail == nil, "reduced motion: no trails")
-	expect(reduced.orb_red.halo.lite == true, "reduced motion: lite halo")
-	local phase = Logic.toPhase(idle, "Full", false)
-	for id, l in phase.layers do
-		expect(l.kind ~= "mesh" and l.kind ~= "trail", id .. " clip layers stay out of the Loop phase")
-	end
-end)
-
-test("M04 idle: beat caps (layers, live particles) hold on every tier", function()
-	local idle = require(Effects.Dice.Profiles.M04).beats.idle
-	for _, q in Quality.TIERS do
-		local e = Logic.estimate(idle, q :: any)
-		expect(e.layers <= 6 and e.live <= 150, q .. " layers " .. e.layers .. " live " .. e.live)
-	end
-end)
 
 test("pointOf: lookAt accepts parts and bare Vector3 points (crit sweep passed Vector3)", function()
 	local v = Vector3.new(1, 2, 3)

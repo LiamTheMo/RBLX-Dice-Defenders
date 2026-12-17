@@ -90,7 +90,7 @@ test("Evolve rejects bad input with a code and changes nothing", function()
 end)
 
 test("profile v20: Evolved becomes Evo, junk stages are dropped, Evo is capped per die", function()
-	expectEq(ProfileSchema.VERSION, 22, "version")
+	expectEq(ProfileSchema.VERSION, 23, "version")
 	-- the steps up to v21 speak the old roster's ids: old M01 (Twin Void) is the new M04, old L02 a retired one-stage Legendary
 	local steps = ProfileSchema.MigrateTo({
 		Version = 19,
@@ -103,7 +103,7 @@ test("profile v20: Evolved becomes Evo, junk stages are dropped, Evo is capped p
 	expectEq(steps.Dice.M01.Evolved, nil, "the old flag is gone")
 	expectEq(steps.Dice.L02.Evo, nil, "no stage")
 	local q = ProfileSchema.Migrate({
-		Version = 22,
+		Version = 23,
 		Dice = {
 			M04 = { Level = 1, Copies = 0, Evo = 2 },
 			L02 = { Level = 1, Copies = 0, Evo = 2 }, -- Legendary has one stage only

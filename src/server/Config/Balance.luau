@@ -17,9 +17,6 @@ Balance.TickHz = 10
 
 -- Attacks per second = Dice rate x PipRate[pip] (each pip is its own shooter); per-hit damage has no pip term (*tune*).
 Balance.PipRate = table.freeze({ 1, 2, 3, 4, 5, 6, 7 })
--- In-match Power Up per die type (Rules/Match.TryPowerUp): tier 1..Max, Costs[tier] MP buys tier + 1, each tier adds
--- DamagePerTier of the base hit damage to every die of that type. Match-only, never persisted (*tune*).
-Balance.PowerUp = table.freeze({ Max = 5, Costs = table.freeze({ 100, 200, 400, 700 }), DamagePerTier = 0.10 })
 -- Most attack-speed bonus (fraction) one die receives from adjacent aura dice combined (Dice `aura`) (*tune*).
 Balance.AuraCap = 0.30
 -- Account-wide crit (every die, every player): Chance is a percent per shot; Damage the starter multiplier (a crit hits for
@@ -177,10 +174,10 @@ Balance.Remotes = table.freeze({
 	UpgradeDie = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	TraitSwap = table.freeze({ rate = 10, burst = 12 }),
 	TraitReroll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
-	PowerUp = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Cast = table.freeze({ rate = 2, burst = 4 }), -- *tune* (Config/Movesets.CastGap is the real gap between two taps)
 	EvolveDie = table.freeze({ rate = 2, burst = 4 }), -- *tune*
 	RaiseMastery = table.freeze({ rate = 4, burst = 6 }), -- *tune*
+	EquipTitle = table.freeze({ rate = 4, burst = 6 }), -- *tune*
 	ClaimRefund = table.freeze({ rate = 1, burst = 3 }),
 	FinishOnboarding = table.freeze({ rate = 1, burst = 3 }),
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
@@ -224,6 +221,7 @@ Balance.RevampRefund = table.freeze({
 	Pool = "Standard", -- the Config/Roll pool whose odds, price and pity price the dice
 	MaxGems = 10_000_000, -- per-profile caps, 10x the first draft so one Secret (1M Gems) no longer eats the whole cap *tune*
 	MaxCoins = 100_000_000,
+	MaxCrystals = 1_000_000, -- per-profile cap on the Trait Crystal refund (docs/REFUND_TRAIT_CRYSTALS.md); only guards corrupt data
 })
 
 return table.freeze(Balance)

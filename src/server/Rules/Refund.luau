@@ -3,7 +3,9 @@
 --   Copies of rarity r the profile ever got = (1 unlock copy, free for a starter die) + spare Copies + copies spent on levels.
 --   Gems of r  = Copies x ExpectedRolls(r) x the pool's one-roll price; Gold = the Gold its level-ups cost, exactly.
 -- The player takes the record with the claim popup (client Refund menu, ClaimRefund remote -> Refund.Claim); the record is decided on join.
--- Profile.Refund = { Claimed, Gems, Coins, Version, Breakdown = { [rarity] = { Copies, Gems, Coins } } }: absent = not decided yet.
+-- Profile.Refund = { Claimed, Gems, Coins, Version, Breakdown = { [rarity] = { Copies, Gems, Coins } }, Crystals?, CrystalsClaimed? }:
+-- absent = not decided yet. Trait Crystals (docs/REFUND_TRAIT_CRYSTALS.md) have their own once-flag: Crystals == nil = not decided, so a
+-- profile whose gem refund was decided long ago still gets its crystals exactly once; Claimed and CrystalsClaimed are paid separately.
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local LegacyDice = require(script.Parent.Parent.Config.LegacyDice)
@@ -13,6 +15,7 @@ local Rewards = require(script.Parent.Rewards)
 local Roll = require(script.Parent.Roll)
 local Validate = require(script.Parent.Validate)
 local DieMastery = require(game:GetService("ReplicatedStorage").Shared.DieMastery)
+local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 
 local Refund = {}
 
@@ -110,6 +113,56 @@ function Refund.Compute(profile: any, cfg: any?, legacy: boolean?)
 	return out
 end
 
+-- Expected rerolls to land a trait of `rarity` or better again: 1 / p, p = the share of Traits.Pick's rarity weights at or above it
+-- (geometric mean). Common = 0 (nothing worth paying for); there is no pity on rerolls. nil = unknown rarity.
+function Refund.ExpectedRerolls(rarity: any): number?
+	local at = table.find(TraitDefs.Rarities, rarity)
+	if at == nil or at == 1 then
+		return if at == 1 then 0 else nil
+	end
+	local total, hit = 0, 0
+	for i, r in TraitDefs.Rarities do
+		total += TraitDefs.Weights[r]
+		if i >= at then
+			hit += TraitDefs.Weights[r]
+		end
+	end
+	return total / hit
+end
+
+-- { Crystals, Capped, Breakdown = { [rarity] = { Count, Crystals } } }: per trait on an owned die (the active Trait and the StoredTrait
+-- slot, unknown ids and corrupt entries skipped) ceil(ExpectedRerolls x TraitDefs.Cost) Crystals. Each trait is capped by itself at the
+-- Secret figure (the dearest tier, so the cap only guards a bad table) and the profile at cfg.MaxCrystals. Spent crystals are not counted.
+function Refund.TraitCrystals(profile: any, cfg: any?)
+	cfg = cfg or Balance.RevampRefund
+	local out = { Crystals = 0, Capped = false, Breakdown = {} }
+	local owned = if type(profile) == "table" then profile.Dice else nil
+	if type(owned) ~= "table" then
+		return out
+	end
+	local top = math.ceil(Refund.ExpectedRerolls(TraitDefs.Rarities[#TraitDefs.Rarities]) * TraitDefs.Cost)
+	local sum = 0
+	for id, entry in owned do
+		if type(id) == "string" and Dice.Types[id] ~= nil and type(entry) == "table" then
+			for _, key in { "Trait", "StoredTrait" } do
+				local trait = if type(entry[key]) == "string" then TraitDefs.ById[entry[key]] else nil
+				local rerolls = if trait then Refund.ExpectedRerolls(trait.Rarity) else 0
+				if rerolls and rerolls > 0 then
+					local each = math.min(math.ceil(rerolls * TraitDefs.Cost), top)
+					local row = out.Breakdown[trait.Rarity] or { Count = 0, Crystals = 0 }
+					row.Count += 1
+					row.Crystals += each
+					out.Breakdown[trait.Rarity] = row
+					sum += each
+				end
+			end
+		end
+	end
+	out.Crystals = cap(sum, cfg.MaxCrystals or Balance.RevampRefund.MaxCrystals)
+	out.Capped = out.Crystals < sum
+	return out
+end
+
 -- v21 -> v22: the retired dice (`retired` = { [oldId] = stored entry }) are paid back into profile-shaped `record` (a cleaned
 -- Refund record or nil) and the new record is returned: a pending one grows, a claimed or absent one becomes a new pending one.
 -- Nothing to pay (no entries, or no copies and no Gold) returns `record` unchanged.
@@ -137,6 +190,8 @@ function Refund.AddRetired(record: any, retired: any, cfg: any?): any
 		Coins = math.min(coins, cfg.MaxCoins),
 		Version = 22,
 		Breakdown = breakdown,
+		Crystals = if type(record) == "table" then record.Crystals else nil, -- the crystal decision is independent of the gem one
+		CrystalsClaimed = if type(record) == "table" then record.CrystalsClaimed else nil,
 	}
 end
 
@@ -158,32 +213,51 @@ function Refund.Claim(profile: any, cfg: any?): (boolean, any)
 	if type(record) ~= "table" then
 		return false, "NoRefund"
 	end
-	if record.Claimed == true then
+	local gemsOwed, crystalsOwed = record.Claimed == false, record.CrystalsClaimed == false
+	if not gemsOwed and not crystalsOwed then
 		return false, "AlreadyClaimed"
 	end
 	local bundle = {}
-	local gems = if Validate.IsInt(record.Gems, 0, cfg.MaxGems) then record.Gems else 0
-	local coins = if Validate.IsInt(record.Coins, 0, cfg.MaxCoins) then record.Coins else 0
+	local gems = if gemsOwed and Validate.IsInt(record.Gems, 0, cfg.MaxGems) then record.Gems else 0
+	local coins = if gemsOwed and Validate.IsInt(record.Coins, 0, cfg.MaxCoins) then record.Coins else 0
+	local crystals = if crystalsOwed and Validate.IsInt(record.Crystals, 0, cfg.MaxCrystals or Balance.RevampRefund.MaxCrystals) then record.Crystals else 0
 	if gems > 0 then
 		bundle.Gems = gems
 	end
 	if coins > 0 then
 		bundle.Gold = coins
 	end
+	if crystals > 0 then
+		bundle.TraitCrystals = crystals
+	end
 	if next(bundle) and not Rewards.Apply(profile, bundle) then
 		return false, "Overflow"
 	end
-	record.Claimed = true
+	if gemsOwed then
+		record.Claimed = true
+	end
+	if crystalsOwed then
+		record.CrystalsClaimed = true
+	end
 	return true, bundle
 end
 
--- What the claim popup shows: { Gems, Coins, Breakdown = { [rarity] = { Copies, Gems, Coins } } } while a record is unclaimed, else nil.
+-- What the claim popup shows: { Gems, Coins, Crystals, Breakdown = { [rarity] = { Copies, Gems, Coins } } } while a record is unclaimed, else nil.
 function Refund.Pending(profile: any)
 	local record = if type(profile) == "table" then profile.Refund else nil
-	if type(record) ~= "table" or record.Claimed ~= false then
+	if type(record) ~= "table" then
 		return nil
 	end
-	return { Gems = record.Gems, Coins = record.Coins, Breakdown = record.Breakdown }
+	local gems, crystals = record.Claimed == false, record.CrystalsClaimed == false
+	if not gems and not crystals then
+		return nil
+	end
+	return {
+		Gems = if gems then record.Gems else 0,
+		Coins = if gems then record.Coins else 0,
+		Crystals = if crystals then record.Crystals else 0,
+		Breakdown = if gems then record.Breakdown else {},
+	}
 end
 
 -- The join hook. Returns whether the profile changed (and must be saved). Flag off, or the profile already decided (a new
@@ -191,16 +265,28 @@ end
 -- asked, and leaves the record pending: the player takes it with the claim popup (Refund.Claim), so nothing is paid on join.
 function Refund.OnJoin(profile: any, version: number, cfg: any?): boolean
 	cfg = cfg or Balance.RevampRefund
-	if cfg.Enabled ~= true or type(profile) ~= "table" or type(profile.Dice) ~= "table" or profile.Refund ~= nil then
+	if cfg.Enabled ~= true or type(profile) ~= "table" or type(profile.Dice) ~= "table" then
 		return false
 	end
+	local record = profile.Refund
+	if record ~= nil then
+		if type(record) ~= "table" or record.Crystals ~= nil then
+			return false -- both decided already
+		end
+		local crystals = Refund.TraitCrystals(profile, cfg).Crystals -- a gem refund decided earlier: only the crystals are new
+		record.Crystals, record.CrystalsClaimed = crystals, crystals == 0
+		return true
+	end
 	local result = Refund.Compute(profile, cfg)
+	local crystals = Refund.TraitCrystals(profile, cfg).Crystals -- read before the reset below wipes the traits
 	profile.Refund = {
 		Claimed = result.Gems == 0 and result.Coins == 0, -- nothing owed: no popup
 		Gems = result.Gems,
 		Coins = result.Coins,
 		Version = version,
 		Breakdown = result.Breakdown,
+		Crystals = crystals,
+		CrystalsClaimed = crystals == 0,
 	}
 	if cfg.ResetInventory == true then
 		resetDice(profile)

@@ -428,3 +428,40 @@ test("NewDiceStyles: merge adds exactly the registered ids and leaves other entr
 		expect(styles[id] ~= nil, id .. " style merged")
 	end
 end)
+
+-- Persistent idle (docs/DICE_IDLE_PERSISTENT.md): decal-type layers are ONE steady particle, re-emitted only to dodge the lifetime cap.
+local Layers = require(Effects.Dice.Layers)
+
+test("steady layer: exactly one particle per period for 100 s, rotation phase kept, nothing left behind", function()
+	local host = fakeHost(24)
+	local ring = Layers.steadyOf({
+		kind = "emitter", texture = "sparkles", role = "RING", rate = 0.6, lifetime = 2, rotSpeed = { 20, 20 },
+		size = { { 0, 6 }, { 1, 6 } }, transparency = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } },
+	})
+	local handle = EmitterLayers.Play({ ring }, AT, false, 1, nil, "Ambient")
+	expect(handle ~= nil, "plays")
+	host.advance(100, 0.1)
+	local e = host.refs[1]
+	expect(e.emitted >= 5 and e.emitted <= 6, "one particle per 20 s (+ the first), got " .. tostring(e.emitted))
+	expectEq(#host.refs, 1, "one emitter for the whole time")
+	expect(host.pool.live() == 1, "still held after 100 s (no restart, no end)")
+	local phase = e.Rotation[1]
+	expect(phase >= 0 and phase < 360 and e.Rotation[2] == phase, "re-emit keeps the spin phase")
+	handle.cancel()
+	expectEq(host.pool.live(), 0, "cancel returns the emitter")
+end)
+
+test("Layers.expand: persist makes decals steady and streams endless; without persist nothing changes", function()
+	local ring = { kind = "emitter", texture = "sparkles", role = "RING", rate = 0.6, lifetime = 2, window = { 0, 2 }, hold = true,
+		transparency = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } } }
+	local mote = { kind = "emitter", texture = "sparkles", role = "SPARKS", rate = 2, lifetime = 1.5, window = { 0, 2 }, hold = true, speed = 1 }
+	local s = Layers.expand(ring, { persist = true })
+	expectEq(s.burst, 1, "one particle")
+	expectEq(s.rate, nil, "no rate")
+	expectEq(s.window, nil, "no window")
+	expect(s.steady ~= nil and s.lifetime == s.steady.life, "long lifetime")
+	expectEq(s.transparency[2][2], 0.12, "the plateau opacity is kept")
+	local m = Layers.expand(mote, { persist = true })
+	expect(m.rate == 2 and m.window[2] == math.huge, "a stream keeps its rate and runs until cancelled")
+	expectEq(Layers.expand(ring, { holdS = 12 }).window[2], 12, "non-persist: the old safety stop")
+end)

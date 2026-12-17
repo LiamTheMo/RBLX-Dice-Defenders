@@ -1,780 +1,490 @@
 --!strict
--- TEMPORARY profile for L03 Lunaris: a copy of the old L10 profile until this die gets its own VFX pass.
--- L03 Prism (Legendary), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (the relay cadence,
--- Pr.cells, the Eclipse lock and all damage are the server's; nothing here gates a reward). Source: _work_vfx\dice\L03\study.json
--- + emitter_build.md. Zero meshes: the faceted glass diamond is a Star4 emitter with unequal spin, rays are Spike emitters,
--- blooms are SoftGlow, rings are flat RingThin emitters, the refraction fan is three flat coloured beams (violet / pink /
--- lavender). Palette (note hex, no white stops): lavender #C9A8FF -> pink #FF8AF4 -> violet #7C4DFF, deep violet #2A1766
--- only as the under-layer; cyan #7FD8FF appears only on spectrum glints (the prism "split light" hint, no rainbow fan).
--- R-005 holds: no triangle outline, no stripes. Legendary: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash
--- layers, flight emitters on the orb are locked_to_part, the trail stays behind (unlocked, Back, offset).
--- Abilities: [1] proc (neighbour re-fire), [2] charge (Pq), [3] fan (beam per Pr.cells entry), [4] trigger (Pr.t accents).
+-- L03 Lunaris (Legendary, World 2, lavender #C9B8FF): moon crescents, reach that grows (docs/DICE_IDENTITY_VFX.md, LEG_A build in
+-- docs/DICE_IDENTITY_VFX_BUILD_LEG_A.md). Schema 2, authored on the die CENTRE (DiceOverhaul.MoveRouted routes its Mv markers through
+-- DiceMoves). Look only: the server owns every number. Legendary caps: <= 3 roles per beat (4 on the eclipse ultimate), <= 6 layers,
+-- idle live <= 20, Low keeps 2 non-flash layers. Front of the die is -Z.
+-- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): Slash Example (crescent sweep), Slashes ribbon (long thin cut), Mana charge (gather).
+-- Beat table: [1] split 450 (target), [2] fan 600 (die), [3] reach 550 (lane), [4] moonmark 1200 (target), [5] crimson 900 (lane centre),
+-- [6] crimson_bleed 450 (each enemy), [7] eclipse_gather 600 (die), [8] eclipse_rain 700 (each), [9] eclipse_disc 500 (die),
+-- [9] eclipse_exec 350 (each, Evo 1). pale (passive) has no beat.
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local em = B.em
+
 local L03 = {}
 
-local LAV, PINK, VIOLET, DEEP = "#C9A8FF", "#FF8AF4", "#7C4DFF", "#2A1766"
-local RAMP = { LAV, PINK, VIOLET } -- diamond / core / rays: pale lavender -> pink -> violet
-local HEAT = { PINK, VIOLET, DEEP } -- glow: ends deep violet so it reads on bright ground
-local RIM = { PINK, VIOLET, VIOLET } -- rings keep one bright SOFT stop
-local SPEC = { LAV, PINK, VIOLET } -- spectrum glints
-local SMOKE = { "#6A5C94", "#4A4A52", DEEP } -- grey-violet cloud
+local LAV, PALE, MOON, DEEP, CRIM, INK = "#C9B8FF", "#F1ECFF", "#FFFFFF", "#5E4AA8", "#C8283C", "#1A1030"
+local RAMP = { PALE, LAV, DEEP }
+local SOFT = { PALE, LAV, LAV }
+local RED = { "#FF8A98", CRIM, "#5A0C18" }
+local FRONT = { 0, 0.8, -2.2 } -- crescent anchor, in front of the die
+
+local function hit(sfx: string, k: number, chips: number, tier: number)
+	local b = H.hit("l03", sfx, k, chips, {
+		flash = "CK_Crescent",
+		chip = "ManaMote",
+		chipNeon = true,
+		hot = SOFT,
+		ramp = RAMP,
+	})
+	if tier >= 2 then -- heavy: a pale moon-phase cluster pops off the cut
+		table.insert(
+			b.layers,
+			em("l03_hit_phase" .. sfx, "CORE", "MoonPhase", "full", 0, 400, 3.4 * k, SOFT, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.4,
+				size_start = 1.2 * k,
+				neon = true,
+			})
+		)
+	end
+	return b
+end
 
 L03.schema = 2
 L03.id = "L03"
 L03.name = "Lunaris"
-L03.palette = { hot = PINK, mid = VIOLET, cool = DEEP }
-
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- Non-emitter layer (beam, light, screen, decal) with an explicit size triple.
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies on the floor
-local DROP = { squash = -0.6, orient = "VelocityParallel", spread = 180, drag = 3 } -- Spike ray thrown outward
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
--- Soft bloom: the one glow every beat leans on. Peak size `s`, starts small so it grows.
-local function glow(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.35 * s,
-		alpha_keys = SOFT(0.4, 0.6, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, HEAT, "outCubic", "linearOut", t)
-end
-
--- Flash: SoftGlow tinted to the die colour, alpha capped near 0.65 (never a Star flare).
-local function flash(id: string, at: number, dur: number, s: number)
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, RAMP, "easeOut", "decay", {
-		count = 1,
-		lifetime = 0.1,
-		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.35, 0.5, 1),
-	})
-end
-
--- The faceted glass diamond: a Star4 with unequal spin so it never reads as an equal-armed plus.
-local function diamond(id: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000 + 0.05,
-		size_start = 0.4 * s,
-		rot = { 6, 34 },
-		rot_speed = { -70, -30 },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "CORE", "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
-end
-
--- Spike rays / sparks thrown outward (unequal speeds = unequal lengths).
-local function rays(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	n: number,
-	s: number,
-	speed: { number },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = { count = n, lifetime = 0.25, speed_range = speed, size_start = 0.4 * s }
-	for k, v in DROP do
-		t[k] = v
-	end
-	local spec = o ~= nil and o.spectrum == true
-	for k, v in o or {} do
-		if k ~= "spectrum" then
-			t[k] = v
-		end
-	end
-	return em(id, "SPARKS", "Spike", tier, at, dur, s, if spec then SPEC else RAMP, "linearOut", "linearOut", t)
-end
-
--- Tiny glints beyond the rays (spectrum tinted).
-local function flecks(id: string, tier: string, at: number, dur: number, n: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.45,
-		speed_range = { 5, 11 },
-		spread = 180,
-		drag = 3,
-		rot = { 6, 40 },
-		rot_speed = { -120, 120 },
-		alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "Sparkle4", tier, at, dur, s, SPEC, "linearOut", "linearOut", t)
-end
-
--- Short grey-violet cloud under the glow (<= 0.3 s, end size <= 1).
-local function puff(id: string, at: number, dur: number, n: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.4,
-		size_start = 0.5,
-		speed_range = { 0.5, 2 },
-		spread = 90,
-		rot = { 0, 360 },
-		neon = false,
-		alpha_keys = { { 0, 0.5 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SMOKE-DUST", "Smoke2", "full", at, dur, 1.0, SMOKE, "outExpo", "linearOut", t)
-end
-
--- Flat ring lying on the floor (stacked count = n).
-local function ring(id: string, tier: string, at: number, dur: number, size: number, n: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = dur / 1000,
-		size_start = 0.8,
-		att_offset = { 0, 0.6, 0 },
-		orient = FLAT.orient,
-		speed = FLAT.speed,
-		spread = FLAT.spread,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "RING", "RingThin", tier, at, dur, size, RIM, "outCubic", "linearOut", t)
-end
-
--- Hit beat; k = 1 normal, 1.4 heavy, 1.9 boss (W-051). Normal: flash, diamond, rays + flecks, glow, smoke (5 layers, 6
--- emitters). Heavy / boss swap the flecks for the flat ring (6 emitters). Peaks stay die-relative, boss never fills the frame.
-local function hit(
-	sfx: string,
-	durMs: number,
-	k: number,
-	nRays: number,
-	nFlecks: number,
-	nSmoke: number,
-	ringSize: number
-)
-	local layers = {
-		flash("hit_flash" .. sfx, 0, 90 + 10 * (k - 1), 3.0 * k ^ 0.75),
-		diamond("hit_core" .. sfx, "low", 0, 90 + 20 * (k - 1), 2.0 * k ^ 0.8, { lifetime = 0.14 }),
-		rays(
-			"hit_rays" .. sfx,
-			"low",
-			0,
-			250 + 50 * (k - 1),
-			nRays,
-			0.9 * k ^ 0.8,
-			{ 7 * k ^ 0.4, 14 * k ^ 0.4 },
-			{ lifetime = 0.34 + 0.05 * (k - 1) }
-		),
-		glow("hit_glow" .. sfx, "full", 40, 210 + 90 * (k - 1), 3.0 * k, { lifetime = 0.25 + 0.1 * (k - 1) }),
-	}
-	if ringSize > 0 then
-		local rid = if sfx == "_heavy" then "" else sfx -- heavy keeps the study id hit_ring
-		table.insert(layers, ring("hit_ring" .. rid, "full", 0, 250 + 100 * (k - 1), ringSize, 1))
-	end
-	if nFlecks > 0 then
-		table.insert(layers, flecks("hit_flecks" .. sfx, "full", 0, 300, nFlecks, 0.4))
-	end
-	if nSmoke > 0 then
-		table.insert(layers, puff("hit_smoke" .. sfx, 50, 250 + 50 * (k - 1), nSmoke))
-	end
-	return { dur_ms = durMs, layers = layers }
-end
-
+L03.palette = { hot = PALE, mid = LAV, cool = DEEP }
+L03.moveBeats = {
+	split = { 1 },
+	fan = { 2 },
+	reach = { 3 },
+	moonmark = { 4 },
+	crimson = { 5, 6 },
+	eclipse = { 7, 8, 9 },
+}
 L03.beats = {
-	-- Idle (+ the floating accent): a glass diamond hovers over the die in a violet halo with two small gems and slow glints,
-	-- a thin flat rim breathes at the top face. Crystal / gems sit ~3 studs above the top, never larger than the fire orb.
+	-- IDLE "waxing crescents": one steady crescent in front of the die, two sparse trains of crescents that slide outward and grow
+	-- (the cut seems to extend), lavender motes trailing them, a breathing moon glow. 3 roles, live ~12 (cap 20).
 	idle = {
-		dur_ms = 2400,
+		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_rim", "RING", "RingThin", "low", 0, 2400, 2.0, RIM, "easeInOut", "pulse", {
-				count = 1,
-				rate = 1.5,
+			em("idle_base", "CORE", "CK_Crescent", "low", 0, 2000, 3.4, SOFT, "linearOut", "linearOut", {
+				rate = 1,
 				lifetime = 2,
-				size_start = 1.3,
-				att_offset = { 0, 0.5, 0 },
-				orient = FLAT.orient,
-				speed = FLAT.speed,
-				spread = FLAT.spread,
-				alpha_keys = SOFT(0.75, 0.5, 0.75),
+				rot = { -30, -30 },
+				att_offset = FRONT,
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
+				neon = true,
+				hold = true,
 			}),
-			em("acc_crystal", "CORE", "Star4", "low", 0, 2400, 2.6, RAMP, "easeInOut", "pulse", {
-				count = 1,
-				rate = 1.5,
+			em("idle_slide", "SPARKS", "CK_Crescent", "low", 0, 2000, 6.5, SOFT, "outCubic", "linearOut", {
+				rate = 1,
 				lifetime = 2,
-				size_start = 2.0,
-				rot = { 10, 40 },
-				rot_speed = { 34, 46 },
-				att_offset = { 0, 1.2, 0 },
-				alpha_keys = SOFT(0.4, 0.2, 0.4),
+				size_start = 2.5,
+				speed = 2.2,
+				spread = 4,
+				emit_dir = "Front",
+				rot = { -30, -30 },
+				att_offset = FRONT,
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+				hold = true,
 			}),
-			em("acc_glow", "GLOW", "SoftGlow", "full", 0, 2400, 1.9, HEAT, "easeInOut", "pulse", {
-				count = 1,
-				rate = 1.5,
+			em("idle_slide2", "SPARKS", "CK_Crescent", "full", 0, 2000, 5, RAMP, "outCubic", "linearOut", {
+				rate = 0.7,
 				lifetime = 2,
-				size_start = 1.5,
-				att_offset = { 0, 1.2, 0 },
-				alpha_keys = SOFT(0.8, 0.55, 0.8),
+				size_start = 1.8,
+				speed = 1.8,
+				spread = 4,
+				emit_dir = "Front",
+				rot = { -8, -8 },
+				att_offset = { 0, 1.8, -2.2 },
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.55 }, { 1, 1 } },
+				neon = true,
+				hold = true,
 			}),
-			em("acc_gem_b", "CORE", "Star4", "full", 0, 2400, 1.2, { PINK, PINK, VIOLET }, "easeInOut", "pulse", {
-				count = 1,
-				rate = 1.9,
-				lifetime = 1.6,
-				size_start = 1.0,
-				rot = { 20, 52 },
-				rot_speed = { -30, -18 },
-				att_offset = { 0.7, 1.0, 0.2 },
-				alpha_keys = SOFT(0.5, 0.3, 0.5),
-			}),
-			em("acc_gem_c", "CORE", "Star4", "full", 0, 2400, 1.0, { LAV, LAV, PINK }, "easeInOut", "pulse", {
-				count = 1,
-				rate = 1.9,
-				lifetime = 1.6,
-				size_start = 0.8,
-				rot = { 14, 64 },
-				rot_speed = { 20, 34 },
-				att_offset = { -0.7, 1.6, -0.2 },
-				alpha_keys = SOFT(0.5, 0.3, 0.5),
-			}),
-			flecks("idle_glint", "full", 0, 2400, 1, 0.35, {
+			em("idle_motes", "SPARKS", "ManaMote", "full", 0, 2000, 0.5, SOFT, "linearOut", "linearOut", {
 				rate = 3,
 				lifetime = 2,
-				speed_range = { 0.3, 0.8 },
-				att_offset = { 0, 1.2, 0 },
-				alpha_keys = SOFT(0.2, 0.4, 1),
+				speed = 1.1,
+				spread = 25,
+				emit_dir = "Front",
+				att_offset = FRONT,
+				neon = true,
+				hold = true,
+			}),
+			em("idle_moon", "GLOW", "SoftGlow", "full", 0, 2000, 5.5, { LAV, DEEP, DEEP }, "easeInOut", "pulse", {
+				rate = 0.5,
+				lifetime = 2,
+				att_offset = { 0, 0.6, -0.6 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.4 }, { 1, 1 } },
+				neon = true,
+				hold = true,
 			}),
 		},
 	},
-	-- Fire (260): motes gather in, the glow swells over the die, a diamond and a flash at the launch (120-260).
+	-- Windup: the crescent flares in front of the die and four motes gather.
 	fire = {
-		dur_ms = 260,
+		dur_ms = 250,
 		layers = {
-			em("fire_gather", "SPARKS", "HardGlow", "full", 0, 150, 0.45, SPEC, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.15,
-				speed_range = { 4, 8 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
-				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
-			}),
-			glow("fire_glow", "low", 0, 200, 2.4, { att_offset = { 0, 1, 0 } }),
-			diamond("fire_core", "low", 60, 200, 1.25, { lifetime = 0.2, att_offset = { 0, 1, 0 } }),
-			em("fire_flare", "FLASH", "SoftGlow", "low", 120, 140, 2.4, RAMP, "easeOut", "decay", {
+			em("fire_flare", "FLASH", "CK_Crescent", "low", 0, 180, 3.4, SOFT, "easeOut", "decay", {
 				count = 1,
-				lifetime = 0.12,
-				size_start = 1.0,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.35, 0.5, 1),
+				lifetime = 0.18,
+				size_start = 1.4,
+				rot = { -30, -30 },
+				att_offset = FRONT,
+				neon = true,
+			}),
+			em("fire_motes", "SPARKS", "ManaMote", "full", 0, 250, 0.4, SOFT, "linearOut", "linearOut", {
+				count = 4,
+				lifetime = 0.25,
+				speed = 4,
+				spread = 120,
+				att_offset = FRONT,
+				neon = true,
 			}),
 		},
 	},
-	-- Flight: horizontal faceted diamond (Chip, long axis along travel) + white-hot pink centre + bright pink bloom ride the orb
-	-- (locked), a fat soft streak stays behind (unlocked, Back, joined to the body), pink sparkles shed behind. Windows 0 -> 500.
-	-- Non-spark sizes <= 1.5 (head-size rule, Layers.travelScale).
+	-- A thin crescent flies point first, a ribbon behind it (aimed Front, tail offset behind: memory vfx-trail-orientation-rule).
 	flight = {
-		dur_ms = 500,
+		dur_ms = 400,
 		layers = {
-			em("flight_core", "CORE", "L10_Diamond3", "low", 0, 500, 1.2, { LAV, LAV, VIOLET }, "snap", "linearOut", {
+			em("fl_head", "CORE", "CK_Crescent", "low", 0, 400, 1.6, { PALE, LAV, DEEP }, "snap", "linearOut", {
 				count = 1,
 				rate = 20,
-				lifetime = 0.3,
-				size_start = 1.2,
-				squash = 0,
-				speed_range = { 0.3, 0.8 },
-				spread = 2,
+				lifetime = 0.25,
+				speed = 1.5,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
+				locked_to_part = true,
 				aim = true,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.15 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+				neon = true,
 			}),
-			em("flight_orb", "GLOW", "L10_Orb3", "full", 0, 500, 1.2, { LAV, PINK, VIOLET }, "snap", "linearOut", {
+			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.6, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 12,
-				lifetime = 0.3,
-				size_start = 1.2,
-				squash = 0,
+				rate = 20,
+				lifetime = 0.35,
+				speed = 0.4,
+				size_start = 1.6,
+				squash = -0.6,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 3.2 },
 				locked_to_part = true,
-				alpha_keys = SOFT(0.7, 0.75, 1), -- faint secondary glow behind the gem head
+				aim = true,
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
 			}),
-			-- white-hot centre: a small bright-tint bead (no white stop)
-			em(
-				"flight_hot",
-				"CORE",
-				"HardGlow",
-				"full",
-				0,
-				500,
-				0.6,
-				{ "#E8B8FF", "#FF8AF4", VIOLET },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 14,
-					lifetime = 0.3,
-					size_start = 0.6,
-					squash = 0,
-					locked_to_part = true,
-					alpha_keys = { { 0, 0.95 }, { 0.7, 0.95 }, { 1, 1 } }, -- faint: the white-pink centre was the only blown part
-				}
-			),
-			em("flight_glow", "GLOW", "SoftGlow", "full", 0, 500, 1.2, { PINK, PINK, VIOLET }, "snap", "linearOut", {
-				count = 1,
-				rate = 12,
-				lifetime = 0.4,
-				size_start = 1.2,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.65, 0.75, 1),
-			}),
-			em(
-				"flight_trail",
-				"SPARKS",
-				"Streak",
-				"low",
-				0,
-				500,
-				3.3,
-				{ "#E8B8FF", PINK, VIOLET },
-				"linearOut",
-				"linearOut",
-				{
-					count = 1,
-					rate = 26,
-					lifetime = 0.4,
-					size_start = 3.3,
-					att_offset = { 0, 0, 3.55 },
-					emit_dir = "Front",
-					speed_range = { 1, 3 },
-					spread = 3,
-					squash = -0.3,
-					orient = "VelocityParallel",
-					aim = true,
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
-				}
-			),
-			-- pink sparkles shed behind (the Spike rays were hair-thin and read as rays, not shimmer)
-			em("flight_sparks", "SPARKS", "Sparkle4", "full", 0, 500, 0.7, SPEC, "linearOut", "linearOut", {
+			em("fl_motes", "SPARKS", "ManaMote", "full", 0, 400, 0.3, SOFT, "linearOut", "linearOut", {
 				count = 1,
 				rate = 10,
-				lifetime = 0.5,
-				size_start = 0.7,
-				speed_range = { 1, 3 },
-				spread = 35,
+				lifetime = 0.35,
+				speed = 1,
+				spread = 20,
 				emit_dir = "Back",
-				rot = { 8, 52 },
-				rot_speed = { -90, 90 },
+				att_offset = { 0, 0, 0.6 },
+				locked_to_part = true,
+				neon = true,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 350, 1, 6, 4, 1, 0),
-		heavy = hit("_heavy", 500, 1.4, 8, 0, 1, 2.9),
-		boss = hit("_boss", 600, 1.9, 10, 0, 2, 3.8),
+		normal = hit("", 1, 8, 1),
+		heavy = hit("_heavy", 1.25, 10, 2),
+		boss = hit("_boss", 1.7, 12, 3),
 	},
-	-- Abilities (relay): [1] proc = a neighbour re-fires (Pr.t, per Pr.cells entry, at that die), [2] charge = Pq marker 550 ms
-	-- before Pr.t at the source die, [3] fan = beam from the source to each neighbour (Pr.t - 150), [4] trigger = accents once
-	-- at Pr.t.  [5] cycle_fill = the proposed vortex ring (loop).
 	ability = {
-		{
-			name = "proc",
-			dur_ms = 300,
+		{ -- [1] split (SPARKS + CORE, 0.45 s): the hit crescent splits in two thin crescents that fly on through the lane
+			name = "split",
+			dur_ms = 450,
 			layers = {
-				flash("proc_flash", 0, 100, 3.0),
-				glow("proc_glow", "low", 40, 260, 3.4, { lifetime = 0.26 }),
-				diamond("proc_diamond", "low", 0, 200, 2.0, { lifetime = 0.2 }),
-				ring("proc_ring", "full", 50, 250, 3.5, 1),
-				rays("proc_sparks", "full", 0, 300, 5, 0.8, { 6, 12 }, { lifetime = 0.4, spectrum = true }),
+				em("sp_halves", "SPARKS", "CK_Crescent", "low", 0, 400, 2.2, SOFT, "outCubic", "linearOut", {
+					count = 2,
+					lifetime = 0.4,
+					speed_range = { 14, 18 },
+					spread = 24,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.4,
+					neon = true,
+				}),
+				em("sp_flash", "CORE", "CK_Crescent", "low", 0, 200, 4, SOFT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.2,
+					size_start = 1.5,
+					neon = true,
+				}),
+				em("sp_motes", "SPARKS", "ManaMote", "full", 0, 400, 0.4, RAMP, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.4,
+					speed_range = { 4, 9 },
+					spread = 60,
+					emit_dir = "Front",
+					neon = true,
+				}),
 			},
 		},
-		{
-			name = "charge",
-			dur_ms = 400,
+		{ -- [2] fan (SPARKS + TRAIL + GLOW, 0.6 s): four crescents open like a hand off the die, each aimed at its own enemy
+			name = "fan",
+			dur_ms = 600,
 			layers = {
-				em("charge_gather", "SPARKS", "HardGlow", "full", 0, 200, 0.45, SPEC, "linearOut", "linearOut", {
-					rate = 10,
-					lifetime = 0.25,
-					speed_range = { 5, 9 },
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = { 0, 1, 0 },
-					squash = 0,
-					alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
+				em("fan_blades", "SPARKS", "CK_Crescent", "low", 0, 500, 3.6, SOFT, "outCubic", "linearOut", {
+					count = 4,
+					lifetime = 0.5,
+					speed_range = { 12, 16 },
+					spread = 70,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					neon = true,
 				}),
-				em("charge_glow", "GLOW", "SoftGlow", "low", 0, 400, 3.6, HEAT, "easeIn", "linearOut", {
+				em("fan_lines", "TRAIL", "ThinStreak", "full", 0, 450, 2, RAMP, "linearOut", "linearOut", {
+					count = 8,
+					lifetime = 0.35,
+					speed_range = { 14, 20 },
+					spread = 70,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.6,
+					neon = true,
+				}),
+				em("fan_glow", "GLOW", "SoftGlow", "low", 0, 300, 4, SOFT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.3,
+					size_start = 1,
+					att_offset = FRONT,
+					neon = true,
+				}),
+			},
+		},
+		{ -- [3] reach (SPARKS + TRAIL + FLASH, 0.55 s): ONE very long thin line-crescent pierces the whole lane (crit)
+			name = "reach",
+			dur_ms = 550,
+			layers = {
+				em("rc_line", "SPARKS", "CK_Crescent", "low", 0, 400, 18, SOFT, "snap", "linearOut", {
 					count = 1,
 					lifetime = 0.4,
-					size_start = 1.5,
-					att_offset = { 0, 1, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.8, 0.5 }, { 1, 1 } },
+					size_start = 14,
+					speed = 20,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.8,
+					neon = true,
 				}),
-				diamond("charge_crystal", "low", 0, 400, 2.4, { lifetime = 0.4, att_offset = { 0, 1.4, 0 } }),
-				ring("charge_bands", "full", 0, 400, 2.6, 1, {
-					size_keys = { { 0, 2.6 }, { 1, 1.0 } },
-					size_start = nil,
-					alpha_keys = { { 0, 0.6 }, { 0.7, 0.4 }, { 1, 1 } },
+				em("rc_streaks", "TRAIL", "ThinStreak", "full", 0, 350, 6, RAMP, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.3,
+					speed_range = { 28, 40 },
+					spread = 3,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.7,
+					neon = true,
 				}),
-			},
-		},
-		{
-			-- the refraction fan: three flat coloured beams stacked (wide violet, pink edge, thin lavender core) + origin flash
-			name = "fan",
-			dur_ms = 150,
-			layers = {
-				plain(
-					"fan_bloom",
-					"TRAIL",
-					"beam",
-					"full",
-					0,
-					150,
-					{ 0.6, 0.6, 0.6 },
-					{ VIOLET },
-					"outCubic",
-					"linearOut"
-				),
-				plain(
-					"fan_edge",
-					"TRAIL",
-					"beam",
-					"low",
-					0,
-					150,
-					{ 0.35, 0.35, 0.35 },
-					{ PINK },
-					"outCubic",
-					"linearOut"
-				),
-				plain(
-					"fan_core",
-					"TRAIL",
-					"beam",
-					"low",
-					0,
-					150,
-					{ 0.12, 0.12, 0.12 },
-					{ LAV },
-					"outCubic",
-					"linearOut"
-				),
-				em("fan_origin", "FLASH", "SoftGlow", "low", 0, 150, 3.6, RAMP, "easeOut", "decay", {
+				em("rc_flash", "FLASH", "Star4", "low", 0, 200, 3.4, SOFT, "easeOut", "decay", {
 					count = 1,
-					lifetime = 0.15,
-					size_start = 1.0,
-					alpha_keys = SOFT(0.35, 0.5, 1),
+					lifetime = 0.2,
+					size_start = 1,
+					att_offset = FRONT,
+					neon = true,
 				}),
 			},
 		},
-		{
-			name = "trigger",
-			dur_ms = 500,
-			layers = {
-				em(
-					"trig_flare",
-					"FLASH",
-					"SoftGlow",
-					"low",
-					0,
-					120,
-					7.2,
-					RAMP,
-					"easeOut",
-					"decay",
-					{ count = 1, lifetime = 0.12, size_start = 3.0, alpha_keys = SOFT(0.1, 0.3, 1) }
-				),
-				diamond("trig_pop", "low", 0, 300, 3.0, { lifetime = 0.3 }),
-				plain(
-					"trig_light",
-					"LIGHT",
-					"light",
-					"full",
-					0,
-					300,
-					{ 6, 3, 1 },
-					{ PINK },
-					"easeInOut",
-					"linearOut",
-					{
-						anchor = "die",
-					}
-				),
-				plain("trig_tint", "SCREEN", "screen", "full", 0, 500, { 0.2, 0.1, 0.1 }, { VIOLET }, "pulse", "pulse"),
-			},
-		},
-		-- [5] cycle_fill (loop 1200, held on the source die from each Pr.t until the next Pq charge): the proposed violet vortex ring
-		-- at the die base (transparency 0.85, spin 30 -> 120 deg/s) with a soft bloom and rising spectrum motes. The "N s" label is a badge.
-		{
-			name = "cycle_fill",
+		{ -- [4] moonmark (CORE + RING + SPARKS, 1.2 s): a crescent brand burns onto the strongest enemy and a thin ring settles under it
+			name = "moonmark",
 			dur_ms = 1200,
-			loop = true,
 			layers = {
-				ring("cycle_fill", "low", 0, 1200, 2.4, 1, {
-					rate = 2,
-					lifetime = 1.6,
-					size_start = 1.4,
-					att_offset = { 0, 0.3, 0 },
-					rot_speed = { 30, 120 },
-					alpha_keys = SOFT(0.85, 0.8, 0.9),
+				em("mm_brand", "CORE", "CK_Crescent", "low", 0, 1100, 3, { PALE, LAV, LAV }, "outCubic", "decay", {
+					count = 1,
+					lifetime = 1.1,
+					size_start = 5,
+					att_offset = { 0, 2.4, 0 },
+					alpha_keys = { { 0, 0.2 }, { 0.4, 0.2 }, { 1, 1 } },
+					neon = true,
 				}),
-				glow("cycle_fill_glow", "full", 0, 1200, 1.8, {
-					rate = 2,
-					lifetime = 1.6,
+				em("mm_ring", "RING", "RingThin", "full", 0, 900, 4, SOFT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.9,
 					size_start = 1.2,
-					att_offset = { 0, 0.4, 0 },
-					alpha_keys = SOFT(0.85, 0.75, 0.9),
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					neon = true,
 				}),
-				flecks("cycle_fill_motes", "full", 0, 1200, 1, 0.3, {
-					rate = 2,
-					lifetime = 1.6,
-					speed_range = { 0.4, 1.2 },
-					spread = 30,
-					accel = { 0, 1, 0 },
-					att_offset = { 0, 0.4, 0 },
+				em("mm_motes", "SPARKS", "ManaMote", "low", 0, 800, 0.4, SOFT, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.8,
+					speed_range = { 1, 3 },
+					spread = 180,
+					neon = true,
 				}),
 			},
 		},
-	},
-	-- Status: the lock on an Eclipse die, only when the server sent Pr.lk (the 'N s' label is a badge that never renders).
-	status = {
-		start = {
-			dur_ms = 800,
+		{ -- [5] crimson (SPARKS + GLOW, 0.9 s, Evo 1): red crescents drift across the lane over a faint red wash
+			name = "crimson",
+			dur_ms = 900,
 			layers = {
-				tx("lock_time", 0, 800, nil, PINK, "die", 0.8), -- "N s": the server lock window (ctx.badgeText)
-				ring("lock_plate", "low", 0, 250, 1.45, 1),
-				rays(
-					"lock_motes",
-					"low",
-					0,
-					250,
-					2,
-					0.3,
-					{ 0.5, 1.5 },
-					{ lifetime = 0.4, spectrum = true, spread = 180 }
-				),
-				glow("lock_glow", "full", 0, 250, 1.4, { count = 1, att_offset = { 0, 0.9, 0 } }),
-			},
-		},
-		loop = {
-			dur_ms = 1200,
-			loop = true,
-			layers = {
-				ring(
-					"lock_plate_loop",
-					"low",
-					0,
-					1200,
-					1.6,
-					1,
-					{ rate = 2.5, lifetime = 1.6, size_start = 1.2, alpha_keys = SOFT(0.6, 0.45, 0.6) }
-				),
-				flecks("lock_motes_loop", "low", 0, 1200, 1, 0.35, {
-					rate = 2.5,
-					lifetime = 1.6,
-					speed_range = { 0.5, 1.5 },
-					spread = 30,
-					accel = { 0, 1, 0 },
-					att_offset = { 0, 0.9, 0 },
+				em("cr_drift", "SPARKS", "CK_Crescent", "low", 0, 850, 3.4, RED, "linearOut", "linearOut", {
+					count = 8,
+					lifetime = 0.85,
+					speed_range = { 3, 7 },
+					spread = 180,
+					rot_speed = { -40, 40 },
+					neon = true,
 				}),
-				glow("lock_glow_loop", "full", 0, 1200, 2.0, {
+				em("cr_wash", "GLOW", "SoftGlow", "low", 0, 800, 14, RED, "easeOut", "decay", {
 					count = 1,
-					rate = 2.5,
-					lifetime = 1.6,
-					size_start = 1.4,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = SOFT(0.6, 0.65, 1),
+					lifetime = 0.8,
+					size_start = 4,
+					alpha_keys = { { 0, 0.7 }, { 1, 1 } },
+					neon = true,
 				}),
 			},
 		},
-		stop = {
-			dur_ms = 300,
+		{ -- [6] crimson_bleed (SPARKS, 0.45 s): red specks drip off every enemy
+			name = "crimson_bleed",
+			dur_ms = 450,
 			layers = {
-				ring("lock_plate_end", "low", 0, 300, 1.8, 1),
-				flecks(
-					"lock_motes_end",
-					"full",
-					0,
-					300,
-					3,
-					0.35,
-					{ speed_range = { 2, 5 }, spread = 90, att_offset = { 0, 0.9, 0 } }
-				),
+				em("cb_specks", "SPARKS", "Ember", "low", 0, 400, 0.35, RED, "linearOut", "linearOut", {
+					count = 5,
+					lifetime = 0.4,
+					speed_range = { 2, 5 },
+					spread = 60,
+					accel = { 0, -14, 0 },
+					emit_dir = "Top",
+					neon = true,
+				}),
+			},
+		},
+		{ -- [7] eclipse_gather (SPARKS + GLOW + CORE, 0.55 s, ultimate): the die's own crescents gather up over a swelling moon, a dark disc covers it (eclipse)
+			name = "eclipse_gather",
+			dur_ms = 550,
+			layers = {
+				em("eg_crescents", "SPARKS", "CK_Crescent", "low", 0, 550, 2.6, SOFT, "linearOut", "linearOut", {
+					count = 9,
+					lifetime = 0.55,
+					speed_range = { 6, 10 },
+					shape = "Sphere",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					neon = true,
+				}),
+				em("eg_moon", "GLOW", "SoftGlow", "low", 0, 550, 6, SOFT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.55,
+					size_start = 1.5,
+					att_offset = { 0, 2, 0 },
+					alpha_keys = { { 0, 0.7 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("eg_disc", "GLOW", "HardGlow", "full", 300, 250, 6, { INK, INK, "#2B1B55" }, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.25,
+					size_start = 3,
+					att_offset = { 0, 2.2, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.3 }, { 1, 1 } },
+					neon = false,
+				}),
+				em("eg_phase", "CORE", "MoonPhase", "full", 0, 550, 5, SOFT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.55,
+					size_start = 1.5,
+					att_offset = { 0, 2.6, 0 },
+					rot_speed = { 40, 40 },
+					neon = true,
+				}),
+			},
+		},
+		{ -- [8] eclipse_rain (TRAIL + SPARKS + FLASH + RING, 0.7 s, ultimate): a crescent falls onto each enemy, staggered by the wiring, a pale ring-less flash lands
+			name = "eclipse_rain",
+			dur_ms = 700,
+			layers = {
+				em("er_fall", "TRAIL", "ThinStreak", "low", 0, 300, 2, RAMP, "linearOut", "linearOut", {
+					rate = 30,
+					lifetime = 0.25,
+					speed_range = { 30, 40 },
+					spread = 4,
+					emit_dir = "Bottom",
+					orient = "VelocityParallel",
+					squash = -0.6,
+					att_offset = { 0, 6, 0 },
+					neon = true,
+				}),
+				em("er_blade", "SPARKS", "CK_Crescent", "low", 0, 300, 3.4, SOFT, "linearOut", "linearOut", {
+					count = 1,
+					lifetime = 0.25,
+					speed = 24,
+					emit_dir = "Bottom",
+					att_offset = { 0, 6, 0 },
+					neon = true,
+				}),
+				em("er_flash", "FLASH", "CK_Crescent", "low", 250, 250, 6, SOFT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.25,
+					size_start = 2,
+					neon = true,
+				}),
+				em("er_ring", "RING", "RingThin", "full", 250, 450, 6, RAMP, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.45,
+					size_start = 1.2,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					neon = true,
+				}),
+			},
+		},
+		{ -- [9] eclipse_exec (FLASH + SPARKS, 0.35 s, Evo 1): the weak are marked red as the eclipse finishes them
+			name = "eclipse_exec",
+			dur_ms = 350,
+			layers = {
+				em("ex_flash", "FLASH", "CK_Crescent", "low", 0, 250, 4, RED, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.25,
+					size_start = 1.6,
+					att_offset = { 0, 2.4, 0 },
+					neon = true,
+				}),
+				em("ex_chips", "SPARKS", "Ember", "full", 0, 300, 0.35, RED, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.3,
+					speed_range = { 4, 9 },
+					spread = 180,
+					neon = true,
+				}),
 			},
 		},
 	},
-	-- Merge (800): flash + bloom + diamond rise, spectrum sparks and spiral motes, ground ring, god-ray streaks, a faint tint.
+	-- Merge: the crescents fuse into one larger crescent that fades. Summon: one crescent sweeps left to right.
 	merge = {
-		dur_ms = 800,
+		dur_ms = 450,
 		layers = {
-			flash("ma_flare", 0, 120, 3.4),
-			rays("md_spectrum", "full", 0, 400, 6, 0.7, { 4, 9 }, { lifetime = 0.6, spectrum = true }),
-			em(
-				"mb_motes",
-				"SPARKS",
-				"HardGlow",
-				"full",
-				0,
-				650,
-				0.4,
-				{ PINK, VIOLET, VIOLET },
-				"linearOut",
-				"linearOut",
-				{
-					count = 5,
-					lifetime = 0.7,
-					speed_range = { 1.5, 4 },
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Outward",
-					accel = { 0, 3, 0 },
-					squash = 0,
-					alpha_keys = { { 0, 0.2 }, { 0.6, 0.35 }, { 1, 1 } },
-				}
-			),
-			em("mc_godrays", "GLOW", "Streak", "full", 200, 600, 2.1, { LAV, PINK, VIOLET }, "easeOut", "linearOut", {
-				count = 2,
-				lifetime = 0.8,
-				speed_range = { 3, 7 },
-				spread = 16,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				emit_dir = "Top",
+			em("l03_merge_fuse", "CORE", "CK_Crescent", "low", 0, 450, 6, SOFT, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 2,
+				rot = { -30, -30 },
+				att_offset = { 0, 1.8, 0 },
+				neon = true,
 			}),
-			glow("mb_glow", "full", 0, 400, 3.6),
-			diamond("mb_core", "low", 100, 500, 1.8, {
-				lifetime = 0.5,
-				speed_range = { 1, 2.5 },
-				spread = 10,
-				emit_dir = "Top",
+			em("l03_merge_motes", "SPARKS", "ManaMote", "full", 100, 350, 0.4, SOFT, "linearOut", "linearOut", {
+				count = 6,
+				lifetime = 0.4,
+				speed = 6,
+				spread = 180,
+				neon = true,
 			}),
-			plain(
-				"mb_ring",
-				"RING",
-				"decal",
-				"low",
-				0,
-				500,
-				{ 6, 1, 6 },
-				RIM,
-				"outCubic",
-				"linearOut",
-				{ anchor = "ground", texture = "FxTex_RingThin" }
-			),
-			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.2, 0.1, 0.1 }, { VIOLET }, "pulse", "pulse"),
 		},
 	},
-	-- Summon (550): a pale-violet diamond rises in a light pillar of Streaks, spectrum sparks, two stacked flat rings.
 	summon = {
-		dur_ms = 550,
+		dur_ms = 500,
 		layers = {
-			diamond("sm_diamond", "low", 0, 300, 1.4, {
-				lifetime = 0.3,
-				speed_range = { 1, 2.5 },
-				spread = 8,
-				emit_dir = "Top",
-				att_offset = { 0, 0.8, 0 },
+			em("l03_sum_sweep", "CORE", "CK_Crescent", "low", 0, 450, 4, SOFT, "outCubic", "decay", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 2.4,
+				speed = 9,
+				emit_dir = "Right",
+				att_offset = { -3, 1, 0 },
+				neon = true,
 			}),
-			rays("sm_sparks", "full", 0, 400, 5, 0.7, { 3, 8 }, { lifetime = 0.6, spectrum = true }),
-			ring("sm_ring", "low", 80, 320, 3.0, 1),
-			glow("sm_glow", "full", 0, 400, 3.2, { att_offset = { 0, 1, 0 } }),
-			em("sm_pillar", "GLOW", "Streak", "full", 0, 400, 1.8, { LAV, PINK, VIOLET }, "easeOut", "linearOut", {
-				count = 2,
-				lifetime = 0.6,
-				speed_range = { 3, 6 },
-				spread = 8,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				emit_dir = "Top",
+			em("l03_sum_glow", "GLOW", "SoftGlow", "low", 0, 450, 4, SOFT, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 1,
+				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				neon = true,
 			}),
 		},
 	},

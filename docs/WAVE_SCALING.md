@@ -7,15 +7,15 @@ Waves are endless in Infinite Solo, Co-op and Duel; a Stage run (below) ends at 
 This follows the Random Dice Defense scaling model as community data-mining describes it (the owner's summary). The rules are implemented in `src/server/Config/CoopWaves.luau`; all HP is in Roblox HP.
 
 - **Start:** wave 1 has b = 100.
-- **Regular monsters:** Base HP = b + d × n. n is the spawn slot, 1 to 10 in the model. The game sends exactly these 10 slots per wave at the full per-slot step.
+- **Regular monsters:** Base HP = b + d × n. n is the spawn slot, 1 to 10 in the model. The game sends `CoopWaves.NormalFastCountMul` (2) times as many: 20 slots per wave at half the per-slot step (d / 2), so the wave-to-wave base chain is unchanged. Brutes and Bosses are not doubled.
 - **Step d (the owner's exact Random Dice formula):** d(1) = 10 and d(w) = d(w-1) + Delta(w), Delta(w) = 10 x ceil(w/10) for waves 2-50 and 50 x ceil(w/10) from wave 51, unbounded. d(10) = 100, d(11) = 120, d(20) = 300, d(21) = 330, d(30) = 600, d(31) = 640, d(40) = 1000, d(41) = 1050, d(50) = 1500, d(51) = 1800, d(60) = 4500, d(61) = 4850, d(70) = 8000, d(80) = 12000, d(111) = 27600. Checkpoints: b(20) = 23600, b(50) = 267600 (10th monster 282600), wave 51 runs 284400 to 300600, b(112) = 8361100, b(1000) = 8.39e9, b(1500) = 2.83e10 (exact in a double). **Owner note:** the worked example "b(50) = 213500" does not follow from the formula; the code implements the formula.
 - **Carry:** the next wave's b is b + d × 10 (the model's 10th regular slot); it is not multiplied by the growth factor below.
 - **Regular growth:** Grunts and Runners (not Brutes or Bosses) are also multiplied by 1 + 0.1 × (boss waves so far − 1), at least 1 (`CoopWaves.RegularGrowth`). Duel waves skip it.
-- **Fast (Runner):** Base HP × 0.5. On mini-boss waves the last slots are Runners: ceil(wave / 10) of them up to wave 60 (2 at wave 4, 4 at wave 14 ...), then 6 (61–66), 7 (67–74), 8 (75–84) and 9 (85 on), out of the 10 slots. Duel waves have up to 5 Runners instead (see below).
+- **Fast (Runner):** Base HP × 0.5. On mini-boss waves the last slots are Runners: ceil(wave / 10) of them up to wave 60 (2 at wave 4, 4 at wave 14 ...), then 6 (61–66), 7 (67–74), 8 (75–84) and 9 (85 on), out of the 20 slots (the Runner count is also doubled: 2 x ceil(wave / 10)). Duel waves have up to 5 Runners instead (see below).
 - **Mini-Boss (Brute):** Base HP × (5 + 1.5 × (k − 1)), where k counts the mini-bosses up to and including this wave. It takes slot 1 of its wave at HP b + d (full step, not halved).
 - **Boss:** Base HP × (10 + 1.5 × (k − 1)), where k counts the bosses up to and including this wave. A boss wave is a single boss in slot 1 at HP (b + d) × the boss factor.
 
-Wave 1 example: slots 1 to 20 have HP 105, 110 ... 200. Wave 2 starts at b = 200 (b: 100, 200, 400, 700, 1100, 1600, 2200, 2900, 3700, 4600, 5600, 6800 for waves 1-12).
+Wave 1 example: slots 1 to 20 have HP 105, 110 ... 200 (step d / 2 = 5). Wave 2 starts at b = 200 (b: 100, 200, 400, 700, 1100, 1600, 2200, 2900, 3700, 4600, 5600, 6800 for waves 1-12).
 
 Balance numbers are *tune*. Dice, pips, damage and summon costs are balanced separately ([BALANCING.md](BALANCING.md), [DICE_CATALOG.md](DICE_CATALOG.md)).
 
@@ -23,7 +23,7 @@ Balance numbers are *tune*. Dice, pips, damage and summon costs are balanced sep
 
 - **Bosses:** every 5th wave up to wave 35, then every odd wave from 37.
 - **Mini-bosses (owner's spec):** waves ending in 4 or 9 up to wave 35 (4, 9 ... 34); waves ending in 3 or 8 from 36 (38, 48 ...). A boss wave wins a clash (43, 53 ... are boss waves), and the k of the mini-boss formula counts only waves that really spawn one. The spec gives no mini-boss cadence after wave 50: the 36-50 rule continues. A boss wave is always one boss (never doubled).
-- **Spawn timing and speed:** the number of enemies per wave comes from the queue above (20, or 1 on a boss wave). The gap between spawns is half of `Formulas.SpawnInterval` (1.6 s - 0.007 s x wave, clamped to 0.35-1.6 s) and the speed multiplier is `Formulas.SpeedMul` (1 + 0.006 x (wave - 1), capped at 1.6), both in `src/server/Rules/Formulas.luau`. A new enemy cannot be hit for 0.5 s (`Balance.SpawnGrace`). Base speeds: Grunt 6, Runner 9, Brute 16/3, Boss 3 studs/s (`Config/Enemies`). Cadence: first wave 4 s after Start, each later wave 4 s after the previous one is cleared. At most 90 enemies are alive at once (`Balance.MaxAlive`). Duel mobs speed up from wave 7 and bosses from wave 11 (`Balance.Duel`).
+- **Spawn timing and speed:** the number of enemies per wave comes from the queue above (20, or 1 on a boss wave). The gap between spawns is `Formulas.SpawnInterval` / `NormalFastCountMul` (half) (1.6 s - 0.007 s x wave, clamped to 0.35-1.6 s) and the speed multiplier is `Formulas.SpeedMul` (1 + 0.006 x (wave - 1), capped at 1.6), both in `src/server/Rules/Formulas.luau`. A new enemy cannot be hit for 0.5 s (`Balance.SpawnGrace`). Base speeds: Grunt 6, Runner 9, Brute 16/3, Boss 3 studs/s (`Config/Enemies`). Cadence: first wave 4 s after Start, each later wave 4 s after the previous one is cleared. At most 90 enemies are alive at once (`Balance.MaxAlive`). Duel mobs speed up from wave 7 and bosses from wave 11 (`Balance.Duel`).
 
 ## Challenge Tiers and gems
 
@@ -31,7 +31,7 @@ Waves 112-499 are Challenge Tier 1, 500-1000 Tier 2, 1001-1500 Tier 3 and 1501+ 
 
 ## Duel (1v1)
 
-Duel mobs use the same HP model (10 slots, no growth factor) with no boss or mini-boss in the wave queue; Runners grow with the wave instead (`min(5, wave // 3)` of the 10 slots). Each wave also ends in a Duel boss. See [DICE_RATING.md](DICE_RATING.md).
+Duel mobs use the same HP model (20 slots, no growth factor) with no boss or mini-boss in the wave queue; Runners grow with the wave instead (`2 x min(5, wave // 3)` of the 20 slots). Each wave also ends in a Duel boss. See [DICE_RATING.md](DICE_RATING.md).
 
 ## Stages and worlds
 

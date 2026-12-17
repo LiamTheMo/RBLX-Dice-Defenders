@@ -1,0 +1,654 @@
+-- Dice overhaul wiring (docs/DICE_OVERHAUL_WIRING.md): the 17 World 1 dice' model / ornament tables, the DiceOverhaul flag, the
+-- move table against the real profiles and movesets, the move player with a fake env, DiceWiring marker / shot / board routing
+-- with a fake host, the oath blade slots. NOT covered (Studio): the real model loads and their pivots, ornament attach on a board
+-- die, how any beat looks, loop beats on real emitters, the oath blade parts.
+local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Wiring = require(Effects.DiceWiring)
+local DiceMoves = require(Effects.Dice.DiceMoves)
+local DiceMovePlayer = require(Effects.Dice.DiceMovePlayer)
+local OathBlades = require(Effects.Dice.OathBlades)
+local OrnamentData = require(Effects.Dice.OrnamentData)
+local Gen = require(Shared.DiceOverhaulAssets)
+local DiceOverhaul = require(Shared.DiceOverhaul)
+local DiceAssets = require(Shared.DiceAssets)
+local Movesets = require(Shared.Movesets)
+
+local IDS = {
+	"C01",
+	"C02",
+	"C03",
+	"C04",
+	"C05",
+	"R01",
+	"R02",
+	"R03",
+	"R04",
+	"E01",
+	"E02",
+	"E03",
+	"L01",
+	"L02",
+	"M01",
+	"S03",
+	"S04",
+}
+local function profileOf(id)
+	return require(Effects.Dice.Profiles[id])
+end
+local function moveIds(id)
+	local out = {}
+	local set = Movesets.Dice[id]
+	for _, m in set.moves do
+		out[m.id] = true
+	end
+	for _, m in if set.capstone then set.capstone.moves else {} do
+		out[m.id] = true
+	end
+	return out
+end
+
+test("every uploaded model id of the 17 dice is in the table: 7 tiers + colours, 16 ornaments", function()
+	local ornCount, tierCount = 0, 0
+	for _, id in IDS do
+		local ids = Gen.Models[id]
+		expect(ids ~= nil and #ids == 7, id .. " has 7 tier models")
+		for _, a in ids do
+			expect(type(a) == "number" and a > 0, id .. " tier asset id")
+			tierCount += 1
+		end
+		expect(#Gen.Colors[id] == 7, id .. " has 7 colour rows")
+		for tier, row in Gen.Colors[id] do
+			expect(
+				row.Pips ~= nil and row.Pips:match("^#%x%x%x%x%x%x$") ~= nil,
+				id .. " tier " .. tier .. " pips colour"
+			)
+			expect(
+				row.OrnTrim ~= nil or row.OrnGlow ~= nil or row.Orn ~= nil,
+				id .. " tier " .. tier .. " baked ornament colours"
+			)
+		end
+		expect(DiceAssets.Models[id] ~= nil, id .. " keeps its old model rows (fallback)")
+		if Gen.Orn[id] then
+			ornCount += 1
+			expect(type(Gen.Orn[id]) == "number", id .. " ornament id")
+			expect(Gen.OrnColors[id] ~= nil, id .. " ornament colours")
+			expect(
+				OrnamentData.get(id) ~= nil and OrnamentData.get(id).model == id .. "_orn",
+				id .. " OrnamentData entry"
+			)
+		else
+			expect(OrnamentData.get(id) == nil, id .. " has no OrnamentData entry without a floating model")
+		end
+	end
+	expectEq(tierCount, 119, "17 x 7 tier models")
+	expectEq(ornCount, 16, "16 floating ornaments (C01 has baked ones only)")
+	expectEq(Gen.Orn.C01, nil, "C01 has no floating ornament")
+end)
+
+test("the flag and the per-die list switch the new models off (fallback to the old rows)", function()
+	local was = DiceOverhaul.Enabled
+	expect(DiceOverhaul.Active("C03") and DiceOverhaul.Models("C03") ~= nil, "default ON for a W1 die")
+	expect(not DiceOverhaul.Active("C06") and DiceOverhaul.Models("C06") == nil, "other dice never")
+	expect(Gen.Orn.R01 ~= nil and DiceOverhaul.Orn("R01") == nil, "R01 has an uploaded charm but no Charm entry: not loaded")
+	expectEq(next(DiceOverhaul.Charm), nil, "O-030: no W1 die keeps a floating charm")
+	DiceOverhaul.Enabled = false
+	expect(not DiceOverhaul.Active("C03"), "flag off: inactive")
+	expect(DiceOverhaul.Models("C03") == nil and DiceOverhaul.Colors("C03") == nil, "flag off: old rows used")
+	DiceOverhaul.Enabled = was
+	for id in DiceOverhaul.Dice do
+		expect(Gen.Models[id] ~= nil, id .. " listed die has v3 models")
+	end
+end)
+
+test("every ability beat of the 17 profiles is mapped by DiceMoves or skipped with a reason", function()
+	for _, id in IDS do
+		local profile = profileOf(id)
+		local abilities = profile.beats.ability
+		local covered, ids = {}, moveIds(id)
+		for moveId, steps in DiceMoves.MAP[id] do
+			expect(ids[moveId], id .. "." .. moveId .. " is a move of the moveset")
+			for _, step in steps do
+				expect(abilities[step.idx] ~= nil, id .. "." .. moveId .. " beat " .. step.idx .. " exists")
+				if step.boss then
+					expect(abilities[step.boss] ~= nil, id .. "." .. moveId .. " boss beat exists")
+					covered[step.boss] = true
+				end
+				covered[step.idx] = true
+			end
+		end
+		for idx, ability in abilities do
+			expect(
+				covered[idx] or (DiceMoves.SKIPPED[id] and DiceMoves.SKIPPED[id][idx]),
+				id .. " beat " .. ability.name .. " is wired"
+			)
+		end
+		for moveId, list in profile.moveBeats or {} do
+			local steps = DiceMoves.steps(id, moveId)
+			expect(steps ~= nil, id .. "." .. moveId .. " moveBeats move has a route")
+			for _, idx in list do
+				local found = false
+				for _, step in steps or {} do
+					found = found or step.idx == idx or step.boss == idx
+				end
+				expect(
+					found or (DiceMoves.SKIPPED[id] and DiceMoves.SKIPPED[id][idx]),
+					id .. "." .. moveId .. " plays beat " .. idx
+				)
+			end
+		end
+	end
+end)
+
+test("loop beats get a hold and every loop step names a loop beat", function()
+	for _, id in IDS do
+		local abilities = profileOf(id).beats.ability
+		local loops = DiceMoves.loops(id)
+		for idx, ability in abilities do
+			if ability.loop then
+				expect(loops[idx], id .. " loop beat " .. ability.name .. " is started with a hold")
+			end
+		end
+		for idx in loops do
+			expect(abilities[idx].loop == true, id .. " beat " .. abilities[idx].name .. " is a loop beat")
+		end
+		for _, steps in DiceMoves.MAP[id] do
+			for _, step in steps do
+				expect(
+					step.loop == nil or (step.loop > 0 and step.loop <= 35),
+					id .. " loop hold within the 35 s clamp"
+				)
+			end
+		end
+	end
+end)
+
+-- fake env for the move player
+local plays, holds, stat, laters, orn = {}, {}, {}, {}, {}
+local clockNow = 0
+local enemies = {}
+local function enemy(id, kind)
+	enemies[id] = { part = { Parent = {}, name = "e" .. id }, kind = kind or "Grunt" }
+end
+local function env()
+	return {
+		play = function(id, phase, ctx)
+			table.insert(plays, { id = id, phase = phase, ctx = ctx })
+			return function() end
+		end,
+		later = function(d, fn)
+			table.insert(laters, { d = d, fn = fn })
+		end,
+		clock = function()
+			return clockNow
+		end,
+		world = {
+			enemy = function(i)
+				return enemies[i]
+			end,
+			atPart = function(p)
+				return { at = p.name }
+			end,
+			ground = function(p)
+				return { ground = p.name }
+			end,
+			lookAt = function(a, b)
+				return { look = tostring(a) .. ">" .. b.name }
+			end,
+			dieAt = function(s, c)
+				return "die" .. s .. ":" .. c
+			end,
+			lane = function()
+				return { centre = "centre" }
+			end,
+		},
+		dieCf = function(id, s, c)
+			return { die = id, s = s, c = c, top = DiceMoves.TOP_FRAME[id] == true }
+		end,
+		size = function()
+			return 4
+		end,
+		key = function(s, c)
+			return s .. ":" .. c
+		end,
+		holdAttach = function(k, name, cancel)
+			table.insert(holds, { k = k, name = name, cancel = cancel })
+		end,
+		setStatus = function(part, key, cancel, endsAt)
+			table.insert(stat, { part = part, key = key, endsAt = endsAt })
+		end,
+		ornament = function(kind, s, c, level)
+			table.insert(orn, { kind = kind, s = s, c = c, level = level })
+		end,
+	}
+end
+local function reset()
+	table.clear(plays)
+	table.clear(holds)
+	table.clear(stat)
+	table.clear(laters)
+	table.clear(orn)
+	table.clear(enemies)
+	clockNow += 1
+	DiceMovePlayer.clear()
+end
+local function indexes()
+	local out = {}
+	for _, p in plays do
+		table.insert(out, p.ctx.abilityIndex)
+	end
+	return out
+end
+local function marker(mv, extra)
+	local rec = { Id = 0, Mv = mv, Type = mv:sub(1, 3), Cell = 4, Seat = 1, Ids = {}, Tg = nil }
+	for k, v in extra or {} do
+		rec[k] = v
+	end
+	return rec
+end
+
+test("move player: die / target / per-victim beats, delayed second beats, boss variant, cast kick", function()
+	reset()
+	enemy(11)
+	enemy(12)
+	enemy(13)
+	local e = env()
+	expect(
+		DiceMovePlayer.run(e, marker("R04.triplebite", { Tg = 11, Ids = { 11, 12, 13 } }), "R04", "triplebite"),
+		"handled"
+	)
+	for _, l in laters do
+		l.fn()
+	end
+	expectEq(#plays, 3, "one bite per victim")
+	local keys = {}
+	for _, p in plays do
+		keys[p.ctx.dieKey] = true
+		expectEq(p.ctx.abilityIndex, 1, "triplebite beat")
+	end
+	local n = 0
+	for _ in keys do
+		n += 1
+	end
+	expectEq(n, 3, "a throttle slot per victim")
+	expect(orn[1] and orn[1].kind == "Cast", "ornament casts on the move")
+
+	reset()
+	enemy(20)
+	e = env()
+	DiceMovePlayer.run(e, marker("C03.slam", { Tg = 20, Ids = { 20 } }), "C03", "slam")
+	expectEq(#plays, 1, "windup now")
+	expectEq(plays[1].ctx.abilityIndex, 4, "slam_windup on the die")
+	expect(plays[1].ctx.cf.top == false, "centre frame for C03")
+	local delays = {}
+	for _, l in laters do
+		table.insert(delays, l.d)
+	end
+	table.sort(delays)
+	expectEq(#delays, 2, "slam + stun are delayed")
+	expectEq(delays[1], 0.5, "slam after the 0.5 s windup")
+	for _, l in laters do
+		l.fn()
+	end
+	expectEq(#plays, 3, "windup, slam, stun")
+
+	reset()
+	enemy(30, "Boss")
+	e = env()
+	DiceMovePlayer.run(e, marker("R02.bounty", { Tg = 30 }), "R02", "bounty")
+	expectEq(plays[1].ctx.abilityIndex, 3, "a boss kill plays bounty_boss")
+	reset()
+	enemy(31, "Brute")
+	DiceMovePlayer.run(env(), marker("R02.bounty", { Tg = 31 }), "R02", "bounty")
+	expectEq(plays[1].ctx.abilityIndex, 2, "a brute plays bounty")
+end)
+
+test("move player: C04 / C05 use the die-top frame, unknown moves and gone targets play nothing", function()
+	reset()
+	enemy(1)
+	DiceMovePlayer.run(env(), marker("C04.pair", { Tg = 1 }), "C04", "pair")
+	expect(plays[1].ctx.cf.top == true, "C04 die beat on the die top frame")
+	expect(orn[2] and orn[2].kind == "Glow" and orn[2].level == 1, "pair holds the ornament lit")
+	reset()
+	expect(not DiceMovePlayer.run(env(), marker("C04.edge"), "C04", "edge"), "passive edge has no route")
+	reset()
+	DiceMovePlayer.run(env(), marker("C05.mark", { Tg = 99 }), "C05", "mark")
+	expectEq(#plays, 0, "a vanished target draws nothing")
+	reset()
+	enemy(5)
+	DiceMovePlayer.run(env(), marker("M01.contagion", { Tg = 77, Ids = { 5 } }), "M01", "contagion")
+	expectEq(#plays, 0, "contagion mark needs the fallen enemy; the jump to Ids[1] is a later step")
+	for _, l in laters do
+		l.fn()
+	end
+	expectEq(#plays, 1, "the comet lands on the jump target")
+	expectEq(plays[1].ctx.abilityIndex, 3, "contagion_mark")
+end)
+
+test("move player: loop beats are held and stopped with the die / enemy, a re-run replaces them", function()
+	reset()
+	enemy(1, "Boss")
+	DiceMovePlayer.run(env(), marker("R01.exam", { Tg = 1 }), "R01", "exam")
+	expectEq(plays[1].ctx.abilityIndex, 4, "exam flare on the die")
+	expectEq(plays[2].ctx.abilityIndex, 5, "exam_hang loop")
+	expectEq(plays[2].ctx.holdS, 10, "held for the 10 s weak")
+	expectEq(#stat, 1, "enemy loop registered for CancelEnemy / Clear")
+	expectEq(stat[1].endsAt, clockNow + 10, "ends with the server window")
+	reset()
+	DiceMovePlayer.run(env(), marker("C02.rush"), "C02", "rush")
+	expectEq(#holds, 1, "die loop registered for holdDrop")
+	expectEq(plays[2].ctx.holdS, 1.5, "rush_hold held for the haste")
+	reset()
+	enemy(2)
+	DiceMovePlayer.run(env(), marker("S04.challenge", { Tg = 2 }), "S04", "challenge")
+	expectEq(stat[1].key, "mv6:S04", "the hang beat has its own key (a new challenge replaces it)")
+end)
+
+test("move player: the same marker twice in one frame plays once", function()
+	reset()
+	enemy(1)
+	local rec = marker("E01.echo", { Tg = 1 })
+	DiceMovePlayer.run(env(), rec, "E01", "echo")
+	DiceMovePlayer.run(env(), rec, "E01", "echo")
+	expectEq(#plays, 1, "duplicate Mv marker")
+	local freed = {}
+	DiceMovePlayer.forget(function(k)
+		table.insert(freed, k)
+	end, "1:4")
+	expectEq(#freed, DiceMoves.EACH_MAX, "per-victim slots are forgotten with the die")
+end)
+
+-- DiceWiring with a fake host
+local calls, ornCalls, bladeCalls, now = {}, {}, {}, 100
+local profiles = {}
+local function hostProfile(id, extra)
+	local p = { schema = 2, id = id, beats = { ability = {}, idle = {} }, moveBeats = profileOf(id).moveBeats }
+	for k, v in extra or {} do
+		p[k] = v
+	end
+	profiles[id] = p
+end
+local function setup()
+	Wiring.Clear()
+	table.clear(calls)
+	table.clear(ornCalls)
+	table.clear(bladeCalls)
+	table.clear(enemies)
+	table.clear(profiles)
+	hostProfile("C03")
+	hostProfile("R02")
+	hostProfile("S04")
+	hostProfile("R04")
+	hostProfile("C04", { beats = { ability = {}, idle = {}, status = { loop = {} } } })
+	Wiring.setHost({
+		Get = function(id)
+			return profiles[id]
+		end,
+		Play = function(id, phase, ctx)
+			table.insert(calls, { id = id, phase = phase, ctx = ctx })
+			return true, function()
+				table.insert(calls, { cancel = id .. "." .. phase })
+			end
+		end,
+		Run = function()
+			return function() end
+		end,
+		Travel = function()
+			return function() end
+		end,
+		Low = function()
+			return false
+		end,
+		Now = function()
+			return now
+		end,
+		Clock = function()
+			return 0
+		end,
+		Ornament = function(kind, part, level)
+			table.insert(ornCalls, { kind = kind, part = part, level = level })
+		end,
+		Blades = function(part, oaths, pulse)
+			table.insert(bladeCalls, { part = part, oaths = oaths, pulse = pulse })
+		end,
+	})
+	Wiring.setWorld({
+		parent = "folder",
+		reduced = function()
+			return false
+		end,
+		size = function()
+			return 4
+		end,
+		enemy = function(i)
+			return enemies[i]
+		end,
+		dieAt = function(s, c)
+			return "die" .. s .. ":" .. c
+		end,
+		cellCf = function(side, cell, _, up)
+			return { side = side, cell = cell, up = up }
+		end,
+		atPart = function(p)
+			return { at = p.name }
+		end,
+		ground = function(p)
+			return { ground = p.name }
+		end,
+		lookAt = function(a, b)
+			return { look = true }
+		end,
+		lane = function()
+			return { centre = "centre" }
+		end,
+	})
+end
+local function played(id, phase, idx)
+	local n = 0
+	for _, c in calls do
+		if c.id == id and c.phase == phase and (idx == nil or c.ctx.abilityIndex == idx) then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("wiring: an Mv marker plays the die's beats; flag off or an old profile falls to the old path", function()
+	setup()
+	enemy(7)
+	expect(Wiring.Record(marker("C03.quake", { Tg = 7, Ids = { 7 } })) == true, "claimed by the overhaul profile")
+	expectEq(played("C03", "ability", 1), 1, "quake ring on the die")
+	expect(#ornCalls >= 1 and ornCalls[1].kind == "Cast", "ornament cast through the host")
+	DiceOverhaul.Enabled = false
+	table.clear(calls)
+	enemy(8)
+	expect(Wiring.Record(marker("C03.slam", { Tg = 8, Ids = { 8 } })) == false, "flag off: the marker is not claimed")
+	expectEq(#calls, 0, "flag off: nothing plays")
+	DiceOverhaul.Enabled = true
+	profiles.C03 = { schema = 2, id = "C03", beats = { ability = {} } }
+	expect(
+		Wiring.Record(marker("C03.slam", { Tg = 8, Ids = { 8 } })) == false,
+		"a profile without moveBeats is the old path"
+	)
+end)
+
+test(
+	"wiring: board idle uses the die-centre frame (C04 the top), shots recoil the ornament, no old per-hit hooks",
+	function()
+		setup()
+		Wiring.Board(
+			1,
+			{ [3] = { T = "C03", P = 1 }, [4] = { T = "C04", P = 1 } },
+			{ arena = "Solo", own = true, wave = 1 }
+		)
+		local c03, c04
+		for _, c in calls do
+			if c.phase == "idle" and c.id == "C03" then
+				c03 = c
+			elseif c.phase == "idle" and c.id == "C04" then
+				c04 = c
+			end
+		end
+		expect(c03 and c03.ctx.cf.up == 2, "C03 idle on the die centre (pad + size / 2)")
+		expect(c04 and c04.ctx.cf.up == 4, "C04 idle on the die top (pad + size)")
+		enemy(9)
+		table.clear(calls)
+		local rec = { Type = "C03", Id = 5, Cell = 3, Seat = 1, Distance = 10, Flight = 0.2, Vs = 2, Boosted = true }
+		Wiring.Shot(rec, {
+			enemy = enemies[9],
+			parent = "p",
+			dieSize = 4,
+			from = "a",
+			to = "b",
+			flight = 0.2,
+			launchCf = "l",
+			impactCf = "i",
+			groundCf = "g",
+		})
+		expect(ornCalls[#ornCalls] and ornCalls[#ornCalls].kind == "Recoil", "launch kicks the ornament")
+		expectEq(played("C03", "ability"), 0, "no old fire_special extra for an overhaul die")
+		Wiring.Step(0.5)
+		expectEq(played("C03", "ability"), 0, "no old per-hit ability / badge hook after the landing")
+		Wiring.Clear()
+	end
+)
+
+test("wiring: overhaul R02 does not play the old Tithe payout; C04 keeps its poison status stamps", function()
+	setup()
+	enemy(3)
+	expect(
+		Wiring.Payout({ Type = "R02", Tt = 5 }, { cf = "c", enemy = enemies[3].part, dieSize = 4, parent = "p" })
+			== false,
+		"payout skipped"
+	)
+	expectEq(#calls, 0, "no payout beat")
+end)
+
+test("wiring: S04 markers feed the oath blades (meter, brighten, dark and re-form)", function()
+	setup()
+	enemy(2)
+	Wiring.Record(marker("S04.bladeoath", { Mt = { oath = 3 } }))
+	expectEq(bladeCalls[1].oaths, 3, "blade count follows Mt.oath")
+	Wiring.Record(marker("S04.oathedge", { Tg = 2, Mt = { oath = 3 } }))
+	expectEq(bladeCalls[#bladeCalls].pulse, "edge", "oathedge brightens")
+	local before = #bladeCalls
+	Wiring.Record(marker("S04.crimsonvow", { Tg = 2, Mt = { oath = 0 } }))
+	expectEq(bladeCalls[before + 1].pulse, "vow", "crimsonvow goes dark first")
+	Wiring.Step(0.5)
+	expectEq(bladeCalls[#bladeCalls].oaths, 0, "then re-forms for the oaths that are left")
+end)
+
+test("oath blade slots: eight distinct spots behind the helm, inside the fan", function()
+	local seen = {}
+	for i = 1, OathBlades.MAX do
+		local x, y, z, roll = OathBlades.slot(i, OathBlades.MAX)
+		expect(math.abs(roll) <= 70, "roll within the fan")
+		expect(z > 1.69, "behind the helm")
+		expect(y > 3.3 and y < 4.6, "above the die top near the helm")
+		seen[string.format("%.2f/%.2f", x, y)] = true
+	end
+	local n = 0
+	for _ in seen do
+		n += 1
+	end
+	expectEq(n, 8, "no two blades share a spot")
+	local _, _, _, roll1 = OathBlades.slot(1, 1)
+	expectEq(roll1, 0, "the first oath hangs in the middle")
+end)
+
+test("wiring: a summoned die gets exactly one idle once it is full size; merge, sell and a re-summon keep one", function()
+	setup()
+	local realTypeof = typeof
+	typeof = function(x)
+		return if type(x) == "table" and x.fakePart then "Instance" else realTypeof(x)
+	end
+	local size = 0.004 -- MIN_DIE_SCALE * 4: the summon animation's first frame
+	local part = {
+		fakePart = true,
+		Parent = {},
+		CFrame = {
+			ToObjectSpace = function()
+				return "rel"
+			end,
+		},
+	}
+	setmetatable(part, {
+		__index = function(_, key)
+			return if key == "Size" then { Y = size } else nil
+		end,
+	})
+	Wiring.setWorld({
+		parent = "folder",
+		reduced = function()
+			return false
+		end,
+		size = function()
+			return 4
+		end,
+		dieAt = function()
+			return part
+		end,
+		cellCf = function(side, cell, _, up)
+			return { side = side, cell = cell, up = up }
+		end,
+	})
+	local function idles()
+		local n = 0
+		for _, c in calls do
+			if c.phase == "idle" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function cancels()
+		local n = 0
+		for _, c in calls do
+			if c.cancel == "C03.idle" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local g = { arena = "Solo", own = true, wave = 1 }
+	Wiring.Board(1, {}, g) -- first sync: empty board
+	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g) -- summon while the die is still ~0 size
+	expectEq(idles(), 0, "no idle is anchored on a die that is still scaling up")
+	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g)
+	Wiring.Step(0.05)
+	expectEq(idles(), 0, "still scaling: still no idle, and no duplicate waiters")
+	size = 4
+	Wiring.Step(0.2)
+	expectEq(idles(), 1, "one idle once the die is full size")
+	local first
+	for _, c in calls do
+		if c.phase == "idle" then
+			first = c
+		end
+	end
+	expect(first and first.ctx.anchor == part and first.ctx.dieKey ~= nil, "anchored on the die's Body part")
+	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g)
+	Wiring.Step(0.5)
+	expectEq(idles(), 1, "later snapshots do not respawn it")
+	-- merge: two dice -> one (the survivor keeps its idle, the consumed cell's goes)
+	Wiring.Board(1, { [3] = { T = "C03", P = 1 }, [4] = { T = "C03", P = 1 } }, g)
+	Wiring.Step(0.5)
+	expectEq(idles(), 2, "second die, second idle")
+	Wiring.Board(1, { [3] = { T = "C03", P = 2 } }, g)
+	Wiring.Step(0.5)
+	expectEq(idles(), 2, "merge: the survivor's idle is not respawned")
+	expectEq(cancels(), 1, "merge: the consumed cell's idle is cancelled")
+	Wiring.Board(1, {}, g) -- sell
+	expectEq(cancels(), 2, "sell removes the idle")
+	size = 0.004
+	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g) -- summon again on the just-sold cell, same die id
+	size = 4
+	Wiring.Step(0.3)
+	expectEq(idles(), 3, "a summon right after a sell builds a fresh idle")
+	Wiring.Board(1, nil, g)
+	expectEq(cancels(), 3, "a board wipe removes it")
+	Wiring.Step(0.5)
+	expectEq(idles(), 3, "no waiter resurrects it")
+	typeof = realTypeof
+	Wiring.Clear()
+end)

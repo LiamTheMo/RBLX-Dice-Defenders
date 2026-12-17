@@ -58,17 +58,17 @@ return table.freeze({
 		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 5, Life = 1.2, Rise = 1.8, Size = 0.4 },
 		Shadow = { Diameter = 4.3, Transparency = 0.65 },
 	},
-	W1B1 = { -- King Ant: blood-red motes (the eyes are painted into the texture)
+	W1B1 = { -- King Ant: acid-green and lilac hive motes (Boss/KingAntFx adds the idle aura, ring and eye glow on top)
 		Motes = {
-			Color = Color3.fromRGB(220, 40, 50),
-			Color2 = VIOLET,
+			Color = Color3.fromRGB(123, 224, 106), -- #7BE06A
+			Color2 = Color3.fromRGB(183, 140, 255), -- #B78CFF
 			Rate = 8,
 			Life = 1.4,
 			Rise = 2.2,
 			Size = 0.5,
 			Spread = 0.9,
 		},
-		Shadow = { Diameter = 6.4, Transparency = 0.6 },
+		Shadow = { Diameter = 18, Transparency = 0.5 }, -- a 52-stud boss: the old 6.4 was a dot under its feet
 	},
 	W1B2 = { -- Mage Orc: cyan rune sparks and violet motes (the runes and eyes are painted into the texture)
 		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 9, Life = 1.5, Rise = 2.3, Size = 0.5, Spread = 0.9 },

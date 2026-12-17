@@ -39,7 +39,7 @@ Then name it in a kit phase. Rules:
 ## Ops (parameters)
 | Op | Params | Effect |
 |---|---|---|
-| Portal / Lock / Shuffle / Shield / Pillar / Dive | see the migrated entries | the six original abilities (Shuffle also `Mode = "Down"`: knock-down only, never removes a die) |
+| Portal / Lock / Shuffle / Shield / Pillar / Dive | see the migrated entries | the six original abilities (Shuffle also `Mode = "Down"`: knock-down only: a die above 1 pip stops at 1, a die already at 1 pip is removed; Mark behaves the same, both via `BossPrims.LowerPips`, so a new pip-lowering op must call it) |
 | Summon | `Kinds` (Grunt / Runner / Brute), `HpMul`, `Gap` | enemies walk out of the boss (summoned: never hold the wave open), capped by `Balance.MaxAlive` |
 | Heal | `Pct`, `Radius` (route studs), `Self` | lane enemies near the boss, the boss included |
 | Haste | `Mul` (max 1.5), `Seconds`, `Radius` | lane enemies except the boss move faster (`enemy.rush`) |
@@ -53,6 +53,9 @@ Then name it in a kit phase. Rules:
 | Mark | `Dice`, `Delay`, `Pips`, `Pick` | dice lose Pips after Delay unless the cast's object is broken (Cleanse) |
 | Slash | `Line` ("Row" / "Col"), `Seconds` | silences one whole board row / column |
 | Stun / BossHit / Sp / Cleanse | `Seconds` / `Pct` / `Amount` / none | rewards (boss stun, non-lethal HP bite, MP, free sealed dice) |
+
+## Objects and a dead boss
+`Object.KeepAfterBossDeath` (optional bool). Default: true for Persist objects unless the ability is boss-only (a `Regen` op or a `Ward` with `Self`); always false for Cancel (validated). Kept objects still expire / break / seal / summon after the boss died; `BossHit` and `Stun` become no-ops on a dead boss. Set it explicitly when the object only makes sense with the boss alive. Per-ability table and reasons: `docs/BOSS_ABILITIES_V2.md` section 2 ("When the boss dies"). Add the new ability to the table in `bossabilitylib.spec.luau` ("KeepAfterBossDeath: every object ability ...").
 
 ## Add a new op
 1. Add the name to `Lib.OpNames` (`BossAbilityLib.luau`).

@@ -7,7 +7,7 @@ Status 2026-12-15: server rules, data, specs and placeholder client visuals are 
 - **Variants vs kits.** `Bosses.ByWorld[w]` still rolls one of three *variant ids* per world (`Bosses.Roll`, unchanged and deterministic; they key the HUD, walk, portrait, model and the three drop cutscenes). The ability set is `BossKits.Assign[world][variant]` = a kit name. World 3 and 4 reuse the six variant ids with their own kits. A look (`Worlds.luau`, field `Ability` = the variant) can be paired with any set by editing one line of `Assign`.
 - **Phases.** A kit has 3 phases at 0 / 34 / 67 percent of the boss's life used (full HP, below 66%, below 33%). Phase 1 is always the boss's *signature* ability alone (the six migrated abilities, unchanged, so the first third of every boss fight plays like before). Later phases cycle their ability list in order and cast faster (`Interval`). **Solo / Co-op: HP lost. Duel: the clock** (`DuelSpan` 50 s of boss life), so both lanes, whose bosses have different HP, always cast the same ability at the same time with the same seed (`runId`, boss number).
 - **Casts.** Each ability has its own telegraph: `CastAt` (the boss stops walking this long before the effect) and `ClipSeconds` (total hold). Ordinary abilities hold 1.8 to 2.3 s; abilities with a *cancel object* hold 3 to 4.8 s so a player can run to it.
-- **Effect primitives (ops).** An ability is an ordered list of ops: `Portal Lock Shuffle Shield Pillar Dive` (the six migrated) and `Summon Heal Haste ShieldAura Silence Swap Stun BossHit Sp Cleanse` (new, `Rules/BossPrims`). `Silence` = a die cannot fire for N seconds (the timed lock the board already draws). `Shuffle Mode = "Down"` is a pure pip knock-down. No op deals life damage to a player or drains MP; only the migrated DiceShuffle can still remove a die (as before), the new `Down` mode stops at pip 1.
+- **Effect primitives (ops).** An ability is an ordered list of ops: `Portal Lock Shuffle Shield Pillar Dive` (the six migrated) and `Summon Heal Haste ShieldAura Silence Swap Stun BossHit Sp Cleanse` (new, `Rules/BossPrims`). `Silence` = a die cannot fire for N seconds (the timed lock the board already draws). `Shuffle Mode = "Down"` is a pure pip knock-down. **Every pip knock-down (Mark strikes, Shuffle Down) goes through `BossPrims.LowerPips`: a die above 1 pip loses the pips (never below 1), a die already at 1 pip is removed from the board** (cell empty; the strike / shuffle record says so: `Removed = true` on a Mark strike, `Pips = 0` in a Shuffle result). No op deals life damage to a player or drains MP; Silence, Slow and Swap never remove a die.
 - **Duel rules.** Boss effects hit the board and lane of the boss's own seat only (the lane's owner), identical on both lanes, so there is no cross-lane griefing and no use of the opponent pressure meter (`MovesetDuel.Allow`, 5.3 of MOVESET_FRAMEWORK). Extra Duel caps: silence and object lifetimes x0.7, at most 6 boss-silenced dice per seat at once. In Co-op each seat's boss hits that seat; rewards (`Sp`) go to both players; either player's swing breaks an object.
 - **Co-op / Solo** are otherwise identical; a weapon swing (`Rules/WeaponHit`) breaks objects in reach.
 
@@ -52,6 +52,24 @@ Anchors: `Route` (on the lane, 4.5 studs ahead of the boss; players reach it fro
 
 Counterplay in every case: the telegraph (ring at the boss's feet for the whole windup, the object's counter "Hits n/m") tells the player what to break and how long they have; rewards are small and never decide a run alone; a missed object costs time, not lives.
 
+### When the boss dies: `KeepAfterBossDeath`
+
+Every object spec carries `KeepAfterBossDeath` (resolved in `BossAbilityLib.A()`; set it explicitly to override). Default: **true** for a Persist object, **false** for a Cancel object (its cast never comes) and for a Persist object whose ability is boss-only (its Ops contain `Regen`, or a `Ward` with `Self`). `BossKits.Validate` requires a boolean and rejects `true` on Cancel.
+
+A boss that is *dead* (hp <= 0) keeps its kept objects: they still expire (OnExpire runs), can still be hit (OnBreak runs, the dice are freed), seals / slows / marks / allies' wards tied to them continue, and the client keeps drawing them (`Info.Keep`). Ops that target the boss are no-ops on a dead boss (`BossHit`, `Stun`: no revive, no second kill credit); rewards (`Sp`, `Cleanse`) pay as normal; `Summon` / `Heal` / `Haste` use `ctx.dist` (the object's own spot on a Route anchor, else where the boss fell) instead of the dead boss's clock. A boss that leaves by *breaching* still takes every object with it. Wave flow: summons are `summoned` (never hold a wave open); a final-wave kill ends the match and clears everything.
+
+| Ability (object) | Mode | Keep | Reason |
+|---|---|---|---|
+| BroodSac (EggSac) | Persist | yes | eggs still hatch on expiry unless broken; the sac does not need the boss |
+| FrostSeal (IceCrystal), GravityHymn (GravityRune), RibbonBind (Ribbon), WebTrap (Thread), CurseTalisman (Talisman), AbductionBeam (BeamPylon), GazeLock (Eye), DomainBarrier (BarrierTalisman), MagmaVent (Vent), RootBind (Root) | Persist | yes | a seal / slow on dice: freed by break or timeout; OnExpire effects (Haste, Heal, Summon) act on the lane |
+| VowMark (OathSeal), HellfireMeteor (MeteorCore) | Persist | yes | the cast mark still strikes unless its seal is broken |
+| WarChant (RitualTotem) | Persist | yes | the ward / rush on allies stays until the totem breaks or times out |
+| Chrysalis (Chrysalis) | Persist | no | Regen only heals the boss: nothing to heal when dead |
+| ParryStance (ParrySword) | Persist | no | the boss's own guard (quarter damage + reflect) |
+| GateBulwark, WarBanner, DrumRoll, CocoonWeave, ShieldGrid, SpiralCharge, Engulf, Eruption, Bloom | Cancel | no | the channel is cancelled with the boss: the cast never comes; dice freed |
+
+Known gap (not new): the legacy `Shuffle` op in an `OnExpire` list is ignored by `Prims.Run` (only Match runs legacy ops), so Talisman / Vent expiry does nothing; and the client does not rebuild objects from the snapshot's `BossObjects` on reconnect.
+
 ## 3. World 1, Rift Dungeon (Solo Leveling homage; looks W1B1 to W1B3)
 
 **Current (2026-12-16):** World 1 runs the **King Ant** (W1B1, ant king, kit HiveSovereign, section 3.5), the **Mage Orc** (W1B2, high-orc shaman, kit HexWarlord, section 3.6) and the **Crimson Knight** (W1B3, section 3.4). Sections 3.1 to 3.3 describe the retired Rift Warden, Frost Matriarch and Orc Warlord kits: they stay defined in `BossKits` (unassigned) so their abilities (PortalSummon, HammerLock, the Frost and Orc sets) stay in the library for the retired-kit specs and for later reuse.
@@ -74,7 +92,7 @@ Kit: 3 s, 16 s (13 s in phase 3).
 |---|---|---|---|---|
 | HammerLock (Frost Lock, migrated) | 1, 2, 3 | 1.0 / 1.8 s | locks 3 unlocked dice (max 6 per boss); 3 weapon hits break one | board |
 | FrostSeal | 2, 3 | 1.2 / 2.0 s | seals the 4 highest-pip dice for 10 s; IceCrystal on the first one (Persist) | board |
-| IceShards | 2, 3 | 1.0 / 1.8 s | 3 dice lose 1 pip (down to 1, never removed) | board |
+| IceShards | 2, 3 | 1.0 / 1.8 s | 3 dice lose 1 pip (a die at 1 pip is removed) | board |
 | WinterGuard | 3 | 1.0 / 1.8 s | lane within 16 studs shielded (40% HP) and healed 5% | lane |
 VFX beats: `B.HammerLock.cast` padlock chains (legacy LockFx); `B.FrostSeal.windup` ice ring, `.cast` frost spreads over the 4 dice, `.object` crystal grows, `.break` crystal bursts and ice falls off, `.expire` ice cracks; `B.IceShards.cast` shards fall on 3 dice; `B.WinterGuard.cast` pale shell pulses on the lane.
 
@@ -96,7 +114,7 @@ Variant CourtJester (`BossKits.Assign[1].CourtJester = "CrimsonKnight"`). Kit: 3
 | BladeRush | 1 (opener), 2, 3 | 1.0 / 1.8 s | the boss dashes 12% of the route and every die of ONE board row (5 cells) is silenced 4 s | lane, board |
 | ShadowRanks | 1, 2 | 1.0 / 1.8 s | one armoured Brute knight at 200% HP walks out of the boss (a leak costs 2 lives like any Brute) | lane |
 | ParryStance | 2 (opener), 3 | 1.0 / 1.8 s | for 6 s the boss takes 25% damage; every 3% of its life absorbed silences 1 die 4 s (max 4). Object ParrySword (Persist, Socket, 4 hits): breaking it ends the stance, stuns the boss 2 s, 15 MP | boss, board |
-| VowMark | 3 (opener) | 1.2 / 2.0 s | marks the HIGHEST-pip die; in 7 s it loses 2 pips (never removed). Object OathSeal (Persist, Cell, 4 hits): break it to clear the mark, bite 3% boss HP, 10 MP | board |
+| VowMark | 3 (opener) | 1.2 / 2.0 s | marks the HIGHEST-pip die; in 7 s it loses 2 pips (a die at 1 pip is removed). Object OathSeal (Persist, Cell, 4 hits): break it to clear the mark, bite 3% boss HP, 10 MP | board |
 | CrimsonFury | 3 | 1.0 / 1.8 s | enrage: lane x1.4 speed for 6 s and boss shield +8% (cap 30%) | lane, boss |
 
 Phases: 1 = BladeRush, ShadowRanks; 2 = ParryStance, BladeRush, ShadowRanks; 3 = VowMark, ParryStance, BladeRush, CrimsonFury. Counterplay: tap-break the sword (a stance you ignore is a damage wall plus stuns), break the seal on your top die, thin the armoured knight. Per-ability VFX data: docs/BOSS_VFX_BRIEF_W1.md.
@@ -122,7 +140,7 @@ Variant CursedKing (`BossKits.Assign[1].CursedKing = "HexWarlord"`). Kit: 3 s, 1
 |---|---|---|---|---|
 | GravityHymn | 1 (opener), 3 | 1.2 / 2.0 s | 4 random dice attack 50% slower for 8 s. Object GravityRune (Persist, Cell, 3 hits): breaking it frees them and bites 3% boss HP; unbroken = lane x1.25 speed for 3 s | board |
 | RaiderCall | 1, 2 | 1.0 / 1.8 s | orc raiders: 1 Grunt + 1 Runner at 260% HP walk out of the boss | lane |
-| HellfireMeteor | 2 (opener), 3 | 1.5 / 2.3 s | 4 random cells are marked; after 2.5 s their dice lose 1 pip (never removed). Object MeteorCore (Persist, Route, 5 hits, 2.5 s): breaking it cancels the strike, bites 4% boss HP, 20 MP | board |
+| HellfireMeteor | 2 (opener), 3 | 1.5 / 2.3 s | 4 random cells are marked; after 2.5 s their dice lose 1 pip (a die at 1 pip is removed). Object MeteorCore (Persist, Route, 5 hits, 2.5 s): breaking it cancels the strike, bites 4% boss HP, 20 MP | board |
 | WarChant | 2, 3 (opener) | 1.5 / 2.3 s | for 8 s the lane (boss included) takes 40% less damage and its allies run x1.3. Object RitualTotem (Persist, Socket, 4 hits): breaking it ends the chant at once, stuns the boss 2 s, 15 MP | lane |
 | HexBarrier | 3 | 1.0 / 1.8 s | barrier: boss shield +14% (cap 30%) and a 40% shield for the lane within 14 studs | boss, lane |
 
@@ -135,7 +153,7 @@ Phases: 1 = GravityHymn, RaiderCall; 2 = HellfireMeteor, WarChant, RaiderCall; 3
 | Ward | Mul, Seconds, Radius, Self, Boss=false, Bind, Rush, Burst{Mul,Seconds}, Reflect{Per,Dice,Seconds,Max} | `enemy.ward`: damage taken x Mul (0 = airborne) read inside Match.damage; Bind = ends with the object; Rush = speed while it lasts; Burst = sprint ending 3 s after; Reflect = absorbed damage silences dice |
 | Consume | Pct, Radius, Max | the boss eats summoned lane enemies (`consumed`: they die without MP, kills, or on-kill procs) and heals Pct per ant |
 | Slow | Dice, Mul (max 0.75), Seconds, Pick, Seal | `die.bSlow / bSlowUntil`: the die's attack speed is lowered in Match.attack; a sealed slow ends when the object breaks |
-| Mark | Dice, Delay, Pips, Pick | `state.marks`: dice marked now lose Pips (min 1) after Delay; Cleanse (breaking the object) clears them; a dead boss clears them |
+| Mark | Dice, Delay, Pips, Pick | `state.marks`: dice marked now lose Pips (min 1; a die at 1 pip is removed) after Delay; Cleanse (breaking the object) clears them; a dead boss clears them |
 | Slash | Line = "Row" / "Col", Seconds | silences every die of one board row (5) / column (3) within the per-seat cap of 6 |
 
 Armoured summons need no new op: `Summon` with `Kinds = { "Brute" }` (Enemies.Kinds.Brute is armored).

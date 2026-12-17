@@ -1,6 +1,6 @@
 # Enemy roster V2 (internal): factions per world
 
-Replaces nothing yet; `ENEMY_ROSTER.md` stays as the old version. Research notes: `ENEMY_VARIETY_RESEARCH.md`. Nods are internal; in-game names are original. Size classes follow `Worlds.TargetHeight` (Runner 3.2, Grunt 4.0, Brute 6.0, Boss 17 studs). Slot ids stay W#N1..B3 so the code mapping (role + ability) is unchanged.
+Replaces nothing yet; `ENEMY_ROSTER.md` stays as the old version. Research notes: `ENEMY_VARIETY_RESEARCH.md`. Nods are internal; in-game names are original. Size classes follow `Worlds.TargetHeight` (Runner 3.2, Grunt 4.0, Brute 6.0, Boss 15 studs). Slot ids stay W#N1..B3 so the code mapping (role + ability) is unchanged.
 
 Rules checked: 10 per world (3N, 2F, 2E, 3B); 3-4 factions; at most 3 enemies per dominant hue; no repeated silhouette in a world. Colours: Dom / Accent / Glow.
 

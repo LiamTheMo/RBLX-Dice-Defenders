@@ -182,24 +182,22 @@ test("layout: duel arena (two boards, two U routes, 124-stud scaling, pads match
 		local a, b = Layout.PositionAt(40, seat, "Duel"), Layout.PositionAt(41, seat, "Duel")
 		expectNear((b - a).Magnitude, real / Layout.PathLength, 1e-6, "constant speed on the first leg")
 	end
-	-- Numbers measured from ReplicatedStorage.Maps.Duel (centre x 5400): route corners and pad centres.
-	expectNear((Layout.Path(1, "Duel")[1] - O).X, 18.65, 1e-6, "seat 1 start x (seat 1 runs east to west)")
-	expectNear((Layout.Path(1, "Duel")[1] - O).Z, -20.55, 1e-6, "seat 1 start z")
-	expectNear((Layout.Path(1, "Duel")[2] - O).Z, -2.9, 1e-6, "seat 1 bottom z")
-	expectNear((Layout.Path(2, "Duel")[4] - O).X, 18.65, 1e-6, "seat 2 end x")
-	expectNear((Layout.Path(2, "Duel")[4] - O).Z, 20.55, 1e-6, "seat 2 end z")
-	local padRows = { { -20.5, -14.5, -8.5 }, { 8.5, 14.5, 20.5 } }
+	-- Rift Dungeon duel: seat 1 board west (x -28), seat 2 east (x 28); each route starts at its outer portal, ends at its exit gate.
+	expectNear((Layout.Path(1, "Duel")[1] - O).X, -56, 1e-6, "seat 1 portal x")
+	expectNear((Layout.Path(1, "Duel")[1] - O).Z, -20, 1e-6, "seat 1 portal z")
+	expectNear((Layout.Path(2, "Duel")[1] - O).X, 56, 1e-6, "seat 2 portal x")
+	local boardX = { -28, 28 }
 	for seat = 1, 2 do
 		for cell = 1, 15 do
 			local c = Layout.CellPosition(cell, seat, "Duel") - O
-			expectNear(c.X, (((cell - 1) % 5) - 2) * 6, 1e-6, "pad x seat " .. seat .. " cell " .. cell)
-			expectNear(c.Z, padRows[seat][(cell - 1) // 5 + 1], 1e-6, "pad z seat " .. seat .. " cell " .. cell)
+			expectNear(c.X, boardX[seat] + (((cell - 1) % 5) - 2) * 6, 1e-6, "pad x seat " .. seat .. " cell " .. cell)
+			expectNear(c.Z, (((cell - 1) // 5) - 1) * 6, 1e-6, "pad z seat " .. seat .. " cell " .. cell)
 			expectEq(c.Y, Layout.Y, "pad Y")
 		end
 	end
 	expectEq(Layout.CellPosition(1, 1, 2), Layout.CellPosition(1, 1, "Coop"), "numeric key = name")
-	expect(Layout.DuelCamera(1).Position.Z < Layout.DuelCamera(1).LookAt.Z, "seat 1 camera on -z looks toward +z")
-	expect(Layout.DuelCamera(2).Position.Z > Layout.DuelCamera(2).LookAt.Z, "seat 2 camera on +z looks toward -z")
+	expect(Layout.DuelCamera(1).Position.Z > Layout.DuelCamera(1).LookAt.Z, "world 1: every seat sees the room from the south")
+	expectEq(Layout.DuelCamera(1), Layout.DuelCamera(2), "both duel seats share one view")
 end)
 
 test("display data covers every die and enemy; pip 7 shows as 7 star", function()
@@ -222,11 +220,11 @@ test("first wave starts 4 s after Start and spawns on schedule", function()
 	runFor(state, 1)
 	expectEq(state.wave, 1, "wave 1 started")
 	expectEq(state.waveState, "Active", "active")
-	expectEq(#state.queue, 10, "10 spawns queued")
+	expectEq(#state.queue, 20, "20 spawns queued")
 	expectEq(#state.enemies >= 1, true, "first enemy out")
 	local batch = Match.TakeOut(state)
 	expectEq(batch.S[1].Kind, "Grunt", "spawn record kind")
-	expectEq(batch.S[1].Hp, 110, "spawn record hp: 100 + 10 x slot 1")
+	expectEq(batch.S[1].Hp, 105, "spawn record hp: 100 + 5 x slot 1")
 	expectEq(batch.S[1].Speed, 6, "wave 1 speed")
 	local again = Match.TakeOut(state)
 	expectEq(#again.S, 0, "outbox drained")
@@ -526,9 +524,6 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 		place(state, cell, if cell % 2 == 0 then "C03" else "C05", 7)
 	end
 	state.mp = 0
-	for id in state.tiers do
-		state.tiers[id] = Balance.PowerUp.Max -- the spec is about boss warnings, not survival
-	end
 	-- wave -> lead seconds; waves now follow a clear at once (nextWaveAt = now, WaveGap unused), so the lead is 0
 	local warned = {}
 	local lastWarn
@@ -579,9 +574,9 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 				.. tostring(bossSpawn[w])
 		)
 	end
-	expectEq(#queues[2], 10, "ordinary wave size")
+	expectEq(#queues[2], 20, "ordinary wave size")
 	expectEq(queues[4][1].kind, "Brute", "wave 4 first-slot miniboss")
-	expectEq(queues[4][10].kind, "Runner", "wave 4 last-slot runner")
+	expectEq(queues[4][20].kind, "Runner", "wave 4 last-slot runner")
 	expectEq(queues[9][1].kind, "Brute", "wave 9 first-slot miniboss")
 	expectEq(#queues[5], 1, "wave 5 is a single boss")
 	expectEq(#queues[10], 1, "boss replaces the wave")
@@ -676,7 +671,8 @@ test("stat-only dice: one pip-1 hit deals exactly base, with no perk", function(
 		if
 			cfg.rarity ~= "Common"
 			and not cfg.singularity
-			and not (cfg.poison or cfg.burn or cfg.rift or cfg.pull or cfg.variety)
+			and not (cfg.poison or cfg.burn or cfg.rift or cfg.pull or cfg.variety or cfg.vsArmored)
+			and not string.find(cfg.description, "bleed", 1, true) -- a bleed ticks inside the first 0.1s
 		then
 			local state = newState()
 			openWave(state)

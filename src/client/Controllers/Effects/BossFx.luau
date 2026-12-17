@@ -14,9 +14,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local RigJoint = require(script.Parent.Parent.RigJoint)
 local MatchClock = require(script.Parent.Parent.MatchClock)
 local BossFxData = require(script.Parent.BossFxData)
+local BossFxRegistry = require(script.Parent.Boss.BossFxRegistry)
 local HitCounter = require(script.Parent.HitCounter)
+local FxCore = require(script.Parent.FxCore)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local BossFx = {}
@@ -107,9 +110,7 @@ end
 
 -- World position of a rig joint's part (the scepter head, the wand hand), else `fallback`.
 local function jointPos(rig: any, name: string, fallback: Vector3): Vector3
-	local motor = if rig and rig.motors then rig.motors[name] else nil
-	local part = if motor then motor.Part1 else nil
-	return if part and part:IsA("BasePart") then part.Position else fallback
+	return RigJoint.Position(rig, name) or fallback
 end
 
 -- Parts an effect owns: mesh parts go back to their pool, plain parts are destroyed.
@@ -610,6 +611,7 @@ end
 
 function BossFx.Clear()
 	HitCounter.Clear()
+	BossFxRegistry.Clear()
 	for _, portal in goblinPortals do
 		portal.kill = true -- its Fx.Run ends next frame and destroys the portal
 	end
@@ -620,6 +622,12 @@ end
 
 -- Runs one hook; a failing effect must never break the animation or the enemy loop.
 function BossFx.Call(variant: string, hook: string, model: Model, rig: any, info: Info)
+	if FxCore.switchedOff("FxNoBoss") then
+		return
+	end
+	if BossFxRegistry.Ability(hook, model, rig, info) then
+		return -- a boss kit module owns this ability
+	end
 	local set = (BossFx :: any)[variant]
 	local fn = if type(set) == "table" then set[hook] else nil
 	if type(fn) == "function" then

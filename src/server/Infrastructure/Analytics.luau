@@ -469,7 +469,9 @@ function Analytics.GuidebookStep(quests, id: string, traitId: string, traitsOpen
 	local funnel = if traitsOpen then "GuidebookV3Traits" else "GuidebookV3"
 	local step = 0
 	for _, quest in quests do
-		if quest.Guide and (traitsOpen or quest.Id ~= traitId) then
+		if (quest.Chapter or 1) ~= 1 then
+			continue -- Guidebook II steps are not in the funnel
+		elseif quest.Guide and (traitsOpen or quest.Id ~= traitId) then
 			step += 1
 			if quest.Id == id then return funnel, step end
 		elseif quest.GuideFinal and quest.Id == id then

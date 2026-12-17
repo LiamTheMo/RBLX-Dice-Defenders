@@ -8,7 +8,6 @@ local PlayerSetup = {}
 
 local GROUP = "Players"
 local SEE_DISTANCE = 10000 -- studs, chat bubbles
-local NAME_DISTANCE = 200 -- studs, name tags: far enough for the match camera, not across the ocean
 
 local function setGroup(character: Model)
 	for _, part in character:GetDescendants() do
@@ -26,8 +25,7 @@ end
 local function onCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
-		humanoid.NameDisplayDistance = NAME_DISTANCE
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- Controllers/PlayerNameTags draws the tag
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	end
 	setGroup(character)

@@ -1,0 +1,71 @@
+-- Player titles (Shared/TitleDefs): which ones a profile has earned and the EquipTitle rule. Pure: earned titles are
+-- DERIVED from the profile's stats every time, so they never need granting or migrating; only the equipped id is stored.
+local Dice = require(script.Parent.Parent.Config.Dice)
+local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
+
+local Titles = {}
+
+Titles.Shape = TitleDefs.Shape
+
+-- The stat values TitleDefs reads. `level` is the account level (Progression.Level of profile.Xp).
+function Titles.Stats(profile, level: number)
+	local owned = 0
+	for id in Dice.Types do
+		if profile.Dice[id] ~= nil then
+			owned += 1
+		end
+	end
+	return {
+		Level = level,
+		RunsPlayed = profile.RunsPlayed,
+		BestWave = profile.BestWave,
+		DuelWins = profile.Rating.Wins,
+		Kills = profile.Stats.Kills,
+		PlaySeconds = profile.PlaySeconds,
+		DiceOwned = owned,
+		Rolls = profile.Stats.Rolls,
+		TrialCleared = if profile.TrialCleared then 1 else 0,
+	}
+end
+
+-- { [titleId] = true } for every title whose stat reached its goal, plus the ones a quest granted (`granted` = profile.Titles.Granted).
+function Titles.Earned(stats, granted: { [string]: boolean }?)
+	local earned = {}
+	for _, t in TitleDefs.List do
+		if (stats[t.stat] or 0) >= t.goal or (granted ~= nil and granted[t.id] == true) then
+			earned[t.id] = true
+		end
+	end
+	return earned
+end
+
+-- The equipped id if it is still earned, else "" (an admin edit can lower a stat).
+function Titles.Equipped(profile, level: number): string
+	local id = TitleDefs.clean(profile.Titles.Equipped)
+	return if id ~= "" and Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted)[id] then id else ""
+end
+
+-- Equip `id` ("" = take it off). Codes: UnknownTitle, Locked.
+function Titles.Equip(profile, id: any, level: number): (boolean, string?)
+	if id == "" then
+		profile.Titles.Equipped = ""
+		return true
+	end
+	if TitleDefs.clean(id) == "" then
+		return false, "UnknownTitle"
+	end
+	if not Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted)[id] then
+		return false, "Locked"
+	end
+	profile.Titles.Equipped = id
+	return true
+end
+
+-- Lobby Meta payload: { Equipped = id or "", Earned = { [id] = true } }.
+function Titles.View(profile, level: number)
+	local earned = Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted)
+	local equipped = TitleDefs.clean(profile.Titles.Equipped)
+	return { Equipped = if earned[equipped] then equipped else "", Earned = earned }
+end
+
+return Titles

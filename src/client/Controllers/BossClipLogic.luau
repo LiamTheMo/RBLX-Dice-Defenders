@@ -1,0 +1,151 @@
+--!strict
+-- Pure rules of the boss cast-clip system (BossClips): clip validation, blend weight, frame lookup, event windows, speed fit.
+-- No Instances or services, so it runs headless (tests/luau/bossclips.spec.luau). Format and workflow: docs/BOSS_CLIPS.md.
+
+local BossClipLogic = {}
+
+export type Event = { t: number, name: string, feel: string?, scale: number? }
+export type Clip = {
+	Name: string,
+	Fps: number,
+	Frames: number,
+	Duration: number, -- seconds, (Frames - 1) / Fps
+	Loop: boolean,
+	Hold: boolean, -- the boss stops walking (walk frozen at rest) while the clip plays
+	Events: { Event },
+	Joints: { [string]: { number } }, -- bone -> px py pz qx qy qz qw per frame (BossWalkData format: Bone.Transform)
+}
+
+BossClipLogic.BLEND_IN = 0.12 -- seconds, walk pose -> clip
+BossClipLogic.BLEND_OUT = 0.25 -- seconds, clip -> walk pose
+BossClipLogic.SPEED_MIN = 0.5
+BossClipLogic.SPEED_MAX = 2
+
+-- The boss key (data file / model name) of a clip named `<Boss>_<Ability>`, or nil.
+function BossClipLogic.BossOf(clipName: string): string?
+	return string.match(clipName, "^([%a%d]+)_.+$")
+end
+
+-- nil when the clip is playable, else why not.
+function BossClipLogic.Validate(clip: any): string?
+	if type(clip) ~= "table" then
+		return "not a table"
+	end
+	if type(clip.Name) ~= "string" or BossClipLogic.BossOf(clip.Name) == nil then
+		return "Name must be <Boss>_<Ability>"
+	end
+	if type(clip.Fps) ~= "number" or clip.Fps <= 0 then
+		return "bad Fps"
+	end
+	if type(clip.Frames) ~= "number" or clip.Frames < 2 or clip.Frames % 1 ~= 0 then
+		return "Frames must be an integer >= 2"
+	end
+	if type(clip.Duration) ~= "number" or math.abs(clip.Duration - (clip.Frames - 1) / clip.Fps) > 0.02 then
+		return "Duration must be (Frames - 1) / Fps"
+	end
+	if type(clip.Joints) ~= "table" or next(clip.Joints) == nil then
+		return "no Joints"
+	end
+	for bone, list in clip.Joints do
+		if type(list) ~= "table" or #list ~= clip.Frames * 7 then
+			return "bone " .. tostring(bone) .. " needs Frames * 7 numbers"
+		end
+	end
+	local last = -1
+	for _, ev in clip.Events or {} do
+		if
+			type(ev.name) ~= "string"
+			or type(ev.t) ~= "number"
+			or ev.t < last
+			or ev.t < 0
+			or ev.t > clip.Duration + 1e-3
+		then
+			return "events must be { t, name } sorted within the clip"
+		end
+		last = ev.t
+	end
+	return nil
+end
+
+-- Blend weight `t` seconds into a clip (0 = walk pose, 1 = clip), nil when over. The clip ends at `duration` (math.huge for a
+-- loop) or at `stopAt` (a Stop request), then blends out over `blendOut`.
+function BossClipLogic.Weight(t: number, duration: number, blendIn: number, blendOut: number, stopAt: number?): number?
+	local ends = math.min(duration, stopAt or math.huge)
+	if t < 0 or t > ends + blendOut then
+		return nil
+	end
+	local w = if blendIn > 0 then math.min(1, t / blendIn) else 1
+	if t > ends then
+		w = math.min(w, 1 - (t - ends) / math.max(blendOut, 1e-6))
+	end
+	return w
+end
+
+-- Float frame index for clip time `t` (a loop wraps, a one-shot clamps to the last frame).
+function BossClipLogic.Frame(clip: Clip, t: number): number
+	local f = t * clip.Fps
+	if clip.Loop then
+		return f % (clip.Frames - 1)
+	end
+	return math.clamp(f, 0, clip.Frames - 1)
+end
+
+-- Events with from < t <= to (clip seconds), in order; a loop fires each cycle's events. `from` just below 0 includes t = 0.
+function BossClipLogic.Due(clip: Clip, from: number, to: number): { Event }
+	local out: { Event } = {}
+	if to <= from or #clip.Events == 0 then
+		return out
+	end
+	local d = clip.Duration
+	local c0 = if clip.Loop then math.floor(math.max(from, 0) / d) else 0
+	local c1 = if clip.Loop then math.floor(to / d) else 0
+	for cycle = c0, c1 do
+		for _, ev in clip.Events do
+			local at = ev.t + cycle * d
+			if at > from and at <= to then
+				table.insert(out, ev)
+			end
+		end
+	end
+	return out
+end
+
+-- Playback speed that lands the clip's first event `eventName` after `target` seconds (so a clip's impact meets the server
+-- cast time), clamped to 0.5x..2x; 1 when the clip has no such event or no target.
+function BossClipLogic.SpeedFor(clip: Clip, eventName: string, target: number?): number
+	if target == nil or target <= 0 then
+		return 1
+	end
+	for _, ev in clip.Events do
+		if ev.name == eventName and ev.t > 0 then
+			return math.clamp(ev.t / target, BossClipLogic.SPEED_MIN, BossClipLogic.SPEED_MAX)
+		end
+	end
+	return 1
+end
+
+function BossClipLogic.EventTime(clip: Clip, eventName: string): number?
+	for _, ev in clip.Events do
+		if ev.name == eventName then
+			return ev.t
+		end
+	end
+	return nil
+end
+
+-- Boss phase 1..3 from health (the kit thresholds in Shared/BossKits: 0 / 0.34 / 0.67 of the health lost).
+function BossClipLogic.PhaseOf(hp: number, maxHp: number): number
+	local lost = if maxHp > 0 then 1 - hp / maxHp else 0
+	return if lost >= 0.67 - 1e-9 then 3 elseif lost >= 0.34 - 1e-9 then 2 else 1
+end
+
+-- Breakable object kind -> the hold clip suffix played while it stands and the seconds after which the hold gives up (the
+-- object's own lifetime + slack; a lost expire record can never pin the boss in a pose).
+BossClipLogic.Holds = table.freeze({
+	Chrysalis = table.freeze({ Clip = "ChrysalisHold", Secs = 12 }),
+	RitualTotem = table.freeze({ Clip = "ChantHold", Secs = 10 }),
+	ParrySword = table.freeze({ Clip = "ParryHold", Secs = 8 }),
+})
+BossClipLogic.BARRIER = table.freeze({ Clip = "BarrierHold", Secs = 25 }) -- HexBarrier: ends with the dome (shield 0)
+
+return BossClipLogic

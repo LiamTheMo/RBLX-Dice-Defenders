@@ -6,10 +6,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossWalk = require(script.Parent.BossWalk)
+local BossClips = require(script.Parent.BossClips)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared:WaitForChild("Layout"))
 local Display = require(Shared:WaitForChild("Display"))
 local Worlds = require(Shared:WaitForChild("Worlds"))
+local EnemyAssets = require(Shared:WaitForChild("EnemyAssets"))
 
 local EnemyRig = {}
 
@@ -94,23 +96,36 @@ end
 
 -- Template and clip for a record. `look` (the server's Worlds variant id) names its own model (Worlds.Looks[look].Model); while
 -- that template is not built yet (or has no Height) the current model of the kind / boss is used, so rendering never breaks.
-local function resolve(kind: string, variant: string?, look: string?): (string, string)
+local function resolve(kind: string, variant: string?, look: string?): (string, string, boolean)
 	local clip = key(kind, variant)
 	local info = if look then Worlds.Looks[look] else nil
 	if info and info.Model ~= clip then
 		local own = if BossWalk.Has(info.Model) then info.Model else clip -- a model with its own baked walk plays it
 		local m = template(info.Model, own)
 		if m and m:GetAttribute("Height") then
-			return info.Model, own
+			return info.Model, own, true
 		end
 	end
-	return clip, clip
+	return clip, clip, false
 end
 
--- True when the record's own variant model (not the role's old fallback) is the one used.
+-- True while a boss's own uploaded model (EnemyAssets) is not in EnemyModels yet (the server loads them async at start): EnemyView
+-- waits for it instead of spawning the legacy variant model (the red/gold GoblinKing) that resolve() falls back to.
+function EnemyRig.Pending(kind: string, look: string?): boolean
+	local info = if kind == "Boss" and look then Worlds.Looks[look] else nil
+	if info == nil or EnemyAssets.Models[info.Model] == nil then
+		return false
+	end
+	local m = template(info.Model, info.Model)
+	return not (m and m:GetAttribute("Height"))
+end
+
+-- True when the record's own variant model (not the role's old fallback) is the one used and EnemyView must scale it to
+-- Worlds.TargetHeight. A model with its own baked walk has name == clip, so that alone no longer means "not own": only bosses
+-- take the new size from it (the ordinary W1 enemies keep their native size until the owner asks for the role targets).
 function EnemyRig.IsOwn(kind: string, variant: string?, look: string?): boolean
-	local name, clip = resolve(kind, variant, look)
-	return name ~= clip
+	local name, clip, own = resolve(kind, variant, look)
+	return name ~= clip or (own and kind == "Boss")
 end
 
 -- Height of the model in studs, or nil when this kind has no rig (the caller keeps its cube).
@@ -129,16 +144,20 @@ function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (
 		return nil
 	end
 	local model = t:Clone()
-	local motors = {}
+	local motors = {} -- Motor6D only (callers read .Part1)
+	local bones = {} -- skinned Bones the walk / a clip drives (no Part1)
 	local twins = {} -- a second skinned MeshPart (King Ant wings) repeats bone names: driven with the first one of that name
 	local baked = BossWalk.Data[clip]
+	local driven = BossClips.Joints(clip) -- bones a BossClipData clip drives even where the walk does not move them
 	for _, d in model:GetDescendants() do
 		-- a skinned model has Bones: only the ones the walk moves
-		if d:IsA("Motor6D") or (d:IsA("Bone") and baked and baked.Joints[d.Name]) then
-			if motors[d.Name] then
+		if d:IsA("Motor6D") then
+			motors[d.Name] = d
+		elseif d:IsA("Bone") and baked and (baked.Joints[d.Name] or driven[d.Name]) then
+			if bones[d.Name] then
 				table.insert(twins, d)
 			else
-				motors[d.Name] = d
+				bones[d.Name] = d
 			end
 		end
 	end
@@ -146,11 +165,20 @@ function EnemyRig.New(kind: string, parent: Instance, variant: string?, arena: (
 	return {
 		model = model,
 		motors = motors,
+		bones = bones,
 		twins = twins,
 		clip = CLIPS[clip],
 		stride = if BossWalk.Has(clip) then BossWalk.Stride(clip, arena) else STRIDE[kind], -- baked data: bosses and World 2
 		dir = -Vector3.zAxis,
 	}
+end
+
+local function drive(set, poses, override)
+	for name, joint in set do
+		local pose = poses[name] or CFrame.identity
+		local clip = if override then override.poses[name] else nil
+		joint.Transform = if clip then pose:Lerp(clip, override.weight) else pose
+	end
 end
 
 -- override (a boss ability clip): { poses = { [joint] = CFrame }, weight = 0..1 } blended over the walk pose, or nil.
@@ -174,11 +202,8 @@ function EnemyRig.Step(
 	local y, pitch, poses = rig.clip(p, if still then 0 else 1)
 	-- front of the model is -Z, so look along the heading
 	rig.model:PivotTo(CFrame.lookAt(ground, ground + rig.dir) * CF(0, y, 0) * ANG(pitch + (rootPitch or 0), 0, 0))
-	for name, motor in rig.motors do
-		local pose = poses[name] or CFrame.identity
-		local clip = if override then override.poses[name] else nil
-		motor.Transform = if clip then pose:Lerp(clip, override.weight) else pose
-	end
+	drive(rig.motors, poses, override)
+	drive(rig.bones, poses, override)
 	for _, bone in rig.twins do
 		local pose = poses[bone.Name] or CFrame.identity
 		local clip = if override then override.poses[bone.Name] else nil

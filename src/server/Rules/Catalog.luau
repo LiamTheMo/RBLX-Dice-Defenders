@@ -3,7 +3,6 @@
 -- below Cosmetics keep config order, the others are sorted by Id. Never reads the
 -- redeem code list.
 --   { StarterDeck = { ids }, Dice = {{Id, Name, Rarity, Damage, Rate, AttackSpeed, Aura?, Description?, Stats?}},
---     PowerUp = { Max, Costs, DamagePerTier },
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
 --     Weapons = {{Id, Name, Rarity, Type, Default, Description, Stats = {{Label, Value}}}},
@@ -162,11 +161,6 @@ function Catalog.Build(now: number?)
 	end
 	return {
 		StarterDeck = table.clone(Dice.Deck),
-		PowerUp = {
-			Max = Balance.PowerUp.Max,
-			Costs = table.clone(Balance.PowerUp.Costs),
-			DamagePerTier = Balance.PowerUp.DamagePerTier,
-		},
 		Dice = rows(Dice.Types, function(id, t)
 			return {
 				Id = id,
@@ -176,7 +170,7 @@ function Catalog.Build(now: number?)
 				Rate = t.rate,
 				Shots = t.shots,
 				AttackSpeed = math.floor(Formulas.Period(id, 1) * 100 + 0.5) / 100,
-				Aura = if t.aura then math.floor(Formulas.Aura(id, 1, 1) * 1000 + 0.5) / 10 else nil,
+				Aura = if t.aura then math.floor(Formulas.Aura(id, 1) * 1000 + 0.5) / 10 else nil,
 				Description = t.description,
 				Stats = if t.stats then table.clone(t.stats) else nil,
 				Targeting = t.targeting or Dice.DefaultTargeting,

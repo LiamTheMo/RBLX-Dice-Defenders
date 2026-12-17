@@ -28,6 +28,7 @@
 local FxCore = require(script.Parent.Parent.FxCore)
 local FxMeshes = require(script.Parent.Parent.FxMeshes)
 local EmitterLayers = require(script.Parent.Parent.EmitterLayers)
+local IdleRegistry = require(script.Parent.IdleRegistry)
 
 local HOLD_S = EmitterLayers.HOLD_S
 local HOLD_MAX_S = EmitterLayers.HOLD_MAX_S
@@ -40,6 +41,9 @@ local Layers = {}
 Layers.HOLD_MAX_S = HOLD_MAX_S
 Layers.MAX_EMITTERS = FxCore.EMITTERS_PER_EFFECT -- emitter entries per phase
 Layers.EDGE = 4 -- sizes are authored for the 4-stud die (CONVENTIONS C-1); k = dieSize / EDGE
+Layers.STEADY_GLOW_MULT = 2 -- steady idle glow: biggest size in die edges (pool layers have their own cap)
+Layers.STEADY_DECAL_MULT = 3 -- steady idle ring / core / seal
+Layers.STEADY_GLOW_OPACITY = 0.45 -- steady idle glow: highest opacity (many additive glows overlap on a board)
 Layers.KINDS = table.freeze({
 	emitter = true,
 	mesh = true,
@@ -100,12 +104,95 @@ end
 
 -- Safety stop of a hold layer in seconds: layer.holdS, else ctx.holdS, else HOLD_S; clamped to HOLD_MAX_S.
 local function holdSeconds(layer: Layer, ctx: any?): number
+	if ctx and ctx.persist then
+		return math.huge -- persistent idle: lives until the caller cancels (IdleRegistry), no safety stop and no restart
+	end
 	local s = layer.holdS or (ctx and ctx.holdS) or HOLD_S
 	return math.clamp(if type(s) == "number" then s else HOLD_S, 0.1, HOLD_MAX_S)
 end
 
+-- Value of {{t, v}} keys (numbers or Color3) at normalised t; a plain value is returned as is.
+local function atKey(keys: any, t: number, pick: string?): any
+	if type(keys) ~= "table" or #keys == 0 then
+		return keys
+	end
+	local best = keys[1][2]
+	if pick == "max" then
+		for _, key in keys do
+			best = math.max(best, key[2])
+		end
+		return best
+	end
+	for i = 2, #keys do
+		local a, b = keys[i - 1], keys[i]
+		if t <= b[1] then
+			local span = b[1] - a[1]
+			local f = if span > 0 then math.clamp((t - a[1]) / span, 0, 1) else 1
+			return if typeof(a[2]) == "Color3" then a[2]:Lerp(b[2], f) else a[2] + (b[2] - a[2]) * f
+		end
+		best = b[2]
+	end
+	return best
+end
+
+-- The persistent form of a decal-type idle layer (ground ring, rune plate, seal, pool, halo, pip glow): ONE particle with a long
+-- Lifetime and constant size / colour / opacity (fade in at the start, fade out at the end so the periodic re-emit in EmitterLayers
+-- is invisible), spinning in place by rotSpeed. Never a stream of copies.
+function Layers.steadyOf(layer: Layer): Layer
+	local c = table.clone(layer)
+	local f = IdleRegistry.STEADY_FADE
+	local alpha = atKey(layer.transparency, 0.5)
+	alpha = if type(alpha) == "number" then alpha else 0
+	local size = atKey(layer.size, 0.5, "max")
+	if type(size) == "number" and not layer.pool then
+		-- additive footprint cap (screen flashes): a steady decal never outgrows 2x (glow) / 3x (ring, core) the die, many overlap
+		size = math.min(
+			size,
+			Layers.EDGE * (if layer.role == "GLOW" then Layers.STEADY_GLOW_MULT else Layers.STEADY_DECAL_MULT)
+		)
+		if layer.role == "GLOW" then
+			alpha = math.max(alpha, 1 - Layers.STEADY_GLOW_OPACITY) -- transparency
+		end
+	end
+	c.size = { { 0, if type(size) == "number" then size else 1 }, { 1, if type(size) == "number" then size else 1 } }
+	c.transparency = { { 0, 1 }, { f, alpha }, { 1 - f, alpha }, { 1, 1 } }
+	c.squash = atKey(layer.squash, 0.5)
+	local col = atKey(layer.color, 0.5)
+	c.color = if typeof(col) == "Color3" then { { 0, col }, { 1, col } } else layer.color
+	c.lifetime = IdleRegistry.STEADY_LIFE_S
+	c.burst, c.rate, c.window, c.tween, c.drag = 1, nil, nil, nil, nil
+	c.speed = if layer.orientation == "VelocityPerpendicular" or layer.orientation == "VelocityParallel"
+		then 0.01
+		else 0
+	c.steady = { life = IdleRegistry.STEADY_LIFE_S, period = IdleRegistry.STEADY_PERIOD_S }
+	c.lockedToPart = true -- rides its anchor (the die) whenever there is one
+	return c
+end
+
 -- A hold emitter layer's window runs to its safety stop (cancel ends it earlier); any other layer is returned as is.
+-- ctx.persist (the idle beat of a board / lobby die): rate layers run until cancelled, decal-type layers become one steady particle.
 function Layers.expand(layer: Layer, ctx: any?): Layer
+	if ctx and ctx.persist and layer.kind == "emitter" and (layer.rate or 0) > 0 then
+		if IdleRegistry.isSteady(layer) then
+			local steady = Layers.steadyOf(layer)
+			if layer.pool and ctx.rarity then -- ground light pool: authored at lobby size, scaled down on the board (O-032)
+				local dieSize = ctx.dieSize or Layers.EDGE
+				local top = atKey(steady.size, 0.5, "max")
+				local f =
+					IdleRegistry.poolScale((top :: number) * dieSize / Layers.EDGE, ctx.rarity, ctx.context, dieSize)
+				if f < 1 then
+					for _, key in steady.size :: any do
+						key[2] *= f
+					end
+				end
+			end
+			return steady
+		end
+		local copy = table.clone(layer)
+		copy.window = { if layer.window then layer.window[1] else 0, math.huge }
+		copy.lockedToPart = true
+		return copy
+	end
 	if layer.kind == "emitter" and layer.hold and layer.window then
 		local copy = table.clone(layer)
 		copy.window = { layer.window[1], holdSeconds(layer, ctx) }
@@ -309,10 +396,16 @@ local function buildMesh(layer: Layer, ctx: any, k: number, reduced: boolean): R
 		return nil
 	end
 	local holdEnd = if layer.hold then holdSeconds(layer, ctx) * 1000 else layer.dur
+	local follow, lastAt = ctx.follow, nil
 	return {
 		step = function(ms: number): boolean
 			part.Size = base * FxCore.sample(size, ms)
 			part.Transparency = FxCore.sample(tr, ms)
+			local cf = if follow then follow() else nil -- a die that moves (dragged, lobby follower) carries its mesh layers
+			if cf and cf ~= lastAt then
+				lastAt = cf
+				part.CFrame = if layer.flat then cf else h.FaceCamera(cf, if reduced then 0 else layer.roll)
+			end
 			return ms >= holdEnd
 		end,
 		release = function()

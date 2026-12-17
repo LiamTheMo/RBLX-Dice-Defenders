@@ -4,29 +4,13 @@
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local Sprites = require(script.Parent.Parent.Sprites)
+local DiceQuestDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DiceQuestDefs"))
 
 local QuestLogic = {}
 
 local DAY, HOUR, MIN = 86400, 3600, 60
-local REAL_ICONS = {
-	D1 = "IconDie",
-	S1 = "IconQuestScroll",
-	S2 = "IconWings",
-	S4 = "IconWings",
-	S5 = "IconCrown",
-	S6 = "IconGalaxyDie",
-	S7 = "IconDie",
-	D2 = "IconDie",
-	D3 = "IconDie",
-	D4 = "IconChest",
-	D5 = "IconChest",
-	W4 = "IconGalaxyDie",
-	W5 = "IconChest",
-	W3 = "IconGalaxyDie",
-	W1 = "IconGalaxyDie",
-	W2 = "IconChest",
-}
-local SECTION_ORDER = { "Story", "Daily", "Weekly" }
+local SECTION_ICON = { Daily = "IconDie", Weekly = "IconGalaxyDie", Dice = "IconDie", Event = "IconCrown" }
+local SECTION_ORDER = { "Daily", "Weekly", "Event" } -- the Dice rows (QuestLogic.diceRows) follow these
 -- Reward line Kind -> icon: a QuestSprites key, or the HUD coin / gem asset id (menus reuse the HUD currency icons).
 local REWARD_ICON = {
 	Gold = Sprites.Coin,
@@ -93,7 +77,7 @@ end
 function QuestLogic.claimState(row): string
 	if row.Claimed then
 		return "Claimed"
-	elseif complete(row) then
+	elseif complete(row) or (row.ClaimIds ~= nil and #row.ClaimIds > 0) then -- a Dice card claims its finished quests
 		return "Claim"
 	end
 	return "Progress"
@@ -110,7 +94,9 @@ local function realRow(q)
 		Id = q.Id,
 		Name = q.Name,
 		Desc = if type(q.Desc) == "string" then q.Desc else "",
-		Icon = REAL_ICONS[q.Id] or "IconQuestScroll",
+		Icon = if q.Chest == true then "IconChest" else SECTION_ICON[q.Section] or "IconQuestScroll",
+		Chest = q.Chest == true,
+		Chapter = if type(q.Chapter) == "number" then q.Chapter else 1,
 		Goal = q.Goal,
 		Progress = q.Progress,
 		Gold = if type(q.Gold) == "number" then q.Gold else 0,
@@ -128,9 +114,9 @@ local function realRow(q)
 	}
 end
 
--- Meta.Quests (may be nil/malformed) grouped Story, Daily, Weekly by their Section.
+-- Meta.Quests (may be nil/malformed) grouped Daily, Weekly, Event by their Section.
 function QuestLogic.questRows(quests)
-	local buckets = { Daily = {}, Weekly = {}, Story = {} }
+	local buckets = { Daily = {}, Weekly = {}, Event = {} }
 	if type(quests) == "table" then
 		for _, q in quests do
 			local row = realRow(q)
@@ -148,12 +134,13 @@ function QuestLogic.questRows(quests)
 	return out
 end
 
--- The Guidebook's completion reward row (Section "GuideFinal"), or nil.
-function QuestLogic.guideFinal(quests)
+-- The completion reward row (Section "GuideFinal") of Guidebook chapter `chapter` (default: the chapter in progress), or nil.
+function QuestLogic.guideFinal(quests, chapter: number?)
+	chapter = chapter or QuestLogic.guideChapter(quests)
 	if type(quests) == "table" then
 		for _, q in quests do
 			local row = realRow(q)
-			if row and row.Section == "GuideFinal" then
+			if row and row.Section == "GuideFinal" and row.Chapter == chapter then
 				return row
 			end
 		end
@@ -161,7 +148,8 @@ function QuestLogic.guideFinal(quests)
 	return nil
 end
 
--- The Guidebook steps (Section "Guide"), in catalog order: they never appear in the quest log's sections.
+-- The Guidebook steps (Section "Guide") of every chapter, in catalog order: they never appear in the quest log's sections.
+-- A step pays after the one before it, chapter I first.
 function QuestLogic.guideRows(quests)
 	local out = {}
 	local gate -- the last step that gates the next one (a SOON step does not)
@@ -180,10 +168,25 @@ function QuestLogic.guideRows(quests)
 	return out
 end
 
--- How many Guidebook steps are complete and not yet claimed (the red mark on the lobby's Guide button).
+-- The chapter the Guidebook shows progress for: I until all its steps are claimed, then II.
+function QuestLogic.guideChapter(quests): number
+	for _, row in QuestLogic.guideRows(quests) do
+		if row.Chapter == 1 and not row.Claimed and not row.Soon then
+			return 1
+		end
+	end
+	return 2
+end
+
+-- How many Guidebook steps (and chapter rewards) are complete and not yet claimed (the red mark on the lobby's Guide button).
 function QuestLogic.guideClaimable(quests): number
-	local final = QuestLogic.guideFinal(quests)
-	local n = if final and QuestLogic.claimState(final) == "Claim" then 1 else 0
+	local n = 0
+	for _, chapter in { 1, 2 } do
+		local final = QuestLogic.guideFinal(quests, chapter)
+		if final and QuestLogic.claimState(final) == "Claim" then
+			n += 1
+		end
+	end
 	for _, row in QuestLogic.guideRows(quests) do
 		if QuestLogic.claimState(row) == "Claim" and not row.Locked and not row.Soon then
 			n += 1
@@ -206,9 +209,14 @@ function QuestLogic.guidePoint(first, guideSeen: boolean, donePointed: boolean):
 end
 
 -- How many quests are complete and not yet claimed (the red number on the lobby's Quests button).
-function QuestLogic.claimableCount(quests): number
+function QuestLogic.claimableCount(quests, diceQuests): number
 	local n = 0
 	for _, row in QuestLogic.questRows(quests) do
+		if QuestLogic.claimState(row) == "Claim" then
+			n += 1
+		end
+	end
+	for _, row in QuestLogic.diceRows(diceQuests) do
 		if QuestLogic.claimState(row) == "Claim" then
 			n += 1
 		end
@@ -226,7 +234,7 @@ local function matches(item, q: string): boolean
 		or string.find(string.lower(item.Desc or ""), q, 1, true) ~= nil
 end
 
--- mode: All | Daily | Weekly | Story | Claimable
+-- mode: All | Daily | Weekly | Dice | Event | Claimable
 function QuestLogic.filterQuests(rows, query: string?, mode: string?)
 	local q = trimLower(query)
 	local out = {}
@@ -461,6 +469,80 @@ function QuestLogic.nextRewards(row)
 		end
 	end
 	return out
+end
+
+-- The Dice tab: one row per die (owned dice first in roster order, then the unowned ones locked and greyed).
+-- `meta` = Meta.DiceQuests { {Id, Kills, Boss, Pip, Level, Evo, Claimed = bitmask} }. A row: Id "DIE_<die>", Goal = the die's quest count,
+-- Progress = quests done, Desc = the next open quest with its count, ClaimIds = the ClaimQuest ids of the finished ones (Gems / Gold
+-- sum the waiting rewards), Pips = { { Done, Claimed } } for the bar, Unowned = true for a die the player does not have.
+function QuestLogic.diceRows(meta)
+	local byDie = {}
+	if type(meta) == "table" then
+		for _, e in meta do
+			if type(e) == "table" and type(e.Id) == "string" and DiceQuestDefs.Has(e.Id) then
+				byDie[e.Id] = e
+			end
+		end
+	end
+	local function num(v)
+		return if type(v) == "number" and v >= 0 then v else 0
+	end
+	local owned, locked = {}, {}
+	for _, die in DiceQuestDefs.Ids do
+		local e = byDie[die]
+		local count = DiceQuestDefs.Count(die)
+		local state = {
+			Kills = num(e and e.Kills),
+			Boss = num(e and e.Boss),
+			Pip = num(e and e.Pip),
+			Level = math.max(1, num(e and e.Level)),
+			Evo = num(e and e.Evo),
+		}
+		local mask = num(e and e.Claimed)
+		local row = {
+			Id = "DIE_" .. die,
+			Die = die,
+			Name = DiceQuestDefs.DieName(die),
+			Section = "Dice",
+			Icon = dieArt(die),
+			Goal = count,
+			Progress = 0,
+			Gold = 0,
+			Desc = "",
+			Pips = {},
+			ClaimIds = {},
+			Unowned = e == nil,
+			Claimed = false,
+		}
+		local gems, gold, nextText = 0, 0, nil
+		for slot = 1, count do
+			local goal = DiceQuestDefs.Goal(die, slot)
+			local progress = DiceQuestDefs.Progress(die, slot, state)
+			local claimed = math.floor(mask / 2 ^ (slot - 1)) % 2 == 1
+			local done = progress >= goal
+			table.insert(row.Pips, { Done = done, Claimed = claimed })
+			if done then
+				row.Progress += 1
+			end
+			if done and not claimed then
+				table.insert(row.ClaimIds, DiceQuestDefs.QuestId(die, slot))
+				local reward = DiceQuestDefs.Reward(die, slot)
+				gems += reward.Gems
+				gold += reward.Gold
+			elseif not done and nextText == nil then
+				nextText = `{DiceQuestDefs.Desc(die, slot)} ({QuestLogic.format(progress)} / {QuestLogic.format(goal)})`
+			end
+		end
+		row.Gems, row.Gold = if gems > 0 then gems else nil, gold
+		row.Claimed = e ~= nil and #row.ClaimIds == 0 and row.Progress >= count
+		row.Desc = if e == nil then "Not owned yet: roll or earn this die to start its quests" else nextText or "All quests complete"
+		row.Progress = math.min(row.Progress, count)
+		table.insert(if e == nil then locked else owned, row)
+	end
+	for _, row in locked do
+		table.insert(owned, row)
+	end
+	return owned
 end
 
 return QuestLogic

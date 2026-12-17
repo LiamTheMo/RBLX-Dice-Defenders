@@ -420,9 +420,17 @@ local function newEmitterHandle(): EmitterHandle?
 end
 
 local function resetEmitter(h: EmitterHandle)
-	FxCore.resetEmitter(h.emitter, EMITTER_DEFAULTS)
-	h.emitter.Parent = h.att -- it stays on its own attachment; only the attachment leaves the world
-	h.att.Parent = nil
+	local ok = pcall(function()
+		FxCore.resetEmitter(h.emitter, EMITTER_DEFAULTS)
+		h.emitter.Parent = h.att -- it stays on its own attachment; only the attachment leaves the world
+		h.att.Parent = nil
+	end)
+	if not ok then -- an anchored emitter's part was destroyed first (Destroy takes its attachments with it): rebuild the pair in place
+		local fresh = newEmitterHandle()
+		if fresh then
+			h.emitter, h.att = fresh.emitter, fresh.att
+		end
+	end
 end
 
 local emitterPool = FxCore.newPool(newEmitterHandle, resetEmitter, EMITTER_POOL_MAX)

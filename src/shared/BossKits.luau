@@ -222,6 +222,9 @@ function Kits.Validate(): { string }
 			if o.Mode == "Cancel" and not (a.CastAt >= 2) then
 				bad(id .. ": a Cancel object needs CastAt >= 2 s to be breakable")
 			end
+			if type(o.KeepAfterBossDeath) ~= "boolean" or (o.Mode == "Cancel" and o.KeepAfterBossDeath) then
+				bad(id .. ": KeepAfterBossDeath must be a boolean, and false for a Cancel object")
+			end
 			if o.Mode == "Persist" and o.Anchor == "Cell" then
 				local seals = false
 				for _, op in a.Ops do

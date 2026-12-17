@@ -247,21 +247,6 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(), P(1), P(1, "C01", ""), P(1, "C01", "", nil),
 			P(1, "", "", ""), P(1, "C01", {}, ""), P(1, "C01", "", ("x"):rep(33)),
 		},
-		PowerUp = {
-			P(),
-			P(1),
-			P(1, "C01", "C02"), -- extra arg
-			P(1, "C01", nil),
-			P(1, nil),
-			P(1, 5),
-			P(1, true),
-			P(1, {}),
-			P(1, ""),
-			P(1, ("x"):rep(9)), -- 9-byte id
-			P(1, ("x"):rep(4096)),
-			P(1, NAN),
-			P(1, INF),
-		},
 		EvolveDie = {
 			P(), P(1), P(1, "L07", "XL02"), P(1, "L07", nil), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ""),
 			P(1, ("x"):rep(9)), P(1, ("x"):rep(4096)), P(1, NAN), P(1, INF),
@@ -272,6 +257,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		},
 		ClaimRefund = { P(), P(1, true), P(1, 1) },
 		FinishOnboarding = { P(), P(1, true), P(1, 1) },
+		EquipTitle = { P(), P(1), P(1, "T01", "T02"), P(1, nil), P(1, 5), P(1, true), P(1, {}), P(1, ("x"):rep(9)), P(1, NAN) },
 		Cast = {
 			P(),
 			P(1),
@@ -406,12 +392,12 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		UpgradeDie = P(1, "C01"),
 		TraitReroll = P(1, "C01", ""),
 		TraitSwap = P(1, "C01", "", ""),
-		PowerUp = P(1, "C01"),
 		Cast = P(1, "C01"),
 		EvolveDie = P(1, "L07"),
 		RaiseMastery = P(1, "L07"),
 		ClaimRefund = P(1),
 		FinishOnboarding = P(1),
+		EquipTitle = P(1, "T01"),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
 		AdminRoll = P(1, 123, "Legendary", 5),
 		AdminAnnounce = P(1, "Double gems this weekend!"),
@@ -1091,74 +1077,6 @@ test(
 		for i = 1, Balance.KickThreshold + 5 do
 			kicker.env = nil
 			kicker.call(bad, "UpgradeDie", i, 5)
-		end
-		expectEq(#kicker.kicks, 1, "20 BadArgs kick exactly once")
-	end
-)
-
-test(
-	"PowerUp passes the die id through (1 and 8 bytes); bucket 10/s burst 12; soft codes not counted; seq is shared; NetClient never trips it",
-	function()
-		local limits = Balance.Remotes.PowerUp
-		expect(limits.rate == 10 and limits.burst == 12, "Balance")
-		local env, owner = make(), {}
-		local got
-		env.handler = function(_, ...)
-			got = table.pack(...)
-			return true
-		end
-		local seq = 0
-		local function raw(id)
-			seq += 1
-			return env.guard:Call(owner, "PowerUp", env.handler, seq, id)
-		end
-		expect(raw("C01"), "ok")
-		expect(got.n == 1 and got[1] == "C01", "args passed")
-		expect(raw("x"), "1-byte id")
-		expect(raw(("x"):rep(8)), "8-byte id (NotInDeck is the rule's job)")
-		for _ = 4, 12 do
-			expect(raw("C01"), "rest of the burst")
-		end
-		local ok, code = raw("C01")
-		expect(not ok and code == "RateLimited", "13th in the same instant limited")
-		expectEq(env.guard:Violations(owner), 1, "RateLimited is a hard violation")
-
-		local soft = make()
-		for i, c in { "WrongPhase", "NotInDeck", "MaxTier", "NoMP" } do
-			soft.handler = function()
-				return false, c
-			end
-			local okS, codeS = soft.call(owner, "PowerUp", i, "C01")
-			expect(not okS and codeS == c, "soft " .. c)
-		end
-		expectEq(soft.guard:Violations(owner), 0, "soft codes not counted")
-
-		local seqEnv = make()
-		expect(seqEnv.call(owner, "PowerUp", 5, "C01"), "first")
-		local dup, dupCode = seqEnv.call(owner, "PowerUp", 5, "C01")
-		expect(not dup and dupCode == "BadSeq", "duplicate seq")
-		expect(seqEnv.call(owner, "Roll", 10, "Standard", 1), "Roll seq 10")
-		local older, olderCode = seqEnv.call(owner, "PowerUp", 9, "C01")
-		expect(not older and olderCode == "BadSeq", "PowerUp seq below an earlier Roll seq (out of order)")
-		expectEq(seqEnv.calls, 2, "handler not called for the duplicate or the older seq")
-
-		local source = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/NetClient"]
-		local interval = tonumber(string.match(source or "", "\n%s*PowerUp = ([%d%.]+),"))
-		expect(
-			interval ~= nil and interval >= 1 / limits.rate,
-			"NetClient PowerUp interval >= 1/rate: " .. tostring(interval)
-		)
-		local honest, sent = make(), {}
-		for i = 1, 60 do
-			honest.t += interval or 0
-			local okI, codeI = honest.guard:Call(sent, "PowerUp", honest.handler, i, "C01")
-			expect(okI, ("honest send %d (%s)"):format(i, tostring(codeI)))
-		end
-		expectEq(honest.guard:Violations(sent), 0, "honest client never limited")
-
-		local kicker, bad = make(), {}
-		for i = 1, Balance.KickThreshold + 5 do
-			kicker.call(bad, "PowerUp", i, 5)
 		end
 		expectEq(#kicker.kicks, 1, "20 BadArgs kick exactly once")
 	end

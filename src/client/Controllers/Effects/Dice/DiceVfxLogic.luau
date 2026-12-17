@@ -17,6 +17,7 @@ local Curves = require(script.Parent.Curves)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Quality = require(script.Parent.Quality)
 local LayerFxLogic = require(script.Parent.LayerFxLogic)
+local IdleRegistry = require(script.Parent.IdleRegistry)
 
 export type Beat = { dur_ms: number, clip: string?, loop: boolean?, layers: { { [string]: any } }, name: string? }
 export type Estimate = {
@@ -35,6 +36,9 @@ export type Estimate = {
 
 local DiceVfxLogic = {}
 
+DiceVfxLogic.PLACEHOLDER_MAX_STUDS = 3 -- authored studs: biggest a layer may be while its sprite is still the built-in glow fallback
+DiceVfxLogic.PLACEHOLDER_OPACITY = 0.4 -- opacity factor for such a layer
+
 -- Layers per beat and live particles per effect by rarity letter (Low = half the live cap, W-019). Mythic and Secret
 -- stage sub-effects as separate ability[] beats, each with its own cap.
 DiceVfxLogic.CAPS = table.freeze({
@@ -45,6 +49,57 @@ DiceVfxLogic.CAPS = table.freeze({
 	M = table.freeze({ layers = 6, live = 150 }),
 	S = table.freeze({ layers = 6, live = 150 }),
 })
+-- Distinct layer roles per beat (ruling O-032). { regular, ultimate }: the ultimate column is for the Tap / pip-7 capstone beats listed in the
+-- specs' ULTIMATE tables. The layer cap above (6) still bounds every beat; roles are counted over all layer kinds.
+DiceVfxLogic.ROLE_CAPS = table.freeze({
+	C = table.freeze({ 3, 3 }),
+	R = table.freeze({ 3, 3 }),
+	E = table.freeze({ 3, 3 }),
+	L = table.freeze({ 3, 4 }),
+	M = table.freeze({ 4, 5 }),
+	S = table.freeze({ 5, 6 }),
+})
+-- Dice under the role ceiling in validate: the World 1 overhaul dice. Older schema-2 profiles (W2+ and the framework fixtures) predate the cap and
+-- stay unchecked until they are overhauled (add the id here then).
+DiceVfxLogic.ROLE_CAP_DICE = table.freeze({
+	C01 = true,
+	C02 = true,
+	C03 = true,
+	C04 = true,
+	C05 = true,
+	R01 = true,
+	R02 = true,
+	R03 = true,
+	R04 = true,
+	E01 = true,
+	E02 = true,
+	E03 = true,
+	L01 = true,
+	L02 = true,
+	M01 = true,
+	M02 = true,
+	M03 = true,
+	M04 = true,
+	S01 = true,
+	S02 = true,
+	S03 = true,
+	S04 = true,
+	L05 = true, -- LEG_B
+	L06 = true,
+	L07 = true,
+	L08 = true,
+	L03 = true,
+	L04 = true,
+})
+-- Persistent idle live caps per die (O-031); steady decal layers count 1 each (estimate(..., persistent)).
+DiceVfxLogic.IDLE_LIVE_CAPS = table.freeze({ C = 6, R = 8, E = 12, L = 20, M = 28, S = 36 })
+-- Periodic idle flare (ruling O-032 / docs/DICE_IDLE_PERSISTENT.md): Legendary and below have none. A flare is a transient one-shot on top of
+-- the idle budget: <= FLARE_LIVE_CAP live particles, <= maxLayers layers, <= maxMs long, repeating no faster than minEvery seconds.
+DiceVfxLogic.FLARE_CAPS = table.freeze({
+	M = table.freeze({ maxLayers = 1, maxMs = 800, minEvery = 8 }),
+	S = table.freeze({ maxLayers = 3, maxMs = 1500, minEvery = 6 }),
+})
+DiceVfxLogic.FLARE_LIVE_CAP = 8
 -- Per-beat ceilings of the pooled kinds (A4 section 3).
 DiceVfxLogic.KIND_CAPS = table.freeze({
 	emitters = FxCore.EMITTERS_PER_EFFECT,
@@ -63,6 +118,42 @@ DiceVfxLogic.byDie = {} :: { [string]: any }
 function DiceVfxLogic.rarityOf(id: string): string?
 	local letter = id:match("^([CRELMS])%d%d$")
 	return letter
+end
+
+-- Role cap of a beat of die `id` (or rarity letter): ultimate = the Tap / pip-7 capstone beat.
+function DiceVfxLogic.roleCap(id: string, ultimate: boolean?): number
+	local caps = DiceVfxLogic.ROLE_CAPS[id:sub(1, 1)]
+	return if ultimate then caps[2] else caps[1]
+end
+
+function DiceVfxLogic.roleCount(beat: { layers: { { [string]: any } } }): number
+	local set, n = {}, 0
+	for _, l in beat.layers do
+		if not set[l.role] then
+			set[l.role] = true
+			n += 1
+		end
+	end
+	return n
+end
+
+-- The one-shot beat of an idle flare: `flare.beat` is a beat name ("ability name" or "summon" / "merge" / "fire") or an inline list of layers
+-- (dur_ms derived). nil when the name resolves to nothing.
+function DiceVfxLogic.flareBeat(profile: any, flare: any): Beat?
+	local b = flare.beat
+	if type(b) == "string" then
+		for _, entry in DiceVfxLogic.beatList(profile) do
+			if entry.beat.name == b or entry.name == b then
+				return entry.beat
+			end
+		end
+		return nil
+	end
+	local dur = 1
+	for _, l in b do
+		dur = math.max(dur, l.start_ms + l.dur_ms)
+	end
+	return { dur_ms = dur, layers = b, name = "flare" }
 end
 
 -- Ordered { name, beat } list of every beat in a profile (deterministic: sorted names, ability / hit / status expanded).
@@ -91,8 +182,9 @@ function DiceVfxLogic.beatList(profile: any): { { name: string, beat: Beat } }
 	return out
 end
 
--- Live particles and kind counts of a beat as it plays on tier q.
-function DiceVfxLogic.estimate(beat: Beat, q: Quality.Tier, reduced: boolean?): Estimate
+-- Live particles and kind counts of a beat as it plays on tier q. persistent = the idle beat under IdleRegistry: each decal-type
+-- (steady) emitter layer is ONE particle.
+function DiceVfxLogic.estimate(beat: Beat, q: Quality.Tier, reduced: boolean?, persistent: boolean?): Estimate
 	local e: Estimate = {
 		live = 0,
 		layers = 0,
@@ -125,7 +217,11 @@ function DiceVfxLogic.estimate(beat: Beat, q: Quality.Tier, reduced: boolean?): 
 			roles[layer.role] = true
 			e.emitters += 1
 			local life = layer.lifetime or DiceVfxLogic.DEFAULT_LIFETIME
-			e.live += Quality.scaleCount(q, layer.count or 0) + Quality.scaleCount(q, layer.rate or 0) * life
+			if persistent and IdleRegistry.isSteady(layer) then
+				e.live += 1
+			else
+				e.live += Quality.scaleCount(q, layer.count or 0) + Quality.scaleCount(q, layer.rate or 0) * life
+			end
 		else
 			local key = (counter :: any)[layer.kind] :: string
 			(e :: any)[key] += 1
@@ -143,6 +239,15 @@ local function checkBeat(id: string, name: string, beat: Beat): string?
 		if layer.role ~= "FLASH" and layer.tier ~= "full" then
 			nonFlashLow += 1
 		end
+		if layer.pool then
+			local r = id:sub(1, 1)
+			if name ~= "idle" or not (r == "M" or r == "S") or not IdleRegistry.STEADY_ROLES[layer.role] then
+				return ("%s: layer %s: pool is for a Mythic / Secret idle RING, GLOW or CORE layer"):format(
+					name,
+					layer.id
+				)
+			end
+		end
 		local fxErr = if LayerFxLogic.KINDS[layer.kind] then LayerFxLogic.validate(layer, id:sub(1, 1)) else nil
 		if fxErr == nil and layer.kind == "decal" and FxCore.EMITTER_TEXTURES[layer.texture] == nil then
 			fxErr = "decal needs a known texture"
@@ -156,6 +261,10 @@ local function checkBeat(id: string, name: string, beat: Beat): string?
 		if layer.kind == "mesh" and FxMeshes[layer.mesh] == nil then
 			return ("%s: layer %s: unknown mesh %s"):format(name, layer.id, tostring(layer.mesh))
 		end
+	end
+	local roleN, roleMax = DiceVfxLogic.roleCount(beat), DiceVfxLogic.roleCap(id, true)
+	if DiceVfxLogic.ROLE_CAP_DICE[id] and roleN > roleMax then -- the ceiling; which beats earn the ultimate column is pinned by the specs' ULTIMATE tables
+		return ("%s: %d roles over the %s ceiling %d (O-032)"):format(name, roleN, id:sub(1, 1), roleMax)
 	end
 	if nonFlashLow > Quality.LOW_KEEP then
 		return ("%s: %d non-flash layers marked low/reduced, Low keeps %d"):format(name, nonFlashLow, Quality.LOW_KEEP)
@@ -198,6 +307,35 @@ local function checkBeat(id: string, name: string, beat: Beat): string?
 	return nil
 end
 
+-- idle.flare = { every = seconds, beat = beat name | inline layers }: error string or nil. Rarity caps in FLARE_CAPS.
+function DiceVfxLogic.checkFlare(id: string, profile: any): string?
+	local idle = profile.beats.idle
+	local flare = if idle then idle.flare else nil
+	if flare == nil then
+		return nil
+	end
+	local caps = DiceVfxLogic.FLARE_CAPS[id:sub(1, 1)]
+	if caps == nil then
+		return "idle.flare: only Mythic and Secret dice flare"
+	end
+	if type(flare.every) ~= "number" or flare.every < caps.minEvery or flare.every > 120 then
+		return ("idle.flare: every must be %d to 120 seconds"):format(caps.minEvery)
+	end
+	local beat = DiceVfxLogic.flareBeat(profile, flare)
+	if beat == nil then
+		return "idle.flare: beat name resolves to nothing"
+	end
+	if #beat.layers > caps.maxLayers or beat.dur_ms > caps.maxMs then
+		return ("idle.flare: over %d layers or %d ms"):format(caps.maxLayers, caps.maxMs)
+	end
+	for _, q in Quality.TIERS do
+		if DiceVfxLogic.estimate(beat, q :: Quality.Tier).live > DiceVfxLogic.FLARE_LIVE_CAP then
+			return ("idle.flare: over %d live particles (%s)"):format(DiceVfxLogic.FLARE_LIVE_CAP, q)
+		end
+	end
+	return nil
+end
+
 -- Full gate for a schema-2 profile: error string or nil (nil = safe to play on every tier).
 function DiceVfxLogic.validate(id: string, profile: any): string?
 	local err = ProfileSchema.validate(id, profile)
@@ -210,7 +348,7 @@ function DiceVfxLogic.validate(id: string, profile: any): string?
 			return err
 		end
 	end
-	return nil
+	return DiceVfxLogic.checkFlare(id, profile)
 end
 
 -- Mesh keys of a beat that are not ready yet (isReady(key) = template loaded).
@@ -304,13 +442,17 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 		local life = l.lifetime or DiceVfxLogic.DEFAULT_LIFETIME
 		old = {
 			kind = "emitter",
+			role = l.role,
 			priorityRank = (if l.tier == "full" then 10 else 0) + (Quality.ROLE_ORDER[l.role] or 10),
 			texture = l.texture,
 			burst = if l.count > 0 then l.count else nil,
 			rate = l.rate,
 			window = if (l.rate or 0) > 0 then { 0, dur / 1000 } else nil,
 			lifetime = life,
-			speed = l.speed_range or l.speed,
+			-- a zero-velocity VelocityPerpendicular / VelocityParallel sprite has no facing: flat rings keep a 0.01 stud/s drift
+			speed = l.speed_range
+				or l.speed
+				or (if l.orient == "VelocityPerpendicular" or l.orient == "VelocityParallel" then 0.01 else nil),
 			spread = l.spread,
 			squash = l.squash,
 			rotation = l.rot,
@@ -340,6 +482,7 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 			flash = l.role == "FLASH" or nil,
 			zOffset = l.z_offset or if l.role == "FLASH" then 1 else nil, -- a flash inside the core mesh was depth-hidden by it
 			hold = l.hold,
+			pool = l.pool,
 		}
 		for i, k in Curves.colorKeys(l.colors, l.curves.color, KEYS) do
 			old.color[i] = { k.t, Color3.new(k.c.r, k.c.g, k.c.b) }
@@ -353,6 +496,17 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 			for i, k in l.color_keys do
 				old.color[i] = { k[1], color3(k[2]) }
 			end
+		end
+		if FxCore.isPlaceholderTexture(l.texture) then
+			-- sprite not uploaded yet: the fallback is a soft glow disc, so keep it die-sized and faint, never a map-wide flash
+			local size, alpha = {}, {}
+			for i, k in old.size do
+				size[i] = { k[1], math.min(k[2], DiceVfxLogic.PLACEHOLDER_MAX_STUDS) }
+			end
+			for i, k in old.transparency do
+				alpha[i] = { k[1], 1 - (1 - k[2]) * DiceVfxLogic.PLACEHOLDER_OPACITY }
+			end
+			old.size, old.transparency = size, alpha
 		end
 	elseif l.kind == "mesh" then
 		local info = meshes[l.mesh]

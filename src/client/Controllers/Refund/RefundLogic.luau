@@ -1,5 +1,5 @@
 -- Revamp refund claim popup, pure part (Refund.luau draws it; refund_popup.spec covers this): turns the server's pending record
--- (Meta.Refund = { Gems, Coins, Breakdown = { [rarity] = { Copies, Gems, Coins } } }, docs/REVAMP_REFUND.md) into reward chips.
+-- (Meta.Refund = { Gems, Coins, Crystals, Breakdown = { [rarity] = { Copies, Gems, Coins } } }, docs/REVAMP_REFUND.md) into reward chips.
 -- Every chip is one RewardCell, all the same square size; the amounts are display only (the server pays what it stored).
 
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
@@ -18,8 +18,8 @@ function RefundLogic.chips(pending: any)
 	if type(pending) ~= "table" then
 		return nil
 	end
-	local gems, coins = whole(pending.Gems), whole(pending.Coins)
-	if gems == 0 and coins == 0 then
+	local gems, coins, crystals = whole(pending.Gems), whole(pending.Coins), whole(pending.Crystals)
+	if gems == 0 and coins == 0 and crystals == 0 then
 		return nil
 	end
 	local totals, rarities = {}, {}
@@ -28,6 +28,9 @@ function RefundLogic.chips(pending: any)
 	end
 	if coins > 0 then
 		table.insert(totals, { Kind = "Coin", Text = NumberFormat.Compact(coins), Label = "Gold" })
+	end
+	if crystals > 0 then
+		table.insert(totals, { Kind = "TraitCrystal", Text = NumberFormat.Compact(crystals), Label = "Trait Crystals" })
 	end
 	local breakdown = if type(pending.Breakdown) == "table" then pending.Breakdown else {}
 	for _, rarity in RARITIES do

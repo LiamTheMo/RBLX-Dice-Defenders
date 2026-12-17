@@ -8,6 +8,7 @@ local Progression = require(Server.Config.Progression)
 local RollConfig = require(Server.Config.Roll)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Refund = require(Server.Rules.Refund)
+local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 
 local POOL = RollConfig.ById.Standard
 local PRICE = 100 -- Standard's one-roll price: asserted below so a price change fails here loudly
@@ -43,6 +44,7 @@ local ON = table.freeze({
 	Pool = "Standard",
 	MaxGems = 10_000_000,
 	MaxCoins = 100_000_000,
+	MaxCrystals = 1_000_000,
 })
 
 test("price and odds the examples rely on", function()
@@ -193,7 +195,7 @@ test("OnJoin: a new profile and an already-refunded profile get nothing", functi
 	local fresh = ProfileSchema.Default()
 	expect(not Refund.OnJoin(fresh, ProfileSchema.VERSION, ON) and fresh.Gems == 500 and fresh.Gold == 0, "new profile")
 	local done = profileWith({ [idOf("Legendary")] = { Level = 5, Copies = 9 } })
-	done.Refund = { Claimed = true, Gems = 1, Coins = 1, Version = 19, Breakdown = {} }
+	done.Refund = { Claimed = true, Gems = 1, Coins = 1, Version = 19, Breakdown = {}, Crystals = 0, CrystalsClaimed = true }
 	expect(
 		not Refund.OnJoin(done, ProfileSchema.VERSION, ON)
 			and done.Gems == 500
@@ -284,4 +286,83 @@ test("AddRetired: nothing owed leaves the record alone; a pending record grows a
 	expectEq(grown.Breakdown.Epic.Copies, 2, "rows merge")
 	expect(grown.Gems > 10 and record.Gems == 10, "grown without touching the input")
 	expectEq(grown.Version, 22, "stamped")
+end)
+
+-- Trait Crystal refund (docs/REFUND_TRAIT_CRYSTALS.md)
+local function traitOf(rarity: string): string
+	for _, t in TraitDefs.List do
+		if t.Rarity == rarity then
+			return t.Id
+		end
+	end
+	error("no trait of " .. rarity)
+end
+
+test("trait crystals: per tier = ceil(1 / P(tier or better) x Cost), Common and none = 0", function()
+	local want = { Common = 0, Rare = 2, Epic = 5, Legendary = 15, Mythic = 36, Secret = 334 } -- weights 48.2/30/15/4/2.5/0.3
+	for rarity, crystals in want do
+		local p = profileWith({ C01 = { Level = 1, Copies = 0, Trait = traitOf(rarity) } })
+		local r = Refund.TraitCrystals(p, ON)
+		expectEq(r.Crystals, crystals * TraitDefs.Cost, rarity)
+	end
+	expectEq(Refund.TraitCrystals(profileWith({}), ON).Crystals, 0, "no traits")
+	expectEq(Refund.TraitCrystals({ Dice = { C01 = 5, X99 = { Trait = traitOf("Secret") }, [1] = {} } }, ON).Crystals, 0, "odd data")
+end)
+
+test("trait crystals: the stored slot counts, several dice add up, nothing double counts with gems", function()
+	local p = profileWith({
+		C01 = { Level = 1, Copies = 0, Trait = traitOf("Legendary"), StoredTrait = traitOf("Epic") },
+		C02 = { Level = 1, Copies = 0, Trait = traitOf("Mythic") },
+	})
+	local r = Refund.TraitCrystals(p, ON)
+	expectEq(r.Crystals, 15 + 5 + 36, "sum")
+	expectEq(r.Breakdown.Epic.Count, 1, "epic row")
+	expectEq(Refund.Compute(p, ON).Gems, 0, "gems ignore traits")
+end)
+
+test("trait crystals: the profile cap", function()
+	local cfg = table.clone(ON)
+	cfg.MaxCrystals = 100
+	local r = Refund.TraitCrystals(profileWith({ C01 = { Level = 1, Copies = 0, Trait = traitOf("Secret") } }), cfg)
+	expectEq(r.Crystals, 100, "capped")
+	expect(r.Capped, "flag")
+end)
+
+test("trait crystals: an undecided profile gets gems and crystals once; claim pays both once", function()
+	local p = profileWith({ C01 = { Level = 1, Copies = 0, Trait = traitOf("Legendary") }, [idOf("Epic")] = { Level = 1, Copies = 0 } })
+	p.TraitCrystals = 7
+	expect(Refund.OnJoin(p, 22, ON), "decided")
+	expectEq(p.Refund.Crystals, 15, "recorded before the reset")
+	expect(p.Dice.C01.Trait == nil, "reset wiped the trait")
+	expect(not Refund.OnJoin(p, 22, ON), "second join: nothing")
+	local ok, bundle = Refund.Claim(p, ON)
+	expect(ok and bundle.TraitCrystals == 15 and bundle.Gems ~= nil, "paid")
+	expectEq(p.TraitCrystals, 22, "credited once")
+	local again, code = Refund.Claim(p, ON)
+	expect(not again and code == "AlreadyClaimed", "idempotent")
+	expectEq(p.TraitCrystals, 22, "no second credit")
+end)
+
+test("trait crystals: a gem refund decided and claimed earlier still gets its crystals, once", function()
+	local p = profileWith({ C01 = { Level = 1, Copies = 0, Trait = traitOf("Mythic") } })
+	p.Refund = { Claimed = true, Gems = 5, Coins = 0, Version = 22, Breakdown = {} } -- old record, no Crystals key
+	expect(Refund.OnJoin(p, 22, ON), "crystals decided")
+	expectEq(p.Refund.Crystals, 36, "amount")
+	expect(not Refund.OnJoin(p, 22, ON), "once")
+	expectEq(Refund.Pending(p).Gems, 0, "popup shows crystals only")
+	local ok, bundle = Refund.Claim(p, ON)
+	expect(ok and bundle.Gems == nil and bundle.TraitCrystals == 36, "only crystals paid")
+	expect(not (Refund.Claim(p, ON)), "no second payout")
+	expectEq(p.TraitCrystals, 36, "balance")
+end)
+
+test("trait crystals: a new profile and a flag-off join get nothing", function()
+	local fresh = ProfileSchema.Default()
+	expect(not Refund.OnJoin(fresh, 22, ON), "new profile")
+	expectEq(Refund.Pending(fresh), nil, "no popup")
+	local old = profileWith({ C01 = { Level = 1, Copies = 0, Trait = traitOf("Secret") } })
+	local off = table.clone(ON)
+	off.Enabled = false
+	expect(not Refund.OnJoin(old, 22, off), "off")
+	expect(old.Refund == nil, "untouched")
 end)

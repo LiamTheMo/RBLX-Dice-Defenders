@@ -160,7 +160,7 @@ function FirstRunHints.Start()
 							o:IsA("GuiObject")
 							and (
 								(o.Name == "Face" and o.Parent and o.Parent.Name == "Summon")
-								or (o.Name == "Art" and o.Parent and string.sub(o.Parent.Name, 1, 8) == "PowerUp_")
+								or (o.Name == "Art" and o.Parent and string.sub(o.Parent.Name, 1, 8) == "DieTile_")
 							)
 						then
 							table.insert(hotArt, o)

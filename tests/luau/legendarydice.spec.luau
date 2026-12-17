@@ -317,24 +317,3 @@ test("Vault: pays 5% of the MP earned per 2 s window (at least 1), none for zero
 	expectEq(Economy.TryChange({ Gold = 0 }, "Gold", 5), true, "other keys still work")
 end)
 
-test(
-	"Vault: Power Up costs 85/170/340/595 with one or two Vaults, priced at purchase, back to normal when gone",
-	function()
-		for tier, want in { 85, 170, 340, 595 } do
-			expectEq(Formulas.PowerUpCost(tier, 0.15), want, "tier " .. tier)
-		end
-		expectEq(Formulas.PowerUpCost(5, 0.15), nil, "none at the maximum tier")
-		expectEq(Formulas.PowerUpCost(1), 100, "no discount by default")
-		local state = newState()
-		place(state, 5, "XL11")
-		place(state, 6, "XL11")
-		expectEq(Match.TiersView(state)[1].Cost, 85, "snapshot shows the discounted price")
-		local ok = Match.TryPowerUp(state, "C01")
-		expect(ok and state.mp == 15, "charged 85")
-		state.board[5], state.board[6] = false, false
-		expectEq(Match.TiersView(state)[1].Cost, 200, "full price without a Vault")
-		state.mp = 100
-		local fail, code = Match.TryPowerUp(state, "C01")
-		expect(not fail and code == "NoMP", "re-evaluated at purchase: 100 MP no longer buys tier 3")
-	end
-)

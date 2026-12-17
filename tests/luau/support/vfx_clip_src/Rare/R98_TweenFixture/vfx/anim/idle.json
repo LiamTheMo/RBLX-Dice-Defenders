@@ -1,0 +1,8 @@
+{"schema":2,"die":"R98","beat":"idle","fps":30,"duration_s":0.4,"loop":true,
+ "markers":{"peak":0.2},
+ "tracks":{
+  "body":{
+   "pos":[{"t":0,"v":[0,0,0],"ease":"sineInOut"},{"t":0.2,"v":[0,0.3,0],"ease":"sineInOut"},{"t":0.4,"v":[0,0,0]}],
+   "rot":[{"t":0,"v":[0,0,0]},{"t":0.4,"v":[0,0,0]}],
+   "scale":[{"t":0,"v":[1,1,1],"ease":"backOut"},{"t":0.2,"v":[1.1,1.1,1.1],"ease":"quadIn"},{"t":0.4,"v":[1,1,1]}],
+   "alpha":[{"t":0,"v":1},{"t":0.4,"v":1}]}}}

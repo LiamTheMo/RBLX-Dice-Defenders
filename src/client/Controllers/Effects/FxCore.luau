@@ -96,8 +96,8 @@ export type Pool<T> = {
 }
 
 -- create may return nil (asset not ready): the borrow then returns nil and nothing is counted.
--- Borrow grows the pool up to `max` items, then returns nil. reset must undo every changed property.
-function FxCore.newPool<T>(create: () -> T?, reset: (T) -> (), max: number): Pool<T>
+-- Borrow grows the pool up to `max` items, then returns nil. reset must undo every changed property; it may return false (or error) to drop an unusable item.
+function FxCore.newPool<T>(create: () -> T?, reset: (T) -> any, max: number): Pool<T>
 	local freeList: { T } = {}
 	local out: { [T]: boolean } = {}
 	local total, live = 0, 0
@@ -136,8 +136,13 @@ function FxCore.newPool<T>(create: () -> T?, reset: (T) -> (), max: number): Poo
 		end
 		out[item] = nil
 		live -= 1
-		reset(item)
-		table.insert(freeList, item)
+		-- An item destroyed while out (e.g. its anchor part was removed) cannot be reset or re-parented: drop it.
+		local ok, usable = pcall(reset, item)
+		if ok and usable ~= false then
+			table.insert(freeList, item)
+		else
+			total -= 1
+		end
 		return true
 	end
 	function pool.warm(n: number)
@@ -369,6 +374,13 @@ for key, info in FxTextures do
 end
 FxCore.EMITTER_TEXTURES = table.freeze(merged)
 
+-- True for a generated key whose upload is missing / not Approved: it draws the built-in soft glow disc, which at ring / pool size
+-- (10-20 studs, additive) is a huge white flash (docs/DICE_IDLE_PERSISTENT.md, "screen flashes"). DiceVfxLogic clamps such layers.
+function FxCore.isPlaceholderTexture(key: string?): boolean
+	local info = if key then (FxTextures :: any)[key] else nil
+	return info ~= nil and info.Texture == nil
+end
+
 -- Numeric properties a layer's `tween` may drive over the effect's time (keys {{t, v}}).
 FxCore.TWEEN_PROPS = table.freeze({ Rate = true, LightEmission = true, Speed = true })
 
@@ -524,6 +536,15 @@ function FxCore.validateSpec(layers: { Layer }): string?
 		return "estimated live particles " .. live .. " over " .. FxCore.LIVE_PER_EFFECT
 	end
 	return nil
+end
+
+-- Developer kill-switch (docs/FLASH_BISECT.md): true while workspace attribute `attr` (FxNoBoss, FxNoFeel, FxNoLobbyDice, ...) is true.
+-- Presentation only, pcall-guarded, set from the command bar to bisect a visual bug in a live session.
+function FxCore.switchedOff(attr: string): boolean
+	local ok, v = pcall(function()
+		return (workspace :: any):GetAttribute(attr)
+	end)
+	return ok and v == true
 end
 
 return FxCore

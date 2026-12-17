@@ -146,59 +146,6 @@ function Lab.Scrub(t: number)
 	require(ctrl.Play.DropCutscene.DropCutscene).Scrub(t)
 end
 
--- boss on a test board (ground + backdrop at y 700) with BossAura attached, free 3/4 camera. opts.pose "still"|"walk", opts.fill 0.6 (frame height share)
-function Lab.Aura(boss: string, special: boolean?, o: { pose: string?, fill: number?, yaw: number? }?)
-	o = o or {}
-	local EnemyRig = require(ctrl.EnemyRig)
-	local BossAura = require(ctrl.Effects.BossAura.BossAura)
-	local old = workspace:FindFirstChild("_VfxLab")
-	if old then
-		old:Destroy()
-	end
-	local f = Instance.new("Folder")
-	f.Name = "_VfxLab"
-	f.Parent = workspace
-	local O = Vector3.new(0, 700, 0)
-	local function part(n, size, pos, col)
-		local p = Instance.new("Part")
-		p.Name = n
-		p.Anchored = true
-		p.CanCollide = false
-		p.Size = size
-		p.Position = pos
-		p.Color = col
-		p.Material = Enum.Material.SmoothPlastic
-		p.Parent = f
-		return p
-	end
-	part("ground", Vector3.new(80, 1, 80), O - Vector3.new(0, 0.5, 0), Color3.fromRGB(70, 72, 80))
-	local height = EnemyRig.Height("Boss", boss) or 8
-	part("backdrop", Vector3.new(160, 80, 1), O + Vector3.new(0, 30, -30), Color3.fromRGB(34, 38, 48))
-	local root = part("Enemy", Vector3.one * height, O + Vector3.new(0, height / 2, 0), Color3.new(1, 0, 1))
-	root.Transparency = 1
-	local rig = EnemyRig.New("Boss", root, boss, 1)
-	assert(rig, "no rig for " .. boss)
-	local e = { part = root, rig = rig, size = height, special = special == true, variant = boss }
-	BossAura.Attach(e, boss, special == true)
-	hideGuis()
-	local cam = workspace.CurrentCamera
-	local dist = height * 2.6 / (o.fill or 1)
-	local yaw = math.rad(o.yaw or -30)
-	local target = O + Vector3.new(0, height * 0.5, 0)
-	local pos = target + Vector3.new(math.sin(yaw) * dist, height * 0.25, math.cos(yaw) * dist)
-	local d0 = 0
-	local t0 = os.clock()
-	bindCam(function()
-		d0 = (os.clock() - t0) * 4
-		-- no CameraType write: the lobby CameraController flips Scriptable back to Custom; a CFrame at Camera+2 still wins.
-		cam.FieldOfView = COMP_FOV
-		cam.CFrame = CFrame.lookAt(pos, target) * CFrame.Angles(-math.rad(COMP_PITCH), 0, 0)
-		EnemyRig.Step(rig, d0, O, O + Vector3.new(0, 0, 1), o.pose ~= "walk")
-		BossAura.Step(e, os.clock(), cam.CFrame.Position) -- after the camera: the 80-stud cull reads the camera position
-	end)
-	return e
-end
-
 function Lab.Clear()
 	local stage = workspace:FindFirstChild("_VfxLab")
 	if stage and stage:FindFirstChild("Control") then
@@ -216,9 +163,6 @@ function Lab.Clear()
 	end
 	pcall(function()
 		require(ctrl.Play.DropCutscene.DropCutscene).Abort()
-	end)
-	pcall(function()
-		require(ctrl.Effects.BossAura.BossAura).ClearAll()
 	end)
 	local f = workspace:FindFirstChild("_VfxLab")
 	if f then

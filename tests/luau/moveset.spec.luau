@@ -539,7 +539,6 @@ end)
 -- First shot's damage of one die of `typeId` at `pip` (evo stage `evo`) on a fresh Grunt.
 local function firstHit(typeId: string, pip: number, evo: number?): number
 	local state = newState()
-	state.tiers[typeId] = 1
 	if evo then
 		Match.SetEvo(state, 1, { [typeId] = evo })
 	end

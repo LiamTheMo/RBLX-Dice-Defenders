@@ -39,3 +39,23 @@ test("World 2 pillars stand on courtyard paving clear of dice, routes and other 
 	end
 	Layout.SetWorld(oldWorld)
 end)
+
+test("pillar sockets of both worlds lie inside the walkable bounds (a player can reach every one)", function()
+	local oldWorld = Layout.World()
+	for _, world in { 1, 2 } do
+		Layout.SetWorld(world)
+		for _, arena in { "Solo", "Coop", "Duel" } do
+			local b = Layout.BoundsFor(arena, world)
+			for seat, row in sockets[arena] do
+				for slot, pos in row do
+					local x, z = pos.X - Layout.ORIGIN.X, pos.Z - Layout.ORIGIN.Z
+					expect(
+						x >= b.MinX and x <= b.MaxX and z >= b.MinZ and z <= b.MaxZ,
+						`W{world} {arena} S{seat} #{slot} outside walk bounds ({x}, {z})`
+					)
+				end
+			end
+		end
+	end
+	Layout.SetWorld(oldWorld)
+end)

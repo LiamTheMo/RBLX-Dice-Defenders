@@ -79,14 +79,14 @@ end)
 -- Meta.Quests shape (Rules/Quests.View).
 local REAL = {
 	{
-		Id = "S1",
+		Id = "EV1",
 		Name = "First Steps",
 		Desc = "Win a wave",
 		Goal = 1,
 		Progress = 1,
 		Gold = 50,
 		Gems = 10,
-		Section = "Story",
+		Section = "Event",
 	},
 	{
 		Id = "D1",
@@ -99,7 +99,7 @@ local REAL = {
 		Section = "Daily",
 	},
 	{
-		Id = "S3",
+		Id = "EV3",
 		Name = "Verdant Victor",
 		Desc = "Win",
 		Goal = 1,
@@ -107,7 +107,7 @@ local REAL = {
 		Gold = 250,
 		Gems = 0,
 		Claimed = true,
-		Section = "Story",
+		Section = "Event",
 	},
 	{
 		Id = "W1",
@@ -120,32 +120,33 @@ local REAL = {
 		Section = "Weekly",
 	},
 	{
-		Id = "W2",
+		Id = "WCH",
 		Name = "Regular",
 		Desc = "Finish 10 runs",
+		Chest = true,
 		Goal = 10,
 		Progress = 3,
 		Gold = 300,
 		Gems = 30,
 		Section = "Weekly",
 	},
-	{ Id = "X9", Name = "Mystery", Goal = 2, Progress = 0, Section = "Story" },
+	{ Id = "X9", Name = "Mystery", Goal = 2, Progress = 0, Section = "Event" },
 }
 
 test("questRows: sections from Meta, order, icons, gems", function()
 	local rows = QuestLogic.questRows(REAL)
-	expectEq(ids(rows), "S1,S3,X9,D1,W1,W2", "Story, Daily, Weekly; config order inside")
-	expectEq(rows[4].Icon, "IconDie", "D1 icon")
-	expectEq(rows[5].Section, "Weekly", "weekly from Section")
-	expectEq(rows[5].Icon, "IconGalaxyDie", "W1 icon")
-	expectEq(rows[6].Icon, "IconChest", "W2 icon")
-	expectEq(rows[5].Gems, 30, "real gems carried")
-	expectEq(rows[1].Gold, 50, "gold carried")
-	expectEq(rows[2].Gems, nil, "0 gems hides the box")
-	expectEq(rows[2].Claimed, true, "claimed carried")
-	expectEq(rows[3].Icon, "IconQuestScroll", "unknown id icon")
-	expectEq(rows[3].Desc, "", "missing desc")
-	expectEq(rows[3].Gold, 0, "missing gold")
+	expectEq(ids(rows), "D1,W1,WCH,EV1,EV3,X9", "Daily, Weekly, Event; config order inside")
+	expectEq(rows[1].Icon, "IconDie", "daily icon")
+	expectEq(rows[2].Section, "Weekly", "weekly from Section")
+	expectEq(rows[2].Icon, "IconGalaxyDie", "weekly icon")
+	expectEq(rows[3].Icon, "IconChest", "a chest has its own icon")
+	expectEq(rows[2].Gems, 30, "real gems carried")
+	expectEq(rows[4].Gold, 50, "gold carried")
+	expectEq(rows[5].Gems, nil, "0 gems hides the box")
+	expectEq(rows[5].Claimed, true, "claimed carried")
+	expectEq(rows[6].Icon, "IconCrown", "event icon")
+	expectEq(rows[6].Desc, "", "missing desc")
+	expectEq(rows[6].Gold, 0, "missing gold")
 	for _, row in rows do
 		expect(isSprite(row.Icon), "icon sprite exists " .. row.Id)
 	end
@@ -181,14 +182,14 @@ test("filterQuests: modes and query", function()
 	expectEq(#QuestLogic.filterQuests(rows, nil, nil), 6, "nil mode is all")
 	expectEq(#QuestLogic.filterQuests(rows, "", "Daily"), 1, "daily")
 	expectEq(#QuestLogic.filterQuests(rows, "", "Weekly"), 2, "weekly")
-	expectEq(#QuestLogic.filterQuests(rows, "", "Story"), 3, "story")
-	expectEq(ids(QuestLogic.filterQuests(rows, "", "Claimable")), "S1,W1", "claimable: complete unclaimed only")
+	expectEq(#QuestLogic.filterQuests(rows, "", "Event"), 3, "event")
+	expectEq(ids(QuestLogic.filterQuests(rows, "", "Claimable")), "W1,EV1", "claimable: complete unclaimed only")
 	expectEq(ids(QuestLogic.filterQuests(rows, "  PEST ", "All")), "D1", "mixed case + trim, name")
-	expectEq(ids(QuestLogic.filterQuests(rows, "10 runs", "All")), "W2", "desc match")
+	expectEq(ids(QuestLogic.filterQuests(rows, "10 runs", "All")), "WCH", "desc match")
 	expectEq(ids(QuestLogic.filterQuests(rows, "%", "All")), "D1", "percent is literal")
 	expectEq(#QuestLogic.filterQuests(rows, ".", "All"), 0, "dot is literal")
 	expectEq(#QuestLogic.filterQuests(rows, "zzz", "All"), 0, "none")
-	expectEq(#QuestLogic.filterQuests(rows, "regular", "Weekly"), 1, "query within mode")
+	expectEq(#QuestLogic.filterQuests(rows, "weed", "Weekly"), 1, "query within mode")
 end)
 
 test("rewardIcon: HUD currencies and existing sprites only", function()
@@ -396,4 +397,49 @@ test("guidePoint: New until the Guide is opened, then Done once when the first s
 	expectEq(QuestLogic.guidePoint(finished, true, false), "Done", "first step finished: point back once")
 	expectEq(QuestLogic.guidePoint(finished, true, true), nil, "the Guide was opened in that state: no more")
 	expectEq(QuestLogic.guidePoint(claimed, true, false), nil, "claimed: nothing to point at")
+end)
+
+test("diceRows: one card per die, owned first, pips, claim ids, unowned locked", function()
+	local rows = QuestLogic.diceRows({
+		{ Id = "C01", Kills = 250, Boss = 0, Pip = 3, Level = 1, Evo = 0, Claimed = 1 }, -- 1 claimed, 2 and 3 not done
+		{ Id = "M04", Kills = 0, Boss = 9, Pip = 0, Level = 1, Evo = 0, Claimed = 0 },
+		{ Id = "Z99", Kills = 5 },
+		"junk",
+	})
+	expectEq(#rows, 64, "every die has a card")
+	expectEq(rows[1].Id, "DIE_C01", "owned dice first, in roster order")
+	expect(rows[2].Id == "DIE_M04" and not rows[2].Unowned, "second owned die")
+	expect(rows[3].Unowned and rows[#rows].Unowned, "the rest are locked at the bottom")
+	local c = rows[1]
+	expect(c.Section == "Dice" and c.Goal == 3 and c.Progress == 1 and c.Claimed == false, "C01 summary")
+	expectEq(#c.ClaimIds, 0, "the one finished quest is claimed")
+	expect(c.Pips[1].Claimed and not c.Pips[2].Done, "pips")
+	expect(string.find(c.Desc, "250", 1, true) == nil and string.find(c.Desc, "/", 1, true) ~= nil, "next open quest with its count")
+	expectEq(QuestLogic.claimState(c), "Progress", "nothing to claim")
+	local open = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } })[1]
+	expectEq(table.concat(open.ClaimIds, ","), "DQ_C01_1,DQ_C01_2", "finished quests are claimable in order")
+	expectEq(QuestLogic.claimState(open), "Claim", "claim state")
+	expect(open.Gems ~= nil and open.Gold > 0, "waiting rewards add up")
+	expectEq(QuestLogic.claimableCount({}, { { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } }), 1, "badge counts dice")
+	expectEq(#QuestLogic.diceRows(nil), 64, "no meta: all locked")
+	expectEq(QuestLogic.diceRows(nil)[1].ClaimIds[1], nil, "nothing to claim")
+	local done = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 9, Evo = 0, Claimed = 7 } })[1]
+	expect(done.Claimed and done.Progress == 3 and done.Desc == "All quests complete", "fully claimed die")
+end)
+
+test("Guidebook chapters: final per chapter, chapter in progress", function()
+	local function step(id, chapter, claimed)
+		return { Id = id, Name = id, Goal = 1, Progress = 1, Section = "Guide", Chapter = chapter, Claimed = claimed }
+	end
+	local function final(id, chapter, claimed)
+		return { Id = id, Name = id, Goal = 1, Progress = 0, Section = "GuideFinal", Chapter = chapter, Claimed = claimed }
+	end
+	local q = { step("G1", 1, true), step("G12", 2, false), final("GF", 1, false), final("GF2", 2, false) }
+	expectEq(QuestLogic.guideChapter(q), 2, "chapter I claimed: chapter II shows")
+	expectEq(QuestLogic.guideFinal(q).Id, "GF2", "chapter II final")
+	expectEq(QuestLogic.guideFinal(q, 1).Id, "GF", "chapter I final on request")
+	q[1].Claimed = false
+	expectEq(QuestLogic.guideChapter(q), 1, "an open chapter I step keeps chapter I")
+	expectEq(QuestLogic.guideFinal(q).Id, "GF", "chapter I final")
+	expectEq(QuestLogic.guideRows(q)[2].Locked, true, "chapter II waits for chapter I")
 end)

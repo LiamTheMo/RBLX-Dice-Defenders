@@ -1,8 +1,8 @@
 -- Match HUD: display only. All state comes from NetClient snapshots; the server decides everything.
 -- Thin view over HudLogic (hearts, texts, states, visibility). Laid out in design px (1672x941 mockup:
 -- Assets/UI/new/game hud/mockup.png) under one root UIScale; groups hang off the top-centre, top-right and bottom
--- edges, so the centre of the screen (the board) stays clear. State looks (hover, pressed, insufficient, maxed) are
--- drawn in code on the blank tile / pill; no baked state art.
+-- edges, so the centre of the screen (the board) stays clear. State looks (hover, pressed, insufficient) are
+-- drawn in code on the blank tile / pill; no baked state art. The bottom die tiles open the DiceStatsPopup (no in-match upgrades).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -18,6 +18,8 @@ local Parts = require(script.Parent.Bag.Parts)
 local RarityCell = require(script.Parent.RarityCell)
 local TraitVisual = require(script.Parent.TraitVisual)
 local HudLogic = require(script.Parent.HudLogic)
+local DiceStatsLogic = require(script.Parent.DiceStatsLogic)
+local DiceStatsPopup = require(script.Parent.DiceStatsPopup)
 local CastButton = require(script.Parent.CastButton)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
@@ -41,14 +43,13 @@ local TOASTS = {
 	Unavailable = "Not available right now",
 	BoardFull = "Board is full",
 	IllegalMerge = "Those dice can't merge",
-	MaxTier = "Already at max level",
 	WrongPhase = "Not available now",
 	NotInDeck = "That die isn't in your deck",
 	NotReady = "Not charged yet", -- tap-to-cast (Cast) codes
 	Cooldown = "Still recharging",
 	NoTarget = "No enemy in range",
 	NotCastable = "Needs a pip 7 copy on the board",
-	Throttled = "Too fast, try again", -- client throttle is per remote, so a 2nd power-up tap within 0.5 s is dropped
+	Throttled = "Too fast, try again", -- client throttle is per remote, so a 2nd tap within its interval is dropped
 }
 local MESSAGES = {
 	Failed = "Couldn't load your save. Rejoin to try again.",
@@ -60,7 +61,7 @@ local DESIGN = Vector2.new(1672, 941)
 local PHONE_FLOOR = 0.5 -- same floor as the lobby HUD
 local MAX_SCALE = 1.5
 local BAR_K = 717 / 660 -- status bar art (660x74) scaled uniformly
-local SLOT_K = 158 / 140 -- upgrade tile art (128x140) scaled uniformly
+local SLOT_K = 158 / 140 -- die tile art (128x140) scaled uniformly
 local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 140, 18
 local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = 347, 122
@@ -72,9 +73,7 @@ local PRESS_NUDGE = 3 -- sheet scale: the pressed row's text sits 3 px lower
 local CYAN = Color3.fromRGB(80, 240, 244) -- sampled from the mockup MP text
 local INK = Color3.fromRGB(14, 16, 30) -- text outline
 local SALMON = Color3.fromRGB(255, 140, 130) -- insufficient MP text
-local SALMON_BAR = Color3.fromRGB(206, 84, 84)
 local GOLD_TEXT = Color3.fromRGB(250, 215, 130)
-local GOLD_BAR = Color3.fromRGB(222, 170, 52)
 
 local Hud = {}
 
@@ -151,28 +150,17 @@ local function body(parent: Instance, class: string, props: { [string]: any })
 	return f, make("UIScale", {}, f)
 end
 
--- Power-up strip: one tile per deck die, rebuilt only when the deck ids change. Legality is the server's;
--- the insufficient look is a hint from the snapshot's Cost and MP.
+-- Deck strip: one tile per deck die, rebuilt only when the deck ids change. A tile shows the die, its trait and total pips; tapping it opens
+-- the stats popup (the in-match MP upgrade is gone).
 local function paintSlot(slot)
-	local state = slot.State
-	local mode = if state == "idle" then slot.Mode else "Normal"
-	if state == "idle" then
-		UiKit.feel(slot.Tile, slot.Scale, mode, true)
-	else -- insufficient / maxed: no hover, the tile stays plain
-		slot.Tile.ImageColor3, slot.Scale.Scale = WHITE, 1
-	end
+	local mode = slot.Mode
+	UiKit.feel(slot.Tile, slot.Scale, mode, true)
 	slot.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * SLOT_K else 0)
-	slot.Icon.ImageColor3 = if state == "insufficient" then shade(slot.IconColor, 0.55) else slot.IconColor
-	slot.Level.Visible = state ~= "maxed"
-	slot.Cost.Position = UDim2.fromOffset(SLOT_W / 2, if state == "maxed" then 108 else 124)
-	slot.Cost.TextColor3 = if state == "maxed" then GOLD_TEXT elseif state == "insufficient" then SALMON else CYAN
-	slot.Bar.Visible = state ~= "idle"
-	slot.Bar.BackgroundColor3 = if state == "maxed" then GOLD_BAR else SALMON_BAR
 end
 
 local function buildSlot(i: number, id: string)
 	local hit = make("TextButton", {
-		Name = "PowerUp_" .. id,
+		Name = "DieTile_" .. id,
 		LayoutOrder = i,
 		Size = UDim2.fromOffset(SLOT_W, SLOT_H),
 		BackgroundTransparency = 1,
@@ -202,29 +190,36 @@ local function buildSlot(i: number, id: string)
 		Name = "Icon",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(SLOT_W / 2, 42),
-		Size = UDim2.fromOffset(96, 96),
+		Position = UDim2.new(0.5, 0, 0.5, 6), -- centred in the tile (nudged 6 down under the pips tag)
+		Size = UDim2.fromOffset(88, 88),
 		Image = image,
 		ImageColor3 = color,
 		ScaleType = Enum.ScaleType.Fit,
 	}, content)
-	local level = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 99) }, 34, SLOT_W - 16)
-	local cost = text(content, { Position = UDim2.fromOffset(SLOT_W / 2, 124) }, 31, SLOT_W - 30)
-	local underline = bar(content, 53, 5, SLOT_W / 2, 137)
+	-- Total pips, top left: the lobby dice card's "Lvl N" tag (Bag/Parts DieLevel: outlined white word, gold number) with the word changed.
+	local level = Parts.text(content, {
+		Name = "TotalPips",
+		Text = "",
+		RichText = true,
+		TextSize = 28,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(10, 4),
+		Size = UDim2.fromOffset(SLOT_W - 20, 30),
+	})
 	for _, d in content:GetDescendants() do -- Global ZIndex: everything in the content sits above the rarity cell
 		if d:IsA("GuiObject") then
 			d.ZIndex = 6
 		end
 	end
 	icon.ZIndex = 6
-	local traitIcon = TraitVisual.Create(content, UDim2.fromOffset(6, 6), UDim2.fromOffset(40, 40), 7) -- the die's trait, top left
+	local traitIcon = TraitVisual.Create(content, UDim2.fromOffset(6, 34), UDim2.fromOffset(34, 34), 7) -- the die's trait, under the pips tag (as the lobby card)
 	-- Info panel (icons only): the Pip 3+ / 5+ / 7 rows lit for the highest copy on the board (left edge) and a gold star once evolved.
 	local dots = {}
 	for d = 1, 3 do
 		local dot = make("Frame", {
 			Name = "Tier" .. d,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(12, 66 + (d - 1) * 14),
+			Position = UDim2.fromOffset(12, 92 + (d - 1) * 14),
 			Size = UDim2.fromOffset(10, 10),
 			BorderSizePixel = 0,
 			ZIndex = 7,
@@ -237,7 +232,7 @@ local function buildSlot(i: number, id: string)
 		Name = "Evo",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(12, 52),
+		Position = UDim2.fromOffset(12, 76),
 		Size = UDim2.fromOffset(18, 18),
 		Font = FONT,
 		Text = "\u{2605}",
@@ -249,7 +244,7 @@ local function buildSlot(i: number, id: string)
 	local cast = CastButton.Create(content, function()
 		task.spawn(NetClient.Request, "Cast", id)
 	end)
-	cast.Hit.Position = UDim2.fromOffset(SLOT_W - 34, 34)
+	cast.Hit.Position = UDim2.fromOffset(SLOT_W - 34, SLOT_H - 34) -- bottom right
 	cast.Update(HudLogic.castInfo(nil, 0))
 	local slot = {
 		Hit = hit,
@@ -263,9 +258,6 @@ local function buildSlot(i: number, id: string)
 		Cast = cast,
 		IconColor = color,
 		Level = level,
-		Cost = cost,
-		Bar = underline,
-		State = "idle",
 		Mode = "Normal",
 	}
 	UiKit.wire(hit, function(mode)
@@ -273,7 +265,7 @@ local function buildSlot(i: number, id: string)
 		paintSlot(slot)
 	end)
 	hit.Activated:Connect(function()
-		task.spawn(NetClient.Request, "PowerUp", id)
+		ui.Popup:Open(id, hit)
 	end)
 	return slot
 end
@@ -317,14 +309,16 @@ local function renderPowerUps(snap, show: boolean)
 	for _, move in snap.Moves or {} do
 		moves[move.Id] = move
 	end
+	local stats = {}
+	for _, row in snap.DiceStats or {} do
+		stats[row.Id] = row
+	end
 	for _, row in rows do
 		ui.SlotList[row.Id].Move = moves[row.Id]
-		local slot, info = ui.SlotList[row.Id], HudLogic.slotInfo(row, snap.MP)
-		slot.State = info.State
-		slot.Hit.Active = info.State == "idle"
+		local slot = ui.SlotList[row.Id]
+		local pips = DiceStatsLogic.tile(stats[row.Id])
 		TraitVisual.Set(slot.TraitIcon, row.Trait)
-		setText(slot.Level, info.LevelText)
-		setText(slot.Cost, info.CostText)
+		slot.Level.Text = `Pips <font color="#FFC72E">{pips}</font>`
 		paintSlot(slot)
 	end
 	paintMoves()
@@ -763,7 +757,7 @@ local function build()
 		TextWrapped = true,
 	}, 22, 300)
 	bonusTip.AnchorPoint = Vector2.new(0, 1)
-	bonusTip.Position = UDim2.new(0, 84, 1, -12) -- right of the badge
+	bonusTip.Position = UDim2.new(0, 12, 1, -82) -- above the badge: to its right it ran over the deck tiles on phones
 	ui.GemBonus = { Hit = bonus, Pct = bonusPct, Tip = bonusTip }
 	local function showTip(on: boolean)
 		bonusTip.Visible = on
@@ -826,7 +820,7 @@ local function build()
 	ui.ConfirmCancel = choice("Cancel", "CANCEL", CONFIRM_W * 0.27, "Grey")
 	ui.ConfirmOk = choice("Surrender", "SURRENDER", CONFIRM_W * 0.73, "Red")
 
-	-- Bottom: upgrade tiles on the left, Summon on the right, one group centred on the screen.
+	-- Bottom: die tiles on the left, Summon on the right, one group centred on the screen.
 	ui.Bottom = make("Frame", {
 		Name = "Bottom",
 		BackgroundTransparency = 1,
@@ -972,6 +966,9 @@ local function rescale()
 		choiceHit.Size = UDim2.fromOffset(CONFIRM_BTN_W, choiceH)
 	end
 	Chrome.restroke(ui.Root, s * GROUP_K)
+	if ui.Popup then
+		ui.Popup:Close() -- its layout is in design px of the old scale
+	end
 	-- Phones: real-px minimums (text >= 13, dots >= 8, portraits >= 22) are met by growing the design size and dropping
 	-- passed waves from the track, never by shrinking art.
 	ui.NextWave.TextSize = math.max(26, math.ceil(13 / (s * GROUP_K)))
@@ -1283,6 +1280,18 @@ end
 
 function Hud.Start()
 	build()
+	ui.Popup = DiceStatsPopup.new(ui.Root, {
+		scaleOf = function()
+			return ui.Scale.Scale
+		end,
+		phone = function()
+			return UiKit.screenSize(gui).Y < UiKit.PHONE_H
+		end,
+		iconOf = dieIcon,
+		rarityColor = function(rarity)
+			return Parts.RarityColor[rarity] or WHITE
+		end,
+	})
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	rescale()
 	table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
@@ -1352,6 +1361,9 @@ function Hud.Destroy()
 		connection:Disconnect()
 	end
 	table.clear(connections)
+	if ui and ui.Popup then
+		ui.Popup:Destroy()
+	end
 	if gui then
 		gui:Destroy()
 	end

@@ -19,8 +19,10 @@ local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
+local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
 local DieMastery = require(game:GetService("ReplicatedStorage").Shared.DieMastery)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
+local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
 local Deck = require(script.Parent.Deck)
 local Evolution = require(script.Parent.Evolution)
 local Refund = require(script.Parent.Refund)
@@ -29,7 +31,7 @@ local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 22
+ProfileSchema.VERSION = 23
 
 local DEFAULT_WEAPON = "" -- the Inventory.Weapons entry marked Default: always owned, equipped on a new or migrated profile
 for id, weapon in Inventory.Weapons do
@@ -154,11 +156,20 @@ function ProfileSchema.Default()
 		DoubleRun = { RunId = 0, Bundle = {} }, -- the last Solo/Co-op run's reward, kept for the paid Double Rewards
 		profileRevision = 0,
 		Dice = starterDice(),
-		Refund = { Claimed = true, Gems = 0, Coins = 0, Version = ProfileSchema.VERSION, Breakdown = {} }, -- a new profile owes nothing
+		Refund = { -- a new profile owes nothing
+			Claimed = true,
+			Gems = 0,
+			Coins = 0,
+			Version = ProfileSchema.VERSION,
+			Breakdown = {},
+			Crystals = 0,
+			CrystalsClaimed = true,
+		},
 		Deck = {},
 		Teams = {},
 		Claimed = {},
-		Daily = { Day = 0, Kills = 0, Runs = 0, Wave30 = 0, Wave50 = 0, Claimed = {} },
+		Daily = { Day = 0, C = {}, Claimed = {} }, -- C = Config/Quests counters of that UTC day
+		DiceQuests = {}, -- [dieId] = { Kills, Boss, Pip, Claimed = {["1"] = true} } (Shared/DiceQuestDefs)
 		Redeemed = {},
 		Gems = NEW_PLAYER_GEMS,
 		TraitCrystals = 0,
@@ -166,13 +177,26 @@ function ProfileSchema.Default()
 		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Shard" step needs one in the Bag from the first join
 		Cosmetics = { Owned = {}, Equipped = {} },
 		Weapons = { Owned = {}, Equipped = DEFAULT_WEAPON }, -- Owned = {[id] = true} for non-Default weapons; Equipped "" = bare hands
-		Stats = { Kills = 0, Wins = 0, Rolls = 0, Tablets = 0, Rerolls = 0 },
-		Weekly = { Week = 0, Kills = 0, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} },
+		Stats = {
+			Kills = 0,
+			Wins = 0,
+			Rolls = 0,
+			Tablets = 0,
+			Rerolls = 0,
+			Summons = 0,
+			Merges = 0,
+			PeakPip = 0,
+			Evolves = 0,
+			DiceQuestClaims = 0,
+			StageClears = 0,
+		},
+		Weekly = { Week = 0, C = {}, Claimed = {} },
 		Login = { Streak = 0, LastDay = 0 },
 		Milestones = {},
 		Achievements = {},
 		Mastery = {},
 		Settings = {},
+		Titles = { Equipped = "", Granted = {} }, -- Shared/TitleDefs id; earned titles are derived (Rules/Titles), Granted = quest-granted ones
 		RollPity = cleanRollPity(nil),
 		Purchases = {},
 		Receipts = {},
@@ -460,7 +484,9 @@ local function cleanDice(stored: any)
 					Trait = if TraitDefs.ById[entry.Trait] then entry.Trait else nil,
 					StoredTrait = if TraitDefs.ById[entry.StoredTrait] then entry.StoredTrait else nil,
 					Evo = if Validate.IsInt(entry.Evo, 1, Evolution.MaxStage(id)) then entry.Evo else nil, -- stage set by Rules/Evolution
-					Mas = if Validate.IsInt(entry.Mas, 1, DieMastery.Max(Dice.Types[id].rarity)) then entry.Mas else nil, -- mastery set by Rules/Mastery
+					Mas = if Validate.IsInt(entry.Mas, 1, DieMastery.Max(Dice.Types[id].rarity))
+						then entry.Mas
+						else nil, -- mastery set by Rules/Mastery
 				}
 			end
 		end
@@ -488,6 +514,8 @@ local function cleanRefund(stored: any)
 		Coins = count(stored.Coins),
 		Version = count(stored.Version),
 		Breakdown = breakdown,
+		Crystals = if stored.Crystals ~= nil then count(stored.Crystals) else nil, -- nil = the crystal refund is not decided yet
+		CrystalsClaimed = if stored.Crystals ~= nil then stored.CrystalsClaimed ~= false else nil,
 	}
 end
 
@@ -562,6 +590,48 @@ MIGRATIONS[21] = function(data)
 	end
 	data.Dice, data.Mastery = dice, mastery
 	data.Refund = Refund.AddRetired(cleanRefund(data.Refund), retired)
+	return data
+end
+
+-- v22 -> v23 (docs/QUESTS_V2.md 6.2): Quests V2. The Story quests retire: one that was completed but not yet claimed is paid HERE,
+-- once (Gold and Gems straight into the copy, its flag set in the same step; version gated and flagged, so a second load pays
+-- nothing). The fixed Daily / Weekly quests retire (their per-period flags expire); their Kills / Runs / wave counts fold into the new
+-- counter tables. DiceQuests, the new Stats and Titles.Granted start empty (the cleaners fill the defaults).
+MIGRATIONS[22] = function(data)
+	local claimed = if type(data.Claimed) == "table" then data.Claimed else {}
+	data.Claimed = claimed
+	local values = { BestWave = count(data.BestWave), RunsPlayed = count(data.RunsPlayed) }
+	local gold, gems = count(data.Gold), count(data.Gems)
+	for _, quest in Quests.List do
+		if
+			quest.Retired
+			and values[quest.Stat or ""] ~= nil
+			and claimed[quest.Id] ~= true
+			and values[quest.Stat] >= quest.Goal
+		then
+			gold = math.min(Validate.MAX_INT, gold + (quest.Reward.Gold or 0))
+			gems = math.min(Validate.MAX_INT, gems + (quest.Reward.Gems or 0))
+			claimed[quest.Id] = true
+		end
+	end
+	data.Gold, data.Gems = gold, gems
+	local function fold(old: any, fields: { string })
+		local counters = {}
+		if type(old) == "table" then
+			for _, name in fields do
+				local n = count(old[name])
+				if n > 0 then
+					counters[name] = n
+				end
+			end
+		end
+		return counters
+	end
+	local daily, weekly =
+		if type(data.Daily) == "table" then data.Daily else {}, if type(data.Weekly) == "table" then data.Weekly else {}
+	data.Daily = { Day = count(daily.Day), C = fold(daily, { "Kills", "Runs", "Wave30" }), Claimed = {} }
+	data.Weekly = { Week = count(weekly.Week), C = fold(weekly, { "Kills", "Runs" }), Claimed = {} }
+	data.DiceQuests = nil
 	return data
 end
 
@@ -699,33 +769,66 @@ local function cleanWeapons(stored: any)
 	return { Owned = owned, Equipped = equipped }
 end
 
-local function cleanDaily(stored: any)
-	local daily = if type(stored) == "table" then stored else {}
+-- Daily / Weekly state: the period number, the whitelisted counters (Config/Quests.Counters) and the claim flags of that period's
+-- pool quests and chest (`period` = "Daily" | "Weekly").
+local function cleanPeriod(stored: any, period: string)
+	local state = if type(stored) == "table" then stored else {}
+	local key = if period == "Daily" then "Day" else "Week"
+	local counters = {}
+	if type(state.C) == "table" then
+		for name in Quests.Counters do
+			local n = count(state.C[name])
+			if n > 0 then
+				counters[name] = n
+			end
+		end
+	end
 	return {
-		Day = count(daily.Day),
-		Kills = count(daily.Kills),
-		Runs = count(daily.Runs),
-		Wave30 = count(daily.Wave30),
-		Wave50 = count(daily.Wave50),
-		Claimed = cleanFlags(daily.Claimed, Quests.List, function(quest)
-			return quest.Daily == true
+		[key] = count(state[key]),
+		C = counters,
+		Claimed = cleanFlags(state.Claimed, Quests.List, function(quest)
+			return quest.Period == period
 		end),
 	}
 end
 
+local function cleanDaily(stored: any)
+	return cleanPeriod(stored, "Daily")
+end
+
 local function cleanWeekly(stored: any)
-	local weekly = if type(stored) == "table" then stored else {}
-	return {
-		Week = count(weekly.Week),
-		Kills = count(weekly.Kills),
-		Runs = count(weekly.Runs),
-		Wave50 = count(weekly.Wave50),
-		Wave80 = count(weekly.Wave80),
-		Wave100 = count(weekly.Wave100),
-		Claimed = cleanFlags(weekly.Claimed, Quests.List, function(quest)
-			return quest.Weekly ~= nil
-		end),
-	}
+	return cleanPeriod(stored, "Weekly")
+end
+
+-- Per known die: its quest counters (Kills, Boss, Pip 0..7) and the claimed slots (keyed by the slot as a string: DataStores drop
+-- sparse numeric keys). Unknown dice drop out; an entry with nothing in it is not kept.
+local function cleanDiceQuests(stored: any)
+	local out = {}
+	if type(stored) == "table" then
+		for _, id in DiceQuestDefs.Ids do
+			local entry = stored[id]
+			if type(entry) == "table" then
+				local claimed = {}
+				if type(entry.Claimed) == "table" then
+					for slot = 1, DiceQuestDefs.Count(id) do
+						if entry.Claimed[tostring(slot)] == true or entry.Claimed[slot] == true then
+							claimed[tostring(slot)] = true
+						end
+					end
+				end
+				local kept = {
+					Kills = count(entry.Kills),
+					Boss = count(entry.Boss),
+					Pip = if Validate.IsInt(entry.Pip, 0, 7) then entry.Pip else 0,
+					Claimed = claimed,
+				}
+				if kept.Kills > 0 or kept.Boss > 0 or kept.Pip > 0 or next(claimed) ~= nil then
+					out[id] = kept
+				end
+			end
+		end
+	end
+	return out
 end
 
 -- Per known die: mastery Xp and the claimed milestone levels. Claimed is a set keyed
@@ -799,6 +902,18 @@ local function cleanSettings(stored: any)
 	return settings
 end
 
+local function cleanTitles(stored: any)
+	local granted = {}
+	if type(stored) == "table" and type(stored.Granted) == "table" then
+		for id in TitleDefs.ById do
+			if stored.Granted[id] == true then
+				granted[id] = true
+			end
+		end
+	end
+	return { Equipped = TitleDefs.clean(type(stored) == "table" and stored.Equipped or nil), Granted = granted }
+end
+
 -- Returns (profile) or (nil, problem). Problems: "Corrupt", "NewerVersion". A nil
 -- A nil `stored` starts onboarding. Never mutates `stored`.
 -- The raw migration chain up to (not past) `version`, unsanitised: lets specs read the old-roster id space of the steps before
@@ -869,9 +984,10 @@ function ProfileSchema.Migrate(stored: any)
 		Deck = deck,
 		Teams = Teams.Clean(data.Teams, dice),
 		Claimed = cleanFlags(data.Claimed, Quests.List, function(quest)
-			return quest.Daily ~= true and quest.Weekly == nil
+			return quest.Period == nil
 		end),
 		Daily = cleanDaily(data.Daily),
+		DiceQuests = cleanDiceQuests(data.DiceQuests),
 		Redeemed = cleanRedeemed(data.Redeemed),
 		Gems = count(data.Gems),
 		TraitCrystals = count(data.TraitCrystals),
@@ -885,6 +1001,12 @@ function ProfileSchema.Migrate(stored: any)
 			Rolls = count(stats.Rolls),
 			Tablets = count(stats.Tablets),
 			Rerolls = count(stats.Rerolls),
+			Summons = count(stats.Summons),
+			Merges = count(stats.Merges),
+			PeakPip = if Validate.IsInt(stats.PeakPip, 0, 7) then stats.PeakPip else 0,
+			Evolves = count(stats.Evolves),
+			DiceQuestClaims = count(stats.DiceQuestClaims),
+			StageClears = count(stats.StageClears),
 		},
 		Weekly = cleanWeekly(data.Weekly),
 		Login = {
@@ -895,6 +1017,7 @@ function ProfileSchema.Migrate(stored: any)
 		Achievements = cleanFlags(data.Achievements, Achievements.List),
 		Mastery = cleanMastery(data.Mastery),
 		Settings = cleanSettings(data.Settings),
+		Titles = cleanTitles(data.Titles),
 		RollPity = cleanRollPity(data.RollPity),
 		Purchases = cleanPurchases(data.Purchases),
 		Receipts = cleanReceipts(data.Receipts),

@@ -184,8 +184,8 @@ test("Spawn fires per spawned enemy, and `kinds` makes it a boss-spawn trigger",
 	end)
 end)
 
-test("Summon, MergeA and PU fire on the seat's own actions", function()
-	withMoves({ probe("Summon", { id = "s" }), probe("MergeA", { id = "m" }), probe("PU", { id = "u" }) }, function()
+test("Summon and MergeA fire on the seat's own actions", function()
+	withMoves({ probe("Summon", { id = "s" }), probe("MergeA", { id = "m" }) }, function()
 		local state = newState()
 		place(state, 5, PROBE, 1)
 		state.mp = 10000
@@ -196,10 +196,6 @@ test("Summon, MergeA and PU fire on the seat's own actions", function()
 		place(state, 15, "C01", 1)
 		expect(Match.TryMerge(state, 14, 15, 1), "merge")
 		expectEq(#markers(state, PROBE .. ".m"), 1)
-		expect(Match.TryPowerUp(state, "C01", 1), "power up")
-		expectEq(#markers(state, PROBE .. ".u"), 1)
-		expect(not Match.TryPowerUp(state, "ZZZ", 1), "a refused action fires nothing")
-		expectEq(#markers(state, PROBE .. ".u"), 1)
 	end)
 end)
 

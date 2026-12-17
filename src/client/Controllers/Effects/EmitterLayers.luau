@@ -20,6 +20,9 @@
 --                ParticleEmitter shape levers (A6 section 12); see EXTRAS. Applied after Fx.Emitter and reset on release.
 --   hold=true    (Dice layers) the window runs to HOLD_S (or the layer's holdS / ctx.holdS, <= HOLD_MAX_S), i.e. until the
 --                caller cancels (persistent marker)
+--   steady={life,period}  ONE long-lived particle (burst = 1, no rate): emitted at `at`, re-emitted every `period` s with the rotation
+--                phase it would have had, so a new copy replaces the old one invisibly (the layer's transparency fades both ends;
+--                period = (1 - fade) x life). Used by the persistent idle decals (Dice/IdleRegistry): never a stream of rings
 --   yaw / arcStart  degrees about the cf up axis (summed): aims the emission fan; arcStart places one arc of a ring built
 --                from several partial-disc layers (3 layers at 0 / 120 / 240 = one ring)
 --   shapeRadius  studs: Disc/Cylinder/Sphere radius on an attachment emitter (the shape follows the parent part's size, so
@@ -423,7 +426,8 @@ function EmitterLayers.Play(
 	anchor: any?,
 	class: Class?,
 	lab: { Tier: string?, Frozen: boolean? }?,
-	timeMult: number? -- sim seconds per real second: layer windows/lifetimes are sim seconds, played faster in a 2x room
+	timeMult: number?, -- sim seconds per real second: layer windows/lifetimes are sim seconds, played faster in a 2x room
+	anchorLocal: ((any) -> CFrame)? -- anchor -> cf in the anchor's frame (default: the attachment sits at the anchor origin)
 ): any
 	if layers == nil or #layers == 0 then
 		return nil
@@ -446,7 +450,7 @@ function EmitterLayers.Play(
 				burst = burst,
 				rate = rate,
 				cost = FxCore.layerLive(layer, burst, rate),
-				finish = FxCore.layerEnd(layer),
+				finish = if layer.steady then math.huge else FxCore.layerEnd(layer), -- a steady layer ends only on release
 			})
 		end
 	end
@@ -518,7 +522,8 @@ function EmitterLayers.Play(
 		local radius = layer.shapeRadius
 		if anchor ~= nil and h.att ~= nil then
 			h.att.Parent = anchor
-			h.att.CFrame = rot or (fx.CFrameAt or CFrame.new)(Vector3.zero)
+			local base = if anchorLocal then anchorLocal(anchor) else nil -- cf expressed in the anchor's own frame (a moving die)
+			h.att.CFrame = if base and rot then base * rot else (base or rot or (fx.CFrameAt or CFrame.new)(Vector3.zero))
 		elseif radius ~= nil and h.att ~= nil then
 			local shapePart = borrowShapePart(fx)
 			s.shapePart = shapePart
@@ -579,17 +584,34 @@ function EmitterLayers.Play(
 		for _, s in states do
 			local layer = s.layer
 			local w = layer.window
-			if not s.h and class == "Ambient" and s.rate > 0 and w and t < w[2] and t >= retryAt then
+			if
+				not s.h
+				and class == "Ambient"
+				and ((s.rate > 0 and w and t < w[2]) or layer.steady)
+				and t >= retryAt
+			then
 				retryAt = t + 0.1
 				if borrow(s, true) then
 					s.fired = true
+					s.nextEmit = t -- a steady layer re-emits its one particle at once
 					pressure.restored += 1
 				end
 			end
 			if not s.h then
 				continue
 			end
-			if not s.fired and t >= (layer.at or 0) then
+			local steady = layer.steady
+			if steady and (t >= (s.nextEmit or layer.at or 0)) then
+				local rs = layer.rotSpeed
+				rs = if type(rs) == "table" then (rs[1] + rs[2]) / 2 else (rs or 0)
+				local r0 = layer.rotation
+				r0 = if type(r0) == "table" then r0[1] else (r0 or 0)
+				local phase = (r0 + rs * (t - (layer.at or 0))) % 360
+				fx.SetEmitter(s.h, "Rotation", { phase, phase })
+				fx.Emit(s.h, 1)
+				s.fired = true
+				s.nextEmit = t + steady.period
+			elseif not steady and not s.fired and t >= (layer.at or 0) then
 				s.fired = true
 				if s.burst > 0 then
 					fx.Emit(s.h, s.burst)

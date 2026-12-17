@@ -1,654 +1,411 @@
 --!strict
--- M04 Astral (Mythic), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (5x singularity, 10%
--- crit, damage); nothing here gates a reward or damage. Source: spec M04-astral.md + _work_vfx\dice\M04\study.json,
--- emitter_build.md. Zero meshes: the 4-point star is the Star4 texture, every glow is SoftGlow, rings are flat RingThin /
--- RingThick emitters, the crit rays and the lane sweep are Streaks (VelocityParallel), the summon pillar is an upward Streak.
--- Identity (2026-12 revamp pilot, ref M01_reference_sheet.png): a glowing RED and a glowing BLUE energy orb orbit the die with
--- thin light trails. The idle beat is the baked clip M04_idle (ClipData\M04: two looping orbit tracks driven by FxAnimPlayer);
--- the trails and orb halos ride the orb parts (full tier only; reduced motion = static orbs, no trails). Every other beat keeps
--- its trigger and layer shape, recoloured red / blue. Palette: #FF8A92 hot red, #FF3B4A red, #2F7DFF blue, #0A1F7A navy
--- (dark smoke / glow tails only, never a body colour). Mythic: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
--- Staging: the crit is ability[1] "crit" (on the struck enemy), the lane sweep ability[2] "sweep" (needs a cf looking down the
--- lane), singularity start / loop / end are ability[3..5]; see emitter_build.md for what the wiring must send.
+-- M04 Twin Void (Mythic, World 4), schema 2, identity build (docs/DICE_IDENTITY_VFX.md M04, docs/DICE_IDENTITY_VFX_BUILD_MYTHIC.md).
+-- Look only: the server owns every number. Blue pulls, red repels, violet is what happens when they meet. No figure.
+-- IDLE "paired orbs on an infinity path": a blue and a red orb (Fx_Orb meshes on the baked clip M04_idle, ClipData/M04) chase each other
+-- along a figure-8 around the die, a faint InfinityLoop plate under their path, blue inflow streaks pulled in and red outflow sparks
+-- pushed out, a pale hex shell (KA_HexDome, the "nothing reaches me" barrier) and a 9 stud blue-violet ground light pool. Roles CORE /
+-- SPARKS / GLOW (3) + 2 orb meshes = 5 layers. Live: path 1 + inflow 10 + outflow 8 + shell 1 + pool 1 = 21 (Mythic cap 28); the orbs
+-- are clip meshes. Low keeps the two orbs. Flare every 8 s (the Mythic minimum): the orbs cross, a violet spark star (M04_DiamondBurst2).
+-- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md), blue / red / violet recolour: Tech Sphere (hex shell, orbit), Gravity (needles:
+-- gather), Pull burst (inflow, collapse).
+-- REAL moveset (src/shared/Movesets/Mythic.luau M04): gather (blue, odd shots: vacuum), red (even shots: detonation), purple (red within
+-- 2 s of blue: collision), focus (passive: no beat), rift (Evo 1, every 12th: a dark tear), capstone collapse (Tap).
+-- Beat table (ability index = order below): [1] gather 600 ms (at the target), [2] red 500 ms (at the target), [3] purple_cross 500 ms
+-- (down the lane: the orbs collide), [4] purple_burst 700 ms (at the target: violet burst), [5] rift loop 2000 ms (at the target, held 4 s),
+-- [6] collapse_fuse 700 ms (ULTIMATE a, on the die), [7] collapse_beam 900 ms (ULTIMATE b, down the lane), [8] collapse_crush 800 ms
+-- (ULTIMATE c, at the lane centre: inward lines, the scar).
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local G = require(script.Parent.Parent.W1GrandBuild)
+local M = require(script.Parent.Parent.MythicBuild)
+local em = B.em
+
 local M04 = {}
 
-local HOT, RED, BLU, NAVY = "#FF8A92", "#FF3B4A", "#2F7DFF", "#0A1F7A"
-local ICE = "#8CC4FF"
-local LIGHTC = "#9B4DFF" -- the point light blends the two orbs
-local RAMP = { HOT, RED, BLU } -- stars, motes, streaks
-local GLOWC = { HOT, BLU, BLU } -- glows: bright soft start, violet tail
-local DEEP = { RED, BLU, NAVY } -- crit / boss glow: ends indigo
-local SMOKE = { BLU, NAVY, NAVY } -- dark under the additive layers (bright-ground read)
-local RIM = { HOT, BLU, BLU } -- rings keep one bright SOFT stop
-local FLASHC = { HOT, RED }
+local BLU, RED, VIO, ICE, PINK, NAVY, PALEV =
+	"#2F6BFF", "#E02D3C", "#8A4DFF", "#A9C8FF", "#FF8A92", "#0A1F7A", "#D8C2FF"
+local BLUES = { ICE, BLU, NAVY }
+local REDS = { PINK, RED, "#7A1020" }
+local VIOS = { PALEV, VIO, "#3A1A80" }
+local WHITEV = { "#FFFFFF", PALEV, VIO }
+local SHELL = { ICE, BLU, VIO }
+
+-- Orbiting orb: a neon Fx_Orb on a clip track (motion baked in ClipData/M04); `halo` = glow size around it (FxAnimPlayer).
+local function orb(id: string, color: string)
+	return {
+		id = id,
+		role = "CORE",
+		kind = "mesh",
+		tier = "low",
+		start_ms = 0,
+		dur_ms = 2000,
+		curves = { size = "snap", alpha = "snap" },
+		colors = { color },
+		size_studs = { 1.7, 1.7, 1.7 },
+		count = 0,
+		mesh = "Fx_Orb",
+		clip_track = id,
+		halo = 4.2,
+	}
+end
+
+local function hit(sfx: string, k: number, chips: number)
+	return H.hit("m04", sfx, k, chips, {
+		flash = "SoftGlow",
+		chip = "HardGlow",
+		chipNeon = true,
+		hot = WHITEV,
+		ramp = VIOS,
+		third = function(s, kk)
+			return em(
+				"m04_hit_star" .. s,
+				"CORE",
+				"M04_DiamondBurst2",
+				"low",
+				0,
+				300,
+				3.2 * kk,
+				VIOS,
+				"outCubic",
+				"decay",
+				{
+					count = 1,
+					lifetime = 0.3,
+					size_start = 1.2 * kk,
+					rot_speed = { 40, 90 },
+					neon = true,
+				}
+			)
+		end,
+	})
+end
+
+-- A camera-facing orb pop of one colour.
+local function orbPop(id: string, at: number, life: number, size: number, colors: { string }, o: { [string]: any }?)
+	local l: { [string]: any } = { count = 1, lifetime = life / 1000, size_start = size * 0.4, neon = true }
+	for k, v in o or {} do
+		l[k] = v
+	end
+	return em(id, "CORE", "L10_Orb3", "full", at, life, size, colors, "outCubic", "decay", l)
+end
 
 M04.schema = 2
 M04.id = "M04"
 M04.name = "Twin Void"
-M04.palette = { hot = HOT, mid = BLU, cool = NAVY }
-
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- Non-emitter layer (light, screen): size = size_studs, anchor optional.
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
-local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
-
-local function light(id: string, tier: string, at: number, dur: number, range: number, peak: number, alphaC: string)
-	return plain(
-		id,
-		"LIGHT",
-		"light",
-		tier,
-		at,
-		dur,
-		{ range, peak, 1 },
-		{ LIGHTC },
-		"easeInOut",
-		alphaC,
-		{ anchor = "die" }
-	)
-end
-
--- Orbiting orb: a neon Fx_Orb on a clip track (motion baked in ClipData\M04); `halo` = glow size around it (FxAnimPlayer).
-local function orb(id: string, color: string)
-	return plain(id, "CORE", "mesh", "low", 0, 2000, { 1.7, 1.7, 1.7 }, { color }, "snap", "snap", {
-		mesh = "Fx_Orb",
-		clip_track = id,
-		halo = 4.2,
-	})
-end
-
--- Thin light trail that follows an orb part (kind trail + clip_track: FxAnimPlayer attaches it; Full tier, never on reduced).
-local function orbTrail(id: string, track: string, colors: { string })
-	return plain(id, "TRAIL", "trail", "full", 0, 2000, { 0.4, 0.4, 0.4 }, colors, "snap", "snap", {
-		lifetime = 1.3,
-		clip_track = track,
-	})
-end
-
--- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.3.
-local function flash(id: string, at: number, dur: number, s: number)
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, FLASHC, "easeOut", "decay", {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.35, 0.5, 1),
-	})
-end
-
--- The star: Star4 with an unequal spin so it never reads as an equal-armed plus. Rises, holds, fades.
-local function star(id: string, role: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, 0.5 * s }, { 0.4, s }, { 1, 0.75 * s } },
-		rot = { 8, 38 },
-		rot_speed = { -40, -15 },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, role, "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
-end
-
-local function glow(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
-		alpha_keys = SOFT(0.45, 0.6, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
-end
-
--- Flat ring lying on the ground plane (flat Disc-style emitter, lifted so it does not sink into the floor plate).
-local function ring(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s0: number,
-	s1: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		orient = FLAT.orient,
-		speed = FLAT.speed,
-		spread = FLAT.spread,
-		size_keys = { { 0, s0 }, { 1, s1 } },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-		att_offset = { 0, 0.6, 0 },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "RING", "RingThin", tier, at, dur, s1, colors, "outCubic", "linearOut", t)
-end
-
--- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Normal keeps the drawn six (flash, star, ghost, glow, motes, smoke, no ring);
--- heavy / boss swap the motes for a flat violet ring (the note drops the motes there) and drop the light + nudge (cap).
-local function hit(sfx: string, durMs: number, k: number, withRing: boolean)
-	local ghostMs = math.floor(300 + 50 * (k - 1) + 0.5)
-	local gs = if k > 1.5 then 4.4 elseif k > 1 then 3.2 else 2.6
-	local gl = if k > 1.5 then 6.8 elseif k > 1 then 6.2 else 4.5
-	local layers = {
-		flash("hit_flash" .. sfx, 0, 90, 2.6 * k),
-		star("hit_star" .. sfx, "CORE", "low", 0, 100, (if k > 1.5 then 2.8 elseif k > 1 then 1.9 else 1.6)),
-		star("hit_ghost" .. sfx, "CORE", "full", 0, ghostMs, gs, {
-			size_keys = { { 0, 0.5 * gs }, { 0.35, gs }, { 1, 1.05 * gs } },
-			rot = { 14, 44 },
-			rot_speed = { 15, 40 },
-			alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-		}),
-		glow("hit_glow" .. sfx, "low", 40, ghostMs, gl, if k > 1.5 then DEEP else GLOWC),
-	}
-	if withRing then
-		table.insert(
-			layers,
-			ring("hit_ring" .. sfx, "full", 0, math.floor(250 + 100 * (k - 1) + 0.5), 1.0, 2.5 * k, RIM, {
-				count = 1,
-			})
-		)
-	else
-		table.insert(
-			layers,
-			em("hit_motes" .. sfx, "SPARKS", "HardGlow", "full", 0, 300, 0.55, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.45,
-				speed_range = { 8, 16 },
-				spread = 180,
-				drag = 5,
-				squash = 0,
-				size_keys = { { 0, 0.12 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
-			})
-		)
-	end
-	table.insert(
-		layers,
-		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 300, 1.2 * k, SMOKE, "outCubic", "linearOut", {
-			count = 1,
-			lifetime = 0.45,
-			speed_range = { 0.3, 1.2 },
-			spread = 180,
-			rot = { 0, 360 },
-			size_keys = { { 0, 0.6 * k }, { 0.5, 1.2 * k }, { 1, 1.0 } },
-			alpha_keys = { { 0, 0.8 }, { 0.6, 0.85 }, { 1, 1 } },
-			neon = false,
-		})
-	)
-	return { dur_ms = durMs, layers = layers }
-end
-
--- Singularity aura: a violet halo over the die + a pink crown star, one phase per beat (ids carry the phase).
-local function sing(phase: string)
-	local at = { 0, 0.9, 0 }
-	if phase == "start" then
-		return {
-			name = "sing_start",
-			dur_ms = 400,
-			layers = {
-				glow(
-					"sing_aura",
-					"low",
-					0,
-					400,
-					3.0,
-					{ BLU, BLU, NAVY },
-					{ att_offset = at, alpha_keys = SOFT(0.65, 0.55, 1) }
-				),
-				star("sing_crown", "CORE", "low", 0, 400, 1.4, { att_offset = { 0, 1.2, 0 } }),
-				tx("sing_5x_start", 0, 400, "10x", HOT, "die", 0.8),
-				ring("sing_rim", "full", 0, 400, 1.6, 4.4, RIM, { att_offset = at }),
-			},
-		}
-	elseif phase == "loop" then
-		return {
-			name = "sing_loop",
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				em(
-					"sing_aura_loop",
-					"GLOW",
-					"SoftGlow",
-					"low",
-					0,
-					2000,
-					3.6,
-					{ BLU, BLU, NAVY },
-					"easeInOut",
-					"pulse",
-					{
-						count = 1, -- one aura for the whole 2 s loop
-						lifetime = 2,
-						size_start = 2.6,
-						att_offset = at,
-						alpha_keys = SOFT(0.7, 0.55, 0.7),
-					}
-				),
-				em("sing_crown_loop", "CORE", "Star4", "low", 0, 2000, 1.4, RAMP, "easeInOut", "pulse", {
-					count = 1,
-					lifetime = 2,
-					size_start = 1.0,
-					rot = { 8, 38 },
-					rot_speed = { 0, 0 },
-					att_offset = { 0, 1.2, 0 },
-					alpha_keys = SOFT(0.4, 0.25, 0.4),
-				}),
-			},
-		}
-	end
-	return {
-		name = "sing_end",
-		dur_ms = 300,
-		layers = {
-			glow("sing_aura_end", "low", 0, 300, 3.6, { BLU, BLU, NAVY }, {
-				att_offset = at,
-				size_keys = { { 0, 3.6 }, { 1, 1.0 } },
-				alpha_keys = SOFT(0.55, 0.7, 1),
-			}),
-			star("sing_crown_end", "CORE", "low", 0, 300, 1.4, {
-				att_offset = { 0, 1.2, 0 },
-				size_keys = { { 0, 1.4 }, { 1, 0.4 } },
-			}),
-		},
-	}
-end
-
+M04.palette = { hot = PALEV, mid = VIO, cool = NAVY }
+M04.moveBeats = {
+	gather = { 1 },
+	red = { 2 },
+	purple = { 3, 4 },
+	rift = { 5 },
+	collapse = { 6, 7, 8 },
+}
 M04.beats = {
-	-- Idle (2000 loop): red + blue orb orbit the die (clip M04_idle, 3 s turn), trails + halos on Full, a faint blue ground glow,
-	-- a violet light. Low keeps the two orbs only; reduced motion freezes them (FxAnimPlayer paused, no trails).
 	idle = {
 		dur_ms = 2000,
 		loop = true,
 		clip = "M04_idle",
+		flare = {
+			every = 8,
+			beat = {
+				em("idle_flare_star", "CORE", "M04_DiamondBurst2", "low", 0, 500, 6, VIOS, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.5,
+					size_start = 1.5,
+					att_offset = { 0, 0.4, 0 },
+					rot_speed = { 50, 90 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.4 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
 		layers = {
 			orb("orb_red", RED),
 			orb("orb_blue", BLU),
-			orbTrail("trail_red", "orb_red", { HOT, RED }),
-			orbTrail("trail_blue", "orb_blue", { ICE, BLU }),
-			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 9, { BLU, BLU, NAVY }, "linearOut", "snap", {
-				count = 1,
-				lifetime = 2,
-				size_start = 9,
-				flat = true,
-				orient = FLAT.orient,
-				speed = FLAT.speed,
-				spread = FLAT.spread,
-				att_offset = { 0, -3.7, 0 }, -- the floor under the die (cf = die top)
-				alpha_keys = SOFT(0.7, 0.55, 0.7),
-			}),
-			light("idle_light", "full", 0, 2000, 5.0, 0.45, "pulse"),
-		},
-	},
-	-- Fire (180): small stars gather into the die top (0-150), the flare peaks at 60, the bolt leaves.
-	fire = {
-		dur_ms = 180,
-		layers = {
-			em("fire_gather", "SPARKS", "Star4", "low", 0, 150, 0.8, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.15,
-				speed_range = { 4, 8 },
-				shape = "Disc",
+			M.steady(
+				"idle_path",
+				"CORE",
+				"InfinityLoop",
+				"full",
+				9.5,
+				{ PALEV, VIO, VIO },
+				{ 0, 0.4, 0 },
+				0.7,
+				true,
+				0
+			),
+			M.stream("idle_inflow", "SPARKS", "Streak", "full", 1.6, BLUES, 8, 1.2, 3, {
+				spread = 180,
+				shape = "Sphere",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
-				rot = { 8, 52 },
-				rot_speed = { -120, 120 },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
-			}),
-			glow(
-				"fire_glow",
-				"low",
-				0,
-				150,
-				2.8,
-				GLOWC,
-				{ att_offset = { 0, 1, 0 }, size_start = 1.0, lifetime = 0.15, count = 1 }
-			),
-			flash("fire_flare", 60, 120, 2.4),
-			star("fire_star", "CORE", "full", 60, 120, 2.2, { att_offset = { 0, 1, 0 } }),
-			light("fire_light", "full", 0, 180, 6.0, 1.2, "easeOut"),
-		},
-	},
-	-- Flight (300): steady star head + halo on the orb (locked), streak left in the world (unlocked, Back only), shed motes.
-	flight = {
-		dur_ms = 300,
-		layers = {
-			em("flight_star", "CORE", "Star4", "low", 0, 300, 5.5, { HOT, HOT, RED }, "snap", "linearOut", {
-				count = 1,
-				rate = 24,
-				lifetime = 0.15,
-				size_start = 7,
-				locked_to_part = true,
-				rot = { 0, 0 },
-				rot_speed = { 0, 0 },
-				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
-			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 3.4, GLOWC, "snap", "linearOut", {
-				count = 1,
-				rate = 12,
-				lifetime = 0.25,
-				size_start = 3.6,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.15, 0.3, 1),
-			}),
-			em("flight_streak", "SPARKS", "StreakRev", "low", 0, 300, 3.4, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 60,
-				lifetime = 0.4, -- live ~24
-				speed_range = { 0, 0.3 }, -- overlap into one band
-				spread = 0,
-				squash = 0.5,
-				size_keys = { { 0, 8 }, { 1, 0.8 } }, -- live-tuned: no forward needle, continuous band
 				orient = "VelocityParallel",
-				aim = true,
-				att_offset = { 0, 0, 4.0 },
-				emit_dir = "Front",
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				att_offset = { 0, 0.4, 0 },
 			}),
-			em("flight_streak_head", "SPARKS", "SoftGlow", "full", 0, 300, 1.2, GLOWC, "linearOut", "linearOut", {
-				count = 1,
-				rate = 60,
-				lifetime = 0.15,
-				speed_range = { 0, 0.3 },
-				spread = 0,
-				att_offset = { 0, 0, 0.8 },
-				emit_dir = "Front",
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
+			M.stream("idle_outflow", "SPARKS", "Ember", "full", 0.5, REDS, 6, 1.2, 2.6, {
+				spread = 180,
+				shape = "Sphere",
+				shape_style = "Surface",
+				shape_in_out = "Outward",
+				att_offset = { 0, 0.4, 0 },
 			}),
-			em("flight_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 4,
-				lifetime = 0.5,
-				speed_range = { 0.5, 2 },
-				spread = 25,
-				emit_dir = "Back",
-				squash = 0,
-				size_keys = { { 0, 0.8 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
-			}),
-			light("flight_light", "full", 0, 300, 6.0, 0.5, "easeInOut"),
+			M.steady("idle_shell", "GLOW", "KA_HexDome", "full", 7, SHELL, { 0, 0.4, 0 }, 0.82, false, 4),
+			M.pool("idle_pool", 9, { BLU, VIO, NAVY }),
 		},
 	},
+	fire = M.fire("m04", WHITEV, "HardGlow", { 0, 1.2, 0 }),
+	flight = M.flight("m04", "CometHead", "StreakRev", "HardGlow", { BLU, VIO, PALEV }, { PALEV, VIO, BLU }),
 	hit = {
-		normal = hit("", 350, 1, false),
-		heavy = hit("_heavy", 400, 1.35, true),
-		boss = hit("_boss", 560, 1.7, true),
+		normal = hit("", 1, 8),
+		heavy = hit("_heavy", 1.25, 10),
+		boss = hit("_boss", 1.7, 12),
 	},
 	ability = {
-		-- [1] crit (server Critical): the normal hit plays too; star to 6 studs, violet glow, 10 unequal rays, flash, light + tint.
-		{
-			name = "crit",
-			dur_ms = 450,
+		{ -- [1] gather (RING + SPARKS + CORE, 0.6 s): the blue orb fires and vacuums the lane together: inward streaks over a turning gravity plate (pip 3)
+			name = "gather",
+			dur_ms = 600,
 			layers = {
-				star(
-					"crit_star",
-					"CORE",
-					"low",
-					0,
-					300,
-					6.0,
-					{ size_keys = { { 0, 2.8 }, { 0.35, 6.0 }, { 1, 5.0 } } }
-				),
-				glow("crit_glow", "full", 0, 400, 11.0, DEEP, { size_keys = { { 0, 3.5 }, { 0.4, 10 }, { 1, 11 } } }),
-				em("crit_rays", "SPARKS", "Streak", "low", 20, 280, 1.4, RAMP, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.45,
-					speed_range = { 10, 26 },
-					spread = 180,
-					drag = 5,
-					squash = -0.85,
+				G.flat("ga_plate", "GravitySpoke", "low", 0, 550, 7, BLUES, 1.5, -200, { att_offset = { 0, -1.0, 0 } }),
+				G.pull("ga_pull", "SPARKS", "Streak", "full", 0, 500, 1.4, BLUES, 14, 10, 18, {
 					orient = "VelocityParallel",
-					size_keys = { { 0, 1.4 }, { 0.5, 1.0 }, { 1, 0.2 } },
-					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
+					att_offset = { 0, 0.8, 0 },
 				}),
-				flash("crit_flash", 0, 160, 4.5),
-				-- sheet "123,456" damage label (60-900 ms): text comes from ctx.badgeText, none is sent yet (wiring list); replaces crit_light for the 6-layer cap
-				tx("crit_label", 60, 390, nil, HOT, "enemy", 1.2),
-				plain("crit_tint", "SCREEN", "screen", "full", 0, 300, { 0.25, 0.1, 0.25 }, { BLU }, "pulse", "pulse"),
+				orbPop("ga_orb", 0, 500, 3.2, BLUES, { att_offset = { 0, 1, 0 } }),
 			},
 		},
-		-- [2] sweep (lane): a star + halo + 8 streaks leave the struck enemy at 25 studs/s down the lane (emit_dir Front of a
-		-- cf that looks away from the die); the streaks fan from 8 to 24 studs/s so they trail the head.
-		{
-			name = "sweep",
-			dur_ms = 1600,
-			layers = {
-				em("sweep_star", "CORE", "M01_CometStar2", "low", 750, 800, 2.4, RAMP, "linearOut", "linearOut", {
-					count = 1,
-					lifetime = 0.9,
-					speed = 25,
-					spread = 0,
-					emit_dir = "Front",
-					size_keys = { { 0, 3.4 }, { 1, 2.8 } },
-					squash = 0,
-					orient = "VelocityParallel",
-					alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
-				}),
-				em(
-					"sweep_trail",
-					"TRAIL",
-					"M01_CometStar2",
-					"low",
-					750,
-					800,
-					2.7,
-					{ RED, BLU, BLU },
-					"linearOut",
-					"linearOut",
-					{
-						count = 3,
-						lifetime = 1.0,
-						speed_range = { 8, 24 },
-						spread = 2,
-						emit_dir = "Front",
-						squash = 0,
-						orient = "VelocityParallel",
-						alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
-					}
-				),
-				em("sweep_glow", "GLOW", "SoftGlow", "full", 750, 800, 3.0, GLOWC, "linearOut", "linearOut", {
-					count = 1,
-					lifetime = 0.9,
-					speed = 25,
-					spread = 0,
-					emit_dir = "Front",
-					alpha_keys = SOFT(0.45, 0.65, 1),
-				}),
-			},
-		},
-		sing("start"),
-		sing("loop"),
-		sing("end"),
-		-- [6] sing_pulse (300, once per shot while the singularity is active, on the firing die): the "5x" badge plate never
-		-- renders (R15), so a crown star pops above the die with a violet ring. Cosmetic; the 5x damage is the server's.
-		{
-			name = "sing_pulse",
+		{ -- [2] red (CORE + SPARKS + FLASH, 0.5 s): the red orb fires, a red detonation with outward shards on the target
+			name = "red",
 			dur_ms = 500,
 			layers = {
-				tx("sing_5x", 0, 500, "10x", HOT, "die", 0.8), -- the lone Astral's x10 (Config.Dice singularity.damage)
-				star("sing_pulse_star", "CORE", "low", 0, 300, 1.8, { att_offset = { 0, 1.4, 0 } }),
-				ring("sing_pulse_ring", "full", 0, 300, 2.0, 4.8, RIM, { att_offset = { 0, 0.9, 0 } }),
-				flash("sing_pulse_flash", 0, 120, 2.4),
+				em("rd_star", "CORE", "M04_DiamondBurst2", "low", 0, 400, 5, REDS, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.4,
+					size_start = 1.4,
+					rot_speed = { 30, 80 },
+					att_offset = { 0, 1.2, 0 },
+					neon = true,
+				}),
+				G.burst(
+					"rd_shards",
+					"CrystalShard",
+					"full",
+					0,
+					450,
+					12,
+					12,
+					24,
+					REDS,
+					{ drag = 4, att_offset = { 0, 1.2, 0 } }
+				),
+				G.pop("rd_flash", "FLASH", "SoftGlow", "low", 0, 220, 4, REDS, 1, { att_offset = { 0, 1.2, 0 } }),
+			},
+		},
+		{ -- [3] purple a (CORE + SPARKS, 0.5 s): the blue and red orbs collide in front of the die and merge into a violet orb
+			name = "purple_cross",
+			dur_ms = 500,
+			layers = {
+				orbPop("pc_blue", 0, 400, 2.6, BLUES, { emit_dir = "Right", speed = 14, att_offset = { -3, 1, -3 } }),
+				orbPop("pc_red", 0, 400, 2.6, REDS, { emit_dir = "Left", speed = 14, att_offset = { 3, 1, -3 } }),
+				orbPop("pc_violet", 280, 250, 4, VIOS, { att_offset = { 0, 1, -3 } }),
+				G.burst("pc_sparks", "HardGlow", "full", 250, 250, 10, 6, 14, VIOS, { att_offset = { 0, 1, -3 } }),
+			},
+		},
+		{ -- [4] purple b (CORE + RING + SPARKS + FLASH, 0.7 s): the violet orb bursts on the target: a ring-less shock, a big star
+			name = "purple_burst",
+			dur_ms = 700,
+			layers = {
+				em("pb_star", "CORE", "M04_DiamondBurst2", "low", 0, 600, 10, WHITEV, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.6,
+					size_start = 2,
+					rot_speed = { 40, 90 },
+					att_offset = { 0, 1.4, 0 },
+					neon = true,
+				}),
+				G.flat("pb_shock", "Shockwave", "low", 0, 500, 14, VIOS, 2, 0, { att_offset = { 0, -1.0, 0 } }),
+				G.burst(
+					"pb_shards",
+					"CrystalShard",
+					"full",
+					0,
+					550,
+					14,
+					14,
+					28,
+					VIOS,
+					{ drag = 4, att_offset = { 0, 1.4, 0 } }
+				),
+				G.pop("pb_flash", "FLASH", "SoftGlow", "low", 0, 250, 6, WHITEV, 1.5, { att_offset = { 0, 1.4, 0 } }),
+			},
+		},
+		{ -- [5] rift (CORE + SPARKS + GLOW, 2 s per cycle, held 4 s): a dark tear opens on the strongest enemy, a black split with a violet edge (Evo 1)
+			name = "rift",
+			dur_ms = 2000,
+			loop = true,
+			layers = {
+				M.steady(
+					"rf_tear",
+					"CORE",
+					"CK_CrackLine",
+					"low",
+					4.6,
+					{ "#0A0414", "#0A0414", "#0A0414" },
+					{ 0, 1.4, 0 },
+					0.12,
+					false,
+					0,
+					{ neon = false }
+				),
+				M.steady("rf_edge", "GLOW", "CK_CrackLine", "full", 5.6, VIOS, { 0, 1.4, 0 }, 0.55, false, 0),
+				M.stream(
+					"rf_sparks",
+					"SPARKS",
+					"HardGlow",
+					"full",
+					0.5,
+					VIOS,
+					4,
+					1,
+					2,
+					{ spread = 60, att_offset = { 0, 1.4, 0 } }
+				),
+			},
+		},
+		{ -- [6] collapse a (SPARKS + CORE + RING + GLOW, 0.7 s): ULTIMATE, both orbs spiral together above the die and fuse into one violet orb
+			name = "collapse_fuse",
+			dur_ms = 700,
+			layers = {
+				G.pull(
+					"cf_pull",
+					"SPARKS",
+					"Streak",
+					"full",
+					0,
+					650,
+					1.6,
+					VIOS,
+					16,
+					8,
+					16,
+					{ orient = "VelocityParallel", att_offset = { 0, 3, 0 } }
+				),
+				orbPop("cf_blue", 0, 600, 3, BLUES, { emit_dir = "Right", speed = 7, att_offset = { -3, 3, 0 } }),
+				orbPop("cf_red", 0, 600, 3, REDS, { emit_dir = "Left", speed = 7, att_offset = { 3, 3, 0 } }),
+				G.flat(
+					"cf_spiral",
+					"Spiral",
+					"low",
+					0,
+					600,
+					6,
+					VIOS,
+					1.5,
+					480,
+					{ att_offset = { 0, 3, 0 }, orient = "FacingCamera", emit_dir = "Front" }
+				),
+				em("cf_glow", "GLOW", "SoftGlow", "low", 300, 400, 8, VIOS, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.4,
+					size_start = 2,
+					att_offset = { 0, 3, 0 },
+					alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+					neon = true,
+				}),
+			},
+		},
+		{ -- [7] collapse b (TRAIL + CORE + SPARKS + FLASH, 0.9 s): ULTIMATE, the full-lane violet beam
+			name = "collapse_beam",
+			dur_ms = 900,
+			layers = {
+				em("cb_beam", "TRAIL", "StreakRev", "low", 0, 800, 12, VIOS, "outCubic", "linearOut", {
+					count = 1,
+					rate = 40,
+					lifetime = 0.35,
+					speed = 0.4,
+					size_start = 6,
+					squash = -0.4,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					att_offset = { 0, 0.8, 6 },
+					neon = true,
+				}),
+				orbPop("cb_orb", 0, 800, 6, WHITEV, { att_offset = { 0, 1, -1.5 } }),
+				G.burst(
+					"cb_sparks",
+					"HardGlow",
+					"full",
+					0,
+					700,
+					12,
+					14,
+					34,
+					VIOS,
+					{ emit_dir = "Front", spread = 25, att_offset = { 0, 0.8, -1 } }
+				),
+				G.pop("cb_flash", "FLASH", "Star12", "low", 0, 250, 9, WHITEV, 2, { att_offset = { 0, 1, -1.5 } }),
+			},
+		},
+		{ -- [8] collapse c (RING + SPARKS + DECAL + CORE, 0.8 s): ULTIMATE, the stack crushes to a point (inward lines), a purple scar stays on the ground
+			name = "collapse_crush",
+			dur_ms = 800,
+			layers = {
+				G.flat("cc_spokes", "GravitySpoke", "low", 0, 700, 14, VIOS, 3, 300, {}),
+				G.pull(
+					"cc_lines",
+					"SPARKS",
+					"Streak",
+					"full",
+					0,
+					650,
+					1.8,
+					VIOS,
+					24,
+					14,
+					26,
+					{ orient = "VelocityParallel", att_offset = { 0, 0.6, 0 } }
+				),
+				B.decal("cc_scar", "KA_CrackNet", "low", 2000, 8, 8, VIO),
+				em("cc_star", "CORE", "M04_DiamondBurst2", "full", 450, 350, 7, WHITEV, "outCubic", "decay", {
+					count = 1,
+					lifetime = 0.35,
+					size_start = 2,
+					att_offset = { 0, 0.8, 0 },
+					neon = true,
+				}),
 			},
 		},
 	},
-	-- Merge (1400): four corner stars gather in (0-500), flash at 500, ground ring then the echo ring, fading motes, tint.
+	-- Merge sting: the orbs swap sides and flash violet.
 	merge = {
-		dur_ms = 1400,
+		dur_ms = 550,
 		layers = {
-			em("md_stars_in", "SPARKS", "Star4", "low", 0, 500, 1.0, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.5,
-				speed_range = { 4, 5 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1.4, 0 },
-				rot = { 8, 52 },
-				rot_speed = { -90, 90 },
-				size_keys = { { 0, 1.0 }, { 1, 0.5 } },
-				alpha_keys = { { 0, 0.4 }, { 0.6, 0.5 }, { 1, 1 } },
-			}),
-			flash("md_flash", 500, 120, 5.0),
-			ring("mb_ground_ring", "full", 0, 500, 0.8, 5.5, RIM, { lifetime = 0.5 }),
-			ring("md_echo_ring", "low", 620, 780, 1.0, 4.0, { RED, BLU, NAVY }, { lifetime = 0.78 }),
-			em("md_fade_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 4,
-				lifetime = 1.5,
-				speed_range = { 0.5, 1.5 },
-				spread = 40,
-				emit_dir = "Top",
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0.12 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			}),
-			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.05, 0.25 }, { BLU }, "pulse", "pulse"),
+			orbPop("mg_blue", 0, 450, 2.6, BLUES, { emit_dir = "Right", speed = 9, att_offset = { -3, 1, 0 } }),
+			orbPop("mg_red", 0, 450, 2.6, REDS, { emit_dir = "Left", speed = 9, att_offset = { 3, 1, 0 } }),
+			G.pop(
+				"mg_flash",
+				"FLASH",
+				"M04_DiamondBurst2",
+				"low",
+				250,
+				300,
+				6,
+				VIOS,
+				1.5,
+				{ att_offset = { 0, 1, 0 } }
+			),
 		},
 	},
-	-- Summon (500): the star pops in (0-350), a light column rises, motes, sparkle, flat base ring, glow.
+	-- Summon sting: the two orbs spiral out of the die.
 	summon = {
 		dur_ms = 500,
 		layers = {
-			star("star_pop", "CORE", "low", 0, 350, 3.0, {
-				att_offset = { 0, 1.4, 0 },
-				size_keys = { { 0, 0.8 }, { 0.4, 3.0 }, { 1, 2.4 } },
-			}),
-			em("motes", "SPARKS", "HardGlow", "full", 0, 400, 0.5, RAMP, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
-				speed_range = { 3, 8 },
-				spread = 180,
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-			}),
-			em("pillar", "CORE", "Streak", "full", 0, 400, 4.0, RAMP, "outCubic", "linearOut", {
-				count = 2,
-				lifetime = 0.6,
-				speed_range = { 3, 7 },
-				spread = 10,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				emit_dir = "Top",
-				att_offset = { 0, 0.8, 0 },
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-			}),
-			em("sparkle", "SPARKS", "Sparkle4", "full", 200, 300, 0.6, RAMP, "linearOut", "linearOut", {
-				count = 5,
-				lifetime = 0.5,
-				speed_range = { 3, 8 },
-				spread = 180,
-				att_offset = { 0, 1.2, 0 },
-				rot = { 8, 52 },
-				rot_speed = { -90, 90 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			}),
-			ring("summon_base_ring", "low", 0, 400, 0.8, 4.0, RIM, { lifetime = 0.4 }),
-			glow("sum_glow", "full", 0, 350, 3.2, GLOWC, { att_offset = { 0, 1.1, 0 } }),
+			orbPop("sm_blue", 0, 450, 2.4, BLUES, { emit_dir = "Left", speed = 8, att_offset = { 0, 1, 0 } }),
+			orbPop("sm_red", 0, 450, 2.4, REDS, { emit_dir = "Right", speed = 8, att_offset = { 0, 1, 0 } }),
+			G.flat("sm_spiral", "Spiral", "low", 0, 450, 6, VIOS, 1.5, 360, { att_offset = { 0, -1.0, 0 } }),
 		},
 	},
 }
+
+M.fit(M04)
 
 return M04

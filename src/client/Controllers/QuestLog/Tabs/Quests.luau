@@ -1,5 +1,5 @@
--- Quest Log, QUESTS tab: a row of category tabs (All / Daily / Infinite / Story / Event) over a ScrollingFrame of quest cards with a
--- code-drawn scrollbar. Tab -> data: All = every open quest, Daily = Daily, Story = Story, Event = Weekly, Infinite = none yet.
+-- Quest Log, QUESTS tab: a row of category tabs (All / Daily / Weekly / Dice / Event) over a ScrollingFrame of quest cards with a
+-- code-drawn scrollbar. Tab -> data: All = every open quest, the others show their own Section (Dice = one card per die).
 -- Quests.new(grid, tabHost) -> :SetRows(rows, all?) :SetResetText(daily, weekly) :SetSelected(id) :OnSelect(cb(id, row))
 -- :OnSection(cb(tabId)) :OnClaim(cb(id)) :ShowsRow(row) :GetSection() :SetScroll(n) :SetVisible(b) :Destroy().
 -- Visual only; `rows` come from QuestLogic.questRows (already filtered by the search, claimed ones dropped); `all` (unsearched)
@@ -23,7 +23,8 @@ local CLAIM_W, CLAIM_H, TIMER_W = 88, 30, 96
 local GREEN_RIM = Color3.fromRGB(62, 200, 70)
 local GREEN_FILL = Color3.fromRGB(25, 38, 28)
 local CAT_COL = {
-	Story = Color3.fromRGB(190, 135, 255),
+	Dice = Color3.fromRGB(190, 135, 255),
+	Event = Color3.fromRGB(255, 120, 160),
 	Daily = Color3.fromRGB(90, 200, 255),
 	Weekly = Color3.fromRGB(255, 170, 60),
 }
@@ -31,9 +32,9 @@ local CAT_COL = {
 local TABS = {
 	{ Id = "All", Title = "All" },
 	{ Id = "Daily", Title = "Daily", Sections = { Daily = true } },
-	{ Id = "Infinite", Title = "Infinite", Sections = {}, Empty = "Infinite quests are coming soon" },
-	{ Id = "Story", Title = "Story", Sections = { Story = true } },
-	{ Id = "Event", Title = "Event", Sections = { Weekly = true }, Empty = "No event quests right now" },
+	{ Id = "Weekly", Title = "Weekly", Sections = { Weekly = true } },
+	{ Id = "Dice", Title = "Dice", Sections = { Dice = true }, Empty = "No dice quests match" },
+	{ Id = "Event", Title = "Event", Sections = { Event = true }, Empty = "No event right now" },
 }
 
 local function tabShows(tab, row): boolean
@@ -232,7 +233,7 @@ function Quests.new(parent, tabHost)
 		}, {
 			Radius = 12,
 			Rim = 3,
-			Fill = if ready then GREEN_FILL else nil,
+			Fill = if ready then GREEN_FILL elseif row.Unowned then Color3.fromRGB(26, 26, 29) else nil,
 			RimColor = if ready then GREEN_RIM else Color3.fromRGB(72, 72, 80),
 			SelColor = if ready then Color3.fromRGB(120, 255, 120) else nil,
 		})
@@ -256,7 +257,7 @@ function Quests.new(parent, tabHost)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(cw - 56, ROW_H / 2),
 			Size = UDim2.fromOffset(92, 92),
-			ImageTransparency = 0.88,
+			ImageTransparency = if row.Unowned then 0.97 elseif row.Section == "Dice" then 0.6 else 0.88,
 			ZIndex = z,
 		})
 
@@ -270,8 +271,8 @@ function Quests.new(parent, tabHost)
 		if row.Gold > 0 then
 			rewardsW += rewardPill(btn, HudSprites.Coin, QuestLogic.short(row.Gold), right, 20, z + 1) + 6
 		end
-		local hasTimer = row.Section ~= "Story"
-		local kindText = row.Section .. " Quest"
+		local hasTimer = row.Section == "Daily" or row.Section == "Weekly"
+		local kindText = if row.Chest then row.Section .. " Chest" else row.Section .. " Quest"
 		local avail = colW - rewardsW - 6
 		if hasTimer and Kit.measure(kindText, 13) + 6 + TIMER_W > avail then
 			kindText = row.Section -- phones / long amounts: drop the word "Quest"
@@ -314,6 +315,7 @@ function Quests.new(parent, tabHost)
 			Name = "Name",
 			Text = row.Name,
 			TextSize = 22,
+			TextColor3 = if row.Unowned then Kit.Soft else Color3.new(1, 1, 1),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.fromOffset(textL, 54),
@@ -323,7 +325,7 @@ function Quests.new(parent, tabHost)
 		Kit.fit(name, colW, 22, 12)
 		local sub = Kit.text(btn, {
 			Name = "Desc",
-			Text = if ready then "Rewards ready to claim!" else Kit.goldNums(row.Desc),
+			Text = if ready then (if row.Section == "Dice" then "Quest rewards ready to claim!" else "Rewards ready to claim!") else Kit.goldNums(row.Desc),
 			RichText = not ready,
 			TextSize = 14,
 			TextColor3 = if ready then Kit.Green else Kit.Soft,
@@ -444,6 +446,7 @@ function Quests.new(parent, tabHost)
 					row.Desc,
 					row.Icon,
 					row.Section,
+					tostring(row.Unowned),
 					row.Goal,
 					row.Gold,
 					row.Gems or 0,

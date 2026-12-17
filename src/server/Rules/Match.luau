@@ -5,8 +5,6 @@
 -- Outbox: state.out = { S, H, R, F, A, dirty }. Match.TakeOut drains it for the
 -- Enemies push; `dirty` flags that the State snapshot changed.
 --
--- Power Up: state.tiers[typeId] = 1..Balance.PowerUp.Max for each type of the deck; it lives only in the match.
---
 -- Time: Step simulates at most Balance.MaxStep seconds per call, so state.lastNow is
 -- a virtual clock that trails `now` after a hitch (never jumps).
 local Balance = require(script.Parent.Parent.Config.Balance)
@@ -46,14 +44,6 @@ local function newOut()
 	return { S = {}, H = {}, R = {}, F = {}, A = {}, Hidx = {}, dirty = false }
 end
 
-local function tiersFor(deck: { string })
-	local tiers = {}
-	for _, id in deck do
-		tiers[id] = 1
-	end
-	return tiers
-end
-
 local function newSeat(
 	deck: { string },
 	critBonus: number?,
@@ -65,10 +55,16 @@ local function newSeat(
 		critBonus = critBonus or 0, -- crit damage percent from this player's die levels
 		levels = levels or {}, -- this player's die levels by type id (a missing die plays at level 1)
 		traits = traits or {}, -- this player's dice traits by type id (Trait Reroll): a damage and an attack-speed bonus
-		tiers = tiersFor(deck),
 		mp = Balance.StartMP,
 		kills = 0, -- enemies killed on this seat's lane (state.kills is seat one's, and the lane total in Co-op)
 		summons = 0,
+		-- Quest run record (Rules/Quests.RunCounts): best pip, last-hit kills and boss last hits per die type, boss kills, dice that reached pip 5 / 7
+		peak = {},
+		killsBy = {},
+		bossBy = {},
+		bossKills = 0,
+		pip5 = 0,
+		pip7 = 0,
 		board = Board.New(),
 		nextDieId = 1,
 		mastery = {}, -- die mastery damage fraction by type id (Rules/Mastery.DamageBy); MatchService sets it for Solo / Co-op, a Duel has none
@@ -310,41 +306,6 @@ function Match.TrySummon(state, index: number?): (boolean, string?)
 	return true, nil
 end
 
--- Buys the next Power Up tier of one deck die type for MP. Codes: WrongPhase, NotInDeck, MaxTier, NoMP.
-function Match.TryPowerUp(state, typeId: any, index: number?): (boolean, string?)
-	if state.phase ~= "Playing" then
-		return false, "WrongPhase"
-	end
-	local seat = Match.Seat(state, index)
-	if not seat then
-		return false, "WrongPhase"
-	end
-	local tier = if type(typeId) == "string" then seat.tiers[typeId] else nil
-	if tier == nil then
-		return false, "NotInDeck"
-	end
-	local cost = Formulas.PowerUpCost(tier, math.max(Abilities.PowerUpDiscount(seat), Moveset.Discount(seat))) -- Vault: priced at purchase, on the server
-	if cost == nil then
-		return false, "MaxTier"
-	end
-	local ok, code = Economy.TryChange(seat, "mp", -cost)
-	if not ok then
-		return false, if code == "Insufficient" then "NoMP" else code
-	end
-	seat.tiers[typeId] = tier + 1
-	local discount = math.max(Abilities.PowerUpDiscount(seat), Moveset.Discount(seat))
-	if discount > 0 then -- Vault: the tag beat on each Vault die (Pt = the discount fraction, client look only)
-		for cell, die in seat.board do
-			if die and die.type == "XL11" then
-				eventMarker(state, index, cell, die.type, { Pt = discount })
-			end
-		end
-	end
-	Moveset.Fire(moveEnv, state, "PU", index or 1, nil)
-	state.out.dirty = true
-	return true, nil
-end
-
 -- Tap-to-cast of one die type's ultimate (deck-slot button, Rules/Moveset). Codes: WrongPhase, NotCastable, Cooldown, NotReady, NoTarget, BadPick (`pick` = { enemy | cell, cell2 | row } of a tap + pick move).
 function Match.TryCast(state, typeId: any, index: number?, pick: any?): (boolean, string?)
 	return Moveset.Cast(moveEnv, state, index or 1, typeId, state.lastNow, pick)
@@ -400,15 +361,13 @@ function Match.MovesView(state, index: number?): { any }
 	return Moveset.View(state, index or 1, state.lastNow)
 end
 
--- State snapshot rows {Id, Tier, Cost, Trait?} in deck order; Cost is nil at the maximum tier, Trait is the seat's trait id on that die.
+-- State snapshot rows {Id, Trait?} in deck order (one per distinct deck die): the bottom bar's die tiles; Trait is the seat's trait id on that die.
 function Match.TiersView(state): { any }
 	local rows, seen = {}, {}
-	local discount = math.max(Abilities.PowerUpDiscount(state), Moveset.Discount(state)) -- Vault, and Moveset Passive pu rows
 	for _, id in state.deck do
 		if not seen[id] then
 			seen[id] = true
-			local tier = state.tiers[id]
-			table.insert(rows, { Id = id, Tier = tier, Cost = Formulas.PowerUpCost(tier, discount), Trait = state.traits[id] })
+			table.insert(rows, { Id = id, Trait = state.traits[id] })
 		end
 	end
 	return rows
@@ -417,7 +376,7 @@ end
 -- Aura attack-speed bonus (fraction) per occupied cell, recomputed from the board: every aura die adds its
 -- bonus to each orthogonal neighbour; a die's total is capped at Balance.AuraCap.
 local function auraFrom(state, die): number
-	return Formulas.Aura(die.type, die.pip, state.tiers[die.type] or 1, Match.DieCfg(state, die.type))
+	return Formulas.Aura(die.type, die.pip, Match.DieCfg(state, die.type))
 end
 
 function Match.Auras(state): { [number]: number }
@@ -486,6 +445,13 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	end
 	local now = state.lastNow
 	seat.merges = (seat.merges or 0) + 1
+	local merged = board[to] -- the new die: its type and pip count toward the Dice quests
+	seat.peak[merged.type] = math.max(seat.peak[merged.type] or 0, merged.pip)
+	if merged.pip == 5 then
+		seat.pip5 += 1
+	elseif merged.pip == 7 then
+		seat.pip7 += 1
+	end
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
 	Abilities.Merge(state, index or 1, to, now, mergedType)
 	local twin = Match.Trait(seat, mergedType)
@@ -712,7 +678,7 @@ local function spawnDuelBosses(state, now: number)
 end
 
 local function spawn(state, now: number)
-	local interval = Formulas.SpawnInterval(state.wave)
+	local interval = Formulas.SpawnInterval(state.wave) / CoopWaves.NormalFastCountMul -- the wave sends that many times the mobs
 	local speedMul = Formulas.SpeedMul(state.wave)
 	if state.mode == "Duel" then
 		speedMul *= duelSpeedMul(state.wave)
@@ -1196,7 +1162,8 @@ function Match.LockHit(state, seatIndex: number?, cell: number): boolean
 end
 
 -- Dice Shuffle: Dice random dice of the boss's board each go up or down 1 to Change pips (type and cell stay, a rise stops
--- at MAX_PIP). A die that would drop to 0 or below is removed from the board; its entry in the returned pips is 0.
+-- at MAX_PIP). A die that would drop to 0 or below is removed from the board; its entry in the returned pips is 0. Mode "Down" only lowers
+-- (BossPrims.LowerPips: a die at 1 pip is removed, one above it stops at 1).
 local function diceShuffle(state, boss, rng, cfg): ({ number }, { number })
 	local board = Match.Seat(state, boss.seat).board
 	local occupied = {}
@@ -1210,9 +1177,8 @@ local function diceShuffle(state, boss, rng, cfg): ({ number }, { number })
 		local step = rng:NextInteger(1, cfg.Change)
 			* (if rng:NextInteger(0, 1) == 1 and cfg.Mode ~= "Down" then 1 else -1)
 		local pip = math.min(Board.MAX_PIP, board[cell].pip + step)
-		if pip < 1 and cfg.Mode == "Down" then
-			pip = 1 -- a pure knock-down never removes a die
-			board[cell].pip = 1
+		if cfg.Mode == "Down" then
+			pip = BossPrims.LowerPips(state, board, cell, -step) -- a die already at 1 pip is removed (0)
 		elseif pip < 1 then
 			board[cell] = false
 			pip = 0
@@ -1616,7 +1582,6 @@ local function attack(state, seat, index: number, now: number)
 			if (seat.silencedUntil or 0) <= now then -- a Duel silence stops the die's timer abilities, never its base attack
 				Abilities.Timers(abilityEnv, state, die, ab, now, reachable)
 			end
-			local tier = seat.tiers[die.type] or 1 -- a die off the deck (only a spec places one) is tier 1
 			local period = Formulas.Period(
 				die.type,
 				die.pip,
@@ -1715,7 +1680,6 @@ local function attack(state, seat, index: number, now: number)
 						die.type,
 						target.kind,
 						if shot == 1 then flat else 0,
-						tier,
 						singularity,
 						critical,
 						seat.critBonus,
@@ -1739,7 +1703,7 @@ local function attack(state, seat, index: number, now: number)
 					seat.damageDealt = (seat.damageDealt or 0) + math.min(amount, math.max(0, hpBefore)) -- no overkill
 					local killed = target.hp <= 0 and not target.lastHit
 					if killed then
-						target.lastHit = { seat = index, cell = cell, ab = ab, tr = tr, amount = amount } -- kill attribution (Rules/NewDice); the trait pays Siphon / Pyre
+						target.lastHit = { seat = index, cell = cell, ab = ab, tr = tr, amount = amount, die = die.type } -- kill attribution (Rules/NewDice); the trait pays Siphon / Pyre
 					end
 					if tr and tr.Hex then
 						target.hexUntil, target.hexPct = now + tr.Hex.Secs, tr.Hex.Pct
@@ -1752,6 +1716,7 @@ local function attack(state, seat, index: number, now: number)
 						Arena = state.mode,
 						Id = target.id,
 						Type = die.type,
+						Pp = die.pip, -- the shooter's pip count: presentation only (the client scales the fire / flight / hit VFX by pip tier)
 						Distance = if showProjectile then target.dist else nil,
 						-- Seconds the shot is in the air; the client lands the hit (HP bar, damage number) on this clock.
 						Flight = if showProjectile
@@ -1997,6 +1962,22 @@ function Match.Step(state, now: number)
 				state.kills += 1
 			end
 			local hit = enemy.lastHit
+			if not duel and not enemy.summoned then -- quest tallies: the last hit's die gets the kill (portal spawns count for nothing)
+				local credit = if hit and hit.die then Match.Seat(state, hit.seat) else nil
+				local boss = enemy.kind == "Boss"
+				if credit then
+					credit.killsBy[hit.die] = (credit.killsBy[hit.die] or 0) + 1
+					if boss then
+						credit.bossBy[hit.die] = (credit.bossBy[hit.die] or 0) + 1
+					end
+				end
+				if boss then -- the lane is shared: every seat counts the boss
+					state.bossKills += 1
+					if state.partner then
+						state.partner.bossKills += 1
+					end
+				end
+			end
 			if hit and hit.tr and not duel then
 				if hit.tr.Siphon then
 					Economy.TryChange(Match.Seat(state, hit.seat), "mp", math.floor(gain * hit.tr.Siphon + 0.5))

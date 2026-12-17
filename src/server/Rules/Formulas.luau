@@ -128,27 +128,13 @@ function Formulas.DuelPower(deckA: { string }, deckB: { string }): number
 	return math.clamp(mean / cfg.PowerRef, 1, cfg.PowerCap)
 end
 
--- Damage multiplier of Power Up tier 1..Balance.PowerUp.Max.
-function Formulas.TierMul(tier: number): number
-	return 1 + Balance.PowerUp.DamagePerTier * (tier - 1)
-end
-
--- MP to buy tier + 1 from `tier`; nil at the maximum tier. `discount` (a fraction, XL11 Vault) rounds to whole MP.
-function Formulas.PowerUpCost(tier: number, discount: number?): number?
-	local cost = Balance.PowerUp.Costs[tier]
-	if cost and discount and discount > 0 then
-		return math.floor(cost * (1 - discount) + 0.5)
-	end
-	return cost
-end
-
 -- Attack-speed bonus (a fraction) a die gives each orthogonal neighbour; 0 for a die without an aura.
-function Formulas.Aura(typeId: string, pip: number, tier: number, cfg: any?): number
+function Formulas.Aura(typeId: string, pip: number, cfg: any?): number
 	local aura = (cfg or Dice.Types[typeId]).aura
 	if aura == nil then
 		return 0
 	end
-	return aura.base + aura.perPip * (pip - 1) + aura.perTier * (tier - 1)
+	return aura.base + aura.perPip * (pip - 1)
 end
 
 function Formulas.HasSingularity(board): boolean
@@ -175,13 +161,12 @@ function Formulas.SingularityCrit(typeId: string, active: boolean, rng: any, acc
 	return rng:NextInteger(1, 100) <= chance
 end
 
--- Damage of one shot: base x perks x Power Up x active ability, rounded down.
+-- Damage of one shot: base x perks x class x active ability, rounded down.
 -- `procFlat` is the flat bonus already earned by the caller (Needle's every-6th-hit), added afterwards.
 function Formulas.HitDamage(
 	typeId: string,
 	kind: string,
 	procFlat: number?,
-	tier: number?,
 	singularity: boolean?,
 	critical: boolean?,
 	critBonus: number?, -- account crit damage percent from die levels (Upgrade.CritBonus), added to the crit multiplier
@@ -205,7 +190,7 @@ function Formulas.HitDamage(
 		perk *= (if lone then cfg.singularity.critDamage else Balance.Crit.Damage) + (critBonus or 0) / 100
 	end
 	-- 1e-9 keeps an exact product such as 10 x 1.3 from flooring one short on float noise.
-	return math.max(1, math.floor(cfg.base * perk * Formulas.TierMul(tier or 1) * (classMul or 1) + 1e-9))
+	return math.max(1, math.floor(cfg.base * perk * (classMul or 1) + 1e-9))
 		+ (procFlat or 0)
 end
 

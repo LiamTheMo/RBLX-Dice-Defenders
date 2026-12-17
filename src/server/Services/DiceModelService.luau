@@ -4,6 +4,7 @@ local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Assets = require(ReplicatedStorage.Shared.DiceAssets)
+local DiceOverhaul = require(ReplicatedStorage.Shared.DiceOverhaul)
 
 local DiceModelService = {}
 
@@ -19,13 +20,19 @@ local NEON_SUFFIX = {
 	Stars = true,
 	Core = true,
 	Glow = true,
+	OrnGlow = true, -- ornament glow parts: Neon on Epic+ only (the Common/Rare exclusion below keeps them dull)
 }
 local BATCH = 12
 
 -- Roblox imports glb colour-only materials as grey and tints textured parts with it: restore every colour-only part
 -- from the generated table (keyed by the part-name suffix: Snake, Trim, Gem, ...) and make textured parts white.
-local function paint(model: Model, typeId: string, tier: number)
-	local colours = Assets.Colors[typeId] and Assets.Colors[typeId][tier]
+-- Neon rule: glow suffixes are Neon on Epic and above; Common/Rare pips do not glow, so neither do their glow parts.
+function DiceModelService.IsNeon(typeId: string, suffix: string?): boolean
+	local first = typeId:sub(1, 1)
+	return first ~= "C" and first ~= "R" and suffix ~= nil and NEON_SUFFIX[suffix] == true
+end
+
+local function paint(model: Model, typeId: string, colours: { [string]: string }?)
 	for _, part in model:GetDescendants() do
 		if part:IsA("MeshPart") then
 			local hex = colours and part.TextureID == "" and colours[part.Name:match("_(%a+)$")]
@@ -36,16 +43,15 @@ local function paint(model: Model, typeId: string, tier: number)
 			part.CanQuery = false
 			part.CastShadow = false
 			local suffix = part.Name:gsub("%.%d+$", ""):match("(%a+)%d*$")
-			part.Material = if typeId:sub(1, 1) ~= "C"
-					and typeId:sub(1, 1) ~= "R"
-					and NEON_SUFFIX[suffix]
+			part.Material = if DiceModelService.IsNeon(typeId, suffix)
 				then Enum.Material.Neon
 				else Enum.Material.SmoothPlastic
 		end
 	end
 end
 
-local function loadOne(folder: Folder, typeId: string, tier: number, assetId: number)
+-- name: "<typeId>_<tier>" or "<typeId>_orn" (the overhaul's floating ornament); colours: part suffix -> hex
+local function loadOne(folder: Folder, typeId: string, name: string, colours: { [string]: string }?, assetId: number)
 	local attempt = 0
 	while true do -- a die must never stay modelless: keep retrying with a capped back-off
 		attempt += 1
@@ -53,8 +59,8 @@ local function loadOne(folder: Folder, typeId: string, tier: number, assetId: nu
 		if ok then
 			local model = container:FindFirstChildOfClass("Model")
 			if model then
-				model.Name = typeId .. "_" .. tier
-				paint(model, typeId, tier)
+				model.Name = name
+				paint(model, typeId, colours)
 				model.Parent = folder
 				container:Destroy()
 				return
@@ -62,7 +68,7 @@ local function loadOne(folder: Folder, typeId: string, tier: number, assetId: nu
 			container:Destroy()
 		end
 		if attempt == 4 then
-			warn(("[DiceModelService] still cannot load %s tier %d (asset %d)"):format(typeId, tier, assetId))
+			warn(("[DiceModelService] still cannot load %s (asset %d)"):format(name, assetId))
 		end
 		task.wait(math.min(attempt * 2, 30))
 	end
@@ -74,9 +80,15 @@ function DiceModelService.Init()
 	folder.Parent = ReplicatedStorage
 
 	local jobs = {}
-	for typeId, ids in Assets.Models do
+	for typeId, legacy in Assets.Models do
+		local ids = DiceOverhaul.Models(typeId) or legacy -- overhaul dice: v3 models, else the old ones (flag in DiceOverhaul)
+		local colours = DiceOverhaul.Colors(typeId) or Assets.Colors[typeId]
 		for tier, assetId in ids do
-			table.insert(jobs, { typeId, tier, assetId })
+			table.insert(jobs, { typeId, tier, assetId, typeId .. "_" .. tier, colours and colours[tier] })
+		end
+		local orn, ornColours = DiceOverhaul.Orn(typeId)
+		if orn then
+			table.insert(jobs, { typeId, 8, orn, typeId .. "_orn", ornColours })
 		end
 	end
 	table.sort(jobs, function(a, b)
@@ -88,7 +100,7 @@ function DiceModelService.Init()
 			for i = first, math.min(first + BATCH - 1, #jobs) do
 				pending += 1
 				task.spawn(function()
-					loadOne(folder, jobs[i][1], jobs[i][2], jobs[i][3])
+					loadOne(folder, jobs[i][1], jobs[i][4], jobs[i][5], jobs[i][3])
 					pending -= 1
 				end)
 			end

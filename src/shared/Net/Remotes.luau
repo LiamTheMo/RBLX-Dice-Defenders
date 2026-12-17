@@ -25,10 +25,10 @@ Remotes.Kinds = table.freeze({
 	UpgradeDie = "Function", -- (seq, dieId): spend spare copies of that die for +1 level (Rules/Upgrade); the client never sends a level, copies or cost
 	TraitSwap = "Function", -- swap active and stored traits on an owned die
 	TraitReroll = "Function", -- (seq, dieId, expectedTrait): spend Trait Crystals to reroll that die's trait (Rules/Traits); the reply is the new trait id
-	PowerUp = "Function", -- (seq, dieId): in-match Power Up of one die type of the deck (Rules/Match.TryPowerUp); MP, tier and cost stay on the server
 	Cast = "Function", -- (seq, dieId): tap-to-cast the pip-7 ultimate of one deck die type (Rules/Match.TryCast); cooldown, charge and target stay on the server; codes WrongPhase, NotCastable, Cooldown, NotReady, NoTarget
 	EvolveDie = "Function", -- (seq, dieId): evolve an owned Legendary / Mythic / Secret die one stage for World materials (Rules/Evolution); lobby only, off until Balance.Evolution.Enabled; codes ComingSoon, WrongPhase, NotLoaded, UnknownDie, NotOwned, BadAmount, NotEvolvable, MaxEvolution, LevelTooLow, NoMaterials
 	RaiseMastery = "Function", -- (seq, dieId): spend spare copies of a die at its top level for +1 mastery level (Rules/Mastery); off until Balance.Masteries.Enabled; codes ComingSoon, WrongPhase, NotLoaded, UnknownDie, NotOwned, BadAmount, LevelTooLow, MaxMastery, Insufficient
+	EquipTitle = "Function", -- (seq, titleId): equip an earned title ("" = none) (Rules/Titles); codes NotLoaded, UnknownTitle, Locked
 	ClaimRefund = "Function", -- (seq): take the pending revamp refund once (Rules/Refund.Claim); amounts stay on the server; codes NotLoaded, NoRefund, AlreadyClaimed, Overflow
 	FinishOnboarding = "Function", -- (seq): the first-match Spotlight steps were finished or skipped; sets profile.Onboarded once
 	AdminAction = "Function", -- (seq, action, userId, kind, id, quantity)

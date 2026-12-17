@@ -11,6 +11,8 @@ local ProfileSchema = require(Server.Rules.ProfileSchema)
 local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 local QuestConfig = require(Server.Config.Quests)
 local Daily = require(Server.Config.Daily)
+local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
+local QuestRules = require(Server.Rules.Quests)
 local Milestones = require(Server.Config.Milestones)
 local RankRewards = require(Server.Config.RankRewards)
 local Achievements = require(Server.Config.Achievements)
@@ -62,6 +64,11 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	end
 	for _, q in QuestConfig.List do
 		add(q.Id, "Quest")
+	end
+	for _, die in DiceQuestDefs.Ids do
+		for slot = 1, DiceQuestDefs.Count(die) do
+			add(DiceQuestDefs.QuestId(die, slot), "Quest")
+		end
 	end
 	add("LOGIN", "Login")
 	for _, m in Milestones.List do
@@ -116,7 +123,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 10 + 1 + #QuestConfig.List + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 10 + 1 + #QuestConfig.List + 200 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
@@ -124,16 +131,17 @@ test("quest ids claim through the router: paid once, then AlreadyClaimed", funct
 	p.RunsPlayed = 1
 	p.Stats.Rolls = 1
 	p.Login.Streak = 1
-	p.Weekly =
-		{ Week = math.floor((D + 3) / 7), Kills = 5000, Runs = 0, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = {} }
-	for _, id in { "G2", "S1", "W1" } do
+	local pick = QuestRules.WeeklySet(math.floor((D + 3) / 7))[1] -- the week's first quest, finished
+	p.Weekly = { Week = math.floor((D + 3) / 7), C = { [pick.Counter] = pick.Goal }, Claimed = {} }
+	for _, id in { "G2", "S1", pick.Id } do
 		local reward = QuestConfig.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems
 		expect(Claims.Claim(p, id, N), id .. " claimed")
 		expect(p.Gold == gold + reward.Gold and p.Gems == gems + reward.Gems, id .. " paid")
 		reject(p, id, N, "AlreadyClaimed", id .. " twice")
 	end
-	reject(p, "W2", N, "NotComplete", "W2 not done")
+	reject(p, QuestRules.WeeklySet(math.floor((D + 3) / 7))[2].Id, N, "NotComplete", "the week's second quest is not done")
+	reject(p, "W2", N, "UnknownQuest", "a retired quest cannot be claimed")
 end)
 
 test("unknown ids and non-strings are UnknownQuest and change nothing", function()
@@ -183,9 +191,16 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		end
 	end
 	for _, q in QuestConfig.List do
-		local reward = table.clone(q.Reward)
-		reward.RandomDie = nil -- drawn at claim time
-		check(reward, "quest " .. q.Id)
+		if not (q.Retired and next(q.Reward) == nil) then -- a retired Daily / Weekly pays nothing
+			local reward = table.clone(q.Reward)
+			reward.RandomDie = nil -- drawn at claim time
+			check(reward, "quest " .. q.Id)
+		end
+	end
+	for _, die in DiceQuestDefs.Ids do
+		for slot = 1, DiceQuestDefs.Count(die) do
+			check(DiceQuestDefs.Reward(die, slot), "dice quest " .. die .. "_" .. slot)
+		end
 	end
 	for _, m in Milestones.List do
 		if next(m.Reward) == nil then -- paid only by Random dice (P80)

@@ -121,10 +121,12 @@ test("board: summon on spawn (not the first sync), idle held until the die leave
 	Wiring.Board(1, {}, { arena = "a" }) -- first sync, empty
 	Wiring.Board(1, { [3] = { T = "V201" }, [4] = { T = "OLD1" } }, { arena = "a" })
 	expectEq(names(), "V201.summon,V201.idle", "old die untouched")
-	expectEq(Wiring.counts().holds, 1)
+	expectEq(Wiring.counts().idles, 1, "one persistent idle")
+	Wiring.Board(1, { [3] = { T = "V201" }, [4] = { T = "OLD1" } }, { arena = "a" }) -- a resync never restarts it
+	expectEq(names(), "V201.summon,V201.idle", "idle is created once")
 	Wiring.Board(1, {}, { arena = "a" })
 	expectEq(names(), "V201.summon,V201.idle,V201.cancel:idle", "idle stops on remove")
-	expectEq(Wiring.counts().holds, 0)
+	expectEq(Wiring.counts().idles, 0)
 	setup()
 	Wiring.Board(1, { [3] = { T = "V201" } }, { arena = "a" }) -- joining a running board
 	expectEq(names(), "V201.idle", "no summon on the first sync")

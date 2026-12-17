@@ -7,6 +7,15 @@ local Dice = require(Server.Config.Dice)
 local LegacyDice = require(Server.Config.LegacyDice)
 local Refund = require(Server.Rules.Refund)
 
+-- The Stats table of a migrated profile: the stored counters over the defaults (the v23 fields start at 0).
+local function newStats(over)
+	local stats = ProfileSchema.Default().Stats
+	for k, v in over do
+		stats[k] = v
+	end
+	return stats
+end
+
 test("default profile has the v13 fields", function()
 	local p = ProfileSchema.Default()
 	expectEq(p.Version, ProfileSchema.VERSION, "version")
@@ -28,7 +37,7 @@ test("default profile has the v13 fields", function()
 		expect(p.Dice[id].Level == 1 and p.Dice[id].Copies == 0, "starter die " .. id)
 	end
 	expect(next(p.Claimed) == nil, "nothing claimed")
-	expect(p.Daily.Day == 0 and p.Daily.Kills == 0 and next(p.Daily.Claimed) == nil, "daily empty")
+	expect(p.Daily.Day == 0 and next(p.Daily.C) == nil and next(p.Daily.Claimed) == nil, "daily empty")
 	expect(next(p.Redeemed) == nil, "nothing redeemed")
 	expect(type(p.Settings) == "table" and next(p.Settings) == nil, "no saved settings")
 	expect(type(p.Cosmetics.Equipped) == "table" and next(p.Cosmetics.Equipped) == nil, "nothing equipped")
@@ -89,9 +98,9 @@ test("every field is sanitised to an integer in [0, 1e9] or its default", functi
 	expectEq(p.profileRevision, 0, "string revision")
 	expectEq(p.Extra, nil, "unknown field dropped")
 
-	local big = ProfileSchema.Migrate({ Version = 1, Gold = 2e9, BestWave = 7 })
+	local big = ProfileSchema.Migrate({ Version = 1, Gold = 2e9, BestWave = 4 })
 	expectEq(big.Gold, 0, "over 1e9")
-	expectEq(big.BestWave, 7, "valid value kept")
+	expectEq(big.BestWave, 4, "valid value kept")
 
 	local missing = ProfileSchema.Migrate({ Version = 1 })
 	expect(missing.Gold == 0 and missing.BestWave == 0 and missing.TrialCleared == false, "nil -> default per field")
@@ -162,7 +171,7 @@ test("v1 -> v8 keeps stats, adds starters and 50 Gems, claims and redeems nothin
 	local stored = table.freeze({
 		Version = 1,
 		Gold = 70,
-		BestWave = 6,
+		BestWave = 4,
 		RunsPlayed = 3,
 		TrialCleared = true,
 		LastRewardRunId = 99,
@@ -175,7 +184,7 @@ test("v1 -> v8 keeps stats, adds starters and 50 Gems, claims and redeems nothin
 		Items = table.freeze({ TabletCommon = 9 }),
 	})
 	local p = ProfileSchema.Migrate(stored)
-	expect(p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.BestWave == 6 and p.RunsPlayed == 3, "stats kept")
+	expect(p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.BestWave == 4 and p.RunsPlayed == 3, "stats kept")
 	expect(p.TrialCleared == true and p.LastRewardRunId == 99 and p.profileRevision == 4, "rest kept")
 	expectEq(#p.Deck, 5, "starter deck")
 	expect(p.Dice.C05 ~= nil, "starters")
@@ -238,14 +247,14 @@ test("Claimed and Daily keep only true flags of the right kind and sane counts",
 		Daily = { Day = 20000.5, Kills = 2e9, Claimed = { D1 = true, S1 = true, Nope = true, X = false } },
 	})
 	expect(p.Claimed.S1 == true and p.Claimed.S2 == nil and p.Claimed.S3 == nil, "one-time flags")
-	expectEq(p.Claimed.D1, nil, "daily id not a one-time claim")
+	expectEq(p.Claimed.D1, true, "a retired daily id stays reserved in Claimed")
 	expectEq(p.Claimed.Nope, nil, "unknown id")
-	expect(p.Daily.Day == 0 and p.Daily.Kills == 0, "bad counts reset")
-	expect(p.Daily.Claimed.D1 == true and p.Daily.Claimed.S1 == nil and p.Daily.Claimed.Nope == nil, "daily flags")
+	expect(p.Daily.Day == 0 and next(p.Daily.C) == nil, "bad counts reset")
+	expect(next(p.Daily.Claimed) == nil, "retired daily flags expire in the v23 step")
 	local q = ProfileSchema.Migrate({ Version = 2, Claimed = "x", Daily = "y" })
 	expect(next(q.Claimed) == nil and q.Daily.Day == 0, "non-tables default")
 	local r = ProfileSchema.Migrate({ Version = 2, Daily = { Day = 20000, Kills = 12 } })
-	expect(r.Daily.Day == 20000 and r.Daily.Kills == 12, "valid daily kept")
+	expect(r.Daily.Day == 20000 and r.Daily.C.Kills == 12, "valid daily kept (folded into C)")
 end)
 
 test("Migrate is idempotent on v2 and never mutates a frozen v2 input", function()
@@ -258,7 +267,7 @@ test("Migrate is idempotent on v2 and never mutates a frozen v2 input", function
 	})
 	local second = ProfileSchema.Migrate(ProfileSchema.DeepCopy(first))
 	expectEq(second.Deck[1], "C02", "deck stable")
-	expect(second.Claimed.S1 == true and second.Daily.Claimed.D1 == true and second.Daily.Day == 7, "flags stable")
+	expect(second.Claimed.S1 == true and second.Daily.C.Kills == 3 and second.Daily.Day == 7, "flags stable")
 	local frozen = table.freeze({ Version = 2, Dice = table.freeze({ C01 = table.freeze({ Level = 2, Copies = 1 }) }) })
 	local p = ProfileSchema.Migrate(frozen)
 	expectEq(p.Dice.C01.Level, 2, "read from frozen")
@@ -268,7 +277,7 @@ test("v2 -> v8 keeps every v2 field, starts Redeemed empty, never touches a froz
 	local stored = table.freeze({
 		Version = 2,
 		Gold = 70,
-		BestWave = 6,
+		BestWave = 4,
 		RunsPlayed = 3,
 		TrialCleared = true,
 		LastRewardRunId = 99,
@@ -281,11 +290,11 @@ test("v2 -> v8 keeps every v2 field, starts Redeemed empty, never touches a froz
 		Redeemed = table.freeze({ beta = true }), -- stray: v2 had no codes
 	})
 	local p = ProfileSchema.Migrate(stored)
-	expect(p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.BestWave == 6 and p.RunsPlayed == 3, "stats kept")
+	expect(p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.BestWave == 4 and p.RunsPlayed == 3, "stats kept")
 	expect(p.TrialCleared == true and p.LastRewardRunId == 99 and p.profileRevision == 4, "rest kept")
 	expectEq(p.Gems, 50, "starter gems")
 	expect(p.Dice.C01.Level == 3 and p.Dice.C01.Copies == 2 and p.Deck[1] == "C05", "dice and deck kept")
-	expect(p.Claimed.S1 == true and p.Daily.Day == 7 and p.Daily.Claimed.D1 == true, "quests kept")
+	expect(p.Claimed.S1 == true and p.Daily.Day == 7 and p.Daily.C.Kills == 3, "quests kept")
 	expectEq(p.sessionLease.jobId, "A", "lease kept")
 	expect(type(p.Redeemed) == "table" and next(p.Redeemed) == nil, "Redeemed starts empty")
 	expectEq(stored.Version, 2, "input untouched")
@@ -326,7 +335,7 @@ test("v3 -> v8 keeps every v3 value, adds 50 Gems and empty inventories, never t
 	local stored = table.freeze({
 		Version = 3,
 		Gold = 70,
-		BestWave = 6,
+		BestWave = 4,
 		RunsPlayed = 3,
 		TrialCleared = true,
 		LastRewardRunId = 99,
@@ -344,10 +353,10 @@ test("v3 -> v8 keeps every v3 value, adds 50 Gems and empty inventories, never t
 		Cosmetics = table.freeze({ Owned = table.freeze({ ThornDice = true }) }),
 	})
 	local p = ProfileSchema.Migrate(stored)
-	expect(p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.BestWave == 6 and p.RunsPlayed == 3, "stats kept")
+	expect(p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.BestWave == 4 and p.RunsPlayed == 3, "stats kept")
 	expect(p.TrialCleared == true and p.LastRewardRunId == 99 and p.profileRevision == 4, "rest kept")
 	expect(p.Dice.C01.Level == 3 and p.Dice.C01.Copies == 2 and p.Deck[1] == "C05", "dice and deck kept")
-	expect(p.Claimed.S1 == true and p.Daily.Day == 7 and p.Daily.Claimed.D1 == true, "quests kept")
+	expect(p.Claimed.S1 == true and p.Daily.Day == 7 and p.Daily.C.Kills == 3, "quests kept")
 	expect(p.Redeemed.beta == true and p.sessionLease.jobId == "A", "redeems and lease kept")
 	expectEq(p.Gems, 50, "starter gems, stray value dropped")
 	expectEq(p.Xp, 0, "stray xp dropped")
@@ -419,7 +428,7 @@ end)
 test("default profile starts every v5 progress field empty", function()
 	local p = ProfileSchema.Default()
 	expect(p.Stats.Kills == 0 and p.Stats.Wins == 0, "stats")
-	expect(p.Weekly.Week == 0 and p.Weekly.Kills == 0 and p.Weekly.Runs == 0, "weekly counts")
+	expect(p.Weekly.Week == 0 and next(p.Weekly.C) == nil, "weekly counts")
 	expect(next(p.Weekly.Claimed) == nil, "weekly claims")
 	expect(p.Login.Streak == 0 and p.Login.LastDay == 0, "login")
 	expect(next(p.Milestones) == nil and next(p.Achievements) == nil and next(p.Mastery) == nil, "flags and mastery")
@@ -432,7 +441,7 @@ test("v4 -> v8 keeps every v4 value and drops stray values of the new fields; fr
 		Gold = 70,
 		Gems = 120,
 		Xp = 345,
-		BestWave = 6,
+		BestWave = 4,
 		RunsPlayed = 3,
 		TrialCleared = true,
 		LastRewardRunId = 99,
@@ -458,13 +467,13 @@ test("v4 -> v8 keeps every v4 value and drops stray values of the new fields; fr
 		p.Version == ProfileSchema.VERSION and p.Gold == 70 and p.Gems == 120 and p.Xp == 345,
 		"counters kept, no second Gem grant"
 	)
-	expect(p.BestWave == 6 and p.RunsPlayed == 3 and p.TrialCleared and p.LastRewardRunId == 99, "stats kept")
+	expect(p.BestWave == 4 and p.RunsPlayed == 3 and p.TrialCleared and p.LastRewardRunId == 99, "stats kept")
 	expect(p.Dice.C01.Copies == 2 and p.Dice.E11 ~= nil and p.Deck[1] == "E11", "dice and deck kept")
-	expect(p.Claimed.S1 and p.Daily.Day == 7 and p.Daily.Claimed.D1 and p.Redeemed.beta, "claims kept")
+	expect(p.Claimed.S1 and p.Daily.Day == 7 and p.Daily.C.Kills == 3 and p.Redeemed.beta, "claims kept")
 	expect(p.Items.TabletCommon == 9 and p.Items.TabletRare == 2 and p.Cosmetics.Owned.ThornDice, "inventory kept")
 	expect(p.profileRevision == 4 and p.sessionLease.jobId == "A", "store metadata kept")
 	expect(p.Stats.Kills == 0 and p.Stats.Wins == 0, "stray stats dropped")
-	expect(p.Weekly.Week == 0 and p.Weekly.Runs == 0 and next(p.Weekly.Claimed) == nil, "stray weekly dropped")
+	expect(p.Weekly.Week == 0 and next(p.Weekly.C) == nil and next(p.Weekly.Claimed) == nil, "stray weekly dropped")
 	expect(p.Login.Streak == 0 and p.Login.LastDay == 0, "stray login dropped")
 	expect(next(p.Milestones) == nil and next(p.Achievements) == nil, "stray flags dropped")
 	expect(next(p.Mastery) == nil, "stray mastery dropped")
@@ -511,9 +520,9 @@ test("v5 fields keep only valid counts, known ids, true flags and milestone leve
 		},
 	})
 	expect(p.Stats.Kills == 1200 and p.Stats.Wins == 2, "stats kept")
-	expect(p.Weekly.Week == 2900 and p.Weekly.Kills == 40 and p.Weekly.Runs == 3, "weekly counts kept")
-	expectEq(snap(p.Weekly.Claimed), snap({ W1 = true }), "only true flags of weekly quests")
-	expectEq(snap(p.Claimed), snap({ S1 = true }), "one-time claims: not daily, not weekly")
+	expect(p.Weekly.Week == 2900 and p.Weekly.C.Kills == 40 and p.Weekly.C.Runs == 3, "weekly counts kept (folded into C)")
+	expectEq(next(p.Weekly.Claimed), nil, "retired weekly flags expire in the v23 step")
+	expectEq(snap(p.Claimed), snap({ S1 = true, W1 = true, D1 = true }), "one-time claims keep retired ids reserved")
 	expect(p.Login.Streak == 4 and p.Login.LastDay == 20000, "login kept")
 	expectEq(snap(p.Milestones), snap({ P10 = true }), "milestone flags")
 	expectEq(snap(p.Achievements), snap({ A1 = true }), "achievement flags")
@@ -534,7 +543,7 @@ test("v5 fields keep only valid counts, known ids, true flags and milestone leve
 			Mastery = { C01 = { Xp = bad } },
 		})
 		expect(q.Stats.Kills == 0 and q.Stats.Wins == 0, "bad stats -> 0: " .. tostring(bad))
-		expect(q.Weekly.Week == 0 and q.Weekly.Kills == 0 and q.Weekly.Runs == 0, "bad weekly -> 0")
+		expect(q.Weekly.Week == 0 and next(q.Weekly.C) == nil, "bad weekly -> 0")
 		expect(q.Login.Streak == 0 and q.Login.LastDay == 0, "bad login -> 0")
 		expectEq(q.Mastery.C01.Xp, 0, "bad mastery xp -> 0")
 	end
@@ -577,7 +586,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		Gold = 70,
 		Gems = 120,
 		Xp = 345,
-		BestWave = 6,
+		BestWave = 4,
 		RunsPlayed = 3,
 		TrialCleared = true,
 		LastRewardRunId = 99,
@@ -612,12 +621,12 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 	for key, value in fields do
 		if key == "Cosmetics" then
 			expectEq(snap(p.Cosmetics.Owned), snap(value.Owned), "Cosmetics.Owned kept")
+		elseif key == "Daily" then
+			expectEq(snap(p.Daily), snap({ Day = 7, C = { Kills = 3 }, Claimed = {} }), "Daily folded into C")
+		elseif key == "Weekly" then
+			expectEq(snap(p.Weekly), snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }), "Weekly folded into C")
 		elseif key == "Stats" then
-			expectEq(
-				snap(p.Stats),
-				snap({ Kills = 500, Wins = 3, Rolls = 0, Tablets = 0, Rerolls = 0 }),
-				"Stats kept, Rolls starts at 0"
-			)
+			expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "Stats kept, Rolls starts at 0")
 		elseif key ~= "Version" and key ~= "Settings" then
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
@@ -645,6 +654,8 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
+				or key == "Titles" -- later field, defaulted by the cleaner
+				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -710,7 +721,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 		Gold = 70,
 		Gems = 120,
 		Xp = 345,
-		BestWave = 6,
+		BestWave = 4,
 		RunsPlayed = 3,
 		TrialCleared = true,
 		LastRewardRunId = 99,
@@ -744,12 +755,12 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 	expect(next(p.Cosmetics.Equipped) == nil, "stray Equipped dropped")
 	expectEq(snap(p.Cosmetics.Owned), snap(fields.Cosmetics.Owned), "Cosmetics.Owned kept")
 	for key, value in fields do
-		if key == "Stats" then
-			expectEq(
-				snap(p.Stats),
-				snap({ Kills = 500, Wins = 3, Rolls = 0, Tablets = 0, Rerolls = 0 }),
-				"Stats kept, Rolls starts at 0"
-			)
+		if key == "Daily" then
+			expectEq(snap(p.Daily), snap({ Day = 7, C = { Kills = 3 }, Claimed = {} }), "Daily folded into C")
+		elseif key == "Weekly" then
+			expectEq(snap(p.Weekly), snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }), "Weekly folded into C")
+		elseif key == "Stats" then
+			expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "Stats kept, Rolls starts at 0")
 		elseif key ~= "Version" and key ~= "Cosmetics" then
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
@@ -776,6 +787,8 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
+				or key == "Titles" -- later field, defaulted by the cleaner
+				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -824,7 +837,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 		Gold = 70,
 		Gems = 120,
 		Xp = 345,
-		BestWave = 6,
+		BestWave = 4,
 		RunsPlayed = 3,
 		TrialCleared = true,
 		LastRewardRunId = 99,
@@ -857,13 +870,13 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 	local p = ProfileSchema.Migrate(stored)
 	expectEq(p.Version, ProfileSchema.VERSION, "version")
 	expectEq(snap(p.RollPity), snap({ Standard = 0 }), "stray RollPity dropped")
-	expectEq(
-		snap(p.Stats),
-		snap({ Kills = 500, Wins = 3, Rolls = 0, Tablets = 0, Rerolls = 0 }),
-		"stray Stats.Rolls dropped, the rest kept"
-	)
+	expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "stray Stats.Rolls dropped, the rest kept")
 	for key, value in fields do
-		if key ~= "Version" and key ~= "RollPity" and key ~= "Stats" then
+		if key == "Daily" then
+			expectEq(snap(p.Daily), snap({ Day = 7, C = { Kills = 3 }, Claimed = {} }), "Daily folded into C")
+		elseif key == "Weekly" then
+			expectEq(snap(p.Weekly), snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }), "Weekly folded into C")
+		elseif key ~= "Version" and key ~= "RollPity" and key ~= "Stats" then
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
 	end
@@ -888,6 +901,8 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
+				or key == "Titles" -- later field, defaulted by the cleaner
+				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)

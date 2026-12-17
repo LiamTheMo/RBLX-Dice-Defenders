@@ -1,876 +1,468 @@
 --!strict
--- TEMPORARY profile for S01 Abductor: a copy of the old S01 profile until this die gets its own VFX pass.
--- S01 Wyvern (Secret), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (wyrmfire every 12 s,
--- burn 6 s at 0.4 %/s, pierce count, damage); nothing here gates a reward or damage. Source: spec S01-wyvern.md +
--- _work_vfx\dice\S01\study.json, emitter_build.md, fix_2.md. Zero meshes. Flames use the die's own uploaded textures
--- hand-painted sprites (colour baked cream->gold->orange->red; make_paint_tex.py, FxTextures via gen_fx_textures.py, see rebuild_3_notes.md):
--- FxTex_S01_PaintTongueA/B/C (curled asymmetric tongues), PaintLick (flame lens along the motion), PaintBed (bed of tongues:
--- breath / carpet / burst), PaintSparks (spark + shard sheet), PaintSmoke (wisp).
--- Fat overlapping tongues of different sizes, size grows then shrinks, gold -> orange -> red, additive, SoftGlow underlay,
--- embers rising; glows are SoftGlow, flashes are flame beds or SoftGlow tinted gold (never a white Star), rings are flat RingThin.
--- Palette (note hex, no white, no orange, no emblem): #FFE7A0 cream (streak / glint tip only), #FDC51A gold, #D8190F red,
--- #5E0A06 dark red (tails), #4A4A52 neutral smoke. Secret: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash.
--- Staging: ability[1] pierce (one per victim behind the target), [2] pre, [3] trigger (die top), [4] lane (LOOP beat, one per
--- 8-stud lane segment, hold until Wf.T + Wf.Dur then cancel), [5] burn_end (per segment); status start / loop / stop are the
--- per-enemy burn. See emitter_build.md for what the wiring must send.
+-- S01 Abductor (Secret, World 3), schema 2, identity VFX (docs/DICE_IDENTITY_VFX.md section 3b, build: docs/DICE_IDENTITY_VFX_BUILD_SECRET.md).
+-- Look only: the server owns every number. Mint #7CFFB2, the abduction fleet: a small saucer hovers over the die and beams it with a soft
+-- tractor cone, lifted motes rise inside the cone, drones swoop across the top, a radar sweep pools on the floor. Not a ring and not a chevron.
+-- Kit looks copied structurally (docs/VFX_KIT_ATLAS.md): Cero (beam mood), Portal-01 swirl (dish glow), Tornado-01 ribbons inverted (lifted motes).
+-- REAL moveset (src/shared/Movesets/Secret.luau S01): tug (hit), lift (12th hit), beam (zone 4 s), warden (boss spawn), tithe (kill), escort
+-- (drone to a mate), hull (passive: no beat), armada (evo 1), descent (evo 2), capstone abduct (Tap).
+-- Beat table: [1] tug 350 ms (target) [2] lift 800 ms (target) [3] beam_drop 800 ms (ground) [4] beam_zone loop 2000 ms (ground, hang 4 s)
+-- [5] warden 900 ms (boss) [6] tithe 700 ms (corpse) [7] escort 600 ms (die) [8] armada 500 ms (each victim) [9] descent 600 ms (lane)
+-- TAP abduct in four beats: [10] abduct_shadow 900 ms (lane centre) [11] abduct_beams 1000 ms (each enemy) [12] abduct_pluck 600 ms
+-- (centre, Feel accent) [13] abduct_depart 600 ms (centre).
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local M = require(script.Parent.Parent.LmsSecretBuild)
+local em, steady, stream, burst, flash = B.em, M.steady, M.stream, M.burst, M.flash
+
 local S01 = {}
 
-local CREAM, GOLD, RED, DARK, SMK = "#FFE7A0", "#FDC51A", "#D8190F", "#5E0A06", "#4A4A52"
-local FLAME = { "#FFD25A", "#E5400F", RED } -- gold -> red-shifted mid (sheet has no orange) -> red flame ramp, no white
-local BODY = { GOLD, RED, DARK } -- flame body, embers
-local GLOWC = { RED, RED, DARK } -- red glow, dark soft tail
-local HOTG = { GOLD, RED, DARK } -- bright soft start
-local SMOKE = { SMK, SMK, SMK } -- neutral smoke, under the additive layers
-local BASEC = { RED, DARK, DARK } -- dark red base under the lane flames
-local RIM = { GOLD, GOLD, RED } -- flat rings: bright gold, red edge
-local STARC = { CREAM, GOLD, RED } -- star / core flashes: cream hot centre
+local MINT, PALE, TEAL, DEEP, NIGHT = "#7CFFB2", "#E8FFF2", "#2CC98A", "#0B5A3C", "#03160F"
+local HOT = { PALE, PALE, MINT }
+local RAMP = { PALE, MINT, TEAL }
+local DARK = { MINT, TEAL, DEEP }
+local SHADE = { DEEP, NIGHT, NIGHT }
+local SAUCER = { 0, 4.2, 0 } -- hovering saucer, die-local
+local LENS = { 0, 3.6, 0 } -- the emitter lens under it
 
 S01.schema = 2
 S01.id = "S01"
 S01.name = "Abductor"
-S01.palette = { hot = CREAM, mid = RED, cool = DARK }
-S01.FLIGHT_S = 0.30 -- chosen default flight; the server Flight stamp wins
-S01.PIERCE_STEP_MS = 80
-S01.MAX_PIERCE = 5 -- Config\DiceClasses: 3, 4 at class 13, 5 at class 15
-S01.SEGMENT_STUDS = 7.5
-S01.MAX_SEGMENTS = 12 -- ~7.5 studs apart on the ~90-stud path: one continuous trail of fire, 12 of the 24-emitter pool
-S01.SWEEP_S = 0.4 -- ignition front: exit -> entrance in this many seconds (end to end)
+S01.palette = { hot = PALE, mid = MINT, cool = DEEP }
+S01.moveBeats = {
+	tug = { 1 },
+	lift = { 2 },
+	beam = { 3, 4 },
+	warden = { 5 },
+	tithe = { 6 },
+	escort = { 7 },
+	armada = { 8 },
+	descent = { 9 },
+	abduct = { 10, 11, 12, 13 },
+}
 
--- Enemies behind the target the server pierced (its `pierce` value); never above the class ceiling.
-function S01.pierceCount(pierce: number?): number
-	if type(pierce) ~= "number" or pierce < 1 then
-		return 0
-	end
-	return math.min(math.floor(pierce), S01.MAX_PIERCE)
-end
-
-function S01.pierceDelayMs(k: number): number
-	return S01.PIERCE_STEP_MS * k
-end
-
--- "-N%/s" from the server burn share per second (0.004 -> "-0.4%/s"); nil without a valid value.
-function S01.burnText(pct: number?): string?
-	if type(pct) ~= "number" or pct <= 0 then
-		return nil
-	end
-	return ("-%s%%/s"):format(tostring(math.floor(pct * 10000 + 0.5) / 100))
-end
-
--- Lane carpet segments for a lane of `length` studs: spaced by SEGMENT_STUDS, capped (global emitter budget),
--- halved on Low (rounded up so a lone one survives).
-function S01.laneSegments(length: number?, lowTier: boolean?): number
-	local n = math.clamp(math.ceil((length or 0) / S01.SEGMENT_STUDS), 1, S01.MAX_SEGMENTS)
-	return if lowTier then math.ceil(n / 2) else n
-end
-
--- Delay (s) before lane segment `index` of `n` ignites. Segments run entrance (1) -> exit (n); the front starts at the exit.
-function S01.sweepDelay(index: number, n: number): number
-	return S01.SWEEP_S * (n - index) / math.max(n - 1, 1)
-end
-
--- shortcut: legacy Loop phase kept only because DiceWiring still calls profile.lanePhase for the Wyrmfire carpet (the wiring
--- is not schema-2 yet); delete with that call once the wiring plays beats.ability[4] "lane". Nothing else reads it.
-function S01.lanePhase(seconds: number?)
-	local dur = math.clamp(seconds or 6, 0.5, 10)
-	local function fade(a: string, b: string, d: string)
-		return { { 0, Color3.fromHex(a:sub(2)) }, { 0.35, Color3.fromHex(b:sub(2)) }, { 1, Color3.fromHex(d:sub(2)) } }
-	end
-	return {
-		layers = {
-			flame = {
-				kind = "emitter",
-				texture = "fire",
-				color = fade(GOLD, RED, DARK),
-				rate = 30,
-				window = { 0, dur },
-				hold = true,
-				lifetime = 0.45,
-				size = { { 0, 1.2 }, { 0.5, 1.0 }, { 1, 0 } },
-				transparency = { { 0, 0.25 }, { 0.6, 0.4 }, { 1, 1 } },
-				rotation = { 0, 360 },
-				speed = { 1, 2.5 },
-				spread = 14,
-				lightEmission = 0.7,
-				lockedToPart = true,
-				low = "halve",
-			},
-		},
-		timeline = { { t = 0, layer = "flame" } },
-	}
-end
-
--- Floating text label (schema-2 text layer): the server value from ctx.badgeText (S01.burnText) when set, else `text`.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- Non-emitter layer (light, screen): size = size_studs, anchor optional.
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
-local EMB_ALPHA = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } }
-local FLAME_ALPHA = { { 0, 0.3 }, { 0.5, 0.42 }, { 1, 1 } }
-
-local function light(id: string, tier: string, at: number, dur: number, range: number, peak: number, alphaC: string)
-	return plain(
-		id,
-		"LIGHT",
-		"light",
-		tier,
-		at,
-		dur,
-		{ range, peak, 1 },
-		{ GOLD },
-		"easeInOut",
-		alphaC,
-		{ anchor = "die" }
-	)
-end
-
--- Core flash: PaintFireball (round hot cream core), cream -> gold -> red, never white.
-local function flash(id: string, at: number, dur: number, s: number)
-	return em(id, "FLASH", "S01_PaintFireball", "low", at, dur, s, STARC, "linearOut", "linearOut", {
-		count = 1,
-		lifetime = dur / 1000,
-		rot = { 0, 360 },
-		size_keys = { { 0, 0.5 * s }, { 0.3, s }, { 1, 0.7 * s } },
-		alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
-		neon = true,
+local function hit(sfx: string, k: number, chips: number)
+	return H.hit("s01", sfx, k, chips, {
+		flash = "Star8",
+		chip = "ManaMote",
+		chipNeon = true,
+		hot = HOT,
+		ramp = DARK,
+		third = function(s, kk)
+			return burst("s01_hit_cone" .. s, "CORE", "TractorCone", "low", 0, 300, 3 * kk, HOT, {
+				size_start = 1.2 * kk,
+				speed = 1.5,
+				emit_dir = "Top",
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.4 }, { 1, 1 } },
+			})
+		end,
 	})
-end
-
--- Star flash: PaintStar (cream core, 11 uneven spikes); the burst of a hit / pierce / muzzle / trigger. o.tex swaps the sprite.
-local function flameFlash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		speed_range = { 0.2, 0.8 },
-		spread = 180,
-		rot = { 0, 360 },
-		rot_speed = { -30, 30 },
-		size_keys = { { 0, 0.45 * s }, { 0.25, s }, { 1, 0.7 * s } },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 } },
-		neon = true,
-	}
-	local tex = "S01_Starburst2"
-	if o then
-		tex = o.tex or tex
-		o.tex = nil
-		for k, v in o do
-			t[k] = v
-		end
-	end
-	return em(id, "FLASH", tex, "low", at, dur, s, STARC, "linearOut", "linearOut", t)
-end
-
-local function glow(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
-		alpha_keys = SOFT(0.45, 0.6, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
-end
-
--- Flat ring lying on the ground plane (RingThick, bright gold, lifted so it does not sink into the floor plate).
-local function ring(id: string, tier: string, at: number, dur: number, s0: number, s1: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		orient = "VelocityPerpendicular",
-		speed = 0.01,
-		spread = 0,
-		size_keys = { { 0, s0 }, { 1, 1.25 * s1 } },
-		alpha_keys = { { 0, 0.05 }, { 0.5, 0.3 }, { 1, 1 } },
-		att_offset = { 0, 0.6, 0 },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "RING", "RingThick", tier, at, dur, s1, RIM, "outCubic", "linearOut", t)
-end
-
--- Radial burst of FAT flame lenses (PaintLick lying along their velocity): random speed, never equal spokes; they swell then shrink.
-local function spikes(id: string, tier: string, at: number, dur: number, s: number, n: number, v: number)
-	return em(id, "CORE", "S01_PaintLick", tier, at, dur, s, FLAME, "linearOut", "linearOut", {
-		count = n,
-		lifetime = dur / 1000 - 0.02,
-		speed_range = { 4 * v, 10 * v },
-		spread = 180,
-		drag = 4,
-		squash = 0.05,
-		orient = "VelocityParallel",
-		size_keys = { { 0, 0.5 * s }, { 0.3, s }, { 1, 0.2 * s } },
-		alpha_keys = FLAME_ALPHA,
-		neon = true,
-	})
-end
-
-local function embers(id: string, tier: string, at: number, dur: number, s: number, n: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = math.max(1, n // 3), -- each PaintSparks particle is a sheet of ~16 sparks and shards
-		lifetime = dur / 1000,
-		speed_range = { 3, 8 },
-		spread = 180,
-		drag = 3,
-		rot = { 0, 360 },
-		size_keys = { { 0, 2.4 * s }, { 1, 0.4 * s } },
-		alpha_keys = EMB_ALPHA,
-		neon = true,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "S01_PaintSparks", tier, at, dur, s, BODY, "linearOut", "linearOut", t)
-end
-
--- Upright flame tongues (PaintTongueA/B/C sprites, o.tex picks one: curled asymmetric tongues with side licks), rising (emit_dir Top), small roll so they sway,
--- size grows then shrinks, gold -> orange -> red, additive. Overlapping layers of different sizes build the fire.
-local function tongues(
-	id: string,
-	role: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	life: number,
-	o: { [string]: any }
-): { [string]: any }
-	local tex = o.tex or "S01_PaintTongueA"
-	o.tex = nil
-	local t: { [string]: any } = {
-		lifetime = life,
-		speed_range = { 1.5, 3 },
-		spread = 22,
-		emit_dir = "Top",
-		rot = { -14, 14 },
-		rot_speed = { -20, 20 },
-		squash = 0.1,
-		size_keys = { { 0, 0.45 * s }, { 0.3, s }, { 1, 0.15 * s } },
-		alpha_keys = FLAME_ALPHA,
-		neon = true,
-	}
-	for k, v in o do
-		t[k] = v
-	end
-	return em(id, role, tex, tier, at, dur, s, FLAME, "linearOut", "linearOut", t)
-end
-
--- A second, smaller and quicker flame layer over the body (different size and lifetime so the tongues do not stack as one).
-local function licks(id: string, tier: string, at: number, dur: number, s: number, life: number, o: { [string]: any })
-	local t: { [string]: any } = {
-		tex = "S01_PaintTongueB",
-		speed_range = { 2.5, 4.5 },
-		spread = 16,
-		rot = { -22, 22 },
-		size_keys = { { 0, 0.5 * s }, { 0.35, s }, { 1, 0.1 * s } },
-	}
-	for k, v in o do
-		t[k] = v
-	end
-	return tongues(id, "CORE", tier, at, dur, s, life, t)
-end
-
--- Wide flame carpet / breath bed (PaintBed) that drifts sideways while it stays upright to the camera.
-local function bed(id: string, tier: string, at: number, dur: number, s: number, life: number, o: { [string]: any })
-	local t: { [string]: any } = {
-		tex = "S01_PaintBed",
-		speed_range = { 1, 4 },
-		spread = 80,
-		rot = { -5, 5 },
-		squash = 0.05,
-		size_keys = { { 0, 0.45 * s }, { 0.4, s }, { 1, 0.35 * s } },
-	}
-	for k, v in o do
-		t[k] = v
-	end
-	return tongues(id, "CORE", tier, at, dur, s, life, t)
-end
-
-local AT = { 0, 0.9, 0 }
-
--- Hit beat; k = 1 normal, 1.4 heavy, 1.9 boss. A cream star flash + radial fat flame lenses + red glow held to the end + embers +
--- smoke; heavy / boss add the flat gold ring (boss: two rings, no smoke) and are visibly larger and longer. Every window ends inside durMs.
-local function hit(sfx: string, durMs: number, k: number, flashMs: number, n: number, withRing: boolean)
-	local v = math.sqrt(k)
-	local layers = {
-		flameFlash("hit_flash" .. sfx, 0, flashMs, 3.2 * k),
-		spikes("hit_spikes" .. sfx, "low", 0, math.floor(durMs * 0.85), 2.6 * k, n, v),
-		glow("hit_glow" .. sfx, "low", 30, durMs - 30, 4.6 * v, GLOWC),
-		embers("hit_embers" .. sfx, "full", 60, durMs - 80, 0.6 * k, n // 2, { lifetime = 0.3 }),
-		em(
-			"hit_smoke" .. sfx,
-			"SMOKE-DUST",
-			"S01_PaintSmoke",
-			"full",
-			40,
-			durMs - 60,
-			1.8 * k,
-			SMOKE,
-			"outCubic",
-			"linearOut",
-			{
-				count = 1,
-				lifetime = 0.5,
-				speed_range = { 0.3, 1.2 },
-				spread = 180,
-				rot = { 0, 360 },
-				size_keys = { { 0, 0.8 * k }, { 0.5, 1.8 * k }, { 1, 1.0 } },
-				alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
-				neon = false,
-			}
-		),
-	}
-	if withRing then
-		local rd = math.floor(durMs * 0.7)
-		table.insert(layers, ring("hit_ring" .. sfx, "full", 0, rd, 0.8, 2.0 + 0.9 * k))
-		if k > 1.5 then -- boss: a second, later, smaller ring replaces the smoke (6-layer cap)
-			table.remove(layers, 5)
-			table.insert(layers, ring("hit_ring2" .. sfx, "full", 90, rd - 90, 0.6, 1.6 * k))
-		end
-	end
-
-	return { dur_ms = durMs, layers = layers }
 end
 
 S01.beats = {
-	-- Idle (3000 loop): red heat halo under, fat gold-red flame tongues licking up from the dragon head in two sizes, embers, soft rim.
+	-- Idle (6 emitters, 5 motion systems): saucer + cone (steady), lifted motes (rise), drones (swoop), scan sweep (turns) and a mint ground
+	-- light pool. Live: saucer 1 + cone 1 + motes 18 + drones 6 + sweep 1 + pool 1 = 28 (Secret idle cap 36). Low keeps saucer + cone.
 	idle = {
-		dur_ms = 3000,
+		dur_ms = 2000,
 		loop = true,
+		flare = {
+			every = 8, -- "scan pulse": the beam widens to a board-wide scan for 0.9 s
+			beat = {
+				burst("fl_cone", "CORE", "TractorCone", "full", 0, 900, 14, HOT, {
+					size_start = 5,
+					att_offset = { 0, 1.0, 0 },
+					alpha_keys = { { 0, 0.5 }, { 0.4, 0.35 }, { 1, 1 } },
+				}),
+				burst("fl_scan", "RING", "ScanSweep", "full", 0, 900, 18, RAMP, {
+					size_start = 6,
+					ground = true,
+					att_offset = { 0, M.FLOOR, 0 },
+					rot_speed = { 120, 120 },
+					alpha_keys = { { 0, 0.6 }, { 0.5, 0.4 }, { 1, 1 } },
+				}),
+				flash("fl_glow", "SoftGlow", 0, 700, 12, RAMP, { att_offset = SAUCER }),
+			},
+		},
 		layers = {
-			light("idle_light", "full", 0, 3000, 5.0, 0.45, "pulse"),
-			em("idle_heat", "GLOW", "SoftGlow", "low", 0, 3000, 3.0, GLOWC, "easeOut", "snap", {
-				count = 1, -- one long-lived heat halo per loop
-				lifetime = 2.0,
-				size_start = 2.0,
-				att_offset = AT,
-				alpha_keys = SOFT(0.7, 0.55, 0.7),
-			}),
-			tongues("idle_flame", "CORE", "low", 0, 3000, 2.4, 1.4, {
-				tex = "S01_PaintRoll",
-				rate = 3,
-				count = 1,
-				att_offset = { 0, 0.8, 0 },
-				speed_range = { 0.2, 0.6 },
-			}),
-			licks("idle_flame2", "full", 0, 3000, 1.6, 1.0, {
-				tex = "S01_PaintTall",
-				rate = 4,
-				count = 1,
+			steady("idle_saucer", "CORE", "UfoSaucer", "low", 5, HOT, { att_offset = SAUCER, vis = 0.1 }),
+			steady("idle_cone", "CORE", "TractorCone", "low", 7, { PALE, MINT, MINT }, {
 				att_offset = { 0, 0.9, 0 },
-				speed_range = { 0.4, 1.0 },
+				vis = 0.55,
 			}),
-			em("idle_embers", "SPARKS", "S01_PaintSparks", "full", 0, 3000, 1.0, BODY, "linearOut", "linearOut", {
-				rate = 1.5,
-				count = 1,
+			stream("idle_motes", "SPARKS", "ManaMote", "full", 0.6, RAMP, {
+				rate = 10,
 				lifetime = 1.8,
-				rot = { 0, 360 },
-				speed_range = { 0.4, 1.4 },
-				spread = 40,
+				speed = 2.4,
+				spread = 8,
 				emit_dir = "Top",
-				att_offset = { 0, 1.1, 0 },
-				size_keys = { { 0, 1.0 }, { 1, 0.3 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-				neon = true,
+				att_offset = { 0, -1.6, 0 },
+				rot_speed = { -90, 90 },
 			}),
-			em("idle_rim", "RING", "RingThin", "full", 0, 3000, 3.0, { GOLD, GOLD, RED }, "linearOut", "snap", {
-				count = 1,
+			stream("idle_drones", "SPARKS", "DroneDot", "full", 1.1, HOT, {
+				rate = 3,
 				lifetime = 2,
-				size_start = 2.8,
-				orient = "VelocityPerpendicular",
-				speed = 0.01,
-				spread = 0,
-				rot = { 11, 37 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 0.8, 0 },
-				alpha_keys = SOFT(0.8, 0.7, 0.8),
+				speed = 4,
+				accel = { -4, 0.4, 0 }, -- out and back along an arc: a drone swooping over the top
+				spread = 12,
+				emit_dir = "Right",
+				att_offset = { -3.5, 3.2, 0 },
+				alpha_keys = { { 0, 1 }, { 0.2, 0.1 }, { 0.8, 0.1 }, { 1, 1 } },
+			}),
+			steady("idle_scan", "RING", "ScanSweep", "full", 14, RAMP, {
+				ground = true,
+				pool = true,
+				rot_speed = { 40, 40 },
+				vis = 0.65,
+			}),
+			steady("idle_pool", "GLOW", "SoftGlow", "full", 18, { MINT, DEEP, DEEP }, {
+				pool = true,
+				ground = true,
+				vis = 0.7,
 			}),
 		},
 	},
-	-- Fire (200): gold motes gather into the die (0-120), the red rim swells, a flame jet leaves forward at 100.
+	-- Windup 0.15 s: the saucer lens flashes and a spark falls out.
 	fire = {
-		dur_ms = 200,
+		dur_ms = 250,
 		layers = {
-			em("fire_gather", "SPARKS", "HardGlow", "low", 0, 120, 0.7, BODY, "linearOut", "linearOut", {
+			flash("fire_lens", "Star4", 0, 150, 1.6, HOT, { att_offset = LENS }),
+			burst("fire_motes", "SPARKS", "ManaMote", "full", 0, 250, 0.4, RAMP, {
 				count = 3,
-				lifetime = 0.12,
-				speed_range = { 4, 8 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
-				squash = 0,
-				size_keys = { { 0, 0.7 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
+				lifetime = 0.25,
+				speed = 3,
+				spread = 40,
+				emit_dir = "Bottom",
+				att_offset = LENS,
 			}),
-			em("fire_rim", "CORE", "S01_PaintStreak", "low", 0, 120, 2.2, FLAME, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.12,
-				speed_range = { 8, 12 },
-				shape = "Sphere",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				orient = "VelocityParallel",
-				att_offset = { 0, 1, 0 },
-				squash = 0.1,
-				size_keys = { { 0, 1.0 }, { 0.5, 2.2 }, { 1, 0.5 } },
-				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("fire_muzzle", "FLASH", "S01_PaintStreak", "low", 100, 90, 4.0, FLAME, "linearOut", "linearOut", {
-				count = 2,
-				lifetime = 0.09,
-				speed_range = { 6, 12 },
-				spread = 10,
+		},
+	},
+	-- A thin mint beam bolt: bright head, soft tail, motes.
+	flight = {
+		dur_ms = 400,
+		layers = {
+			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.2, { PALE, MINT, TEAL }, "snap", "linearOut", {
+				count = 1,
+				rate = 20,
+				lifetime = 0.25,
+				speed = 1.5,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				squash = 0.1,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 1.4 }, { 0.4, 4.0 }, { 1, 0.8 } },
-				alpha_keys = { { 0, 0.25 }, { 0.5, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			flameFlash("fire_flare", 100, 100, 2.4, { att_offset = { 0, 1, 0 } }),
-			light("fire_light", "full", 0, 200, 6.0, 1.2, "easeOut"),
-		},
-	},
-	-- Flight (300): ONE connected, growing meteor-fire. A small round locked head (CORE, <= 1.3 studs: Layers.travelScale pins the
-	-- largest non-SPARKS size to ~1.2-1.44, so everything big rides role SPARKS). A locked PaintStreak grows 1.2 -> 5.2 studs over the
-	-- flight (one particle lives 0.4 s, re-seeded every 1/6 s), a world-space ragged lens trail and a red-maroon streak tail are
-	-- emitted at 100 / 60 per s so neighbours overlap, embers shed behind, a red glow locked to the head. All start at 0.
-	flight = {
-		dur_ms = 300,
-		layers = {
-			em("flight_dart", "CORE", "S01_PaintFireball", "low", 0, 300, 1.3, STARC, "linearOut", "linearOut", {
-				count = 1,
-				rate = 24,
-				lifetime = 0.2,
 				locked_to_part = true,
-				speed_range = { 0.01, 0.05 },
-				spread = 0,
-				rot = { 0, 360 },
-				rot_speed = { -120, 120 },
-				size_keys = { { 0, 0.8 }, { 0.4, 1.3 }, { 1, 0.9 } },
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
+				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_body", "SPARKS", "S01_PaintStreak", "low", 0, 300, 5.2, FLAME, "linearOut", "linearOut", {
+			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.8, DARK, "linearOut", "linearOut", {
 				count = 1,
-				rate = 6,
-				lifetime = 0.4,
+				rate = 20,
+				lifetime = 0.35,
+				speed = 0.4,
+				size_start = 1.2,
+				squash = -0.7,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 3 },
 				locked_to_part = true,
-				speed_range = { 0.2, 0.5 },
-				spread = 0,
-				emit_dir = "Back",
-				orient = "VelocityParallel",
 				aim = true,
-				squash = 0.05,
-				size_keys = { { 0, 1.2 }, { 0.7, 5.0 }, { 1, 5.4 } },
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.35 }, { 1, 0.85 } },
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("flight_long", "SPARKS", "S01_PaintLick", "full", 0, 300, 3.4, FLAME, "linearOut", "linearOut", {
-				count = 1,
-				rate = 50,
-				lifetime = 0.2,
-				speed_range = { 1, 3 },
-				spread = 5,
-				squash = 0.1,
-				orient = "VelocityParallel",
-				aim = true,
-				emit_dir = "Back",
-				size_keys = { { 0, 1.4 }, { 0.3, 3.4 }, { 1, 0.8 } },
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = true,
-			}),
-			em(
-				"flight_tail",
-				"SPARKS",
-				"S01_PaintStreak",
-				"full",
-				0,
-				300,
-				4.2,
-				{ RED, RED, DARK },
-				"linearOut",
-				"linearOut",
-				{
-					count = 1,
-					rate = 30,
-					lifetime = 0.3,
-					speed_range = { 2, 4 },
-					spread = 4,
-					squash = 0.05,
-					orient = "VelocityParallel",
-					aim = true,
-					emit_dir = "Back",
-					size_keys = { { 0, 2.4 }, { 0.3, 4.2 }, { 1, 2.8 } },
-					alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
-					neon = true,
-				}
-			),
-			em("flight_embers", "SPARKS", "S01_PaintSparks", "full", 0, 300, 1.0, BODY, "linearOut", "linearOut", {
-				count = 1,
-				rot = { 0, 360 },
-				rate = 9,
-				lifetime = 0.4,
-				speed_range = { 1, 3 },
-				spread = 30,
-				emit_dir = "Back",
-				size_keys = { { 0, 1.4 }, { 1, 0.4 } },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.4, GLOWC, "snap", "linearOut", {
+			em("fl_motes", "SPARKS", "ManaMote", "full", 0, 400, 0.4, DARK, "linearOut", "linearOut", {
 				count = 1,
 				rate = 10,
-				lifetime = 0.25,
+				lifetime = 0.35,
+				speed = 1,
+				spread = 20,
+				emit_dir = "Back",
 				locked_to_part = true,
-				speed_range = { 0, 0.1 },
-				spread = 0,
-				size_keys = { { 0, 1.4 }, { 0.5, 2.4 }, { 1, 1.6 } },
-				alpha_keys = SOFT(0.55, 0.7, 1),
-			}),
-		},
-	},
-	hit = {
-		normal = hit("", 350, 1, 220, 4, false),
-		heavy = hit("_heavy", 400, 1.4, 300, 5, true),
-		boss = hit("_boss", 700, 1.9, 480, 7, true),
-	},
-	ability = {
-		-- [1] pierce (per victim behind the target): not the normal hit: a flame burst + 8 fat flame lenses + 4 embers, no glow, no smoke.
-		{
-			name = "pierce",
-			dur_ms = 300,
-			layers = {
-				flameFlash("pierce_flash", 0, 220, 3.2),
-				spikes("pierce_spikes", "low", 0, 280, 2.4, 4, 1.0),
-				embers("pierce_embers", "full", 60, 220, 0.55, 6, { lifetime = 0.22 }),
-			},
-		},
-		-- [2] pre (Wyrmfire telegraph, 300 ms before the tick): fat flame lenses stream INTO the die from a sphere, a flame swells
-		-- on the die, a red glow grows and a flat gold ring shrinks inward.
-		{
-			name = "pre",
-			dur_ms = 300,
-			layers = {
-				em("pre_gather", "SPARKS", "S01_PaintLick", "low", 0, 300, 1.6, FLAME, "linearOut", "linearOut", {
-					count = 7,
-					lifetime = 0.28,
-					speed_range = { 8, 12 },
-					shape = "Sphere",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					orient = "VelocityParallel",
-					att_offset = { 0, 1, 0 },
-					squash = 0.1,
-					size_keys = { { 0, 0.6 }, { 0.5, 1.6 }, { 1, 0.3 } },
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
-					neon = true,
-				}),
-				tongues("pre_flame", "CORE", "full", 0, 300, 2.6, 0.3, {
-					tex = "S01_PaintTongueC",
-					rate = 12,
-					att_offset = { 0, 0.9, 0 },
-					speed_range = { 0.5, 1.5 },
-					size_keys = { { 0, 0.5 }, { 1, 2.6 } },
-					alpha_keys = { { 0, 0.5 }, { 0.7, 0.4 }, { 1, 1 } },
-				}),
-				glow("pre_glow", "full", 0, 300, 4.5, GLOWC, {
-					att_offset = { 0, 1, 0 },
-					size_keys = { { 0, 1.4 }, { 1, 4.5 } },
-					alpha_keys = SOFT(0.45, 0.55, 1),
-				}),
-				ring("pre_ring", "full", 0, 280, 3.0, 0.8),
-			},
-		},
-		-- [3] trigger (server tick, die top): a big flame burst, 9 uneven fat flame lenses, flat ring, embers, light + tint.
-		{
-			name = "trigger",
-			dur_ms = 720,
-			layers = {
-				flameFlash("proc_disc", 0, 450, 5.4, {
-					tex = "S01_PaintFireball",
-					att_offset = { 0, 1, 0 },
-					size_keys = { { 0, 1.8 }, { 0.3, 5.2 }, { 1, 3.4 } },
-				}),
-				flameFlash("proc_star", 0, 420, 7.0, { att_offset = { 0, 1, 0 } }),
-				ring("proc_ring", "low", 40, 360, 0.8, 4.5),
-				tx("proc_label", 120, 600, nil, CREAM, "die", 1.2),
-				embers("proc_embers", "full", 80, 420, 0.5, 8, { speed_range = { 3, 9 }, accel = { 0, 3, 0 } }),
-				light("proc_light", "full", 0, 400, 6.0, 1.2, "easeOut"),
-				-- (the gold screen tint was dropped: a Secret die is capped at 6 layers per beat, and 7 stopped the whole Dice module loading)
-			},
-		},
-		-- [4] lane (LOOP, one per segment, ~13 studs apart along the REAL path, ignited exit -> entrance by the wiring with S01.sweepDelay,
-		-- cancelled at Wf.T + Wf.Dur): a CARPET of painted flame. A wide PaintBed drifts and swells (the ignition pop is its t=0 burst),
-		-- curled tongues lick over it, hold = true keeps both emitters up to ctx.holdS (loop=true alone does nothing). 1 emitter x 12 segments = 12 of the 24-emitter FxCore pool (the old 4 x 7 = 28 starved segments), ~6 live each.
-		{
-			name = "lane",
-			dur_ms = 1000,
-			loop = true,
-			layers = {
-				bed("lane_flame", "low", 0, 1000, 7.0, 2, {
-					rate = 6, -- one emitter per segment, ~7.5 studs apart: neighbours overlap into one unbroken strip
-					count = 2, -- ignition pop at t=0 (the flame front as each segment lights)
-					hold = true,
-					spread = 15,
-					speed_range = { 0.2, 1 },
-					size_keys = { { 0, 4.0 }, { 0.25, 7.0 }, { 1, 5.0 } },
-					att_offset = { 0, 0.3, 0 },
-				}),
-			},
-		},
-		-- [5] burn_end (per segment, 300): the carpet collapses: a flame bed and fat tongues shrink to red, a red glow, embers rise.
-		{
-			name = "burn_end",
-			dur_ms = 300,
-			layers = {
-				tongues("burnend_flames", "CORE", "low", 0, 300, 4.0, 0.28, {
-					tex = "S01_PaintTongueC",
-					count = 2,
-					att_offset = { 0, 0.4, 0 },
-					spread = 70,
-					size_keys = { { 0, 3.0 }, { 0.3, 4.0 }, { 1, 0.3 } },
-				}),
-				bed("burnend_puff", "full", 0, 300, 9.0, 0.28, {
-					count = 2,
-					att_offset = { 0, 0.3, 0 },
-					size_keys = { { 0, 9.0 }, { 1, 1.6 } },
-				}),
-			},
-		},
-	},
-	-- Per-enemy burn (status label badges never render, R15): start flame puff, 1 s loop of licking flames, end puff.
-	status = {
-		start = {
-			dur_ms = 280,
-			layers = {
-				tx("st_label", 0, 280, nil, CREAM, "enemy", 0.9),
-				tongues("status_flame", "CORE", "low", 0, 280, 1.8, 0.28, {
-					tex = "S01_PaintTongueC",
-					count = 2,
-					att_offset = AT,
-					spread = 40,
-				}),
-				embers("status_puff", "low", 0, 280, 0.5, 6, {
-					lifetime = 0.3,
-					speed_range = { 1, 3 },
-					spread = 70,
-					att_offset = AT,
-					accel = { 0, 2, 0 },
-				}),
-				em("status_glow", "GLOW", "SoftGlow", "full", 0, 280, 2.0, HOTG, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.28,
-					size_start = 1.0,
-					att_offset = AT,
-					alpha_keys = SOFT(0.6, 0.7, 1),
-					neon = true,
-				}),
-			},
-		},
-		loop = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				tongues("loop_puff", "CORE", "low", 0, 2000, 1.9, 1.2, {
-					tex = "S01_PaintTongueB",
-					rate = 4,
-					count = 1,
-					att_offset = { 0, 0.9, 0 },
-					speed_range = { 0.8, 1.8 },
-				}),
-				em("loop_embers", "SPARKS", "S01_PaintSparks", "low", 0, 2000, 0.9, BODY, "linearOut", "linearOut", {
-					rate = 2,
-					count = 1,
-					lifetime = 1.0,
-					rot = { 0, 360 },
-					speed_range = { 0.5, 1.5 },
-					spread = 50,
-					emit_dir = "Top",
-					att_offset = AT,
-					size_keys = { { 0, 0.9 }, { 1, 0.3 } },
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("loop_glow", "GLOW", "SoftGlow", "full", 0, 2000, 2.0, GLOWC, "outCubic", "linearOut", {
-					count = 1, -- one glow for the whole 2 s loop
-					lifetime = 2,
-					size_start = 1.4,
-					att_offset = AT,
-					alpha_keys = SOFT(0.65, 0.7, 1),
-				}),
-			},
-		},
-		stop = {
-			dur_ms = 300,
-			layers = {
-				tongues("end_puff", "CORE", "low", 0, 300, 1.8, 0.3, {
-					tex = "S01_PaintTongueA",
-					count = 2,
-					att_offset = AT,
-					size_keys = { { 0, 1.6 }, { 1, 0.2 } },
-					colors = { RED, RED, DARK },
-				}),
-			},
-		},
-	},
-	-- Merge (1400): soft gold flare + flat ground ring, a fat flame breath forward (0-600), a red glow peaking ~900, the flame carpet
-	-- from 400, embers. The dust ring, sparks, pillar and tint are dropped (6-layer cap).
-	merge = {
-		dur_ms = 1400,
-		layers = {
-			flash("ma_flare", 0, 120, 4.5),
-			ring("mb_ring", "low", 0, 500, 0.8, 4.6),
-			em("md_breath", "CORE", "S01_PaintStreak", "full", 0, 600, 6.0, FLAME, "linearOut", "linearOut", {
-				count = 2,
-				lifetime = 0.6,
-				speed_range = { 8, 16 },
-				spread = 6,
-				squash = 0.1,
-				orient = "VelocityParallel",
-				emit_dir = "Right",
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 1.5 }, { 0.4, 6.0 }, { 1, 1.2 } },
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = true,
 			}),
-			glow("md_glow", "full", 200, 900, 5.0, GLOWC, {
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 2.0 }, { 0.5, 5.0 }, { 1, 4.0 } },
-			}),
-			bed(
-				"md_carpet",
-				"low",
-				400,
-				1000,
-				4.0,
-				1.0,
-				{ tex = "S01_PaintRoll", rate = 7, count = 1, att_offset = { 0, 0.4, 0 } }
-			),
-			embers(
-				"md_embers",
-				"full",
-				300,
-				700,
-				0.45,
-				10,
-				{ lifetime = 0.5, att_offset = { 0, 1, 0 }, accel = { 0, 3, 0 } }
-			),
 		},
 	},
-	-- Summon (550): flat ring, a flame bed + fat tongues burst up, a soft gold core that pops and fades by 300, embers last.
-	summon = {
-		dur_ms = 550,
-		layers = {
-			ring("summon_ring", "low", 0, 350, 0.8, 3.5),
-			bed("summon_flame_puff", "low", 0, 400, 3.6, 0.4, {
-				tex = "S01_PaintRoll",
-				count = 2,
-				att_offset = { 0, 0.6, 0 },
-				spread = 30,
-				size_keys = { { 0, 1.2 }, { 0.5, 3.6 }, { 1, 0.6 } },
+	hit = { normal = hit("", 1, 6), heavy = hit("_heavy", 1.25, 8), boss = hit("_boss", 1.7, 10) },
+	ability = {
+		M.beat("tug", 350, { -- [1] a thin beam grabs the target and drags it back; a lift spark
+			burst("tg_cone", "CORE", "TractorCone", "low", 0, 300, 3.5, HOT, {
+				size_start = 1.5,
+				alpha_keys = { { 0, 0.3 }, { 0.6, 0.3 }, { 1, 1 } },
 			}),
-			tongues("summon_tongues", "CORE", "full", 0, 400, 2.2, 0.4, {
-				tex = "S01_PaintTall",
+			burst("tg_pull", "TRAIL", "StreakRev", "full", 0, 300, 2.4, RAMP, {
 				count = 3,
-				att_offset = { 0, 0.8, 0 },
-				spread = 35,
+				speed_range = { 10, 14 },
+				spread = 6,
+				squash = -0.6,
+				orient = "VelocityParallel",
+				emit_dir = "Back",
 			}),
-			flash("summon_core", 0, 300, 3.0),
-			embers("summon_embers", "full", 0, 500, 0.45, 10, { lifetime = 0.4, att_offset = { 0, 1, 0 } }),
+			flash("tg_spark", "Sparkle4", 0, 200, 1.4, HOT, {}),
+		}),
+		M.beat("lift", 800, { -- [2] the target rises in a mini cone, spins, drops
+			burst("lf_cone", "CORE", "TractorCone", "low", 0, 700, 5, { PALE, MINT, MINT }, {
+				size_start = 2,
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.35 }, { 1, 1 } },
+			}),
+			burst("lf_spin", "SPARKS", "ManaMote", "full", 0, 700, 0.5, RAMP, {
+				count = 10,
+				lifetime = 0.7,
+				speed_range = { 3, 6 },
+				spread = 30,
+				emit_dir = "Top",
+				rot_speed = { 200, 400 },
+			}),
+			burst(
+				"lf_glow",
+				"GLOW",
+				"SoftGlow",
+				"low",
+				0,
+				700,
+				3.2,
+				HOT,
+				{ size_start = 1.2, att_offset = { 0, -1, 0 } }
+			),
+			flash("lf_drop", "Star4", 520, 200, 2, HOT, {}),
+		}),
+		M.beat("beam_drop", 800, { -- [3] the saucer drops a beam zone: a wide cone slams down, a sweep spreads
+			burst("bd_cone", "CORE", "TractorCone", "low", 0, 700, 10, { PALE, MINT, MINT }, {
+				size_start = 4,
+				att_offset = { 0, 4, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 1 } },
+			}),
+			burst("bd_sweep", "RING", "ScanSweep", "full", 100, 700, 12, RAMP, {
+				size_start = 3,
+				ground = true,
+				rot_speed = { 140, 140 },
+				alpha_keys = { { 0, 0.4 }, { 0.6, 0.4 }, { 1, 1 } },
+			}),
+			burst("bd_glow", "GLOW", "SoftGlow", "full", 0, 600, 8, DARK, { size_start = 2, ground = true }),
+		}),
+		M.beat("beam_zone", 2000, { -- [4] hang 4 s: the scan band turns, motes lift
+			stream("bz_sweep", "RING", "ScanSweep", "low", 10, RAMP, {
+				rate = 1,
+				lifetime = 2,
+				size_start = 10,
+				ground = true,
+				rot_speed = { 90, 90 },
+				alpha_keys = { { 0, 1 }, { 0.3, 0.5 }, { 0.7, 0.5 }, { 1, 1 } },
+			}),
+			stream("bz_motes", "SPARKS", "ManaMote", "full", 0.5, RAMP, {
+				rate = 8,
+				lifetime = 1.2,
+				speed = 3,
+				spread = 50,
+				emit_dir = "Top",
+			}),
+		}, true),
+		M.beat("warden", 900, { -- [5] the cone widens over the boss: a cage of bars closes
+			burst("wd_cone", "CORE", "TractorCone", "low", 0, 800, 9, HOT, {
+				size_start = 4,
+				att_offset = { 0, 1.5, 0 },
+				alpha_keys = { { 0, 0.4 }, { 0.6, 0.35 }, { 1, 1 } },
+			}),
+			burst("wd_dome", "RING", "KA_HexDome", "low", 100, 800, 7, RAMP, {
+				size_start = 4,
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			burst("wd_bars", "SPARKS", "ThinStreak", "full", 0, 700, 3, HOT, {
+				count = 8,
+				lifetime = 0.7,
+				speed = 1.5,
+				squash = -0.8,
+				shape = "Disc",
+				emit_dir = "Top",
+				orient = "VelocityParallel",
+			}),
+		}),
+		M.beat("tithe", 700, { -- [6] a coin-star leaps from the corpse up to the saucer
+			burst("th_coin", "CORE", "PipCoinStar", "low", 0, 600, 1.6, HOT, {
+				speed = 14,
+				emit_dir = "Top",
+				rot_speed = { 200, 200 },
+				alpha_keys = { { 0, 0.2 }, { 0.7, 0.2 }, { 1, 1 } },
+			}),
+			burst("th_trail", "TRAIL", "ThinStreak", "full", 0, 500, 2.4, DARK, {
+				count = 3,
+				speed = 13,
+				spread = 4,
+				emit_dir = "Top",
+				orient = "VelocityParallel",
+				squash = -0.7,
+			}),
+			flash("th_chime", "Sparkle4", 350, 250, 1.8, HOT, { att_offset = { 0, 5, 0 } }),
+		}),
+		M.beat("escort", 600, { -- [7] a drone peels off the saucer and darts to a neighbour
+			burst("es_drone", "CORE", "DroneDot", "low", 0, 550, 1.6, HOT, {
+				speed = 9,
+				emit_dir = "Right",
+				att_offset = SAUCER,
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+			}),
+			burst("es_trail", "TRAIL", "StreakRev", "full", 0, 500, 2.2, RAMP, {
+				count = 3,
+				speed = 8,
+				spread = 4,
+				emit_dir = "Right",
+				att_offset = SAUCER,
+				orient = "VelocityParallel",
+				squash = -0.7,
+			}),
+			burst("es_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.4, HOT, { size_start = 0.8, att_offset = SAUCER }),
+		}),
+		M.beat("armada", 500, { -- [8] three small saucers dive onto each victim and zap
+			burst("ar_fleet", "CORE", "DroneDot", "low", 0, 450, 1.3, HOT, {
+				count = 3,
+				speed = 10,
+				spread = 25,
+				emit_dir = "Bottom",
+				att_offset = { 0, 4, 0 },
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+			}),
+			burst("ar_zap", "SPARKS", "ManaMote", "full", 250, 250, 0.4, RAMP, { count = 6, speed = 8, spread = 180 }),
+			flash("ar_flash", "Star8", 250, 200, 2.2, HOT, {}),
+		}),
+		M.beat("descent", 600, { -- [9] the saucer's shadow crosses the lane and beams rain down
+			burst("de_shadow", "CORE", "SaucerShadow", "low", 0, 600, 14, SHADE, {
+				size_start = 6,
+				ground = true,
+				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
+			}),
+			burst("de_rain", "SPARKS", "ManaMote", "full", 0, 500, 0.4, RAMP, {
+				count = 14,
+				lifetime = 0.5,
+				speed = 8,
+				spread = 8,
+				shape = "Disc",
+				emit_dir = "Bottom",
+				att_offset = { 0, 4, 0 },
+			}),
+			burst("de_glow", "GLOW", "SoftGlow", "full", 100, 450, 7, RAMP, { size_start = 2, ground = true }),
+		}),
+		M.beat(
+			"abduct_shadow",
+			900,
+			{ -- [10] TAP 1/4: a huge dark saucer shadow falls over the lane, the floor light swells, the screen dims
+				burst("as_shadow", "CORE", "SaucerShadow", "low", 0, 900, 30, SHADE, {
+					size_start = 8,
+					ground = true,
+					alpha_keys = { { 0, 0.7 }, { 0.5, 0.4 }, { 1, 0.6 } },
+				}),
+				burst(
+					"as_pool",
+					"GLOW",
+					"SoftGlow",
+					"low",
+					100,
+					800,
+					20,
+					DARK,
+					{ size_start = 4, ground = true, att_offset = { 0, M.FLOOR, 0 } }
+				),
+				burst("as_saucer", "RING", "UfoSaucer", "full", 0, 900, 9, HOT, {
+					size_start = 3,
+					att_offset = { 0, 5.5, 0 },
+					alpha_keys = { { 0, 0.8 }, { 0.4, 0.1 }, { 1, 0.5 } },
+				}),
+				burst("as_motes", "SPARKS", "ManaMote", "full", 300, 600, 0.5, RAMP, {
+					count = 14,
+					lifetime = 0.6,
+					speed = 3,
+					spread = 180,
+					emit_dir = "Top",
+				}),
+				M.screen("as_vignette", 0, 300, 0.2, NIGHT),
+				M.light("as_light", 0, 800, 18, 4, MINT),
+			}
+		),
+		M.beat(
+			"abduct_beams",
+			1000,
+			{ -- [11] TAP 2/4: a beam drops on every enemy and lifts it: cone, spinning motes, glow
+				burst("ab_cone", "CORE", "TractorCone", "low", 0, 950, 7, { PALE, MINT, MINT }, {
+					size_start = 2,
+					att_offset = { 0, 1.5, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.3 }, { 1, 1 } },
+				}),
+				burst("ab_motes", "SPARKS", "ManaMote", "full", 0, 950, 0.5, RAMP, {
+					count = 12,
+					lifetime = 0.9,
+					speed_range = { 2, 5 },
+					spread = 20,
+					emit_dir = "Top",
+					rot_speed = { 200, 400 },
+				}),
+				burst("ab_glow", "GLOW", "SoftGlow", "full", 0, 900, 4, HOT, { size_start = 1.5 }),
+			}
+		),
+		M.beat("abduct_pluck", 600, { -- [12] TAP 3/4: the pluck flash, enemies are snatched upward
+			flash("ap_flash", "Star12", 0, 250, 14, HOT, {}),
+			burst("ap_scan", "RING", "ScanSweep", "low", 0, 500, 22, RAMP, {
+				size_start = 6,
+				ground = true,
+				rot_speed = { 200, 200 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 1 } },
+			}),
+			burst("ap_up", "SPARKS", "ManaMote", "full", 0, 550, 0.6, HOT, {
+				count = 30,
+				lifetime = 0.55,
+				speed_range = { 14, 22 },
+				spread = 60,
+				emit_dir = "Top",
+			}),
+			burst("ap_glow", "GLOW", "SoftGlow", "full", 0, 500, 16, RAMP, { size_start = 4, ground = true }),
+		}),
+		M.beat("abduct_depart", 600, { -- [13] TAP 4/4: the saucer leaves, mint motes fall like snow
+			burst("ad_saucer", "CORE", "UfoSaucer", "low", 0, 600, 7, HOT, {
+				speed = 18,
+				emit_dir = "Top",
+				att_offset = { 0, 4, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.5, 0.2 }, { 1, 1 } },
+			}),
+			burst("ad_fall", "SPARKS", "ManaMote", "full", 0, 600, 0.5, RAMP, {
+				count = 24,
+				lifetime = 0.6,
+				speed_range = { 2, 5 },
+				spread = 60,
+				shape = "Disc",
+				emit_dir = "Bottom",
+				att_offset = { 0, 5, 0 },
+			}),
+			burst("ad_glow", "GLOW", "SoftGlow", "full", 0, 500, 10, DARK, { size_start = 6, ground = true }),
+		}),
+	},
+	-- Summon: the saucer descends in a flash. Merge: the drones dock with the saucer.
+	summon = {
+		dur_ms = 500,
+		layers = {
+			burst("s01_sum_saucer", "CORE", "UfoSaucer", "low", 0, 500, 5, HOT, {
+				speed = -6,
+				emit_dir = "Top",
+				att_offset = { 0, 6, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.1 }, { 1, 1 } },
+			}),
+			burst("s01_sum_cone", "CORE", "TractorCone", "low", 150, 350, 6, HOT, {
+				att_offset = { 0, 0.9, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			flash("s01_sum_flash", "Star8", 0, 200, 4, HOT, { att_offset = SAUCER }),
+		},
+	},
+	merge = {
+		dur_ms = 450,
+		layers = {
+			burst("s01_mg_drones", "CORE", "DroneDot", "low", 0, 400, 1.4, HOT, {
+				count = 2,
+				speed = -5,
+				spread = 10,
+				emit_dir = "Right",
+				att_offset = { 4, 3.2, 0 },
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+			}),
+			burst("s01_mg_scan", "RING", "ScanSweep", "low", 100, 350, 8, RAMP, {
+				size_start = 2,
+				ground = true,
+				rot_speed = { 200, 200 },
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.4 }, { 1, 1 } },
+			}),
+			flash("s01_mg_flash", "Sparkle4", 250, 200, 3, HOT, { att_offset = SAUCER }),
 		},
 	},
 }

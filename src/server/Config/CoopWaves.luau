@@ -12,8 +12,11 @@ CoopWaves.InitialHp = 100
 -- this on top it reached 3-4x the boss from wave ~40). Duel waves (plain) are untouched. *tune*
 CoopWaves.RegularGrowth = 0.1 -- half of the old 0.2 (Co-op / Solo; the owner halved the Grunt and Runner scaling)
 local SLOTS = 10 -- regular monsters per wave before the x2 (the base chain steps over this many)
--- Every mode sends SLOTS Grunts and Runners per wave at the full per-slot HP step (the old x2 count / half step was reverted).
-local COOP_SLOTS, COOP_STEP = SLOTS, 1
+-- Co-op / Solo / Duel send NormalFastCountMul times as many Grunts and Runners per wave (Match.spawn spaces them that much closer),
+-- each at 1 / mul of the per-slot HP step, so the wave-to-wave base chain is unchanged (mul x slots x d / mul = slots x d).
+-- Brutes and Bosses keep their count and full step. Set to 1 for the plain 10-slot waves.
+CoopWaves.NormalFastCountMul = 2
+local COOP_SLOTS, COOP_STEP = SLOTS * CoopWaves.NormalFastCountMul, 1 / CoopWaves.NormalFastCountMul
 
 -- Flat HP added per slot (owner's exact Random Dice formula): d(1) = 10 and d(w) = d(w-1) + Delta(w) with
 -- Delta(w) = 10 x ceil(w / 10) for 2 <= w <= 50 (d(10) = 100, d(11) = 120, d(20) = 300, d(50) = 1500) and
@@ -51,7 +54,7 @@ local function countUpTo(pred: (number) -> boolean, wave: number): number
 end
 
 -- `base` is this wave's b. Returns the wave's queue and the next wave's b (this wave's last regular monster's Base HP).
--- `plain` (1v1 Duel): ten mobs every wave (as Co-op), no Co-op boss or brute; the Duel boss is added by Match at wave end
+-- `plain` (1v1 Duel): NormalFastCountMul x ten mobs every wave (as Co-op), no Co-op boss or brute; the Duel boss is added by Match at wave end
 -- (docs/_archive/DUEL_SCALING.md). Runners grow with the wave instead.
 function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 	local d = CoopWaves.Step(wave)
@@ -59,7 +62,7 @@ function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 	if plain then
 		boss, brute = false, false
 	end
-	local slots, stepMul = COOP_SLOTS, COOP_STEP -- Duel waves too
+	local slots, stepMul = COOP_SLOTS, COOP_STEP -- Duel waves too: more mobs at a smaller per-slot HP step
 	local count = if boss then 1 else slots
 	local runnerCount = if plain then math.min(5, wave // 3) else 0
 	if brute then
@@ -70,6 +73,7 @@ function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 			elseif wave >= 67 then 7
 			else 6
 	end
+	runnerCount *= CoopWaves.NormalFastCountMul -- more slots: the same share of fast mobs
 	local mul = if plain then 1 else 1 + CoopWaves.RegularGrowth * math.max(0, countUpTo(CoopWaves.IsBoss, wave) - 1)
 	local queue = table.create(count)
 	for slot = 1, count do

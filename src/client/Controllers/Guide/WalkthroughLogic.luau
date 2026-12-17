@@ -71,6 +71,27 @@ local STEPS = {
 		{ Open = "Quests", Hud = "Quests", Text = "Select a completed quest.", Target = "GuideQuestDone" },
 		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM.", Target = "GuideClaim" },
 	},
+	-- Guidebook II
+	G12 = { -- Summon dice in runs
+		{ Open = "Play", Hud = "Play", Text = "Press SOLO.", Target = "GuideSolo" },
+		{ Text = "Press SUMMON in the run to place dice." },
+	},
+	G13 = { -- Merge dice
+		{ Text = "Drag a die onto a matching die to merge them." },
+	},
+	G14 = { -- Reach pip 5
+		{ Text = "Keep merging matching dice: each merge adds a pip." },
+	},
+	G15 = { -- Clear World 1, Stage 1
+		{ Open = "Play", Hud = "Play", Text = "Pick World 1, Stage 1 and play it to the end." },
+	},
+	G16 = { -- Level a die to 3
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE until it is level 3.", Target = "Upgrade" },
+	},
+	G17 = { -- Claim a Dice quest
+		{ Open = "Quests", Hud = "Quests", Text = "Open the Dice tab and claim a finished quest." },
+	},
 	G10 = { -- Redeem the code
 		{
 			Open = "Codes",

@@ -32,6 +32,30 @@ function SettingsLogic.fromFraction(id: string, f: number): any
 	return SettingsLogic.clean(def, min + ((def.max :: number) - min) * math.clamp(f, 0, 1))
 end
 
+-- Sprite name (SettingsSprites) per drawn setting; every non-HIDDEN def needs one.
+SettingsLogic.ICON = {
+	autoSkipWaves = "AutoSkip",
+	damageNumbers = "DamageNumbers",
+	waveAnnouncements = "Announce",
+	autoCloseMenus = "AutoClose",
+	autoUltimate = "AutoSkip", -- no art of its own yet: shares the auto icon
+	effectsQuality = "EffectsQuality",
+	projectileEffects = "Projectile",
+	shadows = "Shadows",
+	screenShake = "ScreenShake",
+	uiScale = "UiScale",
+	effectScale = "EffectScale",
+	masterVolume = "MasterVolume",
+	musicVolume = "Music",
+	sfxVolume = "SoundEffects",
+	interfaceVolume = "InterfaceSounds",
+	ambienceVolume = "Ambience",
+	highContrast = "HighContrast",
+	showFps = "ShowFps",
+	hideOthersEffects = "HideOthers",
+	notifications = "Notifications",
+}
+
 -- Phone description plan: one line, shrunk to fit the column (never under 70% of `size`); hidden when it cannot fit, so no row ever shows a
 -- clipped sentence or grows past the list. widthAtSize = the text's measured width at `size`. Returns textSize, show.
 function SettingsLogic.phoneDesc(widthAtSize: number, colW: number, size: number): (number, boolean)

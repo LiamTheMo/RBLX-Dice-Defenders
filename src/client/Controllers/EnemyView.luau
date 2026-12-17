@@ -15,6 +15,9 @@ local EnemyRig = require(script.Parent.EnemyRig)
 local EnemyStatus = require(ReplicatedStorage.Shared.EnemyStatus)
 local EnemyStatusStrip = require(script.Parent.EnemyStatusStrip)
 local BossAbilityPlayer = require(script.Parent.BossAbilityPlayer)
+local BossFxRegistry = require(script.Parent.Effects.Boss.BossFxRegistry)
+local BossClips = require(script.Parent.BossClips)
+local BossClipDirector = require(script.Parent.BossClipDirector)
 local NetClient = require(script.Parent.NetClient)
 local Projectiles = require(script.Parent.Effects.Projectiles)
 local RarityEffects = require(script.Parent.Effects.RarityEffects)
@@ -26,7 +29,6 @@ local RareFx = require(script.Parent.Effects.NewDice.RareFx)
 local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local EpicCues = require(script.Parent.Effects.NewDice.EpicCues)
 local MythicSecretFx = require(script.Parent.Effects.NewDice.MythicSecretFx)
-local BossAura = require(script.Parent.Effects.BossAura.BossAura)
 local EnemyFx = require(script.Parent.Effects.EnemyFx)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
@@ -66,12 +68,16 @@ local function setScale(e, s: number)
 	e.scale = s
 end
 
+local waiting: { [number]: boolean } = {} -- boss records whose own model is still loading (spawn below)
+
 local function remove(id: number)
+	waiting[id] = nil
 	local e = enemies[id]
 	if e then
 		BossAbilityPlayer.Remove(e)
+		BossFxRegistry.Removed(e) -- a boss kit module drops its per-boss effects
+		BossClipDirector.Removed(e)
 		RareFx.ClearEnemy(e) -- hex marks back to the pool
-		BossAura.Release(e) -- fades out in the world before the part goes
 		Projectiles.CancelTarget(e.part) -- shots still in the air at a gone enemy vanish with it
 		if not EnemyFx.Remove(e) then -- a model with extras fades out and frees the part itself
 			e.part:Destroy()
@@ -106,13 +112,38 @@ local function settle(id: number, e, now: number)
 	local hp = math.max(0, e.hp - e.over + airborne)
 	e.fill.Size = UDim2.new(math.clamp(hp / e.maxHp, 0, 1), 0, 1, 2)
 	e.hpText.Text = DamageText.Format(math.ceil(hp)) .. "/" .. DamageText.Format(math.ceil(e.maxHp))
-	if e.dead and (hp <= 0 or #flying == 0) then
+	if e.dead and not e.deathUntil and (hp <= 0 or #flying == 0) then
 		remove(id)
 	end
 end
 
-local function spawn(record)
-	if enemies[record.Id] then
+local spawn
+
+-- A boss whose own model has not replicated/loaded yet is held back (max 30 s, then the old fallback model) so it never shows the legacy one.
+local function holdForModel(record): boolean
+	if waiting[record.Id] ~= nil then
+		return waiting[record.Id] -- true: still holding; false: the wait is over, spawn now
+	end
+	if not EnemyRig.Pending(record.Kind, record.Look) then
+		return false
+	end
+	waiting[record.Id] = true
+	task.spawn(function()
+		local t0 = os.clock()
+		while waiting[record.Id] == true and EnemyRig.Pending(record.Kind, record.Look) and os.clock() - t0 < 30 do
+			task.wait(0.25)
+		end
+		if waiting[record.Id] then -- nil: the boss was removed meanwhile
+			waiting[record.Id] = false
+			spawn(record)
+			waiting[record.Id] = nil
+		end
+	end)
+	return true
+end
+
+function spawn(record)
+	if enemies[record.Id] or holdForModel(record) then
 		return
 	end
 	local size = SIZES[record.Kind] or 2.4
@@ -264,9 +295,9 @@ local function spawn(record)
 	if rig and record.Look and not e.born then
 		EnemyFx.Attach(e, record.Look, SettingsLogic.get("reducedMotion"))
 	end
-	-- ScaleTo rescales every ParticleEmitter under the model: attach after the pop-in or the aura grows x1000
-	if rig and record.Kind == "Boss" and e.special and not e.born then -- only the special boss (drops the die) has an aura
-		BossAura.Attach(e, record.Variant)
+	if record.Kind == "Boss" then
+		BossFxRegistry.Spawned(e, enemies) -- entrance / idle ring of the boss kit module
+		BossClipDirector.Spawned(e) -- Entrance clip
 	end
 end
 
@@ -424,6 +455,10 @@ local function onBatch(batch)
 		if e then
 			e.hp, e.over = record.Hp, record.Over or 0
 			noteStatus(e, record, true)
+			if e.kind == "Boss" then
+				BossFxRegistry.Hp(e) -- phase 2 / 3 moments
+				BossClipDirector.Hp(e) -- Phase2 / Phase3 clips
+			end
 			if record.Speed and record.SpawnAt then
 				e.speed, e.spawnAt = record.Speed, record.SpawnAt
 			end
@@ -440,9 +475,13 @@ local function onBatch(batch)
 			elseif record.Ability == "GlacialArmor" then
 				BossAbilityPlayer.Update("AvalancheKing",record.Id,record.Info)
 			end
+			BossFxRegistry.State(record, enemies) -- boss kit modules read their own state records (strike / clear / reflect / ward_end ...)
+			BossClipDirector.State(record, enemies)
 		elseif record.Phase == "object" then
 			BossAbilityPlayer.Object(record) -- a breakable boss object (spawn / hit / break / expire)
+			BossClipDirector.Object(record, enemies) -- Hold loops, Stagger, ParryBreak
 		elseif e then
+			BossClipDirector.Cast(e, record)
 			BossAbilityPlayer.On(e, record)
 		end
 	end
@@ -460,6 +499,13 @@ local function onBatch(batch)
 					NetClient.Last and NetClient.Last.Seat or 1
 				) -- R06 poison spread
 			end
+			if e.kind == "Boss" then
+				BossFxRegistry.Killed(e)
+				local stay = BossClipDirector.Killed(e) -- the death clip: the model stays (frozen on its last frame) until it has played
+				if stay then
+					e.deathUntil, e.diedAt = os.clock() + stay, now
+				end
+			end
 			e.dead = true
 			settle(record.Id, e, now)
 		else
@@ -476,9 +522,12 @@ local function onFrame(dt: number)
 	local seen = 0
 	local now = MatchClock.Now()
 	local still = SettingsLogic.get("reducedMotion")
-	local camera = workspace.CurrentCamera
 	for id, e in enemies do
 		seen += 1
+		if e.deathUntil and os.clock() >= e.deathUntil then
+			remove(id)
+			continue
+		end
 		if #e.flying > 0 then
 			settle(id, e, now)
 			if not enemies[id] then
@@ -491,7 +540,7 @@ local function onFrame(dt: number)
 		if e.fx then
 			EnemyFx.Step(e, os.clock())
 		end
-		local dist = e.speed * (now - e.spawnAt)
+		local dist = e.speed * ((e.diedAt or now) - e.spawnAt) -- a dying boss stands where it fell
 		local p = Layout.PositionAt(dist, e.seat, e.playerCount)
 		if e.born then
 			local t = math.min(1, (os.clock() - e.born) / EXPAND_TIME)
@@ -501,13 +550,10 @@ local function onFrame(dt: number)
 				if e.rig and e.look then
 					EnemyFx.Attach(e, e.look, still)
 				end
-				if e.rig and e.kind == "Boss" and e.special then
-					BossAura.Attach(e, e.variant)
-				end
 			end
 		end
 		-- a rig's invisible box keeps its full size (health bar, hit point); only a cube grows from the ground
-		local target = Vector3.new(p.X, p.Y + e.lift * (if e.rig then 1 else e.scale), p.Z)
+		local target = Vector3.new(p.X, p.Y + (e.hover or 0) + e.lift * (if e.rig then 1 else e.scale), p.Z) -- e.hover: a lane enemy lifted by the King Ant's Updraft
 		if e.part.Position ~= target then
 			e.part.Position = target
 		end
@@ -515,17 +561,18 @@ local function onFrame(dt: number)
 			local visualDist, height = BossAbilityPlayer.Root(e,now,dist)
 			local ground = if visualDist == dist then p else Layout.PositionAt(visualDist,e.seat,e.playerCount)
 			if height ~= 0 then ground += Vector3.yAxis * (if still then height * 0.35 else height) end
+			if e.hover then ground += Vector3.yAxis * e.hover end
 			local ahead = Layout.PositionAt(visualDist + 1, e.seat, e.playerCount)
 			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
-			local override = if e.ability then BossAbilityPlayer.Pose(e, now) else nil
+			if e.kind == "Boss" then
+				BossClipDirector.Step(e)
+			end
+			local override = BossClips.Pose(e.rig.model) or (if e.ability then BossAbilityPlayer.Pose(e, now) else nil) -- a BossClips clip (Blender cast animation) wins
 			if still and override then
 				if e.bossId then override.weight *= 0.55 else override = nil end
 			end
 			if crowd <= CROWD or e.kind == "Boss" or (frameNo + id) % 2 == 0 then -- the motor writes are the cost of a crowd
-				EnemyRig.Step(e.rig, dist, ground, ahead, still, override, BossAbilityPlayer.Pitch(e, now))
-			end
-			if camera then
-				BossAura.Step(e, os.clock(), camera.CFrame.Position)
+				EnemyRig.Step(e.rig, dist, ground, ahead, still or BossClips.Holding(e.rig.model), override, BossAbilityPlayer.Pitch(e, now))
 			end
 		end
 	end
@@ -546,7 +593,6 @@ local function onFrame(dt: number)
 end
 
 local function clearEffects()
-	BossAura.ClearAll()
 	Projectiles.Clear()
 	LegendaryFx.Clear()
 	MythicSecretFx.Clear()
@@ -675,6 +721,7 @@ function EnemyView.Start()
 			if SettingsLogic.get("projectileEffects") then snapshot else nil,
 			SettingsLogic.get("reducedMotion")
 		)
+		BossFxRegistry.Sync(snapshot, enemies) -- BossEffects: slowed dice, marks, wards, regen
 		if snapshot.Phase ~= "Playing" then
 			clear()
 			BossAbilityPlayer.Clear()

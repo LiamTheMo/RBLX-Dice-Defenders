@@ -34,19 +34,13 @@ local List = table.freeze({
 		TraitCrystals = 5,
 	}), -- the Guidebook's last step
 	code({
-		Id = "traits",
-		Code = "TRAITS",
-		Gold = 1,
-		TraitCrystals = 25,
-	}), -- a stand-in source until crystals have a real one
-	code({
-		Id = "frost",
-		Code = "FROST",
+		Id = "leveling",
+		Code = "LEVELING",
 		Gold = 5000,
 		Gems = 3000,
 		TraitCrystals = 15,
 		Items = table.freeze({ TabletRare = 5, TabletEpic = 3, TabletLegendary = 1 }),
-	}), -- Frost Peaks launch
+	}), -- world 1 code.
 	code({
 		Id = "community",
 		Code = "COMMUNITY_REWARD",

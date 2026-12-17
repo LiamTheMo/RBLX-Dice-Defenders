@@ -1,802 +1,794 @@
 --!strict
--- TEMPORARY profile for S03 Revenant: a copy of the old M02 profile until this die gets its own VFX pass.
--- S03 Eclipse (Mythic), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (eclipse every 15 s,
--- 5 s window, +50% / +25% bonus); nothing here gates a reward or damage. Source: spec S03-eclipse.md +
--- _work_vfx\dice\S03\study.json, emitter_build.md. Zero meshes: the navy sun disc is a non-neon HardGlow (dark under bright),
--- the gold rim / corona are flat RingThin / RingThick emitters, halos and the lane dim are SoftGlow, the sunburst is a short
--- VelocityParallel Streak fan, embers are Ember, smoke is a short Wisp2.
--- Palette (note hex, no white): #FFE56A pale, #F5C542 gold, #FF9F1C orange, #C2570A / #5A3A08 dark tails, #0B0B1E navy disc /
--- lane dim (never a hard black sun), #4A4A52 hit smoke. No red anywhere (W-097). Mythic: <= 6 layers / <= 6 emitters per beat.
--- Staging: the Eclipse cycle is ability[1] "telegraph" (400 ms), [2] "active" (5000 ms, pulses client-timed), [3] "fade"
--- (500 ms); status start / loop / stop is the Ecl-boosted shot marker; see emitter_build.md for what the wiring must send.
+-- S03 Revenant (Secret, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/S03_Revenant/BRIEF.md).
+-- Look only: the server owns every number. Dark-violet die with glowing pale pips and four violet side gems (gem flash accents allowed),
+-- two leaning rune monoliths on the front top rim and a thin halo ring with three shard blades floating at the rear (OrnamentData S03,
+-- hover die-local (0, 3.4, 1.68), model axes note: Roblox = (-x, z, y) of the Blender point); the halo turn is the ornament spin, the glow
+-- breath and the cast spin are the clip. Secret caps: <= 3 roles per beat, <= 6 layers, live <= 30 (Low 15), idle live <= 36 (O-031).
+-- Shadows are light-made silhouettes (one small hand sprite in `rise`), never a figure; every effect sits on the die, the halo or the enemy.
+-- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): MageOrc_DarkHole (black shards over a ground shadow: rise, cower smoke),
+-- CrimsonKnight_CurseAura / MageOrc_SasukeCurseAura (violet swirl smoke: idle, domain), CrimsonKnight_AstralCopy disc (shadow disc: muster),
+-- MageOrc_Circle (rune ring: rise, cower, domain).
+-- REAL moveset (src/shared/Movesets/Secret.luau, docs/DICE_MOVESETS_W1_NEW.md): drain (15th hit, drain all), rise (5th kill, shadow ally),
+-- reckon (life lost, drain all), dominion (passive: no beat), cower (boss spawn, weak + seal), seize (evo 1, pull and slam the strongest),
+-- chainbolt (evo 2, chain 3), capstone muster (Tap, surge window) and march (surge kills).
+-- GRAND REWORK 2026-12-17: every move has its own sprite (SoulSpiral, ShadowSoldier, ReaperSkull, FearEye, ShackleCuff, E14_Bolt3, SoulWisp);
+-- the Tap is four beats: [8] muster (sigil), [11] muster_army (host marches), [12] muster_seize (darkness closes; Feel accent), [9] muster_domain (hang).
+-- Beat table (ability index = order below): [1] drain 700 ms (on the die, ring out and motes drawn into the halo), [2] rise 800 ms (at the
+-- fallen enemy's spot: rune decal and a rising hand), [3] reckon 600 ms (on the die, dark ripple), [4] cower 800 ms (at the boss: seal and
+-- closing ring), [5] seize 900 ms (at the strongest enemy: streaks back, slam), [6] chainbolt 500 ms (on the die, streak down the lane),
+-- [7] chainbolt_hit 300 ms (at each chain victim), [8] muster 700 ms (on the die: board pulse), [9] muster_domain loop 2000 ms (HANG beat on the
+-- die while the surge lasts: play it, cancel it with the status), [10] march 500 ms (at the front enemy).
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local H = require(script.Parent.Parent.W1EpicsBuild)
+local em = B.em
+local Lms = require(script.Parent.Parent.LmsSecretBuild)
+
 local S03 = {}
 
-local PALE, GOLD, ORANGE, EMBER, BROWN, NAVY, GREY =
-	"#FFE56A", "#F5C542", "#FF9F1C", "#C2570A", "#5A3A08", "#0B0B1E", "#4A4A52"
-local RAMP = { PALE, GOLD, ORANGE } -- embers, rays, rims
-local GLOWC = { GOLD, ORANGE, EMBER } -- glows: bright soft start, orange-ember tail
-local HALO = { GOLD, ORANGE, BROWN } -- big halos: end dark gold so they fade without a hard edge
-local DARK = { NAVY, NAVY, NAVY } -- sun disc / lane dim
-local SMOKE = { ORANGE, EMBER, BROWN } -- warm neon puff: the old non-neon grey read as a black blob at the hit
-local RIM = { PALE, GOLD, ORANGE } -- rings keep one bright SOFT stop
-local FLASHC = { PALE, GOLD }
-local BOOSTC = { GOLD, GOLD, ORANGE } -- boost streaks / rim: no PALE stop, additive overlap blew it out to white
+local VIOLET, BODY, DEEP, PALE = "#8B3AEC", "#451D70", "#291241", "#E1C4F9"
+local HOT = { PALE, PALE, VIOLET }
+local RAMP = { PALE, VIOLET, BODY }
+local DARK = { VIOLET, BODY, DEEP }
+local HALO = { 0, 2.2, 1.68 } -- die-top anchor (charm removed, O-030), die-local
+local GEM_F = { 0, 1.8, -2.0 } -- front side gem, on the top chamfer
+local GEM_L = { 2.0, 1.8, 0 } -- left side gem
+
+-- Impact 0.4 s: wisps lift off the enemy, a violet twelve-point flash and a reaper-skull flicker. k grows with the enemy.
+local function hit(sfx: string, k: number, chips: number)
+	return H.hit("s03", sfx, k, chips, {
+		flash = "Star12",
+		chip = "SoulWisp",
+		chipNeon = true,
+		hot = HOT,
+		ramp = DARK,
+		third = function(s, kk)
+			return em("hit_skull" .. s, "CORE", "ReaperSkull", "low", 0, 300, 1.8 * kk, HOT, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.8 * kk,
+				speed = 1.2,
+				emit_dir = "Top",
+				alpha_keys = { { 0, 0.4 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			})
+		end,
+	})
+end
+
+-- Motes drawn into the halo from a short way off (copy of the L01 devour structure).
+local function drawIn(id: string, count: number, at: number, dur: number): { [string]: any }
+	return em(id, "SPARKS", "Sparkle4", "full", at, dur, 0.3, RAMP, "linearOut", "linearOut", {
+		count = count,
+		lifetime = 0.4,
+		speed_range = { 8, 10 },
+		shape = "Sphere",
+		shape_style = "Surface",
+		shape_in_out = "Inward",
+		att_offset = HALO,
+		neon = true,
+	})
+end
 
 S03.schema = 2
 S03.id = "S03"
 S03.name = "Revenant"
-S03.palette = { hot = PALE, mid = GOLD, cool = NAVY }
-
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
-end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- Non-emitter layer (light, screen, decal): size = size_studs, anchor optional.
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
-local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
-
-local function light(id: string, tier: string, at: number, dur: number, range: number, peak: number, alphaC: string)
-	return plain(
-		id,
-		"LIGHT",
-		"light",
-		tier,
-		at,
-		dur,
-		{ range, peak, 1 },
-		{ GOLD },
-		"easeInOut",
-		alphaC,
-		{ anchor = "die" }
-	)
-end
-
--- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.3.
-local function flash(id: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.35, 0.5, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, FLASHC, "easeOut", "decay", t)
-end
-
-local function glow(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
-		alpha_keys = SOFT(0.45, 0.6, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
-end
-
--- Flat ring lying on the ground plane (lifted so it does not sink into the floor plate).
-local function ring(
-	id: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s0: number,
-	s1: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		orient = FLAT.orient,
-		speed = FLAT.speed,
-		spread = FLAT.spread,
-		size_keys = { { 0, s0 }, { 1, s1 } },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-		att_offset = { 0, 0.6, 0 },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	if t.facing then -- camera-facing ring (a flat one reads edge-on from the board camera)
-		t.orient, t.speed, t.spread, t.facing = nil, nil, nil, nil
-	end
-	return em(id, "RING", tex, tier, at, dur, s1, colors, "outCubic", "linearOut", t)
-end
-
--- The navy sun disc: a round, non-neon HardGlow (squash 0 = a full circle, R17). Sits under additive gold layers.
-local function disc(id: string, tier: string, at: number, dur: number, s0: number, s1: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		squash = 0,
-		size_keys = { { 0, s0 }, { 0.4, s1 }, { 1, 0.9 * s1 } },
-		alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } },
-		neon = false,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "CORE", "HardGlow", tier, at, dur, s1, DARK, "outCubic", "linearOut", t)
-end
-
-local function embers(id: string, tier: string, at: number, dur: number, s: number, n: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = n,
-		lifetime = 0.3,
-		speed_range = { 5, 11 },
-		spread = 180,
-		drag = 3,
-		squash = 0,
-		size_keys = { { 0, s }, { 1, 0.15 * s } },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "SPARKS", "Ember", tier, at, dur, s, RAMP, "linearOut", "linearOut", t)
-end
-
--- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Six layers: flash, sunburst rays, glow, flecks, flat ring, short smoke.
--- Point light and nudge are dropped for the cap; the normal hit swaps the rays for the disc remnant.
-local function hit(sfx: string, durMs: number, k: number, nFleck: number)
-	local ringMs = math.floor(300 + 100 * (k - 1) + 0.5)
-	local glowMs = math.floor(280 + 80 * (k - 1) + 0.5)
-	local out = {
-		dur_ms = durMs,
-		layers = {
-			flash("hit_flash" .. sfx, 0, 90, 4.2 * k),
-			-- sunburst: 4-5 short unequal soft rays out of the core, short (the draft shows 14; fewer reads cleaner on a phone)
-			em("hit_core" .. sfx, "CORE", "Streak", "low", 0, 200, 1.5 * k, RAMP, "linearOut", "linearOut", {
-				count = if k >= 1.7 then 2 else 3,
-				lifetime = 0.3,
-				speed_range = { 2.5 * k, 7 * k },
-				spread = 180,
-				drag = 4,
-				squash = -0.85,
-				orient = "VelocityParallel",
-				size_keys = { { 0, 0.8 * k }, { 0.5, 0.5 * k }, { 1, 0.2 } },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			}),
-			glow("hit_glow" .. sfx, "low", 20, glowMs, 4.6 * k, GLOWC, { size_start = 1.2 * k }),
-			embers("hit_flecks" .. sfx, "full", 20, 280, 0.7 * k, nFleck, {
-				lifetime = 0.3,
-				speed_range = { 5 * k * (if k >= 1.7 then 0.8 else 1), 12 * k * (if k >= 1.7 then 0.8 else 1) },
-				accel = { 0, -8, 0 },
-			}),
-			ring("hit_ring" .. sfx, "RingThick", "full", 40, ringMs, 0.4, 6.0 * k, { GOLD, GOLD, ORANGE }, {
-				lifetime = ringMs / 1000,
-				facing = true,
-				att_offset = { 0, 0, 0 },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } },
-			}),
-			em(
-				"hit_smoke" .. sfx,
-				"SMOKE-DUST",
-				"Wisp2",
-				"full",
-				50,
-				math.min(300, durMs - 50),
-				1.8 * k,
-				SMOKE,
-				"outCubic",
-				"linearOut",
-				{
-					count = 1,
-					lifetime = 0.45,
-					speed_range = { 0.3, 1.2 },
-					spread = 180,
-					rot = { 0, 360 },
-					size_keys = { { 0, 0.8 * k }, { 0.5, 1.6 * k }, { 1, 1.0 } },
-					alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
-					neon = true,
-				}
-			),
-		},
-	}
-	return out
-end
-
-local UP = { 0, 0.9, 0 }
-
+S03.palette = { hot = PALE, mid = VIOLET, cool = DEEP }
+S03.moveBeats = {
+	drain = { 1 },
+	rise = { 2 },
+	reckon = { 3 },
+	cower = { 4 },
+	seize = { 5 },
+	chainbolt = { 6, 7 },
+	muster = { 8, 9, 11, 12 },
+	march = { 10 },
+}
 S03.beats = {
-	-- Idle (4000 loop): two counter-rotating flat gold orbit rings (6.0 / 5.2 studs, the sheet sizes), a soft core glow, sparse embers, a light.
+	-- Identity idle (docs/DICE_IDENTITY_VFX.md S03 "the shadow court"): a court of kneeling soldier silhouettes round the die, a tall violet-black mist
+	-- column bending away from the label, soul wisps, a dim crown sigil, a dark haze and mist pool on the floor. No ring. 6 emitters; live court 6 +
+	-- column 14 + souls 8 + 3 steady = 31 (Secret idle cap 36). Low keeps court + column. Flare every 8 s: "arise" (soldiers stand, eyes flash, a dark wave).
 	idle = {
-		dur_ms = 4000,
+		dur_ms = 2000,
 		loop = true,
+		flare = {
+			every = 8,
+			beat = {
+				Lms.burst("arise_men", "CORE", "ShadowSoldier", "full", 0, 600, 3, HOT, { count = 5, lifetime = 0.6, speed = 2, spread = 180, emit_dir = "Top", att_offset = { 0, -1, 0 } }),
+				Lms.burst("arise_eyes", "RING", "SoldierEyes", "full", 0, 600, 10, HOT, { size_start = 6, ground = true, att_offset = { 0, -1.88, 0 } }),
+				Lms.burst("arise_wave", "GLOW", "HardGlow", "full", 100, 500, 16, { BODY, DEEP, DEEP }, { size_start = 4, ground = true, att_offset = { 0, -1.86, 0 } }),
+			},
+		},
 		layers = {
-			light("idle_light", "full", 0, 4000, 5.0, 0.45, "pulse"),
-			em("idle_ring_a", "RING", "RingThin", "low", 0, 4000, 6.0, { GOLD, ORANGE, ORANGE }, "linearOut", "snap", {
-				count = 1,
-				rate = 0.5, -- ~1 long-lived ring, replaced as it ends
+			Lms.stream("idle_court", "CORE", "ShadowSoldier", "low", 1.9, RAMP, {
+				rate = 3,
 				lifetime = 2,
-				size_start = 6.0,
-				flat = true,
-				orient = FLAT.orient,
-				speed = FLAT.speed,
-				spread = FLAT.spread,
-				rot = { 11, 37 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.5, 0.5, 0.6),
-			}),
-			em("idle_ring_b", "RING", "RingThin", "low", 0, 4000, 5.2, { ORANGE, ORANGE, GOLD }, "linearOut", "snap", {
-				count = 1,
-				rate = 0.5,
-				lifetime = 2,
-				size_start = 5.2,
-				flat = true,
-				orient = FLAT.orient,
-				speed = FLAT.speed,
-				spread = FLAT.spread,
-				rot = { 23, 59 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 1.1, 0 },
-				alpha_keys = SOFT(0.55, 0.55, 0.65),
-			}),
-			em("idle_core_glow", "GLOW", "SoftGlow", "full", 0, 4000, 2.4, GLOWC, "linearOut", "snap", {
-				count = 1,
-				rate = 0.5,
-				lifetime = 2,
-				size_start = 2.4,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.8, 0.7, 0.8),
-			}),
-			em("idle_embers", "SPARKS", "Ember", "full", 0, 4000, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 1.5,
-				lifetime = 1.8,
-				speed_range = { 0.3, 0.9 },
+				speed = 2.5,
+				drag = 3,
 				spread = 180,
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.4 }, { 1, 0.12 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
+				emit_dir = "Top",
+				att_offset = { 0, -1.2, 0 },
+				alpha_keys = { { 0, 1 }, { 0.2, 0.45 }, { 0.8, 0.45 }, { 1, 1 } },
 			}),
+			Lms.stream("idle_column", "SMOKE-DUST", "Wisp2", "low", 5, { PALE, VIOLET, BODY }, {
+				rate = 7,
+				lifetime = 2,
+				speed = 5.5,
+				drag = 0.4,
+				accel = { 0, 0, 1.5 },
+				spread = 10,
+				size_start = 2.8,
+				emit_dir = "Top",
+				att_offset = { 0, -1.9, 0 },
+			}),
+			Lms.stream("idle_souls", "SPARKS", "SoulWisp", "full", 0.9, { PALE, VIOLET, VIOLET }, {
+				rate = 4,
+				lifetime = 2,
+				speed = 1.6,
+				spread = 140,
+				emit_dir = "Top",
+				att_offset = { 0, 1, 0 },
+			}),
+			Lms.steady("idle_haze", "GLOW", "SoftGlow", "full", 18, { VIOLET, BODY, DEEP }, { ground = true, pool = true, vis = 0.7 }),
+			Lms.steady("idle_mist", "RING", "Mist", "full", 14, { BODY, DEEP, DEEP }, { ground = true, pool = true, vis = 0.6, att_offset = { 0, -1.85, 0 } }),
+			Lms.steady("idle_crown", "CORE", "DiamondSigil", "full", 2.6, HOT, { att_offset = { 0, 5.6, 1.8 }, vis = 0.55 }),
 		},
 	},
-	-- Fire (180): six embers gather in (0-120), the sun flare peaks at 60, the navy disc forms (60-180), the bolt leaves.
+	-- Windup: the halo snaps flat and brightens 0.15 s (a flash on it), a gem flares, four motes drawn in.
 	fire = {
-		dur_ms = 180,
+		dur_ms = 250,
 		layers = {
-			em("fire_gather", "SPARKS", "Ember", "low", 0, 120, 0.7, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.12,
-				speed_range = { 4, 8 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1.6, 0 },
-				squash = 0,
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
-			}),
-			flash("fire_flare", 60, 120, 2.4, { att_offset = { 0, 1, 0 } }),
-			disc("fire_disc", "low", 60, 95, 0.6, 1.4, { att_offset = { 0, 1, 0 } }),
-			glow("fire_glow", "full", 0, 150, 2.6, GLOWC, {
-				att_offset = { 0, 1, 0 },
-				size_start = 1.0,
-				lifetime = 0.15,
+			em("fire_flare", "FLASH", "Star4", "low", 0, 150, 1.6, HOT, "easeOut", "decay", {
 				count = 1,
+				lifetime = 0.15,
+				size_start = 0.7,
+				att_offset = HALO,
+				neon = true,
 			}),
-			light("fire_light", "full", 0, 180, 5.0, 1.0, "easeOut"),
+			em("fire_gem", "FLASH", "Sparkle4", "full", 0, 200, 0.8, { PALE, VIOLET, VIOLET }, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.2,
+				size_start = 0.3,
+				att_offset = GEM_F,
+				neon = true,
+			}),
+			drawIn("fire_motes", 4, 0, 250),
 		},
 	},
-	-- Flight (300): navy disc head + gold rim + halo on the orb (locked, steady), ember comet left in the world (Back only).
+	-- Heavy shadow bolt: pale-violet core, violet comet tail, dark smoke behind it; every layer rides the bolt, aimed Front.
 	flight = {
-		dur_ms = 300,
+		dur_ms = 400,
 		layers = {
-			em("flight_disc", "CORE", "M02_Disc", "low", 0, 270, 1.4, DARK, "snap", "linearOut", {
+			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.2, { PALE, VIOLET, BODY }, "snap", "linearOut", {
 				count = 1,
-				rate = 50,
-				lifetime = 0.08,
-				size_start = 1.4,
+				rate = 20,
+				lifetime = 0.25,
+				speed = 1.5,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
 				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0 }, { 0.7, 0 }, { 1, 1 } },
-				neon = false,
+				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+				neon = true,
 			}),
-			em("flight_rim", "SPARKS", "RingThick", "full", 0, 300, 1.9, { GOLD, GOLD, GOLD }, "snap", "linearOut", {
+			em("fl_tail", "TRAIL", "CometTail", "low", 0, 400, 2.8, DARK, "linearOut", "linearOut", {
 				count = 1,
-				rate = 6,
-				lifetime = 0.2,
-				neon = false,
-				size_start = 2.0,
+				rate = 20,
+				lifetime = 0.35,
+				speed = 0.4,
+				size_start = 1.8,
+				squash = -0.7,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				att_offset = { 0, 0, 3.6 },
 				locked_to_part = true,
-				alpha_keys = { { 0, 0 }, { 0.8, 0.05 }, { 1, 1 } },
+				aim = true,
+				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
 			}),
-			em(
-				"flight_halo",
-				"SPARKS",
-				"SoftGlow",
-				"full",
-				0,
-				300,
-				3.6,
-				{ ORANGE, ORANGE, ORANGE },
-				"snap",
-				"linearOut",
-				{
-					neon = true,
-					count = 1,
-					rate = 20,
-					lifetime = 0.25,
-					size_keys = { { 0, 5.2 }, { 1, 4.8 } },
-					locked_to_part = true,
-					alpha_keys = { { 0, 0.4 }, { 1, 0.6 } },
-				}
-			),
-			em(
-				"flight_comet",
-				"SPARKS",
-				"StreakRev",
-				"low",
-				0,
-				300,
-				2.6,
-				{ GOLD, ORANGE, BROWN },
-				"linearOut",
-				"linearOut",
-				{
-					count = 1,
-					rate = 36,
-					lifetime = 0.4,
-					speed_range = { 0.2, 0.5 },
-					spread = 0,
-					squash = 0,
-					size_keys = { { 0, 6 }, { 1, 0.6 } }, -- live-tuned: fat at the head, tapers to nothing
-					orient = "VelocityParallel",
-					aim = true,
-					att_offset = { 0, 0, 2.6 },
-					emit_dir = "Front",
-					alpha_keys = { { 0, 0.65 }, { 1, 1 } },
-				}
-			),
-			em("flight_embers", "SPARKS", "Ember", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
+			em("fl_smoke", "SMOKE-DUST", "Smoke2", "full", 0, 400, 1.0, { BODY, DEEP }, "easeOut", "linearOut", {
 				count = 1,
-				rate = 16,
-				lifetime = 0.5,
-				speed_range = { 0.5, 2 },
-				spread = 25,
+				rate = 10,
+				lifetime = 0.4,
+				speed = 0.6,
+				spread = 20,
+				size_start = 0.5,
 				emit_dir = "Back",
-				att_offset = { 0, 0, 1.0 }, -- live-tuned: no spawn dot in the disc centre
-				squash = 0,
-				size_keys = { { 0, 0.3 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
+				att_offset = { 0, 0, 0.6 },
+				locked_to_part = true,
+				neon = false,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 340, 1, 4),
-		heavy = hit("_heavy", 400, 1.35, 5),
-		boss = hit("_boss", 550, 1.7, 6),
+		normal = hit("", 1, 6),
+		heavy = hit("_heavy", 1.25, 8),
+		boss = hit("_boss", 1.7, 10),
 	},
 	ability = {
-		-- [1] telegraph (400): the lane dims and one gold ring runs out from the die to the corona radius.
-		{
-			name = "telegraph",
-			dur_ms = 400,
+		{ -- [1] drain (pip 3?; RING + SPARKS + GLOW, 0.7 s): kit Pull / Gravity, a tight soul spiral under the die winds in, soul wisps are sucked into the halo
+			name = "drain",
+			dur_ms = 700,
 			layers = {
-				em("tele_dim", "SMOKE-DUST", "SoftGlow", "low", 0, 400, 12, DARK, "outCubic", "linearOut", {
+				em("dr_spiral", "RING", "Spiral", "low", 0, 650, 3, RAMP, "easeOut", "linearOut", {
+					count = 1,
+					lifetime = 0.65,
+					size_start = 11,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					rot_speed = { -260, -260 },
+					att_offset = { 0, -1.88, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("dr_wisps", "SPARKS", "SoulWisp", "full", 100, 450, 0.8, RAMP, "linearOut", "linearOut", {
+					count = 7,
+					lifetime = 0.45,
+					speed_range = { 8, 10 },
+					shape = "Sphere",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					att_offset = HALO,
+					neon = true,
+				}),
+				em("dr_glow", "GLOW", "SoftGlow", "low", 250, 400, 3, HOT, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.4,
-					size_start = 6,
-					flat = true,
-					att_offset = { 0, 0.8, 0 },
-					alpha_keys = { { 0, 0.9 }, { 0.5, 0.85 }, { 1, 1 } },
-					neon = false,
+					size_start = 1.0,
+					att_offset = HALO,
+					neon = true,
 				}),
-				ring("tele_expand", "Shockwave", "low", 0, 400, 1.0, 18, RIM, { lifetime = 0.4 }),
-				glow("tele_glow", "full", 0, 400, 4.0, GLOWC, { att_offset = UP, count = 1 }),
 			},
 		},
-		-- [2] active (5000): held corona rim + halo over the lane, a ring pulse every second, drifting embers, the lane dim, an
-		-- opening flare and the gold tint. act_light (cap) and act_nudge (folded into act_tint) are not separate layers.
-		{
-			name = "active",
-			dur_ms = 5000,
+		{ -- [2] rise (pip 3; DECAL + CORE + SMOKE-DUST, 0.8 s): kit Summoning Free VFX + Dark Hole, a rune circle at the fallen enemy, ONE shadow soldier sprite stands up out of black shards
+			name = "rise",
+			dur_ms = 800,
 			layers = {
-				em("act_rim", "RING", "M02_CoronaRing2", "low", 0, 5000, 18, BOOSTC, "linearOut", "snap", {
-					count = 1,
-					rate = 1, -- ~2 overlap stays gold (was 6 additive rings clamped to cream)
-					light_emission = 0.5,
-					lifetime = 2,
-					size_start = 17,
-					flat = true,
-					orient = FLAT.orient,
-					speed = FLAT.speed,
-					spread = FLAT.spread,
-					rot = { 11, 37 },
-					rot_speed = { 0, 0 },
-					att_offset = { 0, 0.6, 0 },
-					alpha_keys = SOFT(0.55, 0.6, 0.8),
-				}),
-				em("act_halo", "GLOW", "SoftGlow", "low", 0, 5000, 21.2, HALO, "linearOut", "snap", {
-					count = 1,
-					rate = 1,
-					lifetime = 2,
-					size_start = 20.2,
-					flat = true,
-					att_offset = { 0, 0.5, 0 },
-					alpha_keys = SOFT(0.6, 0.7, 0.9),
-				}),
+				B.decal("ri_circle", "MO_RuneSeal", "low", 800, 5, 5, VIOLET),
 				em(
-					"act_pulse",
-					"RING",
-					"M02_CoronaRing2",
+					"ri_soldier",
+					"CORE",
+					"ShadowSoldier",
+					"low",
+					80,
+					720,
+					2.1,
+					{ PALE, VIOLET, BODY },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.72,
+						size_start = 0.7,
+						speed = 1.4,
+						spread = 0,
+						emit_dir = "Top",
+						alpha_keys = { { 0, 0.3 }, { 0.6, 0.3 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em(
+					"ri_shards",
+					"SMOKE-DUST",
+					"CrystalShard",
 					"full",
 					0,
-					5000,
-					19.2,
-					{ GOLD, GOLD, ORANGE },
-					"outCubic",
+					700,
+					0.6,
+					{ BODY, DEEP, DEEP },
+					"linearOut",
 					"linearOut",
 					{
-						count = 1,
-						rate = 0.5,
-						lifetime = 2,
-						size_start = 18,
-						flat = true,
-						orient = FLAT.orient,
-						speed = FLAT.speed,
-						spread = FLAT.spread,
-						att_offset = { 0, 0.7, 0 },
-						alpha_keys = { { 0, 0.05 }, { 0.5, 0.15 }, { 1, 1 } },
+						count = 8,
+						lifetime = 0.6,
+						speed_range = { 4, 8 },
+						spread = 40,
+						rot_speed = { -200, 200 },
+						emit_dir = "Top",
+						neon = false,
 					}
 				),
-				em("act_drift", "SPARKS", "Ember", "full", 0, 5000, 0.6, RAMP, "linearOut", "linearOut", {
-					count = 2,
-					rate = 4,
-					lifetime = 1.5,
-					speed_range = { 1.5, 4 },
-					spread = 180,
-					accel = { 0, 2, 0 },
-					squash = 0,
-					att_offset = UP,
-					size_keys = { { 0, 0.4 }, { 0.5, 0.7 }, { 1, 0.15 } },
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
-				}),
-				em("act_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 5000, 17.1, DARK, "linearOut", "snap", {
-					count = 1,
-					rate = 1,
-					lifetime = 2,
-					size_start = 14.4,
-					flat = true,
-					att_offset = { 0, 0.7, 0 },
-					alpha_keys = SOFT(0.88, 0.85, 0.9),
-					neon = false,
-				}),
-				flash("act_open_flare", 0, 120, 4.0, { att_offset = UP }),
-				plain("act_tint", "SCREEN", "screen", "full", 0, 500, { 0.25, 0.08, 0.25 }, { GOLD }, "pulse", "pulse"),
 			},
 		},
-		-- [3] fade (500): corona, halo, dim and drift die away together.
-		{
-			name = "fade",
-			dur_ms = 500,
-			layers = {
-				ring("fade_rim", "RingThick", "low", 0, 500, 5, 6, RIM, {
-					lifetime = 0.5,
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.7 }, { 1, 1 } },
-				}),
-				glow("fade_halo", "low", 0, 500, 5.5, HALO, {
-					lifetime = 0.5,
-					flat = true,
-					att_offset = { 0, 0.5, 0 },
-					size_keys = { { 0, 5 }, { 1, 5.5 } },
-					alpha_keys = SOFT(0.6, 0.8, 1),
-				}),
-				em("fade_dim", "SMOKE-DUST", "SoftGlow", "full", 0, 500, 12, DARK, "linearOut", "linearOut", {
-					count = 1,
-					lifetime = 0.5,
-					size_start = 12,
-					flat = true,
-					att_offset = { 0, 0.7, 0 },
-					alpha_keys = SOFT(0.88, 0.92, 1),
-					neon = false,
-				}),
-				embers("fade_drift", "full", 0, 500, 0.6, 3, {
-					lifetime = 0.5,
-					speed_range = { 1, 3 },
-					accel = { 0, 2, 0 },
-					att_offset = UP,
-				}),
-			},
-		},
-		-- [4] boost_up (500, at ctx.cf on the enemy of a +50% shot, rec.Ecl without Eb) and [5] boost_up_boss (500, +25%, rec.Eb):
-		-- the "+N%" label plate never renders (R15), so the number reads as rising gold streaks: three on a normal enemy,
-		-- one small on a boss. Cosmetic; the bonus itself is the server's.
-		{
-			name = "boost_up",
-			dur_ms = 700,
-			layers = {
-				tx("boost_label", 0, 700, "+50%", GOLD, "enemy", 0.9),
-				em("boost_rise", "CORE", "Streak", "low", 0, 500, 3.2, BOOSTC, "linearOut", "linearOut", {
-					light_emission = 0.6,
-					count = 3,
-					lifetime = 0.7,
-					speed_range = { 4, 7 },
-					spread = 14,
-					emit_dir = "Top",
-					squash = -0.8,
-					orient = "VelocityParallel",
-					att_offset = UP,
-					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
-				}),
-				ring("boost_ring", "RingThin", "full", 0, 500, 0.8, 3.0, RIM, { lifetime = 0.5 }),
-				glow("boost_glow", "full", 0, 400, 3.2, GLOWC, { att_offset = UP, lifetime = 0.4 }),
-			},
-		},
-		{
-			name = "boost_up_boss",
-			dur_ms = 700,
-			layers = {
-				tx("boost_label_boss", 0, 700, "+25%", GOLD, "enemy", 0.9),
-				em("boost_rise_boss", "CORE", "Streak", "low", 0, 500, 3.4, BOOSTC, "linearOut", "linearOut", {
-					light_emission = 0.6,
-					count = 2,
-					lifetime = 0.7,
-					speed_range = { 3.5, 5 },
-					spread = 8,
-					emit_dir = "Top",
-					squash = -0.8,
-					orient = "VelocityParallel",
-					att_offset = UP,
-					alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
-				}),
-				ring("boost_ring_boss", "RingThin", "full", 0, 500, 1.0, 3.6, RIM, { lifetime = 0.5 }),
-				glow("boost_glow_boss", "full", 0, 400, 3.8, GLOWC, { att_offset = UP, lifetime = 0.4 }),
-			},
-		},
-	},
-	-- Status: the enemy marker of an Ecl-boosted shot (plays at ctx.cf, so everything is lifted). The +N% badge never renders
-	-- (R15), so the read is flash + glow + ground ring + motes; the number stays on the HP-bar popup.
-	status = {
-		start = {
+		{ -- [3] reckon (pip 3; CORE + RING + FLASH, 0.6 s): kit Death effect, a reaper skull flares over the halo, a dark ripple rolls out of the die
+			name = "reckon",
 			dur_ms = 600,
 			layers = {
-				tx("st_label", 60, 540, nil, GOLD, "enemy", 0.9),
-				flash("st_flash", 0, 220, 1.8, { att_offset = UP }),
-				glow(
-					"st_glow",
-					"low",
-					0,
-					500,
-					2.4,
-					GLOWC,
-					{ att_offset = UP, count = 1, size_start = 1.0, lifetime = 0.5 }
-				),
-				plain("st_ring", "RING", "decal", "low", 0, 500, { 3.0, 1, 3.0 }, { GOLD }, "outCubic", "snap", {
-					anchor = "ground",
-					texture = "FxTex_RingThin",
+				em("rk_skull", "CORE", "ReaperSkull", "low", 0, 450, 2.6, HOT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.45,
+					size_start = 1.0,
+					speed = 1.5,
+					emit_dir = "Top",
+					att_offset = HALO,
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
 				}),
-				embers("st_motes", "full", 40, 560, 0.5, 2, {
-					lifetime = 0.5,
-					speed_range = { 1, 3 },
-					accel = { 0, 1.5, 0 },
-					att_offset = UP,
+				em("rk_ripple", "RING", "Shockwave", "low", 0, 550, 11, DARK, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.55,
+					size_start = 1.0,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					neon = false,
+				}),
+				em("rk_gem", "FLASH", "Sparkle4", "full", 0, 250, 0.8, { PALE, VIOLET, VIOLET }, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.25,
+					size_start = 0.3,
+					att_offset = GEM_L,
+					neon = true,
 				}),
 			},
 		},
-		loop = {
-			dur_ms = 2000,
-			loop = true,
+		{ -- [4] cower (pip 5; DECAL + CORE + SMOKE-DUST, 0.8 s): kit DarkOrbSkill mood, a black seal under the boss, a pale-violet eye of dread opens above it, dark smoke presses down
+			name = "cower",
+			dur_ms = 800,
 			layers = {
-				em("st_glow_loop", "GLOW", "SoftGlow", "low", 0, 2000, 1.8, GLOWC, "outCubic", "linearOut", {
-					count = 1, -- one marker glow per 2 s loop
-					lifetime = 2,
-					size_start = 1.4,
-					att_offset = UP,
-					alpha_keys = SOFT(0.7, 0.75, 1),
+				B.decal("cw_seal", "MO_RuneSeal", "low", 800, 6, 6, BODY),
+				em("cw_eye", "CORE", "FearEye", "low", 0, 800, 3.2, HOT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.8,
+					size_start = 1.2,
+					att_offset = { 0, 3.2, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.3 }, { 1, 1 } },
+					neon = true,
 				}),
-				-- ring as a flat emitter: a decal plays once per beat and left the loop empty after about 1 s
 				em(
-					"st_ring_loop",
-					"RING",
-					"RingThin",
-					"low",
+					"cw_smoke",
+					"SMOKE-DUST",
+					"CurlSmoke1",
+					"full",
 					0,
-					2000,
-					3.0,
-					{ GOLD, GOLD, ORANGE },
-					"outCubic",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 2,
-						size_start = 1.2,
-						orient = FLAT.orient,
-						speed = FLAT.speed,
-						spread = FLAT.spread,
-						att_offset = { 0, 0.3, 0 },
-						alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
-					}
-				),
-				embers("st_motes_loop", "full", 0, 2000, 0.5, 1, {
-					rate = 2,
-					lifetime = 1.0,
-					speed_range = { 0.5, 1.5 },
-					accel = { 0, 1.5, 0 },
-					att_offset = UP,
-				}),
-			},
-		},
-		stop = {
-			dur_ms = 300,
-			layers = {
-				plain(
-					"st_ring_end",
-					"RING",
-					"decal",
-					"low",
-					0,
-					300,
-					{ 3.0, 1, 3.0 },
-					{ GOLD },
+					700,
+					2.0,
+					{ BODY, DEEP, DEEP },
 					"easeOut",
 					"linearOut",
 					{
-						anchor = "ground",
-						texture = "FxTex_RingThin",
+						count = 6,
+						lifetime = 0.7,
+						speed = 1.4,
+						spread = 70,
+						size_start = 0.8,
+						emit_dir = "Bottom",
+						att_offset = { 0, 2.6, 0 },
+						neon = false,
 					}
-				),
-				glow(
-					"st_end_glow",
-					"full",
-					0,
-					250,
-					1.8,
-					GLOWC,
-					{ att_offset = UP, count = 1, size_start = 1.0, lifetime = 0.25 }
 				),
 			},
 		},
-	},
-	-- Merge (1400): flare 0-120, the navy disc forms (120-900) under the gold bloom, ground ring, embers, tint, echo ring 900+.
-	-- Dust, sparks, motes, ground ring, light and the pillar mesh are dropped (6-layer cap).
-	merge = {
-		dur_ms = 1400,
-		layers = {
-			flash("merge_flare", 0, 120, 3.6, { att_offset = { 0, 1.4, 0 } }),
-			disc("merge_disc", "low", 120, 600, 0.8, 2.6, { att_offset = { 0, 1.4, 0 } }),
-			glow("merge_bloom", "low", 120, 700, 10.0, { GOLD, ORANGE, ORANGE }, {
-				att_offset = { 0, 1.4, 0 },
-				lifetime = 0.7,
-				size_keys = { { 0, 3 }, { 0.6, 9 }, { 1, 10 } },
-				alpha_keys = SOFT(0.25, 0.35, 1),
-			}),
-			ring("merge_ring", "M02_CoronaRing2", "full", 0, 500, 0.8, 4.6, RIM, { lifetime = 0.5 }),
-			ring(
-				"merge_ring2",
-				"M02_CoronaRing2",
-				"full",
-				900,
-				500,
-				1.0,
-				7.0,
-				{ GOLD, ORANGE, BROWN },
-				{ lifetime = 0.5 }
-			),
-			embers("merge_embers", "full", 0, 900, 0.6, 6, {
-				lifetime = 1.0,
-				speed_range = { 3, 9 },
-				att_offset = { 0, 1.2, 0 },
-			}),
-			plain("merge_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.05, 0.25 }, { GOLD }, "pulse", "pulse"),
+		{ -- [5] seize (pip 7; CORE + TRAIL + RING, 0.9 s): kit GigChain, a shackle cuff snaps shut on the strongest enemy, chain streaks drag it back, a crack web on the slam
+			name = "seize",
+			dur_ms = 900,
+			layers = {
+				em("sz_cuff", "CORE", "ShackleCuff", "low", 0, 500, 2.8, RAMP, "snap", "linearOut", {
+					count = 1,
+					lifetime = 0.5,
+					size_start = 5,
+					att_offset = { 0, 1.2, 0 },
+					rot = { -20, 20 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("sz_chain", "TRAIL", "CK_Chain", "low", 0, 500, 2.8, RAMP, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.35,
+					speed_range = { 18, 24 },
+					spread = 10,
+					squash = -0.5,
+					emit_dir = "Back",
+					orient = "VelocityParallel",
+					neon = true,
+				}),
+				em("sz_crack", "RING", "KA_CrackNet", "full", 500, 400, 8, RAMP, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.4,
+					size_start = 1.5,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					anchor = "ground",
+					neon = true,
+				}),
+			},
+		},
+		{ -- [6] chainbolt (pip 7; TRAIL + SPARKS + FLASH, 0.5 s): kit lightning pack, a jagged violet bolt down the lane with soul wisps spitting off it
+			name = "chainbolt",
+			dur_ms = 500,
+			layers = {
+				em("cb_bolt", "TRAIL", "E14_Bolt3", "low", 0, 400, 3.0, RAMP, "linearOut", "linearOut", {
+					rate = 18,
+					lifetime = 0.25,
+					speed = 30,
+					spread = 6,
+					squash = -0.4,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					att_offset = HALO,
+					neon = true,
+				}),
+				em("cb_wisps", "SPARKS", "SoulWisp", "full", 0, 400, 0.6, HOT, "linearOut", "linearOut", {
+					rate = 12,
+					lifetime = 0.3,
+					speed_range = { 6, 12 },
+					spread = 30,
+					emit_dir = "Front",
+					att_offset = HALO,
+					neon = true,
+				}),
+				em("cb_flash", "FLASH", "Star12", "low", 0, 140, 2.0, HOT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.12,
+					size_start = 0.8,
+					att_offset = HALO,
+					neon = true,
+				}),
+			},
+		},
+		{ -- [7] chainbolt_hit (pip 7; TRAIL + SPARKS + FLASH, 0.3 s): three forked bolts crackle over each chained enemy, wisps lift off
+			name = "chainbolt_hit",
+			dur_ms = 300,
+			layers = {
+				em("cbh_forks", "TRAIL", "L10_Bolt2", "low", 0, 250, 2.6, HOT, "outCubic", "linearOut", {
+					count = 3,
+					lifetime = 0.25,
+					size_start = 1.2,
+					rot = { 0, 360 },
+					speed = 0,
+					att_offset = { 0, 1, 0 },
+					neon = true,
+				}),
+				em("cbh_wisps", "SPARKS", "SoulWisp", "full", 0, 300, 0.55, RAMP, "linearOut", "linearOut", {
+					count = 3,
+					lifetime = 0.3,
+					speed = 4,
+					spread = 40,
+					emit_dir = "Top",
+					neon = true,
+				}),
+				em("cbh_flash", "FLASH", "Star4", "low", 0, 200, 2.0, HOT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.2,
+					size_start = 1.0,
+					neon = true,
+				}),
+			},
+		},
+		{ -- [8] muster (TAP 1/4, SIGIL; RING + GLOW + CORE + SPARKS + LIGHT, 0.9 s): kit Summoning + Black Hole, a huge rune seal and a counter-turning soul spiral bloom under the die, a reaper skull rises over the halo
+			name = "muster",
+			dur_ms = 900,
+			layers = {
+				em("mu_sigil", "RING", "MO_RuneSeal", "low", 0, 850, 15, RAMP, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.85,
+					size_start = 1,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					rot_speed = { 80, 80 },
+					att_offset = { 0, -1.88, 0 },
+					alpha_keys = { { 0, 1 }, { 0.2, 0.15 }, { 0.7, 0.15 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("mu_spiral", "RING", "SoulSpiral", "low", 0, 850, 11, HOT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.85,
+					size_start = 2,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					rot_speed = { -180, -180 },
+					att_offset = { 0, -1.86, 0 },
+					alpha_keys = { { 0, 1 }, { 0.25, 0.3 }, { 0.7, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("mu_pulse", "GLOW", "SoftGlow", "full", 0, 600, 12, RAMP, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.6,
+					size_start = 2.0,
+					att_offset = HALO,
+					alpha_keys = { { 0, 0.7 }, { 0.3, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("mu_skull", "CORE", "ReaperSkull", "full", 200, 650, 3.6, HOT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.65,
+					size_start = 1.4,
+					speed = 2,
+					emit_dir = "Top",
+					att_offset = HALO,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("mu_souls", "SPARKS", "SoulWisp", "full", 100, 750, 0.9, RAMP, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.75,
+					speed_range = { 4, 8 },
+					spread = 50,
+					emit_dir = "Top",
+					att_offset = { 0, -1.5, 0 },
+					neon = true,
+				}),
+				B.light("mu_light", "full", 0, 500, 14, 3, VIOLET),
+			},
+		},
+		{ -- [9] muster_domain (loop 2 s, HANG beat): the host stands in formation, a slow spiral turns on the ground, soldiers flicker up and out
+			name = "muster_domain",
+			dur_ms = 2000,
+			loop = true,
+			layers = {
+				B.decal("md_ring", "RingThin", "low", 2000, 12, 12, VIOLET),
+				em("md_spiral", "RING", "ArcCircle", "low", 0, 2000, 9, DARK, "linearOut", "linearOut", {
+					rate = 1,
+					lifetime = 2,
+					size_start = 9,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					rot_speed = { 30, 30 },
+					att_offset = { 0, -1.86, 0 },
+					alpha_keys = { { 0, 1 }, { 0.3, 0.55 }, { 0.7, 0.55 }, { 1, 1 } },
+					neon = true,
+					hold = true,
+				}),
+				em("md_soldiers", "CORE", "ShadowSoldier", "full", 0, 2000, 1.8, RAMP, "linearOut", "linearOut", {
+					rate = 2,
+					lifetime = 1.4,
+					speed = 0.6,
+					spread = 180,
+					emit_dir = "Top",
+					att_offset = { 0, 0.2, 0 },
+					alpha_keys = { { 0, 0.7 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+					hold = true,
+				}),
+			},
+		},
+		{ -- [10] march (surge kill; TRAIL + CORE + SPARKS, 0.5 s): a shadow lancer sprite lunges across the front enemy, a pale slash, harvested wisps rise
+			name = "march",
+			dur_ms = 500,
+			layers = {
+				em("ma_slash", "TRAIL", "L07_Slash3", "low", 0, 300, 3.4, RAMP, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.3,
+					size_start = 1.4,
+					rot = { 0, 360 },
+					neon = true,
+				}),
+				em("ma_lancer", "CORE", "ShadowSoldier", "low", 0, 350, 1.8, HOT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.35,
+					size_start = 1.8,
+					speed = 10,
+					emit_dir = "Right",
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("ma_souls", "SPARKS", "SoulWisp", "full", 100, 400, 0.6, RAMP, "linearOut", "linearOut", {
+					count = 4,
+					lifetime = 0.4,
+					speed = 3.5,
+					spread = 30,
+					emit_dir = "Top",
+					neon = true,
+				}),
+			},
+		},
+		{ -- [11] muster_army (TAP 2/4, MARCH; CORE + TRAIL + SMOKE-DUST + SPARKS, 0.9 s): kit Spawn + SasukeCurseAura, a ranked host of light-made soldier silhouettes marches down the lane under a violet mist
+			name = "muster_army",
+			dur_ms = 900,
+			layers = {
+				em(
+					"ar_host",
+					"CORE",
+					"ShadowSoldier",
+					"low",
+					0,
+					800,
+					2.2,
+					{ PALE, VIOLET, BODY },
+					"linearOut",
+					"linearOut",
+					{
+						count = 14,
+						lifetime = 0.8,
+						size_start = 1.4,
+						speed_range = { 14, 20 },
+						spread = 22,
+						emit_dir = "Front",
+						att_offset = HALO,
+						alpha_keys = { { 0, 0.5 }, { 0.6, 0.4 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("ar_rush", "TRAIL", "StreakRev", "low", 0, 700, 3.2, DARK, "linearOut", "linearOut", {
+					count = 8,
+					lifetime = 0.5,
+					speed_range = { 20, 28 },
+					spread = 16,
+					squash = -0.6,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					att_offset = HALO,
+					neon = true,
+				}),
+				em(
+					"ar_mist",
+					"SMOKE-DUST",
+					"CurlSmoke2",
+					"full",
+					0,
+					800,
+					3.2,
+					{ BODY, DEEP, DEEP },
+					"easeOut",
+					"linearOut",
+					{
+						count = 6,
+						lifetime = 0.8,
+						speed_range = { 6, 10 },
+						spread = 25,
+						size_start = 1.2,
+						emit_dir = "Front",
+						att_offset = { 0, -1, 0 },
+						neon = false,
+					}
+				),
+				em("ar_souls", "SPARKS", "SoulWisp", "full", 0, 800, 0.7, HOT, "linearOut", "linearOut", {
+					rate = 8,
+					lifetime = 0.6,
+					speed_range = { 8, 14 },
+					spread = 30,
+					emit_dir = "Front",
+					att_offset = HALO,
+					neon = true,
+				}),
+			},
+		},
+		{ -- [12] muster_seize (TAP 3/4, SEIZING DARKNESS; RING + GLOW + SMOKE-DUST + SPARKS + FLASH, 0.8 s): kit Dark Hole + DarknessBall, a spiked void ring closes on the lane centre, darkness is sucked in, a violet-white flash on the close
+			name = "muster_seize",
+			dur_ms = 800,
+			layers = {
+				em(
+					"se_void",
+					"RING",
+					"MO_SpikeRing",
+					"low",
+					0,
+					650,
+					5,
+					{ VIOLET, BODY, DEEP },
+					"easeOut",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.65,
+						size_start = 18,
+						orient = "VelocityPerpendicular",
+						emit_dir = "Top",
+						rot_speed = { 140, 140 },
+						anchor = "ground",
+						alpha_keys = { { 0, 0.4 }, { 0.6, 0.2 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("se_dark", "GLOW", "HardGlow", "low", 0, 700, 9, { DEEP, DEEP, BODY }, "easeIn", "linearOut", {
+					count = 1,
+					lifetime = 0.7,
+					size_start = 1,
+					anchor = "ground",
+					alpha_keys = { { 0, 0.3 }, { 0.6, 0.15 }, { 1, 1 } },
+					neon = false,
+				}),
+				em(
+					"se_smoke",
+					"SMOKE-DUST",
+					"CurlSmoke1",
+					"full",
+					0,
+					600,
+					3.5,
+					{ BODY, DEEP, DEEP },
+					"easeOut",
+					"linearOut",
+					{
+						count = 8,
+						lifetime = 0.6,
+						speed_range = { 10, 14 },
+						shape = "Sphere",
+						shape_style = "Surface",
+						shape_in_out = "Inward",
+						size_start = 2.5,
+						neon = false,
+					}
+				),
+				em("se_souls", "SPARKS", "SoulWisp", "full", 100, 550, 0.8, RAMP, "linearOut", "linearOut", {
+					count = 10,
+					lifetime = 0.5,
+					speed_range = { 12, 18 },
+					shape = "Sphere",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					neon = true,
+				}),
+				em("se_flash", "FLASH", "Star12", "low", 600, 200, 7, HOT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.2,
+					size_start = 1.5,
+					neon = true,
+				}),
+			},
 		},
 	},
-	-- Summon (550): the navy disc pops in (back-out), gold flat corona ring, 8 embers, glow, light.
-	summon = {
-		dur_ms = 550,
+	-- Secret grandeur: merge = a soul spiral winds shut over the die and a skull flickers; summon = a soldier silhouette stands up in a rune glow.
+	merge = {
+		dur_ms = 450,
 		layers = {
-			disc("sum_disc_pop", "low", 0, 400, 0.5, 1.2, {
-				alpha_keys = { { 0, 0.15 }, { 0.35, 0.3 }, { 1, 1 } },
-				att_offset = { 0, 1.4, 0 },
+			em("s03_merge_spiral", "RING", "SoulSpiral", "low", 0, 450, 3.5, HOT, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 8,
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
+				rot_speed = { -240, -240 },
+				att_offset = { 0, 1.8, 0 },
+				neon = true,
 			}),
-			ring("sum_corona", "M02_CoronaRing2", "low", 0, 400, 0.5, 5.0, BOOSTC, {
-				alpha_keys = { { 0, 0.3 }, { 0.35, 0.55 }, { 1, 1 } },
+			em("s03_merge_skull", "CORE", "ReaperSkull", "low", 150, 300, 1.8, HOT, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.8,
+				att_offset = { 0, 2.4, 0 },
+				alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 1 } },
+				neon = true,
+			}),
+			Lms.burst("s03_merge_wave", "GLOW", "HardGlow", "full", 100, 350, 14, { BODY, DEEP, DEEP }, { size_start = 3, ground = true, att_offset = { 0, -1.86, 0 } }),
+			em("s03_merge_wisps", "SPARKS", "SoulWisp", "full", 100, 350, 0.5, RAMP, "linearOut", "linearOut", {
+				count = 5,
 				lifetime = 0.4,
+				speed = 4,
+				spread = 120,
+				emit_dir = "Top",
+				neon = true,
 			}),
-			embers("sum_sparks", "full", 0, 350, 0.6, 4, {
+		},
+	},
+	summon = {
+		dur_ms = 500,
+		layers = {
+			em(
+				"s03_sum_soldier",
+				"CORE",
+				"ShadowSoldier",
+				"low",
+				0,
+				500,
+				2.2,
+				{ PALE, VIOLET, BODY },
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.5,
+					size_start = 0.8,
+					speed = 1.5,
+					emit_dir = "Top",
+					att_offset = { 0, 0.4, 0 },
+					alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("s03_sum_glow", "GLOW", "SoftGlow", "low", 0, 450, 4, RAMP, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.45,
+				size_start = 1,
+				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("s03_sum_wisps", "SPARKS", "SoulWisp", "full", 0, 450, 0.5, RAMP, "linearOut", "linearOut", {
+				count = 6,
 				lifetime = 0.5,
-				speed_range = { 3, 8 },
-				att_offset = { 0, 1.2, 0 },
+				speed = 3,
+				spread = 40,
+				emit_dir = "Top",
+				neon = true,
 			}),
-			glow("sum_glow", "full", 0, 350, 3.2, GLOWC, { att_offset = { 0, 1.1, 0 } }),
-			light("sum_light", "full", 0, 500, 6.0, 1.2, "easeOut"),
 		},
 	},
 }

@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Lib = require(ReplicatedStorage.Shared.BossAbilityLib)
 local BossFxData = require(script.Parent.BossFxData)
+local BossFxRegistry = require(script.Parent.Boss.BossFxRegistry)
 local HitCounter = require(script.Parent.HitCounter)
+local FxCore = require(script.Parent.FxCore)
 local MatchClock = require(script.Parent.Parent.MatchClock)
 
 local ObjectFx = {}
@@ -45,7 +47,13 @@ local function remove(id: number)
 end
 
 function ObjectFx.On(record)
+	if FxCore.switchedOff("FxNoBoss") then
+		return
+	end
 	local info = record.Info
+	if BossFxRegistry.Object(record) then
+		return -- a boss kit module draws (and counts) this kind itself
+	end
 	local id = info.ObjectId
 	if type(id) ~= "number" then
 		return

@@ -63,23 +63,7 @@ local function count(board)
 	return n
 end
 
-local function powerTarget(seat)
-	local c = {}
-	for _, d in seat.board do
-		if d then c[d.type] = (c[d.type] or 0) + 1 end
-	end
-	local best, bc, bt
-	for _, id in seat.deck do
-		local tier = seat.tiers[id]
-		if tier and Formulas.PowerUpCost(tier) ~= nil then
-			local n = c[id] or 0
-			if best == nil or n > bc or (n == bc and tier < bt) then best, bc, bt = id, n, tier end
-		end
-	end
-	return best
-end
-
--- "full" player: fills the board, merges (lowest pip pair) only when full, spends spare MP on Power Ups.
+-- "full" player: fills the board, merges (lowest pip pair) only when full, spare MP just waits for the next summon (no in-match Power Up).
 local function play(state, idx)
 	local seat = Match.Seat(state, idx)
 	for _ = 1, 2 do
@@ -88,15 +72,7 @@ local function play(state, idx)
 			Match.TrySummon(state, idx)
 		elseif empties == 0 then
 			local f, t = findPair(seat.board)
-			if f and Match.TryMerge(state, f, t, idx) then
-				-- merged
-			else
-				local ty = powerTarget(seat)
-				if ty then Match.TryPowerUp(state, ty, idx) end
-			end
-		else
-			local ty = powerTarget(seat)
-			if ty and count(seat.board) >= 6 then Match.TryPowerUp(state, ty, idx) end
+			if f then Match.TryMerge(state, f, t, idx) end
 		end
 	end
 end

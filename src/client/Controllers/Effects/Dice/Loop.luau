@@ -6,6 +6,9 @@
 -- hit time) shifts every layer earlier and skips the ones already over. Everything borrowed is returned in
 -- onEnd/cancel, so pools return to baseline. A layer with hold = true (see Layers) stays up until the cancel
 -- function runs (persistent `pre` marker), at most its safety stop (layer.holdS / ctx.holdS, default HOLD_S, <= 35 s).
+-- ctx.persist (the idle beat, owned by IdleRegistry): no safety stop at all - every rate layer runs until the cancel function and
+-- decal-type layers are ONE steady particle (Layers.steadyOf). ctx.anchor (a part) + ctx.anchorLocal(anchor) -> cf in its frame make
+-- the emitters ride a moving die; ctx.follow() -> the die's current CFrame moves the mesh layers with it.
 -- Phase caps: <= Layers.MAX_EMITTERS emitter entries and <= Layers.MAX_SIMPLE other entries (validate and run agree).
 
 local FxCore = require(script.Parent.Parent.FxCore)
@@ -82,7 +85,11 @@ function Loop.run(phase: Phase, ctx: any, host: any): (() -> ())?
 	local emitters: { Layers.Layer } = {}
 	local simple: { Simple } = {}
 	for _, step in Loop.plan(phase, ctx.ageMs or 0, ctx) do
-		if Layers.allowed(tier, reduced, step.layer) then
+		-- ctx.anchor (a moving die): emitters ride that part; mesh layers follow through ctx.follow, beam layers would be left behind
+		if
+			Layers.allowed(tier, reduced, step.layer)
+			and (ctx.anchor == nil or step.layer.kind == "emitter" or (step.layer.kind == "mesh" and ctx.follow ~= nil))
+		then
 			if step.layer.kind == "emitter" then
 				local copy = table.clone(Layers.expand(step.layer, ctx)) -- hold layers: window runs to the safety stop
 				copy.at = step.t / 1000
@@ -93,7 +100,9 @@ function Loop.run(phase: Phase, ctx: any, host: any): (() -> ())?
 		end
 	end
 	-- same cap as Loop.validate: entries beyond MAX_EMITTERS never play (EmitterLayers.Play keeps the first six)
-	local emitterFx = if #emitters > 0 then Layers.Play(emitters, ctx.cf, reduced, k, nil, ctx.emitterClass) else nil
+	local emitterFx = if #emitters > 0
+		then Layers.Play(emitters, ctx.cf, reduced, k, ctx.anchor, ctx.emitterClass, nil, nil, ctx.anchorLocal)
+		else nil
 	local handle: any = nil
 	if #simple > 0 then
 		local function release()

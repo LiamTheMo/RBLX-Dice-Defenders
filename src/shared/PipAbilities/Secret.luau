@@ -6,8 +6,8 @@ local function entry(base: string)
 end
 
 return {
-	S01 = entry("Beam 120%, pulls target back 5% (Boss 1%). Every 12th hit: lift, pull 30% (never Boss), 300%."),
-	S02 = entry("A slash volley hits 3 enemies for 80% and bleeds them 25%/s 3 s."),
-	S03 = entry("Shadow bolt 300%. Every 15th hit: 10% current health to all, boss 2.5%."),
-	S04 = entry("Slash hits the front for 130% and pierces 2 more for 60%."),
+	S01 = entry("Beam 100%, pulls target back 5% (Boss 1%). Every 12th hit: lift, pull 30% (never Boss), +200%."),
+	S02 = entry("Slash volley: the target and 2 behind, 50%, all bleed 15%/s for 3s."),
+	S03 = entry("Shadow bolt. Every 15th hit: 10% current health from all enemies (bosses 2.5%)."),
+	S04 = entry("Slash hits the front enemy and pierces 2 more for 40%."),
 }

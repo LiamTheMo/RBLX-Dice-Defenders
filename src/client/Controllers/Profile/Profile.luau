@@ -11,8 +11,10 @@ local Parts = require(script.Parent.Parent.Bag.Parts)
 local RankSprites = require(script.Parent.Parent.RankSprites)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local SimpleMenu = require(script.Parent.Parent.SimpleMenu)
+local TitlesPopup = require(script.Parent.TitlesPopup)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
+local TitleDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TitleDefs"))
 
 local make = UiKit.make
 local W, H = 1060, 580
@@ -58,7 +60,7 @@ local function build(root, Z)
 			avatar.Image = img
 		end
 	end)
-	local nameProps = rect(160, 2, W - 180, 58)
+	local nameProps = rect(160, 2, W - 400, 58)
 	nameProps.Text, nameProps.TextSize = player.DisplayName, 52
 	text(nameProps, 3)
 	local handleProps = rect(160, 58, 500, 30)
@@ -76,6 +78,56 @@ local function build(root, Z)
 	local xpTextProps = rect(292, 104, 560, 28)
 	xpTextProps.TextSize, xpTextProps.TextXAlignment, xpTextProps.ZIndex = 20, Enum.TextXAlignment.Center, Z + 6
 	local xpText = text(xpTextProps, 2)
+
+	-- Titles: the button (top right, 190 x 52 design px, icon + label) opens the popup; the equipped title sits under it.
+	local titlesBtn = Parts.button(root, {
+		Name = "TitlesButton",
+		Style = "TabOn",
+		Label = "TITLES",
+		TextSize = 26,
+		Size = UDim2.fromOffset(190, 52),
+	})
+	titlesBtn.Position = UDim2.fromOffset(W - 190, 6)
+	titlesBtn.ZIndex = Z + 4
+	titlesBtn.Label.ZIndex = Z + 5
+	titlesBtn.Label.Position, titlesBtn.Label.Size = UDim2.fromOffset(62, 4), UDim2.new(1, -70, 1, -8)
+	local plate = make("Frame", { -- code-drawn name plate: a ribbon with two text lines
+		Name = "Icon",
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Color3.fromRGB(255, 244, 205),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromOffset(40, 28),
+		ZIndex = Z + 5,
+	}, titlesBtn)
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, plate)
+	make("UIStroke", { Color = Color3.fromRGB(120, 70, 10), Thickness = 2 }, plate)
+	for i, w in { 26, 16 } do
+		make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(150, 90, 20),
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(7, 6 + (i - 1) * 8),
+			Size = UDim2.fromOffset(w, 4),
+			ZIndex = Z + 6,
+		}, plate)
+	end
+	local equippedTitleProps = rect(W - 380, 62, 380, 32)
+	equippedTitleProps.TextSize, equippedTitleProps.TextXAlignment = 24, Enum.TextXAlignment.Right
+	local equippedTitle = text(equippedTitleProps, 2)
+	local popup = TitlesPopup.new(root, Z + 10)
+	titlesBtn.Activated:Connect(function()
+		popup:Show()
+	end)
+	popup:OnEquip(function(id)
+		task.spawn(NetClient.Request, "EquipTitle", id) -- the next Meta redraws the rows and the header
+	end)
+	local bag = root:FindFirstAncestor("Profile")
+	if bag then
+		bag:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not bag.Visible then
+				popup:Hide()
+			end
+		end)
+	end
 
 	-- Top Used Dice (left column, top): the equipped dice.
 	local TOP, DICE_H, RANK_Y = 170, 190, 372
@@ -141,6 +193,10 @@ local function build(root, Z)
 	return function()
 		local meta, snap = NetClient.LastMeta or {}, NetClient.Last or {}
 		level.Text = `Lv {meta.Level or 1}`
+		popup:Set(meta.Titles)
+		local current = TitleDefs.ById[meta.Titles and meta.Titles.Equipped or ""]
+		equippedTitle.Text = if current then current.text else ""
+		equippedTitle.TextColor3 = if current then current.color else DIM
 		local need = meta.XpNeed or 0
 		xpFill.Size = UDim2.fromScale(if need > 0 then math.clamp((meta.XpInto or 0) / need, 0, 1) else 1, 1)
 		xpText.Text = if need > 0 then `{meta.XpInto or 0} / {need} XP` else "MAX"

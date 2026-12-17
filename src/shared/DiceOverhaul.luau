@@ -1,0 +1,75 @@
+--!strict
+-- Switch for the dice overhaul (v3) models and effects of the 17 World 1 dice (docs/DICE_OVERHAUL_WIRING.md).
+-- Enabled = false (or removing an id from Dice) falls back to the old tier models in DiceAssets.luau, no floating
+-- ornament, and the old per-record hooks in DiceWiring; the profiles / clips stay loaded either way.
+local Assets = require(script.Parent.DiceOverhaulAssets)
+
+local DiceOverhaul = {}
+
+DiceOverhaul.Enabled = true
+DiceOverhaul.Dice = table.freeze({
+	C01 = true,
+	C02 = true,
+	C03 = true,
+	C04 = true,
+	C05 = true,
+	R01 = true,
+	R02 = true,
+	R03 = true,
+	R04 = true,
+	E01 = true,
+	E02 = true,
+	E03 = true,
+	L01 = true,
+	L02 = true,
+	M01 = true,
+	S03 = true,
+	S04 = true,
+}) :: { [string]: boolean }
+
+-- Dice that keep a floating charm (`<Id>_orn`). Owner rule (O-030): only a moveset that needs a readable object gets one
+-- (a meter, counter, held resource or weapon); none of the 17 do (S04 oath blades are the OathBlades VFX, not the helm).
+-- Charm-less dice load and attach no `<Id>_orn`; add an id here to bring its charm back.
+DiceOverhaul.Charm = table.freeze({}) :: { [string]: boolean }
+
+-- Dice that keep their old models but route their Mv markers through DiceMoves (profile authored on the die centre): LEG_A W2 Legendaries.
+DiceOverhaul.MoveRouted = table.freeze({
+	L03 = true,
+	L04 = true,
+	L05 = true, -- LEG_B W3 / W4 Legendaries
+	L06 = true,
+	L07 = true,
+	L08 = true,
+	S01 = true, -- Secret identity VFX (S01 Abductor, S02 Ruinshrine)
+	S02 = true,
+	M02 = true, -- Mythic identity VFX (M01 is already overhauled)
+	M03 = true,
+	M04 = true,
+}) :: { [string]: boolean }
+
+function DiceOverhaul.Routes(typeId: string): boolean
+	return DiceOverhaul.Active(typeId) or (DiceOverhaul.Enabled and DiceOverhaul.MoveRouted[typeId] == true)
+end
+
+function DiceOverhaul.Active(typeId: string): boolean
+	return DiceOverhaul.Enabled and DiceOverhaul.Dice[typeId] == true and Assets.Models[typeId] ~= nil
+end
+
+-- 7 tier asset ids and part colours of an active die, else nil (the caller uses DiceAssets).
+function DiceOverhaul.Models(typeId: string): { number }?
+	return if DiceOverhaul.Active(typeId) then Assets.Models[typeId] else nil
+end
+
+function DiceOverhaul.Colors(typeId: string): { { [string]: string } }?
+	return if DiceOverhaul.Active(typeId) then Assets.Colors[typeId] else nil
+end
+
+-- Floating charm asset id and colours (nil unless the die is in Charm; a die can have baked ornaments only, e.g. C01).
+function DiceOverhaul.Orn(typeId: string): (number?, { [string]: string }?)
+	if not DiceOverhaul.Active(typeId) or not DiceOverhaul.Charm[typeId] then
+		return nil, nil
+	end
+	return Assets.Orn[typeId], Assets.OrnColors[typeId]
+end
+
+return DiceOverhaul

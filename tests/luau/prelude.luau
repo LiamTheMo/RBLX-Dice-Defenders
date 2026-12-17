@@ -19,7 +19,8 @@ end
 Vector3.zero = Vector3.new(0, 0, 0)
 local realTypeof = typeof
 typeof = function(x) -- the CLI has no Roblox datatypes: name the Vector3 stub
-	return if getmetatable(x) == Vector3Meta then "Vector3" else realTypeof(x)
+	local mt = getmetatable(x)
+	return if mt == Vector3Meta then "Vector3" elseif type(mt) == "table" and mt.IsColor3 then "Color3" else realTypeof(x)
 end
 Vector2 = Vector2
 	or { -- plain {X, Y}: the E11 profile builds Vector2 spreads at load
@@ -51,6 +52,7 @@ end
 
 local Color3Meta = {}
 Color3Meta.__index = Color3Meta
+Color3Meta.IsColor3 = true
 Color3 = {}
 function Color3.new(r, g, b)
 	return setmetatable({ R = r or 0, G = g or 0, B = b or 0 }, Color3Meta)

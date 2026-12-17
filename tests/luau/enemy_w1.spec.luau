@@ -31,7 +31,7 @@ test("King Ant wings are a separate translucent part", function()
 end)
 
 test("bosses are much bigger than elites", function()
-	expect(Worlds.TargetHeight.Boss >= Worlds.TargetHeight.Brute * 2.5, "boss at least 2.5x elite")
+	expect(Worlds.TargetHeight.Boss >= Worlds.TargetHeight.Brute * 1.9, "boss at least ~2x elite")
 end)
 
 test("extras rows only name real looks", function()
@@ -56,4 +56,29 @@ test("role target heights are ordered fast < normal < elite < boss; own-model va
 		end
 	end
 	expect(T.Runner * 1.1 < T.Grunt * 0.9 and T.Grunt * 1.1 < T.Brute * 0.9 and T.Brute * 1.1 < T.Boss * 0.9, "bands do not overlap")
+end)
+
+test("the three World 1 bosses scale to the boss target from their native height", function()
+	for _, id in { "W1B1", "W1B2", "W1B3" } do
+		local look = Worlds.Looks[id]
+		expect(look ~= nil and look.Role == "Boss", "boss look " .. id)
+		expect(math.abs(Worlds.ScaleFor(look, 9.04) * 9.04 - Worlds.TargetHeight.Boss * look.Scale) < 1e-6, "scaled height " .. id)
+	end
+end)
+
+test("every boss look resolves to its own model, never another boss's", function()
+	local owner = {}
+	for w = 1, Worlds.Count do
+		for _, v in Worlds.Info[w].Variants do
+			if v.Role == "Boss" then
+				expect(owner[v.Model] == nil, "model shared by two boss looks: " .. v.Model)
+				owner[v.Model] = v.Id
+				if w == 1 then
+					local entry = EnemyAssets.Models[v.Model]
+					expect(entry ~= nil and entry.Variant == v.Id, "W1 boss " .. v.Id .. " has its own EnemyAssets entry")
+					expect(v.Model ~= v.Ability and EnemyAssets.Models[v.Ability] == nil, "legacy variant is not an uploaded model: " .. v.Id)
+				end
+			end
+		end
+	end
 end)

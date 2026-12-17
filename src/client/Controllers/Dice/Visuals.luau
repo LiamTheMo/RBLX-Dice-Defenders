@@ -11,6 +11,11 @@ local NewCommon = require(script.Parent.NewCommonModelData)
 local NewRare = require(script.Parent.NewRareModelData)
 local NewEpic = require(script.Parent.NewEpicModelData)
 local Assets = require(ReplicatedStorage.Shared.DiceAssets)
+local DiceOverhaul = require(ReplicatedStorage.Shared.DiceOverhaul)
+local OrnamentData = require(script.Parent.Parent.Effects.Dice.OrnamentData)
+local OrnamentPlayer = require(script.Parent.Parent.Effects.Dice.OrnamentPlayer)
+local DiceBodyAnim = require(script.Parent.Parent.Effects.Dice.DiceBodyAnim)
+local Quality = require(script.Parent.Parent.Effects.Dice.Quality)
 
 local Visuals = {}
 
@@ -104,6 +109,28 @@ local function applyModel(anchor: BasePart, target: Instance, model: Model, type
 	anchor.Transparency = 1
 end
 
+-- Overhaul dice (DiceOverhaul.Active) hover their floating ornament over the die: attach now, or when the asset arrives.
+local ornQuality, ornReduced = nil :: string?, nil :: boolean?
+local function attachOrnament(anchor: BasePart, typeId: string, visuals: Instance)
+	if not DiceOverhaul.Active(typeId) or not DiceOverhaul.Charm[typeId] or OrnamentData.get(typeId) == nil then
+		return
+	end
+	local q, reduced = Quality.current()
+	if q ~= ornQuality or reduced ~= ornReduced then
+		ornQuality, ornReduced = q, reduced
+		OrnamentPlayer.SetQuality(q, reduced) -- phone Low / reduced motion
+	end
+	if OrnamentPlayer.Attach(anchor, typeId) then
+		return
+	end
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild("DiceModels", MODEL_WAIT)
+		if folder and folder:WaitForChild(typeId .. "_orn", MODEL_WAIT) and visuals.Parent == anchor then
+			OrnamentPlayer.Attach(anchor, typeId)
+		end
+	end)
+end
+
 function Visuals.Apply(anchor: BasePart, typeId: string, tier: number, _color: Color3)
 	local old = anchor:FindFirstChild("Visuals")
 	if old then
@@ -112,6 +139,7 @@ function Visuals.Apply(anchor: BasePart, typeId: string, tier: number, _color: C
 	local visuals = Instance.new("Folder")
 	visuals.Name = "Visuals"
 	visuals.Parent = anchor
+	DiceBodyAnim.Attach(anchor, typeId) -- idle / fire / cast of the die body (overhaul dice only)
 	local epic = epicStyle(typeId)
 	local style = epic or Rare.Styles[typeId] or Data.Styles[typeId]
 	local target: Instance = visuals
@@ -128,6 +156,7 @@ function Visuals.Apply(anchor: BasePart, typeId: string, tier: number, _color: C
 	local model = findModel(typeId, tier)
 	if model and ready[model] then
 		applyModel(anchor, target, model, typeId)
+		attachOrnament(anchor, typeId, visuals)
 		return
 	end
 	task.spawn(function()
@@ -138,6 +167,7 @@ function Visuals.Apply(anchor: BasePart, typeId: string, tier: number, _color: C
 		end
 		if visuals.Parent == anchor then
 			applyModel(anchor, target, arrived :: Model, typeId)
+			attachOrnament(anchor, typeId, visuals)
 		end
 	end)
 end

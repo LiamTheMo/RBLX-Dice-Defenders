@@ -3,12 +3,13 @@
 -- `now` (os.time() seconds). Each claim validates fully, then pays one Rewards.Apply
 -- bundle and writes its own once-only flag, with no yield between and the flag only
 -- after Apply succeeded, so a rejection changes nothing.
--- Id spaces (disjoint, see claims.spec): quest ids (Config/Quests), "LOGIN",
+-- Id spaces (disjoint, see claims.spec): quest ids (Config/Quests, and "DQ_<die>_<slot>" Dice quests), "LOGIN",
 -- milestone ids (Config/Milestones), achievement ids (Config/Achievements) and
 -- mastery "<dieId>:<level>" for a milestone level of Progression.Mastery.
 local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
 local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
@@ -72,7 +73,7 @@ end
 function Claims.Kind(id: any): string?
 	if type(id) ~= "string" then
 		return nil
-	elseif QuestConfig.ById[id] then
+	elseif QuestConfig.ById[id] or DiceQuestDefs.Parse(id) then
 		return "Quest"
 	elseif id == "LOGIN" then
 		return "Login"

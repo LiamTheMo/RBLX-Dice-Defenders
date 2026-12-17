@@ -1,581 +1,371 @@
 --!strict
--- R04 Volley (Rare), schema 2, EMITTER-FIRST (W-155): look only, the server owns every number. Source:
--- _work_vfx\dice\R04\study.json + emitter_build.md. Zero meshes: the block-arrow bolt is a Spike emitter (thin pointed
--- streak, VelocityParallel) with a trail, hits are an unequal-ray Spike burst under a Star12 flare and a soft
--- R03_HaloRing. The old Fx_R03_Arrow / FxShared_Orb layers became emitters under the same layer ids.
--- Rare cap: 4 layers per beat. Screen nudge (spread_nudge) is refused for Rare by LayerFxLogic, so it is omitted.
+-- R04 Gate Hound (Rare, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/R04_GateHound/BRIEF.md).
+-- Look only: the server owns every number. Palette (icon): body #335A9A, deep #1F3B6C, ice blue #77AEEE, glint #C6DFF2. The keystone with three
+-- eye notches hovers at ORN (orn.json hover_roblox_die_local, die-local); the eyes sit in a row along x on its camera side (z - 0.32).
+-- Rare caps: <= 3 roles per beat, live <= 30 (Low 15), idle <= 5. Zero meshes, NO hound silhouette and no leaping figure: the head cues are the
+-- three eye glints (Star4 / SoftGlow), CK_Crescent bites and the FxTex_ThreeEyes sprite over the boss.
+-- Kit effects copied structurally: CrimsonKnight_Pull (starburst + speed lines: hellbite_sweep), CrimsonKnight_ChainAura (flat chain ground
+-- ring + chain links + light: lockjaw). Ability beats follow the REAL moveset ids of Shared/Movesets/Rare.luau R04 (rewritten 2026-12-16, docs/DICE_MOVESETS_W1_EXTRA.md 4):
+-- triplebite (pip 3 every 3rd attack, three bleeding bites), lockjaw (pip 3 crit root), glare (pip 5 boss spawn), packhowl (pip 5 kill haste),
+-- fangstorm (capstone: 6 random fangs), hellbite (capstone Tap: three 400% bites + bleed). ward is a passive (no beat). The brief's "pip 3 heavy
+-- triple bite / crit root / pip 5 glare / pip 7 crescent tap" map 1:1; fangstorm and packhowl are new.
+-- Beat table (ability index = order below): [1] triplebite 400 ms (play at EACH of the three victims), [2] lockjaw 1500 ms (anchor enemy, feet),
+-- [3] glare 350 ms (die, the three eyes brighten), [4] glare_hang 2000 ms LOOP (anchor enemy, the wiring loops it for the 8 s mark), [5] packhowl 500 ms,
+-- [6] fangstorm 350 ms (play once per fang at its target), [7] hellbite_sweep 500 ms (7a lane arc), [8] hellbite 300 ms (7b, at each of the three victims).
+local B = require(script.Parent.Parent.W1RaresBuild)
+local G = require(script.Parent.Parent.W1EpicRareFx)
+local em = B.em
+
 local R04 = {}
 
--- Sheet is red only: WHITE is a bright red tint (no white stops), SOFT = base red so mids never read salmon/pink.
-local WHITE, SOFT, RED, DEEP, EMBER = "#FF5A5A", "#FF3B3B", "#FF3B3B", "#D61F1F", "#B7192A"
-local HOT = { WHITE, SOFT, RED } -- white core -> soft red -> red
-local COOL = { RED, DEEP, EMBER }
+local ACC, BODY, DEEP, GLINT, WHITE = "#77AEEE", "#335A9A", "#1F3B6C", "#C6DFF2", "#FFFFFF"
+local HOT = { WHITE, GLINT, ACC }
+local RAMP = { ACC, BODY, DEEP }
+local BLEED = { BODY, DEEP, DEEP } -- dark blue drips
+local ORN = { -1.6, 2.2, 1.69 } -- die-top anchor (charm removed, O-030), die-local
+local EYES = { { -0.3, 2.1, -2.0 }, { 0, 2.1, -2.0 }, { 0.3, 2.1, -2.0 } } -- three eye glints on the die top front edge (die-body anchor)
 
--- Fills the shared defaults: s = size (studs, one number), size / alpha = curve names (default linearOut).
-local function layer(t: { [string]: any }): { [string]: any }
-	t.tier = t.tier or "full"
-	t.count = t.count or 0
-	t.curves = { size = t.size or "linearOut", alpha = t.alpha or "linearOut" }
-	t.size_studs = { t.s, t.s, t.s }
-	t.size, t.alpha, t.s = nil, nil, nil
-	return t
-end
-
--- Same emitter fired along another lane: one more arrow of the same role (one layer under W-078), own id and yaw.
-local function lane(base: { [string]: any }, id: string, rz: number, over: { [string]: any }?): { [string]: any }
-	local c = table.clone(base)
-	c.id, c.att_angles = id, { 0, 0, rz } -- tilt about Z = distinct direction (yaw alone does nothing)
-	c.curves, c.size_studs = table.clone(base.curves), table.clone(base.size_studs)
-	for k, v in over or {} do
-		c[k] = v
-	end
-	return c
-end
-
--- One hit beat; only the flare texture, ray count, sizes and halo grow with the enemy.
-local function hit(
-	sfx: string,
-	durMs: number,
-	flare: string,
-	rays: number,
-	flash: number,
-	star: number,
-	halo: number,
-	boss: boolean?
-)
+-- Impact (0.15 s): a blue-white bite crescent closes on the target, three claw-slash marks, a small ring. k grows with the enemy.
+local function hit(sfx: string, k: number)
 	return {
-		dur_ms = durMs,
-		layers = {
-			layer({
-				id = "hit_flash" .. sfx,
-				role = "FLASH",
-				kind = "emitter",
-				texture = "FxTex_SoftGlow",
-				start_ms = 0,
-				dur_ms = 160,
-				size = "easeOut",
-				colors = { SOFT, RED, DEEP },
-				s = flash * 1.15,
-				size_start = flash * 0.9, -- fix13b: big from t0 (no tiny-dot gap)
-				alpha_keys = { { 0, 0 }, { 0.7, 0.15 }, { 1, 1 } }, -- fix13c: holds into the ring (no empty frame)
-				count = 1,
-				lifetime = 0.16,
-				tier = "low",
-			}),
-			layer({
-				id = "hit_core" .. sfx,
-				role = "CORE",
-				kind = "emitter",
-				texture = "FxTex_Spike",
-				start_ms = 0,
-				dur_ms = 200,
-				size = "easeOut",
-				colors = { SOFT, RED, DEEP }, -- fix13c: deeper red, less cream/pink-white
-				s = star * 0.8,
-				size_start = star * 0.5,
-				alpha_keys = { { 0, 0.05 }, { 1, 1 } },
-				count = rays,
-				lifetime = 0.2,
-				speed = if boss then 9 else 5,
-				spread = 180,
-				orient = "VelocityParallel",
-				squash = -0.2,
-				rot = { -8, 8 },
-				tier = "low",
-			}),
-			layer({
-				id = "hit_sparks" .. sfx,
-				role = "SPARKS",
-				kind = "emitter",
-				texture = flare,
-				start_ms = 0,
-				dur_ms = 250,
-				size = "easeOut",
-				colors = { WHITE, RED, DEEP },
-				s = star,
-				size_start = star * 0.6,
-				count = 1,
-				lifetime = 0.25,
-				rot = { -8, 8 },
-				tier = "low",
-			}),
-			layer({
-				id = "hit_ring" .. sfx,
-				role = "RING",
-				kind = "emitter",
-				texture = "FxTex_R03_HaloRing",
-				start_ms = 0,
-				dur_ms = durMs - 10,
-				size = "easeOut",
-				colors = if boss then { RED, RED, DEEP } else COOL, -- no white stops
-				alpha_keys = if boss then { { 0, 0.3 }, { 1, 1 } } else { { 0, 0.1 }, { 0.6, 0.35 }, { 1, 1 } }, -- boss ring opacity <= 0.7; fix13c: ring visible from frame 1
-				size_start = (if boss then 4.5 else halo) * 0.55,
-				s = if boss then 4.5 else halo,
-				count = 1,
-				lifetime = (durMs - 10) / 1000,
-			}),
-		},
-	}
-end
-
-R04.id = "R04"
-R04.schema = 2
-R04.name = "Gate Hound"
-R04.palette = { hot = WHITE, mid = RED, cool = DEEP }
--- Thin shaft: squash -0.85 + small size so three lanes never merge into a slab; pink-red, never white, opacity <= 0.8.
-local SHAFT = { SOFT, RED, DEEP }
-local SHAFT_A = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 1 } } -- transparency keys: opacity peaks 0.75
-local function arrow(id: string, over: { [string]: any }): { [string]: any }
-	local t: { [string]: any } = {
-		id = id,
-		role = "CORE",
-		kind = "emitter",
-		texture = "FxTex_Spike",
-		start_ms = 0,
-		colors = SHAFT,
-		alpha_keys = SHAFT_A,
-		neon = false,
-		spread = 0,
-		squash = -0.85,
-		rot = { 0, 0 },
-		orient = "VelocityParallel",
-		tier = "full",
-	}
-	for k, v in over do
-		t[k] = v
-	end
-	return layer(t)
-end
-
--- Small chevron head riding one lane (own tiny emitter, same att_angles / att_offset as its shaft).
-local function head(id: string, shaft: { [string]: any }, over: { [string]: any }?): { [string]: any }
-	local t = table.clone(shaft)
-	t.id, t.texture, t.squash, t.colors = id, "FxTex_C02_Dart", 0, { SOFT, RED, DEEP }
-	t.size_studs, t.curves = { 0.55, 0.55, 0.55 }, table.clone(shaft.curves)
-	for k, v in over or {} do
-		t[k] = v
-	end
-	return t
-end
-
--- Three lanes of one shaft: angles (rz, or rx for flight) and offsets are per lane.
-local function lanes(base: { [string]: any }, ids: { string }, angles: { { number } }, offs: { { number } })
-	local out = {}
-	for i, id in ids do
-		out[i] = lane(base, id, 0, { att_angles = angles[i], att_offset = offs[i], tier = "full" })
-	end
-	return out
-end
-
-local idleSpike = arrow("idle_spike", {
-	role = "SPARKS",
-	dur_ms = 2000,
-	s = 0.7,
-	size_start = 0.6, -- burst at t=0 (count 1) so the first frames are not empty
-	count = 1,
-	rate = 1.5,
-	lifetime = 1.5,
-	speed = 0.3,
-	att_angles = { 0, 0, -90 }, -- emission +X: three aligned horizontal arrows
-	att_offset = { 0, 1.2, 0 },
-})
--- Round 10: three lanes at y +0.35 / 0 / -0.35 (centre = mesh arrow), flanks staggered in x by 0.3.
-local IDLE_OFF = { { 0.3, 0.35, 0 }, { 0, 0, 0 }, { -0.3, -0.35, 0 } }
-local FLAT = { { 0, 0, -90 }, { 0, 0, -90 }, { 0, 0, -90 } }
-
-local fireArrow = arrow("fire_core", {
-	dur_ms = 90,
-	s = 0.5,
-	size_start = 0.4,
-	count = 1,
-	lifetime = 0.15,
-	speed = 8,
-	att_angles = { 0, 0, -90 },
-})
-local FIRE_ANG = { { 0, 0, -90 }, { 0, 0, -90 }, { 0, 0, -90 } } -- parallel: no collapse into a cross
-local FIRE_OFF = { { 0.3, 0.35, 0 }, { 0, 0, 0 }, { -0.3, -0.35, 0 } }
-
-local spreadArrow = arrow("spread_core", {
-	dur_ms = 120,
-	s = 0.5,
-	size_start = 0.4,
-	count = 1,
-	lifetime = 0.16,
-	speed = 18, -- 3 studs of travel: the +-30 deg lanes diverge ~1.5 studs from one point
-})
-local SPR_ANG = { { 0, 0, -120 }, { 0, 0, -90 }, { 0, 0, -60 } }
-local SPR_OFF = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }
-
-local idleShafts = lanes(idleSpike, { "idle_spike", "idle_spike2", "idle_spike3" }, FLAT, IDLE_OFF)
-local fireShafts = lanes(fireArrow, { "fire_core", "fire_arrow2", "fire_arrow3" }, FIRE_ANG, FIRE_OFF)
-local spreadShafts = lanes(spreadArrow, { "spread_core", "spread_core2", "spread_core3" }, SPR_ANG, SPR_OFF)
-
--- Round 9 (W-167): the centre arrow of each beat is ONE small accent mesh layer (Fx_R03_Arrow, camera-facing, snap = held
--- opaque); the two flank lanes stay emitter shafts + Dart heads (att_angles / att_offset). Soft glow halo, trail and sparks
--- are restored around them. Layers per beat: mesh, CORE emitters (flank shafts+heads), GLOW emitters, SPARKS or trail = 4.
-local function heads(shafts: { { [string]: any } }, ids: { string }, over: { [string]: any })
-	local out = {}
-	for i, sh in shafts do
-		out[i] = head(ids[i], sh, over)
-		out[i].tier = "full"
-	end
-	return out
-end
-local function cat(...: { { [string]: any } }): { { [string]: any } }
-	local out = {}
-	for _, list in { ... } do
-		for _, v in list do
-			table.insert(out, v)
-		end
-	end
-	return out
-end
-local function flanks(shafts: { { [string]: any } }, headIds: { string }, over: { [string]: any }?)
-	local f = { shafts[1], shafts[3] }
-	return cat(f, heads(f, headIds, over or {}))
-end
--- Round 10: pink-red (the mesh layer always renders Neon, opaque until 85% of its life via snap). s = longest side in
--- studs for Layers.buildMesh (1.2 -> arrow 1.2 x 0.26 x 0.3); the flight core is a cube of s / 1.4 studs (buildTravel),
--- so the flight mesh is kept tiny (0.4 -> 0.29 stud dot) instead of the old 0.79 stud white blob.
-local function meshArrow(id: string, durMs: number, s: number): { [string]: any }
-	return layer({
-		id = id,
-		role = "CORE",
-		kind = "mesh",
-		mesh = "Fx_R03_Arrow",
-		start_ms = 0,
-		dur_ms = durMs,
-		colors = { RED },
-		s = s,
-		alpha = "snap",
-		tier = "low",
-	})
-end
-local GLOW_A = { { 0, 0.7 }, { 1, 1 } } -- soft halo: peak opacity 0.3, so the arrows read through it
-local function glow(id: string, durMs: number, over: { [string]: any }): { [string]: any }
-	local t: { [string]: any } = {
-		id = id,
-		role = "GLOW",
-		kind = "emitter",
-		texture = "FxTex_SoftGlow",
-		start_ms = 0,
-		dur_ms = durMs,
-		colors = { SOFT, RED, DEEP },
-		alpha_keys = GLOW_A,
-		s = 1.5,
-		size_start = 0.9,
-		count = 1,
-		lifetime = 0.5,
-		tier = "low",
-	}
-	for k, v in over do
-		t[k] = v
-	end
-	return layer(t)
-end
-local function sparks(id: string, durMs: number, over: { [string]: any }): { [string]: any }
-	local t: { [string]: any } = {
-		id = id,
-		role = "SPARKS",
-		kind = "emitter",
-		texture = "FxTex_Sparkle4",
-		start_ms = 0,
-		dur_ms = durMs,
-		colors = { WHITE, SOFT, RED },
-		s = 0.5,
-		size_start = 0.4,
-		count = 2,
-		lifetime = 0.3,
-		speed = 3,
-		spread = 180,
-		tier = "full",
-	}
-	for k, v in over do
-		t[k] = v
-	end
-	return layer(t)
-end
-
-R04.beats = {
-	idle = {
-		dur_ms = 2000,
-		loop = true,
-		layers = cat(
-			{
-				meshArrow("idle_arrow", 2000, 1.2),
-			},
-			flanks(idleShafts, { "idle_head1", "idle_head3" }),
-			{
-				glow("idle_glow", 2000, { rate = 1.5, lifetime = 2, s = 1.1, size_start = 0.8 }),
-				sparks("idle_motes", 2000, { count = 1, rate = 2, lifetime = 1.5, speed = 0.8, s = 0.5 }),
-			}
-		),
-	},
-	fire = {
-		dur_ms = 90,
-		layers = cat(
-			{
-				meshArrow("fire_arrow", 90, 1.2),
-			},
-			flanks(fireShafts, { "fire_heads", "fire_head3" }),
-			{
-				glow("fire_glow", 90, { s = 1.3, size_start = 0.9, lifetime = 0.15 }),
-				sparks("fire_sparks", 90, { lifetime = 0.15, speed = 6, spread = 40 }),
-			}
-		),
-	},
-	flight = { -- one per bolt; every emitter rides the bolt (locked_to_part). Fix 5: one red lance head, soft streak tail behind, no flank shards
-		dur_ms = 300,
-		layers = {
-			-- pointed 1.4 x 0.45 stud lance (FxTex_R03_Lance), red-led, Front-aimed so it points along the shot
-			layer({
-				id = "fl_core",
-				role = "CORE",
-				kind = "emitter",
-				texture = "FxTex_R03_Lance2",
-				start_ms = 0,
-				dur_ms = 300,
-				colors = { RED, RED, DEEP }, -- fix6: pure red centre, no pink-white
-				alpha_keys = { { 0, 0.3 }, { 0.8, 0.3 }, { 1, 1 } }, -- fix8: opacity cap 0.7 so additive stacking stays red
-				s = 1.6,
-				size_start = 1.4,
-				count = 1,
-				rate = 20,
-				lifetime = 0.25,
-				speed = 1.5,
-				emit_dir = "Front",
-				orient = "VelocityParallel",
-				locked_to_part = true,
-				aim = true,
-				neon = true,
-				tier = "low",
-			}),
-			-- tapered soft streak shed BEHIND the head (soft ramp, deep red), replaces the flat trail bar
-			layer({
-				id = "fl_trail",
-				role = "SPARKS",
-				kind = "emitter",
-				texture = "FxTex_StreakClean",
-				start_ms = 0,
-				dur_ms = 300,
-				colors = { RED, DEEP, DEEP },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.5 }, { 1, 1 } },
-				s = 2.4,
-				size_start = 1.8,
-				count = 1,
-				rate = 20,
-				lifetime = 0.5,
-				speed = 0.4,
-				spread = 4,
-				squash = -0.7,
-				emit_dir = "Front",
-				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.3 },
-				locked_to_part = true,
-				aim = true,
-				neon = true,
-				tier = "low",
-			}),
-			glow("fl_glow", 300, {
-				role = "SPARKS",
-				alpha_keys = { { 0, 0.85 }, { 1, 1 } },
-				rate = 10,
-				count = 1,
-				lifetime = 0.35,
-				s = 1.0,
-				size_start = 0.6,
-				locked_to_part = true,
-				tier = "full",
-			}),
-			-- shed behind only, back axis, narrow cone, small
-			sparks("fl_sparks", 300, {
-				count = 1,
-				rate = 5,
-				lifetime = 0.4,
-				speed = 3,
-				s = 0.3,
-				size_start = 0.25,
-				emit_dir = "Back",
-				att_offset = { 0, 0, 0.6 },
-				spread = 15,
-				locked_to_part = true,
-				tier = "full",
-			}),
-		},
-	},
-	hit = {
-		normal = hit("", 560, "FxTex_Star12", 4, 2.0, 3.0, 3.4),
-		heavy = hit("_heavy", 640, "FxTex_StarFine", 7, 3.4, 5.0, 5.8),
-		boss = hit("_boss", 760, "FxTex_StarBurst", 9, 5.0, 8.5, 9.5, true),
-	},
-	ability = {
-		{
-			name = "spread",
-			dur_ms = 120,
-			layers = cat(
-				{
-					meshArrow("spread_arrow", 120, 1.2),
-				},
-				flanks(spreadShafts, { "spread_head1", "spread_head3" }, { size_studs = { 0.8, 0.8, 0.8 } }),
-				{
-					glow("spread_glow", 120, { s = 1.9, size_start = 0.9, lifetime = 0.16 }),
-					sparks("spread_sparks", 120, { lifetime = 0.16, speed = 8, spread = 60 }),
-				}
-			),
-		},
-	},
-	status = {
-		start = {
-			dur_ms = 560,
-			layers = {
-				layer({
-					id = "st_embers",
-					role = "SPARKS",
-					kind = "emitter",
-					texture = "FxTex_Ember",
-					start_ms = 0,
-					dur_ms = 560,
-					colors = { RED, DEEP, EMBER },
-					alpha_keys = { { 0, 0.2 }, { 1, 1 } }, -- visible from t=0
-					s = 0.7,
-					size_start = 0.6,
-					count = 3,
-					lifetime = 0.9,
-					speed = 2.5,
-					spread = 40,
-					tier = "low",
-				}),
-				layer({
-					id = "st_glow",
-					role = "GLOW",
-					kind = "emitter",
-					texture = "FxTex_SoftGlow",
-					start_ms = 0,
-					dur_ms = 560,
-					size = "easeOut",
-					alpha = "linearOut",
-					colors = COOL,
-					s = 3,
-					size_start = 1.6,
-					count = 1,
-					lifetime = 0.55,
-				}),
-			},
-		},
-	},
-	merge = {
-		dur_ms = 500,
-		layers = {
-			layer({
-				id = "mg_ring",
-				role = "RING",
-				kind = "decal",
-				texture = "FxTex_R03_HaloRing",
-				start_ms = 0,
-				dur_ms = 350,
-				size = "easeOut",
-				colors = { SOFT, RED },
-				s = 3,
-				anchor = "ground",
-				tier = "low",
-			}),
-			layer({
-				id = "mg_stars",
-				role = "SPARKS",
-				kind = "emitter",
-				texture = "FxTex_Sparkle4",
-				start_ms = 0,
-				dur_ms = 350,
-				colors = HOT,
-				s = 0.6,
-				count = 3,
-				lifetime = 0.5,
-				speed = 5,
-				spread = 180,
-				rot = { 0, 45 },
-				tier = "low",
-			}),
-			layer({
-				id = "mg_flash",
-				role = "FLASH",
-				kind = "emitter",
-				texture = "FxTex_Star8",
-				start_ms = 0,
-				dur_ms = 200,
-				size = "easeOut",
-				colors = HOT,
-				s = 2.6,
-				count = 1,
-				lifetime = 0.2,
-			}),
-			layer({
-				id = "mg_motes",
-				role = "SPARKS",
-				kind = "emitter",
-				texture = "FxTex_Spiral",
-				start_ms = 0,
-				dur_ms = 500,
-				colors = { SOFT, RED, DEEP },
-				s = 0.9,
-				size_start = 0.5,
-				rate = 12,
-				rot = { 0, 360 },
-				rot_speed = { 180, 360 },
-				lifetime = 0.6,
-				speed = 3,
-				spread = 180,
-			}),
-		},
-	},
-	summon = {
 		dur_ms = 400,
 		layers = {
-			layer({
-				id = "sm_sparks",
-				role = "SPARKS",
-				kind = "emitter",
-				texture = "FxTex_Spike",
-				start_ms = 0,
-				dur_ms = 300,
-				size = "easeOut",
-				colors = HOT,
-				s = 3,
-				size_start = 1.4,
-				count = 2,
-				lifetime = 0.3,
-				speed = 7,
-				spread = 30,
-				orient = "VelocityParallel",
-				tier = "low",
-			}),
-			layer({
-				id = "sm_ring",
-				role = "RING",
-				kind = "decal",
-				texture = "FxTex_R03_HaloRing",
-				start_ms = 0,
-				dur_ms = 280,
-				size = "easeOut",
-				colors = { SOFT, RED },
-				s = 2.6,
-				anchor = "ground",
-				tier = "low",
-			}),
-			layer({
-				id = "sm_glow",
-				role = "GLOW",
-				kind = "emitter",
-				texture = "FxTex_SoftGlow",
-				start_ms = 0,
-				dur_ms = 400,
-				size = "easeOut",
-				colors = COOL,
-				s = 2.4,
+			em("hit_jaws" .. sfx, "FLASH", "CK_Crescent", "low", 0, 180, 3.4 * k, HOT, "linearOut", "decay", {
 				count = 1,
-				lifetime = 0.4,
+				lifetime = 0.15,
+				size_keys = { { 0, 4.4 * k }, { 1, 2.2 * k } },
+				neon = true,
+			}),
+			em(
+				"hit_claws" .. sfx,
+				"SPARKS",
+				"ThinStreak",
+				"low",
+				0,
+				300,
+				2.4 * k,
+				{ WHITE, ACC, BODY },
+				"linearOut",
+				"linearOut",
+				{
+					count = 3,
+					lifetime = 0.3,
+					speed = 0.01,
+					spread = 0,
+					rot = { -40, 40 },
+					rot_speed = { 0, 0 },
+					alpha_keys = { { 0, 0.15 }, { 0.5, 0.3 }, { 1, 1 } },
+					neon = true,
+				}
+			),
+			em("hit_ring" .. sfx, "RING", "RingThin", "full", 0, 300, 2.8 * k, RAMP, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.3,
+				size_start = 0.7 * k,
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
+				neon = true,
+			}),
+		},
+	}
+end
+
+-- One short eye flare at eye i (SoftGlow bloom), start offset in ms.
+local function eye(id: string, i: number, at: number, life: number, size: number, tier: string)
+	return em(id, "FLASH", "Star4", tier, at, math.floor(life * 1000) + 20, size, HOT, "easeOut", "decay", {
+		count = 1,
+		lifetime = life,
+		size_start = size * 0.3,
+		att_offset = EYES[i],
+		neon = true,
+	})
+end
+
+R04.schema = 2
+R04.id = "R04"
+R04.name = "GateHound"
+R04.palette = { hot = GLINT, mid = ACC, cool = DEEP }
+-- Beat id of each moveset move -> ability list index (ProfileMap for the integrator; the profile never reads it).
+R04.moveBeats = {
+	triplebite = { 1 },
+	lockjaw = { 2 },
+	glare = { 3, 4 },
+	packhowl = { 5 },
+	fangstorm = { 6 },
+	hellbite = { 7, 8 },
+}
+R04.beats = {
+	-- Grand idle (O-031, Rare cap 8 live, 7 here): a cold fang ring turns under the die, pale blue wisps rise, frost motes climb and the three eye
+	-- glints pulse on the front edge (kit ChainAura ground ring + wisps recoloured).
+	idle = {
+		dur_ms = 3000,
+		loop = true,
+		layers = {
+			G.plate("idle_fangs", "FangRing", "low", 0, 2000, 5.4, { WHITE, ACC, BODY }, -26, {
+				rate = 1,
+				count = 0,
+				att_offset = { 0, -1.9, 0 },
+				hold = true,
+			}),
+			em("idle_wisp", "SMOKE-DUST", "Wisp1", "low", 0, 3000, 0.9, { WHITE, ACC, DEEP }, "easeOut", "linearOut", {
+				rate = 1.4,
+				lifetime = 1.5,
+				speed = 0.7,
+				spread = 25,
+				emit_dir = "Top",
+				att_offset = { 0, 1.5, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.5, 0.6 }, { 1, 1 } },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_motes", "SPARKS", "Sparkle4", "full", 0, 3000, 0.3, HOT, "linearOut", "linearOut", {
+				rate = 1.5,
+				lifetime = 1.4,
+				speed = 0.9,
+				spread = 60,
+				emit_dir = "Top",
+				att_offset = { 0, 1.2, 0 },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_eyes", "SPARKS", "SoftGlow", "full", 0, 3000, 1.6, { WHITE, ACC, BODY }, "easeOut", "snap", {
+				rate = 0.5,
+				lifetime = 2,
+				size_start = 0.6,
+				att_offset = EYES[2],
+				alpha_keys = { { 0, 1 }, { 0.5, 0.5 }, { 1, 1 } },
+				neon = true,
+				hold = true,
 			}),
 		},
 	},
+	fire = {
+		dur_ms = 250,
+		layers = {
+			G.flash("fire_fang", "C04_FangFlash", "low", 0, 1.6, HOT, { lifetime = 0.14, att_offset = EYES[2] }),
+			G.flash("fire_eyes", "Star4", "full", 0, 1.0, HOT, { att_offset = EYES[1] }),
+			G.burst("fire_drops", "C04_Drop", "low", 0, 0.25, 2, 3, 0.3, BLEED, { att_offset = EYES[2], emit_dir = "Front", spread = 25 }),
+		},
+	},
+	-- A white bite crescent leads, a long thin blue streak behind it, dark-blue bleed drips shed.
+	flight = G.flight({
+		head = "CK_Crescent",
+		headSize = 0.9,
+		tail = "ThinStreak",
+		tailSize = 3.0,
+		tailSq = -0.9,
+		mote = "C04_Drop",
+		hot = { WHITE, ACC, DEEP },
+		ramp = { ACC, BODY, DEEP },
+	}),
+	hit = {
+		normal = hit("", 1),
+		heavy = hit("_heavy", 1.25),
+		boss = hit("_boss", 1.7),
+	},
+	ability = {
+		{ -- [1] pip 3 triple bite (FLASH + SPARKS 0.4 s, at each victim): a white flare, a big crescent bite and dark-blue bleed drips arcing out
+			name = "triplebite",
+			dur_ms = 400,
+			layers = {
+				em("tb_flare", "FLASH", "SoftGlow", "low", 0, 200, 3.2, HOT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.2,
+					size_start = 1.2,
+					neon = true,
+				}),
+				em("tb_jaws", "FLASH", "CK_Crescent", "low", 0, 180, 3.8, HOT, "linearOut", "decay", {
+					count = 1,
+					lifetime = 0.16,
+					size_keys = { { 0, 5.0 }, { 1, 2.4 } },
+					neon = true,
+				}),
+				em("tb_drips", "SPARKS", "C04_Drop", "low", 40, 360, 0.45, BLEED, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.45,
+					speed_range = { 5, 8 },
+					spread = 70,
+					emit_dir = "Top",
+					accel = { 0, -22, 0 },
+					neon = false,
+				}),
+			},
+		},
+		{ -- [2] pip 3 crit root (DECAL + RING + SPARKS 1.5 s, anchor enemy): a blue chain ring at the enemy's feet (ChainAura), a slow pulse ring and glinting links
+			name = "lockjaw",
+			dur_ms = 1500,
+			layers = {
+				(function()
+					local d = B.decal("lj_chain", "CK_Chain", "low", 1500, 4, 4, ACC)
+					d.anchor = "enemy"
+					return d
+				end)(),
+				em("lj_pulse", "RING", "RingThick", "low", 0, 1500, 4, RAMP, "outCubic", "linearOut", {
+					rate = 1.4,
+					lifetime = 0.7,
+					size_start = 2.6,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					anchor = "enemy",
+					att_offset = { 0, -0.6, 0 },
+					speed = 0.01,
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				em("lj_links", "SPARKS", "ChainLink", "full", 0, 1500, 0.5, HOT, "linearOut", "linearOut", {
+					rate = 5,
+					lifetime = 0.8,
+					anchor = "enemy",
+					att_offset = { 0, -0.4, 0 },
+					emit_dir = "Top",
+					speed_range = { 0.6, 1.4 },
+					spread = 50,
+					rot = { 0, 360 },
+					neon = true,
+				}),
+			},
+		},
+		{ -- [3] glare (FLASH + RING + GLOW 0.35 s, die side; kit Block pops): the three keystone eyes flash one after another, a cold fang ring leaves the die, a blue glow breathes
+			name = "glare",
+			dur_ms = 400,
+			layers = {
+				G.flash("gl_eye1", "Star4", "low", 0, 1.4, HOT, { att_offset = EYES[1] }),
+				G.flash("gl_eye2", "Star4", "low", 70, 1.6, HOT, { att_offset = EYES[2] }),
+				G.flash("gl_eye3", "Star4", "low", 140, 1.4, HOT, { att_offset = EYES[3] }),
+				G.ring("gl_fangs", "FangRing", "low", 0, 350, 4.5, { WHITE, ACC, BODY }, { att_offset = { 0, 1.9, 0 } }),
+				G.glow("gl_glow", "SoftGlow", "full", 0, 300, 2.2, RAMP, { att_offset = EYES[2] }),
+			},
+		},
+		{ -- [4] pip 5 boss glare, hang (CORE + GLOW, loop 2 s): the three-eyes sprite over the boss with a cold glow (play with anchor = enemy until the mark ends)
+			name = "glare_hang",
+			dur_ms = 2000,
+			loop = true,
+			layers = {
+				em("gh_eyes", "CORE", "ThreeEyes", "low", 0, 2000, 3.6, HOT, "easeOut", "linearOut", {
+					rate = 0.5,
+					lifetime = 2,
+					size_start = 3.2,
+					anchor = "enemy",
+					att_offset = { 0, 4.8, 0 },
+					speed = 0.01,
+					orient = "FacingCamera",
+					alpha_keys = { { 0, 0.7 }, { 0.15, 0.15 }, { 0.85, 0.2 }, { 1, 1 } },
+					neon = true,
+					hold = true,
+				}),
+				em("gh_glow", "GLOW", "SoftGlow", "full", 0, 2000, 4.2, { GLINT, ACC, DEEP }, "easeOut", "linearOut", {
+					rate = 0.5,
+					lifetime = 2,
+					size_start = 3.4,
+					anchor = "enemy",
+					att_offset = { 0, 4.6, 0 },
+					speed = 0.01,
+					alpha_keys = { { 0, 0.85 }, { 0.2, 0.65 }, { 0.8, 0.65 }, { 1, 1 } },
+					neon = true,
+					hold = true,
+				}),
+			},
+		},
+		{ -- [5] packhowl (RING + SPARKS + FLASH 0.5 s; kit RNG-Aura ground ring): a wide fang ring howls out of the die base, a second thin ring chases it, frost motes rise, the eyes flare
+			name = "packhowl",
+			dur_ms = 520,
+			layers = {
+				G.ring("ph_fangs", "FangRing", "low", 0, 450, 9, { WHITE, ACC, BODY }, { att_offset = { 0, -1.8, 0 }, rot_speed = { 90, 90 } }),
+				G.ring("ph_thin", "RingThin", "low", 120, 380, 11, RAMP, { att_offset = { 0, -1.8, 0 } }),
+				em("ph_motes", "SPARKS", "Ember", "full", 0, 500, 0.3, HOT, "linearOut", "linearOut", {
+					count = 6,
+					lifetime = 0.5,
+					speed_range = { 2, 4 },
+					spread = 50,
+					emit_dir = "Top",
+					att_offset = { 0, 1.0, 0 },
+					neon = true,
+				}),
+				G.flash("ph_eyes", "Star4", "low", 0, 1.8, HOT, { att_offset = EYES[2] }),
+			},
+		},
+		{ -- [6] fangstorm (FLASH + SPARKS + RING 0.35 s, once per fang; kit Slash Example specs): a quick fang flash cuts the target, claw drips and chips fly, a tiny ring
+			name = "fangstorm",
+			dur_ms = 350,
+			layers = {
+				G.flash("fs_fang", "C04_FangFlash", "low", 0, 2.6, HOT, { lifetime = 0.16 }),
+				G.burst("fs_drips", "C04_Drop", "low", 0, 0.3, 4, 12, 0.35, BLEED),
+				G.ring("fs_ring", "RingThin", "full", 0, 280, 2.6, RAMP),
+			},
+		},
+		{ -- [7] capstone Tap 7a (TRAIL + FLASH + LIGHT 0.5 s): a starburst at the die and a speed-line arc sweeping the lane (Pull)
+			name = "hellbite_sweep",
+			dur_ms = 500,
+			layers = {
+				em("hs_burst", "FLASH", "StarBurst", "low", 0, 220, 4.2, HOT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.2,
+					size_start = 1.4,
+					att_offset = ORN,
+					neon = true,
+				}),
+				em(
+					"hs_lines",
+					"TRAIL",
+					"ThinStreak",
+					"low",
+					60,
+					400,
+					3.2,
+					{ WHITE, ACC, BODY },
+					"linearOut",
+					"linearOut",
+					{
+						rate = 40,
+						lifetime = 0.35,
+						speed_range = { 30, 45 },
+						spread = 14,
+						squash = -0.6,
+						emit_dir = "Front",
+						orient = "VelocityParallel",
+						alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em(
+					"hs_arc",
+					"TRAIL",
+					"StreakClean",
+					"full",
+					60,
+					400,
+					5.5,
+					{ ACC, BODY, DEEP },
+					"linearOut",
+					"linearOut",
+					{
+						rate = 14,
+						lifetime = 0.4,
+						speed = 36,
+						spread = 3,
+						squash = -0.8,
+						emit_dir = "Front",
+						orient = "VelocityParallel",
+						alpha_keys = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				G.plate("hs_fang", "FangRing", "low", 0, 500, 12, { WHITE, ACC, BODY }, 120, { att_offset = { 0, -1.9, 0 } }),
+			},
+		},
+		{ -- [8] hellbite (FLASH + RING + SPARKS 0.3 s, at each of the three victims; kit Pull impact): a huge white crescent bite, a fang ring slams flat, a starburst and a heavy bleed burst
+			name = "hellbite",
+			dur_ms = 400,
+			layers = {
+				G.flash("hb_jaws", "CK_Crescent", "low", 0, 5.4, HOT, { lifetime = 0.2, size_keys = { { 0, 7.0 }, { 1, 3.2 } } }),
+				G.flash("hb_star", "StarBurst", "full", 0, 4.0, HOT),
+				G.ring("hb_fangs", "FangRing", "low", 0, 350, 6.5, { WHITE, ACC, BODY }, { rot_speed = { 200, 200 } }),
+				G.burst("hb_bleed", "C04_Drop", "low", 40, 0.35, 10, 14, 0.5, BLEED),
+			},
+		},
+	},
+	merge = G.merge("r04", "R", { ramp = RAMP, glint = GLINT, ring = "FangRing", mote = "C04_Drop" }),
+	summon = G.summon("r04", "R", { ramp = RAMP, mote = "C04_FangFlash" }),
 }
 
 return R04

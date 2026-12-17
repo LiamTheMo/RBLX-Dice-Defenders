@@ -1,7 +1,8 @@
 -- Boss effect primitives (ops) and BREAKABLE OBJECTS. Data: Shared/BossAbilityLib (an ability's Ops list and optional Object);
 -- the scheduler is Rules/BossAbilities, the dispatch Match.bossEvent. Everything here is deterministic: a cast's random stream comes in
 -- through ctx.rng (a pure function of run, boss number and cast number), never the gameplay rng. No op deals life damage to a player,
--- removes a die or drains MP: boss pressure on the board is dice silence (timed, capped), pip knock-down, swap and enemy buffs.
+-- drains MP: boss pressure on the board is dice silence (timed, capped), pip knock-down (a die already at 1 pip is removed, see
+-- Prims.LowerPips), swap and enemy buffs.
 --
 -- ctx = { rng, at (the cast instant), objId? (the object this cast will spawn: seals are tagged with it), cells = {} }.  env = the few Match internals the ops need
 -- (Seat, refreshSpeed, updateEnemy, damage, distAt, pathLength, pickDistinct), passed in because Match requires this module.
@@ -9,7 +10,11 @@
 -- Objects live in state.objects: { id, bossId, boss, seat, kind, ability, mode, hits, maxHits, spec, bornAt, expireAt, anchor fields }.
 --   Mode "Cancel": spawns at the windup; Match.bossEvent asks TakeChannel at the cast: still there = the ability lands, broken = cancelled.
 --   Mode "Persist": spawns at the cast; dice sealed by the ability (die.sealId = object id) stay silenced until it is broken (OnBreak)
---                   or its Seconds run out (OnExpire). A dead / gone boss removes its objects silently.
+--                   or its Seconds run out (OnExpire). A boss that left by breaching removes its objects silently.
+--   A DEAD boss (hp <= 0) keeps its objects whose spec.KeepAfterBossDeath is true (BossAbilityLib derives it: Persist and not boss-only):
+--   they still expire (OnExpire), break (OnBreak, boss-targeted ops are no-ops) and keep their seals / marks / wards; the others
+--   (Cancel, Chrysalis, Parry Sword) are removed with the boss and free their dice. Summons / Heal / Haste of a kept object use
+--   ctx.dist (the object's own spot, else where the boss fell) instead of the dead boss's position.
 -- Equipped-weapon hits (Rules/WeaponHit) call Prims.Hit. Replication: A records { Id = boss, Ability, Phase = "object", Info = view }.
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
@@ -27,14 +32,19 @@ local MAX_ROUTE_FRACTION = 0.95
 local Ops = {}
 Prims.Ops = Ops
 
+-- hp > 0 and still in the lane (a dead boss, or one that breached, is not).
+local function bossAlive(state, boss): boolean
+	return boss.hp > 0 and table.find(state.enemies, boss) ~= nil
+end
+
 local function secondsScale(state): number
 	return if state.mode == "Duel" then DUEL_SECONDS else 1
 end
 
 -- Live enemies of the boss's lane within `radius` route studs of it (the boss itself included, at distance 0).
-local function laneNear(env, state, boss, radius: number, at: number, includeBoss: boolean)
+local function laneNear(env, state, boss, radius: number, at: number, includeBoss: boolean, dist: number?)
 	local list = {}
-	local here = env.distAt(boss, at)
+	local here = dist or env.distAt(boss, at)
 	for _, e in state.enemies do
 		if
 			e.hp > 0
@@ -59,9 +69,10 @@ local function silencedCount(board, at: number): number
 	return n
 end
 
+-- (dist = ctx.dist: the spot of a dead boss's object, else the boss's own position.)
 -- Summon: p.Kinds enemies walk out of the boss's position (summoned = they never hold the wave open), p.Gap seconds apart.
 function Ops.Summon(env, state, boss, p, ctx)
-	local dist = env.distAt(boss, ctx.at)
+	local dist = ctx.dist or env.distAt(boss, ctx.at)
 	local made = 0
 	for i, kind in p.Kinds do
 		if #state.enemies + #state.pending >= Balance.MaxAlive then
@@ -79,7 +90,7 @@ end
 -- Heal: p.Pct of max HP back to every lane enemy within p.Radius route studs of the boss (the boss too), or the boss alone with Self.
 function Ops.Heal(env, state, boss, p, ctx)
 	local healed = 0
-	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, true) do
+	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, true, ctx.dist) do
 		if not p.Self or e == boss then
 			e.hp = math.min(e.maxHp, e.hp + p.Pct * e.maxHp)
 			env.updateEnemy(state, e)
@@ -92,7 +103,7 @@ end
 -- Haste: non-boss lane enemies within Radius move Mul x as fast for Seconds (enemy.rush, the Duel-pressure field; capped at +50%).
 function Ops.Haste(env, state, boss, p, ctx)
 	local hit = 0
-	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, false) do
+	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, false, ctx.dist) do
 		e.rush = math.max(e.rush or 1, math.min(1.5, p.Mul))
 		e.rushUntil = math.max(e.rushUntil or 0, ctx.at + p.Seconds)
 		env.refreshSpeed(state, e, ctx.at)
@@ -104,7 +115,7 @@ end
 -- ShieldAura: non-boss lane enemies within Radius get a shield of Pct x their max HP (no stacking: the larger one stays).
 function Ops.ShieldAura(env, state, boss, p, ctx)
 	local hit = 0
-	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, false) do
+	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, false, ctx.dist) do
 		e.shield = math.max(e.shield or 0, p.Pct * e.maxHp)
 		hit += 1
 	end
@@ -219,7 +230,7 @@ function Ops.Slow(env, state, boss, p, ctx)
 	return cells, { Cells = cells, Seconds = secs, Mul = p.Mul, Seat = boss.seat }
 end
 
--- Mark: Dice dice are marked now and lose Pips (never below 1: no die is removed) after Delay seconds. The marks are tied to the object
+-- Mark: Dice dice are marked now and lose Pips (never below 1; a die at 1 pip is removed) after Delay seconds. The marks are tied to the object
 -- of the cast (ctx.objId): breaking it clears them. Pick "Top" = highest pips, else the stream. Resolved in Prims.Tick.
 function Ops.Mark(env, state, boss, p, ctx)
 	local board = env.Seat(state, boss.seat).board
@@ -281,7 +292,7 @@ end
 function Ops.Ward(env, state, boss, p, ctx)
 	local ids = {}
 	local at = ctx.at + p.Seconds
-	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, p.Boss ~= false) do
+	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, p.Boss ~= false, ctx.dist) do
 		if not p.Self or e == boss then
 			local ward = {
 				mul = p.Mul,
@@ -315,7 +326,7 @@ end
 -- Pct of its max HP per ant.
 function Ops.Consume(env, state, boss, p, ctx)
 	local eaten = {}
-	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, false) do
+	for _, e in laneNear(env, state, boss, p.Radius or 0, ctx.at, false, ctx.dist) do
 		if e.summoned and e.kind ~= "Boss" and #eaten < (p.Max or 6) then
 			e.hp, e.consumed = 0, true
 			table.insert(eaten, e.id)
@@ -354,6 +365,9 @@ end
 
 -- Stun: the boss stands still Seconds more (a reward; the existing stun field the Moveset dice use).
 function Ops.Stun(env, state, boss, p, ctx)
+	if not bossAlive(state, boss) then
+		return nil, { Seconds = 0 } -- a dead boss has nothing to stun
+	end
 	boss.stunned, boss.stunUntil = true, math.max(boss.stunUntil or 0, ctx.at + p.Seconds)
 	env.refreshSpeed(state, boss, ctx.at)
 	return nil, { Seconds = p.Seconds }
@@ -361,6 +375,9 @@ end
 
 -- BossHit: Pct of the boss's max HP, never lethal (a reward must not skip the kill's credit and loot).
 function Ops.BossHit(env, state, boss, p, _ctx)
+	if not bossAlive(state, boss) then
+		return nil, { Amount = 0 } -- never revives, never a second kill
+	end
 	local amount = math.min(p.Pct * boss.maxHp, boss.hp - 1)
 	if amount > 0 then
 		env.damage(state, boss, amount)
@@ -424,6 +441,7 @@ local function view(state, obj, op: string, mk: string?)
 		ObjectId = obj.id,
 		Kind = obj.kind,
 		Mode = obj.mode,
+		Keep = obj.keep, -- true: the object outlives its boss's death (the client keeps drawing it)
 		Hits = math.max(0, obj.hits),
 		MaxHits = obj.maxHits,
 		Anchor = obj.anchor,
@@ -504,6 +522,7 @@ function Prims.Spawn(env, state, boss, ability, ctx)
 		hits = spec.Hits,
 		maxHits = spec.Hits,
 		spec = spec,
+		keep = spec.KeepAfterBossDeath == true,
 		bornAt = ctx.at,
 		expireAt = if spec.Mode == "Persist" then ctx.at + spec.Seconds * secondsScale(state) else ctx.castAt or ctx.at,
 	}
@@ -540,9 +559,6 @@ end
 
 local function runList(env, state, obj, list)
 	local boss = obj.boss
-	if boss.hp <= 0 then
-		return
-	end
 	local ctx = {
 		rng = Random.new(boss.ability.seed + obj.id * 31 + boss.ability.casts),
 		at = state.lastNow,
@@ -550,6 +566,9 @@ local function runList(env, state, obj, list)
 		ability = obj.ability,
 		cells = {},
 	}
+	if boss.hp <= 0 then -- a kept object of a dead boss: its own spot, else where the boss fell (never the boss's drifting clock)
+		ctx.dist = obj.dist or obj.deadDist or math.min(env.distAt(boss, state.lastNow), MAX_ROUTE_FRACTION * env.pathLength(state))
+	end
 	for _, op in list do
 		Prims.Run(env, state, boss, op, ctx)
 	end
@@ -591,10 +610,6 @@ local function objectAlive(state, id: number): boolean
 		end
 	end
 	return false
-end
-
-local function bossAlive(state, boss): boolean
-	return boss.hp > 0 and table.find(state.enemies, boss) ~= nil
 end
 
 -- Drops one pending mark (op "clear" = broken / the boss left, "strike" is emitted by the resolver).
@@ -656,16 +671,48 @@ local function tickWards(env, state, now: number)
 	end
 end
 
+-- A pending mark stands while its boss lives, or (boss dead) while its own object is still up and outlives the boss.
+local function markStands(state, m): boolean
+	if bossAlive(state, m.boss) then
+		return true
+	end
+	if m.boss.hp > 0 or m.objId == nil then
+		return false
+	end
+	for _, obj in state.objects or {} do
+		if obj.id == m.objId then
+			return obj.keep
+		end
+	end
+	return false
+end
+
+-- THE pip knock-down path (Mark strikes, Dice Shuffle "Down"): a die above 1 pip loses `n` (never below 1); a die already at 1 pip is
+-- removed (cell = false; all other state lives on the die and goes with it, as when a die is merged or sold. A pending mark on it
+-- still resolves and finds no cell: tickMarks / EffectsView already handle that). Returns the die's pips afterwards, 0 = removed.
+-- No die protection exists today: add the check here, once.
+function Prims.LowerPips(state, board, cell: number, n: number): number
+	local die = board[cell]
+	if not die then
+		return 0
+	end
+	state.out.dirty = true
+	if die.pip > 1 then
+		die.pip = math.max(1, die.pip - n)
+		return die.pip
+	end
+	board[cell] = false
+	return 0
+end
+
 local function tickMarks(env, state, now: number)
 	for _, m in table.clone(state.marks or {}) do
-		if not bossAlive(state, m.boss) then
+		if not markStands(state, m) then
 			Prims.ClearMark(state, m, "clear")
 		elseif now >= m.at then
 			local board = env.Seat(state, m.seat).board
 			local cell = table.find(board, m.die)
-			if cell then
-				m.die.pip = math.max(1, m.die.pip - m.pips)
-			end
+			local left = if cell then Prims.LowerPips(state, board, cell, m.pips) else nil
 			table.remove(state.marks, table.find(state.marks, m))
 			m.die.markAt = nil
 			state.out.dirty = true
@@ -673,13 +720,14 @@ local function tickMarks(env, state, now: number)
 				state,
 				m.boss.id,
 				m.ability,
-				{ Op = "strike", Cells = if cell then { cell } else {}, Pips = m.pips, Seat = m.seat }
+				{ Op = "strike", Cells = if cell then { cell } else {}, Pips = m.pips, Seat = m.seat, Removed = left == 0 }
 			)
 		end
 	end
 end
 
--- Per step: boss regeneration, wards and marks run, Persist objects whose time is up run OnExpire; the objects of a dead or gone boss vanish quietly (their dice are freed).
+-- Per step: boss regeneration, wards and marks run, Persist objects whose time is up run OnExpire; the objects of a boss that breached,
+-- and of a dead boss unless they are KeepAfterBossDeath, vanish quietly (their dice are freed).
 function Prims.Tick(env, state, now: number)
 	tickRegen(env, state, now)
 	tickWards(env, state, now)
@@ -689,14 +737,18 @@ function Prims.Tick(env, state, now: number)
 		return
 	end
 	for _, obj in table.clone(objects) do
-		local alive = obj.boss.hp > 0 and table.find(state.enemies, obj.boss) ~= nil
-		if not alive then
+		local boss = obj.boss
+		local dead = boss.hp <= 0
+		if dead and obj.keep and obj.deadDist == nil then -- where the boss fell (the first step that sees it dead)
+			obj.deadDist = math.min(env.distAt(boss, now), MAX_ROUTE_FRACTION * env.pathLength(state))
+		end
+		if not (if dead then obj.keep else bossAlive(state, boss)) then
 			remove(state, obj)
 			local board = env.Seat(state, obj.seat).board
 			for cell = 1, Balance.BoardCells do
 				local die = board[cell]
 				if die and die.sealId == obj.id then
-					die.lockedUntil, die.sealId, die.bossSilence = nil, nil, nil
+					die.lockedUntil, die.sealId, die.bossSilence, die.bSlow, die.bSlowUntil = nil, nil, nil, nil, nil
 				end
 			end
 			emit(state, obj, "expire", marks(obj).Expire)

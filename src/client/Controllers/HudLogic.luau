@@ -1,5 +1,5 @@
--- Match HUD pure logic: hearts, text, slot / summon states, visibility. No Roblox APIs (unit-tested headless).
--- Display hints only: the server decides every Summon / PowerUp; affordability here just styles the buttons.
+-- Match HUD pure logic: hearts, text, summon state, visibility. No Roblox APIs (unit-tested headless).
+-- Display hints only: the server decides every Summon; affordability here just styles the button.
 
 local HudLogic = {}
 
@@ -48,34 +48,6 @@ end
 
 function HudLogic.waveGemsText(gems: number?): string
 	return if gems and gems > 0 then thousands(whole(gems)) else ""
-end
-
-function HudLogic.levelText(tier: number?): string
-	return "Lv " .. whole(tier)
-end
-
-function HudLogic.costText(cost: number?): string
-	return if cost == nil then "MAX" else thousands(whole(cost)) .. " MP"
-end
-
--- "maxed" (Cost nil), "insufficient" (MP below Cost or MP unknown), else "idle".
-function HudLogic.slotState(cost: number?, mp: number?): string
-	if cost == nil then
-		return "maxed"
-	end
-	if type(cost) ~= "number" or cost ~= cost or (mp or 0) < cost or mp ~= mp then
-		return "insufficient"
-	end
-	return "idle"
-end
-
--- Convenience over a snapshot Tiers row.
-function HudLogic.slotInfo(row, mp: number?)
-	return {
-		State = HudLogic.slotState(row.Cost, mp),
-		LevelText = HudLogic.levelText(row.Tier),
-		CostText = HudLogic.costText(row.Cost),
-	}
 end
 
 -- "idle" when MP covers SummonCost, else "insufficient" (also when SummonCost is unknown).
@@ -133,7 +105,7 @@ function HudLogic.tierDots(row: any): { On: { boolean }, Evo: number }
 	return { On = { pip >= 3, pip >= 5, pip >= 7 }, Evo = evo }
 end
 
--- Bottom group (upgrade tiles left, Summon right) box in design px: desktop keeps the mockup's centred 1152 box 28 px up; phones stretch it
+-- Bottom group (die tiles left, Summon right) box in design px: desktop keeps the mockup's centred 1152 box 28 px up; phones stretch it
 -- over the full screen width (screenX / s design px, 12 px margins, groupK = the group's own UIScale) and drop it to 12 px, so the tiles sit
 -- in the left corner and Summon in the right one and the board's middle stays clear. Returns width (unscaled by groupK), x offset, bottom gap.
 function HudLogic.bottomBox(

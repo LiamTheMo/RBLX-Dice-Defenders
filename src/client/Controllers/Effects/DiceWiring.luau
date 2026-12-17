@@ -14,6 +14,11 @@
 local Router = require(script.Parent.Dice.DiceRouter)
 local MatchClock = require(script.Parent.Parent.MatchClock)
 local HitCounter = require(script.Parent.HitCounter)
+local DiceMoves = require(script.Parent.Dice.DiceMoves)
+local DiceMovePlayer = require(script.Parent.Dice.DiceMovePlayer)
+local PipTier = require(script.Parent.Dice.W1PipTier)
+local IdleRegistry = require(script.Parent.Dice.IdleRegistry)
+local DiceOverhaul = require(game:GetService("ReplicatedStorage").Shared.DiceOverhaul)
 
 local Wiring = {}
 
@@ -67,6 +72,11 @@ local statuses = {} -- part -> key -> { cancel, endsAt, n }
 local ringTimes = {}
 local world = {} -- accessors EnemyView / BoardView register (setWorld); nothing here is read from a game service
 local holds = {} -- board die key "side:cell" -> name -> { run, cancel, refreshAt, n }
+-- ONE persistent idle per board die (Dice/IdleRegistry): created when the die appears, anchored on its Body part, removed by dropKey /
+-- Clear (sell, merge, boss wipe, swap, resync, match end); never re-run on a timer.
+local idle = IdleRegistry.new(function()
+	return clock
+end)
 local sets = {} -- link sets (XE12 tether, XL09 web, XR05 links): key -> { members, cancels, expireAt, nextAt, refresh, fade }
 local seenBoard = {} -- side -> cell -> die id, last Board sync
 local bossLock = {} -- "side:cell" -> true while the padlock for a boss lock plays
@@ -91,6 +101,10 @@ local function defaultHost()
 		Get = Dice.Get,
 		Play = Dice.Play,
 		Forget = Dice.Forget,
+		QualityKey = function() -- a quality / reduced-motion change rebuilds the idle (IdleRegistry sig)
+			local q, reduced = require(script.Parent.Dice.Quality).current()
+			return q .. (if reduced then "r" else "")
+		end,
 		Run = function(phase, ctx)
 			return Dice.Loop.run(phase, ctx, layersHost())
 		end,
@@ -104,6 +118,29 @@ local function defaultHost()
 			return MatchClock.Now()
 		end,
 		Clock = os.clock,
+		-- dice overhaul: ornament kicks ("Recoil" | "Cast" | "Glow" with a level) and the S04 oath blades on a die anchor part
+		Ornament = function(kind, part, level)
+			local player = require(script.Parent.Dice.OrnamentPlayer)
+			local body = require(script.Parent.Dice.DiceBodyAnim) -- the die body itself (clip `die` track)
+			if kind == "Recoil" then
+				player.Recoil(part)
+				body.Fire(part)
+			elseif kind == "Cast" then
+				player.Cast(part)
+				body.Cast(part)
+			elseif kind == "Glow" then
+				player.SetGlow(part, level or 0)
+			end
+		end,
+		Blades = function(part, oaths, pulse)
+			local blades = require(script.Parent.Dice.OathBlades)
+			if oaths ~= nil then
+				blades.Set(part, oaths)
+			end
+			if pulse then
+				blades.Pulse(part, pulse)
+			end
+		end,
 	}
 end
 
@@ -116,6 +153,21 @@ local function H()
 		host = defaultHost()
 	end
 	return host
+end
+
+-- Dice overhaul (docs/DICE_OVERHAUL_WIRING.md): a die whose profile carries moveBeats and that DiceOverhaul.Active routes
+-- its Mv markers through DiceMoves; the old per-record hooks are skipped for it. Flag off = the old behaviour.
+local function overhaul(id: string, profile): boolean
+	return profile ~= nil and profile.moveBeats ~= nil and DiceOverhaul.Routes(id)
+end
+
+-- Ornament / oath blade kick on the board die of a record (no-ops without the host hooks or the die).
+local function ornament(kind: string, side: number, cell: number, level: number?)
+	local h = H()
+	local part = if h.Ornament and world.dieAt then world.dieAt(side, cell) else nil
+	if part then
+		h.Ornament(kind, part, level)
+	end
 end
 
 local function merged(ctx, extra)
@@ -287,6 +339,12 @@ local function flags(id: string, profile, rec, g, ctx)
 	local h = H()
 	local part, now = g.enemy.part, h.Now()
 	local boss = g.enemy.kind == "Boss"
+	if overhaul(id, profile) then -- the moves play from their Mv markers; only a status beat follows the server stamps
+		if profile.beats.status then
+			v2Status(id, rec, g, ctx, now)
+		end
+		return
+	end
 	if Router.isV2(profile) then
 		if
 			id == "C02"
@@ -450,8 +508,6 @@ local function flags(id: string, profile, rec, g, ctx)
 				end
 				later(ECL_V2_S, check, part)
 			end
-		elseif id == "L07" and g.groundCf then -- ability[4] scorch mark under the enemy on each hit
-			h.Play(id, "ability", merged(ctx, { abilityIndex = 4, cf = g.groundCf }))
 		elseif id == "XL09" and g.enemy.kind == "Boss" then -- bounce: ability[3], facing the die
 			local at = if g.from and g.to and world.lookAt then world.lookAt(g.to, g.from) else ctx.cf
 			h.Play(id, "ability", merged(ctx, { abilityIndex = 3, cf = at }))
@@ -585,6 +641,8 @@ local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 		reducedMotion = g.reduced,
 		ageMs = ageMs,
 		enemy = g.enemy.part,
+		pips = PipTier.pips(rec.Pp), -- the shooter's pip count (server Pp) -> hit VFX tier
+		tier = PipTier.tierOf(rec.Pp),
 	}
 	if Router.isV2(profile) then
 		ctx.boss, ctx.heavy = Router.hitScale(g.enemy.kind, id, rec.Hv, rec.Critical) -- W-105; a crit is a heavy hit
@@ -626,12 +684,18 @@ function Wiring.Shot(rec, g): boolean
 		dieSize = g.dieSize,
 		parent = g.parent,
 		reducedMotion = g.reduced,
+		pips = PipTier.pips(rec.Pp), -- shooter's pip count -> fire / flight VFX tier
+		tier = PipTier.tierOf(rec.Pp),
 	}
 	if not (id == "C04" and rec.Lane == -1 and Router.isV2(profile)) then -- twin shot: one bow draw, both orbs leave on it
 		h.Play(id, "launch", merged(base, { cf = g.launchCf }))
 	end
+	local ov = overhaul(id, profile)
+	if ov and rec.Cell then
+		ornament("Recoil", rec.Seat or 1, rec.Cell) -- the floating ornament kicks with the shot
+	end
 	local gem = nil
-	if Router.isV2(profile) then
+	if Router.isV2(profile) and not ov then
 		-- launch extras played beside the normal fire beat: the fire_special telegraphs (C02 / C07 Boosted, C03 Vs > 1, C14 Hv or
 		-- a Brute / Boss target), the M04 singularity pulse (lone Astral), the XM03 decree pulse (Bm), the XL06 gem fire
 		local kind = g.enemy.kind
@@ -655,17 +719,17 @@ function Wiring.Shot(rec, g): boolean
 			h.Play(id, "ability", merged(base, { cf = g.launchCf, abilityIndex = extra }))
 		end
 	end
-	if id == "R04" and rec.Vo and Router.isV2(profile) then -- server Vo: the attack is a multi-bolt volley (flagged once)
+	if id == "R04" and rec.Vo and Router.isV2(profile) and not ov then -- server Vo: the attack is a multi-bolt volley (flagged once)
 		h.Play(id, "ability", merged(base, { cf = g.launchCf, abilityIndex = 1 }))
 	end
-	if id == "C04" and rec.Lane == -1 and not rec.SharedTarget and Router.isV2(profile) then
+	if id == "C04" and rec.Lane == -1 and not rec.SharedTarget and Router.isV2(profile) and not ov then
 		-- fork: shot 2 (server Lane -1) hit a different enemy than shot 1 (no SharedTarget); blades land at ability start_ms 279
 		local at = g.impactCf or g.launchCf
 		later(g.flight - FORK_HIT_S, function()
 			h.Play(id, "ability", merged(base, { cf = at, abilityIndex = 1 }))
 		end, g.enemy.part)
 	end
-	if Router.isV2(profile) and (id == "C05" or id == "XC11") then
+	if Router.isV2(profile) and (id == "C05" or id == "XC11") and not ov then
 		-- C05 ability[1] = the lock reticle on the target; XC11 ability[2] = the splash telegraph at the aim point.
 		-- XC11 ability[1] splash_victim: per rec.SpIds on landing (flags).
 		h.Play(
@@ -739,7 +803,14 @@ function Wiring.Payout(rec, g): boolean
 	local h = H()
 	local profile = h.Get("R02")
 	-- every seat's paying kill plays (the profile's shouldPlay is local-seat only; the MP flight stays local)
-	if profile == nil or not Router.isV2(profile) or g == nil or type(rec.Tt) ~= "number" or rec.Tt <= 0 then
+	if
+		profile == nil
+		or not Router.isV2(profile)
+		or overhaul("R02", profile) -- the overhaul R02 pays from its Mv markers (stipend / bounty / freebie ...)
+		or g == nil
+		or type(rec.Tt) ~= "number"
+		or rec.Tt <= 0
+	then
 		return false
 	end
 	local now = h.Clock()
@@ -876,8 +947,73 @@ local function baseCf(side: number, cell: number, arena)
 	return world.cellCf(side, cell, arena, 0)
 end
 
+-- att_offset frame of the profile: die centre (overhaul default) or die top (C04 / C05, and every older die).
+local function dieCf(id: string, side: number, cell: number, arena)
+	local size = sizeOf(id)
+	return topCf(side, cell, arena, id, if DiceMoves.TOP_FRAME[id] then 0 else -size / 2)
+end
+
+local function frameCf(id: string, profile, side: number, cell: number, arena)
+	return if overhaul(id, profile) then dieCf(id, side, cell, arena) else topCf(side, cell, arena, id)
+end
+
+local moveEnvCache
+local holdAttach -- defined with the holds below; moveEnv needs it earlier
+local function moveEnv()
+	if moveEnvCache == nil then
+		moveEnvCache = {
+			play = play,
+			later = function(delay, fn, part)
+				later(delay, fn, part)
+			end,
+			clock = function()
+				return clock
+			end,
+			world = world,
+			dieCf = dieCf,
+			size = sizeOf,
+			key = keyOf,
+			holdAttach = holdAttach,
+			setStatus = setStatus,
+			ornament = ornament,
+			-- Ultimate accents of the two Secrets (Tap only): a short heavy shake and a 2-frame freeze; Feel gates both off on Reduced Motion.
+			feel = function(name)
+				local Feel = require(script.Parent.Feel)
+				if name == "S04vow" then
+					Feel.Shake(0.35, { Decay = 2.4 })
+					Feel.HitStop(3)
+				elseif name == "S03muster" then
+					Feel.Shake(0.3, { Decay = 2 })
+				else
+					require(script.Parent.Dice.UltFeel).play(name) -- M01roar, L02collapse, L01apex
+				end
+			end,
+			blades = function(rec, move)
+				local h = H()
+				if rec.Type ~= "S04" or not h.Blades or not world.dieAt then
+					return
+				end
+				local part = world.dieAt(rec.Seat or 1, rec.Cell)
+				if part == nil then
+					return
+				end
+				local oaths = if rec.Mt then rec.Mt.oath else nil
+				if move == "crimsonvow" then -- the oath is spent: the blades go dark, then re-form for what is left
+					h.Blades(part, nil, "vow")
+					later(0.4, function()
+						h.Blades(part, oaths or 0, nil)
+					end)
+				else
+					h.Blades(part, oaths, if move == "oathedge" then "edge" else nil)
+				end
+			end,
+		}
+	end
+	return moveEnvCache
+end
+
 -- Holds: effects that live as long as a board die / a server window. Re-run before the hold clamp; stopped on drop / Clear.
-local function holdAttach(k: string, name: string, cancel)
+function holdAttach(k: string, name: string, cancel)
 	local list = holds[k]
 	if list == nil then
 		list = {}
@@ -947,8 +1083,10 @@ end
 local function dropKey(k: string)
 	if H().Forget then
 		H().Forget(k)
+		DiceMovePlayer.forget(H().Forget, k) -- the per-victim throttle slots of the overhaul moves
 	end
 	holdDrop(k)
+	idle.Remove(k, "drop")
 	dropSet("r05:" .. k)
 	dropSet("e12:" .. k)
 	dropSet("l09:" .. k)
@@ -1500,6 +1638,10 @@ local function marker(rec): boolean
 	if profile == nil or rec.Cell == nil then
 		return false
 	end
+	local mvId, mvMove = DiceMoves.parse(rec.Mv)
+	if mvId == id and overhaul(id, profile) then -- dice overhaul: one moveset move = its ability beats (DiceMoves)
+		return DiceMovePlayer.run(moveEnv(), rec, id, mvMove)
+	end
 	local side, arena = sideOf(rec), arenaOf(rec)
 	local k, size = keyOf(side, rec.Cell), sizeOf(id)
 	local top = topCf(side, rec.Cell, arena, id)
@@ -1552,7 +1694,7 @@ local function marker(rec): boolean
 			end
 		end)
 	end
-	if rec.CopiedCell and id == "E01" then
+	if rec.CopiedCell and id == "E01" and not overhaul(id, profile) then
 		copyFrom[keyOf(side, rec.Cell)] = { cell = rec.CopiedCell, at = clock }
 		play(id, "proc", {
 			cf = top,
@@ -2108,6 +2250,51 @@ function Wiring.Record(rec): boolean
 	return false
 end
 
+-- The die's one persistent idle: created once (a second call with the same die / quality / anchor does nothing), anchored on the die's
+-- Body part so it moves with the die (drag, lift, merge lowering); the board resync calls it for every standing die.
+local idleWait: { [string]: boolean } = {}
+local function ensureIdle(k: string, side: number, cell: number, arena, id: string, profile)
+	if not (mayHold(k) and Router.isV2(profile) and profile.beats.idle) then
+		idle.Remove(k, "noidle")
+		return
+	end
+	local anchor = if world.dieAt then world.dieAt(side, cell) else nil
+	if typeof(anchor) ~= "Instance" then
+		anchor = nil
+	end
+	-- A summoned die grows from MIN_DIE_SCALE: an idle anchored now would take a frame offset and attachment positions measured at ~0 size,
+	-- and ScaleTo would then multiply them (the effect flies off). Build it once the die is full size; a merge never hits this (the idle
+	-- already stands).
+	if anchor and anchor.Size.Y < sizeOf(id) * 0.99 then
+		if not idleWait[k] then
+			idleWait[k] = true
+			later(0.1, function()
+				idleWait[k] = nil
+				local row = seenBoard[side]
+				if row and row[cell] == id then
+					ensureIdle(k, side, cell, arena, id, profile)
+				end
+			end)
+		end
+		return
+	end
+	local sig = id .. "|" .. (if H().QualityKey then H().QualityKey() else "")
+	idle.Create(k, sig, function()
+		local ctx = { dieKey = k, cf = frameCf(id, profile, side, cell, arena), dieSize = sizeOf(id) }
+		if anchor then
+			local rel = anchor.CFrame:ToObjectSpace(ctx.cf) -- the die frame in the Body's own frame
+			ctx.anchor = anchor
+			ctx.anchorLocal = function()
+				return rel
+			end
+			ctx.follow = function()
+				return if anchor.Parent then anchor.CFrame * rel else nil
+			end
+		end
+		return play(id, "idle", ctx)
+	end, anchor)
+end
+
 local function boardAdd(
 	k: string,
 	side: number,
@@ -2126,31 +2313,18 @@ local function boardAdd(
 	end
 	if Router.isV2(profile) then -- schema 2: summon once on spawn (not on the first board sync), idle while it stands
 		if fresh then
-			play(id, "summon", { dieKey = k, cf = topCf(side, cell, arena, id), dieSize = size })
+			play(id, "summon", { dieKey = k, cf = frameCf(id, profile, side, cell, arena), dieSize = size })
 			if id == "E07" and mayHold(k) then
 				e03Cycle(k, topCf(side, cell, arena, id), size) -- the first fill runs from the summon
 			end
 		end
 
-		if mayHold(k) and profile.beats.idle then
-			holdStart(k, "idle", function()
-				return play(id, "idle", { dieKey = k, cf = topCf(side, cell, arena, id), dieSize = size, holdS = 35 })
-			end)
-		end
+		ensureIdle(k, side, cell, arena, id, profile)
 		if id == "XL11" and mayHold(k) then -- held interest buff: status start, loop while owned
 			local sctx = { cf = topCf(side, cell, arena, id), dieSize = size }
 			play(id, "status", merged(sctx, { statusStage = "start" }))
 			holdStart(k, "status", function()
 				return play(id, "status", merged(sctx, { statusStage = "loop", holdS = 35 }))
-			end)
-		end
-		if id == "L07" and mayHold(k) then -- rift_cycle dial from the summon (each rift marker restarts it)
-			holdStart(k, "cycle", function()
-				return play(
-					id,
-					"proc",
-					{ cf = topCf(side, cell, arena, id), dieSize = size, abilityIndex = 3, holdS = 35 }
-				)
 			end)
 		end
 		if id == "XE13" and mayHold(k) then -- timer ring: start on spawn, loop held (restarted after each payout, see marker)
@@ -2526,6 +2700,12 @@ function Wiring.Board(side: number, board, g)
 				boardAdd(k, side, cell, arena, id, entry, forged and seen[cell] == nil, seenBoard[side] ~= nil)
 			end
 		end
+		if id and seen[cell] == id then
+			local profile = H().Get(id)
+			ensureIdle(k, side, cell, arena, id, profile) -- idempotent: a rebuilt anchor or a quality change swaps it, nothing else does
+		elseif not id then
+			idle.Remove(k, "empty")
+		end
 		nextSeen[cell] = id
 		-- The weapon hits left on a boss lock (server LH), as a number above the die like the World 2 pillar counter.
 		HitCounter.Set(
@@ -2639,6 +2819,9 @@ function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: strin
 	if profile == nil or not (MERGE_OWNED[id] or Router.isV2(profile)) then
 		return false
 	end
+	if overhaul(id, profile) and not DiceMoves.TOP_FRAME[id] and typeof(cf) == "CFrame" then
+		cf = cf * CFrame.new(0, -size / 2, 0) -- BoardView passes the die top; these profiles are authored on the die centre
+	end
 	if key then -- the server reset the die's counters: its ring / buff cues start over
 		if H().Forget then
 			H().Forget(key)
@@ -2672,6 +2855,7 @@ function Wiring.Step(dt: number)
 		end
 	end
 	stepHolds()
+	idle.Step(clock)
 	stepSets()
 	stepDoom()
 end
@@ -2730,6 +2914,7 @@ function Wiring.Clear()
 	end
 	table.clear(ringTimes)
 	table.clear(payTimes)
+	idle.RemoveAll("clear")
 	for k in holds do
 		holdDrop(k)
 	end
@@ -2737,6 +2922,7 @@ function Wiring.Clear()
 		dropSet(k)
 	end
 	table.clear(seenBoard)
+	table.clear(idleWait)
 	table.clear(growth)
 	table.clear(mintPeriod)
 	table.clear(doom)
@@ -2753,6 +2939,7 @@ function Wiring.Clear()
 	table.clear(sweepAt)
 	table.clear(singAt)
 	table.clear(gemShots)
+	DiceMovePlayer.clear()
 	ownSeat = nil
 	lastWave = nil
 end
@@ -2771,7 +2958,7 @@ function Wiring.counts()
 			held += 1
 		end
 	end
-	return { pending = #pending, statuses = marks, holds = held, sets = setCount() }
+	return { pending = #pending, statuses = marks, holds = held, sets = setCount(), idles = idle.Stats().live }
 end
 
 return Wiring

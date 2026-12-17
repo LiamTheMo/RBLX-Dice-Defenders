@@ -1,146 +1,64 @@
 --!strict
--- R01 Hex (Rare), schema 2, EMITTER-FIRST (W-155/W-193): look only, the server owns every number (mark stacks, boss half).
--- Source: _work_vfx\dice\R01\study.json + emitter_build.md. Zero meshes: the hexagon is the FxTex_HexMark texture (a clean
--- closed hex outline) as a camera-facing core (flight / hit / marks) or a flat ring (hit stamp, idle); glows are SoftGlow,
--- ticks are plain HardGlow dots, the trail is an aimed Streak. No star, no rays, no hexagram, no occult circle: the HexMark
--- ring and the ArcCircle ring are never in the same beat.
--- Rare cap: 4 layers per beat, 6 emitters per effect, live <= 60. Palette: lilac #E0AAFF, violet #C77DFF, body #5B2A86.
--- Hot -> cool: #E0AAFF -> #C77DFF -> #5B2A86. No white stops anywhere.
+-- R01 Verdict (Rare, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/R01_Verdict/BRIEF.md).
+-- Look only: the server owns every number. Palette (icon): body #682CA1, gold #EFAF23, deep #421C63, glint #FFF3C4. The hex seal hovers
+-- at ORN (orn.json hover_roblox_die_local, die-local studs; rear +Y in Blender = +Z here, camera sees -Z). Rare caps: <= 3 roles per beat,
+-- <= 6 emitters, live <= 30 (Low 15), idle <= 6. Zero meshes, zero summoned figures: the stamp is the FxTex_HexMark sprite.
+-- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md, Boss/KitDump): CrimsonKnight_ParryBurst (bloom + ring: the stamp impact),
+-- CrimsonKnight_SlashExample (a sweep line with a core and a wider edge: judgement_sweep), MageOrc_Circle (rune ring: rankup plate,
+-- exam sigil). Ability beats follow the REAL moveset ids of Shared/Movesets/Rare.luau R01: rankup (pip 3 third-hit blast), pass
+-- (pip 3 kill grade), exam (pip 5 boss mark), judgement (capstone Tap). The brief's pip names differ; the beat maps are below.
+-- Beat table (ability index = order below): [1] rankup_flare 250 ms (die), [2] rankup 500 ms (target blast), [3] pass 350 ms
+-- (each victim), [4] exam 300 ms (die flare), [5] exam_hang 2000 ms LOOP (anchor enemy, the wiring loops it for the 8-10 s mark),
+-- [6] judgement_sweep 350 ms (7a lane line), [7] judgement 450 ms (7b, anchor enemy, at each executed enemy).
+local B = require(script.Parent.Parent.W1RaresBuild)
+local G = require(script.Parent.Parent.W1EpicRareFx)
+local em = B.em
+
 local R01 = {}
 
-local LIGHT, GLOW, BODY = "#E0AAFF", "#C77DFF", "#5B2A86"
-local RAMP = { LIGHT, GLOW, BODY }
-local HALO = { GLOW, BODY, BODY }
-local MARK = { LIGHT, GLOW, GLOW }
+local ACC, BODY, DEEP, GLINT, PALE = "#EFAF23", "#682CA1", "#421C63", "#FFF3C4", "#F6D26B"
+local HOT = { GLINT, PALE, ACC }
+local RAMP = { ACC, BODY, DEEP }
+local ORN = { -1.55, 2.2, 1.65 } -- die-top anchor (charm removed, O-030), die-local
 
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
-
--- A flat hexagon ring lying on the floor (VelocityPerpendicular + speed 0.01 = degenerate-safe flat orientation).
-local function flatHex(id: string, tier: string, at: number, dur: number, size: number, o: { [string]: any })
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		upright = true,
-		orient = "VelocityPerpendicular",
-		speed = 0.01,
-		spread = 0,
-		rot = { 11, 37 },
-		neon = true,
-	}
-	for k, v in o do
-		t[k] = v
-	end
-	return em(id, "RING", "HexMark", tier, at, dur, size, RAMP, "outCubic", "linearOut", t)
-end
-
--- Hit beat; k grows flash / core / ring / ticks with the enemy (normal 1, heavy 1.45, boss 2.0).
-local function hit(sfx: string, durMs: number, k: number, ticks: number, ring: number)
+-- Impact (ParryBurst): bloom, the gold-on-purple HexMark stamp on the ground (0.6 s), a thin ring and 1-3 chevron pips that rise over
+-- the target (mark stacks). k grows with the enemy.
+local function hit(sfx: string, k: number, chevrons: number)
 	return {
-		dur_ms = durMs,
+		dur_ms = 600,
 		layers = {
-			em(
-				"hit_flash" .. sfx,
-				"FLASH",
-				"SoftGlow", -- fix13c: round lilac flash (HexFlash3 rendered blue with spikes; sprite not regenerated)
-				"low",
-				0,
-				100,
-				3.4 * k,
-				{ "#F4E6FF", LIGHT, GLOW },
-				"easeOut",
-				"decay",
-				{
-					count = 1,
-					lifetime = 0.1,
-					size_start = 3.0 * k, -- fix13b: bolder pale-lilac flash from frame 1
-					att_offset = { 0, 0.6, 0 },
-					alpha_keys = { { 0, 0 }, { 0.5, 0.15 }, { 1, 1 } },
-					neon = true,
-				}
-			),
-			-- soft violet core only (a camera-facing hexagon here doubled up with the flat ring)
-			em(
-				"hit_core" .. sfx,
-				"CORE",
-				"SoftGlow",
-				"low",
-				0,
-				120,
-				2.2 * k,
-				{ GLOW, GLOW, GLOW }, -- fix8: no pale centre
-				"easeOut",
-				"linearOut",
-				{
-					count = 1,
-					lifetime = 0.12,
-					size_start = 1.4 * k, -- fix13b: no tiny-hex frame before the glow
-					att_offset = { 0, 0.9 * k, 0 },
-					alpha_keys = { { 0, 0 }, { 0.5, 0.2 }, { 1, 1 } },
-					neon = true,
-				}
-			),
-			-- flat stamp: 0.3 -> 1 in 120 ms, then holds and fades to the beat end
-			flatHex("hit_ring" .. sfx, "low", 0, durMs - 30, ring, {
-				upright = false, -- round 3: the edge-on flat stamp read as a vertical "!"; camera-facing hex ring instead
-				orient = "FacingCamera",
-				att_offset = { 0, 0.9, 0 },
-				size_keys = { { 0, 0.5 * ring }, { 0.2, ring }, { 1, ring } },
-				alpha_keys = { { 0, 0.6 }, { 0.2, 0.6 }, { 0.6, 0.75 }, { 1, 1 } },
+			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 200, 2.4 * k, HOT, "easeOut", "decay", {
+				count = 1,
+				lifetime = 0.2,
+				size_start = 1.0 * k,
+				neon = true,
 			}),
-			-- plain tick dots thrown round the ring, jittered speeds (no equal spacing read)
-			em(
-				"hit_ticks" .. sfx,
-				"SPARKS",
-				"HardGlow",
-				"full",
-				0,
-				450,
-				0.55 * k ^ 0.5, -- fix6: dots 0.34 -> 0.55 (read 0.2 stud)
-				{ GLOW, GLOW, BODY },
-				"linearOut",
-				"linearOut",
-				{
-					count = ticks,
-					lifetime = 0.45,
-					speed_range = { 4 * k ^ 0.5, 9 * k ^ 0.5 },
-					-- default Top emission: the Disc lies flat, so Outward is radial on the ground (Front stood it up as a column)
-					spread = 180,
-					drag = 4,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = { { 0, 0.1 }, { 0.6, 0.3 }, { 1, 1 } },
-					neon = true,
-				}
-			),
+			em("hit_stamp" .. sfx, "RING", "HexMark", "low", 0, 600, 2.6 * k, RAMP, "easeOut", "linearOut", {
+				count = 1,
+				lifetime = 0.6,
+				size_start = 1.8 * k,
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
+				alpha_keys = { { 0, 0.3 }, { 0.6, 0.45 }, { 1, 1 } },
+				neon = true,
+			}),
+			em("hit_ring" .. sfx, "RING", "RingThin", "low", 0, 350, 3 * k, HOT, "outCubic", "linearOut", {
+				count = 1,
+				lifetime = 0.35,
+				size_start = 0.8 * k,
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
+				neon = true,
+			}),
+			em("hit_chevrons" .. sfx, "SPARKS", "E12_Chevrons2", "full", 80, 500, 0.5, HOT, "linearOut", "linearOut", {
+				count = chevrons,
+				lifetime = 0.45,
+				speed_range = { 2, 3.5 },
+				spread = 25,
+				emit_dir = "Top",
+				att_offset = { 0, 1.4, 0 },
+				neon = true,
+			}),
 		},
 	}
 end
@@ -148,447 +66,205 @@ end
 R01.schema = 2
 R01.id = "R01"
 R01.name = "Verdict"
-R01.palette = { hot = LIGHT, mid = GLOW, cool = BODY }
-
+R01.palette = { hot = GLINT, mid = ACC, cool = DEEP }
+-- Beat id of each moveset move -> ability list index (ProfileMap for the integrator; the profile never reads it).
+R01.moveBeats = { rankup = { 1, 2 }, pass = { 3 }, exam = { 4, 5 }, judgement = { 6, 7 } }
 R01.beats = {
+	-- Grand idle (O-031, Rare cap 8 live, 7 here): a slow gold hex plate turns under the die (kit MageOrc_Circle), thin gold verdict lines
+	-- and rank chevrons climb, a small scale of judgement glints above the die, the top pips pulse.
 	idle = {
-		dur_ms = 2400,
+		dur_ms = 3000,
 		loop = true,
 		layers = {
-			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.6, HALO, "linearOut", "snap", {
+			G.plate("idle_plate", "HexMark", "low", 0, 2000, 5.2, { PALE, ACC, BODY }, 24, {
+				rate = 1,
+				count = 0,
+				att_offset = { 0, -1.9, 0 },
+				hold = true,
+			}),
+			em("idle_lines", "SPARKS", "ThinStreak", "low", 0, 3000, 1.8, { GLINT, ACC, BODY }, "linearOut", "linearOut", {
+				rate = 2,
+				lifetime = 1,
+				speed = 2.2,
+				spread = 12,
+				squash = -0.6,
+				emit_dir = "Top",
+				orient = "VelocityParallel",
+				att_offset = { 0, 1.2, 0 },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_chev", "SPARKS", "E12_Chevrons2", "full", 0, 3000, 0.5, HOT, "linearOut", "linearOut", {
+				rate = 1,
+				lifetime = 1.6,
+				speed = 0.9,
+				spread = 20,
+				emit_dir = "Top",
+				att_offset = { 0, 1.8, 0 },
+				neon = true,
+				hold = true,
+			}),
+			em("idle_scale", "SPARKS", "VerdictScale", "full", 0, 3000, 1.1, { GLINT, PALE, ACC }, "easeOut", "snap", {
 				rate = 0.5,
 				lifetime = 2,
-				size_start = 2.4,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
+				size_start = 0.8,
+				att_offset = { 0, 2.8, 0 },
+				alpha_keys = { { 0, 1 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
-			}),
-			-- a faint flat hexagon turning slowly under the die
-			flatHex("idle_hex", "low", 0, 2400, 4.4, {
-				count = 1,
-				rate = 0.5,
-				lifetime = 2,
-				size_start = 4.4,
-				att_offset = { 0, 0.5, 0 },
-				rot_speed = { 20, 30 },
-				alpha_keys = { { 0, 0.65 }, { 0.5, 0.55 }, { 1, 1 } },
-			}),
-			em("idle_motes", "SPARKS", "HardGlow", "full", 0, 2400, 0.3, RAMP, "linearOut", "linearOut", {
-				rate = 1.5,
-				lifetime = 2,
-				speed_range = { 0.3, 0.9 },
-				spread = 180,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
-				neon = true,
+				hold = true,
 			}),
 		},
 	},
 	fire = {
-		dur_ms = 100,
+		dur_ms = 250,
 		layers = {
-			em("fire_glow", "GLOW", "SoftGlow", "low", 0, 100, 2.6, HALO, "easeIn", "linearOut", {
-				count = 1,
-				lifetime = 0.1,
-				size_start = 1.2,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
-				neon = true,
-			}),
-			-- the hexagon forms on the die front
-			em("fire_core", "CORE", "HexMark", "low", 0, 100, 1.8, MARK, "easeIn", "linearOut", {
-				count = 1,
-				lifetime = 0.1,
-				att_offset = { 0, 1.2, 0 },
-				size_keys = { { 0, 0.6 }, { 1, 1.8 } },
-				alpha_keys = { { 0, 0.3 }, { 0.6, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em(
-				"fire_sparks",
-				"SPARKS",
-				"HardGlow",
-				"full",
-				0,
-				100,
-				0.3,
-				{ LIGHT, LIGHT, GLOW },
-				"linearOut",
-				"linearOut",
-				{
-					count = 3,
-					lifetime = 0.14,
-					speed_range = { 4, 7 },
-					shape = "Disc",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = { 0, 1, 0 },
-					alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
-					neon = true,
-				}
-			),
+			G.flash("fire_scale", "VerdictScale", "low", 0, 1.5, HOT, { lifetime = 0.15, att_offset = ORN }),
+			G.glow("fire_bloom", "SoftGlow", "low", 0, 160, 2.2, RAMP, { att_offset = ORN }),
+			G.burst("fire_chev", "E12_Chevrons2", "full", 0, 0.25, 2, 3, 0.4, HOT, { att_offset = ORN, emit_dir = "Front", spread = 25 }),
 		},
 	},
-	flight = {
-		-- core + halo ride the shot (locked_to_part); the trail and sparks are NOT locked, emitted Back so they stay behind.
-		-- 4 layers, live ~36.
-		dur_ms = 300,
-		layers = {
-			em("fl_core", "CORE", "HexMark", "low", 0, 300, 1.44, { GLOW, GLOW, GLOW }, "snap", "linearOut", {
-				lifetime = 0.6,
-				count = 1,
-				rate = 10,
-				lifetime = 0.3, -- round 3: overlapping particles so the hex never drops out mid-flight; fix 5: GLOW-only tint, stacked additive pale rim went cream
-				locked_to_part = true,
-				rot = { 0, 0 },
-				rot_speed = { 0, 0 }, -- fix13: identical overlapping hexes, no ragged octagon
-				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } }, -- fix6: alpha cap 0.8, no rim bloom to a circle
-				neon = false,
-			}),
-			em("fl_glow", "SPARKS", "SoftGlow", "full", 0, 300, 2.8, HALO, "snap", "linearOut", {
-				count = 1,
-				rate = 15,
-				lifetime = 0.3,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } }, -- r12: filled glow
-				neon = true,
-			}),
-			-- wide violet streak behind the shot, aimed along the path
-			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 3.0, { GLOW, GLOW, BODY }, "snap", "linearOut", {
-				count = 1,
-				rate = 20,
-				lifetime = 0.5,
-				emit_dir = "Front",
-				att_offset = { 0, 0, 4.4 }, -- fix13b: +0.5 so no spear line crosses the core; centred streak: spawn a full half-length (+margin) behind so no tip sits ahead of the core
-				speed_range = { 2, 4 },
-				spread = 2,
-				squash = -0.6,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("fl_sparks", "SPARKS", "HardGlow", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 12,
-				lifetime = 0.4,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 1, 3 },
-				spread = 40,
-				alpha_keys = { { 0, 0.3 }, { 0.7, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
-		},
-	},
+	-- Hex-stamp bolt (<= 0.5 stud) spinning, a thin gold verdict streak behind it and rank chevrons shed.
+	flight = G.flight({
+		head = "HexMark",
+		headSize = 0.5,
+		headSpin = 300,
+		tail = "StreakClean",
+		tailSize = 2.8,
+		tailSq = -0.85,
+		mote = "E12_Chevrons2",
+		moteSize = 0.35,
+		hot = { GLINT, ACC, DEEP },
+		ramp = { ACC, BODY, DEEP },
+	}),
 	hit = {
-		normal = hit("", 570, 1, 6, 2.6),
-		heavy = hit("_heavy", 600, 1.45, 8, 3.2),
-		boss = hit("_boss", 650, 2.0, 10, 3.8),
+		normal = hit("", 1, 1),
+		heavy = hit("_heavy", 1.25, 2),
+		boss = hit("_boss", 1.7, 3),
 	},
 	ability = {
-		-- [1] the hex stack pop (OWNED_FIELD Hx rises): the stamp ring is the hit's own, so this is glow + pop + flash.
-		{
-			name = "stack_pop",
-			dur_ms = 220,
+		{ -- [1] rankup_flare (FLASH + SPARKS + GLOW 0.25 s; kit Parry burst): the scale of judgement flares over the die, three chevrons jump off it
+			name = "rankup_flare",
+			dur_ms = 250,
 			layers = {
-				em("mk_telegraph", "GLOW", "SoftGlow", "low", 0, 100, 3.0, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.1,
-					size_start = 1.2,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("mk_pop", "CORE", "HexMark", "low", 120, 100, 2.4, MARK, "backOut", "linearOut", {
-					count = 1,
-					lifetime = 0.1,
-					att_offset = { 0, 2.2, 0 },
-					size_keys = { { 0, 0.6 }, { 0.5, 2.4 }, { 1, 2.2 } },
-					alpha_keys = { { 0, 0.05 }, { 0.6, 0.15 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("mk_pop_flash", "FLASH", "SoftGlow", "low", 120, 100, 2.6, RAMP, "easeOut", "decay", {
-					count = 1,
-					lifetime = 0.1,
-					size_start = 1.2,
-					att_offset = { 0, 2.2, 0 },
-					alpha_keys = { { 0, 0.1 }, { 0.4, 0.3 }, { 1, 1 } },
-					neon = true,
-				}),
+				G.flash("ru_flash", "VerdictScale", "low", 0, 2.4, HOT, { att_offset = ORN }),
+				G.burst("ru_chev", "E12_Chevrons2", "low", 0, 0.25, 3, 5, 0.45, HOT, { att_offset = ORN, emit_dir = "Top", spread = 50 }),
+				G.glow("ru_glow", "SoftGlow", "full", 0, 200, 2.0, RAMP, { att_offset = ORN }),
 			},
 		},
-	},
-	status = {
-		-- Held hex mark (played at ctx.cf, so everything is lifted): one hexagon above the enemy, a dark-violet ring on the
-		-- floor and a glow. The stack count is not drawn (server Hx; the stack pop ability beat marks each rise).
-		start = {
-			dur_ms = 400,
+		{ -- [2] rankup (CORE + RING + SPARKS 0.5 s; kit Parry burst ring + Slash Example specs): a hex stamp drops from above onto the target, a 10 stud gold-violet ring, six chevron shards
+			name = "rankup",
+			dur_ms = 500,
 			layers = {
-				em("st_start_marks", "CORE", "HexMark", "low", 0, 400, 0.6, MARK, "backOut", "linearOut", {
+				em("rk_stamp", "CORE", "HexMark", "low", 0, 300, 3.0, HOT, "easeOut", "linearOut", {
 					count = 1,
-					lifetime = 0.4,
-					att_offset = { 0, 2.2, 0 },
-					size_keys = { { 0, 0.2 }, { 0.3, 0.6 }, { 1, 0.55 } },
-					alpha_keys = { { 0, 0.25 }, { 0.6, 0.35 }, { 1, 1 } },
+					lifetime = 0.3,
+					size_start = 5.0,
+					speed = 9,
+					emit_dir = "Bottom",
+					att_offset = { 0, 3.5, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.2 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("st_start_ring", "RING", "HardGlow", "low", 0, 400, 1.6, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.4,
-					upright = true,
-					orient = "VelocityPerpendicular",
-					speed = 0.01,
-					spread = 0,
-					rot = { 11, 37 },
-					att_offset = { 0, 0.4, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.65 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("st_start_glow", "GLOW", "SoftGlow", "full", 0, 400, 2.0, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.4,
-					size_start = 1.0,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.75 }, { 1, 1 } },
-					neon = true,
-				}),
+				G.ring("rk_ring", "Shockwave", "low", 200, 300, 10, RAMP),
+				G.burst("rk_shards", "E12_Chevrons2", "full", 200, 0.3, 6, 16, 0.5, HOT),
 			},
 		},
-		loop = {
-			dur_ms = 1200,
+		{ -- [3] pass (CORE + SPARKS + FLASH 0.35 s; kit Slash Example hit): a small rank seal pops up over each victim that inherits the weakness, glints fly off it
+			name = "pass",
+			dur_ms = 350,
+			layers = {
+				em("pa_seal", "CORE", "RankSigil", "low", 0, 350, 1.3, HOT, "easeOut", "linearOut", {
+					count = 1,
+					lifetime = 0.35,
+					size_start = 0.6,
+					speed = 3,
+					emit_dir = "Top",
+					att_offset = { 0, 1.8, 0 },
+					neon = true,
+				}),
+				G.burst("pa_glint", "R07_Glint2", "full", 0, 0.3, 5, 8, 0.4, HOT, { emit_dir = "Top", spread = 90 }),
+				G.flash("pa_flash", "Star8", "low", 0, 2.0, HOT),
+			},
+		},
+		{ -- [4] exam (FLASH + RING + SPARKS 0.3 s): the seal flares once and a thin ring leaves the die
+			name = "exam",
+			dur_ms = 300,
+			layers = {
+				G.flash("ex_flash", "Star4", "low", 0, 2.2, HOT, { att_offset = ORN }),
+				G.ring("ex_ring", "RingThin", "low", 0, 280, 5, RAMP, { att_offset = { 0, 1.9, 0 } }),
+				G.burst("ex_motes", "Sparkle4", "full", 0, 0.3, 4, 4, 0.35, HOT, { att_offset = ORN }),
+			},
+		},
+		{ -- [5] exam_hang (CORE + GLOW + RING, loop 2 s; kit MageOrc_Circle): a 6 stud rank sigil over the boss under a soft spotlight and a slow hex plate on the floor (play with anchor = enemy until the mark ends)
+			name = "exam_hang",
+			dur_ms = 2000,
 			loop = true,
 			layers = {
-				em("st_loop_marks", "CORE", "HexMark", "low", 0, 1200, 1.4, MARK, "snap", "linearOut", {
-					count = 1,
+				em("eh_sigil", "CORE", "RankSigil", "low", 0, 2000, 3.4, HOT, "easeOut", "snap", {
 					rate = 0.5,
 					lifetime = 2,
-					size_start = 1.4,
-					att_offset = { 0, 2.2, 0 },
-					size_keys = { { 0, 1.35 }, { 0.5, 1.5 }, { 1, 1.35 } },
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.35 }, { 1, 1 } },
+					size_start = 2.6,
+					att_offset = { 0, 3.2, 0 },
+					alpha_keys = { { 0, 1 }, { 0.2, 0.3 }, { 0.8, 0.3 }, { 1, 1 } },
+					anchor = "enemy",
 					neon = true,
+					hold = true,
 				}),
-				em("st_loop_ring", "RING", "HardGlow", "low", 0, 1200, 1.6, HALO, "snap", "linearOut", {
-					count = 1,
-					rate = 0.5,
-					lifetime = 2,
-					size_start = 1.6,
-					upright = true,
-					orient = "VelocityPerpendicular",
-					speed = 0.01,
-					spread = 0,
-					rot = { 11, 37 },
-					rot_speed = { 18, 22 },
-					att_offset = { 0, 0.4, 0 },
-					alpha_keys = { { 0, 0.55 }, { 0.5, 0.45 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("st_loop_glow", "GLOW", "SoftGlow", "full", 0, 1200, 2.0, HALO, "snap", "snap", {
-					count = 1,
-					rate = 0.5,
-					lifetime = 2,
-					size_start = 2.0,
-					att_offset = { 0, 0.9, 0 },
-					alpha_keys = { { 0, 0.7 }, { 0.5, 0.6 }, { 1, 1 } },
-					neon = true,
-				}),
+				G.glow("eh_spot", "SoftGlow", "full", 0, 2000, 6, { PALE, ACC, BODY }, { count = 0, rate = 0.5, lifetime = 2, anchor = "enemy", alpha_keys = { { 0, 0.8 }, { 0.5, 0.6 }, { 1, 1 } }, hold = true }),
+				G.plate("eh_plate", "HexMark", "low", 0, 2000, 4.4, { PALE, ACC, BODY }, -30, { count = 0, rate = 0.5, anchor = "enemy", att_offset = { 0, -1.9, 0 }, hold = true }),
 			},
 		},
-		stop = {
+		{ -- [6] judgement_sweep (Tap, TRAIL + RING + SPARKS 0.35 s; kit Slash Example line): a gold verdict line over a wider purple edge sweeps the lane while the scale of judgement stamps flat under the die
+			name = "judgement_sweep",
 			dur_ms = 400,
 			layers = {
-				-- the mark dissolves into streak bits flung tangent-out; the ring fades wider
-				em(
-					"st_marks_dissolve",
-					"CORE",
-					"HardGlow",
-					"low",
-					0,
-					300,
-					0.4,
-					{ GLOW, GLOW, BODY },
-					"linearOut",
-					"linearOut",
-					{
-						count = 3,
-						lifetime = 0.4,
-						speed_range = { 0.7, 1.2 },
-						spread = 0,
-						shape = "Disc",
-						shape_style = "Surface",
-						shape_in_out = "Outward",
-						emit_dir = "Front",
-						att_offset = { 0, 2.2, 0 },
-						alpha_keys = { { 0, 0.3 }, { 0.6, 0.45 }, { 1, 1 } },
-						neon = true,
-					}
-				),
-				em("st_ring_fade", "RING", "HardGlow", "low", 0, 400, 2.0, HALO, "outCubic", "linearOut", {
-					count = 1,
-					lifetime = 0.4,
-					size_start = 1.6,
-					upright = true,
-					orient = "VelocityPerpendicular",
-					speed = 0.01,
-					spread = 0,
-					rot = { 11, 37 },
-					att_offset = { 0, 0.4, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
+				em("js_core", "TRAIL", "StreakClean", "low", 0, 300, 2.0, { GLINT, ACC, ACC }, "linearOut", "linearOut", {
+					rate = 30,
+					lifetime = 0.3,
+					speed = 40,
+					spread = 2,
+					squash = -0.9,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					att_offset = { 0, -0.5, 0 },
+					alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
+				em("js_edge", "TRAIL", "StreakClean", "full", 0, 300, 5.0, { ACC, BODY, DEEP }, "linearOut", "linearOut", {
+					rate = 20,
+					lifetime = 0.35,
+					speed = 36,
+					spread = 3,
+					squash = -0.85,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					att_offset = { 0, -0.5, 0 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
+					neon = true,
+				}),
+				G.plate("js_scale", "VerdictScale", "low", 0, 400, 5.5, { GLINT, ACC, BODY }, 0, { anchor = "ground" }),
+				G.burst("js_stars", "Star4", "full", 40, 0.3, 6, 22, 0.5, HOT, { emit_dir = "Front", spread = 10 }),
+			},
+		},
+		{ -- [7] judgement (CORE + SPARKS + FLASH 0.45 s, anchor enemy; kit Pull impact): each executed enemy pops in a gold shard burst, the scale tips over it, a hard star flash
+			name = "judgement",
+			dur_ms = 450,
+			layers = {
+				G.burst("jd_shards", "Chip", "low", 0, 0.4, 10, 18, 0.5, { GLINT, ACC, BODY }, { neon = false }),
+				em("jd_scale", "CORE", "VerdictScale", "low", 0, 450, 2.0, HOT, "easeOut", "decay", {
+					count = 1,
+					lifetime = 0.45,
+					size_start = 1.0,
+					att_offset = { 0, 2.2, 0 },
+					rot = { -12, 12 },
+					neon = true,
+				}),
+				G.flash("jd_flash", "StarBurst", "low", 0, 3.6, HOT),
 			},
 		},
 	},
-	merge = {
-		dur_ms = 500,
-		layers = {
-			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.0, RAMP, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.35,
-				att_offset = { 0, 1.4, 0 },
-				neon = true,
-			}),
-			em("mg_stars", "SPARKS", "HardGlow", "low", 0, 350, 0.3, { GLOW, GLOW, BODY }, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.45,
-				speed_range = { 5, 9 },
-				spread = 180,
-				att_offset = { 0, 1.4, 0 },
-				rot = { 5, 40 },
-				rot_speed = { -90, 90 },
-				neon = true,
-			}),
-			em("mg_flash", "FLASH", "SoftGlow", "low", 0, 200, 3.2, { LIGHT, LIGHT, GLOW }, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.2,
-				size_start = 1.0,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.2 }, { 0.4, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			-- motes spiralling in toward the die
-			em("mg_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.4, { GLOW, GLOW, BODY }, "linearOut", "linearOut", {
-				rate = 8,
-				lifetime = 0.4,
-				speed_range = { 3, 5 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 0.25 }, { 0.6, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-		},
-	},
-	summon = {
-		dur_ms = 450,
-		layers = {
-			em("sm_core", "CORE", "HexMark", "low", 0, 250, 2.6, MARK, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.25,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 3.4 } },
-				alpha_keys = { { 0, 0.25 }, { 0.6, 0.35 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("sm_ring", "RING", "RingThin", "low", 200, 250, 3.4, HALO, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.25,
-				size_start = 1.0,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("sm_glow", "GLOW", "SoftGlow", "full", 0, 450, 3.6, RAMP, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.45,
-				size_start = 1.2,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.65 }, { 1, 1 } },
-				neon = true,
-			}),
-		},
-	},
+	merge = G.merge("r01", "R", { ramp = RAMP, glint = GLINT, ring = "HexMark", mote = "E12_Chevrons2" }),
+	summon = G.summon("r01", "R", { ramp = RAMP, mote = "E12_Chevrons2" }),
 }
-
--- Per-stack status looks (resolveBeat picks status beats by stage only, so these are extra ability[] entries; DiceWiring
--- plays one as the held loop instead of status.loop, status.start / stop stay): ability[1 + n] = n stacked hexagons
--- (n 1..3, slot i at y = 2.2 + (i - 1) * 1.2), ability[4 + n] = the same for a boss (marks half bright, ring and glow dimmer).
-local function hexStack(n: number, boss: boolean)
-	local sfx = if boss then "_boss" else ""
-	local layers = {}
-	for i = 1, n do
-		table.insert(
-			layers,
-			em(
-				("hx%d_mark%d%s"):format(n, i, sfx),
-				"CORE",
-				"HexMark",
-				if i == 1 then "low" else "full",
-				0,
-				1200,
-				1.2,
-				MARK,
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 0.5,
-					lifetime = 2,
-					size_start = 1.2,
-					att_offset = { 0, 2.2 + (i - 1) * 1.2, 0 },
-					size_keys = { { 0, 1.15 }, { 0.5, 1.25 }, { 1, 1.15 } },
-					alpha_keys = if boss
-						then { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } }
-						else { { 0, 0.4 }, { 0.5, 0.35 }, { 1, 1 } },
-					neon = true,
-				}
-			)
-		)
-	end
-	table.insert(
-		layers,
-		em(("hx%d_ring%s"):format(n, sfx), "RING", "HardGlow", "low", 0, 1200, 1.6, HALO, "snap", "linearOut", {
-			count = 1,
-			rate = 0.5,
-			lifetime = 2,
-			size_start = 1.6,
-			upright = true,
-			orient = "VelocityPerpendicular",
-			speed = 0.01,
-			spread = 0,
-			rot = { 11, 37 },
-			rot_speed = { 18, 22 },
-			att_offset = { 0, 0.4, 0 },
-			alpha_keys = if boss
-				then { { 0, 0.7 }, { 0.5, 0.65 }, { 1, 1 } }
-				else { { 0, 0.55 }, { 0.5, 0.45 }, { 1, 1 } },
-			neon = true,
-		})
-	)
-	table.insert(
-		layers,
-		em(("hx%d_glow%s"):format(n, sfx), "GLOW", "SoftGlow", "full", 0, 1200, 2.0, HALO, "snap", "snap", {
-			count = 1,
-			rate = 0.5,
-			lifetime = 2,
-			size_start = 2.0,
-			att_offset = { 0, 0.9, 0 },
-			alpha_keys = if boss
-				then { { 0, 0.85 }, { 0.5, 0.8 }, { 1, 1 } }
-				else { { 0, 0.7 }, { 0.5, 0.6 }, { 1, 1 } },
-			neon = true,
-		})
-	)
-	return { name = ("hex%d%s"):format(n, sfx), dur_ms = 1200, loop = true, layers = layers }
-end
-
-for _, boss in { false, true } do
-	for n = 1, 3 do
-		table.insert(R01.beats.ability, hexStack(n, boss))
-	end
-end
 
 return R01

@@ -27,6 +27,7 @@ test("registry", function()
 		shadows = true,
 		uiScale = true,
 		showFps = true,
+		screenShake = true,
 		projectileEffects = true,
 		masterVolume = true,
 		musicVolume = true,
@@ -172,4 +173,17 @@ test("phoneDesc: one line, shrunk to fit, hidden when it cannot", function()
 	expect(250 * size / 21 <= 200 * 0.98 + 0.01, "shrunk text fits")
 	size, show = SettingsLogic.phoneDesc(600, 200, 21)
 	expect(not show, "too long: hidden, never clipped")
+end)
+
+test("every drawn setting has an icon sprite", function()
+	if Rect == nil then -- the headless runner has no Rect (sprite records only store it)
+		Rect = { new = function() return {} end }
+	end
+	local Sprites =
+		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Settings.SettingsSprites)
+	for _, def in SettingsLogic.DEFS do
+		if def.tab ~= "HIDDEN" then
+			expect(Sprites[SettingsLogic.ICON[def.id]], "icon for " .. def.id)
+		end
+	end
 end)

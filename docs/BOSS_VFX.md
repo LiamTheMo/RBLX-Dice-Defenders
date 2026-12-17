@@ -59,23 +59,11 @@ drop. Duel never rolls.
 pause the emitters at the wanted clock and use Studio `screen_capture`. Frozen-frame jumps are invalid (emitters keep real time).
 Use the Test Place, Studio window in front.
 
-## 2. Boss auras (special Cursed King, Court Jester, Goblin King)
+## 2. Boss auras
 
-- Only the SPECIAL boss (the one that drops the die) has an aura, so only the three World 1 bosses ever get one (`BossAuraData` has exactly GoblinKing, CursedKing, CourtJester; World 2 bosses drop no dice); `EnemyView` attaches only when `e.special`, after the pop-in. Normal bosses get none.
-- Data: `src/client/Controllers/Effects/BossAura/BossAuraData.luau`, key = `Bosses.List` id. Per boss: `layers` (feet haze rings, smoke streams, coins, sparkles/motes,
-  velocity-aligned streaks; `role`, `tex`, `rate`, `lifetime`, `size`, `colors` {c0,c1,c2}, `speed`, `transparency`, optional `feet`, `lock`, `near`, `host`), and
-  ribbon settings (5 ribbons; each = a thin bright CORE Trail + a wider GLOW Trail). CK/CJ ribbons use `crescent` paths, GK the plain arc path.
-- Runtime: `BossAura.luau` (`Attach(e, variant)`, `Step`, `Release`, `ClearAll`, `Stats`), hooked from `EnemyView`. Ribbon heads are driven every frame in `Step`
-  (`Logic.RibbonPose` arcs / `Logic.CrescentPose` tilted crescents, `Logic.CoversBody` hides a head in front of the body, `Logic.CloseShrink` caps sprite size near the camera). Ramp 0 / 0.5 / 1.5 s.
-- Ribbon lesson (r29): a Trail's Attachment1 offset sets its height. An 8-stud offset made 8-stud curtains that read as beams; keep core+glow offsets about 1 stud and the head turning >= 90 degrees per Lifetime (spec r29).
-- Budgets (`BossAuraLogic`, enforced by `bossaura.spec`): <= 150 live in Full, <= 75 in Low, <= 8 emitters per boss, 10 Trails Full (5 ribbons x 2) / 6 Low (3 ribbons).
-  Special bosses are rare, so the raised budget is deliberate (measured 16.8 ms frame, about 59.5 fps with a special on screen).
-- Cull: emitters disabled beyond 80 studs (8 stud hysteresis); `Step` must run after the camera is positioned.
-- Death: `Release` clears and destroys everything by about 0.8-1.0 s (aura residue is nil by +2.3 s).
-- Tiers: Low (phone or `effectsQuality = Low`) halves rate and uses 3 ribbons; Reduced (`reducedMotion`) halves rate and speed. `SettingsLogic.get("reducedMotion")` is read here and in other controllers. It is not a stored setting: it is true when Effects Quality is Low (`SettingsLogic.get`), so the Reduced tier and the cutscene's reduced tier are reached by choosing Low.
-- Look status at hand-off (independent reviewers, still frames only): Goblin King passes 3.5 on every still score; Court Jester and Cursed King are at about 3.0-3.5 (CK weakest: ribbons read banded, haze brownish on the tan floor). Motion was never verified (no strips: the lab renders blank in Studio).
+Removed 2026-12-16: the old per-boss aura system (`BossAura`, `BossAuraData`, `BossAuraLogic`, `bossaura.spec`) is gone. Idle rings and auras now come from the boss kit modules in `Effects/Boss/`.
 
-### Boss ability presentation (not part of the cutscene or auras)
+### Boss ability presentation (not part of the cutscene)
 
 **2026-12-15: abilities are now data** (`Shared/BossAbilityLib` + `Shared/BossKits`, see `BOSS_ABILITIES_V2.md` and `BOSS_ABILITY_AUTHORING.md`). A boss casts several abilities by phase; the table below lists each variant's signature (phase 1) ability. The client picks the hook set by the ability's `Fx` (legacy hand-made sets, else `BossFx.Generic`), and breakable objects draw through `Effects/BossObjectFx`.
 Server rules are in `Rules/BossAbilities` with tuning in `Bosses.Ability`; the client plays them with `BossAbilityPlayer.luau` (baked clips in `BossAbilityData/<Variant>.luau`, blended over `BossWalk` data in `BossWalkData/`) and `Effects/BossFx.luau` (+ `BossFxData`, `PortalFx`, `LockFx`). Bosses and abilities in code:
@@ -109,7 +97,6 @@ SHOW 7.8, no white colour stop, 3-colour ramps ending invisible, a dark non-addi
 - New cutscene boss: add its id to `Shared/DropCutscene.IDS`, a `BossXNN.luau` (copy the BossM03 shape), a `Data.Cutscenes` entry and a
   `Data.Tune` entry; run `dropcutscene.spec`.
 - Retime: edit EVENTS in `Shared/DropCutscene.luau` only (the Solo pause follows) and keep `_job/timeline.json` in step.
-- New aura or look: edit `BossAuraData`, run `bossaura.spec`, then check budget and cull in Studio.
 - New texture: generate, pass the two-reviewer moderation gate, upload to group 33284082 via Open Cloud, add a `FxTex_` key.
 - Audio: briefs, cue sheets (`M0x_cue_sheet.csv`), `audio_cues.json`, `audio_v2/` and `_job/verify_audio_pack.py` are in the cutscene folder;
   the cues are generated into `DropCutsceneAudioIds.luau` and played by `DropCutsceneAudio` (see the code map). `tools/make_cutscene_sfx.py` is in the repo.

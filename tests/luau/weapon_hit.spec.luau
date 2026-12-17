@@ -95,8 +95,8 @@ test("resolve: portal, pillar and lock in reach are hit; others not", function()
 	local hit = WeaponHit.Resolve(state, 1, bat, fx, at, look)
 	expectEq(hit.Portals, 1, "portal")
 	expectEq(state.portals[1].hits, 2, "portal counted once")
+	local pillarPos = require(Shared.PillarSockets).Solo[1][2] -- world 2 sockets: the state's world
 	Layout.SetWorld(1)
-	local pillarPos = require(Shared.PillarSockets).Solo[1][2]
 	hit = WeaponHit.Resolve(state, 1, bat, fx, pillarPos, look)
 	expectEq(hit.Pillars, 1, "pillar 2 only")
 	expectEq(state.pillars[1].hits, 9, "pillar decremented")

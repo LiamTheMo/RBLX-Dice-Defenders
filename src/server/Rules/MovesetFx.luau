@@ -50,13 +50,16 @@ local function dotOf(enemy, kind: string, now: number): boolean
 end
 
 -- A standing condition (`when`) of the die at `cell`: Row / Col / Board full, Types = n different dice, Alone = no other die of its type.
--- Enemy-state conditions read the trigger's `target` (false when there is none): Slowed, Burning, Poisoned = true; Marked = n stacks (R01 hex).
+-- Enemy-state conditions read the trigger's `target` (false when there is none): Slowed, Burning, Poisoned, Weakened (Weak running), Held (frozen / stunned) = true; Marked = n stacks (R01 hex).
 function More.Cond(seat, cell: number, when: any, target: any?, now: number?): boolean
-	if when.Slowed or when.Burning or when.Poisoned or when.Marked then
+	if when.Slowed or when.Burning or when.Poisoned or when.Marked or when.Weakened or when.Held then
+		local at = now or 0
 		if
 			target == nil
 			or (when.Slowed and target.slowMul == nil)
 			or (when.Marked and (target.hexStacks or 0) < when.Marked)
+			or (when.Weakened and not (target.weak and target.weak.at > at))
+			or (when.Held and not (target.frozen or target.stunned or target.held))
 		then
 			return false
 		end
@@ -119,6 +122,11 @@ function More.Dice(ctx, H, who: string?, n: number?): { any }
 	elseif who == "Trig" then
 		if ctx.trigCell then
 			add(seat, ctx.trigCell)
+		elseif ctx.pick and ctx.pick.cell then -- a Tap with pick = "Cell" / "Cells": the chosen dice
+			add(seat, ctx.pick.cell)
+			if ctx.pick.cell2 then
+				add(seat, ctx.pick.cell2)
+			end
 		end
 	elseif who == "Nei" then
 		for _, c in Board.Neighbours(ctx.cell) do
@@ -268,7 +276,7 @@ function FX.Curse(ctx, e, H)
 				enemy.curse = c
 			end
 			c.n = math.min(e.stacks or 1, c.n + 1)
-			c.amount, c.at = math.max(c.amount, amount), math.max(c.at, at)
+			c.amount, c.at, c.store = math.max(c.amount, amount), math.max(c.at, at), math.max(c.store, e.store or 0)
 			ctx.env.updateEnemy(ctx.state, enemy)
 			table.insert(ctx.victims, enemy)
 		end
@@ -513,6 +521,9 @@ function FX.Swap(ctx, _e, H)
 		return
 	end
 	board[a], board[b] = board[b], board[a]
+	if not (ctx.pick and ctx.pick.cell) then
+		ctx.cell = b -- this die moved: its later effects (neighbours, row) read its new cell
+	end
 	ctx.extra = ctx.extra or {}
 	ctx.extra.Sw = { A = a, B = b }
 	ctx.state.out.dirty = true
