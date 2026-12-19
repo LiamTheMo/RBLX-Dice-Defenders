@@ -32,6 +32,7 @@ local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Bosses = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Bosses"))
+local Worlds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Worlds"))
 
 local make, label = UiKit.make, UiKit.label
 local WHITE, NAVY = UiKit.WHITE, UiKit.NAVY
@@ -723,7 +724,12 @@ local function build()
 			Position = UDim2.new(0, 8, 0.5, 0),
 			Size = UDim2.fromOffset(32, 26),
 		}, speedHit),
-		Votes = text(speedHit, { Position = UDim2.new(0.5, 0, 1, 14), Text = "", Visible = false, TextColor3 = GOLD_TEXT }, 22, 80),
+		Votes = text(
+			speedHit,
+			{ Position = UDim2.new(0.5, 0, 1, 14), Text = "", Visible = false, TextColor3 = GOLD_TEXT },
+			22,
+			80
+		),
 	}
 
 	-- Gem bonus badge under the flag: a gem with "+N%" at its top right; hover / tap lists where the bonus comes from.
@@ -1082,8 +1088,11 @@ local function buildTrack(snap)
 			sk.AnchorPoint = Vector2.new(0.5, 0)
 			sk.Position = UDim2.fromScale(0.5, 0)
 			sk.ZIndex = 4
-			local info = Bosses.Info[it.Variant or bossSeen[it.Wave] or snap.BossVariant]
-			local portrait = info and BossPortraits[info.Portrait]
+			local variant = it.Variant or bossSeen[it.Wave] or snap.BossVariant
+			local info = Bosses.Info[variant]
+			local world = Worlds.Info[snap.World or 1]
+			local look = world and world.ById[world.BossLook[variant]]
+			local portrait = (look and BossPortraits[look.Model]) or (info and BossPortraits[info.Portrait])
 			local art = portrait and portrait.Image or ""
 			if art ~= "" then
 				local img = make("ImageLabel", {

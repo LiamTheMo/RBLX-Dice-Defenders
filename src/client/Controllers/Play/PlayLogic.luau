@@ -128,6 +128,7 @@ function PlayLogic.worlds(snap: any)
 			Progress = if w.World == 2 then tonumber(snap and snap.BestWave2) or 0 else nil,
 			Locked = not (met and snap and snap.FeatureAccess and snap.FeatureAccess[`World{w.World}`] == true),
 			Met = met,
+			Soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess[`World{w.World}`] ~= true, -- shown as COMING SOON
 			World = w.World,
 			Event = w.Event,
 			Stages = stagesCleared(snap, w.World),

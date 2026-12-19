@@ -95,10 +95,15 @@ local function loadOne(folder: Folder, name: string, entry: Assets.Entry)
 			if model and w then
 				local wok, wc = pcall(InsertService.LoadAsset, InsertService, w.AssetId)
 				if wok then
-					EnemyModelService.AddWings(model, wc, w.Texture, w.Transparency)
+					local added = EnemyModelService.AddWings(model, wc, w.Texture, w.Transparency)
 					wc:Destroy()
+					if not added then
+						model:Destroy()
+						model = nil
+					end
 				else
-					model = nil -- retry: a boss without its wings is not a finished template
+					model:Destroy()
+					model = nil -- retry: a winged enemy without its wings is not a finished template
 				end
 			end
 			if model then

@@ -13,34 +13,35 @@ local Dice = require(Server.Config.Dice)
 
 local WANT = { Grunt = 3, Runner = 2, Brute = 2, Boss = 3 }
 
-test(
-	"each world: 10 variants (3 normal, 2 fast, 2 elite, 3 boss), unique ids, bosses ride existing abilities",
-	function()
-		expectEq(Worlds.Count, 4, "four worlds")
-		local seen = {}
-		for w = 1, Worlds.Count do
-			local info = Worlds.Info[w]
-			expectEq(info.Id, w, "id " .. w)
-			for role, n in WANT do
-				expectEq(#(info.ByRole[role] or {}), n, `world {w} {role}`)
-			end
-			for _, v in info.ById do
-				expect(not seen[v.Id], "unique " .. v.Id)
-				seen[v.Id] = true
-				expect(v.Id:sub(1, 2) == "W" .. w, "id prefix " .. v.Id)
-				expect(v.Scale > 0 and #v.Name > 0 and #v.Model > 0, "fields " .. v.Id)
-				expect(Worlds.Looks[v.Id] == v, "flat index " .. v.Id)
-			end
-			for _, boss in info.ByRole.Boss do
-				expect(Bosses.Info[boss.Ability] ~= nil, "boss ability exists " .. boss.Id)
-			end
-			for i, ability in Bosses.ByWorld[w] do
-				expectEq(Worlds.BossPool[w][i], ability, `Bosses pool matches Worlds ({w})`)
-				expect(info.BossLook[ability] ~= nil, "every pooled boss has a look")
-			end
+test("World 1 has 12 variants; other worlds have 10; unique ids and existing boss abilities", function()
+	expectEq(Worlds.Count, 4, "four worlds")
+	local seen = {}
+	for w = 1, Worlds.Count do
+		local info = Worlds.Info[w]
+		expectEq(info.Id, w, "id " .. w)
+		for role, n in WANT do
+			expectEq(
+				#(info.ByRole[role] or {}),
+				if w == 1 and (role == "Runner" or role == "Brute") then n + 1 else n,
+				`world {w} {role}`
+			)
+		end
+		for _, v in info.ById do
+			expect(not seen[v.Id], "unique " .. v.Id)
+			seen[v.Id] = true
+			expect(v.Id:sub(1, 2) == "W" .. w, "id prefix " .. v.Id)
+			expect(v.Scale > 0 and #v.Name > 0 and #v.Model > 0, "fields " .. v.Id)
+			expect(Worlds.Looks[v.Id] == v, "flat index " .. v.Id)
+		end
+		for _, boss in info.ByRole.Boss do
+			expect(Bosses.Info[boss.Ability] ~= nil, "boss ability exists " .. boss.Id)
+		end
+		for i, ability in Bosses.ByWorld[w] do
+			expectEq(Worlds.BossPool[w][i], ability, `Bosses pool matches Worlds ({w})`)
+			expect(info.BossLook[ability] ~= nil, "every pooled boss has a look")
 		end
 	end
-)
+end)
 
 test("only world 4 is the event, and it is locked by default", function()
 	for w = 1, 3 do
@@ -48,7 +49,7 @@ test("only world 4 is the event, and it is locked by default", function()
 	end
 	expect(Worlds.Info[4].Event == true, "world 4 is the event")
 	expect(not FeatureLocks.CanAccess("World4", false), "off for players by default")
-	expect(FeatureLocks.CanAccess("World3", false), "world 3 is not event-locked")
+	expect(not FeatureLocks.CanAccess("World3", false) and FeatureLocks.CanAccess("World3", true), "world 3 is coming soon: admins only")
 end)
 
 test("stages and materials exist for all four worlds", function()
@@ -85,7 +86,7 @@ test("Worlds.Look is deterministic, stays in its role pool, and uses every varia
 			for _ in got do
 				n += 1
 			end
-			expectEq(n, WANT[role], `all {role} variants of world {w} appear`)
+			expectEq(n, WANT[role] + (if w == 1 and role ~= "Grunt" then 1 else 0), `all {role} variants of world {w} appear`)
 		end
 	end
 	expectEq(Worlds.Look(9, "Grunt", nil, 1, 1), nil, "unknown world")

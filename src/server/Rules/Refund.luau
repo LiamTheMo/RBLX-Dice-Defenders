@@ -269,8 +269,11 @@ function Refund.OnJoin(profile: any, version: number, cfg: any?): boolean
 		return false
 	end
 	local record = profile.Refund
-	if record ~= nil then
-		if type(record) ~= "table" or record.Crystals ~= nil then
+	if record ~= nil and type(record) ~= "table" then
+		return false
+	end
+	if record ~= nil and record.Overhaul == true then
+		if record.Crystals ~= nil then
 			return false -- both decided already
 		end
 		local crystals = Refund.TraitCrystals(profile, cfg).Crystals -- a gem refund decided earlier: only the crystals are new
@@ -279,14 +282,30 @@ function Refund.OnJoin(profile: any, version: number, cfg: any?): boolean
 	end
 	local result = Refund.Compute(profile, cfg)
 	local crystals = Refund.TraitCrystals(profile, cfg).Crystals -- read before the reset below wipes the traits
+	local gems, coins, breakdown = result.Gems, result.Coins, result.Breakdown
+	-- A record from before the overhaul: its unclaimed amounts stay owed, and the dice owned now are refunded on top.
+	if record ~= nil then
+		if record.Claimed == false then
+			gems, coins = math.min(gems + record.Gems, cfg.MaxGems), math.min(coins + record.Coins, cfg.MaxCoins)
+			for rarity, row in record.Breakdown do
+				local have = breakdown[rarity] or { Copies = 0, Gems = 0, Coins = 0 }
+				breakdown[rarity] =
+					{ Copies = have.Copies + row.Copies, Gems = have.Gems + row.Gems, Coins = have.Coins + row.Coins }
+			end
+		end
+		if record.CrystalsClaimed == false then
+			crystals = math.min(crystals + record.Crystals, cfg.MaxCrystals or Balance.RevampRefund.MaxCrystals)
+		end
+	end
 	profile.Refund = {
-		Claimed = result.Gems == 0 and result.Coins == 0, -- nothing owed: no popup
-		Gems = result.Gems,
-		Coins = result.Coins,
+		Claimed = gems == 0 and coins == 0, -- nothing owed: no popup
+		Gems = gems,
+		Coins = coins,
 		Version = version,
-		Breakdown = result.Breakdown,
+		Breakdown = breakdown,
 		Crystals = crystals,
 		CrystalsClaimed = crystals == 0,
+		Overhaul = true,
 	}
 	if cfg.ResetInventory == true then
 		resetDice(profile)

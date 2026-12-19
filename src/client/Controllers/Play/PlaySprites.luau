@@ -82,9 +82,9 @@ return {
 	-- New-art sprites (Assets/UI/new/play menu/export/Play_<Name>.png, tools/slice_play.py). Whole assets, no slicing; Ink = the whole export.
 	-- Ids are "" until the uploader fills them (the PNG name is in each comment).
 	BannerDice = {
-		Image = "rbxassetid://72655148035053", -- DiceKingdom.png (2026-12-11, v3)
-		Size = Vector2.new(1946, 808), -- the PNG's own pixels: the card crops it with ImageRectSize
-		Ink = Rect.new(0, 0, 1946, 808),
+		Image = "rbxassetid://124722016600947", -- Assets/UI/icons/menus/world1.png (2026-12-18, Rift Dungeon; moderation was Reviewing at upload)
+		Size = Vector2.new(1942, 809), -- the PNG's own pixels: the card crops it with ImageRectSize
+		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerDice.png
 	BannerFrost = {
 		Image = "rbxassetid://100567153508650", -- FrostPeaks.png (2026-12-11)

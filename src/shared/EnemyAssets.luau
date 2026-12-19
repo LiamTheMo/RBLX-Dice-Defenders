@@ -16,54 +16,76 @@ export type Wings = { AssetId: number, Texture: number, Transparency: number }
 export type Entry = { AssetId: number, Texture: number, Variant: string, Tris: number, Cycle: number, Wings: Wings? }
 
 EnemyAssets.Models = table.freeze({
-	RiftScarab = table.freeze({
-		AssetId = 78792832322008,
-		Texture = 87054786788184,
+	Ant = table.freeze({
+		AssetId = 86957775141446,
+		Texture = 125199106560041,
 		Variant = "W1N1",
-		Tris = 3028,
-		Cycle = 1.0,
+		Tris = 2512,
+		Cycle = 0.8,
 	}),
-	GateWraith = table.freeze({
-		AssetId = 126406508612218,
-		Texture = 78044592457936,
+	Orc = table.freeze({
+		AssetId = 121095255501165,
+		Texture = 117614256809254,
 		Variant = "W1N2",
-		Tris = 3500,
-		Cycle = 1.2,
+		Tris = 6814,
+		Cycle = 1.066667,
 	}),
-	StoneImp = table.freeze({
-		AssetId = 122882167082135,
-		Texture = 95127923805706,
+	Knight = table.freeze({
+		AssetId = 72073114789118,
+		Texture = 131013063148843,
 		Variant = "W1N3",
-		Tris = 3500,
-		Cycle = 1.0,
+		Tris = 3536,
+		Cycle = 1.066667,
 	}),
-	RiftHound = table.freeze({
-		AssetId = 118163151534848,
-		Texture = 94085570262687,
+	ScoutAnt = table.freeze({
+		AssetId = 112018575788762,
+		Texture = 82819495035468,
 		Variant = "W1F1",
-		Tris = 3200,
-		Cycle = 0.6,
+		Tris = 2636,
+		Cycle = 0.666667,
+		Wings = table.freeze({ AssetId = 135035461470778, Texture = 92362783317406, Transparency = 0.3 }),
 	}),
-	ShardBat = table.freeze({
-		AssetId = 103180391627707,
-		Texture = 99240906540077,
+	Goblin = table.freeze({
+		AssetId = 90952805121230,
+		Texture = 85407007549081,
 		Variant = "W1F2",
-		Tris = 3000,
-		Cycle = 0.5,
+		Tris = 3428,
+		Cycle = 0.842105,
 	}),
-	RiftOgre = table.freeze({
-		AssetId = 122796000317028,
-		Texture = 95554129789977,
+	Mage = table.freeze({
+		AssetId = 109233048748545,
+		Texture = 136791905595034,
+		Variant = "W1F3",
+		Tris = 4162,
+		Cycle = 0.8,
+	}),
+	QueenAnt = table.freeze({
+		AssetId = 107082023805659,
+		Texture = 106858553127454,
 		Variant = "W1E1",
-		Tris = 5500,
-		Cycle = 1.3,
+		Tris = 2688,
+		Cycle = 1,
 	}),
-	GateKnight = table.freeze({
-		AssetId = 90534970469910,
-		Texture = 105227353902053,
+	HighOrc = table.freeze({
+		AssetId = 109754805218814,
+		Texture = 95051255865842,
 		Variant = "W1E2",
-		Tris = 5500,
-		Cycle = 1.3,
+		Tris = 6576,
+		Cycle = 1.185185,
+	}),
+	HeavyKnight = table.freeze({
+		AssetId = 93206433698321,
+		Texture = 123036420887768,
+		Variant = "W1E3",
+		Tris = 4208,
+		Cycle = 1.28,
+	}),
+	FlowerCurse = table.freeze({
+		AssetId = 75245383883713,
+		Texture = 138924480059964,
+		Variant = "W4B1",
+		Tris = 9090,
+		Cycle = 1,
 	}),
 	-- KingAnt: body mesh + a separate translucent wings MeshPart (the wings joined into one opaque atlas rendered black in game);
 	-- tools/enemies/w1/split_kingant.py. Tris = body 3786 + wings 368.

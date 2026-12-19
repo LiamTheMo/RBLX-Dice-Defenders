@@ -216,8 +216,8 @@ Balance.Masteries = table.freeze({ Enabled = false })
 -- paid as Gems and Gold. Enabled = false changes nothing at all. ResetInventory = true (only acts while Enabled) also resets the dice
 -- to the starter set at the same moment the refund is computed, so the two can never get out of step. Flip both together at publish.
 Balance.RevampRefund = table.freeze({
-	Enabled = false,
-	ResetInventory = false,
+	Enabled = true,
+	ResetInventory = true,
 	Pool = "Standard", -- the Config/Roll pool whose odds, price and pity price the dice
 	MaxGems = 10_000_000, -- per-profile caps, 10x the first draft so one Secret (1M Gems) no longer eats the whole cap *tune*
 	MaxCoins = 100_000_000,

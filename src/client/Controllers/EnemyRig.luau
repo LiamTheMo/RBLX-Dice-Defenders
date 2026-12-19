@@ -120,12 +120,10 @@ function EnemyRig.Pending(kind: string, look: string?): boolean
 	return not (m and m:GetAttribute("Height"))
 end
 
--- True when the record's own variant model (not the role's old fallback) is the one used and EnemyView must scale it to
--- Worlds.TargetHeight. A model with its own baked walk has name == clip, so that alone no longer means "not own": only bosses
--- take the new size from it (the ordinary W1 enemies keep their native size until the owner asks for the role targets).
+-- Loaded variants use the configured role height, including models with their own baked walk.
 function EnemyRig.IsOwn(kind: string, variant: string?, look: string?): boolean
-	local name, clip, own = resolve(kind, variant, look)
-	return name ~= clip or (own and kind == "Boss")
+	local _, _, own = resolve(kind, variant, look)
+	return own
 end
 
 -- Height of the model in studs, or nil when this kind has no rig (the caller keeps its cube).

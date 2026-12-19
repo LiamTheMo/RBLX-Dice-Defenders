@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 5, "BETA, RELEASE, the stand-in TRAITS code, FROST and the Rewards NPC gift")
+	expectEq(#Codes.List, 4, "BETA, RELEASE, LEVELING and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -201,7 +201,8 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	expect(table.isfrozen(Codes.List) and table.isfrozen(Codes.ByCode), "catalog frozen")
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
-	for _, id in { "beta", "release", "traits", "frost", "community" } do
+	-- "traits" and "frost" were retired in the overhaul (their saved flags drop on load; do not re-add them).
+	for _, id in { "beta", "release", "leveling", "community" } do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
 end)

@@ -22,23 +22,23 @@ local CYAN = Color3.fromRGB(70, 220, 255)
 local EMBER = Color3.fromRGB(255, 150, 60)
 
 return table.freeze({
-	W1N1 = { -- Rift Scarab: low violet motes
+	W1N1 = { -- Rift Ant: low violet motes
 		Motes = { Color = VIOLET, Color2 = CYAN, Rate = 3, Life = 1.1, Rise = 2, Size = 0.35 },
 		Shadow = { Diameter = 3.4, Transparency = 0.7 },
 	},
-	W1N2 = { -- Gate Wraith: drifting cyan wisps; hovers, so a lighter shadow
+	W1N2 = { -- Orc: drifting cyan wisps; hovers, so a lighter shadow
 		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 5, Life = 1.6, Rise = 1.2, Size = 0.5, Spread = 0.8 },
 		Shadow = { Diameter = 3.1, Transparency = 0.85 },
 	},
-	W1N3 = { -- Stone Imp: rising embers
+	W1N3 = { -- Rift Knight: rising embers
 		Motes = { Color = EMBER, Color2 = VIOLET, Rate = 4, Life = 1.2, Rise = 3, Size = 0.3 },
 		Shadow = { Diameter = 3.4, Transparency = 0.7 },
 	},
-	W1F1 = { -- Rift Hound: cyan motes shed along the run
+	W1F1 = { -- Scout Ant: cyan motes shed along the run
 		Motes = { Color = CYAN, Rate = 4, Life = 0.8, Rise = 0.5, Size = 0.3, Spread = 1 },
 		Shadow = { Diameter = 3.7, Transparency = 0.7 },
 	},
-	W1F2 = { -- Shard Bat: small shard sparks
+	W1F2 = { -- Goblin: small shard sparks
 		Motes = {
 			Color = Color3.fromRGB(200, 170, 255),
 			Color2 = CYAN,
@@ -50,13 +50,25 @@ return table.freeze({
 		},
 		Shadow = { Diameter = 3.1, Transparency = 0.85 },
 	},
-	W1E1 = { -- Rift Ogre: heavy embers
+	W1E1 = { -- Queen Ant: heavy embers
 		Motes = { Color = EMBER, Color2 = VIOLET, Rate = 5, Life = 1.3, Rise = 2.5, Size = 0.45 },
 		Shadow = { Diameter = 5.0, Transparency = 0.65 },
 	},
-	W1E2 = { -- Gate Knight: cyan motes from the cracks
+	W1E2 = { -- High Orc: cyan motes from the cracks
 		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 5, Life = 1.2, Rise = 1.8, Size = 0.4 },
 		Shadow = { Diameter = 4.3, Transparency = 0.65 },
+	},
+	W1F3 = {
+		Motes = { Color = VIOLET, Color2 = CYAN, Rate = 4, Life = 1, Rise = 2, Size = 0.3 },
+		Shadow = { Diameter = 3.1, Transparency = 0.75 },
+	},
+	W1E3 = {
+		Motes = { Color = EMBER, Rate = 4, Life = 1.2, Rise = 2, Size = 0.4 },
+		Shadow = { Diameter = 4.3, Transparency = 0.65 },
+	},
+	W4B1 = {
+		Motes = { Color = Color3.fromRGB(135, 210, 95), Color2 = VIOLET, Rate = 8, Life = 1.4, Rise = 2, Size = 0.5 },
+		Shadow = { Diameter = 6.2, Transparency = 0.6 },
 	},
 	W1B1 = { -- King Ant: acid-green and lilac hive motes (Boss/KingAntFx adds the idle aura, ring and eye glow on top)
 		Motes = {

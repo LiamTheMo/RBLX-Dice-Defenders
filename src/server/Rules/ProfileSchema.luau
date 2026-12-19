@@ -164,6 +164,7 @@ function ProfileSchema.Default()
 			Breakdown = {},
 			Crystals = 0,
 			CrystalsClaimed = true,
+			Overhaul = true, -- decided for the overhaul roster: Refund.OnJoin redoes any record without this
 		},
 		Deck = {},
 		Teams = {},
@@ -516,6 +517,7 @@ local function cleanRefund(stored: any)
 		Breakdown = breakdown,
 		Crystals = if stored.Crystals ~= nil then count(stored.Crystals) else nil, -- nil = the crystal refund is not decided yet
 		CrystalsClaimed = if stored.Crystals ~= nil then stored.CrystalsClaimed ~= false else nil,
+		Overhaul = if stored.Overhaul == true then true else nil,
 	}
 end
 

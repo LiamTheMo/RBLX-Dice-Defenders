@@ -10,8 +10,7 @@ V2 = ROOT / "Assets" / "Models" / "Enemies" / "_v2"
 OUT = ROOT / "src" / "client" / "Controllers" / "BossWalkData"
 SPEED = {"N": 6, "F": 9, "E": 16 / 3, "B": 3}  # Config/Enemies.luau, per role letter of the variant id
 SOLO = 1.4994  # BossWalk.Factor.Solo
-DIRS = {"W1N1": "W1N1_RiftCrawler", "W1N2": "W1N2_GateWraith", "W1N3": "W1N3_StoneImp", "W1F1": "W1F1_RiftHound",
-        "W1F2": "W1F2_ShardBat", "W1E1": "W1E1_RiftOgre", "W1E2": "W1E2_GateKnight", "W1B1": "W1B1_KingAnt", "W1B2": "W1B2_MageOrc", "W1B3": "W1B3_CrimsonKnight"}
+DIRS = {'W1N1': 'W1N1_Ant', 'W1N2': 'W1N2_Orc', 'W1N3': 'W1N3_Knight', 'W1F1': 'W1F1_ScoutAnt', 'W1F2': 'W1F2_Goblin', 'W1F3': 'W1F3_Mage', 'W1E1': 'W1E1_QueenAnt', 'W1E2': 'W1E2_HighOrc', 'W1E3': 'W1E3_HeavyKnight', 'W4B1': 'W4B1_FlowerCurse', 'W1B1': 'W1B1_KingAnt', 'W1B2': 'W1B2_MageOrc', 'W1B3': 'W1B3_CrimsonKnight'}
 
 
 def num(v: float) -> str:

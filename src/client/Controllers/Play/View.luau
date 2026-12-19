@@ -909,7 +909,7 @@ function View:_buildWorlds()
 			Z = cz,
 		})
 		local prog = if w.Locked
-			then (if w.Event then "EVENT" elseif tight then "" else `CLEAR {w.After} STAGES`) -- phones: the padlock says it (the line was 6 px)
+			then (if w.Soon then "COMING SOON" elseif w.Event then "EVENT" elseif tight then "" else `CLEAR {w.After} STAGES`) -- phones: the padlock says it (the line was 6 px)
 			else `{w.Stages or 0}/{PlayLogic.STAGE_COUNT} STAGES`
 		label(c, {
 			Name = "Progress",

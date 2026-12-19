@@ -195,7 +195,7 @@ test("OnJoin: a new profile and an already-refunded profile get nothing", functi
 	local fresh = ProfileSchema.Default()
 	expect(not Refund.OnJoin(fresh, ProfileSchema.VERSION, ON) and fresh.Gems == 500 and fresh.Gold == 0, "new profile")
 	local done = profileWith({ [idOf("Legendary")] = { Level = 5, Copies = 9 } })
-	done.Refund = { Claimed = true, Gems = 1, Coins = 1, Version = 19, Breakdown = {}, Crystals = 0, CrystalsClaimed = true }
+	done.Refund = { Claimed = true, Gems = 1, Coins = 1, Version = 19, Breakdown = {}, Crystals = 0, CrystalsClaimed = true, Overhaul = true }
 	expect(
 		not Refund.OnJoin(done, ProfileSchema.VERSION, ON)
 			and done.Gems == 500
@@ -204,12 +204,27 @@ test("OnJoin: a new profile and an already-refunded profile get nothing", functi
 	)
 end)
 
-test("OnJoin: flag off (the shipped default) changes nothing and records nothing", function()
-	expectEq(Balance.RevampRefund.Enabled, false, "default OFF")
-	expectEq(Balance.RevampRefund.ResetInventory, false, "default OFF")
+test("OnJoin: a record from before the overhaul is redone, its unclaimed amounts kept", function()
+	local p = profileWith({ [idOf("Legendary")] = { Level = 1, Copies = 4 } })
+	p.Refund = { Claimed = false, Gems = 7, Coins = 3, Version = 22, Breakdown = {}, Crystals = 2, CrystalsClaimed = false }
+	expect(Refund.OnJoin(p, ProfileSchema.VERSION, ON), "redone")
+	expectEq(p.Refund.Gems, 50_000 + 7, "old pending gems plus the current dice")
+	expectEq(p.Refund.Coins, 3, "old pending gold")
+	expectEq(p.Refund.Crystals, 2, "old pending crystals")
+	expect(p.Refund.Claimed == false and p.Refund.Overhaul == true, "pending, stamped")
+	expectEq(p.Dice[idOf("Legendary")], nil, "dice reset")
+	expect(not Refund.OnJoin(p, ProfileSchema.VERSION, ON), "once")
+	local claimed = profileWith({ [idOf("Epic")] = { Level = 1, Copies = 1 } })
+	claimed.Refund = { Claimed = true, Gems = 9, Coins = 9, Version = 22, Breakdown = {}, Crystals = 0, CrystalsClaimed = true }
+	expect(Refund.OnJoin(claimed, ProfileSchema.VERSION, ON) and claimed.Refund.Gems == 2_000, "a claimed one pays the new dice only")
+end)
+
+test("OnJoin: flag off changes nothing and records nothing", function()
+	local OFF = table.clone(ON)
+	OFF.Enabled, OFF.ResetInventory = false, false
 	local p = profileWith({ [idOf("Legendary")] = { Level = 5, Copies = 9 } })
 	local before = ProfileSchema.DeepCopy(p)
-	expect(not Refund.OnJoin(p, ProfileSchema.VERSION), "no change")
+	expect(not Refund.OnJoin(p, ProfileSchema.VERSION, OFF), "no change")
 	expectEq(p.Refund, nil, "still undecided: enabling later still refunds")
 	expectEq(p.Gems, before.Gems, "gems")
 	expectEq(p.Dice[idOf("Legendary")].Level, 5, "dice")

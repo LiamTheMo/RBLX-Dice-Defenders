@@ -107,3 +107,23 @@ Stage and live Solo match, World 1 stage 1: textures show, models upright and fa
 
 Cause: the **textures**, not lighting or code. Colour-map mean luma (0-255): King Ant 26.6, Mage Orc 55.8, Crimson Knight 49.1 (King Ant p99 only 76), against a neutral lit scene (see Brightness above: MeshPart.Color ignored, lighting neutral; no boss tint/material code found). The owner PNGs are simply very dark and bosses fill 52 studs of screen, so it shows.
 Fix: `<Name>_ColorBright.png` (originals kept), linear-light gain fading out for bright pixels (eyes/cracks kept), hue-preserving clamp, to mean luma 72 / 90 / 90 (gains 6.1 / 2.9 / 4.9; tool: scratch script). Uploaded directly to group 33284082 (Approved): King Ant 72741194641709 (was 91064606827465), Mage Orc 105803514657745 (was 128130703184593), Crimson Knight 97362348506657 (was 74853703776076). Not verified in Studio.
+
+## New hand-modelled roster (2026-12-18)
+
+World 1 now has twelve looks (three per role); World 4 uses Flower Curse for W4B1, preserving its existing gameplay kit. The three existing World 1 bosses are unchanged. Source blends and textures are preserved; `tools/enemies/w1/prepare_new_models.py` exports working FBX and baked walk JSON to each source directory's `optimized/` folder. The source geometry is preserved rather than decimated, pending visual/performance tuning.
+
+| Look | Model asset | Colour image | Tris |
+|---|---:|---:|---:|
+| W1N1 Ant | 86957775141446 | 125199106560041 | 2512 |
+| W1N2 Orc | 121095255501165 | 117614256809254 | 6814 |
+| W1N3 Knight | 72073114789118 | 131013063148843 | 3536 |
+| W1F1 Scout Ant | 112018575788762 | 82819495035468 | 2636 |
+| W1F2 Goblin | 90952805121230 | 85407007549081 | 3428 |
+| W1F3 Mage | 109233048748545 | 136791905595034 | 4162 |
+| W1E1 Queen Ant | 107082023805659 | 106858553127454 | 2688 |
+| W1E2 High Orc | 109754805218814 | 95051255865842 | 6576 |
+| W1E3 Heavy Knight | 93206433698321 | 123036420887768 | 4208 |
+| W4B1 Flower Curse | 75245383883713 | 138924480059964 | 9090 |
+
+Scout Ant wings: model 135035461470778 and texture 92362783317406. Flower Curse portrait: 128376729813460. All 23 uploads approved by Roblox for group 33284082. Studio InsertService loaded the eleven skinned model assets into temporary unparented containers; each had exactly one MeshPart and valid bones. Live match visuals, texture brightness, wing alignment/alpha, and crowd performance still need playtesting. Several models exceed the old project-specific performance targets (but not the platform mesh limit).
+

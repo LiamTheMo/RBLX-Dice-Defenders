@@ -20,7 +20,7 @@ test("each World 1 look has an uploaded model, walk data and extras", function()
 			expect(EnemyFxData[look.Id] ~= nil, "extras row " .. look.Id)
 		end
 	end
-	expectEq(seen, 10, "ten uploaded World 1 models")
+	expectEq(seen, 12, "twelve uploaded World 1 models")
 end)
 
 test("King Ant wings are a separate translucent part", function()
@@ -44,25 +44,34 @@ test("extras rows only name real looks", function()
 	end
 end)
 
-test("role target heights are ordered fast < normal < elite < boss; own-model variants stay inside the role band", function()
-	local T = Worlds.TargetHeight
-	expect(T.Runner < T.Grunt and T.Grunt < T.Brute and T.Brute < T.Boss, "target order")
-	for w = 1, Worlds.Count do
-		for _, v in Worlds.Info[w].Variants do
-			expect(math.abs(Worlds.ScaleFor(v, 5) * 5 - T[v.Role] * v.Scale) < 1e-6, "ScaleFor " .. v.Id)
-			if EnemyAssets.Models[v.Model] then -- a model with its own size: the fine-tune may not blur the hierarchy (+-10%)
-				expect(v.Scale >= 0.9 and v.Scale <= 1.1, "fine-tune range " .. v.Id)
+test(
+	"role target heights are ordered fast < normal < elite < boss; own-model variants stay inside the role band",
+	function()
+		local T = Worlds.TargetHeight
+		expect(T.Runner < T.Grunt and T.Grunt < T.Brute and T.Brute < T.Boss, "target order")
+		for w = 1, Worlds.Count do
+			for _, v in Worlds.Info[w].Variants do
+				expect(math.abs(Worlds.ScaleFor(v, 5) * 5 - T[v.Role] * v.Scale) < 1e-6, "ScaleFor " .. v.Id)
+				if EnemyAssets.Models[v.Model] then -- a model with its own size: the fine-tune may not blur the hierarchy (+-10%)
+					expect(v.Scale >= 0.9 and v.Scale <= 1.1, "fine-tune range " .. v.Id)
+				end
 			end
 		end
+		expect(
+			T.Runner * 1.1 < T.Grunt * 0.9 and T.Grunt * 1.1 < T.Brute * 0.9 and T.Brute * 1.1 < T.Boss * 0.9,
+			"bands do not overlap"
+		)
 	end
-	expect(T.Runner * 1.1 < T.Grunt * 0.9 and T.Grunt * 1.1 < T.Brute * 0.9 and T.Brute * 1.1 < T.Boss * 0.9, "bands do not overlap")
-end)
+)
 
 test("the three World 1 bosses scale to the boss target from their native height", function()
 	for _, id in { "W1B1", "W1B2", "W1B3" } do
 		local look = Worlds.Looks[id]
 		expect(look ~= nil and look.Role == "Boss", "boss look " .. id)
-		expect(math.abs(Worlds.ScaleFor(look, 9.04) * 9.04 - Worlds.TargetHeight.Boss * look.Scale) < 1e-6, "scaled height " .. id)
+		expect(
+			math.abs(Worlds.ScaleFor(look, 9.04) * 9.04 - Worlds.TargetHeight.Boss * look.Scale) < 1e-6,
+			"scaled height " .. id
+		)
 	end
 end)
 
@@ -75,10 +84,26 @@ test("every boss look resolves to its own model, never another boss's", function
 				owner[v.Model] = v.Id
 				if w == 1 then
 					local entry = EnemyAssets.Models[v.Model]
-					expect(entry ~= nil and entry.Variant == v.Id, "W1 boss " .. v.Id .. " has its own EnemyAssets entry")
-					expect(v.Model ~= v.Ability and EnemyAssets.Models[v.Ability] == nil, "legacy variant is not an uploaded model: " .. v.Id)
+					expect(
+						entry ~= nil and entry.Variant == v.Id,
+						"W1 boss " .. v.Id .. " has its own EnemyAssets entry"
+					)
+					expect(
+						v.Model ~= v.Ability and EnemyAssets.Models[v.Ability] == nil,
+						"legacy variant is not an uploaded model: " .. v.Id
+					)
 				end
 			end
 		end
 	end
+end)
+
+test("Scout Ant wings and Flower Curse own assets", function()
+	local scout = EnemyAssets.Models.ScoutAnt
+	expect(scout.Wings ~= nil and scout.Wings.AssetId > 0 and scout.Wings.Texture ~= scout.Texture, "Scout Ant wings")
+	local flower = Worlds.Looks.W4B1
+	expectEq(flower.Model, "FlowerCurse", "world 4 boss")
+	expectEq(EnemyAssets.Models.FlowerCurse.Variant, flower.Id, "registry")
+	expect(BossWalk.Has(flower.Model), "walk")
+	expect(EnemyFxData.W4B1 ~= nil, "extras")
 end)

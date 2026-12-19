@@ -153,6 +153,7 @@ return {
 		CursedKing = "rbxthumb://type=Asset&id=135490538869758&w=256&h=256",
 		CourtJester = "rbxthumb://type=Asset&id=140208999198089&w=256&h=256",
 		CrimsonKnight = "rbxthumb://type=Asset&id=71800775554211&w=256&h=256",
+		FlowerCurse = "rbxthumb://type=Asset&id=128376729813460&w=256&h=256",
 		KingAnt = "rbxthumb://type=Asset&id=76731164124186&w=256&h=256",
 		MageOrc = "rbxthumb://type=Asset&id=95538982543516&w=256&h=256",
 	},
