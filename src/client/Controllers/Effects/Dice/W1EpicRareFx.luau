@@ -168,7 +168,7 @@ function G.flight(c: L): L
 				squash = c.tailSq or -0.7,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.3 },
+				att_offset = { 0, 0, c.tailOffset or 3.3 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },

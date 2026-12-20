@@ -64,6 +64,7 @@ local EXPECT = {
 			"crimsonvow_strike",
 			"crimsonvow_sigil",
 			"crimsonvow_after",
+			"second",
 		},
 		hang = { "challenge_hold" },
 		idle = 36,

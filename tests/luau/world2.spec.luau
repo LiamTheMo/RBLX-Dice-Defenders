@@ -96,7 +96,13 @@ test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 
 			expect(travelled > 0, key .. " moves")
 		end
 	end
-	expect(Layout.PositionAt(0, 1, "Solo").Z == Layout.ORIGIN.Z + 9.4, "solo start z")
+	local solo = Layout.Path(1, "Solo")
+	local corners = { { -20.3, -15.5 }, { -20.3, -13.1 }, { 20.9, -13.1 }, { 20.9, 13.1 }, { -20.3, 13.1 }, { -20.3, 7 } }
+	expect(#solo == #corners, "solo gate and turn count")
+	for i, point in corners do
+		local target = Layout.ORIGIN + Vector3.new(point[1], Layout.Y, point[2])
+		expect((solo[i] - target).Magnitude < 0.001, "solo gate or turn " .. i)
+	end
 	expect(Layout.PositionAt(Layout.PathLength, 1, "Coop").X == Layout.COOP_ORIGIN.X + 19.37, "coop branch end")
 	expect(Layout.PositionAt(0, 1, "Duel").Z == Layout.DUEL_ORIGIN.Z - 22.1, "duel seat 1 portal")
 	expect(Layout.PositionAt(0, 2, "Duel").Z == Layout.DUEL_ORIGIN.Z + 21.5, "duel seat 2 portal")

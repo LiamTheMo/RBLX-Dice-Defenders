@@ -259,16 +259,16 @@ test("repeatTiles: Drops add cycling shard and boss-die tiles with a tip, and th
 			{ Item = "TabletCommon", From = 1, StartPct = 4, PerWavePct = 0.2, MaxPct = 30 },
 			{ Item = "TabletRare", From = 5, StartPct = 1, PerWavePct = 0.1, MaxPct = 12 },
 		},
-		BossDice = { From = 51, StartPct = 0.1, PerWavePct = 0.01, MaxPct = 1, Dice = { "M04" } },
+		BossDice = { From = 1, StartPct = 0.01, PerWavePct = 0.01, MaxPct = 1, Dice = { "M04" } },
 	}
 	local tiles = PlayLogic.repeatTiles(cat)
 	expectEq(#tiles, 5, "gold, gems, xp, shards, boss dice")
 	expectEq(#tiles[4].Cycle, 2, "one entry per shard")
 	expectEq(tiles[4].Cycle[1].Text, "4%", "shard tile shows the chance only")
 	expectEq(tiles[5].Cycle[1].Kind, "Die", "boss die")
-	expectEq(tiles[5].Cycle[1].Text, "0.1%", "boss die chance")
+	expectEq(tiles[5].Cycle[1].Text, "0.01%", "boss die chance")
 	local brow = tiles[5].Tip.Rows
-	expectEq(brow[1].Text, "Boss: 0.1% any wave, +0.01%/wave after wave 51 (1% CAP)", "boss row: any wave, then rising")
+	expectEq(brow[1].Text, "Boss: 0.01% at wave 1, +0.01%/wave (1% CAP)", "boss row: any wave, then rising")
 	expect(string.find(brow[#brow].Text, "Co-op", 1, true) ~= nil, "co-op per-player note")
 	expect(string.find(brow[1].Text, "past wave", 1, true) == nil, "no stale gate text")
 	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per shard")
@@ -319,5 +319,6 @@ test("world access uses server feature availability, not a saved unlock flag", f
 	expectEq(old[2].Locked, true, "legacy profile flag cannot unlock Moonlit Mountain")
 	local admin = PlayLogic.worlds({ FeatureAccess = { World2 = true }, StagesCleared = { W1S6 = true } })
 	expectEq(admin[2].Locked, false, "Moonlit Mountain opens with every Rift Dungeon stage cleared and the server's go-ahead")
-	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = true } })[2].Locked, true, "stages still gate it")
+	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = true } })[2].Locked, false, "server-approved admin access does not need a fabricated clear")
+	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = false }, StagesCleared = { W1S6 = true } })[2].Locked, true, "server denial still gates access")
 end)

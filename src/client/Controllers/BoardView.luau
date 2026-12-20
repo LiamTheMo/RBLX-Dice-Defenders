@@ -124,6 +124,23 @@ local function buildWorld()
 		map:PivotTo(map:GetPivot() + Vector3.new(Layout.MapShift(arenaKey, worldId), 0, 0))
 	end
 	map.Parent = arena
+	-- All World 2 modes share the same distant scenery, authored around the co-op origin.
+	-- Keep the original scenery as a fallback if the shared model has not been installed yet.
+	if worldId == 2 then
+		local worldMaps = maps and maps:FindFirstChild("World2")
+		local backdrop = worldMaps and worldMaps:FindFirstChild("SharedMoonlitBackdrop")
+		if backdrop and backdrop:IsA("Model") then
+			for _, name in { "Backdrop", "Airship" } do
+				local old = map:FindFirstChild(name)
+				if old then
+					old:Destroy()
+				end
+			end
+			local scenery = backdrop:Clone()
+			scenery:PivotTo(scenery:GetPivot() + Vector3.new(Layout.MapShift("Coop", 2), 0, 0))
+			scenery.Parent = arena
+		end
+	end
 	-- The arena's own sea (a clone of the lobby's, so the match never shows the lobby water): scroll its textures
 	-- exactly like Lobby_v3.Effects.Water does. Tweens die with the cloned textures when the arena is destroyed.
 	local sea = map:FindFirstChild("Water")
@@ -151,11 +168,13 @@ local function buildWorld()
 			end)
 		)
 	end
-	for lane = 1, if arenaKey == "Solo" then 1 else 2 do
-		local points = Layout.Path(lane, arenaKey)
-		addPortal(points[1], START_ROLE)
-		if lane == 1 or arenaKey == "Duel" then
-			addPortal(points[#points], END_ROLE)
+	if worldId ~= 2 or map:FindFirstChild("MoonlitTerrace") == nil then
+		for lane = 1, if arenaKey == "Solo" then 1 else 2 do
+			local points = Layout.Path(lane, arenaKey)
+			addPortal(points[1], START_ROLE)
+			if lane == 1 or arenaKey == "Duel" then
+				addPortal(points[#points], END_ROLE)
+			end
 		end
 	end
 
@@ -383,6 +402,22 @@ local function setLook(map: Instance?)
 				lookSaved[name] = current
 			end
 			target[name] = value
+		end
+	end
+	-- Tone down the outdoor fill in the Rift Dungeon so the room reads as an interior.
+	if map:GetAttribute("RiftDungeon") == true then
+		local interior = {
+			Ambient = Color3.fromRGB(135, 130, 140),
+			OutdoorAmbient = Color3.fromRGB(120, 115, 125),
+			Brightness = 1.3,
+			EnvironmentDiffuseScale = 0.25,
+			ColorShift_Top = Color3.fromRGB(225, 220, 225),
+		}
+		for prop, value in interior do
+			if lookSaved[prop] == nil then
+				lookSaved[prop] = Lighting[prop]
+			end
+			Lighting[prop] = value
 		end
 	end
 	for _, class in LOOK_CLASSES do

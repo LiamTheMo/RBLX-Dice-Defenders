@@ -6,6 +6,7 @@
 -- Rare cap: 4 layers per beat (same-role emitters are one layer), 6 emitters per effect, live <= 60.
 -- Palette: pale ice, #7FEFFF light, #00D9FF cyan, deep blue under-glow; white only on flashes.
 local R05 = {}
+local G = require(script.Parent.Parent.W1EpicRareFx)
 
 -- UNDER (deep blue) is not on the sheet: it now equals CYAN so ramps stay #7FEFFF/#00D9FF/#E6FDFF-family.
 local WHITE, PALE, LIGHT, CYAN, UNDER = "#E6FDFF", "#BFF6FF", "#7FEFFF", "#00D9FF", "#00D9FF"
@@ -155,6 +156,8 @@ end
 R05.schema = 2
 R05.id = "R05"
 R05.name = "Haze"
+R05.muzzleOffset = { 0, 2.05, 0 }
+R05.moveBeats = { brittle = { 3 }, rime = { 4 }, patch = { 5 }, fog = { 6, 7 } }
 R05.palette = { hot = PALE, mid = CYAN, cool = UNDER }
 
 -- Slow mark lifetime: the server's SlowUntil remainder in seconds when the caller knows it, else the sheet's 2.5 s.
@@ -174,43 +177,18 @@ R05.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2000, 2.2, HALO, "linearOut", "snap", {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 2.2,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
-				neon = true,
+			em("idle_orbit", "RING", "RingDash", "low", 0, 2000, 4.45, HALO, "snap", "linearOut", {
+				rate = 0.5, lifetime = 2, att_offset = { 0, -1.9, 0 }, orient = "VelocityPerpendicular", emit_dir = "Top",
+				speed = 0.01, rot_speed = { 15, 15 }, alpha_keys = { { 0, 1 }, { 0.2, 0.65 }, { 0.8, 0.65 }, { 1, 1 } }, light_emission = 0.3,
+				hold = true,
 			}),
-			em("idle_motes", "SPARKS", "Sparkle4", "low", 0, 2000, 0.9, GLINT, "linearOut", "linearOut", {
-				rate = 1.5,
-				lifetime = 2,
-				speed_range = { 0.3, 0.9 },
-				spread = 180,
-				att_offset = { 0, 1, 0 },
-				rot = { 0, 70 },
-				rot_speed = { -40, 40 },
-				neon = true,
+			em("idle_glow", "SMOKE-DUST", "W2ColdMist", "low", 0, 2000, 1.6, HALO, "easeOut", "linearOut", {
+				rate = 1.5, lifetime = 1.6, speed = 0.4, spread = 45, emit_dir = "Top", att_offset = { 0, 2, 0 },
+				alpha_keys = { { 0, 1 }, { 0.35, 0.48 }, { 0.75, 0.6 }, { 1, 1 } }, neon = false, hold = true,
 			}),
-			-- the orbit, one turn per 4 s, flat around the die (study idle_motes orbit radius 2.8)
-			em("idle_orbit", "RING", "RingDash", "full", 0, 2000, 5.6, { PALE, LIGHT, CYAN }, "snap", "linearOut", {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 5.6,
-				flat = true,
-				att_offset = { 0, 0.5, 0 },
-				rot = { 0, 70 },
-				rot_speed = { 85, 95 },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = true,
-			}),
-			spike("idle_crystal", "CORE", "full", 0, 2000, 1.8, { -4, 4 }, {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.8,
-				att_offset = { 0, 1.8, 0 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.55 }, { 1, 1 } },
+			em("idle_motes", "SPARKS", "W2Snowflake", "full", 0, 2000, 0.45, GLINT, "snap", "linearOut", {
+				rate = 0.9, lifetime = 1.2, speed = 0.8, spread = 55, emit_dir = "Top", att_offset = { 0, 2, 0 },
+				rot_speed = { -40, 40 }, light_emission = 0.3, hold = true,
 			}),
 		},
 	},
@@ -222,7 +200,7 @@ R05.beats = {
 				count = 1,
 				lifetime = 0.12,
 				size_start = 2.8,
-				att_offset = { 0, 1, 0 },
+				att_offset = { 0, 2.05, 0 },
 				alpha_keys = { { 0, 0.45 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 			}),
@@ -233,123 +211,36 @@ R05.beats = {
 				shape = "Disc",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
+				att_offset = { 0, 2.05, 0 },
 				rot = { 0, 70 },
 				neon = true,
 			}),
 			spike("fire_crystal", "CORE", "full", 20, 180, 2.2, { -5, 5 }, {
 				count = 1,
 				lifetime = 0.17,
-				att_offset = { 0, 1.2, 0 },
+				att_offset = { 0, 2.05, 0 },
 				size_keys = { { 0, 0.4 }, { 0.5, 2.2 }, { 1, 1.4 } },
 				alpha_keys = { { 0, 0.25 }, { 0.6, 0.4 }, { 1, 1 } },
 			}),
 		},
 	},
 	flight = {
-		-- Round 3: Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales every layer: CORE anchors stay <= 1.44 (round glow + camera-facing kite); halo and trails ride role SPARKS. 2 layers.
-		dur_ms = 300,
+		dur_ms = 400,
 		layers = {
-			em("fl_core", "CORE", "HardGlow", "low", 0, 300, 0.4, { LIGHT, LIGHT, CYAN }, "snap", "linearOut", {
-				count = 1,
-				rate = 20,
-				lifetime = 0.3,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.5 }, { 0.7, 0.6 }, { 1, 1 } }, -- r12: faint dot, the shard is the head
-				neon = false,
+			em("fl_core", "CORE", "CrystalShard", "low", 0, 400, 1.3, BODY, "snap", "linearOut", {
+				count = 1, lifetime = 0.4, speed = 0.05, orient = "VelocityParallel", emit_dir = "Front",
+				locked_to_part = true, aim = true, light_emission = 0.3,
+				alpha_keys = { { 0, 0.05 }, { 0.8, 0.12 }, { 1, 1 } },
 			}),
-			-- the skewed crystal facet: a kite on the ball (draft flight: parallelogram, long axis along travel)
-			-- gpt3: IceShard2 sprite (luma) replaces the kite: nose leads along travel, notched tail trails
-			em(
-				"fl_crystal",
-				"SPARKS",
-				"R01_IceShard2",
-				"full",
-				0,
-				300,
-				1.4, -- fix13d: readable facets (13c had 1.0)
-				{ LIGHT, CYAN, CYAN },
-				"easeOut",
-				"linearOut",
-				{
-					count = 1,
-					rate = 10,
-					lifetime = 0.6,
-					locked_to_part = true,
-					orient = "VelocityParallel",
-					aim = true,
-					emit_dir = "Front",
-					speed = 1.5,
-					spread = 0,
-					squash = 0,
-					rot = { 0, 0 },
-					rot_speed = { 0, 0 },
-					alpha_keys = { { 0, 0 }, { 0.9, 0 }, { 1, 1 } }, -- fix13b: crystal held opaque to the hit
-					neon = true,
-				}
-			),
-			em("fl_core_halo", "SPARKS", "SoftGlow", "full", 0, 300, 1.4, HALO, "snap", "linearOut", {
-				rate = 20,
-				lifetime = 0.3,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.93 }, { 0.5, 0.95 }, { 1, 1 } }, -- fix13c: fainter halo (it added the cream)
-				neon = true,
+			{
+				id = "fl_trail", role = "TRAIL", kind = "trail", tier = "low", start_ms = 0, dur_ms = 400,
+				lifetime = 0.15, curves = { size = "linearOut", alpha = "linearOut" }, colors = { LIGHT, CYAN },
+				size_studs = { 0.42, 1, 1 }, count = 0,
+			},
+			em("fl_motes", "SMOKE-DUST", "W2ColdMist", "full", 0, 400, 0.75, HALO, "easeOut", "linearOut", {
+				count = 1, rate = 8, lifetime = 0.25, speed = 0.7, emit_dir = "Back", spread = 20,
+				alpha_keys = { { 0, 0.45 }, { 0.6, 0.65 }, { 1, 1 } }, neon = false,
 			}),
-			-- cyan tail, two strands (bright + faint): aimed streaks trailing the shot
-			em("fl_trail", "SPARKS", "Streak", "low", 0, 300, 2.5, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
-				count = 1,
-				rate = 20,
-				lifetime = 0.7,
-				locked_to_part = true,
-				emit_dir = "Front",
-				speed_range = { 0.2, 0.5 },
-				spread = 4,
-				squash = -0.75,
-				orient = "VelocityParallel",
-				aim = true,
-				att_offset = { 0, 0, 3.53 }, -- gpt3: behind the 2.8-stud shard; fix8: further back, no tip ahead of the head
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.85 }, { 1, 1 } }, -- r12: thinner so the crystal face shows
-				neon = true,
-			}),
-			em("fl_trail2", "SPARKS", "Streak", "full", 0, 300, 1.8, { LIGHT, CYAN, UNDER }, "snap", "linearOut", {
-				count = 1,
-				rate = 12,
-				lifetime = 0.5,
-				locked_to_part = true,
-				emit_dir = "Front",
-				speed_range = { 0.2, 0.5 },
-				spread = 12,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				aim = true,
-				att_offset = { 0, 0.12, 2.61 }, -- gpt3: behind the shard; fix8: fully behind the head (no forward spikes)
-				alpha_keys = { { 0, 0.8 }, { 0.5, 0.9 }, { 1, 1 } },
-				neon = true,
-			}),
-			em(
-				"fl_sparks",
-				"SPARKS",
-				"Sparkle4",
-				"full",
-				0,
-				300,
-				0.5,
-				{ LIGHT, CYAN, CYAN },
-				"linearOut",
-				"linearOut",
-				{
-					rate = 3,
-					lifetime = 0.5,
-					locked_to_part = true,
-					emit_dir = "Back",
-					speed_range = { 1, 3 },
-					spread = 40,
-					rot = { 0, 70 },
-					alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-					neon = true,
-				}
-			),
 		},
 	},
 	hit = {
@@ -472,6 +363,59 @@ R05.beats = {
 					att_offset = { 0, 0.9, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
+				}),
+			},
+		},
+		{
+			name = "brittle", dur_ms = 4000,
+			layers = {
+				em("brittle_crack", "CORE", "W2CrackVein", "low", 0, 4000, 3.5, BODY, "easeOut", "linearOut", {
+					count = 1, rate = 0.5, lifetime = 2, size_start = 3, speed = 0.01, anchor = "enemy", att_offset = { 0, 4.6, -0.6 },
+					alpha_keys = { { 0, 0.35 }, { 0.12, 0.1 }, { 0.8, 0.2 }, { 1, 1 } }, light_emission = 0.7,
+				}),
+			},
+		},
+		{
+			name = "rime", dur_ms = 1000,
+			layers = {
+				G.plate("rime_crown", "PipSnowflake", "low", 0, 850, 3.7, BODY, 25, { anchor = "ground", light_emission = 0.3 }),
+				G.burst("rime_ice", "CrystalShard", "low", 0, 0.8, 6, 4, 0.55, BODY, { emit_dir = "Top", spread = 75, neon = false }),
+			},
+		},
+		{
+			name = "patch", dur_ms = 1000, loop = true,
+			layers = {
+				em("patch_ring", "RING", "W2FrostRing", "low", 0, 1000, 12, HALO, "snap", "linearOut", {
+					rate = 1, lifetime = 1, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
+					alpha_keys = { { 0, 0.65 }, { 0.5, 0.48 }, { 1, 0.7 } }, light_emission = 0.3, hold = true,
+				}),
+				em("patch_mist", "SMOKE-DUST", "W2ColdMist", "low", 0, 1000, 4, BODY, "easeOut", "linearOut", {
+					rate = 4, lifetime = 1.2, emit_dir = "Top", speed = 2, spread = 120,
+					alpha_keys = { { 0, 0.7 }, { 0.5, 0.45 }, { 1, 1 } }, neon = false, hold = true,
+				}),
+				em("patch_fog", "GLOW", "W2ColdMistSheet", "full", 0, 1000, 11, HALO, "snap", "linearOut", {
+					rate = 0.5, lifetime = 2, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
+					alpha_keys = { { 0, 1 }, { 0.2, 0.83 }, { 0.8, 0.83 }, { 1, 1 } }, neon = false, hold = true,
+				}),
+			},
+		},
+		{
+			name = "fog", dur_ms = 800,
+			layers = {
+				G.plate("fog_cast", "W2FrostRing", "low", 0, 800, 8, BODY, 80, { att_offset = { 0, -1.9, 0 }, light_emission = 0.35 }),
+				G.burst("fog_wisps", "W2ColdMist", "full", 0, 0.7, 5, 5, 2.2, HALO, { emit_dir = "Top", spread = 150, neon = false }),
+			},
+		},
+		{
+			name = "fog_victim", dur_ms = 1000, loop = true,
+			layers = {
+				em("fog_mark", "RING", "W2Snowflake", "low", 0, 1000, 2.8, BODY, "snap", "linearOut", {
+					rate = 1, lifetime = 1, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", anchor = "ground",
+					alpha_keys = { { 0, 0.5 }, { 0.5, 0.3 }, { 1, 0.6 } }, hold = true,
+				}),
+				em("fog_mist", "SMOKE-DUST", "W2ColdMist", "full", 0, 1000, 1.8, HALO, "easeOut", "linearOut", {
+					rate = 2, lifetime = 1.2, speed = 0.4, emit_dir = "Top", anchor = "enemy",
+					alpha_keys = { { 0, 1 }, { 0.3, 0.4 }, { 0.8, 0.6 }, { 1, 1 } }, neon = false, hold = true,
 				}),
 			},
 		},
@@ -623,7 +567,7 @@ R05.beats = {
 		stop = {
 			dur_ms = 250,
 			layers = {
-				em("snow_end", "CORE", "SoftGlow", "full", 0, 240, 2.8, HALO, "linearOut", "linearOut", {
+				em("snow_end", "CORE", "SoftGlow", "low", 0, 240, 2.8, HALO, "linearOut", "linearOut", {
 					count = 1,
 					lifetime = 0.3,
 					size_start = 2.0,

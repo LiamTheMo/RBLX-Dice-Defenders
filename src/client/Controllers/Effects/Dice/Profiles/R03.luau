@@ -19,18 +19,20 @@ local R03 = {}
 local ACC, CHITIN, BODY, GLINT, DUST = "#E74D51", "#AB383D", "#6E212C", "#F9C9CB", "#C25A5E"
 local HOT = { GLINT, ACC, CHITIN }
 local RAMP = { ACC, CHITIN, BODY }
-local ORN = { 1.6, 2.2, 1.69 } -- die-top anchor (charm removed, O-030), die-local
+local ORN = { 0, 2.0, -1.98 } -- center of the baked mandible pair on the upper front edge
 
 -- Impact (0.25 s): two mandible crescents close on the target, a small crimson ring, 4 / 6 / 8 chips. k grows with the enemy.
 local function hit(sfx: string, k: number, chips: number)
 	return {
 		dur_ms = 400,
 		layers = {
-			em("hit_jaws" .. sfx, "FLASH", "MandibleCrescent", "low", 0, 220, 3.4 * k, HOT, "linearOut", "decay", {
+			em("hit_jaws" .. sfx, "FLASH", "MandibleCrescent", "low", 0, 320, 3.4 * k, HOT, "linearOut", "decay", {
 				count = 1,
-				lifetime = 0.2,
+				lifetime = 0.3,
+				att_offset = { 0, 1.2, 0 },
 				size_keys = { { 0, 4.4 * k }, { 1, 2.2 * k } },
 				neon = true,
+				light_emission = 0.3,
 			}),
 			em("hit_ring" .. sfx, "RING", "RingThin", "low", 0, 300, 2.8 * k, RAMP, "outCubic", "linearOut", {
 				count = 1,
@@ -57,9 +59,10 @@ end
 R03.schema = 2
 R03.id = "R03"
 R03.name = "Swarmer"
+R03.muzzleOffset = ORN
 R03.palette = { hot = GLINT, mid = ACC, cool = BODY }
 -- Beat id of each moveset move -> ability list index (ProfileMap for the integrator; the profile never reads it).
-R03.moveBeats = { brood = { 1, 2 }, gnaw = { 3 }, frenzy = { 4 }, colony = { 5 } }
+R03.moveBeats = { brood = { 1, 2 }, gnaw = { 3 }, frenzy = { 4 }, colony = { 5, 6 } }
 R03.beats = {
 	-- Grand idle (O-031, Rare cap 8 live, 8 here): a crimson halo plate turns under the die, wavy foraging lines of ant beads and embers climb,
 	-- a low crimson dust curl and glowing eyes pulse on the top (kit Curse Aura wisps recoloured).
@@ -79,7 +82,7 @@ R03.beats = {
 				speed = 0.6,
 				spread = 15,
 				emit_dir = "Top",
-				att_offset = { 0, 1.2, 0 },
+				att_offset = ORN,
 				rot = { -20, 20 },
 				alpha_keys = { { 0, 0.6 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
@@ -111,7 +114,7 @@ R03.beats = {
 				rate = 0.5,
 				lifetime = 2,
 				size_start = 0.7,
-				att_offset = { 0, 2.0, 0 },
+				att_offset = ORN,
 				alpha_keys = { { 0, 1 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -121,22 +124,31 @@ R03.beats = {
 	fire = {
 		dur_ms = 250,
 		layers = {
-			G.flash("fire_jaws", "MandibleCrescent", "low", 0, 1.5, HOT, { lifetime = 0.15, att_offset = ORN }),
+			G.flash("fire_jaws", "MandibleCrescent", "low", 0, 1.8, { ACC, CHITIN, BODY }, { lifetime = 0.18, att_offset = ORN, light_emission = 0.35 }),
 			G.burst("fire_chips", "Chip", "full", 0, 0.25, 3, 4, 0.3, RAMP, { att_offset = ORN, emit_dir = "Front", spread = 30, neon = false }),
 		},
 	},
 	-- One small ant sprite leads, its tail a line of ant beads; crimson embers shed.
-	flight = G.flight({
-		head = "AntSilhouette",
-		headSize = 0.7,
-		headOrient = "VelocityParallel",
-		tail = "AntTrail",
-		tailSize = 2.8,
-		tailSq = -0.2,
-		mote = "Ember",
-		hot = { GLINT, ACC, BODY },
-		ramp = { ACC, CHITIN, BODY },
-	}),
+	flight = {
+		dur_ms = 400,
+		layers = {
+			em("fl_head", "CORE", "AntSilhouette", "low", 0, 400, 1, { GLINT, ACC, CHITIN }, "snap", "linearOut", {
+				count = 1, lifetime = 0.4, speed = 0.05, emit_dir = "Front",
+				orient = "VelocityParallel", locked_to_part = true, aim = true, light_emission = 0.3,
+				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 1 } },
+			}),
+			{
+				id = "fl_tail", role = "TRAIL", kind = "trail", tier = "low",
+				start_ms = 0, dur_ms = 400, lifetime = 0.12,
+				curves = { size = "linearOut", alpha = "linearOut" },
+				colors = { ACC, BODY }, size_studs = { 0.42, 1, 1 }, count = 0,
+			},
+			em("fl_motes", "SPARKS", "Ember", "full", 0, 400, 0.3, RAMP, "snap", "linearOut", {
+				count = 1, rate = 8, lifetime = 0.25, speed = 1,
+				emit_dir = "Back", spread = 20, light_emission = 0.3,
+			}),
+		},
+	},
 	hit = {
 		normal = hit("", 1, 4),
 		heavy = hit("_heavy", 1.25, 6),
@@ -149,7 +161,7 @@ R03.beats = {
 			layers = {
 				em("br_ant", "CORE", "AntSilhouette", "low", 0, 400, 0.9, { GLINT, ACC, CHITIN }, "snap", "linearOut", {
 					count = 1,
-					rate = 20,
+					rate = 0,
 					lifetime = 0.25,
 					speed = 1.5,
 					emit_dir = "Front",
@@ -159,21 +171,12 @@ R03.beats = {
 					alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 					neon = false,
 				}),
-				em("br_tail", "TRAIL", "AntTrail", "low", 0, 400, 2.6, { ACC, CHITIN, BODY }, "linearOut", "linearOut", {
-					count = 1,
-					rate = 20,
-					lifetime = 0.35,
-					speed = 0.4,
-					size_start = 1.8,
-					squash = -0.2,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					att_offset = { 0, 0, 3.3 },
-					locked_to_part = true,
-					aim = true,
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
-					neon = true,
-				}),
+				{
+					id = "br_tail", role = "TRAIL", kind = "beam", tier = "low",
+					start_ms = 0, dur_ms = 250,
+					curves = { size = "linearOut", alpha = "linearOut" },
+					colors = { ACC, BODY }, size_studs = { 0.25, 1, 1 }, count = 0,
+				},
 				G.flash("br_bite", "MandibleCrescent", "low", 0, 2.2, HOT),
 			},
 		},
@@ -186,23 +189,18 @@ R03.beats = {
 				G.ring("bb_ring", "RingThin", "low", 0, 240, 3, RAMP),
 			},
 		},
-		{ -- [3] gnaw (TRAIL + SPARKS + FLASH 0.4 s; kit Slash Example line): a line of ant beads and a crimson streak chew down the lane, chips spray from it, a last bite flashes at the end
+		{ -- [3] gnaw: compact bite on each damaged enemy behind the primary target, joined by a red line
 			name = "gnaw",
 			dur_ms = 400,
 			layers = {
-				em("gn_beads", "TRAIL", "AntTrail", "low", 0, 350, 2.8, { GLINT, ACC, CHITIN }, "linearOut", "linearOut", {
-					rate = 20,
-					lifetime = 0.3,
-					speed = 30,
-					spread = 3,
-					squash = -0.2,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
-					neon = true,
-				}),
-				G.burst("gn_chips", "Chip", "full", 0, 0.35, 6, 14, 0.4, RAMP, { emit_dir = "Front", spread = 35, neon = false }),
-				G.flash("gn_bite", "MandibleCrescent", "low", 160, 2.6, HOT, { att_offset = { 0, 0, -3 } }),
+				{
+					id = "gn_beads", role = "TRAIL", kind = "beam", tier = "low",
+					start_ms = 0, dur_ms = 240,
+					curves = { size = "linearOut", alpha = "linearOut" },
+					colors = { ACC, CHITIN }, size_studs = { 0.18, 1, 1 }, count = 0,
+				},
+				G.burst("gn_chips", "Chip", "full", 0, 0.35, 5, 8, 0.3, RAMP, { spread = 120, neon = false }),
+				G.flash("gn_bite", "MandibleCrescent", "low", 0, 3.0, { ACC, GLINT, BODY }, { light_emission = 0.3, size_keys = { { 0, 3.8 }, { 1, 1.5 } } }),
 			},
 		},
 		{ -- [4] frenzy (RING + TRAIL + SPARKS, LOOP 0.8 s; kit Pull speed lines): a wing-buzz halo spins around the die, crimson speed chevrons stream out of it, embers buzz off
@@ -244,78 +242,30 @@ R03.beats = {
 				}),
 			},
 		},
-		{ -- [5] capstone colony (SMOKE-DUST + CORE + FLASH 0.9 s): a crimson dust stream sweeps the lane (Wind01 / Tornado01), ONE ant leads it, up to 6 tiny bite flashes along it
+		{ -- [5] colony: brief crimson wind at the die, then the selected population is bitten below
 			name = "colony",
-			dur_ms = 900,
+			dur_ms = 600,
 			layers = {
-				-- kit Tornado-01 Windspin1/5: spiral sprites, VelocityPerpendicular, spin 250 deg/s, LE 0.75, growing as they travel
-				em("co_spin", "SMOKE-DUST", "Spiral", "full", 0, 800, 3.4, { DUST, CHITIN, BODY }, "linearOut", "linearOut", {
-					rate = 12,
-					lifetime = 0.5,
-					speed = 26,
-					spread = 6,
-					size_start = 0.6,
-					orient = "VelocityPerpendicular",
-					emit_dir = "Front",
-					rot_speed = { 250, 250 },
-					alpha_keys = { { 0, 0.1 }, { 0.8, 0.1 }, { 1, 1 } },
-					neon = true,
+				G.plate("co_spin", "R03_HaloRing", "low", 0, 600, 7, { ACC, CHITIN, BODY }, 210, { att_offset = { 0, -1.9, 0 }, light_emission = 0.3 }),
+				em("co_dust", "SMOKE-DUST", "CurlSmoke1", "full", 0, 500, 2.1, { DUST, CHITIN, BODY }, "easeOut", "linearOut", {
+					count = 5, lifetime = 0.5, speed = 6, spread = 150, emit_dir = "Top",
+					att_offset = ORN, alpha_keys = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 1 } }, neon = false,
 				}),
-				em(
-					"co_dust",
-					"SMOKE-DUST",
-					"CurlSmoke1",
-					"low",
-					0,
-					800,
-					3.2,
-					{ DUST, CHITIN, BODY },
-					"easeOut",
-					"linearOut",
-					{
-						rate = 22,
-						lifetime = 0.6,
-						speed_range = { 26, 34 },
-						spread = 6,
-						size_start = 1.4,
-						emit_dir = "Front",
-						rot = { 0, 360 },
-						rot_speed = { -90, 90 },
-						alpha_keys = { { 0, 0.55 }, { 0.4, 0.6 }, { 1, 1 } },
-						neon = false,
-					}
-				),
-				em(
-					"co_ant",
-					"CORE",
-					"AntSilhouette",
-					"low",
-					0,
-					800,
-					0.9,
-					{ GLINT, ACC, CHITIN },
-					"snap",
-					"linearOut",
-					{
-						count = 1,
-						lifetime = 0.8,
-						speed = 36,
-						spread = 1,
-						emit_dir = "Front",
-						orient = "VelocityParallel",
-						alpha_keys = { { 0, 0.15 }, { 0.8, 0.2 }, { 1, 1 } },
-						neon = false,
-					}
-				),
-				em("co_bites", "FLASH", "MandibleCrescent", "low", 40, 800, 1.2, HOT, "linearOut", "decay", {
-					rate = 7,
-					lifetime = 0.16,
-					speed_range = { 24, 32 },
-					spread = 4,
-					size_start = 1.8,
-					emit_dir = "Front",
-					neon = true,
-				}),
+				G.flash("co_bites", "MandibleCrescent", "low", 0, 3.2, RAMP, { att_offset = ORN, light_emission = 0.3 }),
+			},
+		},
+		{ -- [6] colony victim: each selected target has its own link and closing mandible pair
+			name = "colony_bite",
+			dur_ms = 400,
+			layers = {
+				{
+					id = "co_link", role = "TRAIL", kind = "beam", tier = "low",
+					start_ms = 0, dur_ms = 250,
+					curves = { size = "linearOut", alpha = "linearOut" },
+					colors = { ACC, BODY }, size_studs = { 0.2, 1, 1 }, count = 0,
+				},
+				G.flash("co_jaws", "MandibleCrescent", "low", 30, 3.4, RAMP, { light_emission = 0.35, size_keys = { { 0, 4.4 }, { 1, 2.0 } } }),
+				G.burst("co_ant", "AntSilhouette", "full", 0, 0.3, 1, 5, 0.8, RAMP, { spread = 50, neon = false }),
 			},
 		},
 	},

@@ -81,7 +81,10 @@ end
 -- Config handed to the hooks: the legacy flat numbers for a legacy set, else the ability's first op; timing from the windup record.
 local function configFor(record, fx: string): { [string]: any }
 	local lib = Lib.Abilities[record.Ability]
-	local cfg: { [string]: any } = table.clone(Bosses.Ability[fx] or (if lib then lib.Ops[1] else {}))
+	local legacy = Bosses.Ability[fx]
+	local cfg: { [string]: any } = table.clone(
+		if legacy and legacy.Id == record.Ability then legacy else (if lib then lib.Ops[1] else {})
+	)
 	local info = if type(record.Info) == "table" then record.Info else {}
 	cfg.CastAt = info.Lead or (lib and lib.CastAt) or cfg.CastAt or 1
 	cfg.ClipSeconds = info.Clip or (lib and lib.ClipSeconds) or cfg.ClipSeconds or 1.8

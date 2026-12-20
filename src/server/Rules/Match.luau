@@ -504,6 +504,9 @@ local function startWave(state)
 	state.pass, state.passHp = 0, 0
 	if not duel then -- every stage multiplies enemy HP (later stages scale harder); Infinite mode uses the last stage's multiplier
 		local mul = if state.stage then Stages.HpMul[state.stage] or 1 else (state.infiniteHpMul or Stages.InfiniteHpMul) -- tests set infiniteHpMul = 1
+		if state.stage and state.world == 1 then
+			mul *= 0.5 -- Ease story stages in the first world without changing Infinite or other worlds.
+		end
 		for _, entry in state.queue do
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
@@ -2020,6 +2023,7 @@ function Match.Step(state, now: number)
 			updateEnemy(state, to) -- the receiver now carries poison: its H record shows the icon
 			local rec = deathRec[dead]
 			rec.SpreadTo, rec.PoisonStacks, rec.Dist = to.id, stacks, dead.dist
+			rec.PoisonUntil = StatusStamps.Build(to, now, 0).Pu
 		end
 	end
 	state.enemies = alive

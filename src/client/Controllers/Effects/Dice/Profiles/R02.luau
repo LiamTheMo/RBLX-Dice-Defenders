@@ -21,15 +21,16 @@ local ACC, BODY, DEEP, GLINT, PALE, BRASS = "#F9BC20", "#6B33A0", "#351949", "#F
 local HOT = { GLINT, PALE, ACC }
 local GOLD = { PALE, ACC, BRASS }
 local RAMP = { ACC, BODY, DEEP }
-local ORN = { 1.55, 2.2, 1.69 } -- die-top anchor (charm removed, O-030), die-local
-local PIPS = { { -1.17, -1.51, -2.15 }, { 0, -1.51, -2.15 }, { 1.17, -1.51, -2.15 } } -- strap, keyhole, strap
+local ORN = { 0, 0.5, -2.1 } -- front panel of the simplified die
+local CROWN = { 0, 2.15, 0 }
+local PIPS = { { -1.17, 0.9, -2.15 }, { 0, 1.95, 0 }, { 1.17, -0.9, -2.15 } } -- front pips and top pip
 
 -- Impact: gold star flash 0.25 s, three coins thrown 1.5 studs (3 / 4 / 6), a small ring. k grows with the enemy.
 local function hit(sfx: string, k: number, coins: number)
 	return {
 		dur_ms = 400,
 		layers = {
-			em("hit_star" .. sfx, "FLASH", "Star4", "low", 0, 250, 2.6 * k, HOT, "easeOut", "decay", {
+			em("hit_star" .. sfx, "FLASH", "R02_Starburst", "low", 0, 250, 2.6 * k, HOT, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.25,
 				size_start = 1.0 * k,
@@ -69,10 +70,10 @@ R02.beats = {
 		dur_ms = 3000,
 		loop = true,
 		layers = {
-			G.plate("idle_ring", "CoinRing", "low", 0, 2000, 5.4, { PALE, ACC, BRASS }, 40, {
+			G.plate("idle_ring", "RingDash", "low", 0, 2000, 4.8, { PALE, ACC, BRASS }, 40, {
 				rate = 1,
 				count = 0,
-				att_offset = { 0, 1.5, 0 },
+				att_offset = { 0, -1.95, 0 },
 				alpha_keys = { { 0, 1 }, { 0.25, 0.3 }, { 0.75, 0.3 }, { 1, 1 } },
 				hold = true,
 			}),
@@ -82,17 +83,17 @@ R02.beats = {
 				speed = 0.9,
 				spread = 25,
 				emit_dir = "Top",
-				att_offset = { 0, 1.5, 0 },
+				att_offset = CROWN,
 				rot_speed = { -180, 180 },
 				neon = true,
 				hold = true,
 			}),
 			em("idle_glints", "SPARKS", "Sparkle4", "full", 0, 3000, 0.35, { GLINT, ACC, DEEP }, "linearOut", "linearOut", {
-				rate = 2,
+				rate = 1.5,
 				lifetime = 1,
 				speed = 0.6,
 				spread = 90,
-				att_offset = { 0, 1.4, 0 },
+				att_offset = ORN,
 				neon = true,
 				hold = true,
 			}),
@@ -100,7 +101,7 @@ R02.beats = {
 				rate = 0.5,
 				lifetime = 2,
 				size_start = 1.1,
-				att_offset = { 0, 2.0, 0 },
+				att_offset = ORN,
 				alpha_keys = { { 0, 1 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -110,19 +111,20 @@ R02.beats = {
 	fire = {
 		dur_ms = 250,
 		layers = {
-			G.flash("fire_glint", "Star4", "low", 0, 1.4, HOT, { lifetime = 0.15, att_offset = ORN }),
-			G.burst("fire_coin", "E13_Coin3", "low", 0, 0.25, 2, 3, 0.45, GOLD, { att_offset = ORN, emit_dir = "Front", spread = 30 }),
+			G.flash("fire_glint", "R02_Starburst", "low", 0, 1.65, HOT, { lifetime = 0.15, att_offset = ORN }),
+			G.burst("fire_coin", "E13_Coin3", "low", 0, 0.25, 3, 5, 0.5, GOLD, { att_offset = ORN, emit_dir = "Front", spread = 22, rot_speed = { -300, 300 } }),
 		},
 	},
 	-- A spinning gold coin with a fat gold comet tail and coin glitter.
 	flight = G.flight({
 		head = "C09_CoinEmblem",
-		headSize = 0.8,
-		headSpin = 540,
-		tail = "CometTail",
-		tailSize = 2.2,
+		headSize = 1.05,
+		headSpin = 360,
+		tail = "StreakClean",
+		tailSize = 3.8,
+		tailOffset = 5.3,
 		mote = "E13_Coin3",
-		moteSize = 0.3,
+		moteSize = 0.35,
 		hot = { GLINT, PALE, ACC },
 		ramp = { ACC, BRASS, DEEP },
 	}),
@@ -136,7 +138,7 @@ R02.beats = {
 			name = "stipend",
 			dur_ms = 450,
 			layers = {
-				G.ring("st_ring", "RingThick", "low", 0, 400, 5, GOLD, { att_offset = { 0, 1.8, 0 } }),
+				G.ring("st_ring", "RingDash", "low", 0, 400, 5.3, GOLD, { att_offset = { 0, -1.95, 0 } }),
 				em("st_plus", "SPARKS", "KA_Plus", "low", 0, 450, 0.7, { GLINT, ACC, BRASS }, "linearOut", "linearOut", {
 					count = 4,
 					lifetime = 0.45,
@@ -145,25 +147,25 @@ R02.beats = {
 					emit_dir = "Top",
 					neon = true,
 				}),
-				G.burst("st_coins", "E13_Coin3", "full", 0, 0.45, 2, 6, 0.5, GOLD, { emit_dir = "Top", spread = 35, accel = { 0, -9, 0 } }),
+				G.burst("st_coins", "E13_Coin3", "full", 50, 0.4, 3, 6, 0.6, GOLD, { emit_dir = "Top", att_offset = CROWN, spread = 35, accel = { 0, -9, 0 }, rot_speed = { -420, 420 } }),
 			},
 		},
 		{ -- [2] bounty (RING + SPARKS + FLASH 0.8 s; kit Golden Particle Pack coin burst): six emblem coins pop and flutter down, a coin ring spreads on the floor, the scroll ribbon flashes once
 			name = "bounty",
 			dur_ms = 800,
 			layers = {
-				G.ring("bo_ring", "CoinRing", "low", 0, 600, 6, GOLD, { anchor = "ground", alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } } }),
-				G.burst("bo_coins", "C09_CoinEmblem", "low", 0, 0.8, 6, 11, 0.7, GOLD, { emit_dir = "Top", spread = 40, drag = 4, accel = { 0, -9, 0 } }),
-				G.flash("bo_ribbon", "ScrollRibbon", "full", 80, 3.0, HOT, { lifetime = 0.25 }),
+				G.ring("bo_ring", "RingDash", "low", 0, 600, 6, GOLD, { att_offset = { 0, -1.95, 0 }, alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } } }),
+				G.burst("bo_coins", "C09_CoinEmblem", "low", 0, 0.8, 6, 11, 0.7, GOLD, { emit_dir = "Top", att_offset = CROWN, spread = 40, drag = 1.5, accel = { 0, -9, 0 }, rot_speed = { -420, 420 } }),
+				G.flash("bo_ribbon", "ScrollRibbon", "full", 80, 3.0, HOT, { lifetime = 0.25, att_offset = { 0, 2.8, 0 } }),
 			},
 		},
 		{ -- [3] bounty_boss (SPARKS + GLOW + CORE 1.2 s): twelve coins fountain in two sizes, a gold wash lights the die, the scroll unfurls and holds
 			name = "bounty_boss",
 			dur_ms = 1200,
 			layers = {
-				G.burst("bb_coins", "E13_Coin3", "low", 0, 0.8, 12, 13, 0.75, GOLD, { emit_dir = "Top", spread = 45, drag = 4, accel = { 0, -9, 0 } }),
-				G.burst("bb_emblem", "C09_CoinEmblem", "full", 60, 0.8, 5, 9, 0.9, { GLINT, PALE, ACC }, { emit_dir = "Top", spread = 30, drag = 4, accel = { 0, -9, 0 } }),
-				G.glow("bb_wash", "SoftGlow", "full", 0, 800, 5, { PALE, ACC, BRASS }, { att_offset = { 0, 0.4, 0 } }),
+				G.burst("bb_coins", "E13_Coin3", "low", 0, 0.8, 12, 13, 0.75, GOLD, { emit_dir = "Top", att_offset = CROWN, spread = 45, drag = 1.5, accel = { 0, -9, 0 }, rot_speed = { -540, 540 } }),
+				G.burst("bb_emblem", "C09_CoinEmblem", "full", 60, 0.8, 5, 9, 0.9, { GLINT, PALE, ACC }, { emit_dir = "Top", att_offset = CROWN, spread = 30, drag = 2.0, accel = { 0, -9, 0 }, rot_speed = { -420, 420 } }),
+				G.plate("bb_wash", "RingDash", "full", 0, 800, 6.0, { PALE, ACC, BRASS }, -60, { att_offset = { 0, -1.95, 0 } }),
 				em("bb_scroll", "CORE", "ScrollRibbon", "low", 400, 800, 3.6, HOT, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.8,
@@ -188,11 +190,11 @@ R02.beats = {
 					att_offset = { 0, 1.5, 0 },
 					neon = true,
 				}),
-				G.ring("fb_ring", "RingThick", "low", 0, 450, 5.5, GOLD, { att_offset = { 0, 1.0, 0 } }),
-				em("fb_plus", "SPARKS", "KA_Plus", "full", 100, 400, 0.8, { GLINT, ACC, BRASS }, "linearOut", "linearOut", {
-					count = 3,
+				G.ring("fb_ring", "CoinRing", "low", 0, 450, 4.0, GOLD, { att_offset = CROWN }),
+				em("fb_plus", "SPARKS", "ScrollRibbon", "full", 100, 400, 2.7, { GLINT, ACC, BRASS }, "linearOut", "linearOut", {
+					count = 1,
 					lifetime = 0.4,
-					speed = 3,
+					speed = 2,
 					spread = 25,
 					emit_dir = "Top",
 					neon = true,
@@ -203,18 +205,18 @@ R02.beats = {
 			name = "spoils",
 			dur_ms = 700,
 			layers = {
-				G.plate("sp_disc", "CoinRing", "low", 0, 700, 7, { PALE, ACC, BRASS }, 60, { att_offset = { 0, -1.9, 0 } }),
-				G.glow("sp_wash", "SoftGlow", "full", 0, 600, 5.5, { PALE, ACC, BRASS }),
-				G.burst("sp_coins", "E13_Coin3", "low", 0, 0.7, 8, 10, 0.6, GOLD, { emit_dir = "Top", spread = 55, drag = 4, accel = { 0, -9, 0 } }),
+				G.plate("sp_disc", "RingDash", "low", 0, 700, 7, { PALE, ACC, BRASS }, 60, { att_offset = { 0, -1.9, 0 } }),
+				G.flash("sp_wash", "ScrollRibbon", "full", 0, 3.8, { PALE, ACC, BRASS }, { lifetime = 0.45, att_offset = CROWN }),
+				G.burst("sp_coins", "E13_Coin3", "low", 0, 0.7, 8, 10, 0.6, GOLD, { emit_dir = "Top", att_offset = CROWN, spread = 55, drag = 1.5, accel = { 0, -9, 0 }, rot_speed = { -420, 420 } }),
 			},
 		},
-		{ -- [6] jackpot_cast (Tap 7a, FLASH + GLOW 0.9 s): the three strap pips on the chest light in turn and stay lit, a last flash on the keyhole
+		{ -- [6] jackpot_cast (Tap 7a, FLASH + GLOW 0.9 s): three pips light in turn culminating in a gold burst
 			name = "jackpot_cast",
 			dur_ms = 900,
 			layers = {
-				G.flash("jc_pip1", "SoftGlow", "low", 0, 2.0, HOT, { att_offset = PIPS[1] }),
-				G.flash("jc_pip2", "SoftGlow", "low", 260, 2.0, HOT, { att_offset = PIPS[3] }),
-				G.flash("jc_key", "Star4", "low", 520, 3.0, HOT, { att_offset = PIPS[2] }),
+				G.flash("jc_pip1", "Sparkle4", "low", 0, 1.65, HOT, { att_offset = PIPS[1] }),
+				G.flash("jc_pip2", "Sparkle4", "low", 260, 1.65, HOT, { att_offset = PIPS[3] }),
+				G.flash("jc_key", "R02_Starburst", "low", 520, 2.65, HOT, { att_offset = PIPS[2] }),
 				em("jc_glow", "GLOW", "SoftGlow", "low", 0, 900, 1.6, { PALE, ACC, BRASS }, "easeOut", "linearOut", {
 					rate = 3,
 					lifetime = 0.5,
@@ -232,12 +234,12 @@ R02.beats = {
 				em("jp_rain", "SPARKS", "C09_CoinEmblem", "low", 0, 1200, 0.7, GOLD, "easeOut", "linearOut", {
 					rate = 18,
 					lifetime = 0.9,
-					speed = 1.5,
-					spread = 70,
+					speed = 2.5,
+					spread = 85,
 					emit_dir = "Bottom",
-					att_offset = { 0, 4.5, 0 },
+					att_offset = { 0, 5.0, 0 },
 					accel = { 0, -6, 0 },
-					rot_speed = { -200, 200 },
+					rot_speed = { -540, 540 },
 					neon = true,
 				}),
 				em("jp_glitter", "SPARKS", "Sparkle4", "full", 0, 1200, 0.4, { GLINT, ACC, DEEP }, "linearOut", "linearOut", {
@@ -248,8 +250,8 @@ R02.beats = {
 					att_offset = { 0, 2.5, 0 },
 					neon = true,
 				}),
-				G.glow("jp_wash", "SoftGlow", "full", 0, 1000, 5, { PALE, ACC, BRASS }, { att_offset = { 0, 0.4, 0 } }),
-				G.plate("jp_ring", "CoinRing", "low", 0, 1200, 8, { GLINT, ACC, BRASS }, 80, { anchor = "ground" }),
+				G.glow("jp_wash", "L04_Column3", "full", 0, 1000, 6.5, { GLINT, ACC, BODY }, { att_offset = { 0, 0.4, 0 } }),
+				G.plate("jp_ring", "RingDash", "low", 0, 1200, 6.8, { GLINT, ACC, BRASS }, 80, { att_offset = { 0, -1.95, 0 } }),
 			},
 		},
 	},

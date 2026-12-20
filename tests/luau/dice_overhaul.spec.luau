@@ -247,6 +247,89 @@ local function marker(mv, extra)
 	return rec
 end
 
+test("Combat effects follow server victims, marked enemies and zone positions", function()
+	for _, move in { "E03.ricochet", "L01.wingslash", "L01.dive", "L02.blast", "M01.terror", "M01.sovereign" } do
+		reset()
+		enemy(1)
+		enemy(2)
+		local id, key = DiceMoves.parse(move)
+		local rec = marker(move, { Tg = 1, Ids = { 2, 2 }, VisualIds = { 2 } })
+		expect(DiceMovePlayer.run(env(), rec, id, key), move)
+		for _, event in laters do
+			event.fn()
+		end
+		local hits = 0
+		for _, p in plays do
+			if p.ctx.enemy and not (key == "ricochet" and p.ctx.abilityIndex == 5) then
+				expectEq(p.ctx.enemy, enemies[2].part, move)
+				hits += 1
+			end
+		end
+		expectEq(hits, if key == "terror" then 2 else 1, move)
+	end
+	for _, move in { "L02.pyre", "E03.spikes", "S01.beam" } do
+		reset()
+		local e = env()
+		e.world.zoneCf = function(_, _, at)
+			return { distance = at }
+		end
+		local id, key = DiceMoves.parse(move)
+		local rec = marker(move, { Zn = { Id = 42, At = 77, Radius = 9 } })
+		expect(DiceMovePlayer.run(e, rec, id, key), move)
+		for _, event in laters do
+			event.fn()
+		end
+		expectEq(#plays, if key == "spikes" then 1 else 2, move)
+		for _, p in plays do
+			expectEq(p.ctx.cf.distance, 77, move)
+		end
+	end
+end)
+
+test("Second Vow flashes once per buff window and per caster", function()
+	reset()
+	local e = env()
+	local function trigger(cell)
+		expect(DiceMovePlayer.run(e, marker("S04.second", { Cell = cell, Pp = 7 }), "S04", "second"), "handled")
+	end
+	trigger(4)
+	expectEq(plays[1].ctx.abilityIndex, 13, "self glint")
+	expectEq(plays[1].ctx.cf.c, 4, "on caster")
+	clockNow += 2.5
+	trigger(4)
+	expectEq(#plays, 1, "refresh stays quiet")
+	trigger(5)
+	expectEq(#plays, 2, "independent caster")
+	clockNow += 0.5
+	trigger(4)
+	expectEq(#plays, 3, "next window")
+	DiceMovePlayer.forget(function() end, "1:4")
+	trigger(4)
+	expectEq(#plays, 4, "new die on same cell")
+end)
+
+test("Ripple routes its own ability markers and keeps its original model", function()
+	reset()
+	expect(DiceOverhaul.Routes("C06") and not DiceOverhaul.Active("C06"), "move-only overhaul")
+	local profile = profileOf("C06")
+	for move, indices in profile.moveBeats do
+		local steps = DiceMoves.steps("C06", move)
+		expect(steps ~= nil and steps[1].idx == indices[1], move .. " route")
+		expect(profile.beats.ability[indices[1]] ~= nil, move .. " beat")
+	end
+	local e = env()
+	e.world.zoneCf = function(side, arena, distance)
+		return { side = side, distance = distance }
+	end
+	local rec = marker("C06.whirlpool", { Zn = { Id = 1, At = 19, Radius = 12, Until = 5 } })
+	expect(DiceMovePlayer.run(e, rec, "C06", "whirlpool"), "whirlpool marker routed")
+	expectEq(#plays, 1, "one zone effect")
+	expectEq(plays[1].ctx.cf.distance, 19, "server zone position")
+	expectEq(plays[1].ctx.dieSize, 8, "server radius scaling")
+	expectEq(plays[1].ctx.holdS, 5, "zone effect duration")
+	expectEq(#holds, 1, "zone cancels with die")
+end)
+
 test("move player: die / target / per-victim beats, delayed second beats, boss variant, cast kick", function()
 	reset()
 	enemy(11)
@@ -301,6 +384,10 @@ test("move player: die / target / per-victim beats, delayed second beats, boss v
 	enemy(31, "Brute")
 	DiceMovePlayer.run(env(), marker("R02.bounty", { Tg = 31 }), "R02", "bounty")
 	expectEq(plays[1].ctx.abilityIndex, 2, "a brute plays bounty")
+	reset()
+	DiceMovePlayer.run(env(), marker("R02.bounty", { Tg = 32, Tk = "Boss" }), "R02", "bounty")
+	expectEq(plays[1].ctx.abilityIndex, 3, "a removed boss still plays the caster's payout")
+	expect(plays[1].ctx.cf.top == false, "payout plays at the die centre")
 end)
 
 test("move player: C04 / C05 use the die-top frame, unknown moves and gone targets play nothing", function()

@@ -11,16 +11,17 @@ local G, em = K.G, K.em
 
 local L06 = {}
 
-local PALE, BLUE, DEEP = "#BFE9FF", "#6FB8F0", "#2B5C8F"
-local RAMP = { "#EAF8FF", PALE, BLUE }
-local COOL = { PALE, BLUE, DEEP }
+local PALE, MINT, DEEP = "#8CFFD8", "#40FFC0", "#12765E"
+local RAMP = { "#F1FFCD", PALE, MINT }
+local COOL = { PALE, MINT, DEEP }
 local DARK = { "#16324D", "#0A1A2A", "#0A1A2A" }
 local GHOSTOFF = { 2.4, 0.6, 0 } -- the ghost hangs beside the die
 
 L06.schema = 2
+L06.muzzleOffset = { 0, 1.6, -2.08 }
 L06.id = "L06"
 L06.name = "Phantom"
-L06.palette = { hot = "#EAF8FF", mid = BLUE, cool = DEEP }
+L06.palette = { hot = "#F1FFCD", mid = MINT, cool = DEEP }
 L06.moveBeats = {
 	echo = { 1 },
 	slip = { 2 },
@@ -32,8 +33,8 @@ L06.moveBeats = {
 
 local function hit(sfx: string, k: number, chips: number, level: number)
 	return K.hit("l06", {
-		flash = "Star12",
-		chip = "StarFine",
+		flash = "E02_MirrorDiamond2",
+		chip = "CrystalShard",
 		ring = "RingThin",
 		hot = RAMP,
 		ramp = COOL,
@@ -59,7 +60,7 @@ L06.beats = {
 				"ManaMote",
 				"full",
 				0.4,
-				{ PALE, BLUE, PALE },
+				{ PALE, "#C0E83A", PALE },
 				5,
 				0.6,
 				3.2,
@@ -71,8 +72,8 @@ L06.beats = {
 			K.steady("idle_glow", "GLOW", "SoftGlow", "full", 5, COOL, 0, { 0, 0.4, 0 }, 0.6),
 		},
 	},
-	fire = K.fire("l06", RAMP, COOL, "SoftGlow", "SoulWisp"),
-	flight = K.flight("l06", "CometHead", "CometTail", COOL, { "#BFE9FF", "#6FB8F0", "#2B5C8F" }),
+	fire = K.fire("l06", RAMP, COOL, "GhostCube", "SoulWisp", L06.muzzleOffset),
+	flight = K.flight("l06", "SoulWisp", "Wisp2", COOL, { "#8CFFD8", "#40FFC0", "#12765E" }),
 	hit = { normal = hit("", 1, 8, 1), heavy = hit("_heavy", 1.25, 10, 2), boss = hit("_boss", 1.7, 12, 3) },
 	ability = {
 		{ -- [1] echo (CORE + SPARKS + FLASH, 0.6 s): the ghost mirrors the hit, a pale copy flicks 0.15 s later

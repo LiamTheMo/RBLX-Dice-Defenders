@@ -1,10 +1,6 @@
 --!strict
 -- M01 Dreadwing (Mythic, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/M01_Dreadwing/BRIEF.md).
--- Look only: the server owns every number. Orange die with glowing cream pips, four pale-gold side gems (accent flash allowed), a
--- flame-fin spine on the rear-right vertical edge (die-local (-2.2, 0.3, 2.0), model axes note: Roblox = (-x, z, y) of the Blender
--- point) and a curled flame shard floating at the rear (OrnamentData M01, hover die-local (0, 3.5, 1.65)); the shard sway, the flare
--- and the spine flicker are the clip, the layers below are sprites. Mythic caps: <= 3 roles per beat, <= 6 layers, live <= 30
--- (Low 15), idle live <= 10. No creature, no eye, no wings: Dread is a mark (sprite), never a figure.
+-- The flame fin charges from its base to its tip. Rising heat and falling smoke frame the Dread mark.
 -- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md), orange recolour: MageOrc_Meteor + MageOrc_MeteorExp (flame puff + flame
 -- streak burst: hit, breath, marks), KingAnt_Wind02 (swirl streak + smoke puff, flame stream: flight, contagion), CrimsonKnight_
 -- CurseAura (arc + curl smoke + wisp aura recoloured dread orange: terror_loop, wyrm).
@@ -31,7 +27,8 @@ local DREAD = { ORANGE, DEEP, EMBER }
 local HOTS = { CREAM, GOLD, ORANGE }
 local RED = "#FF3D02"
 local SMOKE = { "#6B4A38", CHAR, "#26242D" }
-local SHARD = { 0, 2.2, 1.65 } -- die-top anchor (charm removed, O-030), die-local
+local SHARD = { -2.15, 1.66, 1.93 } -- tip of the model's vertical flame fin
+M01.muzzleOffset = SHARD
 local SPINE = { -2.2, 0.3, 2.0 } -- flame-fin spine, rear-right vertical edge
 local GEMF = { 0, 1.9, -2.0 } -- front side gem on the top chamfer
 
@@ -193,10 +190,10 @@ M01.beats = {
 					count = 1,
 					lifetime = 0.8,
 					size_start = 2,
-					speed = 0.4,
+					speed = 4.2,
 					emit_dir = "Front",
 					orient = "VelocityParallel",
-					att_offset = { 0, 0.6, 2.8 },
+					att_offset = GEMF,
 					locked_to_part = true,
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 					neon = true,
@@ -225,22 +222,22 @@ M01.beats = {
 			M.stream("idle_curtain", "SMOKE-DUST", "Smoke2", "full", 3.0, SMOKE, 4, 2, 2.2, {
 				spread = 22,
 				emit_dir = "Bottom",
-				att_offset = { 0, 3.5, 0 },
+				att_offset = { -2.1, 2.45, 1.9 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = false,
 			}),
 			M.stream("idle_embers", "SPARKS", "Ember", "full", 0.65, FIRE, 3, 2, 1.4, {
 				spread = 40,
-				att_offset = { 0, 1.9, 0 },
+				att_offset = SPINE,
 			}),
 			M.pool("idle_pool", 9, DREAD),
 		},
 	},
-	-- Windup (0.15 s): the shard flares and the spine flares (the flicker is the clip), a few embers off the shard.
+	-- The lower fin flashes before the crown ignites.
 	fire = {
 		dur_ms = 250,
 		layers = {
-			em("fire_flare", "FLASH", "SoftGlow", "low", 0, 150, 2.4, HOTS, "easeOut", "decay", {
+			em("fire_flare", "FLASH", "FlameCrown", "low", 60, 150, 2.8, HOTS, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.15,
 				size_start = 1.0,
@@ -269,8 +266,10 @@ M01.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CometHead", "low", 0, 350, 1.1, { CREAM, GOLD, ORANGE }, "snap", "linearOut", {
+			em("fl_head", "CORE", "S01_FlamePuff", "low", 0, 350, 2.4, { CREAM, GOLD, ORANGE }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.4,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -281,7 +280,8 @@ M01.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_stream", "TRAIL", "FlameStream", "low", 0, 350, 4, FLAME, "outCubic", "linearOut", {
+			B.flightRibbon("m01", { ORANGE, GOLD }, 0.85),
+			em("fl_stream", "TRAIL", "FlameStream", "full", 0, 350, 2.4, FLAME, "outCubic", "linearOut", {
 				count = 1,
 				rate = 24,
 				lifetime = 0.3,
@@ -290,7 +290,7 @@ M01.beats = {
 				squash = -0.4,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 4.6 },
+				att_offset = { 0, 0, 2.6 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -304,7 +304,7 @@ M01.beats = {
 				spread = 25,
 				emit_dir = "Back",
 				att_offset = { 0, 0, 0.6 },
-				locked_to_part = true,
+				locked_to_part = false,
 				neon = true,
 			}),
 		},
@@ -346,7 +346,7 @@ M01.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
 					neon = true,
 				}),
-				G.pop("br_mark", "CORE", "DreadMark", "low", 0, 400, 0.9, { GOLD, ORANGE, DEEP }, 0.5, {
+				G.pop("br_mark", "CORE", "DreadMark", "low", 65, 335, 1.6, { GOLD, ORANGE, DEEP }, 0.5, {
 					att_offset = { 0, 2.6, 0 },
 				}),
 			},
@@ -488,7 +488,7 @@ M01.beats = {
 			name = "roar",
 			dur_ms = 800,
 			layers = {
-				G.flat("ro_wave1", "RingThick", "low", 0, 700, 26, FIRE, 3, 0, {
+				G.flat("ro_wave1", "RingThick", "low", 0, 700, 19, FIRE, 3, 0, {
 					count = 1,
 					lifetime = 0.7,
 					att_offset = { 0, -1.9, 0 },
@@ -498,20 +498,20 @@ M01.beats = {
 					lifetime = 0.65,
 					att_offset = { 0, -1.9, 0 },
 				}),
-				G.flat("ro_wave3", "RingThin", "full", 300, 500, 28, DREAD, 2, 0, {
+				G.flat("ro_wave3", "RingThin", "full", 300, 500, 30, DREAD, 2, 0, {
 					count = 1,
 					lifetime = 0.5,
 					att_offset = { 0, -1.9, 0 },
 				}),
-				G.rise("ro_dust", "SMOKE-DUST", "CurlSmoke1", "full", 0, 500, 3, SMOKE, 24, 8, 14, 0.5, {
+				G.rise("ro_dust", "SMOKE-DUST", "CurlSmoke1", "full", 125, 500, 3, SMOKE, 24, 8, 14, 0.5, {
 					spread = 90,
 					emit_dir = "Front",
 					neon = false,
 					att_offset = { 0, -1.7, 0 },
 				}),
 				G.burst("ro_embers", "Ember", "low", 0, 500, 12, 8, 16, FIRE, { accel = { 0, 8, 0 } }),
-				G.pop("ro_flash", "FLASH", "Star12", "low", 0, 250, 4.2, { "#FFF1C2", GOLD, ORANGE }, 1.2, {
-					att_offset = { 0, 0.6, 0 },
+				G.pop("ro_flash", "FLASH", "Star12", "low", 0, 250, 5.4, { "#FFF1C2", GOLD, ORANGE }, 1.2, {
+					att_offset = SHARD,
 				}),
 			},
 		},

@@ -22,22 +22,23 @@ end
 -- Sizes = studs the block's title / each line / timer take.
 local BLOCKS = {
 	{
-		Title = "CURSED EVENT",
+		Title = "OVERHAUL UPDATE",
 		TitleStops = { Color3.fromRGB(255, 232, 110), Color3.fromRGB(255, 150, 40) },
 		TimerStroke = Color3.fromRGB(120, 60, 220),
 		At = JJK_AT,
-		Sizes = { 2, 0.95, 1.7 },
+		Sizes = { 2, 0.8, 1.7 },
 		Lines = {
-			line("- Cursed Event Map!"),
-			line("- Event Banner!"),
-			line("- NEW Dice!"),
-			line("- Worlds rework! (Stages)"),
-			line("- New Weapons!"),
-			line("- Dice Evolution!"),
+			line("- Rift Dungeon (World)"),
+			line("- 64 New Dice!"),
+			line("- Stages"),
+			line("- Evolutions"),
+			line("- FULL NEW VFX"),
+			line("- Trait Rerolls"),
+			line("- CODES: BETA, RELEASE, LEVELING"),
 		},
 	},
 }
-local BOARD_W, BOARD_H = 15, 10 -- studs (title 2 + 6 lines x 0.95 + timer 1.7)
+local BOARD_W, BOARD_H = 15, 10 -- studs (title 2 + 7 lines x 0.8 + timer 1.7)
 local BOB = 0.3 -- studs
 local ORBIT_R, ORBIT_LOW, ORBIT_HIGH, ORBIT_SPEED = 4.4, 2.6, 9, 1.7 -- studs from the pedestal axis; rad/s; the orbs ride up and down in a spiral
 local ORBS = { { Color3.fromRGB(255, 10, 25), 0 }, { Color3.fromRGB(15, 80, 255), math.pi } } -- red and blue, opposite sides

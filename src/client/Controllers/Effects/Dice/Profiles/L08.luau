@@ -11,17 +11,18 @@ local G, em, B = K.G, K.em, K.B
 
 local L08 = {}
 
-local IVORY, GOLD, DEEP = "#F2F1E6", "#E8C25A", "#8A7A4A"
-local GREEN, AMBER, RED = "#8FE3B0", "#FFB060", "#FF6A5A"
-local RAMP = { "#FFFFF4", IVORY, GOLD }
-local WARM = { IVORY, GOLD, DEEP }
+local LIME, ACID, DEEP = "#CCFF90", "#A8FF3C", "#366737"
+local GREEN, AMBER, RED = "#39FF6A", "#FFB060", "#FF6A5A"
+local RAMP = { "#FFFFF4", LIME, ACID }
+local WARM = { LIME, ACID, DEEP }
 local GEMS = { GREEN, AMBER, RED }
 local RIM = { -2.6, 1.8, 0 }
 
 L08.schema = 2
+L08.muzzleOffset = { 0, 1.6, -2.08 }
 L08.id = "L08"
 L08.name = "Arbiter"
-L08.palette = { hot = "#FFFFF4", mid = GOLD, cool = DEEP }
+L08.palette = { hot = "#FFFFF4", mid = ACID, cool = DEEP }
 L08.moveBeats = {
 	learnG = { 1 },
 	learnB = { 2 },
@@ -36,8 +37,8 @@ L08.moveBeats = {
 
 local function hit(sfx: string, k: number, chips: number, level: number)
 	return K.hit("l08", {
-		flash = "Flare",
-		chip = "Sparkle4",
+		flash = "CK_Burst8",
+		chip = "CrystalShard",
 		ring = "RingThick",
 		hot = RAMP,
 		ramp = WARM,
@@ -67,14 +68,14 @@ L08.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			K.steady("idle_wheel", "CORE", "SpokeWheel", "low", 6, RAMP, 20, { 0, 1.0, 0 }, 0.3),
+			K.steady("idle_wheel", "CORE", "SpokeWheel", "low", 4.8, WARM, 20, { 0, 1.4, 1.4 }, 0.32),
 			K.stream("idle_gems", "SPARKS", "HardGlow", "low", 0.9, GEMS, 1.5, 2, 0.3, 180, { 0, 1.0, 0 }),
 			K.stream("idle_clicks", "SPARKS", "Star4", "full", 0.6, RAMP, 1.5, 0.8, 4, 180, { 0, 1.0, 0 }),
 			K.steady("idle_glow", "GLOW", "SoftGlow", "full", 5, WARM, 0, { 0, 0.6, 0 }, 0.65),
 		},
 	},
-	fire = K.fire("l08", RAMP, WARM, "SoftGlow", "Sparkle4"),
-	flight = K.flight("l08", "CometHead", "CometTail", WARM, { "#F2F1E6", "#B8A878", "#5A4E30" }),
+	fire = K.fire("l08", RAMP, WARM, "SpokeWheel", "Sparkle4", L08.muzzleOffset),
+	flight = K.flight("l08", "L03_Blade2", "ThinStreak", WARM, { "#CCFF90", "#8DDE4F", "#345635" }),
 	hit = { normal = hit("", 1, 8, 1), heavy = hit("_heavy", 1.25, 10, 2), boss = hit("_boss", 1.7, 12, 3) },
 	ability = {
 		{ -- [1] learnG (CORE + GLOW + SPARKS, 0.5 s): the grunt gem lights, the wheel clicks forward
@@ -161,7 +162,7 @@ L08.beats = {
 					5,
 					3,
 					8,
-					{ "#FFF0D8", AMBER, GOLD },
+					{ "#FFF0D8", AMBER, ACID },
 					{ size_start = 0.5, att_offset = { 2.6, 1.8, 0 } }
 				),
 			},
@@ -292,7 +293,7 @@ L08.beats = {
 					0,
 					700,
 					10,
-					{ "#FFF4C8", GOLD, GOLD },
+					{ "#FFF4C8", ACID, ACID },
 					"outCubic",
 					"decay",
 					{ count = 1, lifetime = 0.7, size_start = 5, att_offset = { 0, 1.0, 0 }, neon = true }
@@ -305,7 +306,7 @@ L08.beats = {
 					0,
 					700,
 					9,
-					{ "#FFF4C8", GOLD, DEEP },
+					{ "#FFF4C8", ACID, DEEP },
 					3,
 					{ att_offset = { 0, 1.0, 0 } }
 				),
@@ -317,7 +318,7 @@ L08.beats = {
 					0,
 					350,
 					7,
-					{ "#FFF4C8", GOLD, GOLD },
+					{ "#FFF4C8", ACID, ACID },
 					2,
 					{ att_offset = { 0, 4.2, 0 } }
 				),
@@ -404,8 +405,8 @@ L08.beats = {
 					"low",
 					0,
 					480,
-					12,
-					RAMP,
+					8,
+					WARM,
 					"easeOut",
 					"linearOut",
 					{
@@ -433,21 +434,21 @@ L08.beats = {
 					"low",
 					0,
 					350,
-					11,
-					RAMP,
+					7,
+					WARM,
 					"linearOut",
 					"decay",
 					{
 						count = 1,
 						lifetime = 0.35,
-						size_start = 12,
+						size_start = 8,
 						speed = 30,
 						emit_dir = "Bottom",
 						att_offset = { 0, 6, 0 },
 						neon = true,
 					}
 				),
-				B.decal("vs_stamp", "VerdictScale", "low", 700, 12, 12, GOLD),
+				B.decal("vs_stamp", "VerdictScale", "low", 700, 12, 12, ACID),
 				G.flat("vs_ring", "Shockwave", "full", 300, 400, 20, RAMP, 3, 0, { count = 1, lifetime = 0.4 }),
 				G.pop("vs_flash", "FLASH", "Star12", "full", 300, 300, 9, RAMP, 2, { att_offset = { 0, 1, 0 } }),
 			},

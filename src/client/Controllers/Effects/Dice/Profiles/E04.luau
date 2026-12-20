@@ -1,11 +1,8 @@
 --!strict
--- E04 Emberstorm (Epic), schema 2, EMITTER-FIRST (W-155): look only, the server owns the burn, the detonation timer / radius
--- and every number. Source: _work_vfx\dice\E04\study.json + emitter_build.md. Zero meshes: flame = Spike tongue (emit up,
--- VelocityParallel) over a SoftGlow, swirl = Spiral emitter (one curl direction), rays = outward Streak sparks, embers =
--- Ember, dashed rings = flat RingDash emitters, smoke = short Smoke1 (<= 0.3 s, size 1). Palette: pale gold #FFE48A flash /
--- core -> #FFD33A -> #FF8A00 -> #D73B00 -> dark red #8A2A08 (bright-ground read); never a white stop; flashes are SoftGlow.
--- Epic cap: 5 layers, 6 emitters per beat, Low keeps FLASH + <= 2 non-flash layers. Dropped study layers (no schema-2 slot
--- or cap pressure): every LIGHT, the Highlights (hit flash / spread target), the screen nudge, the die-scale mesh pop.
+-- Ardent casts from the engraved flame. The first three beats remain the detonation clock.
+local B = require(script.Parent.Parent.W1CommonsBuild)
+local G = require(script.Parent.Parent.W1EpicRareFx)
+local F = require(script.Parent.Parent.EpicMoveFx)
 local E04 = {}
 
 local HOT, GOLD, ORANGE, RED, DARK = "#FFF7A3", "#FFD33A", "#FF8A00", "#D73B00", "#3A1608" -- sheet palette only
@@ -17,6 +14,9 @@ local HITC = { GOLD, ORANGE } -- hit / detonate / merge flashes: gold-orange, no
 local RINGC = ORANGE -- ground danger / fill rings
 local FLIGHTC = { ORANGE, ORANGE, RED } -- flight draft is orange-red, not yellow
 
+local TIP = { 0, 2.12, 0 }
+E04.muzzleOffset = TIP
+E04.moveBeats = { pool = { 4 }, spiral = { 5 }, beast = { 6, 7 }, sky = { 8, 9 } }
 E04.schema = 2
 E04.id = "E04"
 E04.name = "Ardent"
@@ -85,15 +85,7 @@ local function glow(id: string, tier: string, at: number, dur: number, size: num
 end
 
 -- Upright flame tongue: a Spike thrown up and aligned to its velocity, one pointed lick.
-local function tongue(
-	id: string,
-	role: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	o: { [string]: any }
-)
+local function tongue(id: string, role: string, tier: string, at: number, dur: number, size: number, o: { [string]: any })
 	local t: { [string]: any } = {
 		speed_range = { 1.5, 3.5 },
 		spread = 10,
@@ -146,16 +138,7 @@ local function ring(id: string, tier: string, at: number, dur: number, size: num
 end
 
 -- Flat ground ring as a decal (always lies on the floor, scales with the beat). Size grows 0 -> size over dur.
-local function groundRing(
-	id: string,
-	tier: string,
-	tex: string,
-	at: number,
-	dur: number,
-	size: number,
-	sizeC: string,
-	alphaC: string
-)
+local function groundRing(id: string, tier: string, tex: string, at: number, dur: number, size: number, sizeC: string, alphaC: string)
 	return em(id, "RING", tex, tier, at, dur, size, { RINGC }, sizeC, alphaC, { kind = "decal", anchor = "ground" })
 end
 
@@ -204,25 +187,13 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 					neon = false,
 				}
 			),
-			em(
-				"smoke" .. id,
-				"FLASH",
-				"SoftGlow",
-				"full",
-				0,
-				300,
-				3.0 * sp,
-				{ DARK, DARK, DARK },
-				"outCubic",
-				"decay",
-				{
-					count = 1, -- fix8: was a dim Smoke1 smudge; now the solid fire body behind the star spikes
-					lifetime = 0.5,
-					size_keys = { { 0, 3.2 * sp }, { 1, 5.6 * sp } },
-					alpha_keys = { { 0, 0.25 }, { 1, 1 } }, -- fix13i: opaque from t0
-					neon = false,
-				}
-			),
+			em("smoke" .. id, "FLASH", "SoftGlow", "full", 0, 300, 3.0 * sp, { DARK, DARK, DARK }, "outCubic", "decay", {
+				count = 1, -- fix8: was a dim Smoke1 smudge; now the solid fire body behind the star spikes
+				lifetime = 0.5,
+				size_keys = { { 0, 3.2 * sp }, { 1, 5.6 * sp } },
+				alpha_keys = { { 0, 0.25 }, { 1, 1 } }, -- fix13i: opaque from t0
+				neon = false,
+			}),
 			embers("hit_embers" .. id, "full", 100, 500, ember + 6, {
 				lifetime = 1.0,
 				speed_range = { 3, 8 },
@@ -241,77 +212,56 @@ local function hit(sfx: string, k: number, puffs: number, ember: number, ringN: 
 end
 
 E04.beats = {
-	-- Idle (2000 loop): a licking rim flame in a heat halo, embers rise (the point light is dropped).
+	-- The painted spiral breathes through the top star.
 	idle = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			tongue("rim_flame", "CORE", "low", 0, 2000, 0.4, {
-				count = 1,
-				rate = 2,
-				lifetime = 1.5,
-				att_offset = { 0, 0.8, 0 },
-				speed_range = { 0.8, 1.8 },
-			}),
-			glow("idle_glow", "low", 0, 2000, 2.6, {
-				count = 1,
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.8,
-				alpha_keys = SOFT(0.45, 0.3, 0.45), -- SoftGlow body behind the tongues
-				att_offset = { 0, 0.8, 0 },
-			}),
-			embers("embers", "full", 0, 2000, 1, {
-				rate = 2.5,
-				lifetime = 1.2,
-				speed_range = { 0.6, 1.6 },
-				spread = 30,
-				emit_dir = "Top",
-				att_offset = { 0, 0.8, 0 },
-			}),
+			G.plate("rim_flame", "Spiral", "low", 0, 2000, 3.4, FIRE, 45, { count = 0, rate = 1, hold = true, att_offset = TIP }),
+			G.stream(
+				"embers",
+				"SPARKS",
+				"Ember",
+				"low",
+				0,
+				2000,
+				3,
+				1.9,
+				0.36,
+				FIRE,
+				{ lifetime = 1.25, hold = true, att_offset = TIP, emit_dir = "Top", spread = 50 }
+			),
+			G.stream(
+				"lick",
+				"CORE",
+				"S01_FlameTongue",
+				"full",
+				0,
+				2000,
+				4,
+				1.2,
+				1.22,
+				FIRE,
+				{ lifetime = 0.7, hold = true, att_offset = { 1.5, 2.1, -1.3 }, emit_dir = "Top" }
+			),
 		},
 	},
-	-- Fire (320, launch 100): embers gather in, flare + Spiral swirl + glow at the muzzle, a streak fan out.
 	fire = {
 		dur_ms = 320,
 		layers = {
-			embers("gather", "full", 0, 100, 4, {
-				lifetime = 0.1,
-				speed_range = { 6, 10 },
-				att_offset = { 0, 1, 0 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-			}),
-			flash("flare", "low", 70, 100, 2.0, 1, { alpha_keys = SOFT(0.3, 0.3, 0.6) }),
-			em("swirl", "CORE", "Wisp2", "low", 70, 200, 1.0, FIRE, "outCubic", "linearOut", {
-				count = 3, -- sheet: exactly five flame puffs, one curl
-				lifetime = 0.35,
-				size_start = 0.6,
-				size_keys = { { 0, 0.6 }, { 1, 1.0 } },
-				rot = { 7, 83 },
-				rot_speed = { 200, 260 },
-				alpha_keys = SOFT(0.3, 0.45, 1),
-				neon = true,
-			}),
-			glow("glow", "low", 70, 250, 3.0, { count = 1, lifetime = 0.4 }),
-			em("muzzle", "SPARKS", "Streak", "full", 90, 100, 1.4, { HOT, ORANGE, RED }, "linearOut", "linearOut", {
-				count = 2,
-				lifetime = 0.15,
-				speed_range = { 8, 12 },
-				spread = 25,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				neon = true,
-			}),
+			G.flash("flare", "S01_FlamePuff", "low", 15, 2.6, FIRE, { att_offset = TIP }),
+			G.plate("swirl", "Spiral", "low", 0, 270, 3.2, FIRE, 330, { size_start = 4.4, att_offset = TIP }),
+			G.burst("muzzle", "Ember", "full", 70, 0.24, 6, 11, 0.5, FIRE, { att_offset = TIP, emit_dir = "Top", spread = 55 }),
 		},
 	},
 	-- Flight: pale head + Spiral swirl + glow ride the projectile (locked), flame wake aimed back, ember tail in the world.
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("core", "CORE", "HardGlow", "low", 0, 400, 1.2, FLIGHTC, "snap", "linearOut", {
+			em("core", "CORE", "S01_FlamePuff", "low", 0, 400, 1.9, FLIGHTC, "snap", "linearOut", {
 				count = 1,
+				size_start = 1.9,
+				z_offset = 0.5,
 				rate = 12,
 				lifetime = 0.24,
 				locked_to_part = true,
@@ -319,28 +269,17 @@ E04.beats = {
 				alpha_keys = { { 0, 0.25 }, { 0.7, 0.4 }, { 1, 1 } },
 				neon = false,
 			}),
-			em(
-				"flight_swirl",
-				"CORE",
-				"E01_EmberBall2",
-				"full",
-				0,
-				400,
-				1.4,
-				{ "#FFFFFF", "#FFFFFF", RED },
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					rate = 14,
-					lifetime = 0.44,
-					locked_to_part = true,
-					rot = { 7, 83 },
-					rot_speed = { -240, -160 }, -- gpt4: EmberBall2 swirl reads CCW; spin the other way (sign unverified in Studio)
-					alpha_keys = SOFT(0.2, 0.4, 1),
-					neon = true,
-				}
-			),
+			B.flightRibbon("e04", FLIGHTC, 0.46),
+			em("flight_swirl", "CORE", "E01_EmberBall2", "full", 0, 400, 1.4, { "#FFFFFF", "#FFFFFF", RED }, "snap", "linearOut", {
+				count = 1,
+				rate = 14,
+				lifetime = 0.44,
+				locked_to_part = true,
+				rot = { 7, 83 },
+				rot_speed = { -240, -160 }, -- gpt4: EmberBall2 swirl reads CCW; spin the other way (sign unverified in Studio)
+				alpha_keys = SOFT(0.2, 0.4, 1),
+				neon = true,
+			}),
 			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 400, 3.0, HEAT, "snap", "linearOut", {
 				count = 1,
 				rate = 9,
@@ -349,7 +288,7 @@ E04.beats = {
 				alpha_keys = SOFT(0.35, 0.55, 1),
 				neon = true,
 			}),
-			em("wake", "SPARKS", "CometTail", "low", 0, 400, 1.4, { ORANGE, RED, RED }, "snap", "linearOut", {
+			em("wake", "SPARKS", "CometTail", "full", 0, 400, 1.4, { ORANGE, RED, RED }, "snap", "linearOut", {
 				rate = 25,
 				lifetime = 0.4,
 				att_offset = { 0, 0, 1.72 }, -- one-sided tail texture: head end sits on the projectile
@@ -397,42 +336,22 @@ E04.beats = {
 					alpha_keys = { { 0, 0.45 }, { 0.6, 0.6 }, { 1, 1 } },
 					neon = false,
 				}),
-				flash(
-					"star",
-					"low",
-					60,
-					100,
-					4.0,
-					1,
-					{ tex = "Sparkle4", colors = HITC, alpha_keys = SOFT(0.45, 0.6, 1) }
-				),
+				flash("star", "low", 60, 100, 4.0, 1, { tex = "Sparkle4", colors = HITC, alpha_keys = SOFT(0.45, 0.6, 1) }),
 				-- ring: 0 -> 9 studs over 60-615 ms (the wiring scales the whole beat by radius / 10)
 				groundRing("det_ring", "low", "RingDash", 60, 555, 9, "outCubic", "linearOut"),
-				em(
-					"streaks",
-					"SPARKS",
-					"Streak",
-					"full",
-					70,
-					400,
-					2.4,
-					{ GOLD, ORANGE, RED },
-					"linearOut",
-					"linearOut",
-					{
-						emit_dir = "Top",
-						count = 8,
-						lifetime = 0.4,
-						speed_range = { 10, 16 },
-						drag = 3,
-						squash = -0.8,
-						orient = "VelocityParallel",
-						shape = "Disc",
-						shape_style = "Surface",
-						shape_in_out = "Outward",
-						neon = true,
-					}
-				),
+				em("streaks", "SPARKS", "Streak", "full", 70, 400, 2.4, { GOLD, ORANGE, RED }, "linearOut", "linearOut", {
+					emit_dir = "Top",
+					count = 8,
+					lifetime = 0.4,
+					speed_range = { 10, 16 },
+					drag = 3,
+					squash = -0.8,
+					orient = "VelocityParallel",
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Outward",
+					neon = true,
+				}),
 				embers("det_embers", "full", 130, 550, 6, { lifetime = 0.8, speed_range = { 3, 9 }, spread = 180 }),
 			},
 		},
@@ -447,15 +366,7 @@ E04.beats = {
 					att_offset = { 0, 0.9, 0 },
 				}),
 				groundRing("danger_ring", "low", "RingDash", 0, 600, 12, "outCubic", "pulse"),
-				tongue(
-					"swell_flame",
-					"CORE",
-					"full",
-					0,
-					600,
-					0.6,
-					{ rate = 7, lifetime = 0.6, att_offset = { 0, 0.8, 0 } }
-				),
+				tongue("swell_flame", "CORE", "full", 0, 600, 0.6, { rate = 7, lifetime = 0.6, att_offset = { 0, 0.8, 0 } }),
 			},
 		},
 		{
@@ -475,6 +386,77 @@ E04.beats = {
 				groundRing("fill_ring", "low", "RingDash", 0, 5400, 20, "outCubic", "snap"),
 			},
 		},
+		F.zone(
+			"pool",
+			"S01_FlamePuff",
+			"RingDash",
+			FIRE,
+			4000,
+			45,
+			G.stream("pool_sparks", "SPARKS", "Ember", "full", 0, 4000, 7, 4, 0.58, FIRE, { emit_dir = "Top", spread = 75 })
+		),
+		F.beat("spiral", 480, {
+			F.link("spiral_link", FIRE, 0.22, 215),
+			G.plate("spiral_twist", "Spiral", "low", 0, 450, 4.6, FIRE, 430),
+			G.burst("spiral_fire", "S01_FlameStreak", "full", 80, 0.38, 5, 12, 1.3, FIRE),
+		}),
+		F.zone(
+			"beast",
+			"CK_Flame",
+			"MO_SpikeRing",
+			FIRE,
+			4000,
+			100,
+			G.stream("beast_mane", "CORE", "FlameCrown", "full", 0, 1000, 4, 3, 4.8, FIRE, { emit_dir = "Top" })
+		),
+		F.beat("beast_rush", 680, {
+			G.stream(
+				"rush",
+				"TRAIL",
+				"FlameStream",
+				"low",
+				0,
+				520,
+				19,
+				35,
+				4.2,
+				FIRE,
+				{ att_offset = TIP, emit_dir = "Front", orient = "VelocityParallel", spread = 6 }
+			),
+			G.burst("rush_sparks", "Ember", "full", 90, 0.55, 9, 19, 0.55, FIRE, { att_offset = TIP, emit_dir = "Front", spread = 18 }),
+		}),
+		F.beat("sky", 720, {
+			G.ring("sky_ignition", "FlameCrown", "low", 0, 580, 7.5, FIRE, { att_offset = TIP }),
+			G.burst(
+				"sky_ascend",
+				"S01_FlameStreak",
+				"low",
+				90,
+				0.62,
+				10,
+				24,
+				2.5,
+				FIRE,
+				{ drag = 0, emit_dir = "Top", spread = 20, orient = "VelocityParallel", att_offset = TIP }
+			),
+		}),
+		F.beat("sky_rain", 750, {
+			G.stream(
+				"rain",
+				"TRAIL",
+				"FlameStream",
+				"low",
+				0,
+				280,
+				14,
+				21,
+				3,
+				FIRE,
+				{ count = 1, lifetime = 0.31, att_offset = { 0, 6, 0 }, emit_dir = "Bottom", orient = "VelocityParallel", spread = 6 }
+			),
+			G.flash("rain_hit", "S01_FlamePuff", "low", 270, 4, FIRE),
+			G.ring("rain_wave", "Shockwave", "low", 300, 430, 6.2, FIRE, { anchor = "ground" }),
+		}),
 	},
 	-- Status (burn on an enemy, server 3 s): flame start, pulsing loop (tick burst at 1.3 s), fade + a short dark puff.
 	status = {
@@ -489,30 +471,14 @@ E04.beats = {
 					1.5,
 					{ count = 2, lifetime = 0.25, att_offset = { 0, 0.9, 0 }, alpha_keys = SOFT(0.7, 0.7, 1) }
 				),
-				tongue(
-					"status_core",
-					"CORE",
-					"low",
-					0,
-					300,
-					0.5,
-					{ rate = 7, lifetime = 0.5, att_offset = { 0, 0.8, 0 } }
-				),
+				tongue("status_core", "CORE", "low", 0, 300, 0.5, { rate = 7, lifetime = 0.5, att_offset = { 0, 0.8, 0 } }),
 			},
 		},
 		loop = {
 			dur_ms = 1500,
 			loop = true,
 			layers = {
-				tongue(
-					"status_flame",
-					"CORE",
-					"low",
-					0,
-					1500,
-					0.6,
-					{ count = 1, rate = 6, lifetime = 1.0, att_offset = { 0, 0.8, 0 } }
-				),
+				tongue("status_flame", "CORE", "low", 0, 1500, 0.6, { count = 1, rate = 6, lifetime = 1.0, att_offset = { 0, 0.8, 0 } }),
 				glow("status_glow", "low", 0, 1500, 1.6, {
 					count = 1,
 					rate = 2.5,
@@ -529,28 +495,13 @@ E04.beats = {
 					emit_dir = "Top",
 					att_offset = { 0, 0.8, 0 },
 				}),
-				embers(
-					"tick",
-					"full",
-					1300,
-					200,
-					2,
-					{ lifetime = 0.5, speed_range = { 2, 5 }, att_offset = { 0, 0.8, 0 } }
-				),
+				embers("tick", "full", 1300, 200, 2, { lifetime = 0.5, speed_range = { 2, 5 }, att_offset = { 0, 0.8, 0 } }),
 			},
 		},
 		stop = {
 			dur_ms = 450,
 			layers = {
-				tongue(
-					"flame_fade",
-					"CORE",
-					"low",
-					0,
-					200,
-					1.1,
-					{ count = 2, lifetime = 0.2, att_offset = { 0, 0.8, 0 } }
-				),
+				tongue("flame_fade", "CORE", "low", 0, 200, 1.1, { count = 2, lifetime = 0.2, att_offset = { 0, 0.8, 0 } }),
 				em("smoke_puff", "SMOKE-DUST", "Smoke1", "full", 0, 350, 1.0, SMOKEC, "outExpo", "linearOut", {
 					count = 1,
 					lifetime = 0.25,
@@ -588,14 +539,7 @@ E04.beats = {
 				neon = true,
 			}),
 			flash("merge_flare", "low", 0, 120, 1.6, 1, { colors = HITC, alpha_keys = SOFT(0.65, 0.7, 1) }),
-			embers(
-				"merge_motes",
-				"full",
-				80,
-				570,
-				5,
-				{ lifetime = 0.9, speed_range = { 2, 5 }, emit_dir = "Top", spread = 40 }
-			),
+			embers("merge_motes", "full", 80, 570, 5, { lifetime = 0.9, speed_range = { 2, 5 }, emit_dir = "Top", spread = 40 }),
 			em("shockwave", "RING", "Shockwave", "full", 0, 350, 2.5, { GOLD, RED, RED }, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.35,
@@ -616,14 +560,7 @@ E04.beats = {
 				lifetime = 0.25,
 				size_keys = { { 0, 1 }, { 1, 3.2 } },
 			}),
-			embers(
-				"summon_embers",
-				"full",
-				100,
-				300,
-				5,
-				{ lifetime = 0.6, speed_range = { 2, 6 }, emit_dir = "Top", spread = 40 }
-			),
+			embers("summon_embers", "full", 100, 300, 5, { lifetime = 0.6, speed_range = { 2, 6 }, emit_dir = "Top", spread = 40 }),
 			glow("summon_glow", "full", 0, 300, 3.0, { count = 1, lifetime = 0.3, att_offset = { 0, 1, 0 } }),
 		},
 	},

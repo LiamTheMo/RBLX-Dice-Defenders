@@ -1,20 +1,16 @@
 --!strict
 -- L02 Warchant (Legendary, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/L02_Warchant/BRIEF.md).
--- Look only: the server owns every number. Bone-tan die with glowing gold pips, four orange side gems (accent flash allowed), curved
--- tusks and green war-paint bands at the front bottom corners, and a small shaman staff with a flame orb floating at the rear
--- (OrnamentData L02, hover die-local (-1.4, 3.5, 1.6), model axes note: Roblox = (-x, z, y) of the Blender point). The staff bob,
--- the dip and the orb pulse are the clip; the layers below are sprites. Legendary caps: <= 3 roles per beat, <= 6 layers, live <= 30
--- (Low 15), idle live <= 9.
+-- A floating coal above the front gem casts fire. The tusks frame the lower banner.
 -- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md), orange recolour, downscaled: MageOrc_Gravity (inward ember streaks + floor
 -- rings: crush), MageOrc_Meteor + MageOrc_MeteorExp (flame stack + wave ring + ember sparkle + flame streak/puff burst: pyre,
--- collapse_blast, hit), MageOrc_DarkHole (black disc + dark ring, atlas 55-90 studs, ours 14 studs: collapse).
--- REAL moveset (src/shared/Movesets/Legendary.luau, docs/DICE_MOVESETS_W1_NEW.md 5.5): blast (every hit, the hit beat), crush (every
+-- collapse_blast, hit), MageOrc_DarkHole (black disc + dark ring, atlas 55-90 studs, ours 18 studs: collapse).
+-- REAL moveset (src/shared/Movesets/Legendary.luau, docs/DICE_MOVESETS_W1_NEW.md 5.5): blast (splash recipients), crush (every
 -- 6th hit: pull + blast), chant (wave start: board buff), pyre (cooldown: fire column on the front enemy, 5 s zone), warcry (passive:
 -- no beat), capstone collapse (Tap). The brief's pip 3 / 5 / 7 beats are mapped onto them.
 -- Beat table (ability index = order below): [1] crush 800 ms (at the target), [2] chant 1200 ms (on the die), [3] pyre 800 ms (at
 -- the front enemy), [4] pyre_loop loop 2000 ms (at the front enemy while the zone lasts: play it, cancel it with the zone),
 -- [5] collapse 800 ms (at the lane target: vortex), [6] collapse_blast 800 ms (at the lane target: ring + pillar),
--- [7] collapse_orb 500 ms (on the die: the staff orb flares).
+-- [7] collapse_orb 500 ms (on the die: the coal flares).
 local B = require(script.Parent.Parent.W1CommonsBuild)
 local H = require(script.Parent.Parent.W1EpicsBuild)
 local G = require(script.Parent.Parent.W1GrandBuild)
@@ -28,7 +24,9 @@ local GOLDR = { "#FFE08A", GOLD, ORANGE }
 local HOTS = { HOT, GOLD, GOLD }
 local SMOKE = { "#6B5A3A", OLIVE, "#1E1D0A" }
 local DISC = "#1E1A0A" -- dark gravity decal
-local ORB = { -1.4, 2.2, 1.6 } -- die-top anchor (charm removed, O-030), die-local
+local ORB = { 0, 2.18, -2.05 } -- floating coal above the front gem and tusks
+local TUSKS = { 0, -1.48, -2.36 }
+L02.muzzleOffset = ORB
 local GEMF = { 0, 1.9, -2.0 } -- front side gem on the top chamfer
 
 -- Impact: an 8 stud flat two-tone orange burst, eight embers, a ground ring (0.45 s). k grows with the enemy.
@@ -109,20 +107,19 @@ L02.moveBeats = {
 	crush = { 1 },
 	chant = { 2 },
 	pyre = { 3, 4 },
+	blast = { 9 },
 	collapse = { 5, 6, 7, 8 },
 }
 L02.beats = {
-	-- IDLE "war banner and gravity coal" (LEG_A, docs/DICE_IDENTITY_VFX.md): a tattered flame pennant on the rear-right staff (one
-	-- steady element), a hellfire coal at its top with embers pulled inward into it and flame tongues, a faint chant ring turning round
-	-- the coal. 3 roles (CORE / SPARKS / GLOW), 5 emitters, live ~11 (cap 20); Low keeps the pennant and the coal.
+	-- The banner hangs from the front tusks. The burning coal and chant glyph rise above the gem.
 	idle = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_pennant", "CORE", "Pennant", "low", 0, 2000, 5.2, GOLDR, "linearOut", "linearOut", {
+			em("idle_pennant", "CORE", "Pennant", "low", 0, 2000, 3.4, GOLDR, "linearOut", "linearOut", {
 				rate = 1,
 				lifetime = 2,
-				att_offset = { 0.33, 3.6, 1.6 },
+				att_offset = TUSKS,
 				alpha_keys = { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -130,7 +127,7 @@ L02.beats = {
 			em("idle_coal", "CORE", "S01_FlamePuff", "low", 0, 2000, 1.8, HOTS, "linearOut", "linearOut", {
 				rate = 1,
 				lifetime = 2,
-				att_offset = { -1.4, 6, 1.6 },
+				att_offset = ORB,
 				alpha_keys = { { 0, 0.4 }, { 0.5, 0.35 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -142,7 +139,7 @@ L02.beats = {
 				shape = "Sphere",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
-				att_offset = { -1.4, 6, 1.6 },
+				att_offset = ORB,
 				neon = true,
 				hold = true,
 			}),
@@ -150,7 +147,7 @@ L02.beats = {
 				rate = 1,
 				lifetime = 2,
 				rot_speed = { 20, 20 },
-				att_offset = { -1.4, 6, 1.6 },
+				att_offset = ORB,
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.65 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -161,17 +158,17 @@ L02.beats = {
 				speed = 2,
 				spread = 20,
 				emit_dir = "Top",
-				att_offset = { -1.4, 6, 1.6 },
+				att_offset = ORB,
 				neon = true,
 				hold = true,
 			}),
 		},
 	},
-	-- Windup: the orb flares and the staff dips toward the lane (the dip is the clip), four embers off the orb.
+	-- Windup: strike the chant glyph at the coal, shedding sparks.
 	fire = {
 		dur_ms = 250,
 		layers = {
-			em("fire_flare", "FLASH", "SoftGlow", "low", 0, 150, 2.6, HOTS, "easeOut", "decay", {
+			em("fire_flare", "FLASH", "WarChantRing", "low", 0, 150, 2.6, HOTS, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.15,
 				size_start = 1.0,
@@ -192,8 +189,10 @@ L02.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.3, { HOT, ORANGE, EMBER }, "snap", "linearOut", {
+			em("fl_head", "CORE", "S01_FlamePuff", "low", 0, 400, 2.1, { HOT, ORANGE, EMBER }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.1,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -204,7 +203,8 @@ L02.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "CometTail", "low", 0, 400, 2.6, FIRE, "linearOut", "linearOut", {
+			B.flightRibbon("l02", { ORANGE, EMBER }, 0.6),
+			em("fl_tail", "TRAIL", "CometTail", "full", 0, 400, 2.1, FIRE, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -213,7 +213,7 @@ L02.beats = {
 				squash = -0.7,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.3 },
+				att_offset = { 0, 0, 1.65 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -227,7 +227,7 @@ L02.beats = {
 				spread = 20,
 				emit_dir = "Back",
 				att_offset = { 0, 0, 0.8 },
-				locked_to_part = true,
+				locked_to_part = false,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = false,
 			}),
@@ -249,8 +249,8 @@ L02.beats = {
 					lifetime = 0.5,
 					att_offset = { 0, 1, 0 },
 				}),
-				B.decal("cr_disc", "GravitySpoke", "low", 700, 9, 9, DISC),
-				G.flat("cr_burst", "Shockwave", "low", 500, 300, 10, FIRE, 3, 0, { count = 1, lifetime = 0.3 }),
+				B.decal("cr_disc", "GravitySpoke", "low", 700, 13, 13, DISC),
+				G.flat("cr_burst", "Shockwave", "low", 500, 300, 16, FIRE, 3, 0, { count = 1, lifetime = 0.3 }),
 			},
 		},
 		{ -- [2] chant (RING + SPARKS + FLASH, 1.2 s): kit RNG-Aura floor glyph, a war-chant ring turns and grows across the board, notes of gold rise (pip 3)
@@ -263,7 +263,7 @@ L02.beats = {
 					att_offset = { 0, -1.9, 0 },
 					alpha_keys = { { 0, 1 }, { 0.2, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
 				}),
-				G.flat("ch_pulse", "RingThin", "full", 400, 600, 18, GOLDR, 3, 0, {
+				G.flat("ch_pulse", "WarChantRing", "full", 320, 680, 15, GOLDR, 3, 0, {
 					count = 1,
 					lifetime = 0.6,
 					att_offset = { 0, -1.9, 0 },
@@ -295,7 +295,7 @@ L02.beats = {
 					lifetime = 0.7,
 					alpha_keys = { { 0, 1 }, { 0.2, 0 }, { 0.8, 0.1 }, { 1, 1 } },
 				}),
-				em("py_pillar", "CORE", "HellPillar", "low", 0, 750, 7, { HOT, ORANGE, EMBER }, "outCubic", "decay", {
+				em("py_pillar", "CORE", "HellPillar", "low", 50, 700, 8.5, { HOT, ORANGE, EMBER }, "outCubic", "decay", {
 					count = 2,
 					lifetime = 0.7,
 					size_start = 3,
@@ -389,7 +389,7 @@ L02.beats = {
 						neon = false,
 					}
 				),
-				B.decal("co_disc", "GravitySpoke", "low", 800, 14, 14, DISC),
+				B.decal("co_disc", "GravitySpoke", "low", 800, 18, 18, DISC),
 				G.pull(
 					"co_spokes",
 					"SPARKS",
@@ -452,7 +452,7 @@ L02.beats = {
 				),
 			},
 		},
-		{ -- [7] collapse 7c (FLASH + GLOW, 0.5 s): the staff orb flares white-hot (on the die)
+		{ -- [7] collapse 7c (FLASH + GLOW, 0.5 s): the coal flares white-hot (on the die)
 			name = "collapse_orb",
 			dur_ms = 500,
 			layers = {
@@ -539,6 +539,13 @@ L02.beats = {
 				),
 			},
 		},
+		{ -- [9] Compact secondary shock on each splash victim.
+			name = "blast",
+			dur_ms = 350,
+			layers = {
+				G.flat("blast_ripple", "Shockwave", "low", 0, 350, 3.4, FIRE, 0.8, 0, { anchor = "ground" }),
+			},
+		},
 	},
 	-- Legendary merge sting: a war-chant ring turns out from the die, the orb pulses, embers rise.
 	merge = {
@@ -576,7 +583,7 @@ L02.beats = {
 			G.burst("sm_sparks", "Ember", "full", 0, 400, 8, 3, 8, FIRE, { accel = { 0, 6, 0 } }),
 		},
 	},
-	-- Summon: the banner unfurls from the staff. Merge: a drum thump, embers pulled in then one pop.
+	-- Summon: the banner unfurls between the tusks. Merge: a drum thump, embers pulled in then one pop.
 	summon = {
 		dur_ms = 500,
 		layers = {
@@ -584,7 +591,7 @@ L02.beats = {
 				count = 1,
 				lifetime = 0.5,
 				size_start = 1.5,
-				att_offset = { 0.33, 3.6, 1.6 },
+				att_offset = TUSKS,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
 				neon = true,
 			}),

@@ -698,6 +698,18 @@ A("BarkArmor", "Forest", "Bark Armor", {
 	Ops = { { Op = "Shield", ShieldAdd = 0.15, ShieldCap = 0.30 }, { Op = "ShieldAura", Pct = 0.3, Radius = 14 } },
 })
 
+-- World 2's three themed kits use distinct IDs, leaving the legacy abilities
+-- available to old variants and other worlds.
+for _, module in {
+	script.Parent.CrescentLordAbilities,
+	script.Parent.MeridianFistAbilities,
+	script.Parent.LotusOracleAbilities,
+} do
+	for _, entry in require(module) do
+		A(entry[1], entry[2], entry[3], entry[4])
+	end
+end
+
 Lib.Abilities = freezeDeep(abilities)
 
 return table.freeze(Lib)

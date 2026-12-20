@@ -1,6 +1,6 @@
 -- Stage mode (per world; Infinite mode is the normal run and is untouched). A stage is cleared at ClearWave; bosses come
 -- every 5th wave (CoopWaves). Each stage multiplies every enemy's HP (HpMul), so later stages scale harder. The first clear of a
--- stage pays FirstClear once, every clear pays Repeat (instead of the wave-based run reward) plus that stage's material.
+-- stage pays a first-clear bonus once; completed waves pay their share of the repeat reward.
 -- Ids key saved flags ("W<world>S<stage>"): never reuse. All numbers are *tune* placeholders.
 local Balance = require(script.Parent.Balance)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
@@ -46,11 +46,12 @@ function Stages.InfiniteOpen(cleared: any, world: number): boolean
 	return Stages.Open(cleared, world, Stages.Count) and cleared[Stages.Flag(world, Stages.Count)] == true
 end
 
--- The bundle a clear pays: Rewards bundle { Gold, Gems, Xp, Items }. `first` adds the one-time bonus. `mul` scales the counters.
-function Stages.Reward(world: number, stage: number, first: boolean, mul: number?)
+-- Cumulative stage reward through completedWaves; nil means a full clear.
+-- `first` adds the one-time clear bonus and `mul` scales the counters.
+function Stages.Reward(world: number, stage: number, first: boolean, mul: number?, completedWaves: number?)
 	local m = mul or 1
 	-- a repeat clear pays RepeatMul of what an Infinite run of the same length pays; the first clear pays FirstMul times that
-	local waves = Stages.ClearWaves[stage]
+	local waves = math.clamp(completedWaves or Stages.ClearWaves[stage], 0, Stages.ClearWaves[stage])
 	local hp = Stages.HpMul[stage] * (if Worlds.Hard(world) then Balance.World2.HpMul else 1)
 	local k = Stages.RepeatMul * math.sqrt(hp) * (if first then Stages.FirstMul else 1) -- harder stages pay more, gently
 	local gold, gems, xp = Formulas.RewardGold(waves) * k, Formulas.RewardGems(waves) * k, Formulas.RewardXp(waves) * k

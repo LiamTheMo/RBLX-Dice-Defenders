@@ -35,6 +35,7 @@ local Rating = require(script.Parent.Parent.Rules.Rating)
 local ResultCarry = require(script.Parent.Parent.Rules.ResultCarry)
 local Teams = require(script.Parent.Parent.Rules.Teams)
 local Economy = require(script.Parent.Parent.Rules.Economy)
+local Rewards = require(script.Parent.Parent.Rules.Rewards)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
 local Match = require(script.Parent.Parent.Rules.Match)
 local Speed = require(script.Parent.Parent.Rules.Speed)
@@ -664,15 +665,84 @@ local function flush(room, intent: boolean?)
 	end
 end
 
--- Pays the reward once per match end; an Aborted run pays like a Lost one, Error grants nothing.
--- Stage mode: what a finished stage run pays (nothing on a loss) and the first-clear flag it sets.
+-- Stage waves pay as they are completed. Settlement pays any outstanding amount
+-- and the first-clear bonus; lost and aborted runs keep their earned waves.
 local function stageSpec(match, profile)
-	if match.result ~= "Cleared" then
-		return { Bundle = {} }
-	end
 	local flag = Stages.Flag(match.world, match.stage)
 	local mul = if Worlds.Hard(match.world) then Balance.World2.RewardMul else 1
-	return { Bundle = Stages.Reward(match.world, match.stage, profile.StagesCleared[flag] ~= true, mul), Flag = flag }
+	local cleared = match.result == "Cleared"
+	local total = Stages.Reward(match.world, match.stage, cleared and profile.StagesCleared[flag] ~= true, mul, match.wavesCompleted)
+	local prior = profile.StageWaveReward
+	local remainder = table.clone(total)
+	if prior and prior.RunId == match.runId then
+		for _, key in { "Gold", "Gems", "Xp" } do
+			remainder[key] = math.max(0, (total[key] or 0) - (prior[key] or 0))
+		end
+	end
+	for _, key in { "Gold", "Gems", "Xp" } do
+		if remainder[key] == 0 then remainder[key] = nil end
+		if total[key] == 0 then total[key] = nil end
+	end
+	return { Bundle = remainder, TotalBundle = total, Flag = if cleared then flag else nil }
+end
+
+-- Coalesce wave saves while a prior save is in flight. ProfileService serializes
+-- writes and handles the final release save when the player leaves.
+local waveSaves: { [Player]: { requested: number } } = {}
+
+local function saveStageWave(player: Player)
+	local pending = waveSaves[player]
+	if pending then
+		pending.requested += 1
+		return
+	end
+	pending = { requested = 1 }
+	waveSaves[player] = pending
+	task.spawn(function()
+		while true do
+			local requested = pending.requested
+			local called, ok = pcall(ProfileService.SaveNow, player)
+			if not called then
+				warn("[MatchService] Stage wave save failed: " .. tostring(ok))
+				break
+			end
+			if not ok or requested == pending.requested then
+				break -- autosave or player removal will retry a failed save
+			end
+		end
+		if waveSaves[player] == pending then
+			waveSaves[player] = nil
+		end
+	end)
+end
+
+local function payStageWaves(room)
+	local match = room.match
+	if not match or not match.stage or match.wavesCompleted <= 0 or match.result == "Error" then return end
+	local mul = if Worlds.Hard(match.world) then Balance.World2.RewardMul else 1
+	for _, player in room.participants do
+		local profile = ProfileService.Get(player)
+		if not profile or profile.LastRewardRunId == match.runId then continue end
+		local prior = profile.StageWaveReward
+		if not prior or prior.RunId ~= match.runId then
+			prior = { RunId = match.runId, Waves = 0, Gold = 0, Gems = 0, Xp = 0 }
+		end
+		if prior.Waves >= match.wavesCompleted then continue end
+		local level, into, need = Progression.Level(profile.Xp, Progression.Account)
+		local total = Stages.Reward(match.world, match.stage, false, mul, match.wavesCompleted)
+		local grant = {}
+		for _, key in { "Gold", "Gems", "Xp" } do
+			local amount = total[key] - prior[key]
+			if amount > 0 then grant[key] = amount end
+		end
+		local ok = Rewards.Apply(profile, grant)
+		if ok then
+			room.xpFrom[player] = room.xpFrom[player] or { XpFrom = into, LevelFrom = level, XpNeedFrom = need }
+			profile.StageWaveReward = { RunId = match.runId, Waves = match.wavesCompleted, Gold = total.Gold, Gems = total.Gems, Xp = total.Xp }
+			ProfileService.MarkChanged(player)
+			saveStageWave(player)
+		end
+	end
 end
 
 local function settle(room, skipPlayer: Player?)
@@ -685,7 +755,7 @@ local function settle(room, skipPlayer: Player?)
 	local rewards, duelResults, xpFrom, loot = room.rewards, room.duelResults, room.xpFrom, room.loot
 	for _, player in participants do
 		local profile = if player ~= skipPlayer then ProfileService.Get(player) else nil
-		if profile then
+		if profile and not xpFrom[player] then
 			local level, into, need = Progression.Level(profile.Xp, Progression.Account)
 			xpFrom[player] = { XpFrom = into, LevelFrom = level, XpNeedFrom = need }
 		end
@@ -906,8 +976,9 @@ local function newRunId(profile, otherProfile): number
 	local id = runRng:NextInteger(1, 2 ^ 31 - 1)
 	while
 		id == profile.LastRewardRunId
+		or (profile.StageWaveReward and id == profile.StageWaveReward.RunId)
 		or id == profile.Rating.LastDuelRunId
-		or (otherProfile and (id == otherProfile.LastRewardRunId or id == otherProfile.Rating.LastDuelRunId))
+		or (otherProfile and (id == otherProfile.LastRewardRunId or id == otherProfile.Rating.LastDuelRunId or (otherProfile.StageWaveReward and id == otherProfile.StageWaveReward.RunId)))
 	do
 		id = runRng:NextInteger(1, 2 ^ 31 - 1)
 	end
@@ -1245,6 +1316,7 @@ local function handleSurrender(player: Player): (boolean, string?)
 	if not ok then
 		return false, "WrongPhase"
 	end
+	payStageWaves(room)
 	settle(room)
 	flush(room, true)
 	return true, nil
@@ -1809,6 +1881,7 @@ local function tickRoom(room, now: number)
 		room.lastScorePush = real
 		pushRoom(room)
 	end
+	payStageWaves(room)
 	settle(room)
 	flush(room)
 end

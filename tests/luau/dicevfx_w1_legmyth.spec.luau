@@ -32,6 +32,7 @@ local EXPECT = {
 			"collapse_blast",
 			"collapse_orb",
 			"collapse_hellfire",
+			"blast",
 		},
 		loops = { pyre_loop = true },
 		idle = 20,

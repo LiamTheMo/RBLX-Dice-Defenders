@@ -11,13 +11,14 @@ local G, em, B = K.G, K.em, K.B
 
 local L07 = {}
 
-local BLUE, ICE, DEEP, RED = "#4D8FE6", "#BFE0FF", "#1B3E7A", "#FF4A5A"
+local BLUE, ICE, DEEP, RED = "#3A8CFF", "#7DB8FF", "#2E63D2", "#FF4A5A"
 local RAMP = { "#E8F4FF", ICE, BLUE }
 local COOL = { ICE, BLUE, DEEP }
 local REDR = { "#FFD0D6", RED, "#7A1020" }
 local PAPER = { "#FFFBE8", "#E6DFC0", "#8A8466" }
 
 L07.schema = 2
+L07.muzzleOffset = { 0, 1.6, -2.08 }
 L07.id = "L07"
 L07.name = "Sealcube"
 L07.palette = { hot = "#E8F4FF", mid = BLUE, cool = DEEP }
@@ -30,7 +31,7 @@ L07.moveBeats = {
 
 local function hit(sfx: string, k: number, chips: number, level: number)
 	return K.hit("l07", {
-		flash = "Star4",
+		flash = "CK_OathSeal",
 		chip = "CrystalShard",
 		ring = "TickRing",
 		hot = RAMP,
@@ -69,8 +70,8 @@ L07.beats = {
 			K.steady("idle_glow", "GLOW", "SoftGlow", "full", 4.5, COOL, 0, { 0, 0.4, 0 }, 0.6),
 		},
 	},
-	fire = K.fire("l07", RAMP, COOL, "SoftGlow", "CrystalShard"),
-	flight = K.flight("l07", "CometHead", "CometTail", COOL, { "#BFE0FF", "#4D8FE6", "#1B3E7A" }),
+	fire = K.fire("l07", RAMP, COOL, "CK_Lock", "CrystalShard", L07.muzzleOffset),
+	flight = K.flight("l07", "SealTag", "W2Streak", COOL, { "#7DB8FF", "#3A8CFF", "#2E63D2" }),
 	hit = { normal = hit("", 1, 8, 1), heavy = hit("_heavy", 1.25, 10, 2), boss = hit("_boss", 1.7, 12, 3) },
 	ability = {
 		{ -- [1] seal (CORE + SPARKS + GLOW, 0.8 s): a wire cube closes on the enemy, tags stamp, frost light
@@ -85,7 +86,7 @@ L07.beats = {
 					neon = true,
 				}),
 				G.burst("se_tags", "SealTag", "low", 350, 450, 6, 3, 8, PAPER, { size_start = 1.3 }),
-				G.pop("se_glow", "GLOW", "SoftGlow", "full", 300, 500, 7, COOL, 2),
+				G.pop("se_glow", "GLOW", "CK_RuneSeal", "full", 300, 500, 7, COOL, 2),
 			},
 		},
 		{ -- [2] lattice (DECAL + SPARKS + FLASH, 0.9 s): a flat grid of light snaps onto the target
@@ -122,15 +123,15 @@ L07.beats = {
 			name = "realm_drop",
 			dur_ms = 700,
 			layers = {
-				em("rd_cube", "CORE", "CubeWire", "low", 0, 650, 34, RAMP, "linearOut", "decay", {
+				em("rd_cube", "CORE", "CubeWire", "low", 0, 650, 13, COOL, "linearOut", "decay", {
 					count = 1,
 					lifetime = 0.65,
-					size_start = 40,
-					size_keys = { { 0, 40 }, { 1, 30 } },
+					size_start = 14,
+					size_keys = { { 0, 14 }, { 1, 11 } },
 					neon = true,
 					att_offset = { 0, 3, 0 },
 				}),
-				G.flat("rd_grid", "GridLattice", "low", 100, 600, 30, COOL, 12, 0, { count = 1, lifetime = 0.6 }),
+				G.flat("rd_grid", "GridLattice", "low", 100, 600, 12, COOL, 7, 0, { count = 1, lifetime = 0.6 }),
 				em("rd_tags", "SPARKS", "SealTag", "full", 0, 650, 1.4, PAPER, "linearOut", "linearOut", {
 					rate = 30,
 					lifetime = 0.6,
@@ -141,7 +142,7 @@ L07.beats = {
 					att_offset = { 0, 6, 0 },
 					neon = true,
 				}),
-				G.pop("rd_glow", "GLOW", "SoftGlow", "full", 0, 600, 24, COOL, 8, { att_offset = { 0, 2, 0 } }),
+				G.pop("rd_glow", "GLOW", "SoftGlow", "full", 0, 600, 14, COOL, 6, { att_offset = { 0, 2, 0 } }),
 			},
 		},
 		{ -- [5] realm 2 (CORE + SPARKS + FLASH + RING, 0.7 s): ULTIMATE, the cube contracts and locks, shards pull in, a timer glyph spins
@@ -151,8 +152,8 @@ L07.beats = {
 				em("rc_cube", "CORE", "CubeWire", "low", 0, 650, 8, RAMP, "linearOut", "decay", {
 					count = 1,
 					lifetime = 0.65,
-					size_start = 34,
-					size_keys = { { 0, 34 }, { 0.6, 10 }, { 1, 8 } },
+					size_start = 11,
+					size_keys = { { 0, 11 }, { 0.6, 9 }, { 1, 8 } },
 					neon = true,
 					att_offset = { 0, 2, 0 },
 				}),
@@ -170,8 +171,8 @@ L07.beats = {
 					14,
 					{ att_offset = { 0, 2, 0 } }
 				),
-				G.pop("rc_flash", "FLASH", "Star12", "full", 400, 300, 8, RAMP, 2, { att_offset = { 0, 2, 0 } }),
-				G.flat("rc_clock", "TickRing", "low", 150, 550, 12, COOL, 4, 200, { count = 1, lifetime = 0.55 }),
+				G.pop("rc_flash", "FLASH", "Star12", "full", 400, 300, 6.5, COOL, 2, { att_offset = { 0, 2, 0 } }),
+				G.flat("rc_clock", "TickRing", "low", 150, 550, 10, COOL, 4, 200, { count = 1, lifetime = 0.55 }),
 			},
 		},
 	},

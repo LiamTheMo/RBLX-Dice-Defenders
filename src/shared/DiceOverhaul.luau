@@ -34,6 +34,17 @@ DiceOverhaul.Charm = table.freeze({}) :: { [string]: boolean }
 
 -- Dice that keep their old models but route their Mv markers through DiceMoves (profile authored on the die centre): LEG_A W2 Legendaries.
 DiceOverhaul.MoveRouted = table.freeze({
+	E04 = true, E05 = true, E06 = true, E07 = true, E08 = true,
+	E09 = true, E10 = true, E11 = true, E12 = true,
+	C06 = true, -- Ripple keeps its existing models
+	C07 = true, -- Voltnap keeps its existing models
+	C08 = true, -- Feral keeps its existing models
+	C09 = true, C10 = true, C11 = true, C12 = true, C13 = true,
+	C14 = true, C15 = true, C16 = true,
+	C17 = true, C18 = true, C19 = true, C20 = true,
+	R05 = true, R06 = true, R07 = true, R08 = true,
+	R09 = true, R10 = true, R11 = true, R12 = true,
+	R13 = true, R14 = true, R15 = true, R16 = true,
 	L03 = true,
 	L04 = true,
 	L05 = true, -- LEG_B W3 / W4 Legendaries

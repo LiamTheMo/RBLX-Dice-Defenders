@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
+local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local RarityCell = require(script.Parent.Parent.RarityCell)
 local Draw = require(script.Parent.Parent.QuestLog.Draw)
@@ -641,7 +642,7 @@ function View:_buildWorlds()
 			})
 		end
 		if done then
-			icon(btn, Shared.Check, w / 2, ns - 12, ns * 0.3, ns * 0.3, bz).Name = "Cleared"
+			icon(btn, BagSprites.EquippedCheck, w / 2, ns - 12, ns * 0.3, ns * 0.3, bz).Name = "Cleared"
 		end
 		if sel then
 			make("Frame", { -- the caret under the picked node

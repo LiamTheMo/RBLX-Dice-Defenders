@@ -78,6 +78,22 @@ Kits.Kits = {
 		{ From = 0.34, Abilities = { "WhiteoutDive", "WebTrap", "Spiderlings" } },
 		{ From = 0.67, Abilities = { "WebTrap", "CocoonWeave", "Spiderlings", "WhiteoutDive" }, Interval = 13 },
 	}),
+	-- World 2's new kits keep separate IDs from the older W2 and W4 variants.
+	CrescentReaper = kit(3, 12, {
+		{ From = 0, Abilities = { "TwinReap", "VenomBloom" } },
+		{ From = 0.34, Abilities = { "ReapingGuard", "VenomBloom", "TwinReap" } },
+		{ From = 0.67, Abilities = { "CrimsonGyre", "VenomBloom", "TwinReap", "ReapingGuard" }, Interval = 10 },
+	}),
+	MeridianFist = kit(3, 14, {
+		{ From = 0, Abilities = { "MeridianCompass", "SkyHammer" } },
+		{ From = 0.34, Abilities = { "PulseStep", "SkyHammer", "MeridianCompass" } },
+		{ From = 0.67, Abilities = { "FaultlineKick", "PulseStep", "SkyHammer", "MeridianCompass" }, Interval = 11 },
+	}),
+	LotusOracle = kit(3, 14, {
+		{ From = 0, Abilities = { "FrostFans", "FrozenLotus" } },
+		{ From = 0.34, Abilities = { "RimeNeedles", "WinterMirror", "FrostFans" } },
+		{ From = 0.67, Abilities = { "PaleGarden", "FrozenLotus", "WinterMirror", "RimeNeedles", "FrostFans" }, Interval = 11 },
+	}),
 	-- World 3
 	ShrineBeast = kit(3, 15, {
 		{ From = 0, Abilities = { "CurseTalisman" } },
@@ -116,7 +132,7 @@ Kits.Kits = {
 -- but run their own kits; the look of a variant is Worlds.luau's `Ability` field, so pairing a look with another set is a one-line edit here.
 Kits.Assign = {
 	[1] = { GoblinKing = "HiveSovereign", CursedKing = "HexWarlord", CourtJester = "CrimsonKnight" }, -- RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
-	[2] = { AvalancheKing = "RibbonQueen", BlizzardShaman = "DrumDemon", IceDragon = "SilkMatriarch" },
+	[2] = { AvalancheKing = "CrescentReaper", BlizzardShaman = "MeridianFist", IceDragon = "LotusOracle" },
 	[3] = { GoblinKing = "ShrineBeast", CursedKing = "CoreMothership", CourtJester = "BlackMound" },
 	[4] = { AvalancheKing = "PatchworkCalamity", BlizzardShaman = "EmberColossus", IceDragon = "GroveTitan" },
 }

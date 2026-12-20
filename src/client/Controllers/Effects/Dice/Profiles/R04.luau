@@ -22,19 +22,36 @@ local ACC, BODY, DEEP, GLINT, WHITE = "#77AEEE", "#335A9A", "#1F3B6C", "#C6DFF2"
 local HOT = { WHITE, GLINT, ACC }
 local RAMP = { ACC, BODY, DEEP }
 local BLEED = { BODY, DEEP, DEEP } -- dark blue drips
-local ORN = { -1.6, 2.2, 1.69 } -- die-top anchor (charm removed, O-030), die-local
-local EYES = { { -0.3, 2.1, -2.0 }, { 0, 2.1, -2.0 }, { 0.3, 2.1, -2.0 } } -- three eye glints on the die top front edge (die-body anchor)
+local ORN = { 0, 1.85, -2.22 } -- baked keystone at the upper front gate arch
+local EYES = { { -0.42, 1.85, -2.22 }, ORN, { 0.42, 1.85, -2.22 } } -- three eye glints on the die top front edge (die-body anchor)
+
+local function victimBeam(id: string, width: number, dur: number)
+	return {
+		id = id,
+		role = "TRAIL",
+		kind = "beam",
+		tier = "low",
+		start_ms = 0,
+		dur_ms = dur,
+		curves = { size = "linearOut", alpha = "linearOut" },
+		colors = { ACC, DEEP },
+		size_studs = { width, 1, 1 },
+		count = 0,
+	}
+end
 
 -- Impact (0.15 s): a blue-white bite crescent closes on the target, three claw-slash marks, a small ring. k grows with the enemy.
 local function hit(sfx: string, k: number)
 	return {
 		dur_ms = 400,
 		layers = {
-			em("hit_jaws" .. sfx, "FLASH", "CK_Crescent", "low", 0, 180, 3.4 * k, HOT, "linearOut", "decay", {
+			em("hit_jaws" .. sfx, "FLASH", "CK_Crescent", "low", 0, 320, 3.4 * k, HOT, "linearOut", "decay", {
 				count = 1,
-				lifetime = 0.15,
+				lifetime = 0.3,
+				att_offset = { 0, 1.2, 0 },
 				size_keys = { { 0, 4.4 * k }, { 1, 2.2 * k } },
 				neon = true,
+				light_emission = 0.35,
 			}),
 			em(
 				"hit_claws" .. sfx,
@@ -84,6 +101,7 @@ end
 R04.schema = 2
 R04.id = "R04"
 R04.name = "GateHound"
+R04.muzzleOffset = ORN
 R04.palette = { hot = GLINT, mid = ACC, cool = DEEP }
 -- Beat id of each moveset move -> ability list index (ProfileMap for the integrator; the profile never reads it).
 R04.moveBeats = {
@@ -128,7 +146,7 @@ R04.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_eyes", "SPARKS", "SoftGlow", "full", 0, 3000, 1.6, { WHITE, ACC, BODY }, "easeOut", "snap", {
+			em("idle_eyes", "SPARKS", "ThreeEyes", "full", 0, 3000, 1.6, { WHITE, ACC, BODY }, "easeOut", "snap", {
 				rate = 0.5,
 				lifetime = 2,
 				size_start = 0.6,
@@ -148,16 +166,26 @@ R04.beats = {
 		},
 	},
 	-- A white bite crescent leads, a long thin blue streak behind it, dark-blue bleed drips shed.
-	flight = G.flight({
-		head = "CK_Crescent",
-		headSize = 0.9,
-		tail = "ThinStreak",
-		tailSize = 3.0,
-		tailSq = -0.9,
-		mote = "C04_Drop",
-		hot = { WHITE, ACC, DEEP },
-		ramp = { ACC, BODY, DEEP },
-	}),
+	flight = {
+		dur_ms = 400,
+		layers = {
+			em("fl_head", "CORE", "CK_Crescent", "low", 0, 400, 1.3, { GLINT, ACC, BODY }, "snap", "linearOut", {
+				count = 1, lifetime = 0.4, speed = 0.05, emit_dir = "Front",
+				orient = "VelocityParallel", locked_to_part = true, aim = true, light_emission = 0.35,
+				alpha_keys = { { 0, 0.05 }, { 0.9, 0.1 }, { 1, 1 } },
+			}),
+			{
+				id = "fl_tail", role = "TRAIL", kind = "trail", tier = "low",
+				start_ms = 0, dur_ms = 400, lifetime = 0.12,
+				curves = { size = "linearOut", alpha = "linearOut" },
+				colors = { ACC, DEEP }, size_studs = { 0.4, 1, 1 }, count = 0,
+			},
+			em("fl_motes", "SPARKS", "C04_Drop", "full", 0, 400, 0.3, RAMP, "snap", "linearOut", {
+				count = 1, rate = 8, lifetime = 0.25, speed = 1,
+				emit_dir = "Back", spread = 20, light_emission = 0.25,
+			}),
+		},
+	},
 	hit = {
 		normal = hit("", 1),
 		heavy = hit("_heavy", 1.25),
@@ -168,6 +196,7 @@ R04.beats = {
 			name = "triplebite",
 			dur_ms = 400,
 			layers = {
+				victimBeam("tb_link", 0.2, 220),
 				em("tb_flare", "FLASH", "SoftGlow", "low", 0, 200, 3.2, HOT, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.2,
@@ -201,13 +230,13 @@ R04.beats = {
 					return d
 				end)(),
 				em("lj_pulse", "RING", "RingThick", "low", 0, 1500, 4, RAMP, "outCubic", "linearOut", {
+					count = 1,
 					rate = 1.4,
 					lifetime = 0.7,
 					size_start = 2.6,
 					orient = "VelocityPerpendicular",
 					emit_dir = "Top",
-					anchor = "enemy",
-					att_offset = { 0, -0.6, 0 },
+					anchor = "ground",
 					speed = 0.01,
 					alpha_keys = { { 0, 0.4 }, { 0.5, 0.6 }, { 1, 1 } },
 					neon = true,
@@ -272,7 +301,7 @@ R04.beats = {
 			layers = {
 				G.ring("ph_fangs", "FangRing", "low", 0, 450, 9, { WHITE, ACC, BODY }, { att_offset = { 0, -1.8, 0 }, rot_speed = { 90, 90 } }),
 				G.ring("ph_thin", "RingThin", "low", 120, 380, 11, RAMP, { att_offset = { 0, -1.8, 0 } }),
-				em("ph_motes", "SPARKS", "Ember", "full", 0, 500, 0.3, HOT, "linearOut", "linearOut", {
+				em("ph_motes", "SPARKS", "SpeedChevron", "full", 0, 500, 1.0, HOT, "linearOut", "linearOut", {
 					count = 6,
 					lifetime = 0.5,
 					speed_range = { 2, 4 },
@@ -288,9 +317,9 @@ R04.beats = {
 			name = "fangstorm",
 			dur_ms = 350,
 			layers = {
-				G.flash("fs_fang", "C04_FangFlash", "low", 0, 2.6, HOT, { lifetime = 0.16 }),
+				G.flash("fs_fang", "CK_Crescent", "low", 0, 2.8, { GLINT, ACC, BODY }, { lifetime = 0.2, light_emission = 0.3 }),
 				G.burst("fs_drips", "C04_Drop", "low", 0, 0.3, 4, 12, 0.35, BLEED),
-				G.ring("fs_ring", "RingThin", "full", 0, 280, 2.6, RAMP),
+				victimBeam("fs_link", 0.18, 200),
 			},
 		},
 		{ -- [7] capstone Tap 7a (TRAIL + FLASH + LIGHT 0.5 s): a starburst at the die and a speed-line arc sweeping the lane (Pull)
@@ -316,9 +345,9 @@ R04.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 40,
+						rate = 12,
 						lifetime = 0.35,
-						speed_range = { 30, 45 },
+						speed_range = { 16, 20 },
 						spread = 14,
 						squash = -0.6,
 						emit_dir = "Front",
@@ -330,7 +359,7 @@ R04.beats = {
 				em(
 					"hs_arc",
 					"TRAIL",
-					"StreakClean",
+					"CK_Crescent",
 					"full",
 					60,
 					400,
@@ -339,11 +368,11 @@ R04.beats = {
 					"linearOut",
 					"linearOut",
 					{
-						rate = 14,
+						count = 1,
 						lifetime = 0.4,
-						speed = 36,
+						speed = 15,
 						spread = 3,
-						squash = -0.8,
+						squash = -0.1,
 						emit_dir = "Front",
 						orient = "VelocityParallel",
 						alpha_keys = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
@@ -357,9 +386,9 @@ R04.beats = {
 			name = "hellbite",
 			dur_ms = 400,
 			layers = {
-				G.flash("hb_jaws", "CK_Crescent", "low", 0, 5.4, HOT, { lifetime = 0.2, size_keys = { { 0, 7.0 }, { 1, 3.2 } } }),
+				G.flash("hb_jaws", "CK_Crescent", "low", 0, 5.4, HOT, { lifetime = 0.2, size_keys = { { 0, 6.0 }, { 1, 3.2 } }, light_emission = 0.35 }),
 				G.flash("hb_star", "StarBurst", "full", 0, 4.0, HOT),
-				G.ring("hb_fangs", "FangRing", "low", 0, 350, 6.5, { WHITE, ACC, BODY }, { rot_speed = { 200, 200 } }),
+				victimBeam("hb_link", 0.32, 220),
 				G.burst("hb_bleed", "C04_Drop", "low", 40, 0.35, 10, 14, 0.5, BLEED),
 			},
 		},

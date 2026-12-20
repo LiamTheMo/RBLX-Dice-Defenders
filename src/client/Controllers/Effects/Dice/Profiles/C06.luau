@@ -1,8 +1,6 @@
 --!strict
--- C06 Chill (Common), schema 2, EMITTER-FIRST (W-155/W-176): look only, the server owns every number. Source:
--- _work_vfx\dice\C06\study.json + emitter_build.md. Zero meshes: the snowflake is three Spike emitters 60 degrees apart
--- (six arms, rigid spin), shards are small Chip emitters, the orb is HardGlow under SoftGlow, the tail is a locked Streak,
--- marks are RingThick decals, the orbit is a flat spinning RingDash. Common cap: 3 roles per beat.
+-- C06 Ripple (Common), schema 2, EMITTER-FIRST (W-155/W-176): look only, the server owns every number. Source:
+-- _work_vfx\dice\C06\study.json + emitter_build.md. Zero meshes: the water current is a spinning wave ring with droplets; the flight uses a water drop and broad ribbon, while the slow and freeze retain crystalline marks. Common cap: 3 roles per beat.
 -- Palette: pale ice core, #BEEFFF shards, #6CE0FF cyan, deep blue under-glow; white only on flashes.
 local C06 = {}
 
@@ -62,7 +60,7 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 	local function snow(id: string, tier: string, f: number, rot: number)
 		local size = snowEnd * f -- arm end size in studs: 1.4 / 1.8 / 2.4 for normal / heavy / boss
 		return arm(id .. sfx, tier, 0, 160 + 60 * (k - 1), size, rot, {
-			tex = "C06_Snowflake2",
+			tex = "R02_Starburst",
 			squash = 0,
 			count = 1,
 			lifetime = 0.2 + 0.05 * (k - 1),
@@ -92,17 +90,18 @@ local function hit(sfx: string, durMs: number, k: number, shards: number, lifeS:
 					neon = true,
 				}
 			),
-			snow("hit_snowflake", "low", 2.2, 0), -- gpt2: Snowflake2 sprite is the whole flake (replaces hit_snow2/3)
-			em("hit_halo" .. sfx, "CORE", "SoftGlow", "low", 0, 200, 3.2 * k, HALO, "outCubic", "linearOut", {
+			snow("hit_snowflake", "low", 2.2, 0), -- a radial water splash reads as a single burst
+			em("hit_halo" .. sfx, "CORE", "Ripple", "low", 0, 200, 3.2 * k, HALO, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
+				anchor = "ground", orient = "VelocityPerpendicular", emit_dir = "Top",
 				alpha_keys = { { 0, 0.4 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 			}),
 			em(
 				"hit_shards" .. sfx,
 				"SPARKS",
-				"R01_IceShard2", -- r13b: ice-diamond shards (Chip read as grey flecks)
+				"C04_Drop", -- water splash droplets
 				"full",
 				0,
 				250 + 50 * (k - 1),
@@ -130,6 +129,7 @@ C06.schema = 2
 C06.id = "C06"
 C06.name = "Ripple"
 C06.palette = { hot = PALE, mid = CYAN, cool = UNDER }
+C06.moveBeats = { ribbon = { 2 }, undertow = { 3 }, squall = { 4 }, whirlpool = { 5 } }
 
 -- Slow lifetime: the server's slow duration when the wiring knows it, else the sheet's 1.5 s (kept for DiceWiring ~316).
 function C06.statusMs(slowDuration: number?): number
@@ -139,51 +139,22 @@ end
 
 C06.beats = {
 	idle = {
-		dur_ms = 2000,
+		dur_ms = 2200,
 		loop = true,
 		layers = {
-			em("idle_snowflake_glow", "GLOW", "SoftGlow", "low", 0, 2000, 1.6, HALO, "linearOut", "snap", {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.6, -- flat: no growth, no streak texture
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
-				neon = true,
+			em("idle_pool", "RING", "Ripple", "low", 0, 2200, 5.8, { ICE, CYAN, DEEP }, "snap", "snap", {
+				rate = 0.55, lifetime = 1.8, count = 1, size_start = 5.5, orient = "VelocityPerpendicular",
+				emit_dir = "Top", speed = 0.01, att_offset = { 0, -1.9, 0 },
+				alpha_keys = { { 0, 0.6 }, { 0.25, 0.2 }, { 0.8, 0.2 }, { 1, 1 } }, neon = true, hold = true,
 			}),
-			arm("idle_arm_a", "low", 0, 2000, 1.2, 0, {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.2,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
+			em("idle_current", "RING", "W1WindRing", "low", 0, 2200, 5.2, { PALE, CYAN, DEEP }, "snap", "snap", {
+				rate = 0.6, lifetime = 1.6, orient = "VelocityPerpendicular", emit_dir = "Top", speed = 0.01,
+				rot_speed = { 90, 90 }, att_offset = { 0, 0, 0 },
+				alpha_keys = { { 0, 1 }, { 0.2, 0.22 }, { 0.75, 0.3 }, { 1, 1 } }, neon = true, hold = true,
 			}),
-			arm("idle_arm_b", "full", 0, 2000, 1.1, 60, {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.1,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
-			}),
-			arm("idle_arm_c", "full", 0, 2000, 1.0, 120, {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.0,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.75 }, { 0.5, 0.65 }, { 1, 1 } },
-			}),
-			em("idle_glints", "SPARKS", "Sparkle4", "full", 0, 2000, 1.0, GLINT, "linearOut", "linearOut", {
-				rate = 1.5,
-				lifetime = 2,
-				speed_range = { 0.3, 0.8 },
-				spread = 180,
-				att_offset = { 0, 1, 0 },
-				rot = { 0, 70 },
-				rot_speed = { -40, 40 },
-				neon = true,
+			em("idle_drops", "SPARKS", "C04_Drop", "full", 0, 2200, 0.42, { PALE, CYAN, DEEP }, "linearOut", "linearOut", {
+				rate = 1.55, lifetime = 1.1, speed_range = { 0.5, 1.2 }, spread = 35, emit_dir = "Top",
+				att_offset = { 1.7, 0.2, 0.5 }, neon = true, hold = true,
 			}),
 		},
 	},
@@ -200,7 +171,7 @@ C06.beats = {
 				alpha_keys = { { 0, 0.4 }, { 0.6, 0.2 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("fire_shards_in", "SPARKS", "Chip", "full", 0, 200, 0.45, SHARD, "linearOut", "linearOut", {
+			em("fire_shards_in", "SPARKS", "C04_Drop", "full", 0, 200, 0.45, SHARD, "linearOut", "linearOut", {
 				count = 2,
 				lifetime = 0.2,
 				speed_range = { 5, 8 },
@@ -226,8 +197,8 @@ C06.beats = {
 		layers = {
 			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
 
-			em("flight_core", "CORE", "HardGlow", "full", 0, 150, 1.3, { WHITE, PALE, PALE }, "snap", "linearOut", {
-				count = 1, -- r13b: pale orb on every frame, never teal
+			em("flight_core", "CORE", "C04_Drop", "full", 0, 150, 1.3, { WHITE, PALE, PALE }, "snap", "linearOut", {
+				count = 1, -- pale water droplet on every frame
 				rate = 0,
 				lifetime = 0.15,
 				locked_to_part = true,
@@ -246,11 +217,11 @@ C06.beats = {
 			em(
 				"flight_trail",
 				"SPARKS",
-				"StreakClean",
+				"Wisp2",
 				"low",
 				0,
 				150,
-				3.2,
+				5.2,
 				{ CYAN, CYAN, CYAN },
 				"snap",
 				"linearOut",
@@ -258,11 +229,11 @@ C06.beats = {
 					count = 1,
 					rate = 0,
 					locked_to_part = true,
-					att_offset = { 0, 0, 4.64 },
+					att_offset = { 0, 0, 2.6 },
 					lifetime = 0.2,
 					speed_range = { 0.2, 0.5 },
 					spread = 3,
-					squash = -0.8,
+					squash = -0.55,
 					orient = "VelocityParallel",
 					aim = true,
 					emit_dir = "Front",
@@ -279,7 +250,7 @@ C06.beats = {
 	},
 	ability = {
 		{
-			-- slow proc: ring mark + "-15%" plate (static text) + frost bloom; DiceWiring does not play ability beats for C06 yet
+			-- Base slow: the status stamp plays this once per newly slowed enemy.
 			name = "slow",
 			dur_ms = 1500,
 			layers = {
@@ -316,21 +287,126 @@ C06.beats = {
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
 					neon = false,
 				}),
-				{
-					id = "proc_badge",
-					role = "BADGE",
-					kind = "text",
-					tier = "full",
-					start_ms = 0,
-					dur_ms = 1500,
-					curves = { size = "backOut", alpha = "snap" },
-					alpha_keys = { { 0, 0.1 }, { 0.85, 0.1 }, { 1, 1 } }, -- opaque plate, fade only at the end
-					colors = { CYAN, ICE },
-					size_studs = { 2.4, 1.0, 2.4 },
-					text = "-15%", -- static; the server slow value is not wired
-					count = 0,
-					anchor = "enemy",
-				},
+			},
+		},
+
+		{ -- [2] Ribbon: wet wake and a small water ring on each affected enemy.
+			name = "ribbon",
+			dur_ms = 650,
+			layers = {
+				em(
+					"ribbon_ripple",
+					"RING",
+					"Ripple",
+					"low",
+					0,
+					550,
+					4.2,
+					{ PALE, CYAN, UNDER },
+					"outCubic",
+					"linearOut",
+					{
+						count = 1,
+						lifetime = 0.55,
+						orient = "VelocityPerpendicular",
+						emit_dir = "Top",
+						spread = 0,
+						neon = true,
+					}
+				),
+				em("ribbon_spray", "SPARKS", "C04_Drop", "full", 0, 250, 1.8, GLINT, "outCubic", "linearOut", {
+					count = 4,
+					lifetime = 0.5,
+					speed_range = { 2, 5 },
+					spread = 180,
+					squash = -0.5,
+					neon = true,
+				}),
+			},
+		},
+		{ -- [3] Undertow: a narrowing current indicates each gathered enemy.
+			name = "undertow",
+			dur_ms = 650,
+			layers = {
+				em("undertow_current", "RING", "Spiral", "low", 0, 650, 4.8, HALO, "snap", "linearOut", {
+					count = 1,
+					lifetime = 0.65,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					spread = 0,
+					rot_speed = { -180, -180 },
+					size_keys = { { 0, 4.8 }, { 0.7, 1.8 }, { 1, 0.7 } },
+					neon = true,
+				}),
+				em("undertow_mist", "GLOW", "Mist", "full", 0, 250, 2.4, HALO, "linearOut", "linearOut", {
+					count = 2,
+					lifetime = 0.6,
+					speed_range = { 1, 3 },
+					shape = "Disc",
+					shape_style = "Surface",
+					shape_in_out = "Inward",
+					neon = false,
+				}),
+			},
+		},
+		{ -- [4] Squall: the critical-hit freeze gets its own crystalline burst.
+			name = "squall",
+			dur_ms = 1000,
+			layers = {
+				em("squall_flake", "CORE", "C06_Snowflake2", "low", 0, 1000, 4.0, GLINT, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 1,
+					flat = true,
+					rot_speed = { 35, 35 },
+					neon = true,
+				}),
+				em("squall_shards", "SPARKS", "R01_IceShard2", "full", 0, 400, 1, SHARD, "linearOut", "linearOut", {
+					count = 5,
+					lifetime = 0.6,
+					speed_range = { 2, 6 },
+					spread = 180,
+					neon = false,
+				}),
+			},
+		},
+		{ -- [5] Whirlpool: a large, sustained rotating current on the zone's centre.
+			name = "whirlpool",
+			dur_ms = 1000,
+			loop = true,
+			layers = {
+				em(
+					"whirlpool_current",
+					"RING",
+					"Spiral",
+					"low",
+					0,
+					1000,
+					12,
+					{ PALE, CYAN, UNDER },
+					"snap",
+					"linearOut",
+					{
+						count = 1,
+						rate = 1,
+						lifetime = 1,
+						orient = "VelocityPerpendicular",
+						emit_dir = "Top",
+						spread = 0,
+						rot_speed = { -90, -90 },
+						alpha_keys = { { 0, 0.4 }, { 0.7, 0.45 }, { 1, 1 } },
+						neon = true,
+					}
+				),
+				em("whirlpool_wake", "GLOW", "W1WindRing", "full", 0, 1000, 9, HALO, "snap", "linearOut", {
+					count = 1,
+					rate = 1,
+					lifetime = 1,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					spread = 0,
+					rot_speed = { 45, 45 },
+					neon = false,
+				}),
 			},
 		},
 	},

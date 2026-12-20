@@ -6,6 +6,7 @@
 -- White only on flashes; bodies ride yellow -> amber -> orange. No ring and no star on the hit (study s8).
 -- Not expressible: the fire-gather tint when the shot is Boosted (the shot record has no Boosted before launch).
 local C07 = {}
+local B = require(script.Parent.Parent.W1CommonsBuild)
 
 C07.EXTRA_SCALE = 0.6 -- the chained hit is softer/smaller; the server chainMul is 0.6
 
@@ -151,12 +152,22 @@ C07.schema = 2
 C07.id = "C07"
 C07.name = "Voltnap"
 C07.palette = { hot = FLASH, mid = ARC, cool = EDGE }
+C07.moveBeats = { jump = { 3 }, static = { 4 }, flash = { 5 }, thunder = { 6 }, storm = { 7 } }
+local flightRibbon = B.flightRibbon("c07", { FLASH, ARC, AMBER }, 0.23)
+flightRibbon.dur_ms = 150
+
 C07.beats = {
 	idle = {
 		-- one soft pulse every ~2 s, never empty at t=0
 		dur_ms = 2400,
 		loop = true,
 		layers = {
+			em("idle_arcs", "RING", "ArcCircle", "low", 0, 2400, 4.7, { ARC, AMBER, EDGE }, "snap", "snap", {
+				rate = 0.55, lifetime = 1.8, size_start = 4.7, speed = 0.01,
+				att_offset = { 0, -1.9, 0 }, orient = "VelocityPerpendicular", emit_dir = "Top",
+				rot_speed = { 45, 45 }, alpha_keys = { { 0, 1 }, { 0.2, 0.32 }, { 0.8, 0.5 }, { 1, 1 } },
+				neon = true, hold = true,
+			}),
 			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.2, { CORE, ARC, AMBER }, "easeOut", "snap", {
 				rate = 1.5,
 				lifetime = 2,
@@ -216,7 +227,7 @@ C07.beats = {
 				"flight_smear",
 				"SPARKS",
 				"StreakClean",
-				"low",
+				"full",
 				0,
 				150,
 				2.4,
@@ -240,6 +251,7 @@ C07.beats = {
 					neon = true,
 				}
 			),
+			flightRibbon,
 		},
 	},
 	hit = {
@@ -326,6 +338,48 @@ C07.beats = {
 					alpha_keys = { { 0, 0.1 }, { 0.7, 0.4 }, { 1, 1 } },
 					neon = true,
 				}),
+			},
+		},
+		{ -- [3] jump: a brief impact on the enemy selected by the kill jump
+			name = "jump",
+			dur_ms = 300,
+			layers = {
+				layer("beam", "jump_arc", "TRAIL", "low", "SoftGlow", 0, 150, 0.45, { ARC }, "snap", "linearOut", {}),
+				em("jump_flash", "FLASH", "Sparkle4", "low", 0, 180, 2.0, BODY, "outCubic", "linearOut", { count = 1, lifetime = 0.18, size_start = 0.5, neon = true }),
+				em("jump_sparks", "SPARKS", "Ember", "full", 0, 250, 0.5, SPARK, "linearOut", "linearOut", { count = 3, lifetime = 0.25, speed_range = { 3, 7 }, spread = 180, drag = 4, neon = true }),
+			},
+		},
+		{ -- [4] static: a small electric glint marks the stunned enemy
+			name = "static",
+			dur_ms = 350,
+			layers = {
+				em("static_bolt", "CORE", "Bolt", "low", 0, 300, 2.2, BODY, "snap", "linearOut", { count = 1, lifetime = 0.3, rot = { -15, 15 }, neon = true }),
+				em("static_glint", "FLASH", "Sparkle4", "full", 0, 200, 1.5, { FLASH, CORE, ARC }, "snap", "linearOut", { count = 1, lifetime = 0.2, neon = true }),
+			},
+		},
+		{ -- [5] flash: a compact burst accompanies the rapid hits
+			name = "flash",
+			dur_ms = 300,
+			layers = {
+				em("flash_core", "FLASH", "HardGlow", "low", 0, 160, 2.2, { FLASH, CORE, ARC }, "snap", "linearOut", { count = 1, lifetime = 0.16, neon = true }),
+				em("flash_streaks", "SPARKS", "ThinStreak", "full", 0, 250, 1.2, SPARK, "linearOut", "linearOut", { count = 3, lifetime = 0.25, speed_range = { 4, 8 }, spread = 180, drag = 5, orient = "VelocityParallel", neon = true }),
+			},
+		},
+		{ -- [6] thunder: a stronger vertical strike for a large enemy
+			name = "thunder",
+			dur_ms = 450,
+			layers = {
+				em("thunder_bolt", "CORE", "Bolt", "low", 0, 350, 4.0, { FLASH, CORE, AMBER }, "snap", "linearOut", { count = 1, lifetime = 0.35, att_offset = { 0, 2, 0 }, neon = true }),
+				em("thunder_flash", "FLASH", "Sparkle4", "full", 80, 200, 2.8, BODY, "outCubic", "linearOut", { count = 1, lifetime = 0.2, neon = true }),
+			},
+		},
+		{ -- [7] storm: a small spark at each selected enemy
+			name = "storm",
+			dur_ms = 300,
+			layers = {
+				layer("beam", "storm_arc", "TRAIL", "low", "SoftGlow", 0, 150, 0.35, { ARC }, "snap", "linearOut", {}),
+				em("storm_bolt", "CORE", "Bolt", "low", 0, 250, 2.0, BODY, "snap", "linearOut", { count = 1, lifetime = 0.25, rot = { -45, 45 }, neon = true }),
+				em("storm_sparks", "SPARKS", "Ember", "full", 0, 250, 0.5, SPARK, "linearOut", "linearOut", { count = 3, lifetime = 0.25, speed_range = { 3, 6 }, spread = 180, drag = 4, neon = true }),
 			},
 		},
 	},

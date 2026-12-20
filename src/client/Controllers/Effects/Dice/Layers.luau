@@ -815,7 +815,7 @@ function borrowCarrier(h: any, parent: any): any
 			return p
 		end, function(p)
 			p.Parent = nil
-		end, 8)
+		end, 30) -- simultaneous shots from two 15-cell boards share this carrier pool
 	end
 	local p = carrierPool.borrow()
 	if p then

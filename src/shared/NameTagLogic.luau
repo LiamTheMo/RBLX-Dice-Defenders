@@ -1,6 +1,6 @@
 -- Overhead player tag (name + level): pure text, style and "which tags are drawn" rules. The Roblox bits are in
 -- Controllers/PlayerNameTags (client) and the Level attribute is set by Services/PlayerLevelService (server).
--- Design values are px for a BillboardGui sized in offset.
+-- Billboard dimensions are in studs; row heights are relative layout weights.
 
 local TitleDefs = require(script.Parent.TitleDefs)
 
@@ -14,17 +14,15 @@ NameTagLogic.MAX_NAME_CHARS = 20
 
 NameTagLogic.Style = {
 	Font = Enum.Font.FredokaOne,
-	Size = Vector2.new(200, 62), -- title 16 + level 18 + name 28
+	Size = Vector2.new(150, 48), -- layout proportions: title 12 + level 14 + name 22
+	StudSize = Vector2.new(7.65, 2.448),
 	StudsOffset = Vector3.new(0, 2.9, 0), -- above the Head, clear of hats
 	LevelColor = Color3.fromRGB(249, 199, 53), -- the game's gold
 	NameColor = Color3.new(1, 1, 1),
 	StrokeColor = Color3.fromRGB(9, 14, 24),
-	StrokeThickness = 2,
-	LevelTextSize = 15,
-	NameTextSize = 20,
-	LevelHeight = 18,
-	TitleTextSize = 14,
-	TitleHeight = 16,
+	StrokeThickness = 1.5,
+	LevelHeight = 14,
+	TitleHeight = 12,
 }
 
 -- "Level 36"; nil, 0 or garbage clamps to 1.

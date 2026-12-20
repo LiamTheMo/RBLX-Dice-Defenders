@@ -52,8 +52,14 @@ test(
 		for w = 1, Worlds.Count do
 			for _, v in Worlds.Info[w].Variants do
 				expect(math.abs(Worlds.ScaleFor(v, 5) * 5 - T[v.Role] * v.Scale) < 1e-6, "ScaleFor " .. v.Id)
-				if EnemyAssets.Models[v.Model] then -- a model with its own size: the fine-tune may not blur the hierarchy (+-10%)
-					expect(v.Scale >= 0.9 and v.Scale <= 1.1, "fine-tune range " .. v.Id)
+				if EnemyAssets.Models[v.Model] then
+					-- These four World 1 models deliberately use twice the previous size.
+					local enlarged = v.Id == "W1N2" or v.Id == "W1N3" or v.Id == "W1E2" or v.Id == "W1E3"
+					if enlarged then
+						expectEq(v.Scale, 2, "requested scale " .. v.Id)
+					else
+						expect(v.Scale >= 0.9 and v.Scale <= 1.1, "fine-tune range " .. v.Id)
+					end
 				end
 			end
 		end

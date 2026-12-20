@@ -120,4 +120,22 @@ function W1CommonsBuild.summon(p: string, ramp: { string }, mote: string): { [st
 	}
 end
 
+-- The carrier traverses a short lane in just a few frames. A ribbon joins its sampled positions
+-- even when the particle stream has only emitted once before impact.
+function W1CommonsBuild.flightRibbon(prefix: string, colors: { string }, width: number): Layer
+	return {
+		id = prefix .. "_fl_ribbon",
+		role = "TRAIL",
+		kind = "trail",
+		tier = "low",
+		start_ms = 0,
+		dur_ms = 400,
+		lifetime = 0.13,
+		curves = { size = "linearOut", alpha = "linearOut" },
+		colors = colors,
+		size_studs = { width, 1, 1 },
+		count = 0,
+	}
+end
+
 return W1CommonsBuild

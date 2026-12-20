@@ -26,7 +26,7 @@ local W1 = table.freeze({
 })
 
 local W2 = table.freeze({
-	Solo = table.freeze({ row(Layout.ORIGIN, -9.1, 12, 0, 11.2, 10.3, 12) }),
+	Solo = table.freeze({ row(Layout.ORIGIN, -20.3, -8.5, -20.3, -3.5, -20.3, 1.5) }),
 	Coop = table.freeze({
 		row(Layout.COOP_ORIGIN, 18.9, -5.6, 18.7, -11, 23.7, -4.5),
 		row(Layout.COOP_ORIGIN, 17.7, 4.6, 17.25, 10.3, 18.5, 16.8),

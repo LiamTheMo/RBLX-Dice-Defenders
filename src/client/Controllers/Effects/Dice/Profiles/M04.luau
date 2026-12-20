@@ -1,19 +1,7 @@
 --!strict
 -- M04 Twin Void (Mythic, World 4), schema 2, identity build (docs/DICE_IDENTITY_VFX.md M04, docs/DICE_IDENTITY_VFX_BUILD_MYTHIC.md).
--- Look only: the server owns every number. Blue pulls, red repels, violet is what happens when they meet. No figure.
--- IDLE "paired orbs on an infinity path": a blue and a red orb (Fx_Orb meshes on the baked clip M04_idle, ClipData/M04) chase each other
--- along a figure-8 around the die, a faint InfinityLoop plate under their path, blue inflow streaks pulled in and red outflow sparks
--- pushed out, a pale hex shell (KA_HexDome, the "nothing reaches me" barrier) and a 9 stud blue-violet ground light pool. Roles CORE /
--- SPARKS / GLOW (3) + 2 orb meshes = 5 layers. Live: path 1 + inflow 10 + outflow 8 + shell 1 + pool 1 = 21 (Mythic cap 28); the orbs
--- are clip meshes. Low keeps the two orbs. Flare every 8 s (the Mythic minimum): the orbs cross, a violet spark star (M04_DiamondBurst2).
--- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md), blue / red / violet recolour: Tech Sphere (hex shell, orbit), Gravity (needles:
--- gather), Pull burst (inflow, collapse).
--- REAL moveset (src/shared/Movesets/Mythic.luau M04): gather (blue, odd shots: vacuum), red (even shots: detonation), purple (red within
--- 2 s of blue: collision), focus (passive: no beat), rift (Evo 1, every 12th: a dark tear), capstone collapse (Tap).
--- Beat table (ability index = order below): [1] gather 600 ms (at the target), [2] red 500 ms (at the target), [3] purple_cross 500 ms
--- (down the lane: the orbs collide), [4] purple_burst 700 ms (at the target: violet burst), [5] rift loop 2000 ms (at the target, held 4 s),
--- [6] collapse_fuse 700 ms (ULTIMATE a, on the die), [7] collapse_beam 900 ms (ULTIMATE b, down the lane), [8] collapse_crush 800 ms
--- (ULTIMATE c, at the lane centre: inward lines, the scar).
+-- Indigo and rose satellites orbit above a diamond path. Collision flashes violet.
+-- Rift and the evolved Collapse scar use the server zone, independent of enemy movement.
 local B = require(script.Parent.Parent.W1CommonsBuild)
 local H = require(script.Parent.Parent.W1EpicsBuild)
 local G = require(script.Parent.Parent.W1GrandBuild)
@@ -23,7 +11,7 @@ local em = B.em
 local M04 = {}
 
 local BLU, RED, VIO, ICE, PINK, NAVY, PALEV =
-	"#2F6BFF", "#E02D3C", "#8A4DFF", "#A9C8FF", "#FF8A92", "#0A1F7A", "#D8C2FF"
+	"#695AFF", "#F32677", "#B845F0", "#C1C9FF", "#F25FB5", "#281263", "#FDE4FC"
 local BLUES = { ICE, BLU, NAVY }
 local REDS = { PINK, RED, "#7A1020" }
 local VIOS = { PALEV, VIO, "#3A1A80" }
@@ -51,8 +39,8 @@ end
 
 local function hit(sfx: string, k: number, chips: number)
 	return H.hit("m04", sfx, k, chips, {
-		flash = "SoftGlow",
-		chip = "HardGlow",
+		flash = "StarFine",
+		chip = "CrystalShard",
 		chipNeon = true,
 		hot = WHITEV,
 		ramp = VIOS,
@@ -64,7 +52,7 @@ local function hit(sfx: string, k: number, chips: number)
 				"low",
 				0,
 				300,
-				3.2 * kk,
+				4.7 * kk,
 				VIOS,
 				"outCubic",
 				"decay",
@@ -90,6 +78,7 @@ local function orbPop(id: string, at: number, life: number, size: number, colors
 end
 
 M04.schema = 2
+M04.muzzleOffset = { 0, 1.6, -2.08 } -- front gem on the upper bevel
 M04.id = "M04"
 M04.name = "Twin Void"
 M04.palette = { hot = PALEV, mid = VIO, cool = NAVY }
@@ -98,7 +87,7 @@ M04.moveBeats = {
 	red = { 2 },
 	purple = { 3, 4 },
 	rift = { 5 },
-	collapse = { 6, 7, 8 },
+	collapse = { 6, 7, 8, 5 },
 }
 M04.beats = {
 	idle = {
@@ -127,14 +116,14 @@ M04.beats = {
 				"CORE",
 				"InfinityLoop",
 				"full",
-				9.5,
+				8.2,
 				{ PALEV, VIO, VIO },
 				{ 0, 0.4, 0 },
-				0.7,
+				0.42,
 				true,
 				0
 			),
-			M.stream("idle_inflow", "SPARKS", "Streak", "full", 1.6, BLUES, 8, 1.2, 3, {
+			M.stream("idle_inflow", "SPARKS", "ThinStreak", "full", 1.6, BLUES, 8, 1.2, 3, {
 				spread = 180,
 				shape = "Sphere",
 				shape_style = "Surface",
@@ -142,7 +131,7 @@ M04.beats = {
 				orient = "VelocityParallel",
 				att_offset = { 0, 0.4, 0 },
 			}),
-			M.stream("idle_outflow", "SPARKS", "Ember", "full", 0.5, REDS, 6, 1.2, 2.6, {
+			M.stream("idle_outflow", "SPARKS", "E02_MirrorDiamond2", "full", 0.5, REDS, 6, 1.2, 2.6, {
 				spread = 180,
 				shape = "Sphere",
 				shape_style = "Surface",
@@ -150,11 +139,11 @@ M04.beats = {
 				att_offset = { 0, 0.4, 0 },
 			}),
 			M.steady("idle_shell", "GLOW", "KA_HexDome", "full", 7, SHELL, { 0, 0.4, 0 }, 0.82, false, 4),
-			M.pool("idle_pool", 9, { BLU, VIO, NAVY }),
+			M.pool("idle_pool", 9, { PINK, VIO, NAVY }),
 		},
 	},
-	fire = M.fire("m04", WHITEV, "HardGlow", { 0, 1.2, 0 }),
-	flight = M.flight("m04", "CometHead", "StreakRev", "HardGlow", { BLU, VIO, PALEV }, { PALEV, VIO, BLU }),
+	fire = M.fire("m04", WHITEV, "M04_SuitDiamond", M04.muzzleOffset),
+	flight = M.flight("m04", "L10_Orb3", "StreakRev", "M04_SuitDiamond", REDS, BLUES),
 	hit = {
 		normal = hit("", 1, 8),
 		heavy = hit("_heavy", 1.25, 10),
@@ -166,7 +155,7 @@ M04.beats = {
 			dur_ms = 600,
 			layers = {
 				G.flat("ga_plate", "GravitySpoke", "low", 0, 550, 7, BLUES, 1.5, -200, { att_offset = { 0, -1.0, 0 } }),
-				G.pull("ga_pull", "SPARKS", "Streak", "full", 0, 500, 1.4, BLUES, 14, 10, 18, {
+				G.pull("ga_pull", "SPARKS", "ThinStreak", "full", 0, 500, 1.4, BLUES, 14, 10, 18, {
 					orient = "VelocityParallel",
 					att_offset = { 0, 0.8, 0 },
 				}),
@@ -197,17 +186,17 @@ M04.beats = {
 					REDS,
 					{ drag = 4, att_offset = { 0, 1.2, 0 } }
 				),
-				G.pop("rd_flash", "FLASH", "SoftGlow", "low", 0, 220, 4, REDS, 1, { att_offset = { 0, 1.2, 0 } }),
+				G.pop("rd_flash", "FLASH", "CK_Burst8", "low", 0, 220, 4, REDS, 1, { att_offset = { 0, 1.2, 0 } }),
 			},
 		},
 		{ -- [3] purple a (CORE + SPARKS, 0.5 s): the blue and red orbs collide in front of the die and merge into a violet orb
 			name = "purple_cross",
 			dur_ms = 500,
 			layers = {
-				orbPop("pc_blue", 0, 400, 2.6, BLUES, { emit_dir = "Right", speed = 14, att_offset = { -3, 1, -3 } }),
-				orbPop("pc_red", 0, 400, 2.6, REDS, { emit_dir = "Left", speed = 14, att_offset = { 3, 1, -3 } }),
+				orbPop("pc_blue", 0, 400, 2.6, BLUES, { tier = "low", emit_dir = "Right", speed = 14, att_offset = { -3, 1, -3 } }),
+				orbPop("pc_red", 0, 400, 2.6, REDS, { tier = "low", emit_dir = "Left", speed = 14, att_offset = { 3, 1, -3 } }),
 				orbPop("pc_violet", 280, 250, 4, VIOS, { att_offset = { 0, 1, -3 } }),
-				G.burst("pc_sparks", "HardGlow", "full", 250, 250, 10, 6, 14, VIOS, { att_offset = { 0, 1, -3 } }),
+				G.burst("pc_sparks", "CrystalShard", "full", 250, 250, 10, 6, 14, VIOS, { att_offset = { 0, 1, -3 } }),
 			},
 		},
 		{ -- [4] purple b (CORE + RING + SPARKS + FLASH, 0.7 s): the violet orb bursts on the target: a ring-less shock, a big star
@@ -235,10 +224,10 @@ M04.beats = {
 					VIOS,
 					{ drag = 4, att_offset = { 0, 1.4, 0 } }
 				),
-				G.pop("pb_flash", "FLASH", "SoftGlow", "low", 0, 250, 6, WHITEV, 1.5, { att_offset = { 0, 1.4, 0 } }),
+				G.pop("pb_flash", "FLASH", "M04_DiamondBurst2", "low", 0, 250, 6, WHITEV, 1.5, { att_offset = { 0, 1.4, 0 } }),
 			},
 		},
-		{ -- [5] rift (CORE + SPARKS + GLOW, 2 s per cycle, held 4 s): a dark tear opens on the strongest enemy, a black split with a violet edge (Evo 1)
+		{ -- [5] rift (CORE + SPARKS + GLOW, 2 s per cycle, held 4 s): a dark tear opens on the ground zone, a black split with a violet edge (Evo 1)
 			name = "rift",
 			dur_ms = 2000,
 			loop = true,
@@ -256,11 +245,11 @@ M04.beats = {
 					0,
 					{ neon = false }
 				),
-				M.steady("rf_edge", "GLOW", "CK_CrackLine", "full", 5.6, VIOS, { 0, 1.4, 0 }, 0.55, false, 0),
+				M.steady("rf_edge", "GLOW", "CK_CrackLine", "full", 5.6, VIOS, { 0, 1.4, 0 }, 0.22, false, 0),
 				M.stream(
 					"rf_sparks",
 					"SPARKS",
-					"HardGlow",
+					"M04_SuitDiamond",
 					"full",
 					0.5,
 					VIOS,
@@ -303,7 +292,7 @@ M04.beats = {
 					480,
 					{ att_offset = { 0, 3, 0 }, orient = "FacingCamera", emit_dir = "Front" }
 				),
-				em("cf_glow", "GLOW", "SoftGlow", "low", 300, 400, 8, VIOS, "easeOut", "decay", {
+				em("cf_glow", "GLOW", "M05_Portal2", "low", 300, 400, 8, VIOS, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.4,
 					size_start = 2,
@@ -321,12 +310,12 @@ M04.beats = {
 					count = 1,
 					rate = 40,
 					lifetime = 0.35,
-					speed = 0.4,
+					speed = 64,
 					size_start = 6,
 					squash = -0.4,
 					emit_dir = "Front",
 					orient = "VelocityParallel",
-					att_offset = { 0, 0.8, 6 },
+					att_offset = { 0, 0.8, -1 },
 					neon = true,
 				}),
 				orbPop("cb_orb", 0, 800, 6, WHITEV, { att_offset = { 0, 1, -1.5 } }),
@@ -349,7 +338,7 @@ M04.beats = {
 			name = "collapse_crush",
 			dur_ms = 800,
 			layers = {
-				G.flat("cc_spokes", "GravitySpoke", "low", 0, 700, 14, VIOS, 3, 300, {}),
+				G.flat("cc_spokes", "GravitySpoke", "low", 0, 700, 3, VIOS, 14, -300, {}),
 				G.pull(
 					"cc_lines",
 					"SPARKS",

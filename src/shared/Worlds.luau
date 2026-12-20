@@ -76,15 +76,15 @@ Worlds.Info = table.freeze({
 		Icon = "BannerDice", -- TODO art: a Rift Dungeon banner (existing Play banner as a placeholder)
 		Map = 1, -- Layout world whose routes and map it uses
 		Variants = {
-			variant("W1N1", "Grunt", "Rift Ant", "Ant", "#7B4FD6"),
-			variant("W1N2", "Grunt", "Orc", "Orc", "#3A2A6B"),
-			variant("W1N3", "Grunt", "Rift Knight", "Knight", "#6A55A8"),
-			variant("W1F1", "Runner", "Scout Ant", "ScoutAnt", "#27D6FF"),
+			variant("W1N1", "Grunt", "Rift Ant", "Ant", "#7B4FD6", 0.9),
+			variant("W1N2", "Grunt", "Orc", "Orc", "#3A2A6B", 2),
+			variant("W1N3", "Grunt", "Rift Knight", "Knight", "#6A55A8", 2),
+			variant("W1F1", "Runner", "Scout Ant", "ScoutAnt", "#27D6FF", 0.9),
 			variant("W1F2", "Runner", "Goblin", "Goblin", "#8F6BFF"),
 			variant("W1F3", "Runner", "Rift Mage", "Mage", "#8F6BFF"),
-			variant("W1E1", "Brute", "Queen Ant", "QueenAnt", "#4B2F8C"),
-			variant("W1E2", "Brute", "High Orc", "HighOrc", "#1B1633"),
-			variant("W1E3", "Brute", "Heavy Knight", "HeavyKnight", "#D8B35A"),
+			variant("W1E1", "Brute", "Queen Ant", "QueenAnt", "#4B2F8C", 0.9),
+			variant("W1E2", "Brute", "High Orc", "HighOrc", "#1B1633", 2),
+			variant("W1E3", "Brute", "Heavy Knight", "HeavyKnight", "#D8B35A", 2),
 			variant("W1B1", "Boss", "King Ant", "KingAnt", "#3A2A33", 1, "GoblinKing"),
 			variant("W1B2", "Boss", "Mage Orc", "MageOrc", "#6A2A6B", 1, "CursedKing"),
 			variant("W1B3", "Boss", "Crimson Knight", "CrimsonKnight", "#8A1C2B", 1, "CourtJester"),

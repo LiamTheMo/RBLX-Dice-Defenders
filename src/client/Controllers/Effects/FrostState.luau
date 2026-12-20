@@ -1,7 +1,7 @@
 --!strict
 -- Client-only choices from the replicated ability and board records. No combat state is modified.
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
-local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
+local BossAbilityLib = require(game:GetService("ReplicatedStorage").Shared.BossAbilityLib)
 local Data = require(script.Parent.BossFxData)
 local Frost = {}
 
@@ -34,7 +34,7 @@ function Frost.landing(dist: number, info: any): number?
 	end
 	local target = info.LandDistance or info.Distance
 	return if validNumber(target)
-		then math.clamp(target, dist, math.min(last, dist + Layout.PathLength * Bosses.Ability.IceDragon.Advance))
+		then math.clamp(target, dist, math.min(last, dist + Layout.PathLength * BossAbilityLib.Abilities.WhiteoutDive.Ops[1].Advance))
 		else dist
 end
 

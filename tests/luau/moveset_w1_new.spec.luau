@@ -667,6 +667,22 @@ end)
 
 -- M01 Dreadwing ----------------------------------------------------------------------------------------------------------------------
 
+test("M01: Dread markers name only affected enemies", function()
+	local state, die = solo("M01", 7, 2)
+	for i = 1, 4 do
+		addEnemy(state, "Grunt", HUGE, 100 - i * 10)
+	end
+	untilHits(state, die, 1)
+	for _, move in { "M01.terror", "M01.wyrm", "M01.sovereign" } do
+		local rec = lastRecord(state, move)
+		expectEq(#rec.VisualIds, 3, move)
+		for i = 1, 3 do
+			expect(table.find(rec.VisualIds, state.enemies[i].id) ~= nil, move)
+		end
+		expectEq(#rec.Ids, 0, "status does not invent hit victims")
+	end
+end)
+
 test("M01: breath and Dread, contagion on a Dread kill, terror, roar, Evo 1 and 2, boss halving", function()
 	local base = Dice.Types.M01.base
 	-- breath: the front enemy and 2 behind; the 2 behind take 50%; all three get Dread
@@ -700,6 +716,7 @@ test("M01: breath and Dread, contagion on a Dread kill, terror, roar, Evo 1 and 
 	dead.weak = { mul = 1.15, at = s1.lastNow + 4 }
 	Match.Fire(s1, "KillA", 1, { enemy = dead })
 	expectEq(fired(s1, "M01").contagion, 1, "a Dread kill fires it")
+	expectEq(lastRecord(s1, "M01.contagion").FxFrom.At, dead.dist, "origin survives enemy cleanup")
 	expect(lost(n1) > 0 and lost(n2) > 0 and lost(n3) == 0, "the 2 nearest are hit")
 	expect(n1.weak ~= nil and n2.weak ~= nil and n3.weak == nil, "Dread jumps to them")
 	-- an expired Dread does not count, and a lane with no one left does not crash

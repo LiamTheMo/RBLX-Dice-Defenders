@@ -1,9 +1,6 @@
 --!strict
 -- E02 Effigy (Epic, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/E02_Effigy/BRIEF.md).
--- Look only: the server owns every number. Grey stone die, gold belt and glowing fissure on the right top rim (die-local
--- (-1.7, 2.0, 0), model axes note: Roblox = (-x, z, y) of the Blender point), praying stone hands floating at the rear (OrnamentData E02,
--- hover die-local (-1.5, 3.0, 1.5)); the hand rock and the sink are the clip. Epic caps: <= 3 roles per beat, <= 5 layers, live <= 30
--- (Low 15), idle live <= 5.
+-- Gold pressure builds along the split stone rim. A praying-hands sigil marks tribute.
 -- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): KingAnt_Crack01 + KA_CrackNet (fissure decal: kneel_crack, prostrate_crack),
 -- MageOrc_TargetCircle (rune plate ring: kneel_ring, prostrate_ring), MageOrc_Gravity (inward pull: tribute_flow).
 -- REAL moveset (src/shared/Movesets/Epic.luau, docs/DICE_MOVESETS_W1_NEW.md 5.2): kneel (Cd smash + freeze), threshold (Lane gate),
@@ -23,8 +20,8 @@ local STONE, SHADE, DEEP, GOLD, PALE, GLINT = "#837F97", "#564E63", "#332B3B", "
 local HOT = { GLINT, PALE, GOLD }
 local RAMP = { PALE, GOLD, SHADE }
 local DUST = { STONE, SHADE, DEEP }
-local HANDS = { -1.5, 2.2, 1.5 } -- die-top anchor (charm removed, O-030), die-local
-local FISS = { -1.7, 2.0, 0 } -- glowing fissure on the right top rim
+local FISS = { -1.70, 2.06, 0 } -- top of the glowing seam
+E02.muzzleOffset = FISS
 
 -- Impact: gold star flash, stone chips and a short gold crack on the floor. k grows with the enemy.
 local function hit(sfx: string, k: number, chips: number)
@@ -51,11 +48,11 @@ E02.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			G.plate("idle_halo", "GlyphRing", "low", 0, 2000, 6, { PALE, GOLD, SHADE }, 30, {
+			G.plate("idle_halo", "GlyphRing", "low", 0, 2000, 3.4, { PALE, GOLD, SHADE }, 30, {
 				rate = 1,
 				count = 0,
-				att_offset = { 0, 1.5, 0 },
-				alpha_keys = { { 0, 1 }, { 0.25, 0.3 }, { 0.75, 0.3 }, { 1, 1 } },
+				att_offset = { 0, 2.10, 0 },
+				alpha_keys = { { 0, 1 }, { 0.25, 0.48 }, { 0.75, 0.48 }, { 1, 1 } },
 				hold = true,
 			}),
 			em("idle_hands", "SPARKS", "PrayHands", "full", 0, 2000, 1.3, { PALE, GOLD, GOLD }, "easeOut", "linearOut", {
@@ -64,7 +61,7 @@ E02.beats = {
 				speed = 0.6,
 				spread = 10,
 				emit_dir = "Top",
-				att_offset = { 0, 2.0, 0 },
+				att_offset = FISS,
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -112,7 +109,7 @@ E02.beats = {
 			}),
 		},
 	},
-	-- Windup: the hands part (the clip), a gold flare and a dust puff between them.
+	-- The fissure lights first, then sheds glowing grit.
 	fire = {
 		dur_ms = 250,
 		layers = {
@@ -120,16 +117,16 @@ E02.beats = {
 				count = 1,
 				lifetime = 0.12,
 				size_start = 0.8,
-				att_offset = HANDS,
+				att_offset = FISS,
 				neon = true,
 			}),
-			G.flash("fire_hands", "PrayHands", "full", 0, 1.6, HOT, { lifetime = 0.14, att_offset = HANDS }),
-			em("fire_dust", "SMOKE-DUST", "Dust", "low", 0, 250, 0.8, DUST, "outExpo", "linearOut", {
+			G.flash("fire_seam", "Star8", "full", 25, 2.1, HOT, { lifetime = 0.14, att_offset = FISS }),
+			em("fire_dust", "SMOKE-DUST", "Dust", "low", 35, 215, 0.8, DUST, "outExpo", "linearOut", {
 				count = 3,
-				lifetime = 0.25,
-				speed = 1.5,
+				lifetime = 0.21,
+				speed = 3.5,
 				spread = 60,
-				att_offset = HANDS,
+				att_offset = FISS,
 				neon = false,
 			}),
 		},
@@ -138,8 +135,10 @@ E02.beats = {
 	flight = {
 		dur_ms = 500,
 		layers = {
-			em("fl_core", "CORE", "HardGlow", "low", 0, 500, 1.0, { GLINT, PALE, GOLD }, "snap", "linearOut", {
+			em("fl_core", "CORE", "HardGlow", "low", 0, 500, 1.9, { GLINT, PALE, GOLD }, "snap", "linearOut", {
 				count = 1,
+				size_start = 1.9,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 0.8,
@@ -150,6 +149,7 @@ E02.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
+			B.flightRibbon("e02", { GOLD, SHADE }, 0.46),
 			em("fl_rocks", "SPARKS", "Chip", "full", 0, 500, 0.5, DUST, "snap", "linearOut", {
 				count = 1,
 				rate = 14,
@@ -162,12 +162,12 @@ E02.beats = {
 				rot = { 0, 360 },
 				neon = false,
 			}),
-			em("fl_dust", "SMOKE-DUST", "Dust", "low", 0, 500, 1.4, DUST, "outExpo", "linearOut", {
+			em("fl_dust", "SPARKS", "Dust", "full", 0, 500, 1.4, DUST, "outExpo", "linearOut", {
 				count = 1,
 				rate = 10,
 				lifetime = 0.4,
 				speed = 0.3,
-				locked_to_part = true,
+				locked_to_part = false,
 				att_offset = { 0, 0, 0.8 },
 				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
 				neon = false,
@@ -186,17 +186,17 @@ E02.beats = {
 			layers = {
 				B.decal("kneel_crack", "KA_CrackNet", "low", 600, 4.5, 4.5, GOLD),
 				G.plate("kneel_plate", "GlyphRing", "low", 0, 600, 5, { PALE, GOLD, SHADE }, 40),
-				em("kneel_chev", "CORE", "KneelChevron", "full", 0, 600, 1.4, HOT, "easeOut", "linearOut", {
+				em("kneel_chev", "CORE", "KneelChevron", "full", 0, 600, 1.9, HOT, "easeOut", "linearOut", {
 					count = 1,
 					lifetime = 0.6,
 					size_start = 0.8,
-					speed = 2,
+					speed = 6,
 					emit_dir = "Bottom",
 					att_offset = { 0, 3.2, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
-				G.burst("kneel_chips", "Chip", "full", 100, 0.35, 6, 12, 0.4, DUST, { role = "CORE", neon = false, spread = 80, emit_dir = "Top" }),
+				G.burst("kneel_chips", "Chip", "full", 240, 0.35, 6, 12, 0.4, DUST, { role = "CORE", neon = false, spread = 80, emit_dir = "Top" }),
 			},
 		},
 		{ -- [2] threshold (DECAL + FLASH + SPARKS, 0.4 s; kit Block pops): a thin gold gate line flashes across the lane, a glyph pops on it and gold streaks jump up
@@ -205,7 +205,7 @@ E02.beats = {
 			layers = {
 				B.decal("thr_line", "CK_Line", "low", 400, 14, 1.4, GOLD),
 				G.flash("thr_flash", "SoftGlow", "low", 0, 2.6, HOT),
-				G.flash("thr_glyph", "GlyphRing", "full", 60, 3.4, { PALE, GOLD, GOLD }, { lifetime = 0.3 }),
+				G.flash("thr_glyph", "CK_Lock", "full", 80, 3.4, { PALE, GOLD, GOLD }, { lifetime = 0.3 }),
 				em("thr_jump", "SPARKS", "ThinStreak", "full", 0, 400, 1.6, HOT, "linearOut", "linearOut", {
 					count = 6,
 					lifetime = 0.35,
@@ -253,11 +253,11 @@ E02.beats = {
 					shape = "Sphere",
 					shape_style = "Surface",
 					shape_in_out = "Inward",
-					att_offset = HANDS,
+					att_offset = FISS,
 					neon = true,
 				}),
-				G.glow("trf_pulse", "SoftGlow", "low", 400, 200, 2.0, HOT, { att_offset = HANDS }),
-				G.flash("trf_stamp", "PrayHands", "full", 400, 2.2, HOT, { lifetime = 0.22, att_offset = HANDS }),
+				G.glow("trf_pulse", "SoftGlow", "low", 400, 200, 2.0, HOT, { att_offset = FISS }),
+				G.flash("trf_stamp", "PrayHands", "full", 400, 2.2, HOT, { lifetime = 0.22, att_offset = FISS }),
 			},
 		},
 		{ -- [5] prostrate (RING + DECAL + SPARKS, 0.7 s; kit Shield-Break pop + Crack-01): a spiked ring slams out, a web of cracks, heavy stone debris thrown up (played at each smashed enemy)
@@ -265,7 +265,7 @@ E02.beats = {
 			dur_ms = 700,
 			layers = {
 				G.ring("pro_spike", "MO_SpikeRing", "low", 0, 450, 6, { PALE, GOLD, SHADE }, { alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } } }),
-				G.ring("pro_wave", "Shockwave", "full", 80, 400, 8, { GLINT, GOLD, SHADE }),
+				G.ring("pro_wave", "Shockwave", "full", 175, 400, 8, { GLINT, GOLD, SHADE }),
 				B.decal("pro_crack", "W2CrackVein", "low", 700, 3.8, 3.8, GOLD),
 				G.burst("pro_debris", "Chip", "full", 0, 0.5, 12, 16, 0.6, DUST, { neon = false, spread = 60, emit_dir = "Top", accel = { 0, -20, 0 } }),
 			},
@@ -297,14 +297,14 @@ E02.beats = {
 				}),
 				G.plate("rk_plate", "GlyphRing", "low", 0, 700, 7.5, { GLINT, GOLD, GOLD }, 70, { anchor = "ground" }),
 				G.ring("rk_ring", "RingThick", "full", 0, 500, 9, RAMP, { anchor = "ground" }),
-				G.flash("rk_flare", "PrayHands", "low", 0, 3.4, HOT, { att_offset = HANDS }),
+				G.flash("rk_flare", "PrayHands", "low", 80, 3.4, HOT, { att_offset = FISS }),
 			},
 		},
 		{ -- [7] reckoning 7b (CORE + RING + SPARKS, 0.4 s; kit Block / Blocked): a gold padlock stamps over each rooted enemy inside a small glyph ring, chips drift off
 			name = "reckoning_mark",
 			dur_ms = 400,
 			layers = {
-				em("rkm_lock", "CORE", "CK_Lock", "low", 0, 400, 1.3, HOT, "easeOut", "decay", {
+				em("rkm_lock", "CORE", "CK_Lock", "low", 0, 400, 1.85, HOT, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.4,
 					size_start = 0.7,

@@ -1,5 +1,5 @@
 --!strict
--- L04 Dream Rail (Legendary, World 2, violet #7A58D6): the lullaby train (docs/DICE_IDENTITY_VFX.md, LEG_A build in
+-- L04 Dream Rail (Legendary, World 2, glacial cyan): the lullaby train (docs/DICE_IDENTITY_VFX.md, LEG_A build in
 -- docs/DICE_IDENTITY_VFX_BUILD_LEG_A.md). Schema 2, authored on the die CENTRE (DiceOverhaul.MoveRouted). Look only: the server owns
 -- every number. Legendary caps: <= 3 roles per beat, <= 6 layers, idle live <= 20, Low keeps 2 non-flash layers. Front is -Z.
 -- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): Portal-01 swirl (dream tunnel), Heal aoe mist (drowse), Summoning hub (rails).
@@ -14,10 +14,10 @@ local em = B.em
 
 local L04 = {}
 
-local VIO, PALE, DEEP, NIGHT, GOLD = "#7A58D6", "#D9CCFF", "#35206E", "#150B33", "#FFD98A"
-local RAMP = { PALE, VIO, DEEP }
-local SOFT = { PALE, VIO, VIO }
-local WIN = { GOLD, PALE, VIO } -- lit windows
+local CYAN, PALE, DEEP, NIGHT, GOLD = "#46E5E7", "#DAFAFF", "#174F88", "#091933", "#FFD98A"
+local RAMP = { PALE, CYAN, DEEP }
+local SOFT = { PALE, CYAN, CYAN }
+local WIN = { GOLD, PALE, CYAN } -- lit windows
 
 local function beam(id: string, at: number, dur: number, color: string, w: number): { [string]: any }
 	return {
@@ -58,10 +58,11 @@ local function hit(sfx: string, k: number, chips: number, tier: number)
 	return b
 end
 
+L04.muzzleOffset = { 0, 1.9, -2.03 }
 L04.schema = 2
 L04.id = "L04"
 L04.name = "Dream Rail"
-L04.palette = { hot = PALE, mid = VIO, cool = DEEP }
+L04.palette = { hot = PALE, mid = CYAN, cool = DEEP }
 L04.moveBeats = {
 	line = { 1, 2, 3, 4 },
 	train = { 5, 6 },
@@ -71,28 +72,28 @@ L04.moveBeats = {
 }
 L04.beats = {
 	-- IDLE "ghost rails": two thin rails lie on the floor running 10 studs forward (one steady strip, not a ring), a ghost train (lit
-	-- windows) slides along them every ~6 s, sleepy bubbles and z glyphs rise from the die, a violet glow under it. Live ~10 (cap 20).
+	-- windows) slides along them every ~6 s, sleepy bubbles and z glyphs rise from the die, a cyan glow under it. Live ~10 (cap 20).
 	idle = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_rails", "RING", "RailTrack", "low", 0, 2000, 10, { PALE, VIO, VIO }, "linearOut", "linearOut", {
+			em("idle_rails", "RING", "RailTrack", "low", 0, 2000, 6.2, { PALE, CYAN, CYAN }, "linearOut", "linearOut", {
 				rate = 1,
 				lifetime = 2,
 				orient = "VelocityPerpendicular",
 				emit_dir = "Top",
 				rot = { 0, 0 },
-				att_offset = { 0, -1.9, -5.5 },
+				att_offset = { 0, -1.9, -2.9 },
 				alpha_keys = { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 				hold = true,
 			}),
-			em("idle_train", "SPARKS", "GhostTrain", "low", 0, 2000, 7, WIN, "linearOut", "linearOut", {
+			em("idle_train", "SPARKS", "GhostTrain", "low", 0, 2000, 4.3, WIN, "linearOut", "linearOut", {
 				rate = 0.17,
 				lifetime = 2,
 				speed = 4.5,
 				emit_dir = "Front",
-				att_offset = { 0, -0.6, -1 },
+				att_offset = { 0, 1.95, -1.65 },
 				alpha_keys = { { 0, 1 }, { 0.2, 0.45 }, { 0.8, 0.45 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -117,7 +118,7 @@ L04.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 4.5, { VIO, DEEP, DEEP }, "easeInOut", "pulse", {
+			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 4.5, { CYAN, DEEP, DEEP }, "easeInOut", "pulse", {
 				rate = 0.5,
 				lifetime = 2,
 				att_offset = { 0, -0.8, 0 },
@@ -127,15 +128,15 @@ L04.beats = {
 			}),
 		},
 	},
-	-- Windup: a violet bell flare over the die and a few bubbles lift off.
+	-- Windup: a cyan bell flare over the die and a few bubbles lift off.
 	fire = {
 		dur_ms = 250,
 		layers = {
-			em("fire_flare", "FLASH", "SoftGlow", "low", 0, 150, 2.6, SOFT, "easeOut", "decay", {
+			em("fire_flare", "FLASH", "Star8", "low", 0, 150, 2.6, SOFT, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.15,
 				size_start = 1,
-				att_offset = { 0, 0.8, -1.6 },
+				att_offset = L04.muzzleOffset,
 				neon = true,
 			}),
 			em("fire_bubbles", "SPARKS", "Bubble", "full", 0, 250, 0.4, SOFT, "linearOut", "linearOut", {
@@ -143,17 +144,19 @@ L04.beats = {
 				lifetime = 0.25,
 				speed = 4,
 				spread = 120,
-				att_offset = { 0, 0.8, -1.6 },
+				att_offset = L04.muzzleOffset,
 				neon = true,
 			}),
 		},
 	},
-	-- A bubble bolt with a soft violet tail (aimed Front, tail behind: memory vfx-trail-orientation-rule).
+	-- A bubble bolt with a soft cyan tail (aimed Front, tail behind: memory vfx-trail-orientation-rule).
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "Bubble", "low", 0, 400, 1.4, { PALE, VIO, DEEP }, "snap", "linearOut", {
+			em("fl_head", "CORE", "Star4", "low", 0, 400, 2.1, { PALE, CYAN, DEEP }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.1,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -164,7 +167,8 @@ L04.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.6, RAMP, "linearOut", "linearOut", {
+			B.flightRibbon("l04", { CYAN, DEEP }, 0.6),
+			em("fl_tail", "TRAIL", "RailTrack", "full", 0, 400, 2.1, RAMP, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -173,7 +177,7 @@ L04.beats = {
 				squash = -0.6,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.2 },
+				att_offset = { 0, 0, 1.55 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -255,8 +259,8 @@ L04.beats = {
 			dur_ms = 1800,
 			loop = true,
 			layers = {
-				beam("lh_beam", 0, 1800, VIO, 0.8),
-				em("lh_rail", "GLOW", "RailTrack", "low", 0, 1800, 9, { VIO, VIO, DEEP }, "linearOut", "pulse", {
+				beam("lh_beam", 0, 1800, CYAN, 0.8),
+				em("lh_rail", "GLOW", "RailTrack", "low", 0, 1800, 9, { CYAN, CYAN, DEEP }, "linearOut", "pulse", {
 					count = 1,
 					lifetime = 1.8,
 					orient = "VelocityPerpendicular",
@@ -288,7 +292,7 @@ L04.beats = {
 				}),
 			},
 		},
-		{ -- [5] train (CORE + SPARKS + GLOW, 1.1 s): a whole ghost train crosses the lane, windows spilling violet, a whistle puff at the nose
+		{ -- [5] train (CORE + SPARKS + GLOW, 1.1 s): a whole ghost train crosses the lane, windows spilling cyan, a whistle puff at the nose
 			name = "train",
 			dur_ms = 1100,
 			layers = {
@@ -319,11 +323,11 @@ L04.beats = {
 				}),
 			},
 		},
-		{ -- [6] train_hit (FLASH + SPARKS, 0.45 s): the train passes through each enemy, a violet smear and a puff
+		{ -- [6] train_hit (FLASH + SPARKS, 0.45 s): the train passes through each enemy, a cyan smear and a puff
 			name = "train_hit",
 			dur_ms = 450,
 			layers = {
-				em("th_flash", "FLASH", "GhostTrain", "low", 0, 300, 6, WIN, "easeOut", "decay", {
+				em("th_flash", "FLASH", "CK_Burst8", "low", 0, 300, 6, WIN, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.3,
 					size_start = 3,
@@ -337,7 +341,7 @@ L04.beats = {
 					0,
 					400,
 					1.4,
-					{ PALE, VIO, NIGHT },
+					{ PALE, CYAN, NIGHT },
 					"linearOut",
 					"linearOut",
 					{
@@ -372,7 +376,7 @@ L04.beats = {
 					att_offset = { 0, 2.4, 0 },
 					neon = true,
 				}),
-				em("dz_ring", "RING", "RingThin", "full", 0, 700, 3.6, RAMP, "outCubic", "linearOut", {
+				em("dz_ring", "RING", "Ripple", "full", 0, 700, 3.6, RAMP, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.7,
 					size_start = 1.2,
@@ -396,7 +400,7 @@ L04.beats = {
 					alpha_keys = { { 0, 0.2 }, { 0.4, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("sy_riders", "SPARKS", "ManaMote", "low", 0, 700, 0.5, RAMP, "linearOut", "linearOut", {
+				em("sy_riders", "SPARKS", "RecitalNote", "low", 0, 700, 0.5, RAMP, "linearOut", "linearOut", {
 					count = 10,
 					lifetime = 0.6,
 					speed_range = { 8, 14 },
@@ -456,7 +460,7 @@ L04.beats = {
 					emit_dir = "Front",
 					neon = true,
 				}),
-				em("fb_flash", "FLASH", "SoftGlow", "low", 0, 220, 7, { PALE, VIO, VIO }, "easeOut", "decay", {
+				em("fb_flash", "FLASH", "Star12", "low", 0, 220, 7, { PALE, CYAN, CYAN }, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.22,
 					size_start = 2,
@@ -469,14 +473,14 @@ L04.beats = {
 			name = "fullbeam_hit",
 			dur_ms = 400,
 			layers = {
-				em("fh_flash", "FLASH", "Star4", "low", 0, 250, 5, { PALE, VIO, VIO }, "easeOut", "decay", {
+				em("fh_flash", "FLASH", "Star4", "low", 0, 250, 5, { PALE, CYAN, CYAN }, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.25,
 					size_start = 1.6,
 					att_offset = { 0, 2, 0 },
 					neon = true,
 				}),
-				em("fh_ring", "RING", "RingThin", "full", 0, 380, 5, SOFT, "outCubic", "linearOut", {
+				em("fh_ring", "RING", "Shockwave", "full", 0, 380, 5, SOFT, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.38,
 					size_start = 1.2,
@@ -537,7 +541,7 @@ L04.beats = {
 				0,
 				450,
 				1.2,
-				{ PALE, VIO, NIGHT },
+				{ PALE, CYAN, NIGHT },
 				"linearOut",
 				"linearOut",
 				{

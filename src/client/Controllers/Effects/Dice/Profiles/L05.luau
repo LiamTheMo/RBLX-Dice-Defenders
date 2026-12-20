@@ -11,18 +11,19 @@ local G, em, B = K.G, K.em, K.B
 
 local L05 = {}
 
-local TEAL, MINT, DEEP, AMBER, RED = "#3E8E7E", "#8FE3D0", "#1B4A42", "#FFB43C", "#FF4A3A"
-local RAMP = { MINT, TEAL, DEEP }
-local HOT = { "#E6FFF7", MINT, TEAL }
-local AMB = { "#FFF1C2", AMBER, "#C96A1E" }
+local VIOLET, LILAC, DEEP, UV, RED = "#A24BFF", "#D9B9FF", "#411983", "#B26BFF", "#FF4A3A"
+local RAMP = { LILAC, VIOLET, DEEP }
+local HOT = { "#F6EEFF", LILAC, VIOLET }
+local PLASMA = { "#F0E1FF", UV, "#6F45DF" }
 local REDR = { "#FFD0C8", RED, "#8C1D18" }
-local STEAM = { "#EFFFF9", "#A8DCD0", "#4C7A72" }
+local STEAM = { "#EFFFF9", "#A8B0C4", "#555574" }
 local DUST = { "#B7C9C4", "#6E8A84", "#2F4541" }
 
 L05.schema = 2
+L05.muzzleOffset = { 0, 1.6, -2.08 }
 L05.id = "L05"
 L05.name = "Gigabot"
-L05.palette = { hot = "#E6FFF7", mid = TEAL, cool = DEEP }
+L05.palette = { hot = "#F6EEFF", mid = VIOLET, cool = DEEP }
 L05.moveBeats = {
 	stomp = { 1 },
 	tremor = { 2 },
@@ -35,7 +36,7 @@ L05.moveBeats = {
 
 local function hit(sfx: string, k: number, chips: number, level: number)
 	return K.hit("l05", {
-		flash = "Star8",
+		flash = "M03_Hammer3",
 		chip = "Spike",
 		ring = "Shockwave",
 		hot = HOT,
@@ -66,7 +67,7 @@ L05.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			K.steady("idle_radar", "CORE", "RadarSweep", "low", 6, { MINT, MINT, TEAL }, 90, { 0, 3.4, 0 }, 0.3),
+			K.steady("idle_radar", "CORE", "RadarSweep", "low", 6, { LILAC, LILAC, VIOLET }, 90, { 0, 3.4, 0 }, 0.3),
 			K.stream(
 				"idle_steam",
 				"SMOKE-DUST",
@@ -87,7 +88,7 @@ L05.beats = {
 				"Sparkle4",
 				"low",
 				0.5,
-				{ AMBER, MINT, AMBER },
+				{ UV, LILAC, UV },
 				2.5,
 				2,
 				0.2,
@@ -110,15 +111,15 @@ L05.beats = {
 			),
 		},
 	},
-	fire = K.fire("l05", HOT, RAMP, "SoftGlow", "Spike"),
-	flight = K.flight("l05", "CometHead", "CometTail", RAMP, STEAM),
+	fire = K.fire("l05", HOT, RAMP, "C05_Reticle", "Spike", L05.muzzleOffset),
+	flight = K.flight("l05", "R03_Lance2", "L01_SpeedBundle2", RAMP, STEAM),
 	hit = { normal = hit("", 1, 8, 1), heavy = hit("_heavy", 1.25, 10, 2), boss = hit("_boss", 1.7, 12, 3) },
 	ability = {
 		{ -- [1] stomp (DECAL + SMOKE-DUST + RING, 0.7 s): a footfall, teal crack lines on the floor, a dust blast
 			name = "stomp",
 			dur_ms = 700,
 			layers = {
-				B.decal("st_crack", "W2GroundCrack", "low", 700, 9, 9, TEAL),
+				B.decal("st_crack", "W2GroundCrack", "low", 700, 9, 9, VIOLET),
 				G.burst("st_dust", "Dust", "low", 0, 500, 12, 6, 14, DUST, { size_start = 1.2, neon = false }),
 				G.flat("st_ring", "Shockwave", "full", 0, 450, 10, RAMP, 2, 0, { count = 1, lifetime = 0.45 }),
 			},
@@ -224,7 +225,7 @@ L05.beats = {
 					"linearOut",
 					{ count = 2, lifetime = 0.45, size_start = 1.5, neon = false }
 				),
-				G.pop("af_flash", "FLASH", "Star4", "low", 0, 200, 3.4, AMB, 1),
+				G.pop("af_flash", "FLASH", "Star4", "low", 0, 200, 3.4, PLASMA, 1),
 			},
 		},
 		{ -- [5] muster (RING + SPARKS + FLASH, 1.1 s): hex panels sweep the board, a gear clank pops on the die
@@ -252,23 +253,23 @@ L05.beats = {
 					14,
 					6,
 					16,
-					{ AMBER, MINT, TEAL },
+					{ UV, LILAC, VIOLET },
 					{ size_start = 0.6 }
 				),
 				G.pop("mu_gear", "FLASH", "GearPair", "low", 0, 500, 4.2, HOT, 1.4, { att_offset = { 0, 1.8, 0 } }),
 			},
 		},
-		{ -- [6] missiles (SPARKS + SMOKE-DUST + FLASH, 0.8 s): three small missiles drop on the target trailing smoke
+		{ -- [6] missiles (SPARKS + SMOKE-DUST + FLASH, 0.8 s): one missile per selected target trailing smoke
 			name = "missiles",
 			dur_ms = 800,
 			layers = {
-				em("mi_rockets", "SPARKS", "ArrowStreak", "low", 0, 500, 1.6, AMB, "linearOut", "linearOut", {
-					count = 3,
+				em("mi_rockets", "SPARKS", "ArrowStreak", "low", 0, 500, 1.6, PLASMA, "linearOut", "linearOut", {
+					count = 1,
 					lifetime = 0.45,
-					speed_range = { 18, 26 },
+					speed_range = { 9, 11 },
 					accel = { 0, -30, 0 },
-					spread = 15,
-					emit_dir = "Top",
+					spread = 5,
+					emit_dir = "Bottom",
 					orient = "VelocityParallel",
 					att_offset = { 0, 6, 0 },
 					neon = true,
@@ -282,7 +283,7 @@ L05.beats = {
 					att_offset = { 0, 4, 0 },
 					neon = false,
 				}),
-				G.pop("mi_boom", "FLASH", "S01_FlamePuff", "low", 450, 350, 6, AMB, 1.5),
+				G.pop("mi_boom", "FLASH", "S01_FlamePuff", "low", 450, 350, 6, PLASMA, 1.5),
 			},
 		},
 		{ -- [7] rampage 1 (CORE + GLOW + SPARKS, 0.5 s): ULTIMATE, the mech raises a fist (hammer sprite climbs, ember sparks)
@@ -298,8 +299,8 @@ L05.beats = {
 					att_offset = { 0, 1, 0 },
 					neon = true,
 				}),
-				G.pop("rf_glow", "GLOW", "HardGlow", "full", 0, 450, 8, AMB, 2, { att_offset = { 0, 3, 0 } }),
-				G.rise("rf_embers", "SPARKS", "Ember", "full", 0, 450, 0.5, AMB, 20, 8, 14, 0.4, { spread = 25 }),
+				G.pop("rf_glow", "GLOW", "HardGlow", "full", 0, 450, 8, PLASMA, 2, { att_offset = { 0, 3, 0 } }),
+				G.rise("rf_embers", "SPARKS", "Ember", "full", 0, 450, 0.5, PLASMA, 20, 8, 14, 0.4, { spread = 25 }),
 			},
 		},
 		{ -- [8] rampage 2 (RING + DECAL + SMOKE-DUST + SPARKS, 0.7 s): ULTIMATE, the slam, 20 studs of cracks and stun stars
@@ -307,7 +308,7 @@ L05.beats = {
 			dur_ms = 700,
 			layers = {
 				G.flat("rs_ring", "Shockwave", "low", 0, 650, 22, HOT, 4, 0, { count = 1, lifetime = 0.65 }),
-				B.decal("rs_cracks", "CK_CrackWeb", "low", 700, 20, 20, TEAL),
+				B.decal("rs_cracks", "CK_CrackWeb", "low", 700, 20, 20, VIOLET),
 				G.burst("rs_dust", "CurlSmoke2", "full", 0, 600, 14, 8, 18, DUST, { size_start = 2, neon = false }),
 				G.burst(
 					"rs_stars",
@@ -318,7 +319,7 @@ L05.beats = {
 					10,
 					4,
 					10,
-					AMB,
+					PLASMA,
 					{ size_start = 0.9, accel = { 0, 6, 0 } }
 				),
 			},
@@ -337,7 +338,7 @@ L05.beats = {
 	merge = K.sting(550, {
 		G.pop("mg_gear", "FLASH", "GearPair", "low", 0, 450, 5, HOT, 1.5, { att_offset = { 0, 1.5, 0 } }),
 		G.flat("mg_ring", "RingThick", "low", 0, 450, 8, RAMP, 2, 90, { att_offset = { 0, -1.9, 0 } }),
-		G.burst("mg_sparks", "Sparkle4", "full", 0, 400, 8, 4, 10, { AMBER, MINT, TEAL }, { size_start = 0.5 }),
+		G.burst("mg_sparks", "Sparkle4", "full", 0, 400, 8, 4, 10, { UV, LILAC, VIOLET }, { size_start = 0.5 }),
 	}),
 	-- Summon: a drop-in thud, dust ring and a radar blip.
 	summon = K.sting(500, {

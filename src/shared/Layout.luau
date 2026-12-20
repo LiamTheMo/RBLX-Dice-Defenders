@@ -150,14 +150,15 @@ local function duelPath(sign: number, endZ: number)
 	})
 end
 
-local function soloPath(endZ: number)
-	return table.freeze({
-		O + Vector3.new(-20.3, Y, endZ),
-		O + Vector3.new(-20.3, Y, -13.1),
-		O + Vector3.new(20.9, Y, -13.1),
-		O + Vector3.new(20.9, Y, endZ),
-	})
-end
+-- Moonlit Mountain Solo starts at the rear-left entrance and returns to the left shoji exit.
+local moonlitSolo = line(O, {
+	{ -20.3, -15.5 },
+	{ -20.3, -13.1 },
+	{ 20.9, -13.1 },
+	{ 20.9, 13.1 },
+	{ -20.3, 13.1 },
+	{ -20.3, 7 },
+})
 
 local worlds = {
 	{
@@ -172,7 +173,7 @@ local worlds = {
 		}),
 	},
 	{
-		Solo = route({ soloPath(9.4) }),
+		Solo = route({ moonlitSolo }),
 		Coop = route({ coopPath(-22.35, 19.37), coopPath(22.0, 19.37) }),
 		Duel = route({ duelPath(-1, -22.1), duelPath(1, 21.5) }),
 	},
@@ -249,8 +250,8 @@ local duelCamera = table.freeze({
 
 -- World 2 (harbour maps, boards stacked in z): Solo/Coop views; seat 1's co-op view is turned 180 degrees about the centre.
 local w2Solo = table.freeze({
-	Position = O + Vector3.new(0.1, 44.9, 19.9),
-	LookAt = O + Vector3.new(0.1, 3.2, 0.5),
+	Position = O + Vector3.new(0.1, 42, 35),
+	LookAt = O + Vector3.new(0.1, 3.2, 0),
 	FieldOfView = 55,
 })
 local w2Coop = table.freeze({

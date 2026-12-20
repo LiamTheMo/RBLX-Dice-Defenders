@@ -372,6 +372,8 @@ local merged = table.clone(BUILTIN_TEXTURES)
 for key, info in FxTextures do
 	merged[key] = info.Texture or BUILTIN_TEXTURES[info.fallback]
 end
+-- Dissonance uses the Note1Mini attachment sprite from the A Ton Of VFX reference place.
+merged.FxTex_RecitalNote = "rbxassetid://" .. tostring(94430859745782)
 FxCore.EMITTER_TEXTURES = table.freeze(merged)
 
 -- True for a generated key whose upload is missing / not Approved: it draws the built-in soft glow disc, which at ring / pool size

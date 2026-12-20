@@ -12,9 +12,26 @@ local Layout = require(Shared.Layout)
 local Bosses = require(Shared.Bosses)
 local Kits = require(Shared.BossKits)
 
--- The mechanics below drive the Rift Warden (Portal) and Frost Matriarch (Hammer Lock) kits, retired from World 1's first two bosses (now the
--- King Ant and Mage Orc kits): assign them back for this file and read their flat first-ability view from them.
-Kits.Assign[1].GoblinKing, Kits.Assign[1].CursedKing = "RiftWarden", "FrostMatriarch"
+-- Keep the retired mechanics local to these fixtures. The scheduler timing test uses the real world assignments.
+local legacy = {
+	GoblinKing = "RiftWarden",
+	CursedKing = "FrostMatriarch",
+	CourtJester = "OrcWarlord",
+	AvalancheKing = "RibbonQueen",
+	BlizzardShaman = "DrumDemon",
+	IceDragon = "SilkMatriarch",
+}
+
+local function legacyScheduler(variant, now)
+	local st = BossAbilities.New(variant, now)
+	local name = legacy[variant]
+	local phase, id, interval = Kits.Pick(name, 0, 0)
+	st.kitName, st.kit = name, Kits.Kits[name]
+	st.cfg, st.interval, st.castAt = Kits.Ability(name, id), interval, now + st.kit.First
+	st.phaseIndex, st.procced = phase, phase
+	return st
+end
+
 local function flat(kitName)
 	local kit = Kits.Kits[kitName]
 	local _, abilityId = Kits.Pick(kitName, 0, 0)
@@ -31,8 +48,10 @@ local function flat(kitName)
 	end
 	return view
 end
-local Ability = table.clone(Bosses.Ability)
-Ability.GoblinKing, Ability.CursedKing = flat("RiftWarden"), flat("FrostMatriarch")
+local Ability = {}
+for variant, name in legacy do
+	Ability[variant] = flat(name)
+end
 
 local DT = 0.05
 local FIRST = Ability.GoblinKing.First -- every boss casts first this long after it spawns (asserted below)
@@ -67,7 +86,7 @@ local function add(state, kind: string, variant: string?, dist: number, seat: nu
 		spawnAt = state.lastNow - dist / speed,
 		dist = dist,
 		seat = seat or 1,
-		ability = if variant then BossAbilities.New(variant, state.lastNow) else nil,
+		ability = if variant then legacyScheduler(variant, state.lastNow) else nil,
 	}
 	state.nextEnemyId += 1
 	table.insert(state.enemies, enemy)
@@ -97,35 +116,40 @@ local function newSolo()
 end
 
 test("timers: first cast delay, interval, windup lead and resume, per variant", function()
-	for _, id in Bosses.All do
-		local cfg = Ability[id]
-		local st = BossAbilities.New(id, 100)
-		expectEq(st.castAt, 100 + cfg.First, "first cast " .. id)
-		expectEq(
-			#BossAbilities.Tick(st, 100 + cfg.First - cfg.CastAt - 0.001),
-			0,
-			"nothing before the first phase " .. id
-		)
-		expect(not BossAbilities.Holding(st), "idle before the windup")
-		-- one big hitch past the whole cast: every phase fires once, in order, with its own time
-		local events = BossAbilities.Tick(st, 100 + cfg.First + 5)
-		expectEq(phases(events), "windup,cast,resume", "order " .. id)
-		local at = {}
-		for _, e in events do
-			at[e.Phase] = e.At
+	for world, variants in Bosses.ByWorld do
+		for _, id in variants do
+			local kitName = Kits.KitOf(world, id)
+			local cfg = flat(kitName)
+			local st = BossAbilities.New(id, 100, 0, world)
+			expectEq(st.kitName, kitName, "world kit " .. world .. " " .. id)
+			expectEq(st.cfg.Id, cfg.Id, "opener " .. id)
+			expectEq(st.castAt, 100 + cfg.First, "first cast " .. id)
+			expectEq(
+				#BossAbilities.Tick(st, 100 + cfg.First - cfg.CastAt - 0.001),
+				0,
+				"nothing before the first phase " .. id
+			)
+			expect(not BossAbilities.Holding(st), "idle before the windup")
+			-- one big hitch past the whole cast: every phase fires once, in order, with its own time
+			local events = BossAbilities.Tick(st, 100 + cfg.First + 5)
+			expectEq(phases(events), "windup,cast,resume", "order " .. id)
+			local at = {}
+			for _, e in events do
+				at[e.Phase] = e.At
+			end
+			expectEq(at.windup, 100 + cfg.First - cfg.CastAt, "windup time " .. id)
+			expectEq(at.cast, 100 + cfg.First, "cast time " .. id)
+			expectEq(at.resume, 100 + cfg.First - cfg.CastAt + cfg.ClipSeconds, "resume time " .. id)
+			expectEq(st.castAt, 100 + cfg.First + cfg.Interval, "next cast = cast + interval " .. id)
+			expect(not BossAbilities.Holding(st), "released after the clip " .. id)
 		end
-		expectEq(at.windup, 100 + cfg.First - cfg.CastAt, "windup time " .. id)
-		expectEq(at.cast, 100 + cfg.First, "cast time " .. id)
-		expectEq(at.resume, 100 + cfg.First - cfg.CastAt + cfg.ClipSeconds, "resume time " .. id)
-		expectEq(st.castAt, 100 + cfg.First + cfg.Interval, "next cast = cast + interval " .. id)
-		expect(not BossAbilities.Holding(st), "released after the clip " .. id)
 	end
 	expectEq(Ability.GoblinKing.First, 3, "PortalSummon first")
 	expectEq(Ability.GoblinKing.Interval, 14, "PortalSummon interval")
 	expectEq(Ability.CursedKing.First, 3, "HammerLock first")
 	expectEq(Ability.CursedKing.Interval, 16, "HammerLock interval")
-	expectEq(Ability.CourtJester.First, 3, "BladeRush first")
-	expectEq(Ability.CourtJester.Interval, 12, "BladeRush interval")
+	expectEq(flat("CrimsonKnight").First, 3, "BladeRush first")
+	expectEq(flat("CrimsonKnight").Interval, 12, "BladeRush interval")
 end)
 
 test("Match: the boss stands still from windup start to clip end, then walks on", function()
@@ -410,11 +434,7 @@ end)
 
 -- The DiceShuffle tests run on the retired OrcWarlord kit (World 1's third boss now runs CrimsonKnight, which has no shuffle).
 local function addOrcJester(state, ...)
-	local keep = Kits.Assign[1].CourtJester
-	Kits.Assign[1].CourtJester = "OrcWarlord"
-	local boss = add(state, "Boss", "CourtJester", ...)
-	Kits.Assign[1].CourtJester = keep
-	return boss
+	return add(state, "Boss", "CourtJester", ...)
 end
 
 local function shuffleRun(dice: number)
@@ -681,7 +701,7 @@ end)
 
 test("client: a missing clip module is skipped; the blend weight ramps in, holds, ramps out and ends", function()
 	local Player = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.BossAbilityPlayer)
-	expect(Player.Data("GoblinKing") == nil, "no data module yet: no animation")
+	expect(Player.Data("MissingBossClip") == nil, "unknown variant: no animation")
 	expect(Player.Sample(nil, 1.8, 0.5) == nil, "no data, no override")
 	expect(Player.Weight(1.8, -0.1) == nil, "before the start")
 	expect(math.abs(Player.Weight(1.8, Player.BlendIn / 2) - 0.5) < 1e-9, "half blended in")
@@ -690,7 +710,7 @@ test("client: a missing clip module is skipped; the blend weight ramps in, holds
 	expect(Player.Weight(1.8, 1.8 + Player.BlendOut + 0.01) == nil, "finished")
 end)
 
-test("World 2: Glacial Armor shield, Whiteout Dive jump, Whiteout Pillars marks and breaking", function()
+test("Legacy World 2 kits: Glacial Armor shield, Whiteout Dive jump, Whiteout Pillars marks and breaking", function()
 	local W2 = Ability
 	local state = newSolo()
 	local king = add(state, "Boss", "AvalancheKing", 0, 1, 1000)

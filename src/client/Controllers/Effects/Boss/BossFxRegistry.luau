@@ -25,6 +25,19 @@ Registry.Abilities = table.freeze({
 	ParryStance = "CrimsonKnightFx",
 	VowMark = "CrimsonKnightFx",
 	CrimsonFury = "CrimsonKnightFx",
+	TwinReap = "CrescentLordFx",
+	VenomBloom = "CrescentLordFx",
+	ReapingGuard = "CrescentLordFx",
+	CrimsonGyre = "CrescentLordFx",
+	MeridianCompass = "MeridianFistFx",
+	PulseStep = "MeridianFistFx",
+	SkyHammer = "MeridianFistFx",
+	FaultlineKick = "MeridianFistFx",
+	FrostFans = "LotusOracleFx",
+	FrozenLotus = "LotusOracleFx",
+	RimeNeedles = "LotusOracleFx",
+	WinterMirror = "LotusOracleFx",
+	PaleGarden = "LotusOracleFx",
 })
 Registry.Objects = table.freeze({
 	EggSac = "KingAntFx",
@@ -34,6 +47,15 @@ Registry.Objects = table.freeze({
 	RitualTotem = "MageOrcFx",
 	ParrySword = "CrimsonKnightFx",
 	OathSeal = "CrimsonKnightFx",
+	VenomSeed = "CrescentLordFx",
+	ReaperKnot = "CrescentLordFx",
+	GyreHeart = "CrescentLordFx",
+	MeridianSeal = "MeridianFistFx",
+	PulseCore = "MeridianFistFx",
+	LotusBud = "LotusOracleFx",
+	NeedleCore = "LotusOracleFx",
+	IceMirror = "LotusOracleFx",
+	GardenHeart = "LotusOracleFx",
 })
 Registry.Bosses = table.freeze({
 	W1B1 = "KingAntFx",
@@ -69,7 +91,9 @@ local function call(m: any, fn: string, ...: any)
 		if not ok then
 			warn("[BossFxRegistry] " .. fn .. " failed: " .. tostring(err))
 		end
+		return ok
 	end
+	return false
 end
 
 -- True when a module owns `info.Ability` (the caller then skips its generic placeholder).
@@ -78,8 +102,11 @@ function Registry.Ability(hook: string, model: Model, rig: any, info: any): bool
 	if name == nil then
 		return false
 	end
-	call(module(name), "Ability", info.Ability, hook, model, rig, info)
-	return true
+	local owner = module(name)
+	if type(owner) ~= "table" or type(owner.Ability) ~= "function" then
+		return false -- preserve the generic effect if this module cannot load
+	end
+	return call(owner, "Ability", info.Ability, hook, model, rig, info)
 end
 
 -- A Phase = "state" A record (strike / clear / reflect / ward_end ...): routed by its ability id.
@@ -101,8 +128,11 @@ function Registry.Object(record: any): boolean
 	if name == nil then
 		return false
 	end
-	call(module(name), "Object", record)
-	return true
+	local owner = module(name)
+	if type(owner) ~= "table" or type(owner.Object) ~= "function" then
+		return false -- keep the generic, interactable object and counter
+	end
+	return call(owner, "Object", record)
 end
 
 -- The State snapshot (BossEffects: regen / ward / mark / slow): only modules already in use are asked.

@@ -1,19 +1,7 @@
 --!strict
 -- M02 Solstice (Mythic, World 2), schema 2, identity build (docs/DICE_IDENTITY_VFX.md M02, docs/DICE_IDENTITY_VFX_BUILD_MYTHIC.md).
--- Look only: the server owns every number. Amber die; the sun that never sets, danced in twelve steps. No creature, no figure.
--- IDLE "rising half-sun": a half-sun rising behind the die (HalfSun) with a slowly wheeling RayFan, twelve tick lights on the sun arc
--- (TwelveTicks, the hot one is the current step), a flame ribbon dancing around the die (S01_FlameStreak stream), rising embers and a
--- 9 stud amber ground light pool. Roles CORE / SPARKS / GLOW (3). Live: sun 1 + rays 1 + ticks 1 + ribbon 11 + embers 10 + pool 1 = 25
--- (Mythic cap 28). Low keeps sun + ribbon. Flare every 14 s: a corona flash (M02_CoronaRing2, 0.8 s).
--- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md), amber recolour: Fire-Aura-01 (half-sun + embers), Slashes ribbon (the dance
--- ribbon, step), Slash Example crescents (slash, twelve), Fireball jutsu burst (dawn).
--- REAL moveset (src/shared/Movesets/Mythic.luau M02): slash (hit: pierce 2 + burn), step (every 3rd attack: four front slashes), kindle
--- (kill: haste), twelve (every 12th attack: all enemies), radiance (passive: no beat), eight / clear (Evo 1 / 2), capstone dawn (Tap).
--- Beat table (ability index = order below): [1] slash 400 ms (at each enemy hit), [2] step 700 ms (down the lane), [3] kindle 500 ms (on
--- the die), [4] twelve 900 ms (on the die: the twelve ticks light), [5] twelve_cut 700 ms (at each enemy), [6] eight 600 ms (on the die:
--- a second shorter ribbon lap), [7] clear 500 ms (at the target: the thin white weak-point cross), [8] dawn 800 ms (ULTIMATE a, on the
--- die: the sun climbs), [9] dawn_corona 800 ms (ULTIMATE b, down the lane: corona + ray flash), [10] dawn_burn 700 ms (ULTIMATE c, at
--- each enemy: ember rain + burn pulse).
+-- A rotating twelve-ray corona and ember ribbon rise behind the die. The gem fires a crescent.
+-- Step sweeps forward in four cuts and Eight sends a second slash to each victim.
 local B = require(script.Parent.Parent.W1CommonsBuild)
 local H = require(script.Parent.Parent.W1EpicsBuild)
 local G = require(script.Parent.Parent.W1GrandBuild)
@@ -22,7 +10,7 @@ local em = B.em
 
 local M02 = {}
 
-local AMBER, GOLD, CREAM, DEEP, EMBER, RUST = "#FFB300", "#FFD866", "#FFF3CF", "#E8590C", "#8A3A06", "#B84A0A"
+local AMBER, GOLD, CREAM, DEEP, EMBER, RUST = "#FFB300", "#FFD866", "#FFF1B8", "#E8590C", "#8A3A06", "#B3261E"
 local FIRE = { GOLD, AMBER, EMBER }
 local SUN = { CREAM, GOLD, AMBER }
 local HOTS = { CREAM, GOLD, AMBER }
@@ -30,13 +18,13 @@ local DARK = { AMBER, DEEP, EMBER }
 
 local function hit(sfx: string, k: number, chips: number)
 	return H.hit("m02", sfx, k, chips, {
-		flash = "Star12",
+		flash = "CK_Burst12",
 		chip = "Ember",
 		chipNeon = true,
 		hot = HOTS,
 		ramp = FIRE,
 		third = function(s, kk)
-			return em("m02_hit_cres" .. s, "CORE", "CK_Crescent", "low", 0, 300, 3.4 * kk, HOTS, "outCubic", "decay", {
+			return em("m02_hit_cres" .. s, "CORE", "CK_Crescent", "low", 0, 300, 4.6 * kk, HOTS, "outCubic", "decay", {
 				count = 1,
 				lifetime = 0.3,
 				size_start = 1.4 * kk,
@@ -63,15 +51,16 @@ local function cres(id: string, at: number, size: number, rot: number, o: { [str
 end
 
 M02.schema = 2
+M02.muzzleOffset = { 0, 1.6, -2.08 } -- front gem on the upper bevel
 M02.id = "M02"
 M02.name = "Solstice"
 M02.palette = { hot = CREAM, mid = AMBER, cool = DEEP }
 M02.moveBeats = {
 	slash = { 1 },
-	step = { 2 },
+	step = { 2, 1 },
 	kindle = { 3 },
 	twelve = { 4, 5 },
-	eight = { 6 },
+	eight = { 6, 1 },
 	clear = { 7 },
 	dawn = { 8, 9, 10 },
 }
@@ -94,15 +83,15 @@ M02.beats = {
 			},
 		},
 		layers = {
-			M.steady("idle_sun", "CORE", "HalfSun", "low", 9, SUN, { 0, -0.2, 1.9 }, 0.35, false, 0),
+			M.steady("idle_sun", "CORE", "M02_CoronaRing2", "low", 7.5, SUN, { 0, 1, 1.9 }, 0.16, false, 0),
 			M.steady(
 				"idle_rays",
 				"CORE",
-				"RayFan",
+				"CK_Burst12",
 				"full",
-				11,
+				9,
 				{ GOLD, AMBER, AMBER },
-				{ 0, -0.2, 1.8 },
+				{ 0, 1, 1.8 },
 				0.55,
 				false,
 				6
@@ -114,7 +103,7 @@ M02.beats = {
 				"full",
 				7.5,
 				{ CREAM, GOLD, GOLD },
-				{ 0, 0.1, 1.7 },
+				{ 0, 1, 1.7 },
 				0.3,
 				false,
 				0
@@ -133,8 +122,8 @@ M02.beats = {
 			M.pool("idle_pool", 9, { AMBER, DEEP, EMBER }),
 		},
 	},
-	fire = M.fire("m02", HOTS, "Ember", { 0, 1.2, 0 }),
-	flight = M.flight("m02", "CometHead", "FlameStream", "Ember", { AMBER, GOLD, CREAM }, { CREAM, GOLD, AMBER }),
+	fire = M.fire("m02", SUN, "S01_PaintSparks", M02.muzzleOffset),
+	flight = M.flight("m02", "CK_Crescent", "S01_PaintWhip", "Ember", { GOLD, AMBER, RUST }, { CREAM, GOLD, AMBER }),
 	hit = {
 		normal = hit("", 1, 8),
 		heavy = hit("_heavy", 1.25, 10),
@@ -147,17 +136,17 @@ M02.beats = {
 			layers = {
 				cres("sl_cres", 0, 5, 0, { size_start = 2, speed = 12, emit_dir = "Front", lifetime = 0.35 }),
 				G.burst("sl_burn", "Ember", "full", 0, 400, 7, 4, 9, FIRE, { drag = 3, att_offset = { 0, 0.6, 0 } }),
-				G.pop("sl_flash", "FLASH", "SoftGlow", "low", 0, 200, 2.6, HOTS, 1, { att_offset = { 0, 0.8, 0 } }),
+				G.pop("sl_flash", "FLASH", "S01_PaintStar", "low", 0, 200, 2.6, HOTS, 1, { att_offset = { 0, 0.8, 0 } }),
 			},
 		},
 		{ -- [2] step (CORE + SPARKS + RING, 0.7 s): four quick front slashes in an X-quad pattern, the ribbon loops once (pip 3)
 			name = "step",
 			dur_ms = 700,
 			layers = {
-				cres("st_a", 0, 5.5, 35),
-				cres("st_b", 90, 5.5, -35),
-				cres("st_c", 180, 5.5, 145),
-				cres("st_d", 270, 5.5, -145),
+				cres("st_a", 0, 5.5, 35, { tier = "low", att_offset = { 0, 0, -2 } }),
+				cres("st_b", 90, 6, -35, { att_offset = { 0, 0, -5 } }),
+				cres("st_c", 180, 6.5, 145, { att_offset = { 0, 0, -5 }, speed = 14, emit_dir = "Front" }),
+				cres("st_d", 270, 7, -145, { tier = "low", att_offset = { 0, 0, -6 }, speed = 24, emit_dir = "Front" }),
 				G.burst("st_loop", "S01_FlameStreak", "full", 0, 600, 8, 6, 12, FIRE, {
 					spread = 180,
 					orient = "VelocityParallel",
@@ -165,7 +154,7 @@ M02.beats = {
 					size_start = 1.4,
 					att_offset = { 0, 0.8, 0 },
 				}),
-				G.flat("st_ring", "RingThin", "low", 280, 400, 6, FIRE, 1.4, 0, { att_offset = { 0, -1.9, 0 } }),
+				G.flat("st_ring", "ArcCircle", "full", 280, 400, 6, FIRE, 1.4, 0, { att_offset = { 0, -1.9, 0 } }),
 			},
 		},
 		{ -- [3] kindle (SPARKS + FLASH, 0.5 s): an ember flies to the die, the tick advances, a brief speed shimmer
@@ -186,7 +175,7 @@ M02.beats = {
 					14,
 					{ att_offset = { 0, 0.6, 0 } }
 				),
-				G.pop("kd_flash", "FLASH", "SoftGlow", "low", 250, 250, 3.4, HOTS, 1, { att_offset = { 0, 0.6, 0 } }),
+				G.pop("kd_flash", "FLASH", "C07_EmberBloom2", "low", 250, 250, 3.4, HOTS, 1, { att_offset = { 0, 0.6, 0 } }),
 				em("kd_tick", "CORE", "TwelveTicks", "low", 250, 300, 3.4, HOTS, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.3,
@@ -200,7 +189,7 @@ M02.beats = {
 			name = "twelve",
 			dur_ms = 900,
 			layers = {
-				em("tw_ticks", "CORE", "TwelveTicks", "low", 0, 800, 8, { CREAM, CREAM, GOLD }, "outCubic", "decay", {
+				em("tw_ticks", "CORE", "CK_Burst12", "low", 0, 800, 8, { CREAM, CREAM, GOLD }, "outCubic", "decay", {
 					count = 1,
 					lifetime = 0.8,
 					size_start = 5,
@@ -238,11 +227,11 @@ M02.beats = {
 			name = "twelve_cut",
 			dur_ms = 700,
 			layers = {
-				cres("tc_a", 0, 4.5, 0),
+				cres("tc_a", 0, 4.5, 0, { tier = "low" }),
 				cres("tc_b", 120, 4.5, 90),
-				cres("tc_c", 240, 4.5, 180),
+				cres("tc_c", 240, 4.5, 180, { tier = "low" }),
 				cres("tc_d", 360, 4.5, 270),
-				G.burst("tc_sparks", "Ember", "full", 0, 600, 10, 8, 16, HOTS, { drag = 4, att_offset = { 0, 1, 0 } }),
+				G.burst("tc_sparks", "S01_PaintSparks", "full", 0, 600, 10, 8, 16, HOTS, { drag = 4, att_offset = { 0, 1, 0 } }),
 			},
 		},
 		{ -- [6] eight (SPARKS + RING + CORE, 0.6 s): a second, shorter ribbon lap (a ribbon of flame loops round the die), tick resets (Evo 1)
@@ -257,8 +246,8 @@ M02.beats = {
 					rot_speed = { 200, 320 },
 					att_offset = { 0, 0.6, 0 },
 				}),
-				G.flat("ei_ring", "Spiral", "low", 0, 500, 5.5, FIRE, 1.2, 420, { att_offset = { 0, -1.9, 0 } }),
-				em("ei_tick", "CORE", "TwelveTicks", "low", 0, 450, 3.6, HOTS, "easeOut", "decay", {
+				G.flat("ei_ring", "CK_Burst8", "low", 0, 500, 5.5, FIRE, 1.2, 420, { att_offset = { 0, -1.9, 0 } }),
+				em("ei_tick", "CORE", "Star8", "low", 0, 450, 3.6, HOTS, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.45,
 					size_start = 1.2,
@@ -286,7 +275,7 @@ M02.beats = {
 						count = 1,
 						lifetime = 0.45,
 						size_start = 1.4,
-						rot = { 45, 45 },
+						rot = { 0, 0 },
 						att_offset = { 0, 1.4, 0 },
 						neon = true,
 					}
@@ -306,7 +295,7 @@ M02.beats = {
 						count = 1,
 						lifetime = 0.45,
 						size_start = 1.4,
-						rot = { -45, -45 },
+						rot = { 90, 90 },
 						att_offset = { 0, 1.4, 0 },
 						neon = true,
 					}
@@ -325,7 +314,7 @@ M02.beats = {
 				),
 			},
 		},
-		{ -- [8] dawn a (CORE + GLOW + SPARKS + RING, 0.8 s): ULTIMATE, the sun climbs: a half-sun rises over the die with its ray fan, a swelling glow
+		{ -- [8] dawn a (CORE + GLOW + SPARKS + RING, 0.8 s): ULTIMATE, the sun climbs: a corona rises over the die with its ray fan, a swelling glow
 			name = "dawn",
 			dur_ms = 800,
 			layers = {
@@ -400,19 +389,20 @@ M02.beats = {
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("dc_rays", "CORE", "RayFan", "full", 0, 700, 18, HOTS, "outCubic", "decay", {
+				em("dc_rays", "CORE", "L03_Rays2", "full", 0, 700, 18, HOTS, "outCubic", "decay", {
 					count = 1,
 					lifetime = 0.7,
 					size_start = 8,
 					emit_dir = "Front",
-					att_offset = { 0, 0.6, 2 },
+					speed = 24,
+					att_offset = { 0, 0.6, -1 },
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
 					neon = true,
 				}),
 				G.pop(
 					"dc_flash",
 					"FLASH",
-					"Star12",
+					"CK_Burst12",
 					"low",
 					0,
 					250,
@@ -447,8 +437,8 @@ M02.beats = {
 					shape_style = "Surface",
 					att_offset = { 0, 6, 0 },
 				}),
-				G.flat("db_pulse", "RingThick", "low", 0, 600, 7, DARK, 1.5, 0, {}),
-				em("db_burn", "CORE", "S01_FlameTongue", "low", 100, 500, 2.2, FIRE, "outCubic", "decay", {
+				G.flat("db_pulse", "M02_CoronaRing2", "low", 0, 600, 7, DARK, 1.5, 0, {}),
+				em("db_burn", "CORE", "S01_PaintLick", "low", 100, 500, 2.2, FIRE, "outCubic", "decay", {
 					count = 3,
 					lifetime = 0.5,
 					speed_range = { 4, 8 },
@@ -489,7 +479,7 @@ M02.beats = {
 	summon = {
 		dur_ms = 500,
 		layers = {
-			em("sm_sun", "CORE", "HalfSun", "low", 0, 450, 7, SUN, "outCubic", "decay", {
+			em("sm_sun", "CORE", "M02_CoronaRing2", "low", 0, 450, 7, SUN, "outCubic", "decay", {
 				count = 1,
 				lifetime = 0.45,
 				size_start = 2,
@@ -498,7 +488,7 @@ M02.beats = {
 				att_offset = { 0, -0.4, 1.4 },
 				neon = true,
 			}),
-			em("sm_rays", "CORE", "RayFan", "low", 0, 450, 9, HOTS, "outCubic", "decay", {
+			em("sm_rays", "CORE", "CK_Burst12", "low", 0, 450, 9, HOTS, "outCubic", "decay", {
 				count = 1,
 				lifetime = 0.45,
 				size_start = 3,

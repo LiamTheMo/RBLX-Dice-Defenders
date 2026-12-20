@@ -119,6 +119,7 @@ function PlayLogic.worlds(snap: any)
 	local prevName = W.Name
 	for _, w in PlayLogic.LOCKED_WORLDS do
 		local met = w.Event == true
+			or (snap ~= nil and snap.FeatureAccess ~= nil and snap.FeatureAccess[`World{w.World}`] == true)
 			or (snap ~= nil and type(snap.StagesCleared) == "table" and snap.StagesCleared[`W{w.World - 1}S{PlayLogic.STAGE_COUNT}`] == true)
 		table.insert(out, {
 			Id = w.Id,
@@ -400,9 +401,9 @@ local function chanceText(d: any): string
 	return `Wave {d.From}+: {pct(d.StartPct)}% +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
 end
 
--- A boss die's row: possible from the first boss at the flat start chance, rising only after wave From.
+-- A boss die's row: starts at the wave 1 chance and rises each wave.
 local function bossChanceText(d: any, boss: string?): string
-	return `{boss or "Boss"}: {pct(d.StartPct)}% any wave, +{pct(d.PerWavePct)}%/wave after wave {d.From} ({pct(
+	return `{boss or "Boss"}: {pct(d.StartPct)}% at wave {d.From}, +{pct(d.PerWavePct)}%/wave ({pct(
 		d.MaxPct
 	)}% CAP)`
 end

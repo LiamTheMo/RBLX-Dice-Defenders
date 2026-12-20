@@ -132,6 +132,12 @@ local function defaultHost()
 				player.SetGlow(part, level or 0)
 			end
 		end,
+		BladeFlight = function(part, move, rec)
+			local blades = require(script.Parent.Dice.OathBlades)
+			local tier, reduced = require(script.Parent.Dice.Quality).current()
+			blades.SetQuality(tier == "Low", reduced)
+			blades.Flight(part, move, rec, world)
+		end,
 		Blades = function(part, oaths, pulse)
 			local blades = require(script.Parent.Dice.OathBlades)
 			if oaths ~= nil then
@@ -140,6 +146,9 @@ local function defaultHost()
 			if pulse then
 				blades.Pulse(part, pulse)
 			end
+		end,
+		ClearBlades = function()
+			require(script.Parent.Dice.OathBlades).Clear()
 		end,
 	}
 end
@@ -228,8 +237,8 @@ local function ringAllowed(reduced: boolean): boolean
 	return true
 end
 
--- Shared muzzle: every shot starts at the top-face centre of its die, MUZZLE_UP studs above it, whatever the die or its
--- creature (no per-die or creature-extent term). Returns studs above the cell point (Layout.CellPosition sits at Layout.Y).
+-- Default muzzle: top-face centre of the die, MUZZLE_UP studs above it. Returns studs above the cell point
+-- (Layout.CellPosition sits at Layout.Y). Profiles with a muzzle offset resolve it in Shot.
 Wiring.MUZZLE_UP = 0.25
 
 function Wiring.MuzzleLift(dieSize: number, padTop: number, layoutY: number): number
@@ -258,6 +267,9 @@ end
 local function v2Status(id: string, rec, g, ctx, now: number)
 	local h, part = H(), g.enemy.part
 	for _, field in Router.STAMPS do
+		if id == "R08" and field ~= "SlowUntil" then
+			continue -- Bamboo's burn holds come from the actual move recipients.
+		end
 		local untilT = rec[field]
 		local key = "v2:" .. id .. field
 		local old = statuses[part] and statuses[part][key]
@@ -334,12 +346,39 @@ local function v2Status(id: string, rec, g, ctx, now: number)
 	end
 end
 
+-- Papilio still has its original four poison-stack marks alongside its moveset.
+local function papilioStacks(id: string, rec, ctx, part, now: number, boss: boolean)
+	if not rec.PoisonStacks then
+		return
+	end
+	local h = H()
+	local old = statuses[part] and statuses[part].poisonN
+	local changed = old == nil or old.n ~= rec.PoisonStacks
+	local extended = rec.PoisonUntil and (old == nil or rec.PoisonUntil > (old.endsAt or 0) + 0.05)
+	if not (changed or extended) then
+		return
+	end
+	if changed then
+		if old and old.n and rec.PoisonStacks < old.n then
+			h.Play(id, "ability", merged(ctx, { abilityIndex = 10 + math.min(old.n, ROWS.R06.max) }))
+		else
+			h.Play(id, "ability", merged(ctx, { abilityIndex = 2 }))
+		end
+	end
+	local left = if rec.PoisonUntil then (rec.PoisonUntil - now) / MatchClock.Mult() + Router.TAIL_S else 35
+	local row = stackRow(id, rec.PoisonStacks, boss, ctx, math.clamp(left, 1, 35))
+	setStatus(part, "poisonN", row, rec.PoisonUntil, rec.PoisonStacks)
+end
+
 -- Proc and status phases for one landed shot. ctx = the impact ctx (cf at the hit, enemy part, dieSize, parent, ageMs).
 local function flags(id: string, profile, rec, g, ctx)
 	local h = H()
 	local part, now = g.enemy.part, h.Now()
 	local boss = g.enemy.kind == "Boss"
 	if overhaul(id, profile) then -- the moves play from their Mv markers; only a status beat follows the server stamps
+		if id == "R06" then
+			papilioStacks(id, rec, ctx, part, now, boss)
+		end
 		if profile.beats.status then
 			v2Status(id, rec, g, ctx, now)
 		end
@@ -382,17 +421,7 @@ local function flags(id: string, profile, rec, g, ctx)
 			end
 		end
 		if id == "R06" and rec.PoisonStacks then
-			local old = statuses[part] and statuses[part].poisonN
-			if old == nil or old.n ~= rec.PoisonStacks then -- stack beat on a count change; the held row replaces status.loop
-				if old and old.n and rec.PoisonStacks < old.n then
-					h.Play(id, "ability", merged(ctx, { abilityIndex = 10 + math.min(old.n, ROWS.R06.max) })) -- pop: the lost slot
-				else
-					h.Play(id, "ability", merged(ctx, { abilityIndex = 2 }))
-				end
-				local left = if rec.PoisonUntil then rec.PoisonUntil - now + Router.TAIL_S else 35
-				local row = stackRow(id, rec.PoisonStacks, boss, ctx, math.clamp(left, 1, 35))
-				setStatus(part, "poisonN", row, rec.PoisonUntil, rec.PoisonStacks)
-			end
+			papilioStacks(id, rec, ctx, part, now, boss)
 		end
 		if id == "C07" and rec.Boosted and rec.ChainTo and g.chain then
 			local chain = g.chain()
@@ -636,6 +665,7 @@ local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 		dieKey = shotKey(rec),
 		remote = ownSeat ~= nil and (rec.Seat or 1) ~= ownSeat,
 		cf = g.impactCf,
+		groundCf = g.groundCf,
 		dieSize = g.dieSize,
 		parent = g.parent,
 		reducedMotion = g.reduced,
@@ -687,10 +717,24 @@ function Wiring.Shot(rec, g): boolean
 		pips = PipTier.pips(rec.Pp), -- shooter's pip count -> fire / flight VFX tier
 		tier = PipTier.tierOf(rec.Pp),
 	}
-	if not (id == "C04" and rec.Lane == -1 and Router.isV2(profile)) then -- twin shot: one bow draw, both orbs leave on it
-		h.Play(id, "launch", merged(base, { cf = g.launchCf }))
-	end
 	local ov = overhaul(id, profile)
+	local launchCf, travelFrom = g.launchCf, g.from
+	if ov and profile.muzzleOffset and typeof(launchCf) == "CFrame" then
+		-- Model-specific muzzle offsets are relative to the die centre,
+		-- while the default projectile frame is already above the top face.
+		local anchor = if rec.Cell and world.dieAt then world.dieAt(rec.Seat or 1, rec.Cell) else nil
+		launchCf = if typeof(anchor) == "Instance" and anchor:IsA("BasePart")
+			then anchor.CFrame
+			else launchCf * CFrame.new(0, -g.dieSize / 2 - Wiring.MUZZLE_UP, 0)
+		local tip = if rec.Lane == -1 and profile.secondMuzzleOffset then profile.secondMuzzleOffset else profile.muzzleOffset
+		travelFrom = launchCf:PointToWorldSpace(Vector3.new(tip[1], tip[2], tip[3]) * (g.dieSize / 4))
+		if DiceMoves.TOP_FRAME[id] then
+			launchCf *= CFrame.new(0, g.dieSize / 2, 0)
+		end
+	end
+	if not (id == "C04" and rec.Lane == -1 and Router.isV2(profile)) then -- twin shot: one bow draw, both orbs leave on it
+		h.Play(id, "launch", merged(base, { cf = launchCf, enemy = g.enemy.part }))
+	end
 	if ov and rec.Cell then
 		ornament("Recoil", rec.Seat or 1, rec.Cell) -- the floating ornament kicks with the shot
 	end
@@ -741,7 +785,11 @@ function Wiring.Shot(rec, g): boolean
 			)
 		)
 	end
-	local travelCtx = merged(base, { from = g.from, to = g.to, flight = g.flight })
+	local travelCtx = merged(base, { from = travelFrom, to = g.to, flight = g.flight })
+	if ov and id == "M04" and rec.Sg and type(g.dieSize) == "number" then
+		-- A lone Twin Void fires a larger singularity. Keep the model's gem origin fixed.
+		travelCtx.dieSize = g.dieSize * 1.35
+	end
 	local cancel
 	if profile.travelFor then -- XS01: growth stages follow the server Flight stamp
 		cancel = h.Travel(profile.travelFor(g.flight), travelCtx)
@@ -775,14 +823,28 @@ function Wiring.Kill(rec, g): boolean
 		return false
 	end
 	local ctx = { dieSize = g.dieSize, parent = g.parent, reducedMotion = g.reduced }
-	h.Play("R06", "proc", merged(ctx, { from = g.dead, to = g.receiver.part, cf = g.deadCf }))
+	local origin = if typeof(g.deadCf) == "CFrame" then g.deadCf.Position else g.dead
+	h.Play("R06", "proc", merged(ctx, { from = origin, to = g.receiver.part, cf = g.deadCf }))
 	if rec.PoisonStacks and Router.isV2(profile) then
 		local part = g.receiver.part
 		later(0.6, function() -- the poison lands as the spread orb arrives
-			local sctx = merged(ctx, { cf = g.receiverCf, enemy = part, holdS = 35 })
+			local now = h.Now()
+			local endsAt = if type(rec.PoisonUntil) == "number" then rec.PoisonUntil else now + 4
+			local left = endsAt - now
+			if left <= 0 or left ~= left or left == math.huge then
+				return
+			end
+			local realSeconds = left / MatchClock.Mult()
+			local holdS = math.clamp(realSeconds + Router.TAIL_S, 0.1, 35)
+			local sctx = merged(ctx, { cf = g.receiverCf, enemy = part, holdS = holdS })
 			h.Play("R06", "status", merged(sctx, { statusStage = "start" }))
-			local row = stackRow("R06", rec.PoisonStacks, g.receiver.kind == "Boss", sctx, 35) -- the row replaces status.loop
-			setStatus(part, "poisonN", row, nil, rec.PoisonStacks)
+			local row = stackRow("R06", rec.PoisonStacks, g.receiver.kind == "Boss", sctx, holdS)
+			local entry = setStatus(part, "poisonN", row, endsAt, rec.PoisonStacks)
+			later(math.min(realSeconds, 35), function()
+				if statuses[part] and statuses[part].poisonN == entry then
+					clearStatus(part, "poisonN")
+				end
+			end, part)
 		end, part)
 	elseif rec.PoisonStacks then
 		local part = g.receiver.part
@@ -958,6 +1020,7 @@ local function frameCf(id: string, profile, side: number, cell: number, arena)
 end
 
 local moveEnvCache
+local pendingVow = setmetatable({}, { __mode = "k" })
 local holdAttach -- defined with the holds below; moveEnv needs it earlier
 local function moveEnv()
 	if moveEnvCache == nil then
@@ -969,11 +1032,31 @@ local function moveEnv()
 			clock = function()
 				return clock
 			end,
+			now = function()
+				return H().Now()
+			end,
+			mult = MatchClock.Mult,
 			world = world,
 			dieCf = dieCf,
 			size = sizeOf,
+			low = function()
+				return H().Low(reducedNow())
+			end,
+			muzzle = function(id, i)
+				local profile = H().Get(id)
+				if profile then
+					return if i % 2 == 0 and profile.secondMuzzleOffset then profile.secondMuzzleOffset else profile.muzzleOffset
+				end
+				return nil
+			end,
 			key = keyOf,
 			holdAttach = holdAttach,
+			holdDetach = function(k, name)
+				local list = holds[k]
+				if list then
+					list[name] = nil
+				end
+			end,
 			setStatus = setStatus,
 			ornament = ornament,
 			-- Ultimate accents of the two Secrets (Tap only): a short heavy shake and a 2-frame freeze; Feel gates both off on Reduced Motion.
@@ -998,12 +1081,22 @@ local function moveEnv()
 					return
 				end
 				local oaths = if rec.Mt then rec.Mt.oath else nil
+				if h.BladeFlight then
+					h.BladeFlight(part, move, rec)
+				end
 				if move == "crimsonvow" then -- the oath is spent: the blades go dark, then re-form for what is left
+					pendingVow[part] = rec
 					h.Blades(part, nil, "vow")
 					later(0.4, function()
-						h.Blades(part, oaths or 0, nil)
+						if pendingVow[part] == rec then
+							pendingVow[part] = nil
+							h.Blades(part, oaths or 0, nil)
+						end
 					end)
 				else
+					if oaths ~= nil then
+						pendingVow[part] = nil -- a newer meter wins over the delayed reset
+					end
 					h.Blades(part, oaths, if move == "oathedge" then "edge" else nil)
 				end
 			end,
@@ -1635,6 +1728,10 @@ end
 local function marker(rec): boolean
 	local id, h = rec.Type, H()
 	local profile = h.Get(id)
+	if profile and overhaul(id, profile) and type(rec.Zn) == "table" and rec.Zn.End then
+		DiceMovePlayer.stopZone(rec.Zn.Id)
+		return true
+	end
 	if profile == nil or rec.Cell == nil then
 		return false
 	end
@@ -2671,7 +2768,12 @@ local function mintBadges(side: number, board, arena)
 				return play(
 					"XE13",
 					"proc",
-					{ cf = topCf(side, cell, arena, "XE13"), dieSize = sizeOf("XE13"), abilityIndex = index, holdS = 35 }
+					{
+						cf = topCf(side, cell, arena, "XE13"),
+						dieSize = sizeOf("XE13"),
+						abilityIndex = index,
+						holdS = 35,
+					}
 				)
 			end, index)
 		end
@@ -2896,6 +2998,11 @@ end
 
 function Wiring.Clear()
 	HitCounter.Clear()
+	local h = H()
+	if h.ClearBlades then
+		h.ClearBlades()
+	end
+	table.clear(pendingVow)
 	if host and host.Forget then
 		host.Forget(nil)
 	end

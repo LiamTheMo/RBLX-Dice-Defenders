@@ -492,11 +492,17 @@ function EmitterLayers.Play(
 			return false
 		end
 		local layer = s.layer
+		local part = layer.effectPart
+		if part and part.Parent == nil then
+			return false
+		end
+		local layerCf = layer.effectCf or cf
+		local layerAnchor = if layer.effectStatic then nil else part or anchor
 		local canReclaim = class ~= nil and not restoring and (group.live == 0 or class == "Boss" or class == "Action")
 		local h: any
 		repeat
 			if (not fx.EmitterStats or fx.EmitterStats().live < FxCore.EMITTER_POOL_MAX) and budget.claim(s.cost) then
-				h = fx.Emitter(cf, layerProps(layer, s.rate, reducedMotion, scale))
+				h = fx.Emitter(layerCf, layerProps(layer, s.rate, reducedMotion, scale))
 				if h then
 					break
 				end
@@ -520,9 +526,9 @@ function EmitterLayers.Play(
 			then (if yaw ~= 0 then lc * yawCf(fx, yaw) else lc)
 			else (if yaw ~= 0 then yawCf(fx, yaw) else nil)
 		local radius = layer.shapeRadius
-		if anchor ~= nil and h.att ~= nil then
-			h.att.Parent = anchor
-			local base = if anchorLocal then anchorLocal(anchor) else nil -- cf expressed in the anchor's own frame (a moving die)
+		if layerAnchor ~= nil and h.att ~= nil then
+			h.att.Parent = layerAnchor
+			local base = if part then part.CFrame:ToObjectSpace(layerCf) elseif anchorLocal then anchorLocal(layerAnchor) else nil -- cf expressed in the anchor's own frame (a moving die)
 			h.att.CFrame = if base and rot then base * rot else (base or rot or (fx.CFrameAt or CFrame.new)(Vector3.zero))
 		elseif radius ~= nil and h.att ~= nil then
 			local shapePart = borrowShapePart(fx)
@@ -530,12 +536,12 @@ function EmitterLayers.Play(
 			if shapePart then
 				local d = radius * 2 * scale
 				shapePart.Size = (fx.SizeAt or Vector3.new)(d, 0.2, d)
-				shapePart.CFrame = if rot ~= nil then cf * rot else cf
+				shapePart.CFrame = if rot ~= nil then layerCf * rot else layerCf
 				h.att.Parent = shapePart
 				h.att.CFrame = (fx.CFrameAt or CFrame.new)(Vector3.zero)
 			end
 		elseif rot ~= nil and h.att ~= nil then
-			h.att.WorldCFrame = cf * rot
+			h.att.WorldCFrame = layerCf * rot
 		end
 		return true
 	end
@@ -584,6 +590,10 @@ function EmitterLayers.Play(
 		for _, s in states do
 			local layer = s.layer
 			local w = layer.window
+			if layer.effectPart and layer.effectPart.Parent == nil then
+				drop(s)
+				continue
+			end
 			if
 				not s.h
 				and class == "Ambient"

@@ -1,59 +1,32 @@
 --!strict
--- E01 Umbra (Epic, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/E01_Umbra/BRIEF.md).
--- Look only: the server owns every number. Violet shadow die; floating ornament = two diamond cards at the rear (OrnamentData E01,
--- hover die-local (0, 3.05, 1.6)); the swap (yaw turn) and the blink are the clip, the layers below are sprites.
--- Epic caps: <= 3 roles per beat, <= 5 layers, live <= 30 (Low 15), idle live <= 8. Colours from palette.json.
--- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): CrimsonKnight_AstralCopy (translucent copy of a thing flickering over
--- it: surge_echo, echo_ghost), CrimsonKnight_Shadow (smoke pack pouring along the ground: rise_smoke, extract_pour).
--- REAL moveset (src/shared/Movesets/Epic.luau): echo (Hit proc), rise (Summon), surge (MergeA), extract (capstone Tap, pick Cell);
--- the brief's pip 3 swap / pip 5 repeat / pip 7 copy are mapped onto them. Beat table (ability index = order below):
--- [1] echo 350 ms (at the target), [2] rise 600 ms (on the summoned die), [3] surge 400 ms (on the die), [4] extract 600 ms
--- (on the die; the integrator may play it again at the picked die: mirrored sigil), [5] extract_ring loop 1500 ms (over the
--- copying die, play it for the copy duration and cancel it).
+-- E01 Umbra: a violet shadow double. The 4-stud body stays readable while its shadow
+-- gathers beneath it. The front panel releases a shadow bolt and its echo.
+-- Reference: SasukeCurseAura ground/upward smoke, Astral Copy delayed impact and
+-- overlapping spectral silhouettes. Keep the Epic live-particle and role budgets.
 local B = require(script.Parent.Parent.W1CommonsBuild)
 local H = require(script.Parent.Parent.W1EpicsBuild)
 local G = require(script.Parent.Parent.W1EpicRareFx)
 local em = B.em
 
 local E01 = {}
-
-local ACC, BODY, DEEP, GLINT = "#C091F5", "#7D30D5", "#331451", "#DABBF7"
+local ACC, BODY, DEEP, GLINT = "#C091F5", "#7D30D5", "#331451", "#E6CFFF"
 local RAMP = { ACC, BODY, DEEP }
 local HOT = { GLINT, ACC, BODY }
 local DARK = { BODY, DEEP, DEEP }
-local CARD = { 0, 2.2, 1.6 } -- die-top anchor (charm removed, O-030), die-local
+local SOURCE = { 0, 0.35, -2.1 }
 
--- Impact: star flash, mirror-shard chips and a dark violet wipe sheet along the target. k grows with the enemy.
-local function hit(sfx: string, k: number, chips: number)
-	return H.hit("e01", sfx, k, chips, {
-		flash = "Star4",
+local function hit(suffix: string, scale: number, chips: number)
+	return H.hit("e01", suffix, scale, chips, {
+		flash = "CK_Burst12",
 		chip = "E02_MirrorDiamond2",
+		chipNeon = true,
 		hot = HOT,
 		ramp = RAMP,
-		third = function(s, kk)
-			return em(
-				"hit_wipe" .. s,
-				"TRAIL",
-				"StreakClean",
-				"low",
-				0,
-				300,
-				3.2 * kk,
-				DARK,
-				"linearOut",
-				"linearOut",
-				{
-					rate = 14,
-					lifetime = 0.25,
-					speed = 14,
-					spread = 2,
-					squash = -0.8,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
-					neon = false,
-				}
-			)
+		third = function(s, k)
+			return G.ring("hit_eclipse" .. s, "OrbitDiamonds", "low", 65, 290, 3.4 * k, RAMP, {
+				size_start = 1.1 * k,
+				rot_speed = { -65, -65 },
+			})
 		end,
 	})
 end
@@ -64,111 +37,121 @@ E01.name = "Umbra"
 E01.palette = { hot = GLINT, mid = ACC, cool = DEEP }
 E01.moveBeats = { echo = { 1 }, rise = { 2 }, surge = { 3 }, extract = { 4, 5 } }
 E01.beats = {
-	-- Grand idle (O-031, Epic cap 12 live, 11 here): a ring of six shadow diamonds orbits above the die (turning plate), a counter-turning
-	-- diamond sigil under it, dark smoke peels off the front edge, shadow cards drift up and the top pips pulse (kit RNG-Aura-01 ring +
-	-- SasukeCurseAura smoke, recoloured violet).
 	idle = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			G.plate("idle_orbit", "OrbitDiamonds", "low", 0, 2000, 6.2, { GLINT, ACC, BODY }, 55, {
-				rate = 1,
+			-- A dark diamond orbit hugs the foot of the cube; the top remains clear.
+			G.plate("idle_eclipse", "RingDash", "low", 0, 2000, 5.3, { ACC, BODY, DEEP }, -24, {
+				rate = 0.5,
 				count = 0,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = { { 0, 1 }, { 0.25, 0.25 }, { 0.75, 0.25 }, { 1, 1 } },
+				size_start = 4.6,
+				att_offset = { 0, -1.92, 0 },
+				alpha_keys = { { 0, 0.55 }, { 0.5, 0.2 }, { 1, 0.55 } },
 				hold = true,
 			}),
-			G.plate("idle_seal", "DiamondSigil", "full", 0, 2000, 5.4, { ACC, BODY, DEEP }, -25, {
-				rate = 1,
-				count = 0,
-				att_offset = { 0, -1.9, 0 },
-				hold = true,
-			}),
-			em("idle_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 0, 2000, 1.4, DARK, "easeOut", "linearOut", {
+			-- Only two wisps at a time, drifting up the opposite side of the muzzle.
+			em("idle_shadow", "SMOKE-DUST", "CK_Crescent", "low", 0, 2000, 2.2, DARK, "easeOut", "linearOut", {
 				rate = 2,
-				lifetime = 2,
-				speed = 0.4,
-				spread = 30,
-				size_start = 0.8,
+				lifetime = 1.2,
+				speed = 1.5,
+				spread = 14,
+				size_start = 0.55,
 				emit_dir = "Top",
-				att_offset = { 0, 1.9, -1.9 },
-				alpha_keys = { { 0, 0.8 }, { 0.4, 0.6 }, { 1, 1 } },
+				att_offset = { -1.75, -1.65, 0.4 },
+				alpha_keys = { { 0, 0.85 }, { 0.25, 0.35 }, { 1, 1 } },
+				rot_speed = { -30, 30 },
 				neon = false,
 				hold = true,
 			}),
-			em("idle_cards", "SPARKS", "UmbraCard", "full", 0, 2000, 0.8, HOT, "linearOut", "linearOut", {
+			-- Dim panels form the illusion of a displaced shadow behind the live cube.
+			em("idle_card_echo", "SPARKS", "CK_Crescent", "full", 0, 2000, 4.8, HOT, "linearOut", "linearOut", {
 				rate = 1.5,
-				lifetime = 2,
-				speed = 0.7,
-				spread = 25,
+				lifetime = 1.4,
+				speed = 0.75,
+				spread = 12,
 				emit_dir = "Top",
-				att_offset = { 0, 1.2, 0 },
-				rot = { -20, 20 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
+				att_offset = { -1.45, 0.65, 1.2 },
+				rot = { -15, 15 },
+				rot_speed = { -25, 25 },
+				alpha_keys = { { 0, 0.75 }, { 0.3, 0.25 }, { 1, 1 } },
 				neon = true,
 				hold = true,
 			}),
-			em("idle_pips", "SPARKS", "SoftGlow", "full", 0, 2000, 2.4, RAMP, "easeOut", "snap", {
-				rate = 0.5,
-				lifetime = 2,
-				size_start = 1.2,
-				att_offset = { 0, 2.0, 0 },
-				alpha_keys = { { 0, 1 }, { 0.5, 0.55 }, { 1, 1 } },
-				neon = true,
+			em("idle_shadow_chips", "SPARKS", "E02_MirrorDiamond2", "full", 0, 2000, 0.3, HOT, "linearOut", "linearOut", {
+				rate = 3,
+				lifetime = 0.75,
+				speed = 2.2,
+				spread = 55,
+				emit_dir = "Top",
+				att_offset = { -1.75, -1.6, 0.4 },
+				alpha_keys = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } },
 				hold = true,
 			}),
 		},
 	},
-	-- Windup 0.1 s: a violet card flashes and a ghost copy slips forward of it.
 	fire = {
 		dur_ms = 250,
 		layers = {
-			G.flash("fire_card", "UmbraCard", "low", 0, 1.8, HOT, { lifetime = 0.14, att_offset = CARD }),
-			G.glow("fire_bloom", "SoftGlow", "low", 0, 160, 2.0, RAMP, { att_offset = CARD }),
-			G.burst("fire_ghost", "E02_MirrorDiamond2", "full", 0, 0.25, 2, 3, 0.5, HOT, { emit_dir = "Front", spread = 25, att_offset = CARD }),
+			G.flash("fire_card", "L05_Tile4", "low", 0, 2.2, HOT, {
+				lifetime = 0.18,
+				att_offset = SOURCE,
+				size_start = 0.8,
+			}),
+			G.flash("fire_twin", "L05_Tile4", "full", 65, 2.2, RAMP, {
+				lifetime = 0.16,
+				dur_ms = 185,
+				att_offset = { -1.0, 0.5, -1.55 },
+				size_start = 0.8,
+			}),
+			G.burst("fire_splinters", "E02_MirrorDiamond2", "low", 25, 0.2, 3, 5, 0.3, HOT, {
+				emit_dir = "Top",
+				spread = 45,
+				att_offset = SOURCE,
+			}),
 		},
 	},
-	-- Diamond shadow bolt with a shadow-wipe tail and trailing ghost cards; every layer rides the bolt, aimed Front with the
-	-- trail offset behind the head (memory vfx-trail-orientation-rule).
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "E02_MirrorDiamond2", "low", 0, 400, 1.2, { GLINT, ACC, BODY }, "snap", "linearOut", {
+			em("fl_head", "CORE", "L05_Tile4", "low", 0, 400, 1.9, HOT, "snap", "linearOut", {
 				count = 1,
-				rate = 20,
-				lifetime = 0.25,
-				speed = 1.5,
+				size_start = 1.9,
+				z_offset = 0.5,
+				rate = 22,
+				lifetime = 0.16,
+				speed = 0.1,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
 				locked_to_part = true,
 				aim = true,
-				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.05 }, { 0.75, 0.1 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "StreakClean", "low", 0, 400, 2.6, RAMP, "linearOut", "linearOut", {
+			B.flightRibbon("e01", RAMP, 0.46),
+			em("fl_tail", "TRAIL", "StreakClean", "full", 0, 400, 1.9, RAMP, "linearOut", "linearOut", {
 				count = 1,
-				rate = 20,
-				lifetime = 0.35,
-				speed = 0.4,
-				size_start = 1.6,
-				squash = -0.7,
+				rate = 16,
+				lifetime = 0.22,
+				speed = 0.2,
+				size_start = 2.6,
+				squash = -0.78,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.3 },
+				att_offset = { 0, 0, 1.7 },
 				locked_to_part = true,
 				aim = true,
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.22 }, { 0.55, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_ghosts", "SPARKS", "UmbraCard", "full", 0, 400, 0.9, DARK, "outExpo", "linearOut", {
-				rate = 10,
-				lifetime = 0.4,
-				speed = 1,
-				spread = 20,
-				emit_dir = "Back",
-				att_offset = { 0, 0, 0.6 },
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } },
+			-- Unlocked ghost cards deliberately remain at the bolt's previous positions.
+			em("fl_ghosts", "SPARKS", "E02_MirrorDiamond2", "full", 0, 400, 2.5, DARK, "linearOut", "linearOut", {
+				rate = 7,
+				lifetime = 0.28,
+				speed = 0,
+				att_offset = { 0, 0, 0.7 },
+				aim = true,
+				alpha_keys = { { 0, 0.3 }, { 0.6, 0.65 }, { 1, 1 } },
 				neon = false,
 			}),
 		},
@@ -179,156 +162,140 @@ E01.beats = {
 		boss = hit("_boss", 1.7, 9),
 	},
 	ability = {
-		{ -- [1] echo (the repeated hit, FLASH + TRAIL + SPARKS, 0.35 s; kit Astral Copy): two shadow-card ghosts flicker over the target one after the other, a wipe sheet, shards
+		{ -- echo: the repeated damage stamps two offset shadows over the same victim.
 			name = "echo",
-			dur_ms = 350,
+			dur_ms = 420,
 			layers = {
-				G.flash("echo_ghost", "UmbraCard", "low", 0, 3.2, HOT, {
-					lifetime = 0.25,
-					size_start = 1.8,
-					alpha_keys = { { 0, 0.8 }, { 0.2, 0.3 }, { 0.4, 0.7 }, { 0.6, 0.3 }, { 1, 1 } },
+				G.flash("echo_left", "L05_Tile4", "low", 0, 3.4, HOT, {
+					lifetime = 0.18,
+					att_offset = { -0.6, 0.35, 0 },
+					size_start = 2.7,
+					rot = { -25, -25 },
 				}),
-				G.flash("echo_ghost2", "UmbraCard", "full", 110, 3.8, { ACC, BODY, DEEP }, {
-					lifetime = 0.25,
-					size_start = 2.2,
-					alpha_keys = { { 0, 0.9 }, { 0.3, 0.4 }, { 0.6, 0.8 }, { 1, 1 } },
+				G.flash("echo_right", "L05_Tile4", "low", 170, 4, HOT, {
+					lifetime = 0.2,
+					att_offset = { 0.6, 0.35, 0 },
+					size_start = 2.8,
+					rot = { 25, 25 },
 				}),
-				em("echo_wipe", "TRAIL", "StreakClean", "low", 0, 300, 2.6, DARK, "linearOut", "linearOut", {
-					rate = 16,
-					lifetime = 0.25,
-					speed = 12,
-					spread = 2,
-					squash = -0.8,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
-					neon = false,
+				G.ring("echo_eclipse", "OrbitDiamonds", "full", 170, 240, 4.8, RAMP, {
+					size_start = 1.7,
 				}),
-				G.burst("echo_chips", "E02_MirrorDiamond2", "full", 0, 0.3, 5, 14, 0.4, RAMP, { neon = false }),
+				G.burst("echo_chips", "E02_MirrorDiamond2", "full", 170, 0.24, 6, 12, 0.38, HOT),
 			},
 		},
-		{ -- [2] rise (the shadow summoned, SMOKE-DUST + RING + SPARKS, 0.6 s; kit shadow pack + Summoning Free): smoke pours up over a turning sigil, an orbit of diamonds widens, two shadow cards peel off
+		{ -- rise: the summon creates a shadow double, lifting its image out of a dark seal.
 			name = "rise",
-			dur_ms = 600,
+			dur_ms = 680,
 			layers = {
-				em("rise_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 0, 500, 1.8, DARK, "outCubic", "linearOut", {
-					rate = 24,
-					lifetime = 0.5,
-					speed = 5,
+				G.plate("rise_portal", "Spiral", "low", 0, 680, 5.4, RAMP, -65, {
+					anchor = "ground",
+					size_start = 2.1,
+				}),
+				G.stream("rise_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 30, 520, 20, 4, 2.6, DARK, {
+					emit_dir = "Top",
+					att_offset = { 0, -1.75, 0 },
+					size_start = 0.7,
 					spread = 30,
-					size_start = 0.9,
-					emit_dir = "Top",
-					att_offset = { 0, 1.0, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
-					neon = false,
+					alpha_keys = { { 0, 0.3 }, { 0.45, 0.4 }, { 1, 1 } },
 				}),
-				G.plate("rise_sigil", "DiamondSigil", "low", 0, 600, 4.2, { HOT[1], ACC, ACC }, 60, { anchor = "ground" }),
-				G.ring("rise_orbit", "OrbitDiamonds", "full", 60, 540, 7, HOT, { rot_speed = { 120, 120 }, att_offset = { 0, 0.4, 0 } }),
-				em("rise_cards", "SPARKS", "UmbraCard", "full", 0, 600, 1.0, HOT, "linearOut", "linearOut", {
-					count = 2,
-					lifetime = 0.55,
-					speed = 3.5,
-					spread = 35,
+				G.burst("rise_twin", "CK_Crescent", "full", 180, 0.45, 2, 7, 2.5, HOT, {
 					emit_dir = "Top",
-					neon = true,
+					spread = 5,
+					att_offset = { 0, -1.1, 0 },
+					rot_speed = { -12, 12 },
+					alpha_keys = { { 0, 0.65 }, { 0.25, 0.15 }, { 1, 1 } },
+				}),
+				G.ring("rise_crown", "OrbitDiamonds", "full", 270, 360, 5.8, HOT, {
+					att_offset = { 0, 1.9, 0 },
+					rot_speed = { 90, 90 },
 				}),
 			},
 		},
-		{ -- [3] surge (the merge surge, FLASH + SPARKS + RING, 0.4 s; kit Astral Copy ring + Gravity inward pull): motes are pulled into the die, then an echo outline flares and a ring pulses
+		{ -- surge: after merging, the contracting shadow snaps into a bright empowered crest.
 			name = "surge",
-			dur_ms = 400,
+			dur_ms = 520,
 			layers = {
-				G.burst("surge_in", "Sparkle4", "low", 0, 0.25, 10, 5, 0.45, HOT, {
-					shape = "Sphere",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					drag = 0,
+				G.plate("surge_contract", "RingDash", "low", 0, 280, 2.8, RAMP, -120, {
+					size_start = 6.2,
+					att_offset = { 0, 1.5, 0 },
 				}),
-				G.flash("surge_echo", "DiamondSigil", "low", 180, 4.4, HOT, {
-					lifetime = 0.22,
-					size_start = 3.4,
-					alpha_keys = { { 0, 0.8 }, { 0.2, 0.3 }, { 0.4, 0.7 }, { 0.6, 0.3 }, { 1, 1 } },
+				G.flash("surge_card", "L05_Tile4", "low", 240, 4.5, HOT, {
+					lifetime = 0.25,
+					att_offset = { 0, 0.6, 0 },
 				}),
-				G.ring("surge_ring", "RingThin", "full", 180, 220, 5, RAMP, { att_offset = { 0, 1.9, 0 } }),
+				G.burst("surge_chips", "E02_MirrorDiamond2", "full", 240, 0.28, 8, 10, 0.55, HOT, {
+					emit_dir = "Top",
+					spread = 70,
+				}),
 			},
 		},
-		{ -- [4] extract 7a (Tap spectacle, SMOKE-DUST + TRAIL + RING, 0.6 s; kit shadow pack pour + Summoning Free + RNG-Aura ring): a violet smoke wave pours along the lane floor over a turning sigil, an orbit of diamonds expands, shadow cards fire ahead
+		{ -- extract: copy a die's form. A shadow seal collapses into two superposed cards.
 			name = "extract",
-			dur_ms = 600,
+			dur_ms = 720,
 			layers = {
-				em("ex_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 0, 500, 1.8, DARK, "outCubic", "linearOut", {
-					rate = 22,
-					lifetime = 0.5,
-					speed = 12,
-					spread = 15,
-					size_start = 1.0,
-					emit_dir = "Front",
-					att_offset = { 0, -1.5, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
-					neon = false,
+				G.plate("ex_pull", "Spiral", "low", 0, 360, 2.8, RAMP, -120, {
+					size_start = 6.8,
+					anchor = "ground",
 				}),
-				em("ex_wipe", "TRAIL", "StreakClean", "full", 0, 450, 2.4, RAMP, "linearOut", "linearOut", {
-					rate = 16,
-					lifetime = 0.3,
-					speed = 28,
-					spread = 2,
-					squash = -0.8,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					att_offset = { 0, -1.5, 0 },
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
-					neon = true,
+				G.stream("ex_smoke", "SMOKE-DUST", "CurlSmoke1", "low", 40, 480, 16, 5, 2.5, DARK, {
+					emit_dir = "Top",
+					att_offset = { 0, -1.7, 0 },
+					spread = 30,
+					size_start = 0.8,
 				}),
-				em("ex_cards", "TRAIL", "UmbraCard", "full", 100, 400, 1.2, HOT, "linearOut", "linearOut", {
-					rate = 12,
-					lifetime = 0.3,
-					speed = 22,
-					spread = 10,
-					emit_dir = "Front",
-					att_offset = { 0, -0.5, 0 },
-					neon = true,
+				G.flash("ex_card", "CK_Burst12", "low", 300, 5.5, HOT, {
+					lifetime = 0.24,
+					rot = { -15, -15 },
+					size_start = 3.8,
 				}),
-				G.plate("ex_sigil", "DiamondSigil", "low", 0, 600, 4.6, { HOT[1], ACC, BODY }, 80, { anchor = "ground" }),
-				G.ring("ex_orbit", "OrbitDiamonds", "full", 0, 600, 8, RAMP, { rot_speed = { -160, -160 }, att_offset = { 0, -1.5, 0 } }),
+				G.flash("ex_twin", "CK_Crescent", "full", 420, 5.5, RAMP, {
+					lifetime = 0.25,
+					rot = { 15, 15 },
+					size_start = 3.8,
+				}),
+				G.ring("ex_orbit", "Spiral", "full", 360, 350, 7.5, HOT, {
+					rot_speed = { 150, 150 },
+					att_offset = { 0, 2, 0 },
+				}),
 			},
 		},
-		{ -- [5] extract 7b loop (RING + SPARKS, 1.5 s per cycle): a diamond ring over the copying die shrinks as the copy runs down, a small orbit turns inside it; the caller cancels it with the status
+		{ -- While borrowed, the violet card crest remains visible over the copied form.
 			name = "extract_ring",
 			dur_ms = 1500,
 			loop = true,
 			layers = {
-				em("exr_ring", "RING", "DiamondSigil", "low", 0, 1500, 1.6, RAMP, "linearOut", "linearOut", {
-					rate = 0.7,
-					lifetime = 1.5,
-					size_start = 3.4,
-					att_offset = { 0, 2.6, 0 },
-					orient = "VelocityPerpendicular",
-					emit_dir = "Top",
-					alpha_keys = { { 0, 1 }, { 0.2, 0.4 }, { 0.8, 0.5 }, { 1, 1 } },
-					neon = true,
-					hold = true,
-				}),
-				G.plate("exr_orbit", "OrbitDiamonds", "full", 0, 1500, 3.2, HOT, 140, {
+				G.plate("exr_orbit", "RingDash", "low", 0, 1500, 4.8, HOT, -85, {
 					rate = 0.7,
 					count = 0,
-					att_offset = { 0, 2.6, 0 },
+					size_start = 4.4,
+					att_offset = { 0, 2.4, 0 },
 					hold = true,
 				}),
-				em("exr_motes", "SPARKS", "Sparkle4", "full", 0, 1500, 0.35, HOT, "linearOut", "linearOut", {
-					rate = 3,
-					lifetime = 1,
-					speed = 0.8,
-					spread = 60,
+				em("exr_card", "SPARKS", "L05_Tile4", "low", 0, 1500, 2, HOT, "linearOut", "linearOut", {
+					rate = 0.7,
+					lifetime = 1.2,
+					speed = 0.5,
 					emit_dir = "Top",
 					att_offset = { 0, 2.4, 0 },
+					alpha_keys = { { 0, 1 }, { 0.3, 0.15 }, { 0.7, 0.35 }, { 1, 1 } },
+					hold = true,
+				}),
+				em("exr_chips", "SPARKS", "E02_MirrorDiamond2", "full", 0, 1500, 0.42, HOT, "linearOut", "linearOut", {
+					rate = 3,
+					lifetime = 0.8,
+					speed = 1.5,
+					spread = 40,
+					emit_dir = "Top",
+					att_offset = { 0, 2.2, 0 },
 					neon = true,
 					hold = true,
 				}),
 			},
 		},
 	},
-	merge = G.merge("e01", "E", { ramp = RAMP, glint = GLINT, ring = "DiamondSigil", mote = "UmbraCard" }),
-	summon = G.summon("e01", "E", { ramp = RAMP, ring = "DiamondSigil", mote = "UmbraCard" }),
+	merge = G.merge("e01", "E", { ramp = RAMP, glint = GLINT, ring = "OrbitDiamonds", mote = "L05_Tile4" }),
+	summon = G.summon("e01", "E", { ramp = RAMP, ring = "OrbitDiamonds", mote = "L05_Tile4" }),
 }
 
 return E01

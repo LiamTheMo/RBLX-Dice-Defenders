@@ -11,6 +11,28 @@ W1RaresBuild.light = W1CommonsBuild.light
 W1RaresBuild.merge = W1CommonsBuild.merge
 W1RaresBuild.summon = W1CommonsBuild.summon
 
+-- A rare's identifying sprite stays above the four-stud body, including on Low.
+-- Staggered emission keeps the motif visible without adding a large ground aura.
+function W1RaresBuild.idleMotif(texture: string, colors: { string }, size: number)
+	return {
+		dur_ms = 2000,
+		loop = true,
+		layers = {
+			W1CommonsBuild.em("idle_signature", "CORE", texture, "low", 0, 2000, size, colors, "snap", "linearOut", {
+				count = 1,
+				rate = 1.4,
+				lifetime = 1,
+				speed = 0.15,
+				emit_dir = "Top",
+				att_offset = { 0, 4.0, -1.6 },
+				rot_speed = { -18, 18 },
+				neon = true,
+				alpha_keys = { { 0, 0.75 }, { 0.12, 0.15 }, { 0.8, 0.2 }, { 1, 1 } },
+			}),
+		},
+	}
+end
+
 -- Flight beat (400 ms): head sprite, CometTail ramp -> deep, two trailing motes. Every layer rides the bolt, aimed Front with
 -- the trail offset behind the head (memory vfx-trail-orientation-rule). headOrient = "VelocityParallel" for lance-like heads, nil for
 -- round stamps that face the camera.

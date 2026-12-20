@@ -646,7 +646,7 @@ function Quests.SettleRun(
 	dieDrops: { [string]: number }?, -- boss Mythics rolled wave by wave
 	world: number?, -- 2 = Frost Peaks: rewards x World2.RewardMul, no BestWave, the rolled Trait Crystals
 	crystals: number?, -- Trait Crystals rolled wave by wave in World 2
-	stage: { Bundle: any, Flag: string? }?, -- Stage mode: this bundle replaces the wave-based reward; Flag = the stage cleared (first-clear flag)
+	stage: { Bundle: any, TotalBundle: any?, Flag: string? }?, -- Bundle is unpaid remainder; TotalBundle includes previously paid waves
 	runStats: any? -- this seat's run record (RunCounts); nil = the run feeds no quest counters, only Stats.Kills and Wins
 ): (boolean, any)
 	if not Validate.IsInt(kills, 0, MAX_KILLS_PER_RUN) then
@@ -692,7 +692,8 @@ function Quests.SettleRun(
 		return false, code
 	end
 	profile.LastRewardRunId = runId
-	profile.DoubleRun = Quests.DoubleRun(runId, bundle)
+	local resultBundle = if stage and stage.TotalBundle then stage.TotalBundle else bundle
+	profile.DoubleRun = Quests.DoubleRun(runId, resultBundle)
 	if stage then
 		if stage.Flag then
 			profile.StagesCleared[stage.Flag] = true
@@ -722,7 +723,7 @@ function Quests.SettleRun(
 			end
 		end
 	end
-	return true, bundle
+	return true, resultBundle
 end
 
 return Quests

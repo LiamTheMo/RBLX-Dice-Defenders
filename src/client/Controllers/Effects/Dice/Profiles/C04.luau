@@ -1,18 +1,18 @@
 --!strict
--- C04 Venomfang (Common, World 1), schema 2, EMITTER-FIRST: look only, the server owns every number (damage, poison, kill
--- crit, mist). Source: Assets/Models/Dice/_overhaul_v3/W1/C04_Venomfang/BRIEF.md. Kit structure copied (docs/VFX_KIT_ATLAS.md
+-- C04 Venomfang (Common, World 1), schema 2, EMITTER-FIRST: look only, the server owns damage and effects.
+-- Source: Assets/Models/Dice/_overhaul_v3/W1/C04_Venomfang/BRIEF.md. Kit structure copied (docs/VFX_KIT_ATLAS.md
 -- 2.3): KingAnt_BloodPunch01 = the hit splat (flat VelocityPerpendicular sprite, scale up, hold, fade) + smear, KingAnt_Wind02 =
--- the lane mist (smoke burst with drag + spiral + a wide low puff). Zero meshes; Common cap: 3 roles per beat, live <= 30.
--- Palette (icon): lime #ABD920 accent, body #689616, deep #456218, drip core #D6F060, glint #F2FFB5; purple only in the puff.
+-- restrained impacts. Zero meshes; Common cap: 3 roles per beat, live <= 30.
+-- Palette (icon): lime #ABD920 accent, body #689616, deep #456218, drip core #D6F060, glint #F2FFB5.
 -- att_offset is relative to the die top: the two fang tips hang from the edge (x -2.2, y -0.6, z +-0.95; model rebuilt rotated 180 deg), the drop
 -- cluster floats at the rear (0, 1.6, 1.69) (orn.json). Axis signs are checked in Studio (docs/DICE_VFX_W1_COMMONS2_TEXTURES.md).
 local C04 = {}
 
-local LIME, CORE, GLINT, BODY, DEEP, PURPLE = "#ABD920", "#D6F060", "#F2FFB5", "#689616", "#456218", "#7A4C9C"
+local LIME, CORE, GLINT, BODY, DEEP = "#ABD920", "#D6F060", "#F2FFB5", "#689616", "#456218"
 local DROP = { CORE, LIME, DEEP }
 local HOT = { GLINT, CORE, LIME }
 local FADE = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } } -- transparency keys: visible, then fades out
-local TIP_L, TIP_R = { -2.2, -0.6, -0.95 }, { -2.2, -0.6, 0.95 }
+local TIP_L, TIP_R = { -2.235, -0.61, -0.95 }, { -2.235, -0.61, 0.95 }
 local CLUSTER = { -2.2, -0.5, 0 } -- between the two baked fang tips (the old drop-cluster charm is removed, O-030)
 local GROUND = { 0, -3.9, 0 } -- floor under the die in the die-top frame
 
@@ -86,6 +86,9 @@ end
 C04.schema = 2
 C04.id = "C04"
 C04.name = "Venomfang"
+C04.muzzleOffset = { -2.235, 1.39, -0.95 }
+C04.secondMuzzleOffset = { -2.235, 1.39, 0.95 }
+C04.moveBeats = { rend = { 1 }, pair = { 2 }, orbit = { 3, 4 } }
 C04.palette = { hot = CORE, mid = LIME, cool = DEEP }
 C04.beats = {
 	-- Idle (<= 6 live): a venom pool seeps under the die (kit BloodPunch goo look), bubbles pop up out of it, a lime drip falls
@@ -94,15 +97,15 @@ C04.beats = {
 		dur_ms = 1200,
 		loop = true,
 		layers = {
-			em("idle_pool", "RING", "W1VenomPool", "low", 0, 1200, 6.6, { LIME, BODY, DEEP }, {
+			em("idle_pool", "RING", "W1VenomPool", "low", 0, 1200, 4.4, { LIME, BODY, DEEP }, {
 				rate = 0.6,
 				lifetime = 2,
 				orient = "VelocityPerpendicular",
 				speed = 0.01,
 				emit_dir = "Top",
 				att_offset = GROUND,
-				size_keys = { { 0, 5.8 }, { 0.5, 6.6 }, { 1, 5.8 } },
-				alpha_keys = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } },
+				size_keys = { { 0, 4.0 }, { 0.5, 4.4 }, { 1, 4.0 } },
+				alpha_keys = { { 0, 0.95 }, { 0.2, 0.35 }, { 0.8, 0.35 }, { 1, 0.95 } },
 				neon = false,
 				hold = true,
 			}),
@@ -198,22 +201,26 @@ C04.beats = {
 		-- a fang bolt with a dripping tail: CometHead + Bubble drops shed backwards; every emitter rides the bolt
 		dur_ms = 150,
 		layers = {
-			em("flight_head", "CORE", "CometHead", "low", 0, 150, 1.2, { GLINT, CORE, LIME }, {
+			em("flight_head", "CORE", "C04_FangFlash", "low", 0, 150, 1.2, { CORE, LIME, BODY }, {
 				count = 1,
 				lifetime = 0.15,
 				locked_to_part = true,
-				squash = 0,
+				squash = -0.15,
+				orient = "VelocityParallel",
+				emit_dir = "Front",
+				speed = 0.03,
+				aim = true,
+				light_emission = 0.3,
 				alpha_keys = { { 0, 0.15 }, { 0.9, 0.2 }, { 1, 0.3 } },
 				neon = false,
 			}),
-			em("flight_halo", "GLOW", "SoftGlow", "full", 0, 150, 2.2, { LIME, BODY, DEEP }, {
-				count = 1,
-				lifetime = 0.15,
-				locked_to_part = true,
-				alpha_keys = { { 0, 0.5 }, { 0.8, 0.6 }, { 1, 0.7 } },
-				neon = true,
-			}),
-			em("flight_drops", "SPARKS", "Bubble", "low", 0, 150, 0.3, DROP, {
+			{
+				id = "flight_halo", role = "TRAIL", kind = "trail", tier = "low",
+				start_ms = 0, dur_ms = 150, lifetime = 0.11,
+				curves = { size = "linearOut", alpha = "linearOut" },
+				colors = { LIME, DEEP }, size_studs = { 0.55, 1, 1 }, count = 0,
+			},
+			em("flight_drops", "SPARKS", "Bubble", "full", 0, 150, 0.3, DROP, {
 				rate = 20,
 				lifetime = 0.2,
 				locked_to_part = true,
@@ -232,18 +239,18 @@ C04.beats = {
 	},
 	ability = {
 		{
-			name = "rend", -- pip 3 second dose: a purple-green puff bursts on every hit target (0.3 s)
+			name = "rend", -- pip 3: a quick fang strike marks the bleeding target
 			dur_ms = 320,
 			layers = {
-				em("rend_puff", "SMOKE-DUST", "Mist", "full", 0, 300, 1.8, { PURPLE, LIME, DEEP }, {
-					count = 5,
-					lifetime = 0.3,
-					speed_range = { 1, 3 },
-					spread = 180,
-					rot = { 0, 90 },
-					rot_speed = { -60, 60 },
-					size_keys = { { 0, 0.8 }, { 1, 1.8 } },
-					alpha_keys = { { 0, 0.4 }, { 1, 1 } },
+				em("rend_cut", "TRAIL", "MandibleCrescent", "full", 0, 250, 1.4, { CORE, LIME, DEEP }, {
+					count = 2,
+					anchor = "enemy",
+					lifetime = 0.25,
+					speed_range = { 2, 4 },
+					spread = 30,
+					drag = 5,
+					orient = "VelocityParallel",
+					alpha_keys = { { 0, 0.25 }, { 1, 1 } },
 					neon = false,
 				}),
 				em("rend_bite", "FLASH", "C04_FangFlash", "low", 0, 200, 2.4, HOT, {
@@ -271,64 +278,47 @@ C04.beats = {
 					rot = { 0, 45 },
 					neon = true,
 				}),
-				em("pair_glow", "GLOW", "SoftGlow", "full", 0, 250, 1.1, { CORE, LIME, BODY }, {
+				em("pair_glow", "GLOW", "KA_Chevron", "full", 0, 250, 1.1, { CORE, LIME, BODY }, {
 					count = 1,
 					lifetime = 0.25,
-					att_offset = CLUSTER,
-					alpha_keys = { { 0, 0.55 }, { 0.5, 0.6 }, { 1, 1 } },
+					att_offset = { 0, 1, 0 },
+					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
 					neon = false, -- Common: no Neon, the lerp stays below ratio 2.5
 				}),
 			},
 		},
 		{
-			name = "orbit", -- pip 7a lane mist (0.8 s, <= 24 particles): Wind02 = smoke burst with drag + spiral + low puff, bubbles rise
-			dur_ms = 800,
+			name = "orbit", -- pip 7: the fangs flash as the strike selects its victims
+			dur_ms = 400,
 			layers = {
-				em("orbit_smoke", "SMOKE-DUST", "CurlSmoke1", "full", 0, 800, 3.0, { LIME, BODY, DEEP }, {
-					count = 10,
-					lifetime = 0.8,
-					emit_dir = "Front",
-					speed_range = { 14, 22 },
-					drag = 4,
-					spread = 25,
-					rot = { -180, 180 },
-					rot_speed = { -40, 40 },
-					size_keys = { { 0, 1.2 }, { 0.5, 3.0 }, { 1, 3.4 } },
-					alpha_keys = { { 0, 0.85 }, { 0.25, 0.6 }, { 1, 1 } },
-					neon = false,
+				em("orbit_fangs", "FLASH", "CK_Crescent", "low", 0, 250, 6, DROP, {
+					count = 1, lifetime = 0.25, att_offset = { 0, -2.5, 0 },
+					size_start = 4, orient = "VelocityPerpendicular", emit_dir = "Top", speed = 0.01,
+					rot_speed = { 330, 330 }, alpha_keys = FADE, neon = false, light_emission = 0.4,
 				}),
-				em("orbit_spiral", "SMOKE-DUST", "Spiral", "full", 0, 800, 4.5, { PURPLE, BODY, DEEP }, {
-					count = 3,
-					lifetime = 0.8,
-					emit_dir = "Front",
-					speed_range = { 0, 6 },
-					drag = 6,
-					spread = 14,
-					orient = "VelocityPerpendicular",
-					rot_speed = { -60, 60 },
-					size_keys = { { 0, 0.5 }, { 0.45, 4.5 }, { 1, 4.8 } },
-					alpha_keys = { { 0, 0.6 }, { 1, 1 } },
-					neon = false,
-				}),
-				em("orbit_bubbles", "SPARKS", "Bubble", "low", 0, 800, 0.32, DROP, {
-					count = 6,
-					lifetime = 0.8,
-					emit_dir = "Front",
-					speed_range = { 3, 10 },
-					spread = 50,
-					accel = { 0, 6, 0 },
-					neon = false,
+				em("orbit_drops", "SPARKS", "Bubble", "full", 0, 350, 0.35, DROP, {
+					count = 5, lifetime = 0.35, att_offset = CLUSTER,
+					speed_range = { 5, 9 }, drag = 4, spread = 100, neon = false,
 				}),
 			},
 		},
 		{
-			name = "orbit_motes", -- pip 7b: toxic motes at the feet of poisoned enemies while the poison lasts (play with anchor = enemy)
-			dur_ms = 1000,
-			loop = true,
+			name = "orbit_motes", -- brief fang impact on each selected target
+			dur_ms = 350,
 			layers = {
-				em("orbit_motes", "SPARKS", "Sparkle4", "low", 0, 1000, 0.45, { CORE, LIME, DEEP }, {
-					rate = 6,
-					lifetime = 0.8,
+				{
+					id = "orbit_link", role = "TRAIL", kind = "beam", tier = "low",
+					start_ms = 0, dur_ms = 260,
+					curves = { size = "linearOut", alpha = "linearOut" },
+					colors = { LIME, DEEP }, size_studs = { 0.18, 1, 1 }, count = 0,
+				},
+				em("orbit_bite", "FLASH", "MandibleCrescent", "low", 0, 180, 2.4, DROP, {
+					count = 1, lifetime = 0.18, anchor = "enemy",
+					size_start = 0.7, alpha_keys = FADE, neon = false,
+				}),
+				em("orbit_motes", "SPARKS", "Sparkle4", "low", 0, 350, 0.45, { CORE, LIME, DEEP }, {
+					count = 3,
+					lifetime = 0.35,
 					anchor = "enemy",
 					att_offset = { 0, -0.4, 0 },
 					emit_dir = "Top",
@@ -337,7 +327,6 @@ C04.beats = {
 					rot = { 0, 70 },
 					alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
 					neon = true,
-					hold = true,
 				}),
 			},
 		},

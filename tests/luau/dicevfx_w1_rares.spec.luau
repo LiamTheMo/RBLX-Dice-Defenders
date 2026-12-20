@@ -27,7 +27,7 @@ local EXPECT = {
 	},
 	R03 = {
 		flat = { "idle", "fire", "flight", "merge", "summon" },
-		abilities = { "brood", "brood_bite", "gnaw", "frenzy", "colony" },
+		abilities = { "brood", "brood_bite", "gnaw", "frenzy", "colony", "colony_bite" },
 		clips = { "R03_idle", "R03_fire", "R03_cast" },
 	},
 	R04 = {
@@ -249,7 +249,15 @@ for id in EXPECT do
 	end)
 	local f = profile.beats.flight
 	table.insert(flights, f.layers[1].texture)
-	table.insert(tails, f.layers[2].texture .. "/" .. f.layers[3].texture)
+	local tail = f.layers[2]
+	local tailPattern = if tail.kind == "trail" then tail.kind .. "/" .. tail.colors[1] else tail.texture
+	table.insert(tails, tailPattern .. "/" .. f.layers[3].texture)
+	if id == "R03" or id == "R04" then
+		test(id .. ": flight ribbon follows the carrier at gameplay speed", function()
+			expectEq(tail.kind, "trail", "real moving ribbon")
+			expect((tail.lifetime or 0) > 0 and tail.lifetime <= 0.2, "restrained trail lifetime")
+		end)
+	end
 end
 test("the four Rare flights have distinct head sprites and distinct tail + mote sets", function()
 	local a, b = {}, {}

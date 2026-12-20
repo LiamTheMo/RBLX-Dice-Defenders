@@ -442,6 +442,7 @@ local function oldLayer(l: { [string]: any }, meshes: { [string]: any }): { [str
 		local life = l.lifetime or DiceVfxLogic.DEFAULT_LIFETIME
 		old = {
 			kind = "emitter",
+			anchor = l.anchor,
 			role = l.role,
 			priorityRank = (if l.tier == "full" then 10 else 0) + (Quality.ROLE_ORDER[l.role] or 10),
 			texture = l.texture,

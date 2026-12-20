@@ -190,6 +190,16 @@ local function cellsNote(ctx, list)
 	ctx.extra.Cl = cells
 end
 
+-- Status-only move markers still need the actual recipients for their client effects.
+function More.VisualEnemy(ctx, enemy)
+	ctx.extra = ctx.extra or {}
+	local ids = ctx.extra.VisualIds or {}
+	ctx.extra.VisualIds = ids
+	if #ids < Data.MaxMarkerIds and not table.find(ids, enemy.id) then
+		table.insert(ids, enemy.id)
+	end
+end
+
 -- Enemy statuses -------------------------------------------------------------------------------------------------------------------
 
 function FX.Freeze(ctx, e, H)
@@ -210,6 +220,11 @@ function FX.Freeze(ctx, e, H)
 				Abilities.Freeze(ctx.env, ctx.state, enemy, H.T(ctx, "dur", e.secs), ctx.now)
 			end
 			ctx.env.updateEnemy(ctx.state, enemy)
+			local trackFreeze = (ctx.die.type == "R05" and ctx.move.id == "fog")
+				or (ctx.die.type == "L07" and ctx.move.id == "panic")
+			if trackFreeze and (enemy.kind ~= "Boss" or e.bossSlow) then
+				More.VisualEnemy(ctx, enemy)
+			end
 		end
 	end
 end
@@ -295,6 +310,14 @@ function FX.Exec(ctx, e, H)
 				end
 			elseif enemy.hp <= enemy.maxHp * limit then
 				H.deal(ctx, enemy, enemy.hp)
+				-- Executed enemies may despawn before the Eclipse flash reaches the client.
+				if enemy.hp <= 0 and ctx.die.type == "L03" and ctx.move.id == "eclipse" then
+					ctx.extra = ctx.extra or {}
+					ctx.extra.ExecAt = ctx.extra.ExecAt or {}
+					if #ctx.extra.ExecAt < Data.MaxMarkerIds then
+						table.insert(ctx.extra.ExecAt, { Seat = enemy.seat, At = enemy.dist })
+					end
+				end
 			end
 		end
 	end
@@ -325,6 +348,12 @@ local function dot(flag: string)
 					stacks = e.stacks,
 				}
 				ctx.env.updateEnemy(ctx.state, enemy)
+				if
+					(ctx.die.type == "R06" and ctx.move.id == "nightbloom" and flag == "poison")
+					or (ctx.die.type == "R08" and ctx.move.id == "rage" and flag == "burn")
+				then
+					More.VisualEnemy(ctx, enemy)
+				end
 			end
 		end
 	end
@@ -373,7 +402,7 @@ function FX.Zone(ctx, e, H)
 	end
 	table.insert(state.zones, zone)
 	ctx.extra = ctx.extra or {}
-	ctx.extra.Zn = { Id = zone.id, At = zone.at, Radius = zone.radius, Until = zone.untilAt }
+	ctx.extra.Zn = { Id = zone.id, Seat = zone.lane, At = zone.at, Radius = zone.radius, Until = zone.untilAt }
 end
 
 -- Ticks every ground zone (Moveset.Tick calls it once per Step): damage and slow to the enemies inside, end the finished ones.
@@ -415,7 +444,7 @@ function More.TickZones(env, state, now: number, H)
 				z.index,
 				z.owner,
 				z.owner .. ".zoneEnd",
-				{ Zn = { Id = z.id, At = z.at, Radius = z.radius, End = true } }
+				{ Zn = { Id = z.id, Seat = z.lane, At = z.at, Radius = z.radius, End = true } }
 			)
 		else
 			table.insert(kept, z)

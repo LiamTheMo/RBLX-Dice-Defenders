@@ -1,14 +1,10 @@
 --!strict
 -- L01 Carapax (Legendary, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/L01_Carapax/BRIEF.md).
--- Look only: the server owns every number. Gold-bronze die with glowing gold pips and four side gems (accent flashes allowed), scale
--- shingles with gold seams on the rear face lower band (die-local (0, -1.7, 2.0), model axes note: Roblox = (-x, z, y) of the Blender
--- point) and an insect wing pair floating at the rear (OrnamentData L01, hover die-local (0, 3.6, 1.6)); the wing flutter and the
--- spread are the clip (scale on the orn track), the layers below are sprites. Legendary caps: <= 3 roles per beat, <= 6 layers,
--- live <= 30 (Low 15), idle live <= 8.
+-- The gold seams of the rear shell collect devour motes. Shots leave from its upper edge.
 -- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): KingAnt_Tornado01 / Wind01Beams (wing ribbon streaks: fl_tail,
 -- wingslash, apex), KingAnt_BloodPunch01 (crater recoloured gold-black: hit, dive), KingAnt HealAoe (plus + ring: molt).
 -- REAL moveset (src/shared/Movesets/Legendary.luau, docs/DICE_MOVESETS_W1_NEW.md 5.4): dive (every 5th attack), gorge, gorgebrute (kills
--- fill devour), molt (life back), brood (wave start, free die), feast (passive +dmg per devour: no beat), wingslash (every 3rd hit),
+-- fill devour), molt (life back), brood (wave start, free die), feast (extra damage per devour), wingslash (every 3rd hit),
 -- capstone brood2 and apex (Tap). The brief's pip 3 / 5 / 7 beats are mapped onto them.
 -- Beat table (ability index = order below): [1] dive 600 ms (at the target), [2] gorge 500 ms (on the die), [3] gorgebrute 700 ms
 -- (on the die), [4] molt 400 ms (on the die), [5] brood 800 ms (on the die), [6] brood_drop 500 ms (at each empty cell that gets a
@@ -25,8 +21,9 @@ local GOLD, CRIM, DEEP, HOT, CHAR = "#F6C344", "#7C2836", "#431715", "#FFE9A6", 
 local RAMP = { HOT, GOLD, CRIM }
 local DARK = { GOLD, CRIM, DEEP }
 local HOTS = { HOT, GOLD, GOLD }
-local WINGS = { 0, 2.2, 1.6 } -- die-top anchor (charm removed, O-030), die-local
-local SEAM = { 0, -1.7, 2.0 } -- devour light on the shingle seams, rear face lower band
+local WINGS = { 0, 2.55, 1.87 } -- crown of the rear shell
+local SEAM = { 0, 0.44, 2.24 } -- luminous centre of the split carapace
+L01.muzzleOffset = WINGS
 
 -- Impact: a gold-black crater, eight chips, a short crack. k grows with the enemy.
 local function hit(sfx: string, k: number, chips: number, tier: number)
@@ -120,6 +117,7 @@ L01.moveBeats = {
 	brood = { 5, 6 },
 	brood2 = { 5, 6 },
 	wingslash = { 7 },
+	feast = { 12 },
 	apex = { 8, 9, 10, 11 },
 }
 L01.beats = {
@@ -130,10 +128,10 @@ L01.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_jaws", "CORE", "MandibleCrescent", "low", 0, 2000, 5.5, HOTS, "linearOut", "linearOut", {
+			em("idle_jaws", "CORE", "MandibleCrescent", "low", 0, 2000, 3.45, HOTS, "linearOut", "linearOut", {
 				rate = 1,
 				lifetime = 2,
-				att_offset = { 0, 2.8, -1.2 },
+				att_offset = { 0, 2.55, -0.45 },
 				alpha_keys = { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -145,7 +143,7 @@ L01.beats = {
 				shape = "Sphere",
 				shape_style = "Surface",
 				shape_in_out = "Inward",
-				att_offset = { 0, 0.5, 0 },
+				att_offset = SEAM,
 				neon = true,
 				hold = true,
 			}),
@@ -171,24 +169,24 @@ L01.beats = {
 				speed = 0.9,
 				spread = 40,
 				emit_dir = "Top",
-				att_offset = { 0, 1.0, 0 },
+				att_offset = WINGS,
 				neon = true,
 				hold = true,
 			}),
 		},
 	},
-	-- Windup: the wings flare (the spread is the clip), a gold bloom and four sparks off them.
+	-- A mandible snaps at the crown of the shell, scattering scales.
 	fire = {
 		dur_ms = 250,
 		layers = {
-			em("fire_flare", "FLASH", "SoftGlow", "low", 0, 150, 2.4, HOTS, "easeOut", "decay", {
+			em("fire_flare", "FLASH", "MandibleCrescent", "low", 0, 150, 2.4, HOTS, "easeOut", "decay", {
 				count = 1,
 				lifetime = 0.15,
 				size_start = 1.0,
 				att_offset = WINGS,
 				neon = true,
 			}),
-			em("fire_sparks", "SPARKS", "Sparkle4", "full", 0, 250, 0.35, RAMP, "linearOut", "linearOut", {
+			em("fire_sparks", "SPARKS", "ShellScales", "full", 0, 250, 0.35, RAMP, "linearOut", "linearOut", {
 				count = 4,
 				lifetime = 0.25,
 				speed = 4,
@@ -203,8 +201,10 @@ L01.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.1, { HOT, GOLD, CRIM }, "snap", "linearOut", {
+			em("fl_head", "CORE", "DevourOrb", "low", 0, 400, 2.1, { HOT, GOLD, CRIM }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.1,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -215,7 +215,8 @@ L01.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "WingRibbon", "low", 0, 400, 2.8, DARK, "linearOut", "linearOut", {
+			B.flightRibbon("l01", { GOLD, CRIM }, 0.6),
+			em("fl_tail", "TRAIL", "WingRibbon", "full", 0, 400, 2.1, DARK, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -224,7 +225,7 @@ L01.beats = {
 				squash = -0.4,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.3 },
+				att_offset = { 0, 0, 1.9 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -238,7 +239,7 @@ L01.beats = {
 				spread = 20,
 				emit_dir = "Back",
 				att_offset = { 0, 0, 0.6 },
-				locked_to_part = true,
+				locked_to_part = false,
 				neon = true,
 			}),
 		},
@@ -415,7 +416,7 @@ L01.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("ws_right", "TRAIL", "WingRibbon", "low", 0, 300, 3.6, DARK, "linearOut", "linearOut", {
+				em("ws_right", "TRAIL", "WingRibbon", "low", 65, 235, 3.6, RAMP, "linearOut", "linearOut", {
 					rate = 14,
 					lifetime = 0.3,
 					speed = 26,
@@ -426,7 +427,7 @@ L01.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
 					neon = true,
 				}),
-				G.pop("ws_cres", "FLASH", "CK_Crescent", "low", 0, 220, 5, HOTS, 1.5, { rot = { -30, 30 }, count = 2 }),
+				G.pop("ws_cres", "FLASH", "CK_Crescent", "low", 70, 220, 5, HOTS, 1.5, { rot = { -30, 30 }, count = 2 }),
 				G.burst("ws_chips", "Chip", "full", 0, 350, 6, 12, 22, DARK, { neon = false, drag = 5 }),
 			},
 		},
@@ -434,14 +435,14 @@ L01.beats = {
 			name = "apex",
 			dur_ms = 600,
 			layers = {
-				em("ap_swarm", "RING", "SwarmDisc", "low", 0, 550, 13, { HOT, GOLD, DEEP }, "outCubic", "linearOut", {
+				em("ap_swarm", "RING", "SwarmDisc", "low", 0, 550, 15, { HOT, GOLD, DEEP }, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.55,
 					size_start = 5,
 					orient = "VelocityPerpendicular",
 					emit_dir = "Bottom",
-					speed = 8,
-					rot_speed = { 260, 260 },
+					speed = 13,
+					rot_speed = { 360, 360 },
 					att_offset = { 0, 6, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.7, 0.2 }, { 1, 1 } },
 					neon = true,
@@ -605,6 +606,15 @@ L01.beats = {
 				),
 			},
 		},
+		{ -- [12] The jaws close on the victim of the additional devour hit.
+			name = "feast",
+			dur_ms = 320,
+			layers = {
+				G.pop("feast_jaws", "CORE", "MandibleCrescent", "low", 0, 320, 1.3, RAMP, 3, {
+					rot = { -10, 10 },
+				}),
+			},
+		},
 	},
 	-- Legendary merge sting: a carapace scale ring turns out from the base, the wings bloom gold.
 	merge = {
@@ -702,7 +712,7 @@ L01.beats = {
 				count = 1,
 				lifetime = 0.3,
 				size_start = 9,
-				att_offset = { 0, 2.8, -1.2 },
+				att_offset = { 0, 2.55, -0.45 },
 				neon = true,
 			}),
 		},

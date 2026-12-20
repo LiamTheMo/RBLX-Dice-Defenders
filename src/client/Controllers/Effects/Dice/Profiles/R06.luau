@@ -3,10 +3,11 @@
 -- Source: _work_vfx\dice\R06\study.json + emitter_build.md. Zero meshes: the glossy orb is HardGlow under SoftGlow, bubbles are
 -- the Bubble texture (ring + highlight, the 3D read from 2D), droplets are small HardGlow dots with gravity, the splat is
 -- three random-roll Spike emitters (an irregular unequal burst), smoke is a short dark Wisp2 hit. Rare cap: 4 roles per beat.
--- Palette (note hex, no white): #B9FF57 highlight, #55D20A body, #0B5A00 shadow; flashes start on a pale lime, not white.
+-- Palette: violet-pink petal highlights, purple poison, and the model's dark teal shadows.
 local R06 = {}
+local G = require(script.Parent.Parent.W1EpicRareFx)
 
-local HI, BODY, MIDG, DARK = "#B9FF57", "#55D20A", "#2E8F07", "#0B5A00"
+local HI, BODY, MIDG, DARK = "#F3B8FF", "#D975DE", "#865ABA", "#224641"
 local RAMP = { HI, BODY, BODY } -- glow / orb: bright lime over body green
 local FLASH = { BODY, BODY, MIDG } -- fix 5: saturated lime, the pale first stop read as a cream disc
 local SMOKE = { BODY, MIDG, DARK } -- dark under the additive layers (bright-ground read)
@@ -91,7 +92,7 @@ end
 -- Hit beat; k = 1 normal, 1.4 heavy, 1.8 boss (study W-051). Roles: FLASH, SPARKS, SMOKE-DUST, GLOW. Splat = 3-5 Spike
 -- emitters with random roll in one emitter (unequal arms, jittered), droplets + bubbles ride the same SPARKS layer.
 local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop: number, nBub: number, nCloud: number)
-	local splat = 3.2 * k -- gpt3: Splat2 sprite, ~2.2 studs on a normal hit
+	local splat = 1.15 * k -- individual petal shards, compact at the point of impact
 	return {
 		dur_ms = durMs,
 		layers = {
@@ -105,7 +106,7 @@ local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop:
 			em(
 				"hit_splat" .. sfx,
 				"SPARKS",
-				"R04_Smear4", -- r16: soft wide lime smear
+				"Leaf",
 				"low",
 				0,
 				250,
@@ -114,16 +115,17 @@ local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop:
 				"outCubic",
 				"linearOut",
 				{
-					count = 2, -- gpt3: Splat2 sprite (mask, dark rim: neon off)
+					count = 3,
 					lifetime = 0.25,
-					speed = 0.01,
-					spread = 0,
+					speed = 4,
+					spread = 120,
 					squash = 0,
 					rot = { 0, 360 },
 					rot_speed = { 0, 0 },
 					size_keys = { { 0, 0.5 * splat }, { 0.35, splat }, { 1, 0.65 * splat } },
 					alpha_keys = { { 0, 0.15 }, { 0.6, 0.35 }, { 1, 1 } },
-					neon = true, -- r13c: Smear3 is a luma sprite (additive)
+					light_emission = 0.25,
+					neon = false,
 				}
 			),
 			drops("hit_drops" .. sfx, "low", 0, 300, 0.8 * k, nDrop, { lifetime = 0.3 + 0.03 * (k - 1) }),
@@ -165,44 +167,24 @@ end
 R06.schema = 2
 R06.id = "R06"
 R06.name = "Papilio"
+R06.muzzleOffset = { 0, 2.05, 0 }
+R06.moveBeats = { bloom = { 15, 16 }, venom = { 17 }, numb = { 18 }, nightbloom = { 19, 20 } }
 R06.palette = { hot = HI, mid = BODY, cool = DARK }
 
 R06.beats = {
 	idle = {
-		dur_ms = 2400,
-		loop = true,
+		dur_ms = 2000, loop = true,
 		layers = {
-			em("idle_glow", "GLOW", "SoftGlow", "low", 0, 2400, 2.4, RAMP, "linearOut", "snap", {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 2.4, -- flat: a slow lime halo, no growth
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
-				neon = true,
+			em("idle_glow", "RING", "RingThin", "low", 0, 2000, 4.5, { BODY, MIDG, DARK }, "snap", "linearOut", {
+				rate = 0.5, lifetime = 2, orient = "VelocityPerpendicular", speed = 0.01, emit_dir = "Top",
+				att_offset = { 0, -1.9, 0 }, alpha_keys = { { 0, 1 }, { 0.2, 0.7 }, { 0.8, 0.7 }, { 1, 1 } }, hold = true,
+				light_emission = 0.25,
 			}),
-			em("idle_drips", "SPARKS", "HardGlow", "low", 0, 2400, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 1.5,
-				lifetime = 1.2,
-				speed_range = { 0.3, 0.8 },
-				spread = 180,
-				accel = { 0, -12, 0 }, -- drips off the top-face rim
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.35 }, { 1, 1 } },
-				squash = 0,
-				neon = true,
+			em("idle_drips", "SPARKS", "Leaf", "low", 0, 2000, 0.55, RAMP, "snap", "linearOut", {
+				rate = 1.4, lifetime = 1.4, emit_dir = "Top", speed = 0.9, spread = 50, rot_speed = { -120, 120 },
+				att_offset = { 0, 2, 0 }, alpha_keys = { { 0, 0.3 }, { 0.7, 0.5 }, { 1, 1 } }, hold = true, light_emission = 0.3,
 			}),
-			bubbles("idle_bubbles", "full", 0, 2400, 0.9, 0, {
-				rate = 1,
-				lifetime = 2,
-				speed_range = { 0.3, 0.8 },
-				spread = 40,
-				accel = { 0, 1.5, 0 },
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 0.5, 0.9 }, { 1, 0.8 } },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.4 }, { 1, 1 } },
-			}),
+			bubbles("idle_bubbles", "full", 0, 2000, 0.4, 0, { rate = 0.8, lifetime = 1.2, speed = 0.7, emit_dir = "Top", att_offset = { 0, 2, 0 }, hold = true }),
 		},
 	},
 	fire = {
@@ -213,7 +195,7 @@ R06.beats = {
 				count = 1,
 				lifetime = 0.15,
 				size_start = 0.6,
-				att_offset = { 0, 1, 0 },
+				att_offset = { 0, 2.05, 0 },
 				squash = 0,
 				alpha_keys = { { 0, 0.3 }, { 0.6, 0.2 }, { 1, 1 } },
 				neon = false,
@@ -222,7 +204,7 @@ R06.beats = {
 				count = 2,
 				lifetime = 0.15,
 				size_start = 1.2,
-				att_offset = { 0, 1, 0 },
+				att_offset = { 0, 2.05, 0 },
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 			}),
@@ -233,7 +215,7 @@ R06.beats = {
 				shape_style = "Surface",
 				shape_in_out = "Inward",
 				accel = { 0, 0, 0 },
-				att_offset = { 0, 1, 0 },
+				att_offset = { 0, 2.05, 0 },
 			}),
 			{
 				id = "fire_base",
@@ -252,63 +234,19 @@ R06.beats = {
 		},
 	},
 	flight = {
-		-- every emitter rides the orb (locked_to_part); roles CORE, GLOW, TRAIL, SPARKS. Live ~29.
-		dur_ms = 200,
+		dur_ms = 400,
 		layers = {
-			em("fly_core", "CORE", "HardGlow", "low", 0, 200, 3.4, RAMP, "snap", "linearOut", {
-				count = 1,
-				rate = 25,
-				size_start = 3.1, -- fix13c: bigger orb (sheet 0.8 stud)
-				lifetime = 0.25,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } },
-				neon = false,
+			em("fly_core", "CORE", "Leaf", "low", 0, 400, 1.3, RAMP, "snap", "linearOut", {
+				count = 1, lifetime = 0.4, speed = 0.05, emit_dir = "Front", orient = "VelocityParallel",
+				locked_to_part = true, aim = true, light_emission = 0.35, alpha_keys = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 1 } },
 			}),
-			em("fly_glow", "SPARKS", "SoftGlow", "full", 0, 200, 3.0, RAMP, "snap", "linearOut", {
-				count = 1,
-				rate = 20,
-				lifetime = 0.3,
-				locked_to_part = true,
-				alpha_keys = ALPHA_GLOW,
-				neon = true,
-			}),
-			-- wide soft lime smear behind the orb (draft p6: several horizontal streaks, widest at the orb)
-			em("fly_trail", "SPARKS", "R04_Smear4", "low", 0, 200, 3.4, { BODY, BODY, DARK }, "snap", "linearOut", {
-				count = 1,
-				size_keys = { { 0, 3.0 }, { 1, 2.0 } }, -- fix13e: Smear4 sprite, touches the orb
-				rate = 25,
-				lifetime = 0.6,
-				locked_to_part = true,
-				emit_dir = "Front",
-				speed_range = { 0.2, 0.5 },
-				spread = 5,
-				squash = 0,
-				orient = "VelocityParallel",
-				aim = true,
-				att_offset = { 0, 0, 2.0 }, -- fix13e: closes the gap to the orb
-				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
-				neon = true,
-			}),
-			drops("fly_drops", "full", 0, 200, 2.4, 0, {
-				count = 1,
-				rate = 18,
-				lifetime = 0.6,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 1, 2 },
-				spread = 40,
-				accel = { 0, -12, 0 },
-			}),
-			bubbles("fly_bubbles", "full", 0, 200, 0.8, 0, {
-				count = 1,
-				rate = 6,
-				lifetime = 0.45,
-				locked_to_part = true,
-				emit_dir = "Back",
-				speed_range = { 0.5, 2 },
-				spread = 40,
-				accel = { 0, 2, 0 },
+			{
+				id = "fly_trail", role = "TRAIL", kind = "trail", tier = "low", start_ms = 0, dur_ms = 400,
+				lifetime = 0.12, curves = { size = "linearOut", alpha = "linearOut" },
+				colors = { BODY, MIDG }, size_studs = { 0.4, 1, 1 }, count = 0,
+			},
+			em("fly_drops", "SPARKS", "C04_Drop", "full", 0, 400, 0.3, RAMP, "snap", "linearOut", {
+				count = 1, rate = 10, lifetime = 0.25, speed = 0.7, emit_dir = "Back", spread = 25, light_emission = 0.3,
 			}),
 		},
 	},
@@ -340,7 +278,7 @@ R06.beats = {
 					alpha_keys = { { 0, 0.25 }, { 0.6, 0.35 }, { 1, 1 } },
 					neon = false,
 				}),
-				em("spr_puff", "SMOKE-DUST", "Wisp2", "full", 200, 200, 6.0, SMOKE, "outCubic", "linearOut", {
+				em("spr_puff", "SMOKE-DUST", "Wisp2", "full", 200, 200, 3.2, SMOKE, "outCubic", "linearOut", {
 					count = 3,
 					lifetime = 0.3,
 					speed_range = { 0.5, 2 },
@@ -361,7 +299,7 @@ R06.beats = {
 					dur_ms = 200,
 					curves = { size = "linearOut", alpha = "linearOut" },
 					colors = { BODY, HI },
-					size_studs = { 0.05, 0.05, 0.05 }, -- visually removed (review: stray bar), id kept
+					size_studs = { 0.18, 1, 1 },
 					count = 0,
 				},
 				em("spr_glow", "GLOW", "SoftGlow", "full", 0, 400, 3.0, RAMP, "easeOut", "linearOut", {
@@ -607,6 +545,9 @@ local function stackRow(n: number, boss: boolean)
 				spread = 20,
 				accel = { 0, 0.4, 0 },
 				att_offset = { slotX(i), 1.6, 0 },
+				anchor = "enemy",
+				hold = true,
+				locked_to_part = true,
 				size_keys = { { 0, 0.7 * k }, { 0.5, 1.0 * k }, { 1, 0.9 * k } },
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.3 }, { 1, 1 } },
 			})
@@ -620,6 +561,9 @@ local function stackRow(n: number, boss: boolean)
 			lifetime = 1.5,
 			size_start = 1.4,
 			att_offset = { 0, 0.9, 0 },
+			anchor = "enemy",
+			hold = true,
+			locked_to_part = true,
 			alpha_keys = if boss
 				then { { 0, 0.8 }, { 0.5, 0.85 }, { 1, 1 } }
 				else { { 0, 0.6 }, { 0.5, 0.7 }, { 1, 1 } },
@@ -669,6 +613,63 @@ for _, boss in { false, true } do
 end
 for n = 1, 4 do
 	table.insert(R06.beats.ability, stackPop(n))
+end
+
+local moves = {
+	{
+		name = "bloom", dur_ms = 600,
+		layers = {
+			G.plate("bloom_ring", "Spiral", "low", 0, 500, 6, RAMP, 60, { anchor = "ground", light_emission = 0.35 }),
+			G.burst("bloom_petals", "Leaf", "low", 0, 0.5, 8, 7, 0.6, RAMP, { emit_dir = "Top", spread = 150, neon = false }),
+		},
+	},
+	{
+		name = "bloom_victim", dur_ms = 350,
+		layers = {
+			G.flash("bloom_bite", "Star4", "low", 0, 1.7, RAMP, { light_emission = 0.35 }),
+			G.burst("bloom_drops", "Leaf", "full", 0, 0.3, 4, 4, 0.55, RAMP, { spread = 120, neon = false }),
+		},
+	},
+	{
+		name = "venom", dur_ms = 1000,
+		layers = {
+			G.plate("venom_sig", "HexMark", "low", 0, 1000, 3.5, RAMP, 50, { anchor = "ground", light_emission = 0.3 }),
+			G.burst("venom_petal", "C04_Drop", "full", 0, 0.65, 5, 5, 0.45, RAMP, { neon = false }),
+		},
+	},
+	{
+		name = "numb", dur_ms = 1500,
+		layers = {
+			em("numb_lock", "CORE", "ChainLink", "low", 0, 1500, 2.6, RAMP, "snap", "linearOut", {
+				count = 1, rate = 0.8, lifetime = 1.2, speed = 0.01, anchor = "enemy", att_offset = { 0, 2.6, 0 },
+				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } }, light_emission = 0.4,
+			}),
+			G.burst("numb_petals", "Leaf", "full", 0, 0.5, 5, 2, 0.6, RAMP, { neon = false }),
+		},
+	},
+	{
+		name = "nightbloom", dur_ms = 900,
+		layers = {
+			G.plate("nightbloom_ring", "Spiral", "low", 0, 900, 7, RAMP, 110, { att_offset = { 0, -1.9, 0 }, light_emission = 0.4 }),
+			G.burst("nightbloom_petals", "Leaf", "full", 0, 0.7, 8, 4, 0.75, RAMP, { emit_dir = "Top", spread = 150, neon = false }),
+		},
+	},
+	{
+		name = "nightbloom_victim", dur_ms = 1000, loop = true,
+		layers = {
+			em("night_poison", "RING", "HexMark", "low", 0, 1000, 2.8, RAMP, "snap", "linearOut", {
+				rate = 0.9, lifetime = 1.2, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", anchor = "ground",
+				alpha_keys = { { 0, 0.7 }, { 0.5, 0.35 }, { 1, 0.7 } }, hold = true, light_emission = 0.3,
+			}),
+			em("night_petals", "SPARKS", "Leaf", "full", 0, 1000, 0.5, RAMP, "snap", "linearOut", {
+				rate = 3, lifetime = 1.0, speed = 0.6, emit_dir = "Top", spread = 65, anchor = "enemy",
+				hold = true, neon = false,
+			}),
+		},
+	},
+}
+for _, beat in moves do
+	table.insert(R06.beats.ability, beat)
 end
 
 return R06

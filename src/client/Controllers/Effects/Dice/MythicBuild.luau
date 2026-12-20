@@ -108,8 +108,10 @@ function X.flight(p: string, head: string, stream: string, chip: string, ramp: {
 	return {
 		dur_ms = 400,
 		layers = {
-			em(p .. "_fl_head", "CORE", head, "low", 0, 350, 1.1, hot, "snap", "linearOut", {
+			em(p .. "_fl_head", "CORE", head, "low", 0, 350, 2.4, hot, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.4,
+				z_offset = 0.6,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -120,7 +122,8 @@ function X.flight(p: string, head: string, stream: string, chip: string, ramp: {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em(p .. "_fl_stream", "TRAIL", stream, "low", 0, 350, 4, ramp, "outCubic", "linearOut", {
+			B.flightRibbon(p, { ramp[2], ramp[3] }, 0.85),
+			em(p .. "_fl_stream", "TRAIL", stream, "full", 0, 350, 2.4, ramp, "outCubic", "linearOut", {
 				count = 1,
 				rate = 24,
 				lifetime = 0.3,
@@ -129,7 +132,7 @@ function X.flight(p: string, head: string, stream: string, chip: string, ramp: {
 				squash = -0.4,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 4.6 },
+				att_offset = { 0, 0, 2.4 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },

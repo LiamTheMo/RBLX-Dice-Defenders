@@ -52,6 +52,7 @@ local EXPECT = {
 			"apex_burst",
 			"apex_aura",
 			"apex_impact",
+			"feast",
 		},
 		idle = 20,
 		clips = { "L01_idle", "L01_fire", "L01_cast" },

@@ -97,7 +97,7 @@ function K.stream(
 end
 
 -- Windup + aimed bolt (kit comet: head + tail + smoke), look only.
-function K.fire(p: string, hot: { string }, ramp: { string }, flashTex: string, chipTex: string): Layer
+function K.fire(p: string, hot: { string }, ramp: { string }, flashTex: string, chipTex: string, muzzle: { number }): Layer
 	return {
 		dur_ms = 250,
 		layers = {
@@ -112,7 +112,7 @@ function K.fire(p: string, hot: { string }, ramp: { string }, flashTex: string, 
 				hot,
 				"easeOut",
 				"decay",
-				{ count = 1, lifetime = 0.15, size_start = 0.9, neon = true }
+				{ count = 1, lifetime = 0.15, size_start = 0.9, neon = true, att_offset = muzzle }
 			),
 			em(
 				p .. "_fire_chips",
@@ -125,7 +125,7 @@ function K.fire(p: string, hot: { string }, ramp: { string }, flashTex: string, 
 				ramp,
 				"linearOut",
 				"linearOut",
-				{ count = 4, lifetime = 0.25, speed = 4, spread = 180, neon = true }
+				{ count = 4, lifetime = 0.25, speed = 4, spread = 180, neon = true, att_offset = muzzle }
 			),
 		},
 	}
@@ -135,8 +135,10 @@ function K.flight(p: string, head: string, tail: string, ramp: { string }, smoke
 	return {
 		dur_ms = 400,
 		layers = {
-			em(p .. "_fl_head", "CORE", head, "low", 0, 400, 1.3, ramp, "snap", "linearOut", {
+			em(p .. "_fl_head", "CORE", head, "low", 0, 400, 2.1, ramp, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.1,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -147,7 +149,8 @@ function K.flight(p: string, head: string, tail: string, ramp: { string }, smoke
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em(p .. "_fl_tail", "TRAIL", tail, "low", 0, 400, 2.6, ramp, "linearOut", "linearOut", {
+			B.flightRibbon(p, { ramp[2], ramp[3] }, 0.6),
+			em(p .. "_fl_tail", "TRAIL", tail, "full", 0, 400, 2.1, ramp, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -156,7 +159,7 @@ function K.flight(p: string, head: string, tail: string, ramp: { string }, smoke
 				squash = -0.7,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.3 },
+				att_offset = { 0, 0, 2.1 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },

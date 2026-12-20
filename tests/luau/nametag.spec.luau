@@ -41,5 +41,5 @@ test("title line: equipped id gives its text and rarity colour; none or unknown 
 	expectEq(NameTagLogic.titleColor(nil), NameTagLogic.Style.NameColor)
 	expectEq(NameTagLogic.TITLE_ATTRIBUTE, "Title")
 	local s = NameTagLogic.Style
-	expectEq(s.TitleHeight + s.LevelHeight + 28, s.Size.Y, "the three lines fill the tag")
+	expectEq(s.TitleHeight + s.LevelHeight + 22, s.Size.Y, "the three lines fill the tag")
 end)

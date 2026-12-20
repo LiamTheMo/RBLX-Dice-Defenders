@@ -13,7 +13,7 @@ local MINT, PALE, DEEP, WHITE, BODY = "#B7ECCE", "#D5F5E5", "#2B6150", "#FFFFFF"
 local HOT = { WHITE, PALE, MINT }
 local FADE = { { 0, 0.1 }, { 0.6, 0.4 }, { 1, 1 } } -- transparency keys: visible, then fades out
 -- the floating arrow centre is (1.6, 0.95, 1.5), shaft 1.0 long along x
-local TIP = { 0, 0.55, 1.8 } -- centre of the baked rear-top iron-sight aperture ring (Roblox +z = Blender +y; the arrow charm is removed, O-030)
+local TIP = { 0, 0.28, 1.8 } -- centre of the baked rear-top iron-sight aperture ring (Roblox +z = Blender +y; the arrow charm is removed, O-030)
 local GROUND = { 0, -3.9, 0 } -- floor under the die in the die-top frame
 
 local function em(
@@ -63,6 +63,9 @@ local function ring(id: string, at: number, from: number, to: number, o: { [stri
 	for k, v in o or {} do
 		t[k] = v
 	end
+	if t.anchor == "ground" then
+		t.emit_dir = "Top" -- keep floor rings horizontal
+	end
 	return em(id, "RING", "RingThin", "low", at, math.floor(t.lifetime * 1000), to, { WHITE, MINT, DEEP }, t)
 end
 
@@ -103,37 +106,28 @@ end
 C05.schema = 2
 C05.id = "C05"
 C05.name = "Deadeye"
+C05.muzzleOffset = { 0, 2.28, 1.8 }
+C05.moveBeats = { mark = { 1 }, last = { 2, 3, 4 }, pierce = { 5, 6 } }
 C05.palette = { hot = PALE, mid = MINT, cool = DEEP }
 C05.beats = {
-	-- Idle (<= 6 live): a slow sight ring turns on the floor (kit TargetCircle ring) over a mint pool glow, a small upright reticle
-	-- pulses in the iron-sight aperture and a glint slides across it. live = 1 + 1 + 1 + 0.5.
+	-- Common idle: keep the sight and moving glint close to the model, matching its targeting motif.
 	idle = {
 		dur_ms = 2500,
 		loop = true,
 		layers = {
-			em("idle_ring", "RING", "W1SightRing", "low", 0, 2500, 6.8, { MINT, PALE, DEEP }, {
-				rate = 0.6,
+			em("idle_floor", "RING", "RingThin", "low", 0, 2500, 4.4, { MINT, BODY, DEEP }, {
+				rate = 0.5,
 				lifetime = 2,
-				orient = "VelocityPerpendicular",
-				emit_dir = "Top",
-				rot_speed = { -25, -25 },
 				att_offset = GROUND,
-				alpha_keys = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } },
-				neon = true,
-				hold = true,
-			}),
-			em("idle_pool", "GLOW", "SoftGlow", "full", 0, 2500, 6.2, { PALE, MINT, DEEP }, {
-				rate = 0.6,
-				lifetime = 2,
+				emit_dir = "Top",
 				orient = "VelocityPerpendicular",
 				speed = 0.01,
-				emit_dir = "Top",
-				att_offset = GROUND,
-				alpha_keys = { { 0, 1 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = true,
+				size_keys = { { 0, 4.2 }, { 1, 4.4 } },
+				alpha_keys = { { 0, 1 }, { 0.25, 0.8 }, { 0.75, 0.8 }, { 1, 1 } },
+				light_emission = 0.25,
 				hold = true,
 			}),
-			em("idle_scope", "RING", "W1SightRing", "low", 0, 2500, 1.2, { WHITE, PALE, MINT }, {
+			em("idle_scope", "RING", "W1SightRing", "full", 0, 2500, 1.2, { WHITE, PALE, MINT }, {
 				rate = 0.6,
 				lifetime = 1.6,
 				att_offset = TIP,
@@ -145,10 +139,10 @@ C05.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_glint", "SPARKS", "Star4", "full", 0, 2500, 0.4, { WHITE, PALE, MINT }, {
+			em("idle_glint", "SPARKS", "Star4", "low", 0, 2500, 0.4, { WHITE, PALE, MINT }, {
 				rate = 0.5,
 				lifetime = 1,
-				att_offset = { -0.5, 0.55, 1.8 },
+				att_offset = { -0.5, 0.28, 1.8 },
 				emit_dir = "Right",
 				speed = 1,
 				spread = 0,
@@ -170,7 +164,7 @@ C05.beats = {
 				att_offset = { 0, 0.5, 0 },
 				size_keys = { { 0, 3.2 }, { 0.7, 1.5 }, { 1, 1.4 } },
 				alpha_keys = { { 0, 0.4 }, { 0.7, 0.2 }, { 1, 1 } },
-				rot = { 7, 31 },
+				rot = { 0, 0 },
 				neon = true,
 			}),
 			em("fire_flash", "FLASH", "SoftGlow", "low", 150, 100, 1.4, HOT, {
@@ -186,42 +180,25 @@ C05.beats = {
 		-- very long fast streak, mint with a white core (ArrowStreak, VelocityParallel: emit_dir Front, att_offset z per the trail rule)
 		dur_ms = 150,
 		layers = {
-			em("flight_core", "CORE", "HardGlow", "low", 0, 150, 0.9, { WHITE, PALE, MINT }, {
+			em("flight_core", "CORE", "ArrowStreak", "low", 0, 150, 1.25, { MINT, BODY, DEEP }, {
 				count = 1,
 				lifetime = 0.15,
 				locked_to_part = true,
-				squash = 0,
+				squash = -0.2,
+				orient = "VelocityParallel",
+				emit_dir = "Front",
+				speed = 0.05,
+				aim = true,
+				light_emission = 0.4,
 				alpha_keys = { { 0, 0.1 }, { 0.9, 0.2 }, { 1, 0.3 } },
 				neon = false,
 			}),
-			em("flight_streak", "SPARKS", "ArrowStreak", "low", 0, 150, 4.8, { MINT, MINT, DEEP }, {
-				count = 1,
-				lifetime = 0.18,
-				locked_to_part = true,
-				att_offset = { 0, 0, 5.9 },
-				emit_dir = "Front",
-				speed_range = { 0.2, 0.5 },
-				spread = 2,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
-			em("flight_white", "SPARKS", "ArrowStreak", "full", 0, 150, 3.2, { WHITE, WHITE, PALE }, {
-				count = 1,
-				lifetime = 0.16,
-				locked_to_part = true,
-				att_offset = { 0, 0, 4.6 },
-				emit_dir = "Front",
-				speed_range = { 0.2, 0.5 },
-				spread = 2,
-				squash = -0.8,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.1 }, { 1, 1 } },
-				neon = true,
-			}),
+			{
+				id = "flight_streak", role = "TRAIL", kind = "trail", tier = "low",
+				start_ms = 0, dur_ms = 150, lifetime = 0.1,
+				curves = { size = "linearOut", alpha = "linearOut" },
+				colors = { MINT, DEEP }, size_studs = { 0.25, 1, 1 }, count = 0,
+			},
 		},
 	},
 	hit = {
@@ -238,11 +215,11 @@ C05.beats = {
 					rate = 1,
 					lifetime = 1,
 					anchor = "enemy",
-					att_offset = { 0, 2.2, 0 },
+					att_offset = { 0, 0.8, 0 },
 					speed = 0.01,
 					size_keys = { { 0, 1.1 }, { 0.3, 1.6 }, { 1, 1.4 } },
 					alpha_keys = { { 0, 0.5 }, { 0.3, 0.2 }, { 1, 1 } },
-					rot = { 7, 31 },
+					rot = { 0, 0 },
 					rot_speed = { 0, 0 },
 					neon = true,
 				}),
@@ -250,7 +227,7 @@ C05.beats = {
 					rate = 1,
 					lifetime = 1,
 					anchor = "enemy",
-					att_offset = { 0, 2.2, 0 },
+					att_offset = { 0, 0.8, 0 },
 					speed = 0.01,
 					size_keys = { { 0, 1.0 }, { 0.3, 2.0 }, { 1, 1.6 } },
 					alpha_keys = { { 0, 0.7 }, { 0.3, 0.6 }, { 1, 1 } },
@@ -280,34 +257,20 @@ C05.beats = {
 			},
 		},
 		{
-			name = "last_fall", -- 7b 0.25 s: one big arrow streak falls from above plus 6 small ones around it
+			name = "last_fall", -- the closing reticle resolves into a single precise strike
 			dur_ms = 250,
 			layers = {
 				em("last_fall_big", "TRAIL", "ArrowStreak", "low", 0, 250, 4.4, { WHITE, MINT, DEEP }, {
 					count = 1,
 					lifetime = 0.25,
 					anchor = "ground",
-					att_offset = { 0, 6, 0 },
+					att_offset = { 0, 5, 0 },
 					emit_dir = "Bottom",
-					speed_range = { 22, 24 },
+					speed_range = { 20, 22 },
 					orient = "VelocityParallel",
 					aim = true,
 					squash = -0.5,
 					alpha_keys = { { 0, 0.1 }, { 0.8, 0.2 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("last_fall_small", "SPARKS", "ArrowStreak", "low", 0, 250, 2.0, { MINT, MINT, DEEP }, {
-					count = 6,
-					lifetime = 0.25,
-					anchor = "ground",
-					att_offset = { 0, 6, 0 },
-					emit_dir = "Bottom",
-					speed_range = { 24, 30 },
-					spread = 14,
-					orient = "VelocityParallel",
-					aim = true,
-					squash = -0.5,
-					alpha_keys = { { 0, 0.2 }, { 0.8, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
 			},
@@ -347,7 +310,7 @@ C05.beats = {
 				em("pierce_beam", "TRAIL", "ArrowStreak", "low", 0, 180, 4.4, { MINT, MINT, DEEP }, {
 					count = 1,
 					lifetime = 0.18,
-					att_offset = { 0, 0, 6 },
+					att_offset = { 0, 0.4, 0 },
 					emit_dir = "Front",
 					speed_range = { 55, 60 },
 					squash = -0.7,
@@ -359,7 +322,7 @@ C05.beats = {
 				em("pierce_core", "TRAIL", "ThinStreak", "full", 0, 180, 3.6, { WHITE, WHITE, PALE }, {
 					count = 1,
 					lifetime = 0.16,
-					att_offset = { 0, 0, 5.3 },
+					att_offset = { 0, 0.4, 0 },
 					emit_dir = "Front",
 					speed_range = { 55, 60 },
 					squash = -0.85,
@@ -374,6 +337,16 @@ C05.beats = {
 					att_offset = TIP,
 					alpha_keys = { { 0, 0.15 }, { 1, 1 } },
 					neon = true,
+				}),
+			},
+		},
+		{
+			name = "pierce_victim",
+			dur_ms = 180,
+			layers = {
+				em("pierce_hit", "FLASH", "Star4", "low", 0, 180, 1.8, { MINT, PALE, BODY }, {
+					count = 1, lifetime = 0.18, anchor = "enemy", size_start = 0.9,
+					alpha_keys = { { 0, 0.08 }, { 0.45, 0.35 }, { 1, 1 } }, light_emission = 0.35,
 				}),
 			},
 		},

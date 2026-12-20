@@ -425,6 +425,14 @@ function FX.Haste(ctx, e)
 			local die = entry.die
 			if die.boonUntil == nil or ctx.now >= die.boonUntil or add > (die.boon or 0) then
 				die.boon, die.boonUntil = add, at
+				if ctx.die.type == "R07" and ctx.move.id == "tempo" then
+					ctx.extra = ctx.extra or {}
+					local cells = ctx.extra.Cl or {}
+					ctx.extra.Cl = cells
+					if #cells < Balance.BoardCells and not table.find(cells, entry.cell) then
+						table.insert(cells, entry.cell)
+					end
+				end
 			end
 		end
 		return
@@ -460,6 +468,12 @@ function FX.Weak(ctx, e)
 			w.at = math.max(w.at, at)
 		end
 		ctx.env.updateEnemy(ctx.state, enemy)
+		if ctx.die.type == "M01" and (ctx.move.id == "wyrm" or ctx.move.id == "sovereign") then
+			More.VisualEnemy(ctx, enemy)
+		elseif (ctx.die.type == "C09" and ctx.move.id == "mark") or (ctx.die.type == "L03" and ctx.move.id == "moonmark") then
+			ctx.extra = ctx.extra or {}
+			ctx.extra.VisualIds = { enemy.id } -- the cooldown mark has no shot target or damage victims
+		end
 	end
 end
 
@@ -468,6 +482,12 @@ function FX.Slow(ctx, e)
 		if enemy.hp > 0 then
 			Abilities.Slow(ctx.env, ctx.state, enemy, T(ctx, "buff", e.amount), T(ctx, "dur", e.secs), ctx.now)
 			ctx.env.updateEnemy(ctx.state, enemy)
+			if ctx.die.type == "M01" and ctx.move.id == "terror" then
+				More.VisualEnemy(ctx, enemy)
+			elseif ctx.die.type == "C17" and ctx.move.id == "shout" then
+				ctx.extra = ctx.extra or {}
+				ctx.extra.VisualIds = { enemy.id } -- cooldown shout has no shot target or damage victims
+			end
 		end
 	end
 end
@@ -491,6 +511,15 @@ function FX.Bleed(ctx, e)
 				dps = ref(ctx, enemy) * T(ctx, "dmg", e.dps) * (1 + (ctx.die.tDot or 0)),
 				endsAt = ctx.now + T(ctx, "dur", e.secs),
 			}
+			if ctx.die.type == "L03" and ctx.move.id == "crimson" then
+				-- Bleed applies a status without dealing an immediate hit.
+				ctx.extra = ctx.extra or {}
+				local ids = ctx.extra.VisualIds or {}
+				ctx.extra.VisualIds = ids
+				if #ids < Data.MaxMarkerIds and not table.find(ids, enemy.id) then
+					table.insert(ids, enemy.id)
+				end
+			end
 			ctx.env.updateEnemy(ctx.state, enemy)
 		end
 	end
@@ -684,6 +713,9 @@ end
 
 -- Runs a move that has passed its gates: its effects, then the marker record the client reads.
 local function run(ctx, move)
+	-- Morph changes the board die before its cast marker is built. The original
+	-- caster owns the move and its visual profile, even after copying a neighbour.
+	local casterType = ctx.die.type
 	ctx.move, ctx.victims, ctx.extra = move, {}, nil
 	ctx.sc = scaleOf(defOf(ctx.die.type), ctx.die, move) -- a pip 7 die: the capstone scales every earlier row
 	if not ctx.mimic then
@@ -724,12 +756,31 @@ local function run(ctx, move)
 		PlayerCount = ctx.state.playerCount,
 		Arena = ctx.state.mode,
 		Id = 0,
-		Type = ctx.die.type,
+		Type = casterType,
 		Damage = 0,
-		Mv = ctx.die.type .. "." .. move.id,
+		Mv = casterType .. "." .. move.id,
+		-- Unmake can remove its only victim before the client receives the marker.
+		-- An above-threshold hit has no victim and must not show an execution.
+		ExecAt = if ctx.die.type == "E11" and move.id == "unmake" and ctx.victims[1]
+			then { { At = ctx.victims[1].dist, Seat = ctx.victims[1].seat } }
+			else nil,
 		Pp = ctx.die.pip, -- the caster's pip count (presentation only: the client picks the VFX pip tier from it)
 		Ids = ids,
 		Tg = if ctx.target then ctx.target.id elseif ctx.enemy then ctx.enemy.id else nil,
+		-- Keep the bounty's enemy kind after its target has been removed by the killing blow.
+		Tk = if ctx.die.type == "R02" and move.id == "bounty" and ctx.target then ctx.target.kind else nil,
+		FxFrom = if ctx.target and (
+					(ctx.die.type == "C07" and move.id == "jump")
+					or (ctx.die.type == "R06" and move.id == "bloom")
+					or (ctx.die.type == "R08" and move.id == "bloodfire")
+					or (ctx.die.type == "L05" and move.id == "aftershock")
+					or (ctx.die.type == "E02" and move.id == "tribute")
+					or (ctx.die.type == "S01" and move.id == "tithe")
+					or (ctx.die.type == "S03" and move.id == "rise")
+					or (ctx.die.type == "M01" and move.id == "contagion")
+				)
+			then { At = ctx.target.dist, Seat = ctx.target.seat }
+			else nil, -- the defeated source may be gone by the time the client renders the jump
 		Mt = if ctx.seat.meters and ctx.seat.meters[ctx.die.type]
 			then table.clone(ctx.seat.meters[ctx.die.type])
 			else nil,

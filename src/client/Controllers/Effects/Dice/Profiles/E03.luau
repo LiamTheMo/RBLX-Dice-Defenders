@@ -1,14 +1,11 @@
 --!strict
 -- E03 Rimelord (Epic, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/E03_Rimelord/BRIEF.md).
--- Look only: the server owns every number. Deep-blue die with a scalloped frost ridge on the rear-left top rim (die-local (0.6, 2.2, 1.6),
--- model axes note: Roblox = (-x, z, y) of the Blender point) and a fan of three crown shards floating at the rear right (OrnamentData E03,
--- hover die-local (-1.5, 3.25, 1.55)); the shard rock and the tilt are the clip. Epic caps: <= 3 roles per beat, <= 5 layers, live <= 30
--- (Low 15), idle live <= 10.
+-- Rime gathers along the glowing ridge on the rear rim. A short crown eruption leaves a four-second ice zone.
 -- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): MageOrc_ForceField01 / Shield01 (translucent shell held, rime_shell,
 -- deepwinter_shell), KingAnt_ShieldBreak01 / MageOrc_ShieldBreak01 (shell shatter into shards, rime_break / rime_shards).
 -- REAL moveset (src/shared/Movesets/Epic.luau, docs/DICE_MOVESETS_W1_NEW.md 5.3): spikes (Nth hit, zone), rime (crit freeze),
 -- coldsnap (hits on slowed), holdline (boss spawn seal), ricochet (capstone chain), deepwinter (capstone Tap freeze all); chill is passive.
--- Beat table (ability index = order below): [1] spikes 1600 ms (at the target, 8 stud zone), [2] rime 1200 ms (at the frozen enemy),
+-- Beat table (ability index = order below): [1] spikes 4000 ms (at the target, 8 stud zone), [2] rime 1200 ms (at the frozen enemy),
 -- [3] coldsnap 300 ms (at a slowed target), [4] holdline 800 ms (at the boss), [5] ricochet 500 ms (on the die, arrow streak),
 -- [6] ricochet_hit 300 ms (at each chain victim), [7] deepwinter 900 ms (on the die, fog sheet down the lane), [8] deepwinter_snow
 -- 1200 ms (at the lane centre, <= 24 flakes), [9] deepwinter_shell 1200 ms (at each enemy: shell and freeze flash).
@@ -23,7 +20,8 @@ local ICE, BODY, DEEP, GLINT, WHITE = "#7FD6F8", "#13588D", "#051D31", "#B5E5F5"
 local HOT = { GLINT, WHITE, ICE }
 local RAMP = { GLINT, ICE, BODY }
 local FOG = { WHITE, GLINT, ICE }
-local SHARDS = { -1.5, 2.2, 1.55 } -- die-top anchor (charm removed, O-030), die-local
+local SHARDS = { 0.59, 2.19, 1.4 } -- centre of the luminous frost ridge
+E03.muzzleOffset = SHARDS
 
 -- Impact: star flash, six crystal shards and a slow snowflake ring (0.4 s). k grows with the enemy.
 local function hit(sfx: string, k: number, chips: number)
@@ -64,14 +62,14 @@ E03.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			G.plate("idle_crown", "FrostCrown", "low", 0, 2000, 6.4, { WHITE, ICE, BODY }, 35, {
+			G.plate("idle_crown", "FrostCrown", "low", 0, 2000, 3.9, { WHITE, ICE, BODY }, 35, {
 				rate = 1,
 				count = 0,
-				att_offset = { 0, 1.5, 0 },
+				att_offset = { 0, 2.13, 0 },
 				alpha_keys = { { 0, 1 }, { 0.25, 0.35 }, { 0.75, 0.35 }, { 1, 1 } },
 				hold = true,
 			}),
-			G.plate("idle_frost", "W2FrostRing", "full", 0, 2000, 5.2, { GLINT, ICE, BODY }, -20, {
+			G.plate("idle_frost", "W2FrostRing", "full", 0, 2000, 3.7, { GLINT, ICE, BODY }, -20, {
 				rate = 1,
 				count = 0,
 				att_offset = { 0, -1.9, 0 },
@@ -95,7 +93,7 @@ E03.beats = {
 				speed = 0.5,
 				spread = 30,
 				emit_dir = "Top",
-				att_offset = { 0, 2.0, 0 },
+				att_offset = SHARDS,
 				rot = { 0, 360 },
 				neon = true,
 				hold = true,
@@ -104,14 +102,14 @@ E03.beats = {
 				rate = 0.5,
 				lifetime = 2,
 				size_start = 0.3,
-				att_offset = { 0, 2.0, 0 },
+				att_offset = SHARDS,
 				alpha_keys = { { 0, 1 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 				hold = true,
 			}),
 		},
 	},
-	-- Windup: the shard fan tilts back (the clip) with a pale flare, snow puffs off the tips.
+	-- A flare along the ridge throws snow from its tips.
 	fire = {
 		dur_ms = 250,
 		layers = {
@@ -122,7 +120,7 @@ E03.beats = {
 				att_offset = SHARDS,
 				neon = true,
 			}),
-			G.flash("fire_fan", "IcicleFan", "full", 0, 1.8, HOT, { lifetime = 0.16, att_offset = SHARDS }),
+			G.flash("fire_fan", "IcicleFan", "full", 25, 2.2, HOT, { lifetime = 0.16, att_offset = SHARDS }),
 			em("fire_snow", "SPARKS", "C06_Snowflake2", "full", 0, 250, 0.3, FOG, "linearOut", "linearOut", {
 				count = 3,
 				lifetime = 0.25,
@@ -137,8 +135,10 @@ E03.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.0, { WHITE, ICE, BODY }, "snap", "linearOut", {
+			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.9, { WHITE, ICE, BODY }, "snap", "linearOut", {
 				count = 1,
+				size_start = 1.9,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -149,7 +149,8 @@ E03.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "CometTail", "low", 0, 400, 2.4, { GLINT, ICE, BODY }, "linearOut", "linearOut", {
+			B.flightRibbon("e03", { ICE, BODY }, 0.46),
+			em("fl_tail", "TRAIL", "CometTail", "full", 0, 400, 1.9, { GLINT, ICE, BODY }, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -158,7 +159,7 @@ E03.beats = {
 				squash = -0.7,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.3 },
+				att_offset = { 0, 0, 1.6 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.2 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -172,7 +173,7 @@ E03.beats = {
 				spread = 20,
 				emit_dir = "Back",
 				att_offset = { 0, 0, 0.6 },
-				locked_to_part = true,
+				locked_to_part = false,
 				rot = { 0, 360 },
 				neon = true,
 			}),
@@ -184,12 +185,12 @@ E03.beats = {
 		boss = hit("_boss", 1.7, 10),
 	},
 	ability = {
-		{ -- [1] spikes (DECAL + RING + SPARKS, 0.6 s eruption + zone fade to 1.6 s; kit Meteor Spawn rings + Shield-Break shards): icicle fans erupt over a spike-ring decal, a turning frost crown marks the 8 stud zone
+		{ -- [1] spikes (DECAL + RING + SPARKS, 0.6 s eruption + zone fade to 4 s; kit Meteor Spawn rings + Shield-Break shards): icicle fans erupt over a spike-ring decal, a turning frost crown marks the 8 stud zone
 			name = "spikes",
-			dur_ms = 1600,
+			dur_ms = 4000,
 			layers = {
-				B.decal("sp_zone", "MO_SpikeRing", "low", 1600, 7, 7, ICE),
-				G.plate("sp_crown", "FrostCrown", "low", 0, 1600, 8, { WHITE, ICE, BODY }, 25),
+				B.decal("sp_zone", "MO_SpikeRing", "low", 4000, 12, 12, ICE),
+				G.plate("sp_crown", "FrostCrown", "low", 0, 1600, 10.5, { WHITE, ICE, BODY }, 25, { anchor = "ground" }),
 				em("sp_icicles", "SPARKS", "IcicleFan", "full", 0, 600, 1.6, { WHITE, ICE, BODY }, "easeOut", "linearOut", {
 					count = 5,
 					lifetime = 0.9,
@@ -199,7 +200,7 @@ E03.beats = {
 					size_start = 0.6,
 					neon = true,
 				}),
-				G.burst("sp_chips", "Spike", "full", 0, 0.45, 7, 10, 0.5, { GLINT, ICE, BODY }, { emit_dir = "Top", spread = 60 }),
+				G.burst("sp_chips", "Spike", "full", 135, 0.45, 7, 10, 0.5, { GLINT, ICE, BODY }, { emit_dir = "Top", spread = 60 }),
 			},
 		},
 		{ -- [2] rime (GLOW + SPARKS + RING, 1.2 s; kit ForceField-01 shell then Shield-Break-01): a translucent ice shell holds 0.8 s, then shatters into glowing shards under an expanding crown
@@ -239,10 +240,10 @@ E03.beats = {
 			dur_ms = 800,
 			layers = {
 				B.decal("hl_seal", "CK_RuneSeal", "low", 800, 5, 5, ICE),
-				em("hl_crown", "RING", "FrostCrown", "low", 0, 800, 7, { WHITE, ICE, BODY }, "linearOut", "linearOut", {
+				em("hl_crown", "RING", "FrostCrown", "low", 0, 800, 4.5, { WHITE, ICE, BODY }, "linearOut", "linearOut", {
 					count = 1,
 					lifetime = 0.8,
-					size_start = 7,
+					size_start = 9,
 					rot_speed = { 300, 300 },
 					orient = "VelocityPerpendicular",
 					emit_dir = "Top",
@@ -323,8 +324,11 @@ E03.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
 					neon = true,
 				}),
-				G.plate("dw_crown", "FrostCrown", "low", 0, 900, 10, { WHITE, ICE, BODY }, 60, { anchor = "ground" }),
-				G.ring("dw_ring", "W2GroundFrost", "full", 0, 700, 12, { GLINT, ICE, BODY }, { anchor = "ground" }),
+				G.plate("dw_crown", "FrostCrown", "low", 0, 900, 6.5, { ICE, BODY, DEEP }, 60, { anchor = "ground" }),
+				G.ring("dw_ring", "W2GroundFrost", "full", 120, 680, 7.5, { ICE, BODY, DEEP }, {
+					anchor = "ground",
+					alpha_keys = { { 0, 0.38 }, { 0.6, 0.65 }, { 1, 1 } },
+				}),
 			},
 		},
 		{ -- [8] deepwinter 7a snow (SPARKS + SMOKE-DUST, 1.2 s): a light snow rain, 22 flakes (Low 11), over the lane with a low cold mist

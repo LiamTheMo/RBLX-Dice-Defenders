@@ -93,6 +93,20 @@ function Loop.run(phase: Phase, ctx: any, host: any): (() -> ())?
 			if step.layer.kind == "emitter" then
 				local copy = table.clone(Layers.expand(step.layer, ctx)) -- hold layers: window runs to the safety stop
 				copy.at = step.t / 1000
+				-- A beat can mix die, ground and target emitters. Keep a single
+				-- budget admission, but resolve each layer's explicit frame.
+				-- Negative Y offsets in earlier profiles already locate the floor from the
+				-- beat frame. Keep those authored coordinates to avoid a second descent.
+				if copy.anchor == "ground" and ctx.groundCf and (not copy.attOffset or copy.attOffset[2] >= 0) then
+					copy.effectCf = ctx.groundCf
+					copy.effectStatic = true
+				elseif copy.anchor == "enemy" or copy.anchor == "projectile" then
+					local part = if copy.anchor == "enemy" then ctx.enemy else ctx.part
+					if typeof(part) == "Instance" and part:IsA("BasePart") and part.Parent then
+						copy.effectPart = part
+						copy.effectCf = CFrame.new(part.Position) * ctx.cf.Rotation
+					end
+				end
 				table.insert(emitters, copy)
 			else
 				table.insert(simple, { step = step, rt = nil, started = false, done = false })

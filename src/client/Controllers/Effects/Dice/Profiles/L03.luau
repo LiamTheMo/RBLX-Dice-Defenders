@@ -1,11 +1,11 @@
 --!strict
--- L03 Lunaris (Legendary, World 2, lavender #C9B8FF): moon crescents, reach that grows (docs/DICE_IDENTITY_VFX.md, LEG_A build in
+-- L03 Lunaris (Legendary, World 2, pearl and sapphire): moon crescents, reach that grows (docs/DICE_IDENTITY_VFX.md, LEG_A build in
 -- docs/DICE_IDENTITY_VFX_BUILD_LEG_A.md). Schema 2, authored on the die CENTRE (DiceOverhaul.MoveRouted routes its Mv markers through
 -- DiceMoves). Look only: the server owns every number. Legendary caps: <= 3 roles per beat (4 on the eclipse ultimate), <= 6 layers,
 -- idle live <= 20, Low keeps 2 non-flash layers. Front of the die is -Z.
 -- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): Slash Example (crescent sweep), Slashes ribbon (long thin cut), Mana charge (gather).
 -- Beat table: [1] split 450 (target), [2] fan 600 (die), [3] reach 550 (lane), [4] moonmark 1200 (target), [5] crimson 900 (lane centre),
--- [6] crimson_bleed 450 (each enemy), [7] eclipse_gather 600 (die), [8] eclipse_rain 700 (each), [9] eclipse_disc 500 (die),
+-- [6] crimson_bleed 450 (each enemy), [7] eclipse_gather 600 (die), [8] eclipse_rain 700 (each),
 -- [9] eclipse_exec 350 (each, Evo 1). pale (passive) has no beat.
 local B = require(script.Parent.Parent.W1CommonsBuild)
 local H = require(script.Parent.Parent.W1EpicsBuild)
@@ -13,11 +13,11 @@ local em = B.em
 
 local L03 = {}
 
-local LAV, PALE, MOON, DEEP, CRIM, INK = "#C9B8FF", "#F1ECFF", "#FFFFFF", "#5E4AA8", "#C8283C", "#1A1030"
-local RAMP = { PALE, LAV, DEEP }
-local SOFT = { PALE, LAV, LAV }
+local BLUE, PALE, MOON, DEEP, CRIM, INK = "#74B9FF", "#EFF8FF", "#FFFFFF", "#1A417C", "#C8283C", "#1A1030"
+local RAMP = { PALE, BLUE, DEEP }
+local SOFT = { PALE, BLUE, BLUE }
 local RED = { "#FF8A98", CRIM, "#5A0C18" }
-local FRONT = { 0, 0.8, -2.2 } -- crescent anchor, in front of the die
+local FRONT = { 0, 1.83, -2.08 } -- crescent anchor, in front of the die
 
 local function hit(sfx: string, k: number, chips: number, tier: number)
 	local b = H.hit("l03", sfx, k, chips, {
@@ -41,10 +41,11 @@ local function hit(sfx: string, k: number, chips: number, tier: number)
 	return b
 end
 
+L03.muzzleOffset = FRONT
 L03.schema = 2
 L03.id = "L03"
 L03.name = "Lunaris"
-L03.palette = { hot = PALE, mid = LAV, cool = DEEP }
+L03.palette = { hot = PALE, mid = BLUE, cool = DEEP }
 L03.moveBeats = {
 	split = { 1 },
 	fan = { 2 },
@@ -69,7 +70,7 @@ L03.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_slide", "SPARKS", "CK_Crescent", "low", 0, 2000, 6.5, SOFT, "outCubic", "linearOut", {
+			em("idle_slide", "SPARKS", "CK_Crescent", "low", 0, 2000, 4.4, SOFT, "outCubic", "linearOut", {
 				rate = 1,
 				lifetime = 2,
 				size_start = 2.5,
@@ -82,7 +83,7 @@ L03.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_slide2", "SPARKS", "CK_Crescent", "full", 0, 2000, 5, RAMP, "outCubic", "linearOut", {
+			em("idle_slide2", "SPARKS", "CK_Crescent", "full", 0, 2000, 3.7, RAMP, "outCubic", "linearOut", {
 				rate = 0.7,
 				lifetime = 2,
 				size_start = 1.8,
@@ -95,7 +96,7 @@ L03.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_motes", "SPARKS", "ManaMote", "full", 0, 2000, 0.5, SOFT, "linearOut", "linearOut", {
+			em("idle_motes", "SPARKS", "Star4", "full", 0, 2000, 0.5, SOFT, "linearOut", "linearOut", {
 				rate = 3,
 				lifetime = 2,
 				speed = 1.1,
@@ -105,10 +106,10 @@ L03.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_moon", "GLOW", "SoftGlow", "full", 0, 2000, 5.5, { LAV, DEEP, DEEP }, "easeInOut", "pulse", {
+			em("idle_moon", "GLOW", "MoonPhase", "full", 0, 2000, 5.5, { BLUE, DEEP, DEEP }, "easeInOut", "pulse", {
 				rate = 0.5,
 				lifetime = 2,
-				att_offset = { 0, 0.6, -0.6 },
+				att_offset = { 0, 2.13, 0 },
 				alpha_keys = { { 0, 0.55 }, { 0.5, 0.4 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -141,8 +142,10 @@ L03.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CK_Crescent", "low", 0, 400, 1.6, { PALE, LAV, DEEP }, "snap", "linearOut", {
+			em("fl_head", "CORE", "CK_Crescent", "low", 0, 400, 2.1, { PALE, BLUE, DEEP }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.1,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -153,7 +156,8 @@ L03.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.6, RAMP, "linearOut", "linearOut", {
+			B.flightRibbon("l03", { BLUE, DEEP }, 0.6),
+			em("fl_tail", "TRAIL", "ThinStreak", "full", 0, 400, 2.1, RAMP, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -162,7 +166,7 @@ L03.beats = {
 				squash = -0.6,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 3.2 },
+				att_offset = { 0, 0, 1.6 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -201,7 +205,7 @@ L03.beats = {
 					squash = -0.4,
 					neon = true,
 				}),
-				em("sp_flash", "CORE", "CK_Crescent", "low", 0, 200, 4, SOFT, "easeOut", "decay", {
+				em("sp_flash", "CORE", "Star8", "low", 0, 200, 4, SOFT, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.2,
 					size_start = 1.5,
@@ -230,7 +234,7 @@ L03.beats = {
 					orient = "VelocityParallel",
 					neon = true,
 				}),
-				em("fan_lines", "TRAIL", "ThinStreak", "full", 0, 450, 2, RAMP, "linearOut", "linearOut", {
+				em("fan_lines", "TRAIL", "ThinStreak", "full", 80, 450, 2, RAMP, "linearOut", "linearOut", {
 					count = 8,
 					lifetime = 0.35,
 					speed_range = { 14, 20 },
@@ -286,7 +290,7 @@ L03.beats = {
 			name = "moonmark",
 			dur_ms = 1200,
 			layers = {
-				em("mm_brand", "CORE", "CK_Crescent", "low", 0, 1100, 3, { PALE, LAV, LAV }, "outCubic", "decay", {
+				em("mm_brand", "CORE", "CK_Crescent", "low", 0, 1100, 3.4, RED, "outCubic", "decay", {
 					count = 1,
 					lifetime = 1.1,
 					size_start = 5,
@@ -294,7 +298,7 @@ L03.beats = {
 					alpha_keys = { { 0, 0.2 }, { 0.4, 0.2 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("mm_ring", "RING", "RingThin", "full", 0, 900, 4, SOFT, "outCubic", "linearOut", {
+				em("mm_ring", "RING", "OrbitDiamonds", "full", 0, 900, 4, SOFT, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.9,
 					size_start = 1.2,
@@ -409,13 +413,13 @@ L03.beats = {
 					att_offset = { 0, 6, 0 },
 					neon = true,
 				}),
-				em("er_flash", "FLASH", "CK_Crescent", "low", 250, 250, 6, SOFT, "easeOut", "decay", {
+				em("er_flash", "FLASH", "CK_Crescent", "low", 250, 250, 6, RED, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.25,
 					size_start = 2,
 					neon = true,
 				}),
-				em("er_ring", "RING", "RingThin", "full", 250, 450, 6, RAMP, "outCubic", "linearOut", {
+				em("er_ring", "RING", "MoonPhase", "full", 250, 450, 6, RAMP, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.45,
 					size_start = 1.2,

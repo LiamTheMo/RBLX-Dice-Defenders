@@ -26,7 +26,7 @@ local TIERS =
 		{ "51-100", 100, 1000, 1500, 3, "TabletRare", 2 },
 	}
 local PILL_W, PILL_GAP, CELL, CELL_GAP = 100, 10, 118, 26
-local BOARDS = { { "BoardRankWave", "Dice Kingdom" }, { "BoardRankWave2", "Frost Peaks" } }
+local BOARDS = { { "BoardRankWave", "Rift Dungeon" }, { "BoardRankWave2", "Moonlit Mountain" } }
 local REPLY = {
 	NoPlacement = "You did not place in the top 100 last season.",
 	NotReady = "Still checking the boards, try again in a moment.",

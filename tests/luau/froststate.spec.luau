@@ -4,16 +4,15 @@ local Data = require(Effects.BossFxData)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Layout = require(Shared.Layout)
 local Bosses = require(Shared.Bosses)
+local BossAbilityLib = require(Shared.BossAbilityLib)
 
-test("World 2 playback uses the registered ability and one second of windup", function()
+test("legacy frost playback retains its one-second windup and accepted phases", function()
 	for variant, id in
 		{ AvalancheKing = "GlacialArmor", BlizzardShaman = "WhiteoutPillars", IceDragon = "WhiteoutDive" }
 	do
-		local cfg = Bosses.Ability[variant]
+		local cfg = BossAbilityLib.Abilities[id]
 		expectEq(cfg.Id, id, variant)
 		expectEq(Bosses.Info[variant].Abilities[1], id, variant)
-		expectEq(cfg.First, 3, variant)
-		expectEq(cfg.Interval, 16, variant)
 		expectEq(cfg.CastAt, 1, variant)
 		expectEq(cfg.ClipSeconds, 1.8, variant)
 	end
@@ -40,7 +39,7 @@ test("dive samples the baked arc and handles server and lab endpoints", function
 	expectEq(Frost.landing(1, {}), 1, "hop")
 	expectEq(Frost.landing(1, { Distance = 2 }), 2, "server")
 	expectEq(Frost.landing(1, { LandDistance = 2 }), 2, "lab")
-	local adv = Bosses.Ability.IceDragon.Advance
+	local adv = BossAbilityLib.Abilities.WhiteoutDive.Ops[1].Advance
 	expectEq(adv, 0.25, "double the original 0.12 leap")
 	expectEq(Frost.landing(0, { Distance = len }), adv * len, "advance cap")
 	expectEq(Frost.landing(0.89 * len, { Distance = len }), 0.9 * len, "exit cap")

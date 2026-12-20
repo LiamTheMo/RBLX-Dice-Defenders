@@ -71,9 +71,9 @@ local STUDY = {
 			hit_embers_boss = "Common 3-layer cap: the shockwave ring took the slot",
 		},
 	},
-	C06 = { -- emitter-first (W-155/W-176): the snowflake mesh is three Spike emitters, shards are Chip emitters; every study id is present
-		ids = "idle_snowflake_glow fire_core_form fire_shards_in flight_core flight_halo flight_trail hit_flash hit_snowflake hit_shards proc_slow_mark proc_badge status_slow_mark status_shards_orbit merge_ring merge_sparks summon_core summon_flakes",
-		extra = "idle_arm_a idle_arm_b idle_arm_c idle_glints fire_glow proc_glow proc_mist status_glow status_chips hit_halo hit_halo_heavy hit_halo_boss hit_flash_heavy hit_flash_boss hit_snowflake_heavy hit_snowflake_boss hit_shards_heavy hit_shards_boss status_loop_glow status_loop_orbit status_loop_flakes status_thaw_glow status_thaw_shards status_thaw_ring",
+	C06 = { -- Ripple: water ring, current, and droplets; crystalline slow / freeze marks are retained
+		ids = "idle_pool idle_current idle_drops fire_core_form fire_shards_in flight_core flight_halo flight_trail hit_flash hit_snowflake hit_shards proc_slow_mark proc_badge status_slow_mark status_shards_orbit merge_ring merge_sparks summon_core summon_flakes",
+		extra = "fire_glow proc_glow proc_mist status_glow status_chips hit_halo hit_halo_heavy hit_halo_boss hit_flash_heavy hit_flash_boss hit_snowflake_heavy hit_snowflake_boss hit_shards_heavy hit_shards_boss status_loop_glow status_loop_orbit status_loop_flakes status_thaw_glow status_thaw_shards status_thaw_ring",
 	},
 	E11 = { -- emitter-first (W-155): scythe slash = Streak, arc = aimed Streak fan, souls = Wisp1, counter ring = RingDash + RingThick decal; study ids are prefixed per beat (they repeat across beats)
 		ids = "idle_rim_glow idle_soul_wisps idle_edge_glint idle_ring fire_gather fire_flare flight_trail flight_arc_fan flight_glow flight_wisp_tail hit_flash hit_streak hit_shards hit_glow hit_wisps hit_inner_arc_heavy hit_flash_boss hit_streak_boss hit_shards_boss hit_inner_arc_boss hit_glow_boss chunk_sweep_arc chunk_wash chunk_flash chunk_inner chunk_tear windup_gather windup_pulse windup_ring status_pop status_pop_rays status_segment_pop status_segments_lit status_lit_motes status_ring_mark status_end_ring merge_swirl merge_stars merge_flare merge_motes merge_shock summon_ground_arc summon_ground_sparks summon_flare summon_wisps",
@@ -521,16 +521,6 @@ end
 -- C04 Venomfang and C05 Deadeye (overhaul profiles): tests/luau/dicevfx_w1_commons2.spec.luau; R01-R04: tests/luau/dicevfx_w1_rares.spec.luau; L02, M01: tests/luau/dicevfx_w1_legmyth.spec.luau
 local TEMP_FROM = { -- TEMP profiles (copies of an old die's profile) -> the STUDY entry of that old die
 	C08 = "XC10",
-	C09 = "XC11",
-	C10 = "C14",
-	C11 = "C15",
-	C12 = "C06",
-	C13 = "XC10",
-	C16 = "XC10",
-	C17 = "XC11",
-	C18 = "C14",
-	C19 = "C15",
-	C20 = "C06",
 	E05 = "E04",
 	E06 = "E01",
 	E08 = "XE13",
@@ -542,20 +532,114 @@ local TEMP_FROM = { -- TEMP profiles (copies of an old die's profile) -> the STU
 	L08 = "XL02",
 	R07 = "XR05",
 	R08 = "XR05",
-	R09 = "XR04",
-	R10 = "R06",
-	R11 = "XR01",
-	R12 = "XR02a",
-	R13 = "R05",
-	R14 = "XR02",
-	R15 = "XR05",
-	R16 = "XR04",
 	S01 = "XS01",
 	S02 = "XS02",
 }
 for id, from in TEMP_FROM do
 	STUDY[id] = STUDY[from]
 end
+-- C09-C20 use their current model/moveset concept sheets, replacing the retired
+-- donor studies. Keep the stable common-layer IDs and enumerate every distinct
+-- ability layer so missing or accidental effects still fail the study check.
+local function currentCommonStudy(id, abilities)
+	local prefix = id:lower()
+	return {
+		ids = "idle_motif fire_motif flight_head flight_trace normal_shape normal_motifs "
+			.. "heavy_shape heavy_motifs boss_shape boss_motifs "
+			.. prefix
+			.. "_merge_ring "
+			.. prefix
+			.. "_merge_sparks "
+			.. prefix
+			.. "_sum_glow "
+			.. prefix
+			.. "_sum_sparks "
+			.. abilities,
+		extra = "",
+	}
+end
+STUDY.C09 = currentCommonStudy(
+	"C09",
+	"mark_reticle mark_feather peck_shape peck_motifs caw_pulse caw_motifs warn_pulse warn_motifs flock_cast_pulse flock_cast_motifs flock_dive_shape flock_dive_motifs"
+)
+STUDY.C10 = currentCommonStudy(
+	"C10",
+	"sweep_outer sweep_inner bounce_shape bounce_motifs carry_shape carry_motifs heartstring_cast_pulse heartstring_cast_motifs heartstring_sweep_shape heartstring_sweep_motifs"
+)
+STUDY.C11 = currentCommonStudy(
+	"C11",
+	"surge_shape surge_motifs dash_shape dash_motifs relay_pulse relay_motifs scramble_pulse scramble_motifs lap_cast_pulse lap_cast_motifs lap_hit_shape lap_hit_motifs"
+)
+STUDY.C12 = currentCommonStudy(
+	"C12",
+	"shove_shape shove_motifs slam_shape slam_motifs rescue_ring rescue_arcs snatch_ring snatch_arcs crush_ring crush_arcs crush_zone_pulse crush_zone_motifs"
+)
+STUDY.C13 = currentCommonStudy(
+	"C13",
+	"tag_paper tag_stamp scribe_pulse scribe_motifs scatter_shape scatter_motifs seal_paper seal_stamp rain_cast_pulse rain_cast_motifs rain_tag_paper rain_tag_stamp"
+)
+STUDY.C14 = currentCommonStudy(
+	"C14",
+	"lucky_pulse lucky_motifs punt_shape punt_motifs bounty_pulse bounty_motifs giant_gold giant_stars jackpot_pulse jackpot_motifs"
+)
+STUDY.C15 = currentCommonStudy(
+	"C15",
+	"flight_blob_core normal_roll heavy_roll boss_roll reroll_blob reroll_shape hot_pulse hot_motifs gift_pulse gift_motifs sevens_rolls sevens_burst"
+)
+STUDY.C16 = currentCommonStudy(
+	"C16",
+	"echo_impact echo_rebound ghost_impact ghost_rebound drum_impact drum_rebound afterglow_pulse afterglow_motifs chorus_impact chorus_rebound"
+)
+STUDY.C17 = currentCommonStudy(
+	"C17",
+	"ring_first ring_second shout_cast_pulse shout_cast_motifs shout_target_first shout_target_second reverb_first reverb_second heel_shape heel_motifs bellow_cast_pulse bellow_cast_motifs bellow_target_first bellow_target_second"
+)
+STUDY.C18 = currentCommonStudy(
+	"C18",
+	"throw_shape throw_motifs momentum_pulse momentum_motifs spin_first spin_second spin_hit_shape spin_hit_motifs"
+)
+STUDY.C19 = currentCommonStudy(
+	"C19",
+	"patch_ring patch_plus reverse_pulse reverse_motifs mend_ring mend_plus reversal_ring reversal_plus"
+)
+STUDY.C20 = currentCommonStudy(
+	"C20",
+	"curse_sigil curse_thread hammer_shape hammer_motifs spread_sigil spread_thread rain_cast_pulse rain_cast_motifs rain_target_sigil rain_target_thread"
+)
+STUDY.R09 = currentCommonStudy(
+	"R09",
+	"normal_curl heavy_curl boss_curl whip_thread whip_snap flip_shape flip_motifs flip_curl bind_pulse bind_motifs knot_wrap_shape knot_wrap_motifs knot_wrap_curl knot_thread knot_loop ballet_cast_pulse ballet_cast_motifs ballet_hit_shape ballet_hit_motifs ballet_hit_curl"
+)
+STUDY.R10 = currentCommonStudy(
+	"R10",
+	"normal_shade heavy_shade boss_shade gaze_eye gaze_hex scald_shape scald_motifs steam_cloud steam_ring steam_target_shape steam_target_motifs grudge_eye grudge_hex omen_cast_pulse omen_cast_motifs omen_target_eye omen_target_hex"
+)
+STUDY.R11 = currentCommonStudy(
+	"R11",
+	"normal_note heavy_note boss_note heavy_drop_chevrons heavy_drop_ring heavy_target_shape heavy_target_motifs heavy_target_note well_ring well_pull well_haze weight_chevrons weight_ring crescendo_chevrons crescendo_ring finale_cast_pulse finale_cast_motifs finale_target_chevrons finale_target_ring"
+)
+STUDY.R12 = currentCommonStudy(
+	"R12",
+	"normal_canopy heavy_canopy boss_canopy throw_shape throw_motifs throw_canopy skewer_shape skewer_motifs skewer_canopy return_shape return_motifs shelter_canopy shelter_drips ghosts_cast_pulse ghosts_cast_motifs ghosts_hit_shape ghosts_hit_motifs ghosts_hit_canopy rain_canopy rain_drops rain_splash"
+)
+local function currentRareStudy(id, identity)
+	local prefix = id:lower()
+	return {
+		ids = "flight_core flight_tail flight_chips impact impact_wave impact_chips "
+			.. "impact_heavy impact_wave_heavy impact_chips_heavy impact_boss impact_wave_boss impact_chips_boss "
+			.. prefix .. "_mg_ring " .. prefix .. "_mg_motes " .. prefix .. "_sm_glow " .. prefix .. "_sm_motes "
+			.. identity,
+		extra = "",
+	}
+end
+STUDY.R13 = currentRareStudy("R13", "idle_embers idle_oath fire_tip fire_flecks piercing_arrow_line piercing_arrow_tip piercing_arrow_drops piercing_follow_line piercing_follow_tip piercing_follow_drops charged_arrow_line charged_arrow_tip charged_arrow_drops blood_pool_floor blood_pool_rim pool_drops comet_charge comet_flare comet_fragments comet_hit_line comet_hit_tip comet_hit_drops")
+STUDY.R14 = currentRareStudy("R14", "idle_dust idle_shadow fire_seal fire_star fire_flecks drop_floor drop_rim drop_mist hush_seal hush_star hush_flecks dim_seal dim_star dim_flecks fold_seal fold_star fold_flecks wide_floor wide_rim wide_mist nightfall_cast_seal nightfall_cast_star nightfall_cast_flecks nightfall_field_floor nightfall_field_rim nightfall_field_mist")
+STUDY.R15 = currentRareStudy("R15", "idle_ticks idle_rhythm fire_clap fire_clap_back fire_pulse fire_chips clap_chain_clap clap_chain_clap_back clap_chain_pulse clap_chain_chips swap_pair_ring swap_pair_echo swap_pair_echo_back swap_pair_flecks again_pair_ring again_pair_echo again_pair_echo_back again_pair_flecks row_slide_ring row_slide_echo row_slide_echo_back row_slide_flecks slam_chain_clap slam_chain_clap_back slam_chain_pulse slam_chain_chips encore_pair_ring encore_pair_echo encore_pair_echo_back encore_pair_flecks")
+STUDY.R16 = currentRareStudy("R16", "idle_coin_glints idle_coin_ring fire_strike fire_shock fire_fragments vow_cost_coin vow_cost_oath vow_cost_coins vow_strike_strike vow_strike_shock vow_strike_fragments tithe_coin tithe_oath tithe_coins forfeit_cost_coin forfeit_cost_oath forfeit_cost_coins forfeit_strike_strike forfeit_strike_shock forfeit_strike_fragments")
+-- Ripple now has its own moves while the temporary copies keep the original study.
+STUDY.C06 = table.clone(STUDY.C06)
+STUDY.C06.ids = STUDY.C06.ids:gsub(" proc_badge", "")
+STUDY.C06.extra ..= " ribbon_ripple ribbon_spray undertow_current undertow_mist squall_flake squall_shards whirlpool_current whirlpool_wake"
 for _, id in { "L05", "L06", "L07", "L08", "S01", "S02" } do -- SECRET identity profiles (tests/luau/dicevfx_lms_secret.spec.luau) / LEG_B identity profiles: new layer ids, no study set (tests/luau/dicevfx_lms_legb.spec.luau)
 	STUDY[id] = nil
 end

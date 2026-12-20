@@ -670,6 +670,10 @@ function EnemyView.Start()
 			local mean = sum / math.max(#parts, 1)
 			return CFrame.new(mean.X, GROUND_Y, mean.Z)
 		end,
+		zoneCf = function(side: number, arenaKey, distance: number)
+			local at = Layout.PositionAt(distance, side, arenaKey)
+			return CFrame.new(at.X, GROUND_Y, at.Z)
+		end,
 		lane = function(side: number, arenaKey)
 			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
 			for _, p in Layout.Path(side, arenaKey) do

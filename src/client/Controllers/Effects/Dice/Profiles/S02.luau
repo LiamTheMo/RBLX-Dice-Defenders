@@ -51,9 +51,9 @@ local function hit(sfx: string, k: number, chips: number)
 		hot = HOT,
 		ramp = DARK,
 		third = function(s, kk)
-			return burst("s02_hit_cut" .. s, "CORE", "CutLines", "low", 0, 250, 3 * kk, HOT, {
+			return burst("s02_hit_cut" .. s, "CORE", "CounterX", "low", 0, 250, 4 * kk, HOT, {
 				size_start = 1.2 * kk,
-				rot = { 0, 180 },
+				rot = { -12, 12 },
 			})
 		end,
 	})
@@ -77,7 +77,7 @@ end
 
 S02.beats = {
 	-- Idle (6 emitters, 4 motion systems): gate (sway) + strobing cuts + hanging fingers + a crack web and a red domain pool on the floor + black
-	-- ash rising. Live: gate 1 + cuts 8 + fingers 1 + cracks 1 + ash 12 + pool 1 = 24 (Secret idle cap 36). Low keeps gate + cuts.
+	-- ash rising. Live: gate 1 + cuts 4 + fingers 1 + cracks 1 + ash 12 + pool 1 = 20 (Secret idle cap 36). Low keeps gate + cuts.
 	idle = {
 		dur_ms = 2000,
 		loop = true,
@@ -102,12 +102,12 @@ S02.beats = {
 				"CORE",
 				"ShrineGate",
 				"low",
-				8,
-				{ PALE, BRIGHT, RED },
-				{ att_offset = GATE, vis = 0.15 }
+				5.4,
+				RAMP,
+				{ att_offset = GATE, vis = 0.35 }
 			),
 			stream("idle_cuts", "SPARKS", "CutLines", "low", 4.5, HOT, {
-				rate = 20,
+				rate = 10,
 				lifetime = 0.4,
 				spread = 180,
 				speed = 0.2,
@@ -121,11 +121,11 @@ S02.beats = {
 				"CORE",
 				"FingerTalisman",
 				"full",
-				3.4,
-				{ PALE, PALE, BRIGHT },
-				{ att_offset = LINTEL, vis = 0.35 }
+				2.2,
+				FLAME,
+				{ att_offset = LINTEL, vis = 0.45 }
 			),
-			steady("idle_cracks", "RING", "KA_CrackNet", "full", 16, DARK, { ground = true, pool = true, vis = 0.45 }),
+			steady("idle_cracks", "RING", "KA_CrackNet", "full", 8, DARK, { ground = true, pool = true, vis = 0.45 }),
 			stream("idle_ash", "SMOKE-DUST", "Smoke2", "full", 2.2, { ASH, ASH, BLOOD }, {
 				rate = 6,
 				lifetime = 2,
@@ -142,7 +142,7 @@ S02.beats = {
 				"GLOW",
 				"SoftGlow",
 				"full",
-				18,
+				9,
 				{ RED, BLOOD, BLOOD },
 				{ ground = true, pool = true, vis = 0.7 }
 			),
@@ -170,8 +170,10 @@ S02.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CK_Line", "low", 0, 400, 1.6, { PALE, BRIGHT, RED }, "snap", "linearOut", {
+			em("fl_head", "CORE", "CK_Line", "low", 0, 400, 2.65, { PALE, BRIGHT, RED }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.65,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -182,7 +184,8 @@ S02.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.8, DARK, "linearOut", "linearOut", {
+			B.flightRibbon("s02", { BRIGHT, RED }, 1.08),
+			em("fl_tail", "TRAIL", "ThinStreak", "full", 0, 400, 2.65, RAMP, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -316,6 +319,12 @@ S02.beats = {
 					att_offset = { 0, 1.5, -1 },
 				}
 			),
+			burst("ar_wake", "TRAIL", "S01_FlameStreak", "full", 60, 600, 6, FLAME, {
+				speed = 34,
+				emit_dir = "Front",
+				orient = "VelocityParallel",
+				att_offset = { 0, 1.5, -1 },
+			}),
 			burst(
 				"ar_embers",
 				"SPARKS",

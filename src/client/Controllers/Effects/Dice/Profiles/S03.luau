@@ -42,7 +42,7 @@ local function hit(sfx: string, k: number, chips: number)
 		hot = HOT,
 		ramp = DARK,
 		third = function(s, kk)
-			return em("hit_skull" .. s, "CORE", "ReaperSkull", "low", 0, 300, 1.8 * kk, HOT, "outCubic", "linearOut", {
+			return em("hit_skull" .. s, "CORE", "ReaperSkull", "low", 0, 300, 2.8 * kk, HOT, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
 				size_start = 0.8 * kk,
@@ -84,9 +84,7 @@ S03.moveBeats = {
 	march = { 10 },
 }
 S03.beats = {
-	-- Identity idle (docs/DICE_IDENTITY_VFX.md S03 "the shadow court"): a court of kneeling soldier silhouettes round the die, a tall violet-black mist
-	-- column bending away from the label, soul wisps, a dim crown sigil, a dark haze and mist pool on the floor. No ring. 6 emitters; live court 6 +
-	-- column 14 + souls 8 + 3 steady = 31 (Secret idle cap 36). Low keeps court + column. Flare every 8 s: "arise" (soldiers stand, eyes flash, a dark wave).
+	-- Two sentries flank the die outside its body. Low keeps the left guard and the mist column.
 	idle = {
 		dur_ms = 2000,
 		loop = true,
@@ -99,15 +97,9 @@ S03.beats = {
 			},
 		},
 		layers = {
-			Lms.stream("idle_court", "CORE", "ShadowSoldier", "low", 1.9, RAMP, {
-				rate = 3,
-				lifetime = 2,
-				speed = 2.5,
-				drag = 3,
-				spread = 180,
-				emit_dir = "Top",
-				att_offset = { 0, -1.2, 0 },
-				alpha_keys = { { 0, 1 }, { 0.2, 0.45 }, { 0.8, 0.45 }, { 1, 1 } },
+			Lms.steady("idle_court", "CORE", "ShadowSoldier", "low", 3.5, DARK, {
+				att_offset = { -2.65, 0, 1.4 },
+				vis = 0.24,
 			}),
 			Lms.stream("idle_column", "SMOKE-DUST", "Wisp2", "low", 5, { PALE, VIOLET, BODY }, {
 				rate = 7,
@@ -128,9 +120,12 @@ S03.beats = {
 				emit_dir = "Top",
 				att_offset = { 0, 1, 0 },
 			}),
-			Lms.steady("idle_haze", "GLOW", "SoftGlow", "full", 18, { VIOLET, BODY, DEEP }, { ground = true, pool = true, vis = 0.7 }),
-			Lms.steady("idle_mist", "RING", "Mist", "full", 14, { BODY, DEEP, DEEP }, { ground = true, pool = true, vis = 0.6, att_offset = { 0, -1.85, 0 } }),
-			Lms.steady("idle_crown", "CORE", "DiamondSigil", "full", 2.6, HOT, { att_offset = { 0, 5.6, 1.8 }, vis = 0.55 }),
+			Lms.steady("idle_haze", "GLOW", "SoftGlow", "full", 9, { VIOLET, BODY, DEEP }, { ground = true, pool = true, vis = 0.7 }),
+			Lms.steady("idle_mist", "RING", "Mist", "full", 8, { BODY, DEEP, DEEP }, { ground = true, pool = true, vis = 0.6, att_offset = { 0, -1.85, 0 } }),
+			Lms.steady("idle_guard", "CORE", "ShadowSoldier", "full", 3.5, DARK, {
+				att_offset = { 2.65, 0, 1.4 },
+				vis = 0.24,
+			}),
 		},
 	},
 	-- Windup: the halo snaps flat and brightens 0.15 s (a flash on it), a gem flares, four motes drawn in.
@@ -158,8 +153,10 @@ S03.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.2, { PALE, VIOLET, BODY }, "snap", "linearOut", {
+			em("fl_head", "CORE", "CometHead", "low", 0, 400, 2.65, { PALE, VIOLET, BODY }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.65,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -170,7 +167,8 @@ S03.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "CometTail", "low", 0, 400, 2.8, DARK, "linearOut", "linearOut", {
+			B.flightRibbon("s03", { VIOLET, BODY }, 1.08),
+			em("fl_tail", "TRAIL", "CometTail", "full", 0, 400, 2.65, DARK, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -361,6 +359,12 @@ S03.beats = {
 			name = "seize",
 			dur_ms = 900,
 			layers = {
+				Lms.burst("sz_hand", "CORE", "ShadowHand", "full", 0, 520, 5, DARK, {
+					size_start = 1.4,
+					speed = 3,
+					emit_dir = "Top",
+					att_offset = { 0, -0.9, 0 },
+				}),
 				em("sz_cuff", "CORE", "ShackleCuff", "low", 0, 500, 2.8, RAMP, "snap", "linearOut", {
 					count = 1,
 					lifetime = 0.5,
@@ -457,7 +461,7 @@ S03.beats = {
 			name = "muster",
 			dur_ms = 900,
 			layers = {
-				em("mu_sigil", "RING", "MO_RuneSeal", "low", 0, 850, 15, RAMP, "outCubic", "linearOut", {
+				em("mu_sigil", "RING", "MO_RuneSeal", "low", 0, 850, 10, { VIOLET, BODY, DEEP }, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.85,
 					size_start = 1,
@@ -468,7 +472,7 @@ S03.beats = {
 					alpha_keys = { { 0, 1 }, { 0.2, 0.15 }, { 0.7, 0.15 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("mu_spiral", "RING", "SoulSpiral", "low", 0, 850, 11, HOT, "outCubic", "linearOut", {
+				em("mu_spiral", "RING", "SoulSpiral", "low", 0, 850, 8, { VIOLET, BODY, DEEP }, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.85,
 					size_start = 2,
@@ -479,7 +483,7 @@ S03.beats = {
 					alpha_keys = { { 0, 1 }, { 0.25, 0.3 }, { 0.7, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("mu_pulse", "GLOW", "SoftGlow", "full", 0, 600, 12, RAMP, "easeOut", "decay", {
+				em("mu_pulse", "GLOW", "SoftGlow", "full", 0, 600, 9, RAMP, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.6,
 					size_start = 2.0,
@@ -581,12 +585,12 @@ S03.beats = {
 					"low",
 					0,
 					800,
-					2.2,
+					3.4,
 					{ PALE, VIOLET, BODY },
 					"linearOut",
 					"linearOut",
 					{
-						count = 14,
+						count = 9,
 						lifetime = 0.8,
 						size_start = 1.4,
 						speed_range = { 14, 20 },
@@ -659,7 +663,7 @@ S03.beats = {
 					{
 						count = 1,
 						lifetime = 0.65,
-						size_start = 18,
+						size_start = 12.5,
 						orient = "VelocityPerpendicular",
 						emit_dir = "Top",
 						rot_speed = { 140, 140 },
@@ -668,7 +672,7 @@ S03.beats = {
 						neon = true,
 					}
 				),
-				em("se_dark", "GLOW", "HardGlow", "low", 0, 700, 9, { DEEP, DEEP, BODY }, "easeIn", "linearOut", {
+				em("se_dark", "GLOW", "HardGlow", "low", 0, 700, 7.5, { DEEP, DEEP, BODY }, "easeIn", "linearOut", {
 					count = 1,
 					lifetime = 0.7,
 					size_start = 1,

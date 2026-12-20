@@ -70,7 +70,7 @@ R.DATA = {
 			{ L("ring", "Crack", "h") },
 			{ L("burst", "CrystalShard", "m", 80), L("echo", "Shockwave", "m", 200) }
 		),
-		slam_stun = r({ L("burst", "Star4", "h") }, { L("ring", "W1FrostBreath", "m") }),
+		slam_stun = r({ L("burst", "PipRake", "h") }, { L("ring", "W1FrostBreath", "m") }),
 	},
 	C04 = {
 		fire = r({ L("fan", "C04_Drop", "m") }, { L("burst", "PipFangDrops", "h") }),
@@ -82,7 +82,7 @@ R.DATA = {
 		rend = r({ L("burst", "C04_Drop", "h") }, { L("fan", "C04_FangFlash", "m", 60) }),
 		pair = r({ L("ring", "W1VenomPool", "h") }, { L("burst", "Sparkle4", "h") }),
 		orbit = r({ L("burst", "Spiral", "m") }, { L("column", "Bubble", "h") }),
-		orbit_motes = r({ L("tint", "", "h") }, { L("tint", "", "m") }),
+		orbit_motes = r({ L("pop", "MandibleCrescent", "h") }, { L("burst", "C04_Drop", "m", 60) }),
 	},
 	C05 = {
 		fire = r({ L("fan", "ArrowStreak", "h") }, { L("pop", "C05_LensFlare", "h") }),
@@ -96,6 +96,7 @@ R.DATA = {
 			{ L("pop", "C05_LensFlare", "h", 50), L("burst", "Sparkle4", "m") }
 		),
 		pierce = r({ L("fan", "ArrowStreak", "h") }, { L("echo", "ThinStreak", "m", 120) }),
+		pierce_victim = r({ L("burst", "Chip", "m") }, { L("pop", "C05_LensFlare", "h", 40) }),
 	},
 	R01 = {
 		fire = r({ L("fan", "StreakClean", "h") }, { L("burst", "PipChevrons", "h") }),
@@ -139,6 +140,7 @@ R.DATA = {
 			{ L("rain", "AntSilhouette", "h") },
 			{ L("ring", "PipHoneycomb", "m"), L("burst", "Ember", "h", 100) }
 		),
+		colony_bite = r({ L("pop", "MandibleCrescent", "m") }, { L("burst", "AntTrail", "h", 50) }),
 	},
 	R04 = {
 		fire = r({ L("fan", "C04_FangFlash", "h") }, { L("burst", "PipTripleBite", "h") }),
@@ -205,6 +207,7 @@ R.DATA = {
 		molt = r({ L("burst", "ShellScales", "h") }, { L("column", "Sparkle4", "h") }),
 		brood = r({ L("ring", "SwarmDisc", "h") }, { L("rain", "Ember", "m") }),
 		brood_drop = r({ L("rain", "SwarmDisc", "m") }, { L("burst", "PipScutes", "m") }),
+		feast = r({ L("pop", "C04_FangFlash", "m", 0, 1.7) }, { L("pop", "Sparkle4", "h", 60, 1.1) }),
 		wingslash = r({ L("fan", "CK_Crescent", "h") }, { L("burst", "WingRibbon", "h") }),
 		apex = r({ L("pop", "Star12", "m") }, { L("ring", "MO_SpikeRing", "h") }),
 		apex_burst = r({ L("burst", "Bolt", "h") }, { L("fan", "Ember", "m") }),
@@ -220,6 +223,7 @@ R.DATA = {
 		pyre = r({ L("column", "S01_FlameTongue", "h") }, { L("burst", "PipSpears", "h") }),
 		pyre_loop = r({ L("tint", "", "h") }, { L("tint", "", "m") }),
 		collapse = r({ L("ring", "MO_RuneSeal", "h") }, { L("rain", "Ember", "h") }),
+		blast = r({ L("pop", "Ember", "h", 0, 1) }, { L("pop", "Star4", "m", 50, 1.2) }),
 		collapse_blast = r(
 			{ L("pop", "Star8", "m") },
 			{ L("ring", "KA_RuneRing", "m"), L("burst", "S01_FlamePuff", "h") }
@@ -282,6 +286,7 @@ R.DATA = {
 		oathedge = r({ L("pop", "StarFine", "h") }, { L("burst", "CrossSwords", "h") }),
 		challenge = r({ L("ring", "DuelBrackets", "h") }, { L("pop", "CK_Lock", "m", 100) }),
 		challenge_hold = r({ L("tint", "", "h") }, { L("tint", "", "#FFD0D8") }),
+		second = r({ L("pop", "SoftGlow", "m", 0, 1.3) }, { L("pop", "DiamondSigil", "h", 80, 1.1) }),
 		retort = r({ L("fan", "CounterX", "h") }, { L("burst", "BladeFan", "m", 90) }),
 		bladestorm = r(
 			{ L("rain", "SpinBlade", "h") },
@@ -330,6 +335,49 @@ R.DATA = {
 		sync = r({ L("fan", "ManaMote", "h") }, { L("ring", "RailTrack", "m", 100) }),
 		fullbeam = r({ L("fan", "ThinStreak", "h") }, { L("echo", "GhostTrain", "h", 150), L("burst", "DreamZz", "h") }),
 		fullbeam_hit = r({ L("pop", "Star4", "h") }, { L("ring", "Shockwave", "h"), L("burst", "Bubble", "h", 60) }),
+	},
+	M02 = {
+		fire = r({ L("fan", "Ember", "h") }, { L("pop", "HalfSun", "m") }),
+		flight = r({ L("burst", "Ember", "m") }, { L("fan", "S01_FlameStreak", "h") }),
+		hit = r({ L("pop", "C07_EmberBloom2", "h") }, { L("echo", "CK_Crescent", "m", 80) }),
+		slash = r({ L("burst", "S01_PaintSparks", "m") }, { L("pop", "CK_Crescent", "h", 80) }),
+		step = r({ L("fan", "S01_PaintWhip", "m") }, { L("ring", "ArcCircle", "h") }),
+		kindle = r({ L("column", "Ember", "h") }, { L("pop", "TwelveTicks", "m") }),
+		twelve = r({ L("ring", "TwelveTicks", "h") }, { L("pop", "RayFan", "m", 120) }),
+		twelve_cut = r({ L("burst", "Ember", "h") }, { L("pop", "CK_Burst12", "m") }),
+		eight = r({ L("ring", "CK_Burst8", "m") }, { L("fan", "S01_FlameStreak", "h", 90) }),
+		clear = r({ L("pop", "C05_LensFlare", "h") }, { L("burst", "Star4", "h") }),
+		dawn = r({ L("column", "S01_FlameTongue", "m") }, { L("pop", "HalfSun", "h", 200) }),
+		dawn_corona = r({ L("fan", "RayFan", "h") }, { L("ring", "M02_CoronaRing2", "m") }),
+		dawn_burn = r({ L("rain", "Ember", "h") }, { L("pop", "C07_EmberBloom2", "m") }),
+	},
+	M03 = {
+		fire = r({ L("fan", "ThinStreak", "h") }, { L("pop", "ClawMark", "m") }),
+		flight = r({ L("fan", "SpeedChevron", "m") }, { L("burst", "BloodBead", "h") }),
+		hit = r({ L("burst", "BloodBead", "m") }, { L("pop", "M03_ImpactBurst2", "h") }),
+		rush = r({ L("fan", "StreakRev", "m") }, { L("pop", "SpeedChevron", "h") }),
+		peak = r({ L("column", "S01_PaintTall", "m") }, { L("ring", "FangRing", "h") }),
+		lane = r({ L("fan", "L01_SpeedBundle2", "h") }, { L("echo", "ClawMark", "m", 80) }),
+		feed = r({ L("column", "BloodBead", "h") }, { L("pop", "S01_FlamePuff", "m") }),
+		leash = r({ L("ring", "Spiral", "m") }, { L("fan", "S01_PaintWhip", "h") }),
+		rake = r({ L("fan", "C02_Scratches2", "m") }, { L("pop", "ClawMark", "h") }),
+		cross = r({ L("pop", "L07_SlashX2", "h") }, { L("burst", "Ember", "m") }),
+		overdrive = r({ L("ring", "DreadSpikeRing", "m") }, { L("column", "Ember", "h") }),
+		overdrive_blur = r({ L("fan", "ClawMark", "m") }, { L("pop", "C04_FangFlash", "h", 90) }),
+		overdrive_scatter = r({ L("burst", "C02_Scratches2", "h") }, { L("ring", "Shockwave", "m") }),
+	},
+	M04 = {
+		fire = r({ L("pop", "InfinityLoop", "m") }, { L("burst", "M04_SuitDiamond", "h") }),
+		flight = r({ L("fan", "ThinStreak", "#695AFF") }, { L("fan", "StreakRev", "#F32677") }),
+		hit = r({ L("pop", "E02_MirrorDiamond2", "h") }, { L("ring", "GravitySpoke", "m") }),
+		gather = r({ L("ring", "Spiral", "#695AFF") }, { L("pop", "L10_Orb3", "#695AFF") }),
+		red = r({ L("ring", "Shockwave", "#F32677") }, { L("burst", "CrystalShard", "#F32677") }),
+		purple_cross = r({ L("burst", "M04_SuitDiamond", "m") }, { L("pop", "M04_DiamondBurst2", "h", 240) }),
+		purple_burst = r({ L("pop", "M05_Portal2", "m") }, { L("ring", "OrbitDiamonds", "h") }),
+		rift = r({ L("tint", "CK_CrackLine", "#16032B") }, { L("tint", "CK_CrackLine", "#0A0414") }),
+		collapse_fuse = r({ L("ring", "InfinityLoop", "m") }, { L("pop", "L10_Orb3", "h", 300) }),
+		collapse_beam = r({ L("fan", "StreakRev", "m") }, { L("fan", "CrystalShard", "h") }),
+		collapse_crush = r({ L("ring", "GravitySpoke", "h") }, { L("pop", "M04_DiamondBurst2", "m", 380) }),
 	},
 	L05 = {
 		fire = r({ L("fan", "Spike", "h") }, { L("burst", "GearPair", "m") }),

@@ -135,6 +135,8 @@ Beats: attack `R03.windup` (ant rears), `R03.strike` (dash 1 stud + two mandible
 
 ### 5.2 E02 Effigy (Epic, base 3700, rate 0.75)
 
+**Incomplete / Needs Work** — Prostrate describes two front enemies. In a Studio replay with six enemies, both server hits selected the same surviving front enemy. The client shows one impact per distinct recipient. The design text and server targeting still need reconciliation.
+
 - Read: cracked grey stone die with gold fissures and praying stone hands. The theme is a gate that makes enemies stop: control plus a small tribute. The one W1 die that pays MP for control kills.
 - Role: lane holder; makes every other die's shots land harder on the front enemy (Weak) and on a freeze.
 - Synergies: Rimelord (Weak does not stack, strongest wins, so use one at a time; the two together cover each other's gaps), Verdict marks, Gate Hound, Deadeye (marks the strongest, the front is held), Bounty.

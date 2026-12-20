@@ -153,6 +153,7 @@ function ProfileSchema.Default()
 		FastSpeed = false, -- the saved 2x vote: this player votes for 2x speed in every match
 		AllUnlocked = false, -- legacy profile field, retained for compatibility; it does not grant feature access
 		LastRewardRunId = 0,
+		StageWaveReward = { RunId = 0, Waves = 0, Gold = 0, Gems = 0, Xp = 0 },
 		DoubleRun = { RunId = 0, Bundle = {} }, -- the last Solo/Co-op run's reward, kept for the paid Double Rewards
 		profileRevision = 0,
 		Dice = starterDice(),
@@ -978,6 +979,13 @@ function ProfileSchema.Migrate(stored: any)
 		FastSpeed = data.FastSpeed == true,
 		AllUnlocked = data.AllUnlocked == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
+		StageWaveReward = {
+			RunId = if type(data.StageWaveReward) == "table" and Validate.IsInt(data.StageWaveReward.RunId, 0, 2 ^ 31 - 1) then data.StageWaveReward.RunId else 0,
+			Waves = if type(data.StageWaveReward) == "table" then count(data.StageWaveReward.Waves) else 0,
+			Gold = if type(data.StageWaveReward) == "table" then count(data.StageWaveReward.Gold) else 0,
+			Gems = if type(data.StageWaveReward) == "table" then count(data.StageWaveReward.Gems) else 0,
+			Xp = if type(data.StageWaveReward) == "table" then count(data.StageWaveReward.Xp) else 0,
+		},
 		DoubleRun = cleanDoubleRun(data.DoubleRun),
 		profileRevision = Validate.IsInt(data.profileRevision, 0, 2 ^ 52) and data.profileRevision or 0,
 		adminEditId = if type(data.adminEditId) == "string" and #data.adminEditId == 36 then data.adminEditId else nil,

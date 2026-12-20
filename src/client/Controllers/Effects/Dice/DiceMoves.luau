@@ -12,14 +12,24 @@
 --         "second" the second enemy of the marker (the first when it has one)
 --         "ground" the target's ground point
 --         "each"  every enemy of rec.Ids (at most EACH_MAX, 30 ms apart, one throttle key each)
+--         "victims" only the damaged enemies from rec.Ids (same cap and spacing)
+--         "visual" only the status recipients explicitly listed in rec.VisualIds
+--         "cells" actual friendly cells from rec.Cl, or rec.Sw.A/B with cells = "Sw"
+--   max   optional full-quality recipient cap (bounded by EACH_HARD_MAX)
 --         "lane"  the die toward the target, aimed down the lane (a die-frame cf looking at the target)
 --         "centre" the lane centre on the ground
+--         "zone"   the server zone position on the lane, if supplied
+--         "finishes" server positions of executed enemies, including those already gone
+--         "origin" the recorded source enemy's lane position, including after it dies
 --   ms    delay after the marker (a 7a / 7b pair: the second beat starts when the first ends)
 --   loop  seconds a LOOP beat is held (cancelled with the die / enemy / Clear; DiceWiring replaces a running one)
 --   boss  alternative idx when the target is a Boss
 --   glow  seconds the ornament is held lit (OrnamentPlayer.SetGlow)
 --   feel  restrained camera accent of an ultimate (env.feel(name); Shake / HitStop only, gated off on Reduced Motion by Feel)
---   from  "tgt": the beat also gets ctx.from = the target part and ctx.to = the first rec.Ids enemy (flights between enemies)
+--   from  "die": the beat connects the die model to the victim
+--         "trigger": the live trigger enemy only (never substitute a victim for a removed corpse)
+--         "tgt": the beat also gets ctx.from = the target part and ctx.to = the first rec.Ids enemy (flights between enemies)
+--         "origin": source position carried by the marker; "prior": preceding selected enemy; "chain": preceding enemy or the die
 
 export type Step = {
 	idx: number,
@@ -30,12 +40,17 @@ export type Step = {
 	glow: number?,
 	from: string?,
 	feel: string?,
+	max: number?,
+	cells: string?,
 }
 
 local DiceMoves = {}
 
 DiceMoves.EACH_MAX = 6
+DiceMoves.EACH_HARD_MAX = 8
 DiceMoves.EACH_GAP_MS = 30
+-- Second Vow refreshes on every hit. Show the self cue once per three-second buff window.
+DiceMoves.REPEAT_GAP = table.freeze({ ["S04.second"] = 3 }) :: { [string]: number }
 -- profile att_offset frames: the die top for these two, the die centre for every other overhaul die
 DiceMoves.TOP_FRAME = table.freeze({ C04 = true, C05 = true })
 
@@ -57,22 +72,87 @@ DiceMoves.MAP = {
 	C02 = {
 		echo = { s(1, "tgt") },
 		rush = { s(2, "die"), s(3, "die", { loop = 1.5 }) },
-		flurry = { s(4, "tgt"), s(5, "die"), s(6, "tgt", { ms = 400 }) },
+		flurry = { s(4, "victims"), s(5, "die"), s(6, "victims", { ms = 400 }) },
 	},
 	C03 = {
-		quake = { s(1, "die"), s(2, "each", { ms = 500 }) },
+		quake = { s(1, "die"), s(2, "victims", { ms = 500 }) },
 		crack = { s(3, "tgt") },
-		slam = { s(4, "die"), s(5, "lane", { ms = 500 }), s(6, "each", { ms = 500 }) },
+		slam = { s(4, "die"), s(5, "lane", { ms = 500 }), s(6, "victims", { ms = 500 }) },
 	},
 	C04 = {
 		rend = { s(1, "each") },
 		pair = { s(2, "die", { glow = 1 }) },
-		orbit = { s(3, "lane"), s(4, "each", { loop = 4 }) },
+		orbit = { s(3, "die"), s(4, "victims", { from = "die" }) },
 	},
 	C05 = {
 		mark = { s(1, "tgt") },
 		last = { s(2, "ground"), s(3, "tgt", { ms = 500 }), s(4, "ground", { ms = 750 }) },
-		pierce = { s(5, "lane") },
+		pierce = { s(5, "lane"), s(6, "victims", { ms = 90 }) },
+	},
+	C06 = {
+		ribbon = { s(2, "each", { from = "chain" }) },
+		undertow = { s(3, "each") },
+		squall = { s(4, "tgt") },
+		whirlpool = { s(5, "zone", { loop = 5 }) },
+	},
+	C07 = {
+		jump = { s(3, "victims", { from = "origin" }) },
+		static = { s(4, "tgt") },
+		flash = { s(5, "victims") },
+		thunder = { s(6, "tgt") },
+		storm = { s(7, "victims", { from = "prior" }) },
+	},
+	C08 = {
+		scissor = { s(1, "victims") },
+		ambush = { s(2, "tgt") },
+		gore = { s(3, "tgt") },
+		charge = { s(4, "victims") },
+	},
+	C09 = {
+		mark = { s(1, "tgt") }, peck = { s(2, "victims") }, caw = { s(3, "die") },
+		warn = { s(4, "die") }, flock = { s(5, "die"), s(6, "victims") },
+	},
+	C10 = {
+		sweep = { s(1, "victims") }, bounce = { s(2, "victims") }, carry = { s(3, "victims") },
+		heartstring = { s(4, "die"), s(5, "victims") },
+	},
+	C11 = {
+		surge = { s(1, "die") }, dash = { s(2, "victims") }, relay = { s(3, "die") },
+		scramble = { s(4, "die") }, lap = { s(5, "die"), s(6, "victims") },
+	},
+	C12 = {
+		shove = { s(1, "tgt") }, slam = { s(2, "victims") }, rescue = { s(3, "tgt") },
+		snatch = { s(4, "tgt") }, crush = { s(5, "tgt"), s(6, "zone") },
+	},
+	C13 = {
+		tag = { s(1, "tgt") }, scribe = { s(2, "die") }, scatter = { s(3, "victims") },
+		seal = { s(4, "tgt") }, rain = { s(5, "die"), s(6, "victims") },
+	},
+	C14 = {
+		lucky = { s(1, "die") }, punt = { s(2, "tgt") }, bounty = { s(3, "die") },
+		giant = { s(4, "die") }, jackpot = { s(5, "die") },
+	},
+	C15 = {
+		reroll = { s(1, "tgt") }, hot = { s(2, "die") }, gift = { s(3, "die") },
+		sevens = { s(4, "victims") },
+	},
+	C16 = {
+		echo = { s(1, "tgt") }, ghost = { s(2, "victims") }, drum = { s(3, "victims") },
+		afterglow = { s(4, "die") }, chorus = { s(5, "victims") },
+	},
+	C17 = {
+		ring = { s(1, "victims") }, shout = { s(2, "die"), s(3, "tgt") },
+		reverb = { s(4, "victims") }, heel = { s(5, "tgt") }, bellow = { s(6, "die"), s(7, "victims") },
+	},
+	C18 = {
+		throw = { s(1, "victims") }, momentum = { s(2, "die") }, spin = { s(3, "tgt"), s(4, "victims") },
+	},
+	C19 = {
+		patch = { s(1, "die") }, reverse = { s(2, "die") }, mend = { s(3, "die") }, reversal = { s(4, "die") },
+	},
+	C20 = {
+		curse = { s(1, "tgt") }, hammer = { s(2, "tgt") }, spread = { s(3, "victims") },
+		rain = { s(4, "die"), s(5, "victims") },
 	},
 	R01 = {
 		rankup = { s(1, "die"), s(2, "tgt", { ms = 250 }) },
@@ -82,24 +162,99 @@ DiceMoves.MAP = {
 	},
 	R02 = {
 		stipend = { s(1, "die") },
-		bounty = { s(2, "tgt", { boss = 3 }) },
+		bounty = { s(2, "die", { boss = 3 }) },
 		freebie = { s(4, "die") },
 		spoils = { s(5, "die") },
 		jackpot = { s(6, "die"), s(7, "die", { ms = 900 }) },
 	},
 	R03 = {
-		brood = { s(1, "tgt", { from = "tgt" }), s(2, "second", { ms = 250 }) },
-		gnaw = { s(3, "lane") },
+		brood = { s(1, "victims", { from = "trigger" }), s(2, "victims", { ms = 250 }) },
+		gnaw = { s(3, "victims", { from = "tgt" }) },
 		frenzy = { s(4, "die", { loop = 4 }) },
-		colony = { s(5, "lane") },
+		colony = { s(5, "die"), s(6, "victims", { ms = 160, from = "die", max = 8 }) },
 	},
 	R04 = {
-		triplebite = { s(1, "each") },
+		triplebite = { s(1, "victims", { from = "die" }) },
 		lockjaw = { s(2, "tgt") },
 		glare = { s(3, "die"), s(4, "tgt", { loop = 8 }) },
 		packhowl = { s(5, "die") },
-		fangstorm = { s(6, "each") },
-		hellbite = { s(7, "lane"), s(8, "each", { ms = 500 }) },
+		fangstorm = { s(6, "victims", { from = "die" }) },
+		hellbite = { s(7, "lane"), s(8, "victims", { ms = 500, from = "die" }) },
+	},
+	R05 = {
+		brittle = { s(3, "tgt") },
+		rime = { s(4, "tgt") },
+		patch = { s(5, "zone", { loop = 5 }) },
+		fog = { s(6, "die"), s(7, "visual", { loop = 3.125 }) },
+	},
+	R06 = {
+		bloom = { s(15, "origin"), s(16, "victims") },
+		venom = { s(17, "tgt") },
+		numb = { s(18, "tgt") },
+		nightbloom = { s(19, "die"), s(20, "visual", { loop = 10 }) },
+	},
+	R07 = {
+		bomb = { s(1, "tgt") },
+		finale = { s(2, "die"), s(3, "victims") },
+		cadence = { s(4, "die") },
+		encore = { s(5, "tgt") },
+		tempo = { s(6, "cells") },
+		score = { s(7, "die"), s(8, "victims") },
+	},
+	R08 = {
+		bite = { s(1, "victims") },
+		spark = { s(2, "die"), s(3, "victims", { loop = 3.75 }) },
+		bloodfire = { s(4, "origin"), s(5, "victims", { loop = 3.75 }) },
+		nap = { s(6, "die", { loop = 6 }) },
+		rage = { s(7, "die", { loop = 12.5 }), s(8, "visual", { loop = 12.5 }) },
+	},
+	R09 = {
+		whip = { s(1, "victims", { from = "tgt" }) },
+		flip = { s(2, "victims") },
+		bind = { s(3, "tgt") },
+		knot = { s(4, "tgt"), s(5, "victims", { from = "tgt" }) },
+		ballet = { s(6, "die"), s(7, "victims") },
+	},
+	R10 = {
+		gaze = { s(1, "tgt") },
+		scald = { s(2, "tgt") },
+		steam = { s(3, "tgt"), s(4, "victims") },
+		grudge = { s(5, "victims") },
+		omen = { s(6, "die"), s(7, "victims") },
+	},
+	R11 = {
+		heavy = { s(1, "tgt"), s(2, "victims") },
+		well = { s(3, "zone", { loop = 4 }) },
+		weight = { s(4, "tgt") },
+		crescendo = { s(5, "tgt") },
+		finale = { s(6, "die"), s(7, "victims") },
+	},
+	R12 = {
+		throw = { s(1, "victims") },
+		skewer = { s(2, "victims") },
+		["return"] = { s(3, "victims") },
+		shelter = { s(4, "die") },
+		ghosts = { s(5, "die"), s(6, "victims"), s(7, "zone", { loop = 5 }) },
+	},
+	R13 = {
+		beam = { s(1, "tgt", { from = "die" }), s(2, "victims", { from = "tgt" }) },
+		charge = { s(3, "victims", { from = "die" }) },
+		pool = { s(4, "zone", { loop = 3 }) },
+		comet = { s(5, "die"), s(6, "victims", { from = "die", ms = 150 }) },
+	},
+	R14 = {
+		drop = { s(1, "zone", { loop = 3 }) },
+		hush = { s(2, "tgt") }, dim = { s(3, "die") }, fold = { s(4, "victims") },
+		wide = { s(5, "zone", { loop = 4 }) },
+		nightfall = { s(6, "die"), s(7, "zone", { loop = 8 }) },
+	},
+	R15 = {
+		clap = { s(1, "victims") }, swap = { s(2, "cells", { cells = "Sw" }) }, again = { s(3, "cells", { cells = "Sw" }) },
+		slide = { s(4, "cells") }, slam = { s(5, "victims") }, encore = { s(6, "cells", { cells = "Sw" }) },
+	},
+	R16 = {
+		vow = { s(1, "die"), s(2, "victims"), s(2, "victims", { ms = 250 }) }, tithe = { s(3, "die") },
+		forfeit = { s(4, "die"), s(5, "victims") },
 	},
 	E01 = {
 		echo = { s(1, "tgt") },
@@ -110,45 +265,108 @@ DiceMoves.MAP = {
 	E02 = {
 		kneel = { s(1, "tgt") },
 		threshold = { s(2, "tgt") },
-		tribute = { s(3, "tgt"), s(4, "die", { ms = 400 }) },
+		tribute = { s(3, "origin"), s(4, "die", { ms = 400 }) },
 		prostrate = { s(5, "each") },
-		reckoning = { s(6, "die"), s(7, "each", { ms = 300 }) },
+		reckoning = { s(6, "die"), s(7, "victims", { ms = 300 }) },
 	},
 	E03 = {
-		spikes = { s(1, "tgt") },
+		spikes = { s(1, "zone") },
 		rime = { s(2, "tgt") },
 		coldsnap = { s(3, "tgt") },
 		holdline = { s(4, "tgt") },
-		ricochet = { s(5, "lane"), s(6, "each", { ms = 150 }) },
+		ricochet = { s(5, "lane"), s(6, "victims", { ms = 150 }) },
 		deepwinter = { s(7, "lane"), s(8, "centre"), s(9, "each", { ms = 200 }) },
 	},
+	E04 = {
+		pool = { s(4, "zone") },
+		spiral = { s(5, "victims", { from = "prior" }) },
+		beast = { s(7, "lane"), s(6, "zone", { ms = 140 }) },
+		sky = { s(8, "die"), s(9, "victims", { ms = 180 }) },
+	},
+	E05 = {
+		toll = { s(1, "tgt") },
+		drag = { s(2, "victims", { from = "die" }) },
+		quake = { s(3, "zone") },
+		vigil = { s(4, "tgt") },
+		absolution = { s(5, "tgt"), s(6, "zone", { ms = 230 }) },
+	},
+	E06 = {
+		scent = { s(1, "tgt") },
+		gash = { s(2, "victims") },
+		ripple = { s(3, "tgt") },
+		ruin = { s(4, "victims"), s(5, "die", { ms = 180 }) },
+	},
+	E07 = {
+		rescue = { s(5, "tgt") },
+		grip = { s(6, "tgt") },
+		well = { s(7, "zone"), s(8, "victims") },
+		throw = { s(9, "victims", { from = "die" }) },
+	},
+	E08 = {
+		recital = { s(1, "die"), s(2, "victims", { from = "die", ms = 120 }) },
+		note = { s(3, "die") },
+		verse = { s(4, "die") },
+		haunt = { s(5, "centre") },
+		duet = { s(6, "die") },
+		encore = { s(7, "die") },
+		finale = { s(8, "die"), s(9, "victims", { ms = 130, from = "prior" }) },
+	},
+	E09 = {
+		bubble = { s(1, "tgt") },
+		burst = { s(2, "tgt"), s(3, "victims", { ms = 90 }) },
+		rush = { s(4, "die") },
+		dent = { s(5, "tgt") },
+		quake = { s(6, "tgt"), s(7, "zone", { ms = 170 }) },
+	},
+	E10 = {
+		bite = { s(1, "die") },
+		toad = { s(2, "victims", { from = "die" }) },
+		pounce = { s(3, "victims") },
+		nue = { s(4, "victims") },
+		flood = { s(5, "zone"), s(6, "die") },
+	},
+	E11 = {
+		touch = { s(3, "tgt") },
+		stitch = { s(4, "die") },
+		unmake = { s(5, "finishes") },
+		remold = { s(6, "victims", { from = "die" }), s(7, "die") },
+	},
+	E12 = {
+		deep = { s(1, "tgt") },
+		flash = { s(2, "tgt") },
+		rush = { s(3, "die") },
+		quake = { s(4, "tgt") },
+		calm = { s(5, "victims"), s(6, "die") },
+	},
 	L01 = {
-		dive = { s(1, "tgt") },
+		dive = { s(1, "victims") },
 		gorge = { s(2, "die") },
 		gorgebrute = { s(3, "die") },
 		molt = { s(4, "die") },
-		brood = { s(5, "die") },
-		brood2 = { s(5, "die") },
-		wingslash = { s(7, "tgt") },
+		brood = { s(5, "die"), s(6, "cells", { ms = 300 }) },
+		brood2 = { s(5, "die"), s(6, "cells", { ms = 450 }) },
+		wingslash = { s(7, "victims") },
+		feast = { s(12, "tgt") },
 		apex = { s(8, "tgt", { feel = "L01apex" }), s(9, "die"), s(10, "die", { loop = 8, glow = 8 }), s(11, "tgt", { ms = 450 }) },
 	},
 	L02 = {
 		crush = { s(1, "tgt") },
 		chant = { s(2, "die") },
-		pyre = { s(3, "tgt"), s(4, "tgt", { loop = 5 }) },
+		blast = { s(9, "victims") },
+		pyre = { s(3, "zone"), s(4, "zone", { loop = 5 }) },
 		collapse = { s(5, "tgtc", { feel = "L02collapse" }), s(6, "tgtc", { ms = 400 }), s(8, "tgtc", { ms = 700 }), s(7, "die") },
 	},
 	M01 = {
 		breath = { s(1, "each") },
-		contagion = { s(2, "tgtonly"), s(3, "each", { ms = 200, from = "tgt" }) },
-		terror = { s(4, "each"), s(5, "each", { ms = 300, loop = 4 }) },
-		wyrm = { s(6, "each") },
-		sovereign = { s(6, "each") },
+		contagion = { s(2, "origin"), s(3, "victims", { ms = 200, from = "origin" }) },
+		terror = { s(4, "visual"), s(5, "visual", { ms = 300, loop = 4 }) },
+		wyrm = { s(6, "visual") },
+		sovereign = { s(6, "visual") },
 		roar = { s(7, "die", { feel = "M01roar" }), s(8, "die"), s(9, "each", { boss = 10 }), s(11, "die", { ms = 200 }) },
 	},
 	S03 = {
 		drain = { s(1, "die") },
-		rise = { s(2, "tgt") },
+		rise = { s(2, "origin") },
 		reckon = { s(3, "die") },
 		cower = { s(4, "tgt") },
 		seize = { s(5, "tgt") },
@@ -159,7 +377,7 @@ DiceMoves.MAP = {
 			s(12, "centre", { ms = 800, feel = "S03muster" }),
 			s(9, "die", { ms = 1000, loop = 10, glow = 10 }),
 		},
-		march = { s(10, "tgt") },
+		march = { s(10, "victims") },
 	},
 	S04 = {
 		slash = { s(1, "tgt") },
@@ -168,6 +386,7 @@ DiceMoves.MAP = {
 		oathedge = { s(4, "die", { glow = 0.5 }) },
 		challenge = { s(5, "tgt"), s(6, "tgt", { loop = 8 }) },
 		retort = { s(7, "die") },
+		second = { s(13, "die") },
 		bladestorm = { s(8, "die") },
 		crimsonvow = {
 			s(11, "die", { glow = 1 }),
@@ -180,23 +399,23 @@ DiceMoves.MAP = {
 		stomp = { s(1, "tgt") },
 		tremor = { s(2, "die") },
 		roar = { s(3, "die") },
-		aftershock = { s(4, "tgt") },
+		aftershock = { s(4, "origin") },
 		muster = { s(5, "die") },
-		missiles = { s(6, "tgt") },
+		missiles = { s(6, "victims", { max = 3 }) },
 		rampage = { s(7, "die", { feel = "L05rampage" }), s(8, "tgtc", { ms = 500 }), s(9, "tgtc", { ms = 500 }) },
 	},
 	L06 = {
 		echo = { s(1, "tgt") },
 		slip = { s(2, "die") },
-		strike = { s(3, "tgt") },
+		strike = { s(3, "victims", { max = 1 }) },
 		pact = { s(4, "die") },
-		twin = { s(5, "tgt") },
+		twin = { s(5, "victims", { max = 1 }) },
 		outofbody = { s(6, "die", { feel = "L06outofbody" }), s(7, "die", { ms = 350 }) },
 	},
 	L07 = {
 		seal = { s(1, "tgt") },
 		lattice = { s(2, "tgt") },
-		panic = { s(3, "each") },
+		panic = { s(3, "visual") },
 		realm = { s(4, "centre", { feel = "L07realm" }), s(5, "centre", { ms = 500 }) },
 	},
 	L08 = {
@@ -204,7 +423,7 @@ DiceMoves.MAP = {
 		learnB = { s(2, "die") },
 		learnK = { s(3, "die") },
 		turn = { s(4, "tgt") },
-		chip = { s(5, "tgt") },
+		chip = { s(5, "victims") },
 		prime = { s(6, "die") },
 		reckon = { s(7, "die") },
 		halo = { s(8, "die") },
@@ -214,9 +433,9 @@ DiceMoves.MAP = {
 		split = { s(1, "tgt") },
 		fan = { s(2, "die") },
 		reach = { s(3, "lane") },
-		moonmark = { s(4, "tgt") },
-		crimson = { s(5, "centre"), s(6, "each", { ms = 300 }) },
-		eclipse = { s(7, "die", { feel = "L03eclipse" }), s(8, "each", { ms = 500 }) },
+		moonmark = { s(4, "visual") },
+		crimson = { s(5, "centre"), s(6, "visual", { ms = 300 }) },
+		eclipse = { s(7, "die", { feel = "L03eclipse" }), s(8, "each", { ms = 500 }), s(9, "finishes", { ms = 720 }) },
 	},
 	L04 = {
 		train = { s(5, "lane"), s(6, "each", { ms = 450 }) },
@@ -227,10 +446,10 @@ DiceMoves.MAP = {
 	-- Mythic identity build (docs/DICE_IDENTITY_VFX_BUILD_MYTHIC.md): M02 Solstice, M03 Hellrush, M04 Twin Void.
 	M02 = {
 		slash = { s(1, "each") },
-		step = { s(2, "lane") },
+		step = { s(2, "lane"), s(1, "victims", { ms = 110, max = 4 }) },
 		kindle = { s(3, "die") },
 		twelve = { s(4, "die"), s(5, "each", { ms = 300 }) },
-		eight = { s(6, "die") },
+		eight = { s(6, "die"), s(1, "victims", { ms = 130 }) },
 		clear = { s(7, "tgt") },
 		dawn = { s(8, "die", { feel = "M02dawn" }), s(9, "lane", { ms = 700 }), s(10, "each", { ms = 1500 }) },
 	},
@@ -240,23 +459,23 @@ DiceMoves.MAP = {
 		lane = { s(3, "lane") },
 		feed = { s(4, "die") },
 		leash = { s(5, "die") },
-		rake = { s(6, "each") },
+		rake = { s(6, "victims") },
 		cross = { s(7, "tgt") },
-		overdrive = { s(8, "die"), s(9, "each", { ms = 400, feel = "M03overdrive" }), s(10, "die", { ms = 1400 }) },
+		overdrive = { s(8, "die"), s(9, "victims", { ms = 400, max = 7, feel = "M03overdrive" }), s(10, "die", { ms = 1400 }) },
 	},
 	M04 = {
 		gather = { s(1, "tgt") },
 		red = { s(2, "tgt") },
 		purple = { s(3, "lane"), s(4, "tgt", { ms = 500 }) },
-		rift = { s(5, "tgt", { loop = 4 }) },
-		collapse = { s(6, "die"), s(7, "lane", { ms = 700, feel = "M04collapse" }), s(8, "centre", { ms = 1500 }) },
+		rift = { s(5, "zone", { loop = 4 }) },
+		collapse = { s(6, "die"), s(7, "lane", { ms = 700, feel = "M04collapse" }), s(8, "centre", { ms = 1500 }), s(5, "zone", { loop = 6 }) },
 	},
 	S01 = {
 		tug = { s(1, "tgt") },
 		lift = { s(2, "tgt") },
-		beam = { s(3, "ground"), s(4, "ground", { ms = 600, loop = 4 }) },
+		beam = { s(3, "zone"), s(4, "zone", { ms = 600, loop = 4 }) },
 		warden = { s(5, "tgt") },
-		tithe = { s(6, "tgt") },
+		tithe = { s(6, "origin") },
 		escort = { s(7, "die") },
 		armada = { s(8, "each") },
 		descent = { s(9, "lane") },
@@ -291,17 +510,11 @@ DiceMoves.MAP = {
 
 -- Profile ability beats no marker can place: id -> { [idx] = reason }.
 DiceMoves.SKIPPED = table.freeze({
-	L03 = table.freeze({
-		[9] = "eclipse_exec is the Evo 1 execute flash: the marker carries no evo flag",
-	}),
 	L04 = table.freeze({
 		[1] = "line_open: board-derived by DiceWiring.l03Rows (row becomes full), not a marker",
 		[2] = "line_cell: board-derived by DiceWiring.l03Rows",
 		[3] = "line_held: board-derived by DiceWiring.l03Rows (loop while the row is full)",
 		[4] = "line_break: board-derived by DiceWiring.l03Rows",
-	}),
-	L01 = table.freeze({
-		[6] = "brood_drop plays at each empty cell that gets a free die: the marker carries enemy ids only",
 	}),
 })
 

@@ -5,7 +5,7 @@ real in the game today and what is a placeholder, so the owner can grant every d
 
 ## Owner change 2026-12-16: S04 Sanguine is a boss-only secret drop of the Crimson Knight
 
-Wired: `Balance.BossDice = { CourtJester = "S04" }` (World 1's W1B3 Crimson Knight look; boss kit `CrimsonKnight` in `BossKits`), `BossDieDrop` unchanged (0.1% from wave 51, +0.01%/wave, cap 1%). Not in any roll pool, shop random pool or banner; admin grant still works; Catalog + Play tab show "Crimson Knight: 0.1% ...". Specs: `bossflag.spec`, `play.spec`. Missing: a drop cutscene for S04 (falls back to the loot log only).
+Wired: `Balance.BossDice = { CourtJester = "S04" }` (World 1's W1B3 Crimson Knight look; boss kit `CrimsonKnight` in `BossKits`), `BossDieDrop` (0.01% at wave 1, +0.01%/wave, cap 1%). Not in any roll pool, shop random pool or banner; admin grant still works; Catalog + Play tab show "Crimson Knight: 0.01% ...". Specs: `bossflag.spec`, `play.spec`. Missing: a drop cutscene for S04 (falls back to the loot log only).
 
 ## Owner changes 2026-12-15 b (World 1): Sanguine is Secret S04, new Mythic M01 Dreadwing
 

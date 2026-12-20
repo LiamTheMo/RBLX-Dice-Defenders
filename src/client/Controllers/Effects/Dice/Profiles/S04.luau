@@ -1,24 +1,6 @@
 --!strict
--- S04 Sanguine (Secret, World 1, boss-only drop), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/S04_Sanguine/BRIEF.md).
--- Look only: the server owns every number. Crimson die with glowing blush pips and four bright-crimson side gems (gem flash accents allowed),
--- two hanging swords with winged guards on the front face flanks and a plumed knight helm floating at the rear (OrnamentData S04, hover
--- die-local (1.0, 3.3, 1.69), model axes note: Roblox = (-x, z, y) of the Blender point); the helm yaw sway is the clip, the visor glow pulse
--- is the cast glow. The helm is armour, not a figure. Secret caps: <= 3 roles per beat, <= 6 layers, live <= 30 (Low 15), idle live <= 36 (O-031).
--- The oath blades (one per oath held, max 8) are VFX meshes the integrator hangs behind the helm; they are NOT in this profile (only the
--- one-shot blade sprites FxTex_OathBlade of the flights are).
--- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): Slash Example (crescent sweep: slash, flight), Slashes (S-curve ribbon: flyingblade,
--- retort), Parry burst and ring (challenge, crimsonvow_strike), Astral Copy disc and RNG-Aura-01 chain ring (bladeoath, crimsonvow),
--- MageOrc_Circle (rune ring: challenge).
--- REAL moveset (src/shared/Movesets/Secret.luau, docs/DICE_MOVESETS_W1_EXTRA.md section 5): slash (pierce 2), bladeoath (kill: +1 oath),
--- flyingblade (6th hit chain 3), oathedge (each hit, oath bonus), challenge (boss spawn: weak, slow), retort (life lost: all take damage),
--- vigil (passive) and second (evo 2 self haste): no beats; capstone bladestorm (every 9 s, 6 blades) and crimsonvow (Tap, the oath is spent).
--- GRAND REWORK 2026-12-17: every move has its own silhouette sprite (BloodBead, SpinBlade, CK_Chevron, DuelBrackets, CounterX, BladeFan, BladeRose);
--- the Tap is three beats: [11] crimsonvow_sigil (die), [9] crimsonvow (converge, enemy), [10] crimsonvow_strike (impact, enemy; Feel accent).
--- Beat table (ability index = order below): [1] slash 300 ms (at the target, through the two behind it), [2] bladeoath 500 ms (on the die,
--- an orb flies into the helm), [3] flyingblade 600 ms (on the die, blade streak down the lane), [4] oathedge 200 ms (on the die, helm glow),
--- [5] challenge 800 ms (at the boss: ring closes, crossed swords sprite), [6] challenge_hold loop 2000 ms (HANG beat at the boss for the 8 s:
--- play it, cancel it with the status), [7] retort 500 ms (on the die, blade streak across the lane, red pulse), [8] bladestorm 700 ms
--- (on the die, six blades out), [9] crimsonvow 600 ms (7a, at the strongest enemy: blades converge), [10] crimsonvow_strike 500 ms (7b, at it).
+-- Sanguine. The marker-driven blade paths and oath meter live in OathBlades.
+-- This profile handles local accents, the duel mark and the four Crimson Vow phases.
 local B = require(script.Parent.Parent.W1CommonsBuild)
 local H = require(script.Parent.Parent.W1EpicsBuild)
 local em = B.em
@@ -26,11 +8,11 @@ local Lms = require(script.Parent.Parent.LmsSecretBuild)
 
 local S04 = {}
 
-local BODY, BRIGHT, PALE, DEEP, SLATE, STEEL = "#920823", "#D81D3F", "#F3D7DE", "#590216", "#2F2B3D", "#877D99"
+local BODY, BRIGHT, PALE, DEEP = "#920823", "#D81D3F", "#F3D7DE", "#590216"
 local HOT = { PALE, PALE, BRIGHT }
 local RAMP = { PALE, BRIGHT, BODY }
 local DARK = { BRIGHT, BODY, DEEP }
-local HELM = { 1.0, 2.2, 1.69 } -- die-top anchor (charm removed, O-030), die-local
+local HELM = { 0, 2.5, 0 } -- die-top anchor (charm removed, O-030), die-local
 local VISOR = { 1.0, 1.9, -2.0 } -- die front top edge (die-body anchor)
 local PLUME = { 1.0, 2.5, 1.9 } -- above the die top rear (die-body anchor)
 local GEM_F = { 0, 1.8, -2.0 } -- front side gem, on the top chamfer
@@ -44,7 +26,7 @@ local function hit(sfx: string, k: number, chips: number)
 		hot = HOT,
 		ramp = DARK,
 		third = function(s, kk)
-			return em("hit_cross" .. s, "CORE", "CounterX", "low", 0, 250, 3.2 * kk, HOT, "outCubic", "snap", {
+			return em("hit_cross" .. s, "CORE", "CounterX", "low", 0, 250, 4 * kk, HOT, "outCubic", "snap", {
 				count = 1,
 				lifetime = 0.25,
 				size_start = 1.2 * kk,
@@ -65,14 +47,14 @@ S04.moveBeats = {
 	oathedge = { 4 },
 	challenge = { 5, 6 },
 	retort = { 7 },
+	second = { 13 },
 	bladestorm = { 8 },
 	crimsonvow = { 9, 10, 11, 12 },
 }
 S04.beats = {
 	-- Identity idle (docs/DICE_IDENTITY_VFX.md S04, owner exception: the two-ring idle the owner liked is KEPT as the base): the blade-glyph circle
-	-- and the counter-turning oath seal on the ground, ADDED a fan of five swords behind the die (BladeFan), a 14-stud square of duel-field corner
-	-- brackets on the floor, drifting crimson petals and a crimson ground light pool. The old aura column, embers and glow pulse were dropped to
-	-- stay inside the 6-emitter cap. Live: glyph 1 + seal 1 + fan 1 + brackets 1 + pool 1 + petals 14 = 19 (Secret idle cap 36). Low keeps glyph + fan.
+	-- and the counter-turning oath seal on the ground, drifting crimson petals and a subdued ground light pool.
+	-- The separate oath-blade meshes supply the dimensional blade silhouettes; the idle does not add a flat sprite fan over them.
 	-- Flare every 8 s: the blades cross in an X flash (CounterX) with a crimson burst.
 	idle = {
 		dur_ms = 2000,
@@ -80,19 +62,17 @@ S04.beats = {
 		flare = {
 			every = 8,
 			beat = {
-				Lms.burst("xf_cross", "CORE", "CounterX", "full", 0, 500, 8, HOT, { size_start = 3, att_offset = { 0, 3.5, 2.2 }, alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } } }),
-				Lms.flash("xf_flash", "CK_Burst8", 0, 250, 7, HOT, { att_offset = { 0, 3.5, 2.2 } }),
+				Lms.burst("xf_cross", "CORE", "CounterX", "full", 0, 500, 3.2, RAMP, { size_start = 1.2, att_offset = { 0, 3.5, 2.2 }, alpha_keys = { { 0, 0.4 }, { 0.5, 0.5 }, { 1, 1 } } }),
+				Lms.flash("xf_flash", "CK_Burst8", 0, 250, 2.5, RAMP, { att_offset = { 0, 3.5, 2.2 } }),
 				Lms.burst("xf_beads", "SPARKS", "BloodBead", "full", 0, 450, 0.5, RAMP, { count = 5, lifetime = 0.45, speed_range = { 6, 10 }, spread = 180, att_offset = { 0, 3.5, 2.2 } }),
 			},
 		},
 		layers = {
-			Lms.steady("idle_glyph", "RING", "KA_RuneRing", "low", 7.5, RAMP, { ground = true, rot_speed = { 24, 24 }, vis = 0.35 }),
-			Lms.steady("idle_seal", "RING", "CK_OathSeal", "full", 5, HOT, { ground = true, rot_speed = { -48, -48 }, vis = 0.45, att_offset = { 0, -1.88, 0 } }),
-			Lms.steady("idle_fan", "CORE", "BladeFan", "low", 8, { PALE, BRIGHT, BODY }, { att_offset = { 0, 3.5, 2.2 }, vis = 0.2 }),
-			Lms.steady("idle_brackets", "CORE", "DuelBrackets", "full", 14, DARK, { ground = true, att_offset = { 0, -1.87, 0 }, vis = 0.4 }),
+			Lms.steady("idle_glyph", "RING", "KA_RuneRing", "low", 6.6, DARK, { ground = true, rot_speed = { 24, 24 }, vis = 0.7 }),
+			Lms.steady("idle_seal", "RING", "CK_OathSeal", "full", 5.6, RAMP, { ground = true, rot_speed = { -48, -48 }, vis = 0.75, att_offset = { 0, -1.88, 0 } }),
 			Lms.stream("idle_petals", "SPARKS", "BloodBead", "full", 0.9, { PALE, BRIGHT, BRIGHT }, {
-				rate = 8,
-				lifetime = 1.8,
+				rate = 9,
+				lifetime = 1.4,
 				speed = 0.9,
 				spread = 140,
 				rot_speed = { -120, 120 },
@@ -100,7 +80,7 @@ S04.beats = {
 				att_offset = { 0, 1.0, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 			}),
-			Lms.steady("idle_pool", "GLOW", "SoftGlow", "full", 18, { BRIGHT, BODY, DEEP }, { ground = true, pool = true, vis = 0.7 }),
+			Lms.steady("idle_pool", "GLOW", "SoftGlow", "full", 8, { BRIGHT, BODY, DEEP }, { ground = true, pool = true, vis = 0.88 }),
 		},
 	},
 	-- Windup 0.15 s: the visor slit flares white-pink, the plume snaps back (the clip) with three embers, a gem flares.
@@ -136,8 +116,10 @@ S04.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CK_Crescent", "low", 0, 400, 1.3, { PALE, BRIGHT, BODY }, "snap", "linearOut", {
+			em("fl_head", "CORE", "CK_Crescent", "low", 0, 400, 3.1, { PALE, BRIGHT, BODY }, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.65,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -148,7 +130,8 @@ S04.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "CometTail", "low", 0, 400, 2.6, DARK, "linearOut", "linearOut", {
+			B.flightRibbon("s04", { BRIGHT, BODY }, 1.08),
+			em("fl_tail", "TRAIL", "CometTail", "full", 0, 400, 2.65, DARK, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -186,7 +169,7 @@ S04.beats = {
 			name = "slash",
 			dur_ms = 300,
 			layers = {
-				em("sl_crescent", "TRAIL", "CK_SlashSheet", "low", 0, 250, 3, RAMP, "outCubic", "linearOut", {
+				em("sl_crescent", "TRAIL", "CK_SlashSheet", "low", 0, 250, 4.5, RAMP, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.3,
 					size_start = 1.2,
@@ -205,6 +188,15 @@ S04.beats = {
 					count = 1,
 					lifetime = 0.15,
 					size_start = 0.7,
+					neon = true,
+				}),
+				-- A delayed, darker second cut gives the bright leading crescent a blood-red wake.
+				em("sl_aftercut", "TRAIL", "CK_Crescent", "full", 60, 240, 3.4, DARK, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.24,
+					size_start = 1,
+					rot_speed = { -100, -100 },
+					alpha_keys = { { 0, 0.4 }, { 0.6, 0.55 }, { 1, 1 } },
 					neon = true,
 				}),
 			},
@@ -260,16 +252,7 @@ S04.beats = {
 			name = "flyingblade",
 			dur_ms = 600,
 			layers = {
-				em("fb_spin", "TRAIL", "SpinBlade", "low", 0, 500, 2.6, RAMP, "linearOut", "linearOut", {
-					rate = 10,
-					lifetime = 0.35,
-					speed = 32,
-					spread = 3,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					att_offset = HELM,
-					neon = true,
-				}),
+				em("fb_spin", "TRAIL", "SpinBlade", "low", 0, 250, 1, RAMP, "linearOut", "linearOut", { count = 1, lifetime = 0.25, rot_speed = { 600, 600 }, att_offset = HELM, neon = true }),
 				em(
 					"fb_wake",
 					"SMOKE-DUST",
@@ -282,7 +265,7 @@ S04.beats = {
 					"easeOut",
 					"linearOut",
 					{
-						rate = 14,
+						rate = 8,
 						lifetime = 0.4,
 						speed = 6,
 						spread = 14,
@@ -299,30 +282,25 @@ S04.beats = {
 					att_offset = HELM,
 					neon = true,
 				}),
+				-- Thin forward streak follows the flying blade; individual chain hits still use their own target beats.
+				em("fb_streak", "TRAIL", "CometTail", "full", 40, 450, 2.4, DARK, "linearOut", "linearOut", {
+					rate = 6,
+					lifetime = 0.3,
+					speed = 10,
+					spread = 3,
+					emit_dir = "Front",
+					orient = "VelocityParallel",
+					squash = -0.7,
+					att_offset = HELM,
+					neon = true,
+				}),
 			},
 		},
-		{ -- [4] oathedge (pip 5; CORE + FLASH + GLOW, 0.2 s): kit Charge-01, rising chevrons sharpen the oath blades, a pinpoint glint, helm glow
+		{ -- [4] Oath Edge brightens the held blades, with one glint above the die.
 			name = "oathedge",
 			dur_ms = 200,
 			layers = {
-				em("oe_chevrons", "CORE", "CK_Chevron", "low", 0, 200, 1.6, HOT, "outCubic", "linearOut", {
-					count = 2,
-					lifetime = 0.2,
-					size_start = 0.7,
-					speed = 5,
-					spread = 6,
-					emit_dir = "Top",
-					att_offset = HELM,
-					neon = true,
-				}),
-				em("oe_glint", "FLASH", "StarFine", "full", 0, 150, 1.4, HOT, "easeOut", "decay", {
-					count = 1,
-					lifetime = 0.15,
-					size_start = 0.5,
-					att_offset = HELM,
-					neon = true,
-				}),
-				em("oe_glow", "GLOW", "SoftGlow", "low", 0, 200, 2.2, HOT, "easeOut", "decay", {
+				em("oe_glow", "GLOW", "CK_Chevron", "low", 0, 200, 2.2, HOT, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.2,
 					size_start = 0.8,
@@ -338,7 +316,7 @@ S04.beats = {
 				em("ch_brackets", "CORE", "DuelBrackets", "low", 0, 600, 4.5, HOT, "easeOut", "linearOut", {
 					count = 1,
 					lifetime = 0.6,
-					size_start = 10,
+					size_start = 6,
 					orient = "VelocityPerpendicular",
 					emit_dir = "Top",
 					anchor = "ground",
@@ -348,7 +326,7 @@ S04.beats = {
 				em("ch_ring", "RING", "CK_DashRing", "full", 0, 600, 6, RAMP, "easeOut", "linearOut", {
 					count = 1,
 					lifetime = 0.6,
-					size_start = 9,
+					size_start = 6,
 					orient = "VelocityPerpendicular",
 					emit_dir = "Top",
 					rot_speed = { 90, 90 },
@@ -356,6 +334,13 @@ S04.beats = {
 					neon = true,
 				}),
 				B.decal("ch_lock", "CK_Lock", "low", 800, 6, 6, BRIGHT),
+				em("ch_crossed", "CORE", "CrossSwords", "full", 80, 600, 1, RAMP, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.6,
+					size_start = 0.45,
+					att_offset = { 0, 3, 0 },
+					neon = true,
+				}),
 			},
 		},
 		{ -- [6] challenge_hold (pip 5; DECAL + CORE, loop 2 s, HANG beat): the brackets breathe over the boss, ONE crossed-swords sprite above
@@ -405,11 +390,11 @@ S04.beats = {
 				}),
 			},
 		},
-		{ -- [8] bladestorm (pip 7 capstone; CORE + TRAIL + RING, 0.7 s): kit Tornado-01, a blade fan unfolds over the helm, six blades fly out radially, a thorn ring turns out
+		{ -- [8] Bladestorm launch seal. The swords travel to the marked enemies.
 			name = "bladestorm",
 			dur_ms = 700,
 			layers = {
-				em("bs_fan", "CORE", "BladeFan", "low", 0, 500, 4.2, HOT, "outCubic", "linearOut", {
+				em("bs_fan", "CORE", "BladeFan", "low", 0, 500, 4, HOT, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.5,
 					size_start = 1.4,
@@ -417,18 +402,7 @@ S04.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("bs_blades", "TRAIL", "OathBlade", "low", 0, 500, 1.6, RAMP, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.5,
-					speed_range = { 20, 30 },
-					spread = 180,
-					emit_dir = "Top",
-					orient = "VelocityParallel",
-					squash = -0.3,
-					att_offset = HELM,
-					neon = true,
-				}),
-				em("bs_ring", "RING", "KA_ThornRing", "full", 100, 500, 12, DARK, "outCubic", "linearOut", {
+				em("bs_ring", "RING", "KA_ThornRing", "full", 100, 500, 9, DARK, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.5,
 					size_start = 2,
@@ -440,11 +414,11 @@ S04.beats = {
 				}),
 			},
 		},
-		{ -- [9] crimsonvow 7b (pip 7 TAP, CONVERGE; TRAIL + RING + SPARKS + GLOW, 0.8 s): kit Astral Copy + RNG-Aura-01, a blade rose contracts round the strongest enemy, blades from all directions
+		{ -- [9] Crimson Vow closes the rose around the strongest target.
 			name = "crimsonvow",
 			dur_ms = 800,
 			layers = {
-				em("cv_rose", "RING", "BladeRose", "low", 0, 800, 5, HOT, "easeOut", "linearOut", {
+				em("cv_rose", "RING", "BladeRose", "low", 0, 800, 6.5, HOT, "easeOut", "linearOut", {
 					count = 1,
 					lifetime = 0.8,
 					size_start = 16,
@@ -453,17 +427,6 @@ S04.beats = {
 					anchor = "ground",
 					rot_speed = { -120, -120 },
 					alpha_keys = { { 0, 0.4 }, { 0.6, 0.2 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("cv_blades", "TRAIL", "OathBlade", "low", 0, 700, 2.2, RAMP, "linearOut", "linearOut", {
-					count = 16,
-					lifetime = 0.55,
-					speed_range = { 16, 24 },
-					shape = "Sphere",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					orient = "VelocityParallel",
-					squash = -0.3,
 					neon = true,
 				}),
 				em(
@@ -495,17 +458,24 @@ S04.beats = {
 				}),
 			},
 		},
-		{ -- [10] crimsonvow_strike (pip 7 TAP, IMPACT; FLASH + RING + SPARKS + SMOKE-DUST + GLOW, 0.6 s): kit Cero release + Big-Crack, a heavy double ring, twelve-point burst, blood beads and mist
+		{ -- [10] The bloom opens into a second ring and falling beads.
 			name = "crimsonvow_strike",
 			dur_ms = 600,
 			layers = {
-				em("cs_flash", "FLASH", "CK_Burst12", "low", 0, 220, 9, HOT, "easeOut", "decay", {
+				-- A vertical bloom above the horizontal oath seal keeps the strike legible at lane height.
+				Lms.burst("cs_bloom", "FLASH", "BladeRose", "full", 60, 480, 9, DARK, {
+					size_start = 2.5,
+					att_offset = { 0, 1.6, 0 },
+					rot_speed = { 65, 65 },
+					alpha_keys = { { 0, 0.15 }, { 0.5, 0.28 }, { 1, 1 } },
+				}),
+				em("cs_flash", "FLASH", "CK_Burst12", "low", 0, 220, 6, { BRIGHT, BODY, DEEP }, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.22,
 					size_start = 2.5,
 					neon = true,
 				}),
-				em("cs_ring", "RING", "Shockwave", "low", 0, 550, 18, RAMP, "outCubic", "linearOut", {
+				em("cs_ring", "RING", "Shockwave", "low", 0, 550, 9, DARK, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.55,
 					size_start = 2,
@@ -513,7 +483,7 @@ S04.beats = {
 					emit_dir = "Top",
 					neon = true,
 				}),
-				em("cs_crack", "RING", "KA_CrackNet", "full", 0, 600, 12, DARK, "outCubic", "linearOut", {
+				em("cs_crack", "RING", "KA_CrackNet", "full", 0, 600, 10, DARK, "outCubic", "linearOut", {
 					count = 1,
 					lifetime = 0.6,
 					size_start = 3,
@@ -521,6 +491,18 @@ S04.beats = {
 					emit_dir = "Top",
 					anchor = "ground",
 					alpha_keys = { { 0, 0.2 }, { 0.6, 0.2 }, { 1, 1 } },
+					neon = true,
+				}),
+				-- The lingering oath circle separates the converging blades from the impact flash.
+				em("cs_oath", "RING", "CK_OathSeal", "full", 100, 500, 9, RAMP, "outCubic", "linearOut", {
+					count = 1,
+					lifetime = 0.5,
+					size_start = 3,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					anchor = "ground",
+					rot_speed = { -90, -90 },
+					alpha_keys = { { 0, 0.4 }, { 0.5, 0.45 }, { 1, 1 } },
 					neon = true,
 				}),
 				em(
@@ -543,27 +525,7 @@ S04.beats = {
 						neon = true,
 					}
 				),
-				em(
-					"cs_mist",
-					"SMOKE-DUST",
-					"CurlSmoke1",
-					"full",
-					100,
-					500,
-					3.5,
-					{ BRIGHT, BODY, DEEP },
-					"easeOut",
-					"linearOut",
-					{
-						count = 5,
-						lifetime = 0.6,
-						speed = 3,
-						spread = 70,
-						size_start = 1,
-						emit_dir = "Top",
-						neon = false,
-					}
-				),
+
 			},
 		},
 		{ -- [11] crimsonvow_sigil (pip 7 TAP, SIGIL; RING + GLOW + SPARKS, 0.9 s): kit RNG-Aura-01, the oath sigil blooms under the die while the helm blazes
@@ -599,14 +561,26 @@ S04.beats = {
 				}),
 			},
 		},
-		{ -- [12] crimsonvow_after (pip 7 TAP, AFTERMATH; CORE + SPARKS + GLOW + SCREEN, 1.0 s): the oath blades re-form one by one over the helm, crimson petals fall, the floor light cools
+		{ -- [12] Cool the seal and release petals without inventing new oaths.
 			name = "crimsonvow_after",
 			dur_ms = 1000,
 			layers = {
-				Lms.burst("af_fan", "CORE", "BladeFan", "low", 0, 900, 7, HOT, { size_start = 2, att_offset = { 0, 3.5, 2.2 }, alpha_keys = { { 0, 0.9 }, { 0.5, 0.15 }, { 1, 0.5 } } }),
+				Lms.burst("af_fan", "CORE", "CK_OathSeal", "low", 0, 900, 6, HOT, { size_start = 2, ground = true, alpha_keys = { { 0, 0.9 }, { 0.5, 0.15 }, { 1, 0.5 } } }),
 				Lms.burst("af_petals", "SPARKS", "Wisp1", "full", 0, 1000, 0.9, RAMP, { count = 16, lifetime = 1, speed = 1.5, spread = 70, shape = "Disc", emit_dir = "Bottom", att_offset = { 0, 5, 0 }, rot_speed = { -90, 90 } }),
 				Lms.burst("af_glow", "GLOW", "SoftGlow", "low", 0, 900, 14, DARK, { size_start = 14, ground = true, alpha_keys = { { 0, 0.4 }, { 1, 1 } } }),
-				Lms.screen("af_vignette", 0, 300, 0.15, DEEP),
+			},
+		},
+		{ -- [13] Second Vow quickens the caster. A single glint rises off the front gem.
+			name = "second",
+			dur_ms = 400,
+			layers = {
+				Lms.burst("second_gem", "CORE", "Sparkle4", "low", 0, 400, 1.3, RAMP, {
+					att_offset = GEM_F,
+					size_start = 0.4,
+					speed = 2,
+					emit_dir = "Top",
+					alpha_keys = { { 0, 0.35 }, { 0.35, 0.1 }, { 1, 1 } },
+				}),
 			},
 		},
 	},

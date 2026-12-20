@@ -17,6 +17,8 @@ local Quality = require(script.Quality)
 local IdleRegistry = require(script.IdleRegistry)
 local LayerFxLogic = require(script.LayerFxLogic)
 local W1PipTier = require(script.W1PipTier)
+local UmbraEcho = require(script.UmbraEcho)
+local RippleRibbon = require(script.RippleRibbon)
 
 export type Profile = {
 	id: string,
@@ -34,71 +36,80 @@ export type Profile = {
 
 local Dice = {}
 
+local function loadProfile(id: string, module: ModuleScript): any
+	local ok, result = pcall(require, module)
+	if not ok then
+		warn(("Effects.Dice %s failed to load: %s"):format(id, tostring(result)))
+		return nil
+	end
+	return result
+end
+
 local PROFILES: { [string]: Profile } = {
-	C01 = require(script.Profiles.C01),
-	C02 = require(script.Profiles.C02),
-	C03 = require(script.Profiles.C03),
-	C04 = require(script.Profiles.C04),
-	C05 = require(script.Profiles.C05),
-	C06 = require(script.Profiles.C06),
-	C07 = require(script.Profiles.C07),
-	C08 = require(script.Profiles.C08),
-	C09 = require(script.Profiles.C09),
-	C10 = require(script.Profiles.C10),
-	C11 = require(script.Profiles.C11),
-	C12 = require(script.Profiles.C12),
-	C13 = require(script.Profiles.C13),
-	C14 = require(script.Profiles.C14),
-	C15 = require(script.Profiles.C15),
-	C16 = require(script.Profiles.C16),
-	C17 = require(script.Profiles.C17),
-	C18 = require(script.Profiles.C18),
-	C19 = require(script.Profiles.C19),
-	C20 = require(script.Profiles.C20),
-	R01 = require(script.Profiles.R01),
-	R02 = require(script.Profiles.R02),
-	R03 = require(script.Profiles.R03),
-	R04 = require(script.Profiles.R04),
-	R05 = require(script.Profiles.R05),
-	R06 = require(script.Profiles.R06),
-	R07 = require(script.Profiles.R07),
-	R08 = require(script.Profiles.R08),
-	R09 = require(script.Profiles.R09),
-	R10 = require(script.Profiles.R10),
-	R11 = require(script.Profiles.R11),
-	R12 = require(script.Profiles.R12),
-	R13 = require(script.Profiles.R13),
-	R14 = require(script.Profiles.R14),
-	R15 = require(script.Profiles.R15),
-	R16 = require(script.Profiles.R16),
-	E01 = require(script.Profiles.E01),
-	E02 = require(script.Profiles.E02),
-	E03 = require(script.Profiles.E03),
-	E04 = require(script.Profiles.E04),
-	E05 = require(script.Profiles.E05),
-	E06 = require(script.Profiles.E06),
-	E07 = require(script.Profiles.E07),
-	E08 = require(script.Profiles.E08),
-	E09 = require(script.Profiles.E09),
-	E10 = require(script.Profiles.E10),
-	E11 = require(script.Profiles.E11),
-	E12 = require(script.Profiles.E12),
-	L01 = require(script.Profiles.L01),
-	L02 = require(script.Profiles.L02),
-	L03 = require(script.Profiles.L03),
-	L04 = require(script.Profiles.L04),
-	L05 = require(script.Profiles.L05),
-	L06 = require(script.Profiles.L06),
-	L07 = require(script.Profiles.L07),
-	L08 = require(script.Profiles.L08),
-	M01 = require(script.Profiles.M01),
-	M02 = require(script.Profiles.M02),
-	M03 = require(script.Profiles.M03),
-	M04 = require(script.Profiles.M04),
-	S01 = require(script.Profiles.S01),
-	S02 = require(script.Profiles.S02),
-	S03 = require(script.Profiles.S03),
-	S04 = require(script.Profiles.S04),
+	C01 = loadProfile("C01", script.Profiles.C01),
+	C02 = loadProfile("C02", script.Profiles.C02),
+	C03 = loadProfile("C03", script.Profiles.C03),
+	C04 = loadProfile("C04", script.Profiles.C04),
+	C05 = loadProfile("C05", script.Profiles.C05),
+	C06 = loadProfile("C06", script.Profiles.C06),
+	C07 = loadProfile("C07", script.Profiles.C07),
+	C08 = loadProfile("C08", script.Profiles.C08),
+	C09 = loadProfile("C09", script.Profiles.C09),
+	C10 = loadProfile("C10", script.Profiles.C10),
+	C11 = loadProfile("C11", script.Profiles.C11),
+	C12 = loadProfile("C12", script.Profiles.C12),
+	C13 = loadProfile("C13", script.Profiles.C13),
+	C14 = loadProfile("C14", script.Profiles.C14),
+	C15 = loadProfile("C15", script.Profiles.C15),
+	C16 = loadProfile("C16", script.Profiles.C16),
+	C17 = loadProfile("C17", script.Profiles.C17),
+	C18 = loadProfile("C18", script.Profiles.C18),
+	C19 = loadProfile("C19", script.Profiles.C19),
+	C20 = loadProfile("C20", script.Profiles.C20),
+	R01 = loadProfile("R01", script.Profiles.R01),
+	R02 = loadProfile("R02", script.Profiles.R02),
+	R03 = loadProfile("R03", script.Profiles.R03),
+	R04 = loadProfile("R04", script.Profiles.R04),
+	R05 = loadProfile("R05", script.Profiles.R05),
+	R06 = loadProfile("R06", script.Profiles.R06),
+	R07 = loadProfile("R07", script.Profiles.R07),
+	R08 = loadProfile("R08", script.Profiles.R08),
+	R09 = loadProfile("R09", script.Profiles.R09),
+	R10 = loadProfile("R10", script.Profiles.R10),
+	R11 = loadProfile("R11", script.Profiles.R11),
+	R12 = loadProfile("R12", script.Profiles.R12),
+	R13 = loadProfile("R13", script.Profiles.R13),
+	R14 = loadProfile("R14", script.Profiles.R14),
+	R15 = loadProfile("R15", script.Profiles.R15),
+	R16 = loadProfile("R16", script.Profiles.R16),
+	E01 = loadProfile("E01", script.Profiles.E01),
+	E02 = loadProfile("E02", script.Profiles.E02),
+	E03 = loadProfile("E03", script.Profiles.E03),
+	E04 = loadProfile("E04", script.Profiles.E04),
+	E05 = loadProfile("E05", script.Profiles.E05),
+	E06 = loadProfile("E06", script.Profiles.E06),
+	E07 = loadProfile("E07", script.Profiles.E07),
+	E08 = loadProfile("E08", script.Profiles.E08),
+	E09 = loadProfile("E09", script.Profiles.E09),
+	E10 = loadProfile("E10", script.Profiles.E10),
+	E11 = loadProfile("E11", script.Profiles.E11),
+	E12 = loadProfile("E12", script.Profiles.E12),
+	L01 = loadProfile("L01", script.Profiles.L01),
+	L02 = loadProfile("L02", script.Profiles.L02),
+	L03 = loadProfile("L03", script.Profiles.L03),
+	L04 = loadProfile("L04", script.Profiles.L04),
+	L05 = loadProfile("L05", script.Profiles.L05),
+	L06 = loadProfile("L06", script.Profiles.L06),
+	L07 = loadProfile("L07", script.Profiles.L07),
+	L08 = loadProfile("L08", script.Profiles.L08),
+	M01 = loadProfile("M01", script.Profiles.M01),
+	M02 = loadProfile("M02", script.Profiles.M02),
+	M03 = loadProfile("M03", script.Profiles.M03),
+	M04 = loadProfile("M04", script.Profiles.M04),
+	S01 = loadProfile("S01", script.Profiles.S01),
+	S02 = loadProfile("S02", script.Profiles.S02),
+	S03 = loadProfile("S03", script.Profiles.S03),
+	S04 = loadProfile("S04", script.Profiles.S04),
 }
 
 -- pre = before the shot (marker the caller cancels; hold layers persist until then), proc = boosted hit,
@@ -190,9 +201,10 @@ function Dice.validate(id: string, profile: Profile): string?
 end
 
 for id, profile in PROFILES do
-	local err = Dice.validate(id, profile)
-	if err then
-		error(("Effects.Dice %s: %s"):format(id, err), 2)
+	local ok, err = pcall(Dice.validate, id, profile)
+	if not ok or err then
+		warn(("Effects.Dice %s: %s"):format(id, tostring(err)))
+		PROFILES[id] = nil
 	end
 end
 
@@ -446,7 +458,11 @@ local function playV2(profile: any, phaseName: string, ctx: any): (boolean, (() 
 		cancelLoop = if #phase.timeline > 0 then Loop.run(phase :: any, ctx, host) else nil
 		clip = playClip(beat, q, reduced, ctx, nil)
 	end
-	if cancelLoop == nil and clip == nil then
+	local echo = if profile.id == "E01" and (phaseName ~= "idle" or idleClaim > 0)
+		then UmbraEcho.Play(beatName, ctx, q, reduced, beat.dur_ms / 1000)
+		else nil
+	local ribbon = if profile.id == "C06" then RippleRibbon.Play(beatName, ctx, q, reduced) else nil
+	if cancelLoop == nil and clip == nil and echo == nil and ribbon == nil then
 		idleLive = math.max(0, idleLive - idleClaim)
 		return true, nil
 	end
@@ -456,6 +472,12 @@ local function playV2(profile: any, phaseName: string, ctx: any): (boolean, (() 
 			idleClaim = 0
 			if cancelLoop then
 				cancelLoop()
+			end
+			if ribbon then
+				ribbon()
+			end
+			if echo then
+				echo()
 			end
 			if clip then
 				clip.Stop()
@@ -472,6 +494,8 @@ local lastPlayed: { [string]: { [string]: number } } = {}
 
 -- Keys are board slots, never shot IDs or timestamps. A replacement starts with fresh timers.
 function Dice.Forget(key: string?)
+	UmbraEcho.Forget(key)
+	RippleRibbon.Forget(key)
 	if key then
 		lastPlayed[key] = nil
 		sceneBudget.forget(key)

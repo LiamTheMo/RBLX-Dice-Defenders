@@ -80,6 +80,7 @@ function LayerFx.decal(layer: { [string]: any }, ctx: any, k: number, reduced: b
 	decal.Color3 = layer.color
 	part.Parent = ctx.parent or workspace
 	local point = pointOf(layer, ctx, true)
+	local groundRotation = if layer.anchor == "ground" and ctx.groundCf then ctx.groundCf.Rotation else CFrame.new()
 	local size = {}
 	for i, key in layer.size do
 		size[i] = { t = key[1], v = key[2] * k }
@@ -93,7 +94,7 @@ function LayerFx.decal(layer: { [string]: any }, ctx: any, k: number, reduced: b
 		step = function(ms: number): boolean
 			local w = math.max(FxCore.sample(size, ms), 0.05)
 			p.Size = Vector3.new(w, DECAL_THICK, w * layer.aspect)
-			p.CFrame = CFrame.new(point() + Vector3.new(0, DECAL_THICK, 0))
+			p.CFrame = CFrame.new(point() + Vector3.new(0, DECAL_THICK, 0)) * groundRotation
 			decal.Transparency = FxCore.sample(tr, ms)
 			return ms >= layer.dur
 		end,

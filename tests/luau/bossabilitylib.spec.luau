@@ -920,6 +920,76 @@ test("dead boss: the War Chant totem keeps the allies' ward until it breaks", fu
 	expect(grunt.ward == nil, "and ends when the totem breaks")
 end)
 
+test("Crescent Reaper targets the strongest pair, then frees all venom victims when the seed breaks", function()
+	local state, boss = setup("AvalancheKing", "TwinReap", 15, 2)
+	expectEq(boss.ability.kitName, "CrescentReaper", "World 2 assignment")
+	run(state, boss.ability.cfg.CastAt + 0.3)
+	for i, die in state.board do
+		expectEq((die.lockedUntil or 0) > state.lastNow, i == 5 or i == 11, "highest pips at 5 and 11")
+	end
+
+	state, boss = setup("AvalancheKing", "VenomBloom", 15, 2)
+	run(state, boss.ability.cfg.CastAt + 0.3)
+	local seed = state.objects[1]
+	expectEq(seed.kind, "VenomSeed", "a breakable seed")
+	local slowed = 0
+	for _, die in state.board do
+		if die.sealId == seed.id then
+			expectEq(die.bSlow, 0.55, "venom slow")
+			slowed += 1
+		end
+	end
+	expectEq(slowed, 3, "three sealed dice")
+	for _ = 1, seed.maxHits do
+		expect(Match.ObjectHit(state, seed.id), "hit the seed")
+	end
+	for _, die in state.board do
+		expect((die.bSlowUntil or 0) <= state.lastNow, "breaking the seed cleanses every victim")
+	end
+end)
+
+test("Reaping Guard loses its ward and regeneration together when the knot breaks", function()
+	local state, boss = setup("AvalancheKing", "ReapingGuard", 15, 2)
+	run(state, boss.ability.cfg.CastAt + 0.3)
+	local knot = state.objects[1]
+	expectEq(knot.kind, "ReaperKnot", "guard object")
+	expect(boss.ward and boss.regen, "both effects active")
+	for _ = 1, knot.maxHits do
+		expect(Match.ObjectHit(state, knot.id), "hit the knot")
+	end
+	run(state, 0.2)
+	expect(boss.ward == nil and boss.regen == nil, "both effects end")
+end)
+
+test("Crimson Gyre interrupts before both the row cut and poison, or lands both if left alone", function()
+	for _, interrupt in { true, false } do
+		local state, boss = setup("AvalancheKing", "CrimsonGyre", 15, 2)
+		run(state, 0.3)
+		local heart = state.objects[1]
+		expectEq(heart.kind, "GyreHeart", "channel object")
+		if interrupt then
+			for _ = 1, heart.maxHits do
+				expect(Match.ObjectHit(state, heart.id), "hit the heart")
+			end
+		end
+		run(state, boss.ability.cfg.CastAt)
+		local locks, slows = 0, 0
+		local row = nil
+		for i, die in state.board do
+			if (die.lockedUntil or 0) > state.lastNow then
+				row = row or (i - 1) // 5
+				expectEq((i - 1) // 5, row, "one contiguous row")
+				locks += 1
+			end
+			if (die.bSlowUntil or 0) > state.lastNow then
+				slows += 1
+			end
+		end
+		expectEq(locks, if interrupt then 0 else 5, "row slash")
+		expectEq(slows, if interrupt then 0 else 2, "poison")
+	end
+end)
+
 test("KeepAfterBossDeath: every object ability has a deliberate decision (Cancel and boss-only: no; the rest: yes)", function()
 	local expected = {
 		FrostSeal = true, GravityHymn = true, WarChant = true, HellfireMeteor = true, VowMark = true, BroodSac = true,
@@ -928,6 +998,9 @@ test("KeepAfterBossDeath: every object ability has a deliberate decision (Cancel
 		Chrysalis = false, ParryStance = false,
 		GateBulwark = false, WarBanner = false, DrumRoll = false, CocoonWeave = false, ShieldGrid = false,
 		SpiralCharge = false, Engulf = false, Eruption = false, Bloom = false,
+		VenomBloom = true, ReapingGuard = false, CrimsonGyre = false,
+		MeridianCompass = true, PulseStep = false,
+		FrozenLotus = true, RimeNeedles = true, WinterMirror = false, PaleGarden = false,
 	}
 	local seen = 0
 	for id, def in Lib.Abilities do

@@ -17,6 +17,7 @@ local em, steady, stream, burst, flash = B.em, M.steady, M.stream, M.burst, M.fl
 local S01 = {}
 
 local MINT, PALE, TEAL, DEEP, NIGHT = "#7CFFB2", "#E8FFF2", "#2CC98A", "#0B5A3C", "#03160F"
+local GOLD = { "#FFF6C1", "#FFD25A", "#D9A93A" }
 local HOT = { PALE, PALE, MINT }
 local RAMP = { PALE, MINT, TEAL }
 local DARK = { MINT, TEAL, DEEP }
@@ -46,7 +47,7 @@ local function hit(sfx: string, k: number, chips: number)
 		chip = "ManaMote",
 		chipNeon = true,
 		hot = HOT,
-		ramp = DARK,
+		ramp = GOLD,
 		third = function(s, kk)
 			return burst("s01_hit_cone" .. s, "CORE", "TractorCone", "low", 0, 300, 3 * kk, HOT, {
 				size_start = 1.2 * kk,
@@ -83,7 +84,7 @@ S01.beats = {
 			},
 		},
 		layers = {
-			steady("idle_saucer", "CORE", "UfoSaucer", "low", 5, HOT, { att_offset = SAUCER, vis = 0.1 }),
+			steady("idle_saucer", "CORE", "UfoSaucer", "low", 3.8, RAMP, { att_offset = SAUCER, vis = 0.35 }),
 			steady("idle_cone", "CORE", "TractorCone", "low", 7, { PALE, MINT, MINT }, {
 				att_offset = { 0, 0.9, 0 },
 				vis = 0.55,
@@ -97,7 +98,7 @@ S01.beats = {
 				att_offset = { 0, -1.6, 0 },
 				rot_speed = { -90, 90 },
 			}),
-			stream("idle_drones", "SPARKS", "DroneDot", "full", 1.1, HOT, {
+			stream("idle_drones", "SPARKS", "DroneDot", "full", 1.3, GOLD, {
 				rate = 3,
 				lifetime = 2,
 				speed = 4,
@@ -107,13 +108,13 @@ S01.beats = {
 				att_offset = { -3.5, 3.2, 0 },
 				alpha_keys = { { 0, 1 }, { 0.2, 0.1 }, { 0.8, 0.1 }, { 1, 1 } },
 			}),
-			steady("idle_scan", "RING", "ScanSweep", "full", 14, RAMP, {
+			steady("idle_scan", "RING", "ScanSweep", "full", 8, RAMP, {
 				ground = true,
 				pool = true,
 				rot_speed = { 40, 40 },
 				vis = 0.65,
 			}),
-			steady("idle_pool", "GLOW", "SoftGlow", "full", 18, { MINT, DEEP, DEEP }, {
+			steady("idle_pool", "GLOW", "SoftGlow", "full", 9, { MINT, DEEP, DEEP }, {
 				pool = true,
 				ground = true,
 				vis = 0.7,
@@ -139,8 +140,10 @@ S01.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fl_head", "CORE", "CometHead", "low", 0, 400, 1.2, { PALE, MINT, TEAL }, "snap", "linearOut", {
+			em("fl_head", "CORE", "CometHead", "low", 0, 400, 2.65, GOLD, "snap", "linearOut", {
 				count = 1,
+				size_start = 2.65,
+				z_offset = 0.5,
 				rate = 20,
 				lifetime = 0.25,
 				speed = 1.5,
@@ -151,7 +154,8 @@ S01.beats = {
 				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("fl_tail", "TRAIL", "ThinStreak", "low", 0, 400, 2.8, DARK, "linearOut", "linearOut", {
+			B.flightRibbon("s01", { GOLD[2], GOLD[3] }, 1.08),
+			em("fl_tail", "TRAIL", "ThinStreak", "full", 0, 400, 2.65, RAMP, "linearOut", "linearOut", {
 				count = 1,
 				rate = 20,
 				lifetime = 0.35,
@@ -199,6 +203,12 @@ S01.beats = {
 			burst("lf_cone", "CORE", "TractorCone", "low", 0, 700, 5, { PALE, MINT, MINT }, {
 				size_start = 2,
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.35 }, { 1, 1 } },
+			}),
+			burst("lf_hoop", "CORE", "RingThin", "full", 80, 640, 2.6, GOLD, {
+				size_start = 5,
+				speed = 5,
+				emit_dir = "Top",
+				orient = "VelocityPerpendicular",
 			}),
 			burst("lf_spin", "SPARKS", "ManaMote", "full", 0, 700, 0.5, RAMP, {
 				count = 10,
@@ -376,6 +386,10 @@ S01.beats = {
 			"abduct_beams",
 			1000,
 			{ -- [11] TAP 2/4: a beam drops on every enemy and lifts it: cone, spinning motes, glow
+				burst("ab_ship", "CORE", "UfoSaucer", "full", 0, 950, 4, RAMP, {
+					size_start = 2.2,
+					att_offset = { 0, 4.8, 0 },
+				}),
 				burst("ab_cone", "CORE", "TractorCone", "low", 0, 950, 7, { PALE, MINT, MINT }, {
 					size_start = 2,
 					att_offset = { 0, 1.5, 0 },

@@ -15,17 +15,17 @@ local STYLE = NameTagLogic.Style
 
 local tags: { [Player]: BillboardGui } = {}
 
-local function label(parent: Instance, name: string, size: number, color: Color3, y: number, height: number)
+local function label(parent: Instance, name: string, color: Color3, y: number, height: number)
 	local l = Instance.new("TextLabel")
 	l.Name = name
 	l.BackgroundTransparency = 1
 	l.Font = STYLE.Font
-	l.TextSize = size
+	l.TextScaled = true
 	l.TextColor3 = color
 	l.TextXAlignment = Enum.TextXAlignment.Center
 	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Position = UDim2.fromOffset(0, y)
-	l.Size = UDim2.new(1, 0, 0, height)
+	l.Position = UDim2.fromScale(0, y / STYLE.Size.Y)
+	l.Size = UDim2.fromScale(1, height / STYLE.Size.Y)
 	l.Parent = parent
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = STYLE.StrokeColor
@@ -64,16 +64,16 @@ local function build(player: Player, character: Model)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = TAG_NAME
 	gui.Adornee = head
-	gui.Size = UDim2.fromOffset(STYLE.Size.X, STYLE.Size.Y)
+	gui.Size = UDim2.fromScale(STYLE.StudSize.X, STYLE.StudSize.Y)
 	gui.StudsOffset = STYLE.StudsOffset
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.MaxDistance = NameTagLogic.MAX_DISTANCE
 	gui.ResetOnSpawn = false
-	label(gui, "Title", STYLE.TitleTextSize, STYLE.NameColor, 0, STYLE.TitleHeight)
-	label(gui, "Level", STYLE.LevelTextSize, STYLE.LevelColor, STYLE.TitleHeight, STYLE.LevelHeight)
+	label(gui, "Title", STYLE.NameColor, 0, STYLE.TitleHeight)
+	label(gui, "Level", STYLE.LevelColor, STYLE.TitleHeight, STYLE.LevelHeight)
 	local nameY = STYLE.TitleHeight + STYLE.LevelHeight
-	label(gui, "PlayerName", STYLE.NameTextSize, STYLE.NameColor, nameY, STYLE.Size.Y - nameY)
+	label(gui, "PlayerName", STYLE.NameColor, nameY, STYLE.Size.Y - nameY)
 	refreshText(player, gui)
 	gui.Parent = head
 	tags[player] = gui
