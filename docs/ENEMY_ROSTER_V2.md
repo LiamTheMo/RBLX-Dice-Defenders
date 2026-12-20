@@ -43,7 +43,7 @@ Retired: Stone Imp (W1N3 old), Gate Hydra, Umbral Sovereign (texture parked, res
 | Gate Knight | violet | Red Gate Knight (crimson, horned helm via texture) | Frost Knight (silver-white) |
 | Rift Warden | violet | Frost Warden (glacier blue) | Ember Warden (black + orange cracks) |
 
-## World 2 "Moonlit Mountain" - mood: night blue forest, moon-white, mist. 4 factions
+## World 2 "Infinite Rooms" - mood: night blue forest, moon-white, mist. 4 factions
 
 | Faction | Dominant hue | Crack/glow motif | Slots |
 |---|---|---|---|

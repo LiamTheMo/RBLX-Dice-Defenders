@@ -1098,6 +1098,8 @@ local function buildTrack(snap)
 				local img = make("ImageLabel", {
 					BackgroundTransparency = 1,
 					Image = art,
+					ImageRectOffset = portrait.Offset or Vector2.zero,
+					ImageRectSize = portrait.RectSize or Vector2.zero,
 					ScaleType = Enum.ScaleType.Crop,
 					Size = UDim2.fromScale(1, 1),
 					ZIndex = 3,

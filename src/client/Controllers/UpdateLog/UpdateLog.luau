@@ -80,11 +80,36 @@ local function chipCell(parent, chip, x, y, z, n)
 end
 
 -- An enemy cell in the reward-cell look, tinted by its class, with the enemy's portrait image.
+-- Temporary model previews until individual portrait assets are ready.
+local MODEL_PREVIEWS = {
+	PorcelainMaw = { "rbxassetid://91158994099423", 365, 240, 500, 1183 },
+	OrbWeaver = { "rbxassetid://79111455218211", 280, 70, 340, 1284 },
+	SilkRevenant = { "rbxassetid://112326216989556", 240, 55, 360, 1352 },
+	CrescentLord = { "rbxassetid://78843557761756", 340, 60, 380, 1337 },
+	DrumbeatFiend = { "rbxassetid://101525887179432", 300, 40, 340, 1388 },
+	MountainSerpent = { "rbxassetid://72490431033490", 280, 35, 380, 1407 },
+}
 local function enemyCell(parent, item, x, y, z, n)
-	local cell = chipCell(parent, { Kind = "Enemy", Id = item.Id, Tone = item.Tone, Text = item.Tag or "" }, x, y, z, n)
+	local cell = chipCell(parent, { Kind = "Enemy", Id = item.Id, Label = item.Name, Tone = item.Tone, Text = item.Tag or "" }, x, y, z, n)
 	local portrait = BossPortraits[item.Id]
 	if portrait then
 		cell.Icon.Image = portrait.Image
+		if portrait.Offset and portrait.RectSize then
+			cell.Icon.ImageRectOffset = portrait.Offset
+			cell.Icon.ImageRectSize = portrait.RectSize
+		end
+	elseif MODEL_PREVIEWS[item.Id] then
+		local preview = MODEL_PREVIEWS[item.Id]
+		cell.Icon.Image = preview[1]
+		local scale = math.min(1, 1024 / preview[5])
+		cell.Icon.ImageRectOffset = Vector2.new(math.floor(preview[2] * scale), math.floor(preview[3] * scale))
+		cell.Icon.ImageRectSize = Vector2.new(math.floor(preview[4] * scale), math.floor(preview[4] * scale))
+	else
+		Parts.text(cell, {
+			Text = "ART\nSOON", TextSize = 16, TextColor3 = SOFT, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center,
+			Position = UDim2.fromOffset(15, 30), Size = UDim2.fromOffset(CELL - 30, 45), ZIndex = z + 4,
+		}, 1)
 	end
 end
 
@@ -227,7 +252,7 @@ local function build(root, Z)
 end
 
 local UpdateLog = {}
-UpdateLog.VERSION = 5 -- bump with every new release: players who saw an older one get the log opened once on join
+UpdateLog.VERSION = 6 -- bump with every new release: players who saw an older one get the log opened once on join
 
 function UpdateLog.new(parent, deps)
 	return SimpleMenu.new(parent, { hud = deps.hud, name = "UpdateLog", title = "UPDATE LOG", W = W, H = H, build = build })

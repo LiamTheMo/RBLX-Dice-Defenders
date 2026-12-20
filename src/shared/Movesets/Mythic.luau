@@ -129,7 +129,7 @@ return {
 		},
 	},
 
-	-- M02 Solstice (Moonlit Mountain): a twelve-step dance. Burn under everything, a four-fold strike every 3rd attack, the full dance every 12th, the Tap is the dawn.
+	-- M02 Solstice (Infinite Rooms): a twelve-step dance. Burn under everything, a four-fold strike every 3rd attack, the full dance every 12th, the Tap is the dawn.
 	M02 = {
 		moves = {
 			{

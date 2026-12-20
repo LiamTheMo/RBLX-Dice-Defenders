@@ -18,7 +18,7 @@ Decided by the owner: first three worlds are Solo Leveling, Demon Slayer and Dan
 - **Materials:** Rift Shard, Gate Fragment, Rank Core, Shadow Essence, Sovereign Crest.
 - **Dice ideas (visual only):** "Shade Soldier" (a die trailing a dark mist), "Gate Key" (a die with a rotating rift ring), "Rank-S Core" (white-gold pips with orbiting rank sigils), "Umbral Sovereign" (Secret: a purple-black corona with floating shadow hands made of particles).
 
-## World 2: Demon Slayer homage, "Moonlit Mountain"
+## World 2: Demon Slayer homage, "Infinite Rooms"
 
 - **Map:** a Taisho-style mountain village at dusk, a bamboo forest, then a stone shrine stair and a night mountain top with a huge moon. Warm lanterns against deep blue.
 - **Enemies:** Grunt "Wisp Demon" (small, crawling), Runner "Moon Prowler", Brute "Horned Oni".

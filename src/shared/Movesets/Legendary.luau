@@ -4,7 +4,7 @@
 -- second ability, pip 7 = the capstone (scale + one signature), Evo rows on top. Numbers are real values (tuned by tools/sim later).
 -- Engine notes: a Cd move has no shot target (target-based shapes such as Zone or Behind need an Nth / Hit trigger); a die has ONE Tap.
 return {
-	-- L04 Dream Rail (Moonlit Mountain): row-fill die. A ghost train crosses the lane, a doze puts an enemy to sleep, row sync, full-row double beam.
+	-- L04 Dream Rail (Infinite Rooms): row-fill die. A ghost train crosses the lane, a doze puts an enemy to sleep, row sync, full-row double beam.
 	L04 = {
 		moves = {
 			{
@@ -198,7 +198,7 @@ return {
 		},
 	},
 
-	-- L03 Lunaris (Moonlit Mountain): reach that grows. Every hit splits, every 4th attack fans out, crits pierce a long line, a Tap rains crescents.
+	-- L03 Lunaris (Infinite Rooms): reach that grows. Every hit splits, every 4th attack fans out, crits pierce a long line, a Tap rains crescents.
 	L03 = {
 		moves = {
 			{ id = "split", pip = 1, on = "Hit", effects = { { fx = "Pierce", count = 2, mul = 0.2 } } },

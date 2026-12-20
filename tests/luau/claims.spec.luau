@@ -113,7 +113,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 		expectEq(seen[id], "Quest", "quest " .. id)
 	end
 	for _, id in { "P10", "P20", "P30", "P40", "P50", "P60", "P70", "P80", "P90", "P100" } do
-		expectEq(seen[id], "Milestone", "milestone " .. id)
+		expectEq(seen[id], nil, "retired milestone " .. id)
 	end
 	for _, id in { "A1", "A2", "A3", "A4", "A5" } do
 		expectEq(seen[id], "Achievement", "achievement " .. id)
@@ -123,7 +123,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 10 + 1 + #QuestConfig.List + 200 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 1 + #QuestConfig.List + 200 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
@@ -383,47 +383,19 @@ test("rank rewards: 1000 DR pays a random Legendary, 2000 DR a random Mythic, ev
 	end
 end)
 
-test("milestones: P10 pays once after BestWave >= 10; every milestone is claimable at its wave", function()
+test("retired infinite milestones cannot be claimed and saved flags survive", function()
 	local p = fresh()
-	p.BestWave = 9
-	reject(p, "P10", N, "NotComplete", "wave 9")
-	p.BestWave = 10
-	local gems = p.Gems
-	expect(Claims.Claim(p, "P10", N), "P10 claimed")
-	expectEq(p.Gems, gems + 250, "250 Gems")
-	expectEq(p.Dice.R01 and p.Dice.R01.Level, 1, "the Verdict die unlocked")
-	expectEq(p.Milestones.P10, true, "flag written")
-	reject(p, "P10", N, "AlreadyClaimed", "P10 twice")
-	for _, m in Milestones.List do
-		local q = fresh()
-		q.BestWave = m.Wave - 1
-		reject(q, m.Id, N, "NotComplete", m.Id .. " below its wave")
-		q.BestWave = m.Wave
-		expect(Claims.Claim(q, m.Id, N), m.Id .. " claimable at its wave")
+	p.BestWave, p.BestWave2 = 100, 100
+	p.Milestones.P10, p.Milestones.F10 = true, true
+	for _, id in { "P10", "P100", "F10", "F100" } do
+		expectEq(Claims.Kind(id), nil, id .. " is retired")
+		reject(p, id, N, "UnknownQuest", id)
 	end
-	for _, m in Milestones.List do
-		expectEq(m.Reachable, true, m.Id .. " reachable: runs are endless")
-	end
-	local r = fresh()
-	r.BestWave = 100
-	local ok, _, paid = Claims.Claim(r, "P80", N)
-	local legendaries = 0
-	for id, n in paid.Dice do
-		legendaries += if Dice.Types[id].rarity == "Legendary" then n else 0
-	end
-	expect(ok and legendaries == 3, "P80 pays 3 random legendary dice")
-	expect(Claims.Claim(r, "P90", N), "P90 pays")
-	p.BestWave = 5
-	local view = Claims.View(p, N).Milestones
-	expectEq(#view, #Milestones.List, "one row per milestone")
-	for i, m in Milestones.List do
-		expectEq(view[i].Id, m.Id, "config order")
-	end
-	expect(row(view, "P10").Claimed == true and row(view, "P10").Claimable == false, "P10 claimed")
-	expect(row(view, "P20").Claimed == false and row(view, "P20").Claimable == false, "P20 locked")
-	local q = fresh()
-	q.BestWave = Milestones.ById.P10.Wave
-	expect(row(Claims.View(q, N).Milestones, "P10").Claimable == true, "P10 claimable")
+	local view = Claims.View(p, N)
+	expectEq(#view.Milestones, 0)
+	expectEq(#view.MilestonesFrost, 0)
+	local restored = ProfileSchema.Migrate(ProfileSchema.DeepCopy(p))
+	expect(restored.Milestones.P10 and restored.Milestones.F10, "legacy flags preserved")
 end)
 
 test("achievements: each derived condition pays once, cosmetics included", function()

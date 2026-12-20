@@ -93,7 +93,7 @@ Worlds.Info = table.freeze({
 	world({
 		Id = 2,
 		Key = "MoonlitMountain",
-		Name = "Moonlit Mountain",
+		Name = "Infinite Rooms",
 		Legacy = "Frost Peaks",
 		Intro = "Climb the lantern road to the moon shrine.",
 		Palette = table.freeze({ Primary = hex("#1B2A5E"), Secondary = hex("#B3202E"), Accent = hex("#EAF0FF") }),
@@ -105,8 +105,9 @@ Worlds.Info = table.freeze({
 			variant("W2N3", "Grunt", "Lantern Ghoul", "LanternGhoul", "#E0A040"),
 			variant("W2F1", "Runner", "Moon Prowler", "MoonProwler", "#6C7FD1"),
 			variant("W2F2", "Runner", "Crimson Moth", "CrimsonMoth", "#C23A4A", 0.85),
-			variant("W2E1", "Brute", "Horned Oni", "HornedOni", "#B3202E"),
-			variant("W2E2", "Brute", "Thread Weaver", "ThreadWeaver", "#3C4A8C"),
+			variant("W2E1", "Brute", "Porcelain Maw", "PorcelainMaw", "#B3202E"),
+			variant("W2E2", "Brute", "Orb Weaver", "OrbWeaver", "#3C4A8C"),
+			variant("W2E3", "Brute", "Silk Revenant", "SilkRevenant", "#3C4A8C"),
 			variant("W2B1", "Boss", "Crescent Lord", "CrescentLord", "#2A3A7A", 1, "AvalancheKing"),
 			variant("W2B2", "Boss", "Drumbeat Fiend", "DrumbeatFiend", "#8C1F2B", 1, "BlizzardShaman"),
 			variant("W2B3", "Boss", "Mountain Serpent", "MountainSerpent", "#2F6B5A", 1, "IceDragon"),
@@ -143,7 +144,7 @@ Worlds.Info = table.freeze({
 		Event = true, -- time-limited: FeatureLocks.World4 (Locked = true = admins only, the default)
 		Palette = table.freeze({ Primary = hex("#0A0A12"), Secondary = hex("#C1121F"), Accent = hex("#2D7BFF") }),
 		Icon = "BannerShadow", -- TODO art
-		Map = 2, -- TODO art: no Cursed City map yet, it plays on the Moonlit Mountain routes
+		Map = 2, -- TODO art: no Cursed City map yet, it plays on the Infinite Rooms routes
 		Variants = {
 			variant("W4N1", "Grunt", "Curse Blob", "CurseBlob", "#4A2A5E"),
 			variant("W4N2", "Grunt", "Talisman Ghoul", "TalismanGhoul", "#D8CDB0"),

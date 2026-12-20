@@ -252,7 +252,7 @@ return {
 		},
 	},
 
-	-- E05 Penance (Moonlit Mountain): weight. Three hits on one enemy lay a Curse that stores damage; a chain drags, a boulder strip flattens the lane.
+	-- E05 Penance (Infinite Rooms): weight. Three hits on one enemy lay a Curse that stores damage; a chain drags, a boulder strip flattens the lane.
 	E05 = {
 		moves = {
 			{
@@ -310,7 +310,7 @@ return {
 		},
 	},
 
-	-- E06 Scargale (Moonlit Mountain): scent and recklessness. Crits leave enemies weakened and slowed, hits repeat on them, the Tap costs your own speed.
+	-- E06 Scargale (Infinite Rooms): scent and recklessness. Crits leave enemies weakened and slowed, hits repeat on them, the Tap costs your own speed.
 	E06 = {
 		moves = {
 			{

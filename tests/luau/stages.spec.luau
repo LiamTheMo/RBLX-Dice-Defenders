@@ -28,7 +28,7 @@ test("stage rewards: first clear = 3x the repeat plus Trait Crystals; later stag
 	expect(first.TraitCrystals == 3 and again.TraitCrystals == nil, "crystals only on the first clear")
 	expect(Stages.Reward(1, 6, false).Gold > Stages.Reward(1, 1, false).Gold, "harder stage pays more")
 	expect(math.abs(Stages.Reward(2, 1, false, 2).Gold - Stages.Reward(2, 1, false).Gold * 2) <= 1, "the multiplier scales the counters")
-	expect(Stages.Reward(2, 1, false).Gold > again.Gold, "Moonlit Mountain stage 1 (x10 HP) pays more than Rift Dungeon stage 1")
+	expect(Stages.Reward(2, 1, false).Gold > again.Gold, "Infinite Rooms stage 1 (x10 HP) pays more than Rift Dungeon stage 1")
 end)
 
 test("a stage run clears at its wave; Infinite uses the last stage's HP multiplier", function()

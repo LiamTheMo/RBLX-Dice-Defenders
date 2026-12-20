@@ -138,10 +138,8 @@ function Play.new(parent, deps)
 		local catalog = NetClient.LastCatalog
 		view:SetWorlds(PlayLogic.worlds(snap))
 		view:SetSelected(selected)
-		local rows = PlayLogic.milestones(catalog, NetClient.LastMeta, pending, selectedWorld() == 2)
 		local world = selectedWorld()
 		local list = PlayLogic.stageRows(catalog, snap, world, stageSel[world])
-		table.move(rows, 1, #rows, #list + 1, list) -- stages and INFINITE first, then the Infinite mode wave milestones
 		view:SetMilestones(list)
 		view:SetRepeat(PlayLogic.repeatTiles(catalog, selectedWorld()))
 		view:SetStartState(

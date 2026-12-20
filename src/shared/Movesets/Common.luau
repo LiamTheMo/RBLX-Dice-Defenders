@@ -174,7 +174,7 @@ return {
 		},
 	},
 
-	-- C06 Tide Form (Moonlit Mountain, water breathing): ribbons that slow and drag the line together, a pip-7 whirlpool
+	-- C06 Tide Form (Infinite Rooms, water breathing): ribbons that slow and drag the line together, a pip-7 whirlpool
 	C06 = {
 		moves = {
 			-- pip 3: a ribbon through the line, and each kill drags the crowd in
@@ -220,7 +220,7 @@ return {
 		},
 	},
 
-	-- C07 Bolt Form (Moonlit Mountain, thunder breathing): instant flashes, jumps on kills, a strike on every big spawn
+	-- C07 Bolt Form (Infinite Rooms, thunder breathing): instant flashes, jumps on kills, a strike on every big spawn
 	C07 = {
 		moves = {
 			-- pip 3: a kill jumps to a new enemy, three hits in a row stun
@@ -364,7 +364,7 @@ return {
 		},
 	},
 
-	-- C08 Feral (Moonlit Mountain): a wild fighter. Two slashes at two enemies, a scissor on both lane ends, an ambush at the gate.
+	-- C08 Feral (Infinite Rooms): a wild fighter. Two slashes at two enemies, a scissor on both lane ends, an ambush at the gate.
 	C08 = {
 		moves = {
 			{
@@ -404,7 +404,7 @@ return {
 		},
 	},
 
-	-- C09 Corvid (Moonlit Mountain): the scout. Marks the toughest, picks off the weakest, warns the board on a wave or a boss.
+	-- C09 Corvid (Infinite Rooms): the scout. Marks the toughest, picks off the weakest, warns the board on a wave or a boss.
 	C09 = {
 		moves = {
 			{
@@ -453,7 +453,7 @@ return {
 		},
 	},
 
-	-- C10 Ribbonlash (Moonlit Mountain): long reach. The lash carries leftover damage on, and a heart-save covers one leak per match.
+	-- C10 Ribbonlash (Infinite Rooms): long reach. The lash carries leftover damage on, and a heart-save covers one leak per match.
 	C10 = {
 		moves = {
 			{

@@ -332,7 +332,7 @@ Legend for risk: **R1** cheap, **R2** medium, **R3** expensive (its costliest pa
 - Ref: 3+ a ruler punishing failure; 5+ and 7 shadow soldiers rising from the dead; Evo 2 sending the fallen against an opponent.
 - Uses: A-BEAM T-NTH T-LEAK T-KILLA T-TAP S-ALL E-PCTCUR E-SHADOW D-GRUNTS
 
-### 4.2 World 2: Moonlit Mountain (Demon Slayer homage), 11 dice
+### 4.2 World 2: Infinite Rooms (Demon Slayer homage), 11 dice
 
 **C06 Tide Form** (Common, R2).
 - Base: A-SLASH water ribbon arc.

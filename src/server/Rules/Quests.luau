@@ -698,7 +698,7 @@ function Quests.SettleRun(
 		if stage.Flag then
 			profile.StagesCleared[stage.Flag] = true
 		end
-	elseif world == 2 then -- Moonlit Mountain waves are not Rift Dungeon waves: they never open the next world
+	elseif world == 2 then -- Infinite Rooms waves are not Rift Dungeon waves: they never open the next world
 		profile.BestWave2 = math.max(profile.BestWave2 or 0, waves)
 	elseif not Worlds.Valid(world) or world == 1 then
 		profile.BestWave = math.max(profile.BestWave, waves)

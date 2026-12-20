@@ -20,6 +20,12 @@ BossWalk.Data = {
 	AvalancheKing = require(script.Parent.BossWalkData.AvalancheKing) :: Data,
 	BlizzardShaman = require(script.Parent.BossWalkData.BlizzardShaman) :: Data,
 	IceDragon = require(script.Parent.BossWalkData.IceDragon) :: Data,
+	CrescentLord = require(script.Parent.BossWalkData.CrescentLord) :: Data,
+	DrumbeatFiend = require(script.Parent.BossWalkData.DrumbeatFiend) :: Data,
+	MountainSerpent = require(script.Parent.BossWalkData.MountainSerpent) :: Data,
+	PorcelainMaw = require(script.Parent.BossWalkData.PorcelainMaw) :: Data,
+	OrbWeaver = require(script.Parent.BossWalkData.OrbWeaver) :: Data,
+	SilkRevenant = require(script.Parent.BossWalkData.SilkRevenant) :: Data,
 	-- World 1 (Rift Dungeon) skinned models (Shared.EnemyAssets): Joints are Bone names, Transform in the bone's own frame.
 	Ant = require(script.Parent.BossWalkData.Ant) :: Data,
 	Orc = require(script.Parent.BossWalkData.Orc) :: Data,

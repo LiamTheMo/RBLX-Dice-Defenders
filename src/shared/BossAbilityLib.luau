@@ -392,7 +392,7 @@ A("HexBarrier", "Hex", "Hex Barrier", {
 	Ops = { { Op = "Shield", ShieldAdd = 0.14, ShieldCap = 0.30 }, { Op = "ShieldAura", Pct = 0.4, Radius = 14 } },
 })
 
--- ===== World 2, Moonlit Mountain: Ribbon Queen (silk ribbons), Drum Demon (drum rooms), Silk Matriarch (threads) =====
+-- ===== World 2, Infinite Rooms: Ribbon Queen (silk ribbons), Drum Demon (drum rooms), Silk Matriarch (threads) =====
 A("RibbonBind", "Ribbon", "Ribbon Bind", {
 	Hits = "Board",
 	Color = "#E02060",

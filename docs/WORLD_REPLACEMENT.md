@@ -7,7 +7,7 @@ Dice Kingdom and Frost Peaks are replaced by four anime-homage worlds. Names are
 | Id | Key | Name | Was | Layout (map and routes) | Gate |
 |---|---|---|---|---|---|
 | 1 | RiftDungeon | Rift Dungeon | Dice Kingdom | own | always open |
-| 2 | MoonlitMountain | Moonlit Mountain | Frost Peaks | own | all 6 stages of world 1 + `FeatureLocks.World2` |
+| 2 | MoonlitMountain | Infinite Rooms | Frost Peaks | own | all 6 stages of world 1 + `FeatureLocks.World2` |
 | 3 | SpiralTown | Spiral Town | new | borrows world 1 | all 6 stages of world 2 + `FeatureLocks.World3` |
 | 4 | CursedCity | Cursed City (EVENT) | new | borrows world 2 | only `FeatureLocks.World4` (`Locked = true` by default = admins only; set `false` to open the event) |
 
@@ -27,7 +27,7 @@ Client (`EnemyView`, `EnemyRig`): name, bar colour and scale come from the look.
 
 World ids are kept, so no old data is orphaned and nothing breaks if no migration is written. Needed or advisable:
 1. `Rules/ProfileSchema.cleanStages` loops `for world = 1, 2`: change it to `1, Worlds.Count` (or `Stages` count), or the flags `W3S*` and `W4S*` are dropped on every load and worlds 3-4 can never progress. Required before world 3 is open to players.
-2. `BestWave2` stays Moonlit Mountain's (Frost Peaks'). Worlds 3-4 record no best wave and post to no leaderboard (`LeaderboardService.Wave` ignores them); add fields and boards only if wanted.
+2. `BestWave2` stays Infinite Rooms's (Frost Peaks'). Worlds 3-4 record no best wave and post to no leaderboard (`LeaderboardService.Wave` ignores them); add fields and boards only if wanted.
 3. Old world 1 (Dice Kingdom) and old world 2 (Frost Peaks) saved flags `W1S*`, `W2S*`, `BestWave`, `BestWave2`, milestone ids `P*`/`F*` and material counts map 1:1 onto the new worlds 1 and 2, so a version bump is not required for them. If the owner prefers a clean slate, that is the one place to reset them, together with `Balance.RevampRefund` (below).
 4. `Net/Remotes.luau` comment for `SetWorld` still says "world 1|2" (server validation is already 1-4 in `RemoteGuard`).
 

@@ -512,8 +512,9 @@ local function startWave(state)
 		end
 	end
 	if Worlds.Hard(state.world) and not duel then -- worlds 2-4 enemies are tougher (the carried base stays unscaled: no compounding)
+		local worldHpMul = if state.world == 2 and state.stage then Stages.HpMul[Stages.Count] * 0.5 else Balance.World2.HpMul
 		for _, entry in state.queue do
-			entry.hp = math.max(1, math.floor(entry.hp * Balance.World2.HpMul + 0.5))
+			entry.hp = math.max(1, math.floor(entry.hp * worldHpMul + 0.5))
 		end
 	end
 	if duel then

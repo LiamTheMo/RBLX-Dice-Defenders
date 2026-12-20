@@ -19,8 +19,8 @@ local round = UiKit.round
 local WHITE = Color3.new(1, 1, 1)
 
 local ENEMY_TONE = {
-	Normal = Color3.fromRGB(255, 232, 130),
-	Fast = Color3.fromRGB(255, 140, 20),
+	Normal = Color3.fromRGB(255, 140, 20),
+	Fast = Color3.fromRGB(255, 190, 35),
 	Elite = Color3.fromRGB(235, 60, 60),
 	Boss = Color3.fromRGB(176, 14, 52),
 }

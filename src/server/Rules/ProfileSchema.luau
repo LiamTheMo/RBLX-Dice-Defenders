@@ -679,8 +679,8 @@ end
 
 -- Play milestones and 1v1 rank rewards keep their claimed flags in one table.
 local function cleanMilestones(stored: any)
-	local flags = cleanFlags(stored, Milestones.List)
-	for id in cleanFlags(stored, Milestones.Frost) do
+	local flags = cleanFlags(stored, Milestones.LegacyList)
+	for id in cleanFlags(stored, Milestones.LegacyFrost) do
 		flags[id] = true
 	end
 	for id in cleanFlags(stored, RankRewards.List) do

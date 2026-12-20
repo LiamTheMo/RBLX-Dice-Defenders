@@ -8,7 +8,7 @@ Revision 2026-12-15 b (owner): Sanguine (Crimson Knight) is now a SECRET too and
 
 Revision 2026-12-16 (owner): **S04 Sanguine is a boss-only secret drop**, not a roll die. Only World 1's **Crimson Knight** boss (the W1B3 slot, rolled ability variant `CourtJester`) can drop it: `Balance.BossDice = { CourtJester = "S04" }`, rate `Balance.BossDieDrop` (0.01% at wave 1, +0.01% per wave, capped at 1%; rolled per seat at boss spawn, paid on the wave clear if the boss was killed; World 1 normal runs only, Hard worlds and stages roll no boss dice). It is excluded from every roll pool, the Shop random-die pools and the Featured banner (`Config/Roll`, `Rules/Shop` read `Balance.BossDice`); the roll pool Secrets are S01-S03; admin can still grant it. The odds are published in `Catalog.Repeat.Drops.BossDice` (Play tab "BOSS DICE" tile). No drop cutscene yet (the die just appears in the loot log).
 
-Counts (checked): 20 Common, 16 Rare, 12 Epic, 8 Legendary, 4 Mythic, 4 Secret = 64. Per world: W1 Rift Dungeon 17 (15 + 2 Secrets: Revenant, Sanguine), W2 Moonlit Mountain 15, W3 Spiral Town 16 (15 + Secret), W4 Cursed City 16 (15 + Secret). Names: 56 one-word, 7 two-word (89% one-word, target was 75%). Longest name 11 characters ("Black Spark"), all fit the HUD (limit 12).
+Counts (checked): 20 Common, 16 Rare, 12 Epic, 8 Legendary, 4 Mythic, 4 Secret = 64. Per world: W1 Rift Dungeon 17 (15 + 2 Secrets: Revenant, Sanguine), W2 Infinite Rooms 15, W3 Spiral Town 16 (15 + Secret), W4 Cursed City 16 (15 + Secret). Names: 56 one-word, 7 two-word (89% one-word, target was 75%). Longest name 11 characters ("Black Spark"), all fit the HUD (limit 12).
 
 ## 1. Rulings (reconciliation)
 
@@ -26,7 +26,7 @@ Counts (checked): 20 Common, 16 Rare, 12 Epic, 8 Legendary, 4 Mythic, 4 Secret =
 
 ## 2. The roster
 
-Columns: **Id** new id. **Name** final player-facing name. **W** world (1 Rift Dungeon, 2 Moonlit Mountain, 3 Spiral Town, 4 Cursed City). **Doc name** the name in the world draft. **Anime ref** internal only. **Model** = old die whose uploaded model is reused, or `TEMP` (section 4). **Icon** = old die whose icon is reused, or `TEMP` (section 4). **Ability** = old die whose Config/Dice numbers, rule table and VFX profile seed the new die (`idea:` = only the idea carries; `-` = nothing). **Evo** = evolution stages.
+Columns: **Id** new id. **Name** final player-facing name. **W** world (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed City). **Doc name** the name in the world draft. **Anime ref** internal only. **Model** = old die whose uploaded model is reused, or `TEMP` (section 4). **Icon** = old die whose icon is reused, or `TEMP` (section 4). **Ability** = old die whose Config/Dice numbers, rule table and VFX profile seed the new die (`idea:` = only the idea carries; `-` = nothing). **Evo** = evolution stages.
 
 ### Common (20)
 

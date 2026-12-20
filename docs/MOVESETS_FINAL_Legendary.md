@@ -59,7 +59,7 @@ Data: `src/shared/Movesets/Legendary.luau` (every number lives there). Row text 
 | 7 | x1.5 damage/radius, x1.25 buffs. Tap (45s cd, auto): toughest enemy +30% damage taken 6s, then hit 800% | `L07.collapse` shatter burst on the toughest |
 | Evo 1 | The streak curse lasts 30s and stacks 3 times | `L07.crack` |
 
-## L08 Bamboo (Moonlit Mountain) - growth
+## L08 Bamboo (Infinite Rooms) - growth
 | Tier | Rows (numbers) | VFX beats (Mv) |
 |---|---|---|
 | 3 | Enemy at 50% (5s cd): bamboo patch 10 studs, 5s, slow 30%, 30%/s. Every 6th hit: pierce 2 enemies 80% | `L08.grove` + `Zn`; `L08.shard` |

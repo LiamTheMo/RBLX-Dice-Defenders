@@ -17,17 +17,17 @@ Status: applied in code 2026-12-15. Display names only; ids (C01..S02), numbers 
 | R06 | Hex | Rank Mark | Rift Dungeon | Hunter rank chevron; marks enemies | hexagon rank chevrons |
 | R07 | Tithe | Loot Pouch | Rift Dungeon | Dungeon loot bag; kills pay MP | coin pouch |
 | S02 | Doomsday | Doom Crown | Rift Dungeon | Crown of a fallen ruler; drains health on a timer | jewelled crown |
-| C06 | Chill | Tide Form | Moonlit Mountain | Flowing water form, slows | water swirl wave |
-| C07 | Spark | Bolt Form | Moonlit Mountain | Lightning form, chains | lightning bolt |
-| C11 | Blast | Ember Burst | Moonlit Mountain | Ember burst of a flame form, splash | bomb with fire burst |
-| E01 | Emberstorm | Blaze Form | Moonlit Mountain | Swirling flame form; burn and detonate | flame swirl |
-| L08 | Overgrowth | Bamboo | Moonlit Mountain | Bamboo that grows every wave | bamboo shoot |
-| R01 | Frost | Mist Veil | Moonlit Mountain | Moonlit mist ring; slows and freezes | ice cloud ring with snowflakes |
-| R02 | Arc | Moon Slash | Moonlit Mountain | A moon crescent slash cascades | crescent slash |
-| R03 | Volley | Gale Cut | Moonlit Mountain | Three wind blades, three bolts | three green wind blades |
-| R04 | Venom | Wisteria | Moonlit Mountain | Wisteria, the flower that poisons demons | wisteria flowers |
-| R05 | Beacon | Lantern | Moonlit Mountain | Paper lantern lighting the night; aura | red paper lantern |
-| S01 | Wyvern | Dawn Form | Moonlit Mountain | Rising sun form; pierce and lane burn | sun disc |
+| C06 | Chill | Tide Form | Infinite Rooms | Flowing water form, slows | water swirl wave |
+| C07 | Spark | Bolt Form | Infinite Rooms | Lightning form, chains | lightning bolt |
+| C11 | Blast | Ember Burst | Infinite Rooms | Ember burst of a flame form, splash | bomb with fire burst |
+| E01 | Emberstorm | Blaze Form | Infinite Rooms | Swirling flame form; burn and detonate | flame swirl |
+| L08 | Overgrowth | Bamboo | Infinite Rooms | Bamboo that grows every wave | bamboo shoot |
+| R01 | Frost | Mist Veil | Infinite Rooms | Moonlit mist ring; slows and freezes | ice cloud ring with snowflakes |
+| R02 | Arc | Moon Slash | Infinite Rooms | A moon crescent slash cascades | crescent slash |
+| R03 | Volley | Gale Cut | Infinite Rooms | Three wind blades, three bolts | three green wind blades |
+| R04 | Venom | Wisteria | Infinite Rooms | Wisteria, the flower that poisons demons | wisteria flowers |
+| R05 | Beacon | Lantern | Infinite Rooms | Paper lantern lighting the night; aura | red paper lantern |
+| S01 | Wyvern | Dawn Form | Infinite Rooms | Rising sun form; pierce and lane burn | sun disc |
 | C08 | Anvil | Lucky Shoe | Spiral Town | Lucky horseshoe charm, bonus vs big foes | horseshoe |
 | C09 | Wager | Fate Charm | Spiral Town | Charm dice pair, random damage | two charm dice |
 | C10 | Shackle | Spirit Rope | Spiral Town | Sacred spirit rope seal; roots | rope wreath with seal tag |

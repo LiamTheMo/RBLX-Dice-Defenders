@@ -26,7 +26,7 @@ Which world a die is themed for is an art choice only: how dice drop or where th
 | L11 | Gate Vault (was Vault) | Economy bonus | Treasure gate vault | Gold keyhole light |
 | S02 | Doom Crown (was Doomsday) | Drains health every 15 attacks | Sovereign's crown (the guide allows a skull for this die) | Black-purple corona |
 
-## World 2: Moonlit Mountain (Demon Slayer homage), 11 dice
+## World 2: Infinite Rooms (Demon Slayer homage), 11 dice
 
 | ID | Current name | Mechanic (summary) | Motif for the icon | Effect identity (Epic and up) |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ The three boss dice (M03 to M05) currently drop from existing bosses, which the 
 | World | Dice | Common | Rare | Epic | Legendary | Mythic | Secret |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Rift Dungeon | 13 | 5 | 2 | 2 | 3 | 0 | 1 |
-| Moonlit Mountain | 11 | 3 | 5 | 1 | 1 | 0 | 1 |
+| Infinite Rooms | 11 | 3 | 5 | 1 | 1 | 0 | 1 |
 | Spiral Town | 10 | 3 | 0 | 3 | 4 | 0 | 0 |
 | Cursed City | 9 | 0 | 0 | 1 | 3 | 5 | 0 |
 

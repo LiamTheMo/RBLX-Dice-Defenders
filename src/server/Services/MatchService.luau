@@ -1127,7 +1127,7 @@ local function sendToFreshServer(player: Player): (boolean, string?)
 	return true, nil
 end
 
--- The Play menu's world pick (1 Rift Dungeon, 2 Moonlit Mountain, 3 Spiral Town, 4 Cursed City event). Feature access is checked against the player's admin identity.
+-- The Play menu's world pick (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed City event). Feature access is checked against the player's admin identity.
 local function handleSetWorld(player: Player, world: number, stage: number?): (boolean, string?)
 	local profile = ProfileService.Get(player)
 	if profile == nil then

@@ -6,7 +6,7 @@
 --   Items   { Kind = "Gem" | "Coin" | "TraitCrystal" | "Item" | "RandomDie", Id?, Text = "x10", Label? }
 --   Enemies { Id = "SnowSlime", Tone = "Normal" | "Fast" | "Elite" | "Boss" }   (Display.Enemies ids)
 --   Weapons { Kind = "Weapon", Id = "Icicle", Label = "Icicle", Rarity = "Rare", Text = "NEW" }
---   Codes   { Code = "FROST", Rewards = { chips as Items } }   (display copies of server/Config/Codes)
+--   Codes   { Code = "LEVELING", Rewards = { chips as Items } }   (display copies of server/Config/Codes)
 --   Text    (no cells: just Desc)
 --   Notes   "plain line"
 -- Any section may carry Desc = one paragraph shown under its heading.
@@ -43,27 +43,38 @@ end)
 
 -- One line per world: its name and intro, and one line per enemy role listing that world's looks (read from Shared/Worlds, so the
 -- list never drifts from the game).
-local ROLE_LABEL = { Grunt = "Normal", Runner = "Fast", Brute = "Elite", Boss = "Bosses" }
-local worldLines, worldSections = {}, {}
+local ROLE_TONE = { Grunt = "Normal", Runner = "Fast", Brute = "Elite", Boss = "Boss" }
+local function enemySection(world)
+	local items = {}
+	for _, role in Worlds.Roles do
+		for _, v in world.ByRole[role] or {} do
+			table.insert(items, { Id = v.Model, Name = v.Name, Tone = ROLE_TONE[role], Tag = "NEW" })
+		end
+	end
+	return { Kind = "Enemies", Title = `{world.Name} enemies`, Items = items }
+end
+local worldLines = {}
 for _, w in Worlds.Info do
 	table.insert(worldLines, `{w.Name}: {w.Intro}`)
-	local lines = {}
-	for _, role in Worlds.Roles do
-		local names = {}
-		for _, v in w.ByRole[role] or {} do
-			table.insert(names, v.Name)
-		end
-		table.insert(lines, `{ROLE_LABEL[role]}: {table.concat(names, ", ")}`)
-	end
-	table.insert(worldSections, {
-		Kind = "Notes",
-		Title = `{w.Name} enemies`,
-		Desc = "Enemies appear in a random order by type. Every boss comes with its own abilities and things to break.",
-		Items = lines,
-	})
 end
 
 return table.freeze({
+	{
+		Name = "BETA v0.01",
+		Date = "",
+		Title = "Infinite Rooms",
+		Banner = "BannerFrost",
+		Sections = {
+			{ Kind = "Text", Title = "Infinite Rooms", Desc = "Enter World 2 and face a new roster of enemies and bosses." },
+			enemySection(Worlds.Info[2]),
+			{ Kind = "Codes", Title = "Codes", Items = {
+				{ Code = "SLAYER", Rewards = {
+					{ Kind = "Coin", Text = "5000" }, { Kind = "Gem", Text = "5000" },
+					{ Kind = "TraitCrystal", Text = "25" },
+				} },
+			} },
+		},
+	},
 	{
 		Name = "BETA RELEASE",
 		Date = "Dec 15, 2026",
@@ -114,10 +125,7 @@ return table.freeze({
 				Title = "Tap to cast",
 				Desc = "Dice with an ultimate get a button on your deck. Tap it to cast, or switch on Auto Ultimate in Settings.",
 			},
-			worldSections[1],
-			worldSections[2],
-			worldSections[3],
-			worldSections[4],
+			enemySection(Worlds.Info[1]),
 			{
 				Kind = "Text",
 				Title = "Boss fights",
@@ -192,7 +200,7 @@ return table.freeze({
 						},
 					},
 					{
-						Code = "FROST",
+						Code = "LEVELING",
 						Rewards = {
 							{ Kind = "Coin", Text = "5000" },
 							{ Kind = "Gem", Text = "3000" },

@@ -3,6 +3,9 @@
 -- Images are owned by the experience's group (33284082); user-owned images fail in-game.
 
 local BossPortraits = {
+	CrescentLord = { Image = "rbxassetid://78843557761756", RectSize = Vector2.new(380, 380), Offset = Vector2.new(340, 60) },
+	DrumbeatFiend = { Image = "rbxassetid://101525887179432", RectSize = Vector2.new(340, 340), Offset = Vector2.new(300, 40) },
+	MountainSerpent = { Image = "rbxassetid://72490431033490", RectSize = Vector2.new(380, 380), Offset = Vector2.new(280, 35) },
 	FlowerCurse = { Image = "rbxassetid://128376729813460", Size = Vector2.new(256, 256) },
 	GoblinKing = { Image = "rbxassetid://98413462146998", Size = Vector2.new(64, 64) }, -- GoblinKing.png
 	CursedKing = { Image = "rbxassetid://71164671005746", Size = Vector2.new(64, 64) }, -- CursedKing.png

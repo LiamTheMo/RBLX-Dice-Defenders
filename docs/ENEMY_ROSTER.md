@@ -17,7 +17,7 @@ Reference images live in `Assets/Models/Enemies/_v2/References/<World>/<ID>_<Nam
 | W1B2 | Boss | Umbral Sovereign | Shadow ruler with spiked crown, flowing cape | tall, crown spikes | black/purple, cyan crown | shadow monarch | |
 | W1B3 | Boss | Gate Hydra | Three-headed serpent from a rift | three necks fanning | purple, cyan | dungeon beasts | |
 
-## World 2 "Moonlit Mountain" (Demon Slayer spirit) - deep blue, crimson, pale moon-white
+## World 2 "Infinite Rooms" (Demon Slayer spirit) - deep blue, crimson, pale moon-white
 
 | ID | Role | Name | Design | Silhouette | Nod | Status |
 |---|---|---|---|---|---|---|
@@ -69,6 +69,6 @@ Images live in `Assets/Models/Enemies/_v2/References/<World>/`; each world folde
 | World | Hero | Turnaround | Tool | Notes |
 |---|---|---|---|---|
 | W1 Rift Dungeon | 10/10 | 10/10 | Gemini | W1N1 hero is the original Scarab copy. Weak: hound and bat turnarounds are small; Gate Hydra is less faceted than the Scarab. |
-| W2 Moonlit Mountain | 10/10 | 10/10 | ChatGPT (Gemini limit hit) | Style slightly smoother than the Scarab. Bamboo Crawler reads as a centipede. Turnaround views are small in the 3:1 sheet. |
+| W2 Infinite Rooms | 10/10 | 10/10 | ChatGPT (Gemini limit hit) | Style slightly smoother than the Scarab. Bamboo Crawler reads as a centipede. Turnaround views are small in the 3:1 sheet. |
 | W3 Spiral Town | 3/10 | 2/10 | ChatGPT | BLOCKED by image limits (ChatGPT "out of images", Gemini "Limit Reached"). Missing: W3N3 turnaround, W3F1, W3F2, W3E1, W3E2, W3B1, W3B2, W3B3. |
 | W4 Cursed City | 0/10 | 0/10 | not started | same block |

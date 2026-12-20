@@ -42,6 +42,13 @@ local List = table.freeze({
 		Items = table.freeze({ TabletRare = 5, TabletEpic = 3, TabletLegendary = 1 }),
 	}), -- world 1 code.
 	code({
+		Id = "slayer",
+		Code = "SLAYER",
+		Gold = 5000,
+		Gems = 5000,
+		TraitCrystals = 25,
+	}), -- world 2 code.
+	code({
 		Id = "community",
 		Code = "COMMUNITY_REWARD",
 		Gold = 1500,

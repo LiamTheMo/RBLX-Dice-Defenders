@@ -23,7 +23,7 @@ Ideas are relative ("faster", "wider", "also"), each fitting the die's current m
 | R07 Loot Pouch | Kills pay more MP | Elites pay extra | Pouch also refunds part of a summon |
 | S02 Doom Crown | Drain comes sooner | Drain also slows | Crown drains the whole lane at once |
 
-## Moonlit Mountain
+## Infinite Rooms
 | Die | Pip 3 | Pip 5 | Pip 7 |
 |---|---|---|---|
 | C06 Tide Form | Slow lasts longer | Slow spreads to enemies nearby | Drenched enemies take extra from lightning dice |

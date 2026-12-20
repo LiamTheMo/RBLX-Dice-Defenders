@@ -150,7 +150,7 @@ local function duelPath(sign: number, endZ: number)
 	})
 end
 
--- Moonlit Mountain Solo starts at the rear-left entrance and returns to the left shoji exit.
+-- Infinite Rooms Solo starts at the rear-left entrance and returns to the left shoji exit.
 local moonlitSolo = line(O, {
 	{ -20.3, -15.5 },
 	{ -20.3, -13.1 },
@@ -250,7 +250,7 @@ local duelCamera = table.freeze({
 
 -- World 2 (harbour maps, boards stacked in z): Solo/Coop views; seat 1's co-op view is turned 180 degrees about the centre.
 local w2Solo = table.freeze({
-	Position = O + Vector3.new(0.1, 42, 35),
+	Position = O + Vector3.new(0.1, 47.49, 27.73),
 	LookAt = O + Vector3.new(0.1, 3.2, 0),
 	FieldOfView = 55,
 })

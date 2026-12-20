@@ -4,7 +4,7 @@ Data: `src/shared/Movesets/Rare.luau`. Text is generated from it (PipText). Not 
 
 Base rows (pip 1-2) are the die's Config/Dice core, unchanged (R03, R04, R05 descriptions need a number, see MOVESET_GAPS_Rare.md).
 
-## R01 Mist Veil (frost control, Moonlit Mountain)
+## R01 Mist Veil (frost control, Infinite Rooms)
 | Tier | Row |
 |---|---|
 | pip 3 | `brittle`: 3rd hit in a row, enemy takes +20% damage 4s. `rime`: on crit freeze 1s (boss slowed 20%). |
@@ -13,7 +13,7 @@ Base rows (pip 1-2) are the die's Config/Dice core, unchanged (R03, R04, R05 des
 
 VFX beats: `R01.brittle` cracked-ice overlay on target; `R01.rime` flash frost bloom; `R01.patch` + `Zn` pale mist pool on the lane; `R01.fog` full-lane white-blue wash with ice crystals.
 
-## R02 Moon Slash (crescent cascade, Moonlit Mountain)
+## R02 Moon Slash (crescent cascade, Infinite Rooms)
 | Tier | Row |
 |---|---|
 | pip 3 | `split`: on crit chain 2 enemies for 100%. `fullmoon`: every 5th hit hits every enemy for 50%. |
@@ -22,7 +22,7 @@ VFX beats: `R01.brittle` cracked-ice overlay on target; `R01.rime` flash frost b
 
 VFX beats: `R02.split` second crescent forks; `R02.fullmoon` huge silver arc across the lane (Ids = all hit); `R02.spill` arc continues behind the kill; `R02.rain` seven falling crescents (one per victim in `Ids`).
 
-## R03 Gale Cut (wind volley, Moonlit Mountain)
+## R03 Gale Cut (wind volley, Infinite Rooms)
 | Tier | Row |
 |---|---|
 | pip 3 | `shove`: 30% of hits push the target back 4% of the lane. `cyclone`: every 5th attack hits 5 random enemies for 150%. |
@@ -31,7 +31,7 @@ VFX beats: `R02.split` second crescent forks; `R02.fullmoon` huge silver arc acr
 
 VFX beats: `R03.shove` gust pop at target; `R03.cyclone` blades fan to each victim; `R03.tornado` + `Zn` green swirl on the lane; `R03.tailwind` wind streak over `Cl`-less neighbours; `R03.squall` lane-wide gale sweep.
 
-## R04 Wisteria (venom, Moonlit Mountain; core and look kept)
+## R04 Wisteria (venom, Infinite Rooms; core and look kept)
 | Tier | Row |
 |---|---|
 | pip 3 | `bloom`: on kill a 9-stud petal burst for 120%. `venom`: every 5th hit poison 20% damage/s for 6s. |
@@ -40,7 +40,7 @@ VFX beats: `R03.shove` gust pop at target; `R03.cyclone` blades fan to each vict
 
 VFX beats: `R04.bloom` lime petal burst at the dead enemy; `R04.venom` bubbling dose on target; `R04.numb` violet paralysis ring; `R04.nightbloom` wisteria blossoms bloom over every enemy (Ids = all).
 
-## R05 Lantern (support, Moonlit Mountain)
+## R05 Lantern (support, Infinite Rooms)
 | Tier | Row |
 |---|---|
 | pip 3 | `kindle`: each wave start adjacent dice +25% damage 10s. `beacon`: on every summon the new die +40% attack speed 5s. |

@@ -1,4 +1,4 @@
-# Dice V3, World 2: Moonlit Mountain (Demon Slayer homage)
+# Dice V3, World 2: Infinite Rooms (Demon Slayer homage)
 
 Status: DESIGN DRAFT, 2026-12-15. Design only: no code, no models, no publishing. 15 dice: 5 Common, 4 Rare, 3 Epic, 2 Legendary, 1 Mythic. No Secret in this world (Secrets are JJK and Dandadan).
 

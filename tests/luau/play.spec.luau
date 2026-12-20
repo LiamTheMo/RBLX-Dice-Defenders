@@ -131,58 +131,10 @@ test("standing: the player's line under the DR leaderboard", function()
 	expectEq(PlayLogic.standing(nil, false), "YOU - UNRANKED", "never played")
 end)
 
-test("milestones: one row per Catalog milestone, states from Meta", function()
-	local m = meta({
-		{ Id = "P10", Claimed = false, Claimable = true },
-		{ Id = "P20", Claimed = false, Claimable = false },
-	})
-	local rows = PlayLogic.milestones(CATALOG, m, {})
-	expectEq(#rows, #CATALOG.Milestones, "count")
-	local want =
-		{ "Claimable", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked", "Locked" } -- endless: every milestone is reachable
-	for i, row in rows do
-		expectEq(row.Id, CATALOG.Milestones[i].Id, "order " .. i)
-		expectEq(row.Wave, CATALOG.Milestones[i].Wave, "wave " .. i)
-		expectEq(row.State, want[i], "state " .. row.Id)
-		expectEq(#row.Chips, #CATALOG.Milestones[i].Rewards, "chips " .. row.Id)
-		expectEq(row.Busy, false, "busy " .. row.Id)
-	end
-	local function chipText(row)
-		local out = {}
-		for i, c in row.Chips do
-			out[i] = c.Kind .. (if c.Id then ":" .. c.Id else "") .. c.Text
-		end
-		return table.concat(out, "|")
-	end
-	local function gemsOf(milestone)
-		for _, r in milestone.Rewards do
-			if r.Kind == "Gems" then
-				return r.Amount
-			end
-		end
-		return 0
-	end
-	expectEq(
-		chipText(rows[1]),
-		"Gem" .. gemsOf(CATALOG.Milestones[1]) .. "|Item:TabletCommon5|Die:R011",
-		"P10: gems, shards, the tutorial's die"
-	)
-	expectEq(chipText(rows[2]), "Coin500|Item:TabletRare1", "P20")
-	expectEq(chipText(rows[5]), "Gem500|RandomDie:Legendary1", "P50: a random legendary die")
-	expectEq(chipText(rows[8]), "RandomDie:Legendary3", "P80")
-
-	expectEq(
-		PlayLogic.milestones(CATALOG, meta({ { Id = "P10", Claimed = true, Claimable = false } }))[1].State,
-		"Claimed",
-		"claimed"
-	)
-	expectEq(PlayLogic.milestones(CATALOG, nil)[1].State, "Locked", "no Meta: reachable is Locked")
-	local unreachable = table.clone(CATALOG)
-	unreachable.Milestones = table.clone(CATALOG.Milestones)
-	unreachable.Milestones[2] = table.clone(CATALOG.Milestones[2])
-	unreachable.Milestones[2].Reachable = false
-	expectEq(PlayLogic.milestones(unreachable, nil)[2].State, "Soon", "no Meta: an unreachable milestone is Soon")
-	expectEq(PlayLogic.milestones(CATALOG, m, { P10 = true })[1].Busy, true, "busy")
+test("infinite milestones are absent from the catalog", function()
+	expectEq(#CATALOG.Milestones, 0)
+	expectEq(#CATALOG.MilestonesFrost, 0)
+	expectEq(#PlayLogic.milestones(CATALOG, meta({ { Id = "P10", Claimable = true } })), 0)
 end)
 
 test("milestones: nil or malformed Catalog / Meta never errors", function()
@@ -190,7 +142,7 @@ test("milestones: nil or malformed Catalog / Meta never errors", function()
 	expectEq(#PlayLogic.milestones(nil, meta({ { Id = "P10", Claimable = true } })), 0, "Meta before Catalog")
 	expectEq(#PlayLogic.milestones({}, {}), 0, "empty")
 	local rows = PlayLogic.milestones(CATALOG, meta({ { Claimable = true }, "x", { Id = "P10", Claimable = true } }))
-	expectEq(rows[1].State, "Claimable", "bad Meta rows skipped")
+	expectEq(#rows, 0, "retired milestones stay hidden")
 	expectEq(#PlayLogic.repeatLines(nil), 0, "no payout before Catalog")
 	local bad = {
 		Milestones = {
@@ -316,9 +268,9 @@ end)
 
 test("world access uses server feature availability, not a saved unlock flag", function()
 	local old = PlayLogic.worlds({ AllUnlocked = true })
-	expectEq(old[2].Locked, true, "legacy profile flag cannot unlock Moonlit Mountain")
+	expectEq(old[2].Locked, true, "legacy profile flag cannot unlock Infinite Rooms")
 	local admin = PlayLogic.worlds({ FeatureAccess = { World2 = true }, StagesCleared = { W1S6 = true } })
-	expectEq(admin[2].Locked, false, "Moonlit Mountain opens with every Rift Dungeon stage cleared and the server's go-ahead")
+	expectEq(admin[2].Locked, false, "Infinite Rooms opens with every Rift Dungeon stage cleared and the server's go-ahead")
 	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = true } })[2].Locked, false, "server-approved admin access does not need a fabricated clear")
 	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = false }, StagesCleared = { W1S6 = true } })[2].Locked, true, "server denial still gates access")
 end)

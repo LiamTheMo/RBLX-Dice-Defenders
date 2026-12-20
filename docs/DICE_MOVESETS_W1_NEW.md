@@ -13,7 +13,7 @@ Real entries today (21 of 64): C01-C07, C14, C15, R01, R02, R04, R05, R06, E01, 
 | World | Dice | Real | Missing | Missing ids |
 |---|---|---|---|---|
 | 1 Rift Dungeon | 17 | 9 | 8 | R03 Swarmer, E02 Effigy, E03 Rimelord, L01 Carapax, L02 Warchant, M01 Dreadwing, S03 Revenant, **S04 Sanguine** (not in this task) |
-| 2 Moonlit Mountain | 15 | 6 | 9 | C08, C09, C10, R07, R08, E05, E06, L03, M02 |
+| 2 Infinite Rooms | 15 | 6 | 9 | C08, C09, C10, R07, R08, E05, E06, L03, M02 |
 | 3 Spiral Town | 16 | 3 | 13 | C11, C12, C13, R09, R10, R11, R12, E08, E09, L05, L06, M03, S01 |
 | 4 Cursed City | 16 | 3 | 13 | C16-C20, R13-R16, E10, E12, L08, S02 |
 | Total | 64 | 21 | 43 | 7 done here, 36 remain |

@@ -25,7 +25,7 @@ local FONT = Enum.Font.GothamBlack
 
 local BOARDS = {
 	DR = { Model = "Leaderboard_DR", Title = "TOP DICE RATING", Unit = "DR" },
-	Wave = { Model = "Leaderboard_Wave", Title = "TOP WAVES", Unit = "Wave", Tabs = { { "Wave", "RIFT DUNGEON" }, { "Wave2", "MOONLIT MOUNTAIN" } } },
+	Wave = { Model = "Leaderboard_Wave", Title = "TOP WAVES", Unit = "Wave", Tabs = { { "Wave", "RIFT DUNGEON" }, { "Wave2", "INFINITE ROOMS" } } },
 }
 
 local function text(props, parent)

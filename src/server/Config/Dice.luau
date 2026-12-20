@@ -1,6 +1,6 @@
 -- Dice.Deck is the starter deck (docs/DICE_CATALOG.md Common table); a match plays
 -- the profile's own Deck. The 64-die roster (docs/DICE_ROSTER_V3.md) is the single list: ids C01-C20, R01-R16, E01-E12, L01-L08,
--- M01-M04, S01-S04, one `world` tag each (1 Rift Dungeon, 2 Moonlit Mountain, 3 Spiral Town, 4 Cursed City). A die carried over
+-- M01-M04, S01-S04, one `world` tag each (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed City). A die carried over
 -- from the old roster keeps that die's numbers and rule table; every other die is a PLAIN attack (base x rate, no perk fields)
 -- whose description is the world doc's Pip 1-2 row until its moveset is authored (Shared/Movesets, docs/MOVESET_AUTHORING.md).
 -- Stats follow docs/DICE_REBALANCE_PROPOSAL.md: per-pip DPS (base x shots x rate) is

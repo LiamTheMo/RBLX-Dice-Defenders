@@ -92,31 +92,31 @@ Inventory.Items = table.freeze({
 		Name = "Lantern Ash",
 		Rarity = "Common",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Moonlit Mountain stage 1. Used to evolve dice.",
+		Description = "Earned by clearing Infinite Rooms stage 1. Used to evolve dice.",
 	}),
 	FpMat2 = entry({
 		Name = "Bamboo Talisman",
 		Rarity = "Rare",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Moonlit Mountain stage 2. Used to evolve dice.",
+		Description = "Earned by clearing Infinite Rooms stage 2. Used to evolve dice.",
 	}),
 	FpMat3 = entry({
 		Name = "Moon Fang",
 		Rarity = "Epic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Moonlit Mountain stage 3. Used to evolve dice.",
+		Description = "Earned by clearing Infinite Rooms stage 3. Used to evolve dice.",
 	}),
 	FpMat4 = entry({
 		Name = "Wisteria Bloom",
 		Rarity = "Legendary",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Moonlit Mountain stage 4. Used to evolve dice.",
+		Description = "Earned by clearing Infinite Rooms stage 4. Used to evolve dice.",
 	}),
 	FpMat5 = entry({
 		Name = "Crescent Core",
 		Rarity = "Mythic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Moonlit Mountain stage 5. Used to evolve dice.",
+		Description = "Earned by clearing Infinite Rooms stage 5. Used to evolve dice.",
 	}),
 	W3Mat1 = entry({
 		Name = "Lucky Charm",

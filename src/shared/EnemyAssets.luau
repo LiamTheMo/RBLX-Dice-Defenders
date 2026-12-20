@@ -16,6 +16,12 @@ export type Wings = { AssetId: number, Texture: number, Transparency: number }
 export type Entry = { AssetId: number, Texture: number, Variant: string, Tris: number, Cycle: number, Wings: Wings? }
 
 EnemyAssets.Models = table.freeze({
+	PorcelainMaw = table.freeze({ AssetId = 82648559587920, Texture = 122397885590413, Variant = "W2E1", Tris = 0, Cycle = 1.333333 }),
+	OrbWeaver = table.freeze({ AssetId = 122468054263169, Texture = 110354144174728, Variant = "W2E2", Tris = 0, Cycle = 1.333333 }),
+	SilkRevenant = table.freeze({ AssetId = 99331277938958, Texture = 112254863141390, Variant = "W2E3", Tris = 0, Cycle = 1.333333 }),
+	CrescentLord = table.freeze({ AssetId = 115270394976457, Texture = 135226903725481, Variant = "W2B1", Tris = 0, Cycle = 1.333333 }),
+	DrumbeatFiend = table.freeze({ AssetId = 101010466794888, Texture = 90974970669432, Variant = "W2B2", Tris = 0, Cycle = 1.333333 }),
+	MountainSerpent = table.freeze({ AssetId = 131322868206702, Texture = 136726719203871, Variant = "W2B3", Tris = 0, Cycle = 1.333333 }),
 	Ant = table.freeze({
 		AssetId = 86957775141446,
 		Texture = 125199106560041,

@@ -272,7 +272,7 @@ return {
 		},
 	},
 
-	-- R07 Taiko (Moonlit Mountain): rhythm. A beat meter from kills, a loud finale every 4th hit, merges quicken the row, a three-blast score.
+	-- R07 Taiko (Infinite Rooms): rhythm. A beat meter from kills, a loud finale every 4th hit, merges quicken the row, a three-blast score.
 	R07 = {
 		meters = { beat = { max = 4 } },
 		moves = {
@@ -319,7 +319,7 @@ return {
 		},
 	},
 
-	-- R08 Bamboo (Moonlit Mountain): muzzled until woken. A bite that roots, pink fire, burning kills burst, a rest between waves.
+	-- R08 Bamboo (Infinite Rooms): muzzled until woken. A bite that roots, pink fire, burning kills burst, a rest between waves.
 	R08 = {
 		moves = {
 			{

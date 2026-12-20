@@ -158,7 +158,7 @@ Phases: 1 = GravityHymn, RaiderCall; 2 = HellfireMeteor, WarChant, RaiderCall; 3
 
 Armoured summons need no new op: `Summon` with `Kinds = { "Brute" }` (Enemies.Kinds.Brute is armored).
 
-## 4. World 2, Moonlit Mountain (Demon Slayer homage; looks W2B1 to W2B3)
+## 4. World 2, Infinite Rooms (Demon Slayer homage; looks W2B1 to W2B3)
 Variants AvalancheKing / BlizzardShaman / IceDragon. Names per roster: **Ribbon Queen** (RibbonQueen), **Drum Demon** (DrumDemon), **Silk Matriarch** (SilkMatriarch). Their legacy first-phase abilities keep their hand-made frost VFX until re-done.
 
 ### 4.1 Ribbon Queen - sashes and silk

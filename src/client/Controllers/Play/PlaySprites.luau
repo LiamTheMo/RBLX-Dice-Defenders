@@ -87,9 +87,9 @@ return {
 		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerDice.png
 	BannerFrost = {
-		Image = "rbxassetid://100567153508650", -- FrostPeaks.png (2026-12-11)
-		Size = Vector2.new(1944, 809),
-		Ink = Rect.new(0, 0, 1944, 809),
+		Image = "rbxassetid://125045901755523", -- Assets/UI/icons/menus/world2.png
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerFrost.png
 	BannerMagma = {
 		Image = "rbxassetid://111828937545581",

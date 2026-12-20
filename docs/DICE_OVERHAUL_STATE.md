@@ -41,7 +41,7 @@ The owner forbids stopping for approvals: every open question below was ruled wi
 | D | W1 Legendary/Mythic/Secret: L01 Carapax, L02 Warchant, M01 Dreadwing, S03 Revenant | gems + largest budgets; all four placeholder movesets | 32 |
 | H | W1 Secret boss-only drop: S04 Sanguine (not in the 16-die pilot, O-024) | runs right after D in the same world so the W1 kit and tooling are warm; needs its BRIEF.md written first (planner task, open); its stills join the G5 package only if finished, never delay G5 | 8 |
 | P | PILOT REVIEW: contact sheets + 5 beat stills per die to the owner (G5), after the G1 16-die board render passes | gate | 0 |
-| E | W2 Moonlit Mountain (15 dice: C06-C10, R05-R08, E04-E06, L03, L04, M02) | after owner OK | ~100 |
+| E | W2 Infinite Rooms (15 dice: C06-C10, R05-R08, E04-E06, L03, L04, M02) | after owner OK | ~100 |
 | F | W3 Spiral Town (16: C11-C15, R09-R12, E07-E09, L05, L06, M03, S01) | | ~105 |
 | G | W4 Cursed City (16: C16-C20, R13-R16, E10-E12, L07, L08, M04, S02) | | ~105 |
 

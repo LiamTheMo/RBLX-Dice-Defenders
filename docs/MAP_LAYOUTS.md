@@ -23,7 +23,7 @@ G~~~~~~~~~~~~~~~~~~+    G~~~~+      +~~~~G                G~~~+   |   +~~~G
 - Relative lengths: Solo L = 1.0; Co-op A = 0.65 each, B = 0.35 (A + B ~ L); Duel L = 1.0 each.
 - Status: Solo (overview, beauty, topdown, props), Co-op (overview, beauty, topdown) and Duel (overview, topdown) all done. Co-op and Duel are near perfectly mirrored. Solo topdown has a small hidden path gap under the board edge (cosmetic).
 
-## World 2 - Moonlit Mountain (status: DONE, all 9 images)
+## World 2 - Infinite Rooms (status: DONE, all 9 images)
 
 - Description: bamboo forest and mountain shrine path at night under a huge pale moon, red torii gate spawns enemies, shrine staircase is the exit, stone lanterns line the board, small waterfall and maple trees.
 - Palette: deep indigo and blue, crimson (torii, banners, maple), pale moon white, warm lantern orange accents.

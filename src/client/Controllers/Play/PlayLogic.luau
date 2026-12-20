@@ -15,7 +15,7 @@ PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
 -- Each opens once every stage of the world before it is cleared; World 4 is the event world (Event = true): the server's
 -- FeatureAccess.World4 alone opens it.
 PlayLogic.LOCKED_WORLDS = table.freeze({
-	table.freeze({ Id = "MoonlitMountain", Name = "MOONLIT MOUNTAIN", Art = "WorldFrost", World = 2 }),
+	table.freeze({ Id = "MoonlitMountain", Name = "INFINITE ROOMS", Art = "WorldFrost", World = 2 }),
 	table.freeze({ Id = "SpiralTown", Name = "SPIRAL TOWN", Art = "WorldMagma", World = 3 }),
 	table.freeze({ Id = "CursedCity", Name = "CURSED CITY", Art = "WorldShadow", World = 4, Event = true }),
 })
@@ -492,7 +492,7 @@ local function world2Rep(rep: any, w2: any): any
 	return out
 end
 
--- `world` 2-4 (Moonlit Mountain, Spiral Town, Cursed City): the same tiles with the hard-world rules (x1.5 rewards, no boss dice) plus the Trait Crystal chance.
+-- `world` 2-4 (Infinite Rooms, Spiral Town, Cursed City): the same tiles with the hard-world rules (x1.5 rewards, no boss dice) plus the Trait Crystal chance.
 function PlayLogic.repeatTiles(
 	catalog: any,
 	world: number?

@@ -19,7 +19,7 @@ Stages.FirstTraitCrystals = 3 -- every first clear also pays this many Trait Cry
 -- One material per stage per world (Inventory.Items, Kind "Material"): the evolving system spends them.
 Stages.Material = table.freeze({
 	table.freeze({ "DkMat1", "DkMat2", "DkMat3", "DkMat4", "DkMat5" }), -- World 1: Rift Dungeon (ids kept from Dice Kingdom)
-	table.freeze({ "FpMat1", "FpMat2", "FpMat3", "FpMat4", "FpMat5" }), -- World 2: Moonlit Mountain (ids kept from Frost Peaks)
+	table.freeze({ "FpMat1", "FpMat2", "FpMat3", "FpMat4", "FpMat5" }), -- World 2: Infinite Rooms (ids kept from Frost Peaks)
 	table.freeze({ "W3Mat1", "W3Mat2", "W3Mat3", "W3Mat4", "W3Mat5" }), -- World 3: Spiral Town
 	table.freeze({ "W4Mat1", "W4Mat2", "W4Mat3", "W4Mat4", "W4Mat5" }), -- World 4: Cursed City (event)
 })
