@@ -138,6 +138,51 @@ test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", f
 	expect(none.Empty and #none.Rows == 0, "empty state")
 end)
 
+test("default selection: keep the current die, else the first Ready, else the first listed, else none", function()
+	local rows = { { Id = "L05", Chip = "NeedLevel" }, { Id = "L02", Chip = "Ready" }, { Id = "L07", Chip = "Ready" } }
+	expectEq(EvolveLogic.defaultSelection(rows, nil), "L02", "first Ready")
+	expectEq(EvolveLogic.defaultSelection(rows, "L07"), "L07", "still listed")
+	expectEq(EvolveLogic.defaultSelection(rows, "C01"), "L02", "no longer listed")
+	expectEq(EvolveLogic.defaultSelection({ rows[1] }, nil), "L05", "first listed when none is Ready")
+	expectEq(EvolveLogic.defaultSelection({}, "L02"), nil, "empty list")
+end)
+
+test("requirements: have / need / missing, both worlds summed; none without a cost", function()
+	local on = table.clone(cat.Evolution)
+	on.Enabled = true
+	local cost = Evolution.Cost("L02", 1)
+	local mat = Stages.Material[1][cost.Tier]
+	local short = EvolveLogic.requirements(
+		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = { [mat] = cost.Amount - 2 } })),
+		{ [mat] = "Shard" }
+	)
+	expectEq(#short, 1, "one row")
+	expect(short[1].Have == cost.Amount - 2 and short[1].Need == cost.Amount and short[1].Missing == 2, "short by two")
+	expect(not short[1].Enough and short[1].Id == mat and short[1].Name == "Shard", "id and name")
+	local enough = EvolveLogic.requirements(
+		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = { [mat] = cost.Amount + 5 } }))
+	)
+	expect(enough[1].Enough and enough[1].Missing == 0, "enough")
+	expectEq(
+		#EvolveLogic.requirements(EvolveLogic.state(input("L02", "Legendary", { Evo = 1 }))),
+		0,
+		"maxed has no cost"
+	)
+	expectEq(#EvolveLogic.requirements(nil), 0, "no state")
+end)
+
+test("What's New: the EVO row split into at most three lines; none for a die without that stage", function()
+	for _, d in cat.Dice do
+		if d.Rarity == "Legendary" then
+			local lines = EvolveLogic.whatsNew(d.Id, 1)
+			expect(#lines >= 1 and #lines <= 3, d.Id .. " has 1-3 lines")
+			expectEq(#EvolveLogic.whatsNew(d.Id, 2), 0, d.Id .. " has no stage 2")
+		end
+	end
+	expectEq(#EvolveLogic.whatsNew("C01", 1), 0, "commons never evolve")
+	expectEq(#EvolveLogic.whatsNew("nope", 1), 0, "unknown die")
+end)
+
 test("Bag Dice detail has no EVOLVE button any more", function()
 	local meta = { Gold = 0, Deck = {}, Items = {}, Dice = { { Id = "L02", Level = 15, Copies = 0 } } }
 	local item = DiceTab.GetItems(meta, cat)[1]

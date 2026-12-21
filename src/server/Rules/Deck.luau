@@ -62,6 +62,14 @@ function Deck.Equip(profile: any, ids: any): (boolean, string?)
 	return true, nil
 end
 
+-- A profile that never played and has an empty deck gets the five starters equipped (join path; no schema change).
+function Deck.EquipStartersIfNew(profile: any): boolean
+	if profile.RunsPlayed ~= 0 or #profile.Deck > 0 then
+		return false
+	end
+	return (Deck.Equip(profile, Dice.Deck))
+end
+
 function Deck.IsReady(profile): boolean
 	return Deck.Check(profile.Dice, profile.Deck) and #profile.Deck == Deck.SIZE
 end

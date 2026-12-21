@@ -81,7 +81,27 @@ end
 
 local function build(root, Z, onShow)
 	local left = panel(root, 0, 0, LEFT_W, H, Z + 1)
-	local nextUp = panel(left, 12, 12, LEFT_W - 24, 64, Z + 2, Color3.fromRGB(14, 18, 30), BLUE)
+	local render, tab -- tab = the chapter shown (1 or 2); chapter II stays locked until every chapter I step is claimed
+	local tabBtn = {}
+	for c = 1, 2 do
+		local b = Parts.button(left, {
+			Name = "Chapter" .. c,
+			Style = "Grey",
+			Label = if c == 1 then "CHAPTER I" else "CHAPTER II",
+			TextSize = 22,
+			Size = UDim2.fromOffset((LEFT_W - 36) // 2, 38),
+		})
+		b.Position, b.ZIndex = UDim2.fromOffset(12 + (c - 1) * ((LEFT_W - 36) // 2 + 12), 10), Z + 3
+		b.Label.ZIndex = Z + 4
+		b.Activated:Connect(function()
+			if b:GetAttribute("Enabled") ~= false and tab ~= c then
+				tab = c
+				render()
+			end
+		end)
+		tabBtn[c] = b
+	end
+	local nextUp = panel(left, 12, 56, LEFT_W - 24, 64, Z + 2, Color3.fromRGB(14, 18, 30), BLUE)
 	local nextIcon = make("ImageLabel", { -- the current step's picture
 		BackgroundTransparency = 1,
 		ScaleType = Enum.ScaleType.Fit,
@@ -108,8 +128,8 @@ local function build(root, Z, onShow)
 		Name = "GuideList",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(12, 88),
-		Size = UDim2.new(1, -24, 1, -100),
+		Position = UDim2.fromOffset(12, 132),
+		Size = UDim2.new(1, -24, 1, -144),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 5,
@@ -215,10 +235,26 @@ local function build(root, Z, onShow)
 	local ROW_H, ROW_W = 122, LEFT_W - 24 - 12 - 5
 	local ROW_SCALE = 1.2 -- every row is drawn this much bigger (rewards included)
 	local DW = math.floor(ROW_W / ROW_SCALE) -- the design width of a row
-	local function render()
+	function render()
 		local meta = NetClient.LastMeta
-		local rows = QuestLogic.guideRows(meta and meta.Quests)
-		local chapter = QuestLogic.guideChapter(meta and meta.Quests) -- the chapter the progress panel and the final reward follow
+		local current = QuestLogic.guideChapter(meta and meta.Quests) -- II once every chapter I step is claimed
+		if tab == nil or tab > current then
+			tab = current
+		end
+		local chapter = tab -- the chapter the list, progress panel and final reward follow
+		for c, b in tabBtn do
+			Parts.setButton(b, {
+				Style = if c == chapter then "Blue" else "Grey",
+				Label = if c == 2 and current < 2 then "CHAPTER II  LOCKED" else if c == 1 then "CHAPTER I" else "CHAPTER II",
+				Enabled = c <= current,
+			})
+		end
+		local rows = {}
+		for _, q in QuestLogic.guideRows(meta and meta.Quests) do
+			if q.Chapter == chapter then
+				table.insert(rows, q)
+			end
+		end
 		local indexIn, countIn = {}, {} -- a step's number inside its own chapter, and the chapter's step count
 		for i, q in rows do
 			countIn[q.Chapter] = (countIn[q.Chapter] or 0) + 1
@@ -555,7 +591,7 @@ local function build(root, Z, onShow)
 		fill.Size = UDim2.fromScale(pct, 1)
 		fill.Visible = nDone > 0
 		progNote.Text = if nDone >= chapterTotal then "Every step complete" else `{chapterTotal - nDone} more steps to go`
-		finalRow = QuestLogic.guideFinal(meta and meta.Quests) -- the reward for finishing the whole Guidebook
+		finalRow = QuestLogic.guideFinal(meta and meta.Quests, chapter) -- the reward for finishing the whole Guidebook
 		local chips = if finalRow then rewardsFor(finalRow) else {}
 		local csig = ""
 		for _, chip in chips do

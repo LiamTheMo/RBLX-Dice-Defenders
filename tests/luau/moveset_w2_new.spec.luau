@@ -995,7 +995,7 @@ test(
 			end
 			local core = 0
 			for _, move in def.moves do
-				if move.pip == 1 and fired(low, id)[move.id] then
+				if (move.pip == 1 or move.evo ~= nil) and fired(low, id)[move.id] then -- an evolved die keeps its Evo moves at any pip
 					core += 1
 				end
 			end

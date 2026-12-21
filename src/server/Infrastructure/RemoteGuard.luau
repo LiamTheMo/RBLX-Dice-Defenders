@@ -11,6 +11,8 @@ local Party = require(script.Parent.Parent.Rules.Party)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Gift = require(script.Parent.Parent.Rules.Gift)
+local Challenges = require(script.Parent.Parent.Rules.Challenges)
+local Raids = require(script.Parent.Parent.Rules.Raids)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local Roll = require(script.Parent.Parent.Rules.Roll)
@@ -61,6 +63,8 @@ RemoteGuard.Specs = table.freeze({
 			return Worlds.Valid(world) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
 		end,
 	}),
+	StartChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
+	StartRaid = table.freeze({ argc = 2, check = Raids.Shape }), -- (index)
 	Summon = table.freeze({ argc = 1 }),
 	EquipDeck = table.freeze({ argc = 2, check = Deck.Shape }),
 	TeamAction = table.freeze({ argc = 3, check = Teams.Shape }),

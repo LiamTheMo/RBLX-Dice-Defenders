@@ -120,7 +120,11 @@ function PlayLogic.worlds(snap: any)
 	for _, w in PlayLogic.LOCKED_WORLDS do
 		local met = w.Event == true
 			or (snap ~= nil and snap.FeatureAccess ~= nil and snap.FeatureAccess[`World{w.World}`] == true)
-			or (snap ~= nil and type(snap.StagesCleared) == "table" and snap.StagesCleared[`W{w.World - 1}S{PlayLogic.STAGE_COUNT}`] == true)
+			or (
+				snap ~= nil
+				and type(snap.StagesCleared) == "table"
+				and snap.StagesCleared[`W{w.World - 1}S{PlayLogic.STAGE_COUNT}`] == true
+			)
 		table.insert(out, {
 			Id = w.Id,
 			Name = w.Name,
@@ -403,9 +407,7 @@ end
 
 -- A boss die's row: starts at the wave 1 chance and rises each wave.
 local function bossChanceText(d: any, boss: string?): string
-	return `{boss or "Boss"}: {pct(d.StartPct)}% at wave {d.From}, +{pct(d.PerWavePct)}%/wave ({pct(
-		d.MaxPct
-	)}% CAP)`
+	return `{boss or "Boss"}: {pct(d.StartPct)}% at wave {d.From}, +{pct(d.PerWavePct)}%/wave ({pct(d.MaxPct)}% CAP)`
 end
 
 -- Chance-drop tiles from Catalog.Repeat.Drops: shards (one roll each per cleared wave) and boss dice (one roll per boss spawn, per seat
@@ -433,7 +435,12 @@ local function addDrops(tiles: { any }, rep: any)
 		for _, id in boss.Dice do
 			table.insert(
 				bc,
-				{ Kind = "Die", Id = id, Rarity = (boss.Rarities or {})[id] or "Mythic", Text = `{pct(boss.StartPct)}%` }
+				{
+					Kind = "Die",
+					Id = id,
+					Rarity = (boss.Rarities or {})[id] or "Mythic",
+					Text = `{pct(boss.StartPct)}%`,
+				}
 			)
 			table.insert(brows, { Kind = "Die", Id = id, Text = bossChanceText(boss, (boss.Bosses or {})[id]) })
 		end
@@ -501,7 +508,12 @@ function PlayLogic.repeatTiles(
 	if type(rep) ~= "table" then
 		return {}, nil
 	end
-	local w2 = if world ~= nil and world >= 2 and catalog and type(catalog.World2) == "table" then catalog.World2 else nil
+	local w2 = if world ~= nil
+			and world >= 2
+			and catalog
+			and type(catalog.World2) == "table"
+		then catalog.World2
+		else nil
 	if w2 then
 		rep = world2Rep(rep, w2)
 	end
@@ -606,6 +618,217 @@ function PlayLogic.repeatTiles(
 		})
 	end
 	return tiles, if #boss > 0 then "BOSS WAVE: " .. table.concat(boss, " ") else nil
+end
+
+-- "12:05" under an hour, "3:12:05" above; 0 once the time has passed (the next Meta swaps the challenge).
+function PlayLogic.countdown(endsAt: number, now: number): string
+	local left = math.max(0, math.floor(endsAt - now))
+	local h, m, sec = left // 3600, left // 60 % 60, left % 60
+	return if h > 0 then string.format("%d:%02d:%02d", h, m, sec) else string.format("%d:%02d", m, sec)
+end
+
+-- Reward lines (Rewards.Lines) as reward-cell chips.
+function PlayLogic.chips(lines: any)
+	local out = {}
+	for _, r in (if type(lines) == "table" then lines else {}) :: { any } do
+		if type(r) == "table" then
+			table.insert(out, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = PlayLogic.short(r.Amount) })
+		end
+	end
+	return out
+end
+
+-- Raid tab (Meta.Raid from Rules/Raids.View, the party from the State snapshot). Returns nil until the first Meta.
+-- Party: "None" | "Waiting" (alone in a party) | "NotReady" | "Ready" (partner pressed READY in the CO-OP popup; the server re-checks).
+function PlayLogic.raid(meta: any, now: number, snap: any?, myUserId: number)
+	local r = meta and meta.Raid
+	if type(r) ~= "table" or type(r.Attempts) ~= "number" then
+		return nil
+	end
+	local party = "None"
+	local p = snap and snap.Party
+	if type(p) == "table" and type(p.Members) == "table" then
+		party = "Waiting"
+		for _, m in p.Members :: { any } do
+			if m.UserId ~= myUserId then
+				party = if m.Ready == true then "Ready" else "NotReady"
+			end
+		end
+	end
+	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Raids ~= true -- COMING SOON for non-admins
+	local locked = soon or r.Locked == true or (snap ~= nil and snap.CanSolo == false)
+	local out: any = {
+		Index = r.Index,
+		Name = tostring(r.Name),
+		Desc = tostring(r.Desc),
+		Portrait = r.Portrait,
+		BossName = tostring(r.BossName),
+		Attempts = r.Attempts,
+		Max = r.MaxAttempts,
+		FirstDone = r.FirstDone == true,
+		Chips = PlayLogic.chips(r.Rewards),
+		Party = party,
+		Locked = locked,
+		Soon = soon,
+		State = if locked then "Locked" elseif r.Attempts <= 0 then "Spent" else "Ready",
+		DayClock = PlayLogic.countdown(r.DayEndsAt or 0, now),
+		DayEndsAt = r.DayEndsAt or 0,
+	}
+	out.Key = `{r.Index}|{r.Attempts}|{party}|{out.State}|{soon}|{out.FirstDone}|{r.Boss}`
+	return out
+end
+
+-- Challenges tab (Meta.Challenges from Rules/Challenges.View): one card per challenge plus the daily chest, with reward cells in the
+-- stage-row chip form. State: "Ready" | "Done". Key changes whenever anything but the countdown does (the View rebuilds on it).
+-- Returns nil until the first Meta.
+function PlayLogic.challenges(meta: any, now: number, snap: any?)
+	local c = meta and meta.Challenges
+	if type(c) ~= "table" or type(c.Hourly) ~= "table" or type(c.Daily) ~= "table" then
+		return nil
+	end
+	local chips = PlayLogic.chips
+	local keys = {}
+	local function row(kind: string, title: string, r: any)
+		table.insert(keys, `{r.Key}{if r.Done then "!" else ""}`)
+		return {
+			Kind = kind,
+			Index = r.Index,
+			Title = title,
+			Name = tostring(r.Name),
+			Desc = tostring(r.Desc),
+			Chips = chips(r.Rewards),
+			State = if r.Done == true then "Done" else "Ready",
+		}
+	end
+	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Challenges ~= true -- COMING SOON for non-admins
+	local out: any = { Soon = soon, Locked = soon or c.Locked == true or (snap ~= nil and snap.CanSolo == false) } -- Stage 1 not cleared, or no Solo run here (a Duel server)
+	out.Hourly = row("Hourly", "THIS HOUR", c.Hourly)
+	out.Daily = {}
+	local left = 0
+	for i, r in c.Daily :: { any } do
+		table.insert(out.Daily, row("Daily", `DAILY {i}`, r))
+		if r.Done ~= true then
+			left += 1
+		end
+	end
+	local chest = if type(c.Chest) == "table" then c.Chest else {}
+	out.Chest = { Chips = chips(chest.Rewards), Done = chest.Done == true, Left = left }
+	out.HourlyClock = PlayLogic.countdown(c.Hourly.EndsAt or 0, now)
+	out.DailyClock = PlayLogic.countdown(c.DailyEndsAt or 0, now)
+	out.HourlyEndsAt, out.DailyEndsAt = c.Hourly.EndsAt or 0, c.DailyEndsAt or 0
+	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{chest.Done == true}`
+	return out
+end
+
+-- Game-mode select page: one card per mode. Page = the View page the card opens (1 story, 2 1v1, 3 challenges, 4 raids); Group = its
+-- heading; Tall = a full-height card, the others stack two to a column (in this order). Sub = the coloured subtitle line.
+-- Soon = the mode's server feature is off for this player (COMING SOON ribbon; the page still opens, its buttons stay off).
+PlayLogic.MODES = table.freeze(({
+	table.freeze({
+		Id = "Story",
+		Page = 1,
+		Group = "PROGRESSION",
+		Name = "STORY",
+		Sub = "Progressive Gamemode",
+		Tall = true,
+	}),
+	table.freeze({
+		Id = "Raids",
+		Page = 4,
+		Group = "PROGRESSION",
+		Name = "RAIDS",
+		Sub = "Difficult Gamemode",
+		Feature = "Raids",
+	}),
+	table.freeze({
+		Id = "Challenges",
+		Page = 3,
+		Group = "PROGRESSION",
+		Name = "CHALLENGES",
+		Sub = "Reward Gamemode",
+		Feature = "Challenges",
+	}),
+	table.freeze({
+		Id = "Duel",
+		Page = 2,
+		Group = "COMPETITIVE",
+		Name = "1V1",
+		Sub = "Competitive Gamemode",
+		Tall = true,
+	}),
+}) :: { any })
+
+-- A MODES id or page number -> its page (nil for anything else: the select page). Lobby passes a menu's own tab argument to Toggle,
+-- which is not a mode: only a known id or a page 1-4 counts.
+function PlayLogic.modePage(mode: any): number?
+	for _, m in PlayLogic.MODES do
+		if mode == m.Id or mode == m.Page then
+			return m.Page
+		end
+	end
+	return nil
+end
+
+-- rating = RatingLogic.rating(...) (nil on an old snapshot). Returns the MODES rows plus Lines (the 1-2 info lines), Soon, and the art
+-- hints the view reads: Rank ("Bronze2" RankSprites key, Duel) / Portrait (BossPortraitSprites key, Raids). Key changes with any of them.
+function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, rating: any?)
+	local out = {}
+	for _, m in PlayLogic.MODES do
+		local row: any = {
+			Id = m.Id,
+			Page = m.Page,
+			Group = m.Group,
+			Name = m.Name,
+			Sub = m.Sub,
+			Tall = m.Tall == true,
+			Lines = {},
+			Soon = false,
+		}
+		if m.Feature then
+			row.Soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess[m.Feature] ~= true
+		end
+		if m.Id == "Story" then
+			local w = PlayLogic.worlds(snap)[1]
+			row.Frac = w.Stages / PlayLogic.STAGE_COUNT -- the card's progress bar
+			table.insert(row.Lines, `WORLD 1, STAGE {math.min(w.Stages + 1, PlayLogic.STAGE_COUNT)}`)
+			table.insert(row.Lines, `{w.Stages}/{PlayLogic.STAGE_COUNT} STAGES CLEARED`)
+			if w.Best ~= "--" then
+				table.insert(row.Lines, `BEST WAVE {w.Best}`)
+			end
+		elseif m.Id == "Duel" then
+			local r = rating or { Rank = "Bronze", Tier = 1, DR = 0, Wins = 0, Losses = 0 }
+			row.Rank = `{r.Rank}{r.Tier}`
+			table.insert(row.Lines, `{string.upper(r.Rank)} {ROMAN[r.Tier] or "I"}: {r.DR} DR`)
+			table.insert(row.Lines, `{r.Wins} WINS  {r.Losses} LOSSES`)
+		elseif m.Id == "Challenges" then
+			local c = PlayLogic.challenges(meta, now, snap)
+			if c then
+				local done = 0
+				for _, d in c.Daily do
+					done += if d.State == "Done" then 1 else 0
+				end
+				table.insert(row.Lines, "Rotating challenges")
+				table.insert(
+					row.Lines,
+					`HOURLY {if c.Hourly.State == "Done" then "DONE" else "READY"}  DAILY {done}/{#c.Daily}`
+				)
+			else
+				table.insert(row.Lines, "Rotating challenges")
+			end
+			table.insert(row.Lines, "Modifiers, bonus rewards")
+		else
+			local r = PlayLogic.raid(meta, now, snap, myUserId)
+			if r then
+				row.Portrait = r.Portrait
+				table.insert(row.Lines, `ATTEMPTS: {r.Attempts}/{r.Max}`)
+				table.insert(row.Lines, `BOSS: {string.upper(r.BossName)}`)
+			end
+		end
+		row.Key =
+			`{m.Id}|{row.Soon}|{row.Frac or ""}|{row.Rank or ""}|{row.Portrait or ""}|{table.concat(row.Lines, "|")}`
+		table.insert(out, row)
+	end
+	return out
 end
 
 function PlayLogic.worldClear(snap: any): boolean

@@ -153,7 +153,7 @@ function DiceStatsLogic.build(input: any)
 	local abilityRows = {}
 	for _, r in rows or {} do
 		local stage = tonumber(string.match(r.Key, "^evo(%d)$"))
-		local on = if stage then stage <= evo and pip >= 7 else stats.OnBoard and pip >= r.Pips
+		local on = if stage then stage <= evo else stats.OnBoard and pip >= r.Pips
 		table.insert(abilityRows, {
 			Key = r.Key,
 			Icon = if stage then "evo" else "pip",

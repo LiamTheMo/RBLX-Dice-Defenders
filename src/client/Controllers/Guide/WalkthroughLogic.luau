@@ -32,6 +32,7 @@ local STEPS = {
 		},
 	},
 	G3 = { -- Start a Game
+		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" }, -- the Play menu opens on the mode select
 		{ Open = "Play", Hud = "Play", Text = "Press SOLO.", Target = "GuideSolo" },
 	},
 	G2 = { -- Daily Reward
@@ -49,7 +50,13 @@ local STEPS = {
 	G11 = { -- Equip five dice
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select your best die first.", Target = "GuideEquipDie" },
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press EQUIP.", Target = "Equip" },
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Tap an equipped die to replace it.", Target = "GuideSwapGrid" },
+		{
+			Open = "Bag",
+			Hud = "Bag",
+			Label = "Dice",
+			Text = "Tap an equipped die to replace it.",
+			Target = "GuideSwapGrid",
+		},
 	},
 	G5 = { -- Use a Shard (the lobby's Items button opens the Bag on its Items tab)
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a shard.", Target = "GuideTablet" },
@@ -63,7 +70,13 @@ local STEPS = {
 	},
 	G8 = { -- Reroll a Trait
 		{ Walk = "Trait", Text = "Go to Trait Reroll.", Until = "Trait" }, -- moves on by itself once the menu opens
-		{ Open = "Trait", Walk = "Trait", OpenText = "Open Trait Reroll.", Text = "Tap here to pick a die.", Target = "SelectDice" },
+		{
+			Open = "Trait",
+			Walk = "Trait",
+			OpenText = "Open Trait Reroll.",
+			Text = "Tap here to pick a die.",
+			Target = "SelectDice",
+		},
 		{ Open = "Trait", Text = "Choose a die.", Target = "GuideTraitGrid", Gone = true }, -- moves on once the picker closes
 		{ Open = "Trait", Text = "Press REROLL.", Target = "Reroll" },
 	},
@@ -73,6 +86,7 @@ local STEPS = {
 	},
 	-- Guidebook II
 	G12 = { -- Summon dice in runs
+		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" }, -- the Play menu opens on the mode select
 		{ Open = "Play", Hud = "Play", Text = "Press SOLO.", Target = "GuideSolo" },
 		{ Text = "Press SUMMON in the run to place dice." },
 	},
@@ -83,7 +97,8 @@ local STEPS = {
 		{ Text = "Keep merging matching dice: each merge adds a pip." },
 	},
 	G15 = { -- Clear World 1, Stage 1
-		{ Open = "Play", Hud = "Play", Text = "Pick World 1, Stage 1 and play it to the end." },
+		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" },
+		{ Open = "Play", Hud = "Play", Text = "Pick World 1, Stage 1, then press SOLO and play it to the end.", Target = "GuideSolo" },
 	},
 	G16 = { -- Level a die to 3
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie" },
@@ -110,8 +125,12 @@ end
 
 -- Prefer the largest available roll without directing players to a disabled button.
 function WalkthroughLogic.RollTarget(maxEnabled: boolean, singleEnabled: boolean): (string?, string)
-	if maxEnabled then return "RollMax", "Press ROLL MAX." end
-	if singleEnabled then return "Roll1", "Press ROLL 1." end
+	if maxEnabled then
+		return "RollMax", "Press ROLL MAX."
+	end
+	if singleEnabled then
+		return "Roll1", "Press ROLL 1."
+	end
 	return nil, "Rolling is unavailable."
 end
 

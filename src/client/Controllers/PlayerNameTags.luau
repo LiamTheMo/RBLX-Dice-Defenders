@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NameTagLogic = require(ReplicatedStorage.Shared.NameTagLogic)
+local TitleFx = require(script.Parent.TitleFx)
 
 local PlayerNameTags = {}
 
@@ -44,7 +45,8 @@ local function refreshText(player: Player, gui: BillboardGui)
 	end
 	if titleLabel then
 		local id = player:GetAttribute(NameTagLogic.TITLE_ATTRIBUTE)
-		titleLabel.Text, titleLabel.TextColor3 = NameTagLogic.titleText(id), NameTagLogic.titleColor(id)
+		titleLabel.Text = NameTagLogic.titleText(id)
+		TitleFx.apply(titleLabel, id)
 	end
 	if nameLabel then
 		nameLabel.Text = NameTagLogic.nameText(player.DisplayName, player.Name)

@@ -22,7 +22,7 @@ test("World 1 has 12 variants; other worlds have 10; unique ids and existing bos
 		for role, n in WANT do
 			expectEq(
 				#(info.ByRole[role] or {}),
-				if w == 1 and (role == "Runner" or role == "Brute") then n + 1 else n,
+				if w <= 2 and (role == "Runner" or role == "Brute") then n + 1 else n, -- worlds 1 and 2 have three of each
 				`world {w} {role}`
 			)
 		end
@@ -86,7 +86,7 @@ test("Worlds.Look is deterministic, stays in its role pool, and uses every varia
 			for _ in got do
 				n += 1
 			end
-			expectEq(n, WANT[role] + (if w == 1 and role ~= "Grunt" then 1 else 0), `all {role} variants of world {w} appear`)
+			expectEq(n, WANT[role] + (if w <= 2 and (role == "Runner" or role == "Brute") then 1 else 0), `all {role} variants of world {w} appear`)
 		end
 	end
 	expectEq(Worlds.Look(9, "Grunt", nil, 1, 1), nil, "unknown world")

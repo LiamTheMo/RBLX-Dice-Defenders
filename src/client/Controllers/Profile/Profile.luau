@@ -92,7 +92,7 @@ local function build(root, Z)
 	titlesBtn.Label.ZIndex = Z + 5
 	titlesBtn.Label.Position, titlesBtn.Label.Size = UDim2.fromOffset(62, 4), UDim2.new(1, -70, 1, -8)
 	local plate = make("Frame", { -- code-drawn name plate: a ribbon with two text lines
-		Name = "Icon",
+		Name = "TitleGlyph",
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Color3.fromRGB(255, 244, 205),
 		Position = UDim2.new(0, 14, 0.5, 0),

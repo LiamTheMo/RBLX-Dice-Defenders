@@ -274,3 +274,117 @@ test("world access uses server feature availability, not a saved unlock flag", f
 	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = true } })[2].Locked, false, "server-approved admin access does not need a fabricated clear")
 	expectEq(PlayLogic.worlds({ FeatureAccess = { World2 = false }, StagesCleared = { W1S6 = true } })[2].Locked, true, "server denial still gates access")
 end)
+
+local OPEN = { FeatureAccess = { Challenges = true, Raids = true } } -- admins: the Challenges and Raids features are open
+
+test("challenges tab: rows from Meta.Challenges, chips per reward, countdown, locked and done states", function()
+	expectEq(PlayLogic.challenges(nil, 0), nil, "nothing before the first Meta")
+	expectEq(PlayLogic.challenges({ Challenges = {} }, 0), nil, "a malformed payload")
+	local Challenges = require(game:GetService("ServerScriptService").Server.Rules.Challenges)
+	local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
+	local profile = ProfileSchema.Default()
+	profile.StagesCleared.W1S1 = true
+	local now = 20000 * 86400 + 600
+	local view = Challenges.View(profile, now)
+	local data = PlayLogic.challenges({ Challenges = view }, now, OPEN)
+	expectEq(#data.Daily, 3, "three daily rows")
+	expectEq(data.Hourly.State, "Ready", "ready")
+	expect(PlayLogic.challenges({ Challenges = view }, now, { FeatureAccess = {} }).Soon, "COMING SOON without the feature")
+	expect(#data.Hourly.Chips >= 1 and data.Hourly.Chips[1].Text ~= nil, "reward chips")
+	expect(not data.Locked and data.Chest.Left == 3 and not data.Chest.Done, "chest waits for three")
+	expectEq(data.HourlyClock, "50:00", "10 minutes into the hour")
+	expectEq(PlayLogic.countdown(now + 3661, now), "1:01:01", "hours")
+	expectEq(PlayLogic.countdown(now - 5, now), "0:00", "past")
+	Challenges.Claim(profile, view.Daily[1].Key, now)
+	local after = PlayLogic.challenges({ Challenges = Challenges.View(profile, now) }, now, OPEN)
+	expectEq(after.Daily[1].State, "Done", "claimed row is done")
+	expectEq(after.Chest.Left, 2, "two left")
+	expect(after.Key ~= data.Key, "the view key changes on a claim")
+	expectEq(PlayLogic.challenges({ Challenges = view }, now + 30, OPEN).Key, data.Key, "but not with the clock")
+	expect(PlayLogic.challenges({ Challenges = view }, now, { CanSolo = false, FeatureAccess = OPEN.FeatureAccess }).Locked, "no Solo run here: locked")
+	expect(PlayLogic.challenges({ Challenges = Challenges.View(ProfileSchema.Default(), now) }, now, OPEN).Locked, "Stage 1 not cleared")
+end)
+
+test("raid tab: card from Meta.Raid, party status from the snapshot, locked / spent / ready states", function()
+	local Raids = require(game:GetService("ServerScriptService").Server.Rules.Raids)
+	local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
+	local now = 20003 * 86400 + 600
+	local profile = ProfileSchema.Default()
+	profile.StagesCleared.W1S1, profile.StagesCleared.W1S2 = true, true
+	local m = { Raid = Raids.View(profile, now, 1) }
+	expectEq(PlayLogic.raid(nil, now, OPEN, 1), nil, "nothing before the first Meta")
+	expectEq(PlayLogic.raid({ Raid = {} }, now, OPEN, 1), nil, "a malformed payload")
+	local data = PlayLogic.raid(m, now, OPEN, 1)
+	expectEq(data.State, "Ready", "ready")
+	expect(PlayLogic.raid(m, now, { FeatureAccess = {} }, 1).Soon, "COMING SOON without the feature")
+	expectEq(data.Attempts, 2, "two attempts")
+	expect(#data.Chips >= 3 and data.Chips[1].Text ~= nil, "reward cells")
+	expectEq(data.Party, "None", "no party")
+	expectEq(data.DayClock, "23:50:00", "the day clock counts to UTC midnight")
+	local party = { Leader = 1, Members = { { UserId = 1, Name = "A" }, { UserId = 2, Name = "B", Ready = false } } }
+	expectEq(PlayLogic.raid(m, now, { Party = party, FeatureAccess = OPEN.FeatureAccess }, 1).Party, "NotReady", "partner not ready")
+	party.Members[2].Ready = true
+	expectEq(PlayLogic.raid(m, now, { Party = party, FeatureAccess = OPEN.FeatureAccess }, 1).Party, "Ready", "partner ready")
+	expectEq(PlayLogic.raid(m, now, { Party = { Leader = 1, Members = { { UserId = 1, Name = "A" } } }, FeatureAccess = OPEN.FeatureAccess }, 1).Party, "Waiting", "alone in the party")
+	expect(PlayLogic.raid(m, now, { Party = party, FeatureAccess = OPEN.FeatureAccess }, 1).Key ~= data.Key, "the view key changes with the party")
+	expectEq(PlayLogic.raid(m, now + 30, OPEN, 1).Key, data.Key, "but not with the clock")
+	expectEq(PlayLogic.raid(m, now, { CanSolo = false, FeatureAccess = OPEN.FeatureAccess }, 1).State, "Locked", "no Solo run here: locked")
+	Raids.Spend(profile, now)
+	Raids.Spend(profile, now)
+	expectEq(PlayLogic.raid({ Raid = Raids.View(profile, now, 1) }, now, OPEN, 1).State, "Spent", "no attempts left")
+	expectEq(PlayLogic.raid({ Raid = Raids.View(ProfileSchema.Default(), now, 1) }, now, OPEN, 1).State, "Locked", "stage 3 not open")
+end)
+
+test("modes: four cards in groups, Soon from FeatureAccess, info lines from the snapshot, Key follows the content", function()
+	local Raids = require(game:GetService("ServerScriptService").Server.Rules.Raids)
+	local Challenges = require(game:GetService("ServerScriptService").Server.Rules.Challenges)
+	local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
+	local profile = ProfileSchema.Default()
+	profile.StagesCleared.W1S1, profile.StagesCleared.W1S2 = true, true
+	local now = 20003 * 86400 + 600
+	local m = { Raid = Raids.View(profile, now, 1), Challenges = Challenges.View(profile, now) }
+	local rows = PlayLogic.modes(OPEN, m, now, 1, { Rank = "Silver", Tier = 2, DR = 1234, Wins = 5, Losses = 3 })
+	local by = {}
+	for _, r in rows do
+		by[r.Id] = r
+	end
+	expectEq(#rows, 4, "four modes")
+	expectEq(by.Story.Page, 1, "story page")
+	expectEq(by.Duel.Page, 2, "1v1 page")
+	expectEq(by.Challenges.Page, 3, "challenges page")
+	expectEq(by.Raids.Page, 4, "raids page")
+	expect(by.Story.Tall and by.Duel.Tall and not by.Raids.Tall and not by.Challenges.Tall, "story and 1v1 are full-height cards")
+	expectEq(by.Story.Sub, "Progressive Gamemode", "story subtitle")
+	expectEq(by.Duel.Group, "COMPETITIVE", "1v1 group")
+	expectEq(by.Story.Group, "PROGRESSION", "story group")
+	expectEq(by.Challenges.Group, "PROGRESSION", "challenges group")
+	expectEq(by.Raids.Group, "PROGRESSION", "raids group")
+	expect(not by.Challenges.Soon and not by.Raids.Soon and not by.Story.Soon, "open with the features on")
+	expectEq(by.Duel.Rank, "Silver2", "emblem key")
+	expectEq(by.Duel.Lines[1], "SILVER II: 1234 DR", "rank line")
+	expectEq(by.Duel.Lines[2], "5 WINS  3 LOSSES", "record line")
+	expectEq(by.Challenges.Lines[2], "HOURLY READY  DAILY 0/3", "challenge progress")
+	expectEq(by.Raids.Lines[1], "ATTEMPTS: 2/2", "raid attempts")
+	expect(by.Raids.Portrait ~= nil, "raid boss portrait")
+	expectEq(by.Story.Lines[1], "WORLD 1, STAGE 1", "story stage line")
+	expectEq(by.Story.Lines[2], "0/6 STAGES CLEARED", "story progress line")
+	expectEq(by.Story.Frac, 0, "story progress fraction")
+	local soon = PlayLogic.modes({ FeatureAccess = {} }, m, now, 1)
+	local sb = {}
+	for _, r in soon do
+		sb[r.Id] = r
+	end
+	expect(sb.Challenges.Soon and sb.Raids.Soon and not sb.Story.Soon and not sb.Duel.Soon, "Soon only on challenges / raids")
+	expectEq(#PlayLogic.modes(OPEN, nil, now, 1)[3].Lines, 2, "static lines only before the first Meta")
+	expect(PlayLogic.modes(OPEN, m, now, 1)[4].Key ~= rows[4].Key, "key follows the rating")
+	expectEq(PlayLogic.modes(OPEN, m, now + 30, 1, { Rank = "Silver", Tier = 2, DR = 1234, Wins = 5, Losses = 3 })[2].Key, rows[2].Key, "but not the clock")
+end)
+
+test("modePage: ids and page numbers open their page, anything else the select page", function()
+	expectEq(PlayLogic.modePage("Raids"), 4, "raids id")
+	expectEq(PlayLogic.modePage("Story"), 1, "story id")
+	expectEq(PlayLogic.modePage(2), 2, "page number")
+	expectEq(PlayLogic.modePage(nil), nil, "nil")
+	expectEq(PlayLogic.modePage(0), nil, "zero")
+	expectEq(PlayLogic.modePage("Ranks"), nil, "unknown")
+end)

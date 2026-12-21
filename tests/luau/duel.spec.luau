@@ -95,6 +95,33 @@ test("a seeded Duel is deterministic", function()
 	expectEq(play(), play(), "same seed, same match")
 end)
 
+test("a Duel on any pool world plays like World 1: the world is only its map and looks", function()
+	local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
+	local pool = Worlds.DuelPool()
+	expect(#pool >= 2 and table.find(pool, 1) ~= nil and table.find(pool, 2) ~= nil, "worlds 1 and 2 have their own maps")
+	for _, w in pool do
+		expectEq(Worlds.LayoutOf(w), w, "pool world " .. w .. " has its own map")
+	end
+	local function play(world)
+		local state = Match.NewDuel(1, Random.new(21), 0, Dice.Deck, Dice.Deck, world)
+		for _ = 1, 4 do
+			Match.TrySummon(state, 1)
+			Match.TrySummon(state, 2)
+		end
+		runFor(state, 40)
+		local snapshot = { state.lives, state.partner.lives, state.mp, state.kills, state.partner.kills, state.world }
+		for _, enemy in state.enemies do
+			table.insert(snapshot, enemy.id .. ":" .. math.floor(enemy.hp))
+		end
+		table.remove(snapshot, 6) -- the world itself differs by design
+		return table.concat(snapshot, ",")
+	end
+	local base = play(1)
+	for _, w in pool do
+		expectEq(play(w), base, "world " .. w .. " Duel scales like world 1")
+	end
+end)
+
 test("both lanes get the same waves", function()
 	local state = newDuel(3)
 	local spawned = {}

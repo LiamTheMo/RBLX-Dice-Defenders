@@ -137,3 +137,17 @@ test("timerText", function()
 	expectEq(DailyLogic.timerText(-30), "<1m", "negative")
 	expectEq(DailyLogic.timerText(0), "<1m", "zero")
 end)
+
+test("noteText: streak day and tomorrow's rewards, wrapping after Day 7", function()
+	local days = DailyLogic.days({
+		{ Day = 1, Rewards = { { Kind = "Gold", Amount = 1000 } } },
+		{ Day = 2, Rewards = { { Kind = "Gold", Amount = 500 }, { Kind = "Gems", Amount = 20 } } },
+		{ Day = 7, Rewards = { { Kind = "Gems", Amount = 100 } } },
+	})
+	expectEq(DailyLogic.noteText(days, nil), nil, "no Meta")
+	expectEq(DailyLogic.noteText(days, { Streak = 1, NextDay = 2 }), "Day 2 of 7 today", "a day is open")
+	local claimed = DailyLogic.noteText(days, { Streak = 1 }) :: string
+	expect(string.find(claimed, "Streak day 1 of 7", 1, true) ~= nil, "streak day")
+	expect(string.find(claimed, "Tomorrow: ", 1, true) ~= nil and string.find(claimed, "Gems", 1, true) ~= nil, "day 2 rewards")
+	expect(string.find(DailyLogic.noteText(days, { Streak = 7 }) :: string, "Gold", 1, true) ~= nil, "wraps to Day 1")
+end)

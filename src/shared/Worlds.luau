@@ -100,17 +100,18 @@ Worlds.Info = table.freeze({
 		Icon = "BannerFrost", -- TODO art
 		Map = 2,
 		Variants = {
-			variant("W2N1", "Grunt", "Bamboo Crawler", "BambooCrawler", "#4C6B3A"),
-			variant("W2N2", "Grunt", "Mask Spirit", "MaskSpirit", "#D9DEF2"),
-			variant("W2N3", "Grunt", "Lantern Ghoul", "LanternGhoul", "#E0A040"),
-			variant("W2F1", "Runner", "Moon Prowler", "MoonProwler", "#6C7FD1"),
-			variant("W2F2", "Runner", "Crimson Moth", "CrimsonMoth", "#C23A4A", 0.85),
-			variant("W2E1", "Brute", "Porcelain Maw", "PorcelainMaw", "#B3202E"),
-			variant("W2E2", "Brute", "Orb Weaver", "OrbWeaver", "#3C4A8C"),
-			variant("W2E3", "Brute", "Silk Revenant", "SilkRevenant", "#3C4A8C"),
-			variant("W2B1", "Boss", "Crescent Lord", "CrescentLord", "#2A3A7A", 1, "AvalancheKing"),
-			variant("W2B2", "Boss", "Drumbeat Fiend", "DrumbeatFiend", "#8C1F2B", 1, "BlizzardShaman"),
-			variant("W2B3", "Boss", "Mountain Serpent", "MountainSerpent", "#2F6B5A", 1, "IceDragon"),
+			variant("W2N1", "Grunt", "Tongue Fiend", "TongueFiend", "#4C6B3A", 2),
+			variant("W2N2", "Grunt", "Palm Gaze", "PalmGaze", "#D9DEF2", 2),
+			variant("W2N3", "Grunt", "Mirror Fiend", "MirrorFiend", "#E0A040", 2),
+			variant("W2F1", "Runner", "Silk Crawler", "SilkCrawler", "#6C7FD1"),
+			variant("W2F2", "Runner", "Nightwing", "Nightwing", "#C23A4A"),
+			variant("W2F3", "Runner", "Millepede Demon", "MillepedeDemon", "#8B315B"),
+			variant("W2E1", "Brute", "Porcelain Maw", "PorcelainMaw", "#B3202E", 2),
+			variant("W2E2", "Brute", "Orb Weaver", "OrbWeaver", "#3C4A8C", 2),
+			variant("W2E3", "Brute", "Silk Revenant", "SilkRevenant", "#3C4A8C", 2),
+			variant("W2B1", "Boss", "Scythe Demon", "CrescentLord", "#2A3A7A", 1, "AvalancheKing"),
+			variant("W2B2", "Boss", "Fist Demon", "DrumbeatFiend", "#8C1F2B", 1, "BlizzardShaman"),
+			variant("W2B3", "Boss", "Rainbow Demon", "MountainSerpent", "#2F6B5A", 1, "IceDragon"),
 		},
 	}),
 	world({
@@ -187,6 +188,18 @@ end
 -- Worlds 2-4 are the tougher, richer ones (Balance.World2 values, no boss dice): World 3 and 4 reuse them until tuned.
 function Worlds.Hard(w: number?): boolean
 	return w ~= nil and w >= 2
+end
+
+-- Worlds a 1v1 Duel may be played on: the ones with their own map (a placeholder world borrows another's, so it is left out
+-- until its map exists). A Duel only borrows the map, route and enemy looks; its scaling stays the Duel's own.
+function Worlds.DuelPool(): { number }
+	local pool = {}
+	for w = 1, Worlds.Count do
+		if Worlds.Info[w].Map == w then
+			table.insert(pool, w)
+		end
+	end
+	return pool
 end
 
 -- The Layout world (1 or 2) whose routes and map a world plays on.

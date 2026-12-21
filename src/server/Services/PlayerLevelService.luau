@@ -20,7 +20,7 @@ local function sync(player: Player)
 		if player:GetAttribute(NameTagLogic.LEVEL_ATTRIBUTE) ~= level then
 			player:SetAttribute(NameTagLogic.LEVEL_ATTRIBUTE, level)
 		end
-		local title = Titles.Equipped(profile, level)
+		local title = Titles.Equipped(profile, level, player.UserId)
 		if player:GetAttribute(NameTagLogic.TITLE_ATTRIBUTE) ~= title then
 			player:SetAttribute(NameTagLogic.TITLE_ATTRIBUTE, title)
 		end

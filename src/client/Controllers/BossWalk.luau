@@ -26,6 +26,12 @@ BossWalk.Data = {
 	PorcelainMaw = require(script.Parent.BossWalkData.PorcelainMaw) :: Data,
 	OrbWeaver = require(script.Parent.BossWalkData.OrbWeaver) :: Data,
 	SilkRevenant = require(script.Parent.BossWalkData.SilkRevenant) :: Data,
+	TongueFiend = require(script.Parent.BossWalkData.TongueFiend) :: Data,
+	PalmGaze = require(script.Parent.BossWalkData.PalmGaze) :: Data,
+	MirrorFiend = require(script.Parent.BossWalkData.MirrorFiend) :: Data,
+	SilkCrawler = require(script.Parent.BossWalkData.SilkCrawler) :: Data,
+	Nightwing = require(script.Parent.BossWalkData.Nightwing) :: Data,
+	MillepedeDemon = require(script.Parent.BossWalkData.MillepedeDemon) :: Data,
 	-- World 1 (Rift Dungeon) skinned models (Shared.EnemyAssets): Joints are Bone names, Transform in the bone's own frame.
 	Ant = require(script.Parent.BossWalkData.Ant) :: Data,
 	Orc = require(script.Parent.BossWalkData.Orc) :: Data,
@@ -37,9 +43,9 @@ BossWalk.Data = {
 	HighOrc = require(script.Parent.BossWalkData.HighOrc) :: Data,
 	HeavyKnight = require(script.Parent.BossWalkData.HeavyKnight) :: Data,
 	FlowerCurse = require(script.Parent.BossWalkData.FlowerCurse) :: Data,
-	KingAnt = require(script.Parent.BossWalkData.KingAnt) :: Data,
-	MageOrc = require(script.Parent.BossWalkData.MageOrc) :: Data,
-	CrimsonKnight = require(script.Parent.BossWalkData.CrimsonKnight) :: Data,
+	KingAnt = require(script.Parent.BossWalkData.KingAntNew) :: Data,
+	MageOrc = require(script.Parent.BossWalkData.MageOrcNew) :: Data,
+	CrimsonKnight = require(script.Parent.BossWalkData.CrimsonKnightNew) :: Data,
 }
 
 -- Balance studs per animation-stud on each layout (boss speed x cycle seconds of the path, from each anim spec).

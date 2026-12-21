@@ -1,6 +1,6 @@
 -- Plays a Guidebook step list on screen: a card with the instruction, a bobbing arrow on the thing to press.
 -- Walkthrough.new(deps) -> :Start(id) :Stop() :IsRunning() :Destroy()
--- deps = { isOpen = (menu) -> boolean, hudButton = (menu) -> GuiObject? }
+-- deps = { isOpen = (menu) -> boolean, openMenu = () -> string?, hudButton = (menu) -> GuiObject? }
 -- Targets are found by the GuideTarget attribute or the instance Name, only while truly on screen. Pressing the target
 -- advances (its own action still runs); a step with no target on screen offers NEXT. A match starting ends the walkthrough.
 
@@ -351,6 +351,11 @@ function Walkthrough:_frame()
 		return
 	end
 	local step = self._steps[self._idx]
+	local open = deps.openMenu()
+	if open and open ~= "Guide" and open ~= (step and (step.Open or step.Until)) then
+		self:Stop() -- another menu opened: the tip must not sit over it (Guide is skipped: its tap starts the walkthrough as it closes)
+		return
+	end
 	if step and step.Until and deps.isOpen(step.Until) then
 		self._advance(self._steps)
 		return

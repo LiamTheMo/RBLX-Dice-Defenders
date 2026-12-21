@@ -166,6 +166,8 @@ Balance.Remotes = table.freeze({
 	ClaimBoardRewards = table.freeze({ rate = 1, burst = 3 }),
 	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
 	SetWorld = table.freeze({ rate = 2, burst = 4 }),
+	StartChallenge = table.freeze({ rate = 1, burst = 3 }),
+	StartRaid = table.freeze({ rate = 1, burst = 3 }),
 	SaveSettings = table.freeze({ rate = 0.5, burst = 3 }), -- *tune*
 	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*

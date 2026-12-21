@@ -61,7 +61,7 @@ end
 return table.freeze({
 	{
 		Name = "BETA v0.01",
-		Date = "",
+		Date = "Dec 20, 2026",
 		Title = "Infinite Rooms",
 		Banner = "BannerFrost",
 		Sections = {
@@ -95,8 +95,8 @@ return table.freeze({
 			},
 			{
 				Kind = "Notes",
-				Title = "Worlds",
-				Desc = "Four anime-inspired worlds, each with six stages and a never-ending Infinite mode once you clear them.",
+				Title = "Story",
+				Desc = "Four anime-inspired Story maps, each with six stages and a never-ending Infinite mode once you clear them.",
 				Items = worldLines,
 			},
 			{
@@ -149,7 +149,7 @@ return table.freeze({
 			{
 				Kind = "Text",
 				Title = "Stages",
-				Desc = "Every world has six stages with growing waves and rewards. Clear them all to unlock Infinite mode.",
+				Desc = "Every Story map has six stages with growing waves and rewards. Clear them all to unlock Infinite mode.",
 			},
 			{
 				Kind = "Text",

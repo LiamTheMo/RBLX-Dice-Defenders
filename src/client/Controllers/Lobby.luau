@@ -28,6 +28,8 @@ local Community = require(script.Parent.Community.Community)
 local Evolve = require(script.Parent.Evolve.Evolve)
 local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EvolverDefs"))
 local Refund = require(script.Parent.Refund.Refund)
+local StarterOffer = require(script.Parent.StarterOffer.StarterOffer)
+local StarterOfferLogic = require(script.Parent.StarterOffer.StarterOfferLogic)
 local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
 local Trait = require(script.Parent.Trait.Trait)
 local Profile = require(script.Parent.Profile.Profile)
@@ -46,6 +48,8 @@ local TEXT_STROKE = Color3.fromRGB(9, 14, 24)
 
 local TOAST_NAMES = {
 	Start = true,
+	StartChallenge = true,
+	StartRaid = true,
 	EquipDeck = true,
 	TeamAction = true,
 	ClaimQuest = true,
@@ -60,12 +64,19 @@ local TOASTS = {
 	EmptyTeam = "That team slot is empty.",
 	BadTeam = "Unknown team slot",
 	WrongPhase = "Not available right now",
+	AlreadyDone = "You already finished that challenge.",
+	ServerBusy = "This server is full. Try again in a moment.",
 	WorldLocked = "Clear every stage of the world before it to unlock this one.",
 	StageLocked = "Clear the earlier stages first. Infinite mode unlocks after every stage.",
 	BadDeck = "Equip five dice in your Bag to play.",
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
 	FinishStarterRolls = "Finish your starter rolls first.",
 	NeedPartner = "Join the same server as your partner to play co-op.",
+	RaidNeedParty = "A raid needs a party of two. Make a party first.",
+	PartnerNotReady = "Your partner must press READY first.",
+	PartnerLocked = "Your partner has not cleared the earlier stages yet.",
+	NoAttempts = "No raid attempts left today. They reset at midnight UTC.",
+	PartnerNoAttempts = "Your partner has no raid attempts left today.",
 	UnknownDie = "Unknown die",
 	NotOwned = "You don't own that die",
 	UnknownQuest = "Unknown quest",
@@ -112,6 +123,7 @@ local MENUS = {
 	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
 	{ Name = "Evolve", Key = "Evolve" }, -- the Evolver NPC: evolve Legendary+ dice (opened like Trait)
 	{ Name = "Refund", Key = "Refund" }, -- the revamp refund claim popup (auto-opens on join while Meta.Refund is pending)
+	{ Name = "StarterOffer", Key = "StarterOffer" }, -- once, when Guidebook chapter I is finished
 	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
 	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
@@ -231,6 +243,23 @@ local function maybeShowRefund()
 	end
 end
 
+local chapterDone: boolean? = nil -- Guidebook chapter I fully claimed (nil until the first Meta)
+local chapterJustDone = false -- it became true during this join: the Starter offer follows
+local function maybeShowStarter()
+	local meta = NetClient.LastMeta
+	if not (meta and type(meta.Settings) == "table" and ui.StarterOffer) or (ui.Guide and ui.Guide:IsOpen()) then
+		return -- not while the Guidebook is open: it would close under the player right after their last claim
+	end
+	local bought = false
+	for _, p in meta.Purchases or {} do
+		bought = bought or (p.Id == StarterOfferLogic.OFFER_ID and p.Count > 0)
+	end
+	if StarterOfferLogic.shouldShow(chapterJustDone, SettingsLogic.get("starterOfferSeen"), bought) then
+		SettingsLogic.set("starterOfferSeen", 1) -- saved with the settings: never shown again
+		showPanel("StarterOffer")
+	end
+end
+
 local function renderState(snap)
 	local phase = snap.Phase
 	local active = phase == "Lobby" or phase == "Ended"
@@ -245,6 +274,9 @@ local function renderState(snap)
 		return
 	end
 	lobbyActive = true
+	if snap.Phase == "Lobby" then
+		maybeShowStarter()
+	end
 	maybeShowRefund()
 	ui.LobbyHud:SetGold(snap.Gold)
 	ui.Results:Render(snap)
@@ -253,6 +285,8 @@ end
 local dailyShown = false -- the Daily menu auto-opens once per join
 local updateShown = false -- the Update Log auto-opens once per join, only when it has a release the player has not seen
 local dailyPending = false -- the Daily menu waits for the auto-opened Update Log to close
+local rollPending = false -- the Roll station walk-to hint starts once the lobby is idle
+local rollHinted = false -- ... and only once per join
 
 local function renderMeta()
 	local meta = NetClient.LastMeta
@@ -280,10 +314,13 @@ local function renderMeta()
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests, meta.DiceQuests))
 		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
 		ui.LobbyHud:SetDailyBadge(dailyReady)
-		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog then
+		-- NetClient.Last carries RunsPlayed: unknown yet means wait for the next Meta push
+		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog and NetClient.Last then
 			updateShown = true
 			if (meta.Settings.updateSeen or 0) < UpdateLog.VERSION then -- a release this player has not seen: the log comes before the Daily
-				ui.UpdateLog:Open()
+				if NetClient.Last.RunsPlayed ~= 0 then -- a brand-new player skips it (marked seen below)
+					ui.UpdateLog:Open()
+				end
 				SettingsLogic.set("updateSeen", UpdateLog.VERSION) -- saved with the settings: not shown again until the next release
 			end
 		end
@@ -297,6 +334,20 @@ local function renderMeta()
 		end
 		maybeShowRefund() -- closes the Update Log / Daily opened above: the refund comes first
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
+		if #QuestLogic.guideRows(meta.Quests) > 0 then
+			local done = QuestLogic.guideChapter(meta.Quests) >= 2
+			chapterJustDone = chapterJustDone or (chapterDone == false and done)
+			chapterDone = done
+			maybeShowStarter()
+		end
+		if not rollHinted then -- the Roll step is the next Guide step: point the way to the Roll station (arrows + beam)
+			for _, row in QuestLogic.guideRows(meta.Quests) do
+				if not row.Claimed then
+					rollPending = row.Id == "S1" and not row.Locked and QuestLogic.claimState(row) ~= "Claim"
+					break
+				end
+			end
+		end
 		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
 		ui.LobbyHud:SetGuideArrow(point ~= nil) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
 		if point == "New" and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
@@ -395,6 +446,7 @@ local function build()
 		end,
 	})
 	ui.Refund = Refund.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.StarterOffer = StarterOffer.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
 	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })
@@ -406,6 +458,14 @@ local function build()
 				end
 			end
 			return false
+		end,
+		openMenu = function(): string? -- the lobby menu on screen, if any (a tip never stays over another menu)
+			for _, menu in MENUS do
+				if ui[menu.Key]:IsOpen() then
+					return menu.Name
+				end
+			end
+			return nil
 		end,
 		hudButton = function(name: string): GuiObject?
 			return ui.LobbyHud.Buttons[name]
@@ -498,9 +558,27 @@ local function watchZones(dt: number)
 			ui.Daily:Open()
 		end
 	end
-	if tourPending and ui.Walkthrough and not dailyPending and not (ui.Daily and ui.Daily:IsOpen()) then
+	local updateOpen = ui.UpdateLog and ui.UpdateLog:IsOpen()
+	if
+		tourPending
+		and ui.Walkthrough
+		and not dailyPending
+		and not updateOpen
+		and not (ui.Daily and ui.Daily:IsOpen())
+	then
 		tourPending = false
 		ui.Walkthrough:Start("Tour")
+	end
+	if
+		rollPending
+		and not tourPending
+		and not dailyPending
+		and not ui.Walkthrough:IsRunning()
+		and not anyMenuOpen()
+		and not ui.Results:IsOpen()
+	then
+		rollPending, rollHinted = false, true
+		ui.Walkthrough:Start("S1")
 	end
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 	if not alive(zonePois) then

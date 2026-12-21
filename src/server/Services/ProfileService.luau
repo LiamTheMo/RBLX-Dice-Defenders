@@ -10,11 +10,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
+local TitleDefs = require(ReplicatedStorage.Shared.TitleDefs)
 
 local DataStoreGateway = require(script.Parent.Parent.Infrastructure.DataStoreGateway)
 local InMemoryDataStore = require(script.Parent.Parent.Infrastructure.InMemoryDataStore)
 local ProfileStore = require(script.Parent.Parent.Infrastructure.ProfileStore)
 local Claims = require(script.Parent.Parent.Rules.Claims)
+local Deck = require(script.Parent.Parent.Rules.Deck)
 
 local ProfileService = {}
 
@@ -194,6 +196,13 @@ local function loadPlayer(player: Player)
 		warn(("[ProfileService] Could not load profile %d: %s"):format(userId, tostring(reason)))
 		setLoadState(player, state, "Failed")
 		return
+	end
+	if Deck.EquipStartersIfNew(profile) then
+		store:MarkDirty(userId)
+	end
+	if TitleDefs.BETA_OPEN and profile.Titles.Granted.BETA ~= true then
+		profile.Titles.Granted.BETA = true
+		store:MarkDirty(userId)
 	end
 	setLoadState(player, state, if usingMemoryStore then "Studio" else "Loaded")
 	ProfileService.Loaded:Fire(player, profile)

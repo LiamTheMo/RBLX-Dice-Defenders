@@ -349,4 +349,5 @@ test("feature locks allow only configured admins while locked", function()
 		)
 	end
 	expect(not locks.CanAccess("UnknownFeature", true), "unknown features fail closed")
+	expect(locks.CanAccess("World2", false), "Infinite Rooms feature is available to non-admin players")
 end)

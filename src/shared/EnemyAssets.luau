@@ -16,6 +16,12 @@ export type Wings = { AssetId: number, Texture: number, Transparency: number }
 export type Entry = { AssetId: number, Texture: number, Variant: string, Tris: number, Cycle: number, Wings: Wings? }
 
 EnemyAssets.Models = table.freeze({
+	TongueFiend = table.freeze({ AssetId = 101341764960265, Texture = 125347491581330, Variant = "W2N1", Tris = 0, Cycle = 1.333333 }),
+	PalmGaze = table.freeze({ AssetId = 98446963674697, Texture = 76511235270278, Variant = "W2N2", Tris = 2734, Cycle = 1.333333 }),
+	MirrorFiend = table.freeze({ AssetId = 79579544415968, Texture = 138951081444663, Variant = "W2N3", Tris = 2296, Cycle = 1.333333 }),
+	SilkCrawler = table.freeze({ AssetId = 74012091413652, Texture = 105290166490687, Variant = "W2F1", Tris = 2248, Cycle = 1.333333 }),
+	Nightwing = table.freeze({ AssetId = 121509044052007, Texture = 111830406865340, Variant = "W2F2", Tris = 2348, Cycle = 1.333333 }),
+	MillepedeDemon = table.freeze({ AssetId = 98767983869761, Texture = 74951111842580, Variant = "W2F3", Tris = 1826, Cycle = 1.333333 }),
 	PorcelainMaw = table.freeze({ AssetId = 82648559587920, Texture = 122397885590413, Variant = "W2E1", Tris = 0, Cycle = 1.333333 }),
 	OrbWeaver = table.freeze({ AssetId = 122468054263169, Texture = 110354144174728, Variant = "W2E2", Tris = 0, Cycle = 1.333333 }),
 	SilkRevenant = table.freeze({ AssetId = 99331277938958, Texture = 112254863141390, Variant = "W2E3", Tris = 0, Cycle = 1.333333 }),
@@ -93,28 +99,25 @@ EnemyAssets.Models = table.freeze({
 		Tris = 9090,
 		Cycle = 1,
 	}),
-	-- KingAnt: body mesh + a separate translucent wings MeshPart (the wings joined into one opaque atlas rendered black in game);
-	-- tools/enemies/w1/split_kingant.py. Tris = body 3786 + wings 368.
 	KingAnt = table.freeze({
-		AssetId = 137643890858936,
-		Texture = 72741194641709, -- brightened map (hue-kept gain, eyes/cracks untouched); owner PNG upload was 91064606827465,
+		AssetId = 107144362657098,
+		Texture = 114672538386257,
 		Variant = "W1B1",
-		Tris = 4154,
+		Tris = 4604,
 		Cycle = 1.5,
-		Wings = table.freeze({ AssetId = 86180237132791, Texture = 110737495709968, Transparency = 0.3 }),
 	}),
 	MageOrc = table.freeze({
-		AssetId = 86622263742624,
-		Texture = 105803514657745, -- brightened map (hue-kept gain, eyes/cracks untouched); owner PNG upload was 128130703184593,
+		AssetId = 111238870592380,
+		Texture = 125599017873958,
 		Variant = "W1B2",
-		Tris = 5552,
+		Tris = 6060,
 		Cycle = 1.5,
 	}),
 	CrimsonKnight = table.freeze({
-		AssetId = 80286772210025,
-		Texture = 128784662897994, -- gamma-lifted map (luma ~75, no red clipping); prior hue-gain map 97362348506657 clipped red to flat; owner PNG 74853703776076,
+		AssetId = 117822052606302,
+		Texture = 109334849970550,
 		Variant = "W1B3",
-		Tris = 4318,
+		Tris = 4392,
 		Cycle = 1.5,
 	}),
 }) :: { [string]: Entry }

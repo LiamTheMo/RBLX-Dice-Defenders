@@ -2,7 +2,6 @@
 -- every 5th wave (CoopWaves). Each stage multiplies every enemy's HP (HpMul), so later stages scale harder. The first clear of a
 -- stage pays a first-clear bonus once; completed waves pay their share of the repeat reward.
 -- Ids key saved flags ("W<world>S<stage>"): never reuse. All numbers are *tune* placeholders.
-local Balance = require(script.Parent.Balance)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 
@@ -49,11 +48,11 @@ end
 -- Cumulative stage reward through completedWaves; nil means a full clear.
 -- `first` adds the one-time clear bonus and `mul` scales the counters.
 function Stages.Reward(world: number, stage: number, first: boolean, mul: number?, completedWaves: number?)
-	local m = mul or 1
-	-- a repeat clear pays RepeatMul of what an Infinite run of the same length pays; the first clear pays FirstMul times that
+	-- a repeat clear pays RepeatMul of what an Infinite run of the same length pays; the first clear pays FirstMul times that.
+	-- Unified: the pay follows the waves only (no HP term), and the first clear ignores the world's RewardMul, so it never snowballs.
+	local m = if first then 1 else (mul or 1)
 	local waves = math.clamp(completedWaves or Stages.ClearWaves[stage], 0, Stages.ClearWaves[stage])
-	local hp = Stages.HpMul[stage] * (if Worlds.Hard(world) then Balance.World2.HpMul else 1)
-	local k = Stages.RepeatMul * math.sqrt(hp) * (if first then Stages.FirstMul else 1) -- harder stages pay more, gently
+	local k = Stages.RepeatMul * (if first then Stages.FirstMul else 1)
 	local gold, gems, xp = Formulas.RewardGold(waves) * k, Formulas.RewardGems(waves) * k, Formulas.RewardXp(waves) * k
 	return {
 		Gold = math.floor(gold * m),

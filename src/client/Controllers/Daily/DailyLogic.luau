@@ -67,6 +67,40 @@ function DailyLogic.days(days: { any }): { any }
 	return out
 end
 
+local NAME = {
+	Coins = "Gold",
+	Gems = "Gems",
+	TraitCrystals = "Trait Crystals",
+	RollPotion = "Roll Potion",
+	TabletPotion = "Shard Potion",
+	Potion = "Items",
+	Die = "Dice",
+	RandomDie = "Dice",
+}
+
+-- The line under the cards: "Streak day 3 of 7  |  Tomorrow: 1k Gold, 20 Gems" once today is claimed, "Day 4 of 7 today" while a day is
+-- open, nil before Meta. Tomorrow wraps to Day 1 after Day 7 (the server's streak % 7). Display only.
+function DailyLogic.noteText(days: { any }, login: { Streak: number, NextDay: number? }?): string?
+	if login == nil then
+		return nil
+	elseif login.NextDay ~= nil then
+		return `Day {login.NextDay} of {DailyLogic.DAYS} today`
+	end
+	local streak = clampStreak(login.Streak)
+	local nextDay = streak % DailyLogic.DAYS + 1
+	local parts = {}
+	for _, d in days do
+		if d.Day == nextDay then
+			for _, r in d.Rewards do
+				local amount = DailyLogic.amountText(r)
+				table.insert(parts, `{amount} {NAME[r.Kind] or r.Kind}`)
+			end
+		end
+	end
+	local head = `Streak day {streak} of {DailyLogic.DAYS}`
+	return if #parts > 0 then `{head}  |  Tomorrow: {table.concat(parts, ", ")}` else head
+end
+
 -- "Soon" = no Meta yet (the loading card); "Ready" only while the server offers a day.
 function DailyLogic.claimState(login: { NextDay: number? }?): string
 	if login == nil then

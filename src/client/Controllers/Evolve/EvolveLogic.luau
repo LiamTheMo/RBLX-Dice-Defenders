@@ -7,7 +7,9 @@
 -- Show = the confirm panel offers the evolve (eligible, at the top level, not maxed).
 -- Soon = the server answered ComingSoon this session (Catalog.Evolution.Enabled == false says the same up front).
 
-local PipTiers = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PipTiers"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local PipTiers = require(Shared:WaitForChild("PipTiers"))
+local PipAbilities = require(Shared:WaitForChild("PipAbilities"))
 
 local EvolveLogic = {}
 
@@ -143,6 +145,69 @@ function EvolveLogic.list(entries, common)
 		return a.Id < b.Id
 	end)
 	return { Rows = rows, Counts = counts, Empty = #rows == 0 }
+end
+
+-- The die the screen opens on: `current` if it is still listed, else the first Ready die, else the first listed (rows are sorted), else nil.
+function EvolveLogic.defaultSelection(rows, current: string?): string?
+	for _, r in rows do
+		if r.Id == current then
+			return current
+		end
+	end
+	for _, r in rows do
+		if r.Chip == "Ready" then
+			return r.Id
+		end
+	end
+	return if rows[1] then rows[1].Id else nil
+end
+
+-- The requirement rows of a state's cost: { { Id (first world's material, the art), Ids, Name?, Have, Need, Missing, Enough } }; {} without a cost.
+-- Both worlds' materials pay, so there is one row per stage cost with the summed `Have`. names = { [itemId] = display name }?
+function EvolveLogic.requirements(state, names: { [string]: string }?)
+	local cost = state and state.Cost
+	if cost == nil then
+		return {}
+	end
+	local missing = math.max(0, cost.Amount - cost.Have)
+	return {
+		{
+			Id = cost.Ids[1],
+			Ids = cost.Ids,
+			Name = names and names[cost.Ids[1]] or nil,
+			Have = cost.Have,
+			Need = cost.Amount,
+			Missing = missing,
+			Enough = missing == 0,
+		},
+	}
+end
+
+-- What stage `stage` of `id` adds, as short lines for the "What's New" chips: the die's EVO row text (PipAbilities) split at sentence ends,
+-- at most `maxLines` lines (the rest joins the last one). {} when the die has no such row.
+function EvolveLogic.whatsNew(id: string, stage: number, maxLines: number?): { string }
+	local out = {}
+	for _, row in PipAbilities.rows(id) or {} do
+		if row.Key == "evo" .. stage and row.Text ~= "" then
+			local text, start = row.Text, 1
+			while true do
+				local at = string.find(text, ". ", start, true)
+				if at == nil then
+					break
+				end
+				table.insert(out, string.sub(text, start, at))
+				start = at + 2
+			end
+			if start <= #text then
+				table.insert(out, string.sub(text, start))
+			end
+		end
+	end
+	local cap = maxLines or 3
+	while #out > cap do
+		out[cap] = out[cap] .. " " .. table.remove(out, cap + 1)
+	end
+	return out
 end
 
 -- The toast for a disabled confirm (nil when Ready).

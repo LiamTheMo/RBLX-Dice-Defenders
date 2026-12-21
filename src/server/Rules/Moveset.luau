@@ -63,9 +63,10 @@ local function N(ctx, value: number): number
 	return if ctx.sc and ctx.sc.count then math.max(1, math.floor(value * ctx.sc.count + 0.5)) else value
 end
 
--- A move is on when the die has its pip row and, for an Evo move (`evo` = 1 or 2, always on the pip 7 row), that evolution stage.
+-- A move is on when the die has its pip row and, for an Evo move (`evo` = 1 or 2), that evolution stage. An Evo move is a permanent
+-- upgrade: it is on at any pip once the die is evolved (its pip 7 row in the data is only where it is listed).
 local function active(seat, die, move): boolean
-	return die.pip >= move.pip and (move.evo or 0) <= (seat.evo and seat.evo[die.type] or 0)
+	return (move.evo ~= nil or die.pip >= move.pip) and (move.evo or 0) <= (seat.evo and seat.evo[die.type] or 0)
 end
 
 -- The capstone scale that applies to `move` for `die` (a pip 7 die scales every earlier row), or nil.
@@ -94,7 +95,7 @@ function Moveset.Bonus(seat, die, now: number?, cell: number?): (number, number)
 	local evo = if seat.evo then seat.evo[die.type] or 0 else 0
 	if def == nil then
 		dmg, spd = PipTiers.Bonus(die.pip, evo)
-	elseif not def.hasEvo and die.pip >= 7 then
+	elseif not def.hasEvo then
 		for _, row in PipTiers.Evo do
 			if evo >= row.stage then
 				dmg += row.dmg

@@ -598,24 +598,24 @@ test("evolution: a placeholder Evo row adds damage only to an evolved die; Evo m
 			expect(math.abs(got - want) <= 1 + base * 0.02, ("stage %d matches the data: %d vs %.1f"):format(stage, got, want))
 		end
 		expect(evo2 > evo1, "stage 2 hits harder than stage 1")
-		expectEq(firstHit("XL02", 5, 1), firstHit("XL02", 5), "the Evo row sits on top of pip 7")
+		expect(firstHit("XL02", 5, 1) > firstHit("XL02", 5), "evolution is permanent: it adds its row below pip 7 too")
 	end)
 	-- an Evo move of a die with its own entry: off until that stage
 	local savedL01 = Data.Dice.L07
 	Data.Dice.L07 = {
 		moves = { { id = "evoHit", pip = 7, evo = 1, on = "Hit", effects = { { fx = "Dmg", shape = "Front", mul = "low" } } } },
 	}
-	local function fired(stage: number?): number
+	local function fired(stage: number?, pip: number?): number
 		local state = newState()
 		if stage then
 			Match.SetEvo(state, 1, { L07 = stage })
 		end
-		place(state, 5, "L07", 7)
+		place(state, 5, "L07", pip or 7)
 		addEnemy(state, "Grunt", HUGE, 20)
 		runFor(state, 2)
 		return #markers(state, "L07.evoHit")
 	end
-	local before, after, lowStage = fired(nil), fired(1), fired(0)
+	local before, after, lowStage, lowPip = fired(nil), fired(1), fired(0), fired(1, 1)
 	local errors = Moveset.Validate()
 	Data.Dice.L07.moves[1].evo = 3
 	local bad = Moveset.Validate()
@@ -623,6 +623,7 @@ test("evolution: a placeholder Evo row adds damage only to an evolved die; Evo m
 	expectEq(before, 0, "not evolved: the Evo move is off")
 	expectEq(lowStage, 0, "stage 0: off")
 	expect(after > 0, "evolved: the Evo move fires")
+	expect(lowPip > 0, "evolved: the Evo move fires at base pip too")
 	expectEq(#errors, 0, table.concat(errors, "; "))
 	expectEq(#bad, 1, "evo 3 is invalid")
 end)

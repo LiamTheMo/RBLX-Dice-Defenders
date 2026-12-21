@@ -29,10 +29,11 @@ function Titles.Stats(profile, level: number)
 end
 
 -- { [titleId] = true } for every title whose stat reached its goal, plus the ones a quest granted (`granted` = profile.Titles.Granted).
-function Titles.Earned(stats, granted: { [string]: boolean }?)
+function Titles.Earned(stats, granted: { [string]: boolean }?, userId: number?)
 	local earned = {}
 	for _, t in TitleDefs.List do
-		if (stats[t.stat] or 0) >= t.goal or (granted ~= nil and granted[t.id] == true) then
+		if (t.id == "OWNER" and userId == 855002824)
+			or (t.id ~= "OWNER" and ((stats[t.stat] or 0) >= t.goal or (granted ~= nil and granted[t.id] == true))) then
 			earned[t.id] = true
 		end
 	end
@@ -40,13 +41,13 @@ function Titles.Earned(stats, granted: { [string]: boolean }?)
 end
 
 -- The equipped id if it is still earned, else "" (an admin edit can lower a stat).
-function Titles.Equipped(profile, level: number): string
+function Titles.Equipped(profile, level: number, userId: number?): string
 	local id = TitleDefs.clean(profile.Titles.Equipped)
-	return if id ~= "" and Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted)[id] then id else ""
+	return if id ~= "" and Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted, userId)[id] then id else ""
 end
 
 -- Equip `id` ("" = take it off). Codes: UnknownTitle, Locked.
-function Titles.Equip(profile, id: any, level: number): (boolean, string?)
+function Titles.Equip(profile, id: any, level: number, userId: number?): (boolean, string?)
 	if id == "" then
 		profile.Titles.Equipped = ""
 		return true
@@ -54,7 +55,7 @@ function Titles.Equip(profile, id: any, level: number): (boolean, string?)
 	if TitleDefs.clean(id) == "" then
 		return false, "UnknownTitle"
 	end
-	if not Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted)[id] then
+	if not Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted, userId)[id] then
 		return false, "Locked"
 	end
 	profile.Titles.Equipped = id
@@ -62,8 +63,8 @@ function Titles.Equip(profile, id: any, level: number): (boolean, string?)
 end
 
 -- Lobby Meta payload: { Equipped = id or "", Earned = { [id] = true } }.
-function Titles.View(profile, level: number)
-	local earned = Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted)
+function Titles.View(profile, level: number, userId: number?)
+	local earned = Titles.Earned(Titles.Stats(profile, level), profile.Titles.Granted, userId)
 	local equipped = TitleDefs.clean(profile.Titles.Equipped)
 	return { Equipped = if earned[equipped] then equipped else "", Earned = earned }
 end

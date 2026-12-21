@@ -3,10 +3,12 @@
 local FeatureLocks = {}
 
 FeatureLocks.Definitions = table.freeze({
-	World2 = table.freeze({ Locked = true }), -- COMING SOON: admins only until the world ships (set Locked = false)
+	World2 = table.freeze({ Locked = false }), -- Infinite Rooms is available after clearing World 1.
 	World3 = table.freeze({ Locked = true }), -- COMING SOON
 	World4 = table.freeze({ Locked = true }), -- Cursed City, the EVENT world: admins only until the event opens (set Locked = false)
 	TraitReroll = table.freeze({ Locked = false }),
+	Challenges = table.freeze({ Locked = true }), -- Hourly / Daily challenges: COMING SOON, admins only until release
+	Raids = table.freeze({ Locked = true }), -- the weekly Raid: COMING SOON, admins only until release
 })
 
 function FeatureLocks.CanAccess(name: string, isAdmin: boolean): boolean

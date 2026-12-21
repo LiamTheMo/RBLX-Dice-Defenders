@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UiKit = require(script.Parent.Parent.UiKit)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
+local TitleFx = require(script.Parent.Parent.TitleFx)
 local TitleDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TitleDefs"))
 
 local make = UiKit.make
@@ -153,7 +154,9 @@ function TitlesPopup.new(parent: GuiObject, z: number)
 			end
 			self._onEquip(if self._equipped == def.id then "" else def.id)
 		end)
-		self._rows[def.id] = { Strip = strip, Stroke = strip:FindFirstChildOfClass("UIStroke"), Name = name, Hint = hint, Btn = btn }
+		TitleFx.apply(name, def.id)
+		self._rows[def.id] =
+			{ Strip = strip, Stroke = strip:FindFirstChildOfClass("UIStroke"), Name = name, Hint = hint, Btn = btn }
 	end
 	return self
 end
@@ -166,8 +169,13 @@ function TitlesPopup:Set(titles)
 	local current = TitleDefs.ById[equipped]
 	self._equippedLabel.Text = if current then "Equipped: " .. current.text else "No title equipped"
 	self._equippedLabel.TextColor3 = if current then current.color else DIM
+	TitleFx.apply(self._equippedLabel, equipped)
+	if not current then
+		self._equippedLabel.TextColor3 = DIM -- apply() only restores a title's own colour
+	end
 	for id, row in self._rows do
 		local have, on = earned[id] == true, equipped == id
+		row.Strip.Visible = id ~= "OWNER" or have
 		row.Name.TextTransparency = if have then 0 else 0.45
 		row.Hint.TextColor3 = if have then Color3.fromRGB(120, 225, 130) else DIM
 		row.Hint.Text = if have then "Unlocked" else TitleDefs.ById[id].hint

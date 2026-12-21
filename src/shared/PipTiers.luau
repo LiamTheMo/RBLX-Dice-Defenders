@@ -31,7 +31,7 @@ function PipTiers.Bonus(pip: number, evo: number?): (number, number)
 		end
 	end
 	for _, row in PipTiers.Evo do
-		if pip >= 7 and (evo or 0) >= row.stage then
+		if (evo or 0) >= row.stage then
 			dmg += row.dmg
 			spd += row.spd
 		end

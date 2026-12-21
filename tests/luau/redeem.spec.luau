@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 4, "BETA, RELEASE, LEVELING and the Rewards NPC gift")
+	expectEq(#Codes.List, 5, "BETA, RELEASE, LEVELING, SLAYER and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -202,7 +202,7 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
 	-- "traits" and "frost" were retired in the overhaul (their saved flags drop on load; do not re-add them).
-	for _, id in { "beta", "release", "leveling", "community" } do
+	for _, id in { "beta", "release", "leveling", "slayer", "community" } do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
 end)
@@ -215,6 +215,8 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 			-- UpdateLogData holds public display copies of the codes (its header says so); FROST and BETA also appear
 			-- there and in PlayLogic / Leaderboards as the world and version names, which are not codes.
 			local display = string.find(path, "UpdateLog/UpdateLogData", 1, true) ~= nil
+					or string.find(path, "Controllers/UpdatePedestal", 1, true) ~= nil -- the lobby sign lists the public codes
+					or string.find(path, "Shared/TitleDefs", 1, true) ~= nil -- the BETA title is a title name, not a code
 			expect(display or not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do

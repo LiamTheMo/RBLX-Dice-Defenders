@@ -202,6 +202,18 @@ SettingsDefs.DEFS = table.freeze({
 		step = 1,
 		noEffectYet = false,
 	},
+	{
+		id = "starterOfferSeen",
+		tab = "HIDDEN",
+		kind = "slider",
+		name = "Starter offer seen",
+		desc = "1 once the one-time Starter bundle popup has been shown after the first run.",
+		default = 0,
+		min = 0,
+		max = 1,
+		step = 1,
+		noEffectYet = false,
+	},
 	-- MISC
 	{
 		id = "highContrast",

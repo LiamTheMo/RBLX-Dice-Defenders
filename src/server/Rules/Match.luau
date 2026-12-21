@@ -10,6 +10,7 @@
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Stages = require(script.Parent.Parent.Config.Stages)
+local ChallengeConfig = require(script.Parent.Parent.Config.Challenges)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local Progression = require(script.Parent.Parent.Config.Progression)
@@ -71,6 +72,28 @@ local function newSeat(
 		evo = {}, -- dice evolution stage by type id (Rules/Evolution); MatchService sets it for Solo / Co-op, a Duel has none
 		autoUlt = "Default", -- Auto Ultimate (Moveset): "Default" = on in Solo / Co-op, off in Duel; MatchService sets the player's choice
 	}
+end
+
+-- A challenge run's one modifier: an id of Config/Challenges.Modifiers, or a raid's own field table (Config/Raids, server-made; it may
+-- also carry BossVariant = every boss of the run is that variant). Unknown id = refused, the run stays plain.
+function Match.SetModifier(state, id: any): boolean
+	local mod = if type(id) == "string" then ChallengeConfig.Modifiers[id] elseif type(id) == "table" then id else nil
+	if mod == nil then
+		return false
+	end
+	state.modifier = if type(id) == "string" then id else "Raid"
+	state.modDef = if type(id) == "table" then id else nil
+	if mod.Lives then
+		state.lives = math.min(state.lives, mod.Lives)
+	end
+	if mod.BossVariant then
+		state.nextBossVariant = mod.BossVariant
+	end
+	return true
+end
+
+local function modifierOf(state)
+	return state.modDef or (if state.modifier then ChallengeConfig.Modifiers[state.modifier] else nil)
 end
 
 -- The run's world: 1 (default) to 4; anything else (a bad admin/remote value) falls back to 1.
@@ -427,6 +450,10 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		return false, code
 	end
 	local board = seat.board
+	local mod = modifierOf(state)
+	if mod and mod.MaxMergePip and board[from].pip >= mod.MaxMergePip then
+		return false, "IllegalMerge" -- challenge modifier: no merging above this pip
+	end
 	-- Forge: a merge next to one keeps the merged type (no re-roll) and every `every`th also pays out a free pip-1 die.
 	local forge, forgeCell
 	for _, n in Board.Neighbours(to) do -- only the cell the merge lands on counts, not the one the dragged die left
@@ -511,6 +538,13 @@ local function startWave(state)
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
 	end
+	local mod = modifierOf(state)
+	if mod and (mod.HpMul or mod.BossHpMul) then -- challenge modifier (carried base stays unscaled)
+		for _, entry in state.queue do
+			local mul = (mod.HpMul or 1) * (if entry.kind == "Boss" then mod.BossHpMul or 1 else 1)
+			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
+		end
+	end
 	if Worlds.Hard(state.world) and not duel then -- worlds 2-4 enemies are tougher (the carried base stays unscaled: no compounding)
 		local worldHpMul = if state.world == 2 and state.stage then Stages.HpMul[Stages.Count] * 0.5 else Balance.World2.HpMul
 		for _, entry in state.queue do
@@ -548,7 +582,8 @@ local function takeBossVariant(state): string
 	local variant = state.nextBossVariant
 	state.bossCount += 1
 	state.bossByWave[state.wave] = variant -- the loot roll reads which boss a wave had
-	state.nextBossVariant = Bosses.Roll(state.runId, state.bossCount + 1, variant, state.world)
+	local mod = modifierOf(state)
+	state.nextBossVariant = (mod and mod.BossVariant) or Bosses.Roll(state.runId, state.bossCount + 1, variant, state.world)
 	return variant
 end
 
@@ -560,7 +595,7 @@ local function rollSeatDrop(state, seat: number, variant: string): boolean
 		state.bossDropByWave[state.wave] = seats
 	end
 	if seats[seat] == nil then
-		seats[seat] = if Worlds.Hard(state.world) or state.stage then false else (Quests.BossDieDrop(state.wave, variant) or false) -- World 2: no boss dice
+		seats[seat] = if (Worlds.Hard(state.world) and state.mode ~= "Duel") or state.stage then false else (Quests.BossDieDrop(state.wave, variant) or false) -- World 2: no boss dice
 	end
 	return seats[seat] ~= false
 end
@@ -593,12 +628,13 @@ function Match.BossPlan(state, count: number): { { Wave: number, Variant: string
 		return plan
 	end
 	local variant = state.nextBossVariant
+	local mod = modifierOf(state)
 	for i = 1, count do
 		table.insert(plan, { Wave = wave, Variant = variant })
 		repeat
 			wave += 1
 		until CoopWaves.IsBoss(wave)
-		variant = Bosses.Roll(state.runId, state.bossCount + 1 + i, variant, state.world)
+		variant = (mod and mod.BossVariant) or Bosses.Roll(state.runId, state.bossCount + 1 + i, variant, state.world)
 	end
 	return plan
 end
@@ -686,6 +722,11 @@ local function spawn(state, now: number)
 	local speedMul = Formulas.SpeedMul(state.wave)
 	if state.mode == "Duel" then
 		speedMul *= duelSpeedMul(state.wave)
+	end
+	local mod = modifierOf(state)
+	if mod then -- challenge modifier
+		speedMul *= mod.SpeedMul or 1
+		interval /= mod.SpawnMul or 1
 	end
 	-- Duel: the wave's mobs repeat until the round timer runs out (the boss then comes); Co-op / Solo spawn the list once.
 	local roundEnds = if state.mode == "Duel"

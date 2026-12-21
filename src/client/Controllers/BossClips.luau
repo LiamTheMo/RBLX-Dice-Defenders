@@ -52,7 +52,8 @@ function BossClips.ClipsOf(boss: string): { [string]: Clip }
 		hit = false
 		local ok, data = pcall(function()
 			local folder = script.Parent:FindFirstChild("BossClipData")
-			local module = if folder then folder:FindFirstChild(boss) else nil
+			local newRig = boss == "KingAnt" or boss == "MageOrc" or boss == "CrimsonKnight"
+			local module = if folder then folder:FindFirstChild(if newRig then boss .. "New" else boss) else nil
 			return if module and module:IsA("ModuleScript") then require(module) else nil
 		end)
 		if ok and type(data) == "table" and type(data.Clips) == "table" then

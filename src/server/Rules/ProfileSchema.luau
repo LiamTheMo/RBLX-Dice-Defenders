@@ -26,6 +26,7 @@ local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQu
 local Deck = require(script.Parent.Deck)
 local Evolution = require(script.Parent.Evolution)
 local Refund = require(script.Parent.Refund)
+local Challenges = require(script.Parent.Challenges)
 local Teams = require(script.Parent.Teams)
 local Validate = require(script.Parent.Validate)
 
@@ -204,6 +205,7 @@ function ProfileSchema.Default()
 		Receipts = {},
 		Gifts = {},
 		GrantedPasses = {},
+		Challenges = {}, -- paid Hourly / Daily challenge keys (Rules/Challenges); a save without it loads as {} (no VERSION bump)
 		RollPotionUntil = 0,
 		TabletPotionUntil = 0,
 		Rating = {
@@ -1033,6 +1035,7 @@ function ProfileSchema.Migrate(stored: any)
 		Receipts = cleanReceipts(data.Receipts),
 		Gifts = cleanGifts(data.Gifts),
 		GrantedPasses = cleanGrantedPasses(data.GrantedPasses),
+		Challenges = Challenges.Clean(data.Challenges),
 		RollPotionUntil = if Validate.IsInt(data.RollPotionUntil, 0, 2 ^ 40) then data.RollPotionUntil else 0, -- os.time the Roll Potion lasts to
 		TabletPotionUntil = if Validate.IsInt(data.TabletPotionUntil, 0, 2 ^ 40) then data.TabletPotionUntil else 0, -- same for the Shard Potion
 		Rating = cleanRating(data.Rating),

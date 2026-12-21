@@ -45,19 +45,19 @@ Bosses.Info = table.freeze({
 	}),
 	-- World 2 portraits are in BossPortraitSprites. Ability events drive presentation only.
 	AvalancheKing = table.freeze({
-		Name = "Avalanche King",
+		Name = "Scythe Demon",
 		Color = Color3.fromHex("#4E83C3"),
 		Portrait = "AvalancheKing",
 		Abilities = table.freeze({ "GlacialArmor" }),
 	}),
 	BlizzardShaman = table.freeze({
-		Name = "Blizzard Shaman",
+		Name = "Fist Demon",
 		Color = Color3.fromHex("#67319F"),
 		Portrait = "BlizzardShaman",
 		Abilities = table.freeze({ "WhiteoutPillars" }),
 	}),
 	IceDragon = table.freeze({
-		Name = "Ice Dragon",
+		Name = "Rainbow Demon",
 		Color = Color3.fromHex("#2F72BE"),
 		Portrait = "IceDragon",
 		Abilities = table.freeze({ "WhiteoutDive" }),

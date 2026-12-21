@@ -108,6 +108,9 @@ function RewardCell.Build(
 	end
 	local name, col, pal = RewardCell.Look(chip)
 	name = chip.Label or name
+	if name == "Trait Crystal" and cw < 84 then
+		name = "Trait" -- the full name does not fit a small phone cell (the Daily cells say Trait too)
+	end
 	x, top = round(x), round(top)
 	local glow = RarityCell.glow(parent, col, 0, z)
 	local reach = if tile then 16 else 12 -- tile: the Play menu's reward tile (Chrome panel face, 3 px rim, the glow image's full 16 px reach)
@@ -163,7 +166,8 @@ function RewardCell.Build(
 	}, 2)
 	amt.TextSize = Parts.fitSize(amt.Text, cw * 0.7, px(24), 8)
 	if chip.Kind == "Die" and chip.Trait then
-		local traitIcon = TraitVisual.Create(cell, UDim2.fromOffset(px(4), px(31)), UDim2.fromOffset(px(42), px(42)), z + 4)
+		local traitIcon =
+			TraitVisual.Create(cell, UDim2.fromOffset(px(4), px(31)), UDim2.fromOffset(px(42), px(42)), z + 4)
 		TraitVisual.Set(traitIcon, chip.Trait)
 	end
 	local nm = Parts.text(cell, {

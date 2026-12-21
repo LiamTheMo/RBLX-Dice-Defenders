@@ -5,7 +5,7 @@ local Server = game:GetService("ServerScriptService").Server
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Titles = require(Server.Rules.Titles)
 
-local STATS = { Level = 1, RunsPlayed = 1, BestWave = 1, DuelWins = 1, Kills = 1, PlaySeconds = 1, DiceOwned = 1, Rolls = 1, TrialCleared = 1 }
+local STATS = { Level = 1, RunsPlayed = 1, BestWave = 1, DuelWins = 1, Kills = 1, PlaySeconds = 1, DiceOwned = 1, Rolls = 1, TrialCleared = 1, Owner = 1, Beta = 1 } -- Owner and Beta are granted, not derived
 
 test("registry: unique short ids, known stats, frozen, readable names", function()
 	expect(#TitleDefs.List >= 20, "about two dozen titles")
@@ -21,6 +21,15 @@ test("registry: unique short ids, known stats, frozen, readable names", function
 	expectEq(TitleDefs.clean("zzz"), "")
 	expectEq(TitleDefs.clean(5), "")
 	expect(TitleDefs.Shape("") and TitleDefs.Shape("T01") and not TitleDefs.Shape(("x"):rep(9)) and not TitleDefs.Shape(5), "shape")
+end)
+
+test("BETA is a granted title and the owner and hard titles animate", function()
+	local p = ProfileSchema.Default()
+	expect(not Titles.Earned(Titles.Stats(p, 1), p.Titles.Granted).BETA, "not earned until granted")
+	p.Titles.Granted.BETA = true
+	expect(Titles.Earned(Titles.Stats(p, 1), p.Titles.Granted).BETA, "granted")
+	expectEq(TitleDefs.clean("BETA"), "BETA", "BETA is a known id")
+	expect(TitleDefs.ById.OWNER.fx ~= nil and TitleDefs.ById.T15.fx ~= nil and TitleDefs.ById.BETA.fx ~= nil and TitleDefs.ById.T01.fx == nil, "fx on hard titles only")
 end)
 
 test("a fresh profile has only Newcomer; stats unlock titles at their goals", function()

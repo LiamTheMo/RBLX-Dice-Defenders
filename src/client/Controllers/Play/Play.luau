@@ -1,5 +1,7 @@
--- Play menu controller: one Shell (title, close, WORLDS / 1v1 tabs) hosting the Play View.
--- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :OpenCoop() :Close() :Toggle() :IsOpen() :Destroy()
+-- Play menu controller: one Shell (title, close X) hosting the Play View. Opening lands on the game-mode select page; a card opens
+-- that mode's page (STORY, 1v1, CHALLENGES, RAIDS) and its BACK button returns; the X closes the whole menu.
+-- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open(mode?) :OpenCoop() :Close() :Toggle(mode?) :IsOpen() :Destroy()
+-- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids") or its page number; nil = the select page.
 -- CO-OP opens CoopPopup (the party, matchmaking, invites and ready-up live there).
 -- Renders from PlayLogic with NetClient.Last, LastCatalog and LastMeta on open, whenever the phase, best wave or clear state
 -- changes and on every Catalog / Meta push; START sends the guarded Start request, one at a time. CLAIM sends ClaimQuest for
@@ -17,7 +19,6 @@ local CoopPopup = require(script.Parent.CoopPopup)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
-local Sprites = require(script.Parent.Parent.Sprites)
 local View = require(script.Parent.View)
 
 local ACTION = "PlayClose"
@@ -36,7 +37,6 @@ function Play.new(parent, deps)
 		name = "Play",
 		free = true,
 		banner = { text = "PLAY" },
-		tabIconScale = 1.5, -- the WORLDS / 1v1 icons read bigger than the default 30 px
 	})
 	local view = View.new(shell.Slots.Content)
 	local selectedWorldOf = function(): number
@@ -48,11 +48,6 @@ function Play.new(parent, deps)
 			return selectedWorldOf()
 		end,
 	})
-	shell:SetTabs({
-		{ Id = "Worlds", Label = "WORLDS", Icon = Sprites.Icon.Worlds },
-		{ Id = "Ranks", Label = "1v1", Icon = Sprites.Icon.Play },
-	})
-	shell.TabBar.Tab1.Row.Icon.ImageColor3 = Color3.fromRGB(110, 175, 255) -- the castle art is grey: tint it blue
 	local settling = 0
 	local function settleRoad() -- the window scales and lays out while it opens or changes page: keep centring until it settles
 		settling += 1
@@ -77,14 +72,17 @@ function Play.new(parent, deps)
 			conn:Disconnect()
 		end)
 	end
-	shell:OnTab(function(i)
-		view:SetPage(i)
+	view:OnMode(function(page) -- a mode card
+		view:SetPage(page)
 		settleRoad()
 	end)
-	shell:SetTab(1)
+	view:OnBack(function()
+		view:SetPage(0)
+	end)
 
 	local busy = false
 	local alive = true
+	local LocalPlayer = game:GetService("Players").LocalPlayer
 	local function stageKey(snap): string -- re-render when a stage is cleared
 		local n = 0
 		for w = 1, 2 do
@@ -96,9 +94,9 @@ function Play.new(parent, deps)
 	end
 	local function viewKey(snap)
 		return snap
-			and `{snap.Phase}|{stageKey(snap)}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
-				snap.Rating
-			).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
+			and `{snap.Phase}|{stageKey(snap)}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(
+				snap
+			)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(snap.Rating).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
 	end
 	local pending = {} -- milestone ids with a ClaimQuest in flight, held until the next Meta after a success
 
@@ -129,7 +127,11 @@ function Play.new(parent, deps)
 		return false
 	end
 	local function chooseWorld() -- tells the server which world the next Solo / Co-op run uses (it checks the unlock)
-		return NetClient.Request("SetWorld", selectedWorld(), stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld()))
+		return NetClient.Request(
+			"SetWorld",
+			selectedWorld(),
+			stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld())
+		)
 	end
 	local shown -- the State fields the last render drew
 	local function render()
@@ -150,6 +152,11 @@ function Play.new(parent, deps)
 		view:SetDuel(RatingLogic.queueButton(snap, busy, workspace:GetServerTimeNow()), rating)
 		local dr = rating and tonumber(rating.DR) or 0
 		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
+		view:SetChallenges(PlayLogic.challenges(NetClient.LastMeta, os.time(), snap))
+		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, os.time(), snap, LocalPlayer.UserId))
+		view:SetModes(
+			PlayLogic.modes(snap, NetClient.LastMeta, os.time(), LocalPlayer.UserId, RatingLogic.rating(rating))
+		)
 	end
 
 	view:OnSelect(function(id)
@@ -186,7 +193,6 @@ function Play.new(parent, deps)
 		end)
 	end
 	-- The DR leaderboard: the server publishes the top 100 as JSON and sets this player's own DRRank attribute.
-	local LocalPlayer = game:GetService("Players").LocalPlayer
 	local function pushBoard(value: StringValue)
 		local ok, rows = pcall(HttpService.JSONDecode, HttpService, value.Value)
 		view:SetBoard(if ok and type(rows) == "table" then rows else {}, LocalPlayer:GetAttribute("DRRank"))
@@ -212,6 +218,32 @@ function Play.new(parent, deps)
 		)
 	end)
 	view:OnClaim(claim)
+	view:OnChallenge(function(kind, index) -- the server picks the modifier and checks everything
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok = NetClient.Request("StartChallenge", kind, index) -- a rejection toast comes from Lobby
+			busy = false
+			if ok then
+				shell:Close() -- the match is starting
+			end
+		end)
+	end)
+	view:OnRaid(function(index) -- the server checks the party, the attempts and the stage
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok = NetClient.Request("StartRaid", index) -- a rejection toast comes from Lobby
+			busy = false
+			if ok then
+				shell:Close() -- the match is starting
+			end
+		end)
+	end)
 	view:OnRankClaim(claim) -- the trophy road claims through the same router
 	view:OnStart(function()
 		if busy or previewOnly() then
@@ -258,6 +290,17 @@ function Play.new(parent, deps)
 			local snap = NetClient.Last
 			if alive and shell:IsOpen() and snap and snap.QueueState == "Searching" then
 				view:SetDuelLabel(RatingLogic.queueButton(snap, false, workspace:GetServerTimeNow()).Label)
+			end
+			if alive and shell:IsOpen() and view:GetPage() == 3 then
+				local data = PlayLogic.challenges(NetClient.LastMeta, os.time(), snap)
+				if data then
+					view:SetChallengeClock(data.HourlyClock, data.DailyClock)
+				end
+			elseif alive and shell:IsOpen() and view:GetPage() == 4 then
+				local data = PlayLogic.raid(NetClient.LastMeta, os.time(), snap, LocalPlayer.UserId)
+				if data then
+					view:SetRaidClock(`RESET {data.DayClock}`)
+				end
 			end
 		end
 	end)
@@ -313,10 +356,11 @@ function Play.new(parent, deps)
 	self._kill = function()
 		alive = false
 	end
-	self._open = function()
+	self._open = function(page: number?)
 		if shell:IsOpen() then
 			return
 		end
+		view:SetPage(page or 0)
 		render()
 		shell:Open()
 		settleRoad()
@@ -325,6 +369,8 @@ function Play.new(parent, deps)
 			if inputState == Enum.UserInputState.Begin then
 				if coop:IsOpen() then
 					coop:Hide()
+				elseif view:GetPage() ~= 0 then
+					view:SetPage(0) -- B steps back to the mode select first
 				else
 					shell:Close()
 				end
@@ -335,13 +381,13 @@ function Play.new(parent, deps)
 	return self
 end
 
-function Play:Open()
-	self._open()
+function Play:Open(mode: (string | number)?)
+	self._open(PlayLogic.modePage(mode))
 end
 
 -- Opens the Play window with the Co-op popup on top (an accepted invite).
 function Play:OpenCoop()
-	self._open()
+	self._open(1) -- co-op starts from the STORY page
 	self._coop:Open()
 end
 
@@ -349,11 +395,11 @@ function Play:Close()
 	self.Shell:Close()
 end
 
-function Play:Toggle()
+function Play:Toggle(mode: (string | number)?)
 	if self.Shell:IsOpen() then
 		self.Shell:Close()
 	else
-		self._open()
+		self._open(PlayLogic.modePage(mode))
 	end
 end
 

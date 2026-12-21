@@ -181,6 +181,8 @@ local function compute(W: number, H: number, compact: boolean)
 		L.top, L.bottom, L.footH = 2 * k, 4 * k, round(44 * k) -- the window frame already pads: use the room
 		L.gap, L.inset = 16, 6
 	end
+	L.noteH = if compact then 16 else 22 -- the streak / tomorrow line under the cards
+	L.bottom += L.noteH
 	L.top = round(L.top)
 	L.cardsY = L.top
 	L.cardH = round((H - L.cardsY - L.bottom - L.gap) / 2) -- two rows: Days 1-4, then Days 5-7 (wider cards)
@@ -454,7 +456,8 @@ function View:_build()
 	end
 	-- Everything the cards draw, as one string: Meta / Catalog pushes that change nothing visible skip the rebuild
 	-- (countdown values are updated in place by SetTimes).
-	local parts = { L.W, L.H, tostring(L.compact), K, tostring(self._soonOn), self._claim }
+	local note = DailyLogic.noteText(self._days, self._login)
+	local parts = { L.W, L.H, tostring(L.compact), K, tostring(self._soonOn), self._claim, tostring(note) }
 	if not self._soonOn then
 		for i = 1, 7 do
 			local day = self._days[i]
@@ -505,6 +508,9 @@ function View:_build()
 				self:_card(L, cards, day, DailyLogic.cardState(day.Day, self._login), x, y, w)
 			end
 		end
+	end
+	if note and not self._soonOn then
+		txt(self._main, "Note", note, round(L.noteH * 0.8), L.W / 2, L.H - L.noteH / 2, L.W - 16, 27, { fill = GOLD })
 	end
 	Chrome.restroke(self._root, K)
 end

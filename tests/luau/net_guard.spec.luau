@@ -139,7 +139,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "shadows"),
 			P(1, 5),
 			P(1, true),
-			P(1, entries(22)), -- more entries than the registry has
+			P(1, entries(23)), -- more entries than the registry has
 			P(1, { true }), -- array: a number key
 			P(1, { [1] = true, shadows = true }),
 			P(1, { [true] = true }),
@@ -352,6 +352,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		ClaimCommunity = { P(), P(1, true), P(1, 1) },
 		ClaimBoardRewards = { P(), P(1, true), P(1, 1) },
 		SetWorld = { P(), P(1), P(1, 2), P(1, 0, 0), P(1, 5, 0), P(1, 1.5, 0), P(1, "2", 0), P(1, true, 0), P(1, NAN, 0), P(1, 1, 7), P(1, 1, 1.5), P(1, 1, 2, 2) },
+		StartChallenge = { P(), P(1), P(1, "Hourly"), P(1, "Hourly", 2), P(1, "Hourly", 0), P(1, "Daily", 0), P(1, "Daily", 4), P(1, "Daily", 1.5), P(1, "Daily", NAN), P(1, "Weekly", 1), P(1, 1, 1), P(1, nil, 1), P(1, {}, 1), P(1, "Daily", "1"), P(1, "Daily", 1, 1) },
+		StartRaid = { P(), P(1, 0), P(1, 2), P(1, 1.5), P(1, "1"), P(1, true), P(1, NAN), P(1, nil), P(1, {}), P(1, 1, 1) },
 		LoadingDone = { P(), P(1, true), P(1, 1) },
 		Merge = {
 			P(),
@@ -413,6 +415,8 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		ClaimCommunity = P(1),
 		ClaimBoardRewards = P(1),
 		SetWorld = P(1, 2, 3),
+		StartChallenge = P(1, "Daily", 3),
+		StartRaid = P(1, 1),
 		LoadingDone = P(1),
 	}
 	for name in RemoteGuard.Specs do

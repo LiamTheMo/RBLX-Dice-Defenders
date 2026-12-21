@@ -49,6 +49,8 @@ local MIN_INTERVAL = {
 	ClaimCommunity = 1.0,
 	ClaimBoardRewards = 1.0,
 	SetWorld = 0.3,
+	StartChallenge = 1.0, -- server bucket 1/s, burst 3
+	StartRaid = 1.0, -- same bucket
 	SaveSettings = 2.0,
 	BagAction = 0.1,
 	Roll = 0.1,
@@ -130,6 +132,8 @@ function NetClient.Start()
 				"ClaimCommunity",
 				"ClaimBoardRewards",
 				"SetWorld",
+				"StartChallenge",
+				"StartRaid",
 				"SaveSettings",
 				"BagAction",
 				"Roll",

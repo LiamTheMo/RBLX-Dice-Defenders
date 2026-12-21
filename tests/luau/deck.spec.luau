@@ -129,3 +129,17 @@ test("quest catalog is well formed", function()
 		end
 	end
 end)
+
+test("EquipStartersIfNew equips the five starters only for a never-played empty deck", function()
+	local fresh = { RunsPlayed = 0, Deck = {}, Dice = OWNED }
+	expect(Deck.EquipStartersIfNew(fresh), "fresh profile equips")
+	expectEq(table.concat(fresh.Deck, ","), table.concat(GOOD, ","), "starters equipped")
+	local played = { RunsPlayed = 1, Deck = {}, Dice = OWNED }
+	expect(not Deck.EquipStartersIfNew(played), "played profile untouched")
+	expectEq(#played.Deck, 0, "played deck stays empty")
+	local custom = { RunsPlayed = 0, Deck = { "C02" }, Dice = OWNED }
+	expect(not Deck.EquipStartersIfNew(custom), "existing deck untouched")
+	local noDice = { RunsPlayed = 0, Deck = {}, Dice = {} }
+	expect(not Deck.EquipStartersIfNew(noDice), "unowned starters not equipped")
+	expectEq(#noDice.Deck, 0, "no change when refused")
+end)
