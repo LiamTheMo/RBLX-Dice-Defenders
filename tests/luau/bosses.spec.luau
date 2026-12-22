@@ -159,17 +159,20 @@ test("every variant has Display, portrait slot, walk data and a stride per arena
 	expectEq(BossWalk.Data.CourtJester.Stride, 5.6, "natural stride")
 end)
 
-test("ability ids and tuning: WingGale, GravityHymn, BladeRush (PortalSummon / HammerLock stay in the library)", function()
-	expectEq(Bosses.Info.GoblinKing.Abilities[1], "WingGale", "name")
-	expectEq(Bosses.Info.CursedKing.Abilities[1], "GravityHymn", "name")
-	expectEq(Bosses.Info.CourtJester.Abilities[1], "BladeRush", "name")
-	for _, id in Bosses.List do
-		expectEq(Bosses.Ability[id].Id, Bosses.Info[id].Abilities[1], "Ability.Id matches Info " .. id)
+test(
+	"ability ids and tuning: WingGale, GravityHymn, BladeRush (PortalSummon / HammerLock stay in the library)",
+	function()
+		expectEq(Bosses.Info.GoblinKing.Abilities[1], "WingGale", "name")
+		expectEq(Bosses.Info.CursedKing.Abilities[1], "GravityHymn", "name")
+		expectEq(Bosses.Info.CourtJester.Abilities[1], "BladeRush", "name")
+		for _, id in Bosses.List do
+			expectEq(Bosses.Ability[id].Id, Bosses.Info[id].Abilities[1], "Ability.Id matches Info " .. id)
+		end
+		local portal = Lib.Abilities.PortalSummon.Ops[1]
+		expectEq(portal.SummonGrunts, 3, "grunts")
+		expectEq(portal.SummonFast, 1, "fast")
+		expectEq(Lib.Abilities.HammerLock.Ops[1].LockCount, 3, "locks per cast")
+		expectEq(Lib.Abilities.HammerLock.Ops[1].MaxLocked, 6, "lock cap")
+		expectEq(Bosses.Ability.CourtJester.Advance, 0.12, "blade rush advance")
 	end
-	local portal = Lib.Abilities.PortalSummon.Ops[1]
-	expectEq(portal.SummonGrunts, 3, "grunts")
-	expectEq(portal.SummonFast, 1, "fast")
-	expectEq(Lib.Abilities.HammerLock.Ops[1].LockCount, 3, "locks per cast")
-	expectEq(Lib.Abilities.HammerLock.Ops[1].MaxLocked, 6, "lock cap")
-	expectEq(Bosses.Ability.CourtJester.Advance, 0.12, "blade rush advance")
-end)
+)

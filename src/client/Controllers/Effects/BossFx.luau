@@ -622,6 +622,8 @@ end
 
 -- Runs one hook; a failing effect must never break the animation or the enemy loop.
 function BossFx.Call(variant: string, hook: string, model: Model, rig: any, info: Info)
+	-- A cancelled strike must still reach the audio mixer so it can stop the windup.
+	BossFxRegistry.Sound(variant, hook, info, model)
 	if FxCore.switchedOff("FxNoBoss") then
 		return
 	end

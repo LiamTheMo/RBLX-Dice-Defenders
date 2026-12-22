@@ -201,7 +201,7 @@ M01.beats = {
 			},
 		},
 		layers = {
-			M.steady("idle_crown", "CORE", "FlameCrown", "low", 5, FIRE, { 0, 2.4, 0 }, 0.3, false, 0),
+			M.steady("idle_crown", "CORE", "FlameCrown", "low", 6.35, FIRE, { 0, 2.65, 0 }, 0.3, false, 0),
 			M.steady(
 				"idle_mark",
 				"CORE",
@@ -226,7 +226,7 @@ M01.beats = {
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 				neon = false,
 			}),
-			M.stream("idle_embers", "SPARKS", "Ember", "full", 0.65, FIRE, 3, 2, 1.4, {
+			M.stream("idle_embers", "SPARKS", "Ember", "full", 0.8, FIRE, 3, 2, 1.4, {
 				spread = 40,
 				att_offset = SPINE,
 			}),
@@ -488,17 +488,18 @@ M01.beats = {
 			name = "roar",
 			dur_ms = 800,
 			layers = {
-				G.flat("ro_wave1", "RingThick", "low", 0, 700, 19, FIRE, 3, 0, {
+				G.flat("ro_wave1", "RingThick", "low", 0, 700, 14, FIRE, 3, 0, {
 					count = 1,
 					lifetime = 0.7,
 					att_offset = { 0, -1.9, 0 },
 				}),
-				G.flat("ro_wave2", "Shockwave", "full", 150, 650, 24, HOTS, 2, 0, {
+				G.flat("ro_wave2", "Shockwave", "full", 150, 650, 17, DREAD, 2, 0, {
 					count = 1,
 					lifetime = 0.65,
+					alpha_keys = { { 0, 0.48 }, { 1, 1 } },
 					att_offset = { 0, -1.9, 0 },
 				}),
-				G.flat("ro_wave3", "RingThin", "full", 300, 500, 30, DREAD, 2, 0, {
+				G.flat("ro_wave3", "RingThin", "full", 300, 500, 20, DREAD, 2, 0, {
 					count = 1,
 					lifetime = 0.5,
 					att_offset = { 0, -1.9, 0 },
@@ -510,7 +511,8 @@ M01.beats = {
 					att_offset = { 0, -1.7, 0 },
 				}),
 				G.burst("ro_embers", "Ember", "low", 0, 500, 12, 8, 16, FIRE, { accel = { 0, 8, 0 } }),
-				G.pop("ro_flash", "FLASH", "Star12", "low", 0, 250, 5.4, { "#FFF1C2", GOLD, ORANGE }, 1.2, {
+				G.pop("ro_flash", "FLASH", "Star12", "low", 0, 250, 4.2, FIRE, 1.2, {
+					alpha_keys = { { 0, 0.38 }, { 1, 1 } },
 					att_offset = SHARD,
 				}),
 			},
@@ -547,18 +549,18 @@ M01.beats = {
 					att_offset = { 0, 2.4, 0 },
 					alpha_keys = { { 0, 0.1 }, { 0.7, 0.1 }, { 1, 1 } },
 				}),
-				G.flat("rc_wheel2", "CK_DashRing", "full", 0, 550, 5, HOTS, 0.5, -360, {
+				G.flat("rc_wheel2", "CK_DashRing", "full", 0, 550, 5, FIRE, 0.5, -360, {
 					count = 1,
 					lifetime = 0.55,
 					att_offset = { 0, 2.5, 0 },
 					alpha_keys = { { 0, 1 }, { 0.4, 0.1 }, { 1, 1 } },
 				}),
-				em("rc_glow", "GLOW", "SoftGlow", "low", 0, 600, 5, HOTS, "easeOut", "decay", {
+				em("rc_glow", "GLOW", "SoftGlow", "low", 0, 600, 3.5, DREAD, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.6,
 					size_start = 1.8,
 					att_offset = { 0, 2.8, 0 },
-					alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.74 }, { 1, 1 } },
 					neon = true,
 				}),
 				G.rise(
@@ -642,8 +644,9 @@ M01.beats = {
 					att_offset = { 0, 0.6, 0 },
 					neon = true,
 				}),
-				G.rise("rh_jet", "CORE", "S01_FlamePuff", "low", 0, 450, 4, { GOLD, ORANGE, EMBER }, 18, 10, 16, 0.4, {
+				G.rise("rh_jet", "CORE", "S01_FlamePuff", "low", 0, 450, 3.2, DREAD, 18, 10, 16, 0.4, {
 					spread = 14,
+					alpha_keys = { { 0, 0.52 }, { 1, 1 } },
 					att_offset = { 0, 1.5, 0 },
 				}),
 				em("rh_cone", "CORE", "BreathCone", "full", 0, 600, 16, FLAME, "outCubic", "decay", {
@@ -657,11 +660,11 @@ M01.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
 					neon = true,
 				}),
-				G.flat("rh_disc", "S01_FlamePuff", "low", 0, 600, 11, FIRE, 2, 0, {
+				G.flat("rh_disc", "S01_FlamePuff", "low", 0, 600, 8, DREAD, 2, 0, {
 					count = 1,
 					lifetime = 0.6,
 					att_offset = { 0, -1.9, 0 },
-					alpha_keys = { { 0, 1 }, { 0.2, 0 }, { 0.8, 0.1 }, { 1, 1 } },
+					alpha_keys = { { 0, 1 }, { 0.2, 0.53 }, { 0.8, 0.75 }, { 1, 1 } },
 				}),
 			},
 		},
@@ -727,5 +730,22 @@ M01.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(M01, {
+	summon = { { "streak", "crown", 6, M01.palette.hot }, { "streak", "crown", 6, M01.palette.mid, 180 } },
+	merge = { { "helix", "coil", 6, M01.palette.mid }, { "ring", "lens", 7, M01.palette.hot } },
+	flight = { { "orb", "skim", 0.9, M01.palette.hot }, { "orb", "skim", 0.78, "#FF531A", 180 } },
+	hit = { { "helix", "coil", 4, M01.palette.mid } },
+	breath = { { "streak", "sweep", 6, M01.palette.hot }, { "streak", "sweep", 7, M01.palette.mid, 180, 0.1 } },
+	contagion = { { "orb", "dash", 1.7, M01.palette.mid, 55 } },
+	terror = { { "sickle", "sweep", 6, "#140C22" } },
+	wyrm = { { "helix", "coil", 6, M01.palette.mid }, { "star", "rise", 3, M01.palette.hot } },
+	roar = { { "helix", "coil", 8, M01.palette.mid }, { "ring", "flare", 9, "#CE4512" } },
+	roar_crown = { { "streak", "crown", 8, "#EB610E" }, { "streak", "crown", 8, M01.palette.mid, 180 } },
+	roar_mark = { { "shard", "erupt", 1.2, M01.palette.mid } },
+	roar_mark_boss = { { "shard", "erupt", 1.5, M01.palette.mid }, { "shard", "erupt", 1.5, M01.palette.hot, 180 } },
+	roar_howl = { { "funnel", "coil", 7, M01.palette.mid }, { "ring", "rise", 7, M01.palette.hot } },
+})
 
 return M01

@@ -23,11 +23,13 @@ test("each World 1 look has an uploaded model, walk data and extras", function()
 	expectEq(seen, 12, "twelve uploaded World 1 models")
 end)
 
-test("King Ant wings are a separate translucent part", function()
-	local w = EnemyAssets.Models.KingAnt.Wings
-	expect(w ~= nil and w.AssetId > 0 and w.Texture > 0, "wings ids")
-	expect(w.Transparency > 0.2 and w.Transparency < 0.6, "translucent")
-	expect(w.Texture ~= EnemyAssets.Models.KingAnt.Texture, "own texture")
+test("King Ant animates both wings and pinions in its main rig", function()
+	expect(EnemyAssets.Models.KingAnt.Wings == nil, "no duplicate wing mesh")
+	local walk = BossWalk.Data.KingAnt
+	for _, bone in { "Wing_L", "Wing_R", "Pinion_L", "Pinion_R" } do
+		local track = walk.Joints[bone]
+		expect(track ~= nil and #track == walk.Frames * 7, "complete wing track " .. bone)
+	end
 end)
 
 test("bosses are much bigger than elites", function()
@@ -44,31 +46,31 @@ test("extras rows only name real looks", function()
 	end
 end)
 
-test(
-	"role target heights are ordered fast < normal < elite < boss; own-model variants stay inside the role band",
-	function()
-		local T = Worlds.TargetHeight
-		expect(T.Runner < T.Grunt and T.Grunt < T.Brute and T.Brute < T.Boss, "target order")
-		for w = 1, Worlds.Count do
-			for _, v in Worlds.Info[w].Variants do
-				expect(math.abs(Worlds.ScaleFor(v, 5) * 5 - T[v.Role] * v.Scale) < 1e-6, "ScaleFor " .. v.Id)
-				if EnemyAssets.Models[v.Model] then
-					-- These four World 1 models deliberately use twice the previous size.
-					local enlarged = v.Id == "W1N2" or v.Id == "W1N3" or v.Id == "W1E2" or v.Id == "W1E3"
-					if enlarged then
-						expectEq(v.Scale, 2, "requested scale " .. v.Id)
-					else
-						expect(v.Scale >= 0.9 and v.Scale <= 1.1, "fine-tune range " .. v.Id)
-					end
+test("role target heights are ordered fast < normal < elite < boss with explicit double-size variants", function()
+	local T = Worlds.TargetHeight
+	expect(T.Runner < T.Grunt and T.Grunt < T.Brute and T.Brute < T.Boss, "target order")
+	for w = 1, Worlds.Count do
+		for _, v in Worlds.Info[w].Variants do
+			expect(math.abs(Worlds.ScaleFor(v, 5) * 5 - T[v.Role] * v.Scale) < 1e-6, "ScaleFor " .. v.Id)
+			if EnemyAssets.Models[v.Model] then
+				local enlarged = v.Id == "W1N2"
+					or v.Id == "W1N3"
+					or v.Id == "W1E2"
+					or v.Id == "W1E3"
+					or (w == 2 and (v.Role == "Grunt" or v.Role == "Brute"))
+				if enlarged then
+					expectEq(v.Scale, 2, "requested scale " .. v.Id)
+				else
+					expect(v.Scale >= 0.9 and v.Scale <= 1.1, "fine-tune range " .. v.Id)
 				end
 			end
 		end
-		expect(
-			T.Runner * 1.1 < T.Grunt * 0.9 and T.Grunt * 1.1 < T.Brute * 0.9 and T.Brute * 1.1 < T.Boss * 0.9,
-			"bands do not overlap"
-		)
 	end
-)
+	expect(
+		T.Runner * 1.1 < T.Grunt * 0.9 and T.Grunt * 1.1 < T.Brute * 0.9 and T.Brute * 1.1 < T.Boss * 0.9,
+		"bands do not overlap"
+	)
+end)
 
 test("the three World 1 bosses scale to the boss target from their native height", function()
 	for _, id in { "W1B1", "W1B2", "W1B3" } do
@@ -107,6 +109,7 @@ end)
 test("Scout Ant wings and Flower Curse own assets", function()
 	local scout = EnemyAssets.Models.ScoutAnt
 	expect(scout.Wings ~= nil and scout.Wings.AssetId > 0 and scout.Wings.Texture ~= scout.Texture, "Scout Ant wings")
+	expect(scout.Wings.Transparency > 0.2 and scout.Wings.Transparency < 0.6, "translucent Scout Ant wings")
 	local flower = Worlds.Looks.W4B1
 	expectEq(flower.Model, "FlowerCurse", "world 4 boss")
 	expectEq(EnemyAssets.Models.FlowerCurse.Variant, flower.Id, "registry")

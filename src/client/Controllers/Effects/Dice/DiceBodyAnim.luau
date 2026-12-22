@@ -1,5 +1,5 @@
 --!strict
--- Plays the BODY of a board die: the baked `<Id>_idle` (loop), `<Id>_fire` and `<Id>_cast` clips' `die` track moves the die's
+-- Plays the body of a board die. Baked and generated idle, fire and cast tracks move the die's
 -- own MeshParts (anchor.Visuals) relative to the pad anchor: position offset, rotation, squash / stretch.
 -- The floating ornament (`orn` track) is OrnamentPlayer's job and is NOT played here, so nothing is doubled.
 -- Always `anchor.CFrame * offset * rest` (the rest pose is cached once, normalised by the anchor size), so the pose never
@@ -7,6 +7,7 @@
 -- attached. The pose math is pure (numbers only), headless-tested by tests/luau/dicebodyanim.spec.luau.
 
 local FxAnimLogic = require(script.Parent.FxAnimLogic)
+local BodyClips = require(script.Parent.BodyClips)
 
 local DiceBodyAnim = {}
 
@@ -175,6 +176,11 @@ local pose = DiceBodyAnim.newPose()
 local sampleA, sampleB = nil :: any, nil :: any
 
 local function clipsOf(typeId: string): (FxAnimLogic.Clip?, FxAnimLogic.Clip?, FxAnimLogic.Clip?)
+	-- M04 has a separate orb-only idle. Never use an effect clip as a body pose.
+	local idle, fire, cast = BodyClips.get(typeId)
+	if idle then
+		return idle, fire, cast
+	end
 	local id = CLIP_ID[typeId] or typeId
 	local dice = script.Parent
 	local folder = dice:FindFirstChild("ClipData")
@@ -329,7 +335,7 @@ end
 -- the meshes are picked up by the loop once they are under anchor.Visuals.
 function DiceBodyAnim.Attach(anchor: BasePart, typeId: string)
 	local DiceOverhaul = require(game:GetService("ReplicatedStorage").Shared.DiceOverhaul) :: any
-	if not DiceOverhaul.Active(typeId) then
+	if not DiceOverhaul.Routes(typeId) then
 		return
 	end
 	local idle, fire, cast = clipsOf(typeId)

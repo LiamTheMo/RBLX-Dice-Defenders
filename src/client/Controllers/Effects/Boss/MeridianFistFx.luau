@@ -1,8 +1,10 @@
 --!strict
 -- W2B2. The server supplies the actual targets, swapped pairs and seal lifetime.
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
+local HIT_HEIGHT = Layout.PadTop + 4.15 - Layout.Y -- CellPosition is on the route plane, not the top of a die
 local Settings = require(script.Parent.Parent.Parent.Settings.SettingsLogic)
 local Clock = require(script.Parent.Parent.Parent.MatchClock)
+local RigJoint = require(script.Parent.Parent.Parent.RigJoint)
 local Fx = require(script.Parent.Parent.FxLib)
 local Data = require(script.Parent.Parent.BossFxData)
 local Counter = require(script.Parent.Parent.HitCounter)
@@ -90,11 +92,11 @@ local function compass(draw: any, cf: CFrame, d: number, alpha: number, low: boo
 end
 
 local function burst(draw: any, pos: Vector3, u: number, color: Color3, low: boolean)
-	local d = cell * (0.55 + u)
+	local d = cell * (0.38 + 0.68 * u)
 	local cf = CFrame.new(pos)
 	ring(draw, cf, d, color, 1 - u)
 	if not low then
-		draw("Fx_Star8", white, cf, Vector3.new(d, 0.4, d), (1 - u) ^ 2)
+		draw("Fx_Star8", white, cf, Vector3.new(d * 0.8, 0.18, d * 0.8), 0.64 * (1 - u) ^ 2)
 		for i = 1, 6 do
 			local axis = cf * CFrame.Angles(0, i * tau / 6, 0) * CFrame.Angles(-1.15, 0, 0)
 			draw("Fx_Diamond", color, axis * CFrame.new(0, d * 0.58, 0), Vector3.new(0.22, 2.3, 0.2), 1 - u)
@@ -133,7 +135,7 @@ local function laneDirection(position: Vector3, info: any): Vector3
 	return direction
 end
 
-function Fist.Ability(id: string, hook: string, model: Model, _rig: any, info: any)
+function Fist.Ability(id: string, hook: string, model: Model, rig: any, info: any)
 	if hook ~= "Cast" and hook ~= "Windup" then
 		return
 	end
@@ -144,7 +146,7 @@ function Fist.Ability(id: string, hook: string, model: Model, _rig: any, info: a
 	local floor = Vector3.new(p.X, Layout.Y + 0.17, p.Z)
 	local cf = CFrame.new(floor)
 	local forward = laneDirection(floor, info)
-	local fist = floor + up * cell * 0.82 + forward * 2
+	local fist = RigJoint.Position(rig, "Hand_R") or floor + up * cell * 0.82 + forward * 2
 	if hook == "Windup" then
 		local duration = math.clamp(info.CastAt - Clock.Now(), 0.2, 3)
 		charges[model] = sequence(duration, function(draw, u, _, reduced, low)
@@ -153,7 +155,7 @@ function Fist.Ability(id: string, hook: string, model: Model, _rig: any, info: a
 				compass(draw, cf * CFrame.Angles(0, spin, 0), cell * (2 + spin), 0.45 + u * 0.5, low)
 			else
 				local color = if id == "SkyHammer" then cyan else rose
-				local pos = if id == "SkyHammer" then fist else floor + up * 0.65
+				local pos = if id == "SkyHammer" then RigJoint.Position(rig, "Hand_R") or fist else floor + up * 0.65
 				local axis = if id == "PulseStep" then along(pos, pos + forward + up * 0.68) else CFrame.new(pos)
 				ring(draw, axis, cell * (1.8 - spin), color, 0.5 + u * 0.5)
 				ring(draw, axis, cell * (1.6 - spin), white, u * 0.7)
@@ -178,7 +180,7 @@ function Fist.Ability(id: string, hook: string, model: Model, _rig: any, info: a
 	local targets: { Vector3 } = {}
 	for _, index in result.Cells or {} do
 		local point = Layout.CellPosition(index, info.Seat, info.Arena)
-		table.insert(targets, point + up * 2.6)
+		table.insert(targets, point + up * HIT_HEIGHT)
 	end
 	sequence(0.78, function(draw, u, _, reduced, low)
 		local progress = if reduced then 0.6 else u
@@ -222,9 +224,8 @@ function Fist.Ability(id: string, hook: string, model: Model, _rig: any, info: a
 					ring(draw, CFrame.new(at), cell * 0.9, if i % 2 == 1 then rose else cyan, 1 - u)
 				end
 			elseif id == "SkyHammer" and not reduced then
-				local side = (target - fist):Cross(up)
-				local offset = if side.Magnitude > 0.1 then side.Unit * (i - 2) * 3 else Vector3.zero
-				pressure(draw, fist + offset, target, v, if i == 2 then rose else cyan, low)
+				-- The three pressure rays meet at the knuckles before fanning out.
+				pressure(draw, fist, target, v, if i == 2 then rose else cyan, low)
 			elseif id == "MeridianCompass" and not reduced then
 				local ray = target - floor
 				draw("Fx_Diamond", cyan, along(floor + ray / 2, target), Vector3.new(0.17, ray.Magnitude, 0.17), 1 - u)

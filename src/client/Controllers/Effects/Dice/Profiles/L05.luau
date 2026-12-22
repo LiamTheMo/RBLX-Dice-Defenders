@@ -41,7 +41,7 @@ local function hit(sfx: string, k: number, chips: number, level: number)
 		ring = "Shockwave",
 		hot = HOT,
 		ramp = RAMP,
-		heavy = function(s, kk)
+		heavy = function(s, _kk)
 			return G.burst("l05_hit_dust" .. s, "Dust", "full", 0, 350, 8, 4, 9, DUST, { size_start = 1, neon = false })
 		end,
 		boss = function(s, kk)
@@ -79,8 +79,8 @@ L05.beats = {
 				1.2,
 				2,
 				25,
-				{ 1.5, 1.4, 0 },
-				{ neon = false }
+				{ 1.5, 2.25, 0.65 },
+				{ neon = false, rot_speed = { 32, 70 }, accel = { -0.9, 1.8, 0 } }
 			),
 			K.stream(
 				"idle_lights",
@@ -299,16 +299,17 @@ L05.beats = {
 					att_offset = { 0, 1, 0 },
 					neon = true,
 				}),
-				G.pop("rf_glow", "GLOW", "HardGlow", "full", 0, 450, 8, PLASMA, 2, { att_offset = { 0, 3, 0 } }),
+				G.pop("rf_glow", "GLOW", "HardGlow", "full", 0, 450, 4.5, RAMP, 1.5, { alpha_keys = { { 0, 0.64 }, { 1, 1 } }, att_offset = { 0, 3, 0 } }),
 				G.rise("rf_embers", "SPARKS", "Ember", "full", 0, 450, 0.5, PLASMA, 20, 8, 14, 0.4, { spread = 25 }),
+				B.light("rf_reactor", "full", 80, 420, 12, 1.35, UV),
 			},
 		},
 		{ -- [8] rampage 2 (RING + DECAL + SMOKE-DUST + SPARKS, 0.7 s): ULTIMATE, the slam, 20 studs of cracks and stun stars
 			name = "rampage_slam",
 			dur_ms = 700,
 			layers = {
-				G.flat("rs_ring", "Shockwave", "low", 0, 650, 22, HOT, 4, 0, { count = 1, lifetime = 0.65 }),
-				B.decal("rs_cracks", "CK_CrackWeb", "low", 700, 20, 20, VIOLET),
+				G.flat("rs_ring", "Shockwave", "low", 0, 650, 12, RAMP, 3, 0, { count = 1, lifetime = 0.65, alpha_keys = { { 0, 0.36 }, { 0.42, 0.58 }, { 1, 1 } } }),
+				B.decal("rs_cracks", "CK_CrackWeb", "low", 700, 13, 13, VIOLET),
 				G.burst("rs_dust", "CurlSmoke2", "full", 0, 600, 14, 8, 18, DUST, { size_start = 2, neon = false }),
 				G.burst(
 					"rs_stars",
@@ -329,7 +330,7 @@ L05.beats = {
 			dur_ms = 700,
 			layers = {
 				B.decal("rm_mark", "C05_Reticle", "low", 700, 8, 8, RED),
-				G.pop("rm_flash", "FLASH", "Flare", "low", 0, 300, 6, REDR, 1.5),
+				G.pop("rm_flash", "FLASH", "Flare", "low", 0, 300, 4, REDR, 1.5),
 				G.burst("rm_chips", "Chip", "full", 0, 500, 8, 6, 14, REDR, { size_start = 0.8 }),
 			},
 		},
@@ -377,5 +378,22 @@ L05.beats = {
 		),
 	}),
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L05, {
+	summon = { { "ring", "rise", 6, L05.palette.mid }, { "ring", "rise", 5, L05.palette.hot, 0, 0.16 } },
+	merge = { { "frame", "lens", 6, L05.palette.mid }, { "gem", "rise", 1.7, L05.palette.hot } },
+	flight = { { "gem", "skim", 1.3, L05.palette.hot } },
+	hit = { { "rock", "scatter", 1, L05.palette.cool } },
+	stomp = { { "rock", "scatter", 1, L05.palette.cool }, { "rock", "scatter", 1.3, L05.palette.mid, 180, 0.07 } },
+	tremor = { { "ring", "flare", 7, L05.palette.mid }, { "rock", "scatter", 1.2, L05.palette.cool, 115 } },
+	roar = { { "ring", "rise", 5, L05.palette.mid } },
+	aftershock = { { "rock", "scatter", 1.4, L05.palette.cool } },
+	muster = { { "ring", "rise", 6, L05.palette.hot }, { "ring", "rise", 6, L05.palette.mid, 0, 0.19 } },
+	missiles = { { "spear", "fall", 0.75, L05.palette.mid, 30 }, { "spear", "fall", 0.78, L05.palette.hot, 150, 0.14 }, { "spear", "fall", 0.75, L05.palette.mid, 270, 0.27 } },
+	rampage_fist = { { "die", "fall", 3, L05.palette.mid }, { "frame", "flare", 6, L05.palette.hot, 0, 0.4 } },
+	rampage_slam = { { "helix", "coil", 7, L05.palette.mid }, { "rock", "scatter", 1.6, L05.palette.cool, 240 } },
+	rampage_mark = { { "ring", "lens", 5, L05.palette.mid } },
+})
 
 return L05

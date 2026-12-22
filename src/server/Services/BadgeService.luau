@@ -25,7 +25,11 @@ local function award(player: Player, key: string)
 	end
 	mine[key] = true
 	task.spawn(function()
-		local ok, err = pcall(BadgeServicePlatform.AwardBadge, BadgeServicePlatform, player.UserId, def.Id)
+		local ok, err = pcall(function()
+			if not BadgeServicePlatform:UserHasBadgeAsync(player.UserId, def.Id) then -- re-awarding logs a warning every time
+				BadgeServicePlatform:AwardBadge(player.UserId, def.Id)
+			end
+		end)
 		if not ok then
 			mine[key] = nil -- a failed call may be tried again on the next trigger
 			warn(("[BadgeService] %s: %s: %s"):format(tostring(player), key, tostring(err)))

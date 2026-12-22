@@ -65,7 +65,7 @@ E01.beats = {
 				hold = true,
 			}),
 			-- Dim panels form the illusion of a displaced shadow behind the live cube.
-			em("idle_card_echo", "SPARKS", "CK_Crescent", "full", 0, 2000, 4.8, HOT, "linearOut", "linearOut", {
+			em("idle_card_echo", "SPARKS", "UmbraCard", "full", 0, 2000, 3.6, RAMP, "linearOut", "linearOut", {
 				rate = 1.5,
 				lifetime = 1.4,
 				speed = 0.75,
@@ -74,7 +74,7 @@ E01.beats = {
 				att_offset = { -1.45, 0.65, 1.2 },
 				rot = { -15, 15 },
 				rot_speed = { -25, 25 },
-				alpha_keys = { { 0, 0.75 }, { 0.3, 0.25 }, { 1, 1 } },
+				alpha_keys = { { 0, 0.85 }, { 0.3, 0.52 }, { 1, 1 } },
 				neon = true,
 				hold = true,
 			}),
@@ -199,7 +199,7 @@ E01.beats = {
 					spread = 30,
 					alpha_keys = { { 0, 0.3 }, { 0.45, 0.4 }, { 1, 1 } },
 				}),
-				G.burst("rise_twin", "CK_Crescent", "full", 180, 0.45, 2, 7, 2.5, HOT, {
+				G.burst("rise_twin", "UmbraCard", "full", 180, 0.45, 2, 7, 2.5, HOT, {
 					emit_dir = "Top",
 					spread = 5,
 					att_offset = { 0, -1.1, 0 },
@@ -244,14 +244,16 @@ E01.beats = {
 					spread = 30,
 					size_start = 0.8,
 				}),
-				G.flash("ex_card", "CK_Burst12", "low", 300, 5.5, HOT, {
+				G.flash("ex_card", "UmbraCard", "low", 300, 5.5, HOT, {
 					lifetime = 0.24,
 					rot = { -15, -15 },
+					att_offset = { -0.95, 2.5, 0 },
 					size_start = 3.8,
 				}),
-				G.flash("ex_twin", "CK_Crescent", "full", 420, 5.5, RAMP, {
+				G.flash("ex_twin", "UmbraCard", "full", 420, 5.5, RAMP, {
 					lifetime = 0.25,
 					rot = { 15, 15 },
+					att_offset = { 0.95, 2.8, 0 },
 					size_start = 3.8,
 				}),
 				G.ring("ex_orbit", "Spiral", "full", 360, 350, 7.5, HOT, {

@@ -175,6 +175,11 @@ function QuestLogic.guideChapter(quests): number
 			return 1
 		end
 	end
+	-- the chapter I completion reward keeps chapter I on screen until it is claimed (or its button would vanish)
+	local final = QuestLogic.guideFinal(quests, 1)
+	if final and not final.Claimed then
+		return 1
+	end
 	return 2
 end
 

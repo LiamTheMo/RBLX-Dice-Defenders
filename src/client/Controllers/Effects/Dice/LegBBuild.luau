@@ -159,7 +159,7 @@ function K.flight(p: string, head: string, tail: string, ramp: { string }, smoke
 				squash = -0.7,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 2.1 },
+				att_offset = { 0, 0, 2.85 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },

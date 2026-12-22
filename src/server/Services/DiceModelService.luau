@@ -4,6 +4,7 @@ local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Assets = require(ReplicatedStorage.Shared.DiceAssets)
+local BodyTextures = require(ReplicatedStorage.Shared.DiceBodyTextures)
 local DiceOverhaul = require(ReplicatedStorage.Shared.DiceOverhaul)
 
 local DiceModelService = {}
@@ -24,6 +25,21 @@ local NEON_SUFFIX = {
 }
 local BATCH = 12
 
+-- Only these body meshes have the verified top-plate UVs. Tiers 2, 3 and 6
+-- each have two pip layouts. Keep authored textures on future replacement meshes.
+local ENGRAVABLE = {
+	["rbxassetid://96363373297153"] = true,
+	["rbxassetid://106590271871325"] = true,
+	["rbxassetid://126243289955733"] = true,
+	["rbxassetid://99166772286452"] = true,
+	["rbxassetid://109275402866200"] = true,
+	["rbxassetid://115300553892163"] = true,
+	["rbxassetid://130765173968401"] = true,
+	["rbxassetid://125585327019712"] = true,
+	["rbxassetid://137875366338733"] = true,
+	["rbxassetid://105329537422225"] = true,
+}
+
 -- Roblox imports glb colour-only materials as grey and tints textured parts with it: restore every colour-only part
 -- from the generated table (keyed by the part-name suffix: Snake, Trim, Gem, ...) and make textured parts white.
 -- Neon rule: glow suffixes are Neon on Epic and above; Common/Rare pips do not glow, so neither do their glow parts.
@@ -32,10 +48,21 @@ function DiceModelService.IsNeon(typeId: string, suffix: string?): boolean
 	return first ~= "C" and first ~= "R" and suffix ~= nil and NEON_SUFFIX[suffix] == true
 end
 
-local function paint(model: Model, typeId: string, colours: { [string]: string }?)
+function DiceModelService.Paint(model: Model, typeId: string, colours: { [string]: string }?)
+	local engraving = if model.Name:match("_orn$") then nil else BodyTextures[typeId]
 	for _, part in model:GetDescendants() do
 		if part:IsA("MeshPart") then
-			local hex = colours and part.TextureID == "" and colours[part.Name:match("_(%a+)$")]
+			local partName = part.Name:match("_(%a+)$")
+			if
+				engraving
+				and partName == "Body"
+				and ENGRAVABLE[part.MeshId]
+				and not part:FindFirstChildOfClass("SurfaceAppearance")
+			then
+				-- The texture contains the original base colour, so paint it white below.
+				part.TextureID = "rbxassetid://" .. engraving
+			end
+			local hex = colours and part.TextureID == "" and colours[partName]
 			part.Color = if hex and hex ~= "" then Color3.fromHex(hex) else Color3.new(1, 1, 1)
 			part.Anchored = true
 			part.CanCollide = false
@@ -60,7 +87,7 @@ local function loadOne(folder: Folder, typeId: string, name: string, colours: { 
 			local model = container:FindFirstChildOfClass("Model")
 			if model then
 				model.Name = name
-				paint(model, typeId, colours)
+				DiceModelService.Paint(model, typeId, colours)
 				model.Parent = folder
 				container:Destroy()
 				return

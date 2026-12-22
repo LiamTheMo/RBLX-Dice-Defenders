@@ -97,7 +97,7 @@ return {
 		hit = { normal = impact("", 1, 4), heavy = impact("_heavy", 1.25, 7), boss = impact("_boss", 1.5, 10) },
 		ability = {
 			F.beat("toll", 950, {
-				G.glow("curse", "HexMark", "low", 0, 950, 2.1, IVORY, { att_offset = { 0, 2.7, 0 }, anchor = "enemy" }),
+				G.glow("curse", "DiamondSigil", "low", 0, 950, 2.1, IVORY, { att_offset = { 0, 2.7, 0 }, anchor = "enemy" }),
 				G.plate("stamp", "GlyphRing", "low", 60, 800, 4.2, IVORY, 55, { anchor = "ground" }),
 				G.burst("curse_links", "ChainLink", "full", 100, 0.46, 3, 7, 0.75, IVORY),
 			}),
@@ -130,6 +130,10 @@ return {
 						alpha_keys = { { 0, 0 }, { 0.8, 0 }, { 1, 1 } },
 					}
 				),
+				G.glow("stone_veins", "KA_CrackNet", "full", 0, 275, 6.5, IVORY, {
+					size_start = 5, att_offset = { 0, 6, 0.1 }, emit_dir = "Bottom", speed = 22,
+					alpha_keys = { { 0, 1 }, { 0.22, 0.4 }, { 0.84, 0.09 }, { 1, 1 } },
+				}),
 				G.flash("crush", "Star8", "low", 250, 7.1, IVORY),
 				G.ring("shock", "Shockwave", "low", 270, 650, 14, IVORY, { anchor = "ground" }),
 			}),

@@ -202,7 +202,10 @@ function UpdatePedestal.Start()
 				KeyboardKeyCode = Enum.KeyCode.E,
 			}, axis) -- the floor disc: the hologram floats well above where players stand
 			prompt.Triggered:Connect(function()
-				pcall(ExperienceNotificationService.PromptOptIn, ExperienceNotificationService)
+				local ok, still = pcall(ExperienceNotificationService.CanPromptOptInAsync, ExperienceNotificationService)
+				if ok and still then -- it can change after the prompt was made; asking anyway logs an error
+					pcall(ExperienceNotificationService.PromptOptIn, ExperienceNotificationService)
+				end
 				prompt:Destroy() -- one ask per visit; the platform shows its own dialog
 			end)
 		end)

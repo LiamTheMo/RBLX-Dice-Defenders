@@ -91,20 +91,23 @@ test("the move data is sound and the pilot dice have all three rows", function()
 	end
 end)
 
-test("pilot texts: rows 2-4 written, within the 30-word tier limit (14 per move line: piptext.spec), and the base row matches the Dice description", function()
-	for _, id in { "C01", "C02", "C03", "C04", "C05" } do
-		local rows = PipAbilities.rows(id)
-		expectEq(rows[1].Text, Dice.Types[id].description, id .. " core")
-		for i = 1, 4 do
-			expect(not rows[i].Locked, id .. " row " .. i .. " is written")
-			local words = 0
-			for _ in string.gmatch(rows[i].Text, "%S+") do
-				words += 1
+test(
+	"pilot texts: rows 2-4 written, within the 30-word tier limit (14 per move line: piptext.spec), and the base row matches the Dice description",
+	function()
+		for _, id in { "C01", "C02", "C03", "C04", "C05" } do
+			local rows = PipAbilities.rows(id)
+			expectEq(rows[1].Text, Dice.Types[id].description, id .. " core")
+			for i = 1, 4 do
+				expect(not rows[i].Locked, id .. " row " .. i .. " is written")
+				local words = 0
+				for _ in string.gmatch(rows[i].Text, "%S+") do
+					words += 1
+				end
+				expect(words <= 30, ("%s row %d has %d words"):format(id, i, words))
 			end
-			expect(words <= 30, ("%s row %d has %d words"):format(id, i, words))
 		end
 	end
-end)
+)
 
 test("Nth: Gate Maul's quake fires on every 4th hit, hurts and slows the zone around the target", function()
 	local state = newState()
@@ -553,24 +556,30 @@ local function firstHit(typeId: string, pip: number, evo: number?): number
 	return 0
 end
 
-test("placeholder pip tiers: a die with no entry gains the PipTiers damage at pips 3, 5 and 7 (and none from 1 to 2)", function()
-	local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
-	withoutEntry("C14", function()
-		local base = firstHit("C14", 2)
-		expect(base >= 20, "a base hit big enough to see 6%: " .. base)
-		expectEq(firstHit("C14", 1), base, "pips 1 and 2 do the same damage")
-		for _, pip in { 3, 5, 7 } do
-			local dmg = PipTiers.Bonus(pip, 0)
-			local got = firstHit("C14", pip)
-			expect(math.abs(got - base * (1 + dmg)) <= 1 + base * 0.02, ("pip %d: %d vs %.1f"):format(pip, got, base * (1 + dmg)))
-		end
-		expect(firstHit("C14", 7) > firstHit("C14", 5) and firstHit("C14", 5) > firstHit("C14", 3), "monotone")
-	end)
-	local state = newState()
-	place(state, 1, "C01", 7)
-	local dmg, spd = Moveset.Bonus(state, state.board[1])
-	expect(dmg == 0 and spd == 0, "a die with its own entry gets no placeholder bonus")
-end)
+test(
+	"placeholder pip tiers: a die with no entry gains the PipTiers damage at pips 3, 5 and 7 (and none from 1 to 2)",
+	function()
+		local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
+		withoutEntry("C14", function()
+			local base = firstHit("C14", 2)
+			expect(base >= 20, "a base hit big enough to see 6%: " .. base)
+			expectEq(firstHit("C14", 1), base, "pips 1 and 2 do the same damage")
+			for _, pip in { 3, 5, 7 } do
+				local dmg = PipTiers.Bonus(pip, 0)
+				local got = firstHit("C14", pip)
+				expect(
+					math.abs(got - base * (1 + dmg)) <= 1 + base * 0.02,
+					("pip %d: %d vs %.1f"):format(pip, got, base * (1 + dmg))
+				)
+			end
+			expect(firstHit("C14", 7) > firstHit("C14", 5) and firstHit("C14", 5) > firstHit("C14", 3), "monotone")
+		end)
+		local state = newState()
+		place(state, 1, "C01", 7)
+		local dmg, spd = Moveset.Bonus(state, state.board[1])
+		expect(dmg == 0 and spd == 0, "a die with its own entry gets no placeholder bonus")
+	end
+)
 
 test("placeholder pip tiers also speed the die up (attack speed rows)", function()
 	local function count(pip: number): number
@@ -595,7 +604,10 @@ test("evolution: a placeholder Evo row adds damage only to an evolved die; Evo m
 		local base = firstHit("XL02", 2)
 		for stage, got in { evo1, evo2 } do
 			local want = base * (1 + PipTiers.Bonus(7, stage))
-			expect(math.abs(got - want) <= 1 + base * 0.02, ("stage %d matches the data: %d vs %.1f"):format(stage, got, want))
+			expect(
+				math.abs(got - want) <= 1 + base * 0.02,
+				("stage %d matches the data: %d vs %.1f"):format(stage, got, want)
+			)
 		end
 		expect(evo2 > evo1, "stage 2 hits harder than stage 1")
 		expect(firstHit("XL02", 5, 1) > firstHit("XL02", 5), "evolution is permanent: it adds its row below pip 7 too")
@@ -603,7 +615,9 @@ test("evolution: a placeholder Evo row adds damage only to an evolved die; Evo m
 	-- an Evo move of a die with its own entry: off until that stage
 	local savedL01 = Data.Dice.L07
 	Data.Dice.L07 = {
-		moves = { { id = "evoHit", pip = 7, evo = 1, on = "Hit", effects = { { fx = "Dmg", shape = "Front", mul = "low" } } } },
+		moves = {
+			{ id = "evoHit", pip = 7, evo = 1, on = "Hit", effects = { { fx = "Dmg", shape = "Front", mul = "low" } } },
+		},
 	}
 	local function fired(stage: number?, pip: number?): number
 		local state = newState()
@@ -639,26 +653,32 @@ test("Match.SetEvo keeps only known dice at stage 1 or 2", function()
 	expectEq(state.evo.XS01, nil, "not a number")
 end)
 
-test("snapshot rows: every deck die has Pip, Tier and Evo; tap dice carry the ring fields; meters are listed", function()
-	local state = newState()
-	Match.SetEvo(state, 1, { C01 = 1 })
-	place(state, 1, "C01", 7)
-	place(state, 2, "C02", 3)
-	state.autoUlt = "Off"
-	state.meters = { C01 = { mana = 12 } }
-	local rows = Match.MovesView(state, 1)
-	expectEq(#rows, #Dice.Deck, "one row per deck die")
-	local c01, c02, c03 = rows[1], rows[2], rows[3]
-	expect(c01.Id == "C01" and c01.Pip == 7 and c01.Tier == 3 and c01.Evo == 1 and c01.Tap == true, "C01 row")
-	expect(c02.Pip == 3 and c02.Tier == 1 and c02.Tap == false and c02.CdLeft == nil, "C02 row")
-	expect(c03.Pip == 0 and c03.Tier == 0 and c03.Tap == true and c03.CdLeft == 0, "an absent die: pip 0, ready time 0")
-	expectEq(c01.Meters[1].Key, "mana", "meter key")
-	expectEq(c01.Meters[1].Value, 12, "meter value")
-	expectEq(c01.Meters[1].Max, 25, "meter max")
-	addEnemy(state, "Grunt", HUGE, 20)
-	state.meters.C01.mana = 25
-	Match.TryCast(state, "C01", 1)
-	local after = Match.MovesView(state, 1)[1]
-	expect(after.ReadyAt > state.lastNow and after.CdTotal >= 6, "the ring runs after a cast")
-	expectEq(state.partner, nil, "solo: no partner seat")
-end)
+test(
+	"snapshot rows: every deck die has Pip, Tier and Evo; tap dice carry the ring fields; meters are listed",
+	function()
+		local state = newState()
+		Match.SetEvo(state, 1, { C01 = 1 })
+		place(state, 1, "C01", 7)
+		place(state, 2, "C02", 3)
+		state.autoUlt = "Off"
+		state.meters = { C01 = { mana = 12 } }
+		local rows = Match.MovesView(state, 1)
+		expectEq(#rows, #Dice.Deck, "one row per deck die")
+		local c01, c02, c03 = rows[1], rows[2], rows[3]
+		expect(c01.Id == "C01" and c01.Pip == 7 and c01.Tier == 3 and c01.Evo == 1 and c01.Tap == true, "C01 row")
+		expect(c02.Pip == 3 and c02.Tier == 1 and c02.Tap == false and c02.CdLeft == nil, "C02 row")
+		expect(
+			c03.Pip == 0 and c03.Tier == 0 and c03.Tap == true and c03.CdLeft == 0,
+			"an absent die: pip 0, ready time 0"
+		)
+		expectEq(c01.Meters[1].Key, "mana", "meter key")
+		expectEq(c01.Meters[1].Value, 12, "meter value")
+		expectEq(c01.Meters[1].Max, 25, "meter max")
+		addEnemy(state, "Grunt", HUGE, 20)
+		state.meters.C01.mana = 25
+		Match.TryCast(state, "C01", 1)
+		local after = Match.MovesView(state, 1)[1]
+		expect(after.ReadyAt > state.lastNow and after.CdTotal >= 6, "the ring runs after a cast")
+		expectEq(state.partner, nil, "solo: no partner seat")
+	end
+)

@@ -1,5 +1,5 @@
 --!strict
--- C07 Spark (Common), schema 2, EMITTER-FIRST (W-155). Look only: the server owns every number.
+-- C07 Voltnap (Common), schema 2, EMITTER-FIRST (W-155). Look only: the server owns every number.
 -- Source: _work_vfx\dice\C07\study.json + emitter_build.md. Zero meshes: the orb is a HardGlow head over a SoftGlow halo
 -- riding the projectile (locked), the smear is an aimed Streak, the hit is a small SoftGlow flash + a round bloom + stalked
 -- sparks (Streak along velocity), the chain arc is the one straight Beam. Common cap: 3 roles per beat, <= 6 emitters, live <= 30.
@@ -361,7 +361,7 @@ C07.beats = {
 			name = "flash",
 			dur_ms = 300,
 			layers = {
-				em("flash_core", "FLASH", "HardGlow", "low", 0, 160, 2.2, { FLASH, CORE, ARC }, "snap", "linearOut", { count = 1, lifetime = 0.16, neon = true }),
+				em("flash_core", "FLASH", "StarBurst", "low", 0, 160, 2.2, { FLASH, CORE, ARC }, "snap", "linearOut", { count = 1, lifetime = 0.16, neon = true }),
 				em("flash_streaks", "SPARKS", "ThinStreak", "full", 0, 250, 1.2, SPARK, "linearOut", "linearOut", { count = 3, lifetime = 0.25, speed_range = { 4, 8 }, spread = 180, drag = 5, orient = "VelocityParallel", neon = true }),
 			},
 		},
@@ -370,7 +370,7 @@ C07.beats = {
 			dur_ms = 450,
 			layers = {
 				em("thunder_bolt", "CORE", "Bolt", "low", 0, 350, 4.0, { FLASH, CORE, AMBER }, "snap", "linearOut", { count = 1, lifetime = 0.35, att_offset = { 0, 2, 0 }, neon = true }),
-				em("thunder_flash", "FLASH", "Sparkle4", "full", 80, 200, 2.8, BODY, "outCubic", "linearOut", { count = 1, lifetime = 0.2, neon = true }),
+				em("thunder_flash", "FLASH", "W2GroundCrack", "low", 80, 300, 4.5, BODY, "outCubic", "linearOut", { count = 1, lifetime = 0.3, anchor = "ground", emit_dir = "Top", speed = 0.01, orient = "VelocityPerpendicular", neon = true }),
 			},
 		},
 		{ -- [7] storm: a small spark at each selected enemy
@@ -386,11 +386,11 @@ C07.beats = {
 	merge = {
 		dur_ms = 350,
 		layers = {
-			em("merge_ring", "RING", "RingThin", "low", 0, 300, 3.5, { CORE, ARC, AMBER }, "outCubic", "linearOut", {
+			em("merge_ring", "RING", "W2GroundCrack", "low", 0, 300, 5.4, { CORE, ARC, AMBER }, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
-				size_start = 0.6,
-				att_offset = { 0, 1.4, 0 },
+				size_start = 1,
+				att_offset = { 0, -1.85, 0 }, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.6 }, { 1, 1 } },
 				neon = true,
 			}),
@@ -420,7 +420,8 @@ C07.beats = {
 	summon = {
 		dur_ms = 400,
 		layers = {
-			em("summon_core", "FLASH", "SoftGlow", "low", 0, 100, 3.0, { FLASH, CORE, ARC }, "snap", "linearOut", {
+			em("summon_core", "FLASH", "Bolt", "low", 0, 160, 3.0, { FLASH, CORE, ARC }, "snap", "linearOut", {
+				att_offset = { 0, 2.45, 0 }, speed = 4, emit_dir = "Bottom",
 				count = 1,
 				lifetime = 0.12,
 				size_keys = { { 0, 2.4 }, { 1, 1.0 } },

@@ -73,11 +73,12 @@ S04.beats = {
 			Lms.stream("idle_petals", "SPARKS", "BloodBead", "full", 0.9, { PALE, BRIGHT, BRIGHT }, {
 				rate = 9,
 				lifetime = 1.4,
-				speed = 0.9,
+				speed = 1.7,
 				spread = 140,
+				accel = { 0, -3.4, 0 },
 				rot_speed = { -120, 120 },
 				emit_dir = "Top",
-				att_offset = { 0, 1.0, 0 },
+				att_offset = { 0, 2.6, 0 },
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
 			}),
 			Lms.steady("idle_pool", "GLOW", "SoftGlow", "full", 8, { BRIGHT, BODY, DEEP }, { ground = true, pool = true, vis = 0.88 }),
@@ -574,7 +575,7 @@ S04.beats = {
 			name = "second",
 			dur_ms = 400,
 			layers = {
-				Lms.burst("second_gem", "CORE", "Sparkle4", "low", 0, 400, 1.3, RAMP, {
+				Lms.burst("second_gem", "CORE", "StarFine", "low", 0, 400, 1.3, RAMP, {
 					att_offset = GEM_F,
 					size_start = 0.4,
 					speed = 2,
@@ -644,5 +645,23 @@ S04.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(S04, {
+	summon = { { "sickle", "crown", 5, S04.palette.mid }, { "sickle", "crown", 5, S04.palette.hot, 180 } },
+	merge = { { "spear", "pull", 0.9, S04.palette.mid }, { "spear", "pull", 0.9, S04.palette.hot, 180 } },
+	flight = { { "sickle", "skim", 2, S04.palette.mid } },
+	hit = { { "sickle", "sweep", 4, S04.palette.mid } },
+	slash = { { "sickle", "sweep", 6, S04.palette.hot } },
+	bladeoath = { { "shard", "rise", 1.4, S04.palette.mid } },
+	flyingblade = { { "sickle", "dash", 5, S04.palette.mid, 90 } },
+	challenge = { { "ring", "lens", 6, S04.palette.mid } },
+	retort = { { "sickle", "sweep", 6, S04.palette.mid }, { "sickle", "sweep", 6, S04.palette.hot, 180, 0.09 } },
+	bladestorm = { { "sickle", "crown", 5, S04.palette.mid }, { "sickle", "crown", 5, S04.palette.hot, 120 }, { "sickle", "crown", 5, S04.palette.mid, 240 } },
+	crimsonvow = { { "spear", "pull", 1.1, S04.palette.mid }, { "spear", "pull", 1.1, S04.palette.hot, 120 }, { "spear", "pull", 1.1, S04.palette.mid, 240 } },
+	crimsonvow_strike = { { "spear", "erupt", 1.4, S04.palette.mid }, { "spear", "erupt", 1.4, S04.palette.hot, 120 }, { "spear", "erupt", 1.4, S04.palette.mid, 240 } },
+	crimsonvow_sigil = { { "sickle", "crown", 6, S04.palette.mid }, { "sickle", "crown", 6, S04.palette.hot, 180 } },
+	crimsonvow_after = { { "shard", "scatter", 1, S04.palette.mid }, { "shard", "scatter", 0.9, S04.palette.hot, 180 } },
+})
 
 return S04

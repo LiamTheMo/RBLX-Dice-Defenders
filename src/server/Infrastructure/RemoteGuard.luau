@@ -13,6 +13,8 @@ local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Gift = require(script.Parent.Parent.Rules.Gift)
 local Challenges = require(script.Parent.Parent.Rules.Challenges)
 local Raids = require(script.Parent.Parent.Rules.Raids)
+local Ranger = require(script.Parent.Parent.Rules.Ranger)
+local PublicProfile = require(script.Parent.Parent.Rules.PublicProfile)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local Roll = require(script.Parent.Parent.Rules.Roll)
@@ -65,6 +67,8 @@ RemoteGuard.Specs = table.freeze({
 	}),
 	StartChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
 	StartRaid = table.freeze({ argc = 2, check = Raids.Shape }), -- (index)
+	StartRanger = table.freeze({ argc = 3, check = Ranger.Shape }), -- (world, level)
+	ViewPlayer = table.freeze({ argc = 2, check = PublicProfile.Shape }), -- (userId)
 	Summon = table.freeze({ argc = 1 }),
 	EquipDeck = table.freeze({ argc = 2, check = Deck.Shape }),
 	TeamAction = table.freeze({ argc = 3, check = Teams.Shape }),

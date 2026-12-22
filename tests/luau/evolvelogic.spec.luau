@@ -7,7 +7,7 @@ local Server = game:GetService("ServerScriptService").Server
 local Catalog = require(Server.Rules.Catalog)
 local Evolution = require(Server.Rules.Evolution)
 local Balance = require(Server.Config.Balance)
-local Stages = require(Server.Config.Stages)
+local EvoMats = require(Server.Config.EvoMats)
 
 local cat = Catalog.Build(0)
 
@@ -19,10 +19,22 @@ local function input(id: string, rarity: string, over)
 	return t
 end
 
-test("Catalog.Evolution mirrors the server's costs, switch and material ids", function()
+local function itemsFor(lines, short: number?)
+	local items = {}
+	for i, l in lines do
+		items[l.Id] = if i == short then l.Amount - 1 else l.Amount
+	end
+	return items
+end
+
+test("Catalog.Evolution mirrors the server's recipes and switch", function()
 	expectEq(cat.Evolution.Enabled, Balance.Evolution.Enabled, "switch")
-	expectEq(cat.Evolution.Cost.Mythic[2].Amount, Evolution.Cost("M01", 2).Amount, "cost")
-	expectEq(cat.Evolution.Materials[1][3], Stages.Material[1][3], "world 1 ids")
+	local want, got = Evolution.Cost("M01", 2), cat.Evolution.Recipes.M01[2]
+	expectEq(#got, #want + 1, "the gold and then the materials")
+	expect(got[1].Id == "Gold" and got[1].Amount >= 15000, "gold line")
+	for i, l in want do
+		expect(got[i + 1].Id == l.Id and got[i + 1].Amount == l.Amount, "line " .. i)
+	end
 end)
 
 test("maxStage agrees with Rules/Evolution for every die", function()
@@ -38,37 +50,44 @@ test("states: NotEligible, NeedLevel, ComingSoon, NeedMaterials, Ready, Maxed", 
 	expect(not EvolveLogic.state(input("L02", "Legendary", { Level = 3 })).Show, "button hidden until top level")
 	local on = table.clone(cat.Evolution)
 	on.Enabled = true
-	local cost = Evolution.Cost("L02", 1)
-	local mat = Stages.Material[1][cost.Tier]
+	local cost = cat.Evolution.Recipes.L02[1]
+	local all = itemsFor(cost)
 	expectEq(EvolveLogic.state(input("L02", "Legendary", { Evolution = on })).State, "NeedMaterials", "none held")
-	local st = EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = { [mat] = cost.Amount } }))
+	expectEq(
+		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = itemsFor(cost, 2) })).State,
+		"NeedMaterials",
+		"one line short"
+	)
+	local st = EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = all }))
 	expectEq(st.State, "Ready", "enough")
 	expect(st.Show and st.Next == 1 and st.Max == 1, "button, next stage")
-	expectEq(st.Cost.Have, cost.Amount, "have")
+	expect(st.Cost.Ready and st.Cost.Short == 0 and #st.Cost.Lines == #cost, "every line met")
+	expectEq(EvolveLogic.state(input("L02", "Legendary", { Evolution = on })).Cost.Short, #cost, "all lines short")
 	expectEq(
-		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = { [mat] = cost.Amount }, Soon = true })).State,
+		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = all, Soon = true })).State,
 		"ComingSoon",
 		"the server said so"
 	)
 	expectEq(
-		EvolveLogic.state(input("L02", "Legendary", { Items = { [mat] = cost.Amount } })).State,
+		EvolveLogic.state(input("L02", "Legendary", { Items = all })).State,
 		Balance.Evolution.Enabled and "Ready" or "ComingSoon",
 		"the catalogue switch"
 	)
 	expectEq(EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Evo = 1 })).State, "Maxed", "one stage die")
 end)
 
-test("both worlds' materials add up; a second stage needs its own cost", function()
+test("a second stage needs its own recipe", function()
 	local on = table.clone(cat.Evolution)
 	on.Enabled = true
-	local c1 = Evolution.Cost("M01", 1)
-	local half = math.floor(c1.Amount / 2)
-	local items = { [Stages.Material[1][c1.Tier]] = half, [Stages.Material[2][c1.Tier]] = c1.Amount - half }
-	expectEq(EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Items = items })).State, "Ready", "dk + fp")
-	local c2 = Evolution.Cost("M01", 2)
+	local c1, c2 = cat.Evolution.Recipes.M01[1], cat.Evolution.Recipes.M01[2]
+	expectEq(
+		EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Items = itemsFor(c1) })).State,
+		"Ready",
+		"stage 1"
+	)
 	local st = EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Evo = 1, Items = {} }))
 	expectEq(st.State, "NeedMaterials", "stage 2 short")
-	expect(st.Next == 2 and st.Cost.Amount == c2.Amount and st.Max == 2, "stage 2 cost")
+	expect(st.Next == 2 and #st.Cost.Lines == #c2 and st.Max == 2, "stage 2 cost")
 	expectEq(EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Evo = 2 })).State, "Maxed", "M01 tops at 2")
 end)
 
@@ -113,24 +132,23 @@ end)
 test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", function()
 	local on = table.clone(cat.Evolution)
 	on.Enabled = true
-	local cost = Evolution.Cost("L02", 1)
-	local mat = Stages.Material[1][cost.Tier]
+	local cost = cat.Evolution.Recipes.L02[1]
 	local entries = {
 		{ Id = "C01", Rarity = "Common", Level = 15, Evo = 0 },
 		{ Id = "L05", Rarity = "Legendary", Level = 3, Evo = 0 },
 		{ Id = "L02", Rarity = "Legendary", Level = 15, Evo = 0 },
 	}
-	local common = { LevelMax = 15, Items = { [mat] = cost.Amount }, Evolution = on }
+	local common = { LevelMax = 15, Items = itemsFor(cost), Evolution = on }
 	local out = EvolveLogic.list(entries, common)
 	expectEq(#out.Rows, 2, "commons are not listed")
 	expectEq(out.Rows[1].Id, "L02", "ready first")
 	expectEq(out.Rows[1].Chip, "Ready", "chip")
+	expectEq(out.Rows[1].MatId, "RelicL02", "the relic is the row icon")
 	expectEq(out.Rows[2].Chip, "NeedLevel", "below the top level")
 	expect(out.Counts.Ready == 1 and out.Counts.NeedLevel == 1 and out.Counts.Maxed == 0, "counts")
-	common.Items = {}
-	expectEq(EvolveLogic.list(entries, common).Rows[1].Chip, "NeedMaterials", "short on materials")
-	local soon =
-		EvolveLogic.list(entries, { LevelMax = 15, Items = { [mat] = cost.Amount }, Evolution = cat.Evolution })
+	common.Items = itemsFor(cost, 1)
+	expectEq(EvolveLogic.list(entries, common).Rows[1].Chip, "NeedMaterials", "one line short")
+	local soon = EvolveLogic.list(entries, { LevelMax = 15, Items = itemsFor(cost), Evolution = cat.Evolution })
 	expectEq(soon.Rows[1].Chip, "Ready", "the coming-soon switch does not change the chip")
 	entries[3].Evo = 1
 	expectEq(EvolveLogic.list(entries, common).Rows[2].Chip, "Maxed", "maxed sorts last")
@@ -147,22 +165,25 @@ test("default selection: keep the current die, else the first Ready, else the fi
 	expectEq(EvolveLogic.defaultSelection({}, "L02"), nil, "empty list")
 end)
 
-test("requirements: have / need / missing, both worlds summed; none without a cost", function()
+test("requirements: one row per recipe line with have / need / missing; none without a cost", function()
 	local on = table.clone(cat.Evolution)
 	on.Enabled = true
-	local cost = Evolution.Cost("L02", 1)
-	local mat = Stages.Material[1][cost.Tier]
-	local short = EvolveLogic.requirements(
-		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = { [mat] = cost.Amount - 2 } })),
-		{ [mat] = "Shard" }
+	local cost = cat.Evolution.Recipes.L02[1]
+	local items = itemsFor(cost)
+	items[cost[1].Id] = cost[1].Amount - 2
+	items[cost[#cost].Id] = nil
+	local rows = EvolveLogic.requirements(
+		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = items })),
+		{ [cost[1].Id] = "Ore" }
 	)
-	expectEq(#short, 1, "one row")
-	expect(short[1].Have == cost.Amount - 2 and short[1].Need == cost.Amount and short[1].Missing == 2, "short by two")
-	expect(not short[1].Enough and short[1].Id == mat and short[1].Name == "Shard", "id and name")
-	local enough = EvolveLogic.requirements(
-		EvolveLogic.state(input("L02", "Legendary", { Evolution = on, Items = { [mat] = cost.Amount + 5 } }))
+	expectEq(#rows, #cost, "one row per line")
+	expect(
+		rows[1].Have == cost[1].Amount - 2 and rows[1].Need == cost[1].Amount and rows[1].Missing == 2,
+		"short by two"
 	)
-	expect(enough[1].Enough and enough[1].Missing == 0, "enough")
+	expect(not rows[1].Enough and rows[1].Id == cost[1].Id and rows[1].Name == "Ore", "id and name")
+	expect(rows[2].Enough and rows[2].Missing == 0, "a met line")
+	expect(rows[1].Id == "Gold" and rows[#rows].Id == "RelicL02" and rows[#rows].Have == 0, "gold first, relic last")
 	expectEq(
 		#EvolveLogic.requirements(EvolveLogic.state(input("L02", "Legendary", { Evo = 1 }))),
 		0,

@@ -1,7 +1,7 @@
 -- Shop menu view: the Starter hero, a row of offer cards and a row of gem packs (or a "Coming soon" card), drawn inside the shared
 -- shell's content slot to the shop mockup. Visual only: no NetClient, no game data. Design px under the shell's UIScale; the slot's
 -- Size picks the layout (one code path: the mockup's x positions scale with the row width, heights and text sizes do not).
--- View.new(slot) -> :SetSections(ShopLogic.sections(...), keepScroll?) :OnAction(cb(offerId)) :Destroy()
+-- View.new(slot, shell) -> :SetSections(ShopLogic.sections(...), keepScroll?) :OnAction(cb(offerId)) :Destroy()
 -- Setters only store state; one deferred rebuild draws it (also on every slot size change).
 -- Layers (slot z 22): scroll 23, panels 24, art and glow 25-27, text and buttons 28-31, scroll bar 31-32, Soon card 29-31.
 -- Coordinates are slot-relative: mockup (x, y) minus (302, 225) at 1672x941.
@@ -478,68 +478,28 @@ local function oddsText(n: number): string
 	return s .. "%"
 end
 
--- Odds popup of a paid random item: every possible die with its probability (equal odds, so one line says it for the list).
+-- Odds window of a paid random item: every possible die with its probability (equal odds, so one line says it for the list).
 function View:_hideOdds()
 	if self._odds then
-		self._odds:Destroy()
-		self._odds = nil
+		self._odds:Close()
 	end
 end
 
 function View:_showOdds(item)
-	self:_hideOdds()
+	self._odds = self._odds or self._shell:Sub("ShopOdds", "Odds")
 	local pool = item.RandomPool
 	local n = math.max(#pool, 1)
-	local z = 60
-	local back = make("TextButton", {
-		Name = "OddsBackdrop",
-		Text = "",
-		AutoButtonColor = false,
-		Active = true,
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.4,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = z,
-	}, self._slot)
-	back.Activated:Connect(function()
-		self:_hideOdds()
-	end)
-	self._odds = back
+	local z = 22 -- the shell's Content slot
+	local panel = self._odds.Slots.Content
+	panel:ClearAllChildren()
+	self._odds:SetTitle(item.Name .. " Odds")
 	local rounded = math.abs(tonumber(string.format("%.4f", 100 / n)) * n - 100) > 1e-9
-	local listH = math.min(n, 6) * 38
-	local panelH = 150 + listH + (if rounded then 34 else 0)
-	local panel = Chrome.panel(back, {
-		Name = "Panel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(380, panelH),
-		ZIndex = z + 1,
-		Radius = 18,
-	})
-	make("TextButton", { -- a tap on the panel must not reach the backdrop
-		Name = "Sink",
-		Text = "",
-		AutoButtonColor = false,
-		Active = true,
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = z + 1,
-	}, panel)
-	Parts.text(panel, {
-		Name = "Title",
-		Text = string.upper(item.Name) .. " ODDS",
-		TextSize = 28,
-		Size = UDim2.new(1, -24, 0, 36),
-		Position = UDim2.fromOffset(12, 10),
-		ZIndex = z + 3,
-	}, 3)
+	local listH = if rounded then 490 else 536
 	Parts.text(panel, {
 		Name = "Sub",
 		Text = `Random die. Odds for each die listed below: {oddsText(n)}`,
-		TextSize = 18,
-		Size = UDim2.new(1, -24, 0, 26),
-		Position = UDim2.fromOffset(12, 50),
+		TextSize = 24,
+		Size = UDim2.fromOffset(1068, 32),
 		ZIndex = z + 3,
 	}, 2)
 	local list = make("ScrollingFrame", {
@@ -549,8 +509,8 @@ function View:_showOdds(item)
 		ScrollBarThickness = 4,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		Position = UDim2.fromOffset(16, 84),
-		Size = UDim2.new(1, -32, 0, listH),
+		Position = UDim2.fromOffset(0, 42),
+		Size = UDim2.fromOffset(1068, listH),
 		ZIndex = z + 2,
 	}, panel)
 	Chrome.scrollBar(list)
@@ -590,26 +550,14 @@ function View:_showOdds(item)
 		Parts.text(panel, {
 			Name = "Note",
 			Text = "Probabilities are rounded; the total of the displayed probabilities may not equal 100%.",
-			TextSize = 14,
+			TextSize = 20,
 			TextWrapped = true,
-			Size = UDim2.new(1, -32, 0, 30),
-			Position = UDim2.fromOffset(16, 90 + listH),
+			Size = UDim2.fromOffset(1068, 44),
+			Position = UDim2.fromOffset(0, 538),
 			ZIndex = z + 3,
 		}, 1)
 	end
-	local close = Parts.button(panel, {
-		Name = "Close",
-		Style = "Grey",
-		Label = "CLOSE",
-		TextSize = 26,
-		Size = UDim2.fromOffset(160, 44),
-	})
-	close.AnchorPoint = Vector2.new(0.5, 1)
-	close.Position = UDim2.new(0.5, 0, 1, -16)
-	close.ZIndex, close.Label.ZIndex = z + 3, z + 4
-	close.Activated:Connect(function()
-		self:_hideOdds()
-	end)
+	self._odds:Open()
 end
 
 -- A card: Full offer panel (tall, text column right of the art) or a gem pack (short).
@@ -1010,9 +958,10 @@ end
 
 -- Public ----------------------------------------------------------------------------------------------------
 
-function View.new(slot)
+function View.new(slot, shell)
 	local self = setmetatable({}, View)
 	self._conns, self._connsBuild, self._sections, self._slot, self._k = {}, {}, {}, slot, 1
+	self._shell = shell
 	local scroll = make("ScrollingFrame", {
 		Name = "ShopScroll",
 		BackgroundTransparency = 1,

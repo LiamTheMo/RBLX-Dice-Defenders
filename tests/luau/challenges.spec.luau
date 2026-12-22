@@ -1,9 +1,11 @@
--- Hourly / Daily challenges: the deterministic pick, flat rewards, one pay per key, the remote shape, the profile sanitiser,
--- and that a modifier really changes the match.
+-- Challenges (Half-hourly / Daily / Weekly): the deterministic pick, tier difficulty, drops and the evolution economy, one pay per key,
+-- the remote shape, the profile sanitiser, and that a modifier really changes the match.
 
 local Server = game:GetService("ServerScriptService").Server
 local Challenges = require(Server.Rules.Challenges)
 local Config = require(Server.Config.Challenges)
+local EvoMats = require(Server.Config.EvoMats)
+local Inventory = require(Server.Config.Inventory)
 local Rewards = require(Server.Rules.Rewards)
 local Match = require(Server.Rules.Match)
 local Dice = require(Server.Config.Dice)
@@ -13,148 +15,284 @@ local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 local Balance = require(Server.Config.Balance)
 local Board = require(Server.Rules.Board)
 
-local DAY, HOUR = 86400, 3600
-local T = 20000 * DAY + 5 * HOUR + 123 -- a fixed os.time(): hour 5 of day 20000
+local DAY, HALF = 86400, 1800
+local T = 20000 * DAY + 5 * 3600 + 123 -- a fixed os.time()
 
 local function fresh()
 	local p = ProfileSchema.Default()
-	p.StagesCleared.W1S1 = true
+	for stage = 1, Stages.Count do
+		p.StagesCleared[Stages.Flag(1, stage)] = true
+	end
 	return p
 end
 
-test("pick: the hour's and the day's sets are a pure function of the clock", function()
-	local a, b = Challenges.Pick("Hourly", T), Challenges.Pick("Hourly", T + 1800)
-	expectEq(#a, 1, "one hourly")
-	expectEq(a[1].Key, b[1].Key, "the same hour, the same challenge")
-	expectEq(a[1].Modifier, b[1].Modifier, "same modifier")
-	expectEq(a[1].EndsAt, 20000 * DAY + 6 * HOUR, "ends at the next full hour")
-	local d1, d2 = Challenges.Pick("Daily", T), Challenges.Pick("Daily", T + 10 * HOUR)
-	expectEq(#d1, Config.DailyCount, "three daily")
-	local seen = {}
-	for i, e in d1 do
-		expectEq(e.Key, d2[i].Key, "same day, same key " .. i)
-		expectEq(e.Modifier, d2[i].Modifier, "same day, same modifier " .. i)
-		expect(Config.Modifiers[e.Modifier] ~= nil and not seen[e.Modifier], "a known, distinct modifier " .. i)
-		seen[e.Modifier] = true
+test("pick: every tier is a pure function of the clock", function()
+	local a, b = Challenges.Find("Half", 1, T), Challenges.Find("Half", 1, T + 60)
+	expectEq(a.Key, b.Key, "the same half hour, the same challenge")
+	expectEq(a.EndsAt - a.StartsAt, HALF, "30 minutes")
+	expect(Challenges.Find("Half", 1, T + HALF).Key ~= a.Key, "the next half hour is new")
+	local d1, d2 = {}, {}
+	for i = 1, Config.DailyCount do
+		d1[i], d2[i] = Challenges.Find("Daily", i, T), Challenges.Find("Daily", i, T + 10 * 3600)
+		expectEq(d1[i].Key, d2[i].Key, "same day, same key " .. i)
+		expectEq(d1[i].Modifier, d2[i].Modifier, "same modifier " .. i)
+		expect(Config.Modifiers[d1[i].Modifier] ~= nil, "a known modifier")
 	end
-	local mods, days = {}, {}
-	for h = 0, 47 do
-		mods[Challenges.Find("Hourly", 1, T + h * HOUR).Modifier] = true
-		days[Challenges.Find("Daily", 1, T + h * DAY).Modifier] = true
+	local w1, w2 = Challenges.Find("Weekly", 1, T), Challenges.Find("Weekly", 1, T + 3 * DAY)
+	expect(w1.Key == w2.Key or w1.EndsAt < T + 3 * DAY, "a weekly lasts its Monday-start week")
+	expectEq(w1.EndsAt - w1.StartsAt, 7 * DAY, "a week")
+	local mods, worlds = {}, {}
+	for h = 0, 95 do
+		local e = Challenges.Find("Half", 1, T + h * HALF)
+		mods[e.Modifier] = true
+		worlds[e.World] = true
 	end
 	local n = 0
 	for _ in mods do
 		n += 1
 	end
-	expect(n >= 3, "48 hours show at least 3 different modifiers")
-	expect(Challenges.Pick("Daily", T + DAY)[1].Key ~= d1[1].Key, "a new day has new keys")
-	expectEq(Challenges.Find("Hourly", 2, T), nil, "bad index")
-	expectEq(Challenges.Find("Weekly", 1, T), nil, "bad kind")
+	expect(n >= 3, "two days of half hours show at least 3 modifiers")
+	for world in worlds do
+		expect(table.find(Config.Worlds(), world) ~= nil, "only released Story maps are picked")
+	end
+	expectEq(Challenges.Find("Hourly", 1, T), nil, "the old kind is gone")
+	expectEq(Challenges.Find("Daily", 4, T), nil, "bad index")
+	expectEq(Challenges.Find("Weekly", 2, T), nil, "bad weekly index")
 	expectEq(Challenges.Find("Daily", 1, -1), nil, "bad time")
 	expectEq(Challenges.Resolve(d1[2].Key).Modifier, d1[2].Modifier, "a key resolves to the same entry")
-	for _, bad in { "", "H", "Hx", "D5", "D5_4", "D5_", "H" .. ("9"):rep(30), "H99999999999", 5, true } do
+	for _, bad in
+		{ "", "M", "Mx", "K", "D5", "D5_4", "D5_C", "D5_", "M" .. ("9"):rep(30), "M99999999999", "H5", 5, true }
+	do
 		expectEq(Challenges.Resolve(bad), nil, "bad key " .. tostring(bad))
 	end
 end)
 
-test("rewards: flat, valid bundles of World 1 materials, crystals or gems", function()
-	local mats = {}
-	for _, id in Stages.Material[1] do
-		mats[id] = true
-	end
-	local function check(e)
-		expect(Rewards.Valid(e.Bundle), "valid bundle " .. e.Key)
-		for id in e.Bundle.Items or {} do
-			expect(mats[id], "a world 1 material")
-		end
-		expect(next(e.Bundle) ~= nil, "pays something")
-	end
-	for h = 0, 200 do
-		check(Challenges.Find("Hourly", 1, T + h * HOUR))
-	end
-	for d = 0, 60 do
-		for i = 1, 3 do
-			local e = Challenges.Find("Daily", i, T + d * DAY)
-			check(e)
-			expectEq(
-				e.Bundle.Items[next(e.Bundle.Items)],
-				Config.DailyRewards[i].N,
-				"slot pay never scales with the day"
-			)
-		end
-	end
-	expectEq(Challenges.Resolve("D5_C").Kind, "Chest", "the chest key resolves")
-	local view = Challenges.View(fresh(), T)
-	expectEq(#view.Daily, 3, "view rows")
-	expect(not view.Locked and view.Hourly.Rewards[1] ~= nil and view.Chest.Rewards[1] ~= nil, "view shape")
-	expect(Challenges.View(ProfileSchema.Default(), T).Locked, "locked until Stage 1 is cleared")
+test("difficulty: half-hourly 3x, daily 4x, weekly 5x over the base HP unit; wave 30", function()
+	local h, d, w = Challenges.Find("Half", 1, T), Challenges.Find("Daily", 1, T), Challenges.Find("Weekly", 1, T)
+	expectEq(h.HpMul, 3 * Config.BaseHp, "half-hourly")
+	expectEq(d.HpMul, 4 * Config.BaseHp, "daily")
+	expectEq(w.HpMul, 5 * Config.BaseHp, "weekly")
+	expectEq(Config.ClearWave, 30, "wave 30")
+	expectEq(Stages.ClearWave(1, Config.Stage), 30, "stage 6 of World 1 is wave 30")
+	expectEq(Stages.ClearWave(2, Config.Stage), 30, "and of every later world")
+	expect(h.RewardMul < d.RewardMul and d.RewardMul < w.RewardMul, "harder pays more of the Story pay")
 end)
 
-test("claim: one pay per key, the chest once when all three daily are done", function()
-	local p = fresh()
-	local h = Challenges.Find("Hourly", 1, T)
-	local ok, paid = Challenges.Claim(p, h.Key, T)
-	expect(ok and Rewards.Valid(paid), "paid")
-	local after = { Gems = p.Gems, TraitCrystals = p.TraitCrystals, Items = table.clone(p.Items) }
-	expect(p.Challenges[h.Key] == true, "flag set")
-	local again, code = Challenges.Claim(p, h.Key, T + 10)
-	expect(not again and code == "AlreadyDone", "second claim refused")
-	expectEq(p.Gems, after.Gems, "no second gem pay")
-	expectEq(p.TraitCrystals, after.TraitCrystals, "no second crystal pay")
-	for id, n in p.Items do
-		expectEq(n, after.Items[id], "no second item pay " .. id)
-	end
-	local _, late = Challenges.Claim(p, Challenges.Find("Hourly", 1, T + HOUR).Key, T)
-	expectEq(late, "Expired", "a future key is not claimable")
-	local q = fresh()
-	local _, expired = Challenges.Claim(q, h.Key, T + 2 * HOUR + 1)
-	expectEq(expired, "Expired", "an hour ended more than the grace ago")
-	expect(Challenges.Claim(q, h.Key, T + HOUR + 60), "a run that began in the hour may finish a little after it")
-	expectEq(select(2, Challenges.Claim(q, "nope", T)), "BadKey", "bad key")
-	expectEq(select(2, Challenges.Claim(q, "D5_C", T)), "BadKey", "the chest is never claimed by key")
-
-	local day = fresh()
-	local chestKey = `D{T // DAY}_C`
-	local gemsBefore = 0
-	for i = 1, 3 do
-		local e = Challenges.Find("Daily", i, T)
-		local ok2, bundle = Challenges.Claim(day, e.Key, T)
-		expect(ok2, "daily " .. i)
-		if i < 3 then
+test("drops: valid items, rarer and smaller at half-hourly, sure and big at weekly", function()
+	local function stats(e)
+		local sure, total = 0, 0
+		for _, d in e.Drops do
 			expect(
-				not day.Challenges[chestKey] and (bundle.Items[Stages.Material[1][5]] == nil),
-				"no chest before the third"
+				Inventory.Items[d.Id] ~= nil and Inventory.Items[d.Id].Kind == "Material",
+				"a real material " .. d.Id
 			)
-		else
-			expect(day.Challenges[chestKey] == true, "chest flagged on the third")
-			expectEq(bundle.Items[Stages.Material[1][5]], Config.DailyChest.N, "the chest pays its tier 5 material")
-			expect((bundle.Gems or 0) >= Config.DailyChest.Gems, "and gems")
+			expect(d.Chance > 0 and d.Chance <= 1 and d.Min >= 1 and d.Max >= d.Min, "sane chance and amounts")
+			total += d.Chance * (d.Min + d.Max) / 2
+			sure += if d.Chance >= 1 then 1 else 0
 		end
-		gemsBefore = day.Gems
+		return sure, total
 	end
-	local _, dup = Challenges.Claim(day, `D{T // DAY}_3`, T)
-	expectEq(dup, "AlreadyDone", "no second chest")
-	expectEq(day.Gems, gemsBefore, "nothing paid again")
+	local hSure, hTotal = stats(Challenges.Find("Half", 1, T))
+	local dSure, dTotal = stats(Challenges.Find("Daily", 1, T))
+	local wSure, wTotal = stats(Challenges.Find("Weekly", 1, T))
+	expectEq(hSure, 0, "nothing is guaranteed at half-hourly")
+	expect(dSure >= 8 and wSure >= 8, "daily and weekly always pay ores and cores")
+	expect(hTotal < dTotal / 4 and dTotal < wTotal, "expected pay climbs by tier")
+	for _, pool in { "Epic", "Legendary", "Mythic" } do
+		local ids = {}
+		for _, d in Challenges.Find("Daily", 1, T).Drops do
+			if table.find(EvoMats.Pools[pool], d.Id) then
+				ids[d.Id] = true
+			end
+		end
+		expect(next(ids) ~= nil, "a daily features the " .. pool .. " pool")
+	end
+	-- the three dailies of a day show different hearts
+	local hearts = {}
+	for i = 1, 3 do
+		for _, d in Challenges.Find("Daily", i, T).Drops do
+			if table.find(EvoMats.Pools.Mythic, d.Id) then
+				hearts[d.Id] = true
+			end
+		end
+	end
+	local n = 0
+	for _ in hearts do
+		n += 1
+	end
+	expectEq(n, #EvoMats.Pools.Mythic, "a day's dailies cover every heart")
+end)
+
+-- Best case of `count` challenges of a tier for one material: count x the largest single drop of it.
+local function maxPer(tier: string, id: string, count: number): number
+	local pool = Config.PoolOf(id)
+	local spec = Config.Tiers[tier].Drops[pool]
+	return count * spec.Max
+end
+
+test("economy: no recipe can be bought with 2 half-hourly or daily challenges, even with perfect luck", function()
+	for die, recipe in EvoMats.Recipe do
+		local rarity = Dice.Types[die].rarity
+		for stage in EvoMats.Amounts[rarity] do
+			for _, line in EvoMats.Cost(die, rarity, stage) do
+				if Config.PoolOf(line.Id) == "Epic" or Config.PoolOf(line.Id) == "Legendary" then -- hearts are gated by their own rarity
+					for _, tier in { "Half", "Daily" } do
+						expect(
+							maxPer(tier, line.Id, 2) < line.Amount,
+							`{die} stage {stage}: 2 {tier} challenges can never cover {line.Id} x{line.Amount}`
+						)
+					end
+				end
+			end
+		end
+	end
+end)
+
+test(
+	"economy: the cheapest evolution is about 3 dailies of ores and cores; a weekly alone cannot finish any evolution",
+	function()
+		local cost = EvoMats.Cost("L01", "Legendary", 1)
+		local worstDays = 0
+		for _, line in cost do
+			local pool = Config.PoolOf(line.Id)
+			if pool then
+				local spec = Config.Tiers.Daily.Drops[pool]
+				local avg = spec.Chance * (spec.Min + spec.Max) / 2
+				local dailies = line.Amount / avg
+				expect(dailies >= 2.5 and dailies <= 4.5, `{line.Id}: about 3-4 dailies on average (got {dailies})`)
+				worstDays = math.max(worstDays, dailies)
+			end
+		end
+		for die in EvoMats.Recipe do
+			local rarity = Dice.Types[die].rarity
+			local relic = false
+			for _, line in EvoMats.Cost(die, rarity, 1) do
+				relic = relic or line.Id == EvoMats.Relic[die].Id
+			end
+			expect(relic, die .. " always needs its Ranger relic, so challenges alone never evolve a die")
+		end
+		-- later stages and higher rarities cost strictly more
+		local function total(die, rarity, stage)
+			local n = 0
+			for _, line in EvoMats.Cost(die, rarity, stage) do
+				n += line.Amount
+			end
+			return n
+		end
+		expect(total("L01", "Legendary", 1) < total("M01", "Mythic", 1), "Mythic costs more than Legendary")
+		expect(total("M01", "Mythic", 1) < total("M01", "Mythic", 2), "stage 2 costs more than stage 1")
+		expect(total("M01", "Mythic", 2) < total("S01", "Secret", 2), "Secret stage 2 is the most expensive")
+		expect(total("S01", "Secret", 1) > total("M01", "Mythic", 1), "Secret stage 1 costs more than Mythic stage 1")
+	end
+)
+
+test(
+	"recipes: every evolvable die has one, with unique ore and core pairs, hearts only on Mythic and Secret",
+	function()
+		local seen = {}
+		for _, die in EvoMats.RelicDice do
+			local r = EvoMats.Recipe[die]
+			expect(r ~= nil and EvoMats.Relic[die] ~= nil, die .. " has a recipe and a relic")
+			expect(Inventory.Items["Relic" .. die] ~= nil, die .. " relic is an inventory item")
+			local key = table.concat(r.Epic, ",") .. "|" .. table.concat(r.Legendary, ",")
+			expect(not seen[key], die .. " has a unique ore/core pair")
+			seen[key] = true
+			local rarity = Dice.Types[die].rarity
+			expectEq(r.Mythic ~= nil, rarity ~= "Legendary", die .. " heart only for Mythic and Secret")
+			expect(EvoMats.Relic[die].Chance > 0 and EvoMats.Relic[die].Chance <= 1, "a relic chance")
+		end
+		local n = 0
+		for _ in EvoMats.Recipe do
+			n += 1
+		end
+		expectEq(n, #EvoMats.RelicDice, "no stray recipes")
+	end
+)
+
+test("claim: one pay per key, rolled materials, Gems and Trait Crystals", function()
+	local p = fresh()
+	local d = Challenges.Find("Daily", 1, T)
+	local ok, paid = Challenges.Claim(p, d.Key, T, Random.new(5))
+	expect(ok and Rewards.Valid(paid), "paid a valid bundle")
+	expectEq(p.Gems, ProfileSchema.Default().Gems + Config.Tiers.Daily.Gems, "flat gems")
+	local ores = 0
+	for _, id in EvoMats.Pools.Epic do
+		ores += p.Items[id] or 0
+	end
+	expect(ores >= 4 * 3 and ores <= 4 * 4, "every ore paid 3-4 copies")
+	expect(p.Challenges[d.Key] == true, "flag set")
+	local items = table.clone(p.Items)
+	local again, code = Challenges.Claim(p, d.Key, T + 10, Random.new(5))
+	expect(not again and code == "AlreadyDone", "second claim refused")
+	for id, n in p.Items do
+		expectEq(n, items[id], "no second item pay " .. id)
+	end
+	expectEq(
+		select(2, Challenges.Claim(p, Challenges.Find("Half", 1, T + HALF).Key, T, Random.new(1))),
+		"Expired",
+		"a future key is not claimable"
+	)
+	local q = fresh()
+	local h = Challenges.Find("Half", 1, T)
+	expectEq(
+		select(2, Challenges.Claim(q, h.Key, T + HALF + 3601, Random.new(1))),
+		"Expired",
+		"ended more than the grace ago"
+	)
+	expect(
+		Challenges.Claim(q, h.Key, T + HALF + 60, Random.new(1)),
+		"a run that began in the window may finish a little after it"
+	)
+	expectEq(select(2, Challenges.Claim(q, "nope", T, Random.new(1))), "BadKey", "bad key")
 	local bad = fresh()
 	bad.Challenges = nil
-	expectEq(select(2, Challenges.Claim(bad, h.Key, T)), "BadKey", "a corrupt profile is refused, not thrown")
+	expectEq(
+		select(2, Challenges.Claim(bad, h.Key, T, Random.new(1))),
+		"BadKey",
+		"a corrupt profile is refused, not thrown"
+	)
+end)
+
+test("roll: chances behave (seeded)", function()
+	local rng = Random.new(99)
+	local hits, trials = 0, 4000
+	for _ = 1, trials do
+		if next(Challenges.Roll({ { Id = "OreJade", Chance = 0.10, Min = 1, Max = 1 } }, rng)) then
+			hits += 1
+		end
+	end
+	expect(hits > trials * 0.07 and hits < trials * 0.13, `10% roll hit {hits}/{trials}`)
+	local always = Challenges.Roll({ { Id = "OreJade", Chance = 1, Min = 3, Max = 4 } }, rng)
+	expect(always.OreJade >= 3 and always.OreJade <= 4, "sure drops pay inside the range")
+end)
+
+test("view: shape, locked until World 1 is cleared", function()
+	local view = Challenges.View(fresh(), T)
+	expectEq(#view.Daily, 3, "three dailies")
+	expect(not view.Locked and view.Half.Kind == "Half" and view.Weekly.Kind == "Weekly", "shape")
+	expect(view.Half.Drops[1].Name ~= nil and view.Daily[1].HpMul == 8, "rows carry names and HP")
+	expect(Challenges.View(ProfileSchema.Default(), T).Locked, "locked until every World 1 stage is cleared")
 end)
 
 test("remote shape: (kind, index) only", function()
 	local shape = RemoteGuard.Specs.StartChallenge
 	expectEq(shape.argc, 3, "seq, kind, index")
-	expect(shape.check("Hourly", 1) and shape.check("Daily", 1) and shape.check("Daily", 3), "valid")
+	expect(
+		shape.check("Half", 1) and shape.check("Daily", 1) and shape.check("Daily", 3) and shape.check("Weekly", 1),
+		"valid"
+	)
 	for _, bad in
 		{
-			{ "Hourly", 2 },
+			{ "Half", 2 },
+			{ "Weekly", 2 },
+			{ "Hourly", 1 },
 			{ "Daily", 0 },
 			{ "Daily", 4 },
 			{ "Daily", 1.5 },
-			{ "Weekly", 1 },
 			{ 1, 1 },
 			{ "Daily", "1" },
 			{ "Daily", 0 / 0 },
-			{ "Hourly", nil },
+			{ "Half", nil },
 			{ "", 1 },
 		}
 	do
@@ -163,7 +301,7 @@ test("remote shape: (kind, index) only", function()
 	expect(Balance.Remotes.StartChallenge.rate > 0 and Balance.Remotes.StartChallenge.burst > 0, "has a bucket")
 end)
 
-test("profile: Challenges defaults to {}, a missing field loads, bad data is cleaned, old keys pruned", function()
+test("profile: Challenges defaults to {}, bad data is cleaned, old keys pruned, the key count is bounded", function()
 	expectEq(next(ProfileSchema.Default().Challenges), nil, "default empty")
 	local old = ProfileSchema.Default()
 	old.Challenges = nil
@@ -172,33 +310,37 @@ test("profile: Challenges defaults to {}, a missing field loads, bad data is cle
 		type(loaded.Challenges) == "table" and next(loaded.Challenges) == nil,
 		"a save without the field loads as {}"
 	)
-	expectEq(loaded.Version, ProfileSchema.VERSION, "no version bump")
 	local now = os.time()
-	local good = Challenges.Find("Hourly", 1, now).Key
-	local stale = Challenges.Find("Hourly", 1, now - 10 * DAY).Key
+	local good = Challenges.Find("Half", 1, now).Key
+	local stale = Challenges.Find("Half", 1, now - 10 * DAY).Key
 	local p = ProfileSchema.Default()
 	p.Challenges = {
 		[good] = true,
 		[stale] = true,
+		["M5"] = true,
 		["H5"] = true,
 		["nonsense"] = true,
-		["D5_C"] = "yes",
-		[("H"):rep(40)] = true,
+		["D5_C"] = true,
+		[("M"):rep(40)] = true,
 		[7] = true,
 	}
 	local c = ProfileSchema.Migrate(p).Challenges
 	expect(c[good] == true, "a current key survives")
-	expect(c[stale] == nil and c["H5"] == nil, "old keys are pruned")
-	expect(c.nonsense == nil and c["D5_C"] == nil and c[7] == nil, "malformed keys and non-booleans are dropped")
+	expect(c[stale] == nil and c["M5"] == nil, "old keys are pruned")
+	expect(
+		c.nonsense == nil and c["H5"] == nil and c["D5_C"] == nil and c[7] == nil,
+		"retired and malformed keys are dropped"
+	)
 	local many = {}
-	for h = 0, 150 do
-		many[`H{now // HOUR - h}`] = true
+	for h = 0, 400 do
+		many[`M{now // HALF - h}`] = true
 	end
 	local n = 0
 	for _ in Challenges.Clean(many, now) do
 		n += 1
 	end
 	expect(n <= Config.MaxKeys, "the key count is bounded")
+	expect(n >= 140, "three days of half-hour keys fit under the bound")
 	expectEq(next(Challenges.Clean("junk", now)), nil, "a non-table is {}")
 end)
 
@@ -221,16 +363,21 @@ local function plain()
 	return state
 end
 
-test("modifier: Swift makes enemies faster, Tough gives them more HP", function()
+test("modifier: Swift makes enemies faster; a run's own HP multiplier scales every enemy", function()
 	local base = runUntil(plain(), 1)
 	local swift = plain()
 	expect(Match.SetModifier(swift, "Swift"), "set")
 	runUntil(swift, 1)
 	expectNear(swift.enemies[1].speed, base.enemies[1].speed * Config.Modifiers.Swift.SpeedMul, 1e-9, "speed x1.4")
-	local tough = plain()
-	Match.SetModifier(tough, "Tough")
-	runUntil(tough, 1)
-	expect(tough.enemies[1].hp > base.enemies[1].hp, "more HP")
+	local hard = plain()
+	hard.runHpMul = Config.HpMul("Daily")
+	runUntil(hard, 1)
+	expectNear(
+		hard.enemies[1].hp / base.enemies[1].hp,
+		Config.HpMul("Daily") / (Stages.HpMul[1] * 0.5),
+		0.5,
+		"runHpMul replaces the stage multiplier (and its World 1 ease)"
+	)
 	expect(not Match.SetModifier(plain(), "Nope") and not Match.SetModifier(plain(), 5), "unknown ids are refused")
 end)
 
@@ -263,7 +410,7 @@ test("modifier: Swarm sends more enemies, IronBosses buffs only the boss, Fragil
 	end
 	local b0, b1 = queueAt(nil, 5)[1], queueAt("IronBosses", 5)[1]
 	expect(b0.kind == "Boss" and b1.kind == "Boss", "wave 5 is a boss wave")
-	expectNear(b1.hp / b0.hp, Config.Modifiers.IronBosses.BossHpMul, 0.01, "boss HP x2.5")
+	expectNear(b1.hp / b0.hp, Config.Modifiers.IronBosses.BossHpMul, 0.01, "boss HP x1.5")
 	expectEq(queueAt("IronBosses", 1)[1].hp, queueAt(nil, 1)[1].hp, "other enemies are untouched")
 	local frail = plain()
 	Match.SetModifier(frail, "Fragile")

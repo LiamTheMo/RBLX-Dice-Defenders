@@ -115,9 +115,14 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 	local d = if type(snap.DuelResult) == "table" then snap.DuelResult else nil
 	local mode = if d then "Duel" elseif snap.Mode == "Coop" then "Coop" else "Solo"
 	local win = d ~= nil and d.Outcome == "Win"
+	local outcome = if d then d.Outcome else snap.Result
 	local ownInfo = if type(own) == "table" then own else {}
 	local view: any = {
 		Draw = d ~= nil and d.Outcome == "Draw",
+		Stinger = if outcome == "Win" or outcome == "Cleared"
+			then "Victory"
+			elseif outcome == "Loss" or outcome == "Lost" then "Defeat"
+			else "GameOver",
 		Kind = if d == nil then "Summary" elseif win then "Victory" else "Defeat",
 		Mode = mode,
 		ModeText = MODE_TEXT[mode],

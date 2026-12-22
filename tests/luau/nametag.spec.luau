@@ -37,7 +37,10 @@ test("title line: equipped id gives its text and rarity colour; none or unknown 
 	expectEq(NameTagLogic.titleText(""), "")
 	expectEq(NameTagLogic.titleText(nil), "")
 	expectEq(NameTagLogic.titleText("nope"), "")
-	expectEq(NameTagLogic.titleColor("T13"), require(game:GetService("ReplicatedStorage").Shared.TitleDefs).ById.T13.color)
+	expectEq(
+		NameTagLogic.titleColor("T13"),
+		require(game:GetService("ReplicatedStorage").Shared.TitleDefs).ById.T13.color
+	)
 	expectEq(NameTagLogic.titleColor(nil), NameTagLogic.Style.NameColor)
 	expectEq(NameTagLogic.TITLE_ATTRIBUTE, "Title")
 	local s = NameTagLogic.Style

@@ -33,7 +33,7 @@ end
 local ATTR = "WeaponId"
 local SWING = "WeaponSwing"
 local HELD = "HeldWeapon"
-local HIT = "WeaponHit" -- server counter: a swing connected (bat_hit plays when it changes)
+local HIT = "WeaponHit" -- server counter: a swing connected
 local GRIP = "Grip" -- the clip channel that drives the weapon's own Motor6D "WeaponGrip"
 
 type Track = {
@@ -160,9 +160,10 @@ local function startSwing(track: Track, now: number)
 	track.swingAt = now
 	track.swingMult = mult
 	track.lastStart = now
-	-- the whoosh is timed to the sweep, not the click: delayed by WeaponSounds.SwingDelay (the sound is checked again when it fires)
-	local sound = track.swingSound
-	task.delay(WeaponPlayer.ScaledSeconds(WeaponSounds.SwingDelay, mult), playSound, sound, WeaponSounds.Swing)
+	local cues = WeaponSounds.ById[track.id]
+	if cues then
+		task.delay(WeaponPlayer.ScaledSeconds(cues.SwingDelay, mult), playSound, track.swingSound, cues.Swing)
+	end
 end
 
 local function trySwing()
@@ -315,6 +316,7 @@ local function refresh(character: Model)
 	local counter = character:GetAttribute(SWING)
 	local hitCounter = character:GetAttribute(HIT)
 	local root = character:FindFirstChild("HumanoidRootPart")
+	local cues = WeaponSounds.ById[id :: string]
 	tracks[character] = {
 		character = character,
 		humanoid = humanoid,
@@ -332,8 +334,8 @@ local function refresh(character: Model)
 		lastStart = nil,
 		seen = if type(counter) == "number" then counter else 0,
 		hitSeen = if type(hitCounter) == "number" then hitCounter else 0,
-		swingSound = if root then makeSound(root, "WeaponSwingSound", WeaponSounds.Swing) else nil,
-		hitSound = if root then makeSound(root, "WeaponHitSound", WeaponSounds.Hit) else nil,
+		swingSound = if root and cues then makeSound(root, "WeaponSwingSound", cues.Swing) else nil,
+		hitSound = if root and cues then makeSound(root, "WeaponHitSound", cues.Hit) else nil,
 		own = own,
 		died = humanoid.Died:Connect(function()
 			untrack(character)
@@ -378,7 +380,10 @@ local function onRemoteHit(character: Model)
 		return
 	end
 	track.hitSeen = counter
-	playSound(track.hitSound, WeaponSounds.Hit)
+	local cues = WeaponSounds.ById[track.id]
+	if cues then
+		playSound(track.hitSound, cues.Hit)
+	end
 end
 
 local function unbind(character: Model)

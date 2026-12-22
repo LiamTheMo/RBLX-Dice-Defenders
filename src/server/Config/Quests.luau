@@ -9,6 +9,8 @@
 --   Reward = Rules/Rewards bundle paid once (+ RandomDie = rarity: one random die of it, drawn at claim; + Title = Shared/TitleDefs id:
 --            an optional title hook, inert while the profile has no Titles.Granted) *tune*
 -- Dice quests are not listed here: Shared/DiceQuestDefs generates them ("DQ_<die>_<slot>").
+local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
+
 local function quest(fields)
 	if fields.Reward.Items then
 		table.freeze(fields.Reward.Items)
@@ -20,7 +22,16 @@ local function quest(fields)
 	return table.freeze(fields)
 end
 
-local function pool(period: string, group: string, id: string, name: string, desc: string, counter: string, goal: number, reward)
+local function pool(
+	period: string,
+	group: string,
+	id: string,
+	name: string,
+	desc: string,
+	counter: string,
+	goal: number,
+	reward
+)
 	return quest({
 		Id = id,
 		Name = name,
@@ -42,7 +53,15 @@ end
 
 -- A retired quest keeps its id (and, for the old Story quests, the condition and Reward the v23 migration pays once).
 local function retired(id: string, stat: string?, goal: number?, reward)
-	return quest({ Id = id, Name = "Retired", Desc = "", Goal = goal or 0, Stat = stat, Retired = true, Reward = reward or {} })
+	return quest({
+		Id = id,
+		Name = "Retired",
+		Desc = "",
+		Goal = goal or 0,
+		Stat = stat,
+		Retired = true,
+		Reward = reward or {},
+	})
 end
 
 local List = table.freeze({
@@ -238,7 +257,24 @@ local List = table.freeze({
 	daily("C", "DC2", "Stage Clear", "Clear any stage", "StageClears", 1, { Gems = 90, Items = { TabletRare = 1 } }),
 	daily("C", "DC3", "Double Clear", "Clear 2 stages", "StageClears", 2, { Gems = 120, Items = { TabletEpic = 1 } }),
 	daily("C", "DC4", "Co-op Day", "Play 1 Co-op run", "CoopRuns", 1, { Gold = 300, Gems = 70 }),
-	daily("C", "DC5", "Wave Twelve", "Reach wave 12 in a run", "Wave12", 1, { Gems = 80, Items = { TabletCommon = 1 } }),
+	daily(
+		"C",
+		"DC5",
+		"Wave Twelve",
+		"Reach wave 12 in a run",
+		"Wave12",
+		1,
+		{ Gems = 80, Items = { TabletCommon = 1 } }
+	),
+	daily(
+		"C",
+		"DC6",
+		"Challenger",
+		"Clear any Challenge",
+		"ChallengeClears",
+		1,
+		{ Gems = 100, TraitCrystals = 1, Items = { OreCrimson = 2 } }
+	),
 	daily("D", "DD1", "Level Up", "Level up a die", "Upgrades", 1, { Gold = 300, Gems = 70 }),
 	daily("D", "DD2", "Lucky Rolls", "Roll 3 dice", "Rolls", 3, { Gems = 80, TraitCrystals = 1 }),
 	daily("D", "DD3", "Duel Win", "Win a duel against a player", "DuelWins", 1, { Gems = 90, TraitCrystals = 1 }),
@@ -254,17 +290,81 @@ local List = table.freeze({
 		Reward = { Gold = 150, Gems = 100, TraitCrystals = 2, Items = { TabletRare = 1 } },
 	}),
 	-- Weekly pool (12): one per band is shown each week (Monday 00:00 UTC); Grind, Skill, Collect.
-	weekly("Grind", "WG1", "Weed Out", "Defeat 3,000 enemies", "Kills", 3000, { Gold = 1500, Gems = 450, Items = { TabletRare = 3 } }),
-	weekly("Grind", "WG2", "Bug Season", "Defeat 8,000 enemies", "Kills", 8000, { Gold = 2500, Gems = 650, Items = { TabletEpic = 2 } }),
+	weekly(
+		"Grind",
+		"WG1",
+		"Weed Out",
+		"Defeat 3,000 enemies",
+		"Kills",
+		3000,
+		{ Gold = 1500, Gems = 450, Items = { TabletRare = 3 } }
+	),
+	weekly(
+		"Grind",
+		"WG2",
+		"Bug Season",
+		"Defeat 8,000 enemies",
+		"Kills",
+		8000,
+		{ Gold = 2500, Gems = 650, Items = { TabletEpic = 2 } }
+	),
 	weekly("Grind", "WG3", "Run Marathon", "Finish 20 runs", "Runs", 20, { Gold = 2000, Gems = 500 }),
 	weekly("Grind", "WG4", "Summon Storm", "Summon 600 dice", "Summons", 600, { Gold = 2000, Gems = 500 }),
-	weekly("Skill", "WS1", "Wave Twenty", "Reach wave 20, 3 times", "Wave20", 3, { Gems = 600, Items = { TabletEpic = 2 } }),
-	weekly("Skill", "WS2", "Wave Thirty", "Reach wave 30 once", "Wave30", 1, { Gems = 700, TraitCrystals = 3, Items = { TabletLegendary = 1 } }),
-	weekly("Skill", "WS3", "Boss Bane", "Defeat 40 bosses", "BossKills", 40, { Gems = 600, Items = { TabletEpic = 2 } }),
+	weekly(
+		"Skill",
+		"WS1",
+		"Wave Twenty",
+		"Reach wave 20, 3 times",
+		"Wave20",
+		3,
+		{ Gems = 600, Items = { TabletEpic = 2 } }
+	),
+	weekly(
+		"Skill",
+		"WS2",
+		"Wave Thirty",
+		"Reach wave 30 once",
+		"Wave30",
+		1,
+		{ Gems = 700, TraitCrystals = 3, Items = { TabletLegendary = 1 } }
+	),
+	weekly(
+		"Skill",
+		"WS3",
+		"Boss Bane",
+		"Defeat 40 bosses",
+		"BossKills",
+		40,
+		{ Gems = 600, Items = { TabletEpic = 2 } }
+	),
 	weekly("Skill", "WS4", "Pip Seven Club", "Reach pip 7 on 10 dice", "Pip7", 10, { Gems = 600, TraitCrystals = 3 }),
-	weekly("Collect", "WC1", "Stage Sweep", "Clear 6 stages", "StageClears", 6, { Gems = 600, TraitCrystals = 3, Items = { TabletEpic = 1 } }),
-	weekly("Collect", "WC2", "Level Grinder", "Level up dice 8 times", "Upgrades", 8, { Gems = 500, TraitCrystals = 3 }),
-	weekly("Collect", "WC3", "Duel Week", "Win 5 duels against players", "DuelWins", 5, { Gems = 600, TraitCrystals = 5 }),
+	weekly(
+		"Collect",
+		"WC1",
+		"Stage Sweep",
+		"Clear 6 stages",
+		"StageClears",
+		6,
+		{ Gems = 600, TraitCrystals = 3, Items = { TabletEpic = 1 } }
+	),
+	weekly(
+		"Collect",
+		"WC2",
+		"Level Grinder",
+		"Level up dice 8 times",
+		"Upgrades",
+		8,
+		{ Gems = 500, TraitCrystals = 3 }
+	),
+	weekly(
+		"Collect",
+		"WC3",
+		"Duel Week",
+		"Win 5 duels against players",
+		"DuelWins",
+		5,
+		{ Gems = 600, TraitCrystals = 5 }
+	),
 	weekly("Collect", "WC4", "Roll Week", "Roll 25 dice", "Rolls", 25, { Gems = 700, TraitCrystals = 5 }),
 	quest({
 		Id = "WCH",
@@ -289,7 +389,9 @@ local Pools = { Daily = { A = {}, B = {}, C = {}, D = {} }, Weekly = { Grind = {
 for _, q in List do
 	assert(ById[q.Id] == nil, "Config/Quests: duplicate id " .. q.Id)
 	ById[q.Id] = q
-	if q.Period and not q.Chest then
+	-- a locked feature's quest is never picked (it would also hold the Daily Chest shut); its id stays in ById
+	local shut = q.Counter == "ChallengeClears" and FeatureLocks.Definitions.Challenges.Locked
+	if q.Period and not q.Chest and not shut then
 		table.insert(Pools[q.Period][q.Slot or q.Band], q)
 	end
 end
@@ -303,10 +405,31 @@ table.freeze(Pools)
 
 -- The counters a Daily / Weekly quest reads (Daily.C / Weekly.C keys): Rules/Quests.Bump and the profile cleaner whitelist them.
 local Counters = {}
-for _, name in {
-	"Kills", "Runs", "BossKills", "CoopKills", "CoopRuns", "Wave10", "Wave12", "Wave20", "Wave30", "Summons", "Merges",
-	"Pip5", "Pip7", "StageClears", "Upgrades", "Rolls", "DuelWins", "Rerolls", "Shards", "Evolves",
-} do
+for _, name in
+	{
+		"Kills",
+		"Runs",
+		"BossKills",
+		"CoopKills",
+		"CoopRuns",
+		"Wave10",
+		"Wave12",
+		"Wave20",
+		"Wave30",
+		"Summons",
+		"Merges",
+		"Pip5",
+		"Pip7",
+		"StageClears",
+		"Upgrades",
+		"Rolls",
+		"DuelWins",
+		"Rerolls",
+		"Shards",
+		"Evolves",
+		"ChallengeClears",
+	}
+do
 	Counters[name] = true
 end
 for _, q in List do

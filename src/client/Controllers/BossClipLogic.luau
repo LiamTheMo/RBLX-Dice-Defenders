@@ -9,6 +9,7 @@ export type Clip = {
 	Name: string,
 	Fps: number,
 	Frames: number,
+	KeyTimes: { number }?, -- optional authored time per pose, including first and last
 	Duration: number, -- seconds, (Frames - 1) / Fps
 	Loop: boolean,
 	Hold: boolean, -- the boss stops walking (walk frozen at rest) while the clip plays
@@ -45,6 +46,17 @@ function BossClipLogic.Validate(clip: any): string?
 	end
 	if type(clip.Joints) ~= "table" or next(clip.Joints) == nil then
 		return "no Joints"
+	end
+	if clip.KeyTimes then
+		local keys = clip.KeyTimes
+		if #keys ~= clip.Frames or keys[1] ~= 0 or keys[#keys] ~= clip.Duration then
+			return "key times must span the clip"
+		end
+		for i = 2, #keys do
+			if keys[i] <= keys[i - 1] then
+				return "key times must increase"
+			end
+		end
 	end
 	for bone, list in clip.Joints do
 		if type(list) ~= "table" or #list ~= clip.Frames * 7 then
@@ -83,6 +95,16 @@ end
 
 -- Float frame index for clip time `t` (a loop wraps, a one-shot clamps to the last frame).
 function BossClipLogic.Frame(clip: Clip, t: number): number
+	local keys = clip.KeyTimes
+	if keys then
+		local at = if clip.Loop then t % clip.Duration else math.clamp(t, 0, clip.Duration)
+		for i = 2, #keys do
+			if at <= keys[i] then
+				local u = (at - keys[i - 1]) / (keys[i] - keys[i - 1])
+				return (i - 2) + u * u * (3 - 2 * u)
+			end
+		end
+	end
 	local f = t * clip.Fps
 	if clip.Loop then
 		return f % (clip.Frames - 1)

@@ -263,51 +263,54 @@ local function summoned(state, boss)
 	return list
 end
 
-test("PortalSummon: the portal spawns continuously, one per regular interval (Solo), every 3rd a Runner, ahead of the boss", function()
-	local state = newSolo()
-	local boss = add(state, "Boss", "GoblinKing", 0)
-	park(state, boss, 30)
-	run(state, FIRST - DT / 2)
-	expectEq(#summoned(state, boss), 0, "nothing before the cast")
-	Match.TakeOut(state)
-	local records, times = {}, {}
-	local lastAt = 0
-	run(state, 14, function()
-		for _, r in Match.TakeOut(state).S do
-			table.insert(records, r)
-			table.insert(times, state.lastNow)
-			lastAt = state.lastNow
-			local dist = r.Speed * (state.lastNow - r.SpawnAt)
-			expect(
-				dist <= AHEAD + r.Speed * DT * 3 + 0.01 and dist >= AHEAD - 0.01,
-				"starts at the boss: "
-					.. dist
-					.. " "
-					.. r.Kind
-					.. " speed "
-					.. r.Speed
-					.. " lateness "
-					.. (state.lastNow - lastAt)
-			)
-			expectEq(r.Seat, 1, "lane")
-			expectEq(r.Arena, "Solo", "arena")
+test(
+	"PortalSummon: the portal spawns continuously, one per regular interval (Solo), every 3rd a Runner, ahead of the boss",
+	function()
+		local state = newSolo()
+		local boss = add(state, "Boss", "GoblinKing", 0)
+		park(state, boss, 30)
+		run(state, FIRST - DT / 2)
+		expectEq(#summoned(state, boss), 0, "nothing before the cast")
+		Match.TakeOut(state)
+		local records, times = {}, {}
+		local lastAt = 0
+		run(state, 14, function()
+			for _, r in Match.TakeOut(state).S do
+				table.insert(records, r)
+				table.insert(times, state.lastNow)
+				lastAt = state.lastNow
+				local dist = r.Speed * (state.lastNow - r.SpawnAt)
+				expect(
+					dist <= AHEAD + r.Speed * DT * 3 + 0.01 and dist >= AHEAD - 0.01,
+					"starts at the boss: "
+						.. dist
+						.. " "
+						.. r.Kind
+						.. " speed "
+						.. r.Speed
+						.. " lateness "
+						.. (state.lastNow - lastAt)
+				)
+				expectEq(r.Seat, 1, "lane")
+				expectEq(r.Arena, "Solo", "arena")
+			end
+		end)
+		expect(#records >= 8, "it keeps spawning: " .. #records)
+		local kinds = { Grunt = 0, Runner = 0 }
+		for i = 1, 8 do
+			kinds[records[i].Kind] += 1
 		end
-	end)
-	expect(#records >= 8, "it keeps spawning: " .. #records)
-	local kinds = { Grunt = 0, Runner = 0 }
-	for i = 1, 8 do
-		kinds[records[i].Kind] += 1
+		expectEq(kinds.Grunt, 6, "6 grunts in the first 8")
+		expectEq(kinds.Runner, 2, "2 runners in the first 8")
+		expect(records[3].Kind == "Runner" and records[6].Kind == "Runner", "every 3rd is the fast one")
+		local gap = Formulas.SpawnInterval(state.wave)
+		expect(
+			math.abs(times[8] - FIRST - 7 * gap) <= DT + 1e-6,
+			"spaced by the regular spawn interval: " .. (times[8] - FIRST)
+		)
+		expect(records[8].MaxHp > records[1].MaxHp, "each spawn has more HP than the one before")
 	end
-	expectEq(kinds.Grunt, 6, "6 grunts in the first 8")
-	expectEq(kinds.Runner, 2, "2 runners in the first 8")
-	expect(records[3].Kind == "Runner" and records[6].Kind == "Runner", "every 3rd is the fast one")
-	local gap = Formulas.SpawnInterval(state.wave)
-	expect(
-		math.abs(times[8] - FIRST - 7 * gap) <= DT + 1e-6,
-		"spaced by the regular spawn interval: " .. (times[8] - FIRST)
-	)
-	expect(records[8].MaxHp > records[1].MaxHp, "each spawn has more HP than the one before")
-end)
+)
 
 test("PortalSummon: the cast record carries Info (distance, lane); the summons keep walking from there", function()
 	local state = newSolo()
@@ -328,46 +331,52 @@ test("PortalSummon: the cast record carries Info (distance, lane); the summons k
 	end
 end)
 
-test("PortalSummon: summons never hold a wave open: it clears and the next starts while the portal keeps spawning", function()
-	local state = newSolo()
-	state.queue, state.qi = { { kind = "Grunt", hp = 20 } }, 2 -- the quota is fully spawned
-	local boss = add(state, "Boss", "GoblinKing", 0, 1, 50)
-	park(state, boss, 30)
-	run(state, FIRST + DT)
-	boss.hp = 0 -- the boss dies right at the cast
-	local clearing = state.wave
-	run(state, 0.3)
-	expectEq(state.qi, 2, "queue index untouched")
-	expectEq(state.wavesCompleted, clearing, "the wave clears without waiting for the summons")
-	run(state, 5)
-	expect(#summoned(state, boss) >= 4, "the portal keeps spawning although the boss died")
-end)
-
-test("PortalSummon: 3 hits break the portal and it stops; a second portal needs a new cast; HP climbs per spawn", function()
-	local state = newSolo()
-	local boss = add(state, "Boss", "GoblinKing", 0)
-	park(state, boss, 30)
-	run(state, FIRST + DT)
-	local cast = castRecord(Match.TakeOut(state))
-	local id = cast.Info.PortalId
-	run(state, 2)
-	expect(Match.PortalHit(state, id), "hit 1")
-	expect(Match.PortalHit(state, id), "hit 2")
-	run(state, 0.5)
-	local before = #summoned(state, boss)
-	expect(before >= 2, "still spawning with 1 hit left")
-	expect(Match.PortalHit(state, id), "hit 3 breaks it")
-	run(state, 1) -- spawns already queued may land, then nothing new
-	local afterBreak = #summoned(state, boss)
-	run(state, 3)
-	expectEq(#summoned(state, boss), afterBreak, "no spawns once broken")
-	expectEq(Match.PortalHit(state, id), false, "an unknown (broken) portal")
-	local hp = {}
-	for _, e in summoned(state, boss) do
-		table.insert(hp, e.maxHp)
+test(
+	"PortalSummon: summons never hold a wave open: it clears and the next starts while the portal keeps spawning",
+	function()
+		local state = newSolo()
+		state.queue, state.qi = { { kind = "Grunt", hp = 20 } }, 2 -- the quota is fully spawned
+		local boss = add(state, "Boss", "GoblinKing", 0, 1, 50)
+		park(state, boss, 30)
+		run(state, FIRST + DT)
+		boss.hp = 0 -- the boss dies right at the cast
+		local clearing = state.wave
+		run(state, 0.3)
+		expectEq(state.qi, 2, "queue index untouched")
+		expectEq(state.wavesCompleted, clearing, "the wave clears without waiting for the summons")
+		run(state, 5)
+		expect(#summoned(state, boss) >= 4, "the portal keeps spawning although the boss died")
 	end
-	expect(hp[#hp] > hp[1], "later spawns have more HP")
-end)
+)
+
+test(
+	"PortalSummon: 3 hits break the portal and it stops; a second portal needs a new cast; HP climbs per spawn",
+	function()
+		local state = newSolo()
+		local boss = add(state, "Boss", "GoblinKing", 0)
+		park(state, boss, 30)
+		run(state, FIRST + DT)
+		local cast = castRecord(Match.TakeOut(state))
+		local id = cast.Info.PortalId
+		run(state, 2)
+		expect(Match.PortalHit(state, id), "hit 1")
+		expect(Match.PortalHit(state, id), "hit 2")
+		run(state, 0.5)
+		local before = #summoned(state, boss)
+		expect(before >= 2, "still spawning with 1 hit left")
+		expect(Match.PortalHit(state, id), "hit 3 breaks it")
+		run(state, 1) -- spawns already queued may land, then nothing new
+		local afterBreak = #summoned(state, boss)
+		run(state, 3)
+		expectEq(#summoned(state, boss), afterBreak, "no spawns once broken")
+		expectEq(Match.PortalHit(state, id), false, "an unknown (broken) portal")
+		local hp = {}
+		for _, e in summoned(state, boss) do
+			table.insert(hp, e.maxHp)
+		end
+		expect(hp[#hp] > hp[1], "later spawns have more HP")
+	end
+)
 
 test("PortalSummon: breaching summons cost lives like normal enemies", function()
 	local state = newSolo()

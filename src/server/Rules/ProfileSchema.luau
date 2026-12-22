@@ -27,6 +27,7 @@ local Deck = require(script.Parent.Deck)
 local Evolution = require(script.Parent.Evolution)
 local Refund = require(script.Parent.Refund)
 local Challenges = require(script.Parent.Challenges)
+local RangerConfig = require(script.Parent.Parent.Config.Ranger)
 local Teams = require(script.Parent.Teams)
 local Validate = require(script.Parent.Validate)
 
@@ -671,6 +672,12 @@ local function cleanStages(stored: any)
 	for world = 1, Worlds.Count do
 		for stage = 1, Stages.Count do
 			local id = Stages.Flag(world, stage)
+			if type(stored) == "table" and stored[id] == true then
+				flags[id] = true
+			end
+		end
+		for level = 1, RangerConfig.Levels do -- Ranger clears ("W<world>R<level>", Config/Ranger)
+			local id = RangerConfig.Flag(world, level)
 			if type(stored) == "table" and stored[id] == true then
 				flags[id] = true
 			end

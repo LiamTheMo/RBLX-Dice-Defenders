@@ -164,7 +164,7 @@ local function track(h: Handle?): Handle?
 end
 
 -- Plays a KingAntFxData layer set at `cf` (k scales the sizes, `anchor` rides a part). Returns the handle or nil.
-local function playLayers(name: string, cf: CFrame, k: number?, anchor: BasePart?): Handle?
+local function playLayers(name: string, cf: CFrame, k: number?, anchor: (BasePart | Bone)?): Handle?
 	local layers = Data.Layers[name]
 	if layers == nil then
 		return nil
@@ -289,15 +289,15 @@ type Ctx = {
 	Arena: any,
 }
 
--- Part of a Motor6D joint; a skinned boss has Bones (no part), so this is nil there and callers use their fallback.
-local function jointPart(rig: any, name: string): BasePart?
-	local motor = if rig and rig.motors then rig.motors[name] else nil
-	local part = if motor then motor.Part1 else nil
-	return if part and part:IsA("BasePart") then part else nil
+-- The current skeleton names the chest and hands after the ant's anatomy.
+local antBones: { [string]: string } = { Chest = "Thorax", Hand_L = "Claw_L", Hand_R = "Claw_R" }
+local function jointName(rig: any, name: string): string
+	local renamed = antBones[name]
+	return if renamed and RigJoint.Anchor(rig, renamed) then renamed else name
 end
 
 local function jointPos(rig: any, name: string, fallback: Vector3): Vector3
-	return RigJoint.Position(rig, name) or fallback
+	return RigJoint.Position(rig, jointName(rig, name)) or fallback
 end
 
 local function ctxOf(model: Model, rig: any, info: any): Ctx
@@ -518,12 +518,31 @@ end
 -- The abilities --------------------------------------------------------------------------------------------------------------------
 local Abilities: { [string]: { [string]: (Model, any, any) -> () } } = {}
 
--- Wing buzz / glow on both wing parts for `playIt` seconds.
-local function wingGlow(c: Ctx)
+-- Return the pooled attachments before their parent wings despawn.
+local wings: { [any]: { Handle } } = {}
+local function stopWings(rig: any)
+	if rig and wings[rig] then
+		for _, h in wings[rig] do
+			cancel(h)
+		end
+		wings[rig] = nil
+	end
+end
+
+local function wingGlow(c: { Rig: any, K: number })
+	if not c.Rig then
+		return
+	end
+	stopWings(c.Rig)
+	local handles = {}
+	wings[c.Rig] = handles
 	for _, name in { "Wing_L", "Wing_R" } do
-		local part = jointPart(c.Rig, name)
-		if part then
-			playLayers("WingBuzz", part.CFrame, c.K, part)
+		local anchor = RigJoint.Anchor(c.Rig, name)
+		if anchor then
+			local h = playLayers("WingBuzz", CFrame.new(jointPos(c.Rig, name, Vector3.zero)), c.K, anchor)
+			if h then
+				table.insert(handles, h)
+			end
 		end
 	end
 end
@@ -1981,11 +2000,11 @@ local function startAura(b: Boss)
 	if b.phase >= 2 then -- the settled phase floor: thorn crown + hex cracks (03 / 09), capped at the arena, so no boss scale
 		b.floor = playLayers(if b.phase >= 3 then "Phase3Hold" else "Phase2Hold", CFrame.new(feetOf(e)), 1)
 	end
-	local head = if rig then jointPart(rig, "Head") else nil
-	b.eyes = if head then playLayers("EyeGlow", head.CFrame, bossK(e), head) else nil
+	local head = RigJoint.Anchor(rig, "Head")
+	b.eyes = if head then playLayers("EyeGlow", CFrame.new(jointPos(rig, "Head", anchor.Position)), bossK(e), head) else nil
 	if b.phase >= 3 then
-		local ch = if rig then jointPart(rig, "Chest") else nil
-		b.rage = playLayers("IdleRage", (ch or anchor).CFrame, bossK(e), ch or anchor)
+		local ch = RigJoint.Anchor(rig, jointName(rig, "Chest"))
+		b.rage = playLayers("IdleRage", CFrame.new(jointPos(rig, "Chest", anchor.Position)), bossK(e), ch or anchor)
 	end
 end
 
@@ -2074,7 +2093,7 @@ function KingAnt.Spawned(e: any, enemies: any)
 	-- 13 P2 / P3: a crown of pointed purple slabs lines the pit lip and chunks are thrown up and out
 	run(1.4, function(own)
 		local crown = spikes(own, at.Position, 12, 6, 7, math.rad(-10), P.Orchid, 1.8)
-		return function(t, u)
+		return function(t, _u)
 			crown(math.clamp((t - 0.7) / 0.7, 0, 1) * 0.5)
 		end
 	end)
@@ -2119,13 +2138,7 @@ function KingAnt.Hp(e: any)
 	local at = CFrame.new(feetOf(e))
 	feelList(m.Feel, at, k)
 	throw("FxShared_RockChipB", if low() then 4 else 7, at.Position, P.Slab, Vector3.new(3, 2, 2.6), { 4, 14 }, { 14, 24 }, 1.8, nil, phase)
-	local c = { K = k, Rig = e.rig }
-	for _, name in { "Wing_L", "Wing_R" } do
-		local part = jointPart(c.Rig, name)
-		if part then
-			playLayers("WingBuzz", part.CFrame, k, part) -- wings blur
-		end
-	end
+	wingGlow({ K = k, Rig = e.rig })
 	after(0.25, function()
 		if bosses[e] and not b.dying then
 			ringBurst(e, rage)
@@ -2217,6 +2230,7 @@ function KingAnt.Killed(e: any)
 end
 
 function KingAnt.Removed(e: any)
+	stopWings(e.rig)
 	-- any enemy: release emitters and effects riding its part before the part is destroyed (pooled attachments must not die with it)
 	dropLift(e, false)
 	cancel(rushes[e])
@@ -2249,6 +2263,9 @@ end
 
 function KingAnt.Clear()
 	gen += 1
+	for rig in wings do
+		stopWings(rig)
+	end
 	for id in table.clone(objects) do
 		removeObj(id)
 	end

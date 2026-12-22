@@ -67,8 +67,21 @@ end)
 test("S04 chance rises from wave 1 and caps at wave 100", function()
 	local keep = Quests.Rng
 	local roll = 0
-	Quests.Rng = { NextNumber = function() return roll / 100 end }
-	for _, case in { { 1, 0.009, true }, { 1, 0.011, false }, { 50, 0.499, true }, { 50, 0.501, false }, { 100, 0.999, true }, { 150, 1.001, false } } do
+	Quests.Rng = {
+		NextNumber = function()
+			return roll / 100
+		end,
+	}
+	for _, case in
+		{
+			{ 1, 0.009, true },
+			{ 1, 0.011, false },
+			{ 50, 0.499, true },
+			{ 50, 0.501, false },
+			{ 100, 0.999, true },
+			{ 150, 1.001, false },
+		}
+	do
 		roll = case[2]
 		expectEq(Quests.BossDieDrop(case[1], "CourtJester") ~= nil, case[3], "wave " .. case[1])
 	end

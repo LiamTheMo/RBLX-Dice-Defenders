@@ -101,7 +101,8 @@ function StarterOffer.new(parent, deps)
 		for i, chip in chips do
 			RewardCell.Build(cells, chip, x0 + (i - 1) * (SIDE + GAP), 48, SIDE, 23, i, true)
 		end
-		Bag.setButton(buy, { Label = `BUY  R$ {ShopLogic.priceText(offer.Price)}` })
+		local blocked = ShopLogic.status(offer, d) == "Region" -- greyed, the press still toasts why
+		Bag.setButton(buy, { Label = if blocked then "NOT IN YOUR REGION" else `BUY  R$ {ShopLogic.priceText(offer.Price)}`, Enabled = not blocked })
 		return true
 	end
 
@@ -115,8 +116,8 @@ function StarterOffer.new(parent, deps)
 				toast(tostring(arg))
 				return
 			end
-			if (offer :: any).RandomDie and not (NetClient.LastMeta and NetClient.LastMeta.RollAllowed == true) then
-				toast("Not available in your region")
+			if (offer :: any).PaidRandom and not (NetClient.LastMeta and NetClient.LastMeta.GemBuyAllowed == true) then
+				toast("Gem purchases aren't available in your region")
 				return
 			end
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt

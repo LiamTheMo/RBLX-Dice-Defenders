@@ -1,17 +1,16 @@
 # Map layouts (reference images for the owner's hand modelling)
 
-Reference images only, generated with ChatGPT image generation (style reference: a Rift Scarab enemy render plus, for worlds 2-4, the Rift Dungeon co-op top-down for map language). Folders: `Assets/Models/Worlds/_v2/<World>/`. Every world has Solo, Co-op (2 boards) and Duel (1v1) layouts. Board = 5 columns x 3 rows of tiles. Path lengths are relative: L = whole solo lane.
+Reference images, generated with ChatGPT image generation (style reference: a Rift Scarab enemy render plus, for worlds 2-4, the Rift Dungeon co-op top-down for map language). Folders: `Assets/Models/Worlds/_v2/<World>/`. Every world has Solo, Co-op (2 boards) and Duel (1v1) layouts. Board = 5 columns x 3 rows of tiles. Path lengths are relative: L = whole solo lane.
 
 Shared rules: Co-op lanes are mirrored and equal (A each) and merge at a landmark junction, then one shared stretch B to a single exit. Duel lanes are mirrored and equal (L each) and never merge, with a central divider.
 
 Sketch legend: `G` spawn gate, `J` junction landmark, `X` exit, `[B]` board, `~` lane.
 
-## World 1 - Rift Dungeon (status: DONE, all 8 images + props)
+## World 1 - Rift Dungeon (status: BUILT, Solo / Co-op / Duel)
 
-- Description: ancient dungeon hall, stone floor with glowing cyan cracks, a swirling cyan dimensional gate spawns enemies, stairs mark the exit.
-- Palette: purple and black stone, cyan glow (#27d6ff-ish crack and crystal light), soft lilac highlights.
-- Landmarks: portal gate arch; Co-op junction = large glowing cyan crystal obelisk on a round plaza; Duel = glowing cracked centre divider spire wall.
-- Props: portal gate arch, broken pillar with cyan crack, crystal cluster, brazier with cyan flame, boulder, exit stairway, ruined arch wall, cracked floor tile (see Solo_props.png).
+- Built from the images in `Assets/Models/Worlds/_v2/RiftDungeon`; the maps are `ReplicatedStorage.Maps.<Mode>` in the place.
+- Look: an indoor throne hall, dark stone, gold edges, warm fire and candle light, violet portal swirl.
+- Path: Solo goes round the board; the Co-op lanes meet above the boards and share one middle stretch; a Duel seat is a Solo lane.
 
 ```
 SOLO  (L)             CO-OP  (A + A mirrored, then B)      DUEL  (L each)
@@ -20,26 +19,21 @@ G~~~~~~~~~~~~~~~~~~+    G~~~~+      +~~~~G                G~~~+   |   +~~~G
  | [B B B B B]   | |      [B]  |   [B]                    [B]  |   |  [B]
  +~~~~~~~~~~~~~~~~+X     +~~~~~~X~~~~~+  (B = J to X)       ~~X |   | X~~
 ```
-- Relative lengths: Solo L = 1.0; Co-op A = 0.65 each, B = 0.35 (A + B ~ L); Duel L = 1.0 each.
-- Status: Solo (overview, beauty, topdown, props), Co-op (overview, beauty, topdown) and Duel (overview, topdown) all done. Co-op and Duel are near perfectly mirrored. Solo topdown has a small hidden path gap under the board edge (cosmetic).
+- Boards sit side by side (`Layout.BOARDS`), the same in Worlds 1-3.
 
-## World 2 - Infinite Rooms (status: DONE, all 9 images)
+## World 2 - Infinite Rooms (status: BUILT, Solo / Co-op / Duel)
 
-- Description: bamboo forest and mountain shrine path at night under a huge pale moon, red torii gate spawns enemies, shrine staircase is the exit, stone lanterns line the board, small waterfall and maple trees.
-- Palette: deep indigo and blue, crimson (torii, banners, maple), pale moon white, warm lantern orange accents.
-- Landmarks: crimson torii spawn gate with crescent emblem; Co-op junction = giant torii over a stone lantern shrine on a round plaza; shrine hall with stairs as exit.
-- Props: torii gate, stone lantern, bamboo cluster, maple tree, shrine hall with stairs, crescent banner, waterfall rock, stepping stone path tile.
-- Path sketches and relative lengths: same shapes and numbers as World 1 (Solo L = 1.0; Co-op A = 0.65 + B = 0.35; Duel L = 1.0 each).
-- Status: all 8 layout images plus Solo_props done. Co-op and Duel are near perfectly mirrored. Solo/Co-op topdown are close to the overview angle (the model kept it near orthographic). Coop_beauty shows the junction but not the exit stairs.
+- Built from the images in `Assets/Models/Worlds/_v2/InfiniteRooms`; the maps are `ReplicatedStorage.Maps.World2.<Mode>` in the place.
+- Look: a wooden deck hanging in an endless castle of lit paper rooms, lanterns, red maples, amber haze over the drop.
+- Path: World 1's shapes on straight planks with cut corners.
 
-## World 3 - Spiral Town (status: MOSTLY DONE, props missing)
+## World 3 - Spiral Town (status: BUILT, Solo / Co-op / Duel)
 
-- Description: modern Japanese town street at dusk/night, road tunnel, small shrine, power lines, UFO beam and spiral energy motifs; enemies drop in at a UFO beam spot and leave through a tunnel mouth.
-- Palette: teal, magenta, orange (vending machine and street lamp glow), dark asphalt grey.
-- Landmarks: UFO beam spawn plaza; Co-op junction = spiral-painted crossroads with a giant spiral antenna/shrine tower; tunnel exit.
-- Props: utility pole with wires, vending machine, street lamp, torii shrine mini, road barrier, spiral sign, tunnel mouth, small UFO.
-- Path: street grid with S-bends around the board, same relative lengths as World 1.
-- Status: all 8 layout images done (Solo, Co-op, Duel). MISSING Solo_props.png: ChatGPT image quota ran out (resets 9:23 PM local on 2026-12-15); Gemini edu was also at its image limit. Prop list above is the prompt to use. Solo/Co-op/Duel topdown are close to the overview angle.
+- Built from the images in `Assets/Models/Worlds/_v2/SpiralTown`; the maps are `ReplicatedStorage.Maps.World3.<Mode>` in the place.
+- Look: night town street, teal entrances, magenta exits, warm windows and lamps, spiral rings and a moon in the sky.
+- Path: Solo and Co-op have the World 1 shape; a Duel board has an upside-down U (in at the bottom left, out at the bottom right).
+- Rebuild (all three worlds): the shared tools are in `Assets/Models/Worlds/_v2/tools`; `world.sh` bakes the kit and floors, `pack.py` makes the FBX files, `sync.py <world folder>` hands the data to Studio through Rojo (`sync.py clean` afterwards). Asset ids are in each world's `map/studio.py` (Spiral Town: `build/sync.py`).
+- Still behind the World 3 feature lock (admins only), so it is not in the public Duel pool.
 
 ## World 4 - Cursed City (status: NOT GENERATED)
 

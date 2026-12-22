@@ -11,8 +11,17 @@ local function strike(id: string, size: number, n: number)
 	return M.pop(id, "StarBurst", STEEL, size, "ThinStreak", THREAD, n)
 end
 
+local function hammer()
+	local beat = M.pop("hammer", "M03_Hammer2", STEEL, 3.2, "ThinStreak", THREAD, 4)
+	table.insert(beat.layers, em("hammer_floor", "RING", "Crack", "low", 60, 290, 3.5, { HOT, MID, COOL }, "outCubic", "linearOut", {
+		count = 1, lifetime = 0.29, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
+		anchor = "ground", neon = true,
+	}))
+	return beat
+end
+
 local function curse(id: string, size: number)
-	return {
+	local beat = {
 		name = id,
 		dur_ms = 950,
 		layers = {
@@ -20,17 +29,27 @@ local function curse(id: string, size: number)
 				count = 1,
 				lifetime = 0.95,
 				size_start = size * 0.65,
-				anchor = "ground", orient = "VelocityPerpendicular", emit_dir = "Top",
+				anchor = "ground", speed = 0.01, orient = "VelocityPerpendicular", emit_dir = "Top",
 				neon = true,
 				alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 1 } },
 			}),
-			em(id .. "_thread", "CORE", "Spiral", "full", 100, 750, size, THREAD, "easeIn", "linearOut", {
+			em(id .. "_thread", "CORE", if id == "spread" then "Spiral" else "CounterX", "low", 100, 750, size, THREAD, "easeIn", "linearOut", {
 				count = 1,
-				lifetime = 0.75,
+				lifetime = 0.75, size_start = size * 1.4,
+				rot_speed = if id == "spread" then { 230, 230 } else nil,
 				neon = true,
 			}),
 		},
 	}
+	if id == "rain_target" then
+		table.insert(beat.layers, em("rain_nail", "TRAIL", "R03_Lance", "low", 0, 240, 2.6, STEEL, "snap", "linearOut", {
+			count = 1, lifetime = 0.24, att_offset = { 0, 4, 0 }, speed = 18, emit_dir = "Bottom",
+			orient = "VelocityParallel", squash = -0.4, neon = true,
+			alpha_keys = { { 0, 0.1 }, { 0.8, 0 }, { 1, 1 } },
+		}))
+		beat.layers[2].start_ms, beat.layers[2].tier = 200, "full"
+	end
+	return beat
 end
 
 return {
@@ -46,12 +65,12 @@ return {
 		hit = { normal = strike("normal", 1.5, 2), heavy = strike("heavy", 2, 3), boss = strike("boss", 2.6, 4) },
 		ability = {
 			curse("curse", 2.1),
-			M.pop("hammer", "M03_Hammer2", STEEL, 3.2, "ThinStreak", THREAD, 4),
+			hammer(),
 			curse("spread", 2.4),
 			M.signal("rain_cast", "GlyphRing", THREAD, 4, "R03_Lance", STEEL, 5),
 			curse("rain_target", 2.7),
 		},
-		merge = B.merge("c20", THREAD, HOT, "ThinStreak"),
-		summon = B.summon("c20", STEEL, "Spiral"),
+		merge = B.merge("c20", THREAD, HOT, "ThinStreak", "GlyphRing"),
+		summon = B.summon("c20", STEEL, "Spiral", "CounterX"),
 	},
 }

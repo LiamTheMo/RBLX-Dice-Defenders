@@ -534,6 +534,18 @@ local function routeShot(
 		return false
 	end
 	local size = DiceVisuals.Size(attack.Type)
+	if attack.ImpactOnly then
+		local point = enemy.part.Position
+		return DiceWiring.Shot(attack, {
+			enemy = enemy,
+			parent = parent,
+			reduced = reducedMotion,
+			dieSize = size,
+			impactCf = CFrame.new(point),
+			groundCf = CFrame.new(point.X, GROUND_Y, point.Z),
+			onImpact = onImpact,
+		})
+	end
 	local camera = workspace.CurrentCamera
 	local up = if camera then camera.CFrame.UpVector else Vector3.yAxis
 	local offset = up * ((attack.Lane or lane) * LANE_OFFSET)
@@ -544,7 +556,7 @@ local function routeShot(
 	local flight = attack.Flight or (center - from).Magnitude / 150
 	if enemy.hp > 0 then -- aim ahead of a living enemy by the flight time
 		center = Layout.PositionAt(
-			enemy.speed * (MatchClock.Now() + flight - enemy.spawnAt),
+			enemy.speed * (MatchClock.Now() + flight * MatchClock.Mult() - enemy.spawnAt),
 			enemy.seat,
 			enemy.playerCount
 		) + Vector3.yAxis * enemy.lift
@@ -618,6 +630,9 @@ function Projectiles.Fire(
 	local lane = if attack.Type == "R04" then volleyLane(attack) else 0
 	if routeShot(parent, enemy, attack, reducedMotion, onImpact, enemies, lane) then
 		return true, true
+	end
+	if attack.ImpactOnly then
+		return true, false
 	end
 	local common = ProjectileStyles[attack.Type]
 	if common then

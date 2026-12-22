@@ -1,10 +1,9 @@
 -- Client-only enemy parts. Position is a pure function of the server's SpawnAt and
 -- Speed; HP, hits and deaths come from the Enemies batches. Presentation only.
 
-local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
+local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 
 local Display = require(ReplicatedStorage.Shared.Display)
 local MatchClock = require(script.Parent.MatchClock)
@@ -39,15 +38,6 @@ local TRACER_MAX = 40
 local TRACER_SECONDS = 0.12
 local GROUND_Y = Layout.Y - 0.8 + 0.05 -- flat dice-effect layers sit just over the route cap (Projectiles GROUND_Y)
 
-local HIT_SOUND_IDS = {
-	137084730581181,
-	79178142430899,
-	123542209920769,
-	114424909471898,
-}
-local HIT_VOICES_PER_CLIP = 4
-local hitSounds: { { Sound } } = {}
-
 local enemies = {} -- id -> { part, fill, spawnAt, speed, maxHp, lift }
 local folder: Folder
 local tracers = {} -- pool of { part, until }
@@ -58,6 +48,7 @@ local chronoSeat, chronoPlayerCount
 -- Spawn pop-in: the same ease-out expand the board dice use (BoardView MIN_DIE_SCALE / EXPAND_TIME).
 local MIN_SCALE = 0.001
 local EXPAND_TIME = 0.25
+local MIN_HIT_VISIBLE = 0.14
 
 local function setScale(e, s: number)
 	if e.rig then
@@ -68,7 +59,7 @@ local function setScale(e, s: number)
 	e.scale = s
 end
 
-local waiting: { [number]: boolean } = {} -- boss records whose own model is still loading (spawn below)
+local waiting = {} -- each pending spawn record is its own token, even if the next run reuses its id
 
 local function remove(id: number)
 	waiting[id] = nil
@@ -87,33 +78,48 @@ local function remove(id: number)
 end
 
 local function clear()
+	table.clear(waiting)
 	for id in table.clone(enemies) do
 		remove(id)
 	end
 end
 
--- Shots land on the server's flight clock: until then their damage is "in the air" and the bar still counts it.
+-- Shots use the server's flight duration on the projectile render clock.
 -- Lands the shots whose time has come (damage number, bar drop); a killed enemy leaves when the landed damage has
 -- used up its hit points, which also drops every shot still flying at it (a closer die landed the lethal hit first).
-local function settle(id: number, e, now: number)
+local function settle(id: number, e, now: number, afterProjectiles: boolean?)
 	local flying = e.flying
+	local landed = false
 	for i = #flying, 1, -1 do
 		local shot = flying[i]
-		if shot.at <= now then
+		local clock = if shot.legacy then now else DiceWiring.FlightClock()
+		if afterProjectiles and shot.at <= clock then
 			table.remove(flying, i)
+			landed = true
 			DamageText.Add(id, e.part.Position, shot.amount, shot.critical)
 			EnemyFx.Hit(e, os.clock())
 		end
 	end
 	local airborne = 0
 	for _, shot in flying do
-		airborne += shot.amount
+		airborne += shot.hpDamage
 	end
 	local hp = math.max(0, e.hp - e.over + airborne)
 	e.fill.Size = UDim2.new(math.clamp(hp / e.maxHp, 0, 1), 0, 1, 2)
 	e.hpText.Text = DamageText.Format(math.ceil(hp)) .. "/" .. DamageText.Format(math.ceil(e.maxHp))
-	if e.dead and not e.deathUntil and (hp <= 0 or #flying == 0) then
-		remove(id)
+	-- Over can include ability damage that isn't part of a flying shot.
+	-- Even when HP already reads zero, let the first hit land.
+	if e.dead and not e.deathUntil and (#flying == 0 or (landed and hp <= 0)) then
+		if e.kind ~= "Boss" and os.clock() - e.createdAt < EXPAND_TIME then
+			-- A spawn and kill can share one packet. Retain only the visible rig,
+			-- with no health bar, statuses or further shots aimed at it.
+			Projectiles.CancelTarget(e.part)
+			table.clear(flying)
+			e.gui.Enabled = false
+			e.deathUntil, e.diedAt = os.clock() + MIN_HIT_VISIBLE, now
+		else
+			remove(id)
+		end
 	end
 end
 
@@ -121,29 +127,28 @@ local spawn
 
 -- A boss whose own model has not replicated/loaded yet is held back (max 30 s, then the old fallback model) so it never shows the legacy one.
 local function holdForModel(record): boolean
-	if waiting[record.Id] ~= nil then
-		return waiting[record.Id] -- true: still holding; false: the wait is over, spawn now
+	if waiting[record.Id] then
+		return true
 	end
 	if not EnemyRig.Pending(record.Kind, record.Look) then
 		return false
 	end
-	waiting[record.Id] = true
+	waiting[record.Id] = record
 	task.spawn(function()
 		local t0 = os.clock()
-		while waiting[record.Id] == true and EnemyRig.Pending(record.Kind, record.Look) and os.clock() - t0 < 30 do
+		while waiting[record.Id] == record and EnemyRig.Pending(record.Kind, record.Look) and os.clock() - t0 < 30 do
 			task.wait(0.25)
 		end
-		if waiting[record.Id] then -- nil: the boss was removed meanwhile
-			waiting[record.Id] = false
-			spawn(record)
+		if waiting[record.Id] == record then
 			waiting[record.Id] = nil
+			spawn(record, true)
 		end
 	end)
 	return true
 end
 
-function spawn(record)
-	if enemies[record.Id] or holdForModel(record) then
+function spawn(record, finishedWaiting: boolean?)
+	if enemies[record.Id] or (not finishedWaiting and holdForModel(record)) then
 		return
 	end
 	local size = SIZES[record.Kind] or 2.4
@@ -170,11 +175,9 @@ function spawn(record)
 	p.Size = Vector3.new(size, size, size)
 	p.Color = if style then style.Color else Color3.new(1, 0, 1)
 	p.Material = Enum.Material.SmoothPlastic
-	p.Position = Layout.PositionAt(
-		record.Speed * (MatchClock.Now() - record.SpawnAt),
-		record.Seat,
-		record.Arena or record.PlayerCount
-	) + Vector3.yAxis * (size / 2)
+	local spawnDistance = record.Speed * (MatchClock.Now() - record.SpawnAt)
+	local spawnGround = Layout.PositionAt(spawnDistance, record.Seat, record.Arena or record.PlayerCount)
+	p.Position = spawnGround + Vector3.yAxis * (size / 2)
 	local rig = if height
 		then EnemyRig.New(record.Kind, p, record.Variant, record.Arena or record.PlayerCount, record.Look)
 		else nil
@@ -273,7 +276,8 @@ function spawn(record)
 		maxHp = record.MaxHp,
 		hp = record.Hp,
 		over = 0, -- hp the counted shots overshoot 0 by (the server clamps Hp at 0)
-		flying = {}, -- { at = server time of landing, amount, critical } per shot still in the air
+		flying = {}, -- { at = render time of landing, amount, critical } per shot still in the air
+		createdAt = os.clock(),
 		dead = false, -- the server removed it; it leaves once the shots that kill it have landed
 		lift = size / 2,
 		rig = rig,
@@ -296,6 +300,18 @@ function spawn(record)
 		EnemyFx.Attach(e, record.Look, SettingsLogic.get("reducedMotion"))
 	end
 	if record.Kind == "Boss" then
+		-- The first entrance effect can resolve an animated joint immediately.
+		-- Place the new rig on the lane before any lifecycle hook samples it.
+		if rig then
+			EnemyRig.Step(
+				rig,
+				spawnDistance,
+				spawnGround,
+				Layout.PositionAt(spawnDistance + 1, e.seat, e.playerCount),
+				SettingsLogic.get("reducedMotion") == true,
+				nil
+			)
+		end
 		BossFxRegistry.Spawned(e, enemies) -- entrance / idle ring of the boss kit module
 		BossClipDirector.Spawned(e) -- Entrance clip
 	end
@@ -323,38 +339,17 @@ local function tracer()
 	return t
 end
 
-local HIT_SOUND_GAP_MIN, HIT_SOUND_GAP_MAX = 0.025, 0.05 -- random space between hit sounds
+local HIT_SOUND_GAP_MIN, HIT_SOUND_GAP_MAX = 0.10, 0.15 -- random space between hit sounds
 local hitSoundGap = HIT_SOUND_GAP_MAX
 local lastHitSoundAt = 0
 
 local function playHitSoundNow()
 	lastHitSoundAt = os.clock()
 	hitSoundGap = HIT_SOUND_GAP_MIN + math.random() * (HIT_SOUND_GAP_MAX - HIT_SOUND_GAP_MIN)
-	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("sfxVolume") / 10000
-	if volume == 0 then
-		return
-	end
-	local sounds = hitSounds[math.random(#hitSounds)]
-	local voice
-	for _, sound in sounds do
-		if sound.IsLoaded then
-			if not sound.IsPlaying then
-				voice = sound
-				break
-			end
-			if not voice or sound.TimePosition > voice.TimePosition then
-				voice = sound
-			end
-		end
-	end
-	-- shortcut: restart the oldest voice if all four overlap, increase the count if bursts cut off clips.
-	if voice then
-		voice.Volume = volume
-		voice:Play()
-	end
+	Feedback.Play("DiceHit" .. math.random(4), "sfxVolume")
 end
 
--- Debounce: a hit sound plays only if a random 0.025-0.05s has passed since the last one.
+-- Debounce: a hit sound plays only if a random 0.10-0.15s has passed since the last one.
 -- Hits inside the gap are skipped, never delayed, so every sound lines up with its impact.
 local function playHitSound()
 	if os.clock() - lastHitSoundAt >= hitSoundGap then
@@ -379,9 +374,15 @@ local function fire(record)
 	local effectsEnabled = SettingsLogic.get("projectileEffects")
 	if record.Damage then
 		if effectsEnabled and record.Flight then
+			-- The old mesh player advances in simulation seconds. Profile
+			-- projectiles and their pending callbacks advance in render seconds.
+			local legacy = not DiceWiring.Has(record.Type)
+			local clock = if legacy then MatchClock.Now() else DiceWiring.FlightClock()
 			table.insert(e.flying, {
-				at = MatchClock.Now() + record.Flight,
+				at = clock + record.Flight,
+				legacy = legacy,
 				amount = record.Damage,
+				hpDamage = record.HpDamage or record.Damage,
 				critical = record.Critical,
 			})
 		else
@@ -401,6 +402,10 @@ local function fire(record)
 	end
 	if not hasImpact then
 		playHitSound()
+	end
+	if record.ImpactOnly then
+		EnemyFx.Hit(e, os.clock())
+		return
 	end
 	if effectsEnabled then
 		DiceWiring.Record(record) -- per-die cue fields of the new profiles (Reap, Sk, Gw, Tt, Nx, Sh ...)
@@ -507,6 +512,10 @@ local function onBatch(batch)
 				end
 			end
 			e.dead = true
+			if e.born then
+				e.born = nil
+				setScale(e, 1)
+			end
 			settle(record.Id, e, now)
 		else
 			remove(record.Id)
@@ -522,6 +531,9 @@ local function onFrame(dt: number)
 	local seen = 0
 	local now = MatchClock.Now()
 	local still = SettingsLogic.get("reducedMotion")
+	-- Run due impact callbacks before the same frame's lethal bar update
+	-- removes the enemy and cancels only the remaining, later shots.
+	Projectiles.Step(dt, still)
 	for id, e in enemies do
 		seen += 1
 		if e.deathUntil and os.clock() >= e.deathUntil then
@@ -529,7 +541,7 @@ local function onFrame(dt: number)
 			continue
 		end
 		if #e.flying > 0 then
-			settle(id, e, now)
+			settle(id, e, now, true)
 			if not enemies[id] then
 				continue
 			end
@@ -558,10 +570,14 @@ local function onFrame(dt: number)
 			e.part.Position = target
 		end
 		if e.rig then
-			local visualDist, height = BossAbilityPlayer.Root(e,now,dist)
-			local ground = if visualDist == dist then p else Layout.PositionAt(visualDist,e.seat,e.playerCount)
-			if height ~= 0 then ground += Vector3.yAxis * (if still then height * 0.35 else height) end
-			if e.hover then ground += Vector3.yAxis * e.hover end
+			local visualDist, height = BossAbilityPlayer.Root(e, now, dist)
+			local ground = if visualDist == dist then p else Layout.PositionAt(visualDist, e.seat, e.playerCount)
+			if height ~= 0 then
+				ground += Vector3.yAxis * (if still then height * 0.35 else height)
+			end
+			if e.hover then
+				ground += Vector3.yAxis * e.hover
+			end
 			local ahead = Layout.PositionAt(visualDist + 1, e.seat, e.playerCount)
 			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
 			if e.kind == "Boss" then
@@ -569,7 +585,11 @@ local function onFrame(dt: number)
 			end
 			local override = BossClips.Pose(e.rig.model) or (if e.ability then BossAbilityPlayer.Pose(e, now) else nil) -- a BossClips clip (Blender cast animation) wins
 			if still and override then
-				if e.bossId then override.weight *= 0.55 else override = nil end
+				if e.bossId then
+					override.weight *= 0.55
+				else
+					override = nil
+				end
 			end
 			if crowd <= CROWD or e.kind == "Boss" or (frameNo + id) % 2 == 0 then -- the motor writes are the cost of a crowd
 				EnemyRig.Step(e.rig, dist, ground, ahead, still or BossClips.Holding(e.rig.model), override, BossAbilityPlayer.Pitch(e, now))
@@ -583,7 +603,6 @@ local function onFrame(dt: number)
 			t.part.Parent = nil
 		end
 	end
-	Projectiles.Step(dt, still)
 	LegendaryFx.Step(dt, still)
 	RarityEffects.StepStatus(now, still)
 	DamageText.Step(dt, still)
@@ -594,6 +613,9 @@ end
 
 local function clearEffects()
 	Projectiles.Clear()
+	pcall(function()
+		require(script.Parent.Effects.CombatAudio).Clear()
+	end)
 	LegendaryFx.Clear()
 	MythicSecretFx.Clear()
 	RarityEffects.ClearStatus()
@@ -605,23 +627,6 @@ local function clearEffects()
 end
 
 function EnemyView.Start()
-	local soundsToPreload = {}
-	for index, id in HIT_SOUND_IDS do
-		local voices = {}
-		hitSounds[index] = voices
-		for _ = 1, HIT_VOICES_PER_CLIP do
-			local sound = Instance.new("Sound")
-			sound.Name = "DiceHit"
-			sound.SoundId = "rbxassetid://" .. id
-			sound.Parent = SoundService
-			table.insert(voices, sound)
-			table.insert(soundsToPreload, sound)
-		end
-	end
-	task.spawn(function()
-		ContentProvider:PreloadAsync(soundsToPreload)
-	end)
-
 	local root = workspace:FindFirstChild("ClientWorld")
 	if root == nil then
 		root = Instance.new("Folder")
@@ -644,7 +649,8 @@ function EnemyView.Start()
 		size = DiceVisuals.Size,
 		cols = Layout.COLS,
 		enemy = function(id: number)
-			return enemies[id]
+			local e = enemies[id]
+			return if e and e.dead and e.deathUntil and e.kind ~= "Boss" then nil else e
 		end,
 		cellCf = function(side: number, cell: number, arenaKey, up: number)
 			local c = Layout.CellPosition(cell, side, arenaKey)

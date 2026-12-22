@@ -23,7 +23,7 @@ local DIM = Color3.fromRGB(190, 190, 205)
 local COL_W, COL2_X = 330, 346
 local STATS = { "Runs Played", "Best Wave", "1v1 Wins", "1v1 Losses", "Win Rate", "Best Win Streak", "Play Time" }
 
-local function build(root, Z)
+local function build(root, Z, shell)
 	local player = Players.LocalPlayer
 	local function text(props, stroke)
 		props.ZIndex = props.ZIndex or Z + 4
@@ -113,22 +113,13 @@ local function build(root, Z)
 	local equippedTitleProps = rect(W - 380, 62, 380, 32)
 	equippedTitleProps.TextSize, equippedTitleProps.TextXAlignment = 24, Enum.TextXAlignment.Right
 	local equippedTitle = text(equippedTitleProps, 2)
-	local popup = TitlesPopup.new(root, Z + 10)
+	local popup = TitlesPopup.new(shell)
 	titlesBtn.Activated:Connect(function()
 		popup:Show()
 	end)
 	popup:OnEquip(function(id)
 		task.spawn(NetClient.Request, "EquipTitle", id) -- the next Meta redraws the rows and the header
 	end)
-	local bag = root:FindFirstAncestor("Profile")
-	if bag then
-		bag:GetPropertyChangedSignal("Visible"):Connect(function()
-			if not bag.Visible then
-				popup:Hide()
-			end
-		end)
-	end
-
 	-- Top Used Dice (left column, top): the equipped dice.
 	local TOP, DICE_H, RANK_Y = 170, 190, 372
 	box(0, TOP, COL_W, DICE_H)

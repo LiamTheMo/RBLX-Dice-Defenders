@@ -8,7 +8,7 @@ Dice Kingdom and Frost Peaks are replaced by four anime-homage worlds. Names are
 |---|---|---|---|---|---|
 | 1 | RiftDungeon | Rift Dungeon | Dice Kingdom | own | always open |
 | 2 | MoonlitMountain | Infinite Rooms | Frost Peaks | own | all 6 stages of world 1 + `FeatureLocks.World2` |
-| 3 | SpiralTown | Spiral Town | new | borrows world 1 | all 6 stages of world 2 + `FeatureLocks.World3` |
+| 3 | SpiralTown | Spiral Town | new | own map (`Maps.World3`) | all 6 stages of world 2 + `FeatureLocks.World3` |
 | 4 | CursedCity | Cursed City (EVENT) | new | borrows world 2 | only `FeatureLocks.World4` (`Locked = true` by default = admins only; set `false` to open the event) |
 
 Each world has a display name, short intro line, palette (primary, secondary, accent), icon key, 6 stages (unchanged: `Config/Stages`, clear waves 10/15/20/25/25/25, each stage opens after the previous) and 5 materials. Worlds 2-4 use the old World 2 rules (`Balance.World2`: x10 HP, x2 rewards, Trait Crystals, no boss dice) via `Worlds.Hard`; worlds 3-4 numbers are placeholders, nothing was tuned. The Icicle weapon drop and the Frost boss FX still belong to the hard worlds / layout world 2 (Frost-named internals were left alone).
@@ -37,7 +37,7 @@ Compensation story: `Balance.RevampRefund` (`docs/REVAMP_REFUND.md`) is untouche
 
 - EnemyModels templates for all 40 variants (`Worlds.Info[w].Variants[*].Model`, e.g. `RiftScarab`, `GateWraith`, ... `HollowCocoonColossus`), with a `Height` attribute each. Boss portrait sprites and boss HUD names are still the old boss variants' (Goblin King etc.): `Hud` reads `Bosses.Info[variant]`, not the look.
 - World icons / Play banners: `Worlds.Info[w].Icon` and `View.BANNER` reuse `BannerDice`, `BannerFrost`, `BannerMagma`, `BannerShadow` (and the `World*` card sprites in `PlayLogic`) as placeholders.
-- Maps: Spiral Town and Cursed City have no map (`Worlds.Info[w].Map` borrows world 1 and 2). New maps need `Maps.World3`/`World4` plus `Layout.MapPath/MapShift/worlds` entries; until then `Layout.World()` is always 1 or 2.
+- Maps: Spiral Town has its own map (`Maps.World3`, built by `Assets/Models/Worlds/_v2/SpiralTown/build`). Cursed City has none (`Worlds.Info[4].Map` borrows world 2): it needs `Maps.World4` plus `Layout.MapPath/MapShift/worlds` entries; until then `Layout.World()` is 1, 2 or 3.
 - Per-world palette is data only (no lighting or UI use yet).
 - Display names `Snow Slime`, `Frost Bandit`, `Glacier Guard` (`Display.Enemies`) remain only as the fallback look.
 

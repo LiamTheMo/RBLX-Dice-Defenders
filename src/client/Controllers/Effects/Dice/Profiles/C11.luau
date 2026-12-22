@@ -7,7 +7,27 @@ local GOLD = { "#FFF2AB", HOT, "#E59A26" }
 local PINK = { "#FFB6D9", MID, COOL }
 
 local function speed(id: string, size: number, n: number)
-	return M.pop(id, "StarBurst", GOLD, size, "ThinStreak", PINK, n)
+	local beat = M.pop(id, "StarBurst", GOLD, size, "ThinStreak", PINK, n)
+	if id == "dash" then
+		local wake = beat.layers[2]
+		wake.texture = "FxTex_SpeedChevron"
+		wake.tier = "low"
+		wake.size_studs = { 1.25, 1.25, 1.25 }
+		wake.speed_range = { 6, 13 }
+		wake.spread = 6
+		wake.rot, wake.rot_speed = { 0, 0 }, { 0, 0 }
+		wake.emit_dir, wake.aim = "Back", true
+		wake.orient = "VelocityParallel"
+		wake.neon = true
+	end
+	return beat
+end
+
+local function lap()
+	local beat = M.signal("lap_cast", "C11_DashRing", GOLD, 5, "SpeedChevron", PINK, 4)
+	beat.layers[1].rot_speed = { 420, 420 }
+	beat.layers[1].att_offset = { 0, -1.8, 0 }
+	return beat
 end
 
 return {
@@ -24,12 +44,12 @@ return {
 		ability = {
 			M.pop("surge", "Bolt", GOLD, 2.1, "ThinStreak", PINK, 1),
 			speed("dash", 2.3, 3),
-			M.signal("relay", "RingDash", GOLD, 3.2, "SpeedChevron", PINK, 3),
+			M.signal("relay", "RingDash", PINK, 3.2, "SpeedChevron", GOLD, 3),
 			M.signal("scramble", "C11_DashRing", PINK, 3.7, "SpeedChevron", GOLD, 4),
-			M.signal("lap_cast", "PipChevrons", GOLD, 4.1, "SpeedChevron", PINK, 4),
+			lap(),
 			speed("lap_hit", 2.8, 4),
 		},
-		merge = B.merge("c11", GOLD, HOT, "SpeedChevron"),
-		summon = B.summon("c11", PINK, "SpeedChevron"),
+		merge = B.merge("c11", GOLD, HOT, "SpeedChevron", "C11_DashRing"),
+		summon = B.summon("c11", PINK, "SpeedChevron", "Bolt"),
 	},
 }

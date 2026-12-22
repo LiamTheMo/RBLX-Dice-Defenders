@@ -41,12 +41,24 @@ local function shapePop(id: string, size: number, n: number)
 	return beat
 end
 
+local function merge()
+	local beat = B.merge("c15", TEAL, HOT, "E02_MirrorDiamond2", "Spiral")
+	local violet = table.clone(beat.layers[1])
+	violet.id, violet.colors, violet.tier = "c15_merge_violet", VIOLET, "full"
+	violet.start_ms, violet.rot_speed = 45, { -225, -225 }
+	violet.att_offset = { 0.65, -1.85, 0 }
+	beat.layers[1].att_offset = { -0.65, -1.85, 0 }
+	beat.layers[2].colors = VIOLET
+	table.insert(beat.layers, violet)
+	return beat
+end
+
 return {
 	schema = 2,
 	id = "C15",
 	name = "Shapeling",
 	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { reroll = { 1 }, hot = { 2 }, gift = { 3 }, sevens = { 4 } },
+	moveBeats = { reroll = { 1 }, hot = { 2 }, gift = { 3 }, sevens = { 4 }, imprint = { 5 } },
 	beats = {
 		idle = M.idle("E02_MirrorDiamond2", VIOLET, 1.0, { texture = "OrbitDiamonds", radius = 4.1, height = 1.0, spin = 35, colors = TEAL }, true),
 		fire = M.fire("KA_GooSplat", TEAL, 1.45),
@@ -119,8 +131,9 @@ return {
 					}),
 				},
 			},
+			M.signal("imprint", "OrbitDiamonds", VIOLET, 4.3, "Bubble", TEAL, 4),
 		},
-		merge = B.merge("c15", TEAL, HOT, "E02_MirrorDiamond2"),
-		summon = B.summon("c15", VIOLET, "Star4"),
+		merge = merge(),
+		summon = B.summon("c15", VIOLET, "Star4", "E02_MirrorDiamond2"),
 	},
 }

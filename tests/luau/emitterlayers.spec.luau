@@ -171,10 +171,17 @@ test("identical dice keep separate repeat timers and replacements start fresh", 
 			Dice.Play("E04", "launch", { cf = AT, seat = side, cell = cell, meshWaited = true, reducedMotion = false })
 		return cancel
 	end
+	local perLaunch = 0
+	for _, layerDef in Dice.Get("E04").beats.fire.layers do
+		if layerDef.kind == "emitter" then
+			perLaunch += 1
+		end
+	end
+	expect(perLaunch > 0, "Ardent launch has emitters")
 	for cell = 1, 15 do
 		expect(launch(1, cell) ~= nil, "same profile, unique cell")
 	end
-	expectEq(host.pool.live(), 75, "all 15 launches got five emitters")
+	expectEq(host.pool.live(), 15 * perLaunch, "each cell got a full set of launch emitters")
 	expect(launch(1, 15) == nil, "repeat on same die suppressed")
 	expect(launch(2, 15) ~= nil, "opposite seat independent")
 	Dice.Forget("1:15")
@@ -435,8 +442,14 @@ local Layers = require(Effects.Dice.Layers)
 test("steady layer: exactly one particle per period for 100 s, rotation phase kept, nothing left behind", function()
 	local host = fakeHost(24)
 	local ring = Layers.steadyOf({
-		kind = "emitter", texture = "sparkles", role = "RING", rate = 0.6, lifetime = 2, rotSpeed = { 20, 20 },
-		size = { { 0, 6 }, { 1, 6 } }, transparency = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } },
+		kind = "emitter",
+		texture = "sparkles",
+		role = "RING",
+		rate = 0.6,
+		lifetime = 2,
+		rotSpeed = { 20, 20 },
+		size = { { 0, 6 }, { 1, 6 } },
+		transparency = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } },
 	})
 	local handle = EmitterLayers.Play({ ring }, AT, false, 1, nil, "Ambient")
 	expect(handle ~= nil, "plays")
@@ -452,9 +465,26 @@ test("steady layer: exactly one particle per period for 100 s, rotation phase ke
 end)
 
 test("Layers.expand: persist makes decals steady and streams endless; without persist nothing changes", function()
-	local ring = { kind = "emitter", texture = "sparkles", role = "RING", rate = 0.6, lifetime = 2, window = { 0, 2 }, hold = true,
-		transparency = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } } }
-	local mote = { kind = "emitter", texture = "sparkles", role = "SPARKS", rate = 2, lifetime = 1.5, window = { 0, 2 }, hold = true, speed = 1 }
+	local ring = {
+		kind = "emitter",
+		texture = "sparkles",
+		role = "RING",
+		rate = 0.6,
+		lifetime = 2,
+		window = { 0, 2 },
+		hold = true,
+		transparency = { { 0, 1 }, { 0.3, 0.12 }, { 0.7, 0.12 }, { 1, 1 } },
+	}
+	local mote = {
+		kind = "emitter",
+		texture = "sparkles",
+		role = "SPARKS",
+		rate = 2,
+		lifetime = 1.5,
+		window = { 0, 2 },
+		hold = true,
+		speed = 1,
+	}
 	local s = Layers.expand(ring, { persist = true })
 	expectEq(s.burst, 1, "one particle")
 	expectEq(s.rate, nil, "no rate")

@@ -17,6 +17,15 @@ test("not ended gives nil", function()
 	expectEq(ResultsLogic.view(nil), nil, "nil")
 end)
 
+test("result audio follows the outcome even when the card is a summary or draw", function()
+	for result, cue in { Cleared = "Victory", Lost = "Defeat", Aborted = "GameOver", Error = "GameOver" } do
+		expectEq(ResultsLogic.view({ Phase = "Ended", Result = result }).Stinger, cue, result)
+	end
+	for result, cue in { Win = "Victory", Loss = "Defeat", Draw = "GameOver" } do
+		expectEq(ResultsLogic.view({ Phase = "Ended", DuelResult = { Outcome = result } }).Stinger, cue, result)
+	end
+end)
+
 test("summary: solo full data", function()
 	local v = ResultsLogic.view({
 		Phase = "Ended",
@@ -265,7 +274,11 @@ test("double: Double Rewards button decision (Solo / Co-op only, needs Meta.Doub
 	local d = ResultsLogic.double(solo, { DoubleRun = true }, cat)
 	expect(d ~= nil and d.Text == "DOUBLE REWARDS" and d.Price == 49 and d.ProductId == 123, "solo")
 	expect(ResultsLogic.double({ Phase = "Ended", Mode = "Coop" }, { DoubleRun = true }, cat) ~= nil, "coop")
-	expectEq(ResultsLogic.view(solo, { DoubleRun = true }, nil, cat).Restore.Text, "DOUBLE REWARDS", "the view carries it")
+	expectEq(
+		ResultsLogic.view(solo, { DoubleRun = true }, nil, cat).Restore.Text,
+		"DOUBLE REWARDS",
+		"the view carries it"
+	)
 	expectEq(ResultsLogic.double(solo, { DoubleRun = false }, cat), nil, "nothing to double")
 	expectEq(ResultsLogic.double(solo, nil, cat), nil, "no meta")
 	expectEq(ResultsLogic.double(solo, { DoubleRun = true }, nil), nil, "no catalog")
@@ -275,7 +288,11 @@ test("double: Double Rewards button decision (Solo / Co-op only, needs Meta.Doub
 		"never in a 1v1"
 	)
 	expectEq(
-		ResultsLogic.double(solo, { DoubleRun = true }, { Shop = { Offers = { { Id = "DoubleRewards", Price = 49 } } } }),
+		ResultsLogic.double(
+			solo,
+			{ DoubleRun = true },
+			{ Shop = { Offers = { { Id = "DoubleRewards", Price = 49 } } } }
+		),
 		nil,
 		"no ProductId"
 	)

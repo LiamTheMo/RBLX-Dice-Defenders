@@ -76,6 +76,9 @@ function PipAbilities.rows(id: string)
 	for stage = 1, 2 do
 		local text = e["evo" .. stage]
 		if text then
+			if text ~= "" and e.Source["evo" .. stage] ~= "placeholder" then -- the placeholder text IS the stat row; own moves come on top of it
+				text = PipTiers.Text(PipTiers.Evo[stage]) .. " " .. text -- Rules/Moveset.Bonus applies the stat row to every evolved die
+			end
 			table.insert(rows, {
 				Key = "evo" .. stage,
 				Pips = 7,

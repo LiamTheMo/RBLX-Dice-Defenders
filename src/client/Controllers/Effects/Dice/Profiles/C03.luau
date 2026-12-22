@@ -327,8 +327,8 @@ C03.beats = {
 			},
 		},
 	},
-	merge = B.merge("c03", RAMP, GLINT, "Star4"),
-	summon = B.summon("c03", RAMP, "Star4"),
+	merge = B.merge("c03", RAMP, GLINT, "Star4", "W2FrostRing"),
+	summon = B.summon("c03", RAMP, "Star4", "C03_HammerHead2"),
 }
 
 return C03

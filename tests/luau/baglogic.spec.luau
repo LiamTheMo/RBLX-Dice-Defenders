@@ -359,7 +359,8 @@ test("items Weapons pill: lists only the owned Catalog weapons; EQUIP / UNEQUIP 
 	local rows = items.GetItems(nil, Catalog.Build(), nil, "Weapons")
 	expectEq(#rows, 1, "only the default bat is owned")
 	expectEq(rows[1].Id, "WoodenBat", "the default weapon")
-	local owned = items.GetItems({ WeaponsOwned = { Icicle = true }, Weapon = "Icicle" }, Catalog.Build(), nil, "Weapons")
+	local owned =
+		items.GetItems({ WeaponsOwned = { Icicle = true }, Weapon = "Icicle" }, Catalog.Build(), nil, "Weapons")
 	expectEq(#owned, 2, "bat and an owned icicle")
 	local byId = {}
 	for _, r in owned do

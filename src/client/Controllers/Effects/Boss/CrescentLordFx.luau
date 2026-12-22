@@ -1,8 +1,10 @@
 --!strict
 -- Each cast owns one tree of local-only parts. The server supplies all targets and object lifetimes.
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
+local HIT_HEIGHT = Layout.PadTop + 4.15 - Layout.Y -- CellPosition is on the route plane, not the top of a die
 local Effects = script.Parent.Parent
 local Clock = require(Effects.Parent.MatchClock)
+local RigJoint = require(Effects.Parent.RigJoint)
 local Settings = require(Effects.Parent.Settings.SettingsLogic)
 local Fx = require(Effects.FxLib)
 local Counter = require(Effects.HitCounter)
@@ -68,13 +70,13 @@ end
 local function pulse(pos: Vector3, color: Color3, diameter: number)
 	if full() then return end
 	local group = Instance.new("Folder")
-	local pad = disc(group, pos, color)
+	local pad = disc(group, pos + up * 0.18, color)
 	local still = Settings.get("reducedMotion") == true
 	animate(group, function(t)
 		local u = math.min(t / 0.42, 1)
 		local d = diameter * (if still then 1 else 0.15 + 0.85 * u)
 		pad.Size = Vector3.new(0.12, d, d)
-		pad.Transparency = 0.35 + 0.65 * u
+		pad.Transparency = 0.56 + 0.44 * u
 		return u < 1
 	end)
 end
@@ -102,7 +104,9 @@ local function sickle(group: Folder, length: number, low: boolean, trail: boolea
 			beam.LightEmission = if color == ink then 0 else 0.7
 			beam.Parent = root
 		end
-		if not low then arc(0.105, 0.085, ink) end
+		if not low then
+			arc(0.105, 0.085, ink)
+		end
 		arc(0, 0.14, red)
 		arc(-0.08, 0.046, white)
 	end
@@ -123,20 +127,25 @@ local function orbit(pos: Vector3, n: number, duration: number, color: Color3, b
 	local still = Settings.get("reducedMotion") == true
 	local low = Fx.Tier(still) == "Low"
 	local blades = {}
-	if low then n = math.min(n, 3) end
+	if low then
+		n = math.min(n, 3)
+	end
 	for i = 1, n do
 		blades[i] = sickle(group, if burst then 7 elseif obj then 3.6 else 4.2, low, not still)
 		blades[i].CFrame = CFrame.new(pos) * CFrame.Angles(0, tau * i / n, 0)
 			* CFrame.new(0, 1.5 + i % 2, if burst then -2 elseif obj then -3.2 else -5)
 	end
-	local pad = disc(group, pos, color)
+	local pad = disc(group, pos + up * 0.15, color)
 	animate(group, function(t)
 		local u = math.min(1, t / duration)
 		local r = if burst then 2 + 14 * u else 5 - 2 * u
-		if still then r = 4 end
-		if obj and not burst then r = 3.2 - 0.65 * u end
+		if still then
+			r = 4
+		elseif obj and not burst then
+			r = 3.2 - 0.65 * u
+		end
 		pad.Size = Vector3.new(0.1, r * 2, r * 2)
-		pad.Transparency = if burst then 0.8 + 0.2 * u else 0.85 - 0.32 * u
+		pad.Transparency = if burst then 0.86 + 0.14 * u else 0.91 - 0.16 * u
 		for i, blade in blades do
 			local angle = tau * i / n + (if still then 0 else t * (3 + 4 * u))
 			blade.CFrame = CFrame.new(pos) * CFrame.Angles(0, angle, 0)
@@ -161,7 +170,9 @@ local function launch(from: Vector3, to: Vector3, side: number)
 		local u = math.min(1, t / 0.34)
 		local p = from:Lerp(to, u) + bend * (4 * u * (1 - u))
 		blade.CFrame = CFrame.lookAt(p, p + delta + bend * (4 - 8 * u)) * CFrame.Angles(0, 0, side * 0.45)
-		if u >= 1 then pulse(to, red, 5) end
+		if u >= 1 then
+			pulse(to, red, 5)
+		end
 		return u < 1
 	end)
 end
@@ -169,10 +180,10 @@ end
 local function poison(pos: Vector3, duration: number, obj: any?)
 	if full() then return end
 	local group = Instance.new("Folder")
-	local pool = disc(group, pos, acid)
+	local pool = disc(group, pos + up * 0.15, acid)
 	pool.Size = Vector3.new(0.12, Layout.CELL_SIZE * 0.96, Layout.CELL_SIZE * 0.96)
 	pool.Material = Enum.Material.SmoothPlastic
-	pool.Transparency = 0.36
+	pool.Transparency = 0.48
 	local bubbles = {}
 	local still = Settings.get("reducedMotion") == true
 	if not still then
@@ -203,7 +214,7 @@ local function poison(pos: Vector3, duration: number, obj: any?)
 	end)
 end
 
-function Lord.Ability(id: string, hook: string, _model: Model, _rig: any, info: any)
+function Lord.Ability(id: string, hook: string, _model: Model, rig: any, info: any)
 	local data = info.Info or {}
 	local pos = Vector3.new(info.Position.X, Layout.Y, info.Position.Z)
 	local color = if id == "VenomBloom" then acid else red
@@ -229,7 +240,8 @@ function Lord.Ability(id: string, hook: string, _model: Model, _rig: any, info: 
 			for i, cell in data.Cells or {} do
 				local p = Layout.CellPosition(cell, info.Seat, info.Arena)
 				if id == "TwinReap" then
-					launch(pos + up * 4, p, if i == 1 then -1 else 1)
+					local hand = RigJoint.Position(rig, if i == 1 then "Hand_L" else "Hand_R")
+					launch(hand or pos + up * 4, p + up * HIT_HEIGHT, if i == 1 then -1 else 1)
 				else
 					poison(p, data.Seconds, objects[data.ObjectId])
 				end
@@ -301,8 +313,12 @@ function Lord.Object(record: any)
 end
 
 function Lord.Clear()
-	for id in objects do remove(id) end
-	for group in active do group:Destroy() end
+	for id in objects do
+		remove(id)
+	end
+	for group in active do
+		group:Destroy()
+	end
 	table.clear(active)
 	liveCount = 0
 	if connection then

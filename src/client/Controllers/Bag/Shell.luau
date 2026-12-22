@@ -6,6 +6,7 @@
 -- fullDetail are accepted and ignored: every menu, Codes included, gets the same window.
 -- Fields: Bag (root), Scaled, Window, Banner (invisible title anchor), TabBar (Tab<i>.Row.Icon / .Label), CloseButton, Content, Slots, Compact.
 
+local ContextActionService = game:GetService("ContextActionService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -82,7 +83,7 @@ function Shell.new(parent, deps)
 	local conns = {}
 	self._conns, self._deps = conns, deps
 	self._tab, self._tabs, self._tabButtons = 0, {}, {}
-	self._onTab, self._onClose = {}, {}
+	self._onTab, self._onClose, self._subs = {}, {}, {}
 
 	local rootName = deps.name or "Bag"
 	local bag = make("Frame", {
@@ -110,7 +111,11 @@ function Shell.new(parent, deps)
 	end
 
 	local windowSnake
-	self.Chrome, windowSnake = Chrome.window(window, Z + 1, if deps.snakeColors then deps.snakeColors elseif deps.rainbow then Chrome.Rainbow else nil)
+	self.Chrome, windowSnake = Chrome.window(
+		window,
+		Z + 1,
+		if deps.snakeColors then deps.snakeColors elseif deps.rainbow then Chrome.Rainbow else nil
+	)
 
 	-- Content: left column (toolbar, grid, footer) + detail panel; free mode: the bare content box only.
 	local free = deps.free
@@ -312,8 +317,7 @@ function Shell.new(parent, deps)
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
 		local bs = if shrink
 			then pbs
-			elseif phone
-			then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
+			elseif phone then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
 			else math.min(size.X / 1672, size.Y / 941, MAX_SCALE)
 		-- Settings UI Scale: Full tier only, es = bs at 100% (design layout below still uses bs)
 		local es = if phone then bs else bs * (SettingsLogic.get("uiScale") / 100)
@@ -484,11 +488,14 @@ function Shell.new(parent, deps)
 		self:_scheduleFloor()
 	end
 	self._fit = fit
-	table.insert(conns, window.DescendantAdded:Connect(function(d)
-		if d:IsA("TextLabel") or d:IsA("TextButton") then
-			self:_scheduleFloor()
-		end
-	end))
+	table.insert(
+		conns,
+		window.DescendantAdded:Connect(function(d)
+			if d:IsA("TextLabel") or d:IsA("TextButton") then
+				self:_scheduleFloor()
+			end
+		end)
+	)
 	table.insert(conns, {
 		Disconnect = SettingsLogic.onChanged(function(id)
 			if id == "uiScale" and bag.Visible then
@@ -698,6 +705,46 @@ function Shell:OnClose(cb)
 	table.insert(self._onClose, cb)
 end
 
+-- A second window that takes this one's place (menus never pop up over each other): the X or gamepad B brings this one
+-- back, closing this one closes it too. Its Slots.Content is 1068 x 582 design px.
+function Shell:Sub(name: string, title: string)
+	local host = self
+	local child = Shell.new(host.Bag.Parent, {
+		fit = host._deps.fit,
+		name = name,
+		free = true,
+		banner = { text = title },
+		rainbow = host._deps.rainbow,
+		snakeColors = host._deps.snakeColors,
+	})
+	local action = name .. "Back"
+	child.Open = function()
+		if child:IsOpen() then
+			return
+		end
+		host.Scaled.Visible = false
+		Shell.Open(child)
+		ContextActionService:BindActionAtPriority(action, function(_, inputState)
+			if inputState == Enum.UserInputState.Begin then
+				child:Close()
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+	end
+	child:OnClose(function()
+		ContextActionService:UnbindAction(action)
+		host.Scaled.Visible = true
+		if host:IsOpen() then
+			host:Fit() -- the shared bag row follows the window on screen
+		end
+	end)
+	host:OnClose(function()
+		child:Close()
+	end)
+	table.insert(host._subs, child)
+	return child
+end
+
 function Shell:IsOpen(): boolean
 	return self.Bag.Visible
 end
@@ -739,6 +786,10 @@ function Shell:Close()
 end
 
 function Shell:Destroy()
+	for _, child in self._subs do
+		child:Destroy()
+	end
+	table.clear(self._subs)
 	for _, c in self._conns do
 		c:Disconnect()
 	end

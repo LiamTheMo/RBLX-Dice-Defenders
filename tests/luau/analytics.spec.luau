@@ -27,13 +27,20 @@ local player = { UserId = 7 }
 
 test("onboarding follows the new guide and emits named milestones once", function()
 	fake()
-	local order = { Analytics.Onboard.Joined, Analytics.Onboard.DailyClaimed, Analytics.Onboard.FirstRoll, Analytics.Onboard.DeckReady, Analytics.Onboard.RunStarted, Analytics.Onboard.FirstSummon, Analytics.Onboard.FirstMerge, Analytics.Onboard.RunFinished }
+	local order = {
+		Analytics.Onboard.Joined,
+		Analytics.Onboard.RunStarted,
+		Analytics.Onboard.FirstSummon,
+		Analytics.Onboard.FirstMerge,
+		Analytics.Onboard.RunFinished,
+		Analytics.Onboard.FirstStageCleared,
+	}
 	for i, step in order do
 		expectEq(step, i, "step order")
 		expect(Analytics.Onboarding(player, step), "milestone sent")
 		expectEq(calls[i].args[1], i, "reported index")
 	end
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.DeckReady), "duplicate suppressed")
+	expect(not Analytics.Onboarding(player, Analytics.Onboard.RunStarted), "duplicate suppressed")
 end)
 
 test("guide funnels use the current order and skip unavailable traits", function()
@@ -242,8 +249,5 @@ test("Canonical tables stay within Roblox limits", function()
 	end
 	expect(n <= 10, "at most 10 currencies")
 	expect(Analytics.Funnels == nil, "funnels are called by name, there is no registry to outgrow")
-	expect(
-		#Analytics.Onboard == 0 and Analytics.Onboard.RunFinished == 8,
-		"onboarding steps are named constants"
-	)
+	expect(#Analytics.Onboard == 0 and Analytics.Onboard.FirstStageCleared == 6, "onboarding steps are named constants")
 end)

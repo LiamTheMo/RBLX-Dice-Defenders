@@ -769,7 +769,7 @@ test("L06: echo, slip every 6s, strike every 6th hit, pact boon, evo twin and ma
 	Match.Fire(ev, "Wave", nil, nil)
 	expect(o2.emp ~= nil and o2.emp >= 0.15, "Evo 1: the teammate row also gets +15% damage: " .. tostring(o2.emp))
 	untilHits(ev, dev, 1)
-	expectEq(stat(ev, "L06.twin").n, 1, "the twin shoots")
+	expectEq(stat(ev, "L06.twin").n, dev.hits, "the twin shoots once per hit (a fast evolved die can land two hits in one tick)")
 	local c = solo("L06", 7, 0, true)
 	addEnemy(c, "Grunt", HUGE, 90)
 	local die = Match.Seat(c, 1).board[5]

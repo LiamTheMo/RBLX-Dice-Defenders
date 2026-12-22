@@ -117,6 +117,10 @@ test("Pulse Step accelerates nearby enemies unless the core is interrupted", fun
 		end
 		advance(state, 3)
 		expectEq(escort.rush, if interrupt then nil else 1.5, "haste")
-		markers(state, "PulseStep", if interrupt then { "object", "break", "cancel" } else { "object", "expire", "cast" })
+		markers(
+			state,
+			"PulseStep",
+			if interrupt then { "object", "break", "cancel" } else { "object", "expire", "cast" }
+		)
 	end
 end)

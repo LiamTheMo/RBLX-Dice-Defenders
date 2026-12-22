@@ -20,6 +20,7 @@ local function ribbons(id: string, size: number, count: number)
 			lifetime = 0.26,
 			neon = true,
 			rot = { -35, -35 },
+			rot_speed = { 220, 220 },
 		})
 	)
 	return beat
@@ -40,6 +41,20 @@ local function link(id: string, width: number, duration: number)
 	}
 end
 
+local function bind()
+	local beat = M.signal("bind", "RingThick", RAMP, 3.2, "WingRibbon", SILK, 4)
+	beat.layers[1].tier = "full"
+	for side = -1, 1, 2 do
+		local angle = 24 * side
+		table.insert(beat.layers, em(if side < 0 then "bind_left" else "bind_right", "RING", "WingRibbon", "low",
+			if side < 0 then 0 else 65, 475, 3.6, SILK, "easeIn", "linearOut", {
+				count = 1, lifetime = 0.475, size_start = 4.8, rot = { angle, angle },
+				att_offset = { 0, 0.45 * side, 0 }, neon = true,
+			}))
+	end
+	return beat
+end
+
 return {
 	schema = 2,
 	id = "R09",
@@ -49,7 +64,7 @@ return {
 	beats = {
 		idle = R.idleMotif("WingRibbon", SILK, 2.3),
 		fire = M.fire("E11_Arc", SILK, 2.0),
-		flight = M.flight("WingRibbon", "ThinStreak", SILK, RAMP, 1.9, 2.9),
+		flight = M.flight("WingRibbon", "ThinStreak", SILK, RAMP, 1.9, 2.9, 0.46),
 		hit = { normal = ribbons("normal", 2, 3), heavy = ribbons("heavy", 2.8, 4), boss = ribbons("boss", 3.3, 5) },
 		ability = {
 			{
@@ -73,7 +88,7 @@ return {
 				},
 			},
 			ribbons("flip", 3.5, 5),
-			M.signal("bind", "RingThick", RAMP, 3.2, "WingRibbon", SILK, 4),
+			bind(),
 			ribbons("knot_wrap", 3.4, 4),
 			{
 				name = "knot",

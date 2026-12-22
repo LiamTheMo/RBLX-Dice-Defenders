@@ -9,9 +9,15 @@ local Economy = require(Server.Rules.Economy)
 local Balance = require(Server.Config.Balance)
 local Formulas = require(Server.Rules.Formulas)
 -- Infinite runs pay the per-wave formula x Balance.InfiniteMul
-local function infGold(w) return math.floor(Formulas.RewardGold(w) * Balance.InfiniteMul.Gold) end
-local function infXp(w) return math.floor(Formulas.RewardXp(w) * Balance.InfiniteMul.Xp) end
-local function infGems(w) return math.floor(Formulas.RewardGems(w) * Balance.InfiniteMul.Gems) end
+local function infGold(w)
+	return math.floor(Formulas.RewardGold(w) * Balance.InfiniteMul.Gold)
+end
+local function infXp(w)
+	return math.floor(Formulas.RewardXp(w) * Balance.InfiniteMul.Xp)
+end
+local function infGems(w)
+	return math.floor(Formulas.RewardGems(w) * Balance.InfiniteMul.Gems)
+end
 
 -- No shard drops unless a test forces them: keeps every exact payout assertion deterministic.
 Quests.Rng = {
@@ -30,7 +36,17 @@ end
 
 -- An Active run record (Rules/Quests.RunCounts): enough summons and merges to feed the quests.
 local function active(over)
-	local rs = { Summons = 10, Merges = 3, BossKills = 0, Pip5 = 0, Pip7 = 0, Peak = {}, KillsBy = {}, BossBy = {}, Coop = false }
+	local rs = {
+		Summons = 10,
+		Merges = 3,
+		BossKills = 0,
+		Pip5 = 0,
+		Pip7 = 0,
+		Peak = {},
+		KillsBy = {},
+		BossBy = {},
+		Coop = false,
+	}
 	for k, v in over or {} do
 		rs[k] = v
 	end
@@ -69,13 +85,14 @@ local function find(view, id)
 	error("quest missing " .. id)
 end
 
-
 test("guide begins with daily, roll, equip and play", function()
 	local p = fresh()
 	local view = Quests.View(p, N)
 	local ids = {}
 	for _, row in view.Quests do
-		if row.Section == "Guide" then table.insert(ids, row.Id) end
+		if row.Section == "Guide" then
+			table.insert(ids, row.Id)
+		end
 	end
 	expect(ids[1] == "G2" and ids[2] == "S1" and ids[3] == "G11" and ids[4] == "G3", "guide order")
 	expectEq(find(view, "G11").Progress, 0, "empty deck")
@@ -83,34 +100,37 @@ test("guide begins with daily, roll, equip and play", function()
 	expectEq(find(Quests.View(p, N), "G11").Progress, 5, "five equipped dice")
 end)
 
-test("View is pure, lists the guide, the day's set and the week's set with their chests, with derived and capped progress", function()
-	local p = fresh()
-	p.RunsPlayed, p.BestWave, p.TrialCleared = 4, 9, true
-	p.Stats.Rolls = 3
-	p.Claimed.G2 = true
-	local before = snap(p)
-	local view = Quests.View(p, N + 5)
-	expectEq(snap(p), before, "View did not mutate")
-	local sections = {}
-	for _, q in view.Quests do
-		sections[q.Section] = (sections[q.Section] or 0) + 1
-		expect(q.Section ~= "Story", "no Story quests: " .. q.Id)
+test(
+	"View is pure, lists the guide, the day's set and the week's set with their chests, with derived and capped progress",
+	function()
+		local p = fresh()
+		p.RunsPlayed, p.BestWave, p.TrialCleared = 4, 9, true
+		p.Stats.Rolls = 3
+		p.Claimed.G2 = true
+		local before = snap(p)
+		local view = Quests.View(p, N + 5)
+		expectEq(snap(p), before, "View did not mutate")
+		local sections = {}
+		for _, q in view.Quests do
+			sections[q.Section] = (sections[q.Section] or 0) + 1
+			expect(q.Section ~= "Story", "no Story quests: " .. q.Id)
+		end
+		expectEq(sections.Guide, 15, "nine steps of chapter I, six of chapter II")
+		expectEq(sections.GuideFinal, 2, "one completion row per chapter")
+		expectEq(sections.Daily, 5, "four dailies and the chest")
+		expectEq(sections.Weekly, 4, "three weeklies and the chest")
+		for i, q in Quests.DailySet(20000) do
+			expectEq(find(view, q.Id).Section, "Daily", "set quest " .. i)
+		end
+		expect(find(view, "DCH").Chest and find(view, "WCH").Chest, "chests are marked")
+		expectEq(find(view, "S1").Progress, 1, "capped at goal")
+		expectEq(find(view, "G3").Progress, 1, "runs stat")
+		expectEq(find(view, "G12").Chapter, 2, "chapter II")
+		expectEq(find(view, "GF").Chapter, 1, "chapter I final")
+		expectEq(view.DailyResetAt, 20001 * DAY, "reset at next UTC midnight")
+		expect(next(view.DiceQuests) ~= nil, "starter dice have quests")
 	end
-	expectEq(sections.Guide, 15, "nine steps of chapter I, six of chapter II")
-	expectEq(sections.GuideFinal, 2, "one completion row per chapter")
-	expectEq(sections.Daily, 5, "four dailies and the chest")
-	expectEq(sections.Weekly, 4, "three weeklies and the chest")
-	for i, q in Quests.DailySet(20000) do
-		expectEq(find(view, q.Id).Section, "Daily", "set quest " .. i)
-	end
-	expect(find(view, "DCH").Chest and find(view, "WCH").Chest, "chests are marked")
-	expectEq(find(view, "S1").Progress, 1, "capped at goal")
-	expectEq(find(view, "G3").Progress, 1, "runs stat")
-	expectEq(find(view, "G12").Chapter, 2, "chapter II")
-	expectEq(find(view, "GF").Chapter, 1, "chapter I final")
-	expectEq(view.DailyResetAt, 20001 * DAY, "reset at next UTC midnight")
-	expect(next(view.DiceQuests) ~= nil, "starter dice have quests")
-end)
+)
 test("Claim: UnknownQuest, NotComplete, ok, AlreadyClaimed; stats never change", function()
 	local p = fresh()
 	for _, bad in { "ZZ", "", 5, {}, true } do
@@ -242,10 +262,7 @@ end)
 test("SettleRun pays the Formulas gold, xp and gems per wave (no win bonus), once per run id", function()
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 7, 4, 0, N)
-	expect(
-		ok and bundle.Gold == infGold(4) and bundle.Xp == infXp(4) and bundle.Items == nil,
-		"4-wave loss"
-	)
+	expect(ok and bundle.Gold == infGold(4) and bundle.Xp == infXp(4) and bundle.Items == nil, "4-wave loss")
 	expectEq(bundle.Gems, infGems(4), "gems for waves 1-4")
 	expect(p.Gold == bundle.Gold and p.Xp == bundle.Xp and startItemsOnly(p), "paid onto the profile")
 	expectEq(p.Gems, ProfileSchema.Default().Gems + bundle.Gems, "gems paid onto the profile")
@@ -258,14 +275,8 @@ test("SettleRun pays the Formulas gold, xp and gems per wave (no win bonus), onc
 	expectEq(snap(p), before, "replay changes nothing")
 
 	local ok3, win = Quests.SettleRun(p, 8, 10, 0, N)
-	expect(
-		ok3 and win.Gold == infGold(10) and win.Xp == infXp(10) and win.Items == nil,
-		"10-wave trial clear"
-	)
-	expect(
-		p.Gold == infGold(4) + win.Gold and p.Xp == infXp(4) + win.Xp and startItemsOnly(p),
-		"sums"
-	)
+	expect(ok3 and win.Gold == infGold(10) and win.Xp == infXp(10) and win.Items == nil, "10-wave trial clear")
+	expect(p.Gold == infGold(4) + win.Gold and p.Xp == infXp(4) + win.Xp and startItemsOnly(p), "sums")
 	expect(p.BestWave == 10 and p.TrialCleared == true, "best wave raised, cleared")
 
 	Quests.SettleRun(p, 9, 1, 0, N)
@@ -276,10 +287,7 @@ test("a wave-0 loss pays nothing but still counts the run and its kills", functi
 	local p = fresh()
 	local ok, bundle = Quests.SettleRun(p, 3, 0, 12, N)
 	expect(ok and next(bundle) == nil, "empty bundle")
-	expect(
-		p.Gold == 0 and p.Xp == 0 and p.Gems == ProfileSchema.Default().Gems and startItemsOnly(p),
-		"nothing paid"
-	)
+	expect(p.Gold == 0 and p.Xp == 0 and p.Gems == ProfileSchema.Default().Gems and startItemsOnly(p), "nothing paid")
 	expect(p.RunsPlayed == 1 and p.LastRewardRunId == 3 and p.Stats.Kills == 12, "run counted once")
 	local _, code = Quests.SettleRun(p, 3, 0, 12, N)
 	expectEq(code, "AlreadyGranted", "still once per run id")
@@ -583,16 +591,21 @@ test(
 	end
 )
 
-test("SettleRun keeps the run's Gold, Gems, Xp and shards (not dice) for Double Rewards; an empty run keeps nothing", function()
-	local p = fresh()
-	local ok = Quests.SettleRun(p, 21, 4, 0, N, nil, nil, { TabletCommon = 2 }, { XM03 = 1 })
-	expect(ok, "settled")
-	local run = p.DoubleRun
-	expect(
-		run.RunId == 21 and run.Bundle.Gold == infGold(4) and run.Bundle.Items.TabletCommon == 2
-			and run.Bundle.Dice == nil,
-		"stored without the boss die"
-	)
-	Quests.SettleRun(p, 22, 0, 0, N, nil, nil, {})
-	expectEq(p.DoubleRun.RunId, 0, "a wave-0 run leaves nothing to double")
-end)
+test(
+	"SettleRun keeps the run's Gold, Gems, Xp and shards (not dice) for Double Rewards; an empty run keeps nothing",
+	function()
+		local p = fresh()
+		local ok = Quests.SettleRun(p, 21, 4, 0, N, nil, nil, { TabletCommon = 2 }, { XM03 = 1 })
+		expect(ok, "settled")
+		local run = p.DoubleRun
+		expect(
+			run.RunId == 21
+				and run.Bundle.Gold == infGold(4)
+				and run.Bundle.Items.TabletCommon == 2
+				and run.Bundle.Dice == nil,
+			"stored without the boss die"
+		)
+		Quests.SettleRun(p, 22, 0, 0, N, nil, nil, {})
+		expectEq(p.DoubleRun.RunId, 0, "a wave-0 run leaves nothing to double")
+	end
+)

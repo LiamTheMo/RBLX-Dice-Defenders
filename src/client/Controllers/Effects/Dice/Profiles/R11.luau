@@ -47,14 +47,14 @@ local function weight(id: string, size: number)
 				RAMP,
 				"easeIn",
 				"linearOut",
-				{ count = 1, lifetime = 0.48, neon = true }
+				{ count = 1, lifetime = 0.48, neon = true, emit_dir = "Bottom", speed = 6, att_offset = { 0, 2.85, 0 } }
 			),
 			em(
 				id .. "_ring",
 				"RING",
 				"RingThick",
 				"low",
-				0,
+				100,
 				500,
 				size * 1.1,
 				RAMP,
@@ -75,7 +75,7 @@ return {
 	beats = {
 		idle = R.idleMotif("RecitalNote", RAMP, 2.1),
 		fire = M.fire("Ripple", RAMP, 2),
-		flight = M.flight("RecitalNote", "ThinStreak", RAMP, RAMP, 1.9, 2.3),
+		flight = M.flight("RecitalNote", "ThinStreak", RAMP, RAMP, 1.9, 2.3, 0.29),
 		hit = { normal = note("normal", 1.9, 3), heavy = note("heavy", 2.5, 4), boss = note("boss", 3.1, 5) },
 		ability = {
 			weight("heavy_drop", 4.4),
@@ -139,11 +139,11 @@ return {
 				},
 			},
 			weight("weight", 2.7),
-			weight("crescendo", 2.3),
-			M.signal("finale_cast", "Ripple", RAMP, 5.2, "PipWindArcs", RAMP, 6),
-			weight("finale_target", 3.6),
+			note("crescendo", 2.9, 4),
+			M.signal("finale_cast", "Ripple", RAMP, 5.2, "RecitalNote", RAMP, 6),
+			note("finale_target", 3.6, 4),
 		},
-		merge = B.merge("r11", RAMP, HOT, "PipWindArcs"),
-		summon = B.summon("r11", RAMP, "Sparkle4"),
+		merge = B.merge("r11", RAMP, HOT, "RecitalNote"),
+		summon = B.summon("r11", RAMP, "RecitalNote"),
 	},
 }

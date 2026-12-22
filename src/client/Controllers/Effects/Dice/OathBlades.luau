@@ -1,11 +1,12 @@
 --!strict
--- S04 Sanguine oath blades: up to 8 small neon blades fanned behind the floating helm, one per oath held (the server meter
--- `Mt.oath` of every S04 marker). Brighten on oathedge, go dark and re-form on crimsonvow. Each sword uses two small
--- parts (blade and guard), one shared Heartbeat while any blade lives, anchored by pose each step to the die
+-- S04 Sanguine oath blades: up to 8 blades fanned around the floating helm, one per oath held (the server meter
+-- `Mt.oath` of every S04 marker). Brighten on oathedge, go dark and re-form on crimsonvow. Each sword uses a luminous
+-- spine and guard plus a tapered red edge on Full, one shared Heartbeat while any blade lives, anchored to the die
 -- anchor (so they follow its scale and vanish with it). Low quality and reduced motion: no bob, 20 updates per second.
 -- slot() is pure (tests/luau/dice_overhaul.spec.luau).
 
 local RunService = game:GetService("RunService")
+local Spike = require(script.Parent.Parent.FxMeshes).FxShared_Spike
 
 local OathBlades = {}
 
@@ -15,10 +16,14 @@ local ARC_DEG = 70 -- half fan angle
 local BASE = Color3.fromHex("#D81D3F")
 local HOT = Color3.fromHex("#FFE3E8")
 local DARK = Color3.fromHex("#2A0710")
-local BLADE = Vector3.new(0.095, 1.1, 0.06)
-local GUARD = Vector3.new(0.50, 0.105, 0.11)
+local BLADE = Vector3.new(0.125, 1.7, 0.135)
+local GUARD = Vector3.new(0.62, 0.135, 0.18)
+local EDGE = Vector3.new(0.38, 1.85, 0.105)
+local GRIP_Y = -0.51
+local EDGE_Y = GRIP_Y + EDGE.Y * 0.5
 
-type Blade = { part: Part, guard: Part, slot: number }
+type Edge = { part: Part, mesh: SpecialMesh }
+type Blade = { part: Part, guard: Part, slot: number, edge: Edge? }
 type Entry = { anchor: BasePart, blades: { Blade }, count: number, hotAt: number?, vowAt: number?, t0: number }
 
 local entries: { [BasePart]: Entry } = {}
@@ -38,6 +43,17 @@ function OathBlades.slot(i: number, n: number): (number, number, number, number)
 	return math.sin(rad) * 2.55, HELM.y + 0.15 + math.cos(rad) * 0.85, HELM.z + 0.45, deg
 end
 
+-- A shallow horseshoe in the board camera's image plane. The die model's
+-- extra half turn and the steep camera both hide a world-vertical fan.
+-- Keep the tips nearly upright and leave the center open for the pip count.
+function OathBlades.arc(i: number, n: number): (number, number, number)
+	local rank = if i % 2 == 1 then (i - 1) / 2 else -i / 2
+	local centered = rank + (if n % 2 == 0 then 0.5 else 0)
+	-- Even horizontal pitch keeps the two outermost uprights from stacking.
+	local u = centered / math.max(1.5, (n - 1) / 2)
+	return 2.84 * u, 2.35 - 2.15 * u * u, -15 * u
+end
+
 function OathBlades.SetQuality(isLow: boolean, reduced: boolean)
 	lowMotion = isLow or reduced
 end
@@ -52,6 +68,23 @@ local function newPart(anchor: BasePart, name: string, size: Vector3): Part
 	p.Transparency = 1
 	p.Parent = anchor
 	return p
+end
+
+-- Keep the bright central fuller readable through both faces. The spine also
+-- serves as a grip, and carries the silhouette if the mesh is still loading.
+local function newEdge(spine: Part): Edge
+	local part = newPart(spine, "OathEdge", EDGE)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId = Spike.MeshId
+	mesh.Parent = part
+	return { part = part, mesh = mesh }
+end
+
+local function poseEdge(edge: Edge, frame: CFrame, scale: number, transparency: number)
+	edge.mesh.Scale = EDGE * scale / Spike.Size
+	edge.part.CFrame = frame * CFrame.new(0, EDGE_Y * scale, 0)
+	edge.part.Transparency = transparency
 end
 
 local function pose(e: Entry, now: number)
@@ -72,21 +105,38 @@ local function pose(e: Entry, now: number)
 			e.hotAt = nil
 		end
 	end
+	local camera = workspace.CurrentCamera
+	local face = if camera and not lowMotion then CFrame.new(e.anchor.Position) * camera.CFrame.Rotation else nil
+	local scale = if face then 1.24 * k else k
 	for _, b in e.blades do
-		local x, y, z, roll = OathBlades.slot(b.slot, n)
-		local bob = if lowMotion then 0 else math.sin((now - e.t0) * 2 + b.slot) * 0.04
-		local frame = e.anchor.CFrame
-			* CFrame.new(x * k, (y + bob) * k, z * k)
-			* CFrame.Angles(0, 0, math.rad(-roll * 0.18))
+		local frame: CFrame
+		if face then
+			local x, y, tilt = OathBlades.arc(b.slot, n)
+			local bob = math.sin((now - e.t0) * 2 + b.slot) * 0.07
+			frame = face * CFrame.new(x * k, (y + bob) * k, 2.65 * k) * CFrame.Angles(0, 0, math.rad(tilt))
+		else
+			local x, y, z, roll = OathBlades.slot(b.slot, n)
+			frame = e.anchor.CFrame * CFrame.new(x * k, y * k, z * k) * CFrame.Angles(0, 0, math.rad(-roll * 0.64))
+		end
 		b.part.CFrame = frame
-		b.guard.CFrame = frame * CFrame.new(0, -0.3 * k, 0)
-		b.part.Size = BLADE * k
-		b.guard.Size = GUARD * k
-		local color = BASE:Lerp(HOT, 0.24 + 0.03 * n + hot * 0.5)
+		b.guard.CFrame = frame * CFrame.new(0, GRIP_Y * scale, 0)
+		b.part.Size = BLADE * scale
+		b.guard.Size = GUARD * scale
+		local color = BASE:Lerp(HOT, math.min(1, 0.5 + 0.03 * n + hot * 0.5))
 			:Lerp(DARK, if e.vowAt and fade < 1 then 1 - fade else 0)
 		local transparency = math.clamp(0.1 + (1 - fade) * 0.9, 0, 1)
 		b.part.Color, b.guard.Color = color, BASE:Lerp(HOT, hot)
 		b.part.Transparency, b.guard.Transparency = transparency, transparency
+		if lowMotion then
+			if b.edge then
+				b.edge.part:Destroy()
+				b.edge = nil
+			end
+		else
+			local edge = b.edge or newEdge(b.part)
+			b.edge = edge
+			poseEdge(edge, frame, scale, transparency)
+		end
 	end
 end
 
@@ -135,14 +185,12 @@ function OathBlades.Set(anchor: BasePart, oaths: number)
 	end
 	local entry = e :: Entry
 	while #entry.blades < count do
-		table.insert(
-			entry.blades,
-			{
-				part = newPart(anchor, "OathBlade", BLADE),
-				guard = newPart(anchor, "OathGuard", GUARD),
-				slot = #entry.blades + 1,
-			}
-		)
+		table.insert(entry.blades, {
+			part = newPart(anchor, "OathBlade", BLADE),
+			guard = newPart(anchor, "OathGuard", GUARD),
+			edge = nil,
+			slot = #entry.blades + 1,
+		})
 	end
 	while #entry.blades > count do
 		local b = table.remove(entry.blades) :: Blade
@@ -188,6 +236,7 @@ local function fly(
 		blade.Shape = Enum.PartType.Ball
 	end
 	local guard = if orb then nil else newPart(blade, "FlightGuard", GUARD * (1.45 * k))
+	local edge = if orb then nil else newEdge(blade)
 	blade.Color = HOT
 	local trail = Instance.new("Trail")
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
@@ -231,6 +280,9 @@ local function fly(
 			if guard then
 				guard.Transparency = 1
 			end
+			if edge then
+				edge.part.Transparency = 1
+			end
 			trail.Enabled = false
 			return
 		end
@@ -243,7 +295,10 @@ local function fly(
 			* CFrame.Angles(-math.pi / 2, 0, 0)
 		blade.CFrame, blade.Transparency = frame, 0
 		if guard then
-			guard.CFrame, guard.Transparency = frame * CFrame.new(0, -0.435 * k, 0), 0
+			guard.CFrame, guard.Transparency = frame * CFrame.new(0, GRIP_Y * 1.45 * k, 0), 0
+		end
+		if edge then
+			poseEdge(edge, frame, 1.45 * k, 0)
 		end
 		trail.Enabled = true
 	end)

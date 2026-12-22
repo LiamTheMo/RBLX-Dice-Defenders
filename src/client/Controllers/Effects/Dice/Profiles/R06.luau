@@ -1,5 +1,5 @@
 --!strict
--- R06 Venom (Rare), schema 2, EMITTER-FIRST (W-155/W-180): look only, the server owns every number (poison, stacks, spread).
+-- R06 Papilio (Rare), schema 2, EMITTER-FIRST (W-155/W-180): look only, the server owns every number (poison, stacks, spread).
 -- Source: _work_vfx\dice\R06\study.json + emitter_build.md. Zero meshes: the glossy orb is HardGlow under SoftGlow, bubbles are
 -- the Bubble texture (ring + highlight, the 3D read from 2D), droplets are small HardGlow dots with gravity, the splat is
 -- three random-roll Spike emitters (an irregular unequal burst), smoke is a short dark Wisp2 hit. Rare cap: 4 roles per beat.
@@ -8,8 +8,8 @@ local R06 = {}
 local G = require(script.Parent.Parent.W1EpicRareFx)
 
 local HI, BODY, MIDG, DARK = "#F3B8FF", "#D975DE", "#865ABA", "#224641"
-local RAMP = { HI, BODY, BODY } -- glow / orb: bright lime over body green
-local FLASH = { BODY, BODY, MIDG } -- fix 5: saturated lime, the pale first stop read as a cream disc
+local RAMP = { HI, BODY, BODY }
+local FLASH = { BODY, BODY, MIDG }
 local SMOKE = { BODY, MIDG, DARK } -- dark under the additive layers (bright-ground read)
 local BUBBLE = { HI, BODY, MIDG }
 local RIM = { HI, BODY, DARK } -- rings keep one bright SOFT stop (never dark on dark)
@@ -89,9 +89,8 @@ local function bubbles(id: string, tier: string, at: number, dur: number, s: num
 	return em(id, "SPARKS", "Bubble", tier, at, dur, s, BUBBLE, "outCubic", "linearOut", t)
 end
 
--- Hit beat; k = 1 normal, 1.4 heavy, 1.8 boss (study W-051). Roles: FLASH, SPARKS, SMOKE-DUST, GLOW. Splat = 3-5 Spike
--- emitters with random roll in one emitter (unequal arms, jittered), droplets + bubbles ride the same SPARKS layer.
-local function hit(sfx: string, durMs: number, k: number, nSplat: number, nDrop: number, nBub: number, nCloud: number)
+-- Hit beat; k = 1 normal, 1.4 heavy, 1.8 boss. Petal shards, droplets and bubbles scale with the hit tier.
+local function hit(sfx: string, durMs: number, k: number, nDrop: number, nBub: number, nCloud: number)
 	local splat = 1.15 * k -- individual petal shards, compact at the point of impact
 	return {
 		dur_ms = durMs,
@@ -190,7 +189,7 @@ R06.beats = {
 	fire = {
 		dur_ms = 150,
 		layers = {
-			-- the orb swells at the die top, droplets fall back into it, a thin lime ring lies under it (draft p5)
+			-- The orb swells above the die and violet droplets fall back into its ring.
 			em("fire_core", "CORE", "HardGlow", "low", 0, 150, 1.7, RAMP, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.15,
@@ -236,7 +235,8 @@ R06.beats = {
 	flight = {
 		dur_ms = 400,
 		layers = {
-			em("fly_core", "CORE", "Leaf", "low", 0, 400, 1.3, RAMP, "snap", "linearOut", {
+			em("fly_core", "CORE", "WingRibbon", "low", 0, 400, 1.3, RAMP, "snap", "linearOut", {
+				rot = { -38, -38 }, att_offset = { 0, -0.22, 0 },
 				count = 1, lifetime = 0.4, speed = 0.05, emit_dir = "Front", orient = "VelocityParallel",
 				locked_to_part = true, aim = true, light_emission = 0.35, alpha_keys = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 1 } },
 			}),
@@ -245,15 +245,20 @@ R06.beats = {
 				lifetime = 0.12, curves = { size = "linearOut", alpha = "linearOut" },
 				colors = { BODY, MIDG }, size_studs = { 0.4, 1, 1 }, count = 0,
 			},
+			em("fly_wing", "CORE", "WingRibbon", "full", 0, 400, 1.3, RAMP, "snap", "linearOut", {
+				count = 1, lifetime = 0.4, att_offset = { 0, 0.22, 0 }, rot = { 38, 38 },
+				speed = 0.05, emit_dir = "Front", orient = "VelocityParallel", locked_to_part = true, aim = true,
+				light_emission = 0.35, alpha_keys = { { 0, 0.05 }, { 0.8, 0.1 }, { 1, 1 } },
+			}),
 			em("fly_drops", "SPARKS", "C04_Drop", "full", 0, 400, 0.3, RAMP, "snap", "linearOut", {
 				count = 1, rate = 10, lifetime = 0.25, speed = 0.7, emit_dir = "Back", spread = 25, light_emission = 0.3,
 			}),
 		},
 	},
 	hit = {
-		normal = hit("", 600, 1, 1, 4, 2, 3), -- splat 1 (schema forbids count 0 without rate)
-		heavy = hit("_heavy", 650, 1.4, 2, 6, 3, 3),
-		boss = hit("_boss", 700, 1.8, 3, 7, 3, 4),
+		normal = hit("", 600, 1, 4, 2, 3),
+		heavy = hit("_heavy", 650, 1.4, 6, 3, 3),
+		boss = hit("_boss", 700, 1.8, 7, 3, 4),
 	},
 	ability = {
 		{
@@ -434,11 +439,9 @@ R06.beats = {
 	merge = {
 		dur_ms = 500,
 		layers = {
-			em("mrg_ring", "RING", "RingThick", "low", 0, 350, 3.0, RIM, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.35,
-				size_start = 1.0,
-				att_offset = { 0, 1.4, 0 },
+			em("mrg_ring", "RING", "Ripple", "low", 0, 350, 5.2, RIM, "outCubic", "linearOut", {
+				count = 1, lifetime = 0.35, size_start = 1.0,
+				speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", att_offset = { 0, -1.85, 0 },
 				neon = true,
 			}),
 			em("mrg_flash", "FLASH", "SoftGlow", "low", 0, 200, 3.0, FLASH, "easeOut", "decay", {
@@ -483,7 +486,7 @@ R06.beats = {
 		dur_ms = 450,
 		layers = {
 			-- a drop falls from above onto the cell (stretched along its fall), then a ripple, droplets and a glow
-			em("sum_drop", "CORE", "HardGlow", "low", 0, 200, 1.6, RAMP, "snap", "linearOut", {
+			em("sum_drop", "CORE", "C04_Drop", "low", 0, 200, 1.6, RAMP, "snap", "linearOut", {
 				count = 1,
 				lifetime = 0.2,
 				emit_dir = "Bottom",
@@ -493,13 +496,11 @@ R06.beats = {
 				squash = -0.5,
 				orient = "VelocityParallel",
 				alpha_keys = { { 0, 0.2 }, { 0.7, 0.3 }, { 1, 1 } },
-				neon = false, -- additive stacking read as a white blob; sheet drop is lime
+				neon = false,
 			}),
-			em("sum_splash", "RING", "Ripple", "low", 200, 250, 3.4, RIM, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.25,
-				size_start = 1.0,
-				att_offset = { 0, 1.1, 0 },
+			em("sum_splash", "RING", "Ripple", "low", 200, 250, 5.2, RIM, "outCubic", "linearOut", {
+				count = 1, lifetime = 0.25, size_start = 1.0,
+				speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", att_offset = { 0, -1.85, 0 },
 				neon = true,
 			}),
 			drops(
@@ -634,14 +635,18 @@ local moves = {
 		name = "venom", dur_ms = 1000,
 		layers = {
 			G.plate("venom_sig", "HexMark", "low", 0, 1000, 3.5, RAMP, 50, { anchor = "ground", light_emission = 0.3 }),
-			G.burst("venom_petal", "C04_Drop", "full", 0, 0.65, 5, 5, 0.45, RAMP, { neon = false }),
+			G.burst("venom_petal", "C04_Drop", "low", 0, 0.65, 3, 4, 0.7, RAMP, {
+				att_offset = { 0, 2, 0 }, emit_dir = "Top", spread = 60, drag = 3,
+				rot = { 0, 0 }, rot_speed = { 0, 0 }, light_emission = 0.3,
+			}),
 		},
 	},
 	{
 		name = "numb", dur_ms = 1500,
 		layers = {
-			em("numb_lock", "CORE", "ChainLink", "low", 0, 1500, 2.6, RAMP, "snap", "linearOut", {
-				count = 1, rate = 0.8, lifetime = 1.2, speed = 0.01, anchor = "enemy", att_offset = { 0, 2.6, 0 },
+			em("numb_lock", "CORE", "CK_Chain", "low", 0, 1500, 4.3, RAMP, "snap", "linearOut", {
+				count = 1, lifetime = 1.5, speed = 0.01, anchor = "enemy", locked_to_part = true,
+				emit_dir = "Top", orient = "VelocityPerpendicular", rot_speed = { 45, 45 }, size_start = 4.3,
 				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } }, light_emission = 0.4,
 			}),
 			G.burst("numb_petals", "Leaf", "full", 0, 0.5, 5, 2, 0.6, RAMP, { neon = false }),
@@ -651,6 +656,12 @@ local moves = {
 		name = "nightbloom", dur_ms = 900,
 		layers = {
 			G.plate("nightbloom_ring", "Spiral", "low", 0, 900, 7, RAMP, 110, { att_offset = { 0, -1.9, 0 }, light_emission = 0.4 }),
+			G.flash("night_wing_left", "WingRibbon", "low", 50, 3, RAMP, {
+				att_offset = { -1.15, 2.35, 0 }, rot = { 140, 140 }, rot_speed = { 170, 170 }, light_emission = 0.4,
+			}),
+			G.flash("night_wing_right", "WingRibbon", "low", 50, 3, RAMP, {
+				att_offset = { 1.15, 2.35, 0 }, rot = { 40, 40 }, rot_speed = { -170, -170 }, light_emission = 0.4,
+			}),
 			G.burst("nightbloom_petals", "Leaf", "full", 0, 0.7, 8, 4, 0.75, RAMP, { emit_dir = "Top", spread = 150, neon = false }),
 		},
 	},
@@ -661,8 +672,9 @@ local moves = {
 				rate = 0.9, lifetime = 1.2, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", anchor = "ground",
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.35 }, { 1, 0.7 } }, hold = true, light_emission = 0.3,
 			}),
-			em("night_petals", "SPARKS", "Leaf", "full", 0, 1000, 0.5, RAMP, "snap", "linearOut", {
-				rate = 3, lifetime = 1.0, speed = 0.6, emit_dir = "Top", spread = 65, anchor = "enemy",
+			em("night_petals", "SPARKS", "C04_Drop", "low", 0, 1000, 1.1, RAMP, "snap", "linearOut", {
+				count = 1, rate = 1, lifetime = 1.0, speed = 0.45, emit_dir = "Top", anchor = "enemy",
+				att_offset = { 0, 2.8, 0 }, locked_to_part = true, orient = "FacingCameraWorldUp",
 				hold = true, neon = false,
 			}),
 		},

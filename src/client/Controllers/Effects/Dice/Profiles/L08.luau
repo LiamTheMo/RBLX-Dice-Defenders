@@ -13,8 +13,8 @@ local L08 = {}
 
 local LIME, ACID, DEEP = "#CCFF90", "#A8FF3C", "#366737"
 local GREEN, AMBER, RED = "#39FF6A", "#FFB060", "#FF6A5A"
-local RAMP = { "#FFFFF4", LIME, ACID }
-local WARM = { LIME, ACID, DEEP }
+local RAMP = { "#FFFFF4", "#FFE69D", LIME }
+local WARM = { "#FFF4D6", "#FFD166", DEEP }
 local GEMS = { GREEN, AMBER, RED }
 local RIM = { -2.6, 1.8, 0 }
 
@@ -42,7 +42,7 @@ local function hit(sfx: string, k: number, chips: number, level: number)
 		ring = "RingThick",
 		hot = RAMP,
 		ramp = WARM,
-		heavy = function(s, kk)
+		heavy = function(s, _kk)
 			return G.burst(
 				"l08_hit_cuts" .. s,
 				"ThinStreak",
@@ -68,8 +68,8 @@ L08.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			K.steady("idle_wheel", "CORE", "SpokeWheel", "low", 4.8, WARM, 20, { 0, 1.4, 1.4 }, 0.32),
-			K.stream("idle_gems", "SPARKS", "HardGlow", "low", 0.9, GEMS, 1.5, 2, 0.3, 180, { 0, 1.0, 0 }),
+			K.steady("idle_wheel", "CORE", "SpokeWheel", "low", 6.25, WARM, 20, { 0, 2.0, 1.6 }, 0.32),
+			K.stream("idle_gems", "SPARKS", "HardGlow", "low", 0.9, GEMS, 1.5, 2, 1.45, 180, { 0, 2.0, 1.6 }),
 			K.stream("idle_clicks", "SPARKS", "Star4", "full", 0.6, RAMP, 1.5, 0.8, 4, 180, { 0, 1.0, 0 }),
 			K.steady("idle_glow", "GLOW", "SoftGlow", "full", 5, WARM, 0, { 0, 0.6, 0 }, 0.65),
 		},
@@ -419,8 +419,9 @@ L08.beats = {
 						neon = true,
 					}
 				),
-				G.pop("vr_glow", "GLOW", "SoftGlow", "full", 0, 450, 14, WARM, 4, { att_offset = { 0, 6, 0 } }),
+				G.pop("vr_glow", "GLOW", "SoftGlow", "full", 0, 450, 5.8, { AMBER, DEEP }, 2, { alpha_keys = { { 0, 0.66 }, { 1, 1 } }, att_offset = { 0, 6, 0 } }),
 				G.rise("vr_motes", "SPARKS", "ManaMote", "full", 0, 450, 0.6, RAMP, 20, 6, 12, 0.45, { spread = 20 }),
+				B.light("vr_verdict_light", "full", 120, 380, 13, 1.2, ACID),
 			},
 		},
 		{ -- [10] verdict 2 (CORE + DECAL + RING + FLASH, 0.7 s): ULTIMATE finish, the wheel slams down, a scale glyph stamps the floor
@@ -449,8 +450,8 @@ L08.beats = {
 					}
 				),
 				B.decal("vs_stamp", "VerdictScale", "low", 700, 12, 12, ACID),
-				G.flat("vs_ring", "Shockwave", "full", 300, 400, 20, RAMP, 3, 0, { count = 1, lifetime = 0.4 }),
-				G.pop("vs_flash", "FLASH", "Star12", "full", 300, 300, 9, RAMP, 2, { att_offset = { 0, 1, 0 } }),
+				G.flat("vs_ring", "Shockwave", "full", 300, 400, 11, { "#EBC166", AMBER, DEEP }, 3, 0, { count = 1, lifetime = 0.4, alpha_keys = { { 0, 0.42 }, { 0.48, 0.55 }, { 1, 1 } } }),
+				G.pop("vs_flash", "FLASH", "Star12", "full", 300, 300, 5.4, WARM, 1.5, { alpha_keys = { { 0, 0.35 }, { 1, 1 } }, att_offset = { 0, 1, 0 } }),
 			},
 		},
 	},
@@ -505,5 +506,23 @@ L08.beats = {
 		G.flat("sm_ring", "RingThin", "full", 0, 400, 7, WARM, 1.5, 0, { att_offset = { 0, -1.9, 0 } }),
 	}),
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L08, {
+	summon = { { "star", "wheel", 6, "#FFD166" } },
+	merge = { { "gem", "pull", 1.8, L08.palette.hot }, { "gem", "pull", 1.8, "#FFC14D", 180 } },
+	flight = { { "gem", "skim", 1.3, "#FFD166" } },
+	hit = { { "star", "flare", 4.2, "#FFDC78" } },
+	learng = { { "gem", "rise", 1.2, "#39FF6A" } },
+	learnb = { { "gem", "rise", 1.2, "#FFB060" } },
+	learnk = { { "gem", "rise", 1.2, "#FF6A5A" } },
+	turn = { { "star", "wheel", 5, "#FFD166" } },
+	chip = { { "gem", "scatter", 1.1, L08.palette.hot } },
+	prime = { { "ring", "wheel", 6, "#FFD166" } },
+	reckon = { { "star", "wheel", 6, L08.palette.hot } },
+	halo = { { "ring", "wheel", 7, "#FFD166" } },
+	verdict_rise = { { "star", "wheel", 7, "#FFD166" }, { "ring", "wheel", 7.5, "#DA9D38" } },
+	verdict_slam = { { "spear", "fall", 1.8, "#FFD166" }, { "star", "flare", 7, "#E6AE46", 0, 0.35 } },
+})
 
 return L08

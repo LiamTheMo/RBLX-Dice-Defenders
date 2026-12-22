@@ -59,25 +59,32 @@ drop. Duel never rolls.
 pause the emitters at the wanted clock and use Studio `screen_capture`. Frozen-frame jumps are invalid (emitters keep real time).
 Use the Test Place, Studio window in front.
 
-## 2. Boss auras
+## 2. Boss auras and encounters
 
-Removed 2026-12-16: the old per-boss aura system (`BossAura`, `BossAuraData`, `BossAuraLogic`, `bossaura.spec`) is gone. Idle rings and auras now come from the boss kit modules in `Effects/Boss/`.
+The server schedules the 50 assigned abilities in `Shared/BossKits` and `Shared/BossAbilityLib`. The client routes lifecycle events by look ID and attacks by ability ID through `Effects/Boss/BossFxRegistry`. The boss variant ID can refer to different looks in different worlds.
 
-### Boss ability presentation (not part of the cutscene)
-
-**2026-12-15: abilities are now data** (`Shared/BossAbilityLib` + `Shared/BossKits`, see `BOSS_ABILITIES_V2.md` and `BOSS_ABILITY_AUTHORING.md`). A boss casts several abilities by phase; the table below lists each variant's signature (phase 1) ability. The client picks the hook set by the ability's `Fx` (legacy hand-made sets, else `BossFx.Generic`), and breakable objects draw through `Effects/BossObjectFx`.
-Server rules are in `Rules/BossAbilities` with tuning in `Bosses.Ability`; the client plays them with `BossAbilityPlayer.luau` (baked clips in `BossAbilityData/<Variant>.luau`, blended over `BossWalk` data in `BossWalkData/`) and `Effects/BossFx.luau` (+ `BossFxData`, `PortalFx`, `LockFx`). Bosses and abilities in code:
-
-| World | Boss (Bosses id) | Ability id | Interval |
+| World | Boss | Model in play | Signature and effect |
 |---|---|---|---|
-| 1 | Goblin King (GoblinKing) | PortalSummon | 14 s |
-| 1 | Cursed King (CursedKing) | HammerLock | 16 s |
-| 1 | Court Jester (CourtJester) | DiceShuffle | 12 s |
-| 2 | Avalanche King (AvalancheKing) | GlacialArmor | 16 s |
-| 2 | Blizzard Shaman (BlizzardShaman) | WhiteoutPillars | 16 s |
-| 2 | Ice Dragon (IceDragon) | WhiteoutDive | 16 s |
+| 1 | King Ant | KingAnt | Wing Gale, wing vortices and silk from the claws |
+| 1 | Mage Orc | MageOrc | Gravity Hymn, violet runes |
+| 1 | Crimson Knight | CrimsonKnight | Blade Rush, red blade arcs |
+| 2 | Scythe Demon | CrescentLord | Twin Reap, red sickles and green venom |
+| 2 | Fist Demon | DrumbeatFiend | Meridian Compass, cyan and pink pressure rings |
+| 2 | Rainbow Demon | MountainSerpent | Frost Fans, lotus petals and ice shards |
+| 3 | Giant Beast Spirit | GoblinKing fallback | Curse Talisman, amber paper seals and shrine gate |
+| 3 | Mothership Core | CursedKing fallback | Abduction Beam, turquoise orbiting scanner pods |
+| 3 | Spiral Idol | CourtJester fallback | Eye Bloom, pink spiral and floating eye |
+| 4 | Flower Curse | FlowerCurse | Cursed Mend, violet flowers and pink stitching |
+| 4 | Four-Hand Sovereign | BlizzardShaman fallback | Magma Vent, molten fists and fissures |
+| 4 | Hollow Cocoon Colossus | IceDragon fallback | Root Bind, green tendrils and leaf tips |
 
-All have `First = 3`, `CastAt` 1 s, `ClipSeconds` 1.8. World 2 effects live in `Effects/GlacialArmor`, `WhiteoutPillars`, `WhiteoutDive`, `Frost*` and `PillarSockets`. `BossWalkData` also has FrostBandit, GlacierGuard and SnowSlime. The generator scripts named in those data headers (`tools/gen_boss_ability.py`, `_tools/gen_boss_ability.py`) are not in the repo's `tools/` folder. Cutscene and aura content exist only for the three World 1 bosses.
+Five slots use older rigs because their dedicated models are absent from `EnemyAssets`. `BossOrnaments` attaches pooled meshes only while those fallback rigs are in use. When installing replacement rigs, register their walks and joint names, update `BossStageClips`, and verify the attack poses against the imported skeletons.
+
+The [effects concept sheet](concepts/BossEffectsW2-W4.png) shows Worlds 2, 3 and 4 by row. Individual World 2 ability art in [the World 2 brief](WORLD2_BOSS_REWORK.md) sets the original ability colours. The Fist Demon retains its cyan and pink compass.
+
+`BossClipDirector` plays the entrance, phase changes, stagger and defeat. `BossAbilityPlayer` starts attacks with the remaining lead in real seconds. For the later worlds, `BossStageClips` sets key times from the ability data, placing the third pose at impact. `WorldBossFx` cancels its windup effects when a channel breaks, the boss leaves or the cast resolves. A breakable object can persist beyond its boss when the server allows it.
+
+Run `tests/luau/bossstage.spec.luau` through the project test harness to check the routes, texture keys, clip timing and joint fallback. Verify motion and contrast at both room speeds in Studio.
 
 ## 3. Texture keys (`src/client/Controllers/Effects/FxTextures.luau`)
 Reused shared keys: `FxTex_SoftGlow`, `FxTex_Smoke2`, `FxTex_Mist`, `FxTex_Spiral`, `FxTex_Sparkle4`, plus rays and dots.

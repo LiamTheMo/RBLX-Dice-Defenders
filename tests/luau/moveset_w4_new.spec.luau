@@ -989,6 +989,11 @@ test(
 					expect(Match.TryCast(state, id, 1, pick), id .. "." .. move.id .. " casts")
 				end
 			end
+			if id == "C19" then
+				place(state, 13, id, 1)
+				place(state, 14, id, 1)
+				expect(Match.TryMerge(state, 13, 14, 1), "Mender pair")
+			end
 			fireEvents(state, def)
 			runFor(state, 2)
 			local got = fired(state, id)

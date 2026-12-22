@@ -288,6 +288,9 @@ local function newTrailHandle(): TrailHandle?
 end
 
 local function resetTrail(h: TrailHandle)
+	if h.a0.Parent == nil or h.a1.Parent == nil then
+		return false -- its part was destroyed and took the attachments: drop the handle (it can never be re-parented)
+	end
 	h.trail.Enabled = false
 	h.trail:Clear()
 	h.trail.Parent = nil
@@ -307,6 +310,9 @@ local function newBeamHandle(): BeamHandle?
 end
 
 local function resetBeam(h: BeamHandle)
+	if h.a0.Parent == nil or h.a1.Parent == nil then
+		return false
+	end
 	h.beam.Enabled = false
 	h.beam.Parent = nil
 	h.beam.Segments = 10

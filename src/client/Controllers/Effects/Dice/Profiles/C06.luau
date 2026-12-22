@@ -149,12 +149,12 @@ C06.beats = {
 			}),
 			em("idle_current", "RING", "W1WindRing", "low", 0, 2200, 5.2, { PALE, CYAN, DEEP }, "snap", "snap", {
 				rate = 0.6, lifetime = 1.6, orient = "VelocityPerpendicular", emit_dir = "Top", speed = 0.01,
-				rot_speed = { 90, 90 }, att_offset = { 0, 0, 0 },
+				rot_speed = { 90, 90 }, att_offset = { 0, -1.8, 0 },
 				alpha_keys = { { 0, 1 }, { 0.2, 0.22 }, { 0.75, 0.3 }, { 1, 1 } }, neon = true, hold = true,
 			}),
 			em("idle_drops", "SPARKS", "C04_Drop", "full", 0, 2200, 0.42, { PALE, CYAN, DEEP }, "linearOut", "linearOut", {
 				rate = 1.55, lifetime = 1.1, speed_range = { 0.5, 1.2 }, spread = 35, emit_dir = "Top",
-				att_offset = { 1.7, 0.2, 0.5 }, neon = true, hold = true,
+				att_offset = { 0.55, 2.05, 0.5 }, neon = true, hold = true,
 			}),
 		},
 	},
@@ -229,7 +229,7 @@ C06.beats = {
 					count = 1,
 					rate = 0,
 					locked_to_part = true,
-					att_offset = { 0, 0, 2.6 },
+					att_offset = { 0, 0, 6 },
 					lifetime = 0.2,
 					speed_range = { 0.2, 0.5 },
 					spread = 3,
@@ -308,6 +308,7 @@ C06.beats = {
 					{
 						count = 1,
 						lifetime = 0.55,
+						anchor = "ground", speed = 0.01,
 						orient = "VelocityPerpendicular",
 						emit_dir = "Top",
 						spread = 0,
@@ -331,6 +332,7 @@ C06.beats = {
 				em("undertow_current", "RING", "Spiral", "low", 0, 650, 4.8, HALO, "snap", "linearOut", {
 					count = 1,
 					lifetime = 0.65,
+					anchor = "ground", speed = 0.01,
 					orient = "VelocityPerpendicular",
 					emit_dir = "Top",
 					spread = 0,
@@ -392,6 +394,7 @@ C06.beats = {
 						orient = "VelocityPerpendicular",
 						emit_dir = "Top",
 						spread = 0,
+						anchor = "ground", speed = 0.01,
 						rot_speed = { -90, -90 },
 						alpha_keys = { { 0, 0.4 }, { 0.7, 0.45 }, { 1, 1 } },
 						neon = true,
@@ -404,6 +407,7 @@ C06.beats = {
 					orient = "VelocityPerpendicular",
 					emit_dir = "Top",
 					spread = 0,
+					anchor = "ground", speed = 0.01,
 					rot_speed = { 45, 45 },
 					neon = false,
 				}),
@@ -572,13 +576,14 @@ C06.beats = {
 	merge = {
 		dur_ms = 350,
 		layers = {
-			em("merge_ring", "RING", "RingThick", "low", 0, 300, 4, { ICE, GRAY, UNDER }, "outCubic", "linearOut", {
+			em("merge_ring", "RING", "Spiral", "low", 0, 300, 5.2, { ICE, GRAY, UNDER }, "outCubic", "linearOut", {
+				rot_speed = { 230, 230 }, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
 				count = 1,
 				lifetime = 0.3,
 				att_offset = { 0, 1.4, 0 },
 				neon = true,
 			}),
-			em("merge_sparks", "SPARKS", "Star4", "low", 0, 350, 1.2, { PALE, ICE, CYAN }, "linearOut", "linearOut", {
+			em("merge_sparks", "SPARKS", "C04_Drop", "low", 0, 350, 1.2, { PALE, ICE, CYAN }, "linearOut", "linearOut", {
 				count = 3,
 				lifetime = 0.5,
 				speed_range = { 3, 7 },
@@ -592,21 +597,17 @@ C06.beats = {
 	summon = {
 		dur_ms = 300,
 		layers = {
-			em("summon_core", "CORE", "HardGlow", "low", 0, 120, 1.8, BODY, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.2,
-				size_start = 0.5,
-				att_offset = { 0, 1, 0 },
+			em("summon_core", "CORE", "Ripple", "low", 60, 240, 5.6, BODY, "outCubic", "linearOut", {
+				count = 1, lifetime = 0.24, size_start = 1.6,
+				att_offset = { 0, -1.85, 0 }, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
 				squash = 0,
 				alpha_keys = { { 0, 0.3 }, { 0.6, 0.3 }, { 1, 1 } },
 				neon = false,
 			}),
-			em("summon_flakes", "SPARKS", "Ember", "low", 0, 300, 0.9, { ICE, CYAN, DEEP }, "linearOut", "linearOut", {
+			em("summon_flakes", "SPARKS", "C04_Drop", "low", 0, 300, 0.9, { ICE, CYAN, DEEP }, "linearOut", "linearOut", {
 				count = 3,
-				lifetime = 0.5,
-				speed_range = { 1, 3 },
-				spread = 180,
-				att_offset = { 0, 1, 0 },
+				lifetime = 0.3, emit_dir = "Bottom", speed_range = { 7, 10 },
+				spread = 25, att_offset = { 0, 4.2, 0 },
 				neon = true,
 			}),
 		},

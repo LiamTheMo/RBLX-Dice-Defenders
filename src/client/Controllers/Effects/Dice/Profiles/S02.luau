@@ -92,8 +92,8 @@ S02.beats = {
 					rot = { 0, 180 },
 					att_offset = GATE,
 				}),
-				flash("fl_flash", "CK_Burst12", 0, 200, 10, RAMP, { att_offset = GATE }),
-				flash("fl_glow", "SoftGlow", 0, 400, 14, DARK, { att_offset = GATE }),
+				flash("fl_flash", "CK_Burst12", 0, 200, 4.8, RAMP, { att_offset = GATE }),
+				flash("fl_glow", "FingerTalisman", 0, 400, 2.75, FLAME, { att_offset = GATE }),
 			},
 		},
 		layers = {
@@ -102,7 +102,7 @@ S02.beats = {
 				"CORE",
 				"ShrineGate",
 				"low",
-				5.4,
+				6.4,
 				RAMP,
 				{ att_offset = GATE, vis = 0.35 }
 			),
@@ -121,7 +121,7 @@ S02.beats = {
 				"CORE",
 				"FingerTalisman",
 				"full",
-				2.2,
+				2.7,
 				FLAME,
 				{ att_offset = LINTEL, vis = 0.45 }
 			),
@@ -832,5 +832,27 @@ S02.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(S02, {
+	summon = { { "frame", "flare", 6, S02.palette.mid }, { "gem", "rise", 1.4, "#FFC755" } },
+	merge = { { "sickle", "pull", 4, S02.palette.hot }, { "sickle", "pull", 4, S02.palette.mid, 180 } },
+	flight = { { "sickle", "skim", 1.7, S02.palette.hot }, { "sickle", "skim", 1.7, S02.palette.mid, 180 } },
+	hit = { { "sickle", "sweep", 4, S02.palette.mid }, { "sickle", "sweep", 4, S02.palette.hot, 180 } },
+	volley = { { "sickle", "sweep", 4, S02.palette.mid } },
+	cleave = { { "sickle", "sweep", 6, S02.palette.hot } },
+	sweep = { { "sickle", "sweep", 6, S02.palette.mid } },
+	scar = { { "sickle", "fall", 5, S02.palette.mid } },
+	arrow = { { "dart", "dash", 5, "#FFA126", 90 }, { "streak", "dash", 6, S02.palette.mid, 90, 0.14 } },
+	arrow_blast = { { "helix", "coil", 6, "#FFA126" } },
+	twin = { { "sickle", "sweep", 5, S02.palette.mid }, { "sickle", "sweep", 5, S02.palette.hot, 180 } },
+	finger = { { "gem", "rise", 1.6, "#FFC755" } },
+	ten = { { "ring", "wheel", 6, "#FFC755" } },
+	king = { { "star", "wheel", 6, "#FFC755" } },
+	rule = { { "frame", "rise", 6, "#FFC755" } },
+	shrine_domain = { { "frame", "flare", 9, "#FFC755" }, { "frame", "rise", 7, S02.palette.mid } },
+	shrine_cross = { { "sickle", "sweep", 8, S02.palette.hot }, { "sickle", "sweep", 8, S02.palette.mid, 180, 0.06 } },
+	shrine_ash = { { "shard", "scatter", 1.2, S02.palette.mid }, { "shard", "scatter", 1.2, "#140C22", 180 } },
+})
 
 return S02

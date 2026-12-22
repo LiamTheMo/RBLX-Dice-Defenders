@@ -1,7 +1,7 @@
 -- Play menu controller: one Shell (title, close X) hosting the Play View. Opening lands on the game-mode select page; a card opens
--- that mode's page (STORY, 1v1, CHALLENGES, RAIDS) and its BACK button returns; the X closes the whole menu.
+-- that mode's page (STORY, 1v1, CHALLENGES, RAIDS, RANGER) and its BACK button returns; the X closes the whole menu.
 -- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open(mode?) :OpenCoop() :Close() :Toggle(mode?) :IsOpen() :Destroy()
--- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids") or its page number; nil = the select page.
+-- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids" | "Ranger") or its page number; nil = the select page.
 -- CO-OP opens CoopPopup (the party, matchmaking, invites and ready-up live there).
 -- Renders from PlayLogic with NetClient.Last, LastCatalog and LastMeta on open, whenever the phase, best wave or clear state
 -- changes and on every Catalog / Meta push; START sends the guarded Start request, one at a time. CLAIM sends ClaimQuest for
@@ -133,6 +133,7 @@ function Play.new(parent, deps)
 			stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld())
 		)
 	end
+	local rangerWorld: number? = nil -- the Ranger page's map (nil = the first open one)
 	local shown -- the State fields the last render drew
 	local function render()
 		local snap = NetClient.Last
@@ -153,6 +154,7 @@ function Play.new(parent, deps)
 		local dr = rating and tonumber(rating.DR) or 0
 		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
 		view:SetChallenges(PlayLogic.challenges(NetClient.LastMeta, os.time(), snap))
+		view:SetRanger(PlayLogic.ranger(NetClient.LastMeta, snap, rangerWorld))
 		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, os.time(), snap, LocalPlayer.UserId))
 		view:SetModes(
 			PlayLogic.modes(snap, NetClient.LastMeta, os.time(), LocalPlayer.UserId, RatingLogic.rating(rating))
@@ -231,6 +233,23 @@ function Play.new(parent, deps)
 			end
 		end)
 	end)
+	view:OnRanger(function(world, level) -- the server checks the unlock, the feature and the run
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok = NetClient.Request("StartRanger", world, level) -- a rejection toast comes from Lobby
+			busy = false
+			if ok then
+				shell:Close() -- the match is starting
+			end
+		end)
+	end)
+	view:OnRangerWorld(function(world)
+		rangerWorld = world
+		render()
+	end)
 	view:OnRaid(function(index) -- the server checks the party, the attempts and the stage
 		if busy then
 			return
@@ -294,7 +313,7 @@ function Play.new(parent, deps)
 			if alive and shell:IsOpen() and view:GetPage() == 3 then
 				local data = PlayLogic.challenges(NetClient.LastMeta, os.time(), snap)
 				if data then
-					view:SetChallengeClock(data.HourlyClock, data.DailyClock)
+					view:SetChallengeClock(data.Clocks)
 				end
 			elseif alive and shell:IsOpen() and view:GetPage() == 4 then
 				local data = PlayLogic.raid(NetClient.LastMeta, os.time(), snap, LocalPlayer.UserId)

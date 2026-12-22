@@ -1,5 +1,5 @@
 -- Evolve menu (the Evolver NPC's prompt / ring opens it): ONE screen. Left the selected die (art, name, rarity, star track, a
--- "Change Die" button that opens the owned-die picker), a purple arrow, right what it becomes (the next star, or "???" with no die,
+-- "Change Die" button that opens the owned-die picker), the Trait Reroll arrow, right what it becomes (the next star, or "???" with no die,
 -- "Fully Evolved" at the top). Bottom bar: Requirements (one square cell per material, have/need, red when short), What's New (the
 -- EVO row's lines) and the one EVOLVE button. The picker is the old grid of owned Legendary / Mythic / Secret dice (state chips, ready
 -- first); a pick returns to the main screen. The window X closes the menu; no cancel button.
@@ -10,6 +10,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
@@ -17,6 +18,7 @@ local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local NetClient = require(script.Parent.Parent.NetClient)
+local RarityCell = require(script.Parent.Parent.RarityCell)
 local RewardCell = require(script.Parent.Parent.RewardCell)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local UiKit = require(script.Parent.Parent.UiKit)
@@ -34,7 +36,6 @@ local CARD_W, CARD_H, BAR_Y = 400, 326, 334
 local GOLD = Color3.fromRGB(255, 200, 40)
 local RED = Color3.fromRGB(255, 96, 96)
 local GREEN = Color3.fromRGB(120, 230, 110)
-local PURPLE = Color3.fromRGB(176, 100, 255)
 local SOFT = Color3.fromRGB(190, 190, 196)
 local ROW = Color3.fromRGB(36, 35, 38)
 local CHIPS = { -- the picker's state chips, in sort order
@@ -128,6 +129,7 @@ function Evolve.new(parent, deps)
 		for _, it in meta and meta.Items or {} do
 			items[it.Id] = it.Quantity
 		end
+		items.Gold = meta and meta.Gold -- the recipe's Gold line reads the wallet
 		local entries = {}
 		for _, die in meta and meta.Dice or {} do
 			local info = Display.Dice[die.Id]
@@ -148,13 +150,14 @@ function Evolve.new(parent, deps)
 		return entries, { Items = items, Evolution = catalog and catalog.Evolution, Soon = soon }
 	end
 	local function materialNames()
-		local names = {}
+		local names, rarities = {}, {}
 		for _, c in NetClient.LastCatalog and NetClient.LastCatalog.Items or {} do
 			if c.Kind == "Material" then
 				names[c.Id] = c.Name
+				rarities[c.Id] = c.Rarity
 			end
 		end
-		return names
+		return names, rarities
 	end
 	local function stateFor(id: string)
 		local entries, common = inputs()
@@ -234,16 +237,27 @@ function Evolve.new(parent, deps)
 	end
 	local left = card(48, "Current")
 	local right = card(CW - 48 - CARD_W, "Evolved")
-	local arrow = Parts.text(main, {
+	-- The Trait Reroll menu's arrow: same art, pink-to-orange stripes and sway (grey and plain with nothing to evolve).
+	local arrow = make("ImageLabel", {
 		Name = "Arrow",
-		Text = ">",
-		TextSize = 120,
-		TextColor3 = PURPLE,
+		BackgroundTransparency = 1,
+		Image = Shared.MenuArrowRight.Image,
+		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(CW / 2, CARD_H / 2),
-		Size = UDim2.fromOffset(100, 130),
+		Size = UDim2.fromOffset(86, 74),
 		ZIndex = 26,
-	}, 4)
+	}, main)
+	local arrowFill = make("UIGradient", {}, arrow)
+	RarityCell.animateGradient(arrowFill, Color3.fromRGB(255, 64, 160), Color3.fromRGB(255, 206, 60))
+	table.insert(
+		conns,
+		RunService.Heartbeat:Connect(function()
+			if shell:IsOpen() then
+				arrow.Position = UDim2.fromOffset(CW / 2 + math.sin(os.clock() * 4) * 5, CARD_H / 2)
+			end
+		end)
+	)
 
 	-- left card: the whole card opens the picker (a big touch target); the Change Die button says so
 	local pickHit = make("TextButton", {
@@ -296,40 +310,62 @@ function Evolve.new(parent, deps)
 		Visible = false,
 		ZIndex = 26,
 	}, 2)
-	local reqBox = make("Frame", {
+	-- the strip scrolls sideways (up to 7 cells); a fade on the right edge says there is more
+	local REQ_X, REQ_W, REQ_STEP = 6, 466, REQ + 10
+	local reqBox = make("ScrollingFrame", {
 		Name = "Cells",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 42),
-		Size = UDim2.fromOffset(290, REQ + 4),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(REQ_X, 22),
+		Size = UDim2.fromOffset(REQ_W, REQ + 24),
+		CanvasSize = UDim2.fromOffset(0, 0),
+		ScrollBarThickness = 0,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
 		ZIndex = 25,
 	}, bar)
+	local reqFade = make("Frame", {
+		Name = "CellsFade",
+		BackgroundColor3 = Color3.fromRGB(30, 29, 32),
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromOffset(REQ_X + REQ_W, 22),
+		Size = UDim2.fromOffset(34, REQ + 24),
+		Visible = false,
+		ZIndex = 45,
+	}, bar)
+	make("UIGradient", { Transparency = NumberSequence.new(1, 0) }, reqFade)
+	local function updateFade()
+		reqFade.Visible = reqBox.CanvasPosition.X < reqBox.AbsoluteCanvasSize.X - reqBox.AbsoluteSize.X - 2
+	end
+	reqBox:GetPropertyChangedSignal("CanvasPosition"):Connect(updateFade)
+	reqBox:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(updateFade)
 	local reqNote = Parts.text(bar, {
 		Name = "ReqNote",
-		TextSize = 16,
+		TextSize = 14,
 		TextColor3 = SOFT,
-		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(20 + REQ + 16, 42),
-		Size = UDim2.fromOffset(170, REQ),
+		Position = UDim2.fromOffset(20, 22 + REQ + 22),
+		Size = UDim2.fromOffset(REQ_W - 14, 16),
 		ZIndex = 26,
 	}, 1)
 	reqNote.TextTruncate = Enum.TextTruncate.None
-	Chrome.divider(bar, { Position = UDim2.fromOffset(322, 14), Size = UDim2.fromOffset(2, BAR_H - 28), ZIndex = 25 })
+	Chrome.divider(bar, { Position = UDim2.fromOffset(480, 14), Size = UDim2.fromOffset(2, BAR_H - 28), ZIndex = 25 })
 	Parts.text(bar, {
 		Name = "NewsTitle",
 		Text = "What's New",
 		TextSize = 22,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(340, 6),
-		Size = UDim2.fromOffset(300, 28),
+		Position = UDim2.fromOffset(496, 6),
+		Size = UDim2.fromOffset(250, 28),
 		ZIndex = 26,
 	}, 2)
-	local NEWS_W, NEWS_H = 412, BAR_H - 52
+	local NEWS_W, NEWS_H = 256, BAR_H - 52
 	local news = make("ScrollingFrame", {
 		Name = "News",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(340, 40),
+		Position = UDim2.fromOffset(496, 40),
 		Size = UDim2.fromOffset(NEWS_W, NEWS_H),
 		CanvasSize = UDim2.fromOffset(0, 0),
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -415,7 +451,8 @@ function Evolve.new(parent, deps)
 			left.Stars.Visible = false
 		end
 		-- right: what it becomes
-		arrow.TextColor3 = if row and st and not maxed then PURPLE else Color3.fromRGB(96, 96, 108)
+		arrowFill.Enabled = row ~= nil and st ~= nil and not maxed
+		arrow.ImageColor3 = if arrowFill.Enabled then Color3.new(1, 1, 1) else Color3.fromRGB(96, 96, 108)
 		if row and st then
 			right.Name.Text = row.Name
 			setTag(right, row.Rarity)
@@ -441,20 +478,28 @@ function Evolve.new(parent, deps)
 		-- requirements
 		reqBox:ClearAllChildren()
 		local maxed = st ~= nil and st.State == "Maxed"
-		local reqs = EvolveLogic.requirements(st, materialNames())
+		local names, rarities = materialNames()
+		local reqs = EvolveLogic.requirements(st, names)
 		local missing = 0
 		for i, r in reqs do
-			missing += r.Missing
+			local gold = r.Id == "Gold"
+			missing += if gold then 0 else r.Missing -- the count is materials; a short Gold cell just shows red
 			local holder = make("Frame", {
 				Name = "Req" .. i,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset((i - 1) * (REQ + 16), 2),
+				Position = UDim2.fromOffset(14 + (i - 1) * REQ_STEP, 12),
 				Size = UDim2.fromOffset(REQ, REQ),
 				ZIndex = 26,
 			}, reqBox)
 			local _, amt = RewardCell.Build(
 				holder,
-				{ Kind = "Item", Id = r.Id, Text = ("%d/%d"):format(r.Have, r.Need), Label = r.Name },
+				{
+					Kind = if gold then "Coin" else "Item",
+					Id = r.Id,
+					Rarity = rarities[r.Id],
+					Text = if gold then ("%dK"):format(r.Need // 1000) else ("%d/%d"):format(r.Have, r.Need),
+					Label = if gold then "Gold" else r.Name,
+				},
 				0,
 				0,
 				REQ,
@@ -470,22 +515,16 @@ function Evolve.new(parent, deps)
 				ZIndex = 40,
 			}, holder)
 			hit.Activated:Connect(function()
-				local names = {}
-				for _, mid in r.Ids do
-					local n = materialNames()[mid]
-					if n then
-						table.insert(names, n)
-					end
-				end
-				toast(if #names > 0 then table.concat(names, " or ") .. ": Story stages" else "Dropped by Story stages")
+				toast(("%s: %d of %d"):format(r.Name or r.Id, r.Have, r.Need))
 			end)
 		end
+		reqBox.CanvasSize = UDim2.fromOffset(28 + #reqs * REQ_STEP, 0)
+		reqBox.CanvasPosition = Vector2.zero
+		updateFade()
 		missingLabel.Visible = missing > 0
 		missingLabel.Text = ("%d missing"):format(missing)
-		reqNote.Visible = true
-		reqNote.Position = UDim2.fromOffset(20 + #reqs * (REQ + 16), 42)
 		reqNote.Text = if #reqs > 0
-			then "Tap a cell to see where it drops"
+			then "Relics drop from Ranger levels; ores, cores and hearts from Challenges"
 			elseif maxed then "Fully evolved"
 			elseif row then "Nothing to pay yet"
 			else "Select a die"

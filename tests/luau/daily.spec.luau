@@ -148,6 +148,9 @@ test("noteText: streak day and tomorrow's rewards, wrapping after Day 7", functi
 	expectEq(DailyLogic.noteText(days, { Streak = 1, NextDay = 2 }), "Day 2 of 7 today", "a day is open")
 	local claimed = DailyLogic.noteText(days, { Streak = 1 }) :: string
 	expect(string.find(claimed, "Streak day 1 of 7", 1, true) ~= nil, "streak day")
-	expect(string.find(claimed, "Tomorrow: ", 1, true) ~= nil and string.find(claimed, "Gems", 1, true) ~= nil, "day 2 rewards")
+	expect(
+		string.find(claimed, "Tomorrow: ", 1, true) ~= nil and string.find(claimed, "Gems", 1, true) ~= nil,
+		"day 2 rewards"
+	)
 	expect(string.find(DailyLogic.noteText(days, { Streak = 7 }) :: string, "Gold", 1, true) ~= nil, "wraps to Day 1")
 end)

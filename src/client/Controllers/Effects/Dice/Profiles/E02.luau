@@ -185,8 +185,8 @@ E02.beats = {
 			dur_ms = 600,
 			layers = {
 				B.decal("kneel_crack", "KA_CrackNet", "low", 600, 4.5, 4.5, GOLD),
-				G.plate("kneel_plate", "GlyphRing", "low", 0, 600, 5, { PALE, GOLD, SHADE }, 40),
-				em("kneel_chev", "CORE", "KneelChevron", "full", 0, 600, 1.9, HOT, "easeOut", "linearOut", {
+				G.plate("kneel_plate", "GlyphRing", "full", 0, 600, 5, { PALE, GOLD, SHADE }, 40),
+				em("kneel_chev", "CORE", "KneelChevron", "low", 0, 600, 2.5, HOT, "easeOut", "linearOut", {
 					count = 1,
 					lifetime = 0.6,
 					size_start = 0.8,
@@ -205,8 +205,8 @@ E02.beats = {
 			layers = {
 				B.decal("thr_line", "CK_Line", "low", 400, 14, 1.4, GOLD),
 				G.flash("thr_flash", "SoftGlow", "low", 0, 2.6, HOT),
-				G.flash("thr_glyph", "CK_Lock", "full", 80, 3.4, { PALE, GOLD, GOLD }, { lifetime = 0.3 }),
-				em("thr_jump", "SPARKS", "ThinStreak", "full", 0, 400, 1.6, HOT, "linearOut", "linearOut", {
+				G.flash("thr_glyph", "CK_Lock", "low", 80, 3.4, { PALE, GOLD, GOLD }, { lifetime = 0.3 }),
+				em("thr_jump", "SPARKS", "ThinStreak", "full", 45, 355, 1.6, HOT, "linearOut", "linearOut", {
 					count = 6,
 					lifetime = 0.35,
 					speed = 10,

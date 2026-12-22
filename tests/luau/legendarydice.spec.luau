@@ -316,4 +316,3 @@ test("Vault: pays 5% of the MP earned per 2 s window (at least 1), none for zero
 	expectEq(state.mp, now + 1, "rounded up to 1")
 	expectEq(Economy.TryChange({ Gold = 0 }, "Gold", 5), true, "other keys still work")
 end)
-

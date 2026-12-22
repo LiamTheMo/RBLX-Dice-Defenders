@@ -4,6 +4,16 @@
 
 local RigJoint = {}
 
+-- Both a part and a bone can host an effect attachment. Use the joint's
+-- transformed frame for world positions, never the local Bone.CFrame.
+function RigJoint.Anchor(rig: any, name: string): (BasePart | Bone)?
+	local motor = if rig and rig.motors then rig.motors[name] else nil
+	if motor and motor.Part1 then
+		return motor.Part1
+	end
+	return if rig and rig.bones then rig.bones[name] else nil
+end
+
 function RigJoint.Position(rig: any, name: string): Vector3?
 	local motor = if rig and rig.motors then rig.motors[name] else nil
 	if motor and motor.Part1 then

@@ -9,7 +9,11 @@ local GOLD = { "#FFF0B0", HOT, "#AB8625" }
 local GREEN = { "#B9F0D0", "#55A883", MID }
 
 local function spear(id: string, size: number, n: number)
-	local beat = M.pop(id, "R03_Lance", GOLD, size, "PipFangDrops", GREEN, n)
+	local beat = M.pop(id, "R03_Lance", GOLD, size, "PipFangDrops", GOLD, n)
+	local drops = beat.layers[2]
+	drops.emit_dir, drops.spread = "Top", 80
+	drops.speed_range, drops.accel, drops.drag = { 6, 12 }, { 0, -37, 0 }, 2
+	drops.neon = true
 	beat.layers[1].dur_ms = 320
 	beat.layers[1].lifetime = 0.32
 	beat.layers[1].att_offset = { 0, 1.3, 0 }
@@ -41,7 +45,7 @@ return {
 	beats = {
 		idle = R.idleMotif("HexMark", GREEN, 2.4),
 		fire = M.fire("R03_Lance", GOLD, 2.1),
-		flight = M.flight("R03_Lance", "ThinStreak", GOLD, GREEN, 1.9, 2.9),
+		flight = M.flight("R03_Lance", "ThinStreak", GOLD, GREEN, 1.9, 2.9, 0.25),
 		hit = { normal = spear("normal", 1.9, 3), heavy = spear("heavy", 2.55, 4), boss = spear("boss", 3.3, 5) },
 		ability = {
 			spear("throw", 2.45, 3),
@@ -51,6 +55,10 @@ return {
 				name = "shelter",
 				dur_ms = 800,
 				layers = {
+					em("shelter_dome", "CORE", "Bubble", "low", 35, 720, 6.3, GREEN, "outCubic", "linearOut", {
+						count = 1, lifetime = 0.72, att_offset = { 0, 0.65, 0 }, neon = true,
+						alpha_keys = { { 0, 1 }, { 0.16, 0.44 }, { 0.76, 0.5 }, { 1, 1 } },
+					}),
 					em("shelter_canopy", "CORE", "HexMark", "low", 0, 750, 4.8, GREEN, "outCubic", "linearOut", {
 						count = 1,
 						lifetime = 0.75,

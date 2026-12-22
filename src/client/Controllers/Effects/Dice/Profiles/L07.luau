@@ -36,7 +36,7 @@ local function hit(sfx: string, k: number, chips: number, level: number)
 		ring = "TickRing",
 		hot = RAMP,
 		ramp = COOL,
-		heavy = function(s, kk)
+		heavy = function(s, _kk)
 			return G.burst("l07_hit_tags" .. s, "SealTag", "full", 0, 400, 5, 3, 8, PAPER, { size_start = 1.2 })
 		end,
 		boss = function(s, kk)
@@ -61,10 +61,10 @@ L07.beats = {
 				PAPER,
 				2,
 				2,
-				0.4,
+				1.45,
 				180,
-				{ 0, 0.4, 0 },
-				{ rot_speed = { -60, 60 } }
+				{ 0, 1.55, 0 },
+				{ rot_speed = { -30, 30 } }
 			),
 			K.stream("idle_glint", "SPARKS", "CrystalShard", "full", 0.5, RAMP, 2.5, 2, 0.5, 180, { 0, 0.4, 0 }),
 			K.steady("idle_glow", "GLOW", "SoftGlow", "full", 4.5, COOL, 0, { 0, 0.4, 0 }, 0.6),
@@ -227,5 +227,17 @@ L07.beats = {
 		G.burst("sm_shards", "CrystalShard", "full", 150, 350, 8, 3, 8, RAMP, { size_start = 0.6 }),
 	}),
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L07, {
+	summon = { { "frame", "rise", 5, L07.palette.hot } },
+	merge = { { "frame", "lens", 6, L07.palette.mid } },
+	flight = { { "frame", "skim", 1.6, L07.palette.hot } },
+	hit = { { "frame", "flare", 4, L07.palette.mid } },
+	seal = { { "frame", "lens", 5, L07.palette.mid } },
+	lattice = { { "chain", "orbit", 1.5, L07.palette.hot }, { "chain", "orbit", 1.5, "#FF4A5A", 180 } },
+	realm_drop = { { "frame", "fall", 6, L07.palette.mid } },
+	realm_close = { { "frame", "rise", 6, L07.palette.hot }, { "frame", "rise", 5, L07.palette.mid, 45, 0.15 } },
+})
 
 return L07

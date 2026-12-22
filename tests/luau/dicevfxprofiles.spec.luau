@@ -53,7 +53,7 @@ local STUDY = {
 	},
 	C07 = { -- emitter-first (W-155): orb, halo, smear, bloom and chain glows are emitters, the arc is the one Beam; hit variants carry _heavy / _boss
 		ids = "idle_glow fire_gather fire_muzzle flight_core flight_glow flight_smear hit_core hit_glow hit_sparks proc_arc proc_extra_core proc_extra_glow merge_ring merge_sparks summon_core summon_smoke_dust summon_sparks",
-		extra = "hit_core_heavy hit_glow_heavy hit_sparks_heavy hit_core_boss hit_glow_boss hit_sparks_boss fs_gather fs_flash fs_motes",
+		extra = "hit_core_heavy hit_glow_heavy hit_sparks_heavy hit_core_boss hit_glow_boss hit_sparks_boss fs_gather fs_flash fs_motes idle_arcs c07_fl_ribbon jump_arc jump_flash jump_sparks static_bolt static_glint flash_core flash_streaks thunder_bolt thunder_flash storm_arc storm_bolt storm_sparks",
 	},
 	C14 = { -- emitter-first (W-155/W-176): the slab mesh became stone HardGlow bars and the AnvilMark silhouette; every study id is present
 		ids = "idle_glow fire_slab fire_rise fire_smoke_dust flight_slab flight_trail flight_glow hit_flash hit_sparks hit_smoke_dust status_badge merge_ring merge_stars summon_slab summon_smoke_dust summon_sparks",
@@ -94,8 +94,8 @@ local STUDY = {
 		extra = "idle_ring fire_glow fire_links flight_halo flight_tip proc_wrap_links proc_wrap_glow proc_snap_glints status_links status_glow status_ticks summon_links2 hit_flash_heavy hit_spikes_heavy hit_smoke_dust_heavy hit_flash_boss hit_spikes_boss hit_smoke_dust_boss status_mark_link status_mark_glints status_mark_glow",
 	},
 	R05 = { -- emitter-first (W-155/W-180): crystals, dome and snowflake are Spike / Chip / HardGlow emitters; hit variants carry _heavy / _boss
-		ids = "idle_glow idle_motes fire_glow fire_flecks fl_core fl_core_halo fl_trail fl_sparks hit_core_flash hit_sparks hit_glow hit_flare slow_flecks snow_start snow_loop snow_motes snow_arc snow_end snow_arc_end freeze_tele freeze_shell freeze_crystals freeze_glow mg_ring mg_stars mg_flare mg_motes sm_core sm_spiral sm_flare",
-		extra = "idle_orbit idle_crystal fire_crystal fl_crystal fl_trail2 hit_fan hit_shards slow_glow snow_arm_b snow_arm_c freeze_ribs freeze_rim mg_glow sm_ring hit_core_flash_heavy hit_sparks_heavy hit_fan_heavy hit_glow_heavy hit_shards_heavy hit_flare_heavy hit_core_flash_boss hit_sparks_boss hit_fan_boss hit_glow_boss hit_shards_boss hit_flare_boss snow_loop_a snow_loop_b snow_loop_c snow_loop_glow snow_loop_motes snow_loop_arc",
+		ids = "idle_glow idle_motes fire_glow fire_flecks fl_core fl_trail hit_core_flash hit_sparks hit_glow hit_flare slow_flecks snow_start snow_loop snow_motes snow_arc snow_end snow_arc_end freeze_tele freeze_shell freeze_crystals freeze_glow mg_ring mg_stars mg_flare mg_motes sm_core sm_spiral sm_flare",
+		extra = "idle_orbit fire_crystal hit_fan hit_shards slow_glow snow_arm_b snow_arm_c freeze_ribs freeze_rim mg_glow sm_ring hit_core_flash_heavy hit_sparks_heavy hit_fan_heavy hit_glow_heavy hit_shards_heavy hit_flare_heavy hit_core_flash_boss hit_sparks_boss hit_fan_boss hit_glow_boss hit_shards_boss hit_flare_boss snow_loop_a snow_loop_b snow_loop_c snow_loop_glow snow_loop_motes snow_loop_arc fl_motes brittle_crack rime_crown rime_ice patch_ring patch_mist patch_fog fog_cast fog_wisps fog_mark fog_mist",
 		dropped = {
 			slow_nudge = "screen layers are refused for Rare",
 			freeze_nudge = "screen layers are refused for Rare",
@@ -112,8 +112,8 @@ local STUDY = {
 		dropped = { chain_nudge = "screen layers are refused for Rare" },
 	},
 	R06 = { -- emitter-first (W-155/W-180): orb, bubbles, droplets, splat and smoke are emitters; hit variants carry _heavy / _boss
-		ids = "idle_glow idle_drips fire_core fire_drops fire_glow fire_base fly_core fly_trail fly_glow fly_drops hit_flash hit_splat hit_cloud hit_mist stk_glow stk_pop stk_drops st_start_bubbles st_start_ring st_loop_drips st_loop_bob st_end_pop spr_swell spr_puff spr_beam spr_head mrg_ring mrg_stars mrg_flash mrg_motes sum_drop sum_splash sum_drops",
-		extra = "idle_bubbles fly_bubbles hit_drops hit_bubbles mrg_glow spr_glow st_start_drips st_loop_glow st_end_drips st_end_glow sum_glow hit_flash_heavy hit_splat_heavy hit_drops_heavy hit_bubbles_heavy hit_cloud_heavy hit_mist_heavy hit_flash_boss hit_splat_boss hit_drops_boss hit_bubbles_boss hit_cloud_boss hit_mist_boss stk1_b1 stk1_glow stk2_b1 stk2_b2 stk2_glow stk3_b1 stk3_b2 stk3_b3 stk3_glow stk4_b1 stk4_b2 stk4_b3 stk4_b4 stk4_glow stk1_b1_boss stk1_glow_boss stk2_b1_boss stk2_b2_boss stk2_glow_boss stk3_b1_boss stk3_b2_boss stk3_b3_boss stk3_glow_boss stk4_b1_boss stk4_b2_boss stk4_b3_boss stk4_b4_boss stk4_glow_boss pop1_pop pop1_glow pop1_drops pop2_pop pop2_glow pop2_drops pop3_pop pop3_glow pop3_drops pop4_pop pop4_glow pop4_drops",
+		ids = "idle_glow idle_drips fire_core fire_drops fire_glow fire_base fly_core fly_trail fly_drops hit_flash hit_splat hit_cloud hit_mist stk_glow stk_pop stk_drops st_start_bubbles st_start_ring st_loop_drips st_loop_bob st_end_pop spr_swell spr_puff spr_beam spr_head mrg_ring mrg_stars mrg_flash mrg_motes sum_drop sum_splash sum_drops",
+		extra = "fly_wing night_wing_left night_wing_right idle_bubbles hit_drops hit_bubbles mrg_glow spr_glow st_start_drips st_loop_glow st_end_drips st_end_glow sum_glow hit_flash_heavy hit_splat_heavy hit_drops_heavy hit_bubbles_heavy hit_cloud_heavy hit_mist_heavy hit_flash_boss hit_splat_boss hit_drops_boss hit_bubbles_boss hit_cloud_boss hit_mist_boss stk1_b1 stk1_glow stk2_b1 stk2_b2 stk2_glow stk3_b1 stk3_b2 stk3_b3 stk3_glow stk4_b1 stk4_b2 stk4_b3 stk4_b4 stk4_glow stk1_b1_boss stk1_glow_boss stk2_b1_boss stk2_b2_boss stk2_glow_boss stk3_b1_boss stk3_b2_boss stk3_b3_boss stk3_glow_boss stk4_b1_boss stk4_b2_boss stk4_b3_boss stk4_b4_boss stk4_glow_boss pop1_pop pop1_glow pop1_drops pop2_pop pop2_glow pop2_drops pop3_pop pop3_glow pop3_drops pop4_pop pop4_glow pop4_drops bloom_ring bloom_petals bloom_bite bloom_drops venom_sig venom_petal numb_lock numb_petals nightbloom_ring nightbloom_petals night_poison night_petals",
 		dropped = { spr_nudge = "screen layers are refused for Rare" },
 	},
 	XR05 = { -- emitter-first (W-155/W-180): orb, strands, rings, mast lance are emitters, link bars are beams; hit variants carry _heavy / _boss
@@ -520,7 +520,6 @@ end
 
 -- C04 Venomfang and C05 Deadeye (overhaul profiles): tests/luau/dicevfx_w1_commons2.spec.luau; R01-R04: tests/luau/dicevfx_w1_rares.spec.luau; L02, M01: tests/luau/dicevfx_w1_legmyth.spec.luau
 local TEMP_FROM = { -- TEMP profiles (copies of an old die's profile) -> the STUDY entry of that old die
-	C08 = "XC10",
 	E05 = "E04",
 	E06 = "E01",
 	E08 = "XE13",
@@ -530,21 +529,69 @@ local TEMP_FROM = { -- TEMP profiles (copies of an old die's profile) -> the STU
 	L05 = "XL07",
 	L06 = "XL09",
 	L08 = "XL02",
-	R07 = "XR05",
-	R08 = "XR05",
 	S01 = "XS01",
 	S02 = "XS02",
 }
 for id, from in TEMP_FROM do
 	STUDY[id] = STUDY[from]
 end
+-- Current Epic profiles have unique ability motifs and no longer reuse the retired donor layer lists.
+STUDY.E04 = {
+	ids = "beast_floor beast_mane beast_rim core danger_ring det_embers det_ring e04_fl_ribbon ember_tail ember_vortex embers fill_ring flame flame_fade flare flash flash_boss flash_heavy flight_glow flight_swirl ground_ring hit_embers hit_embers_boss hit_embers_heavy lick merge_flare merge_motes motes muzzle nova_bloom nova_crown nova_ring nova_sparks pool_floor pool_rim pool_sparks puff puff_boss puff_heavy rain rain_hit rain_wave rim_flame ring ring_boss ring_heavy rush rush_sparks merge_crown sky_ascend sky_ignition smoke smoke_boss smoke_heavy smoke_puff spiral_fire spiral_link spiral_twist star stars status_core status_embers status_flame status_flame_start status_glow streaks summon_embers summon_flare summon_glow swell swell_flame swirl tick wake",
+	extra = "",
+}
+STUDY.E05 = {
+	ids = "absolution_strip_floor absolution_strip_rim axe crush curse curse_links debris drag_links e05_mg_flash e05_mg_motes e05_mg_plate e05_mg_ring e05_mg_ring2 e05_sm_glow e05_sm_motes e05_sm_plate falling_stone flail_glint flecks flight_chips flight_core flight_tail idle_grit idle_left idle_right idle_seal impact impact_boss impact_chips impact_chips_boss impact_chips_heavy impact_heavy impact_wave impact_wave_boss impact_wave_heavy links quake_floor quake_rim quake_rocks shock shot_fl_ribbon stamp tether vigil_chain vigil_glint vigil_seal",
+	extra = "stone_veins",
+}
+STUDY.E06 = {
+	ids = "e06_mg_flash e06_mg_motes e06_mg_plate e06_mg_ring e06_mg_ring2 e06_sm_glow e06_sm_motes e06_sm_plate first flight_chips flight_core flight_tail gash_cross gash_down gash_up gash_wind idle_draft idle_drift idle_wisps impact impact_boss impact_chips impact_chips_boss impact_chips_heavy impact_heavy impact_wave impact_wave_boss impact_wave_heavy recoil recoil_fall release release_wind repeat_cut repeat_wave ruin_cut ruin_leaves ruin_vortex scent_drag scent_mark scent_wisp shot_fl_ribbon",
+	extra = "ruin_crosswind",
+}
+STUDY.E07 = {
+	ids = "bossrim_glow face fill_glow fill_moon fill_ring_a fill_ring_b fill_ring_c fire_collapse flare flight_chips flight_core flight_tail gather gravity_collapse grip_bands grip_lock ground_ring ground_shockwave hands hit_core hit_core_boss hit_core_heavy hit_glow hit_glow_boss hit_glow_heavy hit_motes_boss hit_motes_heavy idle_moon2 idle_planet mg_flare mg_motes moons motes orbit_ring pull_flash pull_glow rescue_pop rescue_pull rescue_trace rim_ring ripple_1 ripple_1_boss ripple_1_heavy ripple_2 ripple_2_boss ripple_2_heavy shot_fl_ribbon sm_flare sm_motes sm_ring stars status_end status_end_ring status_glow status_mark streaks tele_glow tele_motes tele_vortex throw_burst throw_pull throw_release throw_tether turn vortex well_floor well_lock well_rim well_shell well_traces",
+	extra = "grip_helix",
+}
+STUDY.E08 = {
+	ids = "duet_first duet_notes duet_second e08_mg_flash e08_mg_motes e08_mg_plate e08_mg_ring e08_mg_ring2 e08_sm_glow e08_sm_motes e08_sm_plate encore_flash encore_halo encore_notes finale_choir finale_chord finale_chorus finale_echo finale_notes finale_thread finale_wave flecks flight_chips flight_core flight_tail haunt_slow haunt_wisps idle_resonance idle_score idle_souls impact impact_boss impact_chips impact_chips_boss impact_chips_heavy impact_heavy impact_wave impact_wave_boss impact_wave_heavy note_gain note_pulse recital_chord recital_ghost recital_notes recital_portraits recital_strike recital_voice shot_fl_ribbon struck verse_note verse_soul vibration",
+	extra = "encore_stars finale_curl",
+}
+STUDY.E09 = {
+	ids = "bubble_shell bubble_wave burst_pop burst_spray burst_wave compressed crater_stones daze dent_shell droplets e09_mg_flash e09_mg_motes e09_mg_plate e09_mg_ring e09_mg_ring2 e09_sm_glow e09_sm_motes e09_sm_plate flight_chips flight_core flight_tail fracture idle_bubbles idle_foam idle_pressure impact impact_boss impact_chips impact_chips_boss impact_chips_heavy impact_heavy impact_wave impact_wave_boss impact_wave_heavy quake_blow quake_crater_floor quake_crater_rim quake_fall quake_jab rush_sparks rush_wave shot_fl_ribbon snap snap_foam",
+	extra = "quake_dust dent_contact",
+}
+STUDY.E10 = {
+	ids = "bite_eyes bite_pulse claws e10_mg_flash e10_mg_motes e10_mg_plate e10_mg_ring e10_mg_ring2 e10_sm_glow e10_sm_motes e10_sm_plate flight_chips flight_core flight_tail flood_curls flood_floor flood_rim idle_left idle_right idle_shadow idle_smoke impact impact_boss impact_chips impact_chips_boss impact_chips_heavy impact_heavy impact_wave impact_wave_boss impact_wave_heavy jaw_snap jaw_wisps jaws nue_dive nue_strike nue_wave pack pack_smoke pounce_dust pounce_fang shot_fl_ribbon toad_grip toad_snap toad_tongue",
+	extra = "pack_surge",
+}
+STUDY.E11 = {
+	ids = "chunk_flash chunk_inner chunk_sweep_arc chunk_sweep_arc2 chunk_tear chunk_text chunk_wash fire_palm fire_threads flight_chips flight_core flight_tail hit_flash hit_flash_boss hit_flash_heavy hit_glow hit_glow_boss hit_glow_heavy hit_inner_arc_boss hit_inner_arc_heavy hit_shards hit_shards_boss hit_shards_heavy hit_streak hit_streak_boss hit_streak_heavy hit_wisps hit_wisps_boss hit_wisps_heavy idle_shroud idle_sigil idle_souls merge_flare merge_glow merge_motes merge_shock merge_stars merge_swirl remold_break remold_grasp remold_palm remold_seal remold_souls remold_thread shot_fl_ribbon status_end_glow status_end_ring status_glow status_lit_motes status_pop status_pop_rays status_ring_mark status_segment_pop status_segments_lit stitch_gain stitch_knot stitch_wisps summon_flare summon_ground_arc summon_ground_sparks summon_wisps touch_hand touch_mark touch_star unmake_cloud unmake_cross unmake_shards windup_gather windup_pulse windup_ring",
+	extra = "remold_coil",
+}
+STUDY.E12 = {
+	ids = "calm_cut1 calm_cut2 calm_cut3 calm_cut4 calm_cut5 calm_lift calm_seal deep_bolts deep_rim deep_void e12_mg_flash e12_mg_motes e12_mg_plate e12_mg_ring e12_mg_ring2 e12_sm_glow e12_sm_motes e12_sm_plate fire_black fire_bolt fire_star flash_arcs flash_black flash_hot flight_chips flight_core flight_tail idle_arc idle_black idle_fuchsia impact impact_boss impact_chips impact_chips_boss impact_chips_heavy impact_heavy impact_wave impact_wave_boss impact_wave_heavy quake_bolts quake_fork quake_wave rush_arc rush_rise shot_fl_ribbon",
+	extra = "deep_echo quake_column",
+}
+STUDY.C08 = {
+	ids = "idle_fang_arc idle_glint fire_glint flight_cut c08_fl_ribbon c08_sum_glow c08_sum_sparks c08_merge_ring c08_merge_sparks hit_slash hit_cross hit_chips heavy_slash heavy_cross heavy_chips boss_slash boss_cross boss_chips",
+	extra = "flight_second_edge scissor_slash scissor_cross scissor_chips ambush_slash ambush_cross ambush_chips gore_marks charge_slash charge_cross charge_chips",
+}
+STUDY.R07 = {
+	ids = "idle_ring idle_pips fire_drum fire_wave fl_head fl_trail fl_beats r07_sm_glow r07_sm_motes r07_mg_ring r07_mg_motes normal_ring normal_sparks normal_hit heavy_ring heavy_sparks heavy_hit boss_ring boss_sparks boss_hit",
+	extra = "fl_rim r07_merge_cross bomb_ring bomb_chips finale_inner finale_outer finale_drum finale_victim_ring finale_victim_sparks finale_victim_hit cadence_tick cadence_chips encore_ring encore_tone tempo_chevrons score_first score_second score_third score_hit1 score_hit2 score_hit3 score_chip",
+}
+STUDY.R08 = {
+	ids = "idle_ring idle_flame idle_leaf fire_pink fire_leaf fl_head fl_tail fl_leaves r08_sm_glow r08_sm_motes r08_mg_ring r08_mg_motes normal_flame normal_leaves normal_ring heavy_flame heavy_leaves heavy_ring boss_flame boss_leaves boss_ring",
+	extra = "slow_leaf slow_ring slow_release bite_jaws bite_lower bite_bind spark_ring spark_petals spark_victim_flame spark_victim_petals bloodfire_ring bloodfire_petals bloodfire_victim_flame bloodfire_victim_petals nap_halo nap_leaf rage_flame rage_leaf rage_victim_flame rage_victim_petals",
+}
 -- C09-C20 use their current model/moveset concept sheets, replacing the retired
 -- donor studies. Keep the stable common-layer IDs and enumerate every distinct
 -- ability layer so missing or accidental effects still fail the study check.
 local function currentCommonStudy(id, abilities)
 	local prefix = id:lower()
 	return {
-		ids = "idle_motif fire_motif flight_head flight_trace normal_shape normal_motifs "
+		ids = (if id:sub(1, 1) == "R" then "idle_signature " else "idle_motif motif_fl_ribbon ")
+			.. "fire_motif flight_head flight_trace normal_shape normal_motifs "
 			.. "heavy_shape heavy_motifs boss_shape boss_motifs "
 			.. prefix
 			.. "_merge_ring "
@@ -560,7 +607,7 @@ local function currentCommonStudy(id, abilities)
 end
 STUDY.C09 = currentCommonStudy(
 	"C09",
-	"mark_reticle mark_feather peck_shape peck_motifs caw_pulse caw_motifs warn_pulse warn_motifs flock_cast_pulse flock_cast_motifs flock_dive_shape flock_dive_motifs"
+	"mark_reticle mark_feather peck_swoop warn_call flock_dive_swoop peck_shape peck_motifs caw_pulse caw_motifs warn_pulse warn_motifs flock_cast_pulse flock_cast_motifs flock_dive_shape flock_dive_motifs"
 )
 STUDY.C10 = currentCommonStudy(
 	"C10",
@@ -572,27 +619,27 @@ STUDY.C11 = currentCommonStudy(
 )
 STUDY.C12 = currentCommonStudy(
 	"C12",
-	"shove_shape shove_motifs slam_shape slam_motifs rescue_ring rescue_arcs snatch_ring snatch_arcs crush_ring crush_arcs crush_zone_pulse crush_zone_motifs"
+	"shove_shape shove_motifs slam_shape slam_motifs rescue_ring rescue_arcs snatch_ring snatch_lower snatch_arcs crush_ring crush_lower crush_arcs crush_zone_echo crush_zone_pulse crush_zone_motifs"
 )
 STUDY.C13 = currentCommonStudy(
 	"C13",
-	"tag_paper tag_stamp scribe_pulse scribe_motifs scatter_shape scatter_motifs seal_paper seal_stamp rain_cast_pulse rain_cast_motifs rain_tag_paper rain_tag_stamp"
+	"tag_paper tag_stamp scribe_pulse scribe_motifs scatter_shape scatter_motifs seal_paper seal_stamp rain_cast_pulse rain_cast_motifs rain_tag_paper rain_tag_stamp rain_slip"
 )
 STUDY.C14 = currentCommonStudy(
 	"C14",
-	"lucky_pulse lucky_motifs punt_shape punt_motifs bounty_pulse bounty_motifs giant_gold giant_stars jackpot_pulse jackpot_motifs"
+	"lucky_pulse lucky_motifs punt_shape punt_motifs bounty_pulse bounty_motifs giant_gold giant_tickets giant_stars jackpot_star jackpot_pulse jackpot_motifs"
 )
 STUDY.C15 = currentCommonStudy(
 	"C15",
-	"flight_blob_core normal_roll heavy_roll boss_roll reroll_blob reroll_shape hot_pulse hot_motifs gift_pulse gift_motifs sevens_rolls sevens_burst"
+	"c15_merge_violet flight_blob_core normal_roll heavy_roll boss_roll reroll_blob reroll_shape hot_pulse hot_motifs gift_pulse gift_motifs sevens_rolls sevens_burst"
 )
 STUDY.C16 = currentCommonStudy(
 	"C16",
-	"echo_impact echo_rebound ghost_impact ghost_rebound drum_impact drum_rebound afterglow_pulse afterglow_motifs chorus_impact chorus_rebound"
+	"echo_impact echo_rebound ghost_impact ghost_rebound drum_impact drum_rebound drum_third afterglow_pulse afterglow_motifs chorus_impact chorus_rebound"
 )
 STUDY.C17 = currentCommonStudy(
 	"C17",
-	"ring_first ring_second shout_cast_pulse shout_cast_motifs shout_target_first shout_target_second reverb_first reverb_second heel_shape heel_motifs bellow_cast_pulse bellow_cast_motifs bellow_target_first bellow_target_second"
+	"ring_first ring_second shout_cast_pulse shout_cast_motifs shout_target_first shout_target_second reverb_first reverb_second heel_shape heel_motifs heel_cage bellow_cast_pulse bellow_cast_motifs bellow_target_first bellow_target_second"
 )
 STUDY.C18 = currentCommonStudy(
 	"C18",
@@ -600,12 +647,19 @@ STUDY.C18 = currentCommonStudy(
 )
 STUDY.C19 = currentCommonStudy(
 	"C19",
-	"patch_ring patch_plus reverse_pulse reverse_motifs mend_ring mend_plus reversal_ring reversal_plus"
+	"c19_merge_cross patch_haste reversal_hands patch_ring patch_plus reverse_pulse reverse_motifs mend_ring mend_plus reversal_ring reversal_plus"
 )
 STUDY.C20 = currentCommonStudy(
 	"C20",
-	"curse_sigil curse_thread hammer_shape hammer_motifs spread_sigil spread_thread rain_cast_pulse rain_cast_motifs rain_target_sigil rain_target_thread"
+	"curse_sigil curse_thread hammer_shape hammer_motifs spread_sigil spread_thread rain_cast_pulse rain_cast_motifs rain_target_sigil rain_target_thread rain_nail hammer_floor"
 )
+for _, id in { "C09", "C10", "C11", "C12", "C15", "C16", "C17", "C20" } do
+	STUDY[id].extra = "idle_orbit"
+end
+STUDY.C10.extra ..= " heartstring_heart"
+STUDY.C15.extra ..= " imprint_pulse imprint_motifs"
+STUDY.C16.extra ..= " normal_knuckles heavy_knuckles boss_knuckles afterglow_knuckles"
+STUDY.C19.extra = "stitch_pulse stitch_motifs"
 STUDY.R09 = currentCommonStudy(
 	"R09",
 	"normal_curl heavy_curl boss_curl whip_thread whip_snap flip_shape flip_motifs flip_curl bind_pulse bind_motifs knot_wrap_shape knot_wrap_motifs knot_wrap_curl knot_thread knot_loop ballet_cast_pulse ballet_cast_motifs ballet_hit_shape ballet_hit_motifs ballet_hit_curl"
@@ -616,7 +670,7 @@ STUDY.R10 = currentCommonStudy(
 )
 STUDY.R11 = currentCommonStudy(
 	"R11",
-	"normal_note heavy_note boss_note heavy_drop_chevrons heavy_drop_ring heavy_target_shape heavy_target_motifs heavy_target_note well_ring well_pull well_haze weight_chevrons weight_ring crescendo_chevrons crescendo_ring finale_cast_pulse finale_cast_motifs finale_target_chevrons finale_target_ring"
+	"normal_note heavy_note boss_note heavy_drop_chevrons heavy_drop_ring heavy_target_shape heavy_target_motifs heavy_target_note well_ring well_pull well_haze weight_chevrons weight_ring crescendo_shape crescendo_motifs crescendo_note finale_cast_pulse finale_cast_motifs finale_target_shape finale_target_motifs finale_target_note"
 )
 STUDY.R12 = currentCommonStudy(
 	"R12",
@@ -625,17 +679,42 @@ STUDY.R12 = currentCommonStudy(
 local function currentRareStudy(id, identity)
 	local prefix = id:lower()
 	return {
-		ids = "flight_core flight_tail flight_chips impact impact_wave impact_chips "
+		ids = "flight_core flight_tail flight_chips shot_fl_ribbon impact impact_wave impact_chips "
 			.. "impact_heavy impact_wave_heavy impact_chips_heavy impact_boss impact_wave_boss impact_chips_boss "
-			.. prefix .. "_mg_ring " .. prefix .. "_mg_motes " .. prefix .. "_sm_glow " .. prefix .. "_sm_motes "
+			.. prefix
+			.. "_mg_ring "
+			.. prefix
+			.. "_mg_motes "
+			.. prefix
+			.. "_sm_glow "
+			.. prefix
+			.. "_sm_motes "
 			.. identity,
 		extra = "",
 	}
 end
-STUDY.R13 = currentRareStudy("R13", "idle_embers idle_oath fire_tip fire_flecks piercing_arrow_line piercing_arrow_tip piercing_arrow_drops piercing_follow_line piercing_follow_tip piercing_follow_drops charged_arrow_line charged_arrow_tip charged_arrow_drops blood_pool_floor blood_pool_rim pool_drops comet_charge comet_flare comet_fragments comet_hit_line comet_hit_tip comet_hit_drops")
-STUDY.R14 = currentRareStudy("R14", "idle_dust idle_shadow fire_seal fire_star fire_flecks drop_floor drop_rim drop_mist hush_seal hush_star hush_flecks dim_seal dim_star dim_flecks fold_seal fold_star fold_flecks wide_floor wide_rim wide_mist nightfall_cast_seal nightfall_cast_star nightfall_cast_flecks nightfall_field_floor nightfall_field_rim nightfall_field_mist")
-STUDY.R15 = currentRareStudy("R15", "idle_ticks idle_rhythm fire_clap fire_clap_back fire_pulse fire_chips clap_chain_clap clap_chain_clap_back clap_chain_pulse clap_chain_chips swap_pair_ring swap_pair_echo swap_pair_echo_back swap_pair_flecks again_pair_ring again_pair_echo again_pair_echo_back again_pair_flecks row_slide_ring row_slide_echo row_slide_echo_back row_slide_flecks slam_chain_clap slam_chain_clap_back slam_chain_pulse slam_chain_chips encore_pair_ring encore_pair_echo encore_pair_echo_back encore_pair_flecks")
-STUDY.R16 = currentRareStudy("R16", "idle_coin_glints idle_coin_ring fire_strike fire_shock fire_fragments vow_cost_coin vow_cost_oath vow_cost_coins vow_strike_strike vow_strike_shock vow_strike_fragments tithe_coin tithe_oath tithe_coins forfeit_cost_coin forfeit_cost_oath forfeit_cost_coins forfeit_strike_strike forfeit_strike_shock forfeit_strike_fragments")
+STUDY.R13 = currentRareStudy(
+	"R13",
+	"idle_embers idle_oath fire_tip fire_flecks piercing_arrow_line piercing_arrow_tip piercing_arrow_drops piercing_follow_line piercing_follow_tip piercing_follow_drops charged_arrow_line charged_arrow_tip charged_arrow_drops blood_pool_floor blood_pool_rim pool_drops comet_charge comet_flare comet_fragments comet_hit_line comet_hit_tip comet_hit_drops"
+)
+STUDY.R14 = currentRareStudy(
+	"R14",
+	"idle_dust idle_shadow fire_seal fire_star fire_flecks drop_floor drop_rim drop_mist hush_seal hush_star hush_flecks dim_seal dim_star dim_flecks fold_seal fold_star fold_flecks wide_floor wide_rim wide_mist nightfall_cast_seal nightfall_cast_star nightfall_cast_flecks nightfall_field_floor nightfall_field_rim nightfall_field_mist"
+)
+STUDY.R15 = currentRareStudy(
+	"R15",
+	"idle_ticks idle_rhythm fire_clap fire_clap_back fire_pulse fire_chips clap_chain_clap clap_chain_clap_back clap_chain_pulse clap_chain_chips swap_pair_ring swap_pair_echo swap_pair_echo_back swap_pair_flecks again_pair_ring again_pair_echo again_pair_echo_back again_pair_flecks row_slide_ring row_slide_echo row_slide_echo_back row_slide_flecks slam_chain_clap slam_chain_clap_back slam_chain_pulse slam_chain_chips encore_pair_ring encore_pair_echo encore_pair_echo_back encore_pair_flecks"
+)
+STUDY.R16 = currentRareStudy(
+	"R16",
+	"idle_coin_glints idle_coin_ring fire_strike fire_shock fire_fragments vow_cost_coin vow_cost_oath vow_cost_coins vow_strike_strike vow_strike_shock vow_strike_fragments tithe_coin tithe_oath tithe_coins forfeit_cost_coin forfeit_cost_oath forfeit_cost_coins forfeit_strike_strike forfeit_strike_shock forfeit_strike_fragments"
+)
+STUDY.R09.extra = "motif_fl_ribbon bind_left bind_right"
+STUDY.R10.extra = "motif_fl_ribbon omen_eye"
+STUDY.R11.extra = "motif_fl_ribbon"
+STUDY.R12.extra = "motif_fl_ribbon shelter_dome"
+STUDY.R14.extra = "idle_mist nightfall_veil"
+STUDY.R16.extra = "forfeit_ray vow_return_strike vow_return_shock vow_return_fragments"
 -- Ripple now has its own moves while the temporary copies keep the original study.
 STUDY.C06 = table.clone(STUDY.C06)
 STUDY.C06.ids = STUDY.C06.ids:gsub(" proc_badge", "")
@@ -696,7 +775,40 @@ for id, study in STUDY do
 	end)
 end
 
--- L07 emitter-first (W-155): >= 75% of layers are emitter / trail / beam / decal / screen, no mesh layer at all.
+test("Common move accents follow each victim, control direction and merge motif", function()
+	local function layer(id, key)
+		local found
+		each(require(Effects.Dice.Profiles[id]), function(_, beat)
+			for _, l in beat.layers do
+				if l.id == key then
+					found = l
+				end
+			end
+		end)
+		expect(found, id .. " missing " .. key)
+		return found
+	end
+	local moves = require(Effects.Dice.DiceMoves)
+	for _, route in { { "C06", "ribbon" }, { "C10", "sweep" }, { "C10", "bounce" } } do
+		local step = moves.steps(route[1], route[2])[1]
+		expectEq(step.from, "chain", route[2] .. " routes an endpoint pair to RippleRibbon")
+	end
+	expectEq(layer("C12", "crush_zone_pulse").texture, "FxTex_RingThin")
+	expectEq(layer("R05", "fog_mark").anchor, "enemy")
+	expectEq(layer("R06", "numb_lock").texture, "FxTex_CK_Chain")
+	expectEq(layer("C12", "snatch_ring").emit_dir, "Bottom")
+	expectEq(layer("C12", "snatch_lower").emit_dir, "Top")
+	expectEq(layer("C12", "crush_zone_echo").start_ms, 500)
+	expectEq(layer("C13", "rain_slip").emit_dir, "Bottom")
+	expectEq(layer("C20", "rain_nail").emit_dir, "Bottom")
+	expect(layer("C15", "c15_merge_ring").rot_speed[1] * layer("C15", "c15_merge_violet").rot_speed[1] < 0)
+	expectEq(layer("C19", "c19_merge_cross").texture, "FxTex_KA_Plus")
+	expect(layer("C18", "spin_first").rot_speed[1] > 0)
+	expectEq(layer("R08", "bite_jaws").emit_dir, "Bottom")
+	expectEq(layer("R08", "bite_lower").emit_dir, "Top")
+end)
+
+-- L07 remains emitter-first. A small full-quality geometry allowance supports animated talismans and seals.
 test("L07: emitter-first layer mix", function()
 	local profile = require(Effects.Dice.Profiles.L07)
 	local total, first, meshes = 0, 0, 0
@@ -705,12 +817,13 @@ test("L07: emitter-first layer mix", function()
 			total += 1
 			if l.kind == "mesh" then
 				meshes += 1
+				expect(l.tier == "full" and l.id:match("^grand_"), l.id .. " optional geometry")
 			elseif l.kind ~= "light" and l.kind ~= "badge" then
 				first += 1
 			end
 		end
 	end)
-	expectEq(meshes, 0)
+	expect(meshes <= 12, ("optional meshes %d/12"):format(meshes))
 	expect(first / total >= 0.75, ("emitter-first share %d/%d"):format(first, total))
 end)
 
@@ -923,13 +1036,14 @@ end)
 test(
 	"flight trails: aimed Streak sprites emit Front and sit a half-length behind the head (no forward needle)",
 	function()
-		local skip = { S01 = true, S02 = true } -- owner-approved flights
+		local native = { C02 = true, C03 = true, C05 = true }
 		for _, id in { "C02", "C03", "C05", "C06", "C07", "C09", "L04", "L06", "R02", "M01", "M02" } do
-			if skip[id] then
-				continue
-			end
 			local n = 0
 			for _, l in require(Effects.Dice.Profiles[id]).beats.flight.layers do
+				if native[id] and l.kind == "trail" and l.role == "TRAIL" then
+					n += 1
+					expect(l.lifetime > 0 and l.size_studs[1] > 0, id .. " has a visible carrier trail")
+				end
 				if l.aim and l.orient == "VelocityParallel" and l.att_offset and l.att_offset[3] > 0.5 then
 					n += 1
 					expect(
@@ -948,7 +1062,7 @@ test(
 					)
 				end
 			end
-			expect(n > 0, id .. " has no aimed trail layer")
+			expect(n > 0, id .. " has no aimed or carrier trail layer")
 		end
 	end
 )

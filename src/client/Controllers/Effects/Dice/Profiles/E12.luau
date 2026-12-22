@@ -99,7 +99,8 @@ return {
 		ability = {
 			F.beat("deep", 690, {
 				G.ring("deep_void", "RingThick", "low", 0, 590, 7.7, BLACK, { neon = false, anchor = "ground" }),
-				G.ring("deep_rim", "Shockwave", "low", 105, 570, 8.8, GOLD, { anchor = "ground" }),
+				G.ring("deep_rim", "RingThin", "low", 105, 570, 8.8, GOLD, { anchor = "ground" }),
+				G.ring("deep_echo", "RingThin", "full", 205, 475, 6.1, GOLD, { anchor = "ground" }),
 				G.burst("deep_bolts", "E14_Bolt3", "full", 55, 0.46, 8, 14, 1.4, RAMP),
 			}),
 			F.beat("flash", 430, {
@@ -119,12 +120,16 @@ return {
 					12,
 					1.6,
 					RAMP,
-					{ emit_dir = "Top", orient = "VelocityParallel", spread = 24, att_offset = TIP }
+					{ emit_dir = "Top", orient = "VelocityParallel", rot = { 0, 0 }, rot_speed = { 0, 0 }, spread = 24, att_offset = TIP }
 				),
 			}),
 			F.beat("quake", 790, {
 				G.decal("quake_fork", "KA_CrackNet", "low", 780, 16, 16, GOLD[2]),
 				G.ring("quake_wave", "Shockwave", "low", 60, 650, 15.7, RAMP, { anchor = "ground" }),
+				G.burst("quake_column", "ThinStreak", "full", 70, 0.48, 7, 21, 2.55, RAMP, {
+					emit_dir = "Top", spread = 11, anchor = "ground", orient = "VelocityParallel",
+					rot = { 0, 0 }, rot_speed = { 0, 0 }, squash = -0.72, drag = 3,
+				}),
 				G.burst("quake_bolts", "E14_Bolt2", "full", 0, 0.52, 10, 14, 1.6, GOLD),
 			}),
 			F.beat("calm", 680, { slash(1), slash(2), slash(3), slash(4), slash(5) }),

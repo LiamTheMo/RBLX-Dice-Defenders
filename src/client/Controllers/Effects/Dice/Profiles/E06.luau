@@ -99,13 +99,18 @@ return {
 			}),
 			F.beat("ripple", 520, {
 				cut("first", 0, 3.6, 65),
-				cut("repeat_cut", 145, 3, 65),
+				G.flash("repeat_cut", "CK_Crescent", "low", 145, 3, AIR, {
+					att_offset = { 1.05, 0.25, 0 }, rot = { 65, 65 }, rot_speed = { -145, -145 },
+				}),
 				G.ring("repeat_wave", "RingThin", "full", 150, 370, 5, MINT),
 			}),
 			F.beat("ruin", 710, {
 				cut("ruin_cut", 40, 6, 85),
+				G.flash("ruin_crosswind", "CK_Crescent", "full", 175, 5.2, MINT, {
+					att_offset = { -1.25, 0.65, 0 }, rot = { 108, 108 }, rot_speed = { -185, -185 },
+				}),
 				G.plate("ruin_vortex", "W1WindRing", "low", 15, 680, 6, AIR, 370, { anchor = "ground" }),
-				G.burst("ruin_leaves", "CK_Crescent", "full", 80, 0.57, 7, 16, 1.3, MINT, { emit_dir = "Top", spread = 75 }),
+				G.burst("ruin_leaves", "CK_Crescent", "full", 135, 0.57, 7, 16, 1.3, MINT, { emit_dir = "Top", spread = 75 }),
 			}),
 			F.beat("ruin_recoil", 1300, {
 				G.plate("recoil", "RingDash", "low", 0, 1200, 3.4, MINT, -48, { size_start = 7, att_offset = FOOT }),

@@ -31,16 +31,9 @@ function Raids.Shape(index: any): boolean
 	return Validate.IsInt(index, 1, #Config.List)
 end
 
--- The Rewards bundle of a reward entry: { Mats = { [tier] = n }, TraitCrystals?, Gems? } -> World 1 materials in Items.
+-- The Rewards bundle of a reward entry: { Items = { [id] = n }, TraitCrystals?, Gems? } (a fresh table: the caller may add to it).
 function Raids.Bundle(reward: any)
-	local bundle = { Gems = reward.Gems, TraitCrystals = reward.TraitCrystals }
-	if reward.Mats then
-		bundle.Items = {}
-		for tier, n in reward.Mats do
-			bundle.Items[Stages.Material[1][tier]] = n
-		end
-	end
-	return bundle
+	return { Gems = reward.Gems, TraitCrystals = reward.TraitCrystals, Items = if reward.Items then table.clone(reward.Items) else nil }
 end
 
 -- The raid of `index` at `now`: { Index, Id, Name, Desc, Stage, Modifier (Match fields), Boss (variant), Week, WeekEndsAt } or nil.

@@ -141,6 +141,7 @@ R.DATA = {
 			{ L("ring", "PipHoneycomb", "m"), L("burst", "Ember", "h", 100) }
 		),
 		colony_bite = r({ L("pop", "MandibleCrescent", "m") }, { L("burst", "AntTrail", "h", 50) }),
+		hatch = r({ L("ring", "PipHoneycomb", "m") }, { L("burst", "Ember", "h", 80) }),
 	},
 	R04 = {
 		fire = r({ L("fan", "C04_FangFlash", "h") }, { L("burst", "PipTripleBite", "h") }),

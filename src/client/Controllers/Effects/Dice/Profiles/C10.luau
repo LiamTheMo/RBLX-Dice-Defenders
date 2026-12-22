@@ -10,6 +10,22 @@ local function lash(id: string, size: number, n: number)
 	return M.pop(id, "CK_Crescent", RAMP, size, "ThinStreak", RAMP, n)
 end
 
+-- RippleRibbon draws the curved connection between victims.
+local function bounce()
+	local beat = M.pop("bounce", "RibbonHeart", RAMP, 2.4, "ThinStreak", RAMP, 3)
+	beat.layers[1].rot = { 22, 22 }
+	beat.layers[1].rot_speed = { -165, -165 }
+	return beat
+end
+
+local function carry()
+	local beat = M.pop("carry", "S01_PaintWhip", RAMP, 2.7, "RibbonHeart", RAMP, 3)
+	beat.layers[1].rot_speed = { 380, 380 }
+	beat.layers[2].emit_dir = "Top"
+	beat.layers[2].spread = 40
+	return beat
+end
+
 local function heartstring()
 	local beat = M.signal("heartstring_cast", "Spiral", RAMP, 4.5, "Sparkle4", RAMP, 5)
 	table.insert(beat.layers, em("heartstring_heart", "FLASH", "RibbonHeart", "low", 0, 550, 4.2, RAMP, "outCubic", "linearOut", {
@@ -45,23 +61,23 @@ return {
 					em("sweep_outer", "FLASH", "CK_Crescent", "low", 0, 260, 3.1, RAMP, "outCubic", "linearOut", {
 						count = 1,
 						lifetime = 0.26,
-						rot = { 15, 15 },
+						rot = { 15, 15 }, rot_speed = { 270, 270 },
 						neon = true,
 					}),
 					em("sweep_inner", "FLASH", "E11_Arc", "full", 60, 220, 2.5, RAMP, "outCubic", "linearOut", {
 						count = 1,
 						lifetime = 0.22,
-						rot = { -35, -35 },
+						rot = { -35, -35 }, rot_speed = { 320, 320 },
 						neon = true,
 					}),
 				},
 			},
-			lash("bounce", 2.4, 3),
-			M.pop("carry", "S01_PaintWhip", RAMP, 2.7, "ThinStreak", RAMP, 3),
+			bounce(),
+			carry(),
 			heartstring(),
 			M.pop("heartstring_sweep", "E11_ScytheArc2", RAMP, 3.4, "Sparkle4", RAMP, 5),
 		},
-		merge = B.merge("c10", RAMP, HOT, "Sparkle4"),
-		summon = B.summon("c10", RAMP, "Sparkle4"),
+		merge = B.merge("c10", RAMP, HOT, "Sparkle4", "Spiral"),
+		summon = B.summon("c10", RAMP, "Sparkle4", "RibbonHeart"),
 	},
 }

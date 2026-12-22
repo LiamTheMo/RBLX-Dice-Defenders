@@ -13,7 +13,8 @@ local FxCore = require(Effects.FxCore)
 local Orn = require(Effects.Dice.OrnamentData)
 local Movesets = require(Shared.Movesets)
 
-local NEW_TEX = { "FxTex_RankSigil", "FxTex_ScrollRibbon", "FxTex_AntSilhouette", "FxTex_MandibleCrescent", "FxTex_ThreeEyes" }
+local NEW_TEX =
+	{ "FxTex_RankSigil", "FxTex_ScrollRibbon", "FxTex_AntSilhouette", "FxTex_MandibleCrescent", "FxTex_ThreeEyes" }
 local EXPECT = {
 	R01 = {
 		flat = { "idle", "fire", "flight", "merge", "summon" },
@@ -32,7 +33,16 @@ local EXPECT = {
 	},
 	R04 = {
 		flat = { "idle", "fire", "flight", "merge", "summon" },
-		abilities = { "triplebite", "lockjaw", "glare", "glare_hang", "packhowl", "fangstorm", "hellbite_sweep", "hellbite" },
+		abilities = {
+			"triplebite",
+			"lockjaw",
+			"glare",
+			"glare_hang",
+			"packhowl",
+			"fangstorm",
+			"hellbite_sweep",
+			"hellbite",
+		},
 		clips = { "R04_idle", "R04_fire", "R04_cast" },
 	},
 }
@@ -159,7 +169,10 @@ for id, want in EXPECT do
 			expect(ids[moveId], moveId .. " is not a " .. id .. " move id")
 			for _, i in list do
 				expect(profile.beats.ability[i] ~= nil, moveId .. " -> ability " .. i)
-				expect(profile.beats.ability[i].name:find(moveId, 1, true) == 1, moveId .. " beat name " .. profile.beats.ability[i].name)
+				expect(
+					profile.beats.ability[i].name:find(moveId, 1, true) == 1,
+					moveId .. " beat name " .. profile.beats.ability[i].name
+				)
 			end
 		end
 	end)
@@ -243,10 +256,16 @@ for id in EXPECT do
 			seen[r] = b.name
 		end
 	end)
-	test(id .. ": idle is a themed aura (>= 4 emitters, >= 5 live) and the merge sting has its own ring sprite", function()
-		local idle = Logic.estimate(profile.beats.idle, "Full")
-		expect(idle.emitters >= 4 and idle.live >= 5, "idle " .. idle.emitters .. " emitters " .. idle.live .. " live")
-	end)
+	test(
+		id .. ": idle is a themed aura (>= 4 emitters, >= 5 live) and the merge sting has its own ring sprite",
+		function()
+			local idle = Logic.estimate(profile.beats.idle, "Full")
+			expect(
+				idle.emitters >= 4 and idle.live >= 5,
+				"idle " .. idle.emitters .. " emitters " .. idle.live .. " live"
+			)
+		end
+	)
 	local f = profile.beats.flight
 	table.insert(flights, f.layers[1].texture)
 	local tail = f.layers[2]

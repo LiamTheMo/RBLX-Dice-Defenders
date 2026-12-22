@@ -113,8 +113,10 @@ DiceMoves.MAP = {
 		warn = { s(4, "die") }, flock = { s(5, "die"), s(6, "victims") },
 	},
 	C10 = {
-		sweep = { s(1, "victims") }, bounce = { s(2, "victims") }, carry = { s(3, "victims") },
-		heartstring = { s(4, "die"), s(5, "victims") },
+		sweep = { s(1, "victims", { from = "chain" }) },
+		bounce = { s(2, "victims", { from = "chain" }) },
+		carry = { s(3, "victims") },
+		heartstring = { s(4, "die"), s(5, "victims", { from = "chain" }) },
 	},
 	C11 = {
 		surge = { s(1, "die") }, dash = { s(2, "victims") }, relay = { s(3, "die") },
@@ -134,7 +136,7 @@ DiceMoves.MAP = {
 	},
 	C15 = {
 		reroll = { s(1, "tgt") }, hot = { s(2, "die") }, gift = { s(3, "die") },
-		sevens = { s(4, "victims") },
+		sevens = { s(4, "victims") }, imprint = { s(5, "die") },
 	},
 	C16 = {
 		echo = { s(1, "tgt") }, ghost = { s(2, "victims") }, drum = { s(3, "victims") },
@@ -149,6 +151,7 @@ DiceMoves.MAP = {
 	},
 	C19 = {
 		patch = { s(1, "die") }, reverse = { s(2, "die") }, mend = { s(3, "die") }, reversal = { s(4, "die") },
+		stitch = { s(5, "cells") },
 	},
 	C20 = {
 		curse = { s(1, "tgt") }, hammer = { s(2, "tgt") }, spread = { s(3, "victims") },
@@ -172,6 +175,7 @@ DiceMoves.MAP = {
 		gnaw = { s(3, "victims", { from = "tgt" }) },
 		frenzy = { s(4, "die", { loop = 4 }) },
 		colony = { s(5, "die"), s(6, "victims", { ms = 160, from = "die", max = 8 }) },
+		hatch = { s(7, "cells") },
 	},
 	R04 = {
 		triplebite = { s(1, "victims", { from = "die" }) },
@@ -253,8 +257,8 @@ DiceMoves.MAP = {
 		slide = { s(4, "cells") }, slam = { s(5, "victims") }, encore = { s(6, "cells", { cells = "Sw" }) },
 	},
 	R16 = {
-		vow = { s(1, "die"), s(2, "victims"), s(2, "victims", { ms = 250 }) }, tithe = { s(3, "die") },
-		forfeit = { s(4, "die"), s(5, "victims") },
+		vow = { s(1, "die"), s(2, "victims"), s(6, "victims", { ms = 250 }) }, tithe = { s(3, "die") },
+		forfeit = { s(4, "die"), s(5, "victims", { from = "die" }) },
 	},
 	E01 = {
 		echo = { s(1, "tgt") },
@@ -278,6 +282,7 @@ DiceMoves.MAP = {
 		deepwinter = { s(7, "lane"), s(8, "centre"), s(9, "each", { ms = 200 }) },
 	},
 	E04 = {
+		nova = { s(10, "die"), s(11, "victims", { ms = 110 }) },
 		pool = { s(4, "zone") },
 		spiral = { s(5, "victims", { from = "prior" }) },
 		beast = { s(7, "lane"), s(6, "zone", { ms = 140 }) },

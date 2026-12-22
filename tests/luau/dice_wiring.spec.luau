@@ -79,7 +79,7 @@ local profiles = {
 	R04 = profile(),
 }
 
-local function setup()
+local function setup(impactPlayed: boolean?)
 	Wiring.Clear() -- first: its cancels must not land in the next test's call log
 	table.clear(calls)
 	cancels, now, clockNow, low = 0, 100, 0, false
@@ -88,6 +88,9 @@ local function setup()
 			return profiles[id]
 		end,
 		Play = function(id, phase, ctx)
+			if phase == "impact" and ctx.impactAudio then
+				ctx.impactAudio.played = impactPlayed == true
+			end
 			table.insert(calls, { id = id, phase = phase, ctx = ctx })
 			return true, handle(id .. "." .. phase)
 		end,
@@ -162,6 +165,16 @@ test("a die with no new profile returns false and plays nothing (old path keeps 
 	rec2.Distance = nil
 	expectEq(Wiring.Shot(rec2, g2), false, "no drawn shot (Distance nil)")
 	expectEq(#calls, 0, "nothing played")
+end)
+
+test("The original hit sound only stands in for a missing or throttled impact voice", function()
+	for _, ready in { true, false } do
+		setup(ready)
+		local rec, g = shot("R04")
+		expect(Wiring.Shot(rec, g))
+		Wiring.Step(0.5)
+		expectEq(calls.hit or 0, if ready then 0 else 1)
+	end
 end)
 
 test("shot identity follows seat and cell through launch, flight and impact", function()
@@ -365,16 +378,45 @@ test("R01 hex and XM02 boost glow are owned by the new status; other types are n
 	expectEq(calls[4].run.boss, true, "boss tint")
 end)
 
-test("a shot at a vanished enemy is dropped: travel cancelled, no impact visuals, the hit sound still plays", function()
+test("a shot at a vanished enemy is dropped without an impact or sound", function()
 	setup()
 	local rec, g, part = shot("R04")
 	Wiring.Shot(rec, g)
 	Wiring.CancelEnemy(part)
 	Wiring.Step(2)
 	expectEq(phases(), "R04.launch,R04.travel", "no impact")
-	expectEq(calls.hit, 1, "hit sound plays once (the enemy died while the shot flew)")
+	expectEq(calls.hit, nil, "a cancelled shot did not land")
 	expectEq(cancels, 1, "travel cancelled")
 	expectEq(Wiring.counts().pending, 0, "nothing left")
+end)
+
+test("a lethal landing sounds once before the remaining shots are cancelled", function()
+	setup()
+	local rec, g, part = shot("R04")
+	local start = Wiring.FlightClock()
+	Wiring.Shot(rec, g)
+	local other, later = shot("R04", { Flight = 0.8 }, { enemy = g.enemy })
+	Wiring.Shot(other, later)
+	now += 1 -- a fast room has already advanced past both flights
+	Wiring.Step(0.5)
+	expectEq(Wiring.FlightClock(), start + 0.5)
+	Wiring.CancelEnemy(part)
+	Wiring.Step(1)
+	expectEq(phases(), "R04.launch,R04.travel,R04.launch,R04.travel,R04.impact")
+	expectEq(calls.hit, 1)
+	expectEq(cancels, 1)
+end)
+
+test("area damage plays the victim hit immediately without a projectile or an extra cast", function()
+	setup()
+	local rec, g = shot("R04", { ImpactOnly = true })
+	rec.Flight, g.flight = nil, nil
+	expect(Wiring.Shot(rec, g))
+	expectEq(phases(), "R04.impact")
+	expectEq(calls[1].ctx.impactOnly, true)
+	expectEq(calls[1].ctx.cf, "I")
+	expectEq(calls.hit, 1)
+	expectEq(Wiring.counts().pending, 0)
 end)
 
 test("Det / Rf event rings: ageMs catch-up, 3 per second (2 on Low), stale events skipped", function()

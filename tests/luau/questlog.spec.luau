@@ -414,13 +414,20 @@ test("diceRows: one card per die, owned first, pips, claim ids, unowned locked",
 	expect(c.Section == "Dice" and c.Goal == 3 and c.Progress == 1 and c.Claimed == false, "C01 summary")
 	expectEq(#c.ClaimIds, 0, "the one finished quest is claimed")
 	expect(c.Pips[1].Claimed and not c.Pips[2].Done, "pips")
-	expect(string.find(c.Desc, "250", 1, true) == nil and string.find(c.Desc, "/", 1, true) ~= nil, "next open quest with its count")
+	expect(
+		string.find(c.Desc, "250", 1, true) == nil and string.find(c.Desc, "/", 1, true) ~= nil,
+		"next open quest with its count"
+	)
 	expectEq(QuestLogic.claimState(c), "Progress", "nothing to claim")
 	local open = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } })[1]
 	expectEq(table.concat(open.ClaimIds, ","), "DQ_C01_1,DQ_C01_2", "finished quests are claimable in order")
 	expectEq(QuestLogic.claimState(open), "Claim", "claim state")
 	expect(open.Gems ~= nil and open.Gold > 0, "waiting rewards add up")
-	expectEq(QuestLogic.claimableCount({}, { { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } }), 1, "badge counts dice")
+	expectEq(
+		QuestLogic.claimableCount({}, { { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } }),
+		1,
+		"badge counts dice"
+	)
 	expectEq(#QuestLogic.diceRows(nil), 64, "no meta: all locked")
 	expectEq(QuestLogic.diceRows(nil)[1].ClaimIds[1], nil, "nothing to claim")
 	local done = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 9, Evo = 0, Claimed = 7 } })[1]
@@ -432,9 +439,19 @@ test("Guidebook chapters: final per chapter, chapter in progress", function()
 		return { Id = id, Name = id, Goal = 1, Progress = 1, Section = "Guide", Chapter = chapter, Claimed = claimed }
 	end
 	local function final(id, chapter, claimed)
-		return { Id = id, Name = id, Goal = 1, Progress = 0, Section = "GuideFinal", Chapter = chapter, Claimed = claimed }
+		return {
+			Id = id,
+			Name = id,
+			Goal = 1,
+			Progress = 0,
+			Section = "GuideFinal",
+			Chapter = chapter,
+			Claimed = claimed,
+		}
 	end
 	local q = { step("G1", 1, true), step("G12", 2, false), final("GF", 1, false), final("GF2", 2, false) }
+	expectEq(QuestLogic.guideChapter(q), 1, "an unclaimed chapter I reward keeps chapter I on screen")
+	q[3].Claimed = true
 	expectEq(QuestLogic.guideChapter(q), 2, "chapter I claimed: chapter II shows")
 	expectEq(QuestLogic.guideFinal(q).Id, "GF2", "chapter II final")
 	expectEq(QuestLogic.guideFinal(q, 1).Id, "GF", "chapter I final on request")

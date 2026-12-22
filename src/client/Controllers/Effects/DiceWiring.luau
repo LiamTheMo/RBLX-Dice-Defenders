@@ -658,9 +658,6 @@ end
 
 local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 	local h = H()
-	if g.onImpact then
-		g.onImpact()
-	end
 	local ctx = {
 		dieKey = shotKey(rec),
 		remote = ownSeat ~= nil and (rec.Seat or 1) ~= ownSeat,
@@ -670,6 +667,7 @@ local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 		parent = g.parent,
 		reducedMotion = g.reduced,
 		ageMs = ageMs,
+		impactOnly = rec.ImpactOnly,
 		enemy = g.enemy.part,
 		pips = PipTier.pips(rec.Pp), -- the shooter's pip count (server Pp) -> hit VFX tier
 		tier = PipTier.tierOf(rec.Pp),
@@ -691,7 +689,21 @@ local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 	elseif not v2 and id == "XL08" and (g.enemy.kind == "Brute" or g.enemy.kind == "Boss") then
 		h.Play(id, if g.enemy.kind == "Boss" then "impact_boss" else "impact_heavy", ctx)
 	else
+		-- Dice.Play clones the context. Share this receipt so the generic impact
+		-- plays if the new voice is unavailable. A rate-limited cue is handled.
+		ctx.impactAudio = { played = false }
 		h.Play(id, "impact", ctx)
+	end
+	local receipt = ctx.impactAudio
+	if receipt then
+		receipt.closed = true
+		ctx.impactAudio = nil
+	end
+	if g.onImpact and not (receipt and receipt.played) then
+		g.onImpact()
+	end
+	if rec.ImpactOnly then
+		return
 	end
 	if v2 and id == "XM03" and ctx.boss then
 		h.Play(id, "ability", merged(ctx, { abilityIndex = 9 })) -- boss_extra beside hit.boss
@@ -707,6 +719,10 @@ function Wiring.Shot(rec, g): boolean
 	local profile = h.Get(id)
 	if profile == nil or rec.Id == 0 or rec.Distance == nil then
 		return false
+	end
+	if rec.ImpactOnly then
+		land(id, profile, rec, g, 0)
+		return true
 	end
 	local base = {
 		dieKey = shotKey(rec),
@@ -810,7 +826,6 @@ function Wiring.Shot(rec, g): boolean
 		land(id, profile, rec, g, late, gem)
 	end, g.enemy.part, true)
 	entry.cancel = cancel
-	entry.onImpact = g.onImpact -- a kill before the shot lands drops the entry: CancelEnemy still plays the hit sound
 	return true
 end
 
@@ -2944,6 +2959,12 @@ function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: strin
 	return (H().Play(id, "merge", ctx))
 end
 
+-- EnemyView timestamps displayed damage on this same render clock. Simulation
+-- time can run faster and retire a one-shot enemy before its impact plays.
+function Wiring.FlightClock(): number
+	return clock
+end
+
 function Wiring.Step(dt: number)
 	clock += dt
 	local i = 1
@@ -2987,9 +3008,6 @@ function Wiring.CancelEnemy(part)
 		if entry.part == part then
 			if entry.flying then
 				stop({ cancel = entry.cancel })
-				if entry.onImpact then
-					entry.onImpact()
-				end
 			end
 			table.remove(pending, i)
 		end

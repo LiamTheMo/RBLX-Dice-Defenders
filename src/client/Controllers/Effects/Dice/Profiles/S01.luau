@@ -18,6 +18,7 @@ local S01 = {}
 
 local MINT, PALE, TEAL, DEEP, NIGHT = "#7CFFB2", "#E8FFF2", "#2CC98A", "#0B5A3C", "#03160F"
 local GOLD = { "#FFF6C1", "#FFD25A", "#D9A93A" }
+local HULL = { "#DAA449", "#A98038", "#507A64" }
 local HOT = { PALE, PALE, MINT }
 local RAMP = { PALE, MINT, TEAL }
 local DARK = { MINT, TEAL, DEEP }
@@ -66,28 +67,28 @@ S01.beats = {
 		dur_ms = 2000,
 		loop = true,
 		flare = {
-			every = 8, -- "scan pulse": the beam widens to a board-wide scan for 0.9 s
+			every = 8, -- "scan pulse": the beam widens to a local scan for 0.9 s
 			beat = {
-				burst("fl_cone", "CORE", "TractorCone", "full", 0, 900, 14, HOT, {
+				burst("fl_cone", "CORE", "TractorCone", "full", 0, 900, 7.8, HOT, {
 					size_start = 5,
 					att_offset = { 0, 1.0, 0 },
 					alpha_keys = { { 0, 0.5 }, { 0.4, 0.35 }, { 1, 1 } },
 				}),
-				burst("fl_scan", "RING", "ScanSweep", "full", 0, 900, 18, RAMP, {
+				burst("fl_scan", "RING", "ScanSweep", "full", 0, 900, 8, RAMP, {
 					size_start = 6,
 					ground = true,
 					att_offset = { 0, M.FLOOR, 0 },
 					rot_speed = { 120, 120 },
 					alpha_keys = { { 0, 0.6 }, { 0.5, 0.4 }, { 1, 1 } },
 				}),
-				flash("fl_glow", "SoftGlow", 0, 700, 12, RAMP, { att_offset = SAUCER }),
+				flash("fl_glow", "Star4", 0, 700, 2.75, GOLD, { att_offset = SAUCER }),
 			},
 		},
 		layers = {
-			steady("idle_saucer", "CORE", "UfoSaucer", "low", 3.8, RAMP, { att_offset = SAUCER, vis = 0.35 }),
-			steady("idle_cone", "CORE", "TractorCone", "low", 7, { PALE, MINT, MINT }, {
+			steady("idle_saucer", "CORE", "UfoSaucer", "low", 5.1, HULL, { att_offset = SAUCER, vis = 0.12, neon = false }),
+			steady("idle_cone", "CORE", "TractorCone", "low", 6.4, DARK, {
 				att_offset = { 0, 0.9, 0 },
-				vis = 0.55,
+				vis = 0.66,
 			}),
 			stream("idle_motes", "SPARKS", "ManaMote", "full", 0.6, RAMP, {
 				rate = 10,
@@ -98,7 +99,7 @@ S01.beats = {
 				att_offset = { 0, -1.6, 0 },
 				rot_speed = { -90, 90 },
 			}),
-			stream("idle_drones", "SPARKS", "DroneDot", "full", 1.3, GOLD, {
+			stream("idle_drones", "SPARKS", "DroneDot", "full", 0.86, HULL, {
 				rate = 3,
 				lifetime = 2,
 				speed = 4,
@@ -106,12 +107,12 @@ S01.beats = {
 				spread = 12,
 				emit_dir = "Right",
 				att_offset = { -3.5, 3.2, 0 },
-				alpha_keys = { { 0, 1 }, { 0.2, 0.1 }, { 0.8, 0.1 }, { 1, 1 } },
+				alpha_keys = { { 0, 1 }, { 0.2, 0.35 }, { 0.8, 0.35 }, { 1, 1 } },
 			}),
 			steady("idle_scan", "RING", "ScanSweep", "full", 8, RAMP, {
 				ground = true,
 				pool = true,
-				rot_speed = { 40, 40 },
+				rot_speed = { 55, 55 },
 				vis = 0.65,
 			}),
 			steady("idle_pool", "GLOW", "SoftGlow", "full", 9, { MINT, DEEP, DEEP }, {
@@ -362,11 +363,12 @@ S01.beats = {
 					"low",
 					100,
 					800,
-					20,
+					10,
 					DARK,
-					{ size_start = 4, ground = true, att_offset = { 0, M.FLOOR, 0 } }
+					{ size_start = 3, ground = true, alpha_keys = { { 0, 0.75 }, { 1, 1 } }, att_offset = { 0, M.FLOOR, 0 } }
 				),
-				burst("as_saucer", "RING", "UfoSaucer", "full", 0, 900, 9, HOT, {
+				burst("as_saucer", "RING", "UfoSaucer", "full", 0, 900, 8, HULL, {
+					neon = false,
 					size_start = 3,
 					att_offset = { 0, 5.5, 0 },
 					alpha_keys = { { 0, 0.8 }, { 0.4, 0.1 }, { 1, 0.5 } },
@@ -379,21 +381,22 @@ S01.beats = {
 					emit_dir = "Top",
 				}),
 				M.screen("as_vignette", 0, 300, 0.2, NIGHT),
-				M.light("as_light", 0, 800, 18, 4, MINT),
+				M.light("as_light", 0, 800, 10, 1.2, TEAL),
 			}
 		),
 		M.beat(
 			"abduct_beams",
 			1000,
 			{ -- [11] TAP 2/4: a beam drops on every enemy and lifts it: cone, spinning motes, glow
-				burst("ab_ship", "CORE", "UfoSaucer", "full", 0, 950, 4, RAMP, {
+				burst("ab_ship", "CORE", "UfoSaucer", "full", 0, 950, 4.6, HULL, {
+					neon = false,
 					size_start = 2.2,
 					att_offset = { 0, 4.8, 0 },
 				}),
-				burst("ab_cone", "CORE", "TractorCone", "low", 0, 950, 7, { PALE, MINT, MINT }, {
+				burst("ab_cone", "CORE", "TractorCone", "low", 0, 950, 6.3, DARK, {
 					size_start = 2,
 					att_offset = { 0, 1.5, 0 },
-					alpha_keys = { { 0, 0.4 }, { 0.6, 0.3 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.64 }, { 0.6, 0.55 }, { 1, 1 } },
 				}),
 				burst("ab_motes", "SPARKS", "ManaMote", "full", 0, 950, 0.5, RAMP, {
 					count = 12,
@@ -403,12 +406,12 @@ S01.beats = {
 					emit_dir = "Top",
 					rot_speed = { 200, 400 },
 				}),
-				burst("ab_glow", "GLOW", "SoftGlow", "full", 0, 900, 4, HOT, { size_start = 1.5 }),
+				burst("ab_glow", "GLOW", "SoftGlow", "full", 0, 900, 2.7, DARK, { size_start = 1.2, alpha_keys = { { 0, 0.7 }, { 1, 1 } } }),
 			}
 		),
 		M.beat("abduct_pluck", 600, { -- [12] TAP 3/4: the pluck flash, enemies are snatched upward
-			flash("ap_flash", "Star12", 0, 250, 14, HOT, {}),
-			burst("ap_scan", "RING", "ScanSweep", "low", 0, 500, 22, RAMP, {
+			flash("ap_flash", "Star12", 0, 250, 6, RAMP, { alpha_keys = { { 0, 0.35 }, { 1, 1 } } }),
+			burst("ap_scan", "RING", "ScanSweep", "low", 0, 500, 13, DARK, {
 				size_start = 6,
 				ground = true,
 				rot_speed = { 200, 200 },
@@ -421,10 +424,11 @@ S01.beats = {
 				spread = 60,
 				emit_dir = "Top",
 			}),
-			burst("ap_glow", "GLOW", "SoftGlow", "full", 0, 500, 16, RAMP, { size_start = 4, ground = true }),
+			burst("ap_glow", "GLOW", "SoftGlow", "full", 0, 500, 5.5, DARK, { size_start = 2, ground = true, alpha_keys = { { 0, 0.65 }, { 1, 1 } } }),
 		}),
 		M.beat("abduct_depart", 600, { -- [13] TAP 4/4: the saucer leaves, mint motes fall like snow
-			burst("ad_saucer", "CORE", "UfoSaucer", "low", 0, 600, 7, HOT, {
+			burst("ad_saucer", "CORE", "UfoSaucer", "low", 0, 600, 6, HULL, {
+				neon = false,
 				speed = 18,
 				emit_dir = "Top",
 				att_offset = { 0, 4, 0 },
@@ -439,14 +443,15 @@ S01.beats = {
 				emit_dir = "Bottom",
 				att_offset = { 0, 5, 0 },
 			}),
-			burst("ad_glow", "GLOW", "SoftGlow", "full", 0, 500, 10, DARK, { size_start = 6, ground = true }),
+			burst("ad_glow", "GLOW", "SoftGlow", "full", 0, 500, 5, DARK, { size_start = 2, ground = true }),
 		}),
 	},
 	-- Summon: the saucer descends in a flash. Merge: the drones dock with the saucer.
 	summon = {
 		dur_ms = 500,
 		layers = {
-			burst("s01_sum_saucer", "CORE", "UfoSaucer", "low", 0, 500, 5, HOT, {
+			burst("s01_sum_saucer", "CORE", "UfoSaucer", "low", 0, 500, 5, HULL, {
+				neon = false,
 				speed = -6,
 				emit_dir = "Top",
 				att_offset = { 0, 6, 0 },
@@ -480,5 +485,24 @@ S01.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(S01, {
+	summon = { { "ring", "hover", 4, "#B88232" }, { "ring", "rise", 5, S01.palette.mid } },
+	merge = { { "ring", "lens", 6, S01.palette.hot }, { "disc", "rise", 3, S01.palette.mid } },
+	flight = { { "gem", "skim", 1.1, "#FFD259" } },
+	hit = { { "ring", "rise", 3, S01.palette.mid } },
+	tug = { { "ring", "rise", 3, S01.palette.hot } },
+	lift = { { "ring", "rise", 4, S01.palette.mid }, { "ring", "rise", 4, S01.palette.hot, 0, 0.13 } },
+	beam_drop = { { "ring", "hover", 4, "#B88232" }, { "ring", "rise", 4, S01.palette.mid } },
+	warden = { { "disc", "orbit", 3, S01.palette.mid } },
+	tithe = { { "gem", "rise", 1.4, "#FFD259" } },
+	escort = { { "disc", "orbit", 2.3, S01.palette.hot }, { "disc", "orbit", 2.3, S01.palette.mid, 180 } },
+	armada = { { "disc", "orbit", 2.3, S01.palette.mid }, { "disc", "orbit", 2.3, S01.palette.hot, 120 }, { "disc", "orbit", 2.3, S01.palette.mid, 240 } },
+	descent = { { "ring", "hover", 5, "#B88232" } },
+	abduct_beams = { { "ring", "hover", 4.5, "#AE7831" }, { "helix", "coil", 3.5, TEAL }, { "ring", "rise", 5, S01.palette.hot, 0, 0.1 } },
+	abduct_pluck = { { "ring", "rise", 5, S01.palette.mid }, { "ring", "rise", 4, S01.palette.hot, 0, 0.15 } },
+	abduct_depart = { { "ring", "rise", 4, TEAL, 0, 0, 2.5 } },
+})
 
 return S01

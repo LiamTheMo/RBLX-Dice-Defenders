@@ -1,5 +1,5 @@
 --!strict
--- R05 Frost (Rare), schema 2, EMITTER-FIRST (W-155/W-180): look only, the server owns every number. Source:
+-- R05 Haze (Rare), schema 2, EMITTER-FIRST (W-155/W-180): look only, the server owns every number. Source:
 -- _work_vfx\dice\R05\study.json + emitter_build.md. Zero meshes: the crystal fan is Spike emitters, shards are Chip kites,
 -- the snowflake is three Spike arms 60 degrees apart (chunky, floating above the enemy), the freeze dome is a translucent
 -- HardGlow disc with Spike ribs and a RingThick rim, rings are RingThin/RingDash, tails are locked Streaks.
@@ -8,10 +8,10 @@
 local R05 = {}
 local G = require(script.Parent.Parent.W1EpicRareFx)
 
--- UNDER (deep blue) is not on the sheet: it now equals CYAN so ramps stay #7FEFFF/#00D9FF/#E6FDFF-family.
-local WHITE, PALE, LIGHT, CYAN, UNDER = "#E6FDFF", "#BFF6FF", "#7FEFFF", "#00D9FF", "#00D9FF"
+-- Keep the bright ice attack separate from the muted blue-grey mist in the Haze icon.
+local WHITE, PALE, LIGHT, CYAN, UNDER = "#E6FDFF", "#BFF6FF", "#7FEFFF", "#00D9FF", "#6187A1"
 local BODY = { PALE, LIGHT, CYAN }
-local HALO = { LIGHT, CYAN, UNDER }
+local HALO = { PALE, "#9FC6D9", UNDER }
 local SHARD = { PALE, LIGHT, CYAN }
 local GLINT = { PALE, LIGHT, CYAN }
 
@@ -370,7 +370,8 @@ R05.beats = {
 			name = "brittle", dur_ms = 4000,
 			layers = {
 				em("brittle_crack", "CORE", "W2CrackVein", "low", 0, 4000, 3.5, BODY, "easeOut", "linearOut", {
-					count = 1, rate = 0.5, lifetime = 2, size_start = 3, speed = 0.01, anchor = "enemy", att_offset = { 0, 4.6, -0.6 },
+					count = 1, rate = 0.5, lifetime = 2, size_start = 3, speed = 0.01, anchor = "enemy", att_offset = { 0, 0.85, 0 },
+					locked_to_part = true, z_offset = 1.5,
 					alpha_keys = { { 0, 0.35 }, { 0.12, 0.1 }, { 0.8, 0.2 }, { 1, 1 } }, light_emission = 0.7,
 				}),
 			},
@@ -389,11 +390,11 @@ R05.beats = {
 					rate = 1, lifetime = 1, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
 					alpha_keys = { { 0, 0.65 }, { 0.5, 0.48 }, { 1, 0.7 } }, light_emission = 0.3, hold = true,
 				}),
-				em("patch_mist", "SMOKE-DUST", "W2ColdMist", "low", 0, 1000, 4, BODY, "easeOut", "linearOut", {
+				em("patch_mist", "SMOKE-DUST", "W2ColdMist", "low", 0, 1000, 5, HALO, "easeOut", "linearOut", {
 					rate = 4, lifetime = 1.2, emit_dir = "Top", speed = 2, spread = 120,
 					alpha_keys = { { 0, 0.7 }, { 0.5, 0.45 }, { 1, 1 } }, neon = false, hold = true,
 				}),
-				em("patch_fog", "GLOW", "W2ColdMistSheet", "full", 0, 1000, 11, HALO, "snap", "linearOut", {
+				em("patch_fog", "GLOW", "W2GroundFrost", "full", 0, 1000, 11, HALO, "snap", "linearOut", {
 					rate = 0.5, lifetime = 2, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
 					alpha_keys = { { 0, 1 }, { 0.2, 0.83 }, { 0.8, 0.83 }, { 1, 1 } }, neon = false, hold = true,
 				}),
@@ -410,10 +411,11 @@ R05.beats = {
 			name = "fog_victim", dur_ms = 1000, loop = true,
 			layers = {
 				em("fog_mark", "RING", "W2Snowflake", "low", 0, 1000, 2.8, BODY, "snap", "linearOut", {
-					rate = 1, lifetime = 1, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", anchor = "ground",
+					count = 1, rate = 1, lifetime = 1, anchor = "enemy", att_offset = { 0, 3, 0 },
+					locked_to_part = true, orient = "FacingCameraWorldUp", rot_speed = { 35, 35 },
 					alpha_keys = { { 0, 0.5 }, { 0.5, 0.3 }, { 1, 0.6 } }, hold = true,
 				}),
-				em("fog_mist", "SMOKE-DUST", "W2ColdMist", "full", 0, 1000, 1.8, HALO, "easeOut", "linearOut", {
+				em("fog_mist", "SMOKE-DUST", "W2ColdMist", "full", 0, 1000, 3.5, HALO, "easeOut", "linearOut", {
 					rate = 2, lifetime = 1.2, speed = 0.4, emit_dir = "Top", anchor = "enemy",
 					alpha_keys = { { 0, 1 }, { 0.3, 0.4 }, { 0.8, 0.6 }, { 1, 1 } }, neon = false, hold = true,
 				}),
@@ -596,10 +598,9 @@ R05.beats = {
 	merge = {
 		dur_ms = 500,
 		layers = {
-			em("mg_ring", "RING", "RingThin", "low", 0, 350, 3.6, { PALE, LIGHT, CYAN }, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.35,
-				att_offset = { 0, 1.4, 0 },
+			em("mg_ring", "RING", "W2FrostRing", "low", 0, 350, 5.4, { PALE, LIGHT, CYAN }, "outCubic", "linearOut", {
+				count = 1, lifetime = 0.35, size_start = 2,
+				speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", att_offset = { 0, -1.85, 0 },
 				neon = true,
 			}),
 			em("mg_stars", "SPARKS", "Star4", "low", 0, 300, 1.6, GLINT, "linearOut", "linearOut", {
@@ -612,7 +613,7 @@ R05.beats = {
 				rot_speed = { -250, 250 },
 				neon = true,
 			}),
-			em("mg_flare", "FLASH", "Flare", "full", 0, 200, 3.0, { LIGHT, LIGHT, CYAN }, "easeOut", "linearOut", {
+			em("mg_flare", "FLASH", "W2Snowflake", "full", 0, 200, 3.0, { LIGHT, LIGHT, CYAN }, "easeOut", "linearOut", {
 				count = 1,
 				lifetime = 0.2,
 				att_offset = { 0, 1.4, 0 },
@@ -643,7 +644,7 @@ R05.beats = {
 					neon = true,
 				}
 			),
-			em("mg_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.0, HALO, "easeOut", "linearOut", {
+			em("mg_glow", "GLOW", "W2ColdMist", "full", 0, 300, 4.1, HALO, "easeOut", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
 				att_offset = { 0, 1.4, 0 },
@@ -694,10 +695,9 @@ R05.beats = {
 				alpha_keys = { { 0, 0.45 }, { 0.3, 0.5 }, { 1, 1 } },
 				neon = true,
 			}),
-			em("sm_ring", "RING", "RingThin", "full", 0, 300, 3.4, HALO, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.1, 0 },
+			em("sm_ring", "RING", "W1WindRing", "full", 0, 300, 5.4, HALO, "outCubic", "linearOut", {
+				rot_speed = { 180, 180 }, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
+				count = 1, lifetime = 0.3, att_offset = { 0, -1.85, 0 },
 				neon = true,
 			}),
 		},

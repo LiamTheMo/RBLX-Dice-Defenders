@@ -292,7 +292,10 @@ test("objects: hits match the library, part budgets hold, layer sets exist", fun
 		Data.Objects.EggSac.Body.X <= 6 and Data.Objects.EggSac.Body.Y < 8,
 		"egg sac is under 1 cell (about 5 studs) wide (mockup 30/15/08)"
 	)
-	expect(Data.Objects.Chrysalis.Body.X <= 6 and Data.Objects.Chrysalis.Body.Y > 7 and Data.Objects.Chrysalis.Body.Y <= 10, "chrysalis is about 1 cell wide x 1.5 cells tall (mockup 24/12/18)")
+	expect(
+		Data.Objects.Chrysalis.Body.X <= 6 and Data.Objects.Chrysalis.Body.Y > 7 and Data.Objects.Chrysalis.Body.Y <= 10,
+		"chrysalis is about 1 cell wide x 1.5 cells tall (mockup 24/12/18)"
+	)
 	expect(
 		Data.Layers.SacIdle[1].window[2] <= 9.5 and Data.Layers.CocoonIdle[1].window[2] <= 10,
 		"idle motes end with the object"
@@ -525,23 +528,31 @@ local function badKeys(keys: any): string?
 	return nil
 end
 
-test("every King Ant layer's size / transparency / color sequence is valid for Roblox (t=0 first, t=1 last, ascending)", function()
-	local checked = 0
-	for name, layers in Data.Layers do
-		for i, layer in layers do
-			for _, field in { "size", "transparency", "color", "squash" } do
-				local why = badKeys(layer[field])
-				expect(why == nil, name .. "[" .. i .. "]." .. field .. ": " .. tostring(why))
-				checked += 1
+test(
+	"every King Ant layer's size / transparency / color sequence is valid for Roblox (t=0 first, t=1 last, ascending)",
+	function()
+		local checked = 0
+		for name, layers in Data.Layers do
+			for i, layer in layers do
+				for _, field in { "size", "transparency", "color", "squash" } do
+					local why = badKeys(layer[field])
+					expect(why == nil, name .. "[" .. i .. "]." .. field .. ": " .. tostring(why))
+					checked += 1
+				end
 			end
 		end
+		expect(checked > 0, "checked something")
 	end
-	expect(checked > 0, "checked something")
-end)
+)
 
 test("the arena cap fits the 30 x 18 board and the boss scale constant matches the 15-stud boss", function()
 	expect(Data.ArenaCap <= 28, "arena cap is inside the board")
-	expectNear(Data.Scale(Worlds.TargetHeight.Boss), 15 / 52, 1e-9, "Scale(15) is the KB the flat() boss option divides by")
+	expectNear(
+		Data.Scale(Worlds.TargetHeight.Boss),
+		15 / 52,
+		1e-9,
+		"Scale(15) is the KB the flat() boss option divides by"
+	)
 	for name in Data.BossScaled do
 		expect(Data.Layers[name] ~= nil, name .. " is a layer set")
 	end

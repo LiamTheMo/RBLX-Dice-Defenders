@@ -90,7 +90,10 @@ test("the flag and the per-die list switch the new models off (fallback to the o
 	local was = DiceOverhaul.Enabled
 	expect(DiceOverhaul.Active("C03") and DiceOverhaul.Models("C03") ~= nil, "default ON for a W1 die")
 	expect(not DiceOverhaul.Active("C06") and DiceOverhaul.Models("C06") == nil, "other dice never")
-	expect(Gen.Orn.R01 ~= nil and DiceOverhaul.Orn("R01") == nil, "R01 has an uploaded charm but no Charm entry: not loaded")
+	expect(
+		Gen.Orn.R01 ~= nil and DiceOverhaul.Orn("R01") == nil,
+		"R01 has an uploaded charm but no Charm entry: not loaded"
+	)
 	expectEq(next(DiceOverhaul.Charm), nil, "O-030: no W1 die keeps a floating charm")
 	DiceOverhaul.Enabled = false
 	expect(not DiceOverhaul.Active("C03"), "flag off: inactive")
@@ -286,6 +289,39 @@ test("Combat effects follow server victims, marked enemies and zone positions", 
 	end
 end)
 
+test("staged target and area hits survive a same-packet kill without keeping the victim alive", function()
+	for _, move in { "S02.arrow", "R04.hellbite", "L03.crimson" } do
+		reset()
+		enemy(9)
+		local id, key = DiceMoves.parse(move)
+		local host = env()
+		host.world.dieAt = nil
+		host.dieCf = function()
+			return { Position = "caster" }
+		end
+		host.world.atPart = function(part)
+			expect(part.Parent ~= nil, "a destroyed part must not be sampled")
+			return { Position = "entrance" }
+		end
+		local rec = marker(move, { Tg = 9, Ids = { 9 }, VisualIds = { 9 } })
+		DiceMovePlayer.run(host, rec, id, key)
+		enemies[9].part.Parent = nil
+		enemies[9] = nil
+		table.clear(plays)
+		for _, deferred in laters do
+			deferred.fn()
+		end
+		expectEq(#plays, 1, move)
+		local ctx = plays[1].ctx
+		expectEq(ctx.cf.Position, "entrance", move)
+		expectEq(ctx.enemy, nil, move)
+		if move == "R04.hellbite" then
+			expectEq(ctx.from, "caster")
+			expectEq(ctx.to, "entrance")
+		end
+	end
+end)
+
 test("Second Vow flashes once per buff window and per caster", function()
 	reset()
 	local e = env()
@@ -442,7 +478,46 @@ test("move player: the same marker twice in one frame plays once", function()
 	DiceMovePlayer.forget(function(k)
 		table.insert(freed, k)
 	end, "1:4")
-	expectEq(#freed, DiceMoves.EACH_MAX, "per-victim slots are forgotten with the die")
+	expectEq(#freed, DiceMoves.EACH_HARD_MAX, "all full-quality victim slots are forgotten with the die")
+end)
+
+test("Ribbonlash chains use the previous victim and Vowcoin's return hit has its own throttle key", function()
+	reset()
+	enemy(11)
+	enemy(12)
+	local e = env()
+	DiceMovePlayer.run(e, marker("C10.bounce", { Ids = { 11, 12 } }), "C10", "bounce")
+	laters[1].fn()
+	expectEq(plays[2].ctx.from, enemies[11].part, "previous victim")
+	expectEq(plays[2].ctx.to, enemies[12].part, "next victim")
+
+	reset()
+	enemy(11)
+	DiceMovePlayer.run(e, marker("R16.vow", { Ids = { 11 } }), "R16", "vow")
+	expectEq(laters[1].d, 0.25, "second strike delay")
+	laters[1].fn()
+	expectEq(#plays, 3, "cost and two strikes")
+	expect(plays[2].ctx.abilityIndex ~= plays[3].ctx.abilityIndex, "return strike survives repeat filtering")
+end)
+
+test("merge markers land on the actual upgraded, copied and hatched cells", function()
+	reset()
+	local e = env()
+	e.world.cellCf = function(side, cell, _, up)
+		return { side = side, cell = cell, up = up }
+	end
+	DiceMovePlayer.run(e, marker("C19.stitch", { Cl = { 7 }, ClSeat = 2 }), "C19", "stitch")
+	DiceMovePlayer.run(e, marker("R03.hatch", { Cl = { 12 } }), "R03", "hatch")
+	DiceMovePlayer.run(e, marker("C15.imprint", { Mo = { Cell = 4 } }), "C15", "imprint")
+	expectEq(#plays, 3, "one effect per merge")
+	expectEq(plays[1].ctx.cf.side, 2, "teammate board")
+	expectEq(plays[1].ctx.cf.cell, 7, "upgraded cell")
+	expectEq(plays[2].ctx.cf.cell, 12, "duplicate")
+	expectEq(plays[3].ctx.abilityIndex, 5, "copy flash")
+	reset()
+	DiceMovePlayer.run(e, marker("C19.stitch", { Cl = {}, ClSeat = 2 }), "C19", "stitch")
+	expectEq(#plays, 1, "haste pulse even when all recipients are capped")
+	expectEq(plays[1].ctx.dieKey, "1:4", "haste-only pulse stays with the source")
 end)
 
 -- DiceWiring with a fake host
@@ -643,99 +718,102 @@ test("oath blade slots: eight distinct spots behind the helm, inside the fan", f
 	expectEq(roll1, 0, "the first oath hangs in the middle")
 end)
 
-test("wiring: a summoned die gets exactly one idle once it is full size; merge, sell and a re-summon keep one", function()
-	setup()
-	local realTypeof = typeof
-	typeof = function(x)
-		return if type(x) == "table" and x.fakePart then "Instance" else realTypeof(x)
-	end
-	local size = 0.004 -- MIN_DIE_SCALE * 4: the summon animation's first frame
-	local part = {
-		fakePart = true,
-		Parent = {},
-		CFrame = {
-			ToObjectSpace = function()
-				return "rel"
+test(
+	"wiring: a summoned die gets exactly one idle once it is full size; merge, sell and a re-summon keep one",
+	function()
+		setup()
+		local realTypeof = typeof
+		typeof = function(x)
+			return if type(x) == "table" and x.fakePart then "Instance" else realTypeof(x)
+		end
+		local size = 0.004 -- MIN_DIE_SCALE * 4: the summon animation's first frame
+		local part = {
+			fakePart = true,
+			Parent = {},
+			CFrame = {
+				ToObjectSpace = function()
+					return "rel"
+				end,
+			},
+		}
+		setmetatable(part, {
+			__index = function(_, key)
+				return if key == "Size" then { Y = size } else nil
 			end,
-		},
-	}
-	setmetatable(part, {
-		__index = function(_, key)
-			return if key == "Size" then { Y = size } else nil
-		end,
-	})
-	Wiring.setWorld({
-		parent = "folder",
-		reduced = function()
-			return false
-		end,
-		size = function()
-			return 4
-		end,
-		dieAt = function()
-			return part
-		end,
-		cellCf = function(side, cell, _, up)
-			return { side = side, cell = cell, up = up }
-		end,
-	})
-	local function idles()
-		local n = 0
+		})
+		Wiring.setWorld({
+			parent = "folder",
+			reduced = function()
+				return false
+			end,
+			size = function()
+				return 4
+			end,
+			dieAt = function()
+				return part
+			end,
+			cellCf = function(side, cell, _, up)
+				return { side = side, cell = cell, up = up }
+			end,
+		})
+		local function idles()
+			local n = 0
+			for _, c in calls do
+				if c.phase == "idle" then
+					n += 1
+				end
+			end
+			return n
+		end
+		local function cancels()
+			local n = 0
+			for _, c in calls do
+				if c.cancel == "C03.idle" then
+					n += 1
+				end
+			end
+			return n
+		end
+		local g = { arena = "Solo", own = true, wave = 1 }
+		Wiring.Board(1, {}, g) -- first sync: empty board
+		Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g) -- summon while the die is still ~0 size
+		expectEq(idles(), 0, "no idle is anchored on a die that is still scaling up")
+		Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g)
+		Wiring.Step(0.05)
+		expectEq(idles(), 0, "still scaling: still no idle, and no duplicate waiters")
+		size = 4
+		Wiring.Step(0.2)
+		expectEq(idles(), 1, "one idle once the die is full size")
+		local first
 		for _, c in calls do
 			if c.phase == "idle" then
-				n += 1
+				first = c
 			end
 		end
-		return n
+		expect(first and first.ctx.anchor == part and first.ctx.dieKey ~= nil, "anchored on the die's Body part")
+		Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g)
+		Wiring.Step(0.5)
+		expectEq(idles(), 1, "later snapshots do not respawn it")
+		-- merge: two dice -> one (the survivor keeps its idle, the consumed cell's goes)
+		Wiring.Board(1, { [3] = { T = "C03", P = 1 }, [4] = { T = "C03", P = 1 } }, g)
+		Wiring.Step(0.5)
+		expectEq(idles(), 2, "second die, second idle")
+		Wiring.Board(1, { [3] = { T = "C03", P = 2 } }, g)
+		Wiring.Step(0.5)
+		expectEq(idles(), 2, "merge: the survivor's idle is not respawned")
+		expectEq(cancels(), 1, "merge: the consumed cell's idle is cancelled")
+		Wiring.Board(1, {}, g) -- sell
+		expectEq(cancels(), 2, "sell removes the idle")
+		size = 0.004
+		Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g) -- summon again on the just-sold cell, same die id
+		size = 4
+		Wiring.Step(0.3)
+		expectEq(idles(), 3, "a summon right after a sell builds a fresh idle")
+		Wiring.Board(1, nil, g)
+		expectEq(cancels(), 3, "a board wipe removes it")
+		Wiring.Step(0.5)
+		expectEq(idles(), 3, "no waiter resurrects it")
+		typeof = realTypeof
+		Wiring.Clear()
 	end
-	local function cancels()
-		local n = 0
-		for _, c in calls do
-			if c.cancel == "C03.idle" then
-				n += 1
-			end
-		end
-		return n
-	end
-	local g = { arena = "Solo", own = true, wave = 1 }
-	Wiring.Board(1, {}, g) -- first sync: empty board
-	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g) -- summon while the die is still ~0 size
-	expectEq(idles(), 0, "no idle is anchored on a die that is still scaling up")
-	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g)
-	Wiring.Step(0.05)
-	expectEq(idles(), 0, "still scaling: still no idle, and no duplicate waiters")
-	size = 4
-	Wiring.Step(0.2)
-	expectEq(idles(), 1, "one idle once the die is full size")
-	local first
-	for _, c in calls do
-		if c.phase == "idle" then
-			first = c
-		end
-	end
-	expect(first and first.ctx.anchor == part and first.ctx.dieKey ~= nil, "anchored on the die's Body part")
-	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g)
-	Wiring.Step(0.5)
-	expectEq(idles(), 1, "later snapshots do not respawn it")
-	-- merge: two dice -> one (the survivor keeps its idle, the consumed cell's goes)
-	Wiring.Board(1, { [3] = { T = "C03", P = 1 }, [4] = { T = "C03", P = 1 } }, g)
-	Wiring.Step(0.5)
-	expectEq(idles(), 2, "second die, second idle")
-	Wiring.Board(1, { [3] = { T = "C03", P = 2 } }, g)
-	Wiring.Step(0.5)
-	expectEq(idles(), 2, "merge: the survivor's idle is not respawned")
-	expectEq(cancels(), 1, "merge: the consumed cell's idle is cancelled")
-	Wiring.Board(1, {}, g) -- sell
-	expectEq(cancels(), 2, "sell removes the idle")
-	size = 0.004
-	Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g) -- summon again on the just-sold cell, same die id
-	size = 4
-	Wiring.Step(0.3)
-	expectEq(idles(), 3, "a summon right after a sell builds a fresh idle")
-	Wiring.Board(1, nil, g)
-	expectEq(cancels(), 3, "a board wipe removes it")
-	Wiring.Step(0.5)
-	expectEq(idles(), 3, "no waiter resurrects it")
-	typeof = realTypeof
-	Wiring.Clear()
-end)
+)

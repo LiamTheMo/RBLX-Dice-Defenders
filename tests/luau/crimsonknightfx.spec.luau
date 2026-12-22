@@ -188,19 +188,16 @@ test("curves: pop overshoots and settles, ghosts every 45 ms fade out, link orbi
 	expectEq(y, 0, "ballistic starts at the origin")
 end)
 
-test(
-	"the registry routes every Crimson Knight ability, object kind and the W1B3 look",
-	function()
-		for _, id in Data.Abilities do
-			expectEq(Registry.Abilities[id], "CrimsonKnightFx", id)
-		end
-		for _, kind in Data.ObjectKinds do
-			expectEq(Registry.Objects[kind], "CrimsonKnightFx", kind)
-		end
-		expectEq(Registry.Bosses[Data.Look], "CrimsonKnightFx", "look")
-		expect(Effects.Boss.CrimsonKnightFx ~= nil, "module exists")
+test("the registry routes every Crimson Knight ability, object kind and the W1B3 look", function()
+	for _, id in Data.Abilities do
+		expectEq(Registry.Abilities[id], "CrimsonKnightFx", id)
 	end
-)
+	for _, kind in Data.ObjectKinds do
+		expectEq(Registry.Objects[kind], "CrimsonKnightFx", kind)
+	end
+	expectEq(Registry.Bosses[Data.Look], "CrimsonKnightFx", "look")
+	expect(Effects.Boss.CrimsonKnightFx ~= nil, "module exists")
+end)
 
 test("no body tint: outline-only rim, real-material translucent ghosts, no solid neon clones", function()
 	expectEq(Data.Style.RimFill, 0, "highlight fill is always off")
@@ -208,30 +205,33 @@ test("no body tint: outline-only rim, real-material translucent ghosts, no solid
 	expect(Data.Style.GhostMaxAlpha <= 0.35 and Data.Style.GhostKeepsMaterial, "ghosts translucent and keep materials")
 end)
 
-test("sizes: boss effects scale with the 15 stud boss and stay inside the board (30 studs), board effects use cells", function()
-	local H = Data.BossHeight
-	expectEq(H, 15, "boss height")
-	expect(Data.ArenaCap <= 30, "no boss-attached floor effect is wider than the 5 cell board")
-	for name, d in Data.Dim do
-		local studs = Data.Stud(name, H)
-		if d.h then
-			expect(studs <= Data.ArenaCap, name .. " within the arena " .. studs)
-			expect(studs <= d.h * H + 1e-6, name .. " scales with the boss")
-		else
-			expect(d.c <= 8 and studs == d.c * Data.CELL, name .. " is in cells")
+test(
+	"sizes: boss effects scale with the 15 stud boss and stay inside the board (30 studs), board effects use cells",
+	function()
+		local H = Data.BossHeight
+		expectEq(H, 15, "boss height")
+		expect(Data.ArenaCap <= 30, "no boss-attached floor effect is wider than the 5 cell board")
+		for name, d in Data.Dim do
+			local studs = Data.Stud(name, H)
+			if d.h then
+				expect(studs <= Data.ArenaCap, name .. " within the arena " .. studs)
+				expect(studs <= d.h * H + 1e-6, name .. " scales with the boss")
+			else
+				expect(d.c <= 8 and studs == d.c * Data.CELL, name .. " is in cells")
+			end
 		end
+		expectEq(Data.Stud("RushLine", H), 30, "row cut line is the 5 cell board width")
+		expect(
+			Data.Stud("SealDiameter", H) == 9 and Data.Stud("RushLock", H) <= Data.CELL,
+			"seal 1.5 cells, lock below a cell"
+		)
+		expect(
+			math.abs(Data.Stud("SwordHeight", H) - 8.25) < 0.1 and Data.ObjectSpec.ParrySword.Height == 8.25,
+			"sword 0.55 of the boss"
+		)
+		expect(Data.Stud("VowBlade", H) == 6 and Data.Stud("VowBurst", H) == 12, "strike blade 6 studs, burst 2 cells")
 	end
-	expectEq(Data.Stud("RushLine", H), 30, "row cut line is the 5 cell board width")
-	expect(
-		Data.Stud("SealDiameter", H) == 9 and Data.Stud("RushLock", H) <= Data.CELL,
-		"seal 1.5 cells, lock below a cell"
-	)
-	expect(
-		math.abs(Data.Stud("SwordHeight", H) - 8.25) < 0.1 and Data.ObjectSpec.ParrySword.Height == 8.25,
-		"sword 0.55 of the boss"
-	)
-	expect(Data.Stud("VowBlade", H) == 6 and Data.Stud("VowBurst", H) == 12, "strike blade 6 studs, burst 2 cells")
-end)
+)
 
 test(
 	"new elements are present: sprites for ring, crescent, chevron, burst, seal, lock, line, flame, cracks, crystal, chain",
@@ -267,66 +267,81 @@ test("fury is toned down: slam and ring no wider than one boss height", function
 	expect(Data.Dim.FurySlam.h <= 1.0 and Data.Dim.FuryRing.h <= 1.0, "fury dims")
 end)
 
-test("BladeRush sword path: crosses the front right to left, fastest at the impact, scales with the boss and follows the facing", function()
-	local tip = Data.BladeTip
-	expect(#tip >= 10, "enough samples")
-	local speed, peak, peakAt = {}, 0, 0
-	for i = 1, #tip do
-		expect(i == 1 or tip[i][1] > tip[i - 1][1], "samples ascend in time")
-		if i > 1 then
-			local a, b = tip[i - 1], tip[i]
-			local d = Vector3.new(b[2] - a[2], b[3] - a[3], b[4] - a[4]).Magnitude / (b[1] - a[1])
-			speed[i] = d
-			if d > peak then
-				peak, peakAt = d, (a[1] + b[1]) / 2
+test(
+	"BladeRush sword path: crosses the front right to left, fastest at the impact, scales with the boss and follows the facing",
+	function()
+		local tip = Data.BladeTip
+		expect(#tip >= 10, "enough samples")
+		local speed, peak, peakAt = {}, 0, 0
+		for i = 1, #tip do
+			expect(i == 1 or tip[i][1] > tip[i - 1][1], "samples ascend in time")
+			if i > 1 then
+				local a, b = tip[i - 1], tip[i]
+				local d = Vector3.new(b[2] - a[2], b[3] - a[3], b[4] - a[4]).Magnitude / (b[1] - a[1])
+				speed[i] = d
+				if d > peak then
+					peak, peakAt = d, (a[1] + b[1]) / 2
+				end
 			end
 		end
-	end
-	expect(tip[1][1] < 0 and tip[#tip][1] > 0.15, "spans the impact")
-	expect(tip[1][2] > 0.5 and tip[#tip][2] < -0.5, "from the knight's right to its left, at least 1.3 H across")
-	local atImpact = 0
-	for i = 2, #tip do
-		if math.abs((tip[i][1] + tip[i - 1][1]) / 2) <= 0.05 then
-			atImpact = math.max(atImpact, speed[i])
+		expect(tip[1][1] < 0 and tip[#tip][1] > 0.15, "spans the impact")
+		expect(tip[1][2] > 0.5 and tip[#tip][2] < -0.5, "from the knight's right to its left, at least 1.3 H across")
+		local atImpact = 0
+		for i = 2, #tip do
+			if math.abs((tip[i][1] + tip[i - 1][1]) / 2) <= 0.05 then
+				atImpact = math.max(atImpact, speed[i])
+			end
 		end
+		expect(math.abs(peakAt) <= 0.1 and atImpact >= 0.85 * peak, "peak speed at the impact, got " .. peakAt)
+		expect(peak > 2.5 * speed[2], "accelerates into the cut")
+		expect(speed[#tip] < 0.5 * peak, "eases out after the impact")
+		local H = 15
+		local pos, dir = Vector3.new(0, 0, 0), Vector3.new(0, 0, -1)
+		local a = Data.BladePoint(0.9, 0.8, 0.3, pos, dir, H)
+		local b = Data.BladePoint(0.9, 0.8, 0.3, pos, dir, H * 2)
+		expect((b - a * 2).Magnitude < 1e-6, "scales with the boss height")
+		local f = Data.BladePoint(0, 0.5, -1, pos, dir, H) -- one H in front of the boss, half an H up
+		expect((f - Vector3.new(0, 7.5, -15)).Magnitude < 1e-6, "front = along the facing, " .. tostring(f))
+		local r = Data.BladePoint(1, 0, 0, pos, Vector3.new(1, 0, 0), H) -- facing +X: the knight's right is +Z
+		expect((r - Vector3.new(0, 0, 15)).Magnitude < 1e-6, "right of the facing, " .. tostring(r))
+		expect(
+			Data.Feel.BR_Dash.HitStop >= 2 and Data.Feel.BR_Dash.HitStop <= 3 and Data.Feel.BR_Row.HitStop == nil,
+			"one hit stop per cast"
+		)
+		expect(
+			Data.RowSweep >= 0.15 and Data.RowSweep <= 0.25 and Data.Budget.Slash <= 24,
+			"row sweep 0.2 s, slash budget"
+		)
 	end
-	expect(math.abs(peakAt) <= 0.1 and atImpact >= 0.85 * peak, "peak speed at the impact, got " .. peakAt)
-	expect(peak > 2.5 * speed[2], "accelerates into the cut")
-	expect(speed[#tip] < 0.5 * peak, "eases out after the impact")
-	local H = 15
-	local pos, dir = Vector3.new(0, 0, 0), Vector3.new(0, 0, -1)
-	local a = Data.BladePoint(0.9, 0.8, 0.3, pos, dir, H)
-	local b = Data.BladePoint(0.9, 0.8, 0.3, pos, dir, H * 2)
-	expect((b - a * 2).Magnitude < 1e-6, "scales with the boss height")
-	local f = Data.BladePoint(0, 0.5, -1, pos, dir, H) -- one H in front of the boss, half an H up
-	expect((f - Vector3.new(0, 7.5, -15)).Magnitude < 1e-6, "front = along the facing, " .. tostring(f))
-	local r = Data.BladePoint(1, 0, 0, pos, Vector3.new(1, 0, 0), H) -- facing +X: the knight's right is +Z
-	expect((r - Vector3.new(0, 0, 15)).Magnitude < 1e-6, "right of the facing, " .. tostring(r))
-	expect(Data.Feel.BR_Dash.HitStop >= 2 and Data.Feel.BR_Dash.HitStop <= 3 and Data.Feel.BR_Row.HitStop == nil, "one hit stop per cast")
-	expect(Data.RowSweep >= 0.15 and Data.RowSweep <= 0.25 and Data.Budget.Slash <= 24, "row sweep 0.2 s, slash budget")
-end)
+)
 
-test("no Crimson Knight sprite or kit particle exceeds ArenaCap for boss heights 12..18 and old 52 (k capped by EmitScale)", function()
-	for _, H in { 12, 15, 18, 52 } do
-		for name, d in Data.Dim do
-			expect(Data.Stud(name, H) <= Data.ArenaCap, name .. " sprite at H " .. H)
-		end
-		for name, groups in Data.Sets do
-			local k = Data.EmitScale(name, H / 17)
-			expect(k <= H / 17 + 1e-9, name .. " k never grows")
-			for _, g in groups do
-				for _, l in g.layers do
-					local keys = if type(l.size) == "number" then { { 0, l.size } } else l.size
-					for _, key in keys do
-						expect(key[2] * k <= Data.ArenaCap + 1e-6, name .. " particle " .. key[2] * k .. " at H " .. H)
+test(
+	"no Crimson Knight sprite or kit particle exceeds ArenaCap for boss heights 12..18 and old 52 (k capped by EmitScale)",
+	function()
+		for _, H in { 12, 15, 18, 52 } do
+			for name, d in Data.Dim do
+				expect(Data.Stud(name, H) <= Data.ArenaCap, name .. " sprite at H " .. H)
+			end
+			for name, groups in Data.Sets do
+				local k = Data.EmitScale(name, H / 17)
+				expect(k <= H / 17 + 1e-9, name .. " k never grows")
+				for _, g in groups do
+					for _, l in g.layers do
+						local keys = if type(l.size) == "number" then { { 0, l.size } } else l.size
+						for _, key in keys do
+							expect(
+								key[2] * k <= Data.ArenaCap + 1e-6,
+								name .. " particle " .. key[2] * k .. " at H " .. H
+							)
+						end
 					end
 				end
 			end
 		end
+		expectEq(Data.EmitScale("BR_Brake", 0.88), 0.88, "a normal boss is not shrunk")
+		expect(Data.EmitScale("BR_Brake", 3.06) < 3.06, "a 52 stud boss is capped")
 	end
-	expectEq(Data.EmitScale("BR_Brake", 0.88), 0.88, "a normal boss is not shrunk")
-	expect(Data.EmitScale("BR_Brake", 3.06) < 3.06, "a 52 stud boss is capped")
-end)
+)
 
 test("the BladeTip ribbon scales with the measured model height exactly once", function()
 	local pos, dir = Vector3.new(10, 3, 5), Vector3.new(0, 0, 1)
@@ -335,7 +350,10 @@ test("the BladeTip ribbon scales with the measured model height exactly once", f
 			local w = Data.BladePoint(p[2], p[3], p[4], pos, dir, H)
 			local ref = Data.BladePoint(p[2], p[3], p[4], pos, dir, 1)
 			expect(((w - pos) - (ref - pos) * H).Magnitude < 1e-3, "once: " .. H)
-			expect((w - pos).Magnitude <= 1.5 * H and (w - pos).Magnitude <= Data.ArenaCap, "ribbon within reach at H " .. H)
+			expect(
+				(w - pos).Magnitude <= 1.5 * H and (w - pos).Magnitude <= Data.ArenaCap,
+				"ribbon within reach at H " .. H
+			)
 		end
 	end
 end)

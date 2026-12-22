@@ -106,7 +106,10 @@ for id, want in EXPECT do
 
 	test(id .. ": <= 3 roles per beat, <= 6 emitters, emitter caps and key lists", function()
 		eachBeat(profile, function(name, beat)
-			expect(roles(beat) <= Logic.roleCap(id, ULTIMATE[id .. ":" .. name]), name .. ": " .. roles(beat) .. " roles")
+			expect(
+				roles(beat) <= Logic.roleCap(id, ULTIMATE[id .. ":" .. name]),
+				name .. ": " .. roles(beat) .. " roles"
+			)
 			local emitters = 0
 			for _, l in beat.layers do
 				if l.kind == "emitter" then
@@ -209,7 +212,14 @@ test("every texture the four profiles use resolves", function()
 end)
 
 -- Grand pass (O-031): E01-E03 distinct beats, rarity-scaled idle / stings, uploaded sprites.
-local GRAND_NEW = { "FxTex_UmbraCard", "FxTex_OrbitDiamonds", "FxTex_GlyphRing", "FxTex_PrayHands", "FxTex_FrostCrown", "FxTex_IcicleFan" }
+local GRAND_NEW = {
+	"FxTex_UmbraCard",
+	"FxTex_OrbitDiamonds",
+	"FxTex_GlyphRing",
+	"FxTex_PrayHands",
+	"FxTex_FrostCrown",
+	"FxTex_IcicleFan",
+}
 test("grand E01-E03 sprites are registered, uploaded and resolve", function()
 	for _, key in GRAND_NEW do
 		expect(FxTextures[key] ~= nil and FxTextures[key].Texture ~= nil, key .. " uploaded")
@@ -236,9 +246,15 @@ for _, id in { "E01", "E02", "E03" } do
 			seen[r] = b.name
 		end
 	end)
-	test(id .. ": idle is a grand presence (>= 4 emitters, >= 8 live) and the sting is rarity scaled (merge >= 4 layers)", function()
-		local idle = Logic.estimate(profile.beats.idle, "Full")
-		expect(idle.emitters >= 4 and idle.live >= 8, "idle " .. idle.emitters .. " emitters " .. idle.live .. " live")
-		expect(#profile.beats.merge.layers >= 4 and #profile.beats.summon.layers >= 3, "merge / summon layers")
-	end)
+	test(
+		id .. ": idle is a grand presence (>= 4 emitters, >= 8 live) and the sting is rarity scaled (merge >= 4 layers)",
+		function()
+			local idle = Logic.estimate(profile.beats.idle, "Full")
+			expect(
+				idle.emitters >= 4 and idle.live >= 8,
+				"idle " .. idle.emitters .. " emitters " .. idle.live .. " live"
+			)
+			expect(#profile.beats.merge.layers >= 4 and #profile.beats.summon.layers >= 3, "merge / summon layers")
+		end
+	)
 end

@@ -323,6 +323,15 @@ return {
 	-- C15 Shapeling (Spiral Town, gambler): lucky rerolls, hot streaks, a variety bonus and a teammate gift, Triple Seven at pip 7
 	C15 = {
 		moves = {
+			{
+				id = "imprint",
+				pip = 1,
+				on = "Merged",
+				pvePair = true,
+				copyNeighbour = true,
+				txt = "PvE merge: copy highest-pip neighbour's type. Result gains +{fx1.add:pct} damage for {fx1.secs:secs}.",
+				effects = { { fx = "Emp", who = "Merged", add = 0.2, secs = 5 } },
+			},
 			-- pip 3: sometimes the dice roll twice; a kill can start a hot streak
 			{
 				id = "reroll",
@@ -785,6 +794,14 @@ return {
 	-- Core (Config/Dice): a plain 80% spark (base 120).
 	C19 = {
 		moves = {
+			{
+				id = "stitch",
+				pip = 1,
+				on = "Merged",
+				pvePair = true,
+				txt = "PvE merge: teammate gains {fx1.n:num} pip and +{fx2.add:pct} speed for {fx2.secs:secs}. Solo targets you.",
+				effects = { { fx = "PipUp", n = 1 }, { fx = "Boon", add = 0.12, secs = 4 } },
+			},
 			{
 				id = "patch",
 				pip = 3,

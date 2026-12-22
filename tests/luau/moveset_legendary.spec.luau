@@ -165,7 +165,11 @@ test("every Legendary entry validates and covers each tier (evo 1 for all, evo 2
 		end
 		expect(pips[3] and pips[5] and pips[7], id .. " has rows at pip 3, 5 and 7")
 		expect(evo[1], id .. " has an Evo 1 row")
-		expectEq(evo[2] == true, id == "L07", id .. " carries Evo 2 data only for L07 (dormant: Legendary has one stage)")
+		expectEq(
+			evo[2] == true,
+			id == "L07",
+			id .. " carries Evo 2 data only for L07 (dormant: Legendary has one stage)"
+		)
 		expect(def.capstone ~= nil and def.capstone.scale ~= nil and #def.capstone.moves >= 1, id .. " has a capstone")
 		expect(taps <= 1, id .. " has at most one Tap")
 	end

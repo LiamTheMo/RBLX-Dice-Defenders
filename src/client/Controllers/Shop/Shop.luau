@@ -47,7 +47,7 @@ function Shop.new(parent, deps)
 		banner = { text = "SHOP" },
 		rainbow = true,
 	})
-	local view = View.new(shell.Slots.Content)
+	local view = View.new(shell.Slots.Content, shell)
 
 	local shown -- ShopLogic.key of the last render
 	local function data()
@@ -98,9 +98,9 @@ function Shop.new(parent, deps)
 		end
 		task.delay(PRESS_COOLDOWN, flight.finish)
 		if action == "Prompt" then
-			-- Paid random item: the server's PlayerPolicy answer (Meta.RollAllowed; false until it arrives = fail closed)
-			if (offer :: any).RandomDie and not (NetClient.LastMeta and NetClient.LastMeta.RollAllowed == true) then
-				deps.toast("Not available in your region")
+			-- Robux for Gems / random dice: the server's PlayerPolicy answer (Meta.GemBuyAllowed; false until it arrives = fail closed)
+			if (offer :: any).PaidRandom and not (NetClient.LastMeta and NetClient.LastMeta.GemBuyAllowed == true) then
+				deps.toast("Gem purchases aren't available in your region")
 				return
 			end
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, arg) -- the server grants on the receipt

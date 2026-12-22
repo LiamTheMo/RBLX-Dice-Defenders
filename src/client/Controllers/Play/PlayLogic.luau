@@ -433,15 +433,12 @@ local function addDrops(tiles: { any }, rep: any)
 	if type(boss) == "table" and type(boss.Dice) == "table" and #boss.Dice > 0 then
 		local bc, brows = {}, {}
 		for _, id in boss.Dice do
-			table.insert(
-				bc,
-				{
-					Kind = "Die",
-					Id = id,
-					Rarity = (boss.Rarities or {})[id] or "Mythic",
-					Text = `{pct(boss.StartPct)}%`,
-				}
-			)
+			table.insert(bc, {
+				Kind = "Die",
+				Id = id,
+				Rarity = (boss.Rarities or {})[id] or "Mythic",
+				Text = `{pct(boss.StartPct)}%`,
+			})
 			table.insert(brows, { Kind = "Die", Id = id, Text = bossChanceText(boss, (boss.Bosses or {})[id]) })
 		end
 		-- Co-op: every player's own boss rolls on its own.
@@ -678,49 +675,196 @@ function PlayLogic.raid(meta: any, now: number, snap: any?, myUserId: number)
 	return out
 end
 
--- Challenges tab (Meta.Challenges from Rules/Challenges.View): one card per challenge plus the daily chest, with reward cells in the
--- stage-row chip form. State: "Ready" | "Done". Key changes whenever anything but the countdown does (the View rebuilds on it).
+-- "100%", "10%", "0.3%": a drop chance (0-1) for a cell badge.
+function PlayLogic.chance(c: number): string
+	local p = math.clamp(c, 0, 1) * 100
+	if p >= 10 or p == math.floor(p) then
+		return `{math.floor(p + 0.5)}%`
+	end
+	return `{(string.gsub(string.format("%.1f", p), "%.0$", ""))}%`
+end
+
+-- "3-4", or "3" when Min = Max.
+function PlayLogic.range(min: number, max: number): string
+	return if min == max then PlayLogic.short(min) else `{PlayLogic.short(min)}-{PlayLogic.short(max)}`
+end
+
+-- 6 -> "6", 1.25 -> "1.25": a multiple for a pill ("x6 HP").
+local function mul(n: any): string
+	return string.format("%g", tonumber(n) or 1)
+end
+
+-- World number -> the Play world record (World 1 has no World field).
+local function worldRec(world: number): any
+	for _, w in PlayLogic.LOCKED_WORLDS do
+		if w.World == world then
+			return w
+		end
+	end
+	return PlayLogic.WORLD
+end
+function PlayLogic.worldName(world: number): string
+	return worldRec(world).Name
+end
+function PlayLogic.worldId(world: number): string
+	return worldRec(world).Id
+end
+
+local RELIC_RARITY = { L = "Legendary", M = "Mythic", S = "Secret" } -- a relic id is "Relic" .. die id
+
+-- Challenges tab (Meta.Challenges from Rules/Challenges.View): five cards in order: half-hourly, three dailies, weekly. Each carries its
+-- map, the one modifier, the HP multiple, the pay multiple and reward cells (Gems, Trait Crystals, material drops with a chance badge).
+-- State: "Ready" | "Done". Key changes whenever anything but the countdown does (the View rebuilds on it). Clocks = { [Id] = "12:05" }.
 -- Returns nil until the first Meta.
+local TITLE = { Half = "HALF-HOURLY", Daily = "DAILY", Weekly = "WEEKLY" }
 function PlayLogic.challenges(meta: any, now: number, snap: any?)
 	local c = meta and meta.Challenges
-	if type(c) ~= "table" or type(c.Hourly) ~= "table" or type(c.Daily) ~= "table" then
+	if type(c) ~= "table" or type(c.Half) ~= "table" or type(c.Daily) ~= "table" or type(c.Weekly) ~= "table" then
 		return nil
 	end
-	local chips = PlayLogic.chips
-	local keys = {}
-	local function row(kind: string, title: string, r: any)
+	local keys, clocks = {}, {}
+	local function row(r: any)
+		local id = if r.Kind == "Daily" then `Daily{r.Index}` else tostring(r.Kind)
+		local chips = {}
+		if (r.Gems or 0) > 0 then
+			table.insert(chips, { Kind = "Gem", Text = PlayLogic.short(r.Gems) })
+		end
+		if (r.TraitCrystals or 0) > 0 then
+			table.insert(chips, { Kind = "TraitCrystal", Text = PlayLogic.short(r.TraitCrystals) })
+		end
+		for _, d in (if type(r.Drops) == "table" then r.Drops else {}) :: { any } do
+			table.insert(chips, {
+				Kind = "Item",
+				Id = d.Id,
+				Label = d.Name,
+				Rarity = d.Rarity,
+				Text = PlayLogic.range(d.Min, d.Max),
+				Badge = PlayLogic.chance(d.Chance),
+			})
+		end
 		table.insert(keys, `{r.Key}{if r.Done then "!" else ""}`)
+		clocks[id] = PlayLogic.countdown(r.EndsAt or 0, now)
 		return {
-			Kind = kind,
+			Id = id,
+			Kind = r.Kind,
 			Index = r.Index,
-			Title = title,
+			Title = if r.Kind == "Daily" then `DAILY {r.Index}` else TITLE[r.Kind] or string.upper(tostring(r.Kind)),
 			Name = tostring(r.Name),
 			Desc = tostring(r.Desc),
-			Chips = chips(r.Rewards),
+			World = r.World,
+			Map = string.upper(PlayLogic.worldName(r.World or 1)),
+			HpText = `x{mul(r.HpMul)} HP`,
+			PayText = `STORY PAY x{mul(r.RewardMul)}`,
+			Chips = chips,
 			State = if r.Done == true then "Done" else "Ready",
 		}
 	end
 	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Challenges ~= true -- COMING SOON for non-admins
-	local out: any = { Soon = soon, Locked = soon or c.Locked == true or (snap ~= nil and snap.CanSolo == false) } -- Stage 1 not cleared, or no Solo run here (a Duel server)
-	out.Hourly = row("Hourly", "THIS HOUR", c.Hourly)
-	out.Daily = {}
-	local left = 0
-	for i, r in c.Daily :: { any } do
-		table.insert(out.Daily, row("Daily", `DAILY {i}`, r))
-		if r.Done ~= true then
-			left += 1
-		end
+	local out: any = { Soon = soon, Locked = soon or c.Locked == true or (snap ~= nil and snap.CanSolo == false) } -- Stage 6 not cleared, or no Solo run here (a Duel server)
+	out.Rows = { row(c.Half) }
+	for _, r in c.Daily :: { any } do
+		table.insert(out.Rows, row(r))
 	end
-	local chest = if type(c.Chest) == "table" then c.Chest else {}
-	out.Chest = { Chips = chips(chest.Rewards), Done = chest.Done == true, Left = left }
-	out.HourlyClock = PlayLogic.countdown(c.Hourly.EndsAt or 0, now)
-	out.DailyClock = PlayLogic.countdown(c.DailyEndsAt or 0, now)
-	out.HourlyEndsAt, out.DailyEndsAt = c.Hourly.EndsAt or 0, c.DailyEndsAt or 0
-	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{chest.Done == true}`
+	table.insert(out.Rows, row(c.Weekly))
+	out.Clocks = clocks
+	out.NeedsClear = c.Locked == true -- the lock is the Story, not the build or the server
+	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{out.NeedsClear}`
 	return out
 end
 
--- Game-mode select page: one card per mode. Page = the View page the card opens (1 story, 2 1v1, 3 challenges, 4 raids); Group = its
+-- Ranger page (Meta.Ranger = { [world] = { level row x3 } }), laid out like Story: every world is a card (a locked one can be
+-- previewed) and the picked world (default: World 1) has its three levels with their relic cells.
+-- State: "Cleared" | "Ready" | "Locked" (Note says what opens it). Returns nil until the first Meta.
+function PlayLogic.ranger(meta: any, snap: any?, world: number?)
+	local r = meta and meta.Ranger
+	if type(r) ~= "table" then
+		return nil
+	end
+	local w = if world and type(r[world]) == "table" then world else 1
+	if type(r[w]) ~= "table" then
+		return nil
+	end
+	local flags = if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
+	local stories = PlayLogic.worlds(snap) -- index = world number
+	-- what opens level 1 of world `i`, when the server has it shut
+	local function firstNote(i: number): string
+		if flags[`W{i}S{PlayLogic.STAGE_COUNT}`] ~= true or i == 1 then
+			return "CLEAR ALL STORY STAGES"
+		end
+		return `CLEAR {stories[i - 1].Name} RANGER`
+	end
+	local keys, cards = {}, {}
+	for i, story in stories do
+		local list = r[i]
+		if type(list) ~= "table" then
+			continue
+		end
+		local done = 0
+		for _, l in list :: { any } do
+			done += if l.Cleared then 1 else 0
+		end
+		local first = list[1]
+		local shut = first ~= nil and first.Locked == true
+		local sub = if story.Locked
+			then (if story.Soon then "COMING SOON" elseif story.Event then "EVENT" else `CLEAR {story.After} STAGES`)
+			elseif shut then firstNote(i)
+			else `{done}/{#list} LEVELS`
+		table.insert(cards, {
+			World = i,
+			Id = story.Id,
+			Name = story.Name,
+			Locked = story.Locked or shut,
+			Soon = story.Soon == true,
+			Sub = sub,
+		})
+		table.insert(keys, sub)
+	end
+	local levels = {}
+	for _, l in r[w] :: { any } do
+		local chips = {}
+		for _, d in (if type(l.Drops) == "table" then l.Drops else {}) :: { any } do
+			table.insert(chips, {
+				Kind = "Item",
+				Id = d.Id,
+				Label = d.Name,
+				Rarity = RELIC_RARITY[string.sub(string.sub(d.Id, 6), 1, 1)] or "Legendary",
+				Text = "1",
+				Badge = PlayLogic.chance(d.Chance),
+			})
+			table.insert(keys, `{d.Id}{d.Chance}`)
+		end
+		local shut = stories[w].Locked -- a world the player cannot enter has no open level
+		local locked = shut or l.Locked == true
+		table.insert(keys, `{l.Level}{if locked then "L" else ""}{if l.Cleared then "C" else ""}`)
+		table.insert(levels, {
+			Level = l.Level,
+			Id = l.Level,
+			Title = `LEVEL {l.Level}`,
+			HpText = `x{mul(l.HpMul)} HP`,
+			PayText = `STORY PAY x{mul(l.RewardMul)}`,
+			Crystals = l.FirstTraitCrystals or 0,
+			Chips = chips,
+			Note = if not locked
+				then nil
+				elseif shut and stories[w].Soon then "COMING SOON"
+				elseif l.Level <= 1 then firstNote(w)
+				else `CLEAR LEVEL {l.Level - 1}`,
+			State = if locked then "Locked" elseif l.Cleared == true then "Cleared" else "Ready",
+		})
+	end
+	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Ranger ~= true -- COMING SOON for non-admins
+	return {
+		Soon = soon,
+		CanSolo = snap == nil or snap.CanSolo ~= false,
+		World = w,
+		Worlds = cards,
+		WorldName = string.upper(PlayLogic.worldName(w)),
+		Levels = levels,
+		Key = `{w}|{soon}|{table.concat(keys, ",")}`,
+	}
+end
+
+-- Game-mode select page: one card per mode. Page = the View page the card opens (1 story, 2 1v1, 3 challenges, 4 raids, 5 ranger); Group = its
 -- heading; Tall = a full-height card, the others stack two to a column (in this order). Sub = the coloured subtitle line.
 -- Soon = the mode's server feature is off for this player (COMING SOON ribbon; the page still opens, its buttons stay off).
 PlayLogic.MODES = table.freeze(({
@@ -731,6 +875,15 @@ PlayLogic.MODES = table.freeze(({
 		Name = "STORY",
 		Sub = "Progressive Gamemode",
 		Tall = true,
+	}),
+	table.freeze({
+		Id = "Ranger",
+		Page = 5,
+		Group = "PROGRESSION",
+		Name = "RANGER",
+		Sub = "Elite Gamemode",
+		Tall = true,
+		Feature = "Ranger",
 	}),
 	table.freeze({
 		Id = "Raids",
@@ -759,7 +912,7 @@ PlayLogic.MODES = table.freeze(({
 }) :: { any })
 
 -- A MODES id or page number -> its page (nil for anything else: the select page). Lobby passes a menu's own tab argument to Toggle,
--- which is not a mode: only a known id or a page 1-4 counts.
+-- which is not a mode: only a known id or a page 1-5 counts.
 function PlayLogic.modePage(mode: any): number?
 	for _, m in PlayLogic.MODES do
 		if mode == m.Id or mode == m.Page then
@@ -802,20 +955,18 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 			table.insert(row.Lines, `{r.Wins} WINS  {r.Losses} LOSSES`)
 		elseif m.Id == "Challenges" then
 			local c = PlayLogic.challenges(meta, now, snap)
+			table.insert(row.Lines, "Rotating challenges")
 			if c then
-				local done = 0
-				for _, d in c.Daily do
+				local done, total = 0, #c.Rows
+				for _, d in c.Rows do
 					done += if d.State == "Done" then 1 else 0
 				end
-				table.insert(row.Lines, "Rotating challenges")
-				table.insert(
-					row.Lines,
-					`HOURLY {if c.Hourly.State == "Done" then "DONE" else "READY"}  DAILY {done}/{#c.Daily}`
-				)
-			else
-				table.insert(row.Lines, "Rotating challenges")
+				table.insert(row.Lines, `{done}/{total} DONE`)
 			end
-			table.insert(row.Lines, "Modifiers, bonus rewards")
+			table.insert(row.Lines, "Modifiers, rare materials")
+		elseif m.Id == "Ranger" then
+			table.insert(row.Lines, "Harder Story replays")
+			table.insert(row.Lines, "Die relics for evolutions")
 		else
 			local r = PlayLogic.raid(meta, now, snap, myUserId)
 			if r then

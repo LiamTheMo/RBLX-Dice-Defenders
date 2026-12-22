@@ -1,0 +1,1027 @@
+ID,Die,Event,Beat,Beat index,Target,Marker delay (ms),Duration (ms),Hold (s),Primary,Primary at (ms),Accent,Accent at (ms),Base pitch,Base volume,Layer ID @ onset + duration (ms),Priority,Fallback primary,Fallback accent,Fallback pitch,Primary clip (ms at base pitch)
+C01,Manacite,fill,fill,3,die,0,400,,Crystal,0,,,0.94,0.0432,fill_mote@0+350 fill_glint@250+150,2,Crystal,,0.94,745
+C01,Manacite,fillBig,fill_big,4,die,0,650,,Crystal,0,,,0.94,0.0432,fb_mote_left@0+400 fb_mote_right@0+400 fb_mote_front@0+400 fb_ring@280+300 fb_pulse@380+270,2,Crystal,,0.94,745
+C01,Manacite,fire,fire,,,0,250,,FireCrystal,0,,,0.982,0.0252,fire_flare@0+130 fire_bloom@0+160 fire_chips@0+200,1,Crystal,,1,265
+C01,Manacite,flight,flight,,,0,400,,,,,,,,fl_head@0+400 fl_tail@0+400 fl_motes@0+400,,,,,
+C01,Manacite,hit.boss,hit.boss,,,0,400,,HitCrystal,0,,,1,0.0230,hit_star_boss@0+180 hit_chips_boss@0+350 hit_ring_boss@0+320,1,Stone,,1,1100
+C01,Manacite,hit.heavy,hit.heavy,,,0,400,,HitCrystal,0,,,1,0.0230,hit_star_heavy@0+180 hit_chips_heavy@0+350 hit_ring_heavy@0+320,1,Stone,,1,1100
+C01,Manacite,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0230,hit_star@0+180 hit_chips@0+350 hit_ring@0+320,1,Strike,,1,550
+C01,Manacite,idle,idle,,,0,2400,,,,,,,,idle_floor@0+2400 idle_mote@0+2400,,,,,
+C01,Manacite,merge,merge,,,0,350,,Chime,0,Crystal,0,0.94,0.0540,c01_merge_ring@0+300 c01_merge_sparks@0+350,2,Chime,Crystal,0.94,745
+C01,Manacite,overflow,overflow_cast,5,die,0,300,,Crystal,0,,,0.94,0.0828,oc_ring@0+250 oc_flash@0+180 oc_glow@0+260,3,Crystal,,0.94,745
+C01,Manacite,overflow,overflow,6,lane,300,400,,Impact,300,,,0.94,0.0828,sw_sheet@0+300 sw_sparks@0+300 sw_light@0+250,3,Impact,,0.94,745
+C01,Manacite,splash,splash_charge,1,die,0,560,,Crystal,0,,,0.94,0.0432,chg_ground@0+480 chg_needles_left@0+400 chg_needles_right@0+400 chg_needles_front@0+400 chg_flare@380+150,2,Crystal,,0.94,745
+C01,Manacite,splash,splash,2,tgt,560,800,,Strike,560,,,0.94,0.0432,blast_ring@0+400 blast_plate@150+650 blast_chips@0+350 blast_crack@0+800,2,Strike,,0.94,277
+C01,Manacite,summon,summon,,,0,300,,Pop,0,Crystal,0,0.94,0.0540,c01_sum_glow@0+300 c01_sum_sparks@0+300,2,Pop,Crystal,0.94,511
+C02,Flurry,echo,echo,1,tgt,0,420,,Blade,80,Strike,120,1.23,0.0432,echo_slash@120+300 echo_ghost@80+220 echo_ring@120+280,2,Blade,Strike,1.23,569
+C02,Flurry,fire,fire,,,0,200,,FireBlade,0,,,1.069,0.0252,fire_glint@0+110 fire_wisps@0+150,1,Blade,,1.23,243
+C02,Flurry,flight,flight,,,0,150,,,,,,,,fl_blade@0+150 fl_ghost@0+150 fl_ribbon@0+150,,,,,
+C02,Flurry,flurry,flurry,4,victims,0,400,,Blade,0,,,1.23,0.0828,flurry_lines@0+400 flurry_burst@0+400,3,Blade,,1.23,569
+C02,Flurry,flurry,flurry_blur,5,die,0,400,,Blade,0,,,1.23,0.0828,blur_ghost@0+400 blur_wisps@0+400,3,Blade,,1.23,569
+C02,Flurry,flurry,flurry_fin,6,victims,400,250,,Blade,400,,,1.23,0.0828,fin_slash@0+200 fin_ring@0+200,3,Blade,,1.23,569
+C02,Flurry,hit.boss,hit.boss,,,0,200,,HitBlade,0,,,1,0.0230,hit_x1_boss@0+130 hit_ring_boss@0+200 hit_sparks_boss@0+200,1,Stone,,1.23,1100
+C02,Flurry,hit.heavy,hit.heavy,,,0,200,,HitBlade,0,,,1,0.0230,hit_x1_heavy@0+130 hit_ring_heavy@0+200 hit_sparks_heavy@0+200,1,Stone,,1.23,1100
+C02,Flurry,hit.normal,hit.normal,,,0,200,,HitStrike,0,,,1,0.0230,hit_x1@0+130 hit_ring@0+200 hit_sparks@0+200,1,Strike,,1.23,550
+C02,Flurry,idle,idle,,,0,3000,,,,,,,,idle_ring@0+3000 idle_pool@0+3000 idle_wisp@0+3000 idle_glint@0+3000,,,,,
+C02,Flurry,merge,merge,,,0,350,,Chime,0,Blade,0,1.23,0.0540,c02_merge_ring@0+300 c02_merge_sparks@0+350,2,Chime,Blade,1.23,569
+C02,Flurry,rush,rush,2,die,0,450,,Blade,0,Wind,0,1.23,0.0432,rush_lines@0+300 rush_chev@0+450,2,Blade,Wind,1.23,569
+C02,Flurry,rush,rush_hold,3,die,0,1500,1.5,Blade,0,Wind,0,1.23,0.0432,hold_ring@0+1500 hold_chevrons@0+1500,2,Blade,Wind,1.23,569
+C02,Flurry,summon,summon,,,0,300,,Pop,0,Blade,0,1.23,0.0540,c02_sum_glow@0+300 c02_sum_sparks@0+300,2,Pop,Blade,1.23,390
+C03,Mauler,crack,crack,3,tgt,0,4000,,Stone,0,Shadow,0,0.92,0.0432,crack_sigil@0+4000 crack_glow@0+4000,2,Stone,Shadow,0.92,565
+C03,Mauler,fire,fire,,,0,400,,FireStone,0,,,0.976,0.0252,fire_puff@0+300 fire_slam@250+130,1,Stone,,1,266
+C03,Mauler,flight,flight,,,0,400,,,,,,,,fl_wedge@0+400 fl_shards@0+400 fl_mist@0+400,,,,,
+C03,Mauler,hit.boss,hit.boss,,,0,450,,HitStone,0,,,1,0.0230,hit_ring_boss@0+350 hit_shards_boss@0+350 hit_crack_boss@0+400,1,Stone,,1,1100
+C03,Mauler,hit.heavy,hit.heavy,,,0,450,,HitStone,0,,,1,0.0230,hit_ring_heavy@0+350 hit_shards_heavy@0+350 hit_crack_heavy@0+400,1,Stone,,1,1100
+C03,Mauler,hit.normal,hit.normal,,,0,450,,HitStrike,0,,,1,0.0230,hit_ring@0+350 hit_shards@0+350 hit_crack@0+400,1,Strike,,1,550
+C03,Mauler,idle,idle,,,0,2000,,,,,,,,idle_frost_ring@0+2000 idle_frost@0+2000 idle_sparkle@0+2000,,,,,
+C03,Mauler,merge,merge,,,0,350,,Chime,0,Stone,0,0.92,0.0540,c03_merge_ring@0+300 c03_merge_sparks@0+350,2,Chime,Stone,0.92,761
+C03,Mauler,quake,quake,1,die,0,1200,,Stone,0,,,0.92,0.0432,quake_ring@0+500 quake_web@0+1200 quake_chips@0+500,2,Stone,,0.92,565
+C03,Mauler,quake,quake_snow,2,victims,500,1500,,Water,500,,,0.92,0.0432,snow_flakes@0+1500,2,Water,,0.92,522
+C03,Mauler,slam,slam_windup,4,die,0,500,,Stone,0,,,0.92,0.0828,wu_glow1@0+250 wu_glow2@250+250 wu_flash@380+120 wu_dust@0+450,3,Stone,,0.92,565
+C03,Mauler,slam,slam,5,lane,500,600,,Stone,500,,,0.92,0.0828,slam_cone@0+450 slam_crack@0+600 slam_chips@0+480,3,Stone,,0.92,565
+C03,Mauler,slam,slam_stun,6,victims,500,1500,,Stone,500,,,0.92,0.0828,stun_flakes@0+1500,3,Stone,,0.92,565
+C03,Mauler,summon,summon,,,0,300,,Pop,0,Stone,0,0.92,0.0540,c03_sum_glow@0+300 c03_sum_sparks@0+300,2,Pop,Stone,0.92,522
+C04,Venomfang,fire,fire,,,0,330,,FireToxin,0,,,1.036,0.0252,fire_flash@0+120 fire_flash2@120+120 fire_glow@0+240 fire_glow2@120+210 fire_drops@120+200,1,Toxin,,1.12,251
+C04,Venomfang,flight,flight,,,0,150,,,,,,,,flight_head@0+150 flight_halo@0+150 flight_drops@0+150,,,,,
+C04,Venomfang,hit.boss,hit.boss,,,0,360,,HitToxin,0,,,1,0.0230,hit_flash_boss@0+100 hit_splat_boss@0+300 hit_drops_boss@0+300,1,Stone,,1.12,1100
+C04,Venomfang,hit.heavy,hit.heavy,,,0,330,,HitToxin,0,,,1,0.0230,hit_flash_heavy@0+100 hit_splat_heavy@0+300 hit_drops_heavy@0+300,1,Stone,,1.12,1100
+C04,Venomfang,hit.normal,hit.normal,,,0,300,,HitStrike,0,,,1,0.0230,hit_flash@0+100 hit_splat@0+300 hit_drops@0+300,1,Strike,,1.12,550
+C04,Venomfang,idle,idle,,,0,1200,,,,,,,,idle_pool@0+1200 idle_bubble@0+1200 idle_drip@0+1200 idle_drip2@600+600 idle_splat@0+1200,,,,,
+C04,Venomfang,merge,merge,,,0,350,,Chime,0,Toxin,0,1.12,0.0540,merge_ring@0+300 merge_sparks@0+350,2,Chime,Toxin,1.12,625
+C04,Venomfang,orbit,orbit,3,die,0,400,,Toxin,0,Impact,0,1.12,0.0828,orbit_fangs@0+250 orbit_drops@0+350,3,Toxin,Impact,1.12,429
+C04,Venomfang,orbit,orbit_motes,4,victims,0,350,,Toxin,0,Impact,0,1.12,0.0828,orbit_link@0+260 orbit_bite@0+180 orbit_motes@0+350,3,Toxin,Impact,1.12,429
+C04,Venomfang,pair,pair,2,die,0,250,,Toxin,0,Sparkle,0,1.12,0.0432,pair_flare@0+250 pair_glow@0+250,2,Toxin,Sparkle,1.12,429
+C04,Venomfang,rend,rend,1,each,0,320,,Toxin,0,Blade,0,1.12,0.0432,rend_cut@0+250 rend_bite@0+200,2,Toxin,Blade,1.12,429
+C04,Venomfang,status.loop,status.loop,,,0,1000,,,,,,,,status_ring@0+1000,,,,,
+C04,Venomfang,summon,summon,,,0,340,,Pop,0,Toxin,40,1.12,0.0540,spawn_fangs@0+300 spawn_venom@40+300,2,Pop,Toxin,1.12,429
+C05,Deadeye,fire,fire,,,0,250,,FireStrike,0,,,1.084,0.0252,fire_reticle@0+150 fire_flash@150+100,1,Strike,,1.28,240
+C05,Deadeye,flight,flight,,,0,150,,,,,,,,flight_core@0+150 flight_streak@0+150,,,,,
+C05,Deadeye,hit.boss,hit.boss,,,0,260,,HitStrike,0,,,1,0.0230,hit_flash_boss@0+120 hit_ring_boss@0+200 hit_chips_boss@0+200,1,Stone,,1.28,550
+C05,Deadeye,hit.heavy,hit.heavy,,,0,220,,HitStrike,0,,,1,0.0230,hit_flash_heavy@0+120 hit_ring_heavy@0+200 hit_chips_heavy@0+200,1,Stone,,1.28,550
+C05,Deadeye,hit.normal,hit.normal,,,0,200,,HitStrike,0,,,1,0.0230,hit_flash@0+120 hit_ring@0+200 hit_chips@0+200,1,Strike,,1.28,550
+C05,Deadeye,idle,idle,,,0,2500,,,,,,,,idle_floor@0+2500 idle_scope@0+2500 idle_glint@0+2500,,,,,
+C05,Deadeye,last,last,2,ground,0,500,,Strike,0,,,1.28,0.0432,last_circle@0+500 last_close@0+500,2,Strike,,1.28,203
+C05,Deadeye,last,last_fall,3,tgt,500,250,,Strike,500,,,1.28,0.0432,last_fall_big@0+250,2,Strike,,1.28,203
+C05,Deadeye,last,last_land,4,ground,750,400,,Strike,750,,,1.28,0.0432,last_land_flash@0+120 last_land_ring@0+400 last_land_ring2@100+300 last_land_chips@0+400,2,Strike,,1.28,203
+C05,Deadeye,mark,mark,1,tgt,0,4000,,Strike,0,Shadow,0,1.28,0.0432,mark_reticle@0+4000 mark_glow@0+4000,2,Strike,Shadow,1.28,203
+C05,Deadeye,merge,merge,,,0,350,,Chime,0,Strike,0,1.28,0.0540,merge_ring@0+300 merge_sparks@0+350,2,Chime,Strike,1.28,547
+C05,Deadeye,pierce,pierce,5,lane,0,180,,Strike,0,,,1.28,0.0828,pierce_beam@0+180 pierce_core@0+180 pierce_flare@0+180,3,Strike,,1.28,203
+C05,Deadeye,pierce,pierce_victim,6,victims,90,180,,Blade,90,,,1.28,0.0828,pierce_hit@0+180,3,Blade,,1.28,547
+C05,Deadeye,summon,summon,,,0,330,,Pop,0,Strike,120,1.28,0.0540,spawn_sight@0+330 spawn_glint@120+210,2,Pop,Strike,1.28,375
+C06,Ripple,fire,fire,,,0,200,,FireWater,0,,,1.039,0.0252,fire_core_form@0+200 fire_shards_in@0+200 fire_glow@0+200,1,Water,,1.13,250
+C06,Ripple,flight,flight,,,0,150,,,,,,,,flight_core@0+150 flight_halo@0+150 flight_trail@0+150,,,,,
+C06,Ripple,hit.boss,hit.boss,,,0,500,,HitWater,0,,,1,0.0230,hit_flash_boss@0+40 hit_snowflake_boss@0+214 hit_halo_boss@0+200 hit_shards_boss@0+295,1,Stone,,1.13,1100
+C06,Ripple,hit.heavy,hit.heavy,,,0,450,,HitWater,0,,,1,0.0230,hit_flash_heavy@0+40 hit_snowflake_heavy@0+184 hit_halo_heavy@0+200 hit_shards_heavy@0+270,1,Stone,,1.13,1100
+C06,Ripple,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0230,hit_flash@0+40 hit_snowflake@0+160 hit_halo@0+200 hit_shards@0+250,1,Strike,,1.13,550
+C06,Ripple,idle,idle,,,0,2200,,,,,,,,idle_pool@0+2200 idle_current@0+2200 idle_drops@0+2200,,,,,
+C06,Ripple,merge,merge,,,0,350,,Chime,0,Water,0,1.13,0.0540,merge_ring@0+300 merge_sparks@0+350,2,Chime,Water,1.13,619
+C06,Ripple,ribbon,ribbon,2,each,0,650,,Water,0,,,1.13,0.0432,ribbon_ripple@0+550 ribbon_spray@0+250,2,Water,,1.13,425
+C06,Ripple,slow,slow,1,core,0,1500,,Water,0,Strike,0,1.13,0.0432,proc_slow_mark@0+1500 proc_glow@0+250 proc_mist@0+250,2,Water,Strike,1.13,425
+C06,Ripple,squall,squall,4,tgt,0,1000,,Water,0,Crystal,0,1.13,0.0432,squall_flake@0+1000 squall_shards@0+400,2,Water,Crystal,1.13,425
+C06,Ripple,status.loop,status.loop,,,0,2000,,,,,,,,status_loop_glow@0+2000 status_loop_orbit@0+2000 status_loop_flakes@0+2000,,,,,
+C06,Ripple,status.start,status.start,,,0,1750,,,,,,,,status_slow_mark@150+1600 status_glow@0+1750 status_shards_orbit@150+1600 status_chips@150+1600,,,,,
+C06,Ripple,status.stop,status.stop,,,0,450,,,,,,,,status_thaw_glow@0+300 status_thaw_shards@0+450 status_thaw_ring@0+350,,,,,
+C06,Ripple,summon,summon,,,0,300,,Pop,0,Water,60,1.13,0.0540,summon_core@60+240 summon_flakes@0+300,2,Pop,Water,1.13,425
+C06,Ripple,undertow,undertow,3,each,0,650,,Water,0,Wind,0,1.13,0.0432,undertow_current@0+650 undertow_mist@0+250,2,Water,Wind,1.13,425
+C06,Ripple,whirlpool,whirlpool,5,zone,0,1000,5,Water,0,Wind,0,1.13,0.0828,whirlpool_current@0+1000 whirlpool_wake@0+1000,3,Water,Wind,1.13,425
+C07,Voltnap,chain,chain,1,core,0,420,,Electric,0,Strike,120,1.16,0.0432,proc_arc@0+150 proc_extra_core@120+100 proc_extra_glow@120+300,2,Electric,Strike,1.16,353
+C07,Voltnap,fire,fire,,,0,240,,FireElectric,0,,,1.048,0.0252,fire_gather@0+80 fire_muzzle@150+80,1,Electric,,1.16,248
+C07,Voltnap,fire_special,fire_special,2,core,0,240,,Electric,0,Strike,60,1.16,0.0432,fs_gather@0+120 fs_flash@60+100 fs_motes@0+200,2,Electric,Strike,1.16,353
+C07,Voltnap,flash,flash,5,victims,0,300,,Electric,0,Strike,0,1.16,0.0432,flash_core@0+160 flash_streaks@0+250,2,Electric,Strike,1.16,353
+C07,Voltnap,flight,flight,,,0,150,,,,,,,,flight_core@0+150 flight_glow@0+150 flight_smear@0+150 c07_fl_ribbon@0+150,,,,,
+C07,Voltnap,hit.boss,hit.boss,,,0,420,,HitElectric,0,,,1,0.0230,hit_core_boss@0+60 hit_glow_boss@0+300 hit_sparks_boss@30+300,1,Stone,,1.16,1100
+C07,Voltnap,hit.heavy,hit.heavy,,,0,420,,HitElectric,0,,,1,0.0230,hit_core_heavy@0+60 hit_glow_heavy@0+300 hit_sparks_heavy@30+300,1,Stone,,1.16,1100
+C07,Voltnap,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0230,hit_core@0+60 hit_glow@0+300 hit_sparks@30+300,1,Strike,,1.16,550
+C07,Voltnap,idle,idle,,,0,2400,,,,,,,,idle_arcs@0+2400 idle_glow@0+2400,,,,,
+C07,Voltnap,jump,jump,3,victims,0,300,,Electric,0,Strike,0,1.16,0.0432,jump_arc@0+150 jump_flash@0+180 jump_sparks@0+250,2,Electric,Strike,1.16,353
+C07,Voltnap,merge,merge,,,0,350,,Chime,0,Electric,0,1.16,0.0540,merge_ring@0+300 merge_sparks@0+300,2,Chime,Electric,1.16,603
+C07,Voltnap,static,static,4,tgt,0,350,,Electric,0,Stone,0,1.16,0.0432,static_bolt@0+300 static_glint@0+200,2,Electric,Stone,1.16,353
+C07,Voltnap,storm,storm,7,victims,0,300,,Electric,0,Impact,0,1.16,0.0828,storm_arc@0+150 storm_bolt@0+250 storm_sparks@0+250,3,Electric,Impact,1.16,353
+C07,Voltnap,summon,summon,,,0,400,,Pop,0,Electric,0,1.16,0.0540,summon_core@0+160 summon_smoke_dust@0+300 summon_sparks@0+400,2,Pop,Electric,1.16,414
+C07,Voltnap,thunder,thunder,6,tgt,0,450,,Electric,0,Stone,80,1.16,0.0828,thunder_bolt@0+350 thunder_flash@80+300,3,Electric,Stone,1.16,353
+C08,Feral,ambush,ambush,2,tgt,0,350,,Blade,0,Strike,20,0.96,0.0432,ambush_slash@0+250 ambush_cross@30+220 ambush_chips@20+300,2,Blade,Strike,0.96,729
+C08,Feral,charge,charge,4,victims,0,350,,Blade,0,Strike,20,0.96,0.0828,charge_slash@0+250 charge_cross@30+220 charge_chips@20+300,3,Blade,Strike,0.96,729
+C08,Feral,fire,fire,,,0,200,,FireBlade,0,,,0.988,0.0252,fire_glint@0+180,1,Blade,,1,263
+C08,Feral,flight,flight,,,0,300,,,,,,,,flight_cut@0+300 flight_second_edge@0+300 c08_fl_ribbon@0+300,,,,,
+C08,Feral,gore,gore,3,tgt,0,350,,Blade,0,Strike,0,0.96,0.0432,gore_marks@0+350,2,Blade,Strike,0.96,729
+C08,Feral,hit.boss,boss,,,0,350,,HitBlade,0,,,1,0.0230,boss_slash@0+250 boss_cross@30+220 boss_chips@20+300,1,Stone,,1,1100
+C08,Feral,hit.heavy,heavy,,,0,350,,HitBlade,0,,,1,0.0230,heavy_slash@0+250 heavy_cross@30+220 heavy_chips@20+300,1,Stone,,1,1100
+C08,Feral,hit.normal,hit,,,0,350,,HitStrike,0,,,1,0.0230,hit_slash@0+250 hit_cross@30+220 hit_chips@20+300,1,Strike,,1,550
+C08,Feral,idle,idle,,,0,2000,,,,,,,,idle_fang_arc@0+2000 idle_glint@0+2000,,,,,
+C08,Feral,merge,merge,,,0,350,,Chime,0,Blade,0,0.96,0.0540,c08_merge_ring@0+300 c08_merge_sparks@0+350,2,Chime,Blade,0.96,729
+C08,Feral,scissor,scissor,1,victims,0,350,,Blade,0,Strike,20,0.96,0.0432,scissor_slash@0+250 scissor_cross@30+220 scissor_chips@20+300,2,Blade,Strike,0.96,729
+C08,Feral,summon,summon,,,0,300,,Pop,0,Blade,0,0.96,0.0540,c08_sum_glow@0+300 c08_sum_sparks@0+300,2,Pop,Blade,0.96,500
+C09,Corvid,caw,caw,3,die,0,550,,Wind,0,Sparkle,100,1.36,0.0432,caw_pulse@0+400 caw_motifs@100+350,2,Wind,Sparkle,1.36,316
+C09,Corvid,fire,fire,,,0,180,,FireWind,0,,,1.108,0.0252,fire_motif@0+180,1,Wind,,1.36,235
+C09,Corvid,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C09,Corvid,flock,flock_cast,5,die,0,550,,Wind,0,Shadow,100,1.36,0.0828,flock_cast_pulse@0+400 flock_cast_motifs@100+350,3,Wind,Shadow,1.36,316
+C09,Corvid,flock,flock_dive,6,victims,0,350,,Wind,0,Shadow,0,1.36,0.0828,flock_dive_shape@0+220 flock_dive_motifs@0+320 flock_dive_swoop@0+250,3,Wind,Shadow,1.36,316
+C09,Corvid,hit.boss,boss,,,0,350,,HitWind,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.36,1100
+C09,Corvid,hit.heavy,heavy,,,0,350,,HitWind,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.36,1100
+C09,Corvid,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.36,550
+C09,Corvid,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C09,Corvid,mark,mark,1,tgt,0,600,,Wind,0,Shadow,80,1.36,0.0432,mark_reticle@0+600 mark_feather@80+350,2,Wind,Shadow,1.36,316
+C09,Corvid,merge,merge,,,0,350,,Chime,0,Wind,0,1.36,0.0540,c09_merge_ring@0+300 c09_merge_sparks@0+350,2,Chime,Wind,1.36,515
+C09,Corvid,peck,peck,2,victims,0,350,,Wind,0,Strike,0,1.36,0.0432,peck_shape@0+220 peck_motifs@0+320 peck_swoop@0+250,2,Wind,Strike,1.36,316
+C09,Corvid,summon,summon,,,0,300,,Pop,0,Wind,0,1.36,0.0540,c09_sum_glow@0+300 c09_sum_sparks@0+300,2,Pop,Wind,1.36,353
+C09,Corvid,warn,warn,4,die,0,550,,Wind,0,,,1.36,0.0432,warn_pulse@0+400 warn_motifs@100+350 warn_call@0+550,2,Wind,,1.36,316
+C10,Ribbonlash,bounce,bounce,2,victims,0,350,,Blade,0,Strike,0,1.37,0.0432,bounce_shape@0+220 bounce_motifs@0+320,2,Blade,Strike,1.37,511
+C10,Ribbonlash,carry,carry,3,victims,0,350,,Blade,0,Strike,0,1.37,0.0432,carry_shape@0+220 carry_motifs@0+320,2,Blade,Strike,1.37,511
+C10,Ribbonlash,fire,fire,,,0,180,,FireBlade,0,,,1.111,0.0252,fire_motif@0+180,1,Blade,,1.37,234
+C10,Ribbonlash,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C10,Ribbonlash,heartstring,heartstring_cast,4,die,0,550,,Blade,0,Chime,100,1.37,0.0828,heartstring_cast_pulse@0+400 heartstring_cast_motifs@100+350 heartstring_heart@0+550,3,Blade,Chime,1.37,511
+C10,Ribbonlash,heartstring,heartstring_sweep,5,victims,0,350,,Blade,0,Chime,0,1.37,0.0828,heartstring_sweep_shape@0+220 heartstring_sweep_motifs@0+320,3,Blade,Chime,1.37,511
+C10,Ribbonlash,hit.boss,boss,,,0,350,,HitBlade,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.37,1100
+C10,Ribbonlash,hit.heavy,heavy,,,0,350,,HitBlade,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.37,1100
+C10,Ribbonlash,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.37,550
+C10,Ribbonlash,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C10,Ribbonlash,merge,merge,,,0,350,,Chime,0,Blade,0,1.37,0.0540,c10_merge_ring@0+300 c10_merge_sparks@0+350,2,Chime,Blade,1.37,511
+C10,Ribbonlash,summon,summon,,,0,300,,Pop,0,Blade,0,1.37,0.0540,c10_sum_glow@0+300 c10_sum_sparks@0+300,2,Pop,Blade,1.37,350
+C10,Ribbonlash,sweep,sweep,1,victims,0,350,,Blade,0,Strike,60,1.37,0.0432,sweep_outer@0+260 sweep_inner@60+220,2,Blade,Strike,1.37,511
+C11,Hustle,dash,dash,2,victims,0,350,,Wind,0,Strike,0,1.45,0.0432,dash_shape@0+220 dash_motifs@0+320,2,Wind,Strike,1.45,297
+C11,Hustle,fire,fire,,,0,180,,FireWind,0,,,1.135,0.0252,fire_motif@0+180,1,Wind,,1.45,229
+C11,Hustle,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C11,Hustle,hit.boss,boss,,,0,350,,HitWind,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.45,1100
+C11,Hustle,hit.heavy,heavy,,,0,350,,HitWind,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.45,1100
+C11,Hustle,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.45,550
+C11,Hustle,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C11,Hustle,lap,lap_cast,5,die,0,550,,Wind,0,,,1.45,0.0828,lap_cast_pulse@0+400 lap_cast_motifs@100+350,3,Wind,,1.45,297
+C11,Hustle,lap,lap_hit,6,victims,0,350,,Wind,0,,,1.45,0.0828,lap_hit_shape@0+220 lap_hit_motifs@0+320,3,Wind,,1.45,297
+C11,Hustle,merge,merge,,,0,350,,Chime,0,Wind,0,1.45,0.0540,c11_merge_ring@0+300 c11_merge_sparks@0+350,2,Chime,Wind,1.45,483
+C11,Hustle,relay,relay,3,die,0,550,,Wind,0,,,1.45,0.0432,relay_pulse@0+400 relay_motifs@100+350,2,Wind,,1.45,297
+C11,Hustle,scramble,scramble,4,die,0,550,,Wind,0,,,1.45,0.0432,scramble_pulse@0+400 scramble_motifs@100+350,2,Wind,,1.45,297
+C11,Hustle,summon,summon,,,0,300,,Pop,0,Wind,0,1.45,0.0540,c11_sum_glow@0+300 c11_sum_sparks@0+300,2,Pop,Wind,1.45,331
+C11,Hustle,surge,surge,1,die,0,350,,Wind,0,,,1.45,0.0432,surge_shape@0+220 surge_motifs@0+320,2,Wind,,1.45,297
+C12,Telekin,crush,crush,5,tgt,0,500,,Shadow,0,Stone,0,1.25,0.0828,crush_ring@0+390 crush_lower@0+390 crush_arcs@0+450,3,Shadow,Stone,1.25,544
+C12,Telekin,crush,crush_zone,6,zone,0,1000,,Shadow,0,Stone,100,1.25,0.0828,crush_zone_pulse@0+400 crush_zone_motifs@100+350 crush_zone_echo@500+400,3,Shadow,Stone,1.25,544
+C12,Telekin,fire,fire,,,0,180,,FireShadow,0,,,1.075,0.0252,fire_motif@0+180,1,Shadow,,1.25,242
+C12,Telekin,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C12,Telekin,hit.boss,boss,,,0,350,,HitShadow,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.25,1100
+C12,Telekin,hit.heavy,heavy,,,0,350,,HitShadow,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.25,1100
+C12,Telekin,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.25,550
+C12,Telekin,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C12,Telekin,merge,merge,,,0,350,,Chime,0,Shadow,0,1.25,0.0540,c12_merge_ring@0+300 c12_merge_sparks@0+350,2,Chime,Shadow,1.25,560
+C12,Telekin,rescue,rescue,3,tgt,0,400,,Shadow,0,Wind,0,1.25,0.0432,rescue_ring@0+390 rescue_arcs@0+340,2,Shadow,Wind,1.25,544
+C12,Telekin,shove,shove,1,tgt,0,350,,Shadow,0,Wind,0,1.25,0.0432,shove_shape@0+220 shove_motifs@0+320,2,Shadow,Wind,1.25,544
+C12,Telekin,slam,slam,2,victims,0,350,,Shadow,0,,,1.25,0.0432,slam_shape@0+220 slam_motifs@0+320,2,Shadow,,1.25,544
+C12,Telekin,snatch,snatch,4,tgt,0,500,,Shadow,0,Wind,0,1.25,0.0432,snatch_ring@0+390 snatch_lower@0+390 snatch_arcs@0+450,2,Shadow,Wind,1.25,544
+C12,Telekin,summon,summon,,,0,300,,Pop,0,Shadow,0,1.25,0.0540,c12_sum_glow@0+300 c12_sum_sparks@0+300,2,Pop,Shadow,1.25,384
+C13,Paper Tag,fire,fire,,,0,180,,FireChime,0,,,1.102,0.0252,fire_motif@0+180,1,Chime,,1.34,236
+C13,Paper Tag,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C13,Paper Tag,hit.boss,boss,,,0,350,,HitChime,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.34,1100
+C13,Paper Tag,hit.heavy,heavy,,,0,350,,HitChime,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.34,1100
+C13,Paper Tag,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.34,550
+C13,Paper Tag,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000,,,,,
+C13,Paper Tag,merge,merge,,,0,350,,Chime,0,Sparkle,0,1.34,0.0540,c13_merge_ring@0+300 c13_merge_sparks@0+350,2,Chime,Sparkle,1.34,522
+C13,Paper Tag,rain,rain_cast,5,die,0,550,,Chime,0,Shadow,100,1.34,0.0828,rain_cast_pulse@0+400 rain_cast_motifs@100+350,3,Chime,Shadow,1.34,522
+C13,Paper Tag,rain,rain_tag,6,victims,0,1000,,Chime,0,Shadow,230,1.34,0.0828,rain_tag_paper@230+770 rain_tag_stamp@230+770 rain_slip@0+280,3,Chime,Shadow,1.34,522
+C13,Paper Tag,scatter,scatter,3,victims,0,350,,Chime,0,Shadow,0,1.34,0.0432,scatter_shape@0+220 scatter_motifs@0+320,2,Chime,Shadow,1.34,522
+C13,Paper Tag,scribe,scribe,2,die,0,550,,Chime,0,Wind,100,1.34,0.0432,scribe_pulse@0+400 scribe_motifs@100+350,2,Chime,Wind,1.34,522
+C13,Paper Tag,seal,seal,4,tgt,0,1400,,Chime,0,Crystal,0,1.34,0.0432,seal_paper@0+1400 seal_stamp@0+1400,2,Chime,Crystal,1.34,522
+C13,Paper Tag,summon,summon,,,0,300,,Pop,0,Chime,0,1.34,0.0540,c13_sum_glow@0+300 c13_sum_sparks@0+300,2,Pop,Chime,1.34,358
+C13,Paper Tag,tag,tag,1,tgt,0,1000,,Chime,0,Shadow,0,1.34,0.0432,tag_paper@0+1000 tag_stamp@0+1000,2,Chime,Shadow,1.34,522
+C14,Lucky Cat,bounty,bounty,3,die,0,550,,Chime,0,Sparkle,100,1.17,0.0432,bounty_pulse@0+400 bounty_motifs@100+350,2,Chime,Sparkle,1.17,598
+C14,Lucky Cat,fire,fire,,,0,180,,FireChime,0,,,1.051,0.0252,fire_motif@0+180,1,Chime,,1.17,247
+C14,Lucky Cat,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C14,Lucky Cat,giant,giant,4,die,0,550,,Chime,0,Sparkle,60,1.17,0.0828,giant_gold@0+450 giant_tickets@60+460 giant_stars@100+350,3,Chime,Sparkle,1.17,598
+C14,Lucky Cat,hit.boss,boss,,,0,350,,HitChime,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.17,1100
+C14,Lucky Cat,hit.heavy,heavy,,,0,350,,HitChime,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.17,1100
+C14,Lucky Cat,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.17,550
+C14,Lucky Cat,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000,,,,,
+C14,Lucky Cat,jackpot,jackpot,5,die,0,550,,Chime,0,Sparkle,60,1.17,0.0828,jackpot_pulse@0+400 jackpot_motifs@100+350 jackpot_star@60+450,3,Chime,Sparkle,1.17,598
+C14,Lucky Cat,lucky,lucky,1,die,0,550,,Chime,0,Sparkle,100,1.17,0.0432,lucky_pulse@0+400 lucky_motifs@100+350,2,Chime,Sparkle,1.17,598
+C14,Lucky Cat,merge,merge,,,0,350,,Chime,0,Sparkle,0,1.17,0.0540,c14_merge_ring@0+300 c14_merge_sparks@0+350,2,Chime,Sparkle,1.17,598
+C14,Lucky Cat,punt,punt,2,tgt,0,350,,Chime,0,Wind,0,1.17,0.0432,punt_shape@0+220 punt_motifs@0+320,2,Chime,Wind,1.17,598
+C14,Lucky Cat,summon,summon,,,0,300,,Pop,0,Chime,0,1.17,0.0540,c14_sum_glow@0+300 c14_sum_sparks@0+300,2,Pop,Chime,1.17,410
+C15,Shapeling,fire,fire,,,0,180,,FirePop,0,,,1.06,0.0252,fire_motif@0+180,1,Pop,,1.2,245
+C15,Shapeling,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400 flight_blob_core@0+400,,,,,
+C15,Shapeling,gift,gift,3,die,0,550,,Pop,0,Sparkle,100,1.2,0.0432,gift_pulse@0+400 gift_motifs@100+350,2,Pop,Sparkle,1.2,400
+C15,Shapeling,hit.boss,boss,,,0,350,,HitPop,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320 boss_roll@0+350,1,Stone,,1.2,1100
+C15,Shapeling,hit.heavy,heavy,,,0,350,,HitPop,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320 heavy_roll@0+350,1,Stone,,1.2,1100
+C15,Shapeling,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320 normal_roll@0+350,1,Strike,,1.2,550
+C15,Shapeling,hot,hot,2,die,0,550,,Pop,0,Sparkle,100,1.2,0.0432,hot_pulse@0+400 hot_motifs@100+350,2,Pop,Sparkle,1.2,400
+C15,Shapeling,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C15,Shapeling,imprint,imprint,5,die,0,550,,Pop,0,Sparkle,100,1.2,0.0828,imprint_pulse@0+400 imprint_motifs@100+350,3,Pop,Sparkle,1.2,400
+C15,Shapeling,merge,merge,,,0,350,,Chime,0,Pop,45,1.2,0.0540,c15_merge_ring@0+300 c15_merge_sparks@0+350 c15_merge_violet@45+300,2,Chime,Pop,1.2,583
+C15,Shapeling,reroll,reroll,1,tgt,0,420,,Pop,0,Strike,150,1.2,0.0432,reroll_blob@0+190 reroll_shape@150+230,2,Pop,Strike,1.2,400
+C15,Shapeling,sevens,sevens,4,victims,0,650,,Pop,0,Impact,230,1.2,0.0828,sevens_rolls@0+550 sevens_burst@230+350,3,Pop,Impact,1.2,400
+C15,Shapeling,summon,summon,,,0,300,,Pop,0,,,1.2,0.0540,c15_sum_glow@0+300 c15_sum_sparks@0+300,2,Pop,,1.2,400
+C16,Echo Fist,afterglow,afterglow,4,die,0,550,,Strike,0,Wind,100,1.05,0.0432,afterglow_pulse@0+400 afterglow_motifs@100+350 afterglow_knuckles@0+420,2,Strike,Wind,1.05,248
+C16,Echo Fist,chorus,chorus,5,victims,0,360,,Strike,0,Impact,130,1.05,0.0828,chorus_impact@0+190 chorus_rebound@130+230,3,Strike,Impact,1.05,248
+C16,Echo Fist,drum,drum,3,victims,0,420,,Strike,0,,,1.05,0.0432,drum_impact@0+190 drum_rebound@90+230 drum_third@180+240,2,Strike,,1.05,248
+C16,Echo Fist,echo,echo,1,tgt,0,580,,Strike,0,,,1.05,0.0432,echo_impact@0+190 echo_rebound@350+230,2,Strike,,1.05,248
+C16,Echo Fist,fire,fire,,,0,180,,FireStrike,0,,,1.015,0.0252,fire_motif@0+180,1,Strike,,1.05,256
+C16,Echo Fist,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C16,Echo Fist,ghost,ghost,2,victims,0,350,,Strike,0,,,1.05,0.0432,ghost_impact@0+190 ghost_rebound@120+230,2,Strike,,1.05,248
+C16,Echo Fist,hit.boss,boss,,,0,350,,HitStrike,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320 boss_knuckles@0+245,1,Stone,,1.05,550
+C16,Echo Fist,hit.heavy,heavy,,,0,350,,HitStrike,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320 heavy_knuckles@0+245,1,Stone,,1.05,550
+C16,Echo Fist,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320 normal_knuckles@0+245,1,Strike,,1.05,550
+C16,Echo Fist,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C16,Echo Fist,merge,merge,,,0,350,,Chime,0,Strike,0,1.05,0.0540,c16_merge_ring@0+300 c16_merge_sparks@0+350,2,Chime,Strike,1.05,667
+C16,Echo Fist,summon,summon,,,0,300,,Pop,0,Strike,0,1.05,0.0540,c16_sum_glow@0+300 c16_sum_sparks@0+300,2,Pop,Strike,1.05,457
+C17,Hushword,bellow,bellow_cast,6,die,0,550,,Shadow,0,Stone,100,1.12,0.0828,bellow_cast_pulse@0+400 bellow_cast_motifs@100+350,3,Shadow,Stone,1.12,607
+C17,Hushword,bellow,bellow_target,7,victims,0,470,,Shadow,0,Stone,120,1.12,0.0828,bellow_target_first@0+280 bellow_target_second@120+280,3,Shadow,Stone,1.12,607
+C17,Hushword,fire,fire,,,0,180,,FireShadow,0,,,1.036,0.0252,fire_motif@0+180,1,Shadow,,1.12,251
+C17,Hushword,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C17,Hushword,heel,heel,5,tgt,0,550,,Shadow,0,Stone,65,1.12,0.0432,heel_shape@0+470 heel_motifs@0+320 heel_cage@65+470,2,Shadow,Stone,1.12,607
+C17,Hushword,hit.boss,boss,,,0,350,,HitShadow,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.12,1100
+C17,Hushword,hit.heavy,heavy,,,0,350,,HitShadow,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.12,1100
+C17,Hushword,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.12,550
+C17,Hushword,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C17,Hushword,merge,merge,,,0,350,,Chime,0,Shadow,0,1.12,0.0540,c17_merge_ring@0+300 c17_merge_sparks@0+350,2,Chime,Shadow,1.12,625
+C17,Hushword,reverb,reverb,4,victims,0,470,,Shadow,0,Strike,120,1.12,0.0432,reverb_first@0+280 reverb_second@120+280,2,Shadow,Strike,1.12,607
+C17,Hushword,ring,ring,1,victims,0,470,,Shadow,0,Strike,120,1.12,0.0432,ring_first@0+280 ring_second@120+280,2,Shadow,Strike,1.12,607
+C17,Hushword,shout,shout_cast,2,die,0,550,,Shadow,0,Stone,100,1.12,0.0432,shout_cast_pulse@0+400 shout_cast_motifs@100+350,2,Shadow,Stone,1.12,607
+C17,Hushword,shout,shout_target,3,tgt,0,470,,Shadow,0,Stone,120,1.12,0.0432,shout_target_first@0+280 shout_target_second@120+280,2,Shadow,Stone,1.12,607
+C17,Hushword,summon,summon,,,0,300,,Pop,0,Shadow,0,1.12,0.0540,c17_sum_glow@0+300 c17_sum_sparks@0+300,2,Pop,Shadow,1.12,429
+C18,Glaive,fire,fire,,,0,180,,FireBlade,0,,,1.03,0.0252,fire_motif@0+180,1,Blade,,1.1,252
+C18,Glaive,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C18,Glaive,hit.boss,boss,,,0,350,,HitBlade,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.1,1100
+C18,Glaive,hit.heavy,heavy,,,0,350,,HitBlade,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.1,1100
+C18,Glaive,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.1,550
+C18,Glaive,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000,,,,,
+C18,Glaive,merge,merge,,,0,350,,Chime,0,Blade,0,1.1,0.0540,c18_merge_ring@0+300 c18_merge_sparks@0+350,2,Chime,Blade,1.1,636
+C18,Glaive,momentum,momentum,2,die,0,550,,Blade,0,Sparkle,100,1.1,0.0432,momentum_pulse@0+400 momentum_motifs@100+350,2,Blade,Sparkle,1.1,636
+C18,Glaive,spin,spin,3,tgt,0,430,,Blade,0,Strike,100,1.1,0.0828,spin_first@0+280 spin_second@100+280,3,Blade,Strike,1.1,636
+C18,Glaive,spin,spin_hit,4,victims,0,350,,Blade,0,Strike,0,1.1,0.0828,spin_hit_shape@0+220 spin_hit_motifs@0+320,3,Blade,Strike,1.1,636
+C18,Glaive,summon,summon,,,0,300,,Pop,0,Blade,0,1.1,0.0540,c18_sum_glow@0+300 c18_sum_sparks@0+300,2,Pop,Blade,1.1,436
+C18,Glaive,throw,throw,1,victims,0,350,,Blade,0,Strike,0,1.1,0.0432,throw_shape@0+220 throw_motifs@0+320,2,Blade,Strike,1.1,636
+C19,Mender,fire,fire,,,0,180,,FireChime,0,,,1.075,0.0252,fire_motif@0+180,1,Chime,,1.25,242
+C19,Mender,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C19,Mender,hit.boss,boss,,,0,350,,HitChime,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.25,1100
+C19,Mender,hit.heavy,heavy,,,0,350,,HitChime,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.25,1100
+C19,Mender,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.25,550
+C19,Mender,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000,,,,,
+C19,Mender,mend,mend,3,die,0,650,,Chime,0,Sparkle,0,1.25,0.0432,mend_ring@0+430 mend_plus@0+650,2,Chime,Sparkle,1.25,560
+C19,Mender,merge,merge,,,0,350,,Chime,0,Sparkle,30,1.25,0.0540,c19_merge_ring@0+300 c19_merge_sparks@0+350 c19_merge_cross@30+320,2,Chime,Sparkle,1.25,560
+C19,Mender,patch,patch,1,die,0,650,,Chime,0,Wind,50,1.25,0.0432,patch_ring@0+430 patch_plus@0+650 patch_haste@50+500,2,Chime,Wind,1.25,560
+C19,Mender,reversal,reversal,4,die,0,650,,Chime,0,Machine,0,1.25,0.0828,reversal_ring@0+430 reversal_plus@0+650 reversal_hands@0+600,3,Chime,Machine,1.25,560
+C19,Mender,reverse,reverse,2,die,0,550,,Chime,0,Sparkle,100,1.25,0.0432,reverse_pulse@0+400 reverse_motifs@100+350,2,Chime,Sparkle,1.25,560
+C19,Mender,stitch,stitch,5,cells,0,550,,Chime,0,Sparkle,100,1.25,0.0828,stitch_pulse@0+400 stitch_motifs@100+350,3,Chime,Sparkle,1.25,560
+C19,Mender,summon,summon,,,0,300,,Pop,0,Chime,0,1.25,0.0540,c19_sum_glow@0+300 c19_sum_sparks@0+300,2,Pop,Chime,1.25,384
+C20,Poppet,curse,curse,1,tgt,0,950,,Stone,0,Shadow,100,1.4,0.0432,curse_sigil@0+950 curse_thread@100+750,2,Stone,Shadow,1.4,371
+C20,Poppet,fire,fire,,,0,180,,FireStone,0,,,1.12,0.0252,fire_motif@0+180,1,Stone,,1.4,232
+C20,Poppet,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+C20,Poppet,hammer,hammer,2,tgt,0,350,,Stone,0,Strike,60,1.4,0.0432,hammer_shape@0+220 hammer_motifs@0+320 hammer_floor@60+290,2,Stone,Strike,1.4,371
+C20,Poppet,hit.boss,boss,,,0,350,,HitStone,0,,,1,0.0230,boss_shape@0+220 boss_motifs@0+320,1,Stone,,1.4,1100
+C20,Poppet,hit.heavy,heavy,,,0,350,,HitStone,0,,,1,0.0230,heavy_shape@0+220 heavy_motifs@0+320,1,Stone,,1.4,1100
+C20,Poppet,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0230,normal_shape@0+220 normal_motifs@0+320,1,Strike,,1.4,550
+C20,Poppet,idle,idle,,,0,2000,,,,,,,,idle_motif@0+2000 idle_orbit@0+2000,,,,,
+C20,Poppet,merge,merge,,,0,350,,Chime,0,Stone,0,1.4,0.0540,c20_merge_ring@0+300 c20_merge_sparks@0+350,2,Chime,Stone,1.4,500
+C20,Poppet,rain,rain_cast,4,die,0,550,,Stone,0,Shadow,100,1.4,0.0828,rain_cast_pulse@0+400 rain_cast_motifs@100+350,3,Stone,Shadow,1.4,371
+C20,Poppet,rain,rain_target,5,victims,0,950,,Stone,0,Shadow,200,1.4,0.0828,rain_target_sigil@0+950 rain_target_thread@200+750 rain_nail@0+240,3,Stone,Shadow,1.4,371
+C20,Poppet,spread,spread,3,victims,0,950,,Stone,0,Shadow,100,1.4,0.0432,spread_sigil@0+950 spread_thread@100+750,2,Stone,Shadow,1.4,371
+C20,Poppet,summon,summon,,,0,300,,Pop,0,Stone,0,1.4,0.0540,c20_sum_glow@0+300 c20_sum_sparks@0+300,2,Pop,Stone,1.4,343
+E01,Umbra,echo,echo,1,tgt,0,420,,Shadow,0,Strike,170,0.75,0.0540,echo_left@0+220 echo_right@170+220 echo_eclipse@170+240 echo_chips@170+240,2,Shadow,Strike,0.75,907
+E01,Umbra,extract,extract,4,die,0,720,,Shadow,0,Crystal,40,0.75,0.1035,ex_pull@0+360 ex_smoke@40+480 ex_card@300+220 ex_twin@420+220 ex_orbit@360+350,3,Shadow,Crystal,0.75,907
+E01,Umbra,extract,extract_ring,5,die,0,1500,20,Shadow,0,Crystal,0,0.75,0.1035,exr_orbit@0+1500 exr_card@0+1500 exr_chips@0+1500,3,Shadow,Crystal,0.75,907
+E01,Umbra,fire,fire,,,0,250,,FireShadow,0,,,0.925,0.0315,fire_card@0+220 fire_twin@65+185 fire_splinters@25+200,1,Shadow,,1,281
+E01,Umbra,flight,flight,,,0,400,,,,,,,,fl_head@0+400 e01_fl_ribbon@0+400 fl_tail@0+400 fl_ghosts@0+400,,,,,
+E01,Umbra,hit.boss,hit.boss,,,0,400,,HitShadow,0,,,1,0.0288,e01_hit_flash_boss@0+200 e01_hit_chips_boss@0+350 hit_eclipse_boss@65+290,1,Stone,,1,1100
+E01,Umbra,hit.heavy,hit.heavy,,,0,400,,HitShadow,0,,,1,0.0288,e01_hit_flash_heavy@0+200 e01_hit_chips_heavy@0+350 hit_eclipse_heavy@65+290,1,Stone,,1,1100
+E01,Umbra,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0288,e01_hit_flash@0+200 e01_hit_chips@0+350 hit_eclipse@65+290,1,Strike,,1,550
+E01,Umbra,idle,idle,,,0,2000,,,,,,,,idle_eclipse@0+2000 idle_shadow@0+2000 idle_card_echo@0+2000 idle_shadow_chips@0+2000,,,,,
+E01,Umbra,merge,merge,,,0,540,,Chime,0,Shadow,120,0.75,0.0675,e01_mg_ring@0+400 e01_mg_ring2@120+400 e01_mg_plate@0+500 e01_mg_motes@0+500 e01_mg_flash@0+220,2,Chime,Shadow,0.75,933
+E01,Umbra,rise,rise,2,die,0,680,,Shadow,0,,,0.75,0.0540,rise_portal@0+680 rise_smoke@30+520 rise_twin@180+450 rise_crown@270+360,2,Shadow,,0.75,907
+E01,Umbra,summon,summon,,,0,450,,Pop,0,Shadow,0,0.75,0.0675,e01_sm_plate@0+450 e01_sm_glow@0+350 e01_sm_motes@0+450,2,Pop,Shadow,0.75,640
+E01,Umbra,surge,surge,3,die,0,520,,Shadow,0,Sparkle,240,0.75,0.0540,surge_contract@0+280 surge_card@240+220 surge_chips@240+280,2,Shadow,Sparkle,0.75,907
+E02,Effigy,fire,fire,,,0,250,,FireStone,0,,,0.919,0.0315,fire_flare@0+140 fire_seam@25+220 fire_dust@35+215,1,Stone,,1,283
+E02,Effigy,flight,flight,,,0,500,,,,,,,,fl_core@0+500 e02_fl_ribbon@0+400 fl_rocks@0+500 fl_dust@0+500,,,,,
+E02,Effigy,hit.boss,hit.boss,,,0,400,,HitStone,0,,,1,0.0288,e02_hit_flash_boss@0+200 e02_hit_chips_boss@0+350 hit_crack_boss@0+400,1,Stone,,1,1100
+E02,Effigy,hit.heavy,hit.heavy,,,0,400,,HitStone,0,,,1,0.0288,e02_hit_flash_heavy@0+200 e02_hit_chips_heavy@0+350 hit_crack_heavy@0+400,1,Stone,,1,1100
+E02,Effigy,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0288,e02_hit_flash@0+200 e02_hit_chips@0+350 hit_crack@0+400,1,Strike,,1,550
+E02,Effigy,idle,idle,,,0,2000,,,,,,,,idle_halo@0+2000 idle_hands@0+2000 idle_dust@0+2000 idle_sparks@0+2000 idle_fissure@0+2000 idle_seal@0+2000,,,,,
+E02,Effigy,kneel,kneel,1,tgt,0,600,,Stone,0,Crystal,240,0.73,0.0540,kneel_crack@0+600 kneel_plate@0+600 kneel_chev@0+600 kneel_chips@240+350,2,Stone,Crystal,0.73,712
+E02,Effigy,merge,merge,,,0,540,,Chime,0,Stone,120,0.73,0.0675,e02_mg_ring@0+400 e02_mg_ring2@120+400 e02_mg_plate@0+500 e02_mg_motes@0+500 e02_mg_flash@0+220,2,Chime,Stone,0.73,959
+E02,Effigy,prostrate,prostrate,5,each,0,700,,Stone,0,Crystal,175,0.73,0.0540,pro_spike@0+450 pro_wave@175+400 pro_crack@0+700 pro_debris@0+500,2,Stone,Crystal,0.73,712
+E02,Effigy,reckoning,reckoning,6,die,0,700,,Stone,0,,,0.73,0.1035,rk_sweep@0+600 rk_sparks@100+500 rk_plate@0+700 rk_ring@0+500 rk_flare@80+220,3,Stone,,0.73,712
+E02,Effigy,reckoning,reckoning_mark,7,victims,300,400,,Stone,300,,,0.73,0.1035,rkm_lock@0+400 rkm_ring@0+400 rkm_chips@0+350,3,Stone,,0.73,712
+E02,Effigy,summon,summon,,,0,450,,Pop,0,Stone,0,0.73,0.0675,e02_sm_plate@0+450 e02_sm_glow@0+350 e02_sm_motes@0+450,2,Pop,Stone,0.73,658
+E02,Effigy,threshold,threshold,2,tgt,0,400,,Stone,0,Crystal,45,0.73,0.0540,thr_line@0+400 thr_flash@0+220 thr_glyph@80+220 thr_jump@45+355,2,Stone,Crystal,0.73,712
+E02,Effigy,tribute,tribute,3,origin,0,800,,Stone,0,,,0.73,0.0540,tri_rise@0+800 tri_hands@100+700 tri_glow@0+600,2,Stone,,0.73,712
+E02,Effigy,tribute,tribute_flow,4,die,400,640,,Chime,400,,,0.73,0.0540,trf_motes@0+450 trf_pulse@400+200 trf_stamp@400+220,2,Chime,,0.73,959
+E03,Rimelord,coldsnap,coldsnap,3,tgt,0,300,,Crystal,0,Strike,0,0.85,0.0540,cs_glint@0+220 cs_shards@0+300 cs_fan@0+300,2,Crystal,Strike,0.85,824
+E03,Rimelord,deepwinter,deepwinter,7,lane,0,900,,Wind,0,,,0.85,0.1035,dw_fog@0+800 dw_streaks@0+800 dw_crown@0+900 dw_ring@120+680,3,Wind,,0.85,506
+E03,Rimelord,deepwinter,deepwinter_snow,8,centre,0,1200,,Wind,0,,,0.85,0.1035,dws_snow@0+1200 dws_mist@0+1200,3,Wind,,0.85,506
+E03,Rimelord,deepwinter,deepwinter_shell,9,each,200,1200,,Crystal,200,,,0.85,0.1035,dwh_shell@0+1200 dwh_flash@0+220 dwh_spires@90+480 dwh_crown@0+1100,3,Crystal,,0.85,824
+E03,Rimelord,fire,fire,,,0,250,,FireCrystal,0,,,0.955,0.0315,fire_flare@0+140 fire_fan@25+220 fire_snow@0+250,1,Crystal,,1,272
+E03,Rimelord,flight,flight,,,0,400,,,,,,,,fl_head@0+400 e03_fl_ribbon@0+400 fl_tail@0+400 fl_snow@0+400,,,,,
+E03,Rimelord,hit.boss,hit.boss,,,0,400,,HitCrystal,0,,,1,0.0288,e03_hit_flash_boss@0+200 e03_hit_chips_boss@0+350 hit_ring_boss@0+400,1,Stone,,1,1100
+E03,Rimelord,hit.heavy,hit.heavy,,,0,400,,HitCrystal,0,,,1,0.0288,e03_hit_flash_heavy@0+200 e03_hit_chips_heavy@0+350 hit_ring_heavy@0+400,1,Stone,,1,1100
+E03,Rimelord,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0288,e03_hit_flash@0+200 e03_hit_chips@0+350 hit_ring@0+400,1,Strike,,1,550
+E03,Rimelord,holdline,holdline,4,tgt,0,800,,Crystal,0,,,0.85,0.0540,hl_seal@0+800 hl_crown@0+800 hl_motes@0+700,2,Crystal,,0.85,824
+E03,Rimelord,idle,idle,,,0,2000,,,,,,,,idle_crown@0+2000 idle_frost@0+2000 idle_mist@0+2000 idle_snow@0+2000 idle_glint@0+2000,,,,,
+E03,Rimelord,merge,merge,,,0,540,,Chime,0,Crystal,120,0.85,0.0675,e03_mg_ring@0+400 e03_mg_ring2@120+400 e03_mg_plate@0+500 e03_mg_motes@0+500 e03_mg_flash@0+220,2,Chime,Crystal,0.85,824
+E03,Rimelord,ricochet,ricochet,5,lane,0,500,,Crystal,0,,,0.85,0.1035,rc_streak@0+400 rc_head@0+300 rc_flash@0+220 rc_sparks@0+400,3,Crystal,,0.85,824
+E03,Rimelord,ricochet,ricochet_hit,6,victims,150,300,,Water,150,,,0.85,0.1035,rh_flash@0+220 rh_shards@0+300 rh_ring@0+280,3,Water,,0.85,565
+E03,Rimelord,rime,rime,2,tgt,0,1200,,Crystal,0,,,0.85,0.0540,ri_shell@0+1200 ri_shards@800+400 ri_crown@800+400,2,Crystal,,0.85,824
+E03,Rimelord,spikes,spikes,1,zone,0,4000,,Crystal,0,Strike,135,0.85,0.0540,sp_zone@0+4000 sp_crown@0+1600 sp_icicles@0+600 sp_chips@135+450,2,Crystal,Strike,0.85,824
+E03,Rimelord,summon,summon,,,0,450,,Pop,0,Crystal,0,0.85,0.0675,e03_sm_plate@0+450 e03_sm_glow@0+350 e03_sm_motes@0+450,2,Pop,Crystal,0.85,565
+E04,Ardent,beast,beast_rush,7,lane,0,680,,Flame,0,,,0.86,0.0540,rush@0+520 rush_sparks@90+550,2,Flame,,0.86,814
+E04,Ardent,beast,beast,6,zone,140,4000,,Flame,140,,,0.86,0.0540,beast_floor@0+4000 beast_rim@0+1600 beast_mane@0+1000,2,Flame,,0.86,814
+E04,Ardent,detonate,detonate,1,core,0,700,,Flame,0,Strike,60,0.86,0.0540,flame@0+400 star@60+100 det_ring@60+555 streaks@70+400 det_embers@130+550,2,Flame,Strike,0.86,814
+E04,Ardent,fill,fill,3,core,0,5400,,Flame,0,Strike,0,0.86,0.0540,motes@0+5400 fill_ring@0+5400,2,Flame,Strike,0.86,814
+E04,Ardent,fire,fire,,,0,320,,FireFlame,0,,,0.958,0.0315,flare@15+220 swirl@0+270 muzzle@70+240,1,Flame,,1,271
+E04,Ardent,flight,flight,,,0,400,,,,,,,,core@0+400 e04_fl_ribbon@0+400 flight_swirl@0+400 flight_glow@0+400 wake@0+400 ember_tail@0+400,,,,,
+E04,Ardent,hit.boss,hit.boss,,,0,600,,HitFlame,0,,,1,0.0288,flash_boss@0+150 puff_boss@30+300 smoke_boss@0+300 hit_embers_boss@100+500 ring_boss@0+295,1,Stone,,1,1100
+E04,Ardent,hit.heavy,hit.heavy,,,0,600,,HitFlame,0,,,1,0.0288,flash_heavy@0+150 puff_heavy@30+300 smoke_heavy@0+300 hit_embers_heavy@100+500 ring_heavy@0+270,1,Stone,,1,1100
+E04,Ardent,hit.normal,hit.normal,,,0,600,,HitStrike,0,,,1,0.0288,flash@0+150 puff@30+300 smoke@0+300 hit_embers@100+500 ring@0+250,1,Strike,,1,550
+E04,Ardent,idle,idle,,,0,2000,,,,,,,,rim_flame@0+2000 embers@0+2000 lick@0+2000,,,,,
+E04,Ardent,merge,merge,,,0,650,,Chime,0,Flame,50,0.86,0.0675,ember_vortex@50+600 stars@0+300 merge_flare@0+120 merge_motes@80+570 merge_crown@90+560,2,Chime,Flame,0.86,814
+E04,Ardent,nova,nova,10,die,0,510,,Flame,0,,,0.86,0.1035,nova_crown@0+480 nova_sparks@40+420,3,Flame,,0.86,814
+E04,Ardent,nova,nova_burst,11,victims,110,450,,Impact,110,,,0.86,0.1035,nova_bloom@0+220 nova_ring@20+410,3,Impact,,0.86,814
+E04,Ardent,pool,pool,4,zone,0,4000,,Flame,0,Strike,0,0.86,0.0540,pool_floor@0+4000 pool_rim@0+1600 pool_sparks@0+4000,2,Flame,Strike,0.86,814
+E04,Ardent,sky,sky,8,die,0,720,,Charge,0,Flame,90,0.86,0.1035,sky_ignition@0+580 sky_ascend@90+620,3,Charge,Flame,0.86,1070
+E04,Ardent,sky,sky_rain,9,victims,180,750,,Flame,180,,,0.86,0.1035,rain@0+280 rain_hit@270+220 rain_wave@300+430,3,Flame,,0.86,814
+E04,Ardent,spiral,spiral,5,victims,0,480,,Flame,0,,,0.86,0.0540,spiral_link@0+215 spiral_twist@0+450 spiral_fire@80+380,2,Flame,,0.86,814
+E04,Ardent,status.loop,status.loop,,,0,1500,,,,,,,,status_flame@0+1500 status_glow@0+1500 status_embers@0+1500 tick@1300+200,,,,,
+E04,Ardent,status.start,status.start,,,0,300,,,,,,,,status_flame_start@0+250 status_core@0+300,,,,,
+E04,Ardent,status.stop,status.stop,,,0,450,,,,,,,,flame_fade@0+200 smoke_puff@0+350,,,,,
+E04,Ardent,summon,summon,,,0,450,,Pop,0,Flame,100,0.86,0.0675,summon_flare@0+100 ground_ring@0+250 summon_embers@100+300 summon_glow@0+300,2,Pop,Flame,0.86,558
+E04,Ardent,telegraph,telegraph,2,core,0,600,,Flame,0,Strike,0,0.86,0.0540,swell@0+600 danger_ring@0+600 swell_flame@0+600,2,Flame,Strike,0.86,814
+E05,Penance,absolution,absolution,5,tgt,0,930,,Stone,0,,,0.87,0.1035,falling_stone@0+345 stone_veins@0+275 crush@250+220 shock@270+650,3,Stone,,0.87,598
+E05,Penance,absolution,absolution_strip,6,zone,230,4000,,Impact,230,,,0.87,0.1035,absolution_strip_floor@0+4000 absolution_strip_rim@0+1600 debris@75+680,3,Impact,,0.87,805
+E05,Penance,drag,drag,2,victims,0,560,,Stone,0,Wind,40,0.87,0.0540,tether@0+470 axe@40+220 drag_links@70+470,2,Stone,Wind,0.87,598
+E05,Penance,fire,fire,,,0,310,,FireStone,0,,,0.961,0.0315,flail_glint@0+220 links@20+280 flecks@40+250,1,Stone,,1,271
+E05,Penance,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E05,Penance,hit.boss,impact_boss,,,0,480,,HitStone,0,,,1,0.0288,impact_boss@0+220 impact_wave_boss@30+450 impact_chips_boss@35+400,1,Stone,,1,1100
+E05,Penance,hit.heavy,impact_heavy,,,0,480,,HitStone,0,,,1,0.0288,impact_heavy@0+220 impact_wave_heavy@30+450 impact_chips_heavy@35+400,1,Stone,,1,1100
+E05,Penance,hit.normal,impact,,,0,480,,HitStrike,0,,,1,0.0288,impact@0+220 impact_wave@30+450 impact_chips@35+400,1,Strike,,1,550
+E05,Penance,idle,idle,,,0,2000,,,,,,,,idle_left@0+2000 idle_right@0+2000 idle_seal@0+2000 idle_grit@0+2000,,,,,
+E05,Penance,merge,merge,,,0,540,,Chime,0,Stone,120,0.87,0.0675,e05_mg_ring@0+400 e05_mg_ring2@120+400 e05_mg_plate@0+500 e05_mg_motes@0+500 e05_mg_flash@0+220,2,Chime,Stone,0.87,805
+E05,Penance,quake,quake,3,zone,0,3000,,Stone,0,Strike,75,0.87,0.0540,quake_floor@0+3000 quake_rim@0+1600 quake_rocks@75+680,2,Stone,Strike,0.87,598
+E05,Penance,summon,summon,,,0,450,,Pop,0,Stone,0,0.87,0.0675,e05_sm_plate@0+450 e05_sm_glow@0+350 e05_sm_motes@0+450,2,Pop,Stone,0.87,552
+E05,Penance,toll,toll,1,tgt,0,950,,Stone,0,Shadow,60,0.87,0.0540,curse@0+950 stamp@60+800 curse_links@100+460,2,Stone,Shadow,0.87,598
+E05,Penance,vigil,vigil,4,tgt,0,1400,,Stone,0,Shadow,180,0.87,0.0540,vigil_chain@0+1300 vigil_seal@180+1200 vigil_glint@360+220,2,Stone,Shadow,0.87,598
+E06,Scargale,fire,fire,,,0,260,,FireWind,10,,,1.036,0.0315,release@10+220 release_wind@30+220,1,Wind,,1.12,251
+E06,Scargale,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E06,Scargale,gash,gash,2,victims,0,540,,Wind,0,Blade,65,1.12,0.0540,gash_up@0+220 gash_down@65+220 gash_cross@80+400 gash_wind@85+420,2,Wind,Blade,1.12,384
+E06,Scargale,hit.boss,hit.boss,,,0,420,,HitWind,0,,,1,0.0288,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1.12,1100
+E06,Scargale,hit.heavy,hit.heavy,,,0,420,,HitWind,0,,,1,0.0288,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1.12,1100
+E06,Scargale,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0288,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1.12,550
+E06,Scargale,idle,idle,,,0,2000,,,,,,,,idle_draft@0+2000 idle_wisps@0+2000 idle_drift@0+2000,,,,,
+E06,Scargale,merge,merge,,,0,540,,Chime,0,Wind,120,1.12,0.0675,e06_mg_ring@0+400 e06_mg_ring2@120+400 e06_mg_plate@0+500 e06_mg_motes@0+500 e06_mg_flash@0+220,2,Chime,Wind,1.12,625
+E06,Scargale,ripple,ripple,3,tgt,0,520,,Wind,0,Strike,145,1.12,0.0540,first@0+220 repeat_cut@145+220 repeat_wave@150+370,2,Wind,Strike,1.12,384
+E06,Scargale,ruin,ruin,4,victims,0,710,,Wind,15,,,1.12,0.1035,ruin_cut@40+220 ruin_crosswind@175+220 ruin_vortex@15+680 ruin_leaves@135+570,3,Wind,,1.12,384
+E06,Scargale,ruin,ruin_recoil,5,die,180,1300,,Shadow,180,,,1.12,0.1035,recoil@0+1200 recoil_fall@0+900,3,Shadow,,1.12,607
+E06,Scargale,scent,scent,1,tgt,0,1300,,Wind,0,Shadow,0,1.12,0.0540,scent_mark@0+1300 scent_drag@0+1100 scent_wisp@0+850,2,Wind,Shadow,1.12,384
+E06,Scargale,summon,summon,,,0,450,,Pop,0,Wind,0,1.12,0.0675,e06_sm_plate@0+450 e06_sm_glow@0+350 e06_sm_motes@0+450,2,Pop,Wind,1.12,429
+E07,Grasp,boss_rim,boss_rim,4,core,0,400,,Shadow,0,Strike,0,1.04,0.0540,rim_ring@0+400 bossrim_glow@0+400,2,Shadow,Strike,1.04,654
+E07,Grasp,fill,fill,2,core,0,6600,,Shadow,0,Strike,2200,1.04,0.0540,fill_ring_a@0+6600 fill_ring_b@2200+4400 fill_ring_c@4400+2200 fill_moon@0+6600 fill_glow@0+6600,2,Shadow,Strike,1.04,654
+E07,Grasp,fire,fire,,,0,320,,FireShadow,0,,,1.012,0.0315,fire_collapse@0+240 flare@85+220 gather@0+250,1,Shadow,,1.04,257
+E07,Grasp,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E07,Grasp,grip,grip,6,tgt,0,1500,,Shadow,0,Stone,85,1.04,0.0540,grip_helix@85+1320 grip_lock@0+1350 grip_bands@0+1500,2,Shadow,Stone,1.04,654
+E07,Grasp,hit.boss,hit.boss,,,0,450,,HitShadow,0,,,1,0.0288,hit_core_boss@0+200 hit_glow_boss@0+300 ripple_1_boss@0+260 ripple_2_boss@0+300 hit_motes_boss@20+300,1,Stone,,1.04,1100
+E07,Grasp,hit.heavy,hit.heavy,,,0,400,,HitShadow,0,,,1,0.0288,hit_core_heavy@0+200 hit_glow_heavy@0+300 ripple_1_heavy@0+260 ripple_2_heavy@0+300 hit_motes_heavy@20+300,1,Stone,,1.04,1100
+E07,Grasp,hit.normal,hit.normal,,,0,340,,HitStrike,0,,,1,0.0288,hit_core@0+200 hit_glow@0+300 ripple_1@0+260 ripple_2@0+300,1,Strike,,1.04,550
+E07,Grasp,idle,idle,,,0,2000,,,,,,,,orbit_ring@0+2000 idle_planet@0+2000 moons@0+2000 idle_moon2@0+2000,,,,,
+E07,Grasp,merge,merge,,,0,650,,Chime,0,Shadow,80,1.04,0.0675,gravity_collapse@0+300 ground_shockwave@150+350 stars@0+300 mg_motes@80+570 mg_flare@0+120,2,Chime,Shadow,1.04,673
+E07,Grasp,pull,pull,1,core,0,1200,,Shadow,0,Strike,100,1.04,0.0540,vortex@0+1100 turn@0+1100 ground_ring@0+300 motes@100+800 pull_flash@0+200 pull_glow@0+1100,2,Shadow,Strike,1.04,654
+E07,Grasp,rescue,rescue,5,tgt,0,620,,Shadow,0,Wind,50,1.04,0.0540,rescue_pull@0+490 rescue_pop@330+220 rescue_trace@50+400,2,Shadow,Wind,1.04,654
+E07,Grasp,status.start,status.start,,,0,1650,,,,,,,,face@0+1650 hands@0+1650 status_glow@0+1650 streaks@0+1650 status_mark@0+1600,,,,,
+E07,Grasp,status.stop,status.stop,,,0,250,,,,,,,,status_end@0+240 status_end_ring@0+240,,,,,
+E07,Grasp,summon,summon,,,0,450,,Pop,0,Shadow,100,1.04,0.0675,sm_flare@0+100 sm_ring@0+250 sm_motes@100+300,2,Pop,Shadow,1.04,462
+E07,Grasp,telegraph,telegraph,3,core,0,400,,Shadow,0,Strike,0,1.04,0.0540,tele_vortex@0+400 tele_glow@0+400 tele_motes@0+400,2,Shadow,Strike,1.04,654
+E07,Grasp,throw,throw,9,victims,0,760,,Shadow,0,Wind,310,1.04,0.1035,throw_tether@0+360 throw_pull@0+380 throw_release@310+430 throw_burst@315+220,3,Shadow,Wind,1.04,654
+E07,Grasp,well,well,7,zone,0,3000,,Shadow,0,Stone,0,1.04,0.0540,well_floor@0+3000 well_rim@0+1600 well_traces@0+3000,2,Shadow,Stone,1.04,654
+E07,Grasp,well,well_root,8,victims,0,1850,,Shadow,0,Stone,100,1.04,0.0540,well_shell@0+1800 well_lock@100+220,2,Shadow,Stone,1.04,654
+E08,Dissonance,duet,duet,6,die,0,840,,Chime,0,Crystal,225,0.78,0.0540,duet_first@0+535 duet_second@225+535 duet_notes@0+780,2,Chime,Crystal,0.78,897
+E08,Dissonance,encore,encore,7,die,0,960,,Chime,0,Crystal,120,0.78,0.0540,encore_halo@0+920 encore_stars@135+540 encore_flash@120+220 encore_notes@0+780,2,Chime,Crystal,0.78,897
+E08,Dissonance,finale,finale,8,die,0,980,,Charge,0,Chime,50,0.78,0.1035,finale_chord@0+535 finale_echo@210+535 finale_choir@50+900 finale_notes@0+780,3,Charge,Chime,0.78,1179
+E08,Dissonance,finale,finale_hit,9,victims,130,690,,Impact,130,,,0.78,0.1035,finale_thread@0+345 finale_curl@90+220 finale_wave@0+610 finale_chorus@75+220,3,Impact,,0.78,897
+E08,Dissonance,fire,fire,,,0,330,,FireChime,0,,,0.934,0.0315,struck@0+220 vibration@20+300 flecks@0+280,1,Chime,,1,278
+E08,Dissonance,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E08,Dissonance,haunt,haunt,5,centre,0,2000,,Chime,0,Water,0,0.78,0.0540,haunt_slow@0+2000 haunt_wisps@0+1400,2,Chime,Water,0.78,897
+E08,Dissonance,hit.boss,hit.boss,,,0,420,,HitChime,0,,,1,0.0288,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,1100
+E08,Dissonance,hit.heavy,hit.heavy,,,0,420,,HitChime,0,,,1,0.0288,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,1100
+E08,Dissonance,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0288,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+E08,Dissonance,idle,idle,,,0,2000,,,,,,,,idle_resonance@0+2000 idle_score@0+2000 idle_souls@0+2000,,,,,
+E08,Dissonance,merge,merge,,,0,540,,Chime,0,Sparkle,120,0.78,0.0675,e08_mg_ring@0+400 e08_mg_ring2@120+400 e08_mg_plate@0+500 e08_mg_motes@0+500 e08_mg_flash@0+220,2,Chime,Sparkle,0.78,897
+E08,Dissonance,note,note,3,die,0,800,,Chime,0,Crystal,0,0.78,0.0540,note_gain@0+800 note_pulse@0+390,2,Chime,Crystal,0.78,897
+E08,Dissonance,recital,recital,1,die,0,900,,Chime,0,,,0.78,0.0540,recital_chord@0+535 recital_portraits@0+840 recital_notes@0+780,2,Chime,,0.78,897
+E08,Dissonance,recital,recital_hit,2,victims,120,600,,Strike,120,,,0.78,0.0540,recital_voice@0+310 recital_ghost@0+520 recital_strike@100+220,2,Strike,,0.78,333
+E08,Dissonance,summon,summon,,,0,450,,Pop,0,Chime,0,0.78,0.0675,e08_sm_plate@0+450 e08_sm_glow@0+350 e08_sm_motes@0+450,2,Pop,Chime,0.78,615
+E08,Dissonance,verse,verse,4,die,0,950,,Chime,0,Crystal,0,0.78,0.0540,verse_soul@0+920 verse_note@0+780,2,Chime,Crystal,0.78,897
+E09,Snapfist,bubble,bubble,1,tgt,0,520,,Strike,0,,,0.88,0.0540,bubble_wave@0+490 bubble_shell@0+350 droplets@70+420,2,Strike,,0.88,295
+E09,Snapfist,burst,burst,2,tgt,0,710,,Strike,0,,,0.88,0.0540,burst_wave@0+680 burst_pop@0+220 burst_spray@75+600,2,Strike,,0.88,295
+E09,Snapfist,burst,burst_stun,3,victims,90,800,,Stone,90,,,0.88,0.0540,daze@0+800,2,Stone,,0.88,591
+E09,Snapfist,dent,dent,5,tgt,0,610,,Strike,0,Shadow,100,0.88,0.0540,dent_contact@0+220 dent_shell@0+600 fracture@100+350,2,Strike,Shadow,0.88,295
+E09,Snapfist,fire,fire,,,0,335,,FireStrike,0,,,0.964,0.0315,compressed@0+225 snap@110+220 snap_foam@55+260,1,Strike,,1,270
+E09,Snapfist,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E09,Snapfist,hit.boss,hit.boss,,,0,420,,HitStrike,0,,,1,0.0288,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,550
+E09,Snapfist,hit.heavy,hit.heavy,,,0,420,,HitStrike,0,,,1,0.0288,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,550
+E09,Snapfist,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0288,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+E09,Snapfist,idle,idle,,,0,2000,,,,,,,,idle_pressure@0+2000 idle_bubbles@0+2000 idle_foam@0+2000,,,,,
+E09,Snapfist,merge,merge,,,0,540,,Chime,0,Strike,120,0.88,0.0675,e09_mg_ring@0+400 e09_mg_ring2@120+400 e09_mg_plate@0+500 e09_mg_motes@0+500 e09_mg_flash@0+220,2,Chime,Strike,0.88,795
+E09,Snapfist,quake,quake,6,tgt,0,750,,Strike,0,,,0.88,0.1035,quake_fall@0+280 quake_jab@180+220 quake_blow@210+520 quake_dust@235+510,3,Strike,,0.88,295
+E09,Snapfist,quake,quake_crater,7,zone,170,4000,,Impact,170,,,0.88,0.1035,quake_crater_floor@0+4000 quake_crater_rim@0+1600 crater_stones@60+650,3,Impact,,0.88,795
+E09,Snapfist,rush,rush,4,die,0,570,,Strike,0,Sparkle,55,0.88,0.0540,rush_wave@0+430 rush_sparks@55+500,2,Strike,Sparkle,0.88,295
+E09,Snapfist,summon,summon,,,0,450,,Pop,0,Strike,0,0.88,0.0675,e09_sm_plate@0+450 e09_sm_glow@0+350 e09_sm_motes@0+450,2,Pop,Strike,0.88,545
+E10,Shadowpack,bite,bite,1,die,0,395,,Shadow,0,Wind,45,0.58,0.0540,bite_pulse@0+390 bite_eyes@45+220,2,Shadow,Wind,0.58,1172
+E10,Shadowpack,fire,fire,,,0,300,,FireShadow,0,,,0.874,0.0315,jaws@0+220 jaw_snap@0+270 jaw_wisps@50+250,1,Shadow,,1,297
+E10,Shadowpack,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E10,Shadowpack,flood,flood,5,zone,0,4000,,Shadow,0,Impact,0,0.58,0.1035,flood_floor@0+4000 flood_rim@0+1600 flood_curls@0+3800,3,Shadow,Impact,0.58,1172
+E10,Shadowpack,flood,flood_howl,6,die,0,820,,Charge,0,Shadow,60,0.58,0.1035,pack_surge@60+730 pack@0+810 pack_smoke@120+650,3,Charge,Shadow,0.58,1586
+E10,Shadowpack,hit.boss,hit.boss,,,0,420,,HitShadow,0,,,1,0.0288,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,1100
+E10,Shadowpack,hit.heavy,hit.heavy,,,0,420,,HitShadow,0,,,1,0.0288,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,1100
+E10,Shadowpack,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0288,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+E10,Shadowpack,idle,idle,,,0,2000,,,,,,,,idle_left@0+2000 idle_right@0+2000 idle_shadow@0+2000 idle_smoke@0+2000,,,,,
+E10,Shadowpack,merge,merge,,,0,540,,Chime,0,Shadow,120,0.58,0.0675,e10_mg_ring@0+400 e10_mg_ring2@120+400 e10_mg_plate@0+500 e10_mg_motes@0+500 e10_mg_flash@0+220,2,Chime,Shadow,0.58,1207
+E10,Shadowpack,nue,nue,4,victims,0,740,,Shadow,0,Stone,180,0.58,0.0540,nue_dive@0+350 nue_strike@180+220 nue_wave@210+500,2,Shadow,Stone,0.58,1172
+E10,Shadowpack,pounce,pounce,3,victims,0,610,,Shadow,0,Strike,90,0.58,0.0540,claws@0+510 pounce_fang@130+220 pounce_dust@90+490,2,Shadow,Strike,0.58,1172
+E10,Shadowpack,summon,summon,,,0,450,,Pop,0,Shadow,0,0.58,0.0675,e10_sm_plate@0+450 e10_sm_glow@0+350 e10_sm_motes@0+450,2,Pop,Shadow,0.58,828
+E10,Shadowpack,toad,toad,2,victims,0,800,,Shadow,0,Wind,340,0.58,0.0540,toad_tongue@0+460 toad_grip@0+750 toad_snap@340+220,2,Shadow,Wind,0.58,1172
+E11,Soulmold,chunk,chunk,1,core,0,800,,Toxin,0,Strike,20,0.71,0.0540,chunk_text@150+600 chunk_sweep_arc@0+250 chunk_sweep_arc2@20+230 chunk_wash@60+300 chunk_flash@150+60 chunk_inner@40+180 chunk_tear@180+400,2,Toxin,Strike,0.71,676
+E11,Soulmold,fire,fire,,,0,310,,FireToxin,0,,,0.913,0.0315,fire_palm@0+220 fire_threads@10+300,1,Toxin,,1,285
+E11,Soulmold,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E11,Soulmold,hit.boss,hit.boss,,,0,620,,HitToxin,0,,,1,0.0288,hit_flash_boss@0+90 hit_streak_boss@0+160 hit_shards_boss@30+300 hit_glow_boss@60+250 hit_wisps_boss@120+500 hit_inner_arc_boss@40+180,1,Stone,,1,1100
+E11,Soulmold,hit.heavy,hit.heavy,,,0,620,,HitToxin,0,,,1,0.0288,hit_flash_heavy@0+90 hit_streak_heavy@0+160 hit_shards_heavy@30+300 hit_glow_heavy@60+250 hit_wisps_heavy@120+500 hit_inner_arc_heavy@40+180,1,Stone,,1,1100
+E11,Soulmold,hit.normal,hit.normal,,,0,620,,HitStrike,0,,,1,0.0288,hit_flash@0+90 hit_streak@0+160 hit_shards@30+300 hit_glow@60+250 hit_wisps@120+500,1,Strike,,1,550
+E11,Soulmold,idle,idle,,,0,2000,,,,,,,,idle_sigil@0+2000 idle_souls@0+2000 idle_shroud@0+2000,,,,,
+E11,Soulmold,merge,merge,,,0,650,,Chime,0,Toxin,30,0.71,0.0675,merge_swirl@30+620 merge_shock@0+250 merge_stars@0+300 merge_motes@80+570 merge_flare@0+120 merge_glow@0+400,2,Chime,Toxin,0.71,986
+E11,Soulmold,remold,remold,6,victims,0,960,,Toxin,0,Shadow,65,0.71,0.1035,remold_thread@0+480 remold_grasp@0+730 remold_seal@120+800 remold_coil@65+625 remold_break@485+460,3,Toxin,Shadow,0.71,676
+E11,Soulmold,remold,remold_cast,7,die,0,680,,Toxin,0,Shadow,110,0.71,0.1035,remold_palm@0+620 remold_souls@110+560,3,Toxin,Shadow,0.71,676
+E11,Soulmold,status.loop,status.loop,,,0,950,,,,,,,,status_segments_lit@0+950 status_lit_motes@0+950 status_glow@0+950 status_ring_mark@0+950,,,,,
+E11,Soulmold,status.start,status.start,,,0,250,,,,,,,,status_pop@0+250 status_pop_rays@0+200 status_segment_pop@0+200,,,,,
+E11,Soulmold,status.stop,status.stop,,,0,300,,,,,,,,status_end_ring@0+250 status_end_glow@0+300,,,,,
+E11,Soulmold,stitch,stitch,4,die,0,800,,Toxin,0,Shadow,470,0.71,0.0540,stitch_knot@0+640 stitch_wisps@0+470 stitch_gain@470+220,2,Toxin,Shadow,0.71,676
+E11,Soulmold,summon,summon,,,0,450,,Pop,0,Toxin,60,0.71,0.0675,summon_ground_arc@0+200 summon_ground_sparks@0+200 summon_flare@0+100 summon_wisps@60+340,2,Pop,Toxin,0.71,676
+E11,Soulmold,touch,touch,3,tgt,0,920,,Toxin,0,Strike,100,0.71,0.0540,touch_hand@0+620 touch_mark@100+800 touch_star@190+220,2,Toxin,Strike,0.71,676
+E11,Soulmold,unmake,unmake,5,finishes,0,610,,Shadow,0,Strike,70,0.71,0.0540,unmake_cross@0+220 unmake_shards@70+530 unmake_cloud@0+590,2,Shadow,Strike,0.71,958
+E11,Soulmold,windup,windup,2,core,0,250,,Toxin,0,Strike,0,0.71,0.0540,windup_gather@0+250 windup_pulse@0+250 windup_ring@0+250,2,Toxin,Strike,0.71,676
+E12,Black Spark,calm,calm,5,victims,0,680,,Electric,0,Wind,95,0.79,0.1035,calm_cut1@0+220 calm_cut2@95+220 calm_cut3@190+220 calm_cut4@285+220 calm_cut5@380+220,3,Electric,Wind,0.79,519
+E12,Black Spark,calm,calm_haste,6,die,0,1150,,Charge,0,Electric,0,0.79,0.1035,calm_seal@0+1100 calm_lift@0+940,3,Charge,Electric,0.79,1165
+E12,Black Spark,deep,deep,1,tgt,0,690,,Electric,0,Strike,55,0.79,0.0540,deep_void@0+590 deep_rim@105+570 deep_echo@205+475 deep_bolts@55+460,2,Electric,Strike,0.79,519
+E12,Black Spark,fire,fire,,,0,320,,FireElectric,0,,,0.937,0.0315,fire_bolt@0+220 fire_star@65+220 fire_black@5+300,1,Electric,,1,277
+E12,Black Spark,flash,flash,2,tgt,0,430,,Electric,0,Strike,50,0.79,0.0540,flash_black@0+220 flash_hot@50+220 flash_arcs@80+350,2,Electric,Strike,0.79,519
+E12,Black Spark,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+E12,Black Spark,hit.boss,hit.boss,,,0,420,,HitElectric,0,,,1,0.0288,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,1100
+E12,Black Spark,hit.heavy,hit.heavy,,,0,420,,HitElectric,0,,,1,0.0288,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,1100
+E12,Black Spark,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0288,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+E12,Black Spark,idle,idle,,,0,2000,,,,,,,,idle_black@0+2000 idle_arc@0+2000 idle_fuchsia@0+2000,,,,,
+E12,Black Spark,merge,merge,,,0,540,,Chime,0,Electric,120,0.79,0.0675,e12_mg_ring@0+400 e12_mg_ring2@120+400 e12_mg_plate@0+500 e12_mg_motes@0+500 e12_mg_flash@0+220,2,Chime,Electric,0.79,886
+E12,Black Spark,quake,quake,4,tgt,0,790,,Electric,0,Strike,60,0.79,0.0540,quake_fork@0+780 quake_wave@60+650 quake_column@70+480 quake_bolts@0+520,2,Electric,Strike,0.79,519
+E12,Black Spark,rush,rush,3,die,0,600,,Electric,0,Wind,50,0.79,0.0540,rush_arc@0+560 rush_rise@50+510,2,Electric,Wind,0.79,519
+E12,Black Spark,summon,summon,,,0,450,,Pop,0,Electric,0,0.79,0.0675,e12_sm_plate@0+450 e12_sm_glow@0+350 e12_sm_motes@0+450,2,Pop,Electric,0.79,608
+L01,Carapax,apex,apex_aura,10,die,0,2000,8,Charge,0,Toxin,0,0.65,0.1150,aa_glow@0+2000 aa_swarm@0+2000 aa_dust@0+2000,3,Charge,Toxin,0.65,1415
+L01,Carapax,apex,apex,8,tgt,0,600,,Toxin,0,,,0.65,0.1150,ap_swarm@0+550 ap_eclipse@250+350 ap_fall@0+400 ap_chips@250+350 grand_apex_1@0+600 grand_apex_2@0+600,3,Toxin,,0.65,738
+L01,Carapax,apex,apex_burst,9,die,0,500,,Toxin,0,,,0.65,0.1150,ab_bolts@0+300 ab_scales@0+450 ab_sparks@0+450 grand_apex_burst_1@0+500 grand_apex_burst_2@0+500 grand_apex_burst_3@0+500,3,Toxin,,0.65,738
+L01,Carapax,apex,apex_impact,11,tgt,450,800,,Sparkle,450,,,0.65,0.1150,ai_ring1@0+500 ai_ring2@120+500 ai_crater@0+700 ai_chips@0+450 ai_flash@0+220 grand_apex_impact_1@0+800 grand_apex_impact_2@0+800,3,Sparkle,,0.65,938
+L01,Carapax,brood,brood,5,die,0,800,,Toxin,0,,,0.65,0.0600,bd_gear@0+750 bd_orbs@100+500 bd_wings@0+250 grand_brood_1@0+800,2,Toxin,,0.65,738
+L01,Carapax,brood,brood_drop,6,cells,300,500,,Pop,300,,,0.65,0.0600,bd_orb@0+350 bd_ring@330+170 bd_flash@330+150 grand_brood_drop_1@0+500,2,Pop,,0.65,738
+L01,Carapax,brood2,brood,5,die,0,800,,SigL01,0,,,1,0.1150,bd_gear@0+750 bd_orbs@100+500 bd_wings@0+250 grand_brood_1@0+800,3,Toxin,,0.65,1120
+L01,Carapax,brood2,brood_drop,6,cells,450,500,,HitPop,450,,,1,0.0650,bd_orb@0+350 bd_ring@330+170 bd_flash@330+150 grand_brood_drop_1@0+500,3,Pop,,0.65,1100
+L01,Carapax,dive,dive,1,victims,0,600,,Toxin,0,Stone,150,0.65,0.0600,dv_fall@0+250 dv_disc@150+450 dv_chips@150+400 grand_dive_1@0+600 grand_dive_2@0+600,2,Toxin,Stone,0.65,738
+L01,Carapax,feast,feast,12,tgt,0,320,,Toxin,0,Strike,0,0.65,0.0600,feast_jaws@0+320,2,Toxin,Strike,0.65,738
+L01,Carapax,fire,fire,,,0,250,,FireToxin,0,,,0.895,0.0350,fire_flare@0+150 fire_sparks@0+250,1,Toxin,,1,291
+L01,Carapax,flight,flight,,,0,400,,,,,,,,fl_head@0+400 l01_fl_ribbon@0+400 fl_tail@0+400 fl_embers@0+400 grand_flight_1@0+400,,,,,
+L01,Carapax,gorge,gorge,2,die,0,500,,Toxin,0,Crystal,180,0.65,0.0600,gorge_orb@0+400 gorge_trail@0+400 gorge_light@180+300 grand_gorge_1@0+500 grand_gorge_2@0+500 grand_gorge_3@0+500,2,Toxin,Crystal,0.65,738
+L01,Carapax,gorgebrute,gorgebrute,3,die,0,700,,Toxin,0,Crystal,0,0.65,0.0600,gb_scales@0+550 gb_orb@0+500 gb_trail@0+450 grand_gorgebrute_1@0+700 grand_gorgebrute_2@0+700,2,Toxin,Crystal,0.65,738
+L01,Carapax,hit.boss,hit.boss,,,0,400,,HitToxin,0,,,1,0.0320,l01_hit_chips_boss@0+350 hit_ring_boss@0+400 hit_crack_boss@0+400 hit_scales_boss@0+400 hit_glints_boss@0+400 grand_hit_boss_1@0+400,1,Stone,,1,1100
+L01,Carapax,hit.heavy,hit.heavy,,,0,400,,HitToxin,0,,,1,0.0320,l01_hit_chips_heavy@0+350 hit_ring_heavy@0+400 hit_crack_heavy@0+400 hit_scales_heavy@0+400 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+L01,Carapax,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0320,l01_hit_chips@0+350 hit_ring@0+400 hit_crack@0+400 grand_hit_normal_1@0+400,1,Strike,,1,550
+L01,Carapax,idle,idle,,,0,2000,,,,,,,,idle_jaws@0+2000 idle_funnel@0+2000 idle_seam@0+2000 idle_halo@0+2000 idle_dust@0+2000,,,,,
+L01,Carapax,merge,merge,,,0,450,,Chime,0,Toxin,150,0.65,0.0750,l01_merge_scales@0+450 l01_merge_snap@150+300 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Toxin,0.65,1077
+L01,Carapax,molt,molt,4,die,0,500,,Toxin,0,Chime,0,0.65,0.0600,mo_shell@0+450 mo_rise@0+400 mo_needles@0+400 grand_molt_1@0+500 grand_molt_2@0+500,2,Toxin,Chime,0.65,738
+L01,Carapax,summon,summon,,,0,450,,Pop,0,Toxin,0,0.65,0.0750,l01_sum_pop@0+300 l01_sum_chips@0+400 grand_summon_1@0+450 grand_summon_2@0+450,2,Pop,Toxin,0.65,738
+L01,Carapax,wingslash,wingslash,7,victims,0,500,,Toxin,0,Blade,70,0.65,0.0600,ws_left@0+300 ws_right@65+235 ws_cres@70+220 ws_chips@0+350 grand_wingslash_1@0+500 grand_wingslash_2@0+500,2,Toxin,Blade,0.65,738
+L02,Warchant,blast,blast,9,victims,0,350,,Strike,0,,,0.64,0.0600,blast_ripple@0+350,2,Strike,,0.64,406
+L02,Warchant,chant,chant,2,die,0,1200,,Strike,0,Sparkle,320,0.64,0.0600,ch_ring@0+1000 ch_pulse@320+680 ch_notes@0+900 ch_gem@0+200 grand_chant_1@0+1200 grand_chant_2@0+1200,2,Strike,Sparkle,0.64,406
+L02,Warchant,collapse,collapse,5,tgtc,0,800,,SigL02,0,,,1,0.1150,co_swirl@0+600 co_core@0+600 co_disc@0+800 co_spokes@0+600 co_embers@0+600 grand_collapse_1@0+800 grand_collapse_2@0+800,3,Strike,,0.64,1120
+L02,Warchant,collapse,collapse_orb,7,die,0,500,,SigL02,0,,,1,0.1150,cbo_flare@0+250 cbo_glow@0+450 grand_collapse_orb_1@0+500,3,Strike,,0.64,1120
+L02,Warchant,collapse,collapse_blast,6,tgtc,400,800,,HitWind,400,,,1,0.0650,cb_chant@0+700 cb_chant2@200+600 cb_ring@0+600 cb_flash@0+300 cb_chips@0+500 grand_collapse_blast_1@0+800 grand_collapse_blast_2@0+800 grand_collapse_blast_3@0+800,3,Wind,,0.64,1100
+L02,Warchant,collapse,collapse_hellfire,8,tgtc,700,900,,HitWind,700,,,1,0.0650,hf_disc@0+800 hf_pillar@0+800 hf_tongues@100+600 hf_lines@0+700 hf_flash@0+250 grand_collapse_hellfire_1@0+900 grand_collapse_hellfire_2@0+900,3,Wind,,0.64,1100
+L02,Warchant,crush,crush,1,tgt,0,800,,Strike,0,Wind,500,0.64,0.0600,cr_pull@0+500 cr_disc@0+700 cr_burst@500+300 grand_crush_1@0+800 grand_crush_2@0+800,2,Strike,Wind,0.64,406
+L02,Warchant,fire,fire,,,0,250,,FireStrike,0,,,0.892,0.0350,fire_flare@0+150 fire_embers@0+250,1,Strike,,1,291
+L02,Warchant,flight,flight,,,0,400,,,,,,,,fl_head@0+400 l02_fl_ribbon@0+400 fl_tail@0+400 fl_smoke@0+400 grand_flight_1@0+400,,,,,
+L02,Warchant,hit.boss,hit.boss,,,0,450,,HitStrike,0,,,1,0.0320,hit_burst_boss@0+350 l02_hit_chips_boss@0+350 hit_ring_boss@0+450 hit_jet_boss@0+300 hit_chant_boss@0+450 grand_hit_boss_1@0+450,1,Stone,,1,550
+L02,Warchant,hit.heavy,hit.heavy,,,0,450,,HitStrike,0,,,1,0.0320,hit_burst_heavy@0+350 l02_hit_chips_heavy@0+350 hit_ring_heavy@0+450 hit_jet_heavy@0+300 grand_hit_heavy_1@0+450,1,Stone,,1,550
+L02,Warchant,hit.normal,hit.normal,,,0,450,,HitStrike,0,,,1,0.0320,hit_burst@0+350 l02_hit_chips@0+350 hit_ring@0+450 grand_hit_normal_1@0+450,1,Strike,,1,550
+L02,Warchant,idle,idle,,,0,2000,,,,,,,,idle_pennant@0+2000 idle_coal@0+2000 idle_inflow@0+2000 idle_note@0+2000 idle_tongues@0+2000,,,,,
+L02,Warchant,merge,merge,,,0,450,,Chime,0,Strike,250,0.64,0.0750,l02_merge_pull@0+300 l02_merge_pop@250+200 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Strike,0.64,1094
+L02,Warchant,pyre,pyre,3,zone,0,800,,Strike,0,Flame,50,0.64,0.0600,py_disc@0+700 py_pillar@50+700 py_streak@0+800 grand_pyre_1@0+800,2,Strike,Flame,0.64,406
+L02,Warchant,pyre,pyre_loop,4,zone,0,2000,5,Strike,0,Flame,0,0.64,0.0600,pl_pillar@0+2000 pl_ember@0+2000 pl_scorch@0+2000,2,Strike,Flame,0.64,406
+L02,Warchant,summon,summon,,,0,500,,Pop,0,Strike,0,0.64,0.0750,l02_sum_banner@0+500 l02_sum_embers@0+450 grand_summon_1@0+500,2,Pop,Strike,0.64,750
+L03,Lunaris,crimson,crimson,5,centre,0,900,,Blade,0,,,0.83,0.1150,cr_drift@0+850 cr_wash@0+800 grand_crimson_1@0+900,3,Blade,,0.83,843
+L03,Lunaris,crimson,crimson_bleed,6,visual,300,450,,Blade,300,,,0.83,0.1150,cb_specks@0+400,3,Blade,,0.83,843
+L03,Lunaris,eclipse,eclipse_gather,7,die,0,550,,SigL03,0,,,1,0.1150,eg_crescents@0+550 eg_moon@0+550 eg_disc@300+250 eg_phase@0+550 grand_eclipse_gather_1@0+550 grand_eclipse_gather_2@0+550,3,Blade,,0.83,1120
+L03,Lunaris,eclipse,eclipse_rain,8,each,500,700,,HitShadow,500,,,1,0.0650,er_fall@0+300 er_blade@0+300 er_flash@250+250 er_ring@250+450 grand_eclipse_rain_1@0+700 grand_eclipse_rain_2@0+700,3,Shadow,,0.83,1100
+L03,Lunaris,eclipse,eclipse_exec,9,finishes,720,350,,HitShadow,720,,,1,0.0650,ex_flash@0+250 ex_chips@0+300 grand_eclipse_exec_1@0+350,3,Shadow,,0.83,1100
+L03,Lunaris,fan,fan,2,die,0,600,,Blade,0,Strike,0,0.83,0.0600,fan_blades@0+500 fan_lines@80+450 fan_glow@0+300 grand_fan_1@0+600 grand_fan_2@0+600 grand_fan_3@0+600,2,Blade,Strike,0.83,843
+L03,Lunaris,fire,fire,,,0,250,,FireBlade,0,,,0.949,0.0350,fire_flare@0+180 fire_motes@0+250,1,Blade,,1,274
+L03,Lunaris,flight,flight,,,0,400,,,,,,,,fl_head@0+400 l03_fl_ribbon@0+400 fl_tail@0+400 fl_motes@0+400 grand_flight_1@0+400,,,,,
+L03,Lunaris,hit.boss,hit.boss,,,0,400,,HitBlade,0,,,1,0.0320,l03_hit_flash_boss@0+200 l03_hit_chips_boss@0+350 l03_hit_ring_boss@0+350 l03_hit_phase_boss@0+400 grand_hit_boss_1@0+400,1,Stone,,1,1100
+L03,Lunaris,hit.heavy,hit.heavy,,,0,400,,HitBlade,0,,,1,0.0320,l03_hit_flash_heavy@0+200 l03_hit_chips_heavy@0+350 l03_hit_ring_heavy@0+350 l03_hit_phase_heavy@0+400 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+L03,Lunaris,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0320,l03_hit_flash@0+200 l03_hit_chips@0+350 l03_hit_ring@0+350 grand_hit_normal_1@0+400,1,Strike,,1,550
+L03,Lunaris,idle,idle,,,0,2000,,,,,,,,idle_base@0+2000 idle_slide@0+2000 idle_slide2@0+2000 idle_motes@0+2000 idle_moon@0+2000,,,,,
+L03,Lunaris,merge,merge,,,0,450,,Chime,0,Blade,100,0.83,0.0750,l03_merge_fuse@0+450 l03_merge_motes@100+350 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Blade,0.83,843
+L03,Lunaris,moonmark,moonmark,4,visual,0,1200,,Blade,0,Shadow,0,0.83,0.0600,mm_brand@0+1100 mm_ring@0+900 mm_motes@0+800 grand_moonmark_1@0+1200,2,Blade,Shadow,0.83,843
+L03,Lunaris,reach,reach,3,lane,0,550,,Blade,0,Strike,0,0.83,0.0600,rc_line@0+400 rc_streaks@0+350 rc_flash@0+200 grand_reach_1@0+550,2,Blade,Strike,0.83,843
+L03,Lunaris,split,split,1,tgt,0,450,,Blade,0,Strike,0,0.83,0.0600,sp_halves@0+400 sp_flash@0+200 sp_motes@0+400 grand_split_1@0+450 grand_split_2@0+450,2,Blade,Strike,0.83,843
+L03,Lunaris,summon,summon,,,0,500,,Pop,0,Blade,0,0.83,0.0750,l03_sum_sweep@0+450 l03_sum_glow@0+450 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Blade,0.83,578
+L04,Dream Rail,doze,doze,7,tgt,0,1500,,Machine,0,Stone,150,0.76,0.0600,dz_bubble@0+1400 dz_zz@150+1300 dz_ring@0+700 grand_doze_1@0+1500,2,Machine,Stone,0.76,711
+L04,Dream Rail,fire,fire,,,0,250,,FireMachine,0,,,0.928,0.0350,fire_flare@0+150 fire_bubbles@0+250,1,Machine,,1,280
+L04,Dream Rail,flight,flight,,,0,400,,,,,,,,fl_head@0+400 l04_fl_ribbon@0+400 fl_tail@0+400 fl_zz@0+400 grand_flight_1@0+400,,,,,
+L04,Dream Rail,fullbeam,fullbeam,9,lane,0,650,,SigL04,0,,,1,0.1150,fb_beam_a@0+600 fb_beam_b@0+600 fb_train@0+600 fb_zz@0+600 fb_flash@0+220 grand_fullbeam_1@0+650 grand_fullbeam_2@0+650,3,Machine,,0.76,1120
+L04,Dream Rail,fullbeam,fullbeam_hit,10,each,350,400,,HitShadow,350,,,1,0.0650,fh_flash@0+250 fh_ring@0+380 fh_motes@0+400 grand_fullbeam_hit_1@0+400 grand_fullbeam_hit_2@0+400,3,Shadow,,0.76,1100
+L04,Dream Rail,hit.boss,hit.boss,,,0,400,,HitMachine,0,,,1,0.0320,l04_hit_flash_boss@0+200 l04_hit_chips_boss@0+350 l04_hit_ring_boss@0+350 l04_hit_zz_boss@0+400 grand_hit_boss_1@0+400,1,Stone,,1,1100
+L04,Dream Rail,hit.heavy,hit.heavy,,,0,400,,HitMachine,0,,,1,0.0320,l04_hit_flash_heavy@0+200 l04_hit_chips_heavy@0+350 l04_hit_ring_heavy@0+350 l04_hit_zz_heavy@0+400 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+L04,Dream Rail,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0320,l04_hit_flash@0+200 l04_hit_chips@0+350 l04_hit_ring@0+350 grand_hit_normal_1@0+400,1,Strike,,1,550
+L04,Dream Rail,idle,idle,,,0,2000,,,,,,,,idle_rails@0+2000 idle_train@0+2000 idle_bubbles@0+2000 idle_zz@0+2000 idle_glow@0+2000,,,,,
+L04,Dream Rail,line_break,line_break,4,core,0,600,,Machine,0,Strike,0,0.76,0.0600,lb_beam@0+300 lb_motes@0+500 lb_dim@0+400 grand_line_break_1@0+600,2,Machine,Strike,0.76,711
+L04,Dream Rail,line_cell,line_cell,2,core,0,700,,Machine,0,Strike,100,0.76,0.0600,lc_glow@0+500 lc_bubbles@0+450 lc_zz@100+500 grand_line_cell_1@0+700,2,Machine,Strike,0.76,711
+L04,Dream Rail,line_held,line_held,3,core,0,1800,,Machine,0,Strike,0,0.76,0.0600,lh_beam@0+1800 lh_rail@0+1800,2,Machine,Strike,0.76,711
+L04,Dream Rail,line_open,line_open,1,core,0,900,,Machine,0,Strike,0,0.76,0.0600,lo_beam@0+800 lo_pulse@0+800 lo_glow@0+600 grand_line_open_1@0+900,2,Machine,Strike,0.76,711
+L04,Dream Rail,merge,merge,,,0,450,,Chime,0,Machine,100,0.76,0.0750,l04_merge_rails@0+450 l04_merge_bubbles@100+350 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Machine,0.76,921
+L04,Dream Rail,summon,summon,,,0,500,,Pop,0,Machine,0,0.76,0.0750,l04_sum_rails@0+500 l04_sum_puff@0+450 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Machine,0.76,632
+L04,Dream Rail,sync,sync,8,die,0,800,,Machine,0,Sparkle,0,0.76,0.0600,sy_rails@0+750 sy_riders@0+700 sy_glow@0+500 grand_sync_1@0+800 grand_sync_2@0+800,2,Machine,Sparkle,0.76,711
+L04,Dream Rail,train,train,5,lane,0,1100,,Machine,0,,,0.76,0.0600,tr_train@0+1000 tr_spill@0+900 tr_glow@0+700 grand_train_1@0+1100 grand_train_2@0+1100,2,Machine,,0.76,711
+L04,Dream Rail,train,train_hit,6,each,450,450,,Wind,450,,,0.76,0.0600,th_flash@0+300 th_puff@0+400 grand_train_hit_1@0+450,2,Wind,,0.76,566
+L05,Gigabot,aftershock,aftershock,4,origin,0,500,,Machine,0,Strike,0,0.62,0.0600,af_sparks@0+350 af_puff@0+450 af_flash@0+200 grand_aftershock_1@0+500,2,Machine,Strike,0.62,871
+L05,Gigabot,fire,fire,,,0,250,,FireMachine,0,,,0.886,0.0350,l05_fire_flare@0+150 l05_fire_chips@0+250,1,Machine,,1,293
+L05,Gigabot,flight,flight,,,0,400,,,,,,,,l05_fl_head@0+400 l05_fl_ribbon@0+400 l05_fl_tail@0+400 l05_fl_smoke@0+400 grand_flight_1@0+400,,,,,
+L05,Gigabot,hit.boss,hit.boss,,,0,450,,HitMachine,0,,,1,0.0320,l05_hit_flash_boss@0+200 l05_hit_chips_boss@0+350 l05_hit_ring_boss@0+450 l05_hit_dust_boss@0+350 l05_hit_crack_boss@0+450 grand_hit_boss_1@0+450,1,Stone,,1,1100
+L05,Gigabot,hit.heavy,hit.heavy,,,0,450,,HitMachine,0,,,1,0.0320,l05_hit_flash_heavy@0+200 l05_hit_chips_heavy@0+350 l05_hit_ring_heavy@0+450 l05_hit_dust_heavy@0+350 grand_hit_heavy_1@0+450,1,Stone,,1,1100
+L05,Gigabot,hit.normal,hit.normal,,,0,450,,HitStrike,0,,,1,0.0320,l05_hit_flash@0+200 l05_hit_chips@0+350 l05_hit_ring@0+450 grand_hit_normal_1@0+450,1,Strike,,1,550
+L05,Gigabot,idle,idle,,,0,2000,,,,,,,,idle_radar@0+2000 idle_steam@0+2000 idle_lights@0+2000 idle_thump@0+2000,,,,,
+L05,Gigabot,merge,merge,,,0,550,,Chime,0,Machine,0,0.62,0.0750,mg_gear@0+450 mg_ring@0+450 mg_sparks@0+400 grand_merge_1@0+550 grand_merge_2@0+550,2,Chime,Machine,0.62,1129
+L05,Gigabot,missiles,missiles,6,victims,0,800,,Machine,0,Impact,450,0.62,0.1150,mi_rockets@0+500 mi_trail@0+600 mi_boom@450+350 grand_missiles_1@0+800 grand_missiles_2@0+800 grand_missiles_3@0+800,3,Machine,Impact,0.62,871
+L05,Gigabot,muster,muster,5,die,0,1100,,Machine,0,Strike,0,0.62,0.0600,mu_hex@0+900 mu_panels@0+700 mu_gear@0+500 grand_muster_1@0+1100 grand_muster_2@0+1100,2,Machine,Strike,0.62,871
+L05,Gigabot,rampage,rampage_fist,7,die,0,500,,SigL05,0,,,1,0.1150,rf_fist@0+500 rf_glow@0+450 rf_embers@0+450 rf_reactor@80+420 grand_rampage_fist_1@0+500 grand_rampage_fist_2@0+500,3,Machine,,0.62,1120
+L05,Gigabot,rampage,rampage_slam,8,tgtc,500,700,,HitStone,500,,,1,0.0650,rs_ring@0+650 rs_cracks@0+700 rs_dust@0+600 rs_stars@100+600 grand_rampage_slam_1@0+700 grand_rampage_slam_2@0+700,3,Stone,,0.62,1100
+L05,Gigabot,rampage,rampage_mark,9,tgtc,500,700,,HitStone,500,,,1,0.0650,rm_mark@0+700 rm_flash@0+300 rm_chips@0+500 grand_rampage_mark_1@0+700,3,Stone,,0.62,1100
+L05,Gigabot,roar,roar,3,die,0,1000,,Machine,0,Water,100,0.62,0.0600,ro_sweep@0+900 ro_glow@0+700 ro_ring@100+800 grand_roar_1@0+1000,2,Machine,Water,0.62,871
+L05,Gigabot,stomp,stomp,1,tgt,0,700,,Machine,0,Strike,0,0.62,0.0600,st_crack@0+700 st_dust@0+500 st_ring@0+450 grand_stomp_1@0+700 grand_stomp_2@0+700,2,Machine,Strike,0.62,871
+L05,Gigabot,summon,summon,,,0,500,,Pop,0,Machine,0,0.62,0.0750,sm_dust@0+450 sm_ring@0+400 sm_blip@0+400 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Machine,0.62,774
+L05,Gigabot,tremor,tremor,2,die,0,900,,Machine,0,Wind,0,0.62,0.0600,tr_ring@0+800 tr_chev@0+700 tr_rubble@0+500 grand_tremor_1@0+900 grand_tremor_2@0+900,2,Machine,Wind,0.62,871
+L06,Phantom,echo,echo,1,tgt,0,600,,Wind,150,Strike,150,0.64,0.0600,ec_ghost@150+400 ec_wisps@150+400 ec_flash@150+200 grand_echo_1@150+450,2,Wind,Strike,0.64,672
+L06,Phantom,fire,fire,,,0,250,,FireWind,0,,,0.892,0.0350,l06_fire_flare@0+150 l06_fire_chips@0+250,1,Wind,,1,291
+L06,Phantom,flight,flight,,,0,400,,,,,,,,l06_fl_head@0+400 l06_fl_ribbon@0+400 l06_fl_tail@0+400 l06_fl_smoke@0+400 grand_flight_1@0+400,,,,,
+L06,Phantom,hit.boss,hit.boss,,,0,450,,HitWind,0,,,1,0.0320,l06_hit_flash_boss@0+200 l06_hit_chips_boss@0+350 l06_hit_ring_boss@0+450 l06_hit_wisps_boss@0+400 l06_hit_ghost_boss@0+400 grand_hit_boss_1@0+450,1,Stone,,1,1100
+L06,Phantom,hit.heavy,hit.heavy,,,0,450,,HitWind,0,,,1,0.0320,l06_hit_flash_heavy@0+200 l06_hit_chips_heavy@0+350 l06_hit_ring_heavy@0+450 l06_hit_wisps_heavy@0+400 grand_hit_heavy_1@0+450,1,Stone,,1,1100
+L06,Phantom,hit.normal,hit.normal,,,0,450,,HitStrike,0,,,1,0.0320,l06_hit_flash@0+200 l06_hit_chips@0+350 l06_hit_ring@0+450 grand_hit_normal_1@0+450,1,Strike,,1,550
+L06,Phantom,idle,idle,,,0,2000,,,,,,,,idle_ghost@0+2000 idle_thread@0+2000 idle_wisps@0+2000 idle_glow@0+2000,,,,,
+L06,Phantom,merge,merge,,,0,550,,Chime,0,Wind,150,0.64,0.0750,mg_ghost@0+500 mg_flash@150+300 mg_wisps@0+450 grand_merge_1@0+550 grand_merge_2@0+550,2,Chime,Wind,0.64,1094
+L06,Phantom,outofbody,outofbody_hollow,6,die,0,400,,SigL06,0,,,1,0.1150,oh_dark@0+350 oh_pull@0+350 grand_outofbody_hollow_1@0+400,3,Wind,,0.64,1120
+L06,Phantom,outofbody,outofbody_orbit,7,die,350,850,,HitSparkle,350,,,1,0.0650,ob_ghost@0+800 ob_spiral@0+800 ob_arcs@100+600 ob_glow@0+800 grand_outofbody_orbit_1@0+850 grand_outofbody_orbit_2@0+850,3,Sparkle,,0.64,1100
+L06,Phantom,pact,pact,4,die,0,1000,,Wind,0,Chime,0,0.64,0.0600,pa_ring@0+900 pa_rim@0+800 pa_motes@0+800 grand_pact_1@0+1000 grand_pact_2@0+1000,2,Wind,Chime,0.64,672
+L06,Phantom,slip,slip,2,die,0,900,,Wind,0,,,0.64,0.0600,sl_out@0+350 sl_back@400+350 sl_chev@0+500 sl_flare@0+400 grand_slip_1@0+900 grand_slip_2@0+900,2,Wind,,0.64,672
+L06,Phantom,strike,strike,3,victims,0,600,,Wind,0,Strike,100,0.64,0.0600,sk_ghost@0+300 sk_slash@100+350 sk_stars@100+400 grand_strike_1@0+600,2,Wind,Strike,0.64,672
+L06,Phantom,summon,summon,,,0,500,,Pop,0,Wind,0,0.64,0.0750,sm_step@0+450 sm_glow@0+400 sm_motes@0+400 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Wind,0.64,750
+L06,Phantom,twin,twin,5,victims,0,600,,Wind,0,Impact,200,0.64,0.1150,tw_bolt@0+300 tw_flash@200+250 tw_wisps@200+400 grand_twin_1@0+600 grand_twin_2@0+600,3,Wind,Impact,0.64,672
+L07,Sealcube,fire,fire,,,0,250,,FireCrystal,0,,,0.934,0.0350,l07_fire_flare@0+150 l07_fire_chips@0+250,1,Crystal,,1,278
+L07,Sealcube,flight,flight,,,0,400,,,,,,,,l07_fl_head@0+400 l07_fl_ribbon@0+400 l07_fl_tail@0+400 l07_fl_smoke@0+400 grand_flight_1@0+400,,,,,
+L07,Sealcube,hit.boss,hit.boss,,,0,450,,HitCrystal,0,,,1,0.0320,l07_hit_flash_boss@0+200 l07_hit_chips_boss@0+350 l07_hit_ring_boss@0+450 l07_hit_tags_boss@0+400 l07_hit_lock_boss@0+400 grand_hit_boss_1@0+450,1,Stone,,1,1100
+L07,Sealcube,hit.heavy,hit.heavy,,,0,450,,HitCrystal,0,,,1,0.0320,l07_hit_flash_heavy@0+200 l07_hit_chips_heavy@0+350 l07_hit_ring_heavy@0+450 l07_hit_tags_heavy@0+400 grand_hit_heavy_1@0+450,1,Stone,,1,1100
+L07,Sealcube,hit.normal,hit.normal,,,0,450,,HitStrike,0,,,1,0.0320,l07_hit_flash@0+200 l07_hit_chips@0+350 l07_hit_ring@0+450 grand_hit_normal_1@0+450,1,Strike,,1,550
+L07,Sealcube,idle,idle,,,0,2000,,,,,,,,idle_cage@0+2000 idle_tags@0+2000 idle_glint@0+2000 idle_glow@0+2000,,,,,
+L07,Sealcube,lattice,lattice,2,tgt,0,900,,Crystal,0,,,0.78,0.0600,la_grid@0+900 la_shards@0+450 la_flash@0+250 grand_lattice_1@0+900 grand_lattice_2@0+900,2,Crystal,,0.78,897
+L07,Sealcube,merge,merge,,,0,600,,Chime,0,Crystal,400,0.78,0.0750,mg_spin@0+550 mg_click@400+200 mg_tags@0+450 grand_merge_1@0+600,2,Chime,Crystal,0.78,897
+L07,Sealcube,panic,panic,3,visual,0,700,,Crystal,0,,,0.78,0.0600,pn_shell@0+600 pn_lock@0+350 pn_chips@0+400,2,Crystal,,0.78,897
+L07,Sealcube,realm,realm_drop,4,centre,0,700,,SigL07,0,,,1,0.1150,rd_cube@0+650 rd_grid@100+600 rd_tags@0+650 rd_glow@0+600 grand_realm_drop_1@0+700,3,Crystal,,0.78,1120
+L07,Sealcube,realm,realm_close,5,centre,500,700,,HitCrystal,500,,,1,0.0650,rc_cube@0+650 rc_pull@0+600 rc_flash@400+300 rc_clock@150+550 grand_realm_close_1@0+700 grand_realm_close_2@0+700,3,Crystal,,0.78,1100
+L07,Sealcube,seal,seal,1,tgt,0,800,,Crystal,0,,,0.78,0.0600,se_cube@0+700 se_tags@350+450 se_glow@300+500 grand_seal_1@0+800,2,Crystal,,0.78,897
+L07,Sealcube,summon,summon,,,0,500,,Pop,0,Crystal,150,0.78,0.0750,sm_cube@0+450 sm_ring@150+350 sm_shards@150+350 grand_summon_1@0+500,2,Pop,Crystal,0.78,615
+L08,Arbiter,chip,chip,5,victims,0,400,,Chime,0,Strike,0,0.68,0.0600,cp_cut@0+300 cp_flash@0+200 grand_chip_1@0+400,2,Chime,Strike,0.68,1029
+L08,Arbiter,fire,fire,,,0,250,,FireChime,0,,,0.904,0.0350,l08_fire_flare@0+150 l08_fire_chips@0+250,1,Chime,,1,288
+L08,Arbiter,flight,flight,,,0,400,,,,,,,,l08_fl_head@0+400 l08_fl_ribbon@0+400 l08_fl_tail@0+400 l08_fl_smoke@0+400 grand_flight_1@0+400,,,,,
+L08,Arbiter,halo,halo,8,die,0,900,,Chime,0,Impact,0,0.68,0.1150,ha_wheel@0+800 ha_arcs@0+700 ha_flash@0+300 grand_halo_1@0+900,3,Chime,Impact,0.68,1029
+L08,Arbiter,hit.boss,hit.boss,,,0,450,,HitChime,0,,,1,0.0320,l08_hit_flash_boss@0+200 l08_hit_chips_boss@0+350 l08_hit_ring_boss@0+450 l08_hit_cuts_boss@0+350 l08_hit_wheel_boss@0+400 grand_hit_boss_1@0+450,1,Stone,,1,1100
+L08,Arbiter,hit.heavy,hit.heavy,,,0,450,,HitChime,0,,,1,0.0320,l08_hit_flash_heavy@0+200 l08_hit_chips_heavy@0+350 l08_hit_ring_heavy@0+450 l08_hit_cuts_heavy@0+350 grand_hit_heavy_1@0+450,1,Stone,,1,1100
+L08,Arbiter,hit.normal,hit.normal,,,0,450,,HitStrike,0,,,1,0.0320,l08_hit_flash@0+200 l08_hit_chips@0+350 l08_hit_ring@0+450 grand_hit_normal_1@0+450,1,Strike,,1,550
+L08,Arbiter,idle,idle,,,0,2000,,,,,,,,idle_wheel@0+2000 idle_gems@0+2000 idle_clicks@0+2000 idle_glow@0+2000,,,,,
+L08,Arbiter,learnB,learnb,2,die,0,500,,Chime,0,Crystal,0,0.68,0.0600,lb_click@0+350 lb_gem@0+400 lb_chips@0+300 grand_learnb_1@0+500,2,Chime,Crystal,0.68,1029
+L08,Arbiter,learnG,learng,1,die,0,500,,Chime,0,Crystal,0,0.68,0.0600,lg_click@0+350 lg_gem@0+400 lg_sparks@0+300 grand_learng_1@0+500,2,Chime,Crystal,0.68,1029
+L08,Arbiter,learnK,learnk,3,die,0,600,,Chime,0,Crystal,0,0.68,0.0600,lk_click@0+400 lk_gem@0+350 lk_embers@0+450 grand_learnk_1@0+600,2,Chime,Crystal,0.68,1029
+L08,Arbiter,merge,merge,,,0,600,,Chime,0,Sparkle,400,0.68,0.0750,mg_wheel@0+550 mg_flash@400+200 mg_motes@0+450 grand_merge_1@0+600 grand_merge_2@0+600,2,Chime,Sparkle,0.68,1029
+L08,Arbiter,prime,prime,6,die,0,900,,Chime,0,Crystal,0,0.68,0.0600,pr_wheel@0+700 pr_glow@0+700 pr_flare@0+350 grand_prime_1@0+900,2,Chime,Crystal,0.68,1029
+L08,Arbiter,reckon,reckon,7,die,0,1000,,Chime,0,Sparkle,100,0.68,0.0600,rk_wheel@0+900 rk_rim@100+800 rk_sparkle@0+700 grand_reckon_1@0+1000,2,Chime,Sparkle,0.68,1029
+L08,Arbiter,summon,summon,,,0,500,,Pop,0,Chime,300,0.68,0.0750,sm_wheel@0+450 sm_spark@300+200 sm_ring@0+400 grand_summon_1@0+500,2,Pop,Chime,0.68,706
+L08,Arbiter,turn,turn,4,tgt,0,700,,Chime,0,Strike,150,0.68,0.0600,tn_wheel@0+500 tn_slash@150+400 tn_flash@150+250 grand_turn_1@0+700,2,Chime,Strike,0.68,1029
+L08,Arbiter,verdict,verdict_rise,9,tgtc,0,500,,SigL08,0,,,1,0.1150,vr_wheel@0+480 vr_glow@0+450 vr_motes@0+450 vr_verdict_light@120+380 grand_verdict_rise_1@0+500 grand_verdict_rise_2@0+500,3,Chime,,0.68,1120
+L08,Arbiter,verdict,verdict_slam,10,tgtc,500,700,,HitCrystal,500,,,1,0.0650,vs_wheel@0+350 vs_stamp@0+700 vs_ring@300+400 vs_flash@300+300 grand_verdict_slam_1@0+700 grand_verdict_slam_2@0+700,3,Crystal,,0.68,1100
+M01,Dreadwing,breath,breath,1,each,0,400,,Flame,0,Shadow,65,0.61,0.0678,br_lick@0+300 br_streak@0+300 br_puff@0+220 br_cone@0+350 br_mark@65+335 grand_breath_1@0+400 grand_breath_2@0+400,2,Flame,Shadow,0.61,1148
+M01,Dreadwing,contagion,contagion,2,origin,0,600,,Flame,0,,,0.61,0.0678,ct_disc@0+450 ct_burst@0+500 ct_comet@0+450 grand_contagion_1@0+600,2,Flame,,0.61,1148
+M01,Dreadwing,contagion,contagion_mark,3,victims,200,500,,Shadow,200,,,0.61,0.0678,cm_spiral@0+450 cm_mark@0+500 cm_motes@0+400,2,Shadow,,0.61,1115
+M01,Dreadwing,fire,fire,,,0,250,,FireFlame,0,,,0.883,0.0396,fire_flare@60+150 fire_spine@0+150 fire_embers@0+250,1,Flame,,1,294
+M01,Dreadwing,flight,flight,,,0,400,,,,,,,,fl_head@0+350 m01_fl_ribbon@0+400 fl_stream@0+350 fl_embers@0+350 grand_flight_1@0+400 grand_flight_2@0+400,,,,,
+M01,Dreadwing,hit.boss,hit.boss,,,0,450,,HitFlame,0,,,1,0.0362,hit_puff_boss@0+350 m01_hit_chips_boss@0+350 hit_sigil_boss@0+450 hit_jet_boss@0+300 hit_crown_boss@0+400 grand_hit_boss_1@0+450,1,Stone,,1,1100
+M01,Dreadwing,hit.heavy,hit.heavy,,,0,450,,HitFlame,0,,,1,0.0362,hit_puff_heavy@0+350 m01_hit_chips_heavy@0+350 hit_sigil_heavy@0+450 hit_jet_heavy@0+300 grand_hit_heavy_1@0+450,1,Stone,,1,1100
+M01,Dreadwing,hit.normal,hit.normal,,,0,450,,HitStrike,0,,,1,0.0362,hit_puff@0+350 m01_hit_chips@0+350 hit_sigil@0+450 grand_hit_normal_1@0+450,1,Strike,,1,550
+M01,Dreadwing,idle,idle,,,0,2000,,,,,,,,idle_crown@0+2000 idle_mark@0+2000 idle_haze@0+2000 idle_curtain@0+2000 idle_embers@0+2000 idle_pool@0+2000,,,,,
+M01,Dreadwing,merge,merge,,,0,550,,Chime,0,Flame,0,0.61,0.0847,mg_crown@0+500 mg_puff@0+400 mg_ring@0+450 mg_embers@0+450 grand_merge_1@0+550 grand_merge_2@0+550,2,Chime,Flame,0.61,1148
+M01,Dreadwing,roar,roar_mark_boss,10,each,0,500,,SigM01,0,,,1,0.1299,roar_mark_boss_glyph@0+500 roar_mark_boss_puff@0+250 roar_mark_boss_embers@0+400 grand_roar_mark_boss_1@0+500 grand_roar_mark_boss_2@0+500,3,Flame,,0.61,1380
+M01,Dreadwing,roar,roar,7,die,0,800,,SigM01,0,,,1,0.1299,ro_wave1@0+700 ro_wave2@150+650 ro_wave3@300+500 ro_dust@125+500 ro_embers@0+500 ro_flash@0+250 grand_roar_1@0+800 grand_roar_2@0+800,3,Flame,,0.61,1380
+M01,Dreadwing,roar,roar_crown,8,die,0,800,,SigM01,0,,,1,0.1299,rc_crown@0+750 rc_wheel@0+550 rc_wheel2@0+550 rc_glow@0+600 rc_tongues@100+500 rc_sparks@0+500 grand_roar_crown_1@0+800 grand_roar_crown_2@0+800,3,Flame,,0.61,1380
+M01,Dreadwing,roar,roar_mark,9,each,0,500,,SigM01,0,,,1,0.1299,rm_mark@0+500 rm_ring@0+400 rm_embers@0+450 grand_roar_mark_1@0+500,3,Flame,,0.61,1380
+M01,Dreadwing,roar,roar_howl,11,die,200,700,,HitShadow,200,,,1,0.0735,rh_lines@0+400 rh_jet@0+450 rh_cone@0+600 rh_disc@0+600 grand_roar_howl_1@0+700 grand_roar_howl_2@0+700,3,Shadow,,0.61,1100
+M01,Dreadwing,sovereign,wyrm,6,visual,0,600,,Flame,0,Shadow,0,0.61,0.1299,wy_whirl@0+450 wy_col@0+450 wy_mark@0+600 wy_sparks@0+500 grand_wyrm_1@0+600 grand_wyrm_2@0+600,3,Flame,Shadow,0.61,1148
+M01,Dreadwing,summon,summon,,,0,500,,Pop,0,Flame,80,0.61,0.0847,sm_crown@0+450 sm_tongues@80+350 sm_puff@250+250 sm_pull@0+400 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Flame,0.61,787
+M01,Dreadwing,terror,terror,4,visual,0,600,,Flame,0,,,0.61,0.0678,tr_chain@0+600 tr_clamp@0+550 tr_pull@0+500 grand_terror_1@0+600,2,Flame,,0.61,1148
+M01,Dreadwing,terror,terror_loop,5,visual,300,2000,4,Water,300,,,0.61,0.0678,tl_chain@0+2000 tl_embers@0+2000 tl_mark@0+2000,2,Water,,0.61,787
+M01,Dreadwing,wyrm,wyrm,6,visual,0,600,,Flame,0,Shadow,0,0.61,0.1299,wy_whirl@0+450 wy_col@0+450 wy_mark@0+600 wy_sparks@0+500 grand_wyrm_1@0+600 grand_wyrm_2@0+600,3,Flame,Shadow,0.61,1148
+M02,Solstice,clear,clear,7,tgt,0,500,,Flame,0,Impact,0,0.78,0.1299,cl_cross_a@0+450 cl_cross_b@0+450 cl_flash@0+250 grand_clear_1@0+500 grand_clear_2@0+500,3,Flame,Impact,0.78,897
+M02,Solstice,dawn,dawn,8,die,0,800,,SigM02,0,,,1,0.1299,dw_sun@0+750 dw_rays@0+750 dw_glow@0+700 dw_embers@0+600 dw_ring@150+600 grand_dawn_1@0+800 grand_dawn_2@0+800,3,Charge,Flame,0.78,1380
+M02,Solstice,dawn,dawn_corona,9,lane,700,800,,HitStone,700,,,1,0.0735,dc_corona@0+750 dc_rays@0+700 dc_flash@0+250 dc_ring@100+600 dc_sparks@0+500 grand_dawn_corona_1@0+800 grand_dawn_corona_2@0+800,3,Stone,,0.78,1100
+M02,Solstice,dawn,dawn_burn,10,each,1500,700,,HitStone,1500,,,1,0.0735,db_rain@0+650 db_pulse@0+600 db_burn@100+500 grand_dawn_burn_1@0+700 grand_dawn_burn_2@0+700,3,Stone,,0.78,1100
+M02,Solstice,eight,eight,6,die,0,600,,Flame,0,,,0.78,0.1299,ei_lap@0+550 ei_ring@0+500 ei_tick@0+450 grand_eight_1@0+600 grand_eight_2@0+600,3,Flame,,0.78,897
+M02,Solstice,eight,slash,1,victims,130,400,,Flame,130,,,0.78,0.1299,sl_cres@0+300 sl_burn@0+400 sl_flash@0+200 grand_slash_1@0+400,3,Flame,,0.78,897
+M02,Solstice,fire,fire,,,0,250,,FireFlame,0,,,0.934,0.0396,m02_fire_flare@0+150 m02_fire_chips@0+250,1,Flame,,1,278
+M02,Solstice,flight,flight,,,0,400,,,,,,,,m02_fl_head@0+350 m02_fl_ribbon@0+400 m02_fl_stream@0+350 m02_fl_chips@0+350 grand_flight_1@0+400,,,,,
+M02,Solstice,hit.boss,hit.boss,,,0,400,,HitFlame,0,,,1,0.0362,m02_hit_flash_boss@0+200 m02_hit_chips_boss@0+350 m02_hit_cres_boss@0+300 grand_hit_boss_1@0+400,1,Stone,,1,1100
+M02,Solstice,hit.heavy,hit.heavy,,,0,400,,HitFlame,0,,,1,0.0362,m02_hit_flash_heavy@0+200 m02_hit_chips_heavy@0+350 m02_hit_cres_heavy@0+300 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+M02,Solstice,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0362,m02_hit_flash@0+200 m02_hit_chips@0+350 m02_hit_cres@0+300 grand_hit_normal_1@0+400,1,Strike,,1,550
+M02,Solstice,idle,idle,,,0,2000,,,,,,,,idle_sun@0+2000 idle_rays@0+2000 idle_ticks@0+2000 idle_ribbon@0+2000 idle_embers@0+2000 idle_pool@0+2000,,,,,
+M02,Solstice,kindle,kindle,3,die,0,550,,Flame,0,Wind,250,0.78,0.0678,kd_pull@0+450 kd_flash@250+250 kd_tick@250+300 grand_kindle_1@0+550,2,Flame,Wind,0.78,897
+M02,Solstice,merge,merge,,,0,550,,Chime,0,Flame,0,0.78,0.0847,mg_lap@0+500 mg_ticks@0+450 mg_ring@0+450 grand_merge_1@0+550 grand_merge_2@0+550,2,Chime,Flame,0.78,897
+M02,Solstice,slash,slash,1,each,0,400,,Flame,0,Blade,0,0.78,0.0678,sl_cres@0+300 sl_burn@0+400 sl_flash@0+200 grand_slash_1@0+400,2,Flame,Blade,0.78,897
+M02,Solstice,step,step,2,lane,0,700,,Flame,0,,,0.78,0.0678,st_a@0+300 st_b@90+300 st_c@180+300 st_d@270+300 st_loop@0+600 st_ring@280+400 grand_step_1@0+700 grand_step_2@0+700,2,Flame,,0.78,897
+M02,Solstice,step,slash,1,victims,110,400,,Flame,110,,,0.78,0.0678,sl_cres@0+300 sl_burn@0+400 sl_flash@0+200 grand_slash_1@0+400,2,Flame,,0.78,897
+M02,Solstice,summon,summon,,,0,500,,Pop,0,Flame,150,0.78,0.0847,sm_sun@0+450 sm_rays@0+450 sm_glow@150+350 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Flame,0.78,615
+M02,Solstice,twelve,twelve,4,die,0,900,,Flame,0,,,0.78,0.0678,tw_ticks@0+800 tw_corona@100+750 tw_embers@0+800 grand_twelve_1@0+900 grand_twelve_2@0+900 grand_twelve_3@0+900,2,Flame,,0.78,897
+M02,Solstice,twelve,twelve_cut,5,each,300,700,,Strike,300,,,0.78,0.0678,tc_a@0+300 tc_b@120+300 tc_c@240+300 tc_d@360+300 tc_sparks@0+600 grand_twelve_cut_1@0+700 grand_twelve_cut_2@0+700,2,Strike,,0.78,333
+M03,Hellrush,cross,cross,7,tgt,0,450,,Wind,0,Blade,90,0.76,0.1299,cx_a@0+350 cx_b@90+350 cx_flash@90+250 cx_chips@90+350 grand_cross_1@0+450 grand_cross_2@0+450,3,Wind,Blade,0.76,566
+M03,Hellrush,feed,feed,4,die,0,500,,Wind,0,,,0.76,0.0678,fd_pull@0+450 fd_tongue@250+250 fd_flash@250+250 grand_feed_1@0+500,2,Wind,,0.76,566
+M03,Hellrush,fire,fire,,,0,250,,FireWind,0,,,0.928,0.0396,m03_fire_flare@0+150 m03_fire_chips@0+250,1,Wind,,1,280
+M03,Hellrush,flight,flight,,,0,400,,,,,,,,m03_fl_head@0+350 m03_fl_ribbon@0+400 m03_fl_stream@0+350 m03_fl_chips@0+350 grand_flight_1@0+400,,,,,
+M03,Hellrush,hit.boss,hit.boss,,,0,400,,HitWind,0,,,1,0.0362,m03_hit_flash_boss@0+200 m03_hit_chips_boss@0+350 m03_hit_claw_boss@0+300 grand_hit_boss_1@0+400,1,Stone,,1,1100
+M03,Hellrush,hit.heavy,hit.heavy,,,0,400,,HitWind,0,,,1,0.0362,m03_hit_flash_heavy@0+200 m03_hit_chips_heavy@0+350 m03_hit_claw_heavy@0+300 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+M03,Hellrush,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0362,m03_hit_flash@0+200 m03_hit_chips@0+350 m03_hit_claw@0+300 grand_hit_normal_1@0+400,1,Strike,,1,550
+M03,Hellrush,idle,idle,,,0,2000,,,,,,,,idle_ghost1@0+2000 idle_ghost2@0+2000 idle_lines@0+2000 idle_flame@0+2000 idle_claws@0+2000 idle_pool@0+2000,,,,,
+M03,Hellrush,lane,lane,3,lane,0,600,,Wind,0,Strike,80,0.76,0.0678,ln_g1@0+400 ln_g2@80+400 ln_g3@160+400 ln_streak@0+450 ln_chips@0+450 grand_lane_1@0+600 grand_lane_2@0+600 grand_lane_3@0+600,2,Wind,Strike,0.76,566
+M03,Hellrush,leash,leash,5,die,0,630,,Wind,0,Chime,80,0.76,0.0678,ls_left@0+550 ls_right@80+550 ls_ring@0+500 ls_ghost@0+400 grand_leash_1@0+630,2,Wind,Chime,0.76,566
+M03,Hellrush,merge,merge,,,0,500,,Chime,0,Wind,200,0.76,0.0847,mg_l@0+400 mg_flash@200+250 mg_lines@0+450 grand_merge_1@0+500 grand_merge_2@0+500,2,Chime,Wind,0.76,921
+M03,Hellrush,overdrive,overdrive,8,die,0,700,,SigM03,0,,,1,0.1299,od_pull@0+600 od_g1@0+400 od_glow@100+550 od_ring@100+500 grand_overdrive_1@0+700 grand_overdrive_2@0+700,3,Charge,Wind,0.76,1380
+M03,Hellrush,overdrive,overdrive_blur,9,victims,400,1000,,HitWind,400,,,1,0.0735,ob_1@0+300 ob_2@120+300 ob_3@240+300 ob_4@360+300 ob_sparks@0+900 ob_flash@0+300 grand_overdrive_blur_1@0+1000 grand_overdrive_blur_2@0+1000 grand_overdrive_blur_3@0+1000,3,Wind,,0.76,1100
+M03,Hellrush,overdrive,overdrive_scatter,10,die,1400,700,,HitWind,1400,,,1,0.0735,os_g1@0+400 os_flame@0+600 os_ring@0+500 os_hellrush_light@0+450 os_smoke@0+500 grand_overdrive_scatter_1@0+700,3,Wind,,0.76,1100
+M03,Hellrush,peak,peak,2,die,0,450,,Wind,0,Sparkle,0,0.76,0.0678,pk_flash@0+250 pk_star@0+350 pk_thick@0+400 grand_peak_1@0+450,2,Wind,Sparkle,0.76,566
+M03,Hellrush,rake,rake,6,victims,0,450,,Wind,0,Blade,110,0.76,0.1299,rk_a@0+300 rk_b@110+300 rk_sparks@0+400 rk_flash@0+200 grand_rake_1@0+450 grand_rake_2@0+450,3,Wind,Blade,0.76,566
+M03,Hellrush,rush,rush,1,die,0,400,,Wind,0,,,0.76,0.0678,ru_ghost@0+400 ru_streak@0+300 grand_rush_1@0+400 grand_rush_2@0+400,2,Wind,,0.76,566
+M03,Hellrush,summon,summon,,,0,500,,Pop,0,Wind,150,0.76,0.0847,sm_g1@0+400 sm_lines@0+450 sm_flash@150+250 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Wind,0.76,632
+M04,Twin Void,collapse,rift,5,zone,0,2000,6,SigM04,0,,,1,0.1299,rf_tear@0+2000 rf_edge@0+2000 rf_sparks@0+2000,3,Shadow,,0.65,1380
+M04,Twin Void,collapse,collapse_fuse,6,die,0,700,,SigM04,0,,,1,0.1299,cf_pull@0+650 cf_blue@0+600 cf_red@0+600 cf_spiral@0+600 cf_glow@300+400 grand_collapse_fuse_1@0+700 grand_collapse_fuse_2@0+700,3,Shadow,,0.65,1380
+M04,Twin Void,collapse,collapse_beam,7,lane,700,900,,HitImpact,700,,,1,0.0735,cb_beam@0+800 cb_orb@0+800 cb_sparks@0+700 cb_flash@0+250 cb_void_light@0+650 grand_collapse_beam_1@0+900,3,Impact,,0.65,1100
+M04,Twin Void,collapse,collapse_crush,8,centre,1500,2000,,HitImpact,1500,,,1,0.0735,cc_spokes@0+700 cc_lines@0+650 cc_scar@0+2000 cc_star@450+350 grand_collapse_crush_1@0+2000 grand_collapse_crush_2@0+2000,3,Impact,,0.65,1100
+M04,Twin Void,fire,fire,,,0,250,,FireShadow,0,,,0.895,0.0396,m04_fire_flare@0+150 m04_fire_chips@0+250,1,Shadow,,1,291
+M04,Twin Void,flight,flight,,,0,400,,,,,,,,m04_fl_head@0+350 m04_fl_ribbon@0+400 m04_fl_stream@0+350 m04_fl_chips@0+350 grand_flight_1@0+400 grand_flight_2@0+400,,,,,
+M04,Twin Void,gather,gather,1,tgt,0,600,,Shadow,0,Wind,0,0.65,0.0678,ga_plate@0+550 ga_pull@0+500 ga_orb@0+500 grand_gather_1@0+600 grand_gather_2@0+600,2,Shadow,Wind,0.65,1046
+M04,Twin Void,hit.boss,hit.boss,,,0,400,,HitShadow,0,,,1,0.0362,m04_hit_flash_boss@0+200 m04_hit_chips_boss@0+350 m04_hit_star_boss@0+300 grand_hit_boss_1@0+400,1,Stone,,1,1100
+M04,Twin Void,hit.heavy,hit.heavy,,,0,400,,HitShadow,0,,,1,0.0362,m04_hit_flash_heavy@0+200 m04_hit_chips_heavy@0+350 m04_hit_star_heavy@0+300 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+M04,Twin Void,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0362,m04_hit_flash@0+200 m04_hit_chips@0+350 m04_hit_star@0+300 grand_hit_normal_1@0+400,1,Strike,,1,550
+M04,Twin Void,idle,idle,,,0,2000,,,,,,,,orb_red@0+2000 orb_blue@0+2000 idle_path@0+2000 idle_inflow@0+2000 idle_outflow@0+2000 idle_shell@0+2000 idle_pool@0+2000,,,,,
+M04,Twin Void,merge,merge,,,0,550,,Chime,0,Shadow,250,0.65,0.0847,mg_blue@0+450 mg_red@0+450 mg_flash@250+300 grand_merge_1@0+550 grand_merge_2@0+550,2,Chime,Shadow,0.65,1077
+M04,Twin Void,purple,purple_cross,3,lane,0,530,,Shadow,0,,,0.65,0.0678,pc_blue@0+400 pc_red@0+400 pc_violet@280+250 pc_sparks@250+250 grand_purple_cross_1@0+530 grand_purple_cross_2@0+530,2,Shadow,,0.65,1046
+M04,Twin Void,purple,purple_burst,4,tgt,500,700,,Strike,500,,,0.65,0.0678,pb_star@0+600 pb_shock@0+500 pb_shards@0+550 pb_flash@0+250 grand_purple_burst_1@0+700 grand_purple_burst_2@0+700,2,Strike,,0.65,400
+M04,Twin Void,red,red,2,tgt,0,500,,Shadow,0,Strike,0,0.65,0.0678,rd_star@0+400 rd_shards@0+450 rd_flash@0+220 grand_red_1@0+500,2,Shadow,Strike,0.65,1046
+M04,Twin Void,rift,rift,5,zone,0,2000,4,Shadow,0,Impact,0,0.65,0.1299,rf_tear@0+2000 rf_edge@0+2000 rf_sparks@0+2000,3,Shadow,Impact,0.65,1046
+M04,Twin Void,summon,summon,,,0,500,,Pop,0,Shadow,0,0.65,0.0847,sm_blue@0+450 sm_red@0+450 sm_spiral@0+450 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Shadow,0.65,738
+R01,Verdict,exam,exam,4,die,0,300,,Chime,0,Shadow,30,0.98,0.0480,ex_flash@0+220 ex_ring@30+260 ex_motes@60+240,2,Chime,Shadow,0.98,714
+R01,Verdict,exam,exam_hang,5,tgt,0,2000,10,Chime,0,Shadow,0,0.98,0.0480,eh_sigil@0+2000 eh_spot@0+2000 eh_plate@0+2000,2,Chime,Shadow,0.98,714
+R01,Verdict,fire,fire,,,0,250,,FireChime,0,,,0.994,0.0280,fire_scale@0+220 fire_bloom@0+130 fire_chev@0+250,1,Chime,,1,262
+R01,Verdict,flight,flight,,,0,400,,,,,,,,fl_head@0+400 fl_tail@0+400 fl_motes@0+400,,,,,
+R01,Verdict,hit.boss,hit.boss,,,0,600,,HitChime,0,,,1,0.0256,hit_flash_boss@0+200 hit_stamp_boss@0+600 hit_ring_boss@45+300 hit_chevrons_boss@60+500,1,Stone,,1,1100
+R01,Verdict,hit.heavy,hit.heavy,,,0,600,,HitChime,0,,,1,0.0256,hit_flash_heavy@0+200 hit_stamp_heavy@0+600 hit_ring_heavy@45+300 hit_chevrons_heavy@60+500,1,Stone,,1,1100
+R01,Verdict,hit.normal,hit.normal,,,0,600,,HitStrike,0,,,1,0.0256,hit_flash@0+200 hit_stamp@0+600 hit_ring@45+300 hit_chevrons@60+500,1,Strike,,1,550
+R01,Verdict,idle,idle,,,0,3000,,,,,,,,idle_plate@0+2000 idle_lines@0+3000 idle_chev@0+3000 idle_scale@0+3000,,,,,
+R01,Verdict,judgement,judgement_sweep,6,lane,0,400,,Chime,0,,,0.98,0.0920,js_core@0+300 js_edge@0+300 js_scale@0+400 js_stars@40+300,3,Chime,,0.98,714
+R01,Verdict,judgement,judgement,7,each,350,450,,Impact,350,,,0.98,0.0920,jd_shards@100+320 jd_scale@0+450 jd_flash@100+220 jd_circle@0+440,3,Impact,,0.98,714
+R01,Verdict,merge,merge,,,0,420,,Chime,0,Sparkle,0,0.98,0.0600,r01_mg_ring@0+300 r01_mg_motes@0+400,2,Chime,Sparkle,0.98,714
+R01,Verdict,pass,pass,3,each,0,350,,Chime,0,Shadow,80,0.98,0.0480,pa_seal@0+350 pa_glint@80+250 pa_flash@0+220,2,Chime,Shadow,0.98,714
+R01,Verdict,rankup,rankup_flare,1,die,0,250,,Chime,0,,,0.98,0.0480,ru_flash@0+220 ru_chev@65+180 ru_glow@0+200,2,Chime,,0.98,714
+R01,Verdict,rankup,rankup,2,tgt,250,500,,Strike,250,,,0.98,0.0480,rk_stamp@0+300 rk_ring@200+300 rk_inner@210+290 rk_shards@200+300,2,Strike,,0.98,265
+R01,Verdict,summon,summon,,,0,420,,Pop,0,Chime,20,0.98,0.0600,r01_sm_glow@0+380 r01_sm_motes@20+400,2,Pop,Chime,0.98,490
+R02,Bounty,bounty,bounty,2,die,0,800,,Crystal,0,Chime,80,1.23,0.0480,bo_ring@0+600 bo_coins@0+800 bo_ribbon@80+220,2,Crystal,Chime,1.23,569
+R02,Bounty,bounty,bounty_boss,3,die,0,1200,,Crystal,0,Chime,60,1.23,0.0480,bb_coins@0+800 bb_emblem@60+800 bb_wash@0+800 bb_scroll@400+800,2,Crystal,Chime,1.23,569
+R02,Bounty,fire,fire,,,0,250,,FireCrystal,0,,,1.069,0.0280,fire_glint@0+220 fire_coin@0+250,1,Crystal,,1.23,243
+R02,Bounty,flight,flight,,,0,400,,,,,,,,fl_head@0+400 fl_tail@0+400 fl_motes@0+400,,,,,
+R02,Bounty,freebie,freebie,4,die,0,500,,Crystal,0,Chime,100,1.23,0.0480,fb_coin@0+500 fb_ring@0+450 fb_plus@100+400,2,Crystal,Chime,1.23,569
+R02,Bounty,hit.boss,hit.boss,,,0,400,,HitCrystal,0,,,1,0.0256,hit_star_boss@0+250 hit_coins_boss@0+400 hit_ring_boss@0+300,1,Stone,,1.23,1100
+R02,Bounty,hit.heavy,hit.heavy,,,0,400,,HitCrystal,0,,,1,0.0256,hit_star_heavy@0+250 hit_coins_heavy@0+400 hit_ring_heavy@0+300,1,Stone,,1.23,1100
+R02,Bounty,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0256,hit_star@0+250 hit_coins@0+400 hit_ring@0+300,1,Strike,,1.23,550
+R02,Bounty,idle,idle,,,0,3000,,,,,,,,idle_ring@0+2000 idle_coins@0+3000 idle_glints@0+3000 idle_pulse@0+3000,,,,,
+R02,Bounty,jackpot,jackpot_cast,6,die,0,900,,Charge,0,Crystal,260,1.23,0.0920,jc_pip1@0+220 jc_pip2@260+220 jc_key@520+220 jc_glow@0+900,3,Charge,Crystal,1.23,748
+R02,Bounty,jackpot,jackpot,7,die,900,1200,,Chime,900,,,1.23,0.0920,jp_rain@0+1200 jp_glitter@0+1200 jp_wash@0+1000 jp_ring@0+1200,3,Chime,,1.23,569
+R02,Bounty,merge,merge,,,0,420,,Chime,0,Crystal,0,1.23,0.0600,r02_mg_ring@0+300 r02_mg_motes@0+400,2,Chime,Crystal,1.23,569
+R02,Bounty,spoils,spoils,5,die,0,700,,Crystal,0,Chime,0,1.23,0.0920,sp_disc@0+700 sp_wash@0+220 sp_coins@0+700,3,Crystal,Chime,1.23,569
+R02,Bounty,stipend,stipend,1,die,0,450,,Crystal,0,Chime,50,1.23,0.0480,st_ring@0+400 st_plus@0+450 st_coins@50+400,2,Crystal,Chime,1.23,569
+R02,Bounty,summon,summon,,,0,420,,Pop,0,Crystal,20,1.23,0.0600,r02_sm_glow@0+380 r02_sm_motes@20+400,2,Pop,Crystal,1.23,390
+R03,Swarmer,brood,brood,1,victims,0,400,,Toxin,0,,,0.99,0.0480,br_ant@0+400 br_tail@0+250 br_bite@0+220,2,Toxin,,0.99,485
+R03,Swarmer,brood,brood_bite,2,victims,250,250,,Strike,250,,,0.99,0.0480,bb_jaws@0+220 bb_chips@0+250 bb_ring@0+240,2,Strike,,0.99,263
+R03,Swarmer,colony,colony,5,die,0,600,,Toxin,0,,,0.99,0.0920,co_spin@0+600 co_dust@0+500 co_bites@0+220,3,Toxin,,0.99,485
+R03,Swarmer,colony,colony_bite,6,victims,160,400,,Impact,160,,,0.99,0.0920,co_link@0+250 co_jaws@30+220 co_ant@0+300,3,Impact,,0.99,707
+R03,Swarmer,fire,fire,,,0,250,,FireToxin,0,,,0.997,0.0280,fire_jaws@0+220 fire_chips@0+250,1,Toxin,,1,261
+R03,Swarmer,flight,flight,,,0,400,,,,,,,,fl_head@0+400 fl_tail@0+400 fl_motes@0+400,,,,,
+R03,Swarmer,frenzy,frenzy,4,die,0,800,4,Toxin,0,Wind,0,0.99,0.0480,fz_halo@0+800 fz_chevrons@0+800 fz_embers@0+800,2,Toxin,Wind,0.99,485
+R03,Swarmer,gnaw,gnaw,3,victims,0,400,,Toxin,0,Strike,0,0.99,0.0480,gn_beads@0+240 gn_chips@0+350 gn_bite@0+220,2,Toxin,Strike,0.99,485
+R03,Swarmer,hatch,hatch,7,cells,0,550,,Pop,0,Toxin,60,0.99,0.0920,hatch_shell@0+450 hatch_drone@80+220 hatch_chips@60+320,3,Pop,Toxin,0.99,485
+R03,Swarmer,hit.boss,hit.boss,,,0,400,,HitToxin,0,,,1,0.0256,hit_jaws_boss@0+320 hit_ring_boss@0+300 hit_chips_boss@0+350,1,Stone,,1,1100
+R03,Swarmer,hit.heavy,hit.heavy,,,0,400,,HitToxin,0,,,1,0.0256,hit_jaws_heavy@0+320 hit_ring_heavy@0+300 hit_chips_heavy@0+350,1,Stone,,1,1100
+R03,Swarmer,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0256,hit_jaws@0+320 hit_ring@0+300 hit_chips@0+350,1,Strike,,1,550
+R03,Swarmer,idle,idle,,,0,2000,,,,,,,,idle_halo@0+2000 idle_trail@0+2000 idle_ember@0+2000 idle_dust@0+2000 idle_eyes@0+2000,,,,,
+R03,Swarmer,merge,merge,,,0,420,,Chime,0,Toxin,0,0.99,0.0600,r03_mg_ring@0+300 r03_mg_motes@0+400 merge_left@0+300 merge_right@0+300,2,Chime,Toxin,0.99,707
+R03,Swarmer,summon,summon,,,0,420,,Pop,0,Toxin,20,0.99,0.0600,r03_sm_glow@0+380 r03_sm_motes@20+400,2,Pop,Toxin,0.99,485
+R04,GateHound,fangstorm,fangstorm,6,victims,0,350,,Shadow,0,Impact,0,0.92,0.0920,fs_fang@0+220 fs_drips@0+300 fs_link@0+200,3,Shadow,Impact,0.92,739
+R04,GateHound,fire,fire,,,0,250,,FireShadow,0,,,0.976,0.0280,fire_fang@0+220 fire_eyes@0+220 fire_drops@0+250,1,Shadow,,1,266
+R04,GateHound,flight,flight,,,0,400,,,,,,,,fl_head@0+400 fl_tail@0+400 fl_motes@0+400,,,,,
+R04,GateHound,glare,glare,3,die,0,400,,Shadow,0,,,0.92,0.0480,gl_eye1@0+220 gl_eye2@70+220 gl_eye3@140+220 gl_fangs@0+350 gl_glow@0+300,2,Shadow,,0.92,739
+R04,GateHound,glare,glare_hang,4,tgt,0,2000,8,Shadow,0,,,0.92,0.0480,gh_eyes@0+2000 gh_glow@0+2000,2,Shadow,,0.92,739
+R04,GateHound,hellbite,hellbite_sweep,7,lane,0,500,,Shadow,0,,,0.92,0.0920,hs_burst@0+220 hs_lines@60+400 hs_arc@60+400 hs_fang@0+500,3,Shadow,,0.92,739
+R04,GateHound,hellbite,hellbite,8,victims,500,400,,Blade,500,,,0.92,0.0920,hb_jaws@0+220 hb_star@0+220 hb_link@0+220 hb_bleed@40+350,3,Blade,,0.92,761
+R04,GateHound,hit.boss,hit.boss,,,0,400,,HitShadow,0,,,1,0.0256,hit_jaws_boss@0+320 hit_claws_boss@0+300 hit_ring_boss@0+300,1,Stone,,1,1100
+R04,GateHound,hit.heavy,hit.heavy,,,0,400,,HitShadow,0,,,1,0.0256,hit_jaws_heavy@0+320 hit_claws_heavy@0+300 hit_ring_heavy@0+300,1,Stone,,1,1100
+R04,GateHound,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0256,hit_jaws@0+320 hit_claws@0+300 hit_ring@0+300,1,Strike,,1,550
+R04,GateHound,idle,idle,,,0,3000,,,,,,,,idle_fangs@0+2000 idle_wisp@0+3000 idle_motes@0+3000 idle_eyes@0+3000,,,,,
+R04,GateHound,lockjaw,lockjaw,2,tgt,0,1500,,Shadow,0,Stone,0,0.92,0.0480,lj_chain@0+1500 lj_pulse@0+1500 lj_links@0+1500,2,Shadow,Stone,0.92,739
+R04,GateHound,merge,merge,,,0,420,,Chime,0,Shadow,0,0.92,0.0600,r04_mg_ring@0+300 r04_mg_motes@0+400,2,Chime,Shadow,0.92,761
+R04,GateHound,packhowl,packhowl,5,die,0,520,,Shadow,0,Wind,120,0.92,0.0480,ph_fangs@0+450 ph_thin@120+380 ph_motes@0+500 ph_eyes@0+220,2,Shadow,Wind,0.92,739
+R04,GateHound,summon,summon,,,0,420,,Pop,0,Shadow,20,0.92,0.0600,r04_sm_glow@0+380 r04_sm_motes@20+400,2,Pop,Shadow,0.92,522
+R04,GateHound,triplebite,triplebite,1,victims,0,400,,Shadow,0,Blade,40,0.92,0.0480,tb_link@0+220 tb_flare@0+200 tb_jaws@0+180 tb_drips@40+360,2,Shadow,Blade,0.92,739
+R05,Haze,brittle,brittle,3,tgt,0,4000,,Water,0,Shadow,0,0.92,0.0480,brittle_crack@0+4000,2,Water,Shadow,0.92,522
+R05,Haze,fire,fire,,,0,200,,FireWater,0,,,0.976,0.0280,fire_glow@0+120 fire_flecks@40+160 fire_crystal@20+180,1,Water,,1,266
+R05,Haze,flight,flight,,,0,400,,,,,,,,fl_core@0+400 fl_trail@0+400 fl_motes@0+400,,,,,
+R05,Haze,fog,fog,6,die,0,800,,Charge,0,Water,0,0.92,0.0920,fog_cast@0+800 fog_wisps@0+700,3,Charge,Water,0.92,1000
+R05,Haze,fog,fog_victim,7,visual,0,1000,3.125,Water,0,Crystal,0,0.92,0.0920,fog_mark@0+1000 fog_mist@0+1000,3,Water,Crystal,0.92,522
+R05,Haze,freeze,freeze,1,core,0,650,,Water,0,Strike,30,0.92,0.0480,freeze_tele@0+30 freeze_shell@30+600 freeze_ribs@30+600 freeze_crystals@30+340 freeze_glow@30+600 freeze_rim@30+600,2,Water,Strike,0.92,522
+R05,Haze,hit.boss,hit.boss,,,0,500,,HitWater,0,,,1,0.0256,hit_core_flash_boss@0+90 hit_sparks_boss@0+240 hit_fan_boss@20+240 hit_glow_boss@0+300 hit_shards_boss@30+300 hit_flare_boss@0+120,1,Stone,,1,1100
+R05,Haze,hit.heavy,hit.heavy,,,0,450,,HitWater,0,,,1,0.0256,hit_core_flash_heavy@0+90 hit_sparks_heavy@0+240 hit_fan_heavy@20+240 hit_glow_heavy@0+300 hit_shards_heavy@30+300 hit_flare_heavy@0+120,1,Stone,,1,1100
+R05,Haze,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0256,hit_core_flash@0+90 hit_sparks@0+240 hit_fan@20+240 hit_glow@0+300 hit_shards@30+300 hit_flare@0+120,1,Strike,,1,550
+R05,Haze,idle,idle,,,0,2000,,,,,,,,idle_orbit@0+2000 idle_glow@0+2000 idle_motes@0+2000,,,,,
+R05,Haze,merge,merge,,,0,500,,Chime,0,Water,0,0.92,0.0600,mg_ring@0+350 mg_stars@0+300 mg_flare@0+200 mg_motes@0+500 mg_glow@0+300,2,Chime,Water,0.92,761
+R05,Haze,patch,patch,5,zone,0,1000,5,Water,0,Strike,0,0.92,0.0480,patch_ring@0+1000 patch_mist@0+1000 patch_fog@0+1000,2,Water,Strike,0.92,522
+R05,Haze,rime,rime,4,tgt,0,1000,,Water,0,Crystal,0,0.92,0.0480,rime_crown@0+850 rime_ice@0+800,2,Water,Crystal,0.92,522
+R05,Haze,slow,slow,2,core,0,360,,Water,0,Strike,0,0.92,0.0480,slow_flecks@0+320 slow_glow@0+300,2,Water,Strike,0.92,522
+R05,Haze,status.loop,status.loop,,,0,2000,,,,,,,,snow_loop_a@0+2000 snow_loop_b@0+2000 snow_loop_c@0+2000 snow_loop_glow@0+2000 snow_loop_motes@0+2000 snow_loop_arc@0+2000,,,,,
+R05,Haze,status.start,status.start,,,0,2650,,,,,,,,snow_start@150+2500 snow_arm_b@150+2500 snow_arm_c@150+2500 snow_loop@0+2650 snow_motes@150+2500 snow_arc@150+2500,,,,,
+R05,Haze,status.stop,status.stop,,,0,250,,,,,,,,snow_end@0+240 snow_arc_end@0+200,,,,,
+R05,Haze,summon,summon,,,0,500,,Pop,0,Water,150,0.92,0.0600,sm_core@0+150 sm_spiral@150+300 sm_flare@0+150 sm_ring@0+300,2,Pop,Water,0.92,522
+R06,Papilio,bloom,bloom,15,origin,0,600,,Toxin,0,Strike,0,1.34,0.0480,bloom_ring@0+500 bloom_petals@0+500,2,Toxin,Strike,1.34,358
+R06,Papilio,bloom,bloom_victim,16,victims,0,350,,Toxin,0,Strike,0,1.34,0.0480,bloom_bite@0+220 bloom_drops@0+300,2,Toxin,Strike,1.34,358
+R06,Papilio,fire,fire,,,0,150,,FireToxin,0,,,1.102,0.0280,fire_core@0+150 fire_glow@0+150 fire_drops@0+150 fire_base@0+150,1,Toxin,,1.34,236
+R06,Papilio,flight,flight,,,0,400,,,,,,,,fly_core@0+400 fly_trail@0+400 fly_wing@0+400 fly_drops@0+400,,,,,
+R06,Papilio,hit.boss,hit.boss,,,0,700,,HitToxin,0,,,1,0.0256,hit_flash_boss@0+100 hit_splat_boss@0+250 hit_drops_boss@0+300 hit_bubbles_boss@0+300 hit_cloud_boss@100+300 hit_mist_boss@200+340,1,Stone,,1.34,1100
+R06,Papilio,hit.heavy,hit.heavy,,,0,650,,HitToxin,0,,,1,0.0256,hit_flash_heavy@0+100 hit_splat_heavy@0+250 hit_drops_heavy@0+300 hit_bubbles_heavy@0+300 hit_cloud_heavy@100+300 hit_mist_heavy@200+320,1,Stone,,1.34,1100
+R06,Papilio,hit.normal,hit.normal,,,0,600,,HitStrike,0,,,1,0.0256,hit_flash@0+100 hit_splat@0+250 hit_drops@0+300 hit_bubbles@0+300 hit_cloud@100+300 hit_mist@200+300,1,Strike,,1.34,550
+R06,Papilio,idle,idle,,,0,2000,,,,,,,,idle_glow@0+2000 idle_drips@0+2000 idle_bubbles@0+2000,,,,,
+R06,Papilio,merge,merge,,,0,500,,Chime,0,Toxin,0,1.34,0.0600,mrg_ring@0+350 mrg_flash@0+200 mrg_stars@0+350 mrg_motes@0+500 mrg_glow@0+400,2,Chime,Toxin,1.34,522
+R06,Papilio,nightbloom,nightbloom,19,die,0,900,,Toxin,0,,,1.34,0.0920,nightbloom_ring@0+900 night_wing_left@50+220 night_wing_right@50+220 nightbloom_petals@0+700,3,Toxin,,1.34,358
+R06,Papilio,nightbloom,nightbloom_victim,20,visual,0,1000,10,Toxin,0,,,1.34,0.0920,night_poison@0+1000 night_petals@0+1000,3,Toxin,,1.34,358
+R06,Papilio,numb,numb,18,tgt,0,1500,,Toxin,0,Stone,0,1.34,0.0480,numb_lock@0+1500 numb_petals@0+500,2,Toxin,Stone,1.34,358
+R06,Papilio,pop1,pop1,11,core,0,300,,Toxin,0,Strike,0,1.34,0.0480,pop1_pop@0+200 pop1_glow@0+200 pop1_drops@0+250,2,Toxin,Strike,1.34,358
+R06,Papilio,pop2,pop2,12,core,0,300,,Toxin,0,Strike,0,1.34,0.0480,pop2_pop@0+200 pop2_glow@0+200 pop2_drops@0+250,2,Toxin,Strike,1.34,358
+R06,Papilio,pop3,pop3,13,core,0,300,,Toxin,0,Strike,0,1.34,0.0480,pop3_pop@0+200 pop3_glow@0+200 pop3_drops@0+250,2,Toxin,Strike,1.34,358
+R06,Papilio,pop4,pop4,14,core,0,300,,Toxin,0,Strike,0,1.34,0.0480,pop4_pop@0+200 pop4_glow@0+200 pop4_drops@0+250,2,Toxin,Strike,1.34,358
+R06,Papilio,spread,spread,1,core,0,800,,Toxin,0,Strike,200,1.34,0.0480,spr_swell@0+200 spr_head@400+200 spr_puff@200+200 spr_beam@400+200 spr_glow@0+400,2,Toxin,Strike,1.34,358
+R06,Papilio,stack,stack,2,core,0,300,,Toxin,0,Strike,60,1.34,0.0480,stk_glow@0+100 stk_pop@60+100 stk_drops@160+140,2,Toxin,Strike,1.34,358
+R06,Papilio,status.loop,status.loop,,,0,1000,,,,,,,,st_loop_bob@0+1000 st_loop_drips@0+1000 st_loop_glow@0+1000,,,,,
+R06,Papilio,status.start,status.start,,,0,300,,,,,,,,st_start_bubbles@0+200 st_start_ring@0+250 st_start_drips@0+250,,,,,
+R06,Papilio,status.stop,status.stop,,,0,250,,,,,,,,st_end_pop@0+200 st_end_drips@0+200 st_end_glow@0+200,,,,,
+R06,Papilio,stk1,stk1,3,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk1_b1@0+1000 stk1_glow@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,stk1_boss,stk1_boss,7,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk1_b1_boss@0+1000 stk1_glow_boss@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,stk2,stk2,4,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk2_b1@0+1000 stk2_b2@0+1000 stk2_glow@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,stk2_boss,stk2_boss,8,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk2_b1_boss@0+1000 stk2_b2_boss@0+1000 stk2_glow_boss@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,stk3,stk3,5,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk3_b1@0+1000 stk3_b2@0+1000 stk3_b3@0+1000 stk3_glow@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,stk3_boss,stk3_boss,9,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk3_b1_boss@0+1000 stk3_b2_boss@0+1000 stk3_b3_boss@0+1000 stk3_glow_boss@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,stk4,stk4,6,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk4_b1@0+1000 stk4_b2@0+1000 stk4_b3@0+1000 stk4_b4@0+1000 stk4_glow@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,stk4_boss,stk4_boss,10,core,0,1000,,Toxin,0,Strike,0,1.34,0.0480,stk4_b1_boss@0+1000 stk4_b2_boss@0+1000 stk4_b3_boss@0+1000 stk4_b4_boss@0+1000 stk4_glow_boss@0+1000,2,Toxin,Strike,1.34,358
+R06,Papilio,summon,summon,,,0,450,,Pop,0,Toxin,200,1.34,0.0600,sum_drop@0+200 sum_splash@200+250 sum_drops@200+250 sum_glow@200+250,2,Pop,Toxin,1.34,358
+R06,Papilio,venom,venom,17,tgt,0,1000,,Toxin,0,,,1.34,0.0480,venom_sig@0+1000 venom_petal@0+650,2,Toxin,,1.34,358
+R07,Taiko,bomb,bomb,1,tgt,0,400,,Strike,0,,,0.77,0.0480,bomb_ring@0+350 bomb_chips@0+350,2,Strike,,0.77,338
+R07,Taiko,cadence,cadence,4,die,0,550,,Strike,0,Crystal,0,0.77,0.0480,cadence_tick@0+220 cadence_chips@0+500,2,Strike,Crystal,0.77,338
+R07,Taiko,encore,encore,5,tgt,0,400,,Strike,0,,,0.77,0.0480,encore_ring@0+380 encore_tone@0+220,2,Strike,,0.77,338
+R07,Taiko,finale,finale,2,die,0,650,,Strike,0,Stone,120,0.77,0.0480,finale_inner@0+400 finale_outer@120+480 finale_drum@0+220,2,Strike,Stone,0.77,338
+R07,Taiko,finale,finale_victim,3,victims,0,400,,Strike,0,Stone,0,0.77,0.0480,finale_victim_ring@0+350 finale_victim_sparks@0+300 finale_victim_hit@0+220,2,Strike,Stone,0.77,338
+R07,Taiko,fire,fire,,,0,220,,FireStrike,0,,,0.931,0.0280,fire_drum@0+220 fire_wave@0+180,1,Strike,,1,279
+R07,Taiko,flight,flight,,,0,400,,,,,,,,fl_head@0+400 fl_trail@0+400 fl_rim@0+400 fl_beats@0+400,,,,,
+R07,Taiko,hit.boss,boss,,,0,400,,HitStrike,0,,,1,0.0256,boss_ring@0+350 boss_sparks@0+300 boss_hit@0+220,1,Stone,,1,550
+R07,Taiko,hit.heavy,heavy,,,0,400,,HitStrike,0,,,1,0.0256,heavy_ring@0+350 heavy_sparks@0+300 heavy_hit@0+220,1,Stone,,1,550
+R07,Taiko,hit.normal,normal,,,0,400,,HitStrike,0,,,1,0.0256,normal_ring@0+350 normal_sparks@0+300 normal_hit@0+220,1,Strike,,1,550
+R07,Taiko,idle,idle,,,0,2000,,,,,,,,idle_ring@0+2000 idle_pips@0+2000,,,,,
+R07,Taiko,merge,merge,,,0,420,,Chime,0,Strike,60,0.77,0.0600,r07_mg_ring@0+300 r07_mg_motes@0+400 r07_merge_cross@60+220,2,Chime,Strike,0.77,909
+R07,Taiko,score,score,7,die,0,850,,Charge,0,Strike,200,0.77,0.0920,score_first@0+350 score_second@200+350 score_third@400+450,3,Charge,Strike,0.77,1195
+R07,Taiko,score,score_victim,8,victims,0,700,,Strike,0,Stone,200,0.77,0.0920,score_hit1@0+220 score_hit2@200+220 score_hit3@400+220 score_chip@400+300,3,Strike,Stone,0.77,338
+R07,Taiko,summon,summon,,,0,420,,Pop,0,Strike,0,0.77,0.0600,r07_sm_glow@0+300 r07_sm_motes@0+400,2,Pop,Strike,0.77,623
+R07,Taiko,tempo,tempo,6,cells,0,6000,,Strike,0,Wind,0,0.77,0.0480,tempo_chevrons@0+6000,2,Strike,Wind,0.77,338
+R08,Bamboo,bite,bite,1,victims,0,1500,,Flame,0,Stone,0,1.22,0.0480,bite_jaws@0+220 bite_lower@0+220 bite_bind@0+1500,2,Flame,Stone,1.22,574
+R08,Bamboo,bloodfire,bloodfire,4,origin,0,600,,Flame,0,,,1.22,0.0480,bloodfire_ring@0+600 bloodfire_petals@0+500,2,Flame,,1.22,574
+R08,Bamboo,bloodfire,bloodfire_victim,5,victims,0,1000,3.75,Flame,0,,,1.22,0.0480,bloodfire_victim_flame@0+1000 bloodfire_victim_petals@0+1000,2,Flame,,1.22,574
+R08,Bamboo,fire,fire,,,0,220,,FireFlame,0,,,1.066,0.0280,fire_pink@0+220 fire_leaf@0+200,1,Flame,,1.22,244
+R08,Bamboo,flight,flight,,,0,400,,,,,,,,fl_head@0+400 fl_tail@0+400 fl_leaves@0+400,,,,,
+R08,Bamboo,hit.boss,boss,,,0,400,,HitFlame,0,,,1,0.0256,boss_flame@0+220 boss_leaves@0+350 boss_ring@0+350,1,Stone,,1.22,1100
+R08,Bamboo,hit.heavy,heavy,,,0,400,,HitFlame,0,,,1,0.0256,heavy_flame@0+220 heavy_leaves@0+350 heavy_ring@0+350,1,Stone,,1.22,1100
+R08,Bamboo,hit.normal,normal,,,0,400,,HitStrike,0,,,1,0.0256,normal_flame@0+220 normal_leaves@0+350 normal_ring@0+350,1,Strike,,1.22,550
+R08,Bamboo,idle,idle,,,0,2000,,,,,,,,idle_ring@0+2000 idle_flame@0+2000 idle_leaf@0+2000,,,,,
+R08,Bamboo,merge,merge,,,0,420,,Chime,0,Flame,0,1.22,0.0600,r08_mg_ring@0+300 r08_mg_motes@0+400,2,Chime,Flame,1.22,574
+R08,Bamboo,nap,nap,6,die,0,1000,6,Flame,0,Sparkle,0,1.22,0.0480,nap_halo@0+1000 nap_leaf@0+1000,2,Flame,Sparkle,1.22,574
+R08,Bamboo,rage,rage,7,die,0,1000,12.5,Charge,0,Flame,0,1.22,0.0920,rage_flame@0+1000 rage_leaf@0+1000,3,Charge,Flame,1.22,754
+R08,Bamboo,rage,rage_victim,8,visual,0,1000,12.5,Flame,0,Sparkle,0,1.22,0.0920,rage_victim_flame@0+1000 rage_victim_petals@0+1000,3,Flame,Sparkle,1.22,574
+R08,Bamboo,spark,spark,2,die,0,550,,Flame,0,,,1.22,0.0480,spark_ring@0+500 spark_petals@0+500,2,Flame,,1.22,574
+R08,Bamboo,spark,spark_victim,3,victims,0,1000,3.75,Flame,0,,,1.22,0.0480,spark_victim_flame@0+1000 spark_victim_petals@0+1000,2,Flame,,1.22,574
+R08,Bamboo,status.loop,status.loop,,,0,1000,,,,,,,,slow_ring@0+1000,,,,,
+R08,Bamboo,status.start,status.start,,,0,300,,,,,,,,slow_leaf@0+250,,,,,
+R08,Bamboo,status.stop,status.stop,,,0,220,,,,,,,,slow_release@0+200,,,,,
+R08,Bamboo,summon,summon,,,0,420,,Pop,0,Flame,0,1.22,0.0600,r08_sm_glow@0+300 r08_sm_motes@0+400,2,Pop,Flame,1.22,393
+R09,Silkflip,ballet,ballet_cast,6,die,0,550,,Blade,0,Impact,100,1.48,0.0920,ballet_cast_pulse@0+400 ballet_cast_motifs@100+350,3,Blade,Impact,1.48,473
+R09,Silkflip,ballet,ballet_hit,7,victims,0,350,,Blade,0,Impact,60,1.48,0.0920,ballet_hit_shape@0+320 ballet_hit_motifs@0+320 ballet_hit_curl@60+260,3,Blade,Impact,1.48,473
+R09,Silkflip,bind,bind,3,tgt,0,550,,Blade,0,Crystal,65,1.48,0.0480,bind_pulse@0+400 bind_motifs@100+350 bind_left@0+475 bind_right@65+475,2,Blade,Crystal,1.48,473
+R09,Silkflip,fire,fire,,,0,180,,FireBlade,0,,,1.144,0.0280,fire_motif@0+180,1,Blade,,1.48,227
+R09,Silkflip,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+R09,Silkflip,flip,flip,2,victims,0,350,,Blade,0,Strike,60,1.48,0.0480,flip_shape@0+320 flip_motifs@0+320 flip_curl@60+260,2,Blade,Strike,1.48,473
+R09,Silkflip,hit.boss,boss,,,0,350,,HitBlade,0,,,1,0.0256,boss_shape@0+320 boss_motifs@0+320 boss_curl@60+260,1,Stone,,1.48,1100
+R09,Silkflip,hit.heavy,heavy,,,0,350,,HitBlade,0,,,1,0.0256,heavy_shape@0+320 heavy_motifs@0+320 heavy_curl@60+260,1,Stone,,1.48,1100
+R09,Silkflip,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0256,normal_shape@0+320 normal_motifs@0+320 normal_curl@60+260,1,Strike,,1.48,550
+R09,Silkflip,idle,idle,,,0,2000,,,,,,,,idle_signature@0+2000,,,,,
+R09,Silkflip,knot,knot_wrap,4,tgt,0,350,,Blade,0,Electric,60,1.48,0.0480,knot_wrap_shape@0+320 knot_wrap_motifs@0+320 knot_wrap_curl@60+260,2,Blade,Electric,1.48,473
+R09,Silkflip,knot,knot,5,victims,0,850,,Blade,0,Electric,0,1.48,0.0480,knot_thread@0+800 knot_loop@0+650,2,Blade,Electric,1.48,473
+R09,Silkflip,merge,merge,,,0,350,,Chime,0,Blade,0,1.48,0.0600,r09_merge_ring@0+300 r09_merge_sparks@0+350,2,Chime,Blade,1.48,473
+R09,Silkflip,summon,summon,,,0,300,,Pop,0,Blade,0,1.48,0.0600,r09_sum_glow@0+300 r09_sum_sparks@0+300,2,Pop,Blade,1.48,324
+R09,Silkflip,whip,whip,1,victims,0,400,,Blade,0,Strike,60,1.48,0.0480,whip_thread@0+260 whip_snap@60+230,2,Blade,Strike,1.48,473
+R10,Maleye,fire,fire,,,0,180,,FireShadow,0,,,0.949,0.0280,fire_motif@0+180,1,Shadow,,1,274
+R10,Maleye,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+R10,Maleye,gaze,gaze,1,tgt,0,900,,Shadow,0,,,0.83,0.0480,gaze_eye@0+900 gaze_hex@0+900,2,Shadow,,0.83,819
+R10,Maleye,grudge,grudge,5,victims,0,1200,,Shadow,0,,,0.83,0.0480,grudge_eye@0+1200 grudge_hex@0+1200,2,Shadow,,0.83,819
+R10,Maleye,hit.boss,boss,,,0,350,,HitShadow,0,,,1,0.0256,boss_shape@0+320 boss_motifs@0+320 boss_shade@0+250,1,Stone,,1,1100
+R10,Maleye,hit.heavy,heavy,,,0,350,,HitShadow,0,,,1,0.0256,heavy_shape@0+320 heavy_motifs@0+320 heavy_shade@0+250,1,Stone,,1,1100
+R10,Maleye,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0256,normal_shape@0+320 normal_motifs@0+320 normal_shade@0+250,1,Strike,,1,550
+R10,Maleye,idle,idle,,,0,2000,,,,,,,,idle_signature@0+2000,,,,,
+R10,Maleye,merge,merge,,,0,350,,Chime,0,Shadow,0,0.83,0.0600,r10_merge_ring@0+300 r10_merge_sparks@0+350,2,Chime,Shadow,0.83,843
+R10,Maleye,omen,omen_cast,6,die,0,550,,Shadow,0,,,0.83,0.0920,omen_cast_pulse@0+400 omen_cast_motifs@100+350 omen_eye@60+480,3,Shadow,,0.83,819
+R10,Maleye,omen,omen_target,7,victims,0,1600,,Shadow,0,,,0.83,0.0920,omen_target_eye@0+1600 omen_target_hex@0+1600,3,Shadow,,0.83,819
+R10,Maleye,scald,scald,2,tgt,0,350,,Shadow,0,Strike,0,0.83,0.0480,scald_shape@0+220 scald_motifs@0+320,2,Shadow,Strike,0.83,819
+R10,Maleye,steam,steam,3,tgt,0,700,,Shadow,0,Flame,0,0.83,0.0480,steam_cloud@0+650 steam_ring@0+420,2,Shadow,Flame,0.83,819
+R10,Maleye,steam,steam_target,4,victims,0,350,,Shadow,0,Flame,0,0.83,0.0480,steam_target_shape@0+220 steam_target_motifs@0+320,2,Shadow,Flame,0.83,819
+R10,Maleye,summon,summon,,,0,300,,Pop,0,Shadow,0,0.83,0.0600,r10_sum_glow@0+300 r10_sum_sparks@0+300,2,Pop,Shadow,0.83,578
+R11,Bassline,crescendo,crescendo,5,tgt,0,350,,Machine,0,Water,0,0.73,0.0480,crescendo_shape@0+320 crescendo_motifs@0+320 crescendo_note@0+350,2,Machine,Water,0.73,740
+R11,Bassline,finale,finale_cast,6,die,0,550,,Machine,0,Crystal,100,0.73,0.0920,finale_cast_pulse@0+400 finale_cast_motifs@100+350,3,Machine,Crystal,0.73,740
+R11,Bassline,finale,finale_target,7,victims,0,350,,Machine,0,Crystal,0,0.73,0.0920,finale_target_shape@0+320 finale_target_motifs@0+320 finale_target_note@0+350,3,Machine,Crystal,0.73,740
+R11,Bassline,fire,fire,,,0,180,,FireMachine,0,,,0.919,0.0280,fire_motif@0+180,1,Machine,,1,283
+R11,Bassline,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+R11,Bassline,heavy,heavy_drop,1,tgt,0,600,,Machine,0,Water,100,0.73,0.0480,heavy_drop_chevrons@0+480 heavy_drop_ring@100+500,2,Machine,Water,0.73,740
+R11,Bassline,heavy,heavy_target,2,victims,0,350,,Machine,0,Water,0,0.73,0.0480,heavy_target_shape@0+320 heavy_target_motifs@0+320 heavy_target_note@0+350,2,Machine,Water,0.73,740
+R11,Bassline,hit.boss,boss,,,0,350,,HitMachine,0,,,1,0.0256,boss_shape@0+320 boss_motifs@0+320 boss_note@0+350,1,Stone,,1,1100
+R11,Bassline,hit.heavy,heavy,,,0,350,,HitMachine,0,,,1,0.0256,heavy_shape@0+320 heavy_motifs@0+320 heavy_note@0+350,1,Stone,,1,1100
+R11,Bassline,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0256,normal_shape@0+320 normal_motifs@0+320 normal_note@0+350,1,Strike,,1,550
+R11,Bassline,idle,idle,,,0,2000,,,,,,,,idle_signature@0+2000,,,,,
+R11,Bassline,merge,merge,,,0,350,,Chime,0,Machine,0,0.73,0.0600,r11_merge_ring@0+300 r11_merge_sparks@0+350,2,Chime,Machine,0.73,959
+R11,Bassline,summon,summon,,,0,300,,Pop,0,Machine,0,0.73,0.0600,r11_sum_glow@0+300 r11_sum_sparks@0+300,2,Pop,Machine,0.73,658
+R11,Bassline,weight,weight,4,tgt,0,600,,Machine,0,Shadow,100,0.73,0.0480,weight_chevrons@0+480 weight_ring@100+500,2,Machine,Shadow,0.73,740
+R11,Bassline,well,well,3,zone,0,4000,4,Machine,0,Strike,0,0.73,0.0480,well_ring@0+4000 well_pull@0+4000 well_haze@0+4000,2,Machine,Strike,0.73,740
+R12,Brolly,fire,fire,,,0,180,,FireWind,0,,,0.955,0.0280,fire_motif@0+180,1,Wind,,1,272
+R12,Brolly,flight,flight,,,0,400,,,,,,,,flight_head@0+400 flight_trace@0+400 motif_fl_ribbon@0+400,,,,,
+R12,Brolly,ghosts,ghosts_cast,5,die,0,550,,Wind,0,Impact,100,0.85,0.0920,ghosts_cast_pulse@0+400 ghosts_cast_motifs@100+350,3,Wind,Impact,0.85,506
+R12,Brolly,ghosts,ghosts_hit,6,victims,0,350,,Wind,0,Impact,0,0.85,0.0920,ghosts_hit_shape@0+320 ghosts_hit_motifs@0+320 ghosts_hit_canopy@0+290,3,Wind,Impact,0.85,506
+R12,Brolly,ghosts,ghosts_rain,7,zone,0,5000,5,Wind,0,Impact,0,0.85,0.0920,rain_canopy@0+5000 rain_drops@0+5000 rain_splash@0+5000,3,Wind,Impact,0.85,506
+R12,Brolly,hit.boss,boss,,,0,350,,HitWind,0,,,1,0.0256,boss_shape@0+320 boss_motifs@0+320 boss_canopy@0+290,1,Stone,,1,1100
+R12,Brolly,hit.heavy,heavy,,,0,350,,HitWind,0,,,1,0.0256,heavy_shape@0+320 heavy_motifs@0+320 heavy_canopy@0+290,1,Stone,,1,1100
+R12,Brolly,hit.normal,normal,,,0,350,,HitStrike,0,,,1,0.0256,normal_shape@0+320 normal_motifs@0+320 normal_canopy@0+290,1,Strike,,1,550
+R12,Brolly,idle,idle,,,0,2000,,,,,,,,idle_signature@0+2000,,,,,
+R12,Brolly,merge,merge,,,0,350,,Chime,0,Wind,0,0.85,0.0600,r12_merge_ring@0+300 r12_merge_sparks@0+350,2,Chime,Wind,0.85,824
+R12,Brolly,return,return,3,victims,0,350,,Wind,0,Strike,0,0.85,0.0480,return_shape@0+220 return_motifs@0+320,2,Wind,Strike,0.85,506
+R12,Brolly,shelter,shelter,4,die,0,800,,Wind,0,,,0.85,0.0480,shelter_dome@35+720 shelter_canopy@0+750 shelter_drips@180+510,2,Wind,,0.85,506
+R12,Brolly,skewer,skewer,2,victims,0,350,,Wind,0,Strike,0,0.85,0.0480,skewer_shape@0+320 skewer_motifs@0+320 skewer_canopy@0+290,2,Wind,Strike,0.85,506
+R12,Brolly,summon,summon,,,0,300,,Pop,0,Wind,0,0.85,0.0600,r12_sum_glow@0+300 r12_sum_sparks@0+300,2,Pop,Wind,0.85,565
+R12,Brolly,throw,throw,1,victims,0,350,,Wind,0,Strike,0,0.85,0.0480,throw_shape@0+320 throw_motifs@0+320 throw_canopy@0+290,2,Wind,Strike,0.85,506
+R13,Hemobow,beam,piercing_arrow,1,tgt,0,400,,Blade,0,Strike,40,0.8,0.0480,piercing_arrow_line@0+320 piercing_arrow_tip@0+220 piercing_arrow_drops@40+350,2,Blade,Strike,0.8,875
+R13,Hemobow,beam,piercing_follow,2,victims,0,400,,Blade,0,Strike,40,0.8,0.0480,piercing_follow_line@0+320 piercing_follow_tip@0+220 piercing_follow_drops@40+350,2,Blade,Strike,0.8,875
+R13,Hemobow,charge,charged_arrow,3,victims,0,400,,Blade,0,Strike,40,0.8,0.0480,charged_arrow_line@0+320 charged_arrow_tip@0+220 charged_arrow_drops@40+350,2,Blade,Strike,0.8,875
+R13,Hemobow,comet,comet_launch,5,die,0,550,,Blade,0,,,0.8,0.0920,comet_charge@0+450 comet_flare@140+220 comet_fragments@100+450,3,Blade,,0.8,875
+R13,Hemobow,comet,comet_hit,6,victims,150,400,,Blade,150,,,0.8,0.0920,comet_hit_line@0+320 comet_hit_tip@0+220 comet_hit_drops@40+350,3,Blade,,0.8,875
+R13,Hemobow,fire,fire,,,0,250,,FireBlade,0,,,0.94,0.0280,fire_tip@0+220 fire_flecks@0+250,1,Blade,,1,277
+R13,Hemobow,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+R13,Hemobow,hit.boss,hit.boss,,,0,420,,HitBlade,0,,,1,0.0256,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,1100
+R13,Hemobow,hit.heavy,hit.heavy,,,0,420,,HitBlade,0,,,1,0.0256,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,1100
+R13,Hemobow,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0256,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+R13,Hemobow,idle,idle,,,0,2000,,,,,,,,idle_embers@0+2000 idle_oath@0+1600,,,,,
+R13,Hemobow,merge,merge,,,0,420,,Chime,0,Blade,0,0.8,0.0600,r13_mg_ring@0+300 r13_mg_motes@0+400,2,Chime,Blade,0.8,875
+R13,Hemobow,pool,blood_pool,4,zone,0,3000,3,Blade,0,Strike,0,0.8,0.0480,blood_pool_floor@0+3000 blood_pool_rim@0+1600 pool_drops@0+3000,2,Blade,Strike,0.8,875
+R13,Hemobow,summon,summon,,,0,420,,Pop,0,Blade,0,0.8,0.0600,r13_sm_glow@0+300 r13_sm_motes@0+400,2,Pop,Blade,0.8,600
+R14,Duskveil,dim,dim,3,die,0,650,,Shadow,0,,,0.67,0.0480,dim_seal@0+600 dim_star@40+220 dim_flecks@80+400,2,Shadow,,0.67,1015
+R14,Duskveil,drop,drop,1,zone,0,3000,3,Shadow,0,Strike,0,0.67,0.0480,drop_floor@0+3000 drop_rim@0+1600 drop_mist@0+3000,2,Shadow,Strike,0.67,1015
+R14,Duskveil,fire,fire,,,0,650,,FireShadow,0,,,0.901,0.0280,fire_seal@0+600 fire_star@40+220 fire_flecks@80+400,1,Shadow,,1,289
+R14,Duskveil,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+R14,Duskveil,fold,fold,4,victims,0,650,,Shadow,0,Strike,40,0.67,0.0480,fold_seal@0+600 fold_star@40+220 fold_flecks@80+400,2,Shadow,Strike,0.67,1015
+R14,Duskveil,hit.boss,hit.boss,,,0,420,,HitShadow,0,,,1,0.0256,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,1100
+R14,Duskveil,hit.heavy,hit.heavy,,,0,420,,HitShadow,0,,,1,0.0256,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,1100
+R14,Duskveil,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0256,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+R14,Duskveil,hush,hush,2,tgt,0,650,,Shadow,0,Crystal,40,0.67,0.0480,hush_seal@0+600 hush_star@40+220 hush_flecks@80+400,2,Shadow,Crystal,0.67,1015
+R14,Duskveil,idle,idle,,,0,2000,,,,,,,,idle_dust@0+2000 idle_shadow@0+1700 idle_mist@0+2000,,,,,
+R14,Duskveil,merge,merge,,,0,420,,Chime,0,Shadow,0,0.67,0.0600,r14_mg_ring@0+300 r14_mg_motes@0+400,2,Chime,Shadow,0.67,1045
+R14,Duskveil,nightfall,nightfall_cast,6,die,0,650,,Shadow,0,,,0.67,0.0920,nightfall_cast_seal@0+600 nightfall_cast_star@40+220 nightfall_cast_flecks@80+400,3,Shadow,,0.67,1015
+R14,Duskveil,nightfall,nightfall_field,7,zone,0,8000,8,Shadow,0,,,0.67,0.0920,nightfall_field_floor@0+8000 nightfall_field_rim@0+1600 nightfall_field_mist@0+8000 nightfall_veil@180+7820,3,Shadow,,0.67,1015
+R14,Duskveil,summon,summon,,,0,420,,Pop,0,Shadow,0,0.67,0.0600,r14_sm_glow@0+300 r14_sm_motes@0+400,2,Pop,Shadow,0.67,716
+R14,Duskveil,wide,wide,5,zone,0,4000,4,Shadow,0,Strike,0,0.67,0.0480,wide_floor@0+4000 wide_rim@0+1600 wide_mist@0+4000,2,Shadow,Strike,0.67,1015
+R15,Clapswap,again,again_pair,3,cells,0,600,,Pop,0,,,0.88,0.0480,again_pair_ring@0+550 again_pair_echo@100+220 again_pair_echo_back@140+220 again_pair_flecks@80+400,2,Pop,,0.88,545
+R15,Clapswap,clap,clap_chain,1,victims,0,450,,Pop,0,Strike,30,0.88,0.0480,clap_chain_clap@0+220 clap_chain_clap_back@40+220 clap_chain_pulse@40+350 clap_chain_chips@30+400,2,Pop,Strike,0.88,545
+R15,Clapswap,encore,encore_pair,6,cells,0,600,,Pop,0,,,0.88,0.0920,encore_pair_ring@0+550 encore_pair_echo@100+220 encore_pair_echo_back@140+220 encore_pair_flecks@80+400,3,Pop,,0.88,545
+R15,Clapswap,fire,fire,,,0,450,,FirePop,0,,,0.964,0.0280,fire_clap@0+220 fire_clap_back@40+220 fire_pulse@40+350 fire_chips@30+400,1,Pop,,1,270
+R15,Clapswap,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+R15,Clapswap,hit.boss,hit.boss,,,0,420,,HitPop,0,,,1,0.0256,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,1100
+R15,Clapswap,hit.heavy,hit.heavy,,,0,420,,HitPop,0,,,1,0.0256,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,1100
+R15,Clapswap,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0256,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+R15,Clapswap,idle,idle,,,0,2000,,,,,,,,idle_ticks@0+2000 idle_rhythm@0+1600,,,,,
+R15,Clapswap,merge,merge,,,0,420,,Chime,0,Pop,0,0.88,0.0600,r15_mg_ring@0+300 r15_mg_motes@0+400,2,Chime,Pop,0.88,795
+R15,Clapswap,slam,slam_chain,5,victims,0,450,,Pop,0,Strike,30,0.88,0.0480,slam_chain_clap@0+220 slam_chain_clap_back@40+220 slam_chain_pulse@40+350 slam_chain_chips@30+400,2,Pop,Strike,0.88,545
+R15,Clapswap,slide,row_slide,4,cells,0,600,,Pop,0,Machine,80,0.88,0.0480,row_slide_ring@0+550 row_slide_echo@100+220 row_slide_echo_back@140+220 row_slide_flecks@80+400,2,Pop,Machine,0.88,545
+R15,Clapswap,summon,summon,,,0,420,,Pop,0,,,0.88,0.0600,r15_sm_glow@0+300 r15_sm_motes@0+400,2,Pop,,0.88,545
+R15,Clapswap,swap,swap_pair,2,cells,0,600,,Pop,0,,,0.88,0.0480,swap_pair_ring@0+550 swap_pair_echo@100+220 swap_pair_echo_back@140+220 swap_pair_flecks@80+400,2,Pop,,0.88,545
+R16,Vowcoin,fire,fire,,,0,500,,FireChime,0,,,0.958,0.0280,fire_strike@0+220 fire_shock@40+380 fire_fragments@60+400,1,Chime,,1,271
+R16,Vowcoin,flight,flight,,,0,400,,,,,,,,flight_core@0+400 shot_fl_ribbon@0+400 flight_tail@0+400 flight_chips@0+400,,,,,
+R16,Vowcoin,forfeit,forfeit_cost,4,die,0,650,,Chime,0,Sparkle,100,0.86,0.0920,forfeit_cost_coin@0+600 forfeit_cost_oath@100+450 forfeit_cost_coins@100+450,3,Chime,Sparkle,0.86,814
+R16,Vowcoin,forfeit,forfeit_strike,5,victims,0,500,,Chime,0,Sparkle,40,0.86,0.0920,forfeit_strike_strike@0+220 forfeit_strike_shock@40+380 forfeit_strike_fragments@60+400 forfeit_ray@0+290,3,Chime,Sparkle,0.86,814
+R16,Vowcoin,hit.boss,hit.boss,,,0,420,,HitChime,0,,,1,0.0256,impact_boss@0+220 impact_wave_boss@60+360 impact_chips_boss@35+350,1,Stone,,1,1100
+R16,Vowcoin,hit.heavy,hit.heavy,,,0,420,,HitChime,0,,,1,0.0256,impact_heavy@0+220 impact_wave_heavy@60+360 impact_chips_heavy@35+350,1,Stone,,1,1100
+R16,Vowcoin,hit.normal,hit.normal,,,0,420,,HitStrike,0,,,1,0.0256,impact@0+220 impact_wave@60+360 impact_chips@35+350,1,Strike,,1,550
+R16,Vowcoin,idle,idle,,,0,2000,,,,,,,,idle_coin_glints@0+2000 idle_coin_ring@0+1800,,,,,
+R16,Vowcoin,merge,merge,,,0,420,,Chime,0,Sparkle,0,0.86,0.0600,r16_mg_ring@0+300 r16_mg_motes@0+400,2,Chime,Sparkle,0.86,814
+R16,Vowcoin,summon,summon,,,0,420,,Pop,0,Chime,0,0.86,0.0600,r16_sm_glow@0+300 r16_sm_motes@0+400,2,Pop,Chime,0.86,558
+R16,Vowcoin,tithe,tithe,3,die,0,650,,Chime,0,Sparkle,100,0.86,0.0480,tithe_coin@0+600 tithe_oath@100+450 tithe_coins@100+450,2,Chime,Sparkle,0.86,814
+R16,Vowcoin,vow,vow_cost,1,die,0,650,,Chime,0,,,0.86,0.0480,vow_cost_coin@0+600 vow_cost_oath@100+450 vow_cost_coins@100+450,2,Chime,,0.86,814
+R16,Vowcoin,vow,vow_strike,2,victims,0,500,,Chime,0,,,0.86,0.0480,vow_strike_strike@0+220 vow_strike_shock@40+380 vow_strike_fragments@60+400,2,Chime,,0.86,814
+R16,Vowcoin,vow,vow_return,6,victims,250,500,,Strike,250,,,0.86,0.0480,vow_return_strike@0+220 vow_return_shock@40+380 vow_return_fragments@60+400,2,Strike,,0.86,302
+S01,Abductor,abduct,abduct_shadow,10,centre,0,900,,SigS01,0,,,1,0.1438,as_shadow@0+900 as_pool@100+800 as_saucer@0+900 as_motes@300+600 as_vignette@0+300 as_light@0+800,3,Machine,,0.57,1550
+S01,Abductor,abduct,abduct_beams,11,each,700,1000,,HitCrystal,700,,,1,0.0813,ab_ship@0+950 ab_cone@0+950 ab_motes@0+950 ab_glow@0+900 grand_abduct_beams_1@0+1000 grand_abduct_beams_2@0+1000 grand_abduct_beams_3@0+1000,3,Crystal,,0.57,1100
+S01,Abductor,abduct,abduct_pluck,12,centre,1700,600,,HitCrystal,1700,,,1,0.0813,ap_flash@0+250 ap_scan@0+500 ap_up@0+550 ap_glow@0+500 grand_abduct_pluck_1@0+600 grand_abduct_pluck_2@0+600,3,Crystal,,0.57,1100
+S01,Abductor,abduct,abduct_depart,13,centre,2300,600,,HitCrystal,2300,,,1,0.0813,ad_saucer@0+600 ad_fall@0+600 ad_glow@0+500 grand_abduct_depart_1@0+600,3,Crystal,,0.57,1100
+S01,Abductor,armada,armada,8,each,0,500,,Machine,0,Impact,250,0.57,0.1438,ar_fleet@0+450 ar_zap@250+250 ar_flash@250+200 grand_armada_1@0+500 grand_armada_2@0+500 grand_armada_3@0+500,3,Machine,Impact,0.57,947
+S01,Abductor,beam,beam_drop,3,zone,0,800,,Machine,0,,,0.57,0.0750,bd_cone@0+700 bd_sweep@100+700 bd_glow@0+600 grand_beam_drop_1@0+800 grand_beam_drop_2@0+800,2,Machine,,0.57,947
+S01,Abductor,beam,beam_zone,4,zone,600,2000,4,Wind,600,,,0.57,0.0750,bz_sweep@0+2000 bz_motes@0+2000,2,Wind,,0.57,754
+S01,Abductor,descent,descent,9,lane,0,600,,Machine,0,Impact,100,0.57,0.1438,de_shadow@0+600 de_rain@0+500 de_glow@100+450 grand_descent_1@0+600,3,Machine,Impact,0.57,947
+S01,Abductor,escort,escort,7,die,0,600,,Machine,0,Sparkle,0,0.57,0.0750,es_drone@0+550 es_trail@0+500 es_glow@0+400 grand_escort_1@0+600 grand_escort_2@0+600,2,Machine,Sparkle,0.57,947
+S01,Abductor,fire,fire,,,0,250,,FireMachine,0,,,0.871,0.0438,fire_lens@0+150 fire_motes@0+250,1,Machine,,1,299
+S01,Abductor,flight,flight,,,0,400,,,,,,,,fl_head@0+400 s01_fl_ribbon@0+400 fl_tail@0+400 fl_motes@0+400 grand_flight_1@0+400,,,,,
+S01,Abductor,hit.boss,hit.boss,,,0,400,,HitMachine,0,,,1,0.0400,s01_hit_flash_boss@0+200 s01_hit_chips_boss@0+350 s01_hit_cone_boss@0+300 grand_hit_boss_1@0+400,1,Stone,,1,1100
+S01,Abductor,hit.heavy,hit.heavy,,,0,400,,HitMachine,0,,,1,0.0400,s01_hit_flash_heavy@0+200 s01_hit_chips_heavy@0+350 s01_hit_cone_heavy@0+300 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+S01,Abductor,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0400,s01_hit_flash@0+200 s01_hit_chips@0+350 s01_hit_cone@0+300 grand_hit_normal_1@0+400,1,Strike,,1,550
+S01,Abductor,idle,idle,,,0,2000,,,,,,,,idle_saucer@0+2000 idle_cone@0+2000 idle_motes@0+2000 idle_drones@0+2000 idle_scan@0+2000 idle_pool@0+2000,,,,,
+S01,Abductor,lift,lift,2,tgt,0,800,,Machine,0,Wind,80,0.57,0.0750,lf_cone@0+700 lf_hoop@80+640 lf_spin@0+700 lf_glow@0+700 lf_drop@520+200 grand_lift_1@0+800 grand_lift_2@0+800,2,Machine,Wind,0.57,947
+S01,Abductor,merge,merge,,,0,450,,Chime,0,Machine,100,0.57,0.0938,s01_mg_drones@0+400 s01_mg_scan@100+350 s01_mg_flash@250+200 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Machine,0.57,1228
+S01,Abductor,summon,summon,,,0,500,,Pop,0,Machine,150,0.57,0.0938,s01_sum_saucer@0+500 s01_sum_cone@150+350 s01_sum_flash@0+200 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Machine,0.57,842
+S01,Abductor,tithe,tithe,6,origin,0,700,,Machine,0,Chime,350,0.57,0.0750,th_coin@0+600 th_trail@0+500 th_chime@350+250 grand_tithe_1@0+700,2,Machine,Chime,0.57,947
+S01,Abductor,tug,tug,1,tgt,0,350,,Machine,0,Wind,0,0.57,0.0750,tg_cone@0+300 tg_pull@0+300 tg_spark@0+200 grand_tug_1@0+350,2,Machine,Wind,0.57,947
+S01,Abductor,warden,warden,5,tgt,0,900,,Machine,0,Crystal,100,0.57,0.0750,wd_cone@0+800 wd_dome@100+800 wd_bars@0+700 grand_warden_1@0+900,2,Machine,Crystal,0.57,947
+S02,Ruinshrine,arrow,arrow,5,lane,0,700,,Blade,0,,,0.59,0.0750,ar_head@0+600 ar_wake@60+600 ar_embers@0+600 ar_glow@0+400 grand_arrow_1@0+700 grand_arrow_2@0+700,2,Blade,,0.59,1186
+S02,Ruinshrine,arrow,arrow_blast,6,tgt,400,600,,Flame,400,,,0.59,0.0750,ab_flash@0+220 ab_ring@0+500 ab_embers@0+500 ab_smoke@100+500 grand_arrow_blast_1@0+600,2,Flame,,0.59,1186
+S02,Ruinshrine,cleave,cleave,2,tgt,0,500,,Blade,0,Strike,100,0.59,0.0750,cl_cut@0+400 cl_glow@100+400 cl_chunks@100+400 grand_cleave_1@0+500,2,Blade,Strike,0.59,1186
+S02,Ruinshrine,feast,feast,9,die,0,300,,Blade,0,Strike,0,0.59,0.0750,fe_glow@0+280 fe_embers@0+300,2,Blade,Strike,0.59,1186
+S02,Ruinshrine,finger,finger,8,die,0,600,,Blade,0,Crystal,250,0.59,0.0750,fg_drop@0+450 fg_pulse@250+350 fg_dust@300+300 grand_finger_1@0+600,2,Blade,Crystal,0.59,1186
+S02,Ruinshrine,fire,fire,,,0,250,,FireBlade,0,,,0.877,0.0438,fire_gate@0+150 fire_cuts@0+250,1,Blade,,1,296
+S02,Ruinshrine,flight,flight,,,0,400,,,,,,,,fl_head@0+400 s02_fl_ribbon@0+400 fl_tail@0+400 fl_specks@0+400 grand_flight_1@0+400 grand_flight_2@0+400,,,,,
+S02,Ruinshrine,hit.boss,hit.boss,,,0,400,,HitBlade,0,,,1,0.0400,s02_hit_flash_boss@0+200 s02_hit_chips_boss@0+350 s02_hit_cut_boss@0+250 grand_hit_boss_1@0+400 grand_hit_boss_2@0+400,1,Stone,,1,1100
+S02,Ruinshrine,hit.heavy,hit.heavy,,,0,400,,HitBlade,0,,,1,0.0400,s02_hit_flash_heavy@0+200 s02_hit_chips_heavy@0+350 s02_hit_cut_heavy@0+250 grand_hit_heavy_1@0+400 grand_hit_heavy_2@0+400,1,Stone,,1,1100
+S02,Ruinshrine,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0400,s02_hit_flash@0+200 s02_hit_chips@0+350 s02_hit_cut@0+250 grand_hit_normal_1@0+400 grand_hit_normal_2@0+400,1,Strike,,1,550
+S02,Ruinshrine,idle,idle,,,0,2000,,,,,,,,idle_gate@0+2000 idle_cuts@0+2000 idle_fingers@0+2000 idle_cracks@0+2000 idle_ash@0+2000 idle_pool@0+2000,,,,,
+S02,Ruinshrine,king,king,12,tgt,0,500,,Blade,0,Strike,50,0.59,0.1438,kg_a@0+400 kg_b@0+400 kg_crown@50+400 kg_flash@0+200 grand_king_1@0+500,3,Blade,Strike,0.59,1186
+S02,Ruinshrine,merge,merge,,,0,450,,Chime,0,Blade,100,0.59,0.0938,s02_mg_fingers@0+350 s02_mg_cuts@100+350 s02_mg_flash@100+200 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Blade,0.59,1186
+S02,Ruinshrine,rule,rule,13,tgt,0,900,,Blade,0,Impact,150,0.59,0.1438,ru_cut@0+700 ru_after@150+700 ru_crack@0+800 ru_chunks@200+650 grand_rule_1@0+900,3,Blade,Impact,0.59,1186
+S02,Ruinshrine,scar,scar,4,tgt,0,500,,Blade,0,Strike,0,0.59,0.0750,sc_cuts@0+450 sc_crack@0+500 sc_flash@0+200 grand_scar_1@0+500,2,Blade,Strike,0.59,1186
+S02,Ruinshrine,shrine,shrine_rise,14,die,0,800,,SigS02,0,,,1,0.1438,sr_gate@0+800 sr_floor@100+700 sr_ash@0+800 sr_pool@0+700 sr_wash@0+300 sr_light@0+800,3,Charge,Blade,0.59,1550
+S02,Ruinshrine,shrine,shrine_domain,15,centre,700,1100,,HitImpact,700,,,1,0.0813,sd_cuts_a@0+1100 sd_cuts_b@0+1100 sd_floor@0+1100 sd_wash@0+1100 grand_shrine_domain_1@0+1100 grand_shrine_domain_2@0+1100,3,Impact,,0.59,1100
+S02,Ruinshrine,shrine,shrine_cross,16,centre,1800,400,,HitImpact,1800,,,1,0.0813,sx_a@0+350 sx_b@0+350 sx_flash@0+250 sx_ring@0+400 sx_cuts@0+350 grand_shrine_cross_1@0+400 grand_shrine_cross_2@0+400,3,Impact,,0.59,1100
+S02,Ruinshrine,shrine,shrine_ash,17,die,2200,1000,,HitImpact,2200,,,1,0.0813,sa_ash@0+1000 sa_fingers@0+900 sa_glow@0+900 grand_shrine_ash_1@0+1000 grand_shrine_ash_2@0+1000,3,Impact,,0.59,1100
+S02,Ruinshrine,summon,summon,,,0,500,,Pop,0,Blade,250,0.59,0.0938,s02_sum_gate@0+450 s02_sum_ash@250+250 s02_sum_flash@250+200 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Blade,0.59,814
+S02,Ruinshrine,sweep,sweep,3,lane,0,500,,Blade,0,Strike,50,0.59,0.0750,sw_cut@0+350 sw_lines@50+350 sw_flash@0+150 grand_sweep_1@0+500,2,Blade,Strike,0.59,1186
+S02,Ruinshrine,ten,ten,11,die,0,500,,Blade,0,Wind,0,0.59,0.1438,tn_fingers@0+450 tn_shiver@0+400 tn_glow@0+400 grand_ten_1@0+500,3,Blade,Wind,0.59,1186
+S02,Ruinshrine,twin,twin,7,lane,0,700,,Blade,0,,,0.59,0.1438,tw_a@0+600 tw_b@120+580 tw_embers@0+600 grand_twin_1@0+700 grand_twin_2@0+700,3,Blade,,0.59,1186
+S02,Ruinshrine,twin,arrow_blast,6,tgt,400,600,,Flame,400,,,0.59,0.1438,ab_flash@0+220 ab_ring@0+500 ab_embers@0+500 ab_smoke@100+500 grand_arrow_blast_1@0+600,3,Flame,,0.59,1186
+S02,Ruinshrine,volley,volley,1,tgt,0,400,,Blade,0,Strike,50,0.59,0.0750,vl_cuts@0+300 vl_bleed@50+350 vl_flash@0+150 grand_volley_1@0+400,2,Blade,Strike,0.59,1186
+S02,Ruinshrine,wide,wide,10,each,0,400,,Blade,0,Impact,0,0.59,0.1438,wd_lines@0+350 wd_cuts@0+350,3,Blade,Impact,0.59,1186
+S03,Revenant,chainbolt,chainbolt,6,lane,0,500,,Shadow,0,,,0.55,0.1438,cb_bolt@0+400 cb_wisps@0+400 cb_flash@0+140 grand_chainbolt_1@0+500 grand_chainbolt_2@0+500,3,Shadow,,0.55,1236
+S03,Revenant,chainbolt,chainbolt_hit,7,each,150,300,,Impact,150,,,0.55,0.1438,cbh_forks@0+250 cbh_wisps@0+300 cbh_flash@0+200 grand_chainbolt_hit_1@0+300,3,Impact,,0.55,1273
+S03,Revenant,cower,cower,4,tgt,0,800,,Shadow,0,,,0.55,0.0750,cw_seal@0+800 cw_eye@0+800 cw_smoke@0+700 grand_cower_1@0+800,2,Shadow,,0.55,1236
+S03,Revenant,drain,drain,1,die,0,700,,Shadow,0,Strike,100,0.55,0.0750,dr_spiral@0+650 dr_wisps@100+450 dr_glow@250+400 grand_drain_1@0+700 grand_drain_2@0+700,2,Shadow,Strike,0.55,1236
+S03,Revenant,fire,fire,,,0,250,,FireShadow,0,,,0.865,0.0438,fire_flare@0+150 fire_gem@0+200 fire_motes@0+250,1,Shadow,,1,301
+S03,Revenant,flight,flight,,,0,400,,,,,,,,fl_head@0+400 s03_fl_ribbon@0+400 fl_tail@0+400 fl_smoke@0+400 grand_flight_1@0+400,,,,,
+S03,Revenant,hit.boss,hit.boss,,,0,400,,HitShadow,0,,,1,0.0400,s03_hit_flash_boss@0+200 s03_hit_chips_boss@0+350 hit_skull_boss@0+300 grand_hit_boss_1@0+400,1,Stone,,1,1100
+S03,Revenant,hit.heavy,hit.heavy,,,0,400,,HitShadow,0,,,1,0.0400,s03_hit_flash_heavy@0+200 s03_hit_chips_heavy@0+350 hit_skull_heavy@0+300 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+S03,Revenant,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0400,s03_hit_flash@0+200 s03_hit_chips@0+350 hit_skull@0+300 grand_hit_normal_1@0+400,1,Strike,,1,550
+S03,Revenant,idle,idle,,,0,2000,,,,,,,,idle_court@0+2000 idle_column@0+2000 idle_souls@0+2000 idle_haze@0+2000 idle_mist@0+2000 idle_guard@0+2000,,,,,
+S03,Revenant,march,march,10,victims,0,500,,Shadow,0,,,0.55,0.1438,ma_slash@0+300 ma_lancer@0+350 ma_souls@100+400 grand_march_1@0+500 grand_march_2@0+500,3,Shadow,,0.55,1236
+S03,Revenant,merge,merge,,,0,450,,Chime,0,Shadow,100,0.55,0.0938,s03_merge_spiral@0+450 s03_merge_skull@150+300 s03_merge_wave@100+350 s03_merge_wisps@100+350 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Shadow,0.55,1273
+S03,Revenant,muster,muster,8,die,0,900,,SigS03,0,,,1,0.1438,mu_sigil@0+850 mu_spiral@0+850 mu_pulse@0+600 mu_skull@200+650 mu_souls@100+750 mu_light@0+500 grand_muster_1@0+900,3,Charge,Shadow,0.55,1550
+S03,Revenant,muster,muster_army,11,lane,350,900,,HitShadow,350,,,1,0.0813,ar_host@0+800 ar_rush@0+700 ar_mist@0+800 ar_souls@0+800 grand_muster_army_1@0+900 grand_muster_army_2@0+900,3,Shadow,,0.55,1100
+S03,Revenant,muster,muster_seize,12,centre,800,800,,HitShadow,800,,,1,0.0813,se_void@0+650 se_dark@0+700 se_smoke@0+600 se_souls@100+550 se_flash@600+200 grand_muster_seize_1@0+800,3,Shadow,,0.55,1100
+S03,Revenant,muster,muster_domain,9,die,1000,2000,10,HitShadow,1000,,,1,0.0813,md_ring@0+2000 md_spiral@0+2000 md_soldiers@0+2000,3,Shadow,,0.55,1100
+S03,Revenant,reckon,reckon,3,die,0,600,,Shadow,0,Strike,0,0.55,0.0750,rk_skull@0+450 rk_ripple@0+550 rk_gem@0+250 grand_reckon_1@0+600,2,Shadow,Strike,0.55,1236
+S03,Revenant,rise,rise,2,origin,0,800,,Shadow,0,Chime,80,0.55,0.0750,ri_circle@0+800 ri_soldier@80+720 ri_shards@0+700 grand_rise_1@0+800 grand_rise_2@0+800,2,Shadow,Chime,0.55,1236
+S03,Revenant,seize,seize,5,tgt,0,900,,Shadow,0,Wind,500,0.55,0.1438,sz_hand@0+520 sz_cuff@0+500 sz_chain@0+500 sz_crack@500+400 grand_seize_1@0+900 grand_seize_2@0+900,3,Shadow,Wind,0.55,1236
+S03,Revenant,summon,summon,,,0,500,,Pop,0,Shadow,0,0.55,0.0938,s03_sum_soldier@0+500 s03_sum_glow@0+450 s03_sum_wisps@0+450 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Shadow,0.55,873
+S04,Sanguine,bladeoath,bladeoath,2,die,0,500,,Blade,0,Crystal,180,0.73,0.0750,bo_beads@0+400 bo_trail@0+400 bo_glow@180+300 grand_bladeoath_1@0+500,2,Blade,Crystal,0.73,959
+S04,Sanguine,bladestorm,bladestorm,8,die,0,700,,SigS04,0,,,1,0.1438,bs_fan@0+500 bs_ring@100+500 grand_bladestorm_1@0+700 grand_bladestorm_2@0+700 grand_bladestorm_3@0+700,3,Blade,Impact,0.73,1550
+S04,Sanguine,challenge,challenge,5,tgt,0,800,,Blade,0,Shadow,80,0.73,0.0750,ch_brackets@0+600 ch_ring@0+600 ch_lock@0+800 ch_crossed@80+600 grand_challenge_1@0+800,2,Blade,Shadow,0.73,959
+S04,Sanguine,challenge,challenge_hold,6,tgt,0,2000,8,Blade,0,Shadow,0,0.73,0.0750,chh_duel@0+2000 chh_swords@0+2000,2,Blade,Shadow,0.73,959
+S04,Sanguine,crimsonvow,crimsonvow_sigil,11,die,0,900,,Charge,0,Blade,0,0.73,0.1438,sg_seal@0+900 sg_helm@0+800 sg_embers@0+800 grand_crimsonvow_sigil_1@0+900 grand_crimsonvow_sigil_2@0+900,3,Charge,Blade,0.73,1260
+S04,Sanguine,crimsonvow,crimsonvow,9,tgt,150,800,,Impact,150,,,0.73,0.1438,cv_rose@0+800 cv_beads@200+600 cv_core@300+500 grand_crimsonvow_1@0+800 grand_crimsonvow_2@0+800 grand_crimsonvow_3@0+800,3,Impact,,0.73,959
+S04,Sanguine,crimsonvow,crimsonvow_strike,10,tgt,950,600,,Impact,950,,,0.73,0.1438,cs_bloom@60+480 cs_flash@0+220 cs_ring@0+550 cs_crack@0+600 cs_oath@100+500 cs_beads@0+450 grand_crimsonvow_strike_1@0+600 grand_crimsonvow_strike_2@0+600 grand_crimsonvow_strike_3@0+600,3,Impact,,0.73,959
+S04,Sanguine,crimsonvow,crimsonvow_after,12,die,1600,1000,,Impact,1600,,,0.73,0.1438,af_fan@0+900 af_petals@0+1000 af_glow@0+900 grand_crimsonvow_after_1@0+1000 grand_crimsonvow_after_2@0+1000,3,Impact,,0.73,959
+S04,Sanguine,fire,fire,,,0,250,,FireBlade,0,,,0.919,0.0438,fire_visor@0+150 fire_gem@0+200 fire_embers@0+250,1,Blade,,1,283
+S04,Sanguine,flight,flight,,,0,400,,,,,,,,fl_head@0+400 s04_fl_ribbon@0+400 fl_tail@0+400 fl_embers@0+400 grand_flight_1@0+400,,,,,
+S04,Sanguine,flyingblade,flyingblade,3,lane,0,600,,Blade,0,Strike,0,0.73,0.0750,fb_spin@0+250 fb_wake@0+500 fb_flash@0+150 fb_streak@40+450 grand_flyingblade_1@0+600,2,Blade,Strike,0.73,959
+S04,Sanguine,hit.boss,hit.boss,,,0,400,,HitBlade,0,,,1,0.0400,s04_hit_flash_boss@0+200 s04_hit_chips_boss@0+350 hit_cross_boss@0+250 grand_hit_boss_1@0+400,1,Stone,,1,1100
+S04,Sanguine,hit.heavy,hit.heavy,,,0,400,,HitBlade,0,,,1,0.0400,s04_hit_flash_heavy@0+200 s04_hit_chips_heavy@0+350 hit_cross_heavy@0+250 grand_hit_heavy_1@0+400,1,Stone,,1,1100
+S04,Sanguine,hit.normal,hit.normal,,,0,400,,HitStrike,0,,,1,0.0400,s04_hit_flash@0+200 s04_hit_chips@0+350 hit_cross@0+250 grand_hit_normal_1@0+400,1,Strike,,1,550
+S04,Sanguine,idle,idle,,,0,2000,,,,,,,,idle_glyph@0+2000 idle_seal@0+2000 idle_petals@0+2000 idle_pool@0+2000,,,,,
+S04,Sanguine,merge,merge,,,0,450,,Chime,0,Blade,150,0.73,0.0938,s04_merge_rose@0+450 s04_merge_beads@150+300 s04_merge_flash@150+200 grand_merge_1@0+450 grand_merge_2@0+450,2,Chime,Blade,0.73,959
+S04,Sanguine,oathedge,oathedge,4,die,0,200,,Blade,0,Strike,0,0.73,0.0750,oe_glow@0+200,2,Blade,Strike,0.73,959
+S04,Sanguine,retort,retort,7,die,0,500,,Blade,0,Strike,60,0.73,0.0750,rt_x@0+300 rt_ring@60+400 rt_sparks@0+300 grand_retort_1@0+500 grand_retort_2@0+500,2,Blade,Strike,0.73,959
+S04,Sanguine,second,second,13,die,0,400,,Blade,0,Sparkle,0,0.73,0.1438,second_gem@0+400,3,Blade,Sparkle,0.73,959
+S04,Sanguine,slash,slash,1,tgt,0,300,,Blade,0,Strike,40,0.73,0.0750,sl_crescent@0+250 sl_specs@40+250 sl_flash@0+150 sl_aftercut@60+240 grand_slash_1@0+300,2,Blade,Strike,0.73,959
+S04,Sanguine,summon,summon,,,0,500,,Pop,0,Blade,0,0.73,0.0938,s04_sum_fan@0+500 s04_sum_glow@0+450 s04_sum_embers@0+450 grand_summon_1@0+500 grand_summon_2@0+500,2,Pop,Blade,0.73,658

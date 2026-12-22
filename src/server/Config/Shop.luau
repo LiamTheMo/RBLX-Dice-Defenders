@@ -204,7 +204,7 @@ local list = {
 		Tab = "Crystals",
 		Name = "10 Trait Crystals",
 		Currency = "Robux",
-		Price = 900, -- the owner's pricing guide
+		Price = 599, -- 2026-12-21: a third cheaper than the pricing guide, same value tags
 		ProductId = 3742876229, -- created via Open Cloud 2026-12-11
 		Grant = { TraitCrystals = 10 },
 	}),
@@ -213,7 +213,7 @@ local list = {
 		Tab = "Crystals",
 		Name = "50 Trait Crystals",
 		Currency = "Robux",
-		Price = 3000, -- value tag +50%
+		Price = 1999, -- value tag +50%
 		ProductId = 3742876462, -- created via Open Cloud 2026-12-11
 		Grant = { TraitCrystals = 50 },
 	}),
@@ -222,7 +222,7 @@ local list = {
 		Tab = "Crystals",
 		Name = "100 Trait Crystals",
 		Currency = "Robux",
-		Price = 4500, -- value tag +100%
+		Price = 2999, -- value tag +100%
 		ProductId = 3742876487, -- created via Open Cloud 2026-12-11
 		Grant = { TraitCrystals = 100 },
 	}),
@@ -231,7 +231,7 @@ local list = {
 		Tab = "Crystals",
 		Name = "200 Trait Crystals",
 		Currency = "Robux",
-		Price = 7200, -- value tag +150%
+		Price = 4799, -- value tag +150%
 		ProductId = 3742876514, -- created via Open Cloud 2026-12-11
 		Grant = { TraitCrystals = 200 },
 	}),
@@ -240,7 +240,7 @@ local list = {
 		Tab = "Crystals",
 		Name = "500 Trait Crystals",
 		Currency = "Robux",
-		Price = 11250, -- value tag +300%
+		Price = 7499, -- value tag +300%
 		ProductId = 3742876533, -- created via Open Cloud 2026-12-11
 		Grant = { TraitCrystals = 500 },
 	}),

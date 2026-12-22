@@ -74,6 +74,21 @@ local function curse(id: string, size: number, duration: number)
 	}
 end
 
+local function eyeBolt()
+	local beat = M.flight("PipEyeGlyph", "ThinStreak", EYE, VIOLET, 1.9, 2.6, 0.31)
+	-- The pupil stays upright while the violet wake follows the shot.
+	beat.layers[1].orient = nil
+	return beat
+end
+
+local function omen()
+	local beat = M.signal("omen_cast", "HexMark", VIOLET, 5, "CrystalShard", VIOLET, 5)
+	table.insert(beat.layers, em("omen_eye", "CORE", "PipEyeGlyph", "low", 60, 480, 3.9, EYE, "outCubic", "linearOut", {
+		count = 1, lifetime = 0.48, neon = true, att_offset = { 0, 3.6, 0 }, size_start = 0.75,
+	}))
+	return beat
+end
+
 return {
 	schema = 2,
 	id = "R10",
@@ -83,7 +98,7 @@ return {
 	beats = {
 		idle = R.idleMotif("PipEyeGlyph", EYE, 2.2),
 		fire = M.fire("PipEyeGlyph", EYE, 2),
-		flight = M.flight("PipEyeGlyph", "ThinStreak", EYE, VIOLET, 1.9, 2.6),
+		flight = eyeBolt(),
 		hit = { normal = glare("normal", 1.9, 3), heavy = glare("heavy", 2.5, 4), boss = glare("boss", 3.2, 5) },
 		ability = {
 			curse("gaze", 1.9, 900),
@@ -122,7 +137,7 @@ return {
 			},
 			M.pop("steam_target", "C07_EmberBloom2", STEAM, 2.45, "Ember", STEAM, 4),
 			curse("grudge", 3.1, 1200),
-			M.signal("omen_cast", "HexMark", VIOLET, 5, "PipEyeGlyph", EYE, 5),
+			omen(),
 			curse("omen_target", 3.8, 1600),
 		},
 		merge = B.merge("r10", VIOLET, HOT, "PipEyeGlyph"),

@@ -158,7 +158,10 @@ end)
 test("Describe and CleanId", function()
 	expectEq(Gift.Describe({ Gems = 500 }), "Gift: 500 Gems", "gems")
 	expectEq(Gift.Describe({ TraitCrystals = 5 }), "Gift: 5 Trait Crystals", "crystals")
-	expect(Gift.Bundle("TraitCrystals", "", 5) ~= nil and Admin.Shape("Give", 123, "TraitCrystals", "", 5), "bundle and per-player")
+	expect(
+		Gift.Bundle("TraitCrystals", "", 5) ~= nil and Admin.Shape("Give", 123, "TraitCrystals", "", 5),
+		"bundle and per-player"
+	)
 	expectEq(Gift.CleanId("{ABCDEF12-3456-7890-ABCD-EF1234567890}"), "ABCDEF1234567890", "stripped to 16")
 	expect(Gift.CleanId("--") == nil and Gift.CleanId(5) == nil, "unusable ids")
 end)

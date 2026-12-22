@@ -1,5 +1,5 @@
 --!strict
--- Uploaded enemy models (group 33284082, Model assets, Approved): one skinned MeshPart with Bones and a SurfaceAppearance (King Ant: plus a wings MeshPart)
+-- Uploaded enemy models (group 33284082, Model assets, Approved): one skinned MeshPart with Bones and a SurfaceAppearance (Scout Ant: plus a wings MeshPart)
 -- colour map each (Blender -> FBX, tools/enemies/w1). EnemyModelService loads them into ReplicatedStorage.EnemyModels under
 -- the template name below; the walk is baked in Controllers/BossWalkData/<name> and played on the Bones by EnemyRig.
 -- Texture = the owner's colour-map PNG (Assets/Models/Enemies/_v2/<ID>/<ID>_Color.png) uploaded directly as an Image asset (group 33284082,

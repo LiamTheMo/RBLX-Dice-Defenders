@@ -50,6 +50,7 @@ local TOAST_NAMES = {
 	Start = true,
 	StartChallenge = true,
 	StartRaid = true,
+	StartRanger = true,
 	EquipDeck = true,
 	TeamAction = true,
 	ClaimQuest = true,
@@ -710,6 +711,11 @@ end
 -- True while any lobby menu (or the results screen) is on screen.
 function Lobby.MenuOpen(): boolean
 	return ui ~= nil and (anyMenuOpen() or ui.Results:IsOpen())
+end
+
+-- True while the guided Walkthrough is on screen (Controllers/PlayerClick ignores world clicks then).
+function Lobby.GuideRunning(): boolean
+	return ui ~= nil and ui.Walkthrough ~= nil and ui.Walkthrough:IsRunning()
 end
 
 -- The Trait NPC's prompt: opens the Trait Reroll menu (lobby only).

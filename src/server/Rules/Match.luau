@@ -436,6 +436,16 @@ function Match.SupportCells(state, typeId: string, sourceCell: number?): { numbe
 	return cells
 end
 
+-- Both a normal merge and a partner's pip upgrade advance the recipient's pip quests.
+local function recordPip(seat, die)
+	seat.peak[die.type] = math.max(seat.peak[die.type] or 0, die.pip)
+	if die.pip == 5 then
+		seat.pip5 += 1
+	elseif die.pip == 7 then
+		seat.pip7 += 1
+	end
+end
+
 -- Codes: WrongPhase, IllegalMerge.
 function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, string?)
 	if state.phase ~= "Playing" then
@@ -463,7 +473,8 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		end
 	end
 	local keep = forge ~= nil
-	local typeId = if keep then board[from].type else seat.deck[state.rng:NextInteger(1, #seat.deck)]
+	local fixedType = if keep then board[from].type else Moveset.MergeType(state, board, from, to)
+	local typeId = fixedType or seat.deck[state.rng:NextInteger(1, #seat.deck)]
 	local mergedType = if board[from].wild then board[to].type else board[from].type -- both dice are this type (CheckMerge; a wildcard takes the other's); Gavel / Harlequin / Marauder fire on it
 	local snaps = { { type = board[from].type, pip = board[from].pip }, { type = board[to].type, pip = board[to].pip } } -- Moveset Merged moves run as the dice were
 	local ok, mergeCode = Board.Merge(board, from, to, typeId)
@@ -472,13 +483,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	end
 	local now = state.lastNow
 	seat.merges = (seat.merges or 0) + 1
-	local merged = board[to] -- the new die: its type and pip count toward the Dice quests
-	seat.peak[merged.type] = math.max(seat.peak[merged.type] or 0, merged.pip)
-	if merged.pip == 5 then
-		seat.pip5 += 1
-	elseif merged.pip == 7 then
-		seat.pip7 += 1
-	end
+	recordPip(seat, board[to])
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
 	Abilities.Merge(state, index or 1, to, now, mergedType)
 	local twin = Match.Trait(seat, mergedType)
@@ -530,8 +535,9 @@ local function startWave(state)
 	state.queue, state.carriedHp = CoopWaves.Next(wave, base, duel)
 	state.pass, state.passHp = 0, 0
 	if not duel then -- every stage multiplies enemy HP (later stages scale harder); Infinite mode uses the last stage's multiplier
-		local mul = if state.stage then Stages.HpMul[state.stage] or 1 else (state.infiniteHpMul or Stages.InfiniteHpMul) -- tests set infiniteHpMul = 1
-		if state.stage and state.world == 1 then
+		local mul = state.runHpMul -- Challenge / Ranger runs set their own HP multiplier (Config/Challenges, Config/Ranger)
+			or (if state.stage then Stages.HpMul[state.stage] or 1 else (state.infiniteHpMul or Stages.InfiniteHpMul)) -- tests set infiniteHpMul = 1
+		if state.stage and state.world == 1 and not state.runHpMul then
 			mul *= 0.5 -- Ease story stages in the first world without changing Infinite or other worlds.
 		end
 		for _, entry in state.queue do
@@ -545,7 +551,7 @@ local function startWave(state)
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
 	end
-	if Worlds.Hard(state.world) and not duel then -- worlds 2-4 enemies are tougher (the carried base stays unscaled: no compounding)
+	if Worlds.Hard(state.world) and not duel and not state.runHpMul then -- (a Challenge / Ranger run states its whole HP multiplier itself) worlds 2-4 enemies are tougher (the carried base stays unscaled: no compounding)
 		local worldHpMul = if state.world == 2 and state.stage then Stages.HpMul[Stages.Count] * 0.5 else Balance.World2.HpMul
 		for _, entry in state.queue do
 			entry.hp = math.max(1, math.floor(entry.hp * worldHpMul + 0.5))
@@ -990,7 +996,7 @@ local function distAt(enemy, t: number): number
 end
 
 -- Own random stream of one cast (never the gameplay rng): a pure function of the run, the boss and the cast number.
-local function castRng(state, boss)
+local function castRng(_state, boss)
 	return Random.new(boss.ability.seed + boss.ability.casts)
 end
 
@@ -1369,7 +1375,7 @@ function LEGACY.Shuffle(state, boss, p, ctx)
 	return if #cells > 0 then cells else nil, { Cells = cells, Pips = pips, Seat = boss.seat }
 end
 
-function LEGACY.Shield(state, boss, p, ctx)
+function LEGACY.Shield(_state, boss, p, _ctx)
 	if boss.hp <= 0 then
 		return nil, nil
 	end
@@ -1595,9 +1601,31 @@ local function reachFor(state, index: number, now: number): (any) -> boolean
 	end
 end
 
+-- Ground damage and shadow strikes can kill before any projectile has fired.
+-- Present the contact in the same batch as the HP update, without inventing a launch.
+local function impactOnly(state, index, cell, owner, pip, enemy, before)
+	if not owner or enemy.hp >= before then
+		return
+	end
+	table.insert(state.out.F, {
+		ImpactOnly = true,
+		Cell = cell,
+		Seat = index,
+		PlayerCount = state.playerCount,
+		Arena = state.mode,
+		Id = enemy.id,
+		Type = owner,
+		Pp = pip,
+		Distance = enemy.dist,
+		Damage = before - enemy.hp,
+	})
+end
+
 -- What Rules/Moveset needs from Match (it cannot require Match back).
 moveEnv = {
 	damage = damage,
+	impactOnly = impactOnly,
+	recordPip = recordPip,
 	refreshSpeed = refreshSpeed,
 	updateEnemy = updateEnemy,
 	pathLength = pathLengthOf,
@@ -1745,6 +1773,7 @@ local function attack(state, seat, index: number, now: number)
 					amount = Abilities.Amount(abilityEnv, state, die, ab, target, amount, extra)
 					local hpBefore = target.hp
 					damage(state, target, amount)
+					local hpDamage = hpBefore - target.hp
 					seat.damageDealt = (seat.damageDealt or 0) + math.min(amount, math.max(0, hpBefore)) -- no overkill
 					local killed = target.hp <= 0 and not target.lastHit
 					if killed then
@@ -1780,6 +1809,8 @@ local function attack(state, seat, index: number, now: number)
 							else nil,
 						Critical = if critical then true else nil,
 						Damage = amount, -- floating damage number (display only)
+						-- The bar restores the actual airborne HP loss, including weakness and shields.
+						HpDamage = if hpDamage ~= amount then hpDamage else nil,
 						ProcFlat = if shot == 1 and flat > 0 then flat else nil, -- client info: the flat proc bonus in Damage
 						Slowed = if showProjectile and slowed then true else nil,
 						SlowUntil = if slowed then target.slowUntil else nil,
@@ -2031,7 +2062,9 @@ function Match.Step(state, now: number)
 					local splash = math.max(1, math.floor(hit.amount * hit.tr.Pyre))
 					for _, other in survivors do
 						if other ~= enemy and other.hp > 0 and math.abs(other.dist - enemy.dist) <= PYRE_RANGE then
+							local before = other.hp
 							damage(state, other, splash)
+							impactOnly(state, hit.seat, hit.cell, hit.die or hit.fxOwner, nil, other, before)
 						end
 					end
 				end
@@ -2094,7 +2127,7 @@ function Match.Step(state, now: number)
 		state.wavesCompleted = state.wave
 		state.out.dirty = true
 		Moveset.Fire(moveEnv, state, "Clear", nil, nil)
-		if state.stage and state.wave >= Stages.ClearWaves[state.stage] then
+		if state.stage and state.wave >= Stages.ClearWave(state.world, state.stage) then
 			Match.Finish(state, "Cleared")
 			return
 		end

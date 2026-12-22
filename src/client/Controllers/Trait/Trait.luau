@@ -9,7 +9,6 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local SoundService = game:GetService("SoundService")
 local TextService = game:GetService("TextService")
 
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
@@ -24,14 +23,14 @@ local SharedSprites = require(script.Parent.Parent.SharedSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
 local TraitCutscene = require(script.Parent.TraitCutscene)
 local UiKit = require(script.Parent.Parent.UiKit)
-local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
+local Feedback = require(script.Parent.Parent.Effects.GameFeedbackAudio)
 
 local make = UiKit.make
 local ACTION = "TraitClose"
 local Z = 22 -- the shell's Content slot
 local W, H = 800, 480 -- design px of the content box, fitted to the slot under one UIScale
 local CELL, GAP = 92, 14 -- the dice grid's square cells
-local COLS = 6
+local COLS = 8
 local REPLY = {
 	NoCrystals = "Not enough Trait Crystals!",
 	NotOwned = "You don't own that die.",
@@ -59,29 +58,10 @@ end
 local traitGradient = TraitVisual.Gradient
 local traitIcon = TraitVisual.Create
 -- Roll click: three variants in turn so auto-reroll (10 a second) does not repeat one sample.
-local CLICKS = { 74189515006064, 84498490916857, 94178836154609 }
 local clickAt = 0
--- Preload so the first play does not wait on a download.
-task.spawn(function()
-	local preload = {}
-	for _, id in CLICKS do
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxassetid://" .. id
-		table.insert(preload, s)
-	end
-	game:GetService("ContentProvider"):PreloadAsync(preload)
-	for _, s in preload do s:Destroy() end
-end)
 local function playClick()
-	clickAt = clickAt % #CLICKS + 1
-	local sound = Instance.new("Sound")
-	sound.SoundId = "rbxassetid://" .. CLICKS[clickAt]
-	sound.Volume = 3.5 * SettingsLogic.get("masterVolume") * SettingsLogic.get("interfaceVolume") / 10000
-	sound.Parent = SoundService
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
-	sound:Play()
+	clickAt = clickAt % 3 + 1
+	Feedback.Play("TraitClick" .. clickAt, "interfaceVolume")
 end
 
 local function setTraitIcon(icon, trait)
@@ -216,57 +196,25 @@ function Trait.new(parent, deps)
 	button.ZIndex = Z + 2
 	local holdHint = Parts.text(root, { Name = "HoldHint", Text = "HOLD TO AUTO-REROLL", TextSize = 17, TextColor3 = C(175, 175, 185), Position = UDim2.fromOffset(265, 381), Size = UDim2.fromOffset(270, 22), ZIndex = Z + 2 }, 2)
 
-	-- Selection is a popup in the Bag's window chrome (the Shard popup's): dimmed backdrop, glow + snake rim, banner title, red diamond X.
-	local PW, PH = 700, 450
-	local picker = make("TextButton", { Name = "DicePicker", Text = "", AutoButtonColor = false, Active = true, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0, Size = UDim2.fromOffset(W, H), ZIndex = Z + 12, Visible = false }, root)
-	picker.Activated:Connect(function() picker.Visible = false end) -- a tap outside the window closes it
-	local pwin = make("Frame", { Name = "Window", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(PW, PH), ZIndex = Z + 13 }, picker)
-	Chrome.window(pwin, Z + 13, ColorSequence.new({ ColorSequenceKeypoint.new(0, C(255, 64, 160)), ColorSequenceKeypoint.new(0.7, C(255, 165, 30)), ColorSequenceKeypoint.new(1, C(255, 206, 60)) }))
-	local psink = make("TextButton", { Name = "Sink", Text = "", AutoButtonColor = false, Active = true, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = Z + 14 }, pwin) -- a tap on the window must not reach the backdrop
-	psink.Active = true
-	local rw = math.floor(PW * 0.5) -- the shell's proportions: half the window wide
-	local rh = math.floor(rw * 112 / 844)
-	local rx, ry = -math.floor(PW * 0.045), -math.floor(PW * 0.008)
-	local ribbon = make("ImageLabel", { Name = "Ribbon", BackgroundTransparency = 1, Image = SharedSprites.Banner.Image, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(rx, ry), Size = UDim2.fromOffset(rw, rh), ZIndex = Z + 30 }, pwin)
-	make("UIGradient", { Color = ColorSequence.new(C(255, 64, 160), C(255, 206, 60)) }, ribbon) -- the Trait Reroll ribbon: pink to yellow
-	local shine = make("ImageLabel", { Name = "Shine", BackgroundTransparency = 1, Image = SharedSprites.Banner.Image, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0, 0.5), Position = ribbon.Position, Size = ribbon.Size, ZIndex = Z + 30 }, pwin)
-	local sweep = make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 1), NumberSequenceKeypoint.new(0.45, 0.6), NumberSequenceKeypoint.new(0.8, 1), NumberSequenceKeypoint.new(1, 1) }) }, shine) -- the white shine band, 5 s a pass
-	table.insert(conns, RunService.Heartbeat:Connect(function()
-		if picker.Visible then
-			sweep.Offset = Vector2.new(-1 + 2 * ((os.clock() % 5) / 5), 0)
-		end
-	end))
-	local tAvail = math.floor(rw * 0.62)
-	local tSize = Parts.fitSize("Select Dice", tAvail, math.floor(rh * 0.77), 14)
-	local tBox = make("Frame", { Name = "Banner", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(rx + math.floor(rw * 0.11), ry), Size = UDim2.fromOffset(tAvail, math.ceil(tSize * 1.25)), ZIndex = Z + 31 }, pwin)
-	local tText = Parts.text(tBox, { Name = "Text", Text = "Select Dice", TextSize = tSize, TextTruncate = Enum.TextTruncate.None, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(1, 1) }, 4)
-	tText.UIStroke.Color = C(120, 54, 0)
-	tText.UIStroke.Transparency = 0.35
-	local pclose = make("ImageButton", { Name = "Close", BackgroundTransparency = 1, Image = SharedSprites.CloseX.Image, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(PW - 6, 6), Size = UDim2.fromOffset(64, 64), ZIndex = Z + 34 }, pwin)
-	Parts.interact(pclose, function(state)
-		pclose.Image = SharedSprites[if state == "Pressed" then "CloseXPressed" elseif state == "Hover" then "CloseXHover" else "CloseX"].Image
-	end)
-	pclose.Activated:Connect(function() picker.Visible = false end)
-	Parts.text(pwin, { Text = "Tap the die whose trait you want to reroll", TextSize = 18, TextColor3 = C(175, 175, 185), Position = UDim2.fromOffset(20, 40), Size = UDim2.fromOffset(PW - 40, 24), ZIndex = Z + 14 }, 2)
+	-- Die selection is its own window: it replaces this one while open.
+	local picker = shell:Sub("TraitPicker", "Select Dice")
+	local pbox = picker.Slots.Content
+	Parts.text(pbox, { Text = "Tap the die whose trait you want to reroll", TextSize = 22, TextColor3 = C(175, 175, 185), Size = UDim2.fromOffset(1068, 30), ZIndex = Z + 1 }, 2)
 	local gridW = CELL * COLS + GAP * (COLS - 1) + 30
-	local gridFrame = Chrome.panel(pwin, { Name = "GridFrame", Position = UDim2.fromOffset(20, 72), Size = UDim2.fromOffset(PW - 40, 306), ZIndex = Z + 14 })
-	local grid = make("ScrollingFrame", { Name = "Dice", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset((PW - 40 - gridW) / 2, 6), Size = UDim2.fromOffset(gridW, 294), CanvasSize = UDim2.fromOffset(0, 0), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 14 }, gridFrame)
+	local gridFrame = Chrome.panel(pbox, { Name = "GridFrame", Position = UDim2.fromOffset(0, 36), Size = UDim2.fromOffset(1068, 546), ZIndex = Z + 14 })
+	local grid = make("ScrollingFrame", { Name = "Dice", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset((1068 - gridW) / 2, 6), Size = UDim2.fromOffset(gridW, 534), CanvasSize = UDim2.fromOffset(0, 0), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 14 }, gridFrame)
 	Chrome.scrollBar(grid)
 	grid:SetAttribute("GuideTarget", "GuideTraitGrid") -- the Guidebook outlines the dice list
-	local pickerBack = Parts.button(pwin, { Name = "Back", Style = "Red", Label = "BACK", TextSize = 24, Size = UDim2.fromOffset(150, 48), ZIndex = Z + 15 })
-	pickerBack.Position = UDim2.fromOffset((PW - 150) / 2, 390)
-	pickerBack.Activated:Connect(function() picker.Visible = false end)
-	pickHit.Activated:Connect(function() picker.Visible = true end)
+	pickHit.Activated:Connect(function() picker:Open() end)
 
 	-- Index cards group each trait's art, chance and complete effect together.
-	local index = Chrome.panel(root, { Name = "Index", Visible = false, Size = UDim2.fromOffset(W, H), ZIndex = Z + 20 })
-	Parts.text(index, { Text = "TRAIT INDEX", TextSize = 30, Position = UDim2.fromOffset(20, 6), Size = UDim2.fromOffset(350, 38), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = Z + 22 }, 3)
+	local index = shell:Sub("TraitIndex", "Trait Index")
 	local indexList = make("ScrollingFrame", {
 		Name = "List", BackgroundTransparency = 1, BorderSizePixel = 0,
-		Position = UDim2.fromOffset(4, 54), Size = UDim2.fromOffset(W - 8, H - 124),
+		Size = UDim2.fromOffset(1068, 582),
 		CanvasSize = UDim2.fromOffset(0, 0), ScrollBarThickness = 5,
 		ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 22,
-	}, index)
+	}, index.Slots.Content)
 	Chrome.scrollBar(indexList)
 	local indexTraits = table.clone(TraitDefs.List)
 	table.sort(indexTraits, function(a, b)
@@ -277,9 +225,9 @@ function Trait.new(parent, deps)
 	local y = 4
 	for _, t in indexTraits do
 		local description = table.concat(TraitDefs.DescribeLines(t), "\n")
-		local textHeight = TextService:GetTextSize(description, 19, Enum.Font.FredokaOne, Vector2.new(605, 10000)).Y
+		local textHeight = TextService:GetTextSize(description, 19, Enum.Font.FredokaOne, Vector2.new(893, 10000)).Y
 		local cardH = math.max(100, 51 + textHeight + 12)
-		local card = Chrome.panel(indexList, { Name = "Trait_" .. t.Id, Position = UDim2.fromOffset(20, y), Size = UDim2.fromOffset(752, cardH), BackgroundColor3 = C(18, 18, 22), ZIndex = Z + 23, Rim = 2 })
+		local card = Chrome.panel(indexList, { Name = "Trait_" .. t.Id, Position = UDim2.fromOffset(10, y), Size = UDim2.fromOffset(1040, cardH), BackgroundColor3 = C(18, 18, 22), ZIndex = Z + 23, Rim = 2 })
 		local stroke = card:FindFirstChildOfClass("UIStroke")
 		stroke.Color = Color3.new(1, 1, 1)
 		traitGradient(stroke, t.Rarity)
@@ -288,24 +236,11 @@ function Trait.new(parent, deps)
 		Parts.text(card, { Text = formatChance(TraitDefs.Chance(t)), TextSize = 20, Position = UDim2.fromOffset(4, 75), Size = UDim2.fromOffset(84, 24), ZIndex = Z + 25 }, 2)
 		Parts.text(card, { Text = t.Name, TextSize = 25, TextColor3 = Parts.RarityColor[t.Rarity] or Parts.RarityColor.Common, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(100, 8), Size = UDim2.fromOffset(420, 32), ZIndex = Z + 25 }, 3)
 		local rarityTag = Parts.Pill(card, t.Rarity, string.upper(t.Rarity), { Name = "Rarity", W = 125, H = 26, TextSize = 16 })
-		rarityTag.Position = UDim2.fromOffset(601, 10)
-		Parts.text(card, { Name = "Effect", Text = highlightBenefits(description), RichText = true, TextSize = 19, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(100, 46), Size = UDim2.fromOffset(605, textHeight + 4), ZIndex = Z + 25 }, 2)
+		rarityTag.Position = UDim2.fromOffset(889, 10)
+		Parts.text(card, { Name = "Effect", Text = highlightBenefits(description), RichText = true, TextSize = 19, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(100, 46), Size = UDim2.fromOffset(893, textHeight + 4), ZIndex = Z + 25 }, 2)
 		y += cardH + 10
 	end
 	indexList.CanvasSize = UDim2.fromOffset(0, y + 4)
-	local back = Parts.button(index, {
-		Name = "Back",
-		Style = "Green",
-		Label = "BACK",
-		TextSize = 26,
-		Size = UDim2.fromOffset(160, 46),
-		ZIndex = Z + 22,
-	})
-	back.Position = UDim2.fromOffset(W - 180, H - 56)
-	back.ZIndex = Z + 22
-	back.Activated:Connect(function()
-		index.Visible = false
-	end)
 	local indexBtn = Parts.button(
 		root,
 		{ Name = "IndexBtn", Style = "Blue", Label = "INDEX", TextSize = 24, Size = UDim2.fromOffset(120, 40) }
@@ -313,7 +248,7 @@ function Trait.new(parent, deps)
 	indexBtn.Position = UDim2.fromOffset(672, 418)
 	indexBtn.ZIndex = Z + 3
 	indexBtn.Activated:Connect(function()
-		index.Visible = true
+		index:Open()
 	end)
 
 	-- Selected traits ask before being replaced. Defaults last for this play session.
@@ -325,10 +260,10 @@ function Trait.new(parent, deps)
 		end
 	end
 	resetFilters()
-	local filters = Chrome.panel(root, { Name = "Filters", Position = UDim2.fromOffset(115, 28), Size = UDim2.fromOffset(570, 430), ZIndex = Z + 25, Visible = false })
-	Parts.text(filters, { Text = "TRAIT FILTERS", TextSize = 29, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(550, 35), ZIndex = Z + 27 }, 3)
-	Parts.text(filters, { Text = "Selected traits ask before rerolling", TextSize = 18, Position = UDim2.fromOffset(10, 45), Size = UDim2.fromOffset(550, 25), ZIndex = Z + 27 }, 2)
-	local filterList = make("ScrollingFrame", { Name = "List", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(4, 76), Size = UDim2.fromOffset(562, 290), CanvasSize = UDim2.fromOffset(0, math.ceil(#TraitDefs.List / 2) * 50), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 27 }, filters)
+	local filters = shell:Sub("TraitFilters", "Trait Filters")
+	local fbox = filters.Slots.Content
+	Parts.text(fbox, { Text = "Selected traits ask before rerolling", TextSize = 22, TextColor3 = C(175, 175, 185), Size = UDim2.fromOffset(1068, 30), ZIndex = Z + 27 }, 2)
+	local filterList = make("ScrollingFrame", { Name = "List", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 40), Size = UDim2.fromOffset(1068, 470), CanvasSize = UDim2.fromOffset(0, math.ceil(#TraitDefs.List / 3) * 62), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 27 }, fbox)
 	Chrome.scrollBar(filterList)
 	local ordered = table.clone(TraitDefs.List)
 	table.sort(ordered, function(a, b)
@@ -342,9 +277,9 @@ function Trait.new(parent, deps)
 		end
 	end
 	for i, t in ordered do
-		local btn = Parts.button(filterList, { Name = "Filter_" .. t.Id, Style = "Grey", Label = t.Name, TextSize = 20, Size = UDim2.fromOffset(252, 44) })
-		btn.Position = UDim2.fromOffset(22.5 + ((i - 1) % 2) * 265, math.floor((i - 1) / 2) * 50)
-		local icon = traitIcon(btn, UDim2.fromOffset(8, 5), UDim2.fromOffset(34, 34), btn.ZIndex + 3)
+		local btn = Parts.button(filterList, { Name = "Filter_" .. t.Id, Style = "Grey", Label = t.Name, TextSize = 22, Size = UDim2.fromOffset(340, 52) })
+		btn.Position = UDim2.fromOffset(12 + ((i - 1) % 3) * 352, math.floor((i - 1) / 3) * 62)
+		local icon = traitIcon(btn, UDim2.fromOffset(10, 7), UDim2.fromOffset(38, 38), btn.ZIndex + 3)
 		setTraitIcon(icon, t)
 		btn.Label.Position = UDim2.fromOffset(43, 4)
 		btn.Label.Size = UDim2.new(1, -48, 1, -8)
@@ -352,15 +287,12 @@ function Trait.new(parent, deps)
 		filterButtons[t.Id] = btn
 	end
 	updateFilters()
-	local reset = Parts.button(filters, { Name = "Reset", Style = "Red", Label = "RESET", TextSize = 22, Size = UDim2.fromOffset(240, 42) })
-	reset.Position = UDim2.fromOffset(24, 378)
+	local reset = Parts.button(fbox, { Name = "Reset", Style = "Red", Label = "RESET", TextSize = 24, Size = UDim2.fromOffset(280, 56) })
+	reset.Position = UDim2.fromOffset(394, 522)
 	reset.Activated:Connect(function() resetFilters(); updateFilters() end)
-	local filterBack = Parts.button(filters, { Name = "Back", Style = "Grey", Label = "CLOSE", TextSize = 22, Size = UDim2.fromOffset(240, 42) })
-	filterBack.Position = UDim2.fromOffset(306, 378)
-	filterBack.Activated:Connect(function() filters.Visible = false end)
 	local filterBtn = Parts.button(root, { Name = "FilterBtn", Style = "Green", Label = "FILTERS", TextSize = 24, Size = UDim2.fromOffset(140, 40) })
 	filterBtn.Position = UDim2.fromOffset(8, 418)
-	filterBtn.Activated:Connect(function() filters.Visible = true end)
+	filterBtn.Activated:Connect(function() filters:Open() end)
 
 	local confirm = Chrome.panel(root, { Name = "ConfirmReroll", Position = UDim2.fromOffset(160, 130), Size = UDim2.fromOffset(480, 220), ZIndex = Z + 35, Visible = false })
 	local confirmText = Parts.text(confirm, { Text = "", TextSize = 24, TextWrapped = true, Position = UDim2.fromOffset(25, 20), Size = UDim2.fromOffset(430, 95), ZIndex = Z + 37 }, 3)
@@ -469,7 +401,7 @@ function Trait.new(parent, deps)
 			}, holder)
 			local id = d.Id
 			hit.Activated:Connect(function()
-				picker.Visible = false
+				picker:Close()
 				selected = id
 				applySelection()
 				render(true)
@@ -647,7 +579,7 @@ function Trait.new(parent, deps)
 			autoRunning = true
 			holdHint.Text = "AUTO-REROLLING..."
 			while token == holdToken and heldInput == input and shell:IsOpen() and selected == id do
-				if picker.Visible or filters.Visible or index.Visible or confirm.Visible then break end
+				if picker:IsOpen() or filters:IsOpen() or index:IsOpen() or confirm.Visible then break end
 				local d = entryOf(id)
 				local crystals = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
 				if not d or crystals < TraitDefs.Cost then break end
@@ -729,9 +661,6 @@ function Trait.new(parent, deps)
 		if shell:IsOpen() then
 			return
 		end
-		index.Visible = false
-		picker.Visible = false
-		filters.Visible = false
 		confirm.Visible = false
 		lastRerollAccess = canReroll()
 		render()

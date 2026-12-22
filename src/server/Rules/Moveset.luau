@@ -9,7 +9,7 @@
 -- Rules: rows stack (a die runs every move whose pip <= its pip); damage a move deals never triggers another move (a proc never
 -- triggers a proc); bosses are never stunned. Replication: a move that fires emits one marker record on state.out.F
 -- ({Id = 0, Type, Cell, Seat, Mv = "C01.fill", Ids = victims, Tg = trigger target, Mt = the die type's meters}) for the client.
--- `env` = Match's helper table: { damage, refreshSpeed, updateEnemy, pathLength, seat, reach, cfgOf, classMul, trait }.
+-- `env` = Match's helper table: { damage, recordPip, refreshSpeed, updateEnemy, pathLength, seat, reach, cfgOf, classMul, trait }.
 -- Phase 2: event triggers (Moveset.Fire, called by Match), board-free shadow allies (seat.shadows), % damage, Gather, window stamps
 -- (die.mv.fd), teammate boons (positive only) and the Duel pressure moves (Rules/MovesetDuel). Marker extras: Sh (shadow), Pr (pressure).
 local Abilities = require(script.Parent.Abilities)
@@ -86,8 +86,8 @@ local function cellOf(seat, die): number?
 end
 
 -- Bonus (damage, attack speed fractions) of a die from rows that are not moves: the generic PLACEHOLDER tiers of a die with NO entry in
--- Config/Movesets (PipTiers rows at pips 3 / 5 / 7 and its evolution stage); only the evolution placeholder for an entry with no Evo data
--- of its own; every Passive row that reaches the die (its own and other dice's: who = Nei / Row / Col / All, when = a standing condition,
+-- Config/Movesets (PipTiers rows at pips 3 / 5 / 7 and its evolution stage); the evolution stat rows for every evolved die, entry or
+-- not; every Passive row that reaches the die (its own and other dice's: who = Nei / Row / Col / All, when = a standing condition,
 -- scaled by the capstone's `buff`); and a running Emp buff. Pure; Match reads it per attack (`cell` optional, found when omitted).
 function Moveset.Bonus(seat, die, now: number?, cell: number?): (number, number)
 	local def = defOf(die.type)
@@ -95,7 +95,7 @@ function Moveset.Bonus(seat, die, now: number?, cell: number?): (number, number)
 	local evo = if seat.evo then seat.evo[die.type] or 0 else 0
 	if def == nil then
 		dmg, spd = PipTiers.Bonus(die.pip, evo)
-	elseif not def.hasEvo then
+	else -- an evolved die always gets the stat rows; its own Evo moves come on top (PipAbilities prints both)
 		for _, row in PipTiers.Evo do
 			if evo >= row.stage then
 				dmg += row.dmg
@@ -627,6 +627,8 @@ function FX.Shadow(ctx, e)
 	local s = {
 		id = seat.nextShadow,
 		owner = ctx.die.type,
+		cell = ctx.cell,
+		pip = ctx.die.pip,
 		type = strongest(seat),
 		mul = e.mul,
 		untilWave = ctx.state.wave + (if evo >= 1 and e.wavesEvo then e.wavesEvo else 1) - 1,
@@ -675,6 +677,10 @@ function FX.Boon(ctx, e)
 	end
 end
 
+local function locked(die, now: number): boolean
+	return die.lockedBy ~= nil or (die.lockedUntil ~= nil and now < die.lockedUntil)
+end
+
 function FX.PipUp(ctx, e)
 	local seat = mateOf(ctx)
 	if seat == nil then
@@ -683,20 +689,25 @@ function FX.PipUp(ctx, e)
 	local cells = {}
 	for cell = 1, Balance.BoardCells do
 		local die = seat.board[cell]
-		if die and die.pip < Board.MAX_PIP and not (seat == ctx.seat and cell == ctx.cell) then
+		if die and die.pip < Board.MAX_PIP and not locked(die, ctx.now) and not (seat == ctx.seat and cell == ctx.cell) then
 			table.insert(cells, cell)
 		end
 	end
-	local rng = rngOf(ctx.state)
+	local rng, upgraded = rngOf(ctx.state), {}
 	for _ = 1, e.n or 1 do
 		if #cells == 0 then
 			break
 		end
 		local at = rng:NextInteger(1, #cells)
-		seat.board[cells[at]].pip += 1
+		local die = seat.board[cells[at]]
+		die.pip += 1
+		ctx.env.recordPip(seat, die)
+		table.insert(upgraded, cells[at])
 		cells[at] = cells[#cells]
 		cells[#cells] = nil
 	end
+	ctx.extra = ctx.extra or {}
+	ctx.extra.Cl, ctx.extra.ClSeat = upgraded, if seat == ctx.seat then ctx.index else 3 - ctx.index
 	ctx.state.out.dirty = true
 end
 
@@ -719,7 +730,7 @@ local function run(ctx, move)
 	local casterType = ctx.die.type
 	ctx.move, ctx.victims, ctx.extra = move, {}, nil
 	ctx.sc = scaleOf(defOf(ctx.die.type), ctx.die, move) -- a pip 7 die: the capstone scales every earlier row
-	if not ctx.mimic then
+	if not ctx.mimic and not move.pvePair then
 		ctx.seat.lastRun = ctx.seat.lastRun or {}
 		ctx.seat.lastRun[ctx.cell] = {
 			move = move,
@@ -743,6 +754,10 @@ local function run(ctx, move)
 				return -- an unpaid MP cost: the rest of the move and its marker are skipped
 			end
 		end
+	end
+	if move.copyNeighbour then
+		ctx.extra = ctx.extra or {}
+		ctx.extra.Mo = { Cell = ctx.cell, From = casterType, To = ctx.seat.board[ctx.cell].type }
 	end
 	local ids = {}
 	for i, enemy in ctx.victims do
@@ -929,10 +944,6 @@ local function newCtx(env, state, index: number, cell: number, die, cfg, classMu
 end
 
 H.newCtx = newCtx
-
-local function locked(die, now: number): boolean
-	return die.lockedBy ~= nil or (die.lockedUntil ~= nil and now < die.lockedUntil)
-end
 
 -- Triggers fired by a shot that damaged `target` (Match.attack calls this once per shot, after the damage).
 function Moveset.OnShot(
@@ -1236,7 +1247,9 @@ local function tickShadows(env, state, index: number, seat, now: number)
 				env.cfgOf(seat, s.type),
 				env.classMul(seat, s.type) * s.mul
 			)
+			local before = front.hp
 			deal(ctx, front, amount)
+			env.impactOnly(state, index, s.cell, s.owner, s.pip, front, before)
 			shadowMarker(state, index, s, "shadowHit", front, amount)
 			bump(seat, s.owner .. ".shadowHit", 1, 0)
 			s.nextAt += period
@@ -1345,6 +1358,35 @@ function Moveset.Fire(env, state, event: string, index: number?, info: any?)
 	end
 end
 
+-- Pick the type BEFORE Board.Merge so quests, mirror, traits and merge effects all see the same result.
+-- No eligible neighbour means an ordinary roll. Equal pips follow Board.Neighbours order.
+function Moveset.MergeType(state, board, from: number, to: number): string?
+	local source = board[from]
+	if state.mode == "Duel" or source.type ~= board[to].type then
+		return nil
+	end
+	local def = defOf(source.type)
+	for _, move in if def then def.moves else {} do
+		if move.copyNeighbour and source.pip >= move.pip then
+			local best
+			for _, cell in Board.Neighbours(to) do
+				local die = board[cell]
+				if
+					cell ~= from
+					and die
+					and die.type ~= source.type
+					and not locked(die, state.lastNow)
+					and (not best or die.pip > best.pip)
+				then
+					best = die
+				end
+			end
+			return if best then best.type else nil
+		end
+	end
+	return nil
+end
+
 -- Merge: the dice that were merged (`snaps` = { {type, pip} } of both, taken before the merge wiped them) run their Merged moves as
 -- they were, acting on the result die at `to`. Counters live on the result (wiped by the merge), so `every` > 1 never accumulates.
 function Moveset.FireMerged(env, state, index: number, snaps: { any }, to: number)
@@ -1353,7 +1395,8 @@ function Moveset.FireMerged(env, state, index: number, snaps: { any }, to: numbe
 	if result == nil then
 		return
 	end
-	for _, snap in snaps do
+	local pair = state.mode ~= "Duel" and snaps[1].type == snaps[2].type
+	for i, snap in snaps do
 		local def = defOf(snap.type)
 		if def and hasMove(def, "Merged") then
 			mvOf(result) -- the proxy shares it
@@ -1373,7 +1416,7 @@ function Moveset.FireMerged(env, state, index: number, snaps: { any }, to: numbe
 			)
 			ctx.trigCell = to
 			for _, move in def.moves do
-				if move.on == "Merged" and gate(ctx, move) then
+				if move.on == "Merged" and (not move.pvePair or (pair and i == 1)) and gate(ctx, move) then
 					run(ctx, move)
 				end
 			end
@@ -1577,6 +1620,12 @@ function Moveset.ValidateDef(typeId: string, def: any): { string }
 		if not TRIGGERS[move.on] then
 			bad("unknown trigger " .. tostring(move.on))
 		end
+		if move.pvePair and move.on ~= "Merged" then
+			bad("pvePair requires Merged")
+		end
+		if move.copyNeighbour and not move.pvePair then
+			bad("copyNeighbour requires a PvE pair")
+		end
 		if (move.on == "Nth" or move.on == "Atk") and not move.every then
 			bad("needs every")
 		end
@@ -1617,6 +1666,9 @@ function Moveset.ValidateDef(typeId: string, def: any): { string }
 		for _, e in move.effects or {} do
 			if FX[e.fx] == nil then
 				bad("unknown effect " .. tostring(e.fx))
+			end
+			if e.copyResult and not (move.pvePair and e.fx == "Spawn") then
+				bad("copyResult requires Spawn on a PvE pair")
 			end
 			if e.evo ~= nil and not (e.evo == 1 or e.evo == 2) then
 				bad("effect evo must be 1 or 2")

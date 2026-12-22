@@ -12,7 +12,19 @@ local function shove(id: string, size: number, n: number)
 end
 
 local function payout(id: string, size: number, n: number)
-	return M.signal(id, "CoinRing", GOLD, size, "C09_CoinEmblem", GOLD, n)
+	local beat = M.signal(id, "CoinRing", GOLD, size, "C09_CoinEmblem", GOLD, n)
+	local coins = beat.layers[2]
+	coins.att_offset = { 0, 1.9, 0 }
+	coins.speed_range = { 6, 10 }
+	coins.accel = { 0, -32, 0 }
+	coins.spread = 55
+	coins.rot_speed = { -240, 240 }
+	if id == "jackpot" then
+		table.insert(beat.layers, em("jackpot_star", "FLASH", "PipCoinStar", "low", 60, 450, 2.25, GOLD, "outCubic", "linearOut", {
+			count = 1, lifetime = 0.45, size_start = 0.8, att_offset = { 0, 2.4, 0 }, neon = true,
+		}))
+	end
+	return beat
 end
 
 return {
@@ -42,6 +54,10 @@ return {
 						orient = "VelocityPerpendicular",
 						neon = true,
 					}),
+					em("giant_tickets", "FLASH", "ScrollRibbon", "low", 60, 460, 1.8, GOLD, "outCubic", "linearOut", {
+						count = 2, lifetime = 0.46, speed = 3, emit_dir = "Top", spread = 65, att_offset = { 0, 2.2, 0 },
+						rot = { -24, 24 }, neon = true,
+					}),
 					em("giant_stars", "SPARKS", "Star4", "full", 100, 350, 0.8, GOLD, "snap", "linearOut", {
 						count = 5,
 						lifetime = 0.35,
@@ -54,7 +70,7 @@ return {
 			},
 			payout("jackpot", 4, 5),
 		},
-		merge = B.merge("c14", JADE, MID, "C09_CoinEmblem"),
-		summon = B.summon("c14", GOLD, "C09_CoinEmblem"),
+		merge = B.merge("c14", JADE, MID, "C09_CoinEmblem", "CoinRing"),
+		summon = B.summon("c14", GOLD, "C09_CoinEmblem", "PipCoinStar"),
 	},
 }

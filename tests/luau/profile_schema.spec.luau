@@ -520,7 +520,10 @@ test("v5 fields keep only valid counts, known ids, true flags and milestone leve
 		},
 	})
 	expect(p.Stats.Kills == 1200 and p.Stats.Wins == 2, "stats kept")
-	expect(p.Weekly.Week == 2900 and p.Weekly.C.Kills == 40 and p.Weekly.C.Runs == 3, "weekly counts kept (folded into C)")
+	expect(
+		p.Weekly.Week == 2900 and p.Weekly.C.Kills == 40 and p.Weekly.C.Runs == 3,
+		"weekly counts kept (folded into C)"
+	)
 	expectEq(next(p.Weekly.Claimed), nil, "retired weekly flags expire in the v23 step")
 	expectEq(snap(p.Claimed), snap({ S1 = true, W1 = true, D1 = true }), "one-time claims keep retired ids reserved")
 	expect(p.Login.Streak == 4 and p.Login.LastDay == 20000, "login kept")
@@ -624,7 +627,11 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		elseif key == "Daily" then
 			expectEq(snap(p.Daily), snap({ Day = 7, C = { Kills = 3 }, Claimed = {} }), "Daily folded into C")
 		elseif key == "Weekly" then
-			expectEq(snap(p.Weekly), snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }), "Weekly folded into C")
+			expectEq(
+				snap(p.Weekly),
+				snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }),
+				"Weekly folded into C"
+			)
 		elseif key == "Stats" then
 			expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "Stats kept, Rolls starts at 0")
 		elseif key ~= "Version" and key ~= "Settings" then
@@ -760,7 +767,11 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 		if key == "Daily" then
 			expectEq(snap(p.Daily), snap({ Day = 7, C = { Kills = 3 }, Claimed = {} }), "Daily folded into C")
 		elseif key == "Weekly" then
-			expectEq(snap(p.Weekly), snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }), "Weekly folded into C")
+			expectEq(
+				snap(p.Weekly),
+				snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }),
+				"Weekly folded into C"
+			)
 		elseif key == "Stats" then
 			expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "Stats kept, Rolls starts at 0")
 		elseif key ~= "Version" and key ~= "Cosmetics" then
@@ -879,7 +890,11 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 		if key == "Daily" then
 			expectEq(snap(p.Daily), snap({ Day = 7, C = { Kills = 3 }, Claimed = {} }), "Daily folded into C")
 		elseif key == "Weekly" then
-			expectEq(snap(p.Weekly), snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }), "Weekly folded into C")
+			expectEq(
+				snap(p.Weekly),
+				snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }),
+				"Weekly folded into C"
+			)
 		elseif key ~= "Version" and key ~= "RollPity" and key ~= "Stats" then
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end

@@ -6,8 +6,19 @@ local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Progression = require(Server.Config.Progression)
 local Balance = require(Server.Config.Balance)
 local Dice = require(Server.Config.Dice)
-local Stages = require(Server.Config.Stages)
+local EvoMats = require(Server.Config.EvoMats)
+local Inventory = require(Server.Config.Inventory)
+local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
 local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
+
+-- Every line of a die's stage cost held, optionally with line `short` one under.
+local function itemsFor(id: string, stage: number, short: number?): { [string]: number }
+	local items = {}
+	for i, l in Evolution.Cost(id, stage) do
+		items[l.Id] = if i == short then l.Amount - 1 else l.Amount
+	end
+	return items
+end
 
 local function profileWith(id: string, level: number?, items: { [string]: number }?)
 	local p = ProfileSchema.Default()
@@ -15,18 +26,68 @@ local function profileWith(id: string, level: number?, items: { [string]: number
 	for k, v in items or {} do
 		p.Items[k] = v
 	end
+	p.Gold = 100000
 	return p
 end
 
-test("the switch is off by default; every cost names a real material tier", function()
-	expectEq(Balance.Evolution.Enabled, false, "off until the economy is signed off")
-	for rarity, costs in Balance.Evolution.Cost do
-		expectEq(#costs, 2, rarity .. " has both stage costs")
-		for _, c in costs do
-			expect(
-				Stages.Material[1][c.Tier] ~= nil and Stages.Material[2][c.Tier] ~= nil and c.Amount > 0,
-				rarity .. " cost"
-			)
+test("the switch is off by default; every evolvable die has a recipe whose stage costs strictly rise", function()
+	expectEq(Balance.Evolution.Enabled, false, "off until Challenges and Ranger open")
+	for id, info in Dice.Types do
+		if PipTiers.EvoRarities[info.rarity] then
+			local prev
+			for stage = 1, Evolution.MaxStage(id) do
+				local cost = Evolution.Cost(id, stage)
+				expect(cost ~= nil and #cost > 0, id .. " stage " .. stage .. " has a cost")
+				local total = 0
+				for _, l in cost do
+					expect(l.Amount > 0, id .. " positive amounts")
+					total += l.Amount
+				end
+				expect(prev == nil or total > prev, id .. " stage " .. stage .. " costs more than the last")
+				prev = total
+			end
+		end
+	end
+end)
+
+test("recipe ids exist in Inventory.Items; pools and relic are used correctly", function()
+	for id, info in Dice.Types do
+		if PipTiers.EvoRarities[info.rarity] then
+			for stage = 1, Evolution.MaxStage(id) do
+				local epic, legendary, mythic, relic = 0, 0, 0, 0
+				for _, l in Evolution.Cost(id, stage) do
+					local item = Inventory.Items[l.Id]
+					expect(item ~= nil, l.Id .. " is an item")
+					if item.Rarity == "Epic" and table.find(EvoMats.Pools.Epic, l.Id) then
+						epic += 1
+					elseif item.Rarity == "Legendary" and table.find(EvoMats.Pools.Legendary, l.Id) then
+						legendary += 1
+					elseif item.Rarity == "Mythic" and table.find(EvoMats.Pools.Mythic, l.Id) then
+						mythic += 1
+					elseif l.Id == "Relic" .. id then
+						relic += 1
+					end
+				end
+				local wantHeart = if info.rarity == "Legendary" then 0 else 1
+				expect(
+					epic == 2 and legendary == 2 and mythic == wantHeart and relic == 1,
+					id .. " stage " .. stage .. " shape"
+				)
+			end
+		end
+	end
+end)
+
+test("gold: every stage costs at least 15k; short gold spends nothing", function()
+	local p = profileWith("L02", nil, itemsFor("L02", 1))
+	p.Gold = 14999
+	expectEq(select(2, Evolution.Evolve(p, "L02")), "NoGold", "short by one")
+	expect(p.Gold == 14999 and p.Items.OreCrimson ~= nil and p.Dice.L02.Evo == nil, "nothing spent")
+	p.Gold = 15000
+	expect(Evolution.Evolve(p, "L02") and p.Gold == 0, "paid")
+	for _, stages in EvoMats.Gold do
+		for _, n in stages do
+			expect(n >= 15000, "at least 15k")
 		end
 	end
 end)
@@ -47,33 +108,40 @@ test("who can evolve: Legendary, Mythic and Secret only; the second stage only f
 	)
 end)
 
-test("Evolve: needs the top level and the materials; Dice Kingdom pays first, Frost Peaks covers the rest", function()
+test("Evolve: needs the top level and every line; one short line spends nothing", function()
 	local cost = Evolution.Cost("L02", 1)
-	local dk, fp = Stages.Material[1][cost.Tier], Stages.Material[2][cost.Tier]
-	local p = profileWith("L02", 1, { [dk] = cost.Amount })
+	local p = profileWith("L02", 1, itemsFor("L02", 1))
 	expectEq(select(2, Evolution.Evolve(p, "L02")), "LevelTooLow", "not at the top level")
-	p = profileWith("L02", nil, { [dk] = cost.Amount - 1 })
-	expectEq(select(2, Evolution.Evolve(p, "L02")), "NoMaterials", "one short")
-	expectEq(p.Dice.L02.Evo, nil, "a rejection changes nothing")
-	expectEq(p.Items[dk], cost.Amount - 1, "materials untouched")
-	p = profileWith("L02", nil, { [dk] = 4, [fp] = cost.Amount - 4 + 3 })
-	local ok = Evolution.Evolve(p, "L02")
-	expect(ok, "the two worlds together pay")
+	for i = 1, #cost do
+		p = profileWith("L02", nil, itemsFor("L02", 1, i))
+		expectEq(select(2, Evolution.Evolve(p, "L02")), "NoMaterials", "line " .. i .. " one short")
+		expectEq(p.Dice.L02.Evo, nil, "a rejection changes nothing")
+		for id, n in itemsFor("L02", 1, i) do
+			expectEq(p.Items[id], n, id .. " untouched")
+		end
+	end
+	p = profileWith("L02", nil, itemsFor("L02", 1))
+	p.Items.OreCrimson = (p.Items.OreCrimson or 0) + 3 -- a spare stays
+	expect(Evolution.Evolve(p, "L02"), "every line held")
 	expectEq(p.Dice.L02.Evo, 1, "evolved")
-	expectEq(p.Items[dk], nil, "Dice Kingdom spent first")
-	expectEq(p.Items[fp], 3, "the rest left")
+	for _, l in cost do
+		expectEq(p.Items[l.Id], if l.Id == "OreCrimson" then 3 else nil, l.Id .. " spent")
+	end
 	expectEq(select(2, Evolution.Evolve(p, "L02")), "MaxEvolution", "L02 has one stage")
 end)
 
-test("Evolve: a second stage for M01 needs the first, and costs its own tier", function()
-	local c1, c2 = Evolution.Cost("M01", 1), Evolution.Cost("M01", 2)
-	local items = { [Stages.Material[1][c1.Tier]] = c1.Amount }
-	items[Stages.Material[1][c2.Tier]] = (items[Stages.Material[1][c2.Tier]] or 0) + c2.Amount
+test("Evolve: a second stage for M01 needs the first, and costs its own recipe", function()
+	local items = itemsFor("M01", 1)
+	for id, n in itemsFor("M01", 2) do
+		items[id] = (items[id] or 0) + n
+	end
 	local p = profileWith("M01", nil, items)
 	expect(Evolution.Evolve(p, "M01") and p.Dice.M01.Evo == 1, "stage 1")
 	expect(Evolution.Evolve(p, "M01") and p.Dice.M01.Evo == 2, "stage 2")
 	expectEq(select(2, Evolution.Evolve(p, "M01")), "MaxEvolution", "no third")
-	expectEq(next(p.Items, nil) ~= nil and (p.Items[Stages.Material[1][c1.Tier]] or 0), 0, "all spent")
+	for id in items do
+		expectEq(p.Items[id], nil, id .. " spent")
+	end
 	expectEq(Evolution.Stages(p).M01, 2, "Stages reads it")
 end)
 

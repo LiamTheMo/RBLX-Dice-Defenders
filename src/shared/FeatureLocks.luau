@@ -9,6 +9,7 @@ FeatureLocks.Definitions = table.freeze({
 	TraitReroll = table.freeze({ Locked = false }),
 	Challenges = table.freeze({ Locked = true }), -- Hourly / Daily challenges: COMING SOON, admins only until release
 	Raids = table.freeze({ Locked = true }), -- the weekly Raid: COMING SOON, admins only until release
+	Ranger = table.freeze({ Locked = true }), -- Ranger levels (die relics for evolutions): COMING SOON, admins only until release
 })
 
 function FeatureLocks.CanAccess(name: string, isAdmin: boolean): boolean

@@ -59,6 +59,7 @@ OnboardingSteps.Steps = table.freeze({
 		Target = "Speed",
 		Icon = "Speed",
 		Text = "Tap to play at 2x speed!",
+		Timed = table.freeze({ After = 9, For = 6 }), -- a hint, never a lock: summoning stays tappable
 		Done = function(snap)
 			return type(snap.Speed) == "table" and snap.Speed.Mine == true
 		end,
@@ -109,7 +110,7 @@ function OnboardingSteps.Pick(snap: any, state: any, now: number): (any?, boolea
 				end
 				state.waveAt = state.waveAt or now
 				local age = now - state.waveAt
-				if age >= timed.After + timed.For then
+				if age >= timed.After + timed.For or (step.Done ~= nil and step.Done(snap, state)) then
 					done[step.Id] = true
 					continue
 				end

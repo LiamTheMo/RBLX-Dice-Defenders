@@ -213,13 +213,18 @@ test("Siphon pays extra kill MP, Pyre splashes a kill, Momentum speeds a merged 
 		table.insert(state.enemies, near)
 		local mp = state.mp
 		Match.Step(state, 0.1)
-		return state.mp - mp, near
+		return state.mp - mp, near, state.out.F
 	end
 	local plainMp, plainNear = killMp(nil)
 	local siphonMp = killMp("Siphon3")
 	expect(siphonMp > plainMp, "Siphon pays more MP")
-	local _, pyreNear = killMp("Pyre")
+	local _, pyreNear, events = killMp("Pyre")
 	expect(pyreNear.hp < plainNear.hp, "Pyre damages the neighbour")
+	local splash = events[#events]
+	expect(splash.ImpactOnly and not splash.Flight, "Pyre shows contact without a second launch")
+	expectEq(splash.Id, pyreNear.id)
+	expectEq(splash.Type, "C01")
+	expectEq(splash.Damage, plainNear.hp - pyreNear.hp)
 	local state = Match.New(1, Random.new(3), 0, { "C01" }, nil, nil, nil, nil, nil, { C01 = "Momentum" })
 	state.lastNow = 0
 	Board.Summon(state.board, 1, "C01", 1)
@@ -336,7 +341,6 @@ test("a trait survives a profile clean", function()
 	expectEq(back.Dice.C01.Trait, "Overload", "kept")
 	expectEq(back.Dice.C02.Trait, nil, "unknown dropped")
 end)
-
 
 test("feature locks allow only configured admins while locked", function()
 	local locks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)

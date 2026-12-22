@@ -26,7 +26,7 @@ local NEW_TEX = { "FxTex_Pennant", "FxTex_MoonPhase", "FxTex_RailTrack", "FxTex_
 local ULTIMATE = {
 	L01 = { move = "apex", idx = { 8, 9, 10, 11 } },
 	L02 = { move = "collapse", idx = { 5, 6, 7, 8 } },
-	L03 = { move = "eclipse", idx = { 7, 8 }, beats = 2, feel = "L03eclipse" },
+	L03 = { move = "eclipse", idx = { 7, 8 }, beats = 3, feel = "L03eclipse" },
 	L04 = { move = "fullbeam", idx = { 9, 10 }, beats = 2, feel = "L04beam" },
 }
 -- every ability beat the brief names, in the profile's order
@@ -198,6 +198,10 @@ for _, id in MINE do
 			expect(steps ~= nil, "MAP route")
 			if u.beats then
 				expectEq(#steps, u.beats, "ultimate beat count")
+				if id == "L03" then
+					expectEq(steps[3].at, "finishes", "execution uses server finish positions")
+					expectEq(profile.beats.ability[steps[3].idx].name, "eclipse_exec", "execution flash")
+				end
 				local total = 0
 				for _, st in steps do
 					total = math.max(total, (st.ms or 0) + profile.beats.ability[st.idx].dur_ms)

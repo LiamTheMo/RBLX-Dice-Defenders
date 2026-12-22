@@ -3,7 +3,7 @@
 local B = require(script.Parent.Parent.W1CommonsBuild)
 local G = require(script.Parent.Parent.W1EpicRareFx)
 local em = B.em
-local GOLD, ORANGE, RED, DARK = "#FFD36D", "#F2A347", "#C93D26", "#793B24"
+local GOLD, ORANGE, RED = "#FFD36D", "#F2A347", "#C93D26"
 local RAMP = { GOLD, ORANGE, RED }
 local HOT = { GOLD, GOLD, ORANGE }
 local FLOOR = { 0, -1.9, 0 }
@@ -25,6 +25,14 @@ local function victim(id: string, size: number, n: number)
 	}
 end
 
+local function merge()
+	local beat = G.merge("r07", "R", { ramp = RAMP, glint = GOLD, ring = "TickRing", mote = "Chip" })
+	table.insert(beat.layers, G.flash("r07_merge_cross", "CounterX", "low", 60, 2.6, HOT, {
+		att_offset = { 0, 2.25, 0 }, light_emission = 0.35,
+	}))
+	return beat
+end
+
 return {
 	schema = 2, id = "R07", name = "Taiko",
 	palette = { hot = GOLD, mid = ORANGE, cool = RED },
@@ -34,7 +42,7 @@ return {
 		idle = {
 			dur_ms = 2000, loop = true,
 			layers = {
-				em("idle_ring", "RING", "RingThin", "low", 0, 2000, 4.5, RAMP, "snap", "linearOut", {
+				em("idle_ring", "RING", "RingDash", "low", 0, 2000, 4.5, RAMP, "snap", "linearOut", {
 					rate = 0.5, lifetime = 2, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
 					att_offset = FLOOR, alpha_keys = { { 0, 0.95 }, { 0.25, 0.55 }, { 0.75, 0.55 }, { 1, 0.95 } },
 					hold = true, light_emission = 0.25,
@@ -61,8 +69,13 @@ return {
 				{ id = "fl_trail", role = "TRAIL", kind = "trail", tier = "low", start_ms = 0, dur_ms = 400,
 					lifetime = 0.10, curves = { size = "linearOut", alpha = "linearOut" },
 					colors = { ORANGE, RED }, size_studs = { 0.5, 1, 1 }, count = 0 },
-				em("fl_beats", "SPARKS", "Chip", "full", 0, 400, 0.3, RAMP, "snap", "linearOut", {
-					count = 1, rate = 8, lifetime = 0.25, speed = 1, emit_dir = "Back", spread = 20, neon = false,
+				em("fl_rim", "CORE", "WarChantRing", "full", 0, 400, 1.6, HOT, "snap", "linearOut", {
+					count = 1, lifetime = 0.4, size_start = 1.6, locked_to_part = true, light_emission = 0.4,
+					alpha_keys = { { 0, 0 }, { 0.85, 0.08 }, { 1, 1 } }, rot_speed = { 130, 130 },
+				}),
+				em("fl_beats", "SPARKS", "RingThin", "full", 0, 400, 1.4, RAMP, "snap", "linearOut", {
+					count = 1, rate = 12, lifetime = 0.15, speed = 1, emit_dir = "Back", aim = true,
+					orient = "VelocityPerpendicular", size_start = 0.9, light_emission = 0.35,
 				}),
 			},
 		},
@@ -84,7 +97,7 @@ return {
 			victim("finale_victim", 3.5, 4),
 			{
 				name = "cadence", dur_ms = 550, layers = {
-					G.flash("cadence_tick", "KA_Chevron", "low", 0, 1.6, HOT, { att_offset = { 0, 2.8, 0 }, light_emission = 0.35 }),
+					G.flash("cadence_tick", "SpeedChevron", "low", 0, 1.6, HOT, { att_offset = { 0, 2.8, 0 }, light_emission = 0.35 }),
 					G.burst("cadence_chips", "Sparkle4", "full", 0, 0.5, 4, 2, 0.35, RAMP, { att_offset = { 0, 2.1, 0 }, emit_dir = "Top" }),
 				},
 			},
@@ -118,7 +131,7 @@ return {
 				},
 			},
 		},
-		merge = G.merge("r07", "R", { ramp = RAMP, glint = GOLD, ring = "TickRing", mote = "Chip" }),
+		merge = merge(),
 		summon = G.summon("r07", "R", { ramp = RAMP, mote = "Sparkle4" }),
 	},
 }

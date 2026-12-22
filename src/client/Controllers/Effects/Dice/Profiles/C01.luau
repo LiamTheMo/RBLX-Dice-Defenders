@@ -314,8 +314,8 @@ C01.beats = {
 			},
 		},
 	},
-	merge = B.merge("c01", RAMP, GLINT, "ManaMote"),
-	summon = B.summon("c01", RAMP, "ManaMote"),
+	merge = B.merge("c01", RAMP, GLINT, "ManaMote", "W1ManaRing"),
+	summon = B.summon("c01", RAMP, "ManaMote", "CrystalShard"),
 }
 
 return C01

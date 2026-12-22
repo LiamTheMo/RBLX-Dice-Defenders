@@ -7,7 +7,24 @@ local HOT, MID, COOL = "#E9DCFF", "#8F7FD0", "#1E1E2B"
 local RAMP, INK = { HOT, MID, COOL }, { MID, COOL, COOL }
 
 local function dive(id: string, size: number, n: number)
-	return M.pop(id, "PipFeathers", RAMP, size, "Leaf", INK, n)
+	local beat = M.pop(id, "PipFeathers", RAMP, size, "Leaf", INK, n)
+	if id == "flock_dive" or id == "peck" then
+		table.insert(beat.layers, em(id .. "_swoop", "TRAIL", "E11_Arc", "low", 0, 250, size * 1.25, RAMP, "easeIn", "linearOut", {
+			count = 1, lifetime = 0.25, att_offset = { 0, 2.6, 0 },
+			emit_dir = "Bottom", speed = 10, rot = { -42, -42 }, rot_speed = { 250, 250 }, neon = true,
+		}))
+	end
+	return beat
+end
+
+local function warn()
+	local beat = M.signal("warn", "TickRing", { "#FFF0A6", "#E6B944", MID }, 4.8, "SpeedChevron", RAMP, 4)
+	table.insert(beat.layers, {
+		id = "warn_call", role = "BADGE", kind = "text", tier = "low", start_ms = 0, dur_ms = 550,
+		curves = { size = "backOut", alpha = "linearOut" }, colors = { "#FFF0A6", "#E6B944" },
+		size_studs = { 1.2, 1.6, 1.2 }, count = 0, text = "!", anchor = "die",
+	})
+	return beat
 end
 
 return {
@@ -44,11 +61,11 @@ return {
 			},
 			dive("peck", 2.1, 3),
 			M.signal("caw", "Ripple", RAMP, 3.6, "PipFeathers", RAMP, 3),
-			M.signal("warn", "TickRing", { "#FFF0A6", "#E6B944", MID }, 4.8, "SpeedChevron", RAMP, 4),
+			warn(),
 			M.signal("flock_cast", "PipWindArcs", RAMP, 4.3, "PipFeathers", RAMP, 4),
 			dive("flock_dive", 2.7, 5),
 		},
-		merge = B.merge("c09", RAMP, HOT, "Leaf"),
-		summon = B.summon("c09", RAMP, "Leaf"),
+		merge = B.merge("c09", RAMP, HOT, "Leaf", "C05_Reticle"),
+		summon = B.summon("c09", RAMP, "Leaf", "PipFeathers"),
 	},
 }

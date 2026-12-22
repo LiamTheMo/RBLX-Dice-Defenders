@@ -72,18 +72,16 @@ Custom events (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.waves
 
 ### 2b. Funnels as they exist now
 
-- **Onboarding** (`Analytics.Onboard`, `Analytics.Onboarding`, names in `ONBOARD_NAMES`). Numbers 2-8 changed when the tutorial was removed, so dashboard history under the old numbers must be read separately.
+- **Onboarding** (`Analytics.Onboard`, `Analytics.Onboarding`, names in `ONBOARD_NAMES`). The core loop only, all fired in `MatchService.luau`. Step numbers changed on 2026-12-21, so older dashboard history must be read separately.
 
-| Step | Name | Fires in | Condition |
-|---|---|---|---|
-| 1 | Joined | `MatchService.luau:817` (join handler) | player attached to the lobby |
-| 2 | Daily Reward Claimed | `MatchService.luau:1358` | a `Login` claim succeeded |
-| 3 | First Roll | `MatchService.luau:1441` | any Roll purchase succeeded |
-| 4 | Five Dice Equipped | `MatchService.luau:1258` and `:1280` | `Deck.IsReady(profile)` after an equip or a deck Load |
-| 5 | Run Started | `MatchService.luau:931` | each member of a starting match (Coop/Solo/Duel) |
-| 6 | First Summon | `MatchService.luau:1215` | first die summoned |
-| 7 | First Merge | `MatchService.luau:1230` | first merge |
-| 8 | Run Finished | `MatchService.luau:747` | Coop/Solo run settled and `Quests.SettleRun` accepted; Duel does not send it |
+| Step | Name | Condition |
+|---|---|---|
+| 1 | Joined | player attached to the lobby |
+| 2 | Run Started | each member of a starting match |
+| 3 | First Summon | first die summoned |
+| 4 | First Merge | first merge |
+| 5 | Run Finished | Coop/Solo run settled; Duel does not send it |
+| 6 | Stage 1 Cleared | World 1, Stage 1 run settled as `Cleared` |
 
 - **GuidebookV3** (`Analytics.Funnel`, `Analytics.GuidebookStep`; fired at `MatchService.luau:1364`): guide reward claims in `QuestConfig.List` order, omitting the trait step while Trait Reroll is locked; completion (`GuideFinal`, name "Guidebook complete") is the next number. The historical `Guidebook` funnel is untouched. When `FeatureLocks.CanAccess("TraitReroll", ...)` is true for the player, the funnel is named `GuidebookV3Traits` and includes the trait step under its own numbering. Session id = user id; once per player and step per server session.
 - Roblox analytics events are server-only and do not appear from Studio playtests; dashboard verification requires a published place.
@@ -116,10 +114,10 @@ types top 20 shown, excess dropped silently.
 | Resource | Used | Cap | Source of the number |
 |---|---|---|---|
 | Currencies | 8 (Gold, Gems, Xp, DR, Tablets, Consumables, DiceCopies, TraitCrystals) | 10 | `Analytics.Currency`, spec asserts <= 10 |
-| Transaction types | 4 in use (IAP, TimedReward, Shop, Gameplay); `Analytics.Tx` also defines Onboarding and ContextualPurchase, unused | 20 | `Analytics.Tx` |
+| Transaction types | 4 in use (IAP, TimedReward, Shop, Gameplay) | 20 | `Analytics.Tx` |
 | Economy itemSku | 14 reasons + ~20 offer ids | 100 | `REASONS`, Config/Shop ids; item ids go in a field |
 | Funnels | 1 onboarding + 2 named Guidebook funnels (`GuidebookV3`, `GuidebookV3Traits`; a player only ever sees one) + the legacy `Guidebook` history | 10 | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
-| Onboarding steps | 8 | 100 | `Analytics.Onboard` / `ONBOARD_NAMES` |
+| Onboarding steps | 6 | 100 | `Analytics.Onboard` / `ONBOARD_NAMES` |
 | Custom event names | 1 (RunWaves) | 100 | name registry caps at 100 |
 | Custom fields per event | max 3 (strings, cut to 50 chars) | 3 | `fieldsOf` |
 | Field combos | Tablets id (6) x reason (~10) + small enums (<50 each) | 8,000 | far under |

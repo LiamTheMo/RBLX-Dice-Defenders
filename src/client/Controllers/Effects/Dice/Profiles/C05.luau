@@ -351,16 +351,29 @@ C05.beats = {
 			},
 		},
 	},
+	summon = {
+		dur_ms = 330,
+		layers = {
+			em("spawn_sight", "RING", "W1SightRing", "low", 0, 330, 4.4, { PALE, MINT, DEEP }, {
+				count = 1, lifetime = 0.33, size_start = 5.7, att_offset = GROUND,
+				orient = "VelocityPerpendicular", emit_dir = "Top", neon = true,
+			}),
+			em("spawn_glint", "FLASH", "C05_LensFlare", "low", 120, 210, 2.2, HOT, {
+				count = 1, lifetime = 0.21, size_start = 0.45, att_offset = TIP,
+				alpha_keys = FADE, light_emission = 0.5, neon = true,
+			}),
+		},
+	},
 	merge = {
 		dur_ms = 350,
 		layers = {
-			em("merge_ring", "RING", "W1SightRing", "low", 0, 300, 4, { PALE, MINT, DEEP }, {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.4, 0 },
+			em("merge_ring", "RING", "W1SightRing", "low", 0, 300, 4.3, { PALE, MINT, DEEP }, {
+				count = 1, lifetime = 0.3, size_start = 6, att_offset = GROUND,
+				speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", rot_speed = { -125, -125 },
 				neon = true,
 			}),
 			em("merge_sparks", "SPARKS", "Sparkle4", "low", 0, 350, 1.2, HOT, {
+				att_offset = TIP, drag = 4,
 				count = 3,
 				lifetime = 0.5,
 				speed_range = { 3, 7 },

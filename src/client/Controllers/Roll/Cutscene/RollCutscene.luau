@@ -569,6 +569,8 @@ local function finish(r, aborted, notify)
 	if aborted then
 		RollCutsceneSounds.StopTrack(0.3)
 		cue("StopAll", 0.008, 0)
+	else
+		RollCutsceneSounds.CancelLoad()
 	end
 	restore(r)
 	try(RunService.UnbindFromRenderStep, RunService, STEP_NAME)
@@ -810,6 +812,7 @@ function RollCutscene.Start(opts)
 	if run then
 		finish(run, true, true)
 	end
+	RollCutsceneSounds.StopAll()
 	opts = opts or {}
 	local reduced = if opts.reduced ~= nil then opts.reduced == true else SettingsLogic.get("reducedMotion") == true
 	local r = {
@@ -945,7 +948,7 @@ function RollCutscene.Known(result)
 	r.deadline = os.clock() + Logic.Deadline(0, tauK, rarity, r.reduced, r.fade)
 	if not r.reduced and not r.fade then
 		cue("Roll_" .. rarity, 1, 0.8, tauK)
-		-- the owner's score starts here for the real flow and the admin preview alike, on the cutscene clock
+		-- The full score joins the cutscene clock for both live rolls and previews.
 		RollCutsceneSounds.PlayTrack(rarity, function()
 			return Logic.Clock(r.clock, r.elapsed)
 		end)

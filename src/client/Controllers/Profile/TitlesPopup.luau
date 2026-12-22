@@ -1,8 +1,7 @@
--- Titles popup of the Profile menu: every title (Shared/TitleDefs) as a row with its unlock hint and an EQUIP / UNEQUIP / LOCKED button.
+-- Titles of the Profile menu: every title (Shared/TitleDefs) as a row with its unlock hint and an EQUIP / UNEQUIP / LOCKED button.
 -- Pure view: Profile sends EquipTitle and the rows redraw from the next Meta (Meta.Titles = { Equipped, Earned }).
--- TitlesPopup.new(parent, z) -> popup :Set(titles) :OnEquip(cb(id: string)) :Show() :Hide() :IsOpen() :Destroy()
--- parent is the Profile content box (design px); the popup dims everything under it and a click outside closes it.
--- cb gets "" to take the equipped title off.
+-- TitlesPopup.new(shell) -> :Set(titles) :OnEquip(cb(id: string)) :Show() :Hide() :IsOpen() :Destroy()
+-- Its own window (Shell:Sub): it replaces the Profile window while open. cb gets "" to take the equipped title off.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,93 +12,38 @@ local TitleFx = require(script.Parent.Parent.TitleFx)
 local TitleDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TitleDefs"))
 
 local make = UiKit.make
-local PANEL_W, PANEL_H, HEAD_H, SUB_H, PAD = 780, 540, 62, 34, 20
-local ROW_H, ROW_GAP, BAR_W = 66, 8, 14
+local W, H, SUB_H = 1068, 582, 34
+local ROW_H, ROW_GAP, BAR_W = 72, 8, 14
+local Z = 22 -- the shell's Content slot
 local GOLD = Color3.fromRGB(252, 205, 10)
 local DIM = Color3.fromRGB(170, 170, 185)
 
 local TitlesPopup = {}
 TitlesPopup.__index = TitlesPopup
 
-function TitlesPopup.new(parent: GuiObject, z: number)
+function TitlesPopup.new(shell)
 	local self = setmetatable({}, TitlesPopup)
-	self._rows, self._onEquip, self._open, self._equipped = {}, nil, false, ""
+	self._rows, self._onEquip, self._equipped = {}, nil, ""
+	self._window = shell:Sub("Titles", "Titles")
+	local panel = self._window.Slots.Content
+	local z = Z
 
-	local backdrop = make("TextButton", {
-		Name = "TitlesBackdrop",
-		Text = "",
-		AutoButtonColor = false,
-		Active = true,
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.45,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-		Visible = false,
-		ZIndex = z,
-	}, parent)
-	backdrop.Activated:Connect(function()
-		self:Hide()
-	end)
-	self._backdrop = backdrop
-
-	local panel = Chrome.panel(backdrop, {
-		Name = "Panel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(PANEL_W, PANEL_H),
-		ZIndex = z + 1,
-		Radius = 18,
-	})
-	local sink = make("TextButton", { -- a click on the panel itself must not reach the backdrop
-		Name = "Sink",
-		Text = "",
-		AutoButtonColor = false,
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = z + 1,
-	}, panel)
-	sink.Active = true
-
-	local title = Parts.text(panel, {
-		Name = "Title",
-		Text = "TITLES",
-		TextSize = 36,
-		Size = UDim2.new(1, 0, 0, 50),
-		Position = UDim2.fromOffset(0, 8),
-		ZIndex = z + 3,
-	}, 3)
-	title.TextXAlignment = Enum.TextXAlignment.Center
-	local close = Parts.button(panel, {
-		Name = "Close",
-		Style = "Red",
-		Label = "X",
-		TextSize = 26,
-		Size = UDim2.fromOffset(52, 44),
-	})
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -14, 0, 10)
-	close.ZIndex = z + 4
-	close.Label.ZIndex = z + 5
-	close.Activated:Connect(function()
-		self:Hide()
-	end)
 	self._equippedLabel = Parts.text(panel, {
 		Name = "Equipped",
 		Text = "",
-		TextSize = 22,
+		TextSize = 24,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(PAD, HEAD_H - 4),
-		Size = UDim2.new(1, -2 * PAD, 0, SUB_H),
+		Size = UDim2.fromOffset(W, SUB_H),
 		ZIndex = z + 3,
 	}, 2)
 
-	local listY = HEAD_H + SUB_H + 6
+	local listY = SUB_H + 8
 	local scroll = make("ScrollingFrame", {
 		Name = "List",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(PAD, listY),
-		Size = UDim2.fromOffset(PANEL_W - 2 * PAD - BAR_W, PANEL_H - listY - PAD),
+		Position = UDim2.fromOffset(0, listY),
+		Size = UDim2.fromOffset(W, H - listY),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -107,7 +51,7 @@ function TitlesPopup.new(parent: GuiObject, z: number)
 	}, panel)
 	make("UIListLayout", { Padding = UDim.new(0, ROW_GAP), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
 	Chrome.scrollBar(scroll)
-	local rowW = PANEL_W - 2 * PAD - BAR_W
+	local rowW = W - BAR_W
 
 	for i, def in TitleDefs.List do
 		local strip = Chrome.strip(scroll, {
@@ -197,21 +141,19 @@ function TitlesPopup:OnEquip(cb)
 end
 
 function TitlesPopup:Show()
-	self._open = true
-	self._backdrop.Visible = true
+	self._window:Open()
 end
 
 function TitlesPopup:Hide()
-	self._open = false
-	self._backdrop.Visible = false
+	self._window:Close()
 end
 
 function TitlesPopup:IsOpen(): boolean
-	return self._open
+	return self._window:IsOpen()
 end
 
 function TitlesPopup:Destroy()
-	self._backdrop:Destroy()
+	self._window:Destroy()
 end
 
 return TitlesPopup

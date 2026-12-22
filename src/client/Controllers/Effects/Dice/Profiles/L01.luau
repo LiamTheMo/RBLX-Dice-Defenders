@@ -128,10 +128,11 @@ L01.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			em("idle_jaws", "CORE", "MandibleCrescent", "low", 0, 2000, 3.45, HOTS, "linearOut", "linearOut", {
+			em("idle_jaws", "CORE", "MandibleCrescent", "low", 0, 2000, 4.35, HOTS, "linearOut", "linearOut", {
 				rate = 1,
 				lifetime = 2,
-				att_offset = { 0, 2.55, -0.45 },
+				att_offset = { 0, 2.9, -0.45 },
+				rot_speed = { 17, 17 },
 				alpha_keys = { { 0, 0.55 }, { 0.5, 0.5 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -250,13 +251,13 @@ L01.beats = {
 		boss = hit("_boss", 1.7, 12, 3),
 	},
 	ability = {
-		{ -- [1] dive (TRAIL + SMOKE-DUST + SPARKS, 0.6 s): kit Darkness ball, streaks drop from above onto a spreading black disc and gold chips bounce off the crater (pip 1)
+		{ -- [1] dive (CORE + SMOKE-DUST + SPARKS, 0.6 s): descending spear and streaks, black disc and gold chips (pip 1)
 			name = "dive",
 			dur_ms = 600,
 			layers = {
 				em(
 					"dv_fall",
-					"TRAIL",
+					"CORE",
 					"ThinStreak",
 					"low",
 					0,
@@ -616,58 +617,6 @@ L01.beats = {
 			},
 		},
 	},
-	-- Legendary merge sting: a carapace scale ring turns out from the base, the wings bloom gold.
-	merge = {
-		dur_ms = 550,
-		layers = {
-			G.flat(
-				"mg_scales",
-				"ShellScales",
-				"low",
-				0,
-				500,
-				8,
-				{ HOT, GOLD, CRIM },
-				1.5,
-				80,
-				{ att_offset = { 0, -1.8, 0 } }
-			),
-			G.pop("mg_wings", "GLOW", "SoftGlow", "low", 0, 400, 3.6, HOTS, 1, { att_offset = WINGS }),
-			G.burst("mg_sparks", "Sparkle4", "full", 0, 450, 10, 5, 12, HOTS, { att_offset = WINGS }),
-		},
-	},
-	-- Legendary summon sting: a beetle disc spins down onto the cell, orbs lift off it.
-	summon = {
-		dur_ms = 550,
-		layers = {
-			em("sm_swarm", "RING", "SwarmDisc", "low", 0, 500, 6, { GOLD, CRIM, DEEP }, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.5,
-				size_start = 2,
-				orient = "VelocityPerpendicular",
-				emit_dir = "Top",
-				rot_speed = { 200, 200 },
-				att_offset = { 0, -1.8, 0 },
-				neon = true,
-			}),
-			G.rise(
-				"sm_orbs",
-				"CORE",
-				"DevourOrb",
-				"low",
-				100,
-				350,
-				1.0,
-				HOTS,
-				6,
-				3,
-				6,
-				0.4,
-				{ spread = 20, att_offset = { 0, 1, 0 } }
-			),
-			G.pop("sm_glow", "GLOW", "SoftGlow", "full", 0, 300, 2.6, HOTS, 1, {}),
-		},
-	},
 	-- Summon: the shell cracks open and a gold pop. Merge: the shingles ripple outward and the jaws snap once.
 	summon = {
 		dur_ms = 450,
@@ -718,5 +667,23 @@ L01.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L01, {
+	summon = { { "sickle", "crown", 5, L01.palette.mid }, { "sickle", "crown", 4, L01.palette.hot, 180 } },
+	merge = { { "sickle", "pull", 3, L01.palette.hot }, { "sickle", "pull", 3, L01.palette.mid, 180 } },
+	flight = { { "sickle", "skim", 1.8, L01.palette.hot } },
+	hit = { { "segment", "sweep", 3.8, L01.palette.mid } },
+	dive = { { "spear", "fall", 1, L01.palette.hot }, { "ring", "flare", 7, L01.palette.mid, 0, 0.34 } },
+	gorge = { { "orb", "pull", 1.4, L01.palette.hot }, { "orb", "pull", 1.2, L01.palette.mid, 120, 0.08 }, { "orb", "pull", 1.1, "#F4532C", 240, 0.14 } },
+	gorgebrute = { { "sickle", "sweep", 6, L01.palette.hot }, { "sickle", "sweep", 6, L01.palette.mid, 180, 0.12 } },
+	molt = { { "sickle", "scatter", 3, L01.palette.mid }, { "sickle", "scatter", 3, "#D12433", 180 } },
+	brood = { { "die", "rise", 1.9, L01.palette.mid } },
+	brood_drop = { { "die", "fall", 2, L01.palette.mid } },
+	wingslash = { { "sickle", "sweep", 6.3, L01.palette.mid }, { "sickle", "sweep", 6.3, L01.palette.hot, 180, 0.11 } },
+	apex = { { "orb", "rise", 3.5, "#140C22" }, { "ring", "wheel", 6, L01.palette.mid } },
+	apex_burst = { { "sickle", "crown", 6, L01.palette.hot }, { "sickle", "crown", 6, "#E13C32", 120 }, { "sickle", "crown", 6, L01.palette.mid, 240 } },
+	apex_impact = { { "spear", "fall", 1.5, L01.palette.hot }, { "helix", "coil", 7, L01.palette.mid, 0, 0.29 } },
+})
 
 return L01

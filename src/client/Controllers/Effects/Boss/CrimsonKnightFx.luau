@@ -302,12 +302,6 @@ local function measure(model: Model?): number
 	return if h > 4 and h < 90 then h else Data.BossHeight
 end
 
-local function jointPart(rig, name: string): BasePart?
-	local motor = if rig and rig.motors then rig.motors[name] else nil
-	local part = if motor then motor.Part1 else nil
-	return if part and part:IsA("BasePart") then part else nil
-end
-
 local function jointPos(rig, name: string, fallback: Vector3): Vector3
 	return RigJoint.Position(rig, name) or fallback
 end
@@ -573,14 +567,15 @@ local function flames(scope, pos: Vector3, H: number, n: number, color: Color3)
 		end
 	end
 	local full = Data.Stud("FuryFlame", H)
-	return function(t: number, k: number)
+	return function(t: number, k: number, center: Vector3?)
+		local origin = center or pos
 		for _, f in list do
 			local flick = 0.82 + 0.18 * math.sin(t * 9 + f.i * 1.9)
 			local hh = math.max(full * k * flick, 0.1)
 			f.part.Size = Vector3.new(0.34 * H, hh, 0.1)
 			f.part.CFrame = CFrame.lookAt(
-				pos + f.out * r + Vector3.new(0, hh / 2, 0),
-				pos + f.out * (r + 1) + Vector3.new(0, hh / 2, 0)
+				origin + f.out * r + Vector3.new(0, hh / 2, 0),
+				origin + f.out * (r + 1) + Vector3.new(0, hh / 2, 0)
 			)
 			fade(f.part, 0.5 * math.min(k * 2, 1), 0.1)
 		end
@@ -1767,10 +1762,13 @@ end
 function CF.Impact(model, rig, info)
 	local c = ctxOf(model, rig, info)
 	local cap = if low() then Data.MaxEnemyAuras // 2 else Data.MaxEnemyAuras
-	local anchor = jointPart(rig, "Chest")
 	run("Fury", 6.3, function(scope)
+		-- A scope-owned carrier lets the pooled particles follow skinned bones
+		-- without parenting attachments to a model that may die mid-fury.
+		local chest = jointPos(rig, "Chest", c.pos + Vector3.yAxis * (c.H * 0.5))
+		local anchor = block(scope, P.Hot, Vector3.one * 0.1, CFrame.new(chest))
 		if anchor then
-			emit(scope, "CF_Aura", CFrame.new(anchor.Position), c.S, anchor)
+			emit(scope, "CF_Aura", anchor.CFrame, c.S, anchor)
 		else
 			emit(scope, "CF_Aura", CFrame.new(c.pos + Vector3.new(0, c.H * 0.5, 0)), c.S)
 		end
@@ -1780,8 +1778,16 @@ function CF.Impact(model, rig, info)
 		local nextScan = 0
 		local still = reduced()
 		return function(t, u)
+			if not model.Parent then
+				scope.stop = true
+				return
+			end
+			local center = groundAt(model:GetPivot().Position)
+			if anchor then
+				anchor.Position = jointPos(rig, "Chest", center + Vector3.yAxis * (c.H * 0.5))
+			end
 			setRim(h, 0, 0.6)
-			flame(t, math.min(t / 0.5, 1) * math.clamp((1 - u) * 6, 0, 1))
+			flame(t, math.min(t / 0.5, 1) * math.clamp((1 - u) * 6, 0, 1), center)
 			if t >= nextScan then
 				nextScan = t + 0.5
 				for _, e in laneEnemies(c, cap) do

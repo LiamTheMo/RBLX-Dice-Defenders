@@ -1,9 +1,9 @@
 -- Evolve menu logic (pure, no UI): which state a die is in and what the next stage costs. The server stays the authority
 -- (Rules/Evolution); this only decides what to show. Rules: Legendary / Mythic / Secret only (PipTiers.EvoRarities, one stage,
--- two for PipTiers.SecondEvo), the die at its top level, the stage's materials held (either world pays, so the counts add up).
+-- two for PipTiers.SecondEvo), the die at its top level, every line of the die's recipe held (Catalog.Evolution.Recipes[die][stage]).
 -- EvolveLogic.state({ Id, Rarity, Level, LevelMax, Evo, Items = { [id] = qty }, Evolution = Catalog.Evolution?, Soon = bool? }) ->
 --   { State, Stage (now), Max, Next (stage the button buys, nil when Maxed or not eligible), Cost?, Show }
--- State: NotEligible | Maxed | NeedLevel | ComingSoon | NeedMaterials | Ready. Cost = { Tier, Amount, Have, Ids = { world 1, world 2 } }.
+-- State: NotEligible | Maxed | NeedLevel | ComingSoon | NeedMaterials | Ready. Cost = { Lines = { { Id, Amount, Have } }, Short = lines not yet held, Ready = Short == 0 }.
 -- Show = the confirm panel offers the evolve (eligible, at the top level, not maxed).
 -- Soon = the server answered ComingSoon this session (Catalog.Evolution.Enabled == false says the same up front).
 
@@ -18,6 +18,7 @@ EvolveLogic.REPLIES = {
 	ComingSoon = "Coming soon",
 	LevelTooLow = "Reach the top level first",
 	NoMaterials = "Not enough materials",
+	NoGold = "Not enough gold",
 	MaxEvolution = "Already fully evolved",
 	NotEvolvable = "This die cannot evolve",
 	UnknownDie = "Unknown die",
@@ -65,20 +66,23 @@ function EvolveLogic.state(input)
 	end
 	out.Next = stage + 1
 	local evo = input.Evolution
-	local row = if type(evo) == "table"
-			and type(evo.Cost) == "table"
-			and type(evo.Cost[input.Rarity]) == "table"
-		then evo.Cost[input.Rarity][out.Next]
+	local recipe = if type(evo) == "table"
+			and type(evo.Recipes) == "table"
+			and type(evo.Recipes[input.Id]) == "table"
+		then evo.Recipes[input.Id][out.Next]
 		else nil
-	local mats = if type(evo) == "table" and type(evo.Materials) == "table" then evo.Materials else nil
-	local dk, fp =
-		if mats and mats[1] then mats[1][row and row.Tier or 0] else nil,
-		if mats and mats[2] then mats[2][row and row.Tier or 0] else nil
-	if row == nil or dk == nil or fp == nil then
+	if type(recipe) ~= "table" or #recipe == 0 then
 		return out -- the catalogue has not arrived: nothing to offer yet
 	end
-	out.Cost =
-		{ Tier = row.Tier, Amount = row.Amount, Ids = { dk, fp }, Have = held(input.Items, dk) + held(input.Items, fp) }
+	local lines, short = {}, 0
+	for i, l in recipe do
+		local have = held(input.Items, l.Id)
+		lines[i] = { Id = l.Id, Amount = l.Amount, Have = have }
+		if have < l.Amount then
+			short += 1
+		end
+	end
+	out.Cost = { Lines = lines, Short = short, Ready = short == 0 }
 	if type(input.Level) ~= "number" or type(input.LevelMax) ~= "number" or input.Level < input.LevelMax then
 		out.State = "NeedLevel"
 		return out
@@ -86,12 +90,22 @@ function EvolveLogic.state(input)
 	out.Show = true
 	if input.Soon == true or evo.Enabled == false then
 		out.State = "ComingSoon"
-	elseif out.Cost.Have < row.Amount then
+	elseif not out.Cost.Ready then
 		out.State = "NeedMaterials"
 	else
 		out.State = "Ready"
 	end
 	return out
+end
+
+-- The die's relic line (the picker row's icon): the line whose id starts with "Relic".
+local function relicId(cost): string?
+	for _, l in if cost then cost.Lines else {} do
+		if string.sub(l.Id, 1, 5) == "Relic" then
+			return l.Id
+		end
+	end
+	return nil
 end
 
 -- The picker's chip for one die: what stops it (independent of the coming-soon switch, which the panel reports).
@@ -119,7 +133,7 @@ function EvolveLogic.list(entries, common)
 			local chip = if st.State == "Maxed"
 				then "Maxed"
 				elseif st.State == "NeedLevel" then "NeedLevel"
-				elseif st.Cost and st.Cost.Have < st.Cost.Amount then "NeedMaterials"
+				elseif st.Cost and not st.Cost.Ready then "NeedMaterials"
 				else "Ready"
 			counts[chip] += 1
 			table.insert(rows, {
@@ -130,7 +144,7 @@ function EvolveLogic.list(entries, common)
 				State = st.State,
 				Stage = st.Stage,
 				Max = st.Max,
-				MatId = st.Cost and st.Cost.Ids[1],
+				MatId = relicId(st.Cost),
 			})
 		end
 	end
@@ -162,25 +176,22 @@ function EvolveLogic.defaultSelection(rows, current: string?): string?
 	return if rows[1] then rows[1].Id else nil
 end
 
--- The requirement rows of a state's cost: { { Id (first world's material, the art), Ids, Name?, Have, Need, Missing, Enough } }; {} without a cost.
--- Both worlds' materials pay, so there is one row per stage cost with the summed `Have`. names = { [itemId] = display name }?
+-- The requirement rows of a state's cost, one per line in recipe order: { { Id, Name?, Have, Need, Missing, Enough } }; {} without a cost.
+-- names = { [itemId] = display name }?
 function EvolveLogic.requirements(state, names: { [string]: string }?)
-	local cost = state and state.Cost
-	if cost == nil then
-		return {}
-	end
-	local missing = math.max(0, cost.Amount - cost.Have)
-	return {
-		{
-			Id = cost.Ids[1],
-			Ids = cost.Ids,
-			Name = names and names[cost.Ids[1]] or nil,
-			Have = cost.Have,
-			Need = cost.Amount,
+	local out = {}
+	for i, l in if state and state.Cost then state.Cost.Lines else {} do
+		local missing = math.max(0, l.Amount - l.Have)
+		out[i] = {
+			Id = l.Id,
+			Name = names and names[l.Id] or nil,
+			Have = l.Have,
+			Need = l.Amount,
 			Missing = missing,
 			Enough = missing == 0,
-		},
-	}
+		}
+	end
+	return out
 end
 
 -- What stage `stage` of `id` adds, as short lines for the "What's New" chips: the die's EVO row text (PipAbilities) split at sentence ends,

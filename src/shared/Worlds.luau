@@ -9,6 +9,8 @@
 -- client falls back to the role's current model while a template is missing. Clip = the existing animation clip a new model
 -- borrows until it gets its own (the role name; a boss borrows its Ability's walk).
 
+local FeatureLocks = require(script.Parent.FeatureLocks)
+
 local Worlds = {}
 
 Worlds.Count = 4
@@ -122,7 +124,7 @@ Worlds.Info = table.freeze({
 		Intro = "Something strange hums under the town tonight.",
 		Palette = table.freeze({ Primary = hex("#0F4C5C"), Secondary = hex("#E0359A"), Accent = hex("#FF9A3C") }),
 		Icon = "BannerMagma", -- TODO art
-		Map = 1, -- TODO art: no Spiral Town map yet, it plays on the Rift Dungeon routes
+		Map = 3,
 		Variants = {
 			variant("W3N1", "Grunt", "Grudge Spirit", "GrudgeSpirit", "#CFD6E6"),
 			variant("W3N2", "Grunt", "Grey Visitor", "GreyVisitor", "#9AA5B5", 0.9),
@@ -191,18 +193,19 @@ function Worlds.Hard(w: number?): boolean
 end
 
 -- Worlds a 1v1 Duel may be played on: the ones with their own map (a placeholder world borrows another's, so it is left out
--- until its map exists). A Duel only borrows the map, route and enemy looks; its scaling stays the Duel's own.
+-- until its map exists) and open to everyone (an admin-locked world stays out). A Duel only borrows the map, route and enemy looks; its scaling stays the Duel's own.
 function Worlds.DuelPool(): { number }
 	local pool = {}
 	for w = 1, Worlds.Count do
-		if Worlds.Info[w].Map == w then
+		local lock = FeatureLocks.Definitions["World" .. w]
+		if Worlds.Info[w].Map == w and not (lock and lock.Locked) then
 			table.insert(pool, w)
 		end
 	end
 	return pool
 end
 
--- The Layout world (1 or 2) whose routes and map a world plays on.
+-- The Layout world (1, 2 or 3) whose routes and map a world plays on.
 function Worlds.LayoutOf(w: any): number
 	local info = if Worlds.Valid(w) then Worlds.Info[w] else nil
 	return if info then info.Map else 1

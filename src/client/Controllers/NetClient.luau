@@ -51,6 +51,8 @@ local MIN_INTERVAL = {
 	SetWorld = 0.3,
 	StartChallenge = 1.0, -- server bucket 1/s, burst 3
 	StartRaid = 1.0, -- same bucket
+	StartRanger = 1.0, -- same bucket
+	ViewPlayer = 0.5, -- server bucket 2/s, burst 4
 	SaveSettings = 2.0,
 	BagAction = 0.1,
 	Roll = 0.1,
@@ -134,6 +136,8 @@ function NetClient.Start()
 				"SetWorld",
 				"StartChallenge",
 				"StartRaid",
+				"StartRanger",
+				"ViewPlayer",
 				"SaveSettings",
 				"BagAction",
 				"Roll",

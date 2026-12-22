@@ -388,30 +388,33 @@ test("Summon / Heal / ShieldAura / Swap / Shuffle Down ops", function()
 	expect(b5.shield == nil, "but not the boss")
 end)
 
-test("object limits: silence is capped per seat; a dead boss keeps a Persist seal until it breaks (KeepAfterBossDeath)", function()
-	local state, boss = setup("CursedKing", "FrostSeal", 15)
-	run(state, 1.3)
-	local ab = boss.ability
-	ab.cfg = Kits.Ability(ab.kitName, "FrostSeal")
-	ab.castAt = state.lastNow + 1.2 + DT / 2
-	ab.phase = "idle"
-	run(state, 1.3)
-	expect(#silenced(state) <= 6, "never more than 6 silenced: " .. #silenced(state))
-	local kills = state.kills
-	boss.hp = 0
-	run(state, 0.2)
-	expect(#state.objects >= 1, "the seals outlive the boss")
-	expect(#silenced(state) > 0, "the dice stay sealed")
-	for _, obj in table.clone(state.objects) do
-		for _ = 1, obj.maxHits do
-			Match.ObjectHit(state, obj.id)
+test(
+	"object limits: silence is capped per seat; a dead boss keeps a Persist seal until it breaks (KeepAfterBossDeath)",
+	function()
+		local state, boss = setup("CursedKing", "FrostSeal", 15)
+		run(state, 1.3)
+		local ab = boss.ability
+		ab.cfg = Kits.Ability(ab.kitName, "FrostSeal")
+		ab.castAt = state.lastNow + 1.2 + DT / 2
+		ab.phase = "idle"
+		run(state, 1.3)
+		expect(#silenced(state) <= 6, "never more than 6 silenced: " .. #silenced(state))
+		local kills = state.kills
+		boss.hp = 0
+		run(state, 0.2)
+		expect(#state.objects >= 1, "the seals outlive the boss")
+		expect(#silenced(state) > 0, "the dice stay sealed")
+		for _, obj in table.clone(state.objects) do
+			for _ = 1, obj.maxHits do
+				Match.ObjectHit(state, obj.id)
+			end
 		end
+		expectEq(#state.objects, 0, "all broken")
+		expectEq(#silenced(state), 0, "the seal is freed")
+		expect(boss.hp <= 0 and table.find(state.enemies, boss) == nil, "OnBreak BossHit never revives the boss")
+		expectEq(state.kills, kills + 1, "and the boss is credited once")
 	end
-	expectEq(#state.objects, 0, "all broken")
-	expectEq(#silenced(state), 0, "the seal is freed")
-	expect(boss.hp <= 0 and table.find(state.enemies, boss) == nil, "OnBreak BossHit never revives the boss")
-	expectEq(state.kills, kills + 1, "and the boss is credited once")
-end)
+)
 
 test("Duel: both lanes run the same ability sequence whatever their HP", function()
 	local state = Match.NewDuel(9, Random.new(5), 0, Dice.Deck, Dice.Deck)
@@ -691,38 +694,41 @@ test("LowerPips: 2 pips -> 1, a 1-pip die is removed, idempotent, empty cell is 
 	expect(state.board[3], "and survives")
 end)
 
-test("Mark strike on a 1-pip die removes it (Removed in the strike); a pending mark on a removed die resolves quietly; Silence never removes", function()
-	local state = setup("CursedKing", "HellfireMeteor", 0)
-	for cell = 1, 15 do
-		place(state, cell, 1)
+test(
+	"Mark strike on a 1-pip die removes it (Removed in the strike); a pending mark on a removed die resolves quietly; Silence never removes",
+	function()
+		local state = setup("CursedKing", "HellfireMeteor", 0)
+		for cell = 1, 15 do
+			place(state, cell, 1)
+		end
+		run(state, 1.6)
+		expectEq(#state.marks, 4, "four marks")
+		local marked = {}
+		for _, m in state.marks do
+			table.insert(marked, m.die)
+		end
+		run(state, 3)
+		local gone = 0
+		for _, die in marked do
+			gone += if table.find(state.board, die) == nil then 1 else 0
+		end
+		expectEq(gone, 4, "the four marked 1-pip dice are gone")
+		expectEq(#state.marks, 0, "marks resolved")
+		local empty = 0
+		for cell = 1, 15 do
+			empty += if state.board[cell] then 0 else 1
+		end
+		expectEq(empty, 4, "exactly four empty cells")
+		local s2 = setup("GoblinKing", "WingGale", 0)
+		for cell = 1, 15 do
+			place(s2, cell, 1)
+		end
+		run(s2, 3)
+		for cell = 1, 15 do
+			expect(s2.board[cell], "silence / swap never remove")
+		end
 	end
-	run(state, 1.6)
-	expectEq(#state.marks, 4, "four marks")
-	local marked = {}
-	for _, m in state.marks do
-		table.insert(marked, m.die)
-	end
-	run(state, 3)
-	local gone = 0
-	for _, die in marked do
-		gone += if table.find(state.board, die) == nil then 1 else 0
-	end
-	expectEq(gone, 4, "the four marked 1-pip dice are gone")
-	expectEq(#state.marks, 0, "marks resolved")
-	local empty = 0
-	for cell = 1, 15 do
-		empty += if state.board[cell] then 0 else 1
-	end
-	expectEq(empty, 4, "exactly four empty cells")
-	local s2 = setup("GoblinKing", "WingGale", 0)
-	for cell = 1, 15 do
-		place(s2, cell, 1)
-	end
-	run(s2, 3)
-	for cell = 1, 15 do
-		expect(s2.board[cell], "silence / swap never remove")
-	end
-end)
+)
 
 test("Shuffle Down: a 1-pip die is removed (Pips = 0), a 2-pip die stops at 1", function()
 	local state = setup("CursedKing", "IceShards", 0)
@@ -827,28 +833,34 @@ local function laterSummons(state, since: number)
 	return list
 end
 
-test("dead boss: the egg sac stays, hatches 2 runners at its own spot on expiry and never holds the wave open", function()
-	local state, boss = setup("GoblinKing", "BroodSac", 0)
-	run(state, 3)
-	local obj = state.objects[1]
-	expect(obj.keep == true and obj.kind == "EggSac", "a kept egg sac")
-	local at = state.lastNow
-	boss.hp = 0
-	run(state, 0.2)
-	expect(table.find(state.enemies, boss) == nil, "the boss is gone")
-	expectEq(#state.objects, 1, "the egg outlives the boss")
-	expectEq(#Match.ObjectsView(state), 1, "still in the snapshot list")
-	expect(Match.ObjectsView(state)[1].Keep == true, "the client is told it stays")
-	run(state, 8)
-	expectEq(#state.objects, 0, "expired")
-	local hatched = laterSummons(state, at + 1)
-	expectEq(#hatched, 2, "two runners hatched")
-	for _, e in hatched do
-		expect(e.kind == "Runner" and math.abs(e.dist - obj.dist) < 15, "at the egg: " .. e.dist .. " vs " .. obj.dist)
+test(
+	"dead boss: the egg sac stays, hatches 2 runners at its own spot on expiry and never holds the wave open",
+	function()
+		local state, boss = setup("GoblinKing", "BroodSac", 0)
+		run(state, 3)
+		local obj = state.objects[1]
+		expect(obj.keep == true and obj.kind == "EggSac", "a kept egg sac")
+		local at = state.lastNow
+		boss.hp = 0
+		run(state, 0.2)
+		expect(table.find(state.enemies, boss) == nil, "the boss is gone")
+		expectEq(#state.objects, 1, "the egg outlives the boss")
+		expectEq(#Match.ObjectsView(state), 1, "still in the snapshot list")
+		expect(Match.ObjectsView(state)[1].Keep == true, "the client is told it stays")
+		run(state, 8)
+		expectEq(#state.objects, 0, "expired")
+		local hatched = laterSummons(state, at + 1)
+		expectEq(#hatched, 2, "two runners hatched")
+		for _, e in hatched do
+			expect(
+				e.kind == "Runner" and math.abs(e.dist - obj.dist) < 15,
+				"at the egg: " .. e.dist .. " vs " .. obj.dist
+			)
+		end
+		run(state, 0.2)
+		expect(state.phase == "Playing", "the match goes on")
 	end
-	run(state, 0.2)
-	expect(state.phase == "Playing", "the match goes on")
-end)
+)
 
 test("dead boss: breaking the egg pays the same Sp, never hatches and cannot hurt the dead boss", function()
 	local state, boss = setup("GoblinKing", "BroodSac", 0)
@@ -990,29 +1002,57 @@ test("Crimson Gyre interrupts before both the row cut and poison, or lands both 
 	end
 end)
 
-test("KeepAfterBossDeath: every object ability has a deliberate decision (Cancel and boss-only: no; the rest: yes)", function()
-	local expected = {
-		FrostSeal = true, GravityHymn = true, WarChant = true, HellfireMeteor = true, VowMark = true, BroodSac = true,
-		RibbonBind = true, WebTrap = true, CurseTalisman = true, AbductionBeam = true, GazeLock = true,
-		DomainBarrier = true, MagmaVent = true, RootBind = true,
-		Chrysalis = false, ParryStance = false,
-		GateBulwark = false, WarBanner = false, DrumRoll = false, CocoonWeave = false, ShieldGrid = false,
-		SpiralCharge = false, Engulf = false, Eruption = false, Bloom = false,
-		VenomBloom = true, ReapingGuard = false, CrimsonGyre = false,
-		MeridianCompass = true, PulseStep = false,
-		FrozenLotus = true, RimeNeedles = true, WinterMirror = false, PaleGarden = false,
-	}
-	local seen = 0
-	for id, def in Lib.Abilities do
-		if def.Object then
-			seen += 1
-			expect(type(def.Object.KeepAfterBossDeath) == "boolean", id .. ": the flag is resolved")
-			expectEq(def.Object.KeepAfterBossDeath, expected[id], id .. ": decision")
+test(
+	"KeepAfterBossDeath: every object ability has a deliberate decision (Cancel and boss-only: no; the rest: yes)",
+	function()
+		local expected = {
+			FrostSeal = true,
+			GravityHymn = true,
+			WarChant = true,
+			HellfireMeteor = true,
+			VowMark = true,
+			BroodSac = true,
+			RibbonBind = true,
+			WebTrap = true,
+			CurseTalisman = true,
+			AbductionBeam = true,
+			GazeLock = true,
+			DomainBarrier = true,
+			MagmaVent = true,
+			RootBind = true,
+			Chrysalis = false,
+			ParryStance = false,
+			GateBulwark = false,
+			WarBanner = false,
+			DrumRoll = false,
+			CocoonWeave = false,
+			ShieldGrid = false,
+			SpiralCharge = false,
+			Engulf = false,
+			Eruption = false,
+			Bloom = false,
+			VenomBloom = true,
+			ReapingGuard = false,
+			CrimsonGyre = false,
+			MeridianCompass = true,
+			PulseStep = false,
+			FrozenLotus = true,
+			RimeNeedles = true,
+			WinterMirror = false,
+			PaleGarden = false,
+		}
+		local seen = 0
+		for id, def in Lib.Abilities do
+			if def.Object then
+				seen += 1
+				expect(type(def.Object.KeepAfterBossDeath) == "boolean", id .. ": the flag is resolved")
+				expectEq(def.Object.KeepAfterBossDeath, expected[id], id .. ": decision")
+			end
 		end
+		local n = 0
+		for _ in expected do
+			n += 1
+		end
+		expectEq(seen, n, "the table covers every object ability")
 	end
-	local n = 0
-	for _ in expected do
-		n += 1
-	end
-	expectEq(seen, n, "the table covers every object ability")
-end)
+)

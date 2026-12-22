@@ -2,6 +2,7 @@
 -- All damage, marks, target selection and breakable-object lifetimes come from A records.
 local Effects = script.Parent.Parent
 local Layout = require(game.ReplicatedStorage.Shared.Layout)
+local HIT_HEIGHT = Layout.PadTop + 4.15 - Layout.Y -- CellPosition is on the route plane, not the top of a die
 local Clock = require(Effects.Parent.MatchClock)
 local Settings = require(Effects.Parent.Settings.SettingsLogic)
 local Fx = require(Effects.FxLib)
@@ -18,7 +19,7 @@ local scenes, objects, guards, arenas, channels = {}, {}, {}, {}, {}
 -- One scheduler entry per composition, including particles and every mesh.
 local function scene(duration, draw)
 	local reduced = Settings.get("reducedMotion") == true
-	local low = Fx.Tier(reduced) == "Low"
+	local low = reduced or Fx.Tier(reduced) == "Low"
 	local meshes, sprays = {}, {}
 	local elapsed, index = 0, 0
 	local handle
@@ -36,10 +37,14 @@ local function scene(duration, draw)
 		p.CFrame, p.Size, p.Color = cf, size, color
 		p.Transparency = math.clamp(alpha + (if reduced then 0.16 else 0), 0, 1)
 	end
+	local sprayed = false
 	local function spray(pos, color)
-		if elapsed > 0 or reduced then
+		-- step advances elapsed before drawing. Latch the first draw that asks
+		-- for spray, including a first frame that arrives after the windup.
+		if sprayed or reduced then
 			return
 		end
+		sprayed = true
 		for i, texture in { "W2Snowflake", "W2ShardA", "W2IceSpark" } do
 			if low and i > 1 then
 				break
@@ -53,7 +58,7 @@ local function scene(duration, draw)
 				LightEmission = 0.45,
 			})
 			if h then
-				Fx.Emit(h, if low then 5 else 5 * i)
+				Fx.Emit(h, if low then 3 else 2 * i)
 				table.insert(sprays, h)
 			end
 		end
@@ -181,6 +186,10 @@ end
 function Oracle.Ability(id, hook, model, _, info)
 	local data = info.Info or {}
 	arenas[info.Id] = info.Arena
+	if (hook == "Windup" or hook == "Cast" or data.Cancelled) and channels[info.Id] then
+		channels[info.Id].cancel()
+		channels[info.Id] = nil
+	end
 	if data.Cancelled then
 		return
 	end
@@ -189,6 +198,9 @@ function Oracle.Ability(id, hook, model, _, info)
 	elseif hook == "Cast" then
 		burst(info.Position, WHITE, 8)
 		if id == "WinterMirror" then
+			if guards[info.Id] then
+				guards[info.Id].cancel()
+			end
 			local guard = scene(data.Seconds or 6, function(mesh, _, u, t, low)
 				local pos = if model and model.Parent then model:GetPivot().Position else info.Position
 				mirrors(mesh, CF(pos + V(0, 2, 0)) * rot(0, t, 0), 5.3, low, u ^ 16)
@@ -199,10 +211,10 @@ function Oracle.Ability(id, hook, model, _, info)
 		if id == "FrostFans" and data.Index then
 			local first = Layout.CellPosition(data.Index, info.Seat, info.Arena)
 			local last = Layout.CellPosition(data.Index + Layout.COLS * (Layout.ROWS - 1), info.Seat, info.Arena)
-			ribbon(first + V(0, 2, 0), last + V(0, 2, 0), GOLD)
+			ribbon(first + V(0, HIT_HEIGHT, 0), last + V(0, HIT_HEIGHT, 0), GOLD)
 		end
 		for _, cell in data.Cells or {} do
-			local pos = Layout.CellPosition(cell, info.Seat, info.Arena) + V(0, 2.4, 0)
+			local pos = Layout.CellPosition(cell, info.Seat, info.Arena) + V(0, HIT_HEIGHT, 0)
 			if id == "FrostFans" then
 				fanCut(pos)
 			elseif id == "PaleGarden" then
@@ -212,7 +224,8 @@ function Oracle.Ability(id, hook, model, _, info)
 				end)
 			else
 				if id == "FrozenLotus" then
-					ribbon(Layout.CellPosition(data.Cells[1], info.Seat, info.Arena) + V(0, 2.4, 0), pos, ICE)
+					local bud = objects[data.ObjectId]
+					ribbon(if bud then bud.pos else info.Position, pos, ICE)
 				end
 				burst(pos, if id == "RimeNeedles" then RED else ICE, 5)
 			end
@@ -233,7 +246,7 @@ function Oracle.State(record)
 		stopGuard(record.Id)
 	elseif data.Op == "strike" or data.Op == "reflect" then
 		for _, cell in data.Cells or {} do
-			local pos = Layout.CellPosition(cell, data.Seat, arenas[record.Id]) + V(0, 2, 0)
+			local pos = Layout.CellPosition(cell, data.Seat, arenas[record.Id]) + V(0, HIT_HEIGHT, 0)
 			if data.Op == "reflect" then
 				for _, obj in objects do
 					if obj.kind == "IceMirror" and obj.boss == record.Id then
@@ -325,7 +338,7 @@ function Oracle.Object(record)
 end
 
 local function needle(mark, arena)
-	local pos = Layout.CellPosition(mark.Cell, mark.Seat, arena) + V(0, 2, 0)
+	local pos = Layout.CellPosition(mark.Cell, mark.Seat, arena) + V(0, HIT_HEIGHT, 0)
 	local life = math.max(0.1, mark.StrikeAt - Clock.Now())
 	return scene(life, function(mesh, spray, u, t)
 		spray(pos, ICE)

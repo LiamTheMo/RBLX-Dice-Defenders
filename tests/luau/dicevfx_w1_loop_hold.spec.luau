@@ -5,7 +5,25 @@
 local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
 local Logic = require(Effects.Dice.DiceVfxLogic)
 
-local IDS = { "C01", "C02", "C03", "C04", "C05", "R01", "R02", "R03", "R04", "E01", "E02", "E03", "L01", "L02", "M01", "S03", "S04" }
+local IDS = {
+	"C01",
+	"C02",
+	"C03",
+	"C04",
+	"C05",
+	"R01",
+	"R02",
+	"R03",
+	"R04",
+	"E01",
+	"E02",
+	"E03",
+	"L01",
+	"L02",
+	"M01",
+	"S03",
+	"S04",
+}
 local HOLDABLE = { emitter = true, mesh = true, beam = true, highlight = true }
 
 for _, id in IDS do
@@ -19,7 +37,10 @@ for _, id in IDS do
 					if HOLDABLE[l.kind] and l.hold ~= true then
 						table.insert(bad, entry.name .. "/" .. tostring(l.id))
 					elseif l.kind == "emitter" and (l.rate or 0) <= 0 then
-						table.insert(bad, entry.name .. "/" .. tostring(l.id) .. "(no rate: a held emitter needs a rate window)")
+						table.insert(
+							bad,
+							entry.name .. "/" .. tostring(l.id) .. "(no rate: a held emitter needs a rate window)"
+						)
 					end
 				end
 			end
@@ -30,13 +51,16 @@ end
 
 -- O-031 per-die idle caps by rarity; a steady (decal) layer counts as ONE live particle.
 local IDLE_CAP = Logic.IDLE_LIVE_CAPS -- O-031
-test("persistent idle: the steady-aware live estimate of every W1 die stays under its O-031 cap (Full and Low)", function()
-	local Quality = require(Effects.Dice.Quality)
-	for _, id in IDS do
-		local idle = require(Effects.Dice.Profiles[id]).beats.idle
-		for _, q in Quality.TIERS do
-			local live = Logic.estimate(idle, q :: any, false, true).live
-			expect(live <= IDLE_CAP[id:sub(1, 1)], id .. " " .. q .. ": " .. live .. " live over the cap")
+test(
+	"persistent idle: the steady-aware live estimate of every W1 die stays under its O-031 cap (Full and Low)",
+	function()
+		local Quality = require(Effects.Dice.Quality)
+		for _, id in IDS do
+			local idle = require(Effects.Dice.Profiles[id]).beats.idle
+			for _, q in Quality.TIERS do
+				local live = Logic.estimate(idle, q :: any, false, true).live
+				expect(live <= IDLE_CAP[id:sub(1, 1)], id .. " " .. q .. ": " .. live .. " live over the cap")
+			end
 		end
 	end
-end)
+)

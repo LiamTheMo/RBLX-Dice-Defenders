@@ -82,17 +82,24 @@ return {
 		ability = {
 			{
 				name = "bite", dur_ms = 1500, layers = {
-					G.flash("bite_jaws", "MandibleCrescent", "low", 0, 3.3, RAMP, { light_emission = 0.35 }),
-					em("bite_bind", "RING", "W1VenomPool", "low", 0, 1500, 3.2, GREEN_RAMP, "snap", "linearOut", {
+					G.flash("bite_jaws", "MandibleCrescent", "low", 0, 3.3, RAMP, {
+						att_offset = { 0, 1.65, 0 }, speed = 6, emit_dir = "Bottom", rot = { -90, -90 },
+						size_start = 3.3, light_emission = 0.35,
+					}),
+					G.flash("bite_lower", "MandibleCrescent", "low", 0, 3.3, RAMP, {
+						att_offset = { 0, -1.65, 0 }, speed = 6, emit_dir = "Top", rot = { 90, 90 },
+						size_start = 3.3, light_emission = 0.35,
+					}),
+					em("bite_bind", "RING", "W1WindRing", "low", 0, 1500, 3.2, GREEN_RAMP, "snap", "linearOut", {
 						count = 1, rate = 0.9, lifetime = 1.1, orient = "VelocityPerpendicular", emit_dir = "Top",
-						speed = 0.01, anchor = "ground", alpha_keys = { { 0, 0.35 }, { 0.7, 0.45 }, { 1, 1 } }, light_emission = 0.3,
+						speed = 0.01, rot_speed = { 125, 125 }, anchor = "ground", alpha_keys = { { 0, 0.35 }, { 0.7, 0.45 }, { 1, 1 } }, light_emission = 0.3,
 					}),
 				},
 			},
 			{
 				name = "spark", dur_ms = 550, layers = {
 					G.plate("spark_ring", "FlameCrown", "low", 0, 500, 12, RAMP, 70, { anchor = "ground", light_emission = 0.35 }),
-					G.burst("spark_petals", "Leaf", "full", 0, 0.5, 6, 5, 0.55, GREEN_RAMP, { neon = false }),
+					G.burst("spark_petals", "CK_Flame", "full", 0, 0.5, 6, 7, 0.8, RAMP, { neon = false }),
 				},
 			},
 			burning("spark_victim", RAMP, 0.8),

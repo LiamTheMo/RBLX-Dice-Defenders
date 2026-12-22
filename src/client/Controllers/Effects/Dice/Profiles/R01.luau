@@ -273,7 +273,17 @@ R01.beats = {
 		},
 	},
 	merge = G.merge("r01", "R", { ramp = RAMP, glint = GLINT, ring = "RankSigil", mote = "E12_Chevrons2" }),
-	summon = G.summon("r01", "R", { ramp = RAMP, mote = "E12_Chevrons2" }),
+	summon = {
+		dur_ms = 420,
+		layers = {
+			G.plate("r01_sm_glow", "RankSigil", "low", 0, 380, 5.2, HOT, 0, {
+				speed = 0.01, att_offset = { 0, -1.85, 0 }, light_emission = 0.35,
+			}),
+			G.burst("r01_sm_motes", "E12_Chevrons2", "low", 20, 0.4, 3, 6, 0.6, RAMP, {
+				att_offset = { 0, 1.95, 0 }, emit_dir = "Top", spread = 65, drag = 5,
+			}),
+		},
+	},
 }
 
 return R01

@@ -26,6 +26,7 @@ local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local EvoMats = require(script.Parent.Parent.Config.EvoMats)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
@@ -232,6 +233,7 @@ function Catalog.Build(now: number?)
 				for stage = 1, Stages.Count do
 					table.insert(list, {
 						Stage = stage,
+						ClearWave = Stages.ClearWave(world, stage),
 						FirstClear = Rewards.Lines(Stages.Reward(world, stage, true, mul)),
 						Repeat = Rewards.Lines(Stages.Reward(world, stage, false, mul)),
 					})
@@ -281,8 +283,7 @@ function Catalog.Build(now: number?)
 		CritChance = Balance.Crit.Chance,
 		Evolution = { -- the Evolve menu's cost and switch (Rules/Evolution spends it; a tier's material comes from either world)
 			Enabled = Balance.Evolution.Enabled,
-			Cost = Balance.Evolution.Cost,
-			Materials = Stages.Material,
+			Recipes = EvoMats.Recipes(), -- [die id] = { [stage] = { { Id, Amount } } }
 		},
 		DieLevel = {
 			Max = dieLevel.Max,
@@ -381,6 +382,8 @@ function Catalog.Build(now: number?)
 					FirstBonus = o.FirstBonus, -- the first purchase grants double Gems
 					DrRestore = o.DrRestore,
 					ProductId = o.ProductId,
+					-- Robux that buys Gems or a random die: blocked for players whose region restricts paid random items (Meta.GemBuyAllowed)
+					PaidRandom = o.Currency == "Robux" and (o.Grant.Gems ~= nil or o.DoubleRun == true or o.RandomDie ~= nil) or nil,
 					Available = o.Currency ~= "Robux" or o.ProductId ~= nil, -- a Robux offer needs its developer product
 				}
 			end),

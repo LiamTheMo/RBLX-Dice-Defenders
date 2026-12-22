@@ -1,0 +1,75 @@
+World,Model,Kit,ID,Ability,Release (ms),Clip end (ms),Windup colour,Windup rise,Cast,Impact,Object,Windup pitch at normal speed,Fallback cast,Fallback impact,Cast clip (ms),Impact clip (ms)
+1,CrimsonKnight,CrimsonKnight,BladeRush,Blade Rush,1000,1800,Blade,RiseCrimsonKnight,CastBladeRush,HitImpact,,1.400,Blade,Impact,1320,1100
+1,CrimsonKnight,CrimsonKnight,CrimsonFury,Crimson Fury,1000,1800,Blade,RiseCrimsonKnight,CastCrimsonFury,HitBlade,,1.400,Flame,Blade,1320,1100
+1,CrimsonKnight,CrimsonKnight,ParryStance,Parry Stance,1000,1800,Blade,RiseCrimsonKnight,CastParryStance,HitCrystal,ParrySword,1.400,Blade,Crystal,1320,1100
+1,CrimsonKnight,CrimsonKnight,ShadowRanks,Shadow Ranks,1000,1800,Blade,RiseCrimsonKnight,CastShadowRanks,HitPop,,1.400,Shadow,Pop,1320,1100
+1,CrimsonKnight,CrimsonKnight,VowMark,Vow Mark,1200,2000,Blade,RiseCrimsonKnight,CastVowMark,HitCrystal,OathSeal,1.167,Blade,Crystal,1320,1100
+1,KingAnt,HiveSovereign,BroodSac,Brood Sac,1200,2000,Toxin,RiseKingAnt,CastBroodSac,HitPop,EggSac,1.167,Toxin,Pop,1320,1100
+1,KingAnt,HiveSovereign,Chrysalis,Chrysalis,1500,2300,Toxin,RiseKingAnt,CastChrysalis,HitSparkle,Chrysalis,0.933,Chime,Sparkle,1320,1100
+1,KingAnt,HiveSovereign,Devour,Devour,1000,1800,Toxin,RiseKingAnt,CastDevour,HitImpact,,1.400,Shadow,Impact,1320,1100
+1,KingAnt,HiveSovereign,HiveFrenzy,Hive Frenzy,1000,1800,Toxin,RiseKingAnt,CastHiveFrenzy,HitToxin,,1.400,Wind,Toxin,1320,1100
+1,KingAnt,HiveSovereign,Updraft,Updraft,1000,1800,Toxin,RiseKingAnt,CastUpdraft,HitToxin,,1.400,Wind,Toxin,1320,1100
+1,KingAnt,HiveSovereign,WingGale,Wing Gale,1000,1800,Toxin,RiseKingAnt,CastWingGale,HitToxin,,1.400,Wind,Toxin,1320,1100
+1,MageOrc,HexWarlord,GravityHymn,Gravity Hymn,1200,2000,Flame,RiseMageOrc,CastGravityHymn,HitChime,GravityRune,1.167,Shadow,Chime,1320,1100
+1,MageOrc,HexWarlord,HellfireMeteor,Hellfire Meteor,1500,2300,Flame,RiseMageOrc,CastHellfireMeteor,HitImpact,MeteorCore,0.933,Flame,Impact,1320,1100
+1,MageOrc,HexWarlord,HexBarrier,Hex Barrier,1000,1800,Flame,RiseMageOrc,CastHexBarrier,HitShadow,,1.400,Crystal,Shadow,1320,1100
+1,MageOrc,HexWarlord,RaiderCall,Raider Call,1000,1800,Flame,RiseMageOrc,CastRaiderCall,HitPop,,1.400,Flame,Pop,1320,1100
+1,MageOrc,HexWarlord,WarChant,War Chant,1500,2300,Flame,RiseMageOrc,CastWarChant,HitChime,RitualTotem,0.933,Stone,Chime,1320,1100
+2,CrescentLord,CrescentReaper,CrimsonGyre,Crimson Gyre,3500,4300,Blade,LongRiseCrescentLord,CastCrimsonGyre,HitWind,GyreHeart,1.000,Blade,Wind,1320,1100
+2,CrescentLord,CrescentReaper,ReapingGuard,Reaping Guard,1300,2100,Blade,RiseCrescentLord,CastReapingGuard,HitCrystal,ReaperKnot,1.077,Blade,Crystal,1320,1100
+2,CrescentLord,CrescentReaper,TwinReap,Twin Reap,1400,2200,Blade,RiseCrescentLord,CastTwinReap,HitWind,,1.000,Blade,Wind,1320,1100
+2,CrescentLord,CrescentReaper,VenomBloom,Venom Bloom,1600,2400,Blade,RiseCrescentLord,CastVenomBloom,HitPop,VenomSeed,0.875,Toxin,Pop,1320,1100
+2,DrumbeatFiend,MeridianFist,FaultlineKick,Faultline Kick,1200,2000,Strike,RiseDrumbeatFiend,CastFaultlineKick,HitImpact,,1.167,Strike,Impact,1320,1100
+2,DrumbeatFiend,MeridianFist,MeridianCompass,Meridian Compass,1600,2400,Strike,RiseDrumbeatFiend,CastMeridianCompass,HitChime,MeridianSeal,0.875,Machine,Chime,1320,1100
+2,DrumbeatFiend,MeridianFist,PulseStep,Pulse Step,3000,3800,Strike,LongRiseDrumbeatFiend,CastPulseStep,HitStrike,PulseCore,1.167,Wind,Strike,1320,550
+2,DrumbeatFiend,MeridianFist,SkyHammer,Sky Hammer,1350,2150,Strike,RiseDrumbeatFiend,CastSkyHammer,HitImpact,,1.037,Strike,Impact,1320,1100
+2,MountainSerpent,LotusOracle,FrostFans,Frost Fans,1100,1900,Crystal,RiseMountainSerpent,CastFrostFans,HitCrystal,,1.273,Blade,Crystal,1320,1100
+2,MountainSerpent,LotusOracle,FrozenLotus,Frozen Lotus,1250,2050,Crystal,RiseMountainSerpent,CastFrozenLotus,HitWater,LotusBud,1.120,Crystal,Water,1320,1100
+2,MountainSerpent,LotusOracle,PaleGarden,Pale Garden,3500,4300,Crystal,LongRiseMountainSerpent,CastPaleGarden,HitWater,GardenHeart,1.000,Crystal,Water,1320,1100
+2,MountainSerpent,LotusOracle,RimeNeedles,Rime Needles,1400,2200,Crystal,RiseMountainSerpent,CastRimeNeedles,HitCrystal,NeedleCore,1.000,Blade,Crystal,1320,1100
+2,MountainSerpent,LotusOracle,WinterMirror,Winter Mirror,1000,1800,Crystal,RiseMountainSerpent,CastWinterMirror,HitSparkle,IceMirror,1.400,Crystal,Sparkle,1320,1100
+3,GiantBeastSpirit,ShrineBeast,CurseTalisman,Curse Talisman,1200,2000,Wind,RiseGiantBeastSpirit,CastCurseTalisman,HitChime,Talisman,1.167,Shadow,Chime,1320,1100
+3,GiantBeastSpirit,ShrineBeast,SpiritCall,Spirit Call,1000,1800,Wind,RiseGiantBeastSpirit,CastSpiritCall,HitPop,,1.400,Shadow,Pop,1320,1100
+3,GiantBeastSpirit,ShrineBeast,Stampede,Stampede,1000,1800,Wind,RiseGiantBeastSpirit,CastStampede,HitImpact,,1.400,Stone,Impact,1320,1100
+3,MothershipCore,CoreMothership,AbductionBeam,Abduction Beam,1200,2000,Machine,RiseMothershipCore,CastAbductionBeam,HitElectric,BeamPylon,1.167,Machine,Electric,1320,1100
+3,MothershipCore,CoreMothership,DroneDeploy,Drone Deploy,1000,1800,Machine,RiseMothershipCore,CastDroneDeploy,HitElectric,,1.400,Machine,Electric,1320,1100
+3,MothershipCore,CoreMothership,ShieldGrid,Shield Grid,3000,3800,Machine,LongRiseMothershipCore,CastShieldGrid,HitElectric,ShieldNode,1.167,Machine,Electric,1320,1100
+3,MothershipCore,CoreMothership,SpiralCharge,Spiral Charge,4000,4800,Machine,LongRiseMothershipCore,CastSpiralCharge,HitImpact,Capacitor,0.875,Electric,Impact,1320,1100
+3,SpiralIdol,BlackMound,Engulf,Engulf,3000,3800,Electric,LongRiseSpiralIdol,CastEngulf,HitImpact,Eyeball,1.167,Shadow,Impact,1320,1100
+3,SpiralIdol,BlackMound,EyeBloom,Eye Bloom,1000,1800,Electric,RiseSpiralIdol,CastEyeBloom,HitElectric,,1.400,Shadow,Electric,1320,1100
+3,SpiralIdol,BlackMound,GazeLock,Gaze Lock,1200,2000,Electric,RiseSpiralIdol,CastGazeLock,HitElectric,Eye,1.167,Shadow,Electric,1320,1100
+3,SpiralIdol,BlackMound,SpiralWail,Spiral Wail,1000,1800,Electric,RiseSpiralIdol,CastSpiralWail,HitChime,,1.400,Shadow,Chime,1320,1100
+4,FlowerCurse,PatchworkCalamity,CursedMend,Cursed Mend,1000,1800,Shadow,RiseFlowerCurse,CastCursedMend,HitSparkle,,1.400,Chime,Sparkle,1320,1100
+4,FlowerCurse,PatchworkCalamity,DomainBarrier,Domain Barrier,1500,2300,Shadow,RiseFlowerCurse,CastDomainBarrier,HitShadow,BarrierTalisman,0.933,Crystal,Shadow,1320,1100
+4,FlowerCurse,PatchworkCalamity,StitchSwap,Stitch Swap,1000,1800,Shadow,RiseFlowerCurse,CastStitchSwap,HitPop,,1.400,Wind,Pop,1320,1100
+4,FourHandSovereign,EmberColossus,Eruption,Eruption,4000,4800,Flame,LongRiseFourHandSovereign,CastEruption,HitImpact,CoolingRune,0.875,Flame,Impact,1320,1100
+4,FourHandSovereign,EmberColossus,MagmaVent,Magma Vent,1200,2000,Flame,RiseFourHandSovereign,CastMagmaVent,HitImpact,Vent,1.167,Flame,Impact,1320,1100
+4,FourHandSovereign,EmberColossus,MoltenStride,Molten Stride,1000,1800,Flame,RiseFourHandSovereign,CastMoltenStride,HitBlade,,1.400,Flame,Blade,1320,1100
+4,HollowCocoonColossus,GroveTitan,BarkArmor,Bark Armor,1000,1800,Stone,RiseHollowCocoonColossus,CastBarkArmor,HitChime,,1.400,Stone,Chime,1320,1100
+4,HollowCocoonColossus,GroveTitan,Bloom,Bloom,3000,3800,Stone,LongRiseHollowCocoonColossus,CastBloom,HitSparkle,FlowerBud,1.167,Chime,Sparkle,1320,1100
+4,HollowCocoonColossus,GroveTitan,RootBind,Root Bind,1200,2000,Stone,RiseHollowCocoonColossus,CastRootBind,HitCrystal,Root,1.167,Wind,Crystal,1320,1100
+4,HollowCocoonColossus,GroveTitan,Saplings,Saplings,1000,1800,Stone,RiseHollowCocoonColossus,CastSaplings,HitPop,,1.400,Toxin,Pop,1320,1100
+,,Unassigned,AntSwarm,Ant Swarm,1000,1800,,Charge,Toxin,HitPop,,0.820,Toxin,Pop,480,1100
+,,Unassigned,AxeCleave,Axe Cleave,1000,1800,,Charge,Blade,HitImpact,,0.820,Blade,Impact,700,1100
+,,Unassigned,CocoonWeave,Cocoon Weave,3000,3800,,Charge,Chime,HitSparkle,CocoonThread,0.273,Chime,Sparkle,700,1100
+,,Unassigned,DiceShuffle,War Dice,1000,1800,,Charge,Wind,HitPop,,0.820,Wind,Pop,430,1100
+,,Unassigned,DrumRoll,Drum Roll,3000,3800,,Charge,Strike,HitChime,DrumSkin,0.273,Strike,Chime,260,1100
+,,Unassigned,Encore,Encore,1000,1800,,Charge,Strike,HitChime,,0.820,Strike,Chime,260,1100
+,,Unassigned,FrostSeal,Frost Seal,1200,2000,,Charge,Crystal,HitStone,IceCrystal,0.683,Crystal,Stone,700,1100
+,,Unassigned,GateBulwark,Gate Bulwark,3000,3800,,Charge,Stone,HitChime,RuneAnchor,0.273,Stone,Chime,520,1100
+,,Unassigned,GlacialArmor,Ribbon Veil,1000,1800,,Charge,Crystal,HitStone,,0.820,Crystal,Stone,700,1100
+,,Unassigned,HammerLock,Frost Lock,1000,1800,,Charge,Crystal,HitStone,,0.820,Crystal,Stone,700,1100
+,,Unassigned,IceShards,Ice Shards,1000,1800,,Charge,Crystal,HitStone,,0.820,Crystal,Stone,700,1100
+,,Unassigned,KnightMuster,Knight Muster,1000,1800,,Charge,Shadow,HitPop,,0.820,Shadow,Pop,680,1100
+,,Unassigned,OffBeat,Off Beat,1000,1800,,Charge,Strike,HitChime,,0.820,Strike,Chime,260,1100
+,,Unassigned,PortalSummon,Rift Gate,1000,1800,,Charge,Shadow,HitPop,,0.820,Shadow,Pop,680,1100
+,,Unassigned,RibbonBind,Ribbon Bind,1200,2000,,Charge,Wind,HitCrystal,Ribbon,0.683,Wind,Crystal,430,1100
+,,Unassigned,RiftSlam,Rift Slam,1000,1800,,Charge,Stone,HitImpact,,0.820,Stone,Impact,520,1100
+,,Unassigned,SashWhirl,Sash Whirl,1000,1800,,Charge,Wind,HitPop,,0.820,Wind,Pop,430,1100
+,,Unassigned,Spiderlings,Spiderlings,1000,1800,,Charge,Toxin,HitPop,,0.820,Toxin,Pop,480,1100
+,,Unassigned,ThunderBeat,Thunder Beat,1000,1800,,Charge,Stone,HitImpact,,0.820,Stone,Impact,520,1100
+,,Unassigned,WarBanner,War Banner,3000,3800,,Charge,Stone,HitChime,Banner,0.273,Stone,Chime,520,1100
+,,Unassigned,WebTrap,Web Trap,1200,2000,,Charge,Wind,HitCrystal,Thread,0.683,Wind,Crystal,430,1100
+,,Unassigned,WhiteoutDive,Thread Lunge,1000,1800,,Charge,Blade,HitImpact,,0.820,Blade,Impact,700,1100
+,,Unassigned,WhiteoutPillars,Drum Totems,1000,1800,,Charge,Stone,HitChime,,0.820,Stone,Chime,520,1100
+,,Unassigned,WinterGuard,Winter Guard,1000,1800,,Charge,Crystal,HitStone,,0.820,Crystal,Stone,700,1100

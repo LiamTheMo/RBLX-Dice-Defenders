@@ -143,20 +143,22 @@ L02.beats = {
 				neon = true,
 				hold = true,
 			}),
-			em("idle_note", "GLOW", "WarChantRing", "full", 0, 2000, 3.2, FIRE, "linearOut", "linearOut", {
+			em("idle_note", "GLOW", "WarChantRing", "full", 0, 2000, 6.4, GOLDR, "linearOut", "linearOut", {
 				rate = 1,
 				lifetime = 2,
 				rot_speed = { 20, 20 },
-				att_offset = ORB,
+				att_offset = { 0, -1.87, 0 },
+				orient = "VelocityPerpendicular",
+				emit_dir = "Top",
 				alpha_keys = { { 0, 0.7 }, { 0.5, 0.65 }, { 1, 1 } },
 				neon = true,
 				hold = true,
 			}),
-			em("idle_tongues", "CORE", "S01_FlameTongue", "full", 0, 2000, 1.2, HOTS, "linearOut", "linearOut", {
+			em("idle_tongues", "CORE", "S01_FlameTongue", "full", 0, 2000, 1.65, HOTS, "linearOut", "linearOut", {
 				rate = 4,
 				lifetime = 0.5,
 				speed = 2,
-				spread = 20,
+				spread = 38,
 				emit_dir = "Top",
 				att_offset = ORB,
 				neon = true,
@@ -435,7 +437,8 @@ L02.beats = {
 				}),
 				G.flat("cb_chant2", "WarChantRing", "full", 200, 600, 16, FIRE, 2, -120, { count = 1, lifetime = 0.6 }),
 				G.flat("cb_ring", "Shockwave", "low", 0, 600, 18, FIRE, 4, 0, { count = 1, lifetime = 0.6 }),
-				G.pop("cb_flash", "FLASH", "S01_FlamePuff", "low", 0, 300, 9, { HOT, ORANGE, EMBER }, 3, {
+				G.pop("cb_flash", "FLASH", "S01_FlamePuff", "low", 0, 300, 5.6, { HOT, ORANGE, EMBER }, 2, {
+					alpha_keys = { { 0, 0.44 }, { 1, 1 } },
 					att_offset = { 0, 1, 0 },
 				}),
 				G.burst(
@@ -482,10 +485,10 @@ L02.beats = {
 			name = "collapse_hellfire",
 			dur_ms = 900,
 			layers = {
-				G.flat("hf_disc", "S01_FlamePuff", "low", 0, 800, 14, FIRE, 3, 0, {
+				G.flat("hf_disc", "S01_FlamePuff", "low", 0, 800, 9, FIRE, 3, 0, {
 					count = 1,
 					lifetime = 0.8,
-					alpha_keys = { { 0, 1 }, { 0.2, 0 }, { 0.8, 0.1 }, { 1, 1 } },
+					alpha_keys = { { 0, 1 }, { 0.2, 0.5 }, { 0.8, 0.72 }, { 1, 1 } },
 				}),
 				em("hf_pillar", "CORE", "HellPillar", "low", 0, 800, 13, { HOT, ORANGE, EMBER }, "outCubic", "decay", {
 					count = 3,
@@ -547,42 +550,6 @@ L02.beats = {
 			},
 		},
 	},
-	-- Legendary merge sting: a war-chant ring turns out from the die, the orb pulses, embers rise.
-	merge = {
-		dur_ms = 550,
-		layers = {
-			G.flat("mg_chant", "WarChantRing", "low", 0, 500, 9, GOLDR, 2, 90, { att_offset = { 0, -1.9, 0 } }),
-			G.pop("mg_orb", "GLOW", "SoftGlow", "low", 0, 400, 3.2, HOTS, 1, { att_offset = ORB }),
-			G.burst(
-				"mg_embers",
-				"Ember",
-				"full",
-				0,
-				450,
-				10,
-				5,
-				12,
-				FIRE,
-				{ accel = { 0, 8, 0 }, att_offset = { 0, 1.2, 0 } }
-			),
-		},
-	},
-	-- Legendary summon sting: a short hellfire pillar and a flame ring mark the arrival.
-	summon = {
-		dur_ms = 500,
-		layers = {
-			em("sm_pillar", "CORE", "HellPillar", "low", 0, 450, 5, { HOT, ORANGE, EMBER }, "outCubic", "decay", {
-				count = 1,
-				lifetime = 0.45,
-				size_start = 2,
-				att_offset = { 0, 1.8, 0 },
-				alpha_keys = { { 0, 0.3 }, { 0.6, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
-			G.flat("sm_ring", "RingThick", "low", 0, 400, 6, FIRE, 1.5, 0, { att_offset = { 0, -1.9, 0 } }),
-			G.burst("sm_sparks", "Ember", "full", 0, 400, 8, 3, 8, FIRE, { accel = { 0, 6, 0 } }),
-		},
-	},
 	-- Summon: the banner unfurls between the tusks. Merge: a drum thump, embers pulled in then one pop.
 	summon = {
 		dur_ms = 500,
@@ -614,5 +581,20 @@ L02.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L02, {
+	summon = { { "helix", "coil", 5, L02.palette.mid } },
+	merge = { { "ring", "lens", 7, L02.palette.hot }, { "funnel", "coil", 4, L02.palette.mid, 0, 0.12 } },
+	flight = { { "orb", "skim", 1.1, L02.palette.hot } },
+	hit = { { "ring", "flare", 4.8, L02.palette.mid } },
+	crush = { { "ring", "flare", 7, L02.palette.hot }, { "ring", "flare", 6, L02.palette.mid, 0, 0.19, 1 } },
+	chant = { { "helix", "coil", 5, L02.palette.hot }, { "helix", "coil", 6, L02.palette.mid, 180, 0.08 } },
+	pyre = { { "funnel", "coil", 4.2, L02.palette.mid } },
+	collapse = { { "ring", "lens", 8, L02.palette.hot }, { "helix", "coil", 6, L02.palette.mid } },
+	collapse_blast = { { "shard", "erupt", 1.2, L02.palette.mid }, { "shard", "erupt", 1.3, L02.palette.hot, 120 }, { "shard", "erupt", 1.2, L02.palette.mid, 240 } },
+	collapse_orb = { { "orb", "pull", 2.1, L02.palette.mid } },
+	collapse_hellfire = { { "funnel", "coil", 7.2, L02.palette.mid }, { "helix", "coil", 6, L02.palette.hot, 145, 0.11 } },
+})
 
 return L02

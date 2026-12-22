@@ -17,12 +17,12 @@ local NEW_TEX =
 	{ "FxTex_C04_Drop", "FxTex_C04_FangFlash", "FxTex_ArrowStreak", "FxTex_C05_RuneCircle", "FxTex_C05_LensFlare" }
 local EXPECT = {
 	C04 = {
-		flat = { "idle", "fire", "flight", "merge" },
+		flat = { "idle", "fire", "flight", "merge", "summon" },
 		abilities = { "rend", "pair", "orbit", "orbit_motes" },
 		clips = { "C04_idle", "C04_fire", "C04_cast" },
 	},
 	C05 = {
-		flat = { "idle", "fire", "flight", "merge" },
+		flat = { "idle", "fire", "flight", "merge", "summon" },
 		abilities = { "mark", "last", "last_fall", "last_land", "pierce" },
 		clips = { "C05_idle", "C05_fire", "C05_cast" },
 	},

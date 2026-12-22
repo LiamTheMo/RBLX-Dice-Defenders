@@ -87,17 +87,6 @@ local function hit(sfx: string, k: number)
 	}
 end
 
--- One short eye flare at eye i (SoftGlow bloom), start offset in ms.
-local function eye(id: string, i: number, at: number, life: number, size: number, tier: string)
-	return em(id, "FLASH", "Star4", tier, at, math.floor(life * 1000) + 20, size, HOT, "easeOut", "decay", {
-		count = 1,
-		lifetime = life,
-		size_start = size * 0.3,
-		att_offset = EYES[i],
-		neon = true,
-	})
-end
-
 R04.schema = 2
 R04.id = "R04"
 R04.name = "GateHound"
@@ -394,7 +383,17 @@ R04.beats = {
 		},
 	},
 	merge = G.merge("r04", "R", { ramp = RAMP, glint = GLINT, ring = "FangRing", mote = "C04_Drop" }),
-	summon = G.summon("r04", "R", { ramp = RAMP, mote = "C04_FangFlash" }),
+	summon = {
+		dur_ms = 420,
+		layers = {
+			G.plate("r04_sm_glow", "FangRing", "low", 0, 380, 5.2, HOT, -85, {
+				speed = 0.01, att_offset = { 0, -1.85, 0 }, light_emission = 0.35,
+			}),
+			G.burst("r04_sm_motes", "C04_FangFlash", "low", 20, 0.4, 3, 6, 0.6, RAMP, {
+				att_offset = { 0, 1.95, 0 }, emit_dir = "Top", spread = 65, drag = 5,
+			}),
+		},
+	},
 }
 
 return R04

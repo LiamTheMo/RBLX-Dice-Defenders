@@ -1,11 +1,10 @@
 -- Dice evolution (docs/MOVESET_FRAMEWORK.md "Evolution implementation"): a Legendary, Mythic or Secret die at its top level spends
--- World materials for stage 1, and for stage 2 where PipTiers.SecondEvo lists it. The stage lives in profile.Dice[id].Evo (0 / nil =
--- none). Pure, no yields; the EvolveDie remote and the Balance.Evolution.Enabled switch live in Services/MatchService.
+-- its Config/EvoMats recipe (ores, cores, a heart, its relic) for stage 1, and for stage 2 where PipTiers.SecondEvo lists it. The stage lives in profile.Dice[id].Evo (0 / nil =
+-- none). Each stage also costs Gold (EvoMats.Gold; code NoGold). Pure, no yields; the EvolveDie remote and the Balance.Evolution.Enabled switch live in Services/MatchService.
 -- Codes: UnknownDie, NotOwned, BadAmount (a corrupt entry), NotEvolvable (wrong rarity), MaxEvolution, LevelTooLow, NoMaterials.
-local Balance = require(script.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Progression = require(script.Parent.Parent.Config.Progression)
-local Stages = require(script.Parent.Parent.Config.Stages)
+local EvoMats = require(script.Parent.Parent.Config.EvoMats)
 local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
 local Economy = require(script.Parent.Economy)
 local Validate = require(script.Parent.Validate)
@@ -26,22 +25,17 @@ function Evolution.MaxStage(id: any): number
 	return if PipTiers.SecondEvo[id] then 2 else 1
 end
 
--- { Tier, Amount } the next stage costs (stage 1 or 2), or nil when the die cannot reach it.
+-- { { Id, Amount } } the next stage costs (stage 1 or 2), or nil when the die cannot reach it.
 function Evolution.Cost(id: any, stage: number)
 	if stage < 1 or stage > Evolution.MaxStage(id) then
 		return nil
 	end
-	return Balance.Evolution.Cost[Dice.Types[id].rarity][stage]
+	return EvoMats.Cost(id, Dice.Types[id].rarity, stage)
 end
 
--- Materials of `tier` the profile holds, per world: { Dice Kingdom id, count, Frost Peaks id, count }.
-local function held(items: any, tier: number): (string, number, string, number)
-	local a, b = Stages.Material[1][tier], Stages.Material[2][tier]
-	local function have(id: string): number
-		local n = if type(items) == "table" then items[id] else nil
-		return if Validate.IsInt(n, 1, Economy.MAX) then n else 0
-	end
-	return a, have(a), b, have(b)
+local function have(items: any, id: string): number
+	local n = if type(items) == "table" then items[id] else nil
+	return if Validate.IsInt(n, 1, Economy.MAX) then n else 0
 end
 
 -- Evolves `id` one stage. A rejection changes nothing; success is one write (materials, then the stage).
@@ -75,14 +69,20 @@ function Evolution.Evolve(profile: any, id: any): (boolean, string?)
 		return false, "LevelTooLow"
 	end
 	local cost = Evolution.Cost(id, stage)
-	local dk, dkHave, fp, fpHave = held(profile.Items, cost.Tier)
-	if dkHave + fpHave < cost.Amount then
-		return false, "NoMaterials"
+	for _, line in cost do
+		if have(profile.Items, line.Id) < line.Amount then
+			return false, "NoMaterials" -- nothing is spent unless every line is held
+		end
 	end
-	local fromDk = math.min(dkHave, cost.Amount)
-	local fromFp = cost.Amount - fromDk
-	profile.Items[dk] = if dkHave - fromDk > 0 then dkHave - fromDk else nil
-	profile.Items[fp] = if fpHave - fromFp > 0 then fpHave - fromFp else nil
+	local paid, gold = Economy.Sum(profile.Gold, -EvoMats.Gold[Dice.Types[id].rarity][stage])
+	if not paid then
+		return false, if gold == "Insufficient" then "NoGold" else gold
+	end
+	profile.Gold = gold
+	for _, line in cost do
+		local left = have(profile.Items, line.Id) - line.Amount
+		profile.Items[line.Id] = if left > 0 then left else nil
+	end
 	entry.Evo = stage
 	return true, nil
 end

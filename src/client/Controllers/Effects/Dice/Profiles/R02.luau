@@ -256,7 +256,17 @@ R02.beats = {
 		},
 	},
 	merge = G.merge("r02", "R", { ramp = RAMP, glint = GLINT, ring = "CoinRing", mote = "E13_Coin3" }),
-	summon = G.summon("r02", "R", { ramp = RAMP, mote = "E13_Coin3" }),
+	summon = {
+		dur_ms = 420,
+		layers = {
+			G.plate("r02_sm_glow", "CoinRing", "low", 0, 380, 5.2, HOT, 140, {
+				speed = 0.01, att_offset = { 0, -1.85, 0 }, light_emission = 0.35,
+			}),
+			G.burst("r02_sm_motes", "E13_Coin3", "low", 20, 0.4, 3, 6, 0.6, RAMP, {
+				att_offset = { 0, 1.95, 0 }, emit_dir = "Top", spread = 65, drag = 5,
+			}),
+		},
+	},
 }
 
 return R02

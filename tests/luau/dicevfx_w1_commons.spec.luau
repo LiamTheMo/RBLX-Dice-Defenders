@@ -172,7 +172,8 @@ end)
 
 -- Grand pass (O-029..O-031): every Common has a ground ring + a moving accent in idle (<= 6 live), distinct beat recipes, new sprites.
 local GRAND = { "C01", "C02", "C03", "C04", "C05" }
-local GRAND_TEX = { "FxTex_W1ManaRing", "FxTex_W1WindRing", "FxTex_W1FrostBreath", "FxTex_W1VenomPool", "FxTex_W1SightRing" }
+local GRAND_TEX =
+	{ "FxTex_W1ManaRing", "FxTex_W1WindRing", "FxTex_W1FrostBreath", "FxTex_W1VenomPool", "FxTex_W1SightRing" }
 
 test("the five grand sprites are uploaded and resolve", function()
 	for _, key in GRAND_TEX do

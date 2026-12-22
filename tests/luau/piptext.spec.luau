@@ -341,7 +341,7 @@ test("progress: dice still on the placeholder rows are listed; the placeholder a
 end)
 
 test(
-	"a die with an entry but no Evo data still evolves on the placeholder Evo bonus; one with Evo data does not",
+	"a die with an entry but no Evo data still evolves on the placeholder Evo bonus; one with Evo data gets the same stat row plus its moves",
 	function()
 		local Match = require(Server.Rules.Match)
 		local Board = require(Server.Rules.Board)
@@ -357,7 +357,7 @@ test(
 		Movesets.Dice.L04.moves[1].pip = 7
 		Movesets.Dice.L04.ready = nil
 		Movesets.Normalize(Movesets.Dice.L04)
-		expectEq(Moveset.Bonus(state, state.board[1], 0, 1), 0, "an entry with Evo data owns its evolution")
+		expect(math.abs(Moveset.Bonus(state, state.board[1], 0, 1) - PipTiers.Evo[1].dmg) < 1e-9, "Evo moves come on top of the stat row, never instead of it")
 		Movesets.Dice.L04 = nil
 	end
 )

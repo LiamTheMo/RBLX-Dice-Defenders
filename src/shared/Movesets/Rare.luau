@@ -235,6 +235,14 @@ return {
 	R03 = {
 		moves = {
 			{
+				id = "hatch",
+				pip = 3,
+				on = "Merged",
+				pvePair = true,
+				txt = "PvE merge: hatch {fx1.n:num} basic copy of the result.",
+				effects = { { fx = "Spawn", copyResult = true, n = 1 } },
+			},
+			{
 				id = "brood",
 				pip = 3,
 				on = "Kill",

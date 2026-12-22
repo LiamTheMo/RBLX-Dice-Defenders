@@ -329,31 +329,47 @@ test("mesh part pool cap: a failed borrow drops the layer, never errors, nothing
 	end
 end)
 
-test("registry holds a profile for every one of the 64 roster dice; extra phases validate, bad ones are rejected", function()
-	local n = 0
-	for id in require(game:GetService("ReplicatedStorage").Shared.Display).Dice do
-		n += 1
-		expect(Dice.Get(id) ~= nil, id .. " registered")
+test(
+	"registry holds a profile for every one of the 64 roster dice; extra phases validate, bad ones are rejected",
+	function()
+		local n = 0
+		for id in require(game:GetService("ReplicatedStorage").Shared.Display).Dice do
+			n += 1
+			expect(Dice.Get(id) ~= nil, id .. " registered")
+		end
+		expectEq(n, 64, "64 dice in the roster")
+		local mesh = { kind = "mesh", mesh = "Fx_Star4", dur = 100, size = 1 }
+		local phase = { layers = { a = mesh }, timeline = { { t = 0, layer = "a" } } }
+		for _, name in { "pre", "proc", "status", "merge" } do
+			expectEq(Dice.validate("C01", { id = "C01", name = "x", [name] = phase }), nil, name .. " phase validates")
+		end
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", bogus = phase }) ~= nil,
+			"unknown phase name is not a phase"
+		)
+		local travel = { speed = 100, core = { color = AT, size = 0.5 } }
+		expectEq(Dice.validate("C01", { id = "C01", name = "x", travel = travel }), nil, "travel alone is enough")
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 0, core = travel.core } }) ~= nil,
+			"speed"
+		)
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1 } }) ~= nil,
+			"core or emitters required"
+		)
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1, core = travel.core, fadeIn = 2 } })
+				~= nil,
+			"fadeIn"
+		)
+		expect(
+			Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = 1 }) ~= nil,
+			"flat boolean"
+		)
+		expectEq(Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = true }), nil, "flat ok")
+		expect(Layers.validate({ kind = "status", mesh = "Fx_Star6", size = 1 }) ~= nil, "status needs offset")
 	end
-	expectEq(n, 64, "64 dice in the roster")
-	local mesh = { kind = "mesh", mesh = "Fx_Star4", dur = 100, size = 1 }
-	local phase = { layers = { a = mesh }, timeline = { { t = 0, layer = "a" } } }
-	for _, name in { "pre", "proc", "status", "merge" } do
-		expectEq(Dice.validate("C01", { id = "C01", name = "x", [name] = phase }), nil, name .. " phase validates")
-	end
-	expect(Dice.validate("C01", { id = "C01", name = "x", bogus = phase }) ~= nil, "unknown phase name is not a phase")
-	local travel = { speed = 100, core = { color = AT, size = 0.5 } }
-	expectEq(Dice.validate("C01", { id = "C01", name = "x", travel = travel }), nil, "travel alone is enough")
-	expect(Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 0, core = travel.core } }) ~= nil, "speed")
-	expect(Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1 } }) ~= nil, "core or emitters required")
-	expect(
-		Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1, core = travel.core, fadeIn = 2 } }) ~= nil,
-		"fadeIn"
-	)
-	expect(Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = 1 }) ~= nil, "flat boolean")
-	expectEq(Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = true }), nil, "flat ok")
-	expect(Layers.validate({ kind = "status", mesh = "Fx_Star6", size = 1 }) ~= nil, "status needs offset")
-end)
+)
 
 test("flat mesh sits on ctx.groundCf and ignores the camera", function()
 	local host = fakeHost()

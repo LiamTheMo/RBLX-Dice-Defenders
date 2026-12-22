@@ -5,6 +5,17 @@ return {
 	E04 = {
 		moves = {
 			{
+				id = "nova",
+				pip = 1,
+				on = "Merged",
+				pvePair = true,
+				txt = "PvE merge: blast all for {fx1.mul:pct}, burn for {fx2.dps:pct}/s for {fx2.secs:secs}.",
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 3 },
+					{ fx = "Burn", to = "victims", dps = 0.35, secs = 3 },
+				},
+			},
+			{
 				id = "pool",
 				pip = 3,
 				on = "Kill",

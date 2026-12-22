@@ -387,6 +387,7 @@ function FX.Zone(ctx, e, H)
 		slow = if e.slow then H.T(ctx, "buff", e.slow) else nil,
 		owner = ctx.die.type,
 		cell = ctx.cell,
+		pip = ctx.die.pip,
 		cfg = ctx.cfg,
 		tr = ctx.tr,
 		nextAt = ctx.now + Data.ZoneTick,
@@ -424,11 +425,20 @@ function More.TickZones(env, state, now: number, H)
 						local amount = math.max(1, math.floor(z.hit * Data.ZoneTick + 0.5))
 						local before = enemy.hp
 						env.damage(state, enemy, amount)
+						env.impactOnly(state, z.index, z.cell, z.owner, z.pip, enemy, before)
 						local seat = env.seat(state, z.index)
 						seat.damageDealt = (seat.damageDealt or 0) + math.min(amount, math.max(0, before))
 						H.bump(seat, z.owner .. ".zone", 0, amount)
 						if enemy.hp <= 0 and not enemy.lastHit then
-							enemy.lastHit = { seat = z.index, cell = z.cell, ab = z.cfg, tr = z.tr, amount = amount }
+							-- Pyre may splash from a zone. Keep presentation ownership separate from quest credit.
+							enemy.lastHit = {
+								seat = z.index,
+								cell = z.cell,
+								ab = z.cfg,
+								tr = z.tr,
+								amount = amount,
+								fxOwner = z.owner,
+							}
 						end
 					end
 					if z.slow and enemy.hp > 0 then
@@ -519,7 +529,8 @@ function FX.Spawn(ctx, e, H)
 		local cell = empty[at]
 		empty[at] = empty[#empty]
 		empty[#empty] = nil
-		local typeId = seat.deck[rng:NextInteger(1, #seat.deck)]
+		-- A hatch copies only the result type. No second merge, paid summon, or mirror trigger.
+		local typeId = if e.copyResult then seat.board[ctx.cell].type else seat.deck[rng:NextInteger(1, #seat.deck)]
 		if Board.Summon(seat.board, cell, typeId, seat.nextDieId) then
 			seat.board[cell].cd = ctx.now
 			seat.nextDieId += 1

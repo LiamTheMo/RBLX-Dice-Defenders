@@ -1,14 +1,15 @@
 --!strict
--- Routes the World 1 boss VFX hooks to the per-boss module that owns them (Effects/Boss/<Boss>Fx), so BossFx, BossObjectFx and
+-- Routes boss VFX hooks to the module that owns them (Effects/Boss/<Boss>Fx), so BossFx, BossObjectFx and
 -- EnemyView need one call each and a new boss adds only its lines here. A module is required on first use and then keeps its own
 -- state. Every call is pcall-guarded: a failing effect never breaks the animation, the enemy loop or the snapshot handler.
 -- A module implements any of: Ability(id, hook, model, rig, info), State(record, enemies), Sync(snapshot, enemies),
 -- Object(record), Spawned(e, enemies), Hp(e), Killed(e), Removed(e), Clear().
 
 local Registry = {}
+local Art = require(script.Parent.WorldBossArt)
 
 -- ability id / object kind / boss look -> module name (a ModuleScript next to this one)
-Registry.Abilities = table.freeze({
+local abilities: { [string]: string } = {
 	WingGale = "KingAntFx",
 	BroodSac = "KingAntFx",
 	Chrysalis = "KingAntFx",
@@ -38,7 +39,11 @@ Registry.Abilities = table.freeze({
 	RimeNeedles = "LotusOracleFx",
 	WinterMirror = "LotusOracleFx",
 	PaleGarden = "LotusOracleFx",
-})
+}
+for id in Art.ByAbility do
+	abilities[id] = abilities[id] or "WorldBossFx"
+end
+Registry.Abilities = table.freeze(abilities)
 Registry.Objects = table.freeze({
 	EggSac = "KingAntFx",
 	Chrysalis = "KingAntFx",
@@ -56,12 +61,27 @@ Registry.Objects = table.freeze({
 	NeedleCore = "LotusOracleFx",
 	IceMirror = "LotusOracleFx",
 	GardenHeart = "LotusOracleFx",
+	Talisman = "WorldBossFx",
+	BeamPylon = "WorldBossFx",
+	ShieldNode = "WorldBossFx",
+	Capacitor = "WorldBossFx",
+	Eyeball = "WorldBossFx",
+	Eye = "WorldBossFx",
+	BarrierTalisman = "WorldBossFx",
+	Vent = "WorldBossFx",
+	CoolingRune = "WorldBossFx",
+	Root = "WorldBossFx",
+	FlowerBud = "WorldBossFx",
 })
-Registry.Bosses = table.freeze({
+local bosses: { [string]: string } = {
 	W1B1 = "KingAntFx",
 	W1B2 = "MageOrcFx",
 	W1B3 = "CrimsonKnightFx",
-})
+}
+for look in Art.Looks do
+	bosses[look] = "WorldBossFx"
+end
+Registry.Bosses = table.freeze(bosses)
 
 local loaded: { [string]: any } = {}
 
@@ -106,7 +126,15 @@ function Registry.Ability(hook: string, model: Model, rig: any, info: any): bool
 	if type(owner) ~= "table" or type(owner.Ability) ~= "function" then
 		return false -- preserve the generic effect if this module cannot load
 	end
-	return call(owner, "Ability", info.Ability, hook, model, rig, info)
+	-- World 2 has dedicated mesh choreography in addition to the shared seal and release.
+	if name ~= "WorldBossFx" and Art.ByAbility[info.Ability] then
+		call(module("WorldBossFx"), "Ability", info.Ability, hook, model, rig, info)
+	end
+	local handled = call(owner, "Ability", info.Ability, hook, model, rig, info)
+	if handled and name ~= "WorldBossFx" then
+		call(module("RiftCourtFx"), "Ability", info.Ability, hook, model, rig, info)
+	end
+	return handled
 end
 
 -- A Phase = "state" A record (strike / clear / reflect / ward_end ...): routed by its ability id.
@@ -124,6 +152,13 @@ end
 
 -- True when a module draws this breakable object kind.
 function Registry.Object(record: any): boolean
+	if record.Info and record.Info.Op == "break" and record.Info.Mode == "Cancel" then
+		call(loaded.WorldBossFx, "Cancel", record.Id)
+		call(loaded.RiftCourtFx, "Cancel", record.Id)
+	end
+	if record.Info and (record.Info.Op == "spawn" or record.Info.Op == "break" or record.Info.Op == "expire") then
+		Registry.Sound(record.Info.Kind, "Object", record)
+	end
 	local name = Registry.Objects[record.Info and record.Info.Kind]
 	if name == nil then
 		return false
@@ -143,14 +178,37 @@ function Registry.Sync(snapshot: any, enemies: any)
 end
 
 -- Boss lifecycle of an enemy entry `e` (EnemyView's table; e.look = the Worlds variant id).
+local audio: any
+function Registry.Sound(variant: string, hook: string, info: any, model: Model?)
+	if audio == nil then
+		local ok, provider = pcall(function()
+			return require(script.Parent.Parent.CombatAudio)
+		end)
+		if not ok then
+			warn("[BossFxRegistry] Audio unavailable: " .. tostring(provider))
+		end
+		audio = if ok then provider else false
+	end
+	call(audio, "Boss", variant, hook, info, if model then model.Name else nil)
+end
+local W2_LIFECYCLE = table.freeze({ W2B1 = true, W2B2 = true, W2B3 = true })
+local function lifecycle(hook: string, e: any, ...: any)
+	call(module(Registry.Bosses[e.look]), hook, e, ...)
+	if W2_LIFECYCLE[e.look] then
+		call(module("RiftCourtFx"), hook, e, ...)
+	end
+end
+
 function Registry.Spawned(e: any, enemies: any)
-	call(module(Registry.Bosses[e.look]), "Spawned", e, enemies)
+	Registry.Sound(e.variant, "Spawned", e, e.rig and e.rig.model)
+	lifecycle("Spawned", e, enemies)
 end
 function Registry.Hp(e: any)
-	call(module(Registry.Bosses[e.look]), "Hp", e)
+	lifecycle("Hp", e)
 end
 function Registry.Killed(e: any)
-	call(module(Registry.Bosses[e.look]), "Killed", e)
+	Registry.Sound(e.variant, "Killed", e, e.rig and e.rig.model)
+	lifecycle("Killed", e)
 end
 function Registry.Removed(e: any)
 	for _, m in loaded do -- every loaded module: emitters anchored on ANY enemy part must be released before the part is destroyed

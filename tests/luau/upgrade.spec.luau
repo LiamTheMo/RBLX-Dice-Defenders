@@ -28,7 +28,7 @@ end
 test("the cost table: every die tops out at class 15; copies and gold per rarity match the design totals", function()
 	expectEq(DL.Max, 15, "Max")
 	expectEq(DL.MaxClass, 15, "class cap")
-	local wantCopies = { Common = 456, Rare = 145, Epic = 53, Legendary = 19, Mythic = 6, Secret = 4 }
+	local wantCopies = { Common = 1362, Rare = 431, Epic = 155, Legendary = 36, Mythic = 10, Secret = 6 }
 	local wantGold = { Common = 62090, Rare = 62075, Epic = 62000, Legendary = 61700, Mythic = 60500, Secret = 56000 }
 	for rarity, offset in DL.Offset do
 		expectEq(Progression.MaxLevel(rarity), 15 - offset, rarity .. " level cap")

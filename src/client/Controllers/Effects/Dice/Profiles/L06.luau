@@ -15,7 +15,7 @@ local PALE, MINT, DEEP = "#8CFFD8", "#40FFC0", "#12765E"
 local RAMP = { "#F1FFCD", PALE, MINT }
 local COOL = { PALE, MINT, DEEP }
 local DARK = { "#16324D", "#0A1A2A", "#0A1A2A" }
-local GHOSTOFF = { 2.4, 0.6, 0 } -- the ghost hangs beside the die
+local GHOSTOFF = { 2.1, 1.65, 1.45 } -- the ghost hangs beside the die
 
 L06.schema = 2
 L06.muzzleOffset = { 0, 1.6, -2.08 }
@@ -38,7 +38,7 @@ local function hit(sfx: string, k: number, chips: number, level: number)
 		ring = "RingThin",
 		hot = RAMP,
 		ramp = COOL,
-		heavy = function(s, kk)
+		heavy = function(s, _kk)
 			return G.burst("l06_hit_wisps" .. s, "SoulWisp", "full", 0, 400, 6, 3, 8, RAMP, { size_start = 0.9 })
 		end,
 		boss = function(s, kk)
@@ -53,7 +53,7 @@ L06.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			K.steady("idle_ghost", "CORE", "GhostCube", "low", 4.5, RAMP, 0, GHOSTOFF, 0.5),
+			K.steady("idle_ghost", "CORE", "GhostCube", "low", 5.2, RAMP, 0, GHOSTOFF, 0.5),
 			K.stream(
 				"idle_thread",
 				"SPARKS",
@@ -68,7 +68,7 @@ L06.beats = {
 				{ 0.5, 0.6, 0 },
 				{ emit_dir = "Right" }
 			),
-			K.stream("idle_wisps", "SPARKS", "SoulWisp", "low", 0.9, RAMP, 4, 2, 1.0, 25, GHOSTOFF),
+			K.stream("idle_wisps", "SPARKS", "SoulWisp", "low", 0.9, RAMP, 4, 2, 1.4, 38, GHOSTOFF, { rot_speed = { -45, 45 } }),
 			K.steady("idle_glow", "GLOW", "SoftGlow", "full", 5, COOL, 0, { 0, 0.4, 0 }, 0.6),
 		},
 	},
@@ -248,23 +248,23 @@ L06.beats = {
 					"low",
 					0,
 					800,
-					8,
-					RAMP,
+					5.4,
+					COOL,
 					"easeOut",
 					"decay",
-					{ count = 1, lifetime = 0.8, size_start = 4, rot_speed = { 700, 700 }, neon = true }
+					{ count = 1, lifetime = 0.8, size_start = 3, rot_speed = { 350, 350 }, neon = false }
 				),
 				G.flat(
 					"ob_spiral",
-					"SoulSpiral",
+					"W1WindRing",
 					"low",
 					0,
 					800,
-					16,
+					8.2,
 					COOL,
-					5,
+					4.2,
 					360,
-					{ count = 1, lifetime = 0.8, att_offset = { 0, 0, 0 } }
+					{ count = 1, lifetime = 0.8, alpha_keys = { { 0, 0.52 }, { 0.6, 0.72 }, { 1, 1 } }, att_offset = { 0, 0, 0 } }
 				),
 				G.burst(
 					"ob_arcs",
@@ -278,7 +278,7 @@ L06.beats = {
 					RAMP,
 					{ size_start = 1.4, att_offset = { 0, 0.6, 0 } }
 				),
-				G.pop("ob_glow", "GLOW", "HardGlow", "full", 0, 800, 9, COOL, 3),
+				G.pop("ob_glow", "GLOW", "SoftGlow", "full", 0, 800, 4.2, { MINT, DEEP, DEEP }, 1.5, { alpha_keys = { { 0, 0.75 }, { 1, 1 } } }),
 			},
 		},
 	},
@@ -330,5 +330,20 @@ L06.beats = {
 		G.rise("sm_motes", "SPARKS", "ManaMote", "full", 0, 400, 0.5, RAMP, 12, 2, 5, 0.6, { spread = 60 }),
 	}),
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L06, {
+	summon = { { "die", "orbit", 2, L06.palette.mid }, { "streak", "sweep", 5, L06.palette.hot } },
+	merge = { { "die", "pull", 2.4, L06.palette.mid }, { "orb", "pull", 1, L06.palette.hot, 180 } },
+	flight = { { "orb", "skim", 0.95, L06.palette.mid } },
+	hit = { { "streak", "sweep", 4, L06.palette.hot } },
+	echo = { { "die", "orbit", 2.1, L06.palette.mid } },
+	slip = { { "streak", "dash", 5, L06.palette.mid, 90 }, { "die", "dash", 1.9, L06.palette.hot, 90, 0.11 } },
+	strike = { { "streak", "sweep", 5, L06.palette.mid } },
+	pact = { { "orb", "rise", 1.4, L06.palette.hot }, { "helix", "coil", 4.4, L06.palette.mid } },
+	twin = { { "die", "orbit", 2, L06.palette.mid }, { "die", "orbit", 2, L06.palette.hot, 180 } },
+	outofbody_hollow = { { "die", "rise", 2.5, L06.palette.mid } },
+	outofbody_orbit = { { "die", "orbit", 1.65, "#22B18C" }, { "die", "orbit", 1.65, "#52D7BF", 180 } },
+})
 
 return L06

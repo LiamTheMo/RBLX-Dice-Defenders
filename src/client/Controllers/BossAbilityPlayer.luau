@@ -13,6 +13,7 @@ local Frost = require(script.Parent.Effects.FrostState)
 local BossWalk = require(script.Parent.BossWalk)
 local BossFx = require(script.Parent.Effects.BossFx)
 local BossClips = require(script.Parent.BossClips)
+local MatchClock = require(script.Parent.MatchClock)
 
 local BossAbilityPlayer = {}
 
@@ -167,9 +168,28 @@ function BossAbilityPlayer.On(e, record)
 	end
 	local info = infoOf(e, record, cfg)
 	local model = e.rig.model
-	BossClips.OnPhase(model, record.Ability, record.Phase, cfg.CastAt) -- a BossClipData clip for this ability starts / syncs here
+	local cancelled = record.Info and record.Info.Cancelled
+	-- If the object-break packet was missed, stop the old windup as well. A
+	-- stagger is a different clip and continues uninterrupted.
+	if cancelled and record.Phase == "cast" then
+		local clipName = model.Name .. "_" .. record.Ability
+		if BossClips.IsPlaying(model, clipName) then
+			BossClips.Stop(model, 90)
+		end
+		e.ability = nil
+	end
+	-- A shattered channel has already staggered the boss. Don't replay its strike
+	-- from the impact frame when the server later confirms cancellation.
+	-- Clips use presentation seconds. Record timestamps use match seconds,
+	-- including accelerated rooms and any lead already spent in transit.
+	local remaining = math.clamp(record.At - MatchClock.Now(), 0, cfg.CastAt) / MatchClock.Mult()
+	local custom = not cancelled and BossClips.OnPhase(model, record.Ability, record.Phase, remaining)
 	if record.Phase == "windup" then
-		e.ability = { startAt = record.At - cfg.CastAt, data = BossAbilityPlayer.Data(variant), cfg = cfg }
+		e.ability = {
+			startAt = record.At - cfg.CastAt,
+			data = if custom then nil else BossAbilityPlayer.Data(variant),
+			cfg = cfg,
+		}
 		BossFx.Call(fx, "Windup", model, e.rig, info)
 	elseif record.Phase == "cast" then
 		BossFx.Call(fx, "Cast", model, e.rig, info)

@@ -56,13 +56,31 @@ local function hit(sfx: string, k: number, chips: number)
 	}
 end
 
+local function merge()
+	local beat = G.merge("r03", "R", { ramp = RAMP, glint = GLINT, ring = "R03_HaloRing", mote = "Chip" })
+	local halo = beat.layers[1]
+	halo.speed, halo.att_offset = 0.01, { 0, -1.85, 0 }
+	halo.size_studs = { 5.4, 5.4, 5.4 }
+	-- Both hooked edges clamp onto the new die before the chips scatter.
+	for side = -1, 1, 2 do
+		local angle = if side == -1 then 0 else 180
+		table.insert(beat.layers, em(if side == -1 then "merge_left" else "merge_right",
+			"FLASH", "MandibleCrescent", "low", 0, 300, 3.3, HOT, "easeIn", "linearOut", {
+				count = 1, lifetime = 0.3, size_start = 4.2, rot = { angle, angle },
+				att_offset = { side * 2.5, 0.8, 0 }, emit_dir = if side == -1 then "Right" else "Left",
+				speed = 3.6, light_emission = 0.35, alpha_keys = { { 0, 0.3 }, { 0.6, 0.05 }, { 1, 1 } },
+			}))
+	end
+	return beat
+end
+
 R03.schema = 2
 R03.id = "R03"
 R03.name = "Swarmer"
 R03.muzzleOffset = ORN
 R03.palette = { hot = GLINT, mid = ACC, cool = BODY }
 -- Beat id of each moveset move -> ability list index (ProfileMap for the integrator; the profile never reads it).
-R03.moveBeats = { brood = { 1, 2 }, gnaw = { 3 }, frenzy = { 4 }, colony = { 5, 6 } }
+R03.moveBeats = { brood = { 1, 2 }, gnaw = { 3 }, frenzy = { 4 }, colony = { 5, 6 }, hatch = { 7 } }
 R03.beats = {
 	-- Grand idle (O-031, Rare cap 8 live, 8 here): a crimson halo plate turns under the die, wavy foraging lines of ant beads and embers climb,
 	-- a low crimson dust curl and glowing eyes pulse on the top (kit Curse Aura wisps recoloured).
@@ -268,9 +286,28 @@ R03.beats = {
 				G.burst("co_ant", "AntSilhouette", "full", 0, 0.3, 1, 5, 0.8, RAMP, { spread = 50, neon = false }),
 			},
 		},
+		{
+			name = "hatch",
+			dur_ms = 550,
+			layers = {
+				G.plate("hatch_shell", "R03_HaloRing", "low", 0, 450, 4.8, RAMP, 130, { att_offset = { 0, -1.85, 0 } }),
+				G.flash("hatch_drone", "AntSilhouette", "low", 80, 0.9, RAMP, { att_offset = { 0, 2.45, 0 }, neon = false }),
+				G.burst("hatch_chips", "Chip", "full", 60, 0.32, 5, 8, 0.42, RAMP, { drag = 5, spread = 75 }),
+			},
+		},
 	},
-	merge = G.merge("r03", "R", { ramp = RAMP, glint = GLINT, ring = "R03_HaloRing", mote = "AntSilhouette" }),
-	summon = G.summon("r03", "R", { ramp = RAMP, mote = "Ember" }),
+	merge = merge(),
+	summon = {
+		dur_ms = 420,
+		layers = {
+			G.plate("r03_sm_glow", "R03_HaloRing", "low", 0, 380, 5.2, HOT, 220, {
+				speed = 0.01, att_offset = { 0, -1.85, 0 }, light_emission = 0.35,
+			}),
+			G.burst("r03_sm_motes", "Ember", "low", 20, 0.4, 3, 6, 0.6, RAMP, {
+				att_offset = { 0, 1.95, 0 }, emit_dir = "Top", spread = 65, drag = 5,
+			}),
+		},
+	},
 }
 
 return R03

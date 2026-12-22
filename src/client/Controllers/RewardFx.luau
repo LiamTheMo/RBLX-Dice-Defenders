@@ -114,6 +114,7 @@ function RewardFx.Fly(opts)
 		local rng = Random.new()
 
 		local pending = 0
+		local burstPlayed = false
 		local sink = RewardFx.Sink
 		local kinds = {}
 		local function finish()
@@ -151,7 +152,8 @@ function RewardFx.Fly(opts)
 						local icon = makeIcon(g.Kind, g.Id, layer)
 						local size = SIZE[g.Kind] or 44
 						icon.Position = UDim2.fromOffset(origin.X, origin.Y)
-						if i == 1 then
+						if not burstPlayed then
+							burstPlayed = true
 							cue("Burst", g.Kind, 0)
 						end
 						if single then -- float up, bob, then plop into the target

@@ -98,9 +98,14 @@ end)
 test("a Duel on any pool world plays like World 1: the world is only its map and looks", function()
 	local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 	local pool = Worlds.DuelPool()
-	expect(#pool >= 2 and table.find(pool, 1) ~= nil and table.find(pool, 2) ~= nil, "worlds 1 and 2 have their own maps")
+	expect(
+		#pool >= 2 and table.find(pool, 1) ~= nil and table.find(pool, 2) ~= nil,
+		"worlds 1 and 2 have their own maps"
+	)
 	for _, w in pool do
 		expectEq(Worlds.LayoutOf(w), w, "pool world " .. w .. " has its own map")
+		local lock = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks).Definitions["World" .. w]
+		expect(not (lock and lock.Locked), "pool world " .. w .. " is open to everyone")
 	end
 	local function play(world)
 		local state = Match.NewDuel(1, Random.new(21), 0, Dice.Deck, Dice.Deck, world)

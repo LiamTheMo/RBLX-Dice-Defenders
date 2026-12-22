@@ -168,6 +168,8 @@ Balance.Remotes = table.freeze({
 	SetWorld = table.freeze({ rate = 2, burst = 4 }),
 	StartChallenge = table.freeze({ rate = 1, burst = 3 }),
 	StartRaid = table.freeze({ rate = 1, burst = 3 }),
+	StartRanger = table.freeze({ rate = 1, burst = 3 }),
+	ViewPlayer = table.freeze({ rate = 2, burst = 4 }),
 	SaveSettings = table.freeze({ rate = 0.5, burst = 3 }), -- *tune*
 	BagAction = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Roll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
@@ -199,15 +201,10 @@ Balance.Redeem = table.freeze({ freeFailures = 5, lockSeconds = 15, maxLockSecon
 
 -- Dice evolution (Rules/Evolution, docs/MOVESET_FRAMEWORK.md "Evolution implementation"). Enabled = false: the EvolveDie remote
 -- answers "ComingSoon" and spends nothing (an already evolved die keeps its rows). It spends World materials, so it changes the
--- progression economy: flip it on at publish. A die must be at its rarity's top level. Cost[rarity][stage] = Amount of the
--- stage's material Tier (Stages.Material, paid from either world: Dice Kingdom first). *tune*
+-- progression economy: flip it on at publish. A die must be at its rarity's top level. What each stage costs (ores, cores, hearts, the
+-- die's relic) lives in Config/EvoMats. *tune*
 Balance.Evolution = table.freeze({
 	Enabled = false,
-	Cost = table.freeze({
-		Legendary = table.freeze({ table.freeze({ Tier = 3, Amount = 10 }), table.freeze({ Tier = 4, Amount = 20 }) }),
-		Mythic = table.freeze({ table.freeze({ Tier = 4, Amount = 15 }), table.freeze({ Tier = 5, Amount = 25 }) }),
-		Secret = table.freeze({ table.freeze({ Tier = 5, Amount = 20 }), table.freeze({ Tier = 5, Amount = 40 }) }),
-	}),
 })
 
 -- Die masteries (Rules/Mastery, Shared/DieMastery): copies past a die's top level buy small permanent perks. Enabled = false: the

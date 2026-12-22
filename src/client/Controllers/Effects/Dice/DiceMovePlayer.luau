@@ -109,15 +109,18 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 	local others = victims(env, rec, 12)
 	-- Damage may remove a recipient before a staged one-shot lands. Capture only actual
 	-- recipients now, and use their live parts whenever they still exist.
-	local victimSnapshots, eachSnapshots
+	local victimSnapshots, eachSnapshots, visualSnapshots, targetSnapshot
+	local function snapshot(e)
+		return {
+			enemy = e,
+			cf = env.world.atPart(e.part),
+			groundCf = if env.world.ground then env.world.ground(e.part) else nil,
+		}
+	end
 	local function snapshots(recipients)
 		local out = {}
 		for _, e in recipients do
-			table.insert(out, {
-				enemy = e,
-				cf = env.world.atPart(e.part),
-				groundCf = if env.world.ground then env.world.ground(e.part) else nil,
-			})
+			table.insert(out, snapshot(e))
 		end
 		return out
 	end
@@ -127,6 +130,10 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				victimSnapshots = snapshots(victims(env, rec, DiceMoves.EACH_HARD_MAX, true))
 			elseif step.at == "each" and not eachSnapshots then
 				eachSnapshots = snapshots(others)
+			elseif step.at == "visual" and not visualSnapshots then
+				visualSnapshots = snapshots(victims(env, rec, DiceMoves.EACH_HARD_MAX, true, rec.VisualIds or {}))
+			elseif target and (step.at == "tgt" or step.at == "tgtc" or step.at == "ground") and step.ms and not targetSnapshot then
+				targetSnapshot = snapshot(target)
 			end
 		end
 	end
@@ -164,6 +171,9 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 	end
 
 	local function play(step, ctx, part, kind)
+		ctx.moveId = moveId
+		ctx.markerDelayMs = step.ms or 0
+		ctx.castOrigin = step.at == "die"
 		local idx = DiceMoves.index(step, kind)
 		local key = "mv" .. step.idx
 		if step.loop then
@@ -175,7 +185,7 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 
 	local function fromDie(i)
 		local source = if env.world.dieAt then env.world.dieAt(side, cell) else nil
-		if typeof(source) == "Instance" and source:IsA("BasePart") then
+		if typeof(source) == "Instance" and source:IsA("BasePart") and source.Parent then
 			-- Match the basic shot origin. Multi-muzzle dice alternate their baked tips.
 			local offset = if env.muzzle then env.muzzle(id, i) else nil
 			if offset then
@@ -183,50 +193,45 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			end
 			return source
 		end
-		return nil
+		-- A merge or board refresh can remove the caster before a staged bolt.
+		return dieCf and dieCf.Position
 	end
 
-	local function perEnemy(step, e, i, previous)
+	local function perEnemy(step, e, i, previous, sample, priorSample)
+		local part = if e.part.Parent then e.part else nil
+		if not part and (not sample or step.loop) then
+			return
+		end
+		local endpoint = part or sample.cf.Position
+		local prior = if previous and previous.part.Parent then previous.part elseif priorSample then priorSample.cf.Position else nil
 		local ctx = merge(base, {
 			dieKey = k .. "#" .. i,
-			cf = env.world.atPart(e.part),
-			groundCf = if env.world.ground then env.world.ground(e.part) else nil,
-			enemy = e.part,
+			cf = if part then env.world.atPart(part) else sample.cf,
+			groundCf = if not part then sample.groundCf elseif env.world.ground then env.world.ground(part) else nil,
+			enemy = part,
 		})
 		if step.from == "die" then
-			ctx.from, ctx.to = fromDie(i), e.part
+			ctx.from, ctx.to = fromDie(i), endpoint
 		elseif step.from == "trigger" then
 			local trigger = live(env, rec.Tg)
 			if trigger and trigger.part ~= e.part then
-				ctx.from, ctx.to = trigger.part, e.part
+				ctx.from, ctx.to = trigger.part, endpoint
 			end
 		elseif step.from == "tgt" and target and target.part.Parent and target.part ~= e.part then
-			ctx.from, ctx.to = target.part, e.part
+			ctx.from, ctx.to = target.part, endpoint
 		elseif step.from == "origin" and type(rec.FxFrom) == "table" and type(rec.FxFrom.At) == "number" and env.world.zoneCf then
 			local origin = env.world.zoneCf(rec.FxFrom.Seat or side, arena, rec.FxFrom.At)
-			ctx.from, ctx.to = origin.Position + Vector3.yAxis * 2, e.part
+			ctx.from, ctx.to = origin.Position + Vector3.yAxis * 2, endpoint
 		elseif step.from == "chain" then
-			ctx.from = if previous and previous.part and previous.part.Parent then previous.part else fromDie(i)
-			ctx.to = e.part
-		elseif step.from == "prior" and previous and previous.part and previous.part.Parent then
-			ctx.from, ctx.to = previous.part, e.part
+			ctx.from, ctx.to = prior or fromDie(i), endpoint
+		elseif step.from == "prior" and prior then
+			ctx.from, ctx.to = prior, endpoint
 		end
-		play(step, ctx, e.part, e.kind)
+		play(step, ctx, part, e.kind)
 	end
 
 	local function snapshotHit(step, sample, i, previous)
-		local e = sample.enemy
-		if e.part.Parent then
-			perEnemy(step, e, i, previous and previous.enemy)
-		elseif not step.from then
-			-- One-shot effects can land on the last known position without an enemy.
-			-- Do not create a stale endpoint for connected effects.
-			play(step, merge(base, {
-				dieKey = k .. "#" .. i,
-				cf = sample.cf,
-				groundCf = sample.groundCf,
-			}), nil, e.kind)
-		end
+		perEnemy(step, sample.enemy, i, previous and previous.enemy, sample, previous)
 	end
 
 	local function execute(step)
@@ -236,7 +241,7 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			play(step, merge(base, { dieKey = k, cf = dieCf, groundCf = floor }), nil, rec.Tk or (if target then target.kind else nil))
 		elseif at == "tgt" or at == "tgtc" or at == "tgtonly" then
 			local tg = if at == "tgtonly" then live(env, rec.Tg) else target
-			if tg then
+			if tg and tg.part.Parent then
 				local ctx = merge(base, { dieKey = k, cf = env.world.atPart(tg.part), groundCf = if env.world.ground then env.world.ground(tg.part) else nil, enemy = tg.part })
 				if step.from == "die" then
 					ctx.from, ctx.to = fromDie(1), tg.part
@@ -245,6 +250,8 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 					ctx.from, ctx.to = tg.part, if second then second.part else tg.part
 				end
 				play(step, ctx, tg.part, tg.kind)
+			elseif tg and targetSnapshot and not step.loop then
+				play(step, merge(base, { dieKey = k, cf = targetSnapshot.cf, groundCf = targetSnapshot.groundCf }), nil, tg.kind)
 			elseif at == "tgtc" and env.world.lane then
 				local lane = env.world.lane(side, arena)
 				if lane then
@@ -252,13 +259,15 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				end
 			end
 		elseif at == "ground" then
-			if target then
+			if target and target.part.Parent then
 				play(
 					step,
 					merge(base, { dieKey = k, cf = env.world.ground(target.part), enemy = target.part }),
 					target.part,
 					target.kind
 				)
+			elseif targetSnapshot and not step.loop then
+				play(step, merge(base, { dieKey = k, cf = targetSnapshot.groundCf }), nil, target.kind)
 			end
 		elseif at == "each" or at == "victims" or at == "visual" then
 			local cap = DiceMoves.EACH_MAX
@@ -269,7 +278,7 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				then nil
 				elseif at == "victims" then victimSnapshots
 				elseif at == "each" then eachSnapshots
-				else nil
+				else visualSnapshots
 			if samples then
 				for n, sample in samples do
 					if n > cap then
@@ -303,6 +312,8 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				end
 			end
 		elseif at == "cells" then
+			-- Mender's stitch can land on the other player's board.
+			local recipientSide = rec.ClSeat or side
 			local cells = if step.cells == "Sw"
 				then (if type(rec.Sw) == "table" then { rec.Sw.A, rec.Sw.B } else {})
 				else rec.Cl
@@ -318,10 +329,14 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 					n += 1
 					play(step, merge(base, {
 						dieKey = k .. "#" .. n,
-						cf = env.world.cellCf(side, recipient, arena, size / 2),
-						groundCf = env.world.cellCf(side, recipient, arena, 0),
+						cf = env.world.cellCf(recipientSide, recipient, arena, size / 2),
+						groundCf = env.world.cellCf(recipientSide, recipient, arena, 0),
 					}))
 				end
+			end
+			-- Stitch still grants haste when every recipient is capped or locked.
+			if n == 0 and id == "C19" and moveId == "stitch" then
+				play(step, merge(base, { dieKey = k, cf = dieCf }))
 			end
 		elseif at == "second" then
 			local e = others[2] or others[1]

@@ -359,40 +359,37 @@ test("M04 5+: a red shot within 2 s of a blue one detonates purple; the purple r
 end)
 
 test("Shadow: a board-free ally that fights, is capped, never takes a cell, and fades with its wave", function()
-	withMoves(
+	withMoves({
 		{
-			{
-				id = "p",
-				pip = 1,
-				on = "Wave",
-				effects = { { fx = "Shadow", cap = 2, capEvo = 4, mul = 0.25, wavesEvo = 3 } },
-			},
+			id = "p",
+			pip = 1,
+			on = "Wave",
+			effects = { { fx = "Shadow", cap = 2, capEvo = 4, mul = 0.25, wavesEvo = 3 } },
 		},
-		function()
-			local state = newState()
-			place(state, 5, PROBE, 1)
-			place(state, 6, "C01", 3) -- the strongest type on the board
-			local enemy = addEnemy(state, "Grunt", HUGE, 30)
-			local free = #Board.EmptyCells(state.board)
-			state.board[5].cd, state.board[6].cd = HUGE, HUGE -- only the shadows shoot
-			Match.Fire(state, "Wave", 1, nil)
-			expect(state.out.F[#state.out.F].Sh ~= nil, "the marker names the shadow")
-			Match.Fire(state, "Wave", 1, nil)
-			Match.Fire(state, "Wave", 1, nil)
-			expectEq(#state.shadows, 2, "capped at 2")
-			expectEq(state.shadows[1].type, "C01", "a copy of the strongest type")
-			expectEq(#Board.EmptyCells(state.board), free, "no cell is taken")
-			runFor(state, 3)
-			local hits = markers(state, PROBE .. ".shadowHit")
-			expect(#hits >= 2 and hits[1].Damage > 0 and hits[1].Tg == enemy.id, "they hit the front enemy")
-			expect(HUGE - enemy.hp > 0, "damage landed")
-			state.wave += 1
-			state.queue, state.qi, state.enemies = {}, 1, {}
-			runFor(state, DT) -- one step: the clear; the next one would start a new wave (and fire the probe again)
-			expectEq(#state.shadows, 0, "faded when the wave ended")
-			expectEq(#markers(state, PROBE .. ".fade"), 2, "one fade marker each")
-		end
-	)
+	}, function()
+		local state = newState()
+		place(state, 5, PROBE, 1)
+		place(state, 6, "C01", 3) -- the strongest type on the board
+		local enemy = addEnemy(state, "Grunt", HUGE, 30)
+		local free = #Board.EmptyCells(state.board)
+		state.board[5].cd, state.board[6].cd = HUGE, HUGE -- only the shadows shoot
+		Match.Fire(state, "Wave", 1, nil)
+		expect(state.out.F[#state.out.F].Sh ~= nil, "the marker names the shadow")
+		Match.Fire(state, "Wave", 1, nil)
+		Match.Fire(state, "Wave", 1, nil)
+		expectEq(#state.shadows, 2, "capped at 2")
+		expectEq(state.shadows[1].type, "C01", "a copy of the strongest type")
+		expectEq(#Board.EmptyCells(state.board), free, "no cell is taken")
+		runFor(state, 3)
+		local hits = markers(state, PROBE .. ".shadowHit")
+		expect(#hits >= 2 and hits[1].Damage > 0 and hits[1].Tg == enemy.id, "they hit the front enemy")
+		expect(HUGE - enemy.hp > 0, "damage landed")
+		state.wave += 1
+		state.queue, state.qi, state.enemies = {}, 1, {}
+		runFor(state, DT) -- one step: the clear; the next one would start a new wave (and fire the probe again)
+		expectEq(#state.shadows, 0, "faded when the wave ended")
+		expectEq(#markers(state, PROBE .. ".fade"), 2, "one fade marker each")
+	end)
 end)
 
 test("percent damage: whole points, at least 1, scaled by Weak like any damage", function()
@@ -619,22 +616,19 @@ test("Duel swap exchanges two opponent dice (ids kept); no effect outside a Duel
 	)
 end)
 
-test(
-	"Evo 2 effects need the stage: a Duel Collapse speeds the opponent lane only with Evo 2",
-	function()
-		local function collapse(evo)
-			local state = newDuel()
-			place(state, 5, "M04", 7)
-			state.evo = { M04 = evo }
-			local theirs = addEnemy(state, "Grunt", HUGE, 30, 5, 2)
-			addEnemy(state, "Grunt", HUGE, 20, nil, 1)
-			Match.TryCast(state, "M04", 1)
-			return theirs
-		end
-		expect(collapse(2).rush ~= nil, "Evo 2 pressure")
-		expect(collapse(1).rush == nil and collapse(0).rush == nil, "none below Evo 2")
+test("Evo 2 effects need the stage: a Duel Collapse speeds the opponent lane only with Evo 2", function()
+	local function collapse(evo)
+		local state = newDuel()
+		place(state, 5, "M04", 7)
+		state.evo = { M04 = evo }
+		local theirs = addEnemy(state, "Grunt", HUGE, 30, 5, 2)
+		addEnemy(state, "Grunt", HUGE, 20, nil, 1)
+		Match.TryCast(state, "M04", 1)
+		return theirs
 	end
-)
+	expect(collapse(2).rush ~= nil, "Evo 2 pressure")
+	expect(collapse(1).rush == nil and collapse(0).rush == nil, "none below Evo 2")
+end)
 
 -- Statuses and replication -------------------------------------------------------------------------
 

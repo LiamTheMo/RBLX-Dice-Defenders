@@ -38,6 +38,16 @@ local function echo(id: string, size: number, delay: number)
 	}
 end
 
+local function drum()
+	local beat = echo("drum", 2.5, 90)
+	beat.dur_ms = 420
+	table.insert(beat.layers, em("drum_third", "RING", "Ripple", "full", 180, 240, 3.6, ECHO, "outCubic", "linearOut", {
+		count = 1, lifetime = 0.24, size_start = 1.4, anchor = "ground", emit_dir = "Top",
+		speed = 0.01, orient = "VelocityPerpendicular", neon = true,
+	}))
+	return beat
+end
+
 local function flight()
 	local beat = M.flight("EchoKnuckles", "ThinStreak", IMPACT, ECHO, 1.4, 2.2, 0.28)
 	beat.layers[1].orient = "FacingCameraWorldUp"
@@ -67,11 +77,11 @@ return {
 		ability = {
 			echo("echo", 1.5, 350),
 			echo("ghost", 2.25, 120),
-			echo("drum", 2.5, 90),
+			drum(),
 			afterglow(),
 			echo("chorus", 3.1, 130),
 		},
-		merge = B.merge("c16", ECHO, HOT, "ThinStreak"),
-		summon = B.summon("c16", IMPACT, "Sparkle4"),
+		merge = B.merge("c16", ECHO, HOT, "ThinStreak", "Ripple"),
+		summon = B.summon("c16", IMPACT, "Sparkle4", "EchoKnuckles"),
 	},
 }

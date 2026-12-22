@@ -6,7 +6,11 @@ local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.Setting
 
 test("chips: a Starter-shaped offer shows gems, gold, crystals, shards and the random die", function()
 	local chips, note = Logic.chips({
-		Rewards = { { Kind = "Gems", Amount = 10000 }, { Kind = "Gold", Amount = 15000 }, { Kind = "Item", Id = "TabletLegendary", Amount = 3 } },
+		Rewards = {
+			{ Kind = "Gems", Amount = 10000 },
+			{ Kind = "Gold", Amount = 15000 },
+			{ Kind = "Item", Id = "TabletLegendary", Amount = 3 },
+		},
 		RandomDie = "Legendary",
 		RollPotion = 1800,
 	})

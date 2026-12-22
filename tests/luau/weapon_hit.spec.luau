@@ -82,26 +82,33 @@ test("resolve: not when ended; a Duel hits no enemies", function()
 end)
 
 test("resolve: portal, pillar and lock in reach are hit; others not", function()
-	local state = newState(2)
+	local state = newState(3)
 	state.portals = { { id = 7, bossId = 1, seat = 1, dist = 30, hits = 3 } }
-	state.pillars = { { id = 9, socket = 2, hits = 10, bossId = 1 }, { id = 10, socket = 1, hits = 10, bossId = 1 } }
-	state.board[4] = { type = "C01", lockedBy = 1, lockHits = 3 }
-	state.board[15] = { type = "C01", lockedBy = 1, lockHits = 3 }
 	local bat = Weapons.ById.WoodenBat
 	local fx = Inventory.Weapons.WoodenBat.Effects
 	local look = { X = 1, Z = 0 }
-	Layout.SetWorld(2)
+	Layout.SetWorld(3)
 	local at = Layout.PositionAt(30, 1, "Solo")
 	local hit = WeaponHit.Resolve(state, 1, bat, fx, at, look)
 	expectEq(hit.Portals, 1, "portal")
 	expectEq(state.portals[1].hits, 2, "portal counted once")
-	local pillarPos = require(Shared.PillarSockets).Solo[1][2] -- world 2 sockets: the state's world
-	Layout.SetWorld(1)
-	hit = WeaponHit.Resolve(state, 1, bat, fx, pillarPos, look)
-	expectEq(hit.Pillars, 1, "pillar 2 only")
-	expectEq(state.pillars[1].hits, 9, "pillar decremented")
-	expectEq(state.pillars[2].hits, 10, "far pillar untouched")
+	-- World 3 Solo sockets are under five studs apart. A swing from one stud south of socket 3 reaches 2 but falls short of 1.
+	state.pillars = {
+		{ id = 9, socket = 3, hits = 10, bossId = 1 },
+		{ id = 10, socket = 2, hits = 10, bossId = 1 },
+		{ id = 11, socket = 1, hits = 10, bossId = 1 },
+	}
+	local pillarPos = require(Shared.PillarSockets).Solo[1][3] + Vector3.new(0, 0, 1)
 	local cellPos = Layout.CellPosition(4, 1, "Solo")
+	Layout.SetWorld(1)
+	hit = WeaponHit.Resolve(state, 1, bat, fx, pillarPos, FWD)
+	expectEq(hit.Pillars, 2, "pillars 3 and 2")
+	expectEq(state.pillars[1].hits, 9, "nearest pillar decremented once")
+	expectEq(state.pillars[2].hits, 9, "adjacent pillar decremented once")
+	expectEq(state.pillars[3].hits, 10, "far pillar untouched")
+	expectEq(Layout.World(), 1, "world restored after the World 3 swing")
+	state.board[4] = { type = "C01", lockedBy = 1, lockHits = 3 }
+	state.board[15] = { type = "C01", lockedBy = 1, lockHits = 3 }
 	hit = WeaponHit.Resolve(state, 1, bat, fx, cellPos, look)
 	expectEq(hit.Locks, 1, "lock hit")
 	expectEq(state.board[4].lockHits, 2, "lock decremented")

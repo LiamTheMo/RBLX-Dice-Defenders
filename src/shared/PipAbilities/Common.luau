@@ -19,10 +19,10 @@ return {
 	C12 = entry("Slap 100% on the front enemy. Every 5th hit: pull it back 4% (Boss 1%)."),
 	C13 = entry("Tag 80%. Tagged enemy takes +8% damage from all dice for 3s."),
 	C14 = entry("Slow, heavy hits that deal 60% more damage to Brutes and Bosses."),
-	C15 = entry("Every hit rolls between 40% and 260% of its damage, 100% on average."),
+	C15 = entry("Hits roll 40–260%. PvE merge copies the highest-pip neighbour's type if possible. Result gains +20% damage for 5s."),
 	C16 = entry("Punch, then an echo punch for 25% damage 0.35 s later."),
 	C17 = entry("Shout ring: enemies within 6 studs of the target take 20%."),
 	C18 = entry("Thrust hits the front enemy and 2 behind for 100%, 30%, 15%."),
-	C19 = entry("Spark 80% to the front enemy."),
+	C19 = entry("Spark 80%. PvE merge grants a random teammate die +1 pip and their board +12% speed for 4s. Solo buffs you."),
 	C20 = entry("Nail 100% to the front enemy."),
 }

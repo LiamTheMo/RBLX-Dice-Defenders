@@ -414,6 +414,9 @@ E07.beats = {
 			G.burst("rescue_trace", "ThinStreak", "full", 50, 0.4, 8, 13, 1.5, BODY, { orient = "VelocityParallel" }),
 		}),
 		F.beat("grip", 1500, {
+			G.plate("grip_helix", "ArcCircle", "full", 85, 1320, 3.8, FLASH, 210, {
+				anchor = "enemy", size_start = 5.6, att_offset = { 0, 0.35, 0 }, speed = 0.4,
+			}),
 			G.glow("grip_lock", "CK_Lock", "low", 0, 1350, 1.8, FLASH, { anchor = "enemy", att_offset = { 0, 2.6, 0 } }),
 			G.plate("grip_bands", "ArcCircle", "low", 0, 1500, 3, BODY, -150, { anchor = "ground", size_start = 5.3 }),
 		}),
@@ -432,10 +435,13 @@ E07.beats = {
 				0,
 				3000,
 				10,
-				7,
+				12,
 				1.6,
 				FLASH,
-				{ shape = "Disc", shape_style = "Surface", shape_in_out = "Inward", orient = "VelocityParallel" }
+				{
+					shape = "Disc", shape_style = "Surface", shape_in_out = "Inward",
+					orient = "VelocityParallel", lifetime = 0.47, squash = -0.5,
+				}
 			)
 		),
 		F.beat("well_root", 1850, {

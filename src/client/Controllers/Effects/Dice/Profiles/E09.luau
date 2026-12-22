@@ -100,6 +100,7 @@ return {
 				),
 			}),
 			F.beat("dent", 610, {
+				G.flash("dent_contact", "M03_ImpactBurst2", "low", 0, 3.4, IMPACT, { att_offset = { -0.8, 0, 0 } }),
 				G.glow("dent_shell", "R02_CrackSphere", "low", 0, 600, 3.1, IMPACT, { anchor = "enemy" }),
 				G.burst("fracture", "Chip", "full", 100, 0.35, 4, 8, 0.44, IMPACT),
 			}),
@@ -117,7 +118,11 @@ return {
 					{ att_offset = { 0, 6, 0 }, orient = "VelocityParallel", emit_dir = "Bottom", spread = 8, drag = 0 }
 				),
 				G.flash("quake_jab", "M03_ImpactBurst2", "low", 180, 7, IMPACT),
-				G.ring("quake_blow", "Shockwave", "low", 210, 520, 12, RAMP, { anchor = "ground" }),
+				G.ring("quake_blow", "Shockwave", "low", 210, 520, 12, IMPACT, { anchor = "ground" }),
+				G.burst("quake_dust", "CurlSmoke1", "full", 235, 0.51, 6, 15, 2.4, IMPACT, {
+					anchor = "ground", emit_dir = "Top", spread = 77, drag = 3, neon = false,
+					alpha_keys = { { 0, 1 }, { 0.22, 0.51 }, { 0.74, 0.76 }, { 1, 1 } },
+				}),
 			}),
 			F.zone(
 				"quake_crater",

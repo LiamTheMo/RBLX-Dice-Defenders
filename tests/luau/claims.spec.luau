@@ -140,7 +140,13 @@ test("quest ids claim through the router: paid once, then AlreadyClaimed", funct
 		expect(p.Gold == gold + reward.Gold and p.Gems == gems + reward.Gems, id .. " paid")
 		reject(p, id, N, "AlreadyClaimed", id .. " twice")
 	end
-	reject(p, QuestRules.WeeklySet(math.floor((D + 3) / 7))[2].Id, N, "NotComplete", "the week's second quest is not done")
+	reject(
+		p,
+		QuestRules.WeeklySet(math.floor((D + 3) / 7))[2].Id,
+		N,
+		"NotComplete",
+		"the week's second quest is not done"
+	)
 	reject(p, "W2", N, "UnknownQuest", "a retired quest cannot be claimed")
 end)
 

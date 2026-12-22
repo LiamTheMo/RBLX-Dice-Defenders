@@ -122,9 +122,12 @@ test("tierDots: Pip 3+ / 5+ / 7 rows lit by the highest copy, evolution stage cl
 		local d = HudLogic.tierDots({ Pip = pip })
 		return (if d.On[1] then "1" else "0") .. (if d.On[2] then "1" else "0") .. (if d.On[3] then "1" else "0")
 	end
-	expectEq(on(0) .. on(2) .. on(3) .. on(4) .. on(5) .. on(6) .. on(7), "000" .. "000" .. "100" .. "100" .. "110" .. "110" .. "111", "rows")
+	expectEq(
+		on(0) .. on(2) .. on(3) .. on(4) .. on(5) .. on(6) .. on(7),
+		"000" .. "000" .. "100" .. "100" .. "110" .. "110" .. "111",
+		"rows"
+	)
 	expectEq(HudLogic.tierDots({ Pip = 7, Evo = 2 }).Evo, 2, "evo 2")
 	expectEq(HudLogic.tierDots({ Pip = 7, Evo = 9 }).Evo, 2, "clamped")
 	expectEq(HudLogic.tierDots(nil).Evo, 0, "nil row")
 end)
-

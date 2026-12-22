@@ -10,8 +10,8 @@ Bosses.List = table.freeze({ "GoblinKing", "CursedKing", "CourtJester" })
 Bosses.ByWorld = table.freeze({
 	table.freeze({ "GoblinKing", "CursedKing", "CourtJester" }),
 	table.freeze({ "AvalancheKing", "BlizzardShaman", "IceDragon" }),
-	table.freeze({ "GoblinKing", "CursedKing", "CourtJester" }), -- World 3 reuses World 1's abilities (docs/WORLD_REPLACEMENT.md)
-	table.freeze({ "AvalancheKing", "BlizzardShaman", "IceDragon" }), -- World 4 (event) reuses World 2's
+	table.freeze({ "GoblinKing", "CursedKing", "CourtJester" }), -- World 3 reuses World 1's variant IDs with its own kits
+	table.freeze({ "AvalancheKing", "BlizzardShaman", "IceDragon" }), -- World 4 (event) likewise reuses World 2's IDs
 })
 Bosses.All = table.freeze({
 	"GoblinKing",
@@ -48,19 +48,19 @@ Bosses.Info = table.freeze({
 		Name = "Scythe Demon",
 		Color = Color3.fromHex("#4E83C3"),
 		Portrait = "AvalancheKing",
-		Abilities = table.freeze({ "GlacialArmor" }),
+		Abilities = table.freeze({ "TwinReap" }),
 	}),
 	BlizzardShaman = table.freeze({
 		Name = "Fist Demon",
 		Color = Color3.fromHex("#67319F"),
 		Portrait = "BlizzardShaman",
-		Abilities = table.freeze({ "WhiteoutPillars" }),
+		Abilities = table.freeze({ "MeridianCompass" }),
 	}),
 	IceDragon = table.freeze({
 		Name = "Rainbow Demon",
 		Color = Color3.fromHex("#2F72BE"),
 		Portrait = "IceDragon",
-		Abilities = table.freeze({ "WhiteoutDive" }),
+		Abilities = table.freeze({ "FrostFans" }),
 	}),
 })
 

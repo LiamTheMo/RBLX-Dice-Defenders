@@ -71,7 +71,7 @@ M02.beats = {
 		flare = {
 			every = 14,
 			beat = {
-				em("idle_flare_corona", "FLASH", "M02_CoronaRing2", "low", 0, 800, 11, HOTS, "outCubic", "decay", {
+				em("idle_flare_corona", "FLASH", "M02_CoronaRing2", "low", 0, 800, 7.8, HOTS, "outCubic", "decay", {
 					count = 1,
 					lifetime = 0.8,
 					size_start = 3,
@@ -106,7 +106,7 @@ M02.beats = {
 				{ 0, 1, 1.7 },
 				0.3,
 				false,
-				0
+				-12
 			),
 			M.stream("idle_ribbon", "SPARKS", "S01_FlameStreak", "low", 1.8, FIRE, 6, 1.8, 3.6, {
 				spread = 180,
@@ -318,7 +318,7 @@ M02.beats = {
 			name = "dawn",
 			dur_ms = 800,
 			layers = {
-				em("dw_sun", "CORE", "HalfSun", "low", 0, 750, 13, SUN, "outCubic", "decay", {
+				em("dw_sun", "CORE", "HalfSun", "low", 0, 750, 10, FIRE, "outCubic", "decay", {
 					count = 1,
 					lifetime = 0.75,
 					size_start = 5,
@@ -328,7 +328,7 @@ M02.beats = {
 					alpha_keys = { { 0, 0.3 }, { 0.6, 0.25 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("dw_rays", "CORE", "RayFan", "full", 0, 750, 16, HOTS, "outCubic", "decay", {
+				em("dw_rays", "CORE", "RayFan", "full", 0, 750, 14, FIRE, "outCubic", "decay", {
 					count = 1,
 					lifetime = 0.75,
 					size_start = 6,
@@ -336,15 +336,15 @@ M02.beats = {
 					emit_dir = "Top",
 					att_offset = { 0, 0.2, 1.3 },
 					rot_speed = { 18, 18 },
-					alpha_keys = { { 0, 0.4 }, { 0.6, 0.4 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.5 }, { 0.6, 0.63 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("dw_glow", "GLOW", "SoftGlow", "low", 0, 700, 9, HOTS, "easeOut", "decay", {
+				em("dw_glow", "GLOW", "SoftGlow", "low", 0, 700, 4.2, DARK, "easeOut", "decay", {
 					count = 1,
 					lifetime = 0.7,
 					size_start = 3,
 					att_offset = { 0, 2, 0 },
-					alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.74 }, { 1, 1 } },
 					neon = true,
 				}),
 				G.rise(
@@ -380,7 +380,7 @@ M02.beats = {
 			name = "dawn_corona",
 			dur_ms = 800,
 			layers = {
-				em("dc_corona", "CORE", "M02_CoronaRing2", "low", 0, 750, 14, HOTS, "outCubic", "decay", {
+				em("dc_corona", "CORE", "M02_CoronaRing2", "low", 0, 750, 14, FIRE, "outCubic", "decay", {
 					count = 1,
 					lifetime = 0.75,
 					size_start = 5,
@@ -389,14 +389,14 @@ M02.beats = {
 					alpha_keys = { { 0, 0.2 }, { 0.5, 0.3 }, { 1, 1 } },
 					neon = true,
 				}),
-				em("dc_rays", "CORE", "L03_Rays2", "full", 0, 700, 18, HOTS, "outCubic", "decay", {
+				em("dc_rays", "CORE", "L03_Rays2", "full", 0, 700, 15, FIRE, "outCubic", "decay", {
 					count = 1,
 					lifetime = 0.7,
 					size_start = 8,
 					emit_dir = "Front",
 					speed = 24,
 					att_offset = { 0, 0.6, -1 },
-					alpha_keys = { { 0, 0.3 }, { 0.5, 0.35 }, { 1, 1 } },
+					alpha_keys = { { 0, 0.46 }, { 0.5, 0.62 }, { 1, 1 } },
 					neon = true,
 				}),
 				G.pop(
@@ -406,12 +406,12 @@ M02.beats = {
 					"low",
 					0,
 					250,
-					9,
-					{ CREAM, CREAM, GOLD },
+					5.2,
+					{ CREAM, GOLD, AMBER },
 					2,
-					{ att_offset = { 0, 1.5, 0 } }
+					{ alpha_keys = { { 0, 0.45 }, { 1, 1 } }, att_offset = { 0, 1.5, 0 } }
 				),
-				G.flat("dc_ring", "Shockwave", "full", 100, 600, 22, HOTS, 3, 0, { att_offset = { 0, -1.9, 0 } }),
+				G.flat("dc_ring", "Shockwave", "full", 100, 600, 14, FIRE, 3, 0, { alpha_keys = { { 0, 0.5 }, { 1, 1 } }, att_offset = { 0, -1.9, 0 } }),
 				G.burst(
 					"dc_sparks",
 					"Ember",
@@ -502,5 +502,23 @@ M02.beats = {
 }
 
 M.fit(M02)
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(M02, {
+	summon = { { "sickle", "wheel", 7, M02.palette.mid }, { "star", "wheel", 6, M02.palette.hot } },
+	merge = { { "sickle", "pull", 4, M02.palette.mid }, { "sickle", "pull", 4, M02.palette.hot, 180 } },
+	flight = { { "sickle", "skim", 2.1, M02.palette.mid } },
+	hit = { { "sickle", "sweep", 4.6, "#FA5B24" } },
+	slash = { { "sickle", "sweep", 6, M02.palette.hot } },
+	step = { { "sickle", "dash", 6, M02.palette.mid, 90 }, { "sickle", "sweep", 6, M02.palette.hot, 145, 0.17 } },
+	kindle = { { "star", "rise", 3, M02.palette.mid } },
+	twelve = { { "sickle", "crown", 5, M02.palette.mid }, { "sickle", "crown", 5, M02.palette.hot, 120 }, { "sickle", "crown", 5, M02.palette.mid, 240 } },
+	twelve_cut = { { "sickle", "sweep", 7, M02.palette.mid }, { "sickle", "sweep", 7, M02.palette.hot, 180, 0.08 } },
+	eight = { { "star", "wheel", 6, M02.palette.hot }, { "ring", "wheel", 6.4, M02.palette.mid } },
+	clear = { { "sickle", "sweep", 6, M02.palette.hot }, { "sickle", "sweep", 6, M02.palette.mid, 180, 0.11 } },
+	dawn = { { "orb", "rise", 2.8, "#CD6D0B" }, { "star", "wheel", 8, "#F4BE36" } },
+	dawn_corona = { { "ring", "rise", 7, "#DE9E35" }, { "star", "rise", 8, M02.palette.mid } },
+	dawn_burn = { { "sickle", "fall", 5, M02.palette.mid }, { "ring", "flare", 7, M02.palette.hot, 0, 0.34 } },
+})
 
 return M02

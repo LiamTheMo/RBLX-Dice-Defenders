@@ -13,6 +13,8 @@ local GLOWC = { VIOLET, VIOLET, DEEP }
 local SOUL = { STEEL, VIOLET, BASE } -- wisps: desaturated steel -> violet -> the sheet base #1F1B2E
 local SHARD = { PALE, VIOLET, STEEL }
 local RINGC = { STEEL, VIOLET, DEEP }
+local MAGENTA = { "#FF67E8", "#DA14B6", "#681277" }
+local VEIL = { "#88118D", "#561365", "#220E3A" }
 
 local function em(
 	id: string,
@@ -196,19 +198,23 @@ E11.beats = {
 		dur_ms = 2000,
 		loop = true,
 		layers = {
-			G.plate("idle_sigil", "SoulSpiral", "low", 0, 2000, 3.6, HEAD, -65, { att_offset = TIP, hold = true, count = 0, rate = 1 }),
+			G.plate("idle_sigil", "W2FrostSweep", "low", 0, 2000, 6.2, MAGENTA, -105, {
+				att_offset = TIP, hold = true, count = 0, rate = 1, speed = 0.01, size_start = 5,
+				light_emission = 0.34, alpha_keys = { { 0, 1 }, { 0.22, 0.25 }, { 0.7, 0.42 }, { 1, 1 } },
+			}),
 			G.stream(
 				"idle_souls",
 				"SPARKS",
-				"SoulWisp",
+				"Wisp1",
 				"low",
 				0,
 				2000,
 				2,
 				1.7,
-				1.05,
-				HEAD,
-				{ att_offset = { -1.8, 1.6, 0.4 }, emit_dir = "Top", spread = 25, hold = true, lifetime = 1.6 }
+				1.9,
+				MAGENTA,
+				{ att_offset = { -1.8, 1.6, 0.4 }, emit_dir = "Top", spread = 25, hold = true, lifetime = 1.6,
+					rot_speed = { 65, 100 }, light_emission = 0.42 }
 			),
 			G.stream(
 				"idle_shroud",
@@ -220,7 +226,7 @@ E11.beats = {
 				3,
 				1.65,
 				1.65,
-				SOUL,
+				VEIL,
 				{ att_offset = { 1.7, 0.7, 1.6 }, emit_dir = "Top", spread = 40, hold = true, lifetime = 1.4 }
 			),
 		},
@@ -318,7 +324,7 @@ E11.beats = {
 			},
 		},
 		F.beat("touch", 920, {
-			G.glow("touch_hand", "ShadowHand", "low", 0, 620, 4, HEAD, { speed = 2, emit_dir = "Top" }),
+			G.glow("touch_hand", "ShadowHand", "low", 0, 620, 4, HEAD, { speed = 2, emit_dir = "Right", att_offset = { -1.3, 0, 0 } }),
 			G.plate("touch_mark", "HexMark", "low", 100, 800, 4.5, HEAD, -90, { anchor = "ground" }),
 			G.flash("touch_star", "Star4", "full", 190, 2.25, HEAD),
 		}),
@@ -341,18 +347,35 @@ E11.beats = {
 		}),
 		F.beat("unmake", 610, {
 			G.flash("unmake_cross", "L07_SlashX2", "low", 0, 5.1, HEAD),
-			G.burst("unmake_shards", "Chip", "low", 70, 0.53, 12, 15, 0.72, SHARD),
+			G.burst("unmake_shards", "E11_HitShards2", "low", 70, 0.53, 12, 15, 0.72, SHARD),
 			G.glow("unmake_cloud", "CurlSmoke1", "full", 0, 590, 4.6, SOUL, { neon = false }),
 		}),
 		F.beat("remold", 960, {
-			F.link("remold_thread", HEAD, 0.22, 480),
-			G.glow("remold_grasp", "ShadowHand", "low", 0, 730, 4.4, HEAD, { size_start = 8 }),
-			G.plate("remold_seal", "SoulSpiral", "full", 120, 800, 7, HEAD, 190, { anchor = "ground" }),
-			G.ring("remold_break", "Shockwave", "full", 485, 460, 10, SHARD, { anchor = "ground" }),
+			F.link("remold_thread", MAGENTA, 0.22, 480),
+			-- The palm leans down and closes while the blade of light climbs around its target.
+			G.glow("remold_grasp", "ShadowHand", "low", 0, 730, 4.4, MAGENTA, {
+				size_start = 7, rot = { -36, -36 }, rot_speed = { -64, -64 },
+				att_offset = { 0, 1.65, 0 }, emit_dir = "Bottom", speed = 1.8, z_offset = 1.25,
+				light_emission = 0.32, alpha_keys = { { 0, 0.65 }, { 0.25, 0.22 }, { 0.7, 0.38 }, { 1, 1 } },
+			}),
+			G.plate("remold_seal", "W1WindRing", "full", 120, 800, 7, MAGENTA, 190, {
+				anchor = "ground", speed = 0.01, light_emission = 0.38,
+			}),
+			G.plate("remold_coil", "W2FrostSweep", "full", 65, 625, 4.3, MAGENTA, -420, {
+				anchor = "enemy", size_start = 7.5, speed = 3.4, att_offset = { 0, -0.65, 0 }, light_emission = 0.42,
+			}),
+			G.ring("remold_break", "ClawMark", "full", 485, 460, 4.5, MAGENTA, {
+				anchor = "enemy", orient = "FacingCamera", rot = { -45, -45 }, size_start = 2.5, z_offset = 1.3,
+				light_emission = 0.4, alpha_keys = { { 0, 0.14 }, { 0.45, 0.28 }, { 1, 1 } },
+			}),
 		}),
 		F.beat("remold_cast", 680, {
-			G.glow("remold_palm", "ShadowHand", "low", 0, 620, 4.8, HEAD, { att_offset = TIP }),
-			G.burst("remold_souls", "SoulWisp", "low", 110, 0.56, 6, 9, 1.25, SHARD, { att_offset = TIP, spread = 75, emit_dir = "Top" }),
+			G.glow("remold_palm", "ShadowHand", "low", 0, 620, 4.8, MAGENTA, {
+				att_offset = TIP, rot = { -22, -22 }, rot_speed = { -60, -60 }, light_emission = 0.35,
+			}),
+			G.burst("remold_souls", "Wisp1", "low", 110, 0.56, 6, 9, 2.2, MAGENTA, {
+				att_offset = TIP, spread = 75, emit_dir = "Top", light_emission = 0.38,
+			}),
 		}),
 	},
 	status = {

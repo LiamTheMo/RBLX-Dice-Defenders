@@ -9,6 +9,7 @@
 local Layout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Layout"))
 
 local BossClipLogic = require(script.Parent.BossClipLogic)
+local Stage = require(script.Parent.BossStageClips)
 local BossWalk = require(script.Parent.BossWalk)
 local Feel = require(script.Parent.Effects.Feel)
 
@@ -54,8 +55,11 @@ function BossClips.ClipsOf(boss: string): { [string]: Clip }
 			local folder = script.Parent:FindFirstChild("BossClipData")
 			local newRig = boss == "KingAnt" or boss == "MageOrc" or boss == "CrimsonKnight"
 			local module = if folder then folder:FindFirstChild(if newRig then boss .. "New" else boss) else nil
-			return if module and module:IsA("ModuleScript") then require(module) else nil
+			return Stage.For(boss, if module and module:IsA("ModuleScript") then require(module) else nil)
 		end)
+		if not ok then
+			warn(`BossClips: {boss} failed to load: {data}`)
+		end
 		if ok and type(data) == "table" and type(data.Clips) == "table" then
 			local clips: { [string]: Clip } = {}
 			for name, clip in data.Clips do
@@ -154,7 +158,10 @@ function BossClips.Stop(model: Model, blendOutMs: number?)
 		return
 	end
 	if a.stopAt == nil then
-		a.stopAt = math.min((Feel.Now() - a.start) * a.speed, if a.clip.Loop or a.opts.Freeze then math.huge else a.clip.Duration)
+		a.stopAt = math.min(
+			(Feel.Now() - a.start) * a.speed,
+			if a.clip.Loop or a.opts.Freeze then math.huge else a.clip.Duration
+		)
 	end
 	if blendOutMs then
 		a.blendOut = blendOutMs / 1000
@@ -184,8 +191,13 @@ function BossClips.Pose(model: Model): Override?
 		fire(model, a, ev)
 	end
 	a.last = t
-	local weight =
-		BossClipLogic.Weight(t, if clip.Loop or a.opts.Freeze then math.huge else clip.Duration, a.blendIn, a.blendOut, a.stopAt)
+	local weight = BossClipLogic.Weight(
+		t,
+		if clip.Loop or a.opts.Freeze then math.huge else clip.Duration,
+		a.blendIn,
+		a.blendOut,
+		a.stopAt
+	)
 	if weight == nil then
 		finish(model, a, a.stopAt ~= nil)
 		return nil
@@ -205,6 +217,12 @@ function BossClips.OnPhase(model: Model, abilityId: string, phase: string, castA
 	if phase == "windup" then
 		local o: Opts = if opts then table.clone(opts) else {}
 		o.Speed = o.Speed or BossClipLogic.SpeedFor(clip, "impact", castAt)
+		local impact = BossClipLogic.EventTime(clip, "impact")
+		if impact and castAt and not o.Offset then
+			-- If the speed cap cannot cover the remaining lead, skip only the
+			-- elapsed anticipation, keeping the strike on the server beat.
+			o.Offset = math.max(0, impact - castAt * (o.Speed or 1))
+		end
 		BossClips.Play(model, name, o)
 	elseif phase == "cast" and not BossClips.IsPlaying(model, name) then
 		local o: Opts = if opts then table.clone(opts) else {}

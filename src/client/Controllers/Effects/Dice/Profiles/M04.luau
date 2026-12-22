@@ -138,7 +138,7 @@ M04.beats = {
 				shape_in_out = "Outward",
 				att_offset = { 0, 0.4, 0 },
 			}),
-			M.steady("idle_shell", "GLOW", "KA_HexDome", "full", 7, SHELL, { 0, 0.4, 0 }, 0.82, false, 4),
+			M.steady("idle_shell", "GLOW", "KA_HexDome", "full", 7, SHELL, { 0, 0.4, 0 }, 0.78, false, -9),
 			M.pool("idle_pool", 9, { PINK, VIO, NAVY }),
 		},
 	},
@@ -332,6 +332,7 @@ M04.beats = {
 					{ emit_dir = "Front", spread = 25, att_offset = { 0, 0.8, -1 } }
 				),
 				G.pop("cb_flash", "FLASH", "Star12", "low", 0, 250, 9, WHITEV, 2, { att_offset = { 0, 1, -1.5 } }),
+				B.light("cb_void_light", "full", 0, 650, 19, 2.2, VIO),
 			},
 		},
 		{ -- [8] collapse c (RING + SPARKS + DECAL + CORE, 0.8 s): ULTIMATE, the stack crushes to a point (inward lines), a purple scar stays on the ground
@@ -396,5 +397,20 @@ M04.beats = {
 }
 
 M.fit(M04)
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(M04, {
+	summon = { { "orb", "orbit", 1.7, "#4B94FF" }, { "orb", "orbit", 1.7, "#FD3756", 180 } },
+	merge = { { "orb", "pull", 1.9, "#4B94FF" }, { "orb", "pull", 1.9, "#FD3756", 180 } },
+	flight = { { "orb", "skim", 0.92, "#4B94FF" }, { "orb", "skim", 0.92, "#FD3756", 180 } },
+	hit = { { "vortex", "flare", 4, M04.palette.mid } },
+	gather = { { "orb", "pull", 2, "#4B94FF" }, { "orb", "pull", 2, "#FD3756", 180 } },
+	red = { { "orb", "rise", 2.5, "#FD3756" } },
+	purple_cross = { { "ring", "lens", 6, "#4B94FF" }, { "ring", "lens", 6, "#FD3756", 180 } },
+	purple_burst = { { "vortex", "flare", 7, M04.palette.mid }, { "ring", "flare", 8, M04.palette.hot, 0, 0.09 } },
+	collapse_fuse = { { "orb", "pull", 3, "#4B94FF" }, { "orb", "pull", 3, "#FD3756", 180 } },
+	collapse_beam = { { "funnel", "coil", 7, M04.palette.mid } },
+	collapse_crush = { { "orb", "lens", 4.5, "#140C22" }, { "vortex", "lens", 8, M04.palette.mid } },
+})
 
 return M04

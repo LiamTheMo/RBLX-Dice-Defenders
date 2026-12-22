@@ -12,7 +12,7 @@ local function paper(id: string, size: number, n: number)
 end
 
 local function seal(id: string, size: number, duration: number)
-	return {
+	local beat = {
 		name = id,
 		dur_ms = duration,
 		layers = {
@@ -31,6 +31,23 @@ local function seal(id: string, size: number, duration: number)
 			}),
 		},
 	}
+	local stamp = beat.layers[2]
+	stamp.anchor = "ground"
+	stamp.emit_dir, stamp.orient, stamp.speed = "Top", "VelocityPerpendicular", 0.01
+	stamp.rot_speed = { -48, -48 }
+	if id == "rain_tag" then
+		-- A separate falling slip lands on each marked enemy before its seal.
+		table.insert(beat.layers, em("rain_slip", "CORE", "SealTag", "low", 0, 280, 1.45, PAPER, "snap", "linearOut", {
+			count = 1, lifetime = 0.28, att_offset = { 0, 3.4, 0 }, emit_dir = "Bottom", speed = 12,
+			rot = { -18, 18 }, rot_speed = { -70, 70 }, neon = false,
+			alpha_keys = { { 0, 0.2 }, { 0.85, 0 }, { 1, 1 } },
+		}))
+		for i = 1, 2 do
+			local layer = beat.layers[i]
+			layer.start_ms, layer.dur_ms, layer.lifetime = 230, duration - 230, (duration - 230) / 1000
+		end
+	end
+	return beat
 end
 
 return {
@@ -52,7 +69,7 @@ return {
 			M.signal("rain_cast", "GlyphRing", INK, 4, "SealTag", PAPER, 5),
 			seal("rain_tag", 2.5, 1000),
 		},
-		merge = B.merge("c13", INK, HOT, "SealTag"),
-		summon = B.summon("c13", PAPER, "SealTag"),
+		merge = B.merge("c13", INK, HOT, "SealTag", "GlyphRing"),
+		summon = B.summon("c13", PAPER, "SealTag", "SealTag"),
 	},
 }

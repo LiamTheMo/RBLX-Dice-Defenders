@@ -371,6 +371,10 @@ E03.beats = {
 					neon = true,
 				}),
 				G.flash("dwh_flash", "W2IceGlint", "low", 0, 3.2, HOT),
+				G.ring("dwh_spires", "IcicleFan", "full", 90, 480, 4.6, HOT, {
+					anchor = "ground", orient = "FacingCamera", speed = 2, size_start = 1.2,
+					alpha_keys = { { 0, 1 }, { 0.24, 0.12 }, { 0.62, 0.26 }, { 1, 1 } },
+				}),
 				G.plate("dwh_crown", "FrostCrown", "low", 0, 1100, 5, { WHITE, ICE, BODY }, 90, { anchor = "ground" }),
 			},
 		},

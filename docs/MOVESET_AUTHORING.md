@@ -1,6 +1,6 @@
 # Moveset authoring guide
 
-For agents writing the pip rows of a die. Design background and the per-die drafts: [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md). Everything below is built and covered by specs; **nothing is verified in Roblox Studio**.
+For authors writing the pip rows of a die. [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) covers the design and per-die drafts. [DICE_DECKS.md](DICE_DECKS.md) covers matching pairs, deck strategy and Studio simulation results.
 
 ## 1. What a die gets at each pip (tower-defense upgrade tiers)
 
@@ -29,6 +29,10 @@ Why `Shared`, not `Server/Config`: the client draws the pip rows, so the text ge
 A die with no entry is on the PLACEHOLDER (`Shared/PipTiers`: +6% / +8%, +4% speed / +10%, +6% speed per tier, every die the same). The moment you add an entry the placeholder stops for that die. The spec `piptext.spec.luau` prints the list of dice still on placeholder rows ("progress"). An entry for a Legendary, Mythic or Secret die with no Evo data keeps the placeholder Evo bonus until you add Evo moves or effects.
 
 ## 3. Entry schema
+
+Use `on = "Merged"` with `pvePair = true` for a reward that fires once when both consumed dice match in Solo or Co-op. The pip threshold applies to the consumed dice. Ordinary `Merged` rows continue to run independently for each consumed die.
+
+For a matching pair, `copyNeighbour = true` chooses the result type before normal merge bookkeeping. A `Spawn` effect with `copyResult = true` creates a fresh pip-1 die of the result type without running summon hooks. A `PipUp` marker includes the upgraded cells in `Cl` and the recipient seat in `ClSeat`. See `tests/luau/pair_moves.spec.luau` for the board and lane edge cases.
 
 ```lua
 Rare.luau:  return { R01 = { meters = {...}, moves = { move, move, ... }, capstone = {...} } }

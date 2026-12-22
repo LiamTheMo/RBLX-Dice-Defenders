@@ -73,16 +73,20 @@ function W1CommonsBuild.light(id: string, tier: string, at: number, dur: number,
 	}
 end
 
--- Merge / summon flourishes (not in the briefs): one ring + glints, one glow + motes, in the die palette.
-function W1CommonsBuild.merge(p: string, ramp: { string }, glint: string, mote: string): { [string]: any }
+-- Keep two emitters on the low tier. The optional motif replaces the generic
+-- plate or glow so a merge stays legible even when several dice change at once.
+function W1CommonsBuild.merge(p: string, ramp: { string }, glint: string, mote: string, ring: string?): { [string]: any }
 	local em = W1CommonsBuild.em
 	return {
 		dur_ms = 350,
 		layers = {
-			em(p .. "_merge_ring", "RING", "RingThin", "low", 0, 300, 4, ramp, "outCubic", "linearOut", {
+			em(p .. "_merge_ring", "RING", ring or "RingThin", "low", 0, 300, if ring then 5.2 else 4, ramp, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
-				att_offset = { 0, 1.8, 0 },
+				att_offset = { 0, if ring then -1.85 else 1.8, 0 },
+				speed = if ring then 0.01 else nil,
+				size_start = if ring then 2.8 else nil,
+				rot_speed = if ring then { 120, 120 } else nil,
 				orient = "VelocityPerpendicular",
 				emit_dir = "Top",
 				neon = true,
@@ -91,6 +95,8 @@ function W1CommonsBuild.merge(p: string, ramp: { string }, glint: string, mote: 
 				count = 4,
 				lifetime = 0.4,
 				speed = 6,
+				drag = if ring then 4 else nil,
+				att_offset = if ring then { 0, 1.9, 0 } else nil,
 				spread = 180,
 				neon = true,
 			}),
@@ -98,21 +104,28 @@ function W1CommonsBuild.merge(p: string, ramp: { string }, glint: string, mote: 
 	}
 end
 
-function W1CommonsBuild.summon(p: string, ramp: { string }, mote: string): { [string]: any }
+function W1CommonsBuild.summon(p: string, ramp: { string }, mote: string, emblem: string?): { [string]: any }
 	local em = W1CommonsBuild.em
 	return {
 		dur_ms = 300,
 		layers = {
-			em(p .. "_sum_glow", "GLOW", "SoftGlow", "low", 0, 300, 2.4, ramp, "outCubic", "linearOut", {
+			em(p .. "_sum_glow", "GLOW", emblem or "SoftGlow", "low", 0, 300, 2.4, ramp, "outCubic", "linearOut", {
 				count = 1,
 				lifetime = 0.3,
-				alpha_keys = { { 0, 0.5 }, { 1, 1 } },
+				alpha_keys = if emblem then { { 0, 0.1 }, { 0.45, 0.2 }, { 1, 1 } } else { { 0, 0.5 }, { 1, 1 } },
+				att_offset = if emblem then { 0, 2.15, 0 } else nil,
+				emit_dir = if emblem then "Top" else nil,
+				speed = if emblem then 1.5 else nil,
+				orient = if emblem then "FacingCameraWorldUp" else nil,
 				neon = true,
 			}),
 			em(p .. "_sum_sparks", "SPARKS", mote, "low", 0, 300, 0.4, ramp, "linearOut", "linearOut", {
 				count = 3,
 				lifetime = 0.4,
-				speed = 2.5,
+				speed = if emblem then 7 else 2.5,
+				emit_dir = if emblem then "Top" else nil,
+				drag = if emblem then 5 else nil,
+				att_offset = if emblem then { 0, 1.9, 0 } else nil,
 				spread = 60,
 				neon = true,
 			}),

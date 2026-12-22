@@ -171,7 +171,12 @@ test("every row of every deck die has a non-empty Value, on the board or not", f
 	place(state, 5, "C01", 3)
 	for _, id in { "C01", "XR05", "C03" } do -- C01 on board, the others off
 		local stats = DiceStats.Of(state, 1, id)
-		local model = Logic.build({ Id = id, Stats = stats, Now = 0, GemBonus = { Total = 10, Sources = { { Name = "VIP", Pct = 10 } } } })
+		local model = Logic.build({
+			Id = id,
+			Stats = stats,
+			Now = 0,
+			GemBonus = { Total = 10, Sources = { { Name = "VIP", Pct = 10 } } },
+		})
 		for _, section in model.Sections do
 			for _, r in section.Rows do
 				if r.Text == nil then -- ability rows are a label plus a wrapped line, no value column

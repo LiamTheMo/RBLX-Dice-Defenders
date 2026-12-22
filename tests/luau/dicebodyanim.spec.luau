@@ -1,31 +1,24 @@
--- DiceBodyAnim (docs/DICE_BODY_ANIM.md): the pure pose math (mode, weight, compose, poseAt) and the baked body clips of the 17
--- World 1 dice (C01 under its key prefix C01B). NOT covered (Studio): the mesh capture / BulkMoveTo on a real board die, hooks,
+-- DiceBodyAnim (docs/DICE_BODY_ANIM.md): pose math and every baked and generated body track.
+-- NOT covered (Studio): the mesh capture / BulkMoveTo on a real board die, hooks,
 -- how it looks.
 local Dice = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects.Dice
 local Body = require(Dice.DiceBodyAnim)
 local A = require(Dice.FxAnimLogic)
 local Data = Dice.ClipData
 
-local IDS = {
-	"C01",
-	"C02",
-	"C03",
-	"C04",
-	"C05",
-	"R01",
-	"R02",
-	"R03",
-	"R04",
-	"E01",
-	"E02",
-	"E03",
-	"L01",
-	"L02",
-	"M01",
-	"S03",
-	"S04",
-}
+local Overhaul = require(game:GetService("ReplicatedStorage").Shared.DiceOverhaul)
+local BodyClips = require(Dice.BodyClips)
+local IDS = {}
+for id in Overhaul.Dice do
+	table.insert(IDS, id)
+end
+for id in Overhaul.MoveRouted do
+	table.insert(IDS, id)
+end
 local function clipsOf(id)
+	if Overhaul.MoveRouted[id] then
+		return BodyClips.get(id)
+	end
 	local key = if id == "C01" then "C01B" else id
 	local d = require(Data[key])
 	return d[key .. "_idle"], d[key .. "_fire"], d[key .. "_cast"], key
@@ -47,8 +40,8 @@ local function scan(clip)
 	return maxP, maxA, minS, maxS, moved
 end
 
-test("every W1 die has idle / fire / cast with a moving die track, valid and in safe bounds", function()
-	expectEq(#IDS, 17, "dice")
+test("every die has idle / fire / cast with a moving die track, valid and in safe bounds", function()
+	expectEq(#IDS, 64, "dice")
 	for _, id in IDS do
 		local idle, fire, cast = clipsOf(id)
 		expect(idle and fire and cast, id .. " clips present")

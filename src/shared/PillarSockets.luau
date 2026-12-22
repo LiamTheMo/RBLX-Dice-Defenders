@@ -1,5 +1,5 @@
 --!strict
--- Courtyard pavers for boss pillars (shared so the server weapon hit test can read them). Keep the first two Duel slots on the wider shoulders.
+-- Standing spots for boss pillars (shared so the server weapon hit test can read them).
 -- Effects fit a radius of 2 studs in Solo and Coop, 1.8 / 1.8 / 1.1 in Duel.
 local Layout = require(script.Parent.Layout)
 
@@ -12,7 +12,7 @@ local function row(origin: Vector3, x1: number, z1: number, x2: number, z2: numb
 	})
 end
 
--- World 1 (Rift Dungeon): open floor inside Layout.WalkBounds (a player can reach every socket), clear of paths, props and the medallions.
+-- Worlds 1 and 2 (Rift Dungeon, Infinite Rooms; the 1v1 slots stand between the two halls): open floor inside Layout.WalkBounds (a player can reach every socket), clear of paths, props and the medallions.
 local W1 = table.freeze({
 	Solo = table.freeze({ row(Layout.ORIGIN, -28, 6, 28, -8, 28, 8) }),
 	Coop = table.freeze({
@@ -20,26 +20,25 @@ local W1 = table.freeze({
 		row(Layout.COOP_ORIGIN, 10, 14, 20, 14, 30, 14),
 	}),
 	Duel = table.freeze({
-		row(Layout.DUEL_ORIGIN, -40, 14, -28, 14, -16, 14),
-		row(Layout.DUEL_ORIGIN, 16, 14, 28, 14, 40, 14),
+		row(Layout.DUEL_ORIGIN, -3, -9, -3, 0, -3, 9),
+		row(Layout.DUEL_ORIGIN, 3, -9, 3, 0, 3, 9),
 	}),
 })
 
-local W2 = table.freeze({
-	Solo = table.freeze({ row(Layout.ORIGIN, -20.3, -8.5, -20.3, -3.5, -20.3, 1.5) }),
-	Coop = table.freeze({
-		row(Layout.COOP_ORIGIN, 18.9, -5.6, 18.7, -11, 23.7, -4.5),
-		row(Layout.COOP_ORIGIN, 17.7, 4.6, 17.25, 10.3, 18.5, 16.8),
-	}),
+-- World 3 (Spiral Town): the left forecourt in Solo, the pavement below the boards in Co-op and Duel.
+local W3 = table.freeze({
+	Solo = table.freeze({ row(Layout.ORIGIN, -19.8, -9.8, -19.8, -5.2, -19.8, -0.6) }),
+	Coop = W1.Coop,
 	Duel = table.freeze({
-		row(Layout.DUEL_ORIGIN, 22.9, -19.6, 22.7, -9.6, -15.9, -24.4),
-		row(Layout.DUEL_ORIGIN, -23.6, 4.8, 23.3, 7, -22.05, 16.2),
+		row(Layout.DUEL_ORIGIN, -38, 13, -28, 13, -18, 13),
+		row(Layout.DUEL_ORIGIN, 18, 13, 28, 13, 38, 13),
 	}),
 })
+local SETS = { W1, W1, W3 }
 
 -- Indexed by mode; follows Layout.World() (the server sets it around a weapon hit, the client per run).
 return setmetatable({}, {
 	__index = function(_, mode)
-		return (if Layout.World() == 1 then W1 else W2)[mode]
+		return (SETS[Layout.World()] or W1)[mode]
 	end,
 })

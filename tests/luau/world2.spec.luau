@@ -96,16 +96,16 @@ test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 
 			expect(travelled > 0, key .. " moves")
 		end
 	end
-	local solo = Layout.Path(1, "Solo")
-	local corners = { { -20.3, -15.5 }, { -20.3, -13.1 }, { 20.9, -13.1 }, { 20.9, 13.1 }, { -20.3, 13.1 }, { -20.3, 7 } }
-	expect(#solo == #corners, "solo gate and turn count")
-	for i, point in corners do
-		local target = Layout.ORIGIN + Vector3.new(point[1], Layout.Y, point[2])
-		expect((solo[i] - target).Magnitude < 0.001, "solo gate or turn " .. i)
-	end
-	expect(Layout.PositionAt(Layout.PathLength, 1, "Coop").X == Layout.COOP_ORIGIN.X + 19.37, "coop branch end")
-	expect(Layout.PositionAt(0, 1, "Duel").Z == Layout.DUEL_ORIGIN.Z - 22.1, "duel seat 1 portal")
-	expect(Layout.PositionAt(0, 2, "Duel").Z == Layout.DUEL_ORIGIN.Z + 21.5, "duel seat 2 portal")
+	expect(
+		(Layout.Path(1, "Solo")[1] - Layout.ORIGIN - Vector3.new(-28, Layout.Y, -20)).Magnitude < 0.001,
+		"solo entrance"
+	)
+	expect(
+		Layout.PositionAt(Layout.PathLength, 1, "Coop").X == Layout.COOP_ORIGIN.X,
+		"both co-op lanes end at the middle gate"
+	)
+	expect(Layout.PositionAt(0, 1, "Duel").X == Layout.DUEL_ORIGIN.X - 56, "duel seat 1 portal")
+	expect(Layout.PositionAt(0, 2, "Duel").X == Layout.DUEL_ORIGIN.X + 56, "duel seat 2 portal")
 	-- equal timing: the balance distance maps to the same fraction of the route in both worlds
 	expect(Layout.PositionAt(Layout.PathLength / 2, 1, "Solo") ~= w1.Solo1[2], "w2 differs")
 	Layout.SetWorld(1)
@@ -171,3 +171,40 @@ test("World 2 enemies have x2 HP", function()
 	expect(#a.queue > 0 and #b.queue > 0, "both waves queued")
 	expectEq(b.queue[1].hp, math.floor(a.queue[1].hp * Balance.World2.HpMul + 0.5), "slot 1 HP x2")
 end)
+
+for world, mapX in { [2] = Layout.W2_MAP_X, [3] = Layout.W3_MAP_X } do
+	test(`World {world}: own map, World 1's co-op junction, side-by-side boards, routes clear of every cell`, function()
+		expectEq(table.concat(Layout.MapPath("Coop", world), "."), `World{world}.Coop`, "map path")
+		expectEq(Layout.MapShift("Solo", world), Layout.ORIGIN.X - mapX.Solo, "map shift")
+		local w1Coop = Layout.Path(1, "Coop")
+		Layout.SetWorld(world)
+		expect(
+			(Layout.PositionAt(Layout.PathLength, 1, "Coop") - w1Coop[#w1Coop]).Magnitude < 1,
+			"co-op exit as in World 1"
+		)
+		expect(
+			(Layout.PositionAt(Layout.CoopJunction, 1, "Coop") - Layout.PositionAt(Layout.CoopJunction, 2, "Coop")).Magnitude
+				< 0.5,
+			"the co-op lanes meet at the server's junction distance"
+		)
+		for _, key in { "Solo", "Coop", "Duel" } do
+			for seat = 1, if key == "Solo" then 1 else 2 do
+				for d = 0, Layout.PathLength, 2 do
+					local p = Layout.PositionAt(d, seat, key)
+					expectEq(p.Y, Layout.Y, key .. " Y")
+					for viewer = 1, if key == "Solo" then 1 else 2 do
+						for cell = 1, 15 do
+							local c = Layout.CellPosition(cell, viewer, key)
+							expect(
+								math.max(math.abs(p.X - c.X), math.abs(p.Z - c.Z)) >= 5,
+								`{key} S{seat} route crosses cell {cell}`
+							)
+						end
+					end
+				end
+				expectEq(Layout.DiceYaw(key, seat), math.pi, "every seat is seen from the south")
+			end
+		end
+		Layout.SetWorld(1)
+	end)
+end

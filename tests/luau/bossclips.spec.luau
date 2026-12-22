@@ -149,38 +149,41 @@ test("RigJoint reads a Motor6D part or a Bone, never Part1 of a Bone", function(
 	expectEq(RigJoint.Position(nil, "Head"), nil, "no rig")
 end)
 
-test("CrimsonKnight BladeRush is a weighty cleave: coil, hold, accelerating swing, impact at 1.0 s, slow recovery", function()
-	local ok, data = pcall(function()
-		return require(Controllers.BossClipData.CrimsonKnight)
-	end)
-	expect(ok, "CrimsonKnight clip data loads")
-	local c = (data :: any).Clips.CrimsonKnight_BladeRush
-	expect(c ~= nil and c.Hold == true and not c.Loop, "BladeRush is a held one-shot")
-	expect(c.Duration >= 1.6 and c.Duration <= 2.0, "total 1.6-2.0 s, got " .. c.Duration)
-	local cast = require(game:GetService("ReplicatedStorage").Shared.BossAbilityLib).Abilities.BladeRush.CastAt
-	expect(math.abs(Logic.EventTime(c, "impact") - cast) < 0.05, "impact marker lines up with the server cast beat")
-	-- swing speed of the chest (rad per frame): near zero in the hold, climbing into the impact, high at the impact, then eased out
-	local q = c.Joints.Chest
-	local function step(f) -- frame f (1-based) -> f + 1
-		local i, j = (f - 1) * 7, f * 7
-		local d = math.abs(q[i + 4] * q[j + 4] + q[i + 5] * q[j + 5] + q[i + 6] * q[j + 6] + q[i + 7] * q[j + 7])
-		return 2 * math.acos(math.min(d, 1))
+test(
+	"CrimsonKnight BladeRush is a weighty cleave: coil, hold, accelerating swing, impact at 1.0 s, slow recovery",
+	function()
+		local ok, data = pcall(function()
+			return require(Controllers.BossClipData.CrimsonKnight)
+		end)
+		expect(ok, "CrimsonKnight clip data loads")
+		local c = (data :: any).Clips.CrimsonKnight_BladeRush
+		expect(c ~= nil and c.Hold == true and not c.Loop, "BladeRush is a held one-shot")
+		expect(c.Duration >= 1.6 and c.Duration <= 2.0, "total 1.6-2.0 s, got " .. c.Duration)
+		local cast = require(game:GetService("ReplicatedStorage").Shared.BossAbilityLib).Abilities.BladeRush.CastAt
+		expect(math.abs(Logic.EventTime(c, "impact") - cast) < 0.05, "impact marker lines up with the server cast beat")
+		-- swing speed of the chest (rad per frame): near zero in the hold, climbing into the impact, high at the impact, then eased out
+		local q = c.Joints.Chest
+		local function step(f) -- frame f (1-based) -> f + 1
+			local i, j = (f - 1) * 7, f * 7
+			local d = math.abs(q[i + 4] * q[j + 4] + q[i + 5] * q[j + 5] + q[i + 6] * q[j + 6] + q[i + 7] * q[j + 7])
+			return 2 * math.acos(math.min(d, 1))
+		end
+		local hold, early, atImpact, late = 0, 0, 0, 0
+		for f = 15, 17 do
+			hold = math.max(hold, step(f))
+		end
+		for f = 20, 23 do
+			early = math.max(early, step(f))
+		end
+		for f = 28, 32 do
+			atImpact = math.max(atImpact, step(f))
+		end
+		for f = 46, 53 do
+			late = math.max(late, step(f))
+		end
+		expect(hold < 0.05, "the hold is nearly still, " .. hold)
+		expect(atImpact > 2.3 * early, "accelerates: " .. early .. " -> " .. atImpact)
+		expect(atImpact > 0.05, "a big turn through the impact " .. atImpact)
+		expect(late < 0.5 * atImpact, "slow recovery " .. late)
 	end
-	local hold, early, atImpact, late = 0, 0, 0, 0
-	for f = 15, 17 do
-		hold = math.max(hold, step(f))
-	end
-	for f = 20, 23 do
-		early = math.max(early, step(f))
-	end
-	for f = 28, 32 do
-		atImpact = math.max(atImpact, step(f))
-	end
-	for f = 46, 53 do
-		late = math.max(late, step(f))
-	end
-	expect(hold < 0.05, "the hold is nearly still, " .. hold)
-	expect(atImpact > 2.3 * early, "accelerates: " .. early .. " -> " .. atImpact)
-	expect(atImpact > 0.05, "a big turn through the impact " .. atImpact)
-	expect(late < 0.5 * atImpact, "slow recovery " .. late)
-end)
+)

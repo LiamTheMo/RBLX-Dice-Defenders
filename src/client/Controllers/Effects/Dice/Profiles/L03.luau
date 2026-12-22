@@ -13,7 +13,7 @@ local em = B.em
 
 local L03 = {}
 
-local BLUE, PALE, MOON, DEEP, CRIM, INK = "#74B9FF", "#EFF8FF", "#FFFFFF", "#1A417C", "#C8283C", "#1A1030"
+local BLUE, PALE, DEEP, CRIM, INK = "#74B9FF", "#EFF8FF", "#1A417C", "#C8283C", "#1A1030"
 local RAMP = { PALE, BLUE, DEEP }
 local SOFT = { PALE, BLUE, BLUE }
 local RED = { "#FF8A98", CRIM, "#5A0C18" }
@@ -88,10 +88,11 @@ L03.beats = {
 				lifetime = 2,
 				size_start = 1.8,
 				speed = 1.8,
-				spread = 4,
+				spread = 14,
 				emit_dir = "Front",
-				rot = { -8, -8 },
-				att_offset = { 0, 1.8, -2.2 },
+				rot = { 14, 14 },
+				rot_speed = { -36, -36 },
+				att_offset = { 1.35, 2.4, -1.5 },
 				alpha_keys = { { 0, 0.5 }, { 0.5, 0.55 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -493,5 +494,21 @@ L03.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L03, {
+	summon = { { "sickle", "orbit", 4.5, L03.palette.hot }, { "star", "orbit", 1.5, L03.palette.mid, 180 } },
+	merge = { { "sickle", "pull", 4, L03.palette.mid }, { "sickle", "pull", 4, L03.palette.hot, 180 } },
+	flight = { { "sickle", "skim", 2.1, L03.palette.hot } },
+	hit = { { "sickle", "sweep", 4.6, L03.palette.mid } },
+	split = { { "sickle", "sweep", 5, L03.palette.mid }, { "sickle", "sweep", 5, L03.palette.hot, 180 } },
+	fan = { { "sickle", "crown", 4, L03.palette.mid, -55 }, { "sickle", "crown", 5, L03.palette.hot, 0, 0.09 }, { "sickle", "crown", 4, L03.palette.mid, 55, 0.17 } },
+	reach = { { "streak", "dash", 6, L03.palette.hot, 90 } },
+	moonmark = { { "ring", "lens", 5, "#E63A50" } },
+	crimson = { { "sickle", "sweep", 5, "#FA2350" } },
+	eclipse_gather = { { "orb", "rise", 4, "#140C22" }, { "ring", "wheel", 7, L03.palette.hot } },
+	eclipse_rain = { { "sickle", "fall", 5, L03.palette.hot, -60 }, { "sickle", "fall", 4, L03.palette.mid, 60, 0.18 } },
+	eclipse_exec = { { "sickle", "sweep", 6, "#FF535D" } },
+})
 
 return L03

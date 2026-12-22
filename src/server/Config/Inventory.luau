@@ -7,6 +7,7 @@
 --   Slot = cosmetic equip slot
 local Dice = require(script.Parent.Dice)
 local Validate = require(script.Parent.Parent.Rules.Validate)
+local EvoMats = require(script.Parent.EvoMats)
 
 local function entry(fields)
 	if fields.Use then
@@ -237,6 +238,14 @@ Inventory.Weapons = table.freeze({
 		}),
 	}),
 })
+
+do -- evolution materials (Config/EvoMats): ores, cores, hearts and die relics join the Items map
+	local merged = table.clone(Inventory.Items)
+	for id, def in EvoMats.Items do
+		merged[id] = entry({ Name = def.Name, Rarity = def.Rarity, Kind = def.Kind, Description = def.Description })
+	end
+	Inventory.Items = table.freeze(merged)
+end
 
 -- Ids share one namespace with each other and with dice (letter + two digits).
 local seen = {}

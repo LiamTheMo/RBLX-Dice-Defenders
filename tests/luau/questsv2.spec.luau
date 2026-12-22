@@ -101,7 +101,10 @@ test("DailySet and WeeklySet are deterministic, one per group, and never repeat 
 	for _ in seen do
 		n += 1
 	end
-	expectEq(n, 20, "all 20 dailies rotate in")
+	-- DC6 (Challenge) stays out while Challenges are locked: it could never be done and would hold the Daily Chest shut
+	local locked = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks).Definitions.Challenges.Locked
+	expectEq(n, if locked then 20 else 21, "every doable daily rotates in")
+	expectEq(seen.DC6 == true, not locked, "Challenge daily only while open")
 	expectEq(#Config.Pools.Weekly.Grind + #Config.Pools.Weekly.Skill + #Config.Pools.Weekly.Collect, 12, "12 weeklies")
 end)
 

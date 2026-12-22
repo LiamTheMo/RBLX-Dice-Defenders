@@ -61,7 +61,7 @@ local function dieTotals(id: string, entry: any, rarity: string): (number, numbe
 	end
 	local gold = 0
 	for l = 1, level - 1 do
-		copies += Progression.CopiesFor(rarity, l) or 0
+		copies += Progression.DieLevel.RefundCopiesBy[rarity][l] or 0
 		gold += Progression.GoldCost(rarity, l) or 0
 	end
 	if Validate.IsInt(entry.Mas, 1, DieMastery.Max(rarity)) then

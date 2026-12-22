@@ -3,7 +3,6 @@ local Frost = require(Effects.FrostState)
 local Data = require(Effects.BossFxData)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Layout = require(Shared.Layout)
-local Bosses = require(Shared.Bosses)
 local BossAbilityLib = require(Shared.BossAbilityLib)
 
 test("legacy frost playback retains its one-second windup and accepted phases", function()
@@ -12,7 +11,7 @@ test("legacy frost playback retains its one-second windup and accepted phases", 
 	do
 		local cfg = BossAbilityLib.Abilities[id]
 		expectEq(cfg.Id, id, variant)
-		expectEq(Bosses.Info[variant].Abilities[1], id, variant)
+		expectEq(cfg.Fx, variant, "legacy effect routing " .. id)
 		expectEq(cfg.CastAt, 1, variant)
 		expectEq(cfg.ClipSeconds, 1.8, variant)
 	end

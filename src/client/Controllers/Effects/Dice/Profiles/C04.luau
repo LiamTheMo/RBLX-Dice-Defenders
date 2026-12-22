@@ -352,16 +352,29 @@ C04.beats = {
 			},
 		},
 	},
+	summon = {
+		dur_ms = 340,
+		layers = {
+			em("spawn_fangs", "RING", "FangRing", "low", 0, 300, 4.8, HOT, {
+				count = 1, lifetime = 0.3, size_start = 1.2, att_offset = GROUND,
+				orient = "VelocityPerpendicular", emit_dir = "Top", neon = true,
+			}),
+			em("spawn_venom", "SPARKS", "C04_Drop", "low", 40, 300, 0.52, DROP, {
+				count = 4, lifetime = 0.3, att_offset = CLUSTER, emit_dir = "Top",
+				speed_range = { 4, 7 }, spread = 40, drag = 4, accel = { 0, -9, 0 }, neon = true,
+			}),
+		},
+	},
 	merge = {
 		dur_ms = 350,
 		layers = {
-			em("merge_ring", "RING", "RingThin", "low", 0, 300, 4, { CORE, LIME, DEEP }, {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, 1.4, 0 },
+			em("merge_ring", "RING", "W1VenomPool", "low", 0, 300, 5, { CORE, LIME, DEEP }, {
+				count = 1, lifetime = 0.3, size_start = 1.2, att_offset = GROUND,
+				speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular", rot_speed = { 90, 90 },
 				neon = true,
 			}),
 			em("merge_sparks", "SPARKS", "Bubble", "low", 0, 350, 0.5, DROP, {
+				att_offset = CLUSTER, drag = 3, accel = { 0, -13, 0 },
 				count = 3,
 				lifetime = 0.5,
 				speed_range = { 3, 7 },

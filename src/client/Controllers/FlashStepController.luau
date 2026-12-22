@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 
 local CastButton = require(script.Parent.CastButton)
 local DropCutscene = require(script.Parent.Play.DropCutscene.DropCutscene)
+local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local FlashStepLogic = require(script.Parent.FlashStepLogic)
 local LoadingScreen = require(script.Parent.LoadingScreen)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
@@ -274,12 +275,13 @@ function FlashStepController.Step()
 	step = s
 	humanoid.AutoRotate = false
 	streaks(root.Position, dir)
+	Feedback.Play("FlashVanish", "sfxVolume")
 	fadeBody(s.saved, true, FlashStepLogic.VANISH)
 	RunService:UnbindFromRenderStep(BIND)
 	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, cameraStep)
 	s.conn = RunService.PreSimulation:Connect(function(dt)
 		local _, h, r = parts()
-		if r == nil or h == nil or h.Health <= 0 then
+		if r == nil or h == nil or h.Health <= 0 or r ~= root then
 			finish(s)
 			return
 		end
@@ -292,6 +294,7 @@ function FlashStepController.Step()
 		r.AssemblyLinearVelocity = Vector3.new(dir.X, 0, dir.Z) * (delta / math.max(dt, 1e-3)) + Vector3.yAxis * v.Y
 		if s.t >= FlashStepLogic.DURATION then
 			finish(s)
+			Feedback.Play("FlashArrival", "sfxVolume")
 		end
 	end)
 end

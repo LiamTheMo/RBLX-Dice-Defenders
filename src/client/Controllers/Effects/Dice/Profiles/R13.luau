@@ -3,7 +3,15 @@
 local G = require(script.Parent.Parent.W1EpicRareFx)
 local F = require(script.Parent.Parent.EpicMoveFx)
 local red = { "#F1C5BF", "#C42D42", "#530C21" }
-local config = { ramp = red, glint = "#F1C5BF", ring = "RingThin", mote = "Chip" }
+local config = { ramp = red, glint = "#F1C5BF", ring = "RingThin", mote = "BloodBead" }
+
+local function arrow()
+	local beat = F.flight("ArrowStreak", "ThinStreak", "BloodBead", red, 0, 0.28)
+	local tip = beat.layers[1]
+	tip.aim, tip.emit_dir, tip.spread, tip.orient = true, "Front", 0, "VelocityParallel"
+	tip.speed, tip.squash = 0.2, -0.42
+	return beat
+end
 
 local function shot(name: string, size: number, width: number)
 	return F.beat(name, 400, {
@@ -19,7 +27,7 @@ local function shot(name: string, size: number, width: number)
 			5,
 			0.45,
 			red,
-			{ emit_dir = "Bottom", spread = 50 }
+			{ emit_dir = "Bottom", spread = 50, accel = { 0, -18, 0 }, drag = 2, neon = false }
 		),
 	})
 end
@@ -51,10 +59,10 @@ local R13 = {
 				G.plate(
 					"idle_oath",
 					"RingThin",
-					"full",
+					"low",
 					0,
 					1600,
-					3.4,
+					5.1,
 					red,
 					40,
 					{ rate = 0.6, count = 0, att_offset = { 0, -1.8, 0 } }
@@ -65,7 +73,7 @@ local R13 = {
 			G.flash("fire_tip", "Star4", "low", 0, 1.9, red, { att_offset = { 0, 1.4, 0 } }),
 			G.burst("fire_flecks", "Chip", "full", 0, 0.25, 3, 3, 0.3, red),
 		}),
-		flight = F.flight("ArrowStreak", "ThinStreak", "Chip", red, 0, 0.34),
+		flight = arrow(),
 		hit = F.hits("Star4", "RingThin", "PipFangDrops", red),
 		ability = {
 			shot("piercing_arrow", 2.4, 0.24),
@@ -81,7 +89,7 @@ local R13 = {
 				G.stream(
 					"pool_drops",
 					"SPARKS",
-					"Chip",
+					"BloodBead",
 					"full",
 					0,
 					3000,
@@ -95,7 +103,7 @@ local R13 = {
 			F.beat("comet_launch", 550, {
 				G.ring("comet_charge", "RingThick", "low", 0, 450, 6.2, red),
 				G.flash("comet_flare", "Flare", "low", 140, 4.4, red),
-				G.burst("comet_fragments", "Chip", "full", 100, 0.45, 8, 9, 0.65, red),
+				G.burst("comet_fragments", "BloodBead", "full", 100, 0.45, 8, 9, 0.65, red),
 			}),
 			shot("comet_hit", 4.2, 0.45),
 		},

@@ -111,7 +111,7 @@ M03.beats = {
 				"low",
 				5.4,
 				GHOST,
-				{ -2.8, 0, 0.6 },
+				{ -2.6, 0.45, 1.3 },
 				0.22,
 				false,
 				0,
@@ -124,13 +124,13 @@ M03.beats = {
 				"full",
 				5.4,
 				GHOST,
-				{ 2.8, 0, 0.6 },
+				{ 2.6, 0.45, 1.3 },
 				0.22,
 				false,
 				0,
 				{ rot = { 115, 115 } }
 			),
-			M.stream("idle_lines", "SPARKS", "ThinStreak", "low", 1.7, FIRE, 10, 1.2, 6, {
+			M.stream("idle_lines", "SPARKS", "ThinStreak", "low", 2.35, FIRE, 10, 1.2, 6, {
 				spread = 28,
 				emit_dir = "Back",
 				orient = "VelocityParallel",
@@ -406,6 +406,7 @@ M03.beats = {
 					{ size_start = 1.6, att_offset = { 0, 1, 0 } }
 				),
 				G.flat("os_ring", "DreadSpikeRing", "low", 0, 500, 16, HOTS, 2.5, 0, { att_offset = { 0, -1.9, 0 } }),
+				B.light("os_hellrush_light", "full", 0, 450, 17, 2, RED),
 				G.rise(
 					"os_smoke",
 					"SMOKE-DUST",
@@ -483,5 +484,23 @@ M03.beats = {
 }
 
 M.fit(M03)
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(M03, {
+	summon = { { "streak", "sweep", 6, M03.palette.mid }, { "streak", "sweep", 6, "#140C22", 180 } },
+	merge = { { "die", "pull", 2.2, M03.palette.mid }, { "die", "pull", 2.2, "#140C22", 180 } },
+	flight = { { "die", "skim", 1.15, M03.palette.mid } },
+	hit = { { "sickle", "sweep", 4, M03.palette.hot } },
+	rush = { { "die", "dash", 2.2, M03.palette.mid, 90 }, { "die", "dash", 1.8, "#140C22", 90, 0.16 } },
+	peak = { { "sickle", "sweep", 5, M03.palette.hot } },
+	lane = { { "die", "dash", 2.4, M03.palette.mid, 90 }, { "die", "dash", 2, "#140C22", 90, 0.12 }, { "die", "dash", 1.6, M03.palette.mid, 90, 0.24 } },
+	feed = { { "orb", "pull", 1.7, M03.palette.mid } },
+	leash = { { "streak", "sweep", 5, M03.palette.mid } },
+	rake = { { "sickle", "sweep", 6, M03.palette.mid }, { "sickle", "sweep", 6, M03.palette.hot, 20, 0.11 } },
+	cross = { { "sickle", "sweep", 6, M03.palette.hot }, { "sickle", "sweep", 6, M03.palette.mid, 180, 0.07 } },
+	overdrive = { { "funnel", "coil", 6, M03.palette.mid }, { "sickle", "crown", 7, "#140C22" } },
+	overdrive_blur = { { "die", "orbit", 2.3, M03.palette.mid }, { "die", "orbit", 2.3, "#140C22", 180 }, { "sickle", "sweep", 7, M03.palette.hot } },
+	overdrive_scatter = { { "rock", "scatter", 1.3, M03.palette.cool } },
+})
 
 return M03

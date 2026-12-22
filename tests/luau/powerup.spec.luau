@@ -118,24 +118,27 @@ test("aura follows the board: removing a source removes its bonus at once", func
 	expectEq(Match.Auras(state)[1], nil, "gone with the source")
 end)
 
-test("Catalog dice rows: AttackSpeed (2 dp, 1 pip) for all, Aura (base %) for aura dice, and no PowerUp block", function()
-	local c = Catalog.Build()
-	local byId = {}
-	for _, row in c.Dice do
-		byId[row.Id] = row
-		local t = Dice.Types[row.Id]
-		expectEq(row.AttackSpeed, math.floor(1 / t.rate * 100 + 0.5) / 100, row.Id .. " AttackSpeed")
-		if t.aura then
-			expectEq(row.Aura, math.floor(Formulas.Aura(row.Id, 1) * 1000 + 0.5) / 10, row.Id .. " Aura")
-		else
-			expectEq(row.Aura, nil, row.Id .. " no Aura")
+test(
+	"Catalog dice rows: AttackSpeed (2 dp, 1 pip) for all, Aura (base %) for aura dice, and no PowerUp block",
+	function()
+		local c = Catalog.Build()
+		local byId = {}
+		for _, row in c.Dice do
+			byId[row.Id] = row
+			local t = Dice.Types[row.Id]
+			expectEq(row.AttackSpeed, math.floor(1 / t.rate * 100 + 0.5) / 100, row.Id .. " AttackSpeed")
+			if t.aura then
+				expectEq(row.Aura, math.floor(Formulas.Aura(row.Id, 1) * 1000 + 0.5) / 10, row.Id .. " Aura")
+			else
+				expectEq(row.Aura, nil, row.Id .. " no Aura")
+			end
 		end
+		expectEq(byId.XR05.Aura, 6, "Beacon 6%")
+		expectEq(byId.C01.AttackSpeed, 1, "Pebble 1.00 s")
+		expectEq(byId.C02.AttackSpeed, 0.57, "Needle 0.57 s")
+		expectEq(c.PowerUp, nil, "the in-match Power Up is gone")
 	end
-	expectEq(byId.XR05.Aura, 6, "Beacon 6%")
-	expectEq(byId.C01.AttackSpeed, 1, "Pebble 1.00 s")
-	expectEq(byId.C02.AttackSpeed, 0.57, "Needle 0.57 s")
-	expectEq(c.PowerUp, nil, "the in-match Power Up is gone")
-end)
+)
 
 test("no die deals a zero-damage hit to any enemy kind", function()
 	for id in Dice.Types do
@@ -151,11 +154,7 @@ test("Singularity applies only to the sole Astral on a board", function()
 	expect(Formulas.HasSingularity({ false, astral, { type = "C01" } }), "one Astral at any pip count")
 	expect(not Formulas.HasSingularity({ astral, false, { type = "M04" } }), "two Astrals disable it")
 	expectEq(Formulas.HitDamage("M04", "Grunt"), Dice.Types.M04.base, "unbuffed")
-	expectEq(
-		Formulas.HitDamage("M04", "Grunt", nil, true, false),
-		Dice.Types.M04.base * 10,
-		"exactly ten times base"
-	)
+	expectEq(Formulas.HitDamage("M04", "Grunt", nil, true, false), Dice.Types.M04.base * 10, "exactly ten times base")
 	expectEq(
 		Formulas.HitDamage("M04", "Grunt", nil, true, true),
 		Dice.Types.M04.base * 20,

@@ -173,7 +173,7 @@ Dice.Types = table.freeze({
 		base = 150,
 		rate = 1.00,
 		wager = frozen({ min = 0.4, max = 2.6, skew = 8 / 3 }), -- mult = min + (max - min) * u^skew, mean 1.0
-		description = "Every hit rolls between 40% and 260% of its damage, 100% on average.",
+		description = "Hits roll 40–260%. PvE merge copies the highest-pip neighbour's type if possible. Result gains +20% damage for 5s.",
 	}),
 	C16 = frozen({
 		name = "Echo Fist",
@@ -206,7 +206,7 @@ Dice.Types = table.freeze({
 		world = 4,
 		base = 120,
 		rate = 1.00,
-		description = "Spark 80% to the front enemy.",
+		description = "Spark 80%. PvE merge grants a random teammate die +1 pip and their board +12% speed for 4s. Solo buffs you.",
 	}),
 	C20 = frozen({
 		name = "Poppet",
@@ -395,7 +395,7 @@ Dice.Types = table.freeze({
 		rate = 0.75,
 		burn = frozen({ dps = 375, duration = 3 }),
 		detonate = frozen({ every = 6, radius = 10 }),
-		description = "Hits burn enemies for 3s. Every 6s all burns cash in at once and spread within 10 studs.",
+		description = "Hits burn 3s. Detonate burns within 10 studs every 6s. PvE merge blasts all in reach for 300% plus 35%/s burn for 3s.",
 	}),
 	E05 = frozen({
 		name = "Penance",

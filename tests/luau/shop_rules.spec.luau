@@ -63,11 +63,11 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		DoubleRewards = { "Robux", 49 },
 		RollPot1 = { "Robux", 49 },
 		RollPot5 = { "Robux", 199 },
-		Crystals10 = { "Robux", 900 },
-		Crystals50 = { "Robux", 3000 },
-		Crystals100 = { "Robux", 4500 },
-		Crystals200 = { "Robux", 7200 },
-		Crystals500 = { "Robux", 11250 },
+		Crystals10 = { "Robux", 599 },
+		Crystals50 = { "Robux", 1999 },
+		Crystals100 = { "Robux", 2999 },
+		Crystals200 = { "Robux", 4799 },
+		Crystals500 = { "Robux", 7499 },
 	}
 	local created = {
 		Starter = 3738128753,
@@ -331,7 +331,10 @@ test("DoubleRewards: repeats the last run's reward once; nothing left pays the f
 	local io = newIo({ true })
 	local offer = ShopConfig.ById.DoubleRewards
 	expectEq(Shop.Process(p, offer, "x1", io), "PurchaseGranted", "granted")
-	expect(p.Gold == 300 and p.Gems == 40 and p.Xp == 90 and p.Items.TabletCommon == 3, "the run's reward again (the starter shard + 2)")
+	expect(
+		p.Gold == 300 and p.Gems == 40 and p.Xp == 90 and p.Items.TabletCommon == 3,
+		"the run's reward again (the starter shard + 2)"
+	)
 	expectEq(p.DoubleRun.RunId, 0, "used up")
 	Shop.Process(p, offer, "x2", io)
 	expectEq(p.Gold, 300, "a second receipt doubles nothing more")

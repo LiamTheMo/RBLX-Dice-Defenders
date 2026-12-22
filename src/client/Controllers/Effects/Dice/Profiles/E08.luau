@@ -116,6 +116,9 @@ return {
 			}),
 			F.beat("encore", 960, {
 				G.plate("encore_halo", "OrbitDiamonds", "low", 0, 920, 6.6, GOLD, 160, { att_offset = TIP }),
+				G.burst("encore_stars", "Star4", "low", 135, 0.54, 5, 17, 1.12, GOLD, {
+					att_offset = TIP, emit_dir = "Front", spread = 42, drag = 2, rot = { 0, 0 }, rot_speed = { 0, 0 },
+				}),
 				G.flash("encore_flash", "Star8", "low", 120, 3.3, GOLD, { att_offset = TIP }),
 				notes("encore_notes", 6, 9),
 			}),
@@ -138,6 +141,9 @@ return {
 			}),
 			F.beat("finale_hit", 690, {
 				F.link("finale_thread", GOLD, 0.22, 345),
+				G.flash("finale_curl", "E11_Arc", "full", 90, 4.7, GOLD, {
+					rot = { -30, -30 }, rot_speed = { 255, 255 }, att_offset = { 0, 0.5, 0 },
+				}),
 				G.ring("finale_wave", "Shockwave", "low", 0, 610, 6.3, GOLD, { anchor = "ground" }),
 				G.flash("finale_chorus", "RecitalNote", "low", 75, 3.15, GOLD),
 			}),

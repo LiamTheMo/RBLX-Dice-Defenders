@@ -215,8 +215,8 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 			-- UpdateLogData holds public display copies of the codes (its header says so); FROST and BETA also appear
 			-- there and in PlayLogic / Leaderboards as the world and version names, which are not codes.
 			local display = string.find(path, "UpdateLog/UpdateLogData", 1, true) ~= nil
-					or string.find(path, "Controllers/UpdatePedestal", 1, true) ~= nil -- the lobby sign lists the public codes
-					or string.find(path, "Shared/TitleDefs", 1, true) ~= nil -- the BETA title is a title name, not a code
+				or string.find(path, "Controllers/UpdatePedestal", 1, true) ~= nil -- the lobby sign lists the public codes
+				or string.find(path, "Shared/TitleDefs", 1, true) ~= nil -- the BETA title is a title name, not a code
 			expect(display or not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do
@@ -224,7 +224,10 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 				local guideCode = entry.Code == "RELEASE"
 					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
 				local worldName = entry.Code == "FROST"
-					and (string.find(path, "Play/PlayLogic", 1, true) ~= nil or string.find(path, "Controllers/Leaderboards", 1, true) ~= nil)
+					and (
+						string.find(path, "Play/PlayLogic", 1, true) ~= nil
+						or string.find(path, "Controllers/Leaderboards", 1, true) ~= nil
+					)
 				expect(
 					display or guideCode or worldName or not string.find(source, entry.Code, 1, true),
 					path .. " contains " .. entry.Code

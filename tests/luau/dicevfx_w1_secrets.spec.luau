@@ -1,7 +1,7 @@
 -- World 1 Secrets: S03 Revenant, S04 Sanguine overhaul VFX (docs/DICE_VFX_W1_SECRETS_TEXTURES.md).
 -- Checks: schema-2 validity on every tier (DiceVfxLogic.validate), the brief's beat set, <= 3 roles per beat, hard caps
 -- (lifetime <= 2 s, rate <= 100, burst <= 40, <= 6 emitters), key lists from t = 0 to t = 1, ability beat names cite a move id of
--- Shared.Movesets, texture keys resolve, idle live budgets, clips, ornament entries, hang beats loop, one small silhouette sprite per beat.
+-- Shared.Movesets, texture keys resolve, idle live budgets, clips, ornament entries, hang beats loop, bounded silhouette sizes.
 -- Not covered (needs Studio): how any beat looks, attach offsets and axis signs, ornament part names, the flipbook / decal look,
 -- the crescent / blade sprite orientation under VelocityParallel.
 local Effects = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects
@@ -251,7 +251,8 @@ test("hang beats loop for 2 s and every other ability beat is a one-shot of <= 1
 	end
 end)
 
--- Silhouette sprites: one small sprite per beat, except the Tap beats that stage a host / a rose (counted, still bounded).
+-- One silhouette layer by default. Revenant's two sentries, grasp and army
+-- have explicit limits so these exceptions do not relax other moves.
 local SIL = {
 	FxTex_ShadowHand = 1.0,
 	FxTex_CrossSwords = 1.0,
@@ -260,29 +261,49 @@ local SIL = {
 	FxTex_FearEye = 3.2,
 	FxTex_ShackleCuff = 2.8,
 }
-test("silhouette sprites are bounded in size and one per beat (the army is the only crowd)", function()
+local REVENANT_LIMITS = {
+	idle = { idle_court = 3.5, idle_guard = 3.5 },
+	["hit.boss"] = { hit_skull_boss = 2.8 * 1.7 },
+	["ability[5]"] = { sz_hand = 5, sz_cuff = 2.8 },
+	["ability[11]"] = { ar_host = 3.4 },
+}
+test("silhouette sprites stay within their authored size and count limits", function()
 	for id in EXPECT do
 		eachBeat(require(Effects.Dice.Profiles[id]), function(name, beat)
+			local limits = if id == "S03" then REVENANT_LIMITS[name] else nil
 			local n = 0
+			local seen = {}
 			for _, l in beat.layers do
 				local cap = SIL[l.texture]
 				if cap then
 					n += 1
+					seen[l.id] = true
+					cap = if limits and limits[l.id] then limits[l.id] else cap
 					expect(l.size_studs[1] <= cap, id .. " " .. name .. ": sprite over " .. cap .. " studs")
-					local crowd = id == "S03" and name == "ability[11]"
+					local crowd = id == "S03" and name == "ability[11]" and l.id == "ar_host"
 					expect(
-						(l.count or 0) <= (if crowd then 14 else 1) and (l.rate or 0) <= (if name == "idle" then 3 else 2), -- the S03 idle court is a stream of kneeling figures
+						(l.count or 0) <= (if crowd then 9 else 1) and (l.rate or 0) <= 2,
 						id .. " " .. name .. ": too many silhouettes"
 					)
 				end
 			end
-			expect(n <= 1, id .. " " .. name .. ": more than one silhouette sprite")
+			if limits then
+				local expected = 0
+				for key in limits do
+					expected += 1
+					expect(seen[key], id .. " " .. name .. ": missing " .. key)
+				end
+				expectEq(n, expected, name .. " silhouette count")
+			else
+				expect(n <= 1, id .. " " .. name .. ": more than one silhouette sprite")
+			end
 		end)
 	end
 end)
 
 -- Every move reads differently: no two ability beats of a die share a layer recipe (role:texture set), and the first beat of each move
--- owns a texture no other move of the die uses.
+-- owns a texture no other move of the die uses. Multiple stages of a single
+-- move can share the same signature, such as Crimson Vow's closing and opening rose.
 local function recipe(beat)
 	local set = {}
 	for _, l in beat.layers do
@@ -295,14 +316,18 @@ test("every ability beat has its own recipe and every move its own signature tex
 	for id in EXPECT do
 		local profile = require(Effects.Dice.Profiles[id])
 		local seen, owner = {}, {}
-		for i, b in profile.beats.ability do
+		for _, b in profile.beats.ability do
 			local r = recipe(b)
 			expect(seen[r] == nil, id .. " " .. b.name .. " shares its recipe with " .. tostring(seen[r]))
 			seen[r] = b.name
-			for _, l in b.layers do
-				if l.texture then
-					owner[l.texture] = owner[l.texture] or {}
-					owner[l.texture][i] = true
+		end
+		for move, list in profile.moveBeats do
+			for _, index in list do
+				for _, l in profile.beats.ability[index].layers do
+					if l.texture then
+						owner[l.texture] = owner[l.texture] or {}
+						owner[l.texture][move] = true
+					end
 				end
 			end
 		end

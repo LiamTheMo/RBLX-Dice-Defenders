@@ -8,7 +8,13 @@ local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Stages = {}
 
 Stages.Count = 6 -- the client mirrors this as PlayLogic.STAGE_COUNT
-Stages.ClearWaves = table.freeze({ 10, 15, 20, 25, 25, 25 }) -- the wave that clears each stage (*tune*)
+Stages.ClearWaves = table.freeze({ 10, 15, 20, 25, 30, 30 }) -- World 1: the wave that clears each stage (*tune*)
+local FULL_WAVES = table.freeze({ 30, 30, 30, 30, 30, 30 }) -- every later world: all six stages clear at wave 30
+
+-- The wave that clears `stage` of `world` (World 1 ramps up; Worlds 2-4 are 30 throughout).
+function Stages.ClearWave(world: number, stage: number): number
+	return (if world == 1 then Stages.ClearWaves else FULL_WAVES)[stage]
+end
 Stages.RepeatMul = 0.75 -- *tune*: a repeat clear pays this share of an Infinite run of the same length
 Stages.FirstMul = 3 -- *tune*: first-clear reward = this x the repeat reward
 Stages.HpMul = table.freeze({ 1, 1.5, 2, 3, 4, 5 }) -- *tune*: starting enemy HP per stage (worlds 2-4 multiply it again by Balance.World2.HpMul)
@@ -24,11 +30,7 @@ Stages.Material = table.freeze({
 })
 
 function Stages.Valid(world: any, stage: any): boolean
-	return Worlds.Valid(world)
-		and type(stage) == "number"
-		and stage % 1 == 0
-		and stage >= 1
-		and stage <= Stages.Count
+	return Worlds.Valid(world) and type(stage) == "number" and stage % 1 == 0 and stage >= 1 and stage <= Stages.Count
 end
 
 function Stages.Flag(world: number, stage: number): string
@@ -51,7 +53,8 @@ function Stages.Reward(world: number, stage: number, first: boolean, mul: number
 	-- a repeat clear pays RepeatMul of what an Infinite run of the same length pays; the first clear pays FirstMul times that.
 	-- Unified: the pay follows the waves only (no HP term), and the first clear ignores the world's RewardMul, so it never snowballs.
 	local m = if first then 1 else (mul or 1)
-	local waves = math.clamp(completedWaves or Stages.ClearWaves[stage], 0, Stages.ClearWaves[stage])
+	local clear = Stages.ClearWave(world, stage)
+	local waves = math.clamp(completedWaves or clear, 0, clear)
 	local k = Stages.RepeatMul * (if first then Stages.FirstMul else 1)
 	local gold, gems, xp = Formulas.RewardGold(waves) * k, Formulas.RewardGems(waves) * k, Formulas.RewardXp(waves) * k
 	return {

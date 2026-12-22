@@ -178,7 +178,11 @@ end)
 
 test("every drawn setting has an icon sprite", function()
 	if Rect == nil then -- the headless runner has no Rect (sprite records only store it)
-		Rect = { new = function() return {} end }
+		Rect = {
+			new = function()
+				return {}
+			end,
+		}
 	end
 	local Sprites =
 		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Settings.SettingsSprites)

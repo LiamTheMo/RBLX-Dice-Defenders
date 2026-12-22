@@ -330,8 +330,8 @@ C02.beats = {
 			},
 		},
 	},
-	merge = B.merge("c02", RAMP, HOT, "SpeedChevron"),
-	summon = B.summon("c02", RAMP, "Sparkle4"),
+	merge = B.merge("c02", RAMP, HOT, "SpeedChevron", "W1WindRing"),
+	summon = B.summon("c02", RAMP, "Sparkle4", "DaggerGhost"),
 }
 
 return C02

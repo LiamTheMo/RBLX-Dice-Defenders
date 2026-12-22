@@ -16,7 +16,7 @@ local FLIGHTC = { ORANGE, ORANGE, RED } -- flight draft is orange-red, not yello
 
 local TIP = { 0, 2.12, 0 }
 E04.muzzleOffset = TIP
-E04.moveBeats = { pool = { 4 }, spiral = { 5 }, beast = { 6, 7 }, sky = { 8, 9 } }
+E04.moveBeats = { pool = { 4 }, spiral = { 5 }, beast = { 6, 7 }, sky = { 8, 9 }, nova = { 10, 11 } }
 E04.schema = 2
 E04.id = "E04"
 E04.name = "Ardent"
@@ -457,6 +457,14 @@ E04.beats = {
 			G.flash("rain_hit", "S01_FlamePuff", "low", 270, 4, FIRE),
 			G.ring("rain_wave", "Shockwave", "low", 300, 430, 6.2, FIRE, { anchor = "ground" }),
 		}),
+		F.beat("nova", 510, {
+			G.ring("nova_crown", "FlameCrown", "low", 0, 480, 5.2, FIRE, { att_offset = TIP }),
+			embers("nova_sparks", "full", 40, 420, 7, { lifetime = 0.4, speed_range = { 6, 10 } }),
+		}),
+		F.beat("nova_burst", 450, {
+			G.flash("nova_bloom", "S01_FlamePuff", "low", 0, 3, FIRE),
+			G.ring("nova_ring", "Shockwave", "full", 20, 410, 4.5, FIRE, { anchor = "ground" }),
+		}),
 	},
 	-- Status (burn on an enemy, server 3 s): flame start, pulsing loop (tick burst at 1.3 s), fade + a short dark puff.
 	status = {
@@ -514,7 +522,7 @@ E04.beats = {
 			},
 		},
 	},
-	-- Merge (650): flat Spiral vortex, gold stars, flare, shock ring, rising motes (the light is dropped).
+	-- Merge (650): flat spiral, stars, ignition, rising motes and the suspended flame crown.
 	merge = {
 		dur_ms = 650,
 		layers = {
@@ -529,7 +537,7 @@ E04.beats = {
 				alpha_keys = SOFT(0.4, 0.5, 1),
 				neon = true,
 			}),
-			em("stars", "SPARKS", "Sparkle4", "low", 0, 300, 0.9, { HOT, GOLD, ORANGE }, "linearOut", "linearOut", {
+			em("stars", "SPARKS", "Sparkle4", "full", 0, 300, 0.9, { HOT, GOLD, ORANGE }, "linearOut", "linearOut", {
 				count = 4,
 				lifetime = 0.3,
 				speed_range = { 10, 16 },
@@ -540,11 +548,13 @@ E04.beats = {
 			}),
 			flash("merge_flare", "low", 0, 120, 1.6, 1, { colors = HITC, alpha_keys = SOFT(0.65, 0.7, 1) }),
 			embers("merge_motes", "full", 80, 570, 5, { lifetime = 0.9, speed_range = { 2, 5 }, emit_dir = "Top", spread = 40 }),
-			em("shockwave", "RING", "Shockwave", "full", 0, 350, 2.5, { GOLD, RED, RED }, "outCubic", "linearOut", {
+			em("merge_crown", "RING", "FlameCrown", "low", 90, 560, 4.1, FIRE, "outCubic", "linearOut", {
 				count = 1,
-				lifetime = 0.35,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.65, 0.75, 1),
+				lifetime = 0.56,
+				att_offset = { 0, 2.45, 0 },
+				emit_dir = "Top",
+				speed = 2.4,
+				alpha_keys = { { 0, 1 }, { 0.16, 0.05 }, { 0.7, 0.2 }, { 1, 1 } },
 				neon = true,
 			}),
 		},

@@ -403,13 +403,9 @@ test("Curse, Root and Pull with to = victims terminate and touch each victim onc
 end)
 
 test("a Cd move honours `when` and `chance`; a Tap honours `when`; enemy-state conditions read the target", function()
-	local blocked = castOne(
-		{ { fx = "MP", cost = "tiny" } },
-		function(state)
-			addEnemy(state, "Grunt", HUGE, 20)
-		end,
-		{ every = 1, when = { Board = true } }
-	)
+	local blocked = castOne({ { fx = "MP", cost = "tiny" } }, function(state)
+		addEnemy(state, "Grunt", HUGE, 20)
+	end, { every = 1, when = { Board = true } })
 	expectEq(#blocked.markers, 0, "a Cd move with an unmet `when` does not run")
 	local open = castOne({ { fx = "MP", cost = "tiny" } }, function(state)
 		addEnemy(state, "Grunt", HUGE, 20)
@@ -428,7 +424,8 @@ test("a Cd move honours `when` and `chance`; a Tap honours `when`; enemy-state c
 	end)
 	local More = require(Server.Rules.MovesetFx)
 	local seat = { board = {} }
-	local slowed = { slowMul = 0.8, dots = { x = { burn = true, endsAt = 9 }, y = { poison = true, endsAt = 1 } }, hexStacks = 2 }
+	local slowed =
+		{ slowMul = 0.8, dots = { x = { burn = true, endsAt = 9 }, y = { poison = true, endsAt = 1 } }, hexStacks = 2 }
 	expect(More.Cond(seat, 1, { Slowed = true, Burning = true, Marked = 2 }, slowed, 5), "slowed, burning, 2 marks")
 	expect(not More.Cond(seat, 1, { Poisoned = true }, slowed, 5), "an expired poison does not count")
 	expect(not More.Cond(seat, 1, { Marked = 3 }, slowed, 5), "needs 3 marks")

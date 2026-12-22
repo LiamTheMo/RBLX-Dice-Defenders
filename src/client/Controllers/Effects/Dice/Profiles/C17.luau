@@ -7,8 +7,19 @@ local HOT, MID, COOL = "#EDE6DC", "#F08A3C", "#2A2326"
 local VOICE = { "#E3C5FF", "#9654CD", "#57317A" }
 local RECOIL = { HOT, MID, COOL }
 
-local function pressure(id: string, size: number, n: number)
-	return M.pop(id, "PipWindArcs", VOICE, size, "ThinStreak", RECOIL, n)
+local function heel()
+	local beat = M.pop("heel", "TickRing", VOICE, 2.1, "SpeedChevron", RECOIL, 2)
+	beat.dur_ms = 550
+	local lower = beat.layers[1]
+	lower.emit_dir, lower.orient, lower.speed = "Top", "VelocityPerpendicular", 0.01
+	lower.att_offset = { 0, -0.45, 0 }
+	lower.dur_ms, lower.lifetime, lower.size_start = 470, 0.47, 3.8
+	lower.rot_speed = { 135, 135 }
+	local upper = table.clone(lower)
+	upper.id, upper.start_ms = "heel_cage", 65
+	upper.att_offset, upper.rot_speed = { 0, 0.75, 0 }, { -135, -135 }
+	table.insert(beat.layers, upper)
+	return beat
 end
 
 local function reverb(id: string, size: number)
@@ -48,11 +59,11 @@ return {
 			M.signal("shout_cast", "PipWindArcs", VOICE, 3.2, "ThinStreak", RECOIL, 3),
 			reverb("shout_target", 2.7),
 			reverb("reverb", 3),
-			M.pop("heel", "TickRing", VOICE, 2.1, "SpeedChevron", RECOIL, 2),
-			M.signal("bellow_cast", "Shockwave", RECOIL, 4.5, "PipWindArcs", VOICE, 4),
+			heel(),
+			M.signal("bellow_cast", "WarChantRing", RECOIL, 5.1, "PipWindArcs", VOICE, 4),
 			reverb("bellow_target", 3.2),
 		},
-		merge = B.merge("c17", VOICE, HOT, "ThinStreak"),
-		summon = B.summon("c17", RECOIL, "ArcCircle"),
+		merge = B.merge("c17", VOICE, HOT, "ThinStreak", "TickRing"),
+		summon = B.summon("c17", RECOIL, "ArcCircle", "PipWindArcs"),
 	},
 }

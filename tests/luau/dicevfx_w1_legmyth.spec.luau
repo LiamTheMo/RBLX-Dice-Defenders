@@ -112,7 +112,10 @@ for id, want in EXPECT do
 
 	test(id .. ": <= 3 roles per beat, <= 6 emitters, emitter caps and key lists", function()
 		eachBeat(profile, function(name, beat)
-			expect(roles(beat) <= Logic.roleCap(id, ULTIMATE[id .. ":" .. name]), name .. ": " .. roles(beat) .. " roles")
+			expect(
+				roles(beat) <= Logic.roleCap(id, ULTIMATE[id .. ":" .. name]),
+				name .. ": " .. roles(beat) .. " roles"
+			)
 			local emitters = 0
 			for _, l in beat.layers do
 				if l.kind == "emitter" then

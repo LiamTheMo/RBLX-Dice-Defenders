@@ -136,8 +136,8 @@ function Bag.new(parent, deps)
 		Parts.setButton(teamsButton, {})
 	end
 	topSlot:GetPropertyChangedSignal("Size"):Connect(fitTop)
-	local teamsPopup = TeamsPopup.new(shell.Window, 60)
-	local qtyPopup = QtyPopup.new(shell.Window, 70)
+	local teamsPopup = TeamsPopup.new(shell)
+	local qtyPopup = QtyPopup.new(shell)
 
 	local meta -- latest Meta payload (NetClient.LastMeta)
 	local catalog -- display catalogue (NetClient.LastCatalog)
@@ -152,7 +152,14 @@ function Bag.new(parent, deps)
 
 	local function resetState()
 		for i, tab in TABS do
-			state[i] = { query = "", sort = tab.DefaultSort, cat = tab.Tabs and tab.Tabs[1].Id, selected = nil, scroll = 0, qty = 1 }
+			state[i] = {
+				query = "",
+				sort = tab.DefaultSort,
+				cat = tab.Tabs and tab.Tabs[1].Id,
+				selected = nil,
+				scroll = 0,
+				qty = 1,
+			}
 		end
 		pending = nil
 	end
@@ -239,7 +246,9 @@ function Bag.new(parent, deps)
 			if toolbar.SetCount then -- Parts.Toolbar shows it once it has the slot (open request in notes)
 				toolbar:SetCount(if tab.Count then tab.Count(meta, catalog) else nil, tab.CountGain == true)
 			end
-			grid:SetEmptyText(if st.query ~= "" then "No results" else (tab.EmptyTexts and tab.EmptyTexts[st.cat]) or tab.EmptyText)
+			grid:SetEmptyText(
+				if st.query ~= "" then "No results" else (tab.EmptyTexts and tab.EmptyTexts[st.cat]) or tab.EmptyText
+			)
 			grid:SetItems(view)
 			grid:SetSelected(st.selected)
 			renderDetail()

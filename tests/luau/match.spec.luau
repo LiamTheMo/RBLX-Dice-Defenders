@@ -196,7 +196,10 @@ test("layout: duel arena (two boards, two U routes, 124-stud scaling, pads match
 		end
 	end
 	expectEq(Layout.CellPosition(1, 1, 2), Layout.CellPosition(1, 1, "Coop"), "numeric key = name")
-	expect(Layout.DuelCamera(1).Position.Z > Layout.DuelCamera(1).LookAt.Z, "world 1: every seat sees the room from the south")
+	expect(
+		Layout.DuelCamera(1).Position.Z > Layout.DuelCamera(1).LookAt.Z,
+		"world 1: every seat sees the room from the south"
+	)
 	expectEq(Layout.DuelCamera(1), Layout.DuelCamera(2), "both duel seats share one view")
 end)
 

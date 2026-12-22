@@ -1,40 +1,54 @@
 --!strict
--- Lowers the lobby BGM while the roll cutscene plays (quiet but audible), then brings it back.
--- UiSounds owns the music players and rewrites their Volume on state/settings changes, so this never
--- stores a level of its own: it scales whatever the player has and restores only if nobody else touched it.
-local SoundService = game:GetService("SoundService")
+-- UiSounds selects the active loop and its gain. Cutscenes change just the
+-- multiplier, so a settings change or a map switch never restores stale volume.
 local TweenService = game:GetService("TweenService")
 
 local RollMusicDuck = {}
-
-local FACTOR = 0.25 -- 0.4 lobby gain -> 0.1: clearly lower, still heard
+local FACTOR = 0.25
 local FADE = 0.3
+local active: AudioPlayer?
+local level = 0
+local ducked = false
+local fade: Tween?
 
-local ducked: { [AudioPlayer]: { before: number, to: number } } = {}
+local function apply(animate: boolean)
+	if fade then
+		fade:Cancel()
+		fade = nil
+	end
+	local player = active
+	if not player or not player.Parent then
+		return
+	end
+	local target = level * (if ducked then FACTOR else 1)
+	if animate and player.IsPlaying then
+		local tween = TweenService:Create(player, TweenInfo.new(FADE), { Volume = target })
+		fade = tween
+		tween:Play()
+	else
+		player.Volume = target
+	end
+end
 
-local function lobbyPlayer(): AudioPlayer?
-	local p = SoundService:FindFirstChild("LobbyMusic", true)
-	return if p and p:IsA("AudioPlayer") then p else nil
+function RollMusicDuck.SetActive(player: AudioPlayer?, volume: number)
+	if player == active and volume == level then
+		return
+	end
+	active, level = player, volume
+	apply(false)
 end
 
 function RollMusicDuck.Duck()
-	local p = lobbyPlayer()
-	if not p or ducked[p] or not p.IsPlaying then
-		return
+	if not ducked then
+		ducked = true
+		apply(true)
 	end
-	local entry = { before = p.Volume, to = p.Volume * FACTOR }
-	ducked[p] = entry
-	TweenService:Create(p, TweenInfo.new(FADE), { Volume = entry.to }):Play()
 end
 
--- Safe to call any number of times, including when nothing is ducked.
 function RollMusicDuck.Restore()
-	for p, entry in ducked do
-		ducked[p] = nil
-		-- skip if UiSounds already re-synced the volume (e.g. the player changed a setting mid-cutscene)
-		if p.Parent and math.abs(p.Volume - entry.to) < 0.02 then
-			TweenService:Create(p, TweenInfo.new(FADE), { Volume = entry.before }):Play()
-		end
+	if ducked then
+		ducked = false
+		apply(true)
 	end
 end
 

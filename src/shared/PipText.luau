@@ -600,7 +600,7 @@ function PipText.tiers(def: any, tags: any): { [string]: string }
 	local lines = {}
 	local function add(key: string, s: string)
 		lines[key] = lines[key] or {}
-		table.insert(lines[key], s)
+		table.insert(lines[key], (string.gsub(s, "%.+$", ""))) -- the join below adds the period
 	end
 	if def.capstone and def.capstone.scale then
 		add("pip7", PipText.scale(def.capstone.scale))

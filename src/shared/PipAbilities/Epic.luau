@@ -9,7 +9,7 @@ return {
 	E01 = entry("On summon or merge, copies the highest pip count on the board, up to pip 7."),
 	E02 = entry("Slow stone bolt. +25% damage to armored enemies."),
 	E03 = entry("Ice arrow hits for 100%, slows 20% for 1.5s."),
-	E04 = entry("Hits burn enemies for 3s. Every 6s all burns cash in at once and spread within 10 studs."),
+	E04 = entry("Hits burn 3s. Detonate burns within 10 studs every 6s. PvE merge blasts all in reach for 300% plus 35%/s burn for 3s."),
 	E05 = entry("Flail hits the front enemy, and the enemy behind it for 30%."),
 	E06 = entry("Three wind blades per attack, each at a different enemy, 100% each."),
 	E07 = entry("Every 7s pulls 5 enemies back 12% of the lane. Bosses are slowed 35% instead."),

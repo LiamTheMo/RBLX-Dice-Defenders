@@ -20,8 +20,15 @@ local function start(id)
 	ab.cfg = Kits.Ability(ab.kitName, id)
 	ab.castAt = state.lastNow + ab.cfg.CastAt + 0.025
 	local boss = {
-		id = state.nextEnemyId, kind = "Boss", hp = 1e9, maxHp = 1e9, seat = 1,
-		speed = 0.0001, spawnAt = state.lastNow - 300000, dist = 30, ability = ab,
+		id = state.nextEnemyId,
+		kind = "Boss",
+		hp = 1e9,
+		maxHp = 1e9,
+		seat = 1,
+		speed = 0.0001,
+		spawnAt = state.lastNow - 300000,
+		dist = 30,
+		ability = ab,
 	}
 	state.nextEnemyId += 1
 	table.insert(state.enemies, boss)

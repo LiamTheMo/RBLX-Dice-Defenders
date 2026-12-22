@@ -1,10 +1,10 @@
--- Play menu view, five pages in the shared window's content box (the Shell draws the title and the close X; page 0 is the game-mode select):
+-- Play menu view, six pages in the shared window's content box (the Shell draws the title and the close X; page 0 is the game-mode select):
 --   STORY: world title + chips, stage nodes, Drops / Enemies cards, START + CO-OP, world carousel (one scrolling panel)
---   CHALLENGES / RAIDS: the STORY look for the picked challenge / the weekly raid (title, Rewards / Drops, Effects, START, bottom cards)
+--   CHALLENGES / RAIDS / RANGER: the STORY look for the picked challenge / the weekly raid / the picked Ranger level (title, Rewards / Drops, Effects, START, bottom cards)
 --   1v1:    DR leaderboard | trophy road (scrolls) | your rank, DR, progress, streak, 1V1 RANKED ready button
 -- Visual only. Design px under the shell's UIScale; one layout path from the slot's Size offset (1068 x 507 at the Full tier,
 -- smaller on phones, where the lists and the right column scroll). Fixed-shape art is drawn whole at its native aspect.
--- View.new(slot) -> :SetPage(0..4) :SetModes(rows) :OnMode(cb(page)) :OnBack(cb()) :SetWorlds(list) :SetSelected(id) :SetMilestones(rows) :SetRepeat(tiles, boss)
+-- View.new(slot) -> :SetPage(0..5) :SetModes(rows) :OnMode(cb(page)) :OnBack(cb()) :SetWorlds(list) :SetSelected(id) :SetMilestones(rows) :SetRepeat(tiles, boss)
 --   :SetStartState("Ready"|"Busy"|"Disabled") :OnSelect(cb(id)) :OnLocked(cb(id)) :OnStart(cb()) :OnClaim(cb(row))
 --   :SetScroll(0) :Destroy()
 -- worlds = PlayLogic.worlds, rows = PlayLogic.milestones, tiles / boss = PlayLogic.repeatTiles.
@@ -610,6 +610,101 @@ local function stack(L, M, y: number, sc: (number) -> number, bh: number, maxLif
 	}
 end
 
+-- Stage nodes: 1..n joined by short bars, then INFINITE when `inf` is given (small squares sized from the slot, not from the shell
+-- scale). Story stages and Ranger levels. Returns the y under them.
+local function nodeStrip(M, sc: (number) -> number, y: number, stages, inf, onPick): number
+	local body, z, pad, colW = M.body, M.z, M.pad, M.colW
+	local cb, n = sc(24), #stages -- wide gaps between the squares, like the reference
+	local slots = n + (if inf then 1 else 0)
+	local ns = math.min(sc(52), math.floor((colW - 8 - n * cb) / slots))
+	ns = math.max(ns, math.min(math.ceil(24 / K), 30)) -- a small touch floor, never above 30 design px
+	local iw = ns -- INFINITE is the same small square
+	local canvasW = slots * (ns + cb) - cb + 8
+	local nodesH = ns + 16
+	local nodes = scroll(body, "Nodes", pad - 4, y, colW + 4, nodesH) -- the first node lines up with the title
+	nodes.ScrollingDirection = Enum.ScrollingDirection.X
+	nodes.ScrollBarThickness = 0
+	nodes.CanvasSize = UDim2.fromOffset(canvasW, 0)
+	nodes.ZIndex = z
+	local function node(row, x: number, w: number)
+		local sel, done = row.State == "Claimed", row.Done == true
+		local locked = row.Open == false -- the padlock stays on a picked locked stage: it is only a rewards preview
+		local fill = if sel
+			then Color3.fromRGB(255, 150, 28)
+			elseif done then BLUE
+			elseif locked then NODE_LOCK
+			else NODE_FILL
+		local btn = make("ImageButton", {
+			Name = "Node_" .. row.Id,
+			BackgroundColor3 = fill,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(x, 4),
+			Size = UDim2.fromOffset(w, ns),
+			ZIndex = nodes.ZIndex + 2,
+		}, nodes)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, btn)
+		make("UIStroke", {
+			Color = if sel then GOLD elseif done then Color3.fromRGB(130, 180, 255) else LINK,
+			Thickness = if sel then 3 else 2,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}, btn)
+		local bz = btn.ZIndex + 1
+		local text = if row.Stage then tostring(row.Stage) else "\u{221E}"
+		if locked then
+			icon(btn, Shared.Padlock, w / 2, ns / 2, ns * 0.5, ns * 0.5, bz).Name = "Padlock"
+		else
+			local size = round(ns * (if row.Stage then 0.5 else 0.7))
+			label(btn, {
+				Name = "Number",
+				Text = text,
+				Size = size,
+				Fixed = true,
+				X = w / 2,
+				Y = ns / 2 - (if done then 5 else 0),
+				W = w - 6,
+				Stroke = 3,
+				Z = bz,
+			})
+		end
+		if done then
+			icon(btn, BagSprites.EquippedCheck, w / 2, ns - 12, ns * 0.3, ns * 0.3, bz).Name = "Cleared"
+		end
+		if sel then
+			make("Frame", { -- the caret under the picked node
+				Name = "Caret",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = GOLD,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(x + w / 2, ns + 11),
+				Rotation = 45,
+				Size = UDim2.fromOffset(9, 9),
+				ZIndex = nodes.ZIndex + 2,
+			}, nodes)
+		end
+		Parts.interact(btn)
+		btn.Activated:Connect(function()
+			onPick(row)
+		end)
+	end
+	local nx = 4
+	for i, r in stages do
+		node(r, nx, ns)
+		make("Frame", {
+			Name = "Link" .. i,
+			BackgroundColor3 = if r.Done then GOLD else LINK,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(nx + ns, 4 + ns / 2 - 3),
+			Size = UDim2.fromOffset(cb, 6),
+			ZIndex = nodes.ZIndex + 1,
+		}, nodes)
+		nx += ns + cb
+	end
+	if inf then
+		node(inf, nx, iw)
+	end
+	return y + nodesH + sc(4) + 8
+end
+
 -- Drops / Rewards card: heading with a tag pill after it, and (o.Chips) one sideways row of identical square cells.
 local function dropsCard(body, o)
 	local sc, hb = o.sc, o.hb
@@ -645,7 +740,22 @@ local function dropsCard(body, o)
 		strip.ScrollBarThickness = 0
 		strip.CanvasSize = UDim2.fromOffset(#chips * (cell + 12) - 12 + 24, 0)
 		for i, chip in chips do
-			RewardCell.Build(strip, chip, 12 + (i - 1) * (cell + 12), 12, cell, strip.ZIndex + 1, i)
+			local built = RewardCell.Build(strip, chip, 12 + (i - 1) * (cell + 12), 12, cell, strip.ZIndex + 1, i)
+			if chip.Badge then -- a drop chance ("0.3%"): gold, under the amount, on the cell
+				local bs = math.clamp(round(cell * 0.2), 11, 18)
+				local b = Parts.text(built, {
+					Name = "Chance",
+					Text = chip.Badge,
+					TextSize = bs,
+					TextColor3 = Color3.fromRGB(255, 230, 90),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.None,
+					Position = UDim2.fromOffset(round(cell * 0.12), round(cell * 0.34)),
+					Size = UDim2.fromOffset(round(cell * 0.8), bs + 2),
+					ZIndex = built.ZIndex + 4,
+				}, 2)
+				b.TextSize = Parts.fitSize(b.Text, cell * 0.8, bs, 8)
+			end
 		end
 	end
 	return drops
@@ -861,95 +971,11 @@ function View:_buildWorlds()
 		Pills = pills,
 	})
 
-	-- stage nodes: 1..n joined by short bars, then INFINITE (small squares sized from the slot, not from the shell scale) -------
-	local cb, n = sc(24), #stages -- wide gaps between the squares, like the reference
-	local ns = math.min(sc(52), math.floor((colW - 8 - n * cb) / (n + 1)))
-	ns = math.max(ns, math.min(math.ceil(24 / K), 30)) -- a small touch floor, never above 30 design px
-	local iw = ns -- INFINITE is the same small square
-	local canvasW = n * (ns + cb) + iw + 8
-	local nodesH = ns + 16
-	local nodes = scroll(body, "Nodes", pad - 4, y, colW + 4, nodesH) -- the first node lines up with the title
-	nodes.ScrollingDirection = Enum.ScrollingDirection.X
-	nodes.ScrollBarThickness = 0
-	nodes.CanvasSize = UDim2.fromOffset(canvasW, 0)
-	nodes.ZIndex = z
-	local function node(row, x: number, w: number)
-		local sel, done = row.State == "Claimed", row.Done == true
-		local locked = row.Open == false -- the padlock stays on a picked locked stage: it is only a rewards preview
-		local fill = if sel
-			then Color3.fromRGB(255, 150, 28)
-			elseif done then BLUE
-			elseif locked then NODE_LOCK
-			else NODE_FILL
-		local btn = make("ImageButton", {
-			Name = "Node_" .. row.Id,
-			BackgroundColor3 = fill,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(x, 4),
-			Size = UDim2.fromOffset(w, ns),
-			ZIndex = nodes.ZIndex + 2,
-		}, nodes)
-		make("UICorner", { CornerRadius = UDim.new(0, 10) }, btn)
-		make("UIStroke", {
-			Color = if sel then GOLD elseif done then Color3.fromRGB(130, 180, 255) else LINK,
-			Thickness = if sel then 3 else 2,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}, btn)
-		local bz = btn.ZIndex + 1
-		local text = if row.Stage then tostring(row.Stage) else "\u{221E}"
-		if locked then
-			icon(btn, Shared.Padlock, w / 2, ns / 2, ns * 0.5, ns * 0.5, bz).Name = "Padlock"
-		else
-			local size = round(ns * (if row.Stage then 0.5 else 0.7))
-			label(btn, {
-				Name = "Number",
-				Text = text,
-				Size = size,
-				Fixed = true,
-				X = w / 2,
-				Y = ns / 2 - (if done then 5 else 0),
-				W = w - 6,
-				Stroke = 3,
-				Z = bz,
-			})
+	y = nodeStrip(M, sc, y, stages, inf, function(row)
+		if self._onClaim then
+			self._onClaim(row) -- the controller picks the run (stage or Infinite; a locked one only previews)
 		end
-		if done then
-			icon(btn, BagSprites.EquippedCheck, w / 2, ns - 12, ns * 0.3, ns * 0.3, bz).Name = "Cleared"
-		end
-		if sel then
-			make("Frame", { -- the caret under the picked node
-				Name = "Caret",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				BackgroundColor3 = GOLD,
-				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(x + w / 2, ns + 11),
-				Rotation = 45,
-				Size = UDim2.fromOffset(9, 9),
-				ZIndex = nodes.ZIndex + 2,
-			}, nodes)
-		end
-		Parts.interact(btn)
-		btn.Activated:Connect(function()
-			if self._onClaim then
-				self._onClaim(row) -- the controller picks the run (stage or Infinite; a locked one only previews)
-			end
-		end)
-	end
-	local nx = 4
-	for i, r in stages do
-		node(r, nx, ns)
-		make("Frame", {
-			Name = "Link" .. i,
-			BackgroundColor3 = if r.Done then GOLD else LINK,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(nx + ns, 4 + ns / 2 - 3),
-			Size = UDim2.fromOffset(cb, 6),
-			ZIndex = nodes.ZIndex + 1,
-		}, nodes)
-		nx += ns + cb
-	end
-	node(inf, nx, iw)
-	y += nodesH + sc(4) + 8
+	end)
 
 	-- layout of what is left: cards, buttons, carousel (one path for every size) ------------------------------------------
 	local sh = math.max(sc(35), math.min(math.ceil(26 / K), 28)) -- START / CO-OP: small pills under the Drops card
@@ -2151,12 +2177,15 @@ local PARTY_TEXT = {
 	Ready = "PARTNER READY",
 }
 
--- The big START under the cards (one width so "COMING SOON" always fits): returns the button and its enable switch.
-local function startButton(M, S, text: string, on: boolean, name: string)
+-- The big START under the cards (one width so "COMING SOON" always fits; `wide` = a longer label such as a lock note widens it).
+-- Returns the button.
+local function startButton(M, S, text: string, on: boolean, name: string, wide: string?)
 	local bh = S.btnH
 	btnAsp = 3.2 -- bigButton clamps the height to width / btnAsp
-	local bw = math.min(M.colW, math.max(190, math.ceil(bh * 3.3)))
-	local hit, setOn = bigButton(M.body, text, bw, bh, M.pad + bw / 2, S.btnY, M.z + 5, "COMING SOON")
+	local sizeText = if wide and #wide > #"COMING SOON" then wide else "COMING SOON"
+	local need = math.ceil(measure(sizeText, math.floor(bh * 0.5)) / 0.8)
+	local bw = math.min(M.colW, math.max(190, math.ceil(bh * 3.3), need))
+	local hit, setOn = bigButton(M.body, text, bw, bh, M.pad + bw / 2, S.btnY, M.z + 5, sizeText)
 	hit.Name = name
 	setOn(on)
 	return hit
@@ -2185,31 +2214,18 @@ function View:_buildChallenges()
 		})
 		return
 	end
-	local items = { { Id = "Hourly", Row = data.Hourly, Name = "HOURLY", Art = "BannerDice", Clock = "Hourly" } }
-	for i, r in data.Daily do
-		table.insert(items, { Id = `Daily{i}`, Row = r, Name = `DAILY {i}`, Art = "BannerFrost", Clock = "Daily" })
-	end
-	table.insert(
-		items,
-		{ Id = "Chest", Chest = data.Chest, Name = "DAILY CHEST", Art = "BannerMagma", Clock = "Daily" }
-	)
+	local items = data.Rows
 	local cur = items[1]
 	for _, it in items do
 		cur = if it.Id == self._chSel then it else cur
 	end
-	local row, chest = cur.Row, cur.Chest
-	local done = if row then row.State == "Done" else chest.Done
-	local function clockOf(it, hourly: string, daily: string): string
-		return if it.Clock == "Hourly" then hourly else daily
-	end
-	local function status(it, hourly: string, daily: string): string -- the card's line: state and the countdown
-		if it.Chest then
-			return if it.Chest.Done then "DONE" else `{it.Chest.Left} LEFT`
-		end
-		return `{if it.Row.State == "Done" then "DONE" else "READY"}  {clockOf(it, hourly, daily)}`
+	local row = cur
+	local done = row.State == "Done"
+	local function status(it, clocks): string -- the card's line: state and the countdown
+		return `{if it.State == "Done" then "DONE" else "READY"}  {clocks[it.Id] or ""}`
 	end
 
-	local M = self:_stage(PlaySprites[cur.Art].Image)
+	local M = self:_stage(PlaySprites[BANNER[PlayLogic.worldId(row.World or 1)] or "BannerDice"].Image)
 	local body, z, pad = M.body, M.z, M.pad
 	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 56 + 106 + 6
 	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
@@ -2217,28 +2233,22 @@ function View:_buildChallenges()
 		return round(v * s)
 	end
 
-	local state = if done
-		then "DONE"
-		elseif data.Soon then "COMING SOON"
-		elseif data.Locked then "LOCKED"
-		elseif chest then `{chest.Left} LEFT`
-		else "READY"
+	local state = if done then "DONE" elseif data.Soon then "COMING SOON" elseif data.Locked then "LOCKED" else "READY"
 	local y, refs = titleBlock(M, sc, {
-		Title = if row then row.Name else "DAILY CHEST",
-		Rich = if row
-			then `<font color="#5AA8FF">{row.Title}</font>  CHALLENGE`
-			else `<font color="#5AA8FF">BONUS</font>  CLEAR ALL THREE`,
-		Plain = if row then `{row.Title}  CHALLENGE` else "BONUS  CLEAR ALL THREE",
+		Title = row.Name,
+		Rich = `<font color="#5AA8FF">{row.Title}</font>  {row.Map}`,
+		Plain = `{row.Title}  {row.Map}`,
 		Pills = {
 			{ Name = "State", Text = state, Edge = if done then BLUE elseif data.Soon then ORANGE else GOLD },
-			{ Name = "Resets", Text = `RESETS IN {clockOf(cur, data.HourlyClock, data.DailyClock)}`, Edge = GREY },
+			{ Name = "Resets", Text = `RESETS IN {data.Clocks[row.Id] or ""}`, Edge = GREY },
+			{ Name = "Hp", Text = row.HpText, Edge = Color3.fromRGB(235, 60, 60) },
+			{ Name = "Pay", Text = row.PayText, Edge = GREY },
 		},
 	})
 	local btnH = math.clamp(math.ceil(44 / K), 44, 90) -- >= 44 real px tall down to a 0.49 scale
 	local S = stack(L, M, y, sc, btnH, 36)
 	S.btnH = btnH
-	local chips = if row then row.Chips else chest.Chips
-	local dw, ex, ew = cardWidths(M, S, #chips)
+	local dw, ex, ew = cardWidths(M, S, #row.Chips)
 	dropsCard(body, {
 		X = pad,
 		Y = S.colsY,
@@ -2248,9 +2258,9 @@ function View:_buildChallenges()
 		sc = sc,
 		hb = S.hb,
 		Heading = "REWARDS",
-		Tag = if not row then "BONUS" elseif done then "CLAIMED" else "ON CLEAR",
+		Tag = if done then "CLAIMED" else "ON CLEAR",
 		TagEdge = if done then BLUE else GOLD,
-		Chips = chips,
+		Chips = row.Chips,
 		Cell = S.cell,
 	})
 	effectsCard(body, {
@@ -2264,31 +2274,41 @@ function View:_buildChallenges()
 		Cell = S.cell,
 		Heading = "EFFECTS",
 		Icon = Sprites.Wave.Elite,
-		Text = if row then row.Desc else "Clear all three daily challenges.",
+		Text = row.Desc,
 		Wrap = true,
 	})
+	local lockNote = if data.NeedsClear then "CLEAR ALL STORY STAGES" else nil
 	local text = if done
 		then "DONE"
-		elseif not row then `{chest.Left} LEFT`
 		elseif data.Soon then "COMING SOON"
+		elseif lockNote then lockNote
 		elseif data.Locked then "LOCKED"
 		else "START"
-	local ready = row ~= nil and row.State == "Ready" and not data.Locked
-	local hit = startButton(M, S, text, ready, "ChallengeStart")
+	local ready = row.State == "Ready" and not data.Locked
+	local hit = startButton(M, S, text, ready, "ChallengeStart", if data.Soon then nil else lockNote)
 	hit.Activated:Connect(function()
 		if ready and self._onChallenge then
 			self._onChallenge(row.Kind, row.Index)
 		end
 	end)
 
+	local cards = {} -- carousel items (the rows keep their own Name: the modifier)
 	for _, it in items do
-		it.Image = PlaySprites[it.Art].Image
-		it.Sub = status(it, data.HourlyClock, data.DailyClock)
-		local itDone = if it.Row then it.Row.State == "Done" else it.Chest.Done
-		it.Tag, it.TagEdge = if itDone then "DONE" else nil, BLUE
+		cards[it.Id] = {
+			Id = it.Id,
+			Name = it.Title,
+			Image = PlaySprites[BANNER[PlayLogic.worldId(it.World or 1)] or "BannerDice"].Image,
+			Sub = status(it, data.Clocks),
+			Tag = if it.State == "Done" then "DONE" else nil,
+			TagEdge = BLUE,
+		}
+	end
+	local list = {}
+	for i, it in items do
+		list[i] = cards[it.Id]
 	end
 	local _, subs = self:_carousel(M, {
-		Items = items,
+		Items = list,
 		Selected = cur.Id,
 		Y = S.carY,
 		H = S.carH,
@@ -2301,12 +2321,155 @@ function View:_buildChallenges()
 	})
 	-- the 1 Hz countdown rewrites these in place (no rebuild)
 	local resets = refs.Resets:FindFirstChild("Text")
-	table.insert(self._clockFns, function(hourly: string, daily: string)
-		resets.Text = `RESETS IN {clockOf(cur, hourly, daily)}`
+	table.insert(self._clockFns, function(clocks)
+		resets.Text = `RESETS IN {clocks[row.Id] or ""}`
 		for _, it in items do
-			subs[it.Id].Text = status(it, hourly, daily)
+			subs[it.Id].Text = status(it, clocks)
 		end
 	end)
+end
+
+-- RANGER page: Story's selection (level nodes, world carousel), Rewards = that level's die relics ----------------------------------------
+
+function View:_buildRanger()
+	local L = self._L
+	local data = self._ranger
+	if not data then
+		local M = self:_stage(nil)
+		label(M.body, {
+			Name = "Loading",
+			Text = "LOADING...",
+			Size = 22,
+			X = L.W / 2,
+			Y = L.h / 2,
+			W = L.W - 24,
+			Color = GREY,
+			Z = M.z,
+		})
+		return
+	end
+	local cur -- the picked level; by default the first uncleared one, as Story picks its stage
+	for _, l in data.Levels do
+		if l.Level == self._rgSel then
+			cur = l
+			break
+		end
+		cur = cur or (if l.State ~= "Cleared" then l else nil)
+	end
+	cur = cur or data.Levels[1]
+	local locked = cur.State == "Locked"
+	local banner = PlaySprites[BANNER[PlayLogic.worldId(data.World)] or "BannerDice"].Image
+	local M = self:_stage(banner)
+	local body, z, pad = M.body, M.z, M.pad
+	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 72 + 6 + 22 + 56 + 106 + 6
+	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
+	local function sc(v: number): number
+		return round(v * s)
+	end
+	local state = if data.Soon
+		then "COMING SOON"
+		elseif locked then "LOCKED"
+		elseif cur.State == "Cleared" then "CLEARED"
+		else "READY"
+	local pills = {
+		{
+			Name = "State",
+			Text = state,
+			Edge = if data.Soon then ORANGE elseif state == "CLEARED" then BLUE else GOLD,
+		},
+		{ Name = "Hp", Text = cur.HpText, Edge = Color3.fromRGB(235, 60, 60) },
+		{ Name = "Pay", Text = cur.PayText, Edge = GREY },
+	}
+	if cur.State ~= "Cleared" then
+		table.insert(
+			pills,
+			{ Name = "First", Text = `FIRST CLEAR +{cur.Crystals} TRAIT`, Edge = Color3.fromRGB(255, 64, 160) }
+		)
+	end
+	local y = titleBlock(M, sc, {
+		Title = data.WorldName,
+		Rich = `<font color="#5AA8FF">RANGER</font>  LEVEL {cur.Level} OF {#data.Levels}`,
+		Plain = `RANGER  LEVEL {cur.Level} OF {#data.Levels}`,
+		Pills = pills,
+	})
+	local nodeRows = {}
+	for i, l in data.Levels do
+		nodeRows[i] = {
+			Id = `LEVEL{l.Level}`,
+			Stage = l.Level,
+			Done = l.State == "Cleared",
+			Open = l.State ~= "Locked",
+			State = if l == cur then "Claimed" else "Claimable",
+		}
+	end
+	y = nodeStrip(M, sc, y, nodeRows, nil, function(row)
+		if self._rgSel ~= row.Stage then
+			self._rgSel = row.Stage
+			self:_queue()
+		end
+	end)
+	local btnH = math.clamp(math.ceil(44 / K), 44, 90)
+	local S = stack(L, M, y, sc, btnH, 36)
+	S.btnH = btnH
+	local dw, ex, ew = cardWidths(M, S, #cur.Chips)
+	dropsCard(body, {
+		X = pad,
+		Y = S.colsY,
+		W = dw,
+		H = S.colsH,
+		Z = z,
+		sc = sc,
+		hb = S.hb,
+		Heading = "RELIC DROPS",
+		Tag = "PER CLEAR",
+		TagEdge = GOLD,
+		Chips = cur.Chips,
+		Cell = S.cell,
+	})
+	effectsCard(body, {
+		X = ex,
+		Y = S.colsY + S.hb + 12,
+		W = ew,
+		H = math.max(S.cell, 56),
+		Z = z,
+		sc = sc,
+		hb = S.hb,
+		Cell = S.cell,
+		Heading = "RELICS",
+		Icon = Sprites.Wave.Elite,
+		Text = if #cur.Chips > 0 then "Relics evolve one specific die." else "No relics drop on this map yet.",
+		Wrap = true,
+	})
+	local text = if data.Soon then "COMING SOON" elseif locked then cur.Note else "SOLO"
+	local ready = not data.Soon and not locked and data.CanSolo
+	local hit = startButton(M, S, text, ready, "RangerStart", if locked then cur.Note else nil)
+	hit.Activated:Connect(function()
+		if ready and self._onRanger then
+			self._onRanger(data.World, cur.Level)
+		end
+	end)
+	local items = {}
+	for _, w in data.Worlds do
+		table.insert(items, {
+			Id = w.World,
+			Name = w.Name,
+			Image = PlaySprites[BANNER[w.Id]].Image,
+			Locked = w.Locked,
+			Sub = if w.Locked and not w.Soon and M.tight then "" else w.Sub, -- phones: the padlock says it
+		})
+	end
+	self:_carousel(M, {
+		Items = items,
+		Selected = data.World,
+		Y = S.carY,
+		H = S.carH,
+		OnPick = function(it)
+			if it.Id ~= data.World and self._onRangerWorld then
+				self._rgSel = nil
+				self._onRangerWorld(it.Id)
+			end
+		end,
+	})
 end
 
 -- RAIDS page: the same look for the weekly raid; the boss portrait stands on the right ----------------------------------------
@@ -2433,6 +2596,7 @@ local MODE_LOOK = {
 	Duel = { Color = Color3.fromRGB(255, 110, 90) },
 	Challenges = { Color = Color3.fromRGB(90, 220, 110), Art = "BannerFrost" },
 	Raids = { Color = Color3.fromRGB(190, 110, 255), Art = "BannerShadow" },
+	Ranger = { Color = Color3.fromRGB(255, 150, 60), Art = "BannerMagma" },
 }
 
 function View:_buildModes()
@@ -2691,7 +2855,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			glow.ImageColor3 = look.Color
 			local art = emblem(row.Rank)
 			icon(c, art, cw / 2, cy, hs * art.Size.X / art.Size.Y, hs, bz + 1).Name = "Hero"
-		elseif row.Id ~= "Story" then -- the Story card is all art
+		elseif row.Id ~= "Story" and row.Id ~= "Ranger" then -- the Story and Ranger cards are all art
 			local image = if row.Id == "Raids" and BossPortraits[row.Portrait or ""]
 				then BossPortraits[row.Portrait].Image
 				elseif row.Id == "Challenges" then Sprites.Icon.Daily
@@ -2812,7 +2976,9 @@ function View:_build()
 		self:_buildBack()
 	end
 	self._L = compute(self._size.X, self._size.Y - top, page == 2)
-	if page == 4 then
+	if page == 5 then
+		self:_buildRanger()
+	elseif page == 4 then
 		self:_buildRaid()
 	elseif page == 3 then
 		self:_buildChallenges()
@@ -2893,7 +3059,7 @@ function View.new(slot)
 	return self
 end
 
--- 0 = the game-mode select page, 1 STORY (worlds), 2 1v1, 3 CHALLENGES, 4 RAIDS.
+-- 0 = the game-mode select page, 1 STORY (worlds), 2 1v1, 3 CHALLENGES, 4 RAIDS, 5 RANGER.
 function View:SetPage(i: number)
 	if self._page ~= i then
 		self._page = i
@@ -2941,17 +3107,37 @@ function View:SetChallenges(data)
 	end
 end
 
--- The 1 Hz countdown: rewrites the countdown texts (the pill and the cards) in place.
-function View:SetChallengeClock(hourly: string, daily: string)
+-- The 1 Hz countdown: rewrites the countdown texts (the pill and the cards) in place. clocks = PlayLogic.challenges().Clocks.
+function View:SetChallengeClock(clocks)
 	if self._page == 3 then
 		for _, fn in self._clockFns do
-			fn(hourly, daily)
+			fn(clocks)
 		end
 	end
 end
 
-function View:OnChallenge(cb) -- cb(kind "Hourly"|"Daily", index)
+function View:OnChallenge(cb) -- cb(kind "Half"|"Daily"|"Weekly", index)
 	self._onChallenge = cb
+end
+
+-- data = PlayLogic.ranger (nil until the first Meta). Rebuilds only when something changed.
+function View:SetRanger(data)
+	local key = if data then data.Key else ""
+	self._ranger = data
+	if key ~= self._rangerKey then
+		self._rangerKey = key
+		if self._page == 5 then
+			self:_queue()
+		end
+	end
+end
+
+function View:OnRanger(cb) -- cb(world, level)
+	self._onRanger = cb
+end
+
+function View:OnRangerWorld(cb) -- cb(world)
+	self._onRangerWorld = cb
 end
 
 -- data = PlayLogic.raid (nil until the first Meta). Rebuilds only when something other than the countdown changed.

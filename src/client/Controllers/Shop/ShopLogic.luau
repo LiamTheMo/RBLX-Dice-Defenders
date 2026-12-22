@@ -52,7 +52,7 @@ local TABS = {
 local BULLET_ICON =
 	{ Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest", TraitCrystals = "Crystal" }
 -- A bought one-time offer reads "Purchased"; "Owned" is only for a game pass (the VIP card).
-local LABEL = { Owned = "Purchased", Unavailable = "Not available yet" }
+local LABEL = { Owned = "Purchased", Unavailable = "Not available yet", Region = "Not in your region" }
 
 -- Whole number with thousands commas: 1200 -> "1,200". Floors; never negative.
 -- Hero (bundle) card geometry, design px: reward cells are squares (cw) at heroCellY; the price row (price button + ODDS) sits under them.
@@ -118,6 +118,7 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 		Bought = bought,
 		Gold = if type(snap) == "table" then snap.Gold else nil,
 		Gems = if type(meta) == "table" then meta.Gems else nil,
+		GemBuyAllowed = if type(meta) == "table" then meta.GemBuyAllowed else nil, -- false = region-restricted (server; also false until its answer arrives)
 		RollPotionUntil = if type(meta) == "table" and type(meta.RollPotionUntil) == "number"
 			then meta.RollPotionUntil
 			else 0,
@@ -127,11 +128,14 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 	}
 end
 
--- "Owned" (limit reached), "Unavailable" (Robux offer without a product), "Poor" (balance below the price) or "Ready".
+-- "Owned" (limit reached), "Unavailable" (Robux offer without a product), "Region" (Gem / random-die offer, restricted region), "Poor" (balance below the price) or "Ready".
 function ShopLogic.status(offer: any, data: any): string
 	if offer.Limit ~= nil and (data.Bought[offer.Id] or 0) >= offer.Limit then
 		return "Owned"
 	elseif offer.Currency == "Robux" then
+		if offer.Available and offer.PaidRandom and data.GemBuyAllowed == false then
+			return "Region" -- Robux for Gems / random dice, in a region that restricts paid random items
+		end
 		return if offer.Available then "Ready" else "Unavailable"
 	end
 	local balance = data[offer.Currency]
@@ -159,6 +163,8 @@ function ShopLogic.press(offer: any?, data: any): (string, any?)
 		return "Toast", "Already purchased"
 	elseif status == "Unavailable" then
 		return "Toast", LABEL.Unavailable
+	elseif status == "Region" then
+		return "Toast", "Gem purchases aren't available in your region"
 	elseif status == "Poor" then
 		return "Toast", "Not enough " .. offer.Currency
 	end

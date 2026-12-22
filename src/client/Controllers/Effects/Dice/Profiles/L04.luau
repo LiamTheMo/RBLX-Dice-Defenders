@@ -89,11 +89,11 @@ L04.beats = {
 				hold = true,
 			}),
 			em("idle_train", "SPARKS", "GhostTrain", "low", 0, 2000, 4.3, WIN, "linearOut", "linearOut", {
-				rate = 0.17,
+				rate = 0.28,
 				lifetime = 2,
-				speed = 4.5,
-				emit_dir = "Front",
-				att_offset = { 0, 1.95, -1.65 },
+				speed = 3.2,
+				emit_dir = "Right",
+				att_offset = { -3.2, 0.5, -2.9 },
 				alpha_keys = { { 0, 1 }, { 0.2, 0.45 }, { 0.8, 0.45 }, { 1, 1 } },
 				neon = true,
 				hold = true,
@@ -177,7 +177,7 @@ L04.beats = {
 				squash = -0.6,
 				emit_dir = "Front",
 				orient = "VelocityParallel",
-				att_offset = { 0, 0, 1.55 },
+				att_offset = { 0, 0, 2.65 },
 				locked_to_part = true,
 				aim = true,
 				alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
@@ -558,5 +558,22 @@ L04.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(L04, {
+	summon = { { "star", "rise", 3, L04.palette.hot }, { "ring", "flare", 6, L04.palette.mid } },
+	merge = { { "star", "pull", 2, L04.palette.mid }, { "star", "pull", 2, L04.palette.hot, 180 } },
+	flight = { { "star", "skim", 1.9, L04.palette.hot } },
+	hit = { { "star", "flare", 4.6, L04.palette.mid } },
+	line_open = { { "frame", "flare", 5.8, L04.palette.hot } },
+	line_cell = { { "star", "rise", 2.3, L04.palette.mid } },
+	line_break = { { "frame", "lens", 5, L04.palette.mid } },
+	train = { { "streak", "dash", 6, L04.palette.mid, 90 }, { "streak", "dash", 5, L04.palette.hot, 90, 0.15, 0.85 } },
+	train_hit = { { "star", "flare", 5, L04.palette.hot } },
+	doze = { { "star", "orbit", 1.4, L04.palette.hot } },
+	sync = { { "gem", "orbit", 1.3, L04.palette.hot }, { "gem", "orbit", 1.3, L04.palette.mid, 180 } },
+	fullbeam = { { "streak", "dash", 8, L04.palette.hot, 90 }, { "streak", "dash", 8, L04.palette.mid, 90, 0, 1.2 } },
+	fullbeam_hit = { { "star", "flare", 6, L04.palette.hot }, { "ring", "flare", 7, L04.palette.mid, 0, 0.12 } },
+})
 
 return L04

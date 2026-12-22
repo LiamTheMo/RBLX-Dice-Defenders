@@ -28,10 +28,8 @@ Analytics.Currency = table.freeze({
 Analytics.Tx = table.freeze({
 	IAP = "IAP",
 	TimedReward = "TimedReward",
-	Onboarding = "Onboarding",
 	Shop = "Shop",
 	Gameplay = "Gameplay",
-	ContextualPurchase = "ContextualPurchase",
 })
 
 -- Why a balance moved. The reason is the itemSku of Settle events (stable, few values); detail goes in custom fields.
@@ -45,6 +43,7 @@ local REASONS = {
 	CodeRedeem = "Gameplay", -- Rules/Redeem promo code
 	RollBuy = "Shop", -- Rules/Roll.Buy: Gems -> dice
 	DieUpgrade = "Gameplay", -- Rules/Upgrade.Die: Gold + copies -> level
+	TraitReroll = "Gameplay", -- Rules/Traits.Reroll: a Trait Crystal -> a new trait
 	BagSell = "Shop", -- Bag Sell: items -> Gold
 	BagUse = "Gameplay", -- Bag Use: item -> bundle (pouch, tome)
 	BagTablet = "Gameplay", -- BagAction "Tablet": shard -> die copies
@@ -432,27 +431,23 @@ end
 
 -- Funnels --------------------------------------------------------------------------------------------------------------
 
--- The first-time-user funnel follows the current player journey. Step numbers changed with the revised guide;
--- dashboard history recorded against the former numbers must be interpreted separately.
+-- The first-time-user funnel is the core loop only: the Guidebook funnels below already cover Daily, Roll and Equip
+-- (starters are equipped on join). Step numbers changed again; read older dashboard history separately.
 Analytics.Onboard = table.freeze({
 	Joined = 1,
-	DailyClaimed = 2,
-	FirstRoll = 3,
-	DeckReady = 4,
-	RunStarted = 5,
-	FirstSummon = 6,
-	FirstMerge = 7,
-	RunFinished = 8,
+	RunStarted = 2,
+	FirstSummon = 3,
+	FirstMerge = 4,
+	RunFinished = 5,
+	FirstStageCleared = 6,
 })
 local ONBOARD_NAMES = {
 	"Joined",
-	"Daily Reward Claimed",
-	"First Roll",
-	"Five Dice Equipped",
 	"Run Started",
 	"First Summon",
 	"First Merge",
 	"Run Finished",
+	"Stage 1 Cleared",
 }
 
 -- One onboarding step (Analytics.Onboard.X); only the first call per player and step goes out.
@@ -473,7 +468,9 @@ function Analytics.GuidebookStep(quests, id: string, traitId: string, traitsOpen
 			continue -- Guidebook II steps are not in the funnel
 		elseif quest.Guide and (traitsOpen or quest.Id ~= traitId) then
 			step += 1
-			if quest.Id == id then return funnel, step end
+			if quest.Id == id then
+				return funnel, step
+			end
 		elseif quest.GuideFinal and quest.Id == id then
 			return funnel, step + 1
 		end

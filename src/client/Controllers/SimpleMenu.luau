@@ -1,5 +1,5 @@
 -- A lobby menu on the shared Shell window with one fixed-size content box (the Trait menu's pattern, for menus without tabs).
--- SimpleMenu.new(parent, { hud, name, title, W, H, build = (root: Frame, Z: number) -> (() -> ()), Up: number? }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
+-- SimpleMenu.new(parent, { hud, name, title, W, H, build = (root: Frame, Z: number, shell) -> (() -> ()), Up: number? }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
 -- build draws into `root` (W x H design px, scaled to fit the window) and returns a render() that repaints it from NetClient;
 -- render runs on open and on every Meta / State change while open. A match starting or the Roblox menu opening closes the menu.
 
@@ -38,7 +38,7 @@ function SimpleMenu.new(parent, deps)
 		ZIndex = Z,
 	}, slot)
 	local scale = make("UIScale", {}, root)
-	local render = deps.build(root, Z)
+	local render = deps.build(root, Z, shell)
 	local function fit()
 		local s = slot.Size
 		scale.Scale = math.min(s.X.Offset / W, s.Y.Offset / H)

@@ -12,7 +12,7 @@
 --   1.50-2.70  name and rarity fade in, hold
 --   2.70-3.05  everything fades out
 
-local SoundService = game:GetService("SoundService")
+local Feedback = require(script.Parent.Parent.Effects.GameFeedbackAudio)
 local TweenService = game:GetService("TweenService")
 
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
@@ -29,16 +29,6 @@ local SCATTER = 30
 local REVEAL_POP = 0.3 -- seconds the trait icon takes to pop in
 local Z = 500
 
--- Sound cues (Assets/SFX/trait/*.ogg, uploaded to the group). 0 = silent.
-local CUES = {
-	Blackout = 124754266044864,
-	Riser = 73951685763502,
-	Pop = 126497960519235,
-	Sweep = 113414971928875,
-	Reveal = 124501558289515,
-	Scatter = 122085405882350,
-}
-
 local TraitCutscene = {}
 TraitCutscene.Rarities = { Mythic = true, Secret = true }
 TraitCutscene.Duration = HOLD_UNTIL + FADE_OUT
@@ -48,16 +38,7 @@ function TraitCutscene.Applies(trait): boolean
 end
 
 local function cue(name: string)
-	local id = CUES[name]
-	if id and id ~= 0 then
-		local sound = Instance.new("Sound")
-		sound.SoundId = "rbxassetid://" .. id
-		sound.Parent = SoundService
-		sound.Ended:Once(function()
-			sound:Destroy()
-		end)
-		sound:Play()
-	end
+	Feedback.Play("Trait" .. name, "sfxVolume")
 end
 
 local function tween(object, seconds: number, goal, style: Enum.EasingStyle?, direction: Enum.EasingDirection?, delay: number?)
@@ -218,11 +199,8 @@ function TraitCutscene.Play(parent: GuiObject, trait)
 	if not TraitCutscene.Applies(trait) then
 		return
 	end
-	local screen
 	RollMusicDuck.Duck() -- BGM quiet for the show, like the dice roll cutscene
-	local ok, result = pcall(function()
-		screen = run(parent, trait)
-	end)
+	local ok, result = pcall(run, parent, trait)
 	RollMusicDuck.Restore() -- also after an error
 	if not ok then
 		warn("[TraitCutscene] " .. tostring(result))

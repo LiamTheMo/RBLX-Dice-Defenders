@@ -234,3 +234,19 @@ Real emitter values were read from the place for Flame Pillar, Black Hole, Vorte
 | E03 `holdline` | Block / Blocked: `Parti1-5` camera pops 0 -> 2.5-7 (LE 1, life 0.45), `Parti8` disc spinning 600-1000 deg/s, `Lines` spray on gravity (accel -50) | two decals + ring | `hl_pop` + `hl_spray` (role FLASH, replaces the crack decal), ring spins 600 deg/s | off -> acceptable (spray shares the FLASH role to stay at 3) |
 
 Not done: R04 `hellbite_sweep` (Pull). R04 is Rare, and ruling O-029 only lifts the cap for Legendary / Mythic / Secret ultimates, so Pull's rings stay missing there. Nothing here was verified in a rendered frame (see section 7).
+
+## Full-roster follow-up (2026-12-22)
+
+### Completed / Passed
+
+The 64 current dice were compared to the actual model palettes, moves and concept sheets, with reference techniques inspected in the open A Ton Of VFX place. Per-die findings and corrections are in [common and early Rare](COMMON_RARE_VISUAL_AUDIT.md), [later Rare and Epic](RARE_EPIC_VISUAL_AUDIT.md), and [Legendary through Secret](GRAND_DICE_VISUAL_AUDIT.md). Current concept sheets were created for Ripple, Haze, Papilio and Taiko.
+
+The high-rarity profiles add 242 controlled one-shot geometry clips with 372 tracks, alongside the existing particles. The effect pool reserves capacity for prominent abilities, and optional geometry is omitted on Low and Reduced Motion. The periodic Mythic and Secret idle flare is guarded by the original visibility, particle, concurrency and cancellation rules.
+
+In Studio the current models for every die were rendered in representative idle and capstone captures. A second pass addressed excessive pale glow, overlapping rings, Sanguine's sword silhouette, the Abductor saucer and the beaded spiral textures on Shadowpack, Soulmold and Phantom. The final visual sample shows upright individual swords and tapered, colored flow arcs. All 2,038 Full/Low playback calls completed with no synchronous or asynchronous errors and no unhandled beats.
+
+The normal Rift Dungeon Stage 1 play path ran at the displayed 2× speed, showed dice attacks and portal impacts, and reported Stage cleared with 125 enemies defeated. During the match the combat monitor observed up to six simultaneous combat players and eleven distinct regions, with the new Flash Step departure and arrival also playing. The fixture cleanup restored the normal camera. The 27 focused headless spec files passed 680 checks, including the six Flash Step cases.
+
+### Requires Manual Validation
+
+Every die has a concept and profile review, representative Studio screenshots and playback coverage. Exact animation-frame fidelity to the illustrations and subjective effect feel at every camera angle, device and graphics quality still require ongoing visual playtesting.

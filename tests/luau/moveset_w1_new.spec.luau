@@ -758,6 +758,65 @@ end)
 
 -- S03 Revenant -----------------------------------------------------------------------------------------------------------------------
 
+local function expectInstantKill(state, id, distance, owner, pip)
+	local batch = Match.TakeOut(state)
+	local hit
+	for _, rec in batch.F do
+		if rec.Id == id then
+			expect(not hit, "only one impact for this target")
+			hit = rec
+		end
+	end
+	expect(hit and hit.ImpactOnly and not hit.Flight and hit.Damage > 0, "instant contact has no launch or flight")
+	expectEq(hit.Type, owner)
+	expectEq(hit.Cell, 5)
+	expectEq(hit.Seat, 1)
+	expectEq(hit.Pp, pip)
+	expectEq(hit.Distance, distance)
+	expectEq(batch.R[1].Id, id)
+	expectEq(batch.R[1].Why, "Kill")
+	return hit
+end
+
+test("L02 pyre kills a fresh spawn before the first shot and still reports the impact", function()
+	local state = solo("L02", 5, 0, true)
+	addEnemy(state, "Grunt", HUGE, 2)
+	runFor(state, 12.2)
+	local tickAt = state.zones[1].nextAt
+	Match.TakeOut(state)
+	state.queue[1].hp = 1
+	state.nextSpawnAt = tickAt
+	state.lastNow = tickAt - DT
+	Match.Step(state, tickAt)
+	local spawn = state.out.S[1]
+	expectEq(spawn.SpawnAt, tickAt)
+	expectInstantKill(state, spawn.Id, 0, "L02", 5)
+end)
+
+test("S03 shadows preserve the legacy marker and produce one immediate impact on a lethal hit", function()
+	local state = solo("S03", 3, 0, true)
+	for _ = 1, 5 do
+		Match.Fire(state, "KillA", 1, { enemy = corpse(state, "Grunt", 10) })
+	end
+	local target = addEnemy(state, "Grunt", 1, 15)
+	Match.Step(state, DT)
+	expectEq(fired(state, "S03").shadowHit, 1)
+	local hit = expectInstantKill(state, target.id, target.dist, "S03", 3)
+	expectEq(hit.Damage, lost(target))
+end)
+
+test("S03 retains the original HP until an amplified lethal shot lands", function()
+	local state = solo("S03", 1)
+	local target = addEnemy(state, "Grunt", 1, 15)
+	target.weak = { at = 3, mul = 1.5 }
+	Match.Step(state, DT)
+	local batch = Match.TakeOut(state)
+	local shot, hp = batch.F[1], batch.H[1]
+	expect(shot.Flight > 0 and not shot.ImpactOnly, "a standard projectile still flies")
+	expectEq(shot.HpDamage, shot.Damage * 1.5)
+	expectEq(hp.Hp - hp.Over + shot.HpDamage, 1)
+end)
+
 test("S03: drain, rise, reckon, dominion, cower, muster and march, evolutions", function()
 	-- drain: every 15th hit takes 10% of the current health of every enemy, bosses 2.5%
 	local s0, d0 = solo("S03", 1)
@@ -961,6 +1020,11 @@ test(
 					seat.castAt, seat.castGap = {}, 0
 					expect(Match.TryCast(state, id, 1), id .. "." .. move.id .. " casts")
 				end
+			end
+			if id == "R03" then
+				place(state, 13, id, 3)
+				place(state, 14, id, 3)
+				expect(Match.TryMerge(state, 13, 14, 1), "Swarmer pair")
 			end
 			fireEvents(state, def)
 			runFor(state, 2)

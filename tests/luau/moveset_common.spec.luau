@@ -132,10 +132,10 @@ test(
 	function()
 		for _, id in IDS do
 			local def = Data.Dice[id]
-			local at = { [3] = 0, [5] = 0, [7] = 0 }
+			local at = { [1] = 0, [3] = 0, [5] = 0, [7] = 0 }
 			local abilities3 = 0
 			for _, move in def.moves do
-				expect(at[move.pip] ~= nil, id .. "." .. move.id .. " is on pip 3, 5 or 7")
+				expect(at[move.pip] ~= nil, id .. "." .. move.id .. " is on pip 1, 3, 5 or 7")
 				at[move.pip] += 1
 				if move.pip == 3 and move.on ~= "Passive" then
 					abilities3 += 1
@@ -234,6 +234,11 @@ local function smoke(id: string)
 		runFor(state, 12)
 	end
 	-- summons (a free pip-1 die on an empty cell each), spawns of every kind, a cleared wave
+	if id == "C15" then
+		place(state, 1, id, 1)
+		place(state, 3, id, 1)
+		expect(Match.TryMerge(state, 1, 3, 1), "imprint onto a neighbour")
+	end
 	seat.mp = 1e6
 	for _ = 1, 10 do
 		Match.TrySummon(state, 1)

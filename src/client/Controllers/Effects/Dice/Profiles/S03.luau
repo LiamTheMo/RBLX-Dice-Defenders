@@ -92,13 +92,13 @@ S03.beats = {
 			every = 8,
 			beat = {
 				Lms.burst("arise_men", "CORE", "ShadowSoldier", "full", 0, 600, 3, HOT, { count = 5, lifetime = 0.6, speed = 2, spread = 180, emit_dir = "Top", att_offset = { 0, -1, 0 } }),
-				Lms.burst("arise_eyes", "RING", "SoldierEyes", "full", 0, 600, 10, HOT, { size_start = 6, ground = true, att_offset = { 0, -1.88, 0 } }),
-				Lms.burst("arise_wave", "GLOW", "HardGlow", "full", 100, 500, 16, { BODY, DEEP, DEEP }, { size_start = 4, ground = true, att_offset = { 0, -1.86, 0 } }),
+				Lms.burst("arise_eyes", "RING", "SoldierEyes", "full", 0, 600, 7, HOT, { size_start = 6, ground = true, att_offset = { 0, -1.88, 0 } }),
+				Lms.burst("arise_wave", "GLOW", "Wisp2", "full", 100, 500, 6, { BODY, DEEP, DEEP }, { size_start = 4, ground = true, att_offset = { 0, -1.86, 0 } }),
 			},
 		},
 		layers = {
 			Lms.steady("idle_court", "CORE", "ShadowSoldier", "low", 3.5, DARK, {
-				att_offset = { -2.65, 0, 1.4 },
+				att_offset = { -2.95, 0.62, 1.4 },
 				vis = 0.24,
 			}),
 			Lms.stream("idle_column", "SMOKE-DUST", "Wisp2", "low", 5, { PALE, VIOLET, BODY }, {
@@ -123,7 +123,7 @@ S03.beats = {
 			Lms.steady("idle_haze", "GLOW", "SoftGlow", "full", 9, { VIOLET, BODY, DEEP }, { ground = true, pool = true, vis = 0.7 }),
 			Lms.steady("idle_mist", "RING", "Mist", "full", 8, { BODY, DEEP, DEEP }, { ground = true, pool = true, vis = 0.6, att_offset = { 0, -1.85, 0 } }),
 			Lms.steady("idle_guard", "CORE", "ShadowSoldier", "full", 3.5, DARK, {
-				att_offset = { 2.65, 0, 1.4 },
+				att_offset = { 2.95, 0.62, 1.4 },
 				vis = 0.24,
 			}),
 		},
@@ -796,5 +796,24 @@ S03.beats = {
 		},
 	},
 }
+
+local Motion = require(script.Parent.Parent.GrandMotion)
+Motion.apply(S03, {
+	summon = { { "spear", "erupt", 1.1, S03.palette.mid, 90 }, { "spear", "erupt", 1.1, S03.palette.mid, 270 } },
+	merge = { { "chain", "pull", 1.4, S03.palette.mid }, { "chain", "pull", 1.4, S03.palette.hot, 180 } },
+	flight = { { "orb", "skim", 1.1, S03.palette.mid } },
+	hit = { { "shard", "erupt", 0.9, S03.palette.hot } },
+	drain = { { "orb", "pull", 1.3, S03.palette.mid }, { "orb", "pull", 1.3, S03.palette.hot, 180 } },
+	rise = { { "spear", "erupt", 1.2, S03.palette.mid }, { "helix", "coil", 5, S03.palette.mid } },
+	reckon = { { "sickle", "sweep", 5, S03.palette.mid } },
+	cower = { { "ring", "lens", 5, S03.palette.mid } },
+	seize = { { "chain", "orbit", 1.5, S03.palette.mid }, { "chain", "orbit", 1.5, S03.palette.hot, 180 } },
+	chainbolt = { { "chain", "dash", 1.4, S03.palette.mid, 90 }, { "chain", "dash", 1.4, S03.palette.hot, 90, 0.16 } },
+	chainbolt_hit = { { "ring", "lens", 4, S03.palette.mid } },
+	muster = { { "vortex", "flare", 7, S03.palette.mid } },
+	march = { { "spear", "erupt", 1.2, S03.palette.mid, 90 }, { "spear", "erupt", 1.2, S03.palette.hot, 270 } },
+	muster_army = { { "spear", "erupt", 1.4, S03.palette.mid, 60 }, { "spear", "erupt", 1.4, S03.palette.hot, 300 } },
+	muster_seize = { { "chain", "rise", 1.8, S03.palette.mid } },
+})
 
 return S03

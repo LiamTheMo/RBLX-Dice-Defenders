@@ -1891,7 +1891,10 @@ local function step(r)
 		end
 	end
 	if r.audio then -- cutscene clock: wall time until the cut, then the (speed / scrub aware) show clock
-		r.audio:Update(if r.showStartT then Timing.SHOW_START + t - r.showStartT else math.min(t, Timing.SHOW_START))
+		r.audio:Update(
+			if r.showStartT then Timing.SHOW_START + t - r.showStartT else math.min(t, Timing.SHOW_START),
+			if r.phase == "show" then r.speed else 1
+		)
 	end
 	r.vig.Visible = r.phase == "show" and not r.reduced
 	r.black.BackgroundTransparency = 1

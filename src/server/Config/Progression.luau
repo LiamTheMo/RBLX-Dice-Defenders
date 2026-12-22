@@ -43,7 +43,15 @@ Progression.DieLevel = table.freeze({
 	Max = 15, -- the most levels any die has (Common); a rarer die's cap is MaxLevel(rarity)
 	MaxClass = 15,
 	DamageBonus = 5.0,
-	CopiesBy = table.freeze({
+	CopiesBy = table.freeze({ -- 2026-12-21: rolls gave ~9x the copies upgrades used, so levels 3+ cost 3x (2x from Legendary up)
+		Common = table.freeze({ 1, 2, 9, 12, 18, 27, 39, 54, 75, 105, 150, 210, 285, 375 }),
+		Rare = table.freeze({ 1, 1, 6, 9, 12, 18, 24, 36, 48, 66, 90, 120 }),
+		Epic = table.freeze({ 1, 1, 6, 6, 9, 12, 18, 24, 33, 45 }),
+		Legendary = table.freeze({ 1, 1, 2, 4, 4, 6, 8, 10 }),
+		Mythic = table.freeze({ 1, 1, 2, 2, 2, 2 }),
+		Secret = table.freeze({ 1, 1, 2, 2 }),
+	}),
+	RefundCopiesBy = table.freeze({ -- the costs before 2026-12-21: only Rules/Refund reads these
 		Common = table.freeze({ 1, 2, 3, 4, 6, 9, 13, 18, 25, 35, 50, 70, 95, 125 }),
 		Rare = table.freeze({ 1, 1, 2, 3, 4, 6, 8, 12, 16, 22, 30, 40 }),
 		Epic = table.freeze({ 1, 1, 2, 2, 3, 4, 6, 8, 11, 15 }),

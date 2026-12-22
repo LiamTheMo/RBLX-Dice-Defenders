@@ -82,11 +82,14 @@ function RewardCell.Look(chip)
 	elseif chip.Kind == "RandomDie" then
 		return "Dice", Parts.RarityColor[tostring(chip.Id)] or Parts.RarityColor.Common, nil
 	end
+	if chip.Kind == "Item" and chip.Rarity and Parts.RarityColor[chip.Rarity] then -- a material takes its rarity colour
+		return "Item", Parts.RarityColor[chip.Rarity], nil
+	end
 	local tablet = string.match(tostring(chip.Id), "^Tablet(%a+)$")
 	if tablet then
 		return "Shard", Parts.RarityColor[tablet] or Parts.RarityColor.Common, nil
 	end
-	return "Item", Parts.RarityColor.Common, nil
+	return "Item", Parts.RarityColor[chip.Rarity or ""] or Parts.RarityColor.Common, nil -- chip.Rarity: an evolution material
 end
 
 -- Builds one square cell (side `cw`) with its glow at (x, top) inside `parent`; z = the glow's layer, the cell sits on z + 1.

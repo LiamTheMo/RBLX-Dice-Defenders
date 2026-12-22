@@ -49,7 +49,10 @@ test("only world 4 is the event, and it is locked by default", function()
 	end
 	expect(Worlds.Info[4].Event == true, "world 4 is the event")
 	expect(not FeatureLocks.CanAccess("World4", false), "off for players by default")
-	expect(not FeatureLocks.CanAccess("World3", false) and FeatureLocks.CanAccess("World3", true), "world 3 is coming soon: admins only")
+	expect(
+		not FeatureLocks.CanAccess("World3", false) and FeatureLocks.CanAccess("World3", true),
+		"world 3 is coming soon: admins only"
+	)
 end)
 
 test("stages and materials exist for all four worlds", function()
@@ -64,8 +67,8 @@ test("stages and materials exist for all four worlds", function()
 	expectEq(Inventory.Items.FpMat5.Name, "Crescent Core", "world 2 keeps its ids, new names")
 end)
 
-test("Layout worlds: 1 and 2 are themselves, 3 and 4 borrow a map until theirs exists", function()
-	for w, want in { 1, 2, 1, 2 } do
+test("Layout worlds: 1, 2 and 3 are themselves, 4 borrows a map until its own exists", function()
+	for w, want in { 1, 2, 3, 2 } do
 		Layout.SetWorld(w)
 		expectEq(Layout.World(), want, "layout of " .. w)
 	end
@@ -86,7 +89,11 @@ test("Worlds.Look is deterministic, stays in its role pool, and uses every varia
 			for _ in got do
 				n += 1
 			end
-			expectEq(n, WANT[role] + (if w <= 2 and (role == "Runner" or role == "Brute") then 1 else 0), `all {role} variants of world {w} appear`)
+			expectEq(
+				n,
+				WANT[role] + (if w <= 2 and (role == "Runner" or role == "Brute") then 1 else 0),
+				`all {role} variants of world {w} appear`
+			)
 		end
 	end
 	expectEq(Worlds.Look(9, "Grunt", nil, 1, 1), nil, "unknown world")
