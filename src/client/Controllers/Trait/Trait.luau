@@ -190,7 +190,7 @@ function Trait.new(parent, deps)
 			end
 		end
 	end))
-	local pickHint = Parts.text(right, { Text = "CLICK TO SELECT DICE", TextSize = 21, Position = UDim2.fromOffset(15, 235), Size = UDim2.fromOffset(320, 30), ZIndex = Z + 3 }, 2)
+	local pickHint = Parts.text(right, { Text = "PRESS TO SELECT DICE", TextSize = 21, Position = UDim2.fromOffset(15, 235), Size = UDim2.fromOffset(320, 30), ZIndex = Z + 3 }, 2)
 	local button = Parts.button(root, { Name = "Reroll", Style = "Green", Label = "REROLL", TextSize = 34, Size = UDim2.fromOffset(270, 64) })
 	button.Position = UDim2.fromOffset(265, 405)
 	button.ZIndex = Z + 2
@@ -199,7 +199,7 @@ function Trait.new(parent, deps)
 	-- Die selection is its own window: it replaces this one while open.
 	local picker = shell:Sub("TraitPicker", "Select Dice")
 	local pbox = picker.Slots.Content
-	Parts.text(pbox, { Text = "Tap the die whose trait you want to reroll", TextSize = 22, TextColor3 = C(175, 175, 185), Size = UDim2.fromOffset(1068, 30), ZIndex = Z + 1 }, 2)
+	Parts.text(pbox, { Text = "Select the die whose trait you want to reroll", TextSize = 22, TextColor3 = C(175, 175, 185), Size = UDim2.fromOffset(1068, 30), ZIndex = Z + 1 }, 2)
 	local gridW = CELL * COLS + GAP * (COLS - 1) + 30
 	local gridFrame = Chrome.panel(pbox, { Name = "GridFrame", Position = UDim2.fromOffset(0, 36), Size = UDim2.fromOffset(1068, 546), ZIndex = Z + 14 })
 	local grid = make("ScrollingFrame", { Name = "Dice", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset((1068 - gridW) / 2, 6), Size = UDim2.fromOffset(gridW, 534), CanvasSize = UDim2.fromOffset(0, 0), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = Z + 14 }, gridFrame)
@@ -473,7 +473,7 @@ function Trait.new(parent, deps)
 			local empty = Chrome.panel(pickBox, { Name = "Empty", Size = UDim2.fromScale(1, 1), ZIndex = Z + 3 })
 			Parts.text(empty, { Text = "+", TextSize = 76, Size = UDim2.fromScale(1, 1), ZIndex = Z + 4 }, 3)
 		end
-		pickHint.Text = if d then "CLICK TO CHANGE DICE" else "CLICK TO SELECT DICE"
+		pickHint.Text = if d then "PRESS TO CHANGE DICE" else "PRESS TO SELECT DICE"
 		local active = d and TraitDefs.ById[d.Trait or ""]
 		local stored = d and TraitDefs.ById[d.StoredTrait or ""]
 		activeLabel.Text = if active then active.Name elseif d then "NO TRAIT" else "PICK A DICE"
@@ -536,7 +536,7 @@ function Trait.new(parent, deps)
 		render()
 		local ok, result = NetClient.Request("TraitReroll", id, expectedTrait)
 		if ok then -- Mythic and Secret traits get the cutscene; the menu stays busy until it ends
-			TraitCutscene.Play(parent, TraitDefs.ById[result or ""])
+			TraitCutscene.Play(TraitDefs.ById[result or ""])
 		end
 		busy = false
 		if not ok then

@@ -59,6 +59,8 @@ local motions: { [string]: Motion } = {
 	M02 = motion(4.5, 2.3, 7, 0.14, "float"), -- Solstice
 	M03 = motion(2.35, -2, -7, 0.33, "snap"), -- Hellrush
 	M04 = motion(3, -2.3, 7, -0.22, "sweep"), -- Twin Void, one figure-eight lap
+	M05 = motion(2.2, -1.8, 8, 0.2, "snap"), -- Joker
+	M06 = motion(3.8, 1.2, 4, -0.1, "float"), -- Growth
 	S01 = motion(4.2, 2.6, -8, -0.2, "float"), -- Abductor
 	S02 = motion(3.6, -2.4, 8, 0.24, "sweep"), -- Ruinshrine
 }

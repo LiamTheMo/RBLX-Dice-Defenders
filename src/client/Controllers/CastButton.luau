@@ -30,13 +30,14 @@ local function half(holder: Instance, right: boolean)
 		ClipsDescendants = true,
 		Size = UDim2.fromScale(0.5, 1),
 		Position = UDim2.fromScale(if right then 0.5 else 0, 0),
-		ZIndex = 2,
+		ZIndex = 10, -- above the button (9) in guis with global ZIndex too
 	}, holder)
 	local circle = make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(2, 1),
-		Position = UDim2.fromScale(if right then -1 else 0, 0),
-		ZIndex = 2,
+		-- inset by the stroke, which is drawn outside the circle: at full size the clip left only its corners
+		Size = UDim2.new(2, -2 * THICK, 1, -2 * THICK),
+		Position = UDim2.new(if right then -1 else 0, THICK, 0, THICK),
+		ZIndex = 10, -- above the button (9) in guis with global ZIndex too
 	}, clip)
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
 	local stroke = make("UIStroke", { Thickness = THICK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, circle)

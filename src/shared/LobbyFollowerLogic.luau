@@ -5,9 +5,9 @@
 
 local LobbyFollowerLogic = {}
 
-LobbyFollowerLogic.ATTRIBUTE = "LobbyDice" -- "C01,R02,E03": die ids in deck slot order
+LobbyFollowerLogic.ATTRIBUTE = "LobbyDice" -- "C01:Sharp3,R02,E03": die ids in deck slot order, each with its trait id if it has one
 LobbyFollowerLogic.FOLLOWER_SLOTS = 3 -- default cap per player
-LobbyFollowerLogic.MAX_SLOTS = 5 -- layout and deck limit (a future gamepass lifts the cap to this, see Config/LobbyFollowers)
+LobbyFollowerLogic.MAX_SLOTS = 5 -- layout and deck limit (the Display All game pass lifts the cap to this, see Config/LobbyFollowers)
 LobbyFollowerLogic.DIE_SIZE = 1 -- studs per side (the board die is 4)
 LobbyFollowerLogic.RADIUS = 4.2 -- studs behind the root part
 LobbyFollowerLogic.STEP_DEG = 38 -- arc spacing between neighbours
@@ -101,29 +101,35 @@ function LobbyFollowerLogic.encode(deck: any, owned: any, cap: number): string
 				break
 			end
 			if type(id) == "string" and type(owned[id]) == "table" then
-				table.insert(ids, id)
+				local trait = owned[id].Trait
+				table.insert(ids, if type(trait) == "string" and trait ~= "" then `{id}:{trait}` else id)
 			end
 		end
 	end
 	return table.concat(ids, ",")
 end
 
--- Client: attribute value -> distinct id list (<= MAX_SLOTS); garbage gives {}.
-function LobbyFollowerLogic.parse(value: any): { string }
-	local out, seen = {}, {}
-	if type(value) ~= "string" or #value > 64 then
-		return out
+-- Client: attribute value -> distinct id list (<= MAX_SLOTS) and { [die id] = trait id }; garbage gives {}.
+function LobbyFollowerLogic.parse(value: any): ({ string }, { [string]: string })
+	local out, traits, seen = {}, {}, {}
+	if type(value) ~= "string" or #value > 128 then
+		return out, traits
 	end
-	for id in string.gmatch(value, "[^,]+") do
+	for entry in string.gmatch(value, "[^,]+") do
+		local id, trait = string.match(entry, "^([^:]+):?(.*)$")
+		id = id or ""
 		if #out >= LobbyFollowerLogic.MAX_SLOTS then
 			break
 		end
-		if #id <= 8 and not seen[id] then
+		if id ~= "" and #id <= 8 and not seen[id] then
 			seen[id] = true
 			table.insert(out, id)
+			if trait ~= "" then
+				traits[id] = trait
+			end
 		end
 	end
-	return out
+	return out, traits
 end
 
 return LobbyFollowerLogic

@@ -1,5 +1,5 @@
 -- Roll cutscene: timeline data is contiguous and inside each total, the hold-until-known clock, deadlines, camera
--- continuity and poses (design.json), push end, face lock, ring revolve pose, clearance and framing (rings_check), pip
+-- continuity and poses (design.json), push end, face lock, the comet orbits (clear of the die, one way round, framed, gathered and flung), pip
 -- contrast, overlay / Secret track, and the VFX peak cost per tier within the hard budgets.
 
 local Cut = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Roll.Cutscene
@@ -49,27 +49,34 @@ test("every fx, cue and colour time is inside its total; colour stages ascend", 
 	end
 end)
 
-test("Secret climbs to pink, turns crimson on the third ?, and cuts at 7.0", function()
-	local s = Data.Rarities.Secret
-	expectEq(s.cut, 7.0, "cut")
-	for _, c in s.colour do
-		expect(c[2] <= 5, "the colour events stop at pink")
-		expect(c[1] + Data.Sweep.seconds < 5.0, "pink done before the first ? at 5.0")
+test(
+	"Secret climbs to pink, turns black on the first heartbeat, falls into the dark at 7.0 and opens on the void",
+	function()
+		local s, V = Data.Rarities.Secret, Data.SecretVoid
+		for _, c in s.colour do
+			expect(c[2] <= 5, "the colour events stop at pink")
+			expect(c[1] + Data.Sweep.seconds < s.beats[1], "pink done before the first heartbeat")
+		end
+		expectEq(s.crimson, s.beats[1], "black with the first heartbeat")
+		local _, pink = Logic.ColourAt("Secret", s.crimson - 0.01)
+		expectEq(pink, 5, "still pink before it")
+		local _, black, done = Logic.ColourAt("Secret", 6.99)
+		expect(black == 6 and done == 1, "black at the cut")
+		expect(s.cut == V.dark[2] and s.camera[#s.camera][2] == s.cut, "the push ends in the blackout")
+		expectEq(V.slash[1], 7.55, "the Secret score resumes on the blade slice")
+		expectEq(V.open[1], 8.0, "the void opens on the low boom")
+		expectEq(V.shatter, 9.3, "the shell shatter matches its impact")
+		expectEq(V.crown, 10.1, "the awakening matches its shimmer")
+		local sched = Logic.Schedule("Secret")
+		expectEq(Logic.OverlayAt(sched, 6.9), 1, "clear before")
+		expectEq(Logic.OverlayAt(sched, 7.0), 0, "black at 7.0")
+		expectEq(Logic.OverlayAt(sched, 7.9), 0, "black until the cut opens")
+		expectEq(Logic.OverlayAt(sched, 8.1), 1, "the void")
+		expectEq(Logic.OverlayAt(sched, 11.4), 0, "black over the reward")
+		expectEq(Logic.OverlayAt(sched, 12.0), 1, "clear at the end")
+		expectEq(sched.restoreAt, s.ret[2], "the lobby comes back under the second black")
 	end
-	local _, pink = Logic.ColourAt("Secret", 6.19)
-	expectEq(pink, 5, "still pink before the third ?")
-	local from, to, a = Logic.ColourAt("Secret", 6.2 + 0.001)
-	expect(from == 5 and to == 6 and a < 0.01, "the sweep to crimson starts with the third ?")
-	local _, crimson, done = Logic.ColourAt("Secret", 6.99)
-	expect(crimson == 6 and done == 1, "crimson at the cut")
-	expect(Data.Rarities.Secret.crimson + Data.Sweep.seconds < s.cut, "crimson lands before the cut")
-	expect(Data.Rarities.Secret.qmarks[3][1] == Data.Rarities.Secret.crimson, "on the third ?")
-	local sched = Logic.Schedule("Secret")
-	expectEq(sched.restoreAt, 7.0, "restore under the black at the cut")
-	expectEq(Logic.OverlayAt(sched, 7.0), 0, "black at 7.0")
-	expectEq(Logic.OverlayAt(sched, 11.4), 0, "still black before the fade up")
-	expectEq(Logic.OverlayAt(sched, 12.0), 1, "clear at the end")
-end)
+)
 
 test("return windows split out 1/3, black 1/6, in 1/2", function()
 	for name in TOTALS do
@@ -90,9 +97,9 @@ end)
 
 test("reduced motion: short totals and nothing flashes faster than 3 per second", function()
 	expectEq(Logic.Total("Epic", true), 1.35, "reduced")
-	expectEq(Logic.Total("Secret", true), 1.95, "reduced Secret")
+	expectEq(Logic.Total("Secret", true), 2.9, "reduced Secret")
 	local R = Data.Reduced
-	local flashes = { R.colour[1], R.radial, R.Secret.qmarks }
+	local flashes = { R.colour[1], R.radial, R.Secret.dark[4] }
 	table.sort(flashes)
 	for i = 2, #flashes do
 		expect(flashes[i] - flashes[i - 1] >= 0.34 or flashes[i] == flashes[i - 1], "gap " .. i)
@@ -100,7 +107,7 @@ test("reduced motion: short totals and nothing flashes faster than 3 per second"
 	expect(R.colour[2] - R.colour[1] >= 0.3 - 1e-9, "one slow colour tween")
 	local from, to = Logic.ColourAt("Legendary", 0.5, true)
 	expect(from == 0 and to == 4, "straight to the final surface")
-	expectEq(Logic.SpeedAt("Mythic", 3, true), 0.5, "fixed ring mult")
+	expectEq(Logic.SpeedAt("Mythic", 3, true), 0.5, "fixed orbit mult")
 	expectEq(Logic.TumbleAt("Mythic", 3, true), 0.8, "fixed tumble")
 	local sched = Logic.Schedule("Rare", true)
 	expectEq(Logic.OverlayAt(sched, 0.12), 0, "black at the cut to M")
@@ -108,8 +115,9 @@ test("reduced motion: short totals and nothing flashes faster than 3 per second"
 	expectEq(Logic.OverlayAt(sched, 1.2), 0, "black at restore")
 	expectEq(sched.doneAt, 1.2, "done at 1.2")
 	local ss = Logic.Schedule("Secret", true)
-	expectEq(ss.restoreAt, 1.05, "Secret restore at the cut")
-	expectEq(ss.doneAt, 1.8, "Secret done")
+	expectEq(Logic.OverlayAt(ss, 1.2), 0, "Secret black")
+	expectEq(Logic.OverlayAt(ss, 2.0), 1, "Secret void")
+	expectEq(ss.doneAt, 2.6, "Secret done")
 end)
 
 test("top rarity follows Common < Rare < Epic < Legendary < Mythic < Secret", function()
@@ -197,12 +205,6 @@ test("face lock turns one die axis onto the camera direction", function()
 	expect(near(I[1], 1) and near(I[5], 1) and near(I[9], 1) and near(I[2], 0), "still a rotation")
 end)
 
-test("ring fade is 0 at tube + 2 and beyond, 1 when touching", function()
-	expectEq(Logic.RingFade(1.15 + 2, 1.15), 0, "edge")
-	expectEq(Logic.RingFade(10, 1.15), 0, "far")
-	expectEq(Logic.RingFade(0, 1.15), 1, "touching")
-end)
-
 test("pip colour takes the higher contrast and matches the stage table", function()
 	for i = 1, 5 do
 		local s = Data.Stages[i]
@@ -210,98 +212,79 @@ test("pip colour takes the higher contrast and matches the stage table", functio
 	end
 end)
 
-test("rings start at the captured pose, stay centred on the die and revolve about an in-plane axis", function()
-	local D = { 0.3, 1.2, -0.4 }
-	for _, name in Data.RING_NAMES do
-		local ring = Data.Rings[name]
-		local c, rot = Logic.RingFrame(ring, 0, D)
-		expect(vnear(c, D), name .. " centre")
-		for i = 1, 9 do
-			expect(near(rot[i], Logic.IDENTITY[i], 1e-9), name .. " rotation " .. i)
+test("comets keep their radius, clear the die and pass in front of and behind it", function()
+	for i, c in Data.Comets do
+		for _, climb in { 0, 0.5, 1 } do
+			local lo, hi = math.huge, -math.huge
+			for k = 0, 47 do
+				local p, n = Logic.CometPoint(c, k / 48 * 2 * math.pi / c.rate, climb, 1)
+				expect(near(Logic.Len(p), c.r, 1e-9), "comet " .. i .. " radius")
+				expect(near(Logic.Len(n), 1, 1e-9) and near(Logic.Dot(p, n), 0, 1e-9), "comet " .. i .. " normal")
+				local depth = Logic.Dot(p, Data.DepthAxis)
+				lo, hi = math.min(lo, depth), math.max(hi, depth)
+			end
+			expect(lo < 0 and hi > 0, "comet " .. i .. " circles the die at climb " .. climb)
 		end
-		local n = ring.n0
-		expect(vnear(n, { -ring.nLocal[1], ring.nLocal[2], -ring.nLocal[3] }), name .. " n0 is the client normal in L")
-		local ax = Logic.Unit(ring.axis)
-		-- axis near the ring plane (not the ring's own normal), so the revolve is visible
-		expect(
-			math.abs(Logic.Dot(ax, Logic.Unit(n))) < math.sin(math.rad(15)),
-			name .. " axis within 15 deg of the plane"
-		)
-		for _, s in { 0.37, 3.7, 41.3 } do
-			local cs, r2 = Logic.RingFrame(ring, s, D)
-			expect(vnear(cs, D), name .. " centre fixed on D at s " .. s)
-			expect(vnear(Logic.MulMV(r2, Logic.Unit(n)), Logic.RingNormal(ring, s), 1e-9), name .. " normal at " .. s)
-			expect(vnear(Logic.MulMV(r2, ax), ax, 1e-9), name .. " rotation is about the axis")
+		expect(c.r - c.width >= Data.DIE_CIRCUM * Data.MESH_SCALE + 2, "comet " .. i .. " clears the die's corners")
+	end
+	for tier, counts in Data.CometCount do
+		for stage = 1, 6 do
+			expect(counts[stage] <= #Data.Comets and counts[stage] >= (counts[stage - 1] or 1), tier .. " " .. stage)
 		end
-		-- the sweep tip swings in front of and behind the die every revolution
-		local lo, hi = math.huge, -math.huge
-		for i = 0, 59 do
-			local dd = Logic.RingDepth(ring, (60 / ring.rpm) * i / 60)
-			lo, hi = math.min(lo, dd), math.max(hi, dd)
-		end
-		expect(lo < -0.5 and hi > 0.5, name .. " passes in front and behind " .. lo .. " " .. hi)
 	end
 end)
 
-test("ring tubes clear the die by >= 0.6 at every ring angle and die orientation", function()
-	local rots = {
-		Logic.IDENTITY,
-		Logic.AxisAngle({ 1, 2, 3 }, 0.9),
-		Logic.AxisAngle({ -2, 1, 0.5 }, 2.3),
-		Logic.AxisAngle({ 0.2, -1, 1 }, 4.0),
-		Logic.AxisAngle({ 1, 1, 1 }, math.rad(54.7)), -- a corner on the ring plane
-	}
-	for _, name in Data.RING_NAMES do
-		local ring = Data.Rings[name]
-		local worst = math.huge
-		for _, R in rots do
-			worst = math.min(worst, Logic.Clearance(name, R, 96, 180))
+test("comets go one way round without a wagon-wheel, and their ribbons never close", function()
+	for name in TOTALS do
+		local top = Data.Ramp.peak[name] * (if name == "Secret" then Data.Ramp.secretTail else 1)
+		for i, c in Data.Comets do
+			expect(c.rate > 0 and c.rate * top / 60 < 0.6, name .. " comet " .. i .. " step per frame")
+			expect(Logic.CometLife(c, top, 1) * c.rate * top <= 2 * math.pi, name .. " comet " .. i .. " ribbon")
 		end
-		expect(worst >= Data.MIN_CLEAR, name .. " clearance " .. worst)
-		expect(worst >= ring.clearance - 0.01, name .. " no worse than the design value " .. worst)
-		-- analytic bound: a centred ring keeps every point at R; the die fits its circumsphere
-		local circum = math.sqrt(3) * (Data.DIE_HALF - Data.DIE_BEVEL) + Data.DIE_BEVEL
-		expect(ring.R - ring.tube - circum >= Data.MIN_CLEAR, name .. " analytic clearance")
 	end
+	expect(near(Logic.CometLife(Data.Comets[1], 1, 0), math.rad(Data.CometArc.idle) / Data.Comets[1].rate), "idle")
 end)
 
-test("cutscene frames: rings clear the tumbling die for every rarity, speed and the Secret tail", function()
-	local dt = 1 / 60
-	for name, total in TOTALS do
-		local s, m, w = 0, Data.Ramp.m0, 0
-		local R = Logic.IDENTITY
-		local worst, lastA = math.huge, {}
-		local tauEnd = if name == "Secret" then Data.Rarities.Secret.cut else total
-		for f = 1, math.floor(tauEnd / dt) do
-			local tau = f * dt
-			m = Logic.Approach(m, Logic.SpeedAt(name, tau), dt)
-			s = Logic.Advance(s, dt, m)
-			w = Logic.Approach(w, Logic.TumbleAt(name, tau), dt)
-			R = Logic.TumbleStep(R, Logic.TumbleAxis(s), w, dt)
-			for _, rn in Data.RING_NAMES do
-				local a = Logic.RingAngle(Data.Rings[rn], s)
-				local step = a - (lastA[rn] or 0)
-				expect(step >= 0 and step < 0.6, rn .. " one sense, no wagon-wheel at " .. name .. " " .. tau)
-				lastA[rn] = a
-				if f % 3 == 0 then
-					worst = math.min(worst, Logic.ClearanceAt(rn, s, R, 48))
+test(
+	"the comets gather into the die for the climax and are flung out of it; Secret keeps them until the die swallows them",
+	function()
+		for name in TOTALS do
+			local at = Logic.RadialAt(name)
+			local implode
+			for _, e in Data.Rarities[name].fx do
+				if e[2] == "implode" then
+					implode = e[1]
 				end
 			end
+			expect(near(implode, at - Data.CometClimax.gather, 1e-6), name .. " implosion starts with the gathering")
+			local r, a = Logic.CometSpread(name, implode - 0.01)
+			expect(r == 1 and a == 1, name .. " full orbits before it")
+			expect(near((Logic.CometSpread(name, at)), Data.CometClimax.core), name .. " in the die at the burst")
+			r, a = Logic.CometSpread(name, at + Data.CometClimax.fling)
+			if name == "Secret" then
+				expect(r > 0.9 and a == 1, "back in orbit")
+			else
+				expect(near(r, Data.CometClimax.out) and near(a, 0), name .. " flung out and gone")
+			end
 		end
-		expect(worst >= Data.MIN_CLEAR, name .. " frame clearance " .. worst)
+		local before, after = Logic.CometSpread("Secret", 5.59), Logic.CometSpread("Secret", 6.0)
+		expect(after < before, "a step closer with every heartbeat")
+		expect(near((Logic.CometSpread("Secret", 7.0)), Data.CometClimax.core), "in the die at the cut")
+		local r, a = Logic.CometSpread("Mythic", 5.25, true)
+		expect(r == 1 and a == 1, "reduced motion: no climax")
 	end
-end)
+)
 
-test("ring A (world reach 19.25 around the die centre) fits the wide shots at FOV 55", function()
+test("the comets (reach 17.8 studs) fit the wide shots at FOV 55", function()
 	local D = { 0, Data.LIFT, 0 }
-	local REACH = 19.25 -- ring A mesh ornaments incl. MESH_SCALE (torus alone 17.98); FOV is vertical, so this also binds at 2.16:1
+	local REACH = 17.8 -- FOV is vertical, so this also binds at 2.16:1
 	local half = Data.Camera.fovScene / 2
 	for _, pose in { "W", "E", "M", "M39", "M38", "MS" } do
 		local pos, aim = Logic.Pose(pose, D)
 		local toD, look = Logic.Sub(D, pos), Logic.Unit(Logic.Sub(aim, pos))
 		local off = math.deg(math.acos(math.clamp(Logic.Dot(Logic.Unit(toD), look), -1, 1)))
 		local ang = math.deg(math.asin(REACH / Logic.Len(toD)))
-		expect(off + ang <= half, pose .. " ring A reaches " .. off + ang .. " deg")
+		expect(off + ang <= half, pose .. " comets reach " .. off + ang .. " deg")
 	end
 end)
 
@@ -332,12 +315,7 @@ test("spin speed rises continuously: never steps, never falls, ends fastest", fu
 	expectEq(Logic.SpeedAt(nil, 0.2), 1.0, "unknown rarity: base")
 end)
 
-test("everything spins one way: ring rates positive and faster outward-in, tumble axis fixed", function()
-	for _, name in Data.RING_NAMES do
-		expect(Data.Rings[name].rpm > 0, name .. " rpm")
-		expect(Logic.RingAngle(Data.Rings[name], 2) > Logic.RingAngle(Data.Rings[name], 1), name .. " angle rises")
-	end
-	expect(Data.Rings.GoldA.rpm < Data.Rings.GoldB.rpm and Data.Rings.GoldB.rpm < Data.Rings.Purple.rpm, "rates")
+test("the die tumbles one way about a fixed axis", function()
 	local a0, a1 = Logic.TumbleAxis(0), Logic.TumbleAxis(7.3)
 	expect(vnear(a0, a1), "tumble axis does not move")
 	expect(Logic.TumbleAt("Legendary", 2) > 0, "omega positive")
@@ -397,22 +375,36 @@ test("stage, lift and colour curves", function()
 	expectEq(#Logic.EventsBetween(Data.Rarities.Common.fx, -1, 0), 1, "tau 0 event fires on the first frame")
 end)
 
-test("Secret dark track: outline, break, reveal, fade", function()
-	local k = Logic.SecretTrackAt(8.0)
-	expectEq(k.outline, 0, "no outline yet")
-	k = Logic.SecretTrackAt(8.55)
-	expect(near(k.outline, 4), "a third traced")
-	k = Logic.SecretTrackAt(9.1)
-	expect(near(k.outline, 12) and k.outlineT == 0, "complete, solid")
-	k = Logic.SecretTrackAt(9.4)
-	expect(k.outlineT == 1 and k.silhouette == 0, "outline gone, silhouette in")
-	k = Logic.SecretTrackAt(10.45)
-	expect(near(k.reveal, 1) and near(k.glow, 0.75), "revealed, glow held")
-	k = Logic.SecretTrackAt(11.33)
-	expectEq(k.content, 1, "content faded")
-	k = Logic.SecretTrackAt(1.2, true)
-	expect(k.silhouette == 0 and k.reveal == 1 and k.outline == 0, "reduced: static reveal")
-end)
+test(
+	"Secret void: lights go out by heartbeats, the cut parts, the camera and the shards move without a jump",
+	function()
+		local V, beats = Data.SecretVoid, Data.Rarities.Secret.beats
+		local dim, veil, kick = Logic.LightsAt(beats[1])
+		expect(dim == 1 and veil == 1 and kick == 0, "lit until the first")
+		for i = 1, 3 do
+			dim, veil = Logic.LightsAt(beats[i] + 0.4)
+			expect(near(dim, V.dim[i]) and near(veil, V.veil[i]), "after heartbeat " .. i)
+		end
+		local line, open = Logic.SlashAt(V.slash[1])
+		expect(line == 0 and open == 0, "no line yet")
+		line, open = Logic.SlashAt(V.open[1])
+		expect(line == 1 and open == 0, "across before it opens")
+		expectEq(select(2, Logic.SlashAt(V.open[2])), 1, "open")
+		local last, lastSpin = Logic.VoidCamera(V.dark[3]), Logic.VoidSpin(V.dark[3])
+		for i = 1, 340 do
+			local tau = V.dark[3] + i * 0.01
+			local pos, _, fov = Logic.VoidCamera(tau)
+			expect(Logic.Len(Logic.Sub(pos, last)) < 0.6, "camera jumps at " .. tau)
+			expect(pos[2] > V.water + 1 and Logic.Len(pos) > 20 and fov < 80, "camera over the water, off the die")
+			expect(Logic.VoidSpin(tau) > lastSpin, "one way round")
+			last, lastSpin = pos, Logic.VoidSpin(tau)
+		end
+		for i = 1, V.shards do
+			expect(near(Logic.Len(Logic.ShardAt(i, 0)), 5), "shard starts on the shell")
+			expect(Logic.Len(Logic.ShardAt(i, 2)) > 12, "and flies clear of the die")
+		end
+	end
+)
 
 test("vfx peak cost per tier stays inside the budgets", function()
 	for name in TOTALS do
@@ -430,4 +422,28 @@ test("RollFx loads headless without FxLib", function()
 	expect(type(RollFx.Event) == "function", "loaded")
 	RollFx.Event("stage", 1) -- no Begin: a no-op
 	RollFx.End()
+end)
+
+test("every layer names a known texture and stays under the emitter caps", function()
+	local FxCore = require(Cut.Parent.Parent.Effects.FxCore)
+	local function check(name, layers)
+		for i, l in layers do
+			local at = name .. " " .. i
+			expect(
+				FxCore.EMITTER_TEXTURES[l.tex] ~= nil and not FxCore.isPlaceholderTexture(l.tex),
+				at .. " texture " .. l.tex
+			)
+			expect(FxData.MaxLife(l) <= FxCore.MAX_LIFETIME, at .. " lifetime")
+			expect((l.burst or 0) <= FxCore.MAX_BURST and (l.rate or 0) <= FxCore.MAX_RATE, at .. " count")
+			expect((l.burst == nil) ~= (l.rate == nil), at .. " is a burst or a rate")
+			expect(l.at == "cup" or l.at == "die" or l.at == "rim", at .. " place")
+		end
+	end
+	for name, r in FxData.Recipes do
+		check(name, r.layers)
+	end
+	expectEq(#FxData.Auras, 6, "one aura per colour")
+	for i, layers in FxData.Auras do
+		check("aura " .. i, layers)
+	end
 end)

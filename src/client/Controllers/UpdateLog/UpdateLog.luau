@@ -119,20 +119,25 @@ local function build(root, Z)
 		body.CanvasPosition = Vector2.zero
 		local rel, bw = Data[i], RW - 28 - 14 -- the scrollbar takes the right 14 px
 		local y = 0
-		local banner = PlaySprites[rel.Banner]
-		if banner then
+		local function picture(name: string?) -- a PlaySprites banner across the page at y
+			local banner = name and PlaySprites[name]
+			if not banner then
+				return
+			end
+			local h = math.round((bw - 8) * banner.Size.Y / banner.Size.X) -- the whole picture: a thinner strip cut the heads off
 			local img = make("ImageLabel", {
 				BackgroundTransparency = 1,
 				Image = banner.Image,
 				ScaleType = Enum.ScaleType.Crop,
-				Position = UDim2.fromOffset(4, 0),
-				Size = UDim2.fromOffset(bw - 8, 200),
+				Position = UDim2.fromOffset(4, y),
+				Size = UDim2.fromOffset(bw - 8, h),
 				ZIndex = Z + 3,
 			}, body)
 			make("UICorner", { CornerRadius = UDim.new(0, 12) }, img)
 			make("UIStroke", { Color = Chrome.PanelRim, Thickness = 3 }, img)
-			y += 212
+			y += h + 12
 		end
+		picture(rel.Banner)
 		Parts.text(body, {
 			Text = `{rel.Name}  {rel.Title}`, TextSize = 34, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.fromOffset(4, y), Size = UDim2.fromOffset(bw, 42), ZIndex = Z + 3,
@@ -160,6 +165,7 @@ local function build(root, Z)
 				Position = UDim2.fromOffset(4, y), Size = UDim2.fromOffset(bw, 32), ZIndex = Z + 3,
 			}, 2)
 			y += 40
+			picture(sec.Banner)
 			if sec.Desc then -- what this change is, right under its heading
 				y += para(sec.Desc, 4, y, bw - 12) + 4
 			end
@@ -237,7 +243,7 @@ local function build(root, Z)
 end
 
 local UpdateLog = {}
-UpdateLog.VERSION = 6 -- bump with every new release: players who saw an older one get the log opened once on join
+UpdateLog.VERSION = 7 -- bump with every new release: players who saw an older one get the log opened once on join
 
 function UpdateLog.new(parent, deps)
 	return SimpleMenu.new(parent, { hud = deps.hud, name = "UpdateLog", title = "UPDATE LOG", W = W, H = H, build = build })

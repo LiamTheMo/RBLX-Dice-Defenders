@@ -43,7 +43,7 @@ Reference images live in `Assets/Models/Enemies/_v2/References/<World>/<ID>_<Nam
 | W3F2 | Fast | Saucer Drone | Tiny flying saucer with tentacle legs | disc + dangling legs | UFOs | |
 | W3E1 | Elite | Rubber Giant | Armoured oni-like yokai, magenta patterned body | big, thick arms | yokai | |
 | W3E2 | Elite | Tripod Walker | Alien tripod with big eye | three legs, dome | aliens | |
-| W3B1 | Boss | Giant Beast Spirit | Huge ox-spider yokai with spiral markings | massive, many horns | giant yokai | |
+| W3B1 | Boss | Highway Hag | Wild-haired road yokai on all fours, spiral belt coins, diamond wrist fire | long white mane, wide hands | highway yokai | |
 | W3B2 | Boss | Mothership Core | Floating alien core with rotating rings, tractor beam | rings, sphere | UFO | |
 | W3B3 | Boss | Spiral Idol | Giant cursed doll-like totem with spiral eyes | tall totem | curses | |
 

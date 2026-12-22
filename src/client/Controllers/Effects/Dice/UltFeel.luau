@@ -19,6 +19,8 @@ UltFeel.RECIPES = table.freeze({
 	M02dawn = table.freeze({ trauma = 0.3, decay = 1.7, punch = -2, punchMs = 180 }),
 	M03overdrive = table.freeze({ trauma = 0.3, decay = 1.8, punch = -2, punchMs = 150 }),
 	M04collapse = table.freeze({ trauma = 0.3, decay = 1.7, punch = -3, punchMs = 220 }),
+	M05finale = table.freeze({ trauma = 0.3, decay = 1.8, punch = -2, punchMs = 180 }),
+	M06harvest = table.freeze({ trauma = 0.3, decay = 1.7, punch = -2, punchMs = 180 }),
 	L01apex = table.freeze({ trauma = 0.26, decay = 2.0, punch = -2, punchMs = 140 }),
 	S01abduct = table.freeze({ trauma = 0.35, decay = 1.6, punch = -3, punchMs = 240 }),
 	S02shrine = table.freeze({ trauma = 0.35, decay = 1.6, punch = -3, punchMs = 240 }),

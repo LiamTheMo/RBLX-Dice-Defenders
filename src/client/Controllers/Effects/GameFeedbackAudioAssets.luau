@@ -1,10 +1,25 @@
 -- Group-owned UI and gameplay feedback regions, indexed in Assets/SFX/game_rework/manifest.json.
 local bank = 111502961540272
 local scatterBank = 102331288299447 -- RewardScatterV2.json
-local uiBank = 99123612422981 -- UiFeedbackV2.json
+local uiBank = 133408410336348 -- UiFeedbackV5.json
 local flashBank = 86356284008267 -- FlashStepV2.json
+local showBank = 105434122343675 -- Assets/SFX/shows/manifest.json
 
 return table.freeze({
+	-- The scores include blackout and riser. Only variable layers play alongside them.
+	MythicTrait = { id = 78459054017643, gain = 0.34, priority = 3 },
+	SecretTrait = { id = 133071016681424, gain = 0.34, priority = 3 },
+	Evolution = { id = 114372199129131, gain = 0.34, priority = 3 },
+	MythicSparkle = { id = showBank, start = 0.2, finish = 2, gain = 0.105, priority = 3 },
+	SecretCrackle1 = { id = showBank, start = 2.2, finish = 2.4, gain = 0.16, priority = 3 },
+	SecretCrackle2 = { id = showBank, start = 2.6, finish = 2.8, gain = 0.16, priority = 3 },
+	SecretCrackle3 = { id = showBank, start = 3, finish = 3.2, gain = 0.16, priority = 3 },
+	EvolveAbsorb1 = { id = showBank, start = 3.4, finish = 3.65, gain = 0.21, priority = 3 },
+	EvolveAbsorb2 = { id = showBank, start = 3.85, finish = 4.1, gain = 0.21, priority = 3 },
+	EvolveAbsorb3 = { id = showBank, start = 4.3, finish = 4.55, gain = 0.21, priority = 3 },
+	EvolveAbsorb4 = { id = showBank, start = 4.75, finish = 5, gain = 0.21, priority = 3 },
+	EvolveAbsorb5 = { id = showBank, start = 5.2, finish = 5.45, gain = 0.21, priority = 3 },
+	HologramTeleport = { id = showBank, start = 5.65, finish = 6.15, gain = 0.195, priority = 2 },
 	Defeat = { id = bank, start = 25.475079, finish = 28.425079, gain = 0.34, priority = 3, fallback = 104867204342762 },
 	DiceHit1 = { id = bank, start = 13.195034, finish = 13.430045, gain = 0.05, priority = 1, fallback = 137084730581181 },
 	DiceHit2 = { id = bank, start = 13.650045, finish = 13.885057, gain = 0.05, priority = 1, fallback = 79178142430899 },
@@ -38,12 +53,12 @@ return table.freeze({
 	TraitRiser = { id = bank, start = 16.685079, finish = 17.165079, gain = 0.24, priority = 2, fallback = 73951685763502 },
 	TraitScatter = { id = bank, start = 20.645079, finish = 21.755079, gain = 0.16, priority = 2, fallback = 122085405882350 },
 	TraitSweep = { id = bank, start = 18.005079, finish = 18.965079, gain = 0.21, priority = 2, fallback = 113414971928875 },
-	UiClick = { id = uiBank, start = 0.528005, finish = 0.678005, gain = 0.17, priority = 1, fallback = 103427166722360 },
-	UiClose = { id = uiBank, start = 1.538005, finish = 1.858005, gain = 0.215, priority = 2, fallback = 81748023213695 },
-	UiHover = { id = uiBank, start = 0.22, finish = 0.308005, gain = 0.067, priority = 1 },
-	UiOpen = { id = uiBank, start = 0.898005, finish = 1.318005, gain = 0.215, priority = 2, fallback = 86983927654993 },
-	UiPop1 = { id = uiBank, start = 2.078005, finish = 2.252993, gain = 0.122, priority = 1, fallback = 86153951141015 },
-	UiPop2 = { id = uiBank, start = 2.472993, finish = 2.647982, gain = 0.122, priority = 1, fallback = 92301292170668 },
-	UiPop3 = { id = uiBank, start = 2.867982, finish = 3.042971, gain = 0.122, priority = 1, fallback = 79273495614102 },
+	UiClick = { id = uiBank, start = 0.515011, finish = 0.62102, gain = 0.177, priority = 1 },
+	UiClose = { id = uiBank, start = 1.346009, finish = 1.564014, gain = 0.177, priority = 2 },
+	UiHover = { id = uiBank, start = 0.22, finish = 0.295011, gain = 0.066, priority = 1 },
+	UiOpen = { id = uiBank, start = 0.84102, finish = 1.126009, gain = 0.185, priority = 2 },
+	UiPop1 = { id = uiBank, start = 1.784014, finish = 1.903016, gain = 0.093, priority = 1 },
+	UiPop2 = { id = uiBank, start = 2.123016, finish = 2.242018, gain = 0.093, priority = 1 },
+	UiPop3 = { id = uiBank, start = 2.462018, finish = 2.58102, gain = 0.093, priority = 1 },
 	Victory = { id = bank, start = 21.975079, finish = 25.255079, gain = 0.34, priority = 3, fallback = 74531418914980 },
 })

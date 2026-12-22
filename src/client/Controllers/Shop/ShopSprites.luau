@@ -84,5 +84,10 @@ return {
 		Size = Vector2.new(1254, 1254),
 		Ink = Rect.new(0, 0, 1254, 1254),
 	}, -- Auto Roll pass badge (Assets/UI/new/shop menu/gamepasses/AutoRoll.png, group 33284082)
+	DisplayAllPass = {
+		Image = "rbxassetid://81828588375105",
+		Size = Vector2.new(1254, 1254),
+		Ink = Rect.new(0, 0, 1254, 1254),
+	}, -- Display All pass badge (Assets/UI/icons/shop/DisplayAll.png, group 33284082)
 	Robux = { Image = "rbxassetid://74672180062997", Size = Vector2.new(94, 104), Ink = Rect.new(0, 0, 94, 104) }, -- Shop_Robux.png
 }

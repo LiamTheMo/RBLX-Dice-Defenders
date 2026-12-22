@@ -15,6 +15,8 @@ local BossFx = require(script.Parent.Effects.BossFx)
 local BossClips = require(script.Parent.BossClips)
 local MatchClock = require(script.Parent.MatchClock)
 
+local SLIDE = 0.35 -- seconds the Highway Hag's dash takes on screen
+
 local BossAbilityPlayer = {}
 
 export type Data = {
@@ -192,6 +194,9 @@ function BossAbilityPlayer.On(e, record)
 		}
 		BossFx.Call(fx, "Windup", model, e.rig, info)
 	elseif record.Phase == "cast" then
+		if record.Ability == "HighwayDash" and e.ability and record.Info and record.Info.From then
+			e.ability.slide = { From = record.Info.From, Distance = record.Info.Distance, at = record.At }
+		end
 		BossFx.Call(fx, "Cast", model, e.rig, info)
 		BossFx.Call(fx, "Impact", model, e.rig, info)
 	end
@@ -206,6 +211,10 @@ end
 
 function BossAbilityPlayer.Root(e, serverNow: number, dist: number): (number, number)
 	local a = e.ability
+	local slide = if a then a.slide else nil
+	if slide then -- the server has already moved her: the model covers the ground in SLIDE seconds
+		return dist - (slide.Distance - slide.From) * (1 - math.clamp((serverNow - slide.at) / SLIDE, 0, 1)) ^ 2, 0
+	end
 	if e.variant ~= "IceDragon" or not a or not a.landing or not e.hasCast then
 		return dist, 0
 	end

@@ -245,7 +245,7 @@ local function targets(info, art)
 				link(prev + up * 3, p + up * 3, art.accent, 3.5, 0.26)
 			elseif id == "AbductionBeam" then
 				link(p + up * 10, p + up, art.accent, 0, 0.3)
-			elseif id == "GazeLock" or id == "CurseTalisman" or id == "RootBind" then
+			elseif id == "GazeLock" or id == "RootBind" then
 				link(info.Position, p + up * 2.4, art.main, if id == "RootBind" then -1.8 else 3, 0.19)
 			end
 		end
@@ -394,14 +394,12 @@ function World.Object(record)
 		core.Size = Vector3.one * 1.9
 		if info.Kind == "Eye" or info.Kind == "Eyeball" then
 			core.Shape, core.Color, core.Transparency = Enum.PartType.Ball, Color3.fromHex("2C112C"), 0.1
-		elseif info.Kind == "Talisman" then
-			core.Size = Vector3.new(1.45, 2.3, 0.28)
 		elseif info.Kind == "BeamPylon" or info.Kind == "Vent" then
 			core.Size = Vector3.new(1.25, 2.65, 1.25)
 		end
 		core.CFrame = CFrame.new(pos + up * (if info.Cell then 5.6 else 3)) * CFrame.Angles(0.65, 0.15, 0.78)
 		core.Parent = workspace
-		local sign = seal(if info.Kind == "Talisman" then "SealTag" else art.marks[record.Ability], art.accent, 3.7, 0.19, 0, true)
+		local sign = seal(art.marks[record.Ability], art.accent, 3.7, 0.19, 0, true)
 		sign.orientation, sign.zOffset = "FacingCamera", 1.4
 		local aura = play({ sign, seal(art.seal, art.main, 4.9, 0.3, 28, true) }, core.Position, core, true)
 		obj = { core = core, aura = aura }

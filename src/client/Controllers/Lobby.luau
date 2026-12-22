@@ -32,6 +32,7 @@ local StarterOffer = require(script.Parent.StarterOffer.StarterOffer)
 local StarterOfferLogic = require(script.Parent.StarterOffer.StarterOfferLogic)
 local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
 local Trait = require(script.Parent.Trait.Trait)
+local PlayerCard = require(script.Parent.Profile.PlayerCard)
 local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
 local Walkthrough = require(script.Parent.Guide.Walkthrough)
@@ -119,8 +120,9 @@ local MENUS = {
 	{ Name = "Settings", Key = "Settings" },
 	{ Name = "Codes", Key = "Codes" },
 	{ Name = "Profile", Key = "Profile" },
+	{ Name = "PlayerCard", Key = "PlayerCard" }, -- another player's profile (PlayerClick)
 	{ Name = "Guide", Key = "Guide" },
-	{ Name = "Trait", Key = "Trait" }, -- opened by the Trait NPC's proximity prompt (TraitNpc)
+	{ Name = "Trait", Key = "Trait" }, -- opened at the Trait altar (TraitNpc)
 	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
 	{ Name = "Evolve", Key = "Evolve" }, -- the Evolver NPC: evolve Legendary+ dice (opened like Trait)
 	{ Name = "Refund", Key = "Refund" }, -- the revamp refund claim popup (auto-opens on join while Meta.Refund is pending)
@@ -177,7 +179,7 @@ local tourShown = false -- the first-join Guidebook tour has started this sessio
 local tourPending = false -- the tour waits for the auto-opened Daily menu to close
 local guideSeen = false -- the Guide menu has been opened this session
 local firstDonePointed = false -- the Guide arrow has pointed back once after the first step was finished
-local function showPanel(name: string?, tab: number?)
+local function showPanel(name: string?, tab: (number | string)?)
 	if name == "Guide" and ui.LobbyHud then
 		guideSeen = true
 		local m = NetClient.LastMeta
@@ -350,7 +352,8 @@ local function renderMeta()
 			end
 		end
 		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
-		ui.LobbyHud:SetGuideArrow(point ~= nil) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
+		local ready = QuestLogic.guideChapter(meta.Quests) == 1 and QuestLogic.guideClaimable(meta.Quests) > 0
+		ui.LobbyHud:SetGuideArrow(point ~= nil, ready) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
 		if point == "New" and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
 			tourShown = true -- a level-1 account gets the Guidebook tour once per join (its X ends it any time)
 			tourPending = true -- starts once the Daily menu is closed (watchZones)
@@ -450,6 +453,7 @@ local function build()
 	ui.StarterOffer = StarterOffer.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
+	ui.PlayerCard = PlayerCard.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })
 	ui.Walkthrough = Walkthrough.new({
 		isOpen = function(name: string): boolean
@@ -526,15 +530,49 @@ end
 
 -- Walk-up triggers: the Roll station's radius opens Roll, stepping into the castle arch (PlayPortal) opens Play.
 -- A trigger re-arms only after the player leaves it (menus never pop open again while standing still).
-local ROLL_RADIUS, ROLL_LEAVE = 22, 25 -- studs around the RollingStation (XZ): the top landing of its stairs (it ends ~18 studs out); the Roll hologram teleports inside it (LobbyBeacons STAND_ROLL)
-local PORTAL_BOX = Vector3.new(10, 16, 5) -- half extents in the arch face's space: width, height, depth
-local TRAIT_LEAVE = 11 -- studs around the Trait NPC: inside Lobby.TRAIT_RADIUS opens Trait Reroll; it re-arms past this
-Lobby.TRAIT_RADIUS = 8
-local zoneArmed = { Roll = true, Play = true, Trait = true, Community = true, Board = true, Evolve = true }
+local ROLL_RADIUS, ROLL_LEAVE = 29, 33 -- studs around the RollingStation (XZ): halfway up its stairs (foot at ~40, top at ~19); the Roll hologram teleports inside it (LobbyBeacons STAND_ROLL)
+local PORTAL_BOX = Vector3.new(17, 27, 8) -- half extents in the arch face's space: width, height, depth
+local HOLO_BOX, HOLO_FRONT = Vector3.new(25, 13, 4), 9.5 -- the challenge hall: half width, half height, depth behind and in front of the middle hologram
+Lobby.TRAIT_RADIUS = 8 -- studs around a walk-up spot that open its menu, unless its root part's Radius attribute says otherwise
+local WALK_LEAVE, WALK_RISE = 3, 4 -- it re-arms this far past the radius; a player this much lower or higher is on another floor
+-- The walk-up spots the server places (Services/TraitNpcService): Zone = the zoneArmed key.
+local WALK_UPS = {
+	{
+		Zone = "Trait",
+		Name = "TraitNpc",
+		Open = function()
+			Lobby.OpenTrait()
+		end,
+	},
+	{
+		Zone = "Community",
+		Name = "RewardsNpc",
+		Open = function()
+			Lobby.OpenCommunity()
+		end,
+	},
+	{
+		Zone = "Evolve",
+		Name = EvolverDefs.Name,
+		Open = function()
+			Lobby.OpenEvolve()
+		end,
+	},
+	{
+		Zone = "Board",
+		Name = "LeaderboardNpc",
+		Open = function()
+			Lobby.OpenBoardRewards()
+		end,
+	},
+}
+local zoneArmed =
+	{ Roll = true, Play = true, Trait = true, Community = true, Board = true, Evolve = true, Challenges = true }
 local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
 local zoneAcc = 0
 -- Scene lookups cached; re-resolved when the instance is gone from the workspace.
-local zonePois, zoneStation, zoneNpcRoot, zoneFace, zoneRewardsRoot, zoneBoardRoot, zoneEvolveRoot
+local zonePois, zoneStation, zoneHolo, zoneFace
+local walkRoots = {} -- walk-up spot name -> its root part
 local function alive(inst: Instance?): boolean
 	return inst ~= nil and inst:IsDescendantOf(workspace)
 end
@@ -551,6 +589,7 @@ local function watchZones(dt: number)
 	if phase ~= "Lobby" and phase ~= "Ended" then
 		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community, zoneArmed.Board, zoneArmed.Evolve =
 			true, true, true, true, true, true -- in a match the player is far from every zone
+		zoneArmed.Challenges = true
 		return
 	end
 	if dailyPending and not (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
@@ -606,67 +645,42 @@ local function watchZones(dt: number)
 			return
 		end
 	end
-	if not alive(zoneNpcRoot) then
-		local npc = workspace:FindFirstChild("TraitNpc")
-		zoneNpcRoot = npc and npc:FindFirstChild("HumanoidRootPart")
-	end
-	local npcRoot = zoneNpcRoot
-	if npcRoot and npcRoot:IsA("BasePart") then
-		local d = root.Position - npcRoot.Position
-		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
-		if dist > TRAIT_LEAVE then
-			zoneArmed.Trait = true
-		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Trait and free then
-			zoneArmed.Trait = false
-			Lobby.OpenTrait()
-			return
+	for _, spot in WALK_UPS do
+		if not alive(walkRoots[spot.Name]) then
+			local model = workspace:FindFirstChild(spot.Name)
+			walkRoots[spot.Name] = model and model:FindFirstChild("HumanoidRootPart")
+		end
+		local at = walkRoots[spot.Name]
+		if at and at:IsA("BasePart") then
+			local d = root.Position - at.Position
+			local dist = Vector3.new(d.X, 0, d.Z).Magnitude
+			local radius = at:GetAttribute("Radius") or Lobby.TRAIT_RADIUS
+			if dist > radius + WALK_LEAVE then
+				zoneArmed[spot.Zone] = true
+			elseif dist <= radius and math.abs(d.Y) <= WALK_RISE and zoneArmed[spot.Zone] and free then
+				zoneArmed[spot.Zone] = false
+				spot.Open()
+				return
+			end
 		end
 	end
-	if not alive(zoneRewardsRoot) then
-		local npc = workspace:FindFirstChild("RewardsNpc")
-		zoneRewardsRoot = npc and npc:FindFirstChild("HumanoidRootPart")
+	if not alive(zoneHolo) then
+		local holos = pois:FindFirstChild("Challenges")
+		local middle = holos and holos:FindFirstChild("Holo3")
+		zoneHolo = middle and middle:FindFirstChild("Screen")
 	end
-	local rewardsRoot = zoneRewardsRoot
-	if rewardsRoot and rewardsRoot:IsA("BasePart") then -- the Rewards NPC's ring: same walk-up rule as the Trait NPC
-		local d = root.Position - rewardsRoot.Position
-		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
-		if dist > TRAIT_LEAVE then
-			zoneArmed.Community = true
-		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Community and free then
-			zoneArmed.Community = false
-			Lobby.OpenCommunity()
-			return
-		end
-	end
-	if not alive(zoneEvolveRoot) then
-		local npc = workspace:FindFirstChild(EvolverDefs.Name)
-		zoneEvolveRoot = npc and npc:FindFirstChild("HumanoidRootPart")
-	end
-	local evolveRoot = zoneEvolveRoot
-	if evolveRoot and evolveRoot:IsA("BasePart") then -- the Evolver's ring: same walk-up rule
-		local d = root.Position - evolveRoot.Position
-		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
-		if dist > TRAIT_LEAVE then
-			zoneArmed.Evolve = true
-		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Evolve and free then
-			zoneArmed.Evolve = false
-			Lobby.OpenEvolve()
-			return
-		end
-	end
-	if not alive(zoneBoardRoot) then
-		local npc = workspace:FindFirstChild("LeaderboardNpc")
-		zoneBoardRoot = npc and npc:FindFirstChild("HumanoidRootPart")
-	end
-	local boardRoot = zoneBoardRoot
-	if boardRoot and boardRoot:IsA("BasePart") then -- the Leaderboard NPC's ring: same walk-up rule
-		local d = root.Position - boardRoot.Position
-		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
-		if dist > TRAIT_LEAVE then
-			zoneArmed.Board = true
-		elseif dist <= Lobby.TRAIT_RADIUS and zoneArmed.Board and free then
-			zoneArmed.Board = false
-			Lobby.OpenBoardRewards()
+	local holo = zoneHolo
+	if holo and holo:IsA("BasePart") then -- stepping up to the challenge holograms
+		local l = holo.CFrame:PointToObjectSpace(root.Position)
+		local inside = math.abs(l.X) <= HOLO_BOX.X
+			and math.abs(l.Y) <= HOLO_BOX.Y
+			and l.Z <= HOLO_BOX.Z
+			and l.Z >= -HOLO_FRONT
+		if not inside then
+			zoneArmed.Challenges = true
+		elseif zoneArmed.Challenges and free then
+			zoneArmed.Challenges = false
+			Lobby.OpenChallenges()
 			return
 		end
 	end
@@ -718,6 +732,14 @@ function Lobby.GuideRunning(): boolean
 	return ui ~= nil and ui.Walkthrough ~= nil and ui.Walkthrough:IsRunning()
 end
 
+-- A click on another player's character (Controllers/PlayerClick): opens their profile (lobby only).
+function Lobby.OpenPlayerCard(player: Player)
+	if ui and lobbyActive and not ui.PlayerCard:IsOpen() then
+		ui.PlayerCard:Load(player)
+		showPanel("PlayerCard")
+	end
+end
+
 -- The Trait NPC's prompt: opens the Trait Reroll menu (lobby only).
 function Lobby.OpenTrait()
 	if ui and lobbyActive and not ui.Trait:IsOpen() then
@@ -736,6 +758,17 @@ end
 function Lobby.OpenEvolve()
 	if ui and lobbyActive and not ui.Evolve:IsOpen() then
 		showPanel("Evolve")
+	end
+end
+
+-- A challenge hologram (Controllers/ChallengeHolos) or the hall's walk-up zone: opens the Play menu on Challenges, on that
+-- hologram's challenge when it was clicked (lobby only).
+function Lobby.OpenChallenges(id: string?)
+	if ui and lobbyActive and not anyMenuOpen() and not ui.Results:IsOpen() then
+		if id then
+			ui.Play.View:PickChallenge(id)
+		end
+		showPanel("Play", "Challenges")
 	end
 end
 
@@ -775,7 +808,7 @@ function Lobby.Destroy()
 	if ui and ui.Codes then
 		ui.Codes:Destroy()
 	end
-	for _, key in { "Profile", "Guide", "Walkthrough" } do
+	for _, key in { "Profile", "PlayerCard", "Guide", "Walkthrough" } do
 		if ui and ui[key] then
 			ui[key]:Destroy()
 		end

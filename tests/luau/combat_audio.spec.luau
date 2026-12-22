@@ -26,7 +26,7 @@ test("Every die has attack, impact, summon and merge cues, with no ambient spam"
 		end
 		count += 1
 	end
-	expectEq(count, 64)
+	expectEq(count, 66)
 end)
 
 test("All move and boss variant beats resolve to approved stems on visual layer starts", function()
@@ -113,14 +113,14 @@ test("Each high-rarity capstone opens once, including automatic triggers", funct
 				expectEq(cue.preferred, if id == "L08" then "ArbiterSlam" else "Hit" .. cue.voice, id)
 				expectEq(cue.accent, nil, id)
 			else
-				expectEq(cue.preferred, "Sig" .. id, id)
+				expectEq(cue.preferred, "Sig" .. (({ M05 = "M02", M06 = "M01" })[id] or id), id)
 				opens += 1
 			end
 		end
 		expect(opens >= 1, id .. " has no opening cue")
 		count += 1
 	end
-	expectEq(count, 16)
+	expectEq(count, 18)
 end)
 
 test("Arbiter shares one routine learning cue and separates the two Verdict beats", function()
@@ -130,17 +130,32 @@ test("Arbiter shares one routine learning cue and separates the two Verdict beat
 	for _, name in { "learnG", "learnB", "learnK", "chip" } do
 		local cue = move(name)
 		expectEq(cue.key, "L08:wheel")
-		expect(cue.gap >= 0.6 and cue.gain < 0.03 and not cue.accent)
+		expect(cue.gap >= 0.6 and cue.gain >= 0.04 and cue.gain <= 0.05 and not cue.accent)
 	end
 	expectEq(Cues.Dice("L08", "impact", {}, { boss = true }).preferred, "ArbiterHeavy")
 	expectEq(Cues.Dice("L08", "launch", {}, {}).preferred, "ArbiterFire")
-	expect(move("halo").gain < 0.05 and move("turn").gain < 0.05)
+	expect(move("halo").gain <= 0.075 and move("turn").gain <= 0.07)
 	expectEq(move("verdict").preferred, "SigL08")
 	expectEq(move("verdict", 500).preferred, "ArbiterSlam")
 	expect(move("verdict").key ~= move("verdict", 500).key)
 	for name in Moves.MAP.L08 do
 		expect(Assets[move(name).preferred], name)
 	end
+end)
+
+test("Arbiter's brief attacks use an independent rate gate under a crowded board", function()
+	local fire = Cues.Dice("L08", "launch", {}, {})
+	local hit = Cues.Dice("L08", "impact", {}, {})
+	local heavy = Cues.Dice("L08", "impact", {}, { boss = true })
+	for _, cue in { fire, hit, heavy } do
+		expectEq(cue.priority, 2)
+		expectEq(cue.group, "L08:attack")
+		expect(cue.gap >= 0.3 and cue.gain >= 0.05 and cue.gain <= 0.075 and not cue.accent)
+	end
+	expectEq(Cues.Dice("L01", "launch", {}, {}).group, "launch")
+	expectEq(Cues.Dice("L01", "impact", {}, {}).group, "impact")
+	expectEq(Cues.Dice("L08", "ability", {}, { moveId = "learnG" }).group, "ability")
+	expect(Cues.Dice("S04", "ability", {}, { moveId = "unknown" }).priority == 2)
 end)
 
 test("Audio bank regions have positive lengths and never overlap", function()
@@ -160,7 +175,9 @@ test("Audio bank regions have positive lengths and never overlap", function()
 			return a.start < b.start
 		end)
 		for i = 2, #regions do
-			expect(regions[i - 1].finish <= regions[i].start, tostring(id))
+			local last, region = regions[i - 1], regions[i]
+			local borrowed = last.start == region.start and last.finish == region.finish -- one recording under two names
+			expect(borrowed or last.finish <= region.start, tostring(id))
 		end
 	end
 end)
@@ -200,13 +217,30 @@ test("Assigned kits keep their world audio when the renderer uses a legacy rig",
 	for world, info in Worlds.Info do
 		for _, look in info.ByRole.Boss do
 			local kit = BossKits.KitOf(world, look.Ability)
+			for _, prefix in { "BossSpawn", "BossDeath" } do
+				local region = Cues.BossRegion(prefix, look.Ability, { look = look.Id })
+				expectEq(region, prefix .. look.Model)
+				expect(Assets[region], region)
+			end
 			for _, phase in BossKits.Kits[kit].Phases do
 				for _, id in phase.Abilities do
+					expect(Assets["Cast" .. id], id)
+					for _, prefix in { "BossContact", "BossBlock", "BossBreak" } do
+						local region = Cues.BossRegion(prefix, look.Ability, { Ability = id })
+						expectEq(region, prefix .. look.Model, id)
+						expect(Assets[region], region)
+					end
 					local lead = BossKits.Ability(kit, id).CastAt
 					local rise = Cues.Rise(look.Ability, "Generic", lead, id)
 					expectEq(rise, (if lead > 2 then "LongRise" else "Rise") .. look.Model, id)
 					if Assets.RiseKingAnt then
 						expect(Assets[rise], rise)
+						for _, speed in { 1, 2 } do
+							local name, pitch = Cues.Rise(look.Ability, "Generic", lead / speed, id)
+							local region = Assets[name]
+							expect(pitch >= 0.5 and pitch <= 3, id)
+							expect(math.abs((region.finish - region.start) / pitch - lead / speed) < 0.001, id)
+						end
 					end
 					models[look.Model] = true
 					abilities[id] = true
@@ -223,5 +257,5 @@ test("Assigned kits keep their world audio when the renderer uses a legacy rig",
 	for _ in abilities do
 		count += 1
 	end
-	expectEq(count, 50)
+	expectEq(count, 51)
 end)

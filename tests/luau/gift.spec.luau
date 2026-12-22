@@ -175,6 +175,14 @@ test("Admin Reset preserves Gifts", function()
 	expectEq(p.Gold, 0, "progress reset")
 end)
 
+test("Admin Evolution action: one amount of every evolution material", function()
+	local p = ProfileSchema.Default()
+	expect(Admin.Shape("Evolution", 123, "Items", "EVOLUTION", 5), "every evolution material")
+	expect(not Admin.Shape("Evolution", 123, "Items", "EVOLUTION", 0), "a whole amount")
+	expect(Admin.Apply(p, "Evolution", "Items", "EVOLUTION", 5), "give all materials")
+	expect(p.Items.EssenceViolet == 5 and p.Items.RelicS04 == 5, "essence and die items")
+end)
+
 test("Admin pass grants: shape, give/take, survive Reset and a save round trip", function()
 	expect(Admin.Shape("Give", 123, "Passes", "Vip", 1), "valid grant")
 	expect(not Admin.Shape("Give", 123, "Passes", "Nope", 1), "unknown pass")
@@ -214,4 +222,26 @@ test("RemoteGuard spec for AdminGift", function()
 	expect(spec.check("Gems", "", 5, nil) ~= true, "scope must be a boolean")
 	expect(spec.check("Gems", "", NAN, false) ~= true, "NaN")
 	expect(require(Server.Config.Balance).Remotes.AdminGift ~= nil, "rate limited")
+end)
+
+test("Admin Stages, Level, Evo and Trait edit the profile and survive a save", function()
+	local p = ProfileSchema.Default()
+	for _, a in {
+		{ "Stages", "All", "STAGES", 0 },
+		{ "Level", "Dice", "C01", 5 },
+		{ "Trait", "Echo", "C01", 0 },
+		{ "Give", "Dice", "S01", 1 },
+		{ "Evo", "Dice", "S01", 2 },
+	} do
+		expect(Admin.Shape(a[1], 123, a[2], a[3], a[4]), a[1] .. " shape")
+		expect(Admin.Apply(p, table.unpack(a)), a[1] .. " applied")
+	end
+	local back = ProfileSchema.Migrate(p)
+	expect(back.StagesCleared.W1S6 and back.StagesCleared.W1R1, "stages and Ranger levels cleared")
+	expectEq(back.Dice.C01.Level, 5, "level")
+	expectEq(back.Dice.C01.Trait, "Echo", "trait")
+	expectEq(back.Dice.S01.Evo, 2, "evolution stage")
+	expect(Admin.Apply(p, "Trait", "", "C01", 0) and p.Dice.C01.Trait == nil, "trait removed")
+	local ok, code = Admin.Apply(p, "Level", "Dice", "S04", 2)
+	expect(not ok and code == "NotOwned", "a die they do not own")
 end)

@@ -23,6 +23,7 @@ local RewardCell = require(script.Parent.Parent.RewardCell)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local UiKit = require(script.Parent.Parent.UiKit)
 local EvolveLogic = require(script.Parent.EvolveLogic)
+local EvolveShow = require(script.Parent.EvolveShow)
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
 
 local make = UiKit.make
@@ -445,7 +446,7 @@ function Evolve.new(parent, deps)
 		else
 			left.Name.Text, left.Name.Visible = "Select a Die", true
 			setTag(left, nil)
-			left.Sub.Text = if #rowsNow == 0 then "Own a Legendary die to evolve it" else "Click to choose a die"
+			left.Sub.Text = if #rowsNow == 0 then "Own a Legendary die to evolve it" else "Press to choose a die"
 			left.Sub.Visible = true
 			blankCell(left, "+")
 			left.Stars.Visible = false
@@ -491,21 +492,13 @@ function Evolve.new(parent, deps)
 				Size = UDim2.fromOffset(REQ, REQ),
 				ZIndex = 26,
 			}, reqBox)
-			local _, amt = RewardCell.Build(
-				holder,
-				{
-					Kind = if gold then "Coin" else "Item",
-					Id = r.Id,
-					Rarity = rarities[r.Id],
-					Text = if gold then ("%dK"):format(r.Need // 1000) else ("%d/%d"):format(r.Have, r.Need),
-					Label = if gold then "Gold" else r.Name,
-				},
-				0,
-				0,
-				REQ,
-				26,
-				i
-			)
+			local _, amt = RewardCell.Build(holder, {
+				Kind = if gold then "Coin" else "Item",
+				Id = r.Id,
+				Rarity = rarities[r.Id],
+				Text = if gold then ("%dK"):format(r.Need // 1000) else ("%d/%d"):format(r.Have, r.Need),
+				Label = if gold then "Gold" else r.Name,
+			}, 0, 0, REQ, 26, i)
 			amt.TextColor3 = if r.Enough then GREEN else RED
 			local hit = make("TextButton", {
 				Name = "Hit",
@@ -524,7 +517,7 @@ function Evolve.new(parent, deps)
 		missingLabel.Visible = missing > 0
 		missingLabel.Text = ("%d missing"):format(missing)
 		reqNote.Text = if #reqs > 0
-			then "Relics drop from Ranger levels; ores, cores and hearts from Challenges"
+			then "Essence drops from Challenges; the die's own item from Ranger levels"
 			elseif maxed then "Fully evolved"
 			elseif row then "Nothing to pay yet"
 			else "Select a die"
@@ -607,7 +600,7 @@ function Evolve.new(parent, deps)
 	})
 	Parts.text(picker, {
 		Name = "Hint",
-		Text = "Tap the die you want to evolve",
+		Text = "Select the die you want to evolve",
 		TextSize = 20,
 		TextColor3 = Color3.fromRGB(175, 175, 185),
 		Position = UDim2.fromOffset(20, 4),
@@ -775,6 +768,7 @@ function Evolve.new(parent, deps)
 		showPicker(false)
 	end)
 
+	local busy = false -- from the press to the end of the show
 	evolveBtn.Activated:Connect(function()
 		local id = selected
 		local st = if id then stateFor(id) else nil
@@ -782,33 +776,20 @@ function Evolve.new(parent, deps)
 			toast(if st then EvolveLogic.HINT[st.State] or "Not available" else "Choose a die first")
 			return
 		end
+		if busy then
+			return
+		end
+		busy = true
 		task.spawn(function()
 			local ok, code = NetClient.Request("EvolveDie", id)
 			if ok then
-				local n = 10
-				for i = 1, n do -- a short star burst from the evolved die
-					local a = (i / n) * math.pi * 2
-					local star = Parts.text(main, {
-						Name = "Burst",
-						Text = "\u{2605}",
-						TextSize = 30,
-						TextColor3 = GOLD,
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromOffset(right.Frame.Position.X.Offset + CARD_W / 2, 80 + HERO / 2),
-						Size = UDim2.fromOffset(34, 34),
-						ZIndex = 60,
-					}, 2)
-					local tween =
-						TweenService:Create(star, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-							Position = star.Position + UDim2.fromOffset(math.cos(a) * 130, math.sin(a) * 100),
-							TextTransparency = 1,
-							TextSize = 14,
-						})
-					tween.Completed:Once(function()
-						star:Destroy()
-					end)
-					tween:Play()
-				end
+				EvolveShow.Play({
+					Id = id,
+					Stage = st.Next,
+					Max = st.Max,
+					Lines = st.Cost.Lines,
+					News = EvolveLogic.whatsNew(id, st.Next),
+				})
 				if fly then
 					fly({ { Kind = "Die", Id = id, Scatter = true } })
 				end
@@ -819,6 +800,7 @@ function Evolve.new(parent, deps)
 				end
 				toast(EvolveLogic.REPLIES[code] or "Something went wrong")
 			end
+			busy = false
 		end)
 	end)
 

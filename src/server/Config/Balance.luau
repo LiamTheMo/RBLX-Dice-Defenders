@@ -201,10 +201,10 @@ Balance.Redeem = table.freeze({ freeFailures = 5, lockSeconds = 15, maxLockSecon
 
 -- Dice evolution (Rules/Evolution, docs/MOVESET_FRAMEWORK.md "Evolution implementation"). Enabled = false: the EvolveDie remote
 -- answers "ComingSoon" and spends nothing (an already evolved die keeps its rows). It spends World materials, so it changes the
--- progression economy: flip it on at publish. A die must be at its rarity's top level. What each stage costs (ores, cores, hearts, the
+-- progression economy: on for every player since 2026-12-22. A die must be at its rarity's top level. What each stage costs (essence, gold, the
 -- die's relic) lives in Config/EvoMats. *tune*
 Balance.Evolution = table.freeze({
-	Enabled = false,
+	Enabled = true,
 })
 
 -- Die masteries (Rules/Mastery, Shared/DieMastery): copies past a die's top level buy small permanent perks. Enabled = false: the

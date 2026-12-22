@@ -145,8 +145,9 @@ local ICON = {
 	Icicle = "WeaponIcicle",
 }
 function BagLogic.iconFor(id: string, fallback: string?, sprites): string?
-	local s = sprites and sprites[ICON[id]]
-	return if s and s.Image ~= "" then ICON[id] else fallback
+	local key = ICON[id] or "Mat" .. id -- evolution materials are keyed by their own id
+	local s = sprites and sprites[key]
+	return if s and s.Image ~= "" then key else fallback
 end
 
 -- Stepper: qty after a step (-1, 1 or "max") within 1..min(owned, MAX_QTY).

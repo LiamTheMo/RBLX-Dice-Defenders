@@ -49,10 +49,9 @@ test("only world 4 is the event, and it is locked by default", function()
 	end
 	expect(Worlds.Info[4].Event == true, "world 4 is the event")
 	expect(not FeatureLocks.CanAccess("World4", false), "off for players by default")
-	expect(
-		not FeatureLocks.CanAccess("World3", false) and FeatureLocks.CanAccess("World3", true),
-		"world 3 is coming soon: admins only"
-	)
+	expect(not FeatureLocks.CanAccess("World3", false), "world 3 is unfinished: admins only")
+	expect(FeatureLocks.CanAccess("Challenges", false) and FeatureLocks.CanAccess("Ranger", false), "both are open")
+	expect(not FeatureLocks.CanAccess("Raids", false), "raids are unfinished: admins only")
 end)
 
 test("stages and materials exist for all four worlds", function()

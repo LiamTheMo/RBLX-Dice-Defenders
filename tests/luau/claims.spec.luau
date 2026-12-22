@@ -123,7 +123,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 1 + #QuestConfig.List + 200 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 1 + #QuestConfig.List + 208 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()

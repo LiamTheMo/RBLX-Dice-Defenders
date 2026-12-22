@@ -437,7 +437,7 @@ function Bag.new(parent, deps)
 					pending = st.selected -- the equipped dice are sorted first and highlighted for replacement
 					st.query = "" -- a search may otherwise hide every equipped choice
 					render(false) -- reveal the equipped row at the top of the grid
-					toast("Tap an equipped die to replace it")
+					toast("Select an equipped die to replace")
 				end
 			elseif id == "Unequip" and meta and meta.Deck then
 				local slot = table.find(meta.Deck, st.selected)

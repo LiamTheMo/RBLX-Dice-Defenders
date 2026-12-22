@@ -6,7 +6,7 @@ local function entry(base: string)
 end
 
 return {
-	E01 = entry("On summon or merge, copies the highest pip count on the board, up to pip 7."),
+	E01 = entry("On summon or merge, copies the highest pip count on the board, minus 2."),
 	E02 = entry("Slow stone bolt. +25% damage to armored enemies."),
 	E03 = entry("Ice arrow hits for 100%, slows 20% for 1.5s."),
 	E04 = entry("Hits burn 3s. Detonate burns within 10 studs every 6s. PvE merge blasts all in reach for 300% plus 35%/s burn for 3s."),

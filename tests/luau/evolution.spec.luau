@@ -30,8 +30,8 @@ local function profileWith(id: string, level: number?, items: { [string]: number
 	return p
 end
 
-test("the switch is off by default; every evolvable die has a recipe whose stage costs strictly rise", function()
-	expectEq(Balance.Evolution.Enabled, false, "off until Challenges and Ranger open")
+test("the switch is on; every evolvable die has a recipe whose stage costs strictly rise", function()
+	expectEq(Balance.Evolution.Enabled, true, "on for every player")
 	for id, info in Dice.Types do
 		if PipTiers.EvoRarities[info.rarity] then
 			local prev
@@ -70,7 +70,10 @@ test("recipe ids exist in Inventory.Items; pools and relic are used correctly", 
 				end
 				local wantHeart = if info.rarity == "Legendary" then 0 else 1
 				expect(
-					epic == 2 and legendary == 2 and mythic == wantHeart and relic == 1,
+					epic == 1
+						and legendary == (if info.rarity == "Legendary" then 2 else 3)
+						and mythic == wantHeart
+						and relic == 1,
 					id .. " stage " .. stage .. " shape"
 				)
 			end
@@ -82,7 +85,7 @@ test("gold: every stage costs at least 15k; short gold spends nothing", function
 	local p = profileWith("L02", nil, itemsFor("L02", 1))
 	p.Gold = 14999
 	expectEq(select(2, Evolution.Evolve(p, "L02")), "NoGold", "short by one")
-	expect(p.Gold == 14999 and p.Items.OreCrimson ~= nil and p.Dice.L02.Evo == nil, "nothing spent")
+	expect(p.Gold == 14999 and p.Items.EssenceViolet ~= nil and p.Dice.L02.Evo == nil, "nothing spent")
 	p.Gold = 15000
 	expect(Evolution.Evolve(p, "L02") and p.Gold == 0, "paid")
 	for _, stages in EvoMats.Gold do
@@ -121,11 +124,11 @@ test("Evolve: needs the top level and every line; one short line spends nothing"
 		end
 	end
 	p = profileWith("L02", nil, itemsFor("L02", 1))
-	p.Items.OreCrimson = (p.Items.OreCrimson or 0) + 3 -- a spare stays
+	p.Items.EssenceViolet = (p.Items.EssenceViolet or 0) + 3 -- a spare stays
 	expect(Evolution.Evolve(p, "L02"), "every line held")
 	expectEq(p.Dice.L02.Evo, 1, "evolved")
 	for _, l in cost do
-		expectEq(p.Items[l.Id], if l.Id == "OreCrimson" then 3 else nil, l.Id .. " spent")
+		expectEq(p.Items[l.Id], if l.Id == "EssenceViolet" then 3 else nil, l.Id .. " spent")
 	end
 	expectEq(select(2, Evolution.Evolve(p, "L02")), "MaxEvolution", "L02 has one stage")
 end)

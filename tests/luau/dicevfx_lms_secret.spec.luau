@@ -12,7 +12,7 @@ local Movesets = require(Shared.Movesets)
 
 local DICE = { "S01", "S02", "S03", "S04" }
 local TAP = { S01 = "abduct", S02 = "shrine", S03 = "muster", S04 = "crimsonvow" }
-local NO_BEAT = { hull = true, dominion = true, vigil = true } -- passives
+local NO_BEAT = { hull = true, dominion = true, vigil = true, sovereign = true, fealty = true } -- passives
 local NEW_TEX = {
 	"UfoSaucer",
 	"TractorCone",

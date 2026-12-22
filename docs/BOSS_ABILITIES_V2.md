@@ -61,7 +61,7 @@ A boss that is *dead* (hp <= 0) keeps its kept objects: they still expire (OnExp
 | Ability (object) | Mode | Keep | Reason |
 |---|---|---|---|
 | BroodSac (EggSac) | Persist | yes | eggs still hatch on expiry unless broken; the sac does not need the boss |
-| FrostSeal (IceCrystal), GravityHymn (GravityRune), RibbonBind (Ribbon), WebTrap (Thread), CurseTalisman (Talisman), AbductionBeam (BeamPylon), GazeLock (Eye), DomainBarrier (BarrierTalisman), MagmaVent (Vent), RootBind (Root) | Persist | yes | a seal / slow on dice: freed by break or timeout; OnExpire effects (Haste, Heal, Summon) act on the lane |
+| FrostSeal (IceCrystal), GravityHymn (GravityRune), RibbonBind (Ribbon), WebTrap (Thread), HairSnare (HairKnot), EmberToll (TollLantern), AbductionBeam (BeamPylon), GazeLock (Eye), DomainBarrier (BarrierTalisman), MagmaVent (Vent), RootBind (Root) | Persist | yes | a seal / slow on dice: freed by break or timeout; OnExpire effects (Haste, Heal, Summon) act on the lane |
 | VowMark (OathSeal), HellfireMeteor (MeteorCore) | Persist | yes | the cast mark still strikes unless its seal is broken |
 | WarChant (RitualTotem) | Persist | yes | the ward / rush on allies stays until the totem breaks or times out |
 | Chrysalis (Chrysalis) | Persist | no | Regen only heals the boss: nothing to heal when dead |
@@ -189,15 +189,17 @@ Beats: `B.DrumRoll.windup` drum ring pulses, `.object` drum skin on a paver, `.b
 Beats: `B.WebTrap.cast` red threads drop onto 3 dice, `.break` threads snap; `B.Spiderlings.cast` spiderlings pour from the legs; `B.CocoonWeave.windup` threads spin a cocoon, `.cancel` it unravels.
 
 ## 5. World 3, Spiral Town (Dandadan homage; looks W3B1 to W3B3, variants reused)
-Kits ShrineBeast / CoreMothership / BlackMound (names: Shrine Beast, Core Mothership, Black Mound; the Worlds names are older, section 8).
+Kits HighwayHag / CoreMothership / BlackMound (names: Highway Hag, Core Mothership, Black Mound; the Worlds names are older, section 8).
 
-### 5.1 Shrine Beast (giant yokai) - curse talismans
+### 5.1 Highway Hag (road yokai) - dash, hair, toll fire, howl
 | Ability | Phase | Telegraph | Does | Hits |
 |---|---|---|---|---|
-| CurseTalisman | 1-3 (sig.) | 1.2 / 2.0 s | 2 top dice sealed 10 s; Talisman (Persist, Cell, 3 hits); unbroken = 2 dice lose a pip | board |
-| SpiritCall | 2, 3 | 1.0 / 1.8 s | 3 Grunts | lane |
-| Stampede | 2, 3 | 1.0 / 1.8 s | forward leap 20% of the route (generic VFX, the boss snaps; the old Thread Lunge clip belongs to another body) | lane |
-Beats: `B.CurseTalisman.cast` paper charm slaps a die, `.break` charm burns away, `.expire` charm glows red; `B.SpiritCall.cast` white wisps; `B.Stampede.windup` hooves scrape.
+| HighwayDash | 1-3 | 1.0 / 1.8 s | sprints 16% of the route (the model slides there in 0.35 s) and enemies within 18 studs run x1.3 for 5 s | lane |
+| HairSnare | 1-3 | 1.2 / 2.0 s | 3 random dice slowed to half speed for 9 s; HairKnot (Persist, Cell, 3 hits); break = freed + 4% boss damage; unbroken = 2 dice lose a pip | board |
+| EmberToll | 2, 3 | 1.2 / 2.0 s | the 2 top dice are branded and lose a pip after 7 s; TollLantern (Persist, Socket, 4 hits); break = brands lifted + 3% boss damage + 10 MP | board |
+| TunnelHowl | 3 (sig.) | 3.0 / 3.8 s | SpiralCoin (Cancel, Route, 5 hits); break = howl cancelled, 2.5 s stun + 4% boss damage; landed = 4 dice silenced 5 s + 2 Runners at x2 HP | board |
+
+Highway Hag has her own model, clips and effects module (`Effects/Boss/HighwayHagFx.luau`); storyboards in `Assets/Models/Enemies/_v2/W3B1_HighwayHag/vfx_concepts`. Her sounds are borrowed from older bosses until her own are recorded.
 
 ### 5.2 Core Mothership (alien ship) - abduction and machines
 | Ability | Phase | Telegraph | Does | Hits |
@@ -252,7 +254,7 @@ Built and covered by specs (`tests/luau/bossabilitylib.spec.luau`, plus the exis
 - **Client:** placeholder only. New abilities use `BossFx.Generic` (two rings) and `BossObjectFx` (a neon shape plus the shared hit counter); no per-ability art, no board overlay for the Silence beyond the existing padlock flag, `Mk` marker keys are sent but nothing hangs effects on them yet. Not run in Studio (no Studio execution was done).
 - **Missing primitives** (needed by some briefs, not built): a die **blind / accuracy** status, burning a cell **permanently**, pulling a die **off the board** (abduction is a swap here), a **board-wide dome** visual, a Duel **cross-lane** op (deliberately absent: see the budget), a timed **lane-wide slow** on the enemies, and boss **phase-change** presentation (no cutscene beat when a phase starts; the windup record carries `Info.Phase`).
 - **Boss names, models and portraits:** World 1 is done (King Ant, Mage Orc, Crimson Knight: `Bosses.Info`, `Display`, `Worlds.luau`, templates, portraits). `Bosses.Info` is shared with World 3 (variants reused), so the W3 bosses show the same HUD name and portrait as their variant until World 3 gets its own look data; Worlds 2 to 4 still need renamed templates and portraits for the roster V2 names. The ability data does not depend on any of that.
-- **Dive abilities** (Stampede, MoltenStride) move the boss through the server position only; the baked Thread Lunge clip is not played for them.
+- **Dive abilities** (MoltenStride) move the boss through the server position only; the baked Thread Lunge clip is not played for them.
 
 ## 8. Open design questions
 1. Rename `Bosses.Info` / `Display` and the Worlds model keys to the roster V2 names now, or when each model lands?

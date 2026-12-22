@@ -294,7 +294,14 @@ end
 
 local function canMerge(a: number, b: number): boolean
 	local x, y = board[a], board[b]
-	return a ~= b and x and y and x.T == y.T and x.P == y.P and x.P <= 6 and not x.L and not y.L or false
+	if a == b or not x or not y or x.P ~= y.P or x.L or y.L then
+		return false
+	end
+	local jx, jy = Display.Dice[x.T], Display.Dice[y.T]
+	if (jx and jx.Joker == true) ~= (jy and jy.Joker == true) then
+		return true -- a Joker copies any die of its pip, pip 7 included (Rules/Board.CheckCopy)
+	end
+	return x.T == y.T and x.P <= 6
 end
 
 local function refreshPads()
@@ -428,6 +435,29 @@ local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean, ke
 	end
 end
 
+-- A change no merge makes: a Joker turned into another die (same pips, both stay) or Growth sprouted (+1 pip in place, no die
+-- consumed). Returns the die whose merge beat plays for it, else nil.
+local function transformed(previous, current, i: number): string?
+	local before, entry = previous[i], current[i]
+	if not before then
+		return nil
+	end
+	local die = Display.Dice[before.T]
+	if die and die.Joker and entry.T ~= before.T and entry.P == before.P then
+		return before.T
+	end
+	if before.T ~= "M06" or entry.P ~= before.P + 1 then
+		return nil
+	end
+	for j = 1, CELLS do
+		local other = previous[j]
+		if j ~= i and other and not current[j] and other.T == before.T and other.P == before.P then
+			return nil -- another Growth left the board in the same step: it was merged into this one
+		end
+	end
+	return before.T
+end
+
 local seaTextures = {} -- [Texture|Decal] = its own Transparency, kept while the lobby sea is hidden
 local seaHidden = false -- the lobby water is hidden for a map with no sea of its own
 local function render(snapshot)
@@ -478,10 +508,12 @@ local function render(snapshot)
 			end
 			if die.key ~= parts[i] then
 				die.key = parts[i]
-				if before and entry.P > before.P then -- pips grew: a merge landed here
-					mergeCues(entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i)
+				local change = transformed(previous, board, i)
+				local grew = before and entry.P > before.P
+				if change or grew then -- transform, or pips grew: a merge landed here
+					mergeCues(change or entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i)
 				end
-				if not still and before and entry.P > before.P then
+				if not still and (change or grew) then
 					animateDie(die, now, true, entry)
 				else
 					animations[die] = nil
@@ -514,6 +546,12 @@ local function render(snapshot)
 		BossFx.Board(seat, board)
 		BossFx.Board(3 - seat, ally)
 	end
+	local allyBefore, allyNow = {}, {}
+	for i = 1, CELLS do
+		local die = allyDice[i]
+		allyBefore[i] = if die and die.mergeT then { T = die.mergeT, P = die.mergeP } else nil
+		allyNow[i] = if ally then ally[i] else nil
+	end
 	for i = 1, CELLS do
 		local entry = if ally then ally[i] else nil
 		local die = allyDice[i]
@@ -525,8 +563,9 @@ local function render(snapshot)
 			local key = entry.T .. entry.P
 			if die.key ~= key then
 				die.key = key
-				if die.mergeT == entry.T and entry.P > die.mergeP then
-					mergeCues(entry.T, Layout.CellPosition(i, 3 - seat, arenaKey), still, 3 - seat .. ":" .. i)
+				local change = transformed(allyBefore, allyNow, i)
+				if change or (die.mergeT == entry.T and entry.P > die.mergeP) then
+					mergeCues(change or entry.T, Layout.CellPosition(i, 3 - seat, arenaKey), still, 3 - seat .. ":" .. i)
 				end
 				die.mergeT, die.mergeP = entry.T, entry.P
 				applyDie(die, entry)
@@ -647,6 +686,22 @@ local function onInputEnded(input: InputObject)
 end
 
 -- True while a die is being dragged (WeaponController: a press that picked up a die is not a weapon swing).
+-- World positions (just above the pads) of the first two dice that merge, for the first-match hint; nil while a die is held.
+function BoardView.GuidePair(): (Vector3?, Vector3?)
+	if dragging then
+		return nil, nil
+	end
+	for a = 1, CELLS do
+		for b = a + 1, CELLS do
+			if canMerge(a, b) then
+				local up = Vector3.yAxis * 2
+				return Layout.CellPosition(a, seat, arenaKey) + up, Layout.CellPosition(b, seat, arenaKey) + up
+			end
+		end
+	end
+	return nil, nil
+end
+
 function BoardView.IsDragging(): boolean
 	return dragging ~= nil
 end

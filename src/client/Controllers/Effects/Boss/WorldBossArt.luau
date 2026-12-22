@@ -33,11 +33,6 @@ Art.Looks = {
 		WinterMirror = "FrostCrown",
 		PaleGarden = "PipSnowflake",
 	}),
-	W3B1 = style("FF8129", "FFDC8A", "MO_RuneSeal", "SealTag", {
-		CurseTalisman = "FingerTalisman",
-		SpiritCall = "ShrineGate",
-		Stampede = "ClawMark",
-	}),
 	W3B2 = style("20E5D4", "8AFFEB", "PipHoneycomb", "DroneDot", {
 		AbductionBeam = "TractorCone",
 		DroneDeploy = "UfoSaucer",

@@ -1,4 +1,4 @@
--- Lobby only: click (mouse) or tap (touch) another player's character to open their profile card (Profile/PlayerCard).
+-- Lobby only: click (mouse) or tap (touch) another player's character to open their profile (Lobby.OpenPlayerCard).
 -- A ray from the camera through the pointer finds the character; if it misses, the nearest remote character whose torso is
 -- within PICK_PIXELS of the pointer (and within MAX_STUDS) counts, since a thin body is hard to tap on a phone.
 -- On PC the character under the mouse gets one reused white outline Highlight. Touch uses TouchTapInWorld, so a camera
@@ -7,7 +7,6 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local NetClient = require(script.Parent.NetClient)
-local PlayerCard = require(script.Parent.Profile.PlayerCard)
 
 local PlayerClick = {}
 
@@ -23,7 +22,7 @@ local highlight: Highlight? = nil
 
 local function lobbyBusy(): boolean
 	local phase = NetClient.Last and NetClient.Last.Phase
-	if phase ~= "Lobby" or PlayerCard.IsOpen() then
+	if phase ~= "Lobby" then
 		return true
 	end
 	local ok, lobby = pcall(require, script.Parent.Lobby)
@@ -88,7 +87,7 @@ local function open(x: number, y: number)
 	local player = pick(x, y)
 	if player then
 		lastOpen = os.clock()
-		PlayerCard.Show(player)
+		require(script.Parent.Lobby).OpenPlayerCard(player) -- required late: lobbyBusy has just checked that it loads
 	end
 end
 

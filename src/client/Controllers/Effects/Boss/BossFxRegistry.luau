@@ -39,6 +39,10 @@ local abilities: { [string]: string } = {
 	RimeNeedles = "LotusOracleFx",
 	WinterMirror = "LotusOracleFx",
 	PaleGarden = "LotusOracleFx",
+	HighwayDash = "HighwayHagFx",
+	HairSnare = "HighwayHagFx",
+	EmberToll = "HighwayHagFx",
+	TunnelHowl = "HighwayHagFx",
 }
 for id in Art.ByAbility do
 	abilities[id] = abilities[id] or "WorldBossFx"
@@ -61,7 +65,9 @@ Registry.Objects = table.freeze({
 	NeedleCore = "LotusOracleFx",
 	IceMirror = "LotusOracleFx",
 	GardenHeart = "LotusOracleFx",
-	Talisman = "WorldBossFx",
+	HairKnot = "HighwayHagFx",
+	TollLantern = "HighwayHagFx",
+	SpiralCoin = "HighwayHagFx",
 	BeamPylon = "WorldBossFx",
 	ShieldNode = "WorldBossFx",
 	Capacitor = "WorldBossFx",
@@ -77,6 +83,7 @@ local bosses: { [string]: string } = {
 	W1B1 = "KingAntFx",
 	W1B2 = "MageOrcFx",
 	W1B3 = "CrimsonKnightFx",
+	W3B1 = "HighwayHagFx",
 }
 for look in Art.Looks do
 	bosses[look] = "WorldBossFx"

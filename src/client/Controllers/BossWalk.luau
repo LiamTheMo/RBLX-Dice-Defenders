@@ -42,6 +42,7 @@ BossWalk.Data = {
 	QueenAnt = require(script.Parent.BossWalkData.QueenAnt) :: Data,
 	HighOrc = require(script.Parent.BossWalkData.HighOrc) :: Data,
 	HeavyKnight = require(script.Parent.BossWalkData.HeavyKnight) :: Data,
+	HighwayHag = require(script.Parent.BossWalkData.HighwayHag) :: Data,
 	FlowerCurse = require(script.Parent.BossWalkData.FlowerCurse) :: Data,
 	KingAnt = require(script.Parent.BossWalkData.KingAntNew) :: Data,
 	MageOrc = require(script.Parent.BossWalkData.MageOrcNew) :: Data,

@@ -13,9 +13,7 @@ local Players = game:GetService("Players")
 local NetClient = require(script.Parent.Parent.NetClient)
 local RollFlow = require(script.Parent.RollFlow)
 local RollCutscene = require(script.Parent.Cutscene.RollCutscene)
-local RollCutsceneSounds = require(script.Parent.Cutscene.RollCutsceneSounds)
 local RollLogic = require(script.Parent.RollLogic)
-local RollMusicDuck = require(script.Parent.Cutscene.RollMusicDuck)
 local RollRevealView = require(script.Parent.RollRevealView)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
@@ -117,11 +115,9 @@ function Roll.new(parent, deps)
 	local refused = false -- the last press failed for a real reason (not loaded, region, gems), not because a roll was still settling
 	local press -- (count, isMax) -> started?; ROLL 1 / 10 / MAX and the Auto Roll loop (declared before apply, which calls it)
 	local function endCut() -- every exit path of a cutscene (done, abort, error, timeout, stale, no station)
-		RollMusicDuck.Restore()
 		RollCutscene.Abort() -- also fades the score out
 	end
 	local function startCut()
-		RollMusicDuck.Duck()
 		RollCutscene.Start({
 			reduced = SettingsLogic.get("reducedMotion") == true,
 			hideUi = function(hidden)
@@ -132,13 +128,7 @@ function Roll.new(parent, deps)
 				hud.Hud.Visible = not hidden
 			end,
 			onDone = function()
-				RollMusicDuck.Restore()
 				apply(flow:Done(os.clock())) -- nil unless the flow is still Playing
-			end,
-			onCue = function(name, pitch, volume)
-				if name ~= "Duck" and name ~= "Unduck" then
-					RollCutsceneSounds.Play(name, pitch, volume)
-				end
 			end,
 		})
 	end

@@ -41,7 +41,7 @@ local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item /
 	G13 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G14 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G15 = menu("Play", Color3.fromRGB(255, 110, 110)),
-	G16 = { Art = Sprites.TraitCrystal },
+	G16 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G17 = menu("Quests", Color3.fromRGB(255, 170, 70)),
 	Guide = menu("Guide", Color3.fromRGB(255, 205, 70)), -- the right panel's crest
 }
@@ -280,7 +280,7 @@ local function build(root, Z, onShow)
 			setStepIcon(nextIcon, step.Id)
 			if stepReady then
 				nextHead.Text = `READY!  <font color="#FFFFFF">Claim {step.Name}</font>`
-				nextDesc.Text = "It's done: press CLAIM! on its card for the reward."
+				nextDesc.Text = "Press CLAIM! on its card for the reward."
 			else
 				nextHead.Text = `NEXT UP  <font color="#FFFFFF">{step.Name}</font>`
 				nextDesc.Text = step.Desc
@@ -356,7 +356,7 @@ local function build(root, Z, onShow)
 			rowCache[q.Id] = { Sig = rsig, Row = row }
 			make("UICorner", { CornerRadius = UDim.new(0, 14) }, row)
 			make("UIStroke", { Color = if ready then GOLD elseif now then BLUE else RIM, Thickness = 3 }, row)
-			if onShow and not done and not q.Soon then -- tap the card: its on-screen walkthrough plays (CLAIM sits above this)
+			if onShow and not done and not complete and not q.Soon then -- tap the card: its on-screen walkthrough plays (CLAIM sits above this)
 				local show = make("TextButton", {
 					Name = "Show",
 					BackgroundTransparency = 1,
@@ -467,8 +467,8 @@ local function build(root, Z, onShow)
 				TextSize = 15,
 				TextColor3 = SOFT,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(114, 62),
-				Size = UDim2.fromOffset(330, 20),
+				Position = UDim2.fromOffset(114, 68), -- under the reward cells, left of the claim button
+				Size = UDim2.fromOffset(290, 20),
 			})
 			-- progress bar (the Quests menus' look) with the count inside it
 			local frac = math.clamp(q.Progress / math.max(1, q.Goal), 0, 1)
@@ -543,6 +543,10 @@ local function build(root, Z, onShow)
 			end)
 			hit.Visible = true
 			hit.Active = claimable
+			if now and claimable then -- the current step is already done (Daily claimed before the Tour): the Tour ends on its CLAIM!
+				hit:SetAttribute("GuideTarget", "GuideNow")
+				hit:SetAttribute("GuideNowClaim", true)
+			end
 			hit.Activated:Connect(function()
 				if not claimable or pending[q.Id] then
 					return
@@ -590,7 +594,7 @@ local function build(root, Z, onShow)
 		progCount.Text = `{nDone} / {chapterTotal}`
 		fill.Size = UDim2.fromScale(pct, 1)
 		fill.Visible = nDone > 0
-		progNote.Text = if nDone >= chapterTotal then "Every step complete" else `{chapterTotal - nDone} more steps to go`
+		progNote.Text = if nDone >= chapterTotal then "Every step complete" else `{chapterTotal - nDone} more step{if chapterTotal - nDone == 1 then "" else "s"} to go`
 		finalRow = QuestLogic.guideFinal(meta and meta.Quests, chapter) -- the reward for finishing the whole Guidebook
 		local chips = if finalRow then rewardsFor(finalRow) else {}
 		local csig = ""

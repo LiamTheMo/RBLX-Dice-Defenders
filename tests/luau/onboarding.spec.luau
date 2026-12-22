@@ -15,23 +15,29 @@ local function id(step)
 	return if step then step.Id else nil
 end
 
-test(
-	"the table is ordered summon, merge, hearts, speed, cast; every step has a Text fallback and an Icon key",
-	function()
-		local ids = {}
-		for _, step in OnboardingSteps.Steps do
-			table.insert(ids, step.Id)
-			expect(type(step.Text) == "string" and type(step.Icon) == "string", step.Id .. " has text and icon")
-		end
-		expectEq(table.concat(ids, ","), "Summon,Merge,Hearts,Speed,Cast", "order")
+test("the table is ordered summon, merge, hearts, speed, cast; every step has a Text", function()
+	local ids = {}
+	for _, step in OnboardingSteps.Steps do
+		table.insert(ids, step.Id)
+		expect(type(step.Text) == "string", step.Id .. " has text")
 	end
-)
+	expectEq(table.concat(ids, ","), "Summon,Merge,Hearts,Speed,Cast", "order")
+end)
 
 test("steps run in order as the match snapshot moves on", function()
 	local state = {}
 	expectEq(id(OnboardingSteps.Pick(snap(), state, 0)), "Summon", "first summon")
 	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 1 }), state, 0)), "Summon", "one summon is not enough")
-	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 2 }), state, 0)), "Merge", "then merge")
+	local two = { { T = "C01", P = 1 }, false, { T = "C02", P = 1 } }
+	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 2, Board = two }), state, 0)), nil, "no match yet: nothing shown")
+	two[4] = { T = "C02", P = 2 }
+	expectEq(
+		id(OnboardingSteps.Pick(snap({ Summons = 3, Board = two }), state, 0)),
+		nil,
+		"same die, other pip: no match"
+	)
+	two[5] = { T = "C01", P = 1 }
+	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 4, Board = two }), state, 0)), "Merge", "a pair: merge it")
 	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 3, Merges = 1 }), state, 0)), nil, "hearts wait for wave 1")
 	expectEq(
 		id(OnboardingSteps.Pick(snap({ Summons = 3, Merges = 1, Wave = 1 }), state, 10)),

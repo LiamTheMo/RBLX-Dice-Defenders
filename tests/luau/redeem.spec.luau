@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 5, "BETA, RELEASE, LEVELING, SLAYER and the Rewards NPC gift")
+	expectEq(#Codes.List, 8, "BETA, RELEASE, LEVELING, SLAYER, 10CCU, LOBBYREVAMP, SPIRAL and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -202,9 +202,37 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
 	-- "traits" and "frost" were retired in the overhaul (their saved flags drop on load; do not re-add them).
-	for _, id in { "beta", "release", "leveling", "slayer", "community" } do
+	for _, id in { "beta", "release", "leveling", "slayer", "10ccu", "lobbyrevamp", "spiral", "community" } do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
+end)
+
+test("the Update Log shows every typeable code with exactly what the server pays", function()
+	local Log =
+		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData)
+	local FIELD = { Coin = "Gold", Gem = "Gems", TraitCrystal = "TraitCrystals" }
+	local shown = 0
+	for _, release in Log do
+		for _, section in release.Sections do
+			for _, item in if section.Kind == "Codes" then section.Items else {} do
+				local entry = Codes.ByCode[item.Code]
+				local paid = 0
+				for _ in entry.Items or {} do
+					paid += 1
+				end
+				for _, field in FIELD do
+					paid += if entry[field] then 1 else 0
+				end
+				for _, chip in item.Rewards do
+					local want = if chip.Kind == "Item" then entry.Items[chip.Id] else entry[FIELD[chip.Kind]]
+					expectEq(tonumber((string.gsub(chip.Text, "^x", ""))), want, item.Code .. " " .. chip.Kind)
+				end
+				expectEq(#item.Rewards, paid, item.Code .. " lists every reward")
+				shown += 1
+			end
+		end
+	end
+	expectEq(shown, #Codes.List - 1, "all but the Rewards NPC gift")
 end)
 
 test("no module under src/shared or src/client holds a code or a code table", function()
@@ -212,8 +240,8 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 	for path, source in __sources do
 		if string.sub(path, 1, 18) == "ReplicatedStorage/" or string.sub(path, 1, 14) == "StarterPlayer/" then
 			scanned += 1
-			-- UpdateLogData holds public display copies of the codes (its header says so); FROST and BETA also appear
-			-- there and in PlayLogic / Leaderboards as the world and version names, which are not codes.
+			-- UpdateLogData holds public display copies of the codes (its header says so); BETA is also
+			-- the version name there, which is not a code.
 			local display = string.find(path, "UpdateLog/UpdateLogData", 1, true) ~= nil
 				or string.find(path, "Controllers/UpdatePedestal", 1, true) ~= nil -- the lobby sign lists the public codes
 				or string.find(path, "Shared/TitleDefs", 1, true) ~= nil -- the BETA title is a title name, not a code
@@ -223,11 +251,8 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 				-- RELEASE is the public Guidebook code: the walkthrough types it into the Codes box for the player
 				local guideCode = entry.Code == "RELEASE"
 					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
-				local worldName = entry.Code == "FROST"
-					and (
-						string.find(path, "Play/PlayLogic", 1, true) ~= nil
-						or string.find(path, "Controllers/Leaderboards", 1, true) ~= nil
-					)
+				-- SPIRAL is also in the world name SPIRAL TOWN
+				local worldName = entry.Code == "SPIRAL" and string.find(path, "Play/PlayLogic", 1, true) ~= nil
 				expect(
 					display or guideCode or worldName or not string.find(source, entry.Code, 1, true),
 					path .. " contains " .. entry.Code

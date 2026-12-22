@@ -3,7 +3,7 @@
 A short eased dash for the player avatar, in the lobby, world hubs and the in-match arena.
 
 ## Controls
-- PC: Q. Gamepad: L1. Touch devices (touch, no keyboard) only: a round two-chevron button up and to the left of the jump button (`buildButton` in the controller sets the position). No button on desktop.
+- PC: Q. Gamepad: L1. Touch devices (touch, no keyboard) only: a round blue "Dash" button (lobby cell style) up and to the left of the jump button (`buildButton` in the controller sets the position). No button on desktop.
 - Direction: the move input (camera-relative), or the way the avatar faces when idle.
 - Ignored while typing in chat, while a lobby menu or the results screen is open, during the loading screen and drop cutscene, when dead, seated or ragdolled, and while a step is running. A step blocked by a wall right in front does nothing. No cooldown, but a new step is refused while one runs and until the body has fully reappeared (REAPPEAR seconds), so it cannot be spammed.
 
@@ -23,11 +23,17 @@ A short eased dash for the player avatar, in the lobby, world hubs and the in-ma
 - The avatar root is moved per frame (PreSimulation) along an ease-out curve, horizontal only, so gravity and jumping still apply. Before starting, three rays ahead (feet, middle, head) shorten the step at walls, and a floor probe every 4 studs stops it before a gap (skipped if the avatar starts airborne). The board's invisible wall (CameraController.clampBody) still applies.
 - At the end horizontal velocity is zeroed and AutoRotate restored; death, respawn or a character change cancels cleanly.
 - Camera: Roblox's own camera scripts keep following the avatar. A function bound at Camera priority + 1 shifts the camera back along the step direction by a critically damped spring (so it lags, then eases back with no snap), and widens FieldOfView with a quick-rise, slow-fall envelope back to the exact starting FOV. The offset is only applied while the camera is the default (Custom) one; on the fixed board camera only the FOV widen shows.
-- Reduced motion (Effects quality Low): FOV +4 only, no camera lag, no trail, no dust. Screen shake setting is not used.
-- Vanish: at the start every body part and face decal fades to invisible (0.06 s) under a black Highlight coat and a burst of blurred speed lines, a blurred black speed lines (soft beams along the dash, no smoke, no trail), then at the end the body fades back in (0.22 s) while the black coat clears and a second burst of speed lines plays. Part transparency is set on the owning client, so others see it too; the Highlight and trail are local. Death restores the body at once.
-- Server: none. Movement is client-authoritative like walking, and the server has no speed or teleport check to trip.
+- Effects Quality Low widens the FOV by 2 degrees and skips camera lag and the trail. Medium and High widen it by 4 degrees. High adds extra streaks. Screen shake is independent.
+- The body fades out under a black Highlight coat over 0.06 seconds and fades back in over 0.22 seconds. FlashVanish and FlashArrival play at the beginning and end of travel.
+- The local trail in `Effects/FlashStepFx.luau` follows the root displacement. A broken ring marks departure, tapered beams trace travel, and a ground wake appears when the starting floor is within four studs. The ring and shards reuse the registered C11 DashRing and Chip textures.
+- Steps of at least five studs leave a tilted, texture-free silhouette at 35% progress. Steps of at least nine studs add another at 68%. Held weapons are omitted. Cancellation destroys the trail immediately and Debris removes completed effects after 0.8 seconds.
+- Each afterimage uses charcoal Neon geometry, charcoal mesh tinting and a matching Highlight fill. Its edge and fill fade with the silhouette.
+- Movement remains client-authoritative like walking. Visual effects run on the owning client.
 
-## Not verified
-- Not run in Studio at all (no Test Place tab was open): feel, camera lag, the vanish and reappear, and the black coat, trail and smoke looks are unseen.
-- Q may clash with any other Q binding the game adds later.
-- Feel.Punch was not used: it jumps to full FOV instantly, while the step needs a ramp.
+## Playtest checks
+- Step with Q on clear ground. Inspect the trail from the side and verify body visibility and camera recovery. Repeat beside a wall, in midair and with Effects Quality Low.
+- Check for leftover FlashStepTrail parts after one second and confirm repeated steps still trigger both audio cues.
+
+**Completed / Passed.** The active Studio client's High quality Q step produced two afterimages, 24 tapered beams and three registered particle emitters. The recorded 49 frames included both Flash Step sound cues and cleanup, with zero client errors. Separate High and Medium probes verified dark, texture-free, noninteractive geometry and cleanup after 0.85 seconds. Six focused logic tests and source lint passed. The final charcoal-material revision was inspected in a temporary side-view rendering of the live effects module. The visible silhouettes, tapered speed lines, broken ring, ground wake and dark shards match the intended visual direction. All temporary geometry and camera overrides were removed.
+
+**Requires Manual Validation.** Shortened steps, midair effects and lower-end device appearance can be checked on their respective layouts. Studio's native video recording reported NoDeviceSupport, so the visual review used still renders and actual Q-event sampling.

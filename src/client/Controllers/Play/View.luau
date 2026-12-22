@@ -60,12 +60,7 @@ local ICON = { -- PlayLogic icon keys
 	WaveElite = Sprites.Wave.Elite,
 	WaveBoss = Sprites.Wave.Boss,
 }
-local BANNER = {
-	RiftDungeon = "BannerDice", -- TODO art: the four world banners reuse the old Play banners
-	MoonlitMountain = "BannerFrost",
-	SpiralTown = "BannerMagma",
-	CursedCity = "BannerShadow",
-}
+local BANNER = PlayLogic.BANNER
 local ASP = 413 / 173 -- world banner aspect (w / h)
 local START_ASP = 458 / 120
 local btnAsp = START_ASP -- phones: a chunkier pill (set per build), the slim art ratio leaves SOLO / CO-OP too small to hit
@@ -203,6 +198,12 @@ local function bigButton(
 	return btn, function(on: boolean)
 		Parts.setButton(btn, { Enabled = on })
 	end, btn.Label
+end
+
+-- START / SOLO / CO-OP on every page: the same small pill under the cards.
+local PILL_ASP = 3.2 -- about 112 x 35
+local function pillHeight(sc: (number) -> number): number
+	return math.max(sc(35), math.min(math.ceil(26 / K), 28))
 end
 
 local View = {}
@@ -415,9 +416,6 @@ end
 
 local GOLD = Color3.fromRGB(255, 200, 40)
 local BLUE = Color3.fromRGB(52, 112, 226)
-local NODE_FILL = Color3.fromRGB(30, 32, 52)
-local NODE_LOCK = Color3.fromRGB(44, 46, 62)
-local LINK = Color3.fromRGB(70, 74, 100)
 local DARK = Color3.fromRGB(20, 20, 26)
 
 -- Rounded dark capsule with fitted text; returns its width.
@@ -610,97 +608,141 @@ local function stack(L, M, y: number, sc: (number) -> number, bh: number, maxLif
 	}
 end
 
--- Stage nodes: 1..n joined by short bars, then INFINITE when `inf` is given (small squares sized from the slot, not from the shell
--- scale). Story stages and Ranger levels. Returns the y under them.
+-- Stage track: diamonds 1..n on one rail that fills with gold up to the last cleared stage, then INFINITE when `inf` is given (sizes
+-- from the slot, not from the shell scale). Story stages and Ranger levels. Returns the y under them.
+local NODE_TONE = { -- top, bottom, rim
+	Picked = { Color3.fromRGB(255, 196, 64), Color3.fromRGB(240, 108, 16), Color3.fromRGB(255, 240, 170) },
+	Done = { Color3.fromRGB(88, 170, 255), Color3.fromRGB(30, 78, 205), Color3.fromRGB(170, 212, 255) },
+	Open = { Color3.fromRGB(74, 78, 112), Color3.fromRGB(38, 40, 64), Color3.fromRGB(150, 156, 200) },
+	Infinite = { Color3.fromRGB(176, 104, 255), Color3.fromRGB(84, 34, 190), Color3.fromRGB(220, 186, 255) },
+	Locked = { Color3.fromRGB(40, 42, 58), Color3.fromRGB(24, 25, 38), Color3.fromRGB(78, 82, 106) },
+}
 local function nodeStrip(M, sc: (number) -> number, y: number, stages, inf, onPick): number
 	local body, z, pad, colW = M.body, M.z, M.pad, M.colW
-	local cb, n = sc(24), #stages -- wide gaps between the squares, like the reference
-	local slots = n + (if inf then 1 else 0)
-	local ns = math.min(sc(52), math.floor((colW - 8 - n * cb) / slots))
-	ns = math.max(ns, math.min(math.ceil(24 / K), 30)) -- a small touch floor, never above 30 design px
-	local iw = ns -- INFINITE is the same small square
-	local canvasW = slots * (ns + cb) - cb + 8
-	local nodesH = ns + 16
+	local rows = table.clone(stages)
+	if inf then
+		table.insert(rows, inf)
+	end
+	local pitch = math.min(sc(76), math.floor((colW - 8) / #rows))
+	local d = math.max(math.min(sc(60), pitch - 6), math.min(math.ceil(24 / K), 32)) -- corner to corner; a small touch floor
+	pitch = math.max(pitch, d + 4)
+	local nodesH = d + 12 -- room for the picked node, which stands larger
+	local cy = nodesH / 2
 	local nodes = scroll(body, "Nodes", pad - 4, y, colW + 4, nodesH) -- the first node lines up with the title
 	nodes.ScrollingDirection = Enum.ScrollingDirection.X
 	nodes.ScrollBarThickness = 0
-	nodes.CanvasSize = UDim2.fromOffset(canvasW, 0)
+	nodes.CanvasSize = UDim2.fromOffset((#rows - 1) * pitch + d + 14, 0)
 	nodes.ZIndex = z
-	local function node(row, x: number, w: number)
+	local nz = nodes.ZIndex
+	local x0 = 6 + d / 2
+	local railH = math.max(6, round(d * 0.16))
+	local function rail(name: string, w: number, h: number, zi: number, color: Color3)
+		local f = make("Frame", {
+			Name = name,
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(x0, cy),
+			Size = UDim2.fromOffset(w, h),
+			ZIndex = zi,
+		}, nodes)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		return f
+	end
+	rail("Rail", (#rows - 1) * pitch, railH + 4, nz + 1, Color3.fromRGB(10, 10, 18))
+	rail("RailInner", (#rows - 1) * pitch, railH, nz + 2, Color3.fromRGB(56, 60, 84))
+	local run = 0 -- cleared from the start: the gold reaches the next node
+	while run < #stages and stages[run + 1].Done do
+		run += 1
+	end
+	if run > 0 then
+		local fill = rail("RailFill", math.min(run, #rows - 1) * pitch, railH, nz + 3, WHITE)
+		make("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.fromRGB(255, 232, 120), Color3.fromRGB(255, 160, 24)),
+		}, fill)
+	end
+	for i, row in rows do
 		local sel, done = row.State == "Claimed", row.Done == true
 		local locked = row.Open == false -- the padlock stays on a picked locked stage: it is only a rewards preview
-		local fill = if sel
-			then Color3.fromRGB(255, 150, 28)
-			elseif done then BLUE
-			elseif locked then NODE_LOCK
-			else NODE_FILL
+		local tone = if sel
+			then NODE_TONE.Picked
+			elseif done then NODE_TONE.Done
+			elseif locked then NODE_TONE.Locked
+			elseif row.Stage then NODE_TONE.Open
+			else NODE_TONE.Infinite
+		local size = if sel then d + 8 else d
 		local btn = make("ImageButton", {
 			Name = "Node_" .. row.Id,
-			BackgroundColor3 = fill,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(x, 4),
-			Size = UDim2.fromOffset(w, ns),
-			ZIndex = nodes.ZIndex + 2,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(x0 + (i - 1) * pitch, cy),
+			Size = UDim2.fromOffset(size, size),
+			ZIndex = nz + 4,
 		}, nodes)
-		make("UICorner", { CornerRadius = UDim.new(0, 10) }, btn)
+		local bz = btn.ZIndex
+		local side = round(size * 0.68) -- a square on its corner, a touch inside the button box (its corners are round)
+		local function diamond(name: string, w: number, zi: number, top: Color3, bottom: Color3)
+			local f = make("Frame", {
+				Name = name,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = WHITE,
+				BorderSizePixel = 0,
+				Position = UDim2.fromScale(0.5, 0.5),
+				Rotation = 45,
+				Size = UDim2.fromOffset(w, w),
+				ZIndex = zi,
+			}, btn)
+			make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, f)
+			make("UIGradient", { Rotation = 45, Color = ColorSequence.new(top, bottom) }, f) -- 45 on a 45 turn: straight down on screen
+			return f
+		end
+		if sel then -- a soft halo behind the picked one
+			for k = 1, 2 do
+				diamond("Halo", side + 5 * k, bz, NODE_TONE.Picked[1], NODE_TONE.Picked[2]).BackgroundTransparency = 0.55
+					+ 0.17 * k
+			end
+		end
 		make("UIStroke", {
-			Color = if sel then GOLD elseif done then Color3.fromRGB(130, 180, 255) else LINK,
+			Color = tone[3],
 			Thickness = if sel then 3 else 2,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}, btn)
-		local bz = btn.ZIndex + 1
-		local text = if row.Stage then tostring(row.Stage) else "\u{221E}"
+		}, diamond("Body", side, bz + 1, tone[1], tone[2]))
+		diamond("Face", round(side * 0.74), bz + 2, tone[2]:Lerp(tone[1], 0.35), tone[1]:Lerp(tone[2], 0.25)) -- the inner face takes the light from below: a cut gem
 		if locked then
-			icon(btn, Shared.Padlock, w / 2, ns / 2, ns * 0.5, ns * 0.5, bz).Name = "Padlock"
+			icon(btn, Shared.Padlock, size / 2, size / 2, size * 0.36, size * 0.36, bz + 3).Name = "Padlock"
 		else
-			local size = round(ns * (if row.Stage then 0.5 else 0.7))
 			label(btn, {
 				Name = "Number",
-				Text = text,
-				Size = size,
+				Text = if row.Stage then tostring(row.Stage) else "\u{221E}",
+				Size = round(size * (if row.Stage then 0.42 else 0.56)),
 				Fixed = true,
-				X = w / 2,
-				Y = ns / 2 - (if done then 5 else 0),
-				W = w - 6,
+				X = size / 2,
+				Y = size / 2,
+				W = size,
 				Stroke = 3,
-				Z = bz,
+				Z = bz + 3,
 			})
 		end
-		if done then
-			icon(btn, BagSprites.EquippedCheck, w / 2, ns - 12, ns * 0.3, ns * 0.3, bz).Name = "Cleared"
-		end
-		if sel then
-			make("Frame", { -- the caret under the picked node
-				Name = "Caret",
+		if done then -- on the lower right edge, clear of the number
+			local b = round(size * 0.36)
+			local badge = make("Frame", {
+				Name = "ClearedBadge",
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				BackgroundColor3 = GOLD,
+				BackgroundColor3 = Color3.fromRGB(16, 40, 24),
 				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(x + w / 2, ns + 11),
-				Rotation = 45,
-				Size = UDim2.fromOffset(9, 9),
-				ZIndex = nodes.ZIndex + 2,
-			}, nodes)
+				Position = UDim2.fromScale(0.78, 0.78),
+				Size = UDim2.fromOffset(b, b),
+				ZIndex = bz + 4,
+			}, btn)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
+			make("UIStroke", { Color = Color3.fromRGB(110, 235, 90), Thickness = 1.5 }, badge)
+			icon(badge, BagSprites.EquippedCheck, b / 2, b / 2, b * 0.62, b * 0.62, bz + 5).Name = "Cleared"
 		end
 		Parts.interact(btn)
 		btn.Activated:Connect(function()
 			onPick(row)
 		end)
-	end
-	local nx = 4
-	for i, r in stages do
-		node(r, nx, ns)
-		make("Frame", {
-			Name = "Link" .. i,
-			BackgroundColor3 = if r.Done then GOLD else LINK,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(nx + ns, 4 + ns / 2 - 3),
-			Size = UDim2.fromOffset(cb, 6),
-			ZIndex = nodes.ZIndex + 1,
-		}, nodes)
-		nx += ns + cb
-	end
-	if inf then
-		node(inf, nx, iw)
 	end
 	return y + nodesH + sc(4) + 8
 end
@@ -740,22 +782,7 @@ local function dropsCard(body, o)
 		strip.ScrollBarThickness = 0
 		strip.CanvasSize = UDim2.fromOffset(#chips * (cell + 12) - 12 + 24, 0)
 		for i, chip in chips do
-			local built = RewardCell.Build(strip, chip, 12 + (i - 1) * (cell + 12), 12, cell, strip.ZIndex + 1, i)
-			if chip.Badge then -- a drop chance ("0.3%"): gold, under the amount, on the cell
-				local bs = math.clamp(round(cell * 0.2), 11, 18)
-				local b = Parts.text(built, {
-					Name = "Chance",
-					Text = chip.Badge,
-					TextSize = bs,
-					TextColor3 = Color3.fromRGB(255, 230, 90),
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.None,
-					Position = UDim2.fromOffset(round(cell * 0.12), round(cell * 0.34)),
-					Size = UDim2.fromOffset(round(cell * 0.8), bs + 2),
-					ZIndex = built.ZIndex + 4,
-				}, 2)
-				b.TextSize = Parts.fitSize(b.Text, cell * 0.8, bs, 8)
-			end
+			RewardCell.Build(strip, chip, 12 + (i - 1) * (cell + 12), 12, cell, strip.ZIndex + 1, i)
 		end
 	end
 	return drops
@@ -925,7 +952,7 @@ function View:_buildWorlds()
 		return
 	end
 	local body, z, pad, colW, tight = M.body, M.z, M.pad, M.colW, M.tight
-	btnAsp = 3.2 -- small pills (about 112 x 35)
+	btnAsp = PILL_ASP
 	local hitMin = math.min(math.ceil(44 / K), 60) -- the milestone CLAIM hit box only; nothing else uses a real-px floor this big
 	-- One scale factor fits the page to the slot: the fixed budget (design px, s = 1) is 8 top + 40 title + 22 WORLD + 30 pills +
 	-- 60 nodes + 6 gaps + 106 carousel + 41 buttons; the Drops / Enemies cards (96 min, 140 max) take what is left.
@@ -978,7 +1005,7 @@ function View:_buildWorlds()
 	end)
 
 	-- layout of what is left: cards, buttons, carousel (one path for every size) ------------------------------------------
-	local sh = math.max(sc(35), math.min(math.ceil(26 / K), 28)) -- START / CO-OP: small pills under the Drops card
+	local sh = pillHeight(sc)
 	local btnW = math.ceil(sh * btnAsp)
 	local S = stack(L, M, y, sc, sh, 16)
 	local colsY, colsH, hb, cell = S.colsY, S.colsH, S.hb, S.cell
@@ -2177,24 +2204,26 @@ local PARTY_TEXT = {
 	Ready = "PARTNER READY",
 }
 
--- The big START under the cards (one width so "COMING SOON" always fits; `wide` = a longer label such as a lock note widens it).
--- Returns the button.
-local function startButton(M, S, text: string, on: boolean, name: string, wide: string?)
+-- The START pill under the cards, Story's size; a longer label (a lock note) widens it. Returns the button.
+local function startButton(M, S, text: string, on: boolean, name: string)
 	local bh = S.btnH
-	btnAsp = 3.2 -- bigButton clamps the height to width / btnAsp
-	local sizeText = if wide and #wide > #"COMING SOON" then wide else "COMING SOON"
-	local need = math.ceil(measure(sizeText, math.floor(bh * 0.5)) / 0.8)
-	local bw = math.min(M.colW, math.max(190, math.ceil(bh * 3.3), need))
-	local hit, setOn = bigButton(M.body, text, bw, bh, M.pad + bw / 2, S.btnY, M.z + 5, sizeText)
+	btnAsp = PILL_ASP -- bigButton clamps the height to width / btnAsp
+	local bw = math.ceil(bh * PILL_ASP)
+	if not on then
+		bw = math.min(M.colW, math.max(bw, math.ceil(measure(text, math.floor(bh * 0.5)) / 0.8)))
+	end
+	local hit, setOn = bigButton(M.body, text, bw, bh, M.pad + bw / 2, S.btnY, M.z + 5, if on then nil else text)
 	hit.Name = name
 	setOn(on)
 	return hit
 end
 
--- Drops / Effects widths for the pages whose cards sit side by side: the cells set the Drops width, Effects gets the rest (<= 340).
-local function cardWidths(M, S, n: number)
-	local dw = math.min(math.max(n * (S.cell + 12) - 12, 170), math.floor(M.colW * 0.5))
-	return dw, M.pad + dw + 20, math.min(M.colW - dw - 20, 340)
+-- Drops / Effects widths for the pages whose cards sit side by side: the cells set the Drops width (<= 62% of the page `pageW`; more
+-- cells scroll, the last one showing cut), Effects is Story's card right after them.
+local function cardWidths(M, S, n: number, pageW: number, min: number?)
+	local total = pageW - 2 * M.pad
+	local dw = math.min(math.max(n * (S.cell + 12) - 12, min or 215), math.floor(total * 0.62))
+	return dw, M.pad + dw + 20, math.min(total - dw - 20, 260)
 end
 
 function View:_buildChallenges()
@@ -2227,7 +2256,7 @@ function View:_buildChallenges()
 
 	local M = self:_stage(PlaySprites[BANNER[PlayLogic.worldId(row.World or 1)] or "BannerDice"].Image)
 	local body, z, pad = M.body, M.z, M.pad
-	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 56 + 106 + 6
+	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 41 + 106 + 6
 	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
 	local function sc(v: number): number
 		return round(v * s)
@@ -2245,10 +2274,10 @@ function View:_buildChallenges()
 			{ Name = "Pay", Text = row.PayText, Edge = GREY },
 		},
 	})
-	local btnH = math.clamp(math.ceil(44 / K), 44, 90) -- >= 44 real px tall down to a 0.49 scale
+	local btnH = pillHeight(sc)
 	local S = stack(L, M, y, sc, btnH, 36)
 	S.btnH = btnH
-	local dw, ex, ew = cardWidths(M, S, #row.Chips)
+	local dw, ex, ew = cardWidths(M, S, #row.Chips, L.W)
 	dropsCard(body, {
 		X = pad,
 		Y = S.colsY,
@@ -2267,7 +2296,7 @@ function View:_buildChallenges()
 		X = ex,
 		Y = S.colsY + S.hb + 12,
 		W = ew,
-		H = math.max(S.cell, 56),
+		H = S.cell, -- level with the reward cells
 		Z = z,
 		sc = sc,
 		hb = S.hb,
@@ -2285,7 +2314,7 @@ function View:_buildChallenges()
 		elseif data.Locked then "LOCKED"
 		else "START"
 	local ready = row.State == "Ready" and not data.Locked
-	local hit = startButton(M, S, text, ready, "ChallengeStart", if data.Soon then nil else lockNote)
+	local hit = startButton(M, S, text, ready, "ChallengeStart")
 	hit.Activated:Connect(function()
 		if ready and self._onChallenge then
 			self._onChallenge(row.Kind, row.Index)
@@ -2361,7 +2390,7 @@ function View:_buildRanger()
 	local banner = PlaySprites[BANNER[PlayLogic.worldId(data.World)] or "BannerDice"].Image
 	local M = self:_stage(banner)
 	local body, z, pad = M.body, M.z, M.pad
-	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 72 + 6 + 22 + 56 + 106 + 6
+	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 72 + 6 + 22 + 41 + 106 + 6
 	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
 	local function sc(v: number): number
 		return round(v * s)
@@ -2408,10 +2437,10 @@ function View:_buildRanger()
 			self:_queue()
 		end
 	end)
-	local btnH = math.clamp(math.ceil(44 / K), 44, 90)
+	local btnH = pillHeight(sc)
 	local S = stack(L, M, y, sc, btnH, 36)
 	S.btnH = btnH
-	local dw, ex, ew = cardWidths(M, S, #cur.Chips)
+	local dw, ex, ew = cardWidths(M, S, #cur.Chips, L.W, 260) -- 260: "RELIC DROPS" and its tag fit with no cells
 	dropsCard(body, {
 		X = pad,
 		Y = S.colsY,
@@ -2430,7 +2459,7 @@ function View:_buildRanger()
 		X = ex,
 		Y = S.colsY + S.hb + 12,
 		W = ew,
-		H = math.max(S.cell, 56),
+		H = S.cell, -- level with the reward cells
 		Z = z,
 		sc = sc,
 		hb = S.hb,
@@ -2442,7 +2471,7 @@ function View:_buildRanger()
 	})
 	local text = if data.Soon then "COMING SOON" elseif locked then cur.Note else "SOLO"
 	local ready = not data.Soon and not locked and data.CanSolo
-	local hit = startButton(M, S, text, ready, "RangerStart", if locked then cur.Note else nil)
+	local hit = startButton(M, S, text, ready, "RangerStart")
 	hit.Activated:Connect(function()
 		if ready and self._onRanger then
 			self._onRanger(data.World, cur.Level)
@@ -2493,7 +2522,7 @@ function View:_buildRaid()
 	end
 	local M = self:_stage(PlaySprites.BannerShadow.Image)
 	local body, z, pad = M.body, M.z, M.pad
-	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 56 + 106 + 6
+	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 41 + 106 + 6
 	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
 	local function sc(v: number): number
 		return round(v * s)
@@ -2514,7 +2543,7 @@ function View:_buildRaid()
 		},
 	})
 	self._clockRaid = refs.Reset:FindFirstChild("Text")
-	local btnH = math.clamp(math.ceil(44 / K), 44, 90) -- >= 44 real px tall down to a 0.49 scale
+	local btnH = pillHeight(sc)
 	local S = stack(L, M, y, sc, btnH, 36)
 	S.btnH = btnH
 	local portrait = BossPortraits[data.Portrait]
@@ -2530,7 +2559,7 @@ function View:_buildRaid()
 			ZIndex = z,
 		}, body)
 	end
-	local dw, ex, ew = cardWidths(M, S, #data.Chips)
+	local dw, ex, ew = cardWidths(M, S, #data.Chips, L.W)
 	dropsCard(body, {
 		X = pad,
 		Y = S.colsY,
@@ -2549,7 +2578,7 @@ function View:_buildRaid()
 		X = ex,
 		Y = S.colsY + S.hb + 12,
 		W = ew,
-		H = math.max(S.cell, 56),
+		H = S.cell, -- level with the reward cells
 		Z = z,
 		sc = sc,
 		hb = S.hb,
@@ -2834,7 +2863,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 	end
 	label(c, {
 		Name = "Play",
-		Text = "CLICK TO PLAY >",
+		Text = "PRESS TO PLAY >",
 		Size = 16,
 		AX = 1,
 		X = cw - 14,
@@ -2846,8 +2875,9 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 	})
 	-- hero: whatever height the text stack leaves above it, centred there
 	local heroH = nameY - nameSize * 0.6 - 40
-	local hs = math.min(cw * (if row.Id == "Raids" then 0.7 else 0.5), heroH)
-	if hs >= 40 then
+	local hs = math.min(cw * 0.5, heroH)
+	local hasBossArt = row.Id == "Raids" and BossPortraits[row.Portrait or ""] ~= nil -- the "Boss" layer already shows it
+	if hs >= 40 and not hasBossArt then
 		local cy = 40 + (heroH - 40) / 2
 		if row.Id == "Duel" and RankSprites[row.Rank or ""] then
 			local glow = Draw.img(c, { Name = "Glow", ZIndex = bz })
@@ -2856,10 +2886,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			local art = emblem(row.Rank)
 			icon(c, art, cw / 2, cy, hs * art.Size.X / art.Size.Y, hs, bz + 1).Name = "Hero"
 		elseif row.Id ~= "Story" and row.Id ~= "Ranger" then -- the Story and Ranger cards are all art
-			local image = if row.Id == "Raids" and BossPortraits[row.Portrait or ""]
-				then BossPortraits[row.Portrait].Image
-				elseif row.Id == "Challenges" then Sprites.Icon.Daily
-				else Sprites.Wave.Boss
+			local image = if row.Id == "Challenges" then Sprites.Icon.Daily else Sprites.Wave.Boss
 			make("ImageLabel", {
 				Name = "Hero",
 				BackgroundTransparency = 1,
@@ -3113,6 +3140,14 @@ function View:SetChallengeClock(clocks)
 		for _, fn in self._clockFns do
 			fn(clocks)
 		end
+	end
+end
+
+-- Shows challenge `id` ("Half" | "Daily1".. | "Weekly") when the page is next drawn (a click on its lobby hologram).
+function View:PickChallenge(id: string)
+	if self._chSel ~= id then
+		self._chSel = id
+		self:_queue()
 	end
 end
 

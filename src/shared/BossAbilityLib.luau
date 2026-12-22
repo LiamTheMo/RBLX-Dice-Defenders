@@ -479,32 +479,62 @@ A("CocoonWeave", "Silk", "Cocoon Weave", {
 	},
 })
 
--- ===== World 3, Spiral Town: Shrine Beast (yokai curses), Core Mothership (abduction, machines), Black Mound (eyes) =====
-A("CurseTalisman", "Yokai", "Curse Talisman", {
+-- ===== World 3, Spiral Town: Highway Hag (road yokai: dash, hair, toll fire, howl), Core Mothership (abduction, machines), Black Mound (eyes) =====
+A("HighwayDash", "Yokai", "Highway Dash", {
+	Hits = "Lane",
+	Color = "#FF8129",
+	Ops = {
+		{ Op = "Dive", Advance = 0.16, MaxRouteFraction = 0.9 },
+		{ Op = "Haste", Mul = 1.3, Seconds = 5, Radius = 18 },
+	},
+})
+A("HairSnare", "Yokai", "Hair Snare", {
 	Hits = "Board",
-	Color = "#FF9A3A",
+	Color = "#F4E8E4",
 	CastAt = 1.2,
 	ClipSeconds = 2.0,
-	Ops = { { Op = "Silence", Dice = 2, Seconds = 10, Pick = "Top", Seal = true } },
+	Ops = { { Op = "Slow", Dice = 3, Mul = 0.5, Seconds = 9, Seal = true } },
 	Object = {
-		Kind = "Talisman",
+		Kind = "HairKnot",
 		Mode = "Persist",
 		Anchor = "Cell",
 		Hits = 3,
-		Seconds = 10,
+		Seconds = 9,
 		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.04 } },
 		OnExpire = { { Op = "Shuffle", Dice = 2, Change = 1, Mode = "Down" } },
 	},
 })
-A("SpiritCall", "Yokai", "Spirit Call", {
-	Hits = "Lane",
-	Color = "#CFD6E6",
-	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt" }, HpMul = 2.0, Gap = 0.5 } },
+A("EmberToll", "Yokai", "Ember Toll", {
+	Hits = "Board",
+	Color = "#FF9A3A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 2, Delay = 7, Pips = 1, Pick = "Top" } },
+	Object = {
+		Kind = "TollLantern",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 4,
+		Seconds = 7,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
 })
-A("Stampede", "Yokai", "Stampede", {
-	Hits = "Lane",
-	Color = "#D9531E",
-	Ops = { { Op = "Dive", Advance = 0.2, MaxRouteFraction = 0.9 } },
+A("TunnelHowl", "Yokai", "Tunnel Howl", {
+	Hits = "Board",
+	Color = "#FFC04A",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = {
+		{ Op = "Silence", Dice = 4, Seconds = 5, Pick = "Random" },
+		{ Op = "Summon", Kinds = { "Runner", "Runner" }, HpMul = 2.0, Gap = 0.4 },
+	},
+	Object = {
+		Kind = "SpiralCoin",
+		Mode = "Cancel",
+		Anchor = "Route",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
 })
 A("AbductionBeam", "Alien", "Abduction Beam", {
 	Hits = "Board",

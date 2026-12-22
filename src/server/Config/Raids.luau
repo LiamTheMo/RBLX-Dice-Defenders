@@ -11,13 +11,9 @@ Raids.List = table.freeze({
 		Desc = "Four Crimson Knight waves with armoured ranks. Bring a friend.",
 		Stage = 3, -- World 1 stage 3: clear wave 20, bosses on waves 5, 10, 15 and 20 (both players need stages 1-2 cleared)
 		Modifier = table.freeze({ HpMul = 1.25, BossHpMul = 2, Lives = 3, BossVariant = "CourtJester" }), -- CourtJester = the Crimson Knight look
-		-- Rewards: Items = { [item id] = count } (Config/EvoMats cores); First = this week's first clear, Repeat = every later clear.
-		First = table.freeze({
-			Items = table.freeze({ CoreSolar = 3, CoreAbyss = 3, OreCrimson = 8 }),
-			TraitCrystals = 5,
-			Gems = 250,
-		}),
-		Repeat = table.freeze({ Items = table.freeze({ CoreSolar = 1 }), TraitCrystals = 2, Gems = 75 }),
+		-- First = this week's first clear, Repeat = every later clear. No evolution materials: essence is Challenges only, relics Ranger only.
+		First = table.freeze({ TraitCrystals = 5, Gems = 250 }),
+		Repeat = table.freeze({ TraitCrystals = 2, Gems = 75 }),
 	}),
 })
 

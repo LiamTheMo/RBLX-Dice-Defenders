@@ -160,6 +160,17 @@ local function hidePill(label)
 	p:SetAttribute("FloorHidden", true)
 end
 
+-- A reward cell too small for its name is also too narrow for "1-2" and "80%" side by side: the chance takes the name's corner.
+local function placeChance(label)
+	local name = label.Parent and label.Parent:FindFirstChild("RewardName")
+	local low = name ~= nil and not name.Visible
+	if low ~= (label.AnchorPoint.Y == 1) then
+		local p = label.Position
+		label.AnchorPoint = Vector2.new(label.AnchorPoint.X, 1 - label.AnchorPoint.Y)
+		label.Position = UDim2.new(p.X.Scale, p.X.Offset, 1 - p.Y.Scale, -p.Y.Offset)
+	end
+end
+
 function TextFloor.apply(root: GuiObject, k0: number, floorReal: number)
 	local all = root:GetDescendants()
 	for _, d in all do -- hidden by an earlier pass: re-judge everything from scratch
@@ -179,6 +190,11 @@ function TextFloor.apply(root: GuiObject, k0: number, floorReal: number)
 	end
 	for _, l in hidden do
 		hidePill(l)
+	end
+	for _, l in all do
+		if l.Name == "Chance" and l:IsA("TextLabel") then
+			placeChance(l)
+		end
 	end
 end
 

@@ -239,7 +239,7 @@ Inventory.Weapons = table.freeze({
 	}),
 })
 
-do -- evolution materials (Config/EvoMats): ores, cores, hearts and die relics join the Items map
+do -- evolution materials (Config/EvoMats): essence stones and die relics join the Items map
 	local merged = table.clone(Inventory.Items)
 	for id, def in EvoMats.Items do
 		merged[id] = entry({ Name = def.Name, Rarity = def.Rarity, Kind = def.Kind, Description = def.Description })

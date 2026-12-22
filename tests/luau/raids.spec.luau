@@ -35,13 +35,9 @@ test("config: the raid is valid and flat", function()
 		local b = Raids.Bundle(reward)
 		expect(Rewards.Valid(b), "valid bundle")
 		for id in b.Items or {} do
-			expect(Inventory.Items[id] ~= nil and Inventory.Items[id].Kind == "Material", "an evolution material")
+			expect(Inventory.Items[id].Kind ~= "Material", "no evolution material: Challenges and Ranger drop those")
 		end
 	end
-	expect(
-		Raids.Bundle(raid.First).Items.OreCrimson ~= nil and Raids.Bundle(raid.Repeat).Items.OreCrimson == nil,
-		"the ore is the weekly bonus only"
-	)
 end)
 
 test("keys: the week is Monday to Sunday UTC, the day is UTC", function()
@@ -86,15 +82,13 @@ test("claim: the week's first clear pays big, later clears the small pay, a new 
 	local gems0 = p.Gems
 	local ok, paid, first = Raids.Claim(p, 1, week, T)
 	expect(ok and first == true and Rewards.Valid(paid), "first clear")
-	expectEq(p.Items.OreCrimson, Config.List[1].First.Items.OreCrimson, "the ore once")
 	expectEq(p.Gems - gems0, Config.List[1].First.Gems, "big gems")
 	expect(p.Challenges[`R{week}`] == true, "week flagged")
 	local gems = p.Gems
 	local ok2, paid2, first2 = Raids.Claim(p, 1, week, T + 60)
 	expect(ok2 and first2 == false, "later clear pays")
 	expectEq(p.Gems - gems, Config.List[1].Repeat.Gems, "small gems")
-	expectEq(p.Items.OreCrimson, Config.List[1].First.Items.OreCrimson, "no second ore")
-	expect(paid2.Items.CoreSolar == 1, "one core")
+	expectEq(paid2.TraitCrystals, Config.List[1].Repeat.TraitCrystals, "small crystals")
 	local ok3, _, first3 = Raids.Claim(p, 1, week + 1, T + 7 * DAY)
 	expect(ok3 and first3 == true, "next week is a first clear again")
 	expectEq(select(2, Raids.Claim(p, 1, week, T + 8 * DAY)), "Expired", "an old week cannot be claimed")

@@ -8,7 +8,6 @@ local rigs = {
 	CrescentLord = { "W2B1", "Chest", "Upper_L", "Upper_R" },
 	DrumbeatFiend = { "W2B2", "Chest", "Upper_L", "Upper_R" },
 	MountainSerpent = { "W2B3", "Chest", "Upper_L", "Upper_R" },
-	GoblinKing = { "W3B1", "Torso", "ArmL", "ArmR" },
 	CursedKing = { "W3B2", "Torso", "ArmL", "ArmR" },
 	CourtJester = { "W3B3", "Torso", "ArmL", "ArmR" },
 	FlowerCurse = { "W4B1", "Spine", "UpperArm_L", "UpperArm_R" },

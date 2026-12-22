@@ -356,7 +356,7 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 					UiSounds.Pop() -- per card while staggering
 				end
 				if n == #results then
-					hint.Text = if opts.keep then "Auto Roll - tap to stop" else "Tap to continue"
+					hint.Text = if opts.keep then "Auto Roll - press to stop" else "Press to continue"
 					if opts.auto then -- Auto Roll: the last cell finishes popping (0.28 s), 0.5 s later the screen continues by itself
 						task.delay(0.687, function() -- the last cell pops in 0.187 s; 0.5 s later the cells go
 							if not alive then

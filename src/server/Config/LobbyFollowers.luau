@@ -4,17 +4,10 @@ local LobbyFollowerLogic = require(game:GetService("ReplicatedStorage").Shared.L
 local LobbyFollowers = {}
 
 LobbyFollowers.Default = LobbyFollowerLogic.FOLLOWER_SLOTS -- 3
-LobbyFollowers.Extended = LobbyFollowerLogic.MAX_SLOTS -- 5, for the future gamepass
--- Future gamepass id: leave nil until the product exists (none is created here). When set, owners get Extended.
-LobbyFollowers.GamepassId = nil :: number?
+LobbyFollowers.Extended = LobbyFollowerLogic.MAX_SLOTS -- 5: the Display All game pass (Config/Passes)
 
--- Server-side entitlement hook: dice shown behind this player. `owns` = optional (player, gamepassId) -> boolean.
-function LobbyFollowers.maxFollowerDice(player: Player, owns: ((Player, number) -> boolean)?): number
-	local id = LobbyFollowers.GamepassId
-	if id and owns and owns(player, id) then
-		return LobbyFollowers.Extended
-	end
-	return LobbyFollowers.Default
+function LobbyFollowers.maxFollowerDice(displayAll: boolean): number
+	return if displayAll then LobbyFollowers.Extended else LobbyFollowers.Default
 end
 
 return LobbyFollowers

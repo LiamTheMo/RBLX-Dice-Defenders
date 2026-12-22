@@ -42,4 +42,18 @@ Run `python tools/audio/render_combat_banks.py` with NumPy, SciPy and SoundFile 
 
 The final local render contains 136 distinct, nonempty waveforms. Sample peaks are −2.38 dBFS and the maximum peak estimated at four times the sample rate is −2.04 dBFS. Full-region RMS ranges from −22.50 to −12.66 dBFS. These describe the source clips before the mix and platform transcode.
 
+## Boss and Arbiter sound design revision
+
+The current boss banks supersede the original cast and windup regions above and add individually authored lifecycle and contact sounds. The sounds were auditioned against the four story-world mixes. Distinct layers combine each boss's material, movement, attack timing and a short resolving tail. Arbiter uses softer felted wheel ticks and celestial tones, with a quieter learning cue and reduced Halo gain.
+
+| Bank | Regions | Duration | Roblox asset ID |
+| --- | ---: | ---: | ---: |
+| BossCastV2 | 50 | 77.220 s | 137967528437461 |
+| BossWindupV2 | 19 | 45.700 s | 124358614771089 |
+| BossLifeV2 | 24 | 55.780 s | 113138468356767 |
+| BossContactV2 | 36 | 27.772 s | 85267525910874 |
+| ArbiterV2 | 13 | 8.185 s | 87254371914177 |
+
+The [renderer](../tools/audio/render_boss_audio.py) and [bank files](../Assets/SFX/combat/banks/boss_v2/) contain the original audio, measurements and region definitions for the five approved assets. The [combat audio notes](COMBAT_AUDIO.md) record the active Studio verification and mix settings.
+
 The share of signal energy between 300 Hz and 5 kHz increased from 4.1% to 36.3% for Impact, 5.1% to 36.2% for Strike and 8.7% to 38.1% for Shadow. The aim is to preserve the attack on small speakers when the music occupies the low end. These measurements cannot establish how loud the result feels on a particular device.

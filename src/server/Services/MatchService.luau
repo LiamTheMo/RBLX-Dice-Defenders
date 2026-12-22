@@ -650,6 +650,10 @@ local function meta(player: Player, profile)
 		AutoRollOffer = if Passes.AutoRoll.Id ~= 0 and not VipService.Owns(player, "AutoRoll")
 			then { PassId = Passes.AutoRoll.Id, Robux = Passes.AutoRoll.Robux }
 			else nil,
+		DisplayAllOwned = VipService.Owns(player, "DisplayAll"), -- all 5 equipped dice follow in the lobby (LobbyDiceService)
+		DisplayAllOffer = if Passes.DisplayAll.Id ~= 0 and not VipService.Owns(player, "DisplayAll")
+			then { PassId = Passes.DisplayAll.Id, Robux = Passes.DisplayAll.Robux }
+			else nil,
 		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's pity, in Config/Roll order
 		Purchases = purchases, -- {{Id, Count}}: purchases of each limited Shop offer, in Config/Shop order
 		TabletPotionUntil = profile.TabletPotionUntil, -- same for the Shard Potion (drop chance x1.5)

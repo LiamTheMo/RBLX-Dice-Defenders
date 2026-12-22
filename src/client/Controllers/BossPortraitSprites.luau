@@ -28,6 +28,7 @@ local BossPortraits = {
 	GoblinKing = { Image = "rbxassetid://98413462146998", Size = Vector2.new(64, 64) }, -- GoblinKing.png
 	CursedKing = { Image = "rbxassetid://71164671005746", Size = Vector2.new(64, 64) }, -- CursedKing.png
 	KingAnt = { Image = "rbxassetid://101502151264798", Size = Vector2.new(512, 512) },
+	HighwayHag = { Image = "rbxassetid://119043835846536", Size = Vector2.new(512, 512) },
 	MageOrc = { Image = "rbxassetid://99553260186965", Size = Vector2.new(512, 512) },
 	CrimsonKnight = { Image = "rbxassetid://130543412286555", Size = Vector2.new(512, 512) },
 	CourtJester = { Image = "rbxassetid://107425248234616", Size = Vector2.new(64, 64) }, -- CourtJester.png

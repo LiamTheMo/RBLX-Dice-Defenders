@@ -7,6 +7,8 @@
 --                        resolved first (mul = "high" shows 500%). A template must contain NO digits of its own (a spec checks).
 --   Tier rows            PipText.tiers(def, tags) = { pip3, pip5, pip7, evo1, evo2 } strings (a missing tier is nil).
 -- Row rule: every move line carries its numbers and stays within 14 words (a spec checks).
+local Display = require(script.Parent.Display)
+
 local PipText = {}
 
 -- Helpers -------------------------------------------------------------------------------------------------------------------
@@ -474,6 +476,7 @@ local function trigger(move, tags): string
 			elseif w.Marked then (" on an enemy with %s+ marks"):format(PipText.num(w.Marked))
 			elseif w.Weakened then " on an enemy taking extra damage"
 			elseif w.Held then " on a held enemy"
+			elseif w.With then (" (needs %s)"):format(Display.Dice[w.With].Name)
 			else " while alone"
 	end
 	if move.window then
@@ -516,6 +519,7 @@ local function passive(move, _tags): string
 			elseif w.Col then " (full column)"
 			elseif w.Board then " (full board)"
 			elseif w.Types then (" (%s different dice)"):format(PipText.num(w.Types))
+			elseif w.With then (" (needs %s)"):format(Display.Dice[w.With].Name)
 			else " (alone)"
 	end
 	return s

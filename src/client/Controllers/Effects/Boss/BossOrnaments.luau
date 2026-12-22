@@ -9,18 +9,6 @@ local tau = math.pi * 2
 local dark = Color3.fromHex("241629")
 local shapes = {}
 
--- Shrine gate and twin swept horns, framed above the shoulders.
-function shapes.W3B1(add, art, low)
-	for _, s in { -1, 1 } do
-		add("FxShared_Spike", art.accent, size(0.12, 0.42, 0.12), cf(s * 0.36, 0.88, 0) * rot(0, 0, -s * 0.55))
-		add("Fx_C08_Slab", art.main, size(0.38, 0.05, 0.07), cf(s * 0.29, 0.73, 0.22) * rot(0, 0, 1.57))
-	end
-	add("Fx_C08_Slab", art.main, size(0.9, 0.055, 0.085), cf(0, 0.95, 0.22))
-	if not low then
-		add("Fx_C08_Slab", art.accent, size(0.73, 0.03, 0.065), cf(0, 0.87, 0.22))
-	end
-end
-
 -- Three scanner pods orbit a turquoise emitter array.
 function shapes.W3B2(add, art, low)
 	add("FxShared_RingThin", art.main, size(1.11, 0.032, 1.11), cf(0, 0.8, 0))

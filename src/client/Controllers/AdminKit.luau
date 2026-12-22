@@ -1,8 +1,10 @@
 -- Admin panel widgets in the game's menu skin (Bag/Chrome panels, FredokaOne, gradient pill buttons). Every admin section
--- builds from this kit, so the panel and its sections look like one menu. No state, no remotes.
+-- builds from this kit, so the panel and its sections look like one menu.
 -- Note: make(class, parent, props) here, the reverse of UiKit.make.
 
 local Chrome = require(script.Parent.Bag.Chrome)
+local NetClient = require(script.Parent.NetClient)
+local RewardCell = require(script.Parent.RewardCell)
 local UiKit = require(script.Parent.UiKit)
 
 local FONT = Enum.Font.FredokaOne
@@ -151,6 +153,182 @@ function Kit.card(parent, order, title)
 	Kit.stack(card)
 	Kit.header(card, title, 0)
 	return card
+end
+
+-- A row (or grid of `cols`) of toggle buttons, one lit. options = { { Key, Text } }; pick(key) lights one and reports it.
+function Kit.chips(parent, order, options, onPick, cols, height)
+	local n, h = cols or #options, height or 34
+	local box = make("Frame", parent, {
+		Size = UDim2.new(1, 0, 0, math.ceil(#options / n) * (h + 6) - 6),
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+	})
+	make("UIGridLayout", box, {
+		CellSize = UDim2.new(1 / n, -5, 0, h),
+		CellPadding = UDim2.fromOffset(6, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+	local buttons = {}
+	local function pick(key)
+		for k, b in buttons do
+			b.BackgroundColor3 = if k == key then Kit.C.ACCENT else Kit.C.SURFACE
+		end
+		onPick(key)
+	end
+	for i, o in options do
+		local b = Kit.button(box, o[2], UDim2.new())
+		b.LayoutOrder = i
+		b.TextSize = 15
+		buttons[o[1]] = b
+		b.Activated:Connect(function()
+			pick(o[1])
+		end)
+	end
+	return pick, box
+end
+
+-- A grid of the menus' reward cells, four across. fill(list, onTap): list = { { Key, Name, Chip } }. `height` makes it scroll on its own.
+-- The returned mark(key) puts a white rim on one cell.
+local CELL, GAP, COLS = 84, 14, 4
+function Kit.cells(parent, order, height)
+	local grid = make(if height then "ScrollingFrame" else "Frame", parent, {
+		Size = UDim2.new(1, 0, 0, height or 0),
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+	})
+	if height then
+		grid.ScrollingDirection, grid.ScrollBarThickness = Enum.ScrollingDirection.Y, 4
+	end
+	local rims = {}
+	local function mark(key)
+		for k, rim in rims do
+			rim.Enabled = k == key
+		end
+	end
+	local function fill(list, onTap)
+		grid:ClearAllChildren()
+		table.clear(rims)
+		for i, e in list do
+			local col, line = (i - 1) % COLS, (i - 1) // COLS
+			local holder = make("Frame", grid, {
+				Name = e.Key,
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(12 + col * (CELL + GAP), 12 + line * (CELL + GAP)),
+				Size = UDim2.fromOffset(CELL, CELL),
+			})
+			e.Chip.Text, e.Chip.Label = "", e.Name
+			RewardCell.Build(holder, e.Chip, 0, 0, CELL, 2, i)
+			local hit = make("TextButton", holder, {
+				Name = "Hit",
+				Text = "",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 20,
+			})
+			make("UICorner", hit, { CornerRadius = UDim.new(0, 10) })
+			rims[e.Key] = make("UIStroke", hit, {
+				Color = WHITE,
+				Thickness = 4,
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Enabled = false,
+			})
+			hit.Activated:Connect(function()
+				onTap(e)
+			end)
+		end
+		local tall = 12 + math.ceil(#list / COLS) * (CELL + GAP)
+		if height then
+			grid.CanvasSize, grid.CanvasPosition = UDim2.fromOffset(0, tall), Vector2.zero
+		else
+			grid.Size = UDim2.new(1, 0, 0, tall)
+		end
+	end
+	return fill, mark
+end
+
+-- The cells of a catalog group: "Evolution" (essence and relics), "Items" (the rest), "Dice" or "Cosmetics". nil while the catalog loads.
+-- Kind and Id are what AdminAction and AdminGift take.
+function Kit.catalog(group: string, search: string?)
+	local rows = NetClient.LastCatalog and NetClient.LastCatalog[if group == "Evolution" then "Items" else group]
+	if type(rows) ~= "table" then
+		return nil
+	end
+	local out, find = {}, string.lower(search or "")
+	for _, r in rows do
+		local evo = string.match(r.Id, "^Essence") ~= nil or string.match(r.Id, "^Relic") ~= nil
+		local wanted = if group == "Evolution"
+			then evo
+			elseif group == "Items" then not evo and (r.Kind ~= "Material" or string.match(r.Id, "^Tablet") ~= nil)
+			else true
+		if wanted and string.find(string.lower(`{r.Name} {r.Id} {r.Rarity}`), find, 1, true) then
+			table.insert(out, {
+				Key = r.Id,
+				Kind = if group == "Evolution" then "Items" else group,
+				Id = r.Id,
+				Name = r.Name,
+				Rarity = r.Rarity,
+				Chip = { Kind = if group == "Dice" then "Die" else "Item", Id = r.Id, Rarity = r.Rarity },
+			})
+		end
+	end
+	return out
+end
+
+Kit.Currency = {
+	{ Key = "Gold", Kind = "Gold", Id = "", Name = "Gold", Chip = { Kind = "Coin" } },
+	{ Key = "Gems", Kind = "Gems", Id = "", Name = "Gems", Chip = { Kind = "Gem" } },
+	{
+		Key = "TraitCrystals",
+		Kind = "TraitCrystals",
+		Id = "",
+		Name = "Trait Crystal",
+		Chip = { Kind = "TraitCrystal" },
+	},
+	{ Key = "Xp", Kind = "Xp", Id = "", Name = "XP", Chip = { Kind = "Xp" } },
+}
+
+-- An amount box with one-tap presets. Returns read(): a whole number from 1 to a billion, or nil.
+function Kit.amount(parent, order, start: string)
+	local line = Kit.row(parent, 38, order)
+	local box = Kit.field(line, "Amount", UDim2.new(0.3, -6, 1, 0), start)
+	for i, preset in { { "1", "1" }, { "10", "10" }, { "100", "100" }, { "1K", "1000" }, { "1M", "1000000" } } do
+		local b = Kit.button(line, preset[1], UDim2.new(0.14, -5, 1, 0))
+		b.LayoutOrder, b.TextSize = i, 15
+		b.Activated:Connect(function()
+			box.Text = preset[2]
+		end)
+	end
+	return function(): number?
+		local n = tonumber(string.match(box.Text, "^%s*(%d+)%s*$") or "")
+		return if n and n >= 1 and n <= 1_000_000_000 then n else nil
+	end,
+		box
+end
+
+-- A button that needs two presses: the first turns it into "TAP AGAIN" for a few seconds.
+function Kit.armed(button, act: () -> ())
+	local text, token, live = button.Text, 0, false
+	local function disarm()
+		token += 1
+		live, button.Text = false, text
+	end
+	button.Activated:Connect(function()
+		if live then
+			disarm()
+			act()
+			return
+		end
+		live, button.Text = true, "TAP AGAIN"
+		token += 1
+		local mine = token
+		task.delay(4, function()
+			if token == mine then
+				disarm()
+			end
+		end)
+	end)
+	return disarm
 end
 
 return Kit

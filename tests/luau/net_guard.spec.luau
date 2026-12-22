@@ -326,6 +326,13 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Revoke", 123, "Dice", "C01", 2),
 			P(1, "Reset", 123, "", "", 0),
 			P(1, "Tutorial", 123, "", "", 1),
+			P(1, "Stages", 123, "All", "STAGES", 1),
+			P(1, "Level", 123, "Dice", "C01", 0),
+			P(1, "Level", 123, "Dice", "C01", 99),
+			P(1, "Level", 123, "Dice", "Nope", 1),
+			P(1, "Evo", 123, "Dice", "C01", 1), -- a Common never evolves
+			P(1, "Trait", 123, "Nope", "C01", 0),
+			P(1, "Trait", 123, "Echo", "Nope", 0),
 		},
 		AdminRoll = {
 			P(1, 123, "Legendary"),

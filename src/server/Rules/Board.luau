@@ -85,6 +85,38 @@ function Board.CheckMerge(board: { any }, from: any, to: any): (boolean, string?
 	return true, nil
 end
 
+-- Joker (Dice.Types[id].joker): exactly one of the two is a Joker and both show the same pips. It turns into the other die, both stay and no
+-- pip is gained, so pip 7 is fine. Returns (joker cell, copied cell), or nil when this is not a copy (two Jokers merge as usual).
+function Board.CheckCopy(board: { any }, from: any, to: any): (number?, number?)
+	if not (Validate.IsInt(from, 1, Balance.BoardCells) and Validate.IsInt(to, 1, Balance.BoardCells)) then
+		return nil
+	end
+	local a, b = board[from], board[to]
+	if from == to or not a or not b or a.pip ~= b.pip or a.lockedBy or b.lockedBy then
+		return nil
+	end
+	local ja, jb = Dice.Types[a.type].joker == true, Dice.Types[b.type].joker == true
+	if ja == jb then
+		return nil
+	end
+	return if ja then from else to, if ja then to else from
+end
+
+-- Turns a die on the board into `newType` with fresh ability state; its pips and cell stay.
+function Board.Retype(die: any, newType: string)
+	die.type = newType
+	die.hits = 0
+	die.mirror, die.nextAt, die.rifts = nil, nil, nil -- a new type starts with fresh ability state
+	die.wild, die.morphFrom, die.morphUntil = nil, nil, nil -- a used wildcard / a morph ends with the merge
+	die.growAt = nil -- Growth's timer starts over
+	die.mv = nil -- Moveset counters, haste and forced crit (meters live on the seat and survive)
+	-- per-die effects of the old type (Tether set, Eclipse window/clock, Doomsday countdown, Surge buff, Mint hold, web)
+	die.pillar = nil -- a changed die leaves its Whiteout Pillar
+	die.tether, die.web, die.mintHold = nil, nil, nil
+	die.eclNext, die.eclOn, die.eclOff, die.eclBonus, die.eclBoss, die.doomAt = nil, nil, nil, nil, nil, nil
+	die.surgeFrom, die.surgeUntil, die.surgeSpeed = nil, nil, nil
+end
+
 -- `from` is cleared; `to` gains a pip and takes `newType` (re-rolled by the caller).
 function Board.Merge(board: { any }, from: any, to: any, newType: any): (boolean, string?)
 	local ok, code = Board.CheckMerge(board, from, to)
@@ -96,16 +128,7 @@ function Board.Merge(board: { any }, from: any, to: any, newType: any): (boolean
 	end
 	local die = board[to]
 	die.pip += 1
-	die.type = newType
-	die.hits = 0
-	die.mirror, die.nextAt, die.rifts = nil, nil, nil -- a new type starts with fresh ability state
-	die.wild, die.morphFrom, die.morphUntil = nil, nil, nil -- a used wildcard / a morph ends with the merge
-	die.mv = nil -- Moveset counters, haste and forced crit (meters live on the seat and survive)
-	-- merge ends per-die effects of the old type (Tether set, Eclipse window/clock, Doomsday countdown, Surge buff, Mint hold, web)
-	die.pillar = nil -- a merged die leaves its Whiteout Pillar
-	die.tether, die.web, die.mintHold = nil, nil, nil
-	die.eclNext, die.eclOn, die.eclOff, die.eclBonus, die.eclBoss, die.doomAt = nil, nil, nil, nil, nil, nil
-	die.surgeFrom, die.surgeUntil, die.surgeSpeed = nil, nil, nil
+	Board.Retype(die, newType)
 	board[from] = false
 	return true, nil
 end

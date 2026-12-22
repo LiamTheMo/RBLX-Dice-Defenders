@@ -65,6 +65,8 @@ Display.Dice = table.freeze({
 	M02 = table.freeze({ Name = "Solstice", Rarity = "Mythic", Color = Color3.fromHex("#FFB300"), World = 2 }),
 	M03 = table.freeze({ Name = "Hellrush", Rarity = "Mythic", Color = Color3.fromHex("#FF3B30"), World = 3 }),
 	M04 = table.freeze({ Name = "Twin Void", Rarity = "Mythic", Color = Color3.fromHex("#2F6BFF"), World = 4 }),
+	M05 = table.freeze({ Name = "Joker", Rarity = "Mythic", Color = Color3.fromHex("#E0359A"), World = 3, Joker = true }), -- Joker: the board view lets it pair with any die of its pip
+	M06 = table.freeze({ Name = "Growth", Rarity = "Mythic", Color = Color3.fromHex("#4FD16A"), World = 3 }),
 	S01 = table.freeze({ Name = "Abductor", Rarity = "Secret", Color = Color3.fromHex("#7CFFB2"), World = 3 }),
 	S02 = table.freeze({ Name = "Ruinshrine", Rarity = "Secret", Color = Color3.fromHex("#B01E1E"), World = 4 }),
 	S03 = table.freeze({ Name = "Revenant", Rarity = "Secret", Color = Color3.fromHex("#7A3FE4"), World = 1 }),

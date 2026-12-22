@@ -1044,7 +1044,7 @@ function Parts.Grid(parent)
 				local title =
 					Parts.text(card, { Name = "Title", Text = string.upper(item.Name), TextSize = px(tsize(22, 15)) })
 				place(title, math.floor(h * tsize(0.865, 0.8)), w - px(12), px(tsize(26, 17)), 0.5)
-				Parts.fit(title, w - px(14), px(tsize(22, 15)), 11)
+				Parts.fit(title, (w - px(14)) * 0.92, px(tsize(22, 15)), 9) -- 0.92: a scaled screen renders text a little wider, which cut names off
 			end
 		elseif kind == "Dice" or nameCell then
 			local title = Parts.text(card, { Name = "Title", Text = item.Name, TextSize = px(tsize(24, 16)) })
@@ -1055,7 +1055,8 @@ function Parts.Grid(parent)
 				px(tsize(26, 17)),
 				0.5
 			)
-			Parts.fit(title, w - px(14), px(tsize(24, 16)), 11)
+			Parts.fit(title, (w - px(14)) * 0.92, px(tsize(24, 16)), 9)
+			title.TextTruncate = Enum.TextTruncate.None -- already sized to fit
 			local nameBottom = h - cellM / 2 - px(3) -- Full: the name sits bottom right, the count right above it
 			if not compactNow then
 				title.AnchorPoint = Vector2.new(1, 1)

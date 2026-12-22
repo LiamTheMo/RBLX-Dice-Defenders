@@ -267,6 +267,7 @@ function spawn(record, finishedWaiting: boolean?)
 
 	p.Parent = folder
 	enemies[record.Id] = {
+		id = record.Id,
 		part = p,
 		gui = gui, -- the status icon strip lives in it
 		fill = fill,

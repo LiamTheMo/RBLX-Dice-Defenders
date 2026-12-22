@@ -1,9 +1,12 @@
--- First-match onboarding (everything but the pointed-at button, arrow and icon is darkened): the ordered steps of OnboardingSteps (summon,
+-- First-match onboarding (everything but the pointed-at button, arrow and card is darkened): the ordered steps of OnboardingSteps (summon,
 -- merge, hearts, speed, cast). Shown only while the profile's Onboarded flag is false; a skip X ends it, and finishing or skipping
 -- tells the server (FinishOnboarding) so it never shows again, in Solo, Co-op or Duel.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
+local TweenService = game:GetService("TweenService")
 
+local BoardView = require(script.Parent.BoardView)
 local Chrome = require(script.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.NetClient)
 local Parts = require(script.Parent.Bag.Parts)
@@ -11,11 +14,6 @@ local UiKit = require(script.Parent.UiKit)
 local Spotlight = require(script.Parent.Spotlight)
 local OnboardingSteps = require(script.Parent.OnboardingSteps)
 local SharedSprites = require(script.Parent.SharedSprites)
-local Sprites = require(script.Parent.Sprites)
-
--- Step icon key (OnboardingSteps) -> the sprite shown beside the arrow instead of the sentence. Merge and Cast have no art yet: they
--- keep the sentence until it exists.
-local ICONS = { Summon = Sprites.Hud.Roll, Heart = Sprites.Hud.HeartFull, Speed = SharedSprites.GameFastForward }
 
 local FirstRunHints = {}
 
@@ -95,9 +93,13 @@ function FirstRunHints.Start()
 	local hotArt: { GuiObject } = {}
 	local function place()
 		local phone = gui.AbsoluteSize.Y < 500 -- small screens: a smaller card and arrow
-		local cw, ch = if phone then 230 else 440, if phone then 30 else 56
-		card.Size = UDim2.fromOffset(cw, ch)
-		text.TextSize = if phone then 12 else 22
+		local function fit(size: number, height: number): number -- the card is as wide as its one line of text
+			local width = TextService:GetTextSize(text.Text, size, text.Font, Vector2.new(10000, 10000)).X + 40
+			text.TextSize = size
+			card.Size = UDim2.fromOffset(width, height)
+			return width
+		end
+		local cw = fit(if phone then 15 else 22, if phone then 36 else 52)
 		arrow.Size = if phone then UDim2.fromOffset(28, 28) else UDim2.fromOffset(40, 40)
 		-- AbsolutePosition is in screen space; Position on our cards is relative to this gui
 		local off = -gui.AbsolutePosition
@@ -115,7 +117,6 @@ function FirstRunHints.Start()
 			local geo = cGeo or target -- the drawn face, not the taller hit box
 			local p, s = geo.AbsolutePosition + off, geo.AbsoluteSize
 			local top = p.Y < gui.AbsoluteSize.Y * 0.35 -- a target at the top (the hearts): the arrow hangs below it, pointing up
-			local icon = if step then ICONS[step.Icon] else nil
 			dimGui.Enabled = true
 			-- the short timed hearts hint only darkens; the others also swallow stray taps
 			sp:Show(geo, {
@@ -123,16 +124,13 @@ function FirstRunHints.Start()
 				Gap = if top then 2 else 4,
 				Pad = 6,
 				Block = step == nil or step.Timed == nil,
-				Icon = icon,
 			})
-			card.Visible = icon == nil -- an icon replaces the sentence
 			local cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 8))
 			if top then -- the card goes under it, never over it
 				-- compact so it doesn't cover the top HUD / lane below the hearts
-				cw = if phone then 200 else 280
-				card.Size = UDim2.fromOffset(cw, if phone then 28 else 38)
-				text.TextSize = if phone then 12 else 16
-				cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 8))
+				cw = fit(if phone then 14 else 17, if phone then 32 else 40)
+				-- 72: the skip X in the top right corner
+				cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 72))
 				-- clear the whole top HUD (bar + wave track), not just the hearts frame
 				local topHud = cTop
 				local below = if topHud then topHud.AbsolutePosition.Y + off.Y + topHud.AbsoluteSize.Y else p.Y + s.Y
@@ -145,7 +143,6 @@ function FirstRunHints.Start()
 		else
 			sp:Hide()
 			dimGui.Enabled = false
-			card.Visible = true
 			card.AnchorPoint = Vector2.new(0.5, 1)
 			local bottom = gui.AbsoluteSize.Y * 0.78
 			-- right above the hotbar (dice slots / SUMMON, whichever sits higher)
@@ -178,6 +175,22 @@ function FirstRunHints.Start()
 				bottom = top - 6
 			end
 			card.Position = UDim2.fromOffset(gui.AbsoluteSize.X / 2, bottom)
+			-- merge: the arrow slides from one die onto its match, over and over
+			local camera = workspace.CurrentCamera
+			local from, to
+			if step and step.Id == "Merge" and camera then
+				from, to = BoardView.GuidePair()
+			end
+			if from and to then
+				local a, b = camera:WorldToScreenPoint(from), camera:WorldToScreenPoint(to)
+				local way = Vector2.new(b.X - a.X, b.Y - a.Y)
+				local t =
+					TweenService:GetValue(math.min(now % 1.5, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+				arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+				arrow.Rotation = math.deg(math.atan2(way.Y, way.X)) -- the art points right
+				arrow.Position = UDim2.fromOffset(a.X + way.X * t + off.X, a.Y + way.Y * t + off.Y)
+				arrow.Visible = true
+			end
 		end
 	end
 	local function refresh()

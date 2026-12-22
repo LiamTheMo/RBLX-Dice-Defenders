@@ -28,10 +28,10 @@ Challenges.Modifiers = table.freeze({
 })
 
 -- Tiers. Seconds = window length (Weekly: a Monday-start UTC week). Mul = difficulty over BaseHp. RewardMul scales the Story pay of the
--- run. Gems / TraitCrystals = flat extra on a clear. Drops[pool] = { Count = kinds featured from the pool (all of it when >= its size),
--- Chance = per featured kind, Min / Max = copies }. Half-hourly: rare and small. Daily: sure ores and cores, rare hearts. Weekly: big.
-local function drop(count: number, chance: number, min: number, max: number)
-	return table.freeze({ Count = count, Chance = chance, Min = min, Max = max })
+-- run. Gems / TraitCrystals = flat extra on a clear. Drops[pool] = { Count..MaxCount = kinds featured from the pool, picked per challenge
+-- (all of it when >= its size), Chance = per featured kind, Min / Max = copies }. Numbers: owner, 2026-12-22.
+local function drop(count: number, chance: number, min: number, max: number, maxCount: number?)
+	return table.freeze({ Count = count, MaxCount = maxCount or count, Chance = chance, Min = min, Max = max })
 end
 Challenges.Tiers = table.freeze({
 	Half = table.freeze({
@@ -39,12 +39,12 @@ Challenges.Tiers = table.freeze({
 		Seconds = 1800,
 		Mul = 3,
 		RewardMul = 1.25,
-		Gems = 0,
-		TraitCrystals = 0,
+		Gems = 500,
+		TraitCrystals = 1,
 		Drops = table.freeze({
-			Epic = drop(4, 0.10, 1, 1),
-			Legendary = drop(4, 0.03, 1, 1),
-			Mythic = drop(1, 0.003, 1, 1),
+			Epic = drop(1, 0.20, 1, 1),
+			Legendary = drop(2, 0.80, 1, 2, 3),
+			Mythic = drop(1, 0.10, 1, 1),
 		}),
 	}),
 	Daily = table.freeze({
@@ -52,12 +52,12 @@ Challenges.Tiers = table.freeze({
 		Seconds = 86400,
 		Mul = 4,
 		RewardMul = 1.5,
-		Gems = 50,
-		TraitCrystals = 1,
+		Gems = 2500,
+		TraitCrystals = 5,
 		Drops = table.freeze({
-			Epic = drop(4, 1, 3, 4),
-			Legendary = drop(4, 1, 1, 2),
-			Mythic = drop(1, 0.10, 1, 1),
+			Epic = drop(1, 1, 6, 8),
+			Legendary = drop(2, 1, 1, 4, 3),
+			Mythic = drop(1, 0.80, 1, 2),
 		}),
 	}),
 	Weekly = table.freeze({
@@ -65,12 +65,12 @@ Challenges.Tiers = table.freeze({
 		Seconds = 7 * 86400,
 		Mul = 5,
 		RewardMul = 2,
-		Gems = 250,
-		TraitCrystals = 3,
+		Gems = 10000,
+		TraitCrystals = 25,
 		Drops = table.freeze({
-			Epic = drop(4, 1, 14, 18),
-			Legendary = drop(4, 1, 5, 7),
-			Mythic = drop(2, 0.5, 1, 2),
+			Epic = drop(1, 1, 28, 36),
+			Legendary = drop(5, 1, 5, 7),
+			Mythic = drop(1, 1, 1, 2),
 		}),
 	}),
 })

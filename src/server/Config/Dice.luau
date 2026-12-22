@@ -1,6 +1,6 @@
 -- Dice.Deck is the starter deck (docs/DICE_CATALOG.md Common table); a match plays
--- the profile's own Deck. The 64-die roster (docs/DICE_ROSTER_V3.md) is the single list: ids C01-C20, R01-R16, E01-E12, L01-L08,
--- M01-M04, S01-S04, one `world` tag each (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed City). A die carried over
+-- the profile's own Deck. The 66-die roster (docs/DICE_ROSTER_V3.md) is the single list: ids C01-C20, R01-R16, E01-E12, L01-L08,
+-- M01-M06, S01-S04, one `world` tag each (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed City). A die carried over
 -- from the old roster keeps that die's numbers and rule table; every other die is a PLAIN attack (base x rate, no perk fields)
 -- whose description is the world doc's Pip 1-2 row until its moveset is authored (Shared/Movesets, docs/MOVESET_AUTHORING.md).
 -- Stats follow docs/DICE_REBALANCE_PROPOSAL.md: per-pip DPS (base x shots x rate) is
@@ -18,7 +18,7 @@
 --   cascade {front, second, third}  every hit damages the front enemy and the next two behind it for these fractions
 --   poison {dps, duration, maxStacks}  stacking damage over time per die; spreads to the nearest enemy on death
 --   burn {dps, duration}, detonate {every, radius}  Emberstorm: burn, and a timer that cashes in every burn
---   mirror              on summon/merge the die takes the highest pip count on the board
+--   mirror {under}      on summon/merge the die takes the highest pip count on the board minus `under`
 --   pull {every, count, back, bossSlow, bossSlowFor}  timer: pulls enemies back along the path
 --   rift {...}          Chrono timer: slow rift, every Nth also rewinds (docs/DICE_REBALANCE_PROPOSAL.md)
 --   forge {every, gap}  merges next to this die keep the dragged die's type; every Nth also spawns a free die
@@ -365,8 +365,8 @@ Dice.Types = table.freeze({
 		world = 1,
 		base = 3100,
 		rate = 1.00,
-		mirror = true,
-		description = "On summon or merge, copies the highest pip count on the board, up to pip 7.",
+		mirror = frozen({ under = 2 }),
+		description = "On summon or merge, copies the highest pip count on the board, minus 2.",
 	}),
 	E02 = frozen({
 		name = "Effigy",
@@ -575,13 +575,31 @@ Dice.Types = table.freeze({
 		singularity = frozen({ damage = 10, speed = 1, critChance = 10, critDamage = 2 }),
 		description = "Singularity: With exactly one Twin Void on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage.",
 	}),
+	M05 = frozen({
+		name = "Joker",
+		rarity = "Mythic",
+		world = 3,
+		base = 15000,
+		rate = 1.00,
+		joker = true, -- Rules/Board.CheckCopy: turns into the die it is dragged onto (or that is dragged onto it)
+		description = "Drag it onto any die with the same pips: Joker turns into that die and both stay. Joker on Joker merges for +1 pip.",
+	}),
+	M06 = frozen({
+		name = "Growth",
+		rarity = "Mythic",
+		world = 3,
+		base = 12000,
+		rate = 1.00,
+		sprout = frozen({ every = 30 }), -- Rules/Match.grow: match seconds until it gains a pip and re-rolls its type
+		description = "Every 30s: +1 pip and it turns into a random die from your deck, even another Growth. Stops at pip 7.",
+	}),
 	S01 = frozen({
 		name = "Abductor",
 		rarity = "Secret",
 		world = 3,
 		base = 37500,
 		rate = 0.80,
-		description = "Beam 100%, pulls target back 5% (Boss 1%). Every 12th hit: lift, pull 30% (never Boss), +200%.",
+		description = "Beam 100%, pulls target back 5% every 3s (Boss 1%). Every 12th hit: lift, pull 30% (never Boss), +200%.",
 	}),
 	S02 = frozen({
 		name = "Ruinshrine",

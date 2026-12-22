@@ -43,14 +43,30 @@ test("roll guide opens with the station and chooses an available roll", function
 	target, text = Logic.RollTarget(false, true)
 	expect(target == "Roll1" and text == "Press ROLL 1.", "fallback when max is unaffordable")
 	target, text = Logic.RollTarget(false, false)
-	expect(target == nil and text == "Rolling is unavailable.", "no disabled button highlighted")
+	expect(target == nil, "no disabled button highlighted")
+	expect(type(steps[1].None) == "string", "the card explains why instead")
 end)
 
 test("a shut menu names its lobby button and the label shown on it", function()
 	local v = Logic.View(Logic.Steps("G5"), 1, function()
 		return false
 	end)
-	expect(v.Hud == "Roll" and v.Text == "Open Items.", "Items button is the Roll HUD cell")
+	expect(v.Hud == "Roll" and v.Text == "Press Items.", "Items button is the Roll HUD cell")
+end)
+
+test("the same words serve phones and PC, and stay short", function()
+	for _, id in { "Tour", table.unpack(Logic.Ids()) } do
+		for i, s in Logic.Steps(id) do
+			for _, line in { s.Text, s.OpenText or "", s.None or "" } do
+				local low = string.lower(line)
+				expect(
+					not string.find(low, "%f[%a]tap%f[%A]") and not string.find(low, "click", 1, true),
+					`{id} {i}: {line}`
+				)
+				expect(#line <= 60, `{id} {i} is too long: {line}`)
+			end
+		end
+	end
 end)
 
 test("a step with no menu shows at once", function()

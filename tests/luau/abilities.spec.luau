@@ -237,14 +237,14 @@ test("a merge next to Forge keeps the merged type and every 4th adds a free die"
 	expectEq(dice, 2, "Forge plus one free pip-1 die from the 4th merge")
 end)
 
-test("Mirror copies the highest pip count on the board on summon or merge", function()
+test("Mirror copies two pips below the highest on the board on summon or merge", function()
 	local state = newState()
 	place(state, 2, "R06", 3)
 	place(state, 6, "L07", 5)
 	place(state, 1, "E01", 2)
 	local Abilities = require(Server.Rules.Abilities)
 	Abilities.Copy(state.board, 1, 0)
-	expectEq(state.board[1].pip, 5, "took the highest pip")
+	expectEq(state.board[1].pip, 3, "two below the highest pip")
 	state.board[1].pip = 7
 	Abilities.Copy(state.board, 1, 0)
 	expectEq(state.board[1].pip, 7, "never loses pips")

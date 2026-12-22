@@ -34,6 +34,7 @@ test("registry", function()
 		musicVolume = true,
 		sfxVolume = true,
 		interfaceVolume = true,
+		ambienceVolume = true,
 	}
 	for id in want do
 		expect(real[id], "real " .. id)

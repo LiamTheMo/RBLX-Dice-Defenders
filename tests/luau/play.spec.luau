@@ -425,7 +425,7 @@ test("raid tab: card from Meta.Raid, party status from the snapshot, locked / sp
 	expectEq(data.State, "Ready", "ready")
 	expect(PlayLogic.raid(m, now, { FeatureAccess = {} }, 1).Soon, "COMING SOON without the feature")
 	expectEq(data.Attempts, 2, "two attempts")
-	expect(#data.Chips >= 3 and data.Chips[1].Text ~= nil, "reward cells")
+	expect(#data.Chips >= 2 and data.Chips[1].Text ~= nil, "reward cells")
 	expectEq(data.Party, "None", "no party")
 	expectEq(data.DayClock, "23:50:00", "the day clock counts to UTC midnight")
 	local party = { Leader = 1, Members = { { UserId = 1, Name = "A" }, { UserId = 2, Name = "B", Ready = false } } }

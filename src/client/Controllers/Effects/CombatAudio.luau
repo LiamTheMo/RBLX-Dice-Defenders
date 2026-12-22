@@ -275,10 +275,7 @@ function CombatAudio.Dice(id, phase, beat, ctx)
 	if not allowed(cue.key, cue.gap) then
 		return true
 	end
-	if cue.priority == 1 and not allowed(phase, 0.08) then
-		return true
-	end
-	if cue.priority == 2 and not allowed("ability", 0.08) then
+	if cue.group and not allowed(cue.group, 0.08) then
 		return true
 	end
 	local age = ctx.ageMs or 0
@@ -292,27 +289,45 @@ function CombatAudio.Dice(id, phase, beat, ctx)
 	return played == true
 end
 
+local function bossRegion(prefix, modelName, info, fallback)
+	local key = Cues.BossRegion(prefix, modelName, info)
+	return if key and Assets[key] then key else fallback
+end
+
+local function stopWarning(source)
+	for player, voice in active do
+		if voice.windup == source then
+			if player.Parent then
+				player:Stop()
+			end
+			active[player] = nil
+		end
+	end
+end
+
 function CombatAudio.Boss(variant, hook, info, modelName)
 	local op = info.Info and info.Info.Op
+	local source = tostring(info.Id or info.id or info.bossId or modelName or variant)
+	-- A cancelled release can arrive without an object record. Always silence
+	-- its own warning, even if the equivalent hook was just rate-limited.
+	if info.Info and info.Info.Cancelled then
+		stopWarning(source)
+		return
+	end
 	if hook == "Object" and op == "expire" then
 		return
 	end
-	local source = tostring(info.Id or info.id or modelName or variant)
+	if op == "break" and info.Info.Mode == "Cancel" then
+		stopWarning(source)
+	end
 	local key = source .. ":" .. tostring(info.Ability or hook) .. ":" .. hook .. ":" .. tostring(op)
 	if not allowed(key, 0.16) then
 		return
 	end
 	local timbre = Cues.BossTheme(modelName, variant, info.Ability)
 	local pair, lead = Cues.Boss(info.Ability)
-	if hook == "Windup" or hook == "Cast" or hook == "Killed" or (op == "break" and info.Info.Mode == "Cancel") then
-		for player, voice in active do
-			if voice.windup == source then
-				if player.Parent then
-					player:Stop()
-				end
-				active[player] = nil
-			end
-		end
+	if hook == "Windup" or hook == "Cast" or hook == "Killed" then
+		stopWarning(source)
 	end
 	if hook == "Windup" then
 		local duration = if type(info.CastAt) == "number"
@@ -329,14 +344,18 @@ function CombatAudio.Boss(variant, hook, info, modelName)
 	elseif hook == "Cast" then
 		play(if pair then pair.cast else timbre, 0.24, 0.9, 4, pair and pair.preferredCast)
 	elseif hook == "Impact" then
-		play(if pair then pair.impact else "Impact", 0.12, 0.85, 4, pair and pair.preferredImpact)
+		local contact = bossRegion("BossContact", modelName, info, pair and pair.preferredImpact)
+		play(if pair then pair.impact else "Impact", 0.12, 0.85, 4, contact)
 	elseif hook == "Spawned" then
-		play("Charge", 0.18, 0.72, 4, "BossSpawn")
+		-- The entrance ends in a quiet idle breath. Its first warning or an
+		-- early death takes over the voice, including at double speed.
+		play("Charge", 0.18, 0.72, 4, bossRegion("BossSpawn", modelName, info, "BossSpawn"), nil, source)
 	elseif hook == "Killed" then
-		play("Stone", 0.22, 0.75, 4, "BossDeath")
+		play("Stone", 0.22, 0.75, 4, bossRegion("BossDeath", modelName, info, "BossDeath"))
 	elseif hook == "Object" and allowed("object:" .. tostring(op), 0.12) then
 		local broken = op == "break"
-		play(if broken then "Crystal" else "Pop", 0.12, 0.9, 2, if broken then "BossBreak" else "BossBlock")
+		local prefix = if broken then "BossBreak" else "BossBlock"
+		play(if broken then "Crystal" else "Pop", 0.12, 0.9, 2, bossRegion(prefix, modelName, info, prefix))
 	end
 end
 

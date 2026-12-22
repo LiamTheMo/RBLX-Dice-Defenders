@@ -69,6 +69,8 @@ local THEMES = {
 	M02 = { "Flame", 0.78 },
 	M03 = { "Wind", 0.76 },
 	M04 = { "Shadow", 0.65 },
+	M05 = { "Chime", 0.72 },
+	M06 = { "Toxin", 0.62 },
 	S01 = { "Machine", 0.57 },
 	S02 = { "Blade", 0.59 },
 	S03 = { "Shadow", 0.55 },
@@ -83,7 +85,7 @@ local BOSS_THEMES = {
 	DrumbeatFiend = "Strike",
 	MountainSerpent = "Crystal",
 	FlowerCurse = "Shadow",
-	GiantBeastSpirit = "Wind",
+	HighwayHag = "Flame",
 	MothershipCore = "Machine",
 	SpiralIdol = "Electric",
 	FourHandSovereign = "Flame",
@@ -218,24 +220,27 @@ end
 
 -- Arbiter can learn and chip on the same hit. These share one quiet wheel
 -- click across all copies. Turn and Halo are automatic, unlike Verdict.
-local learn = { "ArbiterLearn", 0.024, 0.68, "wheel" }
+local learn = { "ArbiterLearn", 0.044, 0.68, "wheel" }
 local arbiter = {
-	fire = { "ArbiterFire", 0.034, 0.31 },
-	hit = { "ArbiterHit", 0.031, 0.31 },
-	heavy = { "ArbiterHeavy", 0.034, 0.31 },
-	summon = { "ArbiterSummon", 0.068, 0.16 },
-	merge = { "ArbiterMerge", 0.073, 0.16 },
+	fire = { "ArbiterFire", 0.072, 0.31 },
+	hit = { "ArbiterHit", 0.051, 0.31 },
+	heavy = { "ArbiterHeavy", 0.060, 0.31 },
+	summon = { "ArbiterSummon", 0.078, 0.16 },
+	merge = { "ArbiterMerge", 0.083, 0.16 },
 	learnG = learn,
 	learnB = learn,
 	learnK = learn,
-	chip = { "ArbiterChip", 0.024, 0.68, "wheel" },
-	turn = { "ArbiterTurn", 0.048, 0.72 },
-	prime = { "ArbiterPrime", 0.063, 1 },
-	reckon = { "ArbiterReckon", 0.066, 1 },
-	halo = { "ArbiterHalo", 0.046, 0.9 },
+	chip = { "ArbiterChip", 0.044, 0.68, "wheel" },
+	turn = { "ArbiterTurn", 0.065, 0.72 },
+	prime = { "ArbiterPrime", 0.077, 1 },
+	reckon = { "ArbiterReckon", 0.079, 1 },
+	halo = { "ArbiterHalo", 0.073, 0.9 },
 	verdict = { "SigL08", 0.105, 1 },
 	slam = { "ArbiterSlam", 0.085, 1 },
 }
+
+-- TEMPORARY: no signature stem of their own yet (bank regions may not be listed twice).
+local SIGNATURE_ALIAS = { M05 = "M02", M06 = "M01" }
 
 function Cues.Dice(id, phase, beat, ctx)
 	local theme = THEMES[id]
@@ -292,7 +297,7 @@ function Cues.Dice(id, phase, beat, ctx)
 				preferred = "Hit" .. voice
 				volume = 0.065
 			else
-				preferred = "Sig" .. id
+				preferred = "Sig" .. (SIGNATURE_ALIAS[id] or id)
 				gap = 1
 			end
 		end
@@ -302,10 +307,17 @@ function Cues.Dice(id, phase, beat, ctx)
 		return nil
 	end
 	local wheel = id == "L08" and arbiter[arbiterKey]
+	local group = if priority == 1 then phase elseif priority == 2 then "ability" else nil
 	if wheel then
 		preferred, volume, gap, name = wheel[1], wheel[2], wheel[3], wheel[4] or arbiterKey
 		preferredPitch, pitch, accent = 1, 1, nil
 		voice = if arbiterKey == "fire" or arbiterKey == "verdict" then "Wind" else "Strike"
+		-- Other dice can consume the shared attack gate before this short cue
+		-- arrives. Give the quiet wheel its own interval and room in the mix.
+		if priority == 1 then
+			priority = 2
+			group = "L08:attack"
+		end
 	end
 	if voice == accent then
 		accent = if voice == "Chime" then "Sparkle" elseif voice == "Blade" then "Strike" else nil
@@ -315,6 +327,7 @@ function Cues.Dice(id, phase, beat, ctx)
 		key = id .. ":" .. name,
 		gap = gap,
 		priority = priority,
+		group = group,
 		voice = voice,
 		preferred = preferred,
 		preferredPitch = preferredPitch,
@@ -335,24 +348,28 @@ local function assign(ids, cast, impact)
 			{ cast = cast, impact = impact, preferredCast = "Cast" .. id, preferredImpact = "Hit" .. impact }
 	end
 end
-assign("PortalSummon KnightMuster SpiritCall ShadowRanks", "Shadow", "Pop")
+assign("PortalSummon KnightMuster ShadowRanks", "Shadow", "Pop")
 assign("HammerLock FrostSeal IceShards WinterGuard GlacialArmor", "Crystal", "Stone")
 assign("DiceShuffle StitchSwap SashWhirl", "Wind", "Pop")
 assign("WhiteoutPillars GateBulwark WarBanner WarChant BarkArmor", "Stone", "Chime")
 assign("WhiteoutDive BladeRush AxeCleave", "Blade", "Impact")
-assign("RiftSlam Stampede ThunderBeat", "Stone", "Impact")
+assign("RiftSlam ThunderBeat", "Stone", "Impact")
 assign("AntSwarm BroodSac Spiderlings Saplings", "Toxin", "Pop")
 assign("ParryStance VowMark", "Blade", "Crystal")
 assign("CrimsonFury MoltenStride", "Flame", "Blade")
 assign("WingGale Updraft HiveFrenzy", "Wind", "Toxin")
 assign("Chrysalis CocoonWeave Bloom CursedMend", "Chime", "Sparkle")
 assign("Devour Engulf", "Shadow", "Impact")
-assign("GravityHymn CurseTalisman SpiralWail", "Shadow", "Chime")
+assign("GravityHymn SpiralWail", "Shadow", "Chime")
 assign("RaiderCall", "Flame", "Pop")
 assign("HellfireMeteor MagmaVent Eruption", "Flame", "Impact")
 assign("HexBarrier DomainBarrier", "Crystal", "Shadow")
 assign("RibbonBind WebTrap RootBind", "Wind", "Crystal")
 assign("Encore DrumRoll OffBeat", "Strike", "Chime")
+assign("HighwayDash", "Wind", "Impact")
+assign("HairSnare", "Wind", "Blade")
+assign("EmberToll", "Flame", "Impact")
+assign("TunnelHowl", "Shadow", "Wind")
 assign("AbductionBeam DroneDeploy ShieldGrid", "Machine", "Electric")
 assign("SpiralCharge", "Electric", "Impact")
 assign("EyeBloom GazeLock", "Shadow", "Electric")
@@ -393,6 +410,14 @@ end
 
 function Cues.BossTheme(modelName, variant, ability)
 	return BOSS_THEMES[modelByAbility[ability] or modelName] or BOSS_THEMES[variant] or "Shadow"
+end
+
+-- Lifecycle entries carry the assigned look. Object and contact records only
+-- carry an ability, which still identifies the boss behind a substitute rig.
+function Cues.BossRegion(prefix, modelName, info)
+	local look = Worlds.Looks[info.look]
+	local model = (look and look.Model) or modelByAbility[info.Ability] or modelName
+	return if model then prefix .. model else nil
 end
 
 function Cues.Rise(modelName, variant, duration, ability)

@@ -34,6 +34,9 @@ test("all assigned boss kits have effects and object routes", function()
 					end
 					if world >= 2 then
 						local look = Art.ByAbility[id]
+						if look == nil then
+							continue -- a boss whose own module draws everything (Highway Hag)
+						end
 						local style = Art.Looks[look]
 						expect(Registry.Bosses[look] ~= nil, look)
 						for _, key in { style.seal, style.mote, style.marks[id] } do
@@ -48,7 +51,7 @@ test("all assigned boss kits have effects and object routes", function()
 	for _ in unique do
 		count += 1
 	end
-	expectEq(count, 50, "assigned abilities")
+	expectEq(count, 51, "assigned abilities")
 end)
 
 test("later boss rigs play complete stage clips and strike on the server beat", function()

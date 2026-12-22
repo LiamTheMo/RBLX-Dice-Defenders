@@ -23,6 +23,8 @@ local active = {}
 local pending: Cinema.Source?
 local track: AudioPlayer?
 local trackPaused, trackSpeed, trackAt = false, 1, 0
+local scoreStarted = false
+local nextCorrection = 0
 
 local function gain()
 	return 0.45 * RollTrackLogic.Gain(SettingsLogic.get("masterVolume"), SettingsLogic.get("interfaceVolume"))
@@ -55,7 +57,7 @@ function RollCutsceneSounds.Play(cue: string, pitch: number?, volume: number?): 
 		return nil
 	end
 	local level, region = levels[cue], Assets.Regions[cue]
-	if track or trackPaused or not level or not region or gain() <= 0 then
+	if scoreStarted or trackPaused or not level or not region or gain() <= 0 then
 		return nil
 	end
 	local source = Cinema.Load(region.id, nil, region)
@@ -110,7 +112,12 @@ function RollCutsceneSounds.PlayTrack(rarity: string, getTau: (() -> number)?): 
 	pending = source
 	task.spawn(function()
 		local started = os.clock()
-		while pending == source and not Cinema.Ready(source) and os.clock() - started < 10 do
+		while pending == source and os.clock() - started < 10 do
+			-- A prewarmed shrine score should win even if the older fallback
+			-- happens to finish loading a fraction of a second earlier.
+			if (source.player.IsReady or os.clock() - started >= 0.35) and Cinema.Ready(source) then
+				break
+			end
 			task.wait()
 		end
 		if pending ~= source then
@@ -125,10 +132,12 @@ function RollCutsceneSounds.PlayTrack(rarity: string, getTau: (() -> number)?): 
 		end
 		stopCues()
 		track = player
+		scoreStarted = true
 		Cinema.Connect(source, "RollTrack_" .. rarity, false)
 		player.Volume = gain()
 		player.PlaybackSpeed = trackSpeed
 		trackAt = RollTrackLogic.StartAt(tau, player.TimeLength)
+		nextCorrection = os.clock() + 0.1
 		player.TimePosition = trackAt
 		player.Ended:Once(function()
 			if track == player then
@@ -149,6 +158,22 @@ function RollCutsceneSounds.SeekTrack(tau: number)
 	if track then
 		trackAt = RollTrackLogic.StartAt(tau, track.TimeLength)
 		track.TimePosition = trackAt
+	end
+	nextCorrection = os.clock() + 0.15
+end
+
+-- An unusually long render frame can advance the visual clock faster than
+-- the audio device's initial playback. Correct only a perceptible drift;
+-- ordinary frame-to-frame jitter must not repeatedly seek a sustained note.
+function RollCutsceneSounds.SyncTrack(tau: number)
+	local player = track
+	local now = os.clock()
+	if player and player.IsPlaying and not trackPaused and now >= nextCorrection and tau < player.TimeLength then
+		if math.abs(player.TimePosition - tau) > 0.12 then
+			trackAt = RollTrackLogic.StartAt(tau, player.TimeLength)
+			player.TimePosition = trackAt
+			nextCorrection = now + 0.25
+		end
 	end
 end
 
@@ -185,12 +210,18 @@ function RollCutsceneSounds.CancelLoad()
 	end
 end
 
+function RollCutsceneSounds.HasScore(): boolean
+	return track ~= nil or pending ~= nil
+end
+
 function RollCutsceneSounds.StopTrack(fadeSec: number?)
 	RollCutsceneSounds.CancelLoad()
 	stopCues()
 	local player = track
 	track = nil
+	scoreStarted = false
 	trackPaused, trackSpeed, trackAt = false, 1, 0
+	nextCorrection = 0
 	if not player or not player.Parent then
 		return
 	end

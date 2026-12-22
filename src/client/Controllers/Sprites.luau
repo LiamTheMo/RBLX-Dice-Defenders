@@ -33,13 +33,8 @@ return {
 		Megaphone = "rbxassetid://101953804328070",
 		Settings = "rbxassetid://129646172601705",
 	},
-	-- World holograms over the Play portal and the Roll station (LobbyBeacons): Assets/UI/new/lobby hud/{lobby,roll} hologram.png, uploaded 2026-12-08.
-	Beacon = {
-		Play = "rbxassetid://82384461859693",
-		Roll = "rbxassetid://86416212219395",
-		Trait = "rbxassetid://113811641609386",
-	},
-	Loading = "rbxassetid://112565623237415", -- loading screen picture: Assets/UI/new/loading menu/loading screen.png
+	Landmark = "rbxassetid://108070100537347", -- the pin over every lobby area (LobbyBeacons tints it): Assets/UI/icons/hologram/landmark_tint.png
+	Loading = "rbxassetid://123459713943762", -- loading screen picture: the lobby from LoadingScreen LOBBY_VIEW
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
 	TraitCrystal = "rbxassetid://100050969314234", -- Assets/UI/new/icons/currency/Trait Crystal.png
@@ -127,6 +122,8 @@ return {
 		Solstice = "rbxassetid://131303383965650", -- M02 W2_M_SunDance.png
 		Hellrush = "rbxassetid://128874027027381", -- M03 W3_M_Dasher.png
 		TwinVoid = "rbxassetid://107913339316643", -- M04 W4_M_DoubleVoid.png
+		Joker = "rbxassetid://114263997771975", -- M05 M05_Joker.png
+		Growth = "rbxassetid://105551544311061", -- M06 M06_Growth.png
 		Verdict = "rbxassetid://73287967181236", -- R01 W1_R_RankSeal.png
 		Bounty = "rbxassetid://137000332341002", -- R02 W1_R_QuestChest.png
 		Swarmer = "rbxassetid://110265349130487", -- R03 W1_R_HiveSoldier.png
@@ -204,6 +201,8 @@ return {
 		M02 = "Solstice",
 		M03 = "Hellrush",
 		M04 = "TwinVoid",
+		M05 = "Joker",
+		M06 = "Growth",
 		R01 = "Verdict",
 		R02 = "Bounty",
 		R03 = "Swarmer",

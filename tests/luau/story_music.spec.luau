@@ -15,6 +15,23 @@ test("music follows the logical map even when the layout is shared", function()
 	expectEq(Music.Select({ Phase = "Playing" }, false), Music.Battle)
 end)
 
+test("the Secret rest mutes the current music bed and restores ducked gain", function()
+	local lobby = { Parent = {}, IsPlaying = false }
+	local replacement = { Parent = {}, IsPlaying = false }
+	Duck.SetActive(lobby, 0.24)
+	Duck.Duck()
+	Duck.Silence(true)
+	expectEq(lobby.Volume, 0)
+	Duck.SetActive(replacement, 0.2)
+	expectEq(replacement.Volume, 0)
+	Duck.Silence(false)
+	expectEq(replacement.Volume, 0.05)
+	Duck.Silence(true)
+	Duck.Restore()
+	expectEq(replacement.Volume, 0.2)
+	Duck.SetActive(nil, 0)
+end)
+
 test("results silence the loop until dismissal, including a duel result shown in the lobby", function()
 	for _, phase in { "Lobby", "Ended" } do
 		expectEq(Music.Select({ Phase = phase }, true), nil)

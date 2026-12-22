@@ -475,6 +475,18 @@ DiceMoves.MAP = {
 		rift = { s(5, "zone", { loop = 4 }) },
 		collapse = { s(6, "die"), s(7, "lane", { ms = 700, feel = "M04collapse" }), s(8, "centre", { ms = 1500 }), s(5, "zone", { loop = 6 }) },
 	},
+	M05 = {
+		trick = { s(1, "tgt") },
+		cards = { s(2, "victims") },
+		encore = { s(3, "tgt") },
+		finale = { s(4, "die"), s(5, "lane", { ms = 450, feel = "M05finale" }), s(6, "centre", { ms = 1000 }) },
+	},
+	M06 = {
+		thorn = { s(1, "ground") },
+		spore = { s(2, "ground") },
+		wildbloom = { s(3, "die"), s(4, "each", { ms = 300 }) },
+		harvest = { s(5, "die"), s(6, "lane", { ms = 600, feel = "M06harvest" }), s(7, "centre", { ms = 1300 }) },
+	},
 	S01 = {
 		tug = { s(1, "tgt") },
 		lift = { s(2, "tgt") },

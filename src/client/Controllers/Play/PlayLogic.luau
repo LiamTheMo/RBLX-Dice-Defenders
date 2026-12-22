@@ -710,6 +710,13 @@ function PlayLogic.worldId(world: number): string
 	return worldRec(world).Id
 end
 
+PlayLogic.BANNER = { -- world id -> PlaySprites key of its picture (Play menu pages, the lobby's challenge holograms)
+	RiftDungeon = "BannerDice", -- TODO art: Cursed City still reuses an old Play banner
+	MoonlitMountain = "BannerFrost",
+	SpiralTown = "BannerMagma",
+	CursedCity = "BannerShadow",
+}
+
 local RELIC_RARITY = { L = "Legendary", M = "Mythic", S = "Secret" } -- a relic id is "Relic" .. die id
 
 -- Challenges tab (Meta.Challenges from Rules/Challenges.View): five cards in order: half-hourly, three dailies, weekly. Each carries its

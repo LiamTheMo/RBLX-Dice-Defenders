@@ -1,22 +1,52 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local NetClient = require(script.Parent.NetClient)
 local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
 
--- Hologram icons floating over the Play portal and the Roll station, each with its name underneath. They name the
--- two places from far away, and a click (or tap) teleports the player to the spot in front of that place.
+-- Map pins floating over the lobby's areas, each in the area's colour with its name underneath. They name the places from
+-- far away, and a click (or tap) teleports the player to the spot in front of that place.
 local LobbyBeacons = {}
 
-local ICON_STUDS, CAPTION_STUDS = 12, 3 -- world size: the hologram shrinks with distance like any object in the lobby
-local FADE = { Roll = { 35, 60 }, Play = { 35, 60 }, Trait = { 25, 50 } } -- studs from the player: fully faded at the first, fully shown at the second
+local ICON_STUDS, CAPTION_STUDS = 9, 2.6 -- world size: the hologram shrinks with distance like any object in the lobby
+local PINS = { -- Fade = studs from the player: fully faded at the first, fully shown at the second
+	Roll = { Color = Color3.fromRGB(175, 95, 255), Fade = { 45, 75 } },
+	Play = { Color = Color3.fromRGB(70, 150, 255), Fade = { 50, 80 } },
+	-- Areas of the map that stream in and out, so their places are written down (move them with the map). At = the pin; Stand = where a
+	-- click puts the player, facing the area (every one of them faces -Z).
+	Upgrades = {
+		Color = Color3.fromRGB(40, 230, 190),
+		Fade = { 30, 55 },
+		At = Vector3.new(-77, 45, 42), -- between the Trait altar and the Evolution shrine
+		Stand = Vector3.new(-77, 21.4, 24),
+	},
+	Challenges = {
+		Color = Color3.fromRGB(255, 95, 200),
+		Fade = { 35, 60 },
+		At = Vector3.new(-90, 49, -46), -- over the hall's roof, clear of its screens
+		Stand = Vector3.new(-90, 16, -64),
+	},
+	Market = {
+		Color = Color3.fromRGB(255, 190, 50),
+		Fade = { 35, 60 },
+		At = Vector3.new(86, 44, -45),
+		Stand = Vector3.new(86, 16, -66),
+	},
+	Raids = {
+		Color = Color3.fromRGB(255, 60, 60),
+		Fade = { 65, 90 },
+		At = Vector3.new(112, 76, 62), -- over the roof: a red pin is lost against the red portal
+		Stand = Vector3.new(112, 21.4, 27),
+	},
+}
 local SHOWN = 0.12 -- a touch of see-through: it is a hologram
-local STAND_ROLL = 20 -- studs in front of the Roll station: the flat top of its stairs (z 18..22 out), inside the walk-up trigger (22)
-local STAND_PLAY = 14 -- studs in front of the Play arch face (the walk-up box is 5 deep)
+local STAND_ROLL = 27 -- studs in front of the Roll station: on its stairs, inside the walk-up trigger (29)
+local STAND_PLAY = 22 -- studs in front of the Play arch face (the walk-up box is 8 deep)
 local BOB_STUDS, BOB_SPEED = 1.2, 2
-local HOLO_UP, HOLO_OUT = 6, 0 -- the Roll hologram hovers this high above the landing, centred over the station
-local ROLL_RING_RADIUS = 22 -- = Lobby's ROLL_RADIUS: the ring marks where the Roll menu opens
+local HOLO_UP, HOLO_OUT = 17, 0 -- the Roll hologram hovers this high above the terrace: over the flower, under the die
+local ROLL_RING_RADIUS = 29 -- = Lobby's ROLL_RADIUS: the ring marks where the Roll menu opens
 
 local function lobbyPhase(): boolean
 	local phase = NetClient.Last and NetClient.Last.Phase
@@ -80,13 +110,19 @@ local function teleport(front: CFrame, distance: number)
 	params.FilterDescendantsInstances = { character }
 	local hit = workspace:Raycast(spot + Vector3.yAxis * 10, Vector3.yAxis * -40, params)
 	local ground = if hit then hit.Position.Y else front.Position.Y
-	local at = Vector3.new(spot.X, ground + (if humanoid.RigType == Enum.HumanoidRigType.R6 then 3 else humanoid.HipHeight + root.Size.Y / 2), spot.Z)
+	local at = Vector3.new(
+		spot.X,
+		ground + (if humanoid.RigType == Enum.HumanoidRigType.R6 then 3 else humanoid.HipHeight + root.Size.Y / 2),
+		spot.Z
+	)
 	character:PivotTo(CFrame.lookAt(at, Vector3.new(front.Position.X, at.Y, front.Position.Z)))
 	root.AssemblyLinearVelocity = Vector3.zero
+	Feedback.Play("HologramTeleport", "sfxVolume")
 end
 
-function LobbyBeacons.AddBeacon(name: string, image: string, anchorAt: Vector3, onClick: () -> (), label: string?)
-	local near, far = FADE[name][1], FADE[name][2]
+local function addBeacon(name: string, anchorAt: Vector3, onClick: () -> ())
+	local pin = PINS[name]
+	local near, far = pin.Fade[1], pin.Fade[2]
 	local anchor = Instance.new("Part")
 	anchor.Name = "Beacon" .. name
 	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
@@ -108,7 +144,8 @@ function LobbyBeacons.AddBeacon(name: string, image: string, anchorAt: Vector3, 
 	local icon = UiKit.make("ImageButton", {
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
-		Image = image,
+		Image = Sprites.Landmark,
+		ImageColor3 = pin.Color,
 		ImageTransparency = SHOWN,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
@@ -117,9 +154,9 @@ function LobbyBeacons.AddBeacon(name: string, image: string, anchorAt: Vector3, 
 	local caption = UiKit.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Font = Enum.Font.FredokaOne,
-		Text = string.upper(label or name),
+		Text = string.upper(name),
 		TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1),
+		TextColor3 = pin.Color:Lerp(Color3.new(1, 1, 1), 0.45),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.fromScale(1, CAPTION_STUDS / (ICON_STUDS + CAPTION_STUDS)),
@@ -132,6 +169,7 @@ function LobbyBeacons.AddBeacon(name: string, image: string, anchorAt: Vector3, 
 	icon.MouseLeave:Connect(function()
 		icon.Size = UDim2.fromScale(1, ICON_STUDS / (ICON_STUDS + CAPTION_STUDS))
 	end)
+	icon:SetAttribute("CustomClickSound", true)
 	icon.Activated:Connect(onClick)
 
 	local stroke = caption:FindFirstChildOfClass("UIStroke")
@@ -195,6 +233,13 @@ function LobbyBeacons.AddRing(centre: Vector3, radius: number, colour: Color3?)
 end
 
 function LobbyBeacons.Start()
+	for name, pin in PINS do
+		if pin.At then
+			addBeacon(name, pin.At, function()
+				teleport(CFrame.new(pin.Stand + Vector3.zAxis * 20), 20)
+			end)
+		end
+	end
 	task.spawn(function()
 		local lobby = workspace:WaitForChild("Lobby_v3", 60)
 		local pois = lobby and lobby:WaitForChild("Pois", 30)
@@ -206,16 +251,17 @@ function LobbyBeacons.Start()
 		local face = portal:FindFirstChild("PlayPortal_PortalBack", true)
 		if station:IsA("Model") and face and face:IsA("BasePart") then
 			local pivot = station:GetPivot()
-			local stand = pivot.Position + pivot.LookVector * STAND_ROLL
+			-- the round terrace the stairs stand on, read beside them
+			local stand = pivot.Position + (pivot.LookVector + pivot.RightVector).Unit * ROLL_RING_RADIUS
 			local hit = workspace:Raycast(stand + Vector3.yAxis * 10, Vector3.yAxis * -40)
 			local ground = if hit then hit.Position.Y else pivot.Position.Y
-			local at = pivot.Position + pivot.LookVector * HOLO_OUT -- in front of the station, low over the landing
+			local at = pivot.Position + pivot.LookVector * HOLO_OUT -- in front of the station, low over the flower
 			at = Vector3.new(at.X, ground + HOLO_UP, at.Z)
 			LobbyBeacons.AddRing(Vector3.new(pivot.Position.X, ground + 0.1, pivot.Position.Z), ROLL_RING_RADIUS)
-			LobbyBeacons.AddBeacon("Roll", Sprites.Beacon.Roll, at, function()
+			addBeacon("Roll", at, function()
 				teleport(station:GetPivot(), STAND_ROLL)
 			end)
-			LobbyBeacons.AddBeacon("Play", Sprites.Beacon.Play, face.Position, function()
+			addBeacon("Play", face.Position, function()
 				teleport(face.CFrame, STAND_PLAY)
 			end)
 		end

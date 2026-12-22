@@ -455,6 +455,13 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	if not seat then
 		return false, "WrongPhase"
 	end
+	local joker, copied = Board.CheckCopy(seat.board, from, to)
+	if joker and copied then -- not a merge: no pip, no merge count, no on-merge abilities; both dice stay
+		Board.Retype(seat.board[joker], seat.board[copied].type)
+		mirrored(state, index, seat.board, joker, copied) -- the copy link the client already draws for a mirror
+		state.out.dirty = true
+		return true, nil
+	end
 	local legal, code = Board.CheckMerge(seat.board, from, to)
 	if not legal then
 		return false, code
@@ -523,6 +530,24 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	Moveset.Fire(moveEnv, state, "MergeA", index or 1, { cell = to })
 	state.out.dirty = true
 	return true, nil
+end
+
+-- Growth (Dice.Types[id].sprout): `every` match seconds after it appears it gains a pip and becomes a random die of the seat's deck
+-- (Growth included, which starts a new timer). Not a merge. It waits while a boss locks it and stops at the top pip.
+local function grow(state, seat, now: number)
+	for _, die in seat.board do
+		local cfg = if die then Dice.Types[die.type].sprout else nil
+		if not cfg or die.pip >= Board.MAX_PIP then
+			continue
+		end
+		die.growAt = die.growAt or now + cfg.every
+		if now >= die.growAt and not die.lockedBy then
+			Board.Retype(die, seat.deck[state.rng:NextInteger(1, #seat.deck)])
+			die.pip += 1
+			recordPip(seat, die)
+			state.out.dirty = true
+		end
+	end
 end
 
 -- Step ------------------------------------------------------------------------
@@ -1979,6 +2004,11 @@ function Match.Step(state, now: number)
 		state.lives = 0
 		Match.Finish(state, "Lost")
 		return
+	end
+
+	grow(state, state, now)
+	if state.partner then
+		grow(state, state.partner, now)
 	end
 
 	-- Dice attacks.

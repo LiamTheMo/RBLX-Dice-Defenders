@@ -29,6 +29,8 @@ return {
 				txt = "Life lost ({cooldown:secs} cd): drain {fx1.pct:pct} current health from all.",
 				effects = { { fx = "PctCur", shape = "All", pct = 0.04, bossMul = 0.25 } },
 			},
+			-- The monarch and his knight: each fights harder while the other is on the board (the S04 half is `fealty`).
+			{ id = "sovereign", pip = 3, on = "Passive", dmg = 0.6, spd = 0.3, when = { With = "S04" } },
 			{ id = "dominion", pip = 5, on = "Passive", who = "All", dmg = 0.1, spd = 0.06 },
 			{
 				id = "cower",
@@ -133,6 +135,7 @@ return {
 				cooldown = 30,
 				effects = { { fx = "Dmg", shape = "All", mul = 3 } },
 			},
+			{ id = "fealty", pip = 3, on = "Passive", dmg = 0.6, spd = 0.3, when = { With = "S03" } },
 			{ id = "vigil", pip = 5, on = "Passive", dmg = 0.1, spd = 0.05 },
 			-- Evo 2: a second vow, every hit quickens the duellist (the Tap adds a longer surge).
 			{
@@ -174,7 +177,7 @@ return {
 	-- every 12th hit lifts it (30%, never a boss) for +200% (the pip 1 `tug` and `lift` moves).
 	S01 = {
 		moves = {
-			{ id = "tug", pip = 1, on = "Hit", effects = { { fx = "Pull", frac = 0.05, bossMul = 0.2 } } },
+			{ id = "tug", pip = 1, on = "Hit", effects = { { fx = "Pull", frac = 0.05, bossMul = 0.2, gap = 3 } } },
 			{
 				id = "lift",
 				txt = "Every {every:ord} hit: lift, pull back {fx1.frac:pct}, hit {fx2.mul:pct}",

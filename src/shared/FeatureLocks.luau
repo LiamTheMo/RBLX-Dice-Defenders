@@ -4,12 +4,12 @@ local FeatureLocks = {}
 
 FeatureLocks.Definitions = table.freeze({
 	World2 = table.freeze({ Locked = false }), -- Infinite Rooms is available after clearing World 1.
-	World3 = table.freeze({ Locked = true }), -- COMING SOON
+	World3 = table.freeze({ Locked = true }), -- Spiral Town: admins only until its models are finished (set Locked = false, then World 2 must be cleared)
 	World4 = table.freeze({ Locked = true }), -- Cursed City, the EVENT world: admins only until the event opens (set Locked = false)
 	TraitReroll = table.freeze({ Locked = false }),
-	Challenges = table.freeze({ Locked = true }), -- Hourly / Daily challenges: COMING SOON, admins only until release
+	Challenges = table.freeze({ Locked = false }), -- Half-hourly / Daily / Weekly challenges
 	Raids = table.freeze({ Locked = true }), -- the weekly Raid: COMING SOON, admins only until release
-	Ranger = table.freeze({ Locked = true }), -- Ranger levels (die relics for evolutions): COMING SOON, admins only until release
+	Ranger = table.freeze({ Locked = false }), -- Ranger levels (die relics for evolutions)
 })
 
 function FeatureLocks.CanAccess(name: string, isAdmin: boolean): boolean

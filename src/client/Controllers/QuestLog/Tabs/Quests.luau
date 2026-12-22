@@ -240,6 +240,7 @@ function Quests.new(parent, tabHost)
 		local z = btn.ZIndex + 1
 		if ready then
 			btn:SetAttribute("GuideTarget", "GuideQuestDone") -- the Guidebook walkthrough outlines a finished quest first
+			btn:SetAttribute("GuideQuestRow", true) -- a row, never a tab (the Dice quest step)
 		end
 		setOns[row.Id] = setOn
 		setOn(row.Id == selected)

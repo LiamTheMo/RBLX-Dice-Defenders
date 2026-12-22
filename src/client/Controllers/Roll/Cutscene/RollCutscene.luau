@@ -3,16 +3,14 @@
 --
 -- Public API (one run at a time; every call is safe when nothing is playing):
 --   RollCutscene.Available(phase?) -> boolean
---       Station workspace.Lobby_v3.Pois.RollingStation has Die and RingGoldA, the camera is within 160 studs of the
+--       Station workspace.Lobby_v3.Pois.RollingStation has a Die and its Centre attribute, the camera is within 160 studs of the
 --       die and (when given) phase == "Lobby". Start still works when false: it then plays only a short fade.
 --   RollCutscene.Start(opts?) -> ()
 --       opts = { reduced: boolean?            -- default: the reducedMotion setting
 --                onDone: ((aborted: boolean) -> ())?  -- exactly once per run: at the black point (reward goes under the
 --                                              black), or with aborted = true when the director aborts itself (watchdog,
 --                                              respawn, menu, camera swap, error). Not called by Abort()/Stop().
---                onCue: ((name, pitch, volume, at?) -> ())?  -- sound cues (RollCutsceneData cue names, plus
---                                              "Roll_<Rarity>" whirr with at = TimePosition, "Whoosh", "Duck",
---                                              "Unduck", "StopAll"); no sound is played here
+--                onCue: ((name, pitch, volume, at?) -> ())?  -- optional observer of the director's audio events
 --                hideUi: ((hidden: boolean) -> ())? -- hide / show the game's own UI (shell, HUD); CoreGui is handled here
 --              }
 --       Takes the camera (Scriptable, BindToRenderStep at Camera+1), disables controls, hides CoreGui, builds a local
@@ -31,22 +29,23 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local Data = require(script.Parent.RollCutsceneData)
-local Parts = require(script.Parent.Parent.Parent.Bag.Parts)
-local QuestLogic = require(script.Parent.Parent.Parent.QuestLog.QuestLogic)
 local Logic = require(script.Parent.RollCutsceneLogic)
 local RollFx = require(script.Parent.RollFx)
+local RollOrbit = require(script.Parent.RollOrbit)
 local RollCutsceneSounds = require(script.Parent.RollCutsceneSounds)
+local RollMusicDuck = require(script.Parent.RollMusicDuck)
+local SecretVoid = require(script.Parent.SecretVoid)
 local SettingsLogic = require(script.Parent.Parent.Parent.Settings.SettingsLogic)
 
 local RollCutscene = {}
 
 local STEP_NAME = "RollCut"
-local RING_PARTS = { GoldA = "RingGoldA", GoldB = "RingGoldB", Purple = "RingPurple" }
 local SKIP_INPUTS = {
 	Enum.KeyCode.ButtonA,
 	Enum.KeyCode.Space,
@@ -55,7 +54,6 @@ local SKIP_INPUTS = {
 local PRE_FX = { { 0, "stage", 1 } } -- shared beats that run before the rarity is known
 local PRE_CUES = { { 0, "Windup", 1.0, 0.8 } }
 local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
-local RED = Color3.fromHex(Data.SecretOverlay.barColour)
 
 local run = nil -- the active run, nil when idle
 local controlsOff = 0 -- counter so overlapping or aborted runs never leave controls off
@@ -130,6 +128,9 @@ local function parts(inst)
 end
 
 local function cue(name, pitch, volume, at)
+	if name ~= "Duck" and name ~= "Unduck" then
+		try(RollCutsceneSounds.Play, name, pitch, volume)
+	end
 	local cb = run and run.opts.onCue
 	if cb then
 		task.spawn(pcall, cb, name, pitch or 1, volume or 1, at)
@@ -142,7 +143,7 @@ function RollCutscene.Available(phase)
 	end
 	local st = station()
 	local die = st and find(st, "Die")
-	if die == nil or find(st, "RingGoldA") == nil then
+	if die == nil or typeof(st:GetAttribute("Centre")) ~= "Vector3" then
 		return false
 	end
 	local cam = workspace.CurrentCamera
@@ -173,10 +174,11 @@ end
 
 local function buildRig(r, st)
 	local dieSrc = find(st, "Die")
-	-- Mesh pivots carry arbitrary import rotations, so L is yaw only (+Y up, +Z toward the stairs), centred on the
-	-- ring pivot (RingGoldB/Purple sit on the true centre; RingGoldA's pivot is offset).
-	local centre = find(st, "RingGoldB") or find(st, "RingPurple") or find(st, "RingGoldA")
-	local L = CFrame.new(centre:GetPivot().Position) * CFrame.Angles(0, math.pi, 0)
+	-- L is yaw only (+Y up, +Z toward the stairs), centred on the die's rest point; its distances are design studs, which the
+	-- station's Scale turns into world studs.
+	local S = st:GetAttribute("Scale") or 1
+	local L = CFrame.new(st:GetAttribute("Centre")) * CFrame.Angles(0, math.pi, 0)
+	r.S = S
 	r.L = L
 	local folder = Instance.new("Folder")
 	folder.Name = "RollCutsceneRig"
@@ -210,24 +212,9 @@ local function buildRig(r, st)
 		r.pipsRel = dieSrc:GetPivot():Inverse() * pipsSrc:GetPivot()
 		r.pipColour0 = (r.pipParts[1] and r.pipParts[1].Color) or BLACK
 	end
-	r.rings = {}
-	for _, name in Data.RING_NAMES do
-		local src = find(st, RING_PARTS[name])
-		if src then
-			local ringData = Data.Rings[name]
-			local capL = (L:Inverse() * src:GetPivot()).Rotation
-			r.rings[name] = {
-				clone = clone(src),
-				data = ringData,
-				capRot = capL,
-				-- the normal from the captured pose (equals Data n0 when the station frame matches the design)
-				n0 = vec(capL * V(ringData.nLocal)),
-				prevDepth = nil,
-			}
-			r.rings[name].parts = parts(r.rings[name].clone)
-			r.rings[name].cf = src:GetPivot() -- until the first frame moves it
-		end
-	end
+	r.orbit = RollOrbit.new(folder, L, S, r.count(6), r.tier == "High")
+	r.station = st
+	st:SetAttribute("Rolling", 1) -- RollStation hands its own ribbons over
 	-- sweep shell and highlight on the rig die
 	local shell = (dieSrc:IsA("BasePart") and die:Clone()) or nil
 	if shell then
@@ -257,11 +244,23 @@ local function buildRig(r, st)
 end
 
 local function destroyRig(r)
+	if r.lights then
+		r.lights.destroy()
+		r.lights = nil
+	end
+	if r.void then
+		r.void.destroy()
+		r.void = nil
+	end
 	if r.hidden then
 		for _, p in r.hidden do
 			p.LocalTransparencyModifier = 0
 		end
 		r.hidden = nil
+	end
+	if r.station then
+		r.station:SetAttribute("Rolling", nil)
+		r.station = nil
 	end
 	if r.folder then
 		r.folder:Destroy()
@@ -285,192 +284,62 @@ local function stagePips(r, i)
 	return if i == 0 then r.pipColour0 or BLACK else hex(Data.Stages[i].pips)
 end
 
--- ??? marks (Secret) -------------------------------------------------------------------------------------------------
-
-local function qmark(r, offset, popAt)
-	if r.anchor == nil then
-		return
-	end
-	local bb = Instance.new("BillboardGui")
-	bb.AlwaysOnTop = true
-	bb.LightInfluence = 0
-	bb.Size = UDim2.fromScale(5, 6) -- studs on a BillboardGui
-	bb.StudsOffset = V(offset)
-	bb.Adornee = r.anchor
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Text = "?"
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
-	label.TextColor3 = hex(Data.SecretOverlay.qmarkColour)
-	label.Parent = bb
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = hex(Data.SecretOverlay.strokeColour)
-	stroke.Parent = label
-	local scale = Instance.new("UIScale")
-	scale.Scale = if popAt then 0 else 1
-	scale.Parent = label
-	bb.Parent = r.anchor
-	table.insert(r.qmarks, { scale = scale, at = popAt })
+-- Light of a stage's ribbons; 0 = the violet of the idle station.
+local function stageLight(i)
+	return if i == 0 then hex(Data.IDLE_LIGHT) else hex(Data.Stages[i].fx)
 end
 
--- Secret dark sequence (UI on the overlay) ---------------------------------------------------------------------------
+-- The Secret roll's own scenes (SecretVoid): lights out round the station, then the void after the blackout ---------------
 
-local function image(parent, name, color, size)
-	local img = Instance.new("ImageLabel")
-	img.Name = name
-	img.BackgroundTransparency = 1
-	img.Image = "rbxasset://textures/glow.png"
-	img.ImageColor3 = color
-	img.ImageTransparency = 1
-	img.AnchorPoint = Vector2.new(0.5, 0.5)
-	img.Position = UDim2.fromScale(0.5, 0.5)
-	img.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	img.Size = UDim2.fromScale(size, size)
-	img.Parent = parent
-	return img
-end
-
-local function dot(parent, px, rotation)
-	local f = Instance.new("Frame")
-	f.BorderSizePixel = 0
-	f.BackgroundColor3 = RED
-	f.BackgroundTransparency = 1
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Size = UDim2.fromOffset(px, px)
-	f.Rotation = rotation
-	f.Parent = parent
-	return f
-end
-
-local function buildSecret(r)
-	local S = Data.SecretOverlay
-	local ui = { motes = {}, diamonds = {} }
-	ui.backlight = image(r.black, "Backlight", Color3.fromRGB(255, 210, 210), 0.9)
-	ui.glow = image(r.black, "Glow", RED, 0.9)
-	local art, tint = QuestLogic.dieArt(r.topId or "") -- unknown id falls back to the neutral roll glyph
-	-- Outline of the icon's own alpha shape: 8 red copies nudged around a black copy of the icon (the cover), swept in
-	-- left to right by a clipping frame, so only the rim shows
-	local function copy(parent, name, colour)
-		local c = Instance.new("ImageLabel")
-		c.Name = name
-		c.BackgroundTransparency = 1
-		c.ImageColor3 = colour
-		c.ImageTransparency = 1
-		c.Visible = false
-		c.Parent = parent
-		Parts.image(c, art)
-		return c
+-- Returns true once the void has the camera.
+local function updateSecret(r, dt, tau)
+	if r.reduced then
+		if tau < r.sched.dark[2] then
+			return false
+		end
+		tau = Data.SecretVoid.still
+	elseif tau < Data.Rarities.Secret.beats[1] then
+		return false
 	end
-	ui.clip = Instance.new("Frame")
-	ui.clip.Name = "OutlineClip"
-	ui.clip.BackgroundTransparency = 1
-	ui.clip.ClipsDescendants = true
-	ui.clip.Parent = r.black
-	ui.rings = {}
-	for i = 1, 8 do
-		local a = i / 8 * 2 * math.pi
-		ui.rings[i] = { img = copy(ui.clip, "Ring", RED), dir = Vector2.new(math.cos(a), math.sin(a)) }
+	if r.lights == nil then
+		r.lights = SecretVoid.lights(r.folder, r.L, r.S)
 	end
-	ui.cover = copy(r.black, "Cover", BLACK)
-	local icon = Instance.new("ImageLabel")
-	icon.Name = "Reveal"
-	icon.BackgroundTransparency = 1
-	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	icon.Size = UDim2.fromScale(S.iconScale, S.iconScale)
-	icon.ImageColor3 = BLACK
-	icon.ImageTransparency = 1
-	icon.Parent = r.black
-	Parts.image(icon, art)
-	ui.icon, ui.tint = icon, tint or WHITE
-	for k = 1, 6 do
-		ui.motes[k] = dot(r.black, 4, 0)
+	if not r.reduced and tau < Data.SecretVoid.dark[2] then
+		local dim, veil, kick = Logic.LightsAt(tau)
+		r.lights.set(dim, veil)
+		r.kick = kick
+		return false
 	end
-	for k = 1, 16 do
-		ui.diamonds[k] = dot(r.black, 8, 45)
-	end
-	local ring = Instance.new("Frame")
-	ring.BackgroundTransparency = 1
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.Position = UDim2.fromScale(0.5, 0.5)
-	ring.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	ring.Visible = false
-	ring.Parent = r.black
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = ring
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 6
-	stroke.Color = RED
-	stroke.Parent = ring
-	ui.ring, ui.stroke = ring, stroke
-	r.secret = ui
-end
-
-local function updateSecret(r, tau)
-	local ui = r.secret
-	local k = Logic.SecretTrackAt(tau, r.reduced)
-	local function hide(x)
-		return x + (1 - x) * k.content
-	end
-	ui.icon.ImageColor3 = BLACK:Lerp(ui.tint, k.reveal)
-	ui.icon.ImageTransparency = hide(k.silhouette)
-	ui.backlight.ImageTransparency = hide(k.backlight)
-	ui.glow.ImageTransparency = hide(k.glow)
-	local abs = r.black.AbsoluteSize
-	local box = abs.Y * Data.SecretOverlay.iconScale
-	local p = k.outline / 12 -- 1/3 of the trace at 8.55, complete at 9.10
-	local w = math.max(2, 0.012 * box)
-	local pad = w + 1
-	local side = box + 2 * pad
-	local ox, oy = (abs.X - box) / 2, (abs.Y - box) / 2
-	ui.clip.Visible = p > 0
-	ui.clip.Position = UDim2.fromOffset(ox - pad, oy - pad)
-	ui.clip.Size = UDim2.fromOffset(side * p, side)
-	for _, ring in ui.rings do
-		local img = ring.img
-		img.Visible = p > 0
-		img.Position = UDim2.fromOffset(pad + ring.dir.X * w, pad + ring.dir.Y * w)
-		img.Size = UDim2.fromOffset(box, box)
-		img.ImageTransparency = hide(k.outlineT)
-	end
-	ui.cover.Visible = p > 0
-	ui.cover.Position = UDim2.fromOffset(ox, oy)
-	ui.cover.Size = UDim2.fromOffset(box, box)
-	ui.cover.ImageTransparency = hide(k.outlineT) -- black over black: fades out as the silhouette fades in
-	local cx, cy, unit = abs.X / 2, abs.Y / 2, abs.Y
-	for i, m in ui.motes do
-		if k.motes then
-			local a = i / #ui.motes * 2 * math.pi
-			local d = 0.22 * unit + 20 * (tau - Data.SecretOverlay.motes[1])
-			m.Position = UDim2.fromOffset(cx + math.cos(a) * d, cy + math.sin(a) * d)
-			m.BackgroundTransparency = 0.5 + 0.5 * k.motes
-		else
-			m.BackgroundTransparency = 1
+	if not r.inVoid then
+		r.inVoid = true
+		r.orbit.enable(false)
+		r.lights.set(1, 1)
+		local air = Lighting:FindFirstChildOfClass("Atmosphere")
+		if air then
+			air.Density = 0 -- lights.destroy puts it back
+		end
+		RollFx.Begin({
+			reduced = r.reduced,
+			scale = r.S,
+			platform = r.void.centre * CFrame.new(0, Data.SecretVoid.water * r.S, 0),
+			die = function()
+				return r.void.die.Position
+			end,
+			light = hex(Data.Stages[6].fx),
+		})
+		if not r.reduced then
+			r.cut = SecretVoid.cut(r.gui)
 		end
 	end
-	for i, dm in ui.diamonds do
-		local age = k.breakAge
-		if age and age < 0.7 then
-			local a = i / #ui.diamonds * 2 * math.pi
-			local d = 0.25 * unit + (30 + 30 * ((i * 7) % 16) / 15) * age
-			dm.Position = UDim2.fromOffset(cx + math.cos(a) * d, cy + math.sin(a) * d)
-			dm.BackgroundTransparency = age / 0.7
-		else
-			dm.BackgroundTransparency = 1
-		end
+	if r.cut then
+		r.cut.step(Logic.SlashAt(tau))
 	end
-	ui.ring.Visible = k.pulse ~= nil
-	if k.pulse then
-		local e = Logic.QuadOut(k.pulse)
-		local s = 0.35 + (1.3 - 0.35) * e
-		ui.ring.Size = UDim2.fromScale(s, s)
-		ui.stroke.Transparency = 0.2 + 0.8 * e
+	if tau >= Data.SecretVoid.shatter then
+		RollFx.Light(r.void.light)
 	end
+	RollFx.Ramp(if tau >= Data.SecretVoid.shatter then 1 else 0.4, 1, dt)
+	r.void.step(tau, dt)
+	return true
 end
 
 -- Restore and cleanup ------------------------------------------------------------------------------------------------
@@ -565,12 +434,15 @@ local function finish(r, aborted, notify)
 		return
 	end
 	r.finished = true
-	-- the scores run 1.5 s past the cutscene as a tail over the reward popup: only an abort fades them
+	-- The complete rarity score ends on its authored timeline; an abort fades it.
 	if aborted then
 		RollCutsceneSounds.StopTrack(0.3)
 		cue("StopAll", 0.008, 0)
 	else
 		RollCutsceneSounds.CancelLoad()
+	end
+	if r.saved then
+		RollMusicDuck.Restore()
 	end
 	restore(r)
 	try(RunService.UnbindFromRenderStep, RunService, STEP_NAME)
@@ -618,8 +490,7 @@ local function fireEvents(r, a, b)
 	local final = Logic.FinalStage(rarity)
 	if r.reduced then
 		local R = Data.Reduced
-		local RS = if rarity == "Secret" then R.Secret else nil
-		for _, e in Logic.EventsBetween(if RS then RS.cues else R.cues, a, b) do
+		for _, e in Logic.EventsBetween(if rarity == "Secret" then R.Secret.cues else R.cues, a, b) do
 			cue(e[2], e[3], e[4])
 		end
 		if a < R.colour[1] and b >= R.colour[1] then
@@ -628,30 +499,25 @@ local function fireEvents(r, a, b)
 		if a < R.radial and b >= R.radial then
 			RollFx.Event("radial", final)
 		end
-		if RS and a < RS.qmarks and b >= RS.qmarks then
-			for _, q in Data.Rarities.Secret.qmarks do
-				qmark(r, q[2], nil)
-			end
-		end
 		return
 	end
 	local spec = Data.Rarities[rarity]
 	for _, e in Logic.EventsBetween(spec.fx, a, b) do
 		RollFx.Event(e[2], e[3])
-	end
-	for _, e in Logic.EventsBetween(spec.colour, a, b) do
-		RollFx.Hoop(e[2])
+		if e[2] == "radial" and r.station then
+			r.station:SetAttribute("Rolling", 2) -- the burst scatters the crystals that circle the die
+		end
 	end
 	for _, e in Logic.EventsBetween(spec.cues, a, b) do
 		cue(e[2], e[3], e[4])
-	end
-	for _, e in Logic.EventsBetween(spec.qmarks, a, b) do
-		qmark(r, e[2], e[1])
 	end
 end
 
 local function updateWorld(r, dt, tau)
 	local rarity, reduced = r.rarity, r.reduced
+	if rarity == "Secret" and updateSecret(r, dt, tau) then
+		return
+	end
 	local lift = Logic.LiftAt(rarity, tau, reduced)
 	if reduced and tau < Data.Reduced.cutToM then
 		lift = 0
@@ -668,9 +534,9 @@ local function updateWorld(r, dt, tau)
 	-- camera
 	local cam = workspace.CurrentCamera
 	local pos, aim, fov, kind, u = Logic.CameraAt(rarity, tau, { D = D, player = r.playerL, reduced = reduced })
-	local camCF = r.L * CFrame.lookAt(V(pos), V(aim))
+	local camCF = r.L * CFrame.lookAt(V(pos) * r.S, V(aim) * r.S)
 	if not reduced then -- slow one-way drift sideways, eased out over the push so the die ends centred
-		camCF *= CFrame.new(Data.Camera.drift * climb * (if kind == "push" then 1 - u else 1), 0, 0)
+		camCF *= CFrame.new(r.S * Data.Camera.drift * climb * (if kind == "push" then 1 - u else 1), 0, 0)
 	end
 	if r.knownAt and not reduced then
 		local w = Logic.BlendIn(r.elapsed - r.knownAt)
@@ -680,13 +546,10 @@ local function updateWorld(r, dt, tau)
 		end
 	end
 	cam.CFrame = camCF
-	cam.FieldOfView = fov
+	cam.FieldOfView = fov - Data.SecretVoid.kick * (r.kick or 0)
 	-- die: keeps its one-way tumble (fastest) right through the push; the camera stays outside the circumradius
 	local dieRot = matCF(Vector3.zero, r.dieR)
-	if kind == "push" and r.pushStart == nil then
-		r.pushStart = tau
-	end
-	local diePos = r.dieP0:Lerp(V(D), e)
+	local diePos = r.dieP0:Lerp(V(D) * r.S, e)
 	local dieCF = r.L * CFrame.new(diePos) * dieRot
 	r.die:PivotTo(dieCF)
 	if r.pips then
@@ -695,12 +558,19 @@ local function updateWorld(r, dt, tau)
 	if r.shell then
 		r.shell.CFrame = dieCF
 	end
-	r.anchor.CFrame = r.L * CFrame.new(V(D))
+	r.anchor.CFrame = r.L * CFrame.new(V(D) * r.S)
 	-- surface colour sweep
 	local from, to, a = Logic.ColourAt(rarity, tau, reduced)
 	setColour(r.dieParts, stageSurface(r, from):Lerp(stageSurface(r, to), a))
 	if r.pips and to > 0 then
 		setColour(r.pipParts, stagePips(r, from):Lerp(stagePips(r, to), a))
+		if to == 6 then
+			for _, list in { r.pipParts, r.dieParts } do
+				for _, part in list do
+					part.Material = Enum.Material.Neon -- the pips burn in the dark, the die takes no light at all
+				end
+			end
+		end
 	end
 	local su = Logic.SweepAt(rarity, tau, reduced)
 	local p = if su then math.sin(math.pi * su) else 0
@@ -709,48 +579,24 @@ local function updateWorld(r, dt, tau)
 		r.shell.Transparency = 1 - 0.45 * p
 	end
 	r.highlight.FillTransparency = 1 - 0.4 * p
-	r.highlight.OutlineTransparency = 1 - p
+	r.highlight.OutlineTransparency = if to == 6 then 1 - a else 1 - p -- the black die keeps its edge
 	r.highlight.OutlineColor = hex(Data.Stages[math.max(to, 1)].fx)
 	r.highlight.FillColor = r.highlight.OutlineColor
-	-- rings
-	local camL = r.L:PointToObjectSpace(cam.CFrame.Position)
+	-- the ribbons of light
 	local stage = math.max(Logic.StageAt(rarity and Data.Rarities[rarity].colour, tau), 1)
-	local dieCentre = vec(diePos) -- rings revolve about the die centre itself (no sway), so they stay concentric
-	for name, ring in r.rings do
-		local c, rot = Logic.RingFrame(ring.data, r.s, dieCentre)
-		ring.cf = r.L * matCF(V(c), rot) * ring.capRot
-		ring.clone:PivotTo(ring.cf)
-		local fadeT = 0
-		if kind == "push" then
-			local n = Logic.RingNormal(ring.data, r.s, ring.n0)
-			local R = ring.data.R * Data.MESH_SCALE
-			local dmin = math.huge
-			for i = 0, 47 do
-				local q = Logic.Add(c, Logic.RingPoint(n, R, i / 48 * 2 * math.pi))
-				dmin = math.min(dmin, (V(q) - camL).Magnitude)
-			end
-			fadeT = Logic.RingFade(dmin, ring.data.tube * Data.MESH_SCALE)
-		end
-		if fadeT ~= ring.fadeT then
-			ring.fadeT = fadeT
-			for _, part in ring.parts do
-				part.LocalTransparencyModifier = fadeT
+	local spread, alpha = Logic.CometSpread(rarity, tau, reduced)
+	r.orbit.step(r.s, { mult = r.mult, climb = climb, spread = spread, alpha = alpha, count = r.count(stage) })
+	r.orbit.colour(stageLight(from):Lerp(stageLight(to), a))
+	if not reduced then
+		local depth = Logic.Dot(Logic.CometPoint(Data.Comets[1], r.s, climb, 1), Data.DepthAxis)
+		local window = tau >= Data.Whoosh.window and spread == 1
+		if r.prevDepth and r.prevDepth < 0 and depth >= 0 and window then
+			if r.elapsed - (r.lastWhoosh or -math.huge) >= Data.Whoosh.minGap then
+				r.lastWhoosh = r.elapsed
+				cue("Whoosh", 0.9 + 0.1 * stage, Data.Whoosh.volume)
 			end
 		end
-		if name ~= "Purple" and not reduced then
-			local depth = Logic.RingDepth(ring.data, r.s, ring.n0)
-			local window = tau >= Data.Whoosh.window and (r.pushStart == nil or tau < r.pushStart)
-			if ring.prevDepth and ring.prevDepth < 0 and depth >= 0 and window then
-				if r.elapsed - (r.lastWhoosh or -math.huge) >= Data.Whoosh.minGap then
-					r.lastWhoosh = r.elapsed
-					cue("Whoosh", 0.9 + 0.1 * stage, Data.Whoosh.volume)
-				end
-			end
-			ring.prevDepth = depth
-		end
-	end
-	for _, q in r.qmarks do
-		q.scale.Scale = if q.at then Logic.BackOut((tau - q.at) / 0.25) else 1
+		r.prevDepth = depth
 	end
 end
 
@@ -758,6 +604,16 @@ local function step(r, dt)
 	local dtv = if r.paused then 0 else dt * r.speed
 	r.elapsed += dtv
 	local tau = Logic.Clock(r.clock, r.elapsed)
+	if not r.reduced and not r.fade and not r.skip then
+		RollCutsceneSounds.SyncTrack(tau)
+	end
+	local secretRest = r.rarity == "Secret"
+		and not r.reduced
+		and not r.fade
+		and not r.skip
+		and tau >= Data.Rarities.Secret.cut
+		and tau < Data.SecretVoid.slash[1]
+	RollMusicDuck.Silence(secretRest == true)
 	if r.skip == nil then
 		fireEvents(r, r.lastTau, tau)
 	end
@@ -787,12 +643,6 @@ local function step(r, dt)
 	end
 	if tau >= sched.restoreAt and not r.restored then
 		restore(r)
-	end
-	if r.rarity == "Secret" and not r.fade and r.restored and r.skip == nil then
-		if r.secret == nil then
-			buildSecret(r)
-		end
-		updateSecret(r, tau)
 	end
 	if tau >= sched.doneAt then
 		fireDone(r, false)
@@ -828,8 +678,11 @@ function RollCutscene.Start(opts)
 		mult = 1,
 		omega = 0,
 		conns = {},
-		qmarks = {},
+		tier = RollFx.TierFor(reduced),
 	}
+	r.count = function(stage)
+		return Data.CometCount[r.tier][stage]
+	end
 	r.clock = { t0 = 0, holdAt = if r.fade then 0 elseif reduced then Data.REDUCED_HOLD_AT else Data.HOLD_AT }
 	r.deadline = os.clock() + Data.WATCHDOG
 	run = r
@@ -843,7 +696,7 @@ function RollCutscene.Start(opts)
 		buildRig(r, station())
 		local look = r.L:VectorToObjectSpace(cam.CFrame.LookVector)
 		local camPos = r.L:PointToObjectSpace(cam.CFrame.Position)
-		r.playerL = { pos = vec(camPos), aim = vec(camPos + look * 40), fov = cam.FieldOfView }
+		r.playerL = { pos = vec(camPos / r.S), aim = vec(camPos / r.S + look * 40), fov = cam.FieldOfView }
 		cam.CameraType = Enum.CameraType.Scriptable
 		setControls(r, true)
 		try(setCoreGui, r, true)
@@ -851,30 +704,15 @@ function RollCutscene.Start(opts)
 			r.uiHidden = true
 			try(opts.hideUi, true)
 		end
-		local rings = {}
-		for _, ring in r.rings do
-			table.insert(rings, {
-				cf = function()
-					return ring.cf
-				end,
-				nLocal = V(ring.data.nLocal),
-				-- carriers ride the sweep tips (farthest from the revolve axis), in the ring's pivot frame
-				tip = ring.capRot:VectorToObjectSpace(V(Logic.RingTip(ring.data, 0, ring.n0))),
-				R = ring.data.R * Data.MESH_SCALE,
-				width = ring.data.trailWidth,
-			})
-		end
 		RollFx.Begin({
 			reduced = reduced,
-			platform = r.L * CFrame.new(0, Data.PLATFORM_Y, 0), -- L is yaw only, so +Y stays up
+			scale = r.S,
+			platform = r.L * CFrame.new(0, Data.PLATFORM_Y * r.S, 0), -- L is yaw only, so +Y stays up
 			die = function()
 				return if r.anchor then r.anchor.Position else r.L.Position
 			end,
-			camRight = function()
-				return workspace.CurrentCamera.CFrame.RightVector
-			end,
-			rings = rings,
 		})
+		RollMusicDuck.Duck()
 		cue("Duck", 1, 0.35)
 		-- The roll cannot be skipped by the player: the keys are only sunk so they do not move the character.
 		ContextActionService:BindActionAtPriority(Data.Skip.action, function()
@@ -942,6 +780,15 @@ function RollCutscene.Known(result)
 	local tauK = Logic.MarkKnown(r.clock, r.elapsed)
 	r.rarity, r.topId = rarity, id
 	r.sched = Logic.Schedule(rarity, r.reduced, r.fade)
+	if rarity == "Secret" and not r.fade then -- now: the engine takes a second or two to draw new parts
+		local built = try(function()
+			r.void = SecretVoid.new(r.folder, r.L, r.S, id, r.die, r.tier == "High", 3)
+		end)
+		if not built then
+			abortSelf(r, "void failed")
+			return 0
+		end
+	end
 	r.knownAt = r.elapsed
 	local cam = workspace.CurrentCamera
 	r.camFrom, r.fovFrom = cam.CFrame, cam.FieldOfView
@@ -963,13 +810,6 @@ function RollCutscene.Skip()
 	end
 	local tau = Logic.Clock(r.clock, r.elapsed)
 	if tau < Data.Skip.after then
-		return
-	end
-	if r.rarity == "Secret" and r.restored then
-		local jump = if r.reduced then Data.Reduced.Secret.ret[1] else Data.Skip.secretJump
-		if tau < jump then
-			RollCutscene.SetTime(jump)
-		end
 		return
 	end
 	r.skip = r.elapsed

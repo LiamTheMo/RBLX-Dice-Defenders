@@ -72,6 +72,7 @@ local ART = { -- product art per ShopLogic ART key
 	MythArt = ShopSprites.MythArt,
 	VipPass = ShopSprites.VipPass,
 	AutoRollPass = ShopSprites.AutoRollPass,
+	DisplayAllPass = ShopSprites.DisplayAllPass,
 	Potion = Q.Potion,
 	RollPotion = BagSprites.PotionRoll,
 	TabletPotion = BagSprites.PotionTablet,
@@ -810,7 +811,7 @@ function View:_build()
 	local sections = self._sections
 	self._bar.Layout(H, BAR_W, 4)
 	local L = { W = W, H = H, k = k }
-	local reserve = if W < 1068 then 18 else 0 -- narrower slots keep a lane for the scroll bar
+	local reserve = if W < ROW_W + 40 then 18 else 0 -- narrower slots keep a lane for the scroll bar
 	L.rowW = math.min(ROW_W, W - 10 - reserve)
 	L.fx = L.rowW / ROW_W
 	L.x0 = if reserve > 0 then 5 else math.floor((W - L.rowW) / 2)

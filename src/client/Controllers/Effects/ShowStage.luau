@@ -1,0 +1,342 @@
+-- A private black stage, above the world, for the short menu shows (rare trait reveals, die evolutions). Client-only.
+--   ShowStage.Play(name, seconds, build, opts?) -> played   yields until the show is over; never errors, always puts everything back
+--       build(stage) -> step(t, dt)     builds the set while the screen goes black; step runs every frame, t = seconds from the start
+--       opts = { black = 0.55, skipAfter = seconds?, score = key? }   score starts at the first frame of the blackout
+--   stage.reduced, .folder (3D), .gui (2D, over it), .origin (CFrame, the middle of the set; the camera looks down -Z)
+--   stage.at(time, fn)                       runs once at that time
+--   stage.sound(key)                         plays a variable layer owned by this show
+--   stage.camera(from, to, fov, roll?)       studs from the origin
+--   stage.shake(studs)                       a jolt that dies away (nothing with reduced motion)
+--   stage.card(texture, colour, white?) -> card(pos, w, h, turn, alpha)      a glowing picture that always faces the camera
+--   stage.emitter(texture, props, pos?) -> ParticleEmitter (starts disabled: :Emit(n) or .Enabled = true)
+--   stage.flash(colour, alpha, seconds)      a full-screen flash (nothing with reduced motion)
+--   stage.text(props) -> TextLabel           house font, scaled to its box
+local ContentProvider = game:GetService("ContentProvider")
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local TweenService = game:GetService("TweenService")
+
+local FxCore = require(script.Parent.FxCore)
+local Feedback = require(script.Parent.GameFeedbackAudio)
+local RollMusicDuck = require(script.Parent.Parent.Roll.Cutscene.RollMusicDuck)
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
+local UiKit = require(script.Parent.Parent.UiKit)
+
+local make = UiKit.make
+local TEX = FxCore.EMITTER_TEXTURES
+local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
+local ORIGIN = CFrame.new(0, 800, 0) -- 3000 is too far: in the first half minute after joining the engine draws nothing new there
+local FADE_IN, FADE_OUT, BACK = 0.15, 0.25, 0.3 -- to black, to black at the end, back to the menu
+local SKY = 160 -- studs from the camera to the black sheet
+
+local ShowStage = {}
+local playing = false
+
+-- Fetch the pictures of a show before its first run (they would pop in late).
+function ShowStage.Warm(textures: { string })
+	task.spawn(function()
+		local urls = {}
+		for i, key in textures do
+			urls[i] = TEX["FxTex_" .. key]
+		end
+		ContentProvider:PreloadAsync(urls)
+	end)
+end
+
+local function run(name, seconds, build, opts, undo)
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+	local reduced = SettingsLogic.get("reducedMotion") == true
+	local gui = make("ScreenGui", {
+		Name = name,
+		DisplayOrder = 1000,
+		IgnoreGuiInset = true,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, playerGui)
+	table.insert(undo, function()
+		gui:Destroy()
+	end)
+	local black = make("TextButton", { -- also sinks every tap while the show runs
+		Name = "Black",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = BLACK,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 100,
+	}, gui)
+	local folder = make("Folder", { Name = name }, workspace)
+	table.insert(undo, function()
+		folder:Destroy()
+	end)
+	local sheet = make("Part", {
+		Name = "Dark",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+		Material = Enum.Material.Neon,
+		Color = BLACK,
+		Size = Vector3.new(700, 700, 1),
+		CFrame = ORIGIN * CFrame.new(0, 0, -SKY),
+	}, folder)
+	local host = make("Part", {
+		Name = "Host",
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		Transparency = 1,
+		Size = Vector3.one,
+		CFrame = ORIGIN,
+	}, folder)
+
+	local ended = false
+	local function stop()
+		ended = true
+	end
+	for _, signal in { GuiService.MenuOpened, player.CharacterAdded } do
+		local c = signal:Connect(stop)
+		table.insert(undo, function()
+			c:Disconnect()
+		end)
+	end
+
+	local stage = { reduced = reduced, folder = folder, gui = gui, origin = ORIGIN }
+	local score = opts.score
+	local function stopAudio()
+		score = nil
+		Feedback.StopShow(stage)
+	end
+	table.insert(undo, stopAudio)
+	function stage.sound(key: string)
+		Feedback.PlayShow(stage, key)
+	end
+	local events, jolt, view = {}, 0, { Vector3.new(0, 0, 16), Vector3.zero, 50, 0 }
+	function stage.at(time: number, fn)
+		table.insert(events, { time, fn })
+	end
+	function stage.camera(from: Vector3, to: Vector3, fov: number, roll: number?)
+		view = { from, to, fov, roll or 0 }
+	end
+	function stage.shake(studs: number)
+		jolt = if reduced then 0 else math.max(jolt, studs)
+	end
+	function stage.card(texture: string, colour: Color3, white: number?)
+		local a, b = make("Attachment", {}, host), make("Attachment", {}, host)
+		local beam = make("Beam", {
+			Attachment0 = a,
+			Attachment1 = b,
+			Texture = TEX["FxTex_" .. texture] or texture,
+			TextureMode = Enum.TextureMode.Stretch,
+			TextureSpeed = 0,
+			FaceCamera = true,
+			LightEmission = 1,
+			LightInfluence = 0,
+			Segments = 8, -- fewer shows a crease where the card is seen at an angle
+			Transparency = NumberSequence.new(1),
+			Color = ColorSequence.new(colour:Lerp(WHITE, white or 0)),
+		}, host)
+		local ready = TEX["FxTex_" .. texture] ~= nil -- Warm fetched those
+		if not ready then
+			task.spawn(function()
+				ContentProvider:PreloadAsync({ beam }) -- an icon not fetched yet would draw as a white square
+				ready = true
+			end)
+		end
+		return function(pos: Vector3, w: number, h: number, turn: number, alpha: number)
+			beam.Enabled = ready and alpha > 0.004 and w > 0 and h > 0
+			if beam.Enabled then
+				local arm = Vector3.new(math.sin(turn), math.cos(turn), 0) * h / 2
+				a.Position, b.Position = pos + arm, pos - arm
+				beam.Width0, beam.Width1 = w, w
+				beam.Transparency = NumberSequence.new(1 - math.min(alpha, 1))
+			end
+		end,
+			beam
+	end
+	function stage.emitter(texture: string, props, pos: Vector3?, wide: number?)
+		local e = make(
+			"ParticleEmitter",
+			{ Texture = TEX["FxTex_" .. texture], LightEmission = 1, LightInfluence = 0, Enabled = false }
+		)
+		for k, v in props do
+			e[k] = v
+		end
+		e.Parent = if wide
+			then make("Part", { -- emits all along a bar this wide, not from one point
+				Name = "Bar",
+				Anchored = true,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Transparency = 1,
+				Size = Vector3.new(wide, 0.2, 4),
+				CFrame = ORIGIN * CFrame.new(pos or Vector3.zero),
+			}, folder)
+			else make("Attachment", { Position = pos or Vector3.zero }, host)
+		return e
+	end
+	function stage.flash(colour: Color3, alpha: number, time: number)
+		if reduced then
+			return
+		end
+		local f = make("Frame", {
+			Name = "Flash",
+			BackgroundColor3 = colour,
+			BackgroundTransparency = 1 - alpha,
+			BorderSizePixel = 0,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 50,
+		}, gui)
+		TweenService:Create(f, TweenInfo.new(time, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+	end
+	function stage.text(props)
+		local label = make("TextLabel", {
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Font = Enum.Font.FredokaOne,
+			TextColor3 = WHITE,
+			TextScaled = true,
+			ZIndex = 20,
+		}, gui)
+		for k, v in props do
+			label[k] = v
+		end
+		make("UIStroke", { Thickness = 3, Color = BLACK, LineJoinMode = Enum.LineJoinMode.Round }, label)
+		return label
+	end
+
+	local step = build(stage)
+	table.sort(events, function(a, b)
+		return a[1] < b[1]
+	end)
+
+	-- The menu and the camera change hands under the black, both ways.
+	local cam, air = workspace.CurrentCamera, Lighting:FindFirstChildOfClass("Atmosphere")
+	local onStage, giveBack = false, nil
+	local function takeOver()
+		onStage = true
+		local saved = { cam.CameraType, cam.CameraSubject, cam.CFrame, cam.FieldOfView, air and air.Density }
+		local hidden, core = {}, {}
+		for _, g in playerGui:GetChildren() do
+			if g:IsA("ScreenGui") and g.Enabled and g ~= gui then
+				table.insert(hidden, g)
+				g.Enabled = false
+			end
+		end
+		for _, kind in Enum.CoreGuiType:GetEnumItems() do
+			if kind ~= Enum.CoreGuiType.All and StarterGui:GetCoreGuiEnabled(kind) then
+				table.insert(core, kind)
+				StarterGui:SetCoreGuiEnabled(kind, false)
+			end
+		end
+		cam.CameraType = Enum.CameraType.Scriptable
+		if air then
+			air.Density = 0 -- haze would grey the black sheet
+		end
+		function giveBack()
+			giveBack, onStage = nil, false
+			for _, g in hidden do
+				g.Enabled = true
+			end
+			for _, kind in core do
+				StarterGui:SetCoreGuiEnabled(kind, true)
+			end
+			if air then
+				air.Density = saved[5]
+			end
+			local char = player.Character
+			cam.CameraType = saved[1]
+			cam.CameraSubject = if saved[2] and saved[2].Parent
+				then saved[2]
+				else char and char:FindFirstChildOfClass("Humanoid")
+			cam.CFrame, cam.FieldOfView = saved[3], saved[4]
+		end
+	end
+	table.insert(undo, function()
+		if giveBack then
+			giveBack()
+		end
+	end)
+
+	local blackUntil = opts.black or 0.55
+	local t, nextEvent, clock = 0, 1, 0
+	black.Activated:Connect(function()
+		if opts.skipAfter and t >= opts.skipAfter and t < seconds - FADE_OUT then
+			stopAudio()
+			t = seconds - FADE_OUT
+			nextEvent = #events + 1
+		end
+	end)
+	-- The first RenderStepped delta includes work done before the score
+	-- started, including cold model construction. Count only time on stage.
+	local previous = os.clock()
+	while not ended and t < seconds + BACK do
+		-- On a cold load, enter at the current picture instead of replaying the intro.
+		if score and t < seconds and Feedback.PlayShow(stage, score, t) then
+			score = nil
+		end
+		RunService.RenderStepped:Wait()
+		if ended then
+			break
+		end
+		local now = os.clock()
+		local dt = now - previous
+		previous = now
+		t += dt
+		clock += dt
+		if t >= FADE_IN and not onStage and t < seconds then
+			takeOver()
+		elseif t >= seconds and onStage and giveBack then
+			stopAudio()
+			giveBack()
+			folder:Destroy()
+		end
+		black.BackgroundTransparency = if t < FADE_IN
+			then 1 - t / FADE_IN
+			elseif t < blackUntil then 0
+			elseif t < seconds - FADE_OUT then 1
+			elseif t < seconds then (seconds - t) / FADE_OUT
+			else math.min((t - seconds) / BACK, 1)
+		if onStage then
+			while events[nextEvent] and t >= events[nextEvent][1] do
+				nextEvent += 1
+				events[nextEvent - 1][2]()
+			end
+			step(t, dt)
+			local off = Vector3.new(math.sin(clock * 71), math.sin(clock * 83 + 1), 0) * jolt
+			jolt *= math.exp(-7 * dt)
+			cam.CFrame = ORIGIN * CFrame.lookAt(view[1] + off, view[2] + off * 0.4) * CFrame.Angles(0, 0, view[4])
+			cam.FieldOfView = view[3]
+			sheet.CFrame = cam.CFrame * CFrame.new(0, 0, -SKY)
+		end
+	end
+end
+
+function ShowStage.Play(name: string, seconds: number, build, opts): boolean
+	if playing then
+		return false
+	end
+	playing = true
+	local undo = {}
+	RollMusicDuck.Duck()
+	local ok, err = pcall(run, name, seconds, build, opts or {}, undo)
+	for i = #undo, 1, -1 do
+		pcall(undo[i])
+	end
+	RollMusicDuck.Restore()
+	playing = false
+	if not ok then
+		warn(`[{name}] {err}`)
+	end
+	return ok
+end
+
+return ShowStage

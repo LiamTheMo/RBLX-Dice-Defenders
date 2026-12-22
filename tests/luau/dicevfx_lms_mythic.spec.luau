@@ -88,6 +88,22 @@ local EXPECT = {
 		loops = { rift = true },
 		flare = 8,
 	},
+	M05 = {
+		abilities = { "trick", "cards", "encore", "finale_deal", "finale_storm", "finale_reveal" },
+		ult = { finale_deal = true, finale_storm = true, finale_reveal = true },
+		ultMove = "finale",
+		sprites = { "FxTex_M04_Card", "FxTex_M04_CardFan2" },
+		loops = {},
+		flare = 9,
+	},
+	M06 = {
+		abilities = { "thorn", "spore", "wildbloom", "wildbloom_hit", "harvest_gather", "harvest_vines", "harvest_bloom" },
+		ult = { harvest_gather = true, harvest_vines = true, harvest_bloom = true },
+		ultMove = "harvest",
+		sprites = { "FxTex_Leaf", "FxTex_BladeRose" },
+		loops = {},
+		flare = 10,
+	},
 }
 EXPECT.M01.loops = { terror_loop = true }
 EXPECT.M02.loops = {}

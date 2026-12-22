@@ -96,8 +96,31 @@ test("drops: valid items, rarer and smaller at half-hourly, sure and big at week
 	local dSure, dTotal = stats(Challenges.Find("Daily", 1, T))
 	local wSure, wTotal = stats(Challenges.Find("Weekly", 1, T))
 	expectEq(hSure, 0, "nothing is guaranteed at half-hourly")
-	expect(dSure >= 8 and wSure >= 8, "daily and weekly always pay ores and cores")
-	expect(hTotal < dTotal / 4 and dTotal < wTotal, "expected pay climbs by tier")
+	expect(dSure >= 3 and wSure >= 6, "daily and weekly always pay Epic and Legendary essence")
+	expect(hTotal < dTotal / 2 and dTotal < wTotal, "expected pay climbs by tier")
+	local counts, worlds, split = {}, {}, false
+	for day = 0, 59 do
+		local first, mods = nil, {}
+		for i = 1, 3 do
+			local e = Challenges.Find("Daily", i, T + day * DAY)
+			expect(not mods[e.Modifier], "the three dailies have different modifiers")
+			mods[e.Modifier] = true
+			local seen, n = {}, 0
+			for _, d in e.Drops do
+				expect(not seen[d.Id], "a kind is featured once")
+				seen[d.Id] = true
+				n += if Config.PoolOf(d.Id) == "Legendary" then 1 else 0
+			end
+			counts[n], worlds[e.World] = true, true
+			split = split or (first ~= nil and first ~= e.World)
+			first = first or e.World
+		end
+	end
+	expect(counts[2] and counts[3] and not counts[1] and not counts[4], "a daily features 2 or 3 Legendary kinds")
+	expect(split, "the dailies of one day can be on different maps")
+	for _, world in Config.Worlds() do
+		expect(worlds[world], "every released map comes up")
+	end
 	for _, pool in { "Epic", "Legendary", "Mythic" } do
 		local ids = {}
 		for _, d in Challenges.Find("Daily", 1, T).Drops do
@@ -107,20 +130,20 @@ test("drops: valid items, rarer and smaller at half-hourly, sure and big at week
 		end
 		expect(next(ids) ~= nil, "a daily features the " .. pool .. " pool")
 	end
-	-- the three dailies of a day show different hearts
-	local hearts = {}
+	-- every daily features the Mythic stone
+	local mythics = {}
 	for i = 1, 3 do
 		for _, d in Challenges.Find("Daily", i, T).Drops do
 			if table.find(EvoMats.Pools.Mythic, d.Id) then
-				hearts[d.Id] = true
+				mythics[d.Id] = true
 			end
 		end
 	end
 	local n = 0
-	for _ in hearts do
+	for _ in mythics do
 		n += 1
 	end
-	expectEq(n, #EvoMats.Pools.Mythic, "a day's dailies cover every heart")
+	expectEq(n, #EvoMats.Pools.Mythic, "a day's dailies cover every Mythic stone")
 end)
 
 -- Best case of `count` challenges of a tier for one material: count x the largest single drop of it.
@@ -130,16 +153,16 @@ local function maxPer(tier: string, id: string, count: number): number
 	return count * spec.Max
 end
 
-test("economy: no recipe can be bought with 2 half-hourly or daily challenges, even with perfect luck", function()
+test("economy: no recipe can be bought with 1 half-hourly or daily challenge, even with perfect luck", function()
 	for die, recipe in EvoMats.Recipe do
 		local rarity = Dice.Types[die].rarity
 		for stage in EvoMats.Amounts[rarity] do
 			for _, line in EvoMats.Cost(die, rarity, stage) do
-				if Config.PoolOf(line.Id) == "Epic" or Config.PoolOf(line.Id) == "Legendary" then -- hearts are gated by their own rarity
+				if Config.PoolOf(line.Id) == "Epic" or Config.PoolOf(line.Id) == "Legendary" then -- Prismatic is gated by its own rarity
 					for _, tier in { "Half", "Daily" } do
 						expect(
-							maxPer(tier, line.Id, 2) < line.Amount,
-							`{die} stage {stage}: 2 {tier} challenges can never cover {line.Id} x{line.Amount}`
+							maxPer(tier, line.Id, 1) < line.Amount,
+							`{die} stage {stage}: a single {tier} challenge can never cover {line.Id} x{line.Amount}`
 						)
 					end
 				end
@@ -149,7 +172,7 @@ test("economy: no recipe can be bought with 2 half-hourly or daily challenges, e
 end)
 
 test(
-	"economy: the cheapest evolution is about 3 dailies of ores and cores; a weekly alone cannot finish any evolution",
+	"economy: the cheapest evolution is about 3 dailies of essence; a weekly alone cannot finish any evolution",
 	function()
 		local cost = EvoMats.Cost("L01", "Legendary", 1)
 		local worstDays = 0
@@ -157,7 +180,8 @@ test(
 			local pool = Config.PoolOf(line.Id)
 			if pool then
 				local spec = Config.Tiers.Daily.Drops[pool]
-				local avg = spec.Chance * (spec.Min + spec.Max) / 2
+				local featured = math.min(1, (spec.Count + spec.MaxCount) / 2 / #EvoMats.Pools[pool]) -- how often this kind is on offer
+				local avg = featured * spec.Chance * (spec.Min + spec.Max) / 2
 				local dailies = line.Amount / avg
 				expect(dailies >= 2.5 and dailies <= 4.5, `{line.Id}: about 3-4 dailies on average (got {dailies})`)
 				worstDays = math.max(worstDays, dailies)
@@ -187,18 +211,18 @@ test(
 )
 
 test(
-	"recipes: every evolvable die has one, with unique ore and core pairs, hearts only on Mythic and Secret",
+	"recipes: every evolvable die has one, with a unique Legendary set, Prismatic only on Mythic and Secret",
 	function()
 		local seen = {}
 		for _, die in EvoMats.RelicDice do
 			local r = EvoMats.Recipe[die]
 			expect(r ~= nil and EvoMats.Relic[die] ~= nil, die .. " has a recipe and a relic")
 			expect(Inventory.Items["Relic" .. die] ~= nil, die .. " relic is an inventory item")
-			local key = table.concat(r.Epic, ",") .. "|" .. table.concat(r.Legendary, ",")
-			expect(not seen[key], die .. " has a unique ore/core pair")
+			local key = table.concat(r.Legendary, ",")
+			expect(not seen[key], die .. " has a unique Legendary set")
 			seen[key] = true
 			local rarity = Dice.Types[die].rarity
-			expectEq(r.Mythic ~= nil, rarity ~= "Legendary", die .. " heart only for Mythic and Secret")
+			expectEq(r.Mythic ~= nil, rarity ~= "Legendary", die .. " Prismatic only for Mythic and Secret")
 			expect(EvoMats.Relic[die].Chance > 0 and EvoMats.Relic[die].Chance <= 1, "a relic chance")
 		end
 		local n = 0
@@ -209,17 +233,36 @@ test(
 	end
 )
 
+test("relics: every die item drops in Ranger, and every level of an open world has one", function()
+	local Ranger = require(game:GetService("ServerScriptService").Server.Rules.Ranger)
+	local seen, n = {}, 0
+	for world = 1, 4 do
+		for level = 1, 3 do
+			local drops = Ranger.Drops(world, level)
+			expect(not table.find(Config.Worlds(), world) or #drops > 0, `World {world} level {level} drops something`)
+			for _, d in drops do
+				expect(not seen[d.Id], d.Id .. " drops in one place")
+				seen[d.Id], n = true, n + 1
+			end
+		end
+	end
+	expectEq(n, #EvoMats.RelicDice, "all of them")
+	for _, w in Config.Worlds() do
+		expect(w <= 3, "a newly opened world: check its Ranger levels above")
+	end
+end)
+
 test("claim: one pay per key, rolled materials, Gems and Trait Crystals", function()
 	local p = fresh()
 	local d = Challenges.Find("Daily", 1, T)
 	local ok, paid = Challenges.Claim(p, d.Key, T, Random.new(5))
 	expect(ok and Rewards.Valid(paid), "paid a valid bundle")
 	expectEq(p.Gems, ProfileSchema.Default().Gems + Config.Tiers.Daily.Gems, "flat gems")
-	local ores = 0
+	local violet = 0
 	for _, id in EvoMats.Pools.Epic do
-		ores += p.Items[id] or 0
+		violet += p.Items[id] or 0
 	end
-	expect(ores >= 4 * 3 and ores <= 4 * 4, "every ore paid 3-4 copies")
+	expect(violet >= 6 and violet <= 8, "Violet paid 6-8 copies")
 	expect(p.Challenges[d.Key] == true, "flag set")
 	local items = table.clone(p.Items)
 	local again, code = Challenges.Claim(p, d.Key, T + 10, Random.new(5))
@@ -257,13 +300,13 @@ test("roll: chances behave (seeded)", function()
 	local rng = Random.new(99)
 	local hits, trials = 0, 4000
 	for _ = 1, trials do
-		if next(Challenges.Roll({ { Id = "OreJade", Chance = 0.10, Min = 1, Max = 1 } }, rng)) then
+		if next(Challenges.Roll({ { Id = "EssenceViolet", Chance = 0.10, Min = 1, Max = 1 } }, rng)) then
 			hits += 1
 		end
 	end
 	expect(hits > trials * 0.07 and hits < trials * 0.13, `10% roll hit {hits}/{trials}`)
-	local always = Challenges.Roll({ { Id = "OreJade", Chance = 1, Min = 3, Max = 4 } }, rng)
-	expect(always.OreJade >= 3 and always.OreJade <= 4, "sure drops pay inside the range")
+	local always = Challenges.Roll({ { Id = "EssenceViolet", Chance = 1, Min = 3, Max = 4 } }, rng)
+	expect(always.EssenceViolet >= 3 and always.EssenceViolet <= 4, "sure drops pay inside the range")
 end)
 
 test("view: shape, locked until World 1 is cleared", function()

@@ -121,6 +121,8 @@ local ROSTER = {
 	{ "M02", "Solstice", "Dawn Strike", "Sun Peak", "Eclipse", "High Noon" },
 	{ "M03", "Hellrush", "Hell Gate", "Rush Hour", "Inferno Form", "Hellbent" },
 	{ "M04", "Twin Void", "Void Walker", "Twin Peak", "Two Become One", "Void Eternal" },
+	{ "M05", "Joker", "Opening Trick", "Full House", "Wild Hand", "Last Laugh" },
+	{ "M06", "Growth", "First Sprout", "Tall Canopy", "Deep Roots", "Evergreen" },
 	{ "S01", "Abductor", "Tractor Beam", "Mothership Peak", "Abduction", "Total Takeover" },
 	{ "S02", "Ruinshrine", "Shrine Awakens", "Ruin Peak", "Desecration", "Shrine of Ruin" },
 	{ "S03", "Revenant", "Shadow Roll", "Sovereign Peak", "Arise", "Monarch Reborn" },
@@ -183,7 +185,7 @@ local SHOWCASE = {
 
 local DiceQuestDefs = {}
 
-DiceQuestDefs.Ids = {} -- the 64 ids in roster order
+DiceQuestDefs.Ids = {} -- the 66 ids in roster order
 local BY_ID = {}
 for _, row in ROSTER do
 	local id = row[1]

@@ -95,10 +95,11 @@ Kits.Kits = {
 		{ From = 0.67, Abilities = { "PaleGarden", "FrozenLotus", "WinterMirror", "RimeNeedles", "FrostFans" }, Interval = 11 },
 	}),
 	-- World 3
-	ShrineBeast = kit(3, 15, {
-		{ From = 0, Abilities = { "CurseTalisman" } },
-		{ From = 0.34, Abilities = { "CurseTalisman", "SpiritCall", "Stampede" } },
-		{ From = 0.67, Abilities = { "SpiritCall", "CurseTalisman", "Stampede" }, Interval = 12 },
+	-- Highway Hag (W3B1): she sprints the road and ties dice up in her hair, then collects a burning toll, then howls a tunnel open.
+	HighwayHag = kit(3, 13, {
+		{ From = 0, Abilities = { "HighwayDash", "HairSnare" } },
+		{ From = 0.34, Abilities = { "EmberToll", "HighwayDash", "HairSnare" } },
+		{ From = 0.67, Abilities = { "TunnelHowl", "HairSnare", "EmberToll", "HighwayDash" }, Interval = 11 },
 	}),
 	CoreMothership = kit(3, 15, {
 		{ From = 0, Abilities = { "AbductionBeam" } },
@@ -133,7 +134,7 @@ Kits.Kits = {
 Kits.Assign = {
 	[1] = { GoblinKing = "HiveSovereign", CursedKing = "HexWarlord", CourtJester = "CrimsonKnight" }, -- RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
 	[2] = { AvalancheKing = "CrescentReaper", BlizzardShaman = "MeridianFist", IceDragon = "LotusOracle" },
-	[3] = { GoblinKing = "ShrineBeast", CursedKing = "CoreMothership", CourtJester = "BlackMound" },
+	[3] = { GoblinKing = "HighwayHag", CursedKing = "CoreMothership", CourtJester = "BlackMound" },
 	[4] = { AvalancheKing = "PatchworkCalamity", BlizzardShaman = "EmberColossus", IceDragon = "GroveTitan" },
 }
 

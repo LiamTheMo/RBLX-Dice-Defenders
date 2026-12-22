@@ -11,8 +11,6 @@ local Players = game:GetService("Players")
 local NetClient = require(script.Parent.NetClient)
 local RewardFx = require(script.Parent.RewardFx)
 local RollCutscene = require(script.Parent.Roll.Cutscene.RollCutscene)
-local RollCutsceneSounds = require(script.Parent.Roll.Cutscene.RollCutsceneSounds)
-local RollMusicDuck = require(script.Parent.Roll.Cutscene.RollMusicDuck)
 local RollRevealView = require(script.Parent.Roll.RollRevealView)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiSounds = require(script.Parent.UiSounds)
@@ -65,23 +63,16 @@ local function playRoll(result, deps, done)
 				if RollCutscene.IsActive() then
 					RollCutscene.Abort()
 				end
-				RollMusicDuck.Restore()
 				gui:Destroy()
 				done()
 			end,
 		})
 	end
 	if RollCutscene.Available("Lobby") then
-		RollMusicDuck.Duck()
 		RollCutscene.Start({
 			reduced = reduced,
 			hideUi = deps.hideUi,
 			onDone = reveal, -- at the black point: the popup arrives under the black, then the director fades back in
-			onCue = function(name, pitch, volume)
-				if name ~= "Duck" and name ~= "Unduck" then
-					RollCutsceneSounds.Play(name, pitch, volume)
-				end
-			end,
 		})
 		local remaining = RollCutscene.Known(result)
 		task.delay(remaining + 4, reveal) -- watchdog: never strand the player in the cutscene

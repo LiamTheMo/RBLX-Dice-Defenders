@@ -4,7 +4,7 @@
 
 **Mender · Shapeling · Swarmer · Ardent · Umbra**
 
-Keep a high-pip attacker on the board. Umbra copies the board's highest pip count when summoned or rolled from a merge. Merge Shapelings beside the die you want to repeat. Mender can push a Swarmer from 2 to 3 pips, unlocking its hatch. A pair of Ardents gives you a burst against a crowd, so save the merge until enemies are in range.
+Keep a high-pip attacker on the board. Umbra copies the board's highest pip count minus 2 when summoned or rolled from a merge. Merge Shapelings beside the die you want to repeat. Mender can push a Swarmer from 2 to 3 pips, unlocking its hatch. A pair of Ardents gives you a burst against a crowd, so save the merge until enemies are in range.
 
 ## Co-op
 
@@ -39,3 +39,27 @@ World 1 Infinite, seeds 1–12 for each lineup, level 1 with no traits, mastery 
 | Co-op control · C01 C02 R04 R12 E09 + same damage deck | 25 | 21–30 | |
 
 The results compare complete decks with a simple automated play style. They do not isolate individual abilities or establish the strongest deck across all levels. The Solo deck hatched a copy in 5 of 12 runs. The automated player spent other pairs as soon as it filled the board, even if Ardent had no target.
+
+## Meta decks, 2026-12-22 (Solo Infinite, simulated)
+
+Every die at its top level, no traits, masteries or evolution, simple automatic player. Mean wave reached (World 2: 16 seeds, World 1: 12 seeds; about 1 to 2 waves of error):
+
+| Deck | World 2 | World 1 |
+| --- | ---: | ---: |
+| **Monarch and Knight:** Revenant · Sanguine · Growth · Sealcube · Soulmold | 74.7 | 95.8 |
+| Same with Abductor for Soulmold | 71.1 | 94.9 |
+| **Cursed Shrine:** Ruinshrine · Abductor · Growth · Sealcube · Dream Rail | 70.6 | 94.1 |
+| Same with Revenant for Dream Rail | 70.6 | 91.1 |
+| Best deck found with Umbra: Umbra · Sealcube · Hellrush · Growth · Revenant | 68.8 | 91.8 |
+| The old best: Umbra · Sealcube · Joker · Abductor · Revenant | 59.1 | 80.5 |
+
+One-swap searches over 26 dice from three different starting decks (one of them the best Umbra deck) all ended on one of the first two groups; the search from the Umbra deck moved to Monarch and Knight by itself.
+
+What changed to get here:
+- **Umbra** copies the highest pip count minus 2 (was: the highest).
+- **Revenant and Sanguine** each get +60% damage and +30% attack speed from pip 3 while the other is on the board.
+- **Abductor** tugs the same enemy at most once every 3 s, all Abductors together. Without a limit a board of them held the lane almost for good: matches averaged 2 to 4 hours.
+
+Still open:
+- **Growth and Sealcube are in every top deck.** Growth is the next nerf candidate if fifth-slot variety matters.
+- Not simulated: evolved dice, traits, Co-op, 1v1, World 3, real players.

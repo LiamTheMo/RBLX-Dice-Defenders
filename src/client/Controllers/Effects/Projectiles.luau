@@ -671,6 +671,9 @@ function Projectiles.Marker(parent: Folder, record, reducedMotion: boolean, enem
 	if not style then
 		return
 	end
+	if record.CopiedCell then
+		style = styles.E01 -- a Joker's copy sends the new die's type: only the Mirror style draws a link between two dice
+	end
 	if record.CopiedCell or record.TransformedCell then
 		-- no enemy: the folder stands in as the target (only its Parent is read); the redirect overrides the aim
 		local stub = { part = parent, speed = 0, spawnAt = 0, lift = 0, hp = 0 }

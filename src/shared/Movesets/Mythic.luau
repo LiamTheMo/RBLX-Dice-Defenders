@@ -255,4 +255,61 @@ return {
 			},
 		},
 	},
+
+	-- M05 Joker: its real ability is the board one (Dice.Types.M05.joker). In a fight: a card trick every few hits, then the whole deck.
+	M05 = {
+		moves = {
+			{
+				id = "trick",
+				pip = 3,
+				on = "Nth",
+				every = 5,
+				effects = { { fx = "Dmg", shape = "Target", mul = 2.5 } },
+			},
+			{ id = "poker", pip = 5, on = "Passive", dmg = 0.15, spd = 0.1 },
+			{
+				id = "cards",
+				pip = 7,
+				evo = 1,
+				on = "Hit",
+				effects = { { fx = "Dmg", shape = "Rand", count = 2, mul = 0.25 } },
+			},
+			{ id = "encore", pip = 7, evo = 2, on = "Hit", chance = 0.25, effects = { { fx = "Repeat", mul = 1 } } },
+		},
+		capstone = {
+			scale = { dmg = 1.5 },
+			moves = {
+				{ id = "finale", on = "Nth", every = 15, effects = { { fx = "Dmg", shape = "All", mul = 2 } } },
+			},
+		},
+	},
+
+	-- M06 Growth: its real ability is the timer (Dice.Types.M06.sprout). At pip 7 it stops growing and stays, so its pip 7 is a fighter's.
+	M06 = {
+		moves = {
+			{
+				id = "thorn",
+				pip = 3,
+				on = "Nth",
+				every = 4,
+				effects = { { fx = "Dmg", shape = "Zone", mul = 1, radius = 8 } },
+			},
+			{ id = "roots", pip = 5, on = "Passive", dmg = 0.15, spd = 0.1 },
+			{
+				id = "spore",
+				pip = 7,
+				evo = 1,
+				on = "Nth",
+				every = 6,
+				effects = { { fx = "Dmg", shape = "Zone", mul = 2, radius = 10 } },
+			},
+			{ id = "wildbloom", pip = 7, evo = 2, on = "Cd", every = 12, effects = { { fx = "Dmg", shape = "All", mul = 3 } } },
+		},
+		capstone = {
+			scale = { dmg = 1.5 },
+			moves = {
+				{ id = "harvest", on = "Nth", every = 12, effects = { { fx = "Dmg", shape = "All", mul = 2.5 } } },
+			},
+		},
+	},
 }

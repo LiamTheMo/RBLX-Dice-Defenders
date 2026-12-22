@@ -56,6 +56,8 @@ DiceOverhaul.MoveRouted = table.freeze({
 	M02 = true, -- Mythic identity VFX (M01 is already overhauled)
 	M03 = true,
 	M04 = true,
+	M05 = true,
+	M06 = true,
 }) :: { [string]: boolean }
 
 function DiceOverhaul.Routes(typeId: string): boolean

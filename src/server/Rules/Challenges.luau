@@ -20,8 +20,9 @@ local MODULUS = 2147483647
 Challenges.KINDS = table.freeze({ "Half", "Daily", "Weekly" })
 
 -- Park-Miller stream: integer-exact in doubles (x * 48271 < 2^53). Returns next(n) -> 1..n.
+-- The seed is squared: neighbouring seeds a fixed step apart would make the picks follow a pattern from one window to the next.
 local function stream(seed: number)
-	local x = seed % (MODULUS - 1) + 1
+	local x = (seed % MODULUS) ^ 2 % (MODULUS - 1) + 1
 	local function step(): number
 		x = x * 48271 % MODULUS
 		return x
@@ -46,35 +47,39 @@ local function weekStart(week: number): number
 	return (week * 7 - 3) * DAY
 end
 
--- The featured drops of a tier entry: per pool, Count kinds of a shuffle rotated by the slot (so a day's three dailies feature different
--- hearts), each with the tier's chance and copies.
-local function dropsOf(tier, rand, slot: number)
+-- The featured drops of a tier entry: per pool, Count..MaxCount random kinds, each with the tier's chance and copies.
+local function dropsOf(tier, rand)
 	local out = {}
 	for _, pool in { "Epic", "Legendary", "Mythic" } do
 		local spec = tier.Drops[pool]
 		local ids = shuffled(EvoMats.Pools[pool], rand)
-		for i = 1, math.min(spec.Count, #ids) do
-			table.insert(
-				out,
-				{ Id = ids[(i - 1 + slot - 1) % #ids + 1], Chance = spec.Chance, Min = spec.Min, Max = spec.Max }
-			)
+		for i = 1, math.min(spec.Count + rand(spec.MaxCount - spec.Count + 1) - 1, #ids) do
+			table.insert(out, { Id = ids[i], Chance = spec.Chance, Min = spec.Min, Max = spec.Max })
 		end
 	end
 	return out
 end
 
-local function entry(kind: string, index: number, rand, key: string, startsAt: number, endsAt: number)
+local function entry(
+	kind: string,
+	index: number,
+	rand,
+	key: string,
+	startsAt: number,
+	endsAt: number,
+	modifier: string?
+)
 	local tier = Config.Tiers[kind]
 	local worlds = Config.Worlds()
 	return {
 		Key = key,
 		Kind = kind,
 		Index = index,
-		Modifier = Config.Order[rand(#Config.Order)],
+		Modifier = modifier or Config.Order[rand(#Config.Order)],
 		World = worlds[rand(#worlds)],
 		HpMul = Config.HpMul(kind),
 		RewardMul = tier.RewardMul,
-		Drops = dropsOf(tier, rand, index),
+		Drops = dropsOf(tier, rand),
 		Gems = tier.Gems,
 		TraitCrystals = tier.TraitCrystals,
 		StartsAt = startsAt,
@@ -87,7 +92,9 @@ local function half(n: number)
 end
 
 local function daily(day: number, index: number)
-	return entry("Daily", index, stream(day * 7 + 5), `D{day}_{index}`, day * DAY, (day + 1) * DAY)
+	-- its own seed per slot: each of the day's three picks its own map and essence; the three modifiers always differ
+	local modifier = shuffled(Config.Order, stream(day * 7 + 3))[index]
+	return entry("Daily", index, stream(day * 7 + 3 + index), `D{day}_{index}`, day * DAY, (day + 1) * DAY, modifier)
 end
 
 local function weekly(week: number)

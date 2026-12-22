@@ -23,7 +23,6 @@ local SHAPES = {
 	Banner = { Enum.PartType.Cylinder, Vector3.new(4, 1.2, 1.2) },
 	DrumSkin = { Enum.PartType.Cylinder, Vector3.new(0.8, 3, 3) },
 	ParrySword = { Enum.PartType.Block, Vector3.new(0.5, 4.2, 1.2) },
-	Talisman = { Enum.PartType.Block, Vector3.new(0.4, 3, 1.8) },
 	BarrierTalisman = { Enum.PartType.Block, Vector3.new(0.4, 3.4, 2.2) },
 }
 

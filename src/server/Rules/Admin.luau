@@ -1,9 +1,15 @@
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local EvoMats = require(script.Parent.Parent.Config.EvoMats)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local Passes = require(script.Parent.Parent.Config.Passes)
+local RangerConfig = require(script.Parent.Parent.Config.Ranger)
+local Stages = require(script.Parent.Parent.Config.Stages)
+local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
+local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Economy = require(script.Parent.Economy)
+local Evolution = require(script.Parent.Evolution)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local Rewards = require(script.Parent.Rewards)
@@ -60,8 +66,25 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Unlock" then -- every die at its max level and every pass
 		return kind == "All" and id == "UNLOCK" and quantity == 0
 	end
+	if action == "Evolution" then -- `quantity` of every evolution material
+		return kind == "Items" and id == "EVOLUTION" and Validate.IsInt(quantity, 1, Economy.MAX)
+	end
 	if action == "World" then -- test hook: set the target's next run to World 1-4
 		return kind == "World" and (id == "1" or id == "2" or id == "3" or id == "4") and quantity == 0
+	end
+	if action == "Stages" then -- clears every Story stage and Ranger level of every world
+		return kind == "All" and id == "STAGES" and quantity == 0
+	end
+	if action == "Level" then -- an owned die's level, up to its rarity's cap
+		return kind == "Dice"
+			and Dice.Types[id] ~= nil
+			and Validate.IsInt(quantity, 1, Progression.MaxLevel(Dice.Types[id].rarity))
+	end
+	if action == "Evo" then -- an owned die's evolution stage, 0 = none
+		return kind == "Dice" and Dice.Types[id] ~= nil and Validate.IsInt(quantity, 0, Evolution.MaxStage(id))
+	end
+	if action == "Trait" then -- an owned die's active trait: kind = the trait id, "" removes it
+		return (kind == "" or TraitDefs.ById[kind] ~= nil) and Dice.Types[id] ~= nil and quantity == 0
 	end
 	if action == "Revoke" then
 		return kind == "Dice" and #id > 0 and quantity == 1
@@ -94,6 +117,38 @@ function Admin.Apply(profile, action, kind, id, quantity)
 			profile.GrantedPasses[passId] = true
 		end
 		return true
+	end
+	if action == "Stages" then
+		for world = 1, Worlds.Count do
+			for stage = 1, Stages.Count do
+				profile.StagesCleared[Stages.Flag(world, stage)] = true
+			end
+			for level = 1, RangerConfig.Levels do
+				profile.StagesCleared[RangerConfig.Flag(world, level)] = true
+			end
+		end
+		return true
+	end
+	if action == "Level" or action == "Evo" or action == "Trait" then
+		local die = profile.Dice[id]
+		if not die then
+			return false, "NotOwned"
+		end
+		if action == "Level" then
+			die.Level = quantity
+		elseif action == "Evo" then
+			die.Evo = if quantity > 0 then quantity else nil
+		else
+			die.Trait = if kind ~= "" then kind else nil
+		end
+		return true
+	end
+	if action == "Evolution" then
+		local items = {}
+		for itemId in EvoMats.Items do
+			items[itemId] = quantity
+		end
+		return Rewards.Apply(profile, { Items = items })
 	end
 	if action == "Reset" then
 		local fresh = ProfileSchema.Migrate(nil)

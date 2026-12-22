@@ -12,19 +12,20 @@ local UserInputService = game:GetService("UserInputService")
 
 local TweenService = game:GetService("TweenService")
 
-local CastButton = require(script.Parent.CastButton)
 local DropCutscene = require(script.Parent.Play.DropCutscene.DropCutscene)
 local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local FlashStepLogic = require(script.Parent.FlashStepLogic)
 local LoadingScreen = require(script.Parent.LoadingScreen)
+local RarityCell = require(script.Parent.RarityCell)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
+local SharedSprites = require(script.Parent.SharedSprites)
 local UiKit = require(script.Parent.UiKit)
 
 local FlashStepController = {}
 
 local player = Players.LocalPlayer
 local BIND = "FlashStepCamera"
-local STREAK_COUNT = 7
+local FlashStepFx = require(script.Parent.Effects.FlashStepFx)
 local STEP_SPACING = 4 -- studs between ground probes along the path
 local BLOCKED = {
 	[Enum.HumanoidStateType.Dead] = true,
@@ -36,6 +37,8 @@ local BLOCKED = {
 }
 
 local SHADOW = Color3.fromRGB(12, 10, 18)
+local INK = Color3.fromRGB(9, 14, 24) -- the lobby HUD's outline
+local DASH_HUE = Color3.fromRGB(80, 170, 255)
 
 local gui: ScreenGui? = nil
 local button: any = nil
@@ -142,38 +145,6 @@ local function shadowCoat(character: Model): Highlight
 	return h
 end
 
--- Blurred speed lines: soft camera-facing beams along the dash direction that thin out and vanish.
-local function streaks(position: Vector3, dir: Vector3)
-	if reduced() then
-		return
-	end
-	local p = Instance.new("Part")
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency = true, false, false, false, 1
-	p.Size = Vector3.one
-	p.CFrame = CFrame.lookAt(position, position + dir)
-	p.Parent = workspace
-	for i = 1, STREAK_COUNT do
-		local x = (i / (STREAK_COUNT + 1) - 0.5) * 5
-		local y = (((i * 37) % 11) / 11 - 0.5) * 5
-		local half = 3 + (i % 3)
-		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-		a0.Position, a1.Position = Vector3.new(x, y, -half), Vector3.new(x, y, half)
-		a0.Parent, a1.Parent = p, p
-		local b = Instance.new("Beam")
-		b.Attachment0, b.Attachment1 = a0, a1
-		b.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		b.TextureMode = Enum.TextureMode.Stretch
-		b.FaceCamera = true
-		b.Color = ColorSequence.new(SHADOW)
-		b.Transparency = NumberSequence.new(0.35)
-		b.LightEmission = 0
-		b.Width0, b.Width1 = 0.7, 0.7
-		b.Parent = p
-		TweenService:Create(b, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Width0 = 0, Width1 = 0 }):Play()
-	end
-	Debris:AddItem(p, 0.5)
-end
-
 local function stopCamera()
 	RunService:UnbindFromRenderStep(BIND)
 	local camera = workspace.CurrentCamera
@@ -223,10 +194,12 @@ local function finish(s: { [string]: any })
 	if root then
 		local v = root.AssemblyLinearVelocity
 		root.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0) -- hand control back at rest; the humanoid re-accelerates
-		streaks(root.Position, s.dir)
 	end
 	if humanoid then
 		humanoid.AutoRotate = s.autoRotate
+	end
+	if s.fx then
+		s.fx.finish(s.t < FlashStepLogic.DURATION)
 	end
 	local alive = humanoid ~= nil and humanoid.Health > 0
 	fadeBody(s.saved, false, if alive then FlashStepLogic.REAPPEAR else 0) -- death: restore at once
@@ -274,7 +247,9 @@ function FlashStepController.Step()
 	}
 	step = s
 	humanoid.AutoRotate = false
-	streaks(root.Position, dir)
+	if not reduced() then
+		s.fx = FlashStepFx.Start(character, root, dir, length, SettingsLogic.get("effectsQuality") == "High")
+	end
 	Feedback.Play("FlashVanish", "sfxVolume")
 	fadeBody(s.saved, true, FlashStepLogic.VANISH)
 	RunService:UnbindFromRenderStep(BIND)
@@ -292,6 +267,9 @@ function FlashStepController.Step()
 		local v = r.AssemblyLinearVelocity
 		r.CFrame = CFrame.lookAt(r.Position + dir * delta, r.Position + dir * (delta + 1))
 		r.AssemblyLinearVelocity = Vector3.new(dir.X, 0, dir.Z) * (delta / math.max(dt, 1e-3)) + Vector3.yAxis * v.Y
+		if s.fx then
+			s.fx.advance(r.Position, want / length)
+		end
 		if s.t >= FlashStepLogic.DURATION then
 			finish(s)
 			Feedback.Play("FlashArrival", "sfxVolume")
@@ -307,6 +285,19 @@ local function cancel()
 	stopCamera()
 end
 
+-- A guide or first-match step has blacked out the screen: its bars swallow taps, so the button would do nothing.
+local function blackedOut(): boolean
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	for _, name in { "WalkthroughDim", "FirstRunDim" } do
+		local dim = pg and pg:FindFirstChild(name)
+		local bar = dim and dim:IsA("ScreenGui") and dim.Enabled and dim:FindFirstChild("Dim1")
+		if bar and bar:IsA("GuiObject") and bar.Visible then
+			return true
+		end
+	end
+	return false
+end
+
 local function updateButton()
 	local _, humanoid = parts()
 	local show = humanoid ~= nil
@@ -314,39 +305,85 @@ local function updateButton()
 		and not LoadingScreen.Active
 		and not DropCutscene.IsActive()
 		and not menuOpen()
-	local ready = show and canStep()
-	button.Update({ State = if not show then "none" elseif ready then "ready" else "cooling", Fill = 1, CanTap = ready })
+		and not blackedOut()
+	button.Hit.Visible = show
+	button.Art.GroupTransparency = if show and canStep() then 0 else 0.45
 end
 
--- Touch devices only (no keyboard): a round chevron button up and to the left of the jump button.
+-- Touch devices only (no keyboard): a round button up and to the left of the jump button, in the style of the lobby's menu cells.
 local function buildButton()
 	gui = UiKit.make("ScreenGui", {
 		Name = "FlashStep",
 		ResetOnSpawn = false,
 		DisplayOrder = 5, -- below the lobby menus (6) and the Hud (7)
 		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, player:WaitForChild("PlayerGui"))
-	button = CastButton.Create(gui :: ScreenGui, FlashStepController.Step)
-	local hit: TextButton = button.Hit
-	hit.AnchorPoint = Vector2.new(1, 1)
-	hit.Position = UDim2.new(1, -130, 1, -130)
-	local star = hit:FindFirstChild("Star")
-	if star then
-		star:Destroy() -- replaced by the chevrons below
+	local round = UDim.new(0.5, 0)
+	local pal = RarityCell.palette(DASH_HUE)
+	local hit = UiKit.make("ImageButton", {
+		Name = "Dash",
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -124, 1, -124),
+		Size = UDim2.fromOffset(68, 68),
+		Visible = false,
+	}, gui)
+	local art = UiKit.make("CanvasGroup", { -- one group, so it dims as a whole while the dash is not ready
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 8, 1, 8), -- room for the outline
+	}, hit)
+	local scale = UiKit.make("UIScale", {}, art)
+	local function disc(parent: Instance, inset: number, color: ColorSequence, rotation: number)
+		local d = UiKit.make("Frame", {
+			BackgroundColor3 = UiKit.WHITE,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -inset, 1, -inset),
+		}, parent)
+		UiKit.make("UICorner", { CornerRadius = round }, d)
+		UiKit.make("UIGradient", { Color = color, Rotation = rotation }, d)
+		return d
 	end
-	for i = 0, 1 do
-		for _, sign in { 1, -1 } do
-			UiKit.make("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, -6 + i * 12, 0.5, sign * 5),
-				Size = UDim2.fromOffset(16, 4),
-				Rotation = sign * 40,
-				BackgroundColor3 = Color3.fromRGB(190, 225, 255),
-				BorderSizePixel = 0,
-				ZIndex = 10,
-			}, hit)
-		end
-	end
+	disc(art, 0, ColorSequence.new(INK), 0)
+	disc(art, 7, ColorSequence.new(pal.Rim[2], pal.Rim[1]), 90)
+	local face = disc(art, 14, ColorSequence.new(pal.Fill[2], pal.Fill[1]), 45)
+	local pattern = UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = RarityCell.PatternImage,
+		ImageTransparency = 0.72,
+		Size = UDim2.fromScale(1, 1),
+	}, face)
+	UiKit.make("UICorner", { CornerRadius = round }, pattern)
+	UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = SharedSprites.GameFastForward.Image,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromOffset(36, 36),
+		ZIndex = 2,
+	}, art)
+	local label = UiKit.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = Enum.Font.FredokaOne,
+		Text = "Dash",
+		TextSize = 15,
+		TextColor3 = UiKit.WHITE,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -11),
+		Size = UDim2.new(1, 0, 0, 16),
+		ZIndex = 3,
+	}, art)
+	UiKit.make("UIStroke", { Color = INK, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, label)
+	UiKit.wire(hit, function(state)
+		scale.Scale = if state == "Pressed" then 0.9 else 1
+	end)
+	hit.Activated:Connect(FlashStepController.Step) -- Step itself refuses while it is not ready
+	button = { Hit = hit, Art = art }
 end
 
 function FlashStepController.Start()
@@ -375,7 +412,7 @@ function FlashStepController.Destroy()
 	end
 	table.clear(conns)
 	if button then
-		button.Destroy()
+		button.Hit:Destroy()
 		button = nil
 	end
 	if gui then

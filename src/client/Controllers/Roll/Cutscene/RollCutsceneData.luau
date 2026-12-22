@@ -15,19 +15,18 @@ end
 local Data = {}
 
 Data.ORDER = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" } -- lowest to highest
-Data.LIFT = 1.5 -- die and ring centres rise to D = (0, LIFT, 0) over shot 1
+Data.LIFT = 1.5 -- the die centre rises to D = (0, LIFT, 0) over shot 1
 Data.DIE_HALF = 5
 Data.DIE_BEVEL = 0.95
 Data.DIE_CIRCUM = 7.96
-Data.PLATFORM_Y = -16.3 -- spiral disc centre in L
+Data.PLATFORM_Y = -19.4 -- the glowing cup of the flower under the die (y 27.4 in the lobby), in L
 Data.HOLD_AT = 0.30 -- tau holds here until the rarity is known (only shared beats before it)
 Data.REDUCED_HOLD_AT = 0.27 -- reduced motion: holds before the single colour tween
 Data.PREKNOWN_SHOT = 0.6 -- pre-known camera alpha = tau / 0.6 into the player -> W move
 Data.BLEND_IN = 0.25 -- crossfade from the live camera onto the rarity timeline when known
 Data.WATCHDOG = 14 -- seconds after the press with no Known
 Data.WATCHDOG_PAD = 2 -- after Known: deadline = tK + total - tauK + pad
-Data.SPEED_EASE = 0.25 -- ring mult and tumble omega ease to a new stage over this
-Data.MIN_CLEAR = 0.6 -- ring tube to die surface, studs
+Data.SPEED_EASE = 0.25 -- orbit mult and tumble omega ease to a new stage over this
 
 -- One row per stage. Stage 6 (Secret crimson) is only reached by Rarities.Secret.crimson, never by a colour event.
 Data.Stages = {
@@ -39,10 +38,7 @@ Data.Stages = {
 		speed = 1.00,
 		tumbleRad = 1.60,
 		brightness = 0.6,
-		density = 1.0,
-		trailLife = 0.15,
 		tintMix = 0.10,
-		bloom = 0.2,
 	},
 	{
 		name = "Rare",
@@ -52,10 +48,7 @@ Data.Stages = {
 		speed = 1.25,
 		tumbleRad = 2.00,
 		brightness = 0.7,
-		density = 1.4,
-		trailLife = 0.18,
 		tintMix = 0.14,
-		bloom = 0.3,
 	},
 	{
 		name = "Epic",
@@ -65,10 +58,7 @@ Data.Stages = {
 		speed = 1.50,
 		tumbleRad = 2.40,
 		brightness = 0.8,
-		density = 1.9,
-		trailLife = 0.22,
 		tintMix = 0.18,
-		bloom = 0.4,
 	},
 	{
 		name = "Legendary",
@@ -78,10 +68,7 @@ Data.Stages = {
 		speed = 1.80,
 		tumbleRad = 2.88,
 		brightness = 0.9,
-		density = 2.4,
-		trailLife = 0.26,
 		tintMix = 0.22,
-		bloom = 0.5,
 	},
 	{
 		name = "Mythic",
@@ -91,17 +78,15 @@ Data.Stages = {
 		speed = 2.20,
 		tumbleRad = 3.52,
 		brightness = 1.0,
-		density = 3.0,
-		trailLife = 0.30,
 		tintMix = 0.26,
-		bloom = 0.6,
 	},
-	{ name = "Secret", surface = "#D21E26", fx = "#FF3B3B", pips = "#F4F5FA" },
+	{ name = "Secret", surface = "#0D0306", fx = "#FF2A35", pips = "#FF2A35" },
 }
+Data.IDLE_LIGHT = "#B45CFF" -- the station's violet, before the first colour
 Data.PIP_DARK = "#1E2350"
 Data.PIP_LIGHT = "#F4F5FA"
 
-Data.Sweep = { seconds = 0.6, hoopTravel = 7, hoopRadius = 7.2, shellScale = 1.015, lighten = 0.35 }
+Data.Sweep = { seconds = 0.6, shellScale = 1.015, lighten = 0.35 }
 
 Data.Camera = {
 	phi = 10,
@@ -109,8 +94,6 @@ Data.Camera = {
 	fovPush = 34, -- face half-width at d 10.5 and aspect 2.78 = 4.25 < flat face 4.46 (4.05 x MESH_SCALE)
 	pushEnd = 10.5, -- die corners reach 7.96 x MESH_SCALE = 8.76; 1.7 studs of clearance
 	faceLockU = 0.7,
-	ringFadeGap = 2, -- LocalTransparencyModifier = clamp01((tube + gap - dmin) / span)
-	ringFadeSpan = 1.5,
 	orbitYaw = 18,
 	drift = 0.9, -- studs of one-way sideways camera creep during the climb
 	poses = {
@@ -124,53 +107,29 @@ Data.Camera = {
 	},
 }
 
--- n0: ring normal in L (deployed client normals mapped (x, y, z) -> (-x, y, -z)); nLocal: the same normal in the
--- ring's own pivot frame, used for ring points on the real part. Each ring is centred on the die centre and its plane
--- revolves about `axis` (frame L, through the die centre, near the ring plane) at rpm x the ring clock multiplier, all
--- in one sense: rotation = AxisAngle(axis, rpm * 2pi/60 * s) * the captured rotation. clearance: design-unit gap of the
--- tube to the die at any ring angle and die orientation (R - tube - die circumradius; _roll_job/rings_check.py).
-Data.Rings = {
-	GoldA = {
-		R = 15.2,
-		tube = 1.15,
-		n0 = { 0, 0.99255, 0.12187 },
-		nLocal = { 0, 0.99255, -0.12187 },
-		axis = { 1, 0.25, 0 },
-		rpm = 12,
-		clearance = 6.085,
-		trailWidth = 0.9,
-	},
-	GoldB = {
-		R = 12.4,
-		tube = 0.95,
-		n0 = { -0.72327, 0.46947, -0.50644 },
-		nLocal = { 0.72327, 0.46947, 0.50644 },
-		axis = { 0.3, 1, 0.5 },
-		rpm = 15,
-		clearance = 3.485,
-		trailWidth = 0.7,
-	},
-	Purple = {
-		R = 9.6,
-		tube = 0.90,
-		n0 = { -0.35355, 0.70711, 0.61237 },
-		nLocal = { 0.35355, 0.70711, -0.61237 },
-		axis = { 0.7, -0.15, 0.7 },
-		rpm = 20,
-		clearance = 0.735,
-		trailWidth = 0.5,
-	},
+-- The ribbons of light around the die (RollOrbit), best first: a tier or stage shows the first n. Studs at station scale 1.
+-- r: orbit radius; tilt / climb: tilt of the orbit plane from level (degrees), idle and at the end of the climb; yaw: heading of
+-- that tilt; phase: so that phase - yaw spreads them evenly round the die;
+-- rate: rad/s at orbit multiplier 1, one for all, or they drift into a bunch; width: studs of the bright core.
+Data.Comets = {
+	{ r = 15.0, tilt = 5, climb = 14, yaw = 20, phase = 20, rate = 0.95, width = 0.62 },
+	{ r = 16.4, tilt = 9, climb = 62, yaw = 130, phase = 310, rate = 0.95, width = 0.5 },
+	{ r = 13.6, tilt = 7, climb = 56, yaw = 250, phase = 340, rate = 0.95, width = 0.46 },
+	{ r = 15.8, tilt = 3, climb = 78, yaw = 310, phase = 220, rate = 0.95, width = 0.42 },
+	{ r = 12.8, tilt = 12, climb = 40, yaw = 70, phase = 115, rate = 0.95, width = 0.4 },
+	{ r = 17.0, tilt = 6, climb = 88, yaw = 190, phase = 55, rate = 0.95, width = 0.4 },
 }
-Data.RING_NAMES = { "GoldA", "GoldB", "Purple" }
--- Station meshes are imported at 1.1x (MeshPart Size / MeshSize): ring and die sizes here are design units, world
--- studs = design x MESH_SCALE (trail carriers and the near-camera ring fade use world radii).
-Data.MESH_SCALE = 1.1
--- Camera depth axis in L (the wide shots look along -DepthAxis): a ring tip crossing 0 upward swings in front (whoosh).
+Data.CometCount = { High = { 4, 4, 5, 5, 6, 6 }, Low = { 2, 2, 3, 3, 3, 3 }, Reduced = { 2, 2, 2, 2, 2, 2 } } -- per stage
+Data.CometArc = { idle = 200, climb = 320, maxLife = 4 } -- degrees of its circle a ribbon covers
+-- The climax: the comets spiral into the die (gather, before the radial burst) and are thrown out of it (fling, after).
+Data.CometClimax = { gather = 0.35, core = 0.2, fling = 0.5, out = 2.6, secretStep = 0.12 }
+Data.MESH_SCALE = 1.1 -- the station's die mesh is imported at 1.1x: its studs = design units x this
+-- Camera depth axis in L (the wide shots look along -DepthAxis): a comet crossing 0 upward swings in front (whoosh).
 Data.DepthAxis = { 0, 0.1736, 0.9848 }
-Data.BuildBoost = { density = 1.25, brightness = 0.1 }
--- Tumble: one fixed axis (turn 0), omega = baseRad x the ring multiplier, so it can only rise and never reverse.
+Data.BuildBoost = 1.25 -- a build beat thickens the wisps of light by this
+-- Tumble: one fixed axis (turn 0), omega = baseRad x the orbit multiplier, so it can only rise and never reverse.
 Data.Tumble = { axis = { 0.35, 1, 0.2 }, turn = 0, baseRad = 3.2, reducedRad = 0.8 }
--- Spin ramp: ring clock multiplier and tumble rise continuously (exponential in tau) from m0 to peak[rarity] at rampEnd
+-- Spin ramp: orbit clock multiplier and tumble rise continuously (exponential in tau) from m0 to peak[rarity] at rampEnd
 -- (= the start of the push), never stepping or dropping. Secret reaches the Mythic peak at 2.6, then keeps rising by
 -- secretTail until the cut.
 Data.Ramp = {
@@ -180,7 +139,7 @@ Data.Ramp = {
 	secretTail = 1.15, -- 13 x 1.15 x tumble 3.2 = 47.8 rad/s (0.8 rad/frame at 60 fps), under the 48 rad/s cap
 	maxOmega = 48,
 }
-Data.ReducedRingMult = 0.5
+Data.ReducedMult = 0.5
 
 -- camera: { from, to, fromPose, toPose, kind? } (kind "push" | "orbit"); speed / colour: { tau, stage };
 -- fx: { tau, kind, stage? }; cues: { tau, name, pitch, volume }; ret: { outStart, black, inStart, end }.
@@ -197,6 +156,7 @@ Data.Rarities = {
 		fx = {
 			{ 0.0, "stage", 1 },
 			{ 0.7, "pulse", 1 },
+			{ 0.9, "implode", 1 },
 			{ 1.25, "radial", 1 },
 			{ 1.5, "trailsOut" },
 		},
@@ -220,6 +180,7 @@ Data.Rarities = {
 		fx = {
 			{ 0.0, "stage", 1 },
 			{ 1.4, "stage", 2 },
+			{ 1.6, "implode", 2 },
 			{ 1.95, "radial", 2 },
 			{ 2.2, "trailsOut" },
 		},
@@ -248,6 +209,7 @@ Data.Rarities = {
 			{ 0.9, "stage", 2 },
 			{ 1.65, "build", 2 },
 			{ 2.4, "stage", 3 },
+			{ 2.6, "implode", 3 },
 			{ 2.95, "radial", 3 },
 			{ 3.2, "trailsOut" },
 		},
@@ -281,6 +243,7 @@ Data.Rarities = {
 			{ 2.3, "stage", 3 },
 			{ 3.0, "build", 3 },
 			{ 3.7, "stage", 4 },
+			{ 3.9, "implode", 4 },
 			{ 4.25, "radial", 4 },
 			{ 4.5, "trailsOut" },
 		},
@@ -289,7 +252,6 @@ Data.Rarities = {
 			{ 0.9, "Accent", 1.122, 0.7 },
 			{ 2.3, "Accent", 1.26, 0.8 },
 			{ 3.7, "Accent", 1.335, 0.85 },
-			{ 3.7, "WhirrDuck", 0.5, 0.4 },
 			{ 4.25, "Chime", 1.335, 1.0 },
 			{ 4.25, "Chime", 2.0, 0.5 },
 			{ 4.5, "Push", 1.0, 0.9 },
@@ -320,6 +282,7 @@ Data.Rarities = {
 			{ 3.4, "stage", 4 },
 			{ 4.05, "build", 4 },
 			{ 4.7, "stage", 5 },
+			{ 4.9, "implode", 5 },
 			{ 5.25, "radial", 5 },
 			{ 5.5, "trailsOut" },
 		},
@@ -343,22 +306,28 @@ Data.Rarities = {
 		camera = {
 			{ 0.0, 0.6, "player", "W" },
 			{ 0.6, 2.6, "W", "M" },
-			{ 2.6, 6.2, "M", "M" },
-			{ 6.2, 6.8, "M", "MS" },
-			{ 6.8, 7.0, "MS", "MS" },
+			{ 2.6, 6.3, "M", "M" },
+			{ 6.3, 7.0, "M", "P", "push" },
 		},
 		colour = { { 0.6, 2 }, { 1.8, 3 }, { 3.0, 4 }, { 4.2, 5 } },
-		crimson = 6.2, -- the third ? pops: the die sweeps from Mythic pink to Secret crimson (Sweep.seconds), before the cut at 7.0
+		crimson = 5.0, -- the first heartbeat: the die goes from Mythic pink to black with burning pips (Sweep.seconds)
 		fx = {
 			{ 0.0, "stage", 1 },
 			{ 0.6, "stage", 2 },
 			{ 1.8, "stage", 3 },
 			{ 3.0, "stage", 4 },
 			{ 4.2, "stage", 5 },
+			{ 4.25, "implode", 5 },
 			{ 4.6, "radial", 5 },
-			{ 5.6, "pulse", 5 },
-			{ 6.2, "pulse", 5 },
+			{ 5.0, "dark", 6 },
+			{ 5.0, "beat", 6 },
+			{ 5.6, "beat", 6 },
+			{ 6.2, "beat", 6 },
+			{ 6.3, "trailsOut", 6 },
 			{ 7.0, "cut" },
+			{ 8.0, "still", 6 },
+			{ 9.3, "shatter", 6 },
+			{ 10.1, "crown", 6 },
 		},
 		cues = {
 			{ 0.0, "Windup", 1.0, 0.8 },
@@ -378,7 +347,7 @@ Data.Rarities = {
 			{ 10.1, "SecretChime", 1.0, 0.9 },
 			{ 11.5, "Confirm", 1.0, 0.6 },
 		},
-		qmarks = { { 5.0, { -8.5, 0.5, 0 } }, { 5.6, { 8.5, 0.5, 0 } }, { 6.2, { 0, 9.5, 0 } } },
+		beats = { 5.0, 5.6, 6.2 }, -- heartbeats: the lobby goes darker and the ribbons closer with each
 		cut = 7.0,
 		ret = { 11.0, 11.33, 11.5, 12.0 },
 	},
@@ -395,41 +364,58 @@ Data.Reduced = {
 	ret = { 1.05, 1.2, 1.2, 1.35 },
 	cues = { { 0.87, "Chime", 1.0, 0.6 }, { 1.2, "Confirm", 1.0, 0.7 } },
 	Secret = {
-		total = 1.95,
-		qmarks = 0.87,
-		cut = 1.05,
-		reveal = { 1.05, 1.65 },
-		ret = { 1.65, 1.8, 1.8, 1.95 },
-		cues = { { 0.87, "QMark", 1.0, 0.6 }, { 1.05, "StopAll", 0.008, 0 }, { 1.8, "Confirm", 1.0, 0.6 } },
+		total = 2.9,
+		dark = { 0.95, 1.1, 1.25, 1.4 },
+		ret = { 2.4, 2.6, 2.6, 2.9 },
+		cues = {
+			{ 0.87, "QMark", 1.0, 0.6 },
+			{ 1.1, "StopAll", 0.008, 0 },
+			{ 1.4, "Chime", 1.0, 0.7 },
+			{ 2.6, "Confirm", 1.0, 0.6 },
+		},
 	},
 }
 
 -- Station missing (or not in range): a short fade with the reward under it, no world shots.
 Data.Fade = { total = 0.4, ret = { 0, 0.15, 0.15, 0.4 } }
 
-Data.Whirr = { Common = 1.9, Rare = 2.7, Epic = 3.8, Legendary = 5.3, Mythic = 6.5, Secret = 7.0 }
 Data.Whoosh = { minGap = 0.35, volume = 0.45, window = 0.3 }
 
-Data.SecretOverlay = {
-	iconScale = 0.55, -- icon square side as a fraction of the screen height
-	barColour = "#FF3B3B",
-	strokeColour = "#4A0710", -- ? outline: dark crimson, so the crimson fill reads
-	qmarkColour = "#DC143C", -- the ? fill
-	outline = { 8.0, 8.55, 9.1 }, -- sweep traces a third by 8.55, all by 9.1
-	backlight = { 7.6, 8.2 },
-	motes = { 8.3, 9.1 },
-	outlineBreak = { 9.1, 9.4 },
-	glow = { 9.3, 9.55 },
-	reveal = { 10.1, 10.45 },
-	pulse = { 10.1, 10.6 },
-	fadeContent = { 11.0, 11.33 },
+-- The Secret roll (scene in SecretVoid). The climb ends like a Mythic; then three heartbeats put the lobby's lights out, the die
+-- turns black and the camera falls into it: that is the blackout. A cut of light splits the dark and it parts on a black sea
+-- under an eclipse, where the black die breaks open and the real one is inside, lit in its own colour.
+-- Studs at station scale 1 round the die's centre in the void.
+Data.SecretVoid = {
+	dark = { 6.92, 7.0, 8.0, 8.001 }, -- the blackout: out, black, gone (the halves of the cut cover the last moment)
+	slash = { 7.55, 7.75 }, -- the line of light crosses the screen
+	open = { 8.0, 8.55 }, -- and the two halves part
+	tilt = -9, -- degrees of the cut
+	shatter = 9.3,
+	crown = 10.1, -- the die's own effects wake, a pillar of light stands on it
+	dim = { 0.5, 0.22, 0.04 }, -- lobby light left after each heartbeat
+	veil = { 0.55, 0.25, 0 }, -- transparency of the black sheet behind the station after each
+	veilBack = 62, -- how far behind the die it stands
+	kick = 5, -- degrees the camera zooms in on a heartbeat
+	up = 190, -- world studs above the station: over the roofs, but near, as the engine draws a far place seconds late
+	water = -13,
+	sky = 100, -- distance of the eclipse behind the die
+	eclipse = 43, -- its radius
+	-- { tau, distance, yaw, height, aim height, fov }, eased from one to the next
+	camera = {
+		{ 8.0, 46, -16, -11, 1, 68 },
+		{ 9.3, 29, -3, -10.5, 1.5, 60 },
+		{ 9.55, 35, -1, -10.5, 1.5, 66 },
+		{ 11.4, 25, 14, -9, 1.5, 58 },
+	},
+	still = 10.6, -- reduced motion shows this one moment
+	shards = 26,
+	shake = 1.1, -- studs, at the break
 }
 
 Data.Skip = {
 	after = 0.5,
 	out = 0.15,
 	up = 0.25,
-	secretJump = 11.0,
 	priority = 3000,
 	action = "RollCutSkip",
 }

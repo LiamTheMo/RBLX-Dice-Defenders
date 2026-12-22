@@ -18,6 +18,7 @@ local WalkthroughLogic = require(script.Parent.WalkthroughLogic)
 
 local GOLD = Color3.fromRGB(255, 214, 64)
 local RESCAN = 0.25 -- seconds between searches of the PlayerGui for the target
+local GIVE_UP = 1.5 -- seconds without the target before the screen lights up again and the card says what to do instead
 
 local ARROW_GAP, ARROW_MAX, ARRIVED = 5, 18, 12 -- studs between ground arrows, how many are drawn (90 studs of trail), and how near counts as there
 
@@ -61,7 +62,12 @@ local function find(name: string): GuiObject?
 	end
 	local best, bestRank
 	for _, o in pg:GetDescendants() do
-		if o:IsA("GuiObject") and (o.Name == name or o:GetAttribute("GuideTarget") == name or o:GetAttribute(name) == true) and shown(o) then
+		if
+			o:IsA("GuiObject")
+			and (o.Name == name or o:GetAttribute("GuideTarget") == name or o:GetAttribute(name) == true)
+			and o:GetAttribute("Enabled") ~= false -- a greyed-out button is nothing to point at
+			and shown(o)
+		then
 			local rank = o:GetAttribute("GuideRank") -- several candidates: the highest rank wins
 			if rank == nil then
 				return o
@@ -103,7 +109,7 @@ function Walkthrough.new(deps)
 		ZIndex = 4,
 	})
 	local head = Parts.text(card, {
-		Position = UDim2.fromOffset(14, 6),
+		Position = UDim2.fromOffset(12, 6),
 		Size = UDim2.new(1, -60, 0, 20),
 		TextSize = 15,
 		TextColor3 = GOLD,
@@ -126,18 +132,23 @@ function Walkthrough.new(deps)
 	})
 	nextBtn.AnchorPoint = Vector2.new(1, 1)
 	nextBtn.Position = UDim2.new(1, -10, 1, -8)
-	local skip = UiKit.make("TextButton", {
+	local skip = UiKit.make("TextButton", { -- a 44 px touch target round the menus' red X, on the card's corner
 		Name = "WalkSkip",
 		BackgroundTransparency = 1,
-		Text = "X",
-		Font = Enum.Font.FredokaOne,
-		TextSize = 22,
-		TextColor3 = Color3.fromRGB(190, 190, 196),
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 4),
-		Size = UDim2.fromOffset(32, 28),
+		Text = "",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(44, 44),
 		ZIndex = 6,
 	}, card)
+	UiKit.make("ImageLabel", {
+		BackgroundTransparency = 1,
+		Image = SharedSprites.CloseX.Image,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(34, 34),
+		ZIndex = 7,
+	}, skip)
 
 	local ring = UiKit.make("Frame", { -- a gold outline round the target (it never takes taps)
 		Name = "Ring",
@@ -177,12 +188,16 @@ function Walkthrough.new(deps)
 			return
 		end
 		self._idx += 1
-		self._seen = nil
+		self._seen, self._lostAt = nil, nil
 		self:_untarget()
 	end
 	self._advance = advance
 	nextBtn.Activated:Connect(function()
-		advance()
+		if self._stuck then
+			self:Stop() -- "OK": this step cannot be done right now
+		else
+			advance()
+		end
 	end)
 	skip.Activated:Connect(function()
 		self:Stop()
@@ -191,7 +206,12 @@ function Walkthrough.new(deps)
 		NetClient.Meta:Connect(function(meta)
 			if self._id == "G10" and type(meta.Quests) == "table" then -- the code was redeemed (however it got sent): the step is done
 				for _, q in meta.Quests do
-					if type(q) == "table" and q.Id == "G10" and type(q.Progress) == "number" and q.Progress >= (q.Goal or 1) then
+					if
+						type(q) == "table"
+						and q.Id == "G10"
+						and type(q.Progress) == "number"
+						and q.Progress >= (q.Goal or 1)
+					then
 						self:Stop()
 						break
 					end
@@ -200,7 +220,13 @@ function Walkthrough.new(deps)
 			if self._id == "G11" and self._equipPressed and meta.Deck and #meta.Deck >= 5 and not self._swapDeck then
 				self:Stop() -- the fifth die is in
 			end
-			if self._id == "G11" and self._idx == 3 and self._swapDeck and meta.Deck and table.concat(meta.Deck, "\1") ~= self._swapDeck then
+			if
+				self._id == "G11"
+				and self._idx == 3
+				and self._swapDeck
+				and meta.Deck
+				and table.concat(meta.Deck, "\1") ~= self._swapDeck
+			then
 				self:Stop()
 			end
 		end),
@@ -234,10 +260,11 @@ function Walkthrough:Start(id: string)
 	self._steps, self._idx, self._id = steps, 1, id
 	self._rollScanAt, self._rollTargetName, self._rollText = nil, nil, nil
 	self._tabletAt, self._tabletWant, self._seen, self._equipPressed = nil, nil, nil, nil
+	self._lostAt, self._stuck = nil, false
 	self._gui.Enabled, self._dimGui.Enabled = true, true
 end
 
--- Gold arrows lying on the ground from the player toward `name`'s spot, drifting along the way. Pass nil to hide them.
+-- Red arrows lying on the ground from the player toward `name`'s spot, drifting along the way. Pass nil to hide them.
 function Walkthrough:_walk(name: string?)
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -257,11 +284,12 @@ function Walkthrough:_walk(name: string?)
 		folder.Name = "WalkthroughArrows"
 		folder.Parent = workspace
 		list = { Folder = folder }
-			local pillar = Instance.new("Part") -- a gold light column over the spot, visible from afar
-			pillar.Name, pillar.Size, pillar.Anchored, pillar.CanCollide, pillar.CanQuery, pillar.CanTouch, pillar.CastShadow = "Beacon", Vector3.new(5, 140, 5), true, false, false, false, false
-			pillar.Material, pillar.Color, pillar.Transparency = Enum.Material.Neon, GOLD, 0.65
-			pillar.Parent = folder
-			list.Pillar = pillar
+		local pillar = Instance.new("Part") -- a gold light column over the spot, visible from afar
+		pillar.Name, pillar.Size, pillar.Anchored, pillar.CanCollide, pillar.CanQuery, pillar.CanTouch, pillar.CastShadow =
+			"Beacon", Vector3.new(5, 140, 5), true, false, false, false, false
+		pillar.Material, pillar.Color, pillar.Transparency = Enum.Material.Neon, GOLD, 0.65
+		pillar.Parent = folder
+		list.Pillar = pillar
 		for i = 1, ARROW_MAX do
 			local part = Instance.new("Part")
 			part.Size, part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow =
@@ -269,6 +297,7 @@ function Walkthrough:_walk(name: string?)
 			part.Transparency = 1
 			part.Parent = folder
 			local face = Instance.new("SurfaceGui")
+			-- AlwaysOnTop: the trail shows through the avatar (Studio screen captures do not draw it; players see it)
 			face.Face, face.AlwaysOnTop, face.LightInfluence, face.SizingMode =
 				Enum.NormalId.Top, true, 0, Enum.SurfaceGuiSizingMode.PixelsPerStud
 			face.PixelsPerStud, face.Parent = 50, part
@@ -322,24 +351,26 @@ end
 -- Desktop or phone sizes for the card (the screen is the EmulateSize when a capture sets one).
 function Walkthrough:_layout(phone: boolean, withNext: boolean)
 	local key = self._text.Text .. "\1" .. tostring(phone) .. "\1" .. tostring(withNext)
-	if self._layoutKey == key then return end
+	if self._layoutKey == key then
+		return
+	end
 	self._layoutKey = key
-	local textSize = if phone then 13 else 17
-	local maxWidth = if phone then 250 else 350
+	local textSize = if phone then 15 else 18
+	local maxWidth = if phone then 280 else 380
 	local textWidth = TextService:GetTextSize(self._text.Text, textSize, self._text.Font, Vector2.new(10000, 10000)).X
-	local width = math.clamp(math.ceil(textWidth) + 24, if phone then 140 else 165, maxWidth)
+	local width = math.clamp(math.ceil(textWidth) + 24, if phone then 150 else 165, maxWidth)
 	local bounds = TextService:GetTextSize(self._text.Text, textSize, self._text.Font, Vector2.new(width - 24, 10000))
 	local textY = if phone then 19 else 23
 	local textHeight = math.ceil(bounds.Y) + 4
-	local buttonHeight = if phone then 24 else 28
+	local buttonHeight = if phone then 40 else 36
 	local height = textY + textHeight + 8 + (if withNext then buttonHeight + 6 else 0)
 	self._card.Size = UDim2.fromOffset(width, height)
-	self._head.TextSize = if phone then 11 else 13
+	self._head.TextSize = if phone then 12 else 13
 	self._head.Size = UDim2.new(1, -60, 0, if phone then 16 else 20)
 	self._text.Position = UDim2.fromOffset(12, textY)
 	self._text.Size = UDim2.new(1, -24, 0, textHeight)
 	self._text.TextSize = textSize
-	self._next.Size = if phone then UDim2.fromOffset(68, 24) else UDim2.fromOffset(84, 28)
+	self._next.Size = UDim2.fromOffset(96, buttonHeight)
 end
 
 function Walkthrough:_frame()
@@ -360,7 +391,13 @@ function Walkthrough:_frame()
 		self._advance(self._steps)
 		return
 	end
-	if step and step.Gone and view.Kind == "Step" and self._seen and (self._target == nil or not shown(self._target)) then
+	if
+		step
+		and step.Gone
+		and view.Kind == "Step"
+		and self._seen
+		and (self._target == nil or not shown(self._target))
+	then
 		self._advance(self._steps)
 		return
 	end
@@ -373,17 +410,21 @@ function Walkthrough:_frame()
 				maxButton ~= nil and maxButton:GetAttribute("GuideRollEnabled") == true,
 				oneButton ~= nil and oneButton:GetAttribute("GuideRollEnabled") == true
 			)
-			if targetName ~= self._rollTargetName then self:_untarget() end
+			if targetName ~= self._rollTargetName then
+				self:_untarget()
+			end
 			self._rollTargetName, self._rollText = targetName, instruction
 		end
-		view.Target, view.Text = self._rollTargetName, self._rollText or "Rolling is unavailable."
+		view.Target, view.Text = self._rollTargetName or "NoRoll", self._rollText -- "NoRoll" is never found: None is shown
 	end
 	if self._id == "G5" and view.Kind == "Step" and step.Target == "GuideTabletPick" then
 		local now = os.clock()
 		if not self._tabletAt or now - self._tabletAt >= 0.3 then -- find() walks the whole PlayerGui: keep it infrequent
 			self._tabletAt = now
 			local confirm = find("GuideConfirm")
-			local want = if confirm and confirm:GetAttribute("GuideReady") == true then "GuideConfirm" else "GuideTabletPick"
+			local want = if confirm and confirm:GetAttribute("GuideReady") == true
+				then "GuideConfirm"
+				else "GuideTabletPick"
 			if want ~= self._tabletWant then
 				self:_untarget()
 				self._tabletWant = want
@@ -407,7 +448,11 @@ function Walkthrough:_frame()
 		local now = os.clock()
 		-- a ranked target (the best die to equip) is re-checked while it shows: cards are still being built in slices
 		local ranked = self._target ~= nil and self._target:GetAttribute("GuideRank") ~= nil
-		if view.Target and (self._target == nil or not shown(self._target) or ranked) and now - self._scanAt >= RESCAN then
+		if
+			view.Target
+			and (self._target == nil or not shown(self._target) or ranked)
+			and now - self._scanAt >= RESCAN
+		then
 			self._scanAt = now
 			self:_untarget()
 			self._scanAt = now
@@ -419,7 +464,12 @@ function Walkthrough:_frame()
 				end
 				if found:IsA("GuiButton") then
 					local steps = self._steps
+					local tab = view.Target == "GuideQuestDone" and string.sub(found.Name, 1, 4) == "Tab_"
 					self._targetConn = found.Activated:Connect(function()
+						if tab then
+							self:_untarget() -- the quest is on another tab: that tab was pressed, now point at the quest itself
+							return
+						end
 						local meta = NetClient.LastMeta
 						local deckBefore = if meta and meta.Deck then table.clone(meta.Deck) else nil
 						task.defer(self._advance, steps, deckBefore)
@@ -430,7 +480,24 @@ function Walkthrough:_frame()
 		target = self._target
 	end
 	local pressable = target ~= nil and target:IsA("GuiButton") and view.Kind == "Step"
-	self._next.Visible = view.Kind == "Step" and not pressable and not (step and (step.Until or step.Gone)) -- nothing to press: the player taps NEXT
+	if view.Kind == "Step" and view.Target and not (target and shown(target)) then
+		self._lostAt = self._lostAt or os.clock()
+	else
+		self._lostAt = nil
+	end
+	local lost = self._lostAt ~= nil and os.clock() - self._lostAt > GIVE_UP
+	self._stuck = lost and view.None ~= nil
+	if self._stuck then
+		self._text.Text = view.None
+	elseif target and target:GetAttribute("GuideNowClaim") then
+		self._text.Text = "Press CLAIM! for your first reward."
+	end
+	self._next.Label.Text = if self._stuck then "OK" else "NEXT"
+	-- nothing to press: the player presses NEXT (never while the thing to press is still being looked for)
+	self._next.Visible = view.Kind == "Step"
+		and not pressable
+		and (self._lostAt == nil or lost)
+		and (self._stuck or not (step and (step.Until or step.Gone)))
 	self:_layout(screen.Y < 500, self._next.Visible)
 	if target and shown(target) then
 		local off = -self._gui.AbsolutePosition
@@ -439,19 +506,19 @@ function Walkthrough:_frame()
 		self._ring.Visible = true
 		self._ring.Position = UDim2.fromOffset(p.X - 4, p.Y - 4)
 		self._ring.Size = UDim2.fromOffset(s.X + 8, s.Y + 8)
-		-- a small button gets the arrow; a big panel or card is only outlined
+		-- anything to press gets the arrow, and so does a small thing to look at; a big panel is only outlined
 		local small = s.Y < screen.Y * 0.25 and s.X < screen.X * 0.25
 		local dir, gap = nil, 2
 		if cx < screen.X * 0.2 or cx > screen.X * 0.8 then -- a button on a side edge: point in from the side, not over its neighbours
 			dir, gap = if cx < screen.X * 0.5 then "left" else "right", 6
 		else
-			dir = if p.Y > screen.Y * 0.3 then "down" else "up"
+			dir = if p.Y > screen.Y * 0.3 or p.Y + s.Y > screen.Y - 60 then "down" else "up"
 		end
-		self._sp:Show(target, { Arrow = if small then dir else nil, Gap = gap, Pad = 6 })
+		self._sp:Show(target, { Arrow = if small or pressable then dir else nil, Gap = gap, Pad = 6 })
 	else
 		self._ring.Visible = false
 		-- a step that points at something keeps the screen dark while that thing is still being found (menu opening, scan gap)
-		if (view.Kind == "Open" and view.Hud ~= nil) or (view.Kind == "Step" and view.Target ~= nil) then
+		if (view.Kind == "Open" and view.Hud ~= nil) or (view.Kind == "Step" and view.Target ~= nil and not lost) then
 			self._sp:Show({ Position = self._gui.AbsolutePosition, Size = Vector2.zero }, { Pad = 0 })
 		else
 			self._sp:Hide()

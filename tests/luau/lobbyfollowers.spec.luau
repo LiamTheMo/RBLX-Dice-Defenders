@@ -76,24 +76,26 @@ test("encode keeps only owned dice in slot order, capped; parse rejects garbage"
 	expectEq(#Logic.parse("ABCDEFGHIJ"), 0, "id too long")
 end)
 
-test("entitlement: 3 now, 5 only with a gamepass id and ownership", function()
-	local p = {} :: any
-	expectEq(Config.maxFollowerDice(p, nil), 3, "default")
-	expectEq(Config.GamepassId, nil, "no product yet")
-	Config.GamepassId = 123
-	expectEq(
-		Config.maxFollowerDice(p, function()
-			return true
-		end),
-		5,
-		"owner"
-	)
-	expectEq(
-		Config.maxFollowerDice(p, function()
-			return false
-		end),
-		3,
-		"non owner"
-	)
-	Config.GamepassId = nil
+test("traits travel with the ids and survive a full deck", function()
+	local owned = { C01 = { Trait = "Sharp3" }, R02 = {}, E03 = { Trait = "" } }
+	local value = Logic.encode({ "C01", "R02", "E03" }, owned, 5)
+	expectEq(value, "C01:Sharp3,R02,E03", "only a real trait is written")
+	local ids, traits = Logic.parse(value)
+	expectEq(table.concat(ids, ","), "C01,R02,E03", "ids")
+	expect(traits.C01 == "Sharp3" and traits.R02 == nil and traits.E03 == nil, "traits by die")
+	expectEq(#Logic.parse(":x,,C01:"), 1, "no id is skipped, an empty trait is fine")
+	local longest = ""
+	for id in require(game:GetService("ReplicatedStorage").Shared.TraitDefs).ById do
+		longest = if #id > #longest then id else longest
+	end
+	local deck, all = { "C01", "C02", "C03", "C04", "C05" }, {}
+	for _, id in deck do
+		all[id] = { Trait = longest }
+	end
+	expectEq(#Logic.parse(Logic.encode(deck, all, 5)), 5, "five dice with the longest trait still fit")
+end)
+
+test("entitlement: 3 dice, all 5 with the Display All pass", function()
+	expectEq(Config.maxFollowerDice(false), 3, "default")
+	expectEq(Config.maxFollowerDice(true), 5, "owner")
 end)

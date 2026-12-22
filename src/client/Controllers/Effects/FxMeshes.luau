@@ -134,4 +134,8 @@ return table.freeze({
 	W2_SummonRing = mesh(82915572737264, Vector3.new(10.0, 0.035002, 10.0), "W2_SummonRing"),
 	W2_UpdraftHelixA = mesh(76376466354673, Vector3.new(9.098886, 5.435201, 8.771702), "W2_UpdraftHelixA"),
 	W2_UpdraftHelixB = mesh(128154155357294, Vector3.new(9.359764, 4.281219, 8.507032), "W2_UpdraftHelixB"),
+	HagCoin = mesh(98128223943220, Vector3.new(2.864027, 0.681422, 2.864027), "HagCoin"),
+	HagKnot = mesh(133193757605412, Vector3.new(3.963579, 1.61695, 3.995203), "HagKnot"),
+	HagLantern = mesh(100752898692251, Vector3.new(3.1, 5.57, 3.1), "HagLantern"),
+	HagWrap = mesh(129892553429234, Vector3.new(6.808296, 4.370162, 6.802512), "HagWrap"),
 }) :: { [string]: MeshInfo }

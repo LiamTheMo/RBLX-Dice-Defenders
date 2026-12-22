@@ -86,7 +86,7 @@ local List = table.freeze({
 	quest({
 		Id = "G11",
 		Name = "Equip 5 Dice",
-		Desc = "Equip five dice in Dice",
+		Desc = "Fill all 5 slots in the Dice menu",
 		Goal = 5,
 		Stat = "DiceEquipped",
 		Guide = true,
@@ -95,7 +95,7 @@ local List = table.freeze({
 	quest({
 		Id = "G3",
 		Name = "Start a Game",
-		Desc = "Press SOLO in Play",
+		Desc = "Play any Story stage",
 		Goal = 1,
 		Stat = "RunsPlayed",
 		Guide = true,
@@ -104,7 +104,7 @@ local List = table.freeze({
 	quest({
 		Id = "G5",
 		Name = "Use a Shard",
-		Desc = "Use a shard in Items",
+		Desc = "Use a shard from the Items menu",
 		Goal = 1,
 		Stat = "TabletsUsed",
 		Guide = true,
@@ -188,7 +188,7 @@ local List = table.freeze({
 	quest({
 		Id = "G15",
 		Name = "First Stage",
-		Desc = "Clear World 1, Stage 1",
+		Desc = "Clear Rift Dungeon, Stage 1",
 		Goal = 1,
 		Stat = "FirstStage",
 		Guide = true,
@@ -208,7 +208,7 @@ local List = table.freeze({
 	quest({
 		Id = "G17",
 		Name = "Dice Quest",
-		Desc = "Claim a Dice quest reward",
+		Desc = "Claim a quest in the Dice tab of Quests",
 		Goal = 1,
 		Stat = "DiceQuestClaims",
 		Guide = true,
@@ -273,7 +273,7 @@ local List = table.freeze({
 		"Clear any Challenge",
 		"ChallengeClears",
 		1,
-		{ Gems = 100, TraitCrystals = 1, Items = { OreCrimson = 2 } }
+		{ Gems = 100, TraitCrystals = 1, Items = { EssenceViolet = 4 } }
 	),
 	daily("D", "DD1", "Level Up", "Level up a die", "Upgrades", 1, { Gold = 300, Gems = 70 }),
 	daily("D", "DD2", "Lucky Rolls", "Roll 3 dice", "Rolls", 3, { Gems = 80, TraitCrystals = 1 }),

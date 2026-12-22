@@ -187,7 +187,7 @@ SettingsDefs.DEFS = table.freeze({
 		min = 0,
 		max = 100,
 		step = 5,
-		noEffectYet = true,
+		noEffectYet = false,
 	},
 	-- HIDDEN: saved with the settings but never drawn (no Settings tab lists it)
 	{

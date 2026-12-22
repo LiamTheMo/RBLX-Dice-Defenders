@@ -10,6 +10,7 @@ local pools = {}
 local active = {}
 local last = {}
 local output
+local NAVIGATION = { UiClick = true, UiOpen = true, UiClose = true }
 
 local function refreshOutput()
 	local current = SoundService:FindFirstChild("UiAudio")
@@ -76,17 +77,26 @@ Settings.onChanged(function(setting)
 	end
 end)
 
-local function reserve(priority)
+local function reserve(priority, key)
 	local count, victim = 0, nil
+	local navigationVoice
 	for player, voice in active do
 		if not player.Parent or not player.IsPlaying then
 			active[player] = nil
 		else
 			count += 1
+			if NAVIGATION[key] and NAVIGATION[voice.key] then
+				navigationVoice = player
+			end
 			if voice.priority < priority and (not victim or voice.priority < active[victim].priority) then
 				victim = player
 			end
 		end
+	end
+	-- Deliberate actions replace the preceding action cue. Hover uses its own
+	-- voices so the short sounds can overlap during rapid pointer movement.
+	if navigationVoice then
+		return true, navigationVoice
 	end
 	if count < LIMITS[priority] then
 		return true
@@ -94,7 +104,7 @@ local function reserve(priority)
 	return victim ~= nil, victim
 end
 
-local function available(id, victim)
+local function available(id, victim, single)
 	if victim and active[victim].id == id and victim.IsReady then
 		return victim
 	end
@@ -104,7 +114,7 @@ local function available(id, victim)
 			return player
 		end
 	end
-	if #pool < LIMITS[3] then
+	if not single and #pool < LIMITS[3] then
 		local player = makeVoice(id, pool)
 		if player.IsReady then
 			return player
@@ -126,35 +136,43 @@ local function gate(key)
 	elseif string.match(key, "^TraitClick") then
 		return "TraitClick", 0.06
 	elseif string.match(key, "^UiPop") then
-		return "UiPop", 0.04
+		return "UiPop", 0.075
 	elseif key == "UiHover" then
-		return "UiHover", 0.10
+		return "UiHover", 0.045
+	elseif key == "UiClick" then
+		return "UiClick", 0.08
 	end
 	return key, 0.045
 end
 
-function GameFeedbackAudio.Play(key, setting, volumeMultiplier, pitch)
+local function play(key, setting, volumeMultiplier, pitch, show, age)
 	local asset = Assets[key]
 	setting = setting or "interfaceVolume"
-	if not asset or gain(setting) <= 0 or not refreshOutput() then
+	if not asset or (not show and gain(setting) <= 0) or not refreshOutput() then
 		return false
 	end
 	local gateKey, gap = gate(key)
 	local now = os.clock()
-	if now - (last[gateKey] or -math.huge) < gap then
+	if not show and now - (last[gateKey] or -math.huge) < gap then
 		return false
 	end
-	local admitted, victim = reserve(asset.priority)
-	if not admitted then
-		return false
+	-- The show owns its prewarmed score and bank. Never steal a menu voice
+	-- or lose the opening because the ordinary feedback budget is full.
+	local victim
+	if not show then
+		local admitted
+		admitted, victim = reserve(asset.priority, key)
+		if not admitted then
+			return false
+		end
 	end
 	local id, start, finish = asset.id, asset.start, asset.finish
-	local player = available(id, victim)
+	local player = available(id, victim, show and not start)
 	if not player and asset.fallback then
 		id, start, finish = asset.fallback, nil, nil
 		player = available(id, victim)
 	end
-	if not player then
+	if not player or (age and age >= player.TimeLength) then
 		return false
 	end
 	last[gateKey] = now
@@ -164,13 +182,32 @@ function GameFeedbackAudio.Play(key, setting, volumeMultiplier, pitch)
 	end
 	local volume = math.clamp(asset.gain * (volumeMultiplier or 1), 0, 1)
 	player.PlaybackRegion = if start and finish then NumberRange.new(start, finish) else NumberRange.new(0, 0)
-	player.TimePosition = start or 0
+	player.TimePosition = (start or 0) + (age or 0)
 	player.PlaybackSpeed = math.clamp(pitch or 1, 0.7, 1.5)
 	player.Volume = volume * gain(setting)
 	player:SetAttribute("CueName", key)
 	player:Play()
-	active[player] = { id = id, priority = asset.priority, setting = setting, volume = volume }
+	active[player] = { id = id, key = key, priority = asset.priority, setting = setting, volume = volume, show = show }
 	return true
+end
+
+function GameFeedbackAudio.Play(key, setting, volumeMultiplier, pitch)
+	return play(key, setting, volumeMultiplier, pitch)
+end
+
+function GameFeedbackAudio.PlayShow(show, key, age)
+	return play(key, "sfxVolume", nil, nil, show, age)
+end
+
+function GameFeedbackAudio.StopShow(show)
+	for player, voice in active do
+		if voice.show == show then
+			active[player] = nil
+			if player.Parent then
+				player:Stop()
+			end
+		end
+	end
 end
 
 return GameFeedbackAudio

@@ -1,11 +1,12 @@
--- Evolution materials (docs/EVO_MATERIALS.md). Theme: colour-forged "sunsteel" (blades that take the colour of the wielder, anime-style).
--- Three shared pools and one die-specific relic:
---   Epic ORES      (4 colours)  every evolution spends two of them.
---   Legendary CORES (4)         every evolution spends two of them (the pair differs die to die).
---   Mythic HEARTS  (2)          only Mythic and Secret dice spend one.
---   Relics         (1 per die)  die-specific, dropped only by Ranger levels (EvoMats.Relic says where and how often).
--- Challenges (Config/Challenges) drop ores / cores / hearts; Ranger (Config/Ranger) drops relics. Ids key saved counts: never reuse.
+-- Evolution materials (docs/EVO_MATERIALS.md). Seven universal ESSENCE STONES (one shape, seven colours) and one item per evolvable die:
+--   Epic      (1)          Violet: every evolution spends it.
+--   Legendary (5)          Amber, Azure, Jade, Crimson, Pearl: a Legendary die spends two, a Mythic / Secret die three; the set differs die to die.
+--   Mythic    (1)          Prismatic: only Mythic and Secret dice spend it.
+--   Relics    (1 per die)  die-specific, dropped only by Ranger levels (EvoMats.Relic says where and how often).
+-- Challenges (Config/Challenges) drop the stones; Ranger (Config/Ranger) drops relics. Ids key saved counts: never reuse.
 -- Every number is *tune*: Amounts is the whole cost table, Relic.Chance the whole grind.
+local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
+
 local EvoMats = {}
 
 local function mat(name: string, rarity: string, desc: string, look: string)
@@ -13,29 +14,36 @@ local function mat(name: string, rarity: string, desc: string, look: string)
 end
 
 EvoMats.Pools = table.freeze({
-	Epic = table.freeze({ "OreCrimson", "OreAzure", "OreJade", "OreAmber" }),
-	Legendary = table.freeze({ "CoreSolar", "CoreLunar", "CoreTempest", "CoreAbyss" }),
-	Mythic = table.freeze({ "HeartDawn", "HeartEclipse" }),
+	Epic = table.freeze({ "EssenceViolet" }),
+	Legendary = table.freeze({ "EssenceAmber", "EssencePearl", "EssenceAzure", "EssenceJade", "EssenceCrimson" }),
+	Mythic = table.freeze({ "EssencePrismatic" }),
 })
 
--- Die relics: [die id] = { Name = "<die> Sigil", Look }. Relic item id = "Relic" .. die id.
-local RELIC_LOOK = {
-	L01 = { "Carapax", "jade green + bronze" },
-	L02 = { "Warchant", "blood red + iron grey" },
-	L03 = { "Lunaris", "silver + pale violet" },
-	L04 = { "Dream Rail", "indigo + soft cyan" },
-	L05 = { "Gigabot", "steel blue + orange glow" },
-	L06 = { "Phantom", "smoke grey + ghost white" },
-	L07 = { "Sealcube", "gold + deep blue" },
-	L08 = { "Arbiter", "emerald + white" },
-	M01 = { "Dreadwing", "black + ember orange" },
-	M02 = { "Solstice", "sun gold + white flare" },
-	M03 = { "Hellrush", "magma red + black" },
-	M04 = { "Twin Void", "violet + black, two-tone" },
-	S01 = { "Abductor", "toxic teal + lilac" },
-	S02 = { "Ruinshrine", "ruby + cracked stone grey" },
-	S03 = { "Revenant", "bone white + purple flame" },
-	S04 = { "Sanguine", "crimson + gold trim" },
+-- Die relics: [die id] = { die name, item name, flavour, Look }; homages to what the die is based on. Item id = "Relic" .. die id.
+local RELICS = {
+	L01 = { "Carapax", "Ant King's Jaw", "a pincer torn from the king of the ants", "jade green + bronze" },
+	L02 = { "Warchant", "Orc Shaman Tusk", "a war shaman's tusk, still warm with fire", "blood red + iron grey" },
+	L03 = { "Lunaris", "Six-Eyed Moon", "a crescent blade shard that watches back", "silver + pale violet" },
+	L04 = { "Dream Rail", "Dream Ticket", "a punched ticket for the train nobody wakes from", "indigo + soft cyan" },
+	L05 = { "Gigabot", "Kaiju Reactor", "the power core of a giant kaiju suit", "steel blue + orange glow" },
+	L06 = { "Phantom", "Stray Soul", "a spirit that slipped out of its body", "smoke grey + ghost white" },
+	L07 = { "Sealcube", "Prison Eye", "the eye of a cube that seals anyone it sees", "gold + deep blue" },
+	L08 = { "Arbiter", "Adapting Wheel", "an eight-spoke wheel that turns after every hit", "emerald + white" },
+	M01 = { "Dreadwing", "Dragon's Wrath", "a fang from the dragon that burned nations", "black + ember orange" },
+	M02 = {
+		"Solstice",
+		"Sun Earrings",
+		"rising-sun earrings passed down with the first dance",
+		"sun gold + white flare",
+	},
+	M03 = { "Hellrush", "Turbo Mask", "a cursed mask for those who outrun ghosts", "magma red + black" },
+	M04 = { "Twin Void", "Void Blindfold", "it hides eyes that see the infinite", "violet + black, two-tone" },
+	M05 = { "Joker", "Wild Card", "a card that shows whatever face you need", "hot pink + black, gold star" },
+	M06 = { "Growth", "World Seed", "a seed that never stops growing", "leaf green + warm gold glow" },
+	S01 = { "Abductor", "Saucer Beacon", "it calls the mothership down", "toxic teal + lilac" },
+	S02 = { "Ruinshrine", "Cursed Finger", "a finger of the king of curses", "ruby + cracked stone grey" },
+	S03 = { "Revenant", "Shadow Crown", "the crown of the monarch of shadows", "black + purple flame" },
+	S04 = { "Sanguine", "Knight's Plume", "the red plume of the blood-red commander", "crimson + gold trim" },
 }
 EvoMats.RelicDice = table.freeze({
 	"L01",
@@ -50,129 +58,116 @@ EvoMats.RelicDice = table.freeze({
 	"M02",
 	"M03",
 	"M04",
+	"M05",
+	"M06",
 	"S01",
 	"S02",
 	"S03",
 	"S04",
 })
 
+-- Essence stones: ONE shape (a jagged glowing crystal shard), so only the colour tells them apart.
+local function stone(name: string, rarity: string, use: string, colour: string)
+	return mat(
+		name .. " Essence",
+		rarity,
+		`A glowing {string.lower(name)} essence stone. Dropped by Challenges. {use}`,
+		colour
+	)
+end
 local items = {
-	OreCrimson = mat(
-		"Crimson Ore",
-		"Epic",
-		"Red sunsteel ore. Dropped by Challenges. Used to evolve dice.",
-		"red, glowing ember veins"
-	),
-	OreAzure = mat(
-		"Azure Ore",
-		"Epic",
-		"Blue sunsteel ore. Dropped by Challenges. Used to evolve dice.",
-		"deep blue, cool water-light veins"
-	),
-	OreJade = mat(
-		"Jade Ore",
-		"Epic",
-		"Green sunsteel ore. Dropped by Challenges. Used to evolve dice.",
-		"green, wind-swirl veins"
-	),
-	OreAmber = mat(
-		"Amber Ore",
-		"Epic",
-		"Yellow sunsteel ore. Dropped by Challenges. Used to evolve dice.",
-		"yellow-gold, crackling spark veins"
-	),
-	CoreSolar = mat(
-		"Solar Core",
-		"Legendary",
-		"A blazing core of sunsteel. Dropped by Challenges. Used to evolve dice.",
-		"orange-gold sphere, white-hot centre"
-	),
-	CoreLunar = mat(
-		"Lunar Core",
-		"Legendary",
-		"A cold core of sunsteel. Dropped by Challenges. Used to evolve dice.",
-		"silver sphere, pale violet glow"
-	),
-	CoreTempest = mat(
-		"Tempest Core",
-		"Legendary",
-		"A storm trapped in sunsteel. Dropped by Challenges. Used to evolve dice.",
-		"teal-white sphere, swirling cloud"
-	),
-	CoreAbyss = mat(
-		"Abyss Core",
-		"Legendary",
-		"A dark core of sunsteel. Dropped by Challenges. Used to evolve dice.",
-		"purple-black sphere, magenta rim light"
-	),
-	HeartDawn = mat(
-		"Dawn Heart",
+	EssenceViolet = stone("Violet", "Epic", "Every evolution needs it.", "violet purple"),
+	EssenceAmber = stone("Amber", "Legendary", "Used to evolve dice.", "bright orange"),
+	EssenceAzure = stone("Azure", "Legendary", "Used to evolve dice.", "sky blue"),
+	EssenceJade = stone("Jade", "Legendary", "Used to evolve dice.", "emerald green"),
+	EssenceCrimson = stone("Crimson", "Legendary", "Used to evolve dice.", "blood red"),
+	EssencePearl = stone("Pearl", "Legendary", "Used to evolve dice.", "silver white"),
+	EssencePrismatic = stone(
+		"Prismatic",
 		"Mythic",
-		"The heart of a rising sun. Rare Challenge drop. Used to evolve Mythic and Secret dice.",
-		"rainbow prism heart, white-gold halo"
-	),
-	HeartEclipse = mat(
-		"Eclipse Heart",
-		"Mythic",
-		"The heart of a dying sun. Rare Challenge drop. Used to evolve Mythic and Secret dice.",
-		"black heart, crimson corona"
+		"Used to evolve Mythic and Secret dice.",
+		"rainbow, shifting through every colour"
 	),
 }
 for _, die in EvoMats.RelicDice do
-	local info = RELIC_LOOK[die]
+	local info = RELICS[die]
 	items["Relic" .. die] = mat(
-		info[1] .. " Sigil",
+		info[2],
 		if string.sub(die, 1, 1) == "L" then "Legendary" elseif string.sub(die, 1, 1) == "M" then "Mythic" else "Secret",
-		`Dropped by Ranger levels. Used to evolve {info[1]}.`,
-		info[2]
+		`{string.upper(string.sub(info[3], 1, 1))}{string.sub(info[3], 2)}. Dropped by Ranger levels. Used to evolve {info[1]}.`,
+		info[4]
 	)
 end
 EvoMats.Items = table.freeze(items)
 
--- Which materials each evolvable die spends: two ores, two cores, and (Mythic / Secret) one heart. Every (ores, cores) pair is unique.
-local function recipe(ores, cores, heart: string?)
-	return table.freeze({ Epic = table.freeze(ores), Legendary = table.freeze(cores), Mythic = heart })
-end
-local CR, AZ, JA, AM = "OreCrimson", "OreAzure", "OreJade", "OreAmber"
-local SO, LU, TE, AB = "CoreSolar", "CoreLunar", "CoreTempest", "CoreAbyss"
-EvoMats.Recipe = table.freeze({
-	L01 = recipe({ JA, AM }, { SO, TE }),
-	L02 = recipe({ CR, AM }, { SO, AB }),
-	L03 = recipe({ AZ, JA }, { LU, TE }),
-	L04 = recipe({ AZ, AM }, { LU, AB }),
-	L05 = recipe({ CR, AZ }, { SO, LU }),
-	L06 = recipe({ CR, AZ }, { TE, AB }),
-	L07 = recipe({ CR, JA }, { LU, TE }),
-	L08 = recipe({ JA, AM }, { LU, AB }),
-	M01 = recipe({ CR, AM }, { SO, LU }, "HeartEclipse"),
-	M02 = recipe({ AZ, AM }, { SO, LU }, "HeartDawn"),
-	M03 = recipe({ CR, JA }, { SO, TE }, "HeartEclipse"),
-	M04 = recipe({ AZ, JA }, { LU, AB }, "HeartEclipse"),
-	S01 = recipe({ AZ, JA }, { SO, AB }, "HeartDawn"),
-	S02 = recipe({ CR, AM }, { LU, TE }, "HeartEclipse"),
-	S03 = recipe({ CR, AZ }, { LU, AB }, "HeartEclipse"),
-	S04 = recipe({ CR, JA }, { SO, LU }, "HeartEclipse"),
-})
-
--- Cost per rarity and stage: Epic / Legendary = { amount of the die's first, of its second }, Mythic = hearts, Relic = its own relics.
-local function row(epic, legendary, mythic: number?, relic: number)
+-- Which materials each evolvable die spends: Violet, its Legendary stones, and (Mythic / Secret) Prismatic. Every Legendary set is unique.
+local function recipe(legendary, prismatic: boolean?)
 	return table.freeze({
-		Epic = table.freeze(epic),
+		Epic = EvoMats.Pools.Epic,
 		Legendary = table.freeze(legendary),
-		Mythic = mythic,
-		Relic = relic,
+		Mythic = if prismatic then "EssencePrismatic" else nil,
 	})
 end
-EvoMats.Amounts = table.freeze({
-	Legendary = table.freeze({ row({ 9, 9 }, { 5, 5 }, nil, 3) }),
-	Mythic = table.freeze({ row({ 14, 14 }, { 8, 8 }, 1, 4), row({ 22, 22 }, { 13, 13 }, 3, 8) }),
-	Secret = table.freeze({ row({ 20, 20 }, { 11, 11 }, 3, 5), row({ 34, 34 }, { 18, 18 }, 6, 8) }),
+local AM, PE, AZ, JA, CR = "EssenceAmber", "EssencePearl", "EssenceAzure", "EssenceJade", "EssenceCrimson"
+EvoMats.Recipe = table.freeze({
+	L01 = recipe({ AM, AZ }),
+	L02 = recipe({ AM, CR }),
+	L03 = recipe({ PE, AZ }),
+	L04 = recipe({ PE, JA }),
+	L05 = recipe({ AM, PE }),
+	L06 = recipe({ AZ, JA }),
+	L07 = recipe({ PE, CR }),
+	L08 = recipe({ AZ, CR }),
+	M01 = recipe({ AM, JA, CR }, true),
+	M02 = recipe({ AM, PE, AZ }, true),
+	M03 = recipe({ AM, AZ, CR }, true),
+	M04 = recipe({ PE, AZ, JA }, true),
+	M05 = recipe({ PE, AZ, CR }, true),
+	M06 = recipe({ AM, AZ, JA }, true),
+	S01 = recipe({ AM, PE, JA }, true),
+	S02 = recipe({ AZ, JA, CR }, true),
+	S03 = recipe({ PE, JA, CR }, true),
+	S04 = recipe({ AM, PE, CR }, true),
 })
 
--- Where a die's relic drops: a Ranger level (1..3) of a world, one independent roll per clear. Legendary relics: level 1, Mythic: 2,
--- Secret: 3. Everything is World 1 while Worlds 2-4 are locked: move a die's World when its world opens.
+-- Cost per rarity and stage: Epic = Violet, Legendary = of EACH of the die's Legendary stones, Mythic = Prismatic, Relic = its own relics.
+local function row(epic: number, legendary: number, mythic: number?, relic: number)
+	return table.freeze({ Epic = epic, Legendary = legendary, Mythic = mythic, Relic = relic })
+end
+EvoMats.Amounts = table.freeze({
+	Legendary = table.freeze({ row(18, 5, nil, 3) }),
+	Mythic = table.freeze({ row(28, 7, 1, 4), row(44, 12, 3, 8) }),
+	Secret = table.freeze({ row(40, 10, 3, 5), row(68, 16, 6, 8) }),
+})
+
+-- Where a die's relic drops: a Ranger level (1..3) of the die's own world, one independent roll per clear. Legendary relics: level 1,
+-- Mythic: 2, Secret: 3 (World 2 has three dice and no Secret, so they take one level each). While a world is locked its dice can still be
+-- rolled, so their relics drop in World 1; they move home by themselves when FeatureLocks opens the world.
+local HOME = {
+	L03 = 2,
+	L04 = 2,
+	M02 = 2,
+	L05 = 3,
+	L06 = 3,
+	M03 = 3,
+	M05 = 3,
+	M06 = 3,
+	S01 = 3,
+	L07 = 4,
+	L08 = 4,
+	M04 = 4,
+	S02 = 4,
+} -- the rest: World 1
+local LEVEL = { L04 = 2, M02 = 3 }
 local function relic(die: string, level: number, chance: number)
-	return table.freeze({ Id = "Relic" .. die, World = 1, Level = level, Chance = chance })
+	local home = HOME[die] or 1
+	local lock = FeatureLocks.Definitions["World" .. home]
+	return table.freeze({
+		Id = "Relic" .. die,
+		World = if lock and lock.Locked then 1 else home,
+		Level = if lock and lock.Locked then level else LEVEL[die] or level,
+		Chance = chance,
+	})
 end
 local relics = {}
 for _, die in EvoMats.RelicDice do
@@ -200,11 +195,11 @@ function EvoMats.Cost(die: string, rarity: string, stage: number): { { Id: strin
 		return nil
 	end
 	local lines = {}
-	for i, id in r.Epic do
-		table.insert(lines, { Id = id, Amount = a.Epic[i] })
+	for _, id in r.Epic do
+		table.insert(lines, { Id = id, Amount = a.Epic })
 	end
-	for i, id in r.Legendary do
-		table.insert(lines, { Id = id, Amount = a.Legendary[i] })
+	for _, id in r.Legendary do
+		table.insert(lines, { Id = id, Amount = a.Legendary })
 	end
 	if r.Mythic and a.Mythic then
 		table.insert(lines, { Id = r.Mythic, Amount = a.Mythic })

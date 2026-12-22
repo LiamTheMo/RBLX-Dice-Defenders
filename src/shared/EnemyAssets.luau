@@ -13,9 +13,27 @@ local EnemyAssets = {}
 
 export type Wings = { AssetId: number, Texture: number, Transparency: number }
 -- Wings (optional): a second skinned MeshPart on the same bones (own mesh + own texture with its alpha), translucent via Transparency.
-export type Entry = { AssetId: number, Texture: number, Variant: string, Tris: number, Cycle: number, Wings: Wings? }
+-- Glow (optional): a second skinned MeshPart on the same bones in plain Neon (eyes, wrist fire); no texture.
+export type Glow = { AssetId: number, Color: Color3 }
+export type Entry = {
+	AssetId: number,
+	Texture: number,
+	Variant: string,
+	Tris: number,
+	Cycle: number,
+	Wings: Wings?,
+	Glow: Glow?,
+}
 
 EnemyAssets.Models = table.freeze({
+	HighwayHag = table.freeze({
+		AssetId = 133069511430502,
+		Texture = 107529500949264,
+		Variant = "W3B1",
+		Tris = 2520,
+		Cycle = 1.6,
+		Glow = table.freeze({ AssetId = 74302652945327, Color = Color3.fromRGB(255, 170, 50) }),
+	}),
 	TongueFiend = table.freeze({ AssetId = 101341764960265, Texture = 125347491581330, Variant = "W2N1", Tris = 0, Cycle = 1.333333 }),
 	PalmGaze = table.freeze({ AssetId = 98446963674697, Texture = 76511235270278, Variant = "W2N2", Tris = 2734, Cycle = 1.333333 }),
 	MirrorFiend = table.freeze({ AssetId = 79579544415968, Texture = 138951081444663, Variant = "W2N3", Tris = 2296, Cycle = 1.333333 }),

@@ -153,6 +153,32 @@ return {
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png
 	CosCrown = { Image = "rbxassetid://135319981707362", Size = Vector2.new(294, 229) }, -- Bag_CosCrown.png
 	CosOrbitRing = { Image = "rbxassetid://84809217998528", Size = Vector2.new(371, 220) }, -- Bag_CosOrbitRing.png
+	-- Evolution materials (Config/EvoMats): Assets/UI/icons/materials/export, made by tools/make_essence_icons.py
+	MatEssenceViolet = { Image = "rbxassetid://73966946591838", Size = Vector2.new(512, 512) },
+	MatEssenceAmber = { Image = "rbxassetid://96914615626033", Size = Vector2.new(512, 512) },
+	MatEssenceAzure = { Image = "rbxassetid://104398145635748", Size = Vector2.new(512, 512) },
+	MatEssenceJade = { Image = "rbxassetid://96462532458712", Size = Vector2.new(512, 512) },
+	MatEssenceCrimson = { Image = "rbxassetid://81868740523984", Size = Vector2.new(512, 512) },
+	MatEssencePearl = { Image = "rbxassetid://106432513935572", Size = Vector2.new(512, 512) },
+	MatEssencePrismatic = { Image = "rbxassetid://77452049249711", Size = Vector2.new(512, 512) },
+	MatRelicL01 = { Image = "rbxassetid://135255900656960", Size = Vector2.new(512, 512) },
+	MatRelicL02 = { Image = "rbxassetid://92207418179055", Size = Vector2.new(512, 512) },
+	MatRelicL03 = { Image = "rbxassetid://128452584215126", Size = Vector2.new(512, 512) },
+	MatRelicL04 = { Image = "rbxassetid://99314143010529", Size = Vector2.new(512, 512) },
+	MatRelicL05 = { Image = "rbxassetid://76095671552513", Size = Vector2.new(512, 512) },
+	MatRelicL06 = { Image = "rbxassetid://135218758107738", Size = Vector2.new(512, 512) },
+	MatRelicL07 = { Image = "rbxassetid://137654103143804", Size = Vector2.new(512, 512) },
+	MatRelicL08 = { Image = "rbxassetid://131580347455951", Size = Vector2.new(512, 512) },
+	MatRelicM01 = { Image = "rbxassetid://115561531635587", Size = Vector2.new(512, 512) },
+	MatRelicM02 = { Image = "rbxassetid://117552939223609", Size = Vector2.new(512, 512) },
+	MatRelicM03 = { Image = "rbxassetid://83614396293613", Size = Vector2.new(512, 512) },
+	MatRelicM04 = { Image = "rbxassetid://92422714376115", Size = Vector2.new(512, 512) },
+	MatRelicM05 = { Image = "rbxassetid://122670384603175", Size = Vector2.new(512, 512) },
+	MatRelicM06 = { Image = "rbxassetid://77024118504316", Size = Vector2.new(512, 512) },
+	MatRelicS01 = { Image = "rbxassetid://73376506689073", Size = Vector2.new(512, 512) },
+	MatRelicS02 = { Image = "rbxassetid://83705796983563", Size = Vector2.new(512, 512) },
+	MatRelicS03 = { Image = "rbxassetid://87322905015888", Size = Vector2.new(512, 512) },
+	MatRelicS04 = { Image = "rbxassetid://76447892231308", Size = Vector2.new(512, 512) },
 	-- Weapon icons: Assets/UI/icons/weapons (ChatGPT, dice-icon style, magenta keyed out)
 	WeaponWoodenBat = { Image = "rbxassetid://100970471355548", Size = Vector2.new(512, 512) },
 	WeaponIcicle = { Image = "rbxassetid://97144883099394", Size = Vector2.new(512, 512) },

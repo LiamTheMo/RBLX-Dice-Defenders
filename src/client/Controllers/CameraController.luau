@@ -148,6 +148,14 @@ local function onState(snapshot)
 		onBoard, view = board, nextView
 		setControls()
 		apply()
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not board and root and root:IsA("BasePart") then -- back in the lobby: behind the player, not at the match camera's steep angle
+			workspace.CurrentCamera.CFrame = CFrame.lookAt(
+				root.CFrame:PointToWorldSpace(Vector3.new(0, 6.5, 12)),
+				root.Position + Vector3.yAxis * 1.5
+			)
+		end
 	end
 	if board and not bodyOn then
 		setBody(true) -- retried on the next snapshot while the character is still loading

@@ -1,5 +1,5 @@
 -- LOBBY ONLY: each player's first equipped dice (server attribute LobbyDice, Services/LobbyDiceService) float small behind
--- them with the die's real model, its idle effects and a rarity icon above. Layout / smoothing / LOD live in
+-- them with the die's real model, its idle effects, and its trait and name above. Layout / smoothing / LOD live in
 -- Shared/LobbyFollowerLogic (headless-tested). One Heartbeat serves every player; dice are built when the equipped list or
 -- the character changes, never per frame, and torn down on match start, character reset, player leave or the setting off.
 local Players = game:GetService("Players")
@@ -16,6 +16,8 @@ local FxCore = require(script.Parent.Effects.FxCore)
 local IdleRegistry = require(script.Parent.Effects.Dice.IdleRegistry)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local RarityCell = require(script.Parent.RarityCell)
+local TraitVisual = require(script.Parent.TraitVisual)
+local TraitDefs = require(ReplicatedStorage.Shared.TraitDefs)
 
 -- Same rarity colours as the bag cells (Bag/Parts.RarityColor), copied so the lobby does not load that large module.
 local RARITY_COLOR = {
@@ -94,6 +96,46 @@ local function animateName(gui: BillboardGui, id: string)
 	end
 end
 
+-- The die's trait (icon and name in its rarity's colours) right above the die's name.
+local function traitTag(parent: BasePart, traitId: string?)
+	local trait = TraitDefs.ById[traitId or ""]
+	if not trait then
+		return
+	end
+	local g = Instance.new("BillboardGui")
+	g.Name = "FollowerTrait"
+	g.Size = UDim2.fromScale(2.4, 0.42) -- studs
+	g.StudsOffsetWorldSpace = Vector3.new(0, Logic.ICON_RISE + 0.46, 0)
+	g.AlwaysOnTop = false
+	g.LightInfluence = 0
+	g.MaxDistance = 50
+	g.ResetOnSpawn = false
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Padding = UDim.new(0.02, 0)
+	row.Parent = g
+	local icon = TraitVisual.Create(g, UDim2.new(), UDim2.fromScale(1, 1), 1)
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	TraitVisual.Set(icon, trait.Id)
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.LayoutOrder = 1
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromScale(0, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = trait.Name
+	label.TextColor3 = Color3.new(1, 1, 1) -- the gradient paints it
+	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.TextStrokeTransparency = 0
+	label.Parent = g
+	TraitVisual.Gradient(label, trait.Rarity)
+	g.Parent = parent
+end
+
 local function stopFx(d: Die, reason: string)
 	idles.Remove(d.key, reason)
 end
@@ -117,7 +159,8 @@ local function drop(player: Player)
 	end
 end
 
-local function build(player: Player, st: State, ids: { string }, start: Vector3)
+local function build(player: Player, st: State, start: Vector3)
+	local ids, traits = Logic.parse(st.value)
 	for i, id in ids do
 		local info = Display.Dice[id]
 		if info then -- unknown ids (stale attribute) are skipped
@@ -142,6 +185,7 @@ local function build(player: Player, st: State, ids: { string }, start: Vector3)
 			local nameGui = iconTemplate(id):Clone()
 			nameGui.Parent = anchor
 			animateName(nameGui, id)
+			traitTag(anchor, traits[id])
 			DiceVisuals.Apply(anchor, id, 1, info.Color)
 			local fxBase = Instance.new("Part")
 			fxBase.Name = "IdleAnchor"
@@ -210,7 +254,7 @@ local function step(dt: number)
 		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 		local ids = Logic.parse(player:GetAttribute(Logic.ATTRIBUTE))
-		local value = table.concat(ids, ",")
+		local value = if #ids > 0 then player:GetAttribute(Logic.ATTRIBUTE) else "" -- traits included: a reroll rebuilds too
 		local st = states[player]
 		if
 			hrp
@@ -255,7 +299,7 @@ local function step(dt: number)
 		local hrp = st.hrp :: BasePart
 		if st.lod ~= "off" then
 			if #st.dice == 0 then
-				build(player, st, Logic.parse(st.value), hrp.Position)
+				build(player, st, hrp.Position)
 			end
 			local look = hrp.CFrame.LookVector
 			local yaw = Logic.yawOf(look.X, look.Z)

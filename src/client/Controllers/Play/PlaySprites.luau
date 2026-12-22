@@ -92,10 +92,15 @@ return {
 		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerFrost.png
 	BannerMagma = {
-		Image = "rbxassetid://111828937545581",
-		Size = Vector2.new(412, 172),
-		Ink = Rect.new(0, 0, 412, 172),
+		Image = "rbxassetid://132455018008470", -- Assets/UI/icons/menus/world3.png (Spiral Town)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerMagma.png
+	BannerLobby = {
+		Image = "rbxassetid://78617046226426", -- Assets/UI/icons/menus/lobby.png (Update Log only)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
 	BannerShadow = {
 		Image = "rbxassetid://78290290522605",
 		Size = Vector2.new(412, 173),

@@ -150,7 +150,7 @@ Chapter I is unchanged (ids, order, rewards, `GF`). `GF`'s Goal stays 9 and coun
 | G12 | Summon 20 dice in runs | Stats.Summons | 20 | 300 Au, 100 G |
 | G13 | Merge 10 pairs | Stats.Merges | 10 | 400 Au, 100 G |
 | G14 | Reach pip 5 with a die | Stats.PeakPip | 5 | 500 Au, 150 G |
-| G15 | Clear World 1 Stage 1 | StagesCleared count | 1 | 600 Au, 200 G |
+| G15 | Clear Rift Dungeon, Stage 1 | StagesCleared count | 1 | 600 Au, 200 G |
 | G16 | Level a die to 3 | derived (max Level) | 3 | 600 Au, 150 G, 2 C |
 | G17 | Claim a Dice quest | DiceQuestClaims | 1 | 800 Au, 250 G |
 | GF2 | Guidebook II complete | GuideClaimed (Chapter 2) | 6 | 3,000 Au, 600 G, 5 C, 1 random Epic die |

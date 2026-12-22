@@ -80,6 +80,26 @@ test("collect ignores non-asset strings, numbers, booleans and keys", function()
 	expectEq(#ids, 0, "nothing collected")
 end)
 
+test("distinct keeps one instance per mesh and texture, and skips what downloads nothing", function()
+	local function mesh(m, t)
+		return { ClassName = "MeshPart", MeshId = m, TextureID = t }
+	end
+	local a, b = mesh("rbxassetid://1", "rbxassetid://2"), mesh("rbxassetid://1", "rbxassetid://3")
+	local spark = { ClassName = "ParticleEmitter", Texture = "rbxassetid://4" }
+	local out = Preload.distinct({
+		a,
+		mesh("rbxassetid://1", "rbxassetid://2"), -- the same piece again
+		b, -- same mesh, other texture
+		spark,
+		{ ClassName = "Part" },
+		{ ClassName = "ImageLabel", Image = "" },
+	})
+	expectEq(#out, 3, "three downloads")
+	expect(out[1] == a and out[2] == b and out[3] == spark, "first of each, in order")
+	expectEq(Preload.files(out), 4, "one mesh, two textures, one sprite")
+	expectEq(Preload.files({}), 0, "nothing to download")
+end)
+
 test("collect of empty input is empty", function()
 	expectEq(#Preload.collect({}), 0, "{}")
 	expectEq(#Preload.collect({ {}, { {} } }), 0, "nested empties")

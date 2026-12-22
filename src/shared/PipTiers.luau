@@ -19,7 +19,7 @@ PipTiers.Evo = table.freeze({
 PipTiers.EvoRarities = table.freeze({ Legendary = true, Mythic = true, Secret = true })
 
 -- Dice with a second evolution (framework open question 8, default).
-PipTiers.SecondEvo = table.freeze({ M01 = true, M02 = true, M03 = true, M04 = true, S01 = true, S02 = true, S03 = true, S04 = true })
+PipTiers.SecondEvo = table.freeze({ M01 = true, M02 = true, M03 = true, M04 = true, M05 = true, M06 = true, S01 = true, S02 = true, S03 = true, S04 = true })
 
 -- Cumulative (damage, attack speed) fractions for a die at `pip` with evolution `evo` (0 = none).
 function PipTiers.Bonus(pip: number, evo: number?): (number, number)

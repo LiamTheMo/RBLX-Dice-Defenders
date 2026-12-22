@@ -10,5 +10,5 @@ test("every die has its own icon id", function()
 		seen[img] = true
 		n += 1
 	end
-	expectEq(n, 64, "all 64 dice have art")
+	expectEq(n, 66, "all 66 dice have art")
 end)

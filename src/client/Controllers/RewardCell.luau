@@ -1,6 +1,7 @@
 -- Reward cell: the one look every menu gives a reward (the Play menu's chips, the match Summary tiles): a rarity cell with its
 -- soft glow, the amount top left, the icon centred, the name bottom right. Chip = { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item" |
--- "RandomDie" | "TraitCrystal", Id?, Text = "250", Label? (overrides the name) }.
+-- "RandomDie" | "TraitCrystal", Id?, Text = "250", Label? (overrides the name),
+-- Badge? = "80%" (its drop chance, top right) }.
 
 local UiKit = require(script.Parent.UiKit)
 local TraitVisual = require(script.Parent.TraitVisual)
@@ -181,9 +182,26 @@ function RewardCell.Build(
 		Position = UDim2.new(1, -px(6), 1, -px(3)),
 		Size = UDim2.fromOffset(cw - px(12), px(26)),
 		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTruncate = Enum.TextTruncate.None, -- sized to fit below; a scaled screen may render it a pixel wider
 		ZIndex = z + 3,
 	}, 2)
-	Parts.fit(nm, cw - px(14), px(24), 8)
+	Parts.fit(nm, (cw - px(14)) * 0.95, px(24), 8)
+	if chip.Badge then -- a drop chance ("0.3%"): gold, top right, clear of the icon
+		local bs = math.clamp(round(cw * 0.2), 11, 22)
+		local b = Parts.text(cell, {
+			Name = "Chance",
+			Text = chip.Badge,
+			TextSize = bs,
+			TextColor3 = Color3.fromRGB(255, 230, 90),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextTruncate = Enum.TextTruncate.None,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -round(cw * 0.07), 0, round(cw * 0.04)),
+			Size = UDim2.fromOffset(round(cw * 0.5), bs + 2),
+			ZIndex = cell.ZIndex + 4,
+		}, 2)
+		b.TextSize = Parts.fitSize(b.Text, cw * 0.5, bs, 8)
+	end
 
 	return cell, amt
 end

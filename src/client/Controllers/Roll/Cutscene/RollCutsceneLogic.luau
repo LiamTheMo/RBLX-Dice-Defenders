@@ -1,7 +1,7 @@
 --!strict
 -- Pure maths behind the roll cutscene (design.md): timeline clock with the hold-until-known rule, per-rarity schedule,
--- stage / speed / colour curves, camera keyframes in frame L, push and orbit, ring revolve frames about the die centre
--- and the ring-to-die clearance check (_roll_job/rings_check.py), face lock, ring fade, pip contrast, the Secret dark-sequence track.
+-- stage / speed / colour curves, camera keyframes in frame L, push and orbit, the comet orbits around the die,
+-- face lock, pip contrast, the Secret dark-sequence track.
 -- No Instances and no Roblox datatypes: vectors are { x, y, z } arrays, rotations row-major 3x3 arrays { 9 numbers }.
 -- The director (RollCutscene.luau) turns them into CFrames.
 
@@ -17,6 +17,7 @@ export type Schedule = {
 	inEnd: number,
 	restoreAt: number,
 	doneAt: number,
+	dark: { number }?, -- Secret: the blackout in the middle { out, black, in, clear }
 	reducedIntro: boolean,
 }
 export type Clock = { t0: number, holdAt: number, tK: number?, tauK: number? }
@@ -200,45 +201,23 @@ function Logic.Schedule(rarity: string, reduced: boolean?, fade: boolean?): Sche
 			reducedIntro = false,
 		}
 	end
-	local secret = rarity == "Secret"
-	if reduced then
-		local src = if secret then Data.Reduced.Secret else Data.Reduced
-		local r = src.ret
-		local cut = if secret then Data.Reduced.Secret.cut else r[1]
-		return {
-			total = src.total,
-			outStart = cut,
-			outEnd = if secret then cut else r[2],
-			inStart = r[3],
-			inEnd = r[4],
-			restoreAt = if secret then cut else r[2],
-			doneAt = r[2],
-			reducedIntro = true,
-		}
+	local src = if reduced then Data.Reduced else Data.Rarities[rarity] or Data.Rarities.Common
+	local dark = nil
+	if rarity == "Secret" then
+		src = if reduced then Data.Reduced.Secret else src
+		dark = if reduced then src.dark else Data.SecretVoid.dark
 	end
-	local spec = Data.Rarities[rarity] or Data.Rarities.Common
-	local r = spec.ret
-	if secret then
-		return {
-			total = spec.total,
-			outStart = spec.cut,
-			outEnd = spec.cut,
-			inStart = r[3],
-			inEnd = r[4],
-			restoreAt = spec.cut,
-			doneAt = r[2],
-			reducedIntro = false,
-		}
-	end
+	local r = src.ret
 	return {
-		total = spec.total,
+		total = src.total,
 		outStart = r[1],
 		outEnd = r[2],
 		inStart = r[3],
 		inEnd = r[4],
 		restoreAt = r[2],
 		doneAt = r[2],
-		reducedIntro = false,
+		dark = dark,
+		reducedIntro = reduced == true,
 	}
 end
 
@@ -255,6 +234,10 @@ function Logic.OverlayAt(s: Schedule, tau: number): number
 		elseif tau < fi[2] then
 			return clamp01((tau - fi[1]) / (fi[2] - fi[1]))
 		end
+	end
+	local dark = s.dark
+	if dark and tau >= dark[1] and tau < dark[4] then
+		return math.max(1 - (tau - dark[1]) / (dark[2] - dark[1]), (tau - dark[3]) / (dark[4] - dark[3]), 0)
 	end
 	if tau < s.outStart then
 		return 1
@@ -321,11 +304,11 @@ function Logic.Shot1End(rarity: string?): number
 	return if spec then spec.camera[1][2] else Data.PREKNOWN_SHOT
 end
 
--- Ring clock multiplier at tau: one continuous exponential climb m0 -> peak by the push (rampEnd), then flat; Secret
+-- Orbit clock multiplier at tau: one continuous exponential climb m0 -> peak by the push (rampEnd), then flat; Secret
 -- keeps rising gently (x secretTail) from 2.6 to the cut. Never steps, never falls. Rarity unknown: m0.
 function Logic.SpeedAt(rarity: string?, tau: number, reduced: boolean?): number
 	if reduced then
-		return Data.ReducedRingMult
+		return Data.ReducedMult
 	end
 	local R = Data.Ramp
 	local peak = rarity and R.peak[rarity]
@@ -340,7 +323,7 @@ function Logic.SpeedAt(rarity: string?, tau: number, reduced: boolean?): number
 	return m
 end
 
--- Die tumble omega target (rad/s) at tau: baseRad x the ring multiplier, faded in from 0 over shot 1.
+-- Die tumble omega target (rad/s) at tau: baseRad x the orbit multiplier, faded in from 0 over shot 1.
 function Logic.TumbleAt(rarity: string?, tau: number, reduced: boolean?): number
 	if reduced then
 		return Data.Tumble.reducedRad
@@ -365,7 +348,7 @@ function Logic.ColourAt(rarity: string?, tau: number, reduced: boolean?): (numbe
 		end
 	end
 	local crimson = Data.Rarities[rarity].crimson
-	if crimson and tau >= crimson then -- Secret: pink -> crimson on the third ?
+	if crimson and tau >= crimson then -- Secret: pink -> black on the first heartbeat
 		from, to, start = to, 6, crimson
 	end
 	if to == 0 then
@@ -404,7 +387,7 @@ function Logic.LiftAt(rarity: string?, tau: number, reduced: boolean?): (number,
 	return Data.LIFT * Logic.QuadOut(u), Logic.Smoothstep(u)
 end
 
--- Ring clock step and eased multiplier.
+-- Orbit clock step and eased multiplier.
 function Logic.Advance(s: number, dt: number, mult: number): number
 	return s + dt * mult
 end
@@ -499,96 +482,60 @@ function Logic.CameraAt(rarity: string?, tau: number, ctx: CameraCtx): (Vec, Vec
 	return vlerp(p0, p1, e), vlerp(a0, a1, e), lerp(f0, fovScene, e), "move", u
 end
 
--- Rings --------------------------------------------------------------------------------------------------------------
+-- Comets -------------------------------------------------------------------------------------------------------------
 
-local function ringPerp(n0: Vec): Vec
-	local p = cross(n0, { 0, 1, 0 })
-	if len(p) < 1e-3 then
-		p = cross(n0, { 1, 0, 0 })
+-- Where comet c is at orbit clock s (offset from the die centre in L, station scale 1) and its orbit plane's normal. climb
+-- (0..1) tips the plane from its idle tilt to its climb tilt; spread multiplies the radius.
+function Logic.CometPoint(c: any, s: number, climb: number, spread: number): (Vec, Vec)
+	local a, r = math.rad(c.phase) + c.rate * s, c.r * spread
+	local tilt = math.rad(lerp(c.tilt, c.climb, Logic.Smoothstep(climb)))
+	local plane = mulMM(axisAngle({ 0, 1, 0 }, math.rad(c.yaw)), axisAngle({ 0, 0, 1 }, tilt))
+	return mulMV(plane, { math.cos(a) * r, 0, math.sin(a) * r }), mulMV(plane, { 0, 1, 0 })
+end
+
+-- Trail lifetime so that a ribbon covers the same share of its circle at any speed (more of it as the climb builds).
+function Logic.CometLife(c: any, mult: number, climb: number): number
+	local A = Data.CometArc
+	return math.min(math.rad(lerp(A.idle, A.climb, clamp01(climb))) / (c.rate * mult), A.maxLife)
+end
+
+-- Seconds of the rarity's climax burst.
+function Logic.RadialAt(rarity: string): number
+	for _, e in Data.Rarities[rarity].fx do
+		if e[2] == "radial" then
+			return e[1]
+		end
 	end
-	return unit(p)
+	return math.huge
 end
 
--- Ring revolve angle (rad) at ring clock s: rpm x 2pi/60 per clock second, always the same sense.
-function Logic.RingAngle(ring: any, s: number): number
-	return ring.rpm * math.pi / 30 * s
-end
-
--- Ring pose in L: centre (the die centre, never offset) and the rotation applied on top of the captured rotation,
--- AxisAngle(axis, angle(s)): the ring plane revolves about an axis through the die centre. At s = 0 it is identity.
-function Logic.RingFrame(ring: any, s: number, centre: Vec): (Vec, Mat)
-	return centre, axisAngle(ring.axis, Logic.RingAngle(ring, s))
-end
-
--- Ring plane normal in L at ring clock s (n0: the captured normal).
-function Logic.RingNormal(ring: any, s: number, n0: Vec?): Vec
-	return mulMV(axisAngle(ring.axis, Logic.RingAngle(ring, s)), unit(n0 or ring.n0))
-end
-
--- Unit direction (L, from the centre) of the ring's sweep tip at s: the ring point farthest from the revolve axis,
--- the one that travels fastest and swings furthest in front of / behind the die. At s = 0: normalize(n0 x axis).
-function Logic.RingTip(ring: any, s: number, n0: Vec?): Vec
-	local t0 = unit(cross(unit(n0 or ring.n0), ring.axis))
-	return mulMV(axisAngle(ring.axis, Logic.RingAngle(ring, s)), t0)
-end
-
--- Tip depth toward the camera, -1..1 (whoosh trigger: crossing 0 upward = the ring swings in front of the die).
-function Logic.RingDepth(ring: any, s: number, n0: Vec?): number
-	return dot(Logic.RingTip(ring, s, n0), Data.DepthAxis)
-end
-
--- Point at angle a (rad) on a circle of radius R in the plane with normal nLocal (offset in that frame).
-function Logic.RingPoint(nLocal: Vec, R: number, a: number): Vec
-	local n = unit(nLocal)
-	local u = ringPerp(n)
-	local v = cross(n, u)
-	return add(scale(u, R * math.cos(a)), scale(v, R * math.sin(a)))
-end
-
--- Rounded-box signed distance (die half 5, bevel 0.95) of a point in the die frame.
-function Logic.DieSdf(q: Vec): number
-	local b = Data.DIE_HALF - Data.DIE_BEVEL
-	local dx, dy, dz = math.abs(q[1]) - b, math.abs(q[2]) - b, math.abs(q[3]) - b
-	local ox, oy, oz = math.max(dx, 0), math.max(dy, 0), math.max(dz, 0)
-	return math.sqrt(ox * ox + oy * oy + oz * oz) + math.min(math.max(dx, dy, dz), 0) - Data.DIE_BEVEL
-end
-
--- Ring-tube to die gap (design units) at ring clock s, die (centred on the ring centre) rotated by dieRot.
-function Logic.ClearanceAt(ringName: string, s: number, dieRot: Mat?, npts: number?): number
-	local ring = Data.Rings[ringName]
-	local N = npts or 360
-	local rot = mulMM(transpose(dieRot or IDENTITY), axisAngle(ring.axis, Logic.RingAngle(ring, s)))
-	local n0 = unit(ring.n0)
-	local u = ringPerp(n0)
-	local v = cross(n0, u)
-	local worst = math.huge
-	for j = 0, N - 1 do
-		local a = 2 * math.pi * j / N
-		local p = add(scale(u, ring.R * math.cos(a)), scale(v, ring.R * math.sin(a)))
-		worst = math.min(worst, Logic.DieSdf(mulMV(rot, p)) - ring.tube)
+-- Radius multiplier and opacity of the comets at tau: gathered into the die just before the burst, thrown out and gone after
+-- it. Secret keeps them: they come back, close in a step with every heartbeat and fall into the die with the camera.
+function Logic.CometSpread(rarity: string?, tau: number, reduced: boolean?): (number, number)
+	if rarity == nil or reduced then
+		return 1, 1
 	end
-	return worst
-end
-
--- Worst gap over one full revolution of the ring (nt samples), die rotated by dieRot.
-function Logic.Clearance(ringName: string, dieRot: Mat?, nt: number?, npts: number?): number
-	local ring = Data.Rings[ringName]
-	local T = nt or 240
-	local worst = math.huge
-	for i = 0, T - 1 do
-		worst = math.min(worst, Logic.ClearanceAt(ringName, (60 / ring.rpm) * i / T, dieRot, npts))
+	local C, at = Data.CometClimax, Logic.RadialAt(rarity)
+	if tau < at then
+		local u = clamp01((tau - at + C.gather) / C.gather)
+		return lerp(1, C.core, u * u), 1
 	end
-	return worst
-end
-
--- Ring fade near the camera: LocalTransparencyModifier from the camera to ring centre-curve distance.
-function Logic.RingFade(dmin: number, tube: number): number
-	return clamp01((tube + Data.Camera.ringFadeGap - dmin) / Data.Camera.ringFadeSpan)
+	local u = Logic.QuadOut((tau - at) / C.fling)
+	if rarity == "Secret" then
+		local held = 1
+		for _, beat in Data.Rarities.Secret.beats do
+			held -= C.secretStep * Logic.Smoothstep((tau - beat) / 0.25)
+		end
+		local fall =
+			clamp01((tau - Data.Rarities.Secret.beats[3]) / (Data.Rarities.Secret.cut - Data.Rarities.Secret.beats[3]))
+		return lerp(lerp(C.core, held, u), C.core, fall * fall), 1
+	end
+	return lerp(C.core, C.out, u), 1 - u
 end
 
 -- Die ------------------------------------------------------------------------------------------------------------------
 
--- Tumble axis at ring clock s: normalize(0.35, 1, 0.2) (turn = 0: fixed, so the spin never changes sense).
+-- Tumble axis at orbit clock s: normalize(0.35, 1, 0.2) (turn = 0: fixed, so the spin never changes sense).
 function Logic.TumbleAxis(s: number): Vec
 	return mulMV(axisAngle({ 0, 1, 0 }, Data.Tumble.turn * s), unit(Data.Tumble.axis))
 end
@@ -647,66 +594,63 @@ function Logic.PipColour(surface: string): string
 		else Data.PIP_LIGHT
 end
 
--- Secret dark sequence ------------------------------------------------------------------------------------------------
-
-export type SecretTrack = {
-	backlight: number, -- transparency
-	outline: number, -- edges grown 0..12 (fractional)
-	outlineT: number, -- bar transparency
-	motes: number?, -- 0..1 progress, nil when off
-	breakAge: number?, -- seconds since the outline broke, nil before
-	silhouette: number, -- viewport ImageTransparency
-	glow: number, -- glow transparency
-	reveal: number, -- 0 black .. 1 white
-	pulse: number?, -- 0..1 progress, nil when off
-	content: number, -- extra fade of everything (0 visible .. 1 gone)
-}
+-- The Secret void (Data.SecretVoid) -----------------------------------------------------------------------------------
 
 local function span(tau: number, r: { number }): number
 	return clamp01((tau - r[1]) / (r[2] - r[1]))
 end
 
-function Logic.SecretTrackAt(tau: number, reduced: boolean?): SecretTrack
-	if reduced then
-		local rv = Data.Reduced.Secret
-		local on = tau >= rv.reveal[1]
-		return {
-			backlight = 1,
-			outline = 0,
-			outlineT = 1,
-			motes = nil,
-			breakAge = nil,
-			silhouette = if on then 0 else 1,
-			glow = if on then 0.75 else 1,
-			reveal = 1,
-			pulse = nil,
-			content = span(tau, { rv.ret[1], rv.ret[2] }),
-		}
+-- Lights out: the share of the lobby's light left, the transparency of the black sheet behind the station, and the zoom of the heartbeat 0..1.
+function Logic.LightsAt(tau: number): (number, number, number)
+	local V = Data.SecretVoid
+	local dim, veil, kick = 1, 1, 0
+	for i, beat in Data.Rarities.Secret.beats do
+		local u = Logic.QuadOut((tau - beat) / 0.35)
+		dim, veil = lerp(dim, V.dim[i], u), lerp(veil, V.veil[i], u)
+		local k = tau - beat
+		if k >= 0 then
+			kick = math.max(kick, clamp01(k / 0.07) * (1 - clamp01((k - 0.07) / 0.4)) ^ 2)
+		end
 	end
-	local S = Data.SecretOverlay
-	local bl = span(tau, S.backlight)
-	local o = S.outline
-	local outline = 4 * span(tau, { o[1], o[2] }) + 8 * span(tau, { o[2], o[3] })
-	local motes = if tau >= S.motes[1] and tau < S.motes[2] then span(tau, S.motes) else nil
-	local glow = 1
-	if tau >= S.glow[1] then
-		glow = if tau < S.glow[2]
-			then lerp(1, 0.55, span(tau, S.glow))
-			else lerp(0.55, 0.75, clamp01((tau - S.glow[2]) / 0.25))
-	end
-	local pulse = if tau >= S.pulse[1] and tau < S.pulse[2] then span(tau, S.pulse) else nil
-	return {
-		backlight = if tau >= S.backlight[1] and tau < S.backlight[2] then 1 - 0.15 * math.sin(math.pi * bl) else 1,
-		outline = outline,
-		outlineT = span(tau, S.outlineBreak),
-		motes = motes,
-		breakAge = if tau >= S.outlineBreak[1] then tau - S.outlineBreak[1] else nil,
-		silhouette = 1 - span(tau, S.outlineBreak),
-		glow = glow,
-		reveal = Logic.QuadOut(span(tau, S.reveal)),
-		pulse = pulse,
-		content = span(tau, S.fadeContent),
-	}
+	return dim, veil, kick
 end
 
-return table.freeze(Logic)
+-- The cut of light: how far it has crossed the screen and how far the halves have parted, both 0..1.
+function Logic.SlashAt(tau: number): (number, number)
+	local open = span(tau, Data.SecretVoid.open)
+	return Logic.QuadOut(span(tau, Data.SecretVoid.slash)), open * open * open
+end
+
+-- Camera in the void: position, aim, fov (the die is the origin).
+function Logic.VoidCamera(tau: number): (Vec, Vec, number)
+	local keys = Data.SecretVoid.camera
+	local a, b = keys[1], keys[1]
+	for i = 2, #keys do
+		if tau >= keys[i - 1][1] then
+			a, b = keys[i - 1], keys[i]
+		end
+	end
+	local u = if a == b then 0 else clamp01((tau - a[1]) / (b[1] - a[1]))
+	u = if a[1] >= Data.SecretVoid.shatter then Logic.QuadOut(u) else Logic.SineInOut(u) -- thrown back by the break
+	local d, yaw = lerp(a[2], b[2], u), math.rad(lerp(a[3], b[3], u))
+	return { math.sin(yaw) * d, lerp(a[4], b[4], u), math.cos(yaw) * d },
+		{ 0, lerp(a[5], b[5], u), 0 },
+		lerp(a[6], b[6], u)
+end
+
+-- Spin of the die in the void (radians): the black one drifts, the real one whirls out of the break and settles.
+function Logic.VoidSpin(tau: number): number
+	local age = tau - Data.SecretVoid.shatter
+	return if age < 0 then 0.5 * age else 0.5 * age + 9 * (1 - math.exp(-2.6 * age))
+end
+
+-- Shard i of the broken shell, age seconds after the break: offset from the die's centre. Fast out, then it hangs in the air.
+function Logic.ShardAt(i: number, age: number): Vec
+	local n = Data.SecretVoid.shards
+	local y = 1 - 2 * (i - 0.5) / n -- golden spiral: even over the sphere
+	local ring, a = math.sqrt(1 - y * y), i * 2.39996
+	local reach = 5 + (9 + 11 * ((i * 7) % n) / n) * (1 - math.exp(-4.5 * age)) + 0.8 * age
+	return { math.cos(a) * ring * reach, y * reach, math.sin(a) * ring * reach }
+end
+
+return Logic

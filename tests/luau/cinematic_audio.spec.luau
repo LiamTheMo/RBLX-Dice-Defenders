@@ -28,8 +28,8 @@ test("all scheduled roll and drop sounds have distinct, non-overlapping regions"
 	end
 	local function check(cues)
 		for _, cue in cues do
-			-- StopAll and WhirrDuck are timeline controls, not audio samples.
-			expect(cue[2] == "StopAll" or cue[2] == "WhirrDuck" or Assets.Regions[cue[2]], cue[2])
+			-- StopAll is a timeline control.
+			expect(cue[2] == "StopAll" or Assets.Regions[cue[2]], cue[2])
 		end
 	end
 	for rarity, spec in Roll.Rarities do
@@ -39,6 +39,33 @@ test("all scheduled roll and drop sounds have distinct, non-overlapping regions"
 	check(Roll.Reduced.cues)
 	check(Roll.Reduced.Secret.cues)
 	expect(Assets.Regions.Whoosh)
+end)
+
+test("shrine scores and station cues have distinct assets and exact short regions", function()
+	local lengths = { Common = 2.2, Rare = 3.1, Epic = 4.2, Legendary = 5.8, Mythic = 7.2, Secret = 12 }
+	local seen = { [Assets.StationLoop] = true }
+	expect(Assets.StationLoop > 0)
+	for rarity, length in lengths do
+		local id = Assets.RollTracks[rarity]
+		expect(id > 0 and not seen[id], rarity)
+		seen[id] = true
+		expectEq(Roll.Rarities[rarity].total, length)
+	end
+	local durations = {
+		ShrineTwinkle1 = 0.4,
+		ShrineTwinkle2 = 0.4,
+		ShrineTwinkle3 = 0.4,
+		Chime = 0.4,
+		QMark = 0.2,
+		Confirm = 0.3,
+		Windup = 0.8,
+		Whoosh = 0.25,
+	}
+	for name, length in durations do
+		local region = Assets.Regions[name]
+		expect(region and not seen[region.id], name)
+		expect(math.abs(region.finish - region.start - length) < 0.000001, name)
+	end
 end)
 
 test("late audio seeks within its own region, skips expired notes and wraps beds", function()

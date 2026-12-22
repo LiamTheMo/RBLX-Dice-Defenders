@@ -1,7 +1,7 @@
 -- Ranger mode (docs/EVO_MATERIALS.md): a harder replay of every Story map with 3 levels. A Ranger run is Solo, wave 30, at about twice the
 -- enemy HP of the regular stages, pays Story-style Gold / Gems / XP (x RewardMul) and rolls the die RELICS (Config/EvoMats.Relic) that
--- name this world and level, one independent roll each per clear. Level 1 opens once every Story stage of the map is cleared, level n after
--- level n - 1. Clear flags live in profile.StagesCleared as "W<world>R<level>". Every number is *tune*.
+-- name this world and level, one independent roll each per clear. Level 1 opens once every Story stage of the map is cleared (and, past
+-- World 1, the previous map's last Ranger level; event World 4 excepted), level n after level n - 1. Clear flags live in profile.StagesCleared as "W<world>R<level>". Every number is *tune*.
 local Ranger = {}
 
 Ranger.Levels = 3

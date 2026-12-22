@@ -74,7 +74,7 @@ end)
 test("World 1 bosses: World 1: the ant king and the orc shaman run their own kits", function()
 	expectEq(Kits.KitOf(1, "GoblinKing"), "HiveSovereign", "W1B1 kit")
 	expectEq(Kits.KitOf(1, "CursedKing"), "HexWarlord", "W1B2 kit")
-	expectEq(Kits.KitOf(3, "GoblinKing"), "ShrineBeast", "World 3 keeps its own kit")
+	expectEq(Kits.KitOf(3, "GoblinKing"), "HighwayHag", "World 3 keeps its own kit")
 	expectEq(select(2, Kits.Pick("HiveSovereign", 0, 0)), "WingGale", "ant signature")
 	expectEq(select(2, Kits.Pick("HexWarlord", 0, 0)), "GravityHymn", "orc signature")
 	expectEq(Worlds.Look(1, "Boss", "GoblinKing", 1, 1), "W1B1", "look follows the ability")
@@ -1014,7 +1014,9 @@ test(
 			BroodSac = true,
 			RibbonBind = true,
 			WebTrap = true,
-			CurseTalisman = true,
+			HairSnare = true,
+			EmberToll = true,
+			TunnelHowl = false,
 			AbductionBeam = true,
 			GazeLock = true,
 			DomainBarrier = true,

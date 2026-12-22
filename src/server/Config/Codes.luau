@@ -49,6 +49,29 @@ local List = table.freeze({
 		TraitCrystals = 25,
 	}), -- world 2 code.
 	code({
+		Id = "10ccu",
+		Code = "10CCU",
+		Gold = 15000,
+		Gems = 7500,
+		TraitCrystals = 40,
+		Items = table.freeze({ TabletLegendary = 3, TabletMythic = 2 }),
+	}), -- 10 players online: the best code, more of everything than any other
+	code({
+		Id = "lobbyrevamp",
+		Code = "LOBBYREVAMP",
+		Gold = 2500,
+		Gems = 5000,
+		TraitCrystals = 10,
+	}), -- the new lobby: Gems to roll with
+	code({
+		Id = "spiral",
+		Code = "SPIRAL",
+		Gold = 5000,
+		Gems = 2500,
+		TraitCrystals = 30,
+		Items = table.freeze({ TabletLegendary = 2, TabletMythic = 1 }),
+	}), -- world 3 code.
+	code({
 		Id = "community",
 		Code = "COMMUNITY_REWARD",
 		Gold = 1500,

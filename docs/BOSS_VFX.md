@@ -71,7 +71,7 @@ The server schedules the 50 assigned abilities in `Shared/BossKits` and `Shared/
 | 2 | Scythe Demon | CrescentLord | Twin Reap, red sickles and green venom |
 | 2 | Fist Demon | DrumbeatFiend | Meridian Compass, cyan and pink pressure rings |
 | 2 | Rainbow Demon | MountainSerpent | Frost Fans, lotus petals and ice shards |
-| 3 | Giant Beast Spirit | GoblinKing fallback | Curse Talisman, amber paper seals and shrine gate |
+| 3 | Highway Hag | HighwayHag | Dash wake, hair snare, ember toll lantern, tunnel howl (HighwayHagFx) |
 | 3 | Mothership Core | CursedKing fallback | Abduction Beam, turquoise orbiting scanner pods |
 | 3 | Spiral Idol | CourtJester fallback | Eye Bloom, pink spiral and floating eye |
 | 4 | Flower Curse | FlowerCurse | Cursed Mend, violet flowers and pink stitching |
@@ -83,6 +83,14 @@ Five slots use older rigs because their dedicated models are absent from `EnemyA
 The [effects concept sheet](concepts/BossEffectsW2-W4.png) shows Worlds 2, 3 and 4 by row. Individual World 2 ability art in [the World 2 brief](WORLD2_BOSS_REWORK.md) sets the original ability colours. The Fist Demon retains its cyan and pink compass.
 
 `BossClipDirector` plays the entrance, phase changes, stagger and defeat. `BossAbilityPlayer` starts attacks with the remaining lead in real seconds. For the later worlds, `BossStageClips` sets key times from the ability data, placing the third pose at impact. `WorldBossFx` cancels its windup effects when a channel breaks, the boss leaves or the cast resolves. A breakable object can persist beyond its boss when the server allows it.
+
+### Boss roster visual and audio review
+
+The [Rift Dungeon and Infinite Rooms review](BOSS_VFX_W1_W2_AUDIT.md) covers the 29 first- and second-world abilities. The [Spiral Town and Cursed City review](W3_W4_BOSS_VISUAL_AUDIT.md) covers 21 abilities and six new concept sheets. Both use the active reference place's layered beams, mesh effects and timed bursts as a guide.
+
+- **Completed / Passed.** In the active Studio session, all 50 assigned ability animation clips had a bound rig and a timed cast marker. All 12 lifecycle presentations and 58 cases comprising 270 authentic server records, including eight interrupted casts, completed without recorded errors. Representative releases were visually inspected on a populated board. The 198 boss sound checks, 304 focused tests and targeted source lint passed. A normal solo Stage 1 playthrough cleared all ten waves and 162 enemies without client errors.
+- **Requires Manual Validation.** Final aesthetic comparison across all device qualities and camera views remains subjective. The current review used the Studio client and the authored concept sheets.
+- **Incomplete / Needs Work.** Five World 3 and 4 bosses use the existing fallback rigs pending their dedicated models. Recheck limb positions and visual fit on those five when their model assets arrive.
 
 Run `tests/luau/bossstage.spec.luau` through the project test harness to check the routes, texture keys, clip timing and joint fallback. Verify motion and contrast at both room speeds in Studio.
 

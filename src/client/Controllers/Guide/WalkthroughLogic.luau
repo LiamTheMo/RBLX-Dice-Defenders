@@ -1,14 +1,25 @@
 -- Guidebook walkthroughs: the on-screen steps that play when a Guide row is clicked. Pure data + rules (no Roblox UI).
 -- A step: { Text, Open = lobby menu that must be open, Hud = its lobby button (nil: opened another way), Label = the
--- button's name on screen (default Open), OpenText = what to say while it is shut (default "Open the <Label> menu."),
+-- button's name on screen (default Open), OpenText = what to say while it is shut (default "Press <Label>.", the word on that button),
 -- Walk = "Roll" | "Trait": arrows on the ground lead to that lobby spot while the player has not arrived (shown when the step has no target, or its menu is shut).
 -- Target = GuideTarget attribute or Name of the thing to press, Until = menu name (the step ends by itself when that menu opens),
 -- Gone = true (the step ends by itself when its target, once shown, goes away) }.
 -- Open: while that menu is shut the card says how to open it and points at Hud (if it has one).
 -- Target: it is outlined with the rest of the screen dimmed, and pressing it advances; with no target (or none on screen)
 -- the card has a NEXT button instead.
+-- None: said when the target never shows up (nothing to press yet): the card explains why and its OK button ends the walkthrough.
+-- Wording: "Press" / "Select", never "tap" or "click" (the same text serves phones and PC), and only a few words.
 
 local WalkthroughLogic = {}
+
+local NO_UPGRADE = "No die can be upgraded yet. Roll for more copies."
+
+local function PLAY(solo: string) -- Play menu (it opens on the mode select) -> STORY -> SOLO
+	return {
+		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" },
+		{ Open = "Play", Hud = "Play", Text = solo, Target = "GuideSolo" },
+	}
+end
 
 local STEPS = {
 	Tour = { -- first join: a look around the Guidebook, ending with a tap on the first step (which plays that step's own guide)
@@ -27,85 +38,80 @@ local STEPS = {
 		{
 			Open = "Guide",
 			Hud = "Guide",
-			Text = "Tap the first step.",
+			Text = "Press your first step.",
 			Target = "GuideNow",
 		},
 	},
-	G3 = { -- Start a Game
-		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" }, -- the Play menu opens on the mode select
-		{ Open = "Play", Hud = "Play", Text = "Press SOLO.", Target = "GuideSolo" },
-	},
+	G3 = PLAY("Press SOLO."), -- Start a Game
 	G2 = { -- Daily Reward
-		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim" },
+		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim", None = "Already claimed today. Come back tomorrow." },
 	},
 	S1 = { -- Roll for Dice (the Roll menu is a walk-up station, not a lobby button)
 		{
 			Open = "Roll",
 			Walk = "Roll",
-			OpenText = "Walk to the Roll station: follow the red arrows to the light beam.",
+			OpenText = "Follow the red arrows to the Roll station.",
 			Text = "Press ROLL MAX.",
 			Target = "RollMax",
+			None = "Not enough Gems. Play a run to earn more.",
 		},
 	},
 	G11 = { -- Equip five dice
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select your best die first.", Target = "GuideEquipDie" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select your best die first.", Target = "GuideEquipDie", None = "Roll for more dice first." },
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press EQUIP.", Target = "Equip" },
 		{
 			Open = "Bag",
 			Hud = "Bag",
 			Label = "Dice",
-			Text = "Tap an equipped die to replace it.",
+			Text = "Select a die to replace.",
 			Target = "GuideSwapGrid",
 		},
 	},
 	G5 = { -- Use a Shard (the lobby's Items button opens the Bag on its Items tab)
-		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a shard.", Target = "GuideTablet" },
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a shard.", Target = "GuideTablet", None = "No shards yet. Play runs to earn some." },
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE.", Target = "Use" },
 		-- the shard popup: the dice area is outlined, then (once a die is picked) CONFIRM (Walkthrough switches the target)
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Pick a die to copy.", Target = "GuideTabletPick" },
 	},
 	G6 = { -- Upgrade a Die (the lobby's Dice button opens the Bag on its Dice tab)
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie" },
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE.", Target = "Upgrade" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie", None = NO_UPGRADE },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE.", Target = "Upgrade", None = NO_UPGRADE },
 	},
 	G8 = { -- Reroll a Trait
-		{ Walk = "Trait", Text = "Go to Trait Reroll.", Until = "Trait" }, -- moves on by itself once the menu opens
+		{ Walk = "Trait", Text = "Follow the red arrows to Trait Reroll.", Until = "Trait" }, -- moves on by itself once the menu opens
 		{
 			Open = "Trait",
 			Walk = "Trait",
-			OpenText = "Open Trait Reroll.",
-			Text = "Tap here to pick a die.",
+			OpenText = "Follow the red arrows to Trait Reroll.",
+			Text = "Press here to pick a die.",
 			Target = "SelectDice",
 		},
 		{ Open = "Trait", Text = "Choose a die.", Target = "GuideTraitGrid", Gone = true }, -- moves on once the picker closes
-		{ Open = "Trait", Text = "Press REROLL.", Target = "Reroll" },
+		{ Open = "Trait", Text = "Press REROLL.", Target = "Reroll", None = "Not enough Trait Crystals. Claim quests and Daily rewards." },
 	},
 	G9 = { -- Claim a Quest
-		{ Open = "Quests", Hud = "Quests", Text = "Select a completed quest.", Target = "GuideQuestDone" },
+		{ Open = "Quests", Hud = "Quests", Text = "Select a finished quest.", Target = "GuideQuestDone", None = "No quest is finished yet. Play a run first." },
 		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM.", Target = "GuideClaim" },
 	},
 	-- Guidebook II
-	G12 = { -- Summon dice in runs
-		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" }, -- the Play menu opens on the mode select
-		{ Open = "Play", Hud = "Play", Text = "Press SOLO.", Target = "GuideSolo" },
-		{ Text = "Press SUMMON in the run to place dice." },
-	},
-	G13 = { -- Merge dice
-		{ Text = "Drag a die onto a matching die to merge them." },
-	},
-	G14 = { -- Reach pip 5
-		{ Text = "Keep merging matching dice: each merge adds a pip." },
-	},
-	G15 = { -- Clear World 1, Stage 1
-		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" },
-		{ Open = "Play", Hud = "Play", Text = "Pick World 1, Stage 1, then press SOLO and play it to the end.", Target = "GuideSolo" },
-	},
+	G12 = PLAY("Press SOLO, then SUMMON dice."),
+	G13 = PLAY("Press SOLO, then drag matching dice together."),
+	G14 = PLAY("Press SOLO. Each merge adds a pip."),
+	G15 = PLAY("Press SOLO and clear the stage."), -- the Play menu picks the first uncleared stage by itself
 	G16 = { -- Level a die to 3
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie" },
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE until it is level 3.", Target = "Upgrade" },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie", None = NO_UPGRADE },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE until level 3.", Target = "Upgrade", None = NO_UPGRADE },
 	},
 	G17 = { -- Claim a Dice quest
-		{ Open = "Quests", Hud = "Quests", Text = "Open the Dice tab and claim a finished quest." },
+		{ Open = "Quests", Hud = "Quests", Text = "Press the Dice tab.", Target = "Tab_Dice" },
+		{
+			Open = "Quests",
+			Hud = "Quests",
+			Text = "Select a finished quest.",
+			Target = "GuideQuestRow",
+			None = "No Dice quest is finished yet. Use your dice in runs.",
+		},
+		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM.", Target = "GuideClaim" },
 	},
 	G10 = { -- Redeem the code
 		{
@@ -131,7 +137,7 @@ function WalkthroughLogic.RollTarget(maxEnabled: boolean, singleEnabled: boolean
 	if singleEnabled then
 		return "Roll1", "Press ROLL 1."
 	end
-	return nil, "Rolling is unavailable."
+	return nil, "Press ROLL MAX." -- nothing can be rolled: the step's None text takes over
 end
 
 function WalkthroughLogic.Ids()
@@ -157,12 +163,12 @@ function WalkthroughLogic.View(steps, idx: number, isOpen: (string) -> boolean)
 			Kind = "Open",
 			Menu = step.Open,
 			Hud = step.Hud,
-			Text = step.OpenText or `Open {step.Label or step.Open}.`,
+			Text = step.OpenText or `Press {step.Label or step.Open}.`,
 			Index = idx,
 			Total = #steps,
 		}
 	end
-	return { Kind = "Step", Text = step.Text, Target = step.Target, Fill = step.Fill, Index = idx, Total = #steps }
+	return { Kind = "Step", Text = step.Text, Target = step.Target, None = step.None, Fill = step.Fill, Index = idx, Total = #steps }
 end
 
 return WalkthroughLogic

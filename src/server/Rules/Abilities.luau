@@ -10,7 +10,7 @@ local Abilities = {}
 
 local SLOW_CAP, BOSS_SLOW_CAP = 0.60, 0.50
 
--- Mirror: on summon or merge the die takes the highest pip count on the board (never fewer than it already has).
+-- Mirror: on summon or merge the die takes the highest pip count on the board minus `mirror.under` (never fewer than it already has).
 -- Returns the cell it copied from (client link effect) or nil when nothing changed.
 function Abilities.Copy(board, cell: number, _now: number): number?
 	local die = board[cell]
@@ -20,8 +20,8 @@ function Abilities.Copy(board, cell: number, _now: number): number?
 	end
 	local source
 	for other, neighbour in board do
-		if other ~= cell and neighbour and neighbour.pip > die.pip then
-			die.pip = neighbour.pip
+		if other ~= cell and neighbour and neighbour.pip - own.mirror.under > die.pip then
+			die.pip = neighbour.pip - own.mirror.under
 			source = other
 		end
 	end

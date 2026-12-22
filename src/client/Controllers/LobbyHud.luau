@@ -10,7 +10,6 @@ local TweenService = game:GetService("TweenService")
 
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
-local Spotlight = require(script.Parent.Spotlight)
 local Sprites = require(script.Parent.Sprites)
 local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
@@ -721,7 +720,7 @@ function LobbyHud.build(parent, cb)
 	end
 	self.QuestBadge = makeBadge(quests)
 	self.GuideBadge = makeBadge(buttons.Guide)
-	-- New players: a bobbing arrow beside the Guide tile, pointing at it, until the Guide menu has been opened once.
+	-- A bobbing arrow beside the Guide tile: until the Guide has been opened once, and whenever a Chapter I step waits to be claimed.
 	local arrow = make("ImageLabel", {
 		Name = "GuideArrow",
 		BackgroundTransparency = 1,
@@ -737,52 +736,13 @@ function LobbyHud.build(parent, cb)
 	}, buttons.Guide)
 	register(fast, function(_, now)
 		if arrow.Visible then
+			-- never over a menu that wants something else pressed; a finished step still points from the menu it was done in
+			local hide = self.BagOn and (self.BagMenu == "Guide" or not self.GuideArrowReady)
+			arrow.ImageTransparency = if hide then 1 else 0
 			arrow.Position = UDim2.new(1, 6 + math.abs(math.sin(now * 4)) * 10, 0.5, 0)
 		end
 	end)
 	self.GuideArrow = arrow
-	-- Brand-new players: the whole screen dims except a hole over the Guide tile (four blocking bars around it; the tile stays tappable).
-	local spot, spotText = nil, nil
-	register(fast, function()
-		if not arrow.Visible or not self.GuideSpot then
-			if spot then
-				spot:Hide()
-			end
-			if spotText then
-				spotText.Visible = false
-			end
-			return
-		end
-		local gui = buttons.Guide:FindFirstAncestorOfClass("ScreenGui")
-		if not gui then
-			return
-		end
-		if not spot then
-			-- Active bars swallow taps so nothing else opens
-			spot = Spotlight.new({ DimParent = gui, Transparency = 0.35, DimZ = 20, Name = "GuideDim" })
-			spotText = make("TextLabel", {
-				Name = "GuideDimText",
-				BackgroundTransparency = 1,
-				Font = Enum.Font.FredokaOne,
-				Text = "Open the Guide to get started!",
-				TextSize = 34,
-				TextColor3 = Color3.fromRGB(255, 205, 70),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Size = UDim2.fromOffset(420, 50),
-				ZIndex = 21,
-			}, gui)
-			make("UIStroke", { Color = Color3.fromRGB(58, 30, 23), Thickness = 3 }, spotText)
-		end
-		local g = buttons.Guide
-		local pad = 8
-		spot:Show(g, { Pad = pad })
-		spotText.Position = UDim2.fromOffset(
-			g.AbsolutePosition.X - gui.AbsolutePosition.X + g.AbsoluteSize.X + pad + 70,
-			g.AbsolutePosition.Y - gui.AbsolutePosition.Y + g.AbsoluteSize.Y / 2
-		)
-		spotText.Visible = true
-	end)
 	self.DailyBadge = makeBadge(buttons.Daily, true)
 
 	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
@@ -1309,9 +1269,9 @@ function LobbyHud:SetDailyBadge(on: boolean)
 end
 
 -- The red "!" on the Guide tile: shown while a guide step's reward is waiting to be claimed.
-function LobbyHud:SetGuideArrow(on: boolean, dim: boolean?)
-	self.GuideArrow.Visible = on
-	self.GuideSpot = on and dim == true
+function LobbyHud:SetGuideArrow(on: boolean, ready: boolean)
+	self.GuideArrow.Visible = on or ready
+	self.GuideArrowReady = ready
 end
 
 function LobbyHud:SetGuideBadge(on: boolean)

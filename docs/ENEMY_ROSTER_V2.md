@@ -85,7 +85,7 @@ Hue count: grey-teal 3, bone-white 3, brown 2, black-gold 2. Retired: Mask Spiri
 | W3F2 | Fast | B | Saucer Drone | Small chrome saucer with dangling tentacle legs; disc + legs | #C9D1D9 / #3A4654 / #FF3FA8 | chrome, glass | tilted hover | Runner | UFOs | NEW |
 | W3E1 | Elite | C | Spade-Head Hood | Tall dark hooded figure with a spade-shaped glowing head; tall cone + spade | #2E3322 / #8A9A4A / #E8E04A | hood cloth, wet skin | arms hidden, tall | Brute | flat-headed cryptid | NEW |
 | W3E2 | Elite | D | Tripod Walker | Gunmetal tripod with a single big dome eye; three legs, dome | #4A5560 / #1E262E / #7CFF4A | steel, glass | legs wide | Brute | alien machines | NEW |
-| W3B1 | Boss | A | Shrine Beast | Huge ox-bodied yokai with spiral markings and several horns; massive, many horns | #D9531E / #F2E6D0 / #FF9A3A | hide, bone, rope | rearing | Boss | giant yokai | NEW |
+| W3B1 | Boss | A | Highway Hag | Crawling road yokai, white mane with one dark lock, torn red dress, gold spiral coins | #B3283C / #ECE4EC / #FF9A3A | cloth, hair, gold | crawling | Boss | highway yokai | BUILT 2026-12-22 |
 | W3B2 | Boss | D | Core Mothership | Floating machine core with rotating rings and a beam emitter; sphere + rings | #3B4A56 / #1E262E / #2EE6C8 | steel, energy glass | rings tilted | Boss | alien ship | NEW |
 | W3B3 | Boss | C | Black Mound | Enormous black mass with dozens of pink-white eyes and rubbery limbs; huge blob | #0F0F12 / #E87FA8 / #FFE6F0 | tar, wet fur | slumped | Boss | giant black mass | NEW (replaces Spiral Idol) |
 

@@ -1,3 +1,6 @@
+-- The admin panel: a target bar (you, anyone in this server, or anyone by name / user ID) over four tabs that all act on that target.
+-- GIVE (items by cell), PLAYER (dice, progress, reset), TEST (forced rolls, bosses, animations), EVERYONE (gifts, announcements).
+-- Only a client whose AdminPanelAllowed attribute the server set mounts it, and the server re-checks the admin on every request.
 local Players = game:GetService("Players")
 local NetClient = require(script.Parent.NetClient)
 local Chrome = require(script.Parent.Bag.Chrome)
@@ -5,29 +8,28 @@ local Kit = require(script.Parent.AdminKit)
 local UiKit = require(script.Parent.UiKit)
 
 local AdminPanel = {}
-local KINDS = { "Gold", "Gems", "TraitCrystals", "Xp", "MP", "Dice", "Items", "Cosmetics", "Passes" }
-local LABELS = { Xp = "XP", TraitCrystals = "Crystals" }
-local BY_ID = { Dice = true, Items = true, Cosmetics = true, Passes = true }
-local ONE_ONLY = { Cosmetics = true, Passes = true } -- no amount: a single grant or removal
 local MESSAGES = {
 	AdminBusy = "An earlier edit is still running.",
 	Forbidden = "This account has no admin access.",
 	Insufficient = "The player has fewer than that amount.",
 	LeaseHeld = "Another server has this profile open. Retry after the player leaves it.",
-	NoLiveMatch = "MP can only be edited for the active match in this server.",
+	NoLiveMatch = "The player has to be in this server (for MP: in a live match).",
 	NoProfile = "This ID has no saved profile.",
-	NotOwned = "The player does not own that entry.",
-	Overflow = "That edit exceeds the game's count limit.",
+	NotOwned = "The player does not own that.",
+	Overflow = "That goes over the game's count limit.",
 	ProfileBusy = "The profile is loading or closing. Try again shortly.",
-	SavePending = "Applied in this server. Persistence is pending. Avoid repeating the edit.",
-	SaveUncertain = "Save could not be confirmed. Check the profile before repeating the edit.",
-	StarterDie = "Starter ownership is required for a valid deck. You can take spare copies.",
-	Throttled = "Wait a moment before sending the next edit.",
+	SavePending = "Applied in this server. The save is still pending, so do not repeat it.",
+	SaveUncertain = "The save could not be confirmed. Check the profile before repeating the edit.",
+	StarterDie = "Starter dice cannot be taken away, only their spare copies.",
+	Throttled = "Wait a second, then tap again.",
+	RateLimited = "Wait a second, then tap again.",
 	UnknownItem = "No catalog entry matches that ID.",
+	BadArgs = "The server rejected that value (a level or stage that die cannot reach?).",
 }
 
 local make, button, field, row, stack, C = Kit.make, Kit.button, Kit.field, Kit.row, Kit.stack, Kit.C
-local TABS = { "Player", "Everyone", "Testing" }
+local TABS = { "Give", "Player", "Test", "Everyone" }
+local FACE = 44
 
 local function mount(player)
 	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
@@ -45,8 +47,9 @@ local function mount(player)
 		BackgroundTransparency = 1,
 		Visible = false,
 	})
-	make("UISizeConstraint", window, { MaxSize = Vector2.new(470, 640) })
+	make("UISizeConstraint", window, { MaxSize = Vector2.new(470, 720) })
 	local fill = Chrome.window(window, 1)
+	fill.Active = true -- the wheel over the panel must not zoom the camera
 	local title = make("TextLabel", fill, {
 		Text = "ADMIN",
 		Position = UDim2.fromOffset(0, 6),
@@ -64,314 +67,224 @@ local function mount(player)
 	local close = button(fill, "X", UDim2.fromOffset(38, 34), C.DANGER)
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.new(1, -10, 0, 9)
-	local tabBar = row(fill, 38, 0)
-	tabBar.Position = UDim2.fromOffset(10, 52)
-	tabBar.Size = UDim2.new(1, -20, 0, 38)
+
+	-- The body scrolls as one, so a phone screen keeps room for the cells.
 	local status = Kit.note(fill, "", 0)
-	status.Position = UDim2.fromOffset(12, 96)
-	status.Size = UDim2.new(1, -24, 0, 34)
+	status.AnchorPoint = Vector2.new(0, 1)
+	status.Position = UDim2.new(0, 14, 1, -6)
+	status.Size = UDim2.new(1, -28, 0, 34)
 	status.AutomaticSize = Enum.AutomaticSize.None
+	status.TextYAlignment = Enum.TextYAlignment.Center
 	status.ClipsDescendants = true
+	local tabBar = row(fill, 36, 0)
+	tabBar.Position = UDim2.fromOffset(10, 50)
+	tabBar.Size = UDim2.new(1, -20, 0, 36)
 	local scroll = make("ScrollingFrame", fill, {
+		Position = UDim2.fromOffset(10, 94),
+		Size = UDim2.new(1, -20, 1, -136),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 	})
-	make("UIPadding", scroll, { PaddingRight = UDim.new(0, 16) })
+	make("UIPadding", scroll, {
+		PaddingLeft = UDim.new(0, 2),
+		PaddingRight = UDim.new(0, 16),
+		PaddingTop = UDim.new(0, 2),
+		PaddingBottom = UDim.new(0, 4),
+	})
+	stack(scroll)
 	Chrome.scrollBar(scroll)
+
+	-- who every tab acts on
+	local who = Kit.card(scroll, 1, "Player")
+	local targetId, faces, onTarget = player.UserId, {}, {}
+	local strip = make("ScrollingFrame", who, {
+		Size = UDim2.new(1, 0, 0, FACE + 24),
+		LayoutOrder = 1,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 3,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+	})
+	make("UIPadding", strip, { PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4) })
+	stack(strip, Enum.FillDirection.Horizontal).Padding = UDim.new(0, 10)
+	local findRow = row(who, 36, 2)
+	local find = field(findRow, "Username or user ID (offline works too)", UDim2.new(0.75, -3, 1, 0))
+	local use = button(findRow, "FIND", UDim2.new(0.25, -3, 1, 0), C.ACCENT)
+	find.LayoutOrder, use.LayoutOrder = 1, 2
+
+	local function say(text: string, bad: boolean?)
+		Kit.say(status, text, bad)
+	end
+	local target -- set below
+	local function face(id: number, name: string, order: number)
+		if faces[id] then
+			return
+		end
+		local holder = make("Frame", strip, {
+			Size = UDim2.fromOffset(FACE + 8, FACE + 18),
+			LayoutOrder = order,
+			BackgroundTransparency = 1,
+		})
+		local picture = make("ImageButton", holder, {
+			Size = UDim2.fromOffset(FACE, FACE),
+			Position = UDim2.fromOffset(4, 0),
+			BackgroundColor3 = Chrome.FieldFill,
+			Image = if id > 0 then `rbxthumb://type=AvatarHeadShot&id={id}&w=150&h=150` else "",
+		})
+		make("UICorner", picture, { CornerRadius = UDim.new(0, 12) })
+		local rim = Chrome.stroke(picture, Chrome.PanelRim, 3)
+		make("TextLabel", holder, {
+			Text = name,
+			Position = UDim2.fromOffset(0, FACE + 3),
+			Size = UDim2.new(1, 0, 0, 15),
+			TextColor3 = UiKit.WHITE,
+			TextSize = 13,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Font = Enum.Font.FredokaOne,
+			BackgroundTransparency = 1,
+		})
+		faces[id] = { Holder = holder, Rim = rim, Name = name }
+		picture.Activated:Connect(function()
+			target(id)
+		end)
+	end
+	function target(id: number)
+		targetId = id
+		for key, f in faces do
+			f.Rim.Color = if key == id then C.GOLD else Chrome.PanelRim
+		end
+		for _, changed in onTarget do
+			changed()
+		end
+		say(if id == player.UserId then "Everything goes to you." else `Everything goes to {faces[id].Name} ({id}).`)
+	end
+	local function join(p: Player)
+		face(p.UserId, if p == player then "YOU" else p.Name, if p == player then 0 else 1)
+	end
+	for _, p in Players:GetPlayers() do
+		join(p)
+	end
+	Players.PlayerAdded:Connect(join)
+	Players.PlayerRemoving:Connect(function(p)
+		local f = faces[p.UserId]
+		if f and p ~= player and targetId ~= p.UserId then -- the picked player stays: offline edits still work
+			f.Holder:Destroy()
+			faces[p.UserId] = nil
+		end
+	end)
+	use.Activated:Connect(function()
+		local text = string.match(find.Text, "^%s*@?(.-)%s*$")
+		local id, name = tonumber(string.match(text, "^%d+$") or ""), text
+		if id == nil and text ~= "" then
+			local ok, found = pcall(Players.GetUserIdFromNameAsync, Players, text)
+			id = if ok then found else nil
+		elseif id then
+			local ok, found = pcall(Players.GetNameFromUserIdAsync, Players, id)
+			name = if ok then found else text
+		end
+		if id == nil or id < 1 or id >= 2 ^ 53 then
+			say("No Roblox account has that name or ID.", true)
+			return
+		end
+		find.Text = ""
+		face(id, name, 2)
+		target(id)
+	end)
+
+	-- what the sections use on top of the kit
+	local pending = false
+	local ui = setmetatable({
+		Say = say,
+		Target = function(): number
+			return targetId
+		end,
+		-- One AdminAction on the target; `what` completes "Name: ...".
+		Send = function(action: string, kind: string, id: string, quantity: number, what: string)
+			if pending then
+				return
+			end
+			pending = true
+			local name = if targetId == player.UserId then "You" else faces[targetId].Name
+			say("Working…")
+			local ok, code = NetClient.Request("AdminAction", action, targetId, kind, id, quantity)
+			pending = false
+			if code then
+				say(MESSAGES[code] or `Request returned {code}.`, not ok)
+			elseif ok then
+				say(`{name}: {what}.`)
+			else
+				say("The edit could not be confirmed.", true)
+			end
+		end,
+	}, { __index = Kit })
+
 	local pages, tabButtons = {}, {}
 	for _, name in TABS do
 		local page = make("Frame", scroll, {
 			Size = UDim2.fromScale(1, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = 2,
 			BackgroundTransparency = 1,
 			Visible = false,
 		})
 		stack(page)
 		pages[name] = page
 	end
-	-- Only the Player tab shows the status line (its edits report there); the others use their card's own note.
+	local Self = script.Parent.AdminSelf
+	local drawPlayer, clearPlayer = require(Self.PlayerSection).Build(pages.Player, 1, ui)
+	table.insert(onTarget, clearPlayer)
+	-- draw = fills a tab's cells; they need the catalog, which arrives after join, so each tab draws the first time it is shown with it
+	local draw = {
+		Give = require(Self.SelfSection).Build(pages.Give, 1, ui),
+		Player = drawPlayer,
+		Test = require(Self.ShowSection).Build(pages.Test, 3, ui),
+		Everyone = require(script.Parent.AdminGift.GiftSection).Build(pages.Everyone, 1, ui),
+	}
+	require(script.Parent.AdminRoll.RollForceSection).Build(pages.Test, 1, ui)
+	require(script.Parent.AdminBoss.BossSection).Build(pages.Test, 2, ui)
+	require(script.Parent.Roll.Cutscene.RollAdminSection).Build(pages.Test, 4, ui)
+	require(script.Parent.AdminAnnounce.AnnounceSection).Build(pages.Everyone, 2, ui)
+
+	local open, drawn = "Give", {}
+	local function drawTab()
+		if window.Visible and not drawn[open] and NetClient.LastCatalog then
+			drawn[open] = true
+			draw[open]()
+		end
+	end
 	local function showTab(name)
+		open = name
 		for tab, page in pages do
 			page.Visible = tab == name
 			tabButtons[tab].BackgroundColor3 = if tab == name then C.ACCENT else C.SURFACE
 		end
-		status.Visible = name == "Player"
-		local top = if status.Visible then 134 else 98
-		scroll.Position = UDim2.fromOffset(10, top)
-		scroll.Size = UDim2.new(1, -20, 1, -top - 10)
+		who.Visible = name ~= "Everyone"
+		status.Visible = who.Visible
 		scroll.CanvasPosition = Vector2.zero
+		drawTab()
 	end
 	for i, name in TABS do
-		tabButtons[name] = button(tabBar, name:upper(), UDim2.new(1 / 3, -4, 1, 0))
+		tabButtons[name] = button(tabBar, name:upper(), UDim2.new(1 / #TABS, -5, 1, 0))
 		tabButtons[name].LayoutOrder = i
 		tabButtons[name].Activated:Connect(function()
 			showTab(name)
 		end)
 	end
-
-	-- Player tab: who, what to edit, and the destructive actions.
-	local playerPage = pages.Player
-	local who = Kit.card(playerPage, 1, "Player")
-	local targetRow = row(who, 40, 1)
-	local target = field(targetRow, "Roblox user ID", UDim2.new(0.6, -3, 1, 0))
-	local online = button(targetRow, "In this server", UDim2.new(0.4, -3, 1, 0))
-	local onlineList = make("Frame", who, {
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = 2,
-		BackgroundTransparency = 1,
-		Visible = false,
-	})
-	stack(onlineList)
-
-	local edit = Kit.card(playerPage, 2, "Edit inventory")
-	local kindFrame = make("Frame", edit, {
-		Size = UDim2.new(1, 0, 0, 106),
-		LayoutOrder = 1,
-		BackgroundTransparency = 1,
-	})
-	make("UIGridLayout", kindFrame, {
-		CellSize = UDim2.new(0.25, -4, 0, 32),
-		CellPadding = UDim2.fromOffset(5, 5),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	})
-	local editRow = row(edit, 40, 2)
-	local item = field(editRow, "Catalog ID", UDim2.new(0.47, -6, 1, 0))
-	local browse = button(editRow, "Browse", UDim2.new(0.29, -6, 1, 0))
-	local amount = field(editRow, "Amount", UDim2.fromScale(1, 1), "1")
-	local items = make("ScrollingFrame", edit, {
-		Size = UDim2.new(1, 0, 0, 138),
-		LayoutOrder = 3,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = 4,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Visible = false,
-	})
-	stack(items)
-	local controls = row(edit, 38, 4)
-	local give = button(controls, "Give", UDim2.new(0.5, -3, 1, 0), C.ACCENT)
-	local take = button(controls, "Take", UDim2.new(0.5, -3, 1, 0))
-	local revoke = button(controls, "Revoke die", UDim2.new(1 / 3, -4, 1, 0), C.DANGER)
-
-	local danger = Kit.card(playerPage, 3, "Danger zone")
-	local resetRow = row(danger, 38, 1)
-	local reset = button(resetRow, "Reset profile…", UDim2.new(0.5, -3, 1, 0), C.DANGER)
-	local unlock = button(resetRow, "Grant all", UDim2.new(0.5, -3, 1, 0), C.ACCENT)
-	local confirmRow = row(danger, 38, 2)
-	confirmRow.Visible = false
-	local confirmText = field(confirmRow, "Type RESET", UDim2.new(0.58, -3, 1, 0))
-	local confirm = button(confirmRow, "Confirm reset", UDim2.new(0.42, -3, 1, 0), C.DANGER)
-
-	-- Everyone tab (every server) and Testing tab (this server only / local).
-	require(script.Parent.AdminGift.GiftSection).Build(pages.Everyone, 1, Kit)
-	require(script.Parent.AdminAnnounce.AnnounceSection).Build(pages.Everyone, 2, Kit)
-	require(script.Parent.Roll.Cutscene.RollAdminSection).Build(pages.Testing, 1, Kit)
-	require(script.Parent.AdminRoll.RollForceSection).Build(pages.Testing, 2, Kit)
-	require(script.Parent.AdminBoss.BossSection).Build(pages.Testing, 3, Kit)
-	showTab("Player")
-
-	local kind = "Gold"
-	local selected = {}
-	local pending = false
-	local resetTarget
-
-	local function feedback(message, errorState)
-		Kit.say(status, message, errorState)
-	end
-
-	local function disarm()
-		resetTarget = nil
-		confirmText.Text = ""
-		confirmRow.Visible = false
-	end
-
-	local function userId()
-		local id = tonumber(target.Text:match("^%s*(%d+)%s*$") or "")
-		return if id and id >= 1 and id < 2 ^ 53 then id else nil
-	end
-
-	local function activate(nextKind)
-		kind = nextKind
-		revoke.Visible = kind == "Dice"
-		local actionWidth = if revoke.Visible then UDim2.new(1 / 3, -4, 1, 0) else UDim2.new(0.5, -3, 1, 0)
-		give.Size, take.Size = actionWidth, actionWidth
-		item.Visible = BY_ID[kind] == true
-		browse.Visible = item.Visible and kind ~= "Passes"
-		items.Visible = false
-		item.Text = if kind == "Passes" then "Vip" else "" -- Vip is the only pass so far
-		amount.Visible = not ONE_ONLY[kind]
-		amount.Size = if item.Visible then UDim2.fromScale(0.24, 1) else UDim2.fromScale(1, 1)
-		disarm()
-		for key, control in selected do
-			control.BackgroundColor3 = if key == kind then C.ACCENT else C.SURFACE
-		end
-		if kind == "Dice" then
-			feedback("The first copy unlocks a die. Revoke die takes ownership and all copies.")
-		elseif kind == "Passes" then
-			feedback(
-				"Give grants the pass for free (saved on the profile). Take removes only that grant, not a Robux purchase."
-			)
-		else
-			feedback("")
-		end
-	end
-
-	for i, key in KINDS do
-		local control = button(kindFrame, LABELS[key] or key, UDim2.new())
-		selected[key] = control
-		control.LayoutOrder = i
-		control.Activated:Connect(function()
-			activate(key)
-		end)
-	end
-	activate(kind)
-	feedback("Enter a user ID or choose a player in this server.")
-
-	local function removeChoices(container)
-		for _, child in container:GetChildren() do
-			if child:IsA("TextButton") then
-				child:Destroy()
-			end
-		end
-	end
-
-	online.Activated:Connect(function()
-		onlineList.Visible = not onlineList.Visible
-		if not onlineList.Visible then
-			return
-		end
-		removeChoices(onlineList)
-		local connected = Players:GetPlayers()
-		table.sort(connected, function(a, b)
-			return a.Name < b.Name
-		end)
-		for i, candidate in connected do
-			local choice =
-				button(onlineList, ("%s · %d"):format(candidate.Name, candidate.UserId), UDim2.new(1, 0, 0, 27))
-			choice.LayoutOrder = i
-			choice.Activated:Connect(function()
-				target.Text = tostring(candidate.UserId)
-				onlineList.Visible = false
-			end)
-		end
+	showTab("Give")
+	target(player.UserId)
+	NetClient.Catalog:Connect(function()
+		task.defer(drawTab)
 	end)
 
-	browse.Activated:Connect(function()
-		items.Visible = not items.Visible
-		if not items.Visible then
-			return
-		end
-		removeChoices(items)
-		items.CanvasPosition = Vector2.zero
-		local catalog = NetClient.LastCatalog and NetClient.LastCatalog[kind]
-		if not catalog then
-			items.Visible = false
-			feedback("Catalog is loading. You can enter an exact ID.", true)
-			return
-		end
-		for i, entry in catalog do
-			local choice = button(items, ("%s · %s"):format(entry.Name, entry.Id), UDim2.new(1, -5, 0, 30))
-			choice.LayoutOrder = i
-			choice.Activated:Connect(function()
-				item.Text = entry.Id
-				items.Visible = false
-			end)
-		end
-	end)
-
-	local function send(action, id, category, entryId, quantity)
-		if pending then
-			return
-		end
-		pending = true
-		disarm()
-		feedback("Applying edit…")
-		local ok, code = NetClient.Request("AdminAction", action, id, category, entryId, quantity)
-		pending = false
-		if code then
-			feedback(MESSAGES[code] or ("Request returned " .. code .. "."), not ok)
-		elseif ok then
-			feedback(("Applied to user %d."):format(id))
-		else
-			feedback("The edit could not be confirmed.", true)
-		end
-	end
-
-	local function adjust(action)
-		local id = userId()
-		if not id then
-			feedback("Enter a valid Roblox user ID.", true)
-			return
-		end
-		local quantity = if ONE_ONLY[kind] or action == "Revoke"
-			then 1
-			else tonumber(amount.Text:match("^%s*(%d+)%s*$") or "")
-		if not quantity or quantity < 1 or quantity > 1_000_000_000 then
-			feedback("Enter a whole amount from 1 to 1,000,000,000.", true)
-			return
-		end
-		local entryId = if BY_ID[kind] then item.Text:match("^%s*(.-)%s*$") else ""
-		if BY_ID[kind] and (#entryId == 0 or #entryId > 32) then
-			feedback("Choose or enter a catalog ID.", true)
-			return
-		end
-		send(action, id, kind, entryId, quantity)
-	end
-
-	give.Activated:Connect(function()
-		adjust("Give")
-	end)
-	take.Activated:Connect(function()
-		adjust("Take")
-	end)
-	revoke.Activated:Connect(function()
-		adjust("Revoke")
-	end)
-	unlock.Activated:Connect(function()
-		local id = userId()
-		if id then
-			send("Unlock", id, "All", "UNLOCK", 0)
-		else
-			feedback("Enter a valid Roblox user ID.", true)
-		end
-	end)
-	reset.Activated:Connect(function()
-		if pending then
-			return
-		end
-		if resetTarget then
-			disarm()
-			feedback("Reset canceled.")
-			return
-		end
-		resetTarget = userId()
-		confirmRow.Visible = resetTarget ~= nil
-		feedback(
-			if resetTarget
-				then ("User %d will lose progress and inventory. Type RESET to confirm."):format(resetTarget)
-				else "Enter a valid Roblox user ID.",
-			true
-		)
-	end)
-	confirm.Activated:Connect(function()
-		if not resetTarget or userId() ~= resetTarget or confirmText.Text ~= "RESET" then
-			feedback("Confirm the selected user and type RESET.", true)
-			return
-		end
-		send("Reset", resetTarget, "", confirmText.Text, 0)
-	end)
-	target:GetPropertyChangedSignal("Text"):Connect(disarm)
 	local function toggle()
 		window.Visible = not window.Visible
-		if not window.Visible then
-			disarm()
-		end
+		clearPlayer()
+		drawTab()
 	end
 	launch.Activated:Connect(toggle)
 	close.Activated:Connect(toggle)

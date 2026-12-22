@@ -123,7 +123,7 @@ Worlds.Info = table.freeze({
 		Legacy = nil,
 		Intro = "Something strange hums under the town tonight.",
 		Palette = table.freeze({ Primary = hex("#0F4C5C"), Secondary = hex("#E0359A"), Accent = hex("#FF9A3C") }),
-		Icon = "BannerMagma", -- TODO art
+		Icon = "BannerMagma",
 		Map = 3,
 		Variants = {
 			variant("W3N1", "Grunt", "Grudge Spirit", "GrudgeSpirit", "#CFD6E6"),
@@ -133,7 +133,7 @@ Worlds.Info = table.freeze({
 			variant("W3F2", "Runner", "Saucer Drone", "SaucerDrone", "#39E0C8", 0.8),
 			variant("W3E1", "Brute", "Rubber Giant", "RubberGiant", "#E0359A"),
 			variant("W3E2", "Brute", "Tripod Walker", "TripodWalker", "#1FA39A"),
-			variant("W3B1", "Boss", "Giant Beast Spirit", "GiantBeastSpirit", "#8C2F6B", 1, "GoblinKing"),
+			variant("W3B1", "Boss", "Highway Hag", "HighwayHag", "#B3283C", 1, "GoblinKing"),
 			variant("W3B2", "Boss", "Mothership Core", "MothershipCore", "#2FC8D6", 1, "CursedKing"),
 			variant("W3B3", "Boss", "Spiral Idol", "SpiralIdol", "#E0359A", 1, "CourtJester"),
 		},

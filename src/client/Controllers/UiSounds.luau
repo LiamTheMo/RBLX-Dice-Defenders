@@ -14,7 +14,6 @@ local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiSounds = {}
 local music: { [number]: AudioPlayer } = {}
 local output: AudioDeviceOutput
-local hoverAfter = 0
 local opened, closed, clicked, pending = false, false, false, false
 local resultsOpen = false -- the match-end window is up: keep the lobby loop off until it is dismissed
 
@@ -66,13 +65,11 @@ local function note()
 end
 
 function UiSounds.MenuOpened()
-	hoverAfter = os.clock() + 0.2
 	opened = true
 	note()
 end
 
 function UiSounds.MenuClosed()
-	hoverAfter = os.clock() + 0.2
 	closed = true
 	note()
 end
@@ -194,7 +191,6 @@ function UiSounds.Start()
 			position == lastPosition
 			or GuiService.MenuIsOpen
 			or UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse
-			or UserInputService:GetLastInputType() ~= Enum.UserInputType.MouseMovement
 		then
 			return
 		end
@@ -204,13 +200,7 @@ function UiSounds.Start()
 			return
 		end
 		hovered = button
-		local now = os.clock()
-		if
-			button
-			and now >= hoverAfter
-			and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-		then
-			hoverAfter = now + 0.08
+		if button and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
 			Feedback.Play("UiHover", "interfaceVolume")
 		end
 	end)
@@ -225,6 +215,9 @@ function UiSounds.Start()
 			return
 		end
 		connections[button] = button.Activated:Connect(function()
+			if button:GetAttribute("CustomClickSound") then
+				return
+			end
 			clicked = true
 			note()
 		end)

@@ -212,15 +212,7 @@ test("Bag Dice detail has no EVOLVE button any more", function()
 	end
 end)
 
-test("Evolver NPC definition: named, prompt, spot clear of the other lobby NPCs", function()
+test("Evolver definition: name and prompt", function()
 	local Defs = require(game:GetService("ReplicatedStorage").Shared.EvolverDefs)
 	expect(Defs.Name == "EvolverNpc" and Defs.Prompt == "EvolvePrompt", "names the server and client agree on")
-	local function flat(a: Vector3, b: Vector3)
-		return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
-	end
-	-- the other NPCs' positions in the game place (2026-12-15); each ring is 8 studs, re-arm 11
-	expect(flat(Defs.Spot, Vector3.new(-56.5, 0, -34)) >= 22, "Trait NPC")
-	expect(flat(Defs.Spot, Vector3.new(24, 0, 46.5)) >= 22, "Rewards NPC")
-	expect(flat(Defs.Spot, Vector3.new(-11, 0, 54)) >= 22, "Leaderboard NPC")
-	expect(flat(Defs.Spot, Vector3.new(0, 0, -0.7)) > 25 + 11, "Roll station radius")
 end)

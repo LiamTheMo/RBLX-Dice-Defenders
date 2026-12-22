@@ -49,7 +49,7 @@ local function dotOf(enemy, kind: string, now: number): boolean
 	return false
 end
 
--- A standing condition (`when`) of the die at `cell`: Row / Col / Board full, Types = n different dice, Alone = no other die of its type.
+-- A standing condition (`when`) of the die at `cell`: Row / Col / Board full, Types = n different dice, Alone = no other die of its type, With = "S04" that die is on the board too.
 -- Enemy-state conditions read the trigger's `target` (false when there is none): Slowed, Burning, Poisoned, Weakened (Weak running), Held (frozen / stunned) = true; Marked = n stacks (R01 hex).
 function More.Cond(seat, cell: number, when: any, target: any?, now: number?): boolean
 	if when.Slowed or when.Burning or when.Poisoned or when.Marked or when.Weakened or when.Held then
@@ -83,6 +83,15 @@ function More.Cond(seat, cell: number, when: any, target: any?, now: number?): b
 			if not board[c] then
 				return false
 			end
+		end
+	end
+	if when.With then
+		local found = false
+		for c = 1, Balance.BoardCells do
+			found = found or (board[c] and board[c].type == when.With) or false
+		end
+		if not found then
+			return false
 		end
 	end
 	if when.Types or when.Alone then
@@ -327,7 +336,11 @@ end
 function FX.Pull(ctx, e, H)
 	for _, enemy in H.recipients(ctx, e) do
 		local frac = H.T(ctx, "frac", e.frac) * (if enemy.kind == "Boss" then e.bossMul or 0 else 1)
-		if enemy.hp > 0 and frac > 0 then
+		local ready = e.gap == nil or (enemy.tugImmuneUntil or 0) <= ctx.now -- `gap`: seconds before this enemy can be tugged again, by any die
+		if enemy.hp > 0 and frac > 0 and ready then
+			if e.gap then
+				enemy.tugImmuneUntil = ctx.now + e.gap
+			end
 			Abilities.Rewind(ctx.env, ctx.state, enemy, frac, ctx.now)
 			table.insert(ctx.victims, enemy)
 		end

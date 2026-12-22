@@ -5,7 +5,6 @@ local Patterns = {}
 -- Each fallback has its own joint names. Prefer the current character, then
 -- fall back to the conventional names on future skinned rigs.
 local actors = {
-	W3B1 = { crest = "ShrineGate", orbit = "W1WindRing", chip = "SealTag", hand = "CK_Flame", joints = { "HandL", "HandR" } },
 	W3B2 = { crest = "UfoSaucer", orbit = "RadarSweep", chip = "CrystalShard", hand = "DroneDot", joints = { "ArmL", "Scepter" } },
 	W3B3 = { crest = "FearEye", orbit = "W2FrostSweep", chip = "BloodBead", hand = "ThreeEyes", joints = { "HandL", "HandR" } },
 	W4B1 = { crest = "BladeRose", orbit = "W1WindRing", chip = "Leaf", hand = "W2FrostSweep", joints = { "Fist_L", "Fist_R" } },
@@ -16,9 +15,6 @@ Patterns.Actors = actors
 
 -- Shape, relative height and timing of the public windup and its release.
 local moves = {
-	CurseTalisman = { action = "seal", wave = "MO_RuneSeal" },
-	SpiritCall = { action = "summon", wave = "W1WindRing", child = "Wisp1" },
-	Stampede = { action = "dash", wave = "CK_CrackLine" },
 	AbductionBeam = { action = "beam", wave = "RadarSweep" },
 	DroneDeploy = { action = "summon", wave = "RingDash", child = "DroneDot" },
 	ShieldGrid = { action = "shield", wave = "PipHoneycomb" },
@@ -217,10 +213,6 @@ function Patterns.Target(art, id)
 		mark = ring("KA_ThornRing", tint, 5, 0.15, -190, 0, 0.85)
 		mark.speed = 3.7
 		pad.color = Color3.fromHex("AE7649")
-	elseif id == "CurseTalisman" then
-		mark.texture = "FxTex_SealTag"
-		mark.emissionDirection, mark.speed = "Bottom", 3.2
-		mark.attOffset, mark.rotation = { 0, 6, 0 }, { -18, 18 }
 	elseif id == "StitchSwap" then
 		mark.rotSpeed = 160
 	elseif id == "SpiralCharge" then
@@ -233,7 +225,7 @@ end
 function Patterns.Follow(art, id, index, gap)
 	local move = moves[id]
 	local summon = move.action == "summon"
-	local sprite = move.child or (if id == "Stampede" then "ClawMark" else "CK_Flame")
+	local sprite = move.child or "CK_Flame"
 	local at = (index - 1) * gap
 	local glyph = face(sprite, art.accent, if summon then 3.2 else 4, if summon then 2 else 0.4, at, 0.64)
 	glyph.speed = if summon then 6 else 1

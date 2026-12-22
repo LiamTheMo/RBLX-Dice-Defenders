@@ -115,14 +115,14 @@ end)
 
 test("value tags: the Starter Pack reads 10X, the base pack has none, bigger packs read a percent", function()
 	local s = ShopLogic.sections(data(0, 0))
-	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+2812% VALUE", "starter")
+	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+2623% VALUE", "starter")
 	local packs = section(s, "GEMS").Items :: { any }
 	expectEq(find(packs, "Gems400").Value, nil, "base pack")
 	local big = find(packs, "Gems8000").Value
 	expect(type(big) == "string" and string.find(big, "VALUE") ~= nil, "a bigger pack carries a value tag")
 	expectEq(
 		(section(s, "MYTHIC BUNDLE").Items :: { any })[1].Value,
-		"+2984% VALUE",
+		"+2947% VALUE",
 		"25k Gems for 499 against the 500-gem base"
 	)
 end)
@@ -279,6 +279,19 @@ test("GAMEPASSES: the VIP card shows its Robux price, then Owned; no offer and n
 			~= ShopLogic.key(ShopLogic.data(Catalog.Build(), { Purchases = {}, RollDiscountPct = 0 }, {})),
 		"the key changes when VIP is bought"
 	)
+end)
+
+test("GAMEPASSES: Display All sells for its price, then reads Owned and redraws the shop", function()
+	local function at(meta)
+		meta.Purchases = {}
+		local d = ShopLogic.data(Catalog.Build(), meta, {})
+		return ShopLogic.passItem(d, ShopLogic.DISPLAY_ID), ShopLogic.key(d)
+	end
+	local sale, before = at({ DisplayAllOffer = { PassId = 9, Robux = 89 } })
+	expect(sale.Name == "Display All" and sale.Price == 89 and sale.Enabled, "89 Robux, buyable")
+	expectEq(ShopLogic.passKey(ShopLogic.DISPLAY_ID), "DisplayAll", "the press reads the offer")
+	local owned, after = at({ DisplayAllOwned = true })
+	expect(owned.Label == "Owned" and not owned.Enabled and before ~= after, "Owned, and the shop redraws")
 end)
 
 test("shard offers show their real shard; a pack of several is a pile; gem packs show no first-buy tag", function()

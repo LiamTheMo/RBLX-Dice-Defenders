@@ -581,6 +581,9 @@ function WG.Windup(model: Model, rig: any, info: any)
 		end
 		return function(_t, u)
 			for i, arc in arcs do
+				if not arc.part then
+					continue
+				end
 				local pos = c.Ground:Lerp(c.Board, Data.ArcAlong(i, 3, u))
 				arc.part.CFrame = CFrame.lookAt(pos, pos + c.Dir)
 				arc.part.Color = P.GalePale:Lerp(Color3.fromHex("#8FC8FF"), u)
@@ -621,10 +624,14 @@ function WG.Cast(model: Model, rig: any, info: any)
 				end
 				local pos = c.Ground + c.Dir * (length * quadOut(u)) + Vector3.new(0, 0.3, 0)
 				local width = math.min(10 + 8 * u, 18) - 1 * (i - 1)
-				ring.body.Size = Vector3.new(width, 0.2, 6)
-				ring.edge.Size = Vector3.new(width + 1.5, 0.2, 7)
-				ring.body.CFrame = CFrame.lookAt(pos, pos + c.Dir)
-				ring.edge.CFrame = CFrame.lookAt(pos - c.Dir * 0.8, pos - c.Dir * 0.8 + c.Dir)
+				if ring.body then
+					ring.body.Size = Vector3.new(width, 0.2, 6)
+					ring.body.CFrame = CFrame.lookAt(pos, pos + c.Dir)
+				end
+				if ring.edge then
+					ring.edge.Size = Vector3.new(width + 1.5, 0.2, 7)
+					ring.edge.CFrame = CFrame.lookAt(pos - c.Dir * 0.8, pos - c.Dir * 0.8 + c.Dir)
+				end
 				local alpha = if u > 0.75 then (1 - u) / 0.25 else 1
 				fade(ring.body, alpha, 0.35)
 				fade(ring.edge, alpha, 0.05)
@@ -683,8 +690,12 @@ function WG.Impact(model: Model, rig: any, info: any)
 			return function(_t, u)
 				local alpha = math.sin(math.clamp(u * 1.4, 0, 1) * math.pi) * (1 - u * 0.3)
 				for _, ar in arrows do
-					ar.arc.CFrame = CFrame.lookAt(ar.pos, ar.pos + ar.dir)
-					ar.head.CFrame = CFrame.lookAt(ar.pos + ar.dir * 2.6, ar.pos + ar.dir * 3.6)
+					if ar.arc then
+						ar.arc.CFrame = CFrame.lookAt(ar.pos, ar.pos + ar.dir)
+					end
+					if ar.head then
+						ar.head.CFrame = CFrame.lookAt(ar.pos + ar.dir * 2.6, ar.pos + ar.dir * 3.6)
+					end
 					fade(ar.arc, alpha, 0.1)
 					fade(ar.head, alpha, 0.1)
 				end
@@ -1430,6 +1441,9 @@ function HF.Cast(model: Model, rig: any, info: any)
 			end
 			return function(_t, u)
 				for _, l in lines do
+					if not l.part then
+						continue
+					end
 					local head = a:Lerp(b, math.clamp(u * 1.6 * l.from + 0.1, 0, 1)) + l.off
 					l.part.Size = Vector3.new(0.4, 0.15, l.len)
 					l.part.CFrame = CFrame.lookAt(head, head + dir) * CFrame.new(0, 0, l.len / 2)
@@ -1454,6 +1468,9 @@ function HF.Cast(model: Model, rig: any, info: any)
 			end
 			return function(_t, u)
 				for i, g in gouges do
+					if not g.part then
+						continue
+					end
 					g.part.CFrame = CFrame.lookAt(g.at, g.at + dir + dir:Cross(Vector3.yAxis) * 0.15 * (i - 2.5)) * CFrame.new(0, 0, 0)
 					fade(g.part, if u > 0.7 then (1 - u) / 0.3 else math.min(u * 10, 1), 0.1)
 				end
@@ -1684,6 +1701,9 @@ local function finishObj(o: Obj, how: string) -- "break" | "expire" | "dissolve"
 				end
 				return function(_t, u)
 					for _, bl in blobs do
+						if not bl.part then
+							continue
+						end
 						local s = 5 * math.sin(math.min(u * 1.4, 1) * math.pi * 0.5) * (1 - u * 0.4)
 						bl.part.Size = Vector3.one * s
 						bl.part.CFrame = CFrame.new(o.pos + Vector3.new(bl.dx, 4.5 * math.min(u * 2, 1), bl.dz))

@@ -65,7 +65,7 @@ Read-only inspection of the open **A Ton Of VFX** place established how these ef
 | Ability | Lead | Change and retained mechanics |
 | --- | --- | --- |
 | [TwinReap](../Assets/Models/Enemies/_v2/W2B1_ScytheDemon/vfx_concepts/TwinReap.png) | 1.4 | Catches both moving fangs, then the dedicated twin flight arcs land just above the die tops. A second slash arrives at the existing 340 ms contact. |
-| [VenomBloom](../Assets/Models/Enemies/_v2/W2B1_ScytheDemon/vfx_concepts/VenomBloom.png) | 1.6 | Distinct acidic drops fall through the curved contours. The physical poison pools are less opaque and their vines still end when the seed breaks. |
+| [VenomBloom](../Assets/Models/Enemies/_v2/W2B1_ScytheDemon/vfx_concepts/VenomBloom.png) | 1.6 | Acid droplets lift from the sickles as the cast releases. The physical poison pools are less opaque and their vines still end when the seed breaks. |
 | [ReapingGuard](../Assets/Models/Enemies/_v2/W2B1_ScytheDemon/vfx_concepts/ReapingGuard.png) | 1.3 | Linked red chain forms bracket the guard before the existing orbiting knot sustains the ward and regeneration. |
 | [CrimsonGyre](../Assets/Models/Enemies/_v2/W2B1_ScytheDemon/vfx_concepts/CrimsonGyre.png) | 3.5 | Paired arcs wrap the boss during the interruptible channel. The release spreads across the actual row while leaving the additional poisoned cells readable. |
 
@@ -74,7 +74,7 @@ Read-only inspection of the open **A Ton Of VFX** place established how these ef
 | Ability | Lead | Change and retained mechanics |
 | --- | --- | --- |
 | [MeridianCompass](../Assets/Concepts/W2B2/MeridianCompass.png) | 1.6 | Faceted points spin at the hands above the floor compass. Each bound pad receives an open reticle. The seal still governs the slow. |
-| [SkyHammer](../Assets/Concepts/W2B2/SkyHammer.png) | 1.35 | Pressure rings tighten around the fists. The three rays share a joint origin and smaller stars and bursts meet their targets above the cube rather than inside it. |
+| [SkyHammer](../Assets/Concepts/W2B2/SkyHammer.png) | 1.35 | Pressure rings tighten around the fists. The three rays share a joint origin and smaller stars and bursts meet their targets above the cube. |
 | [PulseStep](../Assets/Concepts/W2B2/PulseStep.png) | 3.0 | Alternating ankle rings prepare the forward pulse. The real breakable core still cancels the windup and the lane direction still controls the wave. |
 | [FaultlineKick](../Assets/Concepts/W2B2/FaultlineKick.png) | 1.2 | Two low cyan and rose cutting edges follow the feet. Opposed contact accents land on the actual exchanged pads. |
 
@@ -97,3 +97,5 @@ Read-only inspection of the open **A Ton Of VFX** place established how these ef
 ## Requires Manual Validation
 
 The reference place was inspected in Edit through its live effect properties. Transient bursts were not replayed there. The automated checks use simple frame stand-ins, so they cannot measure the projected aim, overlap, color, mobile frame rate or the actual load state of each mesh. Review the real boss rigs at both speeds, especially the split wings, paired pressure rays, interrupted channels, poison pools and the five simultaneous garden flowers. Check that counters stay readable on a full board. The source changes do not adjust damage, selection, cooldowns, skinned rig data or the server clock.
+
+The active Studio client later exercised all 29 moves, with representative releases inspected on a populated board. The initial playback exposed two missing-mesh errors in Wing Gale; the guard fixes were verified on the final run. All assigned moves, lifecycle records and cancellation cases completed without errors. Additional device and speed-specific aesthetic reviews remain manual.

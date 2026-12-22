@@ -1,5 +1,5 @@
 -- Dice evolution (docs/MOVESET_FRAMEWORK.md "Evolution implementation"): a Legendary, Mythic or Secret die at its top level spends
--- its Config/EvoMats recipe (ores, cores, a heart, its relic) for stage 1, and for stage 2 where PipTiers.SecondEvo lists it. The stage lives in profile.Dice[id].Evo (0 / nil =
+-- its Config/EvoMats recipe (essence stones, its relic) for stage 1, and for stage 2 where PipTiers.SecondEvo lists it. The stage lives in profile.Dice[id].Evo (0 / nil =
 -- none). Each stage also costs Gold (EvoMats.Gold; code NoGold). Pure, no yields; the EvolveDie remote and the Balance.Evolution.Enabled switch live in Services/MatchService.
 -- Codes: UnknownDie, NotOwned, BadAmount (a corrupt entry), NotEvolvable (wrong rarity), MaxEvolution, LevelTooLow, NoMaterials.
 local Dice = require(script.Parent.Parent.Config.Dice)

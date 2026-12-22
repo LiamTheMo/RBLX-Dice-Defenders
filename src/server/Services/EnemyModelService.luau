@@ -51,38 +51,55 @@ function EnemyModelService.Build(container: Instance, name: string, texture: num
 	return model
 end
 
--- A second skinned MeshPart (own mesh + texture alpha) on the same bones, translucent: EnemyRig drives the bones of both by name.
+-- A second skinned MeshPart on the same bones (wings, a neon glow): EnemyRig drives the bones of both by name.
 -- It keeps the CFrame it loaded with (same Blender origin and armature as the body, so the two import in the same frame).
-function EnemyModelService.AddWings(model: Model, container: Instance, texture: number, transparency: number): boolean
-	local wings: MeshPart? = nil
-	for _, d in container:GetDescendants() do
-		if d:IsA("MeshPart") then
-			wings = d
-			break
-		end
-	end
-	if wings == nil then
+function EnemyModelService.AddPart(model: Model, container: Instance, props: { [string]: any }): boolean
+	local part = container:FindFirstChildWhichIsA("MeshPart", true)
+	if part == nil then
 		return false
 	end
-	for _, d in wings:GetChildren() do
+	for _, d in part:GetChildren() do
 		if d:IsA("AnimationController") or d:IsA("SurfaceAppearance") then
 			d:Destroy()
 		end
 	end
-	wings.TextureID = "rbxassetid://" .. texture
-	wings.Name = "Wings"
-	wings.Anchored = true
-	wings.CanCollide = false
-	wings.CanTouch = false
-	wings.CanQuery = false
-	wings.CastShadow = false
-	wings.Massless = true
-	wings.Color = Color3.fromRGB(235, 225, 255)
-	wings.Material = Enum.Material.SmoothPlastic
-	wings.Transparency = transparency
-	wings.Parent = model
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Massless = true
+	part.Material = Enum.Material.SmoothPlastic
+	for name, value in props do
+		(part :: any)[name] = value
+	end
+	part.Parent = model
 	model.PrimaryPart = nil
 	return true
+end
+
+-- Every extra part of an entry: { asset id, properties }.
+local function extras(entry: Assets.Entry): { { any } }
+	local list: { { any } } = {}
+	local wings, glow = entry.Wings, entry.Glow
+	if wings then
+		table.insert(list, {
+			wings.AssetId,
+			{
+				Name = "Wings",
+				TextureID = "rbxassetid://" .. wings.Texture,
+				Color = Color3.fromRGB(235, 225, 255),
+				Transparency = wings.Transparency,
+			},
+		})
+	end
+	if glow then
+		table.insert(
+			list,
+			{ glow.AssetId, { Name = "Glow", TextureID = "", Color = glow.Color, Material = Enum.Material.Neon } }
+		)
+	end
+	return list
 end
 
 local function loadOne(folder: Folder, name: string, entry: Assets.Entry)
@@ -91,19 +108,15 @@ local function loadOne(folder: Folder, name: string, entry: Assets.Entry)
 		if ok then
 			local model = EnemyModelService.Build(container, name, entry.Texture)
 			container:Destroy()
-			local w = entry.Wings
-			if model and w then
-				local wok, wc = pcall(InsertService.LoadAsset, InsertService, w.AssetId)
-				if wok then
-					local added = EnemyModelService.AddWings(model, wc, w.Texture, w.Transparency)
-					wc:Destroy()
-					if not added then
-						model:Destroy()
-						model = nil
-					end
-				else
+			for _, extra in extras(entry) do
+				local loaded, c = pcall(InsertService.LoadAsset, InsertService, extra[1])
+				local added = loaded and model ~= nil and EnemyModelService.AddPart(model, c, extra[2])
+				if loaded then
+					c:Destroy()
+				end
+				if model and not added then
 					model:Destroy()
-					model = nil -- retry: a winged enemy without its wings is not a finished template
+					model = nil -- retry: an enemy without its wings or glow is not a finished template
 				end
 			end
 			if model then
